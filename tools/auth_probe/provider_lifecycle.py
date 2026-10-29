@@ -176,9 +176,9 @@ def supervise(argv, env, directory, port, *, startup_timeout=120, grace=3):
             while time.monotonic() < deadline:
                 ids = group_members(process.pid, deadline)
                 seen = listeners(ids, deadline)
+                result["samples"].append({"members": ids, "listeners": seen})
                 if seen and seen != [f"127.0.0.1:{port}"]:
                     raise ProbeFailure("unexpected owned listener")
-                result["samples"].append({"members": ids, "listeners": seen})
                 if process.poll() is not None:
                     raise ProbeFailure("server exited before readiness")
                 if seen:
@@ -293,7 +293,7 @@ def main():
         (args.work_root / name).mkdir(mode=0o700)
     port = free_port()
     flags = ["-Xms64m", "-Xmx512m", "-XX:MaxMetaspaceSize=256m", "-XX:ActiveProcessorCount=2",
-             "-XX:+DisableAttachMechanism", "-XX:-UsePerfData", "-XX:-CreateCoredumpOnCrash",
+             "-XX:+DisableAttachMechanism", "-XX:-UsePerfData", "-Djava.net.preferIPv4Stack=true", "-XX:-CreateCoredumpOnCrash",
              "-XX:-HeapDumpOnOutOfMemoryError", "-Duser.home=" + str(args.work_root / "home"),
              "-Djava.io.tmpdir=" + str(args.work_root / "tmp"),
              "-XX:ErrorFile=" + str(args.work_root / "hs_err_pid%p.log")]

@@ -2,7 +2,8 @@
 
 [CT189 本机非生产 provider 生命周期](plans/CT189_PROVIDER_LIFECYCLE.md)
 `in_progress / provider-loopback-lifecycle`：单个私有内存实例的 loopback 就绪、固定
-匿名 discovery 与停机/进程/端口收敛验证；实际服务及独立验收尚待完成。
+匿名 discovery 与停机/进程/端口收敛验证。实际试验因监听不符被拒，组/端口已
+收敛；尚未证明就绪，受控恢复与独立验收待完成。
 原身份/治理/current 和真实认证未因本片补齐。
 
 [CT188 认证工具实际包与有限版本诊断](plans/CT188_AUTH_PROBE_TOOLCHAIN.md)

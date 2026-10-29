@@ -28,7 +28,7 @@ native 厂商 CLI 可直接复用精确包；Docker/Compose 需额外镜像/daem
 仅 start-dev 一次，db=dev-mem、cache=local、127.0.0.1 动态端口、hostname 固定，
 关闭 health/metrics，management host 也限制 loopback。厂商自动初始化 master
 realm、内置客户端及内存签名材料是试验内容，不能被当作 Veronica 身份或权限。
-不设置 bootstrap admin、不导入 realm、不配置 operator client/secret、不登录、
+显式 java.net.preferIPv4Stack=true 限定本片 IPv4 socket 行为；不设置 bootstrap admin、不导入 realm、不配置 operator client/secret、不登录、
 发证或 introspection。内存材料不导出，无安全擦除承诺。
 
 仅在监听证据确认本组拥有选中端口且可见该端口无其它共同监听者后，对预先
@@ -47,7 +47,9 @@ perfdata/dump；服务日志文件硬限 8MiB，不将日志或凭据打印到�
 
 控制器 OS fixture 与真实 Keycloak 结果分别验收；前者不证明后者。实际结果应
 覆盖固定响应、监听归属、退出/端口/组与原工具完整性，由未参与设计实现者依据
-原需求和厂商可信样例先列场景再对照证据。当前实际服务与独立验收尚未完成。
+原需求和厂商可信样例先列场景再对照证据。实际试验尚未证明就绪：控制器拒绝不符监听并收敛资源，但拒绝地址未保存，
+根因未知。现增加拒绝采样保留且监听规则不放宽，恢复须另经独立执行前复核，
+仅一个新私有实例；失败不循环重启，结果独立验收仍未完成。
 
 后继认证流程须另行确定临时测试 realm/client 凭据生命周期、发证/introspection
 及失败/撤销边界；机制验证仍不能补真实 canonical identity、原治理授权/current

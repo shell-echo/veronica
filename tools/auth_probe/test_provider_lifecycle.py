@@ -146,6 +146,7 @@ class LifecycleTests(unittest.TestCase):
             self.assertFalse(result["passed"])
             get.assert_not_called()
             self.assertTrue(result["group_empty"])
+            self.assertEqual(result["samples"][-1]["listeners"], ["0.0.0.0:12345"])
 
     def test_shared_port_owner_rejected(self):
         with patch.object(p, "port_owners", return_value=[(11,"127.0.0.1:12345"),(99,"127.0.0.1:12345")]):

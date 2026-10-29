@@ -38,7 +38,7 @@ daemon/image/供应链；容器隔离更强但需另锁镜像及确认共享 dae
 类型、2GiB 总展开/256MiB 单成员/50k 成员界限，保留所有通知。TAR data_filter
 丢弃目录 SGID/owner 信息，拒绝文件 set-id；原 CT188 缓存/展开目录只读。
 
-仅 start-dev 一次，固定 HTTP 127.0.0.1、动态空闲端口、hostname 同该 origin，
+每个受审实例仅 start-dev 一次，固定 HTTP 127.0.0.1、动态空闲端口、hostname 同该 origin，
 cache=local、db=dev-mem、health/metrics=false、management host=127.0.0.1；不设
 bootstrap admin，不导入 realm，不创建 operator 凭据/客户端或获取 token。厂商
 内存初始化允许发生，但不导出其内部密钥。JDK heap 最多 512MiB、metaspace
@@ -82,3 +82,13 @@ hash/来源/前置/必要审查不符、scope 漂移、异常监听、进程/端
 本机按本次授权的开发工作站处理，不假定不存在其它本机进程；临时实例不装入
 真实数据，既有系统凭据不传给子进程。可见监听证据不等于跨用户安全隔离。
 当前实际服务验证与独立验收尚未完成，未证明服务认证、生产支持或领域成熟度。
+
+## 当前未关闭运行反例
+
+实际试验因不符合选定监听而失败，具体拒绝地址未进入结果记录，根因仍未知；
+不能推测为 IPv6 或已排除危险监听。自有组/端口已回收、JDK 不变，未证就绪。
+修复后所有采样先记录再判定，保留拒绝证据；监听允许集仍只有原 IPv4 loopback。
+按 [JDK 网络属性](https://docs.oracle.com/en/java/javase/21/docs/api/java.base/java/net/doc-files/net-properties.html)
+显式 preferIPv4Stack=true 以限定本片 IPv4 socket 行为；这是明确执行配置，不是
+原失败根因结论。执行前独立复验通过后，只允许一个新私有实例做受控恢复；
+同样 120s/固定 GET/清理与原包保护，失败则保留实际地址并停止，不循环重启。

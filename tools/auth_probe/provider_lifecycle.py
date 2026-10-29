@@ -45,15 +45,55 @@ def group_members(pgid, deadline=None):
             if len(fields := line.split()) == 2 and fields[1] == str(pgid)]
 
 
-def listeners(pids, deadline=None):
-    if not pids:
-        return []
-    result = subprocess.run(["/usr/sbin/lsof", "-nP", "-a", "-p",
-                             ",".join(map(str, pids)), "-iTCP", "-sTCP:LISTEN", "-Fpn"],
+def parse_listener_rows(output):
+    """Parse lsof process/file sets; a missing association is not an empty set."""
+    rows = []
+    pid = pgid = fd = None
+    named = False
+    identities = set()
+    for line in output.splitlines():
+        field, value = line[:1], line[1:]
+        if field in ("p", "g", "f"):
+            if not value.isascii() or not value.isdecimal():
+                raise ProbeFailure("invalid numeric listener field")
+            number = int(value)
+            if field == "p":
+                if number <= 0 or (pid is not None and not named):
+                    raise ProbeFailure("incomplete listener process set")
+                pid, pgid, fd, named = number, None, None, False
+            elif field == "g":
+                if pid is None or pgid is not None or fd is not None or number <= 0:
+                    raise ProbeFailure("ambiguous listener process group")
+                pgid = number
+            else:
+                if pgid is None or (fd is not None and not named):
+                    raise ProbeFailure("incomplete listener file set")
+                fd, named = number, False
+        elif field == "n":
+            if fd is None or named or not value or (pid, fd) in identities:
+                raise ProbeFailure("ambiguous listener address association")
+            identities.add((pid, fd))
+            rows.append({"pid": pid, "pgid": pgid, "fd": fd, "address": value})
+            named = True
+        else:
+            raise ProbeFailure("unexpected listener field")
+    if output and not named:
+        raise ProbeFailure("incomplete listener output")
+    return rows
+
+
+def tcp_listeners(selection, deadline=None):
+    result = subprocess.run(["/usr/sbin/lsof", "-nP", "-a", *selection,
+                             "-sTCP:LISTEN", "-Fpgfn"],
                             capture_output=True, text=True, timeout=time_left(deadline))
-    if result.returncode not in (0, 1) or result.stderr:
+    if result.stderr or not ((result.returncode == 0 and result.stdout) or
+                             (result.returncode == 1 and not result.stdout)):
         raise ProbeFailure("listener observation unavailable")
-    return [line[1:] for line in result.stdout.splitlines() if line.startswith("n")]
+    return parse_listener_rows(result.stdout)
+
+
+def listeners(pids, deadline=None):
+    return tcp_listeners(["-p", ",".join(map(str, pids)), "-iTCP"], deadline) if pids else []
 
 
 def stop_group(process, grace=3):
@@ -100,23 +140,11 @@ def free_port():
 
 
 def port_owners(port, deadline=None):
-    result = subprocess.run(["/usr/sbin/lsof", "-nP", "-a", f"-iTCP:{port}",
-                             "-sTCP:LISTEN", "-Fpn"], capture_output=True, text=True, timeout=time_left(deadline))
-    if result.returncode not in (0, 1) or result.stderr:
-        raise ProbeFailure("port ownership observation unavailable")
-    rows = []
-    pid = None
-    for line in result.stdout.splitlines():
-        if line.startswith("p"):
-            pid = int(line[1:])
-        elif line.startswith("n"):
-            rows.append((pid, line[1:]))
-    return rows
+    return tcp_listeners([f"-iTCP:{port}"], deadline)
 
 
-def verify_port_owner(port, ids, deadline=None):
-    rows = port_owners(port, deadline)
-    if len(rows) != 1 or rows[0][0] not in ids or rows[0][1] != f"127.0.0.1:{port}":
+def verify_port_owner(rows, port, ids, pgid):
+    if len(rows) != 1 or rows[0]["pid"] not in ids or rows[0]["pgid"] != pgid or rows[0]["address"] != f"127.0.0.1:{port}":
         raise ProbeFailure("selected port is not exclusively owned in visible listener evidence")
 
 
@@ -197,23 +225,49 @@ def supervise(argv, env, directory, port, *, startup_timeout=120, grace=3):
                                    stdout=log, stderr=subprocess.STDOUT,
                                    start_new_session=True, preexec_fn=limits)
         result["leader"] = process.pid
+
+        def elapsed():
+            return round(time.monotonic() - started, 6)
+
+        def sample(phase):
+            entry = {"phase": phase, "started": elapsed()}
+            result["samples"].append(entry)
+            entry["members"] = group_members(process.pid, deadline)
+            entry["members_observed"] = elapsed()
+            entry["listeners_started"] = elapsed()
+            entry["listeners"] = listeners(entry["members"], deadline)
+            entry["listeners_observed"] = elapsed()
+            rows = entry["listeners"]
+            if rows and (len(rows) != 1 or rows[0]["address"] != f"127.0.0.1:{port}" or
+                         rows[0]["pid"] not in entry["members"] or rows[0]["pgid"] != process.pid):
+                raise ProbeFailure("unexpected owned listener")
+            return entry
+
+        def check_port(entry, refresh_members=False):
+            if refresh_members:
+                entry["port_members_started"] = elapsed()
+                entry["port_members"] = group_members(process.pid, deadline)
+                entry["port_members_observed"] = elapsed()
+            else:
+                entry["port_members"] = entry["members"]
+            entry["port_started"] = elapsed()
+            entry["port_owners"] = port_owners(port, deadline)
+            entry["port_observed"] = elapsed()
+            verify_port_owner(entry["port_owners"], port, entry["port_members"], process.pid)
+
         try:
             while time.monotonic() < deadline:
-                ids = group_members(process.pid, deadline)
-                seen = listeners(ids, deadline)
-                result["samples"].append({"members": ids, "listeners": seen})
-                if seen and seen != [f"127.0.0.1:{port}"]:
-                    raise ProbeFailure("unexpected owned listener")
+                current = sample("startup")
                 if process.poll() is not None:
                     raise ProbeFailure("server exited before readiness")
-                if seen:
-                    verify_port_owner(port, ids, deadline)
+                if current["listeners"]:
+                    check_port(current)
                     # Observation proves ownership only at that sample, not OS isolation.
                     result["discovery"] = discovery(port, time_left(deadline, 1))
-                    seen = listeners(group_members(process.pid, deadline), deadline)
-                    if seen != [f"127.0.0.1:{port}"] or process.poll() is not None:
+                    current = sample("readiness")
+                    if not current["listeners"] or process.poll() is not None:
                         raise ProbeFailure("listener ownership lost at readiness")
-                    verify_port_owner(port, group_members(process.pid, deadline), deadline)
+                    check_port(current, refresh_members=True)
                     time_left(deadline)
                     result["ready"] = True
                     break

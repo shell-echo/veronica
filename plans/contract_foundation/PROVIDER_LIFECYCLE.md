@@ -62,3 +62,6 @@ loopback 动态 listener 样本，但来源及其与预选 HTTP listener 的关�
 
 静态追溯及未来启动前预期记录由 [CT190](../CT190_LISTENER_PROVENANCE.md)独立处理；
 其交付不授予新实例启动，不补写旧实例端口，也不解除上述阻塞。
+
+[CT191 恢复前置与观察能力](PROVIDER_RECOVERY_PREFLIGHT.md)进一步保留同次 PID/PGID/
+FD、查询窗口和读取后复核；有限 OS 归属不是 Java 创建栈，仍不授予新原生启动。

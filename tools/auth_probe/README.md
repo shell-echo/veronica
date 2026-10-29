@@ -85,3 +85,23 @@ The [static provenance](../../plans/contract_foundation/PROVIDER_LISTENER_PROVEN
 separates bundled references and versioned source conditions from runtime cause.
 Old native attempts lack independently saved preselected ports and stay unchanged.
 CT189 remains blocked; CT190 does not run Keycloak/JVM/JAR or authorize a restart.
+
+## Same-attempt listener observations
+
+[CT191](../../plans/CT191_LISTENER_OBSERVATION.md) retains lsof process/file sets as
+`{pid, pgid, fd, address}` rows for both owned listeners and the selected port's
+visible owners. Malformed/missing associations, warnings, unexpected exits or
+exit/output conflicts fail; a failed observation is never rewritten as an empty
+set. No listener rows are deduplicated or exempted from the original strict rule.
+
+Each result sample carries its startup/readiness phase, ps members and owned rows
+before validation. Global port rows and the members used to validate them are
+also saved before rejection. Relative monotonic query windows distinguish
+observation order; absent fields mean not obtained. Discovery success still needs
+the recorded post-read listener and port-owner checks. Current group membership
+and unique exact address are checked each time; PID/FD continuity is not promised.
+
+See the [recovery preflight](../../plans/contract_foundation/PROVIDER_RECOVERY_PREFLIGHT.md)
+for field/time meanings and JFR/attach/DTrace limits. These samples do not prove a
+Java bind/listen creation stack or authorize another native run. The controller
+tests exercise the changed observation paths without JVM/JAR/Keycloak.

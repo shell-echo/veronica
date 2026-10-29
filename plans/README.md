@@ -1,5 +1,10 @@
 # 实施切片计划索引
 
+[CT191 同次监听归属观察与恢复前置](CT191_LISTENER_OBSERVATION.md)
+`in_progress / listener-observation-subset`：保留 PID/FD、全机端口核对及读取后
+复核阶段，43 项控制器测试通过；独立审查待完成。另核创建栈工具的可达边界，
+本片不启动原生服务，不解除 CT189 阻塞。
+
 [CT190 监听静态来源与启动前预期记录](CT190_LISTENER_PROVENANCE.md)
 `accepted / listener-provenance-recording-subset`：有限核原发行包与固定官方源码，
 实际 TCP 来源仍未知；补同次启动前预期与拒绝/unknown 关联。8 新模拟+3 受影响

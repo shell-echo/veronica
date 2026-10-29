@@ -1,4 +1,4 @@
-# C2 原r29基线、r30有限增量与当前r31差异待办
+# C2 原r29基线、r30 Grant与r31 OAD有限增量
 
 [CT182](../CT182_R31_CONTRACT_INPUT_SELECTION.md)将C1设计输入显式改选完整r31。
 **下列九域旧统计、原20份CSV和旧case仍是r29基线，独立3份Grant表仍r30；均未
@@ -6,14 +6,19 @@
 [原r30差异](R30_INPUT_DELTA.md)中尚未完成的全域源定位/退出继续适用。C2/U2仍开放，
 新增内容已占用旧行号，禁止靠路径替换或统一加偏移重定向原来源。
 
-## 当前r31待办与退出边界
+## 当前r31有限追溯与退出边界
 
-下一独立切片先将有限OAD来源读取的member01/04/06/11和完整两替换ADR按原owner、
-独立合法source/current、predicate、consumer及未执行case逐叶反查；member11的19
-项及两ADR完整fixture均须消费，不把管理分组或重叠自然语言相加当唯一义务数。
-本页不创建r31原子CSV，不宣称C2全源覆盖、真实producer/reader、U2或C3退出。
-CT182完整C1选择/差异已获零finding独立双审；这一验收仅接受设计输入，原23表
-和case状态不变，下一片原子追溯仍须独立建立计划。
+[CT183](../CT183_R31_OAD_SOURCE_READ_ATOMIC_TRACE.md)建立[有限OAD来源读取追溯](OAD_SOURCE_READ_TRACE.md)：
+member01/04/06/11及两完整替换ADR的选定窗口共162源单位、379条叶/接口义务、
+431条未执行要求。原owner、original source owner、enforcer、phase与consumer分列，
+48原fixture行逐行反查；11条旧Grant接口仍dependency_open，不宣称全Grant重基线。
+新增三表全为r31，原20份r29表/3份r30表不变，现共26表，不能合并重标为单版本。
+当前/仅新包无Git内容检查各35破坏反例拒绝，实际r31接受消费通过；这些是追溯
+一致性验证，不是431领域case执行或真实来源证明。两轮关闭原owner路由P2，两路
+独立精确双审各P1/P2/P3及blocker/major/minor均0/0/0，四实质冻结/八状态收口；
+最终精确复核与实际Git同步分别核对，有限追溯交付accepted。
+C2全域源定位/语义退出、U2及C3仍开放；后继在原writer/认证/current/合法供给和
+验证能力明确后另选有限C3，不以更多reported层补真实来源。
 
 ## r30 Grant有限增量
 

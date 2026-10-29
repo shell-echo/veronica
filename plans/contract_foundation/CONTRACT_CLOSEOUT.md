@@ -19,19 +19,31 @@ r30未决源定位/退出继续适用，不能把新C1选择当旧素材迁移�
 本板的 F00–F11 是审计归组，C1–C7 是 Repository 工作包，均不新增事实 owner、Kernel
 分类、平台 Gate、权威或授权。改变这些含义必须返回 Blueprint owner。
 
-**C2进行中：原r29九域2,813源有处置、源pending=0仅限旧基线；r30未决差异和r31新增义务/全源定位尚未完成，不称当前全源覆盖。原owner语义退出及U2保持开放。**
+**C2进行中：原r29九域2,813源有处置、源pending=0仅限旧基线；CT183增加有限r31 OAD追溯，r30未决差异和r31全源定位/语义退出尚未完成，不称当前全源覆盖。原owner退出及U2保持开放。**
 [C1声明](CONTRACT_DECLARATION.md)、[110项处置](CANDIDATE_DISPOSITION.md)与
 [完整源输入](BLUEPRINT_INPUT_SCOPE.md)固定应用／内部／持久边界及全部源责任。
 C1选择不是代码迁移／内容发行；[C2原r29基线](ATOMIC_TRACE.md)保留九域原行号/ADR与各片已接受范围，r30 Grant有限增量见[CT161追溯](GRANT_DELTA_TRACE.md)，其他来源重定位与实际proof未完成。C2整体仍in_progress、U2未关闭，C3–C7仍未通过。原清理原始证据先按既有缺口分类，
 AP00只可准备Repository规划，实际输入锁仍等待合法passed ContractArtifactGate。
+
+## 当前r31的有限原子追溯
+
+[CT183](../CT183_R31_OAD_SOURCE_READ_ATOMIC_TRACE.md)及[有限追溯页](OAD_SOURCE_READ_TRACE.md)
+新增162源单位、379叶/接口义务、431未执行要求，48原fixture行均保精确来源。
+两个完整ADR中的旧Grant部分保开放接口，原20份r29/3份r30表及机器输入不重标。
+独立信任/reader、A/B合法读取、完整Handling/原谓词、own-cut/披露效果重验均按
+原owner分开，registry等真实writer未定不补权。当前/单新包无Git各35追溯
+反例拒绝、实际C1 r31接受及旧r30/工具核验通过；两轮关闭原owner路由P2，独立
+精确双审各P1/P2/P3及blocker/major/minor均0/0/0，无必要finding。四实质冻结/
+八状态收口，有限追溯交付accepted，最终精确复核/实际同步另核。没有运行431领域
+case或真实服务。C2/U2/C3–C7保持开放，后继仅在来源/验证能力明确后另选有限C3。
 
 ## 当前C1的r31选择与后继义务
 
 [CT182](../CT182_R31_CONTRACT_INPUT_SELECTION.md)只更新完整C1设计选择和输入差异，
 保A8/B21、未来支持政策/零public-target和110素材55/46/7/2取舍，不发新机器
 内容或Gate。有限OAD source-trust/read policy、原披露准入、封闭A、完整Handling
-的B及own-cut/消费边界按原owner分派；下片先做有限r31原子来源/consumer/case
-追溯，19项member11及两完整ADR fixture均未执行真实服务。完整选择/19文档反例、
+的B及own-cut/消费边界按原owner分派；有限r31原子来源/consumer/case追溯由CT183
+单独记录，19项member11及两完整ADR fixture均未执行真实服务。完整选择/19文档反例、
 C1选值当前/单新包无Gitaccepted及保护检查通过，两路精确双审各P1/P2/P3及
 blocker/major/minor均0/0/0；四实质冻结/九状态收口，最终精确复核/实际同步另核。
 C2/U2/C3–C7与Application保持开放，依赖PR留给人工最终合并。

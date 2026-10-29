@@ -1,5 +1,14 @@
 # 实施切片计划索引
 
+[CT183 r31 OAD来源读取的有限原子追溯](CT183_R31_OAD_SOURCE_READ_ATOMIC_TRACE.md)
+`accepted / r31-oad-source-read-atomic-baseline`：选有限source-read profile及必要
+分类/Handling支持，按当前r31源分叶并反查原owner/consumer/未执行case；完整两ADR
+与48原fixture行均保当前来源，旧Grant部分明确开放接口依赖。保C1/旧CSV/机器锁，
+162源/379叶接口/431未执行要求已建；当前/单新包无Git各35追溯反例及accepted
+消费通过；两轮关闭原owner路由P2，精确双审各P1/P2/P3及blocker/major/minor均
+0/0/0，无必要finding；四实质冻结/八状态收口。最终精确复核/实际Git同步另核，
+提交推送依赖PR，最终人工合并；真实服务与C2/U2/C3保持开放。
+
 [CT182 完整 r31 的 C1 输入选择与义务差异](CT182_R31_CONTRACT_INPUT_SELECTION.md)
 `accepted / r31-contract-input-selected`：独立重开C1，完整15/60/独立预期及差异
 已核定；110素材/A8/B21/支持政策保持，19文档选择反例拒绝，C1选值当前/单新包

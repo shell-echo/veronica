@@ -12,7 +12,8 @@ ContractArtifactGate。Application 输入锁、组件基线与真实集成尚未
 “实际消费”表示候选模型真实调用其上游；“本片剩余0”只表示该片关闭。
 本板交付的是收口工作计划，不是 Contract 接受、GateResult 或 Application 准入。
 
-根STATUS及C1已显式选择完整accepted r30的15规范成员/60ADR作为设计输入；
+根STATUS已选择accepted r31供后继架构工作；**C1仍显式选择完整accepted r30的
+15规范成员/60ADR作为设计输入**，完整r31输入核定/义务差异另片完成；
 [差异/依赖](R30_INPUT_DELTA.md)已分派，既有C2 CSV、C3机器接口及旧候选仍保持原
 r29/r28/r27/r26锁。r30 Grant有限原子增量另见CT161，其他新增/重定位义务与实现仍待，不能把新选择当旧素材迁移。
 本板的 F00–F11 是审计归组，C1–C7 是 Repository 工作包，均不新增事实 owner、Kernel
@@ -24,17 +25,29 @@ r29/r28/r27/r26锁。r30 Grant有限原子增量另见CT161，其他新增/重�
 C1选择不是代码迁移／内容发行；[C2原r29基线](ATOMIC_TRACE.md)保留九域原行号/ADR与各片已接受范围，r30 Grant有限增量见[CT161追溯](GRANT_DELTA_TRACE.md)，其他来源重定位与实际proof未完成。C2整体仍in_progress、U2未关闭，C3–C7仍未通过。原清理原始证据先按既有缺口分类，
 AP00只可准备Repository规划，实际输入锁仍等待合法passed ContractArtifactGate。
 
-## 当前 OAD 来源 Blueprint 发行前提案
+## 当前 r31 接受与后继输入核定
+
+[CT181](../CT181_R31_BLUEPRINT_ACCEPTANCE.md)按owner委托先独立固定原稿/包外预期，
+零finding双审后另行发行r31接受记录。当前/仅新包17文件无Gitaccepted消费各1
+正例和42反例通过；原16文件/107保护输入/56机器文件及全部Contract/tools保持，
+旧r30与工具前后通过。发行后两路精确双审各P1/P2/P3与blocker/major/minor均
+0/0/0，无必要finding；17实质冻结/八状态收口，最终精确复核/Git同步分别核对。
+本次没有运行真实服务或623业务全量，PR最终合并由人工执行。
+正式接受只提供后继可显式选用的架构输入。下一项独立核定完整r31的C1及差异，
+再按原owner落实Contract载体/实际来源/当前性/读取与消费边界；C2/U2/C3/C4–C7、
+Application锁与平台Gate保持开放，不把本片记录当BP03 source trust或Contract验收。
+
+## OAD 来源 Blueprint 候选交付
 
 当前后继[CT180](../CT180_OAD_SOURCE_BLUEPRINT_CANDIDATE.md)已获得owner独立身份/24路径
 发行，已交付[r31候选](../../spec/blueprint/revisions/veronica-blueprint-kernel-v1-revision-0031/README.md)，
 以BP03与原owner的窄治理读取规则处理信任/准入/完整Handling与当前性边界。
-没有正式接受/C1选择或Contract迁移/实际服务，C2/U2/C3和Application不提升；最终
+CT180没有正式接受/C1选择或Contract迁移/实际服务，C2/U2/C3和Application不提升；最终
 当前/仅新包无Git完整性/自检及各89负例断言通过，缺接受记录拒绝；旧r30接受/
 工具前后、58payload/107输入/56机器文件保持，原377+377/246复用，非新跑623或
 真实服务；两路精确审查各P1/P2/P3及blocker/major/minor均0/0/0，无必要finding，
-十七实质冻结/七状态收口，Repository候选交付accepted。正式接受和C1选择仍待，
-后继先核接受条件；最终状态复核/Git同步分别核对。下面CT179段只记原提案交付。
+十七实质冻结/七状态收口，Repository候选交付accepted。正式接受由CT181记录，
+C1和真实服务仍待；下面CT179段只记原提案交付。
 
 [CT179](../CT179_OAD_SOURCE_BLUEPRINT_PROPOSAL.md)只交付[可审发行请求](OAD_SOURCE_BLUEPRINT_PROPOSAL.md)。
 拟议A/B窄治理通道须成为新候选规范后按生命周期推进；本页不提供读权限。
@@ -45,8 +58,9 @@ owner发行与新候选状态由CT180记录；accepted只指提案交付，不�
 ## 当前 read OAD 来源权威阻塞
 
 [CT178](../CT178_OAD_SOURCE_AUTHORITY_GAPS.md)交付[四项上游决策要求](OAD_SOURCE_AUTHORITY_GAPS.md)
-及实际可达范围；审计可交付，真实认证/合法当前读取实现blocked。后继先独立
-Blueprint候选，不由Contract自造读权限/信任根，不以reported层替实际来源。
+及实际可达范围；审计可交付，真实认证/合法当前读取实现blocked。新Blueprint
+已由CT181接受，后继独立核C1/证明载体；不由Contract自造读权限/信任根，
+不以reported层替实际来源。
 C2/U2/C3、真实服务与Application准入均未提升；当前/新无Git各5probe通过，
 56受测文件/107保护输入保持，复用原377+377及246证据、未新跑623全量，完整r30/
 工具前后保持；精确审计双审各0/0/0，无必要finding，一份说明冻结/六状态收口。

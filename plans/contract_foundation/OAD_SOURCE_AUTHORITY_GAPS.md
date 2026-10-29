@@ -2,26 +2,36 @@
 
 本说明是 [CT178 审计计划](../CT178_OAD_SOURCE_AUTHORITY_GAPS.md)的 Repository 决策输入。
 它记录现有规范、未决问题与恢复要求，不是 Blueprint、Contract、授权策略、Gate 或
-新事实 owner。当前设计输入仍是 [C1 完整 accepted r30](BLUEPRINT_INPUT_SCOPE.md)。
+新事实 owner。当前Contract设计输入仍是 [C1 完整 accepted r30](BLUEPRINT_INPUT_SCOPE.md)；
+后继架构已可选用[accepted r31](../../STATUS.md#当前已接受架构与信任输入)，不自动迁移C1。
 **真实认证、合法当前读取实现受阻；现有离线一致性模型继续保持未验证结果。**
 
 ## 当前后继进展
 
+[CT181](../CT181_R31_BLUEPRINT_ACCEPTANCE.md)按owner委托，在原稿/包外预期独立固定
+并零finding双审后单独发行r31接受记录。新架构已处理下表四项决策要求，当前/
+仅新包17文件无Git实际accepted消费各1正例及42反例通过；原16文件/107输入/
+56机器字节保持，旧r30及工具前后通过。发行后两路精确双审各P1/P2/P3及blocker/
+major/minor均0/0/0，无必要finding；17实质冻结/八状态收口，最终精确复核与
+Git实际同步分别核对，PR最终合并由人工执行。**C1仍为r30，真实
+来源/独立治理输入、策略、认证/current及消费ordering仍未交付**。后继先独立核
+完整r31的C1输入与差异，再按新规范编码/实现；无需为同一已定语义重复制作候选。
+接受记录及包外tuple只接受架构包，不能作为OAD来源信任。真实实现仍blocked。
+
 [CT180](../CT180_OAD_SOURCE_BLUEPRINT_CANDIDATE.md)已获owner对已审身份/24路径另行发行，
 已交付[r31完整候选](../../spec/blueprint/revisions/veronica-blueprint-kernel-v1-revision-0031/README.md)。
-本候选处理下述四项架构问题；正式接受、C1输入选择、Contract编码和真实服务仍需
-后继独立交付。当前C1仍完整accepted r30，真实读取blocked；当前/仅新包无Git
+本候选处理下述四项架构问题；正式接受后由CT181独立交付，C1输入选择、Contract
+编码和真实服务仍待。当前C1仍完整accepted r30，真实读取blocked；当前/仅新包无Git
 完整性/自检及各89负例断言通过，缺接受记录拒绝，旧r30/工具前后及58payload/
 107输入/56机器文件保持。原377+377/246复用，非新跑623或真实服务。两路精确
 双审各P1/P2/P3及blocker/major/minor均0/0/0，无必要finding；十七实质冻结/七状态
-收口，Repository候选交付accepted。正式接受/C1及真实来源仍待，最终状态复核与
-Git实际同步分别核对。
+收口，Repository候选交付accepted；当前接受见上文，C1及真实来源仍待。
 CT179提案文件保留原发行前字节，当前发行与候选状态以CT180为准。
 
 [CT179](../CT179_OAD_SOURCE_BLUEPRINT_PROPOSAL.md)的[发行前提案](OAD_SOURCE_BLUEPRINT_PROPOSAL.md)
 已完成零问题双审，是本次owner独立发行的具体审查依据；该文件保留发行前时点的
-非权威原文，不用于判断当前发行状态。以下r30实际权威缺口和正面实现blocked仍
-保持，候选制作不等于正式接受、Contract输入替换或真实服务证明。
+非权威原文，不用于判断当前发行状态。以下表格保留C1仍选r30时的缺口与恢复要求；
+r31已有对应架构结论，尚待显式接入C1/Contract，正面实现blocked仍保持。
 
 ## 已有选择与缺失项
 
@@ -77,7 +87,8 @@ CT179提案文件保留原发行前字节，当前发行与候选状态以CT180�
 
 ## 必须返回的上游问题
 
-以下是 Repository 恢复要求，不是已采纳的架构事实或新的准入类型。
+以下是原r30下的Repository恢复要求；r31已给对应架构结论。表格本身不是规范，
+不能替代后继对完整accepted r31的显式输入选择，也不产生实际可信服务。
 
 | 问题 | 负责回答的既有 owner | 恢复所需的具体结论 |
 |---|---|---|
@@ -92,14 +103,9 @@ CT179提案文件保留原发行前字节，当前发行与候选状态以CT180�
 
 ## 下一个独立切片及解除阻塞顺序
 
-下一项应是 **BP03 的 OAD source-read/bootstrap/current-applicability Blueprint 候选**。
-它可以在当前完整 r30 输入与本说明上进行设计，先建立独立计划，选择新 revision
-身份和精确白名单，保持旧 accepted 包不可变；本片没有创建该候选或预分配身份。
-候选至少回答上面四项问题，保留 BP03R2 单向 Handling 关系和原 owner 边界，给出
-依赖图、信任边界、失效/撤销/重放语义及验收反例，不预选 IAM/数据库或服务产品。
-
-候选完整并经审查后仍是 candidate。只有适用正式接受记录和独立信任输入可使新包
-成为 accepted；再由独立 C1 输入选择/差异分解接入，不能把旧 r30 机器字节改标为新包。
+Blueprint候选与独立接受现已由CT180/CT181完成。下一项是**完整accepted r31的
+独立C1输入选择/差异分解**，保持旧包不可变，明确来源、owner、依赖及验收义务，
+不能把旧r30机器字节改标为r31，也不将当前C1r30的证明范围抹掉。
 随后独立 Contract 切片定义实际 producer/reader 的证明载体、codec 和 conformance；
 通过适用上游验收、输入锁之后，Application 才实现和验证真实服务。没有一个步骤
 由本页或 Repository 双审自动授权为已通过，真实认证读取阻塞在缺失输入补齐前保留。

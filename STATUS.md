@@ -1,16 +1,27 @@
 # Veronica 项目状态
 
+[CT181 r31 Blueprint 正式接受](plans/CT181_R31_BLUEPRINT_ACCEPTANCE.md)
+`accepted / r31-blueprint-accepted-baseline`：所有者委托下已先固定67行原稿
+及独立包外预期，两路原稿审查均零finding后单独发行相同字节的接受记录。
+**r31已正式接受，当前架构入口选择r31；C1仍完整r30，机器输入及真实服务未迁移。**
+当前目录及仅含新包17文件的无Git导出，实际accepted消费各通过1正例和42反例；
+独立重算包/60ADR/record摘要通过，原16文件、107保护输入、56机器受测文件保持。
+旧r30当前/独立导出及admitted工具前后通过；CT180各89候选断言与原377+377/246
+仅在未变范围复用，未新跑623全量或真实服务。发行后精确双审各P1/P2/P3与
+blocker/major/minor均0/0/0，无必要finding；17实质冻结、仅八状态收口。最终精确
+复核与实际分支同步分别核对，PR留待人工最终合并。C2/U2/C3/Application保持开放。
+
 [CT180 OAD 来源读取 Blueprint 候选](plans/CT180_OAD_SOURCE_BLUEPRINT_CANDIDATE.md)
 `accepted / oad-source-blueprint-candidate-baseline`：owner已对CT179已审r31/两个ADR及24路径
 另行发行，已交付完整standalone候选。定义独立信任/reader准入、A/B窄来源读取、
 完整Handling及原owner闭包、own cut与实际披露/消费重验，不增加初始WO/root的第二OAD。
-当前不正式接受或改C1，C1仍完整accepted r30；无实际密钥/服务/Contract迁移，真实
+CT180候选阶段不正式接受或改C1，C1仍完整accepted r30；无实际密钥/服务/Contract迁移，真实
 读取仍blocked，C2/U2/C3及Application保持开放。当前/仅新包无Git的完整性/自检
 及各89个负例断言通过，缺接受记录均拒绝；旧r30当前/独立导出接受与工具前后通过，
 58payload/107保护输入/56机器文件保持。原377+377/246复用，非新跑623或真实服务。
 两路独立精确审查各P1/P2/P3及blocker/major/minor均0/0/0，无必要finding；
 十七实质冻结、只七状态收口。accepted只指Repository候选交付，不是Blueprint正式
-接受；后继核正式接受条件，最终七状态精确复核/Git集成和实际同步分别核对。
+接受；后继正式接受由CT181独立记录，C1及实际来源仍另片核定。
 
 [CT179 OAD 来源读取发行前提案](plans/CT179_OAD_SOURCE_BLUEPRINT_PROPOSAL.md)
 `accepted / oad-source-preissuance-proposal-reviewed`：[精确提案](plans/contract_foundation/OAD_SOURCE_BLUEPRINT_PROPOSAL.md)
@@ -660,35 +671,37 @@ ProductionReadiness 与独立批准；每次使用重读当前证明，保留不
 
 ## 当前已接受架构与信任输入
 
-新后继架构工作的显式当前选择是 [r30 standalone package](spec/blueprint/revisions/veronica-blueprint-kernel-v1-revision-0030/README.md)。
+新后继架构工作的显式当前选择是 [r31 standalone package](spec/blueprint/revisions/veronica-blueprint-kernel-v1-revision-0031/README.md)。
 十五canonical成员、完整有序六十effective ADR均在该包，无Git/旧包依赖。README内
 Candidate措辞是原生命周期中立内容，实际接受只由独立记录与包外预期共同验证。
 
 | 绑定 | 当前选择 |
 |---|---|
-| BlueprintRevision | `veronica-blueprint-kernel-v1-revision-0030` |
-| Blueprint Digest | `sha256:c4f56e87df040fb123d8fa3722e9f03ffb1bfb60d92cb6b4196fcac0c41d1629` |
+| BlueprintRevision | `veronica-blueprint-kernel-v1-revision-0031` |
+| Blueprint Digest | `sha256:3c61ad561a2ab32b1d4b186ef309da560bab8ce9889c5a8997cc11442331ca72` |
 | Package-external authority | `veronica-repository-owner` |
-| AcceptanceRecord identity | `87cd8d3e-6b5b-4e4c-994e-ecbcacb07ec1` |
-| Record Digest | `sha256:043342560b961e1efc522d677a83eb1f42f766418d71d06ea649ede63b469f9a` |
+| AcceptanceRecord identity | `d4e1bf95-ae1b-4df1-93f9-bdb94129f291` |
+| Record Digest | `sha256:35fa796a343660c034f75dd14636e9686391ce9cc1f8b4cb22402c2300904319` |
 
-本次所有者明确同意独立正式接受r30。主会话按该委托先固定以上包外预期和精确
-身份/路径预案，两名独立reviewer接受后依ADR-BP00-008-R4第8项单独发行r30与
-ADR-BP03-001-R2身份，并激活[计划完整列明的16原路径](plans/CT159_R30_BLUEPRINT_ACCEPTANCE.md)；
-未发行新protocol、不重发另59项ADR、不追认CT158已执行身份发行。随后依第9项
-另行发行[非规范ACCEPTANCE_RECORD](spec/blueprint/revisions/veronica-blueprint-kernel-v1-revision-0030/ACCEPTANCE_RECORD)，
-精确绑定该包与六十ADR，记录不进入包Digest，原16文件字节保持。
+本次所有者同意独立正式接受r31。第8项精确候选/身份/路径提案审查及owner另行
+发行已由CT179/CT180完成；本片不重新发行它们。主会话按本次委托先在package外
+固定以上消费预期及独立67行原稿，两名未参与修改的reviewer零finding后，依第9项
+另行发行[非规范ACCEPTANCE_RECORD](spec/blueprint/revisions/veronica-blueprint-kernel-v1-revision-0031/ACCEPTANCE_RECORD)。
+实际记录与已审原稿字节相同，绑定完整有序六十ADR；记录不进入包Digest，原16
+文件保持。包外预期先于记录固定，STATUS仅承载该委托选择，不由记录自选信任。
 
 消费必须显式提供上述独立预期，不从待信任记录读取预期authority/id/Digest。Git、
 目录、helper、review、ProjectControl或单独Digest匹配都不是接受authority；本协议
-不声称密码学签名、独立签发者认证或真实Grant来源/current。r30明确两Grant的BP03
-writer/独立key、每Run slot、计划身份预发行、BP01创建/失败与撤销/竞态边界，实际
-实现和场景验证仍待后继，不构成Contract/Gate/Application或生产成熟度。
+不声称密码学签名、独立签发者认证或真实Grant/OAD来源/current。r31新增OAD来源
+独立信任治理/reader准入、封闭A读取与自身完整Handling闭包的B、own-current及
+披露/效果重验边界；保留既有Grant/BP01创建规则及原owner。实际来源、策略、
+认证、current与消费排序证明仍待，不构成Contract/Gate/Application或生产成熟度。
 
-r29及更早包/接受记录不变，仍可在各自显式选择下合法消费。**C1已由CT160独立
+r30及更早包/接受记录不变，仍可在各自显式选择下合法消费。**C1已由CT160独立
 选择完整r30设计输入；现有C2 CSV/C3机器接口仍锁r29，其他候选保原r27/r28等锁，
 不自动升级、fallback或撤销旧接受**。义务/依赖差异与旧证明范围见[输入核定](plans/contract_foundation/R30_INPUT_DELTA.md)。
-后继须逐叶补新来源/重定位及机器编码/实际消费，不能把旧运行结果改标为r30通过。
+后继先独立核定完整r31的C1输入及义务差异，再逐叶补来源/机器编码与实际消费；
+不能把架构入口改选当C1迁移，也不能把旧运行结果改标为r31通过。
 
 ## 交付和验证
 

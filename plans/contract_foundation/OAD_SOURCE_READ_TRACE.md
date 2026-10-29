@@ -85,6 +85,12 @@ Registry/classifier-policy只按accepted原文作独立输入；本片没有把�
 classifier-policy writer分配给DCA。未从完整源唯一绑定writer/current/合法路径时，
 该真实proof及受影响C3后继继续受阻，不能从DCD字段或fixture构造推authority。
 
+fact_owner表示本行所声明事实的writer，original_source_owner另列其所引用原输入的
+独立来源；派生DCD/DHD字段不令DCA/DHA拥有所引用policy、registry或evidence。
+治理actor身份/独立认证和原治理scope授权分别追原来源；reader与Handling漂移
+分别追Lineage与DHA。跨owner顺序/重验行的多来源参数须逐type独立绑定，不是
+一个复合issuer、共享事务或新增A读取owner；enforcer只负责自己的披露/消费。
+
 ## 原fixture与条件consumer反查
 
 M11-01…19、D3-01…19、DH-01…10各对应本包精确原行，不据family/suffix推新规范。
@@ -117,7 +123,7 @@ surfaces列的B标签是C1条件路由，不令每一个owner/阶段无条件执
 
 当前/无Git的追溯一致性验证和实际r31接受消费、旧r30/工具核验，与未来case执行
 分别报告。本片实测当前/只含新r31包及必要C1/追溯输入的无Git导出，内容/双向引用
-检查通过，各27个内存破坏反例被拒绝；实际C1独立预期的r31 accepted消费均通过。
+检查通过，各34个内存破坏反例被拒绝（含7类原owner路由回归）；实际C1独立预期的r31 accepted消费均通过。
 另核r31/r30当前/各单包导出接受及admitted工具前后通过，108旧保护输入、17包
 文件、56受测机器及23旧表字节保持。反例只检追溯结构/来源与声明，不执行上述
 431领域要求或真实服务；原377+377/246及既有接受/候选反例仅复用未变范围。

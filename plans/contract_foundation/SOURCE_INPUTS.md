@@ -14,8 +14,8 @@ CT183有限追溯见下，C2/U2/C3及[收口板](CONTRACT_CLOSEOUT.md)C4–C7保
 行。A封闭控制读、B自身完整Handling、独立治理/认证/原披露准入、own-cut及实际
 披露/效果重验分别反查原owner；原Grant接口和registry/classifier-policy真实writer
 仍明确未决。A不新增DHD/OAD，B无第二OAD；合法读到native denied/unresolved不
-授业务权限。全表not_proven_here/not_executed；当前/单新包无Git各27结构反例
-拒绝及accepted消费通过，不证明任何真实服务，精确独立双审待完成。
+授业务权限。全表not_proven_here/not_executed；当前/单新包无Git各34追溯反例
+拒绝及accepted消费通过，不证明任何真实服务。一轮修正原owner路由，精确复审待完成。
 后继另选单个typed source的有限C3载体/consumer切片，先核原writer、独立认证/
 当前性/合法供给与验证能力；不能把DCA/DHA或opaque聚合代另一owner。当前caller
 bytes/reported链仍无fetch/认证/current服务，结果仍unverified及七项UNPROVEN。

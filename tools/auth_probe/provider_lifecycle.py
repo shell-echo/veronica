@@ -119,6 +119,10 @@ def unique_json(pairs):
     return result
 
 
+def reject_constant(value):
+    raise ProbeFailure("non-finite JSON constant")
+
+
 def discovery(port, timeout=1):
     """Use the existing OS curl for a total HTTP deadline and streamed size cap."""
     result = subprocess.run(["/usr/bin/curl", "-q", "--silent", "--noproxy", "*",
@@ -134,7 +138,7 @@ def discovery(port, timeout=1):
     raw, sep, status_code = result.stdout.rpartition(b"\n")
     if not sep or status_code != b"200" or len(raw) > 65536:
         raise ProbeFailure("discovery status/body bound")
-    data = json.loads(raw.decode("utf-8"), object_pairs_hook=unique_json)
+    data = json.loads(raw.decode("utf-8"), object_pairs_hook=unique_json, parse_constant=reject_constant)
     expected = f"http://127.0.0.1:{port}/realms/master"
     if not isinstance(data, dict) or data.get("issuer") != expected or data.get("token_endpoint") != expected + "/protocol/openid-connect/token":
         raise ProbeFailure("discovery differs from preselected issuer/endpoints")

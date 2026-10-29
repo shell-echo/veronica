@@ -26,6 +26,7 @@ class H(http.server.BaseHTTPRequestHandler):
         if mode=='wrong':data=json.dumps(dict(issuer='https://unrelated.invalid',token_endpoint='https://unrelated.invalid/token')).encode()
         if mode=='large':data=b'x'*65537
         if mode=='duplicate':data=('{"issuer":"wrong","issuer":"'+issuer+'","token_endpoint":"'+issuer+'/protocol/openid-connect/token"}').encode()
+        if mode=='nonfinite':data=data[:-1]+b',"extension":NaN}'
         self.send_response(302 if mode=='redirect' else 200)
         if mode=='redirect':self.send_header('Location','http://127.0.0.1:1/must-not-follow')
         self.send_header('Content-Length',str(len(data)));self.end_headers();self.wfile.write(data)
@@ -78,6 +79,11 @@ class LifecycleTests(unittest.TestCase):
         result = self.serve("duplicate")
         self.assertFalse(result["passed"])
         self.assertIn("duplicate", result["error"])
+
+    def test_nonfinite_json_is_failure(self):
+        result = self.serve("nonfinite")
+        self.assertFalse(result["passed"])
+        self.assertIn("non-finite", result["error"])
 
     def test_bad_shutdown_status_is_failure(self):
         result = self.serve("bad-stop")

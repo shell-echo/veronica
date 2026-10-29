@@ -1,5 +1,11 @@
 # 实施切片计划索引
 
+[CT187 单一上下文治理供给的输入与技术方向](CT187_GOVERNANCE_BOOTSTRAP_INPUTS.md)
+`blocked / governance-bootstrap-inputs-unavailable`：自主选择既有 ClientApplication
+service-principal branch 与 Keycloak/OAuth2 优先候选，继续交付输入/方案/恢复评估；
+原主体、认证/current 与治理授权未具备，真实接入不因技术选择而恢复。评估核验及
+精确双审各 0/0/0 通过；一实质冻结/七状态收口，最终复核与实际同步分别核对。
+
 [CT186 来源获取计划的已知依赖结构守卫](CT186_OAD_SOURCE_ACQUISITION_PLAN.md)
 `accepted / oad-source-acquisition-structure-subset`：有限核已声明获取图的循环、缺项及
 未准入输出依赖，复用 graphlib，不认证来源/当前性或放行 A/B；真实供给仍缺。

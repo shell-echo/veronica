@@ -9,6 +9,12 @@
 
 ## 当前后继进展
 
+[CT187](../CT187_GOVERNANCE_BOOTSTRAP_INPUTS.md)已按所有者委托自主选定所核 actor 分支和
+Keycloak/OAuth2 优先技术方向；[输入/恢复说明](GOVERNANCE_BOOTSTRAP_INPUTS.md)具体分开
+canonical identity、credential verifier、BP03 治理授权与 current 供给。可访问材料
+中未有这些真实输入，接入保持 blocked，项目外是否已有服务未知。评估核验及精确双审各 0/0/0 通过；一实质冻结/七状态收口，
+最终复核与实际同步分别核对；不以 Git/聊天权限、fixture 或新实验 root 替原 authority，不增加 helper。
+
 [CT186](../CT186_OAD_SOURCE_ACQUISITION_PLAN.md)核独立获取路径尚缺 producer，仅增加
 已声明图的已知循环/缺项/未准入输出依赖守卫；当前及 30 文件无 Git 导出各
 51 项通过，精确双审各 0/0/0；四实质冻结/七状态收口，已知结构子范围 accepted，

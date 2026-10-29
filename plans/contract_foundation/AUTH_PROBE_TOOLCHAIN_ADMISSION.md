@@ -2,8 +2,8 @@
 
 本说明由 [CT188](../CT188_AUTH_PROBE_TOOLCHAIN.md) 管理；只处理 Repository 工具制品，
 不是 Application dependency lock、Veronica source trust、平台 Gate 或服务部署准入。
-**候选已锁定，工具准入 blocked：两个实际发行包未取得，未执行版本诊断。**
-不能据此执行新制品或启动服务。唯一架构仍是完整 accepted r31，
+**实际发行包/许可静态核验已完成，独立执行前复核及版本诊断仍待完成。**
+当前不能据此启动服务。唯一架构仍是完整 accepted r31，
 Keycloak/JDK 来源、版本和代码不反向定义领域事实。
 
 ## 锁定选择与取舍
@@ -68,35 +68,34 @@ publisher HTTPS、release API digest、JDK checksum 与本地重算分别记录�
 
 ## 隔离诊断边界与当前结果
 
-仅 [计划](../CT188_AUTH_PROBE_TOOLCHAIN.md) 的 self-owned acquisition/probe 目录可写。
-静态核验、许可/归档检查和执行前独立复核完成前不执行新制品；若完成，仅各一次
-java -version、kc.sh --version，固定精确 runtime 路径，最小子进程环境、512MiB heap、
-自有 Java user.home/tmp、30s timeout 与 64KiB 输出界限，退出/进程及发行字节前后
-另核。无系统安装/全局 PATH/keyring 改动，不绕过 Gatekeeper/quarantine。
+本轮按 [计划](../CT188_AUTH_PROBE_TOOLCHAIN.md) 的恢复范围，用系统 curl IPv4
+逐跳校官方 host/TLS，取得原 exact 两发行包；实际三项大小及 SHA 均与 catalog
+一致。上轮 URLError 具体原因仍未知；传输成功不证明旧网络故障根因。
 
-不启动 server/start-dev、监听端点、创建 realm/client/用户/密钥、导入配置/秘密，
-不连接外部 IdP/数据库或使用任何真实身份。不是 OS 网络沙箱；本片只约束和观察
-确切工具诊断，不把它升格为生产隔离/认证证明。完整 cache/notices 保留在本片
-忽略目录供核验与后继复用，不提交二进制或复用带不明状态的展开目录。
-
-| 当前核验项 | 实际结果 |
+| 实际静态核验 | 结果与边界 |
 |---|---|
-| 三项发布元数据及 JDK publisher checksum | 与 exact catalog 字节数/摘要/URL 一致 |
-| Keycloak 公开维护者 advisories | 取到 83 条、无分页；保留上述 range 冲突，不称无漏洞 |
-| 第三方 HTML 报告 | 实际字节数/重算 SHA 与锁一致；静态解析 14 类许可条目 |
-| Keycloak ZIP、JDK TAR.GZ | 两包初轮连接失败；恢复 Keycloak 超时后停、JDK 未恢复；均未取得实际制品 |
-| 实际归档/完整 license-notice/传递依赖闭包 | 未验证，不能从主许可或报告推导 |
-| 独立执行前条件与 java/kc 版本探测 | 未完成/未执行；没有运行兼容或工具准入通过结论 |
+| Keycloak ZIP | 520 成员、192,352,845 展开字节；全部 CRC 通过、无链接/越界/重复路径，根 Apache-2.0 许可保留 |
+| Keycloak 486 JAR | 445 按 POM/文件名对 publisher 报告、38 原 product 对根许可、3 发行生成包；224 有嵌入 LICENSE/NOTICE 文件，完整保留 |
+| 第三方报告 | 806 组件、14 类许可条目；best-effort 自动生成，不是独立完整嵌入内容/SBOM 认证 |
+| JDK TAR.GZ | 550 成员、350,458,240 展开字节、无链接/越界/重复；242 legal 文件保留，实际 GPLv2/Classpath Exception/第三方说明已核 |
+| JDK release | Temurin 21.0.13+9-LTS、Darwin aarch64、source 前缀 2ab10ca20c19 与锁定来源一致 |
+| 解压权限与字节 | 91 目录 SGID 元数据由标准 data_filter 丢弃；964 文件逐一与归档相同，无 set-id 或组/其它人可写 |
+| 执行前审查与版本诊断 | 待完成；未启动 provider 或作服务准入 |
 
-报告明确为自动生成的 best-effort 信息；包含 BouncyCastle、EPL、GPL、LGPL、
-BSD、MIT、ISC、UPL 等 14 类条目。只保留原 HTML 并用文本解析，未运行 HTML
-或获取所链接内容；这不是实际 jar 一一映射或完整依赖许可证认证。
+第三方含 BouncyCastle、EPL、GPL、LGPL、BSD、MIT、ISC、UPL 等，完整 HTML 与嵌入
+notices 保留。上述对应基于 publisher 声明/包名/原内容，只为本片不改二进制、
+不再分发、无秘密/服务的有限工具诊断核对；没有把报告或根许可当所有嵌入
+内容的独立认证，没有进行全量传递漏洞扫描。PGP 未验及 advisory 冲突保持。
 
-获取进程已结束，五个零字节失败 part 保留；没有本片解压目录或新 Java/kc 进程、
-realm/DB/配置或服务监听。Repository 审查仅可接受锁定/核验记录的正确性，
-不接受尚未满足的工具执行前提。恢复须重新具备 exact 官方包的有界可核获取、
-实际字节/归档/完整 notice 检查及独立执行前条件；当前不滚动重试、不降级锁。
-旧治理输入缺口及 C2/U2/C3、正式 Contract/Gate/Application 全部保持开放。
+执行配方只准各一次固定 java -version、/bin/sh kc.sh --version，30s/64KiB
+输出硬界限、heap 512MiB/metaspace 256MiB、独立进程组、私有 Java home/tmp/
+错误文件、最小环境、禁 attach/perfdata/dump。wrapper 原样保留的子进程 wait/
+内置 exec 受同一预算；不手动重试/build/start。预先 snapshot 和运行后逐项比
+发行字节/模式/新增项、检查组为空。有限 TCP listener 采样不是 OS 网络隔离。
+
+只有独立精确执行前复核通过才运行；当前未执行、未配置 realm/client/用户/
+密钥或接 IdP/DB，未改变系统 Java/PATH/keyring/原 Contract 工具。即使版本
+通过，也不产生 source trust、Lineage/BP03 权限、current policy 或 A/B 披露结论。
 
 ## 更新、退出与后继
 

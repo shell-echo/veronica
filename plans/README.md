@@ -1,11 +1,9 @@
 # 实施切片计划索引
 
-[CT188 认证候选工具链与隔离版本探测](CT188_AUTH_PROBE_TOOLCHAIN.md)
-`blocked / auth-probe-artifacts-unavailable`：精确候选与发布元数据已核，许可报告
-摘要通过；两包初轮连接失败；Keycloak 恢复超时后停止、JDK 未恢复。
-实际包、完整许可与版本探测未过，
-工具未准入；一轮关闭归因 P3，精确双审各 0/0/0。三实质冻结、状态收口，
-最终精确复核/分支同步另核；不解除 CT187 原身份/治理供给阻塞。
+[CT188 认证工具实际包与有限版本诊断](CT188_AUTH_PROBE_TOOLCHAIN.md)
+`in_progress / auth-probe-execution-preflight`：沿用原锁/分支/PR 恢复实际包获取，
+字节/归档/许可/展开权限通过；先独立双审精确执行配方，再仅做版本诊断。
+旧冻结/审查不覆盖本轮新增事实，真实 provider/原身份/治理供给保持 blocked。
 
 [CT187 单一上下文治理供给的输入与技术方向](CT187_GOVERNANCE_BOOTSTRAP_INPUTS.md)
 `blocked / governance-bootstrap-inputs-unavailable`：自主选择既有 ClientApplication

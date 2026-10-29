@@ -1,13 +1,9 @@
 # Veronica 项目状态
 
-[CT188 认证候选工具链与隔离版本探测](plans/CT188_AUTH_PROBE_TOOLCHAIN.md)
-`blocked / auth-probe-artifacts-unavailable`：已锁 Keycloak 26.8.1、Temurin 21.0.13+9
-及报告，核官方元数据/来源和公开安全信息；许可报告字节摘要通过。两发行包
-初轮连接失败；Keycloak 恢复超时后停止，JDK 未恢复；实际包/完整许可闭包
-及版本诊断未验证，工具未准入。
-11 路径/962 本地链接及原输入/工具前后核验通过；一轮关闭归因 P3，精确双审
-各 0/0/0。三实质冻结、状态收口，最终精确复核与实际分支同步分别核对。
-不能称版本探测通过；CT187 真实接入仍 blocked。
+[CT188 认证工具实际包与有限版本诊断](plans/CT188_AUTH_PROBE_TOOLCHAIN.md)
+`in_progress / auth-probe-execution-preflight`：原锁下 curl 有界恢复成功，三项制品
+大小/SHA 及实际归档/许可/展开字节与权限通过；尚待独立执行前双审和版本诊断。
+未运行新 Java/Keycloak 或 provider，真实治理/认证/current 与 C3 整体仍开放。
 
 [CT187 独立治理供给输入与方向](plans/CT187_GOVERNANCE_BOOTSTRAP_INPUTS.md)
 `blocked / governance-bootstrap-inputs-unavailable`：主会话按委托自主选单 ClientApplication

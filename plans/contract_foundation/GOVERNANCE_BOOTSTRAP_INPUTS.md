@@ -4,12 +4,10 @@
 不是 Blueprint、Contract、身份发行、授权策略、平台 Gate 或部署配置。
 **真实认证与正面治理供给接入仍 blocked；技术方向已由主会话按所有者委托决定。**
 
-后继 [CT188](../CT188_AUTH_PROBE_TOOLCHAIN.md)已独立锁定 Keycloak/JDK 精确制品和
-有限版本探测边界；两包初轮连接失败，Keycloak 恢复超时后停、JDK 未恢复；实际包/
-完整许可/诊断未验证、工具
-准入 blocked；当前记录见[工具准入](AUTH_PROBE_TOOLCHAIN_ADMISSION.md)。
-下文“尚未选版/未具备”保留本评估交付时点；后继工具选择不补原领域输入或
-解除本页真实接入阻塞，也未产生 provider/SDK 的平台准入。
+[CT188](../CT188_AUTH_PROBE_TOOLCHAIN.md)已恢复原 exact 工具制品，实际字节/归档/
+许可与展开权限核验通过；[执行前条件](AUTH_PROBE_TOOLCHAIN_ADMISSION.md)和有限
+版本探测仍待完成。未启动 provider 或补原身份/治理/current，真实接入仍 blocked；
+不从 publisher 报告/摘要/版本推导领域合法性，原工具与机器锁不迁移。
 
 ## 当前决定与事实边界
 
@@ -17,8 +15,9 @@
 ClientApplication 上下文；不引入新的 actor 分支或 wire discriminator，不隐含
 Tenant/Principal 权限。首选 Keycloak 的 OAuth2 service-account/client-credentials
 与受保护 introspection 路径作后继接入候选，保留 SPIFFE/SPIRE 作为 workload
-attestation 备选。具体版本、运行时/SDK/Adapter 与依赖准入尚未选定，不称已安装
-或已采用到 Veronica 的正式机器输入；没有创建 realm、client、主体、密钥或服务。
+attestation 备选。工具精确版本/静态核验由 CT188 管理；provider 服务、SDK/Adapter
+及正式依赖准入尚未选定，未采用到 Veronica 正式机器输入；没有 realm/client、
+领域主体、密钥或服务。
 
 所有者要求自行决定技术方向，主会话据此承担选型和后继非生产验证规划；这
 不使仓库/GitHub/聊天身份成为某个 OperationActorRef。工程委托与原 authority
@@ -27,7 +26,7 @@ attestation 备选。具体版本、运行时/SDK/Adapter 与依赖准入尚未�
 | 已确认 | 本片可访问输入中的缺口 | 仍未知 |
 |---|---|---|
 | r31 接受三种 actor alternatives，所选分支无隐式 Tenant | 无可依赖的具体 BusinessApplication/ClientApplication/service principal、当前映射或授权上下文 | 项目外是否已有 provider/治理材料；未探测未知后台、私人凭据或其它项目 |
-| BP03 治理 trust/read policy，Lineage 写 canonical identity/mapping | 无原 credential issuer/verifier、当前撤销来源、治理操作授权和首次根供给 | 未锁定 provider/SDK/JDK 的版本或供应链准入，也未证明目标环境可运行 |
+| BP03 治理 trust/read policy，Lineage 写 canonical identity/mapping | 无原 credential issuer/verifier、当前撤销来源、治理操作授权和首次根供给 | 工具候选/静态核验见 CT188；provider 服务/SDK 与跨边界运行尚未准入 |
 | CT184–185 只登记另行发行的 Ref 并读内部当前 cut；CT186 只核已声明依赖结构 | 无真实 OAD producer、合法 A/B reader/disclosure/Handling 闭包 | 外部部署、保护级别、运维和 production 资格均未评估 |
 
 上述“无”只指本片可访问并核对的项目材料中没有可依赖输入，不是全局不存在声明。
@@ -56,7 +55,8 @@ mapping 和治理操作授权；证书/令牌/private framework role 不是 Vero
 ## 成熟候选与自定义方案比较
 
 以下只归纳于 2026-10-29 核对的公开官方文档；外部技术资料非 Veronica 架构权威，
-网页 latest 也不是依赖版本锁。没有下载/执行候选源码、package、镜像或 SDK。
+网页 latest 也不是依赖版本锁。比较本身不安装/执行；实际工具获取/诊断由
+CT188 独立管理，未运行 provider 服务/协议或引入 SDK。
 
 | 候选 | 可复用机制 | 本项目仍须独立供给／验证 | 处置与 Adapter 边界 |
 |---|---|---|---|
@@ -78,13 +78,13 @@ mapping 和治理操作授权；证书/令牌/private framework role 不是 Vero
 | 输入 | 原责任与必须可核内容 | 当前状态 |
 |---|---|---|
 | 一个既有主体及上下文 | Lineage canonical identity/mapping 的原来源：一个 BusinessApplication/ClientApplication 及其 service principal，当前有效性/同源 lineage；不得补 Tenant/Principal 或借同名外部主体合并 | 未具备，不编造实例/UUID/Ref |
-| 原 credential 验证路径 | 在对应原 authority 边界确定 issuer/verifier、可信材料/端点、受众/用途、凭证交付保护和失效/撤销来源；独立于所求 OAD/response/未准入读 | 未具备；后继先选具体 provider/runtime/版本并做供应链准入 |
+| 原 credential 验证路径 | 在对应原 authority 边界确定 issuer/verifier、可信材料/端点、受众/用途、凭证交付保护和失效/撤销来源；独立于所求 OAD/response/未准入读 | 未具备；CT188 工具候选不代真实 issuer、凭证路径或治理授权 |
 | 身份与认证分离 | 已验证外部主体到 canonical identity 的独立映射/当前依据；read 阶段另需 Lineage reader 认证，不把 provider role 当 Scope | 未具备，旧 fixture 不供真实性 |
 | 治理操作授权 | 原 BP03 治理边界可检验的 actor/操作/目标上下文/材料/权限依据；认证或 realm 管理员身份本身不授权 first trust/rotation/recovery | 未具备；不自行规定必须另一 OAD 或用 A/B 读反向授权 |
 | 首次及当前治理供给 | 既有独立授权的 first trust、精确 scope/lineage、verification material、source mapping、read-policy revision/epoch/current disposition 与 rotation/revocation 材料 | 未具备；不选择新 Grant key/per-Run head 或捏造 current 服务 |
 | 原 source 合法供给 | 每个原 owner 的当前 mapping/disclosure/适用限制；真实 A/B 还须各自完整前置、Handling/原谓词与披露重验 | 未具备；first credential 集成也不关闭 A/B |
 | 可验证非生产运行边界 | 自有 namespace/数据/端口/进程/凭据寿命与清理，明确环境；新服务或 fixture 只能证明其试验范围，不成为真实平台事实 | 待独立接入计划确定；本片不启动服务或接触共享后台 |
-| 具体依赖与退出方案 | 精确 Keycloak/JDK/Adapter 或备选实现版本、来源/许可证/安全/升级/供应链与替换边界，框架私有值不进入平台事实 | 未准入，不安装或执行 |
+| 具体依赖与退出方案 | 精确 Keycloak/JDK/Adapter 或备选实现版本、来源/许可证/安全/升级/供应链与替换边界，框架私有值不进入平台事实 | CT188 工具静态核验已完成、版本诊断待复核；provider 服务/SDK 与正式依赖仍未准入 |
 
 资料可由后继工程计划逐项生成/接入；其中涉及真实领域身份/授权的部分仍须有
 相应原 authority 的可验证依据。隔离实验 realm 和新测试主体有助验证机制，但

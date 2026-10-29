@@ -2,12 +2,10 @@
 
 ## 精确认证工具候选与边界
 
-[CT188](../CT188_AUTH_PROBE_TOOLCHAIN.md)及[有限准入](AUTH_PROBE_TOOLCHAIN_ADMISSION.md)
-锁定独立 Keycloak/JDK 候选与无服务诊断边界；发布元数据及报告摘要通过，两实际
-发行包初轮连接失败；Keycloak 恢复超时后停、JDK 未恢复。归档/完整许可及版本
-诊断未验证，工具准入 blocked。
-它们不作 source fact/SDK 或业务 Contract 输入，原工具/机器锁不迁移。真实原身份/
-治理授权/current/合法 A/B 和 C3 整体仍缺，不能从版本或 publisher hash 推导。
+[CT188](../CT188_AUTH_PROBE_TOOLCHAIN.md)已恢复原 exact 工具制品，实际字节/归档/
+许可与展开权限核验通过；[执行前条件](AUTH_PROBE_TOOLCHAIN_ADMISSION.md)和有限
+版本探测仍待完成。未启动 provider 或补原身份/治理/current，真实接入仍 blocked；
+不从 publisher 报告/摘要/版本推导领域合法性，原工具与机器锁不迁移。
 
 ## 独立治理供给的真实输入阻塞
 

@@ -6,10 +6,10 @@
 
 ## 当前结论与规划边界
 
-[CT188](../CT188_AUTH_PROBE_TOOLCHAIN.md)仅选择并核 exact Keycloak/JDK 工具制品与无
-服务诊断边界；元数据及许可报告摘要通过，两包初轮连接失败，Keycloak 恢复超时后停、JDK 未恢复；
-实际包/完整许可/版本诊断未验证，工具准入 blocked。没有 Contract/SDK 锁迁移、
-provider 服务、身份或权限发行，CT187 的实际治理供给及 C3 整体仍 blocked/open。
+[CT188](../CT188_AUTH_PROBE_TOOLCHAIN.md)已恢复原 exact 工具制品，实际字节/归档/
+许可与展开权限核验通过；[执行前条件](AUTH_PROBE_TOOLCHAIN_ADMISSION.md)和有限
+版本探测仍待完成。未启动 provider 或补原身份/治理/current，真实接入仍 blocked；
+不从 publisher 报告/摘要/版本推导领域合法性，原工具与机器锁不迁移。
 
 [CT187](../CT187_GOVERNANCE_BOOTSTRAP_INPUTS.md)真实接入因原主体/认证/治理授权/current
 材料缺失而 blocked；继续交付自主技术方向、成熟比较和恢复输入评估，不新添

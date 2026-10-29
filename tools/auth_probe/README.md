@@ -3,9 +3,9 @@
 [Catalog](artifacts.lock.json) pins Keycloak 26.8.1, Temurin 21.0.13+9 HotSpot
 macOS aarch64 JDK and the matching Keycloak third-party report. This is repository
 tooling metadata, not an Application lock, platform source-trust record or Gate.
-Both binary archives remain unavailable after bounded connection failures; no
-archive extraction or Java/Keycloak command was performed. Tool admission is
-blocked. The matching notice report alone passed byte-count/SHA-256 comparison.
+Both exact binary archives and the notice report now pass byte-count/SHA-256
+checks. Static archive/legal checks and extraction byte/permission checks pass;
+independent execution preflight and version diagnostics are still pending.
 Selection, license/security limits and actual results belong to the
 [admission](../../plans/contract_foundation/AUTH_PROBE_TOOLCHAIN_ADMISSION.md) and
 [CT188 plan](../../plans/CT188_AUTH_PROBE_TOOLCHAIN.md).
@@ -23,7 +23,7 @@ but not verified with a newly introduced crypto tool. The admission is bounded
 to the exact diagnostic, not server startup, remote inputs or secret-bearing use.
 
 After actual archive/license checks and independent execution preflight only,
-the plan permits one `java -version` and one `kc.sh --version`, with isolated
+the plan permits one `java -version` and one `/bin/sh kc.sh --version`, with isolated
 paths/environment, timeout/output/memory bounds and process/byte checks. There
 is no start/start-dev command, realm/client creation, token/introspection call,
 provider setup or public listener in this slice. Do not reuse version success

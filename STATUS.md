@@ -3,8 +3,9 @@
 [CT184 单个OAD本地处置源](plans/CT184_OAD_LOCAL_DISPOSITION_SOURCE.md)
 `in_progress / oad-local-disposition-source`：选BP03 exact OAD own local cut，独立r31
 候选实现owner内部SQLite事务日志、完整cut生产与本地当前消费核验；事件/幂等/
-未发送intent/审计及cut锚点同事务。当前及27文件无Git导出各19项测试通过，精确
-双审待完成。登记引用不发行OAD，局部无已知限制不授业务权限；完整日志含其它
+未发送intent/独立待审计义务及cut锚点同事务。当前及27文件无Git导出各26项通过，
+第1轮修复后精确双审待完成。登记引用不发行OAD，局部无已知限制不授业务权限；
+完整日志含其它
 引用，不是A/B可披露响应。真实治理/认证/合法current供给、选择性披露及效果
 重验仍缺，C2/U2/C3–C7/Application开放。历史已审基线已归并main，本轮所有者
 明确授权核验后直接合并PR；早先人工合并文字只记录当时授权。旧C1/机器锁、

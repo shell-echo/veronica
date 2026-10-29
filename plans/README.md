@@ -29,7 +29,7 @@ finding双审后，已单独发行接受记录，r31正式接受；原16文件�
 17文件无Gitaccepted各1正例及42反例通过。发行后双审各P1/P2/P3与blocker/major/
 minor均0/0/0，无必要finding；17实质冻结/八状态收口。CT181交付时C1仍r30，后继
 选择见CT182；机器输入及真实
-来源未迁移，C2/U2/C3保持开放。最终精确复核/Git同步分别核对，PR合并由人工执行。
+来源未迁移，C2/U2/C3保持开放。最终精确复核/Git同步分别核对；原PR现已归并main。
 
 [CT180 OAD 来源读取 Blueprint 候选](CT180_OAD_SOURCE_BLUEPRINT_CANDIDATE.md)
 `accepted / oad-source-blueprint-candidate-baseline`：owner已另行发行已审r31/两个ADR及24路径。

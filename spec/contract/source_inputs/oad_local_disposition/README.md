@@ -32,12 +32,19 @@ BP03 alone owns OAD committed identity and local restriction/successor knowledge
 SQLite connection in explicit transaction mode. SQLite connections/SQL/private
 tables are not normalized Contract fields, public Ports or Application-facing APIs.
 The adapter neither accepts database paths from a message nor opens a source URL.
-Tests allocate their own temporary databases and close all connections.
+Tests allocate their own temporary databases and close all connections. Each
+transaction rejects read-uncommitted isolation, insufficient synchronization and
+unsafe journal modes before accessing state. Disk stores require rollback journals
+or WAL; MEMORY journals are allowed only for ephemeral in-memory databases. SQL
+uses the main schema explicitly so temporary tables cannot impersonate the source.
 
 `apply(canonical_command_bytes)` handles `register`, `restrict`, and `supersede`
 as local encoding tags. Each transaction validates the complete previous history,
 compares the exact expected cut, and commits the event, request idempotency/payload,
-unsent publication intent, immutable event audit, and internal committed cut anchor.
+unsent publication intent, separate pending expected-audit obligation addressed to
+the original Audit Append Authority, and internal committed cut anchor. The local
+domain event is not an AuditRecord; only the original Audit Append Authority may
+append that record. Both obligations bind the canonical event base independently.
 An insert or anchor failure rolls back the whole update. Reopening validates the
 stored anchor/history; a missing committed suffix is corruption, not a new current
 cut. The anchor detects inconsistency within owned storage, not an attacker rewriting
@@ -54,14 +61,16 @@ own local status cannot restore its predecessor or prove its upstream authorizat
 
 An exact idempotent retry returns the original historical receipt; a different
 payload conflicts. The current store is unchanged. Publication intents remain
-unsent; this candidate performs no Outbox delivery, Inbox settlement or external effect.
+unsent and expected-audit obligations remain pending; this candidate performs no
+Outbox delivery, AuditRecord append/acknowledgment, reconciliation, Inbox settlement
+or external effect.
 
 ## Cut production and consumption
 
 `snapshot()` returns canonical bytes of the entire bounded owner-local journal.
 `verify_cut(raw, expected_context=..., expected_cut=..., requested=...)` independently
 checks bytes, authority, Ref, context, ordered history, predecessor comparisons,
-request/intent bindings and the exact expected cut. That expected cut must come from
+request/intent/expected-audit bindings and the exact expected cut. That expected cut must come from
 an independent original source; copying a Digest from the candidate authenticates
 nothing. `check_current(raw, requested)` obtains the expected cut from an actual
 current local transaction snapshot rather than a caller's reported-current flag.
@@ -88,7 +97,9 @@ is created. Initial WorkOrder/root admission receives no extra OAD requirement.
 
 Tests use synthetic references and owner-local transitions, not actual issued OADs
 or source authentication. They exercise rollback, persistence/restart, actual SQLite
-two-connection competition, exact history, tampering/omission, replay, identity/context
+two-connection competition and shared-cache dirty-read rejection, unsafe journal/
+synchronization drift, pending audit obligations, exact history, tampering/omission,
+replay, identity/context
 binding, resource limits and alias isolation. Database restart and transaction tests
 are not power-loss qualification or production concurrency/performance guarantees.
 

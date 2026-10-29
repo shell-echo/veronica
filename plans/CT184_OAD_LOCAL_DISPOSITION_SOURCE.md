@@ -15,7 +15,7 @@
 ## 唯一适用输入与剩余缺口
 
 C1选择的完整accepted r31、独立包外接受预期及两个完整BP03-001-R3/BP03R2-001-R2
-是权威；重点member01:26/64–70、member04:142–274、member06:104–144及member11
+是权威；重点member01:26/33/64–70、member04:142–274、member06:104–144及member11
 对应要求。CT183的有限追溯仅作分派，尤其O295–O311/O320–O333，不替规范。
 
 单个typed source选BP03的精确OAD own local consumability-disposition cut。BP03是
@@ -33,7 +33,8 @@ cut后无撤销、one-use、Approval/OAD-use或物理fence，初始创建无第�
 
 新建独立r31源输入候选，原owner内部事务写入OAD引用登记、restriction和显式
 successor知识，保有序local comparison、幂等payload、未发送publication intent及
-不可变事件审计。登记仅记录已由原BP03产生的OAD引用，不实现OAD发行或授权判断。
+独立pending expected-audit义务，指向原Audit Append Authority；本地事件不是
+AuditRecord，不执行实际append/确认。登记仅记录原BP03产生的OAD引用，不发行或授权。
 SQLite内部持有与事件同事务更新的已提交序位/cut摘要锚点，以拒绝缺后缀或元数据/
 日志不一致；这只检测本地损坏，不认证任意外来数据库或防篡改者同时重写所有存储。
 一个明确context Digest分隔本地候选日志，非新Kernel Ref、Grant key或per-Run head。
@@ -96,9 +97,16 @@ alias、同逻辑版本重绑、缺/未知/未登记、读后restriction及cut�
 
 ## 当前验证
 
-当前及仅r31包/必要机械依赖的27文件无Git导出，各19项本片测试通过；源输入
+当前及仅r31包/必要机械依赖的27文件无Git导出，各26项本片测试通过；源输入
 actual accepted与工具前后保持。另核r31/r30当前/各独立包accepted通过；112旧保护
 输入、17包、56受测机器、原26CSV和CT183实质不变。14路径/928本地链接与锚点/
-编码/Git检查通过，精确独立双审待完成，集中返修0轮。初始导出缺原工具锁与
+编码/Git检查通过，精确独立双审待完成，集中返修1轮。初始导出缺原工具锁与
 文档检查将JSON Schema正则误识别为Markdown链接已分别在harness纠正；失败现场
 保留，产品断言/范围未弱化。真实服务/623全量未执行，旧证据只复用未变范围。
+
+第1轮集中返修闭合两项P2：内部domain event不能代AuditRecord，按member01:33将
+指向原Audit Append Authority的独立expected-audit pending义务、事件绑定和发布
+意图同事务保存；不发行或确认AuditRecord。另在连接接纳及每次事务前核安全
+隔离、同步与journal模式，拒绝dirty-read/关闭rollback模式；SQL固定main schema，
+不让temp表冒充source。补真实shared-cache双连接、OFF journal回滚破坏与义务
+缺失/错绑/原子性反例。范围仍14路径，不增owner/服务或关闭真实认证/披露缺口。

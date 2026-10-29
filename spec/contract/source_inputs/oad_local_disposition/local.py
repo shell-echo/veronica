@@ -98,6 +98,7 @@ def replay(cut):
         need(event['request_digest'] == digest(c.canonical_json(q)), 'request-digest')
         base = {k: event[k] for k in ('sequence', 'request', 'request_digest')}
         need(event['intent']['event_digest'] == digest(c.canonical_json(base)), 'intent-binding')
+        need(event['expected_audit']['event_digest'] == digest(c.canonical_json(base)), 'audit-obligation-binding')
         target, successor = q['target'], q['successor']
         key = version_key(target)
         need(key not in refs or refs[key] == target, 'reference-rebind')
@@ -155,13 +156,13 @@ class LocalStore:
         need(connection.isolation_level is None and not connection.in_transaction, 'connection-transaction')
         empty(context_digest)
         self.connection, self.context = connection, context_digest
-        connection.execute('PRAGMA synchronous=FULL')
+        connection.execute('PRAGMA main.synchronous=FULL')
         if create:
             with self.transaction(write=True):
-                need(not connection.execute('SELECT name FROM sqlite_master').fetchall(), 'foreign-database')
-                connection.execute('CREATE TABLE local_meta (context TEXT NOT NULL, encoding TEXT NOT NULL, sequence INTEGER NOT NULL, cut_digest TEXT NOT NULL)')
-                connection.execute('CREATE TABLE local_events (sequence INTEGER PRIMARY KEY, request_id TEXT NOT NULL UNIQUE, event BLOB NOT NULL)')
-                connection.execute('INSERT INTO local_meta VALUES (?, ?, ?, ?)',
+                need(not connection.execute('SELECT name FROM main.sqlite_master').fetchall(), 'foreign-database')
+                connection.execute('CREATE TABLE main.local_meta (context TEXT NOT NULL, encoding TEXT NOT NULL, sequence INTEGER NOT NULL, cut_digest TEXT NOT NULL)')
+                connection.execute('CREATE TABLE main.local_events (sequence INTEGER PRIMARY KEY, request_id TEXT NOT NULL UNIQUE, event BLOB NOT NULL)')
+                connection.execute('INSERT INTO main.local_meta VALUES (?, ?, ?, ?)',
                                    (self.context, ENCODING, 0, digest(encode('Cut', empty(self.context)))))
         self.snapshot()
 
@@ -169,6 +170,12 @@ class LocalStore:
     def transaction(self, *, write=False):
         db = self.connection
         need(db.isolation_level is None and not db.in_transaction, 'connection-transaction')
+        need(db.execute('PRAGMA read_uncommitted').fetchone() == (0,), 'unsafe-read-isolation')
+        need(db.execute('PRAGMA main.synchronous').fetchone()[0] in (2, 3), 'unsafe-synchronous')
+        mode = db.execute('PRAGMA main.journal_mode').fetchone()[0]
+        main = next(row for row in db.execute('PRAGMA database_list') if row[1] == 'main')
+        need(mode in ('delete', 'truncate', 'persist', 'wal') or
+             (mode == 'memory' and main[2] == ''), 'unsafe-journal-mode')
         db.execute('BEGIN IMMEDIATE' if write else 'BEGIN')
         try:
             yield
@@ -180,13 +187,13 @@ class LocalStore:
 
     def _snapshot(self):
         db = self.connection
-        metadata = db.execute('SELECT context, encoding, sequence, cut_digest FROM local_meta').fetchall()
+        metadata = db.execute('SELECT context, encoding, sequence, cut_digest FROM main.local_meta').fetchall()
         need(len(metadata) == 1 and metadata[0][:2] == (self.context, ENCODING), 'store-context')
         last_sequence, committed_cut = metadata[0][2:]
-        count, size = db.execute('SELECT COUNT(*), COALESCE(SUM(length(event)), 0) FROM local_events').fetchone()
+        count, size = db.execute('SELECT COUNT(*), COALESCE(SUM(length(event)), 0) FROM main.local_events').fetchone()
         need(count <= 64 and size <= 65536, 'store-budget')
         cut = empty(self.context)
-        for index, request_id, raw in db.execute('SELECT sequence, request_id, event FROM local_events ORDER BY sequence'):
+        for index, request_id, raw in db.execute('SELECT sequence, request_id, event FROM main.local_events ORDER BY sequence'):
             need(type(raw) is bytes, 'event-bytes')
             event = c.parse_json(raw)
             need(type(event) is dict and type(event.get('request')) is dict, 'stored-event-shape')
@@ -215,13 +222,15 @@ class LocalStore:
                     return encode('Cut', cut)  # Historical receipt only; never restores current eligibility.
             need(q['expected_cut'] == digest(current), 'predecessor-cut')
             event = dict(sequence=len(cut['events']) + 1, request=q, request_digest=digest(command_raw))
-            event['intent'] = dict(event_digest=digest(c.canonical_json(event)), state='unsent')
+            event_digest = digest(c.canonical_json(event))
+            event['intent'] = dict(event_digest=event_digest, state='unsent')
+            event['expected_audit'] = dict(event_digest=event_digest, destination_authority='Audit Append Authority', state='pending')
             cut['events'].append(event)
             replay(cut)
             candidate = encode('Cut', cut)  # Full cut budget checked before any state change.
-            self.connection.execute('INSERT INTO local_events VALUES (?, ?, ?)',
+            self.connection.execute('INSERT INTO main.local_events VALUES (?, ?, ?)',
                                     (event['sequence'], q['idempotency'], c.canonical_json(event)))
-            updated = self.connection.execute('UPDATE local_meta SET sequence=?, cut_digest=? WHERE cut_digest=?',
+            updated = self.connection.execute('UPDATE main.local_meta SET sequence=?, cut_digest=? WHERE cut_digest=?',
                                               (event['sequence'], digest(candidate), digest(current)))
             need(updated.rowcount == 1, 'committed-cut-comparison')
             return candidate

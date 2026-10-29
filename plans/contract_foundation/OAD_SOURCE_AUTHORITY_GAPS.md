@@ -10,7 +10,7 @@
 ## 当前后继进展
 
 [CT184](../CT184_OAD_LOCAL_DISPOSITION_SOURCE.md)选[单个BP03本地cut候选](../../spec/contract/source_inputs/oad_local_disposition/README.md)，
-以实际owner内部日志生产/消费核验补局部原语，当前及单r31包无Git各19项测试
+以实际owner内部日志生产/消费核验补局部原语，当前及单r31包无Git各26项测试
 通过，精确双审待完成。它不提供actor/reader认证或A/B endpoint；完整日志可能
 含其它OAD/intent，不能直接披露。真实信任/当前策略/原披露和Handling等独立
 来源仍缺，跨边界正面实现blocked；不因SQLite或摘要相等提升权限。旧模型锁

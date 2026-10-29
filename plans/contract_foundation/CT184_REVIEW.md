@@ -9,7 +9,9 @@ writer，独立双审仅读精确候选、不再委派；沿用已确认角色�
 [计划](../CT184_OAD_LOCAL_DISPOSITION_SOURCE.md)及[实现边界](../../spec/contract/source_inputs/oad_local_disposition/README.md)
 仅消费完整accepted r31。BP03独占OAD committed identity和本地restriction/successor；
 producer登记原引用而不发行OAD。SQLite在同一事务提交事件/幂等payload、unsent
-publication intent、审计和内部cut锚点。本地consumer从实际事务快照核当前完整
+publication intent、指向原Audit Append Authority的独立pending expected-audit义务
+和内部cut锚点。本地事件不是AuditRecord，不执行append/确认。
+本地consumer从实际事务快照核当前完整
 cut，拒绝遗漏/损坏/竞争/读后漂移；纯consumer的expected cut仍须独立供给，自洽
 Digest不供认证。LocalDisposition不含authorized结果，完整日志仅供owner内部，
 不直接作为最小合法A/B响应。治理provisioner按具体actor branch/原边界核定。
@@ -21,7 +23,7 @@ runtime（bundled public-domain许可证），工具未改。
 
 ## 实测与证据边界
 
-当前与仅含r31包/本片/必要机械依赖的27文件无Git导出各19项测试通过，覆盖实际
+当前与仅含r31包/本片/必要机械依赖的27文件无Git导出各26项测试通过，覆盖实际
 SQLite重启/双连接竞争、INSERT失败及后续锚点UPDATE失败的全事务rollback、缺已
 提交后缀、Ref重绑、前驱/幂等冲突、restriction/successor/循环、读后漂移、历史/
 intent/上下文/编码/预算及alias。完整cut先验证Schema，前缀复用hashlib状态副本
@@ -34,7 +36,12 @@ admitted工具前后通过；112旧保护输入/17包/56受测机器/26原CSV保
 246及既有接受/追溯断言仅按未变范围复用，未新跑623全量或真实服务。14路径/
 编码/Git及928本地链接与锚点检查通过，精确双审待完成。文档检查最初将JSON
 Schema正则误当Markdown链接，已将链接提取限于Markdown，仍核全部14文件编码/
-路径；无产品改动或断言弱化。初次候选集中返修0轮。
+路径；无产品改动或断言弱化。
+
+第1轮集中返修：补独立expected-audit pending义务，纠正本地事件不是AuditRecord；
+逐事务拒绝read_uncommitted、OFF journal/不安全同步及磁盘MEMORY模式，main表限定
+防temp冒充。新反例涵盖真实shared-cache脏读、WAL重启、配置漂移及义务缺失/错绑。
+原19项边界保留；预算测试同时核字节与计数上限，不预设哪个先达到。精确复审待完成。
 
 ## 审查、Git与后继
 

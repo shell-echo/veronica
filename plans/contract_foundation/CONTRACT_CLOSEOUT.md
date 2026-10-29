@@ -7,7 +7,7 @@
 ## 当前结论与规划边界
 
 [CT184](../CT184_OAD_LOCAL_DISPOSITION_SOURCE.md)的[单个BP03本地处置源](../../spec/contract/source_inputs/oad_local_disposition/README.md)
-实现内部SQLite事务producer/consumer候选，当前及单r31包无Git各19项测试通过，
+实现内部SQLite事务producer/consumer候选，当前及单r31包无Git各26项测试通过，
 精确双审待完成；原writer不变，真实认证/合法供给、A/B表示和披露/effect仍开放。
 局部cut不证明native授权或来源服务，C2/U2/C3–C7/Application未提升。历史已审
 基线已归并main，本轮授权核验后直接处理PR，旧人工合并文字只记录当时范围。

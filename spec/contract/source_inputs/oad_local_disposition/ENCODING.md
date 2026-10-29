@@ -22,8 +22,12 @@ No command contains trusted/authenticated/current/authorized/Gate booleans.
 `Cut`: encoding `veronica-oad-local-cut-jcs-v1`, original authority, context Digest
 and all ordered events through this snapshot. An event contains its contiguous
 local sequence, exact command, SHA-256 canonical command Digest and an unsent intent
-bound to the SHA-256 canonical event base (sequence/command/request Digest). The event
-is also the immutable local audit record. The cut has no self-referential Digest field;
+bound to the SHA-256 canonical event base (sequence/command/request Digest). A
+separate `expected_audit` obligation binds the same event base, names the original
+`Audit Append Authority` as destination, and remains `pending`. It cannot be absent,
+redirected, declared appended or rebound to another event. The local domain event
+and this expected obligation are not an AuditRecord or its acknowledgment; actual
+append/reconciliation is not implemented. The cut has no self-referential Digest field;
 its Digest is computed from complete canonical bytes and independently expected.
 
 Each command's expected previous cut must equal the canonical prefix Digest. The
@@ -48,11 +52,16 @@ integers. A caller cannot select a schema, checker, URI or Python path through J
 ## Internal storage and independent inputs
 
 The SQLite adapter uses an original-owner-assigned connection with explicit
-transactions. A new store requires an empty database. Context/codec and internal
+transactions. Every transaction checks read-uncommitted is OFF, synchronous is FULL
+or EXTRA, and the main journal mode preserves rollback. Disk stores accept DELETE,
+TRUNCATE, PERSIST or WAL; MEMORY is only for ephemeral in-memory databases, and OFF
+is always rejected. SQL explicitly names main tables. A new store requires an empty
+database. Context/codec and internal
 committed sequence/cut anchor are preserved with every event in one transaction;
 the anchor is a storage integrity/comparison aid, not a Grant head or new Kernel fact.
-Snapshots validate all stored events, idempotency bindings, intents and the anchor.
-Neither a prefix-only store nor a missing intent is accepted as complete state.
+Snapshots validate all stored events, idempotency bindings, publication intents,
+expected-audit obligations and the anchor. Neither a prefix-only store nor a missing
+publication/audit obligation is accepted as complete state.
 
 For an exact retry, the original prefix is a historical receipt even if later
 restrictions exist. `check_current` compares against the actual owner-local snapshot

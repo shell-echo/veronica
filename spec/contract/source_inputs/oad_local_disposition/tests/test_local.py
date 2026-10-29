@@ -5,6 +5,7 @@ import tempfile
 from pathlib import Path
 import threading
 import unittest
+import uuid
 
 import local as m
 
@@ -41,6 +42,8 @@ class LocalTests(unittest.TestCase):
         self.assertEqual(self.store.check_current(result, ref()).disposition, 'no-local-restriction')
         event = m.decode('Cut', result)['events'][0]
         self.assertEqual(event['intent']['state'], 'unsent')
+        self.assertEqual(event['expected_audit']['state'], 'pending')
+        self.assertEqual(event['expected_audit']['destination_authority'], 'Audit Append Authority')
         self.assertEqual(event['request_digest'], m.digest(m.encode('Command', event['request'])))
         self.assertFalse(hasattr(self.store.check_current(result, ref()), 'authorized'))
 
@@ -209,12 +212,128 @@ class LocalTests(unittest.TestCase):
         self.assertEqual(self.db.execute('SELECT COUNT(*) FROM local_events').fetchone()[0], 0)
 
     def test_budget_failure_preserves_previous_state(self):
-        for i in range(64):
-            self.store.apply(command(self.store, target=ref('d'+str(i)), key='q'+str(i)))
-        before = self.store.snapshot()
+        # Either the byte or event bound may be reached first; every rejected
+        # append must preserve all previously committed state and obligations.
+        for i in range(65):
+            before = self.store.snapshot()
+            try:
+                self.store.apply(command(self.store, target=ref('d'+str(i)), key='q'+str(i)))
+            except m.Rejection as error:
+                self.assertIn(error.code, ('size', 'schema'))
+                self.assertGreaterEqual(i, 32)
+                self.assertEqual(self.store.snapshot(), before)
+                break
+        else:
+            self.fail('neither finite cut bound enforced')
+        value = m.decode('Cut', before)
+        value['events'] = [value['events'][0]] * 65
         with self.assertRaises(m.Rejection):
-            self.store.apply(command(self.store, target=ref('extra'), key='extra'))
+            m.encode('Cut', value)
+
+    def test_expected_audit_is_separate_pending_and_bound(self):
+        raw = self.store.apply(command(self.store))
+        original = m.decode('Cut', raw)
+        event = original['events'][0]
+        self.assertEqual(event['intent']['event_digest'], event['expected_audit']['event_digest'])
+        changes = [lambda v:v['events'][0].pop('expected_audit'),
+                   lambda v:v['events'][0]['expected_audit'].update(destination_authority=m.AUTHORITY),
+                   lambda v:v['events'][0]['expected_audit'].update(state='appended'),
+                   lambda v:v['events'][0]['expected_audit'].update(event_digest=m.digest(b'other event'))]
+        for change in changes:
+            v = copy.deepcopy(original)
+            change(v)
+            with self.assertRaises(m.Rejection):
+                candidate = m.encode('Cut', v)
+                m.verify_cut(candidate, expected_context=CTX, expected_cut=m.digest(candidate), requested=ref())
+
+    def test_shared_cache_dirty_reads_cannot_become_committed_cuts(self):
+        uri = 'file:ct184-'+uuid.uuid4().hex+'?mode=memory&cache=shared'
+        a, b = connection(uri, uri=True), connection(uri, uri=True)
+        self.addCleanup(a.close)
+        self.addCleanup(b.close)
+        writer = m.LocalStore(a, CTX, create=True)
+        b.execute('PRAGMA read_uncommitted=ON')
+        with self.assertRaises(m.Rejection):
+            m.LocalStore(b, CTX)
+        b.execute('PRAGMA read_uncommitted=OFF')
+        reader = m.LocalStore(b, CTX)
+        raw = self.store.apply(command(self.store))
+        event = m.decode('Cut', raw)['events'][0]
+        b.execute('PRAGMA read_uncommitted=ON')
+        with self.assertRaises(m.Rejection):
+            reader.snapshot()
+        b.execute('PRAGMA read_uncommitted=OFF')
+        a.execute('BEGIN IMMEDIATE')
+        try:
+            a.execute('INSERT INTO main.local_events VALUES (?, ?, ?)', (1, event['request']['idempotency'], m.c.canonical_json(event)))
+            a.execute('UPDATE main.local_meta SET sequence=1, cut_digest=?', (m.digest(raw),))
+            with self.assertRaises(sqlite3.OperationalError):
+                reader.check_current(raw, ref())
+            self.assertFalse(b.in_transaction)
+        finally:
+            a.execute('ROLLBACK')
+        self.assertEqual(reader.check_current(reader.snapshot(), ref()).disposition, 'unknown')
+        self.assertEqual(writer.snapshot(), reader.snapshot())
+
+    def test_journal_off_is_rejected_before_mutation(self):
+        before = self.store.snapshot()
+        q = command(self.store)
+        self.db.execute('PRAGMA journal_mode=OFF')
+        self.db.execute("CREATE TRIGGER fail_unsafe_anchor BEFORE UPDATE ON local_meta BEGIN SELECT RAISE(ABORT, 'unsafe rollback reproduction'); END")
+        with self.assertRaises(m.Rejection):
+            self.store.apply(q)
+        self.assertEqual(self.db.execute('SELECT COUNT(*) FROM main.local_events').fetchone()[0], 0)
+        self.db.execute('PRAGMA journal_mode=MEMORY')
         self.assertEqual(self.store.snapshot(), before)
+        other = connection()
+        self.addCleanup(other.close)
+        other.execute('PRAGMA journal_mode=OFF')
+        with self.assertRaises(m.Rejection):
+            m.LocalStore(other, CTX, create=True)
+        self.assertEqual(other.execute('SELECT name FROM main.sqlite_master').fetchall(), [])
+
+    def test_synchronous_drift_is_rejected_before_mutation(self):
+        before, q = self.store.snapshot(), command(self.store)
+        self.db.execute('PRAGMA synchronous=OFF')
+        with self.assertRaises(m.Rejection):
+            self.store.apply(q)
+        self.db.execute('PRAGMA synchronous=FULL')
+        self.assertEqual(self.store.snapshot(), before)
+
+    def test_temporary_tables_do_not_impersonate_main_source(self):
+        raw = self.store.apply(command(self.store))
+        self.db.execute('CREATE TEMP TABLE local_meta(context, encoding, sequence, cut_digest)')
+        self.db.execute('CREATE TEMP TABLE local_events(sequence, request_id, event)')
+        self.db.execute('INSERT INTO temp.local_meta VALUES (?, ?, ?, ?)',
+                        (CTX, m.ENCODING, 0, m.digest(m.encode('Cut', m.empty(CTX)))))
+        self.assertEqual(self.store.snapshot(), raw)
+
+    def test_disk_memory_journal_is_unsupported(self):
+        with tempfile.TemporaryDirectory(prefix='veronica-ct184-') as d:
+            db = connection(str(Path(d)/'local.sqlite'))
+            try:
+                db.execute('PRAGMA journal_mode=MEMORY')
+                with self.assertRaises(m.Rejection):
+                    m.LocalStore(db, CTX, create=True)
+                self.assertEqual(db.execute('SELECT name FROM main.sqlite_master').fetchall(), [])
+            finally:
+                db.close()
+
+    def test_wal_storage_reopens_with_pending_obligations(self):
+        with tempfile.TemporaryDirectory(prefix='veronica-ct184-') as d:
+            path = str(Path(d)/'local.sqlite')
+            db = connection(path)
+            try:
+                self.assertEqual(db.execute('PRAGMA journal_mode=WAL').fetchone()[0], 'wal')
+                raw = (store := m.LocalStore(db, CTX, create=True)).apply(command(store))
+            finally:
+                db.close()
+            db = connection(path)
+            try:
+                self.assertEqual(m.LocalStore(db, CTX).snapshot(), raw)
+                self.assertEqual(m.decode('Cut', raw)['events'][0]['expected_audit']['state'], 'pending')
+            finally:
+                db.close()
 
     def test_restart_reads_persisted_state_and_intents(self):
         with tempfile.TemporaryDirectory(prefix='veronica-ct184-') as d:

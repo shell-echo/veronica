@@ -202,13 +202,35 @@
                   "state"
                 ],
                 "additionalProperties": false
+              },
+              "expected_audit": {
+                "type": "object",
+                "properties": {
+                  "event_digest": {
+                    "type": "string",
+                    "pattern": "^sha256:[0-9a-f]{64}$"
+                  },
+                  "destination_authority": {
+                    "const": "Audit Append Authority"
+                  },
+                  "state": {
+                    "const": "pending"
+                  }
+                },
+                "required": [
+                  "event_digest",
+                  "destination_authority",
+                  "state"
+                ],
+                "additionalProperties": false
               }
             },
             "required": [
               "sequence",
               "request",
               "request_digest",
-              "intent"
+              "intent",
+              "expected_audit"
             ],
             "additionalProperties": false
           }

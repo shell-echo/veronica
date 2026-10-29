@@ -84,7 +84,7 @@ java -version、kc.sh --version，固定精确 runtime 路径，最小子进程�
 | 三项发布元数据及 JDK publisher checksum | 与 exact catalog 字节数/摘要/URL 一致 |
 | Keycloak 公开维护者 advisories | 取到 83 条、无分页；保留上述 range 冲突，不称无漏洞 |
 | 第三方 HTML 报告 | 实际字节数/重算 SHA 与锁一致；静态解析 14 类许可条目 |
-| Keycloak ZIP、JDK TAR.GZ | 连接超时，有限恢复后停止；未取得实际制品 |
+| Keycloak ZIP、JDK TAR.GZ | 两包初轮连接失败；恢复 Keycloak 超时后停、JDK 未恢复；均未取得实际制品 |
 | 实际归档/完整 license-notice/传递依赖闭包 | 未验证，不能从主许可或报告推导 |
 | 独立执行前条件与 java/kc 版本探测 | 未完成/未执行；没有运行兼容或工具准入通过结论 |
 

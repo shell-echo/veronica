@@ -2,7 +2,8 @@
 
 [CT188 认证候选工具链与隔离版本探测](CT188_AUTH_PROBE_TOOLCHAIN.md)
 `blocked / auth-probe-artifacts-unavailable`：精确候选与发布元数据已核，许可报告
-摘要通过；两发行包连接超时后停获取/执行。实际包、完整许可与版本探测未过，
+摘要通过；两包初轮连接失败；Keycloak 恢复超时后停止、JDK 未恢复。
+实际包、完整许可与版本探测未过，
 工具未准入；独立评估交付不解除 CT187 原身份/治理供给阻塞。
 
 [CT187 单一上下文治理供给的输入与技术方向](CT187_GOVERNANCE_BOOTSTRAP_INPUTS.md)

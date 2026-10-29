@@ -16,8 +16,8 @@ r31/r30 当前及分别仅包无 Git accepted、原 admitted 工具前后、122/
 本轮没有重跑全量或真实认证用例。
 
 两位未参与相关设计/实现者先按原计划、原 catalog 与 vendor version.txt/JDK
-release 列独立正常/边界/失败场景，再对精确配方和断言复核。原父退子留 P2 在
-第 2 轮修复后两路执行前审查均 0/0/0，累计集中返修 2 轮。六项 OS fixture
+release 列独立正常/边界/失败场景，再对精确配方和断言复核。两路执行前审查
+均 0/0/0，六项 OS fixture
 通过，含父退子留与忽略 TERM；独立 PID 查询另证相关目标已消失。未单独执行
 父先退且子忽略 TERM 的组合 fixture，成员循环由只读代码复核覆盖。
 
@@ -30,7 +30,4 @@ blocker/major/minor 各 0/0/0，无必要 finding；OS fixture/自查未代替�
 或独立验收。两位另行只读重算 964 payload/modes 均与 before 相同，输出文件
 与记录一致、原进程 PID 已不存在。10 路径/969 链接及 UTF8/LF/Git 检查通过。
 
-主会话唯一 writer；只读双审、不递归，沿用已确认角色/runtime metadata 限制。
-三实质已冻结、仅八状态页收口后最终精确复核，提交推送/更新原 PR；
-人工亲自合并，核当前分支本地远端一致。真实身份/治理/current 仍未具备，服务/
-合法 A/B 及 C3 整体保持开放；未配置 realm/client/用户/秘密或运行真实认证协议。
+真实身份/治理/current 仍未具备，服务、合法 A/B 及 C3 整体保持开放；未配置 realm/client/用户/秘密或运行真实认证协议。

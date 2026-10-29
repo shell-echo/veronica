@@ -11,7 +11,8 @@
 
 [CT185](../CT185_OAD_DIRECT_CURRENT_READ.md)核定真实跨边界正面读取仍不可达，只在
 原 BP03 adapter 增加精确 Ref 的直接当前读取，避免调用者先持完整日志；当前及
-28 文件无 Git 导出各 37 项通过，精确双审待完成。返回不作为 A 表示或 OAD 发行/commitment
+28 文件无 Git 导出各 37 项通过，精确双审各 0/0/0；四实质冻结/七状态收口，
+内部子范围 accepted，最终精确复核与实际 Git 同步分别核对。返回不作为 A 表示或 OAD 发行/commitment
 证明；真实治理 actor/reader 认证、当前 trust/policy、原披露及 Handling 等仍缺，
 不因内部返回变小而解除阻塞。新入口不暴露为 endpoint，不新增 reported 层。
 

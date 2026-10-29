@@ -8,7 +8,8 @@
 
 [CT185](../CT185_OAD_DIRECT_CURRENT_READ.md)有限补齐 BP03 内部精确 Ref 当前查询，
 调用者无需 full journal，仅返回内部局部处置/cut；当前及 28 文件无 Git 导出各
-37 项通过，精确双审待完成。没有新增目录/Schema/认证 wrapper，也不替代独立治理、合法认证、
+37 项通过，精确双审各 0/0/0；四实质冻结/七状态收口，内部子范围 accepted，
+最终精确复核与实际 Git 同步分别核对。没有新增目录/Schema/认证 wrapper，也不替代独立治理、合法认证、
 当前政策或原披露/Handling 闭包；C2/U2/C3 整体及 C4–C7/Application 不提升。
 
 [CT184](../CT184_OAD_LOCAL_DISPOSITION_SOURCE.md)的[单个BP03本地处置源](../../spec/contract/source_inputs/oad_local_disposition/README.md)

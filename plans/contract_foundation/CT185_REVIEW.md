@@ -1,6 +1,6 @@
 # CT185 内部精确当前读取的验证与审查
 
-`in_progress / oad-direct-current-read`。按[独立计划](../CT185_OAD_DIRECT_CURRENT_READ.md)
+`accepted / oad-direct-current-read-local-subset`。按[独立计划](../CT185_OAD_DIRECT_CURRENT_READ.md)
 只验收 BP03 owner 内部的直接读取子范围；不发行 Contract 或授 Gate/Application 准入。
 
 ## 来源、范围与实现
@@ -34,8 +34,7 @@ commitment 或 native 内容。旧 Lineage authenticated_actors 只是 fixture�
 
 仅含 r31、本片与必要机械依赖的 28 文件无 Git 导出亦 37 项通过；r31/r30 当前/
 各单包无 Git accepted 输入与工具前后通过，116 旧保护输入/17 包/56 旧受测机器和
-26 CSV 保持，11 路径/UTF8/LF/934 本地链接锚点/Git 检查通过。精确独立双审待完成，
-集中返修 0 轮。原 26 项文件不改并在
+26 CSV 保持，11 路径/UTF8/LF/934 本地链接锚点/Git 检查通过。集中返修 0 轮。原 26 项文件不改并在
 受影响 source 上重跑；旧 377+377/246 仅按未变范围复用，无新 623 全量、真实服务、
 掉电资格、认证供给、合法披露或外部效果验证。
 
@@ -43,6 +42,8 @@ commitment 或 native 内容。旧 Lineage authenticated_actors 只是 fixture�
 
 主会话唯一 writer，先只读取证，后两名未参与实现者对精确候选做权威/来源和
 语义/事务双审；沿用已确认的实际模型 metadata 观测限制，不改角色配置。最多两轮
-集中返修，必要 finding 未闭停止后继交付。通过后冻结四实质，仅七状态/计划页
-收口并最终精确复核，再推送/建 PR/核检查/按明确授权合并，核实际合并树和本地
-远端一致。此局部接受不关闭 C3 整体或赋予任何读权限。
+集中返修，必要 finding 未闭停止后继交付。两路精确实质审查各 P1/P2/P3 与
+blocker/major/minor 均 0/0/0，无必要 finding；语义 reviewer 独立新跑 37 项通过，
+权威 reviewer 复用未变测试。四实质已冻结，仅七状态/计划页收口并最终精确复核，
+再推送/建 PR/核检查/按明确授权合并，核实际合并树和本地远端一致。最终精确
+复核与实际 Git 同步分别核对。此局部接受不关闭 C3 整体或赋予任何读权限。

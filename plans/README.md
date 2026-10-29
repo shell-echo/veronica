@@ -1,8 +1,9 @@
 # 实施切片计划索引
 
 [CT189 本机非生产 provider 生命周期](CT189_PROVIDER_LIFECYCLE.md)
-`in_progress / provider-loopback-lifecycle`：单个私有实例的 loopback 就绪/固定公开
-discovery 与停机资源收敛；先完成执行边界和独立验收，不发证或接真实治理。
+`blocked / provider-startup-listener-unproven`：控制器测试与独立执行前复核通过，
+实际启动被严格监听规则拒绝，尚未证明 discovery 就绪；资源已收敛。保留未知
+监听证据，后继先静态定位并评估准入，不循环启动，不提升真实治理/认证成熟度。
 
 [CT188 认证工具实际包与有限版本诊断](CT188_AUTH_PROBE_TOOLCHAIN.md)
 `accepted / auth-tool-version-diagnostic-subset`：实际两精确包及有限版本诊断通过；

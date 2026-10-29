@@ -1,10 +1,11 @@
 # Veronica 项目状态
 
 [CT189 本机非生产 provider 生命周期](plans/CT189_PROVIDER_LIFECYCLE.md)
-`in_progress / provider-loopback-lifecycle`：单个私有内存实例的 loopback 就绪、固定
-匿名 discovery 与停机/进程/端口收敛验证。实际试验因监听不符被拒，组/端口已
-收敛；尚未证明就绪，受控恢复与独立验收待完成。
-原身份/治理/current 和真实认证未因本片补齐。
+`blocked / provider-startup-listener-unproven`：控制器 23 项测试及末次定向补测通过，
+两路执行前复核通过；真实实例和受控恢复均被监听允许集拒绝，未证明就绪。
+恢复保留了被拒的 IPv4 loopback 样本，来源/与预选 HTTP 端口关系未明；自有组/
+端口均收敛、JDK/原三包不变。无登录/发证/治理准入，后继先静态定位该监听，
+再独立评估恢复前置，当前不再启动实例；实际失败结论的独立验收待完成。
 
 [CT188 认证工具实际包与有限版本诊断](plans/CT188_AUTH_PROBE_TOOLCHAIN.md)
 `accepted / auth-tool-version-diagnostic-subset`：原精确包/静态审查与独立执行前复核

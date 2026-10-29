@@ -5,7 +5,7 @@
 **真实认证与正面治理供给接入仍 blocked；技术方向已由主会话按所有者委托决定。**
 
 [CT189](../CT189_PROVIDER_LIFECYCLE.md)独立验证短时 loopback/内存 provider 生命周期，
-不配置 operator 凭据或发证；当前[运行/验收边界](PROVIDER_LIFECYCLE.md)不把厂商
+实际就绪因未知启动监听受阻，不配置 operator 凭据或发证；当前[运行/验收边界](PROVIDER_LIFECYCLE.md)不把厂商
 自动 master/内部材料作为原身份或治理来源，真实供给仍受阻。
 
 [CT188](../CT188_AUTH_PROBE_TOOLCHAIN.md)已恢复原 exact 工具制品，实际字节/归档/

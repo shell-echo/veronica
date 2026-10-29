@@ -1,5 +1,13 @@
 # C3 来源接口与未证义务
 
+## 内部精确当前读取的有限后继
+
+[CT185](../CT185_OAD_DIRECT_CURRENT_READ.md)仅在原 BP03 adapter 增加按精确 Ref 的
+直接当前查询，完整日志/其它 Ref/意图/审计内容留在内部。当前与 28 文件无 Git
+导出各 37 项通过，精确双审待完成。局部状态与 cut Digest 不是可合法披露的 A 表示、OAD
+发行/commitment 或认证；独立治理/current policy/Lineage reader 认证、原披露/
+Handling 等真实来源仍缺，跨边界读取保持 blocked，C3 整体与未证七项不变。
+
 ## 当前单个BP03本地处置子范围
 
 [CT184](../CT184_OAD_LOCAL_DISPOSITION_SOURCE.md)选[OAD本地源候选](../../spec/contract/source_inputs/oad_local_disposition/README.md)，

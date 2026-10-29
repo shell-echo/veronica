@@ -9,6 +9,12 @@
 
 ## 当前后继进展
 
+[CT185](../CT185_OAD_DIRECT_CURRENT_READ.md)核定真实跨边界正面读取仍不可达，只在
+原 BP03 adapter 增加精确 Ref 的直接当前读取，避免调用者先持完整日志；当前及
+28 文件无 Git 导出各 37 项通过，精确双审待完成。返回不作为 A 表示或 OAD 发行/commitment
+证明；真实治理 actor/reader 认证、当前 trust/policy、原披露及 Handling 等仍缺，
+不因内部返回变小而解除阻塞。新入口不暴露为 endpoint，不新增 reported 层。
+
 [CT184](../CT184_OAD_LOCAL_DISPOSITION_SOURCE.md)选[单个BP03本地cut候选](../../spec/contract/source_inputs/oad_local_disposition/README.md)，
 以实际owner内部日志生产/消费核验补局部原语，当前及单r31包无Git各26项测试
 通过，一轮关闭P2，精确双审各0/0/0；七实质冻结/七状态收口，有限本地子范围

@@ -83,6 +83,25 @@ input currentness, nor future nonrevocation. Reading after a restriction invalid
 an old candidate in the local current consumer. A historical pure verification stays
 historical and cannot authorize a later effect.
 
+`read_current(exact_ref)` directly reads this same actual owner-local transaction
+without requiring the caller to obtain a full cut first. The adapter freezes and
+validates the requested Ref, validates the entire committed journal and anchor,
+and returns only the existing `LocalDisposition(disposition, cut_digest)`. Other
+OAD references, publication intents and expected-audit obligations remain inside
+the adapter. Damage anywhere in that journal still rejects the read; it does not
+filter away an unrelated damaged event. An owner-assigned read-only SQLite
+connection can use this method without domain writes. A later commit requires
+a new read; even a concurrent WAL commit does not turn one snapshot into a fence.
+[CT185](../../../../plans/CT185_OAD_DIRECT_CURRENT_READ.md) defines this finite scope.
+
+This is an **internal result only**, including its cut Digest and unknown/known
+distinction. Neither it nor a full journal is a lawful A representation or a proof
+of OAD issuance/commitment. There is no new request/response wire, authentication
+result, public endpoint, authorization or selective-disclosure proof. External
+exposure could leak existence or other protected facts and requires separately
+implemented independent governance, reader admission and original disclosure
+constraints. The method does not bypass any of those missing A/B prerequisites.
+
 Full local journal snapshots can contain other OAD references and pending intent
 metadata. They are exclusively owner-internal, **not a lawful minimum A/B response**.
 This work does not solve lawful selective disclosure or release any protected native

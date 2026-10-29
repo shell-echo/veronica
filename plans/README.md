@@ -1,5 +1,10 @@
 # 实施切片计划索引
 
+[CT188 认证候选工具链与隔离版本探测](CT188_AUTH_PROBE_TOOLCHAIN.md)
+`blocked / auth-probe-artifacts-unavailable`：精确候选与发布元数据已核，许可报告
+摘要通过；两发行包连接超时后停获取/执行。实际包、完整许可与版本探测未过，
+工具未准入；独立评估交付不解除 CT187 原身份/治理供给阻塞。
+
 [CT187 单一上下文治理供给的输入与技术方向](CT187_GOVERNANCE_BOOTSTRAP_INPUTS.md)
 `blocked / governance-bootstrap-inputs-unavailable`：自主选择既有 ClientApplication
 service-principal branch 与 Keycloak/OAuth2 优先候选，继续交付输入/方案/恢复评估；

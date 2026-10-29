@@ -9,6 +9,11 @@
 
 ## 当前后继进展
 
+[CT188](../CT188_AUTH_PROBE_TOOLCHAIN.md)锁定 exact Keycloak/JDK 候选并核有限工具
+诊断前置；元数据与报告摘要通过，两包连接超时，实际归档/许可/诊断未过、
+工具准入 blocked。本片不创建 provider/原主体/治理授权/current 材料，
+不解除真实读取阻塞。制品摘要/版本输出与原来源独立认证、合法披露分别治理。
+
 [CT187](../CT187_GOVERNANCE_BOOTSTRAP_INPUTS.md)已按所有者委托自主选定所核 actor 分支和
 Keycloak/OAuth2 优先技术方向；[输入/恢复说明](GOVERNANCE_BOOTSTRAP_INPUTS.md)具体分开
 canonical identity、credential verifier、BP03 治理授权与 current 供给。可访问材料

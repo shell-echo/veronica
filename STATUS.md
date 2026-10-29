@@ -1,5 +1,11 @@
 # Veronica 项目状态
 
+[CT188 认证候选工具链与隔离版本探测](plans/CT188_AUTH_PROBE_TOOLCHAIN.md)
+`blocked / auth-probe-artifacts-unavailable`：已锁 Keycloak 26.8.1、Temurin 21.0.13+9
+及报告，核官方元数据/来源和公开安全信息；许可报告字节摘要通过。两发行包
+连接超时后按界限停止，实际包/完整许可闭包及版本诊断未验证，工具未准入。
+Repository 锁定与阻塞评估可审查，不能称版本探测通过；CT187 真实接入仍 blocked。
+
 [CT187 独立治理供给输入与方向](plans/CT187_GOVERNANCE_BOOTSTRAP_INPUTS.md)
 `blocked / governance-bootstrap-inputs-unavailable`：主会话按委托自主选单 ClientApplication
 service-principal 分支及 Keycloak/OAuth2 优先候选，交付输入/成熟方案/恢复评估；

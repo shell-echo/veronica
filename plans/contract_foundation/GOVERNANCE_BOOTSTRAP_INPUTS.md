@@ -4,6 +4,12 @@
 不是 Blueprint、Contract、身份发行、授权策略、平台 Gate 或部署配置。
 **真实认证与正面治理供给接入仍 blocked；技术方向已由主会话按所有者委托决定。**
 
+后继 [CT188](../CT188_AUTH_PROBE_TOOLCHAIN.md)已独立锁定 Keycloak/JDK 精确制品和
+有限版本探测边界；两包连接超时后停止，实际包/完整许可/诊断未验证、工具
+准入 blocked；当前记录见[工具准入](AUTH_PROBE_TOOLCHAIN_ADMISSION.md)。
+下文“尚未选版/未具备”保留本评估交付时点；后继工具选择不补原领域输入或
+解除本页真实接入阻塞，也未产生 provider/SDK 的平台准入。
+
 ## 当前决定与事实边界
 
 先核一个 ClientApplicationServicePrincipal 对应的既有 actor 分支，只考虑单一

@@ -1,8 +1,11 @@
 # Veronica 项目状态
 
 [CT192 一次有界监听关联诊断](plans/CT192_BOUNDED_CORRELATION_DIAGNOSTIC.md)
-`in_progress / bounded-correlation-preflight`：按明确新授权核前置及独立执行前
-审查后只运行一次新私有实例；实际未执行，不重试旧实例、不提升就绪或创建来源。
+`accepted / bounded-correlation-diagnostic-subset`：前置及执行前双审通过后仅运行
+一次；预选 P=55206，同次自有组唯一监听为 127.0.0.1:55240，全机可见 P 查询
+为空，32 样本/窗口完整，严格拒绝且零 GET。TERM 后需 KILL，组空、P/Q 可重绑、
+新 JDK/原包/保护输入保持。实际结果双审各 0/0/0，无必要 finding；有限关联
+完成，服务未就绪/正常停机未过，CT189 仍 blocked，创建来源仍未知，不再次启动。
 
 [CT191 同次监听归属观察与恢复前置](plans/CT191_LISTENER_OBSERVATION.md)
 `accepted / listener-observation-subset`：PID/PGID/FD、真实查询时间界、全机端口

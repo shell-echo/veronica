@@ -2,7 +2,7 @@
 
 ## 状态与 Scope
 
-`in_progress / bounded-correlation-preflight`。所有者明确授权先核前置、再执行
+`accepted / bounded-correlation-diagnostic-subset`。所有者明确授权先核前置、再执行
 一次新的受控诊断。本片仅关联同次预选端口、typed owned/全机选定端口行和
 ps/lsof 时间窗口，核自有资源收敛。不是 Java 创建栈调查或认证/服务准入。
 
@@ -97,5 +97,24 @@ bootstrap admin、导入 realm、登录、发证/introspection，不接真实 Id
 
 ## 偏差与剩余风险
 
-暂无范围偏差；实际诊断尚未执行。CT189 readiness/正常停机及真实身份/治理/
-current、合法 A/B、C3 整体继续开放，旧缺失预选端口与 FD 不回填。
+暂无范围偏差；一次实际诊断已完成有限关联，未证明正常生命周期。CT189
+readiness/正常停机及真实身份/治理/current、合法 A/B、C3 整体继续开放，
+旧缺失预选端口与 FD 不回填。
+
+## 当前实际结果
+
+执行前两路独立复核通过，紧邻调用的已审字节核对及一次性记录生效；仅启动
+一个新私有实例，未重试。3 项定向新测、普通/优化模式下 6 项调用器漂移反例
+通过；原 45 项控制器证据按未变范围复用。
+
+同次预选 P=55206，32 个 startup 样本中仅最后一项有 owned 行：PID=PGID=29392、
+FD=183、127.0.0.1:55240。其观察窗口为启动后 19.381790–19.482509s；全机
+可见 P 查询为空。控制器严格拒绝，未进入 discovery/ready，native passed=false；
+控制器含清理共 22.641s，整体调用 26.098s。TERM 后需 KILL、exit=-9，不能记
+正常停机。实际组空、P/Q 无可见监听且可重绑，新 JDK 459 文件/550 条目与原
+归档字节和过滤后模式一致，原工具/三包/旧记录与保护集后验通过。
+
+两位独立复核者按先验核实际结果，各 P1/P2/P3 与 blocker/major/minor 均 0/0/0，
+无必要 finding。接受只限同次关联诊断，详见[诊断](contract_foundation/PROVIDER_CORRELATION_DIAGNOSTIC.md)
+与[验证](contract_foundation/CT192_REVIEW.md)。本次调用已消耗；后继需独立定位
+额外监听的创建来源，再决定运行配置或新观察机制，不以本片再次启动补证。

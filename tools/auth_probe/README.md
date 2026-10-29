@@ -123,3 +123,9 @@ will distinguish actual association evidence from readiness and normal shutdown;
 safe rejection can complete the narrow diagnostic only if its observations and
 resource/integrity checks are complete. Partial observations or unknown cleanup
 remain blocked. No credentials, real data, token request or target tracing is added.
+
+The single CT192 invocation is now consumed. It recorded preselected P=55206 and
+owned 127.0.0.1:55240 with no visible selected-port owner, then rejected before GET.
+Cleanup needed KILL; the group/ports and original bytes were verified afterward.
+Only the finite association diagnostic is accepted. Provider readiness and normal
+shutdown remain unproven; do not launch again under the consumed CT192 scope.

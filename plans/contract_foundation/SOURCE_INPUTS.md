@@ -1,10 +1,21 @@
 # C3 来源接口与未证义务
 
-本页是当前实施/缺口分派，不定义平台事实或Gate。[CT160](../CT160_R30_CONTRACT_INPUT_SELECTION.md)
-显式将C1设计选择改为[完整r30](BLUEPRINT_INPUT_SCOPE.md)，差异/后继责任见
-[输入差异](R30_INPUT_DELTA.md)；[C2既有来源图](ATOMIC_TRACE.md)和既有Environment机器模型仍
-按其原r29输入解释，不能因新C1选择而改标。r30全源分解/重定位及实际producer/
-source/current证明尚未交付，C2/U2/C3及[收口板](CONTRACT_CLOSEOUT.md)C4–C7保持开放。
+本页是当前实施/缺口分派，不定义平台事实或Gate。[CT182](../CT182_R31_CONTRACT_INPUT_SELECTION.md)
+显式将C1设计选择改为[完整r31](BLUEPRINT_INPUT_SCOPE.md)，新差异/后继责任见
+[当前输入差异](R31_INPUT_DELTA.md)；[C2既有来源图](ATOMIC_TRACE.md)原20表仍r29、独立
+3份Grant表仍r30。Environment r29及Grant来源模型r30等机器锁不变，不能因C1选择
+改标。原r30未决全源定位及r31新增逐叶义务、真实producer/source/current尚未
+交付，C2/U2/C3及[收口板](CONTRACT_CLOSEOUT.md)C4–C7保持开放。
+
+## 当前r31的C1选择与有限后继
+
+CT182只重开C1的完整输入和差异分派；A/B的原owner/独立准入、完整Handling及
+own-cut/效果重验均从accepted原文读取，不造机器字段或信任服务。下一独立片先
+完成有限r31原子来源/consumer/case追溯，再在可验证前置下定义无损证明载体与
+真实接入。旧reported/caller bytes链没有fetch/认证/current服务，本次设计选择
+不改变unverified/unresolved。C1选值当前/单新包无Gitaccepted、19文档选择反例及
+差异/保护检查通过；两路独立精确双审各P1/P2/P3和blocker/major/minor均0/0/0，
+四实质冻结/九状态收口，最终精确复核/实际同步另核。真实读取仍blocked。
 
 ## 当前 r31 架构接受与未迁移输入
 
@@ -15,8 +26,8 @@ source/current证明尚未交付，C2/U2/C3及[收口板](CONTRACT_CLOSEOUT.md)C
 保持，旧r30/工具前后通过。发行后两路精确双审各P1/P2/P3与blocker/major/minor
 均0/0/0，无必要finding；17实质冻结/八状态收口，最终精确复核/Git同步分别核对。
 不宣称真实认证服务或新业务全量，PR合并留给人工。
-**C1仍完整r30，原C2/Environment仍保r29及其他原锁**。下一项为完整r31的独立
-C1输入核定/差异分派，随后再做有限Contract证明载体与真实接入；C2/U2/C3开放，
+**CT181交付时C1仍r30；当前设计选择由CT182记录，原机器锁保持**。随后须先
+做有限r31原子义务追溯，再定义Contract证明载体与真实接入；C2/U2/C3开放，
 真实来源读取仍blocked。不得把架构接受记录/tuple用作BP03 source trust。
 
 ## OAD 来源读取的候选交付
@@ -29,7 +40,7 @@ C1输入核定/差异分派，随后再做有限Contract证明载体与真实接
 缺接受记录拒绝；旧r30接受/工具前后与58payload/107保护输入/56机器文件保持，
 原377+377/246复用，非新跑623或真实服务。两路独立精确审查各P1/P2/P3及
 blocker/major/minor均0/0/0，无必要finding；十七实质冻结/七状态收口，Repository
-候选交付accepted；后继正式接受见CT181，C1输入核定和真实来源仍待。
+候选交付accepted；正式接受见CT181，C1输入核定见CT182，真实来源仍待。
 
 [CT179](../CT179_OAD_SOURCE_BLUEPRINT_PROPOSAL.md)冻结[拟议身份/协议/路径及设计](OAD_SOURCE_BLUEPRINT_PROPOSAL.md)
 并完成独立双审；各P1/P2/P3与blocker/major/minor均0/0/0，一轮关闭充分性表述P3。

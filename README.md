@@ -29,11 +29,13 @@ Veronica 遵守 Blueprint -> Contract -> Application 的单向权威顺序：Blu
 及披露和消费重验边界，并保留 Grant、BP01 创建和 Workspace 既有归属。完整 canonical members、verifier 与
 revision-scoped `ACCEPTANCE_RECORD` 从该 package 路径解析；显式选择与包外独立信任
 绑定以 [STATUS.md](STATUS.md) 为准。架构接受不证明真实来源、认证、合法当前读取、
-消费排序或物理 fencing 已实现。**C1 仍选择完整 r30 设计输入**，差异与后继见
-[输入核定](plans/contract_foundation/R30_INPUT_DELTA.md)；原 C2 二十份 CSV 和 C3 机器接口仍保 r29，
+消费排序或物理 fencing 已实现。**C1 显式改选完整 r31 设计输入**，差异与后继见
+[输入核定](plans/contract_foundation/R31_INPUT_DELTA.md)；原 C2 二十份 CSV 和 Environment 机器接口仍保 r29，
 另有[两级 Grant 的有限 r30 追溯](plans/contract_foundation/GRANT_DELTA_TRACE.md)；其他候选保原
-r27／r28 等输入。完整 r31 的 C1 输入核定须另建切片，不能自动升级机器锁或改标旧通过。
+r27／r28 等输入，Grant 来源模型仍锁 r30。C1 设计选择不升级机器锁，不改标旧通过；
+真实来源治理、认证和合法当前读取仍须独立实现验证。
 本次架构接受的验证范围和独立双审见[接受记录说明](plans/contract_foundation/CT181_REVIEW.md)。
+C1输入核定的验收范围见[设计选择审查](plans/contract_foundation/CT182_REVIEW.md)，后继仍须逐叶证明来源和consumer。
 
 根 README 只保留项目介绍、导航和总体边界，不定义事实字段、状态机、CAS、Gate 输入或兼容承诺。
 架构接受不代表 Contract、Application、Kernel freeze 或生产验收通过。当前进度和开放风险以

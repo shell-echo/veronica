@@ -4,7 +4,8 @@
 `blocked / governance-bootstrap-inputs-unavailable`：主会话按委托自主选单 ClientApplication
 service-principal 分支及 Keycloak/OAuth2 优先候选，交付输入/成熟方案/恢复评估；
 具体 actor、原认证/治理授权及 current 供给未具备，正面接入仍受阻。工程委托不
-成为领域身份或权限，未安装 provider/新依赖或新增 helper。评估核验通过、精确双审待完成；
+成为领域身份或权限，未安装 provider/新依赖或新增 helper。评估核验及精确双审
+各 0/0/0 通过；一实质冻结/七状态收口，最终复核与实际同步分别核对；
 旧 51 项代码证据保持，C3 整体/合法 A/B 及后继成熟度不提升。
 
 [CT186 已知来源获取依赖结构守卫](plans/CT186_OAD_SOURCE_ACQUISITION_PLAN.md)

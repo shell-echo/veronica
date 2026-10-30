@@ -1,5 +1,53 @@
 # Veronica 项目状态
 
+[离线测试检出独立性修复](plans/PR11_OFFLINE_TEST_REPAIR.md)
+`accepted / offline-test-isolation-subset`：两个必要P2及独立复核补出的父目录软链
+边界已修复。当前与无缓存/旧scratch的干净源树均14项通过、3个受控观察跳过；
+共享守卫拒绝父/祖先软链且不向模拟根外写入。最终双审各0/0/0，未重跑native。
+
+[CT194 原启动属性桥接与初始化覆盖](plans/CT194_STARTUP_PROPERTY_BRIDGE.md)
+`accepted / startup-property-bridge-subset`：5项测试无跳过通过，三种原shell
+观察/四次假Java记录证明属性位置、env→append→CLI顺序、引号与status10参数
+保留；三个组退出0并核空，旧包/现场/保护输入保持。原包静态录制调用已接到
+系统属性→工厂路径；实际独立双审各0/0/0。未运行JVM/Keycloak；真实反射安装、
+最终取值/首次Bean读取和旧FD183来源仍未知，CT189仍blocked。
+
+[CT193 Narayana process-id 机制与有限合成验证](plans/CT193_NARAYANA_PROCESS_ID.md)
+`accepted / narayana-process-id-mechanism-subset`：实际编译退出0；default两样本
+唯一自有127.0.0.1:52538且id=52538，uuid原生属性选类且两样本无TCP。两模式
+均TERM/143、无KILL；组/端口收敛，新JDK459文件/550条目与原TAR一致，旧输入
+与现场保持。11项离线测试及实际结果独立双审各0/0/0通过。首次解包界限错误
+已修正，失败现场保留且未消耗组件模式。只接受独立组件机制，未重启Keycloak；
+旧FD183创建者/原配置桥接仍未知，CT189仍blocked，后继先核参数传递与初始化覆盖。
+
+[CT192 一次有界监听关联诊断](plans/CT192_BOUNDED_CORRELATION_DIAGNOSTIC.md)
+`accepted / bounded-correlation-diagnostic-subset`：前置及执行前双审通过后仅运行
+一次；预选 P=55206，同次自有组唯一监听为 127.0.0.1:55240，全机可见 P 查询
+为空，32 样本/窗口完整，严格拒绝且零 GET。TERM 后需 KILL，组空、P/Q 可重绑、
+新 JDK/原包/保护输入保持。实际结果双审各 0/0/0，无必要 finding；有限关联
+完成，服务未就绪/正常停机未过，CT189 仍 blocked，创建来源仍未知，不再次启动。
+
+[CT191 同次监听归属观察与恢复前置](plans/CT191_LISTENER_OBSERVATION.md)
+`accepted / listener-observation-subset`：PID/PGID/FD、真实查询时间界、全机端口
+核对和读取后复核已进入同次结果；异常行拒绝前留证、空组跳过不伪造查询。
+45 项控制器测试通过，独立双审各 0/0/0，无必要 finding。未运行原生或 tracing，
+未证明 Java 创建栈；CT189 与真实治理/认证仍受阻。后继先独立确定有界关联
+诊断或创建栈方案的运行前置，不直接恢复实例。
+
+[CT190 监听静态来源与启动前预期记录](plans/CT190_LISTENER_PROVENANCE.md)
+`accepted / listener-provenance-recording-subset`：有限静态来源已分层，实际 TCP
+原因仍未知；预期记录先于启动独占写入，拒绝/清理 unknown 保留同次目标。
+8 项新增模拟和 3 项受影响控制器/OS 路径通过，原 23+1 未变范围复用；独立双审
+各 0/0/0，无必要 finding。原生实例未运行、监听规则未放宽；CT189 就绪与真实
+身份/治理/current 仍受阻，下一步先独立评估同次关联及创建来源的恢复前置。
+
+[CT189 本机非生产 provider 生命周期](plans/CT189_PROVIDER_LIFECYCLE.md)
+`blocked / provider-startup-listener-unproven`：控制器 23 项测试及末次定向补测通过，
+两路执行前复核通过；真实实例和受控恢复均被监听允许集拒绝，未证明就绪。
+恢复保留了被拒的 IPv4 loopback 样本，来源/与预选 HTTP 端口关系未明；自有组/
+端口均收敛、JDK/原三包不变。无登录/发证/治理准入，后继先静态定位该监听，
+再独立评估恢复前置，当前不再启动实例；实际失败结论已独立双审确认，各 0/0/0，无新增必要 finding。
+
 [CT188 认证工具实际包与有限版本诊断](plans/CT188_AUTH_PROBE_TOOLCHAIN.md)
 `accepted / auth-tool-version-diagnostic-subset`：原精确包/静态审查与独立执行前复核
 通过，实际 Temurin 21.0.13+9-LTS、Keycloak 26.8.1 各一次版本命令均退出 0；

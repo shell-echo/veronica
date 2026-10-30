@@ -4,6 +4,10 @@
 不是 Blueprint、Contract、身份发行、授权策略、平台 Gate 或部署配置。
 **真实认证与正面治理供给接入仍 blocked；技术方向已由主会话按所有者委托决定。**
 
+[CT189](../CT189_PROVIDER_LIFECYCLE.md)独立验证短时 loopback/内存 provider 生命周期，
+实际就绪因未知启动监听受阻，不配置 operator 凭据或发证；当前[运行/验收边界](PROVIDER_LIFECYCLE.md)不把厂商
+自动 master/内部材料作为原身份或治理来源，真实供给仍受阻。
+
 [CT188](../CT188_AUTH_PROBE_TOOLCHAIN.md)已恢复原 exact 工具制品，实际字节/归档/
 许可与展开权限核验及执行前双审通过；两[有限版本诊断](AUTH_PROBE_TOOLCHAIN_ADMISSION.md)
 均退出 0、内容/模式不变、组为空，实际结果独立双审各 0/0/0。未启动 provider 或补原身份/治理/current，真实接入仍 blocked；

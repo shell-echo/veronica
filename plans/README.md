@@ -1,5 +1,39 @@
 # 实施切片计划索引
 
+[PR11 离线测试检出独立性修复](PR11_OFFLINE_TEST_REPAIR.md)
+`accepted / offline-test-isolation-subset`：消除原缓存/旧目录依赖，拒绝临时父/
+祖先软链；当前与干净源树均14通过/3受控观察跳过，独立双审0/0/0，无native重跑。
+
+[CT194 原启动属性桥接与初始化覆盖](CT194_STARTUP_PROPERTY_BRIDGE.md)
+`accepted / startup-property-bridge-subset`：5项测试/三种原shell观察通过，四份
+假Java argv证参数位置、顺序、引号与status10保留，清理/输入后验及双审通过。
+静态初始化链已核；真实反射/首次Bean/最终取值仍未知，未运行JVM或恢复provider。
+
+[CT193 Narayana process-id 机制与有限合成验证](CT193_NARAYANA_PROCESS_ID.md)
+`accepted / narayana-process-id-mechanism-subset`：11项离线测试、实际编译与
+两组件模式通过，default id=自有端口52538，uuid两次无TCP；TERM清理/完整性
+后验和实际双审均通过。仅证明独立组件，未重启Keycloak；后继先核原配置桥接。
+
+[CT192 一次有界监听关联诊断](CT192_BOUNDED_CORRELATION_DIAGNOSTIC.md)
+`accepted / bounded-correlation-diagnostic-subset`：仅一次实际诊断已关联 P=55206
+与自有组监听 127.0.0.1:55240，P 可见查询为空；严格拒绝、零 GET，清理/完整性
+后验通过，实际双审各 0/0/0。关联完成，CT189 仍 blocked，创建原因未知，不再启动。
+
+[CT191 同次监听归属观察与恢复前置](CT191_LISTENER_OBSERVATION.md)
+`accepted / listener-observation-subset`：保留 PID/PGID/FD、全机端口核对及读取后
+复核阶段，拒绝前留证、跳过查询明确标记；45 项控制器测试通过，双审各 0/0/0。
+创建栈仍未证明，本片未启动原生服务，不解除 CT189 阻塞。
+
+[CT190 监听静态来源与启动前预期记录](CT190_LISTENER_PROVENANCE.md)
+`accepted / listener-provenance-recording-subset`：有限核原发行包与固定官方源码，
+实际 TCP 来源仍未知；补同次启动前预期与拒绝/unknown 关联。8 新模拟+3 受影响
+OS 路径通过、双审各 0/0/0；本片未启动原生实例、不放宽监听，CT189 仍受阻。
+
+[CT189 本机非生产 provider 生命周期](CT189_PROVIDER_LIFECYCLE.md)
+`blocked / provider-startup-listener-unproven`：控制器测试与独立执行前复核通过，
+实际启动被严格监听规则拒绝，尚未证明 discovery 就绪；资源已收敛。保留未知
+监听证据，后继先静态定位并评估准入，不循环启动，不提升真实治理/认证成熟度。
+
 [CT188 认证工具实际包与有限版本诊断](CT188_AUTH_PROBE_TOOLCHAIN.md)
 `accepted / auth-tool-version-diagnostic-subset`：实际两精确包及有限版本诊断通过；
 执行前/实际结果独立双审各 0/0/0；只接受本机版本诊断，

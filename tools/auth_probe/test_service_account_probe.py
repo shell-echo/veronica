@@ -153,6 +153,12 @@ class ServiceAccountTests(unittest.TestCase):
         self.assertEqual(observations[4]["selected"]["sub"], SUBJECT)
         self.assertNotIn(TOKEN, json.dumps(observations))
         self.assertNotIn(SECRET, json.dumps(observations))
+        replies = self.replies()
+        replies[2][1]["token_type"] = TOKEN
+        observations = []
+        with patch.object(s, "request", side_effect=replies), self.assertRaises(s.p.ProbeFailure):
+            s.exercise(54321, REALM, SECRET, SUBJECT, [SECRET.encode()], Mock(), 30, observations)
+        self.assertNotIn(TOKEN, json.dumps(observations))
 
     def test_seven_scenarios_and_full_natural_expiry_wait(self):
         result, sensitive, request, elapsed = self.exercise()

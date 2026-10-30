@@ -105,6 +105,9 @@ def exercise(port, realm, secret, subject, sensitive, checkpoint, deadline, obse
 
     def call(endpoint, fields=None):
         status, value = request(port, realm, endpoint, fields, deadline, checkpoint)
+        for key in ("access_token", "refresh_token", "id_token"):
+            if isinstance(value.get(key), str) and value[key]:
+                sensitive.append(value[key].encode())
         # Retain bounded selected fields, never token, raw body, error_description or credentials.
         keys = {"discovery": ("issuer", "token_endpoint", "introspection_endpoint"),
                 "token": ("error", "token_type", "expires_in"),
@@ -125,8 +128,6 @@ def exercise(port, realm, secret, subject, sensitive, checkpoint, deadline, obse
     n.require(status == 401 and data.get("error") == "invalid_client" and "access_token" not in data, "bad credential accepted")
     status, data = call("token", dict(credentials, grant_type="client_credentials"))
     token = data.get("access_token")
-    if isinstance(token, str):
-        sensitive.append(token.encode())
     n.require(status == 200 and isinstance(token, str) and 20 < len(token) <= 16384
               and token.isascii() and data.get("token_type", "").lower() == "bearer"
               and type(data.get("expires_in")) is int and 1 <= data["expires_in"] <= LIFESPAN

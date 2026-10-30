@@ -2,7 +2,7 @@
 
 ## 状态、输入与有限范围
 
-`in_progress / service-account-recovery-subset`。这是独立的一次恢复，不重用
+`accepted / service-account-recovery-subset`。这是独立的一次恢复，不重用
 [原计划](CT198_SERVICE_ACCOUNT_AUTHENTICATION.md)已耗尽的原生额度，不改写原失败。
 输入为原计划/其列明的accepted r31和制品锁、
 [实际边界](contract_foundation/SERVICE_ACCOUNT_AUTHENTICATION.md)、
@@ -50,3 +50,24 @@ TERM5秒、无重试/代理/重定向/额外监听等限制不变。先原三包
 Rollback用显式新提交/后继计划，不重写历史、不杀无关进程/清理未知现场。
 首次失败仍失败，完整认证机制只按恢复实际证明；无TLS/真实canonical映射/
 治理授权/current/撤销轮换/合法A/B或C3整体结论。集中返修保持累计，不清零。
+
+## 实际结果与接受范围
+
+新执行前双审各0/0/0后仅运行一次，driver退出0/41.389秒；应用27162在38.088秒
+内完成就绪/七请求/正常TERM143，无KILL，组空、端口可绑、导入文件已删。
+七场景依次为预选realm三URL相符、坏凭据401/unauthorized_client且token键缺席、
+正确Bearer/8秒、坏查询凭据401/invalid_client、active精确预选subject/issuer/
+client/username/self audience、无效token及自然过期token仅active=false。
+预选测试subject保留由同次结果对照输入验证，不把静态未读完链条补写成已证。
+
+80监听样本中35非空，均唯一127.0.0.1:53832/FD248；33个operation样本覆盖
+10.68秒，结合已锁代码中的receipt后8+2秒单调等待，不作独立时钟证明。
+505原文件/14目录、providers原README、无本项目诊断类及完整新JDK459文件/
+550条目通过；原三包/9旧JDK、原首败raw、accepted输入/锁/CSV/binding保持。
+内存秘密扫描运行断言通过，事后审查不重算未保留的秘密。
+
+21项当前及无Git/旧缓存源树测试通过；22个未改原顶层定义及共享控制器47项、
+旧12/13项按已测未变范围复用，未为文档补记而再次运行。实际独立双审各
+P1/P2/P3和blocker/major/minor均0/0/0；最初响应转义/调用束完整性问题和实际
+错误预期/文案已在精确审查中关闭。历史PGID复用仅只读核身份，不改产品边界。
+原失败不改标，两个调用额度均已耗尽；后继须独立计划，不能再次运行这些根。

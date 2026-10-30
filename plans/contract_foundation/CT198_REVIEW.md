@@ -12,3 +12,11 @@
 原额度耗尽。新错误映射/文案/presence记录与独立恢复计划须另行精确双审后执行。
 日志秘密检查仅可事后复核代码/结果，不能用未保留的秘密重复计算。
 当前没有平台Gate、安全认证或C3完成结论。
+
+恢复计划按原ClientIdAndSecretAuthenticator/AuthorizeClientUtil/IntrospectionEndpoint
+源链单独纠正两端映射，先断言token缺席、selected添presence布尔，21项当前/
+干净源树覆盖正常与错误码/状态/秘密混入。两路对精确代码/新调用束/原raw保护
+复核各0/0/0后执行唯一一次；实际七场景和有界资源结果再次独立双审各0/0/0。
+恢复监听是FD248，首次失败为FD249；不混用二者数字或把旧失败改标。
+两份结果只各自证明已执行范围；恢复后也不承认真实平台身份、权限或current。
+实际及后验细节见[观察记录](SERVICE_ACCOUNT_AUTHENTICATION.md)。

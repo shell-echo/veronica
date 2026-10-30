@@ -1,8 +1,13 @@
 # Veronica 项目状态
 
 [CT198 单一service-account受控恢复](plans/CT198_SERVICE_ACCOUNT_RECOVERY.md)
-`in_progress / service-account-recovery-subset`：原版本token/introspection映射分别
-核定，独立一次新根恢复待精确双审；真实身份/治理/current及C3整体仍开放。
+`accepted / service-account-recovery-subset`：同版原源码分别核定token与introspection
+错误映射，独立一次恢复完成七场景：精确realm discovery、坏凭据401且无token键、
+正确Bearer8秒、受保护查询、精确预选subject/issuer/client/aud、无效/自然过期
+inactive。80样本35非空均同一127.0.0.1:53832/FD248；TERM143无KILL，组端口/
+导入删除/完整性后验通过，实际独立双审各0/0/0。21项当前/干净源树通过，
+原47/12/13相关证据按未变范围复用。首次失败保持，原/恢复额度均耗尽；真实
+身份/治理/current、撤销轮换及C3整体仍开放。
 
 [CT198 单一临时 service-account 认证机制](plans/CT198_SERVICE_ACCOUNT_AUTHENTICATION.md)
 `blocked / initial-client-error-mapping`：唯一调用仅discovery200及错误凭据401/

@@ -81,4 +81,30 @@ realm discovery200和错误凭据token请求401/unauthorized_client。原invalid
 保留该challenge，而
 [TokenIntrospectionEndpoint](https://github.com/keycloak/keycloak/blob/26.8.1/services/src/main/java/org/keycloak/protocol/oidc/endpoints/TokenIntrospectionEndpoint.java)
 将其转401/invalid_client。恢复分别精确验证，拒绝其它状态/错误组合，不扩大为
-任意失败都通过。预选subject仍是导入配置的独立待测断言。
+任意失败都通过。预选subject须对照预先写入的导入配置，不从返回值生成预期。
+
+## 独立恢复的实际结果
+
+新执行前双审通过后仅执行一次，driver退出0/41.389秒；同一原生实例27162在
+38.088秒内完成七场景及正常TERM143，无KILL，组空、端口可绑。七条有界selected
+记录依次是200/401/200/401/200/200/200：坏token凭据unauthorized_client且
+access_token_present=false；正确Bearer8秒且presence=true；坏introspection
+凭据invalid_client；active的issuer/client/sub/username/aud与启动前独立预选
+输入逐项相同（aud为同client）；invalid/expired两次均只有active=false。
+预选测试subject确实被本次导入保留，不据此推论所有datastore或canonical身份。
+
+80样本中35非空，均自有同一127.0.0.1:53832/FD248；33个operation样本覆盖约
+10.68秒。已锁代码在取得token后按完整expires_in+2秒单调等待再查询；未保留
+逐请求精确时间，不能事后单独重算发放时刻，也不提供独立墙钟/当前性证据。
+原[JsonWebToken](https://github.com/keycloak/keycloak/blob/26.8.1/core/src/main/java/org/keycloak/representations/JsonWebToken.java)
+的isExpired使用exp界，默认skew仅影响nbf，不为exp放宽10秒。
+
+原三包/9旧JDK/原失败7份raw/保护125/17/56/4及26CSV/binding前后保持，完整
+新JDK459文件/550条目的原内容与data_filter后模式通过；505文件/14目录原包
+预检、原六JAR/脚本/providers及无诊断类后检通过。导入文件已删；日志无内存
+持有秘密的运行断言通过，事后review只核代码/记录/哈希，不能逐字重算秘密。
+
+新21项当前/干净源树测试通过；共享控制器47与既有12/13证据按未变范围复用。
+实际双审各0/0/0。只接受这次临时service-account认证/受保护查询机制试验；
+原首败保持，两额度耗尽。不新增Veronica主体或恢复真实治理/current、合法A/B
+及C3整体。下一步应先核独立身份映射与治理供给，不能从provider active生成权限。

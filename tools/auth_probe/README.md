@@ -244,3 +244,30 @@ service initialization through Uid and Utility.getpid, with truncation explicit.
 Strict IPv4 listener/discovery, TERM/143 without KILL, owned group/port cleanup and
 original input/JDK integrity checks passed. Both independent actual-result reviews
 found no findings. This slice has no remaining native invocation allowance.
+
+## Native UUID configuration without repository diagnostic classes
+
+[CT197](../../plans/CT197_NATIVE_UUID_CONFIGURATION.md) uses native_uuid_probe.py
+to configure the original UuidProcessId in a fresh original distribution. It adds
+no Java class/JAR, agent or diagnostic directory property. Full prelaunch contents
+must match the original ZIP; providers and diagnostic namespace boundaries are
+checked again after verified cleanup. No runtime bean-value or first-read claim
+follows from the configured property or successful discovery alone.
+
+provider_lifecycle.native_launch now supplies the common original argv/environment
+for the default CLI, first-use diagnostic and this probe. Existing launch shapes
+and supervisor/GET/cleanup behavior are preserved. New and affected offline tests
+pass in current and clean source trees; the 45 controller tests also pass, with
+two short-deadline cases made independent of OS observer latency.
+
+One original kc.sh invocation is permitted only after exact independent preflight.
+The strict IPv4 listener, public discovery and normal TERM requirements remain.
+No login, token or governance operations are part of this verification.
+
+The single admitted call passed: 505 original files/14 directories before launch,
+providers containing only the original README, no repository diagnostic classes
+before or after, strict selected IPv4 listener and public discovery, then normal
+TERM/143 without KILL. Owned group/port cleanup and original inputs/JDK integrity
+passed. Both independent actual-result reviews found no findings. The instance
+is stopped and this slice permits no further native calls. Actual bean identity,
+value or first read were not collected by this configuration test.

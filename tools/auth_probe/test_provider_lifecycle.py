@@ -113,11 +113,22 @@ class LifecycleTests(unittest.TestCase):
         self.assertEqual(actual.stdout.strip(), b"")
 
     def test_startup_timeout(self):
-        result = p.supervise(["/bin/sleep", "60"], self.env, self.root, p.free_port(),
-                             startup_timeout=.3, grace=.3)
+        # Isolate the startup deadline from ps/lsof timing; cleanup still uses real ps.
+        with self.controlled_startup_members(), \
+             patch.object(p, "listeners", return_value=[]), patch.object(p, "port_owners", return_value=[]), \
+             patch.object(p, "discovery") as discovery:
+            result = p.supervise(["/bin/sleep", "60"], self.env, self.root, p.free_port(),
+                                 startup_timeout=.3, grace=.3)
+        discovery.assert_not_called()
         self.assertFalse(result["passed"])
         self.assertIn("deadline", result["error"])
         self.assertTrue(result["group_empty"])
+
+    def controlled_startup_members(self):
+        original_members = p.group_members
+        def members(pgid, deadline=None):
+            return [pgid] if deadline is not None else original_members(pgid)
+        return patch.object(p, "group_members", side_effect=members)
 
     def test_log_hard_bound(self):
         result = p.supervise(["/usr/bin/yes"], self.env, self.root, p.free_port(),
@@ -164,7 +175,8 @@ class LifecycleTests(unittest.TestCase):
         def late(*args, **kwargs):
             time.sleep(.08)
             return [dict(pid=args[0][0], pgid=args[0][0], fd=4, address=f"127.0.0.1:{port}")]
-        with patch.object(p, "listeners", side_effect=late), patch.object(p, "verify_port_owner"), patch.object(p, "discovery") as get:
+        with self.controlled_startup_members(), patch.object(p, "listeners", side_effect=late), \
+             patch.object(p, "verify_port_owner"), patch.object(p, "discovery") as get:
             result = p.supervise(["/bin/sleep", "60"], self.env, self.root, port,
                                  startup_timeout=.03, grace=.3)
             get.assert_not_called()

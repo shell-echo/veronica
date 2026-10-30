@@ -1,11 +1,19 @@
 # Veronica 项目状态
 
+[CT197 无诊断类的原生UUID配置验证](plans/CT197_NATIVE_UUID_CONFIGURATION.md)
+`accepted / native-uuid-configuration-subset`：一次原kc.sh调用通过，启动前505文件/
+14目录原包一致，providers仅README，运行前后无本项目诊断类。57样本仅末两次
+同一127.0.0.1:50282监听，公开discovery与TERM/143通过，无KILL，组/端口和
+完整性后验通过，实际独立双审各0/0/0。共用启动构造等价及12+13离线/45控制器
+测试通过；不直接证实际Bean类型/值/首读，真实认证/治理与C3整体仍开放。
+
 [CT196 原应用PID首次消费观察](plans/CT196_FIRST_USE_OBSERVATION.md)
 `accepted / first-use-observation-subset`：唯一编译/组件/原Keycloak调用已通过。
 实际首用栈见恢复服务初始化经Uid到Utility.getpid，32帧明确截断；首用PID与
 就绪监听同为56705。唯一127.0.0.1:55871、固定discovery与TERM/143通过，
 无KILL，组/端口及原包/JDK/保护输入后验通过；实际独立双审各0/0/0。
-仅为诊断配置下的首用和有限生命周期，最早Bean/无插桩路径及C3整体仍开放。
+仅为诊断配置下的首用和有限生命周期；无诊断类配置后继见CT197，最早Bean/
+完整无插桩路径及C3整体仍开放。
 
 [CT195 原运行时属性安装与缓存观察](plans/CT195_RUNTIME_PROPERTIES.md)
 `accepted / runtime-properties-observation-subset`：首次缺类失败保留；增锁同原包
@@ -71,7 +79,7 @@ tracing，未证明旧监听Java创建栈；同次有界关联已由CT192完成�
 通过，实际 Temurin 21.0.13+9-LTS、Keycloak 26.8.1 各一次版本命令均退出 0；
 发行字节/模式不变、组为空。按先验场景的实际结果独立双审各 0/0/0，无必要
 finding；10 路径/969 本地链接及原工具/输入后验通过。TCP 仅单次采样，接受范围
-只为本机有限版本诊断；后继诊断配置的有限生命周期见CT196，真实治理/认证/
+只为本机有限版本诊断；后继两种配置的有限生命周期见CT196/197，真实治理/认证/
 current与C3整体仍开放。
 
 [CT187 独立治理供给输入与方向](plans/CT187_GOVERNANCE_BOOTSTRAP_INPUTS.md)

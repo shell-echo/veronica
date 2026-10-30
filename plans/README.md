@@ -1,9 +1,15 @@
 # 实施切片计划索引
 
+[CT197 无诊断类的原生UUID配置验证](CT197_NATIVE_UUID_CONFIGURATION.md)
+`accepted / native-uuid-configuration-subset`：唯一无本项目诊断类的原kc.sh配置
+调用通过，原包/providers边界、严格监听/公开GET/正常TERM及完整性后验通过；
+12+13离线与45控制器测试、实际独立双审各0/0/0。对象级选类/首读及C3仍开放。
+
 [CT196 原应用PID首次消费观察](CT196_FIRST_USE_OBSERVATION.md)
 `accepted / first-use-observation-subset`：一次编译/组件/原实例调用通过；实际恢复
 服务到Utility的首用栈32帧明确截断，同次PID/严格监听与公开discovery、正常
-TERM/143及完整性后验通过，实际独立双审各0/0/0。只证插桩配置，不升C3整体。
+TERM/143及完整性后验通过，实际独立双审各0/0/0。该片只证插桩配置；无诊断类
+配置后继见CT197，不升C3整体。
 
 [CT195 原运行时属性安装与缓存观察](CT195_RUNTIME_PROPERTIES.md)
 `accepted / runtime-properties-observation-subset`：首次缺类失败保留；6 JAR一次

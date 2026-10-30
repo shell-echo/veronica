@@ -20,6 +20,9 @@ writer路径；member01只增加原供给指向，10其它正文只revision reta
 实际16文件本地包与已审preview逐字相同，current/export各76结构负例通过。
 候选复核合并必要finding为P1/blocker 1（owner明确发行事实不足）及P2/major 1
 （docs索引r31仍写接受/C1待办）。当前暂停推送与issued主张，规范16文件保持；
-已修非规范索引为生命周期中性指向STATUS/plans，P2待复核。P1需owner就精确
+非规范索引已改为生命周期中性指向STATUS/plans，两路复核确认P2关闭。P1需owner就精确
 清单明确发行决定，不能由writer解释补足。第一轮集中返修限非规范记录/证据。
 无ACRecord/C1改选或真实来源事实，原CT205/C3仍开放。
+
+当前未关闭必要finding为P1/P2/P3=1/0/0、blocker/major/minor=1/0/0。两路
+均核16包字节无变、暂停状态准确，未执行额外业务suite或服务。

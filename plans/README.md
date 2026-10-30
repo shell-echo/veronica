@@ -1,5 +1,10 @@
 # 实施切片计划索引
 
+[CT202 owner根内的稳定映射分配](CT202_OWNER_MAPPING_ALLOCATION.md)
+`accepted / owner-root-mapping-allocation-subset`：在另行可信的同一SQLite根内
+按canonical context唯一分配并读取日志；当前/28文件独立源树各41项通过，
+独立双审各0/0/0。根权威/跨根认证与C3仍开放。
+
 [CT201 单映射实例的固定存储连接](CT201_FIXED_MAPPING_CONNECTION.md)
 `accepted / fixed-mapping-connection-subset`：固定构造时的owner已选连接，拒绝
 同实例公开重绑定；当前/28文件独立源树各33项及双审0/0/0通过。持久allocation/

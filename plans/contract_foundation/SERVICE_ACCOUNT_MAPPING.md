@@ -8,6 +8,8 @@
 后继[CT201](FIXED_MAPPING_CONNECTION.md)固定单实例构造时连接；持久分配与
 另行创建same-context实例仍未认证。下面CT199的局部来源
 结论和真实输入缺口仍有效，不把更完整的查询参数提升为原来源认证。
+[CT202](OWNER_MAPPING_ALLOCATION.md)新增同一已选owner SQLite根内的显式分配/打开，
+根内完整context唯一并跨实例保持日志；不认证根或提供跨根唯一/真实Lineage服务。
 
 ## 已核输入与可达范围
 

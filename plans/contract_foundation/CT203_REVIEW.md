@@ -14,14 +14,16 @@ caller另选本进程根和完整Binding后照常读取当前cut；同context受
 
 实现必需keyword expected_storage，冻结Binding后比较精确MappingStorage类型
 及source持有的根引用，再核原context并进入同事务actualCut/verify_cut。无默认
-fallback、wrapper、新SQL或schema；58旧读site显式预声明owner变量，唯一未给
+fallback、wrapper、新SQL或schema；原有读取调用点均显式供给预声明owner变量，唯一未给
 keyword处为刻意负例。5新有状态测试覆盖A/B双向交叉、trace空及_snapshot
 tripwire、缺根/错误类型/subclass、同库不同wrapper和磁盘重开；原41名称与
 关键正常/失败断言保留，未弱化为仅捕获签名异常。
 
 修前新要求42项中1失败，修后当前及无Git/缓存28文件独立源树各46项通过，
 无跳过。12项受测字节、39保护输入、源树对应运行文件和9路径/编码/本地链接/
-diff-check通过。两reviewer只读取证，未重跑共享测试或native，集中返修0轮。
+diff-check通过。两reviewer只读取证，未重跑共享测试或native。最终文档的一项
+P3调用点计数口径混入新增反例，已改为原有调用点全量迁移的准确表述；集中
+返修1轮（仅文档），无未关闭必要finding。
 最终结果文档不改受测代码，按未变范围复用原测试，不声称全量或真实服务
 端到端通过。
 

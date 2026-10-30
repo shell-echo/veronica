@@ -42,7 +42,8 @@ SQL布局/JSON schema/源锁完全不变，无wrapper或兼容fallback。
 类型/None/subclass不能回填、同物理库不同wrapper严格引用边界、磁盘重开新根
 显式选择。原Binding/跨context/alias、分配竞争/重复/重开、readonly/WAL/回滚
 断言仍执行。独立无Git/缓存28文件源树同样46项通过；两路精确candidate审查各P1/P2/P3及blocker/major/minor均
-0/0/0，无必要finding，集中返修0轮。旧39保护输入与受测代码字节保持；9路径/
+0/0/0，无未关闭必要finding；最终文档一项P3调用点计数口径已校正，集中返修
+1轮（仅文档）。旧39保护输入与受测代码字节保持；9路径/
 编码/链接/diff-check通过，结果文档按未变范围复用测试。此处不运行provider/JVM/真实认证或无关全量。
 
 原Lineage身份/parent/namespace、mapping合法发行、根原始分配及独立认证/

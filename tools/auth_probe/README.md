@@ -129,3 +129,19 @@ owned 127.0.0.1:55240 with no visible selected-port owner, then rejected before 
 Cleanup needed KILL; the group/ports and original bytes were verified afterward.
 Only the finite association diagnostic is accepted. Provider readiness and normal
 shutdown remain unproven; do not launch again under the consumed CT192 scope.
+
+## Isolated Narayana process-id fixture
+
+[CT193](../../plans/CT193_NARAYANA_PROCESS_ID.md) independently bounds javac/java
+use for [ProcessIdFixture](ProcessIdFixture.java), with exactly two original
+[locked JARs](narayana.lock.json). The [mechanism record](../../plans/contract_foundation/NARAYANA_PROCESS_ID.md)
+separates native component behavior from the still-unknown CT192 listener cause.
+Run `narayana_probe.py` only after its exact execution preflight is independently
+reviewed, with all three original cached artifacts and a new CT193 private root.
+It compiles without annotation processors, then runs default/uuid once each;
+default failure stops the sequence. It never launches Keycloak, makes HTTP calls,
+or admits a production process-id policy. UUID folding increases collision risk.
+
+The new offline unittest file mocks all launches. Existing lifecycle helpers are
+reused unchanged. Component success cannot authorize another provider invocation
+under the consumed CT192 scope or establish identities, governance or currentness.

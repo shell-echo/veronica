@@ -1,5 +1,10 @@
 # Veronica 项目状态
 
+[CT193 Narayana process-id 机制与有限合成验证](plans/CT193_NARAYANA_PROCESS_ID.md)
+`in_progress / narayana-process-id-preflight`：核原发行组件/官方来源，新增独立
+夹具与11项离线守卫；尚未编译/运行Java，待精确执行前双审。只验证组件机制，
+不启动Keycloak、不追认旧监听创建者，CT189仍blocked。
+
 [CT192 一次有界监听关联诊断](plans/CT192_BOUNDED_CORRELATION_DIAGNOSTIC.md)
 `accepted / bounded-correlation-diagnostic-subset`：前置及执行前双审通过后仅运行
 一次；预选 P=55206，同次自有组唯一监听为 127.0.0.1:55240，全机可见 P 查询

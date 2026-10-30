@@ -1,5 +1,9 @@
 # 原可信根供给与跨进程来源认证前置
 
+[CT206提案](ORIGINAL_PROVISIONING_BLUEPRINT_PROPOSAL.md)细化既有独立身份/治理根
+前提下的原producer与bounded first-target trust顺序；当前未发行/未接受，不能
+供Contract直接使用，也不提供缺失的真实根或从零genesis。下面实现阻塞保持。
+
 [CT205独立计划](../CT205_ROOT_SOURCE_PREREQUISITES.md)记录当前核查范围。
 实现状态为`blocked / original-root-provisioning`；本页提供当前缺口/owner/恢复
 条件，不定义Root类型、信任配置格式、服务拓扑或新平台Gate。

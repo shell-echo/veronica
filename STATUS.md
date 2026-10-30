@@ -1,5 +1,10 @@
 # Veronica 项目状态
 
+[CT197 无诊断类的原生UUID配置验证](plans/CT197_NATIVE_UUID_CONFIGURATION.md)
+`in_progress / native-uuid-preflight`：准备全新原包、内置UUID属性及严格有限生命周期
+验证，抽取共用启动构造并核既有行为等价；本片尚未运行Keycloak。无诊断类
+不等于对象级首次读取证明，真实认证/治理与C3整体仍开放。
+
 [CT196 原应用PID首次消费观察](plans/CT196_FIRST_USE_OBSERVATION.md)
 `accepted / first-use-observation-subset`：唯一编译/组件/原Keycloak调用已通过。
 实际首用栈见恢复服务初始化经Uid到Utility.getpid，32帧明确截断；首用PID与

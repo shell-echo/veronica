@@ -145,14 +145,8 @@ def application(kc, java, directory, observer, narayana):
     records.mkdir(mode=0o700)
     flags = [*n.java_options(directory), "-D" + n.PROPERTY + "=" + OBSERVER,
              "-Dveronica.diagnostic.dir=" + str(records)]
-    n.require(not any(any(c.isspace() for c in flag) or "'" in flag for flag in flags), "unsafe original shell option")
-    env = {"PATH": "/usr/bin:/bin", "LC_ALL": "C", "LANG": "C", "JAVA": str(java / "bin/java"),
-           "JAVA_HOME": str(java), "JAVA_OPTS": " ".join(flags), "TMPDIR": str(directory / "tmp")}
     port = p.free_port()
-    argv = ["/bin/sh", str(kc / "bin/kc.sh"), "start-dev", "--http-host=127.0.0.1",
-            f"--http-port={port}", f"--hostname=http://127.0.0.1:{port}", "--hostname-strict=true",
-            "--cache=local", "--db=dev-mem", "--health-enabled=false", "--metrics-enabled=false",
-            "--http-management-host=127.0.0.1"]
+    argv, env = p.native_launch(kc, java, directory, port, flags)
     launch = {name: hashlib.sha256(json.dumps(value, separators=(",", ":")).encode()).hexdigest()
               for name, value in [("argv_sha256", argv), ("env_sha256", env)]}
     with (directory / "launch.json").open("x") as stream:

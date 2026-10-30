@@ -371,6 +371,23 @@ def checked_work_root(path):
     return path.resolve()
 
 
+def native_launch(kc, java, directory, port, flags, *, explicit_java=True):
+    """Build the common private start-dev invocation; does not launch or write."""
+    if type(port) is not int or not 1 <= port <= 65535:
+        raise ProbeFailure("invalid preselected TCP port")
+    if any(any(c.isspace() for c in flag) or "'" in flag for flag in flags):
+        raise ProbeFailure("wrapper JAVA_OPTS paths must not require shell interpolation")
+    env = {"PATH": "/usr/bin:/bin", "LC_ALL": "C", "LANG": "C"}
+    if explicit_java:
+        env["JAVA"] = str(java / "bin/java")
+    env.update(JAVA_HOME=str(java), JAVA_OPTS=" ".join(flags), TMPDIR=str(directory / "tmp"))
+    argv = ["/bin/sh", str(kc / "bin/kc.sh"), "start-dev", "--http-host=127.0.0.1",
+            f"--http-port={port}", f"--hostname=http://127.0.0.1:{port}", "--hostname-strict=true",
+            "--cache=local", "--db=dev-mem", "--health-enabled=false", "--metrics-enabled=false",
+            "--http-management-host=127.0.0.1"]
+    return argv, env
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--cache", type=Path, required=True)
@@ -393,14 +410,7 @@ def main():
              "-XX:-HeapDumpOnOutOfMemoryError", "-Duser.home=" + str(args.work_root / "home"),
              "-Djava.io.tmpdir=" + str(args.work_root / "tmp"),
              "-XX:ErrorFile=" + str(args.work_root / "hs_err_pid%p.log")]
-    if any(any(c.isspace() for c in flag) or "'" in flag for flag in flags):
-        raise ProbeFailure("wrapper JAVA_OPTS paths must not require shell interpolation")
-    env = {"PATH": "/usr/bin:/bin", "LC_ALL": "C", "LANG": "C", "JAVA_HOME": str(java),
-           "JAVA_OPTS": " ".join(flags), "TMPDIR": str(args.work_root / "tmp")}
-    argv = ["/bin/sh", str(kc / "bin/kc.sh"), "start-dev", "--http-host=127.0.0.1",
-            f"--http-port={port}", f"--hostname=http://127.0.0.1:{port}", "--hostname-strict=true",
-            "--cache=local", "--db=dev-mem", "--health-enabled=false", "--metrics-enabled=false",
-            "--http-management-host=127.0.0.1"]
+    argv, env = native_launch(kc, java, args.work_root, port, flags, explicit_java=False)
     print("Starting one bounded loopback fixture; no operator credentials", flush=True)
     report = supervise(argv, env, args.work_root, port)
     report["jdk_unchanged"] = tree_snapshot(java) == before if report.get("cleanup_verified") else None

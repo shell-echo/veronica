@@ -1,5 +1,9 @@
 # 实施切片计划索引
 
+[CT197 无诊断类的原生UUID配置验证](CT197_NATIVE_UUID_CONFIGURATION.md)
+`in_progress / native-uuid-preflight`：先核原包完整内容/providers边界、共用启动构造
+等价及独立前置；双审通过后才允许一次无本项目诊断类的原kc.sh调用。
+
 [CT196 原应用PID首次消费观察](CT196_FIRST_USE_OBSERVATION.md)
 `accepted / first-use-observation-subset`：一次编译/组件/原实例调用通过；实际恢复
 服务到Utility的首用栈32帧明确截断，同次PID/严格监听与公开discovery、正常

@@ -145,3 +145,13 @@ or admits a production process-id policy. UUID folding increases collision risk.
 The new offline unittest file mocks all launches. Existing lifecycle helpers are
 reused unchanged. Component success cannot authorize another provider invocation
 under the consumed CT192 scope or establish identities, governance or currentness.
+
+The reviewed CT193 component invocation is consumed: compilation succeeded;
+default selected the original SocketProcessId, with id 52538 matching its sole
+owned loopback listener in both samples. UUID selected the original built-in
+implementation and had no TCP listener in both samples. Both stopped with TERM
+and exit 143, without KILL; groups, the default port and original bytes were
+verified. An earlier archive-preparation failure started no javac/JVM and remains
+preserved separately. Do not rerun or widen this consumed scope. These results
+establish the isolated component mechanism; Keycloak configuration propagation,
+the old FD's creator and provider readiness remain unproven.

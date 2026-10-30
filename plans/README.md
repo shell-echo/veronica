@@ -1,8 +1,9 @@
 # 实施切片计划索引
 
 [CT193 Narayana process-id 机制与有限合成验证](CT193_NARAYANA_PROCESS_ID.md)
-`in_progress / narayana-process-id-preflight`：核新静态候选及内建替代，准备独立
-合成JVM验证；不启动Keycloak、不把机制吻合当CT192创建点证明。
+`accepted / narayana-process-id-mechanism-subset`：11项离线测试、实际编译与
+两组件模式通过，default id=自有端口52538，uuid两次无TCP；TERM清理/完整性
+后验和实际双审均通过。仅证明独立组件，未重启Keycloak；后继先核原配置桥接。
 
 [CT192 一次有界监听关联诊断](CT192_BOUNDED_CORRELATION_DIAGNOSTIC.md)
 `accepted / bounded-correlation-diagnostic-subset`：仅一次实际诊断已关联 P=55206

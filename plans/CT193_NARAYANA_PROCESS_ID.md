@@ -2,7 +2,7 @@
 
 ## 状态、Scope 与输入
 
-`in_progress / narayana-process-id-preflight`。CT192 已证同次 P 与额外 loopback Q
+`accepted / narayana-process-id-mechanism-subset`。CT192 已证同次 P 与额外 loopback Q
 不同，尚未知创建来源。新的静态候选是原 Narayana SocketProcessId：默认端口
 0、loopback ServerSocket、以实际端口作为组件 process id。本片追原包/官方
 源码及配置路径，并在独立合成 JVM 验证默认 socket 与内建 UUID provider。
@@ -80,6 +80,23 @@ Keycloak补证。Rollback用新显式提交，不改共享历史或用户工作�
 
 首次准备在解包时被外层Python错误继承的8MiB文件界限拒绝，未启动javac/Java。
 保留部分展开与原调用记录，移除外层界限，仅在JVM子进程保留日志硬限；独立
-复核修订配方后才以新根继续组件验证，不重用或覆盖失败根。尚未编译/执行。即使合成机制吻合，也不能追认CT192的FD183由它
+复核修订配方后以新根完成组件验证，未重用或覆盖失败根。首次失败未启动
+编译/组件；原两模式各只执行一次，无Keycloak恢复。即使合成机制吻合，也不能追认CT192的FD183由它
 创建；原 Keycloak/Quarkus 的初始化/覆盖和真实调用仍需独立证据。CT189仍
 blocked，真实身份/治理/current、合法A/B与C3整体保持开放。
+
+## 验证、审查与当前接受范围
+
+11项离线测试通过。精确执行前双审及修订配方复核通过后，实际javac退出0
+（5.428s），仅产生一个第一方class；default实际原SocketProcessId两样本唯一
+自有127.0.0.1:52538、id=52538，uuid实际原UuidProcessId两样本无TCP。两模式
+各一次，分别1.095s/1.070s，均SIGTERM后143退出、无KILL；组空、默认端口
+释放，新JDK459文件/550条目与原TAR字节和过滤后模式一致。原三包、原probe
+964文件/1072模式、三旧JDK、六CT192原记录及首次失败244项保持。
+
+保护125/17/56/4、26CSV/binding、原admitted工具前后核验通过；实际结果独立
+双审各P1/P2/P3及blocker/major/minor=0/0/0，无必要finding。运行文件此后字节
+保持；原45+3项控制器证据按未变范围复用，不声称本次重跑旧全量。路径/编码/
+链接及git diff --check通过，记录见[审查](contract_foundation/CT193_REVIEW.md)。
+仅接受本地合成机制与资源/字节收敛；后继先核原Keycloak/Quarkus属性传递及
+初始化覆盖，再独立决定恢复前置，不在本片追加provider或组件调用。

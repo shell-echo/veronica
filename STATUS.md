@@ -3,7 +3,7 @@
 [CT205 原可信根供给与跨进程来源认证前置](plans/CT205_ROOT_SOURCE_PREREQUISITES.md)
 `blocked / original-root-provisioning`：缺可消费原Lineage owner/根选择来源、独立
 trust/current、合法reader及治理输入，真实认证接入未开始。当前核查/恢复前置
-记录待双审；原组件52+52结果按未变字节复用，本片未重跑suite/native。后继先
+记录已验证，独立双审各0/0/0；原52+52按未变字节复用，本片未重跑suite/native。后继先
 处理原供给producer/权威边界，C3整体保持开放。
 
 [CT204 映射根句柄的进程归属](plans/CT204_PROCESS_OWNED_MAPPING_ROOT.md)

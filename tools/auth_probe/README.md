@@ -171,3 +171,11 @@ the reviewed CT194 invocation marker and a new private root. Do not execute them
 before exact independent preflight. Neither recorded argv nor packed task order
 proves actual JVM property consumption, successful reflective factory replacement
 or first bean initialization. The real provider remains blocked.
+
+The CT194 single suite is now consumed: all five tests passed without skips,
+with three original shell cases and four fake-Java calls. Captured arguments
+confirm option order/position, quoting and status-10 parameter preservation;
+all three shells exited 0 and their groups were verified empty. Original inputs
+and prior observations remain unchanged. Do not rerun this consumed scope.
+Actual JVM values, reflective installation and first bean reads still need an
+independently planned observation.

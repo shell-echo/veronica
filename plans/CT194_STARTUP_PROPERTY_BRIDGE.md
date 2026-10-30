@@ -2,7 +2,7 @@
 
 ## 状态、Scope 与适用输入
 
-`in_progress / startup-property-bridge-preflight`。输入为 [CT193](CT193_NARAYANA_PROCESS_ID.md)
+`accepted / startup-property-bridge-subset`。输入为 [CT193](CT193_NARAYANA_PROCESS_ID.md)
 及其[组件机制](contract_foundation/NARAYANA_PROCESS_ID.md)、[原工具准入](contract_foundation/AUTH_PROBE_TOOLCHAIN_ADMISSION.md)、
 [CT192 实际关联](contract_foundation/PROVIDER_CORRELATION_DIAGNOSTIC.md)与当前原控制器。
 本片只做 Repository 技术调查；唯一架构仍 accepted r31/C1，不定义领域身份、
@@ -74,7 +74,23 @@ plans/contract_foundation/.checks/ct194-20261030/。旧记录只读，临时Git�
 参数歧义/超额、未知清理、必要finding未闭即停，保留现场并先更新计划。不得
 借shell测试启动真实provider补证。Rollback使用新显式提交，不重写共享历史。
 
-暂无执行偏差，尚未运行套件。原包录制调用早于后续任务，仍不能排除更早
+无执行偏差，单次套件已完成，原三种case未重跑。原包录制调用早于后续任务，仍不能排除更早
 CoreEnvironmentBean或Utility初始化、反射或后续setter。CT189仍blocked，
 CT192创建者/真实属性生效与服务就绪未证；后继先据本片结果选独立的首次读取
 时机/实际值观察前置，不把参数送达或静态符号缺项当最终配置生效证明。
+
+## 实际验证、审查与接受范围
+
+单次套件5项全通过、0跳过，原shell三例共四次假Java记录；env短bean属性在
+-cp前，env→append→CLI同键顺序及带空格/撇号的配置参数原样；status10第二
+次仅prepend kc.config.built=true。各例exit0、无清理信号，分别0.663/0.274/
+0.231s，实际组37134/37181/37243已空，无cleanup-unknown。原script/stub副本
+字节保持，全部原始argv逐token重构验证，不只依赖派生observed文件。
+
+原三包/probe964文件1072模式、四旧JDK、CT192六与CT193十二原始记录、旧
+失败244项、保护125/17/56/4、26CSV/binding、原admitted工具前后核验通过。
+执行前及实际结果独立双审各P1/P2/P3与blocker/major/minor为0/0/0，无必要
+finding；运行文件此后保持。路径/编码/链接和git diff --check通过，见
+[审查](contract_foundation/CT194_REVIEW.md)。旧11项/45+3及架构证据按未变范围
+复用，未新跑旧业务全量。仅接受原shell参数观察与原包静态初始化链，不接受
+真实JVM最终属性、首次读取/反射安装、旧FD归因或provider生命周期通过。

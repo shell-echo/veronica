@@ -78,10 +78,27 @@ implementation属性名/两个setter；SocketProcessId命中限deployment native
 →CLI顺序及配置引号保留、status10第二次参数保留。原shell实际执行，目标仅
 假Java；5秒预算、独占记录、capture≤64KiB后验、实际自有组清理与核空。
 
-两个不启动shell的守卫已通过；三种原shell观察尚未执行，待独立执行前双审。
-原运行代码/旧证据保持，只在未变范围复用，不新跑旧全量或服务。
+执行前双审通过后，单次套件5项全通过、0跳过。三个case均由原/bin/sh脚本
+执行并只调用假Java，原参数记录结果如下：
 
-当前只确认静态桥接可达。尚缺首次Bean/Utility读取时机、实际反射安装与最终
+| case | 原始记录 | 原shell结果 |
+|---|---|---|
+| environment | 20个argv；UUID短bean键一次且在-cp前，保留-Xmx512m | exit0 / 0.663s |
+| order | 22个argv；Socket→UUID→CLI marker，配置空格/撇号保留为单参数 | exit0 / 0.274s |
+| relaunch | 19/20个argv；第二次严格为kc.config.built=true选项加首次全体 | exit0 / 0.231s |
+
+三个自有组37134/37181/37243均已退出并新查核空，无TERM/KILL或未知清理。
+四份capture均独占写、NUL完整且远低于64KiB，总执行1.487s。原kc.sh与stub
+副本逐项核字节一致；argv包含的script.pid等于各自leader，公共VM选项、server
+属性、原classpath、入口与配置参数均从原脚本独立逐token重构验证。
+
+原三包、原probe964文件/1072模式、四旧JDK、CT192六与CT193十二原始记录和
+旧失败244项保持；保护125/17/56/4、26CSV/binding、原工具前后核验通过。
+9条writer路径、UTF8/LF、本地链接与git diff --check通过，实际结果独立双审
+各0/0/0，无必要finding，见[审查](CT194_REVIEW.md)。原运行代码保持，旧11项、
+45+3及架构/机器证据仅按未变范围复用，未新跑旧业务全量或服务。
+
+当前接受原shell参数送达与静态桥接可达。尚缺首次Bean/Utility读取时机、实际反射安装与最终
 实现/值的同次运行观察；旧CT192监听来源和真实provider生命周期仍未知。
 CT189保持blocked。后继必须先选具体观察点与启动前置，再独立计划，不在本片
 追加JVM/Keycloak。真实身份/治理/current、合法A/B、C3整体及生产策略未提升。

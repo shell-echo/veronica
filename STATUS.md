@@ -1,9 +1,11 @@
 # Veronica 项目状态
 
 [CT194 原启动属性桥接与初始化覆盖](plans/CT194_STARTUP_PROPERTY_BRIDGE.md)
-`in_progress / startup-property-bridge-preflight`：原shell/精确源码一致，原包录制
-调用的系统属性→工厂路径已核；Bean/Utility缓存、反射安装失败仍是未证边界。
-两个离线守卫通过，三种假Java argv观察待执行前双审；未运行JVM/Keycloak。
+`accepted / startup-property-bridge-subset`：5项测试无跳过通过，三种原shell
+观察/四次假Java记录证明属性位置、env→append→CLI顺序、引号与status10参数
+保留；三个组退出0并核空，旧包/现场/保护输入保持。原包静态录制调用已接到
+系统属性→工厂路径；实际独立双审各0/0/0。未运行JVM/Keycloak；真实反射安装、
+最终取值/首次Bean读取和旧FD183来源仍未知，CT189仍blocked。
 
 [CT193 Narayana process-id 机制与有限合成验证](plans/CT193_NARAYANA_PROCESS_ID.md)
 `accepted / narayana-process-id-mechanism-subset`：实际编译退出0；default两样本

@@ -1,5 +1,11 @@
 # Veronica 项目状态
 
+[CT203 当前读取的独立预期根约束](plans/CT203_EXPECTED_MAPPING_ROOT.md)
+`accepted / expected-mapping-root-subset`：读取必需独立预选根引用，source来自
+不同本进程根时在SQLite观察前拒绝，不把引用当物理身份或来源认证。当前
+及独立28文件源树各46项通过，独立双审各0/0/0。真实原根供给、跨进程认证和C3
+整体仍开放。
+
 [CT202 owner根内的稳定映射分配](plans/CT202_OWNER_MAPPING_ALLOCATION.md)
 `accepted / owner-root-mapping-allocation-subset`：已选同一SQLite根内按完整
 context唯一分配日志，重复分配/跨实例/磁盘重开保持已知限制，open缺失不创建。

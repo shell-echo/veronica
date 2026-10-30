@@ -10,6 +10,8 @@
 结论和真实输入缺口仍有效，不把更完整的查询参数提升为原来源认证。
 [CT202](OWNER_MAPPING_ALLOCATION.md)新增同一已选owner SQLite根内的显式分配/打开，
 根内完整context唯一并跨实例保持日志；不认证根或提供跨根唯一/真实Lineage服务。
+[CT203](EXPECTED_MAPPING_ROOT.md)要求consumer当前读显式另供本进程预选根，
+source不属于该引用时先于SQLite拒绝；引用比较不产生原根的可信来源。
 
 ## 已核输入与可达范围
 

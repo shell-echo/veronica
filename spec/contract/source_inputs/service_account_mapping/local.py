@@ -232,9 +232,10 @@ class MappingStore:
             need(self._snapshot() == result, 'committed-members')
             return result
 
-    def read_current(self, expected_binding, *, candidate_raw=None):
-        """Read only the caller's explicit complete binding; never infer its context."""
+    def read_current(self, expected_binding, *, expected_storage, candidate_raw=None):
+        """Require the independently selected live owner root and complete binding."""
         expected = decode('Binding', encode('Binding', expected_binding))
+        need(type(expected_storage) is MappingStorage and self._storage is expected_storage, 'request-owner-root')
         need(expected['context'] == self.context, 'request-context')
         with self.transaction():
             actual = self._snapshot()

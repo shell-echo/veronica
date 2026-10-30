@@ -1,8 +1,8 @@
 # 实施切片计划索引
 
 [PR11 离线测试检出独立性修复](PR11_OFFLINE_TEST_REPAIR.md)
-`in_progress / offline-test-isolation`：修复原缓存/目录未具备时的离线测试失败，
-仅第一方模拟与干净源树验证，不运行已消耗的shell/JVM/provider观察。
+`accepted / offline-test-isolation-subset`：消除原缓存/旧目录依赖，拒绝临时父/
+祖先软链；当前与干净源树均14通过/3受控观察跳过，独立双审0/0/0，无native重跑。
 
 [CT194 原启动属性桥接与初始化覆盖](CT194_STARTUP_PROPERTY_BRIDGE.md)
 `accepted / startup-property-bridge-subset`：5项测试/三种原shell观察通过，四份

@@ -2,7 +2,7 @@
 
 ## Scope、输入与阶段
 
-`in_progress / offline-test-isolation`。输入为[CT193](CT193_NARAYANA_PROCESS_ID.md)、
+`accepted / offline-test-isolation-subset`。输入为[CT193](CT193_NARAYANA_PROCESS_ID.md)、
 [CT194](CT194_STARTUP_PROPERTY_BRIDGE.md)及原两个离线测试文件。远端必要P2指出：
 Narayana模拟测试未创建scratch父目录，startup类初始化无条件读取忽略的原ZIP。
 普通干净检出因此无法运行离线守卫。先复现，再消除这两个隐式前提。
@@ -41,3 +41,16 @@ test_startup_properties.py、offline_test_support.py。scratch仅plans/contract_
 共享守卫在创建/使用前拒绝父及祖先软链接、核实际路径位于仓库根内，并补
 两个软链接变体拒绝且不向模拟根外写入。有限检查不承诺多用户原子隔离。
 剩余真实属性/反射/首次读取与CT189阻塞保持。
+
+## 验证、独立审查与当前结果
+
+原两个缺陷已在仅含第一方源、无Git/ZIP/旧scratch的树中分别复现。修后新鲜
+9源文件导出与当前源码均17项：14通过、3个显式wrapper观察跳过；原CT188包
+与CT193/CT194根未创建。长度/等长hash漂移及旧/存在/软链根守卫继续有效，
+新增叶父和plans祖先软链变体均拒绝且模拟根外为空。原probe/stub/锁不变，
+原实际组件/shell证据仅在未变路径复用，不称本次原生重验。
+
+独立初审发现固定父目录软链边界后已集中修复，两路最终P1/P2/P3及
+blocker/major/minor各0/0/0，无必要finding。8路径/UTF8/LF/本地链接与
+git diff --check通过，见[审查](contract_foundation/PR11_OFFLINE_TEST_REVIEW.md)。
+仅接受离线测试检出独立性和目录守卫，真实属性/认证/治理及C3整体未提升。

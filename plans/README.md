@@ -1,5 +1,10 @@
 # 实施切片计划索引
 
+[CT188 认证工具实际包与有限版本诊断](CT188_AUTH_PROBE_TOOLCHAIN.md)
+`accepted / auth-tool-version-diagnostic-subset`：实际两精确包及有限版本诊断通过；
+执行前/实际结果独立双审各 0/0/0；只接受本机版本诊断，
+不提升 provider 或领域成熟度。
+
 [CT187 单一上下文治理供给的输入与技术方向](CT187_GOVERNANCE_BOOTSTRAP_INPUTS.md)
 `blocked / governance-bootstrap-inputs-unavailable`：自主选择既有 ClientApplication
 service-principal branch 与 Keycloak/OAuth2 优先候选，继续交付输入/方案/恢复评估；

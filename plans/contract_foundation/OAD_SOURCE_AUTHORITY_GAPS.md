@@ -9,6 +9,11 @@
 
 ## 当前后继进展
 
+[CT188](../CT188_AUTH_PROBE_TOOLCHAIN.md)已恢复原 exact 工具制品，实际字节/归档/
+许可与展开权限核验及执行前双审通过；两[有限版本诊断](AUTH_PROBE_TOOLCHAIN_ADMISSION.md)
+均退出 0、内容/模式不变、组为空，实际结果独立双审各 0/0/0。未启动 provider 或补原身份/治理/current，真实接入仍 blocked；
+不从 publisher 报告/摘要/版本推导领域合法性，原工具与机器锁不迁移。
+
 [CT187](../CT187_GOVERNANCE_BOOTSTRAP_INPUTS.md)已按所有者委托自主选定所核 actor 分支和
 Keycloak/OAuth2 优先技术方向；[输入/恢复说明](GOVERNANCE_BOOTSTRAP_INPUTS.md)具体分开
 canonical identity、credential verifier、BP03 治理授权与 current 供给。可访问材料

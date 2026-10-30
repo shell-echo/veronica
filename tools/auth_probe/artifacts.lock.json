@@ -1,0 +1,45 @@
+{
+  "purpose": "Repository tooling only; isolated Darwin arm64 version diagnostics; no service or platform admission",
+  "selection_date": "2026-10-29",
+  "platform": "Darwin arm64",
+  "protocol_reference_only": ["RFC 6749", "RFC 7662"],
+  "adapter_sdk": null,
+  "artifacts": [
+    {
+      "id": "keycloak",
+      "version": "26.8.1",
+      "filename": "keycloak-26.8.1.zip",
+      "url": "https://github.com/keycloak/keycloak/releases/download/26.8.1/keycloak-26.8.1.zip",
+      "size": 174193327,
+      "sha256": "4cd312c889af358a819a74a6c6f068f9ea159a6959e49924607cec95cfd4c1a4",
+      "publisher_metadata": "https://api.github.com/repos/keycloak/keycloak/releases/tags/26.8.1",
+      "source": "https://github.com/keycloak/keycloak/tree/24ed1dadf3f246a555adb6d3d4a99e9b3003fb3b",
+      "main_license": "Apache-2.0; bundled components retain their own licenses",
+      "detached_signature": "https://github.com/keycloak/keycloak/releases/download/26.8.1/keycloak-26.8.1.zip.asc"
+    },
+    {
+      "id": "jdk",
+      "version": "Temurin 21.0.13+9-LTS; HotSpot; mac/aarch64",
+      "filename": "OpenJDK21U-jdk_aarch64_mac_hotspot_21.0.13_9.tar.gz",
+      "url": "https://github.com/adoptium/temurin21-binaries/releases/download/jdk-21.0.13%2B9/OpenJDK21U-jdk_aarch64_mac_hotspot_21.0.13_9.tar.gz",
+      "size": 199754598,
+      "sha256": "bf036b35b071bfb2f54f2c0af8ee8d88afa95ee6eb3dce02c0f94cfc2524d04a",
+      "publisher_metadata": "https://api.github.com/repos/adoptium/temurin21-binaries/releases/tags/jdk-21.0.13%2B9",
+      "publisher_checksum": "https://github.com/adoptium/temurin21-binaries/releases/download/jdk-21.0.13%2B9/OpenJDK21U-jdk_aarch64_mac_hotspot_21.0.13_9.tar.gz.sha256.txt",
+      "source": "https://github.com/adoptium/jdk21u/tree/2ab10ca20c191701c3a9f3153bfc6e93d63714c1",
+      "source_tag": "jdk-21.0.13+9_adopt",
+      "main_license": "GPL-2.0-only WITH Classpath-exception-2.0; bundled components retain their own licenses",
+      "detached_signature": "https://github.com/adoptium/temurin21-binaries/releases/download/jdk-21.0.13%2B9/OpenJDK21U-jdk_aarch64_mac_hotspot_21.0.13_9.tar.gz.sig"
+    },
+    {
+      "id": "keycloak-notices",
+      "version": "26.8.1 release third-party report",
+      "filename": "third-party-notice-keycloak.html",
+      "url": "https://github.com/keycloak/keycloak/releases/download/26.8.1/third-party-notice-keycloak.html",
+      "size": 7523238,
+      "sha256": "14c17647c43f27315d148812a0be6b97b3cc9585463588ebbe67f7282cfe661d",
+      "publisher_metadata": "https://api.github.com/repos/keycloak/keycloak/releases/tags/26.8.1",
+      "purpose": "Static license/source information; not executed or a platform fact"
+    }
+  ]
+}

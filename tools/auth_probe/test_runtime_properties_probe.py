@@ -28,7 +28,7 @@ class PropertiesTests(unittest.TestCase):
         self.n = self.root / "narayana.jar"
         self.q.write_bytes(b"q")
         self.n.write_bytes(b"n")
-        self.jars = [self.q, self.q, self.n, self.q, self.q]
+        self.jars = [self.q, self.q, self.n, self.q, self.q, self.q]
 
     def tearDown(self):
         if not list(self.root.rglob("cleanup-unverified.json")):
@@ -70,19 +70,19 @@ class PropertiesTests(unittest.TestCase):
         kc = self.root / "keycloak"
         kc.mkdir()
         items = []
-        for index in range(5):
+        for index in range(6):
             name = str(index) + ".jar"
             (kc / name).write_bytes(b"ok")
             items.append(dict(member="keycloak-26.8.1/" + name, size=2, sha256=hashlib.sha256(b"ok").hexdigest()))
         lock = self.root / "lock.json"
         lock.write_text(json.dumps(dict(components=items)))
         with patch.object(r, "LOCK", lock):
-            self.assertEqual(len(r.components(kc)), 5)
+            self.assertEqual(len(r.components(kc)), 6)
             (kc / "0.jar").write_bytes(b"no")
             with self.assertRaises(r.p.ProbeFailure):
                 r.components(kc)
             (kc / "0.jar").write_bytes(b"ok")
-            lock.write_text(json.dumps(dict(components=items[:4])))
+            lock.write_text(json.dumps(dict(components=items[:5])))
             with self.assertRaises(r.p.ProbeFailure):
                 r.components(kc)
             items[0]["member"] = "keycloak-26.8.1/../../foreign.jar"

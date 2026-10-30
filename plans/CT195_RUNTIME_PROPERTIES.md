@@ -2,7 +2,7 @@
 
 ## 状态、Scope 与输入
 
-`in_progress / runtime-properties-preflight`。输入为[CT194](CT194_STARTUP_PROPERTY_BRIDGE.md)、
+`in_progress / runtime-properties-recovery-preflight`。输入为[CT194](CT194_STARTUP_PROPERTY_BRIDGE.md)、
 [原启动桥接](contract_foundation/STARTUP_PROPERTY_BRIDGE.md)、[CT193组件机制](contract_foundation/NARAYANA_PROCESS_ID.md)、
 [原工具准入](contract_foundation/AUTH_PROBE_TOOLCHAIN_ADMISSION.md)和[离线维护](PR11_OFFLINE_TEST_REPAIR.md)。
 唯一架构仍accepted r31/C1；本片为Repository技术调查，不定义Veronica权限、
@@ -34,11 +34,17 @@ AGENTS/模型变化，不改Blueprint/Contract/机器锁/26CSV。
 执行前两位未参与本次设计/实现者核精确提交、类路径及调用字节；必要finding
 未闭不运行javac/java。缺类/属性/观察字段与预期不符即停，不自动扩classpath。
 
-已静态锁定5个原JAR：Quarkus Narayana/core 3.40.1、Narayana JTA7.3.4.Final、
+初始静态锁定5个原JAR：Quarkus Narayana/core 3.40.1、Narayana JTA7.3.4.Final、
 JBoss Logging3.6.3.Final有直接调用依据；Jakarta Transaction API2.0.1只是
 verifier保守预置，不声称已证必需或最小闭包。Quarkus嵌入Apache-2.0，JTA原
 LICENSE/NOTICE与POM声明EPL2.0及GPL2/CPE，全部通知保留；不修改/再分发二进制。
 JBoss Logging使用原jdk provider选项限定本片日志实现。
+
+首次类加载失败后，明确增锁同一原发行的Quarkus development-mode-spi3.40.1，
+55228字节、原SHA/manifest/Apache-2.0嵌入许可均核。它是缺失ConfigurationProblem
+的唯一owner；该类为无父接口、仅返回JDK Set的接口，原core中ConfigurationException
+实现它。原Recorder未调用的方法引用该异常，具体verifier解析顺序仍未知。
+这是一次基于原始失败的显式恢复修订，6 JAR候选仍需实际验证，不推荐为通用闭包。
 
 ## 受控时序与先验不变量
 
@@ -55,8 +61,9 @@ JBoss Logging使用原jdk provider选项限定本片日志实现。
 反射失败被原方法catch后也必须由对象/属性断言拒绝。源码先验来自原Recorder
 putAll/field.set、BeanPopulator缓存优先及Utility缓存，不从新输出反推。
 
-只编译一次第一方小类（-proc:none --release21，classpath仅已核锁定JAR），
-cold/late各一次，cold失败不继续late。编译30s，每例启动/观察15s；heap512MiB、
+首次5 JAR尝试已结束并保留。恢复仅允许在新component-recovery根重新编译一次
+第一方小类（-proc:none --release21，classpath仅已核6 JAR），cold/late各一次；
+cold失败不继续late。编译30s，每例启动/观察15s；heap512MiB、
 metaspace256MiB、2CPU、禁attach/perfdata/dump，私有home/tmp/error，子文件硬限
 8MiB。原归档展开不继承这一文件界限。复用既有prepare、managed、ps/lsof及
 stop_group，不复制生命周期系统。Ready≤8KiB、实际TCP两样本须为空；这不是
@@ -83,7 +90,14 @@ binding及原工具前后核验分开记录。未变原14离线/45+3控制器与
 
 依赖/原包/锁/执行字节漂移、扩大权限或类路径、原缓存非预期、协议歧义、
 异常监听/退出、清理未知即停，保留可审查结果；范围/验证实质变化先改计划。
-Rollback使用新显式提交，不改共享历史/用户工作。暂未编译/执行，无偏差。
+Rollback使用新显式提交，不改共享历史/用户工作。首次编译已退出0，cold在类
+加载阶段因缺少io.quarkus.dev.config.ConfigurationProblem退出1，未取得ready/
+TCP样本，late未启动。无TERM/KILL，组已空，新JDK459文件/550项与原包一致；
+原调用和失败根保留。五JAR静态候选未形成可运行闭包，真实属性结果仍未知。
+原调用停止，缺失owner已静态锁定。当前修订为一次有界恢复：保留首次9份原始
+文件及完整展开树，另建调用记录和新根，按新锁/代码/配方重新独立双审后执行。
+累计最多2次编译、2次cold与1次late，不用重复实例填补证据，不自动继续扩容。
+恢复若失败，保留阻塞结论并停止本片原生观察。
 
 即使组件真实安装与受控缓存预期通过，也不能证明Keycloak原启动中的首次读
 发生在何处、完整覆盖集合或旧FD来源。CT189/真实身份/治理/current、合法A/B

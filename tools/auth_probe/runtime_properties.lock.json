@@ -30,6 +30,12 @@
       "size": 28607,
       "sha256": "50c0a7c760c13ae6c042acf182b28f0047413db95b4636fb8879bcffab5ba875",
       "role": "conservative_verifier_prelock_not_proven_required"
+    },
+    {
+      "member": "keycloak-26.8.1/lib/lib/boot/io.quarkus.quarkus-development-mode-spi-3.40.1.jar",
+      "size": 55228,
+      "sha256": "33638b290e946702730acf6e57aec4e3dd339815c3fa0f0ce5019288dc3367b9",
+      "role": "observed-missing-ConfigurationProblem-owner"
     }
   ]
 }

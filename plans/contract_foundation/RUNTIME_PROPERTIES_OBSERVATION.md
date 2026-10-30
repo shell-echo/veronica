@@ -8,15 +8,21 @@
 ## 输入、边界与原实现
 
 [独立锁](../../tools/auth_probe/runtime_properties.lock.json)仅指向原Keycloak26.8.1 ZIP
-的5个精确成员、大小/SHA。Quarkus Narayana3.40.1提供Recorder/工厂，core3.40.1
+的6个精确成员、大小/SHA。Quarkus Narayana3.40.1提供Recorder/工厂，core3.40.1
 提供构造器类型RuntimeValue；Narayana7.3.4.Final提供属性/Bean/Utility，Logging
 3.6.3.Final提供日志。Jakarta Transaction API2.0.1是未调用方法所涉类型的
-verifier保守预置，尚不声称已证必需或最小闭包，不自动继续增加依赖。
+verifier保守预置，尚不声称已证必需或最小闭包。原5 JAR首次运行缺少
+ConfigurationProblem，恢复显式增加原development-mode-spi3.40.1，55228字节、
+SHA为33638b290e946702730acf6e57aec4e3dd339815c3fa0f0ce5019288dc3367b9。
+它是该接口的唯一owner；接口仅有JDK Set返回值，没有父接口。原core的
+ConfigurationException实现它，原Recorder未调用方法也引用该异常。该关联
+与类加载错误一致，不声称证明JVM具体验证顺序；不自动继续增加依赖。
 
 原[工具准入](AUTH_PROBE_TOOLCHAIN_ADMISSION.md)的三包精确字节继续复核，完整
 原包/通知、JDK legal只读保留。两Quarkus JAR嵌入Apache-2.0；Jakarta API嵌入
-LICENSE.md/NOTICE.md、POM声明EPL2.0及GPL2/CPE，原报告对应。Narayana/Logging
-许可沿用[组件来源](NARAYANA_PROCESS_ID.md)。5个manifest均无隐式Class-Path/
+LICENSE.md/NOTICE.md、POM声明EPL2.0及GPL2/CPE，新增development-mode-spi也
+嵌入Apache-2.0且manifest/version与原发布一致。Narayana/Logging
+许可沿用[组件来源](NARAYANA_PROCESS_ID.md)。6个manifest均无隐式Class-Path/
 agent入口；没有新可执行下载或第三方源码复制到Git。原PGP未验和完整传递
 许可/安全认证缺口继续存在，仅准可信开发工作站、无秘密的短时组件观察。
 
@@ -48,9 +54,10 @@ agent入口；没有新可执行下载或第三方源码复制到Git。原PGP未
 code-source准确、Utility与Bean持有同一实现且值相等。late的Socket只是配置值，
 不构造该实现；UUID折32位的碰撞风险不变，不作为生产策略推荐。
 
-[控制器](../../tools/auth_probe/runtime_properties_probe.py)只编译一次并依次运行
-cold/late各一次；cold失败停止。复用既有prepare/managed/java_options及组清理，
-固定5 JAR、禁注解处理器、私有home/tmp/error、512MiB heap/256MiB metaspace/
+[控制器](../../tools/auth_probe/runtime_properties_probe.py)每轮编译一次并依次运行
+cold/late各一次；cold失败停止。首次尝试已结束，恢复仅一轮新根/独立调用记录，
+累计不超过两次编译、两次cold和一次late。复用既有prepare/managed/java_options及组清理，
+恢复固定6 JAR、禁注解处理器、私有home/tmp/error、512MiB heap/256MiB metaspace/
 2CPU、禁attach/perfdata/dump。编译30s，每模式15s，子文件硬限8MiB；展开原包
 不受外层8MiB界限。Ready是单行18字段，≤8KiB；来源、属性、缓存布尔和有符号
 int严格核对，截断/多行/冲突拒绝。真实两个组内TCP样本须为空且进程仍活；
@@ -63,7 +70,12 @@ TERM退出、无KILL、组空及原JDK/输入不变才通过。不发送HTTP、�
 compiler/JVM/ps/lsof均mock。覆盖cold/late证据、属性/来源/布尔矛盾、锁/hash/
 路径逃逸、无效模式、异常TCP留证、ready软链/截断超时、KILL拒绝及cold失败/
 unknown清理不继续late。原14离线及45+3控制器、架构机器证据按未变范围复用。
-尚未编译/运行JVM，执行前独立审查及实际结果待完成，见[审查](CT195_REVIEW.md)。
+首次执行前双审通过后，编译退出0（1.046s），cold因ConfigurationProblem缺失
+退出1（0.096s），没有ready/TCP样本，late未启动；无信号、两个组34238/34257
+已空，新JDK459文件/550条目与原TAR字节/模式一致。未取得实际安装/属性结果，
+不能把缺类安全退出改标组件通过。原三包/旧输入与原工具后验通过。
+原实例、9个原始输出及首次代码/配方保留，当前恢复方案须重新独立审查后
+才执行，见[审查](CT195_REVIEW.md)。
 
 即使组件结果吻合，也只说明受控顺序下原方法/消费者的行为。Keycloak完整
 启动中的首次Bean/Utility读取、实际覆盖集合与旧FD183创建者仍未知；CT189

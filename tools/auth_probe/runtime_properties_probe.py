@@ -40,7 +40,7 @@ def components(kc):
                   and path.stat().st_size == item["size"] and p.digest(path) == item["sha256"],
                   "exact Recorder component mismatch")
         paths.append(path)
-    n.require(len(paths) == 5 and len(set(paths)) == 5, "only five distinct reviewed components are admitted")
+    n.require(len(paths) == 6 and len(set(paths)) == 6, "only six distinct reviewed components are admitted")
     return paths
 
 

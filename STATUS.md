@@ -1,9 +1,10 @@
 # Veronica 项目状态
 
 [CT195 原运行时属性安装与缓存观察](plans/CT195_RUNTIME_PROPERTIES.md)
-`in_progress / runtime-properties-preflight`：5个原JAR已锁，第一方夹具直接调用
-原Recorder、只读核工厂/Bean/Utility；10项模拟与干净源树验证通过。尚未编译/
-运行JVM，待精确执行前双审；应用首次读取和真实服务仍未证明。
+`in_progress / runtime-properties-recovery-preflight`：首次编译退出0，cold类加载
+失败，未取得ready且late未启动；组/JDK及旧输入已核收敛。同原包唯一缺失
+owner已锁入6 JAR，准备保留原现场的一次有限恢复，重新双审前不执行。
+真实安装/属性结果、应用首次读取和服务仍未证明。
 
 [离线测试检出独立性修复](plans/PR11_OFFLINE_TEST_REPAIR.md)
 `accepted / offline-test-isolation-subset`：两个必要P2及独立复核补出的父目录软链

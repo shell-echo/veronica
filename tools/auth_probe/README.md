@@ -190,12 +190,18 @@ observations load the original ZIP. Fresh-source validation is recorded in the
 
 [CT195](../../plans/CT195_RUNTIME_PROPERTIES.md) adds a separate original-Recorder
 [component observation](../../plans/contract_foundation/RUNTIME_PROPERTIES_OBSERVATION.md).
-The five original JARs are pinned in runtime_properties.lock.json; the Jakarta API
+The six original JARs are pinned in runtime_properties.lock.json; the Jakarta API
 is a conservative verifier provision, without claiming a proven minimum closure.
 RuntimePropertiesFixture calls the actual setDefaultProperties method and reads
 the original delegate/bean/Utility caches. Cold and late cases have independent
 JVMs; neither starts Keycloak or creates transactions. UUID remains a probe,
 with its existing collision limitation.
+
+The first five-JAR attempt compiled but failed class loading before ready, with
+ConfigurationProblem absent; late was not started. Its private root is retained.
+The revised six-JAR lock explicitly adds the unique original development-mode-spi
+owner. Only one newly reviewed recovery invocation in a new root is permitted;
+missing types never trigger automatic classpath expansion or native retries.
 
 Run runtime_properties_probe.py only after exact independent execution preflight,
 with the original three-artifact cache and a new CT195 private root. Compilation

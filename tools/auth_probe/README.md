@@ -155,3 +155,19 @@ verified. An earlier archive-preparation failure started no javac/JVM and remain
 preserved separately. Do not rerun or widen this consumed scope. These results
 establish the isolated component mechanism; Keycloak configuration propagation,
 the old FD's creator and provider readiness remain unproven.
+
+## Original startup property bridge
+
+[CT194](../../plans/CT194_STARTUP_PROPERTY_BRIDGE.md) pins the original kc.sh in
+[startup.lock.json](startup.lock.json) and records the original packed Quarkus
+[initialization path](../../plans/contract_foundation/STARTUP_PROPERTY_BRIDGE.md).
+The first-party argv_java.sh records NUL-separated arguments and returns 0/10;
+it never loads a JVM. The new unittest file observes the original shell's option
+position/order, quoting and status-10 relaunch using only this fixed private stub.
+All process ownership and cleanup use the existing managed helpers.
+
+Ordinary discovery runs only the offline guards; the three shell cases require
+the reviewed CT194 invocation marker and a new private root. Do not execute them
+before exact independent preflight. Neither recorded argv nor packed task order
+proves actual JVM property consumption, successful reflective factory replacement
+or first bean initialization. The real provider remains blocked.

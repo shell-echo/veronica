@@ -1,5 +1,9 @@
 # 实施切片计划索引
 
+[CT194 原启动属性桥接与初始化覆盖](CT194_STARTUP_PROPERTY_BRIDGE.md)
+`in_progress / startup-property-bridge-preflight`：核原脚本、原包录制调用和属性缓存；
+准备三种原shell参数观察，仅第一方假Java记录argv，不运行JVM/Keycloak。
+
 [CT193 Narayana process-id 机制与有限合成验证](CT193_NARAYANA_PROCESS_ID.md)
 `accepted / narayana-process-id-mechanism-subset`：11项离线测试、实际编译与
 两组件模式通过，default id=自有端口52538，uuid两次无TCP；TERM清理/完整性

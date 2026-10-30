@@ -1,0 +1,388 @@
+"""Synthetic original mappings with real SQLite transactions; no authentication."""
+from contextlib import contextmanager
+from pathlib import Path
+import sqlite3
+import tempfile
+import unittest
+from unittest.mock import patch
+
+import local as m
+
+
+def identity(space, name):
+    return dict(space=space, namespace_owner=m.AUTHORITY, local_identity=name)
+
+
+def context(client='client-one', service='service-one'):
+    return dict(business_application=identity('BusinessApplication', 'business-one'),
+                client_application=identity('ClientApplication', client),
+                service_principal=identity('ClientApplicationServicePrincipal', service))
+
+
+def selector():
+    return dict(issuer='https://issuer.example.invalid/realm', subject='synthetic-subject',
+                client_id='synthetic-client', audience='synthetic-audience')
+
+
+def binding(ctx=None):
+    return dict(context=ctx or context(), selector=selector())
+
+
+def connection(path=':memory:', **options):
+    return sqlite3.connect(path, isolation_level=None, timeout=0, **options)
+
+
+@contextmanager
+def private_database():
+    checks = m.launcher.REPO / 'plans/contract_foundation/.checks/ct199-20261030'
+    m.need(not any(p.is_symlink() for p in (checks, *checks.parents)), 'unsafe-test-root')
+    checks.mkdir(mode=0o700, parents=True, exist_ok=True)
+    with tempfile.TemporaryDirectory(prefix='sqlite-', dir=checks) as directory:
+        yield str(Path(directory) / 'mapping.sqlite')
+
+
+def command(store, action='record', *, key='record-one', value=None, expected=None):
+    return m.encode('Command', dict(encoding='veronica-service-account-local-command-jcs-v1',
+        action=action, idempotency=key, binding=value or binding(),
+        expected_cut=expected or m.digest(store.snapshot()), source_digest=m.digest(b'synthetic original owner record'),
+        observed_at=1234))
+
+
+class MappingTests(unittest.TestCase):
+    def setUp(self):
+        self.db = connection()
+        self.addCleanup(self.db.close)
+        self.store = m.MappingStore(self.db, context(), create=True)
+
+    def test_independent_known_encoding_and_closed_scope(self):
+        raw = b'{"audience":"synthetic-audience","client_id":"synthetic-client","issuer":"https://issuer.example.invalid/realm","subject":"synthetic-subject"}'
+        self.assertEqual(m.encode('Selector', selector()), raw)
+        self.assertEqual(m.decode('Selector', raw), selector())
+        for key in ['tenant', 'principal', 'authenticated', 'authorized']:
+            value = context()
+            value[key] = 'fabricated'
+            with self.assertRaises(m.Rejection):
+                m.encode('Context', value)
+        value = context()
+        value['service_principal']['space'] = 'Principal'
+        with self.assertRaises(m.Rejection):
+            m.encode('Context', value)
+
+    def test_unrecorded_then_local_match_has_no_permission_or_actor(self):
+        self.assertEqual(self.store.read_current(selector()).disposition, 'unrecorded')
+        raw = self.store.apply(command(self.store))
+        result = self.store.read_current(selector(), candidate_raw=raw)
+        self.assertEqual(result.disposition, 'local-binding-match')
+        self.assertEqual(result.cut_digest, m.digest(raw))
+        self.assertEqual(set(vars(result)), {'disposition', 'cut_digest'})
+        self.assertFalse(hasattr(result, 'authenticated') or hasattr(result, 'authorized'))
+        event = m.decode('Cut', raw)['events'][0]
+        self.assertEqual(event['intent']['state'], 'unsent')
+        self.assertEqual(event['intent']['event_digest'], m.digest(m.c.canonical_json({k:event[k] for k in ['sequence','request','request_digest']})))
+
+    def test_all_four_external_binding_dimensions_are_exact(self):
+        self.store.apply(command(self.store))
+        for field in selector():
+            wrong = selector()
+            wrong[field] += '-other'
+            self.assertEqual(self.store.read_current(wrong).disposition, 'mapping-mismatch')
+        for field in selector():
+            missing = selector()
+            del missing[field]
+            with self.assertRaises(m.Rejection):
+                self.store.read_current(missing)
+
+    def test_case_space_and_unicode_are_not_aliases(self):
+        self.store.apply(command(self.store))
+        for subject in ['Synthetic-subject', 'synthetic-subject ', ' synthetic-subject']:
+            value = selector()
+            value['subject'] = subject
+            self.assertEqual(self.store.read_current(value).disposition, 'mapping-mismatch')
+        value = selector()
+        value['subject'] = 'e\u0301'
+        with self.assertRaises(m.Rejection):
+            self.store.read_current(value)
+
+    def test_local_restriction_blocks_old_cut_and_retry_cannot_restore(self):
+        q = command(self.store)
+        first = self.store.apply(q)
+        current = self.store.apply(command(self.store, 'restrict', key='restriction'))
+        self.assertEqual(self.store.read_current(selector()).disposition, 'restricted')
+        with self.assertRaises(m.Rejection):
+            self.store.read_current(selector(), candidate_raw=first)
+        self.assertEqual(self.store.apply(q), first)
+        self.assertEqual(self.store.snapshot(), current)
+        self.assertEqual(self.store.read_current(selector()).disposition, 'restricted')
+        historical = m.verify_cut(first, expected_context=context(), expected_cut=m.digest(first), selector=selector())
+        self.assertEqual(historical.disposition, 'local-binding-match')  # Historical bytes only.
+
+    def test_record_and_restrict_cannot_rebind_selector_or_target(self):
+        self.store.apply(command(self.store))
+        for action in ['record', 'restrict']:
+            value = binding()
+            value['selector']['subject'] = 'other-subject'
+            with self.assertRaises(m.Rejection):
+                self.store.apply(command(self.store, action, key='different', value=value))
+        for field in ['business_application', 'client_application', 'service_principal']:
+            value = binding()
+            value['context'][field]['local_identity'] += '-other'
+            with self.assertRaises(m.Rejection):
+                self.store.apply(command(self.store, 'restrict', key='other-context', value=value))
+
+    def test_no_restriction_without_binding_or_extra_recovery_transition(self):
+        with self.assertRaises(m.Rejection):
+            self.store.apply(command(self.store, 'restrict', key='restriction'))
+        self.store.apply(command(self.store))
+        self.store.apply(command(self.store, 'restrict', key='restriction'))
+        for action in ['record', 'restrict']:
+            with self.assertRaises(m.Rejection):
+                self.store.apply(command(self.store, action, key='third'))
+        value = m.decode('Command', command(self.store))
+        value['action'] = 'restore'
+        with self.assertRaises(m.Rejection):
+            m.encode('Command', value)
+
+    def test_idempotency_payload_conflict_and_stale_predecessor(self):
+        q = command(self.store)
+        first = self.store.apply(q)
+        changed = m.decode('Command', q)
+        changed['observed_at'] += 1
+        with self.assertRaises(m.Rejection):
+            self.store.apply(m.encode('Command', changed))
+        with self.assertRaises(m.Rejection):
+            self.store.apply(command(self.store, 'restrict', key='restriction', expected=m.digest(m.encode('Cut', m.empty(context())))))
+        self.assertEqual(self.store.snapshot(), first)
+
+    def test_context_input_and_decoded_payload_aliases_cannot_change_store(self):
+        ctx = context()
+        db = connection()
+        self.addCleanup(db.close)
+        store = m.MappingStore(db, ctx, create=True)
+        ctx['client_application']['local_identity'] = 'other'
+        view = store.context
+        view['service_principal']['local_identity'] = 'other'
+        q = command(store)
+        first = store.apply(q)
+        decoded = m.decode('Cut', first)
+        decoded['events'][0]['request']['binding']['selector']['subject'] = 'other'
+        self.assertEqual(store.snapshot(), first)
+        self.assertEqual(store.read_current(selector()).disposition, 'local-binding-match')
+
+    def test_current_comparison_and_wrong_context_never_guess_a_winner(self):
+        raw = self.store.apply(command(self.store))
+        with self.assertRaises(m.Rejection):
+            m.verify_cut(raw, expected_context=context('client-other'), expected_cut=m.digest(raw), selector=selector())
+        with self.assertRaises(m.Rejection):
+            m.MappingStore(self.db, context('client-other'))
+        with self.assertRaises(m.Rejection):
+            m.verify_cut(raw, expected_context=context(), expected_cut=m.digest(b'wrong'), selector=selector())
+
+    def test_failed_event_or_anchor_update_rolls_back_every_member(self):
+        empty = self.store.snapshot()
+        self.db.execute("CREATE TRIGGER main.reject_anchor BEFORE UPDATE ON mapping_meta BEGIN SELECT RAISE(ABORT, 'synthetic failure'); END")
+        with self.assertRaises(sqlite3.IntegrityError):
+            self.store.apply(command(self.store))
+        self.assertFalse(self.db.in_transaction)
+        self.assertEqual(self.store.snapshot(), empty)
+        self.assertEqual(self.db.execute('SELECT COUNT(*) FROM main.mapping_events').fetchone(), (0,))
+        self.db.execute('DROP TRIGGER main.reject_anchor')
+        self.db.execute("CREATE TRIGGER main.reject_event BEFORE INSERT ON mapping_events BEGIN SELECT RAISE(ABORT, 'synthetic failure'); END")
+        with self.assertRaises(sqlite3.IntegrityError):
+            self.store.apply(command(self.store))
+        self.assertEqual(self.store.snapshot(), empty)
+
+    def test_missing_committed_suffix_or_rebound_event_is_corruption(self):
+        self.store.apply(command(self.store))
+        current = self.store.apply(command(self.store, 'restrict', key='restriction'))
+        self.db.execute('DELETE FROM main.mapping_events WHERE sequence=2')
+        with self.assertRaises(m.Rejection):
+            self.store.read_current(selector())
+        with self.assertRaises(m.Rejection):
+            m.MappingStore(self.db, context())
+        self.db.execute('INSERT INTO main.mapping_events VALUES (2, ?, ?)', ('wrong-id', m.c.canonical_json(m.decode('Cut', current)['events'][1])))
+        with self.assertRaises(m.Rejection):
+            self.store.read_current(selector())
+
+    def test_schema_noncanonical_duplicate_and_reported_authentication_rejected(self):
+        raw = m.encode('Selector', selector())
+        for bad in [b' ' + raw, raw[:-1] + b',"subject":"other"}', b'{"subject":NaN}', b'[]']:
+            with self.assertRaises(m.Rejection):
+                m.decode('Selector', bad)
+        for key, value in [('active', True), ('authenticated', 1), ('token', 'fake-token')]:
+            data = selector()
+            data[key] = value
+            with self.assertRaises(m.Rejection):
+                self.store.read_current(data)
+        q = m.decode('Command', command(self.store))
+        q['observed_at'] = True
+        with self.assertRaises(m.Rejection):
+            m.encode('Command', q)
+
+    def test_tampering_publication_and_predecessor_or_order_is_rejected(self):
+        self.store.apply(command(self.store))
+        raw = self.store.apply(command(self.store, 'restrict', key='restriction'))
+        for mutate in [lambda x: x['events'].reverse(),
+                       lambda x: x['events'][0]['intent'].update(state='sent'),
+                       lambda x: x['events'][0]['intent'].update(event_digest=m.digest(b'wrong')),
+                       lambda x: x['events'][1]['request'].update(expected_cut=m.digest(b'wrong'))]:
+            cut = m.decode('Cut', raw)
+            mutate(cut)
+            with self.assertRaises(m.Rejection):
+                m.verify_cut(m.c.canonical_json(cut), expected_context=context(), expected_cut=m.digest(m.c.canonical_json(cut)), selector=selector())
+
+    def test_unsafe_connection_isolation_sync_journal_and_nested_transaction(self):
+        for pragma in ['PRAGMA read_uncommitted=1', 'PRAGMA main.synchronous=OFF', 'PRAGMA main.journal_mode=OFF']:
+            db = connection()
+            try:
+                store = m.MappingStore(db, context(), create=True)
+                db.execute(pragma)
+                with self.assertRaises(m.Rejection):
+                    store.read_current(selector())
+            finally:
+                db.close()
+        self.db.execute('BEGIN')
+        with self.assertRaises(m.Rejection):
+            self.store.snapshot()
+        self.db.execute('ROLLBACK')
+
+    def test_temp_tables_cannot_impersonate_main(self):
+        self.store.apply(command(self.store))
+        self.db.execute('CREATE TEMP TABLE mapping_meta (context, sequence, cut_digest)')
+        self.db.execute('CREATE TEMP TABLE mapping_events (sequence, request_id, event)')
+        self.assertEqual(self.store.read_current(selector()).disposition, 'local-binding-match')
+
+    def test_real_disk_restart_competing_record_and_restriction(self):
+        with private_database() as path:
+            a, b = connection(path), connection(path)
+            try:
+                one = m.MappingStore(a, context(), create=True)
+                two = m.MappingStore(b, context())
+                q1 = command(one)
+                q2 = command(two, key='competitor')
+                first = one.apply(q1)
+                with self.assertRaises(m.Rejection):
+                    two.apply(q2)
+                a.execute('BEGIN IMMEDIATE')
+                with self.assertRaises(sqlite3.OperationalError):
+                    two.apply(command(two, 'restrict', key='restriction'))
+                a.execute('ROLLBACK')
+                two.apply(command(two, 'restrict', key='restriction'))
+                with self.assertRaises(m.Rejection):
+                    one.read_current(selector(), candidate_raw=first)
+            finally:
+                a.close()
+                b.close()
+            c = connection(path)
+            try:
+                reopened = m.MappingStore(c, context())
+                self.assertEqual(reopened.read_current(selector()).disposition, 'restricted')
+            finally:
+                c.close()
+
+    def test_real_wal_snapshot_is_not_a_future_fence(self):
+        with private_database() as path:
+            a, b = connection(path), connection(path)
+            try:
+                a.execute('PRAGMA main.journal_mode=WAL')
+                one = m.MappingStore(a, context(), create=True)
+                two = m.MappingStore(b, context())
+                first = one.apply(command(one))
+                with one.transaction():
+                    snap = one._snapshot()
+                    two.apply(command(two, 'restrict', key='restriction'))
+                    self.assertEqual(one._snapshot(), snap)
+                self.assertEqual(one.read_current(selector()).disposition, 'restricted')
+                with self.assertRaises(m.Rejection):
+                    one.read_current(selector(), candidate_raw=first)
+            finally:
+                a.close()
+                b.close()
+
+    def test_independent_source_and_helper_pin_drift_stops_loading(self):
+        with patch.object(m.launcher, 'HELPER_SHA', '0' * 64), self.assertRaises(ValueError):
+            m.launcher.helpers()
+        changed = dict(m.launcher.EXPECTED, blueprint_revision='veronica-blueprint-kernel-v1-revision-0030')
+        with patch.object(m.launcher, 'EXPECTED', changed), self.assertRaises(ValueError):
+            m.launcher.helpers()
+
+    def test_owner_readonly_connection_and_disk_memory_journal_boundary(self):
+        with private_database() as path:
+            writer = connection(path)
+            reader = None
+            try:
+                store = m.MappingStore(writer, context(), create=True)
+                store.apply(command(store))
+                reader = connection('file:' + path + '?mode=ro', uri=True)
+                read = m.MappingStore(reader, context())
+                self.assertEqual(read.read_current(selector()).disposition, 'local-binding-match')
+                with self.assertRaises(sqlite3.OperationalError):
+                    read.apply(command(read, 'restrict', key='readonly'))
+                store.apply(command(store, 'restrict', key='restriction'))
+                self.assertEqual(read.read_current(selector()).disposition, 'restricted')
+                writer.execute('PRAGMA main.journal_mode=MEMORY')
+                with self.assertRaises(m.Rejection):
+                    store.snapshot()
+            finally:
+                if reader is not None:
+                    reader.close()
+                writer.close()
+
+    def test_preconfigured_unsafe_synchronization_is_rejected_without_mutation(self):
+        for mode in [0, 1]:
+            with self.subTest(mode=mode):
+                db = connection()
+                try:
+                    db.execute('PRAGMA main.synchronous=' + str(mode))
+                    with self.assertRaises(m.Rejection):
+                        m.MappingStore(db, context(), create=True)
+                    self.assertEqual(db.execute('PRAGMA main.synchronous').fetchone(), (mode,))
+                    self.assertEqual(db.execute('SELECT name FROM main.sqlite_master').fetchall(), [])
+                finally:
+                    db.close()
+
+    def test_ignored_or_rewritten_event_cannot_return_a_success_cut(self):
+        triggers = ["BEFORE INSERT ON mapping_events BEGIN SELECT RAISE(IGNORE); END",
+                    "AFTER INSERT ON mapping_events BEGIN UPDATE mapping_events SET event=x'7b7d' WHERE sequence=NEW.sequence; END"]
+        for trigger in triggers:
+            with self.subTest(trigger_kind=trigger.split()[0]):
+                db = connection()
+                try:
+                    store = m.MappingStore(db, context(), create=True)
+                    before = store.snapshot()
+                    db.execute('CREATE TRIGGER main.sabotage ' + trigger)
+                    with self.assertRaises(m.Rejection):
+                        store.apply(command(store))
+                    self.assertFalse(db.in_transaction)
+                    self.assertEqual(store.snapshot(), before)
+                    self.assertEqual(db.execute('SELECT COUNT(*) FROM main.mapping_events').fetchone(), (0,))
+                finally:
+                    db.close()
+
+    def test_control_characters_and_digest_suffix_are_rejected_at_all_boundaries(self):
+        for suffix in ['\n', '\u0085', '\u009f']:
+            for kind in ['Selector', 'Context', 'Command']:
+                with self.subTest(kind=kind, suffix=ascii(suffix)):
+                    value = selector() if kind == 'Selector' else context() if kind == 'Context' else m.decode('Command', command(self.store))
+                    if kind == 'Selector':
+                        value['subject'] += suffix
+                    elif kind == 'Context':
+                        value['service_principal']['local_identity'] += suffix
+                    else:
+                        value['idempotency'] += suffix
+                    with self.assertRaises(m.Rejection):
+                        m.encode(kind, value)
+                    if kind == 'Selector':
+                        with self.assertRaises(m.Rejection):
+                            self.store.read_current(value)
+        value = m.decode('Command', command(self.store))
+        value['source_digest'] += '\n'
+        self.assertTrue(list(m.validators()['Command'].iter_errors(value)))
+        with self.assertRaises(m.Rejection):
+            m.encode('Command', value)
+        value = selector()
+        value['subject'] = 'é'
+        self.assertEqual(m.decode('Selector', m.encode('Selector', value)), value)
+
+
+if __name__ == '__main__':
+    unittest.main()

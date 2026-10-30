@@ -1,0 +1,129 @@
+# Owner-local service-account mapping candidate
+
+Unissued adapter-private C3 component under the complete accepted r31 package.
+[CT199](../../../../plans/CT199_SERVICE_ACCOUNT_MAPPING.md) defines its finite scope;
+[the authority assessment](../../../../plans/contract_foundation/SERVICE_ACCOUNT_MAPPING.md)
+separates real missing inputs from this local storage behavior.
+
+This candidate records one **separately selected existing mapping**, then at most
+one reduction-only local restriction. It does not issue canonical identities,
+authenticate a reader or credential, verify the original mapping's legitimacy,
+or grant a governance operation. All tests supply synthetic original identities
+and relationships. Actual SQLite commits/current reads prove local mechanics only.
+
+```sh
+tools/contract/artifacts/runtime/python/bin/python3.13 -I -S -B spec/contract/source_inputs/service_account_mapping/run.py
+```
+
+The launcher checks the independently fixed accepted r31 tuple and the previously
+admitted runtime/wheels before and after tests. `--tool-root` supports source export
+with separately admitted original tools. It reuses only the exact pinned OAD
+launcher's accepted-package/tool verification and CT01 JSON/JCS/Schema mechanics,
+not BP03's local disposition model or any r26/r29/r30 domain predicate. No packages,
+services, native Keycloak calls, credentials or new toolchain are introduced.
+
+## Original authority and private encoding
+
+The entire r31 package is authoritative. Member00 owns canonical tuples,
+product-scoped lineage and actor non-grant; member01 assigns local identity mappings
+to Lineage Authority; member04 keeps independent authentication/governance/current
+prerequisites separate; member08 requires immutable revisions, expected-current
+comparison and local durable publication membership. Neither a literal authority
+name nor this source_binding.json authenticates a running Lineage service.
+
+The closed local profile has three ordinary canonical identity tuples
+`{space, namespace_owner, local_identity}` for an already supplied BusinessApplication
+projection, ClientApplication and ClientApplicationServicePrincipal. Profile spaces
+are exactly those three names, owner `Lineage Authority`; these are proposed private
+encoding choices, not an issued namespace registry or public Contract. Tenant and
+Principal fields are forbidden. Parent legitimacy and actual namespace claims still
+require the original Lineage registry; this component checks only the fixed supplied
+tuple and must not turn a synthetic context into an authenticated actor.
+
+External `{issuer, subject, client_id, audience}` is an adapter-private **exact
+selector**. These values never become a platform identity, namespace owner, permission
+or dynamic source URL. This finite text profile requires NFC, 1–256 characters, no
+Unicode Cc control characters or wildcard; it performs no trimming, case folding or URL
+normalization. Equal external subjects in different ClientApplications do not merge.
+The `observed_at` integer is an observation, not trusted currentness or ordering;
+`source_digest` links a separately supplied record but does not authenticate it.
+
+`local.schema.json` defines bounded canonical JCS bytes, two command actions
+`record`/`restrict`, and at most two events. These are local codec tags, not new
+Kernel types or lifecycle outcomes. No restore/migration/rotation semantics are
+inferred. A new identity or store cannot be used to bypass a known restriction.
+
+## Local transaction and current observation
+
+`MappingStore` takes an exclusively assigned owner SQLite connection in explicit
+transaction mode and an independently selected exact context. The original owner
+must bind that stable context to the correct storage resource. This component cannot
+validate that assignment or detect a caller opening a fresh unrelated database;
+it is not a source-authentication boundary. It accepts neither credential messages
+nor database paths. Connection lifetime belongs to its owner.
+
+The first `record` requires the empty cut and claims the sole mapping in this
+journal. The optional `restrict` binds that same complete mapping and the exact
+previous cut. The immutable event, request/idempotency uniqueness, context/lineage
+link, local head anchor and unsent publication intent commit together. SQL/anchor
+failure rolls back all members. The complete new cut is read back inside the write
+transaction before success, so an ignored or rewritten INSERT also rolls back.
+This is a **local** uniqueness/current claim, not a
+global namespace claim or canonical identity issuance. The pending intent is not
+a complete TransactionalOutboxEntry; publication, audit, delivery and settlement
+are not implemented or closed by it.
+
+All reads validate the complete committed journal and its anchor in the same
+transaction. Missing suffixes, changed event/request/intent bindings or mismatched
+context fail. Reopening checks the persisted anchor. This detects inconsistency
+inside owned storage, not an attacker rewriting the entire database and its anchor.
+Read-uncommitted, insufficient synchronization, unsafe disk journaling and nested
+transactions reject, including unsafe synchronization supplied before construction;
+the adapter does not silently change that setting. SQL explicitly uses `main` so
+temp tables cannot impersonate it. Durable storage obligations apply to the
+disk-backed owner configuration. In-memory `MEMORY` journaling is only an ephemeral
+mechanism-fixture profile and supplies no persistence/reopen or power-loss claim.
+
+`read_current(selector, candidate_raw=None)` returns only frozen
+`LocalMatch(disposition, cut_digest)`. Its private states are `unrecorded`,
+`mapping-mismatch`, `restricted` and `local-binding-match`. Only the final state
+means that **this local cut** records the exact supplied selector without a known
+local restriction; it grants nothing. It returns no actor, native original payload,
+authentication result or policy. Exposing these distinctions externally could leak
+existence and requires separately implemented reader/disclosure admission.
+
+Supplying a historical cut compares it with the actual current local transaction;
+a later restriction invalidates it. Pure `verify_cut` requires a separately supplied
+expected context/cut and is historical consistency only. Copying a cut's own Digest
+cannot establish trust/currentness. Retrying an identical old `record` returns its
+historical receipt and never changes the restricted current state. A WAL read can
+retain an earlier snapshot while another connection commits; it is not a fence
+for future consumption. A subsequent action must re-read/revalidate its real inputs.
+
+## Verification and remaining inputs
+
+Tests cover independent selected bytes and normal local matches, all four selector
+dimensions, missing/cross-context/extra actor fields, case/space/NFC handling,
+restriction and replay, stale cuts, corrupted committed suffix/intent/head,
+idempotency conflicts, transaction rollback, disk reopen, two-connection competition,
+WAL snapshots, read-only connections, unsafe modes, temp-table shadowing and alias
+isolation. They are offline synthetic-domain tests with real SQLite behavior; no
+actual provider, original Lineage service, credential verification or governance
+writer is exercised. They do not qualify power-loss or production performance.
+
+CT198's temporary provider `active=true` still cannot supply a mapping, current
+Lineage validity, independent trust or BP03 authorization. Legitimate original
+mapping issuance, parent/namespace validation, independently authenticated source
+reads, expiry/nonrevocation/rotation evidence, credential verification, BP03 trust/
+policy and governance-write admission remain missing. Existing r26 Lineage fixtures,
+r29 Environment, r30 Grant and r31 BP03 sources retain their locks and results.
+No Gate, formal Contract, Application admission, A/B lawful read or C3 completion
+is issued by this candidate or its tests.
+
+The finite component now passes 23 tests both in the current tree and a 28-file
+source export without Git, caches or previous scratch, using separately admitted
+original tools. New boundary cases first reproduced 14 failing subcases before
+the repair; they now pass with strict original-string controls, pre-construction
+unsafe-mode rejection and transactional write-readback. Both independent reviews
+found no remaining necessary findings. This is synthetic-domain validation with
+real SQLite transactions, not real source authentication or governance admission.

@@ -1,0 +1,262 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "urn:veronica:service-account-local-mapping:candidate:1",
+  "$defs": {
+    "Business": {
+      "type": "object",
+      "properties": {
+        "space": {
+          "const": "BusinessApplication"
+        },
+        "namespace_owner": {
+          "const": "Lineage Authority"
+        },
+        "local_identity": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 256,
+          "pattern": "^[^\\x00-\\x1f\\x7f-\\x9f*]+(?![\\s\\S])"
+        }
+      },
+      "required": [
+        "space",
+        "namespace_owner",
+        "local_identity"
+      ],
+      "additionalProperties": false
+    },
+    "Client": {
+      "type": "object",
+      "properties": {
+        "space": {
+          "const": "ClientApplication"
+        },
+        "namespace_owner": {
+          "const": "Lineage Authority"
+        },
+        "local_identity": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 256,
+          "pattern": "^[^\\x00-\\x1f\\x7f-\\x9f*]+(?![\\s\\S])"
+        }
+      },
+      "required": [
+        "space",
+        "namespace_owner",
+        "local_identity"
+      ],
+      "additionalProperties": false
+    },
+    "Service": {
+      "type": "object",
+      "properties": {
+        "space": {
+          "const": "ClientApplicationServicePrincipal"
+        },
+        "namespace_owner": {
+          "const": "Lineage Authority"
+        },
+        "local_identity": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 256,
+          "pattern": "^[^\\x00-\\x1f\\x7f-\\x9f*]+(?![\\s\\S])"
+        }
+      },
+      "required": [
+        "space",
+        "namespace_owner",
+        "local_identity"
+      ],
+      "additionalProperties": false
+    },
+    "Context": {
+      "type": "object",
+      "properties": {
+        "business_application": {
+          "$ref": "#/$defs/Business"
+        },
+        "client_application": {
+          "$ref": "#/$defs/Client"
+        },
+        "service_principal": {
+          "$ref": "#/$defs/Service"
+        }
+      },
+      "required": [
+        "business_application",
+        "client_application",
+        "service_principal"
+      ],
+      "additionalProperties": false
+    },
+    "Selector": {
+      "type": "object",
+      "properties": {
+        "issuer": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 256,
+          "pattern": "^[^\\x00-\\x1f\\x7f-\\x9f*]+(?![\\s\\S])"
+        },
+        "subject": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 256,
+          "pattern": "^[^\\x00-\\x1f\\x7f-\\x9f*]+(?![\\s\\S])"
+        },
+        "client_id": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 256,
+          "pattern": "^[^\\x00-\\x1f\\x7f-\\x9f*]+(?![\\s\\S])"
+        },
+        "audience": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 256,
+          "pattern": "^[^\\x00-\\x1f\\x7f-\\x9f*]+(?![\\s\\S])"
+        }
+      },
+      "required": [
+        "issuer",
+        "subject",
+        "client_id",
+        "audience"
+      ],
+      "additionalProperties": false
+    },
+    "Binding": {
+      "type": "object",
+      "properties": {
+        "context": {
+          "$ref": "#/$defs/Context"
+        },
+        "selector": {
+          "$ref": "#/$defs/Selector"
+        }
+      },
+      "required": [
+        "context",
+        "selector"
+      ],
+      "additionalProperties": false
+    },
+    "Command": {
+      "type": "object",
+      "properties": {
+        "encoding": {
+          "const": "veronica-service-account-local-command-jcs-v1"
+        },
+        "action": {
+          "enum": [
+            "record",
+            "restrict"
+          ]
+        },
+        "idempotency": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 256,
+          "pattern": "^[^\\x00-\\x1f\\x7f-\\x9f*]+(?![\\s\\S])"
+        },
+        "expected_cut": {
+          "type": "string",
+          "pattern": "^sha256:[0-9a-f]{64}(?![\\s\\S])"
+        },
+        "binding": {
+          "$ref": "#/$defs/Binding"
+        },
+        "source_digest": {
+          "type": "string",
+          "pattern": "^sha256:[0-9a-f]{64}(?![\\s\\S])"
+        },
+        "observed_at": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 9007199254740991
+        }
+      },
+      "required": [
+        "encoding",
+        "action",
+        "idempotency",
+        "expected_cut",
+        "binding",
+        "source_digest",
+        "observed_at"
+      ],
+      "additionalProperties": false
+    },
+    "Event": {
+      "type": "object",
+      "properties": {
+        "sequence": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 2
+        },
+        "request": {
+          "$ref": "#/$defs/Command"
+        },
+        "request_digest": {
+          "type": "string",
+          "pattern": "^sha256:[0-9a-f]{64}(?![\\s\\S])"
+        },
+        "intent": {
+          "type": "object",
+          "properties": {
+            "event_digest": {
+              "type": "string",
+              "pattern": "^sha256:[0-9a-f]{64}(?![\\s\\S])"
+            },
+            "state": {
+              "const": "unsent"
+            }
+          },
+          "required": [
+            "event_digest",
+            "state"
+          ],
+          "additionalProperties": false
+        }
+      },
+      "required": [
+        "sequence",
+        "request",
+        "request_digest",
+        "intent"
+      ],
+      "additionalProperties": false
+    },
+    "Cut": {
+      "type": "object",
+      "properties": {
+        "encoding": {
+          "const": "veronica-service-account-local-cut-jcs-v1"
+        },
+        "authority": {
+          "const": "Lineage Authority"
+        },
+        "context": {
+          "$ref": "#/$defs/Context"
+        },
+        "events": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/Event"
+          },
+          "maxItems": 2
+        }
+      },
+      "required": [
+        "encoding",
+        "authority",
+        "context",
+        "events"
+      ],
+      "additionalProperties": false
+    }
+  }
+}

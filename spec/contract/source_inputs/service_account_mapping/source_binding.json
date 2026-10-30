@@ -1,0 +1,11 @@
+{
+  "blueprint_revision": "veronica-blueprint-kernel-v1-revision-0031",
+  "blueprint_digest": "sha256:3c61ad561a2ab32b1d4b186ef309da560bab8ce9889c5a8997cc11442331ca72",
+  "trusted_authority": "veronica-repository-owner",
+  "trusted_record_id": "d4e1bf95-ae1b-4df1-93f9-bdb94129f291",
+  "trusted_record_digest": "sha256:35fa796a343660c034f75dd14636e9686391ce9cc1f8b4cb22402c2300904319",
+  "codec_sha256": "622326375f878d6c364b3a2b1b12bed69f28ca08fb9ff6f3041a22da1259397d",
+  "bootstrap_sha256": "075cb07ba7a0c36bc5437d3f1ea78e65485f3cc7717919242b18bf5b361673c4",
+  "verifier_sha256": "a747c50c97e4a2bd6670d2b0a78a5f5b2e1d98a0897904fca08ef2338afb0891",
+  "tooling_sha256": "2591bf504a207c4e1c39cfdf4a201b301a86bc76a43ee87c0f10f3c96b408c22"
+}

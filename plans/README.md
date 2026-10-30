@@ -1,8 +1,9 @@
 # 实施切片计划索引
 
 [CT203 当前读取的独立预期根约束](CT203_EXPECTED_MAPPING_ROOT.md)
-`in_progress / expected-mapping-root-subset`：当前读取必需consumer另选根，错误
-本进程根引用在SQLite观察前拒绝；真实原根供给/跨进程认证及C3仍开放。
+`accepted / expected-mapping-root-subset`：当前读取必需consumer另选根，错误
+本进程根引用在SQLite观察前拒绝；当前/28文件独立源树各46项、双审0/0/0通过。
+真实原根供给/跨进程认证及C3仍开放。
 
 [CT202 owner根内的稳定映射分配](CT202_OWNER_MAPPING_ALLOCATION.md)
 `accepted / owner-root-mapping-allocation-subset`：在另行可信的同一SQLite根内

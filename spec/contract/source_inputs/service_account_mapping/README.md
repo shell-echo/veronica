@@ -223,5 +223,6 @@ independent authentication/currentness, publication/audit/governance or C3.
 CT203 keeps the previous 41 tests with explicit owner-root variables and adds five
 boundary tests. The new unbound-read requirement first failed on the old API (42
 tests, one failure). Both current and independent 28-file source-export runs pass
-all 46 tests; exact-candidate double review is pending. Root selection is an
+all 46 tests; both exact-candidate reviews report zero necessary findings. The
+result-only documentation update leaves tested code and protected inputs unchanged. Root selection is an
 independent required input, not an authenticated output of this local component.

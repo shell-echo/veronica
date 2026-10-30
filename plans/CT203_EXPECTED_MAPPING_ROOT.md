@@ -2,7 +2,7 @@
 
 ## 状态、缺口与可达范围
 
-`in_progress / expected-mapping-root-subset`。前片已在同一预选SQLite根内按完整
+`accepted / expected-mapping-root-subset`。前片已在同一预选SQLite根内按完整
 context唯一分配。当前实际调用方仍只有本候选测试，无真实Lineage服务、原
 owner根分配配置、认证producer或真实consumer；MappingStorage直接接收连接。
 不同根仍可各自持有同context自洽历史，Binding/context/cut不能认证其根。
@@ -78,3 +78,14 @@ consumer契约才能接受，停止相应正面声明，先补原owner输入并�
 停止受影响后继；Rollback用新显式提交/独立后继，不重写共享历史。初次交付后
 最多两轮集中返修。真实Lineage身份/parent/namespace、合法mapping发行、原根
 分配/独立认证/current/期限非撤销、完整发布审计、治理与C3整体保持开放。
+
+## 验收结果
+
+所选有限入口实现及验收完成：旧未绑定读的新要求反例42项中1失败，原41项
+通过；修后当前及无Git/缓存28文件独立源树各46项通过，无跳过。原41业务
+断言保留并显式供给预声明owner根，新5项覆盖跨根/类型/缺根/同库不同wrapper/
+重开及零SQL边界。39保护输入与原SQL/JSON schema/源锁/工具保持，9路径/
+编码/本地链接/diff-check通过。两路独立代码/断言/证据审查各P1/P2/P3与
+blocker/major/minor均0/0/0，无必要finding，集中返修0轮。结果文档不改受测
+代码，按范围复用已有测试；未重跑native或无关全量。只接受本进程显式预期根
+绑定，不关闭原可信供给、物理根等价、跨进程来源认证或C3整体。

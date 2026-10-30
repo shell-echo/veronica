@@ -2,7 +2,7 @@
 
 ## 状态、权威缺口与实际可达范围
 
-`in_progress / fixed-mapping-connection-subset`。CT200要求显式完整预期Binding，
+`accepted / fixed-mapping-connection-subset`。CT200要求显式完整预期Binding，
 已拒绝不同canonical context串源；同context存储替换仍不在其证明范围。
 当前MappingStore把构造参数保存为可重赋值的公开connection，事务/快照/写入
 随后均从它取连接。把已有受限实例的该属性换成另一同context自洽库，可以
@@ -76,3 +76,11 @@ Rollback用新显式提交/独立后继，不重写共享历史。初次交付�
 真实持久存储分配和合法重启/重连供给、same-context新实例/完整存储重写、原
 身份/parent/namespace、来源认证/current非撤销/期限、完整发布审计、治理和C3
 整体仍开放。此修复不是SQL/进程隔离、源认证或物理数据库身份/fence证明。
+
+## 验收结果
+
+修前同context换库反例在29项中1失败；修后当前及无Git/缓存28文件独立源树
+各33项通过，无跳过。39保护输入、原schema/源锁/工具及受测代码字节保持；
+9路径编码/本地链接和diff-check通过。两路独立审查各P1/P2/P3与blocker/major/
+minor均0/0/0，无必要finding；集中返修0轮。仅接受实例公开接口固定连接的
+有限范围，原持久分配和真实输入缺口不变。未运行provider/JVM或无关全量。

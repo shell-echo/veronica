@@ -163,6 +163,7 @@ SQLite transactions, not real source authentication or governance admission.
 
 CT201 adds five stateful connection-binding tests while retaining all 28 preceding
 assertions. Both current and independent 28-file source-export runs pass all 33 tests;
-exact-candidate double review is pending. The same-context restricted/unrestricted
+both independent reviews report no necessary findings. Protected inputs, schema,
+source bindings and tested code bytes are unchanged. The same-context restricted/unrestricted
 rebind first reproduced a failing local observation before the fix. Persistent
 allocation and real source authentication remain missing.

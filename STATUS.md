@@ -1,8 +1,8 @@
 # Veronica 项目状态
 
 [CT201 单映射实例的固定存储连接](plans/CT201_FIXED_MAPPING_CONNECTION.md)
-`in_progress / fixed-mapping-connection-subset`：同context公开换库已复现并修复，
-内部读写固定构造时owner已选连接；当前及独立28文件源树各33项通过，双审待验收。
+`accepted / fixed-mapping-connection-subset`：同context公开换库已复现并修复，
+内部读写固定构造时owner已选连接；当前及独立28文件源树各33项通过，独立双审各0/0/0。
 真实持久分配/跨实例换库、来源认证/current与治理及C3整体仍开放。
 
 [CT200 单映射当前读取的完整预期绑定](plans/CT200_BOUND_MAPPING_READ.md)

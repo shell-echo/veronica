@@ -1,5 +1,9 @@
 # 实施切片计划索引
 
+[CT199 单个service-account映射内部当前来源](CT199_SERVICE_ACCOUNT_MAPPING.md)
+`in_progress / service-account-local-mapping-subset`：新r31 owner内部单映射记录/
+局部限制及SQLite当前cut消费，不创建平台身份或恢复真实认证/治理/current供给。
+
 [CT198 单一service-account受控恢复](CT198_SERVICE_ACCOUNT_RECOVERY.md)
 `accepted / service-account-recovery-subset`：原版本两端错误映射修正后，独立
 一次恢复七场景/正常TERM/资源与完整性后验通过；21项当前/干净源树、实际

@@ -4,6 +4,11 @@
 不是 Blueprint、Contract、身份发行、授权策略、平台 Gate 或部署配置。
 **真实认证与正面治理供给接入仍 blocked；技术方向已由主会话按所有者委托决定。**
 
+[CT198](SERVICE_ACCOUNT_AUTHENTICATION.md)已证明独立临时realm/client的原生认证/
+受保护introspection机制，实例和临时导入已停止/删除；这不提供真实原主体/治理。
+[CT199](SERVICE_ACCOUNT_MAPPING.md)另做单映射owner内部当前cut，不把provider
+active转成Lineage身份或治理权限。下表真实输入缺口仍有效；局部组件不是恢复准入。
+
 [CT189](../CT189_PROVIDER_LIFECYCLE.md)独立验证短时 loopback/内存 provider 生命周期，
 实际就绪因未知启动监听受阻，不配置 operator 凭据或发证；当前[运行/验收边界](PROVIDER_LIFECYCLE.md)不把厂商
 自动 master/内部材料作为原身份或治理来源，真实供给仍受阻。

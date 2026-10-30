@@ -57,7 +57,7 @@ status manager；但原 Keycloak 初始化时机、覆盖关系、完整配置�
 要求二者共用同一原实现和值，报告实际类、code-source、id、原端口/尝试数。
 [控制器](../../tools/auth_probe/narayana_probe.py) 只在新私有根编译一次并依次
 运行 default/uuid，各模式最多一次；default 失败就不运行 uuid。编译30秒，
-每模式启动/观察15秒，日志8MiB，固定内存/CPU、禁 attach/perfdata/dump，私有
+每模式启动/观察15秒，JVM日志硬限8MiB，固定内存/CPU、禁 attach/perfdata/dump，私有
 home/tmp/error。复用原控制器解包、ps/lsof、组清理；无 HTTP/连接/交易或 Keycloak。
 
 正常预期来自上述原源码：默认模式两个实际采样须唯一 IPv4 loopback 监听、
@@ -68,7 +68,10 @@ PID/PGID 为本次自有组、地址端口等于原 id，且全机可见端口�
 
 11 项离线测试已通过，覆盖协议/来源、锁漂移/路径逃逸、归属/多监听、超时、
 清理未知、default 失败不继续，以及后验查询失败不能留下 passed。所有启动均
-mock，未编译/运行 Java。执行前独立双审及实际合成结果尚待完成。
+mock，未编译/运行 Java。首次执行前双审通过，但准备在解包时因外层Python错误继承8MiB文件界限失败，
+未启动javac/Java。保留部分展开和原记录，修正为仅JVM子进程施加日志硬限；
+固定第一方Python摘要/异常不施加会阻止展开原JAR的文件界限。修订配方须再
+经独立双审，用新根继续；未重试任何组件模式，实际合成结果尚待完成。
 
 CT189 仍 blocked。即使合成预期通过，也只证明该独立组件机制，不证明旧 FD
 创建者、Keycloak 配置已生效或 provider 就绪。后继先核原启动配置的属性传递与

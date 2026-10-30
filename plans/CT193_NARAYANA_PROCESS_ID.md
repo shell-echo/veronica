@@ -39,7 +39,7 @@ uuid 两个模式各运行一次。先按精确提交及调用字节做执行前
 
 编译 -proc:none、固定 classpath 仅两已核 JAR；不调用构建系统、网络 resolver 或
 注解处理器。编译输出/fixture 目录独占，最小 env、私有 home/tmp/error，heap
-512MiB、metaspace256MiB、2CPU、禁 attach/perfdata/dump，日志硬限8MiB。编译
+512MiB、metaspace256MiB、2CPU、禁 attach/perfdata/dump，JVM日志硬限8MiB（外层Python只输出固定摘要/异常，不对归档展开施加此文件界限）。编译
 最多30s；每模式启动/观察最多15s，ps/lsof单次最多5s且受剩余预算约束。只允许
 default 模式在127.0.0.1创建一个组件随机监听；uuid模式应无TCP监听。不发HTTP、
 不connect目标端口；fixture阻塞等待清理，按复用的实际自有组TERM/必要KILL、
@@ -78,6 +78,8 @@ Keycloak补证。Rollback用新显式提交，不改共享历史或用户工作�
 
 ## 偏差与剩余风险
 
-暂无偏差，尚未编译/执行。即使合成机制吻合，也不能追认CT192的FD183由它
+首次准备在解包时被外层Python错误继承的8MiB文件界限拒绝，未启动javac/Java。
+保留部分展开与原调用记录，移除外层界限，仅在JVM子进程保留日志硬限；独立
+复核修订配方后才以新根继续组件验证，不重用或覆盖失败根。尚未编译/执行。即使合成机制吻合，也不能追认CT192的FD183由它
 创建；原 Keycloak/Quarkus 的初始化/覆盖和真实调用仍需独立证据。CT189仍
 blocked，真实身份/治理/current、合法A/B与C3整体保持开放。

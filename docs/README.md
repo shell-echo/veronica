@@ -13,5 +13,6 @@
 | [plans/README.md](../plans/README.md) | 唯一可派发的实施切片计划索引与执行记录 |
 | [Grant归属候选审计](../plans/contract_foundation/GRANT_AUTHORITY.md) | 来源缺口/候选方案导航，不替代规范包或正式接受，不改变当前Contract输入 |
 | [OAD来源读取架构候选](../spec/blueprint/revisions/veronica-blueprint-kernel-v1-revision-0031/README.md) | 独立信任/窄治理读取的完整候选内容入口；正式接受、C1选择和真实服务另行处理 |
+| [原供给与首次信任路径候选](../spec/blueprint/revisions/veronica-blueprint-kernel-v1-revision-0032/README.md) | 原producer职责和先存独立根下的首次目标trust顺序；候选发行不代正式接受、C1选择或真实供给 |
 
 `plans/`、`spec/` 和 `modules/` 是顶层生命周期资产，不属于本目录；未来 Blueprint 与机器 Contract 的 canonical 根路径分别为 `spec/blueprint/` 和 `spec/contract/`。Application 仍是独立成熟度阶段、GateSubject 和实现交付概念，但不绑定固定同名目录；仓库根是未来实现 workspace，语言原生源码目录由后继 AP00 在锁定输入下决定。目录位置不形成权威、GateResult 或成熟度；具体边界只按根 `AGENTS.md` 和适用层权威文档形成。

@@ -1,24 +1,24 @@
-# 原供给 Blueprint 提案独立审查
+# 原供给 Blueprint 提案与候选独立审查
 
 [计划](../CT206_ORIGINAL_PROVISIONING_BLUEPRINT.md)与[精确提案](ORIGINAL_PROVISIONING_BLUEPRINT_PROPOSAL.md)
 限定本片。主会话唯一writer，两位未参与调查/设计/实现的reviewer先据原目标/
-完整r31列正常/边界/失败先验，再核精确提案、16文件未发行preview、18项架构
-场景、实质差异和实际结构证据；只读取证者未参与最后双审。
+完整r31列正常/边界/失败先验，再核精确提案、16文件preview、18项架构场景和
+实质差异；只读取证者未参与双审。
 
-两路各P1/P2/P3及blocker/major/minor均0/0/0，无必要finding。正例须已有独立
-Lineage actor/current和BP03原治理授权、原owner认证及精确披露/Handling，允许
-BP03只写自身target trust/read policy。边界是bounded首次目标trust而非零身份/
-零治理genesis，不能由目标A/B或新根反向授权；缺前置/循环/自证/错owner/过期
-竞态均未决或拒绝。own OAD验证限BP03原已提交事实及先存根，不免任何适用
-Grant/approval/Handling/披露，不产生内部通用权限或新actor/Root/Kernel类型。
+提案两路各P1/P2/P3及blocker/major/minor均0/0/0。正例须已有独立Lineage
+actor/current、BP03原治理授权、原source owner认证和精确披露/Handling，只准
+BP03写自身target trust/read policy。bounded first-target trust不解决零身份/
+零治理genesis；own OAD核验限原BP03已提交事实及先存根，不免任何适用Grant/
+approval/Handling/披露。缺前置、循环/自证、错owner或过期竞态均未决/拒绝。
 
-已核15有序成员、60有效/唯一R3→R4原位替换、其余59保持及23条件writer路径。
-member01只指向原供给职责，10其它成员正文只revision retarget；04/11/新ADR
-完整一致。preview/fresh各76结构反例、缺接受记录拒绝、nonmember不改Digest
-通过；18架构场景仅人工规范预期，不作业务/服务实测或Gate。6路径编码/链接/
-diff-check、39保护/12受测保持，原工具/完整accepted r31只读核验通过；原
-52+52只复用，本片未运行业务suite/child/native/服务。reviewer只读未写入。
+提案及preview核15有序成员、60有效/唯一R3→R4原位替换、其余59保留、23条件
+writer路径；member01只增加原供给指向，10其它正文只revision retarget，04/11/
+新ADR一致。preview/fresh各76结构反例、缺接受记录拒绝、nonmember不改Digest
+通过；18场景仅人工规范预期，不作业务实测或Gate。原工具/accepted r31与
+39保护/12受测保持；52+52仅复用，未重跑业务suite/child/native/服务。
 
-当前结论只准进入ADR-BP00-008-R4 §8的owner精确发行决定；不是发行、正式
-接受或Contract输入选择。实际r32包不存在，待owner另行授权已审身份/协议/
-23路径；C1仍accepted r31，真实CT205原输入/genesis与C3开放。集中返修0轮。
+提案零问题后owner已另行授权精确r32、ADR-BP03-001-R4、既有协议和23路径。
+实际16文件候选已逐字复制已审preview，英文draft不变；当前候选及仅16文件
+无Git导出各76结构负例/完整性通过，缺接受记录的accepted消费拒绝；精确候选
+双审待完成。无AcceptanceRecord或外部trusted tuple，C1仍accepted r31；真实原供给/
+通用genesis与CT205/C3不自动解除。候选发行不是正式接受、来源认证或Gate。

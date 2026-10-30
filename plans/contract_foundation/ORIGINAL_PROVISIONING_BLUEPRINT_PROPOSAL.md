@@ -1,6 +1,6 @@
 # 原供给 producer 与首次信任路径：非权威 Blueprint 提案
 
-本页是未发行提案，不是规范包、Blueprint接受、真实主体/根配置或实现准入。
+本页是已审非权威提案，不是规范包、Blueprint接受、真实主体/根配置或实现准入。
 [CT206计划](../CT206_ORIGINAL_PROVISIONING_BLUEPRINT.md)限定writer与验证。
 唯一已接受输入仍是[完整r31](../../spec/blueprint/revisions/veronica-blueprint-kernel-v1-revision-0031/README.md)
 与[C1独立选择](BLUEPRINT_INPUT_SCOPE.md)。提案若获零问题双审，owner须依同包
@@ -271,7 +271,7 @@ issues these identities or activates the conditional paths.
 - `spec/blueprint/revisions/veronica-blueprint-kernel-v1-revision-0032/README.md`
 - `spec/blueprint/revisions/veronica-blueprint-kernel-v1-revision-0032/verify_revision.py`
 
-Actual r32 paths remain inactive before separate owner issuance. The six current
+Actual r32 paths are activated only by separate owner issuance. The six current
 Repository paths prepare this proposal; the complete 23-path set is the exact
 conditional candidate writer boundary. No wildcard or inferred path is authorized.
 
@@ -290,7 +290,8 @@ The other 59 ADR payloads/Digests/order and the ten unaffected member bodies are
 preserved. These are proposal/content-consistency checks, not issuance, real
 provisioning, Contract conformance or acceptance. The 18 named architecture
 scenarios above still require independent semantic review; no business scenario
-was executed. The actual r32 package paths remain inactive.
+was executed. The package paths are inactive until separate owner issuance; current issuance
+state is recorded in the active plan and STATUS.
 
 ## Independent proposal review outcome
 
@@ -300,4 +301,5 @@ requirements, producer/actor/authorization/currentness boundaries, all 18
 architecture scenarios, exact proposed identities/protocols/paths and the
 unissued preview/export consistency. No concentrated repair round was needed.
 This permits the separate owner issuance decision under ADR-BP00-008-R4 section
-8; it is not that issuance. Actual r32 paths remain inactive pending that decision.
+8; it is not that issuance. That separate owner authorization has now activated exactly the reviewed identities,
+protocols and 23 paths. The issued package remains a Candidate without acceptance.

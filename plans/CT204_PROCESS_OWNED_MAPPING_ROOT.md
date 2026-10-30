@@ -2,7 +2,7 @@
 
 ## 状态、缺口与实际可达范围
 
-`in_progress / process-owned-mapping-root-subset`。当前实际消费者仍仅本候选测试；
+`accepted / process-owned-mapping-root-subset`。当前实际消费者仍仅本候选测试；
 没有真实Lineage服务、原owner可信根配置、独立认证/current producer或跨进程
 来源读取通道。source_binding只锁架构/工具，不认证运行中的Lineage根。真实
 原根供给和跨进程认证正面结论继续停止，不用PID/路径/对象引用替代。
@@ -48,6 +48,12 @@ tripwire验证拒绝位置，另以exec新解释器/新连接验证合法独立�
 必要资源约束，不自建连接池/认证协议、不增依赖。原准入工具/SQL布局/schema/
 源锁、完整r31及旧原生现场保持。
 
+原始连接finalizer不受组件PID守卫控制：[CPython 3.13实现](https://github.com/python/cpython/blob/3.13/Modules/_sqlite/connection.c)
+在GC/解释器退出可关闭原始连接。因此caller必须避免child回收/正常finalize
+继承连接，例如在受控fork后exec/_exit，或在创建连接前完成fork。本片不保证
+一般fork child正常Python退出安全，不能用guard代替这条原连接生命周期前置。
+测试不运行这条不安全路径。该原实现仅为机械边界证据，不提升根认证。
+
 ## 所有权、白名单与验证
 
 主会话唯一writer，负责架构判断、关键实现、整合验收；只读取证者不参加最后
@@ -80,3 +86,15 @@ finding、未知child状态/副作用或范围变化停受影响后继。回滚�
 独立后继，不重写共享历史；初次交付后最多两轮集中返修。真实身份/parent/
 namespace、mapping合法性、可信根原始供给/认证/current非撤销与期限、跨进程
 来源协议、完整发布审计、治理和C3整体仍开放。只接受原根句柄进程生命周期。
+
+## 验收结果
+
+所选组件API进程边界实现及验收完成：修前47项中1失败，child只到Python
+tripwire而未触碰继承SQLite；修后当前及无Git/缓存28文件独立源树各52项
+通过，无跳过。原46测试方法体AST完全相同，新增6项及自有child超时回收、
+独立exec真实磁盘提交观察通过。39保护输入与原SQL/JSON schema/源锁/工具
+保持，9路径/编码/本地链接/diff-check通过。两路独立代码/断言/证据审查各
+P1/P2/P3及blocker/major/minor均0/0/0，无必要finding，集中返修0轮。结果文档
+明示raw finalizer/一般fork退出不受保护，不提升为来源认证或一般fork安全。
+受测代码字节未变，按范围复用证据；未重跑native或无关全量。原可信根供给、
+跨进程来源认证及C3整体仍开放。

@@ -37,6 +37,12 @@ raw连接重新包装成新根，也不阻止直接SQLite/改私有Python或SQLi
 fork等任意代码。调用方负责原连接的进程本地性、生命周期和可信根供给；
 自动重连、物理库识别、跨进程来源认证/非撤销/期限/current治理均未实现。
 
+PID guard只覆盖组件API，不拦原始连接的GC/解释器退出finalizer。
+[CPython 3.13源码](https://github.com/python/cpython/blob/3.13/Modules/_sqlite/connection.c)
+展示该路径会关闭连接；child必须避免finalize继承连接，例如受控exec/_exit或
+先fork后开连接。一般fork child正常退出安全未验证且不受本片保证，不能把
+组件拒绝误当raw连接生命周期自动解决。测试不执行这条不安全原生路径。
+
 ## 当前验证与后继
 
 当前52项通过，原46项保留，新增六项：fork后引用仍匹配但连接访问前拒绝、
@@ -45,8 +51,10 @@ child不检查连接状态，以及独立exec/新连接实际提交restriction�
 拒绝旧cut。fork仅用Python连接tripwire/事务记录器，不在child操作继承SQLite；
 child有pipe/输出/等待上限，_exit避开继承finalizer；新增超时反例验证仅自有
 child经信号和有界waitpid轮询收敛，不留下未知child状态。
-独立无Git/缓存28文件源树同样52项通过；精确candidate双审待完成，旧39保护
-输入保持。
+独立无Git/缓存28文件源树同样52项通过；两路精确candidate审查各P1/P2/P3与
+blocker/major/minor均0/0/0，无必要finding，集中返修0轮。原46测试方法体AST
+逐一不变，39保护输入/受测字节及9路径/编码/链接/diff-check保持。结果文档
+按未变范围复用有效测试，不声称最终版本重新全量。
 不运行provider/JVM/网络认证或无关全量。新exec测试为合成原身份下真实本地
 SQLite事务，不是真实认证/治理服务端到端。
 

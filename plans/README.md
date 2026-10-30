@@ -1,8 +1,9 @@
 # 实施切片计划索引
 
 [CT204 映射根句柄的进程归属](CT204_PROCESS_OWNED_MAPPING_ROOT.md)
-`in_progress / process-owned-mapping-root-subset`：拒绝fork继承根触碰父连接，
-合法新进程需新连接/显式根；不认证根，真实原供给/跨进程来源认证与C3仍开放。
+`accepted / process-owned-mapping-root-subset`：拒绝fork继承根触碰父连接，
+合法新进程需新连接/显式根；当前/28文件独立源树各52项、双审0/0/0通过。
+仅组件API守卫，不保证继承raw连接正常退出安全；原供给/来源认证与C3仍开放。
 
 [CT203 当前读取的独立预期根约束](CT203_EXPECTED_MAPPING_ROOT.md)
 `accepted / expected-mapping-root-subset`：当前读取必需consumer另选根，错误

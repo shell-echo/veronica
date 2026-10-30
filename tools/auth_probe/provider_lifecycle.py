@@ -208,7 +208,7 @@ def record_expectation(argv, directory, port):
     return expected
 
 
-def supervise(argv, env, directory, port, *, startup_timeout=120, grace=3):
+def supervise(argv, env, directory, port, *, startup_timeout=120, grace=3, on_ready=None):
     """Stop and verify the owned group on every post-launch return path."""
     argv = tuple(argv)
     expected = record_expectation(argv, directory, port)
@@ -280,6 +280,20 @@ def supervise(argv, env, directory, port, *, startup_timeout=120, grace=3):
                 time.sleep(time_left(deadline, .5))
             if not result["ready"]:
                 raise ProbeFailure("startup deadline")
+            if on_ready is not None:
+                # A trusted, bounded operation; existing lifecycle-only calls are unchanged.
+                deadline = time.monotonic() + 30
+
+                def checkpoint():
+                    entry = sample("operation")
+                    if not entry["listeners"] or process.poll() is not None:
+                        raise ProbeFailure("listener ownership lost during operation")
+                    verify_port_owner(entry["port_owners"], port, entry["port_members"], process.pid)
+                    time_left(deadline)
+
+                checkpoint()
+                result["operation"] = on_ready(checkpoint, deadline)
+                checkpoint()
         except Exception as error:
             result["error"] = type(error).__name__ + ": " + str(error)
         finally:

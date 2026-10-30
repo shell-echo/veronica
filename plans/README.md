@@ -1,5 +1,14 @@
 # 实施切片计划索引
 
+[CT198 单一service-account受控恢复](CT198_SERVICE_ACCOUNT_RECOVERY.md)
+`accepted / service-account-recovery-subset`：原版本两端错误映射修正后，独立
+一次恢复七场景/正常TERM/资源与完整性后验通过；21项当前/干净源树、实际
+独立双审各0/0/0。首次失败保留，两额度耗尽，不提升真实身份/治理/current或C3。
+
+[CT198 单一临时 service-account 认证机制](CT198_SERVICE_ACCOUNT_AUTHENTICATION.md)
+`blocked / initial-client-error-mapping`：唯一调用在401错误码断言处失败，后续
+正例/查询/过期未做；资源已收敛。原额度耗尽，后继仅按独立恢复计划。
+
 [CT197 无诊断类的原生UUID配置验证](CT197_NATIVE_UUID_CONFIGURATION.md)
 `accepted / native-uuid-configuration-subset`：唯一无本项目诊断类的原kc.sh配置
 调用通过，原包/providers边界、严格监听/公开GET/正常TERM及完整性后验通过；

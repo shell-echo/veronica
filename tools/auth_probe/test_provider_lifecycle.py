@@ -65,6 +65,25 @@ class LifecycleTests(unittest.TestCase):
         self.assertEqual(result["signals"], ["SIGTERM"])
         self.assertTrue(result["discovery"]["token_endpoint_verified"])
 
+    def test_ready_operation_checks_owner_and_returns_before_stop(self):
+        def operation(checkpoint, deadline):
+            self.assertGreater(deadline, time.monotonic())
+            checkpoint()
+            return {"synthetic_operation": True}
+        result = self.serve(on_ready=operation)
+        self.assertTrue(result["passed"])
+        self.assertEqual(result["operation"], {"synthetic_operation": True})
+        self.assertGreaterEqual(sum(x["phase"] == "operation" for x in result["samples"]), 3)
+
+    def test_ready_operation_failure_still_stops_owned_group(self):
+        def operation(checkpoint, deadline):
+            checkpoint()
+            raise p.ProbeFailure("synthetic operation failed")
+        result = self.serve(on_ready=operation)
+        self.assertFalse(result["passed"])
+        self.assertIn("synthetic operation failed", result["error"])
+        self.assertEqual(result["signals"], ["SIGTERM"])
+
     def test_redirect_not_followed(self):
         result = self.serve("redirect")
         self.assertFalse(result["passed"])

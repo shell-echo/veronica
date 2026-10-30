@@ -40,9 +40,9 @@ CAS、历史重试和事务内回读不变。无需新依赖、包装层、持�
 正面源、公开赋值/删除与原库写入、展示getter改写不影响内部读写、真实磁盘
 readonly不升级且仍观察原writer限制、关闭连接不fallback。原两连接竞争、
 磁盘重开、WAL/current、完整Binding、损坏/回滚断言仍执行。独立无Git/缓存
-28文件源树同样33项通过；r31/工具前后核验、旧39保护输入保持。精确candidate
-两路独立代码/断言/结果审查各P1/P2/P3和blocker/major/minor为0/0/0，
-无必要finding，集中返修0轮。9路径编码/链接/diff-check通过；未运行provider/
+28文件源树同样33项通过；r31/工具前后核验、旧39保护输入保持。两路独立代码/断言/结果审查各P1/P2/P3和blocker/major/minor为0/0/0，
+无未关闭必要finding。最终文档的一项P3旧缺陷现在时表述已消歧；集中返修
+1轮（仅文档）。9路径编码/链接/diff-check通过；未运行provider/
 JVM或无关全量。验收结果文档增量不改受测代码，按范围复用已有测试。
 
 此片仅证明同一实例公开接口不重绑定。后继真正Lineage身份/parent/namespace、

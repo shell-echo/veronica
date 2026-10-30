@@ -22,6 +22,23 @@ launcher's accepted-package/tool verification and CT01 JSON/JCS/Schema mechanics
 not BP03's local disposition model or any r26/r29/r30 domain predicate. No packages,
 services, native Keycloak calls, credentials or new toolchain are introduced.
 
+## Source integration is blocked
+
+[CT205](../../../../plans/CT205_ROOT_SOURCE_PREREQUISITES.md) records the current
+[missing inputs and recovery path](../../../../plans/contract_foundation/ROOT_SOURCE_PREREQUISITES.md).
+There is no supplied original Lineage owner/root provisioning, independently
+provisioned current trust/read policy, authenticated canonical reader or actual
+cross-process source endpoint. Instantiations remain confined to this candidate's
+tests. Integration and lawful source-authentication claims are blocked; this does
+not erase the local mechanics already proved or prohibit separately scoped
+synthetic mechanism work. The original issuer/scope/currentness and authorization
+must come from their owners. TLS certificates, local paths/PIDs/object references,
+Blueprint acceptance, provider active=true and Repository authorization cannot
+by themselves establish those domain facts.
+
+CT205 changes only these readiness documents. Prior current/export 52-test evidence
+is reused for unchanged code; no new suite or native/provider run is reported.
+
 ## Original authority and private encoding
 
 The entire r31 package is authoritative. Member00 owns canonical tuples,

@@ -14,6 +14,8 @@
 source不属于该引用时先于SQLite拒绝；引用比较不产生原根的可信来源。
 [CT204](PROCESS_OWNED_MAPPING_ROOT.md)收紧已构造根的进程生命周期，fork继承
 句柄不得访问父连接；独立exec/新连接仍是显式owner会话，不提供原根认证。
+[CT205](ROOT_SOURCE_PREREQUISITES.md)将原可信供给/跨进程来源认证接入保持blocked，
+明确当前实际入口、缺失输入与恢复条件；本地守卫和旧实测不关闭该前置。
 
 ## 已核输入与可达范围
 

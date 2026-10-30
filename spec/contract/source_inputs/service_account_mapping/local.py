@@ -121,7 +121,7 @@ class MappingStore:
         need(type(connection) is sqlite3.Connection and connection.isolation_level is None
              and not connection.in_transaction, 'connection')
         self._context_raw = encode('Context', context)
-        self.connection = connection
+        self._connection = connection
         if create:
             with self.transaction(write=True):
                 need(not connection.execute('SELECT name FROM main.sqlite_master').fetchall(), 'foreign-database')
@@ -135,9 +135,13 @@ class MappingStore:
     def context(self):
         return decode('Context', self._context_raw)
 
+    @property
+    def connection(self):
+        return self._connection
+
     @contextmanager
     def transaction(self, *, write=False):
-        db = self.connection
+        db = self._connection
         need(db.isolation_level is None and not db.in_transaction, 'connection-transaction')
         need(db.execute('PRAGMA read_uncommitted').fetchone() == (0,), 'unsafe-isolation')
         need(db.execute('PRAGMA main.synchronous').fetchone()[0] in (2, 3), 'unsafe-synchronous')
@@ -155,7 +159,7 @@ class MappingStore:
             raise
 
     def _snapshot(self):
-        db = self.connection
+        db = self._connection
         meta = db.execute('SELECT context, sequence, cut_digest FROM main.mapping_meta').fetchall()
         need(len(meta) == 1 and meta[0][0] == encode('Context', self.context), 'store-context')
         count, size = db.execute('SELECT COUNT(*), COALESCE(SUM(length(event)),0) FROM main.mapping_events').fetchone()
@@ -194,9 +198,9 @@ class MappingStore:
             cut['events'].append(event)
             replay(cut)
             result = encode('Cut', cut)
-            self.connection.execute('INSERT INTO main.mapping_events VALUES (?, ?, ?)',
+            self._connection.execute('INSERT INTO main.mapping_events VALUES (?, ?, ?)',
                                     (event['sequence'], q['idempotency'], c.canonical_json(event)))
-            changed = self.connection.execute('UPDATE main.mapping_meta SET sequence=?, cut_digest=? WHERE cut_digest=?',
+            changed = self._connection.execute('UPDATE main.mapping_meta SET sequence=?, cut_digest=? WHERE cut_digest=?',
                                               (event['sequence'], digest(result), digest(raw)))
             need(changed.rowcount == 1, 'current-comparison')
             need(self._snapshot() == result, 'committed-members')

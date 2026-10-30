@@ -1,5 +1,11 @@
 # Veronica 项目状态
 
+[CT204 映射根句柄的进程归属](plans/CT204_PROCESS_OWNED_MAPPING_ROOT.md)
+`in_progress / process-owned-mapping-root-subset`：根事务/getter拒绝fork继承句柄，
+事务退出的子进程不commit/rollback/探查父连接；新exec/新连接会话仍可提交并
+由父进程观察。当前及独立28文件源树各52项通过，双审待完成。原可信根供给、跨进程
+来源认证及C3整体仍开放；PID不作为来源authority。
+
 [CT203 当前读取的独立预期根约束](plans/CT203_EXPECTED_MAPPING_ROOT.md)
 `accepted / expected-mapping-root-subset`：读取必需独立预选根引用，source来自
 不同本进程根时在SQLite观察前拒绝，不把引用当物理身份或来源认证。当前

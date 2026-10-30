@@ -4,6 +4,7 @@ from dataclasses import dataclass
 from functools import lru_cache
 import hashlib
 import importlib.util
+import os
 from pathlib import Path
 import sqlite3
 import unicodedata
@@ -121,6 +122,7 @@ class MappingStorage:
         need(type(connection) is sqlite3.Connection and connection.isolation_level is None
              and not connection.in_transaction, 'connection')
         self._connection = connection
+        self._owner_pid = os.getpid()
         if create:
             with self.transaction(write=True):
                 need(not connection.execute('SELECT name FROM main.sqlite_master').fetchall(), 'foreign-database')
@@ -129,7 +131,11 @@ class MappingStorage:
 
     @property
     def connection(self):
+        self._check_process()
         return self._connection
+
+    def _check_process(self):
+        need(os.getpid() == self._owner_pid, 'owner-process')
 
     def allocate(self, context):
         store = MappingStore(self, context)
@@ -148,6 +154,7 @@ class MappingStorage:
 
     @contextmanager
     def transaction(self, *, write=False):
+        self._check_process()
         db = self._connection
         need(db.isolation_level is None and not db.in_transaction, 'connection-transaction')
         need(db.execute('PRAGMA read_uncommitted').fetchone() == (0,), 'unsafe-isolation')
@@ -159,9 +166,10 @@ class MappingStorage:
         db.execute('BEGIN IMMEDIATE' if write else 'BEGIN')
         try:
             yield
+            self._check_process()
             db.execute('COMMIT')
         except BaseException:
-            if db.in_transaction:
+            if os.getpid() == self._owner_pid and db.in_transaction:
                 db.execute('ROLLBACK')
             raise
 
@@ -179,6 +187,7 @@ class MappingStore:
 
     @property
     def connection(self):
+        self._storage._check_process()
         return self._storage._connection
 
     def transaction(self, *, write=False):

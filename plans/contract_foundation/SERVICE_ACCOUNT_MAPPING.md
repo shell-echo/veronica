@@ -12,6 +12,8 @@
 根内完整context唯一并跨实例保持日志；不认证根或提供跨根唯一/真实Lineage服务。
 [CT203](EXPECTED_MAPPING_ROOT.md)要求consumer当前读显式另供本进程预选根，
 source不属于该引用时先于SQLite拒绝；引用比较不产生原根的可信来源。
+[CT204](PROCESS_OWNED_MAPPING_ROOT.md)收紧已构造根的进程生命周期，fork继承
+句柄不得访问父连接；独立exec/新连接仍是显式owner会话，不提供原根认证。
 
 ## 已核输入与可达范围
 

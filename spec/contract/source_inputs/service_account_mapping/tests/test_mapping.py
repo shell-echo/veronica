@@ -1,8 +1,15 @@
 """Synthetic original mappings with real SQLite transactions; no authentication."""
 from contextlib import contextmanager
 from pathlib import Path
+import json
+import os
+import select
+import signal
 import sqlite3
+import subprocess
+import sys
 import tempfile
+import time
 import unittest
 from unittest.mock import patch
 
@@ -34,7 +41,7 @@ def connection(path=':memory:', **options):
 
 @contextmanager
 def private_database():
-    checks = m.launcher.REPO / 'plans/contract_foundation/.checks/ct203-20261030'
+    checks = m.launcher.REPO / 'plans/contract_foundation/.checks/ct204-20261030'
     m.need(not any(p.is_symlink() for p in (checks, *checks.parents)), 'unsafe-test-root')
     checks.mkdir(mode=0o700, parents=True, exist_ok=True)
     with tempfile.TemporaryDirectory(prefix='sqlite-', dir=checks) as directory:
@@ -48,12 +55,244 @@ def command(store, action='record', *, key='record-one', value=None, expected=No
         observed_at=1234))
 
 
+def fork_observation(callback, *, timeout=10):
+    """Only our child; never finalize or use an inherited SQLite connection."""
+    read_fd, write_fd = os.pipe()
+    try:
+        child = os.fork()
+    except BaseException:
+        os.close(read_fd)
+        os.close(write_fd)
+        raise
+    if child == 0:
+        os.close(read_fd)
+        try:
+            raw = json.dumps(callback()).encode('ascii')
+            if len(raw) > 4096 or os.write(write_fd, raw) != len(raw):
+                os._exit(2)
+        except BaseException:
+            os._exit(3)
+        os._exit(0)
+    os.close(write_fd)
+    reaped, raw = False, b''
+    deadline = time.monotonic() + timeout
+    try:
+        while True:
+            remaining = deadline - time.monotonic()
+            if remaining <= 0 or not select.select([read_fd], [], [], remaining)[0]:
+                raise TimeoutError('owned fork observation')
+            part = os.read(read_fd, 4097 - len(raw))
+            if not part:
+                break
+            raw += part
+            if len(raw) > 4096:
+                raise AssertionError('owned fork output budget')
+        while True:
+            found, status = os.waitpid(child, os.WNOHANG)
+            if found:
+                reaped = True
+                break
+            if time.monotonic() >= deadline:
+                raise TimeoutError('owned fork reap')
+            time.sleep(0.01)
+        if not os.WIFEXITED(status) or os.WEXITSTATUS(status) != 0:
+            raise AssertionError('owned child failed: ' + str(status))
+        return json.loads(raw)
+    finally:
+        os.close(read_fd)
+        if not reaped:
+            for action in (signal.SIGTERM, signal.SIGKILL):
+                try:
+                    os.kill(child, action)
+                except ProcessLookupError:
+                    pass
+                stop = time.monotonic() + 2
+                while time.monotonic() < stop:
+                    found, _ = os.waitpid(child, os.WNOHANG)
+                    if found:
+                        reaped = True
+                        break
+                    time.sleep(0.01)
+                if reaped:
+                    break
+            if not reaped:
+                raise RuntimeError('owned child not reaped: ' + str(child))
+
+
+class ConnectionTripwire:
+    def __init__(self):
+        self.accesses = []
+
+    def __getattr__(self, name):
+        self.accesses.append(name)
+        raise AssertionError('inherited SQLite must not be touched')
+
+
+class TransactionProbe:
+    """Pure Python transaction recording, including property reads; no SQLite I/O."""
+    isolation_level = None
+
+    def __init__(self):
+        self.calls, self.rows, self.active = [], [], False
+
+    @property
+    def in_transaction(self):
+        self.calls.append('in_transaction')
+        return self.active
+
+    def execute(self, sql):
+        self.calls.append(sql)
+        self.rows = {'PRAGMA read_uncommitted': [(0,)], 'PRAGMA main.synchronous': [(2,)],
+                     'PRAGMA main.journal_mode': [('memory',)],
+                     'PRAGMA database_list': [(0, 'main', '')]}.get(sql, [])
+        if sql.startswith('BEGIN'):
+            self.active = True
+        elif sql in ('COMMIT', 'ROLLBACK'):
+            self.active = False
+        return self
+
+    def fetchone(self):
+        return self.rows[0]
+
+    def __iter__(self):
+        return iter(self.rows)
+
+
 class MappingTests(unittest.TestCase):
     def setUp(self):
         self.db = connection()
         self.addCleanup(self.db.close)
         self.storage = m.MappingStorage(self.db, create=True)
         self.store = self.storage.allocate(context())
+
+    def test_forked_reference_match_does_not_admit_an_inherited_root(self):
+        self.store.apply(command(self.store))
+        before = self.store.snapshot()
+        parent = os.getpid()
+        def observe():
+            tripwire = ConnectionTripwire()
+            self.storage._connection = tripwire
+            result = dict(foreign_process=os.getpid() != parent,
+                          same_reference=self.store._storage is self.storage, rejected=False)
+            try:
+                self.store.read_current(binding(), expected_storage=self.storage)
+            except m.Rejection:
+                result['rejected'] = True
+            except BaseException as error:
+                result['error'] = type(error).__name__
+            result['connection_accesses'] = tripwire.accesses
+            return result
+        self.assertEqual(fork_observation(observe), dict(foreign_process=True,
+            same_reference=True, rejected=True, connection_accesses=[]))
+        self.assertEqual(self.store.snapshot(), before)
+
+    def test_forked_root_rejects_public_access_without_connection_inspection(self):
+        request = command(self.store)
+        def observe():
+            tripwire = ConnectionTripwire()
+            self.storage._connection = tripwire
+            def enter_transaction():
+                with self.storage.transaction(write=True):
+                    pass
+            operations = dict(root_connection=lambda: self.storage.connection,
+                journal_connection=lambda: self.store.connection,
+                allocate=lambda: self.storage.allocate(context()),
+                open=lambda: self.storage.open(context()), snapshot=self.store.snapshot,
+                read=lambda: self.store.read_current(binding(), expected_storage=self.storage),
+                apply=lambda: self.store.apply(request), transaction=enter_transaction)
+            rejected = {}
+            for name, operation in operations.items():
+                try:
+                    operation()
+                except m.Rejection:
+                    rejected[name] = True
+                except BaseException:
+                    rejected[name] = False
+                else:
+                    rejected[name] = False
+            return dict(rejected=rejected, connection_accesses=tripwire.accesses)
+        result = fork_observation(observe)
+        self.assertEqual(result['connection_accesses'], [])
+        self.assertEqual(result['rejected'], dict.fromkeys(
+            ('root_connection', 'journal_connection', 'allocate', 'open', 'snapshot',
+             'read', 'apply', 'transaction'), True))
+        self.store.apply(request)
+        self.assertEqual(self.store.read_current(binding(), expected_storage=self.storage).disposition, 'local-binding-match')
+
+    def test_fork_observation_timeout_reaps_its_owned_child(self):
+        with self.assertRaises(TimeoutError):
+            fork_observation(lambda: time.sleep(60), timeout=0.1)
+        self.assertFalse(self.db.in_transaction)
+        self.assertEqual(self.store.read_current(binding(), expected_storage=self.storage).disposition, 'unrecorded')
+
+    def test_fork_after_transaction_entry_cannot_commit_or_rollback(self):
+        probe = TransactionProbe()
+        with patch.object(self.storage, '_connection', probe):
+            manager = self.storage.transaction(write=True)
+            manager.__enter__()
+            def observe():
+                start, rejected = len(probe.calls), False
+                try:
+                    manager.__exit__(None, None, None)
+                except m.Rejection:
+                    rejected = True
+                return dict(rejected=rejected, connection_accesses=probe.calls[start:])
+            try:
+                self.assertEqual(fork_observation(observe), dict(rejected=True, connection_accesses=[]))
+            finally:
+                manager.__exit__(None, None, None)
+            self.assertFalse(probe.active)
+            self.assertEqual(probe.calls.count('COMMIT'), 1)
+            self.assertNotIn('ROLLBACK', probe.calls)
+        self.assertEqual(self.store.read_current(binding(), expected_storage=self.storage).disposition, 'unrecorded')
+
+    def test_forked_transaction_body_error_propagates_without_sqlite_cleanup(self):
+        probe = TransactionProbe()
+        with patch.object(self.storage, '_connection', probe):
+            manager = self.storage.transaction(write=True)
+            manager.__enter__()
+            def observe():
+                start = len(probe.calls)
+                swallowed = manager.__exit__(RuntimeError, RuntimeError('synthetic body failure'), None)
+                return dict(propagates=swallowed is False, connection_accesses=probe.calls[start:])
+            try:
+                self.assertEqual(fork_observation(observe), dict(propagates=True, connection_accesses=[]))
+            finally:
+                manager.__exit__(None, None, None)
+            self.assertFalse(probe.active)
+            self.assertNotIn('ROLLBACK', probe.calls)
+        self.assertFalse(self.db.in_transaction)
+
+    def test_fresh_exec_process_opens_its_own_connection_and_parent_observes_restriction(self):
+        with private_database() as path:
+            db = connection(path)
+            self.addCleanup(db.close)
+            owner = m.MappingStorage(db, create=True)
+            source = owner.allocate(context())
+            first = source.apply(command(source))
+            request = command(source, 'restrict', key='restriction')
+            site = str(Path(sys.modules['jsonschema'].__file__).resolve().parent.parent)
+            code = '''import sys,os,json,sqlite3
+sys.path.extend(sys.argv[1:3])
+import local as m
+db=sqlite3.connect(sys.argv[3],isolation_level=None,timeout=0)
+owner=m.MappingStorage(db)
+expected=m.decode('Binding',bytes.fromhex(sys.argv[4]))
+source=owner.open(expected['context'])
+source.apply(bytes.fromhex(sys.argv[5]))
+result=source.read_current(expected,expected_storage=owner)
+db.close()
+print(json.dumps(dict(disposition=result.disposition,foreign_process=os.getpid()!=int(sys.argv[6]))))
+'''
+            result = subprocess.run([sys.executable, '-I', '-S', '-B', '-c', code,
+                site, str(m.ROOT), path, m.encode('Binding', binding()).hex(), request.hex(), str(os.getpid())],
+                cwd=m.launcher.REPO, env={'PATH': '/usr/bin:/bin', 'LC_ALL': 'C', 'LANG': 'C'},
+                capture_output=True, text=True, close_fds=True, timeout=15)
+            self.assertEqual(result.returncode, 0, result.stderr)
+            self.assertEqual(json.loads(result.stdout), dict(disposition='restricted', foreign_process=True))
+            self.assertEqual(source.read_current(binding(), expected_storage=owner).disposition, 'restricted')
+            with self.assertRaises(m.Rejection):
+                source.read_current(binding(), expected_storage=owner, candidate_raw=first)
 
     def test_unbound_same_context_source_cannot_omit_the_expected_root(self):
         self.store.apply(command(self.store))

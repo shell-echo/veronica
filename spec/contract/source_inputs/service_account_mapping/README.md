@@ -157,6 +157,31 @@ nothing. No durable Root ID, new wire field, registry, trust bootstrap or permis
 is created. Real original provisioning, cross-process authentication and root
 rotation/restore remain missing.
 
+[CT204](../../../../plans/CT204_PROCESS_OWNED_MAPPING_ROOT.md) records the root's
+constructing process. Transaction entry and both public connection getters reject
+an inherited root before connection inspection. Transaction exit checks again before
+COMMIT; a foreign process propagates an error without inspecting in_transaction,
+rolling back or closing the inherited connection. This follows SQLite's
+[fork constraint](https://www.sqlite.org/howtocorrupt.html), which requires a child
+to open its own connection. The original process continues normally, and a separate
+exec interpreter with a freshly opened connection can use the existing allocated
+journal and explicit local root.
+
+This PID check is resource lifecycle validation, not authentication, isolation or
+a durable Root ID. The owner must still supply a genuinely process-local raw
+connection; rewrapping an inherited raw connection, direct SQLite access, private
+Python mutation or a fork inside a SQLite call is outside this encapsulation. No
+automatic reconnect, trusted-root provisioning, cross-process source protocol,
+credential, current trust or governed read is supplied by it.
+
+The guard also cannot intercept sqlite3.Connection finalizers: the
+[CPython 3.13 implementation](https://github.com/python/cpython/blob/3.13/Modules/_sqlite/connection.c)
+can close a connection during GC or normal interpreter shutdown. The caller must
+prevent finalization of an inherited raw connection, for example with a controlled
+fork-to-exec/_exit path, or fork before opening connections. General fork-child
+normal-exit safety is not established. The tests deliberately do not execute that
+unsafe native path; a component API rejection does not resolve raw finalization.
+
 The read returns only frozen
 `LocalMatch(disposition, cut_digest)`. Its private states are `unrecorded`,
 `mapping-mismatch`, `restricted` and `local-binding-match`. Only the final state
@@ -226,3 +251,15 @@ tests, one failure). Both current and independent 28-file source-export runs pas
 all 46 tests; both exact-candidate reviews report zero necessary findings. The
 result-only documentation update leaves tested code and protected inputs unchanged. Root selection is an
 independent required input, not an authenticated output of this local component.
+
+CT204 retains the prior 46 checks and adds six process-boundary tests. The pre-fix
+fork counterexample failed among 47 tests: the copied expected reference matched,
+but the old transaction reached a pure Python connection tripwire. It did not run
+SQLite through an inherited child connection. Both current and independent 28-file
+source-export runs pass all 52 tests; both independent reviews report zero necessary
+findings. The original 46 test method bodies are unchanged by AST comparison.
+Result-only documents leave the tested code and 39 protected inputs unchanged.
+Tests use bounded owned children and _exit without inherited SQLite finalizers;
+a dedicated timeout case verifies owned-child reaping with bounded polling. The
+transaction-exit tests use Python recorders, while the fresh exec session exercises
+real SQLite disk commits. None supplies real cross-process source authentication.

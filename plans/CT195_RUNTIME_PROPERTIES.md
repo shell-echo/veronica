@@ -44,7 +44,8 @@ JBoss Logging使用原jdk provider选项限定本片日志实现。
 55228字节、原SHA/manifest/Apache-2.0嵌入许可均核。它是缺失ConfigurationProblem
 的唯一owner；该类为无父接口、仅返回JDK Set的接口，原core中ConfigurationException
 实现它。原Recorder未调用的方法引用该异常，具体verifier解析顺序仍未知。
-这是一次基于原始失败的显式恢复修订，6 JAR候选仍需实际验证，不推荐为通用闭包。
+这是一次基于原始失败的显式恢复修订，六JAR已通过本次受控组件调用；
+该结果不形成通用依赖闭包。
 
 ## 受控时序与先验不变量
 

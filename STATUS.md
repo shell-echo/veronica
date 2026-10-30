@@ -5,7 +5,7 @@
 唯一owner后，仅一次新根恢复通过编译及cold/late，原工厂安装、有效属性和
 缓存身份已取得实际结果。两例各两空TCP样本、TERM/143、无KILL，组/JDK及
 保护输入后验通过；实际独立双审各0/0/0。应用首次读取/服务仍未证明，CT189
-仍blocked；后继先核原应用首次读取观察与单次恢复前置。
+仍blocked；后继另建计划，核原应用首次读取的观察与独立启动前置。
 
 [离线测试检出独立性修复](plans/PR11_OFFLINE_TEST_REPAIR.md)
 `accepted / offline-test-isolation-subset`：两个必要P2及独立复核补出的父目录软链

@@ -1,5 +1,10 @@
 # 实施切片计划索引
 
+[CT196 原应用PID首次消费观察](CT196_FIRST_USE_OBSERVATION.md)
+`in_progress / first-use-observation-preflight`：先核原Process扩展点和独立启动前置，
+实现复用原UUID的有界首用栈诊断；独立双审与组件验证前不启动Keycloak。
+只观察所选诊断实现首用，不等同最早Bean读取或无插桩原路径。
+
 [CT195 原运行时属性安装与缓存观察](CT195_RUNTIME_PROPERTIES.md)
 `accepted / runtime-properties-observation-subset`：首次缺类失败保留；6 JAR一次
 新根恢复已核原安装/属性/cold首次读与late缓存身份，两例TERM/143、组空及

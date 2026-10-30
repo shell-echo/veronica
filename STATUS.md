@@ -1,5 +1,10 @@
 # Veronica 项目状态
 
+[CT196 原应用PID首次消费观察](plans/CT196_FIRST_USE_OBSERVATION.md)
+`in_progress / first-use-observation-preflight`：已核原Process SPI、类初始化/采样
+与方法首用的区别；准备原UUID诊断类及组件到一次独立原启动的前置。尚未运行
+本片JVM/Keycloak，原应用首用、类可见性和生命周期结果均待验证。
+
 [CT195 原运行时属性安装与缓存观察](plans/CT195_RUNTIME_PROPERTIES.md)
 `accepted / runtime-properties-observation-subset`：首次缺类失败保留；增锁同原包
 唯一owner后，仅一次新根恢复通过编译及cold/late，原工厂安装、有效属性和

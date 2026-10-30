@@ -4,7 +4,8 @@
 [CT206计划](../CT206_ORIGINAL_PROVISIONING_BLUEPRINT.md)限定writer与验证。
 唯一已接受输入仍是[完整r31](../../spec/blueprint/revisions/veronica-blueprint-kernel-v1-revision-0031/README.md)
 与[C1独立选择](BLUEPRINT_INPUT_SCOPE.md)。提案若获零问题双审，owner须依同包
-ADR-BP00-008-R4 §8另行发行这里的精确身份/协议与写入路径，才可写实际候选。
+ADR-BP00-008-R4 §8另行发行这里的精确身份/协议与写入路径。本片采用下述
+仅限候选Repository交付的owner知情委托例外；不主张严格符合§8或正式接受。
 
 ## Proposed identities and protocol selection
 
@@ -271,9 +272,12 @@ issues these identities or activates the conditional paths.
 - `spec/blueprint/revisions/veronica-blueprint-kernel-v1-revision-0032/README.md`
 - `spec/blueprint/revisions/veronica-blueprint-kernel-v1-revision-0032/verify_revision.py`
 
-Actual r32 paths are activated only by separate owner issuance. The six current
-Repository paths prepare this proposal; the complete 23-path set is the exact
-conditional candidate writer boundary. No wildcard or inferred path is authorized.
+Under the ordinary section 8 procedure, separate owner issuance activates the
+actual r32 paths. For this slice only, the informed owner delegated the decision
+again after the personal-issuance distinction was explained. The writer chose
+candidate delivery within the exact reviewed 23 paths under that procedural
+exception. No wildcard or inferred path is authorized, and this is not a claim
+of strict section 8 compliance or authority for later acceptance/Contract use.
 
 ## Proposed content bindings and preview validation
 
@@ -290,8 +294,8 @@ The other 59 ADR payloads/Digests/order and the ten unaffected member bodies are
 preserved. These are proposal/content-consistency checks, not issuance, real
 provisioning, Contract conformance or acceptance. The 18 named architecture
 scenarios above still require independent semantic review; no business scenario
-was executed. The package paths are inactive until separate owner issuance; current issuance
-state is recorded in the active plan and STATUS.
+was executed. The active plan and STATUS record the current scoped procedural
+exception, the unchanged package and the remaining section 8 conformity gap.
 
 ## Independent proposal review outcome
 
@@ -301,6 +305,11 @@ requirements, producer/actor/authorization/currentness boundaries, all 18
 architecture scenarios, exact proposed identities/protocols/paths and the
 unissued preview/export consistency. No concentrated repair round was needed.
 This permits the separate owner issuance decision under ADR-BP00-008-R4 section
-8; it is not that issuance. That separate owner issuance requires an explicit owner decision on the reviewed
-identities, protocols and 23 paths. The local package bytes match this proposal,
-but the issuance confirmation is under review; no acceptance is claimed.
+8; it is not that issuance. The ordinary procedure still requires the owner's
+separate decision. The owner, after being told explicitly that a writer's choice
+is different, again answered “你自己决定吧”. The writer elected delivery of this
+unchanged candidate under an informed, slice-only procedural exception. The
+original P1 about strict section 8 conformity remains recorded; later acceptance
+and Contract selection must resolve it independently. No general protocol change,
+AcceptanceRecord, C1 change or real source fact is authorized. Independent review
+of this bounded disposition is pending.

@@ -1,8 +1,8 @@
 # 实施切片计划索引
 
 [CT206 原供给与首次信任 Blueprint 提案](CT206_ORIGINAL_PROVISIONING_BLUEPRINT.md)
-`in_progress / original-provisioning-blueprint-proposal`：明确原producer、独立前置
-和受治理顺序；先精确提案双审，r32实际候选包等待owner另行发行。r31/C1不变。
+`blocked / reviewed-proposal-awaiting-issuance`：明确原producer、独立前置
+和受治理顺序；精确提案双审各0/0/0，r32实际候选包待owner另行发行。r31/C1不变。
 
 [CT205 原可信根供给与跨进程来源认证前置](CT205_ROOT_SOURCE_PREREQUISITES.md)
 `blocked / original-root-provisioning`：缺可消费原Lineage根分配、独立trust/current

@@ -1,9 +1,9 @@
 # Veronica 项目状态
 
 [CT206 原供给与首次信任 Blueprint 提案](plans/CT206_ORIGINAL_PROVISIONING_BLUEPRINT.md)
-`in_progress / original-provisioning-blueprint-proposal`：拟以完整r32明确既有独立
+`blocked / reviewed-proposal-awaiting-issuance`：拟以完整r32明确既有独立
 根前置、原producer与受治理供给顺序；16文件未发行预览/无Git导出各76结构负例
-通过。提案待独立双审，实际包须owner另行发行身份/23路径；accepted r31/C1
+通过。两路提案双审各0/0/0，实际包待owner另行发行身份/23路径；accepted r31/C1
 保持，真实原供给/通用genesis与C3仍开放。
 
 [CT205 原可信根供给与跨进程来源认证前置](plans/CT205_ROOT_SOURCE_PREREQUISITES.md)

@@ -120,7 +120,7 @@ temp tables cannot impersonate it. Durable storage obligations apply to the
 disk-backed owner configuration. In-memory `MEMORY` journaling is only an ephemeral
 mechanism-fixture profile and supplies no persistence/reopen or power-loss claim.
 
-`read_current(expected_binding, *, candidate_raw=None)` requires the existing complete
+`read_current(expected_binding, *, expected_storage, candidate_raw=None)` requires the existing complete
 `{context, selector}` Binding shape. The caller must independently select its
 canonical context and exact external selector; the reader never fills a missing
 context from the selected store or response. It freezes that whole input, rejects
@@ -136,6 +136,26 @@ authenticate the owner root: another root claiming the **same**
 context is still outside the proof, and the API cannot establish the expectation's
 provenance or authenticity. Those prerequisites remain with the real source owner
 and future admitted consumer.
+
+[CT203](../../../../plans/CT203_EXPECTED_MAPPING_ROOT.md) also requires a separate
+explicit `expected_storage`: the consumer's previously selected live MappingStorage
+root. Its exact type and reference must match the source journal's held root before
+any SQLite transaction or source observation. A same-context journal from another
+root cannot satisfy that selected root expectation, even if it reports a positive
+cut while the intended source is restricted. Missing roots do not default to the
+source's own root; None, connections, source objects and subclass claims reject.
+All existing callers now pass declared owner variables, without deriving the
+expectation from the response or the source's private state.
+
+The comparison is local reference binding, not physical database equivalence or
+root authentication. Another MappingStorage wrapper around the same connection or
+file is a different live selection and is not automatically an alias. Each lawful
+local session, including a reopened database, must explicitly select its own root.
+That selection's independent provenance remains a caller responsibility; selecting
+both the source and expected root from the same untrusted response still proves
+nothing. No durable Root ID, new wire field, registry, trust bootstrap or permission
+is created. Real original provisioning, cross-process authentication and root
+rotation/restore remain missing.
 
 The read returns only frozen
 `LocalMatch(disposition, cut_digest)`. Its private states are `unrecorded`,
@@ -199,3 +219,9 @@ failed as expected (34 tests, one failure). This demonstrates the new API requir
 and prior reachable source selection, not a proven production authorization bypass.
 Root-local allocation does not complete real identity/lineage issuance, root trust,
 independent authentication/currentness, publication/audit/governance or C3.
+
+CT203 keeps the previous 41 tests with explicit owner-root variables and adds five
+boundary tests. The new unbound-read requirement first failed on the old API (42
+tests, one failure). Both current and independent 28-file source-export runs pass
+all 46 tests; exact-candidate double review is pending. Root selection is an
+independent required input, not an authenticated output of this local component.

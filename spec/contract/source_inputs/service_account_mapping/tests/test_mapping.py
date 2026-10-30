@@ -34,7 +34,7 @@ def connection(path=':memory:', **options):
 
 @contextmanager
 def private_database():
-    checks = m.launcher.REPO / 'plans/contract_foundation/.checks/ct202-20261030'
+    checks = m.launcher.REPO / 'plans/contract_foundation/.checks/ct203-20261030'
     m.need(not any(p.is_symlink() for p in (checks, *checks.parents)), 'unsafe-test-root')
     checks.mkdir(mode=0o700, parents=True, exist_ok=True)
     with tempfile.TemporaryDirectory(prefix='sqlite-', dir=checks) as directory:
@@ -55,26 +55,130 @@ class MappingTests(unittest.TestCase):
         self.storage = m.MappingStorage(self.db, create=True)
         self.store = self.storage.allocate(context())
 
+    def test_unbound_same_context_source_cannot_omit_the_expected_root(self):
+        self.store.apply(command(self.store))
+        self.store.apply(command(self.store, 'restrict', key='restriction'))
+        db = connection()
+        self.addCleanup(db.close)
+        other_storage = m.MappingStorage(db, create=True)
+        other = other_storage.allocate(context())
+        other.apply(command(other))
+        self.assertEqual(self.store.read_current(binding(), expected_storage=self.storage).disposition, 'restricted')
+        self.assertEqual(other.read_current(binding(), expected_storage=other_storage).disposition, 'local-binding-match')
+        trace = []
+        db.set_trace_callback(trace.append)
+        try:
+            with self.assertRaises(TypeError):
+                other.read_current(binding())
+            self.assertEqual(trace, [])
+        finally:
+            db.set_trace_callback(None)
+
+    def test_same_context_other_root_is_rejected_before_any_source_observation(self):
+        self.store.apply(command(self.store))
+        self.store.apply(command(self.store, 'restrict', key='restriction'))
+        db = connection()
+        self.addCleanup(db.close)
+        other_storage = m.MappingStorage(db, create=True)
+        other = other_storage.allocate(context())
+        positive = other.apply(command(other))
+        for source, expected_root, database in ((other, self.storage, db),
+                                                (self.store, other_storage, self.db)):
+            trace = []
+            database.set_trace_callback(trace.append)
+            try:
+                with patch.object(source, '_snapshot', side_effect=AssertionError('wrong root must not be read')):
+                    with self.assertRaises(m.Rejection):
+                        source.read_current(binding(), expected_storage=expected_root, candidate_raw=positive)
+                self.assertEqual(trace, [])
+            finally:
+                database.set_trace_callback(None)
+        self.assertEqual(self.store.read_current(binding(), expected_storage=self.storage).disposition, 'restricted')
+        self.assertEqual(other.read_current(binding(), expected_storage=other_storage).disposition, 'local-binding-match')
+
+    def test_invalid_root_claims_cannot_default_to_the_source_root(self):
+        class RootSubclass(m.MappingStorage):
+            pass
+        self.store.apply(command(self.store))
+        invalid = (None, self.db, self.store, object(), m.MappingStorage, RootSubclass(self.db))
+        trace = []
+        self.db.set_trace_callback(trace.append)
+        try:
+            for expected_root in invalid:
+                with self.subTest(expected_root=type(expected_root).__name__):
+                    with patch.object(self.store, '_snapshot', side_effect=AssertionError('invalid root must not be read')):
+                        with self.assertRaises(m.Rejection):
+                            self.store.read_current(binding(), expected_storage=expected_root)
+            self.assertEqual(trace, [])
+        finally:
+            self.db.set_trace_callback(None)
+        self.assertEqual(self.store.read_current(binding(), expected_storage=self.storage).disposition, 'local-binding-match')
+
+    def test_same_database_wrapper_is_not_an_implicit_expected_root_alias(self):
+        self.store.apply(command(self.store))
+        self.store.apply(command(self.store, 'restrict', key='restriction'))
+        another_owner = m.MappingStorage(self.db)
+        another = another_owner.open(context())
+        self.assertEqual(another.snapshot(), self.store.snapshot())
+        trace = []
+        self.db.set_trace_callback(trace.append)
+        try:
+            with self.assertRaises(m.Rejection):
+                another.read_current(binding(), expected_storage=self.storage)
+            with self.assertRaises(m.Rejection):
+                self.store.read_current(binding(), expected_storage=another_owner)
+            self.assertEqual(trace, [])
+        finally:
+            self.db.set_trace_callback(None)
+        self.assertEqual(another.read_current(binding(), expected_storage=another_owner).disposition, 'restricted')
+        self.assertEqual(self.store.read_current(binding(), expected_storage=self.storage).disposition, 'restricted')
+
+    def test_disk_reopen_requires_the_explicit_new_owner_session_root(self):
+        with private_database() as path:
+            original_db = connection(path)
+            self.addCleanup(original_db.close)
+            original_owner = m.MappingStorage(original_db, create=True)
+            original = original_owner.allocate(context())
+            original.apply(command(original))
+            original.apply(command(original, 'restrict', key='restriction'))
+            original_db.close()
+            reopened_db = connection(path)
+            self.addCleanup(reopened_db.close)
+            reopened_owner = m.MappingStorage(reopened_db)
+            reopened = reopened_owner.open(context())
+            trace = []
+            reopened_db.set_trace_callback(trace.append)
+            try:
+                with self.assertRaises(m.Rejection):
+                    reopened.read_current(binding(), expected_storage=original_owner)
+                self.assertEqual(trace, [])
+            finally:
+                reopened_db.set_trace_callback(None)
+            self.assertEqual(reopened.read_current(binding(), expected_storage=reopened_owner).disposition, 'restricted')
+
     def test_raw_connection_cannot_choose_another_same_context_source(self):
         self.store.apply(command(self.store))
         self.store.apply(command(self.store, 'restrict', key='restriction'))
         db = connection()
         self.addCleanup(db.close)
-        other = m.MappingStorage(db, create=True).allocate(context())
+        other_storage = m.MappingStorage(db, create=True)
+        other = other_storage.allocate(context())
         other.apply(command(other))
-        self.assertEqual(self.store.read_current(binding()).disposition, 'restricted')
-        self.assertEqual(other.read_current(binding()).disposition, 'local-binding-match')
+        self.assertEqual(self.store.read_current(binding(), expected_storage=self.storage).disposition, 'restricted')
+        self.assertEqual(other.read_current(binding(), expected_storage=other_storage).disposition, 'local-binding-match')
         with self.assertRaises(m.Rejection):
             m.MappingStore(db, context())
 
     def test_repeated_allocation_and_new_instances_keep_known_restriction(self):
         self.store.apply(command(self.store))
         restricted = self.store.apply(command(self.store, 'restrict', key='restriction'))
-        for another in (self.storage.allocate(context()), self.storage.open(context()),
-                        m.MappingStorage(self.db).open(context())):
+        another_owner = m.MappingStorage(self.db)
+        for expected_root, another in ((self.storage, self.storage.allocate(context())),
+                                     (self.storage, self.storage.open(context())),
+                                     (another_owner, another_owner.open(context()))):
             self.assertIsNot(another, self.store)
             self.assertEqual(another.snapshot(), restricted)
-            self.assertEqual(another.read_current(binding()).disposition, 'restricted')
+            self.assertEqual(another.read_current(binding(), expected_storage=expected_root).disposition, 'restricted')
         self.assertEqual(self.db.execute('SELECT COUNT(*) FROM main.mapping_meta').fetchone(), (1,))
         self.assertEqual(self.db.execute('SELECT COUNT(*) FROM main.mapping_events').fetchone(), (2,))
         with self.assertRaises(sqlite3.Error):
@@ -100,15 +204,15 @@ class MappingTests(unittest.TestCase):
         other_first = other.apply(command(other, value=binding(ctx)))
         self.store.apply(command(self.store, 'restrict', key='restriction'))
         self.assertEqual(other.snapshot(), other_first)
-        self.assertEqual(other.read_current(binding(ctx)).disposition, 'local-binding-match')
-        self.assertEqual(self.store.read_current(binding()).disposition, 'restricted')
+        self.assertEqual(other.read_current(binding(ctx), expected_storage=self.storage).disposition, 'local-binding-match')
+        self.assertEqual(self.store.read_current(binding(), expected_storage=self.storage).disposition, 'restricted')
         other.apply(command(other, 'restrict', key='restriction', value=binding(ctx)))
-        self.assertEqual(other.read_current(binding(ctx)).disposition, 'restricted')
+        self.assertEqual(other.read_current(binding(ctx), expected_storage=self.storage).disposition, 'restricted')
         self.assertEqual(self.store.apply(command(self.store, expected=m.digest(m.encode('Cut', m.empty(context()))))), first)
         self.assertEqual(self.db.execute('SELECT COUNT(*) FROM main.mapping_meta').fetchone(), (2,))
         self.assertEqual(self.db.execute('SELECT COUNT(*) FROM main.mapping_events').fetchone(), (4,))
         with self.assertRaises(m.Rejection):
-            other.read_current(binding(), candidate_raw=first)
+            other.read_current(binding(), candidate_raw=first, expected_storage=self.storage)
 
     def test_disk_allocation_competition_and_reopen_use_the_same_journal(self):
         with private_database() as path:
@@ -126,14 +230,14 @@ class MappingTests(unittest.TestCase):
             self.assertEqual(one.snapshot(), two.snapshot())
             one.apply(command(one))
             two.apply(command(two, 'restrict', key='restriction'))
-            self.assertEqual(owner.allocate(context()).read_current(binding()).disposition, 'restricted')
+            self.assertEqual(owner.allocate(context()).read_current(binding(), expected_storage=owner).disposition, 'restricted')
             a.close()
             b.close()
             reopened_db = connection(path)
             self.addCleanup(reopened_db.close)
             reopened = m.MappingStorage(reopened_db)
-            self.assertEqual(reopened.open(context()).read_current(binding()).disposition, 'restricted')
-            self.assertEqual(reopened.allocate(context()).read_current(binding()).disposition, 'restricted')
+            self.assertEqual(reopened.open(context()).read_current(binding(), expected_storage=reopened).disposition, 'restricted')
+            self.assertEqual(reopened.allocate(context()).read_current(binding(), expected_storage=reopened).disposition, 'restricted')
             self.assertEqual(reopened_db.execute('SELECT COUNT(*) FROM main.mapping_meta').fetchone(), (1,))
             with self.assertRaises(m.Rejection):
                 m.MappingStorage(reopened_db, create=True)
@@ -167,7 +271,7 @@ class MappingTests(unittest.TestCase):
             reader_db = connection('file:' + path + '?mode=ro', uri=True)
             self.addCleanup(reader_db.close)
             reader = m.MappingStorage(reader_db)
-            self.assertEqual(reader.open(context()).read_current(binding()).disposition, 'local-binding-match')
+            self.assertEqual(reader.open(context()).read_current(binding(), expected_storage=reader).disposition, 'local-binding-match')
             self.assertEqual(reader_db.total_changes, 0)
             with self.assertRaises(m.Rejection):
                 reader.open(context('missing'))
@@ -189,7 +293,7 @@ class MappingTests(unittest.TestCase):
         requested = binding(context('client-two', 'service-two'))
         with patch.object(m.MappingStorage, 'connection', property(lambda instance: db)):
             source.apply(command(source, value=requested))
-            self.assertEqual(source.read_current(requested).disposition, 'local-binding-match')
+            self.assertEqual(source.read_current(requested, expected_storage=self.storage).disposition, 'local-binding-match')
         self.assertIs(self.storage.connection, self.db)
         self.assertEqual(db.execute('SELECT COUNT(*) FROM main.sqlite_master').fetchone(), (0,))
 
@@ -198,31 +302,33 @@ class MappingTests(unittest.TestCase):
         self.store.apply(command(self.store, 'restrict', key='restriction'))
         db = connection()
         self.addCleanup(db.close)
-        other = m.MappingStorage(db, create=True).allocate(context())
+        other_storage = m.MappingStorage(db, create=True)
+        other = other_storage.allocate(context())
         other.apply(command(other))
-        self.assertEqual(other.read_current(binding()).disposition, 'local-binding-match')
-        self.assertEqual(self.store.read_current(binding()).disposition, 'restricted')
+        self.assertEqual(other.read_current(binding(), expected_storage=other_storage).disposition, 'local-binding-match')
+        self.assertEqual(self.store.read_current(binding(), expected_storage=self.storage).disposition, 'restricted')
         try:
             self.store.connection = db
         except AttributeError:
             pass
         else:
-            observed = self.store.read_current(binding()).disposition
+            observed = self.store.read_current(binding(), expected_storage=self.storage).disposition
             self.fail('public rebinding changed restricted source to ' + observed)
         self.assertIs(self.store.connection, self.db)
-        self.assertEqual(self.store.read_current(binding()).disposition, 'restricted')
+        self.assertEqual(self.store.read_current(binding(), expected_storage=self.storage).disposition, 'restricted')
 
     def test_public_connection_cannot_be_deleted_or_redirect_writes(self):
         db = connection()
         self.addCleanup(db.close)
-        other = m.MappingStorage(db, create=True).allocate(context())
+        other_storage = m.MappingStorage(db, create=True)
+        other = other_storage.allocate(context())
         before = other.snapshot()
         with self.assertRaises(AttributeError):
             self.store.connection = db
         with self.assertRaises(AttributeError):
             del self.store.connection
         self.store.apply(command(self.store))
-        self.assertEqual(self.store.read_current(binding()).disposition, 'local-binding-match')
+        self.assertEqual(self.store.read_current(binding(), expected_storage=self.storage).disposition, 'local-binding-match')
         self.assertEqual(other.snapshot(), before)
         self.assertIs(self.store.connection, self.db)
 
@@ -230,47 +336,51 @@ class MappingTests(unittest.TestCase):
         self.store.apply(command(self.store))
         db = connection()
         self.addCleanup(db.close)
-        other = m.MappingStorage(db, create=True).allocate(context())
+        other_storage = m.MappingStorage(db, create=True)
+        other = other_storage.allocate(context())
         before = other.snapshot()
         request = command(self.store, 'restrict', key='restriction')
         with patch.object(m.MappingStore, 'connection', property(lambda instance: db)):
             self.assertIs(self.store.connection, db)
             self.store.apply(request)
-            self.assertEqual(self.store.read_current(binding()).disposition, 'restricted')
+            self.assertEqual(self.store.read_current(binding(), expected_storage=self.storage).disposition, 'restricted')
         self.assertIs(self.store.connection, self.db)
         self.assertEqual(other.snapshot(), before)
-        self.assertEqual(self.store.read_current(binding()).disposition, 'restricted')
+        self.assertEqual(self.store.read_current(binding(), expected_storage=self.storage).disposition, 'restricted')
 
     def test_readonly_store_cannot_upgrade_by_replacing_owner_connection(self):
         with private_database() as path:
             writer_db = connection(path)
             self.addCleanup(writer_db.close)
-            writer = m.MappingStorage(writer_db, create=True).allocate(context())
+            writer_storage = m.MappingStorage(writer_db, create=True)
+            writer = writer_storage.allocate(context())
             writer.apply(command(writer))
             reader_db = connection('file:' + path + '?mode=ro', uri=True)
             self.addCleanup(reader_db.close)
-            reader = m.MappingStorage(reader_db).open(context())
+            reader_storage = m.MappingStorage(reader_db)
+            reader = reader_storage.open(context())
             request = command(reader, 'restrict', key='restriction')
             with self.assertRaises(AttributeError):
                 reader.connection = writer_db
             with self.assertRaises(sqlite3.OperationalError):
                 reader.apply(request)
             self.assertFalse(reader_db.in_transaction)
-            self.assertEqual(writer.read_current(binding()).disposition, 'local-binding-match')
+            self.assertEqual(writer.read_current(binding(), expected_storage=writer_storage).disposition, 'local-binding-match')
             writer.apply(request)
-            self.assertEqual(reader.read_current(binding()).disposition, 'restricted')
+            self.assertEqual(reader.read_current(binding(), expected_storage=reader_storage).disposition, 'restricted')
             self.assertIs(reader.connection, reader_db)
 
     def test_closed_owner_connection_fails_without_fallback(self):
         request = command(self.store)
         db = connection()
         self.addCleanup(db.close)
-        other = m.MappingStorage(db, create=True).allocate(context())
+        other_storage = m.MappingStorage(db, create=True)
+        other = other_storage.allocate(context())
         before = other.snapshot()
         self.db.close()
         with self.assertRaises(AttributeError):
             self.store.connection = db
-        for operation in (self.store.snapshot, lambda: self.store.read_current(binding()),
+        for operation in (self.store.snapshot, lambda: self.store.read_current(binding(), expected_storage=self.storage),
                           lambda: self.store.apply(request)):
             with self.subTest(operation=operation), self.assertRaises(sqlite3.ProgrammingError):
                 operation()
@@ -280,7 +390,7 @@ class MappingTests(unittest.TestCase):
     def test_selector_only_read_cannot_omit_the_consumers_canonical_context(self):
         self.store.apply(command(self.store))
         with self.assertRaises(m.Rejection):
-            self.store.read_current(selector())
+            self.store.read_current(selector(), expected_storage=self.storage)
 
     def test_every_canonical_dimension_is_checked_before_sqlite_observation(self):
         self.store.apply(command(self.store))
@@ -291,7 +401,7 @@ class MappingTests(unittest.TestCase):
             self.db.set_trace_callback(trace.append)
             try:
                 with self.subTest(field=field), self.assertRaises(m.Rejection):
-                    self.store.read_current(request)
+                    self.store.read_current(request, expected_storage=self.storage)
                 self.assertEqual(trace, [])
             finally:
                 self.db.set_trace_callback(None)
@@ -308,27 +418,28 @@ class MappingTests(unittest.TestCase):
         for request in requests:
             with patch.object(self.store, '_snapshot', side_effect=AssertionError('source must not be read')):
                 with self.assertRaises(m.Rejection):
-                    self.store.read_current(request)
+                    self.store.read_current(request, expected_storage=self.storage)
 
     def test_same_external_selector_in_two_contexts_cannot_exchange_local_matches(self):
         other_context = context('client-two', 'service-two')
         db = connection()
         self.addCleanup(db.close)
-        other = m.MappingStorage(db, create=True).allocate(other_context)
+        other_storage = m.MappingStorage(db, create=True)
+        other = other_storage.allocate(other_context)
         self.store.apply(command(self.store))
         other_raw = other.apply(command(other, value=binding(other_context)))
-        self.assertEqual(self.store.read_current(binding()).disposition, 'local-binding-match')
-        self.assertEqual(other.read_current(binding(other_context), candidate_raw=other_raw).disposition, 'local-binding-match')
+        self.assertEqual(self.store.read_current(binding(), expected_storage=self.storage).disposition, 'local-binding-match')
+        self.assertEqual(other.read_current(binding(other_context), candidate_raw=other_raw, expected_storage=other_storage).disposition, 'local-binding-match')
         with self.assertRaises(m.Rejection):
-            self.store.read_current(binding(other_context))
+            self.store.read_current(binding(other_context), expected_storage=self.storage)
         with self.assertRaises(m.Rejection):
-            other.read_current(binding())
+            other.read_current(binding(), expected_storage=other_storage)
         self.store.apply(command(self.store, 'restrict', key='restriction'))
-        self.assertEqual(self.store.read_current(binding()).disposition, 'restricted')
+        self.assertEqual(self.store.read_current(binding(), expected_storage=self.storage).disposition, 'restricted')
         with patch.object(other, '_snapshot', side_effect=AssertionError('wrong source must not be read')):
             with self.assertRaises(m.Rejection):
-                other.read_current(binding(), candidate_raw=other_raw)
-        self.assertEqual(other.read_current(binding(other_context)).disposition, 'local-binding-match')
+                other.read_current(binding(), candidate_raw=other_raw, expected_storage=other_storage)
+        self.assertEqual(other.read_current(binding(other_context), expected_storage=other_storage).disposition, 'local-binding-match')
 
     def test_complete_expected_binding_is_frozen_before_transactional_read(self):
         self.store.apply(command(self.store))
@@ -339,10 +450,10 @@ class MappingTests(unittest.TestCase):
             expected['selector']['subject'] = 'changed-after-call'
             return snapshot()
         with patch.object(self.store, '_snapshot', side_effect=mutate_input):
-            result = self.store.read_current(expected)
+            result = self.store.read_current(expected, expected_storage=self.storage)
         self.assertEqual(result.disposition, 'local-binding-match')
         with self.assertRaises(m.Rejection):
-            self.store.read_current(expected)
+            self.store.read_current(expected, expected_storage=self.storage)
 
     def test_independent_known_encoding_and_closed_scope(self):
         raw = b'{"audience":"synthetic-audience","client_id":"synthetic-client","issuer":"https://issuer.example.invalid/realm","subject":"synthetic-subject"}'
@@ -359,9 +470,9 @@ class MappingTests(unittest.TestCase):
             m.encode('Context', value)
 
     def test_unrecorded_then_local_match_has_no_permission_or_actor(self):
-        self.assertEqual(self.store.read_current(binding()).disposition, 'unrecorded')
+        self.assertEqual(self.store.read_current(binding(), expected_storage=self.storage).disposition, 'unrecorded')
         raw = self.store.apply(command(self.store))
-        result = self.store.read_current(binding(), candidate_raw=raw)
+        result = self.store.read_current(binding(), candidate_raw=raw, expected_storage=self.storage)
         self.assertEqual(result.disposition, 'local-binding-match')
         self.assertEqual(result.cut_digest, m.digest(raw))
         self.assertEqual(set(vars(result)), {'disposition', 'cut_digest'})
@@ -375,34 +486,34 @@ class MappingTests(unittest.TestCase):
         for field in selector():
             wrong = selector()
             wrong[field] += '-other'
-            self.assertEqual(self.store.read_current(binding(selection=wrong)).disposition, 'mapping-mismatch')
+            self.assertEqual(self.store.read_current(binding(selection=wrong), expected_storage=self.storage).disposition, 'mapping-mismatch')
         for field in selector():
             missing = selector()
             del missing[field]
             with self.assertRaises(m.Rejection):
-                self.store.read_current(binding(selection=missing))
+                self.store.read_current(binding(selection=missing), expected_storage=self.storage)
 
     def test_case_space_and_unicode_are_not_aliases(self):
         self.store.apply(command(self.store))
         for subject in ['Synthetic-subject', 'synthetic-subject ', ' synthetic-subject']:
             value = selector()
             value['subject'] = subject
-            self.assertEqual(self.store.read_current(binding(selection=value)).disposition, 'mapping-mismatch')
+            self.assertEqual(self.store.read_current(binding(selection=value), expected_storage=self.storage).disposition, 'mapping-mismatch')
         value = selector()
         value['subject'] = 'e\u0301'
         with self.assertRaises(m.Rejection):
-            self.store.read_current(binding(selection=value))
+            self.store.read_current(binding(selection=value), expected_storage=self.storage)
 
     def test_local_restriction_blocks_old_cut_and_retry_cannot_restore(self):
         q = command(self.store)
         first = self.store.apply(q)
         current = self.store.apply(command(self.store, 'restrict', key='restriction'))
-        self.assertEqual(self.store.read_current(binding()).disposition, 'restricted')
+        self.assertEqual(self.store.read_current(binding(), expected_storage=self.storage).disposition, 'restricted')
         with self.assertRaises(m.Rejection):
-            self.store.read_current(binding(), candidate_raw=first)
+            self.store.read_current(binding(), candidate_raw=first, expected_storage=self.storage)
         self.assertEqual(self.store.apply(q), first)
         self.assertEqual(self.store.snapshot(), current)
-        self.assertEqual(self.store.read_current(binding()).disposition, 'restricted')
+        self.assertEqual(self.store.read_current(binding(), expected_storage=self.storage).disposition, 'restricted')
         historical = m.verify_cut(first, expected_context=context(), expected_cut=m.digest(first), selector=selector())
         self.assertEqual(historical.disposition, 'local-binding-match')  # Historical bytes only.
 
@@ -447,7 +558,8 @@ class MappingTests(unittest.TestCase):
         ctx = context()
         db = connection()
         self.addCleanup(db.close)
-        store = m.MappingStorage(db, create=True).allocate(ctx)
+        storage = m.MappingStorage(db, create=True)
+        store = storage.allocate(ctx)
         ctx['client_application']['local_identity'] = 'other'
         view = store.context
         view['service_principal']['local_identity'] = 'other'
@@ -456,7 +568,7 @@ class MappingTests(unittest.TestCase):
         decoded = m.decode('Cut', first)
         decoded['events'][0]['request']['binding']['selector']['subject'] = 'other'
         self.assertEqual(store.snapshot(), first)
-        self.assertEqual(store.read_current(binding()).disposition, 'local-binding-match')
+        self.assertEqual(store.read_current(binding(), expected_storage=storage).disposition, 'local-binding-match')
 
     def test_current_comparison_and_wrong_context_never_guess_a_winner(self):
         raw = self.store.apply(command(self.store))
@@ -486,12 +598,12 @@ class MappingTests(unittest.TestCase):
         current = self.store.apply(command(self.store, 'restrict', key='restriction'))
         self.db.execute('DELETE FROM main.mapping_events WHERE sequence=2')
         with self.assertRaises(m.Rejection):
-            self.store.read_current(binding())
+            self.store.read_current(binding(), expected_storage=self.storage)
         with self.assertRaises(m.Rejection):
             self.storage.open(context())
         self.db.execute('INSERT INTO main.mapping_events VALUES (?, 2, ?, ?)', (m.encode('Context', context()), 'wrong-id', m.c.canonical_json(m.decode('Cut', current)['events'][1])))
         with self.assertRaises(m.Rejection):
-            self.store.read_current(binding())
+            self.store.read_current(binding(), expected_storage=self.storage)
 
     def test_schema_noncanonical_duplicate_and_reported_authentication_rejected(self):
         raw = m.encode('Selector', selector())
@@ -502,7 +614,7 @@ class MappingTests(unittest.TestCase):
             data = selector()
             data[key] = value
             with self.assertRaises(m.Rejection):
-                self.store.read_current(binding(selection=data))
+                self.store.read_current(binding(selection=data), expected_storage=self.storage)
         q = m.decode('Command', command(self.store))
         q['observed_at'] = True
         with self.assertRaises(m.Rejection):
@@ -524,10 +636,11 @@ class MappingTests(unittest.TestCase):
         for pragma in ['PRAGMA read_uncommitted=1', 'PRAGMA main.synchronous=OFF', 'PRAGMA main.journal_mode=OFF']:
             db = connection()
             try:
-                store = m.MappingStorage(db, create=True).allocate(context())
+                storage = m.MappingStorage(db, create=True)
+                store = storage.allocate(context())
                 db.execute(pragma)
                 with self.assertRaises(m.Rejection):
-                    store.read_current(binding())
+                    store.read_current(binding(), expected_storage=storage)
             finally:
                 db.close()
         self.db.execute('BEGIN')
@@ -539,14 +652,16 @@ class MappingTests(unittest.TestCase):
         self.store.apply(command(self.store))
         self.db.execute('CREATE TEMP TABLE mapping_meta (context, sequence, cut_digest)')
         self.db.execute('CREATE TEMP TABLE mapping_events (sequence, request_id, event)')
-        self.assertEqual(self.store.read_current(binding()).disposition, 'local-binding-match')
+        self.assertEqual(self.store.read_current(binding(), expected_storage=self.storage).disposition, 'local-binding-match')
 
     def test_real_disk_restart_competing_record_and_restriction(self):
         with private_database() as path:
             a, b = connection(path), connection(path)
             try:
-                one = m.MappingStorage(a, create=True).allocate(context())
-                two = m.MappingStorage(b).open(context())
+                owner = m.MappingStorage(a, create=True)
+                one = owner.allocate(context())
+                competitor = m.MappingStorage(b)
+                two = competitor.open(context())
                 q1 = command(one)
                 q2 = command(two, key='competitor')
                 first = one.apply(q1)
@@ -558,14 +673,15 @@ class MappingTests(unittest.TestCase):
                 a.execute('ROLLBACK')
                 two.apply(command(two, 'restrict', key='restriction'))
                 with self.assertRaises(m.Rejection):
-                    one.read_current(binding(), candidate_raw=first)
+                    one.read_current(binding(), candidate_raw=first, expected_storage=owner)
             finally:
                 a.close()
                 b.close()
             c = connection(path)
             try:
-                reopened = m.MappingStorage(c).open(context())
-                self.assertEqual(reopened.read_current(binding()).disposition, 'restricted')
+                reopened_storage = m.MappingStorage(c)
+                reopened = reopened_storage.open(context())
+                self.assertEqual(reopened.read_current(binding(), expected_storage=reopened_storage).disposition, 'restricted')
             finally:
                 c.close()
 
@@ -574,16 +690,18 @@ class MappingTests(unittest.TestCase):
             a, b = connection(path), connection(path)
             try:
                 a.execute('PRAGMA main.journal_mode=WAL')
-                one = m.MappingStorage(a, create=True).allocate(context())
-                two = m.MappingStorage(b).open(context())
+                owner = m.MappingStorage(a, create=True)
+                one = owner.allocate(context())
+                competitor = m.MappingStorage(b)
+                two = competitor.open(context())
                 first = one.apply(command(one))
                 with one.transaction():
                     snap = one._snapshot()
                     two.apply(command(two, 'restrict', key='restriction'))
                     self.assertEqual(one._snapshot(), snap)
-                self.assertEqual(one.read_current(binding()).disposition, 'restricted')
+                self.assertEqual(one.read_current(binding(), expected_storage=owner).disposition, 'restricted')
                 with self.assertRaises(m.Rejection):
-                    one.read_current(binding(), candidate_raw=first)
+                    one.read_current(binding(), candidate_raw=first, expected_storage=owner)
             finally:
                 a.close()
                 b.close()
@@ -600,15 +718,17 @@ class MappingTests(unittest.TestCase):
             writer = connection(path)
             reader = None
             try:
-                store = m.MappingStorage(writer, create=True).allocate(context())
+                writer_storage = m.MappingStorage(writer, create=True)
+                store = writer_storage.allocate(context())
                 store.apply(command(store))
                 reader = connection('file:' + path + '?mode=ro', uri=True)
-                read = m.MappingStorage(reader).open(context())
-                self.assertEqual(read.read_current(binding()).disposition, 'local-binding-match')
+                reader_storage = m.MappingStorage(reader)
+                read = reader_storage.open(context())
+                self.assertEqual(read.read_current(binding(), expected_storage=reader_storage).disposition, 'local-binding-match')
                 with self.assertRaises(sqlite3.OperationalError):
                     read.apply(command(read, 'restrict', key='readonly'))
                 store.apply(command(store, 'restrict', key='restriction'))
-                self.assertEqual(read.read_current(binding()).disposition, 'restricted')
+                self.assertEqual(read.read_current(binding(), expected_storage=reader_storage).disposition, 'restricted')
                 writer.execute('PRAGMA main.journal_mode=MEMORY')
                 with self.assertRaises(m.Rejection):
                     store.snapshot()
@@ -637,7 +757,8 @@ class MappingTests(unittest.TestCase):
             with self.subTest(trigger_kind=trigger.split()[0]):
                 db = connection()
                 try:
-                    store = m.MappingStorage(db, create=True).allocate(context())
+                    storage = m.MappingStorage(db, create=True)
+                    store = storage.allocate(context())
                     before = store.snapshot()
                     db.execute('CREATE TRIGGER main.sabotage ' + trigger)
                     with self.assertRaises(m.Rejection):
@@ -663,7 +784,7 @@ class MappingTests(unittest.TestCase):
                         m.encode(kind, value)
                     if kind == 'Selector':
                         with self.assertRaises(m.Rejection):
-                            self.store.read_current(binding(selection=value))
+                            self.store.read_current(binding(selection=value), expected_storage=self.storage)
         value = m.decode('Command', command(self.store))
         value['source_digest'] += '\n'
         self.assertTrue(list(m.validators()['Command'].iter_errors(value)))

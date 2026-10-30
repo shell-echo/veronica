@@ -1,10 +1,11 @@
 # Veronica 项目状态
 
 [CT195 原运行时属性安装与缓存观察](plans/CT195_RUNTIME_PROPERTIES.md)
-`in_progress / runtime-properties-recovery-preflight`：首次编译退出0，cold类加载
-失败，未取得ready且late未启动；组/JDK及旧输入已核收敛。同原包唯一缺失
-owner已锁入6 JAR，准备保留原现场的一次有限恢复，重新双审前不执行。
-真实安装/属性结果、应用首次读取和服务仍未证明。
+`accepted / runtime-properties-observation-subset`：首次缺类失败保留；增锁同原包
+唯一owner后，仅一次新根恢复通过编译及cold/late，原工厂安装、有效属性和
+缓存身份已取得实际结果。两例各两空TCP样本、TERM/143、无KILL，组/JDK及
+保护输入后验通过；实际独立双审各0/0/0。应用首次读取/服务仍未证明，CT189
+仍blocked；后继先核原应用首次读取观察与单次恢复前置。
 
 [离线测试检出独立性修复](plans/PR11_OFFLINE_TEST_REPAIR.md)
 `accepted / offline-test-isolation-subset`：两个必要P2及独立复核补出的父目录软链

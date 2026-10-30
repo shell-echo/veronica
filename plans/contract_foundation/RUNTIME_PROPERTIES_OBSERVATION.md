@@ -48,7 +48,7 @@ agent入口；没有新可执行下载或第三方源码复制到Git。原PGP未
 | 模式 | 安装前 | 传入值 / 安装时System值 | 安装后先验 |
 |---|---|---|---|
 | cold | Bean/handle为空 | Socket / UUID | 新工厂为UUID；首次Bean/handle为同一原UUID实现 |
-| late | 已缓存UUID Bean/handle | UUID / Socket | 新工厂为Socket；已缓存对象和值仍为UUID |
+| late | 已缓存UUID Bean/handle | UUID / Socket | 新工厂为Socket；已缓存Bean/handle仍为同一UUID对象 |
 
 两例都需要安装前后委托不同、安装未改变已有cache、原factory/Recorder/Narayana
 code-source准确、Utility与Bean持有同一实现且值相等。late的Socket只是配置值，
@@ -64,7 +64,7 @@ int严格核对，截断/多行/冲突拒绝。真实两个组内TCP样本须为
 TERM退出、无KILL、组空及原JDK/输入不变才通过。不发送HTTP、不开交易/DB。
 查询非原子，不能据空样本声称全生命周期从未socket或OS隔离。
 
-## 当前验证与剩余缺口
+## 实际观察、验证与剩余缺口
 
 新增10项离线测试通过，独立无Git/ZIP/旧native根的源树同样10项通过；全部
 compiler/JVM/ps/lsof均mock。覆盖cold/late证据、属性/来源/布尔矛盾、锁/hash/
@@ -72,12 +72,30 @@ compiler/JVM/ps/lsof均mock。覆盖cold/late证据、属性/来源/布尔矛盾
 unknown清理不继续late。原14离线及45+3控制器、架构机器证据按未变范围复用。
 首次执行前双审通过后，编译退出0（1.046s），cold因ConfigurationProblem缺失
 退出1（0.096s），没有ready/TCP样本，late未启动；无信号、两个组34238/34257
-已空，新JDK459文件/550条目与原TAR字节/模式一致。未取得实际安装/属性结果，
-不能把缺类安全退出改标组件通过。原三包/旧输入与原工具后验通过。
-原实例、9个原始输出及首次代码/配方保留，当前恢复方案须重新独立审查后
-才执行，见[审查](CT195_REVIEW.md)。
+已空，新JDK459文件/550条目与原TAR字节/模式一致。该次未取得实际安装/属性
+结果，不能把缺类安全退出改标组件通过。原三包/旧输入与原工具后验通过。
+原实例、9个原始输出及首次代码/配方保留。
 
-即使组件结果吻合，也只说明受控顺序下原方法/消费者的行为。Keycloak完整
+显式增锁唯一缺失owner、修正来源索引笔误并重新双审各0/0/0后，仅在新根执行
+一次恢复：控制器退出0（13.441s），编译退出0（5.882s，组69212）。原方法两次
+均实际更换delegate，安装后的factory/Recorder/Narayana来源精确匹配原JAR；
+有效PropertiesFactory getter和传入Properties均体现System覆盖。
+
+| 模式 | 实际工厂 / Bean实现 | Utility与同一Bean实现读值 | TCP采样窗口（启动后秒） | 退出 |
+|---|---|---|---|---|
+| cold | UUID / UUID，安装前缓存空 | -1533356291 / -1533356291 | 0.271798–0.306260；0.397587–0.427820，均空 | TERM/143，0.627s |
+| late | Socket / UUID，原Bean/handle身份保留 | -348921019 / -348921019 | 0.258957–0.287953；0.368774–0.394331，均空 | TERM/143，0.585s |
+
+cold/late组为69413/69433，各样本均核同组唯一leader仍活；无KILL，三个组现已空。
+late表中值是安装后的Utility/Bean两次读取，不把未序列化的安装前数值当作
+独立数值见证；缓存身份及原不可变UUID实现共同支持受控时序结论。
+恢复JDK459文件/550条目按原TAR独立核字节与过滤模式，六JAR保持锁定字节。
+原三包、旧展开树964文件/1072模式、五个旧JDK、旧CT192/193/194原始记录及
+125/17/56/4保护集合、26CSV/两个binding和原工具前后核验通过。
+实际结果独立双审各P1/P2/P3及blocker/major/minor均0/0/0，无必要finding，
+见[审查](CT195_REVIEW.md)。接受仅限受控组件时序，当前代码和原始记录已核匹配。
+
+组件结果只说明受控顺序下原方法/消费者的行为。Keycloak完整
 启动中的首次Bean/Utility读取、实际覆盖集合与旧FD183创建者仍未知；CT189
 保持blocked。真实身份/治理/current、合法A/B和C3整体仍开放；后继先选择原
 应用观察点、资源界限和独立启动前置，不在本片复用旧调用额度。

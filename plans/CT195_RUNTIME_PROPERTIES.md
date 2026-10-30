@@ -2,7 +2,7 @@
 
 ## 状态、Scope 与输入
 
-`in_progress / runtime-properties-recovery-preflight`。输入为[CT194](CT194_STARTUP_PROPERTY_BRIDGE.md)、
+`accepted / runtime-properties-observation-subset`。输入为[CT194](CT194_STARTUP_PROPERTY_BRIDGE.md)、
 [原启动桥接](contract_foundation/STARTUP_PROPERTY_BRIDGE.md)、[CT193组件机制](contract_foundation/NARAYANA_PROCESS_ID.md)、
 [原工具准入](contract_foundation/AUTH_PROBE_TOOLCHAIN_ADMISSION.md)和[离线维护](PR11_OFFLINE_TEST_REPAIR.md)。
 唯一架构仍accepted r31/C1；本片为Repository技术调查，不定义Veronica权限、
@@ -54,7 +54,7 @@ JBoss Logging使用原jdk provider选项限定本片日志实现。
    Utility取得同一个UUID实现和值。
 2. late：先从原默认工厂生成UUID Bean/handle并留身份；再把系统属性改为Socket
    字符串、传入相反UUID值并调用原方法。实际新工厂属性为Socket，但原缓存
-   Bean/handle仍为UUID且保持同一对象和值，不实例化Socket。
+   Bean/handle仍为同一UUID对象；Utility与Bean实现读值相等，不实例化Socket。
 
 两例均直接检查安装前后委托对象不同、安装后原QuarkusPropertiesFactory类和
 原JAR来源、实际PropertiesFactory.getDefaultProperties值；只调用返回不算成功。
@@ -93,12 +93,19 @@ binding及原工具前后核验分开记录。未变原14离线/45+3控制器与
 Rollback使用新显式提交，不改共享历史/用户工作。首次编译已退出0，cold在类
 加载阶段因缺少io.quarkus.dev.config.ConfigurationProblem退出1，未取得ready/
 TCP样本，late未启动。无TERM/KILL，组已空，新JDK459文件/550项与原包一致；
-原调用和失败根保留。五JAR静态候选未形成可运行闭包，真实属性结果仍未知。
-原调用停止，缺失owner已静态锁定。当前修订为一次有界恢复：保留首次9份原始
+原调用和失败根保留。五JAR静态候选未形成可运行闭包，该次没有真实属性结果。
+原调用停止后静态锁定缺失owner，显式修订为一次有界恢复：保留首次9份原始
 文件及完整展开树，另建调用记录和新根，按新锁/代码/配方重新独立双审后执行。
 累计最多2次编译、2次cold与1次late，不用重复实例填补证据，不自动继续扩容。
 恢复若失败，保留阻塞结论并停止本片原生观察。
 
-即使组件真实安装与受控缓存预期通过，也不能证明Keycloak原启动中的首次读
-发生在何处、完整覆盖集合或旧FD来源。CT189/真实身份/治理/current、合法A/B
-与C3整体仍开放。后继按本片实际结果再选应用观察点和独立启动前置。
+恢复实际编译退出0（5.882s），cold/late均核原委托更换、原类来源和有效getter。
+cold系统/工厂/首次Bean均UUID；late新工厂为Socket，而原Bean/handle身份仍为
+UUID，Utility与Bean实现值相等。两例各两空TCP样本、TERM/143、无KILL，三个
+自有组均核空，新JDK459文件/550条目与原TAR字节/模式一致；六JAR、原三包、
+旧现场/五个旧JDK和保护输入后验通过。实际结果独立双审各P1/P2/P3及
+blocker/major/minor均0/0/0，无必要finding；仅接受该受控组件子范围。
+
+该组件结果不能证明Keycloak原启动中的首次读取位置、完整覆盖集合或旧FD来源。
+CT189/真实身份/治理/current、合法A/B与C3整体仍开放。后继先选原应用首次
+读取的观察方式、资源界限和独立启动前置，不在本片再次启动。

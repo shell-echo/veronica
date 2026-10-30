@@ -1,5 +1,11 @@
 # 实施切片计划索引
 
+[CT195 原运行时属性安装与缓存观察](CT195_RUNTIME_PROPERTIES.md)
+`accepted / runtime-properties-observation-subset`：首次缺类失败保留；6 JAR一次
+新根恢复已核原安装/属性/cold首次读与late缓存身份，两例TERM/143、组空及
+完整性后验及实际独立双审各0/0/0通过。未启动Keycloak或解除CT189阻塞；后继
+另建计划，核原应用首次读取的观察与独立启动前置。
+
 [PR11 离线测试检出独立性修复](PR11_OFFLINE_TEST_REPAIR.md)
 `accepted / offline-test-isolation-subset`：消除原缓存/旧目录依赖，拒绝临时父/
 祖先软链；当前与干净源树均14通过/3受控观察跳过，独立双审0/0/0，无native重跑。

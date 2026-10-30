@@ -185,3 +185,34 @@ guards use first-party bytes and directories. They require neither the ignored
 distribution cache nor a previous native run. Only explicitly opted-in shell
 observations load the original ZIP. Fresh-source validation is recorded in the
 [offline repair](../../plans/PR11_OFFLINE_TEST_REPAIR.md).
+
+## Original runtime property installation
+
+[CT195](../../plans/CT195_RUNTIME_PROPERTIES.md) adds a separate original-Recorder
+[component observation](../../plans/contract_foundation/RUNTIME_PROPERTIES_OBSERVATION.md).
+The six original JARs are pinned in runtime_properties.lock.json; the Jakarta API
+is a conservative verifier provision, without claiming a proven minimum closure.
+RuntimePropertiesFixture calls the actual setDefaultProperties method and reads
+the original delegate/bean/Utility caches. Cold and late cases have independent
+JVMs; neither starts Keycloak or creates transactions. UUID remains a probe,
+with its existing collision limitation.
+
+The first five-JAR attempt compiled but failed class loading before ready, with
+ConfigurationProblem absent; late was not started. Its private root is retained.
+The revised six-JAR lock explicitly adds the unique original development-mode-spi
+owner. Only one newly reviewed recovery invocation in a new root is permitted;
+missing types never trigger automatic classpath expansion or native retries.
+That recovery passed compilation and both cases: cold used UUID on the first
+bean read; late replaced the factory with Socket configuration while retaining
+the original UUID bean/handle objects. Each case had two empty TCP samples,
+TERM/143 without KILL, empty owned groups and unchanged original inputs/JDK.
+Both independent actual-result reviews found no findings. The failed first
+attempt remains a failure; these results do not establish an application's
+initialization order. This slice permits no further native invocations.
+
+Run runtime_properties_probe.py only after exact independent execution preflight,
+with the original three-artifact cache and a new CT195 private root. Compilation
+is processor-free; each case runs once, and cold failure stops the sequence.
+The dedicated offline tests need no original cache or prior native directory.
+Controlled component results cannot establish the real application's first read,
+successful provider lifecycle or source authentication/governance.

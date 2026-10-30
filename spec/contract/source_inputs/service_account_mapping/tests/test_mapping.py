@@ -34,7 +34,7 @@ def connection(path=':memory:', **options):
 
 @contextmanager
 def private_database():
-    checks = m.launcher.REPO / 'plans/contract_foundation/.checks/ct200-20261030'
+    checks = m.launcher.REPO / 'plans/contract_foundation/.checks/ct201-20261030'
     m.need(not any(p.is_symlink() for p in (checks, *checks.parents)), 'unsafe-test-root')
     checks.mkdir(mode=0o700, parents=True, exist_ok=True)
     with tempfile.TemporaryDirectory(prefix='sqlite-', dir=checks) as directory:
@@ -53,6 +53,90 @@ class MappingTests(unittest.TestCase):
         self.db = connection()
         self.addCleanup(self.db.close)
         self.store = m.MappingStore(self.db, context(), create=True)
+
+    def test_same_instance_cannot_replace_restriction_with_another_context_equal_database(self):
+        self.store.apply(command(self.store))
+        self.store.apply(command(self.store, 'restrict', key='restriction'))
+        db = connection()
+        self.addCleanup(db.close)
+        other = m.MappingStore(db, context(), create=True)
+        other.apply(command(other))
+        self.assertEqual(other.read_current(binding()).disposition, 'local-binding-match')
+        self.assertEqual(self.store.read_current(binding()).disposition, 'restricted')
+        try:
+            self.store.connection = db
+        except AttributeError:
+            pass
+        else:
+            observed = self.store.read_current(binding()).disposition
+            self.fail('public rebinding changed restricted source to ' + observed)
+        self.assertIs(self.store.connection, self.db)
+        self.assertEqual(self.store.read_current(binding()).disposition, 'restricted')
+
+    def test_public_connection_cannot_be_deleted_or_redirect_writes(self):
+        db = connection()
+        self.addCleanup(db.close)
+        other = m.MappingStore(db, context(), create=True)
+        before = other.snapshot()
+        with self.assertRaises(AttributeError):
+            self.store.connection = db
+        with self.assertRaises(AttributeError):
+            del self.store.connection
+        self.store.apply(command(self.store))
+        self.assertEqual(self.store.read_current(binding()).disposition, 'local-binding-match')
+        self.assertEqual(other.snapshot(), before)
+        self.assertIs(self.store.connection, self.db)
+
+    def test_connection_presentation_getter_does_not_select_internal_storage(self):
+        self.store.apply(command(self.store))
+        db = connection()
+        self.addCleanup(db.close)
+        other = m.MappingStore(db, context(), create=True)
+        before = other.snapshot()
+        request = command(self.store, 'restrict', key='restriction')
+        with patch.object(m.MappingStore, 'connection', property(lambda instance: db)):
+            self.assertIs(self.store.connection, db)
+            self.store.apply(request)
+            self.assertEqual(self.store.read_current(binding()).disposition, 'restricted')
+        self.assertIs(self.store.connection, self.db)
+        self.assertEqual(other.snapshot(), before)
+        self.assertEqual(self.store.read_current(binding()).disposition, 'restricted')
+
+    def test_readonly_store_cannot_upgrade_by_replacing_owner_connection(self):
+        with private_database() as path:
+            writer_db = connection(path)
+            self.addCleanup(writer_db.close)
+            writer = m.MappingStore(writer_db, context(), create=True)
+            writer.apply(command(writer))
+            reader_db = connection('file:' + path + '?mode=ro', uri=True)
+            self.addCleanup(reader_db.close)
+            reader = m.MappingStore(reader_db, context())
+            request = command(reader, 'restrict', key='restriction')
+            with self.assertRaises(AttributeError):
+                reader.connection = writer_db
+            with self.assertRaises(sqlite3.OperationalError):
+                reader.apply(request)
+            self.assertFalse(reader_db.in_transaction)
+            self.assertEqual(writer.read_current(binding()).disposition, 'local-binding-match')
+            writer.apply(request)
+            self.assertEqual(reader.read_current(binding()).disposition, 'restricted')
+            self.assertIs(reader.connection, reader_db)
+
+    def test_closed_owner_connection_fails_without_fallback(self):
+        request = command(self.store)
+        db = connection()
+        self.addCleanup(db.close)
+        other = m.MappingStore(db, context(), create=True)
+        before = other.snapshot()
+        self.db.close()
+        with self.assertRaises(AttributeError):
+            self.store.connection = db
+        for operation in (self.store.snapshot, lambda: self.store.read_current(binding()),
+                          lambda: self.store.apply(request)):
+            with self.subTest(operation=operation), self.assertRaises(sqlite3.ProgrammingError):
+                operation()
+        self.assertEqual(other.snapshot(), before)
+        self.assertIs(self.store.connection, self.db)
 
     def test_selector_only_read_cannot_omit_the_consumers_canonical_context(self):
         self.store.apply(command(self.store))

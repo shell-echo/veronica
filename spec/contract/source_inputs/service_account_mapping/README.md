@@ -62,6 +62,20 @@ validate that assignment or detect a caller opening a fresh unrelated database;
 it is not a source-authentication boundary. It accepts neither credential messages
 nor database paths. Connection lifetime belongs to its owner.
 
+[CT201](../../../../plans/CT201_FIXED_MAPPING_CONNECTION.md) pins the instance to
+that constructor-selected connection. The public `connection` property is readable
+without a setter/deleter; transaction, snapshot and apply use the private selected
+connection directly. A public attribute assignment cannot replace a restricted
+source with a same-context journal, upgrade a read-only source or supply a fallback
+after closure. Separate connections to the same genuine database remain valid.
+
+This is instance encapsulation, not persistent storage allocation or a security
+boundary against arbitrary same-process Python/SQL. A new same-context instance,
+private-field/method changes, whole-database SQL/deserialize/backup replacement,
+underlying file substitution, restore and restart/reconnection assignment remain
+outside this proof. The exposed raw connection still permits owner SQL operations;
+its Python identity is not a platform source identity, authority or physical fence.
+
 The first `record` requires the empty cut and claims the sole mapping in this
 journal. The optional `restrict` binds that same complete mapping and the exact
 previous cut. The immutable event, request/idempotency uniqueness, context/lineage
@@ -143,6 +157,13 @@ transactional write-readback. [CT200](../../../../plans/CT200_BOUND_MAPPING_READ
 adds explicit complete read expectations and cross-context/alias coverage. Its
 28-test suite passes both in the current tree and a 28-file source export without
 Git/caches; the original writer/concurrency/rollback assertions remain covered.
-Both independent reviews found no necessary findings in this increment. Schema,
+Both CT200 independent reviews found no necessary findings in that increment. Schema,
 source bindings and original helper/tool inputs are unchanged. This remains synthetic-domain validation with real
 SQLite transactions, not real source authentication or governance admission.
+
+CT201 adds five stateful connection-binding tests while retaining all 28 preceding
+assertions. Both current and independent 28-file source-export runs pass all 33 tests;
+both independent reviews report no necessary findings. Protected inputs, schema,
+source bindings and tested code bytes are unchanged. The same-context restricted/unrestricted
+rebind first reproduced a failing local observation before the fix. Persistent
+allocation and real source authentication remain missing.

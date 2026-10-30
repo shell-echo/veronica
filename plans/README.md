@@ -1,5 +1,10 @@
 # 实施切片计划索引
 
+[CT201 单映射实例的固定存储连接](CT201_FIXED_MAPPING_CONNECTION.md)
+`accepted / fixed-mapping-connection-subset`：固定构造时的owner已选连接，拒绝
+同实例公开重绑定；当前/28文件独立源树各33项及双审0/0/0通过。持久allocation/
+新实例或文件替换识别、真实来源及C3仍开放。
+
 [CT200 单映射当前读取的完整预期绑定](CT200_BOUND_MAPPING_READ.md)
 `accepted / bound-mapping-read-subset`：私有读取改为显式完整Binding，跨canonical
 上下文/串源/旧入口及alias检查通过；当前/独立28文件源树各28项、双审0/0/0。

@@ -13,6 +13,9 @@ from unittest.mock import patch
 SPEC = importlib.util.spec_from_file_location("narayana_helpers", Path(__file__).with_name("narayana_probe.py"))
 n = importlib.util.module_from_spec(SPEC)
 SPEC.loader.exec_module(n)
+SUPPORT = importlib.util.spec_from_file_location("offline_test_support", Path(__file__).with_name("offline_test_support.py"))
+support = importlib.util.module_from_spec(SUPPORT)
+SUPPORT.loader.exec_module(support)
 ROOT = n.ROOT
 RUNS = ROOT / "plans/contract_foundation/.checks/ct194-20261030"
 WORK = RUNS / "wrapper-observations"
@@ -106,8 +109,7 @@ class StartupTests(unittest.TestCase):
                 checked_script(changed, lock)
 
     def test_02_old_existing_and_symlink_roots_are_rejected(self):
-        parent = ROOT / "plans/contract_foundation/.checks/pr11-offline-tests"
-        parent.mkdir(mode=0o700, parents=True, exist_ok=True)
+        parent = support.private_parent(ROOT)
         with tempfile.TemporaryDirectory(prefix="startup-", dir=parent) as temporary:
             runs = Path(temporary)
             with patch.dict(globals(), RUNS=runs):
@@ -120,6 +122,22 @@ class StartupTests(unittest.TestCase):
                 link.symlink_to(ROOT / "tools", target_is_directory=True)
                 with self.assertRaises(n.p.ProbeFailure):
                     new_work_root(link)
+
+    def test_03_offline_parent_and_ancestor_symlinks_are_rejected(self):
+        parent = support.private_parent(ROOT)
+        with tempfile.TemporaryDirectory(prefix="symlinks-", dir=parent) as temporary:
+            fixture = Path(temporary)
+            outside = fixture / "outside"
+            outside.mkdir()
+            for index, relative in enumerate(("plans", "plans/contract_foundation/.checks/pr11-offline-tests")):
+                root = fixture / ("repository-" + str(index))
+                root.mkdir()
+                link = root / relative
+                link.parent.mkdir(parents=True, exist_ok=True)
+                link.symlink_to(outside, target_is_directory=True)
+                with self.assertRaises(ValueError):
+                    support.private_parent(root)
+                self.assertEqual(list(outside.iterdir()), [])
 
     @unittest.skipUnless(os.environ.get("VERONICA_CT194_WRAPPER_RUN") == "1", "requires reviewed CT194 wrapper invocation")
     def test_10_environment_property_reaches_vm_argv(self):

@@ -8,7 +8,7 @@ Narayana模拟测试未创建scratch父目录，startup类初始化无条件读�
 普通干净检出因此无法运行离线守卫。先复现，再消除这两个隐式前提。
 
 唯一架构仍accepted r31/C1，本片仅Repository测试维护，不改变领域或成熟度。
-实际shell与组件证据继续受原切片范围约束；合并授权只在当前所有者任务有效。
+实际shell与组件证据继续受原切片范围约束。
 
 ## 方案、Non-goals与所有权
 
@@ -22,19 +22,22 @@ startup离线守卫使用第一方合成字节和自有目录，原ZIP仅在显�
 主会话唯一writer；两位独立reviewer从干净检出场景推导预期，再核精确提交、
 断言与原始测试输出。不递归委派。
 
-7条writer路径：STATUS.md、plans/README.md、本计划、plans/contract_foundation/
+8条writer路径：STATUS.md、plans/README.md、本计划、plans/contract_foundation/
 PR11_OFFLINE_TEST_REVIEW.md、tools/auth_probe/README.md、test_narayana_probe.py、
-test_startup_properties.py。scratch仅plans/contract_foundation/.checks/pr-merge-20261030/，
+test_startup_properties.py、offline_test_support.py。scratch仅plans/contract_foundation/.checks/pr-merge-20261030/，
 离线测试仅创建本仓库下自有pr11-offline-tests临时根。旧现场只读。
 
 ## 验证与停止、Rollback
 
 在仅复制第一方所需源文件、无Git/忽略缓存/旧scratch的目录先复现；修复后用
-同样新根执行普通discovery，预期11+2离线测试通过，3个原shell case显式跳过，
+同样新根执行普通discovery，预期11+3离线测试通过，3个原shell case显式跳过，
 原ZIP与原CT193/CT194运行根仍不存在。当前源码相同范围补测，原始输出、退出、
 路径/编码/链接及git diff --check核对；运行probe与shell实现字节不变，复用
 未受影响旧实际证据，不重新运行native或业务全量。
 
 必要finding或独立审查未闭，不合并对应PR；代码/来源范围扩大、清理unknown、
 源树漂移即停止受影响操作，先更新计划。Rollback用新的显式提交，不改共享
-历史或用户工作。暂无实现偏差；剩余真实属性/反射/首次读取与CT189阻塞保持。
+历史或用户工作。首次修订的临时父目录接受预置软链接，独立审查已指出；改为
+共享守卫在创建/使用前拒绝父及祖先软链接、核实际路径位于仓库根内，并补
+两个软链接变体拒绝且不向模拟根外写入。有限检查不承诺多用户原子隔离。
+剩余真实属性/反射/首次读取与CT189阻塞保持。

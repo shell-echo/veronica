@@ -12,12 +12,14 @@ from unittest.mock import Mock, patch
 SPEC = importlib.util.spec_from_file_location("narayana_probe", Path(__file__).with_name("narayana_probe.py"))
 n = importlib.util.module_from_spec(SPEC)
 SPEC.loader.exec_module(n)
+SUPPORT = importlib.util.spec_from_file_location("offline_test_support", Path(__file__).with_name("offline_test_support.py"))
+support = importlib.util.module_from_spec(SUPPORT)
+SUPPORT.loader.exec_module(support)
 
 
 class ProbeTests(unittest.TestCase):
     def setUp(self):
-        parent = n.ROOT / "plans/contract_foundation/.checks/pr11-offline-tests"
-        parent.mkdir(mode=0o700, parents=True, exist_ok=True)
+        parent = support.private_parent(n.ROOT)
         self.root = Path(tempfile.mkdtemp(prefix="narayana-", dir=parent))
         runs = patch.object(n, "RUNS", self.root)
         runs.start()

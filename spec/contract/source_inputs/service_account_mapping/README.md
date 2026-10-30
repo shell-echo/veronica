@@ -43,7 +43,7 @@ tuple and must not turn a synthetic context into an authenticated actor.
 External `{issuer, subject, client_id, audience}` is an adapter-private **exact
 selector**. These values never become a platform identity, namespace owner, permission
 or dynamic source URL. This finite text profile requires NFC, 1–256 characters, no
-control characters or wildcard; it performs no trimming, case folding or URL
+Unicode Cc control characters or wildcard; it performs no trimming, case folding or URL
 normalization. Equal external subjects in different ClientApplications do not merge.
 The `observed_at` integer is an observation, not trusted currentness or ordering;
 `source_digest` links a separately supplied record but does not authenticate it.
@@ -66,7 +66,9 @@ The first `record` requires the empty cut and claims the sole mapping in this
 journal. The optional `restrict` binds that same complete mapping and the exact
 previous cut. The immutable event, request/idempotency uniqueness, context/lineage
 link, local head anchor and unsent publication intent commit together. SQL/anchor
-failure rolls back all members. This is a **local** uniqueness/current claim, not a
+failure rolls back all members. The complete new cut is read back inside the write
+transaction before success, so an ignored or rewritten INSERT also rolls back.
+This is a **local** uniqueness/current claim, not a
 global namespace claim or canonical identity issuance. The pending intent is not
 a complete TransactionalOutboxEntry; publication, audit, delivery and settlement
 are not implemented or closed by it.
@@ -76,7 +78,11 @@ transaction. Missing suffixes, changed event/request/intent bindings or mismatch
 context fail. Reopening checks the persisted anchor. This detects inconsistency
 inside owned storage, not an attacker rewriting the entire database and its anchor.
 Read-uncommitted, insufficient synchronization, unsafe disk journaling and nested
-transactions reject; SQL explicitly uses `main` so temp tables cannot impersonate it.
+transactions reject, including unsafe synchronization supplied before construction;
+the adapter does not silently change that setting. SQL explicitly uses `main` so
+temp tables cannot impersonate it. Durable storage obligations apply to the
+disk-backed owner configuration. In-memory `MEMORY` journaling is only an ephemeral
+mechanism-fixture profile and supplies no persistence/reopen or power-loss claim.
 
 `read_current(selector, candidate_raw=None)` returns only frozen
 `LocalMatch(disposition, cut_digest)`. Its private states are `unrecorded`,

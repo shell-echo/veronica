@@ -327,6 +327,62 @@ class MappingTests(unittest.TestCase):
                     reader.close()
                 writer.close()
 
+    def test_preconfigured_unsafe_synchronization_is_rejected_without_mutation(self):
+        for mode in [0, 1]:
+            with self.subTest(mode=mode):
+                db = connection()
+                try:
+                    db.execute('PRAGMA main.synchronous=' + str(mode))
+                    with self.assertRaises(m.Rejection):
+                        m.MappingStore(db, context(), create=True)
+                    self.assertEqual(db.execute('PRAGMA main.synchronous').fetchone(), (mode,))
+                    self.assertEqual(db.execute('SELECT name FROM main.sqlite_master').fetchall(), [])
+                finally:
+                    db.close()
+
+    def test_ignored_or_rewritten_event_cannot_return_a_success_cut(self):
+        triggers = ["BEFORE INSERT ON mapping_events BEGIN SELECT RAISE(IGNORE); END",
+                    "AFTER INSERT ON mapping_events BEGIN UPDATE mapping_events SET event=x'7b7d' WHERE sequence=NEW.sequence; END"]
+        for trigger in triggers:
+            with self.subTest(trigger_kind=trigger.split()[0]):
+                db = connection()
+                try:
+                    store = m.MappingStore(db, context(), create=True)
+                    before = store.snapshot()
+                    db.execute('CREATE TRIGGER main.sabotage ' + trigger)
+                    with self.assertRaises(m.Rejection):
+                        store.apply(command(store))
+                    self.assertFalse(db.in_transaction)
+                    self.assertEqual(store.snapshot(), before)
+                    self.assertEqual(db.execute('SELECT COUNT(*) FROM main.mapping_events').fetchone(), (0,))
+                finally:
+                    db.close()
+
+    def test_control_characters_and_digest_suffix_are_rejected_at_all_boundaries(self):
+        for suffix in ['\n', '\u0085', '\u009f']:
+            for kind in ['Selector', 'Context', 'Command']:
+                with self.subTest(kind=kind, suffix=ascii(suffix)):
+                    value = selector() if kind == 'Selector' else context() if kind == 'Context' else m.decode('Command', command(self.store))
+                    if kind == 'Selector':
+                        value['subject'] += suffix
+                    elif kind == 'Context':
+                        value['service_principal']['local_identity'] += suffix
+                    else:
+                        value['idempotency'] += suffix
+                    with self.assertRaises(m.Rejection):
+                        m.encode(kind, value)
+                    if kind == 'Selector':
+                        with self.assertRaises(m.Rejection):
+                            self.store.read_current(value)
+        value = m.decode('Command', command(self.store))
+        value['source_digest'] += '\n'
+        self.assertTrue(list(m.validators()['Command'].iter_errors(value)))
+        with self.assertRaises(m.Rejection):
+            m.encode('Command', value)
+        value = selector()
+        value['subject'] = 'é'
+        self.assertEqual(m.decode('Selector', m.encode('Selector', value)), value)
+
 
 if __name__ == '__main__':
     unittest.main()

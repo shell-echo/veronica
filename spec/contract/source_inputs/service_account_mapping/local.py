@@ -40,6 +40,7 @@ def validators():
 def canonical_domain(value):
     if type(value) is str:
         need(value == unicodedata.normalize('NFC', value), 'noncanonical-unicode')
+        need(not any(unicodedata.category(char) == 'Cc' for char in value), 'control-character')
     elif type(value) is dict:
         for k, v in value.items():
             canonical_domain(k)
@@ -121,7 +122,6 @@ class MappingStore:
              and not connection.in_transaction, 'connection')
         self._context_raw = encode('Context', context)
         self.connection = connection
-        connection.execute('PRAGMA main.synchronous=FULL')
         if create:
             with self.transaction(write=True):
                 need(not connection.execute('SELECT name FROM main.sqlite_master').fetchall(), 'foreign-database')
@@ -199,6 +199,7 @@ class MappingStore:
             changed = self.connection.execute('UPDATE main.mapping_meta SET sequence=?, cut_digest=? WHERE cut_digest=?',
                                               (event['sequence'], digest(result), digest(raw)))
             need(changed.rowcount == 1, 'current-comparison')
+            need(self._snapshot() == result, 'committed-members')
             return result
 
     def read_current(self, selector, *, candidate_raw=None):

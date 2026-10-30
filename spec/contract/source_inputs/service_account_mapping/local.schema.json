@@ -15,7 +15,7 @@
           "type": "string",
           "minLength": 1,
           "maxLength": 256,
-          "pattern": "^[^\\x00-\\x1f\\x7f*]+$"
+          "pattern": "^[^\\x00-\\x1f\\x7f-\\x9f*]+(?![\\s\\S])"
         }
       },
       "required": [
@@ -38,7 +38,7 @@
           "type": "string",
           "minLength": 1,
           "maxLength": 256,
-          "pattern": "^[^\\x00-\\x1f\\x7f*]+$"
+          "pattern": "^[^\\x00-\\x1f\\x7f-\\x9f*]+(?![\\s\\S])"
         }
       },
       "required": [
@@ -61,7 +61,7 @@
           "type": "string",
           "minLength": 1,
           "maxLength": 256,
-          "pattern": "^[^\\x00-\\x1f\\x7f*]+$"
+          "pattern": "^[^\\x00-\\x1f\\x7f-\\x9f*]+(?![\\s\\S])"
         }
       },
       "required": [
@@ -98,25 +98,25 @@
           "type": "string",
           "minLength": 1,
           "maxLength": 256,
-          "pattern": "^[^\\x00-\\x1f\\x7f*]+$"
+          "pattern": "^[^\\x00-\\x1f\\x7f-\\x9f*]+(?![\\s\\S])"
         },
         "subject": {
           "type": "string",
           "minLength": 1,
           "maxLength": 256,
-          "pattern": "^[^\\x00-\\x1f\\x7f*]+$"
+          "pattern": "^[^\\x00-\\x1f\\x7f-\\x9f*]+(?![\\s\\S])"
         },
         "client_id": {
           "type": "string",
           "minLength": 1,
           "maxLength": 256,
-          "pattern": "^[^\\x00-\\x1f\\x7f*]+$"
+          "pattern": "^[^\\x00-\\x1f\\x7f-\\x9f*]+(?![\\s\\S])"
         },
         "audience": {
           "type": "string",
           "minLength": 1,
           "maxLength": 256,
-          "pattern": "^[^\\x00-\\x1f\\x7f*]+$"
+          "pattern": "^[^\\x00-\\x1f\\x7f-\\x9f*]+(?![\\s\\S])"
         }
       },
       "required": [
@@ -159,18 +159,18 @@
           "type": "string",
           "minLength": 1,
           "maxLength": 256,
-          "pattern": "^[^\\x00-\\x1f\\x7f*]+$"
+          "pattern": "^[^\\x00-\\x1f\\x7f-\\x9f*]+(?![\\s\\S])"
         },
         "expected_cut": {
           "type": "string",
-          "pattern": "^sha256:[0-9a-f]{64}$"
+          "pattern": "^sha256:[0-9a-f]{64}(?![\\s\\S])"
         },
         "binding": {
           "$ref": "#/$defs/Binding"
         },
         "source_digest": {
           "type": "string",
-          "pattern": "^sha256:[0-9a-f]{64}$"
+          "pattern": "^sha256:[0-9a-f]{64}(?![\\s\\S])"
         },
         "observed_at": {
           "type": "integer",
@@ -202,14 +202,14 @@
         },
         "request_digest": {
           "type": "string",
-          "pattern": "^sha256:[0-9a-f]{64}$"
+          "pattern": "^sha256:[0-9a-f]{64}(?![\\s\\S])"
         },
         "intent": {
           "type": "object",
           "properties": {
             "event_digest": {
               "type": "string",
-              "pattern": "^sha256:[0-9a-f]{64}$"
+              "pattern": "^sha256:[0-9a-f]{64}(?![\\s\\S])"
             },
             "state": {
               "const": "unsent"

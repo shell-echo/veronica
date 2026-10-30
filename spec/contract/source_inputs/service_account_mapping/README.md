@@ -119,3 +119,11 @@ policy and governance-write admission remain missing. Existing r26 Lineage fixtu
 r29 Environment, r30 Grant and r31 BP03 sources retain their locks and results.
 No Gate, formal Contract, Application admission, A/B lawful read or C3 completion
 is issued by this candidate or its tests.
+
+The finite component now passes 23 tests both in the current tree and a 28-file
+source export without Git, caches or previous scratch, using separately admitted
+original tools. New boundary cases first reproduced 14 failing subcases before
+the repair; they now pass with strict original-string controls, pre-construction
+unsafe-mode rejection and transactional write-readback. Both independent reviews
+found no remaining necessary findings. This is synthetic-domain validation with
+real SQLite transactions, not real source authentication or governance admission.

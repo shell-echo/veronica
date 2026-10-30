@@ -6,7 +6,7 @@
 
 [CT198](SERVICE_ACCOUNT_AUTHENTICATION.md)已证明独立临时realm/client的原生认证/
 受保护introspection机制，实例和临时导入已停止/删除；这不提供真实原主体/治理。
-[CT199](SERVICE_ACCOUNT_MAPPING.md)另做单映射owner内部当前cut，不把provider
+[CT199](SERVICE_ACCOUNT_MAPPING.md)已验证单映射owner内部当前cut，不把provider
 active转成Lineage身份或治理权限。下表真实输入缺口仍有效；局部组件不是恢复准入。
 
 [CT189](../CT189_PROVIDER_LIFECYCLE.md)独立验证短时 loopback/内存 provider 生命周期，

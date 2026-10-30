@@ -2,7 +2,7 @@
 
 ## 状态、缺口与有限目标
 
-`in_progress / service-account-local-mapping-subset`。CT198已证明一次临时provider
+`accepted / service-account-local-mapping-subset`。CT198已证明一次临时provider
 认证/受保护查询机制，但不供真实canonical主体、独立mapping/current或治理授权。
 旧Lineage候选锁r26且authenticated_actors仅fixture；r31 BP03 read_current只读
 自身OAD局部处置；Grant/r30与Environment/r29仍认证/current未证。核查未见可用
@@ -84,3 +84,21 @@ Rollback用显式新提交/独立后继，不改共享历史。初次交付后�
 磁盘配置讨论，组件测试不构成断电资格。首次双审的三P2按同轮反例集中修复：
 全字符串Unicode Cc/严格结尾、构造前unsafe同步拒绝且不归一化、写事务内回读
 完整新cut后才成功；原失败复现记录保留。新candidate须重新定向测试和双审。
+
+## 实际验证与接受范围
+
+正常本地record/精确四selector/单向限制、旧cut与历史幂等不恢复、跨context/
+损坏/unsafe模式拒绝均通过。实际磁盘重开、两连接竞争与写锁、WAL旧快照/
+后继读取、只读连接、事件或head失败回滚、临时表不能冒充main与alias隔离通过。
+
+初次20项未覆盖三类反例；新增3测试先在修复前实际产生14个子例失败。修复后
+当前23项与独立28文件源树23项均通过，源树无Git/旧缓存/旧scratch，工具由
+独立已准入tool-root前后验证。完整r31及helper/锁、旧CT198十四份raw保持。
+磁盘配置只证所测事务/重开，不是断电资格；内存profile仅短时fixture。
+
+双审对精确代码/断言/实际结果复核各P1/P2/P3及blocker/major/minor均0/0/0，
+集中返修一轮；后续仅结果文档，不重跑未影响的原候选或Keycloak/JVM。
+只接受合成原映射下的owner内部存储/current组件。完整原主体发行/namespace与
+parent合法性、稳定存储分配、真实source认证/current/期限/非撤销、publication/
+审计消费、治理授权及C3整体仍缺。下一片应围绕这些原输入选择单一consumer，
+不能把local-binding-match或provider active补成authenticated/authorized。

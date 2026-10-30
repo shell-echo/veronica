@@ -1,8 +1,11 @@
 # Veronica 项目状态
 
 [CT199 单个service-account映射内部当前来源](plans/CT199_SERVICE_ACCOUNT_MAPPING.md)
-`in_progress / service-account-local-mapping-subset`：选定r31 owner内部记录/局部限制/
-SQLite当前cut检查；不创建canonical身份或取得真实reader认证/治理权限，C3仍开放。
+`accepted / service-account-local-mapping-subset`：新r31 owner内部单映射record/
+restrict及SQLite当前cut检查完成，23项当前与28文件无Git/缓存导出均通过。
+构造前unsafe同步拒绝、触发器忽略/改写回滚、控制字符/严格Digest结尾三P2一轮
+关闭，独立双审各0/0/0。只证合成来源下的本地原子/current机制；真实Lineage
+身份/关系发行、存储分配、来源认证/current与治理供给及C3整体仍开放。
 
 [CT198 单一service-account受控恢复](plans/CT198_SERVICE_ACCOUNT_RECOVERY.md)
 `accepted / service-account-recovery-subset`：同版原源码分别核定token与introspection

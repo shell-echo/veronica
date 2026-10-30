@@ -43,8 +43,19 @@ Digest，既不返回actor也不产生authenticated/authorized。历史cut不能
 
 ## 当前验证与剩余计划
 
-实现和离线验证进行中，当前状态以STATUS/独立计划为准。最终报告须区分合成
-身份输入、真实SQLite事务行为、无Git源树验证以及未执行的真实认证/治理路径。
+实现及所选子范围验收完成。当前与28文件无Git/缓存源树各23项通过；精确r31
+包/原工具在运行前后核验，原helper/锁及CT198十四份raw保持。
+
+真实SQLite测试覆盖record/限制/current与旧cut拒绝、四外部维度/固定context、
+历史重放不恢复、磁盘重开、两连接竞争与写锁、WAL旧snapshot、只读读源、
+临时表shadow/损坏后缀/幂等/别名。初次测试漏掉三类边界：新增反例在修前共
+14子例失败，一轮修复后全通过；构造前拒绝OFF/NORMAL且不改配置、写事务内
+回读完整新cut确保IGNORE/AFTER改写触发器回滚、原字符串Unicode Cc及全文
+Digest/文本结尾严格拒绝。schema以可移植严格结尾而不依赖Python专属扩展。
+两路独立审查各0/0/0。内存fixture不具持久性；磁盘配置不作断电/生产资格。
+
+这些测试使用合成原身份/关系/selector，不调用provider、不运行真实Lineage
+认证/治理writer；不能报告成实际治理写拒绝或原来源合法性通过。
 后继应先补原Lineage身份/关系和存储分配、合法映射发行、独立source认证及
 current/expiry/nonrevocation供给，再选独立consumer绑定，不用provider active补齐。
 旧锁/七项未证义务、C2/U2/C3整体、正式Contract/Application/所有Gate仍开放。

@@ -301,5 +301,6 @@ requirements, producer/actor/authorization/currentness boundaries, all 18
 architecture scenarios, exact proposed identities/protocols/paths and the
 unissued preview/export consistency. No concentrated repair round was needed.
 This permits the separate owner issuance decision under ADR-BP00-008-R4 section
-8; it is not that issuance. That separate owner authorization has now activated exactly the reviewed identities,
-protocols and 23 paths. The issued package remains a Candidate without acceptance.
+8; it is not that issuance. That separate owner issuance requires an explicit owner decision on the reviewed
+identities, protocols and 23 paths. The local package bytes match this proposal,
+but the issuance confirmation is under review; no acceptance is claimed.

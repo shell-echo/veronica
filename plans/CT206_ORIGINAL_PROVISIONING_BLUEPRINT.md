@@ -2,7 +2,7 @@
 
 ## 状态、缺口与范围
 
-`in_progress / issued-r32-blueprint-candidate`。完整accepted r31已要求
+`blocked / owner-issuance-confirmation`。完整accepted r31已要求
 原authority/既有独立认证OperationActorRef和独立current治理供给，但未展开
 producer职责、首个OAD来源trust供给先于普通来源读取的认证/授权顺序。本片
 先将这些架构边界写成精确非权威提案和自包含包预览；候选实际发行须遵守
@@ -92,15 +92,25 @@ helper-only变动不改规范Digest。18项正负架构场景由正文/ADR与原
 不是已执行来源业务/Contract conformance。原工具/accepted r31只读核验和
 39保护/12受测字节保持；原52+52复用，未重跑业务suite/native/服务。
 
-owner已就已审精确清单另行授权发行r32、ADR-BP03-001-R4及既有协议/23路径。
-当前按同一已审preview构建完整候选，原提案身份/协议/member/path不增减。
+原先把owner的自行决定委托解释为精确清单发行；独立复核要求owner进一步
+明确作出发行决定。当前本地包已按同一preview逐字构建，原提案身份/协议/
+member/path不变；发行状态待确认，不作有效issued主张。
 候选交付可提交推送/合并，不能代替正式接受或C1改选。
 即使候选后继合法发行，真实原供给/通用genesis与CT205/C3阻塞不自动解除。
 
-## 已激活候选 writer 状态
+## 当前本地包与发行确认
 
-已审提案两路0/0/0后取得owner的另行发行授权；原23路径现已激活。实际
-16文件包必须与已审preview逐字一致，不重新生成或修补同一issued身份的规范
-内容。当前候选/仅16文件无Git导出各76结构负例及CandidateIntegrity通过，
+已审提案两路0/0/0，本地23路径已形成可审查diff；owner明确发行事实待确认。
+16文件包必须与已审preview逐字一致，不重新生成或修补规范内容。当前本地包/
+仅16文件无Git导出各76结构负例及CandidateIntegrity通过，
 缺接受记录的accepted消费拒绝；精确候选双审待完成。不创建AcceptanceRecord
 或外部trusted tuple。
+
+## 发行确认复核停止点
+
+实际包的16文件与已审preview完全相同，结构复验通过；独立候选复核对owner
+发行授权提出P1，对非规范索引r31当前性提出P2。此前将owner“自行决定”的
+委托解释为发行事实，现暂停该主张和推送，等待owner对精确清单明确作发行
+决定。包字节保持，不改身份/协议/路径或同身份规范；仅修非规范索引/状态。
+该停止点不改变原提案0/0/0，当前候选不能报告双审通过。此为第一轮集中
+返修，限发行证据及非规范记录；如规范被必要finding拒绝则另立新提案/身份。

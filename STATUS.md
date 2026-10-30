@@ -1,5 +1,10 @@
 # Veronica 项目状态
 
+[CT202 owner根内的稳定映射分配](plans/CT202_OWNER_MAPPING_ALLOCATION.md)
+`in_progress / owner-root-mapping-allocation-subset`：已选同一SQLite根内按完整
+context唯一分配日志，重复分配/跨实例/磁盘重开保持已知限制，open缺失不创建。
+当前及独立28文件源树各41项通过；双审待完成。原根权威、跨根/来源认证及C3仍开放。
+
 [CT201 单映射实例的固定存储连接](plans/CT201_FIXED_MAPPING_CONNECTION.md)
 `accepted / fixed-mapping-connection-subset`：同context公开换库已复现并修复，
 内部读写固定构造时owner已选连接；当前及独立28文件源树各33项通过，独立双审各0/0/0。

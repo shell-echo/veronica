@@ -115,29 +115,36 @@ def verify_cut(raw, *, expected_context, expected_cut, selector):
     return LocalMatch(state, expected_cut)
 
 
-class MappingStore:
-    """Exclusively assigned owner connection. No caller credential or path is accepted."""
-    def __init__(self, connection, context, *, create=False):
+class MappingStorage:
+    """One independently selected owner root; context allocations never choose a database."""
+    def __init__(self, connection, *, create=False):
         need(type(connection) is sqlite3.Connection and connection.isolation_level is None
              and not connection.in_transaction, 'connection')
-        self._context_raw = encode('Context', context)
         self._connection = connection
         if create:
             with self.transaction(write=True):
                 need(not connection.execute('SELECT name FROM main.sqlite_master').fetchall(), 'foreign-database')
-                connection.execute('CREATE TABLE main.mapping_meta (context BLOB NOT NULL, sequence INTEGER NOT NULL, cut_digest TEXT NOT NULL)')
-                connection.execute('CREATE TABLE main.mapping_events (sequence INTEGER PRIMARY KEY, request_id TEXT NOT NULL UNIQUE, event BLOB NOT NULL)')
-                connection.execute('INSERT INTO main.mapping_meta VALUES (?, 0, ?)',
-                                   (encode('Context', self.context), digest(encode('Cut', empty(self.context)))))
-        self.snapshot()
-
-    @property
-    def context(self):
-        return decode('Context', self._context_raw)
+                connection.execute('CREATE TABLE main.mapping_meta (context BLOB PRIMARY KEY NOT NULL, sequence INTEGER NOT NULL, cut_digest TEXT NOT NULL)')
+                connection.execute('CREATE TABLE main.mapping_events (context BLOB NOT NULL, sequence INTEGER NOT NULL, request_id TEXT NOT NULL, event BLOB NOT NULL, PRIMARY KEY (context, sequence), UNIQUE (context, request_id))')
 
     @property
     def connection(self):
         return self._connection
+
+    def allocate(self, context):
+        store = MappingStore(self, context)
+        with self.transaction(write=True):
+            db = self._connection
+            if not db.execute('SELECT context FROM main.mapping_meta WHERE context=?', (store._context_raw,)).fetchall():
+                db.execute('INSERT INTO main.mapping_meta VALUES (?, 0, ?)',
+                           (store._context_raw, digest(encode('Cut', empty(store.context)))))
+            store._snapshot()  # Validate the allocation and all existing members before commit.
+        return store
+
+    def open(self, context):
+        store = MappingStore(self, context)
+        store.snapshot()  # Missing allocations fail; opening never creates or repairs one.
+        return store
 
     @contextmanager
     def transaction(self, *, write=False):
@@ -158,14 +165,33 @@ class MappingStore:
                 db.execute('ROLLBACK')
             raise
 
+
+class MappingStore:
+    """One context journal in its selected owner root; obtain via allocate/open."""
+    def __init__(self, storage, context):
+        need(type(storage) is MappingStorage, 'owner-storage-required')
+        self._context_raw = encode('Context', context)
+        self._storage = storage
+
+    @property
+    def context(self):
+        return decode('Context', self._context_raw)
+
+    @property
+    def connection(self):
+        return self._storage._connection
+
+    def transaction(self, *, write=False):
+        return self._storage.transaction(write=write)
+
     def _snapshot(self):
-        db = self._connection
-        meta = db.execute('SELECT context, sequence, cut_digest FROM main.mapping_meta').fetchall()
+        db = self._storage._connection
+        meta = db.execute('SELECT context, sequence, cut_digest FROM main.mapping_meta WHERE context=?', (self._context_raw,)).fetchall()
         need(len(meta) == 1 and meta[0][0] == encode('Context', self.context), 'store-context')
-        count, size = db.execute('SELECT COUNT(*), COALESCE(SUM(length(event)),0) FROM main.mapping_events').fetchone()
+        count, size = db.execute('SELECT COUNT(*), COALESCE(SUM(length(event)),0) FROM main.mapping_events WHERE context=?', (self._context_raw,)).fetchone()
         need(count <= 2 and size <= 65536, 'store-budget')
         cut = empty(self.context)
-        for index, request_id, raw in db.execute('SELECT sequence, request_id, event FROM main.mapping_events ORDER BY sequence'):
+        for index, request_id, raw in db.execute('SELECT sequence, request_id, event FROM main.mapping_events WHERE context=? ORDER BY sequence', (self._context_raw,)):
             need(type(raw) is bytes, 'event-bytes')
             event = c.parse_json(raw)
             need(type(event) is dict and type(event.get('request')) is dict, 'stored-shape')
@@ -198,10 +224,10 @@ class MappingStore:
             cut['events'].append(event)
             replay(cut)
             result = encode('Cut', cut)
-            self._connection.execute('INSERT INTO main.mapping_events VALUES (?, ?, ?)',
-                                    (event['sequence'], q['idempotency'], c.canonical_json(event)))
-            changed = self._connection.execute('UPDATE main.mapping_meta SET sequence=?, cut_digest=? WHERE cut_digest=?',
-                                              (event['sequence'], digest(result), digest(raw)))
+            self._storage._connection.execute('INSERT INTO main.mapping_events VALUES (?, ?, ?, ?)',
+                                    (self._context_raw, event['sequence'], q['idempotency'], c.canonical_json(event)))
+            changed = self._storage._connection.execute('UPDATE main.mapping_meta SET sequence=?, cut_digest=? WHERE context=? AND cut_digest=?',
+                                              (event['sequence'], digest(result), self._context_raw, digest(raw)))
             need(changed.rowcount == 1, 'current-comparison')
             need(self._snapshot() == result, 'committed-members')
             return result

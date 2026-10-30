@@ -34,7 +34,7 @@ def connection(path=':memory:', **options):
 
 @contextmanager
 def private_database():
-    checks = m.launcher.REPO / 'plans/contract_foundation/.checks/ct201-20261030'
+    checks = m.launcher.REPO / 'plans/contract_foundation/.checks/ct202-20261030'
     m.need(not any(p.is_symlink() for p in (checks, *checks.parents)), 'unsafe-test-root')
     checks.mkdir(mode=0o700, parents=True, exist_ok=True)
     with tempfile.TemporaryDirectory(prefix='sqlite-', dir=checks) as directory:
@@ -52,14 +52,153 @@ class MappingTests(unittest.TestCase):
     def setUp(self):
         self.db = connection()
         self.addCleanup(self.db.close)
-        self.store = m.MappingStore(self.db, context(), create=True)
+        self.storage = m.MappingStorage(self.db, create=True)
+        self.store = self.storage.allocate(context())
+
+    def test_raw_connection_cannot_choose_another_same_context_source(self):
+        self.store.apply(command(self.store))
+        self.store.apply(command(self.store, 'restrict', key='restriction'))
+        db = connection()
+        self.addCleanup(db.close)
+        other = m.MappingStorage(db, create=True).allocate(context())
+        other.apply(command(other))
+        self.assertEqual(self.store.read_current(binding()).disposition, 'restricted')
+        self.assertEqual(other.read_current(binding()).disposition, 'local-binding-match')
+        with self.assertRaises(m.Rejection):
+            m.MappingStore(db, context())
+
+    def test_repeated_allocation_and_new_instances_keep_known_restriction(self):
+        self.store.apply(command(self.store))
+        restricted = self.store.apply(command(self.store, 'restrict', key='restriction'))
+        for another in (self.storage.allocate(context()), self.storage.open(context()),
+                        m.MappingStorage(self.db).open(context())):
+            self.assertIsNot(another, self.store)
+            self.assertEqual(another.snapshot(), restricted)
+            self.assertEqual(another.read_current(binding()).disposition, 'restricted')
+        self.assertEqual(self.db.execute('SELECT COUNT(*) FROM main.mapping_meta').fetchone(), (1,))
+        self.assertEqual(self.db.execute('SELECT COUNT(*) FROM main.mapping_events').fetchone(), (2,))
+        with self.assertRaises(sqlite3.Error):
+            self.db.execute('INSERT INTO main.mapping_meta VALUES (?, 0, ?)',
+                            (m.encode('Context', context()), m.digest(b'another-head')))
+
+    def test_missing_open_never_allocates_or_chooses_another_database(self):
+        before = self.db.total_changes
+        absent = context('client-absent', 'service-absent')
+        with self.assertRaises(m.Rejection):
+            self.storage.open(absent)
+        self.assertEqual(self.db.total_changes, before)
+        self.assertEqual(self.db.execute('SELECT COUNT(*) FROM main.mapping_meta').fetchone(), (1,))
+        with self.assertRaises(TypeError):
+            self.storage.open(context(), connection=self.db)
+        with self.assertRaises(TypeError):
+            m.MappingStore(self.storage, context(), create=True)
+
+    def test_contexts_share_owner_root_without_sharing_idempotency_or_current(self):
+        ctx = context('client-two', 'service-two')
+        other = self.storage.allocate(ctx)
+        first = self.store.apply(command(self.store))
+        other_first = other.apply(command(other, value=binding(ctx)))
+        self.store.apply(command(self.store, 'restrict', key='restriction'))
+        self.assertEqual(other.snapshot(), other_first)
+        self.assertEqual(other.read_current(binding(ctx)).disposition, 'local-binding-match')
+        self.assertEqual(self.store.read_current(binding()).disposition, 'restricted')
+        other.apply(command(other, 'restrict', key='restriction', value=binding(ctx)))
+        self.assertEqual(other.read_current(binding(ctx)).disposition, 'restricted')
+        self.assertEqual(self.store.apply(command(self.store, expected=m.digest(m.encode('Cut', m.empty(context()))))), first)
+        self.assertEqual(self.db.execute('SELECT COUNT(*) FROM main.mapping_meta').fetchone(), (2,))
+        self.assertEqual(self.db.execute('SELECT COUNT(*) FROM main.mapping_events').fetchone(), (4,))
+        with self.assertRaises(m.Rejection):
+            other.read_current(binding(), candidate_raw=first)
+
+    def test_disk_allocation_competition_and_reopen_use_the_same_journal(self):
+        with private_database() as path:
+            a, b = connection(path), connection(path)
+            self.addCleanup(a.close)
+            self.addCleanup(b.close)
+            owner = m.MappingStorage(a, create=True)
+            competitor = m.MappingStorage(b)
+            a.execute('BEGIN IMMEDIATE')
+            with self.assertRaises(sqlite3.OperationalError):
+                competitor.allocate(context())
+            a.execute('ROLLBACK')
+            one = owner.allocate(context())
+            two = competitor.allocate(context())
+            self.assertEqual(one.snapshot(), two.snapshot())
+            one.apply(command(one))
+            two.apply(command(two, 'restrict', key='restriction'))
+            self.assertEqual(owner.allocate(context()).read_current(binding()).disposition, 'restricted')
+            a.close()
+            b.close()
+            reopened_db = connection(path)
+            self.addCleanup(reopened_db.close)
+            reopened = m.MappingStorage(reopened_db)
+            self.assertEqual(reopened.open(context()).read_current(binding()).disposition, 'restricted')
+            self.assertEqual(reopened.allocate(context()).read_current(binding()).disposition, 'restricted')
+            self.assertEqual(reopened_db.execute('SELECT COUNT(*) FROM main.mapping_meta').fetchone(), (1,))
+            with self.assertRaises(m.Rejection):
+                m.MappingStorage(reopened_db, create=True)
+
+    def test_failed_allocation_rolls_back_and_damaged_allocations_are_not_repaired(self):
+        ctx = context('client-two', 'service-two')
+        raw = m.encode('Context', ctx)
+        for trigger in ("BEFORE INSERT ON mapping_meta BEGIN SELECT RAISE(IGNORE); END",
+                        "AFTER INSERT ON mapping_meta BEGIN UPDATE mapping_meta SET cut_digest='wrong' WHERE context=NEW.context; END"):
+            self.db.execute('CREATE TRIGGER main.bad_allocation ' + trigger)
+            with self.assertRaises(m.Rejection):
+                self.storage.allocate(ctx)
+            self.assertFalse(self.db.in_transaction)
+            self.assertEqual(self.db.execute('SELECT COUNT(*) FROM main.mapping_meta WHERE context=?', (raw,)).fetchone(), (0,))
+            self.db.execute('DROP TRIGGER main.bad_allocation')
+        self.store.apply(command(self.store))
+        self.db.execute("UPDATE main.mapping_meta SET cut_digest='wrong'")
+        for operation in (self.storage.open, self.storage.allocate):
+            with self.assertRaises(m.Rejection):
+                operation(context())
+        self.assertEqual(self.db.execute('SELECT cut_digest FROM main.mapping_meta').fetchone(), ('wrong',))
+        self.assertEqual(self.db.execute('SELECT COUNT(*) FROM main.mapping_events').fetchone(), (1,))
+
+    def test_readonly_root_opens_existing_allocation_without_writing(self):
+        with private_database() as path:
+            writer_db = connection(path)
+            self.addCleanup(writer_db.close)
+            owner = m.MappingStorage(writer_db, create=True)
+            source = owner.allocate(context())
+            source.apply(command(source))
+            reader_db = connection('file:' + path + '?mode=ro', uri=True)
+            self.addCleanup(reader_db.close)
+            reader = m.MappingStorage(reader_db)
+            self.assertEqual(reader.open(context()).read_current(binding()).disposition, 'local-binding-match')
+            self.assertEqual(reader_db.total_changes, 0)
+            with self.assertRaises(m.Rejection):
+                reader.open(context('missing'))
+            with self.assertRaises(sqlite3.OperationalError):
+                reader.allocate(context('missing'))
+            self.assertFalse(reader_db.in_transaction)
+            self.assertEqual(writer_db.execute('SELECT COUNT(*) FROM main.mapping_meta').fetchone(), (1,))
+
+    def test_owner_root_connection_is_fixed_and_context_input_is_frozen(self):
+        db = connection()
+        self.addCleanup(db.close)
+        with self.assertRaises(AttributeError):
+            self.storage.connection = db
+        with self.assertRaises(AttributeError):
+            del self.storage.connection
+        ctx = context('client-two', 'service-two')
+        source = self.storage.allocate(ctx)
+        ctx['client_application']['local_identity'] = 'mutated'
+        requested = binding(context('client-two', 'service-two'))
+        with patch.object(m.MappingStorage, 'connection', property(lambda instance: db)):
+            source.apply(command(source, value=requested))
+            self.assertEqual(source.read_current(requested).disposition, 'local-binding-match')
+        self.assertIs(self.storage.connection, self.db)
+        self.assertEqual(db.execute('SELECT COUNT(*) FROM main.sqlite_master').fetchone(), (0,))
 
     def test_same_instance_cannot_replace_restriction_with_another_context_equal_database(self):
         self.store.apply(command(self.store))
         self.store.apply(command(self.store, 'restrict', key='restriction'))
         db = connection()
         self.addCleanup(db.close)
-        other = m.MappingStore(db, context(), create=True)
+        other = m.MappingStorage(db, create=True).allocate(context())
         other.apply(command(other))
         self.assertEqual(other.read_current(binding()).disposition, 'local-binding-match')
         self.assertEqual(self.store.read_current(binding()).disposition, 'restricted')
@@ -76,7 +215,7 @@ class MappingTests(unittest.TestCase):
     def test_public_connection_cannot_be_deleted_or_redirect_writes(self):
         db = connection()
         self.addCleanup(db.close)
-        other = m.MappingStore(db, context(), create=True)
+        other = m.MappingStorage(db, create=True).allocate(context())
         before = other.snapshot()
         with self.assertRaises(AttributeError):
             self.store.connection = db
@@ -91,7 +230,7 @@ class MappingTests(unittest.TestCase):
         self.store.apply(command(self.store))
         db = connection()
         self.addCleanup(db.close)
-        other = m.MappingStore(db, context(), create=True)
+        other = m.MappingStorage(db, create=True).allocate(context())
         before = other.snapshot()
         request = command(self.store, 'restrict', key='restriction')
         with patch.object(m.MappingStore, 'connection', property(lambda instance: db)):
@@ -106,11 +245,11 @@ class MappingTests(unittest.TestCase):
         with private_database() as path:
             writer_db = connection(path)
             self.addCleanup(writer_db.close)
-            writer = m.MappingStore(writer_db, context(), create=True)
+            writer = m.MappingStorage(writer_db, create=True).allocate(context())
             writer.apply(command(writer))
             reader_db = connection('file:' + path + '?mode=ro', uri=True)
             self.addCleanup(reader_db.close)
-            reader = m.MappingStore(reader_db, context())
+            reader = m.MappingStorage(reader_db).open(context())
             request = command(reader, 'restrict', key='restriction')
             with self.assertRaises(AttributeError):
                 reader.connection = writer_db
@@ -126,7 +265,7 @@ class MappingTests(unittest.TestCase):
         request = command(self.store)
         db = connection()
         self.addCleanup(db.close)
-        other = m.MappingStore(db, context(), create=True)
+        other = m.MappingStorage(db, create=True).allocate(context())
         before = other.snapshot()
         self.db.close()
         with self.assertRaises(AttributeError):
@@ -175,7 +314,7 @@ class MappingTests(unittest.TestCase):
         other_context = context('client-two', 'service-two')
         db = connection()
         self.addCleanup(db.close)
-        other = m.MappingStore(db, other_context, create=True)
+        other = m.MappingStorage(db, create=True).allocate(other_context)
         self.store.apply(command(self.store))
         other_raw = other.apply(command(other, value=binding(other_context)))
         self.assertEqual(self.store.read_current(binding()).disposition, 'local-binding-match')
@@ -308,7 +447,7 @@ class MappingTests(unittest.TestCase):
         ctx = context()
         db = connection()
         self.addCleanup(db.close)
-        store = m.MappingStore(db, ctx, create=True)
+        store = m.MappingStorage(db, create=True).allocate(ctx)
         ctx['client_application']['local_identity'] = 'other'
         view = store.context
         view['service_principal']['local_identity'] = 'other'
@@ -324,7 +463,7 @@ class MappingTests(unittest.TestCase):
         with self.assertRaises(m.Rejection):
             m.verify_cut(raw, expected_context=context('client-other'), expected_cut=m.digest(raw), selector=selector())
         with self.assertRaises(m.Rejection):
-            m.MappingStore(self.db, context('client-other'))
+            self.storage.open(context('client-other'))
         with self.assertRaises(m.Rejection):
             m.verify_cut(raw, expected_context=context(), expected_cut=m.digest(b'wrong'), selector=selector())
 
@@ -349,8 +488,8 @@ class MappingTests(unittest.TestCase):
         with self.assertRaises(m.Rejection):
             self.store.read_current(binding())
         with self.assertRaises(m.Rejection):
-            m.MappingStore(self.db, context())
-        self.db.execute('INSERT INTO main.mapping_events VALUES (2, ?, ?)', ('wrong-id', m.c.canonical_json(m.decode('Cut', current)['events'][1])))
+            self.storage.open(context())
+        self.db.execute('INSERT INTO main.mapping_events VALUES (?, 2, ?, ?)', (m.encode('Context', context()), 'wrong-id', m.c.canonical_json(m.decode('Cut', current)['events'][1])))
         with self.assertRaises(m.Rejection):
             self.store.read_current(binding())
 
@@ -385,7 +524,7 @@ class MappingTests(unittest.TestCase):
         for pragma in ['PRAGMA read_uncommitted=1', 'PRAGMA main.synchronous=OFF', 'PRAGMA main.journal_mode=OFF']:
             db = connection()
             try:
-                store = m.MappingStore(db, context(), create=True)
+                store = m.MappingStorage(db, create=True).allocate(context())
                 db.execute(pragma)
                 with self.assertRaises(m.Rejection):
                     store.read_current(binding())
@@ -406,8 +545,8 @@ class MappingTests(unittest.TestCase):
         with private_database() as path:
             a, b = connection(path), connection(path)
             try:
-                one = m.MappingStore(a, context(), create=True)
-                two = m.MappingStore(b, context())
+                one = m.MappingStorage(a, create=True).allocate(context())
+                two = m.MappingStorage(b).open(context())
                 q1 = command(one)
                 q2 = command(two, key='competitor')
                 first = one.apply(q1)
@@ -425,7 +564,7 @@ class MappingTests(unittest.TestCase):
                 b.close()
             c = connection(path)
             try:
-                reopened = m.MappingStore(c, context())
+                reopened = m.MappingStorage(c).open(context())
                 self.assertEqual(reopened.read_current(binding()).disposition, 'restricted')
             finally:
                 c.close()
@@ -435,8 +574,8 @@ class MappingTests(unittest.TestCase):
             a, b = connection(path), connection(path)
             try:
                 a.execute('PRAGMA main.journal_mode=WAL')
-                one = m.MappingStore(a, context(), create=True)
-                two = m.MappingStore(b, context())
+                one = m.MappingStorage(a, create=True).allocate(context())
+                two = m.MappingStorage(b).open(context())
                 first = one.apply(command(one))
                 with one.transaction():
                     snap = one._snapshot()
@@ -461,10 +600,10 @@ class MappingTests(unittest.TestCase):
             writer = connection(path)
             reader = None
             try:
-                store = m.MappingStore(writer, context(), create=True)
+                store = m.MappingStorage(writer, create=True).allocate(context())
                 store.apply(command(store))
                 reader = connection('file:' + path + '?mode=ro', uri=True)
-                read = m.MappingStore(reader, context())
+                read = m.MappingStorage(reader).open(context())
                 self.assertEqual(read.read_current(binding()).disposition, 'local-binding-match')
                 with self.assertRaises(sqlite3.OperationalError):
                     read.apply(command(read, 'restrict', key='readonly'))
@@ -485,7 +624,7 @@ class MappingTests(unittest.TestCase):
                 try:
                     db.execute('PRAGMA main.synchronous=' + str(mode))
                     with self.assertRaises(m.Rejection):
-                        m.MappingStore(db, context(), create=True)
+                        m.MappingStorage(db, create=True).allocate(context())
                     self.assertEqual(db.execute('PRAGMA main.synchronous').fetchone(), (mode,))
                     self.assertEqual(db.execute('SELECT name FROM main.sqlite_master').fetchall(), [])
                 finally:
@@ -498,7 +637,7 @@ class MappingTests(unittest.TestCase):
             with self.subTest(trigger_kind=trigger.split()[0]):
                 db = connection()
                 try:
-                    store = m.MappingStore(db, context(), create=True)
+                    store = m.MappingStorage(db, create=True).allocate(context())
                     before = store.snapshot()
                     db.execute('CREATE TRIGGER main.sabotage ' + trigger)
                     with self.assertRaises(m.Rejection):

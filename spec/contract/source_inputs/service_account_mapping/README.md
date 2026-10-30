@@ -5,8 +5,8 @@ Unissued adapter-private C3 component under the complete accepted r31 package.
 [the authority assessment](../../../../plans/contract_foundation/SERVICE_ACCOUNT_MAPPING.md)
 separates real missing inputs from this local storage behavior.
 
-This candidate records one **separately selected existing mapping**, then at most
-one reduction-only local restriction. It does not issue canonical identities,
+Each allocated context records one **separately selected existing mapping**, then
+at most one reduction-only local restriction. It does not issue canonical identities,
 authenticate a reader or credential, verify the original mapping's legitimacy,
 or grant a governance operation. All tests supply synthetic original identities
 and relationships. Actual SQLite commits/current reads prove local mechanics only.
@@ -55,26 +55,48 @@ inferred. A new identity or store cannot be used to bypass a known restriction.
 
 ## Local transaction and current observation
 
-`MappingStore` takes an exclusively assigned owner SQLite connection in explicit
-transaction mode and an independently selected exact context. The original owner
-must bind that stable context to the correct storage resource. This component cannot
-validate that assignment or detect a caller opening a fresh unrelated database;
-it is not a source-authentication boundary. It accepts neither credential messages
-nor database paths. Connection lifetime belongs to its owner.
+`MappingStorage` takes an independently selected owner SQLite root connection in
+explicit transaction mode. Its owner must supply the correct trusted root; the
+component cannot authenticate that selection or detect a different self-consistent
+root. It accepts neither database paths nor credential messages. The owner retains
+connection lifetime. This root is adapter-private storage, not a platform identity,
+namespace, new authority or physical fence.
 
-[CT201](../../../../plans/CT201_FIXED_MAPPING_CONNECTION.md) pins the instance to
-that constructor-selected connection. The public `connection` property is readable
-without a setter/deleter; transaction, snapshot and apply use the private selected
-connection directly. A public attribute assignment cannot replace a restricted
-source with a same-context journal, upgrade a read-only source or supply a fallback
-after closure. Separate connections to the same genuine database remain valid.
+[CT202](../../../../plans/CT202_OWNER_MAPPING_ALLOCATION.md) adds the finite local
+allocation producer. `MappingStorage(connection, create=True)` initializes an empty
+root once. `allocate(context)` freezes the supplied canonical context, claims its
+unique journal in a write transaction if absent, and validates all selected journal
+members before commit. If already allocated, it preserves the current journal,
+including any restriction. `open(context)` validates an existing allocation without
+writing; a missing context fails and never allocates a replacement. A new instance
+or connection to the same genuine root, including a disk reopen, selects the same
+journal by canonical Context JCS bytes.
 
-This is instance encapsulation, not persistent storage allocation or a security
-boundary against arbitrary same-process Python/SQL. A new same-context instance,
-private-field/method changes, whole-database SQL/deserialize/backup replacement,
-underlying file substitution, restore and restart/reconnection assignment remain
-outside this proof. The exposed raw connection still permits owner SQL operations;
-its Python identity is not a platform source identity, authority or physical fence.
+`MappingStore` is the returned context journal, bound to that root and its frozen
+context. Its former raw-connection/create constructor is removed; there is no
+compatibility fallback or per-request database override. Metadata has a unique
+context key; event sequence and idempotency are unique within that context. Reads,
+budgets, writes, current comparisons and retries all filter by that key. Different
+contexts may reuse selectors and idempotency text without sharing journal state.
+The root's allocation, journal events, head and unsent intents reside in one SQLite
+transaction domain, without a second catalog or per-context physical database.
+The private SQL layout changes directly; old unissued candidate databases are not
+migrated. The Cut/Command/Binding JSON encoding and source locks are unchanged.
+
+[CT201](../../../../plans/CT201_FIXED_MAPPING_CONNECTION.md)'s connection discipline
+continues: the root holds its constructor-selected private connection; root and
+journal expose readable `connection` properties without setters/deleters. Internal
+transactions and writes use the original private root, not those public getters.
+Read-only sources cannot be upgraded by assignment; a closed original connection
+fails without fallback. Separate connections to the same actual root remain valid.
+
+This is local storage allocation and encapsulation, not source authentication or a
+security boundary against arbitrary same-process Python/SQL. A different owner root
+can still claim the same context; its provenance is an independent input. Private
+field/method changes, SQL/deserialize/backup rewriting the whole root, underlying
+file substitution, restore and restart/reconnection to a different root remain
+outside the proof. The exposed raw connection still permits owner SQL operations;
+its Python identity and storage bytes do not authenticate the original owner.
 
 The first `record` requires the empty cut and claims the sole mapping in this
 journal. The optional `restrict` binds that same complete mapping and the exact
@@ -89,7 +111,7 @@ are not implemented or closed by it.
 
 All reads validate the complete committed journal and its anchor in the same
 transaction. Missing suffixes, changed event/request/intent bindings or mismatched
-context fail. Reopening checks the persisted anchor. This detects inconsistency
+context fail. Opening/reopening an allocated context checks its persisted anchor. This detects inconsistency
 inside owned storage, not an attacker rewriting the entire database and its anchor.
 Read-uncommitted, insufficient synchronization, unsafe disk journaling and nested
 transactions reject, including unsafe synchronization supplied before construction;
@@ -110,7 +132,7 @@ API; no compatibility fallback, new wire shape or routing registry is introduced
 Two ClientApplications can have identical external selectors. Each correct full
 binding can match its own local source; a source for the other context cannot
 satisfy that request, even if the intended source is restricted. This does not
-validate physical source assignment: another database claiming the **same**
+authenticate the owner root: another root claiming the **same**
 context is still outside the proof, and the API cannot establish the expectation's
 provenance or authenticity. Those prerequisites remain with the real source owner
 and future admitted consumer.
@@ -165,5 +187,13 @@ CT201 adds five stateful connection-binding tests while retaining all 28 precedi
 assertions. Both current and independent 28-file source-export runs pass all 33 tests;
 both independent reviews report no necessary findings. Protected inputs, schema,
 source bindings and tested code bytes are unchanged. The same-context restricted/unrestricted
-rebind first reproduced a failing local observation before the fix. Persistent
-allocation and real source authentication remain missing.
+rebind first reproduced a failing local observation before the fix. The authoritative
+root selection and real source authentication remain missing.
+
+CT202 preserves those 33 checks under the root API and adds eight allocation tests.
+Both current and independent 28-file source-export runs pass all 41 tests; exact
+candidate double review is pending. The pre-change raw constructor counterexample
+failed as expected (34 tests, one failure). This demonstrates the new API requirement
+and prior reachable source selection, not a proven production authorization bypass.
+Root-local allocation does not complete real identity/lineage issuance, root trust,
+independent authentication/currentness, publication/audit/governance or C3.

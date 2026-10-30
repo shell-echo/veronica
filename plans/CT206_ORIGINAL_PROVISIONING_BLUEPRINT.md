@@ -2,12 +2,13 @@
 
 ## 状态、缺口与范围
 
-`in_progress / candidate-delivery-with-procedural-deviation`。完整accepted r31已要求
+`blocked / strict-issuance-conformity`。完整accepted r31已要求
 原authority/既有独立认证OperationActorRef和独立current治理供给，但未展开
 producer职责、首个OAD来源trust供给先于普通来源读取的认证/授权顺序。本片
 先将这些架构边界写成精确非权威提案和自包含包预览。同包ADR-BP00-008-R4
 §8要求零问题独立审查后owner另行发行；本片按下述知情委托记录一次程序偏差，
-仅交付未接受候选，不宣称无例外满足该条款。
+仅交付未接受候选，不宣称无例外满足该条款。有限Repository交付无新增必要
+阻塞，切片状态保留blocked以显式表示严格发行/后继消费尚未关闭。
 
 选定的是bounded OAD source provisioning，不解决从零创建Veronica全部身份/
 信任的universal genesis。要求既有独立Lineage身份/认证根与原治理授权路径；
@@ -109,8 +110,11 @@ CandidateIntegrity通过，缺接受记录的accepted消费拒绝。不创建Acc
 AcceptanceRecord后再次答复“你自己决定吧”。主会话据此决定交付同一候选，
 将P1作为本片知情授权的程序偏差保留，不能抹为严格§8符合或作为通用先例。
 最新指令只处置Repository候选交付的阻塞，不创设Veronica领域授权/信任根，
-也不改变r31/r32通用协议。精确候选的偏差处置与剩余风险待独立双审。
+也不改变r31/r32通用协议。两路精确候选独立复核均确认该记录准确，有界
+Repository交付无新增必要finding（新增P1/P2/P3及blocker/major/minor各0/0/0）；
+严格§8的原P1/blocker仍为1/0/0，不关闭、不称双审总0。
 
 后继正式接受或Contract选入前，仍须独立解决发行程序符合性并满足全部原
-接受前置；本片不授权其越过该缺口。accepted r31/C1不变，真实原供给、通用
+接受前置；本片不授权其越过该缺口，不能靠事后简单追认补成先发行后写入。
+必要时须新提案/新身份，保持当前16文件不可变。accepted r31/C1不变，真实原供给、通用
 genesis、CT205与C3保持开放。候选交付、人工PR合并与正式接受各自独立。

@@ -1,10 +1,11 @@
 # 实施切片计划索引
 
 [CT206 原供给与首次信任 Blueprint 提案](CT206_ORIGINAL_PROVISIONING_BLUEPRINT.md)
-`in_progress / candidate-delivery-with-procedural-deviation`：明确原producer、独立
+`blocked / strict-issuance-conformity`：明确原producer、独立
 前置和受治理顺序；提案双审0，本地包/无Git导出各76结构负例通过。索引P2
 已闭，owner知情再次委托后选择仅本片候选交付的程序例外，原§8发行P1差异
-保留，处置待双审；不扩到正式接受/Contract选入。16包文件不改，PR人工合并，
+保留。双审无新增finding，严格§8仍1/0/0；不扩到正式接受/Contract选入。
+16包文件不改，有限Repository交付可继续，PR人工合并，
 r31/C1与真实来源阻塞保持。
 
 [CT205 原可信根供给与跨进程来源认证前置](CT205_ROOT_SOURCE_PREREQUISITES.md)

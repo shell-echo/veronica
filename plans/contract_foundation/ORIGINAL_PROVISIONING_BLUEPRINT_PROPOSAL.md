@@ -312,4 +312,9 @@ unchanged candidate under an informed, slice-only procedural exception. The
 original P1 about strict section 8 conformity remains recorded; later acceptance
 and Contract selection must resolve it independently. No general protocol change,
 AcceptanceRecord, C1 change or real source fact is authorized. Independent review
-of this bounded disposition is pending.
+of this bounded disposition found no new necessary issues in either review.
+The original strict-procedure P1/blocker remains open (1/0/0); the scoped
+repository-delivery exception does not clear it for later acceptance or Contract
+selection. Mere retrospective confirmation cannot establish prior issuance;
+resolution may require a new proposal/identity while these package bytes remain
+immutable. The current slice therefore retains a blocked conformity status.

@@ -1,11 +1,12 @@
 # Veronica 项目状态
 
 [CT206 原供给与首次信任 Blueprint 提案](plans/CT206_ORIGINAL_PROVISIONING_BLUEPRINT.md)
-`in_progress / candidate-delivery-with-procedural-deviation`：完整r32候选明确既有
+`blocked / strict-issuance-conformity`：完整r32候选明确既有
 独立根前置、原producer与受治理供给顺序；16文件逐字等同已审预览，当前/
 无Git导出各76结构负例通过，提案双审各0/0/0。索引P2已闭；owner在明确知悉
 §8与委托差别后再次授权自行决定，主会话据此选择本片候选发行，保留原P1为
-程序偏差，待双审核对处置。该例外只准Repository候选交付，不代表严格§8符合；
+程序偏差。双审均确认有限Repository交付无新增finding，严格§8仍有P1=1，
+不可报告总0；该例外只准未接受候选的提交推送/建PR，不代表严格§8符合；
 后继接受/Contract选入须另行解决该程序缺口。PR由人工合并，accepted r31/C1、
 真实原供给/通用genesis及C3状态不变。
 

@@ -263,3 +263,11 @@ two short-deadline cases made independent of OS observer latency.
 One original kc.sh invocation is permitted only after exact independent preflight.
 The strict IPv4 listener, public discovery and normal TERM requirements remain.
 No login, token or governance operations are part of this verification.
+
+The single admitted call passed: 505 original files/14 directories before launch,
+providers containing only the original README, no repository diagnostic classes
+before or after, strict selected IPv4 listener and public discovery, then normal
+TERM/143 without KILL. Owned group/port cleanup and original inputs/JDK integrity
+passed. Both independent actual-result reviews found no findings. The instance
+is stopped and this slice permits no further native calls. Actual bean identity,
+value or first read were not collected by this configuration test.

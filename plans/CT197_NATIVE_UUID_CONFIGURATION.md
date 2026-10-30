@@ -2,7 +2,7 @@
 
 ## 状态、Scope 与输入
 
-`in_progress / native-uuid-preflight`。输入为[CT196](CT196_FIRST_USE_OBSERVATION.md)、
+`accepted / native-uuid-configuration-subset`。输入为[CT196](CT196_FIRST_USE_OBSERVATION.md)、
 [首用结果](contract_foundation/FIRST_USE_OBSERVATION.md)、[原属性安装](contract_foundation/RUNTIME_PROPERTIES_OBSERVATION.md)、
 [原shell桥接](contract_foundation/STARTUP_PROPERTY_BRIDGE.md)、[原生命周期](CT189_PROVIDER_LIFECYCLE.md)
 和[原工具准入](contract_foundation/AUTH_PROBE_TOOLCHAIN_ADMISSION.md)。唯一架构仍
@@ -85,6 +85,22 @@ scratch仅plans/contract_foundation/.checks/ct197-20261030/；相关既有测试
 异常监听/退出、超限、清理unknown、必要finding未闭即停，保留可审查现场；
 范围/验证实质变化先改计划。Rollback用新显式提交/独立后继，不改共享历史。
 
-即使该配置通过，也不反向改标CT189原配置旧失败，不声称对象级首读/旧FD因果、
+## 实际结果与接受范围
+
+执行前双审各0/0/0后仅运行一次，控制器exit0/44.253s，原实例66761在39.001s
+内完成就绪、固定公开discovery及正常TERM/143；无KILL，组空、端口可绑。
+57样本仅末两次有同一自有127.0.0.1:50282/FD249监听，GET前后归属吻合。
+启动前505文件/14目录与原ZIP逐内容/目录集合一致，providers仅原README；
+运行后486个JAR及松散路径无本项目诊断类，原六JAR/脚本、providers字节/模式保持。
+
+完整新JDK459文件/550条目按原TAR内容和data_filter后落盘模式独立核验，原
+三包/七旧JDK、125/17/56/4保护集合、26CSV/binding/旧CT192–196raw及工具前后
+保持。原两短限测试的标签竞态已修正，12项新测试/13项首用在当前与干净源树
+均通过，相关生命周期45项通过；未重跑旧Keycloak/JVM或旧业务全量。
+实际独立双审各P1/P2/P3及blocker/major/minor均0/0/0，无必要finding。运行代码
+与受测状态保持，后续仅补六页结果文档；本片原生额度已用完，不再启动。
+
+只接受该给定无本项目诊断类配置的有限生命周期。不反向改标CT189原配置旧失败，
+不声称对象级首读/旧FD因果、
 真实认证/治理/current、合法A/B或C3完成。后继按实际结果核认证/治理独立供给
 前置，不用工程配置选择代替领域授权。

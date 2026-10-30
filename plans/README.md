@@ -1,5 +1,9 @@
 # 实施切片计划索引
 
+[CT195 原运行时属性安装与缓存观察](CT195_RUNTIME_PROPERTIES.md)
+`in_progress / runtime-properties-preflight`：已锁5个原JAR，准备cold/late两个
+独立JVM直接核原工厂安装、有效属性与缓存；执行前精确双审，不启动Keycloak。
+
 [PR11 离线测试检出独立性修复](PR11_OFFLINE_TEST_REPAIR.md)
 `accepted / offline-test-isolation-subset`：消除原缓存/旧目录依赖，拒绝临时父/
 祖先软链；当前与干净源树均14通过/3受控观察跳过，独立双审0/0/0，无native重跑。

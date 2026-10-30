@@ -1,5 +1,9 @@
 # 实施切片计划索引
 
+[CT198 单一临时 service-account 认证机制](CT198_SERVICE_ACCOUNT_AUTHENTICATION.md)
+`in_progress / service-account-authentication-subset`：独立临时realm/client的原生
+凭据与受保护状态查询验证；原生执行待精确前置双审。真实身份/治理/current仍缺。
+
 [CT197 无诊断类的原生UUID配置验证](CT197_NATIVE_UUID_CONFIGURATION.md)
 `accepted / native-uuid-configuration-subset`：唯一无本项目诊断类的原kc.sh配置
 调用通过，原包/providers边界、严格监听/公开GET/正常TERM及完整性后验通过；

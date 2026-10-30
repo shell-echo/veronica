@@ -1,5 +1,20 @@
 # Exact artifacts for bounded authentication-tool diagnostics
 
+## Disposable service-account authentication
+
+[CT198](../../plans/CT198_SERVICE_ACCOUNT_AUTHENTICATION.md) independently plans one
+private native UUID configuration with a disposable imported realm/client. The
+[experiment](../../plans/contract_foundation/SERVICE_ACCOUNT_AUTHENTICATION.md)
+covers client credentials, protected introspection and invalid/expired tokens.
+Run service_account_probe.py only after exact independent execution preflight,
+with the original cache and a new direct child of its CT198 owned scratch root.
+No administrator credentials, management API, SDK or platform identity is used.
+The lifecycle supervisor's optional ready callback has a separate 30-second
+budget and checks listener ownership around each bounded request. Existing
+lifecycle-only calls retain their original behavior. Offline tests use synthetic
+payloads and never start Keycloak. Real execution is still pending; this section
+does not authorize retries or establish lawful source trust/governance/currentness.
+
 [Catalog](artifacts.lock.json) pins Keycloak 26.8.1, Temurin 21.0.13+9 HotSpot
 macOS aarch64 JDK and the matching Keycloak third-party report. This is repository
 tooling metadata, not an Application lock, platform source-trust record or Gate.

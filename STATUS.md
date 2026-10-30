@@ -1,5 +1,10 @@
 # Veronica 项目状态
 
+[CT198 单一临时 service-account 认证机制](plans/CT198_SERVICE_ACCOUNT_AUTHENTICATION.md)
+`in_progress / service-account-authentication-subset`：独立临时realm/client的原生导入、
+凭据及受保护状态查询验证进行中；原生执行待精确前置双审。真实主体映射、
+治理授权/current及C3整体仍开放，不由本片随机测试身份补齐。
+
 [CT197 无诊断类的原生UUID配置验证](plans/CT197_NATIVE_UUID_CONFIGURATION.md)
 `accepted / native-uuid-configuration-subset`：一次原kc.sh调用通过，启动前505文件/
 14目录原包一致，providers仅README，运行前后无本项目诊断类。57样本仅末两次

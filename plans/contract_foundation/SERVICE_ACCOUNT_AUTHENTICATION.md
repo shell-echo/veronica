@@ -1,0 +1,56 @@
+# 单一临时 service-account 认证机制：边界与结果
+
+[CT198计划](../CT198_SERVICE_ACCOUNT_AUTHENTICATION.md)管理此 Repository 工具实验。
+当前实现和离线验证进行中，原生结果尚未取得；只有精确执行前双审通过才启动。
+
+## 独立预期与供给边界
+
+原包Keycloak26.8.1、Temurin21.0.13+9和第三方许可报告沿用精确字节锁，完整保留
+原LICENSE/NOTICE/legal。既有供应链核验与PGP/传递漏洞扫描限制继续存在，新增
+准入只为自有开发机内存数据库/短时loopback的随机测试材料；不接真实秘密或
+共享服务，HTTP未提供TLS/主机多用户隔离，不作为正式provider准入。
+
+通过原生启动导入一个随机realm、一个confidential service-account client和
+显式预选测试subject，关闭交互/隐式/密码grant及非必要client scopes。原生
+audience mapper精确加入同一client；不打开跳过audience检查的兼容选项。
+这都是外部provider试验数据，不是Lineage/OperationActorRef或治理权限。
+
+原[导入机制](https://www.keycloak.org/server/importExport#importing-a-realm-during-startup)
+在完整启动前处理data/import；无管理员登录/管理API。原
+[introspection audience变化](https://www.keycloak.org/docs/26.8.1/upgrading/#token-introspection-now-validates-audience-claim)
+要求查询client位于aud。按[RFC6749 §4.4](https://www.rfc-editor.org/rfc/rfc6749#section-4.4)
+与[RFC7662 §2](https://www.rfc-editor.org/rfc/rfc7662#section-2)核凭据和受保护状态
+查询；本片明确采用client_secret_post，仅在私有loopback试验中传递随机凭据。
+同tag原源码补核导入、service-account、audience与失效的实际条件，代码/测试
+不能反向定义协议预期。原[current供给缺口](GOVERNANCE_BOOTSTRAP_INPUTS.md)保持。
+
+## 有限请求与清理
+
+先复用严格单IPv4 loopback监听及master公开discovery。随后最多30秒内执行：
+
+| 次序 | 请求 | 独立预期 |
+|---|---|---|
+| 1 | 测试realm公开discovery | issuer/token/introspection URL逐项与预选端口/realm相同 |
+| 2 | 错误client secret换token | HTTP401/invalid_client，无access_token |
+| 3 | 正确client credentials | HTTP200/Bearer/1–8秒，无refresh/id token |
+| 4 | 错误查询凭据introspection | HTTP401/invalid_client，不披露active |
+| 5 | 正确查询刚取得token | active=true，预选issuer/client/subject/username/精确aud，整数exp |
+| 6 | 无效token查询 | HTTP200且只有active=false |
+| 7 | 等待完整expires_in+2秒后查询原token | HTTP200且只有active=false |
+
+共七次新HTTP加既有一次master公开GET，无重试/代理/重定向。每请求前后、等待
+期间重新观察自有组/唯一监听与全机可见端口；失败仍由同一finally清理自有组。
+curl请求体只走stdin，argv/env不携secret/token。响应只在内存；保留有界selected
+字段和状态码，拒绝秘密出现在这些记录；不保留token、原body或error_description。
+导入文件0600/目录0700；确认组停止后删除，核日志无随机secret/token。未知
+清理不宣称删除/完整性通过，保留私有现场停止；不重试或终止端口竞争者。
+
+只允许一次原kc.sh，正常TERM/143或等价认可退出，无KILL，组空/端口可重绑；
+原三包/六JAR/脚本、providers、无诊断类、完整JDK与上游保护输入前后保持。
+原生执行前后独立双审。无TLS、撤销/轮换、离线JWT验签、真实领域认证、治理
+供给/current、合法A/B或C3整体结论。
+
+## 当前验证
+
+离线测试与执行前审查进行中。原生调用尚未执行；后续记录实际通过、失败或
+受阻的范围，不把模拟响应当作真实组件结果。

@@ -1,0 +1,71 @@
+# 原可信根供给与跨进程来源认证前置
+
+[CT205独立计划](../CT205_ROOT_SOURCE_PREREQUISITES.md)记录当前核查范围。
+实现状态为`blocked / original-root-provisioning`；本页提供当前缺口/owner/恢复
+条件，不定义Root类型、信任配置格式、服务拓扑或新平台Gate。
+
+## 实际可达入口
+
+唯一架构为完整accepted r31及[C1精确输入](BLUEPRINT_INPUT_SCOPE.md)。以下为
+当前代码核查结果，不能用目录、项目授权或外部工具能力补成来源authority。
+
+| 入口 | 实际能力 | 不能提供的原输入 |
+|---|---|---|
+| [MappingStorage/MappingStore](../../spec/contract/source_inputs/service_account_mapping/local.py) | caller给sqlite3连接，根内context分配、原子/current及显式本进程根/PID守卫 | 没有原owner配置/认证producer/运行中Lineage来源；实例化仅测试；原连接/根来源未知 |
+| [候选launcher](../../spec/contract/source_inputs/service_account_mapping/run.py)与[锁](../../spec/contract/source_inputs/service_account_mapping/source_binding.json) | 锁完整r31/机械工具并运行离线suite | Blueprint接受记录/工具Digest不认证运行中的来源或reader |
+| [Keycloak探针](../../tools/auth_probe/service_account_probe.py)与[实测范围](SERVICE_ACCOUNT_AUTHENTICATION.md) | 临时realm/合成service account，精确issuer/subject/client/aud和introspection机制 | loopback HTTP、sslRequired=none；没有正式provider准入、canonical映射、原根/治理/独立current供给 |
+| [BP03 local source](../../spec/contract/source_inputs/oad_local_disposition/local.py) | r31 owner-local处置/current journal | 没有Lineage原身份发行、独立认证reader、真实跨边界披露准入 |
+| [原工具](../../tools/contract/README.md)及[工具准入](TOOLCHAIN_ADMISSION.md) | CPython/OpenSSL/SQLite的固定工具闭包，下载与完整性校验 | 工具HTTPS/版本/目录不是运行时Lineage来源身份、原root trust或Application准入 |
+
+现有r29 Environment/r30 Grant仍消费各自原锁的候选来源，不能自动迁到r31或
+供给原根。未见可以用一处局部守卫关闭的真实跨进程来源正面绕过；没有实际
+跨进程消费者/端点可在本片挂接。此前52项均为合成原输入下的本地机制测试。
+
+## 原职责与恢复所需输入
+
+r31 member00分离身份、存储副本和逻辑authority；member01只分配Lineage唯一
+writer与原子义务，未规定数据库拓扑；member04要求首次trust/source mapping/
+policy由既有独立认证actor在原authority边界授权供给，Lineage先认证reader，
+当前trust/policy和原owner披露同时适用；member08保留当前比较及跨owner发布。
+完整包/60ADR不能由这些摘要替代，也不能由下游计划创设新的bootstrap授权。
+
+| 缺失输入 | 原职责 | 恢复接入前至少可核什么 |
+|---|---|---|
+| 原owner与根选择来源 | 原Lineage owner；部署/物理存储选择属私有实现 | 谁合法供给该来源、owner/精确产品lineage与所选根/服务的绑定如何独立取得；不要求新Kernel Root ID或Blueprint规定路径 |
+| canonical主体/reader | Lineage Authority及原认证来源 | 原身份/namespace/parent/mapping可读内容、适用性/当前性与合法认证；外部subject/client/aud不能直接代替OperationActorRef |
+| 首次trust及验证材料 | BP03现有治理责任和原source owner，各不越权 | 独立于所读响应的授权供给、精确authority/范围、验证材料、policy revision/epoch与当前处置；原owner保留自身事实认证 |
+| 当前撤销/期限/轮换 | 对应trust/policy/身份/映射原owner | 当前非撤销/有效性与不可用处理；同一材料的自签、缓存年龄或本次响应不能自证当前 |
+| 原owner披露和read policy | 原owner及BP03分别供给 | 认证reader、产品lineage、一个target/action/purpose/representation/destination/environment/request的精确允许条件，缺维度不是wildcard |
+| 实际跨进程消费边界 | 后继实现选择的Client/Server/Adapter | 从已准入材料到peer/source owner，再到完整请求/原内容/当前证明的闭包；协议、SDK、实现Revision分锁，失败不泄露受保护内容 |
+
+上表是工作前置/owner路由，不是新Schema/正式Contract、身份记录或验证证据。
+资料可以是明确授权的非生产来源；合成fixture只能单列为机制验证。原owner/
+验证材料及current/read-policy缺失时，创建本地凭据、证书或原始记录不能变成
+真实信任。原发行/root bootstrap如果在r31仍有未定授权语义，先走独立Blueprint
+候选/接受；Contract或Repository计划不能给ProjectControl owner新增领域身份。
+
+## 有限切片选择与成熟机制
+
+SQLite/JCS与显式根/PID规则继续有效，解决本地状态和误用，不解决原供给。
+原Keycloak认证试验可供后继机制比较，但当前无TLS和平台身份/治理接入。
+已准入Python/OpenSSL为标准TLS提供工具基础；其peer材料、scope与原owner的
+合法绑定及current/read policy仍需上表输入。通用TLS或provider服务不能自行
+决定谁是Lineage Authority。自行HMAC/签名/Root标记也不能关闭这些前置。
+
+因此当前交付为可审查的阻塞/恢复记录，runtime/tests/SQL/schema/锁不变，不加
+拒绝式stub或新的旁路守卫。后继先选定一个原供给producer/owner和可消费输入
+边界；输入已可核时再立单来源typed接入/标准跨进程机制片，合成机制与真实
+来源声明分别验收。尚未做技术选型/新增依赖/正式provider或Application准入。
+
+## 当前验证与状态
+
+本片只读核当前工具闭包/完整r31独立预期，检查7路径编码/本地链接与
+Git diff --check；12项受测字节及39保护输入与前片一致。原CT204当前及独立
+28文件源树各52项证据按未变代码复用；本片没有重新运行52项、native、TLS/
+Keycloak或其它服务。两路独立原目标/权威/代码入口/证据审查各P1/P2/P3及
+blocker/major/minor均0/0/0，无必要finding，集中返修0轮；仅接受当前阻塞与恢复
+前置记录，不将记录完成写成认证实现/通过。
+
+原身份/parent/namespace/mapping、可信根原始供给/合法认证/current/期限非撤销、
+跨进程来源协议、完整发布审计/治理与C3整体仍开放。恢复条件是原输入可消费、
+权威/适用范围和认证/当前性可核，并建立独立实施片；文档/合并不关闭阻塞。

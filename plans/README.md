@@ -1,5 +1,9 @@
 # 实施切片计划索引
 
+[CT205 原可信根供给与跨进程来源认证前置](CT205_ROOT_SOURCE_PREREQUISITES.md)
+`blocked / original-root-provisioning`：缺可消费原Lineage根分配、独立trust/current
+及reader/治理输入；实际入口/恢复记录完成且双审各0/0/0，来源认证实现未开始。
+
 [CT204 映射根句柄的进程归属](CT204_PROCESS_OWNED_MAPPING_ROOT.md)
 `accepted / process-owned-mapping-root-subset`：拒绝fork继承根触碰父连接，
 合法新进程需新连接/显式根；当前/28文件独立源树各52项、双审0/0/0通过。

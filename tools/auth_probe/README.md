@@ -216,3 +216,31 @@ is processor-free; each case runs once, and cold failure stops the sequence.
 The dedicated offline tests need no original cache or prior native directory.
 Controlled component results cannot establish the real application's first read,
 successful provider lifecycle or source authentication/governance.
+
+## Application first PID consumption
+
+[CT196](../../plans/CT196_FIRST_USE_OBSERVATION.md) uses the original Narayana
+Process SPI with FirstUseProcess, a temporary subclass of the original UUID
+implementation. It records at most 32 frames and 16 KiB on its first getpid call;
+the original superclass supplies the value. This is the first use of the selected
+diagnostic implementation, not the earliest bean read or an uninstrumented trace.
+
+first_use_probe.py first compiles and checks FirstUseFixture with the original
+Recorder/consumer. Only a passing component with verified cleanup admits one
+private original kc.sh start-dev invocation. A single-class diagnostic JAR goes
+in the private providers directory; the original launcher handles rebuilding.
+The original strict listener/GET supervisor is reused without modifications.
+The record PID must match the same-run readiness listener. Missing classes,
+ambiguous records or listeners fail; there is no automatic retry.
+
+The 13 offline tests use mocks and no original cache. Native compilation,
+component and application execution require exact independent preflight first.
+No login, token acquisition or domain identity/governance follows from this probe.
+
+The admitted single invocation has completed: compilation and the component
+passed, followed by one original Keycloak instance. Its unique first-use record
+belongs to the same readiness listener JVM; the bounded trace includes recovery
+service initialization through Uid and Utility.getpid, with truncation explicit.
+Strict IPv4 listener/discovery, TERM/143 without KILL, owned group/port cleanup and
+original input/JDK integrity checks passed. Both independent actual-result reviews
+found no findings. This slice has no remaining native invocation allowance.

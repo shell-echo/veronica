@@ -1,11 +1,18 @@
 # Veronica 项目状态
 
+[CT196 原应用PID首次消费观察](plans/CT196_FIRST_USE_OBSERVATION.md)
+`accepted / first-use-observation-subset`：唯一编译/组件/原Keycloak调用已通过。
+实际首用栈见恢复服务初始化经Uid到Utility.getpid，32帧明确截断；首用PID与
+就绪监听同为56705。唯一127.0.0.1:55871、固定discovery与TERM/143通过，
+无KILL，组/端口及原包/JDK/保护输入后验通过；实际独立双审各0/0/0。
+仅为诊断配置下的首用和有限生命周期，最早Bean/无插桩路径及C3整体仍开放。
+
 [CT195 原运行时属性安装与缓存观察](plans/CT195_RUNTIME_PROPERTIES.md)
 `accepted / runtime-properties-observation-subset`：首次缺类失败保留；增锁同原包
 唯一owner后，仅一次新根恢复通过编译及cold/late，原工厂安装、有效属性和
 缓存身份已取得实际结果。两例各两空TCP样本、TERM/143、无KILL，组/JDK及
-保护输入后验通过；实际独立双审各0/0/0。应用首次读取/服务仍未证明，CT189
-仍blocked；后继另建计划，核原应用首次读取的观察与独立启动前置。
+保护输入后验通过；实际独立双审各0/0/0。该片仅证组件行为，原应用后继诊断
+见CT196；最早Bean读取与CT189原配置阻塞仍开放。
 
 [离线测试检出独立性修复](plans/PR11_OFFLINE_TEST_REPAIR.md)
 `accepted / offline-test-isolation-subset`：两个必要P2及独立复核补出的父目录软链
@@ -16,51 +23,56 @@
 `accepted / startup-property-bridge-subset`：5项测试无跳过通过，三种原shell
 观察/四次假Java记录证明属性位置、env→append→CLI顺序、引号与status10参数
 保留；三个组退出0并核空，旧包/现场/保护输入保持。原包静态录制调用已接到
-系统属性→工厂路径；实际独立双审各0/0/0。未运行JVM/Keycloak；真实反射安装、
-最终取值/首次Bean读取和旧FD183来源仍未知，CT189仍blocked。
+系统属性→工厂路径；实际独立双审各0/0/0。该片只执行原shell/假Java；组件反射
+安装/取值见CT195，插桩PID首用/有限生命周期见CT196。最早Bean读取和旧FD183
+来源仍开放，CT189原配置仍blocked。
 
 [CT193 Narayana process-id 机制与有限合成验证](plans/CT193_NARAYANA_PROCESS_ID.md)
 `accepted / narayana-process-id-mechanism-subset`：实际编译退出0；default两样本
 唯一自有127.0.0.1:52538且id=52538，uuid原生属性选类且两样本无TCP。两模式
 均TERM/143、无KILL；组/端口收敛，新JDK459文件/550条目与原TAR一致，旧输入
 与现场保持。11项离线测试及实际结果独立双审各0/0/0通过。首次解包界限错误
-已修正，失败现场保留且未消耗组件模式。只接受独立组件机制，未重启Keycloak；
-旧FD183创建者/原配置桥接仍未知，CT189仍blocked，后继先核参数传递与初始化覆盖。
+已修正，失败现场保留且未消耗组件模式。该片只证独立组件机制；原shell桥接、
+反射安装组件与插桩原应用后继分别见CT194–196。旧FD183创建因果和CT189原配置
+阻塞仍开放，不按本片再次启动。
 
 [CT192 一次有界监听关联诊断](plans/CT192_BOUNDED_CORRELATION_DIAGNOSTIC.md)
 `accepted / bounded-correlation-diagnostic-subset`：前置及执行前双审通过后仅运行
 一次；预选 P=55206，同次自有组唯一监听为 127.0.0.1:55240，全机可见 P 查询
 为空，32 样本/窗口完整，严格拒绝且零 GET。TERM 后需 KILL，组空、P/Q 可重绑、
 新 JDK/原包/保护输入保持。实际结果双审各 0/0/0，无必要 finding；有限关联
-完成，服务未就绪/正常停机未过，CT189 仍 blocked，创建来源仍未知，不再次启动。
+完成；该次服务未就绪/正常停机未过，CT189原配置仍blocked，旧监听创建因果
+仍未知。后继机制与诊断配置结果见CT193–196，该片不再次启动。
 
 [CT191 同次监听归属观察与恢复前置](plans/CT191_LISTENER_OBSERVATION.md)
 `accepted / listener-observation-subset`：PID/PGID/FD、真实查询时间界、全机端口
 核对和读取后复核已进入同次结果；异常行拒绝前留证、空组跳过不伪造查询。
-45 项控制器测试通过，独立双审各 0/0/0，无必要 finding。未运行原生或 tracing，
-未证明 Java 创建栈；CT189 与真实治理/认证仍受阻。后继先独立确定有界关联
-诊断或创建栈方案的运行前置，不直接恢复实例。
+45 项控制器测试通过，独立双审各 0/0/0，无必要 finding。该片未运行原生或
+tracing，未证明旧监听Java创建栈；同次有界关联已由CT192完成，后继组件与
+诊断应用见CT193–196。旧FD因果及真实治理/认证仍开放。
 
 [CT190 监听静态来源与启动前预期记录](plans/CT190_LISTENER_PROVENANCE.md)
 `accepted / listener-provenance-recording-subset`：有限静态来源已分层，实际 TCP
 原因仍未知；预期记录先于启动独占写入，拒绝/清理 unknown 保留同次目标。
 8 项新增模拟和 3 项受影响控制器/OS 路径通过，原 23+1 未变范围复用；独立双审
-各 0/0/0，无必要 finding。原生实例未运行、监听规则未放宽；CT189 就绪与真实
-身份/治理/current 仍受阻，下一步先独立评估同次关联及创建来源的恢复前置。
+各 0/0/0，无必要 finding。该片未运行原生、未放宽监听；同次关联见CT192，
+后继机制/配置/诊断运行见CT193–196。CT189原配置及真实身份/治理/current仍开放。
 
 [CT189 本机非生产 provider 生命周期](plans/CT189_PROVIDER_LIFECYCLE.md)
 `blocked / provider-startup-listener-unproven`：控制器 23 项测试及末次定向补测通过，
 两路执行前复核通过；真实实例和受控恢复均被监听允许集拒绝，未证明就绪。
 恢复保留了被拒的 IPv4 loopback 样本，来源/与预选 HTTP 端口关系未明；自有组/
-端口均收敛、JDK/原三包不变。无登录/发证/治理准入，后继先静态定位该监听，
-再独立评估恢复前置，当前不再启动实例；实际失败结论已独立双审确认，各 0/0/0，无新增必要 finding。
+端口均收敛、JDK/原三包不变。无登录/发证/治理准入；该片原配置不再启动，
+静态、关联与后继诊断见CT190–196，不反向改标旧失败。实际失败结论已独立
+双审确认，各0/0/0，无新增必要finding。
 
 [CT188 认证工具实际包与有限版本诊断](plans/CT188_AUTH_PROBE_TOOLCHAIN.md)
 `accepted / auth-tool-version-diagnostic-subset`：原精确包/静态审查与独立执行前复核
 通过，实际 Temurin 21.0.13+9-LTS、Keycloak 26.8.1 各一次版本命令均退出 0；
 发行字节/模式不变、组为空。按先验场景的实际结果独立双审各 0/0/0，无必要
 finding；10 路径/969 本地链接及原工具/输入后验通过。TCP 仅单次采样，接受范围
-只为本机有限版本诊断；provider 服务、真实治理/认证/current 与 C3 整体仍开放。
+只为本机有限版本诊断；后继诊断配置的有限生命周期见CT196，真实治理/认证/
+current与C3整体仍开放。
 
 [CT187 独立治理供给输入与方向](plans/CT187_GOVERNANCE_BOOTSTRAP_INPUTS.md)
 `blocked / governance-bootstrap-inputs-unavailable`：主会话按委托自主选单 ClientApplication

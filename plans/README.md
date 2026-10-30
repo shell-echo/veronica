@@ -1,5 +1,9 @@
 # 实施切片计划索引
 
+[PR11 离线测试检出独立性修复](PR11_OFFLINE_TEST_REPAIR.md)
+`in_progress / offline-test-isolation`：修复原缓存/目录未具备时的离线测试失败，
+仅第一方模拟与干净源树验证，不运行已消耗的shell/JVM/provider观察。
+
 [CT194 原启动属性桥接与初始化覆盖](CT194_STARTUP_PROPERTY_BRIDGE.md)
 `accepted / startup-property-bridge-subset`：5项测试/三种原shell观察通过，四份
 假Java argv证参数位置、顺序、引号与status10保留，清理/输入后验及双审通过。

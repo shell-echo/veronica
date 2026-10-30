@@ -179,3 +179,9 @@ all three shells exited 0 and their groups were verified empty. Original inputs
 and prior observations remain unchanged. Do not rerun this consumed scope.
 Actual JVM values, reflective installation and first bean reads still need an
 independently planned observation.
+
+Offline Narayana tests own an isolated temporary RUNS root; ordinary startup
+guards use first-party bytes and directories. They require neither the ignored
+distribution cache nor a previous native run. Only explicitly opted-in shell
+observations load the original ZIP. Fresh-source validation is recorded in the
+[offline repair](../../plans/PR11_OFFLINE_TEST_REPAIR.md).

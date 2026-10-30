@@ -8,6 +8,7 @@ import stat
 import tempfile
 import unittest
 import zipfile
+from unittest.mock import patch
 
 SPEC = importlib.util.spec_from_file_location("narayana_helpers", Path(__file__).with_name("narayana_probe.py"))
 n = importlib.util.module_from_spec(SPEC)
@@ -49,7 +50,6 @@ def new_work_root(path):
 class StartupTests(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
-        cls.script = original_script()
         cls.stub = STUB.read_bytes()
 
     def run_wrapper(self, name, options, append="", cli=(), relaunch=False):
@@ -59,7 +59,7 @@ class StartupTests(unittest.TestCase):
         directory.mkdir(mode=0o700)
         script = directory / "keycloak/bin/kc.sh"
         script.parent.mkdir(parents=True, mode=0o700)
-        script.write_bytes(checked_script(self.script, json.loads(LOCK.read_text())))
+        script.write_bytes(original_script())
         fake = directory / "fake-java"
         fake.write_bytes(self.stub)
         fake.chmod(0o700)
@@ -98,24 +98,28 @@ class StartupTests(unittest.TestCase):
         return rows
 
     def test_01_script_drift_is_rejected(self):
-        for changed in (self.script + b"\n", self.script[:-1] + b"X"):
+        data = b"first-party offline guard fixture\n"
+        lock = {"size": len(data), "sha256": hashlib.sha256(data).hexdigest()}
+        self.assertEqual(checked_script(data, lock), data)
+        for changed in (data + b"\n", data[:-1] + b"X"):
             with self.assertRaises(n.p.ProbeFailure):
-                checked_script(changed, json.loads(LOCK.read_text()))
+                checked_script(changed, lock)
 
     def test_02_old_existing_and_symlink_roots_are_rejected(self):
-        for root in (ROOT / "plans/contract_foundation/.checks/ct193-20261029/next", RUNS):
-            with self.assertRaises(n.p.ProbeFailure):
-                new_work_root(root)
-        future = RUNS / "not-created-guard-root"
-        self.assertEqual(new_work_root(future), future)
-        link = Path(tempfile.mkdtemp(prefix="guard-", dir=RUNS))
-        link.rmdir()
-        link.symlink_to(ROOT / "tools", target_is_directory=True)
-        try:
-            with self.assertRaises(n.p.ProbeFailure):
-                new_work_root(link)
-        finally:
-            link.unlink()
+        parent = ROOT / "plans/contract_foundation/.checks/pr11-offline-tests"
+        parent.mkdir(mode=0o700, parents=True, exist_ok=True)
+        with tempfile.TemporaryDirectory(prefix="startup-", dir=parent) as temporary:
+            runs = Path(temporary)
+            with patch.dict(globals(), RUNS=runs):
+                for root in (ROOT / "plans/contract_foundation/.checks/ct193-20261029/next", runs):
+                    with self.assertRaises(n.p.ProbeFailure):
+                        new_work_root(root)
+                future = runs / "not-created-guard-root"
+                self.assertEqual(new_work_root(future), future)
+                link = runs / "outside"
+                link.symlink_to(ROOT / "tools", target_is_directory=True)
+                with self.assertRaises(n.p.ProbeFailure):
+                    new_work_root(link)
 
     @unittest.skipUnless(os.environ.get("VERONICA_CT194_WRAPPER_RUN") == "1", "requires reviewed CT194 wrapper invocation")
     def test_10_environment_property_reaches_vm_argv(self):

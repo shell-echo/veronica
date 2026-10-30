@@ -16,7 +16,12 @@ SPEC.loader.exec_module(n)
 
 class ProbeTests(unittest.TestCase):
     def setUp(self):
-        self.root = Path(tempfile.mkdtemp(prefix="unit-", dir=n.RUNS))
+        parent = n.ROOT / "plans/contract_foundation/.checks/pr11-offline-tests"
+        parent.mkdir(mode=0o700, parents=True, exist_ok=True)
+        self.root = Path(tempfile.mkdtemp(prefix="narayana-", dir=parent))
+        runs = patch.object(n, "RUNS", self.root)
+        runs.start()
+        self.addCleanup(runs.stop)
         self.jar = self.root / "component.jar"
         self.jar.write_bytes(b"fixture")
 

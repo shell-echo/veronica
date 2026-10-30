@@ -1,5 +1,9 @@
 # Veronica 项目状态
 
+[离线测试检出独立性修复](plans/PR11_OFFLINE_TEST_REPAIR.md)
+`in_progress / offline-test-isolation`：干净源树已复现两个必要P2，正在隔离临时
+根并将原ZIP读取延迟到显式shell观察；原native额度和真实属性未证边界不变。
+
 [CT194 原启动属性桥接与初始化覆盖](plans/CT194_STARTUP_PROPERTY_BRIDGE.md)
 `accepted / startup-property-bridge-subset`：5项测试无跳过通过，三种原shell
 观察/四次假Java记录证明属性位置、env→append→CLI顺序、引号与status10参数

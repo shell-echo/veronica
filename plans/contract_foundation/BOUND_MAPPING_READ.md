@@ -48,8 +48,14 @@ LocalMatch仍仅局部状态/cut Digest，不返回actor/authenticated/authorize
 28项通过；原断言均保留或加强为完整Binding，新的SQLite trace和source tripwire
 验证wrong-context在状态读取前拒绝。新双源/限制串用和完整输入alias用例通过。
 无Git/旧缓存的独立28文件源树也28项通过，原工具/r31前后核验及39项保护输入
-（含schema/源绑定/launcher与CT198十四份raw）保持；独立双审尚待完成。
+（含schema/源绑定/launcher与CT198十四份raw）保持。两路独立代码/断言/结果
+审查各P1/P2/P3及blocker/major/minor均0/0/0，无必要finding、集中返修0轮。
 不运行provider/JVM/新服务。
+
+此28项仍包括原本地writer/读者的实际磁盘重开、两连接竞争、WAL、只读和
+故障回滚检查，不以新5个接口反例替换这些业务断言；原23项只是改用完整
+Binding，scope/current校验更强。代码状态与受测字节保持，结果文档不构成
+重跑旧native或无关全量的理由。私有API签名变化不改变原Cut/Command编码。
 
 这里只接受显式预期下的owner内部局部消费；原供给、真实认证/current信任、
 存储分配、完整发布审计、治理及C3整体保持开放。后继应围绕一个真实原输入

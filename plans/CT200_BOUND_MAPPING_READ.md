@@ -2,7 +2,7 @@
 
 ## 状态、剩余缺口与可达范围
 
-`in_progress / bound-mapping-read-subset`。CT199已验证合成来源下的owner本地
+`accepted / bound-mapping-read-subset`。CT199已验证合成来源下的owner本地
 record/restrict/current cut，但真实身份/parent/namespace发行、原存储分配、
 source认证/current信任及治理供给仍缺，不能靠provider active或一个Digest补齐。
 
@@ -73,3 +73,21 @@ source绑定/机械helpers及旧CT198原raw保持。无关旧证据按未变范�
 先更新计划。Rollback用新显式提交/独立后继，不改共享历史。初次交付后最多
 两轮集中返修。这里只补显式预期下的owner内部局部读取；原供给、真实namespace/
 parent合法性、认证/非撤销/期限/current信任、完整发布审计/治理及C3整体仍开放。
+
+## 实际验证与有限接受
+
+旧接口上的新selector-only拒绝反例先出现24项中1失败，保留其原结果；它只说明
+旧简化入口不满足新consumer要求，不反向改写CT199固定owner的有限结论。
+收紧后当前及无Git/旧缓存的28文件源树各28项通过，原23断言保留或加强为全
+Binding调用，新增5项覆盖旧入口、三canonical维度/SQLite trace空、部分/额外
+字段tripwire、双源相同selector/一方受限和完整输入冻结。原磁盘重开/竞争/WAL/
+只读/回滚/损坏/旧cut/幂等/严格字符测试仍通过。
+
+完整r31和原工具在两环境前后核验，schema/源绑定/launcher不改，39保护输入
+含CT198十四份raw保持。代码/测试独立双审各P1/P2/P3及blocker/major/minor均
+0/0/0，无必要finding、集中返修0轮；后续仅结果文档，未重跑Keycloak/JVM或
+无关旧候选。编码字节不变，移除私有selector-only调用，不增兼容/重复wrapper。
+
+只接受合成输入下显式预期的内部当前读取；同context指向另一个DB仍无法识别，
+API也不认证预期来源或存储分配。下一片需围绕原owner稳定供给和真实来源链
+选定有限输入，不能把这项结构比较当成身份/治理或C3完成。

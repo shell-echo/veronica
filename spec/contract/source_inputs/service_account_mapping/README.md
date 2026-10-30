@@ -142,5 +142,7 @@ strict original-string controls, pre-construction unsafe-mode rejection and
 transactional write-readback. [CT200](../../../../plans/CT200_BOUND_MAPPING_READ.md)
 adds explicit complete read expectations and cross-context/alias coverage. Its
 28-test suite passes both in the current tree and a 28-file source export without
-Git/caches. Independent review of this increment is pending. This remains synthetic-domain validation with real
+Git/caches; the original writer/concurrency/rollback assertions remain covered.
+Both independent reviews found no necessary findings in this increment. Schema,
+source bindings and original helper/tool inputs are unchanged. This remains synthetic-domain validation with real
 SQLite transactions, not real source authentication or governance admission.

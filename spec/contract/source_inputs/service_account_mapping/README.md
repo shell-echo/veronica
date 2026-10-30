@@ -192,7 +192,9 @@ root selection and real source authentication remain missing.
 
 CT202 preserves those 33 checks under the root API and adds eight allocation tests.
 Both current and independent 28-file source-export runs pass all 41 tests; exact
-candidate double review is pending. The pre-change raw constructor counterexample
+candidate double review reports zero necessary findings in both reviews. Only
+result documents changed after the tested code; the original tools, source locks
+and 39 protected inputs remain unchanged. The pre-change raw constructor counterexample
 failed as expected (34 tests, one failure). This demonstrates the new API requirement
 and prior reachable source selection, not a proven production authorization bypass.
 Root-local allocation does not complete real identity/lineage issuance, root trust,

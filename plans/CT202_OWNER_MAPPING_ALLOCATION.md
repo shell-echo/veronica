@@ -2,7 +2,7 @@
 
 ## 状态、剩余缺口与实际可达范围
 
-`in_progress / owner-root-mapping-allocation-subset`。前片固定单实例构造连接；
+`accepted / owner-root-mapping-allocation-subset`。前片固定单实例构造连接；
 本片实施前，不同实例可从另一同context数据库构造，并各自报告局部match。真实调用方
 只有本候选测试，无Lineage服务、原owner分配或独立source认证producer。
 完整r31规定逻辑authority唯一writer/原子义务，不指定数据库拓扑或可信根。
@@ -78,3 +78,13 @@ idempotency隔离、missing open不创建、readonly不隐式write、分配故�
 历史；初次交付后最多两轮集中返修。真实身份/parent/namespace、mapping合法
 发行、根分配来源/独立认证/期限非撤销/current信任、完整发布审计、治理与C3
 整体仍开放。同根局部producer不等于真实Lineage服务或跨根唯一/物理fence。
+
+## 验收结果
+
+实现及所选有限范围验收完成。修前新要求raw构造反例34项中1失败，原33项
+通过；修后当前及无Git/缓存28文件源树各41项通过，无跳过。原33业务断言
+迁移保留、新8项实际SQLite分配/隔离/回滚/重开检查通过。39保护输入与原
+schema/源锁/工具保持；9路径/编码/本地链接/diff-check通过。两路独立实现/
+断言/结果审查各P1/P2/P3及blocker/major/minor均0/0/0，无必要finding，集中
+返修0轮。结果文档不改变受测代码，按范围复用有效证据；未重跑无关全量或
+native。只接受同一另行可信根内的局部分配，真实根供给/跨根认证及C3不关闭。

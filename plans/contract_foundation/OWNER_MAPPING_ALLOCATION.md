@@ -38,7 +38,9 @@ readonly/关闭失败不fallback和损坏/触发器事务回读继续保留。�
 missing open不写/不可override、跨context幂等/current隔离、磁盘分配竞争与
 重开、分配IGNORE/改写回滚及不修复损坏、readonly纯读/缺失不建、根连接与
 context alias固定。独立无Git/缓存28文件源树同样41项通过；精确candidate
-双审待完成。
+两路独立审查各P1/P2/P3和blocker/major/minor均0/0/0，无必要finding；
+集中返修0轮。9路径/编码/本地链接/diff-check通过，受测代码字节保持，结果
+文档按未变范围复用已有测试，不冒称最终版本重跑全量或真实服务端到端。
 旧39保护输入保持；本片不运行provider/JVM或无关全量。
 
 同一可信根只是本片前提。换成不同自洽根、任意私有Python/SQL整库改写、文件

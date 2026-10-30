@@ -99,6 +99,17 @@ def assert_inactive(status, value):
     n.require(status == 200 and set(value) == {"active"} and value["active"] is False, "token was not strictly inactive")
 
 
+def contains_sensitive(value, sensitive):
+    """Inspect original JSON strings, before escaping can hide a sensitive value."""
+    if isinstance(value, str):
+        return any(item in value.encode("utf-8") for item in sensitive)
+    if isinstance(value, dict):
+        return any(contains_sensitive(key, sensitive) or contains_sensitive(item, sensitive) for key, item in value.items())
+    if isinstance(value, list):
+        return any(contains_sensitive(item, sensitive) for item in value)
+    return False
+
+
 def exercise(port, realm, secret, subject, sensitive, checkpoint, deadline, observations=None):
     origin = f"http://127.0.0.1:{port}/realms/{realm}"
     observations = observations if observations is not None else []
@@ -114,7 +125,7 @@ def exercise(port, realm, secret, subject, sensitive, checkpoint, deadline, obse
                 "introspect": ("error", "active", "iss", "client_id", "sub", "username", "aud", "exp")}
         selected = {key: value[key] for key in keys[endpoint] if key in value}
         encoded = json.dumps(selected).encode()
-        n.require(len(encoded) <= 4096 and not any(item in encoded for item in sensitive), "selected response is unsafe to record")
+        n.require(len(encoded) <= 4096 and not contains_sensitive(selected, sensitive), "selected response is unsafe to record")
         observations.append(dict(endpoint=endpoint, http_status=status, selected=selected))
         return status, value
     status, data = call("discovery")

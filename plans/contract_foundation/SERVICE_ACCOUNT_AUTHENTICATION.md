@@ -24,6 +24,16 @@ audience mapper精确加入同一client；不打开跳过audience检查的兼容
 同tag原源码补核导入、service-account、audience与失效的实际条件，代码/测试
 不能反向定义协议预期。原[current供给缺口](GOVERNANCE_BOOTSTRAP_INPUTS.md)保持。
 
+固定26.8.1的[RealmManager](https://github.com/keycloak/keycloak/blob/26.8.1/services/src/main/java/org/keycloak/services/managers/RealmManager.java)
+先导入用户再补未关联的service account；
+[UserRepresentation](https://github.com/keycloak/keycloak/blob/26.8.1/core/src/main/java/org/keycloak/representations/idm/UserRepresentation.java)
+中的serviceAccountClientId指clientId。具体datastore对预选用户ID/关联保留未由
+本次静态链完整证明；这是按导入配置提出、原生调用必须逐项对照的测试目标，
+不预先宣称sub已保留，也不从返回sub反向改写预期。
+[AccessTokenIntrospectionProvider](https://github.com/keycloak/keycloak/blob/26.8.1/services/src/main/java/org/keycloak/protocol/oidc/AccessTokenIntrospectionProvider.java)
+用原签名/issuer及IS_ACTIVE校验，并在无preferred_username时补原session用户名；
+这些是provider行为，不能替代平台canonical mapping/治理授权。
+
 ## 有限请求与清理
 
 先复用严格单IPv4 loopback监听及master公开discovery。随后最多30秒内执行：

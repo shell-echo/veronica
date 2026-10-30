@@ -65,11 +65,33 @@ getpid调用原super getter后用JDK StackWalker记录最多32帧，AtomicBoolea
 当前及无Git/原缓存/旧scratch的干净源树各13项离线测试通过；JVM/OS/HTTP均mock，
 涵盖原Java file:/ URI、负值、PID/来源/
 边界、唯一记录/软链、组件失败不启动、unknown不读、不接受KILL、原应用参数
-及单class打包、ready软链/不完整超时与编译失败不启动。执行前双审尚待完成；
-本片尚未运行JVM/Keycloak。
+及单class打包、ready软链/不完整超时与编译失败不启动。执行前双审各0/0/0后，
+唯一原生调用已结束；实际结果如下。
 原三包、旧现场、架构/机器输入/26CSV和旧工具按计划保护，未受影响旧测试复用。
-实际编译、组件、应用首用/就绪和正常停机不能由模拟代替，见[审查](CT196_REVIEW.md)。
+实际编译、组件、应用首用/就绪和正常停机分别由原raw核验，见[审查](CT196_REVIEW.md)。
+
+| 阶段 | 实际结果 | 清理 |
+|---|---|---|
+| 编译 | 56451，exit0，5.849s；仅诊断类/夹具两class | 无信号，组空 |
+| 组件 | 56622，值-1822285739，原Utility.getpid首帧；777字节/2帧未截断，重复读取不增记录；两空TCP样本 | TERM/143，0.908s，无KILL/组空 |
+| 原应用 | 56705，唯一127.0.0.1:55871/FD250；67样本中两次非空，公开discovery通过；8588字节/32帧明确截断 | TERM/143，48.841s，无KILL/组空/端口可绑 |
+
+控制器退出0/63.326s。应用record PID56705对应同次readiness listener，原有符号
+值26687374、线程1。保留栈内的调用路径为KeycloakMain.start经Quarkus启动、
+原录制startRecoveryService任务、NarayanaJtaRecorder/QuarkusRecoveryService、
+RecoveryManager/AtomicActionRecoveryModule初始化、Uid到Utility.getpid；其中间
+帧保留在有界原记录，省略表示不作为完整路径结论。最后保留帧为Optional.orElseGet，
+truncated=true，不把32帧当全栈。诊断class来源为私有providers JAR，原UUID
+和Narayana调用者为锁定原JAR，这才证明本次Class.forName可见性。
+
+新JDK459文件/550条目独立按原TAR重核字节/过滤模式。六JAR保持，单class JAR
+与编译字节一致，其SHA为3ee6dae6e5e832c2e7cf50fedb414f20fbe705b5102c70580c522836ff550a0c。
+原三包、旧展开964文件/1072模式、六旧JDK、CT192–195原始输出及保护125/17/56/4、
+26CSV/两个binding和原admitted工具前后核验通过。实际独立双审两套分级均各
+0/0/0，无必要finding；原始
+服务日志保留且不回贴，公开discovery沿用原控制器校验结果，未进行登录或发证。
 
 原应用最早Bean读取、无插桩首用、旧FD183来源、真实身份/治理/current、合法
-A/B和C3整体保持开放。即使本次诊断实例通过，也仅接受该插桩配置下的有限
-观察；下一步须依据实际结果再选择独立范围，不复用已消费额度。
+A/B和C3整体保持开放。仅接受本次插桩配置下的有限观察；CT189旧失败结论不
+改变。后继另建计划，先核无诊断类配置验证与后续认证/治理接入前置，不复用
+已消费额度。

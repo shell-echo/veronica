@@ -2,7 +2,7 @@
 
 ## 状态、Scope 与输入
 
-`in_progress / first-use-observation-preflight`。输入为[CT195](CT195_RUNTIME_PROPERTIES.md)、
+`accepted / first-use-observation-subset`。输入为[CT195](CT195_RUNTIME_PROPERTIES.md)、
 [原属性安装](contract_foundation/RUNTIME_PROPERTIES_OBSERVATION.md)、[CT194桥接](contract_foundation/STARTUP_PROPERTY_BRIDGE.md)、
 [原生命周期](CT189_PROVIDER_LIFECYCLE.md)、[工具准入](contract_foundation/AUTH_PROBE_TOOLCHAIN_ADMISSION.md)
 及现有受审生命周期控制器。唯一架构仍accepted r31/C1；本片为Repository诊断，
@@ -87,6 +87,27 @@ plans/contract_foundation/.checks/ct196-20261030/；离线测试仅用既有安�
 范围/输入/验证实质变化先改计划，保留失败现场和可审查diff。Rollback用新显式
 提交/独立后继，不重写共享历史或删除用户工作。
 
-即使诊断实例通过，也只接受插桩配置下的首次PID消费和有限生命周期。原应用
+## 实际结果与当前范围
+
+执行前独立双审各0/0/0后仅运行一轮，控制器退出0/63.326s。编译56451退出0/
+5.849s；组件56622的原Utility首帧、值-1822285739、两帧未截断及重复读取唯一
+777字节记录通过，两TCP空样本，TERM/143、0.908s。随后原kc.sh实例56705通过
+就绪：67样本中仅两样本有同一自有127.0.0.1:55871/FD250监听，固定discovery
+经原curl校验issuer/token_endpoint；TERM/143、48.841s，无KILL、组空/端口可绑。
+
+应用唯一8588字节首用记录PID56705与就绪监听相同，值26687374、线程1，32帧
+truncated=true。栈内见KeycloakMain.start、原录制startRecoveryService任务、
+NarayanaJtaRecorder.startRecoveryService、QuarkusRecoveryService、恢复模块初始化、
+Uid及Utility.getpid；不是完整栈或最早Bean读取。诊断类实际来源为私有单class
+JAR，原UUID/Narayana来源精确匹配锁，类可见性在本次运行得到正面见证。
+
+新JDK459文件/550条目按原TAR内容与data_filter后落盘模式核验，六原JAR、原三包、六旧JDK、
+保护125/17/56/4、26CSV/binding、CT192–195原raw与原工具前后保持；三个新组均
+核空。13项当前/干净源树mock及路径/链接检查通过。实际独立双审两套分级
+均各0/0/0，无必要finding；
+运行代码、夹具、锁和受测依赖未变，后续仅补结果文档。
+
+只接受本次插桩配置下的首次PID消费和有限生命周期。原应用
 最早Bean读取、无插桩路径、旧FD因果、真实身份/治理/current、合法A/B及C3整体
-仍开放。运行失败时如实记录阻塞，不用组件正例替代应用观察，不继续启动。
+仍开放。本片原生额度已用完，后继须另建计划；先核无诊断类配置验证与后续
+认证/治理接入的独立前置，不把本次受控正例反向改标CT189旧失败。

@@ -236,3 +236,11 @@ ambiguous records or listeners fail; there is no automatic retry.
 The 13 offline tests use mocks and no original cache. Native compilation,
 component and application execution require exact independent preflight first.
 No login, token acquisition or domain identity/governance follows from this probe.
+
+The admitted single invocation has completed: compilation and the component
+passed, followed by one original Keycloak instance. Its unique first-use record
+belongs to the same readiness listener JVM; the bounded trace includes recovery
+service initialization through Uid and Utility.getpid, with truncation explicit.
+Strict IPv4 listener/discovery, TERM/143 without KILL, owned group/port cleanup and
+original input/JDK integrity checks passed. Both independent actual-result reviews
+found no findings. This slice has no remaining native invocation allowance.

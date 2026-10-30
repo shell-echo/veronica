@@ -1,16 +1,18 @@
 # Veronica 项目状态
 
 [CT196 原应用PID首次消费观察](plans/CT196_FIRST_USE_OBSERVATION.md)
-`in_progress / first-use-observation-preflight`：已核原Process SPI、类初始化/采样
-与方法首用的区别；准备原UUID诊断类及组件到一次独立原启动的前置。尚未运行
-本片JVM/Keycloak，原应用首用、类可见性和生命周期结果均待验证。
+`accepted / first-use-observation-subset`：唯一编译/组件/原Keycloak调用已通过。
+实际首用栈见恢复服务初始化经Uid到Utility.getpid，32帧明确截断；首用PID与
+就绪监听同为56705。唯一127.0.0.1:55871、固定discovery与TERM/143通过，
+无KILL，组/端口及原包/JDK/保护输入后验通过；实际独立双审各0/0/0。
+仅为诊断配置下的首用和有限生命周期，最早Bean/无插桩路径及C3整体仍开放。
 
 [CT195 原运行时属性安装与缓存观察](plans/CT195_RUNTIME_PROPERTIES.md)
 `accepted / runtime-properties-observation-subset`：首次缺类失败保留；增锁同原包
 唯一owner后，仅一次新根恢复通过编译及cold/late，原工厂安装、有效属性和
 缓存身份已取得实际结果。两例各两空TCP样本、TERM/143、无KILL，组/JDK及
-保护输入后验通过；实际独立双审各0/0/0。应用首次读取/服务仍未证明，CT189
-仍blocked；后继另建计划，核原应用首次读取的观察与独立启动前置。
+保护输入后验通过；实际独立双审各0/0/0。该片仅证组件行为，原应用后继诊断
+见CT196；最早Bean读取与CT189原配置阻塞仍开放。
 
 [离线测试检出独立性修复](plans/PR11_OFFLINE_TEST_REPAIR.md)
 `accepted / offline-test-isolation-subset`：两个必要P2及独立复核补出的父目录软链

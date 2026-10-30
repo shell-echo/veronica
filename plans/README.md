@@ -1,15 +1,15 @@
 # 实施切片计划索引
 
 [CT196 原应用PID首次消费观察](CT196_FIRST_USE_OBSERVATION.md)
-`in_progress / first-use-observation-preflight`：先核原Process扩展点和独立启动前置，
-实现复用原UUID的有界首用栈诊断；独立双审与组件验证前不启动Keycloak。
-只观察所选诊断实现首用，不等同最早Bean读取或无插桩原路径。
+`accepted / first-use-observation-subset`：一次编译/组件/原实例调用通过；实际恢复
+服务到Utility的首用栈32帧明确截断，同次PID/严格监听与公开discovery、正常
+TERM/143及完整性后验通过，实际独立双审各0/0/0。只证插桩配置，不升C3整体。
 
 [CT195 原运行时属性安装与缓存观察](CT195_RUNTIME_PROPERTIES.md)
 `accepted / runtime-properties-observation-subset`：首次缺类失败保留；6 JAR一次
 新根恢复已核原安装/属性/cold首次读与late缓存身份，两例TERM/143、组空及
-完整性后验及实际独立双审各0/0/0通过。未启动Keycloak或解除CT189阻塞；后继
-另建计划，核原应用首次读取的观察与独立启动前置。
+完整性后验及实际独立双审各0/0/0通过。该片未启动Keycloak；原应用后继见
+CT196，CT189原配置阻塞仍开放。
 
 [PR11 离线测试检出独立性修复](PR11_OFFLINE_TEST_REPAIR.md)
 `accepted / offline-test-isolation-subset`：消除原缓存/旧目录依赖，拒绝临时父/

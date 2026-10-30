@@ -202,9 +202,11 @@ class MappingStore:
             need(self._snapshot() == result, 'committed-members')
             return result
 
-    def read_current(self, selector, *, candidate_raw=None):
-        selector = decode('Selector', encode('Selector', selector))
+    def read_current(self, expected_binding, *, candidate_raw=None):
+        """Read only the caller's explicit complete binding; never infer its context."""
+        expected = decode('Binding', encode('Binding', expected_binding))
+        need(expected['context'] == self.context, 'request-context')
         with self.transaction():
             actual = self._snapshot()
             return verify_cut(actual if candidate_raw is None else candidate_raw,
-                              expected_context=self.context, expected_cut=digest(actual), selector=selector)
+                              expected_context=expected['context'], expected_cut=digest(actual), selector=expected['selector'])

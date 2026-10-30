@@ -1,5 +1,9 @@
 # 实施切片计划索引
 
+[CT200 单映射当前读取的完整预期绑定](CT200_BOUND_MAPPING_READ.md)
+`in_progress / bound-mapping-read-subset`：收紧私有读取为显式完整Binding，补跨
+canonical上下文/串源拒绝；真实原身份/来源认证/current/存储分配与C3仍缺。
+
 [CT199 单个service-account映射内部当前来源](CT199_SERVICE_ACCOUNT_MAPPING.md)
 `accepted / service-account-local-mapping-subset`：新r31 owner内部单映射记录/
 局部限制/currentcut消费；23项当前及28文件独立导出通过，一轮关闭三P2，

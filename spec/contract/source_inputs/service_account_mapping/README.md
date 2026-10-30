@@ -84,7 +84,24 @@ temp tables cannot impersonate it. Durable storage obligations apply to the
 disk-backed owner configuration. In-memory `MEMORY` journaling is only an ephemeral
 mechanism-fixture profile and supplies no persistence/reopen or power-loss claim.
 
-`read_current(selector, candidate_raw=None)` returns only frozen
+`read_current(expected_binding, *, candidate_raw=None)` requires the existing complete
+`{context, selector}` Binding shape. The caller must independently select its
+canonical context and exact external selector; the reader never fills a missing
+context from the selected store or response. It freezes that whole input, rejects
+any canonical-context difference before opening a SQLite transaction or observing
+source state, and passes the explicit expected context/selector to the existing
+current-cut verifier. Selector-only calls are removed from this unissued private
+API; no compatibility fallback, new wire shape or routing registry is introduced.
+
+Two ClientApplications can have identical external selectors. Each correct full
+binding can match its own local source; a source for the other context cannot
+satisfy that request, even if the intended source is restricted. This does not
+validate physical source assignment: another database claiming the **same**
+context is still outside the proof, and the API cannot establish the expectation's
+provenance or authenticity. Those prerequisites remain with the real source owner
+and future admitted consumer.
+
+The read returns only frozen
 `LocalMatch(disposition, cut_digest)`. Its private states are `unrecorded`,
 `mapping-mismatch`, `restricted` and `local-binding-match`. Only the final state
 means that **this local cut** records the exact supplied selector without a known
@@ -120,10 +137,10 @@ r29 Environment, r30 Grant and r31 BP03 sources retain their locks and results.
 No Gate, formal Contract, Application admission, A/B lawful read or C3 completion
 is issued by this candidate or its tests.
 
-The finite component now passes 23 tests both in the current tree and a 28-file
-source export without Git, caches or previous scratch, using separately admitted
-original tools. New boundary cases first reproduced 14 failing subcases before
-the repair; they now pass with strict original-string controls, pre-construction
-unsafe-mode rejection and transactional write-readback. Both independent reviews
-found no remaining necessary findings. This is synthetic-domain validation with
-real SQLite transactions, not real source authentication or governance admission.
+The owner-local writer and current-cut foundation was validated by CT199, including
+strict original-string controls, pre-construction unsafe-mode rejection and
+transactional write-readback. [CT200](../../../../plans/CT200_BOUND_MAPPING_READ.md)
+adds explicit complete read expectations and cross-context/alias coverage. Its
+28-test suite passes both in the current tree and a 28-file source export without
+Git/caches. Independent review of this increment is pending. This remains synthetic-domain validation with real
+SQLite transactions, not real source authentication or governance admission.

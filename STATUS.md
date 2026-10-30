@@ -1,5 +1,9 @@
 # Veronica 项目状态
 
+[CT200 单映射当前读取的完整预期绑定](plans/CT200_BOUND_MAPPING_READ.md)
+`in_progress / bound-mapping-read-subset`：显式完整Binding冻结/context比对在读库
+前执行，补跨context串源与alias检查；真实身份/存储分配/来源认证及C3仍开放。
+
 [CT199 单个service-account映射内部当前来源](plans/CT199_SERVICE_ACCOUNT_MAPPING.md)
 `accepted / service-account-local-mapping-subset`：新r31 owner内部单映射record/
 restrict及SQLite当前cut检查完成，23项当前与28文件无Git/缓存导出均通过。

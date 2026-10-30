@@ -1,8 +1,12 @@
 # 实施切片计划索引
 
+[CT198 单一service-account受控恢复](CT198_SERVICE_ACCOUNT_RECOVERY.md)
+`in_progress / service-account-recovery-subset`：按同版原源码分别核token与
+introspection错误映射，独立锁定一次新根恢复；原生待新前置双审。
+
 [CT198 单一临时 service-account 认证机制](CT198_SERVICE_ACCOUNT_AUTHENTICATION.md)
-`in_progress / service-account-authentication-subset`：独立临时realm/client的原生
-凭据与受保护状态查询验证；原生执行待精确前置双审。真实身份/治理/current仍缺。
+`blocked / initial-client-error-mapping`：唯一调用在401错误码断言处失败，后续
+正例/查询/过期未做；资源已收敛。原额度耗尽，后继仅按独立恢复计划。
 
 [CT197 无诊断类的原生UUID配置验证](CT197_NATIVE_UUID_CONFIGURATION.md)
 `accepted / native-uuid-configuration-subset`：唯一无本项目诊断类的原kc.sh配置

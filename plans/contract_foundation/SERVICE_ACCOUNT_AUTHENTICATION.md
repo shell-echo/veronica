@@ -1,7 +1,8 @@
 # 单一临时 service-account 认证机制：边界与结果
 
 [CT198计划](../CT198_SERVICE_ACCOUNT_AUTHENTICATION.md)管理此 Repository 工具实验。
-当前实现和离线验证进行中，原生结果尚未取得；只有精确执行前双审通过才启动。
+原唯一调用失败且额度耗尽，资源已收敛；恢复仅按
+[独立恢复计划](../CT198_SERVICE_ACCOUNT_RECOVERY.md)及新的精确执行前双审。
 
 ## 独立预期与供给边界
 
@@ -41,7 +42,7 @@ audience mapper精确加入同一client；不打开跳过audience检查的兼容
 | 次序 | 请求 | 独立预期 |
 |---|---|---|
 | 1 | 测试realm公开discovery | issuer/token/introspection URL逐项与预选端口/realm相同 |
-| 2 | 错误client secret换token | HTTP401/invalid_client，无access_token |
+| 2 | 错误client secret换token | 原预期invalid_client导致首败；恢复按原源码HTTP401/unauthorized_client，无access_token |
 | 3 | 正确client credentials | HTTP200/Bearer/1–8秒，无refresh/id token |
 | 4 | 错误查询凭据introspection | HTTP401/invalid_client，不披露active |
 | 5 | 正确查询刚取得token | active=true，预选issuer/client/subject/username/精确aud，整数exp |
@@ -62,5 +63,22 @@ curl请求体只走stdin，argv/env不携secret/token。响应只在内存；保
 
 ## 当前验证
 
-离线测试与执行前审查进行中。原生调用尚未执行；后续记录实际通过、失败或
-受阻的范围，不把模拟响应当作真实组件结果。
+原调用在精确执行前双审后执行一次：driver退出1；实例13569就绪后仅完成测试
+realm discovery200和错误凭据token请求401/unauthorized_client。原invalid_client
+断言失败，正例/introspection/自然过期未执行；bad credential accepted是错误
+文案，不能据此说凭据被接受。原响应不落盘且断言短路，selected不含token也
+不足以事后重证原body中token缺席；恢复将增加presence布尔记录并先核缺席。
+
+65样本仅末7次非空，均同一自有127.0.0.1:50882/FD249；TERM143、无KILL、组空/
+端口可绑/导入已删。新完整JDK459文件/550条目、providers/无诊断类/原包及
+保护输入后验通过。日志无秘密是持有内存敏感值时的运行断言；事后独立review
+只可核检查代码/结果与哈希，不能重算未保留的secret/token。失败结论独立双审
+完成，诊断文案与错误预期P2由恢复计划修复；本次不提升任何认证/C3结论。
+
+[ClientIdAndSecretAuthenticator](https://github.com/keycloak/keycloak/blob/26.8.1/services/src/main/java/org/keycloak/authentication/authenticators/client/ClientIdAndSecretAuthenticator.java)
+在secret不匹配时给出401/unauthorized_client；
+[AuthorizeClientUtil](https://github.com/keycloak/keycloak/blob/26.8.1/services/src/main/java/org/keycloak/protocol/oidc/utils/AuthorizeClientUtil.java)
+保留该challenge，而
+[TokenIntrospectionEndpoint](https://github.com/keycloak/keycloak/blob/26.8.1/services/src/main/java/org/keycloak/protocol/oidc/endpoints/TokenIntrospectionEndpoint.java)
+将其转401/invalid_client。恢复分别精确验证，拒绝其它状态/错误组合，不扩大为
+任意失败都通过。预选subject仍是导入配置的独立待测断言。

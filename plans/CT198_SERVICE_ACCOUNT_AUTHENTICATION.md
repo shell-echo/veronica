@@ -2,8 +2,8 @@
 
 ## 状态与有限目标
 
-`in_progress / service-account-authentication-subset`。原生执行尚未开始，须先通过
-精确代码与执行前置的独立双审。本片只验证自有短时 loopback、内存数据库中一个
+`blocked / initial-client-error-mapping`。唯一原生调用在错误凭据的错误码断言处
+失败，正常TERM/组端口/完整性已收敛；后续正例/查询/过期未执行。本片只验证自有短时 loopback、内存数据库中一个
 测试 realm/client 的认证机制，不发行 Veronica 身份、权限或治理事实。
 
 CT197 已证明无本项目诊断类配置的有限启动/公开 discovery/正常退出。真实主体、
@@ -83,3 +83,8 @@ C3整体和所有后继成熟度仍开放。初次交付后最多两轮集中返
 成员或身份变化仍停止。此调整只作用本片临时前后检查，不修改产品控制器，
 且须重新双审精确执行束。启动前检查失败不等于已执行原kc.sh；唯一原生额度
 只在调用记录写入后消费，不自动重试已启动实例。
+
+原调用返回401/unauthorized_client，不等于凭据被接受；错误文案和invalid_client
+预期须修正。原响应正文不留存、失败时条件短路，因此不能从selected记录重证
+access_token完全缺席。原调用保持失败、额度耗尽；后继仅按
+[独立恢复计划](CT198_SERVICE_ACCOUNT_RECOVERY.md)核原版本映射和新的有界调用。

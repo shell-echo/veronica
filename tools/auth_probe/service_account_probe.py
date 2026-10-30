@@ -124,6 +124,8 @@ def exercise(port, realm, secret, subject, sensitive, checkpoint, deadline, obse
                 "token": ("error", "token_type", "expires_in"),
                 "introspect": ("error", "active", "iss", "client_id", "sub", "username", "aud", "exp")}
         selected = {key: value[key] for key in keys[endpoint] if key in value}
+        if endpoint == "token":
+            selected["access_token_present"] = "access_token" in value
         encoded = json.dumps(selected).encode()
         n.require(len(encoded) <= 4096 and not contains_sensitive(selected, sensitive), "selected response is unsafe to record")
         observations.append(dict(endpoint=endpoint, http_status=status, selected=selected))
@@ -136,7 +138,8 @@ def exercise(port, realm, secret, subject, sensitive, checkpoint, deadline, obse
     credentials = dict(client_id=CLIENT, client_secret=secret)
     wrong = dict(client_id=CLIENT, client_secret="wrong-" + secret)
     status, data = call("token", dict(wrong, grant_type="client_credentials"))
-    n.require(status == 401 and data.get("error") == "invalid_client" and "access_token" not in data, "bad credential accepted")
+    n.require("access_token" not in data, "rejected credential response contained access_token")
+    n.require(status == 401 and data.get("error") == "unauthorized_client", "credential rejection status/error differs from native expectation")
     status, data = call("token", dict(credentials, grant_type="client_credentials"))
     token = data.get("access_token")
     n.require(status == 200 and isinstance(token, str) and 20 < len(token) <= 16384

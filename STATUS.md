@@ -1,9 +1,13 @@
 # Veronica 项目状态
 
+[CT198 单一service-account受控恢复](plans/CT198_SERVICE_ACCOUNT_RECOVERY.md)
+`in_progress / service-account-recovery-subset`：原版本token/introspection映射分别
+核定，独立一次新根恢复待精确双审；真实身份/治理/current及C3整体仍开放。
+
 [CT198 单一临时 service-account 认证机制](plans/CT198_SERVICE_ACCOUNT_AUTHENTICATION.md)
-`in_progress / service-account-authentication-subset`：独立临时realm/client的原生导入、
-凭据及受保护状态查询验证进行中；原生执行待精确前置双审。真实主体映射、
-治理授权/current及C3整体仍开放，不由本片随机测试身份补齐。
+`blocked / initial-client-error-mapping`：唯一调用仅discovery200及错误凭据401/
+unauthorized_client，原invalid_client预期失败；正确凭据/查询/过期未执行。
+正常TERM143、组端口/导入删除/完整性后验通过；原额度耗尽且失败保留。
 
 [CT197 无诊断类的原生UUID配置验证](plans/CT197_NATIVE_UUID_CONFIGURATION.md)
 `accepted / native-uuid-configuration-subset`：一次原kc.sh调用通过，启动前505文件/

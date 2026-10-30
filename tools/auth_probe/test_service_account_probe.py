@@ -123,7 +123,7 @@ class ServiceAccountTests(unittest.TestCase):
         origin = "http://127.0.0.1:54321/realms/" + REALM
         return [(200, dict(issuer=origin, token_endpoint=origin + "/protocol/openid-connect/token",
                            introspection_endpoint=origin + "/protocol/openid-connect/token/introspect")),
-                (401, dict(error="invalid_client")),
+                (401, dict(error="unauthorized_client")),
                 (200, dict(access_token=TOKEN, token_type="Bearer", expires_in=8)),
                 (401, dict(error="invalid_client")),
                 (200, dict(active=True, iss=origin, client_id=s.CLIENT, sub=SUBJECT,
@@ -189,6 +189,21 @@ class ServiceAccountTests(unittest.TestCase):
             replies[index] = (200, dict(access_token=TOKEN, active=True))
             with self.assertRaises(s.p.ProbeFailure):
                 self.exercise(replies)
+
+    def test_native_endpoint_error_mapping_is_exact_and_failure_label_is_truthful(self):
+        for status, error in [(401, "invalid_client"), (400, "unauthorized_client"), (500, "server_error")]:
+            replies = self.replies()
+            replies[1] = (status, dict(error=error))
+            with self.assertRaisesRegex(s.p.ProbeFailure, "rejection status/error"):
+                self.exercise(replies)
+        replies = self.replies()
+        replies[3] = (401, dict(error="unauthorized_client"))
+        with self.assertRaises(s.p.ProbeFailure):
+            self.exercise(replies)
+        replies = self.replies()
+        replies[1] = (401, dict(error="unauthorized_client", access_token=TOKEN))
+        with self.assertRaisesRegex(s.p.ProbeFailure, "contained access_token"):
+            self.exercise(replies)
 
     def test_active_exact_subject_client_issuer_audience_and_bool_required(self):
         for field, value in [("iss", "wrong"), ("client_id", "wrong"), ("sub", "wrong"),

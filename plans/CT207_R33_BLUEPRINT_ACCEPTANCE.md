@@ -46,7 +46,9 @@ identity/包Digest及完整有序60项ADR identity/Digest。主会话在本次�
 
 主会话唯一writer，直接负责授权/输入核实、记录、整合和验收；两位未参与本片
 设计/写入的reviewer只读，先按原目标/协议列正常、边界、失败预期再审精确
-Commit。模型配置与观测限制沿用已确认配置，不改权限/模型/AGENTS，不递归。
+Commit。首路沿用已确认审查配置；另一路原角色连续两次容量失败，改交继承
+主会话配置的独立默认角色，只读且未参与设计。调用不设置model覆盖或修改
+全局配置，运行型号metadata仍受既有观测限制。不改权限/模型/AGENTS，不递归。
 
 只允许以下9条tracked路径，实际记录在独立双审前不写；原稿/fixtures/日志仅在
 `plans/contract_foundation/.checks/ct207-20261102/`：

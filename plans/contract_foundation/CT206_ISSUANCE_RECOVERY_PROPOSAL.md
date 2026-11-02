@@ -327,5 +327,8 @@ The exact personal decision was obtained after the corrected zero-finding
 reviews and before copying the actual package. Original r32 remains nonconforming
 and immutable; the new candidate's procedure is assessed independently. Actual
 candidate and independent no-Git export each pass 76 structural negatives and
-reject missing acceptance. Exact candidate review is pending; issuance or these
-checks alone do not claim completed delivery or Blueprint acceptance.
+reject missing acceptance. Both exact candidate reviews report zero findings,
+confirming the new r33 issuance sequence conforms to section 8. This completes
+only the bounded Repository delivery; neither issuance nor repository review is
+Blueprint acceptance, C1 selection, Contract conformance or real source trust.
+The original r32 remains immutable and nonconforming, without retrospective repair.

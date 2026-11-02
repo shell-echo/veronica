@@ -1,10 +1,10 @@
 # 实施切片计划索引
 
 [CT206-R 发行程序修复](CT206_ISSUANCE_RECOVERY.md)
-`in_progress / owner-issued-candidate-validation`：r33/R5新精确提案双审0/0/0，
-owner随后明确本人发行全部清单，23路径激活，实际16文件等同已审预览；候选
-实际包/导出各76通过，精确双审待完成。原r32不追认，r31/C1与真实来源
-阻塞保持，PR人工合并。
+`accepted / issuance-recovery-candidate-subset`：r33/R5新精确提案双审0/0/0，
+owner随后明确本人发行全部清单，23路径激活，实际16文件等同已审预览；
+实际包/导出各76通过，候选双审各0/0/0，新r33对应程序P1关闭。accepted仅为
+Repository交付，原r32不追认，r33未正式接受，r31/C1与真实来源阻塞保持，PR人工合并。
 
 [CT206 原供给与首次信任 Blueprint 提案](CT206_ORIGINAL_PROVISIONING_BLUEPRINT.md)
 `blocked / strict-issuance-conformity`：明确原producer、独立

@@ -59,6 +59,10 @@ def _time(text):
 def _relationships(binding):
     need(binding['mandate_identity']['namespace_owner'] == binding['issuer']['authority'], 'mandate-issuer-binding')
     need(_time(binding['validity']['not_before']) < _time(binding['validity']['not_after']), 'validity-order')
+    _reference_bindings(binding)
+
+
+def _reference_bindings(value):
     refs = {}
 
     def walk(value):
@@ -72,7 +76,7 @@ def _relationships(binding):
         elif type(value) is list:
             for child in value:
                 walk(child)
-    walk(binding)
+    walk(value)
 
 
 def encode(kind, value):

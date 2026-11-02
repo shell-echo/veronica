@@ -1,5 +1,10 @@
 # 实施切片计划索引
 
+[CT217 Lineage 初始 seed 内容绑定](CT217_LINEAGE_INITIAL_SEED_CONTENT.md)
+`in_progress / lineage-initial-seed-content-subset`：限定拟 Lineage 内容和原
+mandate／自身claim子步／namespace-auth来源与材料声明闭包的精确关系，
+复用既有比较结果；来源/current仍未证，无授权或真实seed写入。验证双审后提交推送。
+
 [CT216 单一 commissioning mandate 输入](CT216_COMMISSIONING_MANDATE_INPUT.md)
 `accepted / commissioning-mandate-content-subset`：原供给仍缺，私有typed内容／
 预期／seed／双writer比较已交付，无授权成功分支。两树各23测试与2输入破坏

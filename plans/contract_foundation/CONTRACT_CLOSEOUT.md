@@ -1,5 +1,12 @@
 # Contract 当前收口板与首个 Application 闭环
 
+## Lineage 初始 seed 的有限 C3 内容工作
+
+[CT217](../CT217_LINEAGE_INITIAL_SEED_CONTENT.md)补[拟内容与声明闭包](LINEAGE_INITIAL_SEED_INPUT.md)，
+只检查Lineage seed与独立选定mandate/真实payload bytes的字段关系，无授权
+或实际writer/claim/源服务。验证/双审进行中；原32CSV/C1/CT215/上游与旧域
+保持，BP03内部及真实认证/current/初始化和C2/U2/C3–C7/Gate/Application仍开放。
+
 ## 单一 commissioning mandate 的有限 C3 内容工作
 
 [CT216](../CT216_COMMISSIONING_MANDATE_INPUT.md)的[原输入核定](COMMISSIONING_MANDATE_INPUT.md)

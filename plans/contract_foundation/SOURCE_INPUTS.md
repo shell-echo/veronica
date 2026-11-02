@@ -1,5 +1,12 @@
 # C3 来源接口与未证义务
 
+## Lineage 初始 seed 的当前有限内容工作
+
+[CT217](../CT217_LINEAGE_INITIAL_SEED_CONTENT.md)与[原边界](LINEAGE_INITIAL_SEED_INPUT.md)
+补拟Lineage内部内容/mandate/自身子步及直接来源材料声明闭包，复用既有
+未证比较结果，不创建来源或root。当前验证/双审进行中，真实source/current/
+合法披露/claim/owner writer仍缺；BP03内部payload未处理，原32CSV/C1/旧域保持。
+
 ## 单一 commissioning mandate 的当前有限内容实现
 
 [CT216](../CT216_COMMISSIONING_MANDATE_INPUT.md)及[原输入/认证边界](COMMISSIONING_MANDATE_INPUT.md)

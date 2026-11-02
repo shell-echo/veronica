@@ -1,0 +1,90 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "urn:veronica:commissioning-lineage-seed:candidate:1",
+  "type": "object",
+  "properties": {
+    "encoding": {
+      "const": "veronica-initial-lineage-seed-content-jcs-v1"
+    },
+    "binding": {
+      "type": "object",
+      "properties": {
+        "operation": {
+          "const": "establish_initial_service_actor"
+        },
+        "mandate_identity": {
+          "$ref": "urn:veronica:commissioning-mandate:candidate:1#/$defs/Identity"
+        },
+        "installation": {
+          "$ref": "urn:veronica:commissioning-mandate:candidate:1#/$defs/Text"
+        },
+        "state_allocation": {
+          "$ref": "urn:veronica:commissioning-mandate:candidate:1#/$defs/Text"
+        },
+        "environment": {
+          "$ref": "urn:veronica:commissioning-mandate:candidate:1#/$defs/Text"
+        },
+        "blueprint": {
+          "$ref": "urn:veronica:commissioning-mandate:candidate:1#/$defs/Binding/properties/blueprint"
+        },
+        "writer": {
+          "$ref": "urn:veronica:commissioning-mandate:candidate:1#/$defs/Binding/properties/owners/properties/lineage"
+        },
+        "claim": {
+          "type": "object",
+          "properties": {
+            "custody": {
+              "$ref": "urn:veronica:commissioning-mandate:candidate:1#/$defs/Ref"
+            },
+            "reference": {
+              "$ref": "urn:veronica:commissioning-mandate:candidate:1#/$defs/Text"
+            },
+            "idempotency": {
+              "$ref": "urn:veronica:commissioning-mandate:candidate:1#/$defs/Text"
+            },
+            "substep": {
+              "$ref": "urn:veronica:commissioning-mandate:candidate:1#/$defs/Text"
+            }
+          },
+          "required": [
+            "custody",
+            "reference",
+            "idempotency",
+            "substep"
+          ],
+          "additionalProperties": false
+        },
+        "initial_actor": {
+          "$ref": "urn:veronica:commissioning-mandate:candidate:1#/$defs/Binding/properties/initial_actor"
+        },
+        "source_inputs": {
+          "type": "array",
+          "items": {
+            "$ref": "urn:veronica:commissioning-mandate:candidate:1#/$defs/SourceBinding"
+          },
+          "minItems": 1,
+          "maxItems": 16,
+          "uniqueItems": true
+        }
+      },
+      "required": [
+        "operation",
+        "mandate_identity",
+        "installation",
+        "state_allocation",
+        "environment",
+        "blueprint",
+        "writer",
+        "claim",
+        "initial_actor",
+        "source_inputs"
+      ],
+      "additionalProperties": false
+    }
+  },
+  "required": [
+    "encoding",
+    "binding"
+  ],
+  "additionalProperties": false
+}

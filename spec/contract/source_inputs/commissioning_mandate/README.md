@@ -96,3 +96,57 @@ time checks, matching Digest, pair comparison or replay supplies no legal delega
 Grant, OAD, CredentialGrant, claim uniqueness, initialized state or handoff. Real
 authentication/currentness and actual commissioning remain blocked; global C2/U2,
 C3–C7, Contract/Gate and Application qualification are not completed here.
+
+## Planned initial Lineage seed content
+
+[CT217](../../../../plans/CT217_LINEAGE_INITIAL_SEED_CONTENT.md) adds the private
+[Lineage seed codec](lineage_seed.py) and [schema](lineage_seed.schema.json). This
+is a planned payload, not an issued identity/current result, a claim receipt or a
+Lineage writer. The existing launcher runs both mandate and seed tests and pins
+both schemas. The original mandate schema and all authority boundaries remain.
+
+`lineage_seed.encode(value)` / `decode(raw)` reuse the existing bounded parser,
+text rules, canonical bytes and reference consistency checker. Schema references
+resolve only the already pinned mandate schema and seed schema. The seed's fixed
+encoding is `veronica-initial-lineage-seed-content-jcs-v1`; its closed binding has:
+
+- `operation = establish_initial_service_actor`, exact `writer` Lineage boundary;
+- original `mandate_identity`, `installation`, `state_allocation`, `environment`
+  and selected `blueprint`;
+- `claim` custody/reference/idempotency and only the declared Lineage `substep`;
+- complete `initial_actor` declaration and the selected direct `source_inputs`.
+
+It contains no BP03 policy, OAD, WorkOrder, Grant, authorization/eligible/current
+flag, full mandate Digest or own Digest. The mandate binds the actual seed byte
+Digest; the seed binds the mandate identity/revision and shared declarations.
+This one-way construction does not require a self-referential hash. Identity
+reuse/non-recycling still needs its original owner; no global ledger is supplied.
+
+`lineage_seed.compare(mandate_raw, *, expectation_raw, lineage_seed, bp03_seed,
+observed_at)` first uses the original mandate comparison for the Lineage consumer,
+including its complete independent expectation, actual two seed byte Digests and
+window. It then compares every declared seed field with that mandate. Changing
+payload bytes and coherently recomputing the outer Digest cannot conceal an actor,
+installation, boundary, source/material or named-substep mismatch. An unrelated
+BP03 expectation cannot provide the Lineage comparison.
+
+The finite direct closure selects every `mandate.sources` entry whose `source`
+is the actor's exact `namespace_source` or `authentication_source`, retaining the
+declared order. Both roles must be covered, with all their declared material/scope
+bindings; the seed list must equal that selection. Missing, extra or reordered
+entries mismatch. One original source may be declared for both roles, but that
+does not prove its real applicability to either. These are declared direct inputs,
+not the complete lawful transitive acquisition/currentness graph.
+
+Known direct cycles are rejected as content mismatches: selected source/material
+cannot be the declared future initial BP03 policy or the not-yet-issued actor's
+own identity. The checker neither guesses object meaning from arbitrary space
+labels nor proves absence of all hidden dependencies. Source origin, legal reads,
+independent currentness and actual boundary ordering remain unresolved.
+
+The return type is the original frozen `ContentComparison`, with additional
+`lineage_seed.*` mismatch paths and the same fixed unresolved obligations. Truth
+testing still raises TypeError. Only the planned Lineage fields/direct closure
+are checked; BP03 seed semantics and both owners' real admission are not verified.
+No claim substep is consumed, no store/publication/audit is written, no actor is
+created or made ordinary-eligible, and content replay restores no privilege.

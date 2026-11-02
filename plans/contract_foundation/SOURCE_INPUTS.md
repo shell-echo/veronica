@@ -1,5 +1,12 @@
 # C3 来源接口与未证义务
 
+## 非生产原供给的当前实施提案
+
+[CT220](../CT220_NONPRODUCTION_COMMISSIONING_SUPPLY_PROPOSAL.md)给出[材料交付提案](NONPRODUCTION_COMMISSIONING_SUPPLY_PROPOSAL.md)，
+优先评估OpenBao KVv2的版本化交付，原owner的designation/material/current与
+provider机制分别证明。仅方案/发布元数据引用，无下载/执行或真实配置，
+接入仍blocked；验证/双审进行中，机器/三Schema/32CSV/C1/CT215/上游保持。
+
 ## 单一 designation 原来源的当前核定
 
 [CT219](../CT219_COMMISSIONING_DESIGNATION_SOURCE_READINESS.md)已完成[部署组织原designation](COMMISSIONING_DESIGNATION_SOURCE_READINESS.md)

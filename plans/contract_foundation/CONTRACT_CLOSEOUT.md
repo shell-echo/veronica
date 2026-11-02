@@ -1,5 +1,12 @@
 # Contract 当前收口板与首个 Application 闭环
 
+## 非生产原供给的有限实施提案
+
+[CT220](../CT220_NONPRODUCTION_COMMISSIONING_SUPPLY_PROPOSAL.md)的[实施提案](NONPRODUCTION_COMMISSIONING_SUPPLY_PROPOSAL.md)
+具体化角色、材料交付候选、Adapter读序及后继机制诊断与真实供给的分别前置。
+验证/独立双审进行中，未引依赖/启动provider/发行委任，真实source/current/
+claim/owner写入及全域后继未证，机器/三Schema/32CSV/C1/CT215/上游保持。
+
 ## 单一 designation 原来源的有限前置核定
 
 [CT219](../CT219_COMMISSIONING_DESIGNATION_SOURCE_READINESS.md)的[单来源核定](COMMISSIONING_DESIGNATION_SOURCE_READINESS.md)

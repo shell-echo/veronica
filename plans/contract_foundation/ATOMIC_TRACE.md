@@ -1,5 +1,15 @@
 # C2 原r29基线、r30 Grant与r31 OAD有限增量
 
+## r34 首次安装的独立有限追溯
+
+[CT215](../CT215_R34_INITIAL_INSTALLATION_ATOMIC_TRACE.md)及[新三表／说明](R34_INITIAL_INSTALLATION_TRACE.md)
+已形成88源单位／214叶／226未来要求。原owner/输入owner/enforcer/phase/consumer
+分别反查；两writer的实际handoff current和BP03 immutable result已补，custody
+allocation与原披露叶分开。两树各77内容反例／实际C1消费通过，两轮修正后精确
+实质双审各0/0/0；四实质保持，最终组合另核。全部叶not_proven_here、case
+not_executed，原29CSV保各自r29/r30/r31/r33，新增3表单列r34。以下旧统计仍按
+原范围；C1／机器／原包不改，C2/U2全域与真实C3不退出。
+
 [CT214 完整 r34 输入改选](../CT214_R34_CONTRACT_INPUT_SELECTION.md)已写入当前 C1
 设计选择，精确实质独立双审已通过。新增有限安装的原职责／阶段及未执行要求
 见 [r34 差异](R34_INPUT_DELTA.md)；原 29 CSV、机器输入和旧结果保各自范围。

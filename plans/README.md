@@ -1,5 +1,11 @@
 # 实施切片计划索引
 
+[CT215 r34 首次安装有限原子追溯](CT215_R34_INITIAL_INSTALLATION_ATOMIC_TRACE.md)
+`accepted / r34-installation-atomic-subset`：原委任／claim／原 writer、各界 current、
+closure/final-read／handoff/Audit／continuity 已逐叶定位，88源／214叶／226未执行
+要求；两轮关闭必要 finding，精确实质双审各0/0/0。两树各77内容反例／实际
+C1 消费通过；四实质保持，最终组合／同步另核，旧29CSV／机器及真实输入边界保持。
+
 [CT214 完整 r34 的 C1 输入核定](CT214_R34_CONTRACT_INPUT_SELECTION.md)
 `accepted / r34-c1-input-selected`：原 head 自动审查均结束，核完整 r34/r33 差异、
 原 owner／consumer 与有限安装边界后改选 C1。Blueprint／29 CSV／机器锁保持，

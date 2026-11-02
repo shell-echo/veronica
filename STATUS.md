@@ -1,5 +1,12 @@
 # Veronica 项目状态
 
+[CT215 r34 首次安装有限原子追溯](plans/CT215_R34_INITIAL_INSTALLATION_ATOMIC_TRACE.md)
+`accepted / r34-installation-atomic-subset`：88 源单位／214 叶／226 未来要求已分派；
+两轮关闭 handoff 当界 current、BP03 immutable result 与 custody/disclosure 混合
+finding，精确实质独立双审各 0/0/0。当前及无 Git 输入树各77内容反例／实际
+C1 accepted 消费通过；原29CSV／C1／机器保持，真实初始化和全域退出未证。
+四实质保持已审字节，最终组合／实际同步另核，PR 人工合并。
+
 [CT214 r34 的 C1 输入核定](plans/CT214_R34_CONTRACT_INPUT_SELECTION.md)
 `accepted / r34-c1-input-selected`：原精确 head 自动代码／安全审查均结束，代码
 无 finding，安全计数未提供；开始完整输入／独立预期改选和义务差异核定。

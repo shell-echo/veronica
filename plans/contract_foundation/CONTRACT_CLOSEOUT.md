@@ -1,5 +1,14 @@
 # Contract 当前收口板与首个 Application 闭环
 
+## r34 安装义务的当前有限工作
+
+[CT215](../CT215_R34_INITIAL_INSTALLATION_ATOMIC_TRACE.md)及[有限逐叶追溯](R34_INITIAL_INSTALLATION_TRACE.md)
+交付88源单位／214叶／226未执行要求，独立原输入到原owner／predicate／consumer／
+case可反查。两轮关闭实际handoff重验、BP03不可变结果及混合原来源finding；
+当前/无Git各77内容反例和C1消费、精确实质双审各0/0/0。四实质保持，最终
+组合／实际同步另核。原29CSV／机器不变，新3表独立r34；C2/U2/C3–C7／真实
+初始化及Application均未退出，以下原统计保各自阶段范围。
+
 [当前审计计划](../CT140_CONTRACT_CLOSEOUT_AND_APPLICATION_ENTRY.md) ·
 [候选资产盘点](CANDIDATE_SCOPE_MAP.md) · [原领域缺口登记](CT56_COMPOSITION_GAPS.md) ·
 [阶段顺序](../../docs/ROADMAP.md) · [当前状态](../../STATUS.md)

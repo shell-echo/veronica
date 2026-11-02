@@ -1,10 +1,11 @@
 # Veronica 项目状态
 
 [CT213 r34 正式接受](plans/CT213_R34_BLUEPRINT_ACCEPTANCE.md)
-`in_progress / r34-accepted-verification`：原精确 head 自动审查均结束，代码无
+`accepted / r34-blueprint-accepted-baseline`：原精确 head 自动审查均结束，代码无
 finding，安全计数未提供；原稿／包外预期双审各 0/0/0 后，依本次 owner 接受
 授权单独发行同字节 67 行记录。实际包／无 Git 导出各 1 正例／43 拒绝通过；
-当前架构接受 r34，C1 仍 r33，待发行后精确双审。实际原材料及初始化未证，PR 人工合并。
+当前架构接受 r34，C1 仍 r33；发行后精确双审各 0/0/0，无集中返修。最终
+组合／实际同步另核，实际原材料及初始化未证，PR 人工合并。
 
 [CT212 r34 候选发行](plans/CT211_INITIAL_INSTALLATION_BLUEPRINT_PROPOSAL.md#r34-candidate-issuance-plan)
 `accepted / r34-candidate-issued`：owner 已确认精确候选／21 路径，16 文件

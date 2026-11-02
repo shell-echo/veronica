@@ -1,5 +1,13 @@
 # C3 来源接口与未证义务
 
+## OpenBao 工具前置的实际阻断
+
+[CT221](../CT221_OPENBAO_TOOLING_AND_KV_DIAGNOSTIC.md)的[工具审计](OPENBAO_TOOLING_ADMISSION.md)
+保持blocked：原版本许可证、安全匹配候选及完整发布信任链未闭。
+[KV诊断](OPENBAO_KV_DIAGNOSTIC.md)未执行，不把固定key下OpenSSL验签或SBOM
+字节匹配提升为source认证；真实designation/material/合法read/current仍缺。
+本片只交付10路径阻断记录，原机器/三Schema/32CSV/C1/CT215/上游保持。
+
 ## 非生产原供给的当前实施提案
 
 [CT220](../CT220_NONPRODUCTION_COMMISSIONING_SUPPLY_PROPOSAL.md)完成[材料交付实施提案](NONPRODUCTION_COMMISSIONING_SUPPLY_PROPOSAL.md)，

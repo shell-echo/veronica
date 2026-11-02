@@ -1,5 +1,10 @@
 # 实施切片计划索引
 
+[CT221 OpenBao 工具准入与有界KVv2诊断](CT221_OPENBAO_TOOLING_AND_KV_DIAGNOSTIC.md)
+`blocked / tooling-execution-preconditions`：实际SBOM暴露原版本许可证未核定、
+安全候选/根信任链未闭；收敛10路径阻断审计，未执行Cosign/OpenBao或原生
+诊断。已核事实/恢复条件验证双审后提交推送/处理PR，未知不授权。
+
 [CT220 非生产 commissioning 原供给实施提案](CT220_NONPRODUCTION_COMMISSIONING_SUPPLY_PROPOSAL.md)
 `accepted / nonproduction-supply-proposal`：材料交付候选/角色/精确读序/失败恢复/
 后继诊断前置完成有限方案，未下载/导入/执行或准入OpenBao。7页/2535保护/

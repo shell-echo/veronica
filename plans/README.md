@@ -1,5 +1,10 @@
 # 实施切片计划索引
 
+[CT213 r34 正式接受](CT213_R34_BLUEPRINT_ACCEPTANCE.md)
+`in_progress / r34-acceptance-draft`：原 head 自动审查均结束，先准备 67 行接受
+原稿／包外独立预期，双审后单独发行；原 r34 十六文件保持。当前 accepted
+架构／C1 仍 r33，不迁机器锁，真实初始化未执行，PR 人工合并。
+
 [CT212 r34 候选发行独立计划](CT211_INITIAL_INSTALLATION_BLUEPRINT_PROPOSAL.md#r34-candidate-issuance-plan)
 `accepted / r34-candidate-issued`：owner 确认发行已审 r34／R6 与完整 21 路径；
 16 文件已逐字落成、两树内容验证及发行后精确独立双审各 0/0/0 通过。仅候选

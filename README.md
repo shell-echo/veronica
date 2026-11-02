@@ -22,6 +22,9 @@ Business Application 保留用户、组织、产品、订单、支付、Entitlem
 
 ## 权威与当前边界
 
+当前 [r34 正式接受切片](plans/CT213_R34_BLUEPRINT_ACCEPTANCE.md)正在准备独立
+接受原稿与包外预期，尚未发行记录；以下现行 accepted 架构与 C1 仍为 r33。
+
 Veronica 遵守 Blueprint -> Contract -> Application 的单向权威顺序：Blueprint 决定架构和领域边界，Contract 只编码 accepted Blueprint 授权的语义，Application 只消费锁定且通过适用验收的上游输入。
 
 当前已接受架构入口是 [r33 standalone package](spec/blueprint/revisions/veronica-blueprint-kernel-v1-revision-0033/README.md)，

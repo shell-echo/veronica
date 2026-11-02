@@ -1,5 +1,9 @@
 # 原可信根供给与跨进程来源认证前置
 
+[r34 正式接受切片](../CT213_R34_BLUEPRINT_ACCEPTANCE.md)正在准备独立原稿／
+包外预期，尚未发行接受记录。当前架构／C1 仍为 r33；本片即使完成接受，
+也不提供真实外部 commissioning 委任、原 Lineage 材料／治理／current 或运行资格。
+
 [CT210单producer核定](LINEAGE_PRODUCER_INPUT_READINESS.md)已选Lineage既有
 service-principal映射职责，具体source实例及原身份/认证/治理/current/合法原读
 未提供；当前交付13维度恢复判据，真实接入仍blocked。两树内容/输入消费检查

@@ -22,27 +22,23 @@ Business Application 保留用户、组织、产品、订单、支付、Entitlem
 
 ## 权威与当前边界
 
-当前 [r34 正式接受切片](plans/CT213_R34_BLUEPRINT_ACCEPTANCE.md)正在准备独立
-接受原稿与包外预期，尚未发行记录；以下现行 accepted 架构与 C1 仍为 r33。
+当前已接受架构入口是 [r34 standalone package](spec/blueprint/revisions/veronica-blueprint-kernel-v1-revision-0034/README.md)，
+覆盖 BP00-BP05，定义独立外部委任下的有限首次 Lineage／BP03 建立、交接与
+关闭边界；保留先存独立根下的原供给／首次目标 trust、完整 OAD 合法读取／
+Handling／current、Grant、BP01 创建及 Workspace 归属要求。完整 15 个规范
+成员、60 有效 ADR、helper 和非成员 `ACCEPTANCE_RECORD` 从同一 package 解析。
+显式接受预期见 [r34 接受说明](plans/contract_foundation/R34_BLUEPRINT_ACCEPTANCE.md)，
+当前状态见 [STATUS.md](STATUS.md)。架构接受不提供真实外部 commissioning
+委任或证明身份、来源认证、合法当前读取、初始化、消费排序或物理 fencing。
 
-Veronica 遵守 Blueprint -> Contract -> Application 的单向权威顺序：Blueprint 决定架构和领域边界，Contract 只编码 accepted Blueprint 授权的语义，Application 只消费锁定且通过适用验收的上游输入。
-
-当前已接受架构入口是 [r33 standalone package](spec/blueprint/revisions/veronica-blueprint-kernel-v1-revision-0033/README.md)，
-覆盖 BP00-BP05，明确原供给producer、既有独立根下的首次目标trust顺序，保留
-OAD合法reader/Handling/current及披露消费重验、Grant、BP01创建和Workspace归属。
-完整 canonical members、verifier 与
-revision-scoped `ACCEPTANCE_RECORD` 从该 package 路径解析；显式选择与包外独立信任
-绑定以 [STATUS.md](STATUS.md) 为准。架构接受不证明真实来源、认证、合法当前读取、
-消费排序或物理 fencing 已实现。**C1 已核定完整 r33 设计输入**，差异与后继见
-[输入核定](plans/contract_foundation/R33_INPUT_DELTA.md)；原 C2 二十份 CSV 和 Environment 机器接口仍保 r29，
-另有[两级 Grant 的有限 r30 追溯](plans/contract_foundation/GRANT_DELTA_TRACE.md)；其他候选保原
-r27／r28 等输入，Grant 来源模型仍锁 r30。C1 设计选择不升级机器锁，不改标旧通过；
-真实来源治理、认证和合法当前读取仍须独立实现验证。
-r33接受的独立包外预期与验证边界见[接受说明](plans/contract_foundation/R33_BLUEPRINT_ACCEPTANCE.md)，
-发行后Repository交付复核见[审查记录](plans/contract_foundation/CT207_REVIEW.md)。
-当前C1核定的验收范围见[设计选择审查](plans/contract_foundation/CT208_REVIEW.md)，后继仍须逐叶证明来源和consumer。
-r33 的[独立正式接受切片](plans/CT207_R33_BLUEPRINT_ACCEPTANCE.md)保持原16文件不变，
-接受与 C1 输入改选分别治理；C1 已由[CT208](plans/CT208_R33_CONTRACT_INPUT_SELECTION.md)独立核定，机器消费锁保持。
+**C1 设计输入仍为完整 r33**，由 [CT208 输入核定](plans/contract_foundation/R33_INPUT_DELTA.md)
+独立选择；r34 接受没有自动改选 C1。现有 29 份追溯 CSV 分别保持各自
+r29／r30／r31／r33 输入，Environment 机器接口仍 r29，Grant 来源模型仍 r30，
+BP03 本地 OAD／单映射来源模型仍 r31；其它候选保持各自原输入和机器锁。
+[r33 接受预期](plans/contract_foundation/R33_BLUEPRINT_ACCEPTANCE.md)仍供该 C1
+选择的独立消费，不改标旧通过。r34 的 [正式接受切片](plans/CT213_R34_BLUEPRINT_ACCEPTANCE.md)
+保持原 16 文件不变；后继 C1 输入核定／义务差异与机器迁移分别治理。
+真实来源治理、认证及合法当前读取仍须独立实现验证。
 
 根 README 只保留项目介绍、导航和总体边界，不定义事实字段、状态机、CAS、Gate 输入或兼容承诺。
 架构接受不代表 Contract、Application、Kernel freeze 或生产验收通过。当前进度和开放风险以
@@ -68,7 +64,7 @@ Veronica 优先复用适用且成熟的框架能力，但第三方 RuntimeSessio
 
 - [项目状态](STATUS.md)
 - [实施切片计划](plans/README.md)
-- [当前 selected accepted Blueprint package](spec/blueprint/revisions/veronica-blueprint-kernel-v1-revision-0033/README.md)
+- [当前 selected accepted Blueprint package](spec/blueprint/revisions/veronica-blueprint-kernel-v1-revision-0034/README.md)
 - [项目级术语](docs/TERMINOLOGY.md)
 - [路线图](docs/ROADMAP.md)
 - [文档索引](docs/README.md)

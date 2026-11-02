@@ -1,15 +1,16 @@
 # Veronica 项目状态
 
 [CT213 r34 正式接受](plans/CT213_R34_BLUEPRINT_ACCEPTANCE.md)
-`in_progress / r34-acceptance-draft`：原精确 head 自动审查均结束，代码无 finding，
-安全计数未提供；先固定接受原稿／包外预期并双审，尚未发行接受记录。当前
-架构／C1 保持 r33，实际原材料及初始化未证，PR 人工合并。
+`in_progress / r34-accepted-verification`：原精确 head 自动审查均结束，代码无
+finding，安全计数未提供；原稿／包外预期双审各 0/0/0 后，依本次 owner 接受
+授权单独发行同字节 67 行记录。实际包／无 Git 导出各 1 正例／43 拒绝通过；
+当前架构接受 r34，C1 仍 r33，待发行后精确双审。实际原材料及初始化未证，PR 人工合并。
 
 [CT212 r34 候选发行](plans/CT211_INITIAL_INSTALLATION_BLUEPRINT_PROPOSAL.md#r34-candidate-issuance-plan)
 `accepted / r34-candidate-issued`：owner 已确认精确候选／21 路径，16 文件
 已逐字落成；实际包／独立无 Git 导出内容自检、缺接受记录拒绝及当前引用检查
 通过，59 ADR 载荷保持，发行后精确独立双审各 0/0/0，无集中返修。当前
-accepted r33／C1 保持；真实初始化未执行，最终组合／实际同步另核，PR 人工合并。
+该发行阶段 accepted r33／C1 保持；现行正式接受见 CT213，真实初始化未执行，PR 人工合并。
 
 [CT211 首次安装身份与治理根引导提案](plans/CT211_INITIAL_INSTALLATION_BLUEPRINT_PROPOSAL.md)
 `accepted / initial-installation-proposal`：完成成熟机制比较、独立外部委任下的

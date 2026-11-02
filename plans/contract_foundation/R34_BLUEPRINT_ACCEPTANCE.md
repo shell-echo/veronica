@@ -1,9 +1,10 @@
 # r34 Blueprint 接受预期与当前边界
 
-[CT213 独立计划](../CT213_R34_BLUEPRINT_ACCEPTANCE.md)限定本片。当前为正式接受
-原稿／包外预期准备阶段；真实 `ACCEPTANCE_RECORD` 尚未发行，架构和 C1 仍为
-r33。本次 owner 的明确正式接受指令授权本片生命周期决定，不以候选发行、
-Git 或审查作为接受权。原稿／预期两路零问题后，才另行发行同字节接受记录。
+[CT213 独立计划](../CT213_R34_BLUEPRINT_ACCEPTANCE.md)限定本片。原稿／包外预期
+精确双审各 0/0/0 后，依 owner 本次明确正式接受授权，已单独发行同字节
+67 行 [实际接受记录](../../spec/blueprint/revisions/veronica-blueprint-kernel-v1-revision-0034/ACCEPTANCE_RECORD)。
+当前架构正式接受 r34，C1 仍为完整 r33。候选发行、Git／Repository review
+不代替接受 authority；本记录也不提供真实原根或初始化证明。
 
 ## 精确包外独立预期
 
@@ -32,14 +33,16 @@ record identity、`decision: accepted`、authority、精确 revision 及包 Dige
 PR 原精确 head 自动代码／安全审查均结束，代码明确无 finding，安全计数
 未提供；当前可见评论无报告问题，不将空值解释为零计数或完整安全证明。
 候选 §8 前置已完成；本片正式接受、记录与原稿审查仍是独立步骤。原稿和
-固定外部预期两路通过后才单独发行；任何适用必要 finding 先停止受影响后继。
+固定外部预期两路均通过后已单独发行同字节记录；适用必要 finding 仍停止受影响后继。
 原 15 成员／唯一 helper 保持，接受记录为额外 nonmember，不改包 Digest。
 
 ## 消费、后继与剩余风险
 
-需要在真实 17 文件接受包及独立仅该包的无 Git／旧包导出中，执行完整
-require-accepted 验证及结构／旧值反例；候选模式见 record 应拒绝。原稿投影
-通过不提前改标为实际发行后的结果，测试／review 不提供真实根或初始化证明。
+实际 17 文件接受包与独立仅该包的无 Git／旧包导出，各 1 个 accepted 正例和
+43 个拒绝通过。完整包／60 ADR／record 摘要独立复算一致；candidate 模式见
+record 拒绝，旧 r33 record／旧 R5/R4 等混用拒绝。正式记录逐字等同已审原稿，
+原 16 文件及 Blueprint Digest 未变。原稿投影与实际发行验证分别执行，不将
+前者移称后者。当前待发行后精确独立复核；测试不提供真实初始化或 Gate 证明。
 
 正式接受之后，完整 r34 仅作为后继可显式选择的架构输入；本片不迁 C1。
 C1 设计仍完整 r33，29 CSV、机器锁及旧测试原输入不变，不以新的接受记录

@@ -1,13 +1,54 @@
 # 原可信根供给与跨进程来源认证前置
 
+[CT214 完整 r34 输入改选](../CT214_R34_CONTRACT_INPUT_SELECTION.md)已写入当前 C1
+设计选择，精确实质独立双审已通过。新增有限安装的原职责／阶段及未执行要求
+见 [r34 差异](R34_INPUT_DELTA.md)；原 29 CSV、机器输入和旧结果保各自范围。
+C1 改选不供真实 commissioning／custody/current／身份／治理，不执行初始化，
+也不把 r33 有限原供给追溯或旧模型升级成 r34 语义闭包。
+
+[r34 正式接受切片](../CT213_R34_BLUEPRINT_ACCEPTANCE.md)已在原稿／独立预期
+双审后单独发行同字节记录，实际接受包／无 Git 导出及发行后精确独立双审
+各 0/0/0 通过。当前架构接受 r34，C1 已由 CT214 改选完整 r34（CT214 已核定）。有限首次安装 profile 的接受
+不提供真实外部 commissioning 委任、原 Lineage 材料／治理／current 或运行资格；
+下列来源缺口仍按各自原 scope 保留，后继输入／实现须独立核定。
+
+[CT210单producer核定](LINEAGE_PRODUCER_INPUT_READINESS.md)已选Lineage既有
+service-principal映射职责，具体source实例及原身份/认证/治理/current/合法原读
+未提供；当前交付13维度恢复判据，真实接入仍blocked。两树内容/输入消费检查
+通过，精确双审各0/0/0，有限核定交付accepted；最终组合/实际同步另核；下列原恢复要求不因Repository核定或工程委托被补齐。
+
+[CT209有限原供给追溯](R33_ORIGINAL_PROVISIONING_TRACE.md)已将当前缺口分派到
+精确原owner、阶段、谓词和未来case；精确双审各0/0/0，有限追溯交付accepted；最终组合/实际同步另核。r33规定的四先存输入/
+五步可从原文反查，当前代码仍未提供这些真实输入。本页恢复条件不因追溯
+表、原包接受或Repository检查而满足；后继仍先核单个原producer输入。
+
+[r33正式接受切片](../CT207_R33_BLUEPRINT_ACCEPTANCE.md)在原稿双审后单独发行接受
+记录，实际包/无Git导出已验证；[包外预期](R33_BLUEPRINT_ACCEPTANCE.md)与正式架构接受不提升真实来源
+供给。下面原root/reader/current/治理和C3阻塞仍须独立输入和实现证明，C1不自动改选。
+
+[发行程序修复新提案](CT206_ISSUANCE_RECOVERY_PROPOSAL.md)拟以r33/BP03 R5重新
+遵守先审查后owner发行的次序；两审0/0/0后已获owner本人另行发行，后继
+正式接受由CT207独立完成。C1改选、实际Contract消费及真实来源供给仍须独立
+核定，原r32程序P1不追认、不改写，下面实现阻塞保持。
+
+[CT206提案](ORIGINAL_PROVISIONING_BLUEPRINT_PROPOSAL.md)细化既有独立身份/治理根
+前提下的原producer与bounded first-target trust顺序；对应r32候选按本片owner知情
+委托的程序例外交付，仍未接受。§8发行程序差异保留，后继接受/Contract选入须
+另行解决；不提供真实根或从零genesis。下面实现阻塞保持。
+
 [CT205独立计划](../CT205_ROOT_SOURCE_PREREQUISITES.md)记录当前核查范围。
 实现状态为`blocked / original-root-provisioning`；本页提供当前缺口/owner/恢复
 条件，不定义Root类型、信任配置格式、服务拓扑或新平台Gate。
 
+原 CT208 选择 r33 供比较，当前 [CT214](../CT214_R34_CONTRACT_INPUT_SELECTION.md)
+改选完整 r34；新增有限安装差异见 [R34差异](R34_INPUT_DELTA.md)。旧代码／锁
+和原 r33 原供给三表保持；架构接受／C1 选择都不供真实身份、trust/current。
+
 ## 实际可达入口
 
-唯一架构为完整accepted r31及[C1精确输入](BLUEPRINT_INPUT_SCOPE.md)。以下为
-当前代码核查结果，不能用目录、项目授权或外部工具能力补成来源authority。
+本节既有来源模型仍按其 r31 等显式机器锁核查；当前 C1
+[完整 r34 设计输入](BLUEPRINT_INPUT_SCOPE.md)的新增义务须另作差异与实现核验。
+以下为原代码核查结果，不能用目录、项目授权或外部工具能力补成来源 authority。
 
 | 入口 | 实际能力 | 不能提供的原输入 |
 |---|---|---|
@@ -23,7 +64,7 @@
 
 ## 原职责与恢复所需输入
 
-r31 member00分离身份、存储副本和逻辑authority；member01只分配Lineage唯一
+r34 member00分离身份、存储副本和逻辑authority；member01只分配Lineage唯一
 writer与原子义务，未规定数据库拓扑；member04要求首次trust/source mapping/
 policy由既有独立认证actor在原authority边界授权供给，Lineage先认证reader，
 当前trust/policy和原owner披露同时适用；member08保留当前比较及跨owner发布。
@@ -41,8 +82,9 @@ policy由既有独立认证actor在原authority边界授权供给，Lineage先�
 上表是工作前置/owner路由，不是新Schema/正式Contract、身份记录或验证证据。
 资料可以是明确授权的非生产来源；合成fixture只能单列为机制验证。原owner/
 验证材料及current/read-policy缺失时，创建本地凭据、证书或原始记录不能变成
-真实信任。原发行/root bootstrap如果在r31仍有未定授权语义，先走独立Blueprint
-候选/接受；Contract或Repository计划不能给ProjectControl owner新增领域身份。
+真实信任。既有根下供给不创建原身份／治理根；r34 的另一有限安装 route
+明确要求原外部 commissioning 委任／custody/current，而非由绝对零信任建根。
+真实材料未提供仍阻止接入；Contract／Repository 计划不授领域身份或权限。
 
 ## 有限切片选择与成熟机制
 

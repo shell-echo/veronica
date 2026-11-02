@@ -1,10 +1,26 @@
 # 最终 read OAD 真实来源读取的当前权威缺口
 
+[CT214 完整 r34 输入改选](../CT214_R34_CONTRACT_INPUT_SELECTION.md)已写入当前 C1
+设计选择，精确实质独立双审已通过。新增有限安装的原职责／阶段及未执行要求
+见 [r34 差异](R34_INPUT_DELTA.md)；原 29 CSV、机器输入和旧结果保各自范围。
+C1 改选不供真实 commissioning／custody/current／身份／治理，不执行初始化，
+也不把 r33 有限原供给追溯或旧模型升级成 r34 语义闭包。
+
+[CT210原Lineage producer核定](LINEAGE_PRODUCER_INPUT_READINESS.md)选择一个既有
+service-principal mapping来源，当前仅有旧局部组件，原实例/认证/治理/current/
+合法原读仍缺。13维度核查与两树内容检查通过，精确双审各0/0/0，有限核定交付accepted；最终组合/实际同步另核；不把原身份
+获取扩进有限A读集或要求未来target来授权自身，真实A/B与C3缺口保持。
+
+[CT209新增原供给追溯](R33_ORIGINAL_PROVISIONING_TRACE.md)分开原source/material、
+Lineage、BP03、Handling与own-cut在准备/commit/实际A/B的条件责任；218要求仍
+未执行，精确双审各0/0/0，有限追溯交付accepted；最终组合/实际同步另核。当前来源实现/原根/认证/current阻塞不因内容检查
+关闭；原CT183/Grant追溯和本页下面旧候选均保各自原范围。
+
 本说明是 [CT178 审计计划](../CT178_OAD_SOURCE_AUTHORITY_GAPS.md)的 Repository 决策输入。
 它记录现有规范、未决问题与恢复要求，不是 Blueprint、Contract、授权策略、Gate 或
-新事实 owner。原审计按r30，当前Contract设计输入已由CT182显式改选
-[完整 accepted r31](BLUEPRINT_INPUT_SCOPE.md)，新义务与旧证据边界见
-[输入差异](R31_INPUT_DELTA.md)；机器锁/真实服务不自动迁移。
+新事实 owner。原审计仍按 r30；当前 Contract 设计输入由 CT214 改选
+[完整 accepted r34](BLUEPRINT_INPUT_SCOPE.md)，新增有限安装和保留原义务见
+[当前差异](R34_INPUT_DELTA.md)；旧机器／真实服务不自动迁移。
 **真实认证、合法当前读取实现受阻；现有离线一致性模型继续保持未验证结果。**
 
 ## 当前后继进展
@@ -155,26 +171,18 @@ r31已有对应架构结论，C1已显式改选、Contract/真实服务仍未接
 
 ## 下一个独立切片及解除阻塞顺序
 
-Blueprint候选与独立接受已由CT180/CT181完成；完整accepted r31的C1输入选择/
-差异分派由CT182记录。下一项是**有限r31原子来源/owner/predicate/consumer/case
-追溯**，保持旧包/源锚点不变，不将旧r30机器字节改标为r31或抹掉旧证明范围。
-随后独立 Contract 切片定义实际 producer/reader 的证明载体、codec 和 conformance；
-通过适用上游验收、输入锁之后，Application 才实现和验证真实服务。没有一个步骤
-由本页或 Repository 双审自动授权为已通过，真实认证读取阻塞在缺失输入补齐前保留。
+r34 已由 CT213 正式接受，CT214 改选 C1 完整输入；后继先对有限安装新增义务
+逐叶分派。原 CT183 的 162 源／379 叶／431 要求、CT209 的 r33 有限三表及
+原 r29/r30 锚点仍保原范围，不重标当前完整 r34 或重复包装既有 C1 素材。
 
-建议未来候选/Contract 逐项覆盖下列验收要求，**本片未执行这些真实认证/服务用例**：
-
-- 同名/同 Digest 或自洽签名响应来自未绑定原 producer、未知/已撤销 trust root；不得授信。
-- 已认证 actor 没有精确读权限，或跨 lineage/source/表示/目的/读者；不得释放内容。
-- 用本 OAD/未来 child Grant/投影 Handling 完成自身 read bootstrap；不得闭合循环。
-- exact 历史 OAD 字节不变，但自己的可消费处置或任一原 bound source 已失效；不得新消费。
-- 响应重放、query/Ref/Digest/cut/当前性冲突或未知；不得隐选 winner 或复用 positive。
-- 读后撤销/动作前来源漂移/无法证明 ordering；不得把先前 cut 当跨 owner 当前证明。
-- 新来源保证通过，但独立 Handling、商业 issuer-current、Grant 祖先或其它资格未通过；不得连带授予。
-- 初始 WorkOrder/root 创建不被新增第二 OAD 或未来实例前置阻断；其它创建谓词保持。
+原先既有根下供给 route 不建立首根；r34 另有独立外部委任下的有限安装，
+并非无先存外部信任的 genesis。真实 Lineage／source／材料／治理／current／
+合法读取缺口不因该 profile、接受记录或 C1 选择被补齐。有限 A/B、Handling、
+own-cut 与实际披露原前置继续适用；不得先经未建立 target 授权自身。
 
 ## 当前结论
 
-当前可交付的是上述审计与上游设计输入，以及现有 fail-closed 可达性验证。
-**实际正面读取实现仍 blocked**；下一个有限切片先形成独立 Blueprint 候选，避免
-继续用 reported 层数量代替真实 authority/consumer。具体格式或组件重构不解除它。
+**实际正面读取实现仍 blocked**。当前交付是已接受的上游架构、有限输入
+选择和既有 fail-closed 范围；后继先拆新增义务，不再为同一已明确边界另造
+Blueprint 或 reported wrapper。Contract 机器载体、C4 实现、C5 同输入闭包和
+C6/C7 适用验收仍须各自交付，具体格式或组件重构不解除原 source 阻塞。

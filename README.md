@@ -22,20 +22,23 @@ Business Application 保留用户、组织、产品、订单、支付、Entitlem
 
 ## 权威与当前边界
 
-Veronica 遵守 Blueprint -> Contract -> Application 的单向权威顺序：Blueprint 决定架构和领域边界，Contract 只编码 accepted Blueprint 授权的语义，Application 只消费锁定且通过适用验收的上游输入。
+当前已接受架构入口是 [r34 standalone package](spec/blueprint/revisions/veronica-blueprint-kernel-v1-revision-0034/README.md)，
+覆盖 BP00-BP05，定义独立外部委任下的有限首次 Lineage／BP03 建立、交接与
+关闭边界；保留先存独立根下的原供给／首次目标 trust、完整 OAD 合法读取／
+Handling／current、Grant、BP01 创建及 Workspace 归属要求。完整 15 个规范
+成员、60 有效 ADR、helper 和非成员 `ACCEPTANCE_RECORD` 从同一 package 解析。
+显式接受预期见 [r34 接受说明](plans/contract_foundation/R34_BLUEPRINT_ACCEPTANCE.md)，
+当前状态见 [STATUS.md](STATUS.md)。架构接受不提供真实外部 commissioning
+委任或证明身份、来源认证、合法当前读取、初始化、消费排序或物理 fencing。
 
-当前已接受架构入口是 [r31 standalone package](spec/blueprint/revisions/veronica-blueprint-kernel-v1-revision-0031/README.md)，
-覆盖 BP00-BP05，补充 OAD 来源的独立信任治理、合法 reader、自身 Handling/current
-及披露和消费重验边界，并保留 Grant、BP01 创建和 Workspace 既有归属。完整 canonical members、verifier 与
-revision-scoped `ACCEPTANCE_RECORD` 从该 package 路径解析；显式选择与包外独立信任
-绑定以 [STATUS.md](STATUS.md) 为准。架构接受不证明真实来源、认证、合法当前读取、
-消费排序或物理 fencing 已实现。**C1 显式改选完整 r31 设计输入**，差异与后继见
-[输入核定](plans/contract_foundation/R31_INPUT_DELTA.md)；原 C2 二十份 CSV 和 Environment 机器接口仍保 r29，
-另有[两级 Grant 的有限 r30 追溯](plans/contract_foundation/GRANT_DELTA_TRACE.md)；其他候选保原
-r27／r28 等输入，Grant 来源模型仍锁 r30。C1 设计选择不升级机器锁，不改标旧通过；
-真实来源治理、认证和合法当前读取仍须独立实现验证。
-本次架构接受的验证范围和独立双审见[接受记录说明](plans/contract_foundation/CT181_REVIEW.md)。
-C1输入核定的验收范围见[设计选择审查](plans/contract_foundation/CT182_REVIEW.md)，后继仍须逐叶证明来源和consumer。
+**C1 设计输入由 CT214 核定完整 r34**，完整来源与包外独立预期
+见[输入选择](plans/contract_foundation/BLUEPRINT_INPUT_SCOPE.md)，新增有限安装及
+保留义务见[R34差异](plans/contract_foundation/R34_INPUT_DELTA.md)。原 r33 只作
+旧 C1／义务比较，不是新包 fallback。现有 29 CSV 保其 r29/r30/r31/r33 锚点，
+Environment r29、Grant 来源 r30、BP03 本地 OAD／单映射 r31 及其它机器输入
+不变，不把旧通过改称 r34 通过。原 110 素材／应用面／路由／支持政策保持；
+C2 逐叶、C3 原输入、C4 实现与 C5/C6/C7 仍须各自完成。当前没有真实
+commissioning／custody/current 供给或初始化运行证明。
 
 根 README 只保留项目介绍、导航和总体边界，不定义事实字段、状态机、CAS、Gate 输入或兼容承诺。
 架构接受不代表 Contract、Application、Kernel freeze 或生产验收通过。当前进度和开放风险以
@@ -61,7 +64,7 @@ Veronica 优先复用适用且成熟的框架能力，但第三方 RuntimeSessio
 
 - [项目状态](STATUS.md)
 - [实施切片计划](plans/README.md)
-- [当前 selected accepted Blueprint package](spec/blueprint/revisions/veronica-blueprint-kernel-v1-revision-0031/README.md)
+- [当前 selected accepted Blueprint package](spec/blueprint/revisions/veronica-blueprint-kernel-v1-revision-0034/README.md)
 - [项目级术语](docs/TERMINOLOGY.md)
 - [路线图](docs/ROADMAP.md)
 - [文档索引](docs/README.md)

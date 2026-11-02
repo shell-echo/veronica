@@ -1,10 +1,28 @@
 # C2 原r29基线、r30 Grant与r31 OAD有限增量
 
-[CT182](../CT182_R31_CONTRACT_INPUT_SELECTION.md)将C1设计输入显式改选完整r31。
-**下列九域旧统计、原20份CSV和旧case仍是r29基线，独立3份Grant表仍r30；均未
-重标为r31**。新OAD来源/Handling/own-current义务及逐项复用见[当前差异](R31_INPUT_DELTA.md)；
-[原r30差异](R30_INPUT_DELTA.md)中尚未完成的全域源定位/退出继续适用。C2/U2仍开放，
-新增内容已占用旧行号，禁止靠路径替换或统一加偏移重定向原来源。
+[CT214 完整 r34 输入改选](../CT214_R34_CONTRACT_INPUT_SELECTION.md)已写入当前 C1
+设计选择，精确实质独立双审已通过。新增有限安装的原职责／阶段及未执行要求
+见 [r34 差异](R34_INPUT_DELTA.md)；原 29 CSV、机器输入和旧结果保各自范围。
+C1 改选不供真实 commissioning／custody/current／身份／治理，不执行初始化，
+也不把 r33 有限原供给追溯或旧模型升级成 r34 语义闭包。
+
+## r33 原供给的既有有限追溯
+
+[CT209](../CT209_R33_ORIGINAL_PROVISIONING_ATOMIC_TRACE.md)及[独立三表/说明](R33_ORIGINAL_PROVISIONING_TRACE.md)
+形成119源单位、190叶/接口、218未执行要求，限定原producer/四前置/五步、
+重试撤销与后继A/B直接条件接口。当前及无Git输入树各61个追溯反例拒绝及
+实际r33 accepted消费通过，精确双审各0/0/0，有限追溯交付accepted；最终组合/实际同步另核。这是来源/义务分派，不是领域执行。
+原26CSV各保r29/r30/r31，另加3份r33表，共29；下列旧九域统计不改标。
+C2全域/U2/真实C3及后继Gate仍未退出。
+
+## 旧来源统计与设计输入
+
+[CT214](../CT214_R34_CONTRACT_INPUT_SELECTION.md)已核定完整 r34 的 C1 输入；原 r33 选择仅作比较。
+**下列九域统计/原20CSV仍r29、Grant三表r30、OAD三表r31，共26表；均未重标为r33。**
+当前新增安装差异见[R34差异](R34_INPUT_DELTA.md)，原 r33 原供给范围仍见原差异／CT209 三表；
+原[R31差异](R31_INPUT_DELTA.md)及[R30差异](R30_INPUT_DELTA.md)的未完成全域源定位/
+退出仍适用。C2/U2保持开放，不按目录替换或统一offset迁移原来源。
+
 
 ## 当前r31有限追溯与退出边界
 
@@ -35,7 +53,7 @@ BlueprintRevision=`veronica-blueprint-kernel-v1-revision-0029`，
 Blueprint Digest=`sha256:be66414d114b4d2f315009792727877b365959b224cb530e081a96171eec6386`；
 包外预期authority=`veronica-repository-owner`、record id=`0fad3ceb-68af-46a7-8036-dcf39638f714`、
 Record Digest=`sha256:66328ca1d2eb560ecc7c87c428104902b338b4d7d3b93495fe82445b9609aca4`。
-原文可从该包读取，不依Git或已更新的C1页面恢复旧来源；这不是当前C1的r31输入。
+原文可从该包读取，不依Git或已更新的C1页面恢复旧来源；这不是当前 C1 的 r34 输入。
 
 ## 已有r29分解状态
 
@@ -48,7 +66,7 @@ BP03R2由[CT147计划](../CT147_BP03R2_PRIVACY_LIFECYCLE_ATOMIC_TRACE.md)管理�
 [CT144计划](../CT144_BP02_ATOMIC_TRACE.md)、[CT143计划](../CT143_BP00_ATOMIC_TRACE.md)和
 [CT142计划](../CT142_CONTRACT_ATOMIC_TRACE.md)保留已接受BP02／BP00／BP01范围。原分解
 均按当时完整r29及原声明解释，精确锚点见上；[现C1声明](CONTRACT_DECLARATION.md)、
-[素材处置](CANDIDATE_DISPOSITION.md)及[输入](BLUEPRINT_INPUT_SCOPE.md)已选择r31，
+[素材处置](CANDIDATE_DISPOSITION.md)及[输入](BLUEPRINT_INPUT_SCOPE.md)已选择 r34，
 这些当前设计导航不能重定向旧CSV的来源或改变其适用版本。**C2整体仍in_progress，U2不关闭。**
 源分段、CSV/case行数不等于功能、唯一规范义务总数、实现率或Conformance/Gate通过。
 
@@ -655,7 +673,7 @@ record_binding约束对应载体，atomic_output约束本owner适用事务成员
 实例化，不能只选一个。相同来源／义务可以多对多，不为每个ADR声明元素复制相同
 协议规则；58 inherited／60 effective声明值仍以原r29为唯一内容来源。
 
-现行打包规则是ADR-BP00-008-R4与r29 README：显式三元selector、literal包路径、
+该旧 r29 追溯基线所用打包规则是 ADR-BP00-008-R4 与 r29 README：显式三元selector、literal包路径、
 唯一严格metadata、exact UTF-8/LF/NUL/byte-length framing、60本地payload与严格
 identity四方一致性、显式replacement、独立接受record与包外trust。当前实际值为
 15 canonical members、58本地inherited authoring comparison、60 effective、replacement

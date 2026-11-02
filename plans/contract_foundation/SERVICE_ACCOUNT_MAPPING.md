@@ -1,5 +1,10 @@
 # 单个 service-account 映射：权威核查与内部当前来源
 
+[CT210专属输入核定](LINEAGE_PRODUCER_INPUT_READINESS.md)在当前完整r33设计下
+选Lineage既有service-principal原producer；实际source实例及原身份/认证/治理/
+current材料未提供，真实接入blocked，精确双审各0/0/0，有限核定交付accepted；最终组合/实际同步另核。下文CT199–205只按其
+原r31局部组件范围解释；旧C1链接可导航当前输入，不能重定向旧规范或迁机器锁。
+
 此页是[CT199](../CT199_SERVICE_ACCOUNT_MAPPING.md)的Repository评估和组件结果，
 不定义新的Blueprint、身份发行、治理事务或平台Gate。
 

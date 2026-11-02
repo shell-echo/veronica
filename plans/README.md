@@ -1,5 +1,70 @@
 # 实施切片计划索引
 
+[CT214 完整 r34 的 C1 输入核定](CT214_R34_CONTRACT_INPUT_SELECTION.md)
+`accepted / r34-c1-input-selected`：原 head 自动审查均结束，核完整 r34/r33 差异、
+原 owner／consumer 与有限安装边界后改选 C1。Blueprint／29 CSV／机器锁保持，
+两树各32文档拒绝／实际接受消费及2输入反例通过，一轮关闭导航 finding，精确
+实质双审各 0/0/0；四实质保持，最终组合／同步另核，领域未执行，PR 人工合并。
+
+[CT213 r34 正式接受](CT213_R34_BLUEPRINT_ACCEPTANCE.md)
+`accepted / r34-blueprint-accepted-baseline`：原稿／独立预期双审各 0/0/0 后单独
+发行同字节 67 行 record；实际包／独立导出各 1 正例／43 拒绝及发行后精确
+双审各 0/0/0 通过。原 16 文件保持，接受切片未迁 C1；当前改选见 CT214，最终组合／
+同步另核，机器／真实初始化未变，PR 人工合并。
+
+[CT212 r34 候选发行独立计划](CT211_INITIAL_INSTALLATION_BLUEPRINT_PROPOSAL.md#r34-candidate-issuance-plan)
+`accepted / r34-candidate-issued`：owner 确认发行已审 r34／R6 与完整 21 路径；
+16 文件已逐字落成、两树内容验证及发行后精确独立双审各 0/0/0 通过。仅候选
+发行，其发行阶段 accepted r33／C1 保持；当前正式接受见 CT213，PR 人工合并。
+计划单独索引于已激活路径内，不新增未审 writer 路径。
+
+[CT211 首次安装身份与治理根引导提案](CT211_INITIAL_INSTALLATION_BLUEPRINT_PROPOSAL.md)
+`accepted / initial-installation-proposal`：首次安装的独立外部委任、原 writer、
+交接及不可重开提案完成；双预览内容检查／引用反例／r33 消费通过，一轮
+关闭 finding，精确实质双审各 0/0/0。仅有限 Repository 提案交付，原提案不
+发行身份或路径，现行候选发行见 CT212；未接受新包／改 C1／执行真实安装，PR 人工合并。
+
+[CT210 单一Lineage producer输入核定](CT210_SINGLE_LINEAGE_PRODUCER_READINESS.md)
+`accepted / single-lineage-input-assessment`：限定一个既有service-principal
+映射producer，分开原身份/实例/认证/原治理/下游BP03/current及合法读取；
+当前真实材料缺失，所选交付为专属核定和恢复前置，实际接入blocked，不改
+C1/29CSV/机器锁。13维度及两树各26文本反例/r33实际接受消费通过，精确双审各0/0/0，实质冻结；
+最终组合复核/实际同步另核，PR人工合并。
+
+[CT209 r33原供给有限原子追溯](CT209_R33_ORIGINAL_PROVISIONING_ATOMIC_TRACE.md)
+`accepted / r33-provisioning-atomic-subset`：限定新增原供给/首次目标trust及直接
+支持接口，逐叶分开source、原owner、predicate、consumer与未来case；旧26CSV/
+C1/机器锁保持，真实原输入及C2/U2/C3退出未证。119源/190叶/218未执行要求已形成，
+当前及无Git各61追溯反例和r33实际接受消费通过；两轮修正关闭finding，精确双审各0/0/0，四实质冻结；
+最终状态复核与实际同步另核，PR人工合并。
+
+[CT208 完整r33的C1输入核定](CT208_R33_CONTRACT_INPUT_SELECTION.md)
+`accepted / r33-c1-input-selected`：原当前head自动审查均结束，可见无finding、
+安全计数未提供；完整输入/独立预期及增量核对、28+2拒绝和当前/无Git消费通过，
+旧r31补测仅作比较；现行引用P2经两轮修正关闭，精确双审各0/0/0，四实质冻结。
+最终状态复核与实际同步另核。
+唯一R3→R5/59保持，18场景未执行，26CSV/机器锁/真实来源边界保持，PR人工合并。
+
+[CT207 r33 Blueprint正式接受](CT207_R33_BLUEPRINT_ACCEPTANCE.md)
+`accepted / r33-blueprint-accepted-baseline`：原稿/独立预期双审各0/0/0后，
+依本次owner接受委托单独发行同字节67行记录；实际接受包/独立无Git导出各
+1正例/43拒绝通过。r33正式接受、发行后精确双审各0/0/0；原16文件/代码不变，
+CT207未迁移C1，CT208为后继旧r33核定；现行架构／C1见CT213／CT214，真实来源/C3开放，PR人工合并。
+
+[CT206-R 发行程序修复](CT206_ISSUANCE_RECOVERY.md)
+`accepted / issuance-recovery-candidate-subset`：r33/R5新精确提案双审0/0/0，
+owner随后明确本人发行全部清单，23路径激活，实际16文件等同已审预览；
+实际包/导出各76通过，候选双审各0/0/0，新r33对应程序P1关闭。accepted仅为
+发行阶段Repository交付，原r32不追认；后继接受见CT207，C1与真实来源阻塞保持，PR人工合并。
+
+[CT206 原供给与首次信任 Blueprint 提案](CT206_ORIGINAL_PROVISIONING_BLUEPRINT.md)
+`blocked / strict-issuance-conformity`：明确原producer、独立
+前置和受治理顺序；提案双审0，本地包/无Git导出各76结构负例通过。索引P2
+已闭，owner知情再次委托后选择仅本片候选交付的程序例外，原§8发行P1差异
+保留。双审无新增finding，严格§8仍1/0/0；不扩到正式接受/Contract选入。
+16包文件不改，有限Repository交付可继续，PR人工合并，
+r31/C1与真实来源阻塞保持。
+
 [CT205 原可信根供给与跨进程来源认证前置](CT205_ROOT_SOURCE_PREREQUISITES.md)
 `blocked / original-root-provisioning`：缺可消费原Lineage根分配、独立trust/current
 及reader/治理输入；实际入口/恢复记录完成且双审各0/0/0，来源认证实现未开始。

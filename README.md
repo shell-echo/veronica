@@ -30,16 +30,16 @@ OAD合法reader/Handling/current及披露消费重验、Grant、BP01创建和Wor
 完整 canonical members、verifier 与
 revision-scoped `ACCEPTANCE_RECORD` 从该 package 路径解析；显式选择与包外独立信任
 绑定以 [STATUS.md](STATUS.md) 为准。架构接受不证明真实来源、认证、合法当前读取、
-消费排序或物理 fencing 已实现。**C1 显式改选完整 r31 设计输入**，差异与后继见
-[输入核定](plans/contract_foundation/R31_INPUT_DELTA.md)；原 C2 二十份 CSV 和 Environment 机器接口仍保 r29，
+消费排序或物理 fencing 已实现。**C1 正在核定完整 r33 设计输入**，差异与后继见
+[输入核定](plans/contract_foundation/R33_INPUT_DELTA.md)；原 C2 二十份 CSV 和 Environment 机器接口仍保 r29，
 另有[两级 Grant 的有限 r30 追溯](plans/contract_foundation/GRANT_DELTA_TRACE.md)；其他候选保原
 r27／r28 等输入，Grant 来源模型仍锁 r30。C1 设计选择不升级机器锁，不改标旧通过；
 真实来源治理、认证和合法当前读取仍须独立实现验证。
 r33接受的独立包外预期与验证边界见[接受说明](plans/contract_foundation/R33_BLUEPRINT_ACCEPTANCE.md)，
 发行后Repository交付复核见[审查记录](plans/contract_foundation/CT207_REVIEW.md)。
-C1输入核定的验收范围见[设计选择审查](plans/contract_foundation/CT182_REVIEW.md)，后继仍须逐叶证明来源和consumer。
+当前C1核定的验收范围见[设计选择审查](plans/contract_foundation/CT208_REVIEW.md)，后继仍须逐叶证明来源和consumer。
 r33 的[独立正式接受切片](plans/CT207_R33_BLUEPRINT_ACCEPTANCE.md)保持原16文件不变，
-接受与 C1 输入改选分别治理；本片没有自动升级 C1 或机器消费锁。
+接受与 C1 输入改选分别治理；C1 正在由[CT208](plans/CT208_R33_CONTRACT_INPUT_SELECTION.md)独立核定，机器消费锁保持。
 
 根 README 只保留项目介绍、导航和总体边界，不定义事实字段、状态机、CAS、Gate 输入或兼容承诺。
 架构接受不代表 Contract、Application、Kernel freeze 或生产验收通过。当前进度和开放风险以

@@ -1,10 +1,16 @@
 # 实施切片计划索引
 
+[CT208 完整r33的C1输入核定](CT208_R33_CONTRACT_INPUT_SELECTION.md)
+`in_progress / r33-c1-input-audit`：原当前head自动审查均结束，可见无finding、
+安全计数未提供；完整输入/独立预期及增量核对、20+2拒绝和当前/无Git消费通过，
+独立双审待完成。
+唯一R3→R5/59保持，18场景未执行，26CSV/机器锁/真实来源边界保持，PR人工合并。
+
 [CT207 r33 Blueprint正式接受](CT207_R33_BLUEPRINT_ACCEPTANCE.md)
 `accepted / r33-blueprint-accepted-baseline`：原稿/独立预期双审各0/0/0后，
 依本次owner接受委托单独发行同字节67行记录；实际接受包/独立无Git导出各
 1正例/43拒绝通过。r33正式接受、发行后精确双审各0/0/0；原16文件/代码不变，
-C1仍r31，真实来源/C3开放，PR人工合并。
+CT207未迁移C1，当前核定见CT208；真实来源/C3开放，PR人工合并。
 
 [CT206-R 发行程序修复](CT206_ISSUANCE_RECOVERY.md)
 `accepted / issuance-recovery-candidate-subset`：r33/R5新精确提案双审0/0/0，

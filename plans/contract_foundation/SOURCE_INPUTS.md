@@ -1,5 +1,15 @@
 # C3 来源接口与未证义务
 
+## 当前r33设计选择与实际供给边界
+
+[CT208](../CT208_R33_CONTRACT_INPUT_SELECTION.md)核定[完整r33 C1输入](BLUEPRINT_INPUT_SCOPE.md)，
+新原供给/首次目标trust义务见[R33差异](R33_INPUT_DELTA.md)。设计选择不创建原
+身份/认证/治理根，不升级任何loader/机器锁；26CSV与后述各片证据保持自己的
+r29/r30/r31范围。BP03本地日志/单映射等r31模型只能证明其内部原语，旧provider
+认证机制不证明canonical身份、授权或独立current，真实C3正面接入仍blocked。
+新producer/commit-before-disclosure义务须先作有限原子追溯再选真实输入边界；
+以下已交付子范围按各自原片解释，不是当前统一r33实现或全域退出。
+
 ## 精确认证工具候选与边界
 
 [CT188](../CT188_AUTH_PROBE_TOOLCHAIN.md)已恢复原 exact 工具制品，实际字节/归档/
@@ -46,12 +56,11 @@ current旗标。当前及单r31包无Git各26项通过，一轮修复后精确�
 整体开放。历史已审基线已归并main，本轮PR按最新明确授权处理；旧人工合并
 文字只反映当时范围，不是当前待办。
 
-本页是当前实施/缺口分派，不定义平台事实或Gate。[CT182](../CT182_R31_CONTRACT_INPUT_SELECTION.md)
-显式将C1设计选择改为[完整r31](BLUEPRINT_INPUT_SCOPE.md)，新差异/后继责任见
-[当前输入差异](R31_INPUT_DELTA.md)；[C2既有来源图](ATOMIC_TRACE.md)原20表仍r29、独立
-3份Grant表仍r30。Environment r29及Grant来源模型r30等机器锁不变，不能因C1选择
-改标。原r30未决全源定位及r31全域退出、真实producer/source/current尚未交付；
-CT183有限追溯见下，C2/U2/C3及[收口板](CONTRACT_CLOSEOUT.md)C4–C7保持开放。
+本页是实施/缺口分派，不定义平台事实或Gate。当前C1由CT208显式核定完整r33，
+[原源基线](ATOMIC_TRACE.md)仍为20份r29、3份r30 Grant、3份r31 OAD表。
+Environment r29、Grant来源r30、BP03本地OAD/映射r31及其它机器锁保原输入。
+旧r30/r31未决源定位/退出、真实producer/source/current仍缺；C2/U2/C3与
+[收口板](CONTRACT_CLOSEOUT.md)C4–C7保持开放，不由选择改标。
 
 ## 当前r31的有限原子追溯与真实来源边界
 
@@ -69,9 +78,9 @@ CT183有限追溯见下，C2/U2/C3及[收口板](CONTRACT_CLOSEOUT.md)C4–C7保
 bytes/reported链仍无fetch/认证/current服务，结果仍unverified及七项UNPROVEN。
 原23表/C1/机器锁保持，不再制作同一Blueprint或增加重复reported层。
 
-## 当前r31的C1选择与有限后继
+## 已交付r31的C1选择与有限后继（原范围）
 
-CT182只重开C1的完整输入和差异分派；A/B的原owner/独立准入、完整Handling及
+CT182当时只重开C1的完整输入和差异分派；A/B的原owner/独立准入、完整Handling及
 own-cut/效果重验均从accepted原文读取，不造机器字段或信任服务。有限r31原子
 来源/consumer/case追溯由CT183单独记录，再在可验证前置下定义无损证明载体与
 真实接入。旧reported/caller bytes链没有fetch/认证/current服务，本次设计选择
@@ -82,13 +91,13 @@ own-cut/效果重验均从accepted原文读取，不造机器字段或信任服�
 ## 当前 r31 架构接受与未迁移输入
 
 [CT181](../CT181_R31_BLUEPRINT_ACCEPTANCE.md)按owner委托，先固定包外预期/67行原稿、
-零finding独立双审后单独发行r31接受记录；[当前选择和完整外部预期](../../STATUS.md#当前已接受架构与信任输入)
-已选择r31供后继架构工作。当前/仅新包17文件无Git实际accepted消费各1正例及42
+零finding独立双审后单独发行r31接受记录；[原r31接受输入](R31_INPUT_DELTA.md)
+当时选择r31供后继架构工作。当前/仅新包17文件无Git实际accepted消费各1正例及42
 反例通过；原16规范/helper、107保护输入、56受测机器文件及全部Contract/tools
 保持，旧r30/工具前后通过。发行后两路精确双审各P1/P2/P3与blocker/major/minor
 均0/0/0，无必要finding；17实质冻结/八状态收口，最终精确复核/Git同步分别核对。
 不宣称真实认证服务或新业务全量；原PR现已归并main。
-**CT181交付时C1仍r30；当前设计选择由CT182记录，原机器锁保持**。随后须先
+**CT181交付时C1仍r30，CT182选择r31；当前r33核定见CT208，原机器锁保持**。随后须先
 按CT183有限r31追溯另选Contract证明载体与真实接入；C2/U2/C3开放，
 真实来源读取仍blocked。不得把架构接受记录/tuple用作BP03 source trust。
 

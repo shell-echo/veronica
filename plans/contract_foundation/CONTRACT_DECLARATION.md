@@ -1,13 +1,13 @@
 # 当前 Contract 声明选择
 
 本页与[逐资产处置](CANDIDATE_DISPOSITION.md)、[完整源输入](BLUEPRINT_INPUT_SCOPE.md)
-共同固定C1设计选择，当前输入由[CT182计划](../CT182_R31_CONTRACT_INPUT_SELECTION.md)
-管理；差异与旧证据范围见[输入差异](R31_INPUT_DELTA.md)。它是Repository可实施声明，不是已发行ContractRevision／Manifest、稳定版本或
-GateResult。选中素材不表示其旧字节已满足r31；最终实现与内容闭包分别在C4、C5完成。
+共同固定C1设计选择，当前输入由[CT208计划](../CT208_R33_CONTRACT_INPUT_SELECTION.md)
+管理；差异与旧证据范围见[输入差异](R33_INPUT_DELTA.md)。它是Repository可实施声明，不是已发行ContractRevision／Manifest、稳定版本或
+GateResult。选中素材不表示其旧字节已满足r33；最终实现与内容闭包分别在C4、C5完成。
 
 ## 选定范围与明确排除
 
-唯一架构输入是完整accepted r31的15成员／60ADR，精确信任见完整源输入。mandatory
+唯一架构输入是完整accepted r33的15成员／60ADR，精确信任见完整源输入。mandatory
 Kernel／Platform Governance和对应Contract规则全部纳入；Post-freeze规则保留其阶段
 约束与拒绝提前使用的反例，不把它们改为已实现功能。member01的四类Kernel分类原样
 保留；Workspace assignment、资源清理、Gate等Platform Governance不升级Kernel Core。
@@ -25,7 +25,7 @@ Python私有对象均不是发行成员或被支持的历史Contract。
   Tenant／Principal隔离边界。C5发行前完成这些绑定的编码与consumer fixtures；正式
   消费前由Lineage／授权角色验证实际登记与当前权限。这里选协议角色，不虚构已存在
   的产品注册、活跃消费者或通过的Application。未完成绑定不得发行／消费为稳定表面。
-- `public_extension_stable`：精确零成员，直接消费r31 member09的Explicit initial
+- `public_extension_stable`：精确零成员，直接消费r33 member09的Explicit initial
   public-target baseline；没有Port/Profile注册，也不发布第三方扩展兼容承诺。
 - `experimental`：不选为本次发行表面；有限候选不因名称自动获得实验注册或权威。
 - `adapter_private`：RuntimeSession、WorkflowHistory、框架ID、容器／Provider handle等
@@ -74,12 +74,12 @@ B00–B20只是本页路由标签，不是新平台类型、事实owner、API路
 绝不由该行建立一个聚合writer。复用codec／validator不转移事实权。C2分解时必须将
 每个具体字段和谓词挂到这些原owner，缺规范输入进入C3，不能借标签直接实施新事实。
 
-| 路由 | 所选协议范围 | 唯一事实写入边界 | 明确组件consumer | r31输入定位 |
+| 路由 | 所选协议范围 | 唯一事实写入边界 | 明确组件consumer | r33输入定位 |
 |---|---|---|---|---|
 | B00 | 身份／引用／scope编码与适用性 | 各事实owner保留其身份与引用解析权；共享codec无事实writer | 全部下列组件的边界校验 | 00、01／BP00 |
-| B01 | Lineage投影及既有reader身份/当前有效性证明 | Lineage Authority；不发行BP03 read policy或数据披露许可 | Admission、Authorization及所有scoped事实consumer；OAD源读只认证已独立认证的精确reader，不提供目录发现或由身份授读权限 | 01、04／BP00-001及BP03-001-R3 |
+| B01 | Lineage投影、既有actor/reader身份及原认证/当前有效性输入 | Lineage Authority；不发行BP03 read policy或数据披露许可 | Admission、Authorization及所有scoped事实consumer；OAD源读只认证已独立认证的精确reader，不提供目录发现或由身份授读权限 | 01、04／BP00-001及BP03-001-R3 |
 | B02 | 商业Intent／Grant投影与admission | BP03 Authorization Authority的admission角色；商业原件/issuer-current仍BusinessApplication所有；不以投影替代原current | B03派生计划目标Grant及BP01一次性创建，分别验证admission和商业源 | 01、04／BP00-009，Grant衔接见BP03-001-R3 |
-| B03 | 两级CapabilityGrant派生/当前读取/限制、最终OAD及有限source-trust/read policy与own disposition、Approval、Credential | BP03 Authorization Authority独占两Grant及其grant-domain WorkOrder key下各WO/Run current slot、幂等和发布意图；既有policy责任内治理版本化source-trust/read policy，只写自己的OAD有序限制/后继、本地比较/幂等及耐久发布/审计义务。Lineage/Handling/分类等仍归原owner；不从Grant key推断OAD head/key，Approval/Control与Credential仍各自写事实 | 各消费阶段均复核适用current Grant/ancestor链、商业及其他原source，缺失/失效/unknown不positive；初始create核planned proposal/当前admission/当前WO-root Grants及原create谓词，本事务建binding且无future绑定或第二OAD；spawn核existing parent、当前WO/parent祖先Grant链、当前parent-scoped OAD、精确当前planned child Grant及原spawn谓词，再在事务内建binding；已创建目标的业务use/read/release另核committed binding与独立最终当前授权。创建前受保护Grant/source读取仍需自身合法授权/current证明，不要求未来BP01 binding；只有下文精确A/B取得新有限源读规则，不把Grant派生角色当读权限 | 01/02/04／BP03-001-R3；OAD-use/Approval-use原子writer/key不由源cut解决 |
+| B03 | 两级CapabilityGrant派生/当前读取/限制、最终OAD及有限source-trust/read policy与own disposition、Approval、Credential | BP03 Authorization Authority独占两Grant及其grant-domain WorkOrder key下各WO/Run current slot、幂等和发布意图；既有policy责任内治理版本化source-trust/read policy，受治理原供给只消费既有独立actor/source/current及原授权，写自身trust/read policy；只写自己的OAD有序限制/后继、本地比较/幂等及耐久发布/审计义务。Lineage/Handling/分类等仍归原owner；不从Grant key推断OAD head/key，Approval/Control与Credential仍各自写事实 | 各消费阶段均复核适用current Grant/ancestor链、商业及其他原source，缺失/失效/unknown不positive；初始create核planned proposal/当前admission/当前WO-root Grants及原create谓词，本事务建binding且无future绑定或第二OAD；spawn核existing parent、当前WO/parent祖先Grant链、当前parent-scoped OAD、精确当前planned child Grant及原spawn谓词，再在事务内建binding；已创建目标的业务use/read/release另核committed binding与独立最终当前授权。创建前受保护Grant/source读取仍需自身合法授权/current证明，不要求未来BP01 binding；只有下文精确A/B取得新有限源读规则，不把Grant派生角色当读权限 | 01/02/04／BP03-001-R3；OAD-use/Approval-use原子writer/key不由源cut解决 |
 | B04 | WorkOrder／AgentRun／树结果与control | BP01 Execution Authority | Context、Dispatch、Accounting及B18观察投影 | 02／BP01，含009 |
 | B05 | Context／History／Workspace与assignment | BP01选定Context Authority；不写Execution／Resource事实 | Execution、受保护merge端点及History／Context consumer | 02／BP01，含010 |
 | B06 | Conversation／Memory执行投影 | Conversation／Context投影按BP01 Context Authority；Memory fact／source-cut归BP01（member06），分列原事实writer，不假定其就是Context writer；BP03隐私决策只引用B13 | 受授权Conversation／Memory／Context组件，各自消费相应原owner的typed事实／cut | 02、06／BP01及BP03R2 |
@@ -164,9 +164,26 @@ C4迁移针对当前未发行私有模型；它不豁免上方将来正式发行
 保持原样。尚无平台持久数据的事实也不能豁免未来schema的迁移／恢复和错误反例。
 本页没有先行确定最终版本字符串或成员文件；这些由C5按最终机器内容发行。
 
+## 原供给与首次目标 trust 的 C1 映射
+
+B01/Lineage只提供自己的既有canonical身份、parent/namespace/mapping及当前性；
+每个原source owner只供自身source/material归属、current/撤销/披露约束，不能
+合并为B13或一个bootstrap writer。B03/BP03治理consumer在先存独立身份/认证根
+和原治理授权下，对精确proposal及absence/当前前驱实施自己的trust/read policy
+提交。部署/transport只交付或保护保存原输入，不因角色标签获得领域权限。
+
+原治理需要own OAD时，在原BP03已提交决定/current和先存根下本地验证，不
+先经待创建的目标A/B来源读取；不自动产生OAD，不免grant/approval/Handling/
+原披露，不把未知适用性当排除。提交前重验actor/source/material/policy全部
+原current，仅BP03本地CAS/幂等/耐久publication/audit原子提交，其它owner的
+部分工作/未发送/未知效果义务仍各自保持。后继A/B披露重新核各原前置，历史
+重试/回执不恢复受限/撤销trust；轮换不能由替代根自证。零身份/零治理genesis
+未解决，不新增actor分支、Kernel类型、B路由、机器字段或crypto/store选择。
+完整源及18场景分派见[当前差异](R33_INPUT_DELTA.md)。
+
 ## 依赖方向与实际准入顺序
 
-规范源是完整accepted r31 → 本声明／C2义务 → C3机器边界与C4当前实现 → C5同输入内容闭包 → C6
+规范源是完整accepted r33 → 本声明／C2义务 → C3机器边界与C4当前实现 → C5同输入内容闭包 → C6
 完整Conformance → C7实际ContractArtifactGate。下游不得反向修改上游的定义。
 
 业务事实流允许引用而不允许源码／pin循环：B01/B03/B13/B14提供精确源与独立决定；
@@ -175,7 +192,7 @@ B02 admission先于B03计划WO/root Grant，B04一次创建绑定两Grant并消�
 不得把future child Grant/实例作自身授权前提；B04/B05与B15遵循pending→allocation→active→work→use→
 merge的分阶段协议；B09内Dispatch Reliability知识不修改B15 Resource结算，实际端点不改Dispatch知识。completion经B16分别送B04/B15独立
 消费；结果／fence／checkpoint不凭传输ack闭合。cleanup授权创建、技术Binding、最终
-执行授权、Resource准入、Dispatch与端点接受按r31各自序列点串接，负面Lease不复活。
+执行授权、Resource准入、Dispatch与端点接受按r33各自序列点串接，负面Lease不复活。
 B11/B12独立识别／应用用量，B18只观察，B19/B20只按适用owner／证据作决定。
 
 这些是消息依赖，非单向总拓扑的全局事务；跨owner来回传播必须通过typed引用／
@@ -184,9 +201,10 @@ Outbox／Inbox协议，不能靠互相import完整owner或回锁下游源码达�
 
 ## C1完成边界及下一交付
 
-C1固定r31设计表面、完整输入与110项素材处置；不把旧字节选为passed。C2原20表
-按r29锚点、独立3份Grant表按r30原源解释，原计数不能算r31全源覆盖。下一独立
-计划按[差异页](R31_INPUT_DELTA.md)先建立有限OAD来源/Handling/current的r31逐叶
-owner/predicate/consumer/case闭包；其它r30未决差异与全源重定位继续适用。C3
-Environment仍r29、Grant来源模型仍r30，实际服务/独立治理/原source认证与当前
-合法读取未交付。需改变架构含义则返Blueprint owner；强制表面遗漏显式重开C1。
+C1固定完整r33设计表面/输入与110项素材处置，不把旧字节选为passed。C2
+原20表r29、3份Grant r30、3份有限OAD r31保持原锚点；新增18个原供给场景与
+原R5全部义务须另建有限source/owner/predicate/consumer/case闭包，不能由26旧表
+或59条未改ADR推出r33全源覆盖。旧r30未决差异、r31全域重定位/U2仍开放。
+Environment r29、Grant来源r30、OAD本地/映射模型r31等机器锁保持；真实原身份/
+根/治理/认证/current/合法读取仍缺。[R33差异](R33_INPUT_DELTA.md)分派新切片，
+C3–C7与Application不因此通过。需改变架构含义时返回Blueprint owner。

@@ -2,9 +2,9 @@
 
 本说明是 [CT178 审计计划](../CT178_OAD_SOURCE_AUTHORITY_GAPS.md)的 Repository 决策输入。
 它记录现有规范、未决问题与恢复要求，不是 Blueprint、Contract、授权策略、Gate 或
-新事实 owner。原审计按r30，当前Contract设计输入已由CT182显式改选
-[完整 accepted r31](BLUEPRINT_INPUT_SCOPE.md)，新义务与旧证据边界见
-[输入差异](R31_INPUT_DELTA.md)；机器锁/真实服务不自动迁移。
+新事实 owner。原审计按r30，当前Contract设计输入由CT208核定
+[完整accepted r33](BLUEPRINT_INPUT_SCOPE.md)，原供给/首次目标trust及旧义务保留见
+[当前差异](R33_INPUT_DELTA.md)；旧r29/r30/r31机器与真实服务不自动迁移。
 **真实认证、合法当前读取实现受阻；现有离线一致性模型继续保持未验证结果。**
 
 ## 当前后继进展
@@ -155,23 +155,15 @@ r31已有对应架构结论，C1已显式改选、Contract/真实服务仍未接
 
 ## 下一个独立切片及解除阻塞顺序
 
-Blueprint候选与独立接受已由CT180/CT181完成；完整accepted r31的C1输入选择/
-差异分派由CT182记录。下一项是**有限r31原子来源/owner/predicate/consumer/case
-追溯**，保持旧包/源锚点不变，不将旧r30机器字节改标为r31或抹掉旧证明范围。
-随后独立 Contract 切片定义实际 producer/reader 的证明载体、codec 和 conformance；
-通过适用上游验收、输入锁之后，Application 才实现和验证真实服务。没有一个步骤
-由本页或 Repository 双审自动授权为已通过，真实认证读取阻塞在缺失输入补齐前保留。
+r33已由CT207独立接受，CT208核C1完整输入和差异；下一项先对新增原供给/
+首次目标trust建立有限source/owner/predicate/consumer/case追溯。CT183的r31
+162源单位/379叶/431未来要求、原r29/r30锚点仍保留，不重标r33或重复制作
+同一Blueprint；新追溯不能抹去旧全域退出/U2未决项。
 
-建议未来候选/Contract 逐项覆盖下列验收要求，**本片未执行这些真实认证/服务用例**：
-
-- 同名/同 Digest 或自洽签名响应来自未绑定原 producer、未知/已撤销 trust root；不得授信。
-- 已认证 actor 没有精确读权限，或跨 lineage/source/表示/目的/读者；不得释放内容。
-- 用本 OAD/未来 child Grant/投影 Handling 完成自身 read bootstrap；不得闭合循环。
-- exact 历史 OAD 字节不变，但自己的可消费处置或任一原 bound source 已失效；不得新消费。
-- 响应重放、query/Ref/Digest/cut/当前性冲突或未知；不得隐选 winner 或复用 positive。
-- 读后撤销/动作前来源漂移/无法证明 ordering；不得把先前 cut 当跨 owner 当前证明。
-- 新来源保证通过，但独立 Handling、商业 issuer-current、Grant 祖先或其它资格未通过；不得连带授予。
-- 初始 WorkOrder/root 创建不被新增第二 OAD 或未来实例前置阻断；其它创建谓词保持。
+r33不创建零身份/零治理根。真实原Lineage身份/认证、原source/material/current/
+披露与原BP03治理授权可核后，再选单producer有限实现；供给不足保持blocked，
+不从项目授权、provider token、合成fixture或新自签root推导领域authority。
+Contract机器载体、C4实现、C5同输入闭包及C6/C7适用Gate仍须各自交付。
 
 ## 当前结论
 

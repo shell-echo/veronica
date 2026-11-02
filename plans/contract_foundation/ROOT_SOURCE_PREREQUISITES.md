@@ -18,9 +18,13 @@
 实现状态为`blocked / original-root-provisioning`；本页提供当前缺口/owner/恢复
 条件，不定义Root类型、信任配置格式、服务拓扑或新平台Gate。
 
+[CT208](../CT208_R33_CONTRACT_INPUT_SELECTION.md)正在把C1完整设计输入核定为r33；
+新增原供给义务见[R33差异](R33_INPUT_DELTA.md)。当前实际代码/锁未迁移，下面
+缺失原输入与owner路由保持；架构接受/C1选择均不提供真实身份、trust或current。
+
 ## 实际可达入口
 
-唯一架构为完整accepted r31及[C1精确输入](BLUEPRINT_INPUT_SCOPE.md)。以下为
+当前设计架构为完整accepted r33及[C1精确输入](BLUEPRINT_INPUT_SCOPE.md)。以下为
 当前代码核查结果，不能用目录、项目授权或外部工具能力补成来源authority。
 
 | 入口 | 实际能力 | 不能提供的原输入 |
@@ -37,7 +41,7 @@
 
 ## 原职责与恢复所需输入
 
-r31 member00分离身份、存储副本和逻辑authority；member01只分配Lineage唯一
+r33 member00分离身份、存储副本和逻辑authority；member01只分配Lineage唯一
 writer与原子义务，未规定数据库拓扑；member04要求首次trust/source mapping/
 policy由既有独立认证actor在原authority边界授权供给，Lineage先认证reader，
 当前trust/policy和原owner披露同时适用；member08保留当前比较及跨owner发布。
@@ -55,8 +59,8 @@ policy由既有独立认证actor在原authority边界授权供给，Lineage先�
 上表是工作前置/owner路由，不是新Schema/正式Contract、身份记录或验证证据。
 资料可以是明确授权的非生产来源；合成fixture只能单列为机制验证。原owner/
 验证材料及current/read-policy缺失时，创建本地凭据、证书或原始记录不能变成
-真实信任。原发行/root bootstrap如果在r31仍有未定授权语义，先走独立Blueprint
-候选/接受；Contract或Repository计划不能给ProjectControl owner新增领域身份。
+真实信任。r33明确本profile不创建原身份/治理根；如需零根genesis的新授权语义，仍须独立
+Blueprint候选/接受；Contract或Repository计划不能给ProjectControl owner新增领域身份。
 
 ## 有限切片选择与成熟机制
 

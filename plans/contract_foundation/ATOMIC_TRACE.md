@@ -1,10 +1,11 @@
 # C2 原r29基线、r30 Grant与r31 OAD有限增量
 
-[CT182](../CT182_R31_CONTRACT_INPUT_SELECTION.md)将C1设计输入显式改选完整r31。
-**下列九域旧统计、原20份CSV和旧case仍是r29基线，独立3份Grant表仍r30；均未
-重标为r31**。新OAD来源/Handling/own-current义务及逐项复用见[当前差异](R31_INPUT_DELTA.md)；
-[原r30差异](R30_INPUT_DELTA.md)中尚未完成的全域源定位/退出继续适用。C2/U2仍开放，
-新增内容已占用旧行号，禁止靠路径替换或统一加偏移重定向原来源。
+[CT208](../CT208_R33_CONTRACT_INPUT_SELECTION.md)正在把C1设计输入显式核定为完整r33。
+**下列九域统计/原20CSV仍r29、Grant三表r30、OAD三表r31，共26表；均未重标为r33。**
+当前原供给/首次目标trust增量与待分解consumer见[R33差异](R33_INPUT_DELTA.md)；
+原[R31差异](R31_INPUT_DELTA.md)及[R30差异](R30_INPUT_DELTA.md)的未完成全域源定位/
+退出仍适用。C2/U2保持开放，不按目录替换或统一offset迁移原来源。
+
 
 ## 当前r31有限追溯与退出边界
 

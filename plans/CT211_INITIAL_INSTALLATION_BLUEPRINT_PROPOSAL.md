@@ -96,7 +96,7 @@ Repository 提案交付，拟身份／21 路径未发行或激活，PR 人工合
 
 ### 状态、Scope 与适用输入
 
-CT212：`in_progress / r34-candidate-issuance`。在完整 accepted r33、
+CT212：`accepted / r34-candidate-issued`。在完整 accepted r33、
 ADR-BP00-008-R4 §8 和已获两路零问题复核的
 [精确安装提案](contract_foundation/INITIAL_INSTALLATION_BLUEPRINT_PROPOSAL.md)
 之下，owner 已对另行发行 r34／ADR-BP03-001-R6、沿用既有协议并激活完整
@@ -169,5 +169,11 @@ Rollback 通过新的明确提交／切片或独立选择已接受输入，不�
 拒绝、当前引用正例及每树两个旧引用文本反例。r33 完整有效表精确为本地
 inherited；唯一 R5→R6，其余 59 载荷／Digest／相对顺序保持。21 路径／853
 本地链接／编码／Git 及其余 2,481 tracked 文件保持检查通过，原提案正文
-逐字保留。现阶段待发行后独立精确双审，不把此前提案审查移称实际包审查。
+逐字保留。发行后两路独立精确双审 P1/P2/P3 与 blocker/major/minor 均为
+0/0/0，实际包审查与此前提案审查分别完成；无集中返修或新增偏差。
 本次未重跑未变 r33／旧组件套件，真实认证／治理／初始化／N/F 未执行。
+
+accepted 仅指有限 Repository 候选发行交付，当前架构接受与 C1 仍为 r33。
+16 个已发行文件及原提案正文保持，最终仅收尾四份状态／计划／审查导航，
+最终组合再作精确独立复核；提交／实际远端一致与 PR head 另核。正式接受、
+C1 改选、真实外部委任供给及运行验收保持独立，PR 人工合并。

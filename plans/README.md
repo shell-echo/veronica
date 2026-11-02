@@ -1,8 +1,9 @@
 # 实施切片计划索引
 
 [CT212 r34 候选发行独立计划](CT211_INITIAL_INSTALLATION_BLUEPRINT_PROPOSAL.md#r34-candidate-issuance-plan)
-`in_progress / r34-candidate-issuance`：owner 确认发行已审 r34／R6 与完整 21 路径；
-16 文件已逐字落成、两树内容验证通过，待精确独立双审；当前 accepted r33／C1 保持，PR 人工合并。
+`accepted / r34-candidate-issued`：owner 确认发行已审 r34／R6 与完整 21 路径；
+16 文件已逐字落成、两树内容验证及发行后精确独立双审各 0/0/0 通过。仅候选
+发行，当前 accepted r33／C1 保持；最终组合／实际同步另核，PR 人工合并。
 计划单独索引于已激活路径内，不新增未审 writer 路径。
 
 [CT211 首次安装身份与治理根引导提案](CT211_INITIAL_INSTALLATION_BLUEPRINT_PROPOSAL.md)

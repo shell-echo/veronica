@@ -1,10 +1,10 @@
 # Veronica 项目状态
 
 [CT212 r34 候选发行](plans/CT211_INITIAL_INSTALLATION_BLUEPRINT_PROPOSAL.md#r34-candidate-issuance-plan)
-`in_progress / r34-candidate-issuance`：owner 已确认精确候选／21 路径，16 文件
+`accepted / r34-candidate-issued`：owner 已确认精确候选／21 路径，16 文件
 已逐字落成；实际包／独立无 Git 导出内容自检、缺接受记录拒绝及当前引用检查
-通过，59 ADR 载荷保持，待发行后精确双审。当前 accepted r33／C1 保持；
-真实初始化未执行，PR 人工合并。
+通过，59 ADR 载荷保持，发行后精确独立双审各 0/0/0，无集中返修。当前
+accepted r33／C1 保持；真实初始化未执行，最终组合／实际同步另核，PR 人工合并。
 
 [CT211 首次安装身份与治理根引导提案](plans/CT211_INITIAL_INSTALLATION_BLUEPRINT_PROPOSAL.md)
 `accepted / initial-installation-proposal`：完成成熟机制比较、独立外部委任下的

@@ -1,5 +1,12 @@
 # Veronica 项目状态
 
+[CT210 单一Lineage producer输入核定](plans/CT210_SINGLE_LINEAGE_PRODUCER_READINESS.md)
+`in_progress / single-lineage-producer-readiness`：选Lineage既有service-principal
+映射producer边界，具体原source实例/主体/认证/治理/current材料尚未提供。
+已核本地组件仅测试构造、launcher离线；当前仅推进专属输入/合法获取路径
+核定，真实接入blocked。13维度及当前/无Git各26文本反例、r33实际接受消费
+通过；C1/CT209实质/29CSV/机器保持，独立双审待完成，PR人工合并。
+
 [CT209 r33原供给有限原子追溯](plans/CT209_R33_ORIGINAL_PROVISIONING_ATOMIC_TRACE.md)
 `accepted / r33-provisioning-atomic-subset`：已核r33原producer/四前置/五步及
 当前r31本地模型、r30 reported消费边界；仅追新增原供给及直接依赖，原身份/

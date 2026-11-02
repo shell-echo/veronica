@@ -6,6 +6,12 @@
 
 ## 当前结论与规划边界
 
+[CT210](../CT210_SINGLE_LINEAGE_PRODUCER_READINESS.md)的[单producer核定](LINEAGE_PRODUCER_INPUT_READINESS.md)
+选择Lineage一个既有service-principal映射/当前来源，分开Lineage原发行合法性、
+credential/source认证和下游BP03 target授权。13维度恢复判据与两树各26文本
+反例/r33实际接受消费已核，独立双审待完成；真实输入/接入仍blocked，C2/U2/
+C3–C7不退出。尚未选择实际source实例，不以新root或reported层填缺。
+
 [CT209](../CT209_R33_ORIGINAL_PROVISIONING_ATOMIC_TRACE.md)的[原供给三表](R33_ORIGINAL_PROVISIONING_TRACE.md)
 限定r33新增producer、四前置、五步和直接消费接口：119源单位/190叶/218未执行
 要求，当前及无Git各61个追溯反例和actual r33接受消费通过，精确双审各0/0/0，有限追溯交付accepted；最终组合/实际同步另核。

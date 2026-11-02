@@ -1,5 +1,10 @@
 # C3 来源接口与未证义务
 
+[CT210](LINEAGE_PRODUCER_INPUT_READINESS.md)将下一原producer限定为Lineage既有
+service-principal mapping/current来源；只有测试构造的旧r31局部组件，未具备
+可接入原source/认证/治理/current材料。当前专属核定13维度、两树各26文本反例/
+r33接受消费通过，独立双审待完成；不迁机器或关闭真实C3，原29CSV保持。
+
 [CT209有限原供给追溯](R33_ORIGINAL_PROVISIONING_TRACE.md)已逐叶分派r33新增
 producer/原输入/current/commit及实际披露接口，190叶均not_proven_here，218未来
 要求均not_executed；内容/输入一致性检查通过，精确双审各0/0/0，有限追溯交付accepted；最终组合/实际同步另核。它为下个单

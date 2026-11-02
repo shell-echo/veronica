@@ -1,5 +1,12 @@
 # Contract 当前收口板与首个 Application 闭环
 
+## 单一 designation 原来源的有限前置核定
+
+[CT219](../CT219_COMMISSIONING_DESIGNATION_SOURCE_READINESS.md)的[单来源核定](COMMISSIONING_DESIGNATION_SOURCE_READINESS.md)
+限定部署组织commissioning designation，真实供给/认证/current仍缺；可交付
+前置与恢复条件，接入blocked。验证/独立双审进行中，不新造trusted wrapper，
+机器/三Schema/32CSV/C1/CT215/上游保持，真实授权和全域后继仍开放。
+
 ## BP03 初始 seed 的有限 C3 内容工作
 
 [CT218](../CT218_BP03_INITIAL_SEED_CONTENT.md)与[输入边界](BP03_INITIAL_SEED_INPUT.md)

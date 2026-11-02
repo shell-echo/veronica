@@ -1,5 +1,12 @@
 # C3 来源接口与未证义务
 
+## 单一 designation 原来源的当前核定
+
+[CT219](../CT219_COMMISSIONING_DESIGNATION_SOURCE_READINESS.md)选[部署组织原designation](COMMISSIONING_DESIGNATION_SOURCE_READINESS.md)，
+核其原owner/合法材料/reader/认证/current/当界与恢复前置；具体source和独立
+材料/当前性仍缺，真实接入blocked，不发行根或授权。资料验证/精确双审
+进行中，机器/三Schema/32CSV/C1/CT215/上游和其它旧域保持。
+
 ## BP03 初始 seed 与双 owner 的当前有限内容工作
 
 [CT218](../CT218_BP03_INITIAL_SEED_CONTENT.md)及[原边界](BP03_INITIAL_SEED_INPUT.md)

@@ -1,5 +1,11 @@
 # C3 来源接口与未证义务
 
+[CT214 完整 r34 输入改选](../CT214_R34_CONTRACT_INPUT_SELECTION.md)已写入当前 C1
+设计选择，现处验证／独立审查阶段。新增有限安装的原职责／阶段及未执行要求
+见 [r34 差异](R34_INPUT_DELTA.md)；原 29 CSV、机器输入和旧结果保各自范围。
+C1 改选不供真实 commissioning／custody/current／身份／治理，不执行初始化，
+也不把 r33 有限原供给追溯或旧模型升级成 r34 语义闭包。
+
 [CT210](LINEAGE_PRODUCER_INPUT_READINESS.md)将下一原producer限定为Lineage既有
 service-principal mapping/current来源；只有测试构造的旧r31局部组件，未具备
 可接入原source/认证/治理/current材料。当前专属核定13维度、两树各26文本反例/
@@ -11,15 +17,16 @@ producer/原输入/current/commit及实际披露接口，190叶均not_proven_her
 producer输入核查提供定位，不产生真实原根/认证/治理/current或合法跨界读取。
 原26CSV不改，另3份r33表独立保来源；下面旧候选和机器锁保持原范围。
 
-## 当前r33设计选择与实际供给边界
+## 当前 r34 设计选择与实际供给边界
 
-[CT208](../CT208_R33_CONTRACT_INPUT_SELECTION.md)已核定[完整r33 C1输入](BLUEPRINT_INPUT_SCOPE.md)，
-新原供给/首次目标trust义务见[R33差异](R33_INPUT_DELTA.md)。设计选择不创建原
-身份/认证/治理根，不升级任何loader/机器锁；26CSV与后述各片证据保持自己的
-r29/r30/r31范围。BP03本地日志/单映射等r31模型只能证明其内部原语，旧provider
-认证机制不证明canonical身份、授权或独立current，真实C3正面接入仍blocked。
-新producer/commit-before-disclosure义务须先作有限原子追溯再选真实输入边界；
-以下已交付子范围按各自原片解释，不是当前统一r33实现或全域退出。
+[CT214](../CT214_R34_CONTRACT_INPUT_SELECTION.md)改选[完整 r34 C1 输入](BLUEPRINT_INPUT_SCOPE.md)，
+新增有限安装的 independent mandate／claim／owner-local staging／closure／handoff／
+Audit／continuity 等义务见[R34差异](R34_INPUT_DELTA.md)。r33 原供给三表保原锚点，
+新 C1 不创建真实身份或领域根，也不把空库／provider token／reported input 当权。
+29 CSV 保各自 r29/r30/r31/r33，Environment r29／Grant r30／本地 OAD 与映射 r31
+和其它机器锁不变。有限初始 actor 非 CT210 所缺的产品 service-principal mapping，
+实际外部委任、合法源／认证／治理／current 和可消费实现仍缺，C3 不退出。
+以下已交付子范围仍按各自原片解释，不是当前统一 r34 实现或全域退出。
 
 ## 精确认证工具候选与边界
 
@@ -67,7 +74,7 @@ current旗标。当前及单r31包无Git各26项通过，一轮修复后精确�
 整体开放。历史已审基线已归并main，本轮PR按最新明确授权处理；旧人工合并
 文字只反映当时范围，不是当前待办。
 
-本页是实施/缺口分派，不定义平台事实或Gate。当前C1由CT208显式核定完整r33，
+本页是实施/缺口分派，不定义平台事实或Gate。当前 C1 由 CT214 改选完整 r34，
 [原源基线](ATOMIC_TRACE.md)仍为20份r29、3份r30 Grant、3份r31 OAD表。
 Environment r29、Grant来源r30、BP03本地OAD/映射r31及其它机器锁保原输入。
 旧r30/r31未决源定位/退出、真实producer/source/current仍缺；C2/U2/C3与
@@ -108,7 +115,7 @@ own-cut/效果重验均从accepted原文读取，不造机器字段或信任服�
 保持，旧r30/工具前后通过。发行后两路精确双审各P1/P2/P3与blocker/major/minor
 均0/0/0，无必要finding；17实质冻结/八状态收口，最终精确复核/Git同步分别核对。
 不宣称真实认证服务或新业务全量；原PR现已归并main。
-**CT181交付时C1仍r30，CT182选择r31；当前r33核定见CT208，原机器锁保持**。随后须先
+**CT181交付时C1仍r30，CT182选择r31；当前 r34 改选见 CT214，原机器锁保持**。随后须先
 按CT183有限r31追溯另选Contract证明载体与真实接入；C2/U2/C3开放，
 真实来源读取仍blocked。不得把架构接受记录/tuple用作BP03 source trust。
 

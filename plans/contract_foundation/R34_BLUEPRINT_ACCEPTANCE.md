@@ -1,5 +1,10 @@
 # r34 Blueprint 接受预期与当前边界
 
+[CT214 当前 C1 改选](../CT214_R34_CONTRACT_INPUT_SELECTION.md)已写入完整 r34
+设计输入，当前验证／独立审查中；下文 CT213 的“不迁 C1／C1 仍 r33”描述其
+正式接受切片当时的范围，不能据此覆盖新的独立输入选择。原接受预期与全部
+下文内容保持，C1 改选不改 Blueprint／记录或授真实初始化权。
+
 [CT213 独立计划](../CT213_R34_BLUEPRINT_ACCEPTANCE.md)限定本片。原稿／包外预期
 精确双审各 0/0/0 后，依 owner 本次明确正式接受授权，已单独发行同字节
 67 行 [实际接受记录](../../spec/blueprint/revisions/veronica-blueprint-kernel-v1-revision-0034/ACCEPTANCE_RECORD)。

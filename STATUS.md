@@ -1,10 +1,16 @@
 # Veronica 项目状态
 
+[CT214 r34 的 C1 输入核定](plans/CT214_R34_CONTRACT_INPUT_SELECTION.md)
+`in_progress / r34-c1-selection`：原精确 head 自动代码／安全审查均结束，代码
+无 finding，安全计数未提供；开始完整输入／独立预期改选和义务差异核定。
+两树各32文档反例／实际 C1 接受消费与2项输入破坏拒绝通过，待精确双审；
+机器／29 CSV 和真实初始化状态保持，PR 人工合并。
+
 [CT213 r34 正式接受](plans/CT213_R34_BLUEPRINT_ACCEPTANCE.md)
 `accepted / r34-blueprint-accepted-baseline`：原精确 head 自动审查均结束，代码无
 finding，安全计数未提供；原稿／包外预期双审各 0/0/0 后，依本次 owner 接受
 授权单独发行同字节 67 行记录。实际包／无 Git 导出各 1 正例／43 拒绝通过；
-当前架构接受 r34，C1 仍 r33；发行后精确双审各 0/0/0，无集中返修。最终
+该接受切片未迁 C1，现行改选见 CT214；发行后精确双审各 0/0/0，无集中返修。最终
 组合／实际同步另核，实际原材料及初始化未证，PR 人工合并。
 
 [CT212 r34 候选发行](plans/CT211_INITIAL_INSTALLATION_BLUEPRINT_PROPOSAL.md#r34-candidate-issuance-plan)
@@ -940,33 +946,28 @@ ProductionReadiness 与独立批准；每次使用重读当前证明，保留不
 
 ## 当前已接受架构与信任输入
 
-新后继架构工作的显式当前选择是 [r33 standalone package](spec/blueprint/revisions/veronica-blueprint-kernel-v1-revision-0033/README.md)。
-十五canonical成员、完整有序六十effective ADR均在该包，无Git/旧包依赖。
-README的Candidate措辞是原生命周期中立内容，接受由独立记录及包外预期验证。
+后继架构与当前 C1 设计的显式选择是 [r34 standalone package](spec/blueprint/revisions/veronica-blueprint-kernel-v1-revision-0034/README.md)。
+15 规范成员、完整有序 60 有效 ADR、非成员接受记录与 helper 均同包，无 Git／旧包依赖。
+Canonical README 的 Candidate 措辞不代替独立接受记录与固定外部预期。
 
 | 绑定 | 当前选择 |
 |---|---|
-| BlueprintRevision | `veronica-blueprint-kernel-v1-revision-0033` |
-| Blueprint Digest | `sha256:f0f9f03661ea54f42f35a0c476d33e8d83813cc780095b363a99ce656be2be75` |
+| BlueprintRevision | `veronica-blueprint-kernel-v1-revision-0034` |
+| Blueprint Digest | `sha256:8f5fdb3099f2f55b912b142bf433e78eacdd1dad438e22350c1bea040c11308b` |
 | Package-external authority | `veronica-repository-owner` |
-| AcceptanceRecord identity | `e9ea1aa0-8174-401e-aba9-a890a83a5356` |
-| Record Digest | `sha256:a0b7073fb2f3a9840bb65b86d27ebb67dace1fcbae332cf081e14fc4f2b35068` |
+| AcceptanceRecord identity | `920f1efc-16d3-4014-b0d4-10f9f3718cef` |
+| Record Digest | `sha256:972f4badff9155177e112e05a3b95dd64172ce16caca6886f2a47d45502cf115` |
 
-这些五项直接等于[CT207预先固定的独立接受预期](plans/contract_foundation/R33_BLUEPRINT_ACCEPTANCE.md)。
-CT206-R依§8完成新提案双审、owner本人另行发行及实际写入；CT207依本次接受
-授权先固定原稿/预期并双审，随后按§9单独发行相同的非规范记录，实际17文件
-接受包/无Git导出各1正例43拒绝通过。原16文件不变，记录不进入Blueprint Digest。
+五项等于 [CT213 预先固定接受预期](plans/contract_foundation/R34_BLUEPRINT_ACCEPTANCE.md)。
+完整原 16 文件与正式记录保持，接受消费显式提供 tuple，不从记录自选 authority／id／
+Digest。Git／目录／helper／review 不授信，也不提供真实 commissioning／source/current。
 
-消费者显式提供独立预期，不从待信任记录读取authority/id/Digest。Git、目录、
-helper或review不授接受authority；不声称密码学签名、原issuer认证或真实OAD
-trust/current。原供给producer/既有独立根下的首次目标trust已明确，不创造零根
-genesis，不取消原A/B、Handling/Grant/披露与动作重验义务。
-
-C1由CT208显式核定完整r33设计输入与[义务差异](plans/contract_foundation/R33_INPUT_DELTA.md)，
-当前独立验收进行中；旧r31接受/C1已交付范围保留为比较，不是fallback。
-原26份CSV仍r29二十/r30 Grant三/r31 OAD三；Environment r29、Grant来源r30、
-BP03本地OAD/单映射r31及其它loader/pins保原输入。不把旧通过改称r33通过，
-真实原根、身份/治理/认证/current/披露及C2/U2/C3–C7/Application仍未完成。
+CT214 改选完整 C1，当前验证／独立审查中，义务差异见[R34差异](plans/contract_foundation/R34_INPUT_DELTA.md)。
+唯一 R5→R6、其余 59 载荷／顺序保持；有限安装依独立外部委任，不能从绝对零信任
+建根。旧原供给／A/B／Handling／Grant 与原作用重验仍适用，真实场景未执行。
+29 CSV 保原 r29 二十／r30 Grant 三／r31 OAD 三／r33 原供给三的各自来源，原代码／
+锁和旧通过保持其适用范围。真实原材料／认证／治理／current／合法读取及
+C2/U2/C3–C7／Application 未因本次设计选择完成，PR 人工合并。
 
 ## 交付和验证
 

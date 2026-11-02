@@ -31,14 +31,14 @@ Handling／current、Grant、BP01 创建及 Workspace 归属要求。完整 15 �
 当前状态见 [STATUS.md](STATUS.md)。架构接受不提供真实外部 commissioning
 委任或证明身份、来源认证、合法当前读取、初始化、消费排序或物理 fencing。
 
-**C1 设计输入仍为完整 r33**，由 [CT208 输入核定](plans/contract_foundation/R33_INPUT_DELTA.md)
-独立选择；r34 接受没有自动改选 C1。现有 29 份追溯 CSV 分别保持各自
-r29／r30／r31／r33 输入，Environment 机器接口仍 r29，Grant 来源模型仍 r30，
-BP03 本地 OAD／单映射来源模型仍 r31；其它候选保持各自原输入和机器锁。
-[r33 接受预期](plans/contract_foundation/R33_BLUEPRINT_ACCEPTANCE.md)仍供该 C1
-选择的独立消费，不改标旧通过。r34 的 [正式接受切片](plans/CT213_R34_BLUEPRINT_ACCEPTANCE.md)
-保持原 16 文件不变；后继 C1 输入核定／义务差异与机器迁移分别治理。
-真实来源治理、认证及合法当前读取仍须独立实现验证。
+**C1 设计输入由 CT214 改选完整 r34（当前核验中）**，完整来源与包外独立预期
+见[输入选择](plans/contract_foundation/BLUEPRINT_INPUT_SCOPE.md)，新增有限安装及
+保留义务见[R34差异](plans/contract_foundation/R34_INPUT_DELTA.md)。原 r33 只作
+旧 C1／义务比较，不是新包 fallback。现有 29 CSV 保其 r29/r30/r31/r33 锚点，
+Environment r29、Grant 来源 r30、BP03 本地 OAD／单映射 r31 及其它机器输入
+不变，不把旧通过改称 r34 通过。原 110 素材／应用面／路由／支持政策保持；
+C2 逐叶、C3 原输入、C4 实现与 C5/C6/C7 仍须各自完成。当前没有真实
+commissioning／custody/current 供给或初始化运行证明。
 
 根 README 只保留项目介绍、导航和总体边界，不定义事实字段、状态机、CAS、Gate 输入或兼容承诺。
 架构接受不代表 Contract、Application、Kernel freeze 或生产验收通过。当前进度和开放风险以

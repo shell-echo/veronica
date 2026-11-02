@@ -1,8 +1,14 @@
 # 原可信根供给与跨进程来源认证前置
 
+[CT214 完整 r34 输入改选](../CT214_R34_CONTRACT_INPUT_SELECTION.md)已写入当前 C1
+设计选择，现处验证／独立审查阶段。新增有限安装的原职责／阶段及未执行要求
+见 [r34 差异](R34_INPUT_DELTA.md)；原 29 CSV、机器输入和旧结果保各自范围。
+C1 改选不供真实 commissioning／custody/current／身份／治理，不执行初始化，
+也不把 r33 有限原供给追溯或旧模型升级成 r34 语义闭包。
+
 [r34 正式接受切片](../CT213_R34_BLUEPRINT_ACCEPTANCE.md)已在原稿／独立预期
 双审后单独发行同字节记录，实际接受包／无 Git 导出及发行后精确独立双审
-各 0/0/0 通过。当前架构接受 r34，C1 仍为完整 r33。有限首次安装 profile 的接受
+各 0/0/0 通过。当前架构接受 r34，C1 已由 CT214 改选完整 r34（本片核验中）。有限首次安装 profile 的接受
 不提供真实外部 commissioning 委任、原 Lineage 材料／治理／current 或运行资格；
 下列来源缺口仍按各自原 scope 保留，后继输入／实现须独立核定。
 
@@ -34,14 +40,14 @@ service-principal映射职责，具体source实例及原身份/认证/治理/cur
 实现状态为`blocked / original-root-provisioning`；本页提供当前缺口/owner/恢复
 条件，不定义Root类型、信任配置格式、服务拓扑或新平台Gate。
 
-[CT208](../CT208_R33_CONTRACT_INPUT_SELECTION.md)已把C1完整设计输入核定为r33；
-新增原供给义务见[R33差异](R33_INPUT_DELTA.md)。当前实际代码/锁未迁移，下面
-缺失原输入与owner路由保持；架构接受/C1选择均不提供真实身份、trust或current。
+原 CT208 选择 r33 供比较，当前 [CT214](../CT214_R34_CONTRACT_INPUT_SELECTION.md)
+改选完整 r34；新增有限安装差异见 [R34差异](R34_INPUT_DELTA.md)。旧代码／锁
+和原 r33 原供给三表保持；架构接受／C1 选择都不供真实身份、trust/current。
 
 ## 实际可达入口
 
-本节既有来源模型核查仍以 C1 的完整 accepted r33
-及[精确设计输入](BLUEPRINT_INPUT_SCOPE.md)为边界；当前架构接受 r34 见前述 CT213。
+本节既有来源模型仍按其 r31 等显式机器锁核查；当前 C1
+[完整 r34 设计输入](BLUEPRINT_INPUT_SCOPE.md)的新增义务须另作差异与实现核验。
 以下为原代码核查结果，不能用目录、项目授权或外部工具能力补成来源 authority。
 
 | 入口 | 实际能力 | 不能提供的原输入 |
@@ -58,7 +64,7 @@ service-principal映射职责，具体source实例及原身份/认证/治理/cur
 
 ## 原职责与恢复所需输入
 
-r33 member00分离身份、存储副本和逻辑authority；member01只分配Lineage唯一
+r34 member00分离身份、存储副本和逻辑authority；member01只分配Lineage唯一
 writer与原子义务，未规定数据库拓扑；member04要求首次trust/source mapping/
 policy由既有独立认证actor在原authority边界授权供给，Lineage先认证reader，
 当前trust/policy和原owner披露同时适用；member08保留当前比较及跨owner发布。
@@ -76,8 +82,9 @@ policy由既有独立认证actor在原authority边界授权供给，Lineage先�
 上表是工作前置/owner路由，不是新Schema/正式Contract、身份记录或验证证据。
 资料可以是明确授权的非生产来源；合成fixture只能单列为机制验证。原owner/
 验证材料及current/read-policy缺失时，创建本地凭据、证书或原始记录不能变成
-真实信任。r33明确本profile不创建原身份/治理根；如需零根genesis的新授权语义，仍须独立
-Blueprint候选/接受；Contract或Repository计划不能给ProjectControl owner新增领域身份。
+真实信任。既有根下供给不创建原身份／治理根；r34 的另一有限安装 route
+明确要求原外部 commissioning 委任／custody/current，而非由绝对零信任建根。
+真实材料未提供仍阻止接入；Contract／Repository 计划不授领域身份或权限。
 
 ## 有限切片选择与成熟机制
 

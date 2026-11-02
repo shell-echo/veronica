@@ -1,5 +1,11 @@
 # 最终 read OAD 真实来源读取的当前权威缺口
 
+[CT214 完整 r34 输入改选](../CT214_R34_CONTRACT_INPUT_SELECTION.md)已写入当前 C1
+设计选择，现处验证／独立审查阶段。新增有限安装的原职责／阶段及未执行要求
+见 [r34 差异](R34_INPUT_DELTA.md)；原 29 CSV、机器输入和旧结果保各自范围。
+C1 改选不供真实 commissioning／custody/current／身份／治理，不执行初始化，
+也不把 r33 有限原供给追溯或旧模型升级成 r34 语义闭包。
+
 [CT210原Lineage producer核定](LINEAGE_PRODUCER_INPUT_READINESS.md)选择一个既有
 service-principal mapping来源，当前仅有旧局部组件，原实例/认证/治理/current/
 合法原读仍缺。13维度核查与两树内容检查通过，精确双审各0/0/0，有限核定交付accepted；最终组合/实际同步另核；不把原身份
@@ -12,9 +18,9 @@ Lineage、BP03、Handling与own-cut在准备/commit/实际A/B的条件责任；2
 
 本说明是 [CT178 审计计划](../CT178_OAD_SOURCE_AUTHORITY_GAPS.md)的 Repository 决策输入。
 它记录现有规范、未决问题与恢复要求，不是 Blueprint、Contract、授权策略、Gate 或
-新事实 owner。原审计按r30，当前Contract设计输入已由CT208核定
-[完整accepted r33](BLUEPRINT_INPUT_SCOPE.md)，原供给/首次目标trust及旧义务保留见
-[当前差异](R33_INPUT_DELTA.md)；旧r29/r30/r31机器与真实服务不自动迁移。
+新事实 owner。原审计仍按 r30；当前 Contract 设计输入由 CT214 改选
+[完整 accepted r34](BLUEPRINT_INPUT_SCOPE.md)，新增有限安装和保留原义务见
+[当前差异](R34_INPUT_DELTA.md)；旧机器／真实服务不自动迁移。
 **真实认证、合法当前读取实现受阻；现有离线一致性模型继续保持未验证结果。**
 
 ## 当前后继进展
@@ -165,18 +171,18 @@ r31已有对应架构结论，C1已显式改选、Contract/真实服务仍未接
 
 ## 下一个独立切片及解除阻塞顺序
 
-r33已由CT207独立接受，CT208核C1完整输入和差异；下一项先对新增原供给/
-首次目标trust建立有限source/owner/predicate/consumer/case追溯。CT183的r31
-162源单位/379叶/431未来要求、原r29/r30锚点仍保留，不重标r33或重复制作
-同一Blueprint；新追溯不能抹去旧全域退出/U2未决项。
+r34 已由 CT213 正式接受，CT214 改选 C1 完整输入；后继先对有限安装新增义务
+逐叶分派。原 CT183 的 162 源／379 叶／431 要求、CT209 的 r33 有限三表及
+原 r29/r30 锚点仍保原范围，不重标当前完整 r34 或重复包装既有 C1 素材。
 
-r33不创建零身份/零治理根。真实原Lineage身份/认证、原source/material/current/
-披露与原BP03治理授权可核后，再选单producer有限实现；供给不足保持blocked，
-不从项目授权、provider token、合成fixture或新自签root推导领域authority。
-Contract机器载体、C4实现、C5同输入闭包及C6/C7适用Gate仍须各自交付。
+原先既有根下供给 route 不建立首根；r34 另有独立外部委任下的有限安装，
+并非无先存外部信任的 genesis。真实 Lineage／source／材料／治理／current／
+合法读取缺口不因该 profile、接受记录或 C1 选择被补齐。有限 A/B、Handling、
+own-cut 与实际披露原前置继续适用；不得先经未建立 target 授权自身。
 
 ## 当前结论
 
-当前可交付的是上述审计与上游设计输入，以及现有 fail-closed 可达性验证。
-**实际正面读取实现仍 blocked**；下一个有限切片先形成独立 Blueprint 候选，避免
-继续用 reported 层数量代替真实 authority/consumer。具体格式或组件重构不解除它。
+**实际正面读取实现仍 blocked**。当前交付是已接受的上游架构、有限输入
+选择和既有 fail-closed 范围；后继先拆新增义务，不再为同一已明确边界另造
+Blueprint 或 reported wrapper。Contract 机器载体、C4 实现、C5 同输入闭包和
+C6/C7 适用验收仍须各自交付，具体格式或组件重构不解除原 source 阻塞。

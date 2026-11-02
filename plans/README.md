@@ -1,5 +1,10 @@
 # 实施切片计划索引
 
+[CT215 r34 首次安装有限原子追溯](CT215_R34_INITIAL_INSTALLATION_ATOMIC_TRACE.md)
+`in_progress / r34-installation-atomic-subset`：分解原委任、claim、原 writer／
+阶段、关闭与交接／Audit／continuity；仅追溯与未来 case，原 29 CSV／C1／
+机器保持，真实输入及初始化未证。验证与精确独立双审完成后提交推送，PR 人工合并。
+
 [CT214 完整 r34 的 C1 输入核定](CT214_R34_CONTRACT_INPUT_SELECTION.md)
 `accepted / r34-c1-input-selected`：原 head 自动审查均结束，核完整 r34/r33 差异、
 原 owner／consumer 与有限安装边界后改选 C1。Blueprint／29 CSV／机器锁保持，

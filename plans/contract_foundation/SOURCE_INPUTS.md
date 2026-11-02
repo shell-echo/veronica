@@ -1,5 +1,14 @@
 # C3 来源接口与未证义务
 
+## r34 首次安装来源的逐叶职责
+
+[CT215 有限追溯](R34_INITIAL_INSTALLATION_TRACE.md)区分部署组织 designation、
+原外部 commissioning authority／verification material、原 custody、Lineage、
+BP03、各原 disclosure owner 及 Audit；claim 不写领域事实、receipt 不结算
+expected-audit。真实原供给／合法认证／current／claim continuity 及安装 consumer
+仍未接入，内容表不补权。当前验证／双审待完成；C1 与旧 29 CSV／机器保持。
+新三表单列 r34，以下既有组件及计数仍按各自原范围解释。
+
 [CT214 完整 r34 输入改选](../CT214_R34_CONTRACT_INPUT_SELECTION.md)已写入当前 C1
 设计选择，精确实质独立双审已通过。新增有限安装的原职责／阶段及未执行要求
 见 [r34 差异](R34_INPUT_DELTA.md)；原 29 CSV、机器输入和旧结果保各自范围。

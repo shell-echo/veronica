@@ -1,5 +1,13 @@
 # Contract 当前收口板与首个 Application 闭环
 
+## r34 安装义务的当前有限工作
+
+[CT215](../CT215_R34_INITIAL_INSTALLATION_ATOMIC_TRACE.md)建立[有限逐叶追溯](R34_INITIAL_INSTALLATION_TRACE.md)，
+重点为独立 commissioning／claim、两原 owner 本地提交／关闭、合法 final-read、
+handoff／Audit 收敛与 continuity／恢复。当前验证与独立双审待完成，未来
+case 未执行；只补 C2 的新增有限范围，原 C2/U2/C3–C7／Application 仍开放。
+原 29 CSV 与机器锁不改，新三表单列 r34；以下原统计保各自阶段范围。
+
 [当前审计计划](../CT140_CONTRACT_CLOSEOUT_AND_APPLICATION_ENTRY.md) ·
 [候选资产盘点](CANDIDATE_SCOPE_MAP.md) · [原领域缺口登记](CT56_COMPOSITION_GAPS.md) ·
 [阶段顺序](../../docs/ROADMAP.md) · [当前状态](../../STATUS.md)

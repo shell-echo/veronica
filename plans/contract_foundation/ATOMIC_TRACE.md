@@ -1,5 +1,14 @@
 # C2 原r29基线、r30 Grant与r31 OAD有限增量
 
+## r34 首次安装的独立有限追溯
+
+[CT215](../CT215_R34_INITIAL_INSTALLATION_ATOMIC_TRACE.md)及[新三表／说明](R34_INITIAL_INSTALLATION_TRACE.md)
+单列新增首次安装义务；外部委任、claim、原 writer／各自 commit-current、
+closure／合法 final-read、handoff／Audit 与恢复分别可反查。当前验证／独立
+审查待完成，全部叶 not_proven_here、case not_executed。原 29 CSV 保各自
+r29/r30/r31/r33；新增三表只属 r34，本页以下旧统计仍是其原阶段范围。
+C1／机器／原包不改，不把该有限追溯当全域 C2/U2 或真实 C3 退出。
+
 [CT214 完整 r34 输入改选](../CT214_R34_CONTRACT_INPUT_SELECTION.md)已写入当前 C1
 设计选择，精确实质独立双审已通过。新增有限安装的原职责／阶段及未执行要求
 见 [r34 差异](R34_INPUT_DELTA.md)；原 29 CSV、机器输入和旧结果保各自范围。

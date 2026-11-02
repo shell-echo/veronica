@@ -199,7 +199,7 @@ these requirements.
 ## Draft addition to ADR-BP03-001-R5
 
 Keep the complete current ADR-BP03-001-R3 payload, replace its one Decision
-Revision identity with the proposed R4, and insert the following before the
+Revision identity with the proposed R5, and insert the following before the
 existing paragraph beginning Member04's A. All its other requirements remain.
 
 <!-- PROPOSAL-ADR-START -->
@@ -224,6 +224,18 @@ cannot authorize its own rotation. Later A/B disclosure retains every original
 current input. This bounded order neither establishes universal identity/trust
 genesis nor selects a wire/crypto/store/service, Root type or Kernel admission.
 <!-- PROPOSAL-ADR-END -->
+
+## Current effective ADR reference correction
+
+In member11, replace exactly the current-profile sentence's reference
+`Members01/04/06 and ADR-BP03-001-R3/ADR-BP03R2-001-R2 define a finite governance`
+with
+`Members01/04/06 and ADR-BP03-001-R5/ADR-BP03R2-001-R2 define a finite governance`.
+The old R3 is only an inherited comparison/replacement target in the proposed
+package and has no local effective payload. This one current-reference repair
+is the explicit exception to identity/Digest normalization against r32. Other R3
+mentions describing inherited/replacement targets stay unchanged; no producer,
+first-trust, A/B, Handling, grant, actor or authority requirement is altered.
 
 ## Proposed exact canonical members and complete writer set
 
@@ -276,9 +288,9 @@ not supply that decision. No wildcard or additional path is authorized.
 - `spec/blueprint/revisions/veronica-blueprint-kernel-v1-revision-0033/README.md`
 - `spec/blueprint/revisions/veronica-blueprint-kernel-v1-revision-0033/verify_revision.py`
 
-## Binding preparation and issuance boundary
+## Proposed content bindings and validation
 
-- Proposed Blueprint Digest: `sha256:3a9206191b04ee587a3fb4841e14c5cc5c0e0030ac2b0e597309193c5318ce21`.
+- Proposed Blueprint Digest: `sha256:f0f9f03661ea54f42f35a0c476d33e8d83813cc780095b363a99ce656be2be75`.
 - Proposed ADR-BP03-001-R5 Digest: `sha256:62f4709bee986aa956df3f52e3081d7f17f3152a041f388dac2197170c3332cf`.
 - Current inherited R3 Digest: `sha256:48e0244147555f3f34628a4612f75f1e54322000fb051bf2a5e9391116b68054`.
 - Sole nonmember helper SHA-256: `efd1c20d4836a12f152ed31b2e4adb896f02d65026dc380a5c2a6234bc1e5c39`.
@@ -288,10 +300,12 @@ pass 76 structural negative assertions plus four reissuance-specific rejections:
 old r32 identity, old r32 Digest, an R4 effective identity with recomputed ADR
 and package Digests, and an R4 replacement target with recomputed package Digest.
 Missing acceptance is rejected. A helper-only edit leaves the canonical Digest
-unchanged. All 16 files normalize exactly to the prior r32 content using only
-explicit revision/ADR identity and declared Digest substitutions; no architecture
-meaning or general issuance protocol changes. All 59 unaffected ADRs remain as
-in the complete accepted r31, with one explicit R3-to-R5 replacement.
+unchanged. All 16 files normalize to the prior r32 content using explicit
+revision/ADR identity/Digest substitutions plus exactly one current-profile
+reference repair in member11 specified above. The repaired reference resolves
+the local effective R5; it changes no producer, scope or authorization meaning.
+Other 59 ADR payloads/identities/Digests/order remain as in complete accepted r31,
+with one explicit R3-to-R5 replacement. General issuance protocol is unchanged.
 
 The 18 architecture scenarios remain textual semantic acceptance requirements;
 no real provisioning, business conformance, runtime or service is tested here.
@@ -308,4 +322,5 @@ identity, trust root, permission or formal Blueprint acceptance. A repair reques
 PR approval/merge, delegation or “自行决定” cannot substitute for that decision.
 Until it is obtained, actual package writes and a claim of P1 repair stop.
 Original r32 remains nonconforming and immutable; only a newly conforming
-candidate can have a different procedural result. Proposal review is pending.
+candidate can have a different procedural result. Corrected proposal review is
+pending; no issuance decision is assumed.

@@ -1,5 +1,11 @@
 # 实施切片计划索引
 
+[CT220 非生产 commissioning 原供给实施提案](CT220_NONPRODUCTION_COMMISSIONING_SUPPLY_PROPOSAL.md)
+`accepted / nonproduction-supply-proposal`：材料交付候选/角色/精确读序/失败恢复/
+后继诊断前置完成有限方案，未下载/导入/执行或准入OpenBao。7页/2535保护/
+1031链接通过，原50+50/4按33未变输入复用，实质双审各0/0/0；实质保持，最终
+组合/同步另核。机器/三Schema/32CSV/C1/CT215/上游保持，真实接入blocked，PR人工合并。
+
 [CT219 单一 commissioning designation 原来源准入前置](CT219_COMMISSIONING_DESIGNATION_SOURCE_READINESS.md)
 `accepted / commissioning-designation-source-assessment`：原designation合法供给/
 认证/current/恢复前置核定完成，真实接入blocked，未知不授权。7页/2532保护/

@@ -13,6 +13,7 @@
 | [plans/README.md](../plans/README.md) | 唯一可派发的实施切片计划索引与执行记录 |
 | [Grant归属候选审计](../plans/contract_foundation/GRANT_AUTHORITY.md) | 来源缺口/候选方案导航，不替代规范包或正式接受，不改变当前Contract输入 |
 | [OAD来源读取架构内容](../spec/blueprint/revisions/veronica-blueprint-kernel-v1-revision-0031/README.md) | 独立信任/窄治理读取的完整内容入口；接受与Contract输入选择的当前状态见STATUS和plans，不以本文判定生命周期 |
+| [r33独立接受预期](../plans/contract_foundation/R33_BLUEPRINT_ACCEPTANCE.md) | 包外接受预期、消费边界与验证说明；当前接受阶段见STATUS/plans，不提供真实来源认证或C1升级 |
 | [发行程序修复提案](../plans/contract_foundation/CT206_ISSUANCE_RECOVERY_PROPOSAL.md) | 非权威r33/BP03 R5精确提案与发行范围；两审后owner本人另行发行，候选非正式接受，原r32 P1不追认 |
 | [原供给与首次信任路径内容](../spec/blueprint/revisions/veronica-blueprint-kernel-v1-revision-0032/README.md) | 原producer职责和先存独立根下的首次目标trust顺序；本片候选交付有owner知情委托的程序偏差，未正式接受；当前边界见STATUS/plans，不作为真实供给证明 |
 

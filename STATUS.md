@@ -1,5 +1,11 @@
 # Veronica 项目状态
 
+[CT207 r33 Blueprint正式接受](plans/CT207_R33_BLUEPRINT_ACCEPTANCE.md)
+`in_progress / acceptance-draft-reviewed-inputs`：原PR自动代码/安全审查均结束，
+可见无finding，安全数量未提供；67行原稿与[独立包外预期](plans/contract_foundation/R33_BLUEPRINT_ACCEPTANCE.md)
+已固定。原稿投影/无Git导出各1正例/43拒绝通过，原稿双审待完成，实际接受
+记录未写，当前架构接受/C1仍r31。原16文件和既有运行字节保持。
+
 [CT206-R 发行程序修复](plans/CT206_ISSUANCE_RECOVERY.md)
 `accepted / issuance-recovery-candidate-subset`：新r33/BP03 R5提案两审各0/0/0，
 两项P2已闭；owner随后明确本人发行精确清单/23路径，实际16文件逐字复制

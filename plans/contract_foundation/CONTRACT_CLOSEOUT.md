@@ -1,5 +1,12 @@
 # Contract 当前收口板与首个 Application 闭环
 
+## BP03 初始 seed 的有限 C3 内容工作
+
+[CT218](../CT218_BP03_INITIAL_SEED_CONTENT.md)与[输入边界](BP03_INITIAL_SEED_INPUT.md)
+补BP03拟内容及两seed联合比较，不据payload Digest替代已提交current Lineage
+结果。验证/精确双审进行中；来源/current/claim/owner写入/closure/handoff及
+C2/U2/C3–C7/Gate/Application仍开放，原两Schema/32CSV/C1/CT215/上游/旧域保持。
+
 ## Lineage 初始 seed 的有限 C3 内容工作
 
 [CT217](../CT217_LINEAGE_INITIAL_SEED_CONTENT.md)的[拟内容与声明闭包](LINEAGE_INITIAL_SEED_INPUT.md)

@@ -358,11 +358,11 @@ class MandateTests(unittest.TestCase):
 
     def test_launcher_pins_r34_schema_and_exact_lock_bytes(self):
         self.assertEqual(m.launcher.binding()['blueprint_revision'], 'veronica-blueprint-kernel-v1-revision-0034')
-        checks = m.launcher.REPO / 'plans/contract_foundation/.checks/ct217-20261102'
+        checks = m.launcher.REPO / 'plans/contract_foundation/.checks/ct218-20261102'
         checks.mkdir(parents=True, exist_ok=True)
         with tempfile.TemporaryDirectory(prefix='metadata-', dir=checks) as tmp:
             root = Path(tmp)
-            schemas = {n: (m.launcher.ROOT / n).read_bytes() for n in ('mandate.schema.json', 'lineage_seed.schema.json')}
+            schemas = {n: (m.launcher.ROOT / n).read_bytes() for n in ('mandate.schema.json', 'lineage_seed.schema.json', 'bp03_seed.schema.json')}
             lock = (m.launcher.ROOT / 'source_binding.json').read_bytes()
             for n, raw in schemas.items():
                 (root / n).write_bytes(raw)

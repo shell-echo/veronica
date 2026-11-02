@@ -1,5 +1,10 @@
 # 实施切片计划索引
 
+[CT218 BP03 初始 seed 与双 owner 内容绑定](CT218_BP03_INITIAL_SEED_CONTENT.md)
+`in_progress / bp03-initial-seed-content-subset`：核拟policy/actor/原来源材料/
+BP03子步/Lineage payload与独立mandate的关系，联合两typed内容保未证；
+真实认证/current/claim/owner写入仍缺，验证及精确双审后提交推送/更新PR。
+
 [CT217 Lineage 初始 seed 内容绑定](CT217_LINEAGE_INITIAL_SEED_CONTENT.md)
 `accepted / lineage-initial-seed-content-subset`：拟Lineage字段/mandate/自身子步/
 直接声明闭包完成有限比较，固定保未证，不产生授权或身份事实。两树各35

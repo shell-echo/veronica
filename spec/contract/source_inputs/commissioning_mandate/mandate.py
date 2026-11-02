@@ -48,6 +48,70 @@ def _validators():
             for kind in ('Mandate', 'Expectation')}
 
 
+@lru_cache(maxsize=2)
+def _seed_validator(name):
+    files = (('mandate.schema.json', 'schema_sha256'),
+             ('lineage_seed.schema.json', 'lineage_schema_sha256'),
+             ('bp03_seed.schema.json', 'bp03_schema_sha256'))
+    need(name in ('lineage_seed.schema.json', 'bp03_seed.schema.json'), 'seed-kind')
+    schemas = {file: c.parse_json(helper.checked(launcher.ROOT / file, launcher.EXPECTED[pin]))
+               for file, pin in files}
+    for schema in schemas.values():
+        c.Draft202012Validator.check_schema(schema)
+    registry = c.Registry(retrieve=c.no_retrieve).with_resources(
+        (s['$id'], c.Resource.from_contents(s)) for s in schemas.values())
+    return c.Draft202012Validator(schemas[name], registry=registry)
+
+
+def _encode_seed(value, name):
+    c.json_value(value)
+    _text_domain(value)
+    need(not list(_seed_validator(name).iter_errors(value)), 'seed-schema')
+    _reference_bindings(value['binding'])
+    return c.canonical_json(value)
+
+
+def _decode_seed(raw, name):
+    need(type(raw) is bytes, 'seed-bytes-required')
+    value = c.parse_json(raw)
+    need(_encode_seed(value, name) == raw, 'seed-noncanonical-bytes')
+    return value
+
+
+def _seed_binding(binding, owner):
+    expected = {k: binding[k] for k in ('mandate_identity', 'installation', 'state_allocation', 'environment', 'blueprint', 'initial_actor')}
+    expected['writer'] = binding['owners'][owner]
+    claim = binding['claim']
+    expected['claim'] = {k: claim[k] for k in ('custody', 'reference', 'idempotency')}
+    expected['claim']['substep'] = claim['substeps'][owner]
+    return expected
+
+
+def _source_input_checks(binding, sources):
+    # Finite direct declarations, never authentication/currentness or a full graph proof.
+    actor = binding['initial_actor']
+    required = {c.canonical_json(actor[k]) for k in ('namespace_source', 'authentication_source')}
+    complete = required <= {c.canonical_json(s['source']) for s in sources}
+    actor_key = tuple(actor['identity'][k] for k in ('space', 'namespace_owner', 'local_identity'))
+    future_policy = binding['initial_policy']['planned']
+    inputs = [actor[k] for k in ('namespace_source', 'authentication_source')]
+    inputs += [s[k] for s in sources for k in ('source', 'material')]
+    cycle = any(ref == future_policy or
+                tuple(ref['identity'][k] for k in ('space', 'namespace_owner', 'local_identity')) == actor_key
+                for ref in inputs)
+    return complete, cycle
+
+
+def _seed_result(base, seed, expected, prefix, complete, cycle):
+    mismatches = list(base.mismatches)
+    mismatches.extend(prefix + '.' + key for key, value in expected.items() if seed[key] != value)
+    if not complete:
+        mismatches.append(prefix + '.incomplete_source_inputs')
+    if cycle:
+        mismatches.append(prefix + '.source_cycle')
+    return ContentComparison(base.mandate_digest, base.consumer, tuple(mismatches))
+
+
 def _time(text):
     need(type(text) is str and re.fullmatch(r'[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}Z', text) is not None, 'timestamp')
     try:

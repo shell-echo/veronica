@@ -1,5 +1,11 @@
 # 实施切片计划索引
 
+[CT206-R 发行程序修复](CT206_ISSUANCE_RECOVERY.md)
+`in_progress / new-proposal-before-owner-issuance`：原r32保持不可变，准备新r33/
+BP03 R5精确提案及独立预览；当前/无Git导出各76+4结构拒绝通过，双审待完成。
+先双审，再由owner另行发行，未发行不写实际包。当前只启用7条Repository路径，
+不改变r31/C1或真实来源阻塞，PR人工合并。
+
 [CT206 原供给与首次信任 Blueprint 提案](CT206_ORIGINAL_PROVISIONING_BLUEPRINT.md)
 `blocked / strict-issuance-conformity`：明确原producer、独立
 前置和受治理顺序；提案双审0，本地包/无Git导出各76结构负例通过。索引P2

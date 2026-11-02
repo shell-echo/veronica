@@ -38,6 +38,11 @@ material verifier 和每个 source/disclosure owner 各守自己的原材料，�
 Kernel 对象。参数化 source owner 必须按精确对象／scope／representation 解析；
 无法确定合法唯一来源时停止，不用一个“bootstrap authority”覆盖所有事实。
 
+O071 只核 custody 的 installation/allocation claim/currentness。seed 前合法读取
+由 O057–O064 的各原 source/disclosure owner 独立准许，其原源同时直接关联
+member04 claim 步骤；consumer 明列 Lineage／BP03 input 读取方和 mandate 指定
+final-read recipient，不让 custody 的 allocation 原输入代授任何披露许可。
+
 mandate 本身由外部原 authority 委任；其绑定指向的 claim／材料／源对象事实
 仍由各自原 owner 提供。两 writer 独立核同一精确 mandate 的每个维度，缺项
 非 wildcard。原 source、material、Lineage、BP03 policy/current 与 audit 是不同

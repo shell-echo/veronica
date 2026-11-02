@@ -36,3 +36,16 @@ handoff 重验十叶；正常 N03/N06 与逐叶单故障直接回链。claim 的
 说明明确原披露 owner 授许可，custody 不代授。源仍 88，当前 214 叶／226 要求；
 检查增加三项保持引用／成对 phase 一致的回退反例，专门阻止同类缺口再漏。
 修后当前内容／75 反例及实际 C1 消费通过，无 Git 导出与精确双审继续核验。
+
+## 第二轮来源原子行修正
+
+权威路复核确认原两项 P2 已关闭，另报 P1/P2/P3 与 blocker/major/minor 各
+0/1/0：O071 的 allocation 与 lawful reads 仍合在 custody 原子行，仅 notes
+分责不足以修复该叶的 owner／单故障映射。第二轮将 O071 只保 installation/
+allocation claim/currentness；合法读取由原 O057–O064 承担，并直接关联 seed
+前 claim 原文／具名正常 N01，consumer 明确为实际初始 input／窄 final-read
+读取方。没有新增 owner、叶、业务规则或扩大范围，计数保 88／214／226。
+
+新增两项保持引用图一致的回退：混回 custody/disclosure 谓词，以及移除合法
+read 的 seed-stage 原源边。当前内容／77 反例及实际 C1 消费通过；无 Git 树
+和精确独立双审继续核验。集中返修两轮，不提前报告审查通过或退出真实缺口。

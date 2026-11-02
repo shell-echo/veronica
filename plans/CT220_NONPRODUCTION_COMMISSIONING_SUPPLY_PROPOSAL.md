@@ -2,7 +2,7 @@
 
 ## 状态、现场与上游
 
-`in_progress / nonproduction-supply-proposal`。原部署组织/designation/material/
+`accepted / nonproduction-supply-proposal`。原部署组织/designation/material/
 合法read/current资料仍未提供，真实source接入保持blocked。本次推进授权
 由主会话决定有限实施方案，不把工程委托转写为部署组织的原委任。已核main、
 HEAD、三棵树及权限，干净execution baseline仅锁在执行上下文；原PR已合并、
@@ -88,3 +88,25 @@ client源码、KV官方机制说明核对；发布元数据不是实际下载、
 准入。不可读的一处API网页/旧路径改用同tagclient源码核对，不据网页标题
 补接口事实。未下载/执行候选或启动provider，不生成原委任/source/授权。
 精确独立双审待完成，不预报accepted、source admitted、推送或PR结果。
+
+## 实质独立审查与当前交付
+
+两名未参与本片设计写入者先按完整r34列正常/边界/失败，再核精确candidate；
+P1/P2/P3及blocker/major/minor各0/0/0，无必要finding或实质集中返修。两路
+独立核官方release API、同tag主license/KV client和原文，均确认候选范围、
+大小/Digest/机制及current不替代边界。权威路实际读保护/实质映射并逐项核
+2535/1哈希；33输入/旧50+50/4仅按root记录采信，未独立逐项比较或重跑。
+语义路独立核7页编码/非软链和1031本地链接，无缺失；其工具视图看不到本轮
+scratch，故保护/33输入/旧suite数字仅采信root/当前文档，不声称读取私有JSON。
+
+root首审口径1029只计单行label，语义路计跨行label。已定位原STATUS两处
+跨行标签并扩充本地检查，最终1031目标均存在；这是验证口径调整，实质提案
+不变。root核原33输入/原导出字节、2535保护及工具/完整r34接受；本片完整
+suite/server执行0，原50+50/4按覆盖复用，8类场景只作方案审查。审查者自有
+命令均结束，全程只读；实际调用model metadata不可见，不声称跨模型。
+
+实质提案保持已审字节，六管理页只收尾证据/状态/导航，再审最终组合。7页/
+1031链接/编码/Git/2535保护/原32CSV通过，源码/三Schema/工具锁/C1/CT215/上游/
+其它旧域保持。accepted仅方案交付，不表示归档下载/验签/依赖准入、provider
+启动/机制诊断或真实原供给；材料/current未提供仍blocked，不授权或关闭
+claim/owner/初始化/Gate。实际Git/PR及自动审查另核，PR人工合并。

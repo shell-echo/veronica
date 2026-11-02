@@ -2,7 +2,7 @@
 
 [计划](../CT220_NONPRODUCTION_COMMISSIONING_SUPPLY_PROPOSAL.md)限定7路径，
 [实施提案](NONPRODUCTION_COMMISSIONING_SUPPLY_PROPOSAL.md)为唯一实质页，其余六页
-管理/导航。当前验证/精确独立双审进行中，不预报accepted、依赖准入或真实供给。
+管理/导航。实质验证/精确独立双审完成，有限方案交付accepted；依赖及真实供给未准入，最终组合另核。
 
 两位未参与本片设计写入者先据完整r34及未知来源/current不得授权要求列
 正常/边界/失败，再审精确candidate。重点原组织/mandate/material/current/
@@ -31,3 +31,22 @@ client源码、KV官方机制说明核对；发布元数据不是实际下载、
 准入。不可读的一处API网页/旧路径改用同tagclient源码核对，不据网页标题
 补接口事实。未下载/执行候选或启动provider，不生成原委任/source/授权。
 精确独立双审待完成，不预报accepted、source admitted、推送或PR结果。
+
+## 精确实质审查与边界
+
+两路先按原r34列预期，再核7页/原文/官方release、同tag主license/client及
+KV说明；P1/P2/P3与blocker/major/minor各0/0/0，无实质集中返修。权威路实际
+读取保护/实质映射逐项核2535/1哈希；旧33输入/50+50/4仅采信记录，未独立
+逐项比或重跑。语义路独立检查7页编码/非软链/1031本地链接均通过，但其工具
+视图不见本轮scratch，保护/33/旧suite数字仅采信root/文档，不虚称私有JSON
+独立读取。两路均未下载、验签、执行OpenBao、suite/server或真实source认证。
+
+计数差异已定位：root首审1029的正则未计STATUS两处跨行label，语义路计入；
+root扩充后1031目标全存在，实质页未变。root核33输入/原导出字节、2535保护/
+工具与完整r34接受，旧50+50/4按覆盖复用，本次完整suite/server0；8类场景
+是方案审查。审查者所有命令已结束/只读，model metadata不可见，不声称跨模型。
+
+实质提案字节保持，六管理页收尾再精确审最终组合；7页/1031链接/编码/Git/
+2535保护/原32CSV通过。机器/三Schema/工具锁/C1/CT215/上游/其它旧域保持；
+accepted只指方案，不形成依赖准入、原designation/current/可用root或任何授权，
+真实接入及全域后继blocked。实际提交推送/PR/自动审查与同步另核，人工合并。

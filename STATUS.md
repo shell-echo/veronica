@@ -1,9 +1,10 @@
 # Veronica 项目状态
 
 [CT220 非生产 commissioning 原供给实施提案](plans/CT220_NONPRODUCTION_COMMISSIONING_SUPPLY_PROPOSAL.md)
-`in_progress / nonproduction-supply-proposal`：供给候选/原角色/读序/恢复风险与
-后续诊断前置具体化，优先评估OpenBao KVv2；仅固定发布元数据引用，未导入
-依赖/启动服务，原资料/current仍缺，真实接入blocked。验证与精确双审进行中。
+`accepted / nonproduction-supply-proposal`：候选/原角色/读序/恢复风险与后续
+诊断前置已具体化，OpenBao KVv2仅未来合成机制诊断候选，未导入/执行或准入。
+7页/2535保护/1031链接通过，原50+50/4按33未变输入复用，实质双审各0/0/0。
+实质保持，最终组合/同步另核；真实原资料/current缺失仍blocked，机器不变。
 
 [CT219 单一 commissioning designation 原来源准入前置](plans/CT219_COMMISSIONING_DESIGNATION_SOURCE_READINESS.md)
 `accepted / commissioning-designation-source-assessment`：部署组织原designation

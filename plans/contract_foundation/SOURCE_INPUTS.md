@@ -3,10 +3,11 @@
 ## BP03 初始 seed 与双 owner 的当前有限内容工作
 
 [CT218](../CT218_BP03_INITIAL_SEED_CONTENT.md)及[原边界](BP03_INITIAL_SEED_INPUT.md)
-补BP03 exact policy/actor/全部声明source/material/disclosure/自身claim子步及
-Lineage实际payload Digest，联合两typed内容与各consumer独立预期；仅声明比较，
-真实committed Lineage/current/合法认证/claim/owner写入仍缺。验证及双审进行中，
-原两Schema/32CSV/C1/CT215/上游/其它旧域保持。
+交付BP03拟policy/actor/全声明sources-material-disclosures/自身子步/Lineage
+payload Digest与双typed联合比较，保留各路mismatch及六未证。两树各50、
+4输入破坏拒绝通过，精确实质双审各0/0/0；十实质保持，最终组合另核。真实
+committed Lineage/current/合法认证/claim/owner写入仍缺，原两Schema/32CSV/
+C1/CT215/上游/其它旧域保持，不据内容匹配证明来源或可用policy。
 
 ## Lineage 初始 seed 的当前有限内容工作
 

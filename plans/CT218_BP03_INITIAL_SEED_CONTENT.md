@@ -2,7 +2,7 @@
 
 ## 状态、输入与现场
 
-`in_progress / bp03-initial-seed-content-subset`。开始前已核当前 branch/HEAD、
+`accepted / bp03-initial-seed-content-subset`。开始前已核当前 branch/HEAD、
 暂存/未暂存/未跟踪内容和权限，干净 execution baseline 仅锁在执行上下文。
 沿用后续切片实现、双审、提交推送和 PR 处理授权；在现有初始 seed topic 上
 增量交付并更新同一 PR，不复制上游提交或增加待合并分支，最终人工合并。
@@ -114,3 +114,21 @@ Lineage Schema与BP03 Schema漂移，均在suite前拒绝。
 C1/CT215/上游与其它旧域保持。实质精确独立双审待完成，不预报accepted或
 实际推送。原head自动代码/安全审查均已结束，代码无finding，安全计数未提供；
 本次新candidate的自动审查另核。原输入/current/claim/owner写入均未证。
+
+## 实质独立审查与当前交付
+
+两位未参与本片设计写入者先据完整r34列正常/边界/失败，再审精确candidate；
+P1/P2/P3及blocker/major/minor各0/0/0，无必要finding或集中返修。权威路独立
+核原文/边界/测试证据及33受测哈希，另只读重现重算Digest后的错policy仍
+mismatch、BP03匹配不能掩盖Lineage错绑。语义路亲自执行49项无写入定向测试，
+另核完整r34接受/三Schema pin/原工具锁，通过；第50项临时目录测试及无Git
+完整suite未由其重跑，只按主会话50+50/4证据记录。所有本次命令均已结束，
+无共享/外部写入；实际调用型号metadata不可见，不冒称跨模型，无配置反证。
+
+十实质保持已审字节，其余六页仅收尾状态/证据/导航，最终组合再精确双审。
+受测33输入及2520保护/原32CSV/两Schema/C1/CT215/上游/其它旧域保持；共享
+helper下原35断言保留，仅第三Schema metadata增强。50+50与4输入反例证据
+按未变输入复用，不重跑无关suite/native。accepted仅有限声明内容交付，真实
+source/current/合法披露/claim/owner admission/committed Lineage及policy/closure/
+handoff均未证，C2/U2/C3–C7/Gate/Application及原226要求不退出。Git/PR状态
+另核，人工合并，不把拟payload Digest或字节相同提升为授权或事实。

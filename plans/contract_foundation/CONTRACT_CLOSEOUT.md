@@ -3,9 +3,11 @@
 ## BP03 初始 seed 的有限 C3 内容工作
 
 [CT218](../CT218_BP03_INITIAL_SEED_CONTENT.md)与[输入边界](BP03_INITIAL_SEED_INPUT.md)
-补BP03拟内容及两seed联合比较，不据payload Digest替代已提交current Lineage
-结果。验证/精确双审进行中；来源/current/claim/owner写入/closure/handoff及
-C2/U2/C3–C7/Gate/Application仍开放，原两Schema/32CSV/C1/CT215/上游/旧域保持。
+完成BP03拟内容和两seed联合比较，原35保留/metadata增强，新15覆盖内部错绑/
+全声明闭包/已知环/独立预期及跨路掩盖。两树各50及4输入拒绝、精确实质双审
+各0/0/0，十实质保持，最终组合另核。无真实source/current/claim/owner写入，
+不以拟Lineage bytes代替已提交current结果；closure/handoff及C2/U2/C3–C7/
+Gate/Application保持开放，原两Schema/32CSV/C1/CT215/上游/其它旧域保持。
 
 ## Lineage 初始 seed 的有限 C3 内容工作
 

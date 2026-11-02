@@ -1,9 +1,10 @@
 # Veronica 项目状态
 
 [CT218 BP03 初始 seed 与双 owner 内容绑定](plans/CT218_BP03_INITIAL_SEED_CONTENT.md)
-`in_progress / bp03-initial-seed-content-subset`：BP03拟policy/actor/来源材料/
-自身子步/Lineage payload已接内容校验及双typed联合入口，固定保未证；
-当前验证和精确独立双审进行中，无真实来源/current/claim/owner写入。
+`accepted / bp03-initial-seed-content-subset`：BP03拟policy/actor/全声明来源材料/
+自身子步/Lineage payload及双typed联合比较已交付，固定保未证，不授权或写入。
+当前及33文件无Git源树各50项、4输入破坏拒绝通过，精确实质双审各0/0/0，
+无集中返修。十实质保持，最终组合/同步另核；真实source/current/claim仍缺。
 
 [CT217 Lineage 初始 seed 内容绑定](plans/CT217_LINEAGE_INITIAL_SEED_CONTENT.md)
 `accepted / lineage-initial-seed-content-subset`：拟内容/原mandate/Lineage自身

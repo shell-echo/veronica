@@ -1,0 +1,75 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "urn:veronica:commissioning-bp03-seed:candidate:1",
+  "type": "object",
+  "properties": {
+    "encoding": {
+      "const": "veronica-initial-bp03-seed-content-jcs-v1"
+    },
+    "binding": {
+      "type": "object",
+      "properties": {
+        "operation": {
+          "const": "establish_initial_management_policy"
+        },
+        "mandate_identity": {
+          "$ref": "urn:veronica:commissioning-lineage-seed:candidate:1#/properties/binding/properties/mandate_identity"
+        },
+        "installation": {
+          "$ref": "urn:veronica:commissioning-lineage-seed:candidate:1#/properties/binding/properties/installation"
+        },
+        "state_allocation": {
+          "$ref": "urn:veronica:commissioning-lineage-seed:candidate:1#/properties/binding/properties/state_allocation"
+        },
+        "environment": {
+          "$ref": "urn:veronica:commissioning-lineage-seed:candidate:1#/properties/binding/properties/environment"
+        },
+        "blueprint": {
+          "$ref": "urn:veronica:commissioning-lineage-seed:candidate:1#/properties/binding/properties/blueprint"
+        },
+        "claim": {
+          "$ref": "urn:veronica:commissioning-lineage-seed:candidate:1#/properties/binding/properties/claim"
+        },
+        "initial_actor": {
+          "$ref": "urn:veronica:commissioning-lineage-seed:candidate:1#/properties/binding/properties/initial_actor"
+        },
+        "source_inputs": {
+          "$ref": "urn:veronica:commissioning-lineage-seed:candidate:1#/properties/binding/properties/source_inputs"
+        },
+        "writer": {
+          "$ref": "urn:veronica:commissioning-mandate:candidate:1#/$defs/Binding/properties/owners/properties/bp03"
+        },
+        "initial_policy": {
+          "$ref": "urn:veronica:commissioning-mandate:candidate:1#/$defs/Binding/properties/initial_policy"
+        },
+        "disclosures": {
+          "$ref": "urn:veronica:commissioning-mandate:candidate:1#/$defs/Disclosures"
+        },
+        "lineage_payload_digest": {
+          "$ref": "urn:veronica:commissioning-mandate:candidate:1#/$defs/Digest"
+        }
+      },
+      "required": [
+        "operation",
+        "mandate_identity",
+        "installation",
+        "state_allocation",
+        "environment",
+        "blueprint",
+        "claim",
+        "initial_actor",
+        "source_inputs",
+        "writer",
+        "initial_policy",
+        "disclosures",
+        "lineage_payload_digest"
+      ],
+      "additionalProperties": false
+    }
+  },
+  "required": [
+    "encoding",
+    "binding"
+  ],
+  "additionalProperties": false
+}

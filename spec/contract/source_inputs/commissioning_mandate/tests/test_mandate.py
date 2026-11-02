@@ -358,13 +358,14 @@ class MandateTests(unittest.TestCase):
 
     def test_launcher_pins_r34_schema_and_exact_lock_bytes(self):
         self.assertEqual(m.launcher.binding()['blueprint_revision'], 'veronica-blueprint-kernel-v1-revision-0034')
-        checks = m.launcher.REPO / 'plans/contract_foundation/.checks/ct216-20261102'
+        checks = m.launcher.REPO / 'plans/contract_foundation/.checks/ct218-20261102'
         checks.mkdir(parents=True, exist_ok=True)
         with tempfile.TemporaryDirectory(prefix='metadata-', dir=checks) as tmp:
             root = Path(tmp)
-            schema = (m.launcher.ROOT / 'mandate.schema.json').read_bytes()
+            schemas = {n: (m.launcher.ROOT / n).read_bytes() for n in ('mandate.schema.json', 'lineage_seed.schema.json', 'bp03_seed.schema.json')}
             lock = (m.launcher.ROOT / 'source_binding.json').read_bytes()
-            (root / 'mandate.schema.json').write_bytes(schema)
+            for n, raw in schemas.items():
+                (root / n).write_bytes(raw)
             (root / 'source_binding.json').write_bytes(lock)
             with patch.object(m.launcher, 'ROOT', root):
                 self.assertEqual(m.launcher.binding()['blueprint_revision'], 'veronica-blueprint-kernel-v1-revision-0034')
@@ -372,9 +373,11 @@ class MandateTests(unittest.TestCase):
                 with self.assertRaises(ValueError):
                     m.launcher.binding()
                 (root / 'source_binding.json').write_bytes(lock)
-                (root / 'mandate.schema.json').write_bytes(schema+b' ')
-                with self.assertRaises(ValueError):
-                    m.launcher.binding()
+                for n, raw in schemas.items():
+                    (root / n).write_bytes(raw+b' ')
+                    with self.assertRaises(ValueError):
+                        m.launcher.binding()
+                    (root / n).write_bytes(raw)
 
 
 if __name__ == '__main__':

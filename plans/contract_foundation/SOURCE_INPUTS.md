@@ -1,5 +1,31 @@
 # C3 来源接口与未证义务
 
+## 单一 designation 原来源的当前核定
+
+[CT219](../CT219_COMMISSIONING_DESIGNATION_SOURCE_READINESS.md)已完成[部署组织原designation](COMMISSIONING_DESIGNATION_SOURCE_READINESS.md)
+的单来源前置/12项关系/恢复核定；真实材料/合法read/独立认证-current仍缺，
+接入blocked，不发行根或授权。7页/2532保护及四类定向复核通过，原50+50/4
+按33未变输入复用，实质双审各0/0/0；实质保持，最终组合另核。机器/三Schema/
+32CSV/C1/CT215/上游/其它旧域保持，assessment accepted不等于source admitted。
+
+## BP03 初始 seed 与双 owner 的当前有限内容工作
+
+[CT218](../CT218_BP03_INITIAL_SEED_CONTENT.md)及[原边界](BP03_INITIAL_SEED_INPUT.md)
+交付BP03拟policy/actor/全声明sources-material-disclosures/自身子步/Lineage
+payload Digest与双typed联合比较，保留各路mismatch及六未证。两树各50、
+4输入破坏拒绝通过，精确实质双审各0/0/0；十实质保持，最终组合另核。真实
+committed Lineage/current/合法认证/claim/owner写入仍缺，原两Schema/32CSV/
+C1/CT215/上游/其它旧域保持，不据内容匹配证明来源或可用policy。
+
+## Lineage 初始 seed 的当前有限内容工作
+
+[CT217](../CT217_LINEAGE_INITIAL_SEED_CONTENT.md)与[原边界](LINEAGE_INITIAL_SEED_INPUT.md)
+交付拟Lineage内部/mandate/自身子步/直接来源材料声明闭包比较，复用未证
+结果，不创建source/root。当前/30文件无Git导出各35及3输入破坏拒绝、精确
+实质双审各0/0/0；九实质保持，最终组合另核。真实source/current/合法披露/
+claim/owner writer仍缺，BP03内部payload未处理。原32CSV/C1/CT215/上游和其它
+旧模块保持；mandate只提取引用helper，旧23断言保留且metadata pin增强。
+
 ## 单一 commissioning mandate 的当前有限内容实现
 
 [CT216](../CT216_COMMISSIONING_MANDATE_INPUT.md)及[原输入/认证边界](COMMISSIONING_MANDATE_INPUT.md)

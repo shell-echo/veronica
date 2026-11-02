@@ -1,5 +1,23 @@
 # 实施切片计划索引
 
+[CT219 单一 commissioning designation 原来源准入前置](CT219_COMMISSIONING_DESIGNATION_SOURCE_READINESS.md)
+`accepted / commissioning-designation-source-assessment`：原designation合法供给/
+认证/current/恢复前置核定完成，真实接入blocked，未知不授权。7页/2532保护/
+四类定向复核通过，原50+50/4按33未变输入复用，实质双审各0/0/0；实质保持，
+最终组合/同步另核。机器/三Schema/32CSV/C1/CT215/上游保持，PR人工合并。
+
+[CT218 BP03 初始 seed 与双 owner 内容绑定](CT218_BP03_INITIAL_SEED_CONTENT.md)
+`accepted / bp03-initial-seed-content-subset`：拟policy/actor/全来源材料/disclosure/
+自身子步/Lineage payload与同mandate/各独立预期联合比较，未知不产生授权。
+两树各50及4输入反例通过，精确实质双审各0/0/0；十实质保持，最终组合/同步
+另核。原两Schema/32CSV/C1/CT215/上游/其它旧域保持，真实初始化未证，PR人工合并。
+
+[CT217 Lineage 初始 seed 内容绑定](CT217_LINEAGE_INITIAL_SEED_CONTENT.md)
+`accepted / lineage-initial-seed-content-subset`：拟Lineage字段/mandate/自身子步/
+直接声明闭包完成有限比较，固定保未证，不产生授权或身份事实。两树各35
+与3输入反例通过，精确实质双审各0/0/0；九实质保持，最终组合/同步另核，
+原32CSV/C1/CT215/上游/其它旧域保持，真实初始化未证，PR人工合并。
+
 [CT216 单一 commissioning mandate 输入](CT216_COMMISSIONING_MANDATE_INPUT.md)
 `accepted / commissioning-mandate-content-subset`：原供给仍缺，私有typed内容／
 预期／seed／双writer比较已交付，无授权成功分支。两树各23测试与2输入破坏

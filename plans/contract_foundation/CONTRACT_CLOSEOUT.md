@@ -1,5 +1,30 @@
 # Contract 当前收口板与首个 Application 闭环
 
+## 单一 designation 原来源的有限前置核定
+
+[CT219](../CT219_COMMISSIONING_DESIGNATION_SOURCE_READINESS.md)的[单来源核定](COMMISSIONING_DESIGNATION_SOURCE_READINESS.md)
+完成资料交付，部署组织原designation的真实供给/认证/current仍缺，接入blocked。
+7页/2532保护/四类定向复核通过，原50+50/4按33未变输入复用，精确实质双审
+各0/0/0；实质保持，最终组合另核。不新造trusted wrapper，机器/三Schema/
+32CSV/C1/CT215/上游保持，真实授权、claim/owner写入与全域后继不退出。
+
+## BP03 初始 seed 的有限 C3 内容工作
+
+[CT218](../CT218_BP03_INITIAL_SEED_CONTENT.md)与[输入边界](BP03_INITIAL_SEED_INPUT.md)
+完成BP03拟内容和两seed联合比较，原35保留/metadata增强，新15覆盖内部错绑/
+全声明闭包/已知环/独立预期及跨路掩盖。两树各50及4输入拒绝、精确实质双审
+各0/0/0，十实质保持，最终组合另核。无真实source/current/claim/owner写入，
+不以拟Lineage bytes代替已提交current结果；closure/handoff及C2/U2/C3–C7/
+Gate/Application保持开放，原两Schema/32CSV/C1/CT215/上游/其它旧域保持。
+
+## Lineage 初始 seed 的有限 C3 内容工作
+
+[CT217](../CT217_LINEAGE_INITIAL_SEED_CONTENT.md)的[拟内容与声明闭包](LINEAGE_INITIAL_SEED_INPUT.md)
+完成有限交付：原23保留/metadata增强，新12覆盖内部串用/直接闭包/已知环，
+两树各35及3实际输入破坏拒绝通过，精确实质双审各0/0/0；九实质保持，最终
+组合另核。没有授权/身份事实/claim消费/owner写入；BP03内部及真实认证/current/
+初始化和C2/U2/C3–C7/Gate/Application仍开放，原32CSV/C1/CT215/上游/其它旧域保持。
+
 ## 单一 commissioning mandate 的有限 C3 内容工作
 
 [CT216](../CT216_COMMISSIONING_MANDATE_INPUT.md)的[原输入核定](COMMISSIONING_MANDATE_INPUT.md)

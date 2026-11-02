@@ -1,5 +1,23 @@
 # Veronica 项目状态
 
+[CT219 单一 commissioning designation 原来源准入前置](plans/CT219_COMMISSIONING_DESIGNATION_SOURCE_READINESS.md)
+`accepted / commissioning-designation-source-assessment`：部署组织原designation
+的单来源前置/12项关系/恢复条件已核定；真实接入仍blocked，原材料/合法
+read/current未备，未知不授权。7页/2532保护与四类定向复核通过，原50+50/4
+按33未变输入复用，实质双审各0/0/0。实质保持，最终组合/同步另核，机器不变。
+
+[CT218 BP03 初始 seed 与双 owner 内容绑定](plans/CT218_BP03_INITIAL_SEED_CONTENT.md)
+`accepted / bp03-initial-seed-content-subset`：BP03拟policy/actor/全声明来源材料/
+自身子步/Lineage payload及双typed联合比较已交付，固定保未证，不授权或写入。
+当前及33文件无Git源树各50项、4输入破坏拒绝通过，精确实质双审各0/0/0，
+无集中返修。十实质保持，最终组合/同步另核；真实source/current/claim仍缺。
+
+[CT217 Lineage 初始 seed 内容绑定](plans/CT217_LINEAGE_INITIAL_SEED_CONTENT.md)
+`accepted / lineage-initial-seed-content-subset`：拟内容/原mandate/Lineage自身
+子步/直接source-material声明闭包已比较，未证事项保持，无授权或实际写入。
+当前及30文件无Git源树各35测试与3输入破坏拒绝通过，精确实质双审各0/0/0，
+无集中返修。九实质保持，最终组合/同步另核；真实供给/current/claim仍缺。
+
 [CT216 单一 commissioning mandate 输入](plans/CT216_COMMISSIONING_MANDATE_INPUT.md)
 `accepted / commissioning-mandate-content-subset`：typed内容／独立完整预期／实际
 seed／双writer精确比较已实现；来源/current未知不产生授权。当前与27文件

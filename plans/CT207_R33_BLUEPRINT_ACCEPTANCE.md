@@ -2,7 +2,7 @@
 
 ## 状态、授权与输入
 
-`in_progress / accepted-record-post-issuance-review`。owner明确要求核对PR自动审查和
+`accepted / r33-blueprint-accepted-baseline`。owner明确要求核对PR自动审查和
 r33正式接受条件，建立独立切片并完成接受、验证、双审、提交推送，PR人工合并。
 此指令授权本片独立生命周期接受动作；不以先前候选发行、Repository审查或
 Git合并代替接受。原精确候选head的自动代码与安全审查均已结束：代码明确
@@ -108,6 +108,8 @@ owner本次明确正式接受委托，单独发行与已审原稿逐字相同的
 实际r33十七文件接受包和仅该包的独立无Git导出各1个accepted正例及43个
 拒绝通过，完整包/60ADR/record摘要独立重算相符。包Digest未变，candidate
 模式见记录拒绝，错/缺外部trust和结构/旧版本混用反例有效。原16文件、
-77保护输入、12受测字节及C1/Contract/tools保持；发行后精确候选双审待完成。
-正式架构接受已经由实际record与独立预期建立，Repository交付尚在复核阶段，
-不提升C1、真实来源或平台成熟度。
+77保护输入、12受测字节及C1/Contract/tools保持；发行后两路精确审查的
+P1/P2/P3和blocker/major/minor均0/0/0，无必要finding，集中返修0轮。
+正式架构接受由实际record与独立预期建立，Repository切片已提交且验证/审查/
+剩余风险已记录；后继推送/PR状态以Git为准，人工合并。不提升C1、真实来源
+或平台成熟度。下一项须独立核定r33到C1的输入与义务差异，不自动升级机器锁。

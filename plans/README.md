@@ -1,9 +1,9 @@
 # 实施切片计划索引
 
 [CT207 r33 Blueprint正式接受](CT207_R33_BLUEPRINT_ACCEPTANCE.md)
-`in_progress / accepted-record-post-issuance-review`：原稿/独立预期双审各0/0/0后，
+`accepted / r33-blueprint-accepted-baseline`：原稿/独立预期双审各0/0/0后，
 依本次owner接受委托单独发行同字节67行记录；实际接受包/独立无Git导出各
-1正例/43拒绝通过。r33已正式接受，发行后精确双审待完成；原16文件/代码不变，
+1正例/43拒绝通过。r33正式接受、发行后精确双审各0/0/0；原16文件/代码不变，
 C1仍r31，真实来源/C3开放，PR人工合并。
 
 [CT206-R 发行程序修复](CT206_ISSUANCE_RECOVERY.md)

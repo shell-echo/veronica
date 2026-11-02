@@ -1,10 +1,10 @@
 # Veronica 项目状态
 
 [CT207 r33 Blueprint正式接受](plans/CT207_R33_BLUEPRINT_ACCEPTANCE.md)
-`in_progress / accepted-record-post-issuance-review`：原PR自动代码/安全审查均结束，
+`accepted / r33-blueprint-accepted-baseline`：原PR自动代码/安全审查均结束，
 可见无finding，安全数量未提供；原稿/独立预期两审各0/0/0后，依owner本次
 接受委托单独发行同字节67行记录。实际r33接受包及仅17文件无Git导出各
-1正例/43拒绝通过，发行后精确双审待完成。当前架构接受r33，包外预期见
+1正例/43拒绝通过，发行后精确双审各0/0/0，九路径交付已提交。当前架构接受r33，包外预期见
 [独立接受说明](plans/contract_foundation/R33_BLUEPRINT_ACCEPTANCE.md)；原16文件/代码不变，
 C1仍r31，真实根/来源认证和C3保持开放。
 

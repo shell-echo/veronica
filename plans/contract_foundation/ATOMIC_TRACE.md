@@ -4,7 +4,7 @@
 
 [CT209](../CT209_R33_ORIGINAL_PROVISIONING_ATOMIC_TRACE.md)及[独立三表/说明](R33_ORIGINAL_PROVISIONING_TRACE.md)
 形成119源单位、190叶/接口、218未执行要求，限定原producer/四前置/五步、
-重试撤销与后继A/B直接条件接口。当前及无Git输入树各55个追溯反例拒绝及
+重试撤销与后继A/B直接条件接口。当前及无Git输入树各61个追溯反例拒绝及
 实际r33 accepted消费通过，独立双审待完成。这是来源/义务分派，不是领域执行。
 原26CSV各保r29/r30/r31，另加3份r33表，共29；下列旧九域统计不改标。
 C2全域/U2/真实C3及后继Gate仍未退出。

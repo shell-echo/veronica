@@ -5,7 +5,7 @@
 当前r31本地模型、r30 reported消费边界；仅追新增原供给及直接依赖，原身份/
 治理/current/合法供给尚未接入。计划已独立索引，旧26CSV、C1与机器锁保持，
 三表/说明已形成119源单位、190叶/接口、218未执行要求，当前及无Git内容检查/
-各55反例与实际r33接受消费通过；独立双审待完成，PR人工合并。
+各61反例与实际r33接受消费通过；独立双审待完成，PR人工合并。
 
 [CT208 完整r33的C1输入核定](plans/CT208_R33_CONTRACT_INPUT_SELECTION.md)
 `accepted / r33-c1-input-selected`：原精确head自动代码/安全审查均结束，代码无
@@ -813,7 +813,7 @@ CT84隔离其新入口；原CT83直接入口的响应别名已由CT85后继修�
 
 [CT77 BP01 当前结果来源消费](plans/CT77_BP01_CURRENT_RESULT_SOURCE_CONSUMPTION.md)
 `accepted / result-source-consumption-closed`：已连接实际CT43非空required输出的fresh consume、
-BP01私有结果witness和未改CT06原生关闭。当前／无Git各55/42、父进程0/0；原生CT06／11／12／43回归41／37／42／31通过。
+BP01私有结果witness和未改CT06原生关闭。当前／无Git各42/42、父进程0/0；原生CT06／11／12／43回归41／37／42／31通过。
 最终两份独立复审均0/0/0，三个阶段完成、本切片剩余0项；已本地有限接受并提交，未推送。
 私有invocation关联不发行BP04正式事实；实际来源认证／外部最新性、物理清理和持久争议阻断等缺口继续保留，完整Contract／Application仍开放。
 

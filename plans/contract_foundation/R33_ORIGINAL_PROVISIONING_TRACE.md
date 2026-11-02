@@ -54,6 +54,10 @@ dependency_open不是无关/已排除，也不是实现通过；保留规则的�
 尤其不能将content/current-cut来源泛化成身份/治理root authority；BP03 own cut、
 Lineage、DHA/DCA及其它原content/predicate分别保持自己的证明。
 
+新增object/representation scope两叶分别指向原source owner、原source输入及跨scope/
+缺失表示的原场景；BP03 policy适用性指向BP03 producer、原操作授权及缺许可场景。
+三者不以own-OAD循环场景为依据，case边和原文引用均按各自谓词保留。
+
 本片不定义trust key公式，不借Grant WorkOrder key、MappingStorage context、PID
 或私有数据库路径决定authority；r33只要求该原操作的精确比较与至多一current。
 跨owner部分工作/未知结果仍分别留未闭义务，不以复制字节宣称全链trusted。

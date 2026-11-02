@@ -1,0 +1,534 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "urn:veronica:commissioning-mandate:candidate:1",
+  "$defs": {
+    "Text": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 256,
+      "pattern": "^[^*\\s](?:[^*]*[^*\\s])?$",
+      "not": {
+        "enum": [
+          "latest",
+          "current"
+        ]
+      }
+    },
+    "Digest": {
+      "type": "string",
+      "pattern": "^sha256:[0-9a-f]{64}$"
+    },
+    "Timestamp": {
+      "type": "string",
+      "minLength": 20,
+      "maxLength": 20,
+      "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}Z$"
+    },
+    "Identity": {
+      "type": "object",
+      "properties": {
+        "space": {
+          "$ref": "#/$defs/Text"
+        },
+        "namespace_owner": {
+          "$ref": "#/$defs/Text"
+        },
+        "local_identity": {
+          "$ref": "#/$defs/Text"
+        },
+        "revision": {
+          "$ref": "#/$defs/Text"
+        }
+      },
+      "required": [
+        "space",
+        "namespace_owner",
+        "local_identity",
+        "revision"
+      ],
+      "additionalProperties": false
+    },
+    "ActorIdentity": {
+      "type": "object",
+      "properties": {
+        "space": {
+          "$ref": "#/$defs/Text"
+        },
+        "namespace_owner": {
+          "$ref": "#/$defs/Text"
+        },
+        "local_identity": {
+          "$ref": "#/$defs/Text"
+        }
+      },
+      "required": [
+        "space",
+        "namespace_owner",
+        "local_identity"
+      ],
+      "additionalProperties": false
+    },
+    "Ref": {
+      "type": "object",
+      "properties": {
+        "identity": {
+          "$ref": "#/$defs/Identity"
+        },
+        "digest": {
+          "$ref": "#/$defs/Digest"
+        }
+      },
+      "required": [
+        "identity",
+        "digest"
+      ],
+      "additionalProperties": false
+    },
+    "SourceBinding": {
+      "type": "object",
+      "properties": {
+        "source": {
+          "$ref": "#/$defs/Ref"
+        },
+        "scope": {
+          "$ref": "#/$defs/Text"
+        },
+        "material": {
+          "$ref": "#/$defs/Ref"
+        },
+        "material_scope": {
+          "$ref": "#/$defs/Text"
+        }
+      },
+      "required": [
+        "source",
+        "scope",
+        "material",
+        "material_scope"
+      ],
+      "additionalProperties": false
+    },
+    "Action": {
+      "type": "object",
+      "properties": {
+        "action": {
+          "$ref": "#/$defs/Text"
+        },
+        "scope": {
+          "$ref": "#/$defs/Text"
+        }
+      },
+      "required": [
+        "action",
+        "scope"
+      ],
+      "additionalProperties": false
+    },
+    "Disclosure": {
+      "type": "object",
+      "properties": {
+        "source": {
+          "$ref": "#/$defs/Ref"
+        },
+        "recipient": {
+          "$ref": "#/$defs/Ref"
+        },
+        "representation": {
+          "$ref": "#/$defs/Text"
+        },
+        "phase": {
+          "enum": [
+            "input",
+            "handoff",
+            "audit_metadata"
+          ]
+        },
+        "action": {
+          "enum": [
+            "read",
+            "append"
+          ]
+        }
+      },
+      "required": [
+        "source",
+        "recipient",
+        "representation",
+        "phase",
+        "action"
+      ],
+      "additionalProperties": false,
+      "allOf": [
+        {
+          "if": {
+            "properties": {
+              "phase": {
+                "const": "audit_metadata"
+              }
+            },
+            "required": [
+              "phase"
+            ]
+          },
+          "then": {
+            "properties": {
+              "action": {
+                "const": "append"
+              }
+            }
+          },
+          "else": {
+            "properties": {
+              "action": {
+                "const": "read"
+              }
+            }
+          }
+        }
+      ]
+    },
+    "Disclosures": {
+      "type": "array",
+      "items": {
+        "$ref": "#/$defs/Disclosure"
+      },
+      "minItems": 1,
+      "maxItems": 16,
+      "uniqueItems": true,
+      "allOf": [
+        {
+          "contains": {
+            "properties": {
+              "phase": {
+                "const": "input"
+              }
+            },
+            "required": [
+              "phase"
+            ]
+          }
+        },
+        {
+          "contains": {
+            "properties": {
+              "phase": {
+                "const": "handoff"
+              }
+            },
+            "required": [
+              "phase"
+            ]
+          }
+        },
+        {
+          "contains": {
+            "properties": {
+              "phase": {
+                "const": "audit_metadata"
+              }
+            },
+            "required": [
+              "phase"
+            ]
+          }
+        }
+      ]
+    },
+    "Binding": {
+      "type": "object",
+      "properties": {
+        "mandate_identity": {
+          "$ref": "#/$defs/Identity"
+        },
+        "issuer": {
+          "type": "object",
+          "properties": {
+            "authority": {
+              "$ref": "#/$defs/Text"
+            },
+            "designation": {
+              "$ref": "#/$defs/Ref"
+            },
+            "principal": {
+              "$ref": "#/$defs/Ref"
+            },
+            "verifier": {
+              "$ref": "#/$defs/Ref"
+            }
+          },
+          "required": [
+            "authority",
+            "designation",
+            "principal",
+            "verifier"
+          ],
+          "additionalProperties": false
+        },
+        "installation": {
+          "$ref": "#/$defs/Text"
+        },
+        "state_allocation": {
+          "$ref": "#/$defs/Text"
+        },
+        "environment": {
+          "$ref": "#/$defs/Text"
+        },
+        "owners": {
+          "type": "object",
+          "properties": {
+            "lineage": {
+              "type": "object",
+              "properties": {
+                "authority": {
+                  "const": "Lineage Authority"
+                },
+                "boundary": {
+                  "$ref": "#/$defs/Ref"
+                }
+              },
+              "required": [
+                "authority",
+                "boundary"
+              ],
+              "additionalProperties": false
+            },
+            "bp03": {
+              "type": "object",
+              "properties": {
+                "authority": {
+                  "const": "BP03 Authorization Authority"
+                },
+                "boundary": {
+                  "$ref": "#/$defs/Ref"
+                }
+              },
+              "required": [
+                "authority",
+                "boundary"
+              ],
+              "additionalProperties": false
+            }
+          },
+          "required": [
+            "lineage",
+            "bp03"
+          ],
+          "additionalProperties": false
+        },
+        "blueprint": {
+          "type": "object",
+          "properties": {
+            "revision": {
+              "const": "veronica-blueprint-kernel-v1-revision-0034"
+            },
+            "digest": {
+              "const": "sha256:8f5fdb3099f2f55b912b142bf433e78eacdd1dad438e22350c1bea040c11308b"
+            }
+          },
+          "required": [
+            "revision",
+            "digest"
+          ],
+          "additionalProperties": false
+        },
+        "initial_actor": {
+          "type": "object",
+          "properties": {
+            "kind": {
+              "const": "veronica_service_actor"
+            },
+            "identity": {
+              "$ref": "#/$defs/ActorIdentity"
+            },
+            "namespace_source": {
+              "$ref": "#/$defs/Ref"
+            },
+            "authentication_source": {
+              "$ref": "#/$defs/Ref"
+            }
+          },
+          "required": [
+            "kind",
+            "identity",
+            "namespace_source",
+            "authentication_source"
+          ],
+          "additionalProperties": false
+        },
+        "sources": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/SourceBinding"
+          },
+          "minItems": 1,
+          "maxItems": 16,
+          "uniqueItems": true
+        },
+        "initial_policy": {
+          "type": "object",
+          "properties": {
+            "planned": {
+              "$ref": "#/$defs/Ref"
+            },
+            "actions": {
+              "type": "array",
+              "items": {
+                "$ref": "#/$defs/Action"
+              },
+              "minItems": 1,
+              "maxItems": 16,
+              "uniqueItems": true
+            }
+          },
+          "required": [
+            "planned",
+            "actions"
+          ],
+          "additionalProperties": false
+        },
+        "disclosures": {
+          "$ref": "#/$defs/Disclosures"
+        },
+        "validity": {
+          "type": "object",
+          "properties": {
+            "not_before": {
+              "$ref": "#/$defs/Timestamp"
+            },
+            "not_after": {
+              "$ref": "#/$defs/Timestamp"
+            }
+          },
+          "required": [
+            "not_before",
+            "not_after"
+          ],
+          "additionalProperties": false
+        },
+        "revocation_inputs": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/Ref"
+          },
+          "minItems": 1,
+          "maxItems": 16,
+          "uniqueItems": true
+        },
+        "claim": {
+          "type": "object",
+          "properties": {
+            "custody": {
+              "$ref": "#/$defs/Ref"
+            },
+            "reference": {
+              "$ref": "#/$defs/Text"
+            },
+            "idempotency": {
+              "$ref": "#/$defs/Text"
+            },
+            "substeps": {
+              "type": "object",
+              "properties": {
+                "lineage": {
+                  "$ref": "#/$defs/Text"
+                },
+                "bp03": {
+                  "$ref": "#/$defs/Text"
+                }
+              },
+              "required": [
+                "lineage",
+                "bp03"
+              ],
+              "additionalProperties": false
+            }
+          },
+          "required": [
+            "custody",
+            "reference",
+            "idempotency",
+            "substeps"
+          ],
+          "additionalProperties": false
+        },
+        "seed_payloads": {
+          "type": "object",
+          "properties": {
+            "lineage": {
+              "$ref": "#/$defs/Digest"
+            },
+            "bp03": {
+              "$ref": "#/$defs/Digest"
+            }
+          },
+          "required": [
+            "lineage",
+            "bp03"
+          ],
+          "additionalProperties": false
+        }
+      },
+      "required": [
+        "mandate_identity",
+        "issuer",
+        "installation",
+        "state_allocation",
+        "environment",
+        "owners",
+        "blueprint",
+        "initial_actor",
+        "sources",
+        "initial_policy",
+        "disclosures",
+        "validity",
+        "revocation_inputs",
+        "claim",
+        "seed_payloads"
+      ],
+      "additionalProperties": false
+    },
+    "Mandate": {
+      "type": "object",
+      "properties": {
+        "encoding": {
+          "const": "veronica-commissioning-mandate-content-jcs-v1"
+        },
+        "binding": {
+          "$ref": "#/$defs/Binding"
+        }
+      },
+      "required": [
+        "encoding",
+        "binding"
+      ],
+      "additionalProperties": false
+    },
+    "Expectation": {
+      "type": "object",
+      "properties": {
+        "encoding": {
+          "const": "veronica-commissioning-mandate-expectation-jcs-v1"
+        },
+        "consumer": {
+          "enum": [
+            "Lineage Authority",
+            "BP03 Authorization Authority"
+          ]
+        },
+        "mandate_digest": {
+          "$ref": "#/$defs/Digest"
+        },
+        "binding": {
+          "$ref": "#/$defs/Binding"
+        }
+      },
+      "required": [
+        "encoding",
+        "consumer",
+        "mandate_digest",
+        "binding"
+      ],
+      "additionalProperties": false
+    }
+  }
+}

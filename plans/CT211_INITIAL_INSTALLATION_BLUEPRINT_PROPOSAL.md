@@ -55,8 +55,9 @@ tracked 资产除本片五路径外逐字保持；两个既有导航除本片新
 
 检查实际五路径、编码／无软链、本地链接、`git diff --check` 与 candidate 的
 `git show --check`。核 r33 完整接受消费；核私有预览的成员／ADR Digest、唯一
-替换、其余有效载荷与排序保持；无 Git／旧包独立导出执行相同内容验证。运行
-既有 helper 的相关正负内容自检；这不执行真实初始化、授权或 current 场景。
+替换、其余有效载荷与排序保持；无 Git／旧包独立导出执行相同内容验证。
+具名核 README／member11 的当前 ADR 引用，拒绝结构上自洽但引用仍旧的内容。
+运行既有 helper 的相关正负内容自检；这不执行真实初始化、授权或 current 场景。
 独立双审须核外部委任非自证、actor 非增支、适用性不豁免、跨 owner 非联合
 事务、partial work 不可消费、恢复／重放不重开及阶段分离。必要 finding 清零后
 冻结实质，最终状态组合再审，提交推送并核实际远端／upstream／HEAD／PR head。

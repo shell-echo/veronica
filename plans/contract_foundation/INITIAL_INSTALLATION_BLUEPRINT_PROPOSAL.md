@@ -309,6 +309,14 @@ profile introduction with the following exact paragraph. Keep reading order,
 member order and all packaging/acceptance rules. Recompute every affected declared
 Digest after metadata/path changes using the selected existing protocols.
 
+Apply exactly two additional current-ADR reference corrections in those copied
+members: in README, replace `Exactly one explicit replacement binds
+ADR-BP03-001-R5 to ADR-BP03-001-R3 in` with `Exactly one explicit replacement binds
+ADR-BP03-001-R6 to ADR-BP03-001-R5 in`; in member11's OAD source-trust acceptance
+section, replace `Members01/04/06 and ADR-BP03-001-R5/ADR-BP03R2-001-R2` with
+`Members01/04/06 and ADR-BP03-001-R6/ADR-BP03R2-001-R2`. These are current references,
+not edits to historical inherited targets or any of the other 59 ADR payloads.
+
 <!-- DRAFT-README-START -->
 This finite profile defines bounded initial Lineage/BP03 establishment for one
 explicitly commissioned fresh installation under independent external authority.
@@ -399,9 +407,9 @@ Blueprint 设计不能宣称已提供该能力。后继实现须明确成熟供�
 The following payload is a complete draft, not an issued Decision Revision.
 
 私有预览的独立内容绑定（均未发行）：Blueprint Digest 为
-`sha256:509da454e634bc978f6bf45062127433d5f268779a556b4e88ff3f8c30a539e7`；
+`sha256:8f5fdb3099f2f55b912b142bf433e78eacdd1dad438e22350c1bea040c11308b`；
 拟 R6 Digest 为
-`sha256:a8acc58a38e11f8ea78a69daebe260225a1a81eaca8298005b1209dc1dfcb4f5`。
+`sha256:3f6b811b9868acd75b97e11e50d8a7197c78012da2157ecaba5eecac0c779f93`。
 它们只绑定本文完整准备规则所得预览，不是接受预期或领域信任输入。改变
 任一规范增量须重算绑定并重新审查；实际规范包及其身份仍未发行。
 
@@ -578,7 +586,7 @@ established identity/authentication and governance roots and current permission
 for the exact provisioning operation before the target binding exists. No
 installer, first-user, repository-owner or extra OperationActorRef branch is
 introduced by this original-provisioning route; its empty prior-authority set
-remains unresolved. The separate bounded commissioning profile below establishes
+remains unresolved. The separate bounded commissioning profile above establishes
 initial inputs only under independent external delegation, not from zero trust.
 
 The original governance boundary validates any required own OAD/currentness

@@ -2,7 +2,7 @@
 
 ## 状态、前置与权威输入
 
-`in_progress / lineage-initial-seed-content-subset`。已核 branch／HEAD／暂存、未暂存
+`accepted / lineage-initial-seed-content-subset`。已核 branch／HEAD／暂存、未暂存
 与未跟踪内容，干净 execution baseline 仅锁在执行上下文。沿用 owner 的后续
 阶段提交推送和 PR 处理授权；本安全边界采用独立 topic，不沿用仅 PR #25 的
 临时 merge 例外，PR 最终人工合并。
@@ -104,7 +104,7 @@ unknown被放权、白名单／scope扩大、必要审查未闭或副作用不�
 新身份重置。Rollback用新明确提交／独立切片，不改不可变包或共享历史，不
 清用户工作。当前无偏差；真实原输入、合法准入、claim连续性仍是后继前置。
 
-## 当前实质验证与待审范围
+## 首审前验证范围
 
 当前树与独立30文件源导出（仅r34包17、新组件9、generic源码3与原工具lock）
 各35组件测试通过，原23保留并加强两Schema pin，新增12项含字段子场景、
@@ -117,3 +117,21 @@ unknown被放权、白名单／scope扩大、必要审查未闭或副作用不�
 字节保护通过，原32CSV/C1/CT215/上游与旧域保持；原mandate Schema未变。
 这不是来源/当前性/claim或实际Lineage写入证明，也不执行原226领域要求。
 当前精确实质双审待完成，不预报accepted、推送或PR结果。
+
+## 实质独立审查与当前交付
+
+两位未参与设计写入者先据完整r34列正常/边界/失败，再审精确candidate；
+P1/P2/P3及blocker/major/minor各0/0/0，无必要finding或集中返修。权威路
+独立核原文/边界/九实质/受测哈希，另只读复现正常仍6未证、错子步和缺
+source不匹配。语义路亲自执行34项无写入定向测试及完整r34接受/两Schema
+pin/原工具锁核验，通过；会建临时目录的第35项和无Git套件未由其重跑，
+只按主会话已有35+35/3证据记录。两路命令均已结束，无共享/外部写入；
+实际调用型号/档位metadata不可见，不冒称跨模型，未见有效配置反证。
+
+九实质保持已审字节，其余六页仅收尾管理状态/验证/导航，最终组合再精确
+复核。受测30输入与2515保护/原32CSV/C1/CT215/上游/其它旧模块保持；mandate
+仅等价提取引用一致性helper，原23验证保留并加强metadata pin。35+35及3输入
+破坏证据按未变输入复用，不重跑无关suite/native。accepted仅有限内容交付，
+来源/current/合法披露/claim/Lineage admission/提交/identity issuance均未证，
+BP03内部payload及C2/U2/C3–C7/Gate/Application不退出。实际Git/PR状态另核，
+人工合并，不用内容比较结果改标真实trusted或平台成熟度。

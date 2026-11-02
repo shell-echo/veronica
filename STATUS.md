@@ -1,9 +1,10 @@
 # Veronica 项目状态
 
 [CT217 Lineage 初始 seed 内容绑定](plans/CT217_LINEAGE_INITIAL_SEED_CONTENT.md)
-`in_progress / lineage-initial-seed-content-subset`：补typed seed内部字段、原
-mandate/Lineage子步/直接source-material声明闭包比较；仍无授权或真实写入。
-当前验证与精确独立双审进行中，原输入/32CSV/旧域保持，真实供给/current仍缺。
+`accepted / lineage-initial-seed-content-subset`：拟内容/原mandate/Lineage自身
+子步/直接source-material声明闭包已比较，未证事项保持，无授权或实际写入。
+当前及30文件无Git源树各35测试与3输入破坏拒绝通过，精确实质双审各0/0/0，
+无集中返修。九实质保持，最终组合/同步另核；真实供给/current/claim仍缺。
 
 [CT216 单一 commissioning mandate 输入](plans/CT216_COMMISSIONING_MANDATE_INPUT.md)
 `accepted / commissioning-mandate-content-subset`：typed内容／独立完整预期／实际

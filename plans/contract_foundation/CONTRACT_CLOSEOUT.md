@@ -2,10 +2,11 @@
 
 ## Lineage 初始 seed 的有限 C3 内容工作
 
-[CT217](../CT217_LINEAGE_INITIAL_SEED_CONTENT.md)补[拟内容与声明闭包](LINEAGE_INITIAL_SEED_INPUT.md)，
-只检查Lineage seed与独立选定mandate/真实payload bytes的字段关系，无授权
-或实际writer/claim/源服务。验证/双审进行中；原32CSV/C1/CT215/上游与旧域
-保持，BP03内部及真实认证/current/初始化和C2/U2/C3–C7/Gate/Application仍开放。
+[CT217](../CT217_LINEAGE_INITIAL_SEED_CONTENT.md)的[拟内容与声明闭包](LINEAGE_INITIAL_SEED_INPUT.md)
+完成有限交付：原23保留/metadata增强，新12覆盖内部串用/直接闭包/已知环，
+两树各35及3实际输入破坏拒绝通过，精确实质双审各0/0/0；九实质保持，最终
+组合另核。没有授权/身份事实/claim消费/owner写入；BP03内部及真实认证/current/
+初始化和C2/U2/C3–C7/Gate/Application仍开放，原32CSV/C1/CT215/上游/其它旧域保持。
 
 ## 单一 commissioning mandate 的有限 C3 内容工作
 

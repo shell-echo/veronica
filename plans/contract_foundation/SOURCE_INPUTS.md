@@ -3,9 +3,11 @@
 ## Lineage 初始 seed 的当前有限内容工作
 
 [CT217](../CT217_LINEAGE_INITIAL_SEED_CONTENT.md)与[原边界](LINEAGE_INITIAL_SEED_INPUT.md)
-补拟Lineage内部内容/mandate/自身子步及直接来源材料声明闭包，复用既有
-未证比较结果，不创建来源或root。当前验证/双审进行中，真实source/current/
-合法披露/claim/owner writer仍缺；BP03内部payload未处理，原32CSV/C1/旧域保持。
+交付拟Lineage内部/mandate/自身子步/直接来源材料声明闭包比较，复用未证
+结果，不创建source/root。当前/30文件无Git导出各35及3输入破坏拒绝、精确
+实质双审各0/0/0；九实质保持，最终组合另核。真实source/current/合法披露/
+claim/owner writer仍缺，BP03内部payload未处理。原32CSV/C1/CT215/上游和其它
+旧模块保持；mandate只提取引用helper，旧23断言保留且metadata pin增强。
 
 ## 单一 commissioning mandate 的当前有限内容实现
 

@@ -1,9 +1,10 @@
 # Veronica 项目状态
 
 [CT216 单一 commissioning mandate 输入](plans/CT216_COMMISSIONING_MANDATE_INPUT.md)
-`in_progress / commissioning-mandate-content-subset`：原供给/认证/current仍缺，
-已写入有限typed内容／完整独立预期／实际seed／双writer比较，不提供授权成功
-分支。验证和精确独立双审进行中；原32CSV／旧机器／C1保持，真实初始化未证。
+`accepted / commissioning-mandate-content-subset`：typed内容／独立完整预期／实际
+seed／双writer精确比较已实现；来源/current未知不产生授权。当前与27文件
+无Git源树各23测试及2实际输入破坏拒绝通过，精确实质双审各0/0/0，无集中
+返修。七实质保持，最终组合／同步另核；旧32CSV/C1/机器及真实输入边界保持。
 
 [CT215 r34 首次安装有限原子追溯](plans/CT215_R34_INITIAL_INSTALLATION_ATOMIC_TRACE.md)
 `accepted / r34-installation-atomic-subset`：88 源单位／214 叶／226 未来要求已分派；

@@ -1,9 +1,10 @@
 # 实施切片计划索引
 
 [CT216 单一 commissioning mandate 输入](CT216_COMMISSIONING_MANDATE_INPUT.md)
-`in_progress / commissioning-mandate-content-subset`：核真实供给缺口，复用原工具
-实现 typed 内容、独立预期／seed／双 writer 精确比较；来源/current 未知不授权。
-范围不含真实认证／claim／seed writer，旧输入／表保持；验证及独立双审后提交推送。
+`accepted / commissioning-mandate-content-subset`：原供给仍缺，私有typed内容／
+预期／seed／双writer比较已交付，无授权成功分支。两树各23测试与2输入破坏
+拒绝通过，精确实质双审各0/0/0；七实质保持，最终组合/同步另核，原32CSV／
+C1/旧机器及真实认证/current/claim边界不升格，PR人工合并。
 
 [CT215 r34 首次安装有限原子追溯](CT215_R34_INITIAL_INSTALLATION_ATOMIC_TRACE.md)
 `accepted / r34-installation-atomic-subset`：原委任／claim／原 writer、各界 current、

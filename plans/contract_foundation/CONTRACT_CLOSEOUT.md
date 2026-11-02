@@ -2,10 +2,11 @@
 
 ## 单一 commissioning mandate 的有限 C3 内容工作
 
-[CT216](../CT216_COMMISSIONING_MANDATE_INPUT.md)将[原输入核定](COMMISSIONING_MANDATE_INPUT.md)
-和私有typed内容/expectation/seed/双writer精确比较单列；当前验证与精确双审
-进行中。无来源认证／current成功输入或授权成功分支；真实供给/claim/初始化
-仍缺。原32CSV、C1／旧机器保持，不据此退出C2/U2/C3–C7／Gate/Application。
+[CT216](../CT216_COMMISSIONING_MANDATE_INPUT.md)的[原输入核定](COMMISSIONING_MANDATE_INPUT.md)
+与私有typed内容/expectation/实际seed/双writer比较完成有限交付。两树各23测试
+及2输入破坏拒绝、精确实质双审各0/0/0通过；七实质保持，最终组合另核。
+无来源/current成功输入或授权成功分支，不接真实producer/claim/seed writer。
+原32CSV/C1/旧机器保持，真实供给/当界准入和C2/U2/C3–C7/Gate/Application仍开放。
 
 ## r34 安装义务的当前有限工作
 

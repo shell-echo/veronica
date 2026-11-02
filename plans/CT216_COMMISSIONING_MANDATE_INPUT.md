@@ -2,7 +2,7 @@
 
 ## 状态、权威输入与 Scope
 
-`in_progress / commissioning-mandate-content-subset`。主会话已核当前 branch／HEAD
+`accepted / commissioning-mandate-content-subset`。主会话已核当前 branch／HEAD
 及暂存／未暂存／未跟踪内容，execution baseline 仅临时锁在执行上下文。
 owner 授权核真实供给与认证边界、独立计划、实现／验证／独立双审、提交推送
 及 PR 处理。该安全边界切片使用独立 topic，最终合并依现行人工规则；上次
@@ -52,7 +52,7 @@ mechanics，真实认证／初始化仍 blocked，不能以已验签或 token-ac
 不实现签名／凭据验证、真实 source/current、namespace admission、输入合法披露、
 policy/seed 语义执行、durable claim/one-use、owner store/commit/closure/handoff/Audit
 或生产服务。不新增 Kernel 类型/public Port，不迁旧机器锁，不修改 Blueprint、
-接受记录、C1 四实质、CT215 七资产或原32 CSV。内容比较不执行226领域要求，
+接受记录、C1 四实质、CT215 既有追溯资产或原32 CSV。内容比较不执行226领域要求，
 不关闭 C2/U2/C3–C7／Contract Gate／Application。未来 provider 必须另核原材料
 及成熟机制，不能给本比较结果加一个 trusted Boolean 当作真实来源。
 
@@ -111,7 +111,7 @@ claim/current 与业务 predicate 未验证必须明示，不用 schema pass 代
 用户工作。当前无偏差；真实独立供给仍缺，后继须另核来源认证、当前撤销和
 claim 连续性后才谈实际初始化，不将本片 code 交付提升为真实平台能力。
 
-## 当前实质验证与待审范围
+## 首审前验证范围
 
 当前树与独立27文件源导出（仅r34的17文件、新组件6文件、generic源码3文件
 及原工具lock）各23项组件测试通过，含逐必需属性/错类型、每维双consumer
@@ -124,3 +124,22 @@ truthy授权结果等子场景。每树27受测输入前后哈希同，原工具
 及2,511其它tracked保护通过，原32CSV/C1/CT215/旧代码/Blueprint保持。
 这是内容比较及工具/输入一致性证据，不是source认证、226领域要求或真实
 初始化执行。当前精确实质双审待完成，不预报accepted、推送或PR结果。
+
+## 实质独立审查与当前交付边界
+
+两名未参与设计写入的审查者先据完整r34列正常/边界/失败预期，再审精确
+candidate。P1/P2/P3与blocker/major/minor各0/0/0，无必要finding和集中返修。
+权威路独立核原文/20维/真实供给边界/七实质/测试输入哈希，另复现同名子步
+可作内容声明但不证明一用语义；后继custody原key/准入仍缺，不由此模块定义。
+语义路亲自执行22项无写入定向测试及r34接受/原工具锁核验，通过；会创建
+临时目录的第23项及无Git suite未独立重跑，只按主会话23+23的已有结果记录。
+两路均结束命令，无tracked写入或外部操作；实际调用模型元数据不可见，不
+声称跨模型复核。有效角色配置/实际只读活动已核，未见型号/档位反证。
+
+七实质保持已审字节，其余六页只收尾状态/验证/导航，最终组合再只读复核。
+原受测27输入、2511保护、原32CSV/C1/CT215/全部旧源码与Blueprint保持；
+23+23及2输入破坏证据按未变输入复用，不重跑旧未影响suite/native。accepted
+只指有限Repository/C3内容交付，无来源认证/独立current/合法披露/claim/种子
+准入或真实安装证明，C2/U2/C3–C7/Gate/Application保持开放。后继先取得合法
+原供给与独立current路径，再接明确owner边界，不能把比较结果改标trusted。
+实际Git/PR同步另核、人工合并，不提前报告推送或平台成熟度。

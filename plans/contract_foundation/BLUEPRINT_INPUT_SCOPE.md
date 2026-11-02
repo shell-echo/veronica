@@ -132,13 +132,13 @@ absence/predecessor CAS、幂等、publication/audit在BP03本地提交；其它
 
 ## 强制专项与下一层禁止事项
 
-BP03-001-R3的两级Grant唯一BP03 writer/独立grant key、逐Run current slot、首发
+BP03-001-R5的两级Grant唯一BP03 writer/独立grant key、逐Run current slot、首发
 absence/后继parent CAS、计划身份预发行与BP01 create/spawn精确消费、orphan/重放/
 商业及ancestor当前收缩、跨owner时态与独立原source读取继续适用。原r30有限追溯
 保留其锚点；旧r31来源/重定位仍须逐case核验，不自动继承为r33证明。十二
-具名Grant case仍是未执行要求，不因两项替换或本次输入选择自动通过。
+具名Grant case仍是未执行要求，不因本次唯一R3→R5替换或输入选择自动通过。
 
-member01/04/06及BP03-001-R3、BP03R2-001-R2明确OAD来源的有限治理profile：独立
+member01/04/06及BP03-001-R5、BP03R2-001-R2明确OAD来源的有限治理profile：独立
 供给且当前的BP03 trust/read policy、Lineage认证reader及各原owner披露许可分别
 成立。A只核一个精确OAD读取所需的BP03/Lineage/DHA/DCA封闭控制对象，不要求
 另一个Handling或OAD；其它原谓词不得借DHA/DCA旗标代证或偷偷扩入A。B需这个

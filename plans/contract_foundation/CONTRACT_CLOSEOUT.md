@@ -318,7 +318,7 @@ CT76 的[终态谓词](../../spec/contract/candidates/execution_terminal_trace_v
 | C4 当前实现选择、编码和版本归并／planned | C1/C2；与C3按明确接口协调 | 每个声明语义有唯一当前实现/consumer选择；旧候选仅按有据处置保留作参考；完成原r26/r27/r28/r29/r30到所选r33输入的语义/编码/依赖关系证明或显式迁移，禁止别名重标旧通过 | 上游不可变包不改写；未上线私有格式无需保留运行兼容分支，但外部已声明边界仍依accepted要求 |
 | C5 当前Contract内容闭包／planned | C2/C3/C4的最终成员；Contract revision责任边界 | 构成自包含的当前Schema/Fixture/Conformance/兼容及编码版本闭包、精确引用和完整性解析；无Git可独立解析同一内容；不再沿用CT56旧55装配冒充当前110 | 内容闭包不完整则停止C6/C7；包装成功不等于语义通过 |
 | C6 最终同输入完整Conformance／planned | C5及C2所有要求；各领域验证与独立复核 | 执行全部声明适用正负用例、跨owner故障/撤销/迟到/冲突/重放及声明表面兼容；结果绑定最终相同Contract输入，失败/unknown保留，所有mandatory验收项关闭 | 不累加不同版本局部pass、不把mock当真实Witness；仅精确未受影响证据可按依赖复用 |
-| C7 ContractArtifactGate就绪与正式裁决／planned | C6；完整r31定义的Definition/Applicability/Evidence/Result各owner | 明确获授权执行/证据来源与当前信任，按适用Gate对精确ContractRevision形成实际有效结果；只有确切passed结果可被后继dependency lock消费 | owner/签发/执行路径或授权未就绪就阻塞C7；Repository accepted/双审/日志不能替代GateResult |
+| C7 ContractArtifactGate就绪与正式裁决／planned | C6；完整r33定义的Definition/Applicability/Evidence/Result各owner | 明确获授权执行/证据来源与当前信任，按适用Gate对精确ContractRevision形成实际有效结果；只有确切passed结果可被后继dependency lock消费 | owner/签发/执行路径或授权未就绪就阻塞C7；Repository accepted/双审/日志不能替代GateResult |
 
 C2的完成表示分解与缺口分派完整，不表示尚未实现的C3已经通过。C6/C7要求的是最终
 适用义务全部满足。C1一旦冻结声明范围，出现新增强制含义或scope漂移必须显式重审，
@@ -335,12 +335,12 @@ C3/C4只有接口和唯一writer清楚的部分可并行；不会因并行而获
 | U2 原r29已有全源处置，r30/r31差异/源定位及原子owner语义退出仍未完成 | C2及后继；保持未关闭 | approval-use原子owner/key、Provider3及Memory6按各owner恢复，Memory唯一writer不足由BP01上游明确；r31 source/current/phase须先逐叶追溯并由C3证原源，需新语义返Blueprint。原r29源pending=0不替代当前完整输入及这些退出条件 |
 | U3 各protected premise的typed来源与App责任尚未逐接口裁决；Environment首片仅接口编码 | C3；真实source proof仍开放 | 对每个输入明确可验证载荷/引用/当前性/失败语义和可信角色；再把真正服务实现移至App |
 | U4 ContractArtifactGate的实际获授权执行、可信证据发行与结果路径尚未确定 | C7／实际App输入锁 | 具体Gate/subject/input、owner、信任与执行安排合法且证据有效；不能使用Repository review代签 |
-| U5 Application精确技术栈、平台/环境与依赖锁尚未形成 | AP00后继交付 | 按完整所选r31依赖准入完成具体选型与来源/许可证/安全/完整性/升级退出审查，并满足对应前置Gate |
+| U5 Application精确技术栈、平台/环境与依赖锁尚未形成 | AP00后继交付 | 按完整所选r33依赖准入完成具体选型与来源/许可证/安全/完整性/升级退出审查，并满足对应前置Gate |
 
 U3的一个可定位实例是[Resource观察入口](../../spec/contract/candidates/resource_completion_v1/validate_completion.py)：
 当前载荷仅含source/policy引用、sequence、raw_digest及原attempt/command/fence等字段，
 不能由它的格式匹配宣称完整物理来源认证。C2/C3须裁决所指受控原始证据或可信证明的
-规范化验证关系，以及所选r31要求的executor/endpoint/Binding等精确来源关联；不在Contract
+规范化验证关系，以及所选r33要求的executor/endpoint/Binding等精确来源关联；不在Contract
 中强行运行采集服务，也不假定所有原始内容都可永久复制保留。
 U1的设计选择由C1交付，实际迁移／成员闭包分别保留在C4/C5；其余未决输入未关闭。
 恢复条件满足前，相应工作包保持未通过。
@@ -361,7 +361,7 @@ Q0是支持任务，可与C1/C2的只读取证并行，不替代或增加平台G
 
 ## Application 的进入条件与后继里程碑
 
-[r31 member11](../../spec/blueprint/revisions/veronica-blueprint-kernel-v1-revision-0031/11_ARCHITECTURE_ACCEPTANCE.md)
+[r33 member11](../../spec/blueprint/revisions/veronica-blueprint-kernel-v1-revision-0033/11_ARCHITECTURE_ACCEPTANCE.md)
 的subject与Gate表规定如下。AP00编号是Repository规划，不是新Gate或当前已授准入。
 
 | 里程碑 | 开始实际交付前的条件 | 具体完成结果 |
@@ -371,7 +371,7 @@ Q0是支持任务，可与C1/C2的只读取证并行，不替代或增加平台G
 | Application组件基线 | 已通过输入锁和精确Contract | 实际组件、可复现build/依赖消费、资源/错误/清理边界和component conformance；按ApplicationBaselineGate验收 |
 | 平台集成与首个闭环 | 已通过baseline/lock/Contract及精确环境 | 真实进程、持久化和网络/能力接口上完成上方8项，执行required Kernel integration Witness；受适用PlatformIntegrationGate验收，无公开激活或生产批准 |
 
-首个场景不能免除[r31 member10](../../spec/blueprint/revisions/veronica-blueprint-kernel-v1-revision-0031/10_KERNEL_WITNESS_AND_EVALUATION.md)
+首个场景不能免除[r33 member10](../../spec/blueprint/revisions/veronica-blueprint-kernel-v1-revision-0033/10_KERNEL_WITNESS_AND_EVALUATION.md)
 规定的身份授权、多代理、Context/恢复/交付、隔离、用量、数据与运维等Kernel覆盖，也不能
 把reference/mock/replay算成所需的两个真实独立实现。零public target仅使精确扩展target
 集合为空；Kernel独立性和ExtensionFreezeGate有效零成员结果仍需满足。
@@ -496,10 +496,11 @@ C2/U2、三组原owner语义退出及C3其余证明、C4–C7保持。
 [CT142记录](CT142_REVIEW.md)、[CT143记录](CT143_REVIEW.md)、[CT144记录](CT144_REVIEW.md)、[CT145记录](CT145_REVIEW.md)、[CT146记录](CT146_REVIEW.md)、[CT147记录](CT147_REVIEW.md)、[CT148记录](CT148_REVIEW.md)、[CT149记录](CT149_REVIEW.md)及[CT150记录](CT150_REVIEW.md)，C2全域仍in_progress，C3–C7、
 Q0与AP00尚未完成。Memory事实的细粒度authority在C2据源核定，缺绑定则阻塞该行
 返回BP01；本片未将其直接等同Context writer。没有新增Conformance、Gate、真实producer或性能优化结果。
-原r29各片接受范围保持；Grant有限逐叶来源见CT161，下一独立片先做有限r31 OAD
-原子来源/义务追溯；其它r30/r31全源定位和owner退出仍待，不自动追加局部场景或称当前全源已闭。
+原r29各片接受范围保持；Grant有限逐叶来源见CT161，r31有限OAD追溯见CT183；
+下一独立片先作r33新增原供给义务的有限逐叶追溯。其它r30/r31全源定位和owner退出
+仍待，不自动追加局部场景或称当前全源已闭。
 
-全域原子语义退出、规范source／consumer、r31当前实现迁移、最终发行闭包和合法Gate
+全域原子语义退出、规范source／consumer、r33当前实现迁移、最终发行闭包和合法Gate
 执行／证据路径仍阻塞对应工作包。需要变更accepted义务时停止，形成独立Blueprint路径。
 每包完成只按可定位交付物更新状态，不按任务号／目录数／测试条数计算完成率或上线日期。
 

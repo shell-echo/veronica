@@ -48,7 +48,7 @@ C1/机器锁保持，真实原输入及C2/U2/C3退出未证。119源/190叶/218�
 `accepted / r33-blueprint-accepted-baseline`：原稿/独立预期双审各0/0/0后，
 依本次owner接受委托单独发行同字节67行记录；实际接受包/独立无Git导出各
 1正例/43拒绝通过。r33正式接受、发行后精确双审各0/0/0；原16文件/代码不变，
-CT207未迁移C1，当前核定见CT208；真实来源/C3开放，PR人工合并。
+CT207未迁移C1，CT208为后继旧r33核定；现行架构／C1见CT213／CT214，真实来源/C3开放，PR人工合并。
 
 [CT206-R 发行程序修复](CT206_ISSUANCE_RECOVERY.md)
 `accepted / issuance-recovery-candidate-subset`：r33/R5新精确提案双审0/0/0，

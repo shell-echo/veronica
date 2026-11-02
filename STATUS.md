@@ -1,11 +1,17 @@
 # Veronica 项目状态
 
+[CT212 r34 候选发行](plans/CT211_INITIAL_INSTALLATION_BLUEPRINT_PROPOSAL.md#r34-candidate-issuance-plan)
+`in_progress / r34-candidate-issuance`：owner 已确认精确候选／21 路径，16 文件
+已逐字落成；实际包／独立无 Git 导出内容自检、缺接受记录拒绝及当前引用检查
+通过，59 ADR 载荷保持，待发行后精确双审。当前 accepted r33／C1 保持；
+真实初始化未执行，PR 人工合并。
+
 [CT211 首次安装身份与治理根引导提案](plans/CT211_INITIAL_INSTALLATION_BLUEPRINT_PROPOSAL.md)
 `accepted / initial-installation-proposal`：完成成熟机制比较、独立外部委任下的
 有限初始 Lineage／BP03 与交接关闭提案。双私有预览／内容自检、引用反例、
 r33 接受消费通过；一轮关闭引用／方向 finding，精确实质双审各 0/0/0。
-当前 r33/C1 保持，拟 r34／R6 未发行，真实输入／安装未证；最终组合与实际
-同步另核，PR 人工合并。
+r33/C1 保持；原提案阶段未发行拟身份，现行候选发行见 CT212。真实输入／
+安装未证；最终组合与实际同步另核，PR 人工合并。
 
 [CT210 单一Lineage producer输入核定](plans/CT210_SINGLE_LINEAGE_PRODUCER_READINESS.md)
 `accepted / single-lineage-input-assessment`：选Lineage既有service-principal

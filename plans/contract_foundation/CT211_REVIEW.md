@@ -1,5 +1,23 @@
 # CT211 审查与验证边界
 
+## Candidate issuance review
+
+CT212 当前 `in_progress / r34-candidate-issuance`，见单独索引的
+[独立发行计划](../CT211_INITIAL_INSTALLATION_BLUEPRINT_PROPOSAL.md#r34-candidate-issuance-plan)。
+已审精确提案／16 文件预览零问题后，owner 对具体 r34／R6／完整 21 路径的
+另行发行请求答复确认，主会话仅执行该固定决定，无 writer 自行选号／补义。
+实际规范候选已逐字落成；实际包及独立仅 16 文件无 Git／旧包导出均通过
+helper 内容正负自检、缺接受记录拒绝和当前引用正例／每树两项旧引用反例。
+唯一 R5→R6、其余 59 载荷／Digest／排序保持，21 路径／853 链接／编码／Git
+和其余 2,481 tracked 文件保持均通过；原提案正文与已审规范字节不变。
+当前待发行后精确独立双审，提案双审不代替本次实际包复核。旧 r33／组件
+证据仅按未变范围复用，本次未重跑；真实 N/F／服务／初始化未执行。
+
+本节只记录候选发行阶段；下方为原提案审查及其当时范围。r34 不含接受记录，
+当前 accepted 架构／C1 仍为 r33，真实原材料／初始化／N/F 场景尚未证明。
+
+## 原提案审查内容
+
 [独立计划](../CT211_INITIAL_INSTALLATION_BLUEPRINT_PROPOSAL.md)与
 [唯一实质提案](INITIAL_INSTALLATION_BLUEPRINT_PROPOSAL.md)定义本片范围。
 当前 `accepted / initial-installation-proposal`；第一轮集中返修已关闭初审

@@ -1,5 +1,17 @@
 # 首次安装：身份与治理根的有限 Blueprint 候选提案
 
+<!-- CURRENT-CANDIDATE-ISSUANCE-START -->
+当前候选发行见 [CT212 独立计划](../CT211_INITIAL_INSTALLATION_BLUEPRINT_PROPOSAL.md#r34-candidate-issuance-plan)。
+owner 在提案两路零问题审查后，另行确认发行精确 r34／ADR-BP03-001-R6 并
+激活本页列明全部 21 路径。实际 [r34 规范候选](../../spec/blueprint/revisions/veronica-blueprint-kernel-v1-revision-0034/README.md)
+已逐字采用已审 16 文件预览；候选发行不提供接受／信任／真实初始化资格。
+当前 accepted 架构和 C1 仍为 r33，无 r34 AcceptanceRecord。
+
+下方保留原提案正文与原阶段边界；其中“未发行／未激活”描述该原提案的
+阶段，不是上方实际候选的当前状态。原拟身份、协议、成员、完整路径、
+英文规范增量及内容绑定未改。发行后的验证和审查结论见当前独立计划。
+<!-- CURRENT-CANDIDATE-ISSUANCE-END -->
+
 [独立计划](../CT211_INITIAL_INSTALLATION_BLUEPRINT_PROPOSAL.md)限定本片。本文为
 **非权威提案，拟身份未发行、路径未激活**；私有预览不构成规范包。当前架构及
 C1 继续为 [完整 accepted r33](BLUEPRINT_INPUT_SCOPE.md)，不创建 AcceptanceRecord。

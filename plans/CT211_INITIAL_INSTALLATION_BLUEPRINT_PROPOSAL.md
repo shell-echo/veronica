@@ -1,5 +1,8 @@
 # CT211 首次安装身份与治理根引导提案
 
+当前候选发行见本文件单独索引的 [CT212 独立发行计划](#r34-candidate-issuance-plan)。
+下列原提案交付不因发行被提升为架构接受或真实安装。
+
 ## 状态、Scope 与输入
 
 `accepted / initial-installation-proposal`。本片交付一个非权威 Blueprint 候选
@@ -88,3 +91,83 @@ Application。先审完整提案，后继才可由 owner 单独决定是否发�
 及 blocker/major/minor 均为 0/0/0。唯一实质提案保持已审字节，仅收尾其余
 四份状态／导航；最终组合复核及实际远端一致分别核对。accepted 仅指有限
 Repository 提案交付，拟身份／21 路径未发行或激活，PR 人工合并。
+
+## R34 candidate issuance plan
+
+### 状态、Scope 与适用输入
+
+CT212：`in_progress / r34-candidate-issuance`。在完整 accepted r33、
+ADR-BP00-008-R4 §8 和已获两路零问题复核的
+[精确安装提案](contract_foundation/INITIAL_INSTALLATION_BLUEPRINT_PROPOSAL.md)
+之下，owner 已对另行发行 r34／ADR-BP03-001-R6、沿用既有协议并激活完整
+21 writer 路径的明确请求答复确认。本次是该精确范围的发行决定，不是
+委托 writer 选择、重编号或扩展候选；也不是安装域的外部 commissioning 授权。
+
+主会话写入前核当前 topic／HEAD／三棵树、原提案／预览字节及 PR 当前 head。
+原自动审查均完成，代码无 finding，安全计数未提供。execution baseline
+只锁在执行上下文。写入前核定实际 r34 路径不存在，未覆盖已有文件；实际
+原材料／初始化仍未就绪。
+
+本计划拥有独立状态、范围、验证和停止条件，并在计划索引单独列项；复用
+已审白名单内的计划文件容纳本节，避免新增未获 §8 激活的 writer 路径。
+此物理复用不合并原提案与当前发行的阶段或 authority。
+
+### 交付、Non-goals 与所有权
+
+仅把已审 15 canonical members 和唯一 helper 逐字落成完整 standalone r34。
+使用提案选定 metadata／package／ADR／acceptance canonicalization；唯一
+R5→R6 原位替换，其余 59 有效 ADR 载荷／Digest／相对顺序保持。预期包 Digest
+为 `sha256:8f5fdb3099f2f55b912b142bf433e78eacdd1dad438e22350c1bea040c11308b`，
+R6 为 `sha256:3f6b811b9868acd75b97e11e50d8a7197c78012da2157ecaba5eecac0c779f93`。
+摘要只绑定候选内容，不提供接受或领域信任。
+
+不创建 AcceptanceRecord／新协议／新 actor／新路径，不改变已发行原包、C1、
+CT209／CT210 实质、29 CSV、Contract、tools、Application 或 AGENTS。不操作
+服务、凭据、真实身份、部署或初始化；PR 人工合并。成熟机制比较沿用已审
+提案，本片没有新选型或依赖引入。新的正式接受及 C1 改选各自另行验收。
+
+主会话唯一 writer，负责发行对应、实际文件和最终验收；两位未参与设计／
+写入者按原目标／r33／已审提案核精确 candidate Commit。不递归、不改代理／
+模型／权限，沿用已确认可见性限制。同一产物无并发 writer。
+
+### 精确路径与验证
+
+逐文件白名单恰为提案 `Complete future writer paths` 中的全部 21 路径，
+本节不增删。16 个包内文件使用该处列出的确切路径；其余五个已审路径仅
+维护当前计划／索引／状态／提案发行提示／审查结论。提案原正文逐字保留，
+只可新增当前发行提示；不得用提示改原身份／协议／成员／规范增量。
+ignored scratch 限 `plans/contract_foundation/.checks/ct212-20261102/`。
+
+检查 21 实际路径、逐字等同已审预览、英文规范载荷、编码／软链／本地链接、
+`git diff --check`／`git show --check`，核所有其它 tracked 输入保持。实际包与
+独立仅 16 文件、无 Git／旧包导出均按独立预期复算 15 成员／60 ADR Digest，
+运行既有 helper 内容正负自检；两树拒绝缺接受记录的 accepted 消费。具名核
+README／member11 当前 R6 引用，定向旧引用反例与原 owner／actor／maturity
+边界只作内容检查；真实 N/F case 不执行、不改标。原 r33 接受／旧组件证据
+按未变输入复用，不因发行重跑无关服务或全量测试。
+
+必要 finding 关闭后提交；最终组合精确独立双审后推送，核 HEAD／upstream／
+实际远端／PR head 一致及自有命令／传输结束。Git 仅作交付管理，不是内容输入。
+
+### 停止、Rollback、偏差与剩余风险
+
+已发行 r34 身份、协议、成员、规范字节和路径不可由 writer 修补或重绑定。
+任一复制／Digest／身份／路径不符、已审输入漂移或必要 finding 未闭即停止
+受影响写入，保留 diff；需要规范更改须另起新提案／审查／owner 发行，不在
+已发行身份上集中返修。五份非规范状态／导航可作不改变事实的定向修正，
+首次交付后仍最多两轮集中返修，超限保留现场等待决定。
+
+Rollback 通过新的明确提交／切片或独立选择已接受输入，不改共享历史或已
+发行原包，不清理用户工作。当前无新增偏差。候选发行与正式接受、C1 设计
+选入、Contract 编码、真实外部委任／原材料、跨边界服务和初始化运行分别
+独立；本片不关闭 C2/U2/C3–C7、Contract Gate 或 Application 成熟度缺口。
+
+### 当前发行核验
+
+实际 16 文件逐字等同已审预览，包／R6 Digest 等于前述独立预期。实际包及
+独立仅 16 文件无 Git／旧包导出均通过 helper 内容正负自检、缺接受记录
+拒绝、当前引用正例及每树两个旧引用文本反例。r33 完整有效表精确为本地
+inherited；唯一 R5→R6，其余 59 载荷／Digest／相对顺序保持。21 路径／853
+本地链接／编码／Git 及其余 2,481 tracked 文件保持检查通过，原提案正文
+逐字保留。现阶段待发行后独立精确双审，不把此前提案审查移称实际包审查。
+本次未重跑未变 r33／旧组件套件，真实认证／治理／初始化／N/F 未执行。

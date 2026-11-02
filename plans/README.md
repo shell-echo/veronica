@@ -1,16 +1,16 @@
 # 实施切片计划索引
 
 [CT207 r33 Blueprint正式接受](CT207_R33_BLUEPRINT_ACCEPTANCE.md)
-`in_progress / acceptance-draft-reviewed-inputs`：原PR代码/安全审查均结束，可见
-无finding（安全计数字段未提供）；固定67行未发行原稿/独立包外预期，测试
-投影及无Git导出各1正例/43拒绝通过。原稿双审待完成，实际记录未写，
-原16文件/C1/代码不变，PR人工合并。
+`in_progress / accepted-record-post-issuance-review`：原稿/独立预期双审各0/0/0后，
+依本次owner接受委托单独发行同字节67行记录；实际接受包/独立无Git导出各
+1正例/43拒绝通过。r33已正式接受，发行后精确双审待完成；原16文件/代码不变，
+C1仍r31，真实来源/C3开放，PR人工合并。
 
 [CT206-R 发行程序修复](CT206_ISSUANCE_RECOVERY.md)
 `accepted / issuance-recovery-candidate-subset`：r33/R5新精确提案双审0/0/0，
 owner随后明确本人发行全部清单，23路径激活，实际16文件等同已审预览；
 实际包/导出各76通过，候选双审各0/0/0，新r33对应程序P1关闭。accepted仅为
-Repository交付，原r32不追认，r33未正式接受，r31/C1与真实来源阻塞保持，PR人工合并。
+发行阶段Repository交付，原r32不追认；后继接受见CT207，C1与真实来源阻塞保持，PR人工合并。
 
 [CT206 原供给与首次信任 Blueprint 提案](CT206_ORIGINAL_PROVISIONING_BLUEPRINT.md)
 `blocked / strict-issuance-conformity`：明确原producer、独立

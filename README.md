@@ -24,9 +24,10 @@ Business Application 保留用户、组织、产品、订单、支付、Entitlem
 
 Veronica 遵守 Blueprint -> Contract -> Application 的单向权威顺序：Blueprint 决定架构和领域边界，Contract 只编码 accepted Blueprint 授权的语义，Application 只消费锁定且通过适用验收的上游输入。
 
-当前已接受架构入口是 [r31 standalone package](spec/blueprint/revisions/veronica-blueprint-kernel-v1-revision-0031/README.md)，
-覆盖 BP00-BP05，补充 OAD 来源的独立信任治理、合法 reader、自身 Handling/current
-及披露和消费重验边界，并保留 Grant、BP01 创建和 Workspace 既有归属。完整 canonical members、verifier 与
+当前已接受架构入口是 [r33 standalone package](spec/blueprint/revisions/veronica-blueprint-kernel-v1-revision-0033/README.md)，
+覆盖 BP00-BP05，明确原供给producer、既有独立根下的首次目标trust顺序，保留
+OAD合法reader/Handling/current及披露消费重验、Grant、BP01创建和Workspace归属。
+完整 canonical members、verifier 与
 revision-scoped `ACCEPTANCE_RECORD` 从该 package 路径解析；显式选择与包外独立信任
 绑定以 [STATUS.md](STATUS.md) 为准。架构接受不证明真实来源、认证、合法当前读取、
 消费排序或物理 fencing 已实现。**C1 显式改选完整 r31 设计输入**，差异与后继见
@@ -34,10 +35,11 @@ revision-scoped `ACCEPTANCE_RECORD` 从该 package 路径解析；显式选择�
 另有[两级 Grant 的有限 r30 追溯](plans/contract_foundation/GRANT_DELTA_TRACE.md)；其他候选保原
 r27／r28 等输入，Grant 来源模型仍锁 r30。C1 设计选择不升级机器锁，不改标旧通过；
 真实来源治理、认证和合法当前读取仍须独立实现验证。
-本次架构接受的验证范围和独立双审见[接受记录说明](plans/contract_foundation/CT181_REVIEW.md)。
+r33接受的独立包外预期与验证边界见[接受说明](plans/contract_foundation/R33_BLUEPRINT_ACCEPTANCE.md)，
+发行后Repository交付复核见[审查记录](plans/contract_foundation/CT207_REVIEW.md)。
 C1输入核定的验收范围见[设计选择审查](plans/contract_foundation/CT182_REVIEW.md)，后继仍须逐叶证明来源和consumer。
-r33 的[独立正式接受切片](plans/CT207_R33_BLUEPRINT_ACCEPTANCE.md)正在准备未发行原稿与包外预期；
-当前尚未改变架构接受状态或 C1 输入。
+r33 的[独立正式接受切片](plans/CT207_R33_BLUEPRINT_ACCEPTANCE.md)保持原16文件不变，
+接受与 C1 输入改选分别治理；本片没有自动升级 C1 或机器消费锁。
 
 根 README 只保留项目介绍、导航和总体边界，不定义事实字段、状态机、CAS、Gate 输入或兼容承诺。
 架构接受不代表 Contract、Application、Kernel freeze 或生产验收通过。当前进度和开放风险以
@@ -63,7 +65,7 @@ Veronica 优先复用适用且成熟的框架能力，但第三方 RuntimeSessio
 
 - [项目状态](STATUS.md)
 - [实施切片计划](plans/README.md)
-- [当前 selected accepted Blueprint package](spec/blueprint/revisions/veronica-blueprint-kernel-v1-revision-0031/README.md)
+- [当前 selected accepted Blueprint package](spec/blueprint/revisions/veronica-blueprint-kernel-v1-revision-0033/README.md)
 - [项目级术语](docs/TERMINOLOGY.md)
 - [路线图](docs/ROADMAP.md)
 - [文档索引](docs/README.md)

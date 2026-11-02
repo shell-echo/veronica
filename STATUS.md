@@ -1,17 +1,19 @@
 # Veronica 项目状态
 
 [CT207 r33 Blueprint正式接受](plans/CT207_R33_BLUEPRINT_ACCEPTANCE.md)
-`in_progress / acceptance-draft-reviewed-inputs`：原PR自动代码/安全审查均结束，
-可见无finding，安全数量未提供；67行原稿与[独立包外预期](plans/contract_foundation/R33_BLUEPRINT_ACCEPTANCE.md)
-已固定。原稿投影/无Git导出各1正例/43拒绝通过，原稿双审待完成，实际接受
-记录未写，当前架构接受/C1仍r31。原16文件和既有运行字节保持。
+`in_progress / accepted-record-post-issuance-review`：原PR自动代码/安全审查均结束，
+可见无finding，安全数量未提供；原稿/独立预期两审各0/0/0后，依owner本次
+接受委托单独发行同字节67行记录。实际r33接受包及仅17文件无Git导出各
+1正例/43拒绝通过，发行后精确双审待完成。当前架构接受r33，包外预期见
+[独立接受说明](plans/contract_foundation/R33_BLUEPRINT_ACCEPTANCE.md)；原16文件/代码不变，
+C1仍r31，真实根/来源认证和C3保持开放。
 
 [CT206-R 发行程序修复](plans/CT206_ISSUANCE_RECOVERY.md)
 `accepted / issuance-recovery-candidate-subset`：新r33/BP03 R5提案两审各0/0/0，
 两项P2已闭；owner随后明确本人发行精确清单/23路径，实际16文件逐字复制
 已审预览。预览/无Git导出各76+4通过；实际包/独立导出各76及缺接受记录拒绝
 通过，精确候选双审各0/0/0，新r33发行程序P1闭合。原r32保持不可变且不追认；
-本片accepted仅指Repository交付，r33未正式接受，r31/C1和真实根/C3保持。
+本片accepted仅指发行阶段Repository交付；后继正式接受现见CT207，C1和真实根/C3保持。
 
 [CT206 原供给与首次信任 Blueprint 提案](plans/CT206_ORIGINAL_PROVISIONING_BLUEPRINT.md)
 `blocked / strict-issuance-conformity`：完整r32候选明确既有

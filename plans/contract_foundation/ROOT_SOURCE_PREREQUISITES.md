@@ -1,13 +1,13 @@
 # 原可信根供给与跨进程来源认证前置
 
-[r33正式接受切片](../CT207_R33_BLUEPRINT_ACCEPTANCE.md)已固定未发行原稿与独立包外
-预期；记录尚未发行，不提升真实来源供给。即使完成架构接受，下面原root/
-reader/current/治理与C3阻塞仍须独立输入和实现证明，C1也不会自动改选。
+[r33正式接受切片](../CT207_R33_BLUEPRINT_ACCEPTANCE.md)在原稿双审后单独发行接受
+记录，实际包/无Git导出已验证；[包外预期](R33_BLUEPRINT_ACCEPTANCE.md)与正式架构接受不提升真实来源
+供给。下面原root/reader/current/治理和C3阻塞仍须独立输入和实现证明，C1不自动改选。
 
 [发行程序修复新提案](CT206_ISSUANCE_RECOVERY_PROPOSAL.md)拟以r33/BP03 R5重新
-遵守先审查后owner发行的次序；两审0/0/0后已获owner本人另行发行，候选仍
-未接受，不能被Contract选入或作为真实来源供给。原r32的程序P1不追认、不改写，
-下面实现阻塞保持。
+遵守先审查后owner发行的次序；两审0/0/0后已获owner本人另行发行，后继
+正式接受由CT207独立完成。C1改选、实际Contract消费及真实来源供给仍须独立
+核定，原r32程序P1不追认、不改写，下面实现阻塞保持。
 
 [CT206提案](ORIGINAL_PROVISIONING_BLUEPRINT_PROPOSAL.md)细化既有独立身份/治理根
 前提下的原producer与bounded first-target trust顺序；对应r32候选按本片owner知情

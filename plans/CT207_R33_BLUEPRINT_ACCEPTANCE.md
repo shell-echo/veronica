@@ -2,7 +2,7 @@
 
 ## 状态、授权与输入
 
-`in_progress / acceptance-draft-reviewed-inputs`。owner明确要求核对PR自动审查和
+`in_progress / accepted-record-post-issuance-review`。owner明确要求核对PR自动审查和
 r33正式接受条件，建立独立切片并完成接受、验证、双审、提交推送，PR人工合并。
 此指令授权本片独立生命周期接受动作；不以先前候选发行、Repository审查或
 Git合并代替接受。原精确候选head的自动代码与安全审查均已结束：代码明确
@@ -97,3 +97,17 @@ Rollback须另行授权显式选择旧不可变接受包，使用新提交，不
 重写共享历史。原r32程序问题保留；本片只接受r33架构，不提供真实根/身份/
 治理/current/披露与消费排序或物理fence证明。C1改选、C2逐叶映射和C3真实
 接入继续是后继计划；当前无新增程序例外。
+
+## 原稿审查、单独发行与实际验证
+
+调整后的精确原稿/固定包外预期两路独立审查均为P1/P2/P3和
+blocker/major/minor各0/0/0。capacity失败调用不计入通过结论。主会话随后依
+owner本次明确正式接受委托，单独发行与已审原稿逐字相同的67行record；
+没有重新绑定identity、改规范/ADR/helper或采用原r32的程序例外。
+
+实际r33十七文件接受包和仅该包的独立无Git导出各1个accepted正例及43个
+拒绝通过，完整包/60ADR/record摘要独立重算相符。包Digest未变，candidate
+模式见记录拒绝，错/缺外部trust和结构/旧版本混用反例有效。原16文件、
+77保护输入、12受测字节及C1/Contract/tools保持；发行后精确候选双审待完成。
+正式架构接受已经由实际record与独立预期建立，Repository交付尚在复核阶段，
+不提升C1、真实来源或平台成熟度。

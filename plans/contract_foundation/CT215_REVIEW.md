@@ -9,11 +9,11 @@
 三种正例及真实单故障覆盖。主会话自查和内容测试不能替代独立语义复核。
 四实质必要 finding 关闭后保持字节，导航／状态最终组合另审。
 
-原 29 CSV、C1 输入、Blueprint/接受记录、机器代码／锁保持。203 叶均
-not_proven_here，215 case 均 not_executed；源／引用／反例检查是内容一致性，
+原 29 CSV、C1 输入、Blueprint/接受记录、机器代码／锁保持。当前 214 叶均
+not_proven_here，226 case 均 not_executed；源／引用／反例检查是内容一致性，
 不执行领域 case 或真实 commissioning，不证明 C2/U2/C3–C7／Gate／Application。
 
-## 当前实质验证
+## 首审前验证范围
 
 当前树／独立仅 r34 新包及必要表的无 Git／旧包导出，均通过源窗口／双向
 引用、各 writer 20 mandate 维度与重点边界检查，各 72 CSV 内存反例拒绝，
@@ -21,3 +21,18 @@ not_proven_here，215 case 均 not_executed；源／引用／反例检查是内�
 仍全部未证／未执行。11 路径、1,065 本地链接、UTF-8/LF／无软链／Git 检查
 及 2,504 原 tracked 文件保护通过，含 29 CSV、C1／Blueprint／机器。未重跑
 未受影响 suite／native；自动内容检查不替独立原文语义审查。当前等待双审。
+
+## 首轮问题与第一轮集中修正
+
+首审权威路 P1/P2/P3、blocker/major/minor 各 0/0/0；语义路各 0/2/0。原文
+member04 要两 writer 在自身 write 和 handoff 边界重验，原表只有 handoff_read
+而无实际 handoff current 叶；final-read 后撤销的窗口未被早读关闭。member01
+还要求每个 owner 提交自身 immutable result，BP03 原叶仅 policy/current，
+不能用 current 比较代不可变历史。主会话复现两项并集中修正，不以另一路零
+finding 覆盖实质反证。
+
+保原叶 identity，补 BP03 immutable result 一叶和两 owner 各五原输入的实际
+handoff 重验十叶；正常 N03/N06 与逐叶单故障直接回链。claim 的 lawful reads
+说明明确原披露 owner 授许可，custody 不代授。源仍 88，当前 214 叶／226 要求；
+检查增加三项保持引用／成对 phase 一致的回退反例，专门阻止同类缺口再漏。
+修后当前内容／75 反例及实际 C1 消费通过，无 Git 导出与精确双审继续核验。

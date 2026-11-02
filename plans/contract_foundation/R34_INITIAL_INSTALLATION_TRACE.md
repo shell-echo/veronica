@@ -11,8 +11,8 @@
 | 表 | 当前范围 |
 |---|---|
 | [sources](traceability/r34_installation_sources.csv) | 88 个原源审阅单位：24 直接追溯、44 保留开放依赖、20 结构 metadata |
-| [obligations](traceability/r34_installation_obligations.csv) | 203 条叶／接口要求，分列原事实 owner、原输入 owner、enforcer、phase、consumer、独立 predicate 和失败 oracle；全为 not_proven_here |
-| [cases](traceability/r34_installation_cases.csv) | 215 条未来要求：203 个逐叶 single-fault 与 12 个具名正常边界；全为 not_executed |
+| [obligations](traceability/r34_installation_obligations.csv) | 214 条叶／接口要求，分列原事实 owner、原输入 owner、enforcer、phase、consumer、独立 predicate 和失败 oracle；全为 not_proven_here |
+| [cases](traceability/r34_installation_cases.csv) | 226 条未来要求：214 个逐叶 single-fault 与 12 个具名正常边界；全为 not_executed |
 
 IN34 编号、subject、phase、binding_role、CSV 列与竖线多引用沿用本地审计方式，
 不是新 Contract 字段或闭枚举。source 单位是段落／行段／表行／结构导航；
@@ -50,6 +50,13 @@ handoff_read、handoff 与 ordinary actual_consumption 分开；未来 target po
 不能成为自身初始输入。初始化写关闭不撤销仍受精确当前 mandate 准许的窄
 final-read；真正交接后 commissioning-only read 失效，普通操作恢复全部原规则。
 
+两 writer 在实际 handoff 各自再核外部 delegation、原 verification material、
+claim/state continuity、Lineage identity/source/material 与 BP03 policy/authorization
+的 applicable current。final-read 之后发生撤销，即使两结果／closure／terminal
+claim 字节未变，也停止本次 handoff；早先 read 或关闭检查不能替这十条叶。
+BP03 同样本地提交自己的 immutable result，current 槽匹配不允许改写已提交
+结果；这一约束与 Lineage 对称，分别有正常与单故障要求。
+
 两 owner 的实际状态／closed-history／rotation predecessor／recovery state 分列，
 不只核 Lineage 一方。外部 custody 在两库 rollback 之外维护 claim/allocation
 continuity；restore／clone／empty replacement 不获得 fresh-install 标签或离线
@@ -71,7 +78,7 @@ N 编号共享正常上下文，不把每叶相同前提重复复制成新执行
 | exact owner/installation/allocation/actor | N01/N11 | 两 writer 每维 mandate C、两 owner uninitialized 与 actor C |
 | lawful input disclosure | N01/N05/N11 | disclosure 精确对象／recipient／representation／原 privacy/lifecycle/Handling/approval C |
 | claim uniqueness | N01/N02/N03 | claim exclusive/durable/one-use／payload／命名子步 C；合法第二步不被首步耗尽 |
-| commit-time revalidation | N02/N03/N04 | current 按各 owner 写入与关闭独立重验每个 applicable 原输入的 C |
+| commit-time/handoff revalidation | N02/N03/N04/N06 | current 按各 owner 写入、关闭与实际交接独立重验每个 applicable 原输入的 C；final-read 后撤销单列 |
 | staging versus eligibility | N02/N03/N06/N07 | Lineage staged／partial 不 ordinary eligible；handoff 每个缺项各自 C |
 | local closure/final-read | N04/N05/N06 | 两 owner 各自 durable closure、凭据不可用、窄合法 final-read 可达／交接后只读权失效 C |
 | expected-audit convergence | N10/N06 | audit 原认证／精确 metadata／合法 append／不可用／receipt 不结算各 C |

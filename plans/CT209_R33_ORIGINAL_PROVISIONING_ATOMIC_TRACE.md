@@ -2,7 +2,7 @@
 
 ## 状态与前置
 
-`in_progress / r33-provisioning-atomic-trace`。owner授权核剩余缺口/实际可达范围、
+`accepted / r33-provisioning-atomic-subset`。owner授权核剩余缺口/实际可达范围、
 独立计划、有限source→owner→predicate→consumer→case追溯、验证、独立双审和
 提交推送，PR由人工合并。主会话已核当前分支/HEAD及三棵树，工作区干净；
 execution baseline只临时锁在任务上下文，不作为领域输入。继续现有topic和PR。
@@ -92,7 +92,7 @@ premise/oracle和顺序对原文逐字核，member11八个覆盖面均有正常�
 最多两轮集中返修；超限保留可审查现场并等待决定，不换身份重置。Rollback
 以新明确提交/独立索引切片处理，不重写共享历史或清理用户工作。
 
-当前无新增偏差。后继据可定位leaf先核单个原producer的真实来源、已有身份/
+原owner/source/case关联偏差及计数误触已按下述两轮关闭，无未关闭实施偏差。后继据可定位leaf先核单个原producer的真实来源、已有身份/
 治理授权、独立current及合法读取供给；前置可核才选有限C3载体/消费实现。
 缺原输入仍blocked，零根genesis不在本profile内；旧r30/r31全域退出与U2仍开放。
 
@@ -105,29 +105,20 @@ premise/oracle和顺序对原文逐字核，member11八个覆盖面均有正常�
 Lineage/Audit owner分离、commit时序和A/B无递归边界有定向拒绝覆盖。
 这些只证追溯与输入一致性，不执行218领域要求。13路径/1,090本地链接/编码/
 Git检查通过，113保护、1,159 tracked Blueprint/Contract/tools、12受测、旧26CSV
-和C1四实质保持。独立双审待完成，实质候选尚未接受；原28+2/1+43及业务/
-native仅按未变字节复用。
+和C1四实质保持。两路精确独立复审P1/P2/P3及blocker/major/minor均0/0/0，
+有限原供给追溯交付accepted；四实质已冻结，最终组合精确复核与实际Git同步
+分别核对。原28+2/1+43及业务/native仅按未变字节复用。
 
-## 第一轮集中返修
+## 偏差关闭与交付边界
 
-首轮两路独立审查各2项P2：部分原输入owner误归身份/治理根，member11八类
-验收leaf/source未在CSV连到说明页已列的具名正常及实际原谓词故障。进入一轮
-集中修正：逐谓词核O054、原治理评价/own OAD、重试/当前槽及同类参数来源，
-保Lineage、每个原source、BP03自身状态和原定义/验收责任分别；八类补三表
-实际双向case链，元检查只作附加要求。增加原owner替换和类别缺/错连反例，
-原治理评价的scope/applicability按Lineage、source object/representation、BP03
-policy分别拆叶，避免同一谓词行隐藏跨owner证明；仍在已列原文范围内。
-重新核当前及无Git组合，不动上游、旧表/C1或机器。原42结构检查通过不关闭
-这两项语义finding；修后另交精确提交独立复审。
+原输入owner混归prior-root、八类验收只连元检查、三新增叶精确原源错连已经
+两轮定向修正关闭。实际原owner逐谓词分开，scope/applicability拆三补充叶；
+八类在CSV回链具名正常和原故障；object/representation/policy分别对应原producer/
+输入及各自F6场景，不借循环own-OAD场景。原42/55结构检查不能代语义证明，
+当前61反例增加类别专属和保持图一致的错原源守卫，独立语义审查另行完成。
 
-## 第二轮集中返修
-
-第一轮复审一审0/0/0，另一审有1项P2：O188–O190复制了循环own-OAD场景，
-O190还误连原source producer/input而漏BP03 producer/原操作授权。仅定向修
-这三叶的精确source及对应原F6/双向case关系：object scope接跨scope场景，
-representation接缺失/扩大场景，policy接BP03原producer/当前许可和缺许可场景。
-增加保持三表图一致的错源反例，再核两树；原119/190/218及范围保持，四实质
-复审前不冻结。原55检查不足以关闭本项，修后再审精确提交。
-主会话另发现反例数量批量更新误触STATUS/计划索引中CT75/CT77旧测试数字，
-本轮按起始内容恢复；增加七份既有导航移除CT209新增段后与execution baseline
-逐字相同的检查，避免改标任何旧记录。此比对仅为临时Repository修改范围验证。
+反例数量批量更新曾误触STATUS/计划索引中CT75/CT77旧测试数字，已按起始
+内容恢复；七份既有导航移除CT209新增段后与execution baseline逐字相同，
+作为临时Repository范围验证，不参与领域来源。保护/旧表/C1/机器保持，未
+新增真实根、来源认证、服务或领域执行证据。最终仅收尾九份非规范状态/导航，
+精确最终组合复核及实际推送另核，不把先前双审提前移用于新写入。

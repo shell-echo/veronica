@@ -8,7 +8,7 @@
 
 [CT209](../CT209_R33_ORIGINAL_PROVISIONING_ATOMIC_TRACE.md)的[原供给三表](R33_ORIGINAL_PROVISIONING_TRACE.md)
 限定r33新增producer、四前置、五步和直接消费接口：119源单位/190叶/218未执行
-要求，当前及无Git各61个追溯反例和actual r33接受消费通过，独立双审待完成。
+要求，当前及无Git各61个追溯反例和actual r33接受消费通过，精确双审各0/0/0，有限追溯交付accepted；最终组合/实际同步另核。
 原26CSV与旧机器/通过范围保持，另3份r33表不合并重标旧源。后继先核单个原
 producer的真实来源/既有治理/current/合法读取；C2全域/U2/C3–C7仍开放。
 

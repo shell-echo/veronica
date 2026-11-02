@@ -1,11 +1,12 @@
 # Veronica 项目状态
 
 [CT209 r33原供给有限原子追溯](plans/CT209_R33_ORIGINAL_PROVISIONING_ATOMIC_TRACE.md)
-`in_progress / r33-provisioning-atomic-trace`：已核r33原producer/四前置/五步及
+`accepted / r33-provisioning-atomic-subset`：已核r33原producer/四前置/五步及
 当前r31本地模型、r30 reported消费边界；仅追新增原供给及直接依赖，原身份/
 治理/current/合法供给尚未接入。计划已独立索引，旧26CSV、C1与机器锁保持，
 三表/说明已形成119源单位、190叶/接口、218未执行要求，当前及无Git内容检查/
-各61反例与实际r33接受消费通过；独立双审待完成，PR人工合并。
+各61反例与实际r33接受消费通过；两轮修正关闭finding，精确双审各0/0/0，四实质冻结；
+最终状态复核与实际同步另核，PR人工合并。
 
 [CT208 完整r33的C1输入核定](plans/CT208_R33_CONTRACT_INPUT_SELECTION.md)
 `accepted / r33-c1-input-selected`：原精确head自动代码/安全审查均结束，代码无

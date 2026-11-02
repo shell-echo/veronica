@@ -2,7 +2,7 @@
 
 [CT209新增原供给追溯](R33_ORIGINAL_PROVISIONING_TRACE.md)分开原source/material、
 Lineage、BP03、Handling与own-cut在准备/commit/实际A/B的条件责任；218要求仍
-未执行，独立双审待完成。当前来源实现/原根/认证/current阻塞不因内容检查
+未执行，精确双审各0/0/0，有限追溯交付accepted；最终组合/实际同步另核。当前来源实现/原根/认证/current阻塞不因内容检查
 关闭；原CT183/Grant追溯和本页下面旧候选均保各自原范围。
 
 本说明是 [CT178 审计计划](../CT178_OAD_SOURCE_AUTHORITY_GAPS.md)的 Repository 决策输入。

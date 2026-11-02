@@ -1,5 +1,10 @@
 # 最终 read OAD 真实来源读取的当前权威缺口
 
+[CT209新增原供给追溯](R33_ORIGINAL_PROVISIONING_TRACE.md)分开原source/material、
+Lineage、BP03、Handling与own-cut在准备/commit/实际A/B的条件责任；215要求仍
+未执行，独立双审待完成。当前来源实现/原根/认证/current阻塞不因内容检查
+关闭；原CT183/Grant追溯和本页下面旧候选均保各自原范围。
+
 本说明是 [CT178 审计计划](../CT178_OAD_SOURCE_AUTHORITY_GAPS.md)的 Repository 决策输入。
 它记录现有规范、未决问题与恢复要求，不是 Blueprint、Contract、授权策略、Gate 或
 新事实 owner。原审计按r30，当前Contract设计输入已由CT208核定

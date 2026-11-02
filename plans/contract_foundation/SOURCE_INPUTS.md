@@ -1,5 +1,11 @@
 # C3 来源接口与未证义务
 
+[CT209有限原供给追溯](R33_ORIGINAL_PROVISIONING_TRACE.md)已逐叶分派r33新增
+producer/原输入/current/commit及实际披露接口，187叶均not_proven_here，215未来
+要求均not_executed；内容/输入一致性检查通过，独立双审待完成。它为下个单
+producer输入核查提供定位，不产生真实原根/认证/治理/current或合法跨界读取。
+原26CSV不改，另3份r33表独立保来源；下面旧候选和机器锁保持原范围。
+
 ## 当前r33设计选择与实际供给边界
 
 [CT208](../CT208_R33_CONTRACT_INPUT_SELECTION.md)已核定[完整r33 C1输入](BLUEPRINT_INPUT_SCOPE.md)，

@@ -6,6 +6,12 @@
 
 ## 当前结论与规划边界
 
+[CT209](../CT209_R33_ORIGINAL_PROVISIONING_ATOMIC_TRACE.md)的[原供给三表](R33_ORIGINAL_PROVISIONING_TRACE.md)
+限定r33新增producer、四前置、五步和直接消费接口：119源单位/187叶/215未执行
+要求，当前及无Git各42个追溯反例和actual r33接受消费通过，独立双审待完成。
+原26CSV与旧机器/通过范围保持，另3份r33表不合并重标旧源。后继先核单个原
+producer的真实来源/既有治理/current/合法读取；C2全域/U2/C3–C7仍开放。
+
 [CT188](../CT188_AUTH_PROBE_TOOLCHAIN.md)已恢复原 exact 工具制品，实际字节/归档/
 许可与展开权限核验及执行前双审通过；两[有限版本诊断](AUTH_PROBE_TOOLCHAIN_ADMISSION.md)
 均退出 0、内容/模式不变、组为空，实际结果独立双审各 0/0/0。未启动 provider 或补原身份/治理/current，真实接入仍 blocked；

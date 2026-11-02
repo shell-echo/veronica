@@ -1,5 +1,16 @@
 # C2 原r29基线、r30 Grant与r31 OAD有限增量
 
+## r33新增原供给的当前有限追溯
+
+[CT209](../CT209_R33_ORIGINAL_PROVISIONING_ATOMIC_TRACE.md)及[独立三表/说明](R33_ORIGINAL_PROVISIONING_TRACE.md)
+形成119源单位、187叶/接口、215未执行要求，限定原producer/四前置/五步、
+重试撤销与后继A/B直接条件接口。当前及无Git输入树各42个追溯反例拒绝及
+实际r33 accepted消费通过，独立双审待完成。这是来源/义务分派，不是领域执行。
+原26CSV各保r29/r30/r31，另加3份r33表，共29；下列旧九域统计不改标。
+C2全域/U2/真实C3及后继Gate仍未退出。
+
+## 旧来源统计与设计输入
+
 [CT208](../CT208_R33_CONTRACT_INPUT_SELECTION.md)已把C1设计输入显式核定为完整r33。
 **下列九域统计/原20CSV仍r29、Grant三表r30、OAD三表r31，共26表；均未重标为r33。**
 当前原供给/首次目标trust增量与待分解consumer见[R33差异](R33_INPUT_DELTA.md)；

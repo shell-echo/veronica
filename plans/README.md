@@ -1,5 +1,11 @@
 # 实施切片计划索引
 
+[CT209 r33原供给有限原子追溯](CT209_R33_ORIGINAL_PROVISIONING_ATOMIC_TRACE.md)
+`in_progress / r33-provisioning-atomic-trace`：限定新增原供给/首次目标trust及直接
+支持接口，逐叶分开source、原owner、predicate、consumer与未来case；旧26CSV/
+C1/机器锁保持，真实原输入及C2/U2/C3退出未证。119源/187叶/215未执行要求已形成，
+当前及无Git各42追溯反例和r33实际接受消费通过；独立双审待完成，PR人工合并。
+
 [CT208 完整r33的C1输入核定](CT208_R33_CONTRACT_INPUT_SELECTION.md)
 `accepted / r33-c1-input-selected`：原当前head自动审查均结束，可见无finding、
 安全计数未提供；完整输入/独立预期及增量核对、28+2拒绝和当前/无Git消费通过，

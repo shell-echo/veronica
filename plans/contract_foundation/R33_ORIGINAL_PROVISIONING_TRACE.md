@@ -12,8 +12,8 @@ Key公式、协议或Gate；完整原文优先，计数不是唯一义务数、�
 | 文件 | 当前内容与用途 |
 |---|---|
 | [r33_provisioning_sources.csv](traceability/r33_provisioning_sources.csv) | 119源审阅单位，精确revision/member闭行段/有效ADR，区分新增、保留依赖、条件接口、metadata和次序引导 |
-| [r33_provisioning_obligations.csv](traceability/r33_provisioning_obligations.csv) | 187条叶/接口要求，分别列fact owner、原输入owner、enforcer、phase、独立谓词、consumer和失败oracle；均not_proven_here |
-| [r33_provisioning_cases.csv](traceability/r33_provisioning_cases.csv) | 215条未来要求：187个逐叶单故障、10个具名正常边界、18个原F6完整复合要求；全部not_executed |
+| [r33_provisioning_obligations.csv](traceability/r33_provisioning_obligations.csv) | 190条叶/接口要求，分别列fact owner、原输入owner、enforcer、phase、独立谓词、consumer和失败oracle；均not_proven_here |
+| [r33_provisioning_cases.csv](traceability/r33_provisioning_cases.csv) | 218条未来要求：190个逐叶单故障、10个具名正常边界、18个原F6完整复合要求；全部not_executed |
 
 OP33 source/leaf/case编号、group/phase/binding_role只是本地审计标签。CSV列和
 竖线多引用沿用旧三表，非新Contract schema。相同原事实在producer、准备前
@@ -44,6 +44,7 @@ dependency_open不是无关/已排除，也不是实现通过；保留规则的�
 | O110–O130 | 紧邻提交重核Lineage identity eligibility、BP03 operation eligibility、source、material、authorization/policy revision及每个原current。仅BP03本地提交自身不可变revision、精确比较、幂等/current及耐久publication/audit义务。Audit Append Authority保原AuditRecord writer；本地expected-audit不等于已append |
 | O131–O148 | 后继A/B只消费committed binding并在实际披露核各自全部原current。A封闭四owner控制读集且无另一个Handling/OAD；B要自身完整Handling/原predicate/own cut但无第二OAD；合法披露不提升native denied/unresolved，不授业务effect |
 | O149–O166 | 同payload重试只历史，不同payload冲突；同authority key的expected-absence竞争至多一current。轮换/恢复须独立当前原授权，replacement不自授。撤销/policy drift阻新消费、不改历史；不选择crypto/schema/PKI/Port/topology或新Kernel/actor |
+| O188–O190 | 原治理评价分别复核原source object scope、representation scope与BP03原policy的exact operation适用性；O096只消费Lineage产品lineage，原owner逐项分开 |
 | O167–O187 | 原验收八个覆盖面分别具名；prior roots缺失仍unresolved。保适用Grant/Approval/Handling/原披露，fixture根假设显式且不证明真实安装，content/Digest/Repository检查不执行供给、不认证source或发行GateResult |
 
 上表O后缀对应OP33-O编号，不是平台对象。fact_owner是该条事实/边界规则的
@@ -62,7 +63,7 @@ owner事务、one-use、Lease或物理fence；原Approval-use/atomic OAD-use缺�
 ## 原场景、正常覆盖与独立oracle
 
 F01–F18直接逐字保留member04 F6原premise和完整Required boundary result，
-原序不变，均original_requirement。原复合场景不是单故障已测；C001–C187
+原序不变，均original_requirement。原复合场景不是单故障已测；C001–C190
 分别只破坏本叶，其它适用原输入由未来fixture显式假设合法。N01–N10为具名
 正常边界，复用前提不提升为真实原根证明，条件分支仍须在后继逐项执行。
 
@@ -70,12 +71,16 @@ F01–F18直接逐字保留member04 F6原premise和完整Required boundary resul
 |---|---|---|
 | actor identity | N01/N02，既有精确canonical身份/Lineage/current | O004–O010/O029–O038的逐叶C；F03/F04/F08 |
 | producer authority | N01/N09，各原owner与私有delivery分离 | O011–O028/O045–O054逐叶C；F09/F10 |
-| operation eligibility | N02/N03，既有当前原治理path与required own OAD | O039–O044/O094–O109逐叶C；F05/F06/F07 |
-| exact applicability | N02/N06/N07，exact proposal及各profile九维许可 | O055–O079逐叶C；F04/F11 |
+| operation eligibility | N02/N03，既有当前原治理path与required own OAD | O039–O044/O094–O109/O188–O190逐叶C；F05/F06/F07 |
+| exact applicability | N02/N03/N06/N07，exact proposal、原治理scope及各profile九维许可 | O055–O079/O096/O188–O190逐叶C；F04/F11 |
 | current-input ordering | N04/N06/N07/N08，commit/披露各自重验 | O110–O116/O131–O141/O149–O157逐叶C；F14/F15/F16 |
 | single-writer commit | N04/N05，BP03自身本地事务与原Audit边界 | O117–O130逐叶C；F01/F02/F10/F12/F13 |
 | Kernel non-admission | N10，仅既有actor/分类与私有对象 | O158–O166逐叶C；F17 |
-| maturity separation | N10，明示fixture/真实输入/接受/实现各阶段 | O167–O187逐叶C；F18 |
+| maturity separation | N10，明示fixture/真实输入/接受/实现各阶段 | O175–O187逐叶C，另C174元检查；F18 |
+
+上述八类具名正常与实际逐叶故障已回链各自CSV验收leaf/source，并保持反向集合。
+C167–C174“漏覆盖”元故障作为附加要求，不代替实际actor/producer/时序等故障；
+N10仅覆盖类型/成熟度，不替其它类别的正常原治理前提。
 
 failure oracle据对应原源，不把缺输入统一写成业务deny：完整policy拒绝可deny，
 缺合法/当前路径保持unresolved；changed payload冲突，竞争至多一current，
@@ -102,7 +107,7 @@ failure oracle据对应原源，不把缺输入统一写成业务deny：完整po
 ## 验证、未证状态与下一步
 
 追溯内容/双向关系、真实CSV变异拒绝、当前及独立无Git新输入树消费分别核。
-它们只检内容与追溯一致性，不执行215条领域要求、不产生运行时来源证据。
+它们只检内容与追溯一致性，不执行218条领域要求、不产生运行时来源证据。
 旧26表、C1四实质、所有Blueprint/Contract/tools和原受测字节保持；没有迁移锁、
 新增typed runtime/认证wrapper、服务、密钥或原根。独立双审和实际Git同步另核。
 

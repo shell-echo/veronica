@@ -31,7 +31,7 @@ Handling／current、Grant、BP01 创建及 Workspace 归属要求。完整 15 �
 当前状态见 [STATUS.md](STATUS.md)。架构接受不提供真实外部 commissioning
 委任或证明身份、来源认证、合法当前读取、初始化、消费排序或物理 fencing。
 
-**C1 设计输入由 CT214 改选完整 r34（当前核验中）**，完整来源与包外独立预期
+**C1 设计输入由 CT214 核定完整 r34**，完整来源与包外独立预期
 见[输入选择](plans/contract_foundation/BLUEPRINT_INPUT_SCOPE.md)，新增有限安装及
 保留义务见[R34差异](plans/contract_foundation/R34_INPUT_DELTA.md)。原 r33 只作
 旧 C1／义务比较，不是新包 fallback。现有 29 CSV 保其 r29/r30/r31/r33 锚点，

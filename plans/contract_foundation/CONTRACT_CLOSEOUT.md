@@ -7,7 +7,7 @@
 ## 当前结论与规划边界
 
 [CT214 完整 r34 输入改选](../CT214_R34_CONTRACT_INPUT_SELECTION.md)已写入当前 C1
-设计选择，现处验证／独立审查阶段。新增有限安装的原职责／阶段及未执行要求
+设计选择，精确实质独立双审已通过。新增有限安装的原职责／阶段及未执行要求
 见 [r34 差异](R34_INPUT_DELTA.md)；原 29 CSV、机器输入和旧结果保各自范围。
 C1 改选不供真实 commissioning／custody/current／身份／治理，不执行初始化，
 也不把 r33 有限原供给追溯或旧模型升级成 r34 语义闭包。
@@ -64,7 +64,7 @@ ContractArtifactGate。Application 输入锁、组件基线与真实集成尚未
 本板交付的是收口工作计划，不是 Contract 接受、GateResult 或 Application 准入。
 
 根 STATUS 当前接受完整 r34，C1 由 [CT214](../CT214_R34_CONTRACT_INPUT_SELECTION.md)
-改选完整 15 成员／60 有效 ADR，当前核验中；[新差异／依赖](R34_INPUT_DELTA.md)
+改选完整 15 成员／60 有效 ADR，精确实质双审已通过；[新差异／依赖](R34_INPUT_DELTA.md)
 按原 owner 分派有限安装与保留义务。29 CSV 保 r29 二十／r30 Grant 三／r31 OAD
 三／r33 原供给三，各旧机器／来源模型保原锁。真实独立 commissioning 委任／
 continuity、Lineage／治理／认证／current／合法原读尚未提供，设计选择不执行
@@ -92,7 +92,7 @@ case或真实服务。C2/U2/C3–C7保持开放，后继仅在来源/验证能�
 
 ## 当前 C1 的 r34 改选与后继义务
 
-CT214 当前三页 C1／R34 差异核验中，唯一 R5→R6／59 保持，原 A/B／Grant／
+CT214 三页 C1／R34 差异精确双审已通过，唯一 R5→R6／59 保持，原 A/B／Grant／
 Handling／own-cut 和披露前置保留。有限安装按外部原委任、原 owner 独立提交、
 claim continuity、closure/final-read 和 Audit 收敛，不赋业务权，不提供实际
 CASP mapping／根／服务。原 r33 有限追溯保原 source，新增安装须另逐叶映射。
@@ -276,7 +276,7 @@ C1 按完整 r34 中未改的 member09确认规范public-target零成员；机�
 
 | 资产 | 可复用的已知结果 | 当前未证明 |
 |---|---|---|
-| 当前架构接受 r34／C1 改选核验中／机器仍原锁 | r34 已正式接受，CT214 改选完整 15/60 和有限安装差异；29 CSV 与原来源模型保各自输入 | 不推机器满足新义务、真实来源或初始化／平台成熟度 |
+| 当前架构接受 r34／C1 设计已核定／机器仍原锁 | r34 已正式接受，CT214 改选完整 15/60 和有限安装差异；29 CSV 与原来源模型保各自输入 | 不推机器满足新义务、真实来源或初始化／平台成熟度 |
 | 110候选目录 | 有可执行规则、参考状态机、Fixture、验证器和有限场景组合；逐项入口见盘点 | 110项正式 Contract 成员、当前全域覆盖或功能完成率 |
 | CT56 装配 | 固定CT01–55、55候选／457原文件，另3 metadata；结构、字节和 Schema closure 有有限验证 | 后续55目录自动纳入、semantic conformance、compatibility 或 Contract 发行 |
 | CT57 基础追溯 | 653选定源记录、304 fixtures 的有限基础桥接；381记录无基础 predicate、27案例无选定领域证据 | 原子义务总数或 F00–F11 穷尽覆盖；26个仅编码／资源案例也不能算领域证明 |
@@ -330,7 +330,7 @@ CT76 的[终态谓词](../../spec/contract/candidates/execution_terminal_trace_v
 
 | 包／当前状态 | 依赖与责任 | 具体交付物与完成条件 | 不满足时 |
 |---|---|---|---|
-| C1 声明表面与精确输入／in_progress，r34 改选核验 | 主会话／Contract维护者；架构意义仍归Blueprint | [声明](CONTRACT_DECLARATION.md)保 A01–A08／B00–B20 及独立持久映射；[110项处置](CANDIDATE_DISPOSITION.md)保55/46/7/2；[完整源](BLUEPRINT_INPUT_SCOPE.md)选择 r34 的15/60，有限安装及保留义务的[差异](R34_INPUT_DELTA.md)单列 | 不发行旧字节或称 r34 等价；C2/C3/C4/C5/C6/C7 分别验收，发现 scope 漂移重开本片 |
+| C1 声明表面与精确输入／accepted，r34 设计核定 | 主会话／Contract维护者；架构意义仍归Blueprint | [声明](CONTRACT_DECLARATION.md)保 A01–A08／B00–B20 及独立持久映射；[110项处置](CANDIDATE_DISPOSITION.md)保55/46/7/2；[完整源](BLUEPRINT_INPUT_SCOPE.md)选择 r34 的15/60，有限安装及保留义务的[差异](R34_INPUT_DELTA.md)单列 | 不发行旧字节或称 r34 等价；C2/C3/C4/C5/C6/C7 分别验收，发现 scope 漂移重开本片 |
 | C2 全域原子义务与双向证据／in_progress | C1；主会话整合、各domain逐源人工分解 | [各域基线与全域处置](ATOMIC_TRACE.md)：原r29的2,813源有据处置、源pending=0仅适用于旧锚点；r30 Grant有限增量另表定位，其他r30源重定位/退出仍待；BP05的240源／860行已接受仅限原片，含153未执行case要求。CT183有限r31 OAD追溯保留原锚点；r33 原供给有限三表保原 scope，另与旧26表合计29；新增 r34 安装义务须逐叶追溯，不以旧表或59未改载荷替当前全域闭包 | U2仍待Memory6／Provider3／approval-use原子owner/key按原owner恢复；Grant原追溯见CT161，r30/r31源定位/owner退出及C3 typed source/current/phase仍待；C2不据旧计数自动接受 |
 | C3 必要规范边与受保护输入／in_progress，仅有限候选编码/绑定 | C1及C2明确的缺口行；各领域唯一owner | 为全部选中强制缺项补机器类型、完整绑定/当前性、负面知识、失败/重放语义与consumer；逐行登记哪些proof由App提供，所有缺规范行关闭 | 不能把新增Boolean当真实source，不能为了闭合输入复制owner或形成循环 |
 | C4 当前实现选择、编码和版本归并／planned | C1/C2；与C3按明确接口协调 | 每个声明语义有唯一当前实现/consumer选择；旧候选仅按有据处置保留作参考；完成原r26/r27/r28/r29/r30到所选r34输入的语义/编码/依赖关系证明或显式迁移，禁止别名重标旧通过 | 上游不可变包不改写；未上线私有格式无需保留运行兼容分支，但外部已声明边界仍依accepted要求 |
@@ -349,7 +349,7 @@ C3/C4只有接口和唯一writer清楚的部分可并行；不会因并行而获
 
 | 未决输入 | 阻塞位置 | 恢复条件 |
 |---|---|---|
-| U1 声明设计／素材取舍已选，最终机器成员／迁移与发行字节尚未形成 | C1的r34设计已核定；实现归C4／内容归C5 | 原 C1 基线已审，当前 r34 改选核验中；C4须证明当前实现对r34全部适用义务与版本/依赖关系，C5锁完整成员／schema／fixture／consumer／编码与支持闭包，不能把设计选择当已发行 |
+| U1 声明设计／素材取舍已选，最终机器成员／迁移与发行字节尚未形成 | C1的r34设计已核定；实现归C4／内容归C5 | 原 C1 基线已审，当前 r34 改选已通过实质双审；C4须证明当前实现对r34全部适用义务与版本/依赖关系，C5锁完整成员／schema／fixture／consumer／编码与支持闭包，不能把设计选择当已发行 |
 | U2 原r29已有全源处置，r30/r31差异/源定位及原子owner语义退出仍未完成 | C2及后继；保持未关闭 | approval-use原子owner/key、Provider3及Memory6按各owner恢复，Memory唯一writer不足由BP01上游明确；r31 source/current/phase须先逐叶追溯并由C3证原源，需新语义返Blueprint。原r29源pending=0不替代当前完整输入及这些退出条件 |
 | U3 各protected premise的typed来源与App责任尚未逐接口裁决；Environment首片仅接口编码 | C3；真实source proof仍开放 | 对每个输入明确可验证载荷/引用/当前性/失败语义和可信角色；再把真正服务实现移至App |
 | U4 ContractArtifactGate的实际获授权执行、可信证据发行与结果路径尚未确定 | C7／实际App输入锁 | 具体Gate/subject/input、owner、信任与执行安排合法且证据有效；不能使用Repository review代签 |

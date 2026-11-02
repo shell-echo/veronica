@@ -1,9 +1,10 @@
 # 实施切片计划索引
 
 [CT214 完整 r34 的 C1 输入核定](CT214_R34_CONTRACT_INPUT_SELECTION.md)
-`in_progress / r34-c1-selection`：原 head 自动审查均结束，核完整 r34/r33 差异、
+`accepted / r34-c1-input-selected`：原 head 自动审查均结束，核完整 r34/r33 差异、
 原 owner／consumer 与有限安装边界后改选 C1。Blueprint／29 CSV／机器锁保持，
-两树各32文档拒绝／实际接受消费及2输入反例通过，待精确双审；领域场景未执行，PR 人工合并。
+两树各32文档拒绝／实际接受消费及2输入反例通过，一轮关闭导航 finding，精确
+实质双审各 0/0/0；四实质保持，最终组合／同步另核，领域未执行，PR 人工合并。
 
 [CT213 r34 正式接受](CT213_R34_BLUEPRINT_ACCEPTANCE.md)
 `accepted / r34-blueprint-accepted-baseline`：原稿／独立预期双审各 0/0/0 后单独

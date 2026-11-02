@@ -1,7 +1,7 @@
 # C2 原r29基线、r30 Grant与r31 OAD有限增量
 
 [CT214 完整 r34 输入改选](../CT214_R34_CONTRACT_INPUT_SELECTION.md)已写入当前 C1
-设计选择，现处验证／独立审查阶段。新增有限安装的原职责／阶段及未执行要求
+设计选择，精确实质独立双审已通过。新增有限安装的原职责／阶段及未执行要求
 见 [r34 差异](R34_INPUT_DELTA.md)；原 29 CSV、机器输入和旧结果保各自范围。
 C1 改选不供真实 commissioning／custody/current／身份／治理，不执行初始化，
 也不把 r33 有限原供给追溯或旧模型升级成 r34 语义闭包。
@@ -17,7 +17,7 @@ C2全域/U2/真实C3及后继Gate仍未退出。
 
 ## 旧来源统计与设计输入
 
-[CT214](../CT214_R34_CONTRACT_INPUT_SELECTION.md)正在核定完整 r34 的 C1 输入；原 r33 选择仅作比较。
+[CT214](../CT214_R34_CONTRACT_INPUT_SELECTION.md)已核定完整 r34 的 C1 输入；原 r33 选择仅作比较。
 **下列九域统计/原20CSV仍r29、Grant三表r30、OAD三表r31，共26表；均未重标为r33。**
 当前新增安装差异见[R34差异](R34_INPUT_DELTA.md)，原 r33 原供给范围仍见原差异／CT209 三表；
 原[R31差异](R31_INPUT_DELTA.md)及[R30差异](R30_INPUT_DELTA.md)的未完成全域源定位/

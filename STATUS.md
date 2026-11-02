@@ -1,9 +1,10 @@
 # Veronica 项目状态
 
 [CT214 r34 的 C1 输入核定](plans/CT214_R34_CONTRACT_INPUT_SELECTION.md)
-`in_progress / r34-c1-selection`：原精确 head 自动代码／安全审查均结束，代码
+`accepted / r34-c1-input-selected`：原精确 head 自动代码／安全审查均结束，代码
 无 finding，安全计数未提供；开始完整输入／独立预期改选和义务差异核定。
-两树各32文档反例／实际 C1 接受消费与2项输入破坏拒绝通过，待精确双审；
+两树各32文档反例／实际 C1 接受消费与2项输入破坏拒绝通过，一轮导航修正
+关闭 finding，精确实质双审各 0/0/0；四实质保持，最终组合／实际同步另核。
 机器／29 CSV 和真实初始化状态保持，PR 人工合并。
 
 [CT213 r34 正式接受](plans/CT213_R34_BLUEPRINT_ACCEPTANCE.md)
@@ -962,7 +963,7 @@ Canonical README 的 Candidate 措辞不代替独立接受记录与固定外部�
 完整原 16 文件与正式记录保持，接受消费显式提供 tuple，不从记录自选 authority／id／
 Digest。Git／目录／helper／review 不授信，也不提供真实 commissioning／source/current。
 
-CT214 改选完整 C1，当前验证／独立审查中，义务差异见[R34差异](plans/contract_foundation/R34_INPUT_DELTA.md)。
+CT214 已核定完整 C1，精确实质双审各 0/0/0，义务差异见[R34差异](plans/contract_foundation/R34_INPUT_DELTA.md)。
 唯一 R5→R6、其余 59 载荷／顺序保持；有限安装依独立外部委任，不能从绝对零信任
 建根。旧原供给／A/B／Handling／Grant 与原作用重验仍适用，真实场景未执行。
 29 CSV 保原 r29 二十／r30 Grant 三／r31 OAD 三／r33 原供给三的各自来源，原代码／

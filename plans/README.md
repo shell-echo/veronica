@@ -1,11 +1,11 @@
 # 实施切片计划索引
 
 [CT210 单一Lineage producer输入核定](CT210_SINGLE_LINEAGE_PRODUCER_READINESS.md)
-`in_progress / single-lineage-producer-readiness`：限定一个既有service-principal
+`accepted / single-lineage-input-assessment`：限定一个既有service-principal
 映射producer，分开原身份/实例/认证/原治理/下游BP03/current及合法读取；
 当前真实材料缺失，所选交付为专属核定和恢复前置，实际接入blocked，不改
-C1/29CSV/机器锁。13维度及两树各26文本反例/r33实际接受消费通过，独立双审
-待完成，PR人工合并。
+C1/29CSV/机器锁。13维度及两树各26文本反例/r33实际接受消费通过，精确双审各0/0/0，实质冻结；
+最终组合复核/实际同步另核，PR人工合并。
 
 [CT209 r33原供给有限原子追溯](CT209_R33_ORIGINAL_PROVISIONING_ATOMIC_TRACE.md)
 `accepted / r33-provisioning-atomic-subset`：限定新增原供给/首次目标trust及直接

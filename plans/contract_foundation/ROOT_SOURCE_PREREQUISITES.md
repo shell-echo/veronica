@@ -3,7 +3,7 @@
 [CT210单producer核定](LINEAGE_PRODUCER_INPUT_READINESS.md)已选Lineage既有
 service-principal映射职责，具体source实例及原身份/认证/治理/current/合法原读
 未提供；当前交付13维度恢复判据，真实接入仍blocked。两树内容/输入消费检查
-通过，独立双审待完成；下列原恢复要求不因Repository核定或工程委托被补齐。
+通过，精确双审各0/0/0，有限核定交付accepted；最终组合/实际同步另核；下列原恢复要求不因Repository核定或工程委托被补齐。
 
 [CT209有限原供给追溯](R33_ORIGINAL_PROVISIONING_TRACE.md)已将当前缺口分派到
 精确原owner、阶段、谓词和未来case；精确双审各0/0/0，有限追溯交付accepted；最终组合/实际同步另核。r33规定的四先存输入/

@@ -2,7 +2,7 @@
 
 ## 状态与实际前置
 
-`in_progress / single-lineage-producer-readiness`。owner授权选单个原producer、核
+`accepted / single-lineage-input-assessment`。owner授权选单个原producer、核
 真实输入/合法认证/治理授权/current供给、独立有限计划、验证双审和提交推送；
 PR由人工合并。主会话已核分支/HEAD/三棵树，工作区干净，execution baseline
 仅在任务上下文临时锁定。继续当前topic和PR，不改外部服务或凭据。
@@ -110,5 +110,7 @@ Contract Gate或Application，也不替代原根/真实服务/产品验收。
 实际文档行变异被拒绝，两树C1独立预期accepted消费通过。没有执行旧组件/
 provider或领域case，旧52+52/CT209等只复用未变范围。十路径/1,063本地链接/
 编码/Git、119保护/1,159 tracked Blueprint/Contract/tools/12受测和29CSV保持
-均核对通过；七既有导航除CT210新增段外与起始内容逐字相同。独立双审待完成，
-实质核定尚未接受，真实输入缺口保持。
+均核对通过；七既有导航除CT210新增段外与起始内容逐字相同。两路精确独立
+审查P1/P2/P3及blocker/major/minor均0/0/0，集中返修0轮。实质核定冻结，有限
+输入核定交付accepted，真实接入仍blocked；最终九份状态/导航组合精确复核
+与实际Git同步分别核对，不提前移用本次结论。

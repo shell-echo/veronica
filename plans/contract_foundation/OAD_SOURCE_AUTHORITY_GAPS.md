@@ -2,7 +2,7 @@
 
 [CT210原Lineage producer核定](LINEAGE_PRODUCER_INPUT_READINESS.md)选择一个既有
 service-principal mapping来源，当前仅有旧局部组件，原实例/认证/治理/current/
-合法原读仍缺。13维度核查与两树内容检查通过，独立双审待完成；不把原身份
+合法原读仍缺。13维度核查与两树内容检查通过，精确双审各0/0/0，有限核定交付accepted；最终组合/实际同步另核；不把原身份
 获取扩进有限A读集或要求未来target来授权自身，真实A/B与C3缺口保持。
 
 [CT209新增原供给追溯](R33_ORIGINAL_PROVISIONING_TRACE.md)分开原source/material、

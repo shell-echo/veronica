@@ -1,9 +1,10 @@
 # 实施切片计划索引
 
 [CT219 单一 commissioning designation 原来源准入前置](CT219_COMMISSIONING_DESIGNATION_SOURCE_READINESS.md)
-`in_progress / commissioning-designation-source-assessment`：选部署组织原designation，
-核合法供给/认证/current与恢复条件；材料未备，真实接入blocked，未知不授权。
-只做7路径有限核定，机器保持，验证和精确双审后提交推送/更新PR，人工合并。
+`accepted / commissioning-designation-source-assessment`：原designation合法供给/
+认证/current/恢复前置核定完成，真实接入blocked，未知不授权。7页/2532保护/
+四类定向复核通过，原50+50/4按33未变输入复用，实质双审各0/0/0；实质保持，
+最终组合/同步另核。机器/三Schema/32CSV/C1/CT215/上游保持，PR人工合并。
 
 [CT218 BP03 初始 seed 与双 owner 内容绑定](CT218_BP03_INITIAL_SEED_CONTENT.md)
 `accepted / bp03-initial-seed-content-subset`：拟policy/actor/全来源材料/disclosure/

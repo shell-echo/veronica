@@ -3,9 +3,10 @@
 ## 单一 designation 原来源的有限前置核定
 
 [CT219](../CT219_COMMISSIONING_DESIGNATION_SOURCE_READINESS.md)的[单来源核定](COMMISSIONING_DESIGNATION_SOURCE_READINESS.md)
-限定部署组织commissioning designation，真实供给/认证/current仍缺；可交付
-前置与恢复条件，接入blocked。验证/独立双审进行中，不新造trusted wrapper，
-机器/三Schema/32CSV/C1/CT215/上游保持，真实授权和全域后继仍开放。
+完成资料交付，部署组织原designation的真实供给/认证/current仍缺，接入blocked。
+7页/2532保护/四类定向复核通过，原50+50/4按33未变输入复用，精确实质双审
+各0/0/0；实质保持，最终组合另核。不新造trusted wrapper，机器/三Schema/
+32CSV/C1/CT215/上游保持，真实授权、claim/owner写入与全域后继不退出。
 
 ## BP03 初始 seed 的有限 C3 内容工作
 

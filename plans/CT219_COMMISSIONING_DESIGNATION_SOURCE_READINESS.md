@@ -2,7 +2,7 @@
 
 ## 状态、现场和上游
 
-`in_progress / commissioning-designation-source-assessment`；实际来源接入为
+`accepted / commissioning-designation-source-assessment`；实际来源接入为
 `blocked / original-designation-inputs-missing`。已核branch/HEAD与三棵树，干净
 execution baseline仅锁在执行上下文。PR当前head尚无覆盖的自动审查结果，
 旧head的代码/安全完成不能转用；可见无行内finding或review thread，不将安全
@@ -100,3 +100,24 @@ current/authenticated字段均拒绝；相同重放不变权。它们不是sourc
 精确独立双审待完成，不预报accepted或推送。已核PR最新head无check run/
 workflow/commit status条目；聚合pending不是已执行失败。可见自动代码/安全
 完成仍只覆盖旧head，最新head未获覆盖，不转用旧结论。
+
+## 实质独立审查与当前交付
+
+两位未参与本片设计写入者先据完整r34列正常/边界/失败，再审精确candidate；
+P1/P2/P3及blocker/major/minor均0/0/0，无必要finding/集中返修。权威路独立
+核原文/原责任/2532保护与实质哈希，另复现合成匹配保六未证、过期与bool
+拒绝，并独立查PR当前head没有覆盖的自动结果；两条初始只读探测路径错误
+纠正后核验成功，不作为通过证据。语义路独立执行两项既有无写入测试：完整
+typed链匹配保六未证且三结果不可truthy，重放/过期/额外认证-current旗标
+不增权；均通过，另核技术参考/字节保护/范围，不独立查询PR自动状态。
+
+本次未重跑完整suite，原50+50/4只按33未变输入复用，主会话四类定向复现
+与审查者独立执行分别记录。原工具/r34前后核验、7路径/1,031链接/编码/Git/
+2532保护/32CSV通过。所有本次命令已结束，无文件/外部写入；实际调用型号
+metadata不可见，无配置反证，不冒称跨模型或真实来源认证。
+
+来源核定实质页保持已审字节，六管理页仅收尾状态/证据/导航，最终组合再
+精确双审；源码/三Schema/工具锁/C1/CT215/上游/其它旧域保持，不使已有测试
+失效。accepted只指本有限核定交付，实际source接入仍blocked，原材料/合法
+read/current尚缺；不产生授权或关闭claim/owner/初始化/Gate。实际Git/新head
+自动审查另核，不转用旧head完成结果，PR人工合并。

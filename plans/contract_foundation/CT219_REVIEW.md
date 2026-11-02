@@ -3,7 +3,7 @@
 [计划](../CT219_COMMISSIONING_DESIGNATION_SOURCE_READINESS.md)限定7路径，仅
 [单来源核定](COMMISSIONING_DESIGNATION_SOURCE_READINESS.md)为实质资产，其余六页
 为当前计划/状态/审查/导航。实现为资料核定，不是source接入或授权代码交付。
-当前验证和精确独立双审进行中，不预报accepted/推送或新head自动审查通过。
+实质验证与精确独立双审完成，有限核定交付accepted；实际接入仍blocked，最终组合/同步另核。
 
 两位未参与本片设计写入者先据完整r34及用户来源/current未知不得授权要求
 列正常/边界/失败，再审精确candidate。重点选单个designation来源，原组织/
@@ -33,3 +33,21 @@ current/authenticated字段均拒绝；相同重放不变权。它们不是sourc
 精确独立双审待完成，不预报accepted或推送。已核PR最新head无check run/
 workflow/commit status条目；聚合pending不是已执行失败。可见自动代码/安全
 完成仍只覆盖旧head，最新head未获覆盖，不转用旧结论。
+
+## 精确实质审查与边界
+
+两路独立按原r34先列预期，再核原文/范围/入口与证明边界，P1/P2/P3及
+blocker/major/minor各0/0/0，无集中返修。权威路独立核2532保护/实质哈希，
+复现匹配仍未证/过期/bool拒绝，独立查询PR自动结果未覆盖其当前head；两条
+初始只读探测路径错误，纠正后成功。语义路独立运行完整typed链仍未证、
+replay/time/positive-flags不增权两项既有定向测试，通过；技术参考和范围
+一致，但未独立查询PR。没有把初始探测失败、原50+50/4或root四类复现混计
+为独立完整suite/真实来源认证。双方自有命令已结束，无共享/外部写入，实际
+模型metadata不可见，不声称跨模型或生产验收。
+
+实质核定页保持已审字节，六管理页收尾再审组合。7路径/1,031链接/编码/Git/
+2532保护/32CSV通过，33受测输入和机器/三Schema/C1/CT215/上游/其它旧域保持；
+本次完整suite0，原证据按未变输入复用，不重跑无关suite/native，不把资料
+检查提升为领域执行。真实原designation/合法read/认证/current仍缺，接入
+blocked；assessment accepted不等于source admitted，claim/owner写入及全域
+后继保持开放。实际同步和最新head自动审查另核，PR人工合并。

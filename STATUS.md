@@ -1,9 +1,10 @@
 # Veronica 项目状态
 
 [CT219 单一 commissioning designation 原来源准入前置](plans/CT219_COMMISSIONING_DESIGNATION_SOURCE_READINESS.md)
-`in_progress / commissioning-designation-source-assessment`：已选部署组织原
-designation，分开原供给/认证/合法read/current与两owner消费，真实材料未备，
-接入blocked，未知不授权。仅资料核定，机器保持，验证及精确独立双审进行中。
+`accepted / commissioning-designation-source-assessment`：部署组织原designation
+的单来源前置/12项关系/恢复条件已核定；真实接入仍blocked，原材料/合法
+read/current未备，未知不授权。7页/2532保护与四类定向复核通过，原50+50/4
+按33未变输入复用，实质双审各0/0/0。实质保持，最终组合/同步另核，机器不变。
 
 [CT218 BP03 初始 seed 与双 owner 内容绑定](plans/CT218_BP03_INITIAL_SEED_CONTENT.md)
 `accepted / bp03-initial-seed-content-subset`：BP03拟policy/actor/全声明来源材料/

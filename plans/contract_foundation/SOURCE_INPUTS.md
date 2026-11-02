@@ -2,10 +2,11 @@
 
 ## 单一 designation 原来源的当前核定
 
-[CT219](../CT219_COMMISSIONING_DESIGNATION_SOURCE_READINESS.md)选[部署组织原designation](COMMISSIONING_DESIGNATION_SOURCE_READINESS.md)，
-核其原owner/合法材料/reader/认证/current/当界与恢复前置；具体source和独立
-材料/当前性仍缺，真实接入blocked，不发行根或授权。资料验证/精确双审
-进行中，机器/三Schema/32CSV/C1/CT215/上游和其它旧域保持。
+[CT219](../CT219_COMMISSIONING_DESIGNATION_SOURCE_READINESS.md)已完成[部署组织原designation](COMMISSIONING_DESIGNATION_SOURCE_READINESS.md)
+的单来源前置/12项关系/恢复核定；真实材料/合法read/独立认证-current仍缺，
+接入blocked，不发行根或授权。7页/2532保护及四类定向复核通过，原50+50/4
+按33未变输入复用，实质双审各0/0/0；实质保持，最终组合另核。机器/三Schema/
+32CSV/C1/CT215/上游/其它旧域保持，assessment accepted不等于source admitted。
 
 ## BP03 初始 seed 与双 owner 的当前有限内容工作
 

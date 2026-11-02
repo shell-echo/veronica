@@ -76,7 +76,8 @@ case或真实服务。C2/U2/C3–C7保持开放，后继仅在来源/验证能�
 CT208完整核定三页C1和R33差异：唯一R3→R5/59保持，原A/B/Handling/own-cut、
 Grant/动作重验、全部mandatory及110素材取舍保持。新增18个原供给场景仍未执行，
 先作有限source/owner/predicate/consumer/case追溯；CT183既有r31窗口和旧r29/r30
-源锚点不改。C1核定尚在独立验收，非Contract发行、服务准入或C2/U2/C3退出。
+源锚点不改。C1有限输入核定已获精确双审各0/0/0，四实质页冻结，Repository交付accepted；
+最终状态组合复核与实际同步另核。非Contract发行、服务准入或C2/U2/C3退出。
 
 
 ## r31架构接受与实际边界
@@ -258,7 +259,7 @@ C1按完整r33中未改的member09确认规范public-target零成员；机器声
 
 | 资产 | 可复用的已知结果 | 当前未证明 |
 |---|---|---|
-| 当前架构接受r33/C1设计核定中／机器仍原锁 | r33正式接受，CT208核15成员/60ADR及原供给差异；26CSV各保r29/r30/r31，Environment/Grant/OAD本地模型各保原锁 | 自动迁移旧锁、实现满足新义务、真实来源/合法读取/物理执行或平台成熟度 |
+| 当前架构接受r33/C1设计核定已交付／机器仍原锁 | r33正式接受，CT208核15成员/60ADR及原供给差异；26CSV各保r29/r30/r31，Environment/Grant/OAD本地模型各保原锁 | 自动迁移旧锁、实现满足新义务、真实来源/合法读取/物理执行或平台成熟度 |
 | 110候选目录 | 有可执行规则、参考状态机、Fixture、验证器和有限场景组合；逐项入口见盘点 | 110项正式 Contract 成员、当前全域覆盖或功能完成率 |
 | CT56 装配 | 固定CT01–55、55候选／457原文件，另3 metadata；结构、字节和 Schema closure 有有限验证 | 后续55目录自动纳入、semantic conformance、compatibility 或 Contract 发行 |
 | CT57 基础追溯 | 653选定源记录、304 fixtures 的有限基础桥接；381记录无基础 predicate、27案例无选定领域证据 | 原子义务总数或 F00–F11 穷尽覆盖；26个仅编码／资源案例也不能算领域证明 |
@@ -312,7 +313,7 @@ CT76 的[终态谓词](../../spec/contract/candidates/execution_terminal_trace_v
 
 | 包／当前状态 | 依赖与责任 | 具体交付物与完成条件 | 不满足时 |
 |---|---|---|---|
-| C1 声明表面与精确输入／in_progress，r33设计核定 | 主会话／Contract维护者；架构意义仍归Blueprint | [声明](CONTRACT_DECLARATION.md)选择A01–A08应用／B00–B20内部及独立持久映射；[110项处置](CANDIDATE_DISPOSITION.md)55改编／46归并／7参考／2排除；[完整源](BLUEPRINT_INPUT_SCOPE.md)选择r33的15成员/60ADR，原供给/首次目标trust与旧义务的[差异](R33_INPUT_DELTA.md)单列，精确consumer／支持窗口／零公开target与迁移边界保持 | 不发行旧字节、不称r33等价；C2细化、C3规范输入、C4迁移、C5闭包及C6/C7仍须完成；发现强制表面遗漏显式重开C1 |
+| C1 声明表面与精确输入／accepted，r33设计核定 | 主会话／Contract维护者；架构意义仍归Blueprint | [声明](CONTRACT_DECLARATION.md)选择A01–A08应用／B00–B20内部及独立持久映射；[110项处置](CANDIDATE_DISPOSITION.md)55改编／46归并／7参考／2排除；[完整源](BLUEPRINT_INPUT_SCOPE.md)选择r33的15成员/60ADR，原供给/首次目标trust与旧义务的[差异](R33_INPUT_DELTA.md)单列，精确consumer／支持窗口／零公开target与迁移边界保持 | 不发行旧字节、不称r33等价；C2细化、C3规范输入、C4迁移、C5闭包及C6/C7仍须完成；发现强制表面遗漏显式重开C1 |
 | C2 全域原子义务与双向证据／in_progress | C1；主会话整合、各domain逐源人工分解 | [各域基线与全域处置](ATOMIC_TRACE.md)：原r29的2,813源有据处置、源pending=0仅适用于旧锚点；r30 Grant有限增量另表定位，其他r30源重定位/退出仍待；BP05的240源／860行已接受仅限原片，含153未执行case要求。CT183有限r31 OAD追溯保留原锚点；r33新增原供给18场景须另片逐叶分解，不把26旧表或未改59载荷当当前语义闭包 | U2仍待Memory6／Provider3／approval-use原子owner/key按原owner恢复；Grant原追溯见CT161，r30/r31源定位/owner退出及C3 typed source/current/phase仍待；C2不据旧计数自动接受 |
 | C3 必要规范边与受保护输入／in_progress，仅有限候选编码/绑定 | C1及C2明确的缺口行；各领域唯一owner | 为全部选中强制缺项补机器类型、完整绑定/当前性、负面知识、失败/重放语义与consumer；逐行登记哪些proof由App提供，所有缺规范行关闭 | 不能把新增Boolean当真实source，不能为了闭合输入复制owner或形成循环 |
 | C4 当前实现选择、编码和版本归并／planned | C1/C2；与C3按明确接口协调 | 每个声明语义有唯一当前实现/consumer选择；旧候选仅按有据处置保留作参考；完成原r26/r27/r28/r29/r30到所选r33输入的语义/编码/依赖关系证明或显式迁移，禁止别名重标旧通过 | 上游不可变包不改写；未上线私有格式无需保留运行兼容分支，但外部已声明边界仍依accepted要求 |
@@ -331,7 +332,7 @@ C3/C4只有接口和唯一writer清楚的部分可并行；不会因并行而获
 
 | 未决输入 | 阻塞位置 | 恢复条件 |
 |---|---|---|
-| U1 声明设计／素材取舍已选，最终机器成员／迁移与发行字节尚未形成 | C1的r33设计核定中；实现归C4／内容归C5 | C1精确复核通过；C4须证明当前实现对r33全部适用义务与版本/依赖关系，C5锁完整成员／schema／fixture／consumer／编码与支持闭包，不能把设计选择当已发行 |
+| U1 声明设计／素材取舍已选，最终机器成员／迁移与发行字节尚未形成 | C1的r33设计已核定；实现归C4／内容归C5 | C1精确双审已通过；C4须证明当前实现对r33全部适用义务与版本/依赖关系，C5锁完整成员／schema／fixture／consumer／编码与支持闭包，不能把设计选择当已发行 |
 | U2 原r29已有全源处置，r30/r31差异/源定位及原子owner语义退出仍未完成 | C2及后继；保持未关闭 | approval-use原子owner/key、Provider3及Memory6按各owner恢复，Memory唯一writer不足由BP01上游明确；r31 source/current/phase须先逐叶追溯并由C3证原源，需新语义返Blueprint。原r29源pending=0不替代当前完整输入及这些退出条件 |
 | U3 各protected premise的typed来源与App责任尚未逐接口裁决；Environment首片仅接口编码 | C3；真实source proof仍开放 | 对每个输入明确可验证载荷/引用/当前性/失败语义和可信角色；再把真正服务实现移至App |
 | U4 ContractArtifactGate的实际获授权执行、可信证据发行与结果路径尚未确定 | C7／实际App输入锁 | 具体Gate/subject/input、owner、信任与执行安排合法且证据有效；不能使用Repository review代签 |

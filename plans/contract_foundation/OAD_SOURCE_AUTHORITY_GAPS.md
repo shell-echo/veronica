@@ -2,7 +2,7 @@
 
 本说明是 [CT178 审计计划](../CT178_OAD_SOURCE_AUTHORITY_GAPS.md)的 Repository 决策输入。
 它记录现有规范、未决问题与恢复要求，不是 Blueprint、Contract、授权策略、Gate 或
-新事实 owner。原审计按r30，当前Contract设计输入由CT208核定
+新事实 owner。原审计按r30，当前Contract设计输入已由CT208核定
 [完整accepted r33](BLUEPRINT_INPUT_SCOPE.md)，原供给/首次目标trust及旧义务保留见
 [当前差异](R33_INPUT_DELTA.md)；旧r29/r30/r31机器与真实服务不自动迁移。
 **真实认证、合法当前读取实现受阻；现有离线一致性模型继续保持未验证结果。**

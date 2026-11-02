@@ -2,7 +2,7 @@
 
 ## 当前r33设计选择与实际供给边界
 
-[CT208](../CT208_R33_CONTRACT_INPUT_SELECTION.md)核定[完整r33 C1输入](BLUEPRINT_INPUT_SCOPE.md)，
+[CT208](../CT208_R33_CONTRACT_INPUT_SELECTION.md)已核定[完整r33 C1输入](BLUEPRINT_INPUT_SCOPE.md)，
 新原供给/首次目标trust义务见[R33差异](R33_INPUT_DELTA.md)。设计选择不创建原
 身份/认证/治理根，不升级任何loader/机器锁；26CSV与后述各片证据保持自己的
 r29/r30/r31范围。BP03本地日志/单映射等r31模型只能证明其内部原语，旧provider

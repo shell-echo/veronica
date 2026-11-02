@@ -18,7 +18,7 @@
 实现状态为`blocked / original-root-provisioning`；本页提供当前缺口/owner/恢复
 条件，不定义Root类型、信任配置格式、服务拓扑或新平台Gate。
 
-[CT208](../CT208_R33_CONTRACT_INPUT_SELECTION.md)正在把C1完整设计输入核定为r33；
+[CT208](../CT208_R33_CONTRACT_INPUT_SELECTION.md)已把C1完整设计输入核定为r33；
 新增原供给义务见[R33差异](R33_INPUT_DELTA.md)。当前实际代码/锁未迁移，下面
 缺失原输入与owner路由保持；架构接受/C1选择均不提供真实身份、trust或current。
 

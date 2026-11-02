@@ -1,9 +1,10 @@
 # 实施切片计划索引
 
 [CT208 完整r33的C1输入核定](CT208_R33_CONTRACT_INPUT_SELECTION.md)
-`in_progress / r33-c1-input-audit`：原当前head自动审查均结束，可见无finding、
-安全计数未提供；完整输入/独立预期及增量核对、20+2拒绝和当前/无Git消费通过，
-独立双审待完成。
+`accepted / r33-c1-input-selected`：原当前head自动审查均结束，可见无finding、
+安全计数未提供；完整输入/独立预期及增量核对、28+2拒绝和当前/无Git消费通过，
+旧r31补测仅作比较；现行引用P2经两轮修正关闭，精确双审各0/0/0，四实质冻结。
+最终状态复核与实际同步另核。
 唯一R3→R5/59保持，18场景未执行，26CSV/机器锁/真实来源边界保持，PR人工合并。
 
 [CT207 r33 Blueprint正式接受](CT207_R33_BLUEPRINT_ACCEPTANCE.md)

@@ -1,10 +1,11 @@
 # Veronica 项目状态
 
 [CT208 完整r33的C1输入核定](plans/CT208_R33_CONTRACT_INPUT_SELECTION.md)
-`in_progress / r33-c1-input-audit`：原精确head自动代码/安全审查均结束，代码无
+`accepted / r33-c1-input-selected`：原精确head自动代码/安全审查均结束，代码无
 finding，安全计数未提供、可见无报告问题。完整r33设计输入及独立预期已选，
-唯一R3→R5/59保持，三编号成员增量与18原场景已分派；完整选择/20文档反例/
-2输入破坏及当前/无Git消费通过，独立双审待完成。
+唯一R3→R5/59保持，三编号成员增量与18原场景已分派；完整选择/28文档反例/
+2输入破坏及当前/无Git消费通过，旧r31补测仅作比较。两轮定向修正现行引用，
+精确独立双审各0/0/0，四实质页冻结；最终组合复核/实际同步另核。
 26旧CSV、机器锁与真实根/来源/C3边界保持，PR人工合并。
 
 [CT207 r33 Blueprint正式接受](plans/CT207_R33_BLUEPRINT_ACCEPTANCE.md)

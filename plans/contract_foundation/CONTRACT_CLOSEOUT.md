@@ -1,5 +1,13 @@
 # Contract 当前收口板与首个 Application 闭环
 
+## 单一 commissioning mandate 的有限 C3 内容工作
+
+[CT216](../CT216_COMMISSIONING_MANDATE_INPUT.md)的[原输入核定](COMMISSIONING_MANDATE_INPUT.md)
+与私有typed内容/expectation/实际seed/双writer比较完成有限交付。两树各23测试
+及2输入破坏拒绝、精确实质双审各0/0/0通过；七实质保持，最终组合另核。
+无来源/current成功输入或授权成功分支，不接真实producer/claim/seed writer。
+原32CSV/C1/旧机器保持，真实供给/当界准入和C2/U2/C3–C7/Gate/Application仍开放。
+
 ## r34 安装义务的当前有限工作
 
 [CT215](../CT215_R34_INITIAL_INSTALLATION_ATOMIC_TRACE.md)及[有限逐叶追溯](R34_INITIAL_INSTALLATION_TRACE.md)

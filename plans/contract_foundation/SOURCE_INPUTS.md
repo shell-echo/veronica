@@ -1,5 +1,14 @@
 # C3 来源接口与未证义务
 
+## 单一 commissioning mandate 的当前有限内容实现
+
+[CT216](../CT216_COMMISSIONING_MANDATE_INPUT.md)及[原输入/认证边界](COMMISSIONING_MANDATE_INPUT.md)
+交付私有typed内容／完整独立expectation／实际seed字节／双writer比较。当前及
+27文件无Git/旧包源导出各23测试、2实际输入破坏拒绝与精确实质双审各0/0/0
+通过；七实质保持，最终组合另核。原producer、独立认证/current/custody与合法
+原路径仍缺，内容匹配固定保未证事项，无授权Decision/可用root，不消费claim。
+原32CSV/C1/旧机器保持；后继真实供给/当界owner admission另核，不以schema/JCS补权。
+
 ## r34 首次安装来源的逐叶职责
 
 [CT215 有限追溯](R34_INITIAL_INSTALLATION_TRACE.md)以88源／214叶／226未来要求区分

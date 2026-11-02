@@ -3,7 +3,7 @@
 [CT221 OpenBao 工具准入与有界KVv2诊断](CT221_OPENBAO_TOOLING_AND_KV_DIAGNOSTIC.md)
 `blocked / tooling-execution-preconditions`：实际SBOM暴露原版本许可证未核定、
 安全候选/根信任链未闭；收敛10路径阻断审计，未执行Cosign/OpenBao或原生
-诊断。10路径/1,039链接/2,538保护通过，精确实质双审各0/0/0；实质保持，
+诊断。10路径/1,040链接/2,538保护通过，精确实质双审各0/0/0；实质保持，
 最终组合另核，原50+50/4按33未变输入复用。报告不升准入，PR人工合并。
 
 [CT220 非生产 commissioning 原供给实施提案](CT220_NONPRODUCTION_COMMISSIONING_SUPPLY_PROPOSAL.md)

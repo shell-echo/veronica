@@ -4,7 +4,7 @@
 `blocked / tooling-execution-preconditions`：[阻断审计](plans/contract_foundation/OPENBAO_TOOLING_ADMISSION.md)
 核到原版本许可未知、安全候选和发布信任链未闭；已有Cosign字节及系统
 OpenSSL正/负验签已核，均不等于执行准入。Cosign/OpenBao/server执行0，原生
-诊断未执行。10路径/1,039链接/2,538保护通过，精确实质双审各0/0/0；
+诊断未执行。10路径/1,040链接/2,538保护通过，精确实质双审各0/0/0；
 实质保持，最终组合另核。旧50+50/4按33未变输入复用，真实来源/current未知不授权。
 
 [CT220 非生产 commissioning 原供给实施提案](plans/CT220_NONPRODUCTION_COMMISSIONING_SUPPLY_PROPOSAL.md)

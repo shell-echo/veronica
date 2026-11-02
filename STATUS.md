@@ -1,9 +1,11 @@
 # Veronica 项目状态
 
 [CT211 首次安装身份与治理根引导提案](plans/CT211_INITIAL_INSTALLATION_BLUEPRINT_PROPOSAL.md)
-`in_progress / installation-proposal-only`：r33 原供给要求先存身份与治理根；本片
-独立比较首次安装机制并准备有限 Blueprint 提案，不从工程委托推领域权限。
-当前 r33/C1、真实原输入缺口及运行状态保持；未发行／接受新包，PR 人工合并。
+`accepted / initial-installation-proposal`：完成成熟机制比较、独立外部委任下的
+有限初始 Lineage／BP03 与交接关闭提案。双私有预览／内容自检、引用反例、
+r33 接受消费通过；一轮关闭引用／方向 finding，精确实质双审各 0/0/0。
+当前 r33/C1 保持，拟 r34／R6 未发行，真实输入／安装未证；最终组合与实际
+同步另核，PR 人工合并。
 
 [CT210 单一Lineage producer输入核定](plans/CT210_SINGLE_LINEAGE_PRODUCER_READINESS.md)
 `accepted / single-lineage-input-assessment`：选Lineage既有service-principal

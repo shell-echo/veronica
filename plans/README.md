@@ -1,9 +1,10 @@
 # 实施切片计划索引
 
 [CT211 首次安装身份与治理根引导提案](CT211_INITIAL_INSTALLATION_BLUEPRINT_PROPOSAL.md)
-`in_progress / installation-proposal-only`：核首次安装与既有原供给边界，比较成熟
-机制，形成独立外部委任、单 owner 写入、交接与不可重开约束的有限提案。
-仅待审建议／私有预览，不发行候选、不接受、不改 C1 或真实接入；PR 人工合并。
+`accepted / initial-installation-proposal`：首次安装的独立外部委任、原 writer、
+交接及不可重开提案完成；双预览内容检查／引用反例／r33 消费通过，一轮
+关闭 finding，精确实质双审各 0/0/0。仅有限 Repository 提案交付，拟身份／
+21 路径未发行，不接受新包／改 C1／执行真实安装；最终组合与同步另核，PR 人工合并。
 
 [CT210 单一Lineage producer输入核定](CT210_SINGLE_LINEAGE_PRODUCER_READINESS.md)
 `accepted / single-lineage-input-assessment`：限定一个既有service-principal

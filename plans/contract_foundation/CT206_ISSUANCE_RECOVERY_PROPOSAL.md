@@ -1,7 +1,8 @@
 # 发行程序修复：新身份的非权威精确提案
 
 [独立计划](../CT206_ISSUANCE_RECOVERY.md)限定本片。本页是proposal，不是实际
-Blueprint包、发行决定、AcceptanceRecord或真实来源供给。原r32已因§8程序
+Blueprint规范包、AcceptanceRecord或真实来源供给；另行发行事实见独立计划。
+原r32已因§8程序
 问题受阻，保持原包/原记录不可变；本提案不追认其发行，不采用原程序例外。
 
 唯一accepted输入为[完整r31](../../spec/blueprint/revisions/veronica-blueprint-kernel-v1-revision-0031/README.md)
@@ -239,10 +240,11 @@ first-trust, A/B, Handling, grant, actor or authority requirement is altered.
 
 ## Proposed exact canonical members and complete writer set
 
-The actual package paths remain inactive until independent zero-finding review
-and a separate personal owner issuance decision on this exact proposal. The
-existing request to repair, a later PR merge, delegation or a Digest match does
-not supply that decision. No wildcard or additional path is authorized.
+These exact paths were reviewed before the separate personal owner issuance
+recorded in the plan. The owner explicitly decided to issue this reviewed
+candidate and activate all 23 paths after both reviews reported zero findings.
+The earlier repair request, a PR merge, delegation or a Digest match did not
+supply that decision. No wildcard or additional path is authorized.
 
 ### Ordered canonical members
 
@@ -309,18 +311,21 @@ with one explicit R3-to-R5 replacement. General issuance protocol is unchanged.
 
 The 18 architecture scenarios remain textual semantic acceptance requirements;
 no real provisioning, business conformance, runtime or service is tested here.
-The actual r33 directory remains absent. Original r31/r32 and the original P1
+Both independent corrected-proposal reviews reported zero findings. The owner
+then separately decided to issue the exact identities, existing protocols,
+content bindings and all 23 writer paths. The actual r33 directory is a byte-for-
+byte copy of the reviewed 16-file preview. Original r31/r32 and the original P1
 record are protected; no AcceptanceRecord or external trusted tuple is created.
-The seven Repository paths prepare/review this proposal; sixteen package paths
-are conditional. Both independent proposal reviews must be zero before the
-owner is asked to issue the exact identity/protocol/path and content bindings.
+The seven Repository and sixteen package paths form the activated exact set.
 A changed identity, protocol, member, path or substantive payload requires a new
-proposal/review, not a writer inference.
+proposal/review; a rejected issued candidate remains immutable.
 
 The separate owner issuance is a Repository action, not a Veronica domain
 identity, trust root, permission or formal Blueprint acceptance. A repair request,
 PR approval/merge, delegation or “自行决定” cannot substitute for that decision.
-Until it is obtained, actual package writes and a claim of P1 repair stop.
-Original r32 remains nonconforming and immutable; only a newly conforming
-candidate can have a different procedural result. Corrected proposal review is
-pending; no issuance decision is assumed.
+The exact personal decision was obtained after the corrected zero-finding
+reviews and before copying the actual package. Original r32 remains nonconforming
+and immutable; the new candidate's procedure is assessed independently. Actual
+candidate and independent no-Git export each pass 76 structural negatives and
+reject missing acceptance. Exact candidate review is pending; issuance or these
+checks alone do not claim completed delivery or Blueprint acceptance.

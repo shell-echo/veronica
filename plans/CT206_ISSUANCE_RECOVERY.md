@@ -2,7 +2,7 @@
 
 ## 状态、判断与 Scope
 
-`in_progress / new-proposal-before-owner-issuance`。原r32的§8发行P1仍成立，不能
+`in_progress / owner-issued-candidate-validation`。原r32的§8发行P1仍成立，不能
 把后来的委托或Repository交付例外追认为先发行后写入。r31同包
 ADR-BP00-008-R4 §8规定失败须新提案/审查、已发行被拒候选不可变；选择新提案、
 拟用r33与ADR-BP03-001-R5，保留r32原包及原P1记录。新身份目前只是proposal，
@@ -41,7 +41,7 @@ AcceptanceRecord或外部trusted tuple，不做正式Blueprint接受、Contract�
 执行baseline仅在可见任务上下文；所有scratch限
 `plans/contract_foundation/.checks/ct206-issuance-20261102/`，不依赖旧scratch继续项目含义。
 
-当前允许写入7条Repository路径：
+提案阶段允许写入的7条Repository路径（现已随精确23路径一并获发行激活）：
 
 - `STATUS.md`
 - `plans/README.md`
@@ -90,6 +90,21 @@ finding未闭或owner独立发行缺失/仍仅委托时停止实际候选写入�
 首轮独立双审均发现2项P2：提案制作指令把拟R5写作R4；预览member11的
 现行finite governance profile仍指向仅作inherited/target、无本地有效payload的
 R3。停止发行请求，第一轮集中返修只修这两处及其摘要/等价性/验证记录。
-新提案须列出member11具名当前引用R3→R5，其他合法replacement目标R3不变。
-重新生成未发行预览与无Git导出、完整复验和精确提案双审后才能请求owner。
-原r32、原r31与通用§8不改；修正前的未发行预览保留在本片scratch供争议核对。
+新提案已列出member11具名当前引用R3→R5，其他合法replacement目标R3不变。
+重新生成预览与无Git导出，各76+4及缺接受记录拒绝复验通过；精确提案两路
+独立复审均0/0/0，两项P2关闭。原r32、原r31与通用§8不改；修正前的未发行
+预览保留在本片scratch供争议核对。
+
+## 独立发行决定与当前执行
+
+owner已在精确提案双审0/0/0之后，针对拟r33、BP03 R5、既有协议、全部23条
+逐文件路径及包/ADR摘要另行明确答复：“我决定发行该精确新候选，并激活全部
+23条路径”。这次是本人发行决定，未采用原r32的委托例外；不创建AcceptanceRecord，
+不作正式Blueprint接受或C1改选。精确身份/内容/协议/路径见
+[完整提案](contract_foundation/CT206_ISSUANCE_RECOVERY_PROPOSAL.md)。
+
+从此仅将同一已审16文件预览逐字复制到已激活r33路径，不生成/改动规范字节。
+验证实际包与独立导出，并审查精确候选后才能标为Repository切片交付完成。
+原r32 P1不追认；新r33按新提案→零问题审查→owner另行发行→实际写入的次序
+独立判断。实际包/独立无Git导出各76结构负例及缺接受记录拒绝通过；
+23路径/863链接与61保护/12受测保持，精确候选双审待完成。

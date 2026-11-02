@@ -1,11 +1,11 @@
 # Veronica 项目状态
 
 [CT206-R 发行程序修复](plans/CT206_ISSUANCE_RECOVERY.md)
-`in_progress / new-proposal-before-owner-issuance`：选择新r33/BP03 R5提案，不追认
-或修改r32。完整未发行预览/无Git导出各76结构反例及4个重发行专用拒绝通过，
-除具名当前ADR引用更正外规范语义等价，61保护/12受测保持；两项P2已集中
-修正并复验，新精确提案双审待完成，随后须
-owner本人另行发行精确清单。实际r33目录未写，原P1未闭，r31/C1保持。
+`in_progress / owner-issued-candidate-validation`：新r33/BP03 R5提案两审各0/0/0，
+两项P2已闭；owner随后明确本人发行精确清单/23路径，实际16文件逐字复制
+已审预览。预览/无Git导出各76+4通过；实际包/独立导出各76及缺接受记录拒绝
+通过，精确候选双审待完成。原r32保持
+不可变且不追认；新流程单独核定是否关闭对应程序缺口。r31/C1和真实根/C3保持。
 
 [CT206 原供给与首次信任 Blueprint 提案](plans/CT206_ORIGINAL_PROVISIONING_BLUEPRINT.md)
 `blocked / strict-issuance-conformity`：完整r32候选明确既有

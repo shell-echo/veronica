@@ -1,8 +1,9 @@
 # 原可信根供给与跨进程来源认证前置
 
 [发行程序修复新提案](CT206_ISSUANCE_RECOVERY_PROPOSAL.md)拟以r33/BP03 R5重新
-遵守先审查后owner发行的次序；实际包未发行，不能被Contract选入或作为真实
-来源供给。原r32的程序P1不追认、不改写，下面实现阻塞保持。
+遵守先审查后owner发行的次序；两审0/0/0后已获owner本人另行发行，候选仍
+未接受，不能被Contract选入或作为真实来源供给。原r32的程序P1不追认、不改写，
+下面实现阻塞保持。
 
 [CT206提案](ORIGINAL_PROVISIONING_BLUEPRINT_PROPOSAL.md)细化既有独立身份/治理根
 前提下的原producer与bounded first-target trust顺序；对应r32候选按本片owner知情

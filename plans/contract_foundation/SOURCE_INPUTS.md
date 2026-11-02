@@ -2,12 +2,12 @@
 
 ## r34 首次安装来源的逐叶职责
 
-[CT215 有限追溯](R34_INITIAL_INSTALLATION_TRACE.md)区分部署组织 designation、
-原外部 commissioning authority／verification material、原 custody、Lineage、
-BP03、各原 disclosure owner 及 Audit；claim 不写领域事实、receipt 不结算
-expected-audit。真实原供给／合法认证／current／claim continuity 及安装 consumer
-仍未接入，内容表不补权。当前验证／双审待完成；C1 与旧 29 CSV／机器保持。
-新三表单列 r34，以下既有组件及计数仍按各自原范围解释。
+[CT215 有限追溯](R34_INITIAL_INSTALLATION_TRACE.md)以88源／214叶／226未来要求区分
+原designation／外部委任／材料、custody、Lineage、BP03、原disclosure owner与Audit。
+真实handoff各原current独立重验，claim不写领域事实、receipt不结expected-audit，
+custody不授原披露许可。两树各77内容反例／C1消费及修后精确实质双审各0/0/0，
+四实质保持，最终组合另核。真实供给／认证／合法current／连续性及安装consumer
+仍缺，不以内容表补权。旧29CSV／C1／机器保持，新3表单列r34；以下原范围不重标。
 
 [CT214 完整 r34 输入改选](../CT214_R34_CONTRACT_INPUT_SELECTION.md)已写入当前 C1
 设计选择，精确实质独立双审已通过。新增有限安装的原职责／阶段及未执行要求

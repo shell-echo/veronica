@@ -2,7 +2,7 @@
 
 ## 状态、Scope 与权威输入
 
-`in_progress / r34-installation-atomic-subset`。主会话已核 branch／HEAD／暂存、
+`accepted / r34-installation-atomic-subset`。主会话已核 branch／HEAD／暂存、
 未暂存与未跟踪内容，干净起点的 execution baseline 只锁在执行上下文。owner
 授权独立计划、source→owner→predicate→consumer→case 追溯、验证、独立双审、
 提交推送、实际同步与 PR 处理。最终合并按现行人工规则，不沿用上次仅 #23 的临时例外。
@@ -126,3 +126,18 @@ owner 的合法 reads 合为一叶的 P2；notes 分责不能代原子谓词／o
 88 源／214 叶／226 未来要求与原范围保持；当前 77 反例和实际 C1 消费通过，
 无 Git 导出／精确双审继续核验。新增两项保图回退防止混回原来源／移除阶段
 边，集中返修两轮；必要 finding 未闭即停受影响后继，不以旧零 finding 覆盖。
+
+## 精确实质复审与当前交付
+
+两轮修正后两位未参与设计／写入者的精确实质复核 P1/P2/P3 及
+blocker/major/minor 均 0/0/0，三项必要 finding 已关闭，无未关闭偏差。四实质
+保持已审字节，其它七页仅收尾当前状态／导航／验证记录，最终组合再只读
+复核。当前和无 Git 新包输入树各77内容反例及实际 C1 消费通过，独立语义
+审查者另执行77纯内存反例和两树接受消费，全部命令已结束。原2,504文件／
+29 CSV／C1／Blueprint／机器保持；这些不执行226领域要求或真实初始化。
+
+accepted 仅指有限 Repository 追溯交付。原 source/owner/predicate/consumer/case
+可直接从完整 r34 与三表恢复，不依赖 Git/scratch；44保留依赖及全域C2/U2、
+真实C3–C7／Application仍开放。后继先核单个原 commissioning 输入／claim
+接口的真实供给和可验证边界，再选明确owner的有限实现。推送／实际远端／
+PR和最终组合状态另核，人工合并，不借本片接受提升任何平台成熟度。

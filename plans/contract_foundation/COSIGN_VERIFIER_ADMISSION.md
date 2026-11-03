@@ -1,5 +1,9 @@
 # Cosign 单一验证器：版本选择与执行阻断
 
+[CT227](TRUSTED_ROOT_TUF_VERIFICATION.md)正补trusted_root.json的独立快照/TUF
+目标绑定，尚未实读；它仅验证opaque软件目标，不认证内含CA/日志key用途
+或取代本报告的许可/安全/完整发布验证前置，Cosign执行仍0。
+
 [CT226的单目标TUF核定](TUF_ARTIFACT_KEY_VERIFICATION.md)已于2026-11-03在
 显式root10下实际更新到root16并验证artifact.pub与独立177-byte预期相同。
 这只补单一软件key的时间点来源链；trusted_root.json/TLog/SCT/keyless及本

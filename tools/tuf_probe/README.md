@@ -1,41 +1,47 @@
-# 单一 artifact key 的 Repository TUF 探针
+# 两个固定软件目标的 Repository TUF 探针
 
-本工具只调用锁定的Python TUF公开Updater验证Sigstore `artifact.pub`；不是
-Application依赖锁、Veronica来源provider或领域授权入口。范围和执行前置见
-[CT226计划](../../plans/CT226_TUF_ARTIFACT_KEY_VERIFICATION.md)与[核定报告](../../plans/contract_foundation/TUF_ARTIFACT_KEY_VERIFICATION.md)。
+本工具只调用锁定Python TUF公开Updater核验Sigstore `artifact.pub`或
+`trusted_root.json`，必须用`--target`显式选择，不能换成任意路径/目标。
+当前范围见[CT227计划](../../plans/CT227_TRUSTED_ROOT_TUF_VERIFICATION.md)与
+[核定](../../plans/contract_foundation/TRUSTED_ROOT_TUF_VERIFICATION.md)；旧公钥时间点
+结果见[CT226](../../plans/contract_foundation/TUF_ARTIFACT_KEY_VERIFICATION.md)。
+不是Application依赖、Veronica来源provider或授权入口。JSON目标只作opaque
+字节，不解析为已准入CA/Rekor/CT key；目标通过不等内含key用途/撤销验证、
+完整发布/TLog/SCT/keyless、Cosign许可安全或执行准入。
 
-新六wheel须先完成实际字节/完整RECORD、原许可/NOTICE、安全与精确执行前
-双审。完成前只允许标准库读取和`setup.py --inspect-only`，不能导入新库或
-运行安装后探针/测试。setup复用`../contract/setup.py`，不改原环境、无resolver/
-构建钩子；原锁runtime/installer制品须仍在原artifacts目录并满足原摘要。
-恢复只写本目录被忽略的artifacts/runtime及.venv，不覆盖已有实例。
-
-执行前置关闭后，使用清空环境、`-I -B`及本工具专用venv；只传PATH/LC_ALL/
-LANG/自有TMPDIR。若使用既有credential-free `127.0.0.1:7890`代理，显式传该
-固定地址；直连则显式禁用代理，不能继承任意proxy/CA/credential变量。不关闭
-TLS校验。macOS自动加入的`__CF_USER_TEXT_ENCODING`只接受当前UID与三段
-十六进制值；其余未知变量仍拒绝。TMPDIR及私有工作目录必须在`.checks/ct226-20261103/`下，后者须为
-尚不存在的新子目录；拒绝其它任务子树。探针限制120秒
-墙钟、socket10秒、根轮换32、delegation8及各元数据长度，不重用用户缓存。
-
-静态恢复检查使用宿主标准库Python：
+原六wheel及CPython3.13.16/installer的供给、许可/NOTICE、安全与受控恢复
+审查沿用已记录范围。复用前须核原制品、安装payload/运行时及伴随许可未漂移。
+不新增包/解析器/构建hook；setup复用`../contract/setup.py`且拒绝覆盖已有
+runtime/venv。只需静态检查时，可用宿主标准库：
 
 ```sh
 env -i PATH=/usr/bin:/bin LC_ALL=C /usr/bin/python3 -I -S -B tools/tuf_probe/setup.py --inspect-only
 ```
 
-执行前审查通过后才能去掉`--inspect-only`恢复工具，并在相同隔离条件下用
-`.venv/bin/python -I -B`运行`tests/test_probe.py`与`probe.py --work-dir <新checks子目录>`。
-测试仓库、密钥及签名全为本地合成数据，不供真实来源；真实服务采用当前
-UTC和固定官方HTTPS引导seed，必须验证到未过期最终根再核元数据/目标。
+依赖或原bootstrap/seed漂移先停止并重新核定。新公网执行脚本必须精确双审
+关闭finding后再使用；本地合成fixture可先用既已审SDK验证，不供真实来源。
+当前执行仅使用`.venv/bin/python -I -B`、清空环境及CT227专属TMPDIR。固定
+PATH=/usr/bin:/bin、LC_ALL=C、LANG=C；显式no_proxy=*直连，或仅显式既有无
+凭据https_proxy=http://127.0.0.1:7890。拒绝未知proxy/CA/credential环境；
+macOS自动CF编码只接受当前UID与三段十六进制。不关闭TLS校验。
 
-seed root 10的原始来源取舍、首次仪式链未证与其过期事实需保留；允许旧
-bootstrap按规范更新不等于忽略最终expiry。目标须同时满足已签元数据和
-独立177-byte/SHA预期。失败抛错并保留自有缓存供检查，不能fallback旧key、
-回拨时钟或skip校验。成功也只证明所选bootstrap下该目标的时间点关系，
-不证明trusted_root.json、完整发布信任、Cosign许可/安全或其执行准入。
+TMPDIR及新cache须在`.checks/ct227-20261103/`下，cache必须尚不存在，拒绝
+其它任务子树/覆盖；旧CT226缓存保留只读。受控环境下使用：
 
-wheel/runtime/venv保留原许可文件，不进入Git。声明native superset的[伴随许可原文](THIRD_PARTY_LICENSES.md)由锁固定大小/SHA，
-setup先核再复制到专用venv，保留原版权/Unicode/LLVM/CC0及文件例外。
-失败恢复实例只保留现场，不能当可用环境。升级任何包、父bootstrap输入或seed须重新核定；退出时只
-清理本工具自有忽略目录，保留报告/锁/原始seed及无关用户工作。
+```sh
+tools/tuf_probe/.venv/bin/python -I -B tools/tuf_probe/tests/test_probe.py
+tools/tuf_probe/.venv/bin/python -I -B tools/tuf_probe/probe.py --target trusted_root.json --work-dir plans/contract_foundation/.checks/ct227-20261103/new-live-cache
+```
+
+保留120秒墙钟、10秒socket、32根轮换、8delegations及metadata字节界限。
+显式官方HTTPS root10 bootstrap与首次仪式链未证假设保持；过期seed只可
+按规范更新，最终根/后续metadata必须在实际UTC更新时有效。所选目标必须
+满足已签metadata和锁中该名称对应的独立size/SHA，再核实际下载原字节。
+不从当次metadata/下载反选预期，不复用旧成功冒称本次当前，不把两目标在
+不同时刻的结果当整树联合观察。失败抛错保留自有现场，无fallback/skip/
+回拨时钟或领域授权。升级/退出先核独立计划，不触碰无关用户工作/旧证据。
+
+wheel/runtime/venv保留原许可文件。声明native superset的[伴随许可](THIRD_PARTY_LICENSES.md)
+由锁固定大小/SHA，setup核后复制到venv，保留原版权、Unicode/LLVM/CC0例外。
+该库存不等精确编入或完整分发权利；退出仅清理本工具自有忽略目录，保留
+锁、seed、许可和当前报告；失败恢复实例不能当可用环境。

@@ -192,8 +192,9 @@
         "report": "../../plans/contract_foundation/TUF_ARTIFACT_KEY_VERIFICATION.md"
       },
       "trusted_root.json": {
-        "state": "not-verified",
-        "verified": false
+        "state": "pending-pre-execution-review",
+        "verified": false,
+        "report": "../../plans/contract_foundation/TRUSTED_ROOT_TUF_VERIFICATION.md"
       }
     }
   }

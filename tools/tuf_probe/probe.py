@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Bounded TUF artifact-key observation, with no Veronica authorization output."""
+"""Bounded observation of an explicitly selected TUF target, no authorization."""
 import argparse
 from datetime import datetime, timezone
 import hashlib
@@ -12,7 +12,8 @@ import signal
 import sys
 
 ROOT = Path(__file__).resolve().parent
-CHECKS = ROOT.parents[1] / 'plans/contract_foundation/.checks/ct226-20261103'
+CHECKS = ROOT.parents[1] / 'plans/contract_foundation/.checks/ct227-20261103'
+TARGET_NAMES = ('artifact.pub', 'trusted_root.json')
 
 
 def require(value, message):
@@ -47,9 +48,10 @@ def check_network_environment():
 
 
 def verify_repository(seed, expected_seed_sha256, metadata_url, targets_url,
-                      expected_target_size, expected_target_sha256, work_dir,
+                      target_name, expected_target_size, expected_target_sha256, work_dir,
                       fetcher=None):
     """Only the mature Updater decides TUF signature/version/expiry validity."""
+    require(target_name in TARGET_NAMES, 'unapproved target name')
     require(hashlib.sha256(seed).hexdigest() == expected_seed_sha256, 'bootstrap digest mismatch')
     work = Path(work_dir).resolve()
     require(CHECKS.resolve() in work.parents, 'work directory must be an owned checks child')
@@ -70,8 +72,8 @@ def verify_repository(seed, expected_seed_sha256, metadata_url, targets_url,
                       fetcher=fetcher or Urllib3Fetcher(socket_timeout=10, chunk_size=8192),
                       config=config, bootstrap=seed)
     updater.refresh()
-    info = updater.get_targetinfo('artifact.pub')
-    require(info is not None, 'artifact.pub absent from verified metadata')
+    info = updater.get_targetinfo(target_name)
+    require(info is not None, 'requested target absent from verified metadata')
     require(info.length == expected_target_size, 'independent target length mismatch')
     require(info.hashes.get('sha256') == expected_target_sha256, 'independent target digest mismatch')
     target = Path(updater.download_target(info))
@@ -89,7 +91,7 @@ def verify_repository(seed, expected_seed_sha256, metadata_url, targets_url,
     return {'state': 'target-verified-under-selected-bootstrap', 'update_started_at': started,
             'observed_at': datetime.now(timezone.utc).isoformat(), 'metadata': observed,
             'bootstrap_sha256': expected_seed_sha256,
-            'target': {'name': 'artifact.pub', 'size': len(raw), 'sha256': hashlib.sha256(raw).hexdigest()},
+            'target': {'name': target_name, 'size': len(raw), 'sha256': hashlib.sha256(raw).hexdigest()},
             'scope': 'One software target under the selected bootstrap, no ceremony-origin or full release/Veronica authorization claim'}
 
 
@@ -98,19 +100,22 @@ def deadline(signum, frame):
 
 
 def main():
+    lock = json.loads((ROOT / 'requirements.lock').read_text())
+    require(set(lock['targets']) == set(TARGET_NAMES), 'target allowlist drift')
     parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument('--target', required=True, choices=TARGET_NAMES)
     parser.add_argument('--work-dir', required=True, type=Path)
     args = parser.parse_args()
-    lock = json.loads((ROOT / 'requirements.lock').read_text())
     check_environment(lock)
     b = lock['bootstrap']
+    expected = lock['targets'][args.target]
     seed = (ROOT / b['filename']).read_bytes()
     require(len(seed) == b['size'], 'bootstrap length mismatch')
     previous = signal.signal(signal.SIGALRM, deadline)
     signal.setitimer(signal.ITIMER_REAL, 120)
     try:
         result = verify_repository(seed, b['sha256'], b['metadata_base_url'], b['target_base_url'],
-                                   b['expected_target_size'], b['expected_target_sha256'], args.work_dir)
+                                   args.target, expected['size'], expected['sha256'], args.work_dir)
         print(json.dumps(result, indent=2))
     finally:
         signal.setitimer(signal.ITIMER_REAL, 0)

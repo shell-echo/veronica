@@ -120,7 +120,7 @@ PSF、CC0、Apache/BSD/MIT及Requests NOTICE/libffi等具体文本；空元数�
 独立义务，不能由wheel根LICENSE或旧cryptography50.0.2库存覆盖本片50.0.1。
 
 [PyPI Integrity API](https://docs.pypi.org/api/integrity/)提供发布材料而非验证
-结果。逐文件观察为13份200、9份404及7份传输不可用；状态与public publisher
+结果。逐文件观察为14份200、9份404及6份传输不可用；状态与public publisher
 声明保存在表中，旧25项和四新包保各自观察时间。200不等认证，404不证明恶意/无合法发布，其它失败不当
 “无attestation”。没有验证任何attestation或从响应反选独立预期publisher，
 全部29个独立发布认证仍未证；HTTPS/hash/Git blob不替代该边界。

@@ -3,8 +3,9 @@
 [CT224 单一验证器准入核定](plans/CT224_COSIGN_VERIFIER_ADMISSION.md)
 `blocked / verifier-execution-preconditions`：选择Cosign v3.1.4，三元数据/
 25许可引用来源分类/261版本查询及声明摘要KMS正负例已核；4组件5通告线索
-未完成适用性，许可/完整发布信任未闭。CLI二进制未取、执行0；验证/双审
-另核，不把版本选择或报告通过当准入，OpenBao/native及真实source仍未证。
+未完成适用性，许可/完整发布信任未闭。CLI二进制未取、执行0；9路径/1,060
+链接/2,548保护通过，一轮修正原公钥字节锁后精确实质双审各0/0/0。实质
+保持，最终组合/新head自动审查与topic同步另核，PR人工亲自合并；工具仍未准入。
 
 [CT223 OpenBao 精确版本许可处置](plans/CT223_OPENBAO_LICENSE_DISPOSITION.md)
 `accepted / exact-version-license-disposition`：新发现作者新增MIT的固定

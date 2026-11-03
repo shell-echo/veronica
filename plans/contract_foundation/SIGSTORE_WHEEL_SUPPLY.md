@@ -46,9 +46,9 @@ ZIP路径、唯一成员、类型、解压边界/无startup hook、身份及Pyth
 cryptography的PyPI与METADATA Python约束顺序/空格不同，原三项约束均保留，
 显式3.13.16满足；不是文本同字节，也不以任意归一化隐藏差异。
 
-[许可库存](../../tools/sigstore_probe/THIRD_PARTY_LICENSES.md)核实际37个成员、
-34份原文：25份在新页，9份按完整SHA引用已保留原文。保留MPL/ISC/Unlicense/
-PSF、Apache/BSD/MIT及Requests NOTICE/libffi等具体文本；空元数据不当无许可。
+[许可库存](../../tools/sigstore_probe/THIRD_PARTY_LICENSES.md)核实际38个成员、
+35份原文：25份在新页，10份按完整SHA引用已保留原文。保留MPL/ISC/Unlicense/
+PSF、CC0、Apache/BSD/MIT及Requests NOTICE/libffi等具体文本；空元数据不当无许可。
 四个原生wheel另有4个SBOM、188条组件声明，含构建/重复/本地来源；不证明
 精确实际编入集合。Rust原source/额外通知与OpenSSL4.0.2及系统动态库仍有
 独立义务，不能由wheel根LICENSE或旧cryptography50.0.2库存覆盖本片50.0.1。

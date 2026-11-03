@@ -1,6 +1,6 @@
 # Sigstore 候选 wheel 的许可与通知库存
 
-仅收录29个隔离wheel实际携带的37个许可/通知文件，按原字节SHA去重为34份文本。
+仅收录29个隔离wheel实际携带的38个许可/通知文件，按原字节SHA去重为35份文本。
 相同原文复用仓库已保留的TUF工具通知；其它全文列在本页。此表不是完整原生
 传递许可/精确链接组成或分发批准，未获安装/执行准入。没有创建运行环境或分发包。
 
@@ -27,7 +27,7 @@
 | rfc3161-client@1.0.9 | `rfc3161_client-1.0.9.dist-info/licenses/LICENSE` [0d542e0c8804](../tuf_probe/THIRD_PARTY_LICENSES.md#l025) |
 | rfc8785@0.1.4 | `rfc8785-0.1.4.dist-info/LICENSE` [0d542e0c8804](../tuf_probe/THIRD_PARTY_LICENSES.md#l025) |
 | rich@15.0.0 | `rich-15.0.0.dist-info/licenses/LICENSE` [deed7c17a431](#s022) |
-| securesystemslib@1.3.1 | `securesystemslib-1.3.1.dist-info/licenses/LICENSE` [6357addf59ba](../tuf_probe/THIRD_PARTY_LICENSES.md#l004) |
+| securesystemslib@1.3.1 | `securesystemslib-1.3.1.dist-info/licenses/LICENSE` [6357addf59ba](../tuf_probe/THIRD_PARTY_LICENSES.md#l004)<br>`securesystemslib/_vendor/ed25519/LICENSE` [a2010f343487](../tuf_probe/THIRD_PARTY_LICENSES.md#l003) |
 | sigstore-models@0.0.6 | `sigstore_models-0.0.6.dist-info/licenses/LICENSE` [860e3d7a86b8](#s023) |
 | sigstore-rekor-types@0.0.18 | `sigstore_rekor_types-0.0.18.dist-info/LICENSE` [0d542e0c8804](../tuf_probe/THIRD_PARTY_LICENSES.md#l025) |
 | sigstore@4.5.1 | `sigstore-4.5.1.dist-info/licenses/LICENSE` [cfc7749b96f6](#s007) |

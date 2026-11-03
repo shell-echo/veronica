@@ -17,7 +17,7 @@ root在原uv.lock中是editable源码，本表另用已锁PyPI4.5.1 wheel，并�
 `admission`中的安装、验证器执行、完整许可、安全及独立发布认证均为false。
 无需安装本候选即可读取表和文档；不得手改布尔或删依赖来获得准入。
 
-[许可库存](THIRD_PARTY_LICENSES.md)保存原wheel的37个许可/通知成员；相同
+[许可库存](THIRD_PARTY_LICENSES.md)保存原wheel的38个许可/通知成员；相同
 原文按SHA引用既有TUF工具文本，未重复复制。表中`text_reference`的本地
 fragment以该库存页为基址；跨文件引用仍须保留全部原文。未来安装/分发前
 还须补全原生依赖的通知/条件，不由主包LICENSE代替。

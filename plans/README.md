@@ -1,8 +1,9 @@
 # 实施切片计划索引
 
 [CT235 tsp-asn1单文件来源与许可上下文](CT235_TSP_ASN1_PROVENANCE.md)
-`in_progress / tsp-asn1-file-provenance-static`：核原文件创建/改依赖/迁移与
-当前源码引用，区分原许可支持和未证归属；不改原空字段或放开任何准入。
+`accepted / tsp-asn1-file-provenance-static`：原仓库链、早期PyCA块/许可时点
+及当前引用已核，10路径/1279链接通过，实质双审各0/0/0，有限交付已提交；
+一轮关闭锚点P3，现存本地类型权利/native仍未知，不改原空字段或五false。
 
 [CT234 RFC3161声明来源的原始许可核定](CT234_RFC3161_NATIVE_LICENSES.md)
 `accepted / rfc3161-declared-source-license-inventory`：43 registry/两qualified

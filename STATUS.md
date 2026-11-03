@@ -1,9 +1,10 @@
 # Veronica 项目状态
 
 [CT235 tsp-asn1单文件来源与许可上下文](plans/CT235_TSP_ASN1_PROVENANCE.md)
-`in_progress / tsp-asn1-file-provenance-static`：已对回原创建/改依赖/迁移与
-早期PyCA同字节块；现存本地类型/修改的完整来源及条款仍未闭，全部准入
-false保持。正在验证与精确独立双审，不提前记录接受或远端结果。
+`accepted / tsp-asn1-file-provenance-static`：原创建/改依赖/迁移与早期PyCA
+同字节块/原条款时点已核；10路径/1279链接通过，实质双审各0/0/0，有限
+交付已提交。一轮关闭源码锚点P3；现存本地类型/修改的完整权利、实际
+native仍未证，五false保持。最终组合/新head同步和自动审查在Git/PR现场另核。
 
 [CT234 RFC3161声明来源的原始许可核定](plans/CT234_RFC3161_NATIVE_LICENSES.md)
 `accepted / rfc3161-declared-source-license-inventory`：45声明/43原包及15

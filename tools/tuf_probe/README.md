@@ -13,7 +13,8 @@ Application依赖锁、Veronica来源provider或领域授权入口。范围和�
 执行前置关闭后，使用清空环境、`-I -B`及本工具专用venv；只传PATH/LC_ALL/
 LANG/自有TMPDIR。若使用既有credential-free `127.0.0.1:7890`代理，显式传该
 固定地址；直连则显式禁用代理，不能继承任意proxy/CA/credential变量。不关闭
-TLS校验。私有工作目录必须为`.checks/`下尚不存在的新子目录，探针限制120秒
+TLS校验。TMPDIR及私有工作目录必须在`.checks/ct226-20261103/`下，后者须为
+尚不存在的新子目录；拒绝其它任务子树。探针限制120秒
 墙钟、socket10秒、根轮换32、delegation8及各元数据长度，不重用用户缓存。
 
 静态恢复检查使用宿主标准库Python：

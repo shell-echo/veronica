@@ -149,6 +149,22 @@ class ProtocolTests(unittest.TestCase):
             with self.assertRaisesRegex(ValueError, 'unexpected inherited environment'):
                 check_network_environment()
 
+    def test_other_task_work_directory_is_rejected_before_fetch(self):
+        seed, fetcher = repository()
+        outside = CHECKS.parent / (self.work.parent.name + '-outside')
+        self.assertFalse(outside.exists())
+        with self.assertRaisesRegex(ValueError, 'owned checks child'):
+            verify_repository(seed, hashlib.sha256(seed).hexdigest(), META, TARGETS,
+                              len(PAYLOAD), hashlib.sha256(PAYLOAD).hexdigest(), outside, fetcher)
+        self.assertEqual(fetcher.calls, [])
+        self.assertFalse(outside.exists())
+
+    def test_other_task_temporary_directory_is_rejected(self):
+        env = {'PATH': '/usr/bin:/bin', 'LC_ALL': 'C', 'TMPDIR': str(CHECKS.parent), 'no_proxy': '*'}
+        with patch.dict(os.environ, env, clear=True):
+            with self.assertRaisesRegex(ValueError, 'owned checks temporary directory'):
+                check_network_environment()
+
 
 if __name__ == '__main__':
     unittest.main(verbosity=2)

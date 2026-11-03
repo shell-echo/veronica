@@ -11,7 +11,7 @@ import signal
 import sys
 
 ROOT = Path(__file__).resolve().parent
-CHECKS = ROOT.parents[1] / 'plans/contract_foundation/.checks'
+CHECKS = ROOT.parents[1] / 'plans/contract_foundation/.checks/ct226-20261103'
 
 
 def require(value, message):

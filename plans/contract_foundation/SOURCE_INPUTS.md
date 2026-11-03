@@ -6,6 +6,7 @@
 RFC SBOM的43 registry checksum/2 VCS-local身份；验证侧hashlib/PKCS7与
 请求构建sha2仅作可见源关系。没有实际native/初始化/SDK排除或隔离driver，
 原block-buffer匹配及五false保持，不提供Veronica来源/current或授权。
+精确实质独立双审各0/0/0，有限静态交付已提交，无集中返修。
 
 ## Pydantic 原生声明的必要替换闭包
 

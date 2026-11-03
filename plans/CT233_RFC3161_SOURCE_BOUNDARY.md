@@ -2,7 +2,7 @@
 
 ## 状态、Scope 与输入
 
-`in_progress / rfc3161-source-conditions-static`。起始三棵树干净，execution
+`accepted / rfc3161-source-conditions-static`。起始三棵树干净，execution
 baseline仅在任务上下文锁定；主会话唯一writer，独立topic，双reviewer只读。
 沿[当前候选核定](contract_foundation/SIGSTORE_WHEEL_SUPPLY.md)、
 [单一keyless入口](contract_foundation/SIGSTORE_VERIFIER_COMPARISON.md)、
@@ -63,3 +63,18 @@ Rollback用新显式提交，不重写共享历史、改旧证据或清理用户
 待人工亲自合并。有限accepted只覆盖源条件核定，真实修复制品仍缺；保持
 实际风险排除0与全部准入false。发布认证/完整许可/构建/SDK/隔离未知不
 放行；自动审查/最终组合与同步按现场核，不预记未发生的通过。
+
+## 当前有限交付与验证
+
+源码条件核定已提交，精确实质独立双审各P1/P2/P3=0/0/0，无集中返修或
+Scope偏差。实质验证通过8路径/1109本地链接，两实际wheel size/SHA/0400、
+45包成员/14 RFC原文件/43 registry checksum及两qualified身份已核；6个
+Python命名上下文只记录显式call，不能当完整运行图或新行为测试。
+
+候选表/notice原字节、29项/37边/五false及旧安全时点保持；C1/机器/32CSV
+未变，旧两树各50测试与原4反例只按各33未变输入复用，未重跑旧suite或
+全仓保护扫描。最终六管理页仅补查受影响diff/链接/Git检查，两个实质页
+保持已审字节，复用原源/制品证据；最终组合/远端/自动审查按现场核。
+
+真实修复制品、native实际编入/初始化/SDK/隔离、完整许可和独立发布认证
+仍未证明；本片无候选/原tests/PoC执行，实际风险排除0，不提高执行准入。

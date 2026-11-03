@@ -1,9 +1,11 @@
 # Veronica 项目状态
 
 [CT233 RFC3161/block-buffer源码边界核定](plans/CT233_RFC3161_SOURCE_BOUNDARY.md)
-`in_progress / rfc3161-source-conditions-static`：核已选SDK验证入口与请求构建
-的原源码路径、45包成员/14原文件/43 registry与两qualified身份已核。
-8路径/1109链接通过，待精确独立双审；实际风险排除0，清单与五false保持。
+`accepted / rfc3161-source-conditions-static`：验证/请求构建/初始化源边界、
+45包成员/14原文件/43 registry checksum与两qualified身份已核；8路径/
+1109链接通过，精确实质双审各0/0/0，有限交付已提交，无集中返修。
+没有新修复wheel或执行driver，实际风险排除0；29项/notice/五false保持，
+完整许可/发布认证/native/SDK仍未证，新head同步/自动审查在Git/PR现场另核。
 
 [CT232 Pydantic原生修复的必要闭包](plans/CT232_PYDANTIC_NATIVE_CLOSURE.md)
 `accepted / pydantic-native-closure-static`：四包136RECORD/118源成员、101 registry

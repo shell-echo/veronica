@@ -123,7 +123,7 @@ PSF、CC0、Apache/BSD/MIT及Requests NOTICE/libffi等具体文本；空元数�
 RFC3161同一45声明来源：43实际registry原包共11497637 bytes，SHA全部对
 原SBOM/Cargo checksum，另核两个qualified的原owner/workspace。43归档
 91个命名候选、qualified四份根许可及一份完整源许可头，共51份不同原材料；
-25份复用可直接重算源SHA的既有正文，26份按原字节存入
+24份复用可直接重算源SHA的既有正文，27份按原字节存入
 [UTF8文本数据](../../tools/sigstore_probe/RFC3161_NATIVE_LICENSE_TEXTS.json)。
 vcpkg的两份CRLF原许可无损保留，未将显示缩进/换行变体当同字节原文。
 候选数含一个Perl copyright helper源文件，该文件不是独立许可grant。

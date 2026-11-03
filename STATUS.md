@@ -1,5 +1,10 @@
 # Veronica 项目状态
 
+[CT226 单一 artifact key 的 TUF 核验](plans/CT226_TUF_ARTIFACT_KEY_VERIFICATION.md)
+`in_progress / tuf-artifact-key-under-selected-bootstrap`：六wheel及声明native
+superset静态审查形成，待精确执行前双审后再运行。Cosign/原生诊断仍未准入，
+当前未取得真实TUF通过或Veronica来源/current；来源未知不授权。
+
 [CT225 Cosign 实际候选字节绑定](plans/CT225_COSIGN_BINARY_BINDING.md)
 `accepted / quarantined-binary-binding-subset`：实际3.1.4候选大小/hash已核，
 既选key下实际文件验签通过，同大小单字节篡改拒绝；无执行位、执行0。

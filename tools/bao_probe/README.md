@@ -1,5 +1,9 @@
 # OpenBao 候选采集表
 
+[独立TUF工具](../tuf_probe/README.md)仅补单一artifact.pub来源链；当前
+执行前候选，尚未证明TUF通过，采集表不充当该工具的依赖锁或执行入口。
+Cosign/OpenBao/native与Veronica原来源准入保持关闭。
+
 当前仅有[静态采集表](artifacts.lock.json)，**没有已准入工具/探针或运行消费者**。
 它固定OpenBao v2.7.2、Cosign v3.1.4及公开根/签名/SBOM引用，便于核查已下载
 元数据和候选字节；不等于执行准入、Application lock或平台Gate。

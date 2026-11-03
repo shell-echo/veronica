@@ -1,5 +1,9 @@
 # 实施切片计划索引
 
+[CT226 单一 artifact key 的 TUF 来源链核验](CT226_TUF_ARTIFACT_KEY_VERIFICATION.md)
+`in_progress / tuf-artifact-key-under-selected-bootstrap`：先锁Python TUF小闭包
+并完成执行前双审，前置具备后核实际根更新/current元数据与单目标绑定。
+
 [CT225 Cosign 实际候选字节绑定](CT225_COSIGN_BINARY_BINDING.md)
 `accepted / quarantined-binary-binding-subset`：已隔离采集固定3.1.4候选，
 实际大小/hash及既选key下文件签名正/同大小篡改负例通过，未执行。10路径/

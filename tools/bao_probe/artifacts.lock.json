@@ -145,7 +145,6 @@
     "security_approved": false,
     "declared_digest_signature_verified_under_selected_key": true,
     "wrong_digest_rejected": true,
-    "tuf_verified": false,
     "tlog_verified": false,
     "sct_verified": false,
     "keyless_verified": false,
@@ -158,6 +157,17 @@
     "report": "../../plans/contract_foundation/COSIGN_VERIFIER_ADMISSION.md",
     "actual_binary_signature_verified_under_selected_key": true,
     "wrong_binary_rejected": true,
-    "actual_binary_verification_report": "../../plans/contract_foundation/COSIGN_BINARY_BINDING.md"
+    "actual_binary_verification_report": "../../plans/contract_foundation/COSIGN_BINARY_BINDING.md",
+    "tuf_targets": {
+      "artifact.pub": {
+        "state": "pending-pre-execution-review",
+        "verified": false,
+        "report": "../../plans/contract_foundation/TUF_ARTIFACT_KEY_VERIFICATION.md"
+      },
+      "trusted_root.json": {
+        "state": "not-verified",
+        "verified": false
+      }
+    }
   }
 }

@@ -1,5 +1,12 @@
 # C3 来源接口与未证义务
 
+## 单一软件key的TUF补证候选
+
+[CT226](../CT226_TUF_ARTIFACT_KEY_VERIFICATION.md)的[核定](TUF_ARTIFACT_KEY_VERIFICATION.md)
+只补artifact.pub在显式官方bootstrap下的TUF链。当前静态依赖核查已形成，
+执行前双审/真实诊断尚待；不改变Cosign未准入、trusted_root.json未核及
+原组织/合法read/current未知不得授权边界。
+
 ## 实际候选字节与有限签名核查
 
 [CT225](../CT225_COSIGN_BINARY_BINDING.md)的[实物核查](COSIGN_BINARY_BINDING.md)

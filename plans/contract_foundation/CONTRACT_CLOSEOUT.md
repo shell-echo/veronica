@@ -1,5 +1,12 @@
 # Contract 当前收口板与首个 Application 闭环
 
+## 软件key的有限来源补证
+
+[CT226](../CT226_TUF_ARTIFACT_KEY_VERIFICATION.md)正在核单一artifact.pub的
+[显式bootstrap下TUF链](TUF_ARTIFACT_KEY_VERIFICATION.md)，尚待执行前双审/
+真实诊断。仅Repository软件供给，不是Contract/平台Gate，Cosign/原生/真实
+来源/current仍blocked；旧机器/三Schema/32CSV/C1/CT215与架构输入保持。
+
 ## 实际候选字节补证
 
 [CT225](../CT225_COSIGN_BINARY_BINDING.md)的[报告](COSIGN_BINARY_BINDING.md)

@@ -107,9 +107,10 @@ class ProtocolTests(unittest.TestCase):
 
     def test_expired_final_root_is_rejected(self):
         seed, fetcher = repository(expired_final_root=True)
-        with self.assertRaises(exceptions.ExpiredMetadataError):
+        with self.assertRaisesRegex(exceptions.ExpiredMetadataError, 'Final root.json is expired'):
             self.verify(seed, fetcher)
-        self.assertNotIn(META + 'timestamp.json', fetcher.calls)
+        self.assertNotIn(META + 'snapshot.json', fetcher.calls)
+        self.assertNotIn(TARGETS + 'artifact.pub', fetcher.calls)
 
     def test_rotation_without_new_root_threshold_is_rejected(self):
         seed, fetcher = repository(missing_new_signature=True)

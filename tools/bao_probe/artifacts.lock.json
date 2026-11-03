@@ -223,6 +223,21 @@
         "scope": "One software target under the selected bootstrap, no ceremony-origin or full release/Veronica authorization claim",
         "report": "../../plans/contract_foundation/TRUSTED_ROOT_TUF_VERIFICATION.md"
       }
+    },
+    "security_applicability": {
+      "scope": "Fixed v3.1.4 source conditions for a proposed local modern-bundle blob path; not binary reachability or security approval",
+      "advisories": [
+        "GO-2026-6225",
+        "GHSA-j6qf-3m9c-vwj3",
+        "GO-2026-5932",
+        "GO-2026-6860",
+        "GO-2026-6866"
+      ],
+      "original_predicates_identified": 5,
+      "actual_binary_exclusions_proven": 0,
+      "runtime_constraints_implemented": false,
+      "openpgp_range_end_is_module_split_not_code_fix": true,
+      "report": "../../plans/contract_foundation/COSIGN_BLOB_SECURITY_APPLICABILITY.md"
     }
   }
 }

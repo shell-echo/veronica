@@ -1,13 +1,19 @@
 # Cosign 单一验证器：版本选择与执行阻断
 
+[CT228有限安全适用性](COSIGN_BLOB_SECURITY_APPLICABILITY.md)已核五通告原谓词与
+固定blob入口/父hook/环境/格式分支、源读取和限时边界。实际candidate调用/
+传递init和运行约束未证，实际排除0；安全与执行保持未准入。OpenPGP根模块
+range终点仅是包拆分，不能称实现已修复；下方CT224扫描计数不作本次新扫描。
+
 [CT227](TRUSTED_ROOT_TUF_VERIFICATION.md)已于2026-11-03实际核trusted_root.json
 的TUF/独立6787-byte快照绑定；它仅验证opaque软件目标，不认证内含CA/日志
 key用途或取代许可/安全/完整发布验证前置，Cosign执行仍0。
 
 [CT226的单目标TUF核定](TUF_ARTIFACT_KEY_VERIFICATION.md)已于2026-11-03在
 显式root10下实际更新到root16并验证artifact.pub与独立177-byte预期相同。
-这只补单一软件key的时间点来源链；trusted_root.json/TLog/SCT/keyless及本
-报告Cosign许可/安全/完整发布信任未闭、执行0的结论保持。
+CT226只补软件key的时间点来源链，CT227另补trusted_root.json目标字节；
+内含key用途/撤销、TLog/SCT/keyless及Cosign许可/安全/完整发布信任仍未闭，
+执行0的结论保持。
 
 [CT224](../CT224_COSIGN_VERIFIER_ADMISSION.md)选定**Cosign v3.1.4 Darwin arm64**为
 下一准入候选，替代先前候选v3.1.3；状态为**selected-not-admitted**。版本选择
@@ -110,7 +116,7 @@ UNKNOWN查询。返回4个组件版本、5个通告ID。没有命中也不证明
 |---|---|---|
 | docker-credential-acr-env `82a0ddb27589` | [GO-2026-6225](https://raw.githubusercontent.com/golang/vulndb/master/data/osv/GO-2026-6225.json) | ACR registry识别/凭据发送；未证该计划中的blob命令调用适用性 |
 | go-chi/chi/v5 `v5.3.2` | [GHSA-j6qf-3m9c-vwj3](https://github.com/go-chi/chi/security/advisories/GHSA-j6qf-3m9c-vwj3) | ClientIPFromXFF服务端代理头；主源列<=5.3.2、修复5.4.0，未判该未运行命令可利用 |
-| x/crypto `v0.58.0` | [GO-2026-5932](https://raw.githubusercontent.com/golang/vulndb/master/data/osv/GO-2026-5932.json) | openpgp子包；该主源范围列v0.58.1伪版本修复，不等全部x/crypto调用 |
+| x/crypto `v0.58.0` | [GO-2026-5932](https://raw.githubusercontent.com/golang/vulndb/master/data/osv/GO-2026-5932.json) | openpgp子包；原range终点为包拆分，非OpenPGP实现修复；实际包族调用未证 |
 | x/net `v0.61.0` | [GO-2026-6860](https://raw.githubusercontent.com/golang/vulndb/master/data/osv/GO-2026-6860.json)、[GO-2026-6866](https://raw.githubusercontent.com/golang/vulndb/master/data/osv/GO-2026-6866.json) | HTML解析/渲染；主源列0.62.0修复，实际调用链未判 |
 
 四份Go主源published/modified为0001-01-01占位，不能据此判当前发布时间或

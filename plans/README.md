@@ -1,5 +1,10 @@
 # 实施切片计划索引
 
+[CT228 Cosign本地blob验证的安全适用性核定](CT228_COSIGN_SECURITY_APPLICABILITY.md)
+`accepted / cosign-blob-source-conditions-subset`：限定已有四组件/五通告，
+已核原谓词、入口/init/源边界，精确双审各0/0/0，有限交付已提交；
+实际binary排除0，不运行或准入候选。
+
 [CT227 trusted_root.json 的有限TUF核验](CT227_TRUSTED_ROOT_TUF_VERIFICATION.md)
 `accepted / trusted-root-tuf-dated-observation-subset`：22本地测试及一次
 新cache实读通过，6787-byte目标与独立文件相同；执行后精确双审各0/0/0，有限交付已提交，

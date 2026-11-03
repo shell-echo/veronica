@@ -1,5 +1,12 @@
 # C3 来源接口与未证义务
 
+## Pydantic 原生声明的必要替换闭包
+
+[CT232](../CT232_PYDANTIC_NATIVE_CLOSURE.md)核四个实际wheel/118包成员及
+core101条registry/checksum到固定原源；只有声明版本修复，不称实际编入/
+可达或SDK通过。两typing最低界纳入，旧25项/DNS/37适用边保持；新105查询
+与旧观察分时，全部准入false，RFC3161/native许可/认证及原领域未知仍阻断。
+
 ## DNS 单叶的有限静态修复
 
 [CT231](../CT231_DNS_LEAF_REMEDIATION.md)在[当前供给表](SIGSTORE_WHEEL_SUPPLY.md)

@@ -2,16 +2,20 @@
 
 本目录没有installer、验证器或运行入口。[采集表](requirements.lock)是JSON，
 不是pip输入、Application lock或执行授权；当前以固定原publisher图为seed，
-显式替换DNS单叶并核实际wheel。[计划](../../plans/CT231_DNS_LEAF_REMEDIATION.md)与
+显式替换DNS叶和Pydantic四包闭包并核实际wheel。[计划](../../plans/CT232_PYDANTIC_NATIVE_CLOSURE.md)与
 [核定](../../plans/contract_foundation/SIGSTORE_WHEEL_SUPPLY.md)界定范围。
 
 目标为sigstore4.5.1、CPython3.13.16 traditional GIL、Darwin arm64。
 29个wheel/37条适用运行边，显式保留pydantic[email]及其email-validator/
 dnspython；不含开发组，不采用原install清单的4.5.0，不执行pip/uv或build。
-dnspython由seed的2.8.0换为2.9.1，其余28wheel/运行边不变；实际consumer
+dnspython由seed的2.8.0换为2.9.1；实际consumer
 允许>=2.0.0，当前未启用DNS extras且无新增必需依赖。2.9.0实际wheel缺
 许可文件被拒，2.9.1保原ISC全文；不是publisher新发行的uv.lock或fresh
-resolution，未证明SDK运行兼容。
+resolution，未证明SDK运行兼容。现行再选pydantic2.14.2/core2.50.2及必需的
+typing-extensions4.16.0/typing-inspection0.4.4，其余25项/37适用边保持；
+不能只换core或遗漏两个typing最低界。四新包共118个Python/类型成员对原树，
+新core的101个SBOM registry版本/checksum对固定Cargo.lock，旧lru/PyO3
+受影响声明已更换；这不证明实际机器码、ABI或运行风险排除。
 root在原uv.lock中是editable源码，本表另用已锁PyPI4.5.1 wheel，并核原
 依赖声明；不能将editable节点当已认证二进制来源。
 

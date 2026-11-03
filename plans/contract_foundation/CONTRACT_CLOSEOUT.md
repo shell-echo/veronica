@@ -1,5 +1,12 @@
 # Contract 当前收口板与首个 Application 闭环
 
+## Pydantic 四包必要闭包的静态边界
+
+[CT232](../CT232_PYDANTIC_NATIVE_CLOSURE.md)选原作者已发Pydantic/core与两个
+必需typing升级，核实际制品/118源成员/101 native registry声明与checksum。
+原lru/PyO3受影响声明已替换，尚未独立验收；实际机器码/SDK/完整许可/认证
+及RFC3161风险不由此关闭，五项准入false，不提高Contract或平台Gate。
+
 ## DNS 单叶替换的静态边界
 
 [CT231](../CT231_DNS_LEAF_REMEDIATION.md)选2.9.1完整wheel代替seed受影响叶，

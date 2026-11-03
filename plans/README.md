@@ -1,5 +1,9 @@
 # 实施切片计划索引
 
+[CT232 Pydantic原生修复的必要闭包](CT232_PYDANTIC_NATIVE_CLOSURE.md)
+`in_progress / pydantic-native-closure-static`：核2.14.2/core2.50.2及必需两typing
+升级，共四包/其余25保持；原生声明不当机器码或安全通过，全部准入false。
+
 [CT231 DNS单叶候选修复](CT231_DNS_LEAF_REMEDIATION.md)
 `accepted / dns-leaf-static-remediation`：新叶166RECORD/162源成员、许可及
 consumer约束已核，精确实质双审各0/0/0，有限交付已提交；其余28项保持。

@@ -5,7 +5,8 @@
 [CT231](../CT231_DNS_LEAF_REMEDIATION.md)在[当前供给表](SIGSTORE_WHEEL_SUPPLY.md)
 显式替换dnspython2.9.1；只改变一个纯Python叶，原28项及图/原生结果保持。
 旧seed/query不冒称新叶认证或联合当前扫描；实际SDK/隔离、原生安全/许可与
-发布认证仍未证，不供Veronica原source/current或平台授权。
+发布认证仍未证，不供Veronica原source/current或平台授权。新叶166RECORD/
+162源成员与原ISC已核，精确实质独立双审各0/0/0；仅有限静态交付完成。
 
 ## 单一 keyless 候选的完整目标 wheel 清单
 

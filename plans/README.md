@@ -1,8 +1,9 @@
 # 实施切片计划索引
 
 [CT231 DNS单叶候选修复](CT231_DNS_LEAF_REMEDIATION.md)
-`in_progress / dns-leaf-static-remediation`：核dnspython2.9.1原修复/真实wheel/
-consumer及图约束，仅替换单叶；其余风险/认证及全部准入false保持。
+`accepted / dns-leaf-static-remediation`：新叶166RECORD/162源成员、许可及
+consumer约束已核，精确实质双审各0/0/0，有限交付已提交；其余28项保持。
+旧/新查询不合并为当前安全结论，安装/执行/完整许可/安全/认证均未准入。
 
 [CT230 单一Sigstore候选的目标wheel供给](CT230_SIGSTORE_WHEEL_SUPPLY.md)
 `accepted / sigstore-wheel-supply-static-subset`：4.5.1原图/29实际wheel/38许可成员

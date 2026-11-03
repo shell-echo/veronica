@@ -1,5 +1,12 @@
 # C3 来源接口与未证义务
 
+## 分析器与单一 keyless 候选的静态前置
+
+[CT229](../CT229_VERIFIER_ALTERNATIVES.md)的[比较](SIGSTORE_VERIFIER_COMPARISON.md)
+核成熟binary分析与较窄验证器；sigstore-python4.5.1实际wheel/原源与证书
+bundle输入路径可继续核查，但KMS不直接兼容，依赖/发布认证/实际验证与
+隔离未证。未知不准入，不供Veronica原source/current，原机器和上游保持。
+
 ## Cosign 源条件与实际可达性边界
 
 [CT228](../CT228_COSIGN_SECURITY_APPLICABILITY.md)的[核定](COSIGN_BLOB_SECURITY_APPLICABILITY.md)

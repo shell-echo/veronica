@@ -1,5 +1,12 @@
 # Contract 当前收口板与首个 Application 闭环
 
+## 单一 keyless 验证候选的静态比较
+
+[CT229](../CT229_VERIFIER_ALTERNATIVES.md)形成[成熟路线与实际wheel前置](SIGSTORE_VERIFIER_COMPARISON.md)，
+仅选sigstore-python4.5.1作后继keyless核查候选；不是运行适用性或安全准入。
+既有Cosign实际binary排除0，OpenBao/原source/current仍未证，不提升Contract
+或平台Gate；原资产/机器/32CSV/C1及架构输入保持。
+
 ## 软件验证器的有限安全核定
 
 [CT228](../CT228_COSIGN_SECURITY_APPLICABILITY.md)形成[五通告源条件](COSIGN_BLOB_SECURITY_APPLICABILITY.md)，

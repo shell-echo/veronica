@@ -1,5 +1,9 @@
 # 实施切片计划索引
 
+[CT229 验证器路线比较与单一keyless静态前置](CT229_VERIFIER_ALTERNATIVES.md)
+`in_progress / verifier-alternatives-static-intake`：比较成熟分析器与较窄验证器，
+核sigstore-python固定源码/实际wheel和既有bundle输入；不安装或运行新工具，未知不开放准入。
+
 [CT228 Cosign本地blob验证的安全适用性核定](CT228_COSIGN_SECURITY_APPLICABILITY.md)
 `accepted / cosign-blob-source-conditions-subset`：限定已有四组件/五通告，
 已核原谓词、入口/init/源边界，精确双审各0/0/0，有限交付已提交；

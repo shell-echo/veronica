@@ -1,9 +1,9 @@
 # Veronica 项目状态
 
 [CT227 trusted_root.json 的有限TUF核验](plans/CT227_TRUSTED_ROOT_TUF_VERIFICATION.md)
-`in_progress / trusted-root-tuf-under-selected-bootstrap`：22测试及一次实读通过，
+`accepted / trusted-root-tuf-dated-observation-subset`：22测试及一次实读通过，
 显式root10→16下6787-byte目标与独立原文件相同；执行前双审各0/0/0，执行后
-双审待。仅时间点目标字节关系，不认证内含CA/日志或开放Cosign/领域授权。
+双审各0/0/0，有限交付已提交。仅时间点目标字节关系，不认证内含CA/日志或开放Cosign/领域授权。
 
 [CT226 单一 artifact key 的 TUF 核验](plans/CT226_TUF_ARTIFACT_KEY_VERIFICATION.md)
 `accepted / tuf-artifact-key-dated-observation-subset`：14定向测试及一次真实

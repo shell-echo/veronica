@@ -2,7 +2,7 @@
 
 ## 状态、范围与适用输入
 
-`in_progress / trusted-root-tuf-under-selected-bootstrap`。main/实际远端及三棵树
+`accepted / trusted-root-tuf-dated-observation-subset`。main/实际远端及三棵树
 已核，execution baseline只在任务上下文锁定；独立topic，主会话唯一tracked
 writer。本次沿用用户提交/推送/处理PR授权；不改AGENTS、凭据、模型或保护。
 
@@ -88,12 +88,22 @@ SDK用例；**新的公网执行脚本须精确执行前独立双审关闭findin
 不改保护/买额度/绕过强制检查。PR按当前授权和实际规则处理，最终核已审
 树/本地/实际远端一致；若合并，清理精确已合并topic，保留archive tag。
 
+## 当前验证与审查结论
+
+22项本地测试与一次实际公开读通过；2026-11-03T09:01:46.862654Z至
+09:01:50.843581Z，从root10逐版更新到16，metadata16/824/166/14与独立
+6787-byte原目标相同。14路径/1,091链接/2,560保护/32原CSV保持；两树各33
+输入未变，旧50+50/4复用而非重跑。执行前/后精确独立双审均各0/0/0，
+一轮集中措辞修复关闭执行阶段P3；正常调试修正过期targets文案，未弱化拒绝。
+accepted仅本片Repository时间点字节交付，不提升payload语义/工具/平台准入。
+最终组合/新head自动审查、推送和实际同步按Git/PR现场另核，不提前记通过。
+
 ## 停止、Rollback、偏差与剩余风险
 
 原输入/Scope/验证实变先停并更新计划；字节/依赖/预期漂移、目标未通过却
 报成功、根或metadata过期、缓存/环境越界、必要finding未闭或真实source/
 current未知而产生授权均停止受影响后继，保留可审查现场，不降校验制造通过。
 若合法上游目标更新导致独立快照不符，保持拒绝，另核原来源，不照抄新值。
-Rollback用新显式提交/切片，不重写共享历史或清旧证据。当前无偏差；即使
+Rollback用新显式提交/切片，不重写共享历史或清旧证据。无Scope/权威偏差；此目标
 成功，仍只证明所选bootstrap下单一软件目标在该时刻的关系，其内语义、
 完整发布/许可安全、Cosign/OpenBao准入及Veronica原组织/current均分别未证。

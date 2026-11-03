@@ -1,8 +1,8 @@
 # 实施切片计划索引
 
 [CT227 trusted_root.json 的有限TUF核验](CT227_TRUSTED_ROOT_TUF_VERIFICATION.md)
-`in_progress / trusted-root-tuf-under-selected-bootstrap`：22本地测试及一次
-新cache实读通过，6787-byte目标与独立文件相同；执行后精确双审待，
+`accepted / trusted-root-tuf-dated-observation-subset`：22本地测试及一次
+新cache实读通过，6787-byte目标与独立文件相同；执行后精确双审各0/0/0，有限交付已提交，
 不提升内含信任或工具准入，不与旧公钥结果合成联合当前观察。
 
 [CT226 单一 artifact key 的 TUF 来源链核验](CT226_TUF_ARTIFACT_KEY_VERIFICATION.md)

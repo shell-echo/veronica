@@ -3,6 +3,7 @@ from datetime import datetime, timedelta, timezone
 import hashlib
 import os
 from pathlib import Path
+import subprocess
 import sys
 import tempfile
 import unittest
@@ -18,6 +19,7 @@ from tuf.ngclient.fetcher import FetcherInterface
 META = 'https://metadata.example/'
 TARGETS = 'https://targets.example/'
 PAYLOAD = b'synthetic fixture target\n'
+TRUSTED_ROOT_PAYLOAD = b'{"synthetic":true}\n'
 
 
 class MemoryFetcher(FetcherInterface):
@@ -34,7 +36,8 @@ class MemoryFetcher(FetcherInterface):
 
 def repository(*, expired_timestamp=False, expired_final_root=False,
                missing_old_signature=False, expired_bootstrap=False,
-               partial_old_threshold=False, missing_new_signature=False):
+               partial_old_threshold=False, missing_new_signature=False,
+               target_name='artifact.pub', expired_targets=False):
     now = datetime.now(timezone.utc)
     old = CryptoSigner.generate_ed25519()
     new = CryptoSigner.generate_ed25519()
@@ -57,7 +60,9 @@ def repository(*, expired_timestamp=False, expired_final_root=False,
         second.sign(old)
     if not missing_new_signature:
         second.sign(new, append=True)
-    target = Metadata(Targets(expires=now + timedelta(days=1), targets={'artifact.pub': TargetFile.from_data('artifact.pub', PAYLOAD)}))
+    payload = TRUSTED_ROOT_PAYLOAD if target_name == 'trusted_root.json' else PAYLOAD
+    target = Metadata(Targets(expires=now + timedelta(days=-1 if expired_targets else 1),
+                              targets={target_name: TargetFile.from_data(target_name, payload)}))
     target.sign(old)
     target_bytes = target.to_bytes()
     snap = Metadata(Snapshot(expires=now + timedelta(days=1), meta={'targets.json': MetaFile.from_data(1, target_bytes, ['sha256'])}))
@@ -67,7 +72,7 @@ def repository(*, expired_timestamp=False, expired_final_root=False,
     timestamp.sign(old)
     files = {META + '2.root.json': second.to_bytes(), META + 'timestamp.json': timestamp.to_bytes(),
              META + 'snapshot.json': snap_bytes, META + 'targets.json': target_bytes,
-             TARGETS + 'artifact.pub': PAYLOAD}
+             TARGETS + target_name: payload}
     return seed, MemoryFetcher(files)
 
 
@@ -77,9 +82,12 @@ class ProtocolTests(unittest.TestCase):
         self.addCleanup(self.temp.cleanup)
         self.work = Path(self.temp.name) / 'new-cache'
 
-    def verify(self, seed, fetcher, *, seed_sha=None, target_sha=None):
+    def verify(self, seed, fetcher, *, seed_sha=None, target_sha=None,
+               target_name='artifact.pub', target_size=None):
+        payload = TRUSTED_ROOT_PAYLOAD if target_name == 'trusted_root.json' else PAYLOAD
         return verify_repository(seed, seed_sha or hashlib.sha256(seed).hexdigest(), META, TARGETS,
-                                 len(PAYLOAD), target_sha or hashlib.sha256(PAYLOAD).hexdigest(), self.work, fetcher)
+                                 target_name, len(payload) if target_size is None else target_size,
+                                 target_sha or hashlib.sha256(payload).hexdigest(), self.work, fetcher)
 
     def test_old_and_new_root_signatures_allow_rotation(self):
         seed, fetcher = repository()
@@ -156,7 +164,7 @@ class ProtocolTests(unittest.TestCase):
         self.assertFalse(outside.exists())
         with self.assertRaisesRegex(ValueError, 'owned checks child'):
             verify_repository(seed, hashlib.sha256(seed).hexdigest(), META, TARGETS,
-                              len(PAYLOAD), hashlib.sha256(PAYLOAD).hexdigest(), outside, fetcher)
+                              'artifact.pub', len(PAYLOAD), hashlib.sha256(PAYLOAD).hexdigest(), outside, fetcher)
         self.assertEqual(fetcher.calls, [])
         self.assertFalse(outside.exists())
 
@@ -174,6 +182,63 @@ class ProtocolTests(unittest.TestCase):
             with self.subTest(encoding=encoding), patch.dict(os.environ, {**clean, '__CF_USER_TEXT_ENCODING': encoding}, clear=True):
                 with self.assertRaisesRegex(ValueError, 'unexpected system text encoding'):
                     check_network_environment()
+
+    def test_trusted_root_is_selected_and_verified(self):
+        seed, fetcher = repository(target_name='trusted_root.json')
+        result = self.verify(seed, fetcher, target_name='trusted_root.json')
+        self.assertEqual(result['target'], {'name': 'trusted_root.json', 'size': len(TRUSTED_ROOT_PAYLOAD),
+                                          'sha256': hashlib.sha256(TRUSTED_ROOT_PAYLOAD).hexdigest()})
+        self.assertEqual((self.work / 'targets/trusted_root.json').read_bytes(), TRUSTED_ROOT_PAYLOAD)
+        self.assertNotIn(TARGETS + 'artifact.pub', fetcher.calls)
+
+    def test_unapproved_target_is_rejected_before_fetch(self):
+        seed, fetcher = repository()
+        with self.assertRaisesRegex(ValueError, 'unapproved target name'):
+            self.verify(seed, fetcher, target_name='../unexpected.json')
+        self.assertEqual(fetcher.calls, [])
+        self.assertFalse(self.work.exists())
+
+    def test_cli_rejects_unselected_or_unapproved_target(self):
+        script = Path(__file__).resolve().parents[1] / 'probe.py'
+        for extra, message in [([], '--target'), (['--target', '../unexpected.json'], 'invalid choice')]:
+            with self.subTest(extra=extra):
+                result = subprocess.run([sys.executable, '-I', '-B', str(script), '--work-dir', str(self.work), *extra],
+                                        capture_output=True, text=True, timeout=5)
+                self.assertEqual(result.returncode, 2)
+                self.assertIn(message, result.stderr)
+                self.assertEqual(result.stdout, '')
+                self.assertFalse(self.work.exists())
+
+    def test_other_allowed_target_cannot_substitute_for_trusted_root(self):
+        seed, fetcher = repository()
+        with self.assertRaisesRegex(ValueError, 'requested target absent'):
+            self.verify(seed, fetcher, target_name='trusted_root.json')
+        self.assertNotIn(TARGETS + 'artifact.pub', fetcher.calls)
+        self.assertNotIn(TARGETS + 'trusted_root.json', fetcher.calls)
+
+    def test_trusted_root_independent_length_is_enforced(self):
+        seed, fetcher = repository(target_name='trusted_root.json')
+        with self.assertRaisesRegex(ValueError, 'independent target length mismatch'):
+            self.verify(seed, fetcher, target_name='trusted_root.json', target_size=len(TRUSTED_ROOT_PAYLOAD)+1)
+        self.assertNotIn(TARGETS + 'trusted_root.json', fetcher.calls)
+
+    def test_trusted_root_independent_digest_is_enforced(self):
+        seed, fetcher = repository(target_name='trusted_root.json')
+        with self.assertRaisesRegex(ValueError, 'independent target digest mismatch'):
+            self.verify(seed, fetcher, target_name='trusted_root.json', target_sha='0'*64)
+        self.assertNotIn(TARGETS + 'trusted_root.json', fetcher.calls)
+
+    def test_trusted_root_same_size_tampering_is_rejected(self):
+        seed, fetcher = repository(target_name='trusted_root.json')
+        fetcher.files[TARGETS + 'trusted_root.json'] = TRUSTED_ROOT_PAYLOAD[:-1] + bytes([TRUSTED_ROOT_PAYLOAD[-1] ^ 1])
+        with self.assertRaises(exceptions.LengthOrHashMismatchError):
+            self.verify(seed, fetcher, target_name='trusted_root.json')
+
+    def test_validly_signed_expired_targets_is_rejected(self):
+        seed, fetcher = repository(target_name='trusted_root.json', expired_targets=True)
+        with self.assertRaisesRegex(exceptions.ExpiredMetadataError, 'New targets is expired'):
+            self.verify(seed, fetcher, target_name='trusted_root.json')
+        self.assertNotIn(TARGETS + 'trusted_root.json', fetcher.calls)
 
 
 if __name__ == '__main__':

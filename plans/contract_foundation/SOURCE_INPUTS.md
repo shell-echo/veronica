@@ -1,5 +1,12 @@
 # C3 来源接口与未证义务
 
+## trusted_root.json 的单目标补证候选
+
+[CT227](../CT227_TRUSTED_ROOT_TUF_VERIFICATION.md)复用已审SDK核第二目标与
+独立6787-byte/SHA预期。当前[报告](TRUSTED_ROOT_TUF_VERIFICATION.md)记22项
+本地通过；执行前双审后已实际核root10→16/6787-byte原文件，执行后双审各0/0/0，有限交付已提交。
+只补时间点软件来源，不提供CA/日志/current授权。
+
 ## 单一软件key的有限TUF补证
 
 [CT226](../CT226_TUF_ARTIFACT_KEY_VERIFICATION.md)的[核定](TUF_ARTIFACT_KEY_VERIFICATION.md)

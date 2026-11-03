@@ -1,5 +1,12 @@
 # Contract 当前收口板与首个 Application 闭环
 
+## 第二软件目标的有限补证
+
+[CT227](../CT227_TRUSTED_ROOT_TUF_VERIFICATION.md)的[核定](TRUSTED_ROOT_TUF_VERIFICATION.md)
+仅扩trusted_root.json TUF字节来源；22本地测试及一次真实读取通过，
+独立6787-byte原文件一致，执行前双审各0/0/0，执行后双审各0/0/0，有限交付已提交。
+既有工具链复用不提升Contract Gate、Cosign准入或Veronica真实source/current。
+
 ## 软件key的有限来源补证
 
 [CT226](../CT226_TUF_ARTIFACT_KEY_VERIFICATION.md)已实读[单一artifact.pub的

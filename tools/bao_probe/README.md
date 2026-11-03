@@ -1,5 +1,10 @@
 # OpenBao 候选采集表
 
+[trusted_root目标核定](../../plans/contract_foundation/TRUSTED_ROOT_TUF_VERIFICATION.md)
+复用同一独立工具已实际核第二目标；22本地测试通过，新cache原文件与
+独立6787-byte预期一致，执行后精确双审待。两目标不同时间点不构成联合观察。
+不改公开根原字节预期、原八资产或未准入字段，不提升内含CA/日志信任。
+
 [独立TUF工具](../tuf_probe/README.md)已完成单一artifact.pub的时间点核验，
 仅显式root10→16下该目标与独立177-byte预期一致；见[结果](../../plans/contract_foundation/TUF_ARTIFACT_KEY_VERIFICATION.md)。
 表中分目标记录bootstrap/UTC/角色有效期，trusted_root.json未验，不用单一

@@ -237,15 +237,24 @@
     "official_selection": "https://docs.sigstore.dev/cosign/system_config/installation/",
     "origin_scope": "Explicit official HTTPS bootstrap selection; ceremony chain to root 10 not verified",
     "metadata_base_url": "https://tuf-repo-cdn.sigstore.dev/",
-    "target_base_url": "https://tuf-repo-cdn.sigstore.dev/targets/",
-    "target": "artifact.pub",
-    "expected_target_size": 177,
-    "expected_target_sha256": "59ebf97a9850aecec4bc39c1f5c1dc46e6490a6b5fd2a6cacdcac0c3a6fc4cbf"
+    "target_base_url": "https://tuf-repo-cdn.sigstore.dev/targets/"
   },
   "associated_notices": {
     "filename": "THIRD_PARTY_LICENSES.md",
     "size": 204125,
     "sha256": "fbc6f5563ca087d8d83435937f084216a4c604b33447a7d1692667e072559766",
     "scope": "Companion original license/notice texts for conservative declared superset; no source-to-binary or comprehensive rights attestation"
+  },
+  "targets": {
+    "artifact.pub": {
+      "size": 177,
+      "sha256": "59ebf97a9850aecec4bc39c1f5c1dc46e6490a6b5fd2a6cacdcac0c3a6fc4cbf",
+      "source": "https://raw.githubusercontent.com/sigstore/root-signing/2a6060ba53ac854c8ef4062486a1c1d3ff9e3718/targets/artifact.pub"
+    },
+    "trusted_root.json": {
+      "size": 6787,
+      "sha256": "6494e21ea73fa7ee769f85f57d5a3e6a08725eae1e38c755fc3517c9e6bc0b66",
+      "source": "https://raw.githubusercontent.com/sigstore/root-signing/2a6060ba53ac854c8ef4062486a1c1d3ff9e3718/targets/trusted_root.json"
+    }
   }
 }

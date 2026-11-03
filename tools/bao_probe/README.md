@@ -1,6 +1,6 @@
 # OpenBao 候选采集表
 
-当前仅有[静态元数据表](artifacts.lock.json)，**没有可执行工具/探针或消费者**。
+当前仅有[静态采集表](artifacts.lock.json)，**没有已准入工具/探针或运行消费者**。
 它固定OpenBao v2.7.2、Cosign v3.1.4及公开根/签名/SBOM引用，便于核查已下载
 元数据和候选字节；不等于执行准入、Application lock或平台Gate。
 
@@ -25,9 +25,11 @@
 表中处置注记不开放执行，原assets/SHA/未准入字段和SBOM均保持。
 
 [当前验证器核定](../../plans/contract_foundation/COSIGN_VERIFIER_ADMISSION.md)选择v3.1.4
-代替原候选3.1.3，状态selected-not-admitted：3元数据已核，二进制未取得，
-25引用来源已分类但实际许可/安全/发布信任未闭。OpenSSL仅验声明摘要的
-签名关系，不是实际binary验证；原3.1.3实体不改且不能当3.1.4字节证据。
+代替原候选3.1.3，状态selected-not-admitted：3元数据已核，25引用来源已分类。
+[实际候选核查](../../plans/contract_foundation/COSIGN_BINARY_BINDING.md)另补隔离
+取得3.1.4二进制/hash及既选key下实际文件签名正/篡改负例；候选0400、未运行，
+`quarantined_metadata=false`不表示二进制未取得。实际许可/安全/完整发布信任
+仍未闭；原3.1.3实体不改且不能当3.1.4字节证据。
 公开artifact.pub锁已纠正为同一固定官方源的177-byte原文件；旧178-byte
 记录属于本地追加LF派生，不是官方原字节。原字节下摘要正负例已复验，
 其余公开根保持，未增加TUF/当前性或执行准入结论。

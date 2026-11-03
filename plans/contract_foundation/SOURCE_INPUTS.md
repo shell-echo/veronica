@@ -1,11 +1,21 @@
 # C3 来源接口与未证义务
 
+## 实际候选字节与有限签名核查
+
+[CT225](../CT225_COSIGN_BINARY_BINDING.md)的[实物核查](COSIGN_BINARY_BINDING.md)
+已隔离取得3.1.4候选并核大小/hash与既选key下实际文件签名正/篡改负例；
+这补实物绑定，不证明TUF/current/TLog/SCT/keyless、许可或安全。候选未运行，
+未提供Veronica原组织来源/委任/current。10路径/1,070链接/2,550保护通过，
+一轮阶段措辞P3修复后精确实质双审各0/0/0；四实质保持，最终组合/自动
+检查/同步按Git与PR现场另记，原50+50/4按33未变输入复用，本次suite/native0。
+
 ## 单一发布验证器的执行前置
 
 [CT224](../CT224_COSIGN_VERIFIER_ADMISSION.md)的[核定](COSIGN_VERIFIER_ADMISSION.md)
 选择Cosign3.1.4但未准入，25引用来源分类不证明actual binary许可；4组件/
 5通告线索未完成窄用途判定，声明摘要KMS签名不供完整发布信任。三元数据
-已核，CLI未取/未执行，工具/native仍blocked，不供原组织source/current。
+已核；CT224阶段CLI未取，CT225已隔离取得但未执行。工具/native仍blocked，
+不供原组织source/current。
 一轮更正原公钥177-byte字节锁并复验正负例，9路径/1,060链接/2,548保护通过，
 精确实质双审各0/0/0；实质保持，最终组合/新head自动审查与topic同步另核，
 PR人工亲自合并，原50+50/4按33未变输入复用而非新跑。

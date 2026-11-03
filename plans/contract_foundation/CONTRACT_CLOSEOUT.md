@@ -1,5 +1,14 @@
 # Contract 当前收口板与首个 Application 闭环
 
+## 实际候选字节补证
+
+[CT225](../CT225_COSIGN_BINARY_BINDING.md)的[报告](COSIGN_BINARY_BINDING.md)
+补实际3.1.4文件大小/hash及既选key下签名正/同大小篡改负例；只隔离数据
+采集、无候选执行。许可/安全适用性/完整发布信任仍未闭，工具/native与真实
+来源/current仍blocked，原机器与上游保持。10路径/1,070链接/2,550保护通过，
+一轮阶段措辞P3修复后实质双审各0/0/0；四实质保持，最终组合/自动检查/
+同步按Git与PR现场另记。旧50+50/4按33未变输入复用，本次suite/native未跑。
+
 ## 单一验证器选定后的执行阻断
 
 [CT224](../CT224_COSIGN_VERIFIER_ADMISSION.md)的[报告](COSIGN_VERIFIER_ADMISSION.md)

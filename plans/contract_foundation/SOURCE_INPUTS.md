@@ -1,5 +1,12 @@
 # C3 来源接口与未证义务
 
+## 实际候选字节与有限签名核查
+
+[CT225](../CT225_COSIGN_BINARY_BINDING.md)的[实物核查](COSIGN_BINARY_BINDING.md)
+已隔离取得3.1.4候选并核大小/hash与既选key下实际文件签名正/篡改负例；
+这补实物绑定，不证明TUF/current/TLog/SCT/keyless、许可或安全。候选未运行，
+未提供Veronica原组织来源/委任/current，验证/双审及交付另核。
+
 ## 单一发布验证器的执行前置
 
 [CT224](../CT224_COSIGN_VERIFIER_ADMISSION.md)的[核定](COSIGN_VERIFIER_ADMISSION.md)

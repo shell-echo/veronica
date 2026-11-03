@@ -132,8 +132,8 @@
   "verifier_assessment": {
     "version": "3.1.4",
     "state": "selected-not-admitted",
-    "binary_acquired": false,
-    "actual_binary_hash_verified": false,
+    "binary_acquired": true,
+    "actual_binary_hash_verified": true,
     "metadata_files_verified": 3,
     "sbom_package_entries": 262,
     "license_ref_entries_source_classified": 25,
@@ -155,6 +155,9 @@
       "issuer": "https://accounts.google.com",
       "source": "https://docs.sigstore.dev/cosign/system_config/installation/"
     },
-    "report": "../../plans/contract_foundation/COSIGN_VERIFIER_ADMISSION.md"
+    "report": "../../plans/contract_foundation/COSIGN_VERIFIER_ADMISSION.md",
+    "actual_binary_signature_verified_under_selected_key": true,
+    "wrong_binary_rejected": true,
+    "actual_binary_verification_report": "../../plans/contract_foundation/COSIGN_BINARY_BINDING.md"
   }
 }

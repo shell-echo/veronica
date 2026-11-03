@@ -3,7 +3,9 @@
 [CT224](../CT224_COSIGN_VERIFIER_ADMISSION.md)选定**Cosign v3.1.4 Darwin arm64**为
 下一准入候选，替代先前候选v3.1.3；状态为**selected-not-admitted**。版本选择
 完成，执行准入尚未完成，按停止条件不运行候选。原v3.1.3安装不改、不删除。
-没有下载任何Cosign候选二进制或执行help/version，OpenBao/native也未运行。
+CT224阶段没有取得3.1.4二进制；[CT225实际文件核查](COSIGN_BINARY_BINDING.md)
+已补隔离采集/hash和既选key下文件验签正/篡改负例，尚未执行help/version
+或其它候选命令，OpenBao/native也未运行。下方许可/安全仍保CT224快照范围。
 
 ## 版本比较及精确制品
 
@@ -29,16 +31,16 @@ Apache-2.0，与[固定源码LICENSE](https://raw.githubusercontent.com/sigstore
 逐字节相同，不能代全部组件/通知闭包。新候选4个固定制品如下，完整URL也在
 [采集表](../../tools/bao_probe/artifacts.lock.json)，全部executable_admitted=false。
 
-| 文件 | bytes | SHA-256 | 本次取得 |
+| 文件 | bytes | SHA-256 | 当前采集 |
 |---|---:|---|---|
-| [cosign-darwin-arm64](https://github.com/sigstore/cosign/releases/download/v3.1.4/cosign-darwin-arm64) | 99023586 | `9f9b8cd557cf2e5b3df3373a00baa005a86b02391e3e06dd0ce37b3a1533d3a4` | 否，仅发布声明 |
+| [cosign-darwin-arm64](https://github.com/sigstore/cosign/releases/download/v3.1.4/cosign-darwin-arm64) | 99023586 | `9f9b8cd557cf2e5b3df3373a00baa005a86b02391e3e06dd0ce37b3a1533d3a4` | CT225已隔离取得并核实际字节，未准入 |
 | [cosign-darwin-arm64-kms.sigstore.json](https://github.com/sigstore/cosign/releases/download/v3.1.4/cosign-darwin-arm64-kms.sigstore.json) | 3889 | `9d3eb91d2cb1b3d08ea6f7c18a4c7e16dfbf71860f50030b6cee1136da797fbe` | 是，实际大小/SHA匹配 |
 | [cosign-darwin-arm64.sigstore.json](https://github.com/sigstore/cosign/releases/download/v3.1.4/cosign-darwin-arm64.sigstore.json) | 6699 | `aa0370256b42e2a510d98cc48a66f2bdb801885c4a0f0079d612803dd9427dc4` | 是，实际大小/SHA匹配 |
 | [cosign-darwin-arm64_3.1.4_darwin_arm64.sbom.json](https://github.com/sigstore/cosign/releases/download/v3.1.4/cosign-darwin-arm64_3.1.4_darwin_arm64.sbom.json) | 449199 | `2a2a0919be64cb2e07e4d9ccebe27b24802bea027437626e0465e8982d464261` | 是，实际大小/SHA匹配 |
 
 原v3.1.3实体的139,618,946 bytes及原hash/KMS局部验签只保[原审计](OPENBAO_TOOLING_ADMISSION.md)
 范围，不作为99,023,586-byte新候选的字节证据。新SBOM内二进制摘要与发布声明
-相同，仍非本次取得实际二进制的证明。
+相同；实际取得及hash另由CT225实物核查证明，不能仅凭SBOM的同值声明。
 
 ## 许可来源分类：25项不是25个“未知独立许可证”
 
@@ -107,7 +109,7 @@ UNKNOWN查询。返回4个组件版本、5个通告ID。没有命中也不证明
 发布说明。计划的窄用途并无意使用registry/HTML/PGP/HTTP服务端，但这里没有
 完成实际制品调用链/隔离验证，不凭意图宣称这些线索已排除。安全准入未通过。
 
-## 发布信任：只验证声明摘要，不冒称验证了二进制
+## 发布信任：实际文件补证与仍未闭合的完整链
 
 本次两份bundle为现代v0.3格式。KMS bundle的SHA2_256摘要等于已锁发布
 声明。用系统OpenSSL pkeyutl、原独立预选的官方Sigstore公开artifact key，
@@ -119,8 +121,8 @@ bundle自选根。首审发现旧采集记录将本地追加一个LF后的178-by
 及结果保留用于审查，不冒称旧记录准确；PEM公钥内容相同，独立预选来源未变。
 trusted_root.json的原字节锁及其它公开根保持，不能据换行纠正声称TUF验证。
 
-该正/负例只证明该签名与所选key和摘要的关系。实际二进制未取得/未hash，
-该key没有经本片TUF链/新鲜度/撤销验证，透明日志/SCT/keyless未验，不能称
+该CT224正/负例只证明签名与所选key和声明摘要的关系；CT225另补实际文件
+hash/签名正负例。该key仍未经TUF链/新鲜度/撤销验证，透明日志/SCT/keyless未验，不能称
 完整发布信任或工具已准入。[官方安装流程](https://docs.sigstore.dev/cosign/system_config/installation/)
 先用成熟TUF客户端取得artifact key、OpenSSL验实际文件，再用已验证Cosign
 核bundle/log inclusion；不能由一个HTTPS根快照代替这些步骤。
@@ -138,9 +140,10 @@ Cosign自身keyless发布预期依据同页独立选择：identity为
 
 ## 执行停止与恢复
 
-第一阶段已完成版本比较、固定3个实际元数据、25原许可引用分类、261版本
-查询及主源线索/声明摘要KMS正负核查；**执行准入仍未完成**。不进入执行
-附录或写空probe，不运行Cosign/OpenBao/Go/Syft/server，无token/委任或真实源请求。
+CT224完成版本比较、固定3个实际元数据、25原许可引用分类、261版本查询及
+主源线索/声明摘要KMS正负核查。CT225仅补实际候选的隔离字节/hash/签名正负
+例，**执行准入仍未完成**。不进入执行附录或写空probe，不运行Cosign/
+OpenBao/Go/Syft/server，无token/委任或真实源请求。
 
 恢复须先核实际候选来源/组成与原通知/许可条件、完成上述5通告的窄用途
 适用性/限制判定，并选择可证明的成熟发布根引导/验证路径；原key快照不能

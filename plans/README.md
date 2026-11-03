@@ -1,5 +1,10 @@
 # 实施切片计划索引
 
+[CT226 单一 artifact key 的 TUF 来源链核验](CT226_TUF_ARTIFACT_KEY_VERIFICATION.md)
+`accepted / tuf-artifact-key-dated-observation-subset`：执行前双审后，14项
+测试及真实root10→16/元数据/177-byte目标核验通过；执行后精确双审各0/0/0；有限交付已提交，
+不提升Cosign/native、trusted_root.json或Veronica来源/current。
+
 [CT225 Cosign 实际候选字节绑定](CT225_COSIGN_BINARY_BINDING.md)
 `accepted / quarantined-binary-binding-subset`：已隔离采集固定3.1.4候选，
 实际大小/hash及既选key下文件签名正/同大小篡改负例通过，未执行。10路径/

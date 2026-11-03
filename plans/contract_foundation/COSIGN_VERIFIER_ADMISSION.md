@@ -1,5 +1,10 @@
 # Cosign 单一验证器：版本选择与执行阻断
 
+[CT226的单目标TUF核定](TUF_ARTIFACT_KEY_VERIFICATION.md)已于2026-11-03在
+显式root10下实际更新到root16并验证artifact.pub与独立177-byte预期相同。
+这只补单一软件key的时间点来源链；trusted_root.json/TLog/SCT/keyless及本
+报告Cosign许可/安全/完整发布信任未闭、执行0的结论保持。
+
 [CT224](../CT224_COSIGN_VERIFIER_ADMISSION.md)选定**Cosign v3.1.4 Darwin arm64**为
 下一准入候选，替代先前候选v3.1.3；状态为**selected-not-admitted**。版本选择
 完成，执行准入尚未完成，按停止条件不运行候选。原v3.1.3安装不改、不删除。

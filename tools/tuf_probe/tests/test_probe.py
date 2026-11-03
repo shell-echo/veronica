@@ -1,0 +1,180 @@
+"""Protocol failures use separately signed synthetic metadata, never real authority."""
+from datetime import datetime, timedelta, timezone
+import hashlib
+import os
+from pathlib import Path
+import sys
+import tempfile
+import unittest
+from unittest.mock import patch
+
+sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
+from probe import CHECKS, check_network_environment, verify_repository
+from securesystemslib.signer import CryptoSigner
+from tuf.api import exceptions
+from tuf.api.metadata import Metadata, MetaFile, Root, Snapshot, TargetFile, Targets, Timestamp
+from tuf.ngclient.fetcher import FetcherInterface
+
+META = 'https://metadata.example/'
+TARGETS = 'https://targets.example/'
+PAYLOAD = b'synthetic fixture target\n'
+
+
+class MemoryFetcher(FetcherInterface):
+    def __init__(self, files):
+        self.files = files
+        self.calls = []
+
+    def _fetch(self, url):
+        self.calls.append(url)
+        if url not in self.files:
+            raise exceptions.DownloadHTTPError('synthetic missing file', 404)
+        yield self.files[url]
+
+
+def repository(*, expired_timestamp=False, expired_final_root=False,
+               missing_old_signature=False, expired_bootstrap=False,
+               partial_old_threshold=False, missing_new_signature=False):
+    now = datetime.now(timezone.utc)
+    old = CryptoSigner.generate_ed25519()
+    new = CryptoSigner.generate_ed25519()
+    def root(version, root_signer, expires):
+        r = Root(version=version, expires=expires, consistent_snapshot=False)
+        for role in ['root', 'timestamp', 'snapshot', 'targets']:
+            r.add_key((root_signer if role == 'root' else old).public_key, role)
+        return Metadata(r)
+    first = root(1, old, now + timedelta(days=-1 if expired_bootstrap else 2))
+    if partial_old_threshold:
+        extra = CryptoSigner.generate_ed25519()
+        first.signed.add_key(extra.public_key, 'root')
+        first.signed.roles['root'].threshold = 2
+    first.sign(old)
+    if partial_old_threshold:
+        first.sign(extra, append=True)
+    seed = first.to_bytes()
+    second = root(2, new, now + timedelta(days=-1 if expired_final_root else 2))
+    if not missing_old_signature:
+        second.sign(old)
+    if not missing_new_signature:
+        second.sign(new, append=True)
+    target = Metadata(Targets(expires=now + timedelta(days=1), targets={'artifact.pub': TargetFile.from_data('artifact.pub', PAYLOAD)}))
+    target.sign(old)
+    target_bytes = target.to_bytes()
+    snap = Metadata(Snapshot(expires=now + timedelta(days=1), meta={'targets.json': MetaFile.from_data(1, target_bytes, ['sha256'])}))
+    snap.sign(old)
+    snap_bytes = snap.to_bytes()
+    timestamp = Metadata(Timestamp(expires=now + timedelta(days=-1 if expired_timestamp else 1), snapshot_meta=MetaFile.from_data(1, snap_bytes, ['sha256'])))
+    timestamp.sign(old)
+    files = {META + '2.root.json': second.to_bytes(), META + 'timestamp.json': timestamp.to_bytes(),
+             META + 'snapshot.json': snap_bytes, META + 'targets.json': target_bytes,
+             TARGETS + 'artifact.pub': PAYLOAD}
+    return seed, MemoryFetcher(files)
+
+
+class ProtocolTests(unittest.TestCase):
+    def setUp(self):
+        self.temp = tempfile.TemporaryDirectory(prefix='tuf-fixture-', dir=CHECKS)
+        self.addCleanup(self.temp.cleanup)
+        self.work = Path(self.temp.name) / 'new-cache'
+
+    def verify(self, seed, fetcher, *, seed_sha=None, target_sha=None):
+        return verify_repository(seed, seed_sha or hashlib.sha256(seed).hexdigest(), META, TARGETS,
+                                 len(PAYLOAD), target_sha or hashlib.sha256(PAYLOAD).hexdigest(), self.work, fetcher)
+
+    def test_old_and_new_root_signatures_allow_rotation(self):
+        seed, fetcher = repository()
+        result = self.verify(seed, fetcher)
+        self.assertEqual(result['metadata']['root']['version'], 2)
+        self.assertEqual(result['target']['sha256'], hashlib.sha256(PAYLOAD).hexdigest())
+        self.assertIn(TARGETS + 'artifact.pub', fetcher.calls)
+
+    def test_expired_bootstrap_can_rotate_to_current_root(self):
+        seed, fetcher = repository(expired_bootstrap=True)
+        self.assertEqual(self.verify(seed, fetcher)['metadata']['root']['version'], 2)
+
+    def test_wrong_bootstrap_is_rejected_before_fetch(self):
+        seed, fetcher = repository()
+        with self.assertRaisesRegex(ValueError, 'bootstrap digest mismatch'):
+            self.verify(seed, fetcher, seed_sha='0' * 64)
+        self.assertEqual(fetcher.calls, [])
+        self.assertFalse(self.work.exists())
+
+    def test_rotation_without_old_root_threshold_is_rejected(self):
+        seed, fetcher = repository(missing_old_signature=True)
+        with self.assertRaises(exceptions.UnsignedMetadataError):
+            self.verify(seed, fetcher)
+        self.assertNotIn(META + 'timestamp.json', fetcher.calls)
+
+    def test_expired_final_root_is_rejected(self):
+        seed, fetcher = repository(expired_final_root=True)
+        with self.assertRaisesRegex(exceptions.ExpiredMetadataError, 'Final root.json is expired'):
+            self.verify(seed, fetcher)
+        self.assertNotIn(META + 'snapshot.json', fetcher.calls)
+        self.assertNotIn(TARGETS + 'artifact.pub', fetcher.calls)
+
+    def test_rotation_without_new_root_threshold_is_rejected(self):
+        seed, fetcher = repository(missing_new_signature=True)
+        with self.assertRaises(exceptions.UnsignedMetadataError):
+            self.verify(seed, fetcher)
+        self.assertNotIn(META + 'timestamp.json', fetcher.calls)
+
+    def test_partial_old_root_quorum_is_rejected(self):
+        seed, fetcher = repository(partial_old_threshold=True)
+        with self.assertRaises(exceptions.UnsignedMetadataError):
+            self.verify(seed, fetcher)
+        self.assertNotIn(META + 'timestamp.json', fetcher.calls)
+
+    def test_validly_signed_expired_timestamp_is_rejected(self):
+        seed, fetcher = repository(expired_timestamp=True)
+        with self.assertRaises(exceptions.ExpiredMetadataError):
+            self.verify(seed, fetcher)
+        self.assertNotIn(TARGETS + 'artifact.pub', fetcher.calls)
+
+    def test_same_size_target_tampering_is_rejected(self):
+        seed, fetcher = repository()
+        fetcher.files[TARGETS + 'artifact.pub'] = PAYLOAD[:-1] + bytes([PAYLOAD[-1] ^ 1])
+        with self.assertRaises(exceptions.LengthOrHashMismatchError):
+            self.verify(seed, fetcher)
+
+    def test_independent_target_expectation_is_enforced(self):
+        seed, fetcher = repository()
+        with self.assertRaisesRegex(ValueError, 'independent target digest mismatch'):
+            self.verify(seed, fetcher, target_sha='0' * 64)
+        self.assertNotIn(TARGETS + 'artifact.pub', fetcher.calls)
+
+    def test_credential_environment_is_rejected(self):
+        clean = {'PATH': '/usr/bin:/bin', 'LC_ALL': 'C', 'TMPDIR': self.temp.name, 'no_proxy': '*'}
+        with patch.dict(os.environ, clean, clear=True):
+            check_network_environment()
+        with patch.dict(os.environ, {**clean, 'AWS_SECRET_ACCESS_KEY': 'synthetic-value'}, clear=True):
+            with self.assertRaisesRegex(ValueError, 'unexpected inherited environment'):
+                check_network_environment()
+
+    def test_other_task_work_directory_is_rejected_before_fetch(self):
+        seed, fetcher = repository()
+        outside = CHECKS.parent / (self.work.parent.name + '-outside')
+        self.assertFalse(outside.exists())
+        with self.assertRaisesRegex(ValueError, 'owned checks child'):
+            verify_repository(seed, hashlib.sha256(seed).hexdigest(), META, TARGETS,
+                              len(PAYLOAD), hashlib.sha256(PAYLOAD).hexdigest(), outside, fetcher)
+        self.assertEqual(fetcher.calls, [])
+        self.assertFalse(outside.exists())
+
+    def test_other_task_temporary_directory_is_rejected(self):
+        env = {'PATH': '/usr/bin:/bin', 'LC_ALL': 'C', 'TMPDIR': str(CHECKS.parent), 'no_proxy': '*'}
+        with patch.dict(os.environ, env, clear=True):
+            with self.assertRaisesRegex(ValueError, 'owned checks temporary directory'):
+                check_network_environment()
+
+    def test_macos_system_encoding_is_limited_to_current_uid_and_format(self):
+        clean = {'PATH': '/usr/bin:/bin', 'LC_ALL': 'C', 'TMPDIR': self.temp.name, 'no_proxy': '*'}
+        with patch.dict(os.environ, {**clean, '__CF_USER_TEXT_ENCODING': f'0x{os.getuid():X}:0x0:0x0'}, clear=True):
+            check_network_environment()
+        for encoding in [f'0x{os.getuid()+1:X}:0x0:0x0', 'not-a-system-encoding']:
+            with self.subTest(encoding=encoding), patch.dict(os.environ, {**clean, '__CF_USER_TEXT_ENCODING': encoding}, clear=True):
+                with self.assertRaisesRegex(ValueError, 'unexpected system text encoding'):
+                    check_network_environment()
+
+
+if __name__ == '__main__':
+    unittest.main(verbosity=2)

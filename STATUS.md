@@ -1,5 +1,11 @@
 # Veronica 项目状态
 
+[CT226 单一 artifact key 的 TUF 核验](plans/CT226_TUF_ARTIFACT_KEY_VERIFICATION.md)
+`accepted / tuf-artifact-key-dated-observation-subset`：14定向测试及一次真实
+读取通过；显式官方root10→16，元数据关联/有效期与177-byte目标原字节已核。
+执行前/后精确独立双审均各0/0/0，交付已提交；仅时间点软件key核验，Cosign/native/
+trusted_root.json与真实原组织/current仍未准入或未证，未知不授权。
+
 [CT225 Cosign 实际候选字节绑定](plans/CT225_COSIGN_BINARY_BINDING.md)
 `accepted / quarantined-binary-binding-subset`：实际3.1.4候选大小/hash已核，
 既选key下实际文件验签通过，同大小单字节篡改拒绝；无执行位、执行0。

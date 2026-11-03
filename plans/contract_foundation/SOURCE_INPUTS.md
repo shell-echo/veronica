@@ -1,5 +1,13 @@
 # C3 来源接口与未证义务
 
+## 单一软件key的有限TUF补证
+
+[CT226](../CT226_TUF_ARTIFACT_KEY_VERIFICATION.md)的[核定](TUF_ARTIFACT_KEY_VERIFICATION.md)
+已实际验证显式root10→16、后续metadata及原177-byte artifact.pub；14项
+定向测试通过，执行后精确双审各0/0/0，有限交付已提交。仅2026-11-03时间点/该bootstrap下软件目标，
+不代trusted_root.json、完整发布信任、Cosign准入或原组织合法read/current；
+来源未知仍不得授权。
+
 ## 实际候选字节与有限签名核查
 
 [CT225](../CT225_COSIGN_BINARY_BINDING.md)的[实物核查](COSIGN_BINARY_BINDING.md)

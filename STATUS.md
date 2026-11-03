@@ -1,5 +1,10 @@
 # Veronica 项目状态
 
+[CT230 单一Sigstore候选的目标wheel供给](plans/CT230_SIGSTORE_WHEEL_SUPPLY.md)
+`in_progress / sigstore-wheel-supply-static-intake`：29个实际wheel/1342RECORD成员、
+37适用边和许可库存已核，待组合验证与独立双审。已知Python/native通告及
+完整通知/发布认证未闭，安装/import/执行0，未知不授权。
+
 [CT229 验证器路线比较与keyless静态前置](plans/CT229_VERIFIER_ALTERNATIVES.md)
 `accepted / verifier-alternatives-static-intake-subset`：成熟路线比较、sigstore-python4.5.1
 实际wheel/37包成员到原源及既有bundle角色已核，精确实质双审各0/0/0，有限交付已提交。

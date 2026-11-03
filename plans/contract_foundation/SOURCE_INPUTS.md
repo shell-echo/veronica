@@ -1,5 +1,12 @@
 # C3 来源接口与未证义务
 
+## 单一 keyless 候选的完整目标 wheel 清单
+
+[CT230](../CT230_SIGSTORE_WHEEL_SUPPLY.md)核[原图与实际供给](SIGSTORE_WHEEL_SUPPLY.md)：
+29wheel/37适用边/1342RECORD成员及许可库存可核，原安装清单4.5.0不冒用。
+已知Python/native通告、完整原生通知与发布认证仍缺，安装/执行均未准入；
+不供Veronica原source/current，原机器/C1/32CSV与上游保持。
+
 ## 分析器与单一 keyless 候选的静态前置
 
 [CT229](../CT229_VERIFIER_ALTERNATIVES.md)的[比较](SIGSTORE_VERIFIER_COMPARISON.md)

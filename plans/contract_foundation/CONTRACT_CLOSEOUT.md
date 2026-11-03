@@ -1,5 +1,11 @@
 # Contract 当前收口板与首个 Application 闭环
 
+## 单一软件候选的目标供给清单
+
+[CT230](../CT230_SIGSTORE_WHEEL_SUPPLY.md)形成[29个实际wheel的有限核定](SIGSTORE_WHEEL_SUPPLY.md)，
+许可/元数据/版本安全线索与真实认证分开；已知风险及原生/发布认证未闭，
+不安装或运行新候选，不提升工具、Contract或平台Gate；原领域状态保持。
+
 ## 单一 keyless 验证候选的静态比较
 
 [CT229](../CT229_VERIFIER_ALTERNATIVES.md)形成[成熟路线与实际wheel前置](SIGSTORE_VERIFIER_COMPARISON.md)，

@@ -114,10 +114,26 @@
     "executed": false
   },
   "unclosed": [
-    "version-specific reedsolomon v1.0.0 license evidence",
+    "actual artifact/source binding, original-reference copyright/notice applicability and notice delivery for reedsolomon; declared-source MIT provenance traced separately",
     "unresolved LicenseRef and UNKNOWN-version details",
     "security advisory matches and reachability",
     "complete release trust verification including transparency/SCT/identity; no TUF protocol claim"
   ],
-  "native_diagnostic_executions": 0
+  "native_diagnostic_executions": 0,
+  "openbao_candidate_disposition": {
+    "state": "continue-admission-checks-only",
+    "execution_admitted": false,
+    "declared_reedsolomon_version": "v1.0.0",
+    "original_tag_snapshot": "5441098c575e61f884a016a3398726d2295fa995",
+    "owner_licensed_snapshot": "c5f4bc9af094852b52e593a5f964647c43028c51",
+    "original_files_content_identical": 10,
+    "license_file": {
+      "id": "MIT",
+      "size": 1062,
+      "sha256": "58fb0c85bfc183bad46c47dd38ac17e3372d86c1fcb65bce880fa1d964424f69",
+      "source": "https://raw.githubusercontent.com/yeqown/reedsolomon/c5f4bc9af094852b52e593a5f964647c43028c51/LICENSE"
+    },
+    "scope": "Declared-source license provenance only; original tag lacks LICENSE. No retroactivity or complete rights/notice compliance conclusion; actual binary binding unverified.",
+    "report": "../../plans/contract_foundation/OPENBAO_LICENSE_DISPOSITION.md"
+  }
 }

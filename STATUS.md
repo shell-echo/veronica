@@ -1,5 +1,11 @@
 # Veronica 项目状态
 
+[CT223 OpenBao 精确版本许可处置](plans/CT223_OPENBAO_LICENSE_DISPOSITION.md)
+`in_progress / exact-version-license-disposition`：新发现作者新增MIT的固定
+快照与v1.0.0原10文件逐字节一致，原声明源码许可来源可追溯，选择继续原
+候选其余准入核查；原tag未增许可、actual binary/notice/其它准入仍未证。
+本片验证/双审待完成，工具/native保持blocked，未知不授权。
+
 [CT222 OpenBao 本地替换来源核定](plans/CT222_OPENBAO_LOCAL_REPLACEMENT_SOURCES.md)
 `accepted / local-replacement-declaration-subset`：4个UNKNOWN已对回原根
 require/本地replace及目标module；stub原MPL与SBOM的MIT推断分开。声明可核

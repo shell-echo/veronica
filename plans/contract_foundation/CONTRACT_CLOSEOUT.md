@@ -1,5 +1,12 @@
 # Contract 当前收口板与首个 Application 闭环
 
+## 原候选的版本许可来源处置
+
+[CT223](../CT223_OPENBAO_LICENSE_DISPOSITION.md)的[处置报告](OPENBAO_LICENSE_DISPOSITION.md)
+选择继续OpenBao原候选的其它准入核查，原10文件与作者新增MIT快照内容同一。
+仅许可来源资料闭合，实际制品/原引用/notice/其它许可、安全与发布链仍未证；
+验证/双审待完成，工具/native/真实source及领域成熟度状态保持。
+
 ## OpenBao 本地来源声明的有限核定
 
 [CT222](../CT222_OPENBAO_LOCAL_REPLACEMENT_SOURCES.md)的[声明映射](OPENBAO_LOCAL_REPLACEMENT_SOURCES.md)

@@ -1,5 +1,12 @@
 # C3 来源接口与未证义务
 
+## RFC3161 原入口的源码边界
+
+[CT233](../CT233_RFC3161_SOURCE_BOUNDARY.md)核两包45源成员、14原源文件与
+RFC SBOM的43 registry checksum/2 VCS-local身份；验证侧hashlib/PKCS7与
+请求构建sha2仅作可见源关系。没有实际native/初始化/SDK排除或隔离driver，
+原block-buffer匹配及五false保持，不提供Veronica来源/current或授权。
+
 ## Pydantic 原生声明的必要替换闭包
 
 [CT232](../CT232_PYDANTIC_NATIVE_CLOSURE.md)核四个实际wheel/118包成员及

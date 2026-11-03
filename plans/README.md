@@ -1,5 +1,9 @@
 # 实施切片计划索引
 
+[CT233 RFC3161/block-buffer源码边界核定](CT233_RFC3161_SOURCE_BOUNDARY.md)
+`in_progress / rfc3161-source-conditions-static`：核原验证/请求构建/初始化
+入口及原Cargo/SBOM；无新已发修复wheel，29项与全部准入false保持。
+
 [CT232 Pydantic原生修复的必要闭包](CT232_PYDANTIC_NATIVE_CLOSURE.md)
 `accepted / pydantic-native-closure-static`：四包136RECORD/118源成员/101 registry
 checksum已核，精确实质双审各0/0/0，有限交付已提交；一轮关闭计数P3。

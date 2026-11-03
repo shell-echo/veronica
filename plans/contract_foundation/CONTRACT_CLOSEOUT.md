@@ -1,5 +1,12 @@
 # Contract 当前收口板与首个 Application 闭环
 
+## RFC3161 源条件与实际执行的边界
+
+[CT233](../CT233_RFC3161_SOURCE_BOUNDARY.md)核原验证/请求构建源码、45包成员
+及43 registry/2 qualified声明与原Cargo；没有新已发修复wheel或实际风险
+排除，候选表/五false保持。完整许可/发布认证/native/SDK/隔离仍未证，
+源关系不提高Contract、Application或平台Gate。
+
 ## Pydantic 四包必要闭包的静态边界
 
 [CT232](../CT232_PYDANTIC_NATIVE_CLOSURE.md)选原作者已发Pydantic/core与两个

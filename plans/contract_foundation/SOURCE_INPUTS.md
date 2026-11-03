@@ -1,5 +1,14 @@
 # C3 来源接口与未证义务
 
+## 原声明源码的许可来源处置
+
+[CT223](../CT223_OPENBAO_LICENSE_DISPOSITION.md)的[有限处置](OPENBAO_LICENSE_DISPOSITION.md)
+以原10文件和作者后续MIT快照内容相同、原作者确认及有限发布方解释补许可
+来源资料，选择继续原候选核查；不回填原tag或认证实际归档/完整notice。
+9路径/1,054链接/2,545保护通过，实质双审各0/0/0；实质保持，最终组合另核，
+旧50+50/4按33未变输入复用。原4UNKNOWN仅声明映射，工具/真实source/current
+仍未准入，原机器/三Schema/32CSV/C1/CT215保持。
+
 ## OpenBao 本地替换的声明来源
 
 [CT222](../CT222_OPENBAO_LOCAL_REPLACEMENT_SOURCES.md)核[4个UNKNOWN的原声明](OPENBAO_LOCAL_REPLACEMENT_SOURCES.md)，

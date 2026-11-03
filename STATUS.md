@@ -1,9 +1,11 @@
 # Veronica 项目状态
 
 [CT232 Pydantic原生修复的必要闭包](plans/CT232_PYDANTIC_NATIVE_CLOSURE.md)
-`in_progress / pydantic-native-closure-static`：四包已静态选入，136RECORD/118源
-成员/101 registry checksum及13入边已核；8静态反例通过，待精确独立双审。
-其余25项保持，五项准入false，实际编入/SDK/完整许可/认证继续未证。
+`accepted / pydantic-native-closure-static`：四包136RECORD/118源成员、101 registry
+checksum及13入边已核；10路径/1115链接/8静态反例通过。精确实质双审各
+0/0/0，一轮关闭计数P3，有限交付已提交；其余25缓存字节及37适用边保持。
+旧suite按33未变输入复用，五项准入false；实际编入/SDK/完整许可/认证及
+RFC3161/block-buffer继续未闭，新head同步/自动审查在Git/PR现场另核。
 
 [CT231 DNS单叶候选修复](plans/CT231_DNS_LEAF_REMEDIATION.md)
 `accepted / dns-leaf-static-remediation`：2.9.1实际wheel的166RECORD/162源成员、

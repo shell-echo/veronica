@@ -2,7 +2,7 @@
 
 ## 状态、Scope 与适用输入
 
-`in_progress / pydantic-native-closure-static`。起始三棵树干净，execution baseline
+`accepted / pydantic-native-closure-static`。起始三棵树干净，execution baseline
 仅锁在任务上下文；主会话唯一writer，独立topic，双reviewer只读精确候选。
 本片只管理Repository软件候选，不定义Veronica架构、领域来源/current或Gate。
 
@@ -88,3 +88,20 @@ payload只作格式/架构读取，不把声明当实际编入或代码证明。
 原2.14.2发布另列两项JSON/extra验证通告，已读原owner页面；新单版本查询
 空结果不能覆盖这些直接原来源。它们只补本次同四包的安全输入，不扩大
 实现范围；记录原适用条件/修复版本，不声称SDK已走相应路径或实测通过。
+
+## 当前有限交付与验证
+
+四包闭包已提交，精确实质独立双审各P1/P2/P3=0/0/0；一轮集中返修关闭
+发布材料计数P3，当前14份200/9份404/6份不可用，全部仍未独立认证。
+实质验证通过10路径/1115本地链接、136新RECORD/118源成员/101原Cargo
+registry checksum、13入边9适用与8静态反例；其它25缓存size/SHA/0400已
+补核一致，37适用边/DNS override/五false保持。没有运行候选或原tests。
+
+原32CSV/机器/C1保持，旧两树各50测试与4反例仅按各33输入未变复用；
+未重跑旧suite或全仓保护扫描。最终六管理页只补查受影响链接/差异/Git
+标准检查，四实质保持已审字节，复用未变制品/源与原生证据。
+
+原生声明版本处置不证明机器码或SDK修复；RFC3161/block-buffer、完整原生
+许可/来源、独立发布认证与隔离仍需后继独立计划。有限accepted不提高
+Veronica成熟度或执行准入；最终组合/实际远端/新head自动审查在任务/Git/
+PR现场另核，不提前记未发生的验证通过。

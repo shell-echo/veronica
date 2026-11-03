@@ -15,10 +15,14 @@ root10逐版到16及metadata/目标核验通过，原177-byte key完全同字节
 [报告](TUF_ARTIFACT_KEY_VERIFICATION.md)保留角色version/expiry/hash及bootstrap
 假设。实际调用仅公开读/自有缓存，Cosign/OpenBao及原生KV诊断执行0。
 
-执行后精确独立双审尚待；当前不得提前记交付accepted。18路径/1,081本地
+执行后精确独立双审各0/0/0，accepted仅本片Repository时间点交付；工具整体未准入。18路径/1,081本地
 链接/2,553保护及32原CSV核对通过；旧50+50/4仅按当前与原无Git导出的33
 输入逐字节未变复用，本次未重跑旧suite。沿用已确认的实际model metadata
 不可见限制，不称跨模型盲审；仓库检查不等平台验收。
 
 下一步仍需trusted_root.json及完整TLog/SCT/keyless、Cosign许可/安全适用性；
 原组织身份/治理/合法source/current未知仍blocked，软件TUF不得产生授权。
+
+最终组合只改交付/审查管理文字，实测核心代码、锁、seed、伴随许可、测试及
+实际结果保持。最终组合复核、新head自动检查/实际同步按Git/PR现场另记；
+配额或服务失败不记自动审查通过，不绕过强制检查。

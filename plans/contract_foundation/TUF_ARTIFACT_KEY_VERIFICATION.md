@@ -1,7 +1,7 @@
 # 单一 artifact key 的 TUF 核定
 
 当前已完成专用环境恢复、14项定向测试及一次真实公开TUF读取，执行后独立
-双审尚待；结果仅为所选bootstrap下的单目标时间点核验。
+双审各0/0/0，有限交付已提交；结果仅为所选bootstrap下的单目标时间点核验。
 Cosign v3.1.4 仍为 selected-not-admitted；本工具不产生 Veronica 授权。
 
 ## 已有缺口、选择与边界

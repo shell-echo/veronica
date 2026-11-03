@@ -4,7 +4,7 @@
 
 [CT226](../CT226_TUF_ARTIFACT_KEY_VERIFICATION.md)已实读[单一artifact.pub的
 TUF链](TUF_ARTIFACT_KEY_VERIFICATION.md)：显式root10→16、metadata有效期/关联
-与177-byte原目标一致；14定向测试通过，执行后双审待。仅Repository软件
+与177-byte原目标一致；14定向测试通过，执行后精确双审各0/0/0，有限交付已提交。仅Repository软件
 供给补证；Cosign/native/完整发布信任、Contract Gate和真实来源/current仍
 未准入或未证，原机器/三Schema/32CSV/C1/CT215及架构输入保持。
 

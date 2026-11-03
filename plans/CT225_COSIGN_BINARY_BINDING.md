@@ -8,7 +8,8 @@ topic，主会话唯一writer。用户授权本片提交/推送与PR交付；最
 授权，不把此前对单个PR的授权扩给本片。不改AGENTS、凭据、模型或外部设置。
 
 [当前执行阻断](contract_foundation/COSIGN_VERIFIER_ADMISSION.md)已锁Cosign
-v3.1.4/三元数据/独立公开key，但尚未取得实际候选，声明摘要验签不证明实物。
+v3.1.4/三元数据/独立公开key。CT224阶段尚未取得实际候选，声明摘要验签
+不证明实物；本片现已隔离取得并核实际文件，执行前置仍未闭。
 [完整r34输入](contract_foundation/BLUEPRINT_INPUT_SCOPE.md)及原未知不授权边界
 保持；公开软件验证不是Veronica身份/治理/current或平台Gate。
 

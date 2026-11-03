@@ -5,8 +5,8 @@
 
 ## 剩余缺口、范围与独立输入
 
-[原单目标结果](TUF_ARTIFACT_KEY_VERIFICATION.md)只验证artifact.pub。另一个
-trusted_root.json仍只有官方HTTPS字节快照；本片补它的完整TUF目标核验，
+[原单目标结果](TUF_ARTIFACT_KEY_VERIFICATION.md)只验证artifact.pub。切片起点，
+trusted_root.json仅有官方HTTPS字节快照；本片补它的完整TUF目标核验，
 不扩为内含CA/Rekor/CT key合法用途/撤销、完整发布或原组织来源认证。
 
 独立预期保持原[采集表](../../tools/bao_probe/artifacts.lock.json)：6787 bytes，

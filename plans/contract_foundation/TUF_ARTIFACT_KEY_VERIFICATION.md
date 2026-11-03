@@ -81,14 +81,15 @@ root10为3-of-5 offline root/targets及单online timestamp/snapshot角色，
 `59ebf97a9850aecec4bc39c1f5c1dc46e6490a6b5fd2a6cacdcac0c3a6fc4cbf`。
 
 [运行说明](../../tools/tuf_probe/README.md)限定专用venv、清空环境与-I/-B；
-拒绝未知环境变量，只显式选择固定无凭据localhost代理或no_proxy=*直连，
+拒绝未知环境变量（macOS自动加入的CF编码仅接受当前UID/三段十六进制），
+只显式选择固定无凭据localhost代理或no_proxy=*直连，
 不改TLS/CA信任。新cache与TMPDIR仅在ct226-20261103自有checks子树下，创建0700且拒绝覆盖；120秒墙钟/
 10秒socket/32根轮换/8delegations/各元数据字节界限。失败抛错保留自有
 现场，无旧key fallback、忽略expiry、回拨时钟或领域授权输出。
 
 ## 当前验证与剩余风险
 
-执行前双审、13项本地正常/失败测试及真实公开TUF读取尚待；不能宣称实际
+执行前双审、14项本地正常/失败测试及真实公开TUF读取尚待；不能宣称实际
 根更新、metadata当前性或目标TUF核验通过。root10到最终根、同大小篡改拒绝
 和独立目标预期守卫须分别由实际诊断与合成夹具证明。
 

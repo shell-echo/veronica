@@ -7,6 +7,7 @@ import importlib.metadata
 import json
 import os
 from pathlib import Path
+import re
 import signal
 import sys
 
@@ -30,8 +31,12 @@ def check_environment(lock):
 
 
 def check_network_environment():
-    allowed = {'PATH', 'LC_ALL', 'LANG', 'LC_CTYPE', 'TMPDIR', 'https_proxy', 'no_proxy'}
+    allowed = {'PATH', 'LC_ALL', 'LANG', 'LC_CTYPE', 'TMPDIR', 'https_proxy', 'no_proxy', '__CF_USER_TEXT_ENCODING'}
     require(set(os.environ) <= allowed, 'unexpected inherited environment')
+    encoding = os.environ.get('__CF_USER_TEXT_ENCODING')
+    if encoding is not None:
+        require(re.fullmatch(r'0x[0-9A-Fa-f]+:0x[0-9A-Fa-f]+:0x[0-9A-Fa-f]+', encoding)
+                and int(encoding.split(':')[0], 16) == os.getuid(), 'unexpected system text encoding')
     require(os.environ.get('PATH') == '/usr/bin:/bin', 'use the documented system PATH')
     require(os.environ.get('LC_ALL') == 'C', 'use the documented locale')
     temp = Path(os.environ.get('TMPDIR', '')).resolve()

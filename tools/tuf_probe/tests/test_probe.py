@@ -166,6 +166,15 @@ class ProtocolTests(unittest.TestCase):
             with self.assertRaisesRegex(ValueError, 'owned checks temporary directory'):
                 check_network_environment()
 
+    def test_macos_system_encoding_is_limited_to_current_uid_and_format(self):
+        clean = {'PATH': '/usr/bin:/bin', 'LC_ALL': 'C', 'TMPDIR': self.temp.name, 'no_proxy': '*'}
+        with patch.dict(os.environ, {**clean, '__CF_USER_TEXT_ENCODING': f'0x{os.getuid():X}:0x0:0x0'}, clear=True):
+            check_network_environment()
+        for encoding in [f'0x{os.getuid()+1:X}:0x0:0x0', 'not-a-system-encoding']:
+            with self.subTest(encoding=encoding), patch.dict(os.environ, {**clean, '__CF_USER_TEXT_ENCODING': encoding}, clear=True):
+                with self.assertRaisesRegex(ValueError, 'unexpected system text encoding'):
+                    check_network_environment()
+
 
 if __name__ == '__main__':
     unittest.main(verbosity=2)

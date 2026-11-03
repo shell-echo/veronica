@@ -6,6 +6,7 @@
 51份原材料按SHA去重复用/无损保存。tsp-asn1空声明、双许可header与缺BSD
 上下文保持，wrapper/内嵌OpenSSL/Text-Template分别记录；实际编入/完整
 权利与发布认证未知，库存不供Veronica领域来源或授权，五项准入false。
+精确实质双审各0/0/0，有限库存已提交；两次返修关闭EOF/私有计数finding。
 
 ## RFC3161 原入口的源码边界
 

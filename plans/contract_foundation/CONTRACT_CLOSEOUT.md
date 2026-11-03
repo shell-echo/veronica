@@ -6,6 +6,7 @@
 qualified来源与51份不同原材料；原式/原文/notice及vendored范围保留。
 tsp-asn1适用条款、所有source header/实际组成/完整使用条件仍未闭，不由
 此提高完整许可、安全、执行准入或Contract/Application/平台Gate。
+精确实质双审各0/0/0，有限库存已提交；原文字节保真与私有计数finding已闭。
 
 ## RFC3161 源条件与实际执行的边界
 

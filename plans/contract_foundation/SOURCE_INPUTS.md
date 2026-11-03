@@ -1,5 +1,12 @@
 # C3 来源接口与未证义务
 
+## RFC3161 45声明的原始许可材料
+
+[CT234](../CT234_RFC3161_NATIVE_LICENSES.md)核43原包与两qualified来源，
+51份原材料按SHA去重复用/无损保存。tsp-asn1空声明、双许可header与缺BSD
+上下文保持，wrapper/内嵌OpenSSL/Text-Template分别记录；实际编入/完整
+权利与发布认证未知，库存不供Veronica领域来源或授权，五项准入false。
+
 ## RFC3161 原入口的源码边界
 
 [CT233](../CT233_RFC3161_SOURCE_BOUNDARY.md)核两包45源成员、14原源文件与

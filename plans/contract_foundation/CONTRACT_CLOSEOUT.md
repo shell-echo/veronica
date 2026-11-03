@@ -1,5 +1,12 @@
 # Contract 当前收口板与首个 Application 闭环
 
+## RFC3161 原始许可材料的有界库存
+
+[CT234](../CT234_RFC3161_NATIVE_LICENSES.md)记录同一45声明的43原归档/两
+qualified来源与51份不同原材料；原式/原文/notice及vendored范围保留。
+tsp-asn1适用条款、所有source header/实际组成/完整使用条件仍未闭，不由
+此提高完整许可、安全、执行准入或Contract/Application/平台Gate。
+
 ## RFC3161 源条件与实际执行的边界
 
 [CT233](../CT233_RFC3161_SOURCE_BOUNDARY.md)核原验证/请求构建源码、45包成员

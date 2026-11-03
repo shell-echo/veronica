@@ -1,5 +1,9 @@
 # 实施切片计划索引
 
+[CT234 RFC3161声明来源的原始许可核定](CT234_RFC3161_NATIVE_LICENSES.md)
+`in_progress / rfc3161-declared-source-license-inventory`：核43 registry与两
+qualified来源、原文/通知及vendored OpenSSL，空值/未知不提高任何准入。
+
 [CT233 RFC3161/block-buffer源码边界核定](CT233_RFC3161_SOURCE_BOUNDARY.md)
 `accepted / rfc3161-source-conditions-static`：45源成员/14原文件与43 registry/
 2 qualified身份已核，精确实质双审各0/0/0，有限交付已提交，无集中返修。

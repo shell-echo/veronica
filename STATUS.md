@@ -1,5 +1,10 @@
 # Veronica 项目状态
 
+[CT234 RFC3161声明来源的原始许可核定](plans/CT234_RFC3161_NATIVE_LICENSES.md)
+`in_progress / rfc3161-declared-source-license-inventory`：45声明/43原包及15
+qualified原文件已核，51原材料按SHA复用/无损保存；10路径/1265链接通过，
+待精确独立双审。tsp-asn1适用原文/归属仍缺，完整许可和五项准入false保持。
+
 [CT233 RFC3161/block-buffer源码边界核定](plans/CT233_RFC3161_SOURCE_BOUNDARY.md)
 `accepted / rfc3161-source-conditions-static`：验证/请求构建/初始化源边界、
 45包成员/14原文件/43 registry checksum与两qualified身份已核；8路径/

@@ -1,8 +1,9 @@
 # 实施切片计划索引
 
 [CT230 单一Sigstore候选的目标wheel供给](CT230_SIGSTORE_WHEEL_SUPPLY.md)
-`in_progress / sigstore-wheel-supply-static-intake`：核4.5.1原uv.lock运行图与
-目标wheel、许可/安全/来源；4.5.0安装清单不复用，不安装或运行新候选。
+`accepted / sigstore-wheel-supply-static-subset`：4.5.1原图/29实际wheel/38许可成员
+已核，精确实质双审各0/0/0，有限交付已提交；一轮关闭vendor遗漏P2。
+旧suite按33未变输入复用；已知风险/认证未闭，不安装或运行新候选。
 
 [CT229 验证器路线比较与单一keyless静态前置](CT229_VERIFIER_ALTERNATIVES.md)
 `accepted / verifier-alternatives-static-intake-subset`：已比成熟分析器与较窄验证器，

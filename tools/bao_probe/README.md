@@ -1,7 +1,9 @@
 # OpenBao 候选采集表
 
-[独立TUF工具](../tuf_probe/README.md)仅补单一artifact.pub来源链；当前
-执行前候选，尚未证明TUF通过，采集表不充当该工具的依赖锁或执行入口。
+[独立TUF工具](../tuf_probe/README.md)已完成单一artifact.pub的时间点核验，
+仅显式root10→16下该目标与独立177-byte预期一致；见[结果](../../plans/contract_foundation/TUF_ARTIFACT_KEY_VERIFICATION.md)。
+表中分目标记录bootstrap/UTC/角色有效期，trusted_root.json未验，不用单一
+全局TUF布尔冒称完整发布信任。此表仍不是该工具依赖锁或执行入口，
 Cosign/OpenBao/native与Veronica原来源准入保持关闭。
 
 当前仅有[静态采集表](artifacts.lock.json)，**没有已准入工具/探针或运行消费者**。
@@ -36,4 +38,4 @@ Cosign/OpenBao/native与Veronica原来源准入保持关闭。
 仍未闭；原3.1.3实体不改且不能当3.1.4字节证据。
 公开artifact.pub锁已纠正为同一固定官方源的177-byte原文件；旧178-byte
 记录属于本地追加LF派生，不是官方原字节。原字节下摘要正负例已复验，
-其余公开根保持，未增加TUF/当前性或执行准入结论。
+其余公开根字节保持；单目标TUF时间点补证另列，不增加工具执行准入结论。

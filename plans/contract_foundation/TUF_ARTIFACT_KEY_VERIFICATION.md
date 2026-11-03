@@ -1,6 +1,7 @@
 # 单一 artifact key 的 TUF 核定
 
-当前为执行前候选：静态依赖核查已形成，精确双审与真实 TUF 诊断尚未完成。
+当前已完成专用环境恢复、14项定向测试及一次真实公开TUF读取，执行后独立
+双审尚待；结果仅为所选bootstrap下的单目标时间点核验。
 Cosign v3.1.4 仍为 selected-not-admitted；本工具不产生 Veronica 授权。
 
 ## 已有缺口、选择与边界
@@ -51,8 +52,8 @@ cryptography wheel声明39 Rust组件及OpenSSL4.0.3，全部保守纳入审查�
 build标签不用于剔除。self_cell选择Apache分支，unicode-ident须附Unicode
 AND许可，target-lexicon保留LLVM exception；pyo3含nested runtime文本。
 声明清单不等精确编入或完整二进制权利证明。系统otool只读显示Rust扩展依赖
-系统libiconv/libSystem，cffi扩展依赖系统libffi/libSystem；未执行扩展，未
-另引入libffi包。静态字符串与OpenSSL SBOM同为4.0.3，PyCA原安装说明记述
+系统libiconv/libSystem，cffi扩展依赖系统libffi/libSystem；静态核查阶段未执行
+扩展，未另引入libffi包。静态字符串与OpenSSL SBOM同为4.0.3，PyCA原安装说明记述
 macOS wheel静态链接OpenSSL；不能据此称每个源码文件已对实际机器码认证。
 
 六个PyPI精确版本与32个registry crate分别查询OSV，当前均无返回ID；7个
@@ -61,7 +62,8 @@ OpenSSL另核[原4.0通告](https://openssl-library.org/news/vulnerabilities-4.0
 该页43条4.0受影响区间均终止于before 4.0.1/4.0.2/4.0.3，不包含4.0.3；
 这只是本次公开通告快照，不担保无未知漏洞或未来安全。系统组件与已审Python
 运行时沿用原边界。
-执行前仍须两名未参与设计/实施者核整个候选，不能以作者静态检查代替。
+执行前两名未参与设计/实施者已完成精确双审，必要finding闭合后才使用SDK；
+这些核查只支持本片有界工具使用，不构成所有功能/供应链的全面安全担保。
 
 ## Bootstrap与实际运行约束
 
@@ -89,9 +91,27 @@ root10为3-of-5 offline root/targets及单online timestamp/snapshot角色，
 
 ## 当前验证与剩余风险
 
-执行前双审、14项本地正常/失败测试及真实公开TUF读取尚待；不能宣称实际
-根更新、metadata当前性或目标TUF核验通过。root10到最终根、同大小篡改拒绝
-和独立目标预期守卫须分别由实际诊断与合成夹具证明。
+执行前双审各0/0/0后恢复专用CPython3.13.16及锁定六包；伴随许可复制与
+原文件完全相同。最终14项测试全部通过，覆盖正常旧/新根轮换、过期seed
+可更新、错seed在fetch前拒绝、缺旧/新阈值和不足旧quorum拒绝、过期最终根/
+timestamp拒绝、同大小目标篡改、独立目标预期不符、凭据/外部目录及CF编码
+限制。首轮最终根用例额外要求零timestamp请求而失败；经原源码/规范复核，
+改为精确根过期异常且不得读取snapshot/目标，并未弱化过期根拒绝规则。
+首次CLI被macOS自动CF环境键在联网前拒绝；计划先纳入事实后补有限适配，
+经精确双审才重测/实读，未跳过凭据或TLS守卫。
+
+真实公开读取的固定更新起始为**2026-11-03T08:05:15.674517Z**，结束为
+**2026-11-03T08:05:37.093753Z**；清空环境、显式直连、默认TLS验证，exit0。
+SDK逐版验证root10→11→12→13→14→15→16（7份根均保存在自有缓存），最终
+根阈值3。目标原字节与原独立文件完全相同，177 bytes/SHA59eb…6fc4cbf。
+不是永久current声明；后续读取须重新执行，不以本次日期代替当时有效期。
+
+| 已验角色 | version | expires | 实际缓存原字节SHA-256 |
+|---|---:|---|---|
+| root | 16 | 2027-04-22T19:27:31Z | `27aea7e372aa7864065174f0661784fcf8b0e28b1dbfebeada31a0f1fb19167f` |
+| timestamp | 824 | 2026-11-09T13:20:52Z | `bcb34c77feda99f0867a0829a9f0e4e0af7abaada1385dec3cde7108176f7f0c` |
+| snapshot | 166 | 2036-10-04T08:51:19Z | `6d61405faa993ba3d07556b79d1e319627cdc06ff879a7b5700967dc25d1d224` |
+| targets | 14 | 2036-05-09T09:00:52Z | `6a697f7f8908c8ab26c11786ecb490b54acec97fa8c802e399f065f8a0cc1acd` |
 
 升级任何wheel、原bootstrap/runtime或seed需重新核定；退出仅清理此工具
 自有忽略目录。保留锁、seed、伴随许可、报告及无关用户工作。后继仍需

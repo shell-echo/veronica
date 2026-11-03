@@ -1,5 +1,12 @@
 # C3 来源接口与未证义务
 
+## OpenBao 本地替换的声明来源
+
+[CT222](../CT222_OPENBAO_LOCAL_REPLACEMENT_SOURCES.md)核[4个UNKNOWN的原声明](OPENBAO_LOCAL_REPLACEMENT_SOURCES.md)，
+原root require不代本地内容版本；stub文件MPL声明与SBOM的MIT推断存在差异。
+原source目标可定位，实际制品归属/构建环境、许可总闭包/安全/发布链仍未证。
+无真实source/current或授权，原机器/三Schema/32CSV/C1/CT215保持。
+
 ## OpenBao 工具前置的实际阻断
 
 [CT221](../CT221_OPENBAO_TOOLING_AND_KV_DIAGNOSTIC.md)的[工具审计](OPENBAO_TOOLING_ADMISSION.md)

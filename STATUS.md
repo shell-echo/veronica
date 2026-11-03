@@ -1,5 +1,10 @@
 # Veronica 项目状态
 
+[CT222 OpenBao 本地替换来源核定](plans/CT222_OPENBAO_LOCAL_REPLACEMENT_SOURCES.md)
+`in_progress / local-replacement-declaration-subset`：4个UNKNOWN已对回原根
+require/本地replace及目标module；stub原MPL与SBOM的MIT推断分开。声明可核
+不代表实际制品归属已证，未回填版本、未运行工具；验证/双审待完成。
+
 [CT221 OpenBao 工具准入与有界KVv2诊断](plans/CT221_OPENBAO_TOOLING_AND_KV_DIAGNOSTIC.md)
 `blocked / tooling-execution-preconditions`：[阻断审计](plans/contract_foundation/OPENBAO_TOOLING_ADMISSION.md)
 核到原版本许可未知、安全候选和发布信任链未闭；已有Cosign字节及系统

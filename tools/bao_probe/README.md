@@ -14,3 +14,7 @@
 本次保留系统OpenSSL在所选公开key下的正/篡改负例结论，未执行Cosign或
 OpenBao。恢复/版本/升级/退出前置见审计；新计划完成前不提供运行命令，
 也不复制旧工具的通用认证/下载/存储实现。
+
+[本地replacement声明核定](../../plans/contract_foundation/OPENBAO_LOCAL_REPLACEMENT_SOURCES.md)
+定位四个UNKNOWN的原source目标，不回填require版本，不改采集表或原SBOM；
+实际制品归属/完整许可证与安全仍未证，不能按该映射执行工具。

@@ -1,5 +1,10 @@
 # 实施切片计划索引
 
+[CT222 OpenBao 本地替换模块来源核定](CT222_OPENBAO_LOCAL_REPLACEMENT_SOURCES.md)
+`in_progress / local-replacement-declaration-subset`：核4个UNKNOWN与根/目标
+module的实际声明，区分require版本、local replacement和制品来源未证；
+工具/native仍blocked，不用声明映射补授权。独立8路径计划已先索引。
+
 [CT221 OpenBao 工具准入与有界KVv2诊断](CT221_OPENBAO_TOOLING_AND_KV_DIAGNOSTIC.md)
 `blocked / tooling-execution-preconditions`：实际SBOM暴露原版本许可证未核定、
 安全候选/根信任链未闭；收敛10路径阻断审计，未执行Cosign/OpenBao或原生

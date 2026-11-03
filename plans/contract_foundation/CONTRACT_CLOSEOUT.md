@@ -1,5 +1,12 @@
 # Contract 当前收口板与首个 Application 闭环
 
+## OpenBao 本地来源声明的有限核定
+
+[CT222](../CT222_OPENBAO_LOCAL_REPLACEMENT_SOURCES.md)的[声明映射](OPENBAO_LOCAL_REPLACEMENT_SOURCES.md)
+定位4个UNKNOWN的原local replacement，区分根require/目标源码及许可推断。
+验证/双审待完成，实际归档来源/安全/全许可与原工具准入仍blocked，native0；
+原机器/三Schema/32CSV/C1/CT215/真实来源及领域成熟度状态保持。
+
 ## 工具准入停止与未执行诊断
 
 [CT221](../CT221_OPENBAO_TOOLING_AND_KV_DIAGNOSTIC.md)交付[准入阻断审计](OPENBAO_TOOLING_ADMISSION.md)，

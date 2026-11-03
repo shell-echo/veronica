@@ -1,8 +1,8 @@
 # Cosign 单一验证器：版本选择与执行阻断
 
-[CT227](TRUSTED_ROOT_TUF_VERIFICATION.md)正补trusted_root.json的独立快照/TUF
-目标绑定，尚未实读；它仅验证opaque软件目标，不认证内含CA/日志key用途
-或取代本报告的许可/安全/完整发布验证前置，Cosign执行仍0。
+[CT227](TRUSTED_ROOT_TUF_VERIFICATION.md)已于2026-11-03实际核trusted_root.json
+的TUF/独立6787-byte快照绑定；它仅验证opaque软件目标，不认证内含CA/日志
+key用途或取代许可/安全/完整发布验证前置，Cosign执行仍0。
 
 [CT226的单目标TUF核定](TUF_ARTIFACT_KEY_VERIFICATION.md)已于2026-11-03在
 显式root10下实际更新到root16并验证artifact.pub与独立177-byte预期相同。
@@ -131,7 +131,8 @@ bundle自选根。首审发现旧采集记录将本地追加一个LF后的178-by
 trusted_root.json的原字节锁及其它公开根保持，不能据换行纠正声称TUF验证。
 
 该CT224正/负例只证明签名与所选key和声明摘要的关系；CT225另补实际文件
-hash/签名正负例。该key仍未经TUF链/新鲜度/撤销验证，透明日志/SCT/keyless未验，不能称
+hash/签名正负例。CT226已补该key的时间点TUF核验，CT227补另一目标字节；全域撤销和透明
+日志/SCT/keyless仍未验，不能称
 完整发布信任或工具已准入。[官方安装流程](https://docs.sigstore.dev/cosign/system_config/installation/)
 先用成熟TUF客户端取得artifact key、OpenSSL验实际文件，再用已验证Cosign
 核bundle/log inclusion；不能由一个HTTPS根快照代替这些步骤。

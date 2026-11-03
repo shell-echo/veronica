@@ -9,9 +9,14 @@
 [实际候选](contract_foundation/COSIGN_BINARY_BINDING.md)及
 [r34完整C1输入](contract_foundation/BLUEPRINT_INPUT_SCOPE.md)。软件审计不供领域身份/治理/current。
 
-比较govulncheck v1.1.4、Syft v1.56.0、OSV模块匹配、既有系统静态工具、sigstore-go v1.4.0、
+比较govulncheck v1.9.0、Syft v1.56.0、OSV模块匹配、既有系统静态工具、sigstore-go v1.4.0、
 sigstore-python v4.5.1与自定义解析/验证方案。分别判断实际Go制品元数据/
 符号、运行可达性及现代blob验证能力，不把分析器当验证器或将功能少视为安全。
+
+govulncheck版本以官方Go模块发行渠道及精确原源为准，不将GitHub的
+releases/latest响应视为完整版本清单；核v1.9.0的binary模式/格式与局限，
+对现有Go1.27.3制品的实际解析仍须单独证据。此次核正比较输入后再继续，
+所选keyless对象及禁止执行边界不变。
 
 所选有限切片是sigstore-python v4.5.1的单一keyless输入与供给静态核定：
 固定原源码、实际PyPI wheel大小/hash/元数据与wheel内Python源到原blob的关系；

@@ -17,3 +17,10 @@ KMS缺certificate的源守卫、issuer可选陷阱、CLI offline cache与独立A
 独立reviewer应先据原需求与原主源列正常/边界/失败场景，再核精确candidate
 及测试/静态证据边界，未参与本片设计实施。沿用实际模型元数据不可见限制，
 不声称跨模型盲审。必要finding关闭后记录最终验证及审查结果。
+
+首审两名reviewer均P1/P2/P3=0/2/0。一轮集中修复：先将计划govulncheck
+比较输入改为官方Go模块发行v1.9.0，再核固定原源；明确GitHub latest非
+完整版本索引且Go1.27.3实际兼容未验。时间语义按原源分开：缺TSA/坏DER/
+无受信时间的失败，与可解码坏TSA被过滤后有效Rekor时间回退不同；有其它
+signed timestamp时promise也可缺。更强材料完整/时间策略仍是未来未实施
+约束，不冒称SDK必拒或自制密码验证补洞。修复后精确复审尚待完成。

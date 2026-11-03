@@ -8,12 +8,16 @@
 
 | 路线/所核版本 | 可以补的证据 | 限制与本次选择 |
 |---|---|---|
-| [govulncheck v1.1.4](https://github.com/golang/vuln/releases/tag/v1.1.4) | [固定说明](https://github.com/golang/vuln/blob/d1f380186385b4f64e00313f31743df8e4b89a77/cmd/govulncheck/doc.go)区分源码调用分析与binary符号匹配；[binary入口](https://github.com/golang/vuln/blob/d1f380186385b4f64e00313f31743df8e4b89a77/internal/scan/binary.go)提取原构建信息/模块/符号；[Mach-O分支](https://github.com/golang/vuln/blob/d1f380186385b4f64e00313f31743df8e4b89a77/internal/buildinfo/additions_buildinfo.go)存在 | 无binary调用栈，符号缺失可退为全部模块，不能证明命令运行不可达；JSON/SARIF/OpenVEX模式exit0也可能有finding。该版本对本次Go1.27.3实际制品的解析未验，不能由支持Mach-O推完全兼容；工具/Go供给、数据库快照与隔离另需准入。本片不运行 |
+| [govulncheck v1.9.0](https://github.com/golang/vuln/releases/tag/v1.9.0) | [固定说明](https://github.com/golang/vuln/blob/e672cbe8fbc8c76e28fcb6db0efd9ce354e0dac5/cmd/govulncheck/doc.go)区分源码调用分析与binary符号匹配；[binary入口](https://github.com/golang/vuln/blob/e672cbe8fbc8c76e28fcb6db0efd9ce354e0dac5/internal/scan/binary.go)提取原构建信息/模块/符号；[Mach-O分支](https://github.com/golang/vuln/blob/e672cbe8fbc8c76e28fcb6db0efd9ce354e0dac5/internal/buildinfo/additions_buildinfo.go)存在 | 无binary调用栈，符号缺失可退为全部模块，不能证明命令运行不可达；JSON/SARIF/OpenVEX模式exit0也可能有finding。[go.mod](https://github.com/golang/vuln/blob/e672cbe8fbc8c76e28fcb6db0efd9ce354e0dac5/go.mod)最低Go1.26、x/tools0.52.0，不能据此或Mach-O分支推本次Go1.27.3制品已解析兼容；工具/Go供给、数据库快照与隔离另需准入。本片不运行 |
 | [Syft v1.56.0](https://github.com/anchore/syft/releases/tag/v1.56.0) | [Go binary cataloger](https://github.com/anchore/syft/blob/173055c39e9752f7b450ea404cd1801695277426/syft/pkg/cataloger/golang/parse_go_binary.go)从buildinfo形成模块/替换与可选符号信息，可补实际制品清单 | inventory/可选符号不是运行调用图或漏洞认证；原SBOM与actual binary仍须区分。新分析器自身供给/依赖与读取面仍需核，不因较新放行；本片仅比较 |
 | 既有nm/otool、OSV模块匹配 | CT228已有实际制品格式/字面串；CT224已有声明版本通告线索，见[原报告](COSIGN_BLOB_SECURITY_APPLICABILITY.md) | 不重跑旧扫描；无串不等无代码，模块匹配不等可利用或实际不可达，不能据此批准Cosign |
 | [sigstore-go v1.4.0](https://github.com/sigstore/sigstore-go/releases/tag/v1.4.0) | [固定README](https://github.com/sigstore/sigstore-go/blob/be417d95ee77934bb35e808d4f23728d13c70a72/README.md)给现代bundle、自定义root与验证API，省去Cosign容器/KMS签名功能 | 原项目称库stable；[示例CLI](https://github.com/sigstore/sigstore-go/blob/be417d95ee77934bb35e808d4f23728d13c70a72/examples/README.md)不承诺完整CLI稳定性。[go.mod](https://github.com/sigstore/sigstore-go/blob/be417d95ee77934bb35e808d4f23728d13c70a72/go.mod)仍需Go1.27及独立依赖审查；“无KMS signing”不等所有公钥验证均不支持。本片未审完整API/构建，不选择执行 |
 | [sigstore-python v4.5.1](https://github.com/sigstore/sigstore-python/releases/tag/v4.5.1) | 有现成keyless Bundle/TrustedRoot/Identity/Verifier API；实际纯Python wheel可静态对回固定源，目标可复用既有CPython/TUF/crypto的部分已核供给 | 本片选它作**单一keyless后继核查候选**，不选为已准入替代品；完整新增依赖、认证和实际失败验证仍缺，不能按包大小推安全 |
 | 自制Go metadata/调用图或Sigstore密码验证 | 可定制本地入口 | 未发现成熟方案不能满足的已明确功能缺口；不实现通用解析器/验证器，也不复制TUF、X509、Rekor或SCT机制 |
+
+govulncheck版本依据[官方Go模块版本记录](https://proxy.golang.org/golang.org/x/vuln/@v/v1.9.0.info)，
+固定v1.9.0/原hash与2026-10-11发行记录；GitHub releases/latest可只返回旧
+v1.1.4，不能作完整版本清单。比较已按v1.9.0原源核定，未执行分析器。
 
 选择理由是可用成熟API表达既有现代证书bundle/精确publisher预期，并能绕开
 Cosign宽CLI的参数/环境/legacy选择面；不再追求用binary符号分析证明整个
@@ -67,7 +71,7 @@ RFC3161 timestamp。这里仅标准JSON/base64/字节核对，未调用候选par
 | 同源TrustedRoot.from_file / ClientTrustConfig | public API可读显式本地trusted-root；CLI `--trust-config`读的是ClientTrustConfig，不能直接把已有trusted_root.json当同一格式。内含mediaType通过不是CA/key用途认证 |
 | [verify/policy.py Identity](https://github.com/sigstore/sigstore-python/blob/ddc59cf5c30f361cff726e731bc7f6fd062dcc67/sigstore/verify/policy.py) | SAN精确成员匹配；issuer参数可省略，未来必须传独立完整identity与issuer，不用UnsafeNoOp/空issuer。Cosign自身沿原独立Google identity/issuer，OpenBao沿其原GitHub预期，不能从待验SAN反选 |
 | [verify/verifier.py Verifier/verify_artifact](https://github.com/sigstore/sigstore-python/blob/ddc59cf5c30f361cff726e731bc7f6fd062dcc67/sigstore/verify/verifier.py) | 显式TrustedRoot构造后要求Fulcio材料/tlog；正常路径包含已签时间、时间点证书链/SCT/用途、Identity、inclusion/checkpoint/SET、artifact签名/摘要及entry-body一致性。声明digest可缺，未来仍须独立限定v0.3/messageSignature/SHA2_256/实际blob，不调用DSSE或任意预hash替代 |
-| 同源时间要求 | 原bundle含非空RFC3161材料，不能忽略；缺TSA配置会拒绝，最多32个且拒重复。原6787-byte根静态有1个timestampAuthority，但数量不证明该时间戳可验证、key用途或有效期适合。Rekor时间/证书/SCT/日志也均未实际验过 |
+| 同源时间要求 | 原bundle含非空RFC3161材料：缺TSA配置会拒绝，最多32个且拒重复；但不能通过TSA验签的可解码timestamp可被过滤，另有有效Rekor签名时间时仍可能满足阈值1。坏DER解析失败与“可解码但坏签名”不同。原6787-byte根静态有1个timestampAuthority，数量不证明时间戳可验证、key用途或有效期适合；均未实际验证 |
 | [_cli.py](https://github.com/sigstore/sigstore-python/blob/ddc59cf5c30f361cff726e731bc7f6fd062dcc67/sigstore/_cli.py) / [_internal/tuf.py](https://github.com/sigstore/sigstore-python/blob/ddc59cf5c30f361cff726e731bc7f6fd062dcc67/sigstore/_internal/tuf.py) | CLI注册签名/OIDC/DSSE等并导入相关模块；可接digest/多输入/自动旁文件。offline只限制TUF refresh，仍可建cache及填内嵌targets，之后用未验证cache；不是全进程断网/无写盘承诺。未显式本地trust时有TUF选择；detached路径需网络取log，不纳入候选用途 |
 
 后继若继续此候选，选公开库API组合：显式本地`TrustedRoot.from_file`、
@@ -79,12 +83,19 @@ RFC3161 timestamp。这里仅标准JSON/base64/字节核对，未调用候选par
 
 ## 验收边界与恢复条件
 
-静态正常场景只支持继续核证书bundle API；以下必须按原源独立列为未来
-正常/边界/失败验收，当前未运行，不称实际拒绝或验证成功：KMS公钥bundle
-不混用；缺/坏certificate、错SAN/issuer、错blob/摘要/算法、缺/错proof/
-checkpoint、坏SET/SCT、过期证书/不合法时间、缺TSA或坏RFC3161均不得靠
-省略策略/删材料通过；无tlog根不得实例化成功。仅offline或主包无通告不得
-开放准入。对陈旧缓存、缺根、非法输入/软链/长度、超时及失败清理亦须实测。
+静态正常场景只支持继续核证书bundle API。当前没有运行，以下不是已通过
+的反例：KMS不得混用；缺/坏certificate、错SAN/issuer、错blob/摘要、缺/错
+proof/checkpoint、用作Rekor签名时间的SET不匹配、坏SCT、缺TSA配置、无任何受信时间、链在
+所验证签名时间无效及无tlog根，须分别核原拒绝路径与实际失败。算法/格式/
+固定文件绑定另由未来输入约束验收，不假称任意算法都由现成API自动拒绝。
+
+原SDK的选择性时间语义必须单独验：v0.2+若有其它signed timestamp，promise
+可缺；可解码但无效的TSA timestamp被过滤后，有有效Rekor时间仍可能继续。
+不能把删SET或坏TSA笼统列为SDK必拒。未来若要求固定原材料完整、或任何
+所附时间证明坏即整体失败，这是**额外输入/策略约束，尚未实施或验收**；
+须先证明成熟公开API能表达所需语义，不调用私有方法或复制密码机制补洞。
+不能满足必要策略时停止候选，不删材料/skip制造通过。陈旧cache、缺根、
+非法输入/软链/长度、超时与清理也须实测；offline/主包无通告不开放准入。
 
 下一个有限片应先完成这**一个**候选的目标平台完整wheel依赖解析/固定、
 逐制品许可证/通知、安全及独立发布来源核定，保留当前包的精确输入/源预期。

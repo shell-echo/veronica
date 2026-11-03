@@ -1,5 +1,11 @@
 # Veronica 项目状态
 
+[CT224 单一验证器准入核定](plans/CT224_COSIGN_VERIFIER_ADMISSION.md)
+`blocked / verifier-execution-preconditions`：选择Cosign v3.1.4，三元数据/
+25许可引用来源分类/261版本查询及声明摘要KMS正负例已核；4组件5通告线索
+未完成适用性，许可/完整发布信任未闭。CLI二进制未取、执行0；验证/双审
+另核，不把版本选择或报告通过当准入，OpenBao/native及真实source仍未证。
+
 [CT223 OpenBao 精确版本许可处置](plans/CT223_OPENBAO_LICENSE_DISPOSITION.md)
 `accepted / exact-version-license-disposition`：新发现作者新增MIT的固定
 快照与v1.0.0原10文件逐字节一致，原声明源码许可来源可追溯，选择继续原

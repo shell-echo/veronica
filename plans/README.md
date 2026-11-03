@@ -1,5 +1,10 @@
 # 实施切片计划索引
 
+[CT224 单一发布验证器准入核定](CT224_COSIGN_VERIFIER_ADMISSION.md)
+`blocked / verifier-execution-preconditions`：比较Cosign v3.1.3/v3.1.4，
+已选v3.1.4，三元数据/25引用来源/261版本查询和声明摘要KMS正负例已核；
+许可/安全适用性/发布信任未闭，CLI未取/执行0，验证双审另核。
+
 [CT223 OpenBao 版本许可阻断处置](CT223_OPENBAO_LICENSE_DISPOSITION.md)
 `accepted / exact-version-license-disposition`：核精确reedsolomon v1.0.0
 许可来源：原10文件与作者新增MIT快照内容相同，选择继续原候选的其余准入

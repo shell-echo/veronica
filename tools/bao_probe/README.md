@@ -1,7 +1,7 @@
 # OpenBao 候选采集表
 
 当前仅有[静态元数据表](artifacts.lock.json)，**没有可执行工具/探针或消费者**。
-它固定OpenBao v2.7.2、Cosign v3.1.3及公开根/签名/SBOM引用，便于核查已下载
+它固定OpenBao v2.7.2、Cosign v3.1.4及公开根/签名/SBOM引用，便于核查已下载
 元数据和候选字节；不等于执行准入、Application lock或平台Gate。
 
 [准入审计](../../plans/contract_foundation/OPENBAO_TOOLING_ADMISSION.md)为blocked：
@@ -11,8 +11,8 @@
 元数据，OpenBao归档也未取得。所有`executable_admitted`均为false，不能靠
 手改字段获得准入。软件公开根不是Veronica原组织的身份/治理根。
 
-本次保留系统OpenSSL在所选公开key下的正/篡改负例结论，未执行Cosign或
-OpenBao。恢复/版本/升级/退出前置见审计；新计划完成前不提供运行命令，
+系统OpenSSL的局部检查不等于完整发布信任或验证器准入；Cosign/OpenBao未
+执行。恢复/版本/升级/退出前置见最新核定；新计划完成前不提供运行命令，
 也不复制旧工具的通用认证/下载/存储实现。
 
 [本地replacement声明核定](../../plans/contract_foundation/OPENBAO_LOCAL_REPLACEMENT_SOURCES.md)
@@ -23,3 +23,8 @@ OpenBao。恢复/版本/升级/退出前置见审计；新计划完成前不提�
 保留OpenBao原制品继续准入核查：原10文件与作者新增MIT的固定快照内容相同，
 许可来源可追溯；原tag未增LICENSE，actual binary/原引用与notice闭包仍未证。
 表中处置注记不开放执行，原assets/SHA/未准入字段和SBOM均保持。
+
+[当前验证器核定](../../plans/contract_foundation/COSIGN_VERIFIER_ADMISSION.md)选择v3.1.4
+代替原候选3.1.3，状态selected-not-admitted：3元数据已核，二进制未取得，
+25引用来源已分类但实际许可/安全/发布信任未闭。OpenSSL仅验声明摘要的
+签名关系，不是实际binary验证；原3.1.3实体不改且不能当3.1.4字节证据。

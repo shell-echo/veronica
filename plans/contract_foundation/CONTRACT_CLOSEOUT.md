@@ -1,5 +1,12 @@
 # Contract 当前收口板与首个 Application 闭环
 
+## 单一验证器选定后的执行阻断
+
+[CT224](../CT224_COSIGN_VERIFIER_ADMISSION.md)的[报告](COSIGN_VERIFIER_ADMISSION.md)
+选择Cosign3.1.4作后继候选，执行前许可、安全适用性和发布信任尚未闭。
+三元数据/25来源分类/261查询及声明摘要KMS正负例不提升为工具/平台准入；
+CLI/OpenBao/native未执行，原机器/三Schema/32CSV/C1/CT215/上游与真实来源保持。
+
 ## 原候选的版本许可来源处置
 
 [CT223](../CT223_OPENBAO_LICENSE_DISPOSITION.md)的[处置报告](OPENBAO_LICENSE_DISPOSITION.md)

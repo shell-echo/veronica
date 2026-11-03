@@ -1,5 +1,12 @@
 # C3 来源接口与未证义务
 
+## 单一发布验证器的执行前置
+
+[CT224](../CT224_COSIGN_VERIFIER_ADMISSION.md)的[核定](COSIGN_VERIFIER_ADMISSION.md)
+选择Cosign3.1.4但未准入，25引用来源分类不证明actual binary许可；4组件/
+5通告线索未完成窄用途判定，声明摘要KMS签名不供完整发布信任。三元数据
+已核，CLI未取/未执行，工具/native仍blocked，不供原组织source/current。
+
 ## 原声明源码的许可来源处置
 
 [CT223](../CT223_OPENBAO_LICENSE_DISPOSITION.md)的[有限处置](OPENBAO_LICENSE_DISPOSITION.md)

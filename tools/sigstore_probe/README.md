@@ -38,8 +38,9 @@ fragment以该库存页为基址；跨文件引用仍须保留全部原文。未
 [RFC3161声明来源的原始材料](RFC3161_NATIVE_LICENSES.md)另核同一wheel的
 43 registry与两qualified来源，含vendored OpenSSL及例外；完整新原文在
 [UTF8文本数据](RFC3161_NATIVE_LICENSE_TEXTS.json)，按SHA保存并保留CRLF等
-原字节，原料不是可执行入口。tsp-asn1许可头/原文上下文及完整source header/
-实际编入仍有缺口；存在原材料不等于使用、分发或完整许可准入。
+原字节，原料不是可执行入口。[tsp-asn1单文件核定](TSP_ASN1_PROVENANCE.md)
+补充创建/改依赖/迁移与早期PyCA原内容/条款关系；现存本地类型与修改的
+许可上下文及完整source header/实际编入仍有缺口，使用/分发/完整许可未准入。
 
 只复用既有解释器标准库作静态读取，未恢复新runtime/venv，未导入候选或
 其依赖。现有TUF/Contract工具锁、环境和用途保持；此表不是它们的升级。

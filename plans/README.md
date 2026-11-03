@@ -1,5 +1,9 @@
 # 实施切片计划索引
 
+[CT235 tsp-asn1单文件来源与许可上下文](CT235_TSP_ASN1_PROVENANCE.md)
+`in_progress / tsp-asn1-file-provenance-static`：核原文件创建/改依赖/迁移与
+当前源码引用，区分原许可支持和未证归属；不改原空字段或放开任何准入。
+
 [CT234 RFC3161声明来源的原始许可核定](CT234_RFC3161_NATIVE_LICENSES.md)
 `accepted / rfc3161-declared-source-license-inventory`：43 registry/两qualified
 及51原材料已核，24同字节复用/27无损存储，精确实质双审各0/0/0，有限交付

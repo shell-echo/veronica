@@ -135,10 +135,10 @@ wrapper的`MIT/Apache-2.0`原声明、OpenSSL LICENSE.txt、内嵌Text-Template
 
 cryptography-x509原VCS manifest继承workspace双许可与原根全文；tsp-asn1
 原Cargo/SBOM仍无许可声明，根Apache只是项目级材料，certificate.rs另有
-Apache/BSD许可头而固定RFC树无BSD正文。该文件具体来源/适用原文义务未闭，
-不能改写整个crate为单一Apache或自行选AND/OR。所有source header、复制
-代码/实际组成及完整使用/分发条件尚未证明；本片是原材料库存，不是完整
-native许可/独立发布认证或执行通过。五项准入和旧安全观察时间保持。
+Apache/BSD许可头而固定RFC树无BSD正文。[单文件来源核定](../../tools/sigstore_probe/TSP_ASN1_PROVENANCE.md)
+对回原仓库链及早期PyCA块/许可时点；现存本地类型与修改的完整归属/适用
+条款仍未闭，不能改写整个crate为单一Apache或自行选AND/OR。所有source
+header、实际组成及完整使用/分发条件尚未证明；五项准入和旧安全时点保持。
 
 [PyPI Integrity API](https://docs.pypi.org/api/integrity/)提供发布材料而非验证
 结果。逐文件观察为14份200、9份404及6份传输不可用；状态与public publisher

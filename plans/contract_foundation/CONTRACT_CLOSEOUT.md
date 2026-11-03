@@ -1,5 +1,12 @@
 # Contract 当前收口板与首个 Application 闭环
 
+## tsp-asn1 原文件关系的有限核定
+
+[CT235](../CT235_TSP_ASN1_PROVENANCE.md)只核单文件原仓库链、早期PyCA同字节
+内容/条款时点与当前源码引用。它仍参与源码引用，不能按未使用排除；实际
+native编入、现存本地类型/修改的完整权利及其它准入未证，五false保持。
+本片验证/必要独立双审待完成，不提高Contract/Application或平台Gate。
+
 ## RFC3161 原始许可材料的有界库存
 
 [CT234](../CT234_RFC3161_NATIVE_LICENSES.md)记录同一45声明的43原归档/两

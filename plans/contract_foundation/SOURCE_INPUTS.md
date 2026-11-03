@@ -5,7 +5,9 @@
 [CT222](../CT222_OPENBAO_LOCAL_REPLACEMENT_SOURCES.md)核[4个UNKNOWN的原声明](OPENBAO_LOCAL_REPLACEMENT_SOURCES.md)，
 原root require不代本地内容版本；stub文件MPL声明与SBOM的MIT推断存在差异。
 原source目标可定位，实际制品归属/构建环境、许可总闭包/安全/发布链仍未证。
-无真实source/current或授权，原机器/三Schema/32CSV/C1/CT215保持。
+8路径/1,047链接/2,543保护通过，实质双审各0/0/0；实质保持，最终组合另核，
+旧50+50/4按33未变输入复用。无真实source/current或授权，原机器/三Schema/
+32CSV/C1/CT215保持，accepted仅本片声明核定交付。
 
 ## OpenBao 工具前置的实际阻断
 

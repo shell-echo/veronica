@@ -4,7 +4,8 @@
 
 [CT222](../CT222_OPENBAO_LOCAL_REPLACEMENT_SOURCES.md)的[声明映射](OPENBAO_LOCAL_REPLACEMENT_SOURCES.md)
 定位4个UNKNOWN的原local replacement，区分根require/目标源码及许可推断。
-验证/双审待完成，实际归档来源/安全/全许可与原工具准入仍blocked，native0；
+8路径/1,047链接/2,543保护通过，实质双审各0/0/0，实质保持，最终组合另核；
+旧50+50/4按33未变输入复用。实际归档来源/安全/全许可与工具准入仍blocked，native0；
 原机器/三Schema/32CSV/C1/CT215/真实来源及领域成熟度状态保持。
 
 ## 工具准入停止与未执行诊断

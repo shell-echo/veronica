@@ -2,7 +2,7 @@
 
 ## 状态、现场与适用输入
 
-`in_progress / local-replacement-declaration-subset`。已核当前topic/HEAD、三棵树、
+`accepted / local-replacement-declaration-subset`。已核当前topic/HEAD、三棵树、
 权限与当前状态；干净execution baseline只在任务上下文锁定。主会话唯一writer，
 在现有工具审计topic补充本独立切片，更新同一PR；原PR自动代码/安全审查均
 完成，代码无finding，安全计数未提供，不能判零。新head须重新核自动审查。
@@ -73,3 +73,13 @@ metadata不可见限制，不称跨模型。必要finding未闭不得推进受�
 Rollback用新显式提交/切片，不重写共享历史，不清用户工作或旧审计材料。
 当前无偏差；4个源声明能否核定与真实artifact归属、许可总闭包、安全候选、
 发布根链和真实组织原资料/current分别未闭，后继仍按各自前置推进。
+
+## 当前交付验证与实质审查
+
+8路径/1,047本地链接/UTF8-LF/非软链/Git与2,543原tracked逐项保护通过，32CSV/
+三Schema/代码/原工具表/C1/CT215/上游保持。4条SBOM与原根/目标module逐项
+对应，7源文件大小/SHA、5个go.mod的tag/固定源码字节一致；原33输入/导出
+未变，按覆盖复用旧50+50/4，本次suite/工具/native执行0。精确实质独立双审
+各P1/P2/P3=0/0/0，无集中返修，具体可见范围见CT222_REVIEW.md。实质报告
+保持，只补管理导航后再审最终组合；实际提交推送与新head自动审查另核。
+accepted仅指本片声明核定交付；原工具准入及native仍blocked，不补真实授权。

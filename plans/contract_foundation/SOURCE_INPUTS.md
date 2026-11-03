@@ -7,7 +7,7 @@
 提供完整隔离。实际binary/传递init/运行约束仍未知，安全未准入，不供原组织
 source/current；原机器和上游保持，独立双审待。
 
-## trusted_root.json 的单目标补证候选
+## trusted_root.json 的单目标时间点补证
 
 [CT227](../CT227_TRUSTED_ROOT_TUF_VERIFICATION.md)复用已审SDK核第二目标与
 独立6787-byte/SHA预期。当前[报告](TRUSTED_ROOT_TUF_VERIFICATION.md)记22项
@@ -19,7 +19,8 @@ source/current；原机器和上游保持，独立双审待。
 [CT226](../CT226_TUF_ARTIFACT_KEY_VERIFICATION.md)的[核定](TUF_ARTIFACT_KEY_VERIFICATION.md)
 已实际验证显式root10→16、后续metadata及原177-byte artifact.pub；14项
 定向测试通过，执行后精确双审各0/0/0，有限交付已提交。仅2026-11-03时间点/该bootstrap下软件目标，
-不代trusted_root.json、完整发布信任、Cosign准入或原组织合法read/current；
+这是CT226单目标范围，另一目标字节见上方CT227；仍不代完整发布信任、
+Cosign准入或原组织合法read/current；
 来源未知仍不得授权。
 
 ## 实际候选字节与有限签名核查

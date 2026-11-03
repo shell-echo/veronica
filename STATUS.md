@@ -1,5 +1,18 @@
 # Veronica 项目状态
 
+[CT222 OpenBao 本地替换来源核定](plans/CT222_OPENBAO_LOCAL_REPLACEMENT_SOURCES.md)
+`accepted / local-replacement-declaration-subset`：4个UNKNOWN已对回原根
+require/本地replace及目标module；stub原MPL与SBOM的MIT推断分开。声明可核
+不代表实际制品归属已证。8路径/1,047链接/2,543保护通过，实质双审各0/0/0；
+实质保持，最终组合另核，旧50+50/4按33未变输入复用。工具/native仍blocked。
+
+[CT221 OpenBao 工具准入与有界KVv2诊断](plans/CT221_OPENBAO_TOOLING_AND_KV_DIAGNOSTIC.md)
+`blocked / tooling-execution-preconditions`：[阻断审计](plans/contract_foundation/OPENBAO_TOOLING_ADMISSION.md)
+核到原版本许可未知、安全候选和发布信任链未闭；已有Cosign字节及系统
+OpenSSL正/负验签已核，均不等于执行准入。Cosign/OpenBao/server执行0，原生
+诊断未执行。10路径/1,040链接/2,538保护通过，精确实质双审各0/0/0；
+实质保持，最终组合另核。旧50+50/4按33未变输入复用，真实来源/current未知不授权。
+
 [CT220 非生产 commissioning 原供给实施提案](plans/CT220_NONPRODUCTION_COMMISSIONING_SUPPLY_PROPOSAL.md)
 `accepted / nonproduction-supply-proposal`：候选/原角色/读序/恢复风险与后续
 诊断前置已具体化，OpenBao KVv2仅未来合成机制诊断候选，未导入/执行或准入。

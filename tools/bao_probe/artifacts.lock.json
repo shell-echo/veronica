@@ -1,0 +1,123 @@
+{
+  "purpose": "Repository acquisition/audit table only; execution blocked, no Application or platform admission",
+  "platform": "Darwin arm64",
+  "openbao_version": "2.7.2",
+  "cosign_version": "3.1.3",
+  "sdk": null,
+  "assets": [
+    {
+      "id": "cosign-darwin-arm64",
+      "version": "3.1.3",
+      "filename": "cosign-darwin-arm64",
+      "url": "https://github.com/sigstore/cosign/releases/download/v3.1.3/cosign-darwin-arm64",
+      "size": 139618946,
+      "sha256": "5cf948c2f4dfe59687bdd0b8523709067383e03982cc543475c8a7dc70e92a76",
+      "quarantined_metadata": false,
+      "executable_admitted": false
+    },
+    {
+      "id": "cosign-darwin-arm64-kms.sigstore.json",
+      "version": "3.1.3",
+      "filename": "cosign-darwin-arm64-kms.sigstore.json",
+      "url": "https://github.com/sigstore/cosign/releases/download/v3.1.3/cosign-darwin-arm64-kms.sigstore.json",
+      "size": 3712,
+      "sha256": "4af4947ddfc025f0efad771310b2871d609f98fbf9784be59f8d4c1dea082185",
+      "quarantined_metadata": true,
+      "executable_admitted": false
+    },
+    {
+      "id": "cosign-darwin-arm64.sigstore.json",
+      "version": "3.1.3",
+      "filename": "cosign-darwin-arm64.sigstore.json",
+      "url": "https://github.com/sigstore/cosign/releases/download/v3.1.3/cosign-darwin-arm64.sigstore.json",
+      "size": 6453,
+      "sha256": "7b379a15ea1710368a61ecfdc33c96a27710b6a456135856cf1a0de1b1c3c7da",
+      "quarantined_metadata": true,
+      "executable_admitted": false
+    },
+    {
+      "id": "cosign-darwin-arm64_3.1.3_darwin_arm64.sbom.json",
+      "version": "3.1.3",
+      "filename": "cosign-darwin-arm64_3.1.3_darwin_arm64.sbom.json",
+      "url": "https://github.com/sigstore/cosign/releases/download/v3.1.3/cosign-darwin-arm64_3.1.3_darwin_arm64.sbom.json",
+      "size": 444248,
+      "sha256": "d0b1806ea2ca1af1ec62d508ad6fa2a686ae8deb5683e11f480dc9f87231d820",
+      "quarantined_metadata": true,
+      "executable_admitted": false
+    },
+    {
+      "id": "openbao_2.7.2_darwin_arm64.tar.gz",
+      "version": "2.7.2",
+      "filename": "openbao_2.7.2_darwin_arm64.tar.gz",
+      "url": "https://github.com/openbao/openbao/releases/download/v2.7.2/openbao_2.7.2_darwin_arm64.tar.gz",
+      "size": 74010244,
+      "sha256": "2b4fc131910f4b075b2e1c9a9de67c461489491a8f03fbdc73387294d67d9547",
+      "quarantined_metadata": false,
+      "executable_admitted": false
+    },
+    {
+      "id": "openbao_2.7.2_darwin_arm64.tar.gz.sbom.json",
+      "version": "2.7.2",
+      "filename": "openbao_2.7.2_darwin_arm64.tar.gz.sbom.json",
+      "url": "https://github.com/openbao/openbao/releases/download/v2.7.2/openbao_2.7.2_darwin_arm64.tar.gz.sbom.json",
+      "size": 469190,
+      "sha256": "444dfcfd06985085a86b2f280347a22faa6e440d2cd1bfc2cb521386f9a6d06b",
+      "quarantined_metadata": true,
+      "executable_admitted": false
+    },
+    {
+      "id": "openbao_2.7.2_darwin_arm64.tar.gz.sbom.json.sigstore.json",
+      "version": "2.7.2",
+      "filename": "openbao_2.7.2_darwin_arm64.tar.gz.sbom.json.sigstore.json",
+      "url": "https://github.com/openbao/openbao/releases/download/v2.7.2/openbao_2.7.2_darwin_arm64.tar.gz.sbom.json.sigstore.json",
+      "size": 10291,
+      "sha256": "4415014ccf37ead81aff8cebb4a4901bac439957b885871542929306bba45524",
+      "quarantined_metadata": true,
+      "executable_admitted": false
+    },
+    {
+      "id": "openbao_2.7.2_darwin_arm64.tar.gz.sigstore.json",
+      "version": "2.7.2",
+      "filename": "openbao_2.7.2_darwin_arm64.tar.gz.sigstore.json",
+      "url": "https://github.com/openbao/openbao/releases/download/v2.7.2/openbao_2.7.2_darwin_arm64.tar.gz.sigstore.json",
+      "size": 10287,
+      "sha256": "e2740c50c0060ba4d0c3ec3c3598eb197e4e859d6c112bd49a0ff2e1d5e54e19",
+      "quarantined_metadata": true,
+      "executable_admitted": false
+    }
+  ],
+  "public_roots": {
+    "mode": "explicit official-source snapshot; no TUF protocol/freshness claim",
+    "roots": {
+      "artifact.pub": {
+        "size": 178,
+        "sha256": "f4cea466e5e887a45da5031757fa1d32655d83420639dc1758749b744179f126",
+        "source": "https://raw.githubusercontent.com/sigstore/root-signing/2a6060ba53ac854c8ef4062486a1c1d3ff9e3718/targets/artifact.pub"
+      },
+      "trusted_root.json": {
+        "size": 6787,
+        "sha256": "6494e21ea73fa7ee769f85f57d5a3e6a08725eae1e38c755fc3517c9e6bc0b66",
+        "source": "https://raw.githubusercontent.com/sigstore/root-signing/2a6060ba53ac854c8ef4062486a1c1d3ff9e3718/targets/trusted_root.json"
+      }
+    }
+  },
+  "expected_openbao_signer": {
+    "issuer": "https://token.actions.githubusercontent.com",
+    "identity": "https://github.com/openbao/openbao/.github/workflows/release.yml@refs/heads/release/2.7.x",
+    "independent_source": "https://github.com/openbao/openbao/actions/runs/40388661873"
+  },
+  "observed_cosign_local_bytes": {
+    "size": 139618946,
+    "sha256": "5cf948c2f4dfe59687bdd0b8523709067383e03982cc543475c8a7dc70e92a76",
+    "signature_under_selected_key": true,
+    "tlog_verified": false,
+    "executed": false
+  },
+  "unclosed": [
+    "version-specific reedsolomon v1.0.0 license evidence",
+    "unresolved LicenseRef and UNKNOWN-version details",
+    "security advisory matches and reachability",
+    "complete release trust verification including transparency/SCT/identity; no TUF protocol claim"
+  ],
+  "native_diagnostic_executions": 0
+}

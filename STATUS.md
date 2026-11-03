@@ -1,8 +1,8 @@
 # Veronica 项目状态
 
 [CT228 Cosign本地blob安全适用性核定](plans/CT228_COSIGN_SECURITY_APPLICABILITY.md)
-`in_progress / cosign-blob-advisory-applicability`：已核四声明组件/五通告原谓词、
-固定入口/环境绑定/现代fallback/读取与限时边界；实际binary排除0，独立双审待。
+`accepted / cosign-blob-source-conditions-subset`：已核四声明组件/五通告原谓词、
+固定入口/环境绑定/现代fallback/读取与限时边界；实际binary排除0，精确双审各0/0/0，有限交付已提交。
 OpenPGP的range终点是模块拆分而非实现修复；安全/执行准入保持关闭。
 
 [CT227 trusted_root.json 的有限TUF核验](plans/CT227_TRUSTED_ROOT_TUF_VERIFICATION.md)

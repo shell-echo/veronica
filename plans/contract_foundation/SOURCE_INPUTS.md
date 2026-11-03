@@ -5,7 +5,7 @@
 [CT228](../CT228_COSIGN_SECURITY_APPLICABILITY.md)的[核定](COSIGN_BLOB_SECURITY_APPLICABILITY.md)
 已核五通告谓词和固定blob入口约束；offline/现代flag/CLI timeout均不能单独
 提供完整隔离。实际binary/传递init/运行约束仍未知，安全未准入，不供原组织
-source/current；原机器和上游保持，独立双审待。
+source/current；原机器和上游保持，精确双审各0/0/0，有限交付已提交。
 
 ## trusted_root.json 的单目标时间点补证
 

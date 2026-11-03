@@ -75,7 +75,7 @@ RFC在两块之间另有1049字节/31行本地类型块；没有忽略缩进、�
 
 ## 当前源码可达范围
 
-固定RFC树的[rust/Cargo.toml](https://github.com/trailofbits/rfc3161-client/blob/0b64b07260532624957e1dce2186a128c97de8aa/rust/Cargo.toml#L16)
+固定RFC树的[rust/Cargo.toml](https://github.com/trailofbits/rfc3161-client/blob/0b64b07260532624957e1dce2186a128c97de8aa/rust/Cargo.toml#L14)
 声明本地依赖；[crate lib](https://github.com/trailofbits/rfc3161-client/blob/0b64b07260532624957e1dce2186a128c97de8aa/rust/tsp-asn1/src/lib.rs)
 公开certificate/cms/tsp三个模块。
 [cms.rs:67](https://github.com/trailofbits/rfc3161-client/blob/0b64b07260532624957e1dce2186a128c97de8aa/rust/tsp-asn1/src/cms.rs#L67)

@@ -1,5 +1,11 @@
 # Contract 当前收口板与首个 Application 闭环
 
+## DNS 单叶替换的静态边界
+
+[CT231](../CT231_DNS_LEAF_REMEDIATION.md)选2.9.1完整wheel代替seed受影响叶，
+仅核原修复/制品/声明约束；其它28项及领域机器保持。旧28快照与新单版本
+查询分开，安装/执行/完整许可/安全/认证仍未准入，不提升Contract或平台Gate。
+
 ## 单一软件候选的目标供给清单
 
 [CT230](../CT230_SIGSTORE_WHEEL_SUPPLY.md)形成[29个实际wheel的有限核定](SIGSTORE_WHEEL_SUPPLY.md)，

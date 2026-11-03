@@ -11,7 +11,7 @@
 | cffi@2.0.0 | `cffi-2.0.0.dist-info/licenses/LICENSE` [5ba24ddc5706](../tuf_probe/THIRD_PARTY_LICENSES.md#l009)<br>`cffi-2.0.0.dist-info/licenses/AUTHORS` [2a67a60bbfb3](#s003) |
 | charset-normalizer@3.4.7 | `charset_normalizer-3.4.7.dist-info/licenses/LICENSE` [6d0d41bfe170](#s004) |
 | cryptography@50.0.1 | `cryptography-50.0.1.dist-info/licenses/LICENSE` [3e0c7c091a94](../tuf_probe/THIRD_PARTY_LICENSES.md#l006)<br>`cryptography-50.0.1.dist-info/licenses/LICENSE.APACHE` [aac73b3148f6](../tuf_probe/THIRD_PARTY_LICENSES.md#l007)<br>`cryptography-50.0.1.dist-info/licenses/LICENSE.BSD` [602c4c7482de](../tuf_probe/THIRD_PARTY_LICENSES.md#l008) |
-| dnspython@2.8.0 | `dnspython-2.8.0.dist-info/licenses/LICENSE` [c3ea3ff5654b](#s005) |
+| dnspython@2.9.1 | `dnspython-2.9.1.dist-info/licenses/LICENSE` [c3ea3ff5654b](#s005) |
 | email-validator@2.3.0 | `email_validator-2.3.0.dist-info/licenses/LICENSE` [672179752e10](#s006) |
 | id@1.6.1 | `id-1.6.1.dist-info/licenses/LICENSE` [cfc7749b96f6](#s007) |
 | idna@3.15 | `idna-3.15.dist-info/licenses/LICENSE.md` [1a9a4f0e3d47](#s008) |

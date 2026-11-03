@@ -1,13 +1,17 @@
 # 单一 Sigstore 候选的静态采集表
 
 本目录没有installer、验证器或运行入口。[采集表](requirements.lock)是JSON，
-不是pip输入、Application lock或执行授权；当前只投影固定原publisher已解析
-图，并核实际wheel。[计划](../../plans/CT230_SIGSTORE_WHEEL_SUPPLY.md)与
+不是pip输入、Application lock或执行授权；当前以固定原publisher图为seed，
+显式替换DNS单叶并核实际wheel。[计划](../../plans/CT231_DNS_LEAF_REMEDIATION.md)与
 [核定](../../plans/contract_foundation/SIGSTORE_WHEEL_SUPPLY.md)界定范围。
 
 目标为sigstore4.5.1、CPython3.13.16 traditional GIL、Darwin arm64。
 29个wheel/37条适用运行边，显式保留pydantic[email]及其email-validator/
 dnspython；不含开发组，不采用原install清单的4.5.0，不执行pip/uv或build。
+dnspython由seed的2.8.0换为2.9.1，其余28wheel/运行边不变；实际consumer
+允许>=2.0.0，当前未启用DNS extras且无新增必需依赖。2.9.0实际wheel缺
+许可文件被拒，2.9.1保原ISC全文；不是publisher新发行的uv.lock或fresh
+resolution，未证明SDK运行兼容。
 root在原uv.lock中是editable源码，本表另用已锁PyPI4.5.1 wheel，并核原
 依赖声明；不能将editable节点当已认证二进制来源。
 

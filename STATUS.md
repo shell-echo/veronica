@@ -1,5 +1,10 @@
 # Veronica 项目状态
 
+[CT231 DNS单叶候选修复](plans/CT231_DNS_LEAF_REMEDIATION.md)
+`in_progress / dns-leaf-static-remediation`：选入dnspython2.9.1，核原修复/
+实际wheel/consumer；2.9.0缺归档许可被拒。其余28项及全部准入false保持，
+待验证与独立双审；原生风险/许可/认证继续阻断安装和执行。
+
 [CT230 单一Sigstore候选的目标wheel供给](plans/CT230_SIGSTORE_WHEEL_SUPPLY.md)
 `accepted / sigstore-wheel-supply-static-subset`：29个实际wheel/1342RECORD成员、
 37适用边及38许可成员已核，精确实质双审各0/0/0，有限交付已提交。

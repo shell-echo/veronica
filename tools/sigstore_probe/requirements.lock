@@ -1,6 +1,6 @@
 {
   "purpose": "Repository-only static candidate acquisition inventory; not pip input, installer, Application lock or execution admission",
-  "status": "static-intake-complete-not-admitted",
+  "status": "static-intake-with-explicit-leaf-fix-not-admitted",
   "target": {
     "implementation": "CPython",
     "python": "3.13.16",
@@ -24,10 +24,11 @@
     "lock_sha256": "cd9142ad34359a5ff5535a0ad867e1f461c3414a980cc84de94cb5b0c7b2f462",
     "lock_git_blob": "ec2f60bf90cf34332692a9b073c06ea1a69572dc",
     "root_source_in_lock": "editable .; replaced only by independently locked 4.5.1 PyPI wheel",
-    "rejected_export_root": "install/requirements.in and .txt pin 4.5.0; not consumed"
+    "rejected_export_root": "install/requirements.in and .txt pin 4.5.0; not consumed",
+    "usage": "fixed publisher graph remains seed only; independent root wheel and explicit dnspython leaf replacement do not constitute a new upstream lock"
   },
   "dependency_selection": {
-    "method": "bounded projection of original publisher resolved runtime graph; no resolver executed",
+    "method": "original publisher resolved runtime seed graph plus explicit dnspython leaf replacement; no resolver executed",
     "marker_decisions": {
       "python_full_version < '3.11'": false,
       "platform_python_implementation != 'PyPy'": true,
@@ -244,7 +245,25 @@
       }
     ],
     "developer_dependencies_selected": false,
-    "fresh_resolution_proven": false
+    "fresh_resolution_proven": false,
+    "leaf_overrides": [
+      {
+        "name": "dnspython",
+        "seed_version": "2.8.0",
+        "selected_version": "2.9.1",
+        "reason": "GHSA-45c3-73f7-pv4m fixed from 2.9.0; 2.9.0 actual wheel rejected for missing archive license; use complete 2.9.1 release",
+        "parent": "email-validator@2.3.0",
+        "parent_requires_dist": "dnspython>=2.0.0",
+        "selected_extras": [],
+        "new_active_dependencies": [],
+        "target_requires_python": ">=3.11",
+        "source_revision": "dddd69c1ca32a94d18d2662a2dc6085c8750dd6d",
+        "source_url": "https://github.com/rthalley/dnspython/tree/dddd69c1ca32a94d18d2662a2dc6085c8750dd6d",
+        "source_package_members_matched": 162,
+        "source_python_members_matched": 161,
+        "runtime_compatibility_proven": false
+      }
+    ]
   },
   "admission": {
     "installation": false,
@@ -255,20 +274,14 @@
   },
   "static_totals": {
     "wheels": 29,
-    "bytes": 12794255,
-    "record_files": 1342,
+    "bytes": 12823525,
+    "record_files": 1354,
     "native_payloads": 4,
     "license_files": 38,
     "unique_license_texts": 35
   },
   "security_snapshot": {
-    "pypi_queried_versions": 29,
-    "pypi_observed_at_utc": "2026-11-03T11:20:14.597240+00:00",
-    "pypi_version_matches": {
-      "dnspython@2.8.0": [
-        "GHSA-45c3-73f7-pv4m"
-      ]
-    },
+    "pypi_version_matches": {},
     "native_sboms": [
       {
         "wheel": "cryptography",
@@ -466,7 +479,148 @@
         "fixed": ">=0.12.1",
         "source": "https://github.com/RustCrypto/utils/security/advisories/GHSA-qwgh-2vcv-g2f7"
       }
-    ]
+    ],
+    "pypi_version_snapshots": [
+      {
+        "observed_at_utc": "2026-11-03T11:20:14.597240+00:00",
+        "covered_current_versions": [
+          {
+            "name": "annotated-types",
+            "version": "0.7.0"
+          },
+          {
+            "name": "certifi",
+            "version": "2026.10.19"
+          },
+          {
+            "name": "cffi",
+            "version": "2.0.0"
+          },
+          {
+            "name": "charset-normalizer",
+            "version": "3.4.7"
+          },
+          {
+            "name": "cryptography",
+            "version": "50.0.1"
+          },
+          {
+            "name": "email-validator",
+            "version": "2.3.0"
+          },
+          {
+            "name": "id",
+            "version": "1.6.1"
+          },
+          {
+            "name": "idna",
+            "version": "3.15"
+          },
+          {
+            "name": "markdown-it-py",
+            "version": "4.2.0"
+          },
+          {
+            "name": "mdurl",
+            "version": "0.1.2"
+          },
+          {
+            "name": "platformdirs",
+            "version": "4.11.12"
+          },
+          {
+            "name": "pycparser",
+            "version": "3.0"
+          },
+          {
+            "name": "pydantic-core",
+            "version": "2.46.5"
+          },
+          {
+            "name": "pydantic",
+            "version": "2.13.5"
+          },
+          {
+            "name": "pygments",
+            "version": "2.20.0"
+          },
+          {
+            "name": "pyjwt",
+            "version": "2.15.0"
+          },
+          {
+            "name": "requests",
+            "version": "2.34.2"
+          },
+          {
+            "name": "rfc3161-client",
+            "version": "1.0.9"
+          },
+          {
+            "name": "rfc8785",
+            "version": "0.1.4"
+          },
+          {
+            "name": "rich",
+            "version": "15.0.0"
+          },
+          {
+            "name": "securesystemslib",
+            "version": "1.3.1"
+          },
+          {
+            "name": "sigstore-models",
+            "version": "0.0.6"
+          },
+          {
+            "name": "sigstore-rekor-types",
+            "version": "0.0.18"
+          },
+          {
+            "name": "sigstore",
+            "version": "4.5.1"
+          },
+          {
+            "name": "tuf",
+            "version": "7.0.1"
+          },
+          {
+            "name": "typing-extensions",
+            "version": "4.15.0"
+          },
+          {
+            "name": "typing-inspection",
+            "version": "0.4.2"
+          },
+          {
+            "name": "urllib3",
+            "version": "2.8.0"
+          }
+        ],
+        "scope": "28 unchanged seed versions; old dnspython2.8.0 observation is excluded from current coverage",
+        "requeried_in_leaf_slice": false
+      },
+      {
+        "observed_at_utc": "2026-11-03T12:43:03.487620+00:00",
+        "covered_current_versions": [
+          {
+            "name": "dnspython",
+            "version": "2.9.1"
+          }
+        ],
+        "scope": "single new PyPI version only; not a joint current snapshot",
+        "result_ids": []
+      }
+    ],
+    "known_dns_advisory_disposition": {
+      "id": "GHSA-45c3-73f7-pv4m",
+      "alias": "CVE-2026-114605",
+      "publisher_fixed_from": "2.9.0",
+      "current_version": "2.9.1",
+      "basis": "original source fix and actual wheel/source correspondence; new single-version query returned no match",
+      "actual_sdk_reachability_exclusions": 0,
+      "whole_candidate_approved": false
+    }
   },
   "wheels": [
     {
@@ -752,103 +906,89 @@
     },
     {
       "name": "dnspython",
-      "version": "2.8.0",
-      "filename": "dnspython-2.8.0-py3-none-any.whl",
-      "url": "https://files.pythonhosted.org/packages/ba/5a/18ad964b0086c6e62e2e7500f7edc89e3faa45033c71c1893d34eed2b2de/dnspython-2.8.0-py3-none-any.whl",
-      "size": 331094,
-      "sha256": "01d9bbc4a2d76bf0db7c1f729812ded6d912bd318d3b1cf81d30c0f845dbf3af",
+      "version": "2.9.1",
+      "filename": "dnspython-2.9.1-py3-none-any.whl",
+      "url": "https://files.pythonhosted.org/packages/61/55/f90405bbbbd3dd8f788e92cec2d39964f5c09783f0570fc35f3bb3381485/dnspython-2.9.1-py3-none-any.whl",
+      "size": 360364,
+      "sha256": "7c81caf8de1ed57b8cfc7e0ad4f528a0b8ceace473c7eb946df195dc9def751f",
       "extras": [],
-      "source_url": "https://pypi.org/pypi/dnspython/2.8.0/json",
-      "requires_python": ">=3.10",
-      "pypi_requires_python": ">=3.10",
+      "source_url": "https://pypi.org/pypi/dnspython/2.9.1/json",
+      "requires_python": ">=3.11",
+      "pypi_requires_python": ">=3.11",
       "requires_dist": [
-        "black>=25.1.0; extra == \"dev\"",
-        "coverage>=7.0; extra == \"dev\"",
-        "flake8>=7; extra == \"dev\"",
-        "hypercorn>=0.17.0; extra == \"dev\"",
-        "mypy>=1.17; extra == \"dev\"",
-        "pylint>=3; extra == \"dev\"",
-        "pytest-cov>=6.2.0; extra == \"dev\"",
-        "pytest>=8.4; extra == \"dev\"",
+        "black>=26.5; extra == \"dev\"",
+        "coverage>=7.15; extra == \"dev\"",
+        "hypercorn>=0.18.0; extra == \"dev\"",
+        "pyright>=1.1.411; extra == \"dev\"",
+        "pytest>=9.1; extra == \"dev\"",
+        "pytest-cov>=7.1; extra == \"dev\"",
         "quart-trio>=0.12.0; extra == \"dev\"",
-        "sphinx-rtd-theme>=3.0.0; extra == \"dev\"",
-        "sphinx>=8.2.0; extra == \"dev\"",
-        "twine>=6.1.0; extra == \"dev\"",
-        "wheel>=0.45.0; extra == \"dev\"",
-        "cryptography>=45; extra == \"dnssec\"",
-        "h2>=4.2.0; extra == \"doh\"",
-        "httpcore>=1.0.0; extra == \"doh\"",
-        "httpx>=0.28.0; extra == \"doh\"",
-        "aioquic>=1.2.0; extra == \"doq\"",
-        "idna>=3.10; extra == \"idna\"",
-        "trio>=0.30; extra == \"trio\"",
-        "wmi>=1.5.1; platform_system == \"Windows\" and extra == \"wmi\""
+        "ruff>=0.16.0; extra == \"dev\"",
+        "sphinx>=9.1.0; python_full_version >= \"3.12\" and extra == \"dev\"",
+        "sphinx-rtd-theme>=3.1.0; python_full_version >= \"3.12\" and extra == \"dev\"",
+        "trustme>=1.2.1; extra == \"dev\"",
+        "ty>=0.0.85; extra == \"dev\"",
+        "cryptography>=50; extra == \"dnssec\"",
+        "httpcore2>=2.13; extra == \"doh\"",
+        "httpx2>=2.13; extra == \"doh\"",
+        "h2>=4.4; extra == \"doh\"",
+        "aioquic>=1.3.0; extra == \"doq\"",
+        "idna>=3.20; extra == \"idna\"",
+        "trio>=0.34; extra == \"trio\"",
+        "wmi>=1.5.1; sys_platform == \"win32\" and extra == \"wmi\""
       ],
       "wheel_requires_dist": [
-        "black>=25.1.0; extra == 'dev'",
-        "coverage>=7.0; extra == 'dev'",
-        "flake8>=7; extra == 'dev'",
-        "hypercorn>=0.17.0; extra == 'dev'",
-        "mypy>=1.17; extra == 'dev'",
-        "pylint>=3; extra == 'dev'",
-        "pytest-cov>=6.2.0; extra == 'dev'",
-        "pytest>=8.4; extra == 'dev'",
-        "quart-trio>=0.12.0; extra == 'dev'",
-        "sphinx-rtd-theme>=3.0.0; extra == 'dev'",
-        "sphinx>=8.2.0; extra == 'dev'",
-        "twine>=6.1.0; extra == 'dev'",
-        "wheel>=0.45.0; extra == 'dev'",
-        "cryptography>=45; extra == 'dnssec'",
-        "h2>=4.2.0; extra == 'doh'",
-        "httpcore>=1.0.0; extra == 'doh'",
-        "httpx>=0.28.0; extra == 'doh'",
-        "aioquic>=1.2.0; extra == 'doq'",
-        "idna>=3.10; extra == 'idna'",
-        "trio>=0.30; extra == 'trio'",
-        "wmi>=1.5.1; (platform_system == 'Windows') and extra == 'wmi'"
+        "black>=26.5 ; extra == 'dev'",
+        "coverage>=7.15 ; extra == 'dev'",
+        "hypercorn>=0.18.0 ; extra == 'dev'",
+        "pyright>=1.1.411 ; extra == 'dev'",
+        "pytest>=9.1 ; extra == 'dev'",
+        "pytest-cov>=7.1 ; extra == 'dev'",
+        "quart-trio>=0.12.0 ; extra == 'dev'",
+        "ruff>=0.16.0 ; extra == 'dev'",
+        "sphinx>=9.1.0 ; python_full_version >= '3.12' and extra == 'dev'",
+        "sphinx-rtd-theme>=3.1.0 ; python_full_version >= '3.12' and extra == 'dev'",
+        "trustme>=1.2.1 ; extra == 'dev'",
+        "ty>=0.0.85 ; extra == 'dev'",
+        "cryptography>=50 ; extra == 'dnssec'",
+        "httpcore2>=2.13 ; extra == 'doh'",
+        "httpx2>=2.13 ; extra == 'doh'",
+        "h2>=4.4 ; extra == 'doh'",
+        "aioquic>=1.3.0 ; extra == 'doq'",
+        "idna>=3.20 ; extra == 'idna'",
+        "trio>=0.34 ; extra == 'trio'",
+        "wmi>=1.5.1 ; sys_platform == 'win32' and extra == 'wmi'"
       ],
-      "license_expression": null,
-      "license_field": "ISC",
-      "pypi_license_expression": null,
+      "license_expression": "ISC",
+      "license_field": null,
+      "pypi_license_expression": "ISC",
       "project_urls": {
         "documentation": "https://dnspython.readthedocs.io/en/stable/",
         "homepage": "https://www.dnspython.org",
         "issues": "https://github.com/rthalley/dnspython/issues",
         "repository": "https://github.com/rthalley/dnspython.git"
       },
-      "pypi_vulnerabilities": [
-        {
-          "aliases": [
-            "CVE-2026-114605"
-          ],
-          "details": "### Impact\nA maliciously crafted DNS message may cause dns.name.from_wire_parser() to use excessive CPU for DNS name decompression.  Applications that process untrusted DNS wire form messages with dnspython may be degraded or DoS'd by the extra CPU use required.\n\n### Patches\nThis problem is fixed in dnspython 2.9.0.\n\n### Workarounds\nThere are no known workarounds.\n\n### Credit\nEvgenios Gkritsis, Department of Informatics, University of Piraeus & Athena Research Center, Greece\nConstantinos Patsakis, Department of Informatics, University of Piraeus & Athena Research Center, Greece\nGeorge Stergiopoulos, Department of Informatics, Athens University of Economics and Business, Greece",
-          "fixed_in": [
-            "2.9.0"
-          ],
-          "id": "GHSA-45c3-73f7-pv4m",
-          "link": "https://osv.dev/vulnerability/GHSA-45c3-73f7-pv4m",
-          "source": "osv",
-          "summary": null,
-          "withdrawn": null
-        }
-      ],
-      "upload_time": "2025-09-07T18:57:58.071496Z",
-      "wheel_tags": "Wheel-Version: 1.0\nGenerator: hatchling 1.27.0\nRoot-Is-Purelib: true\nTag: py3-none-any\n",
-      "record_files": 154,
+      "pypi_vulnerabilities": [],
+      "upload_time": "2026-10-29T18:05:10.206681Z",
+      "wheel_tags": "Wheel-Version: 1.0\nGenerator: uv 0.13.6\nRoot-Is-Purelib: true\nTag: py3-none-any\n",
+      "record_files": 166,
       "native_payload": [],
+      "embedded_sboms": [],
       "license_files": [
         {
-          "path": "dnspython-2.8.0.dist-info/licenses/LICENSE",
+          "path": "dnspython-2.9.1.dist-info/licenses/LICENSE",
           "size": 1526,
           "sha256": "c3ea3ff5654b329c19d3bc5f7481af623c3dded4a6145585499f843ad3d741cd",
           "text_reference": "#s005"
         }
       ],
-      "embedded_sboms": [],
+      "requires_python_target_review": "3.13.16 satisfies >=3.11; parent dnspython>=2.0.0 allows 2.9.1; runtime untested",
       "provenance_observation": {
-        "url": "https://pypi.org/integrity/dnspython/2.8.0/dnspython-2.8.0-py3-none-any.whl/provenance",
+        "url": "https://pypi.org/integrity/dnspython/2.9.1/dnspython-2.9.1-py3-none-any.whl/provenance",
         "status": 200,
-        "sha256": "5663a3fb631942000a1a11a4ad87ea1d0a3d6777453202dfe901c6d846f2b08e",
+        "cryptographically_verified": false,
+        "observed_at_utc": "2026-11-03T12:43:01.517446+00:00",
+        "sha256": "8a3aab14f04bc2ecd5c7d6d7cb772e184a954ca4df544fbd4beb75bf382d7a96",
         "publishers": [
           {
             "environment": "pypi",
@@ -856,16 +996,9 @@
             "repository": "rthalley/dnspython",
             "workflow": "publish.yml"
           }
-        ],
-        "cryptographically_verified": false
+        ]
       },
-      "osv_pypi_version_matches": [
-        {
-          "id": "GHSA-45c3-73f7-pv4m",
-          "modified": "2026-10-27T15:47:24.143338Z"
-        }
-      ],
-      "requires_python_target_review": "3.13.16 satisfies observed interval; static review only"
+      "osv_pypi_version_matches": []
     },
     {
       "name": "email-validator",

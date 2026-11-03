@@ -1,5 +1,12 @@
 # C3 来源接口与未证义务
 
+## DNS 单叶的有限静态修复
+
+[CT231](../CT231_DNS_LEAF_REMEDIATION.md)在[当前供给表](SIGSTORE_WHEEL_SUPPLY.md)
+显式替换dnspython2.9.1；只改变一个纯Python叶，原28项及图/原生结果保持。
+旧seed/query不冒称新叶认证或联合当前扫描；实际SDK/隔离、原生安全/许可与
+发布认证仍未证，不供Veronica原source/current或平台授权。
+
 ## 单一 keyless 候选的完整目标 wheel 清单
 
 [CT230](../CT230_SIGSTORE_WHEEL_SUPPLY.md)核[原图与实际供给](SIGSTORE_WHEEL_SUPPLY.md)：

@@ -4,6 +4,8 @@
 keyless静态核查候选，已核实际wheel/原源及输入边界，尚未安装或执行；其
 certificate-only路径不能直接替代KMS公钥bundle。本页Cosign选择未被撤销，
 新旧候选均未因比较获准入，不将binary符号或更小依赖面推为运行安全。
+CT229有限静态交付已提交，一轮修复核正版本输入及可选签名时间回退，精确
+实质双审各0/0/0；实际密码验证、完整依赖/发布认证和隔离仍缺。
 
 [CT228有限安全适用性](COSIGN_BLOB_SECURITY_APPLICABILITY.md)已核五通告原谓词与
 固定blob入口/父hook/环境/格式分支、源读取和限时边界。实际candidate调用/

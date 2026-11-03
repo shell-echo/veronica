@@ -2,7 +2,7 @@
 
 ## 状态、Scope 与适用输入
 
-`in_progress / verifier-alternatives-static-intake`。主会话已核当前 main、实际
+`accepted / verifier-alternatives-static-intake-subset`。主会话已核起点 main、实际
 远端与干净三棵树；execution baseline仅锁在执行上下文，独立topic写入。
 起点为[CT228源条件与实际二进制边界](contract_foundation/COSIGN_BLOB_SECURITY_APPLICABILITY.md)、
 [Cosign准入](contract_foundation/COSIGN_VERIFIER_ADMISSION.md)、
@@ -70,4 +70,13 @@ ZIP成员/解压上界，仅读metadata和文本；核Python源的原Git blob，
 Rollback用新显式提交，不重写共享历史、不清用户或旧数据。本片沿用提交/
 push与PR处理授权，核实际远端head/干净0/0；自动审查空值/服务失败不记通过。
 若后续处理PR，按有效人工合并边界执行，不改保护、额度或启用自动合并。
-当前无范围偏差；最终结果、双审与未关闭项在交付前更新。
+一轮集中修复核正版本输入和SDK时间语义，未扩大范围或权限；两项P2已关闭。
+
+## 当前验证与审查结论
+
+有限静态核定已提交，精确实质双审各0/0/0。实际wheel/42个RECORD成员、
+37包成员/30Python与原源、两bundle/根静态形态已核；8路径/1091本地链接/
+2572保护/32CSV通过。原两树各50及4负例按各33输入未变复用，未重跑suite。
+API正常/边界/失败只核原源，候选安装/import/执行0；依赖/认证/运行仍未证。
+最后管理组合按已审字节复用源分析，精确新head/自动审查与推送同步由Git/PR
+现场另核；不可用或空值不记安全通过。accepted仅有限Repository交付，不是工具准入。

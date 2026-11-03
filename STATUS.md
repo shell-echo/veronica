@@ -1,8 +1,9 @@
 # Veronica 项目状态
 
 [CT229 验证器路线比较与keyless静态前置](plans/CT229_VERIFIER_ALTERNATIVES.md)
-`in_progress / verifier-alternatives-static-intake`：成熟路线比较、sigstore-python4.5.1
-实际wheel/37包成员到原源及既有bundle角色已核，待验证与独立双审。
+`accepted / verifier-alternatives-static-intake-subset`：成熟路线比较、sigstore-python4.5.1
+实际wheel/37包成员到原源及既有bundle角色已核，精确实质双审各0/0/0，有限交付已提交。
+一轮修复关闭版本输入及时间策略P2；8路径/1091链接/2572保护通过，旧suite按33未变输入复用。
 新旧工具执行未准入，实际Cosign排除0；来源/current未知不授权。
 
 [CT228 Cosign本地blob安全适用性核定](plans/CT228_COSIGN_SECURITY_APPLICABILITY.md)

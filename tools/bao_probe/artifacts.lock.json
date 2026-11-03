@@ -90,8 +90,8 @@
     "mode": "explicit official-source snapshot; no TUF protocol/freshness claim",
     "roots": {
       "artifact.pub": {
-        "size": 178,
-        "sha256": "f4cea466e5e887a45da5031757fa1d32655d83420639dc1758749b744179f126",
+        "size": 177,
+        "sha256": "59ebf97a9850aecec4bc39c1f5c1dc46e6490a6b5fd2a6cacdcac0c3a6fc4cbf",
         "source": "https://raw.githubusercontent.com/sigstore/root-signing/2a6060ba53ac854c8ef4062486a1c1d3ff9e3718/targets/artifact.pub"
       },
       "trusted_root.json": {

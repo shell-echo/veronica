@@ -4,8 +4,9 @@
 
 `blocked / verifier-execution-preconditions`。已核main/HEAD、三棵树、实际远端/
 权限和Darwin arm64；干净execution baseline仅在任务上下文锁定，新独立topic。
-主会话唯一writer；用户持续授权提交/推送/PR处理/合并/同步及已合并分支清理，
-覆盖较早人工合并限制；不改AGENTS、模型、凭据、外部设置或领域授权。
+主会话唯一writer；用户授权提交/推送及PR处理。本轮最新会话AGENTS要求
+最终合并由人工亲自执行，故本片只建PR并核topic同步；不改AGENTS、模型、
+凭据、外部设置或领域授权。
 
 领域约束仍为[完整accepted r34的C1输入](contract_foundation/BLUEPRINT_INPUT_SCOPE.md)
 及[独立接受预期](contract_foundation/R34_BLUEPRINT_ACCEPTANCE.md)，重点member04
@@ -55,8 +56,11 @@ SHA-256、离线blob验证），不得用无关场景推所有CLI功能安全或
 公开材料/临时输出只在`.checks/ct224-20261103/`。若改选版本，允许替换表中
 4个Cosign制品元数据/cosign_version及其实际取得标记，明确原v3.1.3实体不是
 新版本的字节证据；移除或显式降为旧比较对象的旧observed字段，更新当前
-验证器缺口/选择注记。原OpenBao制品与CT223处置/公开根输入保持，执行准入
-字段不先改true。表仅工具候选核查，不是Application lock或平台Gate。
+验证器缺口/选择注记。首审发现原artifact.pub的大小/hash锁到了本地追加LF
+的派生文件，并非固定官方原字节；先扩明同表内该单一key的来源更正范围：
+独立取原文件、核大小/hash，区分旧派生字节并重做摘要签名正负例。其余公开
+根、原OpenBao制品与CT223处置保持，执行准入字段不先改true。表仅工具
+候选核查，不是Application lock或平台Gate。
 
 不改Blueprint/Contract/三Schema/32CSV/C1/CT215/旧代码/原工具安装或用户缓存。
 不下载/解包/运行OpenBao，不启动server、生成token/委任或验证真实source，
@@ -76,8 +80,8 @@ SHA-256、离线blob验证），不得用无关场景推所有CLI功能安全或
 管理收尾并审最终组合，最多两轮集中返修。实际model metadata不可见限制
 沿用已确认设置，不称跨模型。GitHub自动审查可用时按新head核，空值不当零；
 若配额不可用如实保留失败/未覆盖，独立评估标准Git/相关验证/精确双审是否
-足以支撑本片Repository交付，不代平台或工具准入。标准合并若有强制阻断即停，
-不改设置、不走其它路径绕过；合并树须等于已审树并核实际远端与分支清理。
+足以支撑本片Repository交付，不代平台或工具准入。PR留待人工合并，不改
+设置或启用自动合并；推送核精确远端topic与本地一致，保留未合并分支。
 
 输入/范围/验证实变先停并更新计划。签名/原根/字节/许可或安全不能证明、
 未知被放权、写到用户HOME/安装、未关闭副作用或资源清理不明，停止受影响
@@ -85,7 +89,8 @@ SHA-256、离线blob验证），不得用无关场景推所有CLI功能安全或
 
 ## Rollback、偏差与剩余风险
 
-Rollback用新显式提交/切片，不重写共享历史或清用户工作。当前无偏差；
+Rollback用新显式提交/切片，不重写共享历史或清用户工作。首审P2触发单一
+公钥原字节锁更正；不抹去旧证据，也不称原记录无误。除此无范围偏差；
 选择与准入分开，最终只报告实际覆盖。工具准入之后仍需另核OpenBao实际
 制品/源码/notice/安全、离线/资源边界及真实原输入，原生诊断和领域授权未证。
 

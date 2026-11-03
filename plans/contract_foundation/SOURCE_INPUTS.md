@@ -5,7 +5,9 @@
 [CT225](../CT225_COSIGN_BINARY_BINDING.md)的[实物核查](COSIGN_BINARY_BINDING.md)
 已隔离取得3.1.4候选并核大小/hash与既选key下实际文件签名正/篡改负例；
 这补实物绑定，不证明TUF/current/TLog/SCT/keyless、许可或安全。候选未运行，
-未提供Veronica原组织来源/委任/current，验证/双审及交付另核。
+未提供Veronica原组织来源/委任/current。10路径/1,070链接/2,550保护通过，
+一轮阶段措辞P3修复后精确实质双审各0/0/0；四实质保持，最终组合/自动
+检查/同步按Git与PR现场另记，原50+50/4按33未变输入复用，本次suite/native0。
 
 ## 单一发布验证器的执行前置
 

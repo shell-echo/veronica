@@ -2,7 +2,7 @@
 
 ## 状态、现场与适用输入
 
-`in_progress / quarantined-binary-binding-subset`。main、三棵树、实际远端与
+`accepted / quarantined-binary-binding-subset`。main、三棵树、实际远端与
 Darwin arm64已核；未漂移execution baseline仅在任务上下文临时锁定，独立
 topic，主会话唯一writer。用户授权本片提交/推送与PR交付；最终合并另行
 授权，不把此前对单个PR的授权扩给本片。不改AGENTS、凭据、模型或外部设置。
@@ -87,3 +87,16 @@ Rollback用新显式提交/切片，不重写共享历史。当前无偏差；�
 证明所取得文件与既选key/签名关系，不证明该key的TUF链/当前信任/撤销，
 亦不证明TLog/SCT/keyless、实际版权/NOTICE闭包或安全适用性。恢复执行仍须
 分别关闭这些前置并建立独立执行计划；采集/审查通过不得改为工具已准入。
+
+## 当前验证与交付范围
+
+实际99,023,586-byte文件/hash、原177-byte key/固定KMS引用及实际文件签名
+正/同大小篡改负例通过，候选0400、目录0700，无本片临时副本残留。三原
+元数据按锁复核，file/strings观察保持有限；没有执行候选或原生诊断。
+
+10路径/1,070本地链接/2,550原tracked保护/32CSV及Git检查通过；33当前输入
+与原无Git导出逐字节未变，旧50+50/4按覆盖复用而非新跑。一轮修复阶段措辞
+P3后，精确实质双审各0/0/0，未偏离Scope。四实质文件保持已审内容，最后
+六管理/导航页不扩大结论；最终组合审查、新head自动检查与远端同步按实际
+Git/PR现场另记，不提前记外部通过。此accepted仅本有限字节绑定交付，工具
+仍selected-not-admitted，完整发布信任/许可/安全及领域来源/current仍未证。

@@ -1,8 +1,10 @@
 # 实施切片计划索引
 
 [CT225 Cosign 实际候选字节绑定](CT225_COSIGN_BINARY_BINDING.md)
-`in_progress / quarantined-binary-binding-subset`：仅隔离采集已锁3.1.4候选，
-核实际大小/hash与既选key下文件签名正/篡改负例；不运行候选，执行前置保持。
+`accepted / quarantined-binary-binding-subset`：已隔离采集固定3.1.4候选，
+实际大小/hash及既选key下文件签名正/同大小篡改负例通过，未执行。10路径/
+1,070链接/2,550保护通过；一轮阶段措辞P3修复后实质双审各0/0/0。四实质
+保持，最终组合/自动检查/同步按Git与PR现场另记；工具执行前置仍未闭。
 
 [CT224 单一发布验证器准入核定](CT224_COSIGN_VERIFIER_ADMISSION.md)
 `blocked / verifier-execution-preconditions`：比较Cosign v3.1.3/v3.1.4，

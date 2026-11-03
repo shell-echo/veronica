@@ -1,9 +1,11 @@
 # Veronica 项目状态
 
 [CT225 Cosign 实际候选字节绑定](plans/CT225_COSIGN_BINARY_BINDING.md)
-`in_progress / quarantined-binary-binding-subset`：实际3.1.4候选大小/hash已核，
+`accepted / quarantined-binary-binding-subset`：实际3.1.4候选大小/hash已核，
 既选key下实际文件验签通过，同大小单字节篡改拒绝；无执行位、执行0。
-许可/安全适用性/完整发布信任仍缺，定向验证与精确双审另核，不提升工具准入。
+10路径/1,070链接/2,550保护通过；一轮阶段措辞P3修复后实质双审各0/0/0。
+四实质保持，最终组合/自动检查/同步按Git与PR现场另记；许可/安全/完整
+发布信任仍缺，不提升工具准入，旧50+50/4仅按33未变输入复用。
 
 [CT224 单一验证器准入核定](plans/CT224_COSIGN_VERIFIER_ADMISSION.md)
 `blocked / verifier-execution-preconditions`：选择Cosign v3.1.4，三元数据/

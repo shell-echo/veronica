@@ -1,9 +1,10 @@
 # 实施切片计划索引
 
 [CT223 OpenBao 版本许可阻断处置](CT223_OPENBAO_LICENSE_DISPOSITION.md)
-`in_progress / exact-version-license-disposition`：核精确reedsolomon v1.0.0
+`accepted / exact-version-license-disposition`：核精确reedsolomon v1.0.0
 许可来源：原10文件与作者新增MIT快照内容相同，选择继续原候选的其余准入
-核查；验证/双审待完成，实际制品/notice未证，工具/native仍blocked。
+核查。9路径/1,054链接/2,545保护通过，精确实质双审各0/0/0；实质保持，
+最终组合另核，旧50+50/4按33未变输入复用。实际制品/notice和native仍未准入。
 
 [CT222 OpenBao 本地替换模块来源核定](CT222_OPENBAO_LOCAL_REPLACEMENT_SOURCES.md)
 `accepted / local-replacement-declaration-subset`：核4个UNKNOWN与根/目标

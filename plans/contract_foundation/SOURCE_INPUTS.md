@@ -1,5 +1,12 @@
 # C3 来源接口与未证义务
 
+## Cosign 源条件与实际可达性边界
+
+[CT228](../CT228_COSIGN_SECURITY_APPLICABILITY.md)的[核定](COSIGN_BLOB_SECURITY_APPLICABILITY.md)
+已核五通告谓词和固定blob入口约束；offline/现代flag/CLI timeout均不能单独
+提供完整隔离。实际binary/传递init/运行约束仍未知，安全未准入，不供原组织
+source/current；原机器和上游保持，独立双审待。
+
 ## trusted_root.json 的单目标补证候选
 
 [CT227](../CT227_TRUSTED_ROOT_TUF_VERIFICATION.md)复用已审SDK核第二目标与

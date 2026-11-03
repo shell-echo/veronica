@@ -1,5 +1,9 @@
 # OpenBao 候选采集表
 
+[Cosign有限安全适用性](../../plans/contract_foundation/COSIGN_BLOB_SECURITY_APPLICABILITY.md)
+只把四组件/五通告线索推进到原谓词/源分支与未证的实际条件，不提供执行器。
+采集表新增范围注记，实际排除0，security_approved和全部执行准入仍false。
+
 [trusted_root目标核定](../../plans/contract_foundation/TRUSTED_ROOT_TUF_VERIFICATION.md)
 复用同一独立工具已实际核第二目标；22本地测试通过，新cache原文件与
 独立6787-byte预期一致，执行后精确双审待。两目标不同时间点不构成联合观察。

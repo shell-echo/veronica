@@ -1,5 +1,11 @@
 # Contract 当前收口板与首个 Application 闭环
 
+## 软件验证器的有限安全核定
+
+[CT228](../CT228_COSIGN_SECURITY_APPLICABILITY.md)形成[五通告源条件](COSIGN_BLOB_SECURITY_APPLICABILITY.md)，
+未建立实际binary调用/隔离证明，排除数0；候选未运行、未准入，精确双审待。
+这是Repository风险核定，不能代Contract/平台Gate或原组织来源授权。
+
 ## 第二软件目标的有限补证
 
 [CT227](../CT227_TRUSTED_ROOT_TUF_VERIFICATION.md)的[核定](TRUSTED_ROOT_TUF_VERIFICATION.md)

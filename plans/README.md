@@ -1,5 +1,11 @@
 # 实施切片计划索引
 
+[CT247 完整Snappy模块供给与Go执行前置](CT247_SNAPPY_MODULE_GO_PREFLIGHT.md)
+`accepted / snappy-module-go-build-preflight`：核唯一完整module ZIP/
+固定原源关系及三Go工具静态数据、离线构建前置；十页1187链接/
+十七原对象/十项ZIP守卫/静态正反例通过，实质独立双审均0/0/0。完整
+认证/current/安全与实际执行未证，安装执行关闭。
+
 [CT246 成熟Snappy块解码器静态前置](CT246_SNAPPY_DECODER_PREFLIGHT.md)
 `accepted / snappy-decoder-static-preflight`：比较S2与纯Snappy成熟
 路线，核单一固定候选的noasm源码范围、格式/分配边界和许可前置；

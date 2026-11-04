@@ -6,6 +6,10 @@
 声明13,987仍不是实际展开量。**未运行codec、解码body或解析bundle**；
 完整来源/current/安全及执行前置未闭，安装执行关闭、五项准入false。
 
+[完整module供给](SNAPPY_MODULE_SUPPLY.md)已核实际ZIP全23成员原源
+关系；[Go构建前置](GO_BUILD_EXECUTION_PREFLIGHT.md)另补三工具静态
+关系与未闭执行条件。它们不把本页源码条件或原测试预期提升为实际解码。
+
 ## 成熟路线与单候选
 
 | 路线 | 与本次窄目标的关系 |
@@ -83,8 +87,9 @@ errClosed以及`crc32.MakeTable`会初始化。只调用Decode不能排除它们
 
 连接器返回UTF8原文本按大小/SHA锁定，与固定目录的Git blob身份核对；
 这支持有限Git内容关系，不是独立wire字节或发行身份/current认证。
-没有获取module ZIP、执行构建或复现原制品；原tag可达和内容hash
-不构成签名、sumdb或独立预期授权。
+完整module ZIP及其有限原源关系见[供给核定](SNAPPY_MODULE_SUPPLY.md)；
+没有执行构建或复现原制品，原tag可达和内容hash不构成签名、sumdb
+或独立预期授权。
 
 五个所选Go文件均保留Snappy-Go Authors的版权和根许可指向；
 [根LICENSE](https://github.com/golang/snappy/blob/43d5d4cd4e0e3390b0b645d5c3ef1187642403d8/LICENSE)
@@ -98,9 +103,9 @@ Go/runtime/最终binary的完整通知、权利或安全审查通过。
 ## 后继与仍未闭前置
 
 选择golang/snappy1.0.0的Decode/noasm作为单一后继候选，保留外部
-五字节及分配前上限；不直接准入它。首先须核其精确完整供给与候选外
-发行来源/当前性，以及[既有Go](GO_TOOLCHAIN_INTAKE.md)执行与离线
-构建所需工具/初始化/系统/网络隔离前置。完整许可/通告适用性和实际
+五字节及分配前上限；不直接准入它。完整ZIP字节/23成员关系已另核，
+仍须补h1/日志及候选外发行来源/当前性，以及[Go构建前置](GO_BUILD_EXECUTION_PREFLIGHT.md)
+中的工具/初始化/系统/网络隔离。完整许可/通告适用性和实际
 构建、原格式正常/边界/失败验证分别待闭，未知继续关闭安装和执行。
 
 即使后继解码通过，也只产生与原压缩数据绑定的派生内容，不认证

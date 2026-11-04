@@ -1,5 +1,10 @@
 # 单一 Sigstore 候选的静态采集表
 
+[完整Snappy module供给](SNAPPY_MODULE_SUPPLY.md)核实际ZIP全23成员与
+固定原源；[Go构建前置](GO_BUILD_EXECUTION_PREFLIGHT.md)补三工具静态
+身份关系/反例及初始化/执行边界。h1/日志、发行信任/current、完整
+许可安全和隔离未闭，五false，安装/执行/构建/解码关闭，无新运行入口。
+
 [成熟Snappy解码器静态前置](SNAPPY_DECODER_PREFLIGHT.md)核单一
 golang/snappy1.0.0/noasm候选、同包源码/初始化、许可及外部五字节/
 分配前守卫要求；未解码或执行，完整供给/发行信任/current与Go前置

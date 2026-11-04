@@ -1,5 +1,13 @@
 # Veronica 项目状态
 
+[CT247 完整Snappy模块供给与Go执行前置](plans/CT247_SNAPPY_MODULE_GO_PREFLIGHT.md)
+`accepted / snappy-module-go-build-preflight`：已取得完整ZIP，23成员/
+212025实际ZIP展开字节与固定原树一致；三个新增Go工具静态Google
+关系与错团队/篡改拒绝已核。h1/日志、完整发行信任/current/许可安全
+和首运行隔离仍未闭，安装执行关闭、五false。十页1187本地链接/
+十七原对象/十项ZIP守卫/三工具静态正反例/五保护资产与两锁检查通过；
+旧33+33未变，50+50/四拒绝/九守卫仅复用，实质独立双审均0/0/0。
+
 [CT246 成熟Snappy块解码器静态前置](plans/CT246_SNAPPY_DECODER_PREFLIGHT.md)
 `accepted / snappy-decoder-static-preflight`：已锁单一golang/snappy
 1.0.0/noasm源码候选、同包选择/初始化及许可范围。DecodedLen的五字节

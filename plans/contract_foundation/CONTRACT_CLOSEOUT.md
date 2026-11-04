@@ -1,5 +1,16 @@
 # Contract 当前收口板与首个 Application 闭环
 
+## 完整模块字节与Go构建前置
+
+[CT247](../CT247_SNAPPY_MODULE_GO_PREFLIGHT.md)补单一module实际ZIP/
+全成员原源关系、三Go工具有限静态Google关系及拒绝反例；完整供给
+不等h1/透明日志、独立发行信任/current、完整许可安全或执行批准。
+Go安装/执行/构建/解码继续关闭，五false及原builder/授权缺口保持，
+不提高Contract或平台Gate。十页1187链接/十七原对象/十ZIP守卫/
+三工具静态正反例/五保护资产及两锁/五false核对通过；旧33+33未变，
+50+50/四拒绝/九守卫仅复用，实质独立双审均0/0/0。有限accepted只
+覆盖隔离供给/静态关系和前置记录，不形成执行批准。
+
 ## 成熟Snappy块解码器静态前置
 
 [CT246](../CT246_SNAPPY_DECODER_PREFLIGHT.md)核单一固定候选的源格式/

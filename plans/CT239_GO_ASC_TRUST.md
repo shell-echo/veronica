@@ -2,7 +2,7 @@
 
 ## 状态、Scope 与输入
 
-`in_progress / go-asc-trust-preflight`。起始三棵树干净，execution baseline
+`accepted / go-asc-trust-preflight`。起始三棵树干净，execution baseline
 只锁于任务上下文。主会话唯一tracked writer，负责核心调查、选择、
 整合及验收；两位未参与者审精确candidate。本片不发行平台信任根。
 
@@ -80,7 +80,11 @@ candidate；数据检查不是新产品/候选运行测试。
 五false。九个HTTP原对象/一个TLS失败保留；公钥两URL同字节、旧.asc
 未变，原公式SHA和源archive摘要相符，78成员/9选文本有界读取成立。
 旧两树各33输入未变，50+50/四拒绝回执仅复用，无新产品或候选运行。
-必要独立双审待精确candidate完成，未预报发行认证或运行准入。
+两位独立reviewer先列原预期再审同一精确candidate，P1/P2/P3均0/0/0，
+无未关闭必要finding，无集中返修。分别重算公钥/源archive/公式/选文本/
+旧.asc与当前文档；TAR成员/展开边界按原收据复核，未独立重扫或重发
+网络/运行候选/旧suite。收口仅改六管理页，1119本地链接通过，三份实质
+文件保持同字节，最终增量按实际差异复核，未预报发行认证或运行准入。
 
 源、版本/SHA或TAR边界不符、需要新工具/运行/信任配置才能证明时停止
 受影响正向结论；可交付实际可达声明与未证前置。实质输入/范围/验证

@@ -5,7 +5,8 @@
 [CT239核定](../../tools/sigstore_probe/GO_ASC_TRUST.md)对回候选外主指纹/
 原Go tar.gz渠道及sqv1.5.0原源/配方。实际公钥身份/子钥/current/.asc
 验证和native供给/运行边界仍缺，未知不供Veronica来源/current或授权。
-五false、目标安装执行0；定向验证已通过，独立双审待完成，机器/C1不变。
+五false、目标安装执行0；九页定向验证通过，实质双审均0/0/0；旧50+50/4
+按33+33未变输入复用，机器/C1不变，有限accepted不提高来源认证。
 
 ## Go团队身份与调用范围
 

@@ -1,10 +1,11 @@
 # Veronica 项目状态
 
 [CT239 Go旁签名的根声明与离线验证器前置](plans/CT239_GO_ASC_TRUST.md)
-`in_progress / go-asc-trust-preflight`：核候选外官方主指纹/Go tar.gz渠道
+`accepted / go-asc-trust-preflight`：核候选外官方主指纹/Go tar.gz渠道
 及sqv1.5.0原源/配方，实际公钥/子钥/current与.asc验签仍未证，native
 供给及运行前置未闭。安装执行0、五false；九页1136本地链接/五保护资产
-定向检查已通过，独立双审待完成。
+定向检查已通过，实质独立双审均0/0/0，无未关闭必要finding。旧50+50/4
+按33+33未变输入复用，无新产品或候选运行测试。
 
 [CT238 Go发行身份与最小调用的静态认证范围](plans/CT238_GO_PUBLISHER_COVERAGE.md)
 `accepted / go-publisher-static-binding`：单driver通过候选外Google团队

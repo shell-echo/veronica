@@ -1,5 +1,12 @@
 # Contract 当前收口板与首个 Application 闭环
 
+## 单一Go工具链的有限供给
+
+[CT237](../CT237_GO_TOOLCHAIN_INTAKE.md)仅核实际1.27.3 archive/原源关系与
+单driver静态签名约束，未安装运行Go或SDK。完整来源认证/许可/安全与
+首运行隔离仍未证；五false保持，不提高Contract/Application或平台Gate。
+定向验证及必要双审待完成。
+
 ## 时间戳替换路线的有限核定
 
 [CT236](../CT236_TSP_ASN1_ALTERNATIVES.md)因现存本地类型/修改的权利未闭，

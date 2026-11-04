@@ -1,5 +1,9 @@
 # 单一 Sigstore 候选的静态采集表
 
+[Go工具链隔离核定](GO_TOOLCHAIN_INTAKE.md)固定单一1.27.3 darwin-arm64
+archive及一个driver的静态签名关系；完整来源认证/许可/安全/首运行隔离
+尚未通过，Go/SDK均未安装或运行，本目录不新增运行入口。
+
 [后续路线核定](TSP_ASN1_ALTERNATIVES.md)因tsp-asn1现存类型权利未闭，选择
 sigstore-go1.4.0显式根/证书bundle库API作后续单候选；本目录表仍仅保存
 原Python范围，原安装准备停在未证边界。新候选供给/运行未准入，五false保持。

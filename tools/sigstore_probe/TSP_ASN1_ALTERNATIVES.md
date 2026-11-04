@@ -122,10 +122,11 @@ keyless证书用途不借SDK也可支持公钥验证而扩展；KMS原bundle仍�
 写测试Go1.23+，实际go.mod为1.27.0；本片按后者记录工具链前置，不凭README
 降格。go.mod声明timestamp-authority/v2 v2.2.0、digitorus/timestamp固定
 20231217伪版本及pkcs7固定20260821伪版本；这只锁声明，不是完整解析/构建
-证明。没有取Go工具链或模块归档，也未查完整依赖的许可/安全与发布认证，
+证明。SDK模块归档尚未取得，也未查完整依赖的许可/安全与发布认证，
 不能把原Cosign通告排除0改成Go SDK安全通过。
 
-后继第一步核**一套精确Go工具链的供给与执行前置**，具备后再对单一SDK的
+已由[单一Go工具链核定](GO_TOOLCHAIN_INTAKE.md)取得Go1.27.3实际archive及
+单driver静态签名关系，完整认证/许可/安全与首运行隔离仍未证。具备后再对单一SDK的
 实际依赖/制品/许可/安全及发布信任作有限核定；若任何前置无法证明，保持
 blocked并重新评估路线。未来运行验收须含正常证书bundle及错blob/SAN/issuer/
 根、缺TSA/坏DER/坏签名/错imprint/错时间、阈值与重复TSA、缺proof/checkpoint、

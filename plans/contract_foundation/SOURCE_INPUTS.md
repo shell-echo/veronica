@@ -1,5 +1,12 @@
 # C3 来源接口与未证义务
 
+## 单一Go工具链的隔离供给
+
+[CT237核定](../../tools/sigstore_probe/GO_TOOLCHAIN_INTAKE.md)对回1.27.3原
+发行表/实际archive、有限原源默认值与单driver静态签名正反例；完整认证/
+许可/安全/首运行隔离仍缺，未知不供Veronica原source/current或授权。
+Go/SDK安装执行0，五false保持；定向验证及必要双审待完成，机器/C1不变。
+
 ## 时间戳剩余权利与后续候选
 
 [CT236路线核定](../../tools/sigstore_probe/TSP_ASN1_ALTERNATIVES.md)对回四

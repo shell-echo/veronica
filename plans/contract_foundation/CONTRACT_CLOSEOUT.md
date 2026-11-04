@@ -1,5 +1,13 @@
 # Contract 当前收口板与首个 Application 闭环
 
+## gh候选外发行声明与单PGI根
+
+[CT244](../CT244_GH_PUBLISHER_ROOT.md)核官方发行策略声明、实际索引
+供给形态和既有根输入边界；不把示例/索引/旧TUF时点提升为本版密码
+认证或current。根语义/真实bundle/完整许可安全与运行仍未证，五false/
+安装执行关闭，不补原builder证据或提高Contract/平台Gate。定向验证
+及独立双审待完成。
+
 ## 单一成熟attestation入口静态前置
 
 [CT243](../CT243_GH_ATTESTATION_PREFLIGHT.md)选定GitHub CLI2.103.3单一

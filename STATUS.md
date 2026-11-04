@@ -1,5 +1,10 @@
 # Veronica 项目状态
 
+[CT244 gh发行身份声明与单一PGI根](plans/CT244_GH_PUBLISHER_ROOT.md)
+`in_progress / gh-publisher-root-static-binding`：候选外官方声明、单
+摘要API索引与既有根静态输入边界已核；真实bundle/密码认证/current/
+根内语义未证，五false与安装执行关闭。定向验证和独立双审待完成。
+
 [CT243 单一GitHub CLI attestation静态前置](plans/CT243_GH_ATTESTATION_PREFLIGHT.md)
 `accepted / gh-attestation-static-preflight`：固定2.103.3实际ZIP供给、
 直接入口/初始化及根格式边界已核；独立发行身份/current、完整许可安全/

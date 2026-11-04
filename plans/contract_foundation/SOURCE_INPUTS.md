@@ -1,5 +1,13 @@
 # C3 来源接口与未证义务
 
+## gh发行声明与单根输入
+
+[CT244核定](../../tools/sigstore_probe/GH_PUBLISHER_ROOT.md)固定候选外
+官方PGI/身份声明和单根来源/格式，实际API只返回两个bundle定位，
+未跟随跨域地址。真实bundle/密码认证/current/根语义未证，五false/
+安装执行关闭；不提供Veronica source/current/授权，原builder缺口
+保持。定向验证及独立双审待完成，C1/机器不变。
+
 ## 单一GitHub CLI attestation前置
 
 [CT243核定](../../tools/sigstore_probe/GH_ATTESTATION_PREFLIGHT.md)固定成熟

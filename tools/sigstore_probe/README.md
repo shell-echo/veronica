@@ -1,5 +1,9 @@
 # 单一 Sigstore 候选的静态采集表
 
+[gh发行声明与单根输入](GH_PUBLISHER_ROOT.md)补候选外PGI/发行身份
+预期、单摘要API索引及原根格式边界；真实bundle/密码认证/current仍
+未证，未跟随跨域临时地址，五false和安装执行关闭，无新运行入口。
+
 [单一GitHub CLI前置](GH_ATTESTATION_PREFLIGHT.md)固定2.103.3实际ZIP与
 本地file/bundle/custom-root直接路径，保留CLI初始化、独立团队/根/
 current和完整许可安全缺口。安装执行关闭、五false，无新增运行入口。

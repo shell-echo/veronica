@@ -1,5 +1,14 @@
 # Contract 当前收口板与首个 Application 闭环
 
+## OpenSSL原run与发布机制
+
+[CT242](../CT242_OPENSSL_BUILD_PROVENANCE.md)核单次run/head与声明、
+非bottle实现文本对应和keep-old机制；不把API success/机制推断当
+完整原builder、实际上传输入或独立publisher认证。原工具/JSON/
+artifact认证连接、密码验证/current及运行未证，五false/安装执行
+关闭，不提高Contract或平台Gate；九页1151链接/五保护资产/五false
+及16原对象核验通过，独立双审待完成。旧50+50/4只复用，未新增运行测试。
+
 ## OpenSSL原声明与实际供给
 
 [CT241](../CT241_SQV_OPENSSL_DEPENDENCY.md)恢复原sqv index/child/tab与

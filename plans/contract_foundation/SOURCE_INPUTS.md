@@ -1,5 +1,14 @@
 # C3 来源接口与未证义务
 
+## 单一OpenSSL原构建／发布来源
+
+[CT242核定](../../tools/sigstore_probe/OPENSSL_BOTTLE_PROVENANCE.md)补原
+run/head/声明关联、非bottle配方同字节及旧source继承机制；原工具/
+入参JSON/artifact内容与制品的认证连接、独立签名/current仍缺。未知
+不供Veronica来源/current或授权，五false/安装执行关闭；九页1151本地
+链接/五保护资产/五false及16原对象核验通过，独立双审待完成。旧
+33+33未变，50+50/4仅复用，C1/机器保持。
+
 ## sqv原OpenSSL声明与隔离供给
 
 [CT241核定](../../tools/sigstore_probe/SQV_OPENSSL_DEPENDENCY.md)按原OCI

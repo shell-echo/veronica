@@ -1,5 +1,12 @@
 # Veronica 项目状态
 
+[CT242 单一OpenSSL原构建／发布来源](plans/CT242_OPENSSL_BUILD_PROVENANCE.md)
+`in_progress / openssl-bottle-build-provenance`：原run/head与声明关联、
+非bottle配方同字节及keep-old继承旧source机制已核；本次实际上传工具/
+JSON及artifact认证连接、签名/current仍未证，五false、安装执行关闭。
+九页1151本地链接/五保护资产/五false及16原对象定向核验已通过，
+独立双审待完成；旧50+50/4按33+33未变输入复用，无新产品/候选运行。
+
 [CT241 原OpenSSL精确依赖与供给](plans/CT241_SQV_OPENSSL_DEPENDENCY.md)
 `accepted / sqv-openssl-original-dependency`：原sqv OCI声明恢复并绑定
 OpenSSL4.0.2/revision0/rebuild0，实际取得唯一对应bottle；三native静态

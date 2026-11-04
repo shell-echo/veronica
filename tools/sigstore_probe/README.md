@@ -1,5 +1,10 @@
 # 单一 Sigstore 候选的静态采集表
 
+[OpenSSL原构建／发布来源](OPENSSL_BOTTLE_PROVENANCE.md)补单次run与
+bundle声明关联、非bottle配方同字节及keep-old继承source机制；实际
+工具/JSON/artifact到制品的认证连接仍缺，密码认证/current/运行未证，
+全部安装执行关闭，五false，无新增运行入口。
+
 [sqv原OpenSSL依赖](SQV_OPENSSL_DEPENDENCY.md)按原OCI请求恢复4.0.2/
 revision0/rebuild0的精确声明与实际bottle，核两主dylib和条件legacy
 provider。原writer/构建认证、完整许可安全、minos27整组兼容及初始化

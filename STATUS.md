@@ -1,5 +1,14 @@
 # Veronica 项目状态
 
+[CT246 成熟Snappy块解码器静态前置](plans/CT246_SNAPPY_DECODER_PREFLIGHT.md)
+`accepted / snappy-decoder-static-preflight`：已锁单一golang/snappy
+1.0.0/noasm源码候选、同包选择/初始化及许可范围。DecodedLen的五字节
+限制须由外部政策保留；S2兼容不等只接受Snappy。九页1170本地链接、
+二十原对象/十五Git blob/五保护资产与两锁/五false定向检查通过。
+三十原测试预期仅静态核对未执行；旧33+33未变，50+50/四拒绝及九项
+守卫证据仅复用，实质独立双审均0/0/0。完整供给/发行信任/current/安全和
+Go执行未闭，安装执行关闭。
+
 [CT245 单一gh user压缩原件供给](plans/CT245_GH_BUNDLE_SUPPLY.md)
 `accepted / gh-user-bundle-quarantined-supply`：已取得唯一13,613-byte
 原件，头部仅声明13,987；不解码或认证，安装执行关闭、五false。

@@ -1,5 +1,16 @@
 # Contract 当前收口板与首个 Application 闭环
 
+## 成熟Snappy块解码器静态前置
+
+[CT246](../CT246_SNAPPY_DECODER_PREFLIGHT.md)核单一固定候选的源格式/
+分配条件、noasm同包选择/初始化和许可；S2兼容不等只接受Snappy，
+库头部读取不代外部五字节上限。实际解码/完整供给/信任/current、安全
+及Go执行仍未闭，五false、安装执行关闭，不提高Contract/平台Gate。
+九页1170本地链接/二十原对象/五保护资产/两锁/五false定向核对通过，
+三十原预期未执行；旧33+33未变，50+50/四拒绝与九项守卫证据仅复用。
+实质独立双审均0/0/0；有限accepted只覆盖候选/源码/许可条件，原
+builder证据与Veronica来源授权缺口保持。
+
 ## 单一gh attestation压缩供给
 
 [CT245](../CT245_GH_BUNDLE_SUPPLY.md)核唯一user压缩原件及受限前缀

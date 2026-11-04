@@ -1,5 +1,16 @@
 # C3 来源接口与未证义务
 
+## 成熟Snappy块解码器前置
+
+[静态核定](../../tools/sigstore_probe/SNAPPY_DECODER_PREFLIGHT.md)选择
+golang/snappy1.0.0/noasm单候选，核固定源/同包初始化/许可与分配边界。
+完整供给/发行认证/current、安全及Go执行未闭；未解码或解析bundle，
+五false/安装执行关闭。不产生Veronica source/current或授权，不补原
+builder缺口，C1/机器不变。九页1170本地链接/二十原对象/五保护资产/
+两锁/五false定向核对通过，三十原预期未执行；旧33+33未变，50+50/
+四拒绝与九项守卫证据仅复用，实质独立双审均0/0/0，有限accepted只
+覆盖静态前置记录，不提高任何来源认证或执行准入。
+
 ## 单一gh user压缩原件
 
 [供给核定](../../tools/sigstore_probe/GH_BUNDLE_SUPPLY.md)按既定repo/

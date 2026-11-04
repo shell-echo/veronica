@@ -1,5 +1,11 @@
 # 实施切片计划索引
 
+[CT246 成熟Snappy块解码器静态前置](CT246_SNAPPY_DECODER_PREFLIGHT.md)
+`accepted / snappy-decoder-static-preflight`：比较S2与纯Snappy成熟
+路线，核单一固定候选的noasm源码范围、格式/分配边界和许可前置；
+九页1170本地链接/二十原对象等定向检查通过，实质独立双审均0/0/0。
+三十原测试预期未执行；实际解码、完整供给/信任与Go执行准入未证。
+
 [CT245 单一gh bundle压缩原件供给](CT245_GH_BUNDLE_SUPPLY.md)
 `accepted / gh-user-bundle-quarantined-supply`：已核唯一user压缩原件、
 新鲜定位/资源守卫与声明长度；九项守卫测试、定向文档/原件检查及

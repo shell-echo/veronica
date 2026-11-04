@@ -1,5 +1,10 @@
 # 单一 Sigstore 候选的静态采集表
 
+[成熟Snappy解码器静态前置](SNAPPY_DECODER_PREFLIGHT.md)核单一
+golang/snappy1.0.0/noasm候选、同包源码/初始化、许可及外部五字节/
+分配前守卫要求；未解码或执行，完整供给/发行信任/current与Go前置
+仍未闭，五false及安装执行关闭，无新的运行入口。
+
 [gh user压缩原件](GH_BUNDLE_SUPPLY.md)补唯一对象的实际有界供给与
 声明长度观察；不解码、不验签，subject/current及成熟codec准入仍缺。
 五false、安装执行关闭，无新的候选运行入口。

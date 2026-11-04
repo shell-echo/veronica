@@ -1,5 +1,13 @@
 # C3 来源接口与未证义务
 
+## 单一gh user压缩原件
+
+[供给核定](../../tools/sigstore_probe/GH_BUNDLE_SUPPLY.md)按既定repo/
+user/host/path和新鲜定位取得单原件，限制文件/时限并只读声明长度。
+实际bundle语法/subject/密码认证/current仍未证，五false/安装执行
+关闭，不产生Veronica source/current或授权；原builder缺口保持。
+九项本地守卫测试通过，定向文档/原件检查及独立双审待完成，C1/机器不变。
+
 ## gh发行声明与单根输入
 
 [CT244核定](../../tools/sigstore_probe/GH_PUBLISHER_ROOT.md)固定候选外

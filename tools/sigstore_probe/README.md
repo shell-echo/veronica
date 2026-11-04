@@ -1,5 +1,9 @@
 # 单一 Sigstore 候选的静态采集表
 
+[gh user压缩原件](GH_BUNDLE_SUPPLY.md)补唯一对象的实际有界供给与
+声明长度观察；不解码、不验签，subject/current及成熟codec准入仍缺。
+五false、安装执行关闭，无新的候选运行入口。
+
 [gh发行声明与单根输入](GH_PUBLISHER_ROOT.md)补候选外PGI/发行身份
 预期、单摘要API索引及原根格式边界；真实bundle/密码认证/current仍
 未证，未跟随跨域临时地址，五false和安装执行关闭，无新运行入口。

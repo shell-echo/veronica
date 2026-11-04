@@ -1,5 +1,10 @@
 # Veronica 项目状态
 
+[CT245 单一gh user压缩原件供给](plans/CT245_GH_BUNDLE_SUPPLY.md)
+`in_progress / gh-user-bundle-quarantined-supply`：已取得唯一13,613-byte
+原件，头部仅声明13,987；不解码或认证，安装执行关闭、五false。
+九项本地守卫测试通过，文档/原件定向检查与独立双审待完成。
+
 [CT244 gh发行身份声明与单一PGI根](plans/CT244_GH_PUBLISHER_ROOT.md)
 `accepted / gh-publisher-root-static-binding`：候选外官方声明、单
 摘要API索引与既有根静态输入边界已核；真实bundle/密码认证/current/

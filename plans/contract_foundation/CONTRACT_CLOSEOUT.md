@@ -1,5 +1,13 @@
 # Contract 当前收口板与首个 Application 闭环
 
+## 单一gh attestation压缩供给
+
+[CT245](../CT245_GH_BUNDLE_SUPPLY.md)核唯一user压缩原件及受限前缀
+元数据，不把HTTP/索引/声明长度提升为bundle合法性、subject或签名/
+current认证。完整解码/根语义/许可安全与运行仍未证，五false及安装
+执行关闭，不提高Contract/平台Gate。九项本地守卫测试通过，定向
+文档/原件检查及独立双审待完成。
+
 ## gh候选外发行声明与单PGI根
 
 [CT244](../CT244_GH_PUBLISHER_ROOT.md)核官方发行策略声明、实际索引

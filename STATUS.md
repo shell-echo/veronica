@@ -1,11 +1,12 @@
 # Veronica 项目状态
 
 [CT240 单一sqv bottle实际供给](plans/CT240_SQV_BOTTLE_SUPPLY.md)
-`in_progress / sqv-bottle-quarantined-supply`：实际固定bottle/24成员/单native
+`accepted / sqv-bottle-quarantined-supply`：实际固定bottle/24成员/单native
 已核；ad hoc完整性/错根/篡改静态检查按预期。原OpenSSL精确版本、独立
 attestation认证及运行前置未证；依赖正向核定停止，安装执行0、五false。
-九路径定向验证已通过；首审一项验证时态P3已修，增量独立复核待完成。
-不提高平台成熟度。
+九页1141本地链接/五保护资产/五false定向检查通过；一轮关闭验证时态
+P3，修订后实质独立双审均0/0/0。旧50+50/4按33+33未变输入复用，
+无新产品/候选运行测试；有限交付不提高平台成熟度。
 
 [CT239 Go旁签名的根声明与离线验证器前置](plans/CT239_GO_ASC_TRUST.md)
 `accepted / go-asc-trust-preflight`：核候选外官方主指纹/Go tar.gz渠道

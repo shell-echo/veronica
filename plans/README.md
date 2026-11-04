@@ -1,8 +1,10 @@
 # 实施切片计划索引
 
 [CT240 单一sqv bottle与必要原生依赖的隔离供给](CT240_SQV_BOTTLE_SUPPLY.md)
-`in_progress / sqv-bottle-quarantined-supply`：固定sqv1.5.0目标bottle，核
-实际供给与必要native关系，认证/准入未知时保持安装执行关闭。
+`accepted / sqv-bottle-quarantined-supply`：固定sqv1.5.0实际bottle/24
+成员/单native及ad hoc静态正反例已核，原OpenSSL精确依赖与独立认证/
+运行未证；安装执行关闭。九页定向验证及修订后实质双审通过，一轮
+关闭验证时态P3，不因有限供给提升准入。
 
 [CT239 Go旁签名的根声明与离线验证器前置](CT239_GO_ASC_TRUST.md)
 `accepted / go-asc-trust-preflight`：核候选外官方根声明、Go tar.gz范围

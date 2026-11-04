@@ -1,9 +1,11 @@
 # Veronica 项目状态
 
 [CT236 tsp-asn1剩余权利与替换路线](plans/CT236_TSP_ASN1_ALTERNATIVES.md)
-`in_progress / timestamp-replacement-static-selection`：四本地类型/修改可
-对回原创建块，完整权利仍未闭；比较后选择sigstore-go1.4.0显式根/证书
-bundle库API作后续核查候选。工具/依赖供给与运行未证，五false保持。
+`accepted / timestamp-replacement-static-selection`：四类型/19原文件及成熟
+路线已核，选sigstore-go1.4.0显式根/证书bundle库API作后续单候选；10路径/
+1141链接与修订3路径/8链接通过，实质双审各0/0/0，有限交付已提交。一轮
+关闭来源/证书/边界/分类finding；完整权利/Go供给与运行未证，五false保持。
+最终组合、新head实际同步和自动审查在Git/PR现场另核。
 
 [CT235 tsp-asn1单文件来源与许可上下文](plans/CT235_TSP_ASN1_PROVENANCE.md)
 `accepted / tsp-asn1-file-provenance-static`：原创建/改依赖/迁移与早期PyCA

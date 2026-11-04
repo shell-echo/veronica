@@ -1,8 +1,9 @@
 # 实施切片计划索引
 
 [CT236 tsp-asn1剩余权利与替换路线](CT236_TSP_ASN1_ALTERNATIVES.md)
-`in_progress / timestamp-replacement-static-selection`：核现存类型/修改的
-原来源与许可；未证时比较成熟替换，选一条后续核查路线，未知不开放准入。
+`accepted / timestamp-replacement-static-selection`：四类型/修改与成熟替换
+已核，选sigstore-go1.4.0显式根/证书bundle库API作后续单候选；精确实质
+双审各0/0/0，有限交付已提交。一轮关闭必要finding，未知不开放任何准入。
 
 [CT235 tsp-asn1单文件来源与许可上下文](CT235_TSP_ASN1_PROVENANCE.md)
 `accepted / tsp-asn1-file-provenance-static`：原仓库链、早期PyCA块/许可时点

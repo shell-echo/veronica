@@ -118,6 +118,9 @@ keep-old继承source的机制说明。实际入参JSON/原工具快照、artifac
 
 后继优先**单一成熟attestation验证入口的供给与独立信任前置**，同时
 明确本次artifact/producer证据缺口是否可恢复；未齐时只读保留停点。
+[单一CLI静态前置](GH_ATTESTATION_PREFLIGHT.md)已固定2.103.3实际ZIP及
+直接入口边界；独立发行身份/根/current与完整许可安全/执行仍未准入，
+不补本页实际上传工具/JSON/artifact认证连接，所有目标安装执行关闭。
 本页不产生Veronica source/current/授权，不改变C1/Contract机器或
 提高Application/平台成熟度。原workflow中的外部写入/合并逻辑只是
 被读的代码，未在本仓库或外部服务执行。

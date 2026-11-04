@@ -1,5 +1,9 @@
 # 单一 Sigstore 候选的静态采集表
 
+[单一GitHub CLI前置](GH_ATTESTATION_PREFLIGHT.md)固定2.103.3实际ZIP与
+本地file/bundle/custom-root直接路径，保留CLI初始化、独立团队/根/
+current和完整许可安全缺口。安装执行关闭、五false，无新增运行入口。
+
 [OpenSSL原构建／发布来源](OPENSSL_BOTTLE_PROVENANCE.md)补单次run与
 bundle声明关联、非bottle配方同字节及keep-old继承source机制；实际
 工具/JSON/artifact到制品的认证连接仍缺，密码认证/current/运行未证，

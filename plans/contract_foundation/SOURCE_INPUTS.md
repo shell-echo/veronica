@@ -1,5 +1,13 @@
 # C3 来源接口与未证义务
 
+## 单一GitHub CLI attestation前置
+
+[CT243核定](../../tools/sigstore_probe/GH_ATTESTATION_PREFLIGHT.md)固定成熟
+入口及其实际ZIP、静态初始化/根格式和独立身份策略前置；本地bundle
+不代全进程离线，API/checksum/候选团队显示不代独立认证。根与current/
+完整许可安全/运行未闭，五false/安装执行关闭；原producer缺口保持，
+不供Veronica来源/current或授权。验证与独立双审待完成，C1/机器不变。
+
 ## 单一OpenSSL原构建／发布来源
 
 [CT242核定](../../tools/sigstore_probe/OPENSSL_BOTTLE_PROVENANCE.md)补原

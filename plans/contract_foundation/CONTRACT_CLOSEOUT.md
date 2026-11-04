@@ -1,5 +1,13 @@
 # Contract 当前收口板与首个 Application 闭环
 
+## 单一成熟attestation入口静态前置
+
+[CT243](../CT243_GH_ATTESTATION_PREFLIGHT.md)选定GitHub CLI2.103.3单一
+本地文件/bundle/custom-root路线，核实际供给与直接源码边界；全进程
+隔离、独立发行身份/根/current、完整许可安全及密码运行未证。五false、
+安装执行关闭；不补原builder证据或提高Contract/平台Gate。定向验证与
+独立双审待完成，旧未变输入的有效证据按需复用。
+
 ## OpenSSL原run与发布机制
 
 [CT242](../CT242_OPENSSL_BUILD_PROVENANCE.md)核单次run/head与声明、

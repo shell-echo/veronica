@@ -24,8 +24,10 @@ Google branding替代当前原文件，也未把Chrome Identifier套给Go。
 | Go自动工具链模块 | [原机制](https://go.dev/doc/toolchain)需可信Go/bootstrap及sumdb；不能循环证明首次Go供给/执行，未调用 |
 | 自制密码/文件格式验证器 | 不采用；不为本片实现CMS/OpenPGP/Mach-O/撤销验证器或增加密码依赖 |
 
-旁文件只用系统curl默认TLS读取精确公开HTTPS，无curlrc/继承凭据或代理
-配置、自动重定向；最多64KiB，实际普通0400数据。外层armoring存在不等
+旁文件使用系统curl首项-q、默认TLS读取精确公开HTTPS，不自动重定向。
+作者保留的执行参数记录显示父进程显式传入的环境仅PATH/LC_ALL，其余
+继承项省略；这不是独立子进程环境抓取或网络隔离观测。
+最多64KiB，实际普通0400数据。外层armoring存在不等
 密码验证、整archive认证或独立根已信任，未运行GPG或其它候选verifier。
 
 Go公开[签名服务接口](https://github.com/golang/build/blob/f3f2a8c6a9ad80562844990a5a769ae8ffc2a5fa/internal/relui/sign/sign.go)

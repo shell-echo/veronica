@@ -5,7 +5,8 @@
 [CT238核定](../../tools/sigstore_probe/GO_PUBLISHER_COVERAGE.md)新增单driver
 候选外Google团队约束及错身份/篡改拒绝；不等Go本版发行授权/current。
 原.asc可达但独立根/验证未证，初始化/workspace Stat/系统依赖范围仍待
-首运行隔离。五false保持，不供Veronica来源/current，验证/双审待完成。
+首运行隔离。五false保持，不供Veronica来源/current；定向验证已通过，
+独立双审待修复候选复核。
 
 ## 单一Go工具链的隔离供给
 

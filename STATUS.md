@@ -3,7 +3,8 @@
 [CT238 Go发行身份与最小调用的静态认证范围](plans/CT238_GO_PUBLISHER_COVERAGE.md)
 `in_progress / go-publisher-static-binding`：单driver通过候选外Google团队
 约束，错团队/篡改均拒绝；原.asc取得但根/密码验证未证，最小拟议调用
-的初始化/系统依赖仍有缺口。安装执行0，五false；定向验证/双审待完成。
+的初始化/系统依赖仍有缺口。安装执行0，五false；定向验证已通过，独立
+双审待修复候选复核。
 
 [CT237 单一Go工具链的隔离供给与执行前置](plans/CT237_GO_TOOLCHAIN_INTAKE.md)
 `accepted / go-toolchain-quarantined-intake`：Go1.27.3实际archive大小/SHA、

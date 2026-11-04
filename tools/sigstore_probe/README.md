@@ -1,5 +1,11 @@
 # 单一 Sigstore 候选的静态采集表
 
+[固定Snappy h1与checkpoint](SNAPPY_H1_CHECKPOINT.md)核两个转录和
+两树签名的有限用途；执行前双审、24测试及实际两h1/两签名通过，
+执行后实质独立双审均0/0/0。
+记录包含/一致性、独立发行授权/current与Go前置仍缺，五false及
+目标安装执行关闭，不形成新目标运行入口。
+
 [完整Snappy module供给](SNAPPY_MODULE_SUPPLY.md)核实际ZIP全23成员与
 固定原源；[Go构建前置](GO_BUILD_EXECUTION_PREFLIGHT.md)补三工具静态
 身份关系/反例及初始化/执行边界。h1/日志、发行信任/current、完整

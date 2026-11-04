@@ -1,5 +1,13 @@
 # C3 来源接口与未证义务
 
+## 固定h1与checkpoint边界
+
+[当前核定](../../tools/sigstore_probe/SNAPPY_H1_CHECKPOINT.md)限定固定
+ZIP/mod转录和两树签名；执行前双审通过、24测试与两h1/两签名通过，
+执行后实质独立双审均0/0/0。
+记录包含/一致性、独立发行授权/current仍未闭，五false/安装执行关闭；
+不提供Veronica来源/授权，不补原builder，C1/机器不变。
+
 ## 完整module供给与Go构建前置
 
 [完整ZIP供给](../../tools/sigstore_probe/SNAPPY_MODULE_SUPPLY.md)的23成员

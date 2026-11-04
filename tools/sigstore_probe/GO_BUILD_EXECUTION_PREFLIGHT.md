@@ -1,5 +1,9 @@
 # 单模块离线构建的 Go 执行前置
 
+[h1/checkpoint有限核定](SNAPPY_H1_CHECKPOINT.md)不补Go执行前置。
+固定两个h1及树签名已经通过，记录包含/一致性及独立发行权/current
+仍须分别关闭；本页目标安装、执行、构建和解码继续关闭。
+
 复用[固定Go1.27.3 darwin-arm64 archive](GO_TOOLCHAIN_INTAKE.md)与
 [单driver团队/初始化证据](GO_PUBLISHER_COVERAGE.md)，针对
 [完整snappy1.0.0模块](SNAPPY_MODULE_SUPPLY.md)的后继gc/noasm构建核
@@ -56,7 +60,7 @@ current信任；没有spctl/在线撤销、Keychain或系统信任修改。
 
 | 前置 | 当前事实与停止项 |
 |---|---|
-| module精确供给与认证 | 完整ZIP/23成员原源关系已核；h1、sumdb签名/日志/独立根与发行委任未证，不用checksum声明自证 |
+| module精确供给与认证 | 完整ZIP/23成员原源关系、两个h1及固定默认key下两checkpoint签名已核；记录包含/一致性、根current与发行委任未证，不用checksum或树签名自证记录 |
 | Go必要文件覆盖 | driver已有有限团队关系，新增三工具也通过同一静态关系；完整GOROOT数据、stdlib、include、其它可能工具和系统依赖未完成同等供给/许可安全/信任闭包 |
 | 本版独立发布与current | 原.asc及候选外根声明存在，成熟verifier/适用根与密码认证未闭。Google团队/原API列出该版本不等本版委任、当前撤销或整树来源 |
 | 环境/工作区/副作用 | 旧main/toolchain/telemetry/env源证据继续有效；GOTOOLCHAIN=local、GOENV=off、GOWORK=off各只控对应行为。GOENV=off不关闭遥测，不能仅设GOTELEMETRY同名变量声称已禁用 |

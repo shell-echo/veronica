@@ -1,5 +1,10 @@
 # 完整 Snappy 模块的隔离供给
 
+[后继有限h1与checkpoint核定](SNAPPY_H1_CHECKPOINT.md)单列当前
+两转录/两签名范围及发行元数据覆盖；受限用途执行前双审、24测试、
+两h1及两树签名通过，执行后实质独立双审均0/0/0。以下
+隔离供给证据仍有效，不能用HTTP或GitHub verified补完整认证。
+
 保持[静态单候选](SNAPPY_DECODER_PREFLIGHT.md)：github.com/golang/snappy
 v1.0.0，固定Git修订43d5d4cd4e0e3390b0b645d5c3ef1187642403d8。
 已取得完整module ZIP并核全部成员，**没有安装/import/执行模块、
@@ -12,7 +17,8 @@ v1.0.0，固定Git修订43d5d4cd4e0e3390b0b645d5c3ef1187642403d8。
 固定ZIP/.info/.mod；GitHub源码archive是另一制品，不能代该module
 分发格式或checksum。手工裁剪五个Go文件不构成完整模块。成熟Go
 下载/校验机制仍需已准入Go，不能为首次执行循环自证；本片不实现
-自制h1、sumdb、透明日志或密码验证器。
+通用sumdb、透明日志或密码验证器；固定h1薄适配及成熟密码用途
+范围单列在当前核定。
 
 | 原件 | 实际大小 / SHA256或固定字段 |
 |---|---|
@@ -54,11 +60,12 @@ fixture，更未触碰[原attestation压缩body](GH_BUNDLE_SUPPLY.md)的认证�
 - module：h1:Oy607GVXHs7RtbggtPBnr2RmDArIsAefDwvrdWvRhGs=
 - go.mod：h1:/XxbfmMg8lxefKM7IXC3fBNl/7bRcc72aCRzEWrmP2Q=
 
-h1是Go模块内容校验机制中的值，**不是ZIP原SHA256**。本片只保存
-原lookup字节与声明，没有运行成熟Go的h1计算、sumdb签名/包含/一致性
-验证或独立根策略；不得称“已获sumdb认证”。TLS、API200、Git blob
-相等或版本字段也不提供源码发行委任/current。后继须先闭可信Go/
-成熟验证机制及适用根前置，不把候选元数据自选为独立预期。
+h1是Go模块内容校验机制中的值，**不是ZIP原SHA256**。当前有限适配
+已计算两个h1并与这些未认证记录匹配；在请求外固定Go官方默认key，
+成熟公开Ed25519接口核两份checkpoint签名通过，具体前置见当前核定。
+未运行成熟Go客户端，未验证记录包含/树间一致性，不能称“模块已获
+sumdb认证”。TLS、API200、Git blob相等或版本字段也不提供源码发行
+委任/current；不把候选元数据自选为独立根或预期。
 
 ## 完整供给中的许可与未选内容
 

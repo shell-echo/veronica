@@ -1,5 +1,13 @@
 # Veronica 项目状态
 
+[CT248 Snappy h1与checkpoint有限核验](plans/CT248_SNAPPY_H1_CHECKPOINT.md)
+`accepted / snappy-h1-checkpoint-observation`：执行前独立双审均0/0/0；
+24项定向测试、固定两h1与两树签名通过，执行后实质独立双审均0/0/0。仅树签名，
+不认证record包含/一致性、发行委任或current；轻量tag/GitHub有效commit
+声明/可变release已分别核覆盖。Go/Snappy安装执行关闭、五false。
+十三路径/1197链接、十三原件/七保护资产和旧33+33输入已核；旧50+50/
+四拒绝按覆盖复用，不提高平台成熟度。
+
 [CT247 完整Snappy模块供给与Go执行前置](plans/CT247_SNAPPY_MODULE_GO_PREFLIGHT.md)
 `accepted / snappy-module-go-build-preflight`：已取得完整ZIP，23成员/
 212025实际ZIP展开字节与固定原树一致；三个新增Go工具静态Google

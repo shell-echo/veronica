@@ -1,5 +1,10 @@
 # 实施切片计划索引
 
+[CT248 Snappy h1与checkpoint有限核验](CT248_SNAPPY_H1_CHECKPOINT.md)
+`accepted / snappy-h1-checkpoint-observation`：受限新用途执行前双审
+通过，24项测试及固定两h1/两树签名通过；执行后实质独立双审均P1/P2/P3=0/0/0。
+记录包含/一致性、发行权/current和目标安装执行仍关闭。
+
 [CT247 完整Snappy模块供给与Go执行前置](CT247_SNAPPY_MODULE_GO_PREFLIGHT.md)
 `accepted / snappy-module-go-build-preflight`：核唯一完整module ZIP/
 固定原源关系及三Go工具静态数据、离线构建前置；十页1187链接/

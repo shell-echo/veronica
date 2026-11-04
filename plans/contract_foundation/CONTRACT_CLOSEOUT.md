@@ -1,5 +1,12 @@
 # Contract 当前收口板与首个 Application 闭环
 
+## 固定h1与日志签名的有限切片
+
+[CT248](../CT248_SNAPPY_H1_CHECKPOINT.md)当前核薄适配及既有公开
+Ed25519接口的新受限用途；执行前双审、24测试及两h1/两树签名通过，
+执行后实质独立双审均0/0/0。不认证lookup记录、
+发行权或current。五false/目标安装执行关闭，不提高Contract或平台Gate。
+
 ## 完整模块字节与Go构建前置
 
 [CT247](../CT247_SNAPPY_MODULE_GO_PREFLIGHT.md)补单一module实际ZIP/

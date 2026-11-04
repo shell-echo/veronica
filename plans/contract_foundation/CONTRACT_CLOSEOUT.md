@@ -1,5 +1,12 @@
 # Contract 当前收口板与首个 Application 闭环
 
+## Go单driver的团队约束与未证发行认证
+
+[CT238](../CT238_GO_PUBLISHER_COVERAGE.md)核候选外Google团队要求、两拒绝
+反例及拟议最小调用的有限依赖/初始化面；原.asc已取得但根/密码验证未
+证。Go/SDK安装执行0，五false，不提高Contract/Application或平台Gate。
+定向验证及独立双审待完成，后继先核原旁文件的独立根/成熟验证器前置。
+
 ## 单一Go工具链的有限供给
 
 [CT237](../CT237_GO_TOOLCHAIN_INTAKE.md)仅核实际1.27.3 archive/原源关系与

@@ -1,5 +1,9 @@
 # 单一 Sigstore 候选的静态采集表
 
+[Go发行身份与调用范围](GO_PUBLISHER_COVERAGE.md)新增单driver的候选外
+Google团队约束/错身份与篡改拒绝，取得官方.asc但未验证其根/签名。
+完整发行/current、许可/安全及首运行隔离未证，安装执行继续关闭。
+
 [Go工具链隔离核定](GO_TOOLCHAIN_INTAKE.md)固定单一1.27.3 darwin-arm64
 archive及一个driver的静态签名关系；完整来源认证/许可/安全/首运行隔离
 尚未通过，Go/SDK均未安装或运行，本目录不新增运行入口。

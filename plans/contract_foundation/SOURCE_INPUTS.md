@@ -5,7 +5,8 @@
 [CT237核定](../../tools/sigstore_probe/GO_TOOLCHAIN_INTAKE.md)对回1.27.3原
 发行表/实际archive、有限原源默认值与单driver静态签名正反例；完整认证/
 许可/安全/首运行隔离仍缺，未知不供Veronica原source/current或授权。
-Go/SDK安装执行0，五false保持；定向验证及必要双审待完成，机器/C1不变。
+Go/SDK安装执行0，五false保持；十页定向检查通过，实质独立双审均
+P1/P2/P3=0/0/0，旧50+50/4仅按33+33未变输入复用，机器/C1不变。
 
 ## 时间戳剩余权利与后续候选
 

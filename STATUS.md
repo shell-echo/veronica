@@ -1,9 +1,10 @@
 # Veronica 项目状态
 
 [CT237 单一Go工具链的隔离供给与执行前置](plans/CT237_GO_TOOLCHAIN_INTAKE.md)
-`in_progress / go-toolchain-quarantined-intake`：Go1.27.3实际archive大小/SHA、
+`accepted / go-toolchain-quarantined-intake`：Go1.27.3实际archive大小/SHA、
 归档边界/原默认值及单driver静态签名正反例已核；完整认证/许可/安全/
-首运行隔离仍未证，Go安装/执行0，五false保持。验证及必要双审待完成。
+首运行隔离仍未证，Go安装/执行0，五false保持。十页/1137本地链接及五
+保护资产通过；旧两树各33输入未变，50+50/4仅复用。实质独立双审均0/0/0。
 
 [CT236 tsp-asn1剩余权利与替换路线](plans/CT236_TSP_ASN1_ALTERNATIVES.md)
 `accepted / timestamp-replacement-static-selection`：四类型/19原文件及成熟

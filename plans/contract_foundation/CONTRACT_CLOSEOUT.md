@@ -5,7 +5,8 @@
 [CT237](../CT237_GO_TOOLCHAIN_INTAKE.md)仅核实际1.27.3 archive/原源关系与
 单driver静态签名约束，未安装运行Go或SDK。完整来源认证/许可/安全与
 首运行隔离仍未证；五false保持，不提高Contract/Application或平台Gate。
-定向验证及必要双审待完成。
+十页定向检查通过，实质独立双审均P1/P2/P3=0/0/0；旧50+50/4仅复用，
+没有Go/SDK或新产品运行测试。有限accepted不关闭剩余认证/执行前置。
 
 ## 时间戳替换路线的有限核定
 

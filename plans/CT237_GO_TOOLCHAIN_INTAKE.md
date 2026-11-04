@@ -2,7 +2,7 @@
 
 ## 状态、Scope 与适用输入
 
-`in_progress / go-toolchain-quarantined-intake`。起始三棵树干净，execution
+`accepted / go-toolchain-quarantined-intake`。起始三棵树干净，execution
 baseline只锁在任务上下文。主会话唯一tracked writer，负责关键核定、
 整合与验收；两位未参与本片设计实施的reviewer审精确candidate。
 本片管理Repository候选，不产生Veronica来源/current、授权或平台Gate。
@@ -80,7 +80,11 @@ git diff/show --check、十路径白名单、变动文档UTF8-LF/非软链/本�
 本片定向检查已通过：十页UTF8-LF/非软链、1137个本地链接、五保护资产
 同字节与五false；旧current/export各33输入未变，复用此前各50测试及四
 拒绝回执。本片产品/Go/SDK运行测试0；另有系统静态签名原件exit0、
-单字节篡改exit1，不计为候选运行。必要独立双审待精确candidate完成。
+单字节篡改exit1，不计为候选运行。两位独立reviewer审同一精确实质
+candidate均P1/P2/P3=0/0/0，无未关闭必要finding，无集中返修；各自只读
+重算归档SHA/原成员/固定源码/篡改差异，不重扫归档、不重跑系统签名或
+旧suite。收口仅改六管理页，1111个本地链接通过，四份实质文件同字节；
+最终增量按实际差异复核。
 
 来源/大小/SHA/原版本不符、归档限制超出或需新工具/执行才能证明时停止
 该正向结论；可交付隔离读取结果及未证前置。实质输入/范围/验证变化先

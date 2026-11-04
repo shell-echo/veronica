@@ -1,8 +1,9 @@
 # 实施切片计划索引
 
 [CT237 单一Go工具链的隔离供给与执行前置](CT237_GO_TOOLCHAIN_INTAKE.md)
-`in_progress / go-toolchain-quarantined-intake`：选Go1.27.3 darwin-arm64
-官方archive，核实际字节/原材料与有限静态认证；未知保持安装和执行关闭。
+`accepted / go-toolchain-quarantined-intake`：选Go1.27.3 darwin-arm64
+官方archive，核实际字节/原材料与有限静态签名；十页定向检查及实质双审
+通过，五false保持。完整认证/许可/安全/首运行隔离未证，安装和执行关闭。
 
 [CT236 tsp-asn1剩余权利与替换路线](CT236_TSP_ASN1_ALTERNATIVES.md)
 `accepted / timestamp-replacement-static-selection`：四类型/修改与成熟替换

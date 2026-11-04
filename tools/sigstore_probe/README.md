@@ -1,8 +1,13 @@
 # 单一 Sigstore 候选的静态采集表
 
+[sqv实际bottle与native边界](SQV_BOTTLE_SUPPLY.md)核固定sqv1.5.0的实际
+供给、24成员/单native链接及ad hoc完整性/篡改拒绝。原OpenSSL精确
+依赖、独立attestation认证及运行前置仍未证，安装执行关闭，五false；
+没有取得未绑定的OpenSSL替代或新增运行入口。
+
 [Go旁签名根声明/离线verifier前置](GO_ASC_TRUST.md)对回官方主指纹与原
-tar.gz渠道，选sqv1.5.0作后继单候选；实际公钥/子钥/current/验签及native
-供给/运行未证，五false、安装执行关闭，不新增运行入口。
+tar.gz渠道，选sqv1.5.0作后继单候选；实际公钥/子钥/current/验签及精确native
+依赖/运行未证，五false、安装执行关闭，不新增运行入口。
 
 [Go发行身份与调用范围](GO_PUBLISHER_COVERAGE.md)新增单driver的候选外
 Google团队约束/错身份与篡改拒绝，取得官方.asc但未验证其根/签名。

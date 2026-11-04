@@ -1,5 +1,13 @@
 # Contract 当前收口板与首个 Application 闭环
 
+## 单一sqv供给与原native前置
+
+[CT240](../CT240_SQV_BOTTLE_SUPPLY.md)取得固定sqv原bottle，核24成员、
+单native的实际两条openssl@4链接及ad hoc完整性/错根/篡改静态反例。
+原OpenSSL精确依赖、独立bundle认证及完整许可安全/初始化仍未证；
+停止依赖正向核定，不提升Contract/Application/Gate，五false保持、
+安装执行0。九路径定向验证及实质独立双审待完成。
+
 ## Go旁签名与离线验证器的静态前置
 
 [CT239](../CT239_GO_ASC_TRUST.md)核主指纹/渠道声明与单一sqv1.5.0原源及

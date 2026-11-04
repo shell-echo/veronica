@@ -57,7 +57,7 @@ PATH及列明的系统/Homebrew位置没有找到gpg/gpgv/sq/sqv入口；这是�
 | 原归档与选读 | 78成员、实际展开727040 bytes，规范唯一相对路径且仅普通文件/目录；有界平面保存9份0400原文本，无任意解包或构建 |
 | 原Cargo入口 | name/version为sequoia-sqv1.5.0，Rust最低1.85，bin sqv指向src/sqv.rs；未执行Cargo或原build.rs |
 | 许可 | Cargo/公式声明LGPL-2.0-or-later，原LICENSE.txt含Library GPL v2正文；仅核本包原文，未完成实际依赖/制品的全部适用义务 |
-| 目标bottle声明 | arm64_golden_gate、rebuild1、SHA256 `4901e4a68f1a3041e3289605044783cf056958c4d0ec735f94dd62afb73b99e1`；未获取native制品，不证明实际大小/组成/签名/ABI |
+| 目标bottle声明 | arm64_golden_gate、rebuild1、SHA256 `4901e4a68f1a3041e3289605044783cf056958c4d0ec735f94dd62afb73b99e1`；后续[实际供给核定](SQV_BOTTLE_SUPPLY.md)已取得该对象并核24成员/单native；精确依赖/独立发行认证/ABI运行未证 |
 | 后端与依赖 | Cargo默认crypto-nettle；公式用no-default-features和crypto-openssl，直接声明openssl@4及构建工具。原Cargo.lock有313包声明，含sequoia-openpgp2.4.0、sequoia-policy-config0.8.2；不是实际选用/编入闭包，未解析下载这些依赖 |
 
 源码TAR用既有隔离CPython3.13.16标准库读；系统Python3.9.6只用于本片
@@ -98,9 +98,10 @@ HTTP编排/路径盘点等控制工作，不作为Contract或OpenPGP validator�
 ## 当前状态与后继
 
 已完成候选外主指纹/原链接/适用渠道声明及单一sqv1.5.0的原源/配方前置。
-尚缺公钥实际身份/子钥/当前性与.asc密码验证，以及native verifier实际
-供给/认证、许可安全闭包和成熟离线初始化隔离。后继优先选**单一目标
-sqv bottle及必要运行依赖的实际供给/原生边界**，输入或认证不足时保持
-关闭；不自动安装Homebrew、不切换版本或直接执行候选。
-五false、Go/SDK/verifier安装执行继续关闭，不产生Veronica原source/current
-或提高平台成熟度；静态交付不是验签成功。
+[实际bottle核定](SQV_BOTTLE_SUPPLY.md)另取得固定对象，核单native两条
+openssl@4链接与ad hoc完整性正反例；缺原receipt/manifest，未确定原
+OpenSSL精确版本，当前4.1.0仅元数据，未自动替换或安装。公开attestation
+有匹配subject声明但尚未密码验证。后继优先恢复精确原依赖供给或另立
+明确替换候选计划，再核完整认证/许可安全/初始化与离线运行前置。
+公钥实际身份/子钥/当前性与.asc验签继续未证；五false、Go/SDK/verifier
+安装执行关闭，不产生Veronica原source/current或提高平台成熟度。

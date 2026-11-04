@@ -1,5 +1,14 @@
 # C3 来源接口与未证义务
 
+## sqv实际bottle与必要native停点
+
+[CT240核定](../../tools/sigstore_probe/SQV_BOTTLE_SUPPLY.md)固定sqv1.5.0
+实际压缩对象与24成员/1native，严格静态签名正反例区分ad hoc完整性与
+独立发行认证。原receipt缺失/manifest不可得，openssl@4两链接不能确定
+精确包版本；不取得未绑定的4.1.0替代。公开bundle仅声明，未密码验证，
+未知不供Veronica来源/current或授权。五false、安装执行0；验证/双审待
+完成，旧两树输入未变才复用既有测试，机器/C1不变。
+
 ## Go旁签名的声明与成熟verifier前置
 
 [CT239核定](../../tools/sigstore_probe/GO_ASC_TRUST.md)对回候选外主指纹/

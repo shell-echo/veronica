@@ -2,7 +2,7 @@
 
 ## 状态、Scope、适用输入与所有权
 
-`in_progress / sqv-openssl-original-dependency`。主会话为唯一writer，起始
+`accepted / sqv-openssl-original-dependency`。主会话为唯一writer，起始
 三棵树干净，execution baseline仅锁在任务上下文。独立双审者不参与
 设计/实施、不写入、不再委派。提交/推送已获本任务授权；PR按当前
 协作规则留人工亲自合并。本片不是平台或目标执行准入Gate。
@@ -97,7 +97,7 @@ native LC及静态签名覆盖，不把4.x或系统名当ABI/运行通过。来�
 ## 交付、偏差和剩余风险
 
 交付原依赖声明/实际供给及未证边界；九页1146本地链接/五保护资产/
-五false、原数据与九静态关联反例检查已过，独立双审待完成。旧50+50/4
+五false、原数据与九静态关联反例检查已过，实质独立双审均0/0/0。旧50+50/4
 只按两树33+33实际未变输入复用，无新产品/候选运行测试。
 提交推送后核实际远端/上游/本地同head、clean0/0，建PR并查新head
 自动审查，不预报结果，不代为合并。沿用已确认implementation_agent
@@ -125,3 +125,9 @@ b5aecb6ee8b8fcac159d78f928979b6b2a648cf039f799148913757c88b31d69，
 加载/运行。OpenSSL child所报source有rebuild2/无golden_gate及test
 条件差异，原writer/构建独立认证解释仍未证。原bundle只JSON声明，
 有限交付不包括这些认证、完整许可安全或运行准入，无新增范围偏差。
+
+实质两位独立审查均P1/P2/P3=0/0/0，无未关闭必要finding或集中返修。
+两位独立核原JSON/固定bottle/16平面原件/原配方与bundle声明；TAR展开
+及系统静态结果按作者原收据复核，未冒称独立重跑。收口仅六管理页，
+1127本地链接/UTF8-LF/Git检查通过，三实质页同已审字节，最终组合按实际差异增量复核。实际远端同步与
+新head自动审查在Git/PR现场另核，不预报通过。

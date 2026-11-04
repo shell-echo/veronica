@@ -2,7 +2,7 @@
 
 ## 状态、Scope、适用输入与所有权
 
-`in_progress / openssl-bottle-build-provenance`。主会话唯一tracked writer，
+`accepted / openssl-bottle-build-provenance`。主会话唯一tracked writer，
 起始三棵树干净，execution baseline仅锁在任务上下文。独立双审者不
 参与本片设计/实施、不写入/不再委派。提交推送已获本任务授权；PR
 依当前协作规则由人工亲自合并。本片不是安装/执行或平台准入Gate。
@@ -51,7 +51,8 @@ brew verify/gh attestation及Sigstore成熟库可作后继认证候选，但工�
 - `tools/sigstore_probe/SQV_OPENSSL_DEPENDENCY.md`
 - `tools/sigstore_probe/OPENSSL_BOTTLE_PROVENANCE.md`
 
-原文本/JSON/回执和唯一短记录限`.checks/ct242-20261104/`，旧证据只读。
+原文本/JSON/回执和唯一短记录限仓库相对路径
+`plans/contract_foundation/.checks/ct242-20261104/`，旧证据只读。
 成功的必要原source/JSON最多20对象，各2MiB，总20MiB；至多一次目标
 run尝试、其job/artifact元数据最多各两页/每页100条，仅跟直接生产链。
 不列全仓/全tag/全workflow或全部历史run，不下载原日志/ZIP、完整repo/
@@ -95,7 +96,8 @@ suite/TAR/native系统校验或全仓检查。本片没有产品/候选运行测
 
 交付单bottle原构建/发布来源关系、配方差异解释范围和认证前置；九页
 1151本地链接/五保护资产/五false、16原对象350967字节及静态关联
-核验已通过，独立双审待完成。旧33+33输入实际未变，50+50/4仅复用，
+核验已通过，实质独立双审均P1/P2/P3=0/0/0，无未关闭必要finding或
+集中返修。旧33+33输入实际未变，50+50/4仅复用，
 无新产品/候选运行测试。提交推送后核实际远端/上游/本地同head、
 clean0/0，建PR并核新head自动审查，不预报通过、不触发合并。沿用
 已确认implementation_agent配置及真实模型元数据不可见限制；不增加
@@ -111,5 +113,11 @@ Application/平台成熟度。当前无未记录Scope偏差。
 直接producer，未下载artifact或日志。run head非bottle配方与包内同字节；
 keep-old原源码继承旧index source可解释观察到的指向，但该次实际上传
 工具版本/原JSON与artifact内容未证，不能当认证事实。16对象均在原
-限额内，无Scope偏差。正常收尾仅清理本任务不再使用的transfer.json
-中转文件；原材料/校验脚本/收据/恢复记录仍用于验证和后继，继续保留。
+限额内，无Scope偏差。已在相关命令/审查结束后，仅清理本任务归属
+明确且重复五原件的transfer.json中转109908字节；16原对象及用于
+验证/后继的脚本、收据与恢复记录保留。
+
+两位独立审查原JSON/源码/配方/固定原件与文档，按原任务正常/边界/
+失败预期核对，实质双审均0/0/0；未重跑workflow/候选/密码验签/旧
+TAR或系统。收口六管理页1131本地链接/格式/Git检查通过，三实质页
+保持已审字节，最终组合按实际差异增量复核。实际远端同步/新head自动审查在Git/PR现场另核。

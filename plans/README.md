@@ -1,8 +1,9 @@
 # 实施切片计划索引
 
 [CT242 单一OpenSSL bottle原构建／发布来源](CT242_OPENSSL_BUILD_PROVENANCE.md)
-`in_progress / openssl-bottle-build-provenance`：核固定原run/producer及
-配方差异的解释范围，认证前置未知时保持安装执行关闭。
+`accepted / openssl-bottle-build-provenance`：固定原run关联、非bottle
+配方同字节及keep-old继承source机制已核；九页定向验证和实质独立
+双审通过，无返修。实际上传链/密码认证/current未证，安装执行关闭。
 
 [CT241 sqv所需OpenSSL精确依赖与原供给](CT241_SQV_OPENSSL_DEPENDENCY.md)
 `accepted / sqv-openssl-original-dependency`：按原OCI请求恢复单sqv到

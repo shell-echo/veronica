@@ -1,5 +1,9 @@
 # 实施切片计划索引
 
+[CT239 Go旁签名的根声明与离线验证器前置](CT239_GO_ASC_TRUST.md)
+`in_progress / go-asc-trust-preflight`：核候选外官方根声明、Go tar.gz范围
+及sqv1.5.0静态供给/验证前置；未知保持安装执行关闭。
+
 [CT238 Go发行身份与最小调用的静态认证范围](CT238_GO_PUBLISHER_COVERAGE.md)
 `accepted / go-publisher-static-binding`：复用固定Go1.27.3，核候选外
 Google团队与有限调用覆盖；原.asc取得但根/验签未证。九页检查通过，

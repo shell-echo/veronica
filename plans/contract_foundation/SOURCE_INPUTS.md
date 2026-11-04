@@ -1,5 +1,12 @@
 # C3 来源接口与未证义务
 
+## Go旁签名的声明与成熟verifier前置
+
+[CT239核定](../../tools/sigstore_probe/GO_ASC_TRUST.md)对回候选外主指纹/
+原Go tar.gz渠道及sqv1.5.0原源/配方。实际公钥身份/子钥/current/.asc
+验证和native供给/运行边界仍缺，未知不供Veronica来源/current或授权。
+五false、目标安装执行0；定向验证已通过，独立双审待完成，机器/C1不变。
+
 ## Go团队身份与调用范围
 
 [CT238核定](../../tools/sigstore_probe/GO_PUBLISHER_COVERAGE.md)新增单driver

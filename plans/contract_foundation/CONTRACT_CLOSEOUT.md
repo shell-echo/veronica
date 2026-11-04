@@ -1,5 +1,12 @@
 # Contract 当前收口板与首个 Application 闭环
 
+## Go旁签名与离线验证器的静态前置
+
+[CT239](../CT239_GO_ASC_TRUST.md)核主指纹/渠道声明与单一sqv1.5.0原源及
+发行入口；未验签或运行候选。实际根/子钥/current、native供给与完整
+许可安全/离线初始化仍未证，五false，不提升Contract/Application/Gate。
+定向验证已通过，独立双审待完成。
+
 ## Go单driver的团队约束与未证发行认证
 
 [CT238](../CT238_GO_PUBLISHER_COVERAGE.md)核候选外Google团队要求、两拒绝

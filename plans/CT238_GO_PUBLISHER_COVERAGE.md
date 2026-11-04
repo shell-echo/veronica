@@ -2,7 +2,7 @@
 
 ## 状态、Scope 与输入
 
-`in_progress / go-publisher-static-binding`。起始三棵树干净，execution
+`accepted / go-publisher-static-binding`。起始三棵树干净，execution
 baseline仅锁于任务上下文。主会话是唯一tracked writer，负责调查、实现、
 整合与验收；两位未参与本片设计实施的reviewer审精确candidate。
 
@@ -84,7 +84,12 @@ AGENTS；许可/安全/首运行隔离不是本片的正向通过结论。
 五false；十四固定原文本逐项bytes/SHA/Git blob及.asc原字节核定。三新
 静态签名例exit0/3/1、两次otool读取exit0，候选/产品运行0。旧current/
 export各33输入未变，50+50/四拒绝回执只复用，无旧suite/全仓重跑；
-原archive仅重算SHA，未重新TAR扫描。必要独立双审待精确candidate完成。
+原archive仅重算SHA，未重新TAR扫描。两位独立reviewer先列原预期再审
+精确候选；一轮集中修复关闭阶段措辞/下载环境证据边界两项P3，修复
+候选两审P1/P2/P3均0/0/0，无未关闭必要finding。reviewer独立核原文本/
+driver/篡改/.asc及当前文档，只复核系统收据，没有重跑其系统调用。
+收口仅改六管理页，1115个本地链接通过，三份实质文件同字节，最终
+增量按实际差异复核。
 
 来源或原材料不符、requirement失效/反例未拒、需新工具/执行/信任配置
 才能证明时停止受影响正向结论；可交付已证范围与缺口。范围/输入/验证

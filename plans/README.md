@@ -1,8 +1,9 @@
 # 实施切片计划索引
 
 [CT238 Go发行身份与最小调用的静态认证范围](CT238_GO_PUBLISHER_COVERAGE.md)
-`in_progress / go-publisher-static-binding`：复用固定Go1.27.3，核候选外
-身份依据及单driver/拟议最小调用覆盖；未知保持安装与执行关闭。
+`accepted / go-publisher-static-binding`：复用固定Go1.27.3，核候选外
+Google团队与有限调用覆盖；原.asc取得但根/验签未证。九页检查通过，
+一轮修复后独立双审均0/0/0；未知保持安装与执行关闭。
 
 [CT237 单一Go工具链的隔离供给与执行前置](CT237_GO_TOOLCHAIN_INTAKE.md)
 `accepted / go-toolchain-quarantined-intake`：选Go1.27.3 darwin-arm64

@@ -2,18 +2,14 @@
 
 ## 状态、Scope、适用输入与所有权
 
-`accepted / gh-publisher-root-static-binding`。主会话唯一writer；从
-干净三棵树开始，execution baseline只锁在任务上下文。用户已授权
-本会话自主处理PR并继续推进，包含本片提交/推送/PR；最终人工合并。
-沿用既有implementation_agent/gpt-6-sol/xhigh配置及已接受的实际型号
-元数据不可见限制；两位独立reviewer不参与设计/实施，只读、不再委派。
+`accepted / gh-publisher-root-static-binding`。本计划白名单采用单writer；
+两位未参与设计/实施的reviewer独立只读核对。会话配置、执行baseline、
+提交与PR状态仅保存在执行/PR上下文，不作为本计划的适用输入。
 
 输入：[单一CLI前置](../tools/sigstore_probe/GH_ATTESTATION_PREFLIGHT.md)、
 [旧单目标TUF结果](contract_foundation/TRUSTED_ROOT_TUF_VERIFICATION.md)、
 [reader用途](contract_foundation/TOOLCHAIN_ADMISSION.md)、
-[r34/C1边界](contract_foundation/BLUEPRINT_INPUT_SCOPE.md)。PR49最新
-精确head代码审查无finding/未关闭问题、review/thread为空；安全数量
-未知，不作安全通过。PR48仍开放，原分支链不改；不合并或关闭旧PR。
+[r34/C1边界](contract_foundation/BLUEPRINT_INPUT_SCOPE.md)。
 
 固定gh2.103.3官方macOS arm64 ZIP，14106091 bytes，SHA256
 d700207eae9ae98fe2b89535c2c087c07823d4628c56364695a5a07ef311c062；
@@ -96,17 +92,11 @@ CLI密码来源认证/current、根内CA/日志/时间合法用途、全依赖�
 索引宣称已取得bundle，无范围偏差。九页1160本地链接/五保护资产/
 两额外锁/五false与五静态关联反例通过，旧33+33未变、50+50/四拒绝
 回执仅复用，无产品/候选或TUF运行。实质独立双审均P1/P2/P3=0/0/0，
-无未关闭必要finding或集中返修，有限实质交付已提交。
+所选静态技术范围的审查结论不替代独立发行认证或执行准入。
 
-两位未参与者先按原任务列正常/边界/失败预期，再核原材料/源码和
-断言；没有运行作者写入脚本、候选/密码验证/TUF/native或旧suite。
-收口只六管理页，三实质页同已审字节时复用有效证据；最终组合按
-实际管理差异独立复核，精确结果在执行证据/PR现场核定，不预报通过。
-有限accepted只覆盖声明/静态输入边界，不是验证器或根语义准入。
-
-最终六管理页1139本地链接/格式/Git增量检查通过，三实质页保持已审
-字节；原数据/旧证据未因管理收口重跑。相关采集与两位实质审查命令
-结束后，已按核实清单清理四个重复transfer/header中转共73381 bytes；
-九原件、脱敏索引/根字段与必要检查/收据/恢复记录保留，没有清理
-旧证据、用户工作或共享/全局缓存。提交推送及新PR审查按实际现场
-核定，PR基于前序分支且只由人工亲自合并。
+审查依据为原输入的正常/边界/失败预期、原材料/源码与断言；没有
+候选/密码验证/TUF/native或旧suite运行。六管理页1139本地链接/
+格式/Git增量检查通过；未变技术输入的证据按覆盖复用。有限accepted
+只覆盖声明/静态输入边界，不是验证器或根语义准入。必要原件、脱敏
+索引/根字段及验证证据保留；临时产物清理与Git操作记录仅在执行/PR
+上下文，不作为项目输入或平台证明。

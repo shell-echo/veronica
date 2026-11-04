@@ -4,8 +4,8 @@
 `accepted / gh-publisher-root-static-binding`：候选外官方声明、单
 摘要API索引与既有根静态输入边界已核；真实bundle/密码认证/current/
 根内语义未证，五false与安装执行关闭。九页1160本地链接/五保护资产/
-两额外锁及定向验证通过，实质独立双审均0/0/0，无必要finding或集中
-返修。旧33+33未变、50+50/四拒绝回执仅复用，无新产品/候选/TUF运行。
+两额外锁及定向验证通过，实质独立双审均0/0/0。旧33+33未变，50+50/
+四拒绝回执仅复用，无新产品/候选/TUF运行。
 
 [CT243 单一GitHub CLI attestation静态前置](plans/CT243_GH_ATTESTATION_PREFLIGHT.md)
 `accepted / gh-attestation-static-preflight`：固定2.103.3实际ZIP供给、

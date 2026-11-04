@@ -1,8 +1,9 @@
 # 实施切片计划索引
 
 [CT243 单一GitHub CLI attestation入口](CT243_GH_ATTESTATION_PREFLIGHT.md)
-`in_progress / gh-attestation-static-preflight`：核固定CLI入口的静态
-范围、精确供给与独立信任前置；未知保持安装执行关闭。
+`accepted / gh-attestation-static-preflight`：固定单一CLI实际ZIP及直接
+源码/信任前置，九页定向验证与实质独立双审通过，无集中返修；独立
+发行身份/根/current和完整许可安全仍未闭，安装执行关闭。
 
 [CT242 单一OpenSSL bottle原构建／发布来源](CT242_OPENSSL_BUILD_PROVENANCE.md)
 `accepted / openssl-bottle-build-provenance`：固定原run关联、非bottle

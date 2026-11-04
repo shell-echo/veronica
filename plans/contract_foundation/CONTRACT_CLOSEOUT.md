@@ -5,8 +5,10 @@
 [CT243](../CT243_GH_ATTESTATION_PREFLIGHT.md)选定GitHub CLI2.103.3单一
 本地文件/bundle/custom-root路线，核实际供给与直接源码边界；全进程
 隔离、独立发行身份/根/current、完整许可安全及密码运行未证。五false、
-安装执行关闭；不补原builder证据或提高Contract/平台Gate。定向验证与
-独立双审待完成，旧未变输入的有效证据按需复用。
+安装执行关闭；不补原builder证据或提高Contract/平台Gate。九页1153
+链接/五保护资产/五false及供给/源码定向验证通过，实质独立双审均
+0/0/0，无必要finding或集中返修。旧33+33未变，50+50/四拒绝回执
+仅复用，无新产品/候选运行，有限accepted仅指静态前置核定。
 
 ## OpenSSL原run与发布机制
 

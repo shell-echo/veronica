@@ -1,9 +1,11 @@
 # Veronica 项目状态
 
 [CT243 单一GitHub CLI attestation静态前置](plans/CT243_GH_ATTESTATION_PREFLIGHT.md)
-`in_progress / gh-attestation-static-preflight`：固定2.103.3实际ZIP供给、
+`accepted / gh-attestation-static-preflight`：固定2.103.3实际ZIP供给、
 直接入口/初始化及根格式边界已核；独立发行身份/current、完整许可安全/
-信任及运行仍未证，安装执行关闭、五false。定向验证与独立双审待完成。
+信任及运行仍未证，安装执行关闭、五false。九页1153本地链接/五保护
+资产及供给/源码定向验证通过，实质独立双审均0/0/0，无必要finding或
+集中返修。旧33+33未变，50+50/四拒绝回执仅复用，无新产品/候选运行。
 
 [CT242 单一OpenSSL原构建／发布来源](plans/CT242_OPENSSL_BUILD_PROVENANCE.md)
 `accepted / openssl-bottle-build-provenance`：原run/head与声明关联、

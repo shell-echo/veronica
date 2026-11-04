@@ -1,8 +1,9 @@
 # 实施切片计划索引
 
 [CT244 gh发行身份声明与单一PGI根](CT244_GH_PUBLISHER_ROOT.md)
-`in_progress / gh-publisher-root-static-binding`：核候选外官方发行身份/
-PKI声明、单摘要bundle与既有固定根适用范围，未知保持安装执行关闭。
+`accepted / gh-publisher-root-static-binding`：核候选外官方发行身份/
+PKI声明、单摘要实际索引与既有根输入边界；九页验证与实质独立双审
+通过，无集中返修。实际bundle/认证/current未证，安装执行关闭。
 
 [CT243 单一GitHub CLI attestation入口](CT243_GH_ATTESTATION_PREFLIGHT.md)
 `accepted / gh-attestation-static-preflight`：固定单一CLI实际ZIP及直接

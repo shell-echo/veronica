@@ -6,7 +6,10 @@
 官方PGI/身份声明和单根来源/格式，实际API只返回两个bundle定位，
 未跟随跨域地址。真实bundle/密码认证/current/根语义未证，五false/
 安装执行关闭；不提供Veronica source/current/授权，原builder缺口
-保持。定向验证及独立双审待完成，C1/机器不变。
+保持。九页1160链接/五保护资产/两额外锁/五false及定向验证通过，
+实质独立双审均0/0/0，无必要finding或集中返修；旧33+33未变，50+50/
+四拒绝回执仅复用，无新产品/候选/TUF运行。C1/机器不变，有限accepted
+不提升来源认证或执行准入。
 
 ## 单一GitHub CLI attestation前置
 

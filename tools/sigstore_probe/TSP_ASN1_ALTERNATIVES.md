@@ -25,9 +25,13 @@ tsp-asn1 0.0.1 和[已核来源链](TSP_ASN1_PROVENANCE.md)。原创建的1049-b
 [当前文件](https://github.com/trailofbits/rfc3161-client/blob/0b64b07260532624957e1dce2186a128c97de8aa/rust/tsp-asn1/src/certificate.rs)
 支持上述变化。公开该path最近10条查询实际返回两条已核修改，根LICENSE
 最近5条查询返回初始发行；[当前观察的最新发行](https://github.com/trailofbits/rfc3161-client/releases/tag/v1.0.9)
-仍是v1.0.9。一次license检索及一次tsp-asn1/license组合检索没有提供这些
-本地定义的明确权利补充；后者无结果，前者仅返回打包讨论。这是有界检索，
-不证明所有其它材料不存在。
+仍是v1.0.9。两次有界检索分别为repo内license和tsp-asn1/license组合，后者
+无结果；前者命中[打包及版权主体讨论](https://github.com/trailofbits/rfc3161-client/issues/96)，
+其原评论引出[PR97的README补丁](https://github.com/trailofbits/rfc3161-client/pull/97/files)。
+该补丁新增Copyright 2024 Trail of Bits与Apache许可通知，已体现在当前
+固定README的项目级材料中；它未逐项澄清这四类型的归属/双许可适用范围。
+检索记录含两份规范化摘要，不冒称GitHub原始响应；上述观察不证明其它
+材料不存在，项目通知也不等于本片完整权利通过。
 
 原根Apache及早期PyCA双许可正文的适用范围沿[原核定](TSP_ASN1_PROVENANCE.md)
 保留，不能补写空Cargo/SBOM或把PyCA许可无条件移给RFC新增/修改部分。
@@ -39,7 +43,7 @@ tsp-asn1 0.0.1 和[已核来源链](TSP_ASN1_PROVENANCE.md)。原创建的1049-b
 | 路线／精确原输入 | 真实能力与供给差异 | 处置 |
 |---|---|---|
 | 继续rfc3161-client 1.0.9 | 当前Sigstore Python已调用其解析、response、builder与TSA根/中间证书验证；旧库存和原字节可复用，但本地类型权利、native组成及其它准入仍未闭 | 保留原材料和缺口，不继续据其准备安装；没有虚构新修复wheel |
-| [rfc3161ng 2.1.3](https://github.com/trbs/rfc3161ng/tree/e56ea22c93a0f4809374d9c216801b16c441d0c4) | [setup.py](https://github.com/trbs/rfc3161ng/blob/e56ea22c93a0f4809374d9c216801b16c441d0c4/setup.py)声明MIT和pyasn1/python-dateutil/pyasn1_modules/requests/cryptography；[LICENSE](https://github.com/trbs/rfc3161ng/blob/e56ea22c93a0f4809374d9c216801b16c441d0c4/LICENSE)另有名称不得用于广告/推广的通知。[check_timestamp入口](https://github.com/trbs/rfc3161ng/blob/e56ea22c93a0f4809374d9c216801b16c441d0c4/rfc3161ng/api.py)核imprint/nonce/content/digest并用首个signer的证书公钥验签；该入口固定PKCS1v15，未提供当前builder等价的独立根/中间证书链与用途校验 | 不选作直接替代；需额外适配和安全机制，完整依赖/许可及目标Python兼容也未核。MIT标签不能省略附加通知 |
+| [rfc3161ng 2.1.3](https://github.com/trbs/rfc3161ng/tree/e56ea22c93a0f4809374d9c216801b16c441d0c4) | [setup.py](https://github.com/trbs/rfc3161ng/blob/e56ea22c93a0f4809374d9c216801b16c441d0c4/setup.py)声明MIT和pyasn1/python-dateutil/pyasn1_modules/requests/cryptography；[LICENSE](https://github.com/trbs/rfc3161ng/blob/e56ea22c93a0f4809374d9c216801b16c441d0c4/LICENSE)另有名称不得用于广告/推广的通知。[check_timestamp入口](https://github.com/trbs/rfc3161ng/blob/e56ea22c93a0f4809374d9c216801b16c441d0c4/rfc3161ng/api.py)核imprint/nonce/content/digest；取首个signerInfo的签名，以显式证书或仅在certificate==b""时取嵌入列表首证书的公钥验签，未配对signer identifier与证书。默认None原样传入loader，不承诺缺参自动回退；固定PKCS1v15，未提供当前builder等价的独立根/链与用途校验 | 不选作直接替代；需额外适配和安全机制，完整依赖/许可及目标Python兼容也未核。MIT标签不能省略附加通知 |
 | [sigstore-go v1.4.0](https://github.com/sigstore/sigstore-go/tree/be417d95ee77934bb35e808d4f23728d13c70a72) | [原根LICENSE](https://github.com/sigstore/sigstore-go/blob/be417d95ee77934bb35e808d4f23728d13c70a72/LICENSE)为Apache-2.0；完整bundle/TrustedMaterial/identity/artifact/TSA验证API可表达原证书用途，不需要自行补一个ASN.1或X509验证器。[go.mod](https://github.com/sigstore/sigstore-go/blob/be417d95ee77934bb35e808d4f23728d13c70a72/go.mod)要求Go1.27.0，供给/完整依赖/许可/安全/发布认证及实际构建仍未知 | 选定为后续单候选，仅库API静态核查，不选择示例CLI或认定整个Go调用闭包已更小/更安全 |
 | 本地复制旧Rust类型、改写Python SDK或自制时间戳验证 | 改header、补BSD或重写类型不能制造原始授权；实现新通用密码/ASN.1验证器还增加维护面 | 不选择；先核成熟完整SDK路线 |
 
@@ -64,7 +68,7 @@ tsp-asn1 0.0.1 和[已核来源链](TSP_ASN1_PROVENANCE.md)。原创建的1049-b
 | [verify.NewVerifier / Verify](https://github.com/sigstore/sigstore-go/blob/be417d95ee77934bb35e808d4f23728d13c70a72/pkg/verify/signed_entity.go) | 可组合WithTransparencyLog(1)、WithSignedCertificateTimestamps(1)、WithSignedTimestamps(1)；Verify先查log/时间，再查证书、签名和identity。原WithTransparencyLog允许proof或promise，单独选项不强制同时有proof/checkpoint，后继输入检查必须保留原形态要求 |
 | [NewShortCertificateIdentity](https://github.com/sigstore/sigstore-go/blob/be417d95ee77934bb35e808d4f23728d13c70a72/pkg/verify/certificate_identity.go)及[NewPolicy](https://github.com/sigstore/sigstore-go/blob/be417d95ee77934bb35e808d4f23728d13c70a72/pkg/verify/signed_entity.go) | issuer与SAN独立完整预期分别作精确值，两个regex参数留空；用WithCertificateIdentity和WithArtifact实际文件reader。不使用忽略identity/artifact/time的Unsafe/NoObserver/CurrentTime选项，也不以声明摘要替代实际blob |
 | [VerifySignedTimestamp / WithThreshold](https://github.com/sigstore/sigstore-go/blob/be417d95ee77934bb35e808d4f23728d13c70a72/pkg/verify/tsa.go) | 读取entity时间戳，以SignatureContent.Signature的字节作为message；最多32条，按已验证TSA URI去重，坏时间戳进入错误列表，不自动使所有坏项都fatal；阈值要求至少一条有效TSA |
-| [SigstoreTimestampingAuthority.Verify](https://github.com/sigstore/sigstore-go/blob/be417d95ee77934bb35e808d4f23728d13c70a72/pkg/root/timestamping_authority.go) | 拒绝nil root；将显式Roots/Intermediates/Leaf及signature reader交timestamp-authority/v2/pkg/verification.VerifyTimestampResponse，再检查返回时间位于配置有效期内。该委派的完整实现/依赖尚待准入核定，不冒称已实际验证TSA |
+| [SigstoreTimestampingAuthority.Verify](https://github.com/sigstore/sigstore-go/blob/be417d95ee77934bb35e808d4f23728d13c70a72/pkg/root/timestamping_authority.go) | 拒绝nil root；将显式Roots/Intermediates/Leaf及signature reader交timestamp-authority/v2/pkg/verification.VerifyTimestampResponse，再拒绝早于非零start或晚于非零end的时间，相等不被这层guard拒绝。该委派的完整实现/依赖尚待准入核定，不冒称已实际验证TSA |
 
 对应原[日志验证](https://github.com/sigstore/sigstore-go/blob/be417d95ee77934bb35e808d4f23728d13c70a72/pkg/verify/tlog.go)、
 [时间戳数量上限](https://github.com/sigstore/sigstore-go/blob/be417d95ee77934bb35e808d4f23728d13c70a72/internal/limits/limits.go)、
@@ -76,6 +80,24 @@ tsp-asn1 0.0.1 和[已核来源链](TSP_ASN1_PROVENANCE.md)。原创建的1049-b
 路径“可丢弃无效TSA，另有有效Rekor时间仍可能满足阈值”更严格，并非运行
 等价已证。WithObserverTimestamps(1)会把TSA和log时间合计，不代替该要求。
 本次不承诺拒绝每个无效附加时间戳，不能把“阈值满足”写成“全部时间戳有效”。
+
+时间端点以所选Go模块已锁protobuf-specs v0.5.2的
+[TimeRange原定义](https://github.com/sigstore/protobuf-specs/blob/0342fe5797edd558c58098033220fb27a2542a28/protos/sigstore_common.proto)
+为独立依据：区间为双闭[start,end]，end可缺省。旧Python的TSA guard用
+gen_time小于end，Go在该guard只拒绝After(end)：其余验证成立时，恰等于
+end会产生不同结果。后继按原协议双闭区间验收，明确接受此变化，不添加
+仅为旧实现排除终点的兼容守卫；仍须独立合法根/时间预期，不能借此放行
+未知。反例须分别含早于start、恰等start/end、晚于end和缺省end，检查
+guard与委派证书/签名验证各自结果，不能声称整条路径已在终点实测成功。
+
+重复材料也有差异：旧Python在验证前对TimeStampResponse对象做set去重，
+发现相等重复即抛错；其对象相等/hash如何对应不同DER字节，本片未实测。
+Go对已验证TSA按URI去重并收集错误；同一有效响应出现两次时，库在阈值1
+仍可能满足。后继要求在原始响应bytes层拒绝完全重复材料，再用Go的URI
+去重计算独立TSA阈值，不能把后一机制当原始材料完整性守卫。精确反例为
+同一有效DER复制两份必须在输入边界拒绝；两份不同bytes但同URI仅计一TSA，
+阈值1与2分别验其结果；不宣称与旧Python的对象set行为等价。
+
 keyless证书用途不借SDK也可支持公钥验证而扩展；KMS原bundle仍是独立拒绝
 场景，未来必须实测，并保留显式证书identity策略。
 
@@ -88,9 +110,12 @@ keyless证书用途不借SDK也可支持公钥验证而扩展；KMS原bundle仍�
 | sigstore-go verify/tsa.go | 4572／`cc1a461b3a591e3b63958571455010de33f3a470593f91374b84eb02f7e83424` |
 | sigstore-go root/timestamping_authority.go | 2423／`16b4f9d8f6cb248a069e8c44be93b0f355be2ed9181eae49db13177e98fc1992` |
 | rfc3161ng LICENSE | 1287／`e143d7e7c519378f6dcdfe8ca559e7c1954a262f36236ee7e8ff5487fcc646c8` |
+| protobuf-specs v0.5.2 sigstore_common.proto | 10572／`b64c874fb5831bb599872370528d262a211c6b4c9ab5f33db714767dd973a83f` |
 
-18份原文件的UTF8/bytes/SHA/Git blob已核，其中两个Python consumer与已核
-原文件同字节。未复制新完整许可或第三方源码到tracked内容；原文件只作
+原18份文件及补充的TimeRange原文件均已核UTF8/bytes/SHA/Git blob，其中
+两个Python consumer与已核原文件同字节。原26读取记录为24原响应/2查询
+摘要，另补五份原记录（版权评论/补丁、协议tag/文件/原树）。未复制新完整
+许可或第三方源码到tracked内容；原文件只作
 私有只读数据，setup.py即使原mode为可执行也未执行，只用AST读声明。
 
 [Go原README](https://github.com/sigstore/sigstore-go/blob/be417d95ee77934bb35e808d4f23728d13c70a72/README.md)

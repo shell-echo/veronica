@@ -1,5 +1,12 @@
 # Veronica 项目状态
 
+[CT241 原OpenSSL精确依赖与供给](plans/CT241_SQV_OPENSSL_DEPENDENCY.md)
+`in_progress / sqv-openssl-original-dependency`：原sqv OCI声明恢复并绑定
+OpenSSL4.0.2/revision0/rebuild0，实际取得唯一对应bottle；三native静态
+完整性/预选身份拒绝已核，原writer/构建认证及运行仍未证，五false、
+安装执行关闭。九页1146本地链接/五保护资产/五false及九静态关联反例
+定向验证通过；独立双审待完成。旧50+50/4仅按33+33未变输入复用。
+
 [CT240 单一sqv bottle实际供给](plans/CT240_SQV_BOTTLE_SUPPLY.md)
 `accepted / sqv-bottle-quarantined-supply`：实际固定bottle/24成员/单native
 已核；ad hoc完整性/错根/篡改静态检查按预期。原OpenSSL精确版本、独立

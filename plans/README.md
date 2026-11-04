@@ -1,5 +1,9 @@
 # 实施切片计划索引
 
+[CT241 sqv所需OpenSSL精确依赖与原供给](CT241_SQV_OPENSSL_DEPENDENCY.md)
+`in_progress / sqv-openssl-original-dependency`：按原OCI请求/receipt恢复
+单sqv依赖绑定，唯一可证后才取得单OpenSSL原bottle；未知保持准入关闭。
+
 [CT240 单一sqv bottle与必要原生依赖的隔离供给](CT240_SQV_BOTTLE_SUPPLY.md)
 `accepted / sqv-bottle-quarantined-supply`：固定sqv1.5.0实际bottle/24
 成员/单native及ad hoc静态正反例已核，原OpenSSL精确依赖与独立认证/

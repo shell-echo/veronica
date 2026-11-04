@@ -1,5 +1,14 @@
 # C3 来源接口与未证义务
 
+## sqv原OpenSSL声明与隔离供给
+
+[CT241核定](../../tools/sigstore_probe/SQV_OPENSSL_DEPENDENCY.md)按原OCI
+请求核固定sqv到OpenSSL4.0.2/revision0/rebuild0及b5aec…摘要，取得
+单bottle/三native/13原文本；原source配方差异、独立publisher/current、
+许可安全/系统与配置初始化仍未证。不供Veronica来源/current或授权，
+五false、安装执行关闭；九页1146本地链接/五保护资产及九关联反例
+验证通过，独立双审待完成。旧33+33未变，50+50/4仅复用，机器/C1保持。
+
 ## sqv实际bottle与必要native停点
 
 [CT240核定](../../tools/sigstore_probe/SQV_BOTTLE_SUPPLY.md)固定sqv1.5.0

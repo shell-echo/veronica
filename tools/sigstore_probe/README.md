@@ -1,9 +1,14 @@
 # 单一 Sigstore 候选的静态采集表
 
+[sqv原OpenSSL依赖](SQV_OPENSSL_DEPENDENCY.md)按原OCI请求恢复4.0.2/
+revision0/rebuild0的精确声明与实际bottle，核两主dylib和条件legacy
+provider。原writer/构建认证、完整许可安全、minos27整组兼容及初始化
+仍未证；五false、全部安装执行关闭，无新运行入口。
+
 [sqv实际bottle与native边界](SQV_BOTTLE_SUPPLY.md)核固定sqv1.5.0的实际
-供给、24成员/单native链接及ad hoc完整性/篡改拒绝。原OpenSSL精确
-依赖、独立attestation认证及运行前置仍未证，安装执行关闭，五false；
-没有取得未绑定的OpenSSL替代或新增运行入口。
+供给、24成员/单native链接及ad hoc完整性/篡改拒绝。原OpenSSL4.0.2
+声明/供给另核；独立attestation认证及运行前置仍未证，安装执行关闭，
+五false，没有取得未绑定的OpenSSL替代或新增运行入口。
 
 [Go旁签名根声明/离线verifier前置](GO_ASC_TRUST.md)对回官方主指纹与原
 tar.gz渠道，选sqv1.5.0作后继单候选；实际公钥/子钥/current/验签及精确native

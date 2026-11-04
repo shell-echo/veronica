@@ -1,5 +1,14 @@
 # Contract 当前收口板与首个 Application 闭环
 
+## OpenSSL原声明与实际供给
+
+[CT241](../CT241_SQV_OPENSSL_DEPENDENCY.md)恢复原sqv index/child/tab与
+supplement，精确绑定OpenSSL4.0.2原bottle并做三native静态核定；没有
+把原writer/source差异或公开bundle当认证通过。完整许可安全/系统
+兼容/初始化与运行未证，五false、安装执行关闭，不提高Contract或
+平台Gate。九页1146链接/五保护资产/五false和九关联反例定向验证
+通过，独立双审待完成；旧50+50/4按33+33未变输入复用，无新产品运行。
+
 ## 单一sqv供给与原native前置
 
 [CT240](../CT240_SQV_BOTTLE_SUPPLY.md)取得固定sqv原bottle，核24成员、

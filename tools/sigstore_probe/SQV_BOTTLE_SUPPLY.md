@@ -2,8 +2,10 @@
 
 固定 sqv1.5.0、formula revision0、bottle rebuild1、arm64_golden_gate。
 已取得其原压缩字节并完成有界读取与单文件静态签名正反例；没有安装、
-执行、加载dylib、重定位或重签。OpenSSL精确原依赖、独立发布认证及
-运行前置仍未关闭，所有目标安装/执行继续关闭，原采集表五false保持。
+执行、加载dylib、重定位或重签。
+[原OpenSSL精确声明与供给](SQV_OPENSSL_DEPENDENCY.md)已核4.0.2/revision0/
+rebuild0原manifest与实际bottle；独立发布认证及运行前置仍未关闭，
+所有目标安装/执行继续关闭，原采集表五false保持。
 
 ## 原输入与成熟路线
 
@@ -78,15 +80,15 @@ LC_BUILD_VERSION声明minos11.0、sdk27.0；不是该bottle标签的兼容测试
 cellar为/opt/homebrew/Cellar；声明Apache-2.0、ca-certificates及post_install
 证书路径设置。尚未取得此bottle，不能声称已核其native/许可原文/ABI。
 
-为找原构建依赖，按Homebrew原实现的version/rebuild规则只读查询
-[该版本原manifest](https://ghcr.io/v2/homebrew/core/sequoia-sqv/manifests/1.5.0-1)：
-先curl28超时，一次同TLS/限额策略重试后返回404。404只表示该次端点
-不可得，不证明blob/整个registry没有manifest或没有发布认证。本片
-没有可用原receipt/manifest来确定sqv构建时OpenSSL精确版本；不继续猜
-tag、不以当前4.1.0替代未知原依赖，因此**OpenSSL bottle实际取得0**。
+原无显式OCI Accept头的[版本manifest查询](https://ghcr.io/v2/homebrew/core/sequoia-sqv/manifests/1.5.0-1)
+曾超时后一次重试404，只代表该次结果。[依赖核定](SQV_OPENSSL_DEPENDENCY.md)
+按原实现显式OCI头恢复同一index/精确child，tab与supplement指向
+OpenSSL4.0.2/revision0/rebuild0及b5aec…摘要，并实际取得对应bottle。
+归档仍没有INSTALL_RECEIPT；原registry tab声明与独立来源认证分别核。
+4.1.0/d239…继续仅为比较元数据，没有把它当原依赖替换。
 
-必要native的实际供给、传递库/系统实际版本、provider/dlopen/配置与
-信任材料读取、重定位前后字节/签名及最小调用初始化均未证。配方里的
+已取得4.0.2的必要native及条件provider仅为静态数据；传递库/系统实际
+版本、provider/dlopen/配置与信任材料读取、重定位前后字节/签名及最小调用初始化均未证。配方里的
 ca-certificates/no_linkage不消去运行配置或信任边界，也不自动安装它。
 此处触发的是依赖正向核定停点，已取得sqv的有限静态交付可以独立保留。
 
@@ -124,14 +126,13 @@ GitHub连接器不支持该API端点，随后系统curl无用户凭据读取；�
 
 ## 当前边界与可派发后继
 
-供给可达的是这一固定sqv blob、其实际24成员/单native和公开bundle声明；
-已证单文件ad hoc完整性及篡改拒绝。不可据此产生来源授权或安装/执行准入。
-Go原公钥指纹、合法签名子钥、current/撤销和精确.asc验签仍按原核定未证。
+供给可达的是这一固定sqv blob、实际24成员/单native及原bundle声明，
+以及[精确原依赖声明与实际OpenSSL4.0.2](SQV_OPENSSL_DEPENDENCY.md)。
+单文件ad hoc完整性及篡改拒绝仍不代独立publisher认证；新依赖三native
+最低系统27.0，不从sqv单文件最低11.0推出整组兼容。Go原公钥指纹、
+合法子钥、current/撤销及精确.asc验签仍未证。
 
-后继先选**两条openssl@4链接的精确依赖供给**：恢复与所选sqv原构建相关的
-receipt/manifest/可信构建来源；或以独立计划显式选择新的精确OpenSSL
-候选并验证替换/组合，不能称其是已证明的原依赖。再核必要native与
-许可/来源认证、系统与provider/策略初始化、重定位/重签和最小离线调用
-前置。任一来源/当前性或安全条件未知仍关闭；不通过倒推版本、只看ABI
-号或自报签名来放开执行。本页是Repository有限核定，不提高C1、Contract、
-Application或平台成熟度，不新增产品运行入口。
+后继先核原writer/构建来源认证与原配方差异解释，再核完整许可安全、
+系统实际供给与provider/策略初始化、重定位/重签和最小离线调用。
+未知保持所有安装/执行关闭，不通过当前版本替换、ABI号或自报签名
+产生来源授权；不提高C1、Contract、Application或平台成熟度。

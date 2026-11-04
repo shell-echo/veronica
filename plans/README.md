@@ -1,8 +1,9 @@
 # 实施切片计划索引
 
 [CT245 单一gh bundle压缩原件供给](CT245_GH_BUNDLE_SUPPLY.md)
-`in_progress / gh-user-bundle-quarantined-supply`：限定唯一user对象的
-新鲜定位、硬大小/时限与压缩头声明；不解码或认证，安装执行关闭。
+`accepted / gh-user-bundle-quarantined-supply`：已核唯一user压缩原件、
+新鲜定位/资源守卫与声明长度；九项守卫测试、定向文档/原件检查及
+实质独立双审通过。body/签名/current未证，安装执行关闭。
 
 [CT244 gh发行身份声明与单一PGI根](CT244_GH_PUBLISHER_ROOT.md)
 `accepted / gh-publisher-root-static-binding`：核候选外官方发行身份/

@@ -47,7 +47,9 @@ Snappy格式和固定成熟源码核至多5字节的声明长度，不分配展�
 
 优先连接器受支持只读源码能力；已知不支持的attestation API及二进制
 采用系统curl首项-q、默认TLS、清空环境仅PATH/LC_ALL、无用户认证或
-自动跳转，连接10秒/总30秒，父进程35秒墙钟。API版本显式2022-11-28，
+自动跳转，连接10秒/总30秒。父进程在子进程启动后等待35秒即触发
+终止，随后TERM/KILL各最多5秒回收等待；不把它称为总35秒硬墙钟，
+未确认回收时停止后继并报告。API版本显式2022-11-28，
 Accept为application/vnd.github+json。下载仅identity HTTP编码，压缩
 数据不经curl自动解码。curl大小限制外，子进程RLIMIT_FSIZE硬限制
 输出文件，禁止core；不改全局限制。临时URL只经stdin配置传给curl，

@@ -44,8 +44,10 @@ SAS字段依据[Azure原说明](https://learn.microsoft.com/en-us/rest/api/stora
 差值限制5分钟，仅作本次传输守卫，不构成可信时间服务或PKI current。
 
 API上限512KiB、对象上限1MiB；curl文件上限外，子进程RLIMIT_FSIZE
-硬限制每个输出文件并禁core。连接10秒、curl总30秒、父进程35秒
-墙钟，超时只结束本次自有进程组。HTTP Content-Length须匹配实际
+硬限制每个输出文件并禁core。连接10秒、curl总30秒；父进程在子进程
+启动后等待35秒即触发终止，随后TERM/KILL各最多5秒回收等待，只
+作用于本次自有进程组；这不是总35秒硬墙钟，未确认回收须停止后继。
+HTTP Content-Length须匹配实际
 文件（若存在），HTTP编码必须identity；非200、跳转、漂移和超限不
 写成功。这里描述实际调用输入与回执，不冒称独立子进程/网络隔离观测。
 

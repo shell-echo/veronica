@@ -110,12 +110,11 @@ sigstore-go1.3.0对整对象/各role/key类型的实际接受、根内Issuer组�
 实际bundle、密码发行认证/current、Apple团队独立预期、根内角色用途/
 时间、完整依赖许可安全和CLI首运行隔离仍未闭，安装执行保持关闭。
 
-下一步优先**单一initiator=user bundle的受限原供给**，先锁官方API/
-固定CLI的下载形态、目标host/path、时限、大小/压缩/展开边界；source/
-当前性或字节关联未证仍不能执行。成熟验证器和根语义准入另核，不以
-索引成功填补原OpenSSL工具/JSON/artifact到bottle的完整builder缺口。
 [压缩原件供给](GH_BUNDLE_SUPPLY.md)已取得既定user对象的13,613-byte
 原数据，头部只声明13,987；未解码body或核subject/密码认证/current，
 所有目标安装执行继续关闭，不把实际字节供给当bundle验证通过。
+下一步优先**成熟Snappy块解码器的受限准入与原件解码边界**；source/
+当前性或字节关联未证仍不能执行。成熟验证器和根语义准入另核，不以
+索引或压缩供给成功填补原OpenSSL工具/JSON/artifact到bottle的完整builder缺口。
 本页不提供Veronica source/current/授权，不提升C1/Contract/Application/
 平台成熟度。

@@ -1,5 +1,9 @@
 # 单一 Sigstore 候选的静态采集表
 
+[后续路线核定](TSP_ASN1_ALTERNATIVES.md)因tsp-asn1现存类型权利未闭，选择
+sigstore-go1.4.0显式根/证书bundle库API作后续单候选；本目录表仍仅保存
+原Python范围，原安装准备停在未证边界。新候选供给/运行未准入，五false保持。
+
 本目录没有installer、验证器或运行入口。[采集表](requirements.lock)是JSON，
 不是pip输入、Application lock或执行授权；当前以固定原publisher图为seed，
 显式替换DNS叶和Pydantic四包闭包并核实际wheel。[计划](../../plans/CT232_PYDANTIC_NATIVE_CLOSURE.md)与

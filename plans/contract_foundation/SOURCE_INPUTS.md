@@ -1,5 +1,13 @@
 # C3 来源接口与未证义务
 
+## 时间戳剩余权利与后续候选
+
+[CT236路线核定](../../tools/sigstore_probe/TSP_ASN1_ALTERNATIVES.md)对回四
+本地类型/修改，原适用条款仍未证；比较原Python、rfc3161ng和完整SDK，
+选sigstore-go1.4.0显式根/证书bundle库API。该选择不供Veronica领域source/
+current，不关闭任何准入；原Python表保留，新工具/依赖/合法供给另核。
+当前验证及必要独立双审待完成，原机器/C1/32CSV保持。
+
 ## tsp-asn1 单文件来源核定
 
 [CT235原材料关系](../../tools/sigstore_probe/TSP_ASN1_PROVENANCE.md)对回原创建/

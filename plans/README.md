@@ -1,5 +1,9 @@
 # 实施切片计划索引
 
+[CT236 tsp-asn1剩余权利与替换路线](CT236_TSP_ASN1_ALTERNATIVES.md)
+`in_progress / timestamp-replacement-static-selection`：核现存类型/修改的
+原来源与许可；未证时比较成熟替换，选一条后续核查路线，未知不开放准入。
+
 [CT235 tsp-asn1单文件来源与许可上下文](CT235_TSP_ASN1_PROVENANCE.md)
 `accepted / tsp-asn1-file-provenance-static`：原仓库链、早期PyCA块/许可时点
 及当前引用已核，10路径/1279链接通过，实质双审各0/0/0，有限交付已提交；

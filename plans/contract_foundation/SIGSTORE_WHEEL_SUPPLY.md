@@ -1,5 +1,10 @@
 # 单一 Sigstore 候选的目标 wheel 供给
 
+[后续替换核定](../../tools/sigstore_probe/TSP_ASN1_ALTERNATIVES.md)已对回
+tsp-asn1四本地类型/修改，完整权利未闭；比较后选择sigstore-go1.4.0显式
+根/证书bundle库API作后续单候选。原Python安装准备停在未证边界，本页
+及原29-wheel表保留原材料/风险，不声称Go供给、完整许可或执行已通过。
+
 当前完成固定seed图、DNS叶及Pydantic四包替换的静态核对，**安装、验证器执行、完整许可、
 安全及独立发布认证均未获准入**。29个wheel实际字节可核，不代表整个
 安全/供应链或验证功能已通过；不提供Veronica来源/current或平台授权。

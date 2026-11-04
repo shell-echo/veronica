@@ -1,5 +1,13 @@
 # Contract 当前收口板与首个 Application 闭环
 
+## 时间戳替换路线的有限核定
+
+[CT236](../CT236_TSP_ASN1_ALTERNATIVES.md)因现存本地类型/修改的权利未闭，
+比较成熟候选并选sigstore-go1.4.0显式根/证书bundle库API作后续单候选。
+当前没有替代Adapter/实际构建/验签，工具/依赖供给及完整许可、安全、
+发布认证仍未证；五false保持，不提高Contract/Application或平台Gate。
+验证及必要独立双审待完成。
+
 ## tsp-asn1 原文件关系的有限核定
 
 [CT235](../CT235_TSP_ASN1_PROVENANCE.md)只核单文件原仓库链、早期PyCA同字节

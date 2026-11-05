@@ -1,5 +1,161 @@
 # Contract 当前收口板与首个 Application 闭环
 
+## Suite3633n本版manifest／producer目标受阻
+
+[CT254](../CT254_GPGSUITE_PRODUCER_BINDING.md)标记blocked，旧更新/
+诊断元数据不足以绑定本版实际组件/对应源/维护。受阻记录的验证/
+发布不等目标通过；需本版原输入或明确新取证范围恢复，安装执行/
+获取后继和五false保持，不补来源/原builder或提高Contract/Gate。
+
+受阻记录九文档/14新增或变更链接、十一原件/新源关系等定向验证通过，
+独立实质双审均P1/P2/P3=0/0/0；旧检查按未受影响范围复用。
+目标仍blocked，不把记录验证/双审/发布记为绑定通过。
+
+## Suite3633n组件与对应源停点
+
+[CT253](../CT253_MACGPG_COMPONENT_SOURCE_PREFLIGHT.md)核新MacGPG原分支
+精确声明/上游源/补丁维护，未把它当Suite制品内事实；原producer/
+对应源和适用维护仍未闭，获取后继、安装执行/五false保持，不认证
+Go或补Veronica来源/原builder，不提高Contract/Gate。
+九文档/40原件等定向核对及实质独立双审均通过，双审0/0/0；旧
+检查按未受影响范围复用，没有新增制品链接读取或候选运行。
+
+## MacGPG官方版本化渠道与维护停点
+
+[CT252](../CT252_MACGPG_DISTRIBUTION_PREFLIGHT.md)核发行频道与候选外
+身份声明，明确旧源EOL及本版维护/认证缺口。精确制品后继、安装
+执行与五项准入继续关闭，未认证Go或补原builder，不提高Contract/Gate。
+九文档/五原件等定向检查通过；访问偏差已记录纠正，修正后独立
+双审均0/0/0；旧检查按未受影响范围复用，无候选或密码运行。
+
+## 成熟OpenPGP入口与供给前置
+
+[CT251](../CT251_OPENPGP_ENTRY_SUPPLY.md)核完整GnuPG公开入口及固定
+MacGPG原包装路线，明确数学有效/主钥/过期撤销/current与实际发行
+认证的区别；精确发行物与完整运行前置未闭，五false/安装执行关闭。
+未认证Go .asc，不补原builder或Veronica来源/授权，不提高Contract/Gate。
+九文档/26原件等定向检查及实质独立双审均通过，双审P1/P2/P3=0/0/0；
+旧测试仅按未变输入复用，没有新候选或密码执行。
+
+## Go认证与必要图输入的有限前置
+
+[CT250](../CT250_GO_AUTH_MODULE_GRAPH_PREFLIGHT.md)核替代OpenPGP
+入口的拒绝理由及tools固定元数据/原声明；不形成Go发行认证、运行
+或MVS结果，五false、目标安装执行继续关闭，不提高Contract/Gate；
+实质独立双审均P1/P2/P3=0/0/0。
+
+## 成熟sumdb客户端的有限供给与前置
+
+[CT249](../CT249_SUMDB_CLIENT_PREFLIGHT.md)核官方完整Client精确
+模块供给、认证链/回调及运行前置；未运行record包含或树一致性。
+五false、Go/目标安装执行关闭，Veronica来源/授权与原builder缺口
+保持；仅静态切片，不形成Contract/Gate，实质独立双审均P1/P2/P3=0/0/0。
+
+## 固定h1与日志签名的有限切片
+
+[CT248](../CT248_SNAPPY_H1_CHECKPOINT.md)当前核薄适配及既有公开
+Ed25519接口的新受限用途；执行前双审、24测试及两h1/两树签名通过，
+执行后实质独立双审均0/0/0。不认证lookup记录、
+发行权或current。五false/目标安装执行关闭，不提高Contract或平台Gate。
+
+## 完整模块字节与Go构建前置
+
+[CT247](../CT247_SNAPPY_MODULE_GO_PREFLIGHT.md)补单一module实际ZIP/
+全成员原源关系、三Go工具有限静态Google关系及拒绝反例；完整供给
+不等h1/透明日志、独立发行信任/current、完整许可安全或执行批准。
+Go安装/执行/构建/解码继续关闭，五false及原builder/授权缺口保持，
+不提高Contract或平台Gate。十页1187链接/十七原对象/十ZIP守卫/
+三工具静态正反例/五保护资产及两锁/五false核对通过；旧33+33未变，
+50+50/四拒绝/九守卫仅复用，实质独立双审均0/0/0。有限accepted只
+覆盖隔离供给/静态关系和前置记录，不形成执行批准。
+
+## 成熟Snappy块解码器静态前置
+
+[CT246](../CT246_SNAPPY_DECODER_PREFLIGHT.md)核单一固定候选的源格式/
+分配条件、noasm同包选择/初始化和许可；S2兼容不等只接受Snappy，
+库头部读取不代外部五字节上限。实际解码/完整供给/信任/current、安全
+及Go执行仍未闭，五false、安装执行关闭，不提高Contract/平台Gate。
+九页1170本地链接/二十原对象/五保护资产/两锁/五false定向核对通过，
+三十原预期未执行；旧33+33未变，50+50/四拒绝与九项守卫证据仅复用。
+实质独立双审均0/0/0；有限accepted只覆盖候选/源码/许可条件，原
+builder证据与Veronica来源授权缺口保持。
+
+## 单一gh attestation压缩供给
+
+[CT245](../CT245_GH_BUNDLE_SUPPLY.md)核唯一user压缩原件及受限前缀
+元数据，不把HTTP/索引/声明长度提升为bundle合法性、subject或签名/
+current认证。完整解码/根语义/许可安全与运行仍未证，五false及安装
+执行关闭，不提高Contract/平台Gate。九项守卫测试、九页1165链接/
+八原对象/五保护资产及两额外锁检查通过，实质独立双审均0/0/0。
+旧33+33未变，50+50/四拒绝回执仅复用，无产品/候选、codec或TUF运行。
+有限accepted只覆盖隔离压缩字节与声明长度，不等bundle或签名验证。
+
+## gh候选外发行声明与单PGI根
+
+[CT244](../CT244_GH_PUBLISHER_ROOT.md)核官方发行策略声明、实际索引
+供给形态和既有根输入边界；不把示例/索引/旧TUF时点提升为本版密码
+认证或current。根语义/真实bundle/完整许可安全与运行仍未证，五false/
+安装执行关闭，不补原builder证据或提高Contract/平台Gate。九页1160
+链接/五保护资产/两额外锁/五false及定向验证通过，实质独立双审均
+0/0/0。旧33+33未变，50+50/四拒绝回执
+仅复用，无新产品/候选/TUF运行，有限accepted只指所选静态输入核定。
+
+## 单一成熟attestation入口静态前置
+
+[CT243](../CT243_GH_ATTESTATION_PREFLIGHT.md)选定GitHub CLI2.103.3单一
+本地文件/bundle/custom-root路线，核实际供给与直接源码边界；全进程
+隔离、独立发行身份/根/current、完整许可安全及密码运行未证。五false、
+安装执行关闭；不补原builder证据或提高Contract/平台Gate。九页1153
+链接/五保护资产/五false及供给/源码定向验证通过，实质独立双审均
+0/0/0，无必要finding或集中返修。旧33+33未变，50+50/四拒绝回执
+仅复用，无新产品/候选运行，有限accepted仅指静态前置核定。
+
+## OpenSSL原run与发布机制
+
+[CT242](../CT242_OPENSSL_BUILD_PROVENANCE.md)核单次run/head与声明、
+非bottle实现文本对应和keep-old机制；不把API success/机制推断当
+完整原builder、实际上传输入或独立publisher认证。原工具/JSON/
+artifact认证连接、密码验证/current及运行未证，五false/安装执行
+关闭，不提高Contract或平台Gate；九页1151链接/五保护资产/五false
+及16原对象核验通过，实质独立双审均0/0/0，无集中返修。旧50+50/4
+仅复用，无新产品/候选运行；有限accepted不代原builder或执行准入。
+
+## OpenSSL原声明与实际供给
+
+[CT241](../CT241_SQV_OPENSSL_DEPENDENCY.md)恢复原sqv index/child/tab与
+supplement，精确绑定OpenSSL4.0.2原bottle并做三native静态核定；没有
+把原writer/source差异或公开bundle当认证通过。完整许可安全/系统
+兼容/初始化与运行未证，五false、安装执行关闭，不提高Contract或
+平台Gate。九页1146链接/五保护资产/五false和九关联反例定向验证
+通过，实质独立双审均0/0/0，无集中返修；旧50+50/4按33+33未变输入
+复用，无新产品/候选运行。有限accepted不代原writer认证或执行准入。
+
+## 单一sqv供给与原native前置
+
+[CT240](../CT240_SQV_BOTTLE_SUPPLY.md)取得固定sqv原bottle，核24成员、
+单native的实际两条openssl@4链接及ad hoc完整性/错根/篡改静态反例。
+原OpenSSL精确依赖、独立bundle认证及完整许可安全/初始化仍未证；
+停止依赖正向核定，不提升Contract/Application/Gate，五false保持、
+安装执行0。九页1141链接/五保护资产定向验证通过；一轮关闭验证时态
+P3，修订后实质独立双审均0/0/0。旧50+50/4仅复用，无新产品运行测试；
+有限accepted只指已核供给，不代依赖/来源认证或运行准入。
+
+## Go旁签名与离线验证器的静态前置
+
+[CT239](../CT239_GO_ASC_TRUST.md)核主指纹/渠道声明与单一sqv1.5.0原源及
+发行入口；未验签或运行候选。实际根/子钥/current、native供给与完整
+许可安全/离线初始化仍未证，五false，不提升Contract/Application/Gate。
+九页定向验证通过，实质双审均0/0/0；旧50+50/4仅复用，无新产品/候选
+运行。有限accepted仅指静态前置交付，实际根/验签及运行未获准入。
+
+## Go单driver的团队约束与未证发行认证
+
+[CT238](../CT238_GO_PUBLISHER_COVERAGE.md)核候选外Google团队要求、两拒绝
+反例及拟议最小调用的有限依赖/初始化面；原.asc已取得但根/密码验证未
+证。Go/SDK安装执行0，五false，不提高Contract/Application或平台Gate。
+九页定向检查通过，一轮修复后独立双审均0/0/0，旧50+50/4只复用。
+有限accepted不提升发行认证/执行；后继先核原旁文件独立根/成熟验证器。
+
 ## 单一Go工具链的有限供给
 
 [CT237](../CT237_GO_TOOLCHAIN_INTAKE.md)仅核实际1.27.3 archive/原源关系与

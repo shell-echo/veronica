@@ -1,5 +1,18 @@
 # C3 来源接口与未证义务
 
+## 实际npm供给与registry独立角色
+
+[当前核定](../../tools/sigstore_probe/OPENPGP_NPM_SUPPLY.md)记录单一
+6.3.2实际包与pacote22.0.1元数据验证/TUF钥入口。SRI/source map/lock
+不等构建或维护者认证，registry/维护者/Node/Google根不能互换。
+完整许可/安全、current与运行未闭，安装执行与五false保持；
+不补原builder、Veronica来源/授权或C1/机器。
+九文档/16新增本地链接、实际单包/SRI/43成员及24固定源关系定向验证通过；
+3正常/17拒绝数据守卫通过。实质独立双审均P1/P2/P3=0/0/0，
+无未关闭必要finding；旧检查按未影响范围复用，不重复旧全量。
+有限accepted仅覆盖隔离供给/静态入口，不等完整许可、安全、独立
+认证/current或运行准入，安装执行与五false保持关闭。
+
 ## 成熟OpenPGP路线复选的独立角色
 
 [当前比较](../../tools/sigstore_probe/OPENPGP_ROUTE_RESELECTION.md)选固定

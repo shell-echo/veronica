@@ -40,7 +40,7 @@ OpenPGP.js固定[README](https://github.com/openpgpjs/openpgpjs/blob/5f33328a3b6
 inline数据替换缺陷影响；不能据此排除其它漏洞、嵌入依赖或运行时风险。
 [6.3.2发行记录](https://github.com/openpgpjs/openpgpjs/releases/tag/v6.3.2)
 另列大数据、解压限制和packet解析修复；没有执行回归测试或重现这些修复。
-原LICENSE为LGPLv3，源码声明v3或后续版本；完整发行包及嵌入库通知未核齐。
+原LICENSE为LGPLv3，源码声明v3或后续版本；[实际包后继](OPENPGP_NPM_SUPPLY.md)已取唯一tgz，完整嵌入许可/通知仍未核齐。
 
 PGPainless固定[SECURITY](https://github.com/pgpainless/pgpainless/blob/fdb0748c9ecd661518587e71fc4f5e8dda355615/SECURITY.md)
 列2.0.X为LTS；原CHANGELOG的2.0.4条目列策略实例覆盖、钥绑定/
@@ -48,15 +48,15 @@ PGPainless固定[SECURITY](https://github.com/pgpainless/pgpainless/blob/fdb0748
 不是本片对BC/JDK或所有用途的安全判断。其原Apache2.0许可不覆盖全部
 转依赖；旧审计范围也不能自动扩大到2.0.4。
 
-## 精确供给声明：尚未取得包
+## 原精确供给声明及实际核定后继
 
 [同版npm metadata](https://registry.npmjs.org/openpgp/6.3.2)实际5275 bytes，
 name=openpgp、version=6.3.2，gitHead与上述固定源码commit相同。声明：
 
-- tarball：`https://registry.npmjs.org/openpgp/-/openpgp-6.3.2.tgz`，未请求。
+- tarball：`https://registry.npmjs.org/openpgp/-/openpgp-6.3.2.tgz`；[实际包核定](OPENPGP_NPM_SUPPLY.md)已取得唯一该对象。
 - SRI：`sha512-wcZTzHz41LV8Y48zH/JlD1JT8YdNmpWOuMAjQ/podvvCwsjBEU37K3znJh4UQcj3hksE5z9TzvhbUbwzsGvlLQ==`。
 - shasum：`b279c6b8380e605c3cd53766062ea14d1f254787`。
-- fileCount=43、unpackedSize=17421480；均为声明，不是实际成员或压缩大小。
+- fileCount=43、unpackedSize=17421480；原值是声明；实际43成员/17421480 bytes及压缩4500591 bytes已对回。
 - 无普通dependencies；可选peer为@openpgp/web-stream-tools。不能称零依赖。
 - `exports.import`指向`dist/node/openpgp.mjs`；main/require及browser/
   lightweight入口不同，不混用成一个已验单位。
@@ -65,8 +65,8 @@ name=openpgp、version=6.3.2，gitHead与上述固定源码commit相同。声明
 及[Rollup声明](https://github.com/openpgpjs/openpgpjs/blob/5f33328a3b601fb9c9dce310d1ecc137db0dbc75/rollup.config.js)
 显示开发依赖参与打包，包括noble库、tweetnacl、web-stream工具、解压及
 argon2id/WASM；Node构建保留builtin模块、内联动态导入。普通依赖为空
-不排除包内代码、WASM/native、构建依赖或许可义务。package-lock及
-完整包内容/构建关系未核；gitHead字段本身没有认证生成的dist字节。
+不排除包内代码、WASM/native、构建依赖或许可义务。[实际包后继](OPENPGP_NPM_SUPPLY.md)已核完整清单/固定lock及有限map对应，
+仍未认证实际嵌入版本、完整许可或构建关系；gitHead字段本身没有认证dist字节。
 
 6.3.2的engine/固定README为Node>=18；devEngines构建要求>=22。
 可变main文档所述Node22不替代本版声明；这些下限也不证明旧Node18仍
@@ -147,8 +147,10 @@ registry root、OpenPGP.js维护者、Node发布者与Google根相互替代。
 
 ## 后继切片、升级退出与保持关闭
 
-后继先核唯一npm包的实际有界供给、SRI和完整成员/嵌入许可/源与构建关系，
-并核成熟registry验签入口、独立root/current及签名覆盖；只取数据不运行。
+[实际包与registry后继](OPENPGP_NPM_SUPPLY.md)已核单包SRI/完整成员、
+固定lock/有限map关系和成熟pacote公开入口；完整许可/嵌入版本及构建认证
+仍缺。下一有限切片优先核TUF registry钥target的独立root/current和成熟
+客户端准入，不从未认证Node/npm自举；本片没有执行新客户端/密码。
 Node确切发行、当前维护/漏洞与独立发行身份、实际native/OS供给及首运行
 隔离须另闭。若必须先用未认证Node/npm或Go来证明自身可信，停止该路径。
 若来源绑定不可补，不将缺口迁移成已通过，可回到PGPainless等成熟备选

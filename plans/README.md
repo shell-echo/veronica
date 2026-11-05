@@ -1,5 +1,14 @@
 # 实施切片计划索引
 
+[CT256 固定OpenPGP npm包供给与registry入口](CT256_OPENPGP_NPM_SUPPLY.md)
+`accepted / openpgp-npm-quarantined-supply`：只取固定6.3.2实际包，核
+完整成员/嵌入许可及成熟验签入口；供给/信任/运行分别验收，安装执行关闭、五false。
+九文档/16新增本地链接、实际单包/SRI/43成员及24固定源关系定向验证通过；
+3正常/17拒绝数据守卫通过。实质独立双审均P1/P2/P3=0/0/0，
+无未关闭必要finding；旧检查按未影响范围复用，不重复旧全量。
+有限accepted仅覆盖隔离供给/静态入口，不等完整许可、安全、独立
+认证/current或运行准入，安装执行与五false保持关闭。
+
 [CT255 成熟OpenPGP路线复选](CT255_OPENPGP_ROUTE_RESELECTION.md)
 `accepted / openpgp-route-reselection`：比较固定 OpenPGP.js／PGPainless
 供给、维护与独立信任前置；MacGPG/PGPy/sqv停点复用，安装执行关闭、五false。

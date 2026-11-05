@@ -1,5 +1,16 @@
 # Veronica 项目状态
 
+[CT256 固定OpenPGP npm包供给与registry入口](plans/CT256_OPENPGP_NPM_SUPPLY.md)
+accepted / openpgp-npm-quarantined-supply：实际4500591-byte tgz、
+SRI/43成员/单Node ESM已核，定位npm12.2.2→pacote22.0.1成熟manifest
+入口及TUF keys target。嵌入版本/完整许可、独立认证/current和Node
+运行未闭，安装执行与五false保持关闭。
+九文档/16新增本地链接、实际单包/SRI/43成员及24固定源关系定向验证通过；
+3正常/17拒绝数据守卫通过。实质独立双审均P1/P2/P3=0/0/0，
+无未关闭必要finding；旧检查按未影响范围复用，不重复旧全量。
+有限accepted仅覆盖隔离供给/静态入口，不等完整许可、安全、独立
+认证/current或运行准入，安装执行与五false保持关闭。
+
 [CT255 成熟OpenPGP路线复选](plans/CT255_OPENPGP_ROUTE_RESELECTION.md)
 `accepted / openpgp-route-reselection`：固定OpenPGP.js6.3.2／PGPainless2.0.4
 比较后，选择Node ESM发行包作单一后继；供给/维护/独立认证/运行仍须

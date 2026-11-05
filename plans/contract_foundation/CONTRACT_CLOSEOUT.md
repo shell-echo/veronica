@@ -1,5 +1,17 @@
 # Contract 当前收口板与首个 Application 闭环
 
+## 实际OpenPGP npm供给与成熟registry停点
+
+[CT256](../CT256_OPENPGP_NPM_SUPPLY.md)核单一tgz的实际SRI/完整成员及
+CLI→pacote22.0.1→TUF keys入口，选公开manifest作单一静态后继，
+不先安装。嵌入版本/完整许可、producer、独立root/current、Node供给/
+维护/隔离仍未闭，五false与安装执行关闭，不提高Contract/Gate。
+九文档/16新增本地链接、实际单包/SRI/43成员及24固定源关系定向验证通过；
+3正常/17拒绝数据守卫通过。实质独立双审均P1/P2/P3=0/0/0，
+无未关闭必要finding；旧检查按未影响范围复用，不重复旧全量。
+有限accepted仅覆盖隔离供给/静态入口，不等完整许可、安全、独立
+认证/current或运行准入，安装执行与五false保持关闭。
+
 ## 成熟OpenPGP路线复选停点
 
 [CT255](../CT255_OPENPGP_ROUTE_RESELECTION.md)比较两条新成熟路线，选

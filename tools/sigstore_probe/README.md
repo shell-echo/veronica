@@ -1,5 +1,23 @@
 # 单一 Sigstore 候选的静态采集表
 
+[Suite3633n manifest／producer核定](GPGSUITE_PRODUCER_BINDING.md)当前
+目标受阻：旧更新/诊断入口不能提供本版绑定。仅受阻记录可验证
+发布，需本版原输入恢复，不自动同义调查；安装执行与五false关闭。
+
+[Suite3633n组件/对应源前置](MACGPG_COMPONENT_SOURCE_PREFLIGHT.md)核
+另一条MacGPG2.5原分支、十三项精确声明及上游源/补丁维护边界。
+新源不能证明Suite实际组件，producer/适用维护和隔离未闭，安装
+执行、获取后继继续关闭、五false。
+
+[MacGPG版本化发行与维护前置](MACGPG_DISTRIBUTION_PREFLIGHT.md)补
+官方频道/候选外身份及旧源上游EOL；新Suite号不证明实际组件和
+厂商维护。精确制品后继/运行前置未闭，安装执行关闭、五false。
+
+[成熟OpenPGP入口与独立供给](OPENPGP_ENTRY_SUPPLY.md)核完整GnuPG
+公开detached/状态边界及固定MacGPG包装、14项供给声明/签名输入和
+联网配置；实际发行认证/current/完整许可安全与隔离未闭，安装
+执行继续关闭、五false，没有新增verifier运行入口。
+
 [Go独立验签与模块声明图](GO_AUTH_MODULE_GRAPH_PREFLIGHT.md)补
 固定PGPy兼容/信任管理阻断、tools0.44和七直接声明的实际输入。
 没有新verifier/Go/图解析运行，独立认证/current及安装执行继续关闭。

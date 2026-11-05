@@ -1,5 +1,33 @@
 # 实施切片计划索引
 
+[CT254 Suite3633n manifest与producer绑定](CT254_GPGSUITE_PRODUCER_BINDING.md)
+`blocked / original-producer-evidence-required`：原更新/诊断入口
+不能补本版manifest/producer，目标受阻；记录发布不等绑定通过。
+需本版原输入恢复，不自动同义调查，安装执行与五false保持关闭。
+
+受阻记录九文档/14新增或变更链接、十一原件/新源关系等定向验证通过，
+独立实质双审均P1/P2/P3=0/0/0；旧检查按未受影响范围复用。
+目标仍blocked，不把记录验证/双审/发布记为绑定通过。
+
+[CT253 Suite3633n组件与对应源前置](CT253_MACGPG_COMPONENT_SOURCE_PREFLIGHT.md)
+`accepted / macgpg-component-source-static-preflight`：核MacGPG新
+2.5分支/native原声明、对应源和Suite绑定/维护；不从旧dev或新分支
+猜制品内版本，未闭继续关闭获取后继与安装执行、五false。
+九文档/40原件等定向核对通过，实质独立双审均0/0/0；旧检查按
+未受影响范围复用，没有新制品链接读取或候选执行。
+
+[CT252 MacGPG版本化发行与维护前置](CT252_MACGPG_DISTRIBUTION_PREFLIGHT.md)
+`accepted / macgpg-distribution-static-preflight`：先核官方频道、
+候选外发行身份和当前维护，再判断精确制品/隔离前置；未知保持
+获取后继及安装执行关闭、五false，不从新Suite标签推断旧组件受维护。
+九文档/五原件定向检查通过；访问偏差已记录纠正，修正后双审均0/0/0。
+
+[CT251 成熟OpenPGP入口与独立供给](CT251_OPENPGP_ENTRY_SUPPLY.md)
+`accepted / openpgp-entry-supply-static-preflight`：核固定MacGPG2原
+路线与GnuPG公开验签/状态语义；发行/current与运行前置未闭时继续
+保持安装执行关闭、五false，不把源声明或签名数学当独立发行认证；
+九文档/26原件/七保护资产等定向核对通过，实质独立双审均0/0/0。
+
 [CT250 Go独立验签与模块声明图](CT250_GO_AUTH_MODULE_GRAPH_PREFLIGHT.md)
 `accepted / go-auth-module-graph-static-preflight`：核非Go成熟验签
 候选兼容/信任管理边界，补固定x/tools及七项直接模块声明；不称

@@ -1,5 +1,10 @@
 # Go旁签名的独立根声明与sqv静态前置
 
+[成熟GnuPG入口与MacGPG供给前置](OPENPGP_ENTRY_SUPPLY.md)进一步核
+显式detached输入、主钥状态和过期/撤销边界；固定包装源码不是已
+认证的实际发行物，原联网配置/签名输入及完整供给/current仍缺。
+没有解析公钥或验证Go .asc，安装执行继续关闭、五false。
+
 [当前非Go替代入口复核](GO_AUTH_MODULE_GRAPH_PREFLIGHT.md)确认
 PGPy0.6.0有现有Python兼容及自签/撤销管理缺口，未选择或运行它。
 原sqv路线继续保留，实际公钥/子钥/current与精确.asc验证仍未证；

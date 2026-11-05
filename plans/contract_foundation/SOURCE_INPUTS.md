@@ -1,5 +1,13 @@
 # C3 来源接口与未证义务
 
+## 固定registry Adapter的时间与执行边界
+
+[当前核定](../../tools/sigstore_probe/NPM_REGISTRY_ADAPTER.md)只用历史固定
+输入和参考时点，区分准备、数学真假、签署时间与current；38策略测试
+及实际准备不等验签。OS前置未闭，SDK/真实执行关闭，五false保持；
+不补Veronica来源/current/授权、原builder或C1/机器。双审各0/0/0，
+必要finding已闭；只有限接受代码/策略测试/准确受阻记录。
+
 ## registry成熟验签入口的独立角色
 
 [当前核定](../../tools/sigstore_probe/NPM_REGISTRY_VERIFIER_PREFLIGHT.md)

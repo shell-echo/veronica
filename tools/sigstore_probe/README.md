@@ -1,5 +1,9 @@
 # 单一 Sigstore 候选的静态采集表
 
+[固定registry Adapter与OS前置](NPM_REGISTRY_ADAPTER.md)补库/输入锁及
+38项策略测试，实际旧输入准备成功；OS启动受阻，5密码测试/SDK新用途/
+真实执行未准入，安装执行关闭、五false，不把spy当真实验签。
+
 [成熟registry验签入口](NPM_REGISTRY_VERIFIER_PREFLIGHT.md)选已锁
 SSlibKey公开API，补精确供给和同包初始化/失败边界；四项crypto仍在原
 六包环境，新用途未准入，安装执行关闭、五false，没有registry验签运行入口。

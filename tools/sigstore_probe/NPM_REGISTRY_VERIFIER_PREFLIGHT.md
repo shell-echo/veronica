@@ -1,5 +1,8 @@
 # npm registry 签名验证：成熟公开入口与运行前置
 
+[固定输入Adapter后继](NPM_REGISTRY_ADAPTER.md)已实现库与策略测试，
+OS启动受阻，SDK密码测试和真实执行仍关闭；原静态核定不替新用途准入。
+
 选择已锁定 **securesystemslib1.6.0 的 SSlibKey.verify_signature**，作为
 单一静态后继。它是成熟数字签名库的公开接口，不是现成npm包管理器；
 未来仍需很窄的npm输入/身份/时间Adapter。本片只完成路线比较、公开

@@ -1,5 +1,13 @@
 # Veronica 项目状态
 
+[CT259 固定输入registry薄Adapter](plans/CT259_NPM_REGISTRY_ADAPTER.md)
+accepted / fixed-registry-adapter：库与历史输入锁、38标准库策略测试及
+真实旧字节准备通过。OS启动三次SIGABRT，SDK阶段blocked；5项密码测试/
+完整新用途初始化未执行，真实registry/候选安装执行及五false关闭。
+独立双审必要finding已关闭，各P1/P2/P3=0/0/0；38策略测试与实际准备通过，
+5密码测试未执行、OS/完整初始化仍blocked。有限accepted只指本片代码/
+已测策略/准确受阻记录，不准入SDK、真实registry、安装执行或五false。
+
 [CT258 成熟registry验签入口与复用供给](plans/CT258_NPM_REGISTRY_VERIFIER_PREFLIGHT.md)
 accepted / npm-registry-verifier-static-preflight：选已锁SSlibKey公开P256
 入口，33同包源对原wheel/安装内容；四项crypto依赖仍在完整六包环境中。

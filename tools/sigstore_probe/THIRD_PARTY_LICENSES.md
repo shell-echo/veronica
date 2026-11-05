@@ -19,8 +19,8 @@
 | mdurl@0.1.2 | `mdurl-0.1.2.dist-info/LICENSE` [7c605df6e286](#s011) |
 | platformdirs@4.11.12 | `platformdirs-4.11.12.dist-info/licenses/LICENSE` [29e0fd62e929](#s012) |
 | pycparser@3.0 | `pycparser-3.0.dist-info/licenses/LICENSE` [0c846399369e](#s013) |
-| pydantic-core@2.46.5 | `pydantic_core-2.46.5.dist-info/licenses/LICENSE` [2afdd30d54b4](#s014) |
-| pydantic@2.13.5 | `pydantic-2.13.5.dist-info/licenses/LICENSE` [a9e186f3ca16](#s015) |
+| pydantic-core@2.50.2 | `pydantic_core-2.50.2.dist-info/licenses/LICENSE` [2afdd30d54b4](#s014) |
+| pydantic@2.14.2 | `pydantic-2.14.2.dist-info/licenses/LICENSE` [a9e186f3ca16](#s015) |
 | pygments@2.20.0 | `pygments-2.20.0.dist-info/licenses/AUTHORS` [0db603a5f449](#s016)<br>`pygments-2.20.0.dist-info/licenses/LICENSE` [a9d66f1d526d](#s017) |
 | pyjwt@2.15.0 | `pyjwt-2.15.0.dist-info/licenses/AUTHORS.rst` [925ce4346102](#s018)<br>`pyjwt-2.15.0.dist-info/licenses/LICENSE` [797a7a20231d](#s019) |
 | requests@2.34.2 | `requests-2.34.2.dist-info/licenses/LICENSE` [09e8a9bcec80](#s020)<br>`requests-2.34.2.dist-info/licenses/NOTICE` [f5110972deda](#s021) |
@@ -32,8 +32,8 @@
 | sigstore-rekor-types@0.0.18 | `sigstore_rekor_types-0.0.18.dist-info/LICENSE` [0d542e0c8804](../tuf_probe/THIRD_PARTY_LICENSES.md#l025) |
 | sigstore@4.5.1 | `sigstore-4.5.1.dist-info/licenses/LICENSE` [cfc7749b96f6](#s007) |
 | tuf@7.0.1 | `tuf-7.0.1.dist-info/licenses/LICENSE` [d3174ad63e72](../tuf_probe/THIRD_PARTY_LICENSES.md#l001)<br>`tuf-7.0.1.dist-info/licenses/LICENSE-MIT` [ad52fe92b0d2](../tuf_probe/THIRD_PARTY_LICENSES.md#l002) |
-| typing-extensions@4.15.0 | `typing_extensions-4.15.0.dist-info/licenses/LICENSE` [3b2f81fe21d1](#s024) |
-| typing-inspection@0.4.2 | `typing_inspection-0.4.2.dist-info/licenses/LICENSE` [804b59b25f2c](#s025) |
+| typing-extensions@4.16.0 | `typing_extensions-4.16.0.dist-info/licenses/LICENSE` [3b2f81fe21d1](#s024) |
+| typing-inspection@0.4.4 | `typing_inspection-0.4.4.dist-info/licenses/LICENSE` [804b59b25f2c](#s025) |
 | urllib3@2.8.0 | `urllib3-2.8.0.dist-info/licenses/LICENSE.txt` [130e3a64d5fd](../tuf_probe/THIRD_PARTY_LICENSES.md#l005) |
 
 原字节摘要/长度以采集表逐成员记录为准；下面展示时规范换行为LF、去除行末空白并缩进原文，避免许可证标尺被Git误判；末尾空行以Markdown围栏分隔。

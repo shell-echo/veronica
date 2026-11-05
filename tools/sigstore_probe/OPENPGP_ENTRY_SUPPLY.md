@@ -1,5 +1,9 @@
 # Go发行验签的成熟OpenPGP入口与独立供给边界
 
+[当前后继路线复选](OPENPGP_ROUTE_RESELECTION.md)已将OpenPGP.js6.3.2
+Node ESM列为单一后继候选；本页GnuPG接口和MacGPG供给证据仅保原范围，
+原本版producer缺口仍受阻。复选不等新候选供给/独立认证/运行准入。
+
 [后继官方发行/维护核定](MACGPG_DISTRIBUTION_PREFLIGHT.md)补版本化
 Suite频道和候选外身份线索，并明确本页固定GnuPG2.2/libgcrypt1.8
 常规维护已结束、适用厂商延长覆盖未证。本页接口/固定源证据仍按

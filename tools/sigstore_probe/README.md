@@ -1,5 +1,9 @@
 # 单一 Sigstore 候选的静态采集表
 
+[成熟OpenPGP路线复选](OPENPGP_ROUTE_RESELECTION.md)固定比较OpenPGP.js／
+PGPainless，选择前者6.3.2 Node ESM作单一后继。registry签名声明不等
+源码/维护者/Node/Google认证，完整包与运行前置未闭，安装执行关闭、五false。
+
 [Suite3633n manifest／producer核定](GPGSUITE_PRODUCER_BINDING.md)当前
 目标受阻：旧更新/诊断入口不能提供本版绑定。仅受阻记录可验证
 发布，需本版原输入恢复，不自动同义调查；安装执行与五false关闭。

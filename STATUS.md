@@ -1,5 +1,14 @@
 # Veronica 项目状态
 
+[CT255 成熟OpenPGP路线复选](plans/CT255_OPENPGP_ROUTE_RESELECTION.md)
+`accepted / openpgp-route-reselection`：固定OpenPGP.js6.3.2／PGPainless2.0.4
+比较后，选择Node ESM发行包作单一后继；供给/维护/独立认证/运行仍须
+分别闭合，安装执行与五false保持关闭。
+九文档/15新增本地链接及41原件/新源关系定向核对通过，独立实质
+双审均P1/P2/P3=0/0/0；旧证据按未受影响范围复用，无候选或密码
+执行。有限accepted仅指路线比较/静态核定，供给、认证、维护适用及
+运行未闭，安装执行/五false保持关闭。
+
 [CT254 Suite3633n manifest／producer绑定](plans/CT254_GPGSUITE_PRODUCER_BINDING.md)
 `blocked / original-producer-evidence-required`：有界原更新/诊断入口
 仍未提供本版输入，不能绑定实际MacGPG/native/对应源和维护。

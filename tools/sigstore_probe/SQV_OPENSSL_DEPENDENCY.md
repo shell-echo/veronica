@@ -3,7 +3,9 @@
 固定sqv1.5.0 arm64_golden_gate/rebuild1的原registry声明现明确指向
 **openssl@4 4.0.2、revision0、bottle rebuild0**，并取得其唯一对应
 bottle作0400隔离数据。闭合的是精确声明与字节供给关系；原writer/
-构建来源独立认证、当前性、完整许可安全与运行前置仍未证，全部目标
+构建来源独立认证、当前性、完整许可安全与运行前置仍未证；
+[原run与发布机制核定](OPENSSL_BOTTLE_PROVENANCE.md)另核内容对应和差异
+解释范围，全部目标
 安装/执行关闭，原采集表五false保持。
 
 ## 原输入与有限读取方式
@@ -103,7 +105,10 @@ OpenSSL child所报[原source配方](https://github.com/Homebrew/homebrew-core/b
 仍为4.0.2，但其bottle block是rebuild2且没有golden_gate；其余文本与
 包内配方还差make test是否加`if build.bottle?`。没有用该source链接
 替换已选bottle或将其宣称为精确构建证明。原writer/构建链与这处声明
-差异的认证解释仍开放；可保留精确元数据关联，不能升级为认证通过。
+差异的完整认证解释仍开放。
+[原run核定](OPENSSL_BOTTLE_PROVENANCE.md)已确认run head的非bottle配方
+与包内原文同字节，并核keep-old继承旧index source的机制；本次实际
+上传工具/入参JSON仍缺，不把机制推断或文本相同升级为来源认证。
 
 LICENSE.txt实际10,175 bytes，SHA256
 `7d5450cb2d142651b8afa315b5f238efc805dad827d91ba367d8516bc9d49e7a`，
@@ -130,9 +135,10 @@ JSON：唯一subject声明精确目标名称/上述SHA，workflow声明为原rep
 不一致、用当前4.1.0替换原版本、错rebuild、supplement错依赖SHA和
 OpenSSL层错摘要。它们不是候选执行、密码验证、重定位或ABI功能测试。
 
-后继优先单一**原writer/构建来源认证与配方差异解释**，选成熟已准入
-验证入口并独立锁预期repo/身份/根/时点，处理原source/bottle声明差异；
-未知继续关闭。再核minos27及系统实际供给、完整许可安全、provider/配置/
+[原构建／发布核定](OPENSSL_BOTTLE_PROVENANCE.md)已补单次run/声明关联、
+非bottle配方同字节和旧source继承机制。后继优先单一成熟attestation
+验证入口的供给与独立信任前置，同时保留实际工具/JSON/artifact的
+来源证据缺口；未知继续关闭。再核minos27及系统实际供给、完整许可安全、provider/配置/
 策略初始化、重定位/重签与最小离线调用。Go根/子钥/current/.asc密码验证
 仍未证。本片不反向定义C1或Contract，不产生Veronica source/current/
 授权，不提高Application/平台成熟度。

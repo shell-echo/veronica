@@ -1,5 +1,9 @@
 # OpenPGP.js 6.3.2：实际隔离供给与成熟 registry 入口
 
+[单目标TUF后继](NPM_TUF_KEYS.md)已固定候选外keys实际源/独立预期与委派，
+受控成熟客户端执行前双审后已实际读取，执行后双审各0/0/0；完整
+独立认证/current与候选运行仍分别验收。
+
 已取得唯一固定 npm 包，实际 SRI、43 个成员和选定 Node ESM 字节已核。
 成熟入口选择继续研究 **pacote 22.0.1 的公开 manifest API**，以 npm CLI
 12.2.2 的实际调用为依据；不是调用、安装或执行批准。完整许可、安全、
@@ -210,8 +214,8 @@ refresh、target不存在、下载、本地读失败有不同错误分类，不�
 所取固定 seeds 仅作数据观察：其中该mirror的root version15、
 expires=2026-11-20T13:58:18Z、解码字节SHA256
 73747011d0857ada15479a16c4cae0f3ed03aac698b523b97e1de314ac9d9ca8。
-未采用其为信任根、未refresh/getTarget、未取得实际keys target或验证
-新鲜度/轮换/撤销。包内seed或尚未到期日期不能自行建立候选外独立根。
+该供给核定未采用其为信任根、未refresh/getTarget；新目标见上述后继；其时点TUF分发核验不代完整
+新鲜度/轮换/撤销知识。包内seed或尚未到期日期不能自行建立候选外独立根。
 旧keys响应及原keyid/公钥字节摘要按[原边界](OPENPGP_ROUTE_RESELECTION.md)
 复用，不重复读取；keyid与DER摘要不同的既有事实仍不推导编码或认证。
 

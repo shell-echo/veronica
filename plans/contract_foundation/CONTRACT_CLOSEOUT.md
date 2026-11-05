@@ -1,5 +1,17 @@
 # Contract 当前收口板与首个 Application 闭环
 
+## 成熟OpenPGP路线复选停点
+
+[CT255](../CT255_OPENPGP_ROUTE_RESELECTION.md)比较两条新成熟路线，选
+OpenPGP.js6.3.2 Node ESM候选。实际包/嵌入许可安全、registry与维护者
+独立认证、Node确切供给/维护/隔离和Go证书current仍未闭；安装执行与
+五false保持，不恢复MacGPG同义调查，不提高Contract/Gate成熟度。
+
+九文档/15新增本地链接及41原件/新源关系定向核对通过，独立实质
+双审均P1/P2/P3=0/0/0；旧证据按未受影响范围复用，无候选或密码
+执行。有限accepted仅指路线比较/静态核定，供给、认证、维护适用及
+运行未闭，安装执行/五false保持关闭。
+
 ## Suite3633n本版manifest／producer目标受阻
 
 [CT254](../CT254_GPGSUITE_PRODUCER_BINDING.md)标记blocked，旧更新/

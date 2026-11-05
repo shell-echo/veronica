@@ -1,5 +1,17 @@
 # C3 来源接口与未证义务
 
+## 成熟OpenPGP路线复选的独立角色
+
+[当前比较](../../tools/sigstore_probe/OPENPGP_ROUTE_RESELECTION.md)选固定
+OpenPGP.js6.3.2作单一后继；registry根/签名声明、维护者/构建来源、
+Node发行与Google根分别治理。有限静态关系不补原builder/Veronica
+来源或授权，C1/机器与五false保持，安装执行关闭。
+
+九文档/15新增本地链接及41原件/新源关系定向核对通过，独立实质
+双审均P1/P2/P3=0/0/0；旧证据按未受影响范围复用，无候选或密码
+执行。有限accepted仅指路线比较/静态核定，供给、认证、维护适用及
+运行未闭，安装执行/五false保持关闭。
+
 ## Suite3633n原manifest／producer输入受阻
 
 [当前核定](../../tools/sigstore_probe/GPGSUITE_PRODUCER_BINDING.md)

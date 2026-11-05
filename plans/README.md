@@ -1,5 +1,14 @@
 # 实施切片计划索引
 
+[CT255 成熟OpenPGP路线复选](CT255_OPENPGP_ROUTE_RESELECTION.md)
+`accepted / openpgp-route-reselection`：比较固定 OpenPGP.js／PGPainless
+供给、维护与独立信任前置；MacGPG/PGPy/sqv停点复用，安装执行关闭、五false。
+
+九文档/15新增本地链接及41原件/新源关系定向核对通过，独立实质
+双审均P1/P2/P3=0/0/0；旧证据按未受影响范围复用，无候选或密码
+执行。有限accepted仅指路线比较/静态核定，供给、认证、维护适用及
+运行未闭，安装执行/五false保持关闭。
+
 [CT254 Suite3633n manifest与producer绑定](CT254_GPGSUITE_PRODUCER_BINDING.md)
 `blocked / original-producer-evidence-required`：原更新/诊断入口
 不能补本版manifest/producer，目标受阻；记录发布不等绑定通过。

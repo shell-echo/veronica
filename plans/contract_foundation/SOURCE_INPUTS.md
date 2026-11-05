@@ -1,5 +1,187 @@
 # C3 来源接口与未证义务
 
+## Suite3633n原manifest／producer输入受阻
+
+[当前核定](../../tools/sigstore_probe/GPGSUITE_PRODUCER_BINDING.md)
+确认旧更新/诊断入口不能补本版绑定，目标blocked；仅记录可验证/
+发布，需本版原manifest/producer/对应源与维护输入恢复，不自动
+同义调查。五false/安装执行与获取后继关闭，不补Veronica来源/
+授权或原builder，C1/机器不变，不提高平台成熟度。
+
+受阻记录九文档/14新增或变更链接、十一原件/新源关系等定向验证通过，
+独立实质双审均P1/P2/P3=0/0/0；旧检查按未受影响范围复用。
+目标仍blocked，不把记录验证/双审/发布记为绑定通过。
+
+## Suite3633n组件及对应源的有限核定
+
+[当前核定](../../tools/sigstore_probe/MACGPG_COMPONENT_SOURCE_PREFLIGHT.md)
+补新MacGPG2.5原分支/十三项声明及两核心上游源和补丁维护边界，
+不能替Suite实际成员/producer对应源或完整适用维护。获取后继/
+安装执行关闭、五false，不补Veronica来源/授权或原builder，C1/
+机器不变，不提高平台成熟度。
+九文档/40原件等定向静态核对通过，实质独立双审均0/0/0；旧检查
+按未影响范围复用，没有新制品链接读取或候选/密码运行。
+
+## MacGPG官方发行与维护前置
+
+[当前核定](../../tools/sigstore_probe/MACGPG_DISTRIBUTION_PREFLIGHT.md)
+补原渠道/候选外身份、旧源常规维护EOL与本版覆盖缺口；不把Suite
+新发行号、团队线索或网页摘要当精确发行/current/安全认证。制品
+后继与安装执行关闭、五false，不补Veronica来源/授权或原builder，
+C1/机器不变，不提高平台成熟度。
+九文档/五原件等定向核对通过；访问偏差已记录纠正，修正后独立
+双审均P1/P2/P3=0/0/0，旧检查按未受影响范围复用，无新候选执行。
+
+## 成熟OpenPGP入口及独立供给边界
+
+[当前核定](../../tools/sigstore_probe/OPENPGP_ENTRY_SUPPLY.md)补完整
+GnuPG公开detached/机器状态与固定MacGPG包装/供给声明；不把源码、
+数学签名或无撤销观察当独立发行/current。实际制品/身份/完整许可
+安全与隔离未闭，五false和安装执行关闭；不提供Veronica来源/授权，
+原builder与C1/机器不变，不提高平台成熟度。
+九文档/26原件等定向静态检查通过，实质独立双审均P1/P2/P3=0/0/0。
+
+## Go独立验签与模块声明库存
+
+[当前核定](../../tools/sigstore_probe/GO_AUTH_MODULE_GRAPH_PREFLIGHT.md)
+闭合替代验签候选不满足现有前置的具体原因及固定tools声明输入；
+未验.asc/当前证书/运行或图解析，五false/安装执行关闭，C1/机器、
+原builder及Veronica来源/授权缺口保持；实质独立双审均P1/P2/P3=0/0/0。
+
+## 成熟sumdb完整客户端的前置
+
+[当前核定](../../tools/sigstore_probe/SUMDB_CLIENT_PREFLIGHT.md)固定
+x/mod单候选、完整module原源关系及ClientOps/timeline入口；两精确
+checkpoint的拟议seed映射仅静态，不认证record、publisher或current。
+模块图/Go执行前置仍缺，五false及安装执行关闭，C1/机器与原builder
+缺口保持，不提高平台成熟度；实质独立双审均P1/P2/P3=0/0/0。
+
+## 固定h1与checkpoint边界
+
+[当前核定](../../tools/sigstore_probe/SNAPPY_H1_CHECKPOINT.md)限定固定
+ZIP/mod转录和两树签名；执行前双审通过、24测试与两h1/两签名通过，
+执行后实质独立双审均0/0/0。
+记录包含/一致性、独立发行授权/current仍未闭，五false/安装执行关闭；
+不提供Veronica来源/授权，不补原builder，C1/机器不变。
+
+## 完整module供给与Go构建前置
+
+[完整ZIP供给](../../tools/sigstore_probe/SNAPPY_MODULE_SUPPLY.md)的23成员
+与固定原源一致；[Go执行前置](../../tools/sigstore_probe/GO_BUILD_EXECUTION_PREFLIGHT.md)
+补原archive三工具静态关系/反例与构建边界。h1/日志、独立发行/
+current、完整许可安全和隔离仍未闭，五false/安装执行关闭；不提供
+Veronica source/current/授权，C1/机器及原builder缺口保持。
+十页1187链接/十七原对象/十ZIP守卫/三工具静态正反例/五保护资产/
+两锁/五false核对通过；旧33+33未变，50+50/四拒绝/九守卫仅复用。
+实质独立双审均0/0/0，有限accepted不因完整供给提高来源认证或平台成熟度。
+
+## 成熟Snappy块解码器前置
+
+[静态核定](../../tools/sigstore_probe/SNAPPY_DECODER_PREFLIGHT.md)选择
+golang/snappy1.0.0/noasm单候选，核固定源/同包初始化/许可与分配边界。
+完整供给/发行认证/current、安全及Go执行未闭；未解码或解析bundle，
+五false/安装执行关闭。不产生Veronica source/current或授权，不补原
+builder缺口，C1/机器不变。九页1170本地链接/二十原对象/五保护资产/
+两锁/五false定向核对通过，三十原预期未执行；旧33+33未变，50+50/
+四拒绝与九项守卫证据仅复用，实质独立双审均0/0/0，有限accepted只
+覆盖静态前置记录，不提高任何来源认证或执行准入。
+
+## 单一gh user压缩原件
+
+[供给核定](../../tools/sigstore_probe/GH_BUNDLE_SUPPLY.md)按既定repo/
+user/host/path和新鲜定位取得单原件，限制文件/时限并只读声明长度。
+实际bundle语法/subject/密码认证/current仍未证，五false/安装执行
+关闭，不产生Veronica source/current或授权；原builder缺口保持。
+九项守卫测试、九页1165链接/八原对象/五保护资产及两额外锁检查
+通过，实质独立双审均0/0/0；旧33+33未变，50+50/四拒绝回执仅复用，
+无产品/候选、codec或TUF运行。C1/机器不变，有限accepted不提高来源认证。
+
+## gh发行声明与单根输入
+
+[CT244核定](../../tools/sigstore_probe/GH_PUBLISHER_ROOT.md)固定候选外
+官方PGI/身份声明和单根来源/格式，实际API只返回两个bundle定位，
+未跟随跨域地址。真实bundle/密码认证/current/根语义未证，五false/
+安装执行关闭；不提供Veronica source/current/授权，原builder缺口
+保持。九页1160链接/五保护资产/两额外锁/五false及定向验证通过，
+实质独立双审均0/0/0；旧33+33未变，50+50/
+四拒绝回执仅复用，无新产品/候选/TUF运行。C1/机器不变，有限accepted
+不提升来源认证或执行准入。
+
+## 单一GitHub CLI attestation前置
+
+[CT243核定](../../tools/sigstore_probe/GH_ATTESTATION_PREFLIGHT.md)固定成熟
+入口及其实际ZIP、静态初始化/根格式和独立身份策略前置；本地bundle
+不代全进程离线，API/checksum/候选团队显示不代独立认证。根与current/
+完整许可安全/运行未闭，五false/安装执行关闭；原producer缺口保持，
+不供Veronica来源/current或授权。九页1153本地链接/五保护资产/五false
+及供给/源码定向验证通过，实质独立双审均0/0/0，无必要finding或
+集中返修；旧33+33未变，50+50/四拒绝回执仅复用，无新产品/候选运行。
+C1/机器不变，有限accepted不提高来源认证或执行准入。
+
+## 单一OpenSSL原构建／发布来源
+
+[CT242核定](../../tools/sigstore_probe/OPENSSL_BOTTLE_PROVENANCE.md)补原
+run/head/声明关联、非bottle配方同字节及旧source继承机制；原工具/
+入参JSON/artifact内容与制品的认证连接、独立签名/current仍缺。未知
+不供Veronica来源/current或授权，五false/安装执行关闭；九页1151本地
+链接/五保护资产/五false及16原对象核验通过，实质独立双审均0/0/0，
+无集中返修。旧33+33未变，50+50/4仅复用，C1/机器保持，有限accepted
+不提高来源认证。重复中转已清，原材料/必要证据保留。
+
+## sqv原OpenSSL声明与隔离供给
+
+[CT241核定](../../tools/sigstore_probe/SQV_OPENSSL_DEPENDENCY.md)按原OCI
+请求核固定sqv到OpenSSL4.0.2/revision0/rebuild0及b5aec…摘要，取得
+单bottle/三native/13原文本；原source配方差异、独立publisher/current、
+许可安全/系统与配置初始化仍未证。不供Veronica来源/current或授权，
+五false、安装执行关闭；九页1146本地链接/五保护资产及九关联反例
+验证通过，实质独立双审均0/0/0，无集中返修。旧33+33未变，50+50/4
+仅复用，机器/C1保持；有限accepted不提高来源认证。
+
+## sqv实际bottle与必要native停点
+
+[CT240核定](../../tools/sigstore_probe/SQV_BOTTLE_SUPPLY.md)固定sqv1.5.0
+实际压缩对象与24成员/1native，严格静态签名正反例区分ad hoc完整性与
+独立发行认证。原receipt缺失/manifest不可得，openssl@4两链接不能确定
+精确包版本；不取得未绑定的4.1.0替代。公开bundle仅声明，未密码验证，
+未知不供Veronica来源/current或授权。五false、安装执行0；九页定向验证
+1141本地链接/五保护资产/五false通过，一轮验证时态P3已关闭，修订后
+实质独立双审均0/0/0。旧33+33输入未变，原50+50/四拒绝回执仅复用，
+机器/C1不变，有限accepted不提高来源认证。
+
+## Go旁签名的声明与成熟verifier前置
+
+[CT239核定](../../tools/sigstore_probe/GO_ASC_TRUST.md)对回候选外主指纹/
+原Go tar.gz渠道及sqv1.5.0原源/配方。实际公钥身份/子钥/current/.asc
+验证和native供给/运行边界仍缺，未知不供Veronica来源/current或授权。
+五false、目标安装执行0；九页定向验证通过，实质双审均0/0/0；旧50+50/4
+按33+33未变输入复用，机器/C1不变，有限accepted不提高来源认证。
+
+## Go团队身份与调用范围
+
+[CT238核定](../../tools/sigstore_probe/GO_PUBLISHER_COVERAGE.md)新增单driver
+候选外Google团队约束及错身份/篡改拒绝；不等Go本版发行授权/current。
+原.asc可达但独立根/验证未证，初始化/workspace Stat/系统依赖范围仍待
+首运行隔离。五false保持，不供Veronica来源/current；九页定向验证通过，
+一轮修复后独立双审均0/0/0；旧50+50/4按33+33未变输入复用，机器/C1不变。
+
+## 单一Go工具链的隔离供给
+
+[CT237核定](../../tools/sigstore_probe/GO_TOOLCHAIN_INTAKE.md)对回1.27.3原
+发行表/实际archive、有限原源默认值与单driver静态签名正反例；完整认证/
+许可/安全/首运行隔离仍缺，未知不供Veronica原source/current或授权。
+Go/SDK安装执行0，五false保持；十页定向检查通过，实质独立双审均
+P1/P2/P3=0/0/0，旧50+50/4仅按33+33未变输入复用，机器/C1不变。
+
+## 时间戳剩余权利与后续候选
+
+[CT236路线核定](../../tools/sigstore_probe/TSP_ASN1_ALTERNATIVES.md)对回四
+本地类型/修改，原适用条款仍未证；比较原Python、rfc3161ng和完整SDK，
+选sigstore-go1.4.0显式根/证书bundle库API。该选择不供Veronica领域source/
+current，不关闭任何准入；原Python表保留，新工具/依赖/合法供给另核。
+定向验证通过，精确实质双审各0/0/0，有限交付已提交；一轮关闭来源/证书/
+边界/分类finding，原机器/C1/32CSV保持。实质保持，新组合/实际同步另核。
+
 ## tsp-asn1 单文件来源核定
 
 [CT235原材料关系](../../tools/sigstore_probe/TSP_ASN1_PROVENANCE.md)对回原创建/

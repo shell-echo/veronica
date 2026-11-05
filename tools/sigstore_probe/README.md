@@ -1,5 +1,9 @@
 # 单一 Sigstore 候选的静态采集表
 
+[成熟registry验签入口](NPM_REGISTRY_VERIFIER_PREFLIGHT.md)选已锁
+SSlibKey公开API，补精确供给和同包初始化/失败边界；四项crypto仍在原
+六包环境，新用途未准入，安装执行关闭、五false，没有registry验签运行入口。
+
 [npm keys单目标TUF前置](NPM_TUF_KEYS.md)核独立root10选择/实际2121-byte
 目标、委派与用途边界；执行前双审后复用成熟Python TUF实际读取成功，
 执行后双审各0/0/0。

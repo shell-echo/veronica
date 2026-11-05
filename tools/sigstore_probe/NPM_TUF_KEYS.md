@@ -1,5 +1,8 @@
 # npm keys 的独立 TUF 根、目标与客户端前置
 
+[registry后继核定](NPM_REGISTRY_VERIFIER_PREFLIGHT.md)选择复用已锁SSlibKey
+公开入口并补同包源/供给关联；新用途输入/时间/隔离仍未准入。
+
 固定候选包之外的2121-byte keys、委派与独立size/SHA，选择复用已准入
 Python TUF7.0.1公开Updater。新增精确第三目标/本任务缓存边界，29项
 合成测试通过；精确执行前双审后实际TUF单目标读取成功，执行后双审各0/0/0。见[独立计划](../../plans/CT257_NPM_TUF_KEYS.md)、
@@ -129,5 +132,6 @@ root10→11→12→13→14→15→16共七份根缓存，最终root阈值3。
 执行前和执行后精确独立双审各P1/P2/P3=0/0/0，无未关闭必要finding。
 有限accepted仅指所选bootstrap下单目标时点分发/客户端扩展，首仪式、
 完整current/发行认证及候选运行未闭，安装执行与五false保持关闭。
-后继仍缺成熟ECDSA入口完整SDK/Node供给与维护/隔离、嵌入实际版本/
-完整许可安全、维护者/构建绑定和Google证书/current，不提高Contract/Gate。
+registry后继的新用途准入仍未闭；OpenPGP.js本身仍缺Node供给/维护/隔离、
+嵌入实际版本/完整许可安全、维护者/构建绑定及Google证书/current，
+不把复用Python入口混成OpenPGP运行许可，不提高Contract/Gate。

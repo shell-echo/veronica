@@ -1,5 +1,17 @@
 # Contract 当前收口板与首个 Application 闭环
 
+## registry公开验签与复用供给停点
+
+[CT258](../CT258_NPM_REGISTRY_VERIFIER_PREFLIGHT.md)静态比较后选
+securesystemslib1.6.0公开API，核33同包源/原供给及初始化。
+registry新用途的输入/时间/隔离须独立验收，没有候选执行/新程序或
+密码测试，安装执行/五false关闭，不提高Contract/Gate。
+九文档/18新增本地链接、42源/metadata及25tree/38blob/33模块新关联
+定向核对通过；实质独立双审各P1/P2/P3=0/0/0，无未关闭必要finding。
+旧测试/完整性/许可按未影响范围复用；本次未导入候选/SDK或执行密码。
+有限accepted仅静态入口/供给关联/前置清单，registry新用途、完整current
+及候选安装执行未准入，五false保持，不提高Contract/Gate成熟度。
+
 ## npm keys单目标前置停点
 
 [CT257](../CT257_NPM_TUF_KEYS.md)固定实际源/委派和独立预期，扩原成熟

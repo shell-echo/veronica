@@ -1,5 +1,14 @@
 # 实施切片计划索引
 
+[CT258 成熟registry验签入口与复用供给前置](CT258_NPM_REGISTRY_VERIFIER_PREFLIGHT.md)
+accepted / npm-registry-verifier-static-preflight：选既有SSlibKey公开入口，
+核精确供给/初始化与新用途前置；候选安装执行及五false保持关闭。
+九文档/18新增本地链接、42源/metadata及25tree/38blob/33模块新关联
+定向核对通过；实质独立双审各P1/P2/P3=0/0/0，无未关闭必要finding。
+旧测试/完整性/许可按未影响范围复用；本次未导入候选/SDK或执行密码。
+有限accepted仅静态入口/供给关联/前置清单，registry新用途、完整current
+及候选安装执行未准入，五false保持，不提高Contract/Gate成熟度。
+
 [CT257 npm registry TUF keys单目标前置](CT257_NPM_TUF_KEYS.md)
 accepted / npm-tuf-keys-preflight：核独立根/实际target/current与成熟客户端，
 执行前精确独立双审各P1/P2/P3=0/0/0后，一次实际单目标读取exit0；

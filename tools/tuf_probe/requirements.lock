@@ -255,6 +255,11 @@
       "size": 6787,
       "sha256": "6494e21ea73fa7ee769f85f57d5a3e6a08725eae1e38c755fc3517c9e6bc0b66",
       "source": "https://raw.githubusercontent.com/sigstore/root-signing/2a6060ba53ac854c8ef4062486a1c1d3ff9e3718/targets/trusted_root.json"
+    },
+    "registry.npmjs.org/keys.json": {
+      "size": 2121,
+      "sha256": "160677eb6e1c7083c89b166b20f8fe4e837fb71181506aff1991b80b89184f7d",
+      "source": "https://raw.githubusercontent.com/sigstore/root-signing/27393dedcebbc1ca793e62df49343f5a913a3e5e/targets/registry.npmjs.org/keys.json"
     }
   }
 }

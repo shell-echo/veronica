@@ -1,5 +1,10 @@
 # 单一 Sigstore 候选的静态采集表
 
+[npm keys单目标TUF前置](NPM_TUF_KEYS.md)核独立root10选择/实际2121-byte
+目标、委派与用途边界；执行前双审后复用成熟Python TUF实际读取成功，
+执行后双审各0/0/0。
+目标安装执行与五false关闭，不把metadata或无end标签当永久current。
+
 [固定OpenPGP npm实际供给](OPENPGP_NPM_SUPPLY.md)核6.3.2单包43成员、
 SRI/Node ESM及嵌入声明；定位pacote22.0.1公开manifest和TUF keys。
 完整许可、安全、构建/独立认证/current与Node运行仍未闭，安装执行关闭、五false。

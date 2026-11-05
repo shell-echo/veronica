@@ -1,5 +1,20 @@
 # Contract 当前收口板与首个 Application 闭环
 
+## npm keys单目标前置停点
+
+[CT257](../CT257_NPM_TUF_KEYS.md)固定实际源/委派和独立预期，扩原成熟
+TUF客户端精确目标/隔离边界，29本地测试通过；执行前双审后真实读取成功。
+执行前精确独立双审各P1/P2/P3=0/0/0后，一次实际单目标读取exit0；
+root10→16、timestamp826/snapshot166/targets14/npm委派9通过，2121-byte
+目标与独立原件逐字节相同。执行后双审均0/0/0；有限结果不等完整当前
+授权或候选准入，安装执行/五false继续关闭。
+十三路径/17新增本地链接、固定原源关系及29项本地测试通过；
+执行前和执行后精确独立双审各P1/P2/P3=0/0/0，无未关闭必要finding。
+有限accepted仅指所选bootstrap下单目标时点分发/客户端扩展，首仪式、
+完整current/发行认证及候选运行未闭，安装执行与五false保持关闭。
+有限目标不等当前全授权、包构建/维护者、Node或Google认证，安装执行/
+五false关闭，不提高Contract/Gate。
+
 ## 实际OpenPGP npm供给与成熟registry停点
 
 [CT256](../CT256_OPENPGP_NPM_SUPPLY.md)核单一tgz的实际SRI/完整成员及

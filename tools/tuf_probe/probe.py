@@ -12,8 +12,8 @@ import signal
 import sys
 
 ROOT = Path(__file__).resolve().parent
-CHECKS = ROOT.parents[1] / 'plans/contract_foundation/.checks/ct227-20261103'
-TARGET_NAMES = ('artifact.pub', 'trusted_root.json')
+CHECKS = ROOT.parents[1] / 'plans/contract_foundation/.checks/ct257-20261105'
+TARGET_NAMES = ('artifact.pub', 'trusted_root.json', 'registry.npmjs.org/keys.json')
 
 
 def require(value, message):
@@ -74,6 +74,7 @@ def verify_repository(seed, expected_seed_sha256, metadata_url, targets_url,
     updater.refresh()
     info = updater.get_targetinfo(target_name)
     require(info is not None, 'requested target absent from verified metadata')
+    require(info.path == target_name, 'verified target name mismatch')
     require(info.length == expected_target_size, 'independent target length mismatch')
     require(info.hashes.get('sha256') == expected_target_sha256, 'independent target digest mismatch')
     target = Path(updater.download_target(info))
@@ -81,7 +82,10 @@ def verify_repository(seed, expected_seed_sha256, metadata_url, targets_url,
     raw = target.read_bytes()
     require(len(raw) == expected_target_size and hashlib.sha256(raw).hexdigest() == expected_target_sha256, 'downloaded target differs from independent expectation')
     observed = {}
-    for role in ['root', 'timestamp', 'snapshot', 'targets']:
+    roles = ['root', 'timestamp', 'snapshot', 'targets']
+    if target_name == 'registry.npmjs.org/keys.json':
+        roles.append('registry.npmjs.org')
+    for role in roles:
         path = metadata / (role + '.json')
         require(metadata.resolve() in path.resolve().parents, 'cached metadata escaped owned directory')
         signed = json.loads(path.read_bytes())['signed']
@@ -91,7 +95,7 @@ def verify_repository(seed, expected_seed_sha256, metadata_url, targets_url,
     return {'state': 'target-verified-under-selected-bootstrap', 'update_started_at': started,
             'observed_at': datetime.now(timezone.utc).isoformat(), 'metadata': observed,
             'bootstrap_sha256': expected_seed_sha256,
-            'target': {'name': target_name, 'size': len(raw), 'sha256': hashlib.sha256(raw).hexdigest()},
+            'target': {'name': info.path, 'size': len(raw), 'sha256': hashlib.sha256(raw).hexdigest()},
             'scope': 'One software target under the selected bootstrap, no ceremony-origin or full release/Veronica authorization claim'}
 
 

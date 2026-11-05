@@ -1,5 +1,20 @@
 # C3 来源接口与未证义务
 
+## npm TUF根、委派和用途边界
+
+[当前核定](../../tools/sigstore_probe/NPM_TUF_KEYS.md)将TUF root/委派钥与
+npm签名钥、attestation用途、维护者/Node/Google区分。只复用官方HTTPS
+root10选择，完整首仪式链未证；执行前双审后已实际读取，不补原builder或
+Veronica来源/current/授权、C1/机器，安装执行/五false保持关闭。
+执行前精确独立双审各P1/P2/P3=0/0/0后，一次实际单目标读取exit0；
+root10→16、timestamp826/snapshot166/targets14/npm委派9通过，2121-byte
+目标与独立原件逐字节相同。执行后双审均0/0/0；有限结果不等完整当前
+授权或候选准入，安装执行/五false继续关闭。
+十三路径/17新增本地链接、固定原源关系及29项本地测试通过；
+执行前和执行后精确独立双审各P1/P2/P3=0/0/0，无未关闭必要finding。
+有限accepted仅指所选bootstrap下单目标时点分发/客户端扩展，首仪式、
+完整current/发行认证及候选运行未闭，安装执行与五false保持关闭。
+
 ## 实际npm供给与registry独立角色
 
 [当前核定](../../tools/sigstore_probe/OPENPGP_NPM_SUPPLY.md)记录单一

@@ -1,5 +1,17 @@
 # Veronica 项目状态
 
+[CT257 npm registry TUF keys前置](plans/CT257_NPM_TUF_KEYS.md)
+accepted / npm-tuf-keys-preflight：固定候选外2121-byte keys/单独npm委派，
+扩既有Python TUF精确第三目标，29本地测试通过。
+执行前精确独立双审各P1/P2/P3=0/0/0后，一次实际单目标读取exit0；
+root10→16、timestamp826/snapshot166/targets14/npm委派9通过，2121-byte
+目标与独立原件逐字节相同。执行后双审均0/0/0；有限结果不等完整当前
+授权或候选准入，安装执行/五false继续关闭。
+十三路径/17新增本地链接、固定原源关系及29项本地测试通过；
+执行前和执行后精确独立双审各P1/P2/P3=0/0/0，无未关闭必要finding。
+有限accepted仅指所选bootstrap下单目标时点分发/客户端扩展，首仪式、
+完整current/发行认证及候选运行未闭，安装执行与五false保持关闭。
+
 [CT256 固定OpenPGP npm包供给与registry入口](plans/CT256_OPENPGP_NPM_SUPPLY.md)
 accepted / openpgp-npm-quarantined-supply：实际4500591-byte tgz、
 SRI/43成员/单Node ESM已核，定位npm12.2.2→pacote22.0.1成熟manifest

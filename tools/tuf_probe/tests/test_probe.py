@@ -13,13 +13,16 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 from probe import CHECKS, check_network_environment, verify_repository
 from securesystemslib.signer import CryptoSigner
 from tuf.api import exceptions
-from tuf.api.metadata import Metadata, MetaFile, Root, Snapshot, TargetFile, Targets, Timestamp
+from tuf.api.metadata import (DelegatedRole, Delegations, Metadata, MetaFile, Root,
+                              Snapshot, TargetFile, Targets, Timestamp)
 from tuf.ngclient.fetcher import FetcherInterface
 
 META = 'https://metadata.example/'
 TARGETS = 'https://targets.example/'
 PAYLOAD = b'synthetic fixture target\n'
 TRUSTED_ROOT_PAYLOAD = b'{"synthetic":true}\n'
+NPM_KEYS = 'registry.npmjs.org/keys.json'
+NPM_PAYLOAD = b'{"synthetic":"npm-keys"}\n'
 
 
 class MemoryFetcher(FetcherInterface):
@@ -37,7 +40,8 @@ class MemoryFetcher(FetcherInterface):
 def repository(*, expired_timestamp=False, expired_final_root=False,
                missing_old_signature=False, expired_bootstrap=False,
                partial_old_threshold=False, missing_new_signature=False,
-               target_name='artifact.pub', expired_targets=False):
+               target_name='artifact.pub', expired_targets=False, delegated=False,
+               expired_delegation=False, bad_delegate_signature=False, wrong_delegation_path=False):
     now = datetime.now(timezone.utc)
     old = CryptoSigner.generate_ed25519()
     new = CryptoSigner.generate_ed25519()
@@ -60,12 +64,30 @@ def repository(*, expired_timestamp=False, expired_final_root=False,
         second.sign(old)
     if not missing_new_signature:
         second.sign(new, append=True)
-    payload = TRUSTED_ROOT_PAYLOAD if target_name == 'trusted_root.json' else PAYLOAD
+    payload = {NPM_KEYS: NPM_PAYLOAD, 'trusted_root.json': TRUSTED_ROOT_PAYLOAD}.get(target_name, PAYLOAD)
     target = Metadata(Targets(expires=now + timedelta(days=-1 if expired_targets else 1),
-                              targets={target_name: TargetFile.from_data(target_name, payload)}))
+                              targets={} if delegated else {target_name: TargetFile.from_data(target_name, payload)}))
+    extra_files = {}
+    if delegated:
+        delegate = CryptoSigner.generate_ed25519()
+        role = 'registry.npmjs.org'
+        key = delegate.public_key
+        target.signed.delegations = Delegations(
+            keys={key.keyid: key},
+            roles={role: DelegatedRole(role, [key.keyid], 1, True,
+                                      paths=['other.example/*' if wrong_delegation_path else 'registry.npmjs.org/*'])})
+        delegated_meta = Metadata(Targets(
+            expires=now + timedelta(days=-1 if expired_delegation else 1),
+            targets={target_name: TargetFile.from_data(target_name, payload)}))
+        delegated_meta.sign(old if bad_delegate_signature else delegate)
+        extra_files[META + role + '.json'] = delegated_meta.to_bytes()
     target.sign(old)
     target_bytes = target.to_bytes()
-    snap = Metadata(Snapshot(expires=now + timedelta(days=1), meta={'targets.json': MetaFile.from_data(1, target_bytes, ['sha256'])}))
+    snapshot_meta = {'targets.json': MetaFile.from_data(1, target_bytes, ['sha256'])}
+    if delegated:
+        snapshot_meta['registry.npmjs.org.json'] = MetaFile.from_data(
+            1, extra_files[META + 'registry.npmjs.org.json'], ['sha256'])
+    snap = Metadata(Snapshot(expires=now + timedelta(days=1), meta=snapshot_meta))
     snap.sign(old)
     snap_bytes = snap.to_bytes()
     timestamp = Metadata(Timestamp(expires=now + timedelta(days=-1 if expired_timestamp else 1), snapshot_meta=MetaFile.from_data(1, snap_bytes, ['sha256'])))
@@ -73,6 +95,7 @@ def repository(*, expired_timestamp=False, expired_final_root=False,
     files = {META + '2.root.json': second.to_bytes(), META + 'timestamp.json': timestamp.to_bytes(),
              META + 'snapshot.json': snap_bytes, META + 'targets.json': target_bytes,
              TARGETS + target_name: payload}
+    files.update(extra_files)
     return seed, MemoryFetcher(files)
 
 
@@ -84,7 +107,7 @@ class ProtocolTests(unittest.TestCase):
 
     def verify(self, seed, fetcher, *, seed_sha=None, target_sha=None,
                target_name='artifact.pub', target_size=None):
-        payload = TRUSTED_ROOT_PAYLOAD if target_name == 'trusted_root.json' else PAYLOAD
+        payload = {NPM_KEYS: NPM_PAYLOAD, 'trusted_root.json': TRUSTED_ROOT_PAYLOAD}.get(target_name, PAYLOAD)
         return verify_repository(seed, seed_sha or hashlib.sha256(seed).hexdigest(), META, TARGETS,
                                  target_name, len(payload) if target_size is None else target_size,
                                  target_sha or hashlib.sha256(payload).hexdigest(), self.work, fetcher)
@@ -239,6 +262,60 @@ class ProtocolTests(unittest.TestCase):
         with self.assertRaisesRegex(exceptions.ExpiredMetadataError, 'New targets is expired'):
             self.verify(seed, fetcher, target_name='trusted_root.json')
         self.assertNotIn(TARGETS + 'trusted_root.json', fetcher.calls)
+
+
+    def test_npm_keys_delegated_target_is_verified_as_opaque_bytes(self):
+        seed, fetcher = repository(target_name=NPM_KEYS, delegated=True)
+        result = self.verify(seed, fetcher, target_name=NPM_KEYS)
+        self.assertEqual(result['target'], {'name': NPM_KEYS, 'size': len(NPM_PAYLOAD),
+                                          'sha256': hashlib.sha256(NPM_PAYLOAD).hexdigest()})
+        self.assertEqual(result['metadata']['registry.npmjs.org']['version'], 1)
+        self.assertIn(META + 'registry.npmjs.org.json', fetcher.calls)
+        self.assertEqual((self.work / 'targets/registry.npmjs.org%2Fkeys.json').read_bytes(), NPM_PAYLOAD)
+        self.assertNotIn(TARGETS + 'artifact.pub', fetcher.calls)
+
+    def test_npm_keys_missing_target_does_not_fallback(self):
+        seed, fetcher = repository()
+        with self.assertRaisesRegex(ValueError, 'requested target absent'):
+            self.verify(seed, fetcher, target_name=NPM_KEYS)
+        self.assertNotIn(TARGETS + NPM_KEYS, fetcher.calls)
+        self.assertNotIn(TARGETS + 'artifact.pub', fetcher.calls)
+
+    def test_npm_keys_independent_size_and_digest_reject_before_download(self):
+        for option in ['size', 'digest']:
+            with self.subTest(option=option):
+                seed, fetcher = repository(target_name=NPM_KEYS, delegated=True)
+                kwargs = {'target_size': len(NPM_PAYLOAD)+1} if option == 'size' else {'target_sha': '0'*64}
+                with tempfile.TemporaryDirectory(prefix='npm-mismatch-', dir=CHECKS) as tmp:
+                    self.work = Path(tmp) / 'new-cache'
+                    with self.assertRaisesRegex(ValueError, 'independent target .* mismatch'):
+                        self.verify(seed, fetcher, target_name=NPM_KEYS, **kwargs)
+                    self.assertNotIn(TARGETS + NPM_KEYS, fetcher.calls)
+
+    def test_npm_keys_same_size_tamper_is_rejected(self):
+        seed, fetcher = repository(target_name=NPM_KEYS, delegated=True)
+        fetcher.files[TARGETS + NPM_KEYS] = NPM_PAYLOAD[:-1] + bytes([NPM_PAYLOAD[-1] ^ 1])
+        with self.assertRaises(exceptions.LengthOrHashMismatchError):
+            self.verify(seed, fetcher, target_name=NPM_KEYS)
+
+    def test_npm_keys_expired_delegation_is_rejected(self):
+        seed, fetcher = repository(target_name=NPM_KEYS, delegated=True, expired_delegation=True)
+        with self.assertRaises(exceptions.ExpiredMetadataError):
+            self.verify(seed, fetcher, target_name=NPM_KEYS)
+        self.assertNotIn(TARGETS + NPM_KEYS, fetcher.calls)
+
+    def test_npm_keys_unsigned_delegation_is_rejected(self):
+        seed, fetcher = repository(target_name=NPM_KEYS, delegated=True, bad_delegate_signature=True)
+        with self.assertRaises(exceptions.UnsignedMetadataError):
+            self.verify(seed, fetcher, target_name=NPM_KEYS)
+        self.assertNotIn(TARGETS + NPM_KEYS, fetcher.calls)
+
+    def test_npm_keys_outside_delegation_path_is_rejected_before_role_fetch(self):
+        seed, fetcher = repository(target_name=NPM_KEYS, delegated=True, wrong_delegation_path=True)
+        with self.assertRaisesRegex(ValueError, 'requested target absent'):
+            self.verify(seed, fetcher, target_name=NPM_KEYS)
+        self.assertNotIn(META + 'registry.npmjs.org.json', fetcher.calls)
+        self.assertNotIn(TARGETS + NPM_KEYS, fetcher.calls)
 
 
 if __name__ == '__main__':

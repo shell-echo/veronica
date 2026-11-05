@@ -1,5 +1,14 @@
 # Contract 当前收口板与首个 Application 闭环
 
+## Suite3633n组件与对应源停点
+
+[CT253](../CT253_MACGPG_COMPONENT_SOURCE_PREFLIGHT.md)核新MacGPG原分支
+精确声明/上游源/补丁维护，未把它当Suite制品内事实；原producer/
+对应源和适用维护仍未闭，获取后继、安装执行/五false保持，不认证
+Go或补Veronica来源/原builder，不提高Contract/Gate。
+九文档/40原件等定向核对及实质独立双审均通过，双审0/0/0；旧
+检查按未受影响范围复用，没有新增制品链接读取或候选运行。
+
 ## MacGPG官方版本化渠道与维护停点
 
 [CT252](../CT252_MACGPG_DISTRIBUTION_PREFLIGHT.md)核发行频道与候选外

@@ -1,5 +1,12 @@
 # Veronica 项目状态
 
+[CT253 Suite3633n组件与对应源前置](plans/CT253_MACGPG_COMPONENT_SOURCE_PREFLIGHT.md)
+`accepted / macgpg-component-source-static-preflight`：新MacGPG
+2.5分支十三项原声明/两核心上游对应源已核；不等3633n实际成员。
+补丁/producer绑定与后续撤销修复覆盖未闭，获取后继及安装执行关闭、五false。
+九文档/13新链接、40原件/12树/16源blob等定向核对通过，实质双审
+均0/0/0；旧检查按未影响范围复用，无新制品读取或候选/密码执行。
+
 [CT252 MacGPG版本化发行与维护前置](plans/CT252_MACGPG_DISTRIBUTION_PREFLIGHT.md)
 `accepted / macgpg-distribution-static-preflight`：核官方2026.1/
 3633n频道、候选外主指纹/Apple团队线索及原源EOL边界；本版实际

@@ -1,5 +1,10 @@
 # 单一 Sigstore 候选的静态采集表
 
+[Suite3633n组件/对应源前置](MACGPG_COMPONENT_SOURCE_PREFLIGHT.md)核
+另一条MacGPG2.5原分支、十三项精确声明及上游源/补丁维护边界。
+新源不能证明Suite实际组件，producer/适用维护和隔离未闭，安装
+执行、获取后继继续关闭、五false。
+
 [MacGPG版本化发行与维护前置](MACGPG_DISTRIBUTION_PREFLIGHT.md)补
 官方频道/候选外身份及旧源上游EOL；新Suite号不证明实际组件和
 厂商维护。精确制品后继/运行前置未闭，安装执行关闭、五false。

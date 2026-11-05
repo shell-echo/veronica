@@ -1,5 +1,12 @@
 # 实施切片计划索引
 
+[CT253 Suite3633n组件与对应源前置](CT253_MACGPG_COMPONENT_SOURCE_PREFLIGHT.md)
+`accepted / macgpg-component-source-static-preflight`：核MacGPG新
+2.5分支/native原声明、对应源和Suite绑定/维护；不从旧dev或新分支
+猜制品内版本，未闭继续关闭获取后继与安装执行、五false。
+九文档/40原件等定向核对通过，实质独立双审均0/0/0；旧检查按
+未受影响范围复用，没有新制品链接读取或候选执行。
+
 [CT252 MacGPG版本化发行与维护前置](CT252_MACGPG_DISTRIBUTION_PREFLIGHT.md)
 `accepted / macgpg-distribution-static-preflight`：先核官方频道、
 候选外发行身份和当前维护，再判断精确制品/隔离前置；未知保持

@@ -1,5 +1,14 @@
 # 单一 Sigstore 候选的目标 wheel 供给
 
+[单一Go工具链核定](../../tools/sigstore_probe/GO_TOOLCHAIN_INTAKE.md)已取
+1.27.3实际archive及一个driver静态签名正/反例，只支持有限隔离供给；
+完整来源/许可/安全与执行隔离未证，未安装运行，不改本页原Python清单。
+
+[后续替换核定](../../tools/sigstore_probe/TSP_ASN1_ALTERNATIVES.md)已对回
+tsp-asn1四本地类型/修改，完整权利未闭；比较后选择sigstore-go1.4.0显式
+根/证书bundle库API作后续单候选。原Python安装准备停在未证边界，本页
+及原29-wheel表保留原材料/风险，不声称Go供给、完整许可或执行已通过。
+
 当前完成固定seed图、DNS叶及Pydantic四包替换的静态核对，**安装、验证器执行、完整许可、
 安全及独立发布认证均未获准入**。29个wheel实际字节可核，不代表整个
 安全/供应链或验证功能已通过；不提供Veronica来源/current或平台授权。
@@ -118,6 +127,27 @@ PSF、CC0、Apache/BSD/MIT及Requests NOTICE/libffi等具体文本；空元数�
 四个原生wheel另有4个SBOM、186条组件声明，含构建/重复/本地来源；不证明
 精确实际编入集合。Rust原source/额外通知与OpenSSL4.0.2及系统动态库仍有
 独立义务，不能由wheel根LICENSE或旧cryptography50.0.2库存覆盖本片50.0.1。
+
+[CT234原始许可库存](../../tools/sigstore_probe/RFC3161_NATIVE_LICENSES.md)现覆盖
+RFC3161同一45声明来源：43实际registry原包共11497637 bytes，SHA全部对
+原SBOM/Cargo checksum，另核两个qualified的原owner/workspace。43归档
+91个命名候选、qualified四份根许可及一份完整源许可头，共51份不同原材料；
+24份复用可直接重算源SHA的既有正文，27份按原字节存入
+[UTF8文本数据](../../tools/sigstore_probe/RFC3161_NATIVE_LICENSE_TEXTS.json)。
+vcpkg的两份CRLF原许可无损保留，未将显示缩进/换行变体当同字节原文。
+候选数含一个Perl copyright helper源文件，该文件不是独立许可grant。
+
+`openssl-src@300.6.0+3.6.2`实际归档的VERSION.dat自报OpenSSL3.6.2；
+wrapper的`MIT/Apache-2.0`原声明、OpenSSL LICENSE.txt、内嵌Text-Template
+1.56的GPL版本1或更高/Artistic选项及正文分别保留。不能用wrapper或本次
+3.6.2材料消去其它候选中OpenSSL4.0.2等独立义务，也不推断实际编入/排除。
+
+cryptography-x509原VCS manifest继承workspace双许可与原根全文；tsp-asn1
+原Cargo/SBOM仍无许可声明，根Apache只是项目级材料，certificate.rs另有
+Apache/BSD许可头而固定RFC树无BSD正文。[单文件来源核定](../../tools/sigstore_probe/TSP_ASN1_PROVENANCE.md)
+对回原仓库链及早期PyCA块/许可时点；现存本地类型与修改的完整归属/适用
+条款仍未闭，不能改写整个crate为单一Apache或自行选AND/OR。所有source
+header、实际组成及完整使用/分发条件尚未证明；五项准入和旧安全时点保持。
 
 [PyPI Integrity API](https://docs.pypi.org/api/integrity/)提供发布材料而非验证
 结果。逐文件观察为14份200、9份404及6份传输不可用；状态与public publisher

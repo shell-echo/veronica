@@ -1,5 +1,92 @@
 # 实施切片计划索引
 
+[CT254 Suite3633n manifest与producer绑定](CT254_GPGSUITE_PRODUCER_BINDING.md)
+`blocked / original-producer-evidence-required`：原更新/诊断入口
+不能补本版manifest/producer，目标受阻；记录发布不等绑定通过。
+需本版原输入恢复，不自动同义调查，安装执行与五false保持关闭。
+
+受阻记录九文档/14新增或变更链接、十一原件/新源关系等定向验证通过，
+独立实质双审均P1/P2/P3=0/0/0；旧检查按未受影响范围复用。
+目标仍blocked，不把记录验证/双审/发布记为绑定通过。
+
+[CT253 Suite3633n组件与对应源前置](CT253_MACGPG_COMPONENT_SOURCE_PREFLIGHT.md)
+`accepted / macgpg-component-source-static-preflight`：核MacGPG新
+2.5分支/native原声明、对应源和Suite绑定/维护；不从旧dev或新分支
+猜制品内版本，未闭继续关闭获取后继与安装执行、五false。
+九文档/40原件等定向核对通过，实质独立双审均0/0/0；旧检查按
+未受影响范围复用，没有新制品链接读取或候选执行。
+
+[CT252 MacGPG版本化发行与维护前置](CT252_MACGPG_DISTRIBUTION_PREFLIGHT.md)
+`accepted / macgpg-distribution-static-preflight`：先核官方频道、
+候选外发行身份和当前维护，再判断精确制品/隔离前置；未知保持
+获取后继及安装执行关闭、五false，不从新Suite标签推断旧组件受维护。
+九文档/五原件定向检查通过；访问偏差已记录纠正，修正后双审均0/0/0。
+
+[CT251 成熟OpenPGP入口与独立供给](CT251_OPENPGP_ENTRY_SUPPLY.md)
+`accepted / openpgp-entry-supply-static-preflight`：核固定MacGPG2原
+路线与GnuPG公开验签/状态语义；发行/current与运行前置未闭时继续
+保持安装执行关闭、五false，不把源声明或签名数学当独立发行认证；
+九文档/26原件/七保护资产等定向核对通过，实质独立双审均0/0/0。
+
+[CT250 Go独立验签与模块声明图](CT250_GO_AUTH_MODULE_GRAPH_PREFLIGHT.md)
+`accepted / go-auth-module-graph-static-preflight`：核非Go成熟验签
+候选兼容/信任管理边界，补固定x/tools及七项直接模块声明；不称
+resolved graph或真实发行认证，安装执行关闭、五false；实质双审均0/0/0。
+
+[CT249 成熟sumdb客户端供给与执行前置](CT249_SUMDB_CLIENT_PREFLIGHT.md)
+`accepted / sumdb-client-static-preflight`：核单一官方Client实际入口、
+完整固定module/回调与同包初始化；记录包含/一致性尚不执行，Go与
+目标安装执行关闭、五false；实质独立双审均0/0/0。
+
+[CT248 Snappy h1与checkpoint有限核验](CT248_SNAPPY_H1_CHECKPOINT.md)
+`accepted / snappy-h1-checkpoint-observation`：受限新用途执行前双审
+通过，24项测试及固定两h1/两树签名通过；执行后实质独立双审均P1/P2/P3=0/0/0。
+记录包含/一致性、发行权/current和目标安装执行仍关闭。
+
+[CT247 完整Snappy模块供给与Go执行前置](CT247_SNAPPY_MODULE_GO_PREFLIGHT.md)
+`accepted / snappy-module-go-build-preflight`：核唯一完整module ZIP/
+固定原源关系及三Go工具静态数据、离线构建前置；十页1187链接/
+十七原对象/十项ZIP守卫/静态正反例通过，实质独立双审均0/0/0。完整
+认证/current/安全与实际执行未证，安装执行关闭。
+
+[CT246 成熟Snappy块解码器静态前置](CT246_SNAPPY_DECODER_PREFLIGHT.md)
+`accepted / snappy-decoder-static-preflight`：比较S2与纯Snappy成熟
+路线，核单一固定候选的noasm源码范围、格式/分配边界和许可前置；
+九页1170本地链接/二十原对象等定向检查通过，实质独立双审均0/0/0。
+三十原测试预期未执行；实际解码、完整供给/信任与Go执行准入未证。
+
+[CT245 单一gh bundle压缩原件供给](CT245_GH_BUNDLE_SUPPLY.md)
+`accepted / gh-user-bundle-quarantined-supply`：已核唯一user压缩原件、
+新鲜定位/资源守卫与声明长度；九项守卫测试、定向文档/原件检查及
+实质独立双审通过。body/签名/current未证，安装执行关闭。
+
+[CT244 gh发行身份声明与单一PGI根](CT244_GH_PUBLISHER_ROOT.md)
+`accepted / gh-publisher-root-static-binding`：核候选外官方发行身份/
+PKI声明、单摘要实际索引与既有根输入边界；九页验证与实质独立双审
+通过。实际bundle/认证/current未证，安装执行关闭。
+
+[CT243 单一GitHub CLI attestation入口](CT243_GH_ATTESTATION_PREFLIGHT.md)
+`accepted / gh-attestation-static-preflight`：固定单一CLI实际ZIP及直接
+源码/信任前置，九页定向验证与实质独立双审通过，无集中返修；独立
+发行身份/根/current和完整许可安全仍未闭，安装执行关闭。
+
+[CT242 单一OpenSSL bottle原构建／发布来源](CT242_OPENSSL_BUILD_PROVENANCE.md)
+`accepted / openssl-bottle-build-provenance`：固定原run关联、非bottle
+配方同字节及keep-old继承source机制已核；九页定向验证和实质独立
+双审通过，无返修。实际上传链/密码认证/current未证，安装执行关闭。
+
+[CT241 sqv所需OpenSSL精确依赖与原供给](CT241_SQV_OPENSSL_DEPENDENCY.md)
+`accepted / sqv-openssl-original-dependency`：按原OCI请求恢复单sqv到
+OpenSSL4.0.2/revision0/rebuild0的精确声明与实际bottle；九页定向验证
+和实质独立双审均通过，无集中返修。原writer/构建认证及运行仍未证，
+未知保持安装执行关闭，不提升平台成熟度。
+
+[CT240 单一sqv bottle与必要原生依赖的隔离供给](CT240_SQV_BOTTLE_SUPPLY.md)
+`accepted / sqv-bottle-quarantined-supply`：固定sqv1.5.0实际bottle/24
+成员/单native及ad hoc静态正反例已核，原OpenSSL精确依赖与独立认证/
+运行未证；安装执行关闭。九页定向验证及修订后实质双审通过，一轮
+关闭验证时态P3，不因有限供给提升准入。
+
 [CT239 Go旁签名的根声明与离线验证器前置](CT239_GO_ASC_TRUST.md)
 `accepted / go-asc-trust-preflight`：核候选外官方根声明、Go tar.gz范围
 及sqv1.5.0静态原源/配方；九页检查与实质双审通过，实际根/验签/native

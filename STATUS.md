@@ -1,5 +1,13 @@
 # Veronica 项目状态
 
+[CT250 Go独立验签与模块声明图](plans/CT250_GO_AUTH_MODULE_GRAPH_PREFLIGHT.md)
+`accepted / go-auth-module-graph-static-preflight`：按固定PGPy原源
+明确拒绝现有runtime下的直接替代，补tools0.44及七直接.mod声明/
+裁剪输入边界。Go独立发行认证/运行与resolved graph未证，安装
+执行关闭、五false；实质独立双审均P1/P2/P3=0/0/0。
+十一页1209链接/26原件/七保护资产等定向静态检查通过；旧24与
+50+50仅按未变输入复用，无新SDK/Go/密码或图解析运行。
+
 [CT249 成熟sumdb客户端供给与执行前置](plans/CT249_SUMDB_CLIENT_PREFLIGHT.md)
 `accepted / sumdb-client-static-preflight`：选固定官方Client/ClientOps，
 已核完整ZIP133成员/501592 bytes与固定原树、公共认证顺序/回调及

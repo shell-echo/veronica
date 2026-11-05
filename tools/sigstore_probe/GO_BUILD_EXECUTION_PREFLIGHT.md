@@ -1,5 +1,9 @@
 # 单模块离线构建的 Go 执行前置
 
+[当前发行验签/模块声明输入](GO_AUTH_MODULE_GRAPH_PREFLIGHT.md)补
+替代verifier的实际拒绝原因与tools0.44七项require原件。声明图不等
+resolved graph或独立Go准入，禁止安装执行/构建/解码的前置保持。
+
 [官方sumdb客户端前置](SUMDB_CLIENT_PREFLIGHT.md)选择固定完整
 x/mod Client，模块go1.25.0/x/tools声明与源码import分别核；没有
 运行Go或解析完整模块图，本页独立发行/系统/隔离前置继续阻断。

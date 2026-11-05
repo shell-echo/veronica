@@ -1,5 +1,12 @@
 # Contract 当前收口板与首个 Application 闭环
 
+## Go认证与必要图输入的有限前置
+
+[CT250](../CT250_GO_AUTH_MODULE_GRAPH_PREFLIGHT.md)核替代OpenPGP
+入口的拒绝理由及tools固定元数据/原声明；不形成Go发行认证、运行
+或MVS结果，五false、目标安装执行继续关闭，不提高Contract/Gate；
+实质独立双审均P1/P2/P3=0/0/0。
+
 ## 成熟sumdb客户端的有限供给与前置
 
 [CT249](../CT249_SUMDB_CLIENT_PREFLIGHT.md)核官方完整Client精确

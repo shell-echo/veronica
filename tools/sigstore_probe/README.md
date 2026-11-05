@@ -1,5 +1,9 @@
 # 单一 Sigstore 候选的静态采集表
 
+[Go独立验签与模块声明图](GO_AUTH_MODULE_GRAPH_PREFLIGHT.md)补
+固定PGPy兼容/信任管理阻断、tools0.44和七直接声明的实际输入。
+没有新verifier/Go/图解析运行，独立认证/current及安装执行继续关闭。
+
 [成熟sumdb客户端前置](SUMDB_CLIENT_PREFLIGHT.md)补固定完整SDK
 供给、实际公共入口/回调及同包初始化。包含/一致性与Go独立运行仍
 未闭，SDK/目标安装执行关闭、五false；不扩自制Merkle客户端。

@@ -1,5 +1,10 @@
 # 实施切片计划索引
 
+[CT250 Go独立验签与模块声明图](CT250_GO_AUTH_MODULE_GRAPH_PREFLIGHT.md)
+`accepted / go-auth-module-graph-static-preflight`：核非Go成熟验签
+候选兼容/信任管理边界，补固定x/tools及七项直接模块声明；不称
+resolved graph或真实发行认证，安装执行关闭、五false；实质双审均0/0/0。
+
 [CT249 成熟sumdb客户端供给与执行前置](CT249_SUMDB_CLIENT_PREFLIGHT.md)
 `accepted / sumdb-client-static-preflight`：核单一官方Client实际入口、
 完整固定module/回调与同包初始化；记录包含/一致性尚不执行，Go与

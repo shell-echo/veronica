@@ -1,5 +1,9 @@
 # 成熟 sumdb 客户端的供给与执行前置
 
+[后继Go认证与声明图核定](GO_AUTH_MODULE_GRAPH_PREFLIGHT.md)补
+固定tools原元数据与七项声明，并明确PGPy替代不满足现有前置。
+仍未运行Go/MVS或包含/一致性，不把metadata和较低回引当已选图。
+
 [固定h1/checkpoint结果](SNAPPY_H1_CHECKPOINT.md)只证明两个内容转录
 匹配未认证lookup、两份树签名在预选key下成立；record35106684的
 包含性和tree70777543→70782496的一致性未执行。本报告选定后继完整

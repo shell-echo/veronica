@@ -1,5 +1,10 @@
 # Go旁签名的独立根声明与sqv静态前置
 
+[当前非Go替代入口复核](GO_AUTH_MODULE_GRAPH_PREFLIGHT.md)确认
+PGPy0.6.0有现有Python兼容及自签/撤销管理缺口，未选择或运行它。
+原sqv路线继续保留，实际公钥/子钥/current与精确.asc验证仍未证；
+以下根声明及原供给不因此升级，五false/安装执行关闭。
+
 本片核定候选外的发行根**声明**、Go tar.gz适用渠道及单一后继候选
 sqv1.5.0的原源/发行入口；没有验证Go1.27.3旁签名，没有安装或运行
 Go/SDK/GPG/sqv。五项准入保持false。见

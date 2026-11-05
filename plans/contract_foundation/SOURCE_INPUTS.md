@@ -1,5 +1,12 @@
 # C3 来源接口与未证义务
 
+## Go独立验签与模块声明库存
+
+[当前核定](../../tools/sigstore_probe/GO_AUTH_MODULE_GRAPH_PREFLIGHT.md)
+闭合替代验签候选不满足现有前置的具体原因及固定tools声明输入；
+未验.asc/当前证书/运行或图解析，五false/安装执行关闭，C1/机器、
+原builder及Veronica来源/授权缺口保持；实质独立双审均P1/P2/P3=0/0/0。
+
 ## 成熟sumdb完整客户端的前置
 
 [当前核定](../../tools/sigstore_probe/SUMDB_CLIENT_PREFLIGHT.md)固定

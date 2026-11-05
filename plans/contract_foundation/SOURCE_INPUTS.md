@@ -1,5 +1,17 @@
 # C3 来源接口与未证义务
 
+## Suite3633n原manifest／producer输入受阻
+
+[当前核定](../../tools/sigstore_probe/GPGSUITE_PRODUCER_BINDING.md)
+确认旧更新/诊断入口不能补本版绑定，目标blocked；仅记录可验证/
+发布，需本版原manifest/producer/对应源与维护输入恢复，不自动
+同义调查。五false/安装执行与获取后继关闭，不补Veronica来源/
+授权或原builder，C1/机器不变，不提高平台成熟度。
+
+受阻记录九文档/14新增或变更链接、十一原件/新源关系等定向验证通过，
+独立实质双审均P1/P2/P3=0/0/0；旧检查按未受影响范围复用。
+目标仍blocked，不把记录验证/双审/发布记为绑定通过。
+
 ## Suite3633n组件及对应源的有限核定
 
 [当前核定](../../tools/sigstore_probe/MACGPG_COMPONENT_SOURCE_PREFLIGHT.md)

@@ -1,5 +1,15 @@
 # Veronica 项目状态
 
+[CT254 Suite3633n manifest／producer绑定](plans/CT254_GPGSUITE_PRODUCER_BINDING.md)
+`blocked / original-producer-evidence-required`：有界原更新/诊断入口
+仍未提供本版输入，不能绑定实际MacGPG/native/对应源和维护。
+当前仅核受阻记录，发布不等绑定通过；需原manifest/producer输入
+或明确新取证范围恢复，不自动同义调查。安装执行/获取后继关闭、五false。
+
+受阻记录九文档/14新增或变更链接、十一原件/新源关系等定向验证通过，
+独立实质双审均P1/P2/P3=0/0/0；旧检查按未受影响范围复用。
+目标仍blocked，不把记录验证/双审/发布记为绑定通过。
+
 [CT253 Suite3633n组件与对应源前置](plans/CT253_MACGPG_COMPONENT_SOURCE_PREFLIGHT.md)
 `accepted / macgpg-component-source-static-preflight`：新MacGPG
 2.5分支十三项原声明/两核心上游对应源已核；不等3633n实际成员。

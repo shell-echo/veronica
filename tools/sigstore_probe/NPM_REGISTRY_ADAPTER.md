@@ -1,5 +1,8 @@
 # 固定历史 registry 薄 Adapter、测试与 OS 前置
 
+[后继OS/资源核定](NPM_REGISTRY_OS_PREFLIGHT.md)已补loader阶段的精确PID
+诊断；启动与总内存前置仍未闭，本页代码/38测试及SDK关闭结论保持。
+
 已实现固定输入的薄库Adapter和成熟SSlibKey绑定。38项标准库策略测试
 通过；生产旧metadata/keys的准备通过。OS阶段启动未建立，5项合成
 SDK密码测试及完整新用途初始化仍未执行；真实registry验签、候选安装

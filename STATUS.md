@@ -1,5 +1,12 @@
 # Veronica 项目状态
 
+[CT260 registry OS隔离与资源前置](plans/CT260_REGISTRY_OS_PREFLIGHT.md)
+accepted / registry-os-preflight：本次原生对照精确PID定位到dyld/ignition
+启动阶段，单补cache目录仍SIGABRT，具体资源/根因未知。OS正负例与
+512MiB总内存硬界未闭；SDK/5密码测试/完整初始化仍未运行，安装执行
+与五false关闭。十路径/16新增本地链接定向核通过，独立双审各0/0/0，
+必要finding已闭；旧38项仅复用。有限accepted不等OS/资源/SDK准入。
+
 [CT259 固定输入registry薄Adapter](plans/CT259_NPM_REGISTRY_ADAPTER.md)
 accepted / fixed-registry-adapter：库与历史输入锁、38标准库策略测试及
 真实旧字节准备通过。OS启动三次SIGABRT，SDK阶段blocked；5项密码测试/

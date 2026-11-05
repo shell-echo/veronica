@@ -1,5 +1,12 @@
 # C3 来源接口与未证义务
 
+## OS隔离与资源不代来源/current
+
+[当前OS核定](../../tools/sigstore_probe/NPM_REGISTRY_OS_PREFLIGHT.md)把
+loader启动定位、具体拒绝资源与独立来源分开；当前内存/OS仍未证明，
+不运行SDK/crypto/真实目标，也不填Veronica来源/current/授权。
+固定输入/原供给与38项测试继续按未影响范围复用，五false保持。
+
 ## 固定registry Adapter的时间与执行边界
 
 [当前核定](../../tools/sigstore_probe/NPM_REGISTRY_ADAPTER.md)只用历史固定

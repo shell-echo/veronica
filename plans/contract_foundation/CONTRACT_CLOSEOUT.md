@@ -1,5 +1,14 @@
 # Contract 当前收口板与首个 Application 闭环
 
+## 成熟OpenPGP入口与供给前置
+
+[CT251](../CT251_OPENPGP_ENTRY_SUPPLY.md)核完整GnuPG公开入口及固定
+MacGPG原包装路线，明确数学有效/主钥/过期撤销/current与实际发行
+认证的区别；精确发行物与完整运行前置未闭，五false/安装执行关闭。
+未认证Go .asc，不补原builder或Veronica来源/授权，不提高Contract/Gate。
+九文档/26原件等定向检查及实质独立双审均通过，双审P1/P2/P3=0/0/0；
+旧测试仅按未变输入复用，没有新候选或密码执行。
+
 ## Go认证与必要图输入的有限前置
 
 [CT250](../CT250_GO_AUTH_MODULE_GRAPH_PREFLIGHT.md)核替代OpenPGP

@@ -1,5 +1,12 @@
 # Veronica 项目状态
 
+[CT251 成熟OpenPGP入口与独立供给](plans/CT251_OPENPGP_ENTRY_SUPPLY.md)
+`accepted / openpgp-entry-supply-static-preflight`：核完整GnuPG
+detached/机器状态入口及固定MacGPG原包装路线；公开接口有依据，
+实际发行/current/完整供给与运行前置未闭，安装执行关闭、五false。
+九文档1204链接/26原件/七保护资产等定向检查通过，实质独立双审
+均P1/P2/P3=0/0/0；旧24与50+50仅按未变输入复用，无新候选执行。
+
 [CT250 Go独立验签与模块声明图](plans/CT250_GO_AUTH_MODULE_GRAPH_PREFLIGHT.md)
 `accepted / go-auth-module-graph-static-preflight`：按固定PGPy原源
 明确拒绝现有runtime下的直接替代，补tools0.44及七直接.mod声明/

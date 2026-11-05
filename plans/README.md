@@ -1,5 +1,11 @@
 # 实施切片计划索引
 
+[CT251 成熟OpenPGP入口与独立供给](CT251_OPENPGP_ENTRY_SUPPLY.md)
+`accepted / openpgp-entry-supply-static-preflight`：核固定MacGPG2原
+路线与GnuPG公开验签/状态语义；发行/current与运行前置未闭时继续
+保持安装执行关闭、五false，不把源声明或签名数学当独立发行认证；
+九文档/26原件/七保护资产等定向核对通过，实质独立双审均0/0/0。
+
 [CT250 Go独立验签与模块声明图](CT250_GO_AUTH_MODULE_GRAPH_PREFLIGHT.md)
 `accepted / go-auth-module-graph-static-preflight`：核非Go成熟验签
 候选兼容/信任管理边界，补固定x/tools及七项直接模块声明；不称

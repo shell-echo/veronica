@@ -1,5 +1,14 @@
 # C3 来源接口与未证义务
 
+## 成熟OpenPGP入口及独立供给边界
+
+[当前核定](../../tools/sigstore_probe/OPENPGP_ENTRY_SUPPLY.md)补完整
+GnuPG公开detached/机器状态与固定MacGPG包装/供给声明；不把源码、
+数学签名或无撤销观察当独立发行/current。实际制品/身份/完整许可
+安全与隔离未闭，五false和安装执行关闭；不提供Veronica来源/授权，
+原builder与C1/机器不变，不提高平台成熟度。
+九文档/26原件等定向静态检查通过，实质独立双审均P1/P2/P3=0/0/0。
+
 ## Go独立验签与模块声明库存
 
 [当前核定](../../tools/sigstore_probe/GO_AUTH_MODULE_GRAPH_PREFLIGHT.md)

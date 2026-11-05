@@ -1,5 +1,10 @@
 # 单一 Sigstore 候选的静态采集表
 
+[成熟OpenPGP入口与独立供给](OPENPGP_ENTRY_SUPPLY.md)核完整GnuPG
+公开detached/状态边界及固定MacGPG包装、14项供给声明/签名输入和
+联网配置；实际发行认证/current/完整许可安全与隔离未闭，安装
+执行继续关闭、五false，没有新增verifier运行入口。
+
 [Go独立验签与模块声明图](GO_AUTH_MODULE_GRAPH_PREFLIGHT.md)补
 固定PGPy兼容/信任管理阻断、tools0.44和七直接声明的实际输入。
 没有新verifier/Go/图解析运行，独立认证/current及安装执行继续关闭。

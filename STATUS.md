@@ -1,5 +1,114 @@
 # Veronica 项目状态
 
+[CT254 Suite3633n manifest／producer绑定](plans/CT254_GPGSUITE_PRODUCER_BINDING.md)
+`blocked / original-producer-evidence-required`：有界原更新/诊断入口
+仍未提供本版输入，不能绑定实际MacGPG/native/对应源和维护。
+当前仅核受阻记录，发布不等绑定通过；需原manifest/producer输入
+或明确新取证范围恢复，不自动同义调查。安装执行/获取后继关闭、五false。
+
+受阻记录九文档/14新增或变更链接、十一原件/新源关系等定向验证通过，
+独立实质双审均P1/P2/P3=0/0/0；旧检查按未受影响范围复用。
+目标仍blocked，不把记录验证/双审/发布记为绑定通过。
+
+[CT253 Suite3633n组件与对应源前置](plans/CT253_MACGPG_COMPONENT_SOURCE_PREFLIGHT.md)
+`accepted / macgpg-component-source-static-preflight`：新MacGPG
+2.5分支十三项原声明/两核心上游对应源已核；不等3633n实际成员。
+补丁/producer绑定与后续撤销修复覆盖未闭，获取后继及安装执行关闭、五false。
+九文档/13新链接、40原件/12树/16源blob等定向核对通过，实质双审
+均0/0/0；旧检查按未影响范围复用，无新制品读取或候选/密码执行。
+
+[CT252 MacGPG版本化发行与维护前置](plans/CT252_MACGPG_DISTRIBUTION_PREFLIGHT.md)
+`accepted / macgpg-distribution-static-preflight`：核官方2026.1/
+3633n频道、候选外主指纹/Apple团队线索及原源EOL边界；本版实际
+组件/延长维护、独立认证与运行前置未闭，获取后继及安装执行关闭、五false。
+九文档/五原件/十二网页来源观察的定向核对通过；访问偏差已记录
+纠正，修正后独立双审均0/0/0。旧检查按未影响范围复用，无新候选执行。
+
+[CT251 成熟OpenPGP入口与独立供给](plans/CT251_OPENPGP_ENTRY_SUPPLY.md)
+`accepted / openpgp-entry-supply-static-preflight`：核完整GnuPG
+detached/机器状态入口及固定MacGPG原包装路线；公开接口有依据，
+实际发行/current/完整供给与运行前置未闭，安装执行关闭、五false。
+九文档1204链接/26原件/七保护资产等定向检查通过，实质独立双审
+均P1/P2/P3=0/0/0；旧24与50+50仅按未变输入复用，无新候选执行。
+
+[CT250 Go独立验签与模块声明图](plans/CT250_GO_AUTH_MODULE_GRAPH_PREFLIGHT.md)
+`accepted / go-auth-module-graph-static-preflight`：按固定PGPy原源
+明确拒绝现有runtime下的直接替代，补tools0.44及七直接.mod声明/
+裁剪输入边界。Go独立发行认证/运行与resolved graph未证，安装
+执行关闭、五false；实质独立双审均P1/P2/P3=0/0/0。
+十一页1209链接/26原件/七保护资产等定向静态检查通过；旧24与
+50+50仅按未变输入复用，无新SDK/Go/密码或图解析运行。
+
+[CT249 成熟sumdb客户端供给与执行前置](plans/CT249_SUMDB_CLIENT_PREFLIGHT.md)
+`accepted / sumdb-client-static-preflight`：选固定官方Client/ClientOps，
+已核完整ZIP133成员/501592 bytes与固定原树、公共认证顺序/回调及
+六包12生产源边界。记录包含/一致性未执行，模块图/Go独立运行前置
+及发行/current未闭，安装执行关闭、五false；实质独立双审均P1/P2/P3=0/0/0。
+十路径1196链接/22原件/七保护资产检查通过；旧24与50+50按未变
+输入仅复用，无新SDK/Go/密码运行。
+
+[CT248 Snappy h1与checkpoint有限核验](plans/CT248_SNAPPY_H1_CHECKPOINT.md)
+`accepted / snappy-h1-checkpoint-observation`：执行前独立双审均0/0/0；
+24项定向测试、固定两h1与两树签名通过，执行后实质独立双审均0/0/0。仅树签名，
+不认证record包含/一致性、发行委任或current；轻量tag/GitHub有效commit
+声明/可变release已分别核覆盖。Go/Snappy安装执行关闭、五false。
+十三路径/1197链接、十三原件/七保护资产和旧33+33输入已核；旧50+50/
+四拒绝按覆盖复用，不提高平台成熟度。
+
+[CT247 完整Snappy模块供给与Go执行前置](plans/CT247_SNAPPY_MODULE_GO_PREFLIGHT.md)
+`accepted / snappy-module-go-build-preflight`：已取得完整ZIP，23成员/
+212025实际ZIP展开字节与固定原树一致；三个新增Go工具静态Google
+关系与错团队/篡改拒绝已核。h1/日志、完整发行信任/current/许可安全
+和首运行隔离仍未闭，安装执行关闭、五false。十页1187本地链接/
+十七原对象/十项ZIP守卫/三工具静态正反例/五保护资产与两锁检查通过；
+旧33+33未变，50+50/四拒绝/九守卫仅复用，实质独立双审均0/0/0。
+
+[CT246 成熟Snappy块解码器静态前置](plans/CT246_SNAPPY_DECODER_PREFLIGHT.md)
+`accepted / snappy-decoder-static-preflight`：已锁单一golang/snappy
+1.0.0/noasm源码候选、同包选择/初始化及许可范围。DecodedLen的五字节
+限制须由外部政策保留；S2兼容不等只接受Snappy。九页1170本地链接、
+二十原对象/十五Git blob/五保护资产与两锁/五false定向检查通过。
+三十原测试预期仅静态核对未执行；旧33+33未变，50+50/四拒绝及九项
+守卫证据仅复用，实质独立双审均0/0/0。完整供给/发行信任/current/安全和
+Go执行未闭，安装执行关闭。
+
+[CT245 单一gh user压缩原件供给](plans/CT245_GH_BUNDLE_SUPPLY.md)
+`accepted / gh-user-bundle-quarantined-supply`：已取得唯一13,613-byte
+原件，头部仅声明13,987；不解码或认证，安装执行关闭、五false。
+九项守卫测试、九页1165本地链接/八原对象/五保护资产及两额外锁
+检查通过，实质独立双审均0/0/0。旧33+33未变，50+50/四拒绝回执
+仅复用，无产品/候选、codec解码或TUF运行。
+
+[CT244 gh发行身份声明与单一PGI根](plans/CT244_GH_PUBLISHER_ROOT.md)
+`accepted / gh-publisher-root-static-binding`：候选外官方声明、单
+摘要API索引与既有根静态输入边界已核；真实bundle/密码认证/current/
+根内语义未证，五false与安装执行关闭。九页1160本地链接/五保护资产/
+两额外锁及定向验证通过，实质独立双审均0/0/0。旧33+33未变，50+50/
+四拒绝回执仅复用，无新产品/候选/TUF运行。
+
+[CT243 单一GitHub CLI attestation静态前置](plans/CT243_GH_ATTESTATION_PREFLIGHT.md)
+`accepted / gh-attestation-static-preflight`：固定2.103.3实际ZIP供给、
+直接入口/初始化及根格式边界已核；独立发行身份/current、完整许可安全/
+信任及运行仍未证，安装执行关闭、五false。九页1153本地链接/五保护
+资产及供给/源码定向验证通过，实质独立双审均0/0/0，无必要finding或
+集中返修。旧33+33未变，50+50/四拒绝回执仅复用，无新产品/候选运行。
+
+[CT242 单一OpenSSL原构建／发布来源](plans/CT242_OPENSSL_BUILD_PROVENANCE.md)
+`accepted / openssl-bottle-build-provenance`：原run/head与声明关联、
+非bottle配方同字节及keep-old继承旧source机制已核；本次实际上传工具/
+JSON及artifact认证连接、签名/current仍未证，五false、安装执行关闭。
+九页1151本地链接/五保护资产/五false及16原对象定向核验已通过，
+实质独立双审均0/0/0，无必要finding/集中返修；旧50+50/4按33+33
+未变输入复用，无新产品/候选运行。重复中转已清理，必要证据保留。
+
+[CT241 原OpenSSL精确依赖与供给](plans/CT241_SQV_OPENSSL_DEPENDENCY.md)
+`accepted / sqv-openssl-original-dependency`：原sqv OCI声明恢复并绑定
+OpenSSL4.0.2/revision0/rebuild0，实际取得唯一对应bottle；三native静态
+完整性/预选身份拒绝已核，原writer/构建认证及运行仍未证，五false、
+安装执行关闭。九页1146本地链接/五保护资产/五false及九静态关联反例
+定向验证通过；实质独立双审均0/0/0，无未关闭必要finding/集中返修。
+旧50+50/4仅按33+33未变输入复用，无新产品/候选运行测试。
+
 [CT240 单一sqv bottle实际供给](plans/CT240_SQV_BOTTLE_SUPPLY.md)
 `accepted / sqv-bottle-quarantined-supply`：实际固定bottle/24成员/单native
 已核；ad hoc完整性/错根/篡改静态检查按预期。原OpenSSL精确版本、独立

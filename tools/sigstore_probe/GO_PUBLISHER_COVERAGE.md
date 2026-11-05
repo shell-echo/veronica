@@ -1,5 +1,9 @@
 # Go发行身份与最小调用的静态认证范围
 
+[旁签名后续核定](GO_ASC_TRUST.md)补官方主指纹/Go原tar.gz渠道声明及
+sqv1.5.0原源/配方；实际公钥身份/子钥/current与.asc验签仍未证，native
+verifier未获取/准入，不将本页静态团队关系提升为完整发行认证或运行。
+
 本片复用Go1.27.3 darwin-arm64固定archive和0400 driver，完成候选外
 Google团队约束及拟议无文件参数`go version`的有限源码/加载声明核定。
 **没有安装或运行Go/SDK，五项准入仍为false。**

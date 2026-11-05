@@ -1,5 +1,11 @@
 # 实施切片计划索引
 
+[CT261 VM/container入口供给与目标前置](CT261_VM_CONTAINER_SUPPLY.md)
+accepted / vm-container-supply-preflight：只读核既有Docker Desktop的
+精确静态供给/独立Apple策略与目标声明，维护/完整图/实际目标未闭。
+十路径/14新增本地链接定向核与独立双审各0/0/0，必要finding已闭；
+有限accepted不发OS/资源/运行准入，安装执行和五false关闭。
+
 [CT260 registry OS隔离与资源前置](CT260_REGISTRY_OS_PREFLIGHT.md)
 accepted / registry-os-preflight：定向核失败原因、成熟隔离候选与资源硬界，
 一次原生对照仍失败，十路径/16新增本地链接核与独立双审各0/0/0，

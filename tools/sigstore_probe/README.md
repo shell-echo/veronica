@@ -1,5 +1,9 @@
 # 单一 Sigstore 候选的静态采集表
 
+[VM/container入口供给与目标](VM_CONTAINER_SUPPLY_PREFLIGHT.md)核本机
+Docker Desktop4.96.3/244472与CLI29.9.2静态身份、独立Apple策略与
+声明socket；维护/完整供给/实际engine/OS硬界未闭，安装执行/五false关闭。
+
 [registry OS隔离与资源前置](NPM_REGISTRY_OS_PREFLIGHT.md)补精确PID
 启动定位、一次假设对照及成熟方案比较；仍未闭OS/总内存/SDK前置，
 38旧策略测试仅复用，5密码测试未跑，安装执行和五false保持关闭。

@@ -1,5 +1,9 @@
 # 固定历史 registry 输入的薄 Adapter
 
+[VM/container入口前置](../sigstore_probe/VM_CONTAINER_SUPPLY_PREFLIGHT.md)
+仅补静态供给/维护/独立信任与目标声明；不执行Docker/daemon或本工具
+SDK阶段。代码/原锁/共享关闭守卫不变，38既有检查复用，5密码测试未跑。
+
 [OS与资源前置核定](../sigstore_probe/NPM_REGISTRY_OS_PREFLIGHT.md)补
 loader阶段的精确PID诊断与一次cache读/map假设对照；仍未取得启动/
 OS负例或总内存硬界。本工具代码/锁/原环境和共享关闭守卫未改，

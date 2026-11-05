@@ -1,5 +1,9 @@
 # registry 验证的 OS 隔离、启动诊断与资源前置
 
+[后继VM/container入口核定](VM_CONTAINER_SUPPLY_PREFLIGHT.md)已补
+本机Docker候选的精确静态对象、Apple策略信任与声明目标；完整供给/
+维护/运行授权仍未闭，本页OS/硬内存/SDK受阻结论保持。
+
 当前没有完成准入的OS方案。已将启动失败定位到可复核的loader/ignition
 阶段，具体被拒资源与根因仍未知；原生对照仍失败，512MiB总内存硬界未
 证明。本片不改共享SDK关闭守卫、不运行合成密码或完整SDK初始化。

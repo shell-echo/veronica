@@ -1,5 +1,9 @@
 # 单一 Sigstore 候选的静态采集表
 
+[固定OpenPGP npm实际供给](OPENPGP_NPM_SUPPLY.md)核6.3.2单包43成员、
+SRI/Node ESM及嵌入声明；定位pacote22.0.1公开manifest和TUF keys。
+完整许可、安全、构建/独立认证/current与Node运行仍未闭，安装执行关闭、五false。
+
 [成熟OpenPGP路线复选](OPENPGP_ROUTE_RESELECTION.md)固定比较OpenPGP.js／
 PGPainless，选择前者6.3.2 Node ESM作单一后继。registry签名声明不等
 源码/维护者/Node/Google认证，完整包与运行前置未闭，安装执行关闭、五false。

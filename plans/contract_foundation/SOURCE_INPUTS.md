@@ -1,5 +1,18 @@
 # C3 来源接口与未证义务
 
+## registry成熟验签入口的独立角色
+
+[当前核定](../../tools/sigstore_probe/NPM_REGISTRY_VERIFIER_PREFLIGHT.md)
+选择已有SSlibKey公开API，分开registry版本/SRI断言、TUF钥分发、keyUsage/
+时点、包实际字节/构建、Node和Google。源码/成熟库不代当前授权，
+新用途运行未准入；原builder/Veronica来源/current/授权及C1/机器不补，
+安装执行/五false保持关闭。
+九文档/18新增本地链接、42源/metadata及25tree/38blob/33模块新关联
+定向核对通过；实质独立双审各P1/P2/P3=0/0/0，无未关闭必要finding。
+旧测试/完整性/许可按未影响范围复用；本次未导入候选/SDK或执行密码。
+有限accepted仅静态入口/供给关联/前置清单，registry新用途、完整current
+及候选安装执行未准入，五false保持，不提高Contract/Gate成熟度。
+
 ## npm TUF根、委派和用途边界
 
 [当前核定](../../tools/sigstore_probe/NPM_TUF_KEYS.md)将TUF root/委派钥与

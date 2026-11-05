@@ -1,5 +1,15 @@
 # Veronica 项目状态
 
+[CT258 成熟registry验签入口与复用供给](plans/CT258_NPM_REGISTRY_VERIFIER_PREFLIGHT.md)
+accepted / npm-registry-verifier-static-preflight：选已锁SSlibKey公开P256
+入口，33同包源对原wheel/安装内容；四项crypto依赖仍在完整六包环境中。
+新用途的输入/时间/current/初始化与隔离未准入，安装执行/五false关闭。
+九文档/18新增本地链接、42源/metadata及25tree/38blob/33模块新关联
+定向核对通过；实质独立双审各P1/P2/P3=0/0/0，无未关闭必要finding。
+旧测试/完整性/许可按未影响范围复用；本次未导入候选/SDK或执行密码。
+有限accepted仅静态入口/供给关联/前置清单，registry新用途、完整current
+及候选安装执行未准入，五false保持，不提高Contract/Gate成熟度。
+
 [CT257 npm registry TUF keys前置](plans/CT257_NPM_TUF_KEYS.md)
 accepted / npm-tuf-keys-preflight：固定候选外2121-byte keys/单独npm委派，
 扩既有Python TUF精确第三目标，29本地测试通过。

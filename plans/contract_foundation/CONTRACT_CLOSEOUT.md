@@ -1,5 +1,16 @@
 # Contract 当前收口板与首个 Application 闭环
 
+## Suite3633n本版manifest／producer目标受阻
+
+[CT254](../CT254_GPGSUITE_PRODUCER_BINDING.md)标记blocked，旧更新/
+诊断元数据不足以绑定本版实际组件/对应源/维护。受阻记录的验证/
+发布不等目标通过；需本版原输入或明确新取证范围恢复，安装执行/
+获取后继和五false保持，不补来源/原builder或提高Contract/Gate。
+
+受阻记录九文档/14新增或变更链接、十一原件/新源关系等定向验证通过，
+独立实质双审均P1/P2/P3=0/0/0；旧检查按未受影响范围复用。
+目标仍blocked，不把记录验证/双审/发布记为绑定通过。
+
 ## Suite3633n组件与对应源停点
 
 [CT253](../CT253_MACGPG_COMPONENT_SOURCE_PREFLIGHT.md)核新MacGPG原分支

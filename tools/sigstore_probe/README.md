@@ -1,5 +1,9 @@
 # 单一 Sigstore 候选的静态采集表
 
+[Suite3633n manifest／producer核定](GPGSUITE_PRODUCER_BINDING.md)当前
+目标受阻：旧更新/诊断入口不能提供本版绑定。仅受阻记录可验证
+发布，需本版原输入恢复，不自动同义调查；安装执行与五false关闭。
+
 [Suite3633n组件/对应源前置](MACGPG_COMPONENT_SOURCE_PREFLIGHT.md)核
 另一条MacGPG2.5原分支、十三项精确声明及上游源/补丁维护边界。
 新源不能证明Suite实际组件，producer/适用维护和隔离未闭，安装

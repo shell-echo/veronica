@@ -1,5 +1,10 @@
 # 实施切片计划索引
 
+[CT249 成熟sumdb客户端供给与执行前置](CT249_SUMDB_CLIENT_PREFLIGHT.md)
+`accepted / sumdb-client-static-preflight`：核单一官方Client实际入口、
+完整固定module/回调与同包初始化；记录包含/一致性尚不执行，Go与
+目标安装执行关闭、五false；实质独立双审均0/0/0。
+
 [CT248 Snappy h1与checkpoint有限核验](CT248_SNAPPY_H1_CHECKPOINT.md)
 `accepted / snappy-h1-checkpoint-observation`：受限新用途执行前双审
 通过，24项测试及固定两h1/两树签名通过；执行后实质独立双审均P1/P2/P3=0/0/0。

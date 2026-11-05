@@ -1,5 +1,13 @@
 # Veronica 项目状态
 
+[CT249 成熟sumdb客户端供给与执行前置](plans/CT249_SUMDB_CLIENT_PREFLIGHT.md)
+`accepted / sumdb-client-static-preflight`：选固定官方Client/ClientOps，
+已核完整ZIP133成员/501592 bytes与固定原树、公共认证顺序/回调及
+六包12生产源边界。记录包含/一致性未执行，模块图/Go独立运行前置
+及发行/current未闭，安装执行关闭、五false；实质独立双审均P1/P2/P3=0/0/0。
+十路径1196链接/22原件/七保护资产检查通过；旧24与50+50按未变
+输入仅复用，无新SDK/Go/密码运行。
+
 [CT248 Snappy h1与checkpoint有限核验](plans/CT248_SNAPPY_H1_CHECKPOINT.md)
 `accepted / snappy-h1-checkpoint-observation`：执行前独立双审均0/0/0；
 24项定向测试、固定两h1与两树签名通过，执行后实质独立双审均0/0/0。仅树签名，

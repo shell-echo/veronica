@@ -1,5 +1,12 @@
 # Contract 当前收口板与首个 Application 闭环
 
+## 成熟sumdb客户端的有限供给与前置
+
+[CT249](../CT249_SUMDB_CLIENT_PREFLIGHT.md)核官方完整Client精确
+模块供给、认证链/回调及运行前置；未运行record包含或树一致性。
+五false、Go/目标安装执行关闭，Veronica来源/授权与原builder缺口
+保持；仅静态切片，不形成Contract/Gate，实质独立双审均P1/P2/P3=0/0/0。
+
 ## 固定h1与日志签名的有限切片
 
 [CT248](../CT248_SNAPPY_H1_CHECKPOINT.md)当前核薄适配及既有公开

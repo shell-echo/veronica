@@ -1,5 +1,9 @@
 # 单模块离线构建的 Go 执行前置
 
+[官方sumdb客户端前置](SUMDB_CLIENT_PREFLIGHT.md)选择固定完整
+x/mod Client，模块go1.25.0/x/tools声明与源码import分别核；没有
+运行Go或解析完整模块图，本页独立发行/系统/隔离前置继续阻断。
+
 [h1/checkpoint有限核定](SNAPPY_H1_CHECKPOINT.md)不补Go执行前置。
 固定两个h1及树签名已经通过，记录包含/一致性及独立发行权/current
 仍须分别关闭；本页目标安装、执行、构建和解码继续关闭。

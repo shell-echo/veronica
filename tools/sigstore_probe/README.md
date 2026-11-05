@@ -1,5 +1,9 @@
 # 单一 Sigstore 候选的静态采集表
 
+[成熟sumdb客户端前置](SUMDB_CLIENT_PREFLIGHT.md)补固定完整SDK
+供给、实际公共入口/回调及同包初始化。包含/一致性与Go独立运行仍
+未闭，SDK/目标安装执行关闭、五false；不扩自制Merkle客户端。
+
 [固定Snappy h1与checkpoint](SNAPPY_H1_CHECKPOINT.md)核两个转录和
 两树签名的有限用途；执行前双审、24测试及实际两h1/两签名通过，
 执行后实质独立双审均0/0/0。

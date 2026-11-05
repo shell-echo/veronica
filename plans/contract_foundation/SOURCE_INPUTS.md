@@ -1,5 +1,13 @@
 # C3 来源接口与未证义务
 
+## 成熟sumdb完整客户端的前置
+
+[当前核定](../../tools/sigstore_probe/SUMDB_CLIENT_PREFLIGHT.md)固定
+x/mod单候选、完整module原源关系及ClientOps/timeline入口；两精确
+checkpoint的拟议seed映射仅静态，不认证record、publisher或current。
+模块图/Go执行前置仍缺，五false及安装执行关闭，C1/机器与原builder
+缺口保持，不提高平台成熟度；实质独立双审均P1/P2/P3=0/0/0。
+
 ## 固定h1与checkpoint边界
 
 [当前核定](../../tools/sigstore_probe/SNAPPY_H1_CHECKPOINT.md)限定固定

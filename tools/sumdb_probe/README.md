@@ -1,5 +1,10 @@
 # 固定模块的 h1 与 checkpoint 观察
 
+[后继完整sumdb客户端前置](../sigstore_probe/SUMDB_CLIENT_PREFLIGHT.md)
+核单一成熟Client的精确供给/回调和两seed输入映射；Go尚未准入，
+实际包含/一致性未执行。本目录有限Hash1/Ed25519用途不扩大成完整
+日志客户端，不新增运行入口或依赖。
+
 本目录只供 [CT248](../../plans/CT248_SNAPPY_H1_CHECKPOINT.md) 的受限
 Repository 诊断。有限归一化适配只处理已锁 Snappy v1.0.0 ZIP/mod；
 成熟 SHA256 生成转录，现有 cryptography50.0.2 公开 Ed25519 API 验证

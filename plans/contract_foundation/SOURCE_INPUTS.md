@@ -1,5 +1,15 @@
 # C3 来源接口与未证义务
 
+## MacGPG官方发行与维护前置
+
+[当前核定](../../tools/sigstore_probe/MACGPG_DISTRIBUTION_PREFLIGHT.md)
+补原渠道/候选外身份、旧源常规维护EOL与本版覆盖缺口；不把Suite
+新发行号、团队线索或网页摘要当精确发行/current/安全认证。制品
+后继与安装执行关闭、五false，不补Veronica来源/授权或原builder，
+C1/机器不变，不提高平台成熟度。
+九文档/五原件等定向核对通过；访问偏差已记录纠正，修正后独立
+双审均P1/P2/P3=0/0/0，旧检查按未受影响范围复用，无新候选执行。
+
 ## 成熟OpenPGP入口及独立供给边界
 
 [当前核定](../../tools/sigstore_probe/OPENPGP_ENTRY_SUPPLY.md)补完整

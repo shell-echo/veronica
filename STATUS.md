@@ -1,5 +1,12 @@
 # Veronica 项目状态
 
+[CT252 MacGPG版本化发行与维护前置](plans/CT252_MACGPG_DISTRIBUTION_PREFLIGHT.md)
+`accepted / macgpg-distribution-static-preflight`：核官方2026.1/
+3633n频道、候选外主指纹/Apple团队线索及原源EOL边界；本版实际
+组件/延长维护、独立认证与运行前置未闭，获取后继及安装执行关闭、五false。
+九文档/五原件/十二网页来源观察的定向核对通过；访问偏差已记录
+纠正，修正后独立双审均0/0/0。旧检查按未影响范围复用，无新候选执行。
+
 [CT251 成熟OpenPGP入口与独立供给](plans/CT251_OPENPGP_ENTRY_SUPPLY.md)
 `accepted / openpgp-entry-supply-static-preflight`：核完整GnuPG
 detached/机器状态入口及固定MacGPG原包装路线；公开接口有依据，

@@ -1,5 +1,13 @@
 # Contract 当前收口板与首个 Application 闭环
 
+## MacGPG官方版本化渠道与维护停点
+
+[CT252](../CT252_MACGPG_DISTRIBUTION_PREFLIGHT.md)核发行频道与候选外
+身份声明，明确旧源EOL及本版维护/认证缺口。精确制品后继、安装
+执行与五项准入继续关闭，未认证Go或补原builder，不提高Contract/Gate。
+九文档/五原件等定向检查通过；访问偏差已记录纠正，修正后独立
+双审均0/0/0；旧检查按未受影响范围复用，无候选或密码运行。
+
 ## 成熟OpenPGP入口与供给前置
 
 [CT251](../CT251_OPENPGP_ENTRY_SUPPLY.md)核完整GnuPG公开入口及固定

@@ -1,5 +1,9 @@
 # 单一 Sigstore 候选的静态采集表
 
+[MacGPG版本化发行与维护前置](MACGPG_DISTRIBUTION_PREFLIGHT.md)补
+官方频道/候选外身份及旧源上游EOL；新Suite号不证明实际组件和
+厂商维护。精确制品后继/运行前置未闭，安装执行关闭、五false。
+
 [成熟OpenPGP入口与独立供给](OPENPGP_ENTRY_SUPPLY.md)核完整GnuPG
 公开detached/状态边界及固定MacGPG包装、14项供给声明/签名输入和
 联网配置；实际发行认证/current/完整许可安全与隔离未闭，安装

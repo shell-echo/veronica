@@ -1,5 +1,11 @@
 # 实施切片计划索引
 
+[CT252 MacGPG版本化发行与维护前置](CT252_MACGPG_DISTRIBUTION_PREFLIGHT.md)
+`accepted / macgpg-distribution-static-preflight`：先核官方频道、
+候选外发行身份和当前维护，再判断精确制品/隔离前置；未知保持
+获取后继及安装执行关闭、五false，不从新Suite标签推断旧组件受维护。
+九文档/五原件定向检查通过；访问偏差已记录纠正，修正后双审均0/0/0。
+
 [CT251 成熟OpenPGP入口与独立供给](CT251_OPENPGP_ENTRY_SUPPLY.md)
 `accepted / openpgp-entry-supply-static-preflight`：核固定MacGPG2原
 路线与GnuPG公开验签/状态语义；发行/current与运行前置未闭时继续

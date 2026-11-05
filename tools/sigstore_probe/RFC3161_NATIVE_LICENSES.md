@@ -110,7 +110,9 @@ unicode-ident的Unicode-3.0、target-lexicon的LLVM exception、self_cell的GPL
 
 ## 未关闭义务与使用边界
 
-- tsp-asn1的certificate.rs来源/双许可适用原文上下文尚缺，原空Cargo/SBOM不补写。
+- [tsp-asn1单文件核定](TSP_ASN1_PROVENANCE.md)已对回创建/改依赖/迁移及原
+  PyCA同字节块/许可时点；现存本地类型与修改的来源/双许可适用上下文仍缺，
+  原空Cargo/SBOM不补写，不以PyCA正文自动消除该缺口。
 - 命名/manifest导向材料不能证明所有文件header、复制代码与vendored通知已穷尽；
   完整归属/使用/分发条件及实际采用的许可分支仍须核定。
 - 实际native精确编入/linked库与平台依赖、其它三个native候选的许可不由本页关闭。

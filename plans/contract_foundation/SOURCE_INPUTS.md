@@ -1,5 +1,91 @@
 # C3 来源接口与未证义务
 
+## Suite3633n原manifest／producer输入受阻
+
+[当前核定](../../tools/sigstore_probe/GPGSUITE_PRODUCER_BINDING.md)
+确认旧更新/诊断入口不能补本版绑定，目标blocked；仅记录可验证/
+发布，需本版原manifest/producer/对应源与维护输入恢复，不自动
+同义调查。五false/安装执行与获取后继关闭，不补Veronica来源/
+授权或原builder，C1/机器不变，不提高平台成熟度。
+
+受阻记录九文档/14新增或变更链接、十一原件/新源关系等定向验证通过，
+独立实质双审均P1/P2/P3=0/0/0；旧检查按未受影响范围复用。
+目标仍blocked，不把记录验证/双审/发布记为绑定通过。
+
+## Suite3633n组件及对应源的有限核定
+
+[当前核定](../../tools/sigstore_probe/MACGPG_COMPONENT_SOURCE_PREFLIGHT.md)
+补新MacGPG2.5原分支/十三项声明及两核心上游源和补丁维护边界，
+不能替Suite实际成员/producer对应源或完整适用维护。获取后继/
+安装执行关闭、五false，不补Veronica来源/授权或原builder，C1/
+机器不变，不提高平台成熟度。
+九文档/40原件等定向静态核对通过，实质独立双审均0/0/0；旧检查
+按未影响范围复用，没有新制品链接读取或候选/密码运行。
+
+## MacGPG官方发行与维护前置
+
+[当前核定](../../tools/sigstore_probe/MACGPG_DISTRIBUTION_PREFLIGHT.md)
+补原渠道/候选外身份、旧源常规维护EOL与本版覆盖缺口；不把Suite
+新发行号、团队线索或网页摘要当精确发行/current/安全认证。制品
+后继与安装执行关闭、五false，不补Veronica来源/授权或原builder，
+C1/机器不变，不提高平台成熟度。
+九文档/五原件等定向核对通过；访问偏差已记录纠正，修正后独立
+双审均P1/P2/P3=0/0/0，旧检查按未受影响范围复用，无新候选执行。
+
+## 成熟OpenPGP入口及独立供给边界
+
+[当前核定](../../tools/sigstore_probe/OPENPGP_ENTRY_SUPPLY.md)补完整
+GnuPG公开detached/机器状态与固定MacGPG包装/供给声明；不把源码、
+数学签名或无撤销观察当独立发行/current。实际制品/身份/完整许可
+安全与隔离未闭，五false和安装执行关闭；不提供Veronica来源/授权，
+原builder与C1/机器不变，不提高平台成熟度。
+九文档/26原件等定向静态检查通过，实质独立双审均P1/P2/P3=0/0/0。
+
+## Go独立验签与模块声明库存
+
+[当前核定](../../tools/sigstore_probe/GO_AUTH_MODULE_GRAPH_PREFLIGHT.md)
+闭合替代验签候选不满足现有前置的具体原因及固定tools声明输入；
+未验.asc/当前证书/运行或图解析，五false/安装执行关闭，C1/机器、
+原builder及Veronica来源/授权缺口保持；实质独立双审均P1/P2/P3=0/0/0。
+
+## 成熟sumdb完整客户端的前置
+
+[当前核定](../../tools/sigstore_probe/SUMDB_CLIENT_PREFLIGHT.md)固定
+x/mod单候选、完整module原源关系及ClientOps/timeline入口；两精确
+checkpoint的拟议seed映射仅静态，不认证record、publisher或current。
+模块图/Go执行前置仍缺，五false及安装执行关闭，C1/机器与原builder
+缺口保持，不提高平台成熟度；实质独立双审均P1/P2/P3=0/0/0。
+
+## 固定h1与checkpoint边界
+
+[当前核定](../../tools/sigstore_probe/SNAPPY_H1_CHECKPOINT.md)限定固定
+ZIP/mod转录和两树签名；执行前双审通过、24测试与两h1/两签名通过，
+执行后实质独立双审均0/0/0。
+记录包含/一致性、独立发行授权/current仍未闭，五false/安装执行关闭；
+不提供Veronica来源/授权，不补原builder，C1/机器不变。
+
+## 完整module供给与Go构建前置
+
+[完整ZIP供给](../../tools/sigstore_probe/SNAPPY_MODULE_SUPPLY.md)的23成员
+与固定原源一致；[Go执行前置](../../tools/sigstore_probe/GO_BUILD_EXECUTION_PREFLIGHT.md)
+补原archive三工具静态关系/反例与构建边界。h1/日志、独立发行/
+current、完整许可安全和隔离仍未闭，五false/安装执行关闭；不提供
+Veronica source/current/授权，C1/机器及原builder缺口保持。
+十页1187链接/十七原对象/十ZIP守卫/三工具静态正反例/五保护资产/
+两锁/五false核对通过；旧33+33未变，50+50/四拒绝/九守卫仅复用。
+实质独立双审均0/0/0，有限accepted不因完整供给提高来源认证或平台成熟度。
+
+## 成熟Snappy块解码器前置
+
+[静态核定](../../tools/sigstore_probe/SNAPPY_DECODER_PREFLIGHT.md)选择
+golang/snappy1.0.0/noasm单候选，核固定源/同包初始化/许可与分配边界。
+完整供给/发行认证/current、安全及Go执行未闭；未解码或解析bundle，
+五false/安装执行关闭。不产生Veronica source/current或授权，不补原
+builder缺口，C1/机器不变。九页1170本地链接/二十原对象/五保护资产/
+两锁/五false定向核对通过，三十原预期未执行；旧33+33未变，50+50/
+四拒绝与九项守卫证据仅复用，实质独立双审均0/0/0，有限accepted只
+覆盖静态前置记录，不提高任何来源认证或执行准入。
+
 ## 单一gh user压缩原件
 
 [供给核定](../../tools/sigstore_probe/GH_BUNDLE_SUPPLY.md)按既定repo/

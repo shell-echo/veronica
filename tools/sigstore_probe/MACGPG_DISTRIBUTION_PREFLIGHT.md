@@ -1,5 +1,10 @@
 # MacGPG官方发行渠道、候选外身份与维护停点
 
+[后继组件/对应源核定](MACGPG_COMPONENT_SOURCE_PREFLIGHT.md)发现另有
+新2.5源码分支及十三项精确原声明；本页旧dev EOL不迁移为新维护族
+结论。新分支仍未绑定Suite3633n内实际成员，vendor补丁/对应源/
+后续更正覆盖和运行未闭，安装执行与五false保持。
+
 本片核到版本化Suite渠道、GPGTools发行主指纹声明与候选外Apple
 团队线索；**没有完成实际MacGPG发行认证或当前维护准入**。先前
 GnuPG2.2.45/libgcrypt1.8.11源码路线的常规维护已结束，适用厂商

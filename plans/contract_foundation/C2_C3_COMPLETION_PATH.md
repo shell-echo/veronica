@@ -2,6 +2,12 @@
 
 ## 目标、输入和当前事实
 
+[Gate subject/Environment/Result/Evidence当前处置](GATE_INPUT_DISPOSITION.md)
+补428旧入口的当前解释/owner/phase与57新工作/19 scoped引用，实际Result
+仍direct需要原Evidence/Applicability/typedpredecessor；subject/Definition不
+预存未来结果，TrustPolicy exactGateclass不泛化原source认证。其余旧M12/
+当前增量/传递语义及完整C2/C3保原退出条件，不由引用数量代真实验证。
+
 [当前Witness覆盖/独立性/Evaluation处置](WITNESS_COVERAGE_DISPOSITION.md)将
 272旧入口按当前r34逐项解释，分43具体新工作并scoped复用31 WD子项；
 保原domain事实/执行/观察/evaluator、当前条件U2、negative每effect、六metric

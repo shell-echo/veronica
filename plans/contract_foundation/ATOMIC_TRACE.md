@@ -1,5 +1,12 @@
 # C2 原r29基线、r30 Grant与r31 OAD有限增量
 
+## 当前r34的Gate subject、Environment、Result与Evidence
+
+[CT286逐项处置](GATE_INPUT_DISPOSITION.md)承接428旧入口/97source，57新
+工作及19 WD/WC scoped引用；typedsubject与actualGate、Environment ownhead/
+底层source、Manifest/producer/Trust/Result及13Gate方向分开。原32表及
+CT284285不变，753旧入口有当前处置不等完整r34全源/C2/C3通过。
+
 ## 当前r34的Witness覆盖、执行与Evaluation
 
 [CT285当前处置](WITNESS_COVERAGE_DISPOSITION.md)承接余下以M10为主源的

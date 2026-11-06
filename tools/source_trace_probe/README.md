@@ -62,3 +62,17 @@ python3 -I -B tools/source_trace_probe/test_member03_map.py
 
 固定两版member03、BP02来源/义务与四增量表共八输入，另两代码/映射，
 最小无Git副本11文件；旧member00/01/02代码测试未改，不重跑旧矩阵。
+
+## member04独立有限入口
+
+[member04多版本来源](../../plans/contract_foundation/BP03_MEMBER04_REANCHOR.md)
+定位121旧单位/135原记录及两新增区域，G30-S038明确changed，原四
+approval-use writer/key阻塞保留；覆盖不证明全语义/current或准入。
+
+```sh
+python3 -I -B tools/source_trace_probe/member04_map.py
+python3 -I -B tools/source_trace_probe/test_member04_map.py
+```
+
+11固定输入加两代码/映射，最小无Git副本14文件；不重跑旧工具/矩阵，
+不是完整包或全repo noGit验证。profile重叠只保原scope，不加总成功义务。

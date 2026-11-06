@@ -1,5 +1,12 @@
 # Contract 当前收口板与首个 Application 闭环
 
+## member04差异及既有profile定位
+
+[CT272](../CT272_BP03_MEMBER04_SOURCE_REANCHOR.md)完成[121旧单位/135记录定位](BP03_MEMBER04_REANCHOR.md)，
+显式分开identity、G30-S038 read权限限定改写及两新增区域，原四
+approval-use原子缺口继续blocked。来源联合覆盖不提升全语义、真实
+current或C2/C3，旧表/机器/guard和安装执行关闭保持。
+
 ## member03差异与原覆盖范围
 
 [CT271](../CT271_BP02_MEMBER03_SOURCE_REANCHOR.md)完成[117单位来源定位](BP02_MEMBER03_REANCHOR.md)，

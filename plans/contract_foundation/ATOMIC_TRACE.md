@@ -1,5 +1,13 @@
 # C2 原r29基线、r30 Grant与r31 OAD有限增量
 
+## member04多版本来源联合定位
+
+[CT272](../CT272_BP03_MEMBER04_SOURCE_REANCHOR.md)的[有限映射](BP03_MEMBER04_REANCHOR.md)
+定位121旧单位及135原profile记录到r34，含一条Grant read权限限定的
+实际改写与两新增区域。联合来源覆盖不等义务穷尽/语义迁移，原profile
+和四approval-use writer/key blocked保持；32CSV/机器/包未改，C2/U2/C3
+与认证/安装执行前置继续开放，不用同名BP03/Grant key修补原owner。
+
 ## member03当前定位与原producer缺口
 
 [CT271](../CT271_BP02_MEMBER03_SOURCE_REANCHOR.md)的[有限映射](BP02_MEMBER03_REANCHOR.md)

@@ -1,5 +1,14 @@
 # C3 来源接口与未证义务
 
+## Witness真实实现、观察与Evaluation的具体缺项
+
+[CT285逐行分派](WITNESS_COVERAGE_DISPOSITION.md)为272旧入口补当前含义，
+43新工作含逐coverage native链、real source/build/state/lifetime/adapter/
+actual work/独立失败、每effect absence、六metric原source及三个条件U2；
+31 WD只按实际scope复用，全部保持open/not_executed。CT47自设owner/固定
+共同Environment/聚合absence及CT48 verified/source_kind仅原r27合成素材，
+不重标当前认证/measurement；真实服务未部署也不自动转Blueprint缺口。
+
 ## Witness设计、Applicability及phase的具体缺项
 
 [CT284当前分派](WITNESS_DESIGN_DISPOSITION.md)将53旧入口核为当前原文/

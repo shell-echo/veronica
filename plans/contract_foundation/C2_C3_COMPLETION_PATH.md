@@ -2,6 +2,12 @@
 
 ## 目标、输入和当前事实
 
+[当前Witness覆盖/独立性/Evaluation处置](WITNESS_COVERAGE_DISPOSITION.md)将
+272旧入口按当前r34逐项解释，分43具体新工作并scoped复用31 WD子项；
+保原domain事实/执行/观察/evaluator、当前条件U2、negative每effect、六metric
+原source和readiness/Approval/商业/BP03独立边。仅C2有限分派，原表及全部
+C3/完整当前原子穷尽和传递依赖退出不由此完成。
+
 [当前Witness设计与phase处置](WITNESS_DESIGN_DISPOSITION.md)推进真正的局部
 语义迁移：53旧入口逐项对应r34含义/已有覆盖，39缺项有主要源、反向父项、
 责任及五类预期。具体缺口仍open；原32表/860 BP05旧行不改标。旧CT46的

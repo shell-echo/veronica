@@ -1,5 +1,13 @@
 # C2 原r29基线、r30 Grant与r31 OAD有限增量
 
+## 当前r34的Witness覆盖、执行与Evaluation
+
+[CT285当前处置](WITNESS_COVERAGE_DISPOSITION.md)承接余下以M10为主源的
+272旧入口，43新工作和31 WD scoped引用逐项分派。Memory/Provider三原fact/
+approval-use仅在实际选中原分支依赖；negative的outcome与各effectabsence、
+Kernel两real/零per-profile、六metric源及production独立许可不混。原32表/
+CT284的53/39不改，325旧入口有当前处置不等当前全域或C3关闭。
+
 ## 当前r34的Witness设计与phase语义处置
 
 [CT284逐行处置](WITNESS_DESIGN_DISPOSITION.md)处理O-05-0001至0046及0854

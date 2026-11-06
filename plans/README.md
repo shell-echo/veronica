@@ -1,5 +1,11 @@
 # 实施切片计划索引
 
+[CT264 复用分段补齐Docker制品与Apple/guest核定](CT264_DOCKER_COMPLETE_ARTIFACT.md)
+blocked / guest-source-maintenance-binding：完整DMG/SHA、内外Apple、
+所选实际清单/封印与只读回收通过；十一文档/14新增链接及新收据核
+通过，独立双审各0/0/0。guest图/源码补丁、许可维护/运行前置未闭，
+安装执行/VM/SDK与五false关闭；发布不等完整供给或运行准入。
+
 [CT263 Docker完整制品/Apple认证与guest绑定](CT263_DOCKER_ARTIFACT_INTAKE.md)
 blocked / docker-artifact-intake：条件Range及一次自适应续取取得96MiB
 完整范围，HTTPS连接失败后停止；非完整制品，未进入Apple或guest读取。

@@ -1,5 +1,10 @@
 # Docker完整制品获取与Apple/guest核定停点
 
+后继[完整对象与Apple/guest静态清单](DOCKER_DESKTOP_COMPLETE_ARTIFACT.md)
+已复用本片96MiB补全同一固定DMG并核整件SHA、内外Apple认证和所选
+封印文件；完整guest源码/维护与执行前置仍未闭。以下保留本片原范围
+及受阻证据，不作为当前仍缺完整对象的结论。
+
 当前**blocked**：固定4.98.0/245422 Mac arm64，只取得96MiB不重叠完整
 范围，未取得572651785-byte完整DMG。未进入Apple认证、image检查或
 挂载，因此本版VM/guest清单、对应源码/补丁和维护绑定仍未知。

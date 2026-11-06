@@ -1,5 +1,10 @@
 # 单一 Sigstore 候选的静态采集表
 
+[Docker完整制品、Apple与guest静态清单](DOCKER_DESKTOP_COMPLETE_ARTIFACT.md)
+已核完整SHA、内外Apple身份/Notarized Developer ID及所选资源封印。
+guest包图/源码补丁、许可维护与实际target/OS硬界未闭，安装执行、
+VM/SDK与五false关闭；38旧项复用，5密码/完整初始化未跑。
+
 [Docker完整制品/Apple与guest停点](DOCKER_DESKTOP_ARTIFACT.md)新增成熟
 条件Range获取与96MiB完整范围收据；持续传输受阻，完整DMG/独立认证/
 本版guest-source维护未闭，不安装执行，不改SDK关闭守卫和五false。

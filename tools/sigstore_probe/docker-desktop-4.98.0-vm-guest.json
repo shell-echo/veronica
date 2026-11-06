@@ -1,0 +1,198 @@
+{
+  "purpose": "Repository static artifact inventory; not Contract, full guest SBOM, runtime graph, source/maintenance attestation or execution admission",
+  "observed_at": "2026-11-06T05:31:30.379193+00:00",
+  "artifact": {
+    "product": "Docker Desktop",
+    "version": "4.98.0",
+    "build": "245422",
+    "platform": "Mac arm64",
+    "url": "https://desktop.docker.com/mac/main/arm64/245422/Docker.dmg",
+    "bytes": 572651785,
+    "sha256": "9c6f13ce4edda2abf20d801552b6acb96acd3d64b3e91b50c4484353802758b5"
+  },
+  "apple_observations": {
+    "outer_strict_requirement": "anchor apple generic and certificate leaf[subject.OU] = \"9BNSXJN65R\"",
+    "outer_codesign_exit": 0,
+    "outer_gatekeeper": "accepted; Notarized Developer ID",
+    "outer_stapled_ticket_observed": true,
+    "inner_strict_deep_exit": 0,
+    "inner_gatekeeper": "accepted; Notarized Developer ID",
+    "observed_signer": "Developer ID Application: Docker Inc (9BNSXJN65R)",
+    "scope": "Exact static objects and system policy at observation; not independent source/CVE/current or execution proof"
+  },
+  "bundle_identity": {
+    "CFBundleIdentifier": "com.docker.docker",
+    "CFBundleShortVersionString": "4.98.0",
+    "CFBundleVersion": "245422",
+    "CFBundleExecutable": "com.docker.backend",
+    "LSMinimumSystemVersion": "14.0"
+  },
+  "sealed_component_declaration": {
+    "path": "Contents/Resources/componentsVersion.json",
+    "bytes": 494,
+    "sha256": "f7f6d4d7c0d757e45cf4605bcfe3392bd7afac83426639533d97237f8f5e46a1",
+    "files2_hash2_match": true,
+    "values": {
+      "gitCommit": "cd60164f8c91e91743b73d143cb3c8fe3041982e",
+      "appVersion": "4.98.0",
+      "buildNumber": "245422",
+      "channel": "main",
+      "dockerCLIVersion": "29.9.2",
+      "engineVersion": "29.9.2",
+      "buildxVersion": "v0.38.1",
+      "composeVersion": "v5.6.1",
+      "desktopCliVersion": "4.98.0",
+      "credentialHelpersVersion": "v0.9.12",
+      "kubernetesVersion": "v1.36.1",
+      "linuxVersion": "Ubuntu-7.0.0-33.33",
+      "profile": "production",
+      "dockerAgentVersion": "v1.152.0",
+      "gordonVersion": "v15"
+    },
+    "scope": "Vendor-declared values, not individually observed versions in desktop.img or runtime"
+  },
+  "selected_files": [
+    {
+      "path": "Contents/MacOS/com.docker.backend",
+      "bytes": 221803072,
+      "sha256": "843b1faec822b4a10091711e99d48e2bf1c08a95d04701b351439f3870c47e76",
+      "stat_stable": true,
+      "seal_hash2_present": false,
+      "seal_hash2_match": null,
+      "seal_entry_kind": "NoneType"
+    },
+    {
+      "path": "Contents/MacOS/com.docker.socket",
+      "bytes": 1640592,
+      "sha256": "3d2b3d69782b2809cdf2834be87ee0133cda5c6a2709c27909f3002dde179465",
+      "stat_stable": true,
+      "seal_hash2_present": false,
+      "seal_hash2_match": null,
+      "seal_entry_kind": [
+        "cdhash",
+        "requirement"
+      ]
+    },
+    {
+      "path": "Contents/MacOS/com.docker.virtualization",
+      "bytes": 17386832,
+      "sha256": "d5417e70917a6ccb5081f2714fc3a72d2f6f530589faf4bf0ead7019344a3c59",
+      "stat_stable": true,
+      "seal_hash2_present": false,
+      "seal_hash2_match": null,
+      "seal_entry_kind": [
+        "cdhash",
+        "requirement"
+      ]
+    },
+    {
+      "path": "Contents/Resources/linuxkit/desktop.img",
+      "bytes": 590200832,
+      "sha256": "bd74fe7a140d08ea66dba0309ecc412b478d0e7812b8b0cc18a3787868cfa9d0",
+      "stat_stable": true,
+      "seal_hash2_present": true,
+      "seal_hash2_match": true,
+      "seal_entry_kind": [
+        "hash2"
+      ]
+    },
+    {
+      "path": "Contents/Resources/linuxkit/kernel",
+      "bytes": 39200776,
+      "sha256": "e8576b7088c47232606cdffec3551e6f854ddc24753bb53cfe66eb1f4900568f",
+      "stat_stable": true,
+      "seal_hash2_present": true,
+      "seal_hash2_match": true,
+      "seal_entry_kind": [
+        "hash2"
+      ]
+    },
+    {
+      "path": "Contents/Resources/linuxkit/libMoltenVK.dylib",
+      "bytes": 7246944,
+      "sha256": "3602eee16caee2b1a6a566339944cf688531465c9237489324a09db8e50764fe",
+      "stat_stable": true,
+      "seal_hash2_present": true,
+      "seal_hash2_match": true,
+      "seal_entry_kind": [
+        "hash2"
+      ]
+    },
+    {
+      "path": "Contents/Resources/linuxkit/libepoxy.0.dylib",
+      "bytes": 1195520,
+      "sha256": "497c282ce90241634509383b24c048c23685db00d559534c238c85c909b2b94a",
+      "stat_stable": true,
+      "seal_hash2_present": true,
+      "seal_hash2_match": true,
+      "seal_entry_kind": [
+        "hash2"
+      ]
+    },
+    {
+      "path": "Contents/Resources/linuxkit/libkrun.dylib",
+      "bytes": 3405520,
+      "sha256": "8b78adc31b301c573401b2e5c1a0912f4e5401feb138b4aaeb95d6a0053c9844",
+      "stat_stable": true,
+      "seal_hash2_present": true,
+      "seal_hash2_match": true,
+      "seal_entry_kind": [
+        "hash2"
+      ]
+    },
+    {
+      "path": "Contents/Resources/linuxkit/libsailor.dylib",
+      "bytes": 12933856,
+      "sha256": "62d9ed64018029bd2f530c97f09d25ba12f6b0a456320a760e0927d2c8436776",
+      "stat_stable": true,
+      "seal_hash2_present": true,
+      "seal_hash2_match": true,
+      "seal_entry_kind": [
+        "hash2"
+      ]
+    },
+    {
+      "path": "Contents/Resources/linuxkit/libvirglrenderer.1.dylib",
+      "bytes": 2059456,
+      "sha256": "e01e3aac46067e8963902324a2af235d153fb34de4fd6d6072ac015eea044590",
+      "stat_stable": true,
+      "seal_hash2_present": true,
+      "seal_hash2_match": true,
+      "seal_entry_kind": [
+        "hash2"
+      ]
+    }
+  ],
+  "coverage": {
+    "inventory_entries": 264,
+    "linuxkit_regular_files": 7,
+    "selected_files": 10,
+    "selected_bytes": 897073400,
+    "data_files_with_matching_files2_hash2": 7,
+    "main_executable": "Primary CodeDirectory, strict verification; not a files2 hash2 entry",
+    "nested_host_code": "socket and virtualization have files2 cdhash/requirement, not full-file hash2",
+    "mount_readonly_observed": true,
+    "mount_detached": true,
+    "desktop_img_contents_parsed": false,
+    "complete_guest_package_graph": false,
+    "separate_initrd_rootfs": "No separate files observed in visible linuxkit directory; internal desktop.img layout unknown",
+    "licenses": "LICENSE.rtf and 7855916-byte OSS-LICENSES paths observed only; contents not read in this slice, no full license closure"
+  },
+  "open_bindings": [
+    "kernel full SHA to exact source, patches, build config and producer",
+    "desktop.img package/service/runtime graph to exact source, patches, licenses and producer",
+    "five sealed native dylibs to precise versions, sources, patches and applicable maintenance",
+    "host/native and component declaration to full source/license/maintenance closure",
+    "applicable current security coverage, including claimed CVE fixes, for exact selected bytes",
+    "dedicated actual target, OS isolation and host/VM resource hard limits"
+  ],
+  "admission": {
+    "installation": false,
+    "candidate_execution": false,
+    "vm_start": false,
+    "sdk_new_use": false,
+    "source_maintenance_closure": false,
+    "full_license_closure": false,
+    "original_five_flags": "unchanged false; this Docker-specific observation does not upgrade them"
+  }
+}

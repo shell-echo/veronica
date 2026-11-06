@@ -1,5 +1,14 @@
 # Veronica 项目状态
 
+[CT264 Docker完整制品、Apple与guest静态清单](plans/CT264_DOCKER_COMPLETE_ARTIFACT.md)
+blocked / guest-source-maintenance-binding：复用旧96MiB，完整572651785-byte
+DMG及SHA通过；本版内外Apple严格验签/Notarized Developer ID、所选
+实际清单及资源封印通过，两轮自有mount已卸载。guest包图/精确源码
+补丁、许可/维护及实际target/OS资源未闭，安装执行/VM/SDK与五false关闭。
+十一文档/14新增本地链接/新对象与原始收据定向核通过，独立双审各
+P1/P2/P3=0/0/0，无必要finding；38旧项复用，5密码/完整初始化未跑。
+发布仅交付上述已证结果与准确停点，不把未闭完整供给目标记为通过。
+
 [CT263 Docker完整制品/Apple与guest绑定](plans/CT263_DOCKER_ARTIFACT_INTAKE.md)
 blocked / docker-artifact-intake：条件Range核定并保留96MiB完整范围，
 续取因HTTPS连接错误停止；未取得完整DMG，不进入Apple/image/mount。

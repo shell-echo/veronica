@@ -1,5 +1,12 @@
 # C3 来源接口与未证义务
 
+## 完整Docker对象与独立Apple身份的范围
+
+[本版完整对象和静态清单](../../tools/sigstore_probe/DOCKER_DESKTOP_COMPLETE_ARTIFACT.md)
+已核整件SHA、内外Apple身份及所选封印文件；组件声明不能代完整guest
+包图、对应源码/补丁/许可或维护/current。上述绑定和实际target/OS硬界
+未闭，安装执行/VM/SDK及原五false保持关闭，不填Veronica来源授权。
+
 ## 条件Range与部分供给不代独立来源
 
 [Docker完整制品取证](../../tools/sigstore_probe/DOCKER_DESKTOP_ARTIFACT.md)

@@ -1,5 +1,12 @@
 # Contract 当前收口板与首个 Application 闭环
 
+## Docker完整对象、Apple与guest静态清单停点
+
+[CT264](../CT264_DOCKER_COMPLETE_ARTIFACT.md)补齐完整DMG，核独立Apple
+静态认证、实际所选文件/资源封印与只读回收。完整guest图及源码/
+补丁/许可/维护绑定、实际target和OS资源仍未闭；38旧项复用，
+5密码/完整SDK未跑，安装执行/VM/SDK与五false关闭，不提高Contract/Gate。
+
 ## Docker完整制品获取受阻
 
 [CT263](../CT263_DOCKER_ARTIFACT_INTAKE.md)通过条件Range保留96MiB完整

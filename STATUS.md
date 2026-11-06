@@ -1,5 +1,11 @@
 # Veronica 项目状态
 
+[CT276 member08差异与原可靠性来源](plans/CT276_BP04_MEMBER08_SOURCE_REANCHOR.md)
+accepted / bp04-member08-source-reanchor：97旧单位（96literal/
+1identity）已定位；17测试/11文件最小无Git读取通过，独立双审各0/0/0。
+四空选择、714原definition_gap、4/8/5及物理write前置保持，不提升
+语义/可靠性、TF00/C6/Gate或安装执行准入。
+
 [CT275 member07差异与原安全来源](plans/CT275_BP03R3_MEMBER07_SOURCE_REANCHOR.md)
 accepted / bp03r3-member07-source-reanchor：136旧单位（135literal/
 1identity）已定位；17测试/11文件最小无Git读取通过，独立双审各0/0/0。

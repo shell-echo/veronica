@@ -1,5 +1,14 @@
 # C2 原r29基线、r30 Grant与r31 OAD有限增量
 
+## member08当前定位与原物理write前置
+
+[CT276](../CT276_BP04_MEMBER08_SOURCE_REANCHOR.md)的[有限定位](BP04_MEMBER08_REANCHOR.md)
+给原97单位提供r34位置（96literal/1identity），四空选择不推N/A。
+原714 definition_gap/refnone及4/8/5来源/proof/阶段待核与物理write
+前置保持，不补issuer/未来输出或将全BP04标blocked；原TF00/App非
+平台行不升C6/Gate。原32表/机器/包不改，定位不证明语义、可靠性/
+current或实际端点效果，C2/U2/C3与认证/安装执行未闭。
+
 ## member07当前来源与原安全证明范围
 
 [CT275](../CT275_BP03R3_MEMBER07_SOURCE_REANCHOR.md)的[有限定位](BP03R3_MEMBER07_REANCHOR.md)

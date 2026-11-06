@@ -2,6 +2,10 @@
 
 ## C2/C3当前恢复入口
 
+[owner分配提案](OWNER_ALLOCATION_BLUEPRINT_PROPOSAL.md)准备Memory/Provider/
+approval-use原writer/key缺口的具体选择，仍非权威；真实source/current与
+全部C3规范边继续独立验收，不由提案的writer名字获得认证或运行许可。
+
 [当前收口路径](C2_C3_COMPLETION_PATH.md)区分三组仍需上游决定的owner
 缺口、可忠实编码的当前语义及App实际服务责任。原Memory6/Provider3/
 approval-use问题经完整r34核查仍在；不能据已知consumer、领域标签或

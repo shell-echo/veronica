@@ -2,6 +2,9 @@
 
 ## 当前全域收口与owner缺口恢复
 
+[独立owner提案](OWNER_ALLOCATION_BLUEPRINT_PROPOSAL.md)准备精确恢复选择，
+尚未发行/接受或改选C1；原13行/32CSV及当前全域退出边界不因提案改变。
+
 [C2/C3当前路径](C2_C3_COMPLETION_PATH.md)核定原13行对应三组问题在
 完整accepted r34中仍在：Memory具体fact authority、Provider三原fact
 issuer/source seam、approval-use writer/key与OAD co-commit边界。

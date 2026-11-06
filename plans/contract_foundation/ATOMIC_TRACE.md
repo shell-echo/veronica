@@ -1,5 +1,11 @@
 # C2 原r29基线、r30 Grant与r31 OAD有限增量
 
+[CT287 freeze、支持与生产处置](FREEZE_SUPPORT_DISPOSITION.md)补原860入口最后107，
+与CT284/285/286的753不交叠；39当前source、34新工作/49 scoped引用，
+506direct/175context分别反查。逐原子保原predicate/cases及当前owner/phase，
+原source/32表不改。表图验证及修正独立双审各0/0/0，原P2关闭，所有C3open/case未执行；
+860是旧入口集合，不是当前全r34原子总数或C2完成声明。
+
 ## 当前r34的Gate subject、Environment、Result与Evidence
 
 [CT286逐项处置](GATE_INPUT_DISPOSITION.md)承接428旧入口/97source，57新

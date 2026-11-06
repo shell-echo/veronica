@@ -1,5 +1,12 @@
 # Contract 当前收口板与首个 Application 闭环
 
+[CT287 r34 freeze/support/生产处置](FREEZE_SUPPORT_DISPOSITION.md)补107旧入口/39源，
+34新工作与49 scoped复用，506direct/175context分别双向；验证与修正独立双审各0/0/0。
+加前三片组成旧860入口完整集合，当前全r34增量、传递含义、U2及全域
+C2/C3仍按下方原退出条件核定；C3全部open/case未执行。八前序+独立
+KF Gate、真实Evidence与Approval的已有readiness保direct，未来publication/
+application/OAD按实际阶段；原owner/C1及安装执行关闭不变。
+
 ## C2/C3持续目标的当前执行入口
 
 [CT286 Gate输入与Evidence处置](GATE_INPUT_DISPOSITION.md)续核428旧入口，

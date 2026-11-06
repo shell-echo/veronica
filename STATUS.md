@@ -1,5 +1,10 @@
 # Veronica 项目状态
 
+[CT287 r34 freeze、支持与生产边界处置](plans/CT287_FREEZE_SUPPORT_DISPOSITION.md)
+accepted有限C2处置：107旧入口/34新工作/49 scoped复用，506direct/175context及39源
+已核，修正独立双审各0/0/0，原P2关闭。与前三片合原860入口，不等当前全域原子穷尽/C2C3；
+实际前置与未来消费分开，原owner/C1 r34/安装执行关闭保持。
+
 [CT286 r34 Gate subject/Environment/Result/Evidence处置](plans/CT286_GATE_INPUT_DISPOSITION.md)
 accepted有限C2处置：428旧入口/57新工作/19 scoped复用，934direct/1098
 context及97当前位置已核，实质独立双审各0/0/0，无必要finding。

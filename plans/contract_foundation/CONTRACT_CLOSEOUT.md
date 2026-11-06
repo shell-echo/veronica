@@ -1,5 +1,12 @@
 # Contract 当前收口板与首个 Application 闭环
 
+## member03差异与原覆盖范围
+
+[CT271](../CT271_BP02_MEMBER03_SOURCE_REANCHOR.md)完成[117单位来源定位](BP02_MEMBER03_REANCHOR.md)，
+唯一revision声明变化不升级旧义务；四表空选择不等N/A/全覆盖，三原
+producer记录继续blueprint_blocked。本片不跨成员/ADR裁定writer是否
+已被当前架构定义，C2/C3/真实认证和安装执行仍保持未闭。
+
 ## member02来源定位与既有Grant范围
 
 [CT270](../CT270_BP01_MEMBER02_SOURCE_REANCHOR.md)完成[118单位/11既有记录定位](BP01_MEMBER02_REANCHOR.md)

@@ -1,5 +1,13 @@
 # C2 原r29基线、r30 Grant与r31 OAD有限增量
 
+## member03当前定位与原producer缺口
+
+[CT271](../CT271_BP02_MEMBER03_SOURCE_REANCHOR.md)的[有限映射](BP02_MEMBER03_REANCHOR.md)
+定位原member03全部117单位到r34，116字面同/1identity。四增量表无该
+成员record只限固定表，三provider原事实writer缺口沿旧r29行及跨ADR
+关联保blueprint_blocked，不重裁全局r34 issuer；32表/机器/上游包不改。
+定位不退出C2/U2/C3，不解除认证/安装执行关闭或其它原owner停止点。
+
 ## member02当前来源及有限Grant关联
 
 [CT270](../CT270_BP01_MEMBER02_SOURCE_REANCHOR.md)的[独立定位](BP01_MEMBER02_REANCHOR.md)

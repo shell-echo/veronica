@@ -48,3 +48,17 @@ python3 -I -B tools/source_trace_probe/test_member02_map.py
 
 固定三版member02与五来源表共八输入，另含两代码和映射，最小无Git
 副本共11文件；不是完整包或全项目无Git验收。测试不执行领域规则。
+
+## member03独立有限入口
+
+[member03差异/原覆盖](../../plans/contract_foundation/BP02_MEMBER03_REANCHOR.md)
+定位117旧单位和唯一revision声明变化，保四空表有限观察及三producer
+原阻塞，不从相同文字或空表推N/A/新writer/真实认证。
+
+```sh
+python3 -I -B tools/source_trace_probe/member03_map.py
+python3 -I -B tools/source_trace_probe/test_member03_map.py
+```
+
+固定两版member03、BP02来源/义务与四增量表共八输入，另两代码/映射，
+最小无Git副本11文件；旧member00/01/02代码测试未改，不重跑旧矩阵。

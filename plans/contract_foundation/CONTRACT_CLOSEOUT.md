@@ -1,5 +1,75 @@
 # Contract 当前收口板与首个 Application 闭环
 
+## member09来源同一与原准入范围
+
+[CT277](../CT277_BP02R3_MEMBER09_SOURCE_REANCHOR.md)完成[61单位literal定位](BP02R3_MEMBER09_REANCHOR.md)，
+同成员字节相同不改C1当前r34选择；四空表不推N/A或规范zero target。
+原367缺口及显式空target/test/qualification/formal独立边界保持，不
+补writer、不让Gate替admission，定位不退出语义/认证/安装执行前置。
+
+## member08来源定位与原可靠性范围
+
+[CT276](../CT276_BP04_MEMBER08_SOURCE_REANCHOR.md)完成[97单位有限定位](BP04_MEMBER08_REANCHOR.md)，
+唯一revision声明变化不升级714原definition_gap或未执行case。四空
+表不推N/A，原4/8/5及物理write前置保持；不补owner/未来结果，不
+重发有限cleanup，不把TF00升级C6/Gate。定位不退出认证或执行前置。
+
+## member07来源差异与原安全边界
+
+[CT275](../CT275_BP03R3_MEMBER07_SOURCE_REANCHOR.md)完成[136单位有限定位](BP03R3_MEMBER07_REANCHOR.md)，
+唯一revision声明变化不升级原874条definition_gap或未执行case。四表
+空选择不是N/A，九producer/四source proof与phase DAG仍待核，不补
+owner或未来决定。定位不退出语义/认证/C2/C3或安装执行前置。
+
+## member06差异与原OAD定位范围
+
+[CT274](../CT274_BP03R2_MEMBER06_SOURCE_REANCHOR.md)完成[42旧单位/25记录定位](BP03R2_MEMBER06_REANCHOR.md)，
+显式分开context改写及新增A/B段，保原scope/处置/654未闭追溯行。
+三空表不推N/A，来源/阶段/Memory原边界保持；定位不证明语义迁移、
+当前合法披露/认证或C2/C3，原表/机器/guard及安装执行关闭保持。
+
+## member05来源差异与原账务范围
+
+[CT273](../CT273_BP03R1_MEMBER05_SOURCE_REANCHOR.md)完成[88单位有限定位](BP03R1_MEMBER05_REANCHOR.md)，
+唯一revision声明变化不重标原552条definition_gap或未执行case。四表
+空选择不是N/A，三producer/source/current与载体因果适用性仍待核。
+来源文字同不关闭全语义、认证或C2/C3，原表/机器/guard及安装执行保持。
+
+## member04差异及既有profile定位
+
+[CT272](../CT272_BP03_MEMBER04_SOURCE_REANCHOR.md)完成[121旧单位/135记录定位](BP03_MEMBER04_REANCHOR.md)，
+显式分开identity、G30-S038 read权限限定改写及两新增区域，原四
+approval-use原子缺口继续blocked。来源联合覆盖不提升全语义、真实
+current或C2/C3，旧表/机器/guard和安装执行关闭保持。
+
+## member03差异与原覆盖范围
+
+[CT271](../CT271_BP02_MEMBER03_SOURCE_REANCHOR.md)完成[117单位来源定位](BP02_MEMBER03_REANCHOR.md)，
+唯一revision声明变化不升级旧义务；四表空选择不等N/A/全覆盖，三原
+producer记录继续blueprint_blocked。本片不跨成员/ADR裁定writer是否
+已被当前架构定义，C2/C3/真实认证和安装执行仍保持未闭。
+
+## member02来源定位与既有Grant范围
+
+[CT270](../CT270_BP01_MEMBER02_SOURCE_REANCHOR.md)完成[118单位/11既有记录定位](BP01_MEMBER02_REANCHOR.md)
+及四新增区域关联；无记录的三表不产生N/A或领域证明。原Grant/profile
+和原32CSV各保范围，定位非语义迁移/当前认证或C2/C3退出，安装执行/
+SDK/VM与五false继续关闭。
+
+## member01差异与原profile定位
+
+[CT269](../CT269_BP00_MEMBER01_SOURCE_REANCHOR.md)在[有限定位](BP00_MEMBER01_REANCHOR.md)
+中分开原162单位/19既有记录、授权行实际改写及五新增段的原profile关联。
+文字/定位覆盖不证明整行语义、当前来源或C2/C3退出，原32表/机器/包
+保持；认证/安装执行继续按原未闭前置关闭，不重做原逐叶追溯。
+
+## BP00 member00当前来源定位的有限交付
+
+[CT268](../CT268_BP00_MEMBER00_SOURCE_REANCHOR.md)逐项给原151来源单位建立
+[当前r34精确定位](BP00_MEMBER00_REANCHOR.md)，区分150逐字相同、1身份变化
+及CT215已追溯新增段。旧表和义务状态不改，定位不等语义迁移/真实源
+认证或C2/C3关闭；不由本片恢复CT267认证/SDK/安装执行，五false保持。
+
 ## 三bottle认证闭合路径停止点
 
 [CT267](../CT267_BOTTLE_AUTH_CLOSURE.md)核候选外正式workflow及三原run

@@ -1,5 +1,66 @@
 # Veronica 项目状态
 
+[CT277 member09差异与原生命周期来源](plans/CT277_BP02R3_MEMBER09_SOURCE_REANCHOR.md)
+accepted / bp02r3-member09-source-reanchor：61旧单位全部literal，
+无identity改写；17测试/11文件最小无Git读取通过，独立双审各0/0/0。
+四空选择与显式zero target分开，367原缺口及test/qualification/formal
+独立边界保持，不提升语义/认证或安装执行准入。
+
+[CT276 member08差异与原可靠性来源](plans/CT276_BP04_MEMBER08_SOURCE_REANCHOR.md)
+accepted / bp04-member08-source-reanchor：97旧单位（96literal/
+1identity）已定位；17测试/11文件最小无Git读取通过，独立双审各0/0/0。
+四空选择、714原definition_gap、4/8/5及物理write前置保持，不提升
+语义/可靠性、TF00/C6/Gate或安装执行准入。
+
+[CT275 member07差异与原安全来源](plans/CT275_BP03R3_MEMBER07_SOURCE_REANCHOR.md)
+accepted / bp03r3-member07-source-reanchor：136旧单位（135literal/
+1identity）已定位；17测试/11文件最小无Git读取通过，独立双审各0/0/0。
+四表空选择、874原definition_gap及来源/current/phase DAG待核保持，
+不提升语义/安全谓词或安装执行准入。
+
+[CT274 member06差异与既有OAD覆盖](plans/CT274_BP03R2_MEMBER06_SOURCE_REANCHOR.md)
+accepted / bp03r2-member06-source-reanchor：42旧单位（41literal/
+1context改写）、25原r31记录及新增段已定位。20测试/12文件最小无Git
+读取通过，独立双审各0/0/0。原654缺口、来源/阶段及Memory边界保持，
+不提升语义/当前披露认证或安装执行。
+
+[CT273 member05差异与原账务覆盖](plans/CT273_BP03R1_MEMBER05_SOURCE_REANCHOR.md)
+accepted / bp03r1-member05-source-reanchor：88旧单位已定位，唯一
+revision声明变化不迁移语义；17测试/11文件最小无Git读取/独立双审
+各0/0/0。四表空选择及552原definition_gap、producer/source/current与
+载体阶段适用性待核保持，认证/安装执行前置未闭。
+
+[CT272 member04差异与多版本覆盖](plans/CT272_BP03_MEMBER04_SOURCE_REANCHOR.md)
+accepted / bp03-member04-source-reanchor：121旧单位/135原记录及两
+新增区域已定位，G30-S038保changed，四approval-use原阻塞保持。
+20校验测试/14文件最小无Git读取通过，独立双审各0/0/0；来源定位
+联合覆盖不提升语义/认证/C2C3或安装执行。
+
+[CT271 member03差异与原覆盖](plans/CT271_BP02_MEMBER03_SOURCE_REANCHOR.md)
+accepted / bp02-member03-source-locators：原117单位已定位，116字面
+同/1identity；四空表不推N/A，三producer原blueprint_blocked保留。
+17校验测试和当前/11文件最小无Git读取通过，独立双审各0/0/0。
+语义/认证/C2C3与安装执行前置未闭，五false保持。
+
+[CT270 member02当前来源与Grant覆盖](plans/CT270_BP01_MEMBER02_SOURCE_REANCHOR.md)
+accepted / bp01-member02-source-locators：118旧单位/11Grant记录及
+新增四区已定位，三空表不推N/A；17校验测试通过。语义迁移/认证/
+C2C3及安装执行前置未闭，原32表/机器/五false保持。实际CLI当前/11
+文件最小无Git读取一致，独立双审各0/0/0。
+
+[CT269 member01差异与已有覆盖](plans/CT269_BP00_MEMBER01_SOURCE_REANCHOR.md)
+accepted / bp00-member01-source-locators：162单位/19既有profile记录
+已定位，160逐字相同/1身份/1授权行改写，新五段关联原追溯不重做。
+16校验测试/13文件最小无Git读取通过，独立双审各0/0/0。定位交付
+已完成；语义迁移/真实认证/C2/C3仍未闭，
+安装执行/五false关闭。
+
+[CT268 BP00 member00当前来源定位](plans/CT268_BP00_MEMBER00_SOURCE_REANCHOR.md)
+accepted / bp00-member00-source-locators：原151来源单位已定位到r34，
+150逐字相同/1身份变化，新增段复用CT215不重复追溯；15个校验测试通过。
+初审同一P2已复现修复并双审关闭，最终各0/0/0。只证明定位，
+C2/U2与真实C3仍未闭，原32表/机器/五false及执行关闭保持。
+
 [CT267 三份bottle独立认证闭合路径](plans/CT267_BOTTLE_AUTH_CLOSURE.md)
 blocked / independent-auth-execution-inputs-required：候选外两类官方workflow与三原run路径/
 head相符；xz总cancelled但upload/provenance步骤报告success。现有gh/

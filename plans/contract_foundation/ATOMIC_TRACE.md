@@ -1,5 +1,13 @@
 # C2 原r29基线、r30 Grant与r31 OAD有限增量
 
+## member02当前来源及有限Grant关联
+
+[CT270](../CT270_BP01_MEMBER02_SOURCE_REANCHOR.md)的[独立定位](BP01_MEMBER02_REANCHOR.md)
+给member02旧118单位/11r30 Grant记录提供当前r34位置：117字面相同/1
+身份声明变化，新增标题及三段沿既有CT161。r31/33/34三表未选到该成员
+记录仅限这些表，不等义务N/A或全语义覆盖。原32表/机器/包保持，
+C2/U2/C3与认证/安装执行继续未闭，不按计数或定位推广完成。
+
 ## member01当前差异与已有覆盖定位
 
 [CT269](../CT269_BP00_MEMBER01_SOURCE_REANCHOR.md)的[有限映射](BP00_MEMBER01_REANCHOR.md)

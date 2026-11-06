@@ -34,3 +34,17 @@ python3 -I -B tools/source_trace_probe/test_member01_map.py
 十个固定文本输入是五版member01和五来源表；入口额外读取同目录已审
 member00基础代码，但不运行其CLI。无Git最小副本必须包含两代码、映射
 及十输入（13文件），不称完整包/全项目无Git验收。
+
+## member02独立有限入口
+
+[member02来源/Grant定位](../../plans/contract_foundation/BP01_MEMBER02_REANCHOR.md)
+定位118旧单位/11既有Grant记录；其它三表空选择不等N/A或全域覆盖。
+复用member00纯函数，原member00/01代码与测试不改。
+
+```sh
+python3 -I -B tools/source_trace_probe/member02_map.py
+python3 -I -B tools/source_trace_probe/test_member02_map.py
+```
+
+固定三版member02与五来源表共八输入，另含两代码和映射，最小无Git
+副本共11文件；不是完整包或全项目无Git验收。测试不执行领域规则。

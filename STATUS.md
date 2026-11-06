@@ -1,5 +1,11 @@
 # Veronica 项目状态
 
+[CT270 member02当前来源与Grant覆盖](plans/CT270_BP01_MEMBER02_SOURCE_REANCHOR.md)
+accepted / bp01-member02-source-locators：118旧单位/11Grant记录及
+新增四区已定位，三空表不推N/A；17校验测试通过。语义迁移/认证/
+C2C3及安装执行前置未闭，原32表/机器/五false保持。实际CLI当前/11
+文件最小无Git读取一致，独立双审各0/0/0。
+
 [CT269 member01差异与已有覆盖](plans/CT269_BP00_MEMBER01_SOURCE_REANCHOR.md)
 accepted / bp00-member01-source-locators：162单位/19既有profile记录
 已定位，160逐字相同/1身份/1授权行改写，新五段关联原追溯不重做。

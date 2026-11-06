@@ -1,5 +1,28 @@
 # C3 来源接口与未证义务
 
+## 三对象身份静态选择与独立执行起点
+
+[bottle认证闭合判断](../../tools/sigstore_probe/BOTTLE_AUTH_CLOSURE.md)
+把官方workflow/原run观察、未验签声明、证书/root/current和实际builder
+分开。当前已证输入不能闭合，精确SAN选择不是allowlist或认证回执；
+需独立执行/信任与producer输入恢复，kernel反证及原五false不变，
+不发Veronica来源/current授权或继续递归调查工具。
+
+## erofs Mac供给与未认证bundle的边界
+
+[reader原生供给核定](../../tools/sigstore_probe/EROFS_MAC_SUPPLY_PREFLIGHT.md)
+固定制品/直接native图和minos，不以adhoc签名、同源SHA、source-only
+SPDX或subject声明发Veronica来源/current授权。独立信任、完整系统/
+许可维护及OS运行未闭，kernel标签不一致停点与五false继续保留。
+
+## 实际kernel字面反证与EROFS读取前置
+
+[guest源码与静态reader核定](../../tools/sigstore_probe/DOCKER_GUEST_SOURCE_READER.md)
+区分实际7.0.14-linuxkit字面与sealed Ubuntu通知，不以相互一致的厂商
+标签证明kernel SHA的source/patch/config/维护。EROFS指纹不等结构/
+CRC通过；成熟reader供给/独立信任/运行未准入，安装执行/VM/SDK及
+原五false关闭，不填Veronica来源/current授权。
+
 ## 完整Docker对象与独立Apple身份的范围
 
 [本版完整对象和静态清单](../../tools/sigstore_probe/DOCKER_DESKTOP_COMPLETE_ARTIFACT.md)

@@ -1,5 +1,74 @@
 # 实施切片计划索引
 
+[CT277 member09差异与原生命周期来源](CT277_BP02R3_MEMBER09_SOURCE_REANCHOR.md)
+accepted / bp02r3-member09-source-reanchor：原61单位全部literal，
+17测试/11文件最小无Git读取/双审各0/0/0。四空选择与显式zero target
+分开，367原缺口及各准入边界保持，不提升语义/认证/执行。
+
+[CT276 member08差异与原可靠性来源](CT276_BP04_MEMBER08_SOURCE_REANCHOR.md)
+accepted / bp04-member08-source-reanchor：原97单位定位，17测试/
+11文件最小无Git读取/双审各0/0/0。四空表不推N/A；714原
+definition_gap与4/8/5、物理write前置保持，不提升TF00/Gate或准入。
+
+[CT275 member07差异与原安全来源](CT275_BP03R3_MEMBER07_SOURCE_REANCHOR.md)
+accepted / bp03r3-member07-source-reanchor：原136单位定位，17测试/
+11文件最小无Git读取/双审各0/0/0。四空选择不推N/A；874原
+definition_gap及来源/current/phase DAG待核保持，不提升语义/准入。
+
+[CT274 member06差异与既有OAD覆盖](CT274_BP03R2_MEMBER06_SOURCE_REANCHOR.md)
+accepted / bp03r2-member06-source-reanchor：42旧单位/25原r31记录
+及改写/新增段定位，20测试/12文件最小无Git读取/双审各0/0/0。
+原654 definition_gap及来源/阶段/Memory边界保持，不提升语义/准入。
+
+[CT273 member05差异与原账务覆盖](CT273_BP03R1_MEMBER05_SOURCE_REANCHOR.md)
+accepted / bp03r1-member05-source-reanchor：原88单位定位，17测试/
+11文件最小无Git读取/双审各0/0/0。四表空选择不推N/A；552原
+definition_gap及来源/载体适用性待核保持，不提升语义/认证/执行。
+
+[CT272 member04多版本来源与覆盖](CT272_BP03_MEMBER04_SOURCE_REANCHOR.md)
+accepted / bp03-member04-source-reanchor：121旧单位/135既有记录
+及改写/新增区域定位，20测试/14文件最小无Git读取/双审各0/0/0。
+原approval-use四阻塞保留，定位联合覆盖不提升语义/认证/执行。
+
+[CT271 member03当前差异与原覆盖](CT271_BP02_MEMBER03_SOURCE_REANCHOR.md)
+accepted / bp02-member03-source-locators：定位原117单位、保留三
+producer阻塞；17测试/11文件最小无Git读取/双审各0/0/0。四空表
+不推N/A，旧表/语义/认证/安装执行边界不变。
+
+[CT270 member02当前来源与Grant覆盖](CT270_BP01_MEMBER02_SOURCE_REANCHOR.md)
+accepted / bp01-member02-source-locators：定位原118单位、11Grant记录
+及新增四区域；17测试/11文件最小无Git读取/双审各0/0/0。三空表
+只保观察范围，不提升语义/认证，安装执行关闭。
+
+[CT269 member01差异与已有覆盖定位](CT269_BP00_MEMBER01_SOURCE_REANCHOR.md)
+accepted / bp00-member01-source-locators：定位原162单位及19已有来源
+记录，分开改写与新增段。16测试/最小无Git读取及双审各0/0/0，
+有限定位交付已完成；不改旧表/成熟度，安装执行关闭。
+
+[CT268 BP00 member00当前来源定位](CT268_BP00_MEMBER00_SOURCE_REANCHOR.md)
+accepted / bp00-member00-source-locators：只定位原151单位到r34，
+关联CT215新增段；15测试/实际入口与六文件最小无Git读取一致，
+初审P2已修复、双审各0/0/0。不改旧表/义务或提升C2/C3，认证执行关闭。
+
+[CT267 三份bottle独立认证闭合路径](CT267_BOTTLE_AUTH_CLOSURE.md)
+blocked / independent-auth-execution-inputs-required：候选外核三制品预期workflow身份与原run，
+复用gh/TUF/OS证据判断已证输入能否闭合；未知保持安装执行/五false关闭，
+不递归引入新工具，不重试原OCI404。十一条及定向验证通过、独立双审
+各0/0/0，仍不发执行或独立认证准入。
+
+[CT266 erofs-utils Mac arm64供给与运行前置](CT266_EROFS_MAC_SUPPLY_PREFLIGHT.md)
+blocked / erofs-independent-trust-runtime：四制品/所选三对象和原生
+链接、minos拒绝/替代与三bundle声明已核，未验签/安装执行。独立信任、
+完整系统/许可维护及OS资源未闭，kernel停点和五false保持；前片计划
+记录偏差已纠正。十三路径/18新链接与定向核通过；双审必要P3已
+修正并复核关闭，最终各0/0/0，仍不发运行/独立认证准入。
+
+[CT265 实际guest摘要、源码维护与静态读取入口](CT265_DOCKER_GUEST_SOURCE_READER.md)
+blocked / kernel-producer-reader-admission：kernel字面与sealed Ubuntu
+标签不一致；EROFS一致指纹和固定erofs-utils入口已核，供给/信任及
+源码维护/OS资源未闭，安装执行/VM/SDK与五false关闭。十一文档/14
+新本地链接与新关系核通过，独立双审各0/0/0，无必要finding。
+
 [CT264 复用分段补齐Docker制品与Apple/guest核定](CT264_DOCKER_COMPLETE_ARTIFACT.md)
 blocked / guest-source-maintenance-binding：完整DMG/SHA、内外Apple、
 所选实际清单/封印与只读回收通过；十一文档/14新增链接及新收据核

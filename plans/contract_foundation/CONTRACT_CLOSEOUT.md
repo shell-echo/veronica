@@ -1,5 +1,99 @@
 # Contract 当前收口板与首个 Application 闭环
 
+## member09来源同一与原准入范围
+
+[CT277](../CT277_BP02R3_MEMBER09_SOURCE_REANCHOR.md)完成[61单位literal定位](BP02R3_MEMBER09_REANCHOR.md)，
+同成员字节相同不改C1当前r34选择；四空表不推N/A或规范zero target。
+原367缺口及显式空target/test/qualification/formal独立边界保持，不
+补writer、不让Gate替admission，定位不退出语义/认证/安装执行前置。
+
+## member08来源定位与原可靠性范围
+
+[CT276](../CT276_BP04_MEMBER08_SOURCE_REANCHOR.md)完成[97单位有限定位](BP04_MEMBER08_REANCHOR.md)，
+唯一revision声明变化不升级714原definition_gap或未执行case。四空
+表不推N/A，原4/8/5及物理write前置保持；不补owner/未来结果，不
+重发有限cleanup，不把TF00升级C6/Gate。定位不退出认证或执行前置。
+
+## member07来源差异与原安全边界
+
+[CT275](../CT275_BP03R3_MEMBER07_SOURCE_REANCHOR.md)完成[136单位有限定位](BP03R3_MEMBER07_REANCHOR.md)，
+唯一revision声明变化不升级原874条definition_gap或未执行case。四表
+空选择不是N/A，九producer/四source proof与phase DAG仍待核，不补
+owner或未来决定。定位不退出语义/认证/C2/C3或安装执行前置。
+
+## member06差异与原OAD定位范围
+
+[CT274](../CT274_BP03R2_MEMBER06_SOURCE_REANCHOR.md)完成[42旧单位/25记录定位](BP03R2_MEMBER06_REANCHOR.md)，
+显式分开context改写及新增A/B段，保原scope/处置/654未闭追溯行。
+三空表不推N/A，来源/阶段/Memory原边界保持；定位不证明语义迁移、
+当前合法披露/认证或C2/C3，原表/机器/guard及安装执行关闭保持。
+
+## member05来源差异与原账务范围
+
+[CT273](../CT273_BP03R1_MEMBER05_SOURCE_REANCHOR.md)完成[88单位有限定位](BP03R1_MEMBER05_REANCHOR.md)，
+唯一revision声明变化不重标原552条definition_gap或未执行case。四表
+空选择不是N/A，三producer/source/current与载体因果适用性仍待核。
+来源文字同不关闭全语义、认证或C2/C3，原表/机器/guard及安装执行保持。
+
+## member04差异及既有profile定位
+
+[CT272](../CT272_BP03_MEMBER04_SOURCE_REANCHOR.md)完成[121旧单位/135记录定位](BP03_MEMBER04_REANCHOR.md)，
+显式分开identity、G30-S038 read权限限定改写及两新增区域，原四
+approval-use原子缺口继续blocked。来源联合覆盖不提升全语义、真实
+current或C2/C3，旧表/机器/guard和安装执行关闭保持。
+
+## member03差异与原覆盖范围
+
+[CT271](../CT271_BP02_MEMBER03_SOURCE_REANCHOR.md)完成[117单位来源定位](BP02_MEMBER03_REANCHOR.md)，
+唯一revision声明变化不升级旧义务；四表空选择不等N/A/全覆盖，三原
+producer记录继续blueprint_blocked。本片不跨成员/ADR裁定writer是否
+已被当前架构定义，C2/C3/真实认证和安装执行仍保持未闭。
+
+## member02来源定位与既有Grant范围
+
+[CT270](../CT270_BP01_MEMBER02_SOURCE_REANCHOR.md)完成[118单位/11既有记录定位](BP01_MEMBER02_REANCHOR.md)
+及四新增区域关联；无记录的三表不产生N/A或领域证明。原Grant/profile
+和原32CSV各保范围，定位非语义迁移/当前认证或C2/C3退出，安装执行/
+SDK/VM与五false继续关闭。
+
+## member01差异与原profile定位
+
+[CT269](../CT269_BP00_MEMBER01_SOURCE_REANCHOR.md)在[有限定位](BP00_MEMBER01_REANCHOR.md)
+中分开原162单位/19既有记录、授权行实际改写及五新增段的原profile关联。
+文字/定位覆盖不证明整行语义、当前来源或C2/C3退出，原32表/机器/包
+保持；认证/安装执行继续按原未闭前置关闭，不重做原逐叶追溯。
+
+## BP00 member00当前来源定位的有限交付
+
+[CT268](../CT268_BP00_MEMBER00_SOURCE_REANCHOR.md)逐项给原151来源单位建立
+[当前r34精确定位](BP00_MEMBER00_REANCHOR.md)，区分150逐字相同、1身份变化
+及CT215已追溯新增段。旧表和义务状态不改，定位不等语义迁移/真实源
+认证或C2/C3关闭；不由本片恢复CT267认证/SDK/安装执行，五false保持。
+
+## 三bottle认证闭合路径停止点
+
+[CT267](../CT267_BOTTLE_AUTH_CLOSURE.md)核候选外正式workflow及三原run
+字段关系，限定解释xz总cancelled与upload步骤success；它们不等验签/
+真正native builder或首运行。旧gh/TUF/OS证据仅按原范围复用，现有
+已证输入无法闭合；需新的独立恢复输入，不自动递归工具调查。kernel
+反证、原代码/锁/SDK守卫、五false及安装执行关闭保持，不提高成熟度。
+
+## erofs Mac精确供给与信任运行停点
+
+[CT266](../CT266_EROFS_MAC_SUPPLY_PREFLIGHT.md)有界取得reader/依赖及
+静态Mach-O，拒绝过高minos并改核固定同版目标；bundle仅声明关联。
+未闭独立producer/root/current、完整许可维护/系统图和OS资源，不提高
+Contract/Gate。kernel反证、安装执行/VM/SDK和五false关闭；38旧项复用，
+5密码/完整SDK未跑。前片计划记录偏差更正不补造授权或运行证据。
+
+## 实际guest反证与成熟reader停点
+
+[CT265](../CT265_DOCKER_GUEST_SOURCE_READER.md)复用完整DMG，核kernel字面
+与封印Ubuntu组件/许可标签不一致及EROFS指纹；固定成熟公开reader
+入口仍缺供给、独立信任/运行准入，source/patch/config/许可维护未闭。
+两次只读mount已回收；38旧项复用，5密码/完整SDK未跑，安装执行/VM/
+SDK与五false关闭，不提高Contract/Gate。
+
 ## Docker完整对象、Apple与guest静态清单停点
 
 [CT264](../CT264_DOCKER_COMPLETE_ARTIFACT.md)补齐完整DMG，核独立Apple
@@ -768,7 +862,7 @@ CT76 的[终态谓词](../../spec/contract/candidates/execution_terminal_trace_v
 | 包／当前状态 | 依赖与责任 | 具体交付物与完成条件 | 不满足时 |
 |---|---|---|---|
 | C1 声明表面与精确输入／accepted，r34 设计核定 | 主会话／Contract维护者；架构意义仍归Blueprint | [声明](CONTRACT_DECLARATION.md)保 A01–A08／B00–B20 及独立持久映射；[110项处置](CANDIDATE_DISPOSITION.md)保55/46/7/2；[完整源](BLUEPRINT_INPUT_SCOPE.md)选择 r34 的15/60，有限安装及保留义务的[差异](R34_INPUT_DELTA.md)单列 | 不发行旧字节或称 r34 等价；C2/C3/C4/C5/C6/C7 分别验收，发现 scope 漂移重开本片 |
-| C2 全域原子义务与双向证据／in_progress | C1；主会话整合、各domain逐源人工分解 | [各域基线与全域处置](ATOMIC_TRACE.md)：原r29的2,813源有据处置、源pending=0仅适用于旧锚点；r30 Grant有限增量另表定位，其他r30源重定位/退出仍待；BP05的240源／860行已接受仅限原片，含153未执行case要求。CT183有限r31 OAD追溯保留原锚点；r33 原供给有限三表保原 scope，另与旧26表合计29；新增 r34 安装义务须逐叶追溯，不以旧表或59未改载荷替当前全域闭包 | U2仍待Memory6／Provider3／approval-use原子owner/key按原owner恢复；Grant原追溯见CT161，r30/r31源定位/owner退出及C3 typed source/current/phase仍待；C2不据旧计数自动接受 |
+| C2 全域原子义务与双向证据／in_progress | C1；主会话整合、各domain逐源人工分解 | [各域基线与全域处置](ATOMIC_TRACE.md)：原r29的2,813源有据处置、源pending=0仅适用于旧锚点；r30 Grant有限增量另表定位，其他r30源重定位/退出仍待；BP05的240源／860行已接受仅限原片，含153未执行case要求。CT183有限r31 OAD追溯保留原锚点；r33 原供给有限三表保原 scope，另与旧26表合计29；r34有限安装已由[CT215](../CT215_R34_INITIAL_INSTALLATION_ATOMIC_TRACE.md)交付[独立三表逐叶追溯](R34_INITIAL_INSTALLATION_TRACE.md)，原29表与新增3表各保scope，叶仍not_proven_here、case仍not_executed，不替当前全域闭包 | U2仍待Memory6／Provider3／approval-use原子owner/key按原owner恢复；Grant原追溯见CT161，r30/r31源定位/owner退出及C3 typed source/current/phase仍待；C2不据旧计数自动接受 |
 | C3 必要规范边与受保护输入／in_progress，仅有限候选编码/绑定 | C1及C2明确的缺口行；各领域唯一owner | 为全部选中强制缺项补机器类型、完整绑定/当前性、负面知识、失败/重放语义与consumer；逐行登记哪些proof由App提供，所有缺规范行关闭 | 不能把新增Boolean当真实source，不能为了闭合输入复制owner或形成循环 |
 | C4 当前实现选择、编码和版本归并／planned | C1/C2；与C3按明确接口协调 | 每个声明语义有唯一当前实现/consumer选择；旧候选仅按有据处置保留作参考；完成原r26/r27/r28/r29/r30到所选r34输入的语义/编码/依赖关系证明或显式迁移，禁止别名重标旧通过 | 上游不可变包不改写；未上线私有格式无需保留运行兼容分支，但外部已声明边界仍依accepted要求 |
 | C5 当前Contract内容闭包／planned | C2/C3/C4的最终成员；Contract revision责任边界 | 构成自包含的当前Schema/Fixture/Conformance/兼容及编码版本闭包、精确引用和完整性解析；无Git可独立解析同一内容；不再沿用CT56旧55装配冒充当前110 | 内容闭包不完整则停止C6/C7；包装成功不等于语义通过 |
@@ -952,8 +1046,10 @@ C2/U2、三组原owner语义退出及C3其余证明、C4–C7保持。
 Q0与AP00尚未完成。Memory事实的细粒度authority在C2据源核定，缺绑定则阻塞该行
 返回BP01；本片未将其直接等同Context writer。没有新增Conformance、Gate、真实producer或性能优化结果。
 原r29各片接受范围保持；Grant有限逐叶来源见CT161，r31有限OAD追溯见CT183；
-下一独立片先作 r34 新增有限安装义务的逐叶追溯，原 r33 三表保其原范围。其它r30/r31全源定位和owner退出
-仍待，不自动追加局部场景或称当前全源已闭。
+r34新增有限安装逐叶追溯已由[CT215](../CT215_R34_INITIAL_INSTALLATION_ATOMIC_TRACE.md)交付，不能再作为未开始任务派发；
+原r33三表与r34新增三表各保原范围。其它r30/r31全源定位和owner退出仍待，后继须先核
+具体源与可派发输入，不自动追加局部场景或称当前全源已闭。C3认证路线按[CT267](../CT267_BOTTLE_AUTH_CLOSURE.md)
+的停止条件等待新独立信任/执行/producer输入，继续授权本身不替代缺失证据。
 
 全域原子语义退出、规范source／consumer、r34当前实现迁移、最终发行闭包和合法Gate
 执行／证据路径仍阻塞对应工作包。需要变更accepted义务时停止，形成独立Blueprint路径。

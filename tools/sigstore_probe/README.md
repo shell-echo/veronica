@@ -1,5 +1,18 @@
 # 单一 Sigstore 候选的静态采集表
 
+[三份bottle独立认证闭合路径](BOTTLE_AUTH_CLOSURE.md)核正式workflow/
+原run与每对象静态身份选择；现有gh/root/current/OS输入不能闭合，需
+新独立执行/信任/producer输入恢复，不继续同义工具链递归或解除五false。
+
+[erofs-utils Mac arm64供给与运行前置](EROFS_MAC_SUPPLY_PREFLIGHT.md)
+锁reader/依赖完整字节和静态链接，拒绝过高minos的候选；独立认证、
+完整许可维护/系统库及OS硬界未闭，不安装执行，kernel反证和五false保留。
+
+[实际guest摘要、源码维护与静态reader](DOCKER_GUEST_SOURCE_READER.md)
+核LinuxKit字面与sealed Ubuntu标签不一致及EROFS指纹，锁定成熟
+reader公开入口但不运行；源码/维护、供给/独立信任和OS资源未闭，
+安装执行/VM/SDK与五false关闭，完整制品及旧有效证据复用。
+
 [Docker完整制品、Apple与guest静态清单](DOCKER_DESKTOP_COMPLETE_ARTIFACT.md)
 已核完整SHA、内外Apple身份/Notarized Developer ID及所选资源封印。
 guest包图/源码补丁、许可维护与实际target/OS硬界未闭，安装执行、

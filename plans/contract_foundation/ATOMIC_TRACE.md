@@ -1,5 +1,14 @@
 # C2 原r29基线、r30 Grant与r31 OAD有限增量
 
+## member07当前来源与原安全证明范围
+
+[CT275](../CT275_BP03R3_MEMBER07_SOURCE_REANCHOR.md)的[有限定位](BP03R3_MEMBER07_REANCHOR.md)
+将原136单位定位到r34（135literal/1identity），四表空选择不推N/A。
+原874 definition_gap/refnone及九producer/四source proof/phase DAG
+待核保持，不补issuer或未来输出，不重裁全域writer或把全R3标blocked。
+原32表/机器/包不改，定位不证明语义迁移、领域case、真实current或
+安全谓词准入，C2/U2/C3与认证/安装执行仍未闭。
+
 ## member06当前差异与既有OAD来源联合
 
 [CT274](../CT274_BP03R2_MEMBER06_SOURCE_REANCHOR.md)的[有限定位](BP03R2_MEMBER06_REANCHOR.md)

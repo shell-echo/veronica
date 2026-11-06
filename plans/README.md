@@ -1,5 +1,10 @@
 # 实施切片计划索引
 
+[CT275 member07差异与原安全来源](CT275_BP03R3_MEMBER07_SOURCE_REANCHOR.md)
+accepted / bp03r3-member07-source-reanchor：原136单位定位，17测试/
+11文件最小无Git读取/双审各0/0/0。四空选择不推N/A；874原
+definition_gap及来源/current/phase DAG待核保持，不提升语义/准入。
+
 [CT274 member06差异与既有OAD覆盖](CT274_BP03R2_MEMBER06_SOURCE_REANCHOR.md)
 accepted / bp03r2-member06-source-reanchor：42旧单位/25原r31记录
 及改写/新增段定位，20测试/12文件最小无Git读取/双审各0/0/0。

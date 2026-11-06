@@ -1,5 +1,11 @@
 # Veronica 项目状态
 
+[CT275 member07差异与原安全来源](plans/CT275_BP03R3_MEMBER07_SOURCE_REANCHOR.md)
+accepted / bp03r3-member07-source-reanchor：136旧单位（135literal/
+1identity）已定位；17测试/11文件最小无Git读取通过，独立双审各0/0/0。
+四表空选择、874原definition_gap及来源/current/phase DAG待核保持，
+不提升语义/安全谓词或安装执行准入。
+
 [CT274 member06差异与既有OAD覆盖](plans/CT274_BP03R2_MEMBER06_SOURCE_REANCHOR.md)
 accepted / bp03r2-member06-source-reanchor：42旧单位（41literal/
 1context改写）、25原r31记录及新增段已定位。20测试/12文件最小无Git

@@ -16,6 +16,24 @@
 Contract忠实编码，Application实现服务；Repository审查不签发领域事实或
 Gate。新架构分配必须走独立索引Blueprint revision，accepted r34保持不改。
 
+## Scenario自己的current含义：新增待决边界
+
+[CT283具体提案](SCENARIO_SOURCE_SEMANTICS_PROPOSAL.md)核定member10及
+BP05-001的原immutable owner/设计与执行含义，未发现Scenario自身的mutable
+current/replacement/revocation决定。member01通则、Environment专属current
+及OAD A/B不能填补；现有内容文档的待办文字也不能反向授权。
+
+提案比较exact immutable selection、每revision可消费性fact及family/latest
+head，推荐第一路，明确作者没有独立撤销已发行revision的控制能力；原
+owner当前输入、设计有效期、合法普通读取、Applicability和执行条件仍独立。
+此选择尚未接受，不能据此省略当前性检查或新增Scenario current store。
+
+整合私有r36直接从r34构造，原样复用四个CT279 draft，再加BP05 R2；不是
+对旧r35问题的默认回答。两个16文件导出内容通过、49架构要求未执行，
+当前C1仍r34。已有exact内容绑定及普通读取义务可继续编码；Scenario自身
+语义选择依赖owner，具体source认证/可信角色/payload/cut/失败关系仍属C3，
+不能仅写归App。服务未部署或密码机制未准入不自动等同Blueprint缺口。
+
 ## 三组原owner缺口的当前核定
 
 下列13原行是定位入口，仍按各自原输入解释；本节核的是其对应实质问题
@@ -236,8 +254,8 @@ CT267已到独立认证首运行停止点；kernel标签反证、guest源码/维
 不为完成C2/C3递归引入新工具或重试旧失败下载，不重跑无关旧密码/SDK/
 VM/全量矩阵。五项准入及既有proof flags保持false，不伪造真实来源或Gate。
 
-本片后继优先准备三组原owner决定的独立Blueprint提案；当前完整源剩余
-核定和明确writer的C3可在各自索引计划下继续。提案、候选、accepted输入、
+后继先取得已具体准备的三组owner与Scenario语义决定；当前全域原子语义
+及已明确的exact内容/普通读取C3关系可在各自索引计划下继续。提案、候选、accepted输入、
 C1改选及下游完成是不同阶段，不能以持续目标授权或Repository合并混同。
 遇到真正需要owner选择的架构变化，先完成具体可审查候选与必要验证再
 请求其决定；在此之前继续不依赖该决定的有效工作。

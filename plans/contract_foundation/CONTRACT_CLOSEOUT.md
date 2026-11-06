@@ -2,6 +2,12 @@
 
 ## C2/C3持续目标的当前执行入口
 
+[Scenario语义具体提案](SCENARIO_SOURCE_SEMANTICS_PROPOSAL.md)另核定r34的
+Scenario自身mutable current/撤销含义未选定；推荐exact immutable selection，
+明示作者无独立撤销能力，原输入current、合法读取/有效期及执行边界仍保留。
+整合私有r36只是待owner选择的内容预览，未发行/接受/改C1；旧r35问题不改。
+已有exact绑定/普通读取关系可推进，具体source验证仍须C3，下面退出条件不变。
+
 [有限Kernel Scenario内容](WITNESS_SCENARIO_CONTENT.md)新增typed整体内容与
 root/branch/row闭包及逐行观察选择；原source/current/完整domain predicate、
 实际执行及C2/C3整体仍开放，下面固定退出条件不变。

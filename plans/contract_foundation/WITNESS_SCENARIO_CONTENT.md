@@ -87,7 +87,7 @@ typed whole Ref只在完整closure验证后由canonical root派生；root已绑�
 | 阶段/consumer | 必需规范关系与失败边界 | 当前状态 |
 |---|---|---|
 | Scenario内容assembler | 独立选择完整root/成员/行规则及精确输入；planned身份不是已发行事实，不预存future execution/cleanup成功 | 有typed声明与成员/关系校验；domain definition语义、原source真实性与完整性仍待 |
-| Scenario source/current reader | 验原issuer/namespace/lineage、native内容/cut及独立当前处置/expiry/revocation/drift、合法披露；请求须绑定exact source/内容/消费上下文，不信自身摘要/标签 | 本片未提供该完整机器协议/真实reader，仍是C3缺口；服务未部署本身不阻已明确设计编码 |
+| Scenario source与消费reader | 验原issuer/namespace/lineage、native内容/cut、合法披露及各原输入适用current/expiry/revocation/drift；请求绑定exact source/内容/消费上下文，不信自身摘要/标签 | 原Scenario自己的current含义尚待上游选择，不能从本待办推出；完整验证关系仍是C3缺口，服务未部署本身不阻已明确设计编码 |
 | Applicability consumer | exact subject/scenario/accepted target的total mapping及owner，positive N/A rule须真实满足；缺mapping/unknown/stale停止正向结果 | 不发分类；zero target只零extension成员，十五Kernel设计关系不豁免 |
 | 实际test/Witness executor | 现场已有MinimumTestAdmission、当前BP03、resource/data/environment及合法观察接口；逐次新execution ID，精确绑Scenario/subject/implementation/inputs | requirement定义不是已有OAD/admission/执行；真实producer/App与原policy/native输入待闭，继续关闭 |
 | branch evaluator/Result consumer | 同exact execution的原owner outcome与全部required absence/cleanup，各自来源/auth/current有效；failed/unresolved不可被多数/历史掩盖 | 本片只保设计所选要求；实际evaluator/原事实/current/native predicate与单branch verdict仍待，不由Scenario代签 |
@@ -97,6 +97,14 @@ typed whole Ref只在完整closure验证后由canonical root派生；root已绑�
 reader、密钥/存储/执行器和物理effect由各原owner/App实现；Contract仍须补
 typed source/current/合法消费与domain定义内容协议。完整C2/C3、三组owner
 恢复/r35决定及C4–C7按原退出条件继续，不被本片字段或内容闭包替代。
+
+[CT283语义提案](SCENARIO_SOURCE_SEMANTICS_PROPOSAL.md)修正待办解释：r34
+明确immutable issuer，未选定Scenario自身的mutable current/替换/撤销事实。
+上表所需原输入current保持，不能据旧reader文字反向授权一个Scenario
+current store。新建议exact immutable selection、完整注册及设计有效期边界
+仍待owner决定；普通Scenario读取必须有自己的完整Handling/OAD链，不能
+借OAD A/B或复用该OAD的Handling。私有r36与49未执行要求不改变本codec
+及其原有效测试，不提升source认证/C2/C3或运行准入。
 
 ## 验证范围
 

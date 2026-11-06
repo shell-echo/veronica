@@ -1,5 +1,13 @@
 # C2 原r29基线、r30 Grant与r31 OAD有限增量
 
+## member01当前差异与已有覆盖定位
+
+[CT269](../CT269_BP00_MEMBER01_SOURCE_REANCHOR.md)的[有限映射](BP00_MEMBER01_REANCHOR.md)
+给原r29 member01全部162单位及r30/31/33/34既有19记录提供当前r34位置。
+160文本相同、1身份变化、1授权行改写；五新增区域仅关联原profile，
+不新造叶/case，也不把旧表升级为当前全行语义闭包。32表各保范围，
+C2/U2与真实C3继续开放，认证/安装执行前置不由来源定位解除。
+
 ## r34 member00 的有限来源定位
 
 [CT268](../CT268_BP00_MEMBER00_SOURCE_REANCHOR.md)的[独立映射](BP00_MEMBER00_REANCHOR.md)

@@ -1,5 +1,10 @@
 # 实施切片计划索引
 
+[CT285 r34 Witness覆盖/独立性/Evaluation处置](CT285_WITNESS_COVERAGE_DISPOSITION.md)
+accepted / r34-witness-coverage-disposition：272入口/43新工作/31 scoped WD，
+2146 direct/367 context已核，修正独立双审各0/0/0、原P2关闭；五类要求
+未执行，原表/条件U2/C1与完整C2/C3/安装执行边界保持。
+
 [CT284 r34 Witness设计及phase的当前语义处置](CT284_WITNESS_DESIGN_DISPOSITION.md)
 accepted / r34-witness-design-disposition：53旧入口/39缺项/160双向边及22
 当前源已核，实质独立双审各0/0/0；仅有限C2处置，原表/待决Blueprint

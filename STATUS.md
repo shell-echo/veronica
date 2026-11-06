@@ -1,5 +1,10 @@
 # Veronica 项目状态
 
+[CT285 r34 Witness覆盖/独立性/Evaluation处置](plans/CT285_WITNESS_COVERAGE_DISPOSITION.md)
+accepted有限C2处置：272旧入口/43新工作与31 scoped WD，direct/context已
+分开；两路修正复核各0/0/0、原P2关闭。条件U2不扩整域，全部缺项open、
+case未执行；不升全域C2/C3，C1 r34、待决Blueprint和安装执行关闭保持。
+
 [CT284 r34 Witness设计/Applicability及phase处置](plans/CT284_WITNESS_DESIGN_DISPOSITION.md)
 accepted有限C2处置：53旧入口当前语义及39缺项/160双向边已核，旧r29/32表
 保持；五类预期未执行，定向检查通过，独立实质双审各0/0/0。不升C3或

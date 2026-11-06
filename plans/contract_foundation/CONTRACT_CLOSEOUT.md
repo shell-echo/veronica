@@ -2,6 +2,12 @@
 
 ## C2/C3持续目标的当前执行入口
 
+[CT285 Witness覆盖与Evaluation处置](WITNESS_COVERAGE_DISPOSITION.md)续核
+272旧入口、43新工作及31 WD实际复用，保原owner/phase、条件U2、两real/
+zero target、逐effect负例及readiness-production边界。所有C3仍open，五类
+预期未执行；原32表、CT284及下面固定全域退出条件保持，不累加局部处置
+当完整C2/C3或Gate通过。
+
 [CT284当前语义处置](WITNESS_DESIGN_DISPOSITION.md)以53旧入口和39明确子项
 推进C2逐项迁移/缺口分派，复用CT281/282已有范围，排除旧CT46未经当前
 源授权的Scenario head/revoke。原32表与固定退出条件保持，未把C2局部

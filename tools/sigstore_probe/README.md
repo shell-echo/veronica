@@ -1,5 +1,9 @@
 # 单一 Sigstore 候选的静态采集表
 
+[registry OS隔离与资源前置](NPM_REGISTRY_OS_PREFLIGHT.md)补精确PID
+启动定位、一次假设对照及成熟方案比较；仍未闭OS/总内存/SDK前置，
+38旧策略测试仅复用，5密码测试未跑，安装执行和五false保持关闭。
+
 [固定registry Adapter与OS前置](NPM_REGISTRY_ADAPTER.md)补库/输入锁及
 38项策略测试，实际旧输入准备成功；OS启动受阻，5密码测试/SDK新用途/
 真实执行未准入，安装执行关闭、五false，不把spy当真实验签。

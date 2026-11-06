@@ -1,5 +1,12 @@
 # Contract 当前收口板与首个 Application 闭环
 
+## OS启动与资源前置停点
+
+[CT260](../CT260_REGISTRY_OS_PREFLIGHT.md)的精确PID原生对照仍在
+dyld/ignition启动阶段失败，根因/具体资源未知；旧AS接口与新公开实现
+不等本机总内存硬界。OS/SDK阶段blocked，5密码测试/完整初始化未跑，
+真实registry/安装执行及五false关闭，不提高Contract/Gate。
+
 ## 固定registry薄Adapter与OS停点
 
 [CT259](../CT259_NPM_REGISTRY_ADAPTER.md)实现固定输入库和独立策略测试，

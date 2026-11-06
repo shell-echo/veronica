@@ -1,5 +1,10 @@
 # 固定历史 registry 输入的薄 Adapter
 
+[OS与资源前置核定](../sigstore_probe/NPM_REGISTRY_OS_PREFLIGHT.md)补
+loader阶段的精确PID诊断与一次cache读/map假设对照；仍未取得启动/
+OS负例或总内存硬界。本工具代码/锁/原环境和共享关闭守卫未改，
+5合成密码测试与完整初始化继续关闭，旧38项策略证据复用。
+
 库入口prepare_fixed只做严格准备；verify_fixed绑定成熟SSlibKey公共API，
 没有真实文件CLI或current开关。文件存在不代表执行获准。
 [本片计划](../../plans/CT259_NPM_REGISTRY_ADAPTER.md)与

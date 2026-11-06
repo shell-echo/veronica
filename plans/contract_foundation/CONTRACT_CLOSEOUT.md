@@ -2,6 +2,11 @@
 
 ## C2/C3持续目标的当前执行入口
 
+[固定r34联合追溯入口](R34_TRACE_RECONCILIATION.md)核完剩余文本定位与
+原九域正反关系，保53旧替换单位历史、README/声明/profile改写及309
+直接重审集合。C2当前逐原子语义/适用性/传递影响和owner恢复仍待，
+C3强制规范边、C4–C7及实际运行前置不提升；现有退出条件保持。
+
 [独立owner提案](OWNER_ALLOCATION_BLUEPRINT_PROPOSAL.md)承接三组缺口，
 仅准备可审查新决定，不发行/接受Blueprint或改选C1；C2/C3原退出条件、
 U2/U3与安装执行停止点保持。

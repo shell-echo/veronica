@@ -1,5 +1,10 @@
 # 实施切片计划索引
 
+[CT280 完整r34剩余来源与联合追溯核对](CT280_R34_TRACE_RECONCILIATION.md)
+accepted / r34-source-and-trace-reconciliation：剩余1720来源/四增量与十
+既有定位联合覆盖15成员文本，原九域13479正反边保持；17测试/61文件
+无Git入口及实质双审各0/0/0。53旧叶保历史，309直接重审不升C2/C3/执行。
+
 [CT279 Memory/Provider/approval-use的独立Blueprint提案](CT279_OWNER_ALLOCATION_BLUEPRINT_PROPOSAL.md)
 accepted / owner-allocation-blueprint-proposal：具体提案及私有r35预览完成，
 实质双审各0/0/0；15/60、四替换/56不变、两导出及内容拒绝检查通过。

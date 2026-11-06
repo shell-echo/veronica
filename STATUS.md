@@ -1,5 +1,11 @@
 # Veronica 项目状态
 
+[CT280完整r34剩余来源与联合追溯](plans/CT280_R34_TRACE_RECONCILIATION.md)
+有限联合入口已交付实质双审各0/0/0：1720原单位/四增量定位，53替换旧
+单位只保历史；15成员非空文字/原九域13479正反边、17测试与61文件无Git入口通过。
+309直接旧义务需语义重审，不等传递闭包或当前义务总数；C2/C3仍未退出，
+r35决定未答、C1仍r34，安装执行关闭。
+
 [CT279三组owner的具体Blueprint提案](plans/CT279_OWNER_ALLOCATION_BLUEPRINT_PROPOSAL.md)
 提案交付已完成独立实质双审各0/0/0，复用现有三authority的建议、Memory
 六维/无环配置/共同OAD-use key及精确私有r35预览已核；15/60、四替换/

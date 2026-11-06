@@ -1,5 +1,13 @@
 # Contract 当前收口板与首个 Application 闭环
 
+## 固定registry薄Adapter与OS停点
+
+[CT259](../CT259_NPM_REGISTRY_ADAPTER.md)实现固定输入库和独立策略测试，
+38项通过/真实准备成功；三次OS启动失败，SDK阶段blocked，5项密码
+测试和完整初始化仍未执行。真实registry/候选安装执行与五false关闭，
+不提高Contract/Gate；有限代码/受阻记录独立双审各0/0/0、必要finding
+已闭，不把策略测试或隔离失败提升为真实验签/运行通过。
+
 ## registry公开验签与复用供给停点
 
 [CT258](../CT258_NPM_REGISTRY_VERIFIER_PREFLIGHT.md)静态比较后选

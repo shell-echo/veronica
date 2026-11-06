@@ -1,5 +1,11 @@
 # 实施切片计划索引
 
+[CT259 固定输入registry薄Adapter与隔离前置](CT259_NPM_REGISTRY_ADAPTER.md)
+accepted / fixed-registry-adapter：实现历史输入/独立测试及OS隔离核定，
+38策略测试/实际准备通过，双审必要finding已闭、各0/0/0；
+当前共享守卫关闭SDK，OS/5密码测试/完整初始化仍blocked。
+有限接受代码及受阻记录；真实registry与候选安装执行关闭、五false。
+
 [CT258 成熟registry验签入口与复用供给前置](CT258_NPM_REGISTRY_VERIFIER_PREFLIGHT.md)
 accepted / npm-registry-verifier-static-preflight：选既有SSlibKey公开入口，
 核精确供给/初始化与新用途前置；候选安装执行及五false保持关闭。

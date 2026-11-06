@@ -1,5 +1,13 @@
 # Contract 当前收口板与首个 Application 闭环
 
+## C2/C3持续目标的当前执行入口
+
+[当前收口路径](C2_C3_COMPLETION_PATH.md)沿用本文原退出条件，核定完整r34
+中Memory6/Provider3/approval-use三组owner缺口及后继恢复顺序。C2/C3仍
+in_progress，不以十份来源定位、13行分类或本片文档审查宣告退出；原32CSV
+及各增量保持自己的输入/阶段。新Blueprint含义须独立决定并形成accepted
+输入，Contract再显式消费；真实安装执行前置未闭保持关闭。
+
 ## member09来源同一与原准入范围
 
 [CT277](../CT277_BP02R3_MEMBER09_SOURCE_REANCHOR.md)完成[61单位literal定位](BP02R3_MEMBER09_REANCHOR.md)，

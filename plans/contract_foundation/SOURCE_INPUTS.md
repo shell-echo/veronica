@@ -1,5 +1,13 @@
 # C3 来源接口与未证义务
 
+## C2/C3当前恢复入口
+
+[当前收口路径](C2_C3_COMPLETION_PATH.md)区分三组仍需上游决定的owner
+缺口、可忠实编码的当前语义及App实际服务责任。原Memory6/Provider3/
+approval-use问题经完整r34核查仍在；不能据已知consumer、领域标签或
+同host补writer/key。每个强制输入仍须定义可信角色、payload/ref、精确
+binding/source/current/负面/失败/重放/phase验证关系；部署归App不免此规范。
+
 ## 三对象身份静态选择与独立执行起点
 
 [bottle认证闭合判断](../../tools/sigstore_probe/BOTTLE_AUTH_CLOSURE.md)

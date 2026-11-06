@@ -1,5 +1,9 @@
 # 单一 Sigstore 候选的静态采集表
 
+[Docker修复候选与完整VM/guest前置](DOCKER_DESKTOP_FIXED_SUPPLY.md)固定
+4.98.0/245422 Mac arm64期望对象；完整guest/源码/独立认证与实际专用
+目标未闭，OS/资源待验，安装执行及五false关闭。
+
 [VM/container入口供给与目标](VM_CONTAINER_SUPPLY_PREFLIGHT.md)核本机
 Docker Desktop4.96.3/244472与CLI29.9.2静态身份、独立Apple策略与
 声明socket；维护/完整供给/实际engine/OS硬界未闭，安装执行/五false关闭。

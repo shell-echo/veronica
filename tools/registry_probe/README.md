@@ -1,5 +1,9 @@
 # 固定历史 registry 输入的薄 Adapter
 
+[Docker修复版/guest与专用目标前置](../sigstore_probe/DOCKER_DESKTOP_FIXED_SUPPLY.md)
+固定4.98.0候选并细化OS/资源实际验收；完整供给/目标未闭，代码/锁/
+SDK关闭守卫不改，38旧项复用，5密码/完整初始化未跑。
+
 [VM/container入口前置](../sigstore_probe/VM_CONTAINER_SUPPLY_PREFLIGHT.md)
 仅补静态供给/维护/独立信任与目标声明；不执行Docker/daemon或本工具
 SDK阶段。代码/原锁/共享关闭守卫不变，38既有检查复用，5密码测试未跑。

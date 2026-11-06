@@ -1,5 +1,12 @@
 # C3 来源接口与未证义务
 
+## Docker修复候选不代来源和运行授权
+
+[完整VM/guest与专用目标核定](../../tools/sigstore_probe/DOCKER_DESKTOP_FIXED_SUPPLY.md)
+固定4.98.0/245422期望对象；guest/源码/维护绑定、独立认证、实际目标
+及OS/资源硬界未闭。不填Veronica来源/current/授权或平台成熟度，SDK、
+安装执行和五false关闭，旧有效证据按原范围复用。
+
 ## VM入口身份不代Veronica来源/current
 
 [VM/container入口核定](../../tools/sigstore_probe/VM_CONTAINER_SUPPLY_PREFLIGHT.md)

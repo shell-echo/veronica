@@ -1,5 +1,11 @@
 # Contract 当前收口板与首个 Application 闭环
 
+## Docker修复候选与完整guest停点
+
+[CT262](../CT262_DOCKER_FIXED_SUPPLY.md)固定4.98.0/245422 Mac arm64
+期望对象，细化guest/源码绑定、专用target与OS/资源硬界的验收前置。
+未知项仍停止安装执行/SDK，五false保持，不提高Contract/Gate。
+
 ## VM/container供给与目标停点
 
 [CT261](../CT261_VM_CONTAINER_SUPPLY.md)静态核Docker Desktop4.96.3/

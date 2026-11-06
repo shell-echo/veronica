@@ -1,5 +1,10 @@
 # 成熟VM/container入口的精确供给、维护、独立信任与目标
 
+[修复候选与完整VM/guest核定](DOCKER_DESKTOP_FIXED_SUPPLY.md)已固定
+4.98.0/245422 Mac arm64原厂期望对象，细化guest/源码、专用target及
+OS/资源前置。本页旧4.96.3是原观察，未升级或转用旧Apple结果认证
+新版；完整供给/运行未准入，安装执行和五false关闭。
+
 已核本机Docker Desktop4.96.3/build244472及其中CLI29.9.2的精确静态
 对象，补Apple代码签名/本机策略信任观察和声明目标。维护/完整供给/
 实际engine/专用资源/许可适用性及OS硬界尚未闭合，入口保持未准入。

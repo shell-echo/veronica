@@ -1,5 +1,10 @@
 # 实施切片计划索引
 
+[CT287 r34 freeze、支持与生产边界处置](CT287_FREEZE_SUPPORT_DISPOSITION.md)
+accepted / r34-freeze-support-disposition：107旧入口及753补集已核，
+修正独立双审各0/0/0、原P2关闭；逐源owner/phase及缺项不升完整当前C2/C3，
+C1 r34、待决Blueprint及安装执行关闭保持。
+
 [CT286 r34 Gate subject/Environment/Result/Evidence处置](CT286_GATE_INPUT_DISPOSITION.md)
 accepted / r34-gate-input-disposition：428入口/57新工作/19 scoped引用，
 934direct/1098context/97source及实质双审各0/0/0；原表/owner/phase/信任

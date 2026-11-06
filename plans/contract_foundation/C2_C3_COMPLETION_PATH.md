@@ -1,5 +1,11 @@
 # C2/C3当前收口路径
 
+[CT287有限freeze/support/production迁移](FREEZE_SUPPORT_DISPOSITION.md)覆盖旧剩余107
+入口，三前片753与之组成旧860；原旧表/当前r34增量各保真实scope。
+34新工作、49复用子关系，八typed前序与独立KF Gate、KF本地三输出、
+BP04/BP02后继、support原carrier、formalset/readiness与独立Approval已分派；
+定向验证及修正独立双审各0/0/0，全部C3open/五类case未执行，不替完整C2/C3退出条件。
+
 ## 目标、输入和当前事实
 
 [Gate subject/Environment/Result/Evidence当前处置](GATE_INPUT_DISPOSITION.md)

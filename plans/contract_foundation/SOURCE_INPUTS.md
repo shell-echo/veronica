@@ -1,5 +1,12 @@
 # C3 来源接口与未证义务
 
+[CT287 freeze/support/生产原源分派](FREEZE_SUPPORT_DISPOSITION.md)验证及修正独立双审通过：39源/107
+旧入口，KF own决定/current与exactbindings/intent、BP04 transport/inbox、
+BP02 ownapplication各自原事务；未来receipt不是KF初发前置，intent仍直接
+输出。support原carrier/issuer/accepted规则具体C3核；ProductionApproval不
+等BP03ApprovalGrant/use，实际新use仍核独立商业与operation链。旧CT53/54/55/
+70/72机械可复用，不代真实source/current、独立信任或完整当前迁移。
+
 ## Gate subject、Environment与Evidence/Trust的具体源分派
 
 [CT286当前处置](GATE_INPUT_DISPOSITION.md)区分九branch原内容owner、Env

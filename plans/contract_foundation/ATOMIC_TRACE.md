@@ -1,5 +1,13 @@
 # C2 原r29基线、r30 Grant与r31 OAD有限增量
 
+## member05当前来源及原账务未闭范围
+
+[CT273](../CT273_BP03R1_MEMBER05_SOURCE_REANCHOR.md)的[有限定位](BP03R1_MEMBER05_REANCHOR.md)
+只把原88来源单位定位到r34（87literal/1identity），四表空选择不推
+N/A或全覆盖。原552关联追溯行保持definition_gap/refnone，三producer/
+source/current及shared载体因果适用性仍待原C3证明，不补owner或未来
+决定，不重裁全域来源。原32表/机器/包不改，C2/U2/C3与安装执行未闭。
+
 ## member04多版本来源联合定位
 
 [CT272](../CT272_BP03_MEMBER04_SOURCE_REANCHOR.md)的[有限映射](BP03_MEMBER04_REANCHOR.md)

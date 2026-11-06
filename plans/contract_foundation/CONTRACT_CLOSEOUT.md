@@ -1,5 +1,12 @@
 # Contract 当前收口板与首个 Application 闭环
 
+## member05来源差异与原账务范围
+
+[CT273](../CT273_BP03R1_MEMBER05_SOURCE_REANCHOR.md)完成[88单位有限定位](BP03R1_MEMBER05_REANCHOR.md)，
+唯一revision声明变化不重标原552条definition_gap或未执行case。四表
+空选择不是N/A，三producer/source/current与载体因果适用性仍待核。
+来源文字同不关闭全语义、认证或C2/C3，原表/机器/guard及安装执行保持。
+
 ## member04差异及既有profile定位
 
 [CT272](../CT272_BP03_MEMBER04_SOURCE_REANCHOR.md)完成[121旧单位/135记录定位](BP03_MEMBER04_REANCHOR.md)，

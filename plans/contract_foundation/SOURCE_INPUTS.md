@@ -1,5 +1,11 @@
 # C3 来源接口与未证义务
 
+[CT288 原供给source与消费分派](R34_PROVISIONING_DISPOSITION.md)验证与实质独立双审通过。Mapping/
+OAD LocalStore确有真实SQLite currentcut/localcommit，Grant reader有typed
+reported比对，CT216–218有r34planned内容与双独立期望；均不发行独立root/
+真实actor/sourcecurrent/合法A-B。原供给与commissioning两profile按本阶段
+分派，source/Lineage/BP03/Audit各原writer，未供给前继续保持安装执行关闭。
+
 [CT287 freeze/support/生产原源分派](FREEZE_SUPPORT_DISPOSITION.md)验证及修正独立双审通过：39源/107
 旧入口，KF own决定/current与exactbindings/intent、BP04 transport/inbox、
 BP02 ownapplication各自原事务；未来receipt不是KF初发前置，intent仍直接

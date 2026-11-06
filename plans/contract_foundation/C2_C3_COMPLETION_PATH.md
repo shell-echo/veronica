@@ -1,5 +1,11 @@
 # C2/C3当前收口路径
 
+[CT288 原供给190叶当前r34语义](R34_PROVISIONING_DISPOSITION.md)验证及实质独立双审各0/0/0：priorroot
+route与显式外部commissioning各自己的前置，缺根不自动fallback；source/
+actor/治理/原披露/BP03本地事务及laterA-B分phase，34工作、215direct/
+70context。旧119源/218case与CT215scope保持，真实原源/current/claim/writer/
+handoff仍缺；已有CT216–218内容不能代实际初始化，完整C2/C3不缩减。
+
 [CT287有限freeze/support/production迁移](FREEZE_SUPPORT_DISPOSITION.md)覆盖旧剩余107
 入口，三前片753与之组成旧860；原旧表/当前r34增量各保真实scope。
 34新工作、49复用子关系，八typed前序与独立KF Gate、KF本地三输出、

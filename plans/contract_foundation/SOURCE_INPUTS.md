@@ -1,5 +1,13 @@
 # C3 来源接口与未证义务
 
+## 三对象身份静态选择与独立执行起点
+
+[bottle认证闭合判断](../../tools/sigstore_probe/BOTTLE_AUTH_CLOSURE.md)
+把官方workflow/原run观察、未验签声明、证书/root/current和实际builder
+分开。当前已证输入不能闭合，精确SAN选择不是allowlist或认证回执；
+需独立执行/信任与producer输入恢复，kernel反证及原五false不变，
+不发Veronica来源/current授权或继续递归调查工具。
+
 ## erofs Mac供给与未认证bundle的边界
 
 [reader原生供给核定](../../tools/sigstore_probe/EROFS_MAC_SUPPLY_PREFLIGHT.md)

@@ -1,5 +1,9 @@
 # 单一 Sigstore 候选的静态采集表
 
+[三份bottle独立认证闭合路径](BOTTLE_AUTH_CLOSURE.md)核正式workflow/
+原run与每对象静态身份选择；现有gh/root/current/OS输入不能闭合，需
+新独立执行/信任/producer输入恢复，不继续同义工具链递归或解除五false。
+
 [erofs-utils Mac arm64供给与运行前置](EROFS_MAC_SUPPLY_PREFLIGHT.md)
 锁reader/依赖完整字节和静态链接，拒绝过高minos的候选；独立认证、
 完整许可维护/系统库及OS硬界未闭，不安装执行，kernel反证和五false保留。

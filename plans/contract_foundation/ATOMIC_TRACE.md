@@ -1,5 +1,89 @@
 # C2 原r29基线、r30 Grant与r31 OAD有限增量
 
+## member09当前定位与显式零target边界
+
+[CT277](../CT277_BP02R3_MEMBER09_SOURCE_REANCHOR.md)的[有限定位](BP02R3_MEMBER09_REANCHOR.md)
+给原61单位提供r34位置，全部literal、无identity变化。四空表观察与
+member09规范显式zero target分开，不推N/A或豁免Kernel；原367
+definition_gap/refnone及test/qualification/formal/Gate独立边界保持。
+原32表/机器/包不改，不补Provider issuer或混writer，定位不证明全
+语义/当前case/C2C3退出、供给认证或安装执行准入。
+
+## member08当前定位与原物理write前置
+
+[CT276](../CT276_BP04_MEMBER08_SOURCE_REANCHOR.md)的[有限定位](BP04_MEMBER08_REANCHOR.md)
+给原97单位提供r34位置（96literal/1identity），四空选择不推N/A。
+原714 definition_gap/refnone及4/8/5来源/proof/阶段待核与物理write
+前置保持，不补issuer/未来输出或将全BP04标blocked；原TF00/App非
+平台行不升C6/Gate。原32表/机器/包不改，定位不证明语义、可靠性/
+current或实际端点效果，C2/U2/C3与认证/安装执行未闭。
+
+## member07当前来源与原安全证明范围
+
+[CT275](../CT275_BP03R3_MEMBER07_SOURCE_REANCHOR.md)的[有限定位](BP03R3_MEMBER07_REANCHOR.md)
+将原136单位定位到r34（135literal/1identity），四表空选择不推N/A。
+原874 definition_gap/refnone及九producer/四source proof/phase DAG
+待核保持，不补issuer或未来输出，不重裁全域writer或把全R3标blocked。
+原32表/机器/包不改，定位不证明语义迁移、领域case、真实current或
+安全谓词准入，C2/U2/C3与认证/安装执行仍未闭。
+
+## member06当前差异与既有OAD来源联合
+
+[CT274](../CT274_BP03R2_MEMBER06_SOURCE_REANCHOR.md)的[有限定位](BP03R2_MEMBER06_REANCHOR.md)
+给原42单位（41literal/1context改写）、25原r31记录及新增段提供r34
+位置。原context不升rule，三表空选择不推N/A；原654 definition_gap/
+refnone及来源/阶段/Memory边界保持。旧r29普通方向不覆盖当前A/B
+显式限定；联合定位不是全行语义迁移/当前case或披露准入，原32表/
+机器/包不改，C2/U2/C3与认证/安装执行未闭。
+
+## member05当前来源及原账务未闭范围
+
+[CT273](../CT273_BP03R1_MEMBER05_SOURCE_REANCHOR.md)的[有限定位](BP03R1_MEMBER05_REANCHOR.md)
+只把原88来源单位定位到r34（87literal/1identity），四表空选择不推
+N/A或全覆盖。原552关联追溯行保持definition_gap/refnone，三producer/
+source/current及shared载体因果适用性仍待原C3证明，不补owner或未来
+决定，不重裁全域来源。原32表/机器/包不改，C2/U2/C3与安装执行未闭。
+
+## member04多版本来源联合定位
+
+[CT272](../CT272_BP03_MEMBER04_SOURCE_REANCHOR.md)的[有限映射](BP03_MEMBER04_REANCHOR.md)
+定位121旧单位及135原profile记录到r34，含一条Grant read权限限定的
+实际改写与两新增区域。联合来源覆盖不等义务穷尽/语义迁移，原profile
+和四approval-use writer/key blocked保持；32CSV/机器/包未改，C2/U2/C3
+与认证/安装执行前置继续开放，不用同名BP03/Grant key修补原owner。
+
+## member03当前定位与原producer缺口
+
+[CT271](../CT271_BP02_MEMBER03_SOURCE_REANCHOR.md)的[有限映射](BP02_MEMBER03_REANCHOR.md)
+定位原member03全部117单位到r34，116字面同/1identity。四增量表无该
+成员record只限固定表，三provider原事实writer缺口沿旧r29行及跨ADR
+关联保blueprint_blocked，不重裁全局r34 issuer；32表/机器/上游包不改。
+定位不退出C2/U2/C3，不解除认证/安装执行关闭或其它原owner停止点。
+
+## member02当前来源及有限Grant关联
+
+[CT270](../CT270_BP01_MEMBER02_SOURCE_REANCHOR.md)的[独立定位](BP01_MEMBER02_REANCHOR.md)
+给member02旧118单位/11r30 Grant记录提供当前r34位置：117字面相同/1
+身份声明变化，新增标题及三段沿既有CT161。r31/33/34三表未选到该成员
+记录仅限这些表，不等义务N/A或全语义覆盖。原32表/机器/包保持，
+C2/U2/C3与认证/安装执行继续未闭，不按计数或定位推广完成。
+
+## member01当前差异与已有覆盖定位
+
+[CT269](../CT269_BP00_MEMBER01_SOURCE_REANCHOR.md)的[有限映射](BP00_MEMBER01_REANCHOR.md)
+给原r29 member01全部162单位及r30/31/33/34既有19记录提供当前r34位置。
+160文本相同、1身份变化、1授权行改写；五新增区域仅关联原profile，
+不新造叶/case，也不把旧表升级为当前全行语义闭包。32表各保范围，
+C2/U2与真实C3继续开放，认证/安装执行前置不由来源定位解除。
+
+## r34 member00 的有限来源定位
+
+[CT268](../CT268_BP00_MEMBER00_SOURCE_REANCHOR.md)的[独立映射](BP00_MEMBER00_REANCHOR.md)
+逐项定位原r29 member00的151单位到当前r34；150逐字相同、1显式身份变化，
+新增commissioning段直接关联CT215 IN34-S001/原actor接口IN34-S028。
+这是来源导航，不把旧义务/case重标为新版本通过；原32 CSV各保锚点，
+C2/U2全域/真实C3及其它成员适用性仍开放，安装执行与五false不变。
+
 ## r34 首次安装的独立有限追溯
 
 [CT215](../CT215_R34_INITIAL_INSTALLATION_ATOMIC_TRACE.md)及[新三表／说明](R34_INITIAL_INSTALLATION_TRACE.md)

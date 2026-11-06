@@ -2,6 +2,11 @@
 
 ## C2/C3持续目标的当前执行入口
 
+[Witness branch设计关系](WITNESS_BRANCH_BINDING.md)补有限机器图与独立
+内容期望，不合并outcome和effect原owner；gap、真实source/current、
+域predicate、完整Scenario/Applicability和实际执行仍待。C2/C3仍按下方
+原退出条件验收，不以局部设计测试提升为Witness或Gate。
+
 [固定r34联合追溯入口](R34_TRACE_RECONCILIATION.md)核完剩余文本定位与
 原九域正反关系，保53旧替换单位历史、README/声明/profile改写及309
 直接重审集合。C2当前逐原子语义/适用性/传递影响和owner恢复仍待，

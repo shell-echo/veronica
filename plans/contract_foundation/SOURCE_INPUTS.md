@@ -1,5 +1,15 @@
 # C3 来源接口与未证义务
 
+## Witness branch设计的局部原owner绑定
+
+[有限组件与逐义务处置](WITNESS_BRANCH_BINDING.md)编码expected outcome及
+prohibited effect各自的authoritative observation/owner/boundary/subject，
+不把OAD拒绝writer当未创建/无effect的共同来源。absence未选保null gap；
+独立完整期望可核内容变化，全部结果仍unresolved，真实source/current/
+域predicate/完整coverage和实际consumer仍待。当前及31文件无Git各20项
+合成测试通过，修正后实质独立双审各0/0/0；首审同一局部ID遗漏已关闭。
+C3整体和安装执行前置不提升。
+
 ## C2/C3当前恢复入口
 
 [owner分配提案](OWNER_ALLOCATION_BLUEPRINT_PROPOSAL.md)准备Memory/Provider/

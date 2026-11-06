@@ -1,5 +1,14 @@
 # Veronica 项目状态
 
+[CT265 实际guest摘要、源码维护与静态读取入口](plans/CT265_DOCKER_GUEST_SOURCE_READER.md)
+blocked / kernel-producer-reader-admission：kernel字面7.0.14-linuxkit与
+封印组件/许可Ubuntu标签不一致；desktop.img有EROFS一致指纹，选定
+固定erofs-utils1.9.4公开入口，未安装执行。源码/patch/config/许可维护、
+reader供给/独立信任与OS资源未闭，安装执行/VM/SDK及五false关闭。
+两次只读mount已回收；十一文档/14新链接及新对象/源关系核通过，
+独立双审各P1/P2/P3=0/0/0、无必要finding；完整制品/旧38项复用，
+5密码/完整SDK未跑。
+
 [CT264 Docker完整制品、Apple与guest静态清单](plans/CT264_DOCKER_COMPLETE_ARTIFACT.md)
 blocked / guest-source-maintenance-binding：复用旧96MiB，完整572651785-byte
 DMG及SHA通过；本版内外Apple严格验签/Notarized Developer ID、所选

@@ -1,5 +1,11 @@
 # 实施切片计划索引
 
+[CT265 实际guest摘要、源码维护与静态读取入口](CT265_DOCKER_GUEST_SOURCE_READER.md)
+blocked / kernel-producer-reader-admission：kernel字面与sealed Ubuntu
+标签不一致；EROFS一致指纹和固定erofs-utils入口已核，供给/信任及
+源码维护/OS资源未闭，安装执行/VM/SDK与五false关闭。十一文档/14
+新本地链接与新关系核通过，独立双审各0/0/0，无必要finding。
+
 [CT264 复用分段补齐Docker制品与Apple/guest核定](CT264_DOCKER_COMPLETE_ARTIFACT.md)
 blocked / guest-source-maintenance-binding：完整DMG/SHA、内外Apple、
 所选实际清单/封印与只读回收通过；十一文档/14新增链接及新收据核

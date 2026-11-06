@@ -1,5 +1,13 @@
 # Contract 当前收口板与首个 Application 闭环
 
+## 实际guest反证与成熟reader停点
+
+[CT265](../CT265_DOCKER_GUEST_SOURCE_READER.md)复用完整DMG，核kernel字面
+与封印Ubuntu组件/许可标签不一致及EROFS指纹；固定成熟公开reader
+入口仍缺供给、独立信任/运行准入，source/patch/config/许可维护未闭。
+两次只读mount已回收；38旧项复用，5密码/完整SDK未跑，安装执行/VM/
+SDK与五false关闭，不提高Contract/Gate。
+
 ## Docker完整对象、Apple与guest静态清单停点
 
 [CT264](../CT264_DOCKER_COMPLETE_ARTIFACT.md)补齐完整DMG，核独立Apple

@@ -1,5 +1,9 @@
 # 固定历史 registry 输入的薄 Adapter
 
+[实际guest源码与静态reader前置](../sigstore_probe/DOCKER_GUEST_SOURCE_READER.md)
+新增kernel字面/Ubuntu标签反证及EROFS指纹，成熟reader未准入；本工具
+代码/锁/守卫不改，38旧项复用，5密码/完整SDK及候选安装执行关闭。
+
 [Docker完整制品与guest静态清单](../sigstore_probe/DOCKER_DESKTOP_COMPLETE_ARTIFACT.md)
 补齐整件SHA和内外Apple认证；完整guest图、源码/维护和实际target/OS
 资源仍未闭。本工具代码/锁/SDK守卫不改，38旧项复用，5密码/完整

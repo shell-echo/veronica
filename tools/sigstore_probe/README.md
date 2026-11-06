@@ -1,5 +1,10 @@
 # 单一 Sigstore 候选的静态采集表
 
+[实际guest摘要、源码维护与静态reader](DOCKER_GUEST_SOURCE_READER.md)
+核LinuxKit字面与sealed Ubuntu标签不一致及EROFS指纹，锁定成熟
+reader公开入口但不运行；源码/维护、供给/独立信任和OS资源未闭，
+安装执行/VM/SDK与五false关闭，完整制品及旧有效证据复用。
+
 [Docker完整制品、Apple与guest静态清单](DOCKER_DESKTOP_COMPLETE_ARTIFACT.md)
 已核完整SHA、内外Apple身份/Notarized Developer ID及所选资源封印。
 guest包图/源码补丁、许可维护与实际target/OS硬界未闭，安装执行、

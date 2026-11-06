@@ -1,5 +1,13 @@
 # C3 来源接口与未证义务
 
+## 实际kernel字面反证与EROFS读取前置
+
+[guest源码与静态reader核定](../../tools/sigstore_probe/DOCKER_GUEST_SOURCE_READER.md)
+区分实际7.0.14-linuxkit字面与sealed Ubuntu通知，不以相互一致的厂商
+标签证明kernel SHA的source/patch/config/维护。EROFS指纹不等结构/
+CRC通过；成熟reader供给/独立信任/运行未准入，安装执行/VM/SDK及
+原五false关闭，不填Veronica来源/current授权。
+
 ## 完整Docker对象与独立Apple身份的范围
 
 [本版完整对象和静态清单](../../tools/sigstore_probe/DOCKER_DESKTOP_COMPLETE_ARTIFACT.md)

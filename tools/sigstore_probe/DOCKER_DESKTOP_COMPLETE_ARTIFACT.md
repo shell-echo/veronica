@@ -1,5 +1,10 @@
 # Docker完整制品、Apple认证与guest静态清单
 
+后继[实际guest与源码/静态reader核定](DOCKER_GUEST_SOURCE_READER.md)已
+复用本片完整对象，读取kernel字面及sealed许可，发现LinuxKit与Ubuntu
+标签不一致，并取得EROFS一致指纹。完整source/维护与reader运行仍
+未准入；以下保留本片原观察范围，后续新事实见该入口。
+
 当前已取得4.98.0/245422 Mac arm64完整DMG，完整SHA256及独立Apple
 静态认证通过；包内实际选定清单与资源封印已核。**guest完整包图、
 精确源码/补丁/许可及维护绑定仍未闭合**。安装执行、VM/SDK新用途及

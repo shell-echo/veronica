@@ -1,5 +1,10 @@
 # 实施切片计划索引
 
+[CT269 member01差异与已有覆盖定位](CT269_BP00_MEMBER01_SOURCE_REANCHOR.md)
+accepted / bp00-member01-source-locators：定位原162单位及19已有来源
+记录，分开改写与新增段。16测试/最小无Git读取及双审各0/0/0，
+有限定位交付已完成；不改旧表/成熟度，安装执行关闭。
+
 [CT268 BP00 member00当前来源定位](CT268_BP00_MEMBER00_SOURCE_REANCHOR.md)
 accepted / bp00-member00-source-locators：只定位原151单位到r34，
 关联CT215新增段；15测试/实际入口与六文件最小无Git读取一致，

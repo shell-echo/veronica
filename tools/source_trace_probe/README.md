@@ -19,3 +19,18 @@ publisher/current认证，不替代完整包接受协议。需要更新固定输
 
 测试覆盖的是本只读校验器的真实正常/拒绝行为，不是领域Conformance、
 真实producer/环境验证或密码/SDK测试。C2/C3和安装执行状态不由输出提升。
+
+## member01独立有限入口
+
+[member01差异/已有覆盖](../../plans/contract_foundation/BP00_MEMBER01_REANCHOR.md)
+另定位162旧单位及19既有profile记录；改写行保持changed，新增段只关联
+原profile，不升级全行/全域语义覆盖。复用member00基础函数，原入口不改。
+
+```sh
+python3 -I -B tools/source_trace_probe/member01_map.py
+python3 -I -B tools/source_trace_probe/test_member01_map.py
+```
+
+十个固定文本输入是五版member01和五来源表；入口额外读取同目录已审
+member00基础代码，但不运行其CLI。无Git最小副本必须包含两代码、映射
+及十输入（13文件），不称完整包/全项目无Git验收。

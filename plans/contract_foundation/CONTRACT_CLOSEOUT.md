@@ -1,5 +1,12 @@
 # Contract 当前收口板与首个 Application 闭环
 
+## member01差异与原profile定位
+
+[CT269](../CT269_BP00_MEMBER01_SOURCE_REANCHOR.md)在[有限定位](BP00_MEMBER01_REANCHOR.md)
+中分开原162单位/19既有记录、授权行实际改写及五新增段的原profile关联。
+文字/定位覆盖不证明整行语义、当前来源或C2/C3退出，原32表/机器/包
+保持；认证/安装执行继续按原未闭前置关闭，不重做原逐叶追溯。
+
 ## BP00 member00当前来源定位的有限交付
 
 [CT268](../CT268_BP00_MEMBER00_SOURCE_REANCHOR.md)逐项给原151来源单位建立

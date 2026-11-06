@@ -1,5 +1,12 @@
 # Veronica 项目状态
 
+[CT269 member01差异与已有覆盖](plans/CT269_BP00_MEMBER01_SOURCE_REANCHOR.md)
+accepted / bp00-member01-source-locators：162单位/19既有profile记录
+已定位，160逐字相同/1身份/1授权行改写，新五段关联原追溯不重做。
+16校验测试/13文件最小无Git读取通过，独立双审各0/0/0。定位交付
+已完成；语义迁移/真实认证/C2/C3仍未闭，
+安装执行/五false关闭。
+
 [CT268 BP00 member00当前来源定位](plans/CT268_BP00_MEMBER00_SOURCE_REANCHOR.md)
 accepted / bp00-member00-source-locators：原151来源单位已定位到r34，
 150逐字相同/1身份变化，新增段复用CT215不重复追溯；15个校验测试通过。

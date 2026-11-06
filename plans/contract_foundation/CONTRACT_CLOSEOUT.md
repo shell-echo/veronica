@@ -1,5 +1,12 @@
 # Contract 当前收口板与首个 Application 闭环
 
+## member06差异与原OAD定位范围
+
+[CT274](../CT274_BP03R2_MEMBER06_SOURCE_REANCHOR.md)完成[42旧单位/25记录定位](BP03R2_MEMBER06_REANCHOR.md)，
+显式分开context改写及新增A/B段，保原scope/处置/654未闭追溯行。
+三空表不推N/A，来源/阶段/Memory原边界保持；定位不证明语义迁移、
+当前合法披露/认证或C2/C3，原表/机器/guard及安装执行关闭保持。
+
 ## member05来源差异与原账务范围
 
 [CT273](../CT273_BP03R1_MEMBER05_SOURCE_REANCHOR.md)完成[88单位有限定位](BP03R1_MEMBER05_REANCHOR.md)，

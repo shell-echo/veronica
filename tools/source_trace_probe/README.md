@@ -1,5 +1,16 @@
 # 有限 Repository 来源定位校验
 
+member05的[有限映射](../../plans/contract_foundation/BP03R1_MEMBER05_REANCHOR.md)
+定位原88单位到r34：87字面同/1identity，原区间/处置/义务/reason保持。
+四表空选择不推N/A；原552条definition_gap/refnone与producer/source/
+current及载体阶段待核保持，不证明语义迁移、case或当前准入。
+固定8输入/stdlib只读，pin与C1选择不作publisher/current认证。
+
+```sh
+python3 -I -B tools/source_trace_probe/member05_map.py
+python3 -I -B tools/source_trace_probe/test_member05_map.py
+```
+
 [当前有限映射](../../plans/contract_foundation/BP00_MEMBER00_REANCHOR.md)只把
 BP00 member00 原151来源单位定位到已选择r34同名成员，不迁移义务或验签。
 入口只读固定两版member00、原bp00_sources.csv、CT215来源表及映射JSON；

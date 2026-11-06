@@ -1,5 +1,10 @@
 # 实施切片计划索引
 
+[CT273 member05差异与原账务覆盖](CT273_BP03R1_MEMBER05_SOURCE_REANCHOR.md)
+accepted / bp03r1-member05-source-reanchor：原88单位定位，17测试/
+11文件最小无Git读取/双审各0/0/0。四表空选择不推N/A；552原
+definition_gap及来源/载体适用性待核保持，不提升语义/认证/执行。
+
 [CT272 member04多版本来源与覆盖](CT272_BP03_MEMBER04_SOURCE_REANCHOR.md)
 accepted / bp03-member04-source-reanchor：121旧单位/135既有记录
 及改写/新增区域定位，20测试/14文件最小无Git读取/双审各0/0/0。

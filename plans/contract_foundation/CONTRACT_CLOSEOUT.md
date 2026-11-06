@@ -1,5 +1,12 @@
 # Contract 当前收口板与首个 Application 闭环
 
+## Docker完整制品获取受阻
+
+[CT263](../CT263_DOCKER_ARTIFACT_INTAKE.md)通过条件Range保留96MiB完整
+范围，续取遇连接错误停止；未进入完整SHA/Apple/guest或运行阶段。
+完整供给/实际target/OS资源仍未闭，SDK/安装执行与五false关闭，
+不以部分供给或审查提高Contract/Gate。
+
 ## Docker修复候选与完整guest停点
 
 [CT262](../CT262_DOCKER_FIXED_SUPPLY.md)固定4.98.0/245422 Mac arm64

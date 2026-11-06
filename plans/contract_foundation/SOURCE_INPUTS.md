@@ -1,5 +1,12 @@
 # C3 来源接口与未证义务
 
+## 条件Range与部分供给不代独立来源
+
+[Docker完整制品取证](../../tools/sigstore_probe/DOCKER_DESKTOP_ARTIFACT.md)
+只取得96MiB完整范围；同源ETag/局部SHA不提供完整DMG、Apple身份/
+guest-source-current或Veronica来源授权。原五false、SDK与安装执行
+保持关闭，既有未影响证据复用，不提高平台成熟度。
+
 ## Docker修复候选不代来源和运行授权
 
 [完整VM/guest与专用目标核定](../../tools/sigstore_probe/DOCKER_DESKTOP_FIXED_SUPPLY.md)

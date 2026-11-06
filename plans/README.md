@@ -1,5 +1,12 @@
 # 实施切片计划索引
 
+[CT263 Docker完整制品/Apple认证与guest绑定](CT263_DOCKER_ARTIFACT_INTAKE.md)
+blocked / docker-artifact-intake：条件Range及一次自适应续取取得96MiB
+完整范围，HTTPS连接失败后停止；非完整制品，未进入Apple或guest读取。
+来源/完整供给/维护/目标及OS资源未闭，安装执行/SDK/五false关闭。
+十路径/12新增链接与新范围收据核通过，独立双审各0/0/0；仍blocked，
+不以局部获取或审查当完整供给通过。
+
 [CT262 Docker修复版与完整VM/guest供给前置](CT262_DOCKER_FIXED_SUPPLY.md)
 accepted / docker-fixed-supply-preflight：锁4.98.0/245422 Mac arm64期望
 对象，DMG有界取证超时，完整guest/源码/独立认证和实际target未闭。

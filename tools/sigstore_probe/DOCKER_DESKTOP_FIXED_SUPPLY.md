@@ -1,5 +1,9 @@
 # Docker修复候选、完整VM/guest供给与专用验证目标
 
+[后继完整制品取证](DOCKER_DESKTOP_ARTIFACT.md)已用条件Range保留96MiB
+完整范围；续取因HTTPS连接错误停止，仍非完整DMG，未进入Apple或
+本版guest读取。本页原厂期望锁与目标/资源前置继续有效，安装执行关闭。
+
 固定单一候选为Docker Desktop **4.98.0 / build245422 / Mac arm64**。
 这是官方发行元数据与修复候选锁；完整VM/guest、独立发行认证、许可与
 实际目标未闭，安装执行、SDK及原五false关闭。

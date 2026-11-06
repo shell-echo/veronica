@@ -1,5 +1,9 @@
 # 固定历史 registry 输入的薄 Adapter
 
+[Docker完整制品取证停点](../sigstore_probe/DOCKER_DESKTOP_ARTIFACT.md)保留
+96MiB可复用完整范围；完整DMG/Apple/guest绑定未进入，本工具代码/锁/
+守卫不改，38旧项复用，5密码/完整SDK及安装执行保持关闭。
+
 [Docker修复版/guest与专用目标前置](../sigstore_probe/DOCKER_DESKTOP_FIXED_SUPPLY.md)
 固定4.98.0候选并细化OS/资源实际验收；完整供给/目标未闭，代码/锁/
 SDK关闭守卫不改，38旧项复用，5密码/完整初始化未跑。

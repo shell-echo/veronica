@@ -1,5 +1,13 @@
 # Veronica 项目状态
 
+[CT263 Docker完整制品/Apple与guest绑定](plans/CT263_DOCKER_ARTIFACT_INTAKE.md)
+blocked / docker-artifact-intake：条件Range核定并保留96MiB完整范围，
+续取因HTTPS连接错误停止；未取得完整DMG，不进入Apple/image/mount。
+本版guest/源码/维护、实际target及OS/资源仍未闭，安装执行、SDK及
+五false关闭；38旧项复用，5密码/完整初始化未跑。
+十文档/12新增本地链接/新范围收据核通过，独立双审各0/0/0，无必要
+finding；通过的是受阻核定，完整制品与供给目标仍未完成。
+
 [CT262 Docker修复版与VM/guest供给前置](plans/CT262_DOCKER_FIXED_SUPPLY.md)
 accepted / docker-fixed-supply-preflight：固定4.98.0/245422 Mac arm64
 原厂期望对象；DMG一次有界取证超时，完整guest/源码/独立认证及实际

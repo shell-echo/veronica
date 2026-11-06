@@ -1,5 +1,13 @@
 # C2 原r29基线、r30 Grant与r31 OAD有限增量
 
+## 当前全域收口与owner缺口恢复
+
+[C2/C3当前路径](C2_C3_COMPLETION_PATH.md)核定原13行对应三组问题在
+完整accepted r34中仍在：Memory具体fact authority、Provider三原fact
+issuer/source seam、approval-use writer/key与OAD co-commit边界。
+旧行不改锚点，不据定位推当前语义；完整当前分解/双向覆盖和U2退出仍待。
+新owner含义须经独立Blueprint revision/接受/显式选择，Contract不补权威。
+
 ## member09当前定位与显式零target边界
 
 [CT277](../CT277_BP02R3_MEMBER09_SOURCE_REANCHOR.md)的[有限定位](BP02R3_MEMBER09_REANCHOR.md)

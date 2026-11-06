@@ -1,5 +1,12 @@
 # Veronica 项目状态
 
+[C2/C3当前收口路径](plans/contract_foundation/C2_C3_COMPLETION_PATH.md)
+持续目标已建立；两包仍in_progress。完整r34核查确认Memory6、Provider3
+及approval-use原子writer/key对应缺口仍在，须原owner的accepted决定；
+member00–09定位只复用已证范围，当前全域追溯/全部强制规范边仍待完成。
+CT278有限缺口/恢复路径交付已验证，8文档/35新链接及独立双审各0/0/0；
+剩余五成员/两替换ADR和保留依赖范围已明确，安装执行前置未闭保持关闭。
+
 [CT277 member09差异与原生命周期来源](plans/CT277_BP02R3_MEMBER09_SOURCE_REANCHOR.md)
 accepted / bp02r3-member09-source-reanchor：61旧单位全部literal，
 无identity改写；17测试/11文件最小无Git读取通过，独立双审各0/0/0。

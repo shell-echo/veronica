@@ -1,5 +1,10 @@
 # 实施切片计划索引
 
+[CT278 C2/C3持续目标与当前缺口恢复路径](CT278_C2_C3_COMPLETION_PATH.md)
+accepted / c2-c3-current-gap-reconciliation：完整r34三组owner缺口及剩余
+五成员/两替换ADR/保留依赖范围已核，8文档/35新链接与双审各0/0/0；
+后继优先独立Blueprint提案，不选新writer或标记C2/C3完成，安装执行关闭。
+
 [CT277 member09差异与原生命周期来源](CT277_BP02R3_MEMBER09_SOURCE_REANCHOR.md)
 accepted / bp02r3-member09-source-reanchor：原61单位全部literal，
 17测试/11文件最小无Git读取/双审各0/0/0。四空选择与显式zero target

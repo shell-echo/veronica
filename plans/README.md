@@ -1,5 +1,11 @@
 # 实施切片计划索引
 
+[CT262 Docker修复版与完整VM/guest供给前置](CT262_DOCKER_FIXED_SUPPLY.md)
+accepted / docker-fixed-supply-preflight：锁4.98.0/245422 Mac arm64期望
+对象，DMG有界取证超时，完整guest/源码/独立认证和实际target未闭。
+十文档/16新增链接/来源绑定通过，最终双审各0/0/0，必要finding已闭；
+OS/资源及SDK仍未准入，安装执行/五false关闭，PR最终人工合并。
+
 [CT261 VM/container入口供给与目标前置](CT261_VM_CONTAINER_SUPPLY.md)
 accepted / vm-container-supply-preflight：只读核既有Docker Desktop的
 精确静态供给/独立Apple策略与目标声明，维护/完整图/实际目标未闭。

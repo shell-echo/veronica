@@ -1,5 +1,12 @@
 # Veronica 项目状态
 
+[CT262 Docker修复版与VM/guest供给前置](plans/CT262_DOCKER_FIXED_SUPPLY.md)
+accepted / docker-fixed-supply-preflight：固定4.98.0/245422 Mac arm64
+原厂期望对象；DMG一次有界取证超时，完整guest/源码/独立认证及实际
+专用target未闭，OS/资源仍待验。十文档/16新增链接/新来源绑定通过，
+最终独立双审各0/0/0，必要finding已闭；38旧项复用，5密码/完整SDK
+未跑。有限接受不等运行准入，安装执行、SDK及五false关闭。
+
 [CT261 VM/container入口供给与目标前置](plans/CT261_VM_CONTAINER_SUPPLY.md)
 accepted / vm-container-supply-preflight：核本机Docker Desktop4.96.3/
 244472与CLI29.9.2静态身份/Apple策略信任和配置目标；维护/完整供给/

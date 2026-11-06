@@ -792,7 +792,7 @@ CT76 的[终态谓词](../../spec/contract/candidates/execution_terminal_trace_v
 | 包／当前状态 | 依赖与责任 | 具体交付物与完成条件 | 不满足时 |
 |---|---|---|---|
 | C1 声明表面与精确输入／accepted，r34 设计核定 | 主会话／Contract维护者；架构意义仍归Blueprint | [声明](CONTRACT_DECLARATION.md)保 A01–A08／B00–B20 及独立持久映射；[110项处置](CANDIDATE_DISPOSITION.md)保55/46/7/2；[完整源](BLUEPRINT_INPUT_SCOPE.md)选择 r34 的15/60，有限安装及保留义务的[差异](R34_INPUT_DELTA.md)单列 | 不发行旧字节或称 r34 等价；C2/C3/C4/C5/C6/C7 分别验收，发现 scope 漂移重开本片 |
-| C2 全域原子义务与双向证据／in_progress | C1；主会话整合、各domain逐源人工分解 | [各域基线与全域处置](ATOMIC_TRACE.md)：原r29的2,813源有据处置、源pending=0仅适用于旧锚点；r30 Grant有限增量另表定位，其他r30源重定位/退出仍待；BP05的240源／860行已接受仅限原片，含153未执行case要求。CT183有限r31 OAD追溯保留原锚点；r33 原供给有限三表保原 scope，另与旧26表合计29；新增 r34 安装义务须逐叶追溯，不以旧表或59未改载荷替当前全域闭包 | U2仍待Memory6／Provider3／approval-use原子owner/key按原owner恢复；Grant原追溯见CT161，r30/r31源定位/owner退出及C3 typed source/current/phase仍待；C2不据旧计数自动接受 |
+| C2 全域原子义务与双向证据／in_progress | C1；主会话整合、各domain逐源人工分解 | [各域基线与全域处置](ATOMIC_TRACE.md)：原r29的2,813源有据处置、源pending=0仅适用于旧锚点；r30 Grant有限增量另表定位，其他r30源重定位/退出仍待；BP05的240源／860行已接受仅限原片，含153未执行case要求。CT183有限r31 OAD追溯保留原锚点；r33 原供给有限三表保原 scope，另与旧26表合计29；r34有限安装已由[CT215](../CT215_R34_INITIAL_INSTALLATION_ATOMIC_TRACE.md)交付[独立三表逐叶追溯](R34_INITIAL_INSTALLATION_TRACE.md)，原29表与新增3表各保scope，叶仍not_proven_here、case仍not_executed，不替当前全域闭包 | U2仍待Memory6／Provider3／approval-use原子owner/key按原owner恢复；Grant原追溯见CT161，r30/r31源定位/owner退出及C3 typed source/current/phase仍待；C2不据旧计数自动接受 |
 | C3 必要规范边与受保护输入／in_progress，仅有限候选编码/绑定 | C1及C2明确的缺口行；各领域唯一owner | 为全部选中强制缺项补机器类型、完整绑定/当前性、负面知识、失败/重放语义与consumer；逐行登记哪些proof由App提供，所有缺规范行关闭 | 不能把新增Boolean当真实source，不能为了闭合输入复制owner或形成循环 |
 | C4 当前实现选择、编码和版本归并／planned | C1/C2；与C3按明确接口协调 | 每个声明语义有唯一当前实现/consumer选择；旧候选仅按有据处置保留作参考；完成原r26/r27/r28/r29/r30到所选r34输入的语义/编码/依赖关系证明或显式迁移，禁止别名重标旧通过 | 上游不可变包不改写；未上线私有格式无需保留运行兼容分支，但外部已声明边界仍依accepted要求 |
 | C5 当前Contract内容闭包／planned | C2/C3/C4的最终成员；Contract revision责任边界 | 构成自包含的当前Schema/Fixture/Conformance/兼容及编码版本闭包、精确引用和完整性解析；无Git可独立解析同一内容；不再沿用CT56旧55装配冒充当前110 | 内容闭包不完整则停止C6/C7；包装成功不等于语义通过 |
@@ -976,8 +976,10 @@ C2/U2、三组原owner语义退出及C3其余证明、C4–C7保持。
 Q0与AP00尚未完成。Memory事实的细粒度authority在C2据源核定，缺绑定则阻塞该行
 返回BP01；本片未将其直接等同Context writer。没有新增Conformance、Gate、真实producer或性能优化结果。
 原r29各片接受范围保持；Grant有限逐叶来源见CT161，r31有限OAD追溯见CT183；
-下一独立片先作 r34 新增有限安装义务的逐叶追溯，原 r33 三表保其原范围。其它r30/r31全源定位和owner退出
-仍待，不自动追加局部场景或称当前全源已闭。
+r34新增有限安装逐叶追溯已由[CT215](../CT215_R34_INITIAL_INSTALLATION_ATOMIC_TRACE.md)交付，不能再作为未开始任务派发；
+原r33三表与r34新增三表各保原范围。其它r30/r31全源定位和owner退出仍待，后继须先核
+具体源与可派发输入，不自动追加局部场景或称当前全源已闭。C3认证路线按[CT267](../CT267_BOTTLE_AUTH_CLOSURE.md)
+的停止条件等待新独立信任/执行/producer输入，继续授权本身不替代缺失证据。
 
 全域原子语义退出、规范source／consumer、r34当前实现迁移、最终发行闭包和合法Gate
 执行／证据路径仍阻塞对应工作包。需要变更accepted义务时停止，形成独立Blueprint路径。

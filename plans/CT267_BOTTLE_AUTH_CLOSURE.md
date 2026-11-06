@@ -69,6 +69,17 @@ Go/PGP/SDK/包管理器，不启动VM/container/daemon、不连用户socket、
    若现有输入仍不能闭合，明确此路径到达运行停止点和恢复所需独立
    输入，结束本片；不再自动派生另一轮同义供给/解码/工具路线调查。
 
+## 当前后继指引维护
+
+认证路线无新独立输入时继续保持停止；一次针对实际kernel摘要、固定
+build和本版SBOM的官方入口检索未取得新绑定，不推全网不存在。
+后继核对发现收口板仍将r34有限首次安装逐叶追溯列作待开始，和
+[CT215已交付范围](contract_foundation/R34_INITIAL_INSTALLATION_TRACE.md)
+及[当前原子追溯](contract_foundation/ATOMIC_TRACE.md)冲突。只更正本计划
+和白名单内CONTRACT_CLOSEOUT.md的C2行/后继派发指引，不再调查工具，
+不改CT215原产物/计数/未证明义务或C2/C3总体状态。该维护补查精确链接、
+原已接受范围、diff与相对baseline的两路径，不重跑原矩阵或密码路径。
+
 ## 验证、停止、Rollback与风险
 
 Git diff --check、白名单、UTF8-LF及新增链接、新来源/原run字段与

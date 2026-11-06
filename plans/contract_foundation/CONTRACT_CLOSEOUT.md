@@ -1,5 +1,12 @@
 # Contract 当前收口板与首个 Application 闭环
 
+## VM/container供给与目标停点
+
+[CT261](../CT261_VM_CONTAINER_SUPPLY.md)静态核Docker Desktop4.96.3/
+244472的入口身份与目标声明，独立Apple策略观测不等维护/完整Linux
+供给或运行授权。OS/512MiB总内存/完整SDK仍未验，38旧检查复用、
+5密码测试未跑；安装执行和五false关闭，不提高Contract/Gate。
+
 ## OS启动与资源前置停点
 
 [CT260](../CT260_REGISTRY_OS_PREFLIGHT.md)的精确PID原生对照仍在

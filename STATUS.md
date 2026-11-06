@@ -1,5 +1,12 @@
 # Veronica 项目状态
 
+[CT261 VM/container入口供给与目标前置](plans/CT261_VM_CONTAINER_SUPPLY.md)
+accepted / vm-container-supply-preflight：核本机Docker Desktop4.96.3/
+244472与CLI29.9.2静态身份/Apple策略信任和配置目标；维护/完整供给/
+许可/实际engine/OS硬界仍未闭，安装执行及五false关闭。38仅复用，
+5密码/完整SDK未跑。十路径/14新增本地链接/定向绑定核通过，独立
+双审各0/0/0，必要finding已闭；有限接受不等完整供给或运行准入。
+
 [CT260 registry OS隔离与资源前置](plans/CT260_REGISTRY_OS_PREFLIGHT.md)
 accepted / registry-os-preflight：本次原生对照精确PID定位到dyld/ignition
 启动阶段，单补cache目录仍SIGABRT，具体资源/根因未知。OS正负例与

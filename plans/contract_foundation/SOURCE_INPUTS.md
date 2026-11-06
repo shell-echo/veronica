@@ -1,5 +1,12 @@
 # C3 来源接口与未证义务
 
+## VM入口身份不代Veronica来源/current
+
+[VM/container入口核定](../../tools/sigstore_probe/VM_CONTAINER_SUPPLY_PREFLIGHT.md)
+分开本机代码签名/系统策略、同源发行元数据、维护/完整供给和实际服务
+身份；当前目标仅配置声明，不填Veronica来源/current/授权。SDK、
+候选安装执行与五false保持关闭，不补C1/机器或平台成熟度。
+
 ## OS隔离与资源不代来源/current
 
 [当前OS核定](../../tools/sigstore_probe/NPM_REGISTRY_OS_PREFLIGHT.md)把

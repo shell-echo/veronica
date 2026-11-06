@@ -1,5 +1,11 @@
 # Veronica 项目状态
 
+[CT277 member09差异与原生命周期来源](plans/CT277_BP02R3_MEMBER09_SOURCE_REANCHOR.md)
+accepted / bp02r3-member09-source-reanchor：61旧单位全部literal，
+无identity改写；17测试/11文件最小无Git读取通过，独立双审各0/0/0。
+四空选择与显式zero target分开，367原缺口及test/qualification/formal
+独立边界保持，不提升语义/认证或安装执行准入。
+
 [CT276 member08差异与原可靠性来源](plans/CT276_BP04_MEMBER08_SOURCE_REANCHOR.md)
 accepted / bp04-member08-source-reanchor：97旧单位（96literal/
 1identity）已定位；17测试/11文件最小无Git读取通过，独立双审各0/0/0。

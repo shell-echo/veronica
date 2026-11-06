@@ -1,5 +1,11 @@
 # Veronica 项目状态
 
+[CT282 Kernel Scenario整体设计内容](plans/CT282_WITNESS_SCENARIO_CONTENT.md)
+accepted：复用branch关系，补typed root/branch/row精确闭包与逐行选择；
+当前及34文件无Git各21项新增测试通过，实质双审各0/0/0，首审同一P2已关闭。
+原owner/current/
+domain定义/实际执行及完整C2/C3仍待，r35未答、安装执行关闭。
+
 [CT281 Witness branch设计关系](plans/CT281_WITNESS_BRANCH_DESIGN_BINDING.md)
 accepted：局部expected outcome与absence分别绑定各自原owner/boundary/
 subject，显式gap不自补；当前/31文件无Git各20项合成测试通过，实质双审各0/0/0。

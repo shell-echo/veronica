@@ -2,6 +2,10 @@
 
 ## C2/C3持续目标的当前执行入口
 
+[有限Kernel Scenario内容](WITNESS_SCENARIO_CONTENT.md)新增typed整体内容与
+root/branch/row闭包及逐行观察选择；原source/current/完整domain predicate、
+实际执行及C2/C3整体仍开放，下面固定退出条件不变。
+
 [Witness branch设计关系](WITNESS_BRANCH_BINDING.md)补有限机器图与独立
 内容期望，不合并outcome和effect原owner；gap、真实source/current、
 域predicate、完整Scenario/Applicability和实际执行仍待。C2/C3仍按下方

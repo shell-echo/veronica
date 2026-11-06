@@ -1,5 +1,11 @@
 # 实施切片计划索引
 
+[CT281 Witness branch设计的原owner与观察绑定](CT281_WITNESS_BRANCH_DESIGN_BINDING.md)
+accepted / witness-branch-design-binding：从当前r34规范补有限设计片段的
+expected/authoritative observation/absence与原owner、边界、subject关系；
+复用已有codec/工具；20测试/31文件无Git、实质双审各0/0/0，首审同一P2
+已修正关闭。旧候选不重标，r35/C2/C3和安装执行边界保持。
+
 [CT280 完整r34剩余来源与联合追溯核对](CT280_R34_TRACE_RECONCILIATION.md)
 accepted / r34-source-and-trace-reconciliation：剩余1720来源/四增量与十
 既有定位联合覆盖15成员文本，原九域13479正反边保持；17测试/61文件

@@ -180,6 +180,12 @@ BP05原860追溯行/153未执行case仍限原r29/CT150。
 
 ## 从完整当前源到C2/C3退出的工作顺序
 
+[Witness branch局部设计关系](WITNESS_BRANCH_BINDING.md)已补原opaque expected/
+absence的逐关系机器表达：outcome与禁止effect分别绑定自己的原owner与
+authoritative observation，不要求共owner；null gap、真实source/current/
+domain predicate及完整Scenario/Applicability范围保持。它是当前语义/机器
+增量，不是又一份来源定位或全域完成计数，原退出条件不变。
+
 [固定r34联合入口](R34_TRACE_RECONCILIATION.md)集中核剩余1720原来源及四
 增量，与十份已审定位覆盖15成员非空文字；九域旧13479反边一致，309
 直接旧义务仅为重审入口。文本关联不替当前原子语义/传递影响或C2/C3退出。

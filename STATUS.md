@@ -1,5 +1,11 @@
 # Veronica 项目状态
 
+[CT281 Witness branch设计关系](plans/CT281_WITNESS_BRANCH_DESIGN_BINDING.md)
+accepted：局部expected outcome与absence分别绑定各自原owner/boundary/
+subject，显式gap不自补；当前/31文件无Git各20项合成测试通过，实质双审各0/0/0。
+仅设计关系组件，完整Scenario/Applicability、source/current及C2/C3仍未闭。
+原工具目录漂移保留，私有精确工具视图准入通过；r35待答，安装执行关闭。
+
 [CT280完整r34剩余来源与联合追溯](plans/CT280_R34_TRACE_RECONCILIATION.md)
 有限联合入口已交付实质双审各0/0/0：1720原单位/四增量定位，53替换旧
 单位只保历史；15成员非空文字/原九域13479正反边、17测试与61文件无Git入口通过。

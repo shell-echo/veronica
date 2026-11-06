@@ -1,5 +1,11 @@
 # Contract 当前收口板与首个 Application 闭环
 
+[CT288 原供给190叶当前处置](R34_PROVISIONING_DISPOSITION.md)形成119源导航、34工作、
+215direct/70context，保原218未执行要求及CT215完整原scope；验证及实质独立双审各0/0/0。
+OP33-S088的19叶按r34原route限定与独立commissioning分开，IN34-S058有
+具体反查但不闭完整R6全部依赖。原机器/32表不变，C2/C3/U2及后继保持
+下方完整退出条件，不把内容定位/typed候选/本地cut或Repository审查当原源。
+
 [CT287 r34 freeze/support/生产处置](FREEZE_SUPPORT_DISPOSITION.md)补107旧入口/39源，
 34新工作与49 scoped复用，506direct/175context分别双向；验证与修正独立双审各0/0/0。
 加前三片组成旧860入口完整集合，当前全r34增量、传递含义、U2及全域

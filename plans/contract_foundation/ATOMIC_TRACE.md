@@ -1,5 +1,10 @@
 # C2 原r29基线、r30 Grant与r31 OAD有限增量
 
+[CT288 原供给当前处置](R34_PROVISIONING_DISPOSITION.md)为OP33-O001..190建立当前
+解释/owner/phase和34缺项，215direct/70context分别反查；原119源逐类型
+定位、218要求保未执行。原三表及CT215214叶/226要求保持，19改写叶
+关联IN34-S058但不宣完整R6依赖关闭；验证与实质独立双审各0/0/0，不升全域C2/C3。
+
 [CT287 freeze、支持与生产处置](FREEZE_SUPPORT_DISPOSITION.md)补原860入口最后107，
 与CT284/285/286的753不交叠；39当前source、34新工作/49 scoped引用，
 506direct/175context分别反查。逐原子保原predicate/cases及当前owner/phase，

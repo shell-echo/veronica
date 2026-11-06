@@ -1,5 +1,10 @@
 # 实施切片计划索引
 
+[CT288 原供给190叶当前r34处置](CT288_R34_PROVISIONING_DISPOSITION.md)
+accepted / r34-provisioning-disposition：119源/190叶/218未执行要求已核，实质独立双审各0/0/0；分清
+prior-root与独立commissioning；19改写叶及IN34-S058关联单列，旧表和
+全域C2/C3、C1 r34/安装执行边界保持。
+
 [CT287 r34 freeze、支持与生产边界处置](CT287_FREEZE_SUPPORT_DISPOSITION.md)
 accepted / r34-freeze-support-disposition：107旧入口及753补集已核，
 修正独立双审各0/0/0、原P2关闭；逐源owner/phase及缺项不升完整当前C2/C3，

@@ -1,5 +1,10 @@
 # Veronica 项目状态
 
+[CT288 原供给190叶当前r34处置](plans/CT288_R34_PROVISIONING_DISPOSITION.md)
+accepted有限C2处置：190父/34工作、215direct/70context，119原源及218未执行要求
+已核，实质独立双审各0/0/0。19改写叶及IN34-S058保原route/commissioning差异，
+已有本地机制/初装内容不升真实原源、C2C3或安装执行。
+
 [CT287 r34 freeze、支持与生产边界处置](plans/CT287_FREEZE_SUPPORT_DISPOSITION.md)
 accepted有限C2处置：107旧入口/34新工作/49 scoped复用，506direct/175context及39源
 已核，修正独立双审各0/0/0，原P2关闭。与前三片合原860入口，不等当前全域原子穷尽/C2C3；

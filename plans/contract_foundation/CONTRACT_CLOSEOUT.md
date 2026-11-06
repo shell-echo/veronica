@@ -2,6 +2,10 @@
 
 ## C2/C3持续目标的当前执行入口
 
+[独立owner提案](OWNER_ALLOCATION_BLUEPRINT_PROPOSAL.md)承接三组缺口，
+仅准备可审查新决定，不发行/接受Blueprint或改选C1；C2/C3原退出条件、
+U2/U3与安装执行停止点保持。
+
 [当前收口路径](C2_C3_COMPLETION_PATH.md)沿用本文原退出条件，核定完整r34
 中Memory6/Provider3/approval-use三组owner缺口及后继恢复顺序。C2/C3仍
 in_progress，不以十份来源定位、13行分类或本片文档审查宣告退出；原32CSV

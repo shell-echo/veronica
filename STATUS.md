@@ -1,5 +1,11 @@
 # Veronica 项目状态
 
+[CT279三组owner的具体Blueprint提案](plans/CT279_OWNER_ALLOCATION_BLUEPRINT_PROPOSAL.md)
+提案交付已完成独立实质双审各0/0/0，复用现有三authority的建议、Memory
+六维/无环配置/共同OAD-use key及精确私有r35预览已核；15/60、四替换/
+56不变与两导出内容验证通过，29架构case仍未执行。待owner另行决定发行/
+接受及C1改选；C1仍r34、C2/C3未退出，安装执行前置未闭保持关闭。
+
 [C2/C3当前收口路径](plans/contract_foundation/C2_C3_COMPLETION_PATH.md)
 持续目标已建立；两包仍in_progress。完整r34核查确认Memory6、Provider3
 及approval-use原子writer/key对应缺口仍在，须原owner的accepted决定；

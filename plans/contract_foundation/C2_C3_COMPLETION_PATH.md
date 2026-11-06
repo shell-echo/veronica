@@ -212,6 +212,10 @@ ContractArtifactGate与Application后继各保原退出条件；完成C2/C3不�
 
 ## 实际运行停止点与后继派发
 
+[三组owner具体提案](OWNER_ALLOCATION_BLUEPRINT_PROPOSAL.md)由CT279独立
+计划准备，含现有authority内分配、无环配置和共同OAD/use key的待选草稿。
+提案/私有预览不是accepted输入，以下原退出与受阻事实保持。
+
 CT267已到独立认证首运行停止点；kernel标签反证、guest源码/维护绑定、
 候选独立供给/信任、OS隔离与资源硬界等未知继续阻断受影响安装执行。
 不为完成C2/C3递归引入新工具或重试旧失败下载，不重跑无关旧密码/SDK/

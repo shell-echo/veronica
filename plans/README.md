@@ -1,5 +1,10 @@
 # 实施切片计划索引
 
+[CT279 Memory/Provider/approval-use的独立Blueprint提案](CT279_OWNER_ALLOCATION_BLUEPRINT_PROPOSAL.md)
+accepted / owner-allocation-blueprint-proposal：具体提案及私有r35预览完成，
+实质双审各0/0/0；15/60、四替换/56不变、两导出及内容拒绝检查通过。
+29架构case未执行，新输入发行/接受待owner决定；C1/C2/C3及执行边界保持。
+
 [CT278 C2/C3持续目标与当前缺口恢复路径](CT278_C2_C3_COMPLETION_PATH.md)
 accepted / c2-c3-current-gap-reconciliation：完整r34三组owner缺口及剩余
 五成员/两替换ADR/保留依赖范围已核，8文档/35新链接与双审各0/0/0；

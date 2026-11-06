@@ -99,3 +99,86 @@ records the exact finite delivery and tool preflight recovery.
 The default tool root is `tools/contract`. Drift fails before dependency import.
 Tests are synthetic design comparisons only. An exact no-Git export can use the
 same separately admitted tool root; no virtual environment is copied into it.
+
+## Finite whole Scenario content
+
+`scenario.py` adds a finite Kernel design-content codec, reusing the unchanged
+branch codec. It is an unissued source-input candidate, with no new public
+Application surface or candidate inventory entry. It does not migrate CT46/47,
+issue a Scenario, or produce Applicability/execution/verdict/current knowledge.
+The [current field/phase mapping](../../../../plans/contract_foundation/WITNESS_SCENARIO_CONTENT.md)
+states exactly what is encoded and what remains open.
+
+The root `Scenario` contains a claimed Scenario version identity/issuer, exact
+Blueprint and all sixty selected effective ADRs, Contract, purpose, Kernel subject
+class, fixture/source references, required planned/existing subjects and declared
+lineage constraints, high-level input requirements, environment, setup/order,
+evaluator, sampling, limits, cleanup/rollback/stopping and validity. High-level
+authorization/admission/source-cut definitions are requirements on future use;
+they do not pre-store future WorkOrder, OAD, execution, result or cleanup facts.
+Two declared product lineages and four shared/private MCP/Skill scope designs
+retain their separate bindings. Their private identity representation and source
+labels do not establish a valid Lineage graph or protocol compatibility.
+
+The root lists exact branch identities/Digests and fifteen coverage-row entries
+with exact key/definition/Digest. Each `CoverageRow` is a separate canonical frame,
+with its own explicit branch selections. A selection includes the exact branch
+identity/Digest, complete selected expected/allowed-unresolved/effect objects and
+local observation IDs. Each selected object must equal the corresponding native
+object in that exact branch. Every selected row's obligation must belong to the
+branch; all declared branch obligations, outcomes, alternatives, effects and
+observations must be mapped back to some row. Local IDs never resolve across
+branches by bare string. Shared branches retain each row's own selections.
+All observation, outcome, alternative and effect subjects must be declared in the
+root required subjects and lineage constraints, including effects whose absence
+observation is null. A missing observation is not an exemption from subject binding.
+
+Each row has positive and negative designs; durable recovery also has a fault
+design. The operability row selects telemetry, and the whole declared profile
+separates authoritative, recording and telemetry observations. Negative/fault
+selections require effect requirements; `null` absence mappings propagate as
+exact row/branch/effect gaps. Outcome and effect owners remain independent.
+Fifteen keys constrain this selected finite r34 Kernel profile; they are not a
+permanent Scenario/type enumeration. Empty public targets do not waive these
+rows, create a real extension target or supply two real implementations. These
+relations do not prove every named adversarial predicate or all forbidden effects.
+
+Every frame uses the unchanged 64 KiB/depth-32 parser. A root declares at most
+64 branch frames plus exactly fifteen row frames; their combined bytes including
+root are bounded by 2 MiB. Caller inputs are explicit byte tuples, in declared
+order, with no fetch, code execution or fallback resolver. Missing, extra,
+duplicate, reordered, malformed or mismatched members reject. Across all frames,
+exact Contract/fixture/Blueprint/Scenario binding and Ref/Definition consistency
+are checked together. Setup prerequisites must precede their steps; integer
+sampling/counts and calendar/validity ordering are checked. These are codec and
+declared-policy checks, not OS resource enforcement or a trusted clock.
+
+`encode`/`decode` support `Scenario`, `CoverageRow` and `Expectation`. Root encode
+alone only validates root content; it does not validate unavailable child frames.
+`scenario_ref(raw, branch_contents=..., row_contents=...)` validates the full typed
+declared closure before deriving the `WitnessScenarioRevision` candidate Ref from
+its canonical root bytes. The root binds all child Digests. There is no typed Ref
+API accepting an arbitrary dictionary or an incomplete closure. Computing this
+unissued content Ref does not authenticate its issuer or make it current.
+
+`compare(..., expectation_raw=...)` requires a complete independently selected
+expected root and its Digest. That root also fixes every branch and row Digest;
+the actual member bytes must match the validated actual root. Callers must not
+construct the expected root from an arriving actual payload. Every comparison
+remains unresolved with all four source/permission/execution/pass flags false,
+six explicit unproven obligations and all selected absence gaps. Repeating it
+does not refresh any authority/current receipt. Domain/policy definition semantics,
+actual required-source/effect coverage, namespace/lineage, lawful source cuts and
+current reads, full Applicability, execution/cleanup and individual verdict remain
+open, as documented in the mapping. No universal CAS/current-head protocol is added.
+
+Only the two owned schemas resolve. Full r34 accepted metadata is checked under
+the existing independent selection; caching the immutable ADR tuple is not caching
+runtime source/currentness. Use the newly selected suite explicitly:
+
+```sh
+/usr/bin/python3 -I -S -B spec/contract/source_inputs/witness_branch_design/run.py --suite scenario --tool-root /absolute/path/to/admitted/tools
+```
+
+The default `--suite branch` preserves the prior branch test selection. The new
+suite checks complete synthetic declared packages; it never runs a Witness or SDK.

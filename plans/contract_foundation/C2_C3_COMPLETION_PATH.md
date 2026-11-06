@@ -180,6 +180,11 @@ BP05原860追溯行/153未执行case仍限原r29/CT150。
 
 ## 从完整当前源到C2/C3退出的工作顺序
 
+[有限Scenario整体内容](WITNESS_SCENARIO_CONTENT.md)在branch基础上补root/
+成员/十五行观察关系，给原设计字段与phase当前机器处置；只证明已声明
+内容图，不证明domain语义充分、原source/current或全部C2/C3。typed source
+合法读取/当前性机器协议及完整实际predicate/coverage仍按原条件补齐。
+
 [Witness branch局部设计关系](WITNESS_BRANCH_BINDING.md)已补原opaque expected/
 absence的逐关系机器表达：outcome与禁止effect分别绑定自己的原owner与
 authoritative observation，不要求共owner；null gap、真实source/current/

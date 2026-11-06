@@ -1,5 +1,16 @@
 # C3 来源接口与未证义务
 
+## Scenario整体候选内容与逐行关系
+
+[当前有限codec](WITNESS_SCENARIO_CONTENT.md)组合typed root、精确branch/row
+帧和逐行完整观察选择，跨帧拒Ref/definition重绑定；typed Ref只从完整已验
+声明闭包派生。null absence按row/branch传播，独立expected绑定全部成员；
+匹配仍unresolved/四false，不发真实Scenario/current/Applicability/verdict。
+原source/native cut/认证/当前合法读取、domain定义与全required覆盖仍是C3
+缺口，不据真实服务未部署单独阻设计，也不靠归App删除规范责任。
+当前/34文件无Git各21项新增测试通过，修正后实质双审各0/0/0；首审同一
+null effect主体遗漏已关，已声明主体约束不随absence gap豁免。
+
 ## Witness branch设计的局部原owner绑定
 
 [有限组件与逐义务处置](WITNESS_BRANCH_BINDING.md)编码expected outcome及

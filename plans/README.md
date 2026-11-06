@@ -1,5 +1,11 @@
 # 实施切片计划索引
 
+[CT282 r34 Kernel Scenario整体内容与branch闭包](CT282_WITNESS_SCENARIO_CONTENT.md)
+accepted / witness-scenario-content：复用CT281分支，补整体typed内容、
+精确成员及逐覆盖行关系；不发行真实Scenario/结果或重标旧候选，
+21项新增测试/34文件无Git及实质双审各0/0/0，首审同一P2已修正；
+完整C2/C3、r35及来源/current/执行前置保持。
+
 [CT281 Witness branch设计的原owner与观察绑定](CT281_WITNESS_BRANCH_DESIGN_BINDING.md)
 accepted / witness-branch-design-binding：从当前r34规范补有限设计片段的
 expected/authoritative observation/absence与原owner、边界、subject关系；

@@ -1,0 +1,271 @@
+{
+  "purpose": "Repository quarantined supply/static preflight; not installation, verified attestation, full source/license/security closure or execution admission",
+  "observed_on": "2026-11-06",
+  "host_version_observed": "27.0.1",
+  "input_kernel_stop": "7.0.14-linuxkit literal banner versus sealed Ubuntu-7.0.0-33.33 metadata remains unresolved",
+  "selected": [
+    {
+      "name": "erofs-utils",
+      "version": "1.9.4",
+      "revision": 0,
+      "rebuild": 0,
+      "tag": "arm64_golden_gate",
+      "bottle_sha256": "52f5839126989be9551bfd9c74c9b1ca3ad3fae118a63b627d38111403fd83c0",
+      "bottle_bytes": 301294,
+      "bottle_file": "payloads/erofs-utils.tar.gz",
+      "members": 18,
+      "selected_native_files": [
+        {
+          "member": "erofs-utils/1.9.4/bin/dump.erofs",
+          "copy": "quarantine/erofs-utils/02-dump.erofs",
+          "bytes": 243904,
+          "sha256": "02d7ce30338a40575d861b6bf9962bc22768351ac480a02bc99dbbcbbbd5ae69",
+          "architecture": "arm64",
+          "minos": "27.0",
+          "sdk": "27.0",
+          "load_dylibs": [
+            "@@HOMEBREW_PREFIX@@/opt/lz4/lib/liblz4.1.dylib (compatibility version 1.0.0, current version 1.10.0)",
+            "@@HOMEBREW_PREFIX@@/opt/xz/lib/liblzma.5.dylib (compatibility version 14.0.0, current version 14.3.0)",
+            "/usr/lib/libz.1.dylib (compatibility version 1.0.0, current version 1.2.12)",
+            "/usr/lib/libcurl.4.dylib (compatibility version 7.0.0, current version 9.0.0)",
+            "/usr/lib/libxml2.2.dylib (compatibility version 10.0.0, current version 10.9.0)",
+            "/usr/lib/libSystem.B.dylib (compatibility version 1.0.0, current version 1359.0.0)"
+          ],
+          "rpath_command_present": false,
+          "signature": "adhoc",
+          "team_identifier": "not set",
+          "codesign_strict_exit": 0,
+          "execute_bits_retained": false,
+          "install_name": null
+        },
+        {
+          "member": "erofs-utils/1.9.4/bin/fsck.erofs",
+          "copy": "quarantine/erofs-utils/03-fsck.erofs",
+          "bytes": 260864,
+          "sha256": "4ab00ef767525f108f6225f0ce1a8b44554183ecc30b510b8b9fe568d2a8b6d3",
+          "architecture": "arm64",
+          "minos": "27.0",
+          "sdk": "27.0",
+          "load_dylibs": [
+            "@@HOMEBREW_PREFIX@@/opt/lz4/lib/liblz4.1.dylib (compatibility version 1.0.0, current version 1.10.0)",
+            "@@HOMEBREW_PREFIX@@/opt/xz/lib/liblzma.5.dylib (compatibility version 14.0.0, current version 14.3.0)",
+            "/usr/lib/libz.1.dylib (compatibility version 1.0.0, current version 1.2.12)",
+            "/usr/lib/libcurl.4.dylib (compatibility version 7.0.0, current version 9.0.0)",
+            "/usr/lib/libxml2.2.dylib (compatibility version 10.0.0, current version 10.9.0)",
+            "/usr/lib/libSystem.B.dylib (compatibility version 1.0.0, current version 1359.0.0)"
+          ],
+          "rpath_command_present": false,
+          "signature": "adhoc",
+          "team_identifier": "not set",
+          "codesign_strict_exit": 0,
+          "execute_bits_retained": false,
+          "install_name": null
+        }
+      ]
+    },
+    {
+      "name": "lz4",
+      "version": "1.11.0",
+      "revision": 0,
+      "rebuild": 0,
+      "tag": "arm64_tahoe",
+      "bottle_sha256": "f25384fe48be399693954cf6b1b48da50ae795a29058ca7abfe91fc4c3e8b623",
+      "bottle_bytes": 306894,
+      "bottle_file": "payloads/lz4-tahoe.tar.gz",
+      "members": 38,
+      "selected_native_files": [
+        {
+          "member": "lz4/1.11.0/lib/liblz4.1.11.0.dylib",
+          "copy": "quarantine/lz4-tahoe/02-liblz4.1.11.0.dylib",
+          "bytes": 165696,
+          "sha256": "3105b34a05acb2ae42435b736ec80ff430da2d1fc355e17494daaf9fef346217",
+          "architecture": "arm64",
+          "minos": "26.0",
+          "sdk": "26.5",
+          "load_dylibs": [
+            "/usr/lib/libSystem.B.dylib (compatibility version 1.0.0, current version 1356.0.0)"
+          ],
+          "rpath_command_present": false,
+          "signature": "adhoc",
+          "team_identifier": "not set",
+          "codesign_strict_exit": 0,
+          "execute_bits_retained": false,
+          "install_name": "@@HOMEBREW_PREFIX@@/opt/lz4/lib/liblz4.1.dylib"
+        }
+      ]
+    },
+    {
+      "name": "xz",
+      "version": "5.8.4",
+      "revision": 0,
+      "rebuild": 0,
+      "tag": "arm64_golden_gate",
+      "bottle_sha256": "b2b5d6523153be05c20bcc51cd358ea3dd1f4bf893748fdedb779ab508ea63ce",
+      "bottle_bytes": 788797,
+      "bottle_file": "payloads/xz.tar.gz",
+      "members": 108,
+      "selected_native_files": [
+        {
+          "member": "xz/5.8.4/lib/liblzma.5.dylib",
+          "copy": "quarantine/xz/06-liblzma.5.dylib",
+          "bytes": 167520,
+          "sha256": "6bdd176f89881df430ea60d99ef4fb6094d1717454a04de6860404209d9ccfa0",
+          "architecture": "arm64",
+          "minos": "27.0",
+          "sdk": "27.0",
+          "load_dylibs": [
+            "/usr/lib/libSystem.B.dylib (compatibility version 1.0.0, current version 1359.0.0)"
+          ],
+          "rpath_command_present": false,
+          "signature": "adhoc",
+          "team_identifier": "not set",
+          "codesign_strict_exit": 0,
+          "execute_bits_retained": false,
+          "install_name": "@@HOMEBREW_PREFIX@@/opt/xz/lib/liblzma.5.dylib"
+        }
+      ]
+    }
+  ],
+  "rejected": {
+    "name": "lz4",
+    "version": "1.11.0",
+    "tag": "arm64_golden_gate",
+    "bottle_bytes": 306893,
+    "bottle_sha256": "464d0e2782c24627a2ffa99093daaf8a7f9e2acbdae1ac4587d8724b85f2dbf9",
+    "native_files": [
+      {
+        "member": "lz4/1.11.0/lib/liblz4.1.11.0.dylib",
+        "copy": "quarantine/lz4/02-liblz4.1.11.0.dylib",
+        "bytes": 165696,
+        "sha256": "fc8e8cc56114249641c061bd9e18a56b3d13a33d02e50b2dd4b56863563ce740",
+        "architecture": "arm64",
+        "minos": "27.2",
+        "sdk": "27.2",
+        "load_dylibs": [
+          "/usr/lib/libSystem.B.dylib (compatibility version 1.0.0, current version 1359.40.3)"
+        ],
+        "rpath_command_present": false,
+        "signature": "adhoc",
+        "team_identifier": "not set",
+        "codesign_strict_exit": 0,
+        "execute_bits_retained": false,
+        "install_name": "@@HOMEBREW_PREFIX@@/opt/lz4/lib/liblz4.1.dylib"
+      }
+    ],
+    "reason": "Observed LC_BUILD_VERSION minos27.2 exceeds observed host27.0.1; reject for this target, not evidence of malicious/invalid artifact"
+  },
+  "direct_system_library_paths": [
+    "/usr/lib/libz.1.dylib",
+    "/usr/lib/libcurl.4.dylib",
+    "/usr/lib/libxml2.2.dylib",
+    "/usr/lib/libSystem.B.dylib"
+  ],
+  "system_library_closure": "Actual dyld cache identities/patches/transitive graph/provider initialization not verified",
+  "relocation": "Unmodified Mach-O still contains @@HOMEBREW_PREFIX@@ placeholders. No relocation, re-signing, loading or installation. Any transformed bytes require separate binding/review.",
+  "abi_scope": "Reader linked-current lz4 1.10.0/liblzma14.3.0 versus selected 1.11.0/14.4.0. Compatibility-version names align; behavior/relocation/runtime ABI not tested.",
+  "declaration_scope": "Current official API/formula snapshots, embedded source-only SPDX (filesAnalyzed=false), and native outputs are separate evidence; no INSTALL_RECEIPT in these original archives. SPDX is not complete runtime/native graph.",
+  "attestation_subject_declarations": [
+    {
+      "package": "erofs-utils",
+      "tag": "arm64_golden_gate",
+      "declarations": [
+        {
+          "subject": {
+            "name": "erofs-utils--1.9.4.arm64_golden_gate.bottle.tar.gz",
+            "digest": {
+              "sha256": "52f5839126989be9551bfd9c74c9b1ca3ad3fae118a63b627d38111403fd83c0"
+            }
+          },
+          "predicateType": "https://slsa.dev/provenance/v1",
+          "workflow_declaration": {
+            "ref": "refs/heads/main",
+            "repository": "https://github.com/Homebrew/homebrew-core",
+            "path": ".github/workflows/dispatch-build-bottle.yml"
+          },
+          "builder_declaration": "https://github.com/Homebrew/homebrew-core/.github/workflows/dispatch-build-bottle.yml@refs/heads/main",
+          "signature_verified": false
+        }
+      ]
+    },
+    {
+      "package": "lz4",
+      "tag": "arm64_tahoe",
+      "declarations": [
+        {
+          "subject": {
+            "name": "lz4--1.11.0.arm64_tahoe.bottle.tar.gz",
+            "digest": {
+              "sha256": "f25384fe48be399693954cf6b1b48da50ae795a29058ca7abfe91fc4c3e8b623"
+            }
+          },
+          "predicateType": "https://slsa.dev/provenance/v1",
+          "workflow_declaration": {
+            "ref": "refs/heads/main",
+            "repository": "https://github.com/Homebrew/homebrew-core",
+            "path": ".github/workflows/publish-commit-bottles.yml"
+          },
+          "builder_declaration": "https://github.com/Homebrew/homebrew-core/.github/workflows/publish-commit-bottles.yml@refs/heads/main",
+          "signature_verified": false
+        }
+      ]
+    },
+    {
+      "package": "xz",
+      "tag": "arm64_golden_gate",
+      "declarations": [
+        {
+          "subject": {
+            "name": "xz--5.8.4.arm64_golden_gate.bottle.tar.gz",
+            "digest": {
+              "sha256": "b2b5d6523153be05c20bcc51cd358ea3dd1f4bf893748fdedb779ab508ea63ce"
+            }
+          },
+          "predicateType": "https://slsa.dev/provenance/v1",
+          "workflow_declaration": {
+            "ref": "refs/heads/main",
+            "repository": "https://github.com/Homebrew/homebrew-core",
+            "path": ".github/workflows/publish-commit-bottles.yml"
+          },
+          "builder_declaration": "https://github.com/Homebrew/homebrew-core/.github/workflows/publish-commit-bottles.yml@refs/heads/main",
+          "signature_verified": false
+        }
+      ]
+    }
+  ],
+  "attestation_trust": "No signature/root/current verification; gh maturity/admission stops reused. lz4/xz declare publish-commit-bottles workflow, not the old dispatch-only expectation; do not silently widen identity policy based on payload. github-hosted statement does not authenticate native builder.",
+  "oci_gap": {
+    "index_retrieved": true,
+    "selected_child_digest": "sha256:40b8d44d1f378a4b01a2c0d384d19d6040d5d4678fb663c71c15fa573bfb94b6",
+    "child_http": 404,
+    "layer_producer_binding_verified": false,
+    "scope": "Endpoint observation only; no retry or claim blob absent/corrupt/malicious"
+  },
+  "license_scope": {
+    "erofs": "COPYING matches pinned 1.9.4 summary: liberofs generally GPL-2.0+ OR MIT, other files MIT except per-file exceptions; bottle lacks referenced LICENSES texts, not full license closure",
+    "lz4": "Bundled LICENSE distinguishes lib BSD-2-Clause and other code GPL-2.0-or-later; current formula SPDX only BSD-2-Clause is not a full tree conclusion",
+    "xz": "Bundled COPYING identifies liblzma 0BSD and other files/scripts/tool exceptions separately; keep full notices and do not generalize whole package to 0BSD"
+  },
+  "maintenance_scope": {
+    "lz4": "Upstream v1.11.0 release declares binary compatibility; not proof of selected bottle behavior/security/producer",
+    "xz": "Upstream 5.8.4 and GHSA-5qpq-xqfv-j9pg name fixed decoder-allocation issue; not complete current vulnerability or binary applicability approval",
+    "reader": "Pinned 1.9.4 read-fix ancestry reused; bundled Homebrew tests exercise mkfs, not this dump/fsck workload; stale extraction comment is not observed runtime failure"
+  },
+  "remaining_requirements": [
+    "Independent producer/issuer/workflow/root/time/current authentication for each selected bottle and source/build relation",
+    "Complete licenses/patch-maintenance/system library and compiled feature closure",
+    "Relocated exact byte/loader graph, dedicated target, fixed image input and SDK-independent initialization",
+    "OS denial controls for network/exec/write/device, malformed image refusal and process-group memory/CPU/disk/output hard bounds",
+    "Resolve original kernel producer/source/Ubuntu-label mismatch before claiming guest source/maintenance"
+  ],
+  "admission": {
+    "installation": false,
+    "candidate_execution": false,
+    "verifier_execution": false,
+    "guest_mount": false,
+    "full_license_closure": false,
+    "security_approved": false,
+    "independent_publisher_authentication": false,
+    "original_five_flags": "unchanged false"
+  },
+  "prior_record_correction": "CT265 method section did not fully record the second fingerprint stage despite the prior claim; that plan-update assertion is withdrawn. Preserve raw bytes/readonly/detach evidence within original scope; do not retroactively manufacture authorization."
+}

@@ -15,8 +15,11 @@ kernel Ubuntu区段及其长度/摘要与原件一致。
 证明，也未推厂商EOL、无补丁或CVE适用结论。source/patch/config/
 许可维护仍未知，两个一致的vendor标签不替producer到实际SHA的绑定。
 
-file返回data，未盲跑tar。事前补计划后的第二只读阶段仅采首尾各
-4096 bytes；1024处四字节与固定EROFS offset/magic相符，只是线索，
+file返回data，未盲跑tar。第二只读阶段仅采首尾各4096 bytes；原审查
+将其记为已事前补计划，后续复核发现阶段说明未完整写入方法章节，
+故该项记录判断不能沿用，原0 finding返回不覆盖此后见偏差。当前
+已如实更正，不补造过去，不扩大旧授权；原字节/只读回收结果按其
+原范围仍有效。1024处四字节与固定EROFS offset/magic相符，只是线索，
 未声明CRC、feature、完整结构或包图通过。两次mount均实际Writable
 三false、原始detach与组结束，DMG身份稳定，未挂载guest或启动VM。
 

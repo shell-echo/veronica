@@ -1,5 +1,9 @@
 # 实际guest摘要、源码维护与成熟静态读取入口
 
+后继[Mac arm64精确供给与运行前置](EROFS_MAC_SUPPLY_PREFLIGHT.md)已
+取得固定reader/依赖、核静态链接并拒绝不适用OS门槛；bundle只读声明
+不等独立认证。原kernel不一致和安装执行关闭继续保留，以下仍限原片范围。
+
 当前 **blocked / kernel-producer-reader-admission**：实际kernel字节的
 LinuxKit banner与组件/许可的Ubuntu标签不一致，不能据后者绑定对应
 源码/patch/config/许可维护。desktop.img有EROFS一致指纹，成熟读取
@@ -111,8 +115,10 @@ current或实际镜像feature兼容。
 
 本片现有Apple签名系统file/tar和Xcode实际strings均静态验Apple锚；
 用可信host工具有界检查已认证包，不是候选运行准入。两次DMG只读
-挂载分别用于格式/许可及未知格式的首尾指纹，第二阶段在新观察后
-先补计划。每次实际Writable三false、精确device/路径、stdin关闭和
+挂载分别用于格式/许可及未知格式的首尾指纹。后续复核发现，所称
+“事前补计划”的阶段说明未完整写入方法章节，现记为已发生的计划
+记录偏差，不能沿用该项判断或补造过去。原回收/字节等证据各按原
+范围有效。每次实际Writable三false、精确device/路径、stdin关闭和
 readonly/nobrowse/noautoopen/noautofsck，最终自有attachment清零，
 所有组结束、DMG身份稳定。没有guest mount、解包、候选或VM执行。
 

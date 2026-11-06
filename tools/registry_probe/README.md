@@ -1,5 +1,9 @@
 # 固定历史 registry 输入的薄 Adapter
 
+[erofs Mac供给与运行前置](../sigstore_probe/EROFS_MAC_SUPPLY_PREFLIGHT.md)
+核固定reader/依赖及minos取舍；独立信任/OS资源未闭，原代码/锁/共享
+守卫不改，38旧项复用，5密码/完整SDK及候选安装执行继续关闭。
+
 [实际guest源码与静态reader前置](../sigstore_probe/DOCKER_GUEST_SOURCE_READER.md)
 新增kernel字面/Ubuntu标签反证及EROFS指纹，成熟reader未准入；本工具
 代码/锁/守卫不改，38旧项复用，5密码/完整SDK及候选安装执行关闭。

@@ -1,5 +1,9 @@
 # 单一 Sigstore 候选的静态采集表
 
+[erofs-utils Mac arm64供给与运行前置](EROFS_MAC_SUPPLY_PREFLIGHT.md)
+锁reader/依赖完整字节和静态链接，拒绝过高minos的候选；独立认证、
+完整许可维护/系统库及OS硬界未闭，不安装执行，kernel反证和五false保留。
+
 [实际guest摘要、源码维护与静态reader](DOCKER_GUEST_SOURCE_READER.md)
 核LinuxKit字面与sealed Ubuntu标签不一致及EROFS指纹，锁定成熟
 reader公开入口但不运行；源码/维护、供给/独立信任和OS资源未闭，

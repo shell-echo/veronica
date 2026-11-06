@@ -1,5 +1,13 @@
 # Contract 当前收口板与首个 Application 闭环
 
+## erofs Mac精确供给与信任运行停点
+
+[CT266](../CT266_EROFS_MAC_SUPPLY_PREFLIGHT.md)有界取得reader/依赖及
+静态Mach-O，拒绝过高minos并改核固定同版目标；bundle仅声明关联。
+未闭独立producer/root/current、完整许可维护/系统图和OS资源，不提高
+Contract/Gate。kernel反证、安装执行/VM/SDK和五false关闭；38旧项复用，
+5密码/完整SDK未跑。前片计划记录偏差更正不补造授权或运行证据。
+
 ## 实际guest反证与成熟reader停点
 
 [CT265](../CT265_DOCKER_GUEST_SOURCE_READER.md)复用完整DMG，核kernel字面

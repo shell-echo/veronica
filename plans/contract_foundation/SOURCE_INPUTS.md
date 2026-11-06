@@ -1,5 +1,12 @@
 # C3 来源接口与未证义务
 
+## erofs Mac供给与未认证bundle的边界
+
+[reader原生供给核定](../../tools/sigstore_probe/EROFS_MAC_SUPPLY_PREFLIGHT.md)
+固定制品/直接native图和minos，不以adhoc签名、同源SHA、source-only
+SPDX或subject声明发Veronica来源/current授权。独立信任、完整系统/
+许可维护及OS运行未闭，kernel标签不一致停点与五false继续保留。
+
 ## 实际kernel字面反证与EROFS读取前置
 
 [guest源码与静态reader核定](../../tools/sigstore_probe/DOCKER_GUEST_SOURCE_READER.md)

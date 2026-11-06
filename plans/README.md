@@ -1,5 +1,12 @@
 # 实施切片计划索引
 
+[CT266 erofs-utils Mac arm64供给与运行前置](CT266_EROFS_MAC_SUPPLY_PREFLIGHT.md)
+blocked / erofs-independent-trust-runtime：四制品/所选三对象和原生
+链接、minos拒绝/替代与三bundle声明已核，未验签/安装执行。独立信任、
+完整系统/许可维护及OS资源未闭，kernel停点和五false保持；前片计划
+记录偏差已纠正。十三路径/18新链接与定向核通过；双审必要P3已
+修正并复核关闭，最终各0/0/0，仍不发运行/独立认证准入。
+
 [CT265 实际guest摘要、源码维护与静态读取入口](CT265_DOCKER_GUEST_SOURCE_READER.md)
 blocked / kernel-producer-reader-admission：kernel字面与sealed Ubuntu
 标签不一致；EROFS一致指纹和固定erofs-utils入口已核，供给/信任及

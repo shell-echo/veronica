@@ -1,5 +1,14 @@
 # Veronica 项目状态
 
+[CT266 erofs-utils Mac arm64供给与运行前置](plans/CT266_EROFS_MAC_SUPPLY_PREFLIGHT.md)
+blocked / erofs-independent-trust-runtime：reader与两个候选依赖完整字节/
+静态链接已核；拒绝minos27.2的lz4 golden_gate，改核同版Tahoe26.0。
+三份digest-subject声明未验签，独立信任/完整系统许可维护/运行仍未闭；
+kernel版本反证保留，安装执行/VM/SDK与五false关闭。旧38项复用、
+5密码/完整SDK未跑；前片计划记录偏差已如实纠正。十三路径/18新链接
+及新对象/关系定向核通过。独立双审初审同一P3已修正并复核关闭，
+最终各P1/P2/P3=0/0/0，无必要finding；发布不等运行或完整信任通过。
+
 [CT265 实际guest摘要、源码维护与静态读取入口](plans/CT265_DOCKER_GUEST_SOURCE_READER.md)
 blocked / kernel-producer-reader-admission：kernel字面7.0.14-linuxkit与
 封印组件/许可Ubuntu标签不一致；desktop.img有EROFS一致指纹，选定

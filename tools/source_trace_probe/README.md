@@ -1,5 +1,16 @@
 # 有限 Repository 来源定位校验
 
+member09的[有限映射](../../plans/contract_foundation/BP02R3_MEMBER09_REANCHOR.md)
+定位原61单位到r34，全部literal、无identity改写，原处置/reason/义务
+链接保持。四空表不推N/A或规范zero target，367原definition_gap及
+test/qualification/formal边界不关闭。固定8输入/stdlib只读，pin及
+C1不认证publisher/current；定位不证明语义、case或安装执行准入。
+
+```sh
+python3 -I -B tools/source_trace_probe/member09_map.py
+python3 -I -B tools/source_trace_probe/test_member09_map.py
+```
+
 member08的[有限映射](../../plans/contract_foundation/BP04_MEMBER08_REANCHOR.md)
 定位原97单位到r34：96literal/1identity，保原处置/reason/义务链接。
 四空表不推N/A，714原definition_gap及4/8/5来源/阶段、物理write前置

@@ -1,5 +1,12 @@
 # Contract 当前收口板与首个 Application 闭环
 
+## member09来源同一与原准入范围
+
+[CT277](../CT277_BP02R3_MEMBER09_SOURCE_REANCHOR.md)完成[61单位literal定位](BP02R3_MEMBER09_REANCHOR.md)，
+同成员字节相同不改C1当前r34选择；四空表不推N/A或规范zero target。
+原367缺口及显式空target/test/qualification/formal独立边界保持，不
+补writer、不让Gate替admission，定位不退出语义/认证/安装执行前置。
+
 ## member08来源定位与原可靠性范围
 
 [CT276](../CT276_BP04_MEMBER08_SOURCE_REANCHOR.md)完成[97单位有限定位](BP04_MEMBER08_REANCHOR.md)，

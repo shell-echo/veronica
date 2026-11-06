@@ -1,5 +1,14 @@
 # C2 原r29基线、r30 Grant与r31 OAD有限增量
 
+## member09当前定位与显式零target边界
+
+[CT277](../CT277_BP02R3_MEMBER09_SOURCE_REANCHOR.md)的[有限定位](BP02R3_MEMBER09_REANCHOR.md)
+给原61单位提供r34位置，全部literal、无identity变化。四空表观察与
+member09规范显式zero target分开，不推N/A或豁免Kernel；原367
+definition_gap/refnone及test/qualification/formal/Gate独立边界保持。
+原32表/机器/包不改，不补Provider issuer或混writer，定位不证明全
+语义/当前case/C2C3退出、供给认证或安装执行准入。
+
 ## member08当前定位与原物理write前置
 
 [CT276](../CT276_BP04_MEMBER08_SOURCE_REANCHOR.md)的[有限定位](BP04_MEMBER08_REANCHOR.md)

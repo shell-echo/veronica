@@ -1,5 +1,10 @@
 # 实施切片计划索引
 
+[CT277 member09差异与原生命周期来源](CT277_BP02R3_MEMBER09_SOURCE_REANCHOR.md)
+accepted / bp02r3-member09-source-reanchor：原61单位全部literal，
+17测试/11文件最小无Git读取/双审各0/0/0。四空选择与显式zero target
+分开，367原缺口及各准入边界保持，不提升语义/认证/执行。
+
 [CT276 member08差异与原可靠性来源](CT276_BP04_MEMBER08_SOURCE_REANCHOR.md)
 accepted / bp04-member08-source-reanchor：原97单位定位，17测试/
 11文件最小无Git读取/双审各0/0/0。四空表不推N/A；714原

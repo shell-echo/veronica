@@ -1,5 +1,12 @@
 # Contract 当前收口板与首个 Application 闭环
 
+## BP00 member00当前来源定位的有限交付
+
+[CT268](../CT268_BP00_MEMBER00_SOURCE_REANCHOR.md)逐项给原151来源单位建立
+[当前r34精确定位](BP00_MEMBER00_REANCHOR.md)，区分150逐字相同、1身份变化
+及CT215已追溯新增段。旧表和义务状态不改，定位不等语义迁移/真实源
+认证或C2/C3关闭；不由本片恢复CT267认证/SDK/安装执行，五false保持。
+
 ## 三bottle认证闭合路径停止点
 
 [CT267](../CT267_BOTTLE_AUTH_CLOSURE.md)核候选外正式workflow及三原run

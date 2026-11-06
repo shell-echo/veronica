@@ -1,5 +1,11 @@
 # Veronica 项目状态
 
+[CT268 BP00 member00当前来源定位](plans/CT268_BP00_MEMBER00_SOURCE_REANCHOR.md)
+accepted / bp00-member00-source-locators：原151来源单位已定位到r34，
+150逐字相同/1身份变化，新增段复用CT215不重复追溯；15个校验测试通过。
+初审同一P2已复现修复并双审关闭，最终各0/0/0。只证明定位，
+C2/U2与真实C3仍未闭，原32表/机器/五false及执行关闭保持。
+
 [CT267 三份bottle独立认证闭合路径](plans/CT267_BOTTLE_AUTH_CLOSURE.md)
 blocked / independent-auth-execution-inputs-required：候选外两类官方workflow与三原run路径/
 head相符；xz总cancelled但upload/provenance步骤报告success。现有gh/

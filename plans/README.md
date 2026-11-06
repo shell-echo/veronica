@@ -1,5 +1,10 @@
 # 实施切片计划索引
 
+[CT268 BP00 member00当前来源定位](CT268_BP00_MEMBER00_SOURCE_REANCHOR.md)
+accepted / bp00-member00-source-locators：只定位原151单位到r34，
+关联CT215新增段；15测试/实际入口与六文件最小无Git读取一致，
+初审P2已修复、双审各0/0/0。不改旧表/义务或提升C2/C3，认证执行关闭。
+
 [CT267 三份bottle独立认证闭合路径](CT267_BOTTLE_AUTH_CLOSURE.md)
 blocked / independent-auth-execution-inputs-required：候选外核三制品预期workflow身份与原run，
 复用gh/TUF/OS证据判断已证输入能否闭合；未知保持安装执行/五false关闭，

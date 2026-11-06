@@ -1,5 +1,13 @@
 # C2 原r29基线、r30 Grant与r31 OAD有限增量
 
+## r34 member00 的有限来源定位
+
+[CT268](../CT268_BP00_MEMBER00_SOURCE_REANCHOR.md)的[独立映射](BP00_MEMBER00_REANCHOR.md)
+逐项定位原r29 member00的151单位到当前r34；150逐字相同、1显式身份变化，
+新增commissioning段直接关联CT215 IN34-S001/原actor接口IN34-S028。
+这是来源导航，不把旧义务/case重标为新版本通过；原32 CSV各保锚点，
+C2/U2全域/真实C3及其它成员适用性仍开放，安装执行与五false不变。
+
 ## r34 首次安装的独立有限追溯
 
 [CT215](../CT215_R34_INITIAL_INSTALLATION_ATOMIC_TRACE.md)及[新三表／说明](R34_INITIAL_INSTALLATION_TRACE.md)

@@ -1,5 +1,20 @@
 # C3 来源接口与未证义务
 
+## Scenario自身语义与原输入current分开
+
+[Scenario具体提案](SCENARIO_SOURCE_SEMANTICS_PROPOSAL.md)确认r34没有选定
+Scenario自身是否有mutable current/replacement/revocation事实。不能从
+Environment、OAD source-read或CT282待办移植；也不能新增reported Boolean
+就声称协议闭合。建议exact immutable selection仅为待选架构含义，明确
+作者无独立撤销单个已发行revision的能力，所有原输入/current及合法读取
+和执行前置仍保持。私有r36内容通过不等新输入接受或source真实性通过。
+
+原Scenario issuer已明确；exact内容绑定、普通classification/predicate→
+Handling→BP03 OAD及实际边界重验仍可按r34推进。OAD A/B只披露其exact
+OAD/control对象，OAD自己的Handling不能充当Scenario的Handling。可信
+角色/载荷/独立认证及取得方式、native closure/cut、负面/unknown/重放与
+消费phase仍须C3定义；实际服务/App未部署不能单独阻止已明确关系的编码。
+
 ## Scenario整体候选内容与逐行关系
 
 [当前有限codec](WITNESS_SCENARIO_CONTENT.md)组合typed root、精确branch/row

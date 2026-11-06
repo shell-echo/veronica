@@ -1,5 +1,11 @@
 # 实施切片计划索引
 
+[CT283 Scenario source/current含义的独立Blueprint提案](CT283_SCENARIO_SOURCE_SEMANTICS_PROPOSAL.md)
+accepted / scenario-source-semantics-proposal：三路比较/英文draft与整合
+五replacement的私有r36预览已核；两导出及独立实质双审各0/0/0。
+仅提案交付，49架构case未执行；
+原r35待答且不改，不默认接受/改C1，原source与运行/C2/C3前置保持。
+
 [CT282 r34 Kernel Scenario整体内容与branch闭包](CT282_WITNESS_SCENARIO_CONTENT.md)
 accepted / witness-scenario-content：复用CT281分支，补整体typed内容、
 精确成员及逐覆盖行关系；不发行真实Scenario/结果或重标旧候选，

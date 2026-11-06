@@ -1,5 +1,11 @@
 # Veronica 项目状态
 
+[CT283 Scenario source/current语义提案](plans/CT283_SCENARIO_SOURCE_SEMANTICS_PROPOSAL.md)
+accepted提案交付：r34未定义Scenario自己的mutable current/撤销含义；比较三路，
+建议exact immutable selection，明确作者无独立撤销已发行revision的能力。
+私有整合r36的15/60、五替换/55不变、两导出及拒绝检查通过；49架构case
+未执行，实质独立双审各0/0/0；owner决定待答，未发行/接受或改C1。安装执行关闭。
+
 [CT282 Kernel Scenario整体设计内容](plans/CT282_WITNESS_SCENARIO_CONTENT.md)
 accepted：复用branch关系，补typed root/branch/row精确闭包与逐行选择；
 当前及34文件无Git各21项新增测试通过，实质双审各0/0/0，首审同一P2已关闭。

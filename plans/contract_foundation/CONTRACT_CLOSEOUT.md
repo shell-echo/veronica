@@ -1,5 +1,12 @@
 # Contract 当前收口板与首个 Application 闭环
 
+## member07来源差异与原安全边界
+
+[CT275](../CT275_BP03R3_MEMBER07_SOURCE_REANCHOR.md)完成[136单位有限定位](BP03R3_MEMBER07_REANCHOR.md)，
+唯一revision声明变化不升级原874条definition_gap或未执行case。四表
+空选择不是N/A，九producer/四source proof与phase DAG仍待核，不补
+owner或未来决定。定位不退出语义/认证/C2/C3或安装执行前置。
+
 ## member06差异与原OAD定位范围
 
 [CT274](../CT274_BP03R2_MEMBER06_SOURCE_REANCHOR.md)完成[42旧单位/25记录定位](BP03R2_MEMBER06_REANCHOR.md)，

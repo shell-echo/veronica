@@ -1,5 +1,16 @@
 # 有限 Repository 来源定位校验
 
+[完整r34剩余来源联合入口](../../plans/contract_foundation/R34_TRACE_RECONCILIATION.md)
+集中核1720原单位与四增量、58同文/两替换ADR、README/声明区，并联合
+十份不变已审定位核15成员非空文字。原九域13479正反边/状态保持，
+309直接旧义务仅为重审入口；53旧替换单位不逐叶绑到整新payload。
+固定58输入/61文件最小无Git，仅stdlib只读；六false和语义/执行边界保持。
+
+```sh
+python3 -I -B tools/source_trace_probe/remaining_map.py
+python3 -I -B tools/source_trace_probe/test_remaining_map.py
+```
+
 member09的[有限映射](../../plans/contract_foundation/BP02R3_MEMBER09_REANCHOR.md)
 定位原61单位到r34，全部literal、无identity改写，原处置/reason/义务
 链接保持。四空表不推N/A或规范zero target，367原definition_gap及

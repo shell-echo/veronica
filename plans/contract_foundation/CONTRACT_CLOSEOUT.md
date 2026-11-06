@@ -2,6 +2,11 @@
 
 ## C2/C3持续目标的当前执行入口
 
+[CT286 Gate输入与Evidence处置](GATE_INPUT_DISPOSITION.md)续核428旧入口，
+57新工作/19 scoped引用保direct/context、九subject/Env/Result/Evidence及
+13Gate独立边。旧32表/既有处置和当前新增控制源各保scope，所有C3仍open、
+领域case未执行；下面固定全域退出条件不变，不以局部C2分派提升平台Gate。
+
 [CT285 Witness覆盖与Evaluation处置](WITNESS_COVERAGE_DISPOSITION.md)续核
 272旧入口、43新工作及31 WD实际复用，保原owner/phase、条件U2、两real/
 zero target、逐effect负例及readiness-production边界。所有C3仍open，五类

@@ -1,5 +1,10 @@
 # 实施切片计划索引
 
+[CT286 r34 Gate subject/Environment/Result/Evidence处置](CT286_GATE_INPUT_DISPOSITION.md)
+accepted / r34-gate-input-disposition：428入口/57新工作/19 scoped引用，
+934direct/1098context/97source及实质双审各0/0/0；原表/owner/phase/信任
+class、全域C2/C3及安装执行边界保持，领域case未执行。
+
 [CT285 r34 Witness覆盖/独立性/Evaluation处置](CT285_WITNESS_COVERAGE_DISPOSITION.md)
 accepted / r34-witness-coverage-disposition：272入口/43新工作/31 scoped WD，
 2146 direct/367 context已核，修正独立双审各0/0/0、原P2关闭；五类要求

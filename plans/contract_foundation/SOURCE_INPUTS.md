@@ -1,5 +1,14 @@
 # C3 来源接口与未证义务
 
+## Gate subject、Environment与Evidence/Trust的具体源分派
+
+[CT286当前处置](GATE_INPUT_DISPOSITION.md)区分九branch原内容owner、Env
+声明/current与底层physical事实、Definition值/issuer、collector/assembler/
+producer/Trust/Result及合法projection。CT52实际HMAC/Adapter/closure机械
+保原scope，独立key enrollment/custody/current和原facts仍未证；exactGate
+artifactclass不成通用sourceauth。428旧入口/57新工作/19 scoped引用均保
+open/未执行，actualsource与consumer责任不只写归App，安装执行仍关闭。
+
 ## Witness真实实现、观察与Evaluation的具体缺项
 
 [CT285逐行分派](WITNESS_COVERAGE_DISPOSITION.md)为272旧入口补当前含义，

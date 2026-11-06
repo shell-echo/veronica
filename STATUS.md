@@ -1,5 +1,10 @@
 # Veronica 项目状态
 
+[CT286 r34 Gate subject/Environment/Result/Evidence处置](plans/CT286_GATE_INPUT_DISPOSITION.md)
+accepted有限C2处置：428旧入口/57新工作/19 scoped复用，934direct/1098
+context及97当前位置已核，实质独立双审各0/0/0，无必要finding。
+旧表及机器不改、C3全部open/领域case未执行；C1 r34/安装执行关闭保持。
+
 [CT285 r34 Witness覆盖/独立性/Evaluation处置](plans/CT285_WITNESS_COVERAGE_DISPOSITION.md)
 accepted有限C2处置：272旧入口/43新工作与31 scoped WD，direct/context已
 分开；两路修正复核各0/0/0、原P2关闭。条件U2不扩整域，全部缺项open、

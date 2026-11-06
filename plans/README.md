@@ -1,5 +1,10 @@
 # 实施切片计划索引
 
+[CT276 member08差异与原可靠性来源](CT276_BP04_MEMBER08_SOURCE_REANCHOR.md)
+accepted / bp04-member08-source-reanchor：原97单位定位，17测试/
+11文件最小无Git读取/双审各0/0/0。四空表不推N/A；714原
+definition_gap与4/8/5、物理write前置保持，不提升TF00/Gate或准入。
+
 [CT275 member07差异与原安全来源](CT275_BP03R3_MEMBER07_SOURCE_REANCHOR.md)
 accepted / bp03r3-member07-source-reanchor：原136单位定位，17测试/
 11文件最小无Git读取/双审各0/0/0。四空选择不推N/A；874原

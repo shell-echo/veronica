@@ -1,5 +1,12 @@
 # Contract 当前收口板与首个 Application 闭环
 
+## member08来源定位与原可靠性范围
+
+[CT276](../CT276_BP04_MEMBER08_SOURCE_REANCHOR.md)完成[97单位有限定位](BP04_MEMBER08_REANCHOR.md)，
+唯一revision声明变化不升级714原definition_gap或未执行case。四空
+表不推N/A，原4/8/5及物理write前置保持；不补owner/未来结果，不
+重发有限cleanup，不把TF00升级C6/Gate。定位不退出认证或执行前置。
+
 ## member07来源差异与原安全边界
 
 [CT275](../CT275_BP03R3_MEMBER07_SOURCE_REANCHOR.md)完成[136单位有限定位](BP03R3_MEMBER07_REANCHOR.md)，

@@ -1,0 +1,3842 @@
+{
+  "purpose": "Repository source locators and existing-profile links only",
+  "current_choice": {
+    "blueprint_revision": "veronica-blueprint-kernel-v1-revision-0034",
+    "blueprint_digest": "sha256:8f5fdb3099f2f55b912b142bf433e78eacdd1dad438e22350c1bea040c11308b",
+    "authority": "veronica-repository-owner",
+    "acceptance_record": "920f1efc-16d3-4014-b0d4-10f9f3718cef",
+    "record_digest": "sha256:972f4badff9155177e112e05a3b95dd64172ce16caca6886f2a47d45502cf115"
+  },
+  "member": "01_STABLE_KERNEL_AND_FACT_OWNERSHIP.md",
+  "legacy_rows": [
+    {
+      "source_id": "M01-U0001",
+      "original_lines": [
+        1,
+        1
+      ],
+      "current_lines": [
+        1,
+        1
+      ],
+      "relation": "literal_equal",
+      "context": "Stable Kernel and Fact Ownership",
+      "obligation_ids": [],
+      "case_ids": [],
+      "disposition": "metadata"
+    },
+    {
+      "source_id": "M01-U0002",
+      "original_lines": [
+        3,
+        3
+      ],
+      "current_lines": [
+        3,
+        3
+      ],
+      "relation": "literal_equal",
+      "context": "Snapshot packaging ownership",
+      "obligation_ids": [],
+      "case_ids": [],
+      "disposition": "metadata"
+    },
+    {
+      "source_id": "M01-U0003",
+      "original_lines": [
+        5,
+        5
+      ],
+      "current_lines": [
+        5,
+        5
+      ],
+      "relation": "literal_equal",
+      "context": "Snapshot packaging ownership",
+      "obligation_ids": [
+        "O-00-0350"
+      ],
+      "case_ids": [],
+      "disposition": "mapped"
+    },
+    {
+      "source_id": "M01-U0004",
+      "original_lines": [
+        7,
+        7
+      ],
+      "current_lines": [
+        7,
+        7
+      ],
+      "relation": "snapshot_identity_change",
+      "context": "Snapshot packaging ownership",
+      "obligation_ids": [
+        "O-00-0351"
+      ],
+      "case_ids": [],
+      "disposition": "mapped"
+    },
+    {
+      "source_id": "M01-U0005",
+      "original_lines": [
+        9,
+        9
+      ],
+      "current_lines": [
+        9,
+        9
+      ],
+      "relation": "literal_equal",
+      "context": "Snapshot packaging ownership",
+      "obligation_ids": [
+        "O-00-0352"
+      ],
+      "case_ids": [],
+      "disposition": "mapped"
+    },
+    {
+      "source_id": "M01-U0006",
+      "original_lines": [
+        11,
+        11
+      ],
+      "current_lines": [
+        11,
+        11
+      ],
+      "relation": "literal_equal",
+      "context": "Purpose",
+      "obligation_ids": [],
+      "case_ids": [],
+      "disposition": "metadata"
+    },
+    {
+      "source_id": "M01-U0007",
+      "original_lines": [
+        13,
+        13
+      ],
+      "current_lines": [
+        13,
+        13
+      ],
+      "relation": "literal_equal",
+      "context": "Purpose",
+      "obligation_ids": [],
+      "case_ids": [],
+      "disposition": "context"
+    },
+    {
+      "source_id": "M01-U0008",
+      "original_lines": [
+        15,
+        15
+      ],
+      "current_lines": [
+        15,
+        15
+      ],
+      "relation": "literal_equal",
+      "context": "Purpose",
+      "obligation_ids": [
+        "O-00-0353"
+      ],
+      "case_ids": [],
+      "disposition": "mapped"
+    },
+    {
+      "source_id": "M01-U0009",
+      "original_lines": [
+        17,
+        17
+      ],
+      "current_lines": [
+        17,
+        17
+      ],
+      "relation": "literal_equal",
+      "context": "Logical context and fact authority matrix",
+      "obligation_ids": [],
+      "case_ids": [],
+      "disposition": "metadata"
+    },
+    {
+      "source_id": "M01-U0010",
+      "original_lines": [
+        19,
+        19
+      ],
+      "current_lines": [
+        19,
+        19
+      ],
+      "relation": "literal_equal",
+      "context": "Logical context and fact authority matrix",
+      "obligation_ids": [],
+      "case_ids": [],
+      "disposition": "metadata"
+    },
+    {
+      "source_id": "M01-U0011",
+      "original_lines": [
+        20,
+        20
+      ],
+      "current_lines": [
+        20,
+        20
+      ],
+      "relation": "literal_equal",
+      "context": "Logical context and fact authority matrix",
+      "obligation_ids": [],
+      "case_ids": [],
+      "disposition": "metadata"
+    },
+    {
+      "source_id": "M01-U0012",
+      "original_lines": [
+        21,
+        21
+      ],
+      "current_lines": [
+        21,
+        21
+      ],
+      "relation": "literal_equal",
+      "context": "Logical context and fact authority matrix",
+      "obligation_ids": [
+        "O-00-0354",
+        "O-00-0355",
+        "O-00-0356",
+        "O-00-0357",
+        "O-00-0358",
+        "O-00-0359",
+        "O-00-0478"
+      ],
+      "case_ids": [],
+      "disposition": "mapped"
+    },
+    {
+      "source_id": "M01-U0013",
+      "original_lines": [
+        22,
+        22
+      ],
+      "current_lines": [
+        22,
+        22
+      ],
+      "relation": "literal_equal",
+      "context": "Logical context and fact authority matrix",
+      "obligation_ids": [
+        "O-00-0360",
+        "O-00-0361",
+        "O-00-0362",
+        "O-00-0363",
+        "O-00-0364",
+        "O-00-0365",
+        "O-00-0366",
+        "O-00-0367",
+        "O-00-0368",
+        "O-00-0369",
+        "O-00-0370"
+      ],
+      "case_ids": [],
+      "disposition": "mapped"
+    },
+    {
+      "source_id": "M01-U0014",
+      "original_lines": [
+        23,
+        23
+      ],
+      "current_lines": [
+        23,
+        23
+      ],
+      "relation": "literal_equal",
+      "context": "Logical context and fact authority matrix",
+      "obligation_ids": [
+        "O-00-0371",
+        "O-00-0372",
+        "O-00-0373",
+        "O-00-0374",
+        "O-00-0375",
+        "O-00-0376",
+        "O-00-0377",
+        "O-00-0477",
+        "O-00-0968",
+        "O-00-0969",
+        "O-00-0970",
+        "O-00-0971",
+        "O-00-0972",
+        "O-00-0973",
+        "O-00-0974",
+        "O-00-0975",
+        "O-00-0976",
+        "O-00-0977"
+      ],
+      "case_ids": [],
+      "disposition": "mapped"
+    },
+    {
+      "source_id": "M01-U0015",
+      "original_lines": [
+        24,
+        24
+      ],
+      "current_lines": [
+        24,
+        24
+      ],
+      "relation": "literal_equal",
+      "context": "Logical context and fact authority matrix",
+      "obligation_ids": [
+        "O-00-0378",
+        "O-00-0379",
+        "O-00-0380",
+        "O-00-0381",
+        "O-00-0382",
+        "O-00-0383",
+        "O-00-0384",
+        "O-00-0385",
+        "O-00-0386",
+        "O-00-0387",
+        "O-00-0388",
+        "O-00-0389",
+        "O-00-0390",
+        "O-00-0391",
+        "O-00-0968",
+        "O-00-0969",
+        "O-00-0970",
+        "O-00-0971",
+        "O-00-0972",
+        "O-00-0973",
+        "O-00-0974",
+        "O-00-0975",
+        "O-00-0976",
+        "O-00-0977",
+        "O-00-1063",
+        "O-00-1064",
+        "O-00-1065",
+        "O-00-1066",
+        "O-00-1067",
+        "O-00-1068",
+        "O-00-1069"
+      ],
+      "case_ids": [],
+      "disposition": "mapped"
+    },
+    {
+      "source_id": "M01-U0016",
+      "original_lines": [
+        25,
+        25
+      ],
+      "current_lines": [
+        25,
+        25
+      ],
+      "relation": "literal_equal",
+      "context": "Logical context and fact authority matrix",
+      "obligation_ids": [
+        "O-00-0392",
+        "O-00-0393",
+        "O-00-0394",
+        "O-00-0395",
+        "O-00-0396",
+        "O-00-0397",
+        "O-00-0398",
+        "O-00-0399",
+        "O-00-0400",
+        "O-00-0401",
+        "O-00-0402",
+        "O-00-0403",
+        "O-00-1046",
+        "O-00-1047"
+      ],
+      "case_ids": [],
+      "disposition": "mapped"
+    },
+    {
+      "source_id": "M01-U0017",
+      "original_lines": [
+        26,
+        26
+      ],
+      "current_lines": [
+        26,
+        26
+      ],
+      "relation": "revised_authorization_row",
+      "context": "Logical context and fact authority matrix",
+      "obligation_ids": [
+        "O-00-0404",
+        "O-00-0405",
+        "O-00-0406",
+        "O-00-0407",
+        "O-00-0408",
+        "O-00-0409",
+        "O-00-0410",
+        "O-00-0411",
+        "O-00-0412",
+        "O-00-0413",
+        "O-00-0414"
+      ],
+      "case_ids": [],
+      "disposition": "mapped"
+    },
+    {
+      "source_id": "M01-U0018",
+      "original_lines": [
+        27,
+        27
+      ],
+      "current_lines": [
+        28,
+        28
+      ],
+      "relation": "literal_equal",
+      "context": "Logical context and fact authority matrix",
+      "obligation_ids": [
+        "O-00-0415",
+        "O-00-0416",
+        "O-00-0417",
+        "O-00-0418",
+        "O-00-0419",
+        "O-00-0420",
+        "O-00-0421",
+        "O-00-0422",
+        "O-00-0423",
+        "O-00-0424"
+      ],
+      "case_ids": [],
+      "disposition": "mapped"
+    },
+    {
+      "source_id": "M01-U0019",
+      "original_lines": [
+        28,
+        28
+      ],
+      "current_lines": [
+        29,
+        29
+      ],
+      "relation": "literal_equal",
+      "context": "Logical context and fact authority matrix",
+      "obligation_ids": [
+        "O-00-0425",
+        "O-00-0426",
+        "O-00-0427",
+        "O-00-0428",
+        "O-00-0429",
+        "O-00-0430",
+        "O-00-0431",
+        "O-00-0432",
+        "O-00-0433"
+      ],
+      "case_ids": [],
+      "disposition": "mapped"
+    },
+    {
+      "source_id": "M01-U0020",
+      "original_lines": [
+        29,
+        29
+      ],
+      "current_lines": [
+        30,
+        30
+      ],
+      "relation": "literal_equal",
+      "context": "Logical context and fact authority matrix",
+      "obligation_ids": [
+        "O-00-0434",
+        "O-00-0435",
+        "O-00-0436",
+        "O-00-0437",
+        "O-00-0438",
+        "O-00-0439",
+        "O-00-0440",
+        "O-00-0441",
+        "O-00-0442",
+        "O-00-0479"
+      ],
+      "case_ids": [],
+      "disposition": "mapped"
+    },
+    {
+      "source_id": "M01-U0021",
+      "original_lines": [
+        30,
+        30
+      ],
+      "current_lines": [
+        31,
+        31
+      ],
+      "relation": "literal_equal",
+      "context": "Logical context and fact authority matrix",
+      "obligation_ids": [
+        "O-00-0443",
+        "O-00-0444",
+        "O-00-0445",
+        "O-00-0446",
+        "O-00-0447",
+        "O-00-0448",
+        "O-00-0449",
+        "O-00-0450",
+        "O-00-0480"
+      ],
+      "case_ids": [],
+      "disposition": "mapped"
+    },
+    {
+      "source_id": "M01-U0022",
+      "original_lines": [
+        31,
+        31
+      ],
+      "current_lines": [
+        32,
+        32
+      ],
+      "relation": "literal_equal",
+      "context": "Logical context and fact authority matrix",
+      "obligation_ids": [
+        "O-00-0451",
+        "O-00-0452",
+        "O-00-0453",
+        "O-00-0454",
+        "O-00-0455",
+        "O-00-0456",
+        "O-00-0457",
+        "O-00-0458",
+        "O-00-0481"
+      ],
+      "case_ids": [],
+      "disposition": "mapped"
+    },
+    {
+      "source_id": "M01-U0023",
+      "original_lines": [
+        32,
+        32
+      ],
+      "current_lines": [
+        33,
+        33
+      ],
+      "relation": "literal_equal",
+      "context": "Logical context and fact authority matrix",
+      "obligation_ids": [
+        "O-00-0459",
+        "O-00-0460",
+        "O-00-0461"
+      ],
+      "case_ids": [],
+      "disposition": "mapped"
+    },
+    {
+      "source_id": "M01-U0024",
+      "original_lines": [
+        33,
+        33
+      ],
+      "current_lines": [
+        34,
+        34
+      ],
+      "relation": "literal_equal",
+      "context": "Logical context and fact authority matrix",
+      "obligation_ids": [
+        "O-00-0462",
+        "O-00-0463",
+        "O-00-0464",
+        "O-00-0465",
+        "O-00-0466",
+        "O-00-0467"
+      ],
+      "case_ids": [],
+      "disposition": "mapped"
+    },
+    {
+      "source_id": "M01-U0025",
+      "original_lines": [
+        34,
+        34
+      ],
+      "current_lines": [
+        35,
+        35
+      ],
+      "relation": "literal_equal",
+      "context": "Logical context and fact authority matrix",
+      "obligation_ids": [
+        "O-00-0468",
+        "O-00-0469",
+        "O-00-0470"
+      ],
+      "case_ids": [],
+      "disposition": "mapped"
+    },
+    {
+      "source_id": "M01-U0026",
+      "original_lines": [
+        35,
+        35
+      ],
+      "current_lines": [
+        36,
+        36
+      ],
+      "relation": "literal_equal",
+      "context": "Logical context and fact authority matrix",
+      "obligation_ids": [
+        "O-00-0471",
+        "O-00-0472",
+        "O-00-0473",
+        "O-00-0474",
+        "O-00-0475",
+        "O-00-0476"
+      ],
+      "case_ids": [],
+      "disposition": "mapped"
+    },
+    {
+      "source_id": "M01-U0027",
+      "original_lines": [
+        37,
+        46
+      ],
+      "current_lines": [
+        38,
+        47
+      ],
+      "relation": "literal_equal",
+      "context": "Logical context and fact authority matrix",
+      "obligation_ids": [
+        "O-00-0482",
+        "O-00-0483",
+        "O-00-0484",
+        "O-00-0485"
+      ],
+      "case_ids": [],
+      "disposition": "mapped"
+    },
+    {
+      "source_id": "M01-U0028",
+      "original_lines": [
+        48,
+        61
+      ],
+      "current_lines": [
+        49,
+        62
+      ],
+      "relation": "literal_equal",
+      "context": "Logical context and fact authority matrix",
+      "obligation_ids": [
+        "O-00-0486",
+        "O-00-0487",
+        "O-00-0488",
+        "O-00-0489",
+        "O-00-0490",
+        "O-00-0491"
+      ],
+      "case_ids": [],
+      "disposition": "mapped"
+    },
+    {
+      "source_id": "M01-U0029",
+      "original_lines": [
+        63,
+        63
+      ],
+      "current_lines": [
+        72,
+        72
+      ],
+      "relation": "literal_equal",
+      "context": "Writer exclusion rules",
+      "obligation_ids": [],
+      "case_ids": [],
+      "disposition": "metadata"
+    },
+    {
+      "source_id": "M01-U0030",
+      "original_lines": [
+        65,
+        65
+      ],
+      "current_lines": [
+        85,
+        85
+      ],
+      "relation": "literal_equal",
+      "context": "Writer exclusion rules",
+      "obligation_ids": [
+        "O-00-0492"
+      ],
+      "case_ids": [],
+      "disposition": "mapped"
+    },
+    {
+      "source_id": "M01-U0031",
+      "original_lines": [
+        66,
+        66
+      ],
+      "current_lines": [
+        86,
+        86
+      ],
+      "relation": "literal_equal",
+      "context": "Writer exclusion rules",
+      "obligation_ids": [
+        "O-00-0493"
+      ],
+      "case_ids": [],
+      "disposition": "mapped"
+    },
+    {
+      "source_id": "M01-U0032",
+      "original_lines": [
+        67,
+        67
+      ],
+      "current_lines": [
+        87,
+        87
+      ],
+      "relation": "literal_equal",
+      "context": "Writer exclusion rules",
+      "obligation_ids": [
+        "O-00-0494"
+      ],
+      "case_ids": [],
+      "disposition": "mapped"
+    },
+    {
+      "source_id": "M01-U0033",
+      "original_lines": [
+        68,
+        68
+      ],
+      "current_lines": [
+        88,
+        88
+      ],
+      "relation": "literal_equal",
+      "context": "Writer exclusion rules",
+      "obligation_ids": [
+        "O-00-0495"
+      ],
+      "case_ids": [],
+      "disposition": "mapped"
+    },
+    {
+      "source_id": "M01-U0034",
+      "original_lines": [
+        69,
+        69
+      ],
+      "current_lines": [
+        89,
+        89
+      ],
+      "relation": "literal_equal",
+      "context": "Writer exclusion rules",
+      "obligation_ids": [
+        "O-00-0496"
+      ],
+      "case_ids": [],
+      "disposition": "mapped"
+    },
+    {
+      "source_id": "M01-U0035",
+      "original_lines": [
+        70,
+        70
+      ],
+      "current_lines": [
+        90,
+        90
+      ],
+      "relation": "literal_equal",
+      "context": "Writer exclusion rules",
+      "obligation_ids": [
+        "O-00-0497"
+      ],
+      "case_ids": [],
+      "disposition": "mapped"
+    },
+    {
+      "source_id": "M01-U0036",
+      "original_lines": [
+        72,
+        72
+      ],
+      "current_lines": [
+        92,
+        92
+      ],
+      "relation": "literal_equal",
+      "context": "Cross-context consistency patterns",
+      "obligation_ids": [],
+      "case_ids": [],
+      "disposition": "metadata"
+    },
+    {
+      "source_id": "M01-U0037",
+      "original_lines": [
+        74,
+        74
+      ],
+      "current_lines": [
+        94,
+        94
+      ],
+      "relation": "literal_equal",
+      "context": "Cross-context consistency patterns",
+      "obligation_ids": [],
+      "case_ids": [],
+      "disposition": "metadata"
+    },
+    {
+      "source_id": "M01-U0038",
+      "original_lines": [
+        75,
+        75
+      ],
+      "current_lines": [
+        95,
+        95
+      ],
+      "relation": "literal_equal",
+      "context": "Cross-context consistency patterns",
+      "obligation_ids": [],
+      "case_ids": [],
+      "disposition": "metadata"
+    },
+    {
+      "source_id": "M01-U0039",
+      "original_lines": [
+        76,
+        76
+      ],
+      "current_lines": [
+        96,
+        96
+      ],
+      "relation": "literal_equal",
+      "context": "Cross-context consistency patterns",
+      "obligation_ids": [
+        "O-00-0498",
+        "O-00-0499"
+      ],
+      "case_ids": [],
+      "disposition": "mapped"
+    },
+    {
+      "source_id": "M01-U0040",
+      "original_lines": [
+        77,
+        77
+      ],
+      "current_lines": [
+        97,
+        97
+      ],
+      "relation": "literal_equal",
+      "context": "Cross-context consistency patterns",
+      "obligation_ids": [
+        "O-00-0500",
+        "O-00-0501"
+      ],
+      "case_ids": [],
+      "disposition": "mapped"
+    },
+    {
+      "source_id": "M01-U0041",
+      "original_lines": [
+        78,
+        78
+      ],
+      "current_lines": [
+        98,
+        98
+      ],
+      "relation": "literal_equal",
+      "context": "Cross-context consistency patterns",
+      "obligation_ids": [
+        "O-00-0502",
+        "O-00-0503"
+      ],
+      "case_ids": [],
+      "disposition": "mapped"
+    },
+    {
+      "source_id": "M01-U0042",
+      "original_lines": [
+        79,
+        79
+      ],
+      "current_lines": [
+        99,
+        99
+      ],
+      "relation": "literal_equal",
+      "context": "Cross-context consistency patterns",
+      "obligation_ids": [
+        "O-00-0504",
+        "O-00-0505"
+      ],
+      "case_ids": [],
+      "disposition": "mapped"
+    },
+    {
+      "source_id": "M01-U0043",
+      "original_lines": [
+        80,
+        80
+      ],
+      "current_lines": [
+        100,
+        100
+      ],
+      "relation": "literal_equal",
+      "context": "Cross-context consistency patterns",
+      "obligation_ids": [
+        "O-00-0506",
+        "O-00-0507"
+      ],
+      "case_ids": [],
+      "disposition": "mapped"
+    },
+    {
+      "source_id": "M01-U0044",
+      "original_lines": [
+        81,
+        81
+      ],
+      "current_lines": [
+        101,
+        101
+      ],
+      "relation": "literal_equal",
+      "context": "Cross-context consistency patterns",
+      "obligation_ids": [
+        "O-00-0508",
+        "O-00-0509"
+      ],
+      "case_ids": [],
+      "disposition": "mapped"
+    },
+    {
+      "source_id": "M01-U0045",
+      "original_lines": [
+        82,
+        82
+      ],
+      "current_lines": [
+        102,
+        102
+      ],
+      "relation": "literal_equal",
+      "context": "Cross-context consistency patterns",
+      "obligation_ids": [
+        "O-00-0510",
+        "O-00-0511"
+      ],
+      "case_ids": [],
+      "disposition": "mapped"
+    },
+    {
+      "source_id": "M01-U0046",
+      "original_lines": [
+        84,
+        84
+      ],
+      "current_lines": [
+        104,
+        104
+      ],
+      "relation": "literal_equal",
+      "context": "Failure convergence matrix",
+      "obligation_ids": [],
+      "case_ids": [],
+      "disposition": "metadata"
+    },
+    {
+      "source_id": "M01-U0047",
+      "original_lines": [
+        86,
+        86
+      ],
+      "current_lines": [
+        106,
+        106
+      ],
+      "relation": "literal_equal",
+      "context": "Failure convergence matrix",
+      "obligation_ids": [],
+      "case_ids": [],
+      "disposition": "metadata"
+    },
+    {
+      "source_id": "M01-U0048",
+      "original_lines": [
+        87,
+        87
+      ],
+      "current_lines": [
+        107,
+        107
+      ],
+      "relation": "literal_equal",
+      "context": "Failure convergence matrix",
+      "obligation_ids": [],
+      "case_ids": [],
+      "disposition": "metadata"
+    },
+    {
+      "source_id": "M01-U0049",
+      "original_lines": [
+        88,
+        88
+      ],
+      "current_lines": [
+        108,
+        108
+      ],
+      "relation": "literal_equal",
+      "context": "Failure convergence matrix",
+      "obligation_ids": [
+        "O-00-0512",
+        "O-00-0513",
+        "O-00-1048"
+      ],
+      "case_ids": [],
+      "disposition": "mapped"
+    },
+    {
+      "source_id": "M01-U0050",
+      "original_lines": [
+        89,
+        89
+      ],
+      "current_lines": [
+        109,
+        109
+      ],
+      "relation": "literal_equal",
+      "context": "Failure convergence matrix",
+      "obligation_ids": [
+        "O-00-0514",
+        "O-00-0515",
+        "O-00-1049"
+      ],
+      "case_ids": [],
+      "disposition": "mapped"
+    },
+    {
+      "source_id": "M01-U0051",
+      "original_lines": [
+        90,
+        90
+      ],
+      "current_lines": [
+        110,
+        110
+      ],
+      "relation": "literal_equal",
+      "context": "Failure convergence matrix",
+      "obligation_ids": [
+        "O-00-0516",
+        "O-00-0517",
+        "O-00-1050",
+        "O-00-1051"
+      ],
+      "case_ids": [],
+      "disposition": "mapped"
+    },
+    {
+      "source_id": "M01-U0052",
+      "original_lines": [
+        91,
+        91
+      ],
+      "current_lines": [
+        111,
+        111
+      ],
+      "relation": "literal_equal",
+      "context": "Failure convergence matrix",
+      "obligation_ids": [
+        "O-00-0518",
+        "O-00-0519",
+        "O-00-1052",
+        "O-00-1053",
+        "O-00-1054"
+      ],
+      "case_ids": [],
+      "disposition": "mapped"
+    },
+    {
+      "source_id": "M01-U0053",
+      "original_lines": [
+        92,
+        92
+      ],
+      "current_lines": [
+        112,
+        112
+      ],
+      "relation": "literal_equal",
+      "context": "Failure convergence matrix",
+      "obligation_ids": [
+        "O-00-0520",
+        "O-00-0521",
+        "O-00-1055"
+      ],
+      "case_ids": [],
+      "disposition": "mapped"
+    },
+    {
+      "source_id": "M01-U0054",
+      "original_lines": [
+        93,
+        93
+      ],
+      "current_lines": [
+        113,
+        113
+      ],
+      "relation": "literal_equal",
+      "context": "Failure convergence matrix",
+      "obligation_ids": [
+        "O-00-0522",
+        "O-00-0523",
+        "O-00-1056"
+      ],
+      "case_ids": [],
+      "disposition": "mapped"
+    },
+    {
+      "source_id": "M01-U0055",
+      "original_lines": [
+        94,
+        94
+      ],
+      "current_lines": [
+        114,
+        114
+      ],
+      "relation": "literal_equal",
+      "context": "Failure convergence matrix",
+      "obligation_ids": [
+        "O-00-0524",
+        "O-00-0525",
+        "O-00-1057",
+        "O-00-1058"
+      ],
+      "case_ids": [],
+      "disposition": "mapped"
+    },
+    {
+      "source_id": "M01-U0056",
+      "original_lines": [
+        95,
+        95
+      ],
+      "current_lines": [
+        115,
+        115
+      ],
+      "relation": "literal_equal",
+      "context": "Failure convergence matrix",
+      "obligation_ids": [
+        "O-00-0526",
+        "O-00-0527",
+        "O-00-1059",
+        "O-00-1060"
+      ],
+      "case_ids": [],
+      "disposition": "mapped"
+    },
+    {
+      "source_id": "M01-U0057",
+      "original_lines": [
+        96,
+        96
+      ],
+      "current_lines": [
+        116,
+        116
+      ],
+      "relation": "literal_equal",
+      "context": "Failure convergence matrix",
+      "obligation_ids": [
+        "O-00-0528",
+        "O-00-0529",
+        "O-00-1061"
+      ],
+      "case_ids": [],
+      "disposition": "mapped"
+    },
+    {
+      "source_id": "M01-U0058",
+      "original_lines": [
+        97,
+        97
+      ],
+      "current_lines": [
+        117,
+        117
+      ],
+      "relation": "literal_equal",
+      "context": "Failure convergence matrix",
+      "obligation_ids": [
+        "O-00-0530",
+        "O-00-0531",
+        "O-00-1062"
+      ],
+      "case_ids": [],
+      "disposition": "mapped"
+    },
+    {
+      "source_id": "M01-U0059",
+      "original_lines": [
+        98,
+        98
+      ],
+      "current_lines": [
+        118,
+        118
+      ],
+      "relation": "literal_equal",
+      "context": "Failure convergence matrix",
+      "obligation_ids": [
+        "O-00-0532",
+        "O-00-0533"
+      ],
+      "case_ids": [],
+      "disposition": "mapped"
+    },
+    {
+      "source_id": "M01-U0060",
+      "original_lines": [
+        100,
+        100
+      ],
+      "current_lines": [
+        120,
+        120
+      ],
+      "relation": "literal_equal",
+      "context": "Information layers",
+      "obligation_ids": [],
+      "case_ids": [],
+      "disposition": "metadata"
+    },
+    {
+      "source_id": "M01-U0061",
+      "original_lines": [
+        102,
+        102
+      ],
+      "current_lines": [
+        122,
+        122
+      ],
+      "relation": "literal_equal",
+      "context": "Information layers",
+      "obligation_ids": [],
+      "case_ids": [],
+      "disposition": "metadata"
+    },
+    {
+      "source_id": "M01-U0062",
+      "original_lines": [
+        103,
+        103
+      ],
+      "current_lines": [
+        123,
+        123
+      ],
+      "relation": "literal_equal",
+      "context": "Information layers",
+      "obligation_ids": [],
+      "case_ids": [],
+      "disposition": "metadata"
+    },
+    {
+      "source_id": "M01-U0063",
+      "original_lines": [
+        104,
+        104
+      ],
+      "current_lines": [
+        124,
+        124
+      ],
+      "relation": "literal_equal",
+      "context": "Information layers",
+      "obligation_ids": [
+        "O-00-0534",
+        "O-00-0535",
+        "O-00-0536",
+        "O-00-0537",
+        "O-00-0538"
+      ],
+      "case_ids": [],
+      "disposition": "mapped"
+    },
+    {
+      "source_id": "M01-U0064",
+      "original_lines": [
+        105,
+        105
+      ],
+      "current_lines": [
+        125,
+        125
+      ],
+      "relation": "literal_equal",
+      "context": "Information layers",
+      "obligation_ids": [
+        "O-00-0539",
+        "O-00-0540",
+        "O-00-0541",
+        "O-00-0542",
+        "O-00-0543"
+      ],
+      "case_ids": [],
+      "disposition": "mapped"
+    },
+    {
+      "source_id": "M01-U0065",
+      "original_lines": [
+        106,
+        106
+      ],
+      "current_lines": [
+        126,
+        126
+      ],
+      "relation": "literal_equal",
+      "context": "Information layers",
+      "obligation_ids": [
+        "O-00-0544",
+        "O-00-0545",
+        "O-00-0546",
+        "O-00-0547",
+        "O-00-0548"
+      ],
+      "case_ids": [],
+      "disposition": "mapped"
+    },
+    {
+      "source_id": "M01-U0066",
+      "original_lines": [
+        107,
+        107
+      ],
+      "current_lines": [
+        127,
+        127
+      ],
+      "relation": "literal_equal",
+      "context": "Information layers",
+      "obligation_ids": [
+        "O-00-0549",
+        "O-00-0550",
+        "O-00-0551",
+        "O-00-0552",
+        "O-00-0553"
+      ],
+      "case_ids": [],
+      "disposition": "mapped"
+    },
+    {
+      "source_id": "M01-U0067",
+      "original_lines": [
+        109,
+        109
+      ],
+      "current_lines": [
+        129,
+        129
+      ],
+      "relation": "literal_equal",
+      "context": "Information layers",
+      "obligation_ids": [],
+      "case_ids": [],
+      "disposition": "context"
+    },
+    {
+      "source_id": "M01-U0068",
+      "original_lines": [
+        111,
+        111
+      ],
+      "current_lines": [
+        131,
+        131
+      ],
+      "relation": "literal_equal",
+      "context": "Information layers",
+      "obligation_ids": [],
+      "case_ids": [],
+      "disposition": "metadata"
+    },
+    {
+      "source_id": "M01-U0069",
+      "original_lines": [
+        112,
+        112
+      ],
+      "current_lines": [
+        132,
+        132
+      ],
+      "relation": "literal_equal",
+      "context": "Information layers",
+      "obligation_ids": [],
+      "case_ids": [],
+      "disposition": "metadata"
+    },
+    {
+      "source_id": "M01-U0070",
+      "original_lines": [
+        113,
+        113
+      ],
+      "current_lines": [
+        133,
+        133
+      ],
+      "relation": "literal_equal",
+      "context": "Information layers",
+      "obligation_ids": [
+        "O-00-0554"
+      ],
+      "case_ids": [],
+      "disposition": "mapped"
+    },
+    {
+      "source_id": "M01-U0071",
+      "original_lines": [
+        114,
+        114
+      ],
+      "current_lines": [
+        134,
+        134
+      ],
+      "relation": "literal_equal",
+      "context": "Information layers",
+      "obligation_ids": [
+        "O-00-0555"
+      ],
+      "case_ids": [],
+      "disposition": "mapped"
+    },
+    {
+      "source_id": "M01-U0072",
+      "original_lines": [
+        115,
+        115
+      ],
+      "current_lines": [
+        135,
+        135
+      ],
+      "relation": "literal_equal",
+      "context": "Information layers",
+      "obligation_ids": [
+        "O-00-0556"
+      ],
+      "case_ids": [],
+      "disposition": "mapped"
+    },
+    {
+      "source_id": "M01-U0073",
+      "original_lines": [
+        116,
+        116
+      ],
+      "current_lines": [
+        136,
+        136
+      ],
+      "relation": "literal_equal",
+      "context": "Information layers",
+      "obligation_ids": [
+        "O-00-0557"
+      ],
+      "case_ids": [],
+      "disposition": "mapped"
+    },
+    {
+      "source_id": "M01-U0074",
+      "original_lines": [
+        118,
+        118
+      ],
+      "current_lines": [
+        150,
+        150
+      ],
+      "relation": "literal_equal",
+      "context": "Kernel Admission Matrix",
+      "obligation_ids": [],
+      "case_ids": [],
+      "disposition": "metadata"
+    },
+    {
+      "source_id": "M01-U0075",
+      "original_lines": [
+        120,
+        120
+      ],
+      "current_lines": [
+        152,
+        152
+      ],
+      "relation": "literal_equal",
+      "context": "Kernel Admission Matrix",
+      "obligation_ids": [
+        "O-00-0558",
+        "O-00-0559",
+        "O-00-0560",
+        "O-00-0561"
+      ],
+      "case_ids": [],
+      "disposition": "mapped"
+    },
+    {
+      "source_id": "M01-U0076",
+      "original_lines": [
+        122,
+        122
+      ],
+      "current_lines": [
+        154,
+        154
+      ],
+      "relation": "literal_equal",
+      "context": "Kernel Admission Matrix",
+      "obligation_ids": [
+        "O-00-0558"
+      ],
+      "case_ids": [],
+      "disposition": "mapped"
+    },
+    {
+      "source_id": "M01-U0077",
+      "original_lines": [
+        123,
+        123
+      ],
+      "current_lines": [
+        155,
+        155
+      ],
+      "relation": "literal_equal",
+      "context": "Kernel Admission Matrix",
+      "obligation_ids": [
+        "O-00-0559"
+      ],
+      "case_ids": [],
+      "disposition": "mapped"
+    },
+    {
+      "source_id": "M01-U0078",
+      "original_lines": [
+        124,
+        124
+      ],
+      "current_lines": [
+        156,
+        156
+      ],
+      "relation": "literal_equal",
+      "context": "Kernel Admission Matrix",
+      "obligation_ids": [
+        "O-00-0560"
+      ],
+      "case_ids": [],
+      "disposition": "mapped"
+    },
+    {
+      "source_id": "M01-U0079",
+      "original_lines": [
+        125,
+        125
+      ],
+      "current_lines": [
+        157,
+        157
+      ],
+      "relation": "literal_equal",
+      "context": "Kernel Admission Matrix",
+      "obligation_ids": [
+        "O-00-0561"
+      ],
+      "case_ids": [],
+      "disposition": "mapped"
+    },
+    {
+      "source_id": "M01-U0080",
+      "original_lines": [
+        127,
+        127
+      ],
+      "current_lines": [
+        159,
+        159
+      ],
+      "relation": "literal_equal",
+      "context": "Kernel Admission Matrix",
+      "obligation_ids": [
+        "O-00-0562"
+      ],
+      "case_ids": [],
+      "disposition": "mapped"
+    },
+    {
+      "source_id": "M01-U0081",
+      "original_lines": [
+        129,
+        129
+      ],
+      "current_lines": [
+        161,
+        161
+      ],
+      "relation": "literal_equal",
+      "context": "Kernel Admission Matrix",
+      "obligation_ids": [],
+      "case_ids": [],
+      "disposition": "metadata"
+    },
+    {
+      "source_id": "M01-U0082",
+      "original_lines": [
+        130,
+        130
+      ],
+      "current_lines": [
+        162,
+        162
+      ],
+      "relation": "literal_equal",
+      "context": "Kernel Admission Matrix",
+      "obligation_ids": [],
+      "case_ids": [],
+      "disposition": "metadata"
+    },
+    {
+      "source_id": "M01-U0083",
+      "original_lines": [
+        131,
+        131
+      ],
+      "current_lines": [
+        163,
+        163
+      ],
+      "relation": "literal_equal",
+      "context": "Kernel Admission Matrix",
+      "obligation_ids": [
+        "O-00-0563",
+        "O-00-0564",
+        "O-00-0565",
+        "O-00-0566"
+      ],
+      "case_ids": [],
+      "disposition": "mapped"
+    },
+    {
+      "source_id": "M01-U0084",
+      "original_lines": [
+        132,
+        132
+      ],
+      "current_lines": [
+        164,
+        164
+      ],
+      "relation": "literal_equal",
+      "context": "Kernel Admission Matrix",
+      "obligation_ids": [
+        "O-00-0567",
+        "O-00-0568",
+        "O-00-0569",
+        "O-00-0570"
+      ],
+      "case_ids": [],
+      "disposition": "mapped"
+    },
+    {
+      "source_id": "M01-U0085",
+      "original_lines": [
+        133,
+        133
+      ],
+      "current_lines": [
+        165,
+        165
+      ],
+      "relation": "literal_equal",
+      "context": "Kernel Admission Matrix",
+      "obligation_ids": [
+        "O-00-0571",
+        "O-00-0572",
+        "O-00-0573",
+        "O-00-0574"
+      ],
+      "case_ids": [],
+      "disposition": "mapped"
+    },
+    {
+      "source_id": "M01-U0086",
+      "original_lines": [
+        134,
+        134
+      ],
+      "current_lines": [
+        166,
+        166
+      ],
+      "relation": "literal_equal",
+      "context": "Kernel Admission Matrix",
+      "obligation_ids": [
+        "O-00-0575",
+        "O-00-0576",
+        "O-00-0577",
+        "O-00-0578"
+      ],
+      "case_ids": [],
+      "disposition": "mapped"
+    },
+    {
+      "source_id": "M01-U0087",
+      "original_lines": [
+        135,
+        135
+      ],
+      "current_lines": [
+        167,
+        167
+      ],
+      "relation": "literal_equal",
+      "context": "Kernel Admission Matrix",
+      "obligation_ids": [
+        "O-00-0579",
+        "O-00-0580",
+        "O-00-0581",
+        "O-00-0582"
+      ],
+      "case_ids": [],
+      "disposition": "mapped"
+    },
+    {
+      "source_id": "M01-U0088",
+      "original_lines": [
+        136,
+        136
+      ],
+      "current_lines": [
+        168,
+        168
+      ],
+      "relation": "literal_equal",
+      "context": "Kernel Admission Matrix",
+      "obligation_ids": [
+        "O-00-0583",
+        "O-00-0584",
+        "O-00-0585",
+        "O-00-0586"
+      ],
+      "case_ids": [],
+      "disposition": "mapped"
+    },
+    {
+      "source_id": "M01-U0089",
+      "original_lines": [
+        137,
+        137
+      ],
+      "current_lines": [
+        169,
+        169
+      ],
+      "relation": "literal_equal",
+      "context": "Kernel Admission Matrix",
+      "obligation_ids": [
+        "O-00-0587",
+        "O-00-0588",
+        "O-00-0589",
+        "O-00-0590"
+      ],
+      "case_ids": [],
+      "disposition": "mapped"
+    },
+    {
+      "source_id": "M01-U0090",
+      "original_lines": [
+        138,
+        138
+      ],
+      "current_lines": [
+        170,
+        170
+      ],
+      "relation": "literal_equal",
+      "context": "Kernel Admission Matrix",
+      "obligation_ids": [
+        "O-00-0591",
+        "O-00-0592",
+        "O-00-0593",
+        "O-00-0594"
+      ],
+      "case_ids": [],
+      "disposition": "mapped"
+    },
+    {
+      "source_id": "M01-U0091",
+      "original_lines": [
+        139,
+        139
+      ],
+      "current_lines": [
+        171,
+        171
+      ],
+      "relation": "literal_equal",
+      "context": "Kernel Admission Matrix",
+      "obligation_ids": [
+        "O-00-0595",
+        "O-00-0596",
+        "O-00-0597",
+        "O-00-0598"
+      ],
+      "case_ids": [],
+      "disposition": "mapped"
+    },
+    {
+      "source_id": "M01-U0092",
+      "original_lines": [
+        140,
+        140
+      ],
+      "current_lines": [
+        172,
+        172
+      ],
+      "relation": "literal_equal",
+      "context": "Kernel Admission Matrix",
+      "obligation_ids": [
+        "O-00-0599",
+        "O-00-0600",
+        "O-00-0601",
+        "O-00-0602"
+      ],
+      "case_ids": [],
+      "disposition": "mapped"
+    },
+    {
+      "source_id": "M01-U0093",
+      "original_lines": [
+        141,
+        141
+      ],
+      "current_lines": [
+        173,
+        173
+      ],
+      "relation": "literal_equal",
+      "context": "Kernel Admission Matrix",
+      "obligation_ids": [
+        "O-00-0603",
+        "O-00-0604",
+        "O-00-0605",
+        "O-00-0606"
+      ],
+      "case_ids": [],
+      "disposition": "mapped"
+    },
+    {
+      "source_id": "M01-U0094",
+      "original_lines": [
+        142,
+        142
+      ],
+      "current_lines": [
+        174,
+        174
+      ],
+      "relation": "literal_equal",
+      "context": "Kernel Admission Matrix",
+      "obligation_ids": [
+        "O-00-0607",
+        "O-00-0608",
+        "O-00-0609",
+        "O-00-0610"
+      ],
+      "case_ids": [],
+      "disposition": "mapped"
+    },
+    {
+      "source_id": "M01-U0095",
+      "original_lines": [
+        143,
+        143
+      ],
+      "current_lines": [
+        175,
+        175
+      ],
+      "relation": "literal_equal",
+      "context": "Kernel Admission Matrix",
+      "obligation_ids": [
+        "O-00-0611",
+        "O-00-0612",
+        "O-00-0613",
+        "O-00-0614"
+      ],
+      "case_ids": [],
+      "disposition": "mapped"
+    },
+    {
+      "source_id": "M01-U0096",
+      "original_lines": [
+        144,
+        144
+      ],
+      "current_lines": [
+        176,
+        176
+      ],
+      "relation": "literal_equal",
+      "context": "Kernel Admission Matrix",
+      "obligation_ids": [
+        "O-00-0615",
+        "O-00-0616",
+        "O-00-0617",
+        "O-00-0618"
+      ],
+      "case_ids": [],
+      "disposition": "mapped"
+    },
+    {
+      "source_id": "M01-U0097",
+      "original_lines": [
+        145,
+        145
+      ],
+      "current_lines": [
+        177,
+        177
+      ],
+      "relation": "literal_equal",
+      "context": "Kernel Admission Matrix",
+      "obligation_ids": [
+        "O-00-0619",
+        "O-00-0620",
+        "O-00-0621",
+        "O-00-0622"
+      ],
+      "case_ids": [],
+      "disposition": "mapped"
+    },
+    {
+      "source_id": "M01-U0098",
+      "original_lines": [
+        146,
+        146
+      ],
+      "current_lines": [
+        178,
+        178
+      ],
+      "relation": "literal_equal",
+      "context": "Kernel Admission Matrix",
+      "obligation_ids": [
+        "O-00-0623",
+        "O-00-0624",
+        "O-00-0625",
+        "O-00-0626"
+      ],
+      "case_ids": [],
+      "disposition": "mapped"
+    },
+    {
+      "source_id": "M01-U0099",
+      "original_lines": [
+        147,
+        147
+      ],
+      "current_lines": [
+        179,
+        179
+      ],
+      "relation": "literal_equal",
+      "context": "Kernel Admission Matrix",
+      "obligation_ids": [
+        "O-00-0627",
+        "O-00-0628",
+        "O-00-0629",
+        "O-00-0630"
+      ],
+      "case_ids": [],
+      "disposition": "mapped"
+    },
+    {
+      "source_id": "M01-U0100",
+      "original_lines": [
+        148,
+        148
+      ],
+      "current_lines": [
+        180,
+        180
+      ],
+      "relation": "literal_equal",
+      "context": "Kernel Admission Matrix",
+      "obligation_ids": [
+        "O-00-0631",
+        "O-00-0632",
+        "O-00-0633",
+        "O-00-0634"
+      ],
+      "case_ids": [],
+      "disposition": "mapped"
+    },
+    {
+      "source_id": "M01-U0101",
+      "original_lines": [
+        149,
+        149
+      ],
+      "current_lines": [
+        181,
+        181
+      ],
+      "relation": "literal_equal",
+      "context": "Kernel Admission Matrix",
+      "obligation_ids": [
+        "O-00-0635",
+        "O-00-0636",
+        "O-00-0637",
+        "O-00-0638"
+      ],
+      "case_ids": [],
+      "disposition": "mapped"
+    },
+    {
+      "source_id": "M01-U0102",
+      "original_lines": [
+        150,
+        150
+      ],
+      "current_lines": [
+        182,
+        182
+      ],
+      "relation": "literal_equal",
+      "context": "Kernel Admission Matrix",
+      "obligation_ids": [
+        "O-00-0639",
+        "O-00-0640",
+        "O-00-0641",
+        "O-00-0642"
+      ],
+      "case_ids": [],
+      "disposition": "mapped"
+    },
+    {
+      "source_id": "M01-U0103",
+      "original_lines": [
+        151,
+        151
+      ],
+      "current_lines": [
+        183,
+        183
+      ],
+      "relation": "literal_equal",
+      "context": "Kernel Admission Matrix",
+      "obligation_ids": [
+        "O-00-0643",
+        "O-00-0644",
+        "O-00-0645",
+        "O-00-0646"
+      ],
+      "case_ids": [],
+      "disposition": "mapped"
+    },
+    {
+      "source_id": "M01-U0104",
+      "original_lines": [
+        152,
+        152
+      ],
+      "current_lines": [
+        184,
+        184
+      ],
+      "relation": "literal_equal",
+      "context": "Kernel Admission Matrix",
+      "obligation_ids": [
+        "O-00-0647",
+        "O-00-0648",
+        "O-00-0649",
+        "O-00-0650"
+      ],
+      "case_ids": [],
+      "disposition": "mapped"
+    },
+    {
+      "source_id": "M01-U0105",
+      "original_lines": [
+        153,
+        153
+      ],
+      "current_lines": [
+        185,
+        185
+      ],
+      "relation": "literal_equal",
+      "context": "Kernel Admission Matrix",
+      "obligation_ids": [
+        "O-00-0651",
+        "O-00-0652",
+        "O-00-0653",
+        "O-00-0654"
+      ],
+      "case_ids": [],
+      "disposition": "mapped"
+    },
+    {
+      "source_id": "M01-U0106",
+      "original_lines": [
+        154,
+        154
+      ],
+      "current_lines": [
+        186,
+        186
+      ],
+      "relation": "literal_equal",
+      "context": "Kernel Admission Matrix",
+      "obligation_ids": [
+        "O-00-0655",
+        "O-00-0656",
+        "O-00-0657",
+        "O-00-0658"
+      ],
+      "case_ids": [],
+      "disposition": "mapped"
+    },
+    {
+      "source_id": "M01-U0107",
+      "original_lines": [
+        155,
+        155
+      ],
+      "current_lines": [
+        187,
+        187
+      ],
+      "relation": "literal_equal",
+      "context": "Kernel Admission Matrix",
+      "obligation_ids": [
+        "O-00-0659",
+        "O-00-0660",
+        "O-00-0661",
+        "O-00-0662"
+      ],
+      "case_ids": [],
+      "disposition": "mapped"
+    },
+    {
+      "source_id": "M01-U0108",
+      "original_lines": [
+        156,
+        156
+      ],
+      "current_lines": [
+        188,
+        188
+      ],
+      "relation": "literal_equal",
+      "context": "Kernel Admission Matrix",
+      "obligation_ids": [
+        "O-00-0663",
+        "O-00-0664",
+        "O-00-0665",
+        "O-00-0666"
+      ],
+      "case_ids": [],
+      "disposition": "mapped"
+    },
+    {
+      "source_id": "M01-U0109",
+      "original_lines": [
+        157,
+        157
+      ],
+      "current_lines": [
+        189,
+        189
+      ],
+      "relation": "literal_equal",
+      "context": "Kernel Admission Matrix",
+      "obligation_ids": [
+        "O-00-0667",
+        "O-00-0668",
+        "O-00-0669",
+        "O-00-0670"
+      ],
+      "case_ids": [],
+      "disposition": "mapped"
+    },
+    {
+      "source_id": "M01-U0110",
+      "original_lines": [
+        158,
+        158
+      ],
+      "current_lines": [
+        190,
+        190
+      ],
+      "relation": "literal_equal",
+      "context": "Kernel Admission Matrix",
+      "obligation_ids": [
+        "O-00-0671",
+        "O-00-0672",
+        "O-00-0673",
+        "O-00-0674"
+      ],
+      "case_ids": [],
+      "disposition": "mapped"
+    },
+    {
+      "source_id": "M01-U0111",
+      "original_lines": [
+        159,
+        159
+      ],
+      "current_lines": [
+        191,
+        191
+      ],
+      "relation": "literal_equal",
+      "context": "Kernel Admission Matrix",
+      "obligation_ids": [
+        "O-00-0675",
+        "O-00-0676",
+        "O-00-0677",
+        "O-00-0678"
+      ],
+      "case_ids": [],
+      "disposition": "mapped"
+    },
+    {
+      "source_id": "M01-U0112",
+      "original_lines": [
+        160,
+        160
+      ],
+      "current_lines": [
+        192,
+        192
+      ],
+      "relation": "literal_equal",
+      "context": "Kernel Admission Matrix",
+      "obligation_ids": [
+        "O-00-0679",
+        "O-00-0680",
+        "O-00-0681",
+        "O-00-0682"
+      ],
+      "case_ids": [],
+      "disposition": "mapped"
+    },
+    {
+      "source_id": "M01-U0113",
+      "original_lines": [
+        161,
+        161
+      ],
+      "current_lines": [
+        193,
+        193
+      ],
+      "relation": "literal_equal",
+      "context": "Kernel Admission Matrix",
+      "obligation_ids": [
+        "O-00-0683",
+        "O-00-0684",
+        "O-00-0685",
+        "O-00-0686"
+      ],
+      "case_ids": [],
+      "disposition": "mapped"
+    },
+    {
+      "source_id": "M01-U0114",
+      "original_lines": [
+        162,
+        162
+      ],
+      "current_lines": [
+        194,
+        194
+      ],
+      "relation": "literal_equal",
+      "context": "Kernel Admission Matrix",
+      "obligation_ids": [
+        "O-00-0687",
+        "O-00-0688",
+        "O-00-0689",
+        "O-00-0690"
+      ],
+      "case_ids": [],
+      "disposition": "mapped"
+    },
+    {
+      "source_id": "M01-U0115",
+      "original_lines": [
+        163,
+        163
+      ],
+      "current_lines": [
+        195,
+        195
+      ],
+      "relation": "literal_equal",
+      "context": "Kernel Admission Matrix",
+      "obligation_ids": [
+        "O-00-0691",
+        "O-00-0692",
+        "O-00-0693",
+        "O-00-0694"
+      ],
+      "case_ids": [],
+      "disposition": "mapped"
+    },
+    {
+      "source_id": "M01-U0116",
+      "original_lines": [
+        164,
+        164
+      ],
+      "current_lines": [
+        196,
+        196
+      ],
+      "relation": "literal_equal",
+      "context": "Kernel Admission Matrix",
+      "obligation_ids": [
+        "O-00-0695",
+        "O-00-0696",
+        "O-00-0697",
+        "O-00-0698"
+      ],
+      "case_ids": [],
+      "disposition": "mapped"
+    },
+    {
+      "source_id": "M01-U0117",
+      "original_lines": [
+        165,
+        165
+      ],
+      "current_lines": [
+        197,
+        197
+      ],
+      "relation": "literal_equal",
+      "context": "Kernel Admission Matrix",
+      "obligation_ids": [
+        "O-00-0699",
+        "O-00-0700",
+        "O-00-0701",
+        "O-00-0702"
+      ],
+      "case_ids": [],
+      "disposition": "mapped"
+    },
+    {
+      "source_id": "M01-U0118",
+      "original_lines": [
+        167,
+        167
+      ],
+      "current_lines": [
+        199,
+        199
+      ],
+      "relation": "literal_equal",
+      "context": "Admission negative fixtures",
+      "obligation_ids": [],
+      "case_ids": [],
+      "disposition": "metadata"
+    },
+    {
+      "source_id": "M01-U0119",
+      "original_lines": [
+        169,
+        169
+      ],
+      "current_lines": [
+        201,
+        201
+      ],
+      "relation": "literal_equal",
+      "context": "Admission negative fixtures",
+      "obligation_ids": [],
+      "case_ids": [],
+      "disposition": "metadata"
+    },
+    {
+      "source_id": "M01-U0120",
+      "original_lines": [
+        170,
+        170
+      ],
+      "current_lines": [
+        202,
+        202
+      ],
+      "relation": "literal_equal",
+      "context": "Admission negative fixtures",
+      "obligation_ids": [],
+      "case_ids": [],
+      "disposition": "metadata"
+    },
+    {
+      "source_id": "M01-U0121",
+      "original_lines": [
+        171,
+        171
+      ],
+      "current_lines": [
+        203,
+        203
+      ],
+      "relation": "literal_equal",
+      "context": "Admission negative fixtures",
+      "obligation_ids": [
+        "O-00-0703"
+      ],
+      "case_ids": [],
+      "disposition": "mapped"
+    },
+    {
+      "source_id": "M01-U0122",
+      "original_lines": [
+        172,
+        172
+      ],
+      "current_lines": [
+        204,
+        204
+      ],
+      "relation": "literal_equal",
+      "context": "Admission negative fixtures",
+      "obligation_ids": [
+        "O-00-0704"
+      ],
+      "case_ids": [],
+      "disposition": "mapped"
+    },
+    {
+      "source_id": "M01-U0123",
+      "original_lines": [
+        173,
+        173
+      ],
+      "current_lines": [
+        205,
+        205
+      ],
+      "relation": "literal_equal",
+      "context": "Admission negative fixtures",
+      "obligation_ids": [
+        "O-00-0705"
+      ],
+      "case_ids": [],
+      "disposition": "mapped"
+    },
+    {
+      "source_id": "M01-U0124",
+      "original_lines": [
+        174,
+        174
+      ],
+      "current_lines": [
+        206,
+        206
+      ],
+      "relation": "literal_equal",
+      "context": "Admission negative fixtures",
+      "obligation_ids": [
+        "O-00-0706"
+      ],
+      "case_ids": [],
+      "disposition": "mapped"
+    },
+    {
+      "source_id": "M01-U0125",
+      "original_lines": [
+        175,
+        175
+      ],
+      "current_lines": [
+        207,
+        207
+      ],
+      "relation": "literal_equal",
+      "context": "Admission negative fixtures",
+      "obligation_ids": [
+        "O-00-0707"
+      ],
+      "case_ids": [],
+      "disposition": "mapped"
+    },
+    {
+      "source_id": "M01-U0126",
+      "original_lines": [
+        177,
+        177
+      ],
+      "current_lines": [
+        209,
+        209
+      ],
+      "relation": "literal_equal",
+      "context": "Kernel v1 WitnessScenarioRevision boundary",
+      "obligation_ids": [],
+      "case_ids": [],
+      "disposition": "metadata"
+    },
+    {
+      "source_id": "M01-U0127",
+      "original_lines": [
+        179,
+        179
+      ],
+      "current_lines": [
+        211,
+        211
+      ],
+      "relation": "literal_equal",
+      "context": "Kernel v1 WitnessScenarioRevision boundary",
+      "obligation_ids": [
+        "O-00-0708"
+      ],
+      "case_ids": [],
+      "disposition": "mapped"
+    },
+    {
+      "source_id": "M01-U0128",
+      "original_lines": [
+        181,
+        181
+      ],
+      "current_lines": [
+        213,
+        213
+      ],
+      "relation": "literal_equal",
+      "context": "Required high-level inputs",
+      "obligation_ids": [],
+      "case_ids": [],
+      "disposition": "metadata"
+    },
+    {
+      "source_id": "M01-U0129",
+      "original_lines": [
+        183,
+        183
+      ],
+      "current_lines": [
+        215,
+        215
+      ],
+      "relation": "literal_equal",
+      "context": "Required high-level inputs",
+      "obligation_ids": [
+        "O-00-0709"
+      ],
+      "case_ids": [],
+      "disposition": "mapped"
+    },
+    {
+      "source_id": "M01-U0130",
+      "original_lines": [
+        184,
+        184
+      ],
+      "current_lines": [
+        216,
+        216
+      ],
+      "relation": "literal_equal",
+      "context": "Required high-level inputs",
+      "obligation_ids": [
+        "O-00-0710"
+      ],
+      "case_ids": [],
+      "disposition": "mapped"
+    },
+    {
+      "source_id": "M01-U0131",
+      "original_lines": [
+        185,
+        185
+      ],
+      "current_lines": [
+        217,
+        217
+      ],
+      "relation": "literal_equal",
+      "context": "Required high-level inputs",
+      "obligation_ids": [
+        "O-00-0711"
+      ],
+      "case_ids": [],
+      "disposition": "mapped"
+    },
+    {
+      "source_id": "M01-U0132",
+      "original_lines": [
+        186,
+        186
+      ],
+      "current_lines": [
+        218,
+        218
+      ],
+      "relation": "literal_equal",
+      "context": "Required high-level inputs",
+      "obligation_ids": [
+        "O-00-0712"
+      ],
+      "case_ids": [],
+      "disposition": "mapped"
+    },
+    {
+      "source_id": "M01-U0133",
+      "original_lines": [
+        187,
+        187
+      ],
+      "current_lines": [
+        219,
+        219
+      ],
+      "relation": "literal_equal",
+      "context": "Required high-level inputs",
+      "obligation_ids": [
+        "O-00-0713"
+      ],
+      "case_ids": [],
+      "disposition": "mapped"
+    },
+    {
+      "source_id": "M01-U0134",
+      "original_lines": [
+        188,
+        188
+      ],
+      "current_lines": [
+        220,
+        220
+      ],
+      "relation": "literal_equal",
+      "context": "Required high-level inputs",
+      "obligation_ids": [
+        "O-00-0714"
+      ],
+      "case_ids": [],
+      "disposition": "mapped"
+    },
+    {
+      "source_id": "M01-U0135",
+      "original_lines": [
+        189,
+        189
+      ],
+      "current_lines": [
+        221,
+        221
+      ],
+      "relation": "literal_equal",
+      "context": "Required high-level inputs",
+      "obligation_ids": [
+        "O-00-0715"
+      ],
+      "case_ids": [],
+      "disposition": "mapped"
+    },
+    {
+      "source_id": "M01-U0136",
+      "original_lines": [
+        190,
+        190
+      ],
+      "current_lines": [
+        222,
+        222
+      ],
+      "relation": "literal_equal",
+      "context": "Required high-level inputs",
+      "obligation_ids": [
+        "O-00-0716"
+      ],
+      "case_ids": [],
+      "disposition": "mapped"
+    },
+    {
+      "source_id": "M01-U0137",
+      "original_lines": [
+        192,
+        192
+      ],
+      "current_lines": [
+        224,
+        224
+      ],
+      "relation": "literal_equal",
+      "context": "Required high-level outputs",
+      "obligation_ids": [],
+      "case_ids": [],
+      "disposition": "metadata"
+    },
+    {
+      "source_id": "M01-U0138",
+      "original_lines": [
+        194,
+        194
+      ],
+      "current_lines": [
+        226,
+        226
+      ],
+      "relation": "literal_equal",
+      "context": "Required high-level outputs",
+      "obligation_ids": [
+        "O-00-0717"
+      ],
+      "case_ids": [],
+      "disposition": "mapped"
+    },
+    {
+      "source_id": "M01-U0139",
+      "original_lines": [
+        195,
+        195
+      ],
+      "current_lines": [
+        227,
+        227
+      ],
+      "relation": "literal_equal",
+      "context": "Required high-level outputs",
+      "obligation_ids": [
+        "O-00-0718"
+      ],
+      "case_ids": [],
+      "disposition": "mapped"
+    },
+    {
+      "source_id": "M01-U0140",
+      "original_lines": [
+        196,
+        196
+      ],
+      "current_lines": [
+        228,
+        228
+      ],
+      "relation": "literal_equal",
+      "context": "Required high-level outputs",
+      "obligation_ids": [
+        "O-00-0719"
+      ],
+      "case_ids": [],
+      "disposition": "mapped"
+    },
+    {
+      "source_id": "M01-U0141",
+      "original_lines": [
+        197,
+        197
+      ],
+      "current_lines": [
+        229,
+        229
+      ],
+      "relation": "literal_equal",
+      "context": "Required high-level outputs",
+      "obligation_ids": [
+        "O-00-0720"
+      ],
+      "case_ids": [],
+      "disposition": "mapped"
+    },
+    {
+      "source_id": "M01-U0142",
+      "original_lines": [
+        198,
+        198
+      ],
+      "current_lines": [
+        230,
+        230
+      ],
+      "relation": "literal_equal",
+      "context": "Required high-level outputs",
+      "obligation_ids": [
+        "O-00-0721"
+      ],
+      "case_ids": [],
+      "disposition": "mapped"
+    },
+    {
+      "source_id": "M01-U0143",
+      "original_lines": [
+        199,
+        199
+      ],
+      "current_lines": [
+        231,
+        231
+      ],
+      "relation": "literal_equal",
+      "context": "Required high-level outputs",
+      "obligation_ids": [
+        "O-00-0722"
+      ],
+      "case_ids": [],
+      "disposition": "mapped"
+    },
+    {
+      "source_id": "M01-U0144",
+      "original_lines": [
+        200,
+        200
+      ],
+      "current_lines": [
+        232,
+        232
+      ],
+      "relation": "literal_equal",
+      "context": "Required high-level outputs",
+      "obligation_ids": [
+        "O-00-0723"
+      ],
+      "case_ids": [],
+      "disposition": "mapped"
+    },
+    {
+      "source_id": "M01-U0145",
+      "original_lines": [
+        201,
+        201
+      ],
+      "current_lines": [
+        233,
+        233
+      ],
+      "relation": "literal_equal",
+      "context": "Required high-level outputs",
+      "obligation_ids": [
+        "O-00-0724"
+      ],
+      "case_ids": [],
+      "disposition": "mapped"
+    },
+    {
+      "source_id": "M01-U0146",
+      "original_lines": [
+        202,
+        202
+      ],
+      "current_lines": [
+        234,
+        234
+      ],
+      "relation": "literal_equal",
+      "context": "Required high-level outputs",
+      "obligation_ids": [
+        "O-00-0725"
+      ],
+      "case_ids": [],
+      "disposition": "mapped"
+    },
+    {
+      "source_id": "M01-U0147",
+      "original_lines": [
+        204,
+        204
+      ],
+      "current_lines": [
+        236,
+        236
+      ],
+      "relation": "literal_equal",
+      "context": "Phase boundaries",
+      "obligation_ids": [],
+      "case_ids": [],
+      "disposition": "metadata"
+    },
+    {
+      "source_id": "M01-U0148",
+      "original_lines": [
+        206,
+        206
+      ],
+      "current_lines": [
+        238,
+        238
+      ],
+      "relation": "literal_equal",
+      "context": "Phase boundaries",
+      "obligation_ids": [],
+      "case_ids": [],
+      "disposition": "metadata"
+    },
+    {
+      "source_id": "M01-U0149",
+      "original_lines": [
+        207,
+        207
+      ],
+      "current_lines": [
+        239,
+        239
+      ],
+      "relation": "literal_equal",
+      "context": "Phase boundaries",
+      "obligation_ids": [],
+      "case_ids": [],
+      "disposition": "metadata"
+    },
+    {
+      "source_id": "M01-U0150",
+      "original_lines": [
+        208,
+        208
+      ],
+      "current_lines": [
+        240,
+        240
+      ],
+      "relation": "literal_equal",
+      "context": "Phase boundaries",
+      "obligation_ids": [
+        "O-00-0726"
+      ],
+      "case_ids": [],
+      "disposition": "mapped"
+    },
+    {
+      "source_id": "M01-U0151",
+      "original_lines": [
+        209,
+        209
+      ],
+      "current_lines": [
+        241,
+        241
+      ],
+      "relation": "literal_equal",
+      "context": "Phase boundaries",
+      "obligation_ids": [
+        "O-00-0727"
+      ],
+      "case_ids": [],
+      "disposition": "mapped"
+    },
+    {
+      "source_id": "M01-U0152",
+      "original_lines": [
+        210,
+        210
+      ],
+      "current_lines": [
+        242,
+        242
+      ],
+      "relation": "literal_equal",
+      "context": "Phase boundaries",
+      "obligation_ids": [
+        "O-00-0728"
+      ],
+      "case_ids": [],
+      "disposition": "mapped"
+    },
+    {
+      "source_id": "M01-U0153",
+      "original_lines": [
+        211,
+        211
+      ],
+      "current_lines": [
+        243,
+        243
+      ],
+      "relation": "literal_equal",
+      "context": "Phase boundaries",
+      "obligation_ids": [
+        "O-00-0729"
+      ],
+      "case_ids": [],
+      "disposition": "mapped"
+    },
+    {
+      "source_id": "M01-U0154",
+      "original_lines": [
+        212,
+        212
+      ],
+      "current_lines": [
+        244,
+        244
+      ],
+      "relation": "literal_equal",
+      "context": "Phase boundaries",
+      "obligation_ids": [
+        "O-00-0730"
+      ],
+      "case_ids": [],
+      "disposition": "mapped"
+    },
+    {
+      "source_id": "M01-U0155",
+      "original_lines": [
+        213,
+        213
+      ],
+      "current_lines": [
+        245,
+        245
+      ],
+      "relation": "literal_equal",
+      "context": "Phase boundaries",
+      "obligation_ids": [
+        "O-00-0731"
+      ],
+      "case_ids": [],
+      "disposition": "mapped"
+    },
+    {
+      "source_id": "M01-U0156",
+      "original_lines": [
+        214,
+        214
+      ],
+      "current_lines": [
+        246,
+        246
+      ],
+      "relation": "literal_equal",
+      "context": "Phase boundaries",
+      "obligation_ids": [
+        "O-00-0732"
+      ],
+      "case_ids": [],
+      "disposition": "mapped"
+    },
+    {
+      "source_id": "M01-U0157",
+      "original_lines": [
+        216,
+        216
+      ],
+      "current_lines": [
+        248,
+        248
+      ],
+      "relation": "literal_equal",
+      "context": "Phase boundaries",
+      "obligation_ids": [
+        "O-00-0733"
+      ],
+      "case_ids": [],
+      "disposition": "mapped"
+    },
+    {
+      "source_id": "M01-U0158",
+      "original_lines": [
+        218,
+        218
+      ],
+      "current_lines": [
+        250,
+        250
+      ],
+      "relation": "literal_equal",
+      "context": "Technology Feasibility Track interface",
+      "obligation_ids": [],
+      "case_ids": [],
+      "disposition": "metadata"
+    },
+    {
+      "source_id": "M01-U0159",
+      "original_lines": [
+        220,
+        220
+      ],
+      "current_lines": [
+        252,
+        252
+      ],
+      "relation": "literal_equal",
+      "context": "Technology Feasibility Track interface",
+      "obligation_ids": [
+        "O-00-0957"
+      ],
+      "case_ids": [],
+      "disposition": "mapped"
+    },
+    {
+      "source_id": "M01-U0160",
+      "original_lines": [
+        222,
+        226
+      ],
+      "current_lines": [
+        254,
+        258
+      ],
+      "relation": "literal_equal",
+      "context": "Technology Feasibility Track interface",
+      "obligation_ids": [
+        "O-00-0957"
+      ],
+      "case_ids": [],
+      "disposition": "mapped"
+    },
+    {
+      "source_id": "M01-U0161",
+      "original_lines": [
+        228,
+        228
+      ],
+      "current_lines": [
+        260,
+        260
+      ],
+      "relation": "literal_equal",
+      "context": "Technology Feasibility Track interface",
+      "obligation_ids": [
+        "O-00-0958",
+        "O-00-0959",
+        "O-00-0960",
+        "O-00-0961",
+        "O-00-0962"
+      ],
+      "case_ids": [],
+      "disposition": "mapped"
+    },
+    {
+      "source_id": "M01-U0162",
+      "original_lines": [
+        230,
+        230
+      ],
+      "current_lines": [
+        262,
+        262
+      ],
+      "relation": "literal_equal",
+      "context": "Technology Feasibility Track interface",
+      "obligation_ids": [
+        "O-00-0964",
+        "O-00-0965",
+        "O-00-0966",
+        "O-00-1045"
+      ],
+      "case_ids": [],
+      "disposition": "mapped"
+    }
+  ],
+  "prior_profiles": {
+    "grant": [
+      {
+        "source_id": "G30-S001",
+        "original_lines": [
+          21,
+          21
+        ],
+        "current_lines": [
+          21,
+          21
+        ],
+        "relation": "literal_equal",
+        "context": "interface_support",
+        "obligation_ids": [
+          "G30-O005"
+        ],
+        "case_ids": [
+          "G30-C106",
+          "G30-C107",
+          "G30-C108",
+          "G30-C109",
+          "G30-C110"
+        ],
+        "disposition": "mapped"
+      },
+      {
+        "source_id": "G30-S002",
+        "original_lines": [
+          22,
+          22
+        ],
+        "current_lines": [
+          22,
+          22
+        ],
+        "relation": "literal_equal",
+        "context": "interface_support",
+        "obligation_ids": [
+          "G30-O241"
+        ],
+        "case_ids": [
+          "G30-C120"
+        ],
+        "disposition": "mapped"
+      },
+      {
+        "source_id": "G30-S003",
+        "original_lines": [
+          23,
+          23
+        ],
+        "current_lines": [
+          23,
+          23
+        ],
+        "relation": "literal_equal",
+        "context": "interface_support",
+        "obligation_ids": [
+          "G30-O006",
+          "G30-O091",
+          "G30-O098",
+          "G30-O252",
+          "G30-O253"
+        ],
+        "case_ids": [
+          "G30-C106",
+          "G30-C166",
+          "G30-C254",
+          "G30-C255",
+          "G30-C256"
+        ],
+        "disposition": "mapped"
+      },
+      {
+        "source_id": "G30-S004",
+        "original_lines": [
+          24,
+          24
+        ],
+        "current_lines": [
+          24,
+          24
+        ],
+        "relation": "literal_equal",
+        "context": "interface_support",
+        "obligation_ids": [
+          "G30-O004",
+          "G30-O134",
+          "G30-O135",
+          "G30-O136",
+          "G30-O137",
+          "G30-O138",
+          "G30-O139",
+          "G30-O140",
+          "G30-O141",
+          "G30-O142",
+          "G30-O143",
+          "G30-O144"
+        ],
+        "case_ids": [
+          "G30-C001",
+          "G30-C180",
+          "G30-C181",
+          "G30-C182",
+          "G30-C183",
+          "G30-C184",
+          "G30-C185",
+          "G30-C186",
+          "G30-C187",
+          "G30-C188",
+          "G30-C189",
+          "G30-C190",
+          "G30-C237",
+          "G30-C238"
+        ],
+        "disposition": "mapped"
+      },
+      {
+        "source_id": "G30-S005",
+        "original_lines": [
+          26,
+          26
+        ],
+        "current_lines": [
+          26,
+          26
+        ],
+        "relation": "revised_authorization_row",
+        "context": "interface_support",
+        "obligation_ids": [
+          "G30-O099"
+        ],
+        "case_ids": [
+          "G30-C148",
+          "G30-C149",
+          "G30-C150"
+        ],
+        "disposition": "mapped"
+      },
+      {
+        "source_id": "G30-S006",
+        "original_lines": [
+          27,
+          27
+        ],
+        "current_lines": [
+          27,
+          27
+        ],
+        "relation": "literal_equal",
+        "context": "normative",
+        "obligation_ids": [
+          "G30-O001",
+          "G30-O002",
+          "G30-O035",
+          "G30-O036",
+          "G30-O037",
+          "G30-O038",
+          "G30-O039"
+        ],
+        "case_ids": [
+          "G30-C001",
+          "G30-C057",
+          "G30-C069",
+          "G30-C126",
+          "G30-C127",
+          "G30-C128",
+          "G30-C129",
+          "G30-C130",
+          "G30-C233"
+        ],
+        "disposition": "mapped"
+      },
+      {
+        "source_id": "G30-S007",
+        "original_lines": [
+          64,
+          64
+        ],
+        "current_lines": [
+          72,
+          72
+        ],
+        "relation": "literal_equal",
+        "context": "metadata",
+        "obligation_ids": [],
+        "case_ids": [],
+        "disposition": "metadata"
+      },
+      {
+        "source_id": "G30-S008",
+        "original_lines": [
+          66,
+          75
+        ],
+        "current_lines": [
+          74,
+          83
+        ],
+        "relation": "literal_equal",
+        "context": "normative",
+        "obligation_ids": [
+          "G30-O003",
+          "G30-O004",
+          "G30-O023",
+          "G30-O025",
+          "G30-O236"
+        ],
+        "case_ids": [
+          "G30-C001",
+          "G30-C008",
+          "G30-C009",
+          "G30-C057",
+          "G30-C103",
+          "G30-C117",
+          "G30-C118",
+          "G30-C119"
+        ],
+        "disposition": "mapped"
+      }
+    ],
+    "oad": [
+      {
+        "source_id": "OR31-S001",
+        "original_lines": [
+          22,
+          22
+        ],
+        "current_lines": [
+          22,
+          22
+        ],
+        "relation": "literal_equal",
+        "context": "interface_support",
+        "obligation_ids": [
+          "OR31-O008"
+        ],
+        "case_ids": [
+          "OR31-C008"
+        ],
+        "disposition": "mapped_slice"
+      },
+      {
+        "source_id": "OR31-S002",
+        "original_lines": [
+          26,
+          26
+        ],
+        "current_lines": [
+          26,
+          26
+        ],
+        "relation": "revised_authorization_row",
+        "context": "interface_support",
+        "obligation_ids": [
+          "OR31-O295",
+          "OR31-O296",
+          "OR31-O297",
+          "OR31-O298",
+          "OR31-O299",
+          "OR31-O300",
+          "OR31-O301",
+          "OR31-O302",
+          "OR31-O303",
+          "OR31-O304",
+          "OR31-O305",
+          "OR31-O306",
+          "OR31-O307",
+          "OR31-O308",
+          "OR31-O309",
+          "OR31-O310"
+        ],
+        "case_ids": [
+          "OR31-C295",
+          "OR31-C296",
+          "OR31-C297",
+          "OR31-C298",
+          "OR31-C299",
+          "OR31-C300",
+          "OR31-C301",
+          "OR31-C302",
+          "OR31-C303",
+          "OR31-C304",
+          "OR31-C305",
+          "OR31-C306",
+          "OR31-C307",
+          "OR31-C308",
+          "OR31-C309",
+          "OR31-C310",
+          "OR31-C380",
+          "OR31-C394",
+          "OR31-C411",
+          "OR31-C414",
+          "OR31-C416",
+          "OR31-C431"
+        ],
+        "disposition": "mapped_slice"
+      },
+      {
+        "source_id": "OR31-S003",
+        "original_lines": [
+          64,
+          70
+        ],
+        "current_lines": [
+          64,
+          70
+        ],
+        "relation": "literal_equal",
+        "context": "rule",
+        "obligation_ids": [
+          "OR31-O001",
+          "OR31-O002",
+          "OR31-O003",
+          "OR31-O004",
+          "OR31-O005",
+          "OR31-O006",
+          "OR31-O007",
+          "OR31-O008",
+          "OR31-O042"
+        ],
+        "case_ids": [
+          "OR31-C001",
+          "OR31-C002",
+          "OR31-C003",
+          "OR31-C004",
+          "OR31-C005",
+          "OR31-C006",
+          "OR31-C007",
+          "OR31-C008",
+          "OR31-C042",
+          "OR31-C380"
+        ],
+        "disposition": "mapped"
+      }
+    ],
+    "provisioning": [
+      {
+        "source_id": "OP33-S001",
+        "original_lines": [
+          22,
+          22
+        ],
+        "current_lines": [
+          22,
+          22
+        ],
+        "relation": "literal_equal",
+        "context": "support",
+        "obligation_ids": [
+          "OP33-O004",
+          "OP33-O005",
+          "OP33-O006",
+          "OP33-O007",
+          "OP33-O008",
+          "OP33-O009",
+          "OP33-O010"
+        ],
+        "case_ids": [
+          "OP33-C004",
+          "OP33-C005",
+          "OP33-C006",
+          "OP33-C007",
+          "OP33-C008",
+          "OP33-C009",
+          "OP33-C010",
+          "OP33-N01"
+        ],
+        "disposition": "interface_support"
+      },
+      {
+        "source_id": "OP33-S002",
+        "original_lines": [
+          26,
+          26
+        ],
+        "current_lines": [
+          26,
+          26
+        ],
+        "relation": "literal_equal",
+        "context": "support",
+        "obligation_ids": [
+          "OP33-O001",
+          "OP33-O002",
+          "OP33-O003",
+          "OP33-O021",
+          "OP33-O022",
+          "OP33-O023",
+          "OP33-O024",
+          "OP33-O091",
+          "OP33-O092",
+          "OP33-O093",
+          "OP33-O117",
+          "OP33-O118",
+          "OP33-O119",
+          "OP33-O120",
+          "OP33-O121",
+          "OP33-O122",
+          "OP33-O123",
+          "OP33-O124",
+          "OP33-O125",
+          "OP33-O126",
+          "OP33-O127",
+          "OP33-O128"
+        ],
+        "case_ids": [
+          "OP33-C001",
+          "OP33-C002",
+          "OP33-C003",
+          "OP33-C021",
+          "OP33-C022",
+          "OP33-C023",
+          "OP33-C024",
+          "OP33-C091",
+          "OP33-C092",
+          "OP33-C093",
+          "OP33-C117",
+          "OP33-C118",
+          "OP33-C119",
+          "OP33-C120",
+          "OP33-C121",
+          "OP33-C122",
+          "OP33-C123",
+          "OP33-C124",
+          "OP33-C125",
+          "OP33-C126",
+          "OP33-C127",
+          "OP33-C128",
+          "OP33-N01",
+          "OP33-N02",
+          "OP33-N04"
+        ],
+        "disposition": "interface_support"
+      },
+      {
+        "source_id": "OP33-S003",
+        "original_lines": [
+          33,
+          33
+        ],
+        "current_lines": [
+          33,
+          33
+        ],
+        "relation": "literal_equal",
+        "context": "support",
+        "obligation_ids": [
+          "OP33-O129",
+          "OP33-O130"
+        ],
+        "case_ids": [
+          "OP33-C129",
+          "OP33-C130",
+          "OP33-N05"
+        ],
+        "disposition": "interface_support"
+      }
+    ],
+    "installation": [
+      {
+        "source_id": "IN34-S002",
+        "original_lines": [
+          140,
+          148
+        ],
+        "current_lines": [
+          140,
+          148
+        ],
+        "relation": "literal_equal",
+        "context": "new_requirement",
+        "obligation_ids": [
+          "IN34-O080",
+          "IN34-O081",
+          "IN34-O082",
+          "IN34-O083",
+          "IN34-O084",
+          "IN34-O085",
+          "IN34-O086",
+          "IN34-O087",
+          "IN34-O088",
+          "IN34-O089",
+          "IN34-O090",
+          "IN34-O091",
+          "IN34-O092",
+          "IN34-O093",
+          "IN34-O094",
+          "IN34-O095",
+          "IN34-O096",
+          "IN34-O141",
+          "IN34-O158",
+          "IN34-O159",
+          "IN34-O160",
+          "IN34-O161",
+          "IN34-O162",
+          "IN34-O163",
+          "IN34-O164",
+          "IN34-O165",
+          "IN34-O204"
+        ],
+        "case_ids": [
+          "IN34-C080",
+          "IN34-C081",
+          "IN34-C082",
+          "IN34-C083",
+          "IN34-C084",
+          "IN34-C085",
+          "IN34-C086",
+          "IN34-C087",
+          "IN34-C088",
+          "IN34-C089",
+          "IN34-C090",
+          "IN34-C091",
+          "IN34-C092",
+          "IN34-C093",
+          "IN34-C094",
+          "IN34-C095",
+          "IN34-C096",
+          "IN34-C141",
+          "IN34-C158",
+          "IN34-C159",
+          "IN34-C160",
+          "IN34-C161",
+          "IN34-C162",
+          "IN34-C163",
+          "IN34-C164",
+          "IN34-C165",
+          "IN34-C204",
+          "IN34-N02",
+          "IN34-N03",
+          "IN34-N04",
+          "IN34-N06",
+          "IN34-N10"
+        ],
+        "disposition": "traced"
+      },
+      {
+        "source_id": "IN34-S025",
+        "original_lines": [
+          22,
+          22
+        ],
+        "current_lines": [
+          22,
+          22
+        ],
+        "relation": "literal_equal",
+        "context": "retained_interface",
+        "obligation_ids": [],
+        "case_ids": [],
+        "disposition": "dependency_open"
+      },
+      {
+        "source_id": "IN34-S026",
+        "original_lines": [
+          26,
+          26
+        ],
+        "current_lines": [
+          26,
+          26
+        ],
+        "relation": "literal_equal",
+        "context": "retained_interface",
+        "obligation_ids": [],
+        "case_ids": [],
+        "disposition": "dependency_open"
+      },
+      {
+        "source_id": "IN34-S027",
+        "original_lines": [
+          33,
+          33
+        ],
+        "current_lines": [
+          33,
+          33
+        ],
+        "relation": "literal_equal",
+        "context": "retained_interface",
+        "obligation_ids": [],
+        "case_ids": [],
+        "disposition": "dependency_open"
+      },
+      {
+        "source_id": "IN34-S029",
+        "original_lines": [
+          138,
+          138
+        ],
+        "current_lines": [
+          138,
+          138
+        ],
+        "relation": "literal_equal",
+        "context": "metadata",
+        "obligation_ids": [],
+        "case_ids": [],
+        "disposition": "metadata"
+      }
+    ]
+  },
+  "added_regions": [
+    {
+      "lines": [
+        27,
+        27
+      ],
+      "refs": [
+        "grant:G30-S006"
+      ],
+      "scope": "existing_profile_only"
+    },
+    {
+      "lines": [
+        64,
+        70
+      ],
+      "refs": [
+        "oad:OR31-S003"
+      ],
+      "scope": "existing_profile_only"
+    },
+    {
+      "lines": [
+        74,
+        83
+      ],
+      "refs": [
+        "grant:G30-S008"
+      ],
+      "scope": "existing_profile_only"
+    },
+    {
+      "lines": [
+        138,
+        138
+      ],
+      "refs": [
+        "installation:IN34-S029"
+      ],
+      "scope": "metadata_only"
+    },
+    {
+      "lines": [
+        140,
+        148
+      ],
+      "refs": [
+        "installation:IN34-S002"
+      ],
+      "scope": "existing_profile_only"
+    }
+  ],
+  "changed_row_scope": "r29/r30 authorization row changed in r31 and further qualified by original provisioning in r33; existing slice links do not establish full-row semantic coverage",
+  "proof_flags": {
+    "semantic_migration_proven": false,
+    "domain_cases_executed": false,
+    "source_authentication_proven": false,
+    "current_authorization_proven": false,
+    "installation_or_execution_admitted": false,
+    "c2_or_c3_closed": false
+  }
+}

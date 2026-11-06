@@ -1,5 +1,9 @@
 # 单一 Sigstore 候选的静态采集表
 
+[Docker完整制品/Apple与guest停点](DOCKER_DESKTOP_ARTIFACT.md)新增成熟
+条件Range获取与96MiB完整范围收据；持续传输受阻，完整DMG/独立认证/
+本版guest-source维护未闭，不安装执行，不改SDK关闭守卫和五false。
+
 [Docker修复候选与完整VM/guest前置](DOCKER_DESKTOP_FIXED_SUPPLY.md)固定
 4.98.0/245422 Mac arm64期望对象；完整guest/源码/独立认证与实际专用
 目标未闭，OS/资源待验，安装执行及五false关闭。

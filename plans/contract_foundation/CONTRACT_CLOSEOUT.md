@@ -1,5 +1,12 @@
 # Contract 当前收口板与首个 Application 闭环
 
+## member02来源定位与既有Grant范围
+
+[CT270](../CT270_BP01_MEMBER02_SOURCE_REANCHOR.md)完成[118单位/11既有记录定位](BP01_MEMBER02_REANCHOR.md)
+及四新增区域关联；无记录的三表不产生N/A或领域证明。原Grant/profile
+和原32CSV各保范围，定位非语义迁移/当前认证或C2/C3退出，安装执行/
+SDK/VM与五false继续关闭。
+
 ## member01差异与原profile定位
 
 [CT269](../CT269_BP00_MEMBER01_SOURCE_REANCHOR.md)在[有限定位](BP00_MEMBER01_REANCHOR.md)

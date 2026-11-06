@@ -1,5 +1,10 @@
 # 实施切片计划索引
 
+[CT270 member02当前来源与Grant覆盖](CT270_BP01_MEMBER02_SOURCE_REANCHOR.md)
+accepted / bp01-member02-source-locators：定位原118单位、11Grant记录
+及新增四区域；17测试/11文件最小无Git读取/双审各0/0/0。三空表
+只保观察范围，不提升语义/认证，安装执行关闭。
+
 [CT269 member01差异与已有覆盖定位](CT269_BP00_MEMBER01_SOURCE_REANCHOR.md)
 accepted / bp00-member01-source-locators：定位原162单位及19已有来源
 记录，分开改写与新增段。16测试/最小无Git读取及双审各0/0/0，

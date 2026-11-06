@@ -1,5 +1,10 @@
 # 实施切片计划索引
 
+[CT274 member06差异与既有OAD覆盖](CT274_BP03R2_MEMBER06_SOURCE_REANCHOR.md)
+accepted / bp03r2-member06-source-reanchor：42旧单位/25原r31记录
+及改写/新增段定位，20测试/12文件最小无Git读取/双审各0/0/0。
+原654 definition_gap及来源/阶段/Memory边界保持，不提升语义/准入。
+
 [CT273 member05差异与原账务覆盖](CT273_BP03R1_MEMBER05_SOURCE_REANCHOR.md)
 accepted / bp03r1-member05-source-reanchor：原88单位定位，17测试/
 11文件最小无Git读取/双审各0/0/0。四表空选择不推N/A；552原

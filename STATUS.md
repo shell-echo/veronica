@@ -1,5 +1,11 @@
 # Veronica 项目状态
 
+[CT274 member06差异与既有OAD覆盖](plans/CT274_BP03R2_MEMBER06_SOURCE_REANCHOR.md)
+accepted / bp03r2-member06-source-reanchor：42旧单位（41literal/
+1context改写）、25原r31记录及新增段已定位。20测试/12文件最小无Git
+读取通过，独立双审各0/0/0。原654缺口、来源/阶段及Memory边界保持，
+不提升语义/当前披露认证或安装执行。
+
 [CT273 member05差异与原账务覆盖](plans/CT273_BP03R1_MEMBER05_SOURCE_REANCHOR.md)
 accepted / bp03r1-member05-source-reanchor：88旧单位已定位，唯一
 revision声明变化不迁移语义；17测试/11文件最小无Git读取/独立双审

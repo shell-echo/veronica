@@ -1,5 +1,14 @@
 # C2 原r29基线、r30 Grant与r31 OAD有限增量
 
+## member06当前差异与既有OAD来源联合
+
+[CT274](../CT274_BP03R2_MEMBER06_SOURCE_REANCHOR.md)的[有限定位](BP03R2_MEMBER06_REANCHOR.md)
+给原42单位（41literal/1context改写）、25原r31记录及新增段提供r34
+位置。原context不升rule，三表空选择不推N/A；原654 definition_gap/
+refnone及来源/阶段/Memory边界保持。旧r29普通方向不覆盖当前A/B
+显式限定；联合定位不是全行语义迁移/当前case或披露准入，原32表/
+机器/包不改，C2/U2/C3与认证/安装执行未闭。
+
 ## member05当前来源及原账务未闭范围
 
 [CT273](../CT273_BP03R1_MEMBER05_SOURCE_REANCHOR.md)的[有限定位](BP03R1_MEMBER05_REANCHOR.md)

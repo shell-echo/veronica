@@ -1,0 +1,229 @@
+{
+  "purpose": "Repository finite authentication feasibility result; not verifier profile, trust allowlist, Gate or execution authorization",
+  "observed_on": "2026-11-06",
+  "candidate_outside_source": {
+    "repository": "Homebrew/homebrew-core",
+    "revision": "8b7826fff9fba6fc1102757bed44026ce30889e7",
+    "main_reference_observed": true,
+    "workflow_paths": [
+      ".github/workflows/dispatch-build-bottle.yml",
+      ".github/workflows/publish-commit-bottles.yml"
+    ],
+    "source_scope": "Official HTTPS snapshot supports static expectations, not independent full repository-control authentication"
+  },
+  "artifacts": [
+    {
+      "package": "erofs-utils",
+      "target_tag": "arm64_golden_gate",
+      "bottle_sha256": "52f5839126989be9551bfd9c74c9b1ca3ad3fae118a63b627d38111403fd83c0",
+      "bottle_bytes": 301294,
+      "subject_name_observed": "erofs-utils--1.9.4.arm64_golden_gate.bottle.tar.gz",
+      "static_identity_selection": {
+        "repository": "Homebrew/homebrew-core",
+        "repository_id": 52855516,
+        "owner": "Homebrew",
+        "owner_id": 1503512,
+        "workflow_path": ".github/workflows/dispatch-build-bottle.yml",
+        "workflow_ref": "refs/heads/main",
+        "oidc_issuer": "https://token.actions.githubusercontent.com",
+        "exact_SAN_requirement": "https://github.com/Homebrew/homebrew-core/.github/workflows/dispatch-build-bottle.yml@refs/heads/main",
+        "predicate_type_requirement": "https://slsa.dev/provenance/v1",
+        "selection_scope": "Candidate-outside official producer class and API run observation support this precise future requirement; not an executable allowlist, verified certificate identity, or proved assignment of exact artifact to historical producer"
+      },
+      "run_api": {
+        "package": "erofs-utils",
+        "run": 34686599850,
+        "api_observed": true,
+        "head_sha": "80ce0d484d6566f248b3c3dead7550e6084bad91",
+        "head_branch": "main",
+        "path": ".github/workflows/dispatch-build-bottle.yml",
+        "event": "workflow_dispatch",
+        "status": "completed",
+        "conclusion": "success",
+        "workflow_id": 2947994,
+        "attempt": 1,
+        "repository_id": 52855516,
+        "owner_id": 1503512,
+        "run_workflow_observed": true,
+        "signature_verified": false
+      },
+      "run_and_dsse_head_path_agree": true,
+      "workflow_source_at_run_url": "https://github.com/Homebrew/homebrew-core/blob/80ce0d484d6566f248b3c3dead7550e6084bad91/.github/workflows/dispatch-build-bottle.yml",
+      "independent_artifact_to_native_builder_proven": false,
+      "certificate_source_or_signer_digest_constraint": "Not derived from predicate resolvedDependencies; certificate field semantics and actual binding remain unverified",
+      "signature_verified": false
+    },
+    {
+      "package": "lz4",
+      "target_tag": "arm64_tahoe",
+      "bottle_sha256": "f25384fe48be399693954cf6b1b48da50ae795a29058ca7abfe91fc4c3e8b623",
+      "bottle_bytes": 306894,
+      "subject_name_observed": "lz4--1.11.0.arm64_tahoe.bottle.tar.gz",
+      "static_identity_selection": {
+        "repository": "Homebrew/homebrew-core",
+        "repository_id": 52855516,
+        "owner": "Homebrew",
+        "owner_id": 1503512,
+        "workflow_path": ".github/workflows/publish-commit-bottles.yml",
+        "workflow_ref": "refs/heads/main",
+        "oidc_issuer": "https://token.actions.githubusercontent.com",
+        "exact_SAN_requirement": "https://github.com/Homebrew/homebrew-core/.github/workflows/publish-commit-bottles.yml@refs/heads/main",
+        "predicate_type_requirement": "https://slsa.dev/provenance/v1",
+        "selection_scope": "Candidate-outside official producer class and API run observation support this precise future requirement; not an executable allowlist, verified certificate identity, or proved assignment of exact artifact to historical producer"
+      },
+      "run_api": {
+        "package": "lz4-tahoe",
+        "run": 41908234886,
+        "api_observed": true,
+        "head_sha": "3de0d61de246a439a96765b1b03460cdca31ce3e",
+        "head_branch": "main",
+        "path": ".github/workflows/publish-commit-bottles.yml",
+        "event": "workflow_dispatch",
+        "status": "completed",
+        "conclusion": "success",
+        "workflow_id": 820997,
+        "attempt": 1,
+        "repository_id": 52855516,
+        "owner_id": 1503512,
+        "run_workflow_observed": true,
+        "signature_verified": false
+      },
+      "run_and_dsse_head_path_agree": true,
+      "workflow_source_at_run_url": "https://github.com/Homebrew/homebrew-core/blob/3de0d61de246a439a96765b1b03460cdca31ce3e/.github/workflows/publish-commit-bottles.yml",
+      "independent_artifact_to_native_builder_proven": false,
+      "certificate_source_or_signer_digest_constraint": "Not derived from predicate resolvedDependencies; certificate field semantics and actual binding remain unverified",
+      "signature_verified": false
+    },
+    {
+      "package": "xz",
+      "target_tag": "arm64_golden_gate",
+      "bottle_sha256": "b2b5d6523153be05c20bcc51cd358ea3dd1f4bf893748fdedb779ab508ea63ce",
+      "bottle_bytes": 788797,
+      "subject_name_observed": "xz--5.8.4.arm64_golden_gate.bottle.tar.gz",
+      "static_identity_selection": {
+        "repository": "Homebrew/homebrew-core",
+        "repository_id": 52855516,
+        "owner": "Homebrew",
+        "owner_id": 1503512,
+        "workflow_path": ".github/workflows/publish-commit-bottles.yml",
+        "workflow_ref": "refs/heads/main",
+        "oidc_issuer": "https://token.actions.githubusercontent.com",
+        "exact_SAN_requirement": "https://github.com/Homebrew/homebrew-core/.github/workflows/publish-commit-bottles.yml@refs/heads/main",
+        "predicate_type_requirement": "https://slsa.dev/provenance/v1",
+        "selection_scope": "Candidate-outside official producer class and API run observation support this precise future requirement; not an executable allowlist, verified certificate identity, or proved assignment of exact artifact to historical producer"
+      },
+      "run_api": {
+        "package": "xz",
+        "run": 34718601482,
+        "api_observed": true,
+        "head_sha": "a01e39a4cb32c74ef8c9ef13d9cbcaecc33c24ec",
+        "head_branch": "main",
+        "path": ".github/workflows/publish-commit-bottles.yml",
+        "event": "workflow_dispatch",
+        "status": "completed",
+        "conclusion": "cancelled",
+        "workflow_id": 820997,
+        "attempt": 1,
+        "repository_id": 52855516,
+        "owner_id": 1503512,
+        "run_workflow_observed": true,
+        "signature_verified": false
+      },
+      "run_and_dsse_head_path_agree": true,
+      "workflow_source_at_run_url": "https://github.com/Homebrew/homebrew-core/blob/a01e39a4cb32c74ef8c9ef13d9cbcaecc33c24ec/.github/workflows/publish-commit-bottles.yml",
+      "independent_artifact_to_native_builder_proven": false,
+      "certificate_source_or_signer_digest_constraint": "Not derived from predicate resolvedDependencies; certificate field semantics and actual binding remain unverified",
+      "signature_verified": false
+    }
+  ],
+  "xz_cancelled_scope": {
+    "run": 34718601482,
+    "attempt": 1,
+    "overall": "cancelled",
+    "jobs_page_complete": true,
+    "jobs_returned": 4,
+    "upload_job": "success",
+    "provenance_step": "success",
+    "database_job": "cancelled",
+    "interpretation": "Overall cancellation does not negate observed earlier upload-step report or authenticate artifact/native build. No logs or artifact ZIPs read."
+  },
+  "workflow_common_scope": {
+    "attest_action_revision": "1e69f48acb82d1966a394da916b4c1698aa569d6",
+    "attest_in_job": "upload",
+    "id_token_and_attestations_permissions": "write in upload",
+    "dispatch_subject_glob": "${{ env.BOTTLES_DIR }}/*.tar.gz",
+    "publish_subject_glob": "${{steps.pr-pull.outputs.bottle_path}}/*.tar.gz",
+    "native_builder_independently_verified": false,
+    "floating_inputs_observed": [
+      "ubuntu-latest",
+      "ghcr.io/homebrew/brew:main",
+      "prepare brew update or PR bottle pull path"
+    ],
+    "scope": "Reading external workflow side-effect code does not authorize running it in this repository"
+  },
+  "closure_obligations": [
+    {
+      "item": "per-object signer policy",
+      "current_evidence": "Two official workflow source classes, three run API path/head/ref/attempt and preserved DSSE declaration match",
+      "remaining": "Actual signed cert issuer/SAN/repo identity, source/signer semantics, ownership/time/current and exact artifact-to-producer assignment",
+      "closed_for_execution": false
+    },
+    {
+      "item": "mature verifier independent release",
+      "current_evidence": "gh2.103.3 arm64 ZIP/native/source scope and official cli/cli PGI policy already fixed",
+      "remaining": "Independent real release/bundle authentication or candidate-outside Apple Team/current trust; no self-verification by unadmitted gh",
+      "closed_for_execution": false
+    },
+    {
+      "item": "trust root and current knowledge",
+      "current_evidence": "Old root-signing target6494e21e... and scoped root10→16 TUF single-target result",
+      "remaining": "Bootstrap ceremony/authority, root role/key/cert/time/log/SCT/TSA acceptance and current revocation/target state; old byte relation not present authorization",
+      "closed_for_execution": false
+    },
+    {
+      "item": "first execution and OS hard bounds",
+      "current_evidence": "Existing full CLI init surface, failed local sandbox ignition evidence, no proved512MiB group memory bound or allocated target",
+      "remaining": "Admitted independent execution origin, complete dependencies/initialization, file/network/exec/write denial and resource hard-limit results",
+      "closed_for_execution": false
+    },
+    {
+      "item": "source/build/license/system graph",
+      "current_evidence": "Exact three bottle byte locks/static load graph, source-only SPDX, workflow mechanisms and one scoped upload job report",
+      "remaining": "Original builder inputs/tools/native artifact relation, full corresponding source/patch/config/license/maintenance/system graph",
+      "closed_for_execution": false
+    }
+  ],
+  "decision": {
+    "current_evidence_closes_install_execution": false,
+    "reason": "No independently admitted verification/execution origin or authenticated full root/current semantics; official workflow and run metadata do not replace those prerequisites",
+    "conditional_dependency_wait": "If unadmitted Docker is used as the only verifier execution target, its guest closure requires a reader, the reader needs authenticated supply, and verifier execution still waits on that target. Existing inputs do not break this conditional loop; no claim every possible solution is impossible.",
+    "finite_stop": "Stop this authentication route at these input obligations. Do not automatically launch another synonymous tool/supply/decode survey or retry the old OCI404.",
+    "recovery_inputs": [
+      "Independently admitted mature verifier and execution target with full initialization, supply/license/system and OS resource evidence",
+      "Independently selected/authorized root and policy inputs with applicable time/current certificate/log/TSA knowledge",
+      "Authentic per-object certificate/attestation results and source/native-builder/artifact linkage; interpret upload and native build separately"
+    ]
+  },
+  "reused_evidence": {
+    "bottles_docker_kernel_image_old_hashes": true,
+    "prior_38_policy_tests": true,
+    "old_os_failure_and_cli_tuf_scope": true,
+    "new_artifact_download_rehash_mount": false,
+    "crypto_or_full_sdk_execution": false
+  },
+  "retained_stops": [
+    "7.0.14-linuxkit vs sealed Ubuntu-7.0.0-33.33 producer mismatch",
+    "CT265 plan-record correction stays admitted as correction only",
+    "CT266 lz4gold minos27.2 rejection and Tahoe26.0 only static necessity",
+    "Original five admission flags remain false"
+  ],
+  "admission": {
+    "installation": false,
+    "candidate_execution": false,
+    "verifier_execution": false,
+    "full_license_closure": false,
+    "security_approved": false,
+    "independent_publisher_authentication": false,
+    "vm_sdk_guest_mount": false
+  }
+}

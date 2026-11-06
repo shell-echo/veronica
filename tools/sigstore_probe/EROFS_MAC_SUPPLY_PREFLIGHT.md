@@ -1,5 +1,9 @@
 # erofs-utils Mac arm64供给、依赖与运行前置
 
+后继[三bottle独立认证闭合判断](BOTTLE_AUTH_CLOSURE.md)已核候选外
+workflow/原run与未验签声明的范围，判断现有输入不能闭合首运行；
+需新独立输入恢复。以下原供给/OS门槛与kernel反证继续有效，安装执行关闭。
+
 当前 **blocked / erofs-independent-trust-runtime**。固定reader及两个外部
 原生依赖已取得并完成有界静态核定；一份lz4因minos过高被拒绝，改核
 同版Tahoe目标。独立发行/构建认证、完整许可安全/系统库和运行硬界

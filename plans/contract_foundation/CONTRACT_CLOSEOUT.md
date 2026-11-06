@@ -1,5 +1,13 @@
 # Contract 当前收口板与首个 Application 闭环
 
+## 三bottle认证闭合路径停止点
+
+[CT267](../CT267_BOTTLE_AUTH_CLOSURE.md)核候选外正式workflow及三原run
+字段关系，限定解释xz总cancelled与upload步骤success；它们不等验签/
+真正native builder或首运行。旧gh/TUF/OS证据仅按原范围复用，现有
+已证输入无法闭合；需新的独立恢复输入，不自动递归工具调查。kernel
+反证、原代码/锁/SDK守卫、五false及安装执行关闭保持，不提高成熟度。
+
 ## erofs Mac精确供给与信任运行停点
 
 [CT266](../CT266_EROFS_MAC_SUPPLY_PREFLIGHT.md)有界取得reader/依赖及

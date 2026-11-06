@@ -1,5 +1,13 @@
 # Veronica 项目状态
 
+[CT267 三份bottle独立认证闭合路径](plans/CT267_BOTTLE_AUTH_CLOSURE.md)
+blocked / independent-auth-execution-inputs-required：候选外两类官方workflow与三原run路径/
+head相符；xz总cancelled但upload/provenance步骤报告success。现有gh/
+root/current/OS输入不能闭合认证首运行，静态身份选择不发可执行准入。
+到达此路线停止点，需新独立输入恢复；不递归引入工具或重试旧OCI404，
+kernel反证/五false和安装执行关闭保留。十一条/新链接及定向关系核对
+通过，独立双审各0/0/0；38旧项复用、5密码/完整SDK未跑。
+
 [CT266 erofs-utils Mac arm64供给与运行前置](plans/CT266_EROFS_MAC_SUPPLY_PREFLIGHT.md)
 blocked / erofs-independent-trust-runtime：reader与两个候选依赖完整字节/
 静态链接已核；拒绝minos27.2的lz4 golden_gate，改核同版Tahoe26.0。

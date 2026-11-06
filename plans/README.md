@@ -1,5 +1,11 @@
 # 实施切片计划索引
 
+[CT267 三份bottle独立认证闭合路径](CT267_BOTTLE_AUTH_CLOSURE.md)
+blocked / independent-auth-execution-inputs-required：候选外核三制品预期workflow身份与原run，
+复用gh/TUF/OS证据判断已证输入能否闭合；未知保持安装执行/五false关闭，
+不递归引入新工具，不重试原OCI404。十一条及定向验证通过、独立双审
+各0/0/0，仍不发执行或独立认证准入。
+
 [CT266 erofs-utils Mac arm64供给与运行前置](CT266_EROFS_MAC_SUPPLY_PREFLIGHT.md)
 blocked / erofs-independent-trust-runtime：四制品/所选三对象和原生
 链接、minos拒绝/替代与三bundle声明已核，未验签/安装执行。独立信任、

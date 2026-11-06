@@ -1,5 +1,11 @@
 # Veronica 项目状态
 
+[CT272 member04差异与多版本覆盖](plans/CT272_BP03_MEMBER04_SOURCE_REANCHOR.md)
+accepted / bp03-member04-source-reanchor：121旧单位/135原记录及两
+新增区域已定位，G30-S038保changed，四approval-use原阻塞保持。
+20校验测试/14文件最小无Git读取通过，独立双审各0/0/0；来源定位
+联合覆盖不提升语义/认证/C2C3或安装执行。
+
 [CT271 member03差异与原覆盖](plans/CT271_BP02_MEMBER03_SOURCE_REANCHOR.md)
 accepted / bp02-member03-source-locators：原117单位已定位，116字面
 同/1identity；四空表不推N/A，三producer原blueprint_blocked保留。

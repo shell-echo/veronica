@@ -1,5 +1,10 @@
 # 实施切片计划索引
 
+[CT272 member04多版本来源与覆盖](CT272_BP03_MEMBER04_SOURCE_REANCHOR.md)
+accepted / bp03-member04-source-reanchor：121旧单位/135既有记录
+及改写/新增区域定位，20测试/14文件最小无Git读取/双审各0/0/0。
+原approval-use四阻塞保留，定位联合覆盖不提升语义/认证/执行。
+
 [CT271 member03当前差异与原覆盖](CT271_BP02_MEMBER03_SOURCE_REANCHOR.md)
 accepted / bp02-member03-source-locators：定位原117单位、保留三
 producer阻塞；17测试/11文件最小无Git读取/双审各0/0/0。四空表

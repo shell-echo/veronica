@@ -1,5 +1,15 @@
 # C3 来源接口与未证义务
 
+## Witness设计、Applicability及phase的具体缺项
+
+[CT284当前分派](WITNESS_DESIGN_DISPOSITION.md)将53旧入口核为当前原文/
+owner/phase与39具体工作子项：native Definition、真实source/当前消费、
+实际execution/total mapping/逐row verdict、各type生命周期及C4迁移分开。
+WD-G38只在实际protected读取时承接普通完整predicate/Handling/OAD链，
+不机械强加到每个设计字段；A/B不扩Scenario。WD-G28单独保持Scenario
+新含义待决，source role未核和服务未部署不自动等于缺Blueprint决定。
+本片只作C2语义/缺口分派，C3缺项仍open，五类预期仍not_executed。
+
 ## Scenario自身语义与原输入current分开
 
 [Scenario具体提案](SCENARIO_SOURCE_SEMANTICS_PROPOSAL.md)确认r34没有选定

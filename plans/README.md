@@ -1,5 +1,10 @@
 # 实施切片计划索引
 
+[CT284 r34 Witness设计及phase的当前语义处置](CT284_WITNESS_DESIGN_DISPOSITION.md)
+accepted / r34-witness-design-disposition：53旧入口/39缺项/160双向边及22
+当前源已核，实质独立双审各0/0/0；仅有限C2处置，原表/待决Blueprint
+及完整C2/C3/安装执行边界保持，五类预期未执行。
+
 [CT283 Scenario source/current含义的独立Blueprint提案](CT283_SCENARIO_SOURCE_SEMANTICS_PROPOSAL.md)
 accepted / scenario-source-semantics-proposal：三路比较/英文draft与整合
 五replacement的私有r36预览已核；两导出及独立实质双审各0/0/0。

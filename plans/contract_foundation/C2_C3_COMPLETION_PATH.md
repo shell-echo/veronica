@@ -2,6 +2,12 @@
 
 ## 目标、输入和当前事实
 
+[当前Witness设计与phase处置](WITNESS_DESIGN_DISPOSITION.md)推进真正的局部
+语义迁移：53旧入口逐项对应r34含义/已有覆盖，39缺项有主要源、反向父项、
+责任及五类预期。具体缺口仍open；原32表/860 BP05旧行不改标。旧CT46的
+自造Scenario journal/current与owner摘要不作为当前实现，CT281/282只复用
+确有内容关系；C2全域、C3及待决Blueprint选择不由本片自动退出。
+
 目标是满足[既定C2/C3退出条件](CONTRACT_CLOSEOUT.md#固定剩余工作包与退出条件)，
 不是增加定位切片数或把原计数改名。C2、C3当前均in_progress；完整当前
 原子分解/双向覆盖与所有强制规范边尚未交付，不能估算完成百分比。

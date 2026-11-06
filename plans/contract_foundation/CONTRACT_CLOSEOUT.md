@@ -2,6 +2,11 @@
 
 ## C2/C3持续目标的当前执行入口
 
+[CT284当前语义处置](WITNESS_DESIGN_DISPOSITION.md)以53旧入口和39明确子项
+推进C2逐项迁移/缺口分派，复用CT281/282已有范围，排除旧CT46未经当前
+源授权的Scenario head/revoke。原32表与固定退出条件保持，未把C2局部
+处置当C3实现；所有缺项/五类预期及完整C2/C3仍按原要求验收。
+
 [Scenario语义具体提案](SCENARIO_SOURCE_SEMANTICS_PROPOSAL.md)另核定r34的
 Scenario自身mutable current/撤销含义未选定；推荐exact immutable selection，
 明示作者无独立撤销能力，原输入current、合法读取/有效期及执行边界仍保留。

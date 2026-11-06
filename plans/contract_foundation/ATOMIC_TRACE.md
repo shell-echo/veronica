@@ -1,5 +1,14 @@
 # C2 原r29基线、r30 Grant与r31 OAD有限增量
 
+## 当前r34的Witness设计与phase语义处置
+
+[CT284逐行处置](WITNESS_DESIGN_DISPOSITION.md)处理O-05-0001至0046及0854
+至0860共53个旧入口；另有当前父表和39缺项子表，分别记录当前原文、
+owner/phase、具体代码覆盖及native/source/C4/Blueprint待决分派与五类
+未执行预期。它们是当前局部语义处置，原32表/r29状态与计数保持原scope；
+53不是全域总数、39不是平台atom或已跑case。Scenario own-current只在
+WD-G28待上游选择，既有typed内容不替total Applicability或实际verdict。
+
 ## 当前全域收口与owner缺口恢复
 
 [r34剩余来源联合核对](R34_TRACE_RECONCILIATION.md)集中处置1720旧source：

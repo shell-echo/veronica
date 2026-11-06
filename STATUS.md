@@ -1,5 +1,10 @@
 # Veronica 项目状态
 
+[CT284 r34 Witness设计/Applicability及phase处置](plans/CT284_WITNESS_DESIGN_DISPOSITION.md)
+accepted有限C2处置：53旧入口当前语义及39缺项/160双向边已核，旧r29/32表
+保持；五类预期未执行，定向检查通过，独立实质双审各0/0/0。不升C3或
+全域完成；Scenario自身选择待答，C1仍r34，安装执行关闭。
+
 [CT283 Scenario source/current语义提案](plans/CT283_SCENARIO_SOURCE_SEMANTICS_PROPOSAL.md)
 accepted提案交付：r34未定义Scenario自己的mutable current/撤销含义；比较三路，
 建议exact immutable selection，明确作者无独立撤销已发行revision的能力。

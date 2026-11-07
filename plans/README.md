@@ -1,5 +1,10 @@
 # 实施切片计划索引
 
+[CT296 原投影完整内容与DCD数据lineage](CT296_PROJECTION_SOURCE_CONTENT.md)
+accepted / projection-source-content：当前/noGit各76组合测试与实质独立双审各0/0/0；复用完整native投影codec，连接独立完整选择及DCD
+数据lineage；reader授权链单独保持，不推dataowner/subject或跨Principal读取许可，
+真实源/current/适用性、完整C2C3与安装执行前置继续未闭。
+
 [CT295 完整 DCD 声明与 Handling 内容连接](CT295_CLASSIFICATION_CONTENT_BINDING.md)
 accepted / classification-content-binding：当前/noGit各46新测试及修正独立双审各0/0/0，原P2关闭；复用现有 strict codec/Ref，补完整 DCD、独立
 完整期望与双 coverage 的内容边；数据侧 owner/lineage 不从 reader 推导，原源事实/

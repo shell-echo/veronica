@@ -1,5 +1,9 @@
 # C3 来源接口与未证义务
 
+[CT296原投影bytes/独立选择/DCD](SOURCE_CONTENT_BINDING.md)复用完整nativecodec，核
+数据lineage与双coverage，当前/noGit各76组合测试通过，实质独立双审各0/0/0；wholeprojection不借
+原BA Digest，nativebody没有dataowner/subject映射，认证current及实际访问适用仍open。
+
 [CT295完整DCD/独立期望/Handling](CLASSIFICATION_CONTENT_BINDING.md)保数据侧subject/
 lineage/owner不从reader推导，source/表示/outputs逐项连完整双coverage；当前/noGit各46
 新测试通过，修正独立双审各0/0/0，原P2关闭。v2精确负面空输出不改旧codec/锁，原producer/current/数据映射仍open。

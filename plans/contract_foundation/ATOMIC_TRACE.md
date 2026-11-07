@@ -1,5 +1,9 @@
 # C2 原r29基线、r30 Grant与r31 OAD有限增量
 
+[CT296原投影payload内容边](SOURCE_CONTENT_BINDING.md)以成熟nativebody/完整独立选择
+连DCD.source/数据lineage，保双coverage与reader授权独立；当前/noGit各76组合测试通过，
+实质独立双审各0/0/0，原表/数据owner真实映射/实际source-current与全域C2C3停止点保持。
+
 [CT295完整DCD声明边](CLASSIFICATION_CONTENT_BINDING.md)连接全部双coverage DCD、独立
 完整期望及source/表示/outputs，显式DHD v2保负面空输出；当前/noGit各46新测试通过，修正独立双审各0/0/0，
 原P2关闭，原表及source/current/数据owner真实映射、全域C2C3边界保持。

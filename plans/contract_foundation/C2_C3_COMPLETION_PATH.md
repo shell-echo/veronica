@@ -1,5 +1,9 @@
 # C2/C3当前收口路径
 
+[CT293 有限C3原payload声明绑定](OPERATION_PAYLOAD_BINDING.md)定义六业务字段与十二
+独立授权context，复用nativeOADcodec，补actualconsumer/独立选择/原bytes内容
+边；当前/noGit各24新测试及实质独立双审各0/0/0，不把内容match升源认证或无approval准入。
+
 [CT292 原授权事务11父](R34_AUTHORIZATION_TRANSACTION_DISPOSITION.md)区分原Approval
 issuer、OAD评价/完整内容和actual重验，19source/30work已核且实质独立双审各0/0/0；只需finite
 approval的三个父分支保未定writer/key，不扩大ordinary无approval前置，原退出保持。

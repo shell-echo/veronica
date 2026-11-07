@@ -1,5 +1,11 @@
 # Veronica 项目状态
 
+[CT293 原payload与OAD/consumer声明绑定](plans/CT293_OPERATION_PAYLOAD_BINDING.md)
+accepted有限C3内容边：独立r34组件当前/48文件noGit各24新测试通过，实质
+独立双审各0/0/0；
+六业务payload与十二context分开，不借inspection摘要；适用性/原源/current/
+approval-Credential/执行及完整C2C3仍未闭，原表/机器锁与安装执行边界保持。
+
 [CT292 原授权事务11父当前处置](plans/CT292_R34_AUTHORIZATION_TRANSACTION.md)
 accepted有限C2处置：11父/19来源/12新工作+18scoped GR-OA、14direct/38context
 已核，实质独立双审各0/0/0；原

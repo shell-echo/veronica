@@ -1,5 +1,10 @@
 # 实施切片计划索引
 
+[CT293 原操作payload与OAD/consumer声明绑定](CT293_OPERATION_PAYLOAD_BINDING.md)
+accepted / operation-payload-binding：当前/noGit各24新测试及实质独立双审各0/0/0；六业务字段与十二授权context映射，
+复用成熟codec，核原bytes/独立选择/完整OAD/consumer关系；仅C3内容边，
+适用性/approval-Credential/source-current/执行及全域C2C3保持未闭。
+
 [CT292 原授权事务11父当前处置](CT292_R34_AUTHORIZATION_TRANSACTION.md)
 accepted / r34-authorization-transaction：11父已核，实质独立双审各0/0/0；原approvalinput分清原发行/消费，
 完整OAD六内容绑定、request幂等及actual重验逐phase；19来源与实际GR/OA子

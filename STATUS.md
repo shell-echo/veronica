@@ -1,5 +1,10 @@
 # Veronica 项目状态
 
+[CT289 两级Grant268叶当前r34处置](plans/CT289_R34_GRANT_DISPOSITION.md)
+accepted有限C2处置：268父/38新工作+16 scoped PR-G，336direct/102context及102原源/
+320未执行要求已核，实质独立双审各0/0/0。读权限、首发/spawn/successor/postcreate
+各phase保原owner，原表/机器不改，不升完整C2C3或安装执行。
+
 [CT288 原供给190叶当前r34处置](plans/CT288_R34_PROVISIONING_DISPOSITION.md)
 accepted有限C2处置：190父/34工作、215direct/70context，119原源及218未执行要求
 已核，实质独立双审各0/0/0。19改写叶及IN34-S058保原route/commissioning差异，

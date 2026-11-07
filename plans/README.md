@@ -1,5 +1,10 @@
 # 实施切片计划索引
 
+[CT294 完整Handling与原操作/OAD/consumer声明连接](CT294_HANDLING_OPERATION_BINDING.md)
+accepted / handling-operation-binding：当前/noGit各49测试及实质独立双审各0/0/0；复用成熟DHDcodec补wholeRef/完整独立期望/
+六scope维/coverage与现有四方关系，保双coverage与不同owner字段；只内容边，
+完整DCD/原predicate/current/准入及全域C2C3和安装执行仍未闭。
+
 [CT293 原操作payload与OAD/consumer声明绑定](CT293_OPERATION_PAYLOAD_BINDING.md)
 accepted / operation-payload-binding：当前/noGit各24新测试及实质独立双审各0/0/0；六业务字段与十二授权context映射，
 复用成熟codec，核原bytes/独立选择/完整OAD/consumer关系；仅C3内容边，

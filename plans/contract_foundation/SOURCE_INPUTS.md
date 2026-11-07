@@ -1,5 +1,9 @@
 # C3 来源接口与未证义务
 
+[CT294候选Handling完整内容连接](OPERATION_PAYLOAD_BINDING.md)核wholeRef/独立request/
+六scope维/完整coverage，当前/noGit各49测试及实质独立双审各0/0/0；DCD/evidence/registry/
+classifierpolicy及原predicate/current仍未证，不改sourceowner或关执行前置。
+
 [CT293 原payload与完整OAD/consumer](OPERATION_PAYLOAD_BINDING.md)补原bytes重算及六
 字段/十二context独立映射，不靠两个声明Digest自洽；当前/noGit各24新测试
 及实质独立双审各0/0/0。结果始终保profile/原源current/approval-Credential/actualuse未证。

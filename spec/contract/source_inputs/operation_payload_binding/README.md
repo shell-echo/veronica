@@ -50,6 +50,37 @@ codec的tenant_principal分支，非全部r34actor支持。明显create/spawn/�
 原请求bytes、独立选择、实际consumer请求及各原source/当前性/适用性证明。
 sourcecut不是跨owner事务/lease/oneuse/fence；replay不刷新任何权利或信任。
 
+## 完整Handling声明连接
+
+`bind_with_handling(payload_raw, decision_raw, consumer_raw, selection_raw=...,
+handling_raw=..., handling_selection_raw=...)`保原四方内容关系，并接收完整
+ProjectionHandlingContent及新的HandlingSelection。六帧各最多65536、总最多
+393216；原四输入`bind`行为/结果仍独立保持。HandlingSelection固定encoding
+`veronica-projection-handling-operation-selection-jcs-v1`，只含expected_handling
+whole Ref和完整expected_request，不接受伪造的旧read_query_digest/role外壳。
+
+DHDRef来自其完整canonicalbytes，必须等独立expected_handling，并与OADrequest、
+consumercontext和Selection已知HandlingRef相同。完整DHDrequest与完整独立期望
+比较；scope.actor取consumercontext，action取原payload.operation，其余purpose/
+representation/destination/environment取原payload。target须精确被coverage覆盖。
+允许完整双coverage服务单target，不能裁掉第二项或重排DCD/output序列；同exact
+DCD的冲突outputs、跨六输入同版本Ref冲突均拒绝。任一policy/predicategap不
+遮已知冲突，不由body反填OAD或Selection的gap。DHD自己的policy/idempotency/
+predecessor不强等OAD字段，两者各原owner内容保持。
+
+新结果HandlingContentBinding另含handlingDigest和handling_outcome。known
+authorizedOAD与其exact denied/unresolvedDHD的组合矛盾被拒绝；两者分别仍可
+parse，不修改nativeverdict。OAD denied/unresolved与任一DHDoutcome可作内容
+对应，不获得positiveeligibility。全部结果保原七类未证项，另保完整classification
+evidence/order/predicateproof和DHD内容合法取得未证。
+
+完整DHD候选声明不等完整DCD/原predicate证明：classifications仅DCDRef+outputs，
+没有完整DCDnativebody/evidence/provenance/registry/classifierpolicy/currentproof；
+codec只保/比较所给顺序，不证明其governingpolicy或完整性。predicate是
+applicability/ruleRef/sourceRefs，inapplicable不证明accepted豁免。不得据
+content_matches读取或执行。这里是ordinaryprojectionHandling，不是OAD自身
+读取的Handling，不使用A/B例外或新增第二OAD。
+
 ## 成熟codec与独立当前输入
 
 run.py/source_binding.json固定当前r34工具链、此schema及16个既有codec依赖

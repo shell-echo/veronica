@@ -1,5 +1,9 @@
 # C2/C3当前收口路径
 
+[CT294完整DHD声明内容连接](OPERATION_PAYLOAD_BINDING.md)补原HandlingRef到wholebody/
+完整独立期望及实际请求的内容边，当前/noGit各49测试及实质独立双审各0/0/0；classification
+仍Ref-output而非完整原证明，不把inapplicable或内容match当准入，原退出保持。
+
 [CT293 有限C3原payload声明绑定](OPERATION_PAYLOAD_BINDING.md)定义六业务字段与十二
 独立授权context，复用nativeOADcodec，补actualconsumer/独立选择/原bytes内容
 边；当前/noGit各24新测试及实质独立双审各0/0/0，不把内容match升源认证或无approval准入。

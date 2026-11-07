@@ -1,5 +1,10 @@
 # Veronica 项目状态
 
+[CT294 完整Handling与原操作/OAD/consumer声明连接](plans/CT294_HANDLING_OPERATION_BINDING.md)
+accepted有限C3内容边：当前及49文件noGit各49测试（原24+新25）通过，实质独立双审各0/0/0；
+wholeRef/完整期望/六scope维/双coverage保持，拒授权声明矛盾；完整DCD/原
+predicate/current/适用性及全域C2C3、安装执行边界不提升。
+
 [CT293 原payload与OAD/consumer声明绑定](plans/CT293_OPERATION_PAYLOAD_BINDING.md)
 accepted有限C3内容边：独立r34组件当前/48文件noGit各24新测试通过，实质
 独立双审各0/0/0；

@@ -1,5 +1,9 @@
 # C2 原r29基线、r30 Grant与r31 OAD有限增量
 
+[CT294完整Handling连接](OPERATION_PAYLOAD_BINDING.md)把候选DHD完整内容/独立期望
+连原payload与OAD/consumer，保双coverage及不同owner字段。当前/noGit各49测试
+通过，实质独立双审各0/0/0，不闭完整分类/原predicate/current或全域C2C3，原表保持。
+
 [CT293 原payload/OAD/consumer内容边](OPERATION_PAYLOAD_BINDING.md)消费AT-W07–11的
 有限关系，原bytes/独立选择/完整OAD/consumer逐字段及wholebytes绑定；当前
 24及noGit24新增测试通过，实质独立双审各0/0/0。原C2表及全域/真实source/执行停止点保持。

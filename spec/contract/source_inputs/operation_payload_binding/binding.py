@@ -17,6 +17,7 @@ CONTEXT_FIELDS = ('lineage', 'actor', 'workorder', 'agent_run', 'grants', 'handl
 PAYLOAD = 'OriginalProjectionReadOperationPayload'
 CONSUMER = 'ConsumerRequest'
 SELECTION = 'Selection'
+HANDLING_SELECTION = 'HandlingSelection'
 NATIVE = 'ProjectionReadAuthorizationContent'
 UNPROVEN = ('profile_applicability_and_actual_identity_existence',
             'independent_selection_provenance',
@@ -25,6 +26,8 @@ UNPROVEN = ('profile_applicability_and_actual_identity_existence',
             'approval_credential_and_other_predicate_requirements',
             'accepted_boundary_ordering_and_atomic_use',
             'real_read_admission_and_effect')
+HANDLING_UNPROVEN = UNPROVEN + ('complete_classification_evidence_order_and_predicate_proofs',
+                               'lawful_handling_content_access')
 
 
 def need(condition, code):
@@ -42,7 +45,7 @@ def validators():
         c.common.Draft202012Validator.check_schema(schema)
         registry = registry.with_resource(schema['$id'], c.common.Resource.from_contents(schema))
     return {kind: c.common.Draft202012Validator({'$ref': schemas[0]['$id'] + '#/$defs/' + kind}, registry=registry)
-            for kind in (PAYLOAD, CONSUMER, SELECTION)}
+            for kind in (PAYLOAD, CONSUMER, SELECTION, HANDLING_SELECTION)}
 
 
 def request(payload, context, payload_digest):
@@ -60,9 +63,14 @@ def check_request(value, own):
 def _check(value, kind):
     c.common.json_value(value)
     c._strings(value)
-    need(kind in validators(), 'kind')
+    need(type(kind) is str and kind in validators(), 'kind')
     need(next(validators()[kind].iter_errors(value), None) is None, 'closed-shape')
     c.native.declared_sources({'value': value}, c)
+    if kind == HANDLING_SELECTION:
+        # The new envelope supplies no fictitious old read-query digest or role.
+        c.handling.check({'request': value['expected_request'], 'requested': value['expected_handling']},
+                         c.handling.EXPECTATION, c)
+        return value
     payload = value if kind == PAYLOAD else value['payload'] if kind == CONSUMER else value['expected_payload']
     c.read_authorization._projection(payload['target'], c)
     if kind == CONSUMER:
@@ -115,7 +123,7 @@ class ContentBinding:
         return not self.declared_gaps
 
 
-def bind(payload_raw, decision_raw, consumer_raw, *, selection_raw):
+def _bind_operation(payload_raw, decision_raw, consumer_raw, *, selection_raw):
     """Consume four independent byte frames. Known conflicts reject before any result.
 
     A matching result is only a content relation, including for native denied or
@@ -142,4 +150,65 @@ def bind(payload_raw, decision_raw, consumer_raw, *, selection_raw):
     gaps = tuple(sorted(set(declared_gaps(decision['request'], 'decision.request')
                             + declared_gaps(consumer['authorization_context'], 'consumer.authorization_context')
                             + declared_gaps(selected['expected_request'], 'selection.expected_request'))))
-    return ContentBinding(payload_digest, own['digest'], decision['outcome'], gaps)
+    result = ContentBinding(payload_digest, own['digest'], decision['outcome'], gaps)
+    return result, payload, decision, consumer, selected, own
+
+
+def bind(payload_raw, decision_raw, consumer_raw, *, selection_raw):
+    """Original four-frame content relation; no read or effect admission."""
+    return _bind_operation(payload_raw, decision_raw, consumer_raw, selection_raw=selection_raw)[0]
+
+
+@dataclass(frozen=True)
+class HandlingContentBinding:
+    payload_digest: str
+    decision_digest: str
+    handling_digest: str
+    native_outcome: str
+    handling_outcome: str
+    declared_gaps: tuple
+    remaining_proofs: tuple = field(default=HANDLING_UNPROVEN, init=False)
+
+    @property
+    def content_matches(self):
+        return not self.declared_gaps
+
+
+def bind_with_handling(payload_raw, decision_raw, consumer_raw, *, selection_raw,
+                       handling_raw, handling_selection_raw):
+    """Bind full Handling declarations to the original operation and OAD content.
+
+    All outcomes remain declarations, not permission. A declared authorized OAD
+    with its exact denied/unresolved Handling contradicts the reduction direction.
+    """
+    frames = (payload_raw, decision_raw, consumer_raw, selection_raw, handling_raw, handling_selection_raw)
+    need(all(type(raw) is bytes and len(raw) <= 65536 for raw in frames)
+         and sum(map(len, frames)) <= 393216, 'handling-input-bytes-limit')
+    base, payload, decision, consumer, selected, own = _bind_operation(
+        payload_raw, decision_raw, consumer_raw, selection_raw=selection_raw)
+    handling = c.decode(handling_raw, c.handling.CONTENT)
+    expected = decode(HANDLING_SELECTION, handling_selection_raw)
+    handling_ref = c.native.content_reference(handling, handling_raw, c)
+    c.native.declared_sources(dict(payload=payload, decision=decision, consumer=consumer,
+        selection=selected, decision_reference=own, handling=handling,
+        handling_selection=expected, handling_reference=handling_ref), c)
+    need(handling_ref == expected['expected_handling'], 'complete-handling-reference-binding')
+    for reference in (decision['request']['handling'], consumer['authorization_context']['handling'],
+                      selected['expected_request']['handling']):
+        c.handling.compare(handling_ref, reference, 'handling-operation-reference-binding', c)
+    actual_request = handling['request']
+    expected_request = expected['expected_request']
+    # Full coverage/classification sequences are retained, including another
+    # covered projection. No target-based filtering or forced single coverage.
+    c.handling._classification_bindings([actual_request, expected_request], c)
+    c.handling.compare(actual_request, expected_request, 'handling-operation-expectation-binding', c)
+    scope = dict(actor=consumer['authorization_context']['actor'], action=payload['operation'],
+                 **{k: payload[k] for k in ('purpose', 'representation', 'destination', 'environment')})
+    c.handling._scope(actual_request, scope, payload['target'], c)
+    c.handling._scope(expected_request, scope, payload['target'], c)
+    need(decision['outcome'] != 'authorized' or handling['outcome'] == 'allowed',
+         'authorized-oad-with-nonallowed-handling')
+    gaps = tuple(sorted(set(base.declared_gaps + declared_gaps(actual_request, 'handling.request')
+                            + declared_gaps(expected_request, 'handling_selection.expected_request'))))
+    return HandlingContentBinding(base.payload_digest, base.decision_digest, handling_ref['digest'],
+                                  decision['outcome'], handling['outcome'], gaps)

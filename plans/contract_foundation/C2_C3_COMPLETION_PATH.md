@@ -1,5 +1,9 @@
 # C2/C3当前收口路径
 
+[CT295完整DCD内容连接](CLASSIFICATION_CONTENT_BINDING.md)补native完整字段/evidence声明
+与独立完整期望、双coverage source/outputs边；显式DHD v2承载unresolved空输出。
+当前/noGit各46新测试通过，修正独立双审各0/0/0，原P2关闭，不关真实数据侧映射、原源/current/原predicate或全域退出。
+
 [CT294完整DHD声明内容连接](OPERATION_PAYLOAD_BINDING.md)补原HandlingRef到wholebody/
 完整独立期望及实际请求的内容边，当前/noGit各49测试及实质独立双审各0/0/0；classification
 仍Ref-output而非完整原证明，不把inapplicable或内容match当准入，原退出保持。

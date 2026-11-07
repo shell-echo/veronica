@@ -1,5 +1,10 @@
 # 实施切片计划索引
 
+[CT295 完整 DCD 声明与 Handling 内容连接](CT295_CLASSIFICATION_CONTENT_BINDING.md)
+accepted / classification-content-binding：当前/noGit各46新测试及修正独立双审各0/0/0，原P2关闭；复用现有 strict codec/Ref，补完整 DCD、独立
+完整期望与双 coverage 的内容边；数据侧 owner/lineage 不从 reader 推导，原源事实/
+registry-policy-current/原 predicate、完整 C2/C3 与安装执行前置保持未闭。
+
 [CT294 完整Handling与原操作/OAD/consumer声明连接](CT294_HANDLING_OPERATION_BINDING.md)
 accepted / handling-operation-binding：当前/noGit各49测试及实质独立双审各0/0/0；复用成熟DHDcodec补wholeRef/完整独立期望/
 六scope维/coverage与现有四方关系，保双coverage与不同owner字段；只内容边，

@@ -1,5 +1,10 @@
 # Veronica 项目状态
 
+[CT295 完整 DCD 与 Handling 声明连接](plans/CT295_CLASSIFICATION_CONTENT_BINDING.md)
+accepted：当前/noGit各46新测试通过，修正独立双审各0/0/0，原P2关闭；完整DCD/独立期望/双coverage逐项连接，
+显式DHD v2表达unresolved空outputs，旧入口/锁保持。数据owner不从reader推，真实
+数据侧映射、源/current/registry-policy/原predicate与全域C2C3、安装执行仍未闭。
+
 [CT294 完整Handling与原操作/OAD/consumer声明连接](plans/CT294_HANDLING_OPERATION_BINDING.md)
 accepted有限C3内容边：当前及49文件noGit各49测试（原24+新25）通过，实质独立双审各0/0/0；
 wholeRef/完整期望/六scope维/双coverage保持，拒授权声明矛盾；完整DCD/原

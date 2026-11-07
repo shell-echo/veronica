@@ -1,6 +1,7 @@
 # 完整 DCD 与普通投影 Handling 的内容候选
 
-本组件落实 [CT295](../../../../plans/CT295_CLASSIFICATION_CONTENT_BINDING.md) 的有限 C3 内容边。
+本组件落实 [CT295](../../../../plans/CT295_CLASSIFICATION_CONTENT_BINDING.md) 与
+[CT296](../../../../plans/CT296_PROJECTION_SOURCE_CONTENT.md) 的有限 C3 内容边。
 依据完整 accepted r34 member06:41–103 与 ADR-BP03R2-001-R2；是 unissued Contract
 候选，不是原 source、正式 Contract、平台 Gate 或完整 C2/C3/C4 通过。
 
@@ -101,3 +102,45 @@ Blueprint accepted/main 或受信 fixture DB。测试只导入已固定的旧 fi
 本组件只普通投影 read 内容，不是读取 OAD 自身的 Handling 或 A/B。实际 source/身份存在、
 独立选择 provenance、认证/current、approval-Credential/其它 predicates、ordering/atomic
 use、真实 read/effect、全域 C2/C3/C4 与安装执行前置仍需各自证据。
+
+## 完整原投影内容与数据 lineage
+
+`source.bind` 保留上述 CT295 raw 参数，另收 `source_raws`、`source_selection_raws`。
+只解析固定成熟 CommercialGrantContent/CommercialGrantStatusContent；type 只在这两
+profile 中分派，encoding tag 不选代码。原 codec 保留 BP03 版本、原 issuer/lineage、
+status issuer、applicability upstream-role、闭 schema 和 canonical 检查，不改旧字节/锁。
+
+ProjectionContentSelection 固定 `veronica-native-projection-content-selection-jcs-v1`，
+包含 expected_ref 与完整 expected_content。expected_content 是独立选择的完整字面
+native payload，不是部分匹配模板；其 whole Ref 必须与 expected_ref 自洽，实际完整
+body 与其同内容/Ref。不能从收到 body 反造期望，也不能将 source 内 gap 当另一 body
+已知内容的通配符。source 自身明确 gap 可被完整选择，但仍计入 declared_gaps。
+
+whole projection Ref 散列整份 canonical native body；issuer_source/status_source 的
+payload_digest 绑定原 BA source，不能代替 projection payload、原 read 或 query Digest。
+全部已知 DHD actual/expected coverage、DCD actual/expected source 和原 target 都须有
+一份完整 body/selection，包括另一 coverage。运输集合不是源/policy 顺序，缺/多/重复
+body 拒绝；同一原 issuer+immutable source identity/revision 的 payload Digest 冲突拒绝。
+两个目标可以是独立原 Grant/status，甚至同一 native profile 的不同投影；不虚构 spawn 配对。
+
+每个 DCD actual/expected request 的 source 精确解析到 body，再比较该 body.lineage 与
+数据侧 request.lineage；已知不符拒绝，另一 DCD 的 gap 不遮冲突，也不从 body 填其 gap。
+所有原六帧/DCD/source/独立选择联合核同版本 Ref 冲突。没有调用旧 spawn query/
+authorization/cut workflow；原 source-key 一致性不强加旧 Grant/status 配对相等关系。
+
+SourceContentBinding 仅含 ClassificationContentBinding、canonical exact source Ref
+字符串、gaps 与原十类未证项，content_matches 只说明内容无 gap。完整 body 证明所给
+bytes 的关系，不证明原 producer、原 BA source/status payload、认证/current 或可读取。
+observation/verification reason、freshness/expiry/supersession/revocation Ref 不代替原证明。
+
+数据侧 `projection ↔ 独立source选择 ↔ DCD.lineage` 与 reader 的 OAD/consumer/actor
+授权链分别保持。target 投影不是 reader 能力祖先；不移植旧 spawn 的 lineage 相等规则，
+不从 writer/issuer 推 data owner，也不宣称跨 Principal 商业投影读取已合法。两套 scope
+间实际访问适用性与原 predicate 仍未证；Conversation/Memory privacy 规则不提供该许可。
+native body 没有独立 data owner/subject 字段，其真实映射仍 open，不造 SourceContext 补足。
+
+每帧仍64KiB，source 对最多2，合原32对DCD至多74帧/4849664 bytes（4736KiB）。
+集合/bytes 界先于解析；原70帧子界同时保持。schema 只追加此 selection 定义，更新自身
+pin，原 DCD/v2定义、classification.py/原46测试及依赖 pins 不改。共享 schema/launcher
+入口改变，故当前组件合跑原46与source新测试；旧 capability/CT22/Environment/领域
+suite 不跑。无 Git 精确57文件导出同样运行当前组件；工具/r34 accepted 前后准入保持。

@@ -624,6 +624,33 @@
         "expected_request"
       ],
       "additionalProperties": false
+    },
+    "ProjectionContentSelection": {
+      "type": "object",
+      "properties": {
+        "encoding": {
+          "const": "veronica-native-projection-content-selection-jcs-v1"
+        },
+        "expected_ref": {
+          "$ref": "#/$defs/ClassificationRequest/properties/source"
+        },
+        "expected_content": {
+          "oneOf": [
+            {
+              "$ref": "urn:veronica:unissued:grant-source-read:v1#/$defs/CommercialGrantContent"
+            },
+            {
+              "$ref": "urn:veronica:unissued:grant-source-read:v1#/$defs/CommercialGrantStatusContent"
+            }
+          ]
+        }
+      },
+      "required": [
+        "encoding",
+        "expected_ref",
+        "expected_content"
+      ],
+      "additionalProperties": false
     }
   }
 }

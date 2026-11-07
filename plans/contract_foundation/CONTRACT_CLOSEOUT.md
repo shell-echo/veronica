@@ -1,5 +1,9 @@
 # Contract 当前收口板与首个 Application 闭环
 
+[CT296有限C3原投影内容边](SOURCE_CONTENT_BINDING.md)当前/noGit各76组合测试通过，实质独立双审各0/0/0；
+nativewholebytes/独立字面选择/DCD数据lineage对应，原BA事实、认证current、实际
+读取适用/owner-subject仍未证，不升完整C2C3C4/Gate或安装执行退出。
+
 [CT295有限C3完整DCD内容边](CLASSIFICATION_CONTENT_BINDING.md)当前/noGit各46新测试通过，修正独立双审各0/0/0，
 原P2关闭；独立完整选择/双coverage连接、显式DHD v2负面空输出，不等真实数据
 owner/lineage/source、registry-policy-current或原predicate闭合。完整C2C3/C4及安装执行退出保持。

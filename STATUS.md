@@ -1,5 +1,10 @@
 # Veronica 项目状态
 
+[CT296 原投影完整内容与DCD数据lineage](plans/CT296_PROJECTION_SOURCE_CONTENT.md)
+accepted：当前/noGit各76组合测试（原46+新30）通过，57文件noGit/实质独立双审各0/0/0；wholebody/
+独立完整选择/DCD数据lineage连接，reader链单独保持，不推dataowner或跨Principal
+读取许可。原source/current/真实owner-subject、全域C2C3与安装执行前置仍未闭。
+
 [CT295 完整 DCD 与 Handling 声明连接](plans/CT295_CLASSIFICATION_CONTENT_BINDING.md)
 accepted：当前/noGit各46新测试通过，修正独立双审各0/0/0，原P2关闭；完整DCD/独立期望/双coverage逐项连接，
 显式DHD v2表达unresolved空outputs，旧入口/锁保持。数据owner不从reader推，真实

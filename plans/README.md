@@ -1,5 +1,10 @@
 # 实施切片计划索引
 
+[CT298 BP03R3原890父当前r34处置](CT298_R34_CONTENT_SECURITY_DISPOSITION.md)
+accepted / r34-content-security-disposition：分开四原authority的发行/current/消费与
+真实action phase，核9source/4proof/1DAG及原30未执行case；静态核查/修正双审各0/0/0，
+不改原表/机器，不提升完整C2C3或安装执行。
+
 [CT297 BP03R2原680父当前r34处置](CT297_R34_DATA_GOVERNANCE_DISPOSITION.md)
 accepted / r34-data-governance-disposition：完整分类/Handling、Consent/Privacy、
 Lifecycle与Export逐父核当前owner/phase/适用性和必要工作，静态核查/修正双审各0/0/0；

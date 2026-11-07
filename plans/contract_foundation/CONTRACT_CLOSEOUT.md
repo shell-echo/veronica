@@ -1,5 +1,9 @@
 # Contract 当前收口板与首个 Application 闭环
 
+[CT298有限C2 R3 890父处置](R34_CONTENT_SECURITY_DISPOSITION.md)形成98新/8scoped工作、
+989direct/694context/247源，静态核查/修正双审各0/0/0；四first已明，9source/4proof/1DAG仍分项待证。
+原30case未执行/C3全open，原表/机器和下面完整C2C3/C4–C7、安装执行退出保持。
+
 [CT297有限C2 R2 680父当前处置](R34_DATA_GOVERNANCE_DISPOSITION.md)形成50新+18scoped/
 696direct/383context和151来源，静态核查/修正双审各0/0/0；原owner/实际phase与11类原缺项分别保，
 case未执行/C3全open，不以旧计数或内容组件升完整C2C3C4，安装执行退出保持。

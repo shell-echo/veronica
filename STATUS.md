@@ -1,5 +1,10 @@
 # Veronica 项目状态
 
+[CT298 BP03R3原890父当前处置](plans/CT298_R34_CONTENT_SECURITY_DISPOSITION.md)
+accepted有限C2：890父/98新+8scoped工作、989direct/694context与247来源已形成；四type
+发行/current/消费和实际action分开，9source/4proof/1DAG待核，30原case未执行；静态核查/修正双审各0/0/0，两P2已闭。
+原表/机器/C1、完整C2C3与供给信任/安装执行停止点保持。
+
 [CT297 BP03R2原680父当前处置](plans/CT297_R34_DATA_GOVERNANCE_DISPOSITION.md)
 accepted有限C2：680父/50新work+18scoped OA、696direct/383context、151来源已形成；
 当前owner/phase/适用性与四producer/两sourceproof/五phase分开，37原case和scoped4仍

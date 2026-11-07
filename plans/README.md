@@ -1,5 +1,10 @@
 # 实施切片计划索引
 
+[CT292 原授权事务11父当前处置](CT292_R34_AUTHORIZATION_TRANSACTION.md)
+accepted / r34-authorization-transaction：11父已核，实质独立双审各0/0/0；原approvalinput分清原发行/消费，
+完整OAD六内容绑定、request幂等及actual重验逐phase；19来源与实际GR/OA子
+scope，不补usewriter/key或新fact，完整C2/C3及安装执行边界保持。
+
 [CT291 BP00包选择、声明与历史适用](CT291_R34_PACKAGE_DISPOSITION.md)
 accepted / r34-package-disposition：206原父/252原源/35规范工作已核，实质独立双审各0/0/0；当前metadata、60/60
 声明及R6-R5角色、独立接受与历史r2/r4/r7适用；复用固定r34机械和原接受证据，

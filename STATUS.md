@@ -1,5 +1,11 @@
 # Veronica 项目状态
 
+[CT292 原授权事务11父当前处置](plans/CT292_R34_AUTHORIZATION_TRANSACTION.md)
+accepted有限C2处置：11父/19来源/12新工作+18scoped GR-OA、14direct/38context
+已核，实质独立双审各0/0/0；原
+Approvalissuer与OAD消费、完整内容/幂等/actual重验分phase，条件usewriter/key
+仍未闭；原表/机器、C1r34/完整C2C3与安装执行边界保持。
+
 [CT291 BP00包选择、声明与历史适用](plans/CT291_R34_PACKAGE_DISPOSITION.md)
 accepted有限C2处置：206父/252源/35规范工作、206direct/86context已核，实质
 独立双审各0/0/0；当前literal与通用grammar、60/60/R6-R5、独立接受和24历史叶分开，

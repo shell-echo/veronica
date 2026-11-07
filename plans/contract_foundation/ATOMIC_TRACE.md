@@ -1,5 +1,9 @@
 # C2 原r29基线、r30 Grant与r31 OAD有限增量
 
+[CT299 R1原579父](R34_TECHNICAL_ACCOUNTING_DISPOSITION.md)分53新3scoped/619direct5context/
+185源及45父应用补充，requestowner/载体字段和原3source待证，各type发行/current/应用分phase。
+静态核查/修正双审各0/0/0，28case未执行/C3全open，不升完整C2C3/真实来源或安装执行。
+
 [CT298原R3 890父](R34_CONTENT_SECURITY_DISPOSITION.md)分98新+8scoped工作、989direct/
 694context及247源；四type已明first、发行/实际消费/治理action分phase，9+4+1缺项各保，
 静态核查/修正双审各0/0/0，30case未执行/C3全open，原表/机器/完整退出与安装执行不提升。

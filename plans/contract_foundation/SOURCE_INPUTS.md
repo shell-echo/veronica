@@ -1,5 +1,9 @@
 # C3 来源接口与未证义务
 
+[CT299 R1原579父当前分派](R34_TECHNICAL_ACCOUNTING_DISPOSITION.md)保requestproducer/
+shared字段phase未明与三source映射，各type/current/负面/重放及BP04应用规范独立；
+53新3scoped/619direct5context/185源静态核查/修正双审各0/0/0，28case未执行/C3open，不甩缺规范给App。
+
 [CT298 R3原890父当前分派](R34_CONTENT_SECURITY_DISPOSITION.md)区分四type发行与真实
 消费/动作、9source/4proof/1DAG及逐typecanonical/current规范；98新8scoped/989direct694context/
 247源静态核查/修正双审各0/0/0，30case未执行/C3全open，未部署不代缺规范或一概返Blueprint。

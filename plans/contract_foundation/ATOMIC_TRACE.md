@@ -1,5 +1,9 @@
 # C2 原r29基线、r30 Grant与r31 OAD有限增量
 
+[CT300 Core原528父](R34_AUTHORIZATION_CORE_DISPOSITION.md)分38新29scoped工作，615direct/
+104context与227源/95补充父；Grant已明owner-key、原use缺口和实际carrier/phase各分。
+静态核查/修正双审各0/0/0，原P2关闭；54case未执行/C3open，原表/机器与完整退出保持。
+
 [CT299 R1原579父](R34_TECHNICAL_ACCOUNTING_DISPOSITION.md)分53新3scoped/619direct5context/
 185源及45父应用补充，requestowner/载体字段和原3source待证，各type发行/current/应用分phase。
 静态核查/修正双审各0/0/0，28case未执行/C3全open，不升完整C2C3/真实来源或安装执行。

@@ -1,5 +1,10 @@
 # Veronica 项目状态
 
+[CT300 BP03 Core原528父当前处置](plans/CT300_R34_AUTHORIZATION_CORE_DISPOSITION.md)
+accepted有限C2：38新29scoped工作、615direct104context与227源/95补充父已形成，静态核查/修正独立双审各0/0/0，原P2已闭。
+Grantowner/key已明与真实source、Approval/Credential use缺口分开，54case未执行/C3全open；
+原表/机器/C1、完整C2C3和安装执行停止点保持。
+
 [CT299 BP03R1原579父当前处置](plans/CT299_R34_TECHNICAL_ACCOUNTING_DISPOSITION.md)
 accepted有限C2：579父/53新3scoped工作、619direct5context/185源及45父应用补充已形成；
 requestowner/共享字段阶段、3source和type-specific应用分开，28case未执行/C3全open，静态核查/修正双审各0/0/0，原P2已闭。

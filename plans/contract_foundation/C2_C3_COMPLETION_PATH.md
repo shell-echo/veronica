@@ -1,5 +1,9 @@
 # C2/C3当前收口路径
 
+[CT300 Core原528父当前语义](R34_AUTHORIZATION_CORE_DISPOSITION.md)形成38新29scoped、
+615direct104context/227源；当前Grantowner-key已明，Approval原子及Credential Revision/use
+原source-key缺口分别保留，54case未执行/C3open，静态核查/修正双审各0/0/0，原P2关闭，完整退出保持。
+
 [CT299 R1原579父当前语义](R34_TECHNICAL_ACCOUNTING_DISPOSITION.md)形成53新3scoped、
 619direct5context/185源及45父应用补充；sharedrequest未闭分支与已明决定/应用分别，
 静态核查/修正双审各0/0/0，28case未执行/C3open，原退出和安装执行保持。

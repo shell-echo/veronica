@@ -1,5 +1,10 @@
 # 实施切片计划索引
 
+[CT300 BP03 Core原528父当前r34处置](CT300_R34_AUTHORIZATION_CORE_DISPOSITION.md)
+accepted / r34-authorization-core-disposition：旧R1授权ADR按R6逐项重新支持，已明Grant
+issuer/key不再pending，GR/AT/OA实际限域复用；静态核查/修正双审各0/0/0，原P2关闭；保Approval-use/Credential原source与phase
+缺项、原54未执行case，不改旧表/机器，不升完整C2C3或安装执行。
+
 [CT299 BP03R1原579父当前r34处置](CT299_R34_TECHNICAL_ACCOUNTING_DISPOSITION.md)
 accepted / r34-technical-accounting-disposition：分开Usage/Budget/Settlement与BP04应用，
 核request载体/owner阶段、三source映射、原28未执行case及type-specific正向作用；

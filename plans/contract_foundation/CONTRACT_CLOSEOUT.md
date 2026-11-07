@@ -1,5 +1,9 @@
 # Contract 当前收口板与首个 Application 闭环
 
+[CT291 BP00有限包选择处置](R34_PACKAGE_DISPOSITION.md)形成206父/252源/35规范工作，
+定向验证及实质独立双审各0/0/0。60comparison/60effective/R6-R5、24历史叶与独立接受分phase；原
+固定机械不抹除，原表/代码/下面完整C2C3退出及安装执行停止点保持。
+
 [CT290 OAD379叶当前处置](R34_OAD_DISPOSITION.md)形成162源导航/53新工作+53scoped，
 585direct/151context，原431要求/48fixture/4分支仍未执行，验证及实质双审各0/0/0。
 27父补R6route限定，source响应/owncut与实际A/B/普通effect分phase；不以宽PR/

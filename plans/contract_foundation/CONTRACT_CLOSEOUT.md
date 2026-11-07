@@ -1,5 +1,9 @@
 # Contract 当前收口板与首个 Application 闭环
 
+[CT293 有限C3 payload声明内容关系](OPERATION_PAYLOAD_BINDING.md)已补原bytes/独立
+选择/完整OAD/consumer映射，当前/noGit各24新测试及实质独立双审各0/0/0；只内容边，不
+关闭原source/current/适用性/use或下方全域C2C3，安装执行停止点保持。
+
 [CT292 原授权11父当前处置](R34_AUTHORIZATION_TRANSACTION_DISPOSITION.md)形成19source/
 12新+18scoped工作，定向验证及实质独立双审各0/0/0；原33文字保历史，六内容不造六fact，条件
 approvaluse仍U2。原表/机器/下方全域C2C3退出与安装执行停止点保持。

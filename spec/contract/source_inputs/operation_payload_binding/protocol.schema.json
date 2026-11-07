@@ -1,0 +1,183 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "urn:veronica:unissued:operation-payload-binding:v1",
+  "$defs": {
+    "OADRef": {
+      "allOf": [
+        {
+          "$ref": "urn:veronica:unissued:grant-source-read:v1#/$defs/SourceRefCandidate"
+        },
+        {
+          "properties": {
+            "type": {
+              "const": "OperationAuthorizationDecision"
+            },
+            "authority": {
+              "const": "BP03 Authorization Authority"
+            },
+            "identity": {
+              "$ref": "urn:veronica:unissued:grant-source-read:v1#/$defs/VersionIdentity"
+            }
+          }
+        }
+      ]
+    },
+    "OriginalProjectionReadOperationPayload": {
+      "type": "object",
+      "properties": {
+        "encoding": {
+          "const": "veronica-original-projection-read-payload-jcs-v1"
+        },
+        "operation": {
+          "$ref": "urn:veronica:commercial-projection-read:unissued:v1#/$defs/ProjectionReadAuthorizationRequest/properties/operation"
+        },
+        "target": {
+          "allOf": [
+            {
+              "$ref": "urn:veronica:unissued:grant-source-read:v1#/$defs/SourceRefCandidate"
+            },
+            {
+              "properties": {
+                "type": {
+                  "enum": [
+                    "ExecutionGrantSnapshot",
+                    "ExecutionGrantStatusSnapshot"
+                  ]
+                },
+                "identity": {
+                  "$ref": "urn:veronica:unissued:grant-source-read:v1#/$defs/VersionIdentity"
+                }
+              }
+            }
+          ]
+        },
+        "purpose": {
+          "$ref": "urn:veronica:commercial-projection-read:unissued:v1#/$defs/ProjectionReadAuthorizationRequest/properties/purpose"
+        },
+        "representation": {
+          "$ref": "urn:veronica:commercial-projection-read:unissued:v1#/$defs/ProjectionReadAuthorizationRequest/properties/representation"
+        },
+        "destination": {
+          "$ref": "urn:veronica:unissued:grant-source-read:v1#/$defs/SourceRefCandidate"
+        },
+        "environment": {
+          "$ref": "urn:veronica:unissued:grant-source-read:v1#/$defs/SourceRefCandidate"
+        }
+      },
+      "required": [
+        "encoding",
+        "operation",
+        "target",
+        "purpose",
+        "representation",
+        "destination",
+        "environment"
+      ],
+      "additionalProperties": false
+    },
+    "AuthorizationContext": {
+      "type": "object",
+      "properties": {
+        "lineage": {
+          "$ref": "urn:veronica:commercial-projection-read:unissued:v1#/$defs/ProjectionReadAuthorizationRequest/properties/lineage"
+        },
+        "actor": {
+          "$ref": "urn:veronica:commercial-projection-read:unissued:v1#/$defs/ProjectionReadAuthorizationRequest/properties/actor"
+        },
+        "workorder": {
+          "$ref": "urn:veronica:commercial-projection-read:unissued:v1#/$defs/ProjectionReadAuthorizationRequest/properties/workorder"
+        },
+        "agent_run": {
+          "$ref": "urn:veronica:commercial-projection-read:unissued:v1#/$defs/ProjectionReadAuthorizationRequest/properties/agent_run"
+        },
+        "grants": {
+          "$ref": "urn:veronica:commercial-projection-read:unissued:v1#/$defs/ProjectionReadAuthorizationRequest/properties/grants"
+        },
+        "handling": {
+          "$ref": "urn:veronica:commercial-projection-read:unissued:v1#/$defs/ProjectionReadAuthorizationRequest/properties/handling"
+        },
+        "operation_boundary": {
+          "$ref": "urn:veronica:commercial-projection-read:unissued:v1#/$defs/ProjectionReadAuthorizationRequest/properties/operation_boundary"
+        },
+        "source_cut": {
+          "$ref": "urn:veronica:commercial-projection-read:unissued:v1#/$defs/ProjectionReadAuthorizationRequest/properties/source_cut"
+        },
+        "sources": {
+          "$ref": "urn:veronica:commercial-projection-read:unissued:v1#/$defs/ProjectionReadAuthorizationRequest/properties/sources"
+        },
+        "bounds": {
+          "$ref": "urn:veronica:commercial-projection-read:unissued:v1#/$defs/ProjectionReadAuthorizationRequest/properties/bounds"
+        },
+        "idempotency_identity": {
+          "$ref": "urn:veronica:commercial-projection-read:unissued:v1#/$defs/ProjectionReadAuthorizationRequest/properties/idempotency_identity"
+        },
+        "expected_current_predecessor": {
+          "$ref": "urn:veronica:commercial-projection-read:unissued:v1#/$defs/ProjectionReadAuthorizationRequest/properties/expected_current_predecessor"
+        }
+      },
+      "required": [
+        "lineage",
+        "actor",
+        "workorder",
+        "agent_run",
+        "grants",
+        "handling",
+        "operation_boundary",
+        "source_cut",
+        "sources",
+        "bounds",
+        "idempotency_identity",
+        "expected_current_predecessor"
+      ],
+      "additionalProperties": false
+    },
+    "ConsumerRequest": {
+      "type": "object",
+      "properties": {
+        "encoding": {
+          "const": "veronica-projection-read-consumer-request-jcs-v1"
+        },
+        "payload": {
+          "$ref": "#/$defs/OriginalProjectionReadOperationPayload"
+        },
+        "authorization_context": {
+          "$ref": "#/$defs/AuthorizationContext"
+        },
+        "oad": {
+          "$ref": "#/$defs/OADRef"
+        }
+      },
+      "required": [
+        "encoding",
+        "payload",
+        "authorization_context",
+        "oad"
+      ],
+      "additionalProperties": false
+    },
+    "Selection": {
+      "type": "object",
+      "properties": {
+        "encoding": {
+          "const": "veronica-projection-read-payload-selection-jcs-v1"
+        },
+        "expected_payload": {
+          "$ref": "#/$defs/OriginalProjectionReadOperationPayload"
+        },
+        "expected_request": {
+          "$ref": "urn:veronica:commercial-projection-read:unissued:v1#/$defs/ProjectionReadAuthorizationRequest"
+        },
+        "expected_oad": {
+          "$ref": "#/$defs/OADRef"
+        }
+      },
+      "required": [
+        "encoding",
+        "expected_payload",
+        "expected_request",
+        "expected_oad"
+      ],
+      "additionalProperties": false
+    }
+  }
+}

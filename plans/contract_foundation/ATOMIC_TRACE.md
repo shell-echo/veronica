@@ -1,5 +1,9 @@
 # C2 原r29基线、r30 Grant与r31 OAD有限增量
 
+[CT293 原payload/OAD/consumer内容边](OPERATION_PAYLOAD_BINDING.md)消费AT-W07–11的
+有限关系，原bytes/独立选择/完整OAD/consumer逐字段及wholebytes绑定；当前
+24及noGit24新增测试通过，实质独立双审各0/0/0。原C2表及全域/真实source/执行停止点保持。
+
 [CT292 原授权11父当前语义](R34_AUTHORIZATION_TRANSACTION_DISPOSITION.md)补19来源，
 旧approvalinput正例不能代写原批准事实，六atomic标签为完整OAD内容；14direct/
 38context分phase，定向验证及实质独立双审各0/0/0，不闭整row/U2/全域C2C3或安装执行。

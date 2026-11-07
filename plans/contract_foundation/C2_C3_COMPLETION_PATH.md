@@ -1,5 +1,10 @@
 # C2/C3当前收口路径
 
+[CT290 OAD379叶当前语义](R34_OAD_DISPOSITION.md)验证及实质独立双审各0/0/0：162源/431要求，
+DCD/Handling细字段/完整同序coverage/原predicate、source响应及OADowncut分别
+分派，A验证已有control不触发新issue，B需自身完整Handling但无第二OAD。
+actualA/B/drift/effect不同边界，PR/GR只实际交集，U2与完整C2/C3保持。
+
 [CT289 两级Grant268叶当前r34语义](R34_GRANT_DISPOSITION.md)验证及实质独立双审各0/0/0：保102源/320
 原要求，38新工作+16 PR-G只实际子关系；ordinary读与exactOAD A/B区别，
 Grantowncut/currentproof不由一般source关系替代，首发/spawn/合法successor/

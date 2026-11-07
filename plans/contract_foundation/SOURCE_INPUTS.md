@@ -1,5 +1,11 @@
 # C3 来源接口与未证义务
 
+[CT290 OAD读源与消费分派](R34_OAD_DISPOSITION.md)验证与实质独立双审通过。CT22确有旧r27 DCD/
+DHD issuer/consumer与CT15调用，CT23–26有原predicate模型链；r29Environment/
+r30projectionHandling有局部native内容/序列比对，不是r34真实OAD自身Handling/
+合法A-B。原source/registry-policy/current/披露与owncut/actualordering缺项逐父保，
+A无新DCD/DHD/OAD、DCDfirst不推DHDfirst，安装执行继续关闭。
+
 [CT289 Grant源与消费分派](R34_GRANT_DISPOSITION.md)验证与实质独立双审通过。r30reader已有typed
 native/Ref/key/ancestor/value/proposal/parent比对，全match仍unproven不fetch；
 Grant专属cut/currentproof与consumerordering、独立源/reader认证及普通读合法链

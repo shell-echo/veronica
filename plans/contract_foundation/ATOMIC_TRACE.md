@@ -1,5 +1,10 @@
 # C2 原r29基线、r30 Grant与r31 OAD有限增量
 
+[CT290 OAD当前处置](R34_OAD_DISPOSITION.md)覆盖OR31-O001..379，保162源/431未执行
+要求和48原fixture/4分支；53新工作+53scoped、585direct/151context分别双向，
+27父另保R6route qualifier。S002仅own-disposition接口，S053落实原owner/
+current/lawfulpath；验证及实质独立双审各0/0/0，不升全R6/全域C2/C3或真实source。
+
 [CT289 Grant当前处置](R34_GRANT_DISPOSITION.md)覆盖原G30-O001..268，保102源/320
 未执行要求，38新工作+16 scoped PR-G、336direct/102context分别双向；验证及实质
 独立双审各0/0/0。S038的O124直接读权限限定与其它proposal原谓词分开，O203/266–268

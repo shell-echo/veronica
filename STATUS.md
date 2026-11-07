@@ -1,5 +1,10 @@
 # Veronica 项目状态
 
+[CT290 OAD来源读取379叶当前r34处置](plans/CT290_R34_OAD_DISPOSITION.md)
+accepted有限C2处置：379父/53新工作+53 scoped PR-GR-WC、585direct/151context，162
+原源/431未执行要求已核，实质独立双审各0/0/0。A已有control/B自身Handling、DCD/DHD/
+response-owncut/actual披露分phase，原表/机器与C1r34/安装执行边界保持。
+
 [CT289 两级Grant268叶当前r34处置](plans/CT289_R34_GRANT_DISPOSITION.md)
 accepted有限C2处置：268父/38新工作+16 scoped PR-G，336direct/102context及102原源/
 320未执行要求已核，实质独立双审各0/0/0。读权限、首发/spawn/successor/postcreate

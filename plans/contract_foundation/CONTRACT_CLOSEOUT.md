@@ -1,5 +1,10 @@
 # Contract 当前收口板与首个 Application 闭环
 
+[CT290 OAD379叶当前处置](R34_OAD_DISPOSITION.md)形成162源导航/53新工作+53scoped，
+585direct/151context，原431要求/48fixture/4分支仍未执行，验证及实质双审各0/0/0。
+27父补R6route限定，source响应/owncut与实际A/B/普通effect分phase；不以宽PR/
+GR摘要代DCD-DHD/原predicate/完整cut，不闭U2或全R6/全数据治理/C2C3。
+
 [CT289 Grant268叶当前处置](R34_GRANT_DISPOSITION.md)形成102源导航/38新工作+16 scoped
 PR-G、336direct/102context，原320要求未执行，验证及实质独立双审各0/0/0。当前读取限定不
 变派生许可/无第二createOAD为免读权，合法successor不机械等initialRef，实际

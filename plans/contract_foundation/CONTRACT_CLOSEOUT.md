@@ -1,5 +1,10 @@
 # Contract 当前收口板与首个 Application 闭环
 
+[CT289 Grant268叶当前处置](R34_GRANT_DISPOSITION.md)形成102源导航/38新工作+16 scoped
+PR-G、336direct/102context，原320要求未执行，验证及实质独立双审各0/0/0。当前读取限定不
+变派生许可/无第二createOAD为免读权，合法successor不机械等initialRef，实际
+B09/B10等条件消费路由保留。原32表/机器不变，C2/C3/U2及后继按下方原退出。
+
 [CT288 原供给190叶当前处置](R34_PROVISIONING_DISPOSITION.md)形成119源导航、34工作、
 215direct/70context，保原218未执行要求及CT215完整原scope；验证及实质独立双审各0/0/0。
 OP33-S088的19叶按r34原route限定与独立commissioning分开，IN34-S058有

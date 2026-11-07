@@ -1,5 +1,11 @@
 # C3 来源接口与未证义务
 
+[CT289 Grant源与消费分派](R34_GRANT_DISPOSITION.md)验证与实质独立双审通过。r30reader已有typed
+native/Ref/key/ancestor/value/proposal/parent比对，全match仍unproven不fetch；
+Grant专属cut/currentproof与consumerordering、独立源/reader认证及普通读合法链
+另有具体C3缺项。PR-G只真实共用source关系，不让每Grant操作重做供给或未来
+安装；A/B仅所选exactOAD分支，C1r34及安装执行关闭保持。
+
 [CT288 原供给source与消费分派](R34_PROVISIONING_DISPOSITION.md)验证与实质独立双审通过。Mapping/
 OAD LocalStore确有真实SQLite currentcut/localcommit，Grant reader有typed
 reported比对，CT216–218有r34planned内容与双独立期望；均不发行独立root/

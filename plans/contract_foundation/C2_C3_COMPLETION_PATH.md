@@ -1,5 +1,10 @@
 # C2/C3当前收口路径
 
+[CT289 两级Grant268叶当前r34语义](R34_GRANT_DISPOSITION.md)验证及实质独立双审各0/0/0：保102源/320
+原要求，38新工作+16 PR-G只实际子关系；ordinary读与exactOAD A/B区别，
+Grantowncut/currentproof不由一般source关系替代，首发/spawn/合法successor/
+postcreate不同phase。完整OAD379与R6保留依赖另处置，不缩完整C2/C3。
+
 [CT288 原供给190叶当前r34语义](R34_PROVISIONING_DISPOSITION.md)验证及实质独立双审各0/0/0：priorroot
 route与显式外部commissioning各自己的前置，缺根不自动fallback；source/
 actor/治理/原披露/BP03本地事务及laterA-B分phase，34工作、215direct/

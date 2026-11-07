@@ -1,5 +1,10 @@
 # C2 原r29基线、r30 Grant与r31 OAD有限增量
 
+[CT289 Grant当前处置](R34_GRANT_DISPOSITION.md)覆盖原G30-O001..268，保102源/320
+未执行要求，38新工作+16 scoped PR-G、336direct/102context分别双向；验证及实质
+独立双审各0/0/0。S038的O124直接读权限限定与其它proposal原谓词分开，O203/266–268
+实际读依赖不漏。原32表/CT288/CT215不改，不升全域C2/C3。
+
 [CT288 原供给当前处置](R34_PROVISIONING_DISPOSITION.md)为OP33-O001..190建立当前
 解释/owner/phase和34缺项，215direct/70context分别反查；原119源逐类型
 定位、218要求保未执行。原三表及CT215214叶/226要求保持，19改写叶

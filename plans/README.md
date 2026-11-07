@@ -1,5 +1,10 @@
 # 实施切片计划索引
 
+[CT289 两级Grant268叶当前r34处置](CT289_R34_GRANT_DISPOSITION.md)
+accepted / r34-grant-disposition：268叶/102源/320未执行要求已核，实质独立双审各0/0/0；分别核读取许可、
+初发/spawn/successor/postcreate与actualconsumer；PR-G按实际子关系复用，
+不升完整C2/C3，C1r34/待决Blueprint/安装执行边界保持。
+
 [CT288 原供给190叶当前r34处置](CT288_R34_PROVISIONING_DISPOSITION.md)
 accepted / r34-provisioning-disposition：119源/190叶/218未执行要求已核，实质独立双审各0/0/0；分清
 prior-root与独立commissioning；19改写叶及IN34-S058关联单列，旧表和

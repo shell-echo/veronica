@@ -1,5 +1,10 @@
 # Veronica 项目状态
 
+[CT291 BP00包选择、声明与历史适用](plans/CT291_R34_PACKAGE_DISPOSITION.md)
+accepted有限C2处置：206父/252源/35规范工作、206direct/86context已核，实质
+独立双审各0/0/0；当前literal与通用grammar、60/60/R6-R5、独立接受和24历史叶分开，
+保固定r34机械/原接受证据，原表/机器不改、完整C2/C3和安装执行边界保持。
+
 [CT290 OAD来源读取379叶当前r34处置](plans/CT290_R34_OAD_DISPOSITION.md)
 accepted有限C2处置：379父/53新工作+53 scoped PR-GR-WC、585direct/151context，162
 原源/431未执行要求已核，实质独立双审各0/0/0。A已有control/B自身Handling、DCD/DHD/

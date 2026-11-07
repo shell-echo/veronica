@@ -1,5 +1,9 @@
 # C2 原r29基线、r30 Grant与r31 OAD有限增量
 
+[CT291 BP00有限206父当前处置](R34_PACKAGE_DISPOSITION.md)已核252原源与35规范
+工作；currentliteral/60-60/replacement角色、独立接受及24历史叶分开，旧表保
+原范围。定向验证及实质独立双审各0/0/0，不替全域C2/C3或source/执行前置。
+
 [CT290 OAD当前处置](R34_OAD_DISPOSITION.md)覆盖OR31-O001..379，保162源/431未执行
 要求和48原fixture/4分支；53新工作+53scoped、585direct/151context分别双向，
 27父另保R6route qualifier。S002仅own-disposition接口，S053落实原owner/

@@ -1,5 +1,10 @@
 # 实施切片计划索引
 
+[CT291 BP00包选择、声明与历史适用](CT291_R34_PACKAGE_DISPOSITION.md)
+accepted / r34-package-disposition：206原父/252原源/35规范工作已核，实质独立双审各0/0/0；当前metadata、60/60
+声明及R6-R5角色、独立接受与历史r2/r4/r7适用；复用固定r34机械和原接受证据，
+不改旧表/机器或扩大安装，完整C2/C3及待决Blueprint保持。
+
 [CT290 OAD来源读取379叶当前r34处置](CT290_R34_OAD_DISPOSITION.md)
 accepted / r34-oad-disposition：379叶/162源/431未执行要求已核，实质独立双审各0/0/0；逐phase核A/B、
 DCD/DHD全字段序列、source响应/owncut/actual披露与ordinaryeffect；PR/GR只

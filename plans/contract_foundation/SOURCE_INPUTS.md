@@ -1,5 +1,9 @@
 # C3 来源接口与未证义务
 
+[CT291 BP00固定包与独立预期](R34_PACKAGE_DISPOSITION.md)已分206父当前职责，
+定向验证及实质独立双审各0/0/0。固定r34helper/真实accepted_inputs调用与CT213/214原证据保范围，
+parse_record返回不等外部三元已认证；不提供业务source/current或执行准入。
+
 [CT290 OAD读源与消费分派](R34_OAD_DISPOSITION.md)验证与实质独立双审通过。CT22确有旧r27 DCD/
 DHD issuer/consumer与CT15调用，CT23–26有原predicate模型链；r29Environment/
 r30projectionHandling有局部native内容/序列比对，不是r34真实OAD自身Handling/

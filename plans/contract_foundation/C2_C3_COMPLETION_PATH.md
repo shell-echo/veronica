@@ -1,5 +1,9 @@
 # C2/C3当前收口路径
 
+[CT291 BP00包/声明/历史适用](R34_PACKAGE_DISPOSITION.md)已核206父/252源/35规范
+工作，定向验证及实质独立双审各0/0/0；固定r34已有机械保真实能力，不另造trust/store服务；完整
+当前原子/最终Contract绑定/同输入Conformance及C2C3原退出保持。
+
 [CT290 OAD379叶当前语义](R34_OAD_DISPOSITION.md)验证及实质独立双审各0/0/0：162源/431要求，
 DCD/Handling细字段/完整同序coverage/原predicate、source响应及OADowncut分别
 分派，A验证已有control不触发新issue，B需自身完整Handling但无第二OAD。

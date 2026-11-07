@@ -1,0 +1,149 @@
+# BP03R1原579父的当前r34处置与剩余规范
+
+[CT299](../CT299_R34_TECHNICAL_ACCOUNTING_DISPOSITION.md)按[完整accepted r34](BLUEPRINT_INPUT_SCOPE.md)
+处置O-03R1-0001..0579全579父，分开Usage、Budget、Settlement原语义与BP04可靠应用。
+它是有限C2工作分派，不是当前唯一义务总数、领域case通过、完整C2/C3退出或平台Gate。
+
+## 三表、原字段与当前authority解释
+
+| 资产 | 范围与读取方式 |
+|---|---|
+| [逐父](traceability/r34_technical_accounting_disposition.csv) | 579父保原ID/sourceunits/predicate/owner/consumer/role/surface/适用性；current_authority_interpretation分开原比较列和当前有据归属/未知，给phase/work/current源/有限旧机制/剩余。legacy_record_ref联接原完整16列，含三case/notes/followup/旧状态。 |
+| [工作](traceability/r34_technical_accounting_work.csv) | 53新R1＋3scoped OA＝56工作；619 direct/5 context父-work关系分别反查，source-work同样分别互逆；OA保原owner/五预期及external_context_sources，只真实所选nativeOAD读接口。 |
+| [来源](traceability/r34_technical_accounting_sources.csv) | 原181单位逐kind/处置/reason/parent及current位置保留，180literal/1member05 revision声明identity；另2BP04当前应用规范补充、2OA读取上下文，共185导航，不是185新atom或来源认证。 |
+
+以legacy_obligation_id联接[原579行](traceability/bp03r1_obligations.csv)，以legacy_source_unit
+联接[原181源](traceability/bp03r1_sources.csv)。原16字段、三case及原source/kind/reason可
+从tracked内容恢复，不依Git。metadata或context空parent有原理由，不当runtime N-A。
+additional_current_source_ids单列45父的BP04应用补充，source.additional_parent_ids反查；
+原sourceunits/direct来源不重写。OA source仅context，不能当R1真实current或全OR31覆盖。
+
+原authority列是比较材料，不能因旧表把Scope字段或ClosureRequest列在Settlement下，就
+将当前unknown source/requestwriter补为Settlement决定issuer。当前字段明确保留：
+260–269 Policy、270–279 Account、389–399 Scope的原producer/issuer/currentkey待核；
+401 requestproducer/创建权限/outcome未分配，53共享载体阶段待证。这是当前据原全文
+核定旧追溯解释，不称r34新增了对应owner或改写原181source。
+
+## Request字段停止点与已明载体可继续范围
+
+member05:34–45要求每request/decision/Entryauthorization/settlementfact绑定全部shared
+lineage/operation/scope/dimension-unit/authorization/idem/Digest/expectedcondition及decision
+identity/outcome/creationauthority/causalset。193–199同时明确ClosureRequest先提出exactcut。
+原三ADR把Request、Scope与各决定列为不同immutablefact，未独立给request创建writer、
+创建权限或request自身outcome。不能由Settlement发ClosureDecision推出其创建request。
+
+0053与0401保carrier_phase_owner_open：完整预决定request编码/正向发行消费须待原
+Blueprint说明字段属于本次拟产生决定、既有上游或另一载体阶段。不得删required、套决定
+enum、假unresolved请求outcome、用未来ClosureDecision或默认已有closed前驱补请求。
+其它未具体命名的预决定request也不因本片只点Closure就自动豁免shared全称要求。
+
+已明决定可在自身合法发行生成/绑定自己的ID/outcome；Entryauthorization/后续应用可消费
+已发决定。recognition需原operation/source和原Entryabsence，adjustment需已存在合法
+targetEntry/currenthead；Budget与Settlement各原required输入分stage。它们不要求本次
+futuredecision/Entry先存在，不因request分支未闭整体停止。plannedcut可描述，不是closed
+或执行许可；本片也不选择新request schema或给请求分配logicalwriter。
+
+## Usage、单位、原观察与因果链
+
+Usage Authority独占技术operation会计投影/观察注册/recognition/adjustment，BP01仍独占
+execution身份与状态。投影不证明dispatch/success/usage/Budget/terminal。原保护观察保
+source/issuer或collector分支/revision/cuts/rawRef-Digest/candidatequantity/provenance/dup-conflict
+keys，注册不认usage。Provider、SDK、token、runtime、telemetry、Recording、Audit、operator
+的有无都不写usage或证明zero；冲突保各immutable源，不能LWW/arrival择赢家。
+
+dimension/unit各为显式版本语义身份，label/value不判等；conversion/aggregation/comparison
+才按currentaccepted normalization保sourcevalues/rounding/precision/lineage。无适用规则
+unresolved，不猜换算或将token作为整TechnicalUsage模型，也不强加换算给无需转换的记录。
+
+recognition只allowed准一原Entry，denied/unresolved无Entry或正向应用水位推进。首次核原
+Entryabsence；same-idem/same-payload返回同次决定，已经apply的重放不重新要求absence。
+异payload及同semanticoccurrence换key造第二incompatibleoriginal拒。BP04重放同Entry，不
+因unknown再发semanticreplacement或猜零。
+
+adjustment只allowed准correction/reversal，须真实targetEntry/currentcausalhead/同lineage-
+scope-dimension-unit/向后无环前驱和当前unreversed量；missing/forward/cycle/overreverse/
+conflictinghead/unknowncommitment逐拒。late无既有Entry在适用authorizedreopen后走
+late-original；有Entry走适用调整，不造predecessor或由到达时间定kind。发行/current比较
+与BP04实际ledger应用各自原key，不从immutable字段推现场CAS通过或global事务。
+
+## Budget逐stage输入及unknown不可释放
+
+跨阶段原父按各分支承接，不把overview缩成单stage：0532保W37调整因果并加W33语义
+Transition竞争/W34实际应用竞争/W35 unknownunavailable；0534保W48 no-falsezero并加
+W41 Closure与W42 closed历史保护/适用reopen；0536的closure与finalization分别W41/W45。
+不同type/阶段不是同次全部前置，closed历史保护本身不强制发行reopen，各actual边界独立核。
+
+Policy、Account原source不是Budget决定writer自动产生。Policy当前合法valid适用/
+supersession-revoke与Account/head各原证明先核。Authorization消费exactpolicy/account/
+currentBP03auth，同actor-operation-lineage、scope/dimensionunit/maxamount/validity与
+expectedBudgethead完整；authorized只许可后续非扩张reservation决定，不直接Entry/
+dispatch/capacity/Credential或商业结算。currentOAD路径/适用性未证不能以内部身份免读权
+或由本次未来Budget/Entry/OAD输出自证。
+
+reserve-kind Transition消费原currentauthorized授权，consume/release消费原currentreservation
+及适用proof/cut/expectedpredecessor。Adjustment消费原account/Entry/currenthead/source。
+不能给后两stage无条件加Policy/Account重读或重新发行；各head也不能与Policy/Account
+发行watermark强等。语义Transition发行比较与BP04应用再次序列化分别，不能因已有
+两个候选决定就让consume/release同head双提交。
+
+dispatch成功不证明consumeamount；timeout/dispatch或consumptionunknown保持reservation
+unavailable，不猜消费/释放。release始终要explicitcurrentallowed release-kind与充分不能
+消费proof，或acceptedfutureBP04边界的适用reconciliation；未接受/未知边界不能自造
+宽松路径。retry/clock/operator/telemetry/capacity不恢复额度。Budget调整append-only，
+不得跨account/scope/dimension/unit/lineage、overrelease/overreverse、造商业balance或借capacity。
+
+## Settlement、BP04与BA边界
+
+Scope/Request/Closure/Reopen/Finalization/NoUsage分别载体。Closure为closed/denied/
+unresolved，pending/unknown/possibly-dispatched/missingrequiredsource/unappliedrecognition-
+adjustment/unresolvedapplication/duplicate-conflict/openreservation/reconciliationgap每项阻
+closed，clock/waitexpiry不推零。Reopen需已有exactclosedpredecessor及late/corrected证据/
+currentpolicy/expectedcurrent，opened只许可后续各自适用决定，不直接写Entry或擦closed。
+
+Finalization独立finalized/denied/unresolved，须exactcurrentclosed、fullyappliedUsage/Budget
+watermarks、closedsource/dispatchcuts、nogap。laterobservation不改旧finalized，policy显式
+deny/unresolved/兼容reopen，不默认新Entry。NoUsage独立attested/denied/unresolved，须
+currentclosedcut在acceptedpolicy下证明absence；所有requiredoperation/source关闭、无
+pending/unapplieddecision或Entry、无possiblycommitteddispatch、无unknownBudget。Provider0、
+缺telemetry/空query/timeout/wait-clock/Audit/operator非absenceproof。历史回放和两个水位
+自洽不构成真实jointcut或collector完整性。
+
+BP04按type许可的精确输出应用。member08 generic“allowed”不改各type enum：Usage与
+调整、BudgetTransition/Adjustment用allowed；BudgetAuth authorized只准reserve决定；
+Settlement各保closed/opened/finalized/attested与其原许可输出。合法negative记录不是
+正向Entry/应用watermark许可。R1决定自身由R1发行，不是BP04代造的应用Entry。
+
+Apath原Entry/应用后继、watermark、claim、immutableapplication及适用source-derived
+unsentdurableintent共同提交或皆不提交，输出不预存。Aintent不等B已published；B
+publication与C attempt/receipt/reconcile各事实分开。same决定/payload重放解析原Entry，
+timeout/crash/partial/unknown对账同决定，不semanticreplacement、猜ledger是否已变/zero
+或重复Entry。0251只有无法可靠保accepted语义时停受影响branch返Blueprint，不预定所有
+Apath不可实现。可验证载荷/来源/失败重放协议先属C3，再由App实现耐久事务和真实对账。
+
+BA Adapter保exactrevision/lineage/scope/dimension-unit/sourcecut/decision-Entry-watermarkRefs
+及unknown，不发price/tax/invoice/payment等商业结论，不反写平台。capacity与Budget独立，
+Budgetdenied不造capacitydenialfact，capacityrelease不releaseBudget。
+
+## 复用、缺项与证据界限
+
+0280/0281/0282仍producer_source_mapping_open，原字段/consumer已明不等sourcewriter/
+currentkey已指定。0053/0401仅未闭request分支保owner/phase停止；其它current/normalization/
+protectedsource/原应用协议规范均须具体C3证明，未部署不一概返Blueprint，缺规范不得甩App。
+
+CT18有旧CT15授权模型和Entry/claim/watermark/unknown机制；CT19实际重放CT18调整/
+late-original；CT20有旧CT15与自己的journal、authorization/transition/application分离，
+共同提交为模型，CT15Budgetapplicability非CT20真实reservation；CT21实际重放CT18→19和
+CT20核unapplied/unknown/watermark/reservation，jointcut仍fixture premise，不供真实atomic
+snapshot/collector完整性，也不反向生成adjustment/Budget原reopen输入。只登记相应实际
+r27 synthetic-protected/single-dimension-unit/principal/无ApprovalCredential profile子覆盖，
+不统一称无实现或升当前r34真实source/current/耐久集成，不重跑旧suite。
+
+3scoped OA21/22仅原0305/0315所选路径实际读nativeOAD自身时，B自身Handling/完整
+proof/owncut且无第二OAD；OA42仅0315 actualcurrent/cut后重验。OADcut不代R1Policy/
+Account/semantichead/BP04应用head，不给localrecord/所有stage加readservice/SDK或新Policyread。
+Provider3只真正required平台Provider/外serviceLineage或selectedroute，approval-use仅原
+OAD真实依赖其原usefact，不重扣或要求已consumed许可再次available；Memory不挂全R1。
+
+原28source-case全not_executed，C3全open；静态核查通过，修正独立双审各0/0/0、原P2关闭。原32表/CT297/
+CT298三表/机器/Blueprint/C1不变，r35/r36无真实owner答复，独立信任/OS/kernel/安装执行
+停止点保持，[完整退出条件](CONTRACT_CLOSEOUT.md#固定剩余工作包与退出条件)不缩。

@@ -1,5 +1,10 @@
 # 实施切片计划索引
 
+[CT299 BP03R1原579父当前r34处置](CT299_R34_TECHNICAL_ACCOUNTING_DISPOSITION.md)
+accepted / r34-technical-accounting-disposition：分开Usage/Budget/Settlement与BP04应用，
+核request载体/owner阶段、三source映射、原28未执行case及type-specific正向作用；
+静态核查/修正双审各0/0/0；不改原表或机器，不升完整C2C3和安装执行。
+
 [CT298 BP03R3原890父当前r34处置](CT298_R34_CONTENT_SECURITY_DISPOSITION.md)
 accepted / r34-content-security-disposition：分开四原authority的发行/current/消费与
 真实action phase，核9source/4proof/1DAG及原30未执行case；静态核查/修正双审各0/0/0，

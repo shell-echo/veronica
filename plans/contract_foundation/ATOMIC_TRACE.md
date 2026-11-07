@@ -1,5 +1,9 @@
 # C2 原r29基线、r30 Grant与r31 OAD有限增量
 
+[CT292 原授权11父当前语义](R34_AUTHORIZATION_TRANSACTION_DISPOSITION.md)补19来源，
+旧approvalinput正例不能代写原批准事实，六atomic标签为完整OAD内容；14direct/
+38context分phase，定向验证及实质独立双审各0/0/0，不闭整row/U2/全域C2C3或安装执行。
+
 [CT291 BP00有限206父当前处置](R34_PACKAGE_DISPOSITION.md)已核252原源与35规范
 工作；currentliteral/60-60/replacement角色、独立接受及24历史叶分开，旧表保
 原范围。定向验证及实质独立双审各0/0/0，不替全域C2/C3或source/执行前置。

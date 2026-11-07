@@ -1,5 +1,9 @@
 # C3 来源接口与未证义务
 
+[CT292 OAD评价/完整内容/实际消费](R34_AUTHORIZATION_TRANSACTION_DISPOSITION.md)补11父
+当前字段与19来源，定向验证及实质独立双审各0/0/0；原Approval/Grant/sourcewriter不移给OADissuer，
+native/独立期望及LocalStore原能力不升真实issuer/current或atomicuse，原C3保持。
+
 [CT291 BP00固定包与独立预期](R34_PACKAGE_DISPOSITION.md)已分206父当前职责，
 定向验证及实质独立双审各0/0/0。固定r34helper/真实accepted_inputs调用与CT213/214原证据保范围，
 parse_record返回不等外部三元已认证；不提供业务source/current或执行准入。

@@ -1,5 +1,9 @@
 # C2/C3当前收口路径
 
+[CT292 原授权事务11父](R34_AUTHORIZATION_TRANSACTION_DISPOSITION.md)区分原Approval
+issuer、OAD评价/完整内容和actual重验，19source/30work已核且实质独立双审各0/0/0；只需finite
+approval的三个父分支保未定writer/key，不扩大ordinary无approval前置，原退出保持。
+
 [CT291 BP00包/声明/历史适用](R34_PACKAGE_DISPOSITION.md)已核206父/252源/35规范
 工作，定向验证及实质独立双审各0/0/0；固定r34已有机械保真实能力，不另造trust/store服务；完整
 当前原子/最终Contract绑定/同输入Conformance及C2C3原退出保持。

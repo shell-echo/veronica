@@ -1,5 +1,9 @@
 # C2 原r29基线、r30 Grant与r31 OAD有限增量
 
+[CT298原R3 890父](R34_CONTENT_SECURITY_DISPOSITION.md)分98新+8scoped工作、989direct/
+694context及247源；四type已明first、发行/实际消费/治理action分phase，9+4+1缺项各保，
+静态核查/修正双审各0/0/0，30case未执行/C3全open，原表/机器/完整退出与安装执行不提升。
+
 [CT297 BP03R2原680父](R34_DATA_GOVERNANCE_DISPOSITION.md)当前owner/phase/适用性分派
 成50新work+18scoped OA，696direct/383context与151源，静态核查/修正双审各0/0/0；4producer/
 2sourceproof/5phase不统称Blueprint缺口，旧表/机器和全域C2C3、安装执行边界保持。

@@ -1,5 +1,9 @@
 # C2/C3当前收口路径
 
+[CT298原R3 890父当前语义](R34_CONTENT_SECURITY_DISPOSITION.md)形成98新/8scoped、
+989direct/694context/247导航源；四authority/实际phase及9来源4proof1DAG分开，静态核查/修正双审各0/0/0。
+原30case未执行、C3open，不能由旧r27或商业projection内容接口升全域C2C3退出。
+
 [CT297原R2 680父当前语义](R34_DATA_GOVERNANCE_DISPOSITION.md)分50新/18scoped工作，
 696direct/383context、151当前导航已核，修正双审各0/0/0；精确记内容子覆盖和真实剩余，
 4producer/2sourceproof/5phase不混新owner需求或未部署，原37/scoped4仍未执行，完整退出保持。

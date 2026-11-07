@@ -1,5 +1,9 @@
 # C2/C3当前收口路径
 
+[CT297原R2 680父当前语义](R34_DATA_GOVERNANCE_DISPOSITION.md)分50新/18scoped工作，
+696direct/383context、151当前导航已核，修正双审各0/0/0；精确记内容子覆盖和真实剩余，
+4producer/2sourceproof/5phase不混新owner需求或未部署，原37/scoped4仍未执行，完整退出保持。
+
 [CT296完整原投影内容连接](SOURCE_CONTENT_BINDING.md)补nativewholeRef/完整独立选择与
 DCD数据lineage，原source状态/适用性gap保留，当前/noGit各76组合测试通过，实质独立双审各0/0/0。
 不把reader变数据owner或套spawn祖先/配对，原source/current/实际use与完整退出保持。

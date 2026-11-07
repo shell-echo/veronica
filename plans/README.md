@@ -1,5 +1,10 @@
 # 实施切片计划索引
 
+[CT297 BP03R2原680父当前r34处置](CT297_R34_DATA_GOVERNANCE_DISPOSITION.md)
+accepted / r34-data-governance-disposition：完整分类/Handling、Consent/Privacy、
+Lifecycle与Export逐父核当前owner/phase/适用性和必要工作，静态核查/修正双审各0/0/0；
+不改旧表/机器，不把11项缺口一概上移Blueprint；完整C2C3与安装执行边界保持。
+
 [CT296 原投影完整内容与DCD数据lineage](CT296_PROJECTION_SOURCE_CONTENT.md)
 accepted / projection-source-content：当前/noGit各76组合测试与实质独立双审各0/0/0；复用完整native投影codec，连接独立完整选择及DCD
 数据lineage；reader授权链单独保持，不推dataowner/subject或跨Principal读取许可，

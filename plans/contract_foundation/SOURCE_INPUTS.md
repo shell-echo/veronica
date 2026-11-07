@@ -1,5 +1,9 @@
 # C3 来源接口与未证义务
 
+[CT297 R2完整原父当前分派](R34_DATA_GOVERNANCE_DISPOSITION.md)680父/50新+18scoped工作
+区分registry/policyproducer、profile/physicalsourceproof、四first/一Lifecyclephase，
+CT293–296只对应内容子边；151源/696direct/383context静态核查及修正双审各0/0/0，不移writer/假genesis或关C3。
+
 [CT296原投影bytes/独立选择/DCD](SOURCE_CONTENT_BINDING.md)复用完整nativecodec，核
 数据lineage与双coverage，当前/noGit各76组合测试通过，实质独立双审各0/0/0；wholeprojection不借
 原BA Digest，nativebody没有dataowner/subject映射，认证current及实际访问适用仍open。

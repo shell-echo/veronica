@@ -1,5 +1,9 @@
 # Contract 当前收口板与首个 Application 闭环
 
+[CT294有限C3 Handling内容连接](OPERATION_PAYLOAD_BINDING.md)当前/noGit各49测试及实质独立
+双审各0/0/0；ordinaryprojection完整DHD候选与原操作/OAD/consumer对应，不等完整
+DCD/predicateclosure或actualadmission。下方全域C2C3/安装执行原退出保持。
+
 [CT293 有限C3 payload声明内容关系](OPERATION_PAYLOAD_BINDING.md)已补原bytes/独立
 选择/完整OAD/consumer映射，当前/noGit各24新测试及实质独立双审各0/0/0；只内容边，不
 关闭原source/current/适用性/use或下方全域C2C3，安装执行停止点保持。

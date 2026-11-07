@@ -178,6 +178,46 @@
         "expected_oad"
       ],
       "additionalProperties": false
+    },
+    "HandlingRef": {
+      "allOf": [
+        {
+          "$ref": "urn:veronica:unissued:grant-source-read:v1#/$defs/SourceRefCandidate"
+        },
+        {
+          "properties": {
+            "type": {
+              "const": "DataHandlingDecision"
+            },
+            "authority": {
+              "const": "Data Handling Authority"
+            },
+            "identity": {
+              "$ref": "urn:veronica:unissued:grant-source-read:v1#/$defs/VersionIdentity"
+            }
+          }
+        }
+      ]
+    },
+    "HandlingSelection": {
+      "type": "object",
+      "properties": {
+        "encoding": {
+          "const": "veronica-projection-handling-operation-selection-jcs-v1"
+        },
+        "expected_handling": {
+          "$ref": "#/$defs/HandlingRef"
+        },
+        "expected_request": {
+          "$ref": "urn:veronica:commercial-projection-read:unissued:v1#/$defs/ProjectionHandlingRequest"
+        }
+      },
+      "required": [
+        "encoding",
+        "expected_handling",
+        "expected_request"
+      ],
+      "additionalProperties": false
     }
   }
 }

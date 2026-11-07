@@ -1,5 +1,28 @@
 # 普通投影read原payload与OAD/consumer声明的内容关系
 
+[CT294完整Handling声明连接](../CT294_HANDLING_OPERATION_BINDING.md)复用成熟DHDcodec，
+在下方CT293四方关系上新增完整DHDbytes及独立HandlingSelection。wholeRef与
+OAD/consumer/Selection已知HandlingRef相同，完整request与独立期望、actor/
+action/目的/表示/destination/environment与原请求逐一比；target精确被完整
+coverage覆盖，允许双coverage服务单target，不裁第二项/顺序。DHD自己的policy/
+idempotency/predecessor与OAD独立，不用旧query外壳伪造输入。
+
+新六帧接口每帧64KiB、总384KiB，原四方bind保持。复用_classification_bindings/
+compare/_scope与全六输入source-version检查；known冲突加其它gap仍拒，gap
+不互填。authorizedOAD绑定同exact denied/unresolvedDHD拒绝已知声明矛盾，不
+改nativeoutcome；OAD denied/unresolved与任一DHDoutcome仅核内容，不成准入。
+结果另含DHDnativeoutcome/Digest和两个未证项；当前及49文件noGit各49测试
+（原24+新25）通过，[实质独立双审](CT294_REVIEW.md)各0/0/0，无必要finding；不预称远端同步。
+
+边界始终是完整候选声明内容：DCD只有Ref+outputs，无完整DCD/evidence/
+provenance/registry-classifierpolicy/currentproof；给定顺序非policy/order完整性
+证明。predicates只applicability/ruleRef/sourceRefs，inapplicable不证明accepted
+豁免。原七类未证项外，再保完整classification/evidence/order/原predicate及
+Handling内容合法取得未证。ordinaryprojectionHandling不替读取OAD自身的
+Handling，不借A/B或第二OAD。本片不关全域C2/C3/source/current/实际消费。
+
+## 原四方内容关系
+
 [CT293](../CT293_OPERATION_PAYLOAD_BINDING.md)推进[C1完整accepted r34](BLUEPRINT_INPUT_SCOPE.md)
 下[AT-W07/08/09/10/11](R34_AUTHORIZATION_TRANSACTION_DISPOSITION.md)的一条C3内容边。
 现有nativeOAD只声明原payloadDigest，后检query/decisionDigest都不是原操作bytes。

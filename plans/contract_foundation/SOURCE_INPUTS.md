@@ -1,5 +1,9 @@
 # C3 来源接口与未证义务
 
+[CT300 Core原528父当前分派](R34_AUTHORIZATION_CORE_DISPOSITION.md)保已明Grantowner-key与
+真实原源/current不同，finiteapproval原子writer-key及Credential Revision/use分别未闭；
+38新29scoped/615direct104context/227源静态核查/修正双审各0/0/0，原P2关闭，54case未执行/C3open。
+
 [CT299 R1原579父当前分派](R34_TECHNICAL_ACCOUNTING_DISPOSITION.md)保requestproducer/
 shared字段phase未明与三source映射，各type/current/负面/重放及BP04应用规范独立；
 53新3scoped/619direct5context/185源静态核查/修正双审各0/0/0，28case未执行/C3open，不甩缺规范给App。

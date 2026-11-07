@@ -1,0 +1,11 @@
+{
+  "operation_files_sha256": {
+    "binding.py": "2087eb623e3bd2b15ea350ef86040aad921ab88d22da270e43599f69874a5b39",
+    "protocol.schema.json": "b8ad621f62de62b6d5a8702d98d340fb515c5a5bca4429514ba6e01a6f3d1ebf",
+    "run.py": "49eb40299315beecb0221c3ee900ea76235558cab450b948d2b0b797f3536ffd",
+    "source_binding.json": "6480a2c8459c3ecb7061e94a851b10b15019e18981b852221b5beec16d848a43",
+    "tests/test_binding.py": "fa2aaa2bc703390035feab1daf85891de5fc5b65406b494825bd38135f0f9622",
+    "tests/test_handling.py": "2aba58c87f8d245bf9b921536c139963a8c9a0315f16ec4c54a723da6cba3d54"
+  },
+  "schema_sha256": "dce19ade4c1f8b78ac2dbb90104dd797416639fa4d96d9b8adc7e31a8c7e32ef"
+}

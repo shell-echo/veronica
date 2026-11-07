@@ -1,5 +1,9 @@
 # Contract 当前收口板与首个 Application 闭环
 
+[CT295有限C3完整DCD内容边](CLASSIFICATION_CONTENT_BINDING.md)当前/noGit各46新测试通过，修正独立双审各0/0/0，
+原P2关闭；独立完整选择/双coverage连接、显式DHD v2负面空输出，不等真实数据
+owner/lineage/source、registry-policy-current或原predicate闭合。完整C2C3/C4及安装执行退出保持。
+
 [CT294有限C3 Handling内容连接](OPERATION_PAYLOAD_BINDING.md)当前/noGit各49测试及实质独立
 双审各0/0/0；ordinaryprojection完整DHD候选与原操作/OAD/consumer对应，不等完整
 DCD/predicateclosure或actualadmission。下方全域C2C3/安装执行原退出保持。

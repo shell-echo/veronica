@@ -1,5 +1,9 @@
 # C2 原r29基线、r30 Grant与r31 OAD有限增量
 
+[CT295完整DCD声明边](CLASSIFICATION_CONTENT_BINDING.md)连接全部双coverage DCD、独立
+完整期望及source/表示/outputs，显式DHD v2保负面空输出；当前/noGit各46新测试通过，修正独立双审各0/0/0，
+原P2关闭，原表及source/current/数据owner真实映射、全域C2C3边界保持。
+
 [CT294完整Handling连接](OPERATION_PAYLOAD_BINDING.md)把候选DHD完整内容/独立期望
 连原payload与OAD/consumer，保双coverage及不同owner字段。当前/noGit各49测试
 通过，实质独立双审各0/0/0，不闭完整分类/原predicate/current或全域C2C3，原表保持。

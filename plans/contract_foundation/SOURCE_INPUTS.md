@@ -1,5 +1,9 @@
 # C3 来源接口与未证义务
 
+[CT295完整DCD/独立期望/Handling](CLASSIFICATION_CONTENT_BINDING.md)保数据侧subject/
+lineage/owner不从reader推导，source/表示/outputs逐项连完整双coverage；当前/noGit各46
+新测试通过，修正独立双审各0/0/0，原P2关闭。v2精确负面空输出不改旧codec/锁，原producer/current/数据映射仍open。
+
 [CT294候选Handling完整内容连接](OPERATION_PAYLOAD_BINDING.md)核wholeRef/独立request/
 六scope维/完整coverage，当前/noGit各49测试及实质独立双审各0/0/0；DCD/evidence/registry/
 classifierpolicy及原predicate/current仍未证，不改sourceowner或关执行前置。

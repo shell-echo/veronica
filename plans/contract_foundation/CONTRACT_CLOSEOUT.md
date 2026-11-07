@@ -1,5 +1,9 @@
 # Contract 当前收口板与首个 Application 闭环
 
+[CT297有限C2 R2 680父当前处置](R34_DATA_GOVERNANCE_DISPOSITION.md)形成50新+18scoped/
+696direct/383context和151来源，静态核查/修正双审各0/0/0；原owner/实际phase与11类原缺项分别保，
+case未执行/C3全open，不以旧计数或内容组件升完整C2C3C4，安装执行退出保持。
+
 [CT296有限C3原投影内容边](SOURCE_CONTENT_BINDING.md)当前/noGit各76组合测试通过，实质独立双审各0/0/0；
 nativewholebytes/独立字面选择/DCD数据lineage对应，原BA事实、认证current、实际
 读取适用/owner-subject仍未证，不升完整C2C3C4/Gate或安装执行退出。

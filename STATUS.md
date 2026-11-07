@@ -1,5 +1,10 @@
 # Veronica 项目状态
 
+[CT297 BP03R2原680父当前处置](plans/CT297_R34_DATA_GOVERNANCE_DISPOSITION.md)
+accepted有限C2：680父/50新work+18scoped OA、696direct/383context、151来源已形成；
+当前owner/phase/适用性与四producer/两sourceproof/五phase分开，37原case和scoped4仍
+未执行；静态核查及修正双审各0/0/0，原P2已闭。原表/机器/C1与全域C2C3、真实源/安装执行停止点保持。
+
 [CT296 原投影完整内容与DCD数据lineage](plans/CT296_PROJECTION_SOURCE_CONTENT.md)
 accepted：当前/noGit各76组合测试（原46+新30）通过，57文件noGit/实质独立双审各0/0/0；wholebody/
 独立完整选择/DCD数据lineage连接，reader链单独保持，不推dataowner或跨Principal

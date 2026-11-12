@@ -2,7 +2,7 @@
 
 ## 状态、目标与权威输入
 
-`in_progress / r34-reliability-disposition`。Root唯一writer，写前从clean main临时锁execution
+`accepted / r34-reliability-disposition`（有限静态 C2 处置；不等完整 C2/C3）。Root唯一writer，写前从clean main临时锁execution
 baseline于会话。核O-04-0001..0818完整818父；[完整C2/C3退出](contract_foundation/CONTRACT_CLOSEOUT.md#固定剩余工作包与退出条件)
 保持，不把相同文字定位、旧模型或本有限分派标当前全域闭合。
 
@@ -57,13 +57,34 @@ Memory6/Provider3/approval-use仅该实际required边保U2，r35/r36待真实own
 66原case未执行/C3全open；物理endpoint认证/完整覆盖/耐久claim/fence排序及独立供给信任/
 OS/kernel/安装执行停止点保持。
 
+Scoped复用只保留逐父、逐来源的可证交集，不以整段source的全部父项闭包替代。R1-W17/18/19
+各复用O-04-0109、0120–0124/M08-U0023；R1-W20复用0124、0126–0133、0135–0136/
+M08-U0023、U0024、MD-U1117；R1-W21复用0125、0134、0140/U0024、MD-U1120；R1-W22
+复用0067–0070、0085、0093–0100、0123/U0018–U0020、U0023；R1-W23复用0109、
+0137–0138、0141/U0023、MD-U1117、MD-U1121。Core C-W08复用0311、0313、0319、
+0411、0416/U0047、U0052；C-W10复用0391、0402、0417/U0050、U0052；C-W11复用
+0322–0371、0385/U0048、U0049；C-W12复用0318、0328、0335、0342、0372–0375、
+0382、0387、0390–0391、0755/U0047–U0050，其中0755仅stage-DAG子关系；C-W14复用
+0432–0434/U0053。AT-W06复用0311、0411/U0047、U0052；AT-W11复用0383–0386、
+0391、0400–0404、0417–0418/U0049、U0050、U0052。OA-G42仅复用同一组actual-current
+父项。R2-W39复用0474、0478/U0057、U0058；R2-W43复用0474–0476、0481–0482/
+U0057、U0058。总计17项scoped work。U0053的历史route父保原attempt知识，不恢复current
+positive；0745等聚合source-proof父不自动扇出到scoped work。
+
+排除AT-W07：现有cleanup父项尚无可精确对应的OAD exact-operation/target/initial-spawn
+子关系；排除OA-G21/G22：它们只规定native OAD B披露自身Handling/负面闭包，BP04
+cleanup没有对应predicate；cleanup父项无approval-use required edge，故不引入AT-W12。
+R2-W39/W43不覆盖U0056 callback/poll或U0059 migration。上述排除是精确适用性处置，
+不是相邻来源缺项；若后续权威输入变化，须先重新索引并核交集。
+
 ## 所有权、白名单与验证
 
 Root写12路径：STATUS.md、plans/README.md、本计划；contract_foundation下
 R34_RELIABILITY_DISPOSITION.md、CT301_REVIEW.md、ATOMIC_TRACE.md、C2_C3_COMPLETION_PATH.md、
 SOURCE_INPUTS.md、CONTRACT_CLOSEOUT.md；traceability下r34_reliability_disposition.csv、
 r34_reliability_work.csv、r34_reliability_sources.csv。原32表/当前前片表、机器/锁/工具/测试/
-Blueprint/C1均不改。私有证据只.checks/ct301-20261107，沿用唯一恢复checkpoint。
+Blueprint/C1均不改。私有证据仅放 `plans/contract_foundation/.checks/ct301-20261107/`；本次
+checkpoint 为其中的 `CT301_CHECKPOINT.md`，恢复依据为 tracked STATUS、本计划与该 checkpoint。
 
 核818原父/完整16列join、342源current字面/kind/reason/原反边、实际phase/owner/适用，
 新work与scoped原owner-duty-phase五预期/来源、direct/context/source-work正反无悬空，
@@ -86,9 +107,13 @@ high请求，独立后端运行元数据不可见；只读文件/Git/规范/现�
 Rollback用新显式提交，不重写共享历史。有限C2不能缩完整退出、真实sourceproof、Contract
 规范编码或App真实机制责任；C3/运行准入仍待对应独立证据。
 
+本次静态核验与两路独立只读审查已记录于 [CT301_REVIEW.md](contract_foundation/CT301_REVIEW.md)。三表结构、逐父/逐来源交集、双向引用和状态字段均闭合，未发现 P1/P2/P3 阻断 finding。12 个前段 `BP-W001..BP-W012` work（覆盖 `O-04-0001..0054`）的 `phase_expectation` 仍只有角色级文案；accepted r34 对这些 scope/authority 段没有给出更细 phase tuple，因此该字段只作为未决角色边界，不能作为 phase proof。后继 C3 必须逐父补充可执行的 writer→consumer→actual-action phase，或明确保留 unknown；不得由通用文案合并多 phase。排除的 AT-W07、OA-G21/G22、AT-W12 以及 R2 的 U0056 callback/poll、U0059 migration 已在审查记录中逐项绑定原 work/source/parent 证据；当前三表不把它们纳入 scoped 交集。
+
 ## 当前交接点
 
-当前交付仅是本计划与计划索引，逐父处置表、工作表和来源表尚未生成；静态验证、独立审查、
-提交发布及PR均未开始。本切片因用户优先处理其他任务而暂停。恢复后先核对当前main、三棵树、
-分支及实际远端是否仍对齐，再从本白名单开始写表；沿用以上CT276/CT280/CT297–300证据，
-不重查无变化输入。仅计划阶段证据不代表任何C2父已处置，也不关闭C3或运行前置。
+当前工作区包含逐父处置表、work表、source表，以及本计划中的scoped关系说明；三表已完成
+标准 CSV 解析、原16列逐行比对、UTF-8/LF往返、引用双向闭合和两路独立只读审查，结果见
+`CT301_REVIEW.md` 与任务私有 checkpoint。该有限结果可提交发布，但 818 父的 C3、66
+case、真实 source/effect、完整 phase proof、安装与执行前置仍保持 open/关闭；不得把本片
+提升为完整 C2/C3、Gate 或生产准入。发布后按 `CONTRACT_CLOSEOUT.md` 继续选择首个不越权
+的可派发切片。

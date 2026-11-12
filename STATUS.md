@@ -1,9 +1,12 @@
 # Veronica 项目状态
 
 [CT301 BP04完整原818父当前r34处置](plans/CT301_R34_RELIABILITY_DISPOSITION.md)
-执行暂停：当前仅完成独立计划和索引，尚未生成逐父/工作/来源表，尚无定向验证、独立双审或PR。
-恢复后从本计划继续；复用CT276 member08来源定位、CT280 ADR区间、CT297–300已审子覆盖，
-不重查不变证据。818父/342源/66原case范围及物理effect/真实来源/安装执行停止点已记入计划。
+accepted有限C2（静态处置）：818父/342源/209 work（192 new+17 scoped）已完成标准 CSV
+解析、原16列逐行保留、逐父/逐来源交集、direct/context/source-work 双向闭合、UTF-8/LF
+往返和两路独立只读审查（P1/P2/P3=0/0/0）。12 个前段 work 的 phase 仍只有角色级
+文案，不能作为 phase proof；排除项的逐项证据见 `plans/contract_foundation/CT301_REVIEW.md`。
+66 原case 未执行、C3 全部 open、真实 source/effect、完整 phase proof、安装执行及独立信任
+前置继续关闭；本片不提升为完整 C2/C3、Gate 或生产准入。发布后按 closeout 顺序继续后继切片。
 
 [CT300 BP03 Core原528父当前处置](plans/CT300_R34_AUTHORIZATION_CORE_DISPOSITION.md)
 accepted有限C2：38新29scoped工作、615direct104context与227源/95补充父已形成，静态核查/修正独立双审各0/0/0，原P2已闭。

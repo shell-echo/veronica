@@ -1,7 +1,7 @@
 # 实施切片计划索引
 
 [CT301 BP04原818父当前r34处置](CT301_R34_RELIABILITY_DISPOSITION.md)
-in_progress（执行暂停，仅计划与索引已提交；逐父实施尚未开始）/ r34-reliability-disposition：publication/accounting/Dispatch/resource-cleanup/
+accepted有限C2（静态处置；三表与审查记录已提交，完整C2/C3仍open）/ r34-reliability-disposition：publication/accounting/Dispatch/resource-cleanup/
 Provider/capacity/event/operability/OBS/RP按原writer和actualphase分派，保四policy映射/
 八sourceproof/五phase及66未执行case；不改原表/机器，不升完整C2C3或安装执行。
 

@@ -1,5 +1,8 @@
 # 实施切片计划索引
 
+[CT305 member11 四个增量的 r34 当前桥接](CT305_MEMBER11_INCREMENT_RECONCILIATION.md)
+in_progress：Grant/installation/provisioning/OAD 共46个 source 的跨版本当前行段、owner/phase/case边界桥接；不将 source 定位或未执行 case升级为全域 C2/C3。
+
 [CT300 BP03 Core原528父当前r34处置](CT300_R34_AUTHORIZATION_CORE_DISPOSITION.md)
 accepted / r34-authorization-core-disposition：旧R1授权ADR按R6逐项重新支持，已明Grant
 issuer/key不再pending，GR/AT/OA实际限域复用；静态核查/修正双审各0/0/0，原P2关闭；保Approval-use/Credential原source与phase

@@ -1,5 +1,10 @@
 # C2 原r29基线、r30 Grant与r31 OAD有限增量
 
+[CT305 member11 四个增量](R34_MEMBER11_INCREMENT_RECONCILIATION.md)从实际 main 桥接
+r30 Grant 16、r34 installation 4、r33 provisioning 3、r31 OAD 23 个 source 到
+r34 当前行段；source/owner/phase/case 只复用既有表，46 个 source 不等46 个义务或
+完成率，case 与真实 source/current 仍未执行。
+
 [CT300 Core原528父](R34_AUTHORIZATION_CORE_DISPOSITION.md)分38新29scoped工作，615direct/
 104context与227源/95补充父；Grant已明owner-key、原use缺口和实际carrier/phase各分。
 静态核查/修正双审各0/0/0，原P2关闭；54case未执行/C3open，原表/机器与完整退出保持。

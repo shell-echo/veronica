@@ -967,6 +967,10 @@ CT76 的[终态谓词](../../spec/contract/candidates/execution_terminal_trace_v
 
 ## 固定剩余工作包与退出条件
 
+[CT305 member11 增量桥接](R34_MEMBER11_INCREMENT_RECONCILIATION.md)仅核定四个已有
+增量入口（Grant/installation/provisioning/OAD，共46 source）的当前行段和责任边界；
+不替代 C2 全域原子闭包、C3 规范 source/current、未来 case 或真实安装/执行。
+
 以下7包是收口管理边界，不是7个新平台Gate或“还剩7次切片即可上线”的承诺。
 每包都须另建独立索引计划才能写对应源码；未知项归入明确阻塞，不自动追加CT绕开退出条件。
 

@@ -1,9 +1,10 @@
 # Veronica 项目状态
 
 [CT304 当前来源逐父语义桥接与有效ADR待办](plans/CT304_R34_CURRENT_SOURCE_RECONCILIATION.md)
-in_progress：414原source/3新声明及1370经父路由已形成，BP05的79无父条目保具体
+accepted有限C2：414原source/3新声明及1370经父路由已核，BP05的79无父条目保具体
 context限制；60有效ADR列2232已有main父处置/2162尚无当前处置，非全域总数或完成率。
-三组owner/Scenario、真实source/current、完整C2/C3及安装执行仍未闭；验证/双审待验。
+原字段/集合/行段/声明角色/CSV/链接/diff通过，未参与实现者双审各0/0/0。
+三组owner/Scenario、真实source/current、完整C2/C3及安装执行仍未闭。
 
 [CT300 BP03 Core原528父当前处置](plans/CT300_R34_AUTHORIZATION_CORE_DISPOSITION.md)
 accepted有限C2：38新29scoped工作、615direct104context与227源/95补充父已形成，静态核查/修正独立双审各0/0/0，原P2已闭。

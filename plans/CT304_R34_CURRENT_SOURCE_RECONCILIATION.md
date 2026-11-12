@@ -2,7 +2,7 @@
 
 ## Scope、阶段与所有权
 
-in_progress / r34-source-semantic-bridge。Root 为唯一 writer。实际 main execution
+accepted / r34-source-semantic-bridge（仅本有限Repository交付）。Root 为唯一 writer。实际 main execution
 baseline 临时锁定于任务上下文；本片不依赖未合并 CT301/302/303。CT303 的
 Provider 三 producer 停止点与原有限双审结论只作为会话已知范围，不导入其文件、
 覆盖或通过声明。完整 C2/C3 持续目标按既有退出条件推进。
@@ -59,15 +59,19 @@ Memory6/Provider3/approval-use writer/key 或 Scenario 自身 current。
 当前 source bridge 是有限 C2 输入，不是来源认证、全域语义穷尽或 C3 关闭。
 三组 owner/Scenario 待决定、真实 source/current、独立信任、OS/kernel/资源与
 安装执行停止点保留。C2/C3 仍 in_progress，C4–C7 按原条件，不用累加局部
-pass 替最终同输入验收。实质范围变动先修改本计划；结果/审查待实际完成登记。
+pass 替最终同输入验收。实质范围变动先修改本计划；实际结果与审查见下。
 
-## 定向验证结果（独立审查前）
+## 定向验证与审查结果
 
 414原字段/原反边/current原文行段、79 BP05无父context分类、3新增声明角色、
 1370唯一source/父/disposition关系及957父、60 effective完整有序/58 literal/
 两替换与2162 pending原父均通过标准CSV和原表独立集合核对；所有当前父含义
 均取真实main逐父行，direct/context保独立列。UTF8/LF/CSV精确往返、13个新
-文档链接及diff check通过。首个检查中只读校验器的defaultdict空key副作用
-使集合期望误含前行pending项，已改用非空既有行集合并重新通过；产品表未因此
-改变，不隐藏失败或弱化pending断言。原suite/领域case/安装执行未运行。
-独立双审待精确candidate；剩余状态与停止点不变。
+文档链接及diff check通过。原suite/领域case/安装执行未运行。
+未参与设计/实现者两路独立只读审查均从原r34推五类预期，核精确候选全部12路径，
+各P1/P2/P3=0/0/0，无必要finding；见[审查](contract_foundation/CT304_REVIEW.md)。
+实质冻结后仅本计划/STATUS/索引/审查页登记结果，三表/说明及四导航不变，
+登记增量另复核。没有Scope偏差；60ADR仅完整inventory和原关联父路由，不是
+全部当前逐谓词复审。原表/机器/Blueprint/C1与未合并分支均保持。
+指定default/gpt-6-astra/high调用参数可核，独立backend运行元数据不可见。
+剩余状态与停止点不变。

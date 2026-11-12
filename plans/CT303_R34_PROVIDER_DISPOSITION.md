@@ -2,7 +2,7 @@
 
 ## 状态与目标
 
-`in_progress / r34-provider-disposition`。Root 为唯一 writer。目标是从当前 accepted r34
+`accepted / r34-provider-disposition-static-closed`。Root 为唯一 writer。目标是从当前 accepted r34
 重核 Provider 两个正文章节关联的79个原 BP02 父项，将引用消费、binding current-use、
 configuration/activation、BP03/BP04边界及三个原fact producer缺口分开；形成可直接派发
 的有限 C2 当前语义/阶段/工作对应，不把整个 BP02 或 Provider 全生命周期宣称完成。
@@ -62,3 +62,12 @@ source-parent-work direct/context双向集合、work身份/scope、UTF8/LF/逐�
 副作用/子代理；先从原需求推场景，再审内容。模型请求与可见后端元数据分别说明。
 必要finding闭后收口并按授权发布。Rollback用新的显式提交，不改写现有分支或共享历史。
 全域C2/C3、U2/U3、独立信任/隔离与真实安装执行前置保持未闭。
+
+## 本片验收与剩余工作
+
+79父原16列/12源十列、selected集合、正文与联合ADR当前定位、79direct/11context父-work、
+31direct/3context source-work、20项工作作用域、UTF8/LF/CSV往返、链接及12路径diff check
+通过。两路未参与作者从原规范推场景后审精确candidate，各P1/P2/P3=0/0/0，无必要finding。
+仅有限静态C2处置accepted，不代表C3、原130case、917未选父或完整Provider/BP02完成。
+三原fact producer仍分别blocked，真实source/current与所有执行停止点保持，无旧suite新跑。
+本片无实质范围偏差；main独立分支和CT301/302保留关系在任务上下文核实际引用，不改写历史。

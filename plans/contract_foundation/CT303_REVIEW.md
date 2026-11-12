@@ -28,7 +28,11 @@ G17–19 blueprint_blocked，所有C3 open/case not_executed。UTF8/LF/标准CSV
 行列/唯一性通过，当前main祖先关系核对通过；12路径/链接与diff check交付前核对。
 CT10 binding/native/history及CT40 encoding仅静态检查，五类架构预期按下文核对。
 
-两路精确候选独立只读审查待完成，未据候选提前宣称accepted。
+两路未参与作者从原需求/r34推导五类场景后独立审精确候选，均P1/P2/P3=0/0/0，无必要finding。
+一路重点逐父含义/owner/phase，一路重点选择/原列/正反边/机器证据范围；两路均核对完整
+适用ADR及既有入口而非背书作者结论。12路径/局部链接/diff check通过，原表/机器未改。
+仅有限静态C2 accepted，所有本片工作/C3/case和上述剩余范围仍按原状态；没有执行证据提升。
+两路全程只读、无联网/作者或领域代码/旧suite/子代理，命令均结束，无遗留进程。
 不运行作者候选、旧suite/领域case、真实source/Provider/安装执行。
 
 ## 重点验收场景（架构预期，非执行）

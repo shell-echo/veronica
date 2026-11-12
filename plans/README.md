@@ -1,8 +1,9 @@
 # 实施切片计划索引
 
 [CT303 r34 Provider引用、配置与激活有限处置](CT303_R34_PROVIDER_DISPOSITION.md)
-in_progress / r34-provider-disposition：从main独立推进79原父当前含义/owner/phase与后继工作，
-不依赖CT301/302候选；三个原fact producer和全域C2/C3/真实source/安装执行保持未闭。
+accepted有限静态C2 / r34-provider-disposition-static-closed：main独立79父/12源/20工作，
+正反关系/原列/阶段核查及精确独立双审各0/0/0；不依赖CT301/302。三个原fact producer、
+917未选父/原130case与全域C2/C3/真实source/安装执行保持未闭。
 
 [CT300 BP03 Core原528父当前r34处置](CT300_R34_AUTHORIZATION_CORE_DISPOSITION.md)
 accepted / r34-authorization-core-disposition：旧R1授权ADR按R6逐项重新支持，已明Grant

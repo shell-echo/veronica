@@ -3,7 +3,7 @@
 [CT305 member11 增量桥接](R34_MEMBER11_INCREMENT_RECONCILIATION.md)固定四块共46个
 source 的当前位置与既有责任边界：Grant/installation/provisioning/OAD 的 owner、
 phase、case 和失败/重放限制分别保留，不因跨版本同文、R6 标记或列表覆盖产生新的
-source authority、实际读取或安装准入。
+source authority、实际读取或安装准入；本片验证与独立双审各0/0/0。
 
 [CT300 Core原528父当前分派](R34_AUTHORIZATION_CORE_DISPOSITION.md)保已明Grantowner-key与
 真实原源/current不同，finiteapproval原子writer-key及Credential Revision/use分别未闭；

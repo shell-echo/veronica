@@ -2,7 +2,7 @@
 
 ## Scope、阶段与所有权
 
-in_progress / `r34-member11-increment-reconciliation`。Root 是唯一 writer；执行
+accepted / `r34-member11-increment-reconciliation`（仅本有限 Repository 交付）。Root 是唯一 writer；执行
 baseline 锁定为实际 `main@1e4dd6472f9fd38b88fd6563129e39bdfe59564e`，不依赖未合并
 CT304、CT303 或其它分支。范围是 member11 当前四个增量的有限静态桥接，共 46 个
 source 单位：Grant 16、initial installation 4、original provisioning 3、OAD
@@ -55,7 +55,19 @@ writer/key、Scenario 自身 current、真实信任/隔离/资源前置仍保持
 保留 diff 并先更新本计划；不以跨 revision 同文覆盖矛盾。恢复条件是相关原 owner
 决定和可验证 current/source 输入，不是增加一个别名或把有限处置标为完成。
 
+## 验证与独立审查结果
+
+四块 46 source 的字段/行段/关系逐项核对通过：Grant 16/16、provisioning 3/3
+为 `literal_equal`，OAD 23 中 22 为 `literal_equal`、`OR31-S053` 仅保留
+`ADR-BP03-001-R3 -> R6` 差异；installation 4 个 source 对应 214 obligations/
+226 cases。现有 source/obligation/case 反向集合无遗漏，owner/phase/consumer/gap
+只复制已有处置；Grant/provisioning/OAD 全部 `not_proven_here`/`not_executed`，
+installation obligations/cases 全部 `not_proven_here`/`not_executed`。正常/单错/
+unknown/replay/phase 边界保持拒绝或 unresolved。`git diff --check`、路径和链接核对
+通过；两位未参与实现者对精确候选及 EOF 修正增量独立审查均 P1/P2/P3=0/0/0，
+无必要 finding。
+
 完成条件：四块 46 source 的字段/行段/关系逐项核对，现有 source/obligation/case
 反向集合无遗漏，owner/phase/consumer/gap 只复制已有处置，正常/单错/unknown/
-replay/phase 边界写清；`git diff --check`、路径和链接核对通过，随后由两位未参与
-实现者审精确 candidate。接受只表示有限 C2 source bridge，C2/C3 仍 `in_progress`。
+replay/phase 边界写清；`git diff --check`、路径和链接核对通过，且两位未参与
+实现者已审精确 candidate。接受只表示有限 C2 source bridge，C2/C3 仍 `in_progress`。

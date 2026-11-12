@@ -34,5 +34,6 @@ from the referenced tables; no field is inferred from a matching line number.
   downstream operation; drift, revocation, replay and phase mismatch remain negative.
 
 All four families retain `not_proven_here`/`not_executed` where their referenced tables
-say so. This page is a finite C2 input and does not close C3, real source/current,
-independent trust, isolation, installation or execution.
+say so. CT305 static verification and independent two-way review are complete with
+P1/P2/P3 `0/0/0`. This page is a finite C2 input and does not close C3, real
+source/current, independent trust, isolation, installation or execution.

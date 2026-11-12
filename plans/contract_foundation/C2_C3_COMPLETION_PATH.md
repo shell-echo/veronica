@@ -3,7 +3,7 @@
 [CT305 member11 四个增量](R34_MEMBER11_INCREMENT_RECONCILIATION.md)从实际 main
 桥接46个 r30/r33/r31/r34 source 到当前 r34 行段，明确 Grant、独立 installation、
 original provisioning 与 OAD lawful-read 的 owner/phase/consumer/case 边界；有限
-source bridge 不关真实 source/current、C3、安装执行或全域退出。
+source bridge 已完成有限静态验证与独立双审各0/0/0，但不关真实 source/current、C3、安装执行或全域退出。
 
 [CT300 Core原528父当前语义](R34_AUTHORIZATION_CORE_DISPOSITION.md)形成38新29scoped、
 615direct104context/227源；当前Grantowner-key已明，Approval原子及Credential Revision/use

@@ -1,7 +1,7 @@
 # Veronica 项目状态
 
 [CT305 member11 四个增量的 r34 当前桥接](plans/CT305_MEMBER11_INCREMENT_RECONCILIATION.md)
-in_progress：Grant 16、installation 4、provisioning 3、OAD 23 共46 source 已锁定范围；当前桥接、验证和双审待完成。所有 case、真实 source/current、安装与执行继续关闭。
+accepted有限C2：Grant 16、installation 4、provisioning 3、OAD 23 共46 source 已桥接；定向验证和独立双审均0/0/0。所有 case、真实 source/current、安装与执行继续关闭。
 
 [CT300 BP03 Core原528父当前处置](plans/CT300_R34_AUTHORIZATION_CORE_DISPOSITION.md)
 accepted有限C2：38新29scoped工作、615direct104context与227源/95补充父已形成，静态核查/修正独立双审各0/0/0，原P2已闭。

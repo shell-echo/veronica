@@ -60,8 +60,9 @@ case `not_executed`，原 obligation 均 `definition_gap`。沿用已核 r26–r
 
 完成条件是：43 个 source 的行段与五区段无遗漏；32/11 source disposition、123 个
 唯一 obligation 反向集合与原表一致；每个区段的 owner/phase/consumer/gap 只引用已有
-处置；normal、single-fault、unknown、replay、phase mismatch 边界明确保持拒绝或
-`unresolved`；`git diff --check`、路径和链接核对通过；两位未参与实现者对最终
+处置；normal 保留各本类型的合法有限结果、有效 same-payload 重放保幂等；single-fault、
+unknown、非法重放和 phase mismatch 按本条原规则拒绝或 `unresolved`；
+`git diff --check`、路径和链接核对通过；两位未参与实现者对最终
 candidate 完成独立只读审查且 P1/P2/P3 为 `0/0/0`。
 
 命中停止条件或独立审查发现语义问题时保留 diff，先修正本计划或回滚未发布提交；已

@@ -1,9 +1,9 @@
 # 实施切片计划索引
 
 [CT302 accepted r34剩余source/current核定](CT302_R34_CURRENT_SOURCE_RECONCILIATION.md)
-in_progress / r34-current-source-reconciliation：承接CT301后首个不依赖owner新决定的全域当前源核定，
+accepted有限静态核定 / r34-current-source-reconciliation-static-closed：承接CT301后首个不依赖owner新决定的全域当前源核定，
 已形成member10/11/12与四份BP05 ADR的240源定位（81处位移）、975direct/406context经父关联；
-原十列与79无父未决保持，静态核查已通过、精确双审待完成；当前分支堆叠于CT301，待其进入main，非直接main分支。不改Blueprint/C1/原表，不把定位或同字节升为C2/C3/Gate。
+原十列与79无父未决保持，静态核查通过、精确独立双审各0/0/0；当前分支堆叠于CT301，待其进入main，非直接main分支。不改Blueprint/C1/原表，不把定位或同字节升为C2/C3/Gate。
 
 [CT301 BP04原818父当前r34处置](CT301_R34_RELIABILITY_DISPOSITION.md)
 accepted有限C2（静态处置；三表与审查记录已提交，完整C2/C3仍open）/ r34-reliability-disposition：publication/accounting/Dispatch/resource-cleanup/

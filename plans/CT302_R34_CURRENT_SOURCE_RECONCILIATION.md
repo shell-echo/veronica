@@ -2,7 +2,7 @@
 
 ## Scope and objective
 
-`in_progress / r34-current-source-reconciliation`。本切片依赖 CT301 的静态处置，承接 C2 首个可派发
+`accepted / r34-current-source-reconciliation-static-closed`。本切片依赖 CT301 的静态处置，承接 C2 首个可派发
 工作，处理 closeout 所列“全域当前源核定”中尚未形成独立当前桥接的 BP05 240 个源单位：
 member10、member11、member12 与四份有效 BP05 ADR。目标是把 legacy source unit、accepted
 r34 current member/line span、revision/identity 关系、source kind/disposition/reason、
@@ -63,3 +63,16 @@ owner/current/phase 语义闭合或真实 source。Repository 的 PR 与合并�
 CT302 当前候选分支堆叠在 CT301 分支上，不是从当前 main 直接分支；当前 main 尚未
 含 CT301。保留此集成依赖，不改写历史。CT301 进入 main 前，只可提供候选或以
 CT301 分支为 base 的依赖 PR，不能将其发布为已满足依赖的 main-based 候选；最终合并由人工执行。
+
+## 验证、审查与偏差
+
+两表 240 source / 1381 edge 静态检查通过：原十列逐行保持、81 个 current 位移、
+section/canonical ADR、860 原父反边、975 direct / 406 context 经父关联、79 个无父
+来源有界负向、UTF-8/LF/CSV 往返与实际路径均核对。两路未参与作者的精确候选只读
+审查均 P1/P2/P3=0/0/0，无必要 finding。具体覆盖与限制见
+`contract_foundation/CT302_REVIEW.md`。仅有限静态核定 accepted；C3 和全部领域 case
+状态仍为 open/not_executed。没有运行旧 suite 或 CT301/领域 case。
+
+实施前已把补充关系表和有限负向查询纳入计划；没有修改上游含义或扩大到真实来源证明。
+CT301 未进入 main 的集成依赖保持；发布候选不代表该依赖已解除。后续仍须核定 79 个
+无父来源的实际语义适用、owner 恢复、全域原子双向覆盖与 typed source/current/phase。

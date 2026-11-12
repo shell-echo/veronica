@@ -17,7 +17,8 @@ Evidence/current/适用前序。MR3/41与MD27/89/33/95的角色区分成立，79
 414原十字段和顺序、417 current全文/精确行段、原obligations逆向关系及1370
 唯一source/parent/disposition、957父均吻合；复制meaning/owner/phase/适用性/
 direct/context与实际main相符。115原无父项（含BP05 79）全部保留，context
-引用同成员/section或同ADR，非新source→work或运行依赖。
+引用同文件的section/ADR；仅三条当前声明新增行按包级声明关系引用README的
+MR-U0040/MR-U0041，均非新source→work或运行依赖。
 
 60 ADR按actual effective声明完整同序，frame与owner标签准确；58完整frame
 相对r29逐字相同、恰两替换。原九域重建4394 ADR关联父，2232有main引用、

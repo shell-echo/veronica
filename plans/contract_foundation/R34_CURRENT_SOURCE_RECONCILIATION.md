@@ -50,8 +50,9 @@ member12的11以及四 BP05 ADR 的40个单位：
 | Owner标签 | 4 | 仅本ADR命名角色，按Decision和对应成员限制writer/consumer；不是issuer认证，也不能取得其它owner事实。 |
 | ADR Context段 | 4 | 明确不供应完整下游决定、实现/成熟度或其它owner事实；限制性含义保留，不能仅当无义metadata删除。 |
 
-`context_source_ids`只提供相同section或同ADR的可审查正文入口；不是新的
-source→work、authority或运行依赖边。Context中“没有完整下游决定”不能
+`context_source_ids`只提供同文件的相同section或同ADR可审查正文入口；三条
+当前声明新增行另按包级声明关系显式引用README的MR-U0040/MR-U0041。它们不是
+新的source→work、authority或运行依赖边。Context中“没有完整下游决定”不能
 反推整域都需新Blueprint决定；已明确的关系可继续编码。原Scenario自身
 current的真正待决含义仍保持 WD-G28，而非发明Scenario head或撤销服务。
 

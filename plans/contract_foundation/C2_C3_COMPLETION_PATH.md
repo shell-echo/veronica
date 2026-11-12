@@ -1,5 +1,9 @@
 # C2/C3当前收口路径
 
+[CT303 Provider79父有限处置](R34_PROVIDER_DISPOSITION.md)可从main独立推进，不依赖
+CT301/302候选；引用结构与四已明Lifecycle事实可继续，三原fact初发issuer/source seam
+仍待新accepted决定。配置/激活/work/cleanup各保phase，不退出全域C2/C3或安装执行前置。
+
 [CT300 Core原528父当前语义](R34_AUTHORIZATION_CORE_DISPOSITION.md)形成38新29scoped、
 615direct104context/227源；当前Grantowner-key已明，Approval原子及Credential Revision/use
 原source-key缺口分别保留，54case未执行/C3open，静态核查/修正双审各0/0/0，原P2关闭，完整退出保持。

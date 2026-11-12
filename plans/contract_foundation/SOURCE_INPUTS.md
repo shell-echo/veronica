@@ -1,5 +1,9 @@
 # C3 来源接口与未证义务
 
+[CT303 Provider当前边界](R34_PROVIDER_DISPOSITION.md)分开79原父的三原Ref消费/初发缺口、
+binding current决定、四已名Lifecycle事实及BP03/BP04原输入。CT10/40只保r27 synthetic
+机械范围；可信issuer/source/current/实际predicate仍须C3，不把清理未知或旧receipt升为可用。
+
 [CT300 Core原528父当前分派](R34_AUTHORIZATION_CORE_DISPOSITION.md)保已明Grantowner-key与
 真实原源/current不同，finiteapproval原子writer-key及Credential Revision/use分别未闭；
 38新29scoped/615direct104context/227源静态核查/修正双审各0/0/0，原P2关闭，54case未执行/C3open。

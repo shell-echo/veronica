@@ -1,5 +1,9 @@
 # Veronica 项目状态
 
+[CT303 Provider引用/配置/激活有限C2](plans/CT303_R34_PROVIDER_DISPOSITION.md)
+in_progress：从main独立核79原父当前含义、owner/phase与具体后继，不依赖CT301/302；
+三个原fact producer仍待Blueprint决定，C3/case与真实source/安装执行停止点保持。
+
 [CT300 BP03 Core原528父当前处置](plans/CT300_R34_AUTHORIZATION_CORE_DISPOSITION.md)
 accepted有限C2：38新29scoped工作、615direct104context与227源/95补充父已形成，静态核查/修正独立双审各0/0/0，原P2已闭。
 Grantowner/key已明与真实source、Approval/Credential use缺口分开，54case未执行/C3全open；

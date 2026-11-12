@@ -1,5 +1,9 @@
 # C2 原r29基线、r30 Grant与r31 OAD有限增量
 
+[CT303 Provider有限当前处置](R34_PROVIDER_DISPOSITION.md)从main已有r34/原BP02输入继续，
+只核79父与12源，分开引用消费/binding use、四已名Lifecycle事实、配置/激活/work及
+drain/cleanup；三原fact producer待决不抹。未选917父、原case与全域C2/C3继续开放。
+
 [CT300 Core原528父](R34_AUTHORIZATION_CORE_DISPOSITION.md)分38新29scoped工作，615direct/
 104context与227源/95补充父；Grant已明owner-key、原use缺口和实际carrier/phase各分。
 静态核查/修正双审各0/0/0，原P2关闭；54case未执行/C3open，原表/机器与完整退出保持。

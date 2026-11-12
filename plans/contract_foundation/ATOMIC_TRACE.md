@@ -1,6 +1,6 @@
 # C2 原r29基线、r30 Grant与r31 OAD有限增量
 
-[CT306 member12 四十三个 source](R34_MEMBER12_SOURCE_RECONCILIATION.md) 从实际 r34
+[CT306 member12 四十三个 source](R34_MEMBER12_SOURCE_RECONCILIATION.md) 已 accepted 为有限 C2 source bridge，从实际 r34
 桥接 freeze eligibility、freeze/public activation、compatibility/support、formal/
 deployment/production 与 consistency 五区段；32 mapped、11 metadata、123 个唯一
 obligation 只复用已有处置，case 与真实 source/current 仍未执行。

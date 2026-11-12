@@ -2,7 +2,7 @@
 
 ## Scope、阶段与所有权
 
-`in_progress / r34-member12-source-reconciliation`。Root 是唯一 writer；从实际 main
+`accepted / r34-member12-source-reconciliation`。Root 是唯一 writer；从实际 main
 独立创建，不依赖未合并分支。本片只处理 accepted
 r34 member12 `12_EXTENSION_AND_KERNEL_FREEZE.md` 的 43 个 source 单位（M12-U0001–U0043）
 与已有 `bp05_sources.csv`、`bp05_obligations.csv`、r34 当前处置入口之间的有限静态桥接。
@@ -56,14 +56,16 @@ Digest、source locator 或 Repository review 推导新的 authority、current�
 互不重复且无遗漏；11 个 metadata 不新增父项。既有 disposition 均 `c3_status=open`、
 case `not_executed`，原 obligation 均 `definition_gap`。沿用已核 r26–r34 的 141 行
 同文证据；本次新增的精确处置路由、实际路径及受影响文档链接已核，`git diff --check`
-通过。独立审查的事务、重放及计数 finding 已按原文修正，等待修正候选双审。
+通过。独立审查的事务、重放及计数 finding 已按原文修正；两位未参与设计/实现者已对
+最终候选分别完成独立只读复核，P1/P2/P3 均为 `0/0/0`，无必要 finding。
 
 完成条件是：43 个 source 的行段与五区段无遗漏；32/11 source disposition、123 个
 唯一 obligation 反向集合与原表一致；每个区段的 owner/phase/consumer/gap 只引用已有
 处置；normal 保留各本类型的合法有限结果、有效 same-payload 重放保幂等；single-fault、
 unknown、非法重放和 phase mismatch 按本条原规则拒绝或 `unresolved`；
 `git diff --check`、路径和链接核对通过；两位未参与实现者对最终
-candidate 完成独立只读审查且 P1/P2/P3 为 `0/0/0`。
+candidate 完成独立只读审查且 P1/P2/P3 为 `0/0/0`。本片现接受为有限 C2 source
+bridge；交付登记不关闭全域 C2/C3，也不改变真实 source/current、Gate、安装或执行停止点。
 
 命中停止条件或独立审查发现语义问题时保留 diff，先修正本计划或回滚未发布提交；已
 发布内容使用新显式 commit 修正，不重写共享历史。接受只表示有限 C2 source bridge，

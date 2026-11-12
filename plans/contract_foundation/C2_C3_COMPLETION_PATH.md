@@ -1,6 +1,6 @@
 # C2/C3当前收口路径
 
-[CT306 member12 source 桥接](R34_MEMBER12_SOURCE_RECONCILIATION.md) 固定 43 个 r34
+[CT306 member12 source 桥接](R34_MEMBER12_SOURCE_RECONCILIATION.md) 已 accepted 为有限 C2 source bridge，固定 43 个 r34
 source（32 mapped、11 metadata）及123个唯一 obligation 的五区段当前行段和责任入口；
 只复用已有 owner/phase/consumer/gap；123 项的三类 case 设计字段均未执行，真实
 source/current、C3 和全域退出仍未关闭。

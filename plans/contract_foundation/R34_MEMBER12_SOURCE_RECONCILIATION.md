@@ -1,6 +1,6 @@
 # member12 r34 source 与当前责任桥接
 
-[CT306](../CT306_MEMBER12_SOURCE_RECONCILIATION.md) 固定 accepted r34 member12
+[CT306](../CT306_MEMBER12_SOURCE_RECONCILIATION.md) 已 accepted 为有限 C2 source bridge，固定 accepted r34 member12
 [原文](../../spec/blueprint/revisions/veronica-blueprint-kernel-v1-revision-0034/12_EXTENSION_AND_KERNEL_FREEZE.md)
 的 43 个 source 单位（M12-U0001–U0043）。r34
 正文共 141 行；与 r26、r27、r28、r29、r30、r31、r32、r33 对应文件逐字相同，

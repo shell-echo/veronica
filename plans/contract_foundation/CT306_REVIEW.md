@@ -1,8 +1,9 @@
 # CT306 member12 source 桥接审查
 
 初审两路分别为 P1/P2/P3 `0/0/0` 与 `0/2/2`。第二路发现共同提交和幂等重放的
-两处含义误述、obligation/case 计数混写及 tracked baseline 记录问题；已按原文修正，
-待两位未参与设计/实现者审修正 candidate。审查必须从 accepted r34 member12 和
+两处含义误述、obligation/case 计数混写及 tracked baseline 记录问题；已按原文修正。
+最终由两位未参与设计/实现者分别复核修正 candidate，P1/P2/P3 均为 `0/0/0`，无必要
+finding，CT306 可按有限 C2 source bridge 交付。审查必须从 accepted r34 member12 和
 CT306 原始范围推导正常、single-fault、unknown、replay、phase-mismatch 预期，再核
 43 个 source 的五区段、32/11 split、123 个唯一 obligation 的双向集合、已有
 owner/phase/consumer/gap 引用与停止点。

@@ -1,6 +1,6 @@
 # C3 来源接口与未证义务
 
-[CT306 member12 source 桥接](R34_MEMBER12_SOURCE_RECONCILIATION.md) 固定 43 个 source
+[CT306 member12 source 桥接](R34_MEMBER12_SOURCE_RECONCILIATION.md) 已 accepted 为有限 C2 source bridge，固定 43 个 source
 的 r34 行段、32/11 disposition split 与123个唯一 obligation；不因 r26–r33 同文、
 source定位或 case 列表产生新的 source authority、current、Gate 或安装准入。
 

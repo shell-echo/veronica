@@ -1,7 +1,7 @@
 # 实施切片计划索引
 
 [CT306 member12 r34 当前 source 桥接](CT306_MEMBER12_SOURCE_RECONCILIATION.md)
-in_progress：43 个 source（32 mapped、11 metadata）与123个唯一 obligation 的五区段当前行段、owner/phase/consumer/gap桥接；不将同文、source定位或未执行case升级为全域 C2/C3。
+accepted / r34-member12-source-reconciliation：43 个 source（32 mapped、11 metadata）与123个唯一 obligation 的五区段当前行段、owner/phase/consumer/gap有限桥接已完成；静态验证及两位独立最终复核均为 P1/P2/P3 `0/0/0`。不将同文、source定位或未执行case升级为全域 C2/C3。
 
 [CT300 BP03 Core原528父当前r34处置](CT300_R34_AUTHORIZATION_CORE_DISPOSITION.md)
 accepted / r34-authorization-core-disposition：旧R1授权ADR按R6逐项重新支持，已明Grant

@@ -1,5 +1,8 @@
 # Veronica 项目状态
 
+[CT306 member12 r34 当前 source 桥接](plans/CT306_MEMBER12_SOURCE_RECONCILIATION.md)
+in_progress：43 个 source（32 mapped、11 metadata）与123个唯一 obligation 的五区段当前行段、owner/phase/consumer/gap桥接；case、真实 source/current、Gate、安装与执行继续关闭。
+
 [CT300 BP03 Core原528父当前处置](plans/CT300_R34_AUTHORIZATION_CORE_DISPOSITION.md)
 accepted有限C2：38新29scoped工作、615direct104context与227源/95补充父已形成，静态核查/修正独立双审各0/0/0，原P2已闭。
 Grantowner/key已明与真实source、Approval/Credential use缺口分开，54case未执行/C3全open；

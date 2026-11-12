@@ -967,6 +967,10 @@ CT76 的[终态谓词](../../spec/contract/candidates/execution_terminal_trace_v
 
 ## 固定剩余工作包与退出条件
 
+[CT306 member12 source 桥接](R34_MEMBER12_SOURCE_RECONCILIATION.md)仅核定 member12 的
+43 个 source（32 mapped、11 metadata）与123个唯一 obligation 的当前行段和责任入口；
+不替代全域原子闭包、C3 规范 source/current、未来 case 或真实 Gate/安装/执行。
+
 以下7包是收口管理边界，不是7个新平台Gate或“还剩7次切片即可上线”的承诺。
 每包都须另建独立索引计划才能写对应源码；未知项归入明确阻塞，不自动追加CT绕开退出条件。
 

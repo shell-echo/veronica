@@ -1,5 +1,9 @@
 # C3 来源接口与未证义务
 
+[CT306 member12 source 桥接](R34_MEMBER12_SOURCE_RECONCILIATION.md) 固定 43 个 source
+的 r34 行段、32/11 disposition split 与123个唯一 obligation；不因 r26–r33 同文、
+source定位或 case 列表产生新的 source authority、current、Gate 或安装准入。
+
 [CT300 Core原528父当前分派](R34_AUTHORIZATION_CORE_DISPOSITION.md)保已明Grantowner-key与
 真实原源/current不同，finiteapproval原子writer-key及Credential Revision/use分别未闭；
 38新29scoped/615direct104context/227源静态核查/修正双审各0/0/0，原P2关闭，54case未执行/C3open。

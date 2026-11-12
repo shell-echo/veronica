@@ -1,5 +1,10 @@
 # C2/C3当前收口路径
 
+[CT306 member12 source 桥接](R34_MEMBER12_SOURCE_RECONCILIATION.md) 固定 43 个 r34
+source（32 mapped、11 metadata）及123个唯一 obligation 的五区段当前行段和责任入口；
+只复用已有 owner/phase/consumer/gap，不关闭 123 个未执行 case、真实 source/current、
+C3 或全域退出。
+
 [CT300 Core原528父当前语义](R34_AUTHORIZATION_CORE_DISPOSITION.md)形成38新29scoped、
 615direct104context/227源；当前Grantowner-key已明，Approval原子及Credential Revision/use
 原source-key缺口分别保留，54case未执行/C3open，静态核查/修正双审各0/0/0，原P2关闭，完整退出保持。

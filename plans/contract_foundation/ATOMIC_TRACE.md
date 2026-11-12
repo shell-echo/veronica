@@ -1,5 +1,10 @@
 # C2 原r29基线、r30 Grant与r31 OAD有限增量
 
+[CT306 member12 四十三个 source](R34_MEMBER12_SOURCE_RECONCILIATION.md) 从实际 r34
+桥接 freeze eligibility、freeze/public activation、compatibility/support、formal/
+deployment/production 与 consistency 五区段；32 mapped、11 metadata、123 个唯一
+obligation 只复用已有处置，case 与真实 source/current 仍未执行。
+
 [CT300 Core原528父](R34_AUTHORIZATION_CORE_DISPOSITION.md)分38新29scoped工作，615direct/
 104context与227源/95补充父；Grant已明owner-key、原use缺口和实际carrier/phase各分。
 静态核查/修正双审各0/0/0，原P2关闭；54case未执行/C3open，原表/机器与完整退出保持。

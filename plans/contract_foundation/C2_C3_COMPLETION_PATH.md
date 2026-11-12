@@ -2,7 +2,7 @@
 
 [CT306 member12 source 桥接](R34_MEMBER12_SOURCE_RECONCILIATION.md) 固定 43 个 r34
 source（32 mapped、11 metadata）及123个唯一 obligation 的五区段当前行段和责任入口；
-只复用已有 owner/phase/consumer/gap，不关闭 123 个未执行 case、真实 source/current、
+只复用已有 owner/phase/consumer/gap，123 项的三类 case 设计字段均未执行，真实 source/current、
 C3 或全域退出。
 
 [CT300 Core原528父当前语义](R34_AUTHORIZATION_CORE_DISPOSITION.md)形成38新29scoped、

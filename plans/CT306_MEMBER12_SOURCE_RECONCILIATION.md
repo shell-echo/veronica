@@ -2,8 +2,8 @@
 
 ## Scope、阶段与所有权
 
-`in_progress / r34-member12-source-reconciliation`。Root 是唯一 writer；执行 baseline
-锁定为实际 `main@1e4dd6472f9fd38b88fd6563129e39bdfe59564`。本片只处理 accepted
+`in_progress / r34-member12-source-reconciliation`。Root 是唯一 writer；从实际 main
+独立创建，不依赖未合并分支。本片只处理 accepted
 r34 member12 `12_EXTENSION_AND_KERNEL_FREEZE.md` 的 43 个 source 单位（M12-U0001–U0043）
 与已有 `bp05_sources.csv`、`bp05_obligations.csv`、r34 当前处置入口之间的有限静态桥接。
 
@@ -39,7 +39,24 @@ isolation/resource 前置以及全域 C2/C3 退出仍保持关闭。
 owner/phase/consumer/gap 入口出现漂移，立即保留可审查 diff 并先更新本计划；不以同文、
 Digest、source locator 或 Repository review 推导新的 authority、current、Gate 或成熟度。
 
+写入白名单为本计划、`plans/README.md`、`STATUS.md` 和 `plans/contract_foundation/`
+内的 `R34_MEMBER12_SOURCE_RECONCILIATION.md`、`CT306_REVIEW.md`、`ATOMIC_TRACE.md`、
+`C2_C3_COMPLETION_PATH.md`、`SOURCE_INPUTS.md`、`CONTRACT_CLOSEOUT.md`。其它文件只读。
+
+## 偏差与剩余风险
+
+本片不改变范围或上游输入。123 个 obligation 各有 positive、negative、unknown/failure
+三类 case 设计字段，不能把 obligation 数当 case 数；原 member12 一致性表另有 11 行。
+同文与反向集合只能证明有限桥接；全部 definition/source/current/实现/真实运行缺口仍在。
+
 ## 验证、审查、提交与回滚
+
+静态核对已确认：43 个 source 和 obligation 的正反关系完整，123 个唯一父项精确
+分布于 freeze/support 101、Gate input 17、Witness design 4、Witness coverage 1，
+互不重复且无遗漏；11 个 metadata 不新增父项。既有 disposition 均 `c3_status=open`、
+case `not_executed`，原 obligation 均 `definition_gap`。沿用已核 r26–r34 的 141 行
+同文证据；本次新增的精确处置路由、实际路径及受影响文档链接已核，`git diff --check`
+通过。独立审查的事务、重放及计数 finding 已按原文修正，等待修正候选双审。
 
 完成条件是：43 个 source 的行段与五区段无遗漏；32/11 source disposition、123 个
 唯一 obligation 反向集合与原表一致；每个区段的 owner/phase/consumer/gap 只引用已有

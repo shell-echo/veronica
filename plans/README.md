@@ -1,5 +1,9 @@
 # 实施切片计划索引
 
+[CT304 当前来源逐父语义桥接与有效ADR待办](CT304_R34_CURRENT_SOURCE_RECONCILIATION.md)
+in_progress：414 原来源/3 新声明与主线当前处置逐父桥接，79 无父来源逐类核定；
+60 有效 ADR 明列覆盖/剩余，不将定位或同文升级为全域 C2/C3。
+
 [CT300 BP03 Core原528父当前r34处置](CT300_R34_AUTHORIZATION_CORE_DISPOSITION.md)
 accepted / r34-authorization-core-disposition：旧R1授权ADR按R6逐项重新支持，已明Grant
 issuer/key不再pending，GR/AT/OA实际限域复用；静态核查/修正双审各0/0/0，原P2关闭；保Approval-use/Credential原source与phase

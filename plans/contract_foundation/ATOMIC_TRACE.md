@@ -1,5 +1,10 @@
 # C2 原r29基线、r30 Grant与r31 OAD有限增量
 
+[CT304 当前来源语义桥接](R34_CURRENT_SOURCE_RECONCILIATION.md)将414原source/3新声明
+接到main已有957父处置，79个BP05无父source逐类保限制性context；60 effective ADR
+明列2232已关联/2162尚无main当前处置的原父，不等全域当前义务数或语义关闭。
+本片C3不关闭、领域case未执行；三组owner/Scenario与真实source/current及安装执行停点保持。
+
 [CT300 Core原528父](R34_AUTHORIZATION_CORE_DISPOSITION.md)分38新29scoped工作，615direct/
 104context与227源/95补充父；Grant已明owner-key、原use缺口和实际carrier/phase各分。
 静态核查/修正双审各0/0/0，原P2关闭；54case未执行/C3open，原表/机器与完整退出保持。

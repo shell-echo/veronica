@@ -1,5 +1,18 @@
 # 实施切片计划索引
 
+[CT311 r36独立正式接受](CT311_R36_BLUEPRINT_ACCEPTANCE.md)
+accepted / r36-blueprint-accepted-baseline：原稿及发行后双审分别各0/0/0，
+实际/无Git各1正48拒绝通过。r36正式接受，C1r34；下一独立C1改选/差异路由
+见计划D4，完整C2C3与安装执行停止点保持。
+
+[CT310 r36独立候选发行](CT310_R36_BLUEPRINT_ISSUANCE.md)
+accepted / r36-blueprint-candidate：精确16文件候选已发行，内容验证及实质双审各
+0/0/0；无正式接受记录，C1仍r34，49架构case未执行。
+
+[CT309执行权威/控制/Recovery当前处置](CT309_R34_EXECUTION_DISPOSITION.md)
+planned / r34-execution-disposition：实体未写入，优先r36独立发行/接受；297原父及82主source的原关联并集，逐父
+语义/原owner/phase与真实子覆盖待核；不依赖未合并切片，不升全域或安装执行。
+
 [CT300 BP03 Core原528父当前r34处置](CT300_R34_AUTHORIZATION_CORE_DISPOSITION.md)
 accepted / r34-authorization-core-disposition：旧R1授权ADR按R6逐项重新支持，已明Grant
 issuer/key不再pending，GR/AT/OA实际限域复用；静态核查/修正双审各0/0/0，原P2关闭；保Approval-use/Credential原source与phase

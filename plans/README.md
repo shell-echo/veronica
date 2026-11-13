@@ -1,8 +1,8 @@
 # 实施切片计划索引
 
 [CT311 r36独立正式接受](CT311_R36_BLUEPRINT_ACCEPTANCE.md)
-in_progress / r36-acceptance-draft：先冻结独立预期与67行原稿，双审后单独发行
-同字节record；C1改选独立，安装执行停止点保持。
+in_progress / r36-acceptance-issued：原稿双审各0/0/0后单独发行67行record，
+实际/无Git各1正48拒绝通过，待发行后复核；C1改选独立，安装执行关闭。
 
 [CT310 r36独立候选发行](CT310_R36_BLUEPRINT_ISSUANCE.md)
 accepted / r36-blueprint-candidate：精确16文件候选已发行，内容验证及实质双审各

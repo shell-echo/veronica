@@ -1,6 +1,6 @@
 # CT308 验证与独立审查
 
-`in_progress / r34-context-disposition`。仅Conversation/Memory消费/Context Engineering
+`accepted / r34-context-disposition`。仅Conversation/Memory消费/Context Engineering
 127原父的当前有限C2处置；非全域完成、C3、领域case或真实运行结论。
 
 原要求为完整accepted r34 member01原owner矩阵、member02两个正文节及有效
@@ -25,7 +25,7 @@ CSV唯一/列宽/UTF8LF/精确往返、20新增链接、12白名单路径及git 
 检查使用标准库独立从原表推集合/反边，不运行作者领域代码；源原位文本复核只覆盖
 本38导航条目，不把同文推全域语义等价。原表/机器/锁无改动，旧suite/领域case未运行。
 上述为修正后的静态结果；首轮结构检查不能抵消语义finding。原suite及领域case
-仍未执行。修正双路独立复核待完成，未宣accepted。
+仍未执行。修正双路独立复核已完成，各P1/P2/P3=0/0/0，首审同一P2关闭。
 
 ## 首审发现及修正
 
@@ -52,3 +52,15 @@ not_executed/C3 open及Memory/安装执行停止点均未变化。
 
 审查请求配置为default / gpt-6-astra / high / fork_turns=none；独立后端运行型号
 元数据不可见，不能据请求值或自我介绍宣称已证明实际后端型号。
+
+## 修正独立复核与登记
+
+两位原独立审查者均从首轮原输入预期复核精确修正candidate，确认仅32条
+direct→context、无反向升级，225/126逐父分区及新增source精确父反边完整；
+38/21 source-work反查一致，双角色来自同work内不同父。原16/10列、351边、
+20工作实质预期和Memory/安装执行停止点保持，两个必要finding为同一根因且
+均关闭；最终两路P1/P2/P3各0/0/0。未写文件、运行作者代码、联网或创建子代理。
+
+最终登记仅同步状态、统计和真实结论，不改三表/机器/输入；定向核登记差异、
+链接、UTF8LF及git diff --check，其余复用最终实体的有效静态/审查证据。
+接受仅表示本有限C2交付，不表示原case执行、真实source认证、C3/全域或Gate。

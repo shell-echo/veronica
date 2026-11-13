@@ -1,8 +1,9 @@
 # Veronica 项目状态
 
 [CT308 Conversation与Context当前处置](plans/CT308_R34_CONTEXT_DISPOSITION.md)
-in_progress：127原父/38源/20工作当前owner/phase及机器子覆盖核定中；Memory六维
-仍待原owner决定，旧case/C3/全域与安装执行不提升。
+accepted有限C2：127原父/38源/20工作当前owner/phase及机器子覆盖已核，225direct/
+126context；静态验证及修正独立双审各0/0/0，首审同一P2关闭。Memory六维
+仍待原owner决定，旧case未执行/C3全open，其余978父/全域与安装执行不提升。
 
 [CT300 BP03 Core原528父当前处置](plans/CT300_R34_AUTHORIZATION_CORE_DISPOSITION.md)
 accepted有限C2：38新29scoped工作、615direct104context与227源/95补充父已形成，静态核查/修正独立双审各0/0/0，原P2已闭。

@@ -1,8 +1,9 @@
 # 实施切片计划索引
 
 [CT308 Conversation与Context当前处置](CT308_R34_CONTEXT_DISPOSITION.md)
-in_progress / r34-context-disposition：127原父的当前owner/phase、已有机器子覆盖及剩余规范；
-Memory六维待决定与已明Context/Conversation消费边界分开，全域及安装执行不提升。
+accepted / r34-context-disposition：127原父/38源/20工作、225direct/126context已核，
+定向静态及修正独立双审各0/0/0，首审同一P2关闭；Memory六维待决定与已明消费
+分开，原case未执行/C3全open，其余978父/全域及安装执行不提升。
 
 [CT300 BP03 Core原528父当前r34处置](CT300_R34_AUTHORIZATION_CORE_DISPOSITION.md)
 accepted / r34-authorization-core-disposition：旧R1授权ADR按R6逐项重新支持，已明Grant

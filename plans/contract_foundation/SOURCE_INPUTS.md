@@ -2,6 +2,7 @@
 
 [CT308 Context当前处置](R34_CONTEXT_DISPOSITION.md)分原History/Context、数据security、
 BP02 target及actual dispatch的源/phase；127父C3全部open，旧合成oracle不升真实源。
+定向静态及修正独立双审各0/0/0，32条过宽direct已降context，原source字段/边保持。
 
 [CT300 Core原528父当前分派](R34_AUTHORIZATION_CORE_DISPOSITION.md)保已明Grantowner-key与
 真实原源/current不同，finiteapproval原子writer-key及Credential Revision/use分别未闭；

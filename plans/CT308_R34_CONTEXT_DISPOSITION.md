@@ -2,7 +2,7 @@
 
 ## Scope、状态及权威输入
 
-`in_progress / r34-context-disposition`。Root 唯一 writer，从实际 main 独立分支，
+`accepted / r34-context-disposition`。Root 唯一 writer，从实际 main 独立分支，
 execution baseline 临时锁定于任务上下文。目标为 BP01 的两个正文章节及有效
 ADR-BP01-004-R1/005-R1 关联的全部127原父：O-01-0086..0194、1020..1037。
 不靠字节相同跳过当前含义/阶段/原owner/consumer核定。三组owner及Scenario
@@ -68,3 +68,15 @@ not_executed。核CSV列宽/唯一/UTF8LF/往返、链接、实际12路径及dif
 不执行作者代码、不写文件、不联网、不创建子代理。关闭必要finding后登记
 真实结果，按授权提交、推送、核实际远端、创建并附加PR；最终人工合并。
 请求配置和不可见独立后端运行元数据分别说明。
+
+## 当前结果与后继
+
+127原父/38源/20工作已交付，保原字段/351边，按predicate分225 direct/126
+context，127父-work及38 direct/21 context source-work反查完整。定向静态检查
+通过；首审两路同一P2经32边重分类修正，精确修正candidate独立双审各0/0/0，
+无剩余必要finding。登记仅同步结果，不再改实体三表，复用有效静态及审查证据。
+
+原case与五类工作预期未执行、C3全部open；其它978原BP01父与全域退出仍待。
+后继从实际main独立选择执行/多agent控制、Workspace assignment/use、Recovery
+或状态矩阵剩余范围，不能把本分支或未合并切片当已接受上游。Memory原owner
+决定、source/current/信任/运行/平台Gate及安装执行关闭保持；PR最终人工合并。

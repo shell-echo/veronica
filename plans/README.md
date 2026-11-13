@@ -1,5 +1,13 @@
 # 实施切片计划索引
 
+[CT310 r36独立候选发行](CT310_R36_BLUEPRINT_ISSUANCE.md)
+in_progress / r36-blueprint-candidate：按已批准四项方向恢复已审精确16文件候选；
+独立内容验证与双审后交付，不创建接受记录或改C1。
+
+[CT309执行权威/控制/Recovery当前处置](CT309_R34_EXECUTION_DISPOSITION.md)
+planned / r34-execution-disposition：实体未写入，优先r36独立发行/接受；297原父及82主source的原关联并集，逐父
+语义/原owner/phase与真实子覆盖待核；不依赖未合并切片，不升全域或安装执行。
+
 [CT300 BP03 Core原528父当前r34处置](CT300_R34_AUTHORIZATION_CORE_DISPOSITION.md)
 accepted / r34-authorization-core-disposition：旧R1授权ADR按R6逐项重新支持，已明Grant
 issuer/key不再pending，GR/AT/OA实际限域复用；静态核查/修正双审各0/0/0，原P2关闭；保Approval-use/Credential原source与phase

@@ -1,5 +1,14 @@
 # Veronica 项目状态
 
+[CT310 r36独立候选发行](plans/CT310_R36_BLUEPRINT_ISSUANCE.md)
+in_progress：owner已批准Memory/Provider/approval-use/Scenario四项方向及独立发行、
+接受流程；先复用已审精确recipe发行候选，正式接受前架构/C1仍r34。
+完整C2/C3未完成，来源/current/独立信任/OS资源及运行前置未闭，安装执行关闭。
+
+[CT309执行权威/控制/Recovery当前处置](plans/CT309_R34_EXECUTION_DISPOSITION.md)
+planned：297原父的实体处置尚未写入；优先推进已批准r36的独立发行/接受。原表/机器/C1保持，
+其它808原BP01父和全域C2C3、安装执行不提升。
+
 [CT300 BP03 Core原528父当前处置](plans/CT300_R34_AUTHORIZATION_CORE_DISPOSITION.md)
 accepted有限C2：38新29scoped工作、615direct104context与227源/95补充父已形成，静态核查/修正独立双审各0/0/0，原P2已闭。
 Grantowner/key已明与真实source、Approval/Credential use缺口分开，54case未执行/C3全open；

@@ -1,5 +1,8 @@
 # C2/C3当前收口路径
 
+[CT307完整OAD与本地处置](OAD_CONTENT_DISPOSITION.md)正在连接四方内容与真实owner-local
+snapshot；仅内部C3子边，不关完整source响应/独立认证/合法A-B/实际action或全域退出。
+
 [CT300 Core原528父当前语义](R34_AUTHORIZATION_CORE_DISPOSITION.md)形成38新29scoped、
 615direct104context/227源；当前Grantowner-key已明，Approval原子及Credential Revision/use
 原source-key缺口分别保留，54case未执行/C3open，静态核查/修正双审各0/0/0，原P2关闭，完整退出保持。

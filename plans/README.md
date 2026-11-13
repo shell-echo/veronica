@@ -1,5 +1,9 @@
 # 实施切片计划索引
 
+[CT307 完整OAD内容与本地当前处置](CT307_OAD_CONTENT_DISPOSITION.md)
+in_progress / oad-content-disposition：组合原四帧内容校验和 owner-local SQLite snapshot；
+native outcome/本地负面知识分开，真实来源、合法A/B、业务准入及全域C2/C3仍未闭。
+
 [CT300 BP03 Core原528父当前r34处置](CT300_R34_AUTHORIZATION_CORE_DISPOSITION.md)
 accepted / r34-authorization-core-disposition：旧R1授权ADR按R6逐项重新支持，已明Grant
 issuer/key不再pending，GR/AT/OA实际限域复用；静态核查/修正双审各0/0/0，原P2关闭；保Approval-use/Credential原source与phase

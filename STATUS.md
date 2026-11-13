@@ -1,5 +1,9 @@
 # Veronica 项目状态
 
+[CT307 完整OAD内容与本地当前处置](plans/CT307_OAD_CONTENT_DISPOSITION.md)
+in_progress：正在连接原 payload/OAD/consumer/独立选择与真实 owner-local cut；尚无本片
+测试或审查完成结论。仅内部组合，真实来源、A/B、业务准入、全域C2/C3及安装执行保持未闭。
+
 [CT300 BP03 Core原528父当前处置](plans/CT300_R34_AUTHORIZATION_CORE_DISPOSITION.md)
 accepted有限C2：38新29scoped工作、615direct104context与227源/95补充父已形成，静态核查/修正独立双审各0/0/0，原P2已闭。
 Grantowner/key已明与真实source、Approval/Credential use缺口分开，54case未执行/C3全open；

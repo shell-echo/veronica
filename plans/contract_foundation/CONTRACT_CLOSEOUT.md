@@ -1,5 +1,8 @@
 # Contract 当前收口板与首个 Application 闭环
 
+[CT307完整OAD与本地处置](OAD_CONTENT_DISPOSITION.md)补内部内容-to-owncut组合；本片尚待
+验证/独立审查，不以local no-restriction退出下方全域C2/C3、真实来源/披露或安装执行。
+
 [CT300有限C2 Core原528父](R34_AUTHORIZATION_CORE_DISPOSITION.md)形成38新29scoped工作、
 615direct104context/227源，静态核查/修正双审各0/0/0，原P2关闭；54原case未执行/C3全open。
 Grant已明owner-key不补真实source或其它usekey，下面完整C2C3及安装执行退出保持。

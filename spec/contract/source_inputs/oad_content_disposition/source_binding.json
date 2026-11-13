@@ -1,0 +1,13 @@
+{
+  "files_sha256": {
+    "spec/contract/source_inputs/oad_local_disposition/local.py": "115c46ffc139440bd0295f29fa769ef4a810c0b24de85bded59eed031c151104",
+    "spec/contract/source_inputs/oad_local_disposition/local.schema.json": "4f9dbbe7e0b3295f282b16a72c479e42e4b423a8336b2620234b02818d480205",
+    "spec/contract/source_inputs/oad_local_disposition/run.py": "2591bf504a207c4e1c39cfdf4a201b301a86bc76a43ee87c0f10f3c96b408c22",
+    "spec/contract/source_inputs/oad_local_disposition/source_binding.json": "3a2c9597ce5cce78c351bfb4dfc1ad262cc8093390654d566b49195364d4f6e8",
+    "spec/contract/source_inputs/operation_payload_binding/binding.py": "2087eb623e3bd2b15ea350ef86040aad921ab88d22da270e43599f69874a5b39",
+    "spec/contract/source_inputs/operation_payload_binding/protocol.schema.json": "b8ad621f62de62b6d5a8702d98d340fb515c5a5bca4429514ba6e01a6f3d1ebf",
+    "spec/contract/source_inputs/operation_payload_binding/run.py": "49eb40299315beecb0221c3ee900ea76235558cab450b948d2b0b797f3536ffd",
+    "spec/contract/source_inputs/operation_payload_binding/source_binding.json": "6480a2c8459c3ecb7061e94a851b10b15019e18981b852221b5beec16d848a43",
+    "spec/contract/source_inputs/operation_payload_binding/tests/test_binding.py": "fa2aaa2bc703390035feab1daf85891de5fc5b65406b494825bd38135f0f9622"
+  }
+}

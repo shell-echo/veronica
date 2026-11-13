@@ -1,5 +1,8 @@
 # C2 原r29基线、r30 Grant与r31 OAD有限增量
 
+[CT307完整OAD与本地处置](OAD_CONTENT_DISPOSITION.md)在原OA/AT父的内容与owncut子关系
+上补内部组合，未改原父表或状态；实际source response/认证/披露/consumer当前重验仍待。
+
 [CT300 Core原528父](R34_AUTHORIZATION_CORE_DISPOSITION.md)分38新29scoped工作，615direct/
 104context与227源/95补充父；Grant已明owner-key、原use缺口和实际carrier/phase各分。
 静态核查/修正双审各0/0/0，原P2关闭；54case未执行/C3open，原表/机器与完整退出保持。

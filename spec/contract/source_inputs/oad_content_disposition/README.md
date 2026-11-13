@@ -4,6 +4,10 @@
 固定复用 CT293 四方内容绑定和 CT184/185 SQLite LocalStore；旧组件保持原输入与字节，
 新 launcher 独立核完整 accepted r34，不调用旧 r31 accepted_inputs/main。
 
+有限 profile 仅 ExecutionGrantSnapshot/ExecutionGrantStatusSnapshot 普通 read 的
+ProjectionReadAuthorizationContent；没有接入其它操作或任意 OAD 编码。不支持的编码
+不能由本组件推定为领域非法，须后继按原规范单独接入。
+
 `adapter.inspect_current(store, payload_raw, decision_raw, consumer_raw,
 selection_raw=..., expected_context=...)` 先核原四帧/独立选择及 owner-assigned context，
 再从真实本地事务读取该 whole OAD Ref 的完整 committed restriction/successor 知识。

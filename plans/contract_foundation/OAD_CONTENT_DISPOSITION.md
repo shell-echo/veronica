@@ -6,6 +6,9 @@ restriction/successor snapshot。架构仍是完整 accepted r34，不把 r31 �
 [AT-W07–11](R34_AUTHORIZATION_TRANSACTION_DISPOSITION.md) 只获下表列出的子覆盖；
 完整 source response、认证、合法 A/B、actual boundary 及父义务仍未关闭。
 
+有限内容 profile 仍仅两商业投影普通 read 的 ProjectionReadAuthorizationContent，
+不是全域任意 OAD；其它操作/编码的接入仍待，不由组件不支持推领域非法。
+
 | 原要求 | 新组合的具体行为 | 必须继续补的规范/真实前置 |
 |---|---|---|
 | exact OAD Ref/immutable revision/Digest、原 request/consumer 绑定 | 完整原 payload/OAD/consumer/独立完整 selection 先经 CT293；whole OAD Ref 再查原 LocalStore | 原内容/选择 provenance、真实 native OAD 发行和 commit、trusted reader/service selection |

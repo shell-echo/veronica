@@ -1,8 +1,9 @@
 # C3 来源接口与未证义务
 
-[CT307完整OAD与本地处置](OAD_CONTENT_DISPOSITION.md)正在组合原四帧内容和真实
+[CT307完整OAD与本地处置](OAD_CONTENT_DISPOSITION.md)已组合原四帧内容和真实
 owner-local SQLite snapshot；source response/独立认证/合法A-B/实际边界重验仍未闭，
-不能把本地无restriction转成业务authorized或原输入current。本片待验证及独立审查。
+不能把本地无restriction转成业务authorized或原输入current。当前/noGit各19新测试、
+实质独立双审各0/0/0，仅有限C3子覆盖。
 
 [CT300 Core原528父当前分派](R34_AUTHORIZATION_CORE_DISPOSITION.md)保已明Grantowner-key与
 真实原源/current不同，finiteapproval原子writer-key及Credential Revision/use分别未闭；

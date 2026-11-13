@@ -1,5 +1,9 @@
 # Veronica 项目状态
 
+[CT311 r36独立正式接受](plans/CT311_R36_BLUEPRINT_ACCEPTANCE.md)
+in_progress：候选双审已闭；先固定包外接受预期并审原稿，正式记录尚未发行。
+架构/C1仍r34，完整C2/C3及真实信任/运行前置未闭，安装执行关闭。
+
 [CT310 r36独立候选发行](plans/CT310_R36_BLUEPRINT_ISSUANCE.md)
 accepted候选交付：15/60、五替换/55不变、精确已批准包Digest与内容检查通过，
 独立双审各0/0/0；正式接受前架构/C1仍r34。

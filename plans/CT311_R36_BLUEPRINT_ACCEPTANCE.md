@@ -2,7 +2,7 @@
 
 ## 状态、授权与权威输入
 
-`in_progress / r36-acceptance-issued`。owner明确批准整合r36四项方向并进入独立
+`accepted / r36-blueprint-accepted-baseline`。owner明确批准整合r36四项方向并进入独立
 候选发行、接受与C1改选流程；本片在该委托内分配一次接受record身份，按
 既有协议处理正式接受，不用提案双审或Git代替接受authority。
 
@@ -68,5 +68,15 @@ UTF8LF、git diff/show。SHA256只是内容绑定，不是数字签名或真实�
 原稿/包外预期两路独立审查P1/P2/P3及blocker/major/minor各0/0/0，无必要
 finding；随后单独发行完全同字节67行record。实际17文件与独立仅r36的
 无Git/旧包导出，各1接受正例/48拒绝通过；完整package/60ADR/record独立
-framing一致，原16文件保持。原稿验证与实际发行验证分别执行；当前待
-发行后精确独立复核，不以自查关闭该步骤。C1仍完整r34，49case未执行。
+framing一致，原16文件保持。原稿验证与实际发行验证分别执行；发行后精确独立双审各0/0/0，无必要finding；D4已登记，不以自查替代。C1仍完整r34，49case未执行。
+
+## D4当前状态与下一步
+
+r36正式接受、C1仍完整r34；候选内容、固定tuple及实际record保持已审字节。
+最后仅登记本计划/接受/审查与当前导航，复用全部未变内容/接受证据，
+定向核新链接、十路径和Git检查，不重跑旧suite。PR人工合并后，从实际
+main独立索引C1改选切片：比较完整15成员/60ADR及全部规范hunk，把五R2
+新义务逐owner→predicate/phase→consumer→未来case路由，显式改选三份C1
+实质并验证完整同序选择/独立预期/拒绝。保留全部原r34父义务和旧证据作用域，
+不改标旧CSV/机器结果。随后才按新输入迁移相关C2/C3与恢复CT309；四项
+架构决定关闭不等真实source/current、物理事务或完整C2/C3完成。

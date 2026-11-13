@@ -1,5 +1,19 @@
 # C2/C3当前收口路径
 
+[r36独立正式接受](R36_BLUEPRINT_ACCEPTANCE.md)已完成：owner批准的Memory、
+Provider/无环配置、approval-use/OAD共同key及Scenario精确不可变选择四方向
+已发行并正式接受，原稿/发行后双审分别各0/0/0。**C1仍显式选择完整r34**；
+下文各r34处置/缺口和原待决文字限于该已选输入或原切片阶段，不表示owner
+仍未选择。不能在C1改选前把r36倒灌为r34已有含义或改标旧case/机器通过。
+
+下一步：人工合并发行接受PR后，从实际main独立索引C1改选计划，比较完整
+15成员/60ADR与每一规范hunk，分派五R2的owner/phase/consumer/未来case；
+验证完整选择/独立预期和拒绝，再迁受影响C2/C3与恢复CT309。原全部父义务、
+剩余缺项和本页退出条件保留。49新增架构case仍not_executed，真实source/
+current/独立信任/合法读、物理持久化、OS/kernel/资源硬界、运行及平台Gate
+前置未闭；安装执行关闭。
+
+
 [CT300 Core原528父当前语义](R34_AUTHORIZATION_CORE_DISPOSITION.md)形成38新29scoped、
 615direct104context/227源；当前Grantowner-key已明，Approval原子及Credential Revision/use
 原source-key缺口分别保留，54case未执行/C3open，静态核查/修正双审各0/0/0，原P2关闭，完整退出保持。
@@ -86,7 +100,7 @@ C3/完整当前原子穷尽和传递依赖退出不由此完成。
 不是增加定位切片数或把原计数改名。C2、C3当前均in_progress；完整当前
 原子分解/双向覆盖与所有强制规范边尚未交付，不能估算完成百分比。
 
-当前架构输入仍是[完整accepted r34](BLUEPRINT_INPUT_SCOPE.md)的15规范成员、
+C1当前所选设计输入仍是[完整accepted r34](BLUEPRINT_INPUT_SCOPE.md)的15规范成员、
 60有效ADR及[独立接受预期](R34_BLUEPRINT_ACCEPTANCE.md)。三组owner专项
 核查使用该包完整正文与有效ADR，没有用旧CSV结论替当前源。旧32CSV保留
 原r29/r30/r31/r33/r34锚点；十份member00–09定位及CT161/183/209/215增量
@@ -96,7 +110,7 @@ C3/完整当前原子穷尽和传递依赖退出不由此完成。
 Contract忠实编码，Application实现服务；Repository审查不签发领域事实或
 Gate。新架构分配必须走独立索引Blueprint revision，accepted r34保持不改。
 
-## Scenario自己的current含义：新增待决边界
+## C1r34的Scenario来源边界与已接受r36后继
 
 [CT283具体提案](SCENARIO_SOURCE_SEMANTICS_PROPOSAL.md)核定member10及
 BP05-001的原immutable owner/设计与执行含义，未发现Scenario自身的mutable
@@ -106,12 +120,13 @@ current/replacement/revocation决定。member01通则、Environment专属current
 提案比较exact immutable selection、每revision可消费性fact及family/latest
 head，推荐第一路，明确作者没有独立撤销已发行revision的控制能力；原
 owner当前输入、设计有效期、合法普通读取、Applicability和执行条件仍独立。
-此选择尚未接受，不能据此省略当前性检查或新增Scenario current store。
+r36已独立接受该选择，C1尚未改选；r34中不能默补该含义，也不能省略
+原输入的当前性检查或新增Scenario current store。
 
 整合私有r36直接从r34构造，原样复用四个CT279 draft，再加BP05 R2；不是
 对旧r35问题的默认回答。两个16文件导出内容通过、49架构要求未执行，
-当前C1仍r34。已有exact内容绑定及普通读取义务可继续编码；Scenario自身
-语义选择依赖owner，具体source认证/可信角色/payload/cut/失败关系仍属C3，
+当前C1仍r34。已有exact内容绑定及普通读取义务可继续编码；r36已按owner明确选择闭合Scenario自身语义选择；C1改选和具体source
+认证/可信角色/payload/cut/失败关系仍属后继C3，
 不能仅写归App。服务未部署或密码机制未准入不自动等同Blueprint缺口。
 
 ## 三组原owner缺口的当前核定

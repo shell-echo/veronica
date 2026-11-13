@@ -1,5 +1,19 @@
 # Contract 当前收口板与首个 Application 闭环
 
+[r36独立正式接受](R36_BLUEPRINT_ACCEPTANCE.md)已完成：owner批准的Memory、
+Provider/无环配置、approval-use/OAD共同key及Scenario精确不可变选择四方向
+已发行并正式接受，原稿/发行后双审分别各0/0/0。**C1仍显式选择完整r34**；
+下文各r34处置/缺口和原待决文字限于该已选输入或原切片阶段，不表示owner
+仍未选择。不能在C1改选前把r36倒灌为r34已有含义或改标旧case/机器通过。
+
+下一步：人工合并发行接受PR后，从实际main独立索引C1改选计划，比较完整
+15成员/60ADR与每一规范hunk，分派五R2的owner/phase/consumer/未来case；
+验证完整选择/独立预期和拒绝，再迁受影响C2/C3与恢复CT309。原全部父义务、
+剩余缺项和本页退出条件保留。49新增架构case仍not_executed，真实source/
+current/独立信任/合法读、物理持久化、OS/kernel/资源硬界、运行及平台Gate
+前置未闭；安装执行关闭。
+
+
 [CT300有限C2 Core原528父](R34_AUTHORIZATION_CORE_DISPOSITION.md)形成38新29scoped工作、
 615direct104context/227源，静态核查/修正双审各0/0/0，原P2关闭；54原case未执行/C3全open。
 Grant已明owner-key不补真实source或其它usekey，下面完整C2C3及安装执行退出保持。

@@ -24,5 +24,6 @@ preview仅作缓存比对：从当前源构造的16文件与原预览逐字相�
 [精确独立双审](CT310_REVIEW.md)两路各0/0/0，无必要finding；本片已完成
 候选交付。正式接受须
 后继独立计划冻结包外预期、审查原稿后另行发行noncanonical record，再核实际
-accepted消费及拒绝矩阵；C1改选又是独立切片。当前架构/C1仍完整accepted r34。
+accepted消费及拒绝矩阵；C1改选又是独立切片。候选发行阶段架构/C1仍完整accepted r34；后继
+[CT311正式接受](R36_BLUEPRINT_ACCEPTANCE.md)已独立闭合，r36正式接受，C1仍r34。
 来源/current/独立信任、OS/kernel/资源硬界、运行和Gate前置未闭，安装执行关闭。

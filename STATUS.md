@@ -1,8 +1,9 @@
 # Veronica 项目状态
 
 [CT311 r36独立正式接受](plans/CT311_R36_BLUEPRINT_ACCEPTANCE.md)
-in_progress：原稿/独立预期双审各0/0/0后已单独发行同字节record；实际/无Git
-各1正48拒绝通过，待发行后独立复核。C1仍r34，完整C2/C3与安装执行不提升。
+accepted：原稿/独立预期和实际发行双审分别各0/0/0；实际/无Git各1正48拒绝通过。
+r36正式接受，C1仍完整r34。下一步人工合并后从main独立改选C1、路由全部新义务，
+再迁受影响C2/C3与恢复CT309；完整C2/C3和安装执行不提升。
 
 [CT310 r36独立候选发行](plans/CT310_R36_BLUEPRINT_ISSUANCE.md)
 accepted候选交付：15/60、五替换/55不变、精确已批准包Digest与内容检查通过，
@@ -104,7 +105,7 @@ accepted有限C2处置：53旧入口当前语义及39缺项/160双向边已核�
 accepted提案交付：r34未定义Scenario自己的mutable current/撤销含义；比较三路，
 建议exact immutable selection，明确作者无独立撤销已发行revision的能力。
 私有整合r36的15/60、五替换/55不变、两导出及拒绝检查通过；49架构case
-未执行，实质独立双审各0/0/0；owner决定待答，未发行/接受或改C1。安装执行关闭。
+未执行，实质独立双审各0/0/0；原提案阶段未发行；现CT310/311已独立发行/接受r36，C1仍r34。安装执行关闭。
 
 [CT282 Kernel Scenario整体设计内容](plans/CT282_WITNESS_SCENARIO_CONTENT.md)
 accepted：复用branch关系，补typed root/branch/row精确闭包与逐行选择；
@@ -127,8 +128,8 @@ r35决定未答、C1仍r34，安装执行关闭。
 [CT279三组owner的具体Blueprint提案](plans/CT279_OWNER_ALLOCATION_BLUEPRINT_PROPOSAL.md)
 提案交付已完成独立实质双审各0/0/0，复用现有三authority的建议、Memory
 六维/无环配置/共同OAD-use key及精确私有r35预览已核；15/60、四替换/
-56不变与两导出内容验证通过，29架构case仍未执行。待owner另行决定发行/
-接受及C1改选；C1仍r34、C2/C3未退出，安装执行前置未闭保持关闭。
+56不变与两导出内容验证通过，29架构case仍未执行。原提案阶段未发行；现CT310/311已独立发行/
+接受r36，C1改选独立；C1仍r34、C2/C3未退出，安装执行前置未闭保持关闭。
 
 [C2/C3当前收口路径](plans/contract_foundation/C2_C3_COMPLETION_PATH.md)
 持续目标已建立；两包仍in_progress。完整r34核查确认Memory6、Provider3

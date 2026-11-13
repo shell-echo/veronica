@@ -30,6 +30,11 @@ privacy/lifecycle/安全消费与Context质量/变换分别分派。不把普通
 read变成OAD A/B，也不以旧r27的current/predicate oracle或成功内容匹配
 证明真实来源、当前性、指令权或实际dispatch权。
 
+primary/joint仅表示来源选择范围，不自动成为逐父direct依据。首审发现原聚合
+反边的32条新增current direct分类过宽，已按各predicate改为context；原字段及
+全部原边不改。source表追加精确direct/context所选父，以区分同一work内不同
+父对同源的两种角色；source-work两类可重叠，不代表同一父-source边双分类。
+
 ## 所有权与白名单
 
 12 tracked路径：STATUS.md、plans/README.md、本计划；contract_foundation下

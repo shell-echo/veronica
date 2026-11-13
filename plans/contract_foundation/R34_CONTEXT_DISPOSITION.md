@@ -17,7 +17,12 @@ BP01-004-R1/005-R1的127父：O-01-0086..0194、1020..1037。当前是有限C2
 定位复用；38行文本在当前位置均保留，不等当前逐叶语义自动通过。member02
 Boundary checks、BP01-009的保留规则和BP01-010分类/范围是context，不逐字段
 伪装直接依据；其余原BP01父仍可从原source反边读到，没有因本片选择而删除。
-所有原source-parent共351边；direct/context来源与source-work分别保存。
+所有原source-parent共351边，当前按逐父predicate分为225 direct及126 context。
+primary/joint_scope_only仅表示本片的来源选择范围，不代表该源直接支持其全部
+所选父。来源表另列direct_selected_parent_ids/context_selected_parent_ids，逐父
+互斥且联合等于所选父。38 direct及21 context source-work边按这些精确父反查；
+同一来源对同一work内不同父可分别承担两角色，因此source-work两列允许重叠，
+不能抹掉父-source层的区分。原字段/聚合反边不变，不用机械一致性证明语义直接性。
 
 ## 当前owner与phase
 

@@ -16,12 +16,39 @@ BP01-004/005；原联合Boundary checks/BP01-009/010保限域上下文。预期�
 ## 已完成定向验证
 
 127原父完整16列、38原source十列/顺序/实际当前文本与有效ADR边界、35主/3联合
-来源、351原source-parent边均通过。20工作有127直接父-work、40直接/13context
-source-work边，父的257直接/94context来源分别反查；无父metadata/context保原理由，
+来源、351原source-parent边均通过。20工作有127直接父-work、38直接/21context
+source-work边，父的225直接/126context来源分别反查；无父metadata/context保原理由，
 三个联合source的其它原父未删除。Memory六维单独Blueprint-blocked，其余分派不被
 无据全停。所有五类预期保not_executed、C3 open。
 
 CSV唯一/列宽/UTF8LF/精确往返、20新增链接、12白名单路径及git diff --check通过。
 检查使用标准库独立从原表推集合/反边，不运行作者领域代码；源原位文本复核只覆盖
 本38导航条目，不把同文推全域语义等价。原表/机器/锁无改动，旧suite/领域case未运行。
-双路独立审查待完成，未宣accepted。
+上述为修正后的静态结果；首轮结构检查不能抵消语义finding。原suite及领域case
+仍未执行。修正双路独立复核待完成，未宣accepted。
+
+## 首审发现及修正
+
+两位未参与设计实现者审精确实体candidate，各P1/P2/P3=0/1/0，指向同一根因：
+新增current direct机械继承旧聚合source反边，部分源只提供相关背景，未直接支持
+该父predicate。初始257/94父-source及40/13 source-work虽机械一致，不能作为
+语义直接性的证明；原首审证据保留，不以修正后的计数覆盖历史结果。
+
+逐父核原r34后，以下32条边由direct改为context（数字均加前缀O-01-）：
+
+| 来源 | 原父 | 原因 |
+|---|---|---|
+| MD-U0475 | 0102 | 未规定未来撤销/policy漂移重验。 |
+| MD-U0476 | 0109 | 未明确privacy谓词，直接依据仍在member02。 |
+| MD-U0479 | 0188–0190 | 未规定model/window/target变化。 |
+| MD-U0487 | 0118、0120、0124–0128、0139–0143 | 未直接规定attempt、trust分类、content存在或opaque具体模式权。 |
+| MD-U0489 | 0193 | 未明确distinct reselection归属。 |
+| MD-U0491 | 0145、0147、0149、0151、0153、0155、0157、0159、0160–0165 | 内容不成final control不等于operation authorization或dispatch重验。 |
+
+保持原16/10列与351原边，仅修新增current分类及反边；source表增加逐父精确
+direct/context列。primary/joint是选择范围；同source对同work内不同父可分属
+两角色，source-work双角色并不使单一父-source边双分类。范围、20工作实质要求、
+not_executed/C3 open及Memory/安装执行停止点均未变化。
+
+审查请求配置为default / gpt-6-astra / high / fork_turns=none；独立后端运行型号
+元数据不可见，不能据请求值或自我介绍宣称已证明实际后端型号。

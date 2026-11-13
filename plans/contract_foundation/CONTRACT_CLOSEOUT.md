@@ -1,5 +1,8 @@
 # Contract 当前收口板与首个 Application 闭环
 
+[CT308 Context当前处置](R34_CONTEXT_DISPOSITION.md)处理127原BP01父，当前验证/独立
+审查未完成；原case/C3全open，Memory原writer与所有下方全域退出保持。
+
 [CT300有限C2 Core原528父](R34_AUTHORIZATION_CORE_DISPOSITION.md)形成38新29scoped工作、
 615direct104context/227源，静态核查/修正双审各0/0/0，原P2关闭；54原case未执行/C3全open。
 Grant已明owner-key不补真实source或其它usekey，下面完整C2C3及安装执行退出保持。

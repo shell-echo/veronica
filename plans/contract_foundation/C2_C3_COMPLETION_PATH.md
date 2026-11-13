@@ -1,5 +1,8 @@
 # C2/C3当前收口路径
 
+[CT308 Context当前处置](R34_CONTEXT_DISPOSITION.md)处理中：127原父/38源与20工作，
+Memory六维待选和已明消费边分开；其它978原BP01父及完整退出不由本片关闭。
+
 [CT300 Core原528父当前语义](R34_AUTHORIZATION_CORE_DISPOSITION.md)形成38新29scoped、
 615direct104context/227源；当前Grantowner-key已明，Approval原子及Credential Revision/use
 原source-key缺口分别保留，54case未执行/C3open，静态核查/修正双审各0/0/0，原P2关闭，完整退出保持。

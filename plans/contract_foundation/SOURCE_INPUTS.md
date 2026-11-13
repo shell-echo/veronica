@@ -1,5 +1,8 @@
 # C3 来源接口与未证义务
 
+[CT308 Context当前处置](R34_CONTEXT_DISPOSITION.md)分原History/Context、数据security、
+BP02 target及actual dispatch的源/phase；127父C3全部open，旧合成oracle不升真实源。
+
 [CT300 Core原528父当前分派](R34_AUTHORIZATION_CORE_DISPOSITION.md)保已明Grantowner-key与
 真实原源/current不同，finiteapproval原子writer-key及Credential Revision/use分别未闭；
 38新29scoped/615direct104context/227源静态核查/修正双审各0/0/0，原P2关闭，54case未执行/C3open。

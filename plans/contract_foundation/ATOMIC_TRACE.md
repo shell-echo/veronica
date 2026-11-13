@@ -1,5 +1,8 @@
 # C2 原r29基线、r30 Grant与r31 OAD有限增量
 
+[CT308 Context当前处置](R34_CONTEXT_DISPOSITION.md)承接127原BP01父；逐父/工作/38源
+保原字段与direct/context边，Memory原writer与已明消费分别；验证/独立审查待完成。
+
 [CT300 Core原528父](R34_AUTHORIZATION_CORE_DISPOSITION.md)分38新29scoped工作，615direct/
 104context与227源/95补充父；Grant已明owner-key、原use缺口和实际carrier/phase各分。
 静态核查/修正双审各0/0/0，原P2关闭；54case未执行/C3open，原表/机器与完整退出保持。

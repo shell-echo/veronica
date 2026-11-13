@@ -2,7 +2,7 @@
 
 ## 状态、授权与输入
 
-`in_progress / r36-blueprint-candidate`。owner明确批准已审四项方向并进入独立
+`accepted / r36-blueprint-candidate`。owner明确批准已审四项方向并进入独立
 候选发行、接受及C1改选流程。Root唯一writer，从实际main锁定临时execution
 baseline于会话。CT309仅保留planned计划草稿；本片不消费未合并CT301–308。
 
@@ -76,3 +76,10 @@ fork_turns=none，只读取证分析，不写文件、不运行作者代码、�
 架构/C1正式接受状态仍r34；方向批准和候选发行不等正式接受、全域C2/C3、
 原source/current/独立认证、物理原子性、运行或Gate通过。kernel版本不一致、
 OS隔离/资源硬界及真实供给停点保持，安装执行关闭。当前无范围偏差。
+
+## 实际结果
+
+从本仓库源重新构造与原已审缓存16文件逐字相同。包/五ADR独立framing
+相符、55载荷保持，current/无Git内容检查及缺record拒绝、导出正负自检
+通过；22路径/1,032本地链接/编码/diff/show通过。精确实质双审各0/0/0，
+49架构case未执行。当前仅候选交付接受，后继正式接受由独立计划处理。

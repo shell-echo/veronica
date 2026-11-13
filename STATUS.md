@@ -1,8 +1,8 @@
 # Veronica 项目状态
 
 [CT310 r36独立候选发行](plans/CT310_R36_BLUEPRINT_ISSUANCE.md)
-in_progress：owner已批准Memory/Provider/approval-use/Scenario四项方向及独立发行、
-接受流程；先复用已审精确recipe发行候选，正式接受前架构/C1仍r34。
+accepted候选交付：15/60、五替换/55不变、精确已批准包Digest与内容检查通过，
+独立双审各0/0/0；正式接受前架构/C1仍r34。
 完整C2/C3未完成，来源/current/独立信任/OS资源及运行前置未闭，安装执行关闭。
 
 [CT309执行权威/控制/Recovery当前处置](plans/CT309_R34_EXECUTION_DISPOSITION.md)

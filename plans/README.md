@@ -1,8 +1,8 @@
 # 实施切片计划索引
 
 [CT310 r36独立候选发行](CT310_R36_BLUEPRINT_ISSUANCE.md)
-in_progress / r36-blueprint-candidate：按已批准四项方向恢复已审精确16文件候选；
-独立内容验证与双审后交付，不创建接受记录或改C1。
+accepted / r36-blueprint-candidate：精确16文件候选已发行，内容验证及实质双审各
+0/0/0；无正式接受记录，C1仍r34，49架构case未执行。
 
 [CT309执行权威/控制/Recovery当前处置](CT309_R34_EXECUTION_DISPOSITION.md)
 planned / r34-execution-disposition：实体未写入，优先r36独立发行/接受；297原父及82主source的原关联并集，逐父

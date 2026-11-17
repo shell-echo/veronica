@@ -1004,7 +1004,7 @@ C3/C4只有接口和唯一writer清楚的部分可并行；不会因并行而获
 
 | 未决输入 | 阻塞位置 | 恢复条件 |
 |---|---|---|
-| U1 声明设计／素材取舍已选，最终机器成员／迁移与发行字节尚未形成 | C1的r36设计正验证/审查；实现归C4／内容归C5 | 原 C1 基线已审，当前 r36 改选的验证/实质双审须闭合；C4须证明当前实现对r36全部适用义务与版本/依赖关系，C5锁完整成员／schema／fixture／consumer／编码与支持闭包，不能把设计选择当已发行 |
+| U1 声明设计／素材取舍已选，最终机器成员／迁移与发行字节尚未形成 | C1的r36设计改选已验证/双审接受；实现归C4／内容归C5 | 原 C1 基线已审，当前 r36 设计改选的验证/实质双审已闭合；C4须证明当前实现对r36全部适用义务与版本/依赖关系，C5锁完整成员／schema／fixture／consumer／编码与支持闭包，不能把设计选择当已发行 |
 | U2 原r29已有全源处置，r30/r31差异/源定位及原子owner语义退出仍未完成 | C2及后继；保持未关闭 | r36已明定approval-use共同allocation key、Provider三fact和Memory两概念六维；按[R36差异](R36_INPUT_DELTA.md)迁原父/新增义务及C3完整验证关系；r31 source/current/phase须先逐叶追溯并由C3证原源，需新语义返Blueprint。原r29源pending=0不替代当前完整输入及这些退出条件 |
 | U3 各protected premise的typed来源与App责任尚未逐接口裁决；Environment首片仅接口编码 | C3；真实source proof仍开放 | 对每个输入明确可验证载荷/引用/当前性/失败语义和可信角色；再把真正服务实现移至App |
 | U4 ContractArtifactGate的实际获授权执行、可信证据发行与结果路径尚未确定 | C7／实际App输入锁 | 具体Gate/subject/input、owner、信任与执行安排合法且证据有效；不能使用Repository review代签 |

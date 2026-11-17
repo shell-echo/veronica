@@ -96,8 +96,8 @@ C3/完整当前原子穷尽和传递依赖退出不由此完成。
 不是增加定位切片数或把原计数改名。C2、C3当前均in_progress；完整当前
 原子分解/双向覆盖与所有强制规范边尚未交付，不能估算完成百分比。
 
-C1当前设计三实质正由CT312选择[完整accepted r36](BLUEPRINT_INPUT_SCOPE.md)的
-15规范成员/60有效ADR及[独立接受预期](R36_BLUEPRINT_ACCEPTANCE.md)，待独立审查闭合。
+C1当前设计三实质已由CT312选择[完整accepted r36](BLUEPRINT_INPUT_SCOPE.md)的
+15规范成员/60有效ADR及[独立接受预期](R36_BLUEPRINT_ACCEPTANCE.md)，已完成独立双审并接受该设计交付。
 下列三组owner专项核查是原r34阶段的诊断，使用原包全文/有效ADR，不是当前r36缺口判定。旧32CSV保留
 原r29/r30/r31/r33/r34锚点；十份member00–09定位及CT161/183/209/215增量
 可按已证明范围复用，既有定位不等当前语义、领域case或C2/C3完成。
@@ -116,7 +116,7 @@ current/replacement/revocation决定。member01通则、Environment专属current
 提案比较exact immutable selection、每revision可消费性fact及family/latest
 head，推荐第一路，明确作者没有独立撤销已发行revision的控制能力；原
 owner当前输入、设计有效期、合法普通读取、Applicability和执行条件仍独立。
-r36已独立接受该选择，C1正由CT312独立改选；r34中不能默补该含义，也不能省略
+r36已独立接受该选择，C1已由CT312独立改选并完成双审；r34中不能默补该含义，也不能省略
 原输入的当前性检查或新增Scenario current store。
 
 整合私有r36直接从r34构造，原样复用四个CT279 draft，再加BP05 R2；不是

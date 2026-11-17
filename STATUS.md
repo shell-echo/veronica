@@ -1544,7 +1544,7 @@ ProductionReadiness 与独立批准；每次使用重读当前证明，保留不
 ## 当前已接受架构与信任输入
 
 当前accepted架构是[r36 standalone package](spec/blueprint/revisions/veronica-blueprint-kernel-v1-revision-0036/README.md)，
-C1三实质正由[CT312](plans/CT312_R36_CONTRACT_INPUT_SELECTION.md)独立改选，待双审闭合。
+C1三实质已由[CT312](plans/CT312_R36_CONTRACT_INPUT_SELECTION.md)独立改选并完成双审，作为C1设计交付接受。
 15规范成员、60有序有效ADR、helper及非成员接受记录均同包，无Git/旧包依赖。
 Canonical README 的Candidate措辞不代替独立接受记录与固定包外预期。
 

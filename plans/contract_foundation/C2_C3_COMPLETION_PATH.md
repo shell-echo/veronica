@@ -1,5 +1,10 @@
 # C2/C3当前收口路径
 
+[CT318条件window/time/use内容关系](R36_SCENARIO_WINDOW.md)接CT317实际编码四种新使用
+与历史/在途不同phase；当前/五文件noGit各28项新合成测试通过，双审待完成。native迁移仍优先，
+但其当前成熟工具/runtime供给缺失，先做独立关系并明确调序，不换旧r34 pin冒通过。
+真实profile/时间/native提取/source/读/current/actual-use与全域退出仍未闭，安装执行关闭。
+
 [CT317 r36精确选择内容关系](R36_SCENARIO_SELECTION.md)已开始实际有限C3编码：full Ref/独立whole bytes/logical key/已知claim。原r34codec保持，source/native闭包/ordinary读/条件window/actual-use与注册事务必须继续编码，不能用未部署代替；当前/noGit各29项内容测试与独立双审各0/0/0已闭，安装执行关闭。
 
 [CT313 r36 Memory当前处置](R36_MEMORY_DISPOSITION.md)已接受有限C2：15父、

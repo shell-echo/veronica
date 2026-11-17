@@ -1,5 +1,32 @@
 # r36 exact Scenario selection content relation
 
+`window.py` adds private declared-window/use relations on top of `selection.py`.
+It first invokes the existing whole-content/key/claim comparison, then binds an
+independently selected design scope (Scenario, profile name/digest, time domain,
+required/optional window) and one exact consumer/occurrence/phase/sample. Its
+finite integer coordinates are synthetic, not a time protocol or trusted clock.
+Before/after a declared window blocks new positive use; missing required inputs
+and both endpoints remain unresolved. An optional absent window adds no time
+precondition. Every declared window still applies when the profile is optional.
+Historical/in-flight/stop/cleanup/recovery retain original controls, without
+automatic cancellation, restoration, rewritten history or Kernel exemption.
+
+These profile/window declarations are NOT parsed from the matching Scenario
+bytes. Even `abc` can still content-match. No declaration, tick, sample label or
+matching independent side establishes native extraction, profile authority, time
+authenticity/freshness, source/current, lawful read or permission. All outputs
+remain unresolved with the same seven permission flags false. A false window
+block is never permission; non-new-use phases return no window-block decision.
+Exact replay cannot refresh eligibility. See the [window mapping](../../../../plans/contract_foundation/R36_SCENARIO_WINDOW.md)
+for boundaries, evidence and remaining native/source/use work. Run only its
+repository standard-library synthetic suite with the existing host interpreter:
+
+```sh
+/usr/bin/python3 -I -S -B spec/contract/source_inputs/scenario_exact_selection/tests/test_window.py
+```
+
+This does not admit the missing CT01 tools, a real Scenario runtime or OS isolation.
+
 This unissued finite C3 candidate is independent of the r34 Witness content codec.
 It is a private in-memory Adapter, not a wire protocol or public Contract API.
 It adds no head/current store, registration service or dependency. The exact

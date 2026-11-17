@@ -3,7 +3,7 @@
 [CT317](../CT317_R36_SCENARIO_SELECTION.md)在完整 accepted r36 下新增独立有限 C3
 组件 [scenario_exact_selection](../../spec/contract/source_inputs/scenario_exact_selection/README.md)。
 不依赖未合并的其它切片，不改旧 r34 native Scenario/branch 或任何原表/锁。
-当前实现待精确独立双审；不是正式 Contract 发行或完整 Scenario source/use 实现。
+当前有限交付已完成定向测试与精确独立双审各0/0/0；不是正式 Contract 发行或完整 Scenario source/use 实现。
 
 ## 权威、关系与可验证范围
 
@@ -49,6 +49,5 @@ current head、注册结果、历史恢复或幂等结果；不同空间/identit
 正常/拒绝/unknown/replay；不能用 unproven 清单或服务未部署永远替代这些必需 C3。
 
 本片允许已有 host Python 仅执行 repository 标准库合成内容关系测试；不使用缺失的
-旧 CT01 runtime、不装包/下载/执行 SDK/VM/密码验证器/真实 Scenario。当前/no-Git
-结果与独立双审将登记于[审查记录](CT317_REVIEW.md)。完整 C2/C3、所有原父/传递和
+旧 CT01 runtime、不装包/下载/执行 SDK/VM/密码验证器/真实 Scenario。当前/no-Git各29项合成内容测试通过，精确独立双审各0/0/0；结果见[审查记录](CT317_REVIEW.md)。完整 C2/C3、所有原父/传递和
 CT309仍未闭，真实安装与执行前置保持关闭。

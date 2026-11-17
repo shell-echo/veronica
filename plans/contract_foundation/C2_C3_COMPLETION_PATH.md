@@ -1,6 +1,6 @@
 # C2/C3当前收口路径
 
-[CT317 r36精确选择内容关系](R36_SCENARIO_SELECTION.md)已开始实际有限C3编码：full Ref/独立whole bytes/logical key/已知claim。原r34codec保持，source/native闭包/ordinary读/条件window/actual-use与注册事务必须继续编码，不能用未部署代替；当前待验证双审，安装执行关闭。
+[CT317 r36精确选择内容关系](R36_SCENARIO_SELECTION.md)已开始实际有限C3编码：full Ref/独立whole bytes/logical key/已知claim。原r34codec保持，source/native闭包/ordinary读/条件window/actual-use与注册事务必须继续编码，不能用未部署代替；当前/noGit各29项内容测试与独立双审各0/0/0已闭，安装执行关闭。
 
 [CT313 r36 Memory当前处置](R36_MEMORY_DISPOSITION.md)已接受有限C2：15父、
 50工作/48精确源、149direct415context源边核对通过，独立双审各0/0/0，原16列不改。

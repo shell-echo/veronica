@@ -1,6 +1,6 @@
 # C3 来源接口与未证义务
 
-[CT317 r36 Scenario精确选择内容关系](R36_SCENARIO_SELECTION.md)独立编码full Ref/whole bytes/预选logical key/已知claim；原r34 native组件保持。当前待验证与独立双审，不把内容匹配作为source或use准入，安装执行关闭。
+[CT317 r36 Scenario精确选择内容关系](R36_SCENARIO_SELECTION.md)独立编码full Ref/whole bytes/预选logical key/已知claim；原r34 native组件保持。当前/noGit各29项内容测试与独立双审各0/0/0已闭，不把内容匹配作为source或use准入，安装执行关闭。
 
 [CT313 r36 Memory当前处置](R36_MEMORY_DISPOSITION.md)已接受有限C2：15父、
 50工作/48精确源、149direct415context源边核对通过，独立双审各0/0/0，原16列不改。

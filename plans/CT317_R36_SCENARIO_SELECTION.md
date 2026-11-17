@@ -2,7 +2,7 @@
 
 ## 状态、目标与权威输入
 
-`in_progress / r36-scenario-selection-content`。Root 唯一 writer，从干净 main
+`accepted / r36-scenario-selection-content`。Root 唯一 writer，从干净 main
 临时锁定 execution baseline 于会话；不依赖未合并的其它切片。目标是实际编码
 一条有限 C3 内容边，不再只分派工作，不声称 Scenario source/use 全部完成。
 
@@ -71,11 +71,16 @@ default/gpt-6-astra/high/fork_turns=none，仅只读取证，不写/联网/改 r
 按当前约定最终人工亲自合并。Rollback 用新显式提交，不改共享历史。
 只清本片自有无用途可再生产物，保必要证据。完整 C2/C3、剩余传递核查与 CT309
 不由此完成；来源/current/合法读/独立信任/物理事务/OS/kernel/资源硬界及运行前置
-未闭时，安装和真实执行保持关闭。当前无范围偏差；验证与审查结果待登记。
+未闭时，安装和真实执行保持关闭。当前无范围偏差；验证与审查结果见下。
 
 ## 已完成的定向检查
 
 完整r36/60 effective ADR/独立包外tuple严格accepted核对通过。当前和仅三文件
 no-Git组件各29项标准库合成内容测试通过；12路径/11本地链接目标、UTF8LF/AST/
 Git检查通过。未用或修复缺失的旧CT01 runtime，未装包/下载/启动真实执行。
-此为局部内容子关系，不是S1–S20或49架构case执行；独立双审待精确candidate。
+此为局部内容子关系，不是S1–S20或49架构case执行；精确candidate独立语义/边界双审各P1/P2/P3及blocker/major/minor=0/0/0，无必要finding。
+
+独立审查未执行作者测试，审查者视图未暴露ignored私有收据；29+29/accepted输入核对
+按作者提供运行证据处理，双审为原文→实现/断言的独立静态复核。显式配置已请求，
+独立后端型号元数据不可见，不以请求值作证明。最终登记仅九Markdown同步状态，
+三组件文件不变，复用已覆盖最终代码的测试与实质审查，不因提交/推送重跑。

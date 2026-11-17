@@ -1,6 +1,6 @@
 # Contract 当前收口板与首个 Application 闭环
 
-[CT317](R36_SCENARIO_SELECTION.md)是独立r36有限C3内容关系，当前待验证/双审；不改变本页全域退出条件、原父/传递责任或架构case执行状态。完整native source/use/永久store与真实安装执行仍未闭。
+[CT317](R36_SCENARIO_SELECTION.md)是独立r36有限C3内容关系，当前/noGit各29项内容测试与独立双审各0/0/0已闭；不改变本页全域退出条件、原父/传递责任或架构case执行状态。完整native source/use/永久store与真实安装执行仍未闭。
 
 [CT313 r36 Memory当前处置](R36_MEMORY_DISPOSITION.md)已接受有限C2：15父、
 50工作/48精确源、149direct415context源边核对通过，独立双审各0/0/0，原16列不改。

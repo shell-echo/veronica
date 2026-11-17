@@ -1,8 +1,8 @@
 # Veronica 项目状态
 
 [CT317 r36 Scenario精确选择内容关系](plans/CT317_R36_SCENARIO_SELECTION.md)
-in_progress有限C3：编码独立完整bytes/Ref/logical key与已知claim，不迁旧r34codec。
-验证/独立双审待登记；完整native闭包、source/current/合法读/use及全域C2C3未闭，安装执行关闭。
+accepted有限C3内容关系：独立完整bytes/Ref/logical key与已知claim已编码，不迁旧r34codec。
+当前/三文件noGit各29项合成测试通过，独立双审各0/0/0；完整native闭包、source/current/合法读/use及全域C2C3未闭，安装执行关闭。
 
 [CT313 r36 Memory当前处置](plans/CT313_R36_MEMORY_DISPOSITION.md)
 accepted有限C2：15父/50工作/48源，149direct415context源边已核，独立双审各0/0/0。

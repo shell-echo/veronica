@@ -1,12 +1,12 @@
 # 实施切片计划索引
 
 [CT319 r36原生Scenario/branch/coverage](CT319_R36_NATIVE_SCENARIO.md)
-in_progress：恢复当前锁定工具的私有精确供给，独立编码r36原生闭包及完整选择；
-依赖CT318，完整C2/C3与真实运行边界保持。
+accepted有限C3：原生双侧闭包/完整选择/native窗口提取，当前/noGit各59项及定向补测各1项、
+修正独立双审各0/0/0；依赖CT318，完整C2/C3与真实运行边界保持。
 
 [CT318 r36 Scenario条件有效期与逐次使用](CT318_R36_SCENARIO_WINDOW.md)
 accepted 有限C3：接CT317完整选择，当前/noGit各28项新测试、独立双审各0/0/0；native工具供给
-缺失停止点保留，完整C2/C3与真实安装执行不提升。此片依赖CT317，非main已消费声明。
+缺失为原片停止点，后由CT319限域恢复；完整C2/C3与真实安装执行不提升。此片依赖CT317，非main已消费声明。
 
 [CT317 r36 Scenario精确选择内容关系](CT317_R36_SCENARIO_SELECTION.md)
 accepted有限C3内容关系：当前/三文件noGit各29项合成测试、独立双审各0/0/0；

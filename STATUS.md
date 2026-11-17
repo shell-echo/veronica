@@ -1,12 +1,13 @@
 # Veronica 项目状态
 
 [CT319 r36原生Scenario/branch/coverage](plans/CT319_R36_NATIVE_SCENARIO.md)
-in_progress：当前锁定工具的精确私有供给已恢复并核验，独立r36原生声明闭包与
-完整预期、native profile/window提取正在验证；旧r34证据不升级，全域C2/C3及真实运行仍未闭。
+accepted有限C3：r36原生双侧root/branch/row闭包、完整独立选择及native窗口提取已核；
+当前/noGit各59项及replacement定向补测各1项通过，修正独立双审各0/0/0。
+已恢复限域离线合成工具；source/current/合法读/注册及全域C2/C3、真实运行仍未闭。
 
 [CT318 r36 Scenario条件有效期与逐次使用](plans/CT318_R36_SCENARIO_WINDOW.md)
 accepted有限C3：完整选择后绑定design/window及consumer/occurrence/phase/time sample，
-当前与五文件noGit各28项新合成测试、独立双审各0/0/0通过。原生工具供给缺失停止点保留；
+当前与五文件noGit各28项新合成测试、独立双审各0/0/0通过。原片原生工具缺失，现由CT319限域恢复；
 全域C2/C3、真实来源/current/运行准入未闭，安装执行关闭。
 
 [CT317 r36 Scenario精确选择内容关系](plans/CT317_R36_SCENARIO_SELECTION.md)

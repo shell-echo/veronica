@@ -49,4 +49,9 @@ current actual-consumer、注册atomicclaim/idempotency/publication/audit/recove
 
 ## 检查状态
 
-独立双审与最终同输入验证尚在进行，未宣告accepted。
+当前/34文件noGit各59项新r36合成测试与17路径/10链接目标检查通过，工具和完整
+accepted输入pre/post核验通过。语义首审一项minor/P3（replacement枚举漏BP02R3）已
+单行修正，当前/noGit该方法各1项补测通过，原59+59未变范围复用，不记60+60。
+精确修正candidate语义/边界双审各blocker/major/minor及P1/P2/P3=0/0/0，原P3关闭。
+两人直接读作者收据，只静态独立审查，没有执行或独立重现测试；后端型号运行
+元数据不可见。有限交付accepted，全部source/准入及全域边界仍如上。

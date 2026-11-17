@@ -2,7 +2,7 @@
 
 ## 状态、目标与权威输入
 
-`in_progress / r36-native-scenario-content`。主会话唯一 writer，execution baseline
+`accepted / r36-native-scenario-content`。主会话唯一 writer，execution baseline
 在会话锁定为干净的 CT318 已发布交付。此片依赖 CT318/CT317，非 main 已消费声明。
 目标是有限 Kernel 原生内容闭包、独立完整选择及 native profile/window 提取，
 随后继续完整 r36 C2/C3 原退出条件，不以本片代全域完成。
@@ -63,3 +63,17 @@ Rollback 用新显式 Commit，不重写历史。用户授权提交/push/PR，�
 原工具准入有日期/二进制来源局限；复制/前后核验不是物理隔离或竞态安全证明。
 全域 C2/C3、CT309传递、真实来源/current/独立信任/合法读、物理事务、OS/kernel/
 资源硬界及运行前置仍未闭，真实安装执行关闭。保留必要工具/收据，清理自有无用途生成物。
+
+## 最终检查与审查
+
+当前和34文件no-Git导出各59项新r36合成测试通过，17路径/10本地链接目标、
+UTF8LF/AST/JSON/白名单/Git检查通过；pre/post完整工具树及accepted输入通过。
+首次host loader暴露dataclass模块登记缺失，已在正式59项前修正并验证，不留隐藏失败。
+
+首轮语义审查发现一个minor/P3：五replacement拒绝枚举漏BP02R3、误选BP03R2。
+生产精确有序ADR检查无变化；已修正该单行测试，并只补当前/34文件noGit对应方法
+各1项，工具/accepted输入pre/post通过。未变59+59范围直接复用，不累计成60+60。
+两路精确修正增量复核后blocker/major/minor及P1/P2/P3均0/0/0，原P3关闭。
+两人直接读作者收据，仅独立静态审查，未运行或独立重现测试；实际后端型号元数据
+不可见，不以显式请求值证明。最终六Markdown只登记返回结论，作者定向核查，
+不改已测代码/断言，不重复无变化suite或审查。尚无用户交付后返修。

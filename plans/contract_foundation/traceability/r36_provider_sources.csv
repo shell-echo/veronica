@@ -1,0 +1,288 @@
+source_id,blueprint_revision,source_member,start_line,end_line,source_text,role,direct_work_ids,context_work_ids,remaining
+F-owner,veronica-blueprint-kernel-v1-revision-0036,03_EXTENSION_PROVIDER_MODULE_AND_MODEL.md,189,195,"Provider Lifecycle Authority is the sole Veronica writer of the normalized
+definition revision identified by ProviderDefinitionRef, the governed external
+service projection revision identified by ExternalProviderServiceRef, and the
+immutable binding revision identified by ProviderBindingRef. Each has a distinct
+non-recycled logical identity and key within that authority allocation, exact
+lineage/scope and immutable revision/Digest. No shared head supersedes unrelated
+definitions, projections or bindings.",direct,PV-W046|PV-W047|PV-W048|PV-W049|PV-W056|PV-W063,,原文支持不等真实issuer认证/current/合法披露或运行验证。
+AF-owner,veronica-blueprint-kernel-v1-revision-0036,DECISIONS.md,1220,1226,"Provider Lifecycle Authority is the sole Veronica writer of the normalized
+definition revision identified by ProviderDefinitionRef, the governed external
+service projection revision identified by ExternalProviderServiceRef, and the
+immutable binding revision identified by ProviderBindingRef. Each has a distinct
+non-recycled logical identity and key within that authority allocation, exact
+lineage/scope and immutable revision/Digest. No shared head supersedes unrelated
+definitions, projections or bindings.",direct,PV-W046|PV-W047|PV-W048|PV-W049|PV-W056|PV-W063,,原文支持不等真实issuer认证/current/合法披露或运行验证。
+F-commit,veronica-blueprint-kernel-v1-revision-0036,03_EXTENSION_PROVIDER_MODULE_AND_MODEL.md,197,204,"Creation atomically commits the identity/namespace claim, immutable revision,
+its own current slot, idempotency disposition and durable publication intent
+under that fact key. A successor compares its own exact current predecessor;
+same request/payload replay returns the recorded result, while changed payload,
+conflicting identity, stale comparison or widened/cross-lineage input conflicts.
+Current binding use or revocation remains a separate explicit lifecycle decision
+over exact immutable inputs. Issuing any of these facts grants no activation,
+Credential, Lease, dispatch, admission or qualification.",direct,PV-W046|PV-W047|PV-W048|PV-W050|PV-W051|PV-W052|PV-W053|PV-W054|PV-W055|PV-W057|PV-W058|PV-W059|PV-W060|PV-W061|PV-W062|PV-W064|PV-W065|PV-W066|PV-W067|PV-W068|PV-W069|PV-W070,,原文支持不等真实issuer认证/current/合法披露或运行验证。
+AF-commit,veronica-blueprint-kernel-v1-revision-0036,DECISIONS.md,1228,1235,"Creation atomically commits the identity/namespace claim, immutable revision,
+its own current slot, idempotency disposition and durable publication intent
+under that fact key. A successor compares its own exact current predecessor;
+same request/payload replay returns the recorded result, while changed payload,
+conflicting identity, stale comparison or widened/cross-lineage input conflicts.
+Current binding use or revocation remains a separate explicit lifecycle decision
+over exact immutable inputs. Issuing any of these facts grants no activation,
+Credential, Lease, dispatch, admission or qualification.",direct,PV-W046|PV-W047|PV-W048|PV-W050|PV-W051|PV-W052|PV-W053|PV-W054|PV-W055|PV-W057|PV-W058|PV-W059|PV-W060|PV-W061|PV-W062|PV-W064|PV-W065|PV-W066|PV-W067|PV-W068|PV-W069|PV-W070,,原文支持不等真实issuer认证/current/合法披露或运行验证。
+F-source,veronica-blueprint-kernel-v1-revision-0036,03_EXTENSION_PROVIDER_MODULE_AND_MODEL.md,206,213,"The external service's original issuer owns its original service facts and
+current dispositions. Provider Lifecycle Authority owns only the Veronica
+projection and its verification/disposition knowledge. A projection binds the
+exact independent source issuer, source identity/revision and content/protected
+integrity, governing lineage, source verification and applicable currentness
+inputs. Unknown authenticity, mapping, disclosure, revocation or currentness
+cannot support a positive service projection or new usable binding. A candidate
+observation remains unresolved and is not promoted by a matching name or Digest.",direct,PV-W071|PV-W072|PV-W073|PV-W074|PV-W075|PV-W076,,原文支持不等真实issuer认证/current/合法披露或运行验证。
+AF-source,veronica-blueprint-kernel-v1-revision-0036,DECISIONS.md,1237,1244,"The external service's original issuer owns its original service facts and
+current dispositions. Provider Lifecycle Authority owns only the Veronica
+projection and its verification/disposition knowledge. A projection binds the
+exact independent source issuer, source identity/revision and content/protected
+integrity, governing lineage, source verification and applicable currentness
+inputs. Unknown authenticity, mapping, disclosure, revocation or currentness
+cannot support a positive service projection or new usable binding. A candidate
+observation remains unresolved and is not promoted by a matching name or Digest.",direct,PV-W071|PV-W072|PV-W073|PV-W074|PV-W075|PV-W076,,原文支持不等真实issuer认证/current/合法披露或运行验证。
+F-independent,veronica-blueprint-kernel-v1-revision-0036,03_EXTENSION_PROVIDER_MODULE_AND_MODEL.md,215,221,"Lineage Authority alone owns canonical actor/identity and mapping facts when
+required by the source seam. The projection references those independently
+established exact facts; it neither creates a Lineage identity nor turns Lineage
+into the Provider-definition/projection writer. External identifiers and Adapter
+objects stay protected observations. BP03 source trust/read, Credential, data,
+isolation and authorization predicates and BP04 physical/dispatch facts remain
+independent inputs. Missing roots or inputs never default to inapplicability.",direct,PV-W077|PV-W078,,原文支持不等真实issuer认证/current/合法披露或运行验证。
+AF-independent,veronica-blueprint-kernel-v1-revision-0036,DECISIONS.md,1246,1252,"Lineage Authority alone owns canonical actor/identity and mapping facts when
+required by the source seam. The projection references those independently
+established exact facts; it neither creates a Lineage identity nor turns Lineage
+into the Provider-definition/projection writer. External identifiers and Adapter
+objects stay protected observations. BP03 source trust/read, Credential, data,
+isolation and authorization predicates and BP04 physical/dispatch facts remain
+independent inputs. Missing roots or inputs never default to inapplicability.",direct,PV-W077|PV-W078,,原文支持不等真实issuer认证/current/合法披露或运行验证。
+F-order,veronica-blueprint-kernel-v1-revision-0036,03_EXTENSION_PROVIDER_MODULE_AND_MODEL.md,223,227,"A binding is issued only after its exact definition, external-service projection,
+profiles, scope and definition-bound configuration basis revisions are available
+and currently applicable. None of those prerequisites may depend on the future
+binding, its activation or a later binding-bound configuration. The two
+configuration roles in member09 preserve this ordering and every original Ref meaning.",direct,PV-W079|PV-W080|PV-W081|PV-W082|PV-W083,,原文支持不等真实issuer认证/current/合法披露或运行验证。
+AF-order,veronica-blueprint-kernel-v1-revision-0036,DECISIONS.md,1254,1258,"A binding is issued only after its exact definition, external-service projection,
+profiles, scope and definition-bound configuration basis revisions are available
+and currently applicable. None of those prerequisites may depend on the future
+binding, its activation or a later binding-bound configuration. The two
+configuration roles in member09 preserve this ordering and every original Ref meaning.",direct,PV-W079|PV-W080|PV-W081|PV-W082|PV-W083,,原文支持不等真实issuer认证/current/合法披露或运行验证。
+C-role,veronica-blueprint-kernel-v1-revision-0036,09_CAPABILITY_LIFECYCLE_AND_QUALIFICATION.md,101,104,"Provider Lifecycle Authority issues ProviderConfigurationRevision in two disjoint
+governed roles. The role is fixed for one non-recycled configuration identity;
+changing role requires a distinct identity. Each identity has its own current
+slot and uses the common governed-decision rule.",direct,PV-W084,,原文支持不等真实issuer认证/current/合法披露或运行验证。
+AC-role,veronica-blueprint-kernel-v1-revision-0036,DECISIONS.md,3484,3487,"Provider Lifecycle Authority issues ProviderConfigurationRevision in two disjoint
+governed roles. The role is fixed for one non-recycled configuration identity;
+changing role requires a distinct identity. Each identity has its own current
+slot and uses the common governed-decision rule.",direct,PV-W084,,原文支持不等真实issuer认证/current/合法披露或运行验证。
+C-basis,veronica-blueprint-kernel-v1-revision-0036,09_CAPABILITY_LIFECYCLE_AND_QUALIFICATION.md,106,112,"A definition-bound binding basis names one exact Provider definition, external
+service projection, supported profiles, scope and immutable non-secret or
+protected configuration references needed to interpret a future binding. It
+contains no ProviderBindingRef, activation or Provider-instance dependency. It
+is inert interpretation material and cannot receive an active runtime
+ProviderConfigurationDecision or support activation by itself. Its current head
+and applicable BP02 disposition must be established before issuing a binding.",direct,PV-W013|PV-W014|PV-W015|PV-W016|PV-W017|PV-W018|PV-W019|PV-W020|PV-W021|PV-W022|PV-W085|PV-W086|PV-W087|PV-W088|PV-W089|PV-W090,,原文支持不等真实issuer认证/current/合法披露或运行验证。
+AC-basis,veronica-blueprint-kernel-v1-revision-0036,DECISIONS.md,3489,3495,"A definition-bound binding basis names one exact Provider definition, external
+service projection, supported profiles, scope and immutable non-secret or
+protected configuration references needed to interpret a future binding. It
+contains no ProviderBindingRef, activation or Provider-instance dependency. It
+is inert interpretation material and cannot receive an active runtime
+ProviderConfigurationDecision or support activation by itself. Its current head
+and applicable BP02 disposition must be established before issuing a binding.",direct,PV-W013|PV-W014|PV-W015|PV-W016|PV-W017|PV-W018|PV-W019|PV-W020|PV-W021|PV-W022|PV-W085|PV-W086|PV-W087|PV-W088|PV-W089|PV-W090,,原文支持不等真实issuer认证/current/合法披露或运行验证。
+C-runtime,veronica-blueprint-kernel-v1-revision-0036,09_CAPABILITY_LIFECYCLE_AND_QUALIFICATION.md,114,121,"A binding-bound runtime configuration names one already issued exact binding,
+its definition and the binding's exact basis revisions, supported profiles,
+protected endpoint/transport and Credential references, purpose, non-secret
+settings, scope and content Digest. Its scope and interpretation must agree with
+that binding and basis. Only this role may receive the existing active/inactive/
+denied/unresolved ProviderConfigurationDecision, under all existing installation
+or external-integration and BP03 requirements. Configuration active is still
+not Provider activation, Dispatchability, final authorization or physical use.",direct,PV-W013|PV-W014|PV-W015|PV-W016|PV-W017|PV-W018|PV-W019|PV-W020|PV-W021|PV-W022|PV-W023|PV-W024|PV-W025|PV-W026|PV-W027|PV-W091|PV-W092|PV-W093|PV-W094|PV-W095|PV-W096|PV-W097|PV-W098|PV-W099|PV-W100,,原文支持不等真实issuer认证/current/合法披露或运行验证。
+AC-runtime,veronica-blueprint-kernel-v1-revision-0036,DECISIONS.md,3497,3504,"A binding-bound runtime configuration names one already issued exact binding,
+its definition and the binding's exact basis revisions, supported profiles,
+protected endpoint/transport and Credential references, purpose, non-secret
+settings, scope and content Digest. Its scope and interpretation must agree with
+that binding and basis. Only this role may receive the existing active/inactive/
+denied/unresolved ProviderConfigurationDecision, under all existing installation
+or external-integration and BP03 requirements. Configuration active is still
+not Provider activation, Dispatchability, final authorization or physical use.",direct,PV-W013|PV-W014|PV-W015|PV-W016|PV-W017|PV-W018|PV-W019|PV-W020|PV-W021|PV-W022|PV-W023|PV-W024|PV-W025|PV-W026|PV-W027|PV-W091|PV-W092|PV-W093|PV-W094|PV-W095|PV-W096|PV-W097|PV-W098|PV-W099|PV-W100,,原文支持不等真实issuer认证/current/合法披露或运行验证。
+C-order,veronica-blueprint-kernel-v1-revision-0036,09_CAPABILITY_LIFECYCLE_AND_QUALIFICATION.md,123,131,"The creation order is definition and external-service projection, inert basis,
+binding, runtime configuration, then applicable configuration/activation decisions.
+No reference may close a cycle through a future binding/configuration/activation.
+Superseded, withdrawn, mismatched or unknown required basis, binding, source or
+current predicates blocks new downstream use. Changed interpretation requires
+new exact basis/binding/runtime-configuration references and applicable new
+decisions; pointer replacement or cache success cannot preserve eligibility.
+BP04 alone reports resource/Lease/fence and effect knowledge. The order neither
+installs nor executes Provider code and adds no public Port or Kernel type.",direct,PV-W101|PV-W102|PV-W103,,原文支持不等真实issuer认证/current/合法披露或运行验证。
+AC-order,veronica-blueprint-kernel-v1-revision-0036,DECISIONS.md,3506,3514,"The creation order is definition and external-service projection, inert basis,
+binding, runtime configuration, then applicable configuration/activation decisions.
+No reference may close a cycle through a future binding/configuration/activation.
+Superseded, withdrawn, mismatched or unknown required basis, binding, source or
+current predicates blocks new downstream use. Changed interpretation requires
+new exact basis/binding/runtime-configuration references and applicable new
+decisions; pointer replacement or cache success cannot preserve eligibility.
+BP04 alone reports resource/Lease/fence and effect knowledge. The order neither
+installs nor executes Provider code and adds no public Port or Kernel type.",direct,PV-W101|PV-W102|PV-W103,,原文支持不等真实issuer认证/current/合法披露或运行验证。
+F-refs,veronica-blueprint-kernel-v1-revision-0036,03_EXTENSION_PROVIDER_MODULE_AND_MODEL.md,157,163,"A `ProviderDefinitionRef` identifies one Veronica-governed normalized Provider
+definition revision. An `ExternalProviderServiceRef` identifies one governed
+projection of an external service boundary. A `ProviderBindingRef` identifies
+one immutable binding revision that explicitly associates exactly one Provider
+definition, one external-service reference, one or more exact
+`CapabilityPortProfileRef` values, one exact `CapabilityScopeRef`, and immutable
+configuration references required to interpret the binding.",direct,PV-W001|PV-W002|PV-W003|PV-W004|PV-W005|PV-W006|PV-W007|PV-W008,,原文支持不等真实issuer认证/current/合法披露或运行验证。
+F-private,veronica-blueprint-kernel-v1-revision-0036,03_EXTENSION_PROVIDER_MODULE_AND_MODEL.md,165,169,"These identities are distinct. A Provider definition is not an external
+service, and a binding is not a Provider process, instance, SDK object, session,
+Endpoint, Credential, deployment, or availability observation. Provider-private
+identifiers may be retained only as protected observations behind the Adapter
+boundary and cannot substitute for any Veronica-owned reference.",context,,PV-W001|PV-W002|PV-W003|PV-W004|PV-W005|PV-W006|PV-W007|PV-W008,原文支持不等真实issuer认证/current/合法披露或运行验证。
+F-use,veronica-blueprint-kernel-v1-revision-0036,03_EXTENSION_PROVIDER_MODULE_AND_MODEL.md,171,185,"Current use or revocation of a binding is expressed only by an explicit
+BP02-owned lifecycle decision referencing the immutable binding revision and
+its applicable current inputs. Process existence, configuration-file presence,
+network reachability, a Credential, a model name, an Endpoint, cache state,
+successful prior invocation, callback, or Provider assertion cannot create,
+renew, restore, or widen that result. Unknown, stale, revoked, conflicting,
+cross-scope, cross-lineage, or privately substituted bindings fail closed for
+new use.
+
+BP03 independently owns Credential, trust, isolation, data, and authorization
+predicates. BP04 independently owns Provider leases, heartbeat, migration,
+dispatch attempts, reconciliation, and operational convergence. This document
+defines only the normalized identity/lifecycle consumption seam and does not
+select a Provider, SDK, protocol, routing algorithm, deployment, or
+implementation.",context,,PV-W001|PV-W002|PV-W003|PV-W004|PV-W005|PV-W006|PV-W007|PV-W008,原文支持不等真实issuer认证/current/合法披露或运行验证。
+AF-refs,veronica-blueprint-kernel-v1-revision-0036,DECISIONS.md,1179,1185,"A `ProviderDefinitionRef` identifies one Veronica-governed normalized Provider
+definition revision. An `ExternalProviderServiceRef` identifies one governed
+projection of an external service boundary. A `ProviderBindingRef` identifies one
+immutable binding revision that associates exactly one Provider definition, one
+external-service reference, one or more exact `CapabilityPortProfileRef` values,
+one exact `CapabilityScopeRef`, and immutable configuration references required
+to interpret the binding.",direct,PV-W001|PV-W002|PV-W003|PV-W004|PV-W005|PV-W006|PV-W007|PV-W008,,原文支持不等真实issuer认证/current/合法披露或运行验证。
+AF-retained,veronica-blueprint-kernel-v1-revision-0036,DECISIONS.md,1187,1216,"The three identities are distinct. A definition is not an external service, and
+a binding is not a Provider process, instance, SDK object, session, Endpoint,
+Credential, deployment, or availability observation. Provider-private identities
+remain protected Adapter observations and cannot substitute for Veronica-owned
+references.
+
+Current use or revocation is expressed only by an explicit BP02-owned lifecycle
+decision referencing the immutable binding revision and applicable current
+inputs. Process or configuration presence, reachability, Credential existence,
+model name, Endpoint, cache, prior success, callback, or Provider assertion cannot
+create, renew, restore, or widen that result. Unknown, stale, revoked,
+conflicting, cross-scope, cross-lineage, or privately substituted bindings fail
+closed for new use without rewriting historical decisions.
+
+BP03 owns Credential, trust, isolation, data, and authorization predicates. BP04
+owns lease, heartbeat, migration, dispatch attempts, reconciliation, and
+operational convergence. This Decision defines only normalized identity and the
+directed lifecycle-consumption seam. It does not define complete offering,
+Model/Tool routing/fallback, installation, activation, minimum-test admission,
+qualification, formal Module governance, or PublicExtensionPort status.
+
+### Required fixtures
+
+| Case | Required result |
+|---|---|
+| Exact definition, external-service, Port/Profile, scope, and configuration references form one immutable binding revision | Preserve every reference; create no activation, authorization, lease, dispatch, or qualification. |
+| SDK object, process/instance ID, session, Endpoint, Credential, model name, callback ID, or other private object substitutes for a Veronica reference | Reject. |
+| Binding is unknown, stale, revoked, conflicting, cross-scope, cross-lineage, or privately substituted | Reject new use; preserve historical decisions. |
+| Presence, reachability, Credential existence, cache, callback, or prior invocation is treated as current binding authority | Reject. |
+| Lease, heartbeat, migration, reconciliation, or operational convergence is inferred from binding lifecycle | Reject and retain the BP04 boundary. |",context,,PV-W001|PV-W002|PV-W003|PV-W004|PV-W005|PV-W006|PV-W007|PV-W008,原文支持不等真实issuer认证/current/合法披露或运行验证。
+AF-consequences,veronica-blueprint-kernel-v1-revision-0036,DECISIONS.md,1274,1277,"- Provider replacement and private implementation evolution cannot silently
+  rebind a Veronica Capability, scope, or authorization subject.
+- BP03 and BP04 consume exact references without becoming Provider lifecycle
+  co-owners; future Contract encoding cannot import private Provider identities.",context,,PV-W001|PV-W002|PV-W003|PV-W004|PV-W005|PV-W006|PV-W007|PV-W008|PV-W009|PV-W010|PV-W011|PV-W012|PV-W013|PV-W014|PV-W015|PV-W016|PV-W017|PV-W018|PV-W019|PV-W020|PV-W021|PV-W022|PV-W023|PV-W024|PV-W025|PV-W026|PV-W027|PV-W028|PV-W029|PV-W030|PV-W031|PV-W032|PV-W033|PV-W034|PV-W035|PV-W036|PV-W037|PV-W038|PV-W039|PV-W040|PV-W041|PV-W042|PV-W043|PV-W044|PV-W045|PV-W046|PV-W047|PV-W048|PV-W049|PV-W050|PV-W051|PV-W052|PV-W053|PV-W054|PV-W055|PV-W056|PV-W057|PV-W058|PV-W059|PV-W060|PV-W061|PV-W062|PV-W063|PV-W064|PV-W065|PV-W066|PV-W067|PV-W068|PV-W069|PV-W070|PV-W071|PV-W072|PV-W073|PV-W074|PV-W075|PV-W076|PV-W077|PV-W078|PV-W079|PV-W080|PV-W081|PV-W082|PV-W083|PV-W084|PV-W085|PV-W086|PV-W087|PV-W088|PV-W089|PV-W090|PV-W091|PV-W092|PV-W093|PV-W094|PV-W095|PV-W096|PV-W097|PV-W098|PV-W099|PV-W100|PV-W101|PV-W102|PV-W103|PV-W104|PV-W105|PV-W106|PV-W107|PV-W108|PV-W109|PV-W110,原文支持不等真实issuer认证/current/合法披露或运行验证。
+C-fields,veronica-blueprint-kernel-v1-revision-0036,09_CAPABILITY_LIFECYCLE_AND_QUALIFICATION.md,71,78,"Provider Lifecycle Authority owns `ProviderConfigurationRevision`,
+`ProviderConfigurationDecision`, `ProviderActivationDecision` and normalized
+`ProviderInstanceRef`. Existing ProviderDefinitionRef, ExternalProviderServiceRef
+and ProviderBindingRef retain member 03 meanings. Each configuration revision
+uses one of the two disjoint roles below and binds the exact definition and
+role-specific binding/basis inputs, supported profiles, protected endpoint and
+transport references, non-secret settings, protected CredentialRefs and their
+purpose, scope and content Digest. It never embeds secret material.",direct,PV-W009|PV-W010|PV-W011|PV-W012|PV-W013|PV-W014|PV-W015|PV-W016|PV-W017|PV-W018|PV-W019|PV-W020|PV-W021|PV-W022,,原文支持不等真实issuer认证/current/合法披露或运行验证。
+C-decisions,veronica-blueprint-kernel-v1-revision-0036,09_CAPABILITY_LIFECYCLE_AND_QUALIFICATION.md,80,90,"Configuration decision outcomes are `active`, `inactive`, `denied`, `unresolved`.
+An active configuration needs a current enabled installation when package-based,
+or the separately admitted external-service integration boundary when service-
+based, and current BP03 inputs. Configuration validation alone is not activation.
+Activation outcomes are `active`, `draining`, `inactive`, `denied`, `unresolved`.
+An active decision binds configuration, binding, instance and resource identities,
+exact scope/purpose, admission identity, current BP03 predicates, BP04 capacity
+and Lease/fencing decisions and an expected-current comparison. BP04 alone owns
+the resource allocation/Lease facts; BP02 owns semantic capability-use eligibility.
+Only the conjunction of current activation, Dispatchability and final operation
+authorization permits work. Process reachability and heartbeat cannot reactivate.",direct,PV-W023|PV-W024|PV-W025|PV-W026|PV-W027|PV-W028|PV-W029|PV-W030|PV-W031|PV-W032|PV-W033|PV-W034|PV-W035|PV-W036|PV-W037|PV-W038|PV-W039|PV-W040,,原文支持不等真实issuer认证/current/合法披露或运行验证。
+C-drain,veronica-blueprint-kernel-v1-revision-0036,09_CAPABILITY_LIFECYCLE_AND_QUALIFICATION.md,92,97,"An active instance is one governed use boundary, not a framework object or an
+external account. Drain forbids new work and accounts for all in-flight effects;
+revocation blocks new use immediately while BP04 reconciles pending effects.
+Unknown stop/destruction never becomes inactive-with-proven-cleanup. Binding,
+configuration, scope or admitted purpose changes require a new activation, and
+current decisions cannot move between minimum-test and formal authority.",direct,PV-W041|PV-W042|PV-W043|PV-W044|PV-W045,,原文支持不等真实issuer认证/current/合法披露或运行验证。
+C-common,veronica-blueprint-kernel-v1-revision-0036,09_CAPABILITY_LIFECYCLE_AND_QUALIFICATION.md,15,31,"Each definition, policy, package, configuration, selection and decision below has
+an authority-issued immutable identity/revision and content Digest. Contract
+encodes the canonical bytes, not new meaning. Each request binds its actor,
+exact subject and scope/lineage, purpose, operation, payload Digest, idempotency
+identity, applicable policy and current-input revisions, plus expected absence
+for creation or the exact current predecessor for a successor. An absent scope
+dimension is never a wildcard. Each owner serializes one current head per key.
+
+The owner atomically commits its decision, any authorized local successor,
+idempotency claim and durable publication intent. Cross-owner consumption uses
+BP04 publication/application and reconciliation, never a hidden cross-context
+transaction. Same key/payload replay returns the same outcome; changed payload,
+stale comparison, mismatched Digest/lineage or competing current successors are
+rejected without a new positive head. Denied/unresolved decisions are immutable
+observations of that decision, not successful lifecycle transitions. Current
+positive inputs are revalidated at each action boundary. Revocation prevents
+new use; it does not falsify prior actions, erase usage or prove resource absence.",direct,PV-W055|PV-W062|PV-W069,PV-W001|PV-W002|PV-W003|PV-W004|PV-W005|PV-W006|PV-W007|PV-W008|PV-W009|PV-W010|PV-W011|PV-W012|PV-W013|PV-W014|PV-W015|PV-W016|PV-W017|PV-W018|PV-W019|PV-W020|PV-W021|PV-W022|PV-W023|PV-W024|PV-W025|PV-W026|PV-W027|PV-W028|PV-W029|PV-W030|PV-W031|PV-W032|PV-W033|PV-W034|PV-W035|PV-W036|PV-W037|PV-W038|PV-W039|PV-W040|PV-W041|PV-W042|PV-W043|PV-W044|PV-W045|PV-W046|PV-W047|PV-W048|PV-W049|PV-W050|PV-W051|PV-W052|PV-W053|PV-W054|PV-W056|PV-W057|PV-W058|PV-W059|PV-W060|PV-W061|PV-W063|PV-W064|PV-W065|PV-W066|PV-W067|PV-W068|PV-W070|PV-W071|PV-W072|PV-W073|PV-W074|PV-W075|PV-W076|PV-W077|PV-W078|PV-W079|PV-W080|PV-W081|PV-W082|PV-W083|PV-W084|PV-W085|PV-W086|PV-W087|PV-W088|PV-W089|PV-W090|PV-W091|PV-W092|PV-W093|PV-W094|PV-W095|PV-W096|PV-W097|PV-W098|PV-W099|PV-W100|PV-W101|PV-W102|PV-W103|PV-W104|PV-W105|PV-W106|PV-W107|PV-W108|PV-W109|PV-W110,原文支持不等真实issuer认证/current/合法披露或运行验证。
+AC-adopt,veronica-blueprint-kernel-v1-revision-0036,DECISIONS.md,3480,3480,"Adopt member 09 Module content/installation, Provider configuration/activation and Skill lifecycle. Each owner uses immutable decisions with one current head, exact scope/purpose, idempotency and durable publication. BP03 predicates and final authorization remain separate; BP04 alone owns physical resource, Lease/fencing and cleanup knowledge. Installation, enabling, configuration-active and activation are distinct non-substitutable checkpoints. Unknown side effects prevent reuse; rollback never restores revoked authority. Package presence, Digest integrity and current BP03-authenticated provenance are distinct and none grants admission. The member's disposition section distinguishes completed lifecycle semantics, Model/Tool offering roles, private caches/registry, Contract serialization and retained BP03/BP04/BP05 ownership.",context,,PV-W001|PV-W002|PV-W003|PV-W004|PV-W005|PV-W006|PV-W007|PV-W008|PV-W009|PV-W010|PV-W011|PV-W012|PV-W013|PV-W014|PV-W015|PV-W016|PV-W017|PV-W018|PV-W019|PV-W020|PV-W021|PV-W022|PV-W023|PV-W024|PV-W025|PV-W026|PV-W027|PV-W028|PV-W029|PV-W030|PV-W031|PV-W032|PV-W033|PV-W034|PV-W035|PV-W036|PV-W037|PV-W038|PV-W039|PV-W040|PV-W041|PV-W042|PV-W043|PV-W044|PV-W045|PV-W046|PV-W047|PV-W048|PV-W049|PV-W050|PV-W051|PV-W052|PV-W053|PV-W054|PV-W055|PV-W056|PV-W057|PV-W058|PV-W059|PV-W060|PV-W061|PV-W062|PV-W063|PV-W064|PV-W065|PV-W066|PV-W067|PV-W068|PV-W069|PV-W070|PV-W071|PV-W072|PV-W073|PV-W074|PV-W075|PV-W076|PV-W077|PV-W078|PV-W079|PV-W080|PV-W081|PV-W082|PV-W083|PV-W084|PV-W085|PV-W086|PV-W087|PV-W088|PV-W089|PV-W090|PV-W091|PV-W092|PV-W093|PV-W094|PV-W095|PV-W096|PV-W097|PV-W098|PV-W099|PV-W100|PV-W101|PV-W102|PV-W103|PV-W104|PV-W105|PV-W106|PV-W107|PV-W108|PV-W109|PV-W110,原文支持不等真实issuer认证/current/合法披露或运行验证。
+AC-checks,veronica-blueprint-kernel-v1-revision-0036,DECISIONS.md,3528,3540,"### Alternatives and tradeoffs
+
+Reuse the inherited exact identity, current-head, authorization and publication
+boundaries. An implicit lifecycle flag, Provider self-qualification, arbitrary
+framework object or downstream default would collapse those independent facts
+and is rejected. No new runtime mechanism or technology dependency is selected.
+
+### Required checks
+
+The corresponding normative member's complete positive/negative architecture
+cases are mandatory. Missing, stale, conflicting, cross-lineage, wrong-Digest,
+wrong-current-head, unknown applicability and maturity-substitution cases fail
+closed. Content-consistency review is not executable platform evidence.",context,,PV-W001|PV-W002|PV-W003|PV-W004|PV-W005|PV-W006|PV-W007|PV-W008|PV-W009|PV-W010|PV-W011|PV-W012|PV-W013|PV-W014|PV-W015|PV-W016|PV-W017|PV-W018|PV-W019|PV-W020|PV-W021|PV-W022|PV-W023|PV-W024|PV-W025|PV-W026|PV-W027|PV-W028|PV-W029|PV-W030|PV-W031|PV-W032|PV-W033|PV-W034|PV-W035|PV-W036|PV-W037|PV-W038|PV-W039|PV-W040|PV-W041|PV-W042|PV-W043|PV-W044|PV-W045|PV-W046|PV-W047|PV-W048|PV-W049|PV-W050|PV-W051|PV-W052|PV-W053|PV-W054|PV-W055|PV-W056|PV-W057|PV-W058|PV-W059|PV-W060|PV-W061|PV-W062|PV-W063|PV-W064|PV-W065|PV-W066|PV-W067|PV-W068|PV-W069|PV-W070|PV-W071|PV-W072|PV-W073|PV-W074|PV-W075|PV-W076|PV-W077|PV-W078|PV-W079|PV-W080|PV-W081|PV-W082|PV-W083|PV-W084|PV-W085|PV-W086|PV-W087|PV-W088|PV-W089|PV-W090|PV-W091|PV-W092|PV-W093|PV-W094|PV-W095|PV-W096|PV-W097|PV-W098|PV-W099|PV-W100|PV-W101|PV-W102|PV-W103|PV-W104|PV-W105|PV-W106|PV-W107|PV-W108|PV-W109|PV-W110,原文支持不等真实issuer认证/current/合法披露或运行验证。
+S-fact,veronica-blueprint-kernel-v1-revision-0036,01_STABLE_KERNEL_AND_FACT_OWNERSHIP.md,31,31,"| Provider original references | normalized Provider definition, external-service projection and binding revisions | Existing BP02 Provider Lifecycle Authority | each fact's identity/namespace claim, own revision/current slot, idempotency and publication under its exact fact key | Members03/09 fix original source/Lineage separation and the acyclic basis/binding/runtime-configuration order; no activation or physical authority follows |",context,,PV-W001|PV-W002|PV-W003|PV-W004|PV-W005|PV-W006|PV-W007|PV-W008|PV-W009|PV-W010|PV-W011|PV-W012|PV-W013|PV-W014|PV-W015|PV-W016|PV-W017|PV-W018|PV-W019|PV-W020|PV-W021|PV-W022|PV-W023|PV-W024|PV-W025|PV-W026|PV-W027|PV-W028|PV-W029|PV-W030|PV-W031|PV-W032|PV-W033|PV-W034|PV-W035|PV-W036|PV-W037|PV-W038|PV-W039|PV-W040|PV-W041|PV-W042|PV-W043|PV-W044|PV-W045|PV-W046|PV-W047|PV-W048|PV-W049|PV-W050|PV-W051|PV-W052|PV-W053|PV-W054|PV-W055|PV-W056|PV-W057|PV-W058|PV-W059|PV-W060|PV-W061|PV-W062|PV-W063|PV-W064|PV-W065|PV-W066|PV-W067|PV-W068|PV-W069|PV-W070|PV-W071|PV-W072|PV-W073|PV-W074|PV-W075|PV-W076|PV-W077|PV-W078|PV-W079|PV-W080|PV-W081|PV-W082|PV-W083|PV-W084|PV-W085|PV-W086|PV-W087|PV-W088|PV-W089|PV-W090|PV-W091|PV-W092|PV-W093|PV-W094|PV-W095|PV-W096|PV-W097|PV-W098|PV-W099|PV-W100|PV-W101|PV-W102|PV-W103|PV-W104|PV-W105|PV-W106|PV-W107|PV-W108|PV-W109|PV-W110,原文支持不等真实issuer认证/current/合法披露或运行验证。
+S-exclusion,veronica-blueprint-kernel-v1-revision-0036,01_STABLE_KERNEL_AND_FACT_OWNERSHIP.md,88,94,"- A BusinessApplication is the only writer of its original commercial facts. Veronica writes only verified projections and its own decisions.
+- A Provider observation, framework callback, telemetry record, Runtime recording, or Audit record cannot write Execution, Artifact, Accounting, or Authorization state.
+- A read model, index, cache, search corpus, or vector representation is rebuildable and has no current-state writer authority.
+- A reconciliation process proposes or supports the owning context's next decision; it does not acquire the reconciled context's authority.
+- A Gateway enforces a decision but does not become the decision owner.
+- A local transaction may include facts from one authority context only. References to another context bind immutable versions or validated current watermarks; they do not create a hidden distributed transaction.
+",context,,PV-W001|PV-W002|PV-W003|PV-W004|PV-W005|PV-W006|PV-W007|PV-W008|PV-W009|PV-W010|PV-W011|PV-W012|PV-W013|PV-W014|PV-W015|PV-W016|PV-W017|PV-W018|PV-W019|PV-W020|PV-W021|PV-W022|PV-W023|PV-W024|PV-W025|PV-W026|PV-W027|PV-W028|PV-W029|PV-W030|PV-W031|PV-W032|PV-W033|PV-W034|PV-W035|PV-W036|PV-W037|PV-W038|PV-W039|PV-W040|PV-W041|PV-W042|PV-W043|PV-W044|PV-W045|PV-W046|PV-W047|PV-W048|PV-W049|PV-W050|PV-W051|PV-W052|PV-W053|PV-W054|PV-W055|PV-W056|PV-W057|PV-W058|PV-W059|PV-W060|PV-W061|PV-W062|PV-W063|PV-W064|PV-W065|PV-W066|PV-W067|PV-W068|PV-W069|PV-W070|PV-W071|PV-W072|PV-W073|PV-W074|PV-W075|PV-W076|PV-W077|PV-W078|PV-W079|PV-W080|PV-W081|PV-W082|PV-W083|PV-W084|PV-W085|PV-W086|PV-W087|PV-W088|PV-W089|PV-W090|PV-W091|PV-W092|PV-W093|PV-W094|PV-W095|PV-W096|PV-W097|PV-W098|PV-W099|PV-W100|PV-W101|PV-W102|PV-W103|PV-W104|PV-W105|PV-W106|PV-W107|PV-W108|PV-W109|PV-W110,原文支持不等真实issuer认证/current/合法披露或运行验证。
+S-audit,veronica-blueprint-kernel-v1-revision-0036,01_STABLE_KERNEL_AND_FACT_OWNERSHIP.md,35,35,| Audit | `AuditRecord` for governed security/management actions | Audit Append Authority | audited action/decision reference and AuditRecord commit together when within one context; otherwise a durable expected-audit obligation is recorded | Missing expected audit record is reconciled and alerts; audit never performs or reverses the domain change itself |,context,,PV-W001|PV-W002|PV-W003|PV-W004|PV-W005|PV-W006|PV-W007|PV-W008|PV-W009|PV-W010|PV-W011|PV-W012|PV-W013|PV-W014|PV-W015|PV-W016|PV-W017|PV-W018|PV-W019|PV-W020|PV-W021|PV-W022|PV-W023|PV-W024|PV-W025|PV-W026|PV-W027|PV-W028|PV-W029|PV-W030|PV-W031|PV-W032|PV-W033|PV-W034|PV-W035|PV-W036|PV-W037|PV-W038|PV-W039|PV-W040|PV-W041|PV-W042|PV-W043|PV-W044|PV-W045|PV-W046|PV-W047|PV-W048|PV-W049|PV-W050|PV-W051|PV-W052|PV-W053|PV-W054|PV-W055|PV-W056|PV-W057|PV-W058|PV-W059|PV-W060|PV-W061|PV-W062|PV-W063|PV-W064|PV-W065|PV-W066|PV-W067|PV-W068|PV-W069|PV-W070|PV-W071|PV-W072|PV-W073|PV-W074|PV-W075|PV-W076|PV-W077|PV-W078|PV-W079|PV-W080|PV-W081|PV-W082|PV-W083|PV-W084|PV-W085|PV-W086|PV-W087|PV-W088|PV-W089|PV-W090|PV-W091|PV-W092|PV-W093|PV-W094|PV-W095|PV-W096|PV-W097|PV-W098|PV-W099|PV-W100|PV-W101|PV-W102|PV-W103|PV-W104|PV-W105|PV-W106|PV-W107|PV-W108|PV-W109|PV-W110,原文支持不等真实issuer认证/current/合法披露或运行验证。
+F-case1,veronica-blueprint-kernel-v1-revision-0036,03_EXTENSION_PROVIDER_MODULE_AND_MODEL.md,233,233,| P1 | Exact definition and independently sourced external projection with required Lineage facts | Provider Lifecycle Authority may issue its own facts; source issuer and Lineage keep their facts |,direct,PV-W104,,原文支持不等真实issuer认证/current/合法披露或运行验证。
+AF-case1,veronica-blueprint-kernel-v1-revision-0036,DECISIONS.md,1264,1264,| P1 | Exact definition and independently sourced external projection with required Lineage facts | Provider Lifecycle Authority may issue its own facts; source issuer and Lineage keep their facts |,direct,PV-W104,,原文支持不等真实issuer认证/current/合法披露或运行验证。
+C-case1,veronica-blueprint-kernel-v1-revision-0036,09_CAPABILITY_LIFECYCLE_AND_QUALIFICATION.md,137,137,| P1 | Exact definition and independently sourced external projection with required Lineage facts | Provider Lifecycle Authority may issue its own facts; source issuer and Lineage keep their facts |,direct,PV-W104,,原文支持不等真实issuer认证/current/合法披露或运行验证。
+AC-case1,veronica-blueprint-kernel-v1-revision-0036,DECISIONS.md,3520,3520,| P1 | Exact definition and independently sourced external projection with required Lineage facts | Provider Lifecycle Authority may issue its own facts; source issuer and Lineage keep their facts |,direct,PV-W104,,原文支持不等真实issuer认证/current/合法披露或运行验证。
+F-case2,veronica-blueprint-kernel-v1-revision-0036,03_EXTENSION_PROVIDER_MODULE_AND_MODEL.md,234,234,| P2 | Provider claim/Digest/Adapter object supplies its own source trust/currentness | No positive projection or usable binding; unknown stays unresolved |,direct,PV-W105,,原文支持不等真实issuer认证/current/合法披露或运行验证。
+AF-case2,veronica-blueprint-kernel-v1-revision-0036,DECISIONS.md,1265,1265,| P2 | Provider claim/Digest/Adapter object supplies its own source trust/currentness | No positive projection or usable binding; unknown stays unresolved |,direct,PV-W105,,原文支持不等真实issuer认证/current/合法披露或运行验证。
+C-case2,veronica-blueprint-kernel-v1-revision-0036,09_CAPABILITY_LIFECYCLE_AND_QUALIFICATION.md,138,138,| P2 | Provider claim/Digest/Adapter object supplies its own source trust/currentness | No positive projection or usable binding; unknown stays unresolved |,direct,PV-W105,,原文支持不等真实issuer认证/current/合法披露或运行验证。
+AC-case2,veronica-blueprint-kernel-v1-revision-0036,DECISIONS.md,3521,3521,| P2 | Provider claim/Digest/Adapter object supplies its own source trust/currentness | No positive projection or usable binding; unknown stays unresolved |,direct,PV-W105,,原文支持不等真实issuer认证/current/合法披露或运行验证。
+F-case3,veronica-blueprint-kernel-v1-revision-0036,03_EXTENSION_PROVIDER_MODULE_AND_MODEL.md,235,235,"| P3 | Definition-bound basis, then exact binding, then runtime configuration | Acyclic creation; each Ref/scope/Digest preserved, no activation inferred |",direct,PV-W106,,原文支持不等真实issuer认证/current/合法披露或运行验证。
+AF-case3,veronica-blueprint-kernel-v1-revision-0036,DECISIONS.md,1266,1266,"| P3 | Definition-bound basis, then exact binding, then runtime configuration | Acyclic creation; each Ref/scope/Digest preserved, no activation inferred |",direct,PV-W106,,原文支持不等真实issuer认证/current/合法披露或运行验证。
+C-case3,veronica-blueprint-kernel-v1-revision-0036,09_CAPABILITY_LIFECYCLE_AND_QUALIFICATION.md,139,139,"| P3 | Definition-bound basis, then exact binding, then runtime configuration | Acyclic creation; each Ref/scope/Digest preserved, no activation inferred |",direct,PV-W106,,原文支持不等真实issuer认证/current/合法披露或运行验证。
+AC-case3,veronica-blueprint-kernel-v1-revision-0036,DECISIONS.md,3522,3522,"| P3 | Definition-bound basis, then exact binding, then runtime configuration | Acyclic creation; each Ref/scope/Digest preserved, no activation inferred |",direct,PV-W106,,原文支持不等真实issuer认证/current/合法披露或运行验证。
+F-case4,veronica-blueprint-kernel-v1-revision-0036,03_EXTENSION_PROVIDER_MODULE_AND_MODEL.md,236,236,"| P4 | Basis references future binding/activation, role changes in place, or private object replaces Ref | Reject |",direct,PV-W107,,原文支持不等真实issuer认证/current/合法披露或运行验证。
+AF-case4,veronica-blueprint-kernel-v1-revision-0036,DECISIONS.md,1267,1267,"| P4 | Basis references future binding/activation, role changes in place, or private object replaces Ref | Reject |",direct,PV-W107,,原文支持不等真实issuer认证/current/合法披露或运行验证。
+C-case4,veronica-blueprint-kernel-v1-revision-0036,09_CAPABILITY_LIFECYCLE_AND_QUALIFICATION.md,140,140,"| P4 | Basis references future binding/activation, role changes in place, or private object replaces Ref | Reject |",direct,PV-W107,,原文支持不等真实issuer认证/current/合法披露或运行验证。
+AC-case4,veronica-blueprint-kernel-v1-revision-0036,DECISIONS.md,3523,3523,"| P4 | Basis references future binding/activation, role changes in place, or private object replaces Ref | Reject |",direct,PV-W107,,原文支持不等真实issuer认证/current/合法披露或运行验证。
+F-case5,veronica-blueprint-kernel-v1-revision-0036,03_EXTENSION_PROVIDER_MODULE_AND_MODEL.md,237,237,| P5 | Basis role receives active runtime configuration decision | Reject; inert basis grants no runtime eligibility |,direct,PV-W108,,原文支持不等真实issuer认证/current/合法披露或运行验证。
+AF-case5,veronica-blueprint-kernel-v1-revision-0036,DECISIONS.md,1268,1268,| P5 | Basis role receives active runtime configuration decision | Reject; inert basis grants no runtime eligibility |,direct,PV-W108,,原文支持不等真实issuer认证/current/合法披露或运行验证。
+C-case5,veronica-blueprint-kernel-v1-revision-0036,09_CAPABILITY_LIFECYCLE_AND_QUALIFICATION.md,141,141,| P5 | Basis role receives active runtime configuration decision | Reject; inert basis grants no runtime eligibility |,direct,PV-W108,,原文支持不等真实issuer认证/current/合法披露或运行验证。
+AC-case5,veronica-blueprint-kernel-v1-revision-0036,DECISIONS.md,3524,3524,| P5 | Basis role receives active runtime configuration decision | Reject; inert basis grants no runtime eligibility |,direct,PV-W108,,原文支持不等真实issuer认证/current/合法披露或运行验证。
+F-case6,veronica-blueprint-kernel-v1-revision-0036,03_EXTENSION_PROVIDER_MODULE_AND_MODEL.md,238,238,"| P6 | Required basis/source/binding becomes superseded, withdrawn, mismatched or unknown | Stop new downstream use and require exact new references/decisions; preserve history and BP04 reconciliation |",direct,PV-W109,,原文支持不等真实issuer认证/current/合法披露或运行验证。
+AF-case6,veronica-blueprint-kernel-v1-revision-0036,DECISIONS.md,1269,1269,"| P6 | Required basis/source/binding becomes superseded, withdrawn, mismatched or unknown | Stop new downstream use and require exact new references/decisions; preserve history and BP04 reconciliation |",direct,PV-W109,,原文支持不等真实issuer认证/current/合法披露或运行验证。
+C-case6,veronica-blueprint-kernel-v1-revision-0036,09_CAPABILITY_LIFECYCLE_AND_QUALIFICATION.md,142,142,"| P6 | Required basis/source/binding becomes superseded, withdrawn, mismatched or unknown | Stop new downstream use and require exact new references/decisions; preserve history and BP04 reconciliation |",direct,PV-W109,,原文支持不等真实issuer认证/current/合法披露或运行验证。
+AC-case6,veronica-blueprint-kernel-v1-revision-0036,DECISIONS.md,3525,3525,"| P6 | Required basis/source/binding becomes superseded, withdrawn, mismatched or unknown | Stop new downstream use and require exact new references/decisions; preserve history and BP04 reconciliation |",direct,PV-W109,,原文支持不等真实issuer认证/current/合法披露或运行验证。
+F-case7,veronica-blueprint-kernel-v1-revision-0036,03_EXTENSION_PROVIDER_MODULE_AND_MODEL.md,239,239,"| P7 | Binding/configuration-active is treated as final authorization, Lease or formal admission | Reject; all independent checkpoints remain |",direct,PV-W110,,原文支持不等真实issuer认证/current/合法披露或运行验证。
+AF-case7,veronica-blueprint-kernel-v1-revision-0036,DECISIONS.md,1270,1270,"| P7 | Binding/configuration-active is treated as final authorization, Lease or formal admission | Reject; all independent checkpoints remain |",direct,PV-W110,,原文支持不等真实issuer认证/current/合法披露或运行验证。
+C-case7,veronica-blueprint-kernel-v1-revision-0036,09_CAPABILITY_LIFECYCLE_AND_QUALIFICATION.md,143,143,"| P7 | Binding/configuration-active is treated as final authorization, Lease or formal admission | Reject; all independent checkpoints remain |",direct,PV-W110,,原文支持不等真实issuer认证/current/合法披露或运行验证。
+AC-case7,veronica-blueprint-kernel-v1-revision-0036,DECISIONS.md,3526,3526,"| P7 | Binding/configuration-active is treated as final authorization, Lease or formal admission | Reject; all independent checkpoints remain |",direct,PV-W110,,原文支持不等真实issuer认证/current/合法披露或运行验证。

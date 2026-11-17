@@ -1,5 +1,10 @@
 # Veronica 项目状态
 
+[CT324三域有限C2同树接入](plans/CT324_R36_C2_INTEGRATION.md)
+in_progress：原CT314 Provider/CT315 OAD-use/CT316 Scenario的20资产同bytes接入，
+保各自有限范围/原case未执行/C3 open；接入验证与独立审查待闭，不做PR合并。
+[当前读取及后继](plans/contract_foundation/R36_C2_INTEGRATION.md)；CT309传递核查与完整C2/C3继续。
+
 [CT323 Scenario原DHD/OAD current与actual consumer](plans/CT323_R36_SCENARIO_CURRENT_USE.md)
 accepted有限C3：完整read/native-window/use已实际连接原DHD/OAD current待验证任务；
 current view仍是声明，不造Scenario own-current；修正current/42文件noGit各17项、独立双审各0/0/0，原P2闭；完整C2/C3与安装执行边界保持。
@@ -33,8 +38,8 @@ accepted有限C3内容关系：独立完整bytes/Ref/logical key与已知claim�
 
 [CT313 r36 Memory当前处置](plans/CT313_R36_MEMORY_DISPOSITION.md)
 accepted有限C2：15父/50工作/48源，149direct415context源边已核，独立双审各0/0/0。
-原16列/32CSV/机器及旧证据保持，case未执行/C3全open；后续Provider/OAD/Scenario
-迁移、CT309传递影响与完整C2C3仍待，安装执行关闭。
+原16列/32CSV/机器及旧证据保持，case未执行/C3全open；Provider/OAD/Scenario有限C2现已由CT324原样接入，
+强制C3、其余父迁移、CT309传递影响与完整C2C3仍待，安装执行关闭。
 
 [CT312完整r36 C1改选](plans/CT312_R36_CONTRACT_INPUT_SELECTION.md)
 accepted有限C1设计改选：完整15/60差异和37组规范路由已写入，三份C1设计声明显式选择r36，

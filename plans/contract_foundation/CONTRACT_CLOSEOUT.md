@@ -1,10 +1,15 @@
 # Contract 当前收口板与首个 Application 闭环
 
+[CT324三域同树接入](R36_C2_INTEGRATION.md)已把原Provider/OAD-use/Scenario有限C2
+的20资产原样纳入当前内容树；原case未执行/C3 open与后继有限C3子覆盖分开。
+不做PR合并、不宣全域完成；CT309输入更新前的传递核查、强制C3和全域退出继续。
+
 [CT317](R36_SCENARIO_SELECTION.md)是独立r36有限C3内容关系，当前/noGit各29项内容测试与独立双审各0/0/0已闭；不改变本页全域退出条件、原父/传递责任或架构case执行状态。完整native source/use/永久store与真实安装执行仍未闭。
 
 [CT313 r36 Memory当前处置](R36_MEMORY_DISPOSITION.md)已接受有限C2：15父、
 50工作/48精确源、149direct415context源边核对通过，独立双审各0/0/0，原16列不改。
-owner已明不等C3闭合；全部case未执行，Provider/OAD/Scenario迁移及CT309传递核查仍待。
+owner已明不等C3闭合；全部case未执行，Provider/OAD/Scenario有限C2现已同树接入；
+强制C3、其余父迁移及CT309传递核查仍待。
 
 
 [CT312完整r36 C1改选](../CT312_R36_CONTRACT_INPUT_SELECTION.md)已完成定向验证与独立双审，作为C1设计改选交付接受。
@@ -15,7 +20,8 @@ r34全部父义务、32原CSV和各有限处置仍保原输入/证据范围，�
 和Scenario四项架构方向，相关C2/C3迁移尚待完成，不能再当缺owner决定或自动闭合。
 C2/C3持续目标仍in_progress，原退出条件不缩减；真实source/current/独立信任/
 合法读、物理事务、OS/kernel/资源硬界及运行/Gate前置未闭，安装执行关闭。
-下一片迁相关C2/C3并在恢复CT309前核r36传递影响；不累计局部通过当全域完成。
+相关有限C2现按CT324同树接入；继续强制C3并在恢复CT309前核r36传递影响，
+不累计局部通过当全域完成。
 
 [CT300有限C2 Core原528父](R34_AUTHORIZATION_CORE_DISPOSITION.md)形成38新29scoped工作、
 615direct104context/227源，静态核查/修正双审各0/0/0，原P2关闭；54原case未执行/C3全open。

@@ -1,5 +1,15 @@
 # 实施切片计划索引
 
+[CT324 r36三域C2资产同树接入](CT324_R36_C2_INTEGRATION.md)
+in_progress：原Provider/OAD-use/Scenario独立有限C2的文档与表按已验证内容原样接入，
+衔接当前C3后继；保持原case未执行/C3 open与全域退出，不操作PR合并。
+
+[CT314 Provider有限C2](CT314_R36_PROVIDER_DISPOSITION.md)、
+[CT315 OAD/use有限C2](CT315_R36_OAD_USE_DISPOSITION.md)、
+[CT316 Scenario有限C2](CT316_R36_SCENARIO_DISPOSITION.md)
+原独立accepted交付现由CT324原样接入当前树；各自原范围与未执行/open保持，
+[当前读取及后继](contract_foundation/R36_C2_INTEGRATION.md)区分接入、有限C3和完整退出。
+
 [CT323 r36 Scenario原DHD/OAD current与actual consumer](CT323_R36_SCENARIO_CURRENT_USE.md)
 accepted有限C3：将CT322完整read和CT319/318 actual-use连接至两个原owner的current验证
 任务；修正current/noGit各17项、独立双审各0/0/0，原P2闭；无Scenario own-current，不把待验证载荷当current或合法use。

@@ -1,0 +1,788 @@
+source_id,member,line_start,line_end,quote,direct_work_ids,context_work_ids
+SC36-S001,10_KERNEL_WITNESS_AND_EVALUATION.md,5,10,"BP05 Witness Scenario Authority owns immutable `WitnessScenarioRevision` and
+its required coverage design. It does not own the source facts it tests. This
+member defines architecture obligations and later evidence consumption, not an
+executable Contract suite or a successful run. Members 00-09 remain the sole
+sources of their respective domain meanings. BP02 completion in member 09 is
+a required local semantic input; an unaccepted proposal cannot supply that input.",SC36-WD-G01,
+SC36-S002,10_KERNEL_WITNESS_AND_EVALUATION.md,12,21,"A WitnessScenarioRevision binds exact Blueprint/ADR and Contract inputs, purpose,
+subject class, immutable fixture/source revisions, deterministic setup and
+ordering rules, required subject identities and lineage, applicable obligations,
+authorized observation interfaces, positive/negative/fault branches, expected
+outcomes, allowed unresolved outcomes, evaluator definition, resource/isolation
+limits, cleanup/rollback requirements and stopping rules. Scenario identity,
+fixture identity and execution identity are distinct. A scenario is not a new
+control authority or an implementation process. Each execution has a distinct
+identity and binds the exact selected scenario, subject, implementation,
+environment and inputs; repetitions cannot share an execution identity.",SC36-K12|SC36-K13|SC36-WC-G26|SC36-WC-G41|SC36-WC-G42|SC36-WC-G43|SC36-WD-G01|SC36-WD-G02|SC36-WD-G03|SC36-WD-G04|SC36-WD-G05|SC36-WD-G06|SC36-WD-G07|SC36-WD-G08|SC36-WD-G09|SC36-WD-G10|SC36-WD-G11|SC36-WD-G12|SC36-WD-G13|SC36-WD-G14|SC36-WD-G15|SC36-WD-G16|SC36-WD-G17|SC36-WD-G18|SC36-WD-G19|SC36-WD-G20|SC36-WD-G21|SC36-WD-G22|SC36-WD-G28|SC36-WD-G38|SC36-WD-G39,SC36-S20
+SC36-S003,DECISIONS.md,3646,3646,"Adopt member 10 exact Witness input/execution binding, required owner coverage and fail-closed applicability. Empty public targets do not waive Kernel obligations. Reference, probe, mock and replay do not count as either of two IndependentRealThinImplementations. Kernel replacement and every exact public-target replacement retain distinct coverage. Every required positive/negative/fault branch needs its own valid verdict; no aggregate score or TF00 observation can substitute for future Witness evidence.",SC36-WD-G02|SC36-WD-G03|SC36-WD-G05|SC36-WD-G06|SC36-WD-G07|SC36-WD-G08|SC36-WD-G10|SC36-WD-G11|SC36-WD-G12|SC36-WD-G13|SC36-WD-G14|SC36-WD-G15|SC36-WD-G16|SC36-WD-G17|SC36-WD-G18|SC36-WD-G19|SC36-WD-G20|SC36-WD-G21|SC36-WD-G24,
+SC36-S004,10_KERNEL_WITNESS_AND_EVALUATION.md,128,137,"BP05 Witness Applicability Authority evaluates a total mapping from an exact
+subject, scenario and accepted BP02 target declaration to an explicit sequence
+of obligation identities and their owner references. The only classifications
+are `required`, `not-applicable`, `unresolved`. Not-applicable requires a positive
+accepted rule whose subject predicate is satisfied and a reason bound to that
+rule; absence of mapping is unresolved. Required Kernel obligations are never
+made not-applicable by an empty public target set or unavailable implementation.
+Conflicting classifications, unknown subjects and stale upstream inputs stop the
+covered result. Contract encodes these predicates and cannot invent or broaden
+them. Applicability is neither runtime authorization nor a passing result.",SC36-K11|SC36-WC-G26|SC36-WC-G41|SC36-WC-G42|SC36-WC-G43|SC36-WD-G04|SC36-WD-G09|SC36-WD-G24|SC36-WD-G25|SC36-WD-G26|SC36-WD-G39,SC36-S09|SC36-S19
+SC36-S005,10_KERNEL_WITNESS_AND_EVALUATION.md,201,208,"Environment/implementation changes invalidate affected observations. Preserve
+failed executions; an authorized new execution has a new identity and links its
+reason without rewriting history. Evaluator ordering, repetitions, seeds and
+fault schedules are fixed before execution. Deterministic cases must repeat
+without conflicting authoritative outcomes; nondeterministic measurements record
+seeds, repeated-run distribution and uncertainty under the frozen profile rather
+than cherry-picking a best run. Concrete counts/thresholds are versioned policy
+values selected before testing; Contract encodes and checks them.",SC36-WD-G07|SC36-WD-G16|SC36-WD-G22|SC36-WD-G23,
+SC36-S006,10_KERNEL_WITNESS_AND_EVALUATION.md,184,189,"For each nonempty exact public target, apply the same two-real-implementation
+counting rule to that Profile's own semantics, plus its mandatory replacement
+witness. Do not count generic Kernel providers as target implementations unless
+they independently meet every applicable target obligation. The explicit empty
+BP02 target declaration has zero extension rows only. T5's earlier synthetic
+experiment supports feasibility; it is not future qualified Witness evidence.",,SC36-WD-G09|SC36-WD-G24|SC36-WD-G25
+SC36-S007,10_KERNEL_WITNESS_AND_EVALUATION.md,210,212,"Witness work obeys MinimumTestAdmissionDecision, current BP03 authorization and
+exact resource/data boundaries. No Witness success grants installation, activation,
+business use, formal Module admission, production traffic or Kernel freeze.",SC36-WC-G43,SC36-WD-G17|SC36-WD-G18|SC36-WD-G22|SC36-WD-G33
+SC36-S008,10_KERNEL_WITNESS_AND_EVALUATION.md,193,199,"Every required branch must have a bound execution record and an individual
+`passed`, `failed` or `unresolved` verdict. Missing execution, ambiguous source,
+invalid evidence, incomplete required cleanup, stale applicability or incompatible
+inputs cannot become passed. No aggregate success percentage, test-count total,
+majority vote or reference result overrides a failed/unresolved required branch.
+An expected negative case passes only if the intended denial/unresolved outcome
+and absence of unauthorized effect are both observed at the owning boundary.",SC36-WC-G26|SC36-WC-G41|SC36-WC-G42|SC36-WC-G43|SC36-WD-G22|SC36-WD-G27,
+SC36-S009,10_KERNEL_WITNESS_AND_EVALUATION.md,139,142,"The following named rows are coverage obligations, not a permanent scenario/type
+enumeration. A scenario can cover several rows; each required row retains its
+own observations and verdict. A single successful end-to-end demonstration does
+not discharge other branches or prove admission of every concept it mentions.",SC36-WC-G26|SC36-WC-G41|SC36-WC-G42|SC36-WC-G43|SC36-WD-G27,
+SC36-S010,10_KERNEL_WITNESS_AND_EVALUATION.md,224,232,"An EvaluationProfile binds exact frozen Kernel/Contract/Application, scenario
+and target workload, formal Module and Provider activation set, environment,
+data/Fixture revisions and handling permissions, evaluator definitions and
+identities, model/offering/binding revisions, prompt/Skill/Context policy inputs,
+metrics/units, source authority, thresholds frozen before execution, sampling,
+repeat count, randomization/seed policy, uncertainty/variance and drift policy,
+latency decomposition, budget/cost dimensions, human-intervention definitions,
+cleanup, validity window and declared supported applicability domain. Unknown
+applicability or missing classifier/authorization inputs prevents execution.",SC36-WC-G20|SC36-WC-G41|SC36-WC-G42|SC36-WD-G29|SC36-WD-G36,
+SC36-S011,10_KERNEL_WITNESS_AND_EVALUATION.md,241,248,"EvaluationDecision is `satisfied`, `not-satisfied`, `unresolved`, and binds all
+required metric results and valid evidence. Satisfied requires every required
+threshold and applicability condition; missing source/invalid evidence/unknown
+measurement is unresolved. Negative results block only the evaluated deployment's
+readiness and cannot rewrite Kernel freeze or broaden the supported domain.
+Changed model, prompt, data, evaluator, activation set, environment or threshold
+requires a new profile/execution and assessment of prior applicability. It never
+silently reuses a prior satisfied decision.",SC36-WD-G29|SC36-WD-G36,
+SC36-S012,11_ARCHITECTURE_ACCEPTANCE.md,182,191,"BP05 Gate Definition Authority issues immutable `GateDefinitionRevision` for each
+Gate in the closed catalog below. It binds one permitted subject branch, exact
+Blueprint/Contract semantic revisions, required predecessor bindings, applicable
+obligation map, evaluator/fixture definitions, policy/profile revisions, evidence
+requirements, validity and revocation rules, timeout/unknown behavior and the
+exact result-issuing authority. Concrete policy values are authority-issued
+versioned inputs; a runner cannot select or weaken them after seeing results. A
+Gate definition instantiates this catalog and accepted obligation predicates; it
+cannot add a Gate/subject branch, drop a required predecessor, reinterpret a
+domain fact or change mandatory applicability without a new Blueprint/Contract.",SC36-WD-G30,
+SC36-S013,11_ARCHITECTURE_ACCEPTANCE.md,282,292,"An `EvidenceManifest` is the immutable ordered complete closure for one result:
+each item binds exact evidence identity/revision/Digest, producer authority and
+execution, subject and obligation, source fact/decision/source-cut references,
+collection/evaluator/fixture definition, environment and dependency identity,
+classification/export/retention decisions, validity and explicit gaps. Ordering
+and uniqueness rules are fixed by the exact Contract; a duplicate, wrong-order,
+missing item or changed payload cannot be silently normalized into a pass.
+`EvidenceBundle` carries those exact artifacts or resolvable immutable protected
+references; every required referenced object must resolve and verify for the
+consumer under current BP03 handling/export rules. Digest equality does not
+merge subjects, lineage, producer authority or scope.",SC36-WD-G31,
+SC36-S014,11_ARCHITECTURE_ACCEPTANCE.md,203,209,"Each definition-designated Gate Result Authority owns an immutable `GateResult`
+with `passed`, `failed`, or `unresolved`. It binds exact definition, subject,
+applicability decision, policy/current-input revisions, evaluation execution
+identity, required predecessor results, complete EvidenceManifest/Bundle,
+per-obligation verdicts, reason and validity boundary. It uses expected absence
+for first issuance and expected-current for replacement/revocation under one
+owner and idempotency key. Conflicting same-key payloads never produce two heads.",SC36-WD-G32,
+SC36-S015,11_ARCHITECTURE_ACCEPTANCE.md,211,217,"Passed requires every required obligation and typed predecessor result to pass
+with valid evidence for the same bound subject composition. Missing/failed/
+unresolved evidence is never majority-voted away. Failed is a conclusive violation;
+unresolved is missing/invalid/ambiguous proof. Re-evaluation creates a new result
+identity; revocation/drift invalidates future consumption without rewriting prior
+facts. Result issuance and downstream decisions revalidate current authority,
+validity and composition; possession of historical passed bytes grants nothing.",SC36-WD-G32,
+SC36-S016,11_ARCHITECTURE_ACCEPTANCE.md,162,168,"Restricted test admission and its execution bind the same exact EnvironmentRevision
+and revalidate currentness at execution. Each implementation in qualification binds
+its own exact admitted test environment; the two environments need not be identical,
+but every observation retains its own binding. Qualification must evaluate the
+accepted Profile/Witness-required common conditions and independence/failure
+coverage, with all differences explicitly represented. A missing comparison or
+an incompatible required condition is not interchangeable evidence.",SC36-WC-G43|SC36-WD-G33,
+SC36-S017,11_ARCHITECTURE_ACCEPTANCE.md,170,178,"DeploymentRevision binds one exact environment, and its qualification result binds
+that same revision. EvaluationProfile, EvaluationSubject and evaluation execution
+must bind that exact deployment environment and formal activation set. Test evidence
+cannot be relabeled as deployment evidence: a Gate definition may consume a test
+observation only for its explicitly defined test obligation and exact environment
+binding, while deployment-specific obligations require the actual deployment's
+own evidence. An environment change requires a new revision and re-evaluation of
+affected admissions, applicability, results and readiness; a display-name match or
+claimed equivalent host never silently preserves them.",SC36-WD-G33,
+SC36-S018,11_ARCHITECTURE_ACCEPTANCE.md,341,345,"This catalog is closed. A new Gate type or changed dependency meaning needs a
+Blueprint/Contract revision, not a plugin or ad hoc repository script. Formal
+Module admission decisions consume ModuleAdmissionGate, while minimum test
+admission precedes qualification and does not require that Gate or Kernel freeze.
+There is no cycle through formal admission for qualification-time test execution.",SC36-WD-G33,
+SC36-S019,12_EXTENSION_AND_KERNEL_FREEZE.md,93,96,"After freeze, BP02 formal Module admission consumes applicable ModuleAdmissionGate
+results and the exact frozen public surfaces. An internal/experimental surface
+not activated by freeze gains no public compatibility or ordinary business right
+through a Module package. No concrete post-freeze product Module is selected here.",SC36-WD-G33,
+SC36-S020,12_EXTENSION_AND_KERNEL_FREEZE.md,11,18,"A KernelBaselineRevision is an immutable, lifecycle-neutral content subject. It
+binds the complete accepted Blueprint/ADR and Application-facing Contract,
+Application dependency lock, component baseline and integration, exact BP02
+target declaration and candidate set, compatible support/upgrade/retirement
+policy, all required Witness/applicability/profile revisions and supported
+runtime/environment classes. It does not embed a future GateResult or freeze
+decision in its own content Digest; this prevents a subject/evidence self-cycle.
+Results and decisions bind that already-existing exact content from outside.",SC36-WD-G34,
+SC36-S021,12_EXTENSION_AND_KERNEL_FREEZE.md,46,55,"KernelFreezeDecision binds exact KernelBaselineRevision, the complete eight-
+result sequence in the table order, the passed KernelFreezeGate result, the exact
+qualified target set, current policy/authority inputs, reason and decision actor,
+idempotency identity, payload Digest, expected absence/current predecessor and
+support/expiry conditions. Outcomes are `frozen`, `rejected`, `unresolved`.
+Only a unique current frozen decision activates the exact public targets named
+in its subject. It creates one immutable public activation binding per named
+Port/Profile to that freeze decision; it cannot activate omitted candidates,
+change their meaning or expand their compatibility window. For zero targets it
+creates zero public bindings, while the whole Kernel freeze obligations remain.",SC36-WD-G35,
+SC36-S022,12_EXTENSION_AND_KERNEL_FREEZE.md,57,63,"The decision and its exact activation bindings commit together within Kernel
+Freeze Authority with durable publication intent. BP02 consumers receive those
+bindings through BP04 governed publication/application; they cannot infer them
+from the candidate or the Gate result. A qualified candidate remains qualified
+only until this separate positive decision. Duplicate same-payload application
+cannot activate twice; a conflicting target set or stale expected head fails.
+No operation authorization, Module admission or production grant is created.",SC36-WD-G35,
+SC36-S023,12_EXTENSION_AND_KERNEL_FREEZE.md,106,111,"ProductionReadinessGate consumes passed DeploymentQualificationGate, the exact
+post-freeze EvaluationGate/satisfied EvaluationDecision and all current formal
+activation, reliability/security, operations and rollback inputs. An
+EvaluationProfile binds the same deployment and activation set; passing a model
+benchmark with another prompt/data set is not a readiness input. No readiness
+result is a permission to send production traffic.",SC36-WD-G36,
+SC36-S024,12_EXTENSION_AND_KERNEL_FREEZE.md,113,125,"Production Approval Authority under BP05 issues immutable
+`ProductionApprovalDecision` with `approved`, `denied`, `unresolved`, binding one
+exact DeploymentRevision, current passed readiness result/evidence, formal
+activation set, BusinessApplication/ClientApplication/Tenant purpose/scope,
+validity/expiry, accountable authorized actor, policy, traffic/resource limits,
+rollback/incident owner, idempotency and expected absence/current predecessor.
+This authority owns platform production approval only; it cannot grant or widen
+BusinessApplication commercial authority or replace BP03 final operation
+permissions. Positive production use requires both the current exact approval
+and all per-operation domain inputs. Expiry, revocation, drift or unknown
+readiness blocks new production use and triggers authorized drain/reconciliation;
+it never rewrites history or invents successful cleanup. Only the authority's
+explicit current approved successor can authorize the bounded traffic scope.",SC36-WD-G37,
+SC36-S025,04_SECURITY_TENANCY_AND_DATA_GOVERNANCE.md,142,177,"## Independent OAD source trust and lawful reads
+
+This finite governance profile concerns reading one exact
+OperationAuthorizationDecision (OAD), not authorizing the operation described by
+it. BP03 Authorization Authority governs versioned source-trust bindings and
+source-read policy within its existing policy responsibility. Each original
+source owner authenticates its own facts/proofs and enforces its own disclosure
+constraints; BP03 cannot write Lineage, classification, Handling or other source
+facts. These are governance details, not new Kernel types, actor branches,
+public Ports, wire protocols or a universal service privilege.
+
+### Independent trust and reader admission
+
+First trust, source mappings, read policy and every rotation/revocation require
+independently trusted governance provisioning authorized by an existing,
+independently authenticated OperationActorRef at the original authority boundary.
+The provisioning binds that authority, exact scope/lineage, verification material,
+policy revision/epoch and current disposition. It is a prerequisite to these
+reads, not an output of them. The Lineage Authority authenticates the reader
+before either profile below; identity never supplies read permission.
+
+The requested OAD, its response, a caller claim, service name, Digest, Blueprint
+AcceptanceRecord/trusted tuple, or policy obtained by the same unadmitted request
+cannot establish this trust or the request's initial admission. Previously
+provisioned material may authenticate historical bytes but cannot prove its own
+current nonrevocation. Independent current governance evidence is required for
+trust and policy; a new root cannot self-authorize its rotation. A successful
+read cannot authorize provisioning, policy change or recovery. Unknown, expired,
+revoked, conflicting or unavailable governance inputs remain unresolved; cache
+age, a clock claim or re-signing cannot restore them.
+
+Both the independent current BP03 read policy and the original owner's current
+source mapping/disclosure constraints must permit the exact authenticated reader,
+product lineage, one target Ref, action, purpose, representation, destination,
+environment and request. No absent dimension is a wildcard. Unauthorized replies
+must not disclose existence, classifications, subjects, purposes or policy facts.",,SC36-WD-G38
+SC36-S026,04_SECURITY_TENANCY_AND_DATA_GOVERNANCE.md,414,478,"### A: bounded control-source verification
+
+For that one OAD read, this profile has a closed owner/object boundary:
+
+- BP03: the exact OAD's commitment binding/local restriction disposition, and
+  current bindings of source-trust/read policy already independently trusted.
+- Lineage Authority: only the already independently authenticated reader's exact
+  identity, lineage and current identity validity; no identity discovery/directory.
+- Data Handling Authority: the exact OAD source/representation's Handling binding
+  and its own current disposition.
+- Data Classification Authority: only that Handling's exact referenced decisions,
+  complete canonical evidence/coverage and output sequences and own currentness;
+  no unrelated source or class queries.
+
+A explicitly requires neither another DataHandlingDecision nor another OAD for
+its own bounded control verification. Its authority comes from the independent
+current read policy and each original owner's current disclosure/privacy,
+lifecycle, export and other applicable restrictions. This is an explicit finite
+governance rule, not an inference from being read-only. Control facts/proofs may
+be sensitive: they are not automatically public, unclassified or decryptable.
+Only the minimum necessary verifiable representation may be disclosed. If full
+required bindings cannot lawfully be disclosed, the read stays unresolved; no
+field deletion, opaque aggregate or self-reported current flag fills the gap.
+
+A does not release native OAD payloads, business/commercial/grant/WorkOrder/Run
+content, secrets, arbitrary policy/Handling/identity directories, enumeration or
+wildcard targets. It cannot mint a grant, perform a business effect, change a fact
+or authorize arbitrary Tool/file/network/process calls. Applicable BP02/BP04
+capability/endpoint routing predicates still govern any such actual transport.
+
+Privacy Access, Data Lifecycle, Export Governance, content-safety, registry and
+other original-source proofs remain separately and lawfully obtained under their
+own authority. A does not add those owners to its closed read set. A current DHA
+or DCA proof cannot vouch for another owner's predicate, current registry or
+classifier policy. Any missing lawful path or direct/indirect dependency on the
+not-yet-admitted read leaves the affected read unresolved.
+
+### B: controlled native OAD representation
+
+Disclosure of native OAD bytes requires all of: independent current trust/read
+policy; the already authenticated reader and original owner disclosure admission;
+exact current allowed Handling for this OAD source, action, purpose, representation,
+destination and environment, with its complete classification/original-predicate
+closure; and BP03's own current consumability-disposition proof for the exact OAD
+at its source cut. A projection's Handling is not this OAD's Handling. A positive
+DHD flag does not replace its complete canonical classification sequence/outputs,
+registry/classifier-policy bindings, privacy/lifecycle/export or applicable
+accepted content-safety predicates and their original owners' current proofs.
+Missing, reordered, partial, conflicting, restricted or unknown required inputs
+permit no disclosure; two internally consistent inputs cannot substitute for all
+the others. The read owner revalidates these predicates at actual disclosure;
+trust/policy, reader, Handling or local-disposition drift between A and B stops
+payload release. This check is no cross-owner transaction or guarantee for a
+later business effect.
+
+B explicitly requires no other OAD for this bounded source read. A and B are the
+only read rules introduced by this profile. Ordinary data/projection reads and
+business/capability operations retain the predicates -> Handling -> final OAD ->
+executor direction in member06. Native operation outcome and local source
+restriction/currentness knowledge are separate checks; neither widens the other.
+Lawful disclosure/authentication does not convert a native denied or unresolved
+OAD into authorized; the operation consumer still
+checks the exact native outcome and every applicable current input. Neither the
+requested OAD, B's output, a future child grant nor an unadmitted response can
+supply the governance root, A's admission or B's missing Handling/proof closure.",,SC36-WD-G38
+SC36-S027,04_SECURITY_TENANCY_AND_DATA_GOVERNANCE.md,480,505,"### Authenticated cuts and actual consumption
+
+The source response binds the original authority, exact Ref/immutable revision/
+Digest, query and consumer request/context, representation, current trust/policy
+epochs, its own committed source cut, restrictions and explicit gaps. Its origin,
+integrity and current trust must be independently verifiable. Replayed historical
+bytes cannot borrow a new request/epoch. A URL, signature alone, successful
+transport, publication, Inbox receipt, Audit or recording is not this proof.
+
+BP03 alone owns the OAD's committed identity and local consumability disposition.
+Within its authorization context it preserves ordered immutable restriction/
+successor knowledge, local predecessor comparisons, idempotency and durable
+publication/audit obligations; competing or damaged local histories stay
+unresolved. Its proof must cover all committed local restriction/successor
+knowledge through the stated cut and establish that no later restriction within
+that cut was omitted. Signing old authorized bytes is insufficient. This does
+not select a Grant key/per-Run head, change the approval-use writer/key or close
+the separate unresolved atomic OAD-use boundary; lossless encoding belongs to
+Contract, not a helper or caller.
+
+A source cut says nothing about restrictions committed after it. Local OAD
+consumability is not currentness of BusinessApplication issuer facts, grant
+ancestors, BP01 execution, BP02 lifecycle, Handling or original policy/time/use
+sources. Each original authority keeps its own proof/currentness responsibility.
+The actual consumer revalidates the OAD disposition and every applicable original
+input at its accepted action boundary. Revocation, drift or unprovable ordering",,SC36-WD-G38
+SC36-S028,06_DATA_CONVERSATION_MEMORY_AND_DELETION_GOVERNANCE.md,69,144,"The Data Handling Authority separately issues `DataHandlingDecision`. It binds
+the exact actor, action, purpose, source, destination and environment; the
+requested representation; policy and idempotency; expected-current predecessor;
+current privacy, lifecycle, export, and applicable accepted content-safety
+predicates; and, for every covered source and representation, the complete
+canonical sequence of exact current `DataClassificationDecision` identities,
+revisions, and bound outputs. Its outcome is exactly `allowed`, `denied`, or
+`unresolved`; only an exact allowed representation may be consumed.
+
+The bound handling policy supplies a deterministic total order for those
+references. Duplicate, reordered, missing, stale, non-current, or mismatched
+decision/output coverage, a purpose or lineage drift, or any bare/cached/
+self-reported/inferred class label fails closed at issuance and consumption.
+Every classification-dependent privacy, lifecycle, or export predicate binds
+the same complete exact current classification sequence and outputs for every
+source and representation. A predicate with a different revision, order,
+output, or incomplete coverage is `unresolved`/denied and cannot produce an
+allowed handling decision.
+
+For ordinary data/projection reads and business operations, the authorization
+direction is:
+
+```text
+classification/privacy/lifecycle/export/content-safety predicates
+  -> DataHandlingDecision
+  -> BP03 OperationAuthorizationDecision
+  -> BP01/BP02/BP04 executor
+```
+
+Handling does not issue or replace final authorization. BP03 final authorization
+may only consume and further restrict the exact current handling decision. A
+privacy, lifecycle, or export predicate does not consume final authorization.
+At the action boundary the executor revalidates both decisions and fails closed
+on any drift. Passing classification, consent, visibility, authorization,
+retention, content safety, or export eligibility never implies another predicate.
+
+## Bounded OAD source-read Handling boundary
+
+Member04 defines the independent governance root and two finite source-read
+rules. They do not make control facts public or let Handling issue ordinary
+operation authorization. A verifies only the closed BP03/Lineage/DHA/DCA control
+objects for one exact OAD read, under independently current read policy and each
+original owner's lawful disclosure constraints. A explicitly does not require
+another Handling decision or OAD for that verification. Required control bindings
+remain complete and verifiable; forbidden disclosure or missing lawful proof is
+unresolved, not redaction of a required failure.
+
+B requires the OAD's own exact current allowed Handling plus independent current
+trust/read policy, authenticated reader and original disclosure admission, full
+classification/original-predicate closure and BP03's own exact OAD consumability
+proof at its cut. B explicitly requires no other OAD. The native OAD source is
+not the projection it authorizes reading; one Handling cannot be substituted for
+the other. These are the explicit narrow governance rules, not a general internal
+read exemption or an alternative business authorization chain.
+
+The complete current canonical classification identity/revision sequence, bound
+outputs and evidence/coverage, applicable registry/classifier policy and original
+privacy/lifecycle/export/content-safety proofs must remain matched. Every
+classification-dependent predicate binds the same full sequence and outputs.
+DHA currentness cannot stand in for DCA currentness or any other owner's current
+input; no bare class label, opaque summary or incomplete predicate closure may
+produce allowed Handling. Other source proofs need independent lawful paths;
+A does not silently include their owners. Direct/indirect cycles or unavailable
+independent proofs leave B unresolved.
+
+For ordinary data/projection reads and business operations the direction above
+remains mandatory. A/B do not mint grants or change an OAD outcome, and ordinary
+read/effect eligibility cannot be smuggled through control verification. Each
+ordinary operation consumer still revalidates its own Handling, final OAD and
+applicable original inputs at the accepted boundary. A/B also revalidate their
+respective independent current read predicates at actual disclosure; A acquires
+no new Handling/OAD prerequisite and B acquires no second OAD. Drift between
+control verification and payload release stops that release. Read-cut knowledge
+is no transaction, one-use admission or fence. No extra OAD is added to initial WorkOrder/root
+creation. Candidate integrity and this architecture text prove no real source,
+read service, classification/currentness or formal acceptance.",,SC36-WD-G38
+SC36-S029,DECISIONS.md,3839,3839,"Select ProductionReadinessGate, after freeze and applicable formal Module admission and deployment qualification, as the sole required consumption point of scenario/product EvaluationGate. EvaluationProfile freezes data/Fixture/evaluator/model/prompt/activation/environment, metric thresholds and repeated-run uncertainty policy before execution. Quality/correctness/latency/cost/intervention/operability metrics stay separate from Kernel/security/reliability proof. Readiness is not traffic permission: exact current ProductionApprovalDecision plus per-operation BP03 and BusinessApplication authorization are still required.",SC36-WC-G20|SC36-WC-G41|SC36-WC-G42,
+SC36-S030,10_KERNEL_WITNESS_AND_EVALUATION.md,149,149,"| Context and Workspace | 02 Context/Workspace, 03 Artifact, 06/07 data/content | Immutable source cuts, trust/provenance and instruction precedence, explicit context allocation/loss, authorized fork/merge and Artifact promotion request | Stale/revoked source, opaque private summary as authority, hidden lossy truncation, model-target drift, conflicting Workspace head, unsafe content made instructions; no unauthorized consumption or second writer. |",SC36-WC-G41,
+SC36-S031,10_KERNEL_WITNESS_AND_EVALUATION.md,154,154,"| Data lifecycle | 06 data/privacy/retention/deletion, 07 content, 08 physical convergence | Complete classification sequences, purpose-specific handling, consent/share/revoke, copy coverage and exact deletion completion/restore tombstone | Duplicate/reordered classification evidence, same-Tenant implicit access, shared-key erasure, backup resurrecting content, incomplete redaction, missing copy, stale hold; deny/unresolved rather than fabricated deletion/anonymity. |",SC36-WC-G41,
+SC36-S032,10_KERNEL_WITNESS_AND_EVALUATION.md,147,147,"| Capability governance and replacement | 03/09 Capability/Provider/Selection authorities, 04 predicates, 08 attempt owner | Exact classified Port/Profile and scope, directed discovery/resolution/dispatch checkpoints, current Provider chain, operation authorization, independent implementation exchange through one normalized consumer | Installation/visibility as authorization, stale binding/config, private object leakage, silent endpoint-only replacement, fallback after unknown dispatch, missing semantic completion; block rather than infer success. |",SC36-WC-G42|SC36-WC-G43,
+SC36-S033,10_KERNEL_WITNESS_AND_EVALUATION.md,146,146,"| Core admission and identity | 00/01 lineage, 02 Execution, 04 Authorization | Exact issuer intent/grant projection, current admitted decision, one planned WorkOrder and root AgentRun, bounded grant and invocation; normalized outcome and Artifact or explicit no-Artifact; current state distinct from audit/recording/telemetry | Cross-BusinessApplication/ClientApplication/Tenant/Principal substitution, forged service actor, duplicate/different payload, expected-absence race, private workflow ID as state; reject without a second WorkOrder or widened grant. |",SC36-WC-G43,
+SC36-S034,10_KERNEL_WITNESS_AND_EVALUATION.md,148,148,"| Multi-agent | 02 Execution/Context, 04 grant/control, 05 budget | Governed Spawn, direct-child Handoff, contracted child authorization/accounting refs, child result propagation, bounded cancellation and Workspace contributions | Self/ancestor/sibling/cross-tree/cross-WorkOrder Handoff, collaboration edge as authority, widened child grant, duplicate spawn, cancelled parent resurrected by late output; reject or retain unresolved at exact owner. |",SC36-WC-G43,
+SC36-S035,10_KERNEL_WITNESS_AND_EVALUATION.md,25,33,"BP05 Witness Scenario Authority is the sole issuer of each immutable
+WitnessScenarioRevision and its coverage design. Select a Scenario by its full
+version identity and content Digest. There is no Scenario-owned mutable current,
+replacement, revocation or availability-disposition fact in this profile. Two
+exact revisions may remain independently usable at the same time. A greater
+revision token, a newer file or publication, a family name, a mutable alias or
+a later successful run does not supersede another exact revision. A consumer
+must not invent a Scenario latest-head slot or borrow another type's current
+store. This choice does not remove any original input's defined current rules.",SC36-K01|SC36-WD-G28|SC36-WD-G39,SC36-S01|SC36-S02|SC36-S03|SC36-S08|SC36-S18
+SC36-S036,DECISIONS.md,3650,3658,"BP05 Witness Scenario Authority is the sole issuer of each immutable
+WitnessScenarioRevision and its coverage design. Select a Scenario by its full
+version identity and content Digest. There is no Scenario-owned mutable current,
+replacement, revocation or availability-disposition fact in this profile. Two
+exact revisions may remain independently usable at the same time. A greater
+revision token, a newer file or publication, a family name, a mutable alias or
+a later successful run does not supersede another exact revision. A consumer
+must not invent a Scenario latest-head slot or borrow another type's current
+store. This choice does not remove any original input's defined current rules.",SC36-K01|SC36-WD-G28|SC36-WD-G39,SC36-S01|SC36-S02|SC36-S03|SC36-S08|SC36-S18
+SC36-S037,01_STABLE_KERNEL_AND_FACT_OWNERSHIP.md,39,39,"| Witness Scenario design | immutable WitnessScenarioRevision and coverage design | BP05 Witness Scenario Authority | under its exact logical Scenario authority key: immutable registration, permanent version-identity/content claim, issuance-idempotency disposition and durable publication/expected-audit obligations; no Scenario current-head slot | Independent exact selection; defined original input/current, design validity, lawful read, applicability and execution boundaries remain separate; another revision is not replacement or permission |",,SC36-K01|SC36-K02|SC36-K03|SC36-K04|SC36-K05
+SC36-S038,01_STABLE_KERNEL_AND_FACT_OWNERSHIP.md,216,223,"BP05 selects Scenario source meaning in member10 and ADR-BP05-001-R2: exact
+immutable design revisions have no Scenario-owned mutable current, replacement,
+revocation or availability-disposition fact. The owning Scenario authority
+serializes immutable registrations and preserves version claims/idempotency;
+it does not acquire another source's facts or grant execution permission.
+Governed current slots continue to apply to the original types that define them.
+Scenario publication, a different version or a historical read cannot restore
+revoked authority or bypass present-use and lawful-data conditions.",,SC36-K01|SC36-K02|SC36-K03|SC36-K04|SC36-K05
+SC36-S039,10_KERNEL_WITNESS_AND_EVALUATION.md,35,39,"One owning Scenario authority and exact logical Scenario identity form the
+issuance authority key; the revision token and content Digest do not select a
+different competing writer. Each full version identity has one permanent claim
+to its original immutable content Digest. Registering a new version under that
+key does not make it a replacement or invalidate another version. Registration",SC36-K02|SC36-WD-G28,SC36-S01|SC36-S04|SC36-S05
+SC36-S040,DECISIONS.md,3660,3664,"One owning Scenario authority and exact logical Scenario identity form the
+issuance authority key; the revision token and content Digest do not select a
+different competing writer. Each full version identity has one permanent claim
+to its original immutable content Digest. Registering a new version under that
+key does not make it a replacement or invalidate another version. Registration",SC36-K02|SC36-WD-G28,SC36-S01|SC36-S04|SC36-S05
+SC36-S041,10_KERNEL_WITNESS_AND_EVALUATION.md,40,43,"atomically commits the immutable Scenario fact, version-identity claim, request
+idempotency disposition and durable publication obligations. Applicable audit
+obligations retain member01's original Audit Append owner and local-versus-
+expected-audit rule; the Scenario issuer never writes another owner's audit fact.",SC36-K03|SC36-WD-G28,SC36-S01
+SC36-S042,DECISIONS.md,3665,3668,"atomically commits the immutable Scenario fact, version-identity claim, request
+idempotency disposition and durable publication obligations. Applicable audit
+obligations retain member01's original Audit Append owner and local-versus-
+expected-audit rule; the Scenario issuer never writes another owner's audit fact.",SC36-K03|SC36-WD-G28,SC36-S01
+SC36-S043,01_STABLE_KERNEL_AND_FACT_OWNERSHIP.md,35,35,| Audit | `AuditRecord` for governed security/management actions | Audit Append Authority | audited action/decision reference and AuditRecord commit together when within one context; otherwise a durable expected-audit obligation is recorded | Missing expected audit record is reconciled and alerts; audit never performs or reverses the domain change itself |,SC36-K03|SC36-WD-G28,SC36-S01
+SC36-S044,10_KERNEL_WITNESS_AND_EVALUATION.md,44,46,"The idempotency namespace binds this authority key, issuance action and request
+identity independently of the request payload. Exact retries recover only their
+historical registration outcome; changed payload or a conflicting version claim",SC36-K04|SC36-WD-G28,SC36-S06
+SC36-S045,DECISIONS.md,3669,3671,"The idempotency namespace binds this authority key, issuance action and request
+identity independently of the request payload. Exact retries recover only their
+historical registration outcome; changed payload or a conflicting version claim",SC36-K04|SC36-WD-G28,SC36-S06
+SC36-S046,10_KERNEL_WITNESS_AND_EVALUATION.md,47,49,"rejects. Recovery preserves all identity claims, request dispositions and pending
+publication obligations. An empty store, a new process or a different content
+Digest cannot establish a fresh authority or recycle a registered version.",SC36-K05|SC36-WD-G28,SC36-S07
+SC36-S047,DECISIONS.md,3672,3674,"rejects. Recovery preserves all identity claims, request dispositions and pending
+publication obligations. An empty store, a new process or a different content
+Digest cannot establish a fresh authority or recycle a registered version.",SC36-K05|SC36-WD-G28,SC36-S07
+SC36-S048,10_KERNEL_WITNESS_AND_EVALUATION.md,51,61,"The Scenario authority may constrain its own immutable design with an explicit
+validity window. Where the selected Contract profile requires such a window,
+its scope and governed time input are bound before execution. New semantic use
+of that Scenario, including a new applicable assessment, execution, repetition
+or downstream proof consumption relying on it, must satisfy that declared window
+as well as every original input's current validity and all applicable policy
+rules. Unknown time or a missing required validity input is unresolved; an
+expired design cannot produce a new positive consumption. Required Kernel
+obligations do not become not-applicable because a chosen design expired.
+The Scenario authority cannot extend an issued window in place or override an
+evaluator, policy, grant, Environment, data, resource or evidence owner's limits.",SC36-K06,SC36-S08|SC36-S09|SC36-S10|SC36-S17
+SC36-S049,DECISIONS.md,3676,3686,"The Scenario authority may constrain its own immutable design with an explicit
+validity window. Where the selected Contract profile requires such a window,
+its scope and governed time input are bound before execution. New semantic use
+of that Scenario, including a new applicable assessment, execution, repetition
+or downstream proof consumption relying on it, must satisfy that declared window
+as well as every original input's current validity and all applicable policy
+rules. Unknown time or a missing required validity input is unresolved; an
+expired design cannot produce a new positive consumption. Required Kernel
+obligations do not become not-applicable because a chosen design expired.
+The Scenario authority cannot extend an issued window in place or override an
+evaluator, policy, grant, Environment, data, resource or evidence owner's limits.",SC36-K06,SC36-S08|SC36-S09|SC36-S10|SC36-S17
+SC36-S050,10_KERNEL_WITNESS_AND_EVALUATION.md,63,72,"Publishing another revision does not restore any revoked permission or invalid
+source. Issuer/namespace authenticity, lawful source acquisition and disclosure,
+complete native content and required member closure, applicability and every
+original current input remain separate verification obligations. Independently
+selected trusted inputs and the approved verification mechanism must support
+them; a Scenario header, returned response, content Digest, self-signature,
+Blueprint AcceptanceRecord or repository review cannot establish that trust.
+No Scenario-specific trust root, key method or source wire protocol is issued
+by this decision. Contract must encode the applicable source and verification
+relations before their use; actual protected services remain Application work.",SC36-K07,SC36-S08|SC36-S10|SC36-S11|SC36-S15|SC36-S17
+SC36-S051,DECISIONS.md,3688,3697,"Publishing another revision does not restore any revoked permission or invalid
+source. Issuer/namespace authenticity, lawful source acquisition and disclosure,
+complete native content and required member closure, applicability and every
+original current input remain separate verification obligations. Independently
+selected trusted inputs and the approved verification mechanism must support
+them; a Scenario header, returned response, content Digest, self-signature,
+Blueprint AcceptanceRecord or repository review cannot establish that trust.
+No Scenario-specific trust root, key method or source wire protocol is issued
+by this decision. Contract must encode the applicable source and verification
+relations before their use; actual protected services remain Application work.",SC36-K07,SC36-S08|SC36-S10|SC36-S11|SC36-S15|SC36-S17
+SC36-S052,10_KERNEL_WITNESS_AND_EVALUATION.md,74,80,"Reading or processing Scenario bytes, references or source metadata is an
+ordinary governed data operation. The exact actor/lineage, source/cut, action,
+purpose, representation, destination and environment must satisfy the original
+classification/privacy/lifecycle/export/content-safety predicates, the exact
+current DataHandlingDecision and BP03 final OperationAuthorizationDecision,
+plus the original owner's disclosure constraints. Revalidate at the actual
+boundary. A reference or integrity metadata may itself be sensitive. These rules",SC36-K08,SC36-S11|SC36-S13
+SC36-S053,DECISIONS.md,3699,3705,"Reading or processing Scenario bytes, references or source metadata is an
+ordinary governed data operation. The exact actor/lineage, source/cut, action,
+purpose, representation, destination and environment must satisfy the original
+classification/privacy/lifecycle/export/content-safety predicates, the exact
+current DataHandlingDecision and BP03 final OperationAuthorizationDecision,
+plus the original owner's disclosure constraints. Revalidate at the actual
+boundary. A reference or integrity metadata may itself be sensitive. These rules",SC36-K08,SC36-S11|SC36-S13
+SC36-S054,10_KERNEL_WITNESS_AND_EVALUATION.md,80,86,"boundary. A reference or integrity metadata may itself be sensitive. These rules
+create no service-actor privilege or public metadata exception. OAD source-read
+A/B remains limited to its exact OAD/control objects; legally reading an OAD
+does not disclose the Scenario it may authorize reading, and that OAD's own
+Handling is not the Scenario's Handling. Missing, denied, conflicting, stale or
+unverifiable required input stops the affected read or use. A cyclic unadmitted
+source lookup cannot supply its own initial trust or permission.",SC36-K09,SC36-S14
+SC36-S055,DECISIONS.md,3705,3711,"boundary. A reference or integrity metadata may itself be sensitive. These rules
+create no service-actor privilege or public metadata exception. OAD source-read
+A/B remains limited to its exact OAD/control objects; legally reading an OAD
+does not disclose the Scenario it may authorize reading, and that OAD's own
+Handling is not the Scenario's Handling. Missing, denied, conflicting, stale or
+unverifiable required input stops the affected read or use. A cyclic unadmitted
+source lookup cannot supply its own initial trust or permission.",SC36-K09,SC36-S14
+SC36-S056,10_KERNEL_WITNESS_AND_EVALUATION.md,88,96,"A lawful historical read or comparison is distinct from new semantic use and
+remains subject to its own current data, disclosure and authorization rules.
+Past executions keep their exact Scenario/input/time identities and original
+outcomes; expiry or later policy/input restriction does not rewrite history.
+Existing operations, late observation, stopping, cleanup and recovery continue
+to obey their original domain controls and bound Scenario stopping rules, with
+no automatic cancellation, restoration or new permission from publication or
+expiry alone. Historical bytes, a cached proof or a replayed receipt refresh
+neither authority nor eligibility. In-flight work and future consumption must",SC36-K10,SC36-S12|SC36-S16
+SC36-S057,DECISIONS.md,3713,3721,"A lawful historical read or comparison is distinct from new semantic use and
+remains subject to its own current data, disclosure and authorization rules.
+Past executions keep their exact Scenario/input/time identities and original
+outcomes; expiry or later policy/input restriction does not rewrite history.
+Existing operations, late observation, stopping, cleanup and recovery continue
+to obey their original domain controls and bound Scenario stopping rules, with
+no automatic cancellation, restoration or new permission from publication or
+expiry alone. Historical bytes, a cached proof or a replayed receipt refresh
+neither authority nor eligibility. In-flight work and future consumption must",SC36-K10,SC36-S12|SC36-S16
+SC36-S058,10_KERNEL_WITNESS_AND_EVALUATION.md,97,99,"not be conflated. No content read, registration or applicability result grants
+MinimumTestAdmission, operation authorization, resource use, a Witness verdict,
+Gate success, Kernel freeze, deployment or production approval.",SC36-K11,SC36-S09|SC36-S19
+SC36-S059,DECISIONS.md,3722,3724,"not be conflated. No content read, registration or applicability result grants
+MinimumTestAdmission, operation authorization, resource use, a Witness verdict,
+Gate success, Kernel freeze, deployment or production approval.",SC36-K11,SC36-S09|SC36-S19
+SC36-S060,10_KERNEL_WITNESS_AND_EVALUATION.md,123,124,"| S19 | Public target declaration is explicitly empty or a chosen Scenario is unavailable/expired | No extension target is fabricated and no Kernel/Witness obligation is waived. |
+| S20 | Design registration/read is made to wait for the future execution/result/cleanup success it is meant to govern | Reject the phase cycle; planned identities/design expectations are not preexisting execution facts. |",SC36-K11,SC36-S09|SC36-S19
+SC36-S061,02_AGENT_EXECUTION_CONTEXT_WORKSPACE_AND_MULTI_AGENT.md,85,132,"### Memory fact allocation
+
+The retained governed Memory concepts are Memory record revisions and immutable
+Memory source cuts. The existing BP01 Context Authority is their sole writer.
+It does not become the writer of the original facts represented in a record or
+of any BP03 privacy, consent, classification, handling, retention, deletion,
+retrieval-authorization, export or isolation predicate.
+
+| Concept | Fact authority | Scope | Provenance | Execution/Context role | Source-cut use | Cross-session reuse |
+|---|---|---|---|---|---|---|
+| MemoryRecordRevision | BP01 Context Authority | One non-recycled Memory identity with exact governing lineage, subjects and declared purpose/bounds; no implicit Tenant or cross-product scope | Exact immutable original-source refs/cuts and protected integrity bindings, transformation/merge reason, omissions and uncertainty | Retained governed material, never an instruction, control decision or assertion that an external fact is true/current | Read through an exact authorized immutable cut; a record revision does not assert every source is the latest head | The same historical revision may be selected only after the new consumer proves all applicable current BP03 and original-source predicates |
+| MemorySourceCut | BP01 Context Authority | One exact cut identity, selecting explicitly ordered record revisions and their source/provenance within its declared lawful scope | Complete exact selected refs and integrity bindings, selection/representation and any loss/omission; no live pointer or inferred source | Immutable input selection for a bound attempt, Context or lawful reuse request; not execution state or authorization | Consumers bind this exact cut and representation, not a rebuilt index or an unqualified Memory label | Reuse preserves the cut and original lineage; it never carries old read/handling permission into a new session |
+
+A Memory record key is the exact Context Authority allocation and non-recycled
+Memory identity. Creation compares authoritative absence; a successor compares
+the exact current record revision. Creation fixes its governing lineage and
+maximum subject/purpose/scope bounds; successors and merges cannot widen them.
+A separately authorized import or broader destination requires a new identity
+with exact original provenance, not in-place reparenting. The transaction commits the identity claim
+when new, immutable revision, its current slot, request idempotency disposition
+and durable publication intent. A merge commits a new target record revision and
+its immutable merge disposition under that target key; it references source
+cuts and does not overwrite another source or a BP03 fact. Same request/payload
+replay returns the recorded result; changed payload or a stale target conflicts.
+
+A cut has its own exact allocation/cut-identity key. Its initial claim, immutable
+manifest, idempotency disposition and publication intent commit together. It is
+not a mutable current-head alias. Unknown required source identity, integrity,
+provenance, scope or lawful-consumption knowledge cannot produce a usable cut.
+A current record slot selects a revision; neither that slot nor a historical cut
+proves current permission or an external source's current authority.
+
+Store, retrieve, summarize, merge and reuse operate on these retained concepts;
+they do not create a second Memory fact writer. Search/vector/cache structures
+remain rebuildable private projections with exact source watermarks, not Memory
+fact authorities. Other framework-specific Memory names supply no new governed
+fact kind or lifecycle. Adding a distinct governed Memory concept requires an
+explicit Blueprint decision with all six dimensions, rather than an Adapter
+alias. No concept is promoted to Kernel Core by this allocation.
+
+Lineage is immutable across record successors. Cross-product import, when
+independently authorized, creates a new destination-owned identity with original
+provenance; it never reparents the source. Every new read, selection, merge,
+representation or cross-session consumption revalidates applicable current
+original-source and BP03 predicates at that boundary. Revoked, deleted, expired,
+unavailable or unknown required input blocks that new use; copying or restoring
+historical material cannot restore rights. Creating a cut does not authorize
+dispatch, grant use, data release or a physical side effect.",SC36-K12|SC36-WC-G41,
+SC36-S062,03_EXTENSION_PROVIDER_MODULE_AND_MODEL.md,187,227,"### Provider original-fact allocation
+
+Provider Lifecycle Authority is the sole Veronica writer of the normalized
+definition revision identified by ProviderDefinitionRef, the governed external
+service projection revision identified by ExternalProviderServiceRef, and the
+immutable binding revision identified by ProviderBindingRef. Each has a distinct
+non-recycled logical identity and key within that authority allocation, exact
+lineage/scope and immutable revision/Digest. No shared head supersedes unrelated
+definitions, projections or bindings.
+
+Creation atomically commits the identity/namespace claim, immutable revision,
+its own current slot, idempotency disposition and durable publication intent
+under that fact key. A successor compares its own exact current predecessor;
+same request/payload replay returns the recorded result, while changed payload,
+conflicting identity, stale comparison or widened/cross-lineage input conflicts.
+Current binding use or revocation remains a separate explicit lifecycle decision
+over exact immutable inputs. Issuing any of these facts grants no activation,
+Credential, Lease, dispatch, admission or qualification.
+
+The external service's original issuer owns its original service facts and
+current dispositions. Provider Lifecycle Authority owns only the Veronica
+projection and its verification/disposition knowledge. A projection binds the
+exact independent source issuer, source identity/revision and content/protected
+integrity, governing lineage, source verification and applicable currentness
+inputs. Unknown authenticity, mapping, disclosure, revocation or currentness
+cannot support a positive service projection or new usable binding. A candidate
+observation remains unresolved and is not promoted by a matching name or Digest.
+
+Lineage Authority alone owns canonical actor/identity and mapping facts when
+required by the source seam. The projection references those independently
+established exact facts; it neither creates a Lineage identity nor turns Lineage
+into the Provider-definition/projection writer. External identifiers and Adapter
+objects stay protected observations. BP03 source trust/read, Credential, data,
+isolation and authorization predicates and BP04 physical/dispatch facts remain
+independent inputs. Missing roots or inputs never default to inapplicability.
+
+A binding is issued only after its exact definition, external-service projection,
+profiles, scope and definition-bound configuration basis revisions are available
+and currently applicable. None of those prerequisites may depend on the future
+binding, its activation or a later binding-bound configuration. The two
+configuration roles in member09 preserve this ordering and every original Ref meaning.",SC36-K12|SC36-WC-G42,
+SC36-S063,09_CAPABILITY_LIFECYCLE_AND_QUALIFICATION.md,99,131,"### Acyclic Provider configuration roles
+
+Provider Lifecycle Authority issues ProviderConfigurationRevision in two disjoint
+governed roles. The role is fixed for one non-recycled configuration identity;
+changing role requires a distinct identity. Each identity has its own current
+slot and uses the common governed-decision rule.
+
+A definition-bound binding basis names one exact Provider definition, external
+service projection, supported profiles, scope and immutable non-secret or
+protected configuration references needed to interpret a future binding. It
+contains no ProviderBindingRef, activation or Provider-instance dependency. It
+is inert interpretation material and cannot receive an active runtime
+ProviderConfigurationDecision or support activation by itself. Its current head
+and applicable BP02 disposition must be established before issuing a binding.
+
+A binding-bound runtime configuration names one already issued exact binding,
+its definition and the binding's exact basis revisions, supported profiles,
+protected endpoint/transport and Credential references, purpose, non-secret
+settings, scope and content Digest. Its scope and interpretation must agree with
+that binding and basis. Only this role may receive the existing active/inactive/
+denied/unresolved ProviderConfigurationDecision, under all existing installation
+or external-integration and BP03 requirements. Configuration active is still
+not Provider activation, Dispatchability, final authorization or physical use.
+
+The creation order is definition and external-service projection, inert basis,
+binding, runtime configuration, then applicable configuration/activation decisions.
+No reference may close a cycle through a future binding/configuration/activation.
+Superseded, withdrawn, mismatched or unknown required basis, binding, source or
+current predicates blocks new downstream use. Changed interpretation requires
+new exact basis/binding/runtime-configuration references and applicable new
+decisions; pointer replacement or cache success cannot preserve eligibility.
+BP04 alone reports resource/Lease/fence and effect knowledge. The order neither
+installs nor executes Provider code and adds no public Port or Kernel type.",SC36-K12|SC36-WC-G42,
+SC36-S064,04_SECURITY_TENANCY_AND_DATA_GOVERNANCE.md,759,844,"### Approval-use writer and operation-authorization key
+
+The existing BP03 Authorization Authority, in its Operation Authorization
+logical context, is the sole writer of ApprovalUseReservation, every reserved,
+released or consumed successor, the immutable grant-use state/watermarks and
+their current slots. Approval/Control Authority remains the sole issuer of
+ApprovalDecision, ApprovalGrant and SystemSafetyInterventionDecision. Its grant
+and current disposition are independent authenticated inputs; the use writer
+does not change a grant, its maximum use count or another authority's facts.
+
+The governing operation-authorization allocation for an exact lineage/operation
+boundary is fixed by independently provisioned current BP03 governance, before
+evaluating this request. Neither a request, Lineage authentication alone nor an
+empty local store selects that allocation. Missing, overlapping, conflicting or
+unknown assignment blocks positive issuance. Each ApprovalGrant immutably binds
+the one exact Operation Authorization authority identity/allocation permitted to
+own its use chain. Approval/Control Authority consumes that independently fixed
+assignment when issuing the grant; it cannot create or widen the assignment.
+A reservation and OAD must match it. The same grant cannot first initialize use
+under two allocations even if both local stores report absence. An older grant
+without this exact binding is not silently treated as a fresh usable grant.
+
+All OAD issuance, own OAD restriction/currentness changes and approval-use changes
+for one exact non-recycled BP03 operation-authorization authority-state
+allocation serialize under one common authority key: that exact authority
+identity and allocation identity in the Operation Authorization key domain.
+The same allocation key covers all its grants and operations, including OADs
+without finite approval. Separate current slots remain for each exact grant-use
+chain, reservation and OAD; the common key is not one global head that supersedes
+unrelated facts. It is distinct from every WorkOrder/AgentRun capability-grant
+key, BP01 execution key and Approval/Control Authority key, even on one host.
+
+A live grant/use chain, request or OAD cannot be rerouted to a fresh allocation
+or another per-grant/operation key to bypass recorded consumption or idempotency.
+Restore retains committed use and request history. Missing history, unproved
+authoritative absence or unknown allocation continuity blocks new positive use;
+it does not initialize an empty chain. Migration/repartitioning requires a new
+accepted allocation and continuity decision, not an Application optimization.
+
+The immutable use-state chain is derived from one exact authenticated grant
+revision and its maximum use bound. A successful reservation compares its
+current use-state/watermark and capacity, commits one exact reservation, the
+new immutable use-state/current slots, request disposition and durable
+publication intent together. Committed consumed uses plus outstanding current
+reservations cannot exceed that grant bound. The first use-state creation needs
+proved authoritative absence under the same key and current lawful grant input;
+neither a caller's zero counter nor unavailable storage proves absence.
+
+Idempotency claims use the exact authority allocation, governed request kind,
+declared lineage namespace and complete declared request identity. Grant,
+reservation, actor, operation, target and all other bound input selections are
+payload, not a way to route the same identity to another serialization key.
+Same identity/payload returns the recorded reservation or OAD disposition;
+changing the payload, including selecting another grant/reservation or operation,
+conflicts. Reservation, OAD and release request kinds have distinct claim spaces
+with exact causal references. A new request identity cannot bypass exhausted
+capacity, consume one reservation twice or recreate an already committed use.
+
+When finite approval is required, one transaction under this common key commits
+the exact authorized OAD, consumes exactly one current reservation, creates its
+immutable consumed successor, advances the corresponding immutable use-state
+and current slots, commits the OAD/request idempotency disposition, and records
+durable publication plus any required expected-audit obligation. Every member
+commits or none does. No Approval/Control, Lineage, BP01, BP04, Audit record or
+external source fact is written by this transaction. All original grant,
+authorization, policy and currentness conditions remain required; the source
+protocol must establish their applicability at this boundary. Unknown source or
+revocation ordering produces no authorized OAD/use commit.
+
+Denied or unresolved OAD issuance does not consume the reservation. A release
+compares the exact current reservation and proves under the same serialized
+history that no authorized OAD committed against it, then atomically writes its
+one immutable released successor, use-state/current slots, request disposition
+and publication intent. A consumed reservation cannot be released. Grant expiry,
+revocation or a release does not issue a new grant or restore its authority;
+every later reservation still needs current independent inputs. Timeout, crash,
+dispatch failure, cancellation, possibly-dispatched state, Audit or manual edits
+cannot create a release or restore consumed capacity.
+
+A crash before the transaction commits leaves no partial authorized OAD/use
+result. A crash after commit but before reply/publication replays that committed
+result and publication obligation, without consuming again. Replay returns
+historical facts, not fresh permission; every dispatch still proves all current
+inputs at its actual boundary. BP04 propagates/reconciles decided facts and
+effects but never chooses consume/release. This allocation supplies no real
+source authentication, physical transaction implementation or execution result.",SC36-K12|SC36-WC-G43,
+SC36-S065,10_KERNEL_WITNESS_AND_EVALUATION.md,124,124,| S20 | Design registration/read is made to wait for the future execution/result/cleanup success it is meant to govern | Reject the phase cycle; planned identities/design expectations are not preexisting execution facts. |,SC36-K13|SC36-S20|SC36-WD-G39,SC36-S20
+SC36-S066,DECISIONS.md,3749,3749,| S20 | Design registration/read is made to wait for the future execution/result/cleanup success it is meant to govern | Reject the phase cycle; planned identities/design expectations are not preexisting execution facts. |,SC36-K13|SC36-S20|SC36-WD-G39,SC36-S20
+SC36-S067,10_KERNEL_WITNESS_AND_EVALUATION.md,105,105,| S1 | An authorized Scenario issuer registers one exact version and immutable complete content | One fact/claim/idempotency/publication outcome under its logical Scenario key; no current-head or execution grant. |,SC36-S01,
+SC36-S068,DECISIONS.md,3730,3730,| S1 | An authorized Scenario issuer registers one exact version and immutable complete content | One fact/claim/idempotency/publication outcome under its logical Scenario key; no current-head or execution grant. |,SC36-S01,
+SC36-S069,10_KERNEL_WITNESS_AND_EVALUATION.md,106,106,| S2 | Two distinct exact versions under one logical Scenario identity satisfy all independently bound use conditions | Both may remain usable; registering either does not make the other noncurrent. |,SC36-S02,
+SC36-S070,DECISIONS.md,3731,3731,| S2 | Two distinct exact versions under one logical Scenario identity satisfy all independently bound use conditions | Both may remain usable; registering either does not make the other noncurrent. |,SC36-S02,
+SC36-S071,10_KERNEL_WITNESS_AND_EVALUATION.md,107,107,"| S3 | A caller selects a larger revision token, newer path or family/latest alias instead of the expected exact Ref | Reject substitution; no lexical/numeric version order or implicit replacement. |",SC36-S03,
+SC36-S072,DECISIONS.md,3732,3732,"| S3 | A caller selects a larger revision token, newer path or family/latest alias instead of the expected exact Ref | Reject substitution; no lexical/numeric version order or implicit replacement. |",SC36-S03,
+SC36-S073,10_KERNEL_WITNESS_AND_EVALUATION.md,108,108,| S4 | The same full version identity is proposed with different content Digests | Reject the conflicting permanent version claim. |,SC36-S04,
+SC36-S074,DECISIONS.md,3733,3733,| S4 | The same full version identity is proposed with different content Digests | Reject the conflicting permanent version claim. |,SC36-S04,
+SC36-S075,10_KERNEL_WITNESS_AND_EVALUATION.md,109,109,| S5 | A caller adds the content Digest/revision to routing to bypass the logical Scenario issuance key | Reject the authority-key substitution; no second writer or recycled identity. |,SC36-S05,
+SC36-S076,DECISIONS.md,3734,3734,| S5 | A caller adds the content Digest/revision to routing to bypass the logical Scenario issuance key | Reject the authority-key substitution; no second writer or recycled identity. |,SC36-S05,
+SC36-S077,10_KERNEL_WITNESS_AND_EVALUATION.md,110,110,| S6 | Exact registration retry or response loss; same idempotency with changed payload | Recover only the first historical outcome; changed payload rejects and neither case refreshes permission. |,SC36-S06,
+SC36-S078,DECISIONS.md,3735,3735,| S6 | Exact registration retry or response loss; same idempotency with changed payload | Recover only the first historical outcome; changed payload rejects and neither case refreshes permission. |,SC36-S06,
+SC36-S079,10_KERNEL_WITNESS_AND_EVALUATION.md,111,111,"| S7 | Restart, empty/new store or pending publication after a committed version claim | Preserve/recover original claims and obligations; no fresh authority, duplicate registration or erased history. |",SC36-S07,
+SC36-S080,DECISIONS.md,3736,3736,"| S7 | Restart, empty/new store or pending publication after a committed version claim | Preserve/recover original claims and obligations; no fresh authority, duplicate registration or erased history. |",SC36-S07,
+SC36-S081,10_KERNEL_WITNESS_AND_EVALUATION.md,112,112,"| S8 | Exact original revision/content, lawful current read, valid declared window and complete current independent inputs | It may be selected for its bounded semantic use; no Witness/Gate or runtime permission follows. |",SC36-S08,
+SC36-S082,DECISIONS.md,3737,3737,"| S8 | Exact original revision/content, lawful current read, valid declared window and complete current independent inputs | It may be selected for its bounded semantic use; no Witness/Gate or runtime permission follows. |",SC36-S08,
+SC36-S083,10_KERNEL_WITNESS_AND_EVALUATION.md,113,113,| S9 | The selected profile requires a design window and it has expired | Block new positive use; required Kernel obligations remain required rather than waived. |,SC36-S09,
+SC36-S084,DECISIONS.md,3738,3738,| S9 | The selected profile requires a design window and it has expired | Block new positive use; required Kernel obligations remain required rather than waived. |,SC36-S09,
+SC36-S085,10_KERNEL_WITNESS_AND_EVALUATION.md,114,114,"| S10 | Required time/window/current input cannot be established | Unresolved; no inferred currentness from recency, cache or a clock claim. |",SC36-S10,
+SC36-S086,DECISIONS.md,3739,3739,"| S10 | Required time/window/current input cannot be established | Unresolved; no inferred currentness from recency, cache or a clock claim. |",SC36-S10,
+SC36-S087,10_KERNEL_WITNESS_AND_EVALUATION.md,115,115,"| S11 | Handling, final OAD, original source trust/disclosure or another required policy/input denies or becomes invalid | Stop affected disclosure/use independently despite matching Scenario bytes. |",SC36-S11,
+SC36-S088,DECISIONS.md,3740,3740,"| S11 | Handling, final OAD, original source trust/disclosure or another required policy/input denies or becomes invalid | Stop affected disclosure/use independently despite matching Scenario bytes. |",SC36-S11,
+SC36-S089,10_KERNEL_WITNESS_AND_EVALUATION.md,116,116,| S12 | An expired or older exact revision is requested for historical comparison | Only its own lawful current historical-read conditions may allow that data operation; no new semantic use or restored permission. |,SC36-S12,
+SC36-S090,DECISIONS.md,3741,3741,| S12 | An expired or older exact revision is requested for historical comparison | Only its own lawful current historical-read conditions may allow that data operation; no new semantic use or restored permission. |,SC36-S12,
+SC36-S091,10_KERNEL_WITNESS_AND_EVALUATION.md,117,117,"| S13 | A Scenario reference, metadata or service actor is offered as a public/internal-read exemption | Reject the exemption; exact ordinary handling/authorization and original disclosure remain required. |",SC36-S13,
+SC36-S092,DECISIONS.md,3742,3742,"| S13 | A Scenario reference, metadata or service actor is offered as a public/internal-read exemption | Reject the exemption; exact ordinary handling/authorization and original disclosure remain required. |",SC36-S13,
+SC36-S093,10_KERNEL_WITNESS_AND_EVALUATION.md,118,118,| S14 | OAD A/B successfully returns the OAD authorizing a Scenario read | Only the bounded OAD representation was disclosed; Scenario read still needs its own complete ordinary chain. |,SC36-S14,
+SC36-S094,DECISIONS.md,3743,3743,| S14 | OAD A/B successfully returns the OAD authorizing a Scenario read | Only the bounded OAD representation was disclosed; Scenario read still needs its own complete ordinary chain. |,SC36-S14,
+SC36-S095,10_KERNEL_WITNESS_AND_EVALUATION.md,119,119,"| S15 | A local typed Ref, header, self-signature, Blueprint acceptance tuple or repository review is offered as source authenticity/current permission | No authenticity or permission is established; require independent applicable verification inputs. |",SC36-S15,
+SC36-S096,DECISIONS.md,3744,3744,"| S15 | A local typed Ref, header, self-signature, Blueprint acceptance tuple or repository review is offered as source authenticity/current permission | No authenticity or permission is established; require independent applicable verification inputs. |",SC36-S15,
+SC36-S097,10_KERNEL_WITNESS_AND_EVALUATION.md,120,120,"| S16 | Expiry, revocation of another input or late observations occur during or after an execution | Preserve historical outcomes; apply original current domain/stopping/cleanup rules without automatic restore, cancellation or rewritten success. |",SC36-S16,
+SC36-S098,DECISIONS.md,3745,3745,"| S16 | Expiry, revocation of another input or late observations occur during or after an execution | Preserve historical outcomes; apply original current domain/stopping/cleanup rules without automatic restore, cancellation or rewritten success. |",SC36-S16,
+SC36-S099,10_KERNEL_WITNESS_AND_EVALUATION.md,121,121,"| S17 | A new Scenario revision or extended design window is offered to revive an independently revoked policy, grant or source | Reject restoration; the original owner/current constraints still decide. |",SC36-S17,
+SC36-S100,DECISIONS.md,3746,3746,"| S17 | A new Scenario revision or extended design window is offered to revive an independently revoked policy, grant or source | Reject restoration; the original owner/current constraints still decide. |",SC36-S17,
+SC36-S101,10_KERNEL_WITNESS_AND_EVALUATION.md,122,122,"| S18 | Consumers claim a Scenario own-current/revocation fact is required or available under this profile | Do not invent one; if that control is actually required, stop and adopt a different accepted Blueprint decision. |",SC36-S18,
+SC36-S102,DECISIONS.md,3747,3747,"| S18 | Consumers claim a Scenario own-current/revocation fact is required or available under this profile | Do not invent one; if that control is actually required, stop and adopt a different accepted Blueprint decision. |",SC36-S18,
+SC36-S103,10_KERNEL_WITNESS_AND_EVALUATION.md,123,123,| S19 | Public target declaration is explicitly empty or a chosen Scenario is unavailable/expired | No extension target is fabricated and no Kernel/Witness obligation is waived. |,SC36-S19,
+SC36-S104,DECISIONS.md,3748,3748,| S19 | Public target declaration is explicitly empty or a chosen Scenario is unavailable/expired | No extension target is fabricated and no Kernel/Witness obligation is waived. |,SC36-S19,

@@ -2,7 +2,7 @@
 
 ## 状态、目标与输入
 
-`in_progress / r36-scenario-registration`。主会话唯一writer，从干净已推送CT320锁定
+`accepted / r36-scenario-registration`。主会话唯一writer，从干净已推送CT320锁定
 execution baseline于会话；依赖CT320/319/318/317，非main消费。前两片PR受浏览器控制
 阻塞，body/推送证据已保存，不预称已建。完整C2/C3原退出条件继续。
 
@@ -59,11 +59,13 @@ UTF8LF/AST/Git检查。高风险双独立只读审精确candidate，按CT319相�
 
 current与38文件noGit各19项registration合成测试通过，10路径/6链接目标、UTF8LF/AST/
 白名单/Git及工具/accepted输入pre/post通过；原初轮断言类型错误已修，保留失败收据。
-旧suite按未变scope复用，精确candidate双独立只读审查待；本地合成关系不提升真实服务。
+旧suite按未变scope复用，精确修正candidate双独立只读审查各0/0/0；本地合成关系不提升真实服务。
 
 首轮双独立审查报告同一P2：非STRICT SQLite的TEXT/NUL及遗漏metadata字段可绕过
 物化前预算。新增反例已复现；首次反例suite另含ordinal更新违反唯一约束的测试设置
 错误，已限定ordinal=0，原失败日志保留。修正对所有实际读取字段先验storage class，
 TEXT/BLOB按CAST AS BLOB字节长度限额，INTEGER按精确类型及有界非负值检查；200字符
 text保留最多800 UTF8 bytes，不把字节限额错误缩成200。修正current与38文件noGit各22项通过，10路径/6链接及工具/accepted pre/post通过；
-增量独立复核待。
+两位原独立审查者增量复核各blocker/major/minor及P1/P2/P3=0/0/0，原P2关闭。
+两人仅静态核精确修正与直接读收据，未执行代码/独立重跑；实际后端metadata不可见。
+最终六Markdown仅登记已返回结论，代码/断言不变，定向检查复用最终22项证据。

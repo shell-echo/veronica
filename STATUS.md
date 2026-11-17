@@ -1,8 +1,8 @@
 # Veronica 项目状态
 
 [CT321 Scenario原子注册与恢复](plans/CT321_R36_SCENARIO_REGISTRATION.md)
-in_progress有限C3：完整native内容、永久claim、独立request、publication/expected-audit
-已接单一合成SQLite事务；当前/38文件无Git各19项通过，独立双审待。真实authority/合法读/
+accepted有限C3：完整native内容、永久claim、独立request、publication/expected-audit
+已接单一合成SQLite事务；修正当前/38文件无Git各22项通过，双独立复核各0/0/0，原P2闭。真实authority/合法读/
 外部checkpoint/物理持久性不提升，完整C2/C3继续，安装执行关闭。
 
 [CT320 Scenario来源角色与验证载荷](plans/CT320_R36_SCENARIO_SOURCE_VERIFICATION.md)

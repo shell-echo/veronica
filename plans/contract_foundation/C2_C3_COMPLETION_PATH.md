@@ -2,7 +2,7 @@
 
 [CT321原子注册与恢复](R36_SCENARIO_REGISTRATION.md)编码完整native fact/member、永久
 version claim、独立request disposition、publication unsent及expected-audit pending同一
-合成SQLite事务；当前/38文件无Git各19项通过，双独立审查待。历史retry不刷新权限，不造current/
+合成SQLite事务；修正当前/38文件无Git各22项通过，双独立复核各0/0/0，原P2闭。历史retry不刷新权限，不造current/
 head；外部checkpoint authenticity/唯一writer/防全库回滚及物理持久性仍未闭。
 ordinary合法Handling/finalOAD/A-B/disclosure、原current/actualconsumer与全域原退出继续。
 

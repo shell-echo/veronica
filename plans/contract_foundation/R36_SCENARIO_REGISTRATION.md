@@ -31,7 +31,7 @@ CT320仍只是待验证任务。普通Handling/finalOAD/A-B/disclosure、原curr
 ## 验证状态
 
 current与38文件noGit各19项合成测试通过，10路径/6链接目标、AST/UTF8LF/Git及完整
-工具/accepted输入pre/post通过。精确candidate双独立语义/边界审查待。初轮缺失member的测试断言仅接selection Rejection，实际native
+工具/accepted输入pre/post通过。精确修正candidate双独立语义/边界审查各0/0/0。初轮缺失member的测试断言仅接selection Rejection，实际native
 正确拒绝；已改为接两个具体拒绝类，未放宽成功行为，失败收据保留。未变旧suite复用
 其有效证据。无真实服务、密码验证、外发、AuditRecord append或安装执行。
 
@@ -40,4 +40,5 @@ current与38文件noGit各19项合成测试通过，10路径/6链接目标、AST
 错误，已限定ordinal=0，原失败日志保留。修正对所有实际读取字段先验storage class，
 TEXT/BLOB按CAST AS BLOB字节长度限额，INTEGER按精确类型及有界非负值检查；200字符
 text保留最多800 UTF8 bytes，不把字节限额错误缩成200。修正current与38文件noGit各22项通过，10路径/6链接及工具/accepted pre/post通过；
-增量独立复核待。
+两位独立审查者对精确修正增量复核均0/0/0，原P2已关闭，无新增finding。
+仅静态审查并直接读作者收据，未独立重跑；实际后端metadata不可见。有限交付accepted。

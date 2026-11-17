@@ -1,8 +1,8 @@
 # 实施切片计划索引
 
 [CT313 r36 Memory原父与allocation处置](CT313_R36_MEMORY_DISPOSITION.md)
-in_progress：15原父及两个概念的完整新增规范逐源处置；保原表/机器/证据范围，
-相关C3、其余三方向/全域C2C3与安装执行仍未闭。
+accepted有限C2：15父/50工作/48源、149direct415context源边已核，独立双审各0/0/0；
+保原表/机器/证据范围，case未执行/C3全open，其余三方向/全域C2C3及安装执行仍未闭。
 
 [CT312 完整 r36 的 C1 改选与义务路由](CT312_R36_CONTRACT_INPUT_SELECTION.md)
 accepted有限C1设计改选：定向验证/修正独立双审各0/0/0；比较完整 15/60 与全部规范 hunk，独立改选三份 C1 设计声明，

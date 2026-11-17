@@ -2,7 +2,7 @@
 
 ## 状态、目标与适用权威输入
 
-`in_progress / r36-memory-disposition`。完整C2/C3目标不缩减。本片从实际main
+`accepted / r36-memory-disposition`。完整C2/C3目标不缩减。本片从实际main
 独立分支，主会话唯一writer；execution baseline临时锁定于可见任务上下文。
 采用[完整accepted r36 C1](contract_foundation/BLUEPRINT_INPUT_SCOPE.md)、
 [独立接受预期](contract_foundation/R36_BLUEPRINT_ACCEPTANCE.md)及
@@ -61,3 +61,12 @@ gpt-6-astra/high、fork_turns=none，只读取证、不写、不执行作者代�
 未闭或旧证据升格时停止，先更新计划；保可审diff。Rollback用新显式提交，
 不改共享历史或不可变身份。收尾按本任务明确清单清可再生scratch，保必要证据。
 当前无偏差；Repository验证不签发source信任、Conformance或平台Gate。
+
+## 最终验证与交付
+
+15父原16列、50工作/48精确源、149direct/415context源边及原父双向边核对通过；
+新增规范/ADR重复源、六维、七case、四文档损坏拒绝、12路径与本地链接检查通过。
+两路精确候选独立审查各P1/P2/P3与blocker/major/minor均0/0/0，无finding。
+只接受本片有限C2规范处置，所有C3仍open、领域case未执行；当前状态和后继
+见[处置](contract_foundation/R36_MEMORY_DISPOSITION.md)及[审查](contract_foundation/CT313_REVIEW.md)。
+无偏差，完整C2/C3和原安装执行停止点保持。

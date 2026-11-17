@@ -1,8 +1,8 @@
 # Contract 当前收口板与首个 Application 闭环
 
-[CT313 r36 Memory当前处置](R36_MEMORY_DISPOSITION.md)正在验证/双审：15原父、
-两概念六维与新增allocation已分50工作/48源，原16列不改。owner已明不等
-C3闭合；全部case未执行，Provider/OAD/Scenario迁移及CT309传递核查仍待。
+[CT313 r36 Memory当前处置](R36_MEMORY_DISPOSITION.md)已接受有限C2：15父、
+50工作/48精确源、149direct415context源边核对通过，独立双审各0/0/0，原16列不改。
+owner已明不等C3闭合；全部case未执行，Provider/OAD/Scenario迁移及CT309传递核查仍待。
 
 
 [CT312完整r36 C1改选](../CT312_R36_CONTRACT_INPUT_SELECTION.md)已完成定向验证与独立双审，作为C1设计改选交付接受。

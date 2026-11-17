@@ -1,8 +1,9 @@
 # Veronica 项目状态
 
 [CT313 r36 Memory当前处置](plans/CT313_R36_MEMORY_DISPOSITION.md)
-in_progress：15原父与两概念新增allocation已分50工作/48精确源；正核查与独立双审，
-保原16列/32CSV/机器及旧证据范围，case未执行/C3全open，完整C2C3及安装执行不提升。
+accepted有限C2：15父/50工作/48源，149direct415context源边已核，独立双审各0/0/0。
+原16列/32CSV/机器及旧证据保持，case未执行/C3全open；后续Provider/OAD/Scenario
+迁移、CT309传递影响与完整C2C3仍待，安装执行关闭。
 
 [CT312完整r36 C1改选](plans/CT312_R36_CONTRACT_INPUT_SELECTION.md)
 accepted有限C1设计改选：完整15/60差异和37组规范路由已写入，三份C1设计声明显式选择r36，

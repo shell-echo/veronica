@@ -1,5 +1,9 @@
 # 实施切片计划索引
 
+[CT314 r36 Provider原事实与无环配置](CT314_R36_PROVIDER_DISPOSITION.md)
+in_progress：48原父与三fact/两role新增规范逐源处置；原表/机器/旧证据范围保持，
+全部C3与完整C2C3、安装执行前置仍未闭。
+
 [CT313 r36 Memory原父与allocation处置](CT313_R36_MEMORY_DISPOSITION.md)
 accepted有限C2：15父/50工作/48源、149direct415context源边已核，独立双审各0/0/0；
 保原表/机器/证据范围，case未执行/C3全open，其余三方向/全域C2C3及安装执行仍未闭。

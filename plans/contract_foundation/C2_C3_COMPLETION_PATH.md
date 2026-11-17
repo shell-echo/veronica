@@ -1,5 +1,10 @@
 # C2/C3当前收口路径
 
+[CT314 r36 Provider当前处置](R36_PROVIDER_DISPOSITION.md)正在验证/双审：48原父、
+三fact与两配置role分110工作/61精确源；原16列不改，C3全open、case未执行。
+Memory强制C3、OAD/Scenario迁移及CT309传递核查仍待，安装执行关闭。
+
+
 [CT313 r36 Memory当前处置](R36_MEMORY_DISPOSITION.md)已接受有限C2：15父、
 50工作/48精确源、149direct415context源边核对通过，独立双审各0/0/0，原16列不改。
 owner已明不等C3闭合；全部case未执行，Provider/OAD/Scenario迁移及CT309传递核查仍待。

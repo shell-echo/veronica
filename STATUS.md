@@ -1,5 +1,9 @@
 # Veronica 项目状态
 
+[CT314 r36 Provider当前处置](plans/CT314_R36_PROVIDER_DISPOSITION.md)
+in_progress：48原父/110工作/61源逐项核查与独立双审；三fact与两role分phase，
+原表/机器/旧证据范围保持，全部case未执行/C3全open，完整C2C3与安装执行不提升。
+
 [CT313 r36 Memory当前处置](plans/CT313_R36_MEMORY_DISPOSITION.md)
 accepted有限C2：15父/50工作/48源，149direct415context源边已核，独立双审各0/0/0。
 原16列/32CSV/机器及旧证据保持，case未执行/C3全open；后续Provider/OAD/Scenario

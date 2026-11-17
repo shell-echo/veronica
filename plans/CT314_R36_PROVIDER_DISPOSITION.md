@@ -2,7 +2,7 @@
 
 ## 状态、目标与权威输入
 
-`in_progress / r36-provider-disposition`。从当前main独立分支，临时execution
+`accepted / r36-provider-disposition`。从当前main独立分支，临时execution
 baseline锁定在可见任务上下文，主会话唯一writer。完整C2/C3目标不缩减。
 消费[完整accepted r36 C1](contract_foundation/BLUEPRINT_INPUT_SCOPE.md)、
 [独立接受预期](contract_foundation/R36_BLUEPRINT_ACCEPTANCE.md)和
@@ -57,3 +57,13 @@ Memory强制C3、OAD/use与Scenario迁移、CT309的Memory/OAD传递重核和独
 输入漂移、源/父/规范遗漏、无依据角色/owner/key/阶段、越界或finding未闭时
 停受影响写入，先更新计划并保可审diff。Rollback用新显式提交，不改共享历史。
 按明确清单清本片无用途可再生临时产物，保必要证据。当前无偏差。
+
+## 最终验证和独立结论
+
+48父原16列、110工作/61源、256direct/791context源边及父边双向核对通过；
+三fact各五原子成员、两role字段、新增/改写规范及四处同一P1–P7已核，五
+文档损坏拒绝和路径/链接/CSV/UTF8LF/Git检查通过。两路精确candidate独立
+语义/边界审查各P1/P2/P3及blocker/major/minor均0/0/0，无finding。
+仅接受有限C2规范处置，全部C3 open、领域case未执行；完整目标及安装执行
+停止点保持。具体交付/后继见[处置](contract_foundation/R36_PROVIDER_DISPOSITION.md)
+和[审查](contract_foundation/CT314_REVIEW.md)。当前无偏差。

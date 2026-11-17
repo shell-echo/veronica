@@ -1,8 +1,8 @@
 # C3 来源接口与未证义务
 
-[CT314 r36 Provider当前处置](R36_PROVIDER_DISPOSITION.md)正在验证/双审：48原父、
-三fact与两配置role分110工作/61精确源；原16列不改，C3全open、case未执行。
-Memory强制C3、OAD/Scenario迁移及CT309传递核查仍待，安装执行关闭。
+[CT314 r36 Provider当前处置](R36_PROVIDER_DISPOSITION.md)已接受有限C2：48父、
+110工作/61精确源、256direct791context源边已核，独立双审各0/0/0；原16列不改，
+C3全open/case未执行，Memory强制C3、OAD/Scenario和CT309传递核查仍待，安装执行关闭。
 
 
 [CT313 r36 Memory当前处置](R36_MEMORY_DISPOSITION.md)已接受有限C2：15父、

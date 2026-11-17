@@ -11,7 +11,7 @@ C2/C3持续目标仍in_progress，原退出条件不缩减；真实source/curren
 下一片迁相关C2/C3并在恢复CT309前核r36传递影响；不累计局部通过当全域完成。
 
 [CT300 Core原528父当前分派](R34_AUTHORIZATION_CORE_DISPOSITION.md)保已明Grantowner-key与
-真实原源/current不同，finiteapproval原子writer-key及Credential Revision/use分别未闭；
+真实原源/current不同，原r34的finiteapproval原子writer-key缺口已由r36明确allocation，C2/C3迁移仍待；Credential Revision/use缺项独立未闭；
 38新29scoped/615direct104context/227源静态核查/修正双审各0/0/0，原P2关闭，54case未执行/C3open。
 
 [CT299 R1原579父当前分派](R34_TECHNICAL_ACCOUNTING_DISPOSITION.md)保requestproducer/
@@ -99,8 +99,8 @@ actual work/独立失败、每effect absence、六metric原source及三个条件
 owner/phase与39具体工作子项：native Definition、真实source/当前消费、
 实际execution/total mapping/逐row verdict、各type生命周期及C4迁移分开。
 WD-G38只在实际protected读取时承接普通完整predicate/Handling/OAD链，
-不机械强加到每个设计字段；A/B不扩Scenario。WD-G28单独保持Scenario
-新含义待决，source role未核和服务未部署不自动等于缺Blueprint决定。
+不机械强加到每个设计字段；A/B不扩Scenario。WD-G28在原r34阶段记录Scenario
+新含义待决；r36已接受exact immutable选择，当前迁移见[R36差异](R36_INPUT_DELTA.md)。source role未核和服务未部署不自动等于缺Blueprint决定。
 本片只作C2语义/缺口分派，C3缺项仍open，五类预期仍not_executed。
 
 ## Scenario自身语义与原输入current分开
@@ -108,9 +108,10 @@ WD-G38只在实际protected读取时承接普通完整predicate/Handling/OAD链�
 [Scenario具体提案](SCENARIO_SOURCE_SEMANTICS_PROPOSAL.md)确认r34没有选定
 Scenario自身是否有mutable current/replacement/revocation事实。不能从
 Environment、OAD source-read或CT282待办移植；也不能新增reported Boolean
-就声称协议闭合。建议exact immutable selection仅为待选架构含义，明确
-作者无独立撤销单个已发行revision的能力，所有原输入/current及合法读取
-和执行前置仍保持。私有r36内容通过不等新输入接受或source真实性通过。
+就声称协议闭合。原CT283提案建议exact immutable selection，明确
+作者无独立撤销单个已发行revision的能力；现r36已由CT310/311独立发行接受，
+C1改选及迁移见CT312/[R36差异](R36_INPUT_DELTA.md)。所有原输入/current、合法读取
+和执行前置仍保持，正式接受不等source真实性通过。
 
 原Scenario issuer已明确；exact内容绑定、普通classification/predicate→
 Handling→BP03 OAD及实际边界重验仍可按r34推进。OAD A/B只披露其exact
@@ -142,13 +143,13 @@ C3整体和安装执行前置不提升。
 ## C2/C3当前恢复入口
 
 [owner分配提案](OWNER_ALLOCATION_BLUEPRINT_PROPOSAL.md)准备Memory/Provider/
-approval-use原writer/key缺口的具体选择，仍非权威；真实source/current与
+approval-use原writer/key缺口的具体选择，提案本身仍非权威；当前权威为已接受r36，恢复见[R36差异](R36_INPUT_DELTA.md)。真实source/current与
 全部C3规范边继续独立验收，不由提案的writer名字获得认证或运行许可。
 
 [当前收口路径](C2_C3_COMPLETION_PATH.md)保留原r34三组当时需上游决定的owner
-缺口诊断，当前r36已接受分配，迁移见[R36差异](R36_INPUT_DELTA.md)；可忠实编码的当前语义及App实际服务责任。原Memory6/Provider3/
-approval-use问题经完整r34核查仍在；不能据已知consumer、领域标签或
-同host补writer/key。每个强制输入仍须定义可信角色、payload/ref、精确
+缺口诊断，当前r36已接受分配，迁移见[R36差异](R36_INPUT_DELTA.md)；忠实编码当前语义并保App实际服务责任。原Memory6/Provider3/
+approval-use缺口在r34中仍成立，r36已明owner/key而真实source与C2/C3迁移未闭；不能据已知consumer、领域标签或
+同host另补writer/key。每个强制输入仍须定义可信角色、payload/ref、精确
 binding/source/current/负面/失败/重放/phase验证关系；部署归App不免此规范。
 
 ## 三对象身份静态选择与独立执行起点

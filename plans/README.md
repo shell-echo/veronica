@@ -128,7 +128,7 @@ accepted / r34-source-and-trace-reconciliation：剩余1720来源/四增量与�
 [CT279 Memory/Provider/approval-use的独立Blueprint提案](CT279_OWNER_ALLOCATION_BLUEPRINT_PROPOSAL.md)
 accepted / owner-allocation-blueprint-proposal：具体提案及私有r35预览完成，
 实质双审各0/0/0；15/60、四替换/56不变、两导出及内容拒绝检查通过。
-29架构case未执行，新输入发行/接受待owner决定；C1/C2/C3及执行边界保持。
+29架构case未执行；原提案阶段待owner决定，现r36已由CT310/311发行接受，C1改选见CT312；C2/C3及执行边界保持。
 
 [CT278 C2/C3持续目标与当前缺口恢复路径](CT278_C2_C3_COMPLETION_PATH.md)
 accepted / c2-c3-current-gap-reconciliation：完整r34三组owner缺口及剩余
@@ -553,7 +553,7 @@ C1/机器锁保持，真实原输入及C2/U2/C3退出未证。119源/190叶/218�
 `accepted / r33-blueprint-accepted-baseline`：原稿/独立预期双审各0/0/0后，
 依本次owner接受委托单独发行同字节67行记录；实际接受包/独立无Git导出各
 1正例/43拒绝通过。r33正式接受、发行后精确双审各0/0/0；原16文件/代码不变，
-CT207未迁移C1，CT208为后继旧r33核定；现行架构／C1见CT213／CT214，真实来源/C3开放，PR人工合并。
+CT207未迁移C1，CT208为后继旧r33核定；当前r36架构／C1见CT311／CT312，CT213／CT214仅为原r34阶段，真实来源/C3开放，PR人工合并。
 
 [CT206-R 发行程序修复](CT206_ISSUANCE_RECOVERY.md)
 `accepted / issuance-recovery-candidate-subset`：r33/R5新精确提案双审0/0/0，

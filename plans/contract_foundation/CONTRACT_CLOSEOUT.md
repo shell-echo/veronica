@@ -94,7 +94,8 @@ zero target、逐effect负例及readiness-production边界。所有C3仍open，�
 [Scenario语义具体提案](SCENARIO_SOURCE_SEMANTICS_PROPOSAL.md)另核定r34的
 Scenario自身mutable current/撤销含义未选定；推荐exact immutable selection，
 明示作者无独立撤销能力，原输入current、合法读取/有效期及执行边界仍保留。
-整合私有r36只是待owner选择的内容预览，未发行/接受/改C1；旧r35问题不改。
+原CT283阶段整合私有r36仅是未发行/接受的内容预览；现r36已由CT310/311
+独立发行接受，CT312显式改选C1，当前迁移见[R36差异](R36_INPUT_DELTA.md)。旧r35不改。
 已有exact绑定/普通读取关系可推进，具体source验证仍须C3，下面退出条件不变。
 
 [有限Kernel Scenario内容](WITNESS_SCENARIO_CONTENT.md)新增typed整体内容与
@@ -112,14 +113,15 @@ root/branch/row闭包及逐行观察选择；原source/current/完整domain pred
 C3强制规范边、C4–C7及实际运行前置不提升；现有退出条件保持。
 
 [独立owner提案](OWNER_ALLOCATION_BLUEPRINT_PROPOSAL.md)承接三组缺口，
-仅准备可审查新决定，不发行/接受Blueprint或改选C1；C2/C3原退出条件、
+在原CT279阶段仅准备可审查新决定；现r36已独立发行接受、C1改选见CT312，
+相关C2/C3迁移仍待，不重复派发已明决定。C2/C3原退出条件、
 U2/U3与安装执行停止点保持。
 
 [当前收口路径](C2_C3_COMPLETION_PATH.md)沿用本文原退出条件，核定完整r34
 中Memory6/Provider3/approval-use三组owner缺口及后继恢复顺序。C2/C3仍
 in_progress，不以十份来源定位、13行分类或本片文档审查宣告退出；原32CSV
-及各增量保持自己的输入/阶段。新Blueprint含义须独立决定并形成accepted
-输入，Contract再显式消费；真实安装执行前置未闭保持关闭。
+及各增量保持自己的输入/阶段。四方向已由accepted r36决定，CT312显式
+消费；下一步迁原父/新增义务及C3规范边、核传递影响后恢复CT309。真实安装执行前置未闭保持关闭。
 
 ## member09来源同一与原准入范围
 
@@ -160,15 +162,16 @@ owner或未来决定。定位不退出语义/认证/C2/C3或安装执行前置�
 
 [CT272](../CT272_BP03_MEMBER04_SOURCE_REANCHOR.md)完成[121旧单位/135记录定位](BP03_MEMBER04_REANCHOR.md)，
 显式分开identity、G30-S038 read权限限定改写及两新增区域，原四
-approval-use原子缺口继续blocked。来源联合覆盖不提升全语义、真实
+approval-use原子缺口在原r34记录中保留blocked；r36已明共同allocation key，
+原父/新义务迁移及真实原子提交仍待。来源联合覆盖不提升全语义、真实
 current或C2/C3，旧表/机器/guard和安装执行关闭保持。
 
 ## member03差异与原覆盖范围
 
 [CT271](../CT271_BP02_MEMBER03_SOURCE_REANCHOR.md)完成[117单位来源定位](BP02_MEMBER03_REANCHOR.md)，
 唯一revision声明变化不升级旧义务；四表空选择不等N/A/全覆盖，三原
-producer记录继续blueprint_blocked。本片不跨成员/ADR裁定writer是否
-已被当前架构定义，C2/C3/真实认证和安装执行仍保持未闭。
+producer原记录保留blueprint_blocked；r36已明Provider Lifecycle Authority及无环配置角色，
+恢复见[R36差异](R36_INPUT_DELTA.md)，原父/新义务迁移、C2/C3/真实认证和安装执行仍保持未闭。
 
 ## member02来源定位与既有Grant范围
 

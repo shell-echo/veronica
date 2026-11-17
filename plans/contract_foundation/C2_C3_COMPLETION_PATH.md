@@ -308,7 +308,7 @@ domain predicate及完整Scenario/Applicability范围保持。它是当前语义
 | 工作 | 可复用输入与实际剩余 | 完成判据与停止边界 |
 |---|---|---|
 | 全域当前源核定 | 原32CSV及十份member00–09定位；完整15/60选择与CT161/183/209/215增量 | 补member10/11/12、README规范区、完整有效ADR当前差异/引用/处置，并对所有改写/新增含义逐义务处理；定位或相同字节不能自动把旧行变当前语义 |
-| 原owner恢复 | 上述三组完整当前源核查 | 先在独立Blueprint计划准备具体决定与正常/竞争/失败场景，再形成可选择的accepted新输入；不原地编辑r34，不用Contract猜writer。新输入获接受后须显式改选并核所有受影响义务，不改名旧通过 |
+| r36 owner分配的C2/C3迁移 | 已接受r36五R2与[R36差异](R36_INPUT_DELTA.md)，原r34三组诊断仅作比较 | 四方向决定已由CT310/311发行接受，CT312显式改选C1；逐项迁原父及新增义务、核传递影响和全部强制规范边后恢复CT309。不重复请求已明owner决定，不改名旧通过；真实source/current、物理事务及运行前置仍独立未闭 |
 | 当前双向原子追溯 | [九域原基线与增量](ATOMIC_TRACE.md)、既有closeout的12审计族及C1 A01–A08/B00–B20 | 从当前源到每项predicate/字段/原子成员/适用性/阶段/owner/consumer/证据要求有对应，逆向每条实现/要求均有当前依据；metadata/context/N/A须有源理由，不以空选择免义务。U2恢复按原退出条件处理 |
 | 全部强制规范边 | [现有source接口与缺口](SOURCE_INPUTS.md)；已知writer/接口部分可并行 | 每项定义可验证payload/ref、精确binding、可信issuer/reader角色、source/content/cut和current验证关系、missing/unknown/negative/failure/replay、phase/consumer与App责任；不能以reported/current Boolean或Digest自证真实来源 |
 | C2/C3最终验收 | 同一当前声明范围与实际最终内容；有效证据按依赖复用 | C2全域分解/双向覆盖/适用性及owner缺口退出，C3全部选中强制缺规范行关闭，独立复核最终内容；不能累加不同版本局部pass或把本片文档复核当C6/C7 |

@@ -93,7 +93,8 @@ CT284的53/39不改，325旧入口有当前处置不等当前全域或C3关闭�
 owner/phase、具体代码覆盖及native/source/C4/Blueprint待决分派与五类
 未执行预期。它们是当前局部语义处置，原32表/r29状态与计数保持原scope；
 53不是全域总数、39不是平台atom或已跑case。Scenario own-current只在
-WD-G28待上游选择，既有typed内容不替total Applicability或实际verdict。
+原r34的WD-G28记为待上游选择；r36已接受exact immutable选择，
+迁移见[R36差异](R36_INPUT_DELTA.md)。既有typed内容不替total Applicability或实际verdict。
 
 ## 当前全域收口与owner缺口恢复
 
@@ -160,7 +161,8 @@ source/current及shared载体因果适用性仍待原C3证明，不补owner或�
 [CT272](../CT272_BP03_MEMBER04_SOURCE_REANCHOR.md)的[有限映射](BP03_MEMBER04_REANCHOR.md)
 定位121旧单位及135原profile记录到r34，含一条Grant read权限限定的
 实际改写与两新增区域。联合来源覆盖不等义务穷尽/语义迁移，原profile
-和四approval-use writer/key blocked保持；32CSV/机器/包未改，C2/U2/C3
+和四approval-use writer/key原blocked标记保持；r36已明共同allocation key，
+原父/新增义务迁移及真实原子提交仍待，见[R36差异](R36_INPUT_DELTA.md)。32CSV/机器/包未改，C2/U2/C3
 与认证/安装执行前置继续开放，不用同名BP03/Grant key修补原owner。
 
 ## member03当前定位与原producer缺口
@@ -168,7 +170,8 @@ source/current及shared载体因果适用性仍待原C3证明，不补owner或�
 [CT271](../CT271_BP02_MEMBER03_SOURCE_REANCHOR.md)的[有限映射](BP02_MEMBER03_REANCHOR.md)
 定位原member03全部117单位到r34，116字面同/1identity。四增量表无该
 成员record只限固定表，三provider原事实writer缺口沿旧r29行及跨ADR
-关联保blueprint_blocked，不重裁全局r34 issuer；32表/机器/上游包不改。
+关联保原blueprint_blocked，不重裁原r34 issuer；r36已明Provider owner，
+原父/新增义务迁移及真实source仍待，见[R36差异](R36_INPUT_DELTA.md)。32表/机器/上游包不改。
 定位不退出C2/U2/C3，不解除认证/安装执行关闭或其它原owner停止点。
 
 ## member02当前来源及有限Grant关联
@@ -300,9 +303,9 @@ typed operation允许关系及完整禁边差集的要求；不能将这些不�
 
 全2,813源审阅单位已有处置，源待分解0；这只完成防漏导航与来源关联，不能按行数
 推唯一规范义务总量、功能进度或语义闭包。BP05本片已接受；C2整体／U2保持in_progress／
-未关闭，Memory6、Provider3与approval-use原子owner/key须按原owner恢复。其余各域
+未关闭；r36已明Memory6、Provider3与approval-use原子owner/key，须迁原父/新增义务及规范边。其余各域
 source/proof/phase待C3核：已有源可证明的规范化，需新增架构含义则返原Blueprint。
-下一独立计划优先C3及必要owner澄清，C4–C7另兑现，不再追加无据源分区或局部模型。
+下一独立计划按r36迁五R2受影响C2/C3，核传递影响后恢复CT309；C4–C7另兑现，不再追加无据源分区或局部模型。
 以下旧分区段落保留各自交付范围与当时后继，当前全域状态以本节和收口板为准。
 
 ## 表与双向读取
@@ -339,7 +342,8 @@ source表列为
 其mapped必须有义务且引用双向一致；context／metadata必须有具体理由。source backlog
 在前7列后使用`c2_group,disposition,obligation_ids,remaining_action`，pending明确不计
 覆盖；其余域即使结构分段已有，也不自动认为语义已审。BP01 mapped仅表示已分解，
-不表示其Memory阻塞或机器缺口已关闭。
+不表示原Memory行已迁r36或机器缺口已关闭；r36的Context Authority分配已明，
+实际C2/C3迁移与真实source另验。
 
 obligation表列为
 `obligation_id,source_units,authority_owner,subject,predicate,consumer,surfaces,applicability,implementation_ref,implementation_status,case_positive,case_negative,case_unknown_failure,followup,notes,binding_role`。
@@ -810,13 +814,14 @@ member09共同immutable/current/CAS/idempotency/intent规则按每个已命名�
 request新参数、decision生成／local successor、当前upstream guard及历史record不同。
 消费角色列给设计上的对应context/phase；不是已部署消费者或外部注册。
 
-member03／ADR004只明确ProviderDefinitionRef、ExternalProviderServiceRef和初始
+原r29/r34的member03／ADR004只明确ProviderDefinitionRef、ExternalProviderServiceRef和初始
 ProviderBindingRef结构语义；member01给领域／泛Lifecycle边界，member09精确点名的是
 Provider configuration/activation/instance，并未唯一选定上述三个原fact的具体issuer。
 所以本片仅将这些refs作为受保护前提供消费核验，不推定Provider Lifecycle Authority
-为其发行writer。三项producer映射各自blueprint_blocked返回BP02；外部服务投影还需
-明确source/Lineage接口。此缺口阻对应生产／规范发行与无源positive消费证明，不能
-由C3起名或fixture seal补齐；不阻其他已明确域的独立分解。
+为其发行writer。原三项producer映射各自保blueprint_blocked标记；当前r36已明确
+Provider Lifecycle Authority及两种无环配置角色，迁移见[R36差异](R36_INPUT_DELTA.md)，
+不再重复请求原owner决定。外部服务投影的真实source/Lineage、独立认证与
+全部C3规范边仍待核，不能由fixture seal补齐；不阻其他已明确域的独立分解。
 
 restricted test admission只准精确synthetic test且另需当前BP03操作授权，不能先依赖
 formal/frozen造成bootstrap cycle；qualification只产生QualifiedCandidate，当前zero
@@ -833,7 +838,8 @@ intake幂等，不冒充原source writer，不要求新request预存。未知非
 request/current而原文未选定时才阻该producer分支；不无条件阻普通合法envelope。
 Staging保留真实producer/provenance，BP04 physical-delivery、BP04对应cleanup原owner、
 BP03 semantic deletion各自归属。每次实际delivery在BP04边界重核ART eligibility与
-BP03 auth/policy，旧ART核验或receipt不授新交付。三个Provider producer阻塞不变。
+BP03 auth/policy，旧ART核验或receipt不授新交付。三个Provider producer的原表阻塞标记不改；
+r36已明owner，当前C2/C3迁移和真实source缺项见[R36差异](R36_INPUT_DELTA.md)。
 Formal set的exact链／scope是immutable字段；member/dependency current是每次消费时
 动态guard，后续失效不改旧set却使它不current。四formal生命周期决定仍各归Module/
 Provider owner，仅引用同formal admission，不由Formal Authority代发。checkpoint和
@@ -936,11 +942,11 @@ holder认证和端点顺序不够。这些是实际write前置，不是本片新
 
 ## Memory阻塞与实际后继
 
-6条Memory事实／source-cut绑定行保留blueprint_blocked：当前源只给BP01归属，未选定
-可验证的具体唯一writer，不能默认为Context Authority。字段包括fact authority、scope、
-provenance、execution/Context role、source-cut用途与跨session复用意义。其他BP03隐私／
-handling决定只被消费，不复制其生命周期。缺口返回BP01，在明确accepted意义前停止
-该事实的规范发行／实现；不阻塞其他独立源分解。详细ID可按表中status筛出。
+6条Memory事实／source-cut绑定行保留原blueprint_blocked标记：原r29/r34只给BP01归属，
+当时不能默认为Context Authority；当前r36已明确现有Context Authority及六维绑定，
+见[R36差异](R36_INPUT_DELTA.md)，不再等待同一架构决定。原父及新增义务的C2/C3迁移、
+真实source/current/合法读及跨session适用验证仍待；BP03隐私／handling决定只被消费，
+不复制其生命周期。未闭规范边/真实前置继续阻受影响实现与执行，不阻其它独立源分解。
 
 C3定义typed输入／current／failure与consumer，C4选择唯一实现并完成r29迁移；C5发行
 完整成员／consumer／版本闭包，C6实际同输入Conformance，C7合法授权执行与Gate结果。

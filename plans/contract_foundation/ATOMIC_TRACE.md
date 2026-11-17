@@ -1,5 +1,9 @@
 # C2 原r29基线、r30 Grant与r31 OAD有限增量
 
+[CT316 r36 Scenario处置](R36_SCENARIO_DISPOSITION.md)正在迁55父/77工作/104源；
+原16列/原五预期及CT285完整74清单保留，direct/context与两处同一S1–S20另核。
+其余270父/传递、C3与真实运行不由此关闭，定向文档验证通过，独立双审待完成。
+
 [CT313 r36 Memory当前处置](R36_MEMORY_DISPOSITION.md)已接受有限C2：15父、
 50工作/48精确源、149direct415context源边核对通过，独立双审各0/0/0，原16列不改。
 owner已明不等C3闭合；全部case未执行，Provider/OAD/Scenario迁移及CT309传递核查仍待。

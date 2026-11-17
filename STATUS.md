@@ -1,5 +1,10 @@
 # Veronica 项目状态
 
+[CT316 r36 Scenario精确来源与消费处置](plans/CT316_R36_SCENARIO_DISPOSITION.md)
+in_progress有限C2：55原父/77工作/104精确源及CT285完整74工作清单已写入；
+exact不可变选择/注册/window/ordinary读与S1–S20迁移，定向文档验证通过，独立双审待完成。
+其余270父/传递和全部C3仍待；原case未执行，完整C2/C3与安装执行不提升。
+
 [CT313 r36 Memory当前处置](plans/CT313_R36_MEMORY_DISPOSITION.md)
 accepted有限C2：15父/50工作/48源，149direct415context源边已核，独立双审各0/0/0。
 原16列/32CSV/机器及旧证据保持，case未执行/C3全open；后续Provider/OAD/Scenario

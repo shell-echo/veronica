@@ -1,5 +1,9 @@
 # 实施切片计划索引
 
+[CT316 r36 Scenario来源与消费处置](CT316_R36_SCENARIO_DISPOSITION.md)
+in_progress有限C2：CT284原53父及CT285引用WD-G28的direct/context两父；
+保原预期与74工作清单，迁exact选择/claim/注册/时限/普通读取及S1–S20，不升C3或安装执行。
+
 [CT313 r36 Memory原父与allocation处置](CT313_R36_MEMORY_DISPOSITION.md)
 accepted有限C2：15父/50工作/48源、149direct415context源边已核，独立双审各0/0/0；
 保原表/机器/证据范围，case未执行/C3全open，其余三方向/全域C2C3及安装执行仍未闭。

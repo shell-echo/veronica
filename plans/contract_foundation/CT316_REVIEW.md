@@ -1,0 +1,23 @@
+# CT316 Scenario 验证与独立审查
+
+[计划](../CT316_R36_SCENARIO_DISPOSITION.md)和[当前处置](R36_SCENARIO_DISPOSITION.md)
+只交付有限C2。先从完整accepted r36 member01/10、有效BP05-001-R2及其原owner
+依赖推正常、边界、失败、unknown、replay及phase场景，再审精确candidate。
+reviewer不执行作者检查器，不以作者计数或检查结果作独立预期。
+
+必核55父原16列、全部原处置、39WD/5WC完整原工作及五预期、74工作清单的
+22所选/其它父保留、77当前工作/104精确源及direct/context双向关系；原WD-G28
+当前不再Blueprint待答，条件三owner不冒真实source proof；纯字段与whole注册
+分开，window条件/每次新use、普通metadata读/A-B、原current/在途/非循环保留。
+核逻辑Scenario key、永久version-content claim、完整原子成员及Audit原writer、
+幂等/历史/恢复连续性；两处同一S1–S20全路由而未执行。原表/机器/权威输入不改。
+
+定向文档验证通过：55父原16列及原处置、44原工作/五预期、77当前工作/104逐字来源、
+74清单/22所选子关系及其余270父、全部正反关系、全部新增规范行和两处同一S1–S20、
+key/幂等/注册成员核对通过；5项实际文档损坏全部拒绝。13路径/14本地链接目标、
+CSV往返/UTF8LF/regular/git diff --check通过。精确candidate的两路独立复核待完成。只做变更相关文档/静态检查，
+文档损坏拒绝不冒真实密码学、并发或durability测试；旧未变suite复用。
+审查者显式default/gpt-6-astra/high/fork_turns=none，只读，不写/联网/改refs/
+运行作者代码/测试或再委派。请求配置不证明独立后端运行型号。
+
+全部C3 open、原case及S1–S20 not_executed；全域C2/C3与安装执行停止点保持。

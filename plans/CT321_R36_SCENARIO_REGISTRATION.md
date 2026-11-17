@@ -60,3 +60,10 @@ UTF8LF/AST/Git检查。高风险双独立只读审精确candidate，按CT319相�
 current与38文件noGit各19项registration合成测试通过，10路径/6链接目标、UTF8LF/AST/
 白名单/Git及工具/accepted输入pre/post通过；原初轮断言类型错误已修，保留失败收据。
 旧suite按未变scope复用，精确candidate双独立只读审查待；本地合成关系不提升真实服务。
+
+首轮双独立审查报告同一P2：非STRICT SQLite的TEXT/NUL及遗漏metadata字段可绕过
+物化前预算。新增反例已复现；首次反例suite另含ordinal更新违反唯一约束的测试设置
+错误，已限定ordinal=0，原失败日志保留。修正对所有实际读取字段先验storage class，
+TEXT/BLOB按CAST AS BLOB字节长度限额，INTEGER按精确类型及有界非负值检查；200字符
+text保留最多800 UTF8 bytes，不把字节限额错误缩成200。修正current与38文件noGit各22项通过，10路径/6链接及工具/accepted pre/post通过；
+增量独立复核待。

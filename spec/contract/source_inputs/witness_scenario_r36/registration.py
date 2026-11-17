@@ -136,19 +136,25 @@ class LocalStore:
         # Bound persisted rows before materializing their blobs. SQL identifiers
         # here are fixed implementation constants, never source-provided text.
         limits = (
-            ('scenario_meta', 1, (('authority_key', 65536),)),
-            ('scenario_facts', MAX_FACTS, (('revision', 200), ('root', 65536))),
-            ('scenario_members', MAX_FACTS * 79, (('revision', 200), ('kind', 6), ('raw', 65536))),
-            ('scenario_claims', MAX_FACTS, (('revision', 200), ('digest', 71))),
-            ('scenario_requests', MAX_FACTS, (('request_id', 200), ('revision', 200), ('payload', 65536), ('receipt', 65536))),
-            ('scenario_publication', MAX_FACTS, (('event', 71), ('receipt', 65536), ('state', 6))),
-            ('scenario_expected_audit', MAX_FACTS, (('event', 71), ('receipt', 65536), ('destination', 200), ('state', 7))),
+            ('scenario_meta', 1, (('authority_key', 'blob', 65536), ('sequence', 'integer', MAX_FACTS), ('checkpoint', 'text', 71))),
+            ('scenario_facts', MAX_FACTS, (('revision', 'text', 800), ('root', 'blob', 65536))),
+            ('scenario_members', MAX_FACTS * 79, (('revision', 'text', 800), ('kind', 'text', 6), ('ordinal', 'integer', 78), ('raw', 'blob', 65536))),
+            ('scenario_claims', MAX_FACTS, (('revision', 'text', 800), ('digest', 'text', 71))),
+            ('scenario_requests', MAX_FACTS, (('request_id', 'text', 800), ('sequence', 'integer', MAX_FACTS), ('revision', 'text', 800), ('payload', 'blob', 65536), ('receipt', 'blob', 65536))),
+            ('scenario_publication', MAX_FACTS, (('event', 'text', 71), ('receipt', 'blob', 65536), ('state', 'text', 6))),
+            ('scenario_expected_audit', MAX_FACTS, (('event', 'text', 71), ('receipt', 'blob', 65536), ('destination', 'text', 800), ('state', 'text', 7))),
         )
         for table, maximum, fields in limits:
             need(db.execute('SELECT COUNT(*) FROM main.' + table).fetchone()[0] <= maximum, 'stored-row-budget')
-            for name, bound in fields:
-                need(db.execute('SELECT COALESCE(MAX(length(' + name + ')),0) FROM main.' + table).fetchone()[0] <= bound,
-                     'stored-field-budget')
+            for name, storage, bound in fields:
+                # Non-STRICT tables accept other storage classes. length(TEXT)
+                # counts characters and stops at NUL; measure actual bytes only
+                # after requiring the exact storage class, before fetching values.
+                condition = ('typeof(' + name + ') != ? OR ' + name + ' < 0 OR ' + name + ' > ?'
+                             if storage == 'integer' else
+                             'typeof(' + name + ') != ? OR length(CAST(' + name + ' AS BLOB)) > ?')
+                need(db.execute('SELECT COUNT(*) FROM main.' + table + ' WHERE ' + condition,
+                                (storage, bound)).fetchone()[0] == 0, 'stored-field-type-or-budget')
         meta = db.execute('SELECT authority_key,sequence,checkpoint FROM main.scenario_meta').fetchall()
         need(len(meta) == 1 and meta[0][0] == c.canonical_json(key_wire(self.key)), 'store-key')
         count, size = db.execute('SELECT COUNT(*),COALESCE(SUM(length(root)),0) FROM main.scenario_facts').fetchone()

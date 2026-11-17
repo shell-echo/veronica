@@ -34,3 +34,10 @@ current与38文件noGit各19项合成测试通过，10路径/6链接目标、AST
 工具/accepted输入pre/post通过。精确candidate双独立语义/边界审查待。初轮缺失member的测试断言仅接selection Rejection，实际native
 正确拒绝；已改为接两个具体拒绝类，未放宽成功行为，失败收据保留。未变旧suite复用
 其有效证据。无真实服务、密码验证、外发、AuditRecord append或安装执行。
+
+首轮双独立审查报告同一P2：非STRICT SQLite的TEXT/NUL及遗漏metadata字段可绕过
+物化前预算。新增反例已复现；首次反例suite另含ordinal更新违反唯一约束的测试设置
+错误，已限定ordinal=0，原失败日志保留。修正对所有实际读取字段先验storage class，
+TEXT/BLOB按CAST AS BLOB字节长度限额，INTEGER按精确类型及有界非负值检查；200字符
+text保留最多800 UTF8 bytes，不把字节限额错误缩成200。修正current与38文件noGit各22项通过，10路径/6链接及工具/accepted pre/post通过；
+增量独立复核待。

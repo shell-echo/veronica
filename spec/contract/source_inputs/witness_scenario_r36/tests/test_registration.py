@@ -166,6 +166,36 @@ class RegistrationTests(unittest.TestCase):
             with self.assertRaises(r.s.Rejection):store.checkpoint()
         self.assertEqual(parse.call_count,0)
 
+    def test_text_with_nul_cannot_bypass_persisted_blob_budget(self):
+        for table,column in (('scenario_facts','root'),('scenario_members','raw'),
+                             ('scenario_requests','payload'),('scenario_requests','receipt'),
+                             ('scenario_publication','receipt'),('scenario_expected_audit','receipt')):
+            with self.subTest(table=table,column=column):
+                store=self.store();self.register(store)
+                store.connection.execute('UPDATE main.'+table+' SET '+column+'=?',('\0'+'X'*65537,))
+                traces=[];store.connection.set_trace_callback(traces.append)
+                with self.assertRaises((r.s.Rejection,r.n.n.b.Rejection)):store.checkpoint()
+                self.assertNotIn('SELECT authority_key,sequence,checkpoint FROM main.scenario_meta',traces)
+
+    def test_all_metadata_fields_are_checked_before_snapshot_materialization(self):
+        for table,column,value in (('scenario_meta','checkpoint','\0'+'X'*65537),
+                                   ('scenario_meta','sequence','\0'+'X'*65537),
+                                   ('scenario_members','ordinal','\0'+'X'*65537),
+                                   ('scenario_claims','revision','\0'+'X'*65537),
+                                   ('scenario_requests','request_id','\0'+'X'*65537)):
+            with self.subTest(table=table,column=column):
+                store=self.store();self.register(store)
+                store.connection.execute('UPDATE main.'+table+' SET '+column+'=?'+(' WHERE ordinal=0' if column=='ordinal' else ''),(value,))
+                traces=[];store.connection.set_trace_callback(traces.append)
+                with self.assertRaises((r.s.Rejection,r.n.n.b.Rejection)):store.checkpoint()
+                self.assertNotIn('SELECT authority_key,sequence,checkpoint FROM main.scenario_meta',traces)
+
+    def test_multibyte_text_at_original_character_limit_remains_valid(self):
+        store=self.store();request='界'*200
+        first=self.register(store,request)
+        recovered=r.LocalStore(store.connection,self.key,first.checkpoint)
+        self.assertEqual(self.register(recovered,request).receipt,first.receipt)
+
     def test_unsafe_isolation_synchronous_or_journal_stops_before_writes(self):
         for setting in ('read_uncommitted=1','synchronous=OFF','journal_mode=OFF'):
             store=self.store();db=store.connection;db.execute('PRAGMA '+setting)

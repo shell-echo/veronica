@@ -29,7 +29,7 @@ Business Application 保留用户、组织、产品、订单、支付、Entitlem
 [r36接受说明](plans/contract_foundation/R36_BLUEPRINT_ACCEPTANCE.md)。架构接受
 不提供真实来源认证/current、合法读取、初始化、物理事务或运行许可。
 
-**C1设计输入正由[CT312](plans/CT312_R36_CONTRACT_INPUT_SELECTION.md)独立改选完整r36**，
+**C1设计输入已由[CT312](plans/CT312_R36_CONTRACT_INPUT_SELECTION.md)独立改选完整r36并完成双审**，
 见[完整源表](plans/contract_foundation/BLUEPRINT_INPUT_SCOPE.md)和
 [r34→r36差异](plans/contract_foundation/R36_INPUT_DELTA.md)。原r34仅作旧输入
 比较/证据范围依据，不是新包fallback；旧32 CSV及各组件/机器锁保其原输入，

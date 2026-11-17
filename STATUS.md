@@ -1,8 +1,8 @@
 # Veronica 项目状态
 
 [CT312完整r36 C1改选](plans/CT312_R36_CONTRACT_INPUT_SELECTION.md)
-in_progress：完整15/60差异和37组规范路由已写入，三份C1设计声明显式选择r36，
-五R2/55保持、新增49要求仍未执行；待定向验证/独立双审。旧32CSV/机器锁及
+accepted有限C1设计改选：完整15/60差异和37组规范路由已写入，三份C1设计声明显式选择r36，
+五R2/55保持、新增49要求仍未执行；定向验证和修正独立双审各0/0/0。旧32CSV/机器锁及
 全部原r34父证据保原范围，全域C2/C3仍in_progress，安装执行关闭。
 
 [CT311 r36独立正式接受](plans/CT311_R36_BLUEPRINT_ACCEPTANCE.md)
@@ -16,7 +16,7 @@ accepted候选交付：15/60、五替换/55不变、精确已批准包Digest与�
 完整C2/C3未完成，来源/current/独立信任/OS资源及运行前置未闭，安装执行关闭。
 
 [CT309执行权威/控制/Recovery当前处置](plans/CT309_R34_EXECUTION_DISPOSITION.md)
-planned：297原父的实体处置尚未写入；优先推进已批准r36的独立发行/接受。原表/机器/C1保持，
+planned：297原父的实体处置尚未写入；先按已选r36迁五R2受影响C2/C3，核Memory/OAD传递影响后更新该计划输入再恢复。原表/机器/C1保持，
 其它808原BP01父和全域C2C3、安装执行不提升。
 
 [CT300 BP03 Core原528父当前处置](plans/CT300_R34_AUTHORIZATION_CORE_DISPOSITION.md)
@@ -1190,7 +1190,7 @@ C4–C7开放。最终状态复核与真实Git同步分别核对。
 | 层级 | 当前已证明 | 下一退出条件 |
 |---|---|---|
 | Blueprint | r36完整15成员／60ADR已独立接受，精确信任绑定见下方当前架构专节 | 后继按精确输入消费，不把候选旧锁自动升级 |
-| Contract声明 | [声明](plans/contract_foundation/CONTRACT_DECLARATION.md)、[110项处置](plans/contract_foundation/CANDIDATE_DISPOSITION.md)、[完整源](plans/contract_foundation/BLUEPRINT_INPUT_SCOPE.md)原设计已审，r36输入改选独立审查中 | C2原子追溯→C3规范边／C4迁移→C5闭包→C6完整Conformance→C7实际Gate |
+| Contract声明 | [声明](plans/contract_foundation/CONTRACT_DECLARATION.md)、[110项处置](plans/contract_foundation/CANDIDATE_DISPOSITION.md)、[完整源](plans/contract_foundation/BLUEPRINT_INPUT_SCOPE.md)r36输入设计改选已验证并通过独立双审 | C2原子追溯→C3规范边／C4迁移→C5闭包→C6完整Conformance→C7实际Gate |
 | C2追溯 | [各域基线及全域处置](plans/contract_foundation/ATOMIC_TRACE.md)：此前八分区保持；BP05的240单位／860行已接受（仅本片），含153未执行case要求。全2,813源处置、源pending=0；C2全域仍in_progress | r36已明Memory6／Provider3／approval-use owner/key；迁原父和新增义务，再补C3 typed source/current/phase与真实证明 |
 | C3来源接口 | [Environment边界](plans/contract_foundation/SOURCE_INPUTS.md)：声明/已声明直接闭包、Contract原生cut/原owner读取候选、显式读取上下文及独立handling/最终授权候选绑定/解析前置已接受；结果仍未认证且无正向source结论 | 真实issuer/reader/actor认证、分类/策略/registry及handling真实来源、最终授权的真实来源/当前合法读取、实际required/传递闭包及其他typed cut待证 |
 | Contract候选实现 | 110有限目录及原范围测试；CT56旧55目录／457文件装配保持 | 选择不是r29代码等价或最终成员发行，不累加局部pass |

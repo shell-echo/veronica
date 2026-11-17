@@ -1,7 +1,7 @@
 # 实施切片计划索引
 
 [CT312 完整 r36 的 C1 改选与义务路由](CT312_R36_CONTRACT_INPUT_SELECTION.md)
-in_progress：比较完整 15/60 与全部规范 hunk，独立改选三份 C1 设计声明，
+accepted有限C1设计改选：定向验证/修正独立双审各0/0/0；比较完整 15/60 与全部规范 hunk，独立改选三份 C1 设计声明，
 路由五 R2；旧机器/CSV/证据保持各自范围，不提升完整 C2/C3 或安装执行。
 
 [CT311 r36独立正式接受](CT311_R36_BLUEPRINT_ACCEPTANCE.md)
@@ -14,7 +14,7 @@ accepted / r36-blueprint-candidate：精确16文件候选已发行，内容验�
 0/0/0；候选阶段无正式接受记录/C1仍r34，后由CT311接受，49架构case未执行。
 
 [CT309执行权威/控制/Recovery当前处置](CT309_R34_EXECUTION_DISPOSITION.md)
-planned / r34-execution-disposition：实体未写入，优先r36独立发行/接受；297原父及82主source的原关联并集，逐父
+planned / r34-execution-disposition：实体未写入；先迁r36五R2受影响C2/C3，核Memory/OAD传递影响后更新原计划输入再恢复；297原父及82主source的原关联并集，逐父
 语义/原owner/phase与真实子覆盖待核；不依赖未合并切片，不升全域或安装执行。
 
 [CT300 BP03 Core原528父当前r34处置](CT300_R34_AUTHORIZATION_CORE_DISPOSITION.md)

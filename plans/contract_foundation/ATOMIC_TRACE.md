@@ -103,7 +103,7 @@ WD-G28待上游选择，既有typed内容不替total Applicability或实际verdi
 待当前语义重审，完整传递依赖/原子穷尽和全部C3缺口不据文本coverage关闭。
 
 [独立owner提案](OWNER_ALLOCATION_BLUEPRINT_PROPOSAL.md)准备精确恢复选择，
-尚未发行/接受或改选C1；原13行/32CSV及当前全域退出边界不因提案改变。
+提案阶段尚未发行/接受或改选C1；现r36已由CT310/311发行接受，C1改选见CT312；原13行/32CSV及全域退出边界不因提案改变。
 
 [C2/C3当前路径](C2_C3_COMPLETION_PATH.md)核定原13行对应三组问题在
 完整accepted r34中仍在：Memory具体fact authority、Provider三原fact
@@ -205,8 +205,8 @@ allocation与原披露叶分开。两树各77内容反例／实际C1消费通过
 not_executed，原29CSV保各自r29/r30/r31/r33，新增3表单列r34。以下旧统计仍按
 原范围；C1／机器／原包不改，C2/U2全域与真实C3不退出。
 
-[CT214 完整 r34 输入改选](../CT214_R34_CONTRACT_INPUT_SELECTION.md)已写入当前 C1
-设计选择，精确实质独立双审已通过。新增有限安装的原职责／阶段及未执行要求
+[CT214 完整 r34 输入改选](../CT214_R34_CONTRACT_INPUT_SELECTION.md)已在原r34阶段写入C1
+设计选择且该片精确实质双审已通过；当前r36改选见CT312（独立审查中）。新增有限安装的原职责／阶段及未执行要求
 见 [r34 差异](R34_INPUT_DELTA.md)；原 29 CSV、机器输入和旧结果保各自范围。
 C1 改选不供真实 commissioning／custody/current／身份／治理，不执行初始化，
 也不把 r33 有限原供给追溯或旧模型升级成 r34 语义闭包。
@@ -222,7 +222,7 @@ C2全域/U2/真实C3及后继Gate仍未退出。
 
 ## 旧来源统计与设计输入
 
-[CT214](../CT214_R34_CONTRACT_INPUT_SELECTION.md)已核定完整 r34 的 C1 输入；原 r33 选择仅作比较。
+[CT214](../CT214_R34_CONTRACT_INPUT_SELECTION.md)曾核定r34 C1；当前完整r36改选见[CT312](../CT312_R36_CONTRACT_INPUT_SELECTION.md)，原r34仅作比较/证据范围依据。
 **下列九域统计/原20CSV仍r29、Grant三表r30、OAD三表r31，共26表；均未重标为r33。**
 当前新增安装差异见[R34差异](R34_INPUT_DELTA.md)，原 r33 原供给范围仍见原差异／CT209 三表；
 原[R31差异](R31_INPUT_DELTA.md)及[R30差异](R30_INPUT_DELTA.md)的未完成全域源定位/
@@ -258,7 +258,7 @@ BlueprintRevision=`veronica-blueprint-kernel-v1-revision-0029`，
 Blueprint Digest=`sha256:be66414d114b4d2f315009792727877b365959b224cb530e081a96171eec6386`；
 包外预期authority=`veronica-repository-owner`、record id=`0fad3ceb-68af-46a7-8036-dcf39638f714`、
 Record Digest=`sha256:66328ca1d2eb560ecc7c87c428104902b338b4d7d3b93495fe82445b9609aca4`。
-原文可从该包读取，不依Git或已更新的C1页面恢复旧来源；这不是当前 C1 的 r34 输入。
+原文可从该包读取，不依Git或已更新的C1页面恢复旧来源；这不是当前C1所选r36输入。
 
 ## 已有r29分解状态
 
@@ -271,7 +271,7 @@ BP03R2由[CT147计划](../CT147_BP03R2_PRIVACY_LIFECYCLE_ATOMIC_TRACE.md)管理�
 [CT144计划](../CT144_BP02_ATOMIC_TRACE.md)、[CT143计划](../CT143_BP00_ATOMIC_TRACE.md)和
 [CT142计划](../CT142_CONTRACT_ATOMIC_TRACE.md)保留已接受BP02／BP00／BP01范围。原分解
 均按当时完整r29及原声明解释，精确锚点见上；[现C1声明](CONTRACT_DECLARATION.md)、
-[素材处置](CANDIDATE_DISPOSITION.md)及[输入](BLUEPRINT_INPUT_SCOPE.md)已选择 r34，
+[素材处置](CANDIDATE_DISPOSITION.md)及[输入](BLUEPRINT_INPUT_SCOPE.md)已由CT312选择r36，独立审查中，
 这些当前设计导航不能重定向旧CSV的来源或改变其适用版本。**C2整体仍in_progress，U2不关闭。**
 源分段、CSV/case行数不等于功能、唯一规范义务总数、实现率或Conformance/Gate通过。
 
@@ -290,8 +290,8 @@ typed operation允许关系及完整禁边差集的要求；不能将这些不�
 |---|---|---|
 | BP01 member02／10ADR | 本片248单位已人工分解，1,105追溯行已接受（仅本片） | 本片review已完成；每行后继仍须按C3/C4/C5/C6或BP01阻塞处理 |
 | BP00及包metadata | 本片796单位已接受：579映射、177metadata、40context；1,093追溯行，精确独立双审各0/0/0 | 基础／owner／Tier／identity／canonicalization／历史适用性细化；C3–C7仍待兑现 |
-| BP02 member03/09／11ADR | 本片395单位已接受：222 mapped、161 metadata、12 context；996追溯行含130待执行case要求，修正精确双审各0/0/0 | 3项Provider原fact producer映射返BP02阻塞；结构consumer继续，C3–C7未通过 |
-| BP03基础 member04／4ADR | 本片220单位已接受：146 mapped、69 metadata、5 context；528追溯行含54待执行case要求，修正精确双审各0/0/0 | approval-use原子owner/key一项未决（4阻塞行）；四项producer/source映射待C3先核，不能补造权威 |
+| BP02 member03/09／11ADR | 本片395单位已接受：222 mapped、161 metadata、12 context；996追溯行含130待执行case要求，修正精确双审各0/0/0 | 旧表保原3项producer缺口；r36已明Provider writer/无环role，原父/新义务及C3–C7迁移仍未闭 |
+| BP03基础 member04／4ADR | 本片220单位已接受：146 mapped、69 metadata、5 context；528追溯行含54待执行case要求，修正精确双审各0/0/0 | 旧表保4阻塞行；r36已明OAD/use共同allocation key，原父/新增义务和四source的C3关系/真实证明仍待 |
 | BP03R1 member05／3ADR | 181单位已接受：129 mapped、51 metadata、1 context；579追溯行含28待执行case要求，修正精确双审各0/0/0 | 三个producer/source及shared carrier因果适用性待C3核，不补owner或未来决定 |
 | BP03R2 member06／4ADR | 148单位已接受：95 mapped、51 metadata、2 context；680追溯行含37待执行case要求，修正精确双审各0/0/0 | 四producer/source、profile/物理coverage来源及首发/阶段适用性待C3核，不补writer或未来输出 |
 | BP03R3 member07／4ADR | 243单位已接受：174 mapped、62 metadata、7 context；890行含30待执行case，修正版精确双审各0/0/0 | 九producer/source、四source proof与一phase DAG待C3核，不补issuer或未来输出 |

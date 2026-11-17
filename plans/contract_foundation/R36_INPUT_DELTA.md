@@ -24,7 +24,7 @@
 | 08_CONTROL_PLANE_RELIABILITY_AND_OPERABILITY.md | 仅精确revision引用变化 | 原物理/可靠性权威保留 |
 | 09_CAPABILITY_LIFECYCLE_AND_QUALIFICATION.md | 原配置段改为两role；新增无环roles及同一P1–P7 | E23–E27 |
 | 10_KERNEL_WITNESS_AND_EVALUATION.md | 新增Scenario精确不可变source/use及S1–S20 | E28–E35 |
-| 11_ARCHITECTURE_ACCEPTANCE.md | 仅精确revision引用变化 | 完整原验收义务保留 |
+| 11_ARCHITECTURE_ACCEPTANCE.md | 字节保持 | 完整原验收义务保留 |
 | 12_EXTENSION_AND_KERNEL_FREEZE.md | 字节保持 | 原freeze全部义务保留 |
 | DECISIONS.md | 五个R1→R2原位替换，无append；55 identity/Digest/payload/相对顺序保持 | E36，完整有效集仍60 |
 | README.md | revision/path/Digest、介绍、五replacement声明更新；15成员及接受协议保持 | E37 |

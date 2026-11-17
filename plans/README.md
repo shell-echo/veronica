@@ -513,7 +513,7 @@ C1 消费通过；四实质保持，最终组合／同步另核，旧29CSV／机
 [CT213 r34 正式接受](CT213_R34_BLUEPRINT_ACCEPTANCE.md)
 `accepted / r34-blueprint-accepted-baseline`：原稿／独立预期双审各 0/0/0 后单独
 发行同字节 67 行 record；实际包／独立导出各 1 正例／43 拒绝及发行后精确
-双审各 0/0/0 通过。原 16 文件保持，接受切片未迁 C1；当前改选见 CT214，最终组合／
+双审各 0/0/0 通过。原 16 文件保持，接受切片当时未迁C1，后由CT214选r34；当前r36改选见CT312，最终组合／
 同步另核，机器／真实初始化未变，PR 人工合并。
 
 [CT212 r34 候选发行独立计划](CT211_INITIAL_INSTALLATION_BLUEPRINT_PROPOSAL.md#r34-candidate-issuance-plan)

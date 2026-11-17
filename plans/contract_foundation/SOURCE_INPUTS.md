@@ -145,8 +145,8 @@ C3整体和安装执行前置不提升。
 approval-use原writer/key缺口的具体选择，仍非权威；真实source/current与
 全部C3规范边继续独立验收，不由提案的writer名字获得认证或运行许可。
 
-[当前收口路径](C2_C3_COMPLETION_PATH.md)区分三组仍需上游决定的owner
-缺口、可忠实编码的当前语义及App实际服务责任。原Memory6/Provider3/
+[当前收口路径](C2_C3_COMPLETION_PATH.md)保留原r34三组当时需上游决定的owner
+缺口诊断，当前r36已接受分配，迁移见[R36差异](R36_INPUT_DELTA.md)；可忠实编码的当前语义及App实际服务责任。原Memory6/Provider3/
 approval-use问题经完整r34核查仍在；不能据已知consumer、领域标签或
 同host补writer/key。每个强制输入仍须定义可信角色、payload/ref、精确
 binding/source/current/负面/失败/重放/phase验证关系；部署归App不免此规范。
@@ -634,8 +634,8 @@ custody不授原披露许可。两树各77内容反例／C1消费及修后精确
 四实质保持，最终组合另核。真实供给／认证／合法current／连续性及安装consumer
 仍缺，不以内容表补权。旧29CSV／C1／机器保持，新3表单列r34；以下原范围不重标。
 
-[CT214 完整 r34 输入改选](../CT214_R34_CONTRACT_INPUT_SELECTION.md)已写入当前 C1
-设计选择，精确实质独立双审已通过。新增有限安装的原职责／阶段及未执行要求
+[CT214 完整 r34 输入改选](../CT214_R34_CONTRACT_INPUT_SELECTION.md)已在原r34阶段写入C1
+设计选择且该片精确实质双审已通过；当前r36改选见CT312（独立审查中）。新增有限安装的原职责／阶段及未执行要求
 见 [r34 差异](R34_INPUT_DELTA.md)；原 29 CSV、机器输入和旧结果保各自范围。
 C1 改选不供真实 commissioning／custody/current／身份／治理，不执行初始化，
 也不把 r33 有限原供给追溯或旧模型升级成 r34 语义闭包。
@@ -651,9 +651,9 @@ producer/原输入/current/commit及实际披露接口，190叶均not_proven_her
 producer输入核查提供定位，不产生真实原根/认证/治理/current或合法跨界读取。
 原26CSV不改，另3份r33表独立保来源；下面旧候选和机器锁保持原范围。
 
-## 当前 r34 设计选择与实际供给边界
+## 原r34设计选择与仍保留的实际供给边界
 
-[CT214](../CT214_R34_CONTRACT_INPUT_SELECTION.md)改选[完整 r34 C1 输入](BLUEPRINT_INPUT_SCOPE.md)，
+[CT214](../CT214_R34_CONTRACT_INPUT_SELECTION.md)曾改选完整r34 C1输入；当前[完整输入](BLUEPRINT_INPUT_SCOPE.md)由CT312改选r36，
 新增有限安装的 independent mandate／claim／owner-local staging／closure／handoff／
 Audit／continuity 等义务见[R34差异](R34_INPUT_DELTA.md)。r33 原供给三表保原锚点，
 新 C1 不创建真实身份或领域根，也不把空库／provider token／reported input 当权。
@@ -708,7 +708,7 @@ current旗标。当前及单r31包无Git各26项通过，一轮修复后精确�
 整体开放。历史已审基线已归并main，本轮PR按最新明确授权处理；旧人工合并
 文字只反映当时范围，不是当前待办。
 
-本页是实施/缺口分派，不定义平台事实或Gate。当前 C1 由 CT214 改选完整 r34，
+本页是实施/缺口分派，不定义平台事实或Gate。当前C1由CT312改选完整r36（独立审查中）；CT214是原r34设计阶段，
 [原源基线](ATOMIC_TRACE.md)仍为20份r29、3份r30 Grant、3份r31 OAD表。
 Environment r29、Grant来源r30、BP03本地OAD/映射r31及其它机器锁保原输入。
 旧r30/r31未决源定位/退出、真实producer/source/current仍缺；C2/U2/C3与
@@ -749,7 +749,7 @@ own-cut/效果重验均从accepted原文读取，不造机器字段或信任服�
 保持，旧r30/工具前后通过。发行后两路精确双审各P1/P2/P3与blocker/major/minor
 均0/0/0，无必要finding；17实质冻结/八状态收口，最终精确复核/Git同步分别核对。
 不宣称真实认证服务或新业务全量；原PR现已归并main。
-**CT181交付时C1仍r30，CT182选择r31；当前 r34 改选见 CT214，原机器锁保持**。随后须先
+**CT181交付时C1仍r30，CT182选择r31；当前r36改选见CT312，原r34阶段见CT214，原机器锁保持**。随后须先
 按CT183有限r31追溯另选Contract证明载体与真实接入；C2/U2/C3开放，
 真实来源读取仍blocked。不得把架构接受记录/tuple用作BP03 source trust。
 
@@ -1136,15 +1136,16 @@ cut_token仍仅是定位符；CT152已要求匹配原声明派生集合，不能
 unknown/unavailable/invalidated没有原cut时用explicit null gap，不能为了编码而伪造旧
 locator；reported_usable仍必须有非空locator，但其真实性/typed cut含义依然未证。
 
-## 原Blueprint归属阻塞
+## 原Blueprint归属诊断与r36后的恢复条件
 
 | 缺口 | 原输入不足 | 受影响后继/恢复条件 |
 |---|---|---|
-| Memory6 | member02 Context/Memory要求、member06 BP01归属未唯一选择事实writer/key；C1明确不等同Context writer | 返Blueprint-BP01明确Memory事实/source-cut唯一归属；C3不能命名或用Context fixture代签 |
-| Provider3 | member03三种不同定义/外服务/Binding引用；member09 Provider Lifecycle只明确configuration/decision/activation/instance | 返Blueprint-BP02及原lineage seam明确三原fact初发；现有lifecycle consumer不授原fact发行 |
-| approval-use | member04 Operation authorization要求授权决定/consume reservation/consumed successor同一BP03本地事务，但未定位logical writer/key | 返Blueprint-BP03明确同owner原子边界，不能改异步或用Dispatch/effect成功替use；无approval依赖分支可独立推进 |
+| Memory6 | 原r34未唯一选择具体writer/key；r36 member02/BP01-004-R2已选择现有Context Authority及record/cut独立key | 按[R36差异](R36_INPUT_DELTA.md) E03–E08迁原父/新增义务及C3类型/验证关系；原source、current/合法读、真实事务尚未证明，旧Context fixture不代签 |
+| Provider3 | 原r34三Ref具体初发不足；r36 member03/09及两R2已明确Provider Lifecycle原三fact与两配置role | 按R36差异E09–E13/E23–E27迁原父及source/Lineage seam、无环typed内容/current/consumer；架构writer已明不等真实原source或资格通过 |
+| approval-use | 原r34未定logical writer/key；r36 member04/BP03-002-R2已明确Operation Authorization context与共同allocation key/完整事务 | 按R36差异E14–E22迁原父及完整grant-allocation/use/OAD/current/continuity验证关系，原认证与物理事务未证；不改异步、不由Dispatch/effect退use，无finite approval仍守共同OAD key |
 
-这些仍是C2/U2的语义退出条件，不把Repository判定当Blueprint新决策。原case和阻塞行
+三项架构决定已由r36正式接受，不再要求重复owner决定；C2/U2的逐原子迁移与C3
+完整规范边及真实source仍开放。Scenario恢复另见R36差异E28–E35，不发own-current。原case和阻塞行
 继续定位到九域CSV，本页不复制另一个原子矩阵或以数量推成熟度。
 
 ## 后继优先级

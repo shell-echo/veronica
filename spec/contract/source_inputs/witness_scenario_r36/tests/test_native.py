@@ -112,7 +112,7 @@ class NativeTests(unittest.TestCase):
     def test_r34_package_and_each_of_five_old_r1_adrs_reject(self):
         root=deepcopy(self.root);root['blueprint']['revision']='veronica-blueprint-kernel-v1-revision-0034'
         with self.assertRaises(a.n.b.Rejection):a.compare(**self.arguments(root))
-        for identity in ('ADR-BP01-004-R2','ADR-BP02-004-R2','ADR-BP03-002-R2','ADR-BP03R2-002-R2','ADR-BP05-001-R2'):
+        for identity in ('ADR-BP01-004-R2','ADR-BP02-004-R2','ADR-BP03-002-R2','ADR-BP02R3-001-R2','ADR-BP05-001-R2'):
             root=deepcopy(self.root);entry=next(row for row in root['adrs'] if row['identity']==identity);entry['identity']=identity[:-1]+'1'
             with self.subTest(identity=identity),self.assertRaises(a.n.b.Rejection):a.compare(**self.arguments(root))
 

@@ -1,5 +1,12 @@
 # C2/C3当前收口路径
 
+[CT319原生Scenario闭包](R36_NATIVE_SCENARIO.md)已恢复当前lock/bootstrap验证的私有
+精确工具供给；外部旧工作区仅候选字节来源。独立r36 root/branch/coverage和完整expected
+及native profile/window提取正在验证，不以旧r34通过或opaque比较代原生闭包。
+后继仍须source可信角色/机制、ordinary合法Handling/finalOAD/A-B/disclosure、原current/
+actualconsumer、注册atomicclaim/idempotency/publication/audit/recovery及完整C2/C3原退出。
+真实安装执行关闭。
+
 [CT318条件window/time/use内容关系](R36_SCENARIO_WINDOW.md)接CT317实际编码四种新使用
 与历史/在途不同phase；当前/五文件noGit各28项新合成测试与独立双审各0/0/0通过。native迁移仍优先，
 但其当前成熟工具/runtime供给缺失，先做独立关系并明确调序，不换旧r34 pin冒通过。

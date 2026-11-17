@@ -1,0 +1,727 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "urn:veronica:source-input:witness-scenario-content:r36-v1",
+  "$defs": {
+    "PrincipalScope": {
+      "type": "object",
+      "properties": {
+        "kind": {
+          "const": "principal"
+        },
+        "business_application": {
+          "$ref": "urn:veronica:source-input:witness-branch-design:r36-v1#/$defs/Identity"
+        },
+        "client_application": {
+          "$ref": "urn:veronica:source-input:witness-branch-design:r36-v1#/$defs/Identity"
+        },
+        "tenant": {
+          "$ref": "urn:veronica:source-input:witness-branch-design:r36-v1#/$defs/Identity"
+        },
+        "principal": {
+          "$ref": "urn:veronica:source-input:witness-branch-design:r36-v1#/$defs/Identity"
+        }
+      },
+      "required": [
+        "kind",
+        "business_application",
+        "client_application",
+        "tenant",
+        "principal"
+      ],
+      "additionalProperties": false
+    },
+    "TenantScope": {
+      "type": "object",
+      "properties": {
+        "kind": {
+          "const": "tenant"
+        },
+        "business_application": {
+          "$ref": "urn:veronica:source-input:witness-branch-design:r36-v1#/$defs/Identity"
+        },
+        "client_application": {
+          "$ref": "urn:veronica:source-input:witness-branch-design:r36-v1#/$defs/Identity"
+        },
+        "tenant": {
+          "$ref": "urn:veronica:source-input:witness-branch-design:r36-v1#/$defs/Identity"
+        }
+      },
+      "required": [
+        "kind",
+        "business_application",
+        "client_application",
+        "tenant"
+      ],
+      "additionalProperties": false
+    },
+    "BranchEntry": {
+      "type": "object",
+      "properties": {
+        "identity": {
+          "$ref": "urn:veronica:source-input:witness-branch-design:r36-v1#/$defs/Identity"
+        },
+        "digest": {
+          "type": "string",
+          "pattern": "^sha256:[0-9a-f]{64}$"
+        }
+      },
+      "required": [
+        "identity",
+        "digest"
+      ],
+      "additionalProperties": false
+    },
+    "Selection": {
+      "type": "object",
+      "properties": {
+        "branch": {
+          "$ref": "#/$defs/BranchEntry"
+        },
+        "expected_outcomes": {
+          "type": "array",
+          "items": {
+            "$ref": "urn:veronica:source-input:witness-branch-design:r36-v1#/$defs/Outcome"
+          },
+          "minItems": 1,
+          "maxItems": 16
+        },
+        "allowed_unresolved": {
+          "type": "array",
+          "items": {
+            "$ref": "urn:veronica:source-input:witness-branch-design:r36-v1#/$defs/Outcome"
+          },
+          "minItems": 0,
+          "maxItems": 16
+        },
+        "prohibited_effects": {
+          "type": "array",
+          "items": {
+            "$ref": "urn:veronica:source-input:witness-branch-design:r36-v1#/$defs/Effect"
+          },
+          "minItems": 0,
+          "maxItems": 16
+        },
+        "observations": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 200
+          },
+          "minItems": 1,
+          "maxItems": 16
+        }
+      },
+      "required": [
+        "branch",
+        "expected_outcomes",
+        "allowed_unresolved",
+        "prohibited_effects",
+        "observations"
+      ],
+      "additionalProperties": false
+    },
+    "Coverage": {
+      "type": "object",
+      "properties": {
+        "key": {
+          "enum": [
+            "Core admission and identity",
+            "Capability governance and replacement",
+            "Multi-agent",
+            "Context and Workspace",
+            "Durable recovery",
+            "Delivery and client state",
+            "Isolation and content security",
+            "Settlement and usage",
+            "Data lifecycle",
+            "Operability and observation",
+            "Exact public-target qualification",
+            "Tenant-shared MCP",
+            "Principal-private MCP",
+            "Tenant-shared Skill",
+            "Principal-private Skill"
+          ]
+        },
+        "definition": {
+          "$ref": "urn:veronica:source-input:witness-branch-design:r36-v1#/$defs/Definition"
+        },
+        "digest": {
+          "type": "string",
+          "pattern": "^sha256:[0-9a-f]{64}$"
+        }
+      },
+      "required": [
+        "key",
+        "definition",
+        "digest"
+      ],
+      "additionalProperties": false
+    },
+    "ScopeCase": {
+      "type": "object",
+      "properties": {
+        "coverage_key": {
+          "enum": [
+            "Tenant-shared MCP",
+            "Principal-private MCP",
+            "Tenant-shared Skill",
+            "Principal-private Skill"
+          ]
+        },
+        "family": {
+          "enum": [
+            "MCP",
+            "Skill"
+          ]
+        },
+        "sharing": {
+          "enum": [
+            "tenant",
+            "principal"
+          ]
+        },
+        "integration": {
+          "$ref": "urn:veronica:source-input:witness-branch-design:r36-v1#/$defs/Ref"
+        },
+        "owner_scope": {
+          "oneOf": [
+            {
+              "$ref": "#/$defs/PrincipalScope"
+            },
+            {
+              "$ref": "#/$defs/TenantScope"
+            }
+          ]
+        },
+        "peer_scope": {
+          "$ref": "#/$defs/PrincipalScope"
+        },
+        "foreign_scope": {
+          "$ref": "#/$defs/PrincipalScope"
+        }
+      },
+      "required": [
+        "coverage_key",
+        "family",
+        "sharing",
+        "integration",
+        "owner_scope",
+        "peer_scope",
+        "foreign_scope"
+      ],
+      "additionalProperties": false
+    },
+    "SetupStep": {
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 200
+        },
+        "definition": {
+          "$ref": "urn:veronica:source-input:witness-branch-design:r36-v1#/$defs/Definition"
+        },
+        "after": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 200
+          },
+          "minItems": 0,
+          "maxItems": 16
+        }
+      },
+      "required": [
+        "id",
+        "definition",
+        "after"
+      ],
+      "additionalProperties": false
+    },
+    "RequiredSubject": {
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 200
+        },
+        "subject": {
+          "$ref": "urn:veronica:source-input:witness-branch-design:r36-v1#/$defs/Subject"
+        },
+        "scope": {
+          "$ref": "#/$defs/PrincipalScope"
+        }
+      },
+      "required": [
+        "id",
+        "subject",
+        "scope"
+      ],
+      "additionalProperties": false
+    },
+    "Adr": {
+      "type": "object",
+      "properties": {
+        "identity": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 200
+        },
+        "digest": {
+          "type": "string",
+          "pattern": "^sha256:[0-9a-f]{64}$"
+        }
+      },
+      "required": [
+        "identity",
+        "digest"
+      ],
+      "additionalProperties": false
+    },
+    "EnvironmentRef": {
+      "type": "object",
+      "properties": {
+        "type": {
+          "const": "EnvironmentRevision"
+        },
+        "issuer": {
+          "const": "BP05 Assessment Environment Authority"
+        },
+        "identity": {
+          "$ref": "urn:veronica:source-input:witness-branch-design:r36-v1#/$defs/VersionIdentity"
+        },
+        "digest": {
+          "type": "string",
+          "pattern": "^sha256:[0-9a-f]{64}$"
+        }
+      },
+      "required": [
+        "type",
+        "issuer",
+        "identity",
+        "digest"
+      ],
+      "additionalProperties": false
+    },
+    "Sampling": {
+      "type": "object",
+      "properties": {
+        "mode": {
+          "enum": [
+            "deterministic",
+            "nondeterministic"
+          ]
+        },
+        "repetitions": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 16
+        },
+        "seeds": {
+          "type": "array",
+          "items": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 1000000000
+          },
+          "minItems": 1,
+          "maxItems": 16
+        },
+        "fault_schedule": {
+          "$ref": "urn:veronica:source-input:witness-branch-design:r36-v1#/$defs/Definition"
+        },
+        "uncertainty": {
+          "oneOf": [
+            {
+              "$ref": "urn:veronica:source-input:witness-branch-design:r36-v1#/$defs/Definition"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        }
+      },
+      "required": [
+        "mode",
+        "repetitions",
+        "seeds",
+        "fault_schedule",
+        "uncertainty"
+      ],
+      "additionalProperties": false
+    },
+    "Scenario": {
+      "type": "object",
+      "properties": {
+        "encoding": {
+          "const": "veronica-witness-scenario-content-r36-jcs-v1"
+        },
+        "issuer": {
+          "const": "BP05 Witness Scenario Authority"
+        },
+        "identity": {
+          "$ref": "urn:veronica:source-input:witness-branch-design:r36-v1#/$defs/VersionIdentity"
+        },
+        "blueprint": {
+          "$ref": "urn:veronica:source-input:witness-branch-design:r36-v1#/$defs/Blueprint"
+        },
+        "adrs": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/Adr"
+          },
+          "minItems": 60,
+          "maxItems": 60
+        },
+        "contract": {
+          "$ref": "urn:veronica:source-input:witness-branch-design:r36-v1#/$defs/ContractRef"
+        },
+        "purpose": {
+          "$ref": "urn:veronica:source-input:witness-branch-design:r36-v1#/$defs/Definition"
+        },
+        "subject_class": {
+          "const": "kernel"
+        },
+        "fixture": {
+          "$ref": "urn:veronica:source-input:witness-branch-design:r36-v1#/$defs/Ref"
+        },
+        "sources": {
+          "type": "array",
+          "items": {
+            "$ref": "urn:veronica:source-input:witness-branch-design:r36-v1#/$defs/Ref"
+          },
+          "minItems": 1,
+          "maxItems": 16
+        },
+        "required_subjects": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/RequiredSubject"
+          },
+          "minItems": 1,
+          "maxItems": 16
+        },
+        "subject_scopes": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/PrincipalScope"
+          },
+          "minItems": 2,
+          "maxItems": 2
+        },
+        "high_level": {
+          "type": "object",
+          "properties": {
+            "issuer_intent": {
+              "$ref": "urn:veronica:source-input:witness-branch-design:r36-v1#/$defs/Definition"
+            },
+            "grant": {
+              "$ref": "urn:veronica:source-input:witness-branch-design:r36-v1#/$defs/Definition"
+            },
+            "authorization": {
+              "$ref": "urn:veronica:source-input:witness-branch-design:r36-v1#/$defs/Definition"
+            },
+            "source_cut": {
+              "$ref": "urn:veronica:source-input:witness-branch-design:r36-v1#/$defs/Definition"
+            },
+            "capability": {
+              "$ref": "urn:veronica:source-input:witness-branch-design:r36-v1#/$defs/Definition"
+            },
+            "eligibility": {
+              "$ref": "urn:veronica:source-input:witness-branch-design:r36-v1#/$defs/Definition"
+            },
+            "budget": {
+              "$ref": "urn:veronica:source-input:witness-branch-design:r36-v1#/$defs/Definition"
+            },
+            "capacity": {
+              "$ref": "urn:veronica:source-input:witness-branch-design:r36-v1#/$defs/Definition"
+            },
+            "data": {
+              "$ref": "urn:veronica:source-input:witness-branch-design:r36-v1#/$defs/Definition"
+            },
+            "security": {
+              "$ref": "urn:veronica:source-input:witness-branch-design:r36-v1#/$defs/Definition"
+            },
+            "fault": {
+              "$ref": "urn:veronica:source-input:witness-branch-design:r36-v1#/$defs/Definition"
+            },
+            "observation": {
+              "$ref": "urn:veronica:source-input:witness-branch-design:r36-v1#/$defs/Definition"
+            }
+          },
+          "required": [
+            "issuer_intent",
+            "grant",
+            "authorization",
+            "source_cut",
+            "capability",
+            "eligibility",
+            "budget",
+            "capacity",
+            "data",
+            "security",
+            "fault",
+            "observation"
+          ],
+          "additionalProperties": false
+        },
+        "environment": {
+          "$ref": "#/$defs/EnvironmentRef"
+        },
+        "setup": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/SetupStep"
+          },
+          "minItems": 1,
+          "maxItems": 16
+        },
+        "ordering": {
+          "$ref": "urn:veronica:source-input:witness-branch-design:r36-v1#/$defs/Definition"
+        },
+        "evaluator": {
+          "$ref": "urn:veronica:source-input:witness-branch-design:r36-v1#/$defs/Definition"
+        },
+        "sampling": {
+          "$ref": "#/$defs/Sampling"
+        },
+        "limits": {
+          "type": "object",
+          "properties": {
+            "resources": {
+              "$ref": "urn:veronica:source-input:witness-branch-design:r36-v1#/$defs/Definition"
+            },
+            "isolation": {
+              "$ref": "urn:veronica:source-input:witness-branch-design:r36-v1#/$defs/Definition"
+            },
+            "handling": {
+              "$ref": "urn:veronica:source-input:witness-branch-design:r36-v1#/$defs/Definition"
+            },
+            "max_steps": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 10000
+            }
+          },
+          "required": [
+            "resources",
+            "isolation",
+            "handling",
+            "max_steps"
+          ],
+          "additionalProperties": false
+        },
+        "cleanup": {
+          "type": "object",
+          "properties": {
+            "owner": {
+              "$ref": "urn:veronica:source-input:witness-branch-design:r36-v1#/$defs/Definition"
+            },
+            "procedure": {
+              "$ref": "urn:veronica:source-input:witness-branch-design:r36-v1#/$defs/Definition"
+            },
+            "rollback": {
+              "$ref": "urn:veronica:source-input:witness-branch-design:r36-v1#/$defs/Definition"
+            },
+            "completion": {
+              "$ref": "urn:veronica:source-input:witness-branch-design:r36-v1#/$defs/Definition"
+            }
+          },
+          "required": [
+            "owner",
+            "procedure",
+            "rollback",
+            "completion"
+          ],
+          "additionalProperties": false
+        },
+        "stops": {
+          "type": "array",
+          "items": {
+            "$ref": "urn:veronica:source-input:witness-branch-design:r36-v1#/$defs/Definition"
+          },
+          "minItems": 1,
+          "maxItems": 16
+        },
+        "validity": {
+          "anyOf": [
+            {
+              "type": "object",
+              "properties": {
+                "not_before": {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 200
+                },
+                "not_after": {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 200
+                }
+              },
+              "required": [
+                "not_before",
+                "not_after"
+              ],
+              "additionalProperties": false
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "public_targets": {
+          "type": "array",
+          "maxItems": 0
+        },
+        "branches": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/BranchEntry"
+          },
+          "minItems": 1,
+          "maxItems": 64
+        },
+        "coverage": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/Coverage"
+          },
+          "minItems": 15,
+          "maxItems": 15
+        },
+        "scope_cases": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/ScopeCase"
+          },
+          "minItems": 4,
+          "maxItems": 4
+        },
+        "profile": {
+          "type": "object",
+          "properties": {
+            "name": {
+              "const": "finite-kernel-r36-v1"
+            },
+            "window_requirement": {
+              "enum": [
+                "required",
+                "optional"
+              ]
+            },
+            "time_domain": {
+              "const": "proleptic-gregorian-utc-seconds-v1"
+            }
+          },
+          "required": [
+            "name",
+            "window_requirement",
+            "time_domain"
+          ],
+          "additionalProperties": false
+        }
+      },
+      "required": [
+        "encoding",
+        "issuer",
+        "identity",
+        "blueprint",
+        "adrs",
+        "contract",
+        "purpose",
+        "subject_class",
+        "fixture",
+        "sources",
+        "required_subjects",
+        "subject_scopes",
+        "high_level",
+        "environment",
+        "setup",
+        "ordering",
+        "evaluator",
+        "sampling",
+        "limits",
+        "cleanup",
+        "stops",
+        "validity",
+        "public_targets",
+        "branches",
+        "coverage",
+        "scope_cases",
+        "profile"
+      ],
+      "additionalProperties": false
+    },
+    "Expectation": {
+      "type": "object",
+      "properties": {
+        "encoding": {
+          "const": "veronica-witness-scenario-expectation-r36-jcs-v1"
+        },
+        "scenario_digest": {
+          "type": "string",
+          "pattern": "^sha256:[0-9a-f]{64}$"
+        },
+        "scenario": {
+          "$ref": "#/$defs/Scenario"
+        }
+      },
+      "required": [
+        "encoding",
+        "scenario_digest",
+        "scenario"
+      ],
+      "additionalProperties": false
+    },
+    "CoverageRow": {
+      "type": "object",
+      "properties": {
+        "encoding": {
+          "const": "veronica-witness-coverage-row-r36-jcs-v1"
+        },
+        "key": {
+          "enum": [
+            "Core admission and identity",
+            "Capability governance and replacement",
+            "Multi-agent",
+            "Context and Workspace",
+            "Durable recovery",
+            "Delivery and client state",
+            "Isolation and content security",
+            "Settlement and usage",
+            "Data lifecycle",
+            "Operability and observation",
+            "Exact public-target qualification",
+            "Tenant-shared MCP",
+            "Principal-private MCP",
+            "Tenant-shared Skill",
+            "Principal-private Skill"
+          ]
+        },
+        "definition": {
+          "$ref": "urn:veronica:source-input:witness-branch-design:r36-v1#/$defs/Definition"
+        },
+        "bindings": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/Selection"
+          },
+          "minItems": 1,
+          "maxItems": 64
+        }
+      },
+      "required": [
+        "encoding",
+        "key",
+        "definition",
+        "bindings"
+      ],
+      "additionalProperties": false
+    }
+  }
+}

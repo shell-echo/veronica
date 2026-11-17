@@ -136,3 +136,28 @@ Run the changed suite only, using the same separately admitted exact tools:
 
 Default `--suite all` preserves discovery of all tests; the explicit source choice
 runs only the new composition cases. Neither mode executes Ed25519 or a Scenario.
+
+## Synthetic registration candidate
+
+`registration.py` calls the complete native comparison before committing one
+logical authority key's full root/members, permanent version claim, independent
+request disposition, unsent publication and pending expected-audit obligation in
+one SQLite transaction. Exact retries return their historical receipt/checkpoint;
+new opaque revisions coexist without current/head/revocation/replacement. A new
+request duplicating a claimed version is rejected in this finite profile.
+
+Recovery requires an independently supplied checkpoint and validates every stored
+fact, member, claim, request and obligation. No absent/corrupt state is repaired.
+Explicit creation allocates synthetic storage only; empty storage cannot satisfy
+a nonempty checkpoint. External checkpoint authenticity, actual writer exclusion,
+whole-store rollback protection and physical durability remain unproved. SQL and
+checkpoint objects are private implementation details, never public authority.
+The profile caps eight facts and 16MiB native content, checks persisted lengths
+before blob parsing, requires safe SQLite isolation/synchronization/journaling and
+qualifies main tables against temporary-table shadowing. Budgets are not OS limits.
+
+Use `--suite registration` for its synthetic transaction tests. All returned
+permission flags stay false/unresolved. No source service, lawful read, audit
+append, publication delivery or real Scenario execution occurs. The
+[mapping](../../../../plans/contract_foundation/R36_SCENARIO_REGISTRATION.md)
+records the exact finite coverage and remaining full C2/C3 obligations.

@@ -1,5 +1,9 @@
 # 实施切片计划索引
 
+[CT321 r36 Scenario原子注册与恢复](CT321_R36_SCENARIO_REGISTRATION.md)
+in_progress：完整native/永久claim/request幂等/publication/expected-audit同一私有合成
+SQLite事务及checkpoint恢复；不造Scenario current或真实注册准入，完整C2/C3继续。
+
 [CT320 r36 Scenario来源角色与验证载荷](CT320_R36_SCENARIO_SOURCE_VERIFICATION.md)
 accepted有限C3载荷：实际完整native调用、独立source/role/material/mechanism待验证消息；
 current/noGit各13项、双独立审查各0/0/0，密码/source/读/use准入关闭；依赖CT319，完整目标继续。

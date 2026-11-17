@@ -1,5 +1,11 @@
 # C2/C3当前收口路径
 
+[CT321原子注册与恢复](R36_SCENARIO_REGISTRATION.md)编码完整native fact/member、永久
+version claim、独立request disposition、publication unsent及expected-audit pending同一
+合成SQLite事务；当前/38文件无Git各19项通过，双独立审查待。历史retry不刷新权限，不造current/
+head；外部checkpoint authenticity/唯一writer/防全库回滚及物理持久性仍未闭。
+ordinary合法Handling/finalOAD/A-B/disclosure、原current/actualconsumer与全域原退出继续。
+
 [CT320来源角色/验证载荷](R36_SCENARIO_SOURCE_VERIFICATION.md)接CT319实际编码独立
 source/role/material/机制及query/consumer/representation/cut/epoch的完整待验证消息。
 current/noGit各13项新合成测试及双独立审查各0/0/0，有限规范验证输入关系已接受；

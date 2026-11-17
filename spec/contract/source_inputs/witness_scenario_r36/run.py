@@ -90,7 +90,7 @@ def main():
         raise RuntimeError('Use admitted Python -I -S -B')
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('--tool-root', type=Path, required=True)
-    parser.add_argument('--suite', choices=('all', 'source'), default='all')
+    parser.add_argument('--suite', choices=('all', 'source', 'registration'), default='all')
     args = parser.parse_args()
     binding()
     boot = load('_r36_native_tools', REPO / 'spec/contract/candidates/lineage_v1/run.py', EXPECTED['bootstrap_sha256'])
@@ -100,7 +100,7 @@ def main():
             "s=unittest.defaultTestLoader.discover(sys.argv[3],pattern=sys.argv[4]);"
             "r=unittest.TextTestRunner(verbosity=2).run(s);sys.exit(not r.wasSuccessful())")
     try:
-        pattern = 'test_source.py' if args.suite == 'source' else 'test_*.py'
+        pattern = 'test_' + args.suite + '.py' if args.suite != 'all' else 'test_*.py'
         return subprocess.run([str(python), '-I', '-S', '-B', '-c', code, str(site), str(ROOT), str(ROOT / 'tests'), pattern],
                               cwd=REPO, env={'PATH': '/usr/bin:/bin', 'LC_ALL': 'C', 'LANG': 'C'}, timeout=90).returncode
     finally:

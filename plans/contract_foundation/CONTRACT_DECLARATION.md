@@ -1,13 +1,13 @@
 # 当前 Contract 声明选择
 
 本页与[逐资产处置](CANDIDATE_DISPOSITION.md)、[完整源输入](BLUEPRINT_INPUT_SCOPE.md)
-共同固定C1设计选择，当前输入由[CT214计划](../CT214_R34_CONTRACT_INPUT_SELECTION.md)
-管理；差异与旧证据范围见[输入差异](R34_INPUT_DELTA.md)。它是Repository可实施声明，不是已发行ContractRevision／Manifest、稳定版本或
-GateResult。选中素材不表示其旧字节已满足r34；最终实现与内容闭包分别在C4、C5完成。
+共同固定C1设计选择，当前输入由[CT312计划](../CT312_R36_CONTRACT_INPUT_SELECTION.md)
+管理；差异与旧证据范围见[输入差异](R36_INPUT_DELTA.md)。它是Repository可实施声明，不是已发行ContractRevision／Manifest、稳定版本或
+GateResult。选中素材不表示其旧字节已满足r36；最终实现与内容闭包分别在C4、C5完成。
 
 ## 选定范围与明确排除
 
-唯一架构输入是完整accepted r34的15成员／60ADR，精确信任见完整源输入。mandatory
+唯一架构输入是完整accepted r36的15成员／60ADR，精确信任见完整源输入。mandatory
 Kernel／Platform Governance和对应Contract规则全部纳入；Post-freeze规则保留其阶段
 约束与拒绝提前使用的反例，不把它们改为已实现功能。member01的四类Kernel分类原样
 保留；Workspace assignment、资源清理、Gate等Platform Governance不升级Kernel Core。
@@ -25,7 +25,7 @@ Python私有对象均不是发行成员或被支持的历史Contract。
   Tenant／Principal隔离边界。C5发行前完成这些绑定的编码与consumer fixtures；正式
   消费前由Lineage／授权角色验证实际登记与当前权限。这里选协议角色，不虚构已存在
   的产品注册、活跃消费者或通过的Application。未完成绑定不得发行／消费为稳定表面。
-- `public_extension_stable`：精确零成员，直接消费r34 member09的Explicit initial
+- `public_extension_stable`：精确零成员，直接消费r36 member09的Explicit initial
   public-target baseline；没有Port/Profile注册，也不发布第三方扩展兼容承诺。
 - `experimental`：不选为本次发行表面；有限候选不因名称自动获得实验注册或权威。
 - `adapter_private`：RuntimeSession、WorkflowHistory、框架ID、容器／Provider handle等
@@ -74,17 +74,17 @@ B00–B20只是本页路由标签，不是新平台类型、事实owner、API路
 绝不由该行建立一个聚合writer。复用codec／validator不转移事实权。C2分解时必须将
 每个具体字段和谓词挂到这些原owner，缺规范输入进入C3，不能借标签直接实施新事实。
 
-| 路由 | 所选协议范围 | 唯一事实写入边界 | 明确组件consumer | r34输入定位 |
+| 路由 | 所选协议范围 | 唯一事实写入边界 | 明确组件consumer | r36输入定位 |
 |---|---|---|---|---|
 | B00 | 身份／引用／scope编码与适用性 | 各事实owner保留其身份与引用解析权；共享codec无事实writer | 全部下列组件的边界校验 | 00、01／BP00 |
 | B01 | Lineage投影、有限安装初始身份、既有actor/reader及原认证/current输入 | Lineage Authority；初始事实只按有限 commissioning route；不发行BP03 read policy或数据披露许可 | Admission、Authorization及所有scoped事实consumer；OAD源读只认证已独立认证的精确reader，不提供目录发现或由身份授读权限 | 01、04／BP00-001及BP03-001-R6 |
 | B02 | 商业Intent／Grant投影与admission | BP03 Authorization Authority的admission角色；商业原件/issuer-current仍BusinessApplication所有；不以投影替代原current | B03派生计划目标Grant及BP01一次性创建，分别验证admission和商业源 | 01、04／BP00-009，Grant衔接见BP03-001-R6 |
-| B03 | 两级CapabilityGrant派生/当前读取/限制、最终OAD及有限source-trust/read policy与own disposition、Approval、Credential | BP03 Authorization Authority独占两Grant及其grant-domain WorkOrder key下各WO/Run current slot、幂等和发布意图；既有policy责任内治理版本化source-trust/read policy，既有根下原供给只消费独立actor/source/current及原授权；有限初始治理另按下文 commissioning route，写自身trust/read policy；只写自己的OAD有序限制/后继、本地比较/幂等及耐久发布/审计义务。Lineage/Handling/分类等仍归原owner；不从Grant key推断OAD head/key，Approval/Control与Credential仍各自写事实 | 各消费阶段均复核适用current Grant/ancestor链、商业及其他原source，缺失/失效/unknown不positive；初始create核planned proposal/当前admission/当前WO-root Grants及原create谓词，本事务建binding且无future绑定或第二OAD；spawn核existing parent、当前WO/parent祖先Grant链、当前parent-scoped OAD、精确当前planned child Grant及原spawn谓词，再在事务内建binding；已创建目标的业务use/read/release另核committed binding与独立最终当前授权。创建前受保护Grant/source读取仍需自身合法授权/current证明，不要求未来BP01 binding；只有下文精确A/B取得新有限源读规则，不把Grant派生角色当读权限 | 01/02/04／BP03-001-R6；OAD-use/Approval-use原子writer/key不由源cut解决 |
+| B03 | 两级CapabilityGrant派生/当前读取/限制、最终OAD及有限source-trust/read policy与own disposition、Approval、Credential | BP03 Authorization Authority独占两Grant及其grant-domain WorkOrder key下各WO/Run current slot、幂等和发布意图；既有policy责任内治理版本化source-trust/read policy，既有根下原供给只消费独立actor/source/current及原授权；有限初始治理另按下文 commissioning route，写自身trust/read policy；Operation Authorization context 按既有独立治理预定 allocation，在共同 authority identity/allocation key 下写 OAD 及自身有序限制/后继、ApprovalUseReservation/各后继、use-state/current slots、幂等与耐久发布/expected-audit；finite authorized OAD 与一份 reservation consume 全部局部同提交。Lineage/Handling/分类等仍归原owner；不从Grant WorkOrder key推断OAD/use key；Approval/Control独立写原grant/批准且绑定既定allocation，Credential仍写其原事实 | 各消费阶段均复核适用current Grant/ancestor链、商业及其他原source，缺失/失效/unknown不positive；初始create核planned proposal/当前admission/当前WO-root Grants及原create谓词，本事务建binding且无future绑定或第二OAD；spawn核existing parent、当前WO/parent祖先Grant链、当前parent-scoped OAD、精确当前planned child Grant及原spawn谓词，再在事务内建binding；已创建目标的业务use/read/release另核committed binding与独立最终当前授权。创建前受保护Grant/source读取仍需自身合法授权/current证明，不要求未来BP01 binding；只有下文精确A/B取得新有限源读规则，不把Grant派生角色当读权限 | 01/02/04／BP03-001-R6及BP03-002-R2；共同OAD/use key见下文 |
 | B04 | WorkOrder／AgentRun／树结果与control | BP01 Execution Authority | Context、Dispatch、Accounting及B18观察投影 | 02／BP01，含009 |
 | B05 | Context／History／Workspace与assignment | BP01选定Context Authority；不写Execution／Resource事实 | Execution、受保护merge端点及History／Context consumer | 02／BP01，含010 |
-| B06 | Conversation／Memory执行投影 | Conversation／Context投影按BP01 Context Authority；Memory fact／source-cut归BP01（member06），分列原事实writer，不假定其就是Context writer；BP03隐私决策只引用B13 | 受授权Conversation／Memory／Context组件，各自消费相应原owner的typed事实／cut | 02、06／BP01及BP03R2 |
+| B06 | Conversation／Memory执行投影 | Conversation／Context投影按BP01 Context Authority；MemoryRecordRevision／MemorySourceCut均由现有BP01 Context Authority唯一写入；record按allocation/Memory identity键，cut按allocation/cut identity键，原source与BP03事实分开；BP03隐私决策只引用B13 | 受授权Conversation／Memory／Context组件，各自消费相应原owner的typed事实／cut | 02、06／BP01及BP03R2 |
 | B07 | Capability／Provider／Skill语义、选择与完成 | Capability Governance Authority写identity／scope／discoverability／resolution；Capability Operation Authority写operation／completion；Interoperability Mapping Authority写逐方向mapping；Offering Authority写Offering；Selection Authority写policy／selection；member03独立Transformation语义authority不合并，生命周期／Artifact只引用B08/B10 | Discovery／resolution／selection／dispatch及Context分别消费每类原owner决定 | 03、09／BP02：interop、Offerings and deterministic selection、Generic capability semantic completion |
-| B08 | Module／Provider／Skill生命周期、测试／资格及正式准入 | BP02的Module／Provider／Skill Lifecycle Authority分别写各自生命周期；Test Admission Authority写MinimumTestAdmissionDecision；Compatibility Qualification Authority写ExtensionPortQualificationDecision／QualifiedCandidate；Formal Module Admission Authority写FormalModuleAdmissionDecision／FormalProviderActivationSet。BP05仅提供适用Witness／Evidence／Gate结果输入，不代写上述BP02决定 | 安装／受限测试／选择／正式激活consumer逐type消费；零公开target没有positive per-Profile资格对象，formal只在freeze后 | 03、09／BP02及BP02R3：Restricted test admission, qualification and formal governance |
+| B08 | Module／Provider／Skill生命周期、测试／资格及正式准入 | BP02的Module／Provider／Skill Lifecycle Authority分别写各自生命周期；Provider Lifecycle Authority另唯一写Definition、ExternalService投影、Binding及两类配置，外部source/Lineage不转权；basis→binding→runtime configuration→decisions无环，inert basis不能active；Test Admission Authority写MinimumTestAdmissionDecision；Compatibility Qualification Authority写ExtensionPortQualificationDecision／QualifiedCandidate；Formal Module Admission Authority写FormalModuleAdmissionDecision／FormalProviderActivationSet。BP05仅提供适用Witness／Evidence／Gate结果输入，不代写上述BP02决定 | 安装／受限测试／选择／正式激活consumer逐type消费；零公开target没有positive per-Profile资格对象，formal只在freeze后 | 03、09／BP02及BP02R3：Restricted test admission, qualification and formal governance |
 | B09 | Invocation／Attempt、Dispatch知识及受保护清理端点 | Dispatch Authority（Capability Dispatch）保留Invocation／Attempt身份与授权绑定；BP04 Dispatch Reliability Authority独立写dispatch disposition／outcome与cleanup attempt／knowledge；受保护实际端点独立序列化本地acceptance／effect／fence watermark，不写Resource或Dispatch事实 | Execution、Resource对账、Accounting与观察器分别消费原owner事实；端点消费精确Resource admission与Dispatch bounds | 01 Capability Dispatch；08 Authority boundary及cleanup独立序列点／BP04-011 |
 | B10 | Artifact内容／资格／交付 | BP02选定Artifact Authority；扫描结论引用B14 | Execution、Context、交付consumer | 03、07／BP02 |
 | B11 | Usage／Budget／Settlement决定 | BP03R1 Usage、Budget、Settlement Accounting各自authority | BP04账本应用、Execution／capacity与BusinessApplication证据Adapter | 05／BP03R1 |
@@ -95,7 +95,7 @@ B00–B20只是本页路由标签，不是新平台类型、事实owner、API路
 | B16 | Publication／Outbox／Inbox及ReliabilityProfile | 原领域owner提交事实＋Outbox／最终Inbox receipt＋本owner后继；Publication Reliability Authority只写publication attempts／receipts；Inbox Reliability Authority只写InboxProcessingAttempt；Reliability Profile Authority单独发行profile，不写传输或领域事实 | 各精确source→destination route与profile的适用可靠性评估consumer分别消费 | 01、08 Authority boundary及ReliabilityProfile／BP04 |
 | B17 | Audit／Recording／PlatformEvent／可运维观察 | Audit Append、Recording Append各自写自身记录；Platform Event and Operability Authority写event envelope／append／sequence及operation程序；Observability Policy Authority写观测policy/profile，producer只写自身stream；源事实仍归源owner | 审计／debug／运维／Evidence collector分别按相应policy消费；无状态／授权回写 | 01；08 Platform events and operability、Observability policy／BP04 |
 | B18 | 客户端执行观察／恢复 | BP01源事实及B16发布事实各自拥有；观察器只派生，不新增state writer | 首个内部Application的API／CLI观察组件 | 02、08／BP01 |
-| B19 | Witness／subject／environment／Gate／Evidence | BP05各Definition／Applicability／Execution／Evidence／Result authority分开；不由Repository review发行 | 适用Gate执行与结果消费组件 | 10、11／BP05 |
+| B19 | Witness／subject／environment／Gate／Evidence | BP05 Witness Scenario Authority按logical Scenario authority/identity键原子注册精确不可变版本/永久content claim、幂等及发布/expected-audit；无Scenario own-current/replacement/revocation事实；其余Definition／Applicability／Execution／Evidence／Result authority分开，不由Repository review发行 | 适用Gate执行与结果消费组件 | 10、11／BP05 |
 | B20 | compatibility／freeze／后继evaluation与production规则 | BP05适用决策owner；KernelFreezeAuthority与生产批准owner保持独立 | 后继Gate／freeze／Evaluation／部署批准consumer | 10、11、12／BP05 |
 
 B12的consumer是B11决定所指定的应用组件。B07中的
@@ -103,11 +103,23 @@ Provider／Skill／Transformation定义、B08生命周期、B10 Artifact事实�
 不因一个函数或文件可处理多种对象而合并。B18只能重建带原来源的观察，不发布新的
 权威Run／WorkOrder current。B19/B20的规范类型不等于真实Gate已执行或获得批准。
 
-B06的Memory来源只按member06固定BP01归属，未把Memory原事实与Context中引用它的
-cut当成同一writer／同一current槽。C2须按具体Memory事实、source-cut及Context派生
-引用分解authority绑定；若accepted输入不足以定位所需唯一writer或意图将其与Context
-合并，停止该行并返回BP01，不能由C3命名或fixture对象替代授权。C1选择这一边界而
-不虚构源未给出的具体writer身份；后继不能因本表已存在而跳过该阻塞检查。
+B06按member02/BP01-004-R2核定两个Memory概念及全部六维；同一现有Context
+writer不等于共享current槽或跨原source事务。record的absence/predecessor比较、
+immutable lineage/最大bounds、target-only merge与cut独立不可变manifest必须逐边
+编码；跨产品合法import建新identity、不reparent，search/vector只为私有投影。
+每次read/selection/merge/reuse重验原source及BP03谓词，不因record/current/cut存在授信。
+
+B03普通及finite-approval OAD均用同一allocation key，逐grant/reservation/OAD保独立
+current槽；不是每grant/operation另开序列键或全局head。授权finite-use时OAD、consume、
+consumed successor、use-state/current、幂等、发布/expected-audit全提交或全不提交。
+denied/unresolved不consume；release须同一历史证明无authorized OAD，consumed不能
+release；dispatch失败/timeout/Audit不退use。allocation/absence/continuity和原grant
+current独立供给，旧无allocation绑定grant不默认为fresh，新request也不绕过容量。
+
+B19精确Scenario并存、不按版本大小取latest；永久version claim和request disposition
+必须恢复。设计window（profile要求时）/governed time、ordinary合法读、原source/current、
+applicability/实际执行分phase，过期不豁免Kernel义务，不重写历史或自动取消in-flight。
+没有Scenario自身撤销能力；需要此控制必须先新accepted Blueprint决定。
 
 OAD来源读取按member04/06分开映射，不是新增B路由或普遍内部读取豁免。独立治理
 预先供给可信来源材料、精确scope/lineage、policy revision/epoch及当前处置，轮换/
@@ -179,7 +191,7 @@ B01/Lineage只提供自己的既有canonical身份、parent/namespace/mapping及
 部分工作/未发送/未知效果义务仍各自保持。后继A/B披露重新核各原前置，历史
 重试/回执不恢复受限/撤销trust；轮换不能由替代根自证。该既有根下 route
 不创建首根；另有下述有限初始建立，不是无外部 trust 的 genesis。原十八场景
-和 CT209 追溯保持 r33 锚点，新差异见[当前差异](R34_INPUT_DELTA.md)。
+和 CT209 追溯保持 r33 锚点，新差异见[当前差异](R36_INPUT_DELTA.md)。
 
 ## 有限首次安装的 C1 映射
 
@@ -210,7 +222,7 @@ restore／clone／删除；不可证明或不可用即停止，无离线 positiv
 
 ## 依赖方向与实际准入顺序
 
-规范源是完整accepted r34 → 本声明／C2义务 → C3机器边界与C4当前实现 → C5同输入内容闭包 → C6
+规范源是完整accepted r36 → 本声明／C2义务 → C3机器边界与C4当前实现 → C5同输入内容闭包 → C6
 完整Conformance → C7实际ContractArtifactGate。下游不得反向修改上游的定义。
 
 业务事实流允许引用而不允许源码／pin循环：B01/B03/B13/B14提供精确源与独立决定；
@@ -219,7 +231,7 @@ B02 admission先于B03计划WO/root Grant，B04一次创建绑定两Grant并消�
 不得把future child Grant/实例作自身授权前提；B04/B05与B15遵循pending→allocation→active→work→use→
 merge的分阶段协议；B09内Dispatch Reliability知识不修改B15 Resource结算，实际端点不改Dispatch知识。completion经B16分别送B04/B15独立
 消费；结果／fence／checkpoint不凭传输ack闭合。cleanup授权创建、技术Binding、最终
-执行授权、Resource准入、Dispatch与端点接受按r34各自序列点串接，负面Lease不复活。
+执行授权、Resource准入、Dispatch与端点接受按r36各自序列点串接，负面Lease不复活。
 B11/B12独立识别／应用用量，B18只观察，B19/B20只按适用owner／证据作决定。
 
 这些是消息依赖，非单向总拓扑的全局事务；跨owner来回传播必须通过typed引用／
@@ -228,11 +240,10 @@ Outbox／Inbox协议，不能靠互相import完整owner或回锁下游源码达�
 
 ## C1完成边界及下一交付
 
-C1 固定完整 r34 设计输入与 110 素材处置，不把旧字节选为 passed。29 CSV
-保持 r29 二十／r30 Grant 三／r31 OAD 三／r33 原供给三的各自锚点；原 r33
-119 源／190 叶／218 未执行要求不能提升为 r34 全源覆盖。新增安装义务须
-另立有限 source→owner→predicate→consumer→case 追溯，继承义务与未决依赖
-同样保留；59 未改 ADR 不能代替 C2 全域退出，U2／C3–C7 保持开放。
+C1 固定完整 r36 设计输入与 110 素材处置，不把旧字节选为 passed。原32 CSV（r29二十、r30 Grant三、r31 OAD三、r33供给三、r34安装三）
+保持各自锚点；原r34父义务及全部有限处置不自动升级为r36证明。五R2需独立
+source→owner→predicate→consumer→case迁移；55未改ADR仍须核传递影响。
+四项架构方向已明，不表示U2全部实现/原source闭合，C2/C3–C7仍开放。
 Environment r29、Grant r30、本地 OAD／映射 r31 和其它机器锁不变，真实
 commissioning／原身份／治理／认证／current／合法读取未由本选择提供。
-[R34差异](R34_INPUT_DELTA.md)分派后继；需改变架构含义返回原 Blueprint owner。
+[R36差异](R36_INPUT_DELTA.md)分派后继；需改变架构含义返回原 Blueprint owner。

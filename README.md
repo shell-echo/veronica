@@ -22,23 +22,19 @@ Business Application 保留用户、组织、产品、订单、支付、Entitlem
 
 ## 权威与当前边界
 
-当前已接受架构入口是 [r34 standalone package](spec/blueprint/revisions/veronica-blueprint-kernel-v1-revision-0034/README.md)，
-覆盖 BP00-BP05，定义独立外部委任下的有限首次 Lineage／BP03 建立、交接与
-关闭边界；保留先存独立根下的原供给／首次目标 trust、完整 OAD 合法读取／
-Handling／current、Grant、BP01 创建及 Workspace 归属要求。完整 15 个规范
-成员、60 有效 ADR、helper 和非成员 `ACCEPTANCE_RECORD` 从同一 package 解析。
-显式接受预期见 [r34 接受说明](plans/contract_foundation/R34_BLUEPRINT_ACCEPTANCE.md)，
-当前状态见 [STATUS.md](STATUS.md)。架构接受不提供真实外部 commissioning
-委任或证明身份、来源认证、合法当前读取、初始化、消费排序或物理 fencing。
+当前已接受架构入口是 [r36 standalone package](spec/blueprint/revisions/veronica-blueprint-kernel-v1-revision-0036/README.md)，
+完整15规范成员/60有效ADR、helper和非成员接受记录可从同一包独立解析。
+它明确Memory、Provider、approval-use/OAD和Scenario四项架构方向，保留
+原有限首次安装/原供给、授权/数据/可靠性/验收边界。包外独立预期见
+[r36接受说明](plans/contract_foundation/R36_BLUEPRINT_ACCEPTANCE.md)。架构接受
+不提供真实来源认证/current、合法读取、初始化、物理事务或运行许可。
 
-**C1 设计输入由 CT214 核定完整 r34**，完整来源与包外独立预期
-见[输入选择](plans/contract_foundation/BLUEPRINT_INPUT_SCOPE.md)，新增有限安装及
-保留义务见[R34差异](plans/contract_foundation/R34_INPUT_DELTA.md)。原 r33 只作
-旧 C1／义务比较，不是新包 fallback。现有 29 CSV 保其 r29/r30/r31/r33 锚点，
-Environment r29、Grant 来源 r30、BP03 本地 OAD／单映射 r31 及其它机器输入
-不变，不把旧通过改称 r34 通过。原 110 素材／应用面／路由／支持政策保持；
-C2 逐叶、C3 原输入、C4 实现与 C5/C6/C7 仍须各自完成。当前没有真实
-commissioning／custody/current 供给或初始化运行证明。
+**C1设计输入正由[CT312](plans/CT312_R36_CONTRACT_INPUT_SELECTION.md)独立改选完整r36**，
+见[完整源表](plans/contract_foundation/BLUEPRINT_INPUT_SCOPE.md)和
+[r34→r36差异](plans/contract_foundation/R36_INPUT_DELTA.md)。原r34仅作旧输入
+比较/证据范围依据，不是新包fallback；旧32 CSV及各组件/机器锁保其原输入，
+不将旧通过改称r36通过。A8/B21、110素材/唯一目标/支持政策保持；完整
+C2/C3仍未完成，C4–C7/Contract发行、Application和真实安装执行仍须独立验收。
 
 根 README 只保留项目介绍、导航和总体边界，不定义事实字段、状态机、CAS、Gate 输入或兼容承诺。
 架构接受不代表 Contract、Application、Kernel freeze 或生产验收通过。当前进度和开放风险以

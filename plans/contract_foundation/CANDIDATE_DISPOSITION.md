@@ -1,20 +1,20 @@
 # 110候选逐资产处置
 
 本表固定[当前声明](CONTRACT_DECLARATION.md)的素材选择；全部110目录恰好一次。
-它不列发行成员、哈希Manifest或r34通过清单；当前完整设计输入见
-[源表](BLUEPRINT_INPUT_SCOPE.md)，与原 r33 设计输入的差异及旧来源证据边界见
-[输入差异](R34_INPUT_DELTA.md)。原目录与锁保持；C4另索引后才实施
+它不列发行成员、哈希Manifest或r36通过清单；当前完整设计输入见
+[源表](BLUEPRINT_INPUT_SCOPE.md)，与原 r34 设计输入的差异及旧来源证据边界见
+[输入差异](R36_INPUT_DELTA.md)。原目录与锁保持；C4另索引后才实施
 归并／迁移／删冗余。每行B标签继承声明表按具体事实分开的owner和consumer；路由归组不是一个聚合writer。
 
 ## 四类处置与旧输入读取方法
 
-- 选用改编：领域基础素材优先保留语义／反例，仍须C2逐义务映射、C3缺边、C4按选定r34改编（尚未证明）。
+- 选用改编：领域基础素材优先保留语义／反例，仍须C2逐义务映射、C3缺边、C4按选定r36改编（尚未证明）。
 - 归并：后续有限profile的规则／反例并入唯一目标，禁止作为第二state writer或另一个
   公共入口；其跨owner源只引用，不因复用完整fixture而复制owner。
 - 验证参考：不成为规范机器成员；用于C2漏项检查／C6反例设计，mandatory语义仍由
   目标边界实现。旧非空／两成员fixture不反向改变本次零public-target选择。
 - 排除：当前发行不采用该包装／私有carriage实现。排除的是编码／装配选择，不是
-  当前选定r34义务；理由与替代责任见行内。原文件保留，不把排除当测试失败或删除授权。
+  当前选定r36义务；理由与替代责任见行内。原文件保留，不把排除当测试失败或删除授权。
 
 输入码是当前源码取证导航，不能代替精确锁或运行结果：
 
@@ -22,18 +22,18 @@
 |---|---|---|
 | P26 | CT56 assembly明确CT01–05的r26来源；identity看README／validate.py，其他看run.py／catalog／bootstrap | 不改旧r26来源；codec／scope／ownership规则按当前完整输入重新验证（待C4） |
 | P27 | CT56原CT06–55的r27来源；各run.py／catalog及其显式bootstrap／verifier常量 | 不将r26工具／primitive字节依赖误称整r26包运行消费；C4替换旧catalog／编码 |
-| BR27 | foundation_bridge的run.py主r27、pins.UPSTREAM及SOURCES保留r26/r27字节追溯 | 仅验证参考；不作为r29/r30/r31/r33/r34等价或兼容发行器 |
+| BR27 | foundation_bridge的run.py主r27、pins.UPSTREAM及SOURCES保留r26/r27字节追溯 | 仅验证参考；不作为r29/r30/r31/r33/r34/r36等价或兼容发行器 |
 | L27 | 后续r27有限组合；各run.py直接或通过原launcher的blueprint_check委托，pins.FILES若有；无pins者仍看固定loader／常量 | 不以REVISION字面量缺失判定无锁；C4按当前所选完整输入重作接口（待后继） |
-| W28 | Workspace链由workspace_resource_scope直接校验r28并消费原Context r27；其余pending／allocation／active／work／use／boundary／completion沿launcher委托，Execution仍校验r27 | r28/r27有限混合，不标为r29/r30/r31/r33/r34；C4逐边归并并保持事实归属与原子性 |
+| W28 | Workspace链由workspace_resource_scope直接校验r28并消费原Context r27；其余pending／allocation／active／work／use／boundary／completion沿launcher委托，Execution仍校验r27 | r28/r27有限混合，不标为r29/r30/r31/r33/r34/r36；C4逐边归并并保持事实归属与原子性 |
 | C29 | resource_completion直接校验r29并委托旧completion链；cleanup_dispatch→resource、endpoint→dispatch，继续存在r28/r27下游校验 | 最新局部也非纯r29完整闭包；C3补来源／current／failure，C4再统一当前输入 |
 
 逐项链接中“入口”为实际run.py（identity为validate.py），“锁”为存在的pins.py；
 它们指向可独立阅读的具体锁／loader，不是对所有依赖已执行的声明。所有候选的README
 及ENCODING仍保留其自己范围；源索引和此表共同定义迁移目标。静态检查只核对既有
 FILES／UPSTREAM／SOURCES字面SHA256条目，catalog／bootstrap和运行时真实性另按其
-原入口核验；完整r34设计输入在独立源表固定，不从这些旧锁拼接；上表r29只描述旧素材来源，
+原入口核验；完整r36设计输入在独立源表固定，不从这些旧锁拼接；上表r29只描述旧素材来源，
 不代表已迁移。现有110行的素材/类别/主目标不变，不据新选择把任一素材标为已满足
-r34；旧r29理由只在原范围作参考，所有素材的r34适配与依赖证明仍待C4逐项核验。
+r36；旧r29理由只在原范围作参考，所有素材的r36适配与依赖证明仍待C4逐项核验。
 
 本次处置计数：选用改编55、归并46、验证参考7、排除2。计数只表示素材取舍。
 
@@ -71,7 +71,7 @@ r34；旧r29理由只在原范围作参考，所有素材的r34适配与依赖�
 | [evidence_v1](../../spec/contract/candidates/evidence_v1/README.md) | 选用改编 | B19 | P27 [入口](../../spec/contract/candidates/evidence_v1/run.py) | 保留该领域基础规则／反例素材；按当前完整输入重作定义与consumer核验（待后继） |
 | [execution_authority_v1](../../spec/contract/candidates/execution_authority_v1/README.md) | 归并 | B04 | L27 [入口](../../spec/contract/candidates/execution_authority_v1/run.py) [锁](../../spec/contract/candidates/execution_authority_v1/pins.py) | 非创建授权消费归入全部适用执行转换 |
 | [execution_completion_v1](../../spec/contract/candidates/execution_completion_v1/README.md) | 归并 | B04 | W28 [入口](../../spec/contract/candidates/execution_completion_v1/run.py) [锁](../../spec/contract/candidates/execution_completion_v1/pins.py) | work义务原子结算归入唯一Execution writer |
-| [execution_matrix_trace_v1](../../spec/contract/candidates/execution_matrix_trace_v1/README.md) | 验证参考 | B04 | L27 [入口](../../spec/contract/candidates/execution_matrix_trace_v1/run.py) [锁](../../spec/contract/candidates/execution_matrix_trace_v1/pins.py) | 只覆盖18矩阵行，不替代r29或新选r34的完整原子义务 |
+| [execution_matrix_trace_v1](../../spec/contract/candidates/execution_matrix_trace_v1/README.md) | 验证参考 | B04 | L27 [入口](../../spec/contract/candidates/execution_matrix_trace_v1/run.py) [锁](../../spec/contract/candidates/execution_matrix_trace_v1/pins.py) | 只覆盖18矩阵行，不替代r29或新选r36的完整原子义务 |
 | [execution_publication_v1](../../spec/contract/candidates/execution_publication_v1/README.md) | 归并 | B18 | L27 [入口](../../spec/contract/candidates/execution_publication_v1/run.py) [锁](../../spec/contract/candidates/execution_publication_v1/pins.py) | 原执行观察映射归入同一client观察入口 |
 | [execution_recovery_v1](../../spec/contract/candidates/execution_recovery_v1/README.md) | 归并 | B04 | L27 [入口](../../spec/contract/candidates/execution_recovery_v1/run.py) [锁](../../spec/contract/candidates/execution_recovery_v1/pins.py) | 当前恢复与checkpoint消费归入Execution |
 | [execution_result_consumption_v1](../../spec/contract/candidates/execution_result_consumption_v1/README.md) | 归并 | B04 | L27 [入口](../../spec/contract/candidates/execution_result_consumption_v1/run.py) [锁](../../spec/contract/candidates/execution_result_consumption_v1/pins.py) | 结果来源归入Execution result转换 |

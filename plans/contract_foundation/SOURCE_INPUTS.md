@@ -1,18 +1,14 @@
 # C3 来源接口与未证义务
 
-[r36独立正式接受](R36_BLUEPRINT_ACCEPTANCE.md)已完成：owner批准的Memory、
-Provider/无环配置、approval-use/OAD共同key及Scenario精确不可变选择四方向
-已发行并正式接受，原稿/发行后双审分别各0/0/0。**C1仍显式选择完整r34**；
-下文各r34处置/缺口和原待决文字限于该已选输入或原切片阶段，不表示owner
-仍未选择。不能在C1改选前把r36倒灌为r34已有含义或改标旧case/机器通过。
-
-下一步：人工合并发行接受PR后，从实际main独立索引C1改选计划，比较完整
-15成员/60ADR与每一规范hunk，分派五R2的owner/phase/consumer/未来case；
-验证完整选择/独立预期和拒绝，再迁受影响C2/C3与恢复CT309。原全部父义务、
-剩余缺项和本页退出条件保留。49新增架构case仍not_executed，真实source/
-current/独立信任/合法读、物理持久化、OS/kernel/资源硬界、运行及平台Gate
-前置未闭；安装执行关闭。
-
+[CT312完整r36 C1改选](../CT312_R36_CONTRACT_INPUT_SELECTION.md)正在独立验证/审查。
+当前设计三实质已显式选择完整r36，五项包外预期不变；[完整差异](R36_INPUT_DELTA.md)
+覆盖15成员/60ADR、五R2及55保留载荷，并路由新增49个未执行架构要求。
+r34全部父义务、32原CSV和各有限处置仍保原输入/证据范围，不回填旧pass。
+下文旧r34/原待决措辞限于原输入或原阶段；r36已明确Memory/Provider/approval-use
+和Scenario四项架构方向，相关C2/C3迁移尚待完成，不能再当缺owner决定或自动闭合。
+C2/C3持续目标仍in_progress，原退出条件不缩减；真实source/current/独立信任/
+合法读、物理事务、OS/kernel/资源硬界及运行/Gate前置未闭，安装执行关闭。
+下一片迁相关C2/C3并在恢复CT309前核r36传递影响；不累计局部通过当全域完成。
 
 [CT300 Core原528父当前分派](R34_AUTHORIZATION_CORE_DISPOSITION.md)保已明Grantowner-key与
 真实原源/current不同，finiteapproval原子writer-key及Credential Revision/use分别未闭；

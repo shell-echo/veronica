@@ -1,5 +1,15 @@
 # C2 原r29基线、r30 Grant与r31 OAD有限增量
 
+[CT312完整r36 C1改选](../CT312_R36_CONTRACT_INPUT_SELECTION.md)正在独立验证/审查。
+当前设计三实质已显式选择完整r36，五项包外预期不变；[完整差异](R36_INPUT_DELTA.md)
+覆盖15成员/60ADR、五R2及55保留载荷，并路由新增49个未执行架构要求。
+r34全部父义务、32原CSV和各有限处置仍保原输入/证据范围，不回填旧pass。
+下文旧r34/原待决措辞限于原输入或原阶段；r36已明确Memory/Provider/approval-use
+和Scenario四项架构方向，相关C2/C3迁移尚待完成，不能再当缺owner决定或自动闭合。
+C2/C3持续目标仍in_progress，原退出条件不缩减；真实source/current/独立信任/
+合法读、物理事务、OS/kernel/资源硬界及运行/Gate前置未闭，安装执行关闭。
+下一片迁相关C2/C3并在恢复CT309前核r36传递影响；不累计局部通过当全域完成。
+
 [CT300 Core原528父](R34_AUTHORIZATION_CORE_DISPOSITION.md)分38新29scoped工作，615direct/
 104context与227源/95补充父；Grant已明owner-key、原use缺口和实际carrier/phase各分。
 静态核查/修正双审各0/0/0，原P2关闭；54case未执行/C3open，原表/机器与完整退出保持。

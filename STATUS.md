@@ -1,8 +1,13 @@
 # Veronica 项目状态
 
+[CT312完整r36 C1改选](plans/CT312_R36_CONTRACT_INPUT_SELECTION.md)
+in_progress：完整15/60差异和37组规范路由已写入，三份C1设计声明显式选择r36，
+五R2/55保持、新增49要求仍未执行；待定向验证/独立双审。旧32CSV/机器锁及
+全部原r34父证据保原范围，全域C2/C3仍in_progress，安装执行关闭。
+
 [CT311 r36独立正式接受](plans/CT311_R36_BLUEPRINT_ACCEPTANCE.md)
 accepted：原稿/独立预期和实际发行双审分别各0/0/0；实际/无Git各1正48拒绝通过。
-r36正式接受，C1仍完整r34。下一步人工合并后从main独立改选C1、路由全部新义务，
+r36正式接受；本片阶段C1仍完整r34。当前C1改选见CT312，原后继要求是路由全部新义务，
 再迁受影响C2/C3与恢复CT309；完整C2/C3和安装执行不提升。
 
 [CT310 r36独立候选发行](plans/CT310_R36_BLUEPRINT_ISSUANCE.md)

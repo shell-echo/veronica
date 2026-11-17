@@ -1,5 +1,9 @@
 # C2 原r29基线、r30 Grant与r31 OAD有限增量
 
+[CT315 r36 OAD/use当前处置](R36_OAD_USE_DISPOSITION.md)正在核原事务11父及Core
+13工作128直接父，共139父；共同allocation/key、三事务和同一A1–A15逐项迁移。
+原16列/机器保持，Core其余54工作传递后继未闭；C3/case与全域完成不提升。
+
 [CT313 r36 Memory当前处置](R36_MEMORY_DISPOSITION.md)已接受有限C2：15父、
 50工作/48精确源、149direct415context源边核对通过，独立双审各0/0/0，原16列不改。
 owner已明不等C3闭合；全部case未执行，Provider/OAD/Scenario迁移及CT309传递核查仍待。

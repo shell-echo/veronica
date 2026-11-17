@@ -1,0 +1,535 @@
+source_id,member,first_line,last_line,kind,source_text,direct_work_ids,context_work_ids
+OU36-S001,04_SECURITY_TENANCY_AND_DATA_GOVERNANCE.md,104,115,retained_text_r36; old_scope_not_new_proof,"Every arrow is reduction-only. Each immutable grant or decision binds the exact
+upstream identity and revision, BusinessApplication/ClientApplication/Tenant/
+Principal lineage, WorkOrder and AgentRun where applicable, authenticated
+`OperationActorRef`, capability Port/Profile and current lifecycle references,
+operation and target, purpose, source cut, applicable current authorization and
+policy inputs, time and use boundary, idempotency identity,
+payload Digest, and expected-current predecessor.
+
+A child AgentRun grant cannot exceed its parent grant. An operation decision
+cannot exceed the current AgentRun or WorkOrder grant. A CredentialGrant cannot
+exceed the operation decision. An absent dimension is not a wildcard; it is
+either explicitly inapplicable under an accepted rule or the input is invalid.",OU36-AT-W01|OU36-AT-W03|OU36-AT-W05|OU36-AT-W06|OU36-AT-W07|OU36-AT-W08|OU36-AT-W09|OU36-AT-W10|OU36-AT-W12,
+OU36-S002,04_SECURITY_TENANCY_AND_DATA_GOVERNANCE.md,119,125,retained_text_r36; old_scope_not_new_proof,"Only the BP03 Authorization Authority issues an immutable
+`OperationAuthorizationDecision`. Its exact outcomes are:
+
+- `authorized`: one exact operation may cross the stated side-effect boundary
+  while all bound inputs remain current;
+- `denied`: complete authoritative evaluation denies that operation; and
+- `unresolved`: current authority or a required input cannot be established.",OU36-AT-W01|OU36-AT-W04|OU36-AT-W05|OU36-AT-W12,
+OU36-S003,04_SECURITY_TENANCY_AND_DATA_GOVERNANCE.md,146,150,retained_text_r36; old_scope_not_new_proof,"it. BP03 Authorization Authority governs versioned source-trust bindings and
+source-read policy within its existing policy responsibility. Each original
+source owner authenticates its own facts/proofs and enforces its own disclosure
+constraints; BP03 cannot write Lineage, classification, Handling or other source
+facts. These are governance details, not new Kernel types, actor branches,",OU36-AT-W01|OU36-AT-W04|OU36-AT-W05|OU36-AT-W12,
+OU36-S004,DECISIONS.md,1513,1519,retained_text_r36; old_scope_not_new_proof,"The minimum reduction-only chain is `ExecutionGrantSnapshot ->
+WorkOrderCapabilityGrant -> AgentRunCapabilityGrant ->
+OperationAuthorizationDecision -> CredentialGrant when required`. Every
+successor binds its exact upstream revision, lineage, WorkOrder/AgentRun, actor,
+capability and lifecycle references, operation/target, purpose, source cut,
+current policy inputs, time/use boundary, idempotency, payload Digest, and
+expected-current predecessor. An absent dimension is not a wildcard.",OU36-AT-W01|OU36-AT-W03|OU36-AT-W06|OU36-AT-W07|OU36-AT-W08|OU36-AT-W09|OU36-AT-W10|OU36-AT-W12,
+OU36-S005,01_STABLE_KERNEL_AND_FACT_OWNERSHIP.md,27,27,r36_rewritten_owner_row,"| Operation Authorization | policy evaluation, approval input, OAD, source-trust/read policy, own OAD currentness knowledge and approval-use state/reservations/successors | BP03 Authorization Authority in its Operation Authorization context | OAD/use changes serialize under the exact authority-allocation key with own idempotency/publication; an authorized finite-use OAD also atomically consumes the current reservation and commits its consumed successor and use-state/current slots plus expected-audit obligation; source-trust/read policy retains its existing governance boundary | Member04 fixes the common OAD/use key and complete local transaction; Approval/Control grant facts and all original-source inputs remain independently owned and current-validated |",OU36-AT-W01|OU36-AT-W02|OU36-AT-W03|OU36-AT-W04|OU36-AT-W05|OU36-AT-W06|OU36-AT-W07|OU36-AT-W08|OU36-AT-W09|OU36-AT-W10|OU36-AT-W11|OU36-AT-W12,
+OU36-S006,04_SECURITY_TENANCY_AND_DATA_GOVERNANCE.md,656,659,retained_text_r36; old_scope_not_new_proof,"Grant derivation does not consume ApprovalUseReservation, issue CredentialGrant,
+allocate resources or move execution state. The separate approval-use logical
+writer/key and atomic authorized-OAD consumption requirement remain unchanged;
+sharing the BP03 name or hosting services together cannot select that key.",OU36-AT-W02|OU36-AT-W05|OU36-AT-W10|OU36-AT-W12,
+OU36-S007,04_SECURITY_TENANCY_AND_DATA_GOVERNANCE.md,710,722,retained_text_r36; old_scope_not_new_proof,"An `ApprovalRequest`, `ApprovalDecision`, `ApprovalGrant`,
+`ApprovalUseReservation`, approval-use successor, WorkOrder control command, and
+`SystemSafetyInterventionDecision` are distinct facts. Eligibility to request,
+the request itself, human or service observation, an approved decision, a
+finite-use grant, reservation, consumption, release, expiry, and revocation do
+not imply one another.
+
+Only the BP03 Approval/Control Authority issues an immutable
+`ApprovalDecision`. Its outcomes are `granted`, `denied`, or `unresolved`. A
+`granted` decision may create one immutable `ApprovalGrant` with exact subject,
+lineage, approver authority, requested action, purpose, scope, validity, maximum
+use count, current authorization inputs, reason, and expected-current or
+expected-absence boundary. `denied` and `unresolved` create no grant.",OU36-AT-W02|OU36-AT-W12,
+OU36-S008,04_SECURITY_TENANCY_AND_DATA_GOVERNANCE.md,724,730,retained_text_r36; old_scope_not_new_proof,"Finite-use approval is governed by immutable reservations and successors rather
+than a mutable `used_count`. One `ApprovalUseReservation` binds one exact grant
+revision, operation, actor, idempotency identity, payload Digest, current
+remaining-use watermark, and expected-current boundary. Same-idempotency
+same-payload replay resolves to the same reservation. Different payload,
+competing last-use reservation, stale/revoked/expired grant, or cross-operation
+reuse fails closed.",OU36-AT-W02|OU36-AT-W10|OU36-AT-W12|OU36-C-W18,
+OU36-S009,04_SECURITY_TENANCY_AND_DATA_GOVERNANCE.md,732,745,retained_text_r36; old_scope_not_new_proof,"When finite approval is required, the BP03 transaction that successfully issues
+the exact `authorized` OperationAuthorizationDecision is the semantic use
+producer. It atomically consumes exactly one current ApprovalUseReservation and
+creates its immutable consumed successor under expected-current. Authorization
+is the governed use of approval; later dispatch or external side-effect success
+is not the use producer.
+
+A reservation may receive one explicit released successor only when no
+authorized OperationAuthorizationDecision was committed against it. A denied or
+unresolved authorization does not consume it. Once authorization committed,
+later dispatch failure, timeout, cancellation, unknown/possibly-dispatched state,
+or reconciliation cannot restore the use. BP04 owns reliable propagation and
+reconciliation of the already decided facts, not consume/release semantics.
+Audit, retry, or manual counter edits cannot repair the chain.",OU36-AT-W02|OU36-AT-W05|OU36-AT-W10|OU36-AT-W12,
+OU36-S010,01_STABLE_KERNEL_AND_FACT_OWNERSHIP.md,86,86,retained_text_r36; old_scope_not_new_proof,writer or atomic key to the separate approval-use chain.,OU36-AT-W02|OU36-AT-W05|OU36-AT-W10|OU36-AT-W12,
+OU36-S011,DECISIONS.md,1584,1590,retained_text_r36; old_scope_not_new_proof,"A source read is knowledge at its cut, not a cross-owner transaction, one-use
+admission or physical fence. Consumers must prove current applicability at their
+actual accepted boundary; a read preceding a later revocation/creation/effect
+race cannot prove that ordering on its own. Unknown ordering stops new use.
+Grant derivation does not consume approval reservations, issue Credential grants,
+perform accounting or move execution state. The separate approval-use writer/key
+and atomic OAD use boundary remain unresolved by this allocation.",OU36-AT-W02|OU36-AT-W05|OU36-AT-W10|OU36-AT-W11|OU36-AT-W12,
+OU36-S012,04_SECURITY_TENANCY_AND_DATA_GOVERNANCE.md,618,642,retained_text_r36; old_scope_not_new_proof,"The authoritative source is BP03's committed immutable grant history and each
+grant's own current slot under the grant key. A current-read observation binds
+the original authority, exact requested grant keys/identities/revisions/Digests,
+its own committed cut, the complete ancestor heads and any known restrictions
+or explicit gaps. It cannot select an implicit winner or replace a source with
+a cached child label. Contract defines a protected, authenticated read and
+typed cut/current-proof encoding before an actual consumer can rely on it.
+
+BP03 can report its own grant facts and consistent ancestor cut, not redefine a
+BusinessApplication's issuer-current status, BP01 topology/ownership, BP02
+lifecycle or another original owner's policy. Their exact independently lawful
+current sources remain required. Commercial projection freshness is not the
+commercial issuer's current validity; neither a grant's bytes nor its local head
+can restore a revoked, expired, superseded or unavailable commercial source.
+
+Parent contraction/revocation and child derivation compare under the same BP03
+grant key. If restriction wins, derivation from the old parent fails; if the
+child commits first, its history remains but later positive consumption still
+requires the current ancestor chain. No bulk rewrite of child history is needed
+to block its use. A different parent revision, known ancestor restriction,
+source or scope drift, expiry/exhaustion, missing proof or unknown required
+currentness supplies no new usable grant, even if the child's own head and an
+old OAD remain byte-identical. A new successor cannot exceed either its prior
+bounds or current upstream bounds; same-key replay, renewal or a new idempotency
+name cannot restore revoked or exhausted rights.",OU36-AT-W03|OU36-AT-W09|OU36-AT-W11,
+OU36-S013,04_SECURITY_TENANCY_AND_DATA_GOVERNANCE.md,644,654,retained_text_r36; old_scope_not_new_proof,"Issuance and use are separate checks. BP01 and every actual operation consumer
+revalidate the exact target and current grant/ancestor/source applicability at
+their own accepted boundary, in addition to final current operation authorization
+and all other domain predicates. A grant-source read cut is not a cross-owner
+transaction, lease, one-use admission, physical fence or proof that BP01 committed
+while every external source was simultaneously current. Revocation ordered
+before the relevant authoritative validation denies it; a prior read alone
+does not settle a race at a later creation/effect boundary. If the accepted
+source/consumption protocol cannot prove that ordering and applicability, the
+affected new application/use remains unresolved. No cache age, publication
+receipt or hidden distributed transaction repairs the missing proof.",OU36-AT-W03|OU36-AT-W09|OU36-AT-W11,
+OU36-S014,DECISIONS.md,1529,1533,retained_text_r36; old_scope_not_new_proof,"Missing, stale, revoked, expired, superseded, conflicting, widened,
+cross-issuer, cross-lineage, cross-WorkOrder, cross-AgentRun, cross-operation,
+cross-target, or unresolvable input fails closed. Same-idempotency same-payload
+replay resolves to the same request/decision; different payload is a conflict.
+Revocation blocks new consumption without rewriting history.",OU36-AT-W03|OU36-AT-W08|OU36-AT-W10|OU36-AT-W11|OU36-AT-W12,
+OU36-S015,DECISIONS.md,1537,1547,retained_text_r36; old_scope_not_new_proof,"The existing BP03 Authorization Authority is the sole issuer of
+WorkOrderCapabilityGrant and AgentRunCapabilityGrant immutable versioned facts
+and their own current dispositions. This is an explicit allocation. BP01 owns
+only execution identity claims, topology and application; no consumer, Contract
+codec, read model or service host may mint a grant or infer its issuer from a
+chain name. The grant-authority key is BP03's grant domain plus the exact full
+applicable product lineage and WorkOrder identity, distinct from BP01's key.
+One logical WorkOrder-grant slot and a separate slot for each Run serialize their
+identity claims, absence/predecessor and parent comparisons, immutable revisions,
+current slots, idempotency dispositions and durable publication intents locally.
+Sibling grants cannot replace one another. Conflicting/multiple heads fail closed.",OU36-AT-W03|OU36-AT-W05|OU36-AT-W06|OU36-AT-W07|OU36-AT-W08|OU36-AT-W09|OU36-AT-W10|OU36-AT-W11|OU36-AT-W12,
+OU36-S016,04_SECURITY_TENANCY_AND_DATA_GOVERNANCE.md,972,972,retained_text_r36; old_scope_not_new_proof,"| Child or operation widens scope, capability, target, purpose, source cut, time, or use count | Reject. |",OU36-AT-W03,
+OU36-S017,DECISIONS.md,1719,1719,retained_text_r36; old_scope_not_new_proof,"| Child grant or operation widens scope, capability, target, purpose, source cut, time, or use count | Reject. |",OU36-AT-W03,
+OU36-S018,04_SECURITY_TENANCY_AND_DATA_GOVERNANCE.md,512,545,retained_text_r36; old_scope_not_new_proof,"Only the existing BP03 Authorization Authority issues immutable
+`WorkOrderCapabilityGrant` and `AgentRunCapabilityGrant` revisions and owns their
+current dispositions. BP01 consumes references and owns execution; it never
+issues or seals these grants. A Contract codec, read model, Provider, service
+host or caller cannot supply the missing authority. The allocation here is an
+explicit architecture rule, not an inference from an authorization-chain name
+or the issuer of a different decision.
+
+### Identity, scope and local serialization
+
+Both grant kinds are versioned authority-owned identities under BP00's closed
+internal identity rules. Each exact reference binds kind, BP03 namespace owner,
+non-recycled logical grant identity, immutable revision and canonical payload
+Digest. A display name, storage key or `latest` alias is not that reference.
+Contract selects the lossless representation, not a different producer.
+
+The BP03 grant-authority key comprises its grant domain, the full product lineage
+applicable to the WorkOrder, and that exact WorkOrder identity. It is distinct
+from BP01's execution key. Within this finite profile there is one logical
+WorkOrder-grant slot for that WorkOrder and one logical Run-grant slot for each
+exact AgentRun. BP03 atomically claims each logical grant identity and its slot;
+no second identity may bypass an occupied slot. Siblings have independent slots.
+All ancestors in this grant tree serialize under that same BP03 key, without
+moving the execution tree or external sources into its transaction.
+
+First issuance compares expected absence of the exact grant identity and slot.
+A successor compares its exact current predecessor identity/revision/Digest and
+every required parent grant head under that BP03 key. One local transaction
+commits the comparison, immutable grant revision, that grant's current slot,
+request idempotency/disposition and durable publication intent. Same-idempotency
+same-payload replay returns the same historical disposition and references,
+without a new grant or permission; a different payload, competing initial claim,
+stale predecessor, fork or competing successor creates no second current head.
+Damaged or multiply-current state remains unresolved, never last-write-wins.",OU36-AT-W03|OU36-AT-W06|OU36-AT-W07|OU36-AT-W08|OU36-AT-W09|OU36-AT-W11,
+OU36-S019,DECISIONS.md,1559,1573,retained_text_r36; old_scope_not_new_proof,"Grant references bind the BP03 namespace owner, non-recycled identity, immutable
+revision and payload Digest; every member04 dimension and source is explicit.
+First issuance compares exact expected absence, successors compare the current
+grant predecessor and all required parent heads. Same-payload idempotent replay
+is historical only. New bounds cannot exceed either their prior grant or any
+current upstream bound. Changed proposal/target, competing initial claim,
+reordered lineage, stale parent or changed idempotency payload cannot borrow a
+positive grant. Existing-target successors prove their creation-bound lineage.
+
+A planned grant proves no current WorkOrder/Run, ownership or business right.
+BP01 creation/spawn failure leaves an unfulfilled/orphan grant, never an active
+child or rollback of BP03 history. Only an exact retry meeting all original
+current predicates may apply. Activation/handoff/dispatch require the committed
+BP01 creation binding and independently current eligibility and authorization.
+Handoff never creates or widens a grant.",OU36-AT-W03|OU36-AT-W06|OU36-AT-W07|OU36-AT-W08|OU36-AT-W09|OU36-AT-W11,
+OU36-S020,DECISIONS.md,1575,1590,retained_text_r36; old_scope_not_new_proof,"The grant source is BP03's own committed history/per-grant current slots, read
+under its grant key with an exact committed cut, requested identities, ancestor
+heads and explicit restrictions/gaps. BusinessApplication issuer-current,
+projection/status, BP01 execution and other owners' sources remain independent.
+Parent/issuer revocation, supersession, expiry/exhaustion or unknown required
+input blocks new descendant/old-OAD consumption even if local child bytes stay
+unchanged. Parent reduction and child derivation serialize under the BP03 key;
+an earlier child commitment remains history, not a later exemption.
+
+A source read is knowledge at its cut, not a cross-owner transaction, one-use
+admission or physical fence. Consumers must prove current applicability at their
+actual accepted boundary; a read preceding a later revocation/creation/effect
+race cannot prove that ordering on its own. Unknown ordering stops new use.
+Grant derivation does not consume approval reservations, issue Credential grants,
+perform accounting or move execution state. The separate approval-use writer/key
+and atomic OAD use boundary remain unresolved by this allocation.",OU36-AT-W03|OU36-AT-W11,
+OU36-S021,04_SECURITY_TENANCY_AND_DATA_GOVERNANCE.md,127,140,retained_text_r36; old_scope_not_new_proof,"The decision does not dispatch, complete, cancel, reconcile, deliver, or account
+for the operation. Every side-effecting dispatch consumes the exact current
+`authorized` decision and revalidates all applicable current revisions at that
+boundary. A previous authorization, model-generated intent, Prompt, Context,
+Conversation, History, Memory, retrieval result, Tool/Provider output, Skill,
+Artifact, callback, receipt, AuditRecord, RuntimeRecording, telemetry signal, or
+historical success cannot authorize the current side effect.
+
+Missing, stale, revoked, expired, superseded, conflicting, cross-lineage,
+cross-WorkOrder, cross-AgentRun, cross-operation, cross-target, widened, or
+unresolvable input yields `denied` or `unresolved` according to the accepted
+reason; it never defaults to `authorized`. Revocation blocks new consumption and
+governed continuation without rewriting historical decisions or successful
+effects.",OU36-AT-W04|OU36-AT-W11,
+OU36-S022,DECISIONS.md,1521,1527,retained_text_r36; old_scope_not_new_proof,"Only BP03 Authorization Authority issues `OperationAuthorizationDecision` with
+exact outcome `authorized`, `denied`, or `unresolved`. Every side-effecting
+dispatch consumes one exact current authorized decision and revalidates its
+bound revisions. The decision does not dispatch, transition, complete,
+reconcile, deliver, or account for work. Historical authorization, model intent,
+Context content, Provider/Tool output, callback, Audit, recording, or telemetry
+cannot authorize a current operation.",OU36-AT-W04|OU36-AT-W05|OU36-AT-W11|OU36-AT-W12,
+OU36-S023,04_SECURITY_TENANCY_AND_DATA_GOVERNANCE.md,119,120,retained_text_r36; old_scope_not_new_proof,"Only the BP03 Authorization Authority issues an immutable
+`OperationAuthorizationDecision`. Its exact outcomes are:",OU36-AT-W04,
+OU36-S024,04_SECURITY_TENANCY_AND_DATA_GOVERNANCE.md,122,123,retained_text_r36; old_scope_not_new_proof,"- `authorized`: one exact operation may cross the stated side-effect boundary
+  while all bound inputs remain current;",OU36-AT-W04,
+OU36-S025,04_SECURITY_TENANCY_AND_DATA_GOVERNANCE.md,124,124,retained_text_r36; old_scope_not_new_proof,- `denied`: complete authoritative evaluation denies that operation; and,OU36-AT-W04,
+OU36-S026,04_SECURITY_TENANCY_AND_DATA_GOVERNANCE.md,125,125,retained_text_r36; old_scope_not_new_proof,- `unresolved`: current authority or a required input cannot be established.,OU36-AT-W04,
+OU36-S027,04_SECURITY_TENANCY_AND_DATA_GOVERNANCE.md,127,133,retained_text_r36; old_scope_not_new_proof,"The decision does not dispatch, complete, cancel, reconcile, deliver, or account
+for the operation. Every side-effecting dispatch consumes the exact current
+`authorized` decision and revalidates all applicable current revisions at that
+boundary. A previous authorization, model-generated intent, Prompt, Context,
+Conversation, History, Memory, retrieval result, Tool/Provider output, Skill,
+Artifact, callback, receipt, AuditRecord, RuntimeRecording, telemetry signal, or
+historical success cannot authorize the current side effect.",OU36-AT-W04|OU36-AT-W11,
+OU36-S028,04_SECURITY_TENANCY_AND_DATA_GOVERNANCE.md,489,498,retained_text_r36; old_scope_not_new_proof,"BP03 alone owns the OAD's committed identity and local consumability disposition.
+Within its authorization context it preserves ordered immutable restriction/
+successor knowledge, local predecessor comparisons, idempotency and durable
+publication/audit obligations; competing or damaged local histories stay
+unresolved. Its proof must cover all committed local restriction/successor
+knowledge through the stated cut and establish that no later restriction within
+that cut was omitted. Signing old authorized bytes is insufficient. This does
+not select a Grant key/per-Run head, change the approval-use writer/key or close
+the separate unresolved atomic OAD-use boundary; lossless encoding belongs to
+Contract, not a helper or caller.",OU36-AT-W05|OU36-AT-W10|OU36-AT-W11|OU36-AT-W12,
+OU36-S029,04_SECURITY_TENANCY_AND_DATA_GOVERNANCE.md,104,110,retained_text_r36; old_scope_not_new_proof,"Every arrow is reduction-only. Each immutable grant or decision binds the exact
+upstream identity and revision, BusinessApplication/ClientApplication/Tenant/
+Principal lineage, WorkOrder and AgentRun where applicable, authenticated
+`OperationActorRef`, capability Port/Profile and current lifecycle references,
+operation and target, purpose, source cut, applicable current authorization and
+policy inputs, time and use boundary, idempotency identity,
+payload Digest, and expected-current predecessor.",OU36-AT-W06|OU36-AT-W07|OU36-AT-W08|OU36-AT-W09,
+OU36-S030,04_SECURITY_TENANCY_AND_DATA_GOVERNANCE.md,500,508,retained_text_r36; old_scope_not_new_proof,"A source cut says nothing about restrictions committed after it. Local OAD
+consumability is not currentness of BusinessApplication issuer facts, grant
+ancestors, BP01 execution, BP02 lifecycle, Handling or original policy/time/use
+sources. Each original authority keeps its own proof/currentness responsibility.
+The actual consumer revalidates the OAD disposition and every applicable original
+input at its accepted action boundary. Revocation, drift or unprovable ordering
+stops new consumption; no cross-owner transaction, lease, one-use admission or
+physical fence is inferred. Initial WorkOrder/root creation still requires no
+second OAD or future execution/grant instance for its own admission.",OU36-AT-W07|OU36-AT-W09|OU36-AT-W11,
+OU36-S031,DECISIONS.md,1721,1721,retained_text_r36; old_scope_not_new_proof,| Same idempotency identity carries a different payload | Reject as conflict. |,OU36-AT-W10,
+OU36-S032,04_SECURITY_TENANCY_AND_DATA_GOVERNANCE.md,135,140,retained_text_r36; old_scope_not_new_proof,"Missing, stale, revoked, expired, superseded, conflicting, cross-lineage,
+cross-WorkOrder, cross-AgentRun, cross-operation, cross-target, widened, or
+unresolvable input yields `denied` or `unresolved` according to the accepted
+reason; it never defaults to `authorized`. Revocation blocks new consumption and
+governed continuation without rewriting historical decisions or successful
+effects.",OU36-AT-W11,
+OU36-S033,04_SECURITY_TENANCY_AND_DATA_GOVERNANCE.md,973,973,retained_text_r36; old_scope_not_new_proof,| Historical authorization exists but the current grant is revoked | New dispatch is denied or unresolved. |,OU36-AT-W11,
+OU36-S034,04_SECURITY_TENANCY_AND_DATA_GOVERNANCE.md,975,975,retained_text_r36; old_scope_not_new_proof,| Exact authorized decision and every bound revision remain current at dispatch | The owning dispatch boundary may consume it; no success is inferred. |,OU36-AT-W11,
+OU36-S035,DECISIONS.md,1720,1720,retained_text_r36; old_scope_not_new_proof,| Historical authorization or content/observation asks for a privileged side effect | It supplies no current authority. |,OU36-AT-W11,
+OU36-S036,04_SECURITY_TENANCY_AND_DATA_GOVERNANCE.md,732,737,retained_text_r36; old_scope_not_new_proof,"When finite approval is required, the BP03 transaction that successfully issues
+the exact `authorized` OperationAuthorizationDecision is the semantic use
+producer. It atomically consumes exactly one current ApprovalUseReservation and
+creates its immutable consumed successor under expected-current. Authorization
+is the governed use of approval; later dispatch or external side-effect success
+is not the use producer.",OU36-AT-W12,
+OU36-S037,04_SECURITY_TENANCY_AND_DATA_GOVERNANCE.md,984,984,retained_text_r36; old_scope_not_new_proof,"| Authorization committed but dispatch later fails, times out, or remains unknown | Keep the use consumed; execution observations cannot restore approval. |",OU36-AT-W12|OU36-C-W19,
+OU36-S038,DECISIONS.md,1777,1781,retained_text_r36; old_scope_not_new_proof,"When finite approval is required, the BP03 transaction that successfully issues
+the exact `authorized` OperationAuthorizationDecision is the semantic use
+producer. It atomically consumes one current ApprovalUseReservation and creates
+its immutable consumed successor under expected-current. Authorization is the
+governed use; later dispatch or external side-effect success is not the producer.",OU36-AT-W12,
+OU36-S039,DECISIONS.md,1809,1809,retained_text_r36; old_scope_not_new_proof,"| Authorization committed but dispatch later fails, times out, or remains unknown | Keep the use consumed; execution observations cannot restore approval. |",OU36-AT-W12|OU36-C-W19,
+OU36-S040,04_SECURITY_TENANCY_AND_DATA_GOVERNANCE.md,710,715,retained_text_r36; old_scope_not_new_proof,"An `ApprovalRequest`, `ApprovalDecision`, `ApprovalGrant`,
+`ApprovalUseReservation`, approval-use successor, WorkOrder control command, and
+`SystemSafetyInterventionDecision` are distinct facts. Eligibility to request,
+the request itself, human or service observation, an approved decision, a
+finite-use grant, reservation, consumption, release, expiry, and revocation do
+not imply one another.",OU36-C-W16,
+OU36-S041,04_SECURITY_TENANCY_AND_DATA_GOVERNANCE.md,1007,1007,retained_text_r36; old_scope_not_new_proof,"| Approval is `granted` | It does not imply operation authorization, Credential use, or execution transition. |",OU36-C-W16,
+OU36-S042,DECISIONS.md,1760,1767,retained_text_r36; old_scope_not_new_proof,"`ApprovalRequest`, `ApprovalDecision`, `ApprovalGrant`,
+`ApprovalUseReservation`, each approval-use successor, a WorkOrder control
+command, and `SystemSafetyInterventionDecision` are distinct facts. Only BP03
+Approval and Control Authority issues `ApprovalDecision` with exact outcome
+`granted`, `denied`, or `unresolved`. Only `granted` may create one immutable
+ApprovalGrant binding exact subject, lineage, approver authority, action,
+purpose, scope, validity, maximum use count, current authorization inputs,
+reason, and expected-current or expected-absence boundary.",OU36-C-W16|OU36-C-W17,
+OU36-S043,DECISIONS.md,1923,1924,retained_text_r36; old_scope_not_new_proof,"- Approval eligibility, execution transition, and reliable cross-context
+  application have one-way interfaces and no mutable counter shortcut.",OU36-C-W16|OU36-C-W18,
+OU36-S044,04_SECURITY_TENANCY_AND_DATA_GOVERNANCE.md,717,722,retained_text_r36; old_scope_not_new_proof,"Only the BP03 Approval/Control Authority issues an immutable
+`ApprovalDecision`. Its outcomes are `granted`, `denied`, or `unresolved`. A
+`granted` decision may create one immutable `ApprovalGrant` with exact subject,
+lineage, approver authority, requested action, purpose, scope, validity, maximum
+use count, current authorization inputs, reason, and expected-current or
+expected-absence boundary. `denied` and `unresolved` create no grant.",OU36-C-W17,
+OU36-S045,04_SECURITY_TENANCY_AND_DATA_GOVERNANCE.md,981,981,retained_text_r36; old_scope_not_new_proof,| Two different operations race for the final grant use | At most one reservation succeeds under expected-current. |,OU36-C-W18,
+OU36-S046,04_SECURITY_TENANCY_AND_DATA_GOVERNANCE.md,982,982,retained_text_r36; old_scope_not_new_proof,| Same reservation payload is retried | Resolve idempotently; do not consume twice. |,OU36-C-W18,
+OU36-S047,DECISIONS.md,1769,1775,retained_text_r36; old_scope_not_new_proof,"Finite-use eligibility is derived from an immutable grant/use chain, never a
+mutable `used_count`. One `ApprovalUseReservation` binds one exact grant
+revision, operation, actor, idempotency identity, payload Digest, remaining-use
+watermark, and expected-current predecessor. Competing last-use reservations
+cannot both succeed. Same-idempotency same-payload replay resolves to the same
+reservation; different payload, stale/revoked/expired grant, or cross-operation
+reuse fails closed.",OU36-C-W18,
+OU36-S048,DECISIONS.md,1806,1806,retained_text_r36; old_scope_not_new_proof,| Two operations race for the final use | At most one reservation succeeds under expected-current. |,OU36-C-W18,
+OU36-S049,DECISIONS.md,1807,1807,retained_text_r36; old_scope_not_new_proof,| Same reservation payload is retried | Resolve idempotently without double consumption. |,OU36-C-W18,
+OU36-S050,04_SECURITY_TENANCY_AND_DATA_GOVERNANCE.md,739,745,retained_text_r36; old_scope_not_new_proof,"A reservation may receive one explicit released successor only when no
+authorized OperationAuthorizationDecision was committed against it. A denied or
+unresolved authorization does not consume it. Once authorization committed,
+later dispatch failure, timeout, cancellation, unknown/possibly-dispatched state,
+or reconciliation cannot restore the use. BP04 owns reliable propagation and
+reconciliation of the already decided facts, not consume/release semantics.
+Audit, retry, or manual counter edits cannot repair the chain.",OU36-C-W19,
+OU36-S051,04_SECURITY_TENANCY_AND_DATA_GOVERNANCE.md,983,983,retained_text_r36; old_scope_not_new_proof,| Authorization decision is denied or unresolved and no authorized decision committed | One explicit release successor may restore semantic availability. |,OU36-C-W19,
+OU36-S052,04_SECURITY_TENANCY_AND_DATA_GOVERNANCE.md,985,985,retained_text_r36; old_scope_not_new_proof,| Audit claims the use was restored | Audit does not change the grant/use chain. |,OU36-C-W19,
+OU36-S053,DECISIONS.md,1783,1789,retained_text_r36; old_scope_not_new_proof,"A reservation may receive one explicit released successor only when no
+authorized OperationAuthorizationDecision committed against it. Denied or
+unresolved authorization does not consume it. Once authorization committed,
+later dispatch failure, timeout, cancellation, unknown/possibly-dispatched state,
+or reconciliation cannot restore the use. BP04 owns reliable propagation and
+reconciliation of decided facts, not consume/release semantics. Audit, retry, or
+manual edits cannot repair the chain.",OU36-C-W19,
+OU36-S054,DECISIONS.md,1808,1808,retained_text_r36; old_scope_not_new_proof,| Authorization is denied or unresolved and no authorized decision committed | One explicit release successor may be created. |,OU36-C-W19,
+OU36-S055,DECISIONS.md,1810,1810,retained_text_r36; old_scope_not_new_proof,| Audit or timeout claims a use was restored | The grant/use chain remains unchanged. |,OU36-C-W19,
+OU36-S056,04_SECURITY_TENANCY_AND_DATA_GOVERNANCE.md,761,767,r36_native,"The existing BP03 Authorization Authority, in its Operation Authorization
+logical context, is the sole writer of ApprovalUseReservation, every reserved,
+released or consumed successor, the immutable grant-use state/watermarks and
+their current slots. Approval/Control Authority remains the sole issuer of
+ApprovalDecision, ApprovalGrant and SystemSafetyInterventionDecision. Its grant
+and current disposition are independent authenticated inputs; the use writer
+does not change a grant, its maximum use count or another authority's facts.",OU36-K01,OU36-A14
+OU36-S057,DECISIONS.md,1816,1822,r36_native,"The existing BP03 Authorization Authority, in its Operation Authorization
+logical context, is the sole writer of ApprovalUseReservation, every reserved,
+released or consumed successor, the immutable grant-use state/watermarks and
+their current slots. Approval/Control Authority remains the sole issuer of
+ApprovalDecision, ApprovalGrant and SystemSafetyInterventionDecision. Its grant
+and current disposition are independent authenticated inputs; the use writer
+does not change a grant, its maximum use count or another authority's facts.",OU36-K01,OU36-A14
+OU36-S058,04_SECURITY_TENANCY_AND_DATA_GOVERNANCE.md,769,779,r36_native,"The governing operation-authorization allocation for an exact lineage/operation
+boundary is fixed by independently provisioned current BP03 governance, before
+evaluating this request. Neither a request, Lineage authentication alone nor an
+empty local store selects that allocation. Missing, overlapping, conflicting or
+unknown assignment blocks positive issuance. Each ApprovalGrant immutably binds
+the one exact Operation Authorization authority identity/allocation permitted to
+own its use chain. Approval/Control Authority consumes that independently fixed
+assignment when issuing the grant; it cannot create or widen the assignment.
+A reservation and OAD must match it. The same grant cannot first initialize use
+under two allocations even if both local stores report absence. An older grant
+without this exact binding is not silently treated as a fresh usable grant.",OU36-K02,OU36-A15
+OU36-S059,DECISIONS.md,1824,1834,r36_native,"The governing operation-authorization allocation for an exact lineage/operation
+boundary is fixed by independently provisioned current BP03 governance, before
+evaluating this request. Neither a request, Lineage authentication alone nor an
+empty local store selects that allocation. Missing, overlapping, conflicting or
+unknown assignment blocks positive issuance. Each ApprovalGrant immutably binds
+the one exact Operation Authorization authority identity/allocation permitted to
+own its use chain. Approval/Control Authority consumes that independently fixed
+assignment when issuing the grant; it cannot create or widen the assignment.
+A reservation and OAD must match it. The same grant cannot first initialize use
+under two allocations even if both local stores report absence. An older grant
+without this exact binding is not silently treated as a fresh usable grant.",OU36-K02,OU36-A15
+OU36-S060,04_SECURITY_TENANCY_AND_DATA_GOVERNANCE.md,781,789,r36_native,"All OAD issuance, own OAD restriction/currentness changes and approval-use changes
+for one exact non-recycled BP03 operation-authorization authority-state
+allocation serialize under one common authority key: that exact authority
+identity and allocation identity in the Operation Authorization key domain.
+The same allocation key covers all its grants and operations, including OADs
+without finite approval. Separate current slots remain for each exact grant-use
+chain, reservation and OAD; the common key is not one global head that supersedes
+unrelated facts. It is distinct from every WorkOrder/AgentRun capability-grant
+key, BP01 execution key and Approval/Control Authority key, even on one host.",OU36-K03|OU36-K12,OU36-A13|OU36-A14
+OU36-S061,DECISIONS.md,1836,1844,r36_native,"All OAD issuance, own OAD restriction/currentness changes and approval-use changes
+for one exact non-recycled BP03 operation-authorization authority-state
+allocation serialize under one common authority key: that exact authority
+identity and allocation identity in the Operation Authorization key domain.
+The same allocation key covers all its grants and operations, including OADs
+without finite approval. Separate current slots remain for each exact grant-use
+chain, reservation and OAD; the common key is not one global head that supersedes
+unrelated facts. It is distinct from every WorkOrder/AgentRun capability-grant
+key, BP01 execution key and Approval/Control Authority key, even on one host.",OU36-K03|OU36-K12,OU36-A13|OU36-A14
+OU36-S062,04_SECURITY_TENANCY_AND_DATA_GOVERNANCE.md,791,796,r36_native,"A live grant/use chain, request or OAD cannot be rerouted to a fresh allocation
+or another per-grant/operation key to bypass recorded consumption or idempotency.
+Restore retains committed use and request history. Missing history, unproved
+authoritative absence or unknown allocation continuity blocks new positive use;
+it does not initialize an empty chain. Migration/repartitioning requires a new
+accepted allocation and continuity decision, not an Application optimization.",OU36-K04,OU36-A11
+OU36-S063,DECISIONS.md,1846,1851,r36_native,"A live grant/use chain, request or OAD cannot be rerouted to a fresh allocation
+or another per-grant/operation key to bypass recorded consumption or idempotency.
+Restore retains committed use and request history. Missing history, unproved
+authoritative absence or unknown allocation continuity blocks new positive use;
+it does not initialize an empty chain. Migration/repartitioning requires a new
+accepted allocation and continuity decision, not an Application optimization.",OU36-K04,OU36-A11
+OU36-S064,04_SECURITY_TENANCY_AND_DATA_GOVERNANCE.md,798,805,r36_native,"The immutable use-state chain is derived from one exact authenticated grant
+revision and its maximum use bound. A successful reservation compares its
+current use-state/watermark and capacity, commits one exact reservation, the
+new immutable use-state/current slots, request disposition and durable
+publication intent together. Committed consumed uses plus outstanding current
+reservations cannot exceed that grant bound. The first use-state creation needs
+proved authoritative absence under the same key and current lawful grant input;
+neither a caller's zero counter nor unavailable storage proves absence.",OU36-K05,OU36-A01|OU36-A12
+OU36-S065,DECISIONS.md,1853,1860,r36_native,"The immutable use-state chain is derived from one exact authenticated grant
+revision and its maximum use bound. A successful reservation compares its
+current use-state/watermark and capacity, commits one exact reservation, the
+new immutable use-state/current slots, request disposition and durable
+publication intent together. Committed consumed uses plus outstanding current
+reservations cannot exceed that grant bound. The first use-state creation needs
+proved authoritative absence under the same key and current lawful grant input;
+neither a caller's zero counter nor unavailable storage proves absence.",OU36-K05,OU36-A01|OU36-A12
+OU36-S066,04_SECURITY_TENANCY_AND_DATA_GOVERNANCE.md,807,815,r36_native,"Idempotency claims use the exact authority allocation, governed request kind,
+declared lineage namespace and complete declared request identity. Grant,
+reservation, actor, operation, target and all other bound input selections are
+payload, not a way to route the same identity to another serialization key.
+Same identity/payload returns the recorded reservation or OAD disposition;
+changing the payload, including selecting another grant/reservation or operation,
+conflicts. Reservation, OAD and release request kinds have distinct claim spaces
+with exact causal references. A new request identity cannot bypass exhausted
+capacity, consume one reservation twice or recreate an already committed use.",OU36-K06,OU36-A02|OU36-A03|OU36-A12
+OU36-S067,DECISIONS.md,1862,1870,r36_native,"Idempotency claims use the exact authority allocation, governed request kind,
+declared lineage namespace and complete declared request identity. Grant,
+reservation, actor, operation, target and all other bound input selections are
+payload, not a way to route the same identity to another serialization key.
+Same identity/payload returns the recorded reservation or OAD disposition;
+changing the payload, including selecting another grant/reservation or operation,
+conflicts. Reservation, OAD and release request kinds have distinct claim spaces
+with exact causal references. A new request identity cannot bypass exhausted
+capacity, consume one reservation twice or recreate an already committed use.",OU36-K06,OU36-A02|OU36-A03|OU36-A12
+OU36-S068,04_SECURITY_TENANCY_AND_DATA_GOVERNANCE.md,817,826,r36_native,"When finite approval is required, one transaction under this common key commits
+the exact authorized OAD, consumes exactly one current reservation, creates its
+immutable consumed successor, advances the corresponding immutable use-state
+and current slots, commits the OAD/request idempotency disposition, and records
+durable publication plus any required expected-audit obligation. Every member
+commits or none does. No Approval/Control, Lineage, BP01, BP04, Audit record or
+external source fact is written by this transaction. All original grant,
+authorization, policy and currentness conditions remain required; the source
+protocol must establish their applicability at this boundary. Unknown source or
+revocation ordering produces no authorized OAD/use commit.",OU36-K07,OU36-A04|OU36-A05
+OU36-S069,DECISIONS.md,1872,1881,r36_native,"When finite approval is required, one transaction under this common key commits
+the exact authorized OAD, consumes exactly one current reservation, creates its
+immutable consumed successor, advances the corresponding immutable use-state
+and current slots, commits the OAD/request idempotency disposition, and records
+durable publication plus any required expected-audit obligation. Every member
+commits or none does. No Approval/Control, Lineage, BP01, BP04, Audit record or
+external source fact is written by this transaction. All original grant,
+authorization, policy and currentness conditions remain required; the source
+protocol must establish their applicability at this boundary. Unknown source or
+revocation ordering produces no authorized OAD/use commit.",OU36-K07,OU36-A04|OU36-A05
+OU36-S070,04_SECURITY_TENANCY_AND_DATA_GOVERNANCE.md,822,826,r36_native,"commits or none does. No Approval/Control, Lineage, BP01, BP04, Audit record or
+external source fact is written by this transaction. All original grant,
+authorization, policy and currentness conditions remain required; the source
+protocol must establish their applicability at this boundary. Unknown source or
+revocation ordering produces no authorized OAD/use commit.",OU36-K08,OU36-A04|OU36-A10
+OU36-S071,DECISIONS.md,1877,1881,r36_native,"commits or none does. No Approval/Control, Lineage, BP01, BP04, Audit record or
+external source fact is written by this transaction. All original grant,
+authorization, policy and currentness conditions remain required; the source
+protocol must establish their applicability at this boundary. Unknown source or
+revocation ordering produces no authorized OAD/use commit.",OU36-K08,OU36-A04|OU36-A10
+OU36-S072,04_SECURITY_TENANCY_AND_DATA_GOVERNANCE.md,828,836,r36_native,"Denied or unresolved OAD issuance does not consume the reservation. A release
+compares the exact current reservation and proves under the same serialized
+history that no authorized OAD committed against it, then atomically writes its
+one immutable released successor, use-state/current slots, request disposition
+and publication intent. A consumed reservation cannot be released. Grant expiry,
+revocation or a release does not issue a new grant or restore its authority;
+every later reservation still needs current independent inputs. Timeout, crash,
+dispatch failure, cancellation, possibly-dispatched state, Audit or manual edits
+cannot create a release or restore consumed capacity.",OU36-K09,OU36-A07|OU36-A08
+OU36-S073,DECISIONS.md,1883,1891,r36_native,"Denied or unresolved OAD issuance does not consume the reservation. A release
+compares the exact current reservation and proves under the same serialized
+history that no authorized OAD committed against it, then atomically writes its
+one immutable released successor, use-state/current slots, request disposition
+and publication intent. A consumed reservation cannot be released. Grant expiry,
+revocation or a release does not issue a new grant or restore its authority;
+every later reservation still needs current independent inputs. Timeout, crash,
+dispatch failure, cancellation, possibly-dispatched state, Audit or manual edits
+cannot create a release or restore consumed capacity.",OU36-K09,OU36-A07|OU36-A08
+OU36-S074,04_SECURITY_TENANCY_AND_DATA_GOVERNANCE.md,832,836,r36_native,"and publication intent. A consumed reservation cannot be released. Grant expiry,
+revocation or a release does not issue a new grant or restore its authority;
+every later reservation still needs current independent inputs. Timeout, crash,
+dispatch failure, cancellation, possibly-dispatched state, Audit or manual edits
+cannot create a release or restore consumed capacity.",OU36-K10,OU36-A09
+OU36-S075,DECISIONS.md,1887,1891,r36_native,"and publication intent. A consumed reservation cannot be released. Grant expiry,
+revocation or a release does not issue a new grant or restore its authority;
+every later reservation still needs current independent inputs. Timeout, crash,
+dispatch failure, cancellation, possibly-dispatched state, Audit or manual edits
+cannot create a release or restore consumed capacity.",OU36-K10,OU36-A09
+OU36-S076,04_SECURITY_TENANCY_AND_DATA_GOVERNANCE.md,838,844,r36_native,"A crash before the transaction commits leaves no partial authorized OAD/use
+result. A crash after commit but before reply/publication replays that committed
+result and publication obligation, without consuming again. Replay returns
+historical facts, not fresh permission; every dispatch still proves all current
+inputs at its actual boundary. BP04 propagates/reconciles decided facts and
+effects but never chooses consume/release. This allocation supplies no real
+source authentication, physical transaction implementation or execution result.",OU36-K11,OU36-A02|OU36-A05|OU36-A06
+OU36-S077,DECISIONS.md,1893,1899,r36_native,"A crash before the transaction commits leaves no partial authorized OAD/use
+result. A crash after commit but before reply/publication replays that committed
+result and publication obligation, without consuming again. Replay returns
+historical facts, not fresh permission; every dispatch still proves all current
+inputs at its actual boundary. BP04 propagates/reconciles decided facts and
+effects but never chooses consume/release. This allocation supplies no real
+source authentication, physical transaction implementation or execution result.",OU36-K11,OU36-A02|OU36-A05|OU36-A06
+OU36-S078,04_SECURITY_TENANCY_AND_DATA_GOVERNANCE.md,850,850,r36_native,| A1 | Two operations reserve the final use under one allocation | At most one successful reservation/current use-state transition |,OU36-A01,
+OU36-S079,DECISIONS.md,1905,1905,r36_native,| A1 | Two operations reserve the final use under one allocation | At most one successful reservation/current use-state transition |,OU36-A01,
+OU36-S080,04_SECURITY_TENANCY_AND_DATA_GOVERNANCE.md,851,851,r36_native,| A2 | Same reservation/OAD identity and payload retried before or after commit reply loss | Return same disposition; no double reservation or consumption |,OU36-A02,
+OU36-S081,DECISIONS.md,1906,1906,r36_native,| A2 | Same reservation/OAD identity and payload retried before or after commit reply loss | Return same disposition; no double reservation or consumption |,OU36-A02,
+OU36-S082,04_SECURITY_TENANCY_AND_DATA_GOVERNANCE.md,852,852,r36_native,"| A3 | Same OAD identity changes grant/reservation/actor/operation payload | Conflict under the common key, not a second per-grant route |",OU36-A03,
+OU36-S083,DECISIONS.md,1907,1907,r36_native,"| A3 | Same OAD identity changes grant/reservation/actor/operation payload | Conflict under the common key, not a second per-grant route |",OU36-A03,
+OU36-S084,04_SECURITY_TENANCY_AND_DATA_GOVERNANCE.md,853,853,r36_native,"| A4 | Authorized finite-use OAD transaction commits | Exact OAD, one consume, consumed successor, use-state/current slots, idempotency and durable obligations all commit |",OU36-A04,
+OU36-S085,DECISIONS.md,1908,1908,r36_native,"| A4 | Authorized finite-use OAD transaction commits | Exact OAD, one consume, consumed successor, use-state/current slots, idempotency and durable obligations all commit |",OU36-A04,
+OU36-S086,04_SECURITY_TENANCY_AND_DATA_GOVERNANCE.md,854,854,r36_native,"| A5 | Crash before commit, including after any uncommitted member was prepared | No partial authorized OAD/use result; retry can commit at most one complete result |",OU36-A05,
+OU36-S087,DECISIONS.md,1909,1909,r36_native,"| A5 | Crash before commit, including after any uncommitted member was prepared | No partial authorized OAD/use result; retry can commit at most one complete result |",OU36-A05,
+OU36-S088,04_SECURITY_TENANCY_AND_DATA_GOVERNANCE.md,855,855,r36_native,| A6 | Crash after commit before publication/reply | Replay exact result/publication obligations; use remains consumed |,OU36-A06,
+OU36-S089,DECISIONS.md,1910,1910,r36_native,| A6 | Crash after commit before publication/reply | Replay exact result/publication obligations; use remains consumed |,OU36-A06,
+OU36-S090,04_SECURITY_TENANCY_AND_DATA_GOVERNANCE.md,856,856,r36_native,"| A7 | Denied/unresolved OAD followed by lawful release, no authorized OAD ever committed | Explicit current released successor may restore capacity only; no grant or effect authority |",OU36-A07,
+OU36-S091,DECISIONS.md,1911,1911,r36_native,"| A7 | Denied/unresolved OAD followed by lawful release, no authorized OAD ever committed | Explicit current released successor may restore capacity only; no grant or effect authority |",OU36-A07,
+OU36-S092,04_SECURITY_TENANCY_AND_DATA_GOVERNANCE.md,857,857,r36_native,| A8 | Release races authorized OAD consumption | One serialized result wins; a consumed reservation never releases |,OU36-A08,
+OU36-S093,DECISIONS.md,1912,1912,r36_native,| A8 | Release races authorized OAD consumption | One serialized result wins; a consumed reservation never releases |,OU36-A08,
+OU36-S094,04_SECURITY_TENANCY_AND_DATA_GOVERNANCE.md,858,858,r36_native,| A9 | Dispatch fails/timeouts/cancels/remains unknown after authorization | Keep consumed; BP04 cannot undo the use |,OU36-A09,
+OU36-S095,DECISIONS.md,1913,1913,r36_native,| A9 | Dispatch fails/timeouts/cancels/remains unknown after authorization | Keep consumed; BP04 cannot undo the use |,OU36-A09,
+OU36-S096,04_SECURITY_TENANCY_AND_DATA_GOVERNANCE.md,859,859,r36_native,| A10 | Grant/source revocation race has no proved ordering at use boundary | No authorized OAD/use commit; retain denied/unresolved knowledge |,OU36-A10,
+OU36-S097,DECISIONS.md,1914,1914,r36_native,| A10 | Grant/source revocation race has no proved ordering at use boundary | No authorized OAD/use commit; retain denied/unresolved knowledge |,OU36-A10,
+OU36-S098,04_SECURITY_TENANCY_AND_DATA_GOVERNANCE.md,860,860,r36_native,| A11 | Old grant restored into empty storage or redirected to fresh allocation | Block until authoritative history/continuity is proved; no reset or double use |,OU36-A11,
+OU36-S099,DECISIONS.md,1915,1915,r36_native,| A11 | Old grant restored into empty storage or redirected to fresh allocation | Block until authoritative history/continuity is proved; no reset or double use |,OU36-A11,
+OU36-S100,04_SECURITY_TENANCY_AND_DATA_GOVERNANCE.md,861,861,r36_native,| A12 | Another grant or new request name is selected after capacity exhaustion | No bypass of that grant's bound or prior reservation consumption |,OU36-A12,
+OU36-S101,DECISIONS.md,1916,1916,r36_native,| A12 | Another grant or new request name is selected after capacity exhaustion | No bypass of that grant's bound or prior reservation consumption |,OU36-A12,
+OU36-S102,04_SECURITY_TENANCY_AND_DATA_GOVERNANCE.md,862,862,r36_native,"| A13 | An OAD without finite approval | Same OAD key/idempotency/current-input rules, no reservation invented |",OU36-A13,
+OU36-S103,DECISIONS.md,1917,1917,r36_native,"| A13 | An OAD without finite approval | Same OAD key/idempotency/current-input rules, no reservation invented |",OU36-A13,
+OU36-S104,04_SECURITY_TENANCY_AND_DATA_GOVERNANCE.md,863,863,r36_native,"| A14 | WorkOrder Grant key, Approval/Control writer, shared host or Audit offered as use authority | Reject; they do not own this chain or co-commit |",OU36-A14,
+OU36-S105,DECISIONS.md,1918,1918,r36_native,"| A14 | WorkOrder Grant key, Approval/Control writer, shared host or Audit offered as use authority | Reject; they do not own this chain or co-commit |",OU36-A14,
+OU36-S106,04_SECURITY_TENANCY_AND_DATA_GOVERNANCE.md,864,864,r36_native,"| A15 | Same grant is first presented to two existing authority allocations, each with no local use history | Only its immutable independently governed allocation binding is eligible; other/overlapping/unknown assignments cannot initialize capacity |",OU36-A15,
+OU36-S107,DECISIONS.md,1919,1919,r36_native,"| A15 | Same grant is first presented to two existing authority allocations, each with no local use history | Only its immutable independently governed allocation binding is eligible; other/overlapping/unknown assignments cannot initialize capacity |",OU36-A15,

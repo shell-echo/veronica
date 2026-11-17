@@ -1,5 +1,9 @@
 # C2/C3当前收口路径
 
+[CT315 r36 OAD/use当前处置](R36_OAD_USE_DISPOSITION.md)in_progress：139原父、
+43工作/107精确源和Core67工作清单形成，定向验证/双审待闭；原表/机器保持。
+完整C2/C3、其余Core传递、Scenario迁移及Memory/Provider/OAD强制C3仍待。
+
 [CT313 r36 Memory当前处置](R36_MEMORY_DISPOSITION.md)已接受有限C2：15父、
 50工作/48精确源、149direct415context源边核对通过，独立双审各0/0/0，原16列不改。
 owner已明不等C3闭合；全部case未执行，Provider/OAD/Scenario迁移及CT309传递核查仍待。

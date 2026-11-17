@@ -128,6 +128,9 @@ class AuthorizationContext:
     operation_boundary: q.Anchor
     sources: tuple
     bounds: q.Anchor
+    capability_port: q.Anchor
+    capability_profile: q.Anchor
+    lifecycle_inputs: tuple
     approval_inputs: tuple
     credential_inputs: tuple
     idempotency: str
@@ -341,10 +344,14 @@ def _handling(value):
         _anchors(item.sources, nonempty=True)
         _tuple(item.coverage, _coverage, nonempty=True)
         need(item.coverage == r.coverage, 'predicate-complete-classification-coverage')
+        need(item.outcome != 'allowed' or all(binding.outputs for coverage in item.coverage for binding in coverage.classifications),
+             'allowed-predicate-empty-classification-output')
         need(type(item.outcome) is str and item.outcome in ('allowed', 'denied', 'unresolved'), 'predicate-outcome')
         need(item.applicability != 'unresolved' or item.outcome != 'allowed', 'unknown-predicate-not-allowed')
     need(type(value.outcome) is str and value.outcome in ('allowed', 'denied', 'unresolved'), 'handling-outcome')
     need(value.outcome != 'allowed' or all(item.outcome == 'allowed' for item in r.predicates), 'allowed-handling-predicate-conflict')
+    need(value.outcome != 'allowed' or all(binding.outputs for coverage in r.coverage for binding in coverage.classifications),
+         'allowed-handling-empty-classification-output')
     s._text(value.reason)
     return _raw('DataHandlingDecision', value)
 
@@ -364,10 +371,11 @@ def _authorization(value):
     need(r.payload_digest == q._digest(payload(r.read)), 'original-read-payload-digest')
     x = r.context
     need(type(x) is AuthorizationContext, 'authorization-context')
-    for anchor in (x.workorder, x.agent_run, x.policy, x.handling, x.operation_boundary, x.bounds):
+    for anchor in (x.workorder, x.agent_run, x.policy, x.handling, x.operation_boundary, x.bounds, x.capability_port, x.capability_profile):
         q._anchor(anchor)
     need(x.handling.owner == HANDLER, 'authorization-handling-owner')
     _anchors(x.grants, nonempty=True)
+    _anchors(x.lifecycle_inputs, nonempty=True)
     _anchors(x.sources, nonempty=True)
     _anchors(x.approval_inputs)
     _anchors(x.credential_inputs)

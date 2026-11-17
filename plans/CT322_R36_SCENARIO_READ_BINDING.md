@@ -15,7 +15,7 @@
 consumer/occurrence、全closure Digest；原data侧DCD完整声明含自己subject/lineage/
 owner/provenance/evidence/policy/registry/output/order及发行比较，不从reader推dataowner。
 完整DHD逐coverage绑定相同DCD refs/outputs及四原predicate声明，BP03 finalOAD绑定
-原payload Digest/完整context/Handling，原Scenario owner披露声明独立绑定相同read。
+原payload Digest/完整context（显式capability Port/Profile/原lifecycle引用）/Handling，原Scenario owner披露声明独立绑定相同read。
 独立expected全声明先给定，再比较actual；known冲突不能被其它缺项遮蔽，缺项保unknown。
 
 比较直接套projectionread、只收allowed/verified Boolean和独立有限领域adapter：旧codec
@@ -63,3 +63,13 @@ current与40文件noGit各19项新read_binding合成测试通过，10路径/5链
 白名单/Git与工具/完整accepted输入pre/post通过。首轮把多frame native正文合成大JSON，
 被既有64KiB预算正确拒绝；已在完整native校验后改用有序Digest manifest，失败收据保留，
 未放宽工具/parser预算。旧suite按scope复用，精确candidate双独立只读审查待。
+
+## 首轮独立审查修正
+
+语义审查0/1/0、边界审查0/2/0，共两项P2：finalOAD缺显式capability Port/Profile及
+current lifecycle引用；两侧完整DCD皆缺时，空outputs与allowed predicate/Handling的
+已知矛盾被当普通missing。两项均以反例复现，原失败收据保留。补Port/Profile及非空
+lifecycle引用，参与完整JCS/独立比较/known fork；补缺失/漂移/重复/冲突。DHD/predicate
+本地先拒allowed引用空outputs，不等完整DCD存在；denied/unresolved空输出仍可表达。
+修正current及40文件noGit各24项通过，10路径/5链接及工具/accepted pre/post通过；
+精确修正candidate增量双独立复核待。引用真实性/current及所有准入边界仍未提升。

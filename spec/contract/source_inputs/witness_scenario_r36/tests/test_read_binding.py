@@ -40,7 +40,7 @@ class ReadBindingTests(unittest.TestCase):
         cls.handling=cls.handling_for(cls.classes)
         context=r.AuthorizationContext(anchor('workorder'),anchor('agent-run'),(anchor('wo-grant'),anchor('run-grant')),
             anchor('authorization-policy'),cls.dhd_ref(cls.handling),anchor('actual-read-boundary'),(anchor('authorization-source'),),
-            anchor('governed-bounds'),(),(),'authorization-request','expected_absence',None)
+            anchor('governed-bounds'),anchor('capability-port'),anchor('capability-profile'),(anchor('current-lifecycle'),),(),(),'authorization-request','expected_absence',None)
         cls.authorization=r.Authorization(r.Issued('BP03 Authorization Authority','oad-one','one'),
             r.AuthorizationRequest(cls.read,sha(cls.payload),context),'authorized','declared-allowed')
         cls.disclosure=r.Disclosure(f.f.SCENARIO,cls.read,anchor('scenario-disclosure-policy'),('named-recipient-only',),'allowed')
@@ -84,9 +84,34 @@ class ReadBindingTests(unittest.TestCase):
         self.assertEqual(call.call_count,1);self.assertEqual(r.payload(self.read),self.payload)
         self.assertEqual(out.payload_digest,sha(self.payload));self.assertEqual(out.classification_digests,tuple(self.dcd_ref(item).digest for item in self.classes))
         self.assertEqual(out.handling_digest,self.dhd_ref(self.handling).digest)
+        self.assertEqual(out.authorization_digest,sha(jcs_ascii(dict(profile='scenario-native-read-binding-v1',kind='OperationAuthorizationDecision',content=wire(self.authorization)))))
         self.assertEqual(out.missing,());self.assertEqual(out.blocked_by,())
         self.assertNotEqual(self.classes[0].request.owner,self.scope.actor)
         self.assertNotEqual(self.classes[0].request.lineage,self.scope.lineage)
+
+    def test_complete_oad_context_declares_capability_and_lifecycle_dimensions(self):
+        out=r.bind(**self.args())
+        self.assertEqual(out.missing,())
+        for name in ('capability_port','capability_profile','lifecycle_inputs'):
+            self.assertIn(name,vars(self.authorization.request.context))
+
+    def test_capability_profile_and_lifecycle_missing_drift_or_fork_never_pass(self):
+        context=self.authorization.request.context
+        for name,value in (('capability_port',anchor('different-port')),('capability_profile',anchor('different-profile')),
+                           ('lifecycle_inputs',(anchor('different-lifecycle'),))):
+            changed=replace(self.authorization,request=replace(self.authorization.request,context=replace(context,**{name:value})))
+            args=self.args();args['actual_authorization']=changed
+            with self.subTest(name=name),self.assertRaises(r.s.Rejection):r.bind(**args)
+        for name,value in (('capability_port',None),('capability_profile',None),('lifecycle_inputs',()),
+                           ('lifecycle_inputs',context.lifecycle_inputs*2),('lifecycle_inputs',list(context.lifecycle_inputs))):
+            changed=replace(self.authorization,request=replace(self.authorization.request,context=replace(context,**{name:value})))
+            with self.subTest(name=name,value=value),self.assertRaises(r.s.Rejection):r._authorization(changed)
+        known=context.lifecycle_inputs[0]
+        fork=replace(known,digest=sha(b'forked-lifecycle'))
+        changed=replace(self.authorization,request=replace(self.authorization.request,
+            context=replace(context,sources=(fork,))))
+        args=self.args();args.update(actual_authorization=changed,expected=replace(self.selection,authorization=changed))
+        with self.assertRaises(r.s.Rejection):r.bind(**args)
 
     def test_each_reader_scope_dimension_remains_independently_bound(self):
         for name in ('actor','lineage','query','consumer','occurrence','action','purpose','representation','destination','environment'):
@@ -141,6 +166,35 @@ class ReadBindingTests(unittest.TestCase):
             args=self.args();args.update(actual_handling=handling,actual_authorization=authorization,
                 expected=replace(self.selection,handling=handling,authorization=authorization))
             with self.subTest(outcome=outcome),self.assertRaises(r.s.Rejection):r.bind(**args)
+
+    def empty_output_handling(self,outcome,predicate_outcome):
+        coverage=(replace(self.handling.request.coverage[0],classifications=tuple(
+            replace(item,outputs=()) for item in self.handling.request.coverage[0].classifications)),)
+        predicates=tuple(replace(item,coverage=coverage,outcome=predicate_outcome) for item in self.handling.request.predicates)
+        return replace(self.handling,outcome=outcome,request=replace(self.handling.request,coverage=coverage,predicates=predicates))
+
+    def test_missing_both_dcds_cannot_hide_allowed_empty_output_coverage(self):
+        handling=self.empty_output_handling('allowed','allowed')
+        authorization=replace(self.authorization,request=replace(self.authorization.request,
+            context=replace(self.authorization.request.context,handling=self.dhd_ref(handling))))
+        args=self.args();args.update(actual_classifications=None,actual_handling=handling,actual_authorization=authorization,
+            expected=replace(self.selection,classifications=None,handling=handling,authorization=authorization))
+        with self.assertRaises(r.s.Rejection):r.bind(**args)
+
+    def test_nonpositive_handling_does_not_hide_allowed_predicate_empty_outputs(self):
+        with self.assertRaises(r.s.Rejection):r.handling_ref(self.empty_output_handling('denied','allowed'))
+
+    def test_nonpositive_empty_output_declarations_remain_representable(self):
+        for outcome,authorization_outcome in (('denied','denied'),('unresolved','unresolved')):
+            handling=self.empty_output_handling(outcome,outcome)
+            authorization=replace(self.authorization,outcome=authorization_outcome,request=replace(self.authorization.request,
+                context=replace(self.authorization.request.context,handling=self.dhd_ref(handling))))
+            args=self.args();args.update(actual_classifications=None,actual_handling=handling,actual_authorization=authorization,
+                expected=replace(self.selection,classifications=None,handling=handling,authorization=authorization))
+            out=r.bind(**args)
+            self.assertIn('actual-classifications',out.missing)
+            self.assertIn('actual-handling-'+outcome,out.blocked_by)
+            self.assertFalse(out.read_authorized)
 
     def test_denied_source_disclosure_blocks_even_with_matching_authorized_oad(self):
         disclosure=replace(self.disclosure,outcome='denied');args=self.args()

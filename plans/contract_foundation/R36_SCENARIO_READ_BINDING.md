@@ -11,7 +11,7 @@ member06:36–103、member04:104–140及有效ADR为输入。[代码](../../spe
 | 完整DCD | data自己的subject/source/cut/四lineage/owner/provenance/representation/classifierpolicy/registry/evidence/coverage、idempotency/expected absence或current predecessor、outcome/output/reason全部编码；request payload Digest显式绑定 | registry membership/适用性、classifier实际语义/当前性与policy固定total order；不能从reader推dataowner |
 | 完整classification序列 | 每个DCD的whole JCS Digest/Ref及outputs按原有完整顺序绑定，duplicate证据owner+identity/输出/decision identity拒绝；证据subject/source/representation须一致 | 完整独立政策真正要求多少DCD/evidence及合法canonical顺序，不由本代码排序决定 |
 | 四predicate→Handling | 原privacy/lifecycle/export/content-safety各rule/source/applicability/outcome都绑定同一完整coverage；allowed不能伴unknown/denied predicate | applicability/rule/source/outcome全是声明；无已认证accepted豁免或实际predicate proof |
-| Handling→final OAD | DHD全body Ref与OAD context绑定，OAD request完整read及原payloadDigest，workorder/run/grants/policy/boundary/sources/bounds/approval/credential/idempotency/predecessor保独立；authorized与exact非allowedDHD冲突拒绝 | 原完整grants/approval-use/Credential和policy current/事务/actual boundary；空approval/credential列表不证明N/A |
+| Handling→final OAD | DHD全body Ref与OAD context绑定，OAD request完整read及原payloadDigest，workorder/run/grants/policy/boundary/sources/bounds/capability Port/Profile/lifecycle/approval/credential/idempotency/predecessor保独立；authorized与exact非allowedDHD冲突拒绝 | 原完整grants/approval-use/Credential和policy current/事务/actual boundary；空approval/credential列表不证明N/A |
 | 原owner disclosure | Scenario owner/policy/restrictions/outcome独立绑定同read；denied/unresolved显式blocked_by，OADauthorized不能消除 | source mapping真实性/原当前披露约束及真实响应输出限制，OAD A/B未在本片执行 |
 | missing/conflict/replay | 任一actual/expected缺项列missing；所有可知跨侧DCD→DHD→OAD边继续核，known fork即拒绝；retry相同结果 | replay不刷新current/权限，missing不作为positive |
 
@@ -38,3 +38,13 @@ boundary重验所有真实输入；不能借无限循环lookup建立初始信任
 把整个native多frame closure送入64KiB JCS而被成熟预算拒绝，已改为完整验证后Digest
 manifest；原失败收据保留，不放宽旧parser。未执行任何真实read/crypto/Scenario/Witness。
 完整C2/C3、C4–C7及安装执行停止点保持。
+
+## 首轮独立审查修正
+
+语义审查0/1/0、边界审查0/2/0，共两项P2：finalOAD缺显式capability Port/Profile及
+current lifecycle引用；两侧完整DCD皆缺时，空outputs与allowed predicate/Handling的
+已知矛盾被当普通missing。两项均以反例复现，原失败收据保留。补Port/Profile及非空
+lifecycle引用，参与完整JCS/独立比较/known fork；补缺失/漂移/重复/冲突。DHD/predicate
+本地先拒allowed引用空outputs，不等完整DCD存在；denied/unresolved空输出仍可表达。
+修正current及40文件noGit各24项通过，10路径/5链接及工具/accepted pre/post通过；
+精确修正candidate增量双独立复核待。引用真实性/current及所有准入边界仍未提升。

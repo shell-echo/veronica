@@ -185,3 +185,9 @@ All seven permission flags stay false; repeat comparison refreshes no rights.
 Run the new synthetic content suite with `--suite read_binding`. The
 [mapping](../../../../plans/contract_foundation/R36_SCENARIO_READ_BINDING.md)
 records its exact finite scope and remaining full C2/C3 work.
+
+The OAD context explicitly retains capability Port, Profile and lifecycle refs;
+their current validity remains a separate proof. Positive predicate/Handling
+content cannot bind empty classification outputs even when both complete DCDs
+are missing. Denied/unresolved content may retain empty outputs without granting
+permission. These local consistency rules do not authenticate any declaration.

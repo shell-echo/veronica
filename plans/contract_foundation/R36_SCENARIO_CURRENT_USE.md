@@ -34,11 +34,14 @@ read、真实crypto/Scenario/SDK/VM或平台Gate，安装执行关闭，完整C2
 ## 验证状态
 
 首轮14项通过，随后补map展开前长度/精确字段预算及定向测试；最终current与42文件noGit各15项、10路径/5链接/AST/UTF8LF/Git及tool/accepted前后通过；
-精确candidate双独立审查待。CT322默认118项组合及旧未变scope证据复用，不加总当
+精确修正candidate双独立审查各0/0/0。CT322默认118项组合及旧未变scope证据复用，不加总当
 当前全域Conformance或C2/C3完成；完整组件all仍240秒、显式suite仍90秒。
 
 首轮双独立审查同报一个P2：跨层known-fork收集漏actual-only DCD/disclosure，以及
 缺response/Task时的派生DCD/DHD/OAD wholeRefs。已用actual-only两反例及缺response的
 三种wholeRef反例复现，组合17项有5个预期拒绝未发生，原日志保留。修正显式收集
-全部actual/expected声明及其全部已知派生wholeRefs，不依赖Task生成；修正current及42文件noGit各17项、10路径/5链接和tool/accepted前后通过；精确增量
-双独立复核待。其余原current/信任/合法read/use准入边界保持，不以flags false免责。
+全部actual/expected声明及其全部已知派生wholeRefs，不依赖Task生成；修正current及42文件noGit各17项、10路径/5链接和tool/accepted前后通过；精确修正增量
+两路独立复核均0/0/0，原P2关闭，无新增finding。其余原current/信任/合法read/use准入边界保持，不以flags false免责。
+
+有限交付accepted。两人直接读作者收据，仅静态复核，未执行或独立重跑；实际backend
+metadata不可见。最终源码/断言保持17项验证状态，旧未改scope证据复用，不累计当全域。

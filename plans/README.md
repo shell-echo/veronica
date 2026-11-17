@@ -1,8 +1,8 @@
 # 实施切片计划索引
 
 [CT323 r36 Scenario原DHD/OAD current与actual consumer](CT323_R36_SCENARIO_CURRENT_USE.md)
-in_progress：将CT322完整read和CT319/318 actual-use连接至两个原owner的current验证
-任务；无Scenario own-current，不把待验证载荷当current或合法use。
+accepted有限C3：将CT322完整read和CT319/318 actual-use连接至两个原owner的current验证
+任务；修正current/noGit各17项、独立双审各0/0/0，原P2闭；无Scenario own-current，不把待验证载荷当current或合法use。
 
 [CT322 r36 Scenario普通读取内容链](CT322_R36_SCENARIO_READ_BINDING.md)
 accepted有限C3：完整独立选择、分类/Handling/finalOAD及原source披露声明逐边连接；

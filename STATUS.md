@@ -1,8 +1,8 @@
 # Veronica 项目状态
 
 [CT323 Scenario原DHD/OAD current与actual consumer](plans/CT323_R36_SCENARIO_CURRENT_USE.md)
-in_progress有限C3：完整read/native-window/use已实际连接原DHD/OAD current待验证任务；
-current view仍是声明，不造Scenario own-current；current/42文件noGit各15项通过，双审待，完整C2/C3与安装执行边界保持。
+accepted有限C3：完整read/native-window/use已实际连接原DHD/OAD current待验证任务；
+current view仍是声明，不造Scenario own-current；修正current/42文件noGit各17项、独立双审各0/0/0，原P2闭；完整C2/C3与安装执行边界保持。
 
 [CT322 Scenario普通读取内容链](plans/CT322_R36_SCENARIO_READ_BINDING.md)
 accepted有限C3：完整native、DCD/四predicate coverage、Handling/finalOAD及原

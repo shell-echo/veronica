@@ -2,7 +2,7 @@
 
 ## 状态、输入和目标
 
-`in_progress / r36-scenario-current-use`。主会话唯一writer，从已推送CT322干净HEAD锁定
+`accepted / r36-scenario-current-use`。主会话唯一writer，从已推送CT322干净HEAD锁定
 execution baseline于会话。完整accepted r36 member10:51–99/S8–18、member06:69–103、
 member04:104–140及798–844/有效BP05-001-R2、BP03R2-001-R2、BP03-001-R6、BP03-002-R2
 为输入；完整包与60ADR/独立接受tuple仍由当前launcher前后核。CT322/319/318内容关系
@@ -64,10 +64,15 @@ expired/newuse/unknown、任意signature不verified、replay不刷新。新suite
 current与42文件noGit各15项新current_use合成测试通过，10路径/5链接目标、AST/UTF8LF/
 白名单/Git、tool及完整accepted输入pre/post通过。首轮14项通过后补map展开前长度/精确
 字段及测试，最终15项覆盖该变化。旧未改scope证据复用，包括CT322默认组件118项；不
-相加为全域Conformance。精确candidate双独立只读审查待，真实current/read/use不提升。
+相加为全域Conformance。精确修正candidate双独立只读审查各0/0/0，真实current/read/use不提升。
 
 首轮双独立审查同报一个P2：跨层known-fork收集漏actual-only DCD/disclosure，以及
 缺response/Task时的派生DCD/DHD/OAD wholeRefs。已用actual-only两反例及缺response的
 三种wholeRef反例复现，组合17项有5个预期拒绝未发生，原日志保留。修正显式收集
-全部actual/expected声明及其全部已知派生wholeRefs，不依赖Task生成；修正current及42文件noGit各17项、10路径/5链接和tool/accepted前后通过；精确增量
-双独立复核待。其余原current/信任/合法read/use准入边界保持，不以flags false免责。
+全部actual/expected声明及其全部已知派生wholeRefs，不依赖Task生成；修正current及42文件noGit各17项、10路径/5链接和tool/accepted前后通过；精确修正增量
+两路独立复核各blocker/major/minor及P1/P2/P3=0/0/0，原P2关闭，无新增finding。其余原current/信任/合法read/use准入边界保持，不以flags false免责。
+
+有限验证载荷关系交付accepted。两人从原文推预期后审精确candidate并直接读作者收据，
+仅静态审查，未执行/独立重跑；实际backend metadata不可见。最终六Markdown只登记返回
+结果，源码/断言未变，复用最终17项与未改旧scope证据，定向检查不循环suite/review。
+暂无用户首次交付后返修；完整C2/C3原退出及真实安装执行关闭保持。

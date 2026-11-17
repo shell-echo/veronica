@@ -1,5 +1,10 @@
 # C3 来源接口与未证义务
 
+[CT313 r36 Memory当前处置](R36_MEMORY_DISPOSITION.md)正在验证/双审：15原父、
+两概念六维与新增allocation已分50工作/48源，原16列不改。owner已明不等
+C3闭合；全部case未执行，Provider/OAD/Scenario迁移及CT309传递核查仍待。
+
+
 [CT312完整r36 C1改选](../CT312_R36_CONTRACT_INPUT_SELECTION.md)已完成定向验证与独立双审，作为C1设计改选交付接受。
 当前设计三实质已显式选择完整r36，五项包外预期不变；[完整差异](R36_INPUT_DELTA.md)
 覆盖15成员/60ADR、五R2及55保留载荷，并路由新增49个未执行架构要求。

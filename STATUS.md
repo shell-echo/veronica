@@ -1,8 +1,8 @@
 # Veronica 项目状态
 
 [CT324三域有限C2同树接入](plans/CT324_R36_C2_INTEGRATION.md)
-in_progress：原CT314 Provider/CT315 OAD-use/CT316 Scenario的20资产同bytes接入，
-保各自有限范围/原case未执行/C3 open；接入验证与独立审查待闭，不做PR合并。
+accepted有限接入：原CT314 Provider/CT315 OAD-use/CT316 Scenario的20资产同bytes接入，
+11表/29路径/有限无Git解析通过，独立双审各0/0/0；保各自范围/原case未执行/C3 open，不做PR合并。
 [当前读取及后继](plans/contract_foundation/R36_C2_INTEGRATION.md)；CT309传递核查与完整C2/C3继续。
 
 [CT323 Scenario原DHD/OAD current与actual consumer](plans/CT323_R36_SCENARIO_CURRENT_USE.md)

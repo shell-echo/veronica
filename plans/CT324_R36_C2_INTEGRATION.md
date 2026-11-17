@@ -2,7 +2,7 @@
 
 ## 状态、目标和适用输入
 
-`in_progress / r36-c2-integration`。主会话唯一writer，从已推送CT323干净HEAD锁定
+`accepted / r36-c2-integration`。主会话唯一writer，从已推送CT323干净HEAD锁定
 execution baseline于可见会话。目标是把此前CT314 Provider、CT315 OAD/use、CT316 Scenario
 独立交付的有限C2资产接入当前内容树，使当前C3后继可以直接读其原父/工作/来源/剩余，
 不依赖Git object database才能恢复唯一当前含义；不执行任何PR合并或重标main消费。
@@ -71,4 +71,5 @@ finding或Git被当含义/成熟度权威即停受影响写入；输入/范围/�
 20资产逐文件同bytes；11表计数/UTF8LF/列宽/唯一/往返与未执行/open通过；原域输入
 无漂移。29路径、1,643本地链接及git diff --check通过；有限20文件无Git导出11表
 解析/同bytes通过，不冒完整Contract闭包。原语义验证/双审按未改scope复用；
-当前精确candidate整合/边界双审待完成。
+精确candidate整合/边界独立双审均P1/P2/P3及blocker/major/minor=0/0/0；
+无必要finding，20资产语义/字节未改。

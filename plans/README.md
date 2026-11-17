@@ -1,7 +1,8 @@
 # 实施切片计划索引
 
 [CT324 r36三域C2资产同树接入](CT324_R36_C2_INTEGRATION.md)
-in_progress：原Provider/OAD-use/Scenario独立有限C2的文档与表按已验证内容原样接入，
+accepted有限同树接入：原Provider/OAD-use/Scenario的20资产同bytes、11表/29路径/有限无Git解析通过，
+独立双审各0/0/0；
 衔接当前C3后继；保持原case未执行/C3 open与全域退出，不操作PR合并。
 
 [CT314 Provider有限C2](CT314_R36_PROVIDER_DISPOSITION.md)、

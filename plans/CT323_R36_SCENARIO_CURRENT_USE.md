@@ -65,3 +65,9 @@ current与42文件noGit各15项新current_use合成测试通过，10路径/5链�
 白名单/Git、tool及完整accepted输入pre/post通过。首轮14项通过后补map展开前长度/精确
 字段及测试，最终15项覆盖该变化。旧未改scope证据复用，包括CT322默认组件118项；不
 相加为全域Conformance。精确candidate双独立只读审查待，真实current/read/use不提升。
+
+首轮双独立审查同报一个P2：跨层known-fork收集漏actual-only DCD/disclosure，以及
+缺response/Task时的派生DCD/DHD/OAD wholeRefs。已用actual-only两反例及缺response的
+三种wholeRef反例复现，组合17项有5个预期拒绝未发生，原日志保留。修正显式收集
+全部actual/expected声明及其全部已知派生wholeRefs，不依赖Task生成；修正current及42文件noGit各17项、10路径/5链接和tool/accepted前后通过；精确增量
+双独立复核待。其余原current/信任/合法read/use准入边界保持，不以flags false免责。

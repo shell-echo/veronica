@@ -146,11 +146,12 @@ def prepare(*, read_inputs, expected_use, actual_use, time_claim,
     if window.new_use_window_block:
         blocked.append('new-use-' + window.window_relation)
     tasks = []
+    facts = {role: _facts(read_inputs, role) for role in OWNERS}
     for role in OWNERS:
         owner = OWNERS[role]
         binding = expected_bindings[role]
         _binding(binding, role)
-        fact = _facts(read_inputs, role)
+        fact = facts[role]
         if fact is None:
             missing.append(role + '-independent-whole-decision')
         cut = expected_cuts[role]
@@ -190,6 +191,15 @@ def prepare(*, read_inputs, expected_use, actual_use, time_claim,
                 disposition=response.disposition, restrictions=list(response.restrictions)))
             need(len(message) <= 65536, 'current-message-budget')
             tasks.append(Task(role, fact, q.VerificationTask(binding.mechanism_artifact, 'Ed25519', binding.public_key, message, signature)))
-    r._known_anchor_forks((tuple(expected_bindings.values()), tuple(expected_cuts.values()), tuple(responses.values()), tuple(tasks),
-                           read_inputs['actual_handling'], read_inputs['actual_authorization'], read_inputs['expected']))
+    # Derived whole-body refs are known even without a response or complete
+    # task. Include every actual and selected declaration so a missing partner
+    # cannot hide a governance/source fork across these input families.
+    derived = tuple(fact for fact in facts.values() if fact is not None)
+    for group in (read_inputs['actual_classifications'], read_inputs['expected'].classifications):
+        if group is not None:
+            derived += tuple(r.classification_ref(value) for value in group)
+    known_read = tuple(read_inputs[name] for name in ('actual_read', 'actual_classifications',
+                       'actual_handling', 'actual_authorization', 'actual_disclosure', 'expected'))
+    r._known_anchor_forks((tuple(expected_bindings.values()), tuple(expected_cuts.values()),
+                           tuple(responses.values()), tuple(tasks), known_read, derived))
     return Plan(read, window, tuple(tasks), tuple(missing), tuple(blocked))

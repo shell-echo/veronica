@@ -36,3 +36,9 @@ read、真实crypto/Scenario/SDK/VM或平台Gate，安装执行关闭，完整C2
 首轮14项通过，随后补map展开前长度/精确字段预算及定向测试；最终current与42文件noGit各15项、10路径/5链接/AST/UTF8LF/Git及tool/accepted前后通过；
 精确candidate双独立审查待。CT322默认118项组合及旧未变scope证据复用，不加总当
 当前全域Conformance或C2/C3完成；完整组件all仍240秒、显式suite仍90秒。
+
+首轮双独立审查同报一个P2：跨层known-fork收集漏actual-only DCD/disclosure，以及
+缺response/Task时的派生DCD/DHD/OAD wholeRefs。已用actual-only两反例及缺response的
+三种wholeRef反例复现，组合17项有5个预期拒绝未发生，原日志保留。修正显式收集
+全部actual/expected声明及其全部已知派生wholeRefs，不依赖Task生成；修正current及42文件noGit各17项、10路径/5链接和tool/accepted前后通过；精确增量
+双独立复核待。其余原current/信任/合法read/use准入边界保持，不以flags false免责。

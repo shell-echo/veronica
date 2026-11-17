@@ -150,6 +150,29 @@ class CurrentUseTests(unittest.TestCase):
         args['expected_bindings'][role]=binding;args['responses'][role]=replace(self.responses[role],binding=binding)
         with self.assertRaises(p.s.Rejection):p.prepare(**args)
 
+    def test_actual_only_classification_or_disclosure_cannot_hide_governance_fork(self):
+        for field,known in (('classifications',self.fixture.classes[0].request.classifier_policy),
+                            ('disclosure',self.fixture.disclosure.policy)):
+            args=self.args();read=args['read_inputs']
+            read['expected']=replace(read['expected'],**{field:None})
+            binding=replace(self.bindings['handling'],governance_policy=replace(known,digest=f.sha(b'known-fork')))
+            args['expected_bindings']['handling']=binding
+            args['responses']['handling']=replace(self.responses['handling'],binding=binding)
+            with self.subTest(actual_only=field),self.assertRaises(p.s.Rejection):p.prepare(**args)
+
+    def test_missing_responses_do_not_hide_derived_dcd_dhd_or_oad_whole_ref_fork(self):
+        known_refs=(('classification',self.fixture.dcd_ref(self.fixture.classes[0])),
+                    ('handling',self.facts['handling']),('authorization',self.facts['authorization']))
+        for kind,known in known_refs:
+            args=self.args();read=args['read_inputs']
+            absent=('handling','authorization') if kind=='classification' else ('authorization',) if kind=='handling' else ('handling',)
+            for name in absent:read['actual_'+name]=None
+            read['expected']=replace(read['expected'],**{name:None for name in absent})
+            binding=replace(self.bindings['handling'],governance_policy=replace(known,digest=f.sha(b'derived-fork')))
+            args['expected_bindings']['handling']=binding
+            args['responses']={};args['signatures']={}
+            with self.subTest(whole_ref=kind),self.assertRaises(p.s.Rejection):p.prepare(**args)
+
     def test_random_signatures_and_exact_replay_never_authenticate_current_or_use(self):
         first=p.prepare(**self.args());second=p.prepare(**self.args());self.assertEqual(first,second)
         self.assertTrue(first.unresolved)

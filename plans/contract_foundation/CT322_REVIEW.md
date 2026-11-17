@@ -1,23 +1,32 @@
 # CT322 审查结果与边界
 
-状态in_progress。主会话唯一writer，新suite current/40文件noGit各19项及10路径/5链接/AST/UTF8LF/Git、工具与accepted
-输入pre/post通过，待精确candidate双独立只读
-语义/边界审查。先从完整accepted r36 member10:64–99/S8/S11–15、member06:36–103及
-member04:104–140推正常/边界/失败，再审实现/断言和actual调用链，不以flags false掩盖
-声明内容连接缺陷。请求default/gpt-6-astra/high/fork_turns=none；不写/执行作者代码/
-联网/改refs/再委派；实际backend metadata不可见则明确。真实认证/current/合法读/原
-predicate/grants/approval/Credential/actualboundary与完整C2/C3不提升，安装执行关闭。
+有限内容链交付accepted。两位未参与设计实现者从完整accepted r36 member10:64–99/
+S8/S11–15、member06:36–103、member04:104–140及有效ADR先推正常/边界/失败，
+再审10路径精确candidate及native实际调用链。修正与最后运行预算小增量复核各
+blocker/major/minor及P1/P2/P3=0/0/0；两项P2关闭，无新增finding，主会话唯一writer。
+暂无用户首次交付后返修；这些是交付前调试/独立复核修正。
 
-## 首轮独立审查修正
+首轮语义0/1/0、边界0/2/0，共两项P2。第一项finalOAD缺少显式capability Port/Profile/
+current lifecycle引用，反例1fail已复现；补三字段及严格非空/缺失/漂移/重复/fork、
+完整JCS与独立wholebody Digest。第二项两侧DCD皆缺时empty outputs与allowed predicate/
+DHD的已知矛盾未被拒绝，两个反例2fails已复现；补本地positive检查，denied/unresolved
+empty outputs仍可表示。原失败收据保留，两名原独立审查者从原要求增量复核均关闭。
 
-语义审查0/1/0、边界审查0/2/0，共两项P2：finalOAD缺显式capability Port/Profile及
-current lifecycle引用；两侧完整DCD皆缺时，空outputs与allowed predicate/Handling的
-已知矛盾被当普通missing。两项均以反例复现，原失败收据保留。补Port/Profile及非空
-lifecycle引用，参与完整JCS/独立比较/known fork；补缺失/漂移/重复/冲突。DHD/predicate
-本地先拒allowed引用空outputs，不等完整DCD存在；denied/unresolved空输出仍可表达。
-修正current及40文件noGit各24项通过，10路径/5链接及工具/accepted pre/post通过；
-精确修正candidate两位原审查者增量复核各0/0/0，两项P2关闭，无新增finding。引用真实性/current及所有准入边界仍未提升。
+修正current与40文件noGit各24项通过，10路径/5链接、AST/UTF8LF/Git及工具/accepted
+输入pre/post通过。新增suite进入默认all后原90秒有超时风险，先补计划再把all预算设
+240秒、显式单suite仍90秒；默认完整组件118项实际95.439秒通过，确实超过原预算。
+两名原审查者对实际运行小增量再核均0/0/0，不重复已闭语义审查。新read24的noGit代码/
+断言与显式90秒分支未变，旧未改组件证据按scope复用；不把累计不同scope当全域完成。
 
-默认all入口的组合检查通过：118项、95.439秒，实际超过原90秒，因此all上限单独设为
-240秒、显式单suite仍90秒。新read24的noGit证据及未改旧组件证据按scope复用，不重跑
-无关项目。运行预算小增量的精确candidate独立复核待；真实执行/OS资源边界不提升。
+两人直接读作者收据，仅静态审查，未执行作者/supplier代码、独立重跑、写文件、联网、
+改refs或再委派。显式请求default/gpt-6-astra/high/fork_turns=none；独立后端运行型号
+metadata不可见，请求不能证明实际型号。最终六Markdown只登记返回结论，代码/断言
+不变，不循环suite或review-of-review。
+
+完整native/原payload→DCD/四predicate coverage→Handling→finalOAD及独立source
+披露声明已连接，known跨缺项冲突仍拒，denied source不被OAD取代。所有输入仍是声明，
+包括独立expected、applicability/rule/outcome及private Anchor；empty approval/Credential
+列表不能证明N/A。canonical order/registry/真实actor与原source/current、合法获取、原
+predicate、完整grants/approval/Credential/actualboundary仍未证明。七flags固定false，
+不授真实read或semantic use，不支持ref/metadata而不豁免其规则；完整C2/C3继续，安装
+执行关闭，最终合并必须人工完成。

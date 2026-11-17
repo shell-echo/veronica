@@ -1,7 +1,7 @@
 # C2/C3当前收口路径
 
 [CT322普通读取内容链](R36_SCENARIO_READ_BINDING.md)接完整native选择到独立完整DCD/
-predicate coverage/Handling/finalOAD及原Scenario disclosure声明；current/40文件noGit各19项通过，双独立审查待。
+predicate coverage/Handling/finalOAD及原Scenario disclosure声明；修正current/40文件noGit各24项、默认组件118项通过，独立双审各0/0/0，两P2闭。
 只有限native-content representation，声明相等不证明真实source/current/合法读或原predicate；
 ref/metadata及完整实际actor/grants/approval/Credential/actualboundary与全域退出继续。
 

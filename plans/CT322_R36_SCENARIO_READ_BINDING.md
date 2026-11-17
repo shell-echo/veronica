@@ -2,7 +2,7 @@
 
 ## 状态、目标和适用输入
 
-`in_progress / r36-scenario-read-binding`。主会话唯一writer；从已验证CT321干净HEAD
+`accepted / r36-scenario-read-binding`。主会话唯一writer；从已验证CT321干净HEAD
 锁定execution baseline于可见会话。有限C3候选，不是正式Contract/Gate或真实读取。
 完整accepted r36 member10:64–99/S8/S11–15、member06:36–103、member04:104–140及
 适用有效BP05-001-R2/BP03-001-R6/BP03R2-001-R2为权威；完整包/60ADR及独立接受预期
@@ -62,7 +62,7 @@ Rollback用新显式Commit，不重写历史；commit/push/PR授权沿用，人�
 current与40文件noGit各19项新read_binding合成测试通过，10路径/5链接目标、AST/UTF8LF/
 白名单/Git与工具/完整accepted输入pre/post通过。首轮把多frame native正文合成大JSON，
 被既有64KiB预算正确拒绝；已在完整native校验后改用有序Digest manifest，失败收据保留，
-未放宽工具/parser预算。旧suite按scope复用，精确candidate双独立只读审查待。
+未放宽工具/parser预算。旧suite按scope复用，精确修正candidate双独立只读审查各0/0/0。
 
 ## 首轮独立审查修正
 
@@ -85,4 +85,8 @@ lifecycle引用，参与完整JCS/独立比较/known fork；补缺失/漂移/重
 
 默认all入口的组合检查通过：118项、95.439秒，实际超过原90秒，因此all上限单独设为
 240秒、显式单suite仍90秒。新read24的noGit证据及未改旧组件证据按scope复用，不重跑
-无关项目。运行预算小增量的精确candidate独立复核待；真实执行/OS资源边界不提升。
+无关项目。运行预算小增量的精确candidate两路独立复核均0/0/0；真实执行/OS资源边界不提升。
+
+最终两P2关闭、实际运行预算增量双审0/0/0，有限交付accepted；两人仅静态审精确candidate
+并直接读作者收据，未执行或独立重跑，实际backend metadata不可见。最终六Markdown只
+登记结论、代码/断言不变，复用有效证据并定向检查。暂无用户首次交付后返修。

@@ -34,7 +34,7 @@ boundary重验所有真实输入；不能借无限循环lookup建立初始信任
 ## 验证和剩余
 
 新suite current与40文件noGit各19项通过，10路径/5链接、AST/UTF8LF/Git和工具/accepted
-输入pre/post通过。精确candidate双独立审查待，旧未变suite按scope复用。首轮错误是
+输入pre/post通过。精确修正candidate双独立审查各0/0/0，旧未变suite按scope复用。首轮错误是
 把整个native多frame closure送入64KiB JCS而被成熟预算拒绝，已改为完整验证后Digest
 manifest；原失败收据保留，不放宽旧parser。未执行任何真实read/crypto/Scenario/Witness。
 完整C2/C3、C4–C7及安装执行停止点保持。
@@ -51,4 +51,7 @@ lifecycle引用，参与完整JCS/独立比较/known fork；补缺失/漂移/重
 
 默认all入口的组合检查通过：118项、95.439秒，实际超过原90秒，因此all上限单独设为
 240秒、显式单suite仍90秒。新read24的noGit证据及未改旧组件证据按scope复用，不重跑
-无关项目。运行预算小增量的精确candidate独立复核待；真实执行/OS资源边界不提升。
+无关项目。运行预算小增量的精确candidate双独立复核均0/0/0；真实执行/OS资源边界不提升。
+
+有限内容链交付accepted，最终两个P2及小运行增量均由原独立审查者关闭。仅静态审查和
+直接读作者收据，未独立执行；实际backend metadata不可见。源码/断言保持最后验证状态。

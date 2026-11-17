@@ -1,7 +1,8 @@
 # 实施切片计划索引
 
 [CT322 r36 Scenario普通读取内容链](CT322_R36_SCENARIO_READ_BINDING.md)
-in_progress：完整独立选择、分类/Handling/finalOAD及原source披露声明逐边连接；
+accepted有限C3：完整独立选择、分类/Handling/finalOAD及原source披露声明逐边连接；
+修正current/noGit各24项、默认组件118项与独立双审各0/0/0，两P2闭；
 不从声明相等推合法读取或source/current准入，完整C2/C3继续。
 
 [CT321 r36 Scenario原子注册与恢复](CT321_R36_SCENARIO_REGISTRATION.md)

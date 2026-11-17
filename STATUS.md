@@ -1,8 +1,8 @@
 # Veronica 项目状态
 
 [CT322 Scenario普通读取内容链](plans/CT322_R36_SCENARIO_READ_BINDING.md)
-in_progress有限C3：完整native、DCD/四predicate coverage、Handling/finalOAD及原
-source披露声明已连接，current/40文件noGit各19项通过，双独立审查待；无合法读/source/current/实际use准入。
+accepted有限C3：完整native、DCD/四predicate coverage、Handling/finalOAD及原
+source披露声明已连接；修正current/40文件noGit各24项、默认组件118项通过，双审各0/0/0；无合法读/source/current/实际use准入。
 
 [CT321 Scenario原子注册与恢复](plans/CT321_R36_SCENARIO_REGISTRATION.md)
 accepted有限C3：完整native内容、永久claim、独立request、publication/expected-audit

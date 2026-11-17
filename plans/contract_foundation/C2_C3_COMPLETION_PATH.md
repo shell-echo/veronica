@@ -1,5 +1,9 @@
 # C2/C3当前收口路径
 
+[CT323原current与实际consumer](R36_SCENARIO_CURRENT_USE.md)实际连接完整read与native
+window/use，分别绑定原DHD/OAD owner current view的验证任务；current/42文件noGit各15项通过，双独立审查待。
+没有Scenario own-current/认证/current准入；其它原current、完整信任/合法read/use与全域退出继续。
+
 [CT322普通读取内容链](R36_SCENARIO_READ_BINDING.md)接完整native选择到独立完整DCD/
 predicate coverage/Handling/finalOAD及原Scenario disclosure声明；修正current/40文件noGit各24项、默认组件118项通过，独立双审各0/0/0，两P2闭。
 只有限native-content representation，声明相等不证明真实source/current/合法读或原predicate；

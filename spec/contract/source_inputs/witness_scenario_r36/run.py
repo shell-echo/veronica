@@ -90,7 +90,7 @@ def main():
         raise RuntimeError('Use admitted Python -I -S -B')
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('--tool-root', type=Path, required=True)
-    parser.add_argument('--suite', choices=('all', 'source', 'registration', 'read_binding'), default='all')
+    parser.add_argument('--suite', choices=('all', 'source', 'registration', 'read_binding', 'current_use'), default='all')
     args = parser.parse_args()
     binding()
     boot = load('_r36_native_tools', REPO / 'spec/contract/candidates/lineage_v1/run.py', EXPECTED['bootstrap_sha256'])

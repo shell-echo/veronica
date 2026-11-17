@@ -193,5 +193,22 @@ are missing. Denied/unresolved content may retain empty outputs without granting
 permission. These local consistency rules do not authenticate any declaration.
 
 Explicit suites retain a 90-second child-process timeout. The default complete
-component suite has a 240-second timeout because its verified combination now
-contains 118 tests; this changes no frame/database budget or real execution gate.
+component suite has a 240-second timeout because the CT322 combination
+verified 118 tests in more than 90 seconds; this changes no frame/database budget or real execution gate.
+
+## Original-current and actual-use verification tasks
+
+`current_use.py` re-runs the complete read binding and native window/use relation.
+For a bounded same-consumer/occurrence profile it prepares separate DHD and OAD
+current-view verification tasks, binding the full original decision Ref, original
+owner context/slot, independent governance/material/mechanism, source cut, read
+payload Digest, exact use/time sample/tick, disposition and restrictions. There
+is no Scenario own-current fact or generic mutable head. A response cannot choose
+its expected fact or key. Missing independent material/cut/signature prevents a
+complete task; known conflicts still reject, and noncurrent declarations block.
+
+No crypto executes and no status claim authenticates currentness. All permission
+flags remain false; independent governance/slot continuity, current material,
+lawful acquisition, actual-boundary verification and other original current
+inputs remain unproved. Use `--suite current_use` for synthetic tests and see the
+[mapping](../../../../plans/contract_foundation/R36_SCENARIO_CURRENT_USE.md).

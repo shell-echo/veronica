@@ -1,5 +1,9 @@
 # 实施切片计划索引
 
+[CT317 r36 Scenario精确选择内容关系](CT317_R36_SCENARIO_SELECTION.md)
+in_progress：独立完整字节/Ref/logical key/已知claim有限C3；旧r34组件不改，
+真实来源、native闭包、使用准入及完整C2C3仍待，安装执行关闭。
+
 [CT313 r36 Memory原父与allocation处置](CT313_R36_MEMORY_DISPOSITION.md)
 accepted有限C2：15父/50工作/48源、149direct415context源边已核，独立双审各0/0/0；
 保原表/机器/证据范围，case未执行/C3全open，其余三方向/全域C2C3及安装执行仍未闭。

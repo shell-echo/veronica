@@ -1,5 +1,7 @@
 # C2 原r29基线、r30 Grant与r31 OAD有限增量
 
+[CT317](R36_SCENARIO_SELECTION.md)新增独立r36有限C3 exact selection/whole bytes/known claim关系；不改旧32CSV/原父预期，不把局部case子覆盖标完整S1–S20。真实source/native闭包/读权/时限/事务和全域退出仍待，当前待验证双审。
+
 [CT313 r36 Memory当前处置](R36_MEMORY_DISPOSITION.md)已接受有限C2：15父、
 50工作/48精确源、149direct415context源边核对通过，独立双审各0/0/0，原16列不改。
 owner已明不等C3闭合；全部case未执行，Provider/OAD/Scenario迁移及CT309传递核查仍待。

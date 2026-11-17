@@ -1,8 +1,8 @@
 # 实施切片计划索引
 
 [CT315 r36 OAD／approval-use当前处置](CT315_R36_OAD_USE_DISPOSITION.md)
-in_progress：原事务11父及Core13工作直接128父，共139父；迁共同allocation/key、
-原子use和A1–A15，Core其余54工作保原范围并登记后继。C3/case及安装执行不提升。
+accepted有限C2：139父/43工作/107源与Core67清单已核，独立双审各0/0/0；
+共同allocation/key、三事务和A1–A15迁移，另54工作传递后继仍待。C3/安装执行不提升。
 
 [CT313 r36 Memory原父与allocation处置](CT313_R36_MEMORY_DISPOSITION.md)
 accepted有限C2：15父/50工作/48源、149direct415context源边已核，独立双审各0/0/0；

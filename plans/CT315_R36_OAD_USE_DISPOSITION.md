@@ -2,7 +2,7 @@
 
 ## 状态、范围与输入
 
-`in_progress / r36-oad-use-disposition`。主会话唯一writer，从已合并main独立分支，
+`accepted / r36-oad-use-disposition`（仅有限C2）。主会话唯一writer，从已合并main独立分支，
 execution baseline临时锁于任务上下文；不依赖未合并Provider切片。
 权威为[完整accepted r36 C1](contract_foundation/BLUEPRINT_INPUT_SCOPE.md)、
 [独立接受预期](contract_foundation/R36_BLUEPRINT_ACCEPTANCE.md)、
@@ -67,4 +67,6 @@ OAD传递影响并更新输入后恢复297原父、其它808原BP01父与完整�
 139父16原列、43工作/107原文来源、Core67清单及原五预期、全部正反关系、
 新增两处同一A1–A15及规范行、key/claim/三事务成员核对通过；五文档损坏
 全部拒绝。13路径/12新增本地链接目标、CSV往返/UTF8LF/regular/Git检查通过。
-仅文档检查，未跑领域代码或旧suite；精确candidate独立双审尚待。
+仅文档检查，未跑领域代码或旧suite；精确candidate独立语义/边界双审各
+P1/P2/P3及blocker/major/minor均0/0/0，无finding。全部C3 open、case未执行，
+完整C2/C3与安装执行停止点保持；接受不代表PR已合并或平台Gate通过。

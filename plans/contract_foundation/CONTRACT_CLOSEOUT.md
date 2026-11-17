@@ -1,8 +1,8 @@
 # Contract 当前收口板与首个 Application 闭环
 
-[CT315 r36 OAD/use当前处置](R36_OAD_USE_DISPOSITION.md)in_progress：原事务11父及
-Core13工作128直接父迁共同allocation/key/完整use事务；其它54工作保留传递后继。
-定向验证/双审尚待，C3全部open/case未执行，不提升固定全域退出或安装执行。
+[CT315 r36 OAD/use当前处置](R36_OAD_USE_DISPOSITION.md)accepted有限C2：139父/
+43工作/107源与Core67清单核对及独立双审各0/0/0；共同key/三事务规范迁移。
+其它54工作传递仍待，C3全open/case未执行，不提升固定全域退出或安装执行。
 
 [CT313 r36 Memory当前处置](R36_MEMORY_DISPOSITION.md)已接受有限C2：15父、
 50工作/48精确源、149direct415context源边核对通过，独立双审各0/0/0，原16列不改。

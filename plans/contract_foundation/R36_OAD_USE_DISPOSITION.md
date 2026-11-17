@@ -126,7 +126,8 @@ durability/并发或完整事务。CT183/r31 LocalStore的journal/cut/幂等/int
 
 ## 当前验证与后继
 
-定向文档验证通过、五项文档损坏拒绝；精确candidate独立双审待完成，见[审查](CT315_REVIEW.md)。不预称
+定向文档验证通过、五项文档损坏拒绝；精确candidate独立语义/边界双审各0/0/0、
+无finding，接受有限C2，见[审查](CT315_REVIEW.md)。不预称
 139父/43工作/107来源或清单计数证明全域穷尽。原表不改、所有C3 open/case未执行。
 后继为本片全部强制规范的C3、Scenario迁移、Memory/Provider强制C3、Core其余
 传递父核查，以及先更新输入再恢复CT309。完整C2/C3和C4–C7/Gate均未完成。

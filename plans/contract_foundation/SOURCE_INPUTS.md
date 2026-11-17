@@ -1,8 +1,8 @@
 # C3 来源接口与未证义务
 
-[CT315 r36 OAD/use当前处置](R36_OAD_USE_DISPOSITION.md)正在核139原父及共同
-allocation/key；独立governance assignment、grant永久绑定和原source/current排序
-仍须C3完整规范/proof。Credential-use不借此改owner，安装执行关闭。
+[CT315 r36 OAD/use当前处置](R36_OAD_USE_DISPOSITION.md)139父/43工作/107源及
+Core67清单已核、独立双审各0/0/0，接受有限C2。共同allocation/key已明，独立
+assignment、grant绑定和source/current排序仍须C3/proof；Credential-use不改owner，安装执行关闭。
 
 [CT313 r36 Memory当前处置](R36_MEMORY_DISPOSITION.md)已接受有限C2：15父、
 50工作/48精确源、149direct415context源边核对通过，独立双审各0/0/0，原16列不改。

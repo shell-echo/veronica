@@ -1,9 +1,9 @@
 # Veronica 项目状态
 
 [CT315 r36 OAD／approval-use当前处置](plans/CT315_R36_OAD_USE_DISPOSITION.md)
-in_progress：原事务11父及Core13工作128直接父，共139父迁共同allocation/key与
-完整use事务，Core其余54工作保留传递后继；定向验证/双审待闭，C3及case、
-全域完成和安装执行不提升。
+accepted有限C2：139父/43工作/107精确源及Core67清单已核，独立双审各0/0/0；
+原事务11父与Core13工作128直接父迁共同allocation/key及完整use规范，另54工作
+传递后继仍待。C3全open/case未执行，完整C2/C3和安装执行不提升。
 
 [CT313 r36 Memory当前处置](plans/CT313_R36_MEMORY_DISPOSITION.md)
 accepted有限C2：15父/50工作/48源，149direct415context源边已核，独立双审各0/0/0。

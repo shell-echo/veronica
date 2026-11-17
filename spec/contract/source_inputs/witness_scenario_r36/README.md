@@ -161,3 +161,27 @@ permission flags stay false/unresolved. No source service, lawful read, audit
 append, publication delivery or real Scenario execution occurs. The
 [mapping](../../../../plans/contract_foundation/R36_SCENARIO_REGISTRATION.md)
 records the exact finite coverage and remaining full C2/C3 obligations.
+
+## Ordinary Scenario read declaration binding
+
+`read_binding.py` connects complete native comparison to independently selected
+full read, classification, Handling, final OAD and original-source disclosure
+**declarations**. It covers only the private native-content representation.
+Each DCD retains its own data subject/lineage/owner/provenance/evidence, policy,
+registry, complete outputs and issuance comparison. Reader identity cannot
+supply data ownership. Each of the four original predicate declarations binds
+the same complete classification coverage, and the OAD binds the complete
+Handling body and the original read payload Digest. Missing decisions remain
+explicit, known cross-side conflicts still reject, and known denied/unresolved
+disclosure remains a blocker even with a matching authorized OAD declaration.
+
+These are bounded frozen private models and fixed JCS content envelopes, not
+an issued wire protocol or verified source/current facts. Canonical policy order,
+registry applicability, actor branches, original predicate semantics, full grant/
+approval/Credential inputs and actual-boundary revalidation remain unproved.
+Empty approval/Credential lists prove no exemption. The OAD A/B representation,
+references, metadata and service actors grant no Scenario-read exception.
+All seven permission flags stay false; repeat comparison refreshes no rights.
+Run the new synthetic content suite with `--suite read_binding`. The
+[mapping](../../../../plans/contract_foundation/R36_SCENARIO_READ_BINDING.md)
+records its exact finite scope and remaining full C2/C3 work.

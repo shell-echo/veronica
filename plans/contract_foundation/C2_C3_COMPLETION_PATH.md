@@ -1,5 +1,10 @@
 # C2/C3当前收口路径
 
+[CT322普通读取内容链](R36_SCENARIO_READ_BINDING.md)接完整native选择到独立完整DCD/
+predicate coverage/Handling/finalOAD及原Scenario disclosure声明；current/40文件noGit各19项通过，双独立审查待。
+只有限native-content representation，声明相等不证明真实source/current/合法读或原predicate；
+ref/metadata及完整实际actor/grants/approval/Credential/actualboundary与全域退出继续。
+
 [CT321原子注册与恢复](R36_SCENARIO_REGISTRATION.md)编码完整native fact/member、永久
 version claim、独立request disposition、publication unsent及expected-audit pending同一
 合成SQLite事务；修正当前/38文件无Git各22项通过，双独立复核各0/0/0，原P2闭。历史retry不刷新权限，不造current/

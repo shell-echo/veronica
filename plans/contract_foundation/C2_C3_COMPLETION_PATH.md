@@ -1,8 +1,8 @@
 # C2/C3当前收口路径
 
-[CT316 r36 Scenario处置](R36_SCENARIO_DISPOSITION.md)正在迁CT284全部53父与CT285引用
+[CT316 r36 Scenario处置](R36_SCENARIO_DISPOSITION.md)已迁CT284全部53父与CT285引用
 原WD-G28的两父，77工作/104源及74工作清单保全部原预期；其余270父/传递仍待。
-owner已明不免强制C3编码；全域退出不缩，定向文档验证通过，独立双审待完成，安装执行关闭。
+owner已明不免强制C3编码；全域退出不缩，定向文档验证与修正独立双审各0/0/0，原P2已闭，安装执行关闭。
 
 [CT313 r36 Memory当前处置](R36_MEMORY_DISPOSITION.md)已接受有限C2：15父、
 50工作/48精确源、149direct415context源边核对通过，独立双审各0/0/0，原16列不改。

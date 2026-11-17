@@ -1,8 +1,8 @@
 # Contract 当前收口板与首个 Application 闭环
 
-[CT316 r36 Scenario处置](R36_SCENARIO_DISPOSITION.md)in_progress有限C2：55父/77工作/
+[CT316 r36 Scenario处置](R36_SCENARIO_DISPOSITION.md)accepted有限C2：55父/77工作/
 104源及CT285完整74清单，不等325/860父或完整Witness闭包已迁。原表/机器保持，
-全部C3与领域case未完成；定向文档验证通过，独立双审待完成，完整C2/C3与安装执行停止点保持。
+全部C3与领域case未完成；定向文档验证与修正独立双审各0/0/0，原P2已闭，完整C2/C3与安装执行停止点保持。
 
 [CT313 r36 Memory当前处置](R36_MEMORY_DISPOSITION.md)已接受有限C2：15父、
 50工作/48精确源、149direct415context源边核对通过，独立双审各0/0/0，原16列不改。

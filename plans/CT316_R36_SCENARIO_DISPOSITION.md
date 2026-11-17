@@ -2,7 +2,7 @@
 
 ## 状态、Scope与权威输入
 
-`in_progress / r36-scenario-disposition`，只交付有限C2。主会话唯一writer，
+`accepted / r36-scenario-disposition`，只交付有限C2。主会话唯一writer，
 从已合并main独立建立分支；execution baseline临时锁于任务上下文。
 不依赖未合并Provider/OAD切片；完整C2/C3目标保持。
 
@@ -72,9 +72,12 @@ r36_scenario_sources.csv、r36_scenario_coverage_inventory.csv。
 55父原16列/原处置、44原工作/五预期、77工作/104逐字来源、74清单/22所选
 子scope及其余270父、双向关系、两处同一S1–S20、全部新增规范行、key/幂等/
 完整注册成员通过。6项文档损坏均拒绝，13路径/14本地链接目标、CSV往返/
-UTF8LF/regular/Git检查通过；只文档检查，未执行领域case或旧suite。独立双审待完成。
+UTF8LF/regular/Git检查通过；只文档检查，未执行领域case或旧suite。精确修正candidate独立双审各0/0/0，原P2已闭。
 
 首审发现20项S工作声明807条context父边，但父表缺对应S反向引用；原检查器
 对此类work跳过统一反查，先前“全部正反通过”的结论范围不足。现父表补齐
 全部807条显式case反边，检查器统一严格核对并新增单条S06反边缺失拒绝。
-修正后受影响的双向/case组合与完整定向文档检查通过，精确修正candidate复核待完成。
+修正后受影响的双向/case组合与完整定向文档检查通过，精确修正candidate两路复核均P1/P2/P3及blocker/major/minor=0/0/0，原P2已闭，无新增finding。
+
+最终登记只同步已完成定向验证/独立双审及accepted有限C2；四张实质表保持。
+C3全open、case未执行、270父及全部真实前置和人工合并边界保持。

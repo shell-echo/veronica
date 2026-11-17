@@ -49,7 +49,7 @@ final OAD/披露/actual consumer 同样需要真实规范编码，不能只因�
 ## 验证和后继
 
 当前和五文件无 Git 导出各28项新标准库合成测试通过；9路径/10本地链接目标、
-UTF8LF/AST/Git 检查通过，独立双审待完成，
+UTF8LF/AST/Git 检查与精确实质独立双审各0/0/0通过，
 最终结果登记于 [审查记录](CT318_REVIEW.md)。未变的 CT317 原29项和完整 accepted
 r36/60 ADR/固定独立 tuple 验证证据复用；没有重跑旧 suite 或使用缺失 CT01 工具。
 

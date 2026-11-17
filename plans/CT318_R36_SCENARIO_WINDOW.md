@@ -2,7 +2,7 @@
 
 ## 状态、目标和输入
 
-`in_progress / r36-scenario-window-content`。Root 唯一 writer；开始前从干净
+`accepted / r36-scenario-window-content`。Root 唯一 writer；开始前从干净
 CT317 已发布交付锁定 execution baseline 于会话。此片显式依赖 CT317，不声称
 main 已消费它；PR 以该前片分支为 base，最终合并仍由人工执行。
 
@@ -75,4 +75,9 @@ Rollback 用新显式提交，不重写共享历史。清理自有无用途可�
 
 当前与五文件 no-Git 各28项新标准库合成测试通过；9路径/10本地链接目标、
 UTF8LF/AST/白名单/Git 检查通过。未变原29项与完整 accepted 输入证据复用。
-独立双审待完成，尚不宣布 accepted；没有下载/安装或真实运行。
+精确实质 candidate 独立语义/边界双审各 blocker/major/minor 与 P1/P2/P3=0/0/0，
+无必要 finding。两人均直接读取作者 VALIDATION 和 noGit 运行收据，但只做独立
+静态复核，没有运行代码或独立重现测试；未重新认证原 accepted/CT317 证据。
+独立后端运行元数据不可见，不能以请求值证明型号。没有下载/安装或真实运行。
+最终登记只同步已返回结论的 Markdown，不改已测代码；作者定向检查，复用实质
+测试/审查，不因提交/推送再跑旧 suite。暂无交付后返修。

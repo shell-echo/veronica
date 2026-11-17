@@ -1,8 +1,8 @@
 # Veronica 项目状态
 
 [CT318 r36 Scenario条件有效期与逐次使用](plans/CT318_R36_SCENARIO_WINDOW.md)
-in_progress有限C3：完整选择后绑定design/window及consumer/occurrence/phase/time sample，
-当前与五文件noGit各28项新合成测试通过，独立双审待完成。原生工具供给缺失停止点保留；
+accepted有限C3：完整选择后绑定design/window及consumer/occurrence/phase/time sample，
+当前与五文件noGit各28项新合成测试、独立双审各0/0/0通过。原生工具供给缺失停止点保留；
 全域C2/C3、真实来源/current/运行准入未闭，安装执行关闭。
 
 [CT317 r36 Scenario精确选择内容关系](plans/CT317_R36_SCENARIO_SELECTION.md)

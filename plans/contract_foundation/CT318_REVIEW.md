@@ -1,6 +1,6 @@
 # CT318 验证与独立审查
 
-当前为 `in_progress`；[计划](../CT318_R36_SCENARIO_WINDOW.md)与
+当前为 `accepted`；[计划](../CT318_R36_SCENARIO_WINDOW.md)与
 [语义映射](R36_SCENARIO_WINDOW.md)记录有限范围，不缩减全域 C2/C3。
 
 ## 作者检查
@@ -19,15 +19,20 @@ UTF8LF/AST/Git 检查通过。当前测试的工具运行输出已保留在会�
 
 ## 独立双审
 
-待两名未参与设计实现者先按原规范独立推正常/边界/失败，再审精确 candidate。
-分别负责语义和边界；default/gpt-6-astra/high/fork_turns=none，只读、不写、不
-联网/改 refs/执行作者代码/再委派。显式请求不证明后端实际型号，独立运行元数据
-不可见时如实保留该限制。不能将作者运行证据称为审查者独立重现。
+两名未参与设计实现者先从完整 member10:25–99/S8–20 与同包有效 BP05-001-R2
+独立推正常/边界/失败，再审精确实质 candidate 的九文件及实际 CT317 调用。
+语义/边界两路 blocker/major/minor 与 P1/P2/P3 均0/0/0，无必要 finding 或修正。
+
+请求配置 default/gpt-6-astra/high/fork_turns=none；两人均只读静态审查，无写入、
+联网、改 refs、运行作者代码或再委派。均直接读取作者 VALIDATION 与 TEST_NO_GIT
+收据，28项通过仍是作者证据，不能称独立重现；未重新认证原 accepted 包或原29项。
+独立后端运行元数据不可见，不能以请求值证明实际型号。最终登记仅 Markdown
+同步已返回结论，代码/断言未变，作者定向检查并复用已覆盖实质的测试和双审。
 
 ## 交付边界
 
 只实现声明 window/time/use 子关系；所有成功结果仍 unresolved，七项准入 false。
 native window/profile 从 bytes 提取、profile 权威、真实 governed time/freshness、
 合法读/原 current/actual consumer/注册事务及完整 C2/C3 未闭。没有 S1–S20 或49
-架构 case 执行、平台 Gate 或 Application 成熟度提升。独立审查完成前不声称 accepted。
+架构 case 执行、平台 Gate 或 Application 成熟度提升。accepted 只指该有限交付。
 本片暂无交付后返修；正常收尾只清自有可再生无用途产物，保必要证据。

@@ -191,3 +191,7 @@ their current validity remains a separate proof. Positive predicate/Handling
 content cannot bind empty classification outputs even when both complete DCDs
 are missing. Denied/unresolved content may retain empty outputs without granting
 permission. These local consistency rules do not authenticate any declaration.
+
+Explicit suites retain a 90-second child-process timeout. The default complete
+component suite has a 240-second timeout because its verified combination now
+contains 118 tests; this changes no frame/database budget or real execution gate.

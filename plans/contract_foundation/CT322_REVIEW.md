@@ -16,4 +16,8 @@ current lifecycle引用；两侧完整DCD皆缺时，空outputs与allowed predic
 lifecycle引用，参与完整JCS/独立比较/known fork；补缺失/漂移/重复/冲突。DHD/predicate
 本地先拒allowed引用空outputs，不等完整DCD存在；denied/unresolved空输出仍可表达。
 修正current及40文件noGit各24项通过，10路径/5链接及工具/accepted pre/post通过；
-精确修正candidate增量双独立复核待。引用真实性/current及所有准入边界仍未提升。
+精确修正candidate两位原审查者增量复核各0/0/0，两项P2关闭，无新增finding。引用真实性/current及所有准入边界仍未提升。
+
+默认all入口的组合检查通过：118项、95.439秒，实际超过原90秒，因此all上限单独设为
+240秒、显式单suite仍90秒。新read24的noGit证据及未改旧组件证据按scope复用，不重跑
+无关项目。运行预算小增量的精确candidate独立复核待；真实执行/OS资源边界不提升。

@@ -1,5 +1,9 @@
 # Veronica 项目状态
 
+[CT320 Scenario来源角色与验证载荷](plans/CT320_R36_SCENARIO_SOURCE_VERIFICATION.md)
+in_progress：完整native与独立source/role/material/mechanism/request/cut绑定的待验证消息
+正在验证；不执行密码或产生source/current/read/use准入，完整C2/C3目标继续。
+
 [CT319 r36原生Scenario/branch/coverage](plans/CT319_R36_NATIVE_SCENARIO.md)
 accepted有限C3：r36原生双侧root/branch/row闭包、完整独立选择及native窗口提取已核；
 当前/noGit各59项及replacement定向补测各1项通过，修正独立双审各0/0/0。

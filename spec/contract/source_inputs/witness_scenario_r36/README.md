@@ -85,3 +85,54 @@ This is offline repository artifact validation under the existing bounded tool
 admission, not real Scenario/SDK/VM/security software/platform execution. The old
 external workspace is only a candidate byte source, never architecture authority;
 no outside writes, installer hooks, package resolution, download or global changes.
+
+## Source verification payload candidate
+
+`source.py` connects the complete native comparison to independently preselected
+source/binding/request/cut inputs. It constructs one exact JCS domain message and
+an explicit detached Ed25519 **verification task**, never an authentication result.
+The expected binding fixes the owning Scenario key, source boundary, governance
+policy and epoch, material revision/epoch, exact public bytes and exact verifier
+artifact. A returned response cannot select those inputs. Request binding includes
+actor, ordered four-part lineage declaration, query, consumer, occurrence, action,
+purpose, representation, destination and environment. The signed-message candidate
+also binds the complete native root and ordered branch/row Digests, exact Scenario,
+original source cut, restrictions and gaps. No Scenario current slot is created.
+
+The private Anchor is only an exact owner/identity/revision/Digest declaration;
+it is not a new Kernel Ref type or a proof. Equality to an expected anchor does
+not prove independent acquisition, approved mechanism or current governance.
+Material is exactly32 raw Ed25519 public-key bytes, signature exactly64 bytes; this
+checks shape only. The domain is the full canonical JCS message with the fixed
+`scenario-source-ed25519-jcs-v1` tag, not the native root alone or a self-signed
+header. No digest-only/raw-message fallback, algorithm selection, code path, callback,
+`verified` Boolean, signing, cryptographic verifier import or key discovery runs.
+The selected candidate is not an approved source wire protocol or trust root.
+
+Unknown independent cut, public key, verifier artifact or signature keeps an
+explicit missing requirement and emits no complete task. Known context/content
+conflicts reject first. A complete task, even with arbitrary64-byte signature,
+remains unresolved and all seven source/current/read/use/Witness/Gate flags false.
+An independently approved mature verifier still must verify the exact task and
+its own governed selection/material/current inputs. This component cannot consume
+a future verification output as a credential or turn an old proof into currentness.
+
+Sigstore/TUF concerns supplier trust and does not govern Scenario read admission;
+its existing tool intake is not source-verifier execution admission. DSSE/JWS can
+carry signed payloads but cannot supply the domain context or independent roots.
+The finite JCS-message adapter reuses existing mature canonicalization and emits
+an Ed25519 task for later admitted implementation, avoiding a custom cryptographic
+engine or a second package ecosystem. This limited candidate leaves actual scheme
+approval, material provenance/revocation, protected reads, full ordinary Handling/
+finalOAD/disclosure, actual source-cut completeness and original current checks open.
+OAD A/B remains confined to OAD objects. Repository acceptance does not authenticate
+Scenario or approve this cryptographic profile for real use.
+
+Run the changed suite only, using the same separately admitted exact tools:
+
+```sh
+/usr/bin/python3 -I -S -B spec/contract/source_inputs/witness_scenario_r36/run.py --suite source --tool-root /absolute/path/to/admitted-tools
+```
+
+Default `--suite all` preserves discovery of all tests; the explicit source choice
+runs only the new composition cases. Neither mode executes Ed25519 or a Scenario.

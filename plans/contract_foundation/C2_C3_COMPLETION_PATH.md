@@ -1,5 +1,9 @@
 # C2/C3当前收口路径
 
+[CT320来源角色/验证载荷](R36_SCENARIO_SOURCE_VERIFICATION.md)接CT319实际编码独立
+source/role/material/机制及query/consumer/representation/cut/epoch的完整待验证消息。
+这是规范验证输入关系，真实机制批准/密码执行和source/current/读/use不提升；完整退出继续。
+
 [CT319原生Scenario闭包](R36_NATIVE_SCENARIO.md)已恢复当前lock/bootstrap验证的私有
 精确工具供给；外部旧工作区仅候选字节来源。独立r36 root/branch/coverage和完整expected
 及native profile/window提取已完成有限验证：当前/noGit各59项，replacement定向补测各1项，

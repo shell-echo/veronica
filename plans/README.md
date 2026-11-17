@@ -1,16 +1,20 @@
 # 实施切片计划索引
 
+[CT312 完整 r36 的 C1 改选与义务路由](CT312_R36_CONTRACT_INPUT_SELECTION.md)
+accepted有限C1设计改选：定向验证/修正独立双审各0/0/0；比较完整 15/60 与全部规范 hunk，独立改选三份 C1 设计声明，
+路由五 R2；旧机器/CSV/证据保持各自范围，不提升完整 C2/C3 或安装执行。
+
 [CT311 r36独立正式接受](CT311_R36_BLUEPRINT_ACCEPTANCE.md)
 accepted / r36-blueprint-accepted-baseline：原稿及发行后双审分别各0/0/0，
-实际/无Git各1正48拒绝通过。r36正式接受，C1r34；下一独立C1改选/差异路由
+实际/无Git各1正48拒绝通过。r36正式接受，该片阶段C1r34；当前独立C1改选见CT312，原差异路由
 见计划D4，完整C2C3与安装执行停止点保持。
 
 [CT310 r36独立候选发行](CT310_R36_BLUEPRINT_ISSUANCE.md)
 accepted / r36-blueprint-candidate：精确16文件候选已发行，内容验证及实质双审各
-0/0/0；无正式接受记录，C1仍r34，49架构case未执行。
+0/0/0；候选阶段无正式接受记录/C1仍r34，后由CT311接受，49架构case未执行。
 
 [CT309执行权威/控制/Recovery当前处置](CT309_R34_EXECUTION_DISPOSITION.md)
-planned / r34-execution-disposition：实体未写入，优先r36独立发行/接受；297原父及82主source的原关联并集，逐父
+planned / r34-execution-disposition：实体未写入；先迁r36五R2受影响C2/C3，核Memory/OAD传递影响后更新原计划输入再恢复；297原父及82主source的原关联并集，逐父
 语义/原owner/phase与真实子覆盖待核；不依赖未合并切片，不升全域或安装执行。
 
 [CT300 BP03 Core原528父当前r34处置](CT300_R34_AUTHORIZATION_CORE_DISPOSITION.md)
@@ -124,7 +128,7 @@ accepted / r34-source-and-trace-reconciliation：剩余1720来源/四增量与�
 [CT279 Memory/Provider/approval-use的独立Blueprint提案](CT279_OWNER_ALLOCATION_BLUEPRINT_PROPOSAL.md)
 accepted / owner-allocation-blueprint-proposal：具体提案及私有r35预览完成，
 实质双审各0/0/0；15/60、四替换/56不变、两导出及内容拒绝检查通过。
-29架构case未执行，新输入发行/接受待owner决定；C1/C2/C3及执行边界保持。
+29架构case未执行；原提案阶段待owner决定，现r36已由CT310/311发行接受，C1改选见CT312；C2/C3及执行边界保持。
 
 [CT278 C2/C3持续目标与当前缺口恢复路径](CT278_C2_C3_COMPLETION_PATH.md)
 accepted / c2-c3-current-gap-reconciliation：完整r34三组owner缺口及剩余
@@ -509,20 +513,20 @@ C1 消费通过；四实质保持，最终组合／同步另核，旧29CSV／机
 [CT213 r34 正式接受](CT213_R34_BLUEPRINT_ACCEPTANCE.md)
 `accepted / r34-blueprint-accepted-baseline`：原稿／独立预期双审各 0/0/0 后单独
 发行同字节 67 行 record；实际包／独立导出各 1 正例／43 拒绝及发行后精确
-双审各 0/0/0 通过。原 16 文件保持，接受切片未迁 C1；当前改选见 CT214，最终组合／
+双审各 0/0/0 通过。原 16 文件保持，接受切片当时未迁C1，后由CT214选r34；当前r36改选见CT312，最终组合／
 同步另核，机器／真实初始化未变，PR 人工合并。
 
 [CT212 r34 候选发行独立计划](CT211_INITIAL_INSTALLATION_BLUEPRINT_PROPOSAL.md#r34-candidate-issuance-plan)
 `accepted / r34-candidate-issued`：owner 确认发行已审 r34／R6 与完整 21 路径；
 16 文件已逐字落成、两树内容验证及发行后精确独立双审各 0/0/0 通过。仅候选
-发行，其发行阶段 accepted r33／C1 保持；当前正式接受见 CT213，PR 人工合并。
+发行，其发行阶段 accepted r33／C1 保持；当前正式接受见 CT311，CT213仅为原r34阶段，PR 人工合并。
 计划单独索引于已激活路径内，不新增未审 writer 路径。
 
 [CT211 首次安装身份与治理根引导提案](CT211_INITIAL_INSTALLATION_BLUEPRINT_PROPOSAL.md)
 `accepted / initial-installation-proposal`：首次安装的独立外部委任、原 writer、
 交接及不可重开提案完成；双预览内容检查／引用反例／r33 消费通过，一轮
 关闭 finding，精确实质双审各 0/0/0。仅有限 Repository 提案交付，原提案不
-发行身份或路径，现行候选发行见 CT212；未接受新包／改 C1／执行真实安装，PR 人工合并。
+发行身份或路径，原后继候选发行见 CT212；当前r36发行/接受见CT310/311；未接受新包／改 C1／执行真实安装，PR 人工合并。
 
 [CT210 单一Lineage producer输入核定](CT210_SINGLE_LINEAGE_PRODUCER_READINESS.md)
 `accepted / single-lineage-input-assessment`：限定一个既有service-principal
@@ -549,7 +553,7 @@ C1/机器锁保持，真实原输入及C2/U2/C3退出未证。119源/190叶/218�
 `accepted / r33-blueprint-accepted-baseline`：原稿/独立预期双审各0/0/0后，
 依本次owner接受委托单独发行同字节67行记录；实际接受包/独立无Git导出各
 1正例/43拒绝通过。r33正式接受、发行后精确双审各0/0/0；原16文件/代码不变，
-CT207未迁移C1，CT208为后继旧r33核定；现行架构／C1见CT213／CT214，真实来源/C3开放，PR人工合并。
+CT207未迁移C1，CT208为后继旧r33核定；当前r36架构／C1见CT311／CT312，CT213／CT214仅为原r34阶段，真实来源/C3开放，PR人工合并。
 
 [CT206-R 发行程序修复](CT206_ISSUANCE_RECOVERY.md)
 `accepted / issuance-recovery-candidate-subset`：r33/R5新精确提案双审0/0/0，

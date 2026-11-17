@@ -1,18 +1,14 @@
 # C2/C3当前收口路径
 
-[r36独立正式接受](R36_BLUEPRINT_ACCEPTANCE.md)已完成：owner批准的Memory、
-Provider/无环配置、approval-use/OAD共同key及Scenario精确不可变选择四方向
-已发行并正式接受，原稿/发行后双审分别各0/0/0。**C1仍显式选择完整r34**；
-下文各r34处置/缺口和原待决文字限于该已选输入或原切片阶段，不表示owner
-仍未选择。不能在C1改选前把r36倒灌为r34已有含义或改标旧case/机器通过。
-
-下一步：人工合并发行接受PR后，从实际main独立索引C1改选计划，比较完整
-15成员/60ADR与每一规范hunk，分派五R2的owner/phase/consumer/未来case；
-验证完整选择/独立预期和拒绝，再迁受影响C2/C3与恢复CT309。原全部父义务、
-剩余缺项和本页退出条件保留。49新增架构case仍not_executed，真实source/
-current/独立信任/合法读、物理持久化、OS/kernel/资源硬界、运行及平台Gate
-前置未闭；安装执行关闭。
-
+[CT312完整r36 C1改选](../CT312_R36_CONTRACT_INPUT_SELECTION.md)已完成定向验证与独立双审，作为C1设计改选交付接受。
+当前设计三实质已显式选择完整r36，五项包外预期不变；[完整差异](R36_INPUT_DELTA.md)
+覆盖15成员/60ADR、五R2及55保留载荷，并路由新增49个未执行架构要求。
+r34全部父义务、32原CSV和各有限处置仍保原输入/证据范围，不回填旧pass。
+下文旧r34/原待决措辞限于原输入或原阶段；r36已明确Memory/Provider/approval-use
+和Scenario四项架构方向，相关C2/C3迁移尚待完成，不能再当缺owner决定或自动闭合。
+C2/C3持续目标仍in_progress，原退出条件不缩减；真实source/current/独立信任/
+合法读、物理事务、OS/kernel/资源硬界及运行/Gate前置未闭，安装执行关闭。
+下一片迁相关C2/C3并在恢复CT309前核r36传递影响；不累计局部通过当全域完成。
 
 [CT300 Core原528父当前语义](R34_AUTHORIZATION_CORE_DISPOSITION.md)形成38新29scoped、
 615direct104context/227源；当前Grantowner-key已明，Approval原子及Credential Revision/use
@@ -100,9 +96,9 @@ C3/完整当前原子穷尽和传递依赖退出不由此完成。
 不是增加定位切片数或把原计数改名。C2、C3当前均in_progress；完整当前
 原子分解/双向覆盖与所有强制规范边尚未交付，不能估算完成百分比。
 
-C1当前所选设计输入仍是[完整accepted r34](BLUEPRINT_INPUT_SCOPE.md)的15规范成员、
-60有效ADR及[独立接受预期](R34_BLUEPRINT_ACCEPTANCE.md)。三组owner专项
-核查使用该包完整正文与有效ADR，没有用旧CSV结论替当前源。旧32CSV保留
+C1当前设计三实质已由CT312选择[完整accepted r36](BLUEPRINT_INPUT_SCOPE.md)的
+15规范成员/60有效ADR及[独立接受预期](R36_BLUEPRINT_ACCEPTANCE.md)，已完成独立双审并接受该设计交付。
+下列三组owner专项核查是原r34阶段的诊断，使用原包全文/有效ADR，不是当前r36缺口判定。旧32CSV保留
 原r29/r30/r31/r33/r34锚点；十份member00–09定位及CT161/183/209/215增量
 可按已证明范围复用，既有定位不等当前语义、领域case或C2/C3完成。
 
@@ -110,7 +106,7 @@ C1当前所选设计输入仍是[完整accepted r34](BLUEPRINT_INPUT_SCOPE.md)�
 Contract忠实编码，Application实现服务；Repository审查不签发领域事实或
 Gate。新架构分配必须走独立索引Blueprint revision，accepted r34保持不改。
 
-## C1r34的Scenario来源边界与已接受r36后继
+## 原r34的Scenario来源诊断与当前r36恢复
 
 [CT283具体提案](SCENARIO_SOURCE_SEMANTICS_PROPOSAL.md)核定member10及
 BP05-001的原immutable owner/设计与执行含义，未发现Scenario自身的mutable
@@ -120,21 +116,22 @@ current/replacement/revocation决定。member01通则、Environment专属current
 提案比较exact immutable selection、每revision可消费性fact及family/latest
 head，推荐第一路，明确作者没有独立撤销已发行revision的控制能力；原
 owner当前输入、设计有效期、合法普通读取、Applicability和执行条件仍独立。
-r36已独立接受该选择，C1尚未改选；r34中不能默补该含义，也不能省略
+r36已独立接受该选择，C1已由CT312独立改选并完成双审；r34中不能默补该含义，也不能省略
 原输入的当前性检查或新增Scenario current store。
 
 整合私有r36直接从r34构造，原样复用四个CT279 draft，再加BP05 R2；不是
 对旧r35问题的默认回答。两个16文件导出内容通过、49架构要求未执行，
-当前C1仍r34。已有exact内容绑定及普通读取义务可继续编码；r36已按owner明确选择闭合Scenario自身语义选择；C1改选和具体source
-认证/可信角色/payload/cut/失败关系仍属后继C3，
+原预览阶段C1仍r34；当前r36的C1改选见CT312。已有exact内容绑定及普通读取义务
+保原有限范围；r36已明确Scenario自身语义，具体source认证/可信角色/payload/cut/失败
+关系仍须后继C3，
 不能仅写归App。服务未部署或密码机制未准入不自动等同Blueprint缺口。
 
-## 三组原owner缺口的当前核定
+## 原r34三组owner缺口核定（历史诊断，非当前待决定）
 
 下列13原行是定位入口，仍按各自原输入解释；本节核的是其对应实质问题
-在完整当前源中是否解决，不产生13条新的r34义务，也不证明全域仅有13缺口。
+在当时完整r34源中是否解决；当前r36恢复见[R36差异](R36_INPUT_DELTA.md)，不产生13条新的r34义务，也不证明全域仅有13缺口。
 
-### Memory六维：BP01原事实分配仍缺
+### 原r34 Memory六维：当时BP01原事实分配仍缺
 
 原入口是[bp01_obligations.csv](traceability/bp01_obligations.csv)的
 O-01-0103至0108。当前[member02](../../spec/blueprint/revisions/veronica-blueprint-kernel-v1-revision-0034/02_AGENT_EXECUTION_CONTEXT_WORKSPACE_AND_MULTI_AGENT.md)
@@ -161,7 +158,7 @@ decision/current/outcome。受阻：未决定Memory原fact的正面发行、身�
 逐concept明确保留含义、唯一fact authority、scope/source-cut/reuse和
 足以应用单writer规则的事实/竞争边界，不能默认全部归Context Authority。
 
-### Provider三原fact：具体issuer与source seam仍缺
+### 原r34 Provider三原fact：当时具体issuer与source seam仍缺
 
 原入口是[bp02_obligations.csv](traceability/bp02_obligations.csv)的
 O-02-0759至0761。[member03](../../spec/blueprint/revisions/veronica-blueprint-kernel-v1-revision-0034/03_EXTENSION_PROVIDER_MODULE_AND_MODEL.md)
@@ -185,7 +182,7 @@ accepted决定逐项明确issuer与事实边界，并区分外部原source、Ver
 projection writer及适用Lineage identity/mapping seam；不能因projection
 一词让Lineage自动拥有全部Provider事实，也不能把source owner变为投影writer。
 
-### approval-use：唯一writer/key与原子OAD边界明确未决
+### 原r34 approval-use：当时writer/key与原子OAD边界未决
 
 原入口是[bp03_core_obligations.csv](traceability/bp03_core_obligations.csv)
 的O-03C-0249至0252。当前[member04](../../spec/blueprint/revisions/veronica-blueprint-kernel-v1-revision-0034/04_SECURITY_TENANCY_AND_DATA_GOVERNANCE.md)
@@ -311,7 +308,7 @@ domain predicate及完整Scenario/Applicability范围保持。它是当前语义
 | 工作 | 可复用输入与实际剩余 | 完成判据与停止边界 |
 |---|---|---|
 | 全域当前源核定 | 原32CSV及十份member00–09定位；完整15/60选择与CT161/183/209/215增量 | 补member10/11/12、README规范区、完整有效ADR当前差异/引用/处置，并对所有改写/新增含义逐义务处理；定位或相同字节不能自动把旧行变当前语义 |
-| 原owner恢复 | 上述三组完整当前源核查 | 先在独立Blueprint计划准备具体决定与正常/竞争/失败场景，再形成可选择的accepted新输入；不原地编辑r34，不用Contract猜writer。新输入获接受后须显式改选并核所有受影响义务，不改名旧通过 |
+| r36 owner分配的C2/C3迁移 | 已接受r36五R2与[R36差异](R36_INPUT_DELTA.md)，原r34三组诊断仅作比较 | 四方向决定已由CT310/311发行接受，CT312显式改选C1；逐项迁原父及新增义务、核传递影响和全部强制规范边后恢复CT309。不重复请求已明owner决定，不改名旧通过；真实source/current、物理事务及运行前置仍独立未闭 |
 | 当前双向原子追溯 | [九域原基线与增量](ATOMIC_TRACE.md)、既有closeout的12审计族及C1 A01–A08/B00–B20 | 从当前源到每项predicate/字段/原子成员/适用性/阶段/owner/consumer/证据要求有对应，逆向每条实现/要求均有当前依据；metadata/context/N/A须有源理由，不以空选择免义务。U2恢复按原退出条件处理 |
 | 全部强制规范边 | [现有source接口与缺口](SOURCE_INPUTS.md)；已知writer/接口部分可并行 | 每项定义可验证payload/ref、精确binding、可信issuer/reader角色、source/content/cut和current验证关系、missing/unknown/negative/failure/replay、phase/consumer与App责任；不能以reported/current Boolean或Digest自证真实来源 |
 | C2/C3最终验收 | 同一当前声明范围与实际最终内容；有效证据按依赖复用 | C2全域分解/双向覆盖/适用性及owner缺口退出，C3全部选中强制缺规范行关闭，独立复核最终内容；不能累加不同版本局部pass或把本片文档复核当C6/C7 |
@@ -341,15 +338,16 @@ ContractArtifactGate与Application后继各保原退出条件；完成C2/C3不�
 ## 实际运行停止点与后继派发
 
 [三组owner具体提案](OWNER_ALLOCATION_BLUEPRINT_PROPOSAL.md)由CT279独立
-计划准备，含现有authority内分配、无环配置和共同OAD/use key的待选草稿。
-提案/私有预览不是accepted输入，以下原退出与受阻事实保持。
+计划准备的原草稿含现有authority内分配、无环配置和共同OAD/use key。
+草稿自身不是accepted输入；现已由独立CT310/311发行接受r36，C1改选见CT312，
+真实来源/运行的原停止条件保持。
 
 CT267已到独立认证首运行停止点；kernel标签反证、guest源码/维护绑定、
 候选独立供给/信任、OS隔离与资源硬界等未知继续阻断受影响安装执行。
 不为完成C2/C3递归引入新工具或重试旧失败下载，不重跑无关旧密码/SDK/
 VM/全量矩阵。五项准入及既有proof flags保持false，不伪造真实来源或Gate。
 
-后继先取得已具体准备的三组owner与Scenario语义决定；当前全域原子语义
+三组owner与Scenario语义决定已由r36接受，当前后继按[R36差异](R36_INPUT_DELTA.md)迁移原父与新增义务；当前全域原子语义
 及已明确的exact内容/普通读取C3关系可在各自索引计划下继续。提案、候选、accepted输入、
 C1改选及下游完成是不同阶段，不能以持续目标授权或Repository合并混同。
 遇到真正需要owner选择的架构变化，先完成具体可审查候选与必要验证再

@@ -1,5 +1,15 @@
 # C2 原r29基线、r30 Grant与r31 OAD有限增量
 
+[CT312完整r36 C1改选](../CT312_R36_CONTRACT_INPUT_SELECTION.md)已完成定向验证与独立双审，作为C1设计改选交付接受。
+当前设计三实质已显式选择完整r36，五项包外预期不变；[完整差异](R36_INPUT_DELTA.md)
+覆盖15成员/60ADR、五R2及55保留载荷，并路由新增49个未执行架构要求。
+r34全部父义务、32原CSV和各有限处置仍保原输入/证据范围，不回填旧pass。
+下文旧r34/原待决措辞限于原输入或原阶段；r36已明确Memory/Provider/approval-use
+和Scenario四项架构方向，相关C2/C3迁移尚待完成，不能再当缺owner决定或自动闭合。
+C2/C3持续目标仍in_progress，原退出条件不缩减；真实source/current/独立信任/
+合法读、物理事务、OS/kernel/资源硬界及运行/Gate前置未闭，安装执行关闭。
+下一片迁相关C2/C3并在恢复CT309前核r36传递影响；不累计局部通过当全域完成。
+
 [CT300 Core原528父](R34_AUTHORIZATION_CORE_DISPOSITION.md)分38新29scoped工作，615direct/
 104context与227源/95补充父；Grant已明owner-key、原use缺口和实际carrier/phase各分。
 静态核查/修正双审各0/0/0，原P2关闭；54case未执行/C3open，原表/机器与完整退出保持。
@@ -83,7 +93,8 @@ CT284的53/39不改，325旧入口有当前处置不等当前全域或C3关闭�
 owner/phase、具体代码覆盖及native/source/C4/Blueprint待决分派与五类
 未执行预期。它们是当前局部语义处置，原32表/r29状态与计数保持原scope；
 53不是全域总数、39不是平台atom或已跑case。Scenario own-current只在
-WD-G28待上游选择，既有typed内容不替total Applicability或实际verdict。
+原r34的WD-G28记为待上游选择；r36已接受exact immutable选择，
+迁移见[R36差异](R36_INPUT_DELTA.md)。既有typed内容不替total Applicability或实际verdict。
 
 ## 当前全域收口与owner缺口恢复
 
@@ -93,7 +104,7 @@ WD-G28待上游选择，既有typed内容不替total Applicability或实际verdi
 待当前语义重审，完整传递依赖/原子穷尽和全部C3缺口不据文本coverage关闭。
 
 [独立owner提案](OWNER_ALLOCATION_BLUEPRINT_PROPOSAL.md)准备精确恢复选择，
-尚未发行/接受或改选C1；原13行/32CSV及当前全域退出边界不因提案改变。
+提案阶段尚未发行/接受或改选C1；现r36已由CT310/311发行接受，C1改选见CT312；原13行/32CSV及全域退出边界不因提案改变。
 
 [C2/C3当前路径](C2_C3_COMPLETION_PATH.md)核定原13行对应三组问题在
 完整accepted r34中仍在：Memory具体fact authority、Provider三原fact
@@ -150,7 +161,8 @@ source/current及shared载体因果适用性仍待原C3证明，不补owner或�
 [CT272](../CT272_BP03_MEMBER04_SOURCE_REANCHOR.md)的[有限映射](BP03_MEMBER04_REANCHOR.md)
 定位121旧单位及135原profile记录到r34，含一条Grant read权限限定的
 实际改写与两新增区域。联合来源覆盖不等义务穷尽/语义迁移，原profile
-和四approval-use writer/key blocked保持；32CSV/机器/包未改，C2/U2/C3
+和四approval-use writer/key原blocked标记保持；r36已明共同allocation key，
+原父/新增义务迁移及真实原子提交仍待，见[R36差异](R36_INPUT_DELTA.md)。32CSV/机器/包未改，C2/U2/C3
 与认证/安装执行前置继续开放，不用同名BP03/Grant key修补原owner。
 
 ## member03当前定位与原producer缺口
@@ -158,7 +170,8 @@ source/current及shared载体因果适用性仍待原C3证明，不补owner或�
 [CT271](../CT271_BP02_MEMBER03_SOURCE_REANCHOR.md)的[有限映射](BP02_MEMBER03_REANCHOR.md)
 定位原member03全部117单位到r34，116字面同/1identity。四增量表无该
 成员record只限固定表，三provider原事实writer缺口沿旧r29行及跨ADR
-关联保blueprint_blocked，不重裁全局r34 issuer；32表/机器/上游包不改。
+关联保原blueprint_blocked，不重裁原r34 issuer；r36已明Provider owner，
+原父/新增义务迁移及真实source仍待，见[R36差异](R36_INPUT_DELTA.md)。32表/机器/上游包不改。
 定位不退出C2/U2/C3，不解除认证/安装执行关闭或其它原owner停止点。
 
 ## member02当前来源及有限Grant关联
@@ -195,8 +208,8 @@ allocation与原披露叶分开。两树各77内容反例／实际C1消费通过
 not_executed，原29CSV保各自r29/r30/r31/r33，新增3表单列r34。以下旧统计仍按
 原范围；C1／机器／原包不改，C2/U2全域与真实C3不退出。
 
-[CT214 完整 r34 输入改选](../CT214_R34_CONTRACT_INPUT_SELECTION.md)已写入当前 C1
-设计选择，精确实质独立双审已通过。新增有限安装的原职责／阶段及未执行要求
+[CT214 完整 r34 输入改选](../CT214_R34_CONTRACT_INPUT_SELECTION.md)已在原r34阶段写入C1
+设计选择且该片精确实质双审已通过；当前r36改选见CT312（C1设计改选已接受）。新增有限安装的原职责／阶段及未执行要求
 见 [r34 差异](R34_INPUT_DELTA.md)；原 29 CSV、机器输入和旧结果保各自范围。
 C1 改选不供真实 commissioning／custody/current／身份／治理，不执行初始化，
 也不把 r33 有限原供给追溯或旧模型升级成 r34 语义闭包。
@@ -212,7 +225,7 @@ C2全域/U2/真实C3及后继Gate仍未退出。
 
 ## 旧来源统计与设计输入
 
-[CT214](../CT214_R34_CONTRACT_INPUT_SELECTION.md)已核定完整 r34 的 C1 输入；原 r33 选择仅作比较。
+[CT214](../CT214_R34_CONTRACT_INPUT_SELECTION.md)曾核定r34 C1；当前完整r36改选见[CT312](../CT312_R36_CONTRACT_INPUT_SELECTION.md)，原r34仅作比较/证据范围依据。
 **下列九域统计/原20CSV仍r29、Grant三表r30、OAD三表r31，共26表；均未重标为r33。**
 当前新增安装差异见[R34差异](R34_INPUT_DELTA.md)，原 r33 原供给范围仍见原差异／CT209 三表；
 原[R31差异](R31_INPUT_DELTA.md)及[R30差异](R30_INPUT_DELTA.md)的未完成全域源定位/
@@ -248,7 +261,7 @@ BlueprintRevision=`veronica-blueprint-kernel-v1-revision-0029`，
 Blueprint Digest=`sha256:be66414d114b4d2f315009792727877b365959b224cb530e081a96171eec6386`；
 包外预期authority=`veronica-repository-owner`、record id=`0fad3ceb-68af-46a7-8036-dcf39638f714`、
 Record Digest=`sha256:66328ca1d2eb560ecc7c87c428104902b338b4d7d3b93495fe82445b9609aca4`。
-原文可从该包读取，不依Git或已更新的C1页面恢复旧来源；这不是当前 C1 的 r34 输入。
+原文可从该包读取，不依Git或已更新的C1页面恢复旧来源；这不是当前C1所选r36输入。
 
 ## 已有r29分解状态
 
@@ -261,7 +274,7 @@ BP03R2由[CT147计划](../CT147_BP03R2_PRIVACY_LIFECYCLE_ATOMIC_TRACE.md)管理�
 [CT144计划](../CT144_BP02_ATOMIC_TRACE.md)、[CT143计划](../CT143_BP00_ATOMIC_TRACE.md)和
 [CT142计划](../CT142_CONTRACT_ATOMIC_TRACE.md)保留已接受BP02／BP00／BP01范围。原分解
 均按当时完整r29及原声明解释，精确锚点见上；[现C1声明](CONTRACT_DECLARATION.md)、
-[素材处置](CANDIDATE_DISPOSITION.md)及[输入](BLUEPRINT_INPUT_SCOPE.md)已选择 r34，
+[素材处置](CANDIDATE_DISPOSITION.md)及[输入](BLUEPRINT_INPUT_SCOPE.md)已由CT312选择r36并完成独立双审，
 这些当前设计导航不能重定向旧CSV的来源或改变其适用版本。**C2整体仍in_progress，U2不关闭。**
 源分段、CSV/case行数不等于功能、唯一规范义务总数、实现率或Conformance/Gate通过。
 
@@ -280,8 +293,8 @@ typed operation允许关系及完整禁边差集的要求；不能将这些不�
 |---|---|---|
 | BP01 member02／10ADR | 本片248单位已人工分解，1,105追溯行已接受（仅本片） | 本片review已完成；每行后继仍须按C3/C4/C5/C6或BP01阻塞处理 |
 | BP00及包metadata | 本片796单位已接受：579映射、177metadata、40context；1,093追溯行，精确独立双审各0/0/0 | 基础／owner／Tier／identity／canonicalization／历史适用性细化；C3–C7仍待兑现 |
-| BP02 member03/09／11ADR | 本片395单位已接受：222 mapped、161 metadata、12 context；996追溯行含130待执行case要求，修正精确双审各0/0/0 | 3项Provider原fact producer映射返BP02阻塞；结构consumer继续，C3–C7未通过 |
-| BP03基础 member04／4ADR | 本片220单位已接受：146 mapped、69 metadata、5 context；528追溯行含54待执行case要求，修正精确双审各0/0/0 | approval-use原子owner/key一项未决（4阻塞行）；四项producer/source映射待C3先核，不能补造权威 |
+| BP02 member03/09／11ADR | 本片395单位已接受：222 mapped、161 metadata、12 context；996追溯行含130待执行case要求，修正精确双审各0/0/0 | 旧表保原3项producer缺口；r36已明Provider writer/无环role，原父/新义务及C3–C7迁移仍未闭 |
+| BP03基础 member04／4ADR | 本片220单位已接受：146 mapped、69 metadata、5 context；528追溯行含54待执行case要求，修正精确双审各0/0/0 | 旧表保4阻塞行；r36已明OAD/use共同allocation key，原父/新增义务和四source的C3关系/真实证明仍待 |
 | BP03R1 member05／3ADR | 181单位已接受：129 mapped、51 metadata、1 context；579追溯行含28待执行case要求，修正精确双审各0/0/0 | 三个producer/source及shared carrier因果适用性待C3核，不补owner或未来决定 |
 | BP03R2 member06／4ADR | 148单位已接受：95 mapped、51 metadata、2 context；680追溯行含37待执行case要求，修正精确双审各0/0/0 | 四producer/source、profile/物理coverage来源及首发/阶段适用性待C3核，不补writer或未来输出 |
 | BP03R3 member07／4ADR | 243单位已接受：174 mapped、62 metadata、7 context；890行含30待执行case，修正版精确双审各0/0/0 | 九producer/source、四source proof与一phase DAG待C3核，不补issuer或未来输出 |
@@ -290,9 +303,9 @@ typed operation允许关系及完整禁边差集的要求；不能将这些不�
 
 全2,813源审阅单位已有处置，源待分解0；这只完成防漏导航与来源关联，不能按行数
 推唯一规范义务总量、功能进度或语义闭包。BP05本片已接受；C2整体／U2保持in_progress／
-未关闭，Memory6、Provider3与approval-use原子owner/key须按原owner恢复。其余各域
+未关闭；r36已明Memory6、Provider3与approval-use原子owner/key，须迁原父/新增义务及规范边。其余各域
 source/proof/phase待C3核：已有源可证明的规范化，需新增架构含义则返原Blueprint。
-下一独立计划优先C3及必要owner澄清，C4–C7另兑现，不再追加无据源分区或局部模型。
+下一独立计划按r36迁五R2受影响C2/C3，核传递影响后恢复CT309；C4–C7另兑现，不再追加无据源分区或局部模型。
 以下旧分区段落保留各自交付范围与当时后继，当前全域状态以本节和收口板为准。
 
 ## 表与双向读取
@@ -329,7 +342,8 @@ source表列为
 其mapped必须有义务且引用双向一致；context／metadata必须有具体理由。source backlog
 在前7列后使用`c2_group,disposition,obligation_ids,remaining_action`，pending明确不计
 覆盖；其余域即使结构分段已有，也不自动认为语义已审。BP01 mapped仅表示已分解，
-不表示其Memory阻塞或机器缺口已关闭。
+不表示原Memory行已迁r36或机器缺口已关闭；r36的Context Authority分配已明，
+实际C2/C3迁移与真实source另验。
 
 obligation表列为
 `obligation_id,source_units,authority_owner,subject,predicate,consumer,surfaces,applicability,implementation_ref,implementation_status,case_positive,case_negative,case_unknown_failure,followup,notes,binding_role`。
@@ -800,13 +814,14 @@ member09共同immutable/current/CAS/idempotency/intent规则按每个已命名�
 request新参数、decision生成／local successor、当前upstream guard及历史record不同。
 消费角色列给设计上的对应context/phase；不是已部署消费者或外部注册。
 
-member03／ADR004只明确ProviderDefinitionRef、ExternalProviderServiceRef和初始
+原r29/r34的member03／ADR004只明确ProviderDefinitionRef、ExternalProviderServiceRef和初始
 ProviderBindingRef结构语义；member01给领域／泛Lifecycle边界，member09精确点名的是
 Provider configuration/activation/instance，并未唯一选定上述三个原fact的具体issuer。
 所以本片仅将这些refs作为受保护前提供消费核验，不推定Provider Lifecycle Authority
-为其发行writer。三项producer映射各自blueprint_blocked返回BP02；外部服务投影还需
-明确source/Lineage接口。此缺口阻对应生产／规范发行与无源positive消费证明，不能
-由C3起名或fixture seal补齐；不阻其他已明确域的独立分解。
+为其发行writer。原三项producer映射各自保blueprint_blocked标记；当前r36已明确
+Provider Lifecycle Authority及两种无环配置角色，迁移见[R36差异](R36_INPUT_DELTA.md)，
+不再重复请求原owner决定。外部服务投影的真实source/Lineage、独立认证与
+全部C3规范边仍待核，不能由fixture seal补齐；不阻其他已明确域的独立分解。
 
 restricted test admission只准精确synthetic test且另需当前BP03操作授权，不能先依赖
 formal/frozen造成bootstrap cycle；qualification只产生QualifiedCandidate，当前zero
@@ -823,7 +838,8 @@ intake幂等，不冒充原source writer，不要求新request预存。未知非
 request/current而原文未选定时才阻该producer分支；不无条件阻普通合法envelope。
 Staging保留真实producer/provenance，BP04 physical-delivery、BP04对应cleanup原owner、
 BP03 semantic deletion各自归属。每次实际delivery在BP04边界重核ART eligibility与
-BP03 auth/policy，旧ART核验或receipt不授新交付。三个Provider producer阻塞不变。
+BP03 auth/policy，旧ART核验或receipt不授新交付。三个Provider producer的原表阻塞标记不改；
+r36已明owner，当前C2/C3迁移和真实source缺项见[R36差异](R36_INPUT_DELTA.md)。
 Formal set的exact链／scope是immutable字段；member/dependency current是每次消费时
 动态guard，后续失效不改旧set却使它不current。四formal生命周期决定仍各归Module/
 Provider owner，仅引用同formal admission，不由Formal Authority代发。checkpoint和
@@ -926,11 +942,11 @@ holder认证和端点顺序不够。这些是实际write前置，不是本片新
 
 ## Memory阻塞与实际后继
 
-6条Memory事实／source-cut绑定行保留blueprint_blocked：当前源只给BP01归属，未选定
-可验证的具体唯一writer，不能默认为Context Authority。字段包括fact authority、scope、
-provenance、execution/Context role、source-cut用途与跨session复用意义。其他BP03隐私／
-handling决定只被消费，不复制其生命周期。缺口返回BP01，在明确accepted意义前停止
-该事实的规范发行／实现；不阻塞其他独立源分解。详细ID可按表中status筛出。
+6条Memory事实／source-cut绑定行保留原blueprint_blocked标记：原r29/r34只给BP01归属，
+当时不能默认为Context Authority；当前r36已明确现有Context Authority及六维绑定，
+见[R36差异](R36_INPUT_DELTA.md)，不再等待同一架构决定。原父及新增义务的C2/C3迁移、
+真实source/current/合法读及跨session适用验证仍待；BP03隐私／handling决定只被消费，
+不复制其生命周期。未闭规范边/真实前置继续阻受影响实现与执行，不阻其它独立源分解。
 
 C3定义typed输入／current／failure与consumer，C4选择唯一实现并完成r29迁移；C5发行
 完整成员／consumer／版本闭包，C6实际同输入Conformance，C7合法授权执行与Gate结果。

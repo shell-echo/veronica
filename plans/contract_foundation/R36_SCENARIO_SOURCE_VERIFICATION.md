@@ -34,6 +34,9 @@ OAD A/B只披露其有限对象，不能披露Scenario或提供它自身的Handl
 
 ## 验证状态
 
-新source suite与noGit、独立双审进行中，未预宣告accepted。旧native/selection/window
+current/noGit各13项新source合成测试、36文件/10路径6链接目标及工具/完整accepted输入
+pre/post通过；精确candidate语义/边界双独立审查各blocker/major/minor及P1/P2/P3=0/0/0。
+两人直接读作者收据，仅静态审查，未执行或独立重现测试；后端型号元数据不可见。
+有限待验证内容交付accepted，真实密码/source/读/use不提升。旧native/selection/window
 源码未改，已覆盖最终内容的原证据复用；launcher只增加显式source suite，默认仍all。
 无密码验证/签名、真实来源读取/Scenario/SDK/VM/平台执行，真实安装执行关闭。

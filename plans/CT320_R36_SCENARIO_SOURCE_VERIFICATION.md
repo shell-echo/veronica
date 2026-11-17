@@ -2,7 +2,7 @@
 
 ## 状态、目标、输入
 
-`in_progress / r36-scenario-source-verification-content`。主会话唯一writer，干净CT319
+`accepted / r36-scenario-source-verification-content`。主会话唯一writer，干净CT319
 已推送交付为execution baseline（精确值只在会话/私有收据）。依赖CT319/318/317，
 非main已消费声明。CT319 PR尚受浏览器控制阻塞，材料保留；本片不把它说成已建。
 
@@ -53,3 +53,13 @@ consumer/occurrence/representation/epoch替换、missing与known冲突、重放/
 授权沿用，人工最终合并。只清自有无用途生成物，保工具/必要证据。
 验证任务本身不是验证结果：独立provisioning、material真实性/当前撤销、机制批准与执行、
 合法获得/披露、original current/actualboundary、完整注册事务和全域C2/C3均继续，安装执行关闭。
+
+## 最终验证与审查
+
+current与36文件noGit各13项新source合成测试通过，10路径/6本地链接目标、UTF8LF/
+AST/白名单/Git及工具/完整accepted输入pre/post通过。未变CT319/317/318证据按原scope
+复用，不重跑无关suite，不累加为全域。两名未参与设计实现者从原文独立推导场景后
+审精确candidate，语义/边界各blocker/major/minor与P1/P2/P3=0/0/0，无finding。
+两人直接读作者收据，未执行代码或独立重现测试；独立后端运行型号元数据不可见。
+最终六Markdown仅登记返回结论，已测代码/断言不变，作者定向核查。暂无交付后返修。
+此有限交付accepted不批准密码profile或真实source/read/current，完整C2/C3继续。

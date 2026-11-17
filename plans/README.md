@@ -1,8 +1,8 @@
 # 实施切片计划索引
 
 [CT320 r36 Scenario来源角色与验证载荷](CT320_R36_SCENARIO_SOURCE_VERIFICATION.md)
-in_progress：连接完整native closure与独立预选source/role/material/mechanism，编码完整
-待验证消息，保持密码/source/读/use准入关闭；依赖CT319，完整C2/C3目标继续。
+accepted有限C3载荷：实际完整native调用、独立source/role/material/mechanism待验证消息；
+current/noGit各13项、双独立审查各0/0/0，密码/source/读/use准入关闭；依赖CT319，完整目标继续。
 
 [CT319 r36原生Scenario/branch/coverage](CT319_R36_NATIVE_SCENARIO.md)
 accepted有限C3：原生双侧闭包/完整选择/native窗口提取，当前/noGit各59项及定向补测各1项、

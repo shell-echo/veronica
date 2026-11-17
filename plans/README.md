@@ -519,14 +519,14 @@ C1 消费通过；四实质保持，最终组合／同步另核，旧29CSV／机
 [CT212 r34 候选发行独立计划](CT211_INITIAL_INSTALLATION_BLUEPRINT_PROPOSAL.md#r34-candidate-issuance-plan)
 `accepted / r34-candidate-issued`：owner 确认发行已审 r34／R6 与完整 21 路径；
 16 文件已逐字落成、两树内容验证及发行后精确独立双审各 0/0/0 通过。仅候选
-发行，其发行阶段 accepted r33／C1 保持；当前正式接受见 CT213，PR 人工合并。
+发行，其发行阶段 accepted r33／C1 保持；当前正式接受见 CT311，CT213仅为原r34阶段，PR 人工合并。
 计划单独索引于已激活路径内，不新增未审 writer 路径。
 
 [CT211 首次安装身份与治理根引导提案](CT211_INITIAL_INSTALLATION_BLUEPRINT_PROPOSAL.md)
 `accepted / initial-installation-proposal`：首次安装的独立外部委任、原 writer、
 交接及不可重开提案完成；双预览内容检查／引用反例／r33 消费通过，一轮
 关闭 finding，精确实质双审各 0/0/0。仅有限 Repository 提案交付，原提案不
-发行身份或路径，现行候选发行见 CT212；未接受新包／改 C1／执行真实安装，PR 人工合并。
+发行身份或路径，原后继候选发行见 CT212；当前r36发行/接受见CT310/311；未接受新包／改 C1／执行真实安装，PR 人工合并。
 
 [CT210 单一Lineage producer输入核定](CT210_SINGLE_LINEAGE_PRODUCER_READINESS.md)
 `accepted / single-lineage-input-assessment`：限定一个既有service-principal

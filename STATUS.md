@@ -620,7 +620,7 @@ finding，安全计数未提供；原稿／包外预期双审各 0/0/0 后，依
 `accepted / initial-installation-proposal`：完成成熟机制比较、独立外部委任下的
 有限初始 Lineage／BP03 与交接关闭提案。双私有预览／内容自检、引用反例、
 r33 接受消费通过；一轮关闭引用／方向 finding，精确实质双审各 0/0/0。
-r33/C1 保持；原提案阶段未发行拟身份，现行候选发行见 CT212。真实输入／
+r33/C1 保持；原提案阶段未发行拟身份，原后继候选发行见 CT212；当前r36发行/接受见CT310/311。真实输入／
 安装未证；最终组合与实际同步另核，PR 人工合并。
 
 [CT210 单一Lineage producer输入核定](plans/CT210_SINGLE_LINEAGE_PRODUCER_READINESS.md)

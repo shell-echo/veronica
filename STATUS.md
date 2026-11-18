@@ -1,7 +1,8 @@
 # Veronica 项目状态
 
 [CT325 BP01其余原父](plans/CT325_R36_BP01_REMAINING.md)
-in_progress有限C2：793原父/793工作/150原来源与12条件guard清单草稿；定向核查/双审待闭。
+accepted有限C2：793原父/793工作/150原来源与12条件guard已核；10文档拒绝/有限无Git、
+修正独立双审各0/0/0，两组直接依据P2闭。
 与CT309/Memory组合仅原1105父分区，不升新增全义务/C3或真实运行；原case未执行/C3 open。
 
 [CT324三域有限C2同树接入](plans/CT324_R36_C2_INTEGRATION.md)

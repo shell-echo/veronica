@@ -2,7 +2,7 @@
 
 ## Scope、状态与所有权
 
-`in_progress / r36-bp01-remaining`。主会话唯一writer，当前已推送CT309内容树独立分支，
+`accepted / r36-bp01-remaining`。主会话唯一writer，当前已推送CT309内容树独立分支，
 execution baseline临时锁于可见任务上下文，不声称main已消费。范围是原BP01 1,105父
 扣除已accepted CT309的297父与CT313 Memory15父后的793父；三集合须无交叠、并回原
 全集，不能把此集合运算解释成当前唯一原子义务总数或C2全域完成。
@@ -78,4 +78,5 @@ commit/push/PR沿用，实际发布渠道不可用如实记录；最终人工合
 793父与既有312父无交叠并回原1105；原16/10列/反边及当前精确引文保持，147literal/
 3处有效R2 identity变化。793工作/150来源、135具体row直接依据、12guard/2,487条件引用
 及正反关系通过。10文档损坏拒绝、13路径/23链接/UTF8LF/CSV往返/Git及14文件有限
-无Git解析通过；不是领域case或整个Contract闭包，精确candidate独立双审待完成。
+无Git解析通过；不是领域case或整个Contract闭包。修正精确candidate独立双审各0/0/0，
+两组直接依据P2闭；作者检查与审查者独立静态核查分开，原case未执行/C3 open。

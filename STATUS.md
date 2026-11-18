@@ -57,8 +57,8 @@ accepted候选交付：15/60、五替换/55不变、精确已批准包Digest与�
 完整C2/C3未完成，来源/current/独立信任/OS资源及运行前置未闭，安装执行关闭。
 
 [CT309执行权威/控制/Recovery当前处置](plans/CT309_R34_EXECUTION_DISPOSITION.md)
-in_progress：原输入已改完整accepted r36，297原父/309工作/127来源与四域条件传递草稿已形成；
-原16/10列、原表/机器/C1保持，定向验证及精确双审待闭；
+accepted有限C2：完整r36下297原父/309工作/127来源及四域条件传递已核，
+原16/10列保留；修正7文档拒绝/有限无Git解析、独立双审各0/0/0，两P2闭；原case未执行/C3 open，
 其它808原BP01父和全域C2C3、安装执行不提升。
 
 [CT300 BP03 Core原528父当前处置](plans/CT300_R34_AUTHORIZATION_CORE_DISPOSITION.md)

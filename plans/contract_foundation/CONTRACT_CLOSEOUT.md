@@ -1,7 +1,8 @@
 # Contract 当前收口板与首个 Application 闭环
 
-[CT309当前执行/控制/Recovery处置](R36_EXECUTION_DISPOSITION.md)已按完整r36恢复实体写入，
-297原父/309工作/127来源及[四域条件传递](R36_EXECUTION_IMPACT.md)草稿待定向核查/独立双审。
+[CT309当前执行/控制/Recovery处置](R36_EXECUTION_DISPOSITION.md)已接受有限C2，
+297原父/309工作/127来源及[四域条件传递](R36_EXECUTION_IMPACT.md)通过定向文档核查，
+最终精确独立双审各0/0/0，两P2闭；原case未执行/C3 open，有限无Git不等完整Contract。
 原表/机器与全域退出保持；其它808父/强制C3和真实source/current/运行前置仍开放。
 
 [CT324三域同树接入](R36_C2_INTEGRATION.md)已把原Provider/OAD-use/Scenario有限C2

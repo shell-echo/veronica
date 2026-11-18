@@ -58,9 +58,9 @@ accepted / r36-blueprint-candidate：精确16文件候选已发行，内容验�
 0/0/0；候选阶段无正式接受记录/C1仍r34，后由CT311接受，49架构case未执行。
 
 [CT309执行权威/控制/Recovery当前处置](CT309_R34_EXECUTION_DISPOSITION.md)
-in_progress / r36-execution-disposition：输入已改完整r36，297原父/309工作/127来源草稿已形成；
-82主source与23联合原source、22补充区间保留，四域条件传递与定向验证/双审待闭。逐父
-语义/原owner/phase与真实子覆盖待核；不依赖未合并切片，不升全域或安装执行。
+accepted / r36-execution-disposition：297原父/309工作/127来源、四域条件传递已核；
+修正7文档拒绝、18文件有限无Git、独立双审各0/0/0，两P2闭。原case未执行/C3 open，
+其它808原父/全域C2C3和真实来源/安装执行保持开放，不把有限旧候选提升为r36通过。
 
 [CT300 BP03 Core原528父当前r34处置](CT300_R34_AUTHORIZATION_CORE_DISPOSITION.md)
 accepted / r34-authorization-core-disposition：旧R1授权ADR按R6逐项重新支持，已明Grant

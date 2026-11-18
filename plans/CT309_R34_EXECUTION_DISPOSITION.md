@@ -2,7 +2,7 @@
 
 ## Scope与阶段
 
-`in_progress / r36-execution-disposition`。原r34计划实体未写；完整accepted r36、四域有限C2
+`accepted / r36-execution-disposition`。原r34计划实体未写；完整accepted r36、四域有限C2
 同树可读且传递边已先从原文核定，按下文输入/范围恢复。当前accepted内容树独立分支，
 Root唯一writer；execution baseline仅临时锁于可见任务上下文，不声称main已消费。
 处理BP01 Scope and authority、Execution boundary、Multi-agent and control boundary、
@@ -92,4 +92,4 @@ UTF8LF、13路径、新链接、git diff --check；少量文档损坏拒绝只�
 297原16列、105原source10列/引文/反边完整保留，82主/23联合/22补充共127来源，
 309工作及direct/context双向边通过。原105段仅一revision声明变化，104literal保持。
 修正7种文档损坏拒绝，13路径/35链接/CSV往返/UTF8LF/Git、18文件有限无Git解析通过。
-只文档检查，原case未执行/C3 open，首审同一P2的共享guard direct依据已补，精确修正双独立复核待完成；旧suite按未改scope复用。
+只文档检查，原case未执行/C3 open，共享guard direct依据P2及误改无关数字P2均闭，最终精确双独立复核各0/0/0；旧suite按未改scope复用。

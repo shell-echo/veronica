@@ -1,5 +1,8 @@
 # Veronica 项目状态
 
+[CT330 correction Provider role/ref 与 future-bound](plans/CT330_R36_PROVIDER_CONTENT_CORRECTION.md)
+in_progress：前候选发现role ref与future-bound finding，旧候选immutable rejected；修正中。
+
 [CT330 Provider三原事实与两配置角色](plans/CT330_R36_PROVIDER_CONTENT.md)
 in_progress有限C3：三原事实/两角色完整内容、canonical integrity、独立选择与future-ref边界；
 真实issuer/source/current/activation仍未闭。

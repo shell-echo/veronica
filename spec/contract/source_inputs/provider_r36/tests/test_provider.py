@@ -6,7 +6,8 @@ def ident(n,rev=None,owner=A):
  if rev:d['revision']=rev
  return d
 def fact(kind='ProviderDefinitionRef',name='x',payload=None):
- payload=payload or {'name':'demo','scope':'tenant'}
+ if payload is None:
+  payload={'name':'demo','scope':'tenant'} if kind=='ProviderDefinitionRef' else {'service':'demo','source':'projection'} if kind=='ExternalProviderServiceRef' else {'definition_ref':'d','external_service_ref':'s','port_profiles':['p'],'scope_ref':'scope','configuration_refs':['c']}
  return {'kind':kind,'issuer':A,'identity':ident(name,'v1'),'allocation':ident('alloc'),'lineage':{k:ident(k,'', 'Lineage Authority') for k in ('business_application','client_application','tenant','principal')},'scope':{'purpose':'provider-use','visibility':'tenant'},'payload':payload,'payload_digest':p.digest(p.canonical(payload))}
 def key(v):return p.key(v)
 class Provider(unittest.TestCase):
@@ -22,18 +23,30 @@ class Provider(unittest.TestCase):
   with self.assertRaises(ValueError):p.encode(v)
   v=fact(payload={'binding':'future-activation'});v['payload_digest']=p.digest(p.canonical(v['payload']))
   with self.assertRaises(ValueError):p.encode(v)
+ def test_foreign_key_namespace_rejects(self):
+  v=fact();v['identity']['namespace_owner']='Foreign Authority'
+  with self.assertRaises(ValueError):p.encode(v)
  def test_wrong_issuer_lineage_scope_and_kind_reject(self):
   for field in ('issuer','kind'):
    v=fact();v[field]='wrong'
    with self.assertRaises(ValueError):p.encode(v)
+  def test_binding_payload_requires_all_association_refs(self):
+   v=fact(kind='ProviderBindingRef',payload={'x':'1'});v['payload_digest']=p.digest(p.canonical(v['payload']))
+   with self.assertRaises(ValueError):p.encode(v)
+  def test_runtime_role_requires_binding_definition_and_basis_refs(self):
+   bad={'role':'binding-bound-runtime','issuer':'Provider Lifecycle Authority','identity':ident('runtime-bad'),'refs':[{'kind':'ActivationRef','identity':ident('activation','v1')}]}
+   with self.assertRaises(ValueError):p.encode(bad)
   v=fact();v['lineage'].pop('tenant')
   with self.assertRaises(ValueError):p.encode(v)
  def test_role_basis_and_runtime_are_immutable_distinct(self):
-  basis={'role':'definition-bound-basis','issuer':'Provider Lifecycle Authority','identity':ident('basis'),'refs':[{'kind':'ProviderDefinitionRef','identity':ident('definition','v1')}]}
-  runtime={'role':'binding-bound-runtime','issuer':'Provider Lifecycle Authority','identity':ident('runtime'),'refs':[{'kind':'ProviderBindingRef','identity':ident('binding','v1')}]}
+  basis={'role':'definition-bound-basis','issuer':'Provider Lifecycle Authority','identity':ident('basis'),'refs':[{'kind':k,'identity':ident(k,'v1')} for k in ('ProviderDefinitionRef','ExternalProviderServiceRef','CapabilityPortProfileRef','CapabilityScopeRef','ProviderConfigurationRevision')]}
+  runtime={'role':'binding-bound-runtime','issuer':'Provider Lifecycle Authority','identity':ident('runtime'),'refs':[{'kind':'ProviderBindingRef','identity':ident('binding','v1')},{'kind':'ProviderDefinitionRef','identity':ident('definition','v1')},{'kind':'ProviderConfigurationRevision','identity':ident('basis','v1')}]}
   self.assertEqual(p.compare_role(basis,basis).state,'revalidated');self.assertEqual(p.compare_role(runtime,runtime).state,'revalidated')
-  bad=dict(basis);bad['refs']=[{'kind':'ProviderBindingRef','identity':ident('binding','future')}]
+  bad=dict(basis);bad['refs']=[{'kind':'Other','identity':ident('binding','v1')}]
   with self.assertRaises(ValueError):p.encode(bad)
+  for payload in ({'binding':'binding-v1'},{'definition':'definition-v1'},{'activation':'activation-v1'}):
+   v=fact(payload=payload);v['payload_digest']=p.digest(p.canonical(payload))
+   with self.assertRaises(ValueError):p.encode(v)
  def test_role_drift_and_missing_refs_reject(self):
   x={'role':'definition-bound-basis','issuer':'Provider Lifecycle Authority','identity':ident('b'),'refs':[]}
   with self.assertRaises(ValueError):p.encode(x)

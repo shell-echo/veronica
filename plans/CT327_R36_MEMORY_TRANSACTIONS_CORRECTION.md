@@ -2,7 +2,7 @@
 
 ## 状态与前置
 
-`in_progress / correction`。前一候选 `0431c46db1b0b1515be5eb4bf9ff56d4ae7f1333`
+`accepted / correction`。前一候选 `0431c46db1b0b1515be5eb4bf9ff56d4ae7f1333`
 因独立语义审查发现三项事务不变量缺口而 immutable rejected，不原位修复、不接受。
 本 successor 只修正 exact allocation+identity key、merge bounds 与 ordered manifest，
 并将 request/outbox 幂等命名空间绑定 allocation；merge disposition 将 exact expected revision、bounds、source cuts 纳入请求指纹和结果；其余 CT327 scope、合成SQLite和未验证

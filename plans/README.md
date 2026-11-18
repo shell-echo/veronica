@@ -1,7 +1,8 @@
 # 实施切片计划索引
 
 [CT327 correction：Memory事务key/merge bounds/cut manifest](CT327_R36_MEMORY_TRANSACTIONS_CORRECTION.md)
-in_progress：修复前候选三项事务不变量finding；旧候选immutable rejected。
+accepted：前候选三项事务不变量finding保持immutable rejected；修正candidate复合key、
+merge bounds、manifest与幂等上下文已闭合，独立双审各0/0/0。
 
 [CT327 r36 Memory事务与幂等](CT327_R36_MEMORY_TRANSACTIONS.md)
 in_progress有限C3：record/cut原子成员、absence/CAS、target-only merge、幂等/发布意图/未知恢复；

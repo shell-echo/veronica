@@ -1,7 +1,8 @@
 # Veronica 项目状态
 
 [CT327 correction Memory事务key/merge bounds/cut manifest](plans/CT327_R36_MEMORY_TRANSACTIONS_CORRECTION.md)
-in_progress：前候选发现三项事务不变量finding，旧候选immutable rejected；修正中。
+accepted：前候选发现三项事务不变量finding并保持immutable rejected；修正candidate
+复合key/merge bounds/manifest/幂等上下文已闭合，独立双审各0/0/0。
 
 [CT327 Memory事务与幂等](plans/CT327_R36_MEMORY_TRANSACTIONS.md)
 in_progress有限C3：record/cut原子成员、absence/CAS、target-only merge、幂等/发布意图/未知恢复；

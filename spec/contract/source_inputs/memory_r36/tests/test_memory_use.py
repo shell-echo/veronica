@@ -25,6 +25,12 @@ class Use(unittest.TestCase):
    self.assertEqual(self.call(obs=Observation(self.ref,self.records,('current','current'),('a','b'),bad,True)).state,'blocked')
    missing=self.obs.predicates[:i]+self.obs.predicates[i+1:]
    self.assertEqual(self.call(obs=Observation(self.ref,self.records,('current','current'),('a','b'),missing,True)).state,'unresolved')
+ def test_typed_lawful_read_and_manifest_are_exact(self):
+  self.assertEqual(self.call(obs=Observation(self.ref,list(self.records),('current','current'),('a','b'),self.obs.predicates,True)).reason,'typed-cut-or-manifest')
+  self.assertEqual(self.call(obs=Observation(self.ref,self.records,('current','current'),('a','b'),self.obs.predicates,1)).reason,'typed-lawful-read')
+ def test_duplicate_predicate_key_is_unresolved(self):
+  duplicate=self.obs.predicates[:-1]+(self.obs.predicates[0],)
+  self.assertEqual(self.call(obs=Observation(self.ref,self.records,('current','current'),('a','b'),duplicate,True)).reason,'duplicate-or-incomplete-bp03-predicates')
  def test_lawful_read_is_independent_from_predicates(self):
   self.assertEqual(self.call(obs=Observation(self.ref,self.records,('current','current'),('a','b'),self.obs.predicates,False)).reason,'lawful-read-missing')
  def test_replay_does_not_refresh_observations_or_permissions(self):

@@ -81,3 +81,18 @@ part of the allocation-scoped idempotency fingerprint; merge results retain an
 immutable disposition containing expected revision, bounds and exact source cuts. `None` required inputs
 return unresolved. SQLite `:memory:` and these tests do not prove disk durability,
 crash recovery, cross-process fencing or actual producer authority.
+
+## Per-consumer revalidation
+
+`memory_use.revalidate` binds one exact cut and ordered record refs to a new
+purpose, lineage and representation. It requires one current source watermark
+per selected record, all nine BP03 predicate snapshots (`privacy`, `consent`,
+`retention`, `deletion`, `classification`, `retrieval`, `export`, `isolation`,
+`audit`) with `allowed` status, and an independent lawful-read observation.
+Revoked, deleted, expired, unavailable or unknown sources; missing predicates or
+watermarks; cut/manifest drift; and purpose/lineage/representation changes block
+or remain unresolved. A complete revalidation returns `revalidated` while still
+leaving `unresolved=True`, `eligible=False`, and all read/use flags false.
+Repeated calls do not refresh observations or grant permission. This is a finite
+relation model; it does not authenticate source owners, prove currentness, issue
+ordinary read authorization, or execute data release/effects.

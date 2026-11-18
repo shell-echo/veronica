@@ -1,5 +1,9 @@
 # 实施切片计划索引
 
+[CT328 r36 Memory新消费重验](CT328_R36_MEMORY_USE_REVALIDATION.md)
+in_progress有限C3：每次selection/read/merge/representation/reuse重验source current、BP03 predicates、lawful read；
+撤销/unknown阻断，真实source/current/read/use仍未闭。
+
 [CT327 correction：Memory事务key/merge bounds/cut manifest](CT327_R36_MEMORY_TRANSACTIONS_CORRECTION.md)
 accepted：前候选三项事务不变量finding保持immutable rejected；修正candidate复合key、
 merge bounds、manifest与幂等上下文已闭合，独立双审各0/0/0。

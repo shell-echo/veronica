@@ -1,5 +1,9 @@
 # 实施切片计划索引
 
+[CT325 r36 BP01其余原父](CT325_R36_BP01_REMAINING.md)
+in_progress：从原1105父扣除CT309/Memory的312父，处理其余793父及原source/条件guard；
+有限C2，不重写原表或宣强制C3/全域完成，原case未执行/C3 open。
+
 [CT324 r36三域C2资产同树接入](CT324_R36_C2_INTEGRATION.md)
 accepted有限同树接入：原Provider/OAD-use/Scenario的20资产同bytes、11表/29路径/有限无Git解析通过，
 独立双审各0/0/0；

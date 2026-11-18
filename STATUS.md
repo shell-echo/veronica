@@ -1,5 +1,9 @@
 # Veronica 项目状态
 
+[CT326 Memory原生内容](plans/CT326_R36_MEMORY_CONTENT.md)
+in_progress有限C3：两概念完整内容/有序record闭包及独立选择，验证与双审待闭；
+不发行fact/current/合法读或事务，全部输出unresolved/不可usable，完整C2C3继续。
+
 [CT325 BP01其余原父](plans/CT325_R36_BP01_REMAINING.md)
 accepted有限C2：793原父/793工作/150原来源与12条件guard已核；10文档拒绝/有限无Git、
 修正独立双审各0/0/0，两组直接依据P2闭。

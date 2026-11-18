@@ -1,5 +1,9 @@
 # 实施切片计划索引
 
+[CT326 r36 Memory原生内容](CT326_R36_MEMORY_CONTENT.md)
+in_progress有限C3：两概念完整声明/有序cut闭包及独立bytes/Ref/key选择；
+复用已准入schema/JCS，源/current/合法read/事务/use与全域C2C3仍未闭。
+
 [CT325 r36 BP01其余原父](CT325_R36_BP01_REMAINING.md)
 accepted：793原父/793工作/150原source及12条件guard，10文档拒绝/有限无Git通过，
 修正独立双审各0/0/0，两组直接依据P2闭；与CT309/Memory只组成原1105父分区；

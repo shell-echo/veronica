@@ -89,7 +89,7 @@ UTF8LF、13路径、新链接、git diff --check；少量文档损坏拒绝只�
 
 ## 当前验证
 
-297原16列、105原source10列/引文/反边完整保留，82主/23联合/21补充共126来源，
+297原16列、105原source10列/引文/反边完整保留，82主/23联合/22补充共127来源，
 309工作及direct/context双向边通过。原105段仅一revision声明变化，104literal保持。
-6种文档损坏拒绝，13路径/35链接/CSV往返/UTF8LF/Git、18文件有限无Git解析通过。
-只文档检查，原case未执行/C3 open，精确candidate双独立审查待完成；旧suite按未改scope复用。
+修正7种文档损坏拒绝，13路径/35链接/CSV往返/UTF8LF/Git、18文件有限无Git解析通过。
+只文档检查，原case未执行/C3 open，首审同一P2的共享guard direct依据已补，精确修正双独立复核待完成；旧suite按未改scope复用。

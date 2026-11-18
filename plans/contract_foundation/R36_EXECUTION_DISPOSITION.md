@@ -11,7 +11,7 @@ C3全部open。原writer已有明确分配，真实源/规范/consumer缺项不�
 |---|---|
 | [逐父处置](traceability/r36_execution_disposition.csv) | 297原父原16列逐值保留；选择BP01四节及BP01-001/002/003/007/008-R1的原source反边并集。原migration_required/definition_gap和旧case文字是历史输入，新列解释r36当前phase/规范，不重标原pass。其它808父另待。 |
 | [工作](traceability/r36_execution_work.csv) | 297个原predicate各自一工作，保原正常/单fault/unknown要求并显式当前phase、重放及phase-error；另12个共享/条件guard只关联所选子scope，不伪装每字段独立whole-fact事务。共309工作，非原子穷尽总数。 |
-| [来源](traceability/r36_execution_sources.csv) | 82原主source加23只因原反边加入的source共105，保原10列/原完整文字/全部反边，另21个r36补充区间共126。原105段中仅包revision声明一段变化，其余literal相同；原段逐项定位并保完整当前引文，不由行号导航代语义。 |
+| [来源](traceability/r36_execution_sources.csv) | 82原主source加23只因原反边加入的source共105，保原10列/原完整文字/全部反边，另22个r36补充区间共127。原105段中仅包revision声明一段变化，其余literal相同；原段逐项定位并保完整当前引文，不由行号导航代语义。 |
 | [传递影响](R36_EXECUTION_IMPACT.md) | 四域已有有限C2与r36原文的条件关系、phase/owner/key、选择原因和剩余，不能当所有808父也已核或真实producer通过。 |
 
 逐父direct工作只其原predicate；该工作的direct source是明确支持该predicate的原首source；历史completion合法读另

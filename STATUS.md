@@ -57,7 +57,7 @@ accepted候选交付：15/60、五替换/55不变、精确已批准包Digest与�
 完整C2/C3未完成，来源/current/独立信任/OS资源及运行前置未闭，安装执行关闭。
 
 [CT309执行权威/控制/Recovery当前处置](plans/CT309_R34_EXECUTION_DISPOSITION.md)
-in_progress：原输入已改完整accepted r36，297原父/309工作/126来源与四域条件传递草稿已形成；
+in_progress：原输入已改完整accepted r36，297原父/309工作/127来源与四域条件传递草稿已形成；
 原16/10列、原表/机器/C1保持，定向验证及精确双审待闭；
 其它808原BP01父和全域C2C3、安装执行不提升。
 
@@ -512,7 +512,7 @@ native仍未证，五false保持。最终组合/新head同步和自动审查在G
 
 [CT234 RFC3161声明来源的原始许可核定](plans/CT234_RFC3161_NATIVE_LICENSES.md)
 `accepted / rfc3161-declared-source-license-inventory`：45声明/43原包及15
-qualified原文件已核，51原材料分24同字节复用/27无损存储；10路径/1265链接
+qualified原文件已核，51原材料分24同字节复用/27无损存储；10路径/1275链接
 通过，精确实质双审各0/0/0，有限交付已提交。两次返修关闭EOF保真P2与
 私有计数P3；tsp-asn1归属/适用原文仍缺，完整许可及五项准入false保持，
 新head同步/自动审查在Git/PR现场另核。

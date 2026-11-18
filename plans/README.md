@@ -58,8 +58,8 @@ accepted / r36-blueprint-candidate：精确16文件候选已发行，内容验�
 0/0/0；候选阶段无正式接受记录/C1仍r34，后由CT311接受，49架构case未执行。
 
 [CT309执行权威/控制/Recovery当前处置](CT309_R34_EXECUTION_DISPOSITION.md)
-in_progress / r36-execution-disposition：输入已改完整r36，297原父/309工作/126来源草稿已形成；
-82主source与23联合原source、21补充区间保留，四域条件传递与定向验证/双审待闭。逐父
+in_progress / r36-execution-disposition：输入已改完整r36，297原父/309工作/127来源草稿已形成；
+82主source与23联合原source、22补充区间保留，四域条件传递与定向验证/双审待闭。逐父
 语义/原owner/phase与真实子覆盖待核；不依赖未合并切片，不升全域或安装执行。
 
 [CT300 BP03 Core原528父当前r34处置](CT300_R34_AUTHORIZATION_CORE_DISPOSITION.md)

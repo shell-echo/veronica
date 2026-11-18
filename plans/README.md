@@ -1,5 +1,9 @@
 # 实施切片计划索引
 
+[CT327 r36 Memory事务与幂等](CT327_R36_MEMORY_TRANSACTIONS.md)
+in_progress有限C3：record/cut原子成员、absence/CAS、target-only merge、幂等/发布意图/未知恢复；
+物理durability与真实source/current/use仍未闭。
+
 [CT326 r36 Memory原生内容](CT326_R36_MEMORY_CONTENT.md)
 accepted有限C3：两概念完整声明/有序cut闭包及独立bytes/Ref/key选择，36 current/noGit测试与双审各0/0/0；
 复用已准入schema/JCS，源/current/合法read/事务/use与全域C2C3仍未闭。

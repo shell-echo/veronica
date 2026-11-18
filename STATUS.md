@@ -1,5 +1,9 @@
 # Veronica 项目状态
 
+[CT327 Memory事务与幂等](plans/CT327_R36_MEMORY_TRANSACTIONS.md)
+in_progress有限C3：record/cut原子成员、absence/CAS、target-only merge、幂等/发布意图/未知恢复；
+物理durability与真实source/current/use仍未闭。
+
 [CT326 Memory原生内容](plans/CT326_R36_MEMORY_CONTENT.md)
 accepted有限C3：两概念完整内容/有序record闭包及独立选择，36 current/noGit测试与双审各0/0/0；
 不发行fact/current/合法读或事务，全部输出unresolved/不可usable，完整C2C3继续。

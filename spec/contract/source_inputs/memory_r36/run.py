@@ -84,7 +84,7 @@ def main():
             "s=unittest.defaultTestLoader.discover(sys.argv[3],pattern=sys.argv[4]);"
             "r=unittest.TextTestRunner(verbosity=2).run(s);sys.exit(not r.wasSuccessful())")
     try:
-        pattern = 'test_memory.py'
+        pattern = 'test_*.py'
         timeout = 90
         return subprocess.run([str(python), '-I', '-S', '-B', '-c', code, str(site), str(ROOT), str(ROOT / 'tests'), pattern],
                               cwd=REPO, env={'PATH': '/usr/bin:/bin', 'LC_ALL': 'C', 'LANG': 'C'}, timeout=timeout).returncode

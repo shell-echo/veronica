@@ -65,3 +65,16 @@ Run only the repository offline synthetic suite with the existing exact tool vie
 The launcher verifies the full existing lock/archive/runtime/wheel RECORD/site and
 accepted-r36 tuple before and after the isolated child. No install or network is
 performed; these checks do not prove race-free isolation or a trusted producer.
+
+
+## Transaction relation
+
+`memory_tx.Registry` is an in-memory SQLite relation model. It atomically records
+record absence/current revisions, fixed bounds, cut ordered manifests, request
+payload dispositions and publication intents. Successors use exact CAS; merge
+writes only the target and validates source cuts. Replaying an identical request
+returns its recorded result, while changed payload, stale targets and unknown
+members fail closed. Publication acknowledgement may be retried from the
+recorded outbox intent without creating a second fact. `None` required inputs
+return unresolved. SQLite `:memory:` and these tests do not prove disk durability,
+crash recovery, cross-process fencing or actual producer authority.

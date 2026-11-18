@@ -1,5 +1,8 @@
 # Veronica 项目状态
 
+[CT329 correction Memory来源证据覆盖/类型](plans/CT329_R36_MEMORY_SOURCE_EVIDENCE_CORRECTION.md)
+in_progress：前候选发现source ref coverage/order/type finding，旧候选immutable rejected；修正中。
+
 [CT329 Memory来源证据绑定](plans/CT329_R36_MEMORY_SOURCE_EVIDENCE.md)
 in_progress有限C3：source ref/issuer/role/mechanism/integrity/current/lawful disclosure全量绑定；
 真实来源认证与普通读取仍未闭。

@@ -1,5 +1,8 @@
 # 实施切片计划索引
 
+[CT329 correction2：Memory Evidence元素类型](CT329_R36_MEMORY_SOURCE_EVIDENCE_CORRECTION2.md)
+in_progress：前correction发现wrong-item类型顺序finding，旧候选immutable rejected；修正中。
+
 [CT329 correction：Memory来源证据覆盖/类型](CT329_R36_MEMORY_SOURCE_EVIDENCE_CORRECTION.md)
 in_progress：前候选发现source ref coverage/order/type finding，旧候选immutable rejected；修正中。
 

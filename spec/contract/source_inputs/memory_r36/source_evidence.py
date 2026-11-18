@@ -10,6 +10,7 @@ ROLES={'original-source','source-cut'};STATUSES={'current'}
 def verify(expected,actual,record_refs,cut_refs):
  if type(expected) is not tuple or type(actual) is not tuple or type(record_refs) is not tuple or type(cut_refs) is not tuple or any(type(x) is not str for x in record_refs+cut_refs):return Result('unresolved','typed-evidence')
  if not expected:return Result('unresolved','empty-evidence')
+ if any(not isinstance(x,Evidence) for x in expected+actual):return Result('unresolved','typed-evidence-item')
  refs=record_refs+cut_refs
  if any(type(x.ref) is not str for x in expected+actual) or tuple(x.ref for x in expected)!=refs or tuple(x.ref for x in actual)!=refs:return Result('unresolved','evidence-coverage-or-order')
  if len(expected)!=len(actual) or any(not isinstance(x,Evidence) for x in expected+actual):return Result('unresolved','evidence-cardinality')

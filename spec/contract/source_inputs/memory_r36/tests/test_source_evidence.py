@@ -8,6 +8,8 @@ class E(unittest.TestCase):
   for a in ((),(self.e,self.e)):
    self.assertIn(verify((self.e,),a,self.refs,()).reason,('evidence-cardinality','expected-source-evidence-drift','evidence-coverage-or-order'))
   self.assertEqual(verify((Evidence('foreign','i','original-source','m','d','current',True),),(Evidence('foreign','i','original-source','m','d','current',True),),self.refs,()).reason,'evidence-coverage-or-order')
+ def test_wrong_evidence_item_fails_closed(self):
+  self.assertEqual(verify((object(),),(object(),),self.refs,()).reason,'typed-evidence-item')
  def test_all_refs_are_covered_in_exact_order(self):
   second=Evidence('src/2','i','original-source','m','sha256:'+'1'*64,'current',True)
   self.assertEqual(verify((self.e,),(self.e,),('src/1','src/2'),()).reason,'evidence-coverage-or-order')

@@ -512,7 +512,7 @@ native仍未证，五false保持。最终组合/新head同步和自动审查在G
 
 [CT234 RFC3161声明来源的原始许可核定](plans/CT234_RFC3161_NATIVE_LICENSES.md)
 `accepted / rfc3161-declared-source-license-inventory`：45声明/43原包及15
-qualified原文件已核，51原材料分24同字节复用/27无损存储；10路径/1275链接
+qualified原文件已核，51原材料分24同字节复用/27无损存储；10路径/1265链接
 通过，精确实质双审各0/0/0，有限交付已提交。两次返修关闭EOF保真P2与
 私有计数P3；tsp-asn1归属/适用原文仍缺，完整许可及五项准入false保持，
 新head同步/自动审查在Git/PR现场另核。

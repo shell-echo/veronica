@@ -380,7 +380,7 @@ Repository标记`surfaces=none`，表示无运行时Contract consumer，不是�
 Conversation身份／可见性record与message author/actor按其各自载体生成／校验，首次
 创建不要求Conversation current已存在；命令idempotency/payload是本次命令参数。
 Workspace fork、sharing、request、decision、policy/result各约束自己的载体，未来merge
-结果不得成为先前immutable contribution的字段或要求改写它。active的22个immutable
+结果不得成为先前immutable contribution的字段或要求改写它。active的21个immutable
 字段逐项等于current pending，不因fresh decision可重选；只有新执行identity的创建分支
 使用absence，上游Capability／Grant／Accounting／source-cut引用仍须原owner已发行有效。
 initial cuts精确记录所选值：只有实际选用的existing引用需要原owner存在及当前合法

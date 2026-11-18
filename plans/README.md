@@ -16,16 +16,14 @@ accepted：前候选predicate重复折叠及typed boundary finding保持immutabl
 修正candidate已闭合，独立双审各0/0/0。
 
 [CT328 r36 Memory新消费重验](CT328_R36_MEMORY_USE_REVALIDATION.md)
-in_progress有限C3：每次selection/read/merge/representation/reuse重验source current、BP03 predicates、lawful read；
-撤销/unknown阻断，真实source/current/read/use仍未闭。
+immutable rejected predecessor：每次消费重验的 predicate/type finding 已由 correction 闭合；不得原位修复。
 
 [CT327 correction：Memory事务key/merge bounds/cut manifest](CT327_R36_MEMORY_TRANSACTIONS_CORRECTION.md)
 accepted：前候选三项事务不变量finding保持immutable rejected；修正candidate复合key、
 merge bounds、manifest与幂等上下文已闭合，独立双审各0/0/0。
 
 [CT327 r36 Memory事务与幂等](CT327_R36_MEMORY_TRANSACTIONS.md)
-in_progress有限C3：record/cut原子成员、absence/CAS、target-only merge、幂等/发布意图/未知恢复；
-物理durability与真实source/current/use仍未闭。
+immutable rejected predecessor：record/cut事务不变量 finding 已由 correction 闭合；不得原位修复。
 
 [CT326 r36 Memory原生内容](CT326_R36_MEMORY_CONTENT.md)
 accepted有限C3：两概念完整声明/有序cut闭包及独立bytes/Ref/key选择，36 current/noGit测试与双审各0/0/0；

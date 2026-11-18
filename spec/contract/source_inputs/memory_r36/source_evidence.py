@@ -1,0 +1,20 @@
+from dataclasses import dataclass
+@dataclass(frozen=True)
+class Evidence:
+ ref:str; issuer:str; role:str; mechanism:str; integrity:str; status:str; lawful:bool
+@dataclass(frozen=True)
+class Result:
+ state:str; reason:str; unresolved:bool=True; usable:bool=False; source_verified:bool=False
+ROLES={'original-source','source-cut'};STATUSES={'current'}
+def verify(expected,actual,record_refs,cut_refs):
+ if type(expected) is not tuple or type(actual) is not tuple:return Result('unresolved','typed-evidence')
+ if not expected:return Result('unresolved','empty-evidence')
+ if len(expected)!=len(actual) or any(not isinstance(x,Evidence) for x in expected+actual):return Result('unresolved','evidence-cardinality')
+ if any(e.ref not in record_refs+cut_refs for e in expected):return Result('blocked','foreign-source-ref')
+ if len({e.ref for e in expected})!=len(expected):return Result('unresolved','duplicate-source-ref')
+ for e in expected:
+  if e.role not in ROLES or not e.issuer or not e.mechanism or not e.integrity:return Result('unresolved','incomplete-source-evidence')
+  if e.status not in STATUSES:return Result('blocked','source-not-current')
+  if type(e.lawful) is not bool or e.lawful is not True:return Result('blocked','lawful-disclosure-missing')
+ if expected!=actual:return Result('blocked','expected-source-evidence-drift')
+ return Result('revalidated','evidence-only')

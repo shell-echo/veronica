@@ -96,3 +96,13 @@ leaving `unresolved=True`, `eligible=False`, and all read/use flags false.
 Repeated calls do not refresh observations or grant permission. This is a finite
 relation model; it does not authenticate source owners, prove currentness, issue
 ordinary read authorization, or execute data release/effects.
+
+## Source evidence binding
+
+`source_evidence.verify` compares an independently selected ordered tuple of
+source evidence to the actual tuple and exact record/cut refs. Each item binds a
+source role, issuer label, mechanism, integrity Digest, `current` status and
+boolean lawful disclosure proof. Missing, duplicate, foreign, reordered, drifted,
+revoked, stale, unavailable or unknown evidence fails closed. A complete match
+returns only `revalidated/unresolved`; labels do not authenticate a real issuer,
+mechanism, source currentness or ordinary read.

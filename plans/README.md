@@ -1,5 +1,9 @@
 # 实施切片计划索引
 
+[CT329 r36 Memory来源证据绑定](CT329_R36_MEMORY_SOURCE_EVIDENCE.md)
+in_progress有限C3：source ref/issuer/role/mechanism/integrity/current/lawful disclosure全量绑定；
+真实来源认证与普通读取仍未闭。
+
 [CT328 correction：Memory BP03 predicate唯一性](CT328_R36_MEMORY_USE_REVALIDATION_CORRECTION.md)
 accepted：前候选predicate重复折叠及typed boundary finding保持immutable rejected；
 修正candidate已闭合，独立双审各0/0/0。

@@ -1,8 +1,12 @@
 # C2/C3当前收口路径
 
+[CT309当前执行/控制/Recovery处置](R36_EXECUTION_DISPOSITION.md)已按完整r36恢复实体写入，
+297原父/309工作/126来源及[四域条件传递](R36_EXECUTION_IMPACT.md)草稿待定向核查/独立双审。
+原表/机器与全域退出保持；其它808父/强制C3和真实source/current/运行前置仍开放。
+
 [CT324三域同树接入](R36_C2_INTEGRATION.md)已把原Provider/OAD-use/Scenario有限C2
 的20资产原样纳入当前内容树；原case未执行/C3 open与后继有限C3子覆盖分开。
-不做PR合并、不宣全域完成；CT309输入更新前的传递核查、强制C3和全域退出继续。
+不做PR合并、不宣全域完成；CT309现已更新完整r36输入/条件传递并恢复，强制C3和全域退出继续。
 
 [CT323原current与实际consumer](R36_SCENARIO_CURRENT_USE.md)实际连接完整read与native
 window/use，分别绑定原DHD/OAD owner current view的验证任务；修正current/42文件noGit各17项、独立双审各0/0/0，原P2闭。
@@ -42,7 +46,7 @@ actualconsumer、注册atomicclaim/idempotency/publication/audit/recovery及完�
 [CT313 r36 Memory当前处置](R36_MEMORY_DISPOSITION.md)已接受有限C2：15父、
 50工作/48精确源、149direct415context源边核对通过，独立双审各0/0/0，原16列不改。
 owner已明不等C3闭合；全部case未执行，Provider/OAD/Scenario有限C2现已同树接入；
-强制C3、其余父迁移及CT309传递核查仍待。
+强制C3、其余父迁移仍待，CT309有限传递核查/实体见当前页首。
 
 
 [CT312完整r36 C1改选](../CT312_R36_CONTRACT_INPUT_SELECTION.md)已完成定向验证与独立双审，作为C1设计改选交付接受。
@@ -53,7 +57,7 @@ r34全部父义务、32原CSV和各有限处置仍保原输入/证据范围，�
 和Scenario四项架构方向，相关C2/C3迁移尚待完成，不能再当缺owner决定或自动闭合。
 C2/C3持续目标仍in_progress，原退出条件不缩减；真实source/current/独立信任/
 合法读、物理事务、OS/kernel/资源硬界及运行/Gate前置未闭，安装执行关闭。
-相关有限C2现按CT324同树接入；继续强制C3并在恢复CT309前核r36传递影响，
+相关有限C2现按CT324同树接入；CT309已先更新r36输入/条件传递并恢复，继续强制C3，
 不累计局部通过当全域完成。
 
 [CT300 Core原528父当前语义](R34_AUTHORIZATION_CORE_DISPOSITION.md)形成38新29scoped、

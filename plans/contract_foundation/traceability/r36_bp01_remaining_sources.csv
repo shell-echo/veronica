@@ -148,7 +148,7 @@ BR36-M02-U0036,M02-U0036,02_AGENT_EXECUTION_CONTEXT_WORKSPACE_AND_MULTI_AGENT.md
    referencing that exact BP04 allocation decision/Lease, its issued holder
    Binding and the same immutable bounds. It checks current Workspace/assignment predicates and current Run
    eligibility/ownership from their owning sources. Activation does not admit
-   the operation or guarantee that later use remains eligible.",literal_equal,BR36-P-0274|BR36-P-0275|BR36-P-0276|BR36-P-0277|BR36-P-0278|BR36-P-0279|BR36-P-0280|BR36-P-0281|BR36-P-0282|BR36-P-0283,BR36-P-1083|BR36-P-1084|BR36-P-1085|BR36-P-1086|BR36-P-1087|BR36-P-1088|BR36-P-1089|BR36-P-1090|BR36-P-1091|BR36-P-1092|BR36-P-1093|BR36-P-1094|BR36-P-1095|BR36-P-1096|BR36-P-1097|BR36-P-1098|BR36-P-1099|BR36-P-1100|BR36-P-1101|BR36-P-1102|BR36-P-1103
+   the operation or guarantee that later use remains eligible.",literal_equal,BR36-P-0274|BR36-P-0275|BR36-P-0276|BR36-P-0277|BR36-P-0278|BR36-P-0279|BR36-P-0280|BR36-P-0281|BR36-P-0282|BR36-P-0283|BR36-P-1083|BR36-P-1084|BR36-P-1085|BR36-P-1086|BR36-P-1087|BR36-P-1088|BR36-P-1089|BR36-P-1090|BR36-P-1091|BR36-P-1092|BR36-P-1093|BR36-P-1094|BR36-P-1095|BR36-P-1096|BR36-P-1097|BR36-P-1098|BR36-P-1099|BR36-P-1100|BR36-P-1101|BR36-P-1102|BR36-P-1103,
 BR36-M02-U0037,M02-U0037,02_AGENT_EXECUTION_CONTEXT_WORKSPACE_AND_MULTI_AGENT.md,176,183,,Assignment producer and ordered allocation,paragraph,mapped,O-01-0284|O-01-0285|O-01-0286|O-01-0287|O-01-0288|O-01-0289|O-01-0290|O-01-0291|O-01-0292|O-01-0293|O-01-0294|O-01-0295|O-01-0296|O-01-0297|O-01-0298|O-01-0299,逐条件/字段/consumer分解；所列atom为用例意图及缺口，未称实现pass,remaining_primary,02_AGENT_EXECUTION_CONTEXT_WORKSPACE_AND_MULTI_AGENT.md,,237,244,"The reference graph is pending -> allocation -> active; it has no final-hash
 cycle. A conflicting current target, ownership change, unavailable source or
 failed activation leaves no active grant. A BP04 allocation already committed
@@ -653,7 +653,7 @@ successor revision; all other outcomes preserve the existing head.","A Workspace
 lineage, visibility, provenance, and a governed head reference. Shared reads,
 forks, merge requests, merge decisions, merge policies, and conflict outcomes
 are explicit. Only an authorized `merged` outcome can write one expected-current
-successor revision; all other outcomes preserve the existing head.",literal_equal,,BR36-P-0195|BR36-P-0196|BR36-P-0197|BR36-P-0198|BR36-P-0199|BR36-P-0200|BR36-P-0201|BR36-P-0202|BR36-P-0203|BR36-P-0204|BR36-P-0205|BR36-P-0206|BR36-P-1038|BR36-P-1039|BR36-P-1040
+successor revision; all other outcomes preserve the existing head.",literal_equal,BR36-P-1038|BR36-P-1039|BR36-P-1040,BR36-P-0195|BR36-P-0196|BR36-P-0197|BR36-P-0198|BR36-P-0199|BR36-P-0200|BR36-P-0201|BR36-P-0202|BR36-P-0203|BR36-P-0204|BR36-P-0205|BR36-P-0206
 BR36-MD-U0501,MD-U0501,DECISIONS.md,835,839,ADR-BP01-006-R1,Decision,paragraph,mapped,O-01-0204|O-01-0205|O-01-0206|O-01-1038|O-01-1039|O-01-1040|O-01-1041|O-01-1042,逐条件/字段/consumer分解；所列atom为用例意图及缺口，未称实现pass,remaining_primary,DECISIONS.md,ADR-BP01-006-R1,903,907,"A fork records its source cut and cannot inherit authority beyond the source's
 authorized scope. Cross-ClientApplication and cross-Tenant merging is rejected.
 Cross-Workspace merging requires explicit policy and lineage compatibility.

@@ -16,9 +16,14 @@ case phase及未知失败边界保持。已有候选仅原有效scope，不升�
 执行作者supplier代码测试/联网/改refs/再委派。实际backend metadata不可见如实说明。
 
 作者定向文档验证通过：793父原16列、150源原10列/引文/反边，141primary/9joint，
-147literal/3处BP01-004 R1→R2 identity；793工作、928direct/1,066context来源边、
+147literal/3处BP01-004 R1→R2 identity；793工作、952direct/1,042context来源边、
 135具体row case直接matrix依据和12guard的2,487条件引用/反向清单。与既有两父集合
-无交叠并回原1105，只是原全集分区。8项文档损坏拒绝，包含图仍闭合但row依据退成
+无交叠并回原1105，只是原全集分区。10项文档损坏拒绝，包含图仍闭合但row依据退成
 context及guard变无条件；只检查文档，不是领域执行。13路径/23本地链接/CSV往返/
 UTF8LF/git diff --check、14文件有限无Git来源/关系解析通过，非完整Contract闭包。
 旧未改suite按原scope复用，case未执行/C3 open；精确candidate独立双审待完成。
+
+首轮边界审查0/0/0；语义审查确认两组同类P2：active继承的21字段需要原M02-U0036、
+source-cut lineage/visibility/provenance的3字段需要原MD-U0500直接支持，原表只列context。
+已仅提升这24条既有边并同步反向索引，原union/父/引文/guard不变；新定向断言先复现
+缺依据拒绝，再验证修正及图仍闭合的两类直接依据降级拒绝。修正精确增量复核待完成。

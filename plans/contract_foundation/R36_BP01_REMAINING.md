@@ -13,8 +13,9 @@
 | [来源](traceability/r36_bp01_remaining_sources.csv) | 141原primary、9原反边joint共150原source，保原10列/全部原反边/完整旧与当前引文。147段literal相同；另3段只将有效BP01-004 identity/marker从R1显式变R2，旧R1仍只历史。标题/无父source原理由保留，不造已实现义务或推N/A。 |
 | [条件guard清单](traceability/r36_bp01_remaining_guard_inventory.csv) | 复用CT309的12个guard，各记原owner/direct来源与本片work/父子scope反查，共2,487条件context引用。引用是实际选中分支的约束，不是每个字段的direct实现，不要求每个case同时适用四域。 |
 
-928 direct/1,066 context source边与793 direct父边分别反查；135项row依据从原context
-提升direct，保原边集合。source原obligation_ids保本片外父，不能当新增direct覆盖。
+952 direct/1,042 context source边与793 direct父边分别反查；135项row依据从原context
+提升direct；21个active继承字段直接连接M02-U0036，3个source-cut lineage/visibility/
+provenance字段直接连接MD-U0500，均保原边集合。source原obligation_ids保本片外父，不能当新增direct覆盖。
 来源与条件guard的编号/统计是Repository导航，不形成平台type/closed enum、证明数量
 或全域完成率。无Git仍可从原表、当前三表、guard清单和被引用的已accepted资产继续。
 

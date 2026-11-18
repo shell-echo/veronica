@@ -2,7 +2,7 @@
 
 ## Scope、阶段与所有权
 
-`in_progress / r36-memory-content`。主会话唯一writer，已accepted CT325内容树上的
+`accepted / r36-memory-content`。主会话唯一writer，已accepted CT325内容树上的
 独立分支；execution baseline临时锁于会话，不声称main已消费。目标是CT313所列
 MM-W01–12/30–34与事务前置内容的有限C3：两概念独立typed完整内容、canonical bytes/
 integrity、record原source/provenance/representation、cut有序全record闭包，完整独立

@@ -1,7 +1,7 @@
 # C2/C3当前收口路径
 
 [CT326 Memory原生内容](R36_MEMORY_CONTENT.md)正在补两概念完整声明/有序record闭包和
-独立whole bytes/Ref/allocation-key选择；36项current合成测试通过，无Git/独立双审待闭。
+独立whole bytes/Ref/allocation-key选择；36项current/noGit合成测试通过，独立双审各0/0/0。
 全部unresolved/不可usable，原source/current/合法read/事务/use及全域退出继续。
 
 [CT325 BP01其余原父](R36_BP01_REMAINING.md)已接受793父/793工作/150来源和12条件guard

@@ -75,6 +75,9 @@ payload dispositions and publication intents. Successors use exact CAS; merge
 writes only the target and validates source cuts. Replaying an identical request
 returns its recorded result, while changed payload, stale targets and unknown
 members fail closed. Publication acknowledgement may be retried from the
-recorded outbox intent without creating a second fact. `None` required inputs
+recorded outbox intent without creating a second fact. Request identity and its
+operation context (target, expected revision, bounds, manifest or source cuts) are
+part of the allocation-scoped idempotency fingerprint; merge results retain an
+immutable disposition containing expected revision, bounds and exact source cuts. `None` required inputs
 return unresolved. SQLite `:memory:` and these tests do not prove disk durability,
 crash recovery, cross-process fencing or actual producer authority.

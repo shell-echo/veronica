@@ -4,6 +4,8 @@
 其 predicate/type findings 已由 correction 闭合，source current/BP03/lawful read仍是有限关系。
 [CT327 Memory事务与幂等](R36_MEMORY_TRANSACTIONS.md)前候选保持immutable rejected；
 事务不变量已由 correction 闭合，物理durability与真实source/current/use仍未闭。
+[CT330 Provider三原事实与两配置角色](R36_PROVIDER_CONTENT.md)正在补三fact/两role的完整typed内容、
+independent key/integrity与future-ref边界；真实issuer/source/current/activation仍未闭。
 [CT326 Memory原生内容](R36_MEMORY_CONTENT.md)已接受，补两概念完整声明/有序record闭包和
 独立whole bytes/Ref/allocation-key选择；36项current/noGit合成测试通过，独立双审各0/0/0。
 全部unresolved/不可usable，原source/current/合法read/事务/use及全域退出继续。

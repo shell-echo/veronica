@@ -1,5 +1,9 @@
 # 实施切片计划索引
 
+[CT330 r36 Provider三原事实与两配置角色](CT330_R36_PROVIDER_CONTENT.md)
+in_progress有限C3：三原事实/两角色完整内容、canonical integrity、独立选择与future-ref边界；
+真实issuer/source/current/activation仍未闭。
+
 [CT329 correction2：Memory Evidence元素类型](CT329_R36_MEMORY_SOURCE_EVIDENCE_CORRECTION2.md)
 accepted：前correction发现wrong-item类型顺序finding并保持immutable rejected；
 correction2已闭合，独立双审各0/0/0。

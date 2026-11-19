@@ -1,0 +1,70 @@
+# r36 C2 原父逐行处置盘点
+
+本页由 [CT354](../CT354_R36_C2_PARENT_DISPOSITION_INVENTORY.md)限定，只盘点已存在的
+原父身份及显式逐父处置，不是当前原子义务矩阵或语义迁移证明。领域含义仍来自
+[完整 accepted r36](BLUEPRINT_INPUT_SCOPE.md)和[独立接受预期](R36_BLUEPRINT_ACCEPTANCE.md)。
+[C2/C3 原退出条件](CONTRACT_CLOSEOUT.md#固定剩余工作包与退出条件)保持，C2/C3 仍未完成。
+
+## 集合定义与可复核输入
+
+原父输入为 traceability 下 13 张带 obligation_id 的 *_obligations.csv；各表身份非空、
+表内和跨表唯一，共 8,600 行。它们保留各自 r29/r30/r31/r33/r34 范围，不能当 r36
+当前原子总数。r36 新增规范、ADR 全载荷、适用性与传递依赖另须逐源核查。
+
+只纳入同目录下带 legacy_obligation_id 或 obligation_id 的 *_disposition.csv，共 19 张：
+6 张 r36、13 张早期。所有显式父身份均属于上述原总集；同父在多表出现先去重。
+每域的三列互斥并恰好并回其原父集：先取 r36 身份交集，再取早期有而 r36 无，
+最后取两者都无。目录名称仅区分材料范围，不替代逐行 source/owner/phase/适用性验证。
+
+“无对应行”仅表示本统计定义未找到此类逐父行，不断言其它 source/work/guard/重定位
+材料不存在；“r36 有行”也不代表完整迁移已验收。早期表保留原证据范围，不能自动
+重标为当前 r36。集合差不能充当 C3 缺规范的逐项裁决。
+
+[机器可读盘点](traceability/r36_parent_disposition_inventory.csv)逐域列出实际对应表名，
+从原表和对应表即可重算，不依赖 Git history、私有生成器或外部记录。
+
+## 原父集合与显式处置行
+
+| 原父表 | 原行数 | r36 有行 | 仅早期有行 | 两者均无行 |
+|---|---:|---:|---:|---:|
+| [bp00_obligations.csv](traceability/bp00_obligations.csv) | 1093 | 11 | 206 | 876 |
+| [bp01_obligations.csv](traceability/bp01_obligations.csv) | 1105 | 1105 | 0 | 0 |
+| [bp02_obligations.csv](traceability/bp02_obligations.csv) | 996 | 48 | 0 | 948 |
+| [bp03_core_obligations.csv](traceability/bp03_core_obligations.csv) | 528 | 128 | 400 | 0 |
+| [bp03r1_obligations.csv](traceability/bp03r1_obligations.csv) | 579 | 0 | 579 | 0 |
+| [bp03r2_obligations.csv](traceability/bp03r2_obligations.csv) | 680 | 0 | 680 | 0 |
+| [bp03r3_obligations.csv](traceability/bp03r3_obligations.csv) | 890 | 0 | 890 | 0 |
+| [bp04_obligations.csv](traceability/bp04_obligations.csv) | 818 | 0 | 0 | 818 |
+| [bp05_obligations.csv](traceability/bp05_obligations.csv) | 860 | 55 | 805 | 0 |
+| [r30_grant_obligations.csv](traceability/r30_grant_obligations.csv) | 268 | 0 | 268 | 0 |
+| [r31_oad_obligations.csv](traceability/r31_oad_obligations.csv) | 379 | 0 | 379 | 0 |
+| [r33_provisioning_obligations.csv](traceability/r33_provisioning_obligations.csv) | 190 | 0 | 190 | 0 |
+| [r34_installation_obligations.csv](traceability/r34_installation_obligations.csv) | 214 | 0 | 0 | 214 |
+| 合计（仅旧父） | 8,600 | 1,347 | 4,397 | 2,856 |
+
+数字是材料定位结果，不是已完成/还剩的当前原子数，也不允许换算完成百分比。
+即使 BP01 的 1,105 个原父全部有 r36 行，其原规范新增与 C3 case 仍须按已声明边界
+继续验收；原 c3_status/case_status 本片均不修改。
+
+## 当前后继顺序与完成标准
+
+1. 先核 BP04 原 818 父：现有 member08 重定位和 CT349–353 有限模型不提供逐父全域
+   语义处置。下一独立切片须读取完整 r36 member08 与全部有效 BP04 ADR，保留每条
+   predicate、原 owner、正常/负面/unknown/重放/phase，核跨域实际 consumer 和全部
+   source/current/物理前提，形成当前 direct/context 双向关系及逐项 C3 缺口。
+2. 核 BP02 除已有 48 父外的 948 原父及原 BP00 未见逐父行的 876 父；不能由 Provider
+   子模型、旧 candidate 处置表或 source 文本覆盖推定这些父已闭。仍先核其它材料，
+   然后补真正缺少的当前源/语义/传递关系，不为补行而复制 generic guard。
+3. 对仅早期有行的各域及原安装 214 父逐源判断可复用的精确未变证据与受 r36 影响
+   的 owner/key/consumer/phase；不因文档字面不变就省略跨域条件，也不无理由重跑
+   全部旧测试。Grant/OAD/use 及 Scenario 的新分支按 R36_INPUT_DELTA 继续核。
+4. 以上只是原父工作路由；完整 C2 还必须对全部当前 15 成员/60 ADR 原子分解、
+   反向覆盖和适用性作独立完整性复核。之后 C3 对全部选中强制缺规范行分别提供
+   机器定义、protected-input 验证关系与实际 consumer，不能用测试总数替代。
+
+## 已验证与保持开放
+
+已核 13/19 表的唯一身份/总集包含、三集合分区、计数、CSV UTF8/LF/列宽/往返、
+所引路径和 whitespace；这只是盘点材料检查，不执行原领域 case。
+真实 source/current/独立信任、合法 ordinary read、原子持久/物理事务、资源硬界、
+runtime/Gate 和全域 C2/C3 仍未闭。无新增平台事实、authority、实现选择或 Gate 结果。

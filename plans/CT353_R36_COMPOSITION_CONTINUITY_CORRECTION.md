@@ -1,6 +1,6 @@
 # CT353 r36 composition continuity correction
 
-`in_progress`。本片处理对 CT349–352 合并候选的独立复核反例，保留原 Blueprint、
+`accepted有限修正`。本片处理对 CT349–352 合并候选的独立复核反例，保留原 Blueprint、
 其他局部证据和全域 C2/C3 退出条件，不将此前局部通过当本次缺口已关闭。
 
 ## Scope and ownership
@@ -53,4 +53,5 @@ finding 全闭才接受/推送。Repository review 不构成全域完成或平�
 
 Credential20、Dispatch23、Convergence14、Capacity26 定向测试通过；四模块内存编译、
 实际 changed path 与 git diff --check 通过。
-独立修正审查尚未完成，不据测试数关闭全域或未受测服务证明。
+精确修正 candidate 独立 boundary/semantic review 各 P1/P2/P3=0/0/0；全部本片反例闭合。
+不据测试数或 Repository review 关闭全域或未受测服务证明。

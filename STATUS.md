@@ -1,13 +1,16 @@
 # Veronica 项目状态
 
+[CT352 Capacity admission](plans/CT352_R36_CAPACITY_ADMISSION_COMPOSITION.md) 与
 [CT353 continuity correction](plans/CT353_R36_COMPOSITION_CONTINUITY_CORRECTION.md)
-`in_progress`：独立复核发现并集中修正 Credential 历史缺失重建额度、Dispatch/Convergence
-迟到 evidence 与旧 retry/cut、Capacity denial 重放/缺失授权/bucket 阻断/identity 碰撞。
-当前定向测试 Credential20、Dispatch23、Convergence14、Capacity26 通过，内存编译与
-Git whitespace 检查通过；精确修正 candidate 的独立复核尚待，CT352 尚未 accepted。
-此前 CT349–351 的局部接受不覆盖这些反例，受影响后继须等待本次修正审查。
-真实 source/current/合法读取、物理事务、runtime/Gate 与全域 C2/C3 均未闭。
+accepted 有限 C3：explicit current authorization、immutable denial/replay、无歧义 reservation
+identity、blocked-bucket attach/renew、Credential 历史缺失拒绝重新初始化、迟到 evidence
+阻断旧 retry 与完整新 reconciliation cut。当前定向测试 Credential20、Dispatch23、
+Convergence14、Capacity26 通过，内存编译、diff-check 与精确 candidate 独立边界/语义
+复核各 P1/P2/P3=0/0/0。真实 source/current/合法读取、物理事务、runtime/Gate 与全域 C2/C3 均未闭。
 
+[CT354 当前原父盘点](plans/CT354_R36_C2_PARENT_DISPOSITION_INVENTORY.md)待独立复核：
+[盘点表](plans/contract_foundation/R36_C2_PARENT_DISPOSITION_INVENTORY.md)区分旧基线的显式逐父行，
+不把局部 C3 suite/切片数提升为全域进度；原父数不是 r36 当前原子总数。
 
 [CT351 r36 Provider convergence observation composition](plans/CT351_R36_PROVIDER_CONVERGENCE_OBSERVATION_COMPOSITION.md)
 accepted有限C3：依据 BP04 member08，在 CT350 attempt 后绑定 callback/poll observation 的 exact

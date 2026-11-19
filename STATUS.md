@@ -7,8 +7,10 @@ identity、blocked-bucket attach/renew、Credential 历史缺失拒绝重新初�
 阻断旧 retry 与完整新 reconciliation cut。当前定向测试 Credential20、Dispatch23、
 Convergence14、Capacity26 通过，内存编译、diff-check 与精确 candidate 独立边界/语义
 复核各 P1/P2/P3=0/0/0。真实 source/current/合法读取、物理事务、runtime/Gate 与全域 C2/C3 均未闭。
+CT354 集合盘点经独立 review 0/0/0 接受；下一步核 BP04 原818父的完整当前语义、
+来源/consumer/phase 与 C3 缺规范关系，原数不代 r36 原子总数。
 
-[CT354 当前原父盘点](plans/CT354_R36_C2_PARENT_DISPOSITION_INVENTORY.md)待独立复核：
+[CT354 已接受的有限原父盘点](plans/CT354_R36_C2_PARENT_DISPOSITION_INVENTORY.md)待独立复核：
 [盘点表](plans/contract_foundation/R36_C2_PARENT_DISPOSITION_INVENTORY.md)区分旧基线的显式逐父行，
 不把局部 C3 suite/切片数提升为全域进度；原父数不是 r36 当前原子总数。
 

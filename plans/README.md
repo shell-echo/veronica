@@ -1,8 +1,8 @@
 # 实施切片计划索引
 
 [CT354 C2 current parent disposition inventory](CT354_R36_C2_PARENT_DISPOSITION_INVENTORY.md)
-`in_progress`：对现有 13 张原父表与 19 张显式逐父处置表建立去重集合核对，
-区分 r36/早期/无对应行；不是当前原子穷尽、语义迁移或 C3 case 通过。
+accepted 有限盘点：13 原父表与19显式逐父处置表去重分区核对通过，独立review 0/0/0。
+旧父8600/r36有行1347/仅早期4397/两者均无2856；不是当前原子数、语义迁移或C3通过。
 
 [CT353 r36 composition continuity correction](CT353_R36_COMPOSITION_CONTINUITY_CORRECTION.md)
 accepted 有限修正：Credential continuity、late-evidence retry/cut 和 Capacity denial/auth/

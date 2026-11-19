@@ -1,6 +1,6 @@
 # CT354 r36 C2 parent disposition inventory
 
-`in_progress`。范围为当前 tracked 追溯材料的集合核对，用于确定完整 C2 的后继工作，
+`accepted有限盘点`。范围为当前 tracked 追溯材料的集合核对，用于确定完整 C2 的后继工作，
 不再从局部 C3 suite 或切片数量推断全域进展。
 
 ## Scope and ownership
@@ -39,3 +39,9 @@ C2/C3 原退出条件，ATOMIC_TRACE.md、R36_INPUT_DELTA.md、C2_C3_COMPLETION_
 只增加当前盘点，回滚用新显式 Commit，不改写原历史。无新设施、依赖、外部副作用。
 剩余为完整当前源逐原子/双向/适用性与传递依赖复核、全部强制 C3 验证关系；
 真实 source/current/合法读取/物理事务/runtime/Gate 继续未闭。
+
+## Acceptance
+
+13 张原父表、19 张处置表及三互斥集合独立重算一致，8600/1347/4397/2856
+只按本片统计定义成立。精确文档 candidate 独立 review P1/P2/P3=0/0/0，路径、
+UTF8/LF、CSV 往返、白名单与 whitespace 检查通过；不执行或提升领域 case。

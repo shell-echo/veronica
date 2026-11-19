@@ -82,6 +82,20 @@ immutable disposition containing expected revision, bounds and exact source cuts
 return unresolved. SQLite `:memory:` and these tests do not prove disk durability,
 crash recovery, cross-process fencing or actual producer authority.
 
+`Registry(database=path)` is the bounded file-backed recovery seam. After `close()`
+and a fresh open, committed records, immutable revisions, cuts, request dispositions
+and pending or published outbox intents remain available for exact replay, successor
+CAS and publication retry. This proves only the SQLite process-level reopen relation;
+it does not prove fsync, media survival, crash ordering, cross-process fencing,
+distributed durability or a trusted producer. An explicit non-empty string database
+path is required, and the default remains `:memory:` for the synthetic suite.
+
+The file-backed process durability profile selects SQLite WAL with `synchronous=FULL` and a
+bounded WAL checkpoint on close. A committed request remains replayable after a writer exits
+through `os._exit` in the isolated fixture, and the profile is inspectable through
+`durability_profile()`. This is process-level SQLite evidence only; it does not establish
+power-loss, media, filesystem, cross-host, or production durability.
+
 ## Per-consumer revalidation
 
 `memory_use.revalidate` binds one exact cut and ordered record refs to a new
@@ -106,3 +120,25 @@ boolean lawful disclosure proof. Missing, duplicate, foreign, reordered, drifted
 revoked, stale, unavailable or unknown evidence fails closed. A complete match
 returns only `revalidated/unresolved`; labels do not authenticate a real issuer,
 mechanism, source currentness or ordinary read.
+
+## Cross-product import boundary
+
+`import_boundary.validate` checks the M7 import tuple independently: source allocation,
+identity, revision, ref, lineage and provenance remain exact, while the destination gets a
+different allocation and identity. Source currentness, lawful disclosure and explicit import
+authorization are separate boolean inputs. A complete match returns only a revalidated
+checkpoint with `destination_new=True`; it does not apply a destination write, reparent the
+source, read or release bytes, or authorize use. Same-allocation/identity reuse, drift,
+revoked/stale/unknown/unauthorized inputs and malformed or wildcard values fail closed.
+
+## Read admission composition
+
+`read_admission_composition.compose` requires the CT340 admission decision to bind its exact
+target cut, purpose and representation to the CT339 declared consumer purpose/representation,
+along with request and consumer references to the evidence and consumer checkpoint. Admission
+validation runs first; evidence coverage/currentness/lawful
+disclosure runs before consumer BP03/current/lawful-read revalidation. A complete composition
+returns only a revalidated checkpoint. It never returns bytes or changes the read/use flags;
+only `outcome='allowed'` may enter the composition; denied/unresolved admission, admission
+drift, evidence failure, consumer failure, cache/heartbeat input and malformed values fail
+closed in that order.

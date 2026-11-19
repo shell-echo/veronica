@@ -1,18 +1,71 @@
-"""Synthetic atomic Memory registry; no physical durability or real source authority."""
+"""Synthetic atomic Memory registry; bounded process durability profile only."""
 import hashlib,json,sqlite3
 from dataclasses import dataclass
 class TxError(ValueError): pass
 @dataclass(frozen=True)
 class Outcome:
  state:str; identity:str|None=None; revision:str|None=None; replay:bool=False; unresolved:bool=False; usable:bool=False; detail:dict|None=None
+
+def _string(value):return type(value) is str
+def _text(value):return _string(value) and bool(value) and value==value.strip() and '*' not in value
+def _bounds(value):
+ if type(value) is not dict:return False
+ try:json.dumps(value,sort_keys=True)
+ except (TypeError,ValueError):return False
+ return True
+def _manifest(value):
+ if type(value) not in (tuple,list) or not value:return None
+ members=[]
+ for item in value:
+  if type(item) not in (tuple,list) or len(item)!=3 or not all(_text(x) for x in item):return None
+  members.append(tuple(item))
+ if len(set(members))!=len(members):raise TxError('duplicate-manifest-member')
+ return members
+def _source_cuts(value):
+ if type(value) not in (tuple,list) or not value:return None
+ cuts=[]
+ for item in value:
+  if type(item) not in (tuple,list) or len(item)!=2 or not all(_text(x) for x in item):return None
+  cuts.append(tuple(item))
+ if len(set(cuts))!=len(cuts):raise TxError('duplicate-source-cut')
+ return cuts
+
 class Registry:
- def __init__(self):
-  self.db=sqlite3.connect(':memory:',isolation_level=None)
-  self.db.executescript('''CREATE TABLE records(allocation TEXT,id TEXT, max_bounds TEXT NOT NULL,current_rev TEXT NOT NULL,PRIMARY KEY(allocation,id));
-CREATE TABLE revisions(allocation TEXT,record_id TEXT,rev TEXT,payload TEXT NOT NULL,PRIMARY KEY(allocation,record_id,rev));
-CREATE TABLE requests(allocation TEXT,id TEXT,payload_hash TEXT NOT NULL,result TEXT NOT NULL,status TEXT NOT NULL,PRIMARY KEY(allocation,id));
-CREATE TABLE cuts(allocation TEXT,id TEXT,manifest TEXT NOT NULL,PRIMARY KEY(allocation,id));
-CREATE TABLE outbox(allocation TEXT,id TEXT,state TEXT NOT NULL,payload TEXT NOT NULL,PRIMARY KEY(allocation,id));''')
+ def __init__(self,database=':memory:'):
+  if not isinstance(database,str) or not database:
+   raise ValueError('database-path')
+  self.database=database
+  self.db=sqlite3.connect(database,isolation_level=None)
+  if database != ':memory:':
+   self.db.execute('PRAGMA journal_mode=WAL')
+   self.db.execute('PRAGMA synchronous=FULL')
+   self.db.execute('PRAGMA wal_autocheckpoint=1')
+  self.db.executescript('''CREATE TABLE IF NOT EXISTS records(allocation TEXT,id TEXT, max_bounds TEXT NOT NULL,current_rev TEXT NOT NULL,PRIMARY KEY(allocation,id));
+CREATE TABLE IF NOT EXISTS revisions(allocation TEXT,record_id TEXT,rev TEXT,payload TEXT NOT NULL,PRIMARY KEY(allocation,record_id,rev));
+CREATE TABLE IF NOT EXISTS requests(allocation TEXT,id TEXT,payload_hash TEXT NOT NULL,result TEXT NOT NULL,status TEXT NOT NULL,PRIMARY KEY(allocation,id));
+CREATE TABLE IF NOT EXISTS cuts(allocation TEXT,id TEXT,manifest TEXT NOT NULL,PRIMARY KEY(allocation,id));
+CREATE TABLE IF NOT EXISTS outbox(allocation TEXT,id TEXT,state TEXT NOT NULL,payload TEXT NOT NULL,PRIMARY KEY(allocation,id));''')
+ def close(self):
+  result=Outcome('closed')
+  if self.database != ':memory:':
+   try:
+    row=self.db.execute('PRAGMA wal_checkpoint(TRUNCATE)').fetchone()
+    if not row or row[0] != 0:result=Outcome('unresolved',unresolved=True,detail={'checkpoint':row})
+   except sqlite3.OperationalError:result=Outcome('unresolved',unresolved=True)
+  self.db.close()
+  return result
+ def durability_profile(self):
+  if self.database == ':memory:':return {'journal_mode':'memory','synchronous':'memory'}
+  mode=self.db.execute('PRAGMA journal_mode').fetchone()[0]
+  sync=self.db.execute('PRAGMA synchronous').fetchone()[0]
+  return {'journal_mode':mode,'synchronous':{0:'off',1:'normal',2:'full',3:'extra'}.get(sync,str(sync))}
+ def checkpoint(self):
+  if self.database == ':memory:':return Outcome('unresolved',unresolved=True)
+  try:
+   busy,log,checkpointed=self.db.execute('PRAGMA wal_checkpoint(FULL)').fetchone()
+  except sqlite3.OperationalError:return Outcome('unresolved',unresolved=True)
+  if busy != 0:return Outcome('unresolved',unresolved=True,detail={'busy':busy,'log':log,'checkpointed':checkpointed})
+  return Outcome('checkpointed',detail={'busy':busy,'log':log,'checkpointed':checkpointed})
  def _hash(self,p):return hashlib.sha256(p.encode()).hexdigest()
  def _fp(self,p,**context):return json.dumps({'payload':p,'context':context},sort_keys=True,separators=(',',':'))
  def _begin(self):self.db.execute('BEGIN IMMEDIATE')
@@ -31,6 +84,7 @@ CREATE TABLE outbox(allocation TEXT,id TEXT,state TEXT NOT NULL,payload TEXT NOT
    except sqlite3.OperationalError:pass
  def create_record(self,request,record_id,allocation,revision,payload,max_bounds):
   if None in (request,record_id,allocation,revision,payload,max_bounds):return Outcome('unresolved',unresolved=True)
+  if not all(_text(x) for x in (request,record_id,allocation,revision)) or not _string(payload) or not _bounds(max_bounds):return Outcome('unresolved',unresolved=True)
   self._begin();ok=False
   try:
    prior=self._replay(allocation,request,self._fp(payload,op='create',record_id=record_id,revision=revision,max_bounds=max_bounds))
@@ -41,6 +95,7 @@ CREATE TABLE outbox(allocation TEXT,id TEXT,state TEXT NOT NULL,payload TEXT NOT
   finally:self._abort(ok)
  def successor(self,request,record_id,allocation,expected_rev,new_rev,payload,bounds):
   if None in (request,record_id,allocation,expected_rev,new_rev,payload,bounds):return Outcome('unresolved',unresolved=True)
+  if not all(_text(x) for x in (request,record_id,allocation,expected_rev,new_rev)) or not _string(payload) or not _bounds(bounds):return Outcome('unresolved',unresolved=True)
   self._begin();ok=False
   try:
    prior=self._replay(allocation,request,self._fp(payload,op='successor',record_id=record_id,expected_rev=expected_rev,new_rev=new_rev,bounds=bounds))
@@ -55,8 +110,9 @@ CREATE TABLE outbox(allocation TEXT,id TEXT,state TEXT NOT NULL,payload TEXT NOT
   finally:self._abort(ok)
  def create_cut(self,request,cut_id,allocation,manifest,payload):
   if None in (request,cut_id,allocation,manifest,payload) or not manifest:return Outcome('unresolved',unresolved=True)
-  if not isinstance(manifest,(tuple,list)) or len(set(tuple(x) for x in manifest))!=len(manifest):raise TxError('duplicate-manifest-member')
-  if any(not isinstance(x,(tuple,list)) or len(x)!=3 for x in manifest):raise TxError('manifest-member-shape')
+  if not all(_text(x) for x in (request,cut_id,allocation)) or not _string(payload):return Outcome('unresolved',unresolved=True)
+  manifest=_manifest(manifest)
+  if manifest is None:raise TxError('manifest-member-shape')
   self._begin();ok=False
   try:
    prior=self._replay(allocation,request,self._fp(payload,op='cut',cut_id=cut_id,manifest=[list(x) for x in manifest]))
@@ -69,6 +125,9 @@ CREATE TABLE outbox(allocation TEXT,id TEXT,state TEXT NOT NULL,payload TEXT NOT
   finally:self._abort(ok)
  def merge(self,request,target_id,allocation,expected_rev,new_rev,source_cut_ids,payload,bounds):
   if None in (request,target_id,allocation,expected_rev,new_rev,source_cut_ids,payload,bounds) or not source_cut_ids:return Outcome('unresolved',unresolved=True)
+  if not all(_text(x) for x in (request,target_id,allocation,expected_rev,new_rev)) or not _string(payload) or not _bounds(bounds):return Outcome('unresolved',unresolved=True)
+  source_cut_ids=_source_cuts(source_cut_ids)
+  if source_cut_ids is None:raise TxError('source-cut-shape')
   self._begin();ok=False
   try:
    prior=self._replay(allocation,request,self._fp(payload,op='merge',target_id=target_id,expected_rev=expected_rev,new_rev=new_rev,source_cut_ids=[list(x) for x in source_cut_ids],bounds=bounds))
@@ -83,6 +142,7 @@ CREATE TABLE outbox(allocation TEXT,id TEXT,state TEXT NOT NULL,payload TEXT NOT
    o=Outcome('merged',target_id,new_rev,detail={'expected_rev':expected_rev,'source_cut_ids':[list(x) for x in source_cut_ids],'bounds':bounds});self._save(allocation,request,self._fp(payload,op='merge',target_id=target_id,expected_rev=expected_rev,new_rev=new_rev,source_cut_ids=[list(x) for x in source_cut_ids],bounds=bounds),o);self._finish(True);ok=True;return o
   finally:self._abort(ok)
  def publication(self,allocation,request,ack=False):
+  if not _text(allocation) or not _text(request) or type(ack) is not bool:return Outcome('unresolved',unresolved=True)
   self._begin();ok=False
   try:
    row=self.db.execute('SELECT state FROM outbox WHERE allocation=? AND id=?',(allocation,request)).fetchone()

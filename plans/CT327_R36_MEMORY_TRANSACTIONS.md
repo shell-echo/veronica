@@ -2,7 +2,7 @@
 
 ## Scope、状态与输入
 
-`in_progress / r36-memory-transactions`。主会话唯一writer，基于accepted CT326内容候选；
+`accepted有限C3 / r36-memory-transactions`。主会话唯一writer，基于accepted CT326内容候选；
 execution baseline临时锁于当前HEAD。范围是有限C3事务关系：用标准库SQLite合成
 record/cut registry，编码record absence/current CAS、固定max bounds、target-only merge、
 cut ordered manifest、request idempotency、publication intent及unknown commit恢复。
@@ -38,7 +38,8 @@ memory_tx.py、tests/test_memory_tx.py、README增补。私有收据.checks/ct32
 复用CT326已准入launcher/schema/memory内容，child `-I -S -B`、minimal env、无网络。
 测试从r36规则构造正常/重放/changed payload/stale CAS/竞争/merge source preservation/
 cut order/unknown commit/reply loss/publication retry/duplicate key/bounds widen；current/noGit、
-AST/JSON/链接/UTF8LF/git diff--check。测试不等真实Durability或平台Gate。
+AST/JSON/链接/UTF8LF/git diff--check。修正candidate独立双审最终各0/0/0，Memory launcher
+当前全套64/64、py_compile与diff-check通过。测试不等真实Durability或平台Gate。
 
 ## 审查、停止与收尾
 

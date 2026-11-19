@@ -1,36 +1,182 @@
 # 实施切片计划索引
 
+[CT352 r36 Capacity admission and reservation composition](CT352_R36_CAPACITY_ADMISSION_COMPOSITION.md)
+`in_progress`：多 bucket admission、exact identity/policy、reservation lifecycle successor、
+current authorization/CAS、use clearance 与 reconciliation；当前有限模型尚待最终独立审查，
+不证明真实 capacity service、physical transaction 或全域 C2/C3。
+
+[CT351 r36 Provider convergence observation composition](CT351_R36_PROVIDER_CONVERGENCE_OBSERVATION_COMPOSITION.md)
+accepted有限C3：在 CT350 后绑定 callback/poll 的 operation/attempt、Provider binding/configuration、
+protected identity、locator/authentication、payload/sequence/observed_at 与 Lease fencing；pending-before-
+registration、duplicate/conflict、terminal conflict、cancel/late evidence、reconciliation current cut 与
+no-effect 边界闭合。launcher 13/13、py_compile、diff-check及独立边界/语义复核各 P1/P2/P3=0/0/0；
+真实 Provider source/authentication、physical delivery/migration、runtime/Gate 与全域 C2/C3 仍未闭。
+
+[CT350 r36 Dispatch attempt and reconciliation composition](CT350_R36_DISPATCH_KNOWLEDGE_COMPOSITION.md)
+accepted有限C3：按 accepted r36 BP04 member08 重建无网络/无物理效果的 Dispatch Reliability
+知识模型，绑定 runtime/OAD/Credential/Lease、Provider/binding/configuration/authentication/cursor/time，
+记录 immutable attempt、受保护 observation、normalized disposition/outcome 与显式 reconciliation successor；
+unknown、冲突、no-send、cancelled、retry、late evidence、identity/current drift 与 no-effect 边界闭合。
+launcher 22/22、py_compile、diff-check及独立边界/语义复核各 P1/P2/P3=0/0/0；真实 Provider
+source/current/authentication、physical transaction、semantic completion、runtime/Gate 与全域 C2/C3 仍未闭。
+
+[CT349 r36 Credential grant/use composition](CT349_R36_CREDENTIAL_GRANT_USE_COMPOSITION.md)
+accepted有限C3：按 accepted r36 Blueprint 重建无秘密材料的 Credential grant、one-use reservation、
+unknown quarantine、BP04 reconciliation、authority allocation/identity uniqueness；launcher 19/19、
+编译、diff-check及独立双审各 P1/P2/P3=0/0/0；不复用旧 r27 CT17 作为 authority，不连接
+resolver/secret store，不把 synthetic grant/use 提升为真实 Credential 或全域 C2/C3。
+
+[CT348 r36 Provider source trust/read binding checkpoint](CT348_R36_PROVIDER_SOURCE_TRUST_READ_BINDING.md)
+accepted有限C3：仅绑定 BP03 trust/read policy、Lineage reader authentication、original-owner
+source mapping/currentness 与 lawful disclosure 的 exact typed inputs；Provider launcher 93/93、
+定向测试11/11、编译、diff-check及独立双审各 P1/P2/P3=0/0/0；不认证真实 issuer/key、
+不执行外部读取、不发行 OAD/Credential/attempt/effect，真实 source/current/read/use 与全域
+C2/C3 保持 unresolved。
+
+[CT347 r36 Memory process durability profile](CT347_R36_MEMORY_PROCESS_DURABILITY_PROFILE.md)
+accepted有限C3：在 CT341 file-backed seam 上加入 WAL/FULL synchronous profile 与 writer 突然退出后的
+committed replay 证据；Memory launcher 102/102、定向测试16/16、编译、diff-check及独立双审各
+P1/P2/P3=0/0/0通过；不扩展到介质故障、生产 durability 或 read/use。
+
+[CT346 r36 Provider runtime checkpoint composition](CT346_R36_PROVIDER_RUNTIME_CHECKPOINT_COMPOSITION.md)
+accepted有限C3：组合 CT334 activation、CT335 dispatchability、CT337 OAD 与 CT345 source/current；
+要求 active/dispatchable gate、exact runtime refs、failure precedence 与 no-effect flags；Provider
+launcher 82/82、定向测试6/6、编译、diff-check及独立双审各 P1/P2/P3=0/0/0通过。仅返回
+unresolved checkpoint，不授 activation/dispatch/Credential/attempt/effect。
+
+[CT345 r36 Provider OAD/source-current composition](CT345_R36_PROVIDER_OAD_SOURCE_CURRENT_COMPOSITION.md)
+accepted有限C3：组合 CT337 OAD content 与 CT344 source/current checkpoint；要求 authorized gate、
+binding/configuration/lineage/purpose/source-cut/expected-current exact binding 与 no-effect flags；
+Provider launcher 76/76、定向测试6/6、编译、diff-check及独立双审各 P1/P2/P3=0/0/0通过。
+仅返回 checkpoint，不发行 Credential、不创建 attempt 或授 effect。
+
+[CT344 r36 Provider source/current composition](CT344_R36_PROVIDER_SOURCE_CURRENT_COMPOSITION.md)
+accepted有限C3：组合 CT331 source verification 与 CT332 current revalidation；要求同一 source
+refs、source evidence lineage 与 current request/observation lineage 的跨层 exact binding，
+source-first failure precedence 与 no-authorization flags；Provider launcher 70/70、定向测试
+6/6、编译、diff-check及独立双审各 P1/P2/P3=0/0/0通过。仅返回 checkpoint，不授真实
+source/current/read/use/activation。
+
+[CT343 r36 Memory read admission composition](CT343_R36_MEMORY_READ_ADMISSION_COMPOSITION.md)
+accepted有限C3：组合 CT340 read-admission、CT339 evidence 与 consumer revalidation；要求
+admission/consumer exact binding、allowed gate 与 failure precedence，Memory launcher 100/100、
+定向测试7/7、编译、diff-check及独立双审各 P1/P2/P3=0/0/0通过；不返回 bytes 或授 read/use。
+
+[CT342 r36 Memory cross-product import seam](CT342_R36_MEMORY_CROSS_PRODUCT_IMPORT_SEAM.md)
+accepted有限C3：补 M7 cross-product import 的新 destination identity、原 source provenance、
+current/lawful/explicit authorization 与 no-reparent 边界；typed/drift/reuse/wildcard/unknown
+均 fail closed；Memory launcher 93/93、定向 import 测试5/5、py_compile、diff-check及独立
+双审各0/0/0通过。只返回 checkpoint，不执行真实导入或读取、不授 use/physical effect。
+
+[CT341 r36 Memory file-backed transaction recovery seam](CT341_R36_MEMORY_FILE_RECOVERY_SEAM.md)
+accepted有限C3：补 file-backed SQLite 的跨会话 reopen、request/outbox 恢复与 pending
+intent 重试边界；typed malformed identity/bounds/manifest/source-cut/ack、stale/CAS、
+changed-payload、duplicate 与 unknown 均 fail closed；Memory launcher 88/88、定向事务
+测试14/14、py_compile、diff-check及独立双审各0/0/0通过。不证明 fsync、崩溃、跨进程或生产
+durability，不授 read/use 或 physical effect。
+
+[CT340 r36 Memory read admission seam](CT340_R36_MEMORY_READ_ADMISSION_SEAM.md)
+accepted有限C3：补 exact reader/target/action/purpose/representation/destination/environment、
+request 与 BP03 policy/source mapping/disclosure 的有限 read-admission seam；六类 current
+inputs、issuer separation、duplicate/cache/heartbeat、malformed 与 no-disclosure 边界闭合；
+Memory launcher 83/83、py_compile、diff-check及独立双审各0/0/0通过。结果不返回数据或授真实
+read/use，真实 source/current/authentication、物理读取与全域 C2/C3 仍未闭。
+
+[CT339 r36 Memory evidence/revalidation composition](CT339_R36_MEMORY_EVIDENCE_REVALIDATION_COMPOSITION.md)
+accepted有限C3：组合 CT338 source evidence 与 CT328 consumer revalidation；evidence refs
+与 consumer record/cut refs exact 绑定，evidence/consumer 任一失败均 fail closed；Memory
+launcher 77/77、py_compile、diff-check及独立双审各0/0/0通过，success 仍不授 read/use。
+
+[CT338 r36 Memory source evidence successor](CT338_R36_MEMORY_SOURCE_EVIDENCE_SUCCESSOR.md)
+accepted有限C3：重建 CT329 source evidence successor，严格绑定 ordered source/cut evidence
+与 malformed/duplicate/current/lawful 边界；Memory launcher 71/71、py_compile、diff-check
+通过，独立边界与语义复核各0/0/0；不授 read/use 或运行权限，旧 CT329 predecessor 保持
+immutable rejected。
+
+[CT337 r36 Provider operation authorization content](CT337_R36_PROVIDER_OPERATION_AUTHORIZATION_CONTENT.md)
+accepted有限C3：补 OAD actor、四段 lineage、purpose、time/use、idempotency、source-cut
+与 expected-current 内容绑定；64项定向 unittest、`run.py --suite all`、py_compile、
+diff-check通过，独立边界与语义复核各0/0/0；不创建 Credential、BP04 attempt 或
+physical effect。完整真实 OAD issuance/use 与全域 C2/C3 仍未闭。
+
+[CT336 r36 Provider operation authorization](CT336_R36_PROVIDER_OPERATION_AUTHORIZATION.md)
+accepted有限C3：绑定 BP03 OperationAuthorizationDecision 对 Provider exact refs、
+Dispatchability 与六类 current inputs 的有限消费；58项定向 unittest、`run.py --suite all`、
+py_compile、diff-check通过，独立边界与语义复核各0/0/0；不创建 Credential、BP04 attempt
+或 physical effect。完整 OAD actor/lineage/purpose/time/use/idempotency/source-cut/
+expected-current 语义仍待后继，不提升全域 C2/C3。
+
+[CT335 r36 Provider Dispatchability](CT335_R36_PROVIDER_DISPATCHABILITY.md)
+accepted有限C3：绑定 BP02 Dispatchability 的 exact surface/operation/activation/resolution 与
+BP03/BP04 八类 current inputs；51项定向 unittest、`run.py --suite all`、py_compile、
+diff-check通过，独立边界与语义复核各0/0/0；不创建 BP04 attempt 或 final authorization，
+真实 source/current、认证、读取、physical transaction、runtime/Gate 与全域 C2/C3 仍未闭。
+
+[CT334 r36 Provider activation decision](CT334_R36_PROVIDER_ACTIVATION_DECISION.md)
+accepted有限C3：绑定 activation/configuration/binding/instance/resource/admission、exact issuer、
+BP03/BP04 current inputs 与 expected-current；44项定向 unittest/run.py 通过，复核各0/0/0；
+process heartbeat 不授 activation/dispatch/use。
+
+[CT333 r36 Provider configuration decision](CT333_R36_PROVIDER_CONFIGURATION_DECISION.md)
+accepted有限C3：绑定 configuration decision 的 exact issuer、role/outcome/exact refs/scope/current
+inputs；37项定向 unittest/run.py 通过，边界与语义复核各0/0/0；basis active、非法 outcome
+与 drift 拒绝，不发行 activation/use。
+
+[CT332 r36 Provider current revalidation](CT332_R36_PROVIDER_CURRENT_REVALIDATION.md)
+accepted有限C3：绑定 exact binding/configuration、source current observations、scope/lineage
+与 lifecycle decision；29项定向 unittest/run.py 通过，边界与语义复核各0/0/0；
+stale/revoked/unknown 阻断，真实 current/read/use/activation 不发行。
+
+[CT331 r36 Provider source verification](CT331_R36_PROVIDER_SOURCE_VERIFICATION.md)
+accepted有限C3：在 CT330 correction2 accepted content 上绑定 source issuer/identity/revision、
+integrity、lineage、verification/currentness/disclosure；21项定向 unittest/run.py 通过，
+边界与语义复核各0/0/0；真实认证/current/activation 仍不发行。
+
+[CT330 correction2：Provider role issuer 固定](CT330_R36_PROVIDER_CONTENT_CORRECTION2.md)
+accepted：前 correction 发现role issuer未固定P2，旧候选immutable rejected；本 successor
+固定 role issuer/identity owner、basis/runtime refs 闭集 kind 与 exact-ref uniqueness，
+恢复两项 class-level 负例测试；定向 unittest/run.py 各12/12、py_compile、diff-check通过，
+边界与语义复核各0/0/0。source/current/真实认证/合法读取/activation/dispatch 与全域
+C2/C3 仍未闭。
+
 [CT330 correction：Provider role/ref 与 future-bound](CT330_R36_PROVIDER_CONTENT_CORRECTION.md)
-in_progress：前候选发现role ref与future-bound finding，旧候选immutable rejected；修正中。
+immutable rejected predecessor：role/ref 与 future-bound finding 已由 CT330 correction2
+successor 闭合；不得原位修复或继续消费旧候选。
 
 [CT330 r36 Provider三原事实与两配置角色](CT330_R36_PROVIDER_CONTENT.md)
-in_progress有限C3：三原事实/两角色完整内容、canonical integrity、独立选择与future-ref边界；
-真实issuer/source/current/activation仍未闭。
+immutable rejected predecessor：原 role/ref 与 future-bound 候选已由 CT330 correction2 successor
+重建并接受；不得原位修复或继续消费旧候选。真实issuer/source/current/activation仍未闭。
 
 [CT329 correction2：Memory Evidence元素类型](CT329_R36_MEMORY_SOURCE_EVIDENCE_CORRECTION2.md)
 accepted：前correction发现wrong-item类型顺序finding并保持immutable rejected；
 correction2已闭合，独立双审各0/0/0。
 
 [CT329 correction：Memory来源证据覆盖/类型](CT329_R36_MEMORY_SOURCE_EVIDENCE_CORRECTION.md)
-in_progress：前候选发现source ref coverage/order/type finding，旧候选immutable rejected；修正中。
+immutable rejected predecessor：source ref coverage/order/type finding 已由 CT329 correction2
+successor 闭合；不得原位修复或继续消费旧候选。
 
 [CT329 r36 Memory来源证据绑定](CT329_R36_MEMORY_SOURCE_EVIDENCE.md)
-in_progress有限C3：source ref/issuer/role/mechanism/integrity/current/lawful disclosure全量绑定；
-真实来源认证与普通读取仍未闭。
+immutable rejected predecessor：原 source ref/issuer/role/mechanism/integrity 候选已由 CT329
+correction2 successor 重建并接受；不得原位修复或继续消费旧候选。真实来源认证与普通读取仍未闭。
 
 [CT328 correction：Memory BP03 predicate唯一性](CT328_R36_MEMORY_USE_REVALIDATION_CORRECTION.md)
 accepted：前候选predicate重复折叠及typed boundary finding保持immutable rejected；
 修正candidate已闭合，独立双审各0/0/0。
 
 [CT328 r36 Memory新消费重验](CT328_R36_MEMORY_USE_REVALIDATION.md)
-immutable rejected predecessor：每次消费重验的 predicate/type finding 已由 correction 闭合；不得原位修复。
+accepted有限C3：每次selection/read/merge/representation/reuse重验source current、BP03 predicates、lawful read；
+修正 malformed、空白/wildcard、duplicate record 与 typed container 边界，Memory launcher 64/64、
+py_compile、diff-check通过，独立边界与语义复核各0/0/0；结果不授 read/use，真实source/current/read/use、
+物理 durability 与全域 C2/C3 仍未闭。
 
 [CT327 correction：Memory事务key/merge bounds/cut manifest](CT327_R36_MEMORY_TRANSACTIONS_CORRECTION.md)
 accepted：前候选三项事务不变量finding保持immutable rejected；修正candidate复合key、
 merge bounds、manifest与幂等上下文已闭合，独立双审各0/0/0。
 
 [CT327 r36 Memory事务与幂等](CT327_R36_MEMORY_TRANSACTIONS.md)
-immutable rejected predecessor：record/cut事务不变量 finding 已由 correction 闭合；不得原位修复。
+accepted有限C3：record/cut原子成员、absence/CAS、target-only merge、幂等/发布意图/未知恢复；
+修正candidate双审各0/0/0，Memory launcher当前全套64/64、py_compile、diff-check通过；
+物理durability与真实source/current/use仍未闭。
 
 [CT326 r36 Memory原生内容](CT326_R36_MEMORY_CONTENT.md)
 accepted有限C3：两概念完整声明/有序cut闭包及独立bytes/Ref/key选择，36 current/noGit测试与双审各0/0/0；

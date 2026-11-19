@@ -12,6 +12,10 @@ class Use(unittest.TestCase):
  def test_cut_manifest_and_consumer_binding_are_exact(self):
   for kw in ({'cut_ref':'other'},{'record_refs':('record/a@1',)},{'declared_purpose':'other'},{'declared_lineage':'other'},{'declared_representation':'other'}):
    with self.subTest(kw=kw):self.assertEqual(self.call(**kw).state,'blocked')
+  duplicate=('record/a@1','record/a@1')
+  self.assertEqual(self.call(record_refs=duplicate,obs=Observation(self.ref,duplicate,('current','current'),('wm-a','wm-b'),self.obs.predicates,True)).reason,'duplicate-record-ref')
+  self.assertEqual(self.call(cut_ref='').reason,'typed-cut-or-manifest')
+  self.assertEqual(self.call(declared_purpose='*').reason,'typed-consumer-binding')
  def test_revoked_deleted_expired_unavailable_or_unknown_source_blocks(self):
   for status in ('revoked','deleted','expired','unavailable','unknown'):
    o=Observation(self.ref,self.records,(status,'current'),self.obs.source_watermarks,self.obs.predicates,True)
@@ -28,6 +32,10 @@ class Use(unittest.TestCase):
  def test_typed_lawful_read_and_manifest_are_exact(self):
   self.assertEqual(self.call(obs=Observation(self.ref,list(self.records),('current','current'),('a','b'),self.obs.predicates,True)).reason,'typed-cut-or-manifest')
   self.assertEqual(self.call(obs=Observation(self.ref,self.records,('current','current'),('a','b'),self.obs.predicates,1)).reason,'typed-lawful-read')
+  self.assertEqual(self.call(obs=Observation(self.ref,self.records,None,('a','b'),self.obs.predicates,True)).reason,'typed-source-observation')
+  self.assertEqual(self.call(obs=Observation(self.ref,self.records,('current','current'),('a','b'),None,True)).reason,'typed-bp03-predicates')
+  self.assertEqual(self.call(request=Request(None,'lineage-1','repr-1')).reason,'typed-consumer-binding')
+  self.assertEqual(self.call(obs=Observation(self.ref,self.records,('current','current'),('*','b'),self.obs.predicates,True)).reason,'unknown-source-watermark')
  def test_duplicate_predicate_key_is_unresolved(self):
   duplicate=self.obs.predicates[:-1]+(self.obs.predicates[0],)
   self.assertEqual(self.call(obs=Observation(self.ref,self.records,('current','current'),('a','b'),duplicate,True)).reason,'duplicate-or-incomplete-bp03-predicates')

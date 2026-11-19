@@ -12,3 +12,44 @@ future activation/binding references are rejected. Definition-bound basis and
 binding-bound runtime roles have distinct immutable identities; basis cannot refer
 to future binding or activation. Results remain unresolved, unusable and all
 source/current/activation flags false.
+
+## Source/current composition
+
+`source_current_composition.compose` combines the accepted source evidence and current
+revalidation seams. Source verification runs first; its exact ordered refs must equal the
+current observation's refs, and every source evidence lineage must equal the current request
+lineage, before binding/configuration/scope/lineage/purpose currentness is checked. A complete
+match returns only a checkpoint with every source/current/read/use/
+activation flag false. The relation does not authenticate an issuer or source head, read an
+external service, or authorize activation, dispatch, or runtime use.
+
+## OAD/source-current composition
+
+`oad_source_current_composition.compose` combines CT337 OAD content with the CT344
+source/current checkpoint. OAD content is validated first and only an `authorized` outcome
+may continue; binding, configuration, lineage, purpose, source-cut, and expected-current
+references must match the same current request and observation. The result remains a
+checkpoint only and never issues a Credential, creates an attempt, or permits an effect.
+
+## Runtime checkpoint composition
+
+`runtime_checkpoint_composition.compose` combines activation, dispatchability, and the
+OAD/source-current checkpoint. Active and dispatchable outcomes are explicit gates, and the
+activation, operation, profile, scope, purpose, and current references must form one exact
+chain. The result remains unresolved and does not authorize activation, dispatch, Credential
+issuance, an attempt, or an effect.
+
+## Source trust/read binding checkpoint
+
+`source_trust_read.bind` binds the BP03 trust-policy revision and verification-material
+reference, Lineage reader-authentication observation, original-owner source mapping/currentness
+and lawful-disclosure references to one exact scope, target, action, purpose, representation,
+destination, environment and lineage. Trust, reader, source and disclosure statuses are checked
+fail closed before expected/actual drift is compared; malformed status values cannot be treated as
+current or authenticated.
+
+A complete synthetic tuple returns only `revalidated` with `unresolved=True` and all
+trust/source/reader/read/effect flags false. The relation does not authenticate a real issuer or
+key, fetch an external source, release OAD or source bytes, issue a Credential, create a BP04
+attempt, or authorize an ordinary read. Real trust roots, reader authentication, source
+currentness and lawful disclosure remain unresolved.

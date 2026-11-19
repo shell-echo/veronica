@@ -199,6 +199,7 @@ class Registry:
         self._reconciliations = {}
         self._head = None
         self._head_payload = None
+        self._pending_evidence = False
         self._requests = {}
 
     def _result(self, reason, **kwargs):
@@ -293,6 +294,7 @@ class Registry:
         self._observations[row.observation_ref] = row
         self._source_keys[key] = row.observation_ref
         if self._head_payload is not None and self._head_payload['reconciliation_ref'] is not None:
+            self._pending_evidence = True
             return Result('unresolved', 'late-observation-retained', current=self._head,
                           observation_ref=row.observation_ref)
         refs = tuple(ref for ref, value in self._observations.items() if value.attempt_ref == self.inputs.attempt_ref)
@@ -321,6 +323,7 @@ class Registry:
         self._controls[row.control_ref] = row
         self._control_head = row.control_ref
         if self._head_payload is not None and self._head_payload['reconciliation_ref'] is not None:
+            self._pending_evidence = True
             return self._result('late-control-retained')
         refs = tuple(ref for ref, value in self._observations.items() if value.attempt_ref == self.inputs.attempt_ref)
         current = self._head_value('unknown', refs, tuple(self._controls))
@@ -335,14 +338,14 @@ class Registry:
         if row.reconciliation_ref in self._reconciliations:
             prior = self._reconciliations[row.reconciliation_ref]
             return self._result('reconciliation-replay' if prior == row else 'reconciliation-identity-conflict')
-        if self._head_payload is None or self._head_payload['outcome'] != 'unknown':
+        if self._head_payload is None or (self._head_payload['outcome'] != 'unknown' and not self._pending_evidence):
             return self._result('reconciliation-requires-unknown')
         if (row.head_ref != self._head or row.attempt_ref != self.inputs.attempt_ref
                 or row.operation_ref != self.inputs.operation_ref
                 or row.payload_digest != self.inputs.payload_digest):
             return self._result('reconciliation-binding')
-        expected_obs = self._head_payload['observation_refs']
-        expected_controls = self._head_payload['control_refs']
+        expected_obs = tuple(self._observations)
+        expected_controls = tuple(self._controls)
         if row.observation_refs != expected_obs or row.control_refs != expected_controls:
             return self._result('reconciliation-cut')
         if self._head in {value.head_ref for value in self._reconciliations.values()}:
@@ -351,6 +354,7 @@ class Registry:
             return self._result('retry-successor-must-remain-unknown')
         self._reconciliations[row.reconciliation_ref] = row
         current = self._head_value(row.outcome, row.observation_refs, row.control_refs, row.reconciliation_ref)
+        self._pending_evidence = False
         return Result('revalidated', 'reconciliation-recorded', current=current, outcome=row.outcome,
                       reconciliation_created=True)
 
@@ -360,6 +364,7 @@ class Registry:
             'outcome': None if self._head_payload is None else dict(self._head_payload),
             'pending': tuple(self._pending), 'observations': tuple(self._observations),
             'controls': tuple(self._controls), 'reconciliations': tuple(self._reconciliations),
+            'pending_evidence': self._pending_evidence,
             'physical_delivery': False, 'dispatch_outcome': False,
             'semantic_completion': False, 'bp01_recovery': False,
         }

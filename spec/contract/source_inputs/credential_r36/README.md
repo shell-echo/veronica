@@ -36,3 +36,5 @@ This proves only the bounded synthetic state relation. It does not prove real
 issuer/key authentication, source/current/read legality, secret-store safety,
 cross-process atomicity, physical durability, BP04 dispatch/fencing, runtime/Gate
 or production readiness.
+
+Existing allocation/grant claims without this instance's use history return unknown-grant-history; a new Registry cannot mint another unit from existing claims.

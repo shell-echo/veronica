@@ -56,8 +56,12 @@ flags；独立 boundary/semantic review 最终需 P1/P2/P3=0/0/0。接受仍仅�
 
 ## Current validation and remaining work
 
-22 项定向用例已通过，包含 partial-bucket atomic failure、current authorization
+26 项定向用例已通过，包含 partial-bucket atomic failure、current authorization
 缺失/unknown 后重试、expiry/revocation 持有与受保护释放、无显式 idempotency 的
 lifecycle replay、cross-key conflict、immutable predecessor/Digest/readback 隔离。
 最终 candidate Commit 的 boundary/semantic 独立审查尚未完成；本片仍 in_progress。
 serial finite 模型不提供分布式 bucket 竞争、真实认证或物理资源证明。
+
+本片最终审查由 CT353 统一收敛所发现的 denial/current auth/blocked bucket/identity
+反例；此前通过不覆盖这些缺陷，不先行声明 accepted。canonical history 保留完整
+predecessor identity/revision/Digest；显式授权和 current cut 均不能由默认参数补出。

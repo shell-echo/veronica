@@ -17,7 +17,9 @@ historical results and never reattaches an already-bound execution. Expiry/revoc
 retain units until a current protected release cut is supplied. Reconciliation
 payload/idempotency conflicts do not edit reservations or bucket usage.
 
-The 22 focused cases cover these finite relations. Status strings, refs, use
+The 26 focused cases cover these finite relations. Status strings, refs, use
 observations and clearance are synthetic protected premises, not authenticated
 source/current proofs. Calls are serial: distributed CAS, durable storage, clocks,
 physical resource clearance, runtime/Gate and complete C2/C3 remain unproven.
+
+Every lifecycle action requires an explicit current authorization input. Admission denials replay unchanged. Blocked buckets prevent attach/renew; reservation refs encode request identity and revision without path ambiguity.

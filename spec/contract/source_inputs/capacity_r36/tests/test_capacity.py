@@ -126,18 +126,18 @@ class CapacityR36(unittest.TestCase):
     def test_expire_revoke_use_cas_successors_and_keep_history(self):
         value = request(); self.submit(value)
         admitted = self.registry.admit(value.request_ref, authorization_status='authorized')
-        expired = self.registry.expire(value.request_ref, expected_current=admitted.current)
+        expired = self.registry.expire(value.request_ref, expected_current=admitted.current, authorization_status='authorized')
         self.assertEqual(expired.reservation_state, 'expired')
         history = self.registry.knowledge(value.request_ref)['reservation_history']
         self.assertEqual(history[-1]['previous'], history[-2]['ref'])
-        self.assertEqual(self.registry.expire(value.request_ref, expected_current=admitted.current).current,
+        self.assertEqual(self.registry.expire(value.request_ref, expected_current=admitted.current, authorization_status='authorized').current,
                          expired.current)
-        self.assertEqual(self.registry.revoke(value.request_ref, expected_current=admitted.current).reason,
+        self.assertEqual(self.registry.revoke(value.request_ref, expected_current=admitted.current, authorization_status='authorized').reason,
                          'reservation-not-revocable')
 
         other = request(ref='request/revoke'); self.submit(other)
         admitted = self.registry.admit(other.request_ref, authorization_status='authorized')
-        revoked = self.registry.revoke(other.request_ref, expected_current=admitted.current)
+        revoked = self.registry.revoke(other.request_ref, expected_current=admitted.current, authorization_status='authorized')
         self.assertEqual(revoked.reservation_state, 'revoked')
 
     def test_bucket_requires_exact_failure_domain(self):
@@ -148,12 +148,12 @@ class CapacityR36(unittest.TestCase):
     def test_attach_renew_use_and_release_require_current_clearance(self):
         value = request(); self.submit(value); admitted = self.registry.admit(value.request_ref, authorization_status='authorized')
         attached = self.registry.attach(value.request_ref, 'execution/1', expected_current=admitted.current,
-                                        idempotency='attach/1')
+                                        idempotency='attach/1', authorization_status='authorized')
         self.assertEqual(attached.reservation_state, 'attached')
-        renewed = self.registry.renew(value.request_ref, 20, expected_current=attached.current)
+        renewed = self.registry.renew(value.request_ref, 20, expected_current=attached.current, authorization_status='authorized')
         self.assertEqual(renewed.reservation_state, 'renewed')
         self.assertEqual(self.registry.release(value.request_ref, clearance(value.request_ref),
-                                               expected_current=renewed.current, idempotency='release/bad').reason,
+                                               expected_current=renewed.current, idempotency='release/bad', authorization_status='authorized').reason,
                          'clearance-cut')
         self.assertEqual(self.registry.observe(observation(value.request_ref)).reason, 'observation-recorded')
         self.assertEqual(self.registry.observe(observation(value.request_ref, ref='observation/drift',
@@ -162,10 +162,10 @@ class CapacityR36(unittest.TestCase):
         self.assertEqual(self.registry.release(value.request_ref,
                                                clearance(value.request_ref,
                                                          payload_digest='sha256:' + '1' * 64),
-                                               expected_current=renewed.current, idempotency='release/foreign').reason,
+                                               expected_current=renewed.current, idempotency='release/foreign', authorization_status='authorized').reason,
                          'clearance-binding')
         released = self.registry.release(value.request_ref, clearance(value.request_ref),
-                                         expected_current=renewed.current, idempotency='release/1')
+                                         expected_current=renewed.current, idempotency='release/1', authorization_status='authorized')
         self.assertEqual(released.reservation_state, 'released')
         self.assertFalse(self.registry.knowledge(value.request_ref)['physical_capacity'])
 
@@ -173,22 +173,22 @@ class CapacityR36(unittest.TestCase):
         value = request(); self.submit(value); self.registry.admit(value.request_ref, authorization_status='authorized')
         admitted = self.registry.knowledge(value.request_ref)['head']
         self.assertEqual(self.registry.attach(value.request_ref, 'execution/1', expected_current=admitted,
-                                              idempotency='attach/1').reason, 'attached')
-        self.assertEqual(self.registry.renew(value.request_ref, 20, expected_current='reservation/foreign').reason,
+                                              idempotency='attach/1', authorization_status='authorized').reason, 'attached')
+        self.assertEqual(self.registry.renew(value.request_ref, 20, expected_current='reservation/foreign', authorization_status='authorized').reason,
                          'renew-current-or-authorization')
         other = request(ref='request/2'); self.submit(other); self.registry.admit(other.request_ref, authorization_status='authorized')
         self.assertEqual(self.registry.attach(other.request_ref, 'execution/1',
                                               expected_current=self.registry.knowledge(other.request_ref)['head'],
-                                              idempotency='attach/2').reason, 'execution-identity-conflict')
+                                              idempotency='attach/2', authorization_status='authorized').reason, 'execution-identity-conflict')
 
     def test_late_observation_after_release_blocks_reuse(self):
         value = request(); self.submit(value); self.registry.admit(value.request_ref, authorization_status='authorized')
         admitted = self.registry.knowledge(value.request_ref)['head']
         attached = self.registry.attach(value.request_ref, 'execution/1', expected_current=admitted,
-                                        idempotency='attach/1')
+                                        idempotency='attach/1', authorization_status='authorized')
         self.registry.observe(observation(value.request_ref))
         self.registry.release(value.request_ref, clearance(value.request_ref), expected_current=attached.current,
-                              idempotency='release/1')
+                              idempotency='release/1', authorization_status='authorized')
         late = observation(value.request_ref, ref='observation/late')
         self.assertEqual(self.registry.observe(late).reason, 'observation-recorded')
         self.assertTrue(self.registry.knowledge(value.request_ref)['blocked'])
@@ -230,16 +230,16 @@ class CapacityR36(unittest.TestCase):
     def test_lifecycle_replay_preserves_all_predecessors_and_digest_chain(self):
         value = self.submit()
         admitted = self.registry.admit(value.request_ref, authorization_status='authorized')
-        attached = self.registry.attach(value.request_ref, 'execution/1', expected_current=admitted.current)
-        self.assertEqual(self.registry.attach(value.request_ref, 'execution/1', expected_current=admitted.current), attached)
-        renewed = self.registry.renew(value.request_ref, 20, expected_current=attached.current)
-        self.assertEqual(self.registry.renew(value.request_ref, 20, expected_current=attached.current), renewed)
+        attached = self.registry.attach(value.request_ref, 'execution/1', expected_current=admitted.current, authorization_status='authorized')
+        self.assertEqual(self.registry.attach(value.request_ref, 'execution/1', expected_current=admitted.current, authorization_status='authorized'), attached)
+        renewed = self.registry.renew(value.request_ref, 20, expected_current=attached.current, authorization_status='authorized')
+        self.assertEqual(self.registry.renew(value.request_ref, 20, expected_current=attached.current, authorization_status='authorized'), renewed)
         self.assertNotEqual(self.registry.attach(value.request_ref, 'execution/other',
-                                                 expected_current=renewed.current).state, 'revalidated')
+                                                 expected_current=renewed.current, authorization_status='authorized').state, 'revalidated')
         self.registry.observe(observation(value.request_ref))
-        released = self.registry.release(value.request_ref, clearance(value.request_ref), expected_current=renewed.current)
+        released = self.registry.release(value.request_ref, clearance(value.request_ref), expected_current=renewed.current, authorization_status='authorized')
         self.assertEqual(self.registry.release(value.request_ref, clearance(value.request_ref),
-                                               expected_current=renewed.current), released)
+                                               expected_current=renewed.current, authorization_status='authorized'), released)
         history = self.registry.knowledge(value.request_ref)['reservation_history']
         self.assertEqual([row['state'] for row in history], ['reserved', 'attached', 'renewed', 'released'])
         self.assertEqual([row['revision'] for row in history], [1, 2, 3, 4])
@@ -257,14 +257,14 @@ class CapacityR36(unittest.TestCase):
                 self.registry = Registry(buckets())
                 value = self.submit()
                 admitted = self.registry.admit(value.request_ref, authorization_status='authorized')
-                attached = self.registry.attach(value.request_ref, 'execution/1', expected_current=admitted.current)
-                terminal = getattr(self.registry, operation)(value.request_ref, expected_current=attached.current)
+                attached = self.registry.attach(value.request_ref, 'execution/1', expected_current=admitted.current, authorization_status='authorized')
+                terminal = getattr(self.registry, operation)(value.request_ref, expected_current=attached.current, authorization_status='authorized')
                 self.assertEqual(self.registry.knowledge(value.request_ref)['used']['bucket/a'], 1)
-                self.assertNotEqual(self.registry.release(value.request_ref, expected_current=terminal.current).state,
+                self.assertNotEqual(self.registry.release(value.request_ref, expected_current=terminal.current, authorization_status='authorized').state,
                                     'revalidated')
                 self.registry.observe(observation(value.request_ref))
                 result = self.registry.release(value.request_ref, clearance(value.request_ref),
-                                               expected_current=terminal.current)
+                                               expected_current=terminal.current, authorization_status='authorized')
                 self.assertEqual(result.reservation_state, 'released')
                 self.assertEqual(self.registry.knowledge(value.request_ref)['used']['bucket/a'], 0)
 
@@ -272,11 +272,11 @@ class CapacityR36(unittest.TestCase):
         value = self.submit()
         admitted = self.registry.admit(value.request_ref, authorization_status='authorized')
         attached = self.registry.attach(value.request_ref, 'execution/1', expected_current=admitted.current,
-                                        idempotency='shared/1')
-        renewed = self.registry.renew(value.request_ref, 20, expected_current=attached.current)
+                                        idempotency='shared/1', authorization_status='authorized')
+        renewed = self.registry.renew(value.request_ref, 20, expected_current=attached.current, authorization_status='authorized')
         # A known operation must not bypass a claim already owned by attach.
         self.assertEqual(self.registry.renew(value.request_ref, 20, expected_current=attached.current,
-                                            idempotency='shared/1').reason, 'idempotency-payload-conflict')
+                                            idempotency='shared/1', authorization_status='authorized').reason, 'idempotency-payload-conflict')
         for reason, key in [('one', 'reconcile/one'), ('two', 'reconcile/two')]:
             self.registry.reconcile(value.request_ref, reason, expected_current=renewed.current,
                                     payload_digest=DIGEST, idempotency=key)
@@ -292,6 +292,80 @@ class CapacityR36(unittest.TestCase):
                 self.assertEqual(self.registry.submit(replace(request(), **{field: value})).state, 'unresolved')
         self.assertEqual(self.registry.admit([], authorization_status='authorized').state, 'unresolved')
         self.assertEqual(self.registry.knowledge('request/1')['used']['bucket/a'], 0)
+
+    def test_capacity_denial_replays_after_units_become_available(self):
+        value = self.submit(request(quantity=3))
+        admitted = self.registry.admit(value.request_ref, authorization_status='authorized')
+        other = self.submit(request(ref='request/2'))
+        denied = self.registry.admit(other.request_ref, authorization_status='authorized')
+        self.assertEqual(denied.outcome, 'denied')
+        self.registry.release(value.request_ref, expected_current=admitted.current, authorization_status='authorized')
+        self.assertEqual(self.registry.admit(other.request_ref, authorization_status='authorized'), denied)
+        self.assertEqual(self.registry.knowledge(other.request_ref)['used']['bucket/a'], 0)
+
+    def test_each_lifecycle_requires_explicit_current_authorization(self):
+        for operation in ('attach', 'renew', 'release', 'expire', 'revoke'):
+            for auth in (None, 'unknown', 'stale'):
+                with self.subTest(operation=operation, auth=auth):
+                    self.registry = Registry(buckets())
+                    value = self.submit()
+                    admitted = self.registry.admit(value.request_ref, authorization_status='authorized')
+                    current = admitted.current
+                    args = (value.request_ref,)
+                    if operation == 'attach':
+                        args += ('execution/1',)
+                    if operation == 'renew':
+                        current = self.registry.attach(value.request_ref, 'execution/1', expected_current=current,
+                                                       authorization_status='authorized').current
+                        args += (20,)
+                    before = self.registry.knowledge(value.request_ref)
+                    kwargs = {'expected_current': current}
+                    if auth is not None:
+                        kwargs['authorization_status'] = auth
+                    self.assertNotEqual(getattr(self.registry, operation)(*args, **kwargs).state, 'revalidated')
+                    self.assertEqual(self.registry.knowledge(value.request_ref), before)
+                    result = getattr(self.registry, operation)(*args, expected_current=current,
+                                                               authorization_status='authorized')
+                    self.assertEqual(result.state, 'revalidated')
+
+    def test_late_evidence_blocks_already_admitted_attach_and_renew(self):
+        for already_attached in (False, True):
+            with self.subTest(already_attached=already_attached):
+                self.registry = Registry(buckets())
+                value = self.submit()
+                first = self.registry.admit(value.request_ref, authorization_status='authorized')
+                first = self.registry.attach(value.request_ref, 'execution/old', expected_current=first.current,
+                                             authorization_status='authorized')
+                self.registry.observe(observation(value.request_ref, execution_ref='execution/old'))
+                self.registry.release(value.request_ref, clearance(value.request_ref, execution_ref='execution/old'),
+                                      expected_current=first.current, authorization_status='authorized')
+                other = self.submit(request(ref='request/2'))
+                second = self.registry.admit(other.request_ref, authorization_status='authorized')
+                if already_attached:
+                    second = self.registry.attach(other.request_ref, 'execution/new', expected_current=second.current,
+                                                  authorization_status='authorized')
+                self.registry.observe(observation(value.request_ref, execution_ref='execution/old',
+                                                  ref='observation/late', state='running'))
+                before = self.registry.knowledge(other.request_ref)
+                if already_attached:
+                    result = self.registry.renew(other.request_ref, 20, expected_current=second.current,
+                                                authorization_status='authorized')
+                else:
+                    result = self.registry.attach(other.request_ref, 'execution/new', expected_current=second.current,
+                                                 authorization_status='authorized')
+                self.assertEqual(result.reason, 'release-cut-invalidated')
+                self.assertEqual(self.registry.knowledge(other.request_ref), before)
+
+    def test_reservation_identity_cannot_collide_with_request_suffix(self):
+        value = self.submit()
+        first = self.registry.admit(value.request_ref, authorization_status='authorized')
+        attached = self.registry.attach(value.request_ref, 'execution/1', expected_current=first.current,
+                                        authorization_status='authorized')
+        other = self.submit(request(ref=value.request_ref + '/r2'))
+        second = self.registry.admit(other.request_ref, authorization_status='authorized')
+        self.assertNotEqual(attached.current, second.current)
+        self.assertEqual(self.registry.release(other.request_ref, expected_current=attached.current,
+                                               authorization_status='authorized').reason, 'expected-current-drift')
 
 
 if __name__ == '__main__':

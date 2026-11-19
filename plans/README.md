@@ -1,5 +1,10 @@
 # 实施切片计划索引
 
+[CT353 r36 composition continuity correction](CT353_R36_COMPOSITION_CONTINUITY_CORRECTION.md)
+`in_progress`：处理独立复核确认的 Credential 重建额度、Dispatch/Convergence 迟到 evidence
+与 Capacity denial/auth/blocked-bucket/identity 缺口。受影响 CT349–352 尚不能作为完整正确性证据；
+保留历史有限验证范围，修正后需对精确 candidate Commit 再审。
+
 [CT352 r36 Capacity admission and reservation composition](CT352_R36_CAPACITY_ADMISSION_COMPOSITION.md)
 `in_progress`：多 bucket admission、exact identity/policy、reservation lifecycle successor、
 current authorization/CAS、use clearance 与 reconciliation；当前有限模型尚待最终独立审查，

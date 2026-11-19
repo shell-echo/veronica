@@ -110,6 +110,22 @@ def reconciliation(reservation_ref='reservation/1', outcome='consumed', **change
 
 
 class CredentialR36(unittest.TestCase):
+    def test_existing_claim_without_use_history_cannot_reinitialize_capacity(self):
+        for state in ('active', 'reserved', 'consumed', 'unknown', 'released'):
+            with self.subTest(state=state):
+                claims, refs = {}, {}
+                first = new_registry(claims=claims, refs=refs)
+                grant = first.decide(request())
+                if state != 'active':
+                    first.reserve(grant.grant_ref, reservation())
+                if state in ('consumed', 'unknown', 'released'):
+                    first.resolve(observation(outcome=state))
+                second = new_registry(claims=claims, refs=refs)
+                replay = second.decide(request())
+                self.assertEqual(replay.reason, 'unknown-grant-history')
+                self.assertFalse(replay.synthetic_grant)
+                self.assertFalse(second.reserve(grant.grant_ref, reservation()).reservation_created)
+
     def issue(self, registry=None, **changes):
         registry = registry or new_registry()
         result = registry.decide(request(**changes))

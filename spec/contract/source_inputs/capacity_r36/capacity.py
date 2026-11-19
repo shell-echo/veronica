@@ -26,6 +26,10 @@ def _canonical_digest(value):
     return 'sha256:' + hashlib.sha256(payload).hexdigest()
 
 
+def _reservation_ref(request_ref, revision):
+    return 'reservation/' + json.dumps([request_ref, revision], ensure_ascii=True, separators=(',', ':'))
+
+
 @dataclass(frozen=True)
 class Bucket:
     bucket_ref: str
@@ -249,7 +253,7 @@ class Registry:
                 for ref, amount in request.quantities:
                     self._used[ref] += amount
                 reservation = {
-                    'ref': 'reservation/' + request_ref, 'request_ref': request_ref,
+                    'ref': _reservation_ref(request_ref, 1), 'request_ref': request_ref,
                     'state': 'reserved', 'execution_ref': None, 'duration': request.duration,
                     'revision': 1, 'previous': None, 'previous_revision': None, 'previous_digest': None,
                     'request_digest': request.payload_digest, 'request': asdict(request),
@@ -260,7 +264,7 @@ class Registry:
                 self._heads[request_ref] = reservation['ref']
                 result = Result('revalidated', 'allowed', current=self._heads[request_ref], outcome='allowed',
                                 reservation_state='reserved', allocated=True)
-            terminal = result.outcome == 'allowed' or result.reason == 'authorization-denied'
+            terminal = result.outcome in {'allowed', 'denied'}
             if terminal:
                 self._queue.remove(request_ref)
         if terminal:
@@ -296,7 +300,7 @@ class Registry:
         successor = dict(prior, **updates, previous=prior['ref'],
                          previous_revision=prior['revision'], previous_digest=prior['payload_digest'],
                          revision=prior['revision'] + 1,
-                         ref='reservation/' + request_ref + '/r' + str(prior['revision'] + 1))
+                         ref=_reservation_ref(request_ref, prior['revision'] + 1))
         del successor['payload_digest']
         successor['payload_digest'] = _canonical_digest(successor)
         self._reservations[request_ref] = successor
@@ -305,7 +309,7 @@ class Registry:
         return successor
 
     def attach(self, request_ref, execution_ref, *, expected_current=None,
-               authorization_status='authorized', idempotency=None):
+               authorization_status=None, idempotency=None):
         if not all(_text(v) for v in (request_ref, execution_ref, expected_current, authorization_status)):
             return self._result('malformed-attach')
         replay = self._lifecycle_replay(idempotency, 'attach',
@@ -322,6 +326,8 @@ class Registry:
             return self._result('reservation-not-attachable')
         if authorization_status != 'authorized':
             return self._result('authorization-not-current')
+        if any(ref in self._blocked_buckets for ref, _ in self._requests[request_ref].quantities):
+            return self._result('release-cut-invalidated')
         owner = self._attachments.get(execution_ref)
         if owner is not None and owner != request_ref:
             return self._result('execution-identity-conflict')
@@ -331,7 +337,7 @@ class Registry:
         return self._record_lifecycle(idempotency, 'attach',
             (request_ref, execution_ref, expected_current, authorization_status), result)
 
-    def renew(self, request_ref, duration, *, authorization_status='authorized', expected_current=None,
+    def renew(self, request_ref, duration, *, authorization_status=None, expected_current=None,
               idempotency=None):
         if (not all(_text(v) for v in (request_ref, expected_current, authorization_status))
                 or type(duration) is not int or duration <= 0):
@@ -344,6 +350,8 @@ class Registry:
             return self._result('reservation-not-renewable')
         if expected_current != self._heads.get(request_ref) or authorization_status != 'authorized':
             return self._result('renew-current-or-authorization')
+        if any(ref in self._blocked_buckets for ref, _ in self._requests[request_ref].quantities):
+            return self._result('release-cut-invalidated')
         if type(duration) is not int or duration <= 0:
             return self._result('malformed-duration')
         reservation = self._successor(request_ref, state='renewed', duration=duration)
@@ -352,7 +360,7 @@ class Registry:
             (request_ref, duration, expected_current, authorization_status), result)
 
     def _terminal_lifecycle(self, request_ref, state, *, expected_current=None,
-                            authorization_status='authorized', idempotency=None):
+                            authorization_status=None, idempotency=None):
         if not all(_text(v) for v in (request_ref, expected_current, authorization_status)):
             return self._result('malformed-lifecycle')
         replay = self._lifecycle_replay(idempotency, state, (request_ref, expected_current, authorization_status))
@@ -368,11 +376,11 @@ class Registry:
         return self._record_lifecycle(idempotency, state,
             (request_ref, expected_current, authorization_status), result)
 
-    def expire(self, request_ref, *, expected_current=None, authorization_status='authorized', idempotency=None):
+    def expire(self, request_ref, *, expected_current=None, authorization_status=None, idempotency=None):
         return self._terminal_lifecycle(request_ref, 'expired', expected_current=expected_current,
                                         authorization_status=authorization_status, idempotency=idempotency)
 
-    def revoke(self, request_ref, *, expected_current=None, authorization_status='authorized', idempotency=None):
+    def revoke(self, request_ref, *, expected_current=None, authorization_status=None, idempotency=None):
         return self._terminal_lifecycle(request_ref, 'revoked', expected_current=expected_current,
                                         authorization_status=authorization_status, idempotency=idempotency)
 
@@ -394,7 +402,7 @@ class Registry:
         return Result('revalidated', 'observation-recorded', current=self._heads[observation.request_ref])
 
     def release(self, request_ref, clearance=None, *, expected_current=None,
-                authorization_status='authorized', idempotency=None):
+                authorization_status=None, idempotency=None):
         if (not all(_text(v) for v in (request_ref, expected_current, authorization_status))
                 or (clearance is not None and not _valid_clearance(clearance))):
             return self._result('malformed-release')

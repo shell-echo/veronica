@@ -1,5 +1,14 @@
 # C2/C3当前收口路径
 
+[CT353 continuity correction](../CT353_R36_COMPOSITION_CONTINUITY_CORRECTION.md)
+`in_progress`：独立复核发现并集中修正 Credential 历史缺失重建额度、Dispatch/Convergence
+迟到 evidence 与旧 retry/cut、Capacity denial 重放/缺失授权/bucket 阻断/identity 碰撞。
+当前定向测试 Credential20、Dispatch23、Convergence14、Capacity26 通过，内存编译与
+Git whitespace 检查通过；精确修正 candidate 的独立复核尚待，CT352 尚未 accepted。
+此前 CT349–351 的局部接受不覆盖这些反例，受影响后继须等待本次修正审查。
+真实 source/current/合法读取、物理事务、runtime/Gate 与全域 C2/C3 均未闭。
+
+
 [CT351 Provider convergence observation composition](../CT351_R36_PROVIDER_CONVERGENCE_OBSERVATION_COMPOSITION.md)
 已接受有限 C3：在 CT350 后重建 BP04 callback/poll observation owner，绑定 Provider/binding/configuration/
 identity、locator/authentication、payload/sequence/observed_at 与 Lease；13 项定向测试、编译、diff-check

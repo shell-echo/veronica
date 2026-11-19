@@ -190,6 +190,27 @@ class ProviderConvergenceR36(unittest.TestCase):
                           ('physical_delivery', 'dispatch_outcome', 'semantic_completion', 'bp01_recovery')},
                          {False})
 
+    def test_late_observation_and_control_require_complete_new_cut(self):
+        registry, _ = self.registered()
+        registry.observe(observation())
+        current = registry.control(control()).current
+        first = registry.reconcile(reconciliation(current, ('observation/succeeded',), ('control/cancel',)))
+        before = registry.knowledge()['outcome']
+        registry.observe(observation(signal='failed', observation_ref='observation/late', sequence=2))
+        late_control = registry.control(control(event='revoked', control_ref='control/revoke', previous_ref='control/cancel'))
+        self.assertEqual(late_control.reason, 'late-control-retained')
+        self.assertTrue(registry.knowledge()['pending_evidence'])
+        self.assertEqual(registry.knowledge()['outcome'], before)
+        stale = reconciliation(first.current, ('observation/succeeded',), ('control/cancel',),
+                               reconciliation_ref='reconciliation/stale', outcome='succeeded', safe_action='complete')
+        self.assertEqual(registry.reconcile(stale).reason, 'reconciliation-cut')
+        complete = reconciliation(first.current, ('observation/succeeded', 'observation/late'),
+                                  ('control/cancel', 'control/revoke'), reconciliation_ref='reconciliation/complete')
+        result = registry.reconcile(complete)
+        self.assertTrue(result.reconciliation_created)
+        self.assertFalse(registry.knowledge()['pending_evidence'])
+        self.assertEqual(before['control_refs'], ('control/cancel',))
+
 
 if __name__ == '__main__':
     unittest.main()

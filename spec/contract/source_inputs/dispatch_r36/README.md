@@ -25,3 +25,5 @@ Run the admitted local launcher:
 
 当前定向覆盖为 22 项；这些测试只验证有限知识模型的 typed relation 与 fail-closed
 边界，不证明真实 Provider 调用或物理事务。
+
+Late evidence invalidates outstanding retry grants. A new reconciliation consumes the full operation observation cut; old heads remain historical and pending_evidence blocks another attempt.

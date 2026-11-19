@@ -215,6 +215,7 @@ class Registry:
         self._reconciliations = {}
         self._requests = {}
         self._retry_grants = set()
+        self._pending_evidence = False
         self._lease_highwater = (inputs.lease_generation, inputs.lease_token)
 
     def _input_matches(self, request):
@@ -266,7 +267,8 @@ class Registry:
             return None
         if previous[0] != request:
             return self._result('idempotency-payload-conflict')
-        return replace(previous[1], attempt_created=False, reconciliation_created=False)
+        return replace(previous[1], attempt_created=False, reconciliation_created=False,
+                       retry_permitted=(previous[1].current in self._retry_grants and not self._pending_evidence))
 
     def _head_value(self, disposition, outcome, attempt_ref, observations, reconciliation=None):
         ref = 'outcome/' + str(len(self._attempts)) + '/' + str(len(self._observations)) + '/' + str(len(self._reconciliations) + 1)
@@ -318,6 +320,8 @@ class Registry:
         if request.command == 'begin':
             if request.attempt_ref is not None or request.observation is not None or request.reconciliation is not None:
                 result = self._result('begin-fields')
+            elif self._pending_evidence:
+                result = self._result('late-evidence-requires-reconciliation')
             elif self._head_payload is not None and self._head_payload['outcome'] == 'succeeded':
                 result = self._result('known-success-cannot-retry')
             elif self._head_payload is not None and self._head not in self._retry_grants:
@@ -333,7 +337,7 @@ class Registry:
                     'lease_token': self.inputs.lease_token,
                 }
                 self._retry_grants.discard(self._head)
-                head = self._head_value('possibly_dispatched', 'unknown', attempt, ())
+                head = self._head_value('possibly_dispatched', 'unknown', attempt, tuple(self._observations))
                 result = Result('revalidated', 'attempt-created', current=head, attempt_ref=attempt,
                                 disposition='possibly_dispatched', outcome='unknown', attempt_created=True)
         elif request.command == 'observe':
@@ -371,15 +375,16 @@ class Registry:
                 else:
                     self._observation_keys[key] = observation.observation_ref
                     self._observations[observation.observation_ref] = observation
-                    if (self._head_payload is not None and (
+                    if (self._pending_evidence or self._head_payload is not None and (
                             self._head_payload['attempt_ref'] != observation.attempt_ref
                             or self._head_payload['reconciliation_ref'] is not None)):
+                        self._pending_evidence = True
+                        self._retry_grants.clear()
                         result = Result('unresolved', 'late-observation-retained', current=self._head,
                                         attempt_ref=observation.attempt_ref)
                     else:
                         disposition, outcome = self._derive(observation.attempt_ref)
-                        refs = tuple(row.observation_ref for row in self._observations.values()
-                                     if row.attempt_ref == observation.attempt_ref)
+                        refs = tuple(self._observations)
                         head = self._head_value(disposition, outcome, observation.attempt_ref, refs)
                         result = Result('revalidated', 'observation-recorded', current=head,
                                         attempt_ref=observation.attempt_ref, disposition=disposition,
@@ -394,7 +399,8 @@ class Registry:
                     'reconciliation-replay' if prior == reconciliation else 'reconciliation-identity-conflict',
                     attempt_ref=reconciliation.attempt_ref,
                 )
-            elif self._head_payload is None or self._head_payload['outcome'] != 'unknown':
+            elif self._head_payload is None or (self._head_payload['outcome'] != 'unknown'
+                                                and not self._pending_evidence):
                 result = self._result('reconciliation-requires-unknown')
             elif self._head in {row.head_ref for row in self._reconciliations.values()}:
                 result = self._result('reconciliation-already-issued')
@@ -405,7 +411,7 @@ class Registry:
                   or reconciliation.operation_ref != self.inputs.operation_ref
                   or reconciliation.payload_digest != self.inputs.payload_digest):
                 result = self._result('reconciliation-binding')
-            elif reconciliation.observation_refs != self._head_payload['observation_refs']:
+            elif reconciliation.observation_refs != tuple(self._observations):
                 result = self._result('reconciliation-cut')
             elif reconciliation.disposition != self._head_payload['disposition']:
                 result = self._result('reconciliation-disposition')
@@ -420,6 +426,8 @@ class Registry:
                 head = self._head_value(reconciliation.disposition, reconciliation.outcome,
                                         reconciliation.attempt_ref, reconciliation.observation_refs,
                                         reconciliation.reconciliation_ref)
+                self._pending_evidence = False
+                self._retry_grants.clear()
                 if reconciliation.safe_action == 'retry':
                     self._retry_grants.add(head)
                 result = Result('revalidated', 'reconciliation-recorded', current=head,
@@ -437,6 +445,7 @@ class Registry:
             'attempts': tuple(self._attempts),
             'observations': tuple(self._observations),
             'reconciliations': tuple(self._reconciliations),
+            'pending_evidence': self._pending_evidence,
             'physical_call': False,
             'physical_effect': False,
             'semantic_completion': False,

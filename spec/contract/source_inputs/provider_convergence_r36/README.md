@@ -21,3 +21,5 @@ watermark，也不由本地时间推导 outcome。
 ```sh
 /usr/bin/python3 -I -S -B spec/contract/source_inputs/provider_convergence_r36/run.py --suite all
 ```
+
+Late observation/control retains the immutable historical head but marks pending_evidence. The next explicit reconciliation must include every accepted observation and control.

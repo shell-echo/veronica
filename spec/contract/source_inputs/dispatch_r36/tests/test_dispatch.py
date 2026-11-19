@@ -347,6 +347,38 @@ class DispatchR36(unittest.TestCase):
         self.assertFalse(begun.physical_call)
         self.assertFalse(begun.physical_effect)
 
+    def test_late_evidence_invalidates_retry_and_requires_complete_successor_cut(self):
+        registry, begun = self.begin()
+        observed = registry.observe(request('observe', expected=begun.current, attempt_ref=begun.attempt_ref,
+                                            observation=observation(begun.attempt_ref)))
+        refs = ('observation/response_lost',)
+        recon = reconciliation(observed.current, begun.attempt_ref, refs, safe_action='retry')
+        recon_request = request('reconcile', expected=observed.current, attempt_ref=begun.attempt_ref,
+                                reconciliation=recon)
+        resolved = registry.reconcile(recon_request)
+        before = registry.knowledge()['outcome']
+        late = observation(begun.attempt_ref, signal='succeeded', observation_ref='observation/late', sequence=2)
+        registry.observe(request('observe', expected=resolved.current, attempt_ref=begun.attempt_ref,
+                                 observation=late, idempotency='observe/late'))
+        self.assertTrue(registry.knowledge()['pending_evidence'])
+        self.assertFalse(registry.knowledge()['retry_permitted'])
+        self.assertFalse(registry.reconcile(recon_request).retry_permitted)
+        retry = registry.begin(request(expected=resolved.current, idempotency='begin/after-late'))
+        self.assertEqual(retry.reason, 'late-evidence-requires-reconciliation')
+        self.assertFalse(retry.attempt_created)
+        self.assertEqual(registry.knowledge()['outcome'], before)
+        stale = reconciliation(resolved.current, begun.attempt_ref, refs, reconciliation_ref='reconciliation/stale')
+        denied = registry.reconcile(request('reconcile', expected=resolved.current, attempt_ref=begun.attempt_ref,
+                                           reconciliation=stale, idempotency='reconcile/stale'))
+        self.assertEqual(denied.reason, 'reconciliation-cut')
+        complete = reconciliation(resolved.current, begun.attempt_ref, refs + ('observation/late',),
+                                  reconciliation_ref='reconciliation/complete')
+        successor = registry.reconcile(request('reconcile', expected=resolved.current, attempt_ref=begun.attempt_ref,
+                                              reconciliation=complete, idempotency='reconcile/complete'))
+        self.assertTrue(successor.reconciliation_created)
+        self.assertFalse(registry.knowledge()['pending_evidence'])
+        self.assertEqual(before['observation_refs'], refs)
+
 
 if __name__ == '__main__':
     unittest.main()

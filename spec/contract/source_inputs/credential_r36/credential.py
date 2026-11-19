@@ -288,6 +288,8 @@ class Registry:
             return Result('blocked', 'grant-identity-conflict')
         if grant_ref in self._grants:
             return Result('revalidated', 'decision-replay', synthetic_grant=True, grant_ref=grant_ref)
+        if assigned is not None or existing_ref is not None:
+            return Result('unresolved', 'unknown-grant-history')
         self._grant_allocations[request.grant_identity_ref] = request.authority_allocation_ref
         self._grant_refs[request.grant_identity_ref] = grant_ref
         self._grants[grant_ref] = (request, 'active', 1)

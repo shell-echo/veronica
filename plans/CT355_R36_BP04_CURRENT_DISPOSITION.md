@@ -1,6 +1,6 @@
 # CT355 r36 BP04 current parent semantics
 
-`in_progress`。目标是按 C2/C3 原退出标准补 BP04 原 818 父的当前源、owner、phase、
+`accepted`。CT355 按 C2/C3 原退出标准补齐 BP04 原 818 父的当前源、owner、phase、
 适用性与 direct/context 双向关系；范围包括 member08 和全部11有效BP04 ADR。
 它不是全 r36 BP04 原子穷尽或其 C3 验收，原 104 ADR-only 父不能被旧714成员父替代。
 
@@ -58,9 +58,19 @@ guard表保精确当前引用、条件/阶段、反向父/work集合及局部边
 两位未参与写入的reviewer审精确candidate，先从原规范推场景，再核表/断言/边界；
 必要finding全部关闭后只接受本片原父迁移，不宣布C2/C3全域完成。
 
+## Acceptance record
+
+作者验证已核对 818 父项与原 16 列逐值保留、342 source range 与当前 r36 字节、
+341 `literal_equal` 与 1 个 revision identity-only 关系、11 个 ADR canonical marker、
+20 张处置表的当前盘点、CSV UTF-8/LF/列宽/往返、direct/context 反向集合和
+`git diff --check`。immutable candidate `93310c6a` 的独立边界审查和独立语义审查
+均为 P1/P2/P3=0/0/0。接受范围限于本片 BP04 当前父语义处置，818 行仍保持
+`c3_status=open` 与 `case_status=not_executed`。
+
 ## Rollback, deviations and residual risk
 
 失败保留可审查diff，已提交变更用新显式Commit回滚，不改原表或共享历史。
-不引入依赖、服务、付费或外部副作用。CT355 当前材料已生成，待验证、独立审查、提交和推送；
+不引入依赖、服务、付费或外部副作用。CT355 candidate `93310c6a` 已提交，
+独立边界与语义审查均为 P1/P2/P3=0/0/0，已满足本片接受条件；
 原子穷尽、跨域全部传递闭包、
 全部C3规范边/真实proof和C4–C7分别仍待，不能用case数或文档核查代替。

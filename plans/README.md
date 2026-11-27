@@ -1,8 +1,9 @@
 # 实施切片计划索引
 
 [CT355 r36 BP04 current parent semantics](CT355_R36_BP04_CURRENT_DISPOSITION.md)
-`in_progress`：完整核原818父、member08与11有效BP04 ADR的342来源，迁移当前
-source/owner/phase和条件consumer，保原case与全部强制C3开放，不据literal定位宣全域完成。
+`accepted`：完成原818父、member08与11有效BP04 ADR的342来源、当前 source/owner/phase、
+条件consumer和七组 guard 双向处置。818行仍 open/not_executed，保留全部强制C3开放，
+不据本片宣全域完成。独立边界/语义审查均 P1/P2/P3=0/0/0。
 
 [CT354 C2 current parent disposition inventory](CT354_R36_C2_PARENT_DISPOSITION_INVENTORY.md)
 accepted 有限历史快照：13 原父表与当时19显式逐父处置表去重分区核对通过，独立review 0/0/0。

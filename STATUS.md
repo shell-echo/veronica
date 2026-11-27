@@ -1,10 +1,10 @@
 # Veronica 项目状态
 
 [CT355 r36 BP04 current parent semantics](plans/CT355_R36_BP04_CURRENT_DISPOSITION.md)
-`in_progress`：当前材料已覆盖 BP04 原 818 父、342 source unit、11 个有效 BP04 ADR、
+`accepted`：当前材料已覆盖 BP04 原 818 父、342 source unit、11 个有效 BP04 ADR、
 七组有依据的 context guard 及 direct/context 反向关系。当前盘点为 13 张原父表与 20 张处置表，
 BP04 行已从“无显式行”更新为 818 条 r36 处置行。818 行仍 `c3_status=open`、
-`case_status=not_executed`，本片尚未完成验证、独立审查、提交或推送；真实 source/current、
+`case_status=not_executed`，candidate `93310c6a` 已完成验证、独立审查、提交；真实 source/current、
 合法 ordinary read、物理事务、producer/endpoint fencing、runtime/Gate 与全域 C2/C3 继续未闭。
 
 [CT352 Capacity admission](plans/CT352_R36_CAPACITY_ADMISSION_COMPOSITION.md) 与

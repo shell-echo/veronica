@@ -320,14 +320,14 @@ typed operation允许关系及完整禁边差集的要求；不能将这些不�
 | BP03R1 member05／3ADR | 181单位已接受：129 mapped、51 metadata、1 context；579追溯行含28待执行case要求，修正精确双审各0/0/0 | 三个producer/source及shared carrier因果适用性待C3核，不补owner或未来决定 |
 | BP03R2 member06／4ADR | 148单位已接受：95 mapped、51 metadata、2 context；680追溯行含37待执行case要求，修正精确双审各0/0/0 | 四producer/source、profile/物理coverage来源及首发/阶段适用性待C3核，不补writer或未来输出 |
 | BP03R3 member07／4ADR | 243单位已接受：174 mapped、62 metadata、7 context；890行含30待执行case，修正版精确双审各0/0/0 | 九producer/source、四source proof与一phase DAG待C3核，不补issuer或未来输出 |
-| BP04 member08／11ADR | 342单位已接受：192 mapped、135 metadata、15 context；818行含66未执行case（56领域／10非平台实验），修正版精确双审各0/0/0 | 4来源映射、8source proof、5阶段适用性待C3核，物理write前置保持 |
+| BP04 member08／11ADR | CT149 的 r29 基线为342单位与818行。CT355 已按 r36 当前源建立342单位、818父、七组 guard 和双向 source/work/parent 关系。818行仍 `c3_status=open`、`case_status=not_executed` | 4来源映射、8source proof、5阶段适用性、真实 source/current 与物理 write 前置待C3核 |
 | BP05 member10/11/12／4ADR | 240单位已处置：161 mapped、75 metadata、4 context；860行含153未执行case要求，精确实质双审各0/0/0 | 4来源映射、8source proof、7阶段适用性待C3核；九subject／十三Gate／八freeze前置不混同 |
 
 全2,813源审阅单位已有处置，源待分解0；这只完成防漏导航与来源关联，不能按行数
 推唯一规范义务总量、功能进度或语义闭包。BP05本片已接受；C2整体／U2保持in_progress／
 未关闭；r36已明Memory6、Provider3与approval-use原子owner/key，须迁原父/新增义务及规范边。其余各域
 source/proof/phase待C3核：已有源可证明的规范化，需新增架构含义则返原Blueprint。
-下一独立计划按r36迁五R2受影响C2/C3，核传递影响后恢复CT309；C4–C7另兑现，不再追加无据源分区或局部模型。
+CT355 只完成 BP04 当前父语义路由。下一步按 r36 迁移 BP02 余948父、BP00 余876父及早期域传递影响，随后恢复其它 C3 工作；C4–C7另兑现，不再追加无据源分区或局部模型。
 以下旧分区段落保留各自交付范围与当时后继，当前全域状态以本节和收口板为准。
 
 ## 表与双向读取
@@ -460,9 +460,11 @@ case、组件、Conformance、Gate、真实Witness、生产与性能本片均未
 
 ## BP04 可靠性、运维与受保护实际执行边界
 
-本片342源单位＝member08 97＋11ADR 245（依序24/23/24/23/24/23/23/23/24/12/22），
-192 mapped／135 metadata／15 context；818追溯行含66未执行case（56领域／10非平台实验），修正版精确双审各0/0/0。
-仅C2逐源分解，case/组件/Conformance/Gate/真实派发/性能均未执行，未提升平台成熟度。
+CT149 的 r29 基线为342源单位＝member08 97＋11ADR 245及818追溯行。CT355 已按
+r36 当前 source 重定位这342单位，建立818父的逐行 current owner、phase、consumer、
+direct/context 双向关系和七组 guard。当前818行仍全部 `c3_status=open`、
+`case_status=not_executed`，所以仅完成本片 C2 路由，case/组件/Conformance/Gate/
+真实派发/性能均未执行，未提升平台成熟度。
 
 append-only按原identity/Digest/幂等保不可变历史，samepayload重放同fact、异payload
 冲突；不能原地改有利结果。仅原源versioned carrier首发absence、后继exact前驱/

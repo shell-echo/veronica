@@ -7,12 +7,15 @@ identity、blocked-bucket attach/renew、Credential 历史缺失拒绝重新初�
 阻断旧 retry 与完整新 reconciliation cut。当前定向测试 Credential20、Dispatch23、
 Convergence14、Capacity26 通过，内存编译、diff-check 与精确 candidate 独立边界/语义
 复核各 P1/P2/P3=0/0/0。真实 source/current/合法读取、物理事务、runtime/Gate 与全域 C2/C3 均未闭。
-CT354 集合盘点经独立 review 0/0/0 接受；下一步核 BP04 原818父的完整当前语义、
-来源/consumer/phase 与 C3 缺规范关系，原数不代 r36 原子总数。
+CT354 集合盘点经独立 review 0/0/0 接受；CT355 已建立 BP04 原818父的当前语义、
+来源/consumer/phase、guard 与 C3 缺规范关系，818行仍开放且原数不代 r36 原子总数。
 
-[CT354 已接受的有限原父盘点](../CT354_R36_C2_PARENT_DISPOSITION_INVENTORY.md)待独立复核：
-[盘点表](R36_C2_PARENT_DISPOSITION_INVENTORY.md)区分旧基线的显式逐父行，
+[CT354 已接受的有限原父盘点](../CT354_R36_C2_PARENT_DISPOSITION_INVENTORY.md)保留旧集合快照：
+[当前盘点表](R36_C2_PARENT_DISPOSITION_INVENTORY.md)已随 CT355 更新为20张处置表，
 不把局部 C3 suite/切片数提升为全域进度；原父数不是 r36 当前原子总数。
+
+[CT355 BP04 当前父语义](../CT355_R36_BP04_CURRENT_DISPOSITION.md)含当前 source/work/disposition/guard 表，
+不关闭 BP04 的 C3 source proof、物理事务或 endpoint fencing。
 
 [CT351 Provider convergence observation composition](../CT351_R36_PROVIDER_CONVERGENCE_OBSERVATION_COMPOSITION.md)
 已接受有限 C3：在 CT350 后重建 BP04 callback/poll observation owner，绑定 Provider/binding/configuration/

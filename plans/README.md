@@ -5,8 +5,9 @@
 source/owner/phase和条件consumer，保原case与全部强制C3开放，不据literal定位宣全域完成。
 
 [CT354 C2 current parent disposition inventory](CT354_R36_C2_PARENT_DISPOSITION_INVENTORY.md)
-accepted 有限盘点：13 原父表与19显式逐父处置表去重分区核对通过，独立review 0/0/0。
-旧父8600/r36有行1347/仅早期4397/两者均无2856；不是当前原子数、语义迁移或C3通过。
+accepted 有限历史快照：13 原父表与当时19显式逐父处置表去重分区核对通过，独立review 0/0/0。
+其旧父8600/r36有行1347/仅早期4397/两者均无2856保留为CT354证据；当前目录统计由CT355更新，
+不是当前原子数、语义迁移或C3通过。
 
 [CT353 r36 composition continuity correction](CT353_R36_COMPOSITION_CONTINUITY_CORRECTION.md)
 accepted 有限修正：Credential continuity、late-evidence retry/cut 和 Capacity denial/auth/

@@ -1,7 +1,7 @@
 # 实施切片计划索引
 
 [CT372 r33 future/design/prepare/audit limited C3 reference model](CT372_R33_FUTURE_C3.md)
-`in_progress`：r33 剩余 35 父的 reference-model 与 10 个测试（26 encoded/5 partial/4 out）；
+`in_progress`：r33 剩余 35 父的 reference-model 与 14 个测试（19 encoded/12 partial/4 out）；
 不声明真实 source/current、runtime/Gate 或成熟度。
 
 [CT371 r33 before-prepare limited C3 reference model](CT371_R33_BEFORE_PREPARE_C3.md)

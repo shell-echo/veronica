@@ -84,6 +84,36 @@ def audit_only_by_append_authority():
 
 
 @case
+def audit_rejects_reversal_without_expected_missing():
+    expect("audit-reverses-domain-fact", FutureAcceptance().audit_append,
+           "Audit Append Authority", False, True)
+
+
+@case
+def prepare_and_audit_reject_none():
+    p = FutureAcceptance()
+    expect("absent-dimension", p.prepare, None, None, None)
+    expect("absent-dimension", p.audit_append, "Audit Append Authority", None, None)
+
+
+@case
+def all_non_admitted_kinds_rejected():
+    p = FutureAcceptance()
+    for what in ("content_check_executes_provisioning", "content_check_certifies_source",
+                 "content_check_issues_gate_result", "framework_private_root", "provisioning_request",
+                 "genesis_authority", "new_actor_type", "new_kernel_type"):
+        expect("kernel-admission", p.non_admission, what)
+
+
+@case
+def all_design_dimensions_refused():
+    p = FutureAcceptance()
+    for design in ("proof_encoding", "signature_suite", "certificate_hierarchy",
+                   "root_configuration_schema", "public_port", "deployment_topology"):
+        expect("profile-does-not-select", p.choose, design, "x")
+
+
+@case
 def audit_does_not_reverse_domain_fact():
     p = FutureAcceptance()
     assert p.audit_append("Audit Append Authority", True, False) is True

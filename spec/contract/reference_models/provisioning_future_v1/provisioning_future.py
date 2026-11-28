@@ -55,14 +55,18 @@ class FutureAcceptance:
         raise Rejection("profile-does-not-select")
 
     def prepare(self, creates_trust, creates_identity, creates_read):
+        if creates_trust is None or creates_identity is None or creates_read is None:
+            raise Rejection("absent-dimension")
         if creates_trust or creates_identity or creates_read:
             raise Rejection("prepare-creates-authority")
         return True
 
     def audit_append(self, authority, expected_missing, reverses_domain_fact):
+        if expected_missing is None or reverses_domain_fact is None:
+            raise Rejection("absent-dimension")
         if authority != AUDIT:
             raise Rejection("not-audit-authority")
-        if expected_missing and reverses_domain_fact:
+        if reverses_domain_fact:
             raise Rejection("audit-reverses-domain-fact")
         self.audits.append((authority, expected_missing))
         return True

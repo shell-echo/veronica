@@ -30,8 +30,9 @@ accepted r36 member01/04/11 与 ADR-BP03-001-R6；CT364 的 35 父。
 - `audit_append(authority, expected_missing, reverses_domain_fact)`：仅 Audit Append Authority；缺
   expected audit 且逆转 domain fact → 拒绝。
 
-测试 10 个 case：cover、缺 positive、缺 fault、unknown kind、unresolved、non-admission、no select、
-prepare、audit authority、audit no reverse。
+测试 14 个 case：cover、缺 positive、缺 fault、unknown kind、unresolved、non-admission 全 8 类、
+no select 全 6 维、prepare、prepare None、audit authority、audit reverse（含 expected_missing=False）、
+audit None。
 
 ## Verification
 
@@ -43,8 +44,8 @@ Docker 本机不可用，按用户规则使用本机 Python 3.9。
 不改 Blueprint/Contract 原表/部署。真实 source/current、合法读取、持久事务、物理 fencing、runtime/Gate、
 C4–C7 与成熟度继续未闭。模型与测试只证明 35 父的部分谓词。
 
-当前候选已生成：`provisioning_future.py`、`test_provisioning_future.py`、`README.md`，10 个 case 全
-PASS；`R36_R33_FUTURE_C3.md` 记录 35 父矩阵（26/5/4）。独立审查尚未完成，CT372 仍不能 accepted。
+当前候选已生成：`provisioning_future.py`、`test_provisioning_future.py`、`README.md`，14 个 case 全
+PASS；`R36_R33_FUTURE_C3.md` 记录 35 父矩阵（19/12/4）。独立审查尚未完成，CT372 仍不能 accepted。
 
 ## Rollback and residual risk
 

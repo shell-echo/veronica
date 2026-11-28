@@ -30,10 +30,14 @@ class DisclosureGate:
 
     def permit_policy(self, dim, value):
         self._dim(dim)
+        if dim in self.policy and self.policy[dim] != value:
+            raise Rejection("policy-conflict")
         self.policy[dim] = value
 
     def permit_source(self, dim, value):
         self._dim(dim)
+        if dim in self.source and self.source[dim] != value:
+            raise Rejection("source-conflict")
         self.source[dim] = value
 
     def check(self, request):

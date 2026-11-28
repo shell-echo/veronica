@@ -98,6 +98,42 @@ def drift_stops_payload():
     assert new().drift("c1", "c1") is True
 
 
+@case
+def policy_only_mismatch_rejected():
+    g = new(); g.policy["purpose"] = "other"
+    expect("disclosure-mismatch", g.check, req())
+
+
+@case
+def source_only_mismatch_rejected():
+    g = new(); g.source["purpose"] = "other"
+    expect("disclosure-mismatch", g.check, req())
+
+
+@case
+def missing_source_dimension_unknown():
+    g = new(); del g.source["purpose"]
+    expect("unknown-dimension", g.check, req())
+
+
+@case
+def extra_dimension_rejected():
+    r = req(); r["extra"] = "v"
+    expect("incomplete-dimensions", new().check, r)
+
+
+@case
+def policy_conflict_rejected():
+    g = new()
+    expect("policy-conflict", g.permit_policy, "purpose", "other")
+
+
+@case
+def source_conflict_rejected():
+    g = new()
+    expect("source-conflict", g.permit_source, "purpose", "other")
+
+
 def main():
     failed = 0
     for fn in CASES:

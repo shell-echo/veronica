@@ -22,16 +22,16 @@ source disclosure 是两个独立许可来源；A/B 披露在既有 committed bi
 ## Model and tests
 
 `DisclosureGate`：
-- `permit_policy(dim, value)` / `permit_source(dim, value)`：dim 必须在 9 维集合。
+- `permit_policy(dim, value)` / `permit_source(dim, value)`：dim 必须在 9 维集合；同维不同值 →
+  `policy-conflict` / `source-conflict`。
 - `check(request)`：9 维必须完整；任一维缺 policy/source 许可 → `unknown-dimension`；任一维不等 →
   `disclosure-mismatch`；全等返回 digest。
 - `a_read(oad_present, needs_new_handling)`：无 OAD → unknown；A 不发行新 Handling（true → 拒绝）。
 - `b_read(handling_present, own_cut)`：缺任一 → 拒绝。
 - `drift(before, after)`：不等 → 拒绝。
-- `denied_after_read(denied)`：合法读取不改变 denied/unresolved。
 
-测试覆盖：normal 9 维、缺 policy 维、source 维不等、wildcard、A 新 Handling、B 缺 Handling、drift、
-denied 不变、维度不完整、未知维度。
+测试（16 个 case）：normal 9 维、维度不完整、未知维度、缺 policy/source 维、policy-only/source-only
+mismatch、wildcard、extra dimension、policy/source conflict、A 新 Handling、A 无 OAD、B 缺控制、drift。
 
 ## Verification
 
@@ -43,11 +43,11 @@ Docker 本机不可用，按用户规则使用本机 Python 3.9。
 不改 Blueprint/Contract 原表/部署。真实 source/current、合法读取、持久事务、物理 fencing、runtime/Gate、
 C4–C7 与成熟度继续未闭。模型与测试只证明 36 父的部分谓词。
 
-当前候选已生成：`provisioning_disclosure.py`、`test_provisioning_disclosure.py`、`README.md`，10 个
-case 全 PASS；`R36_R33_DISCLOSURE_C3.md` 记录 36 父矩阵（19/13/4）。独立审查尚未完成，CT370 仍
+当前候选已生成：`provisioning_disclosure.py`、`test_provisioning_disclosure.py`、`README.md`，16 个
+case 全 PASS；`R36_R33_DISCLOSURE_C3.md` 记录 36 父矩阵（19/9/8）。独立审查尚未完成，CT370 仍
 不能 accepted。
 
 ## Rollback and residual risk
 
 失败保留可审查 diff，用新显式 Commit 回滚。参考模型不等于真实执行；其余 5 个 r33 phase、190 行
-C3 全 open；其余 8,524 父 C3 仍 open。
+C3 全 open；本片未动 8,564 父，CT368+CT369+CT370 共 108 父，其余 8,492 父仍 open。

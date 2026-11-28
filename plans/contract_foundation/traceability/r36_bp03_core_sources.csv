@@ -1,0 +1,891 @@
+unit_id,source_member,start_line,end_line,adr_id,section,kind,disposition,obligation_ids,reason,source_id,current_revision,current_adr_id,current_member,current_start,current_end,current_text,original_text,current_relation,direct_work_ids,context_work_ids,remaining
+M04-U0001,04_SECURITY_TENANCY_AND_DATA_GOVERNANCE.md,1,1,,Authorization Control and Credential Boundary,heading,metadata,,章节/canonical payload边界；package grammar/identity由既有BP00规则核验，非新运行义务,R8S-M04-U0001,veronica-blueprint-kernel-v1-revision-0036,,04_SECURITY_TENANCY_AND_DATA_GOVERNANCE.md,1,1,# Authorization Control and Credential Boundary,# Authorization Control and Credential Boundary,literal_equal,,,Current source定位不证明真实 issuer/current/合法读取或C3完成。
+M04-U0002,04_SECURITY_TENANCY_AND_DATA_GOVERNANCE.md,3,3,,Scope and authority,heading,metadata,,章节/canonical payload边界；package grammar/identity由既有BP00规则核验，非新运行义务,R8S-M04-U0002,veronica-blueprint-kernel-v1-revision-0036,,04_SECURITY_TENANCY_AND_DATA_GOVERNANCE.md,3,3,## Scope and authority,## Scope and authority,literal_equal,,,Current source定位不证明真实 issuer/current/合法读取或C3完成。
+M04-U0003,04_SECURITY_TENANCY_AND_DATA_GOVERNANCE.md,5,9,,Scope and authority,paragraph,mapped,O-03C-0001,逐独立字段/条件/禁止/case关联；同义原句才联合source，采用章节关系不冒充逐字段原文,R8S-M04-U0003,veronica-blueprint-kernel-v1-revision-0036,,04_SECURITY_TENANCY_AND_DATA_GOVERNANCE.md,5,9,"This document is a normative member of
+`veronica-blueprint-kernel-v1-revision-0036`. It defines only the first BP03
+security-governance slice: verified commercial projections, WorkOrder admission,
+operation authorization contraction, finite-use approval and reduction-only
+control, and Credential identity/reference/grant separation.","This document is a normative member of
+`veronica-blueprint-kernel-v1-revision-0029`. It defines only the first BP03
+security-governance slice: verified commercial projections, WorkOrder admission,
+operation authorization contraction, finite-use approval and reduction-only
+control, and Credential identity/reference/grant separation.",blueprint_revision_or_current_edit,BC-W0001,,Current source定位不证明真实 issuer/current/合法读取或C3完成。
+M04-U0004,04_SECURITY_TENANCY_AND_DATA_GOVERNANCE.md,11,19,,Scope and authority,paragraph,mapped,O-03C-0002|O-03C-0003|O-03C-0004|O-03C-0005,逐独立字段/条件/禁止/case关联；同义原句才联合source，采用章节关系不冒充逐字段原文,R8S-M04-U0004,veronica-blueprint-kernel-v1-revision-0036,,04_SECURITY_TENANCY_AND_DATA_GOVERNANCE.md,11,19,"BP03 is the sole semantic authority for the decisions introduced here. A
+BusinessApplication remains the authority for its original commercial facts.
+BP01 remains the authority for WorkOrder and AgentRun execution transitions,
+Context and Conversation execution semantics, and control-command application.
+BP02 remains the authority for capability, Provider binding, Artifact,
+transformation, and Skill content lifecycles. BP04 owns dispatch, capacity,
+cross-context application reliability, fencing, retry, and reconciliation. This
+document supplies directed authorization inputs to those owners and acquires none
+of their facts.","BP03 is the sole semantic authority for the decisions introduced here. A
+BusinessApplication remains the authority for its original commercial facts.
+BP01 remains the authority for WorkOrder and AgentRun execution transitions,
+Context and Conversation execution semantics, and control-command application.
+BP02 remains the authority for capability, Provider binding, Artifact,
+transformation, and Skill content lifecycles. BP04 owns dispatch, capacity,
+cross-context application reliability, fencing, retry, and reconciliation. This
+document supplies directed authorization inputs to those owners and acquires none
+of their facts.",literal_equal,BC-W0002|BC-W0003|BC-W0004|BC-W0005,,Current source定位不证明真实 issuer/current/合法读取或C3完成。
+M04-U0005,04_SECURITY_TENANCY_AND_DATA_GOVERNANCE.md,21,25,,Scope and authority,paragraph,mapped,O-03C-0006,逐独立字段/条件/禁止/case关联；同义原句才联合source，采用章节关系不冒充逐字段原文,R8S-M04-U0005,veronica-blueprint-kernel-v1-revision-0036,,04_SECURITY_TENANCY_AND_DATA_GOVERNANCE.md,21,25,"Technical usage and settlement, data/Conversation/Memory/deletion governance,
+and untrusted-content/Skill/Artifact security predicates are deferred to the
+separately indexed BP03R1, BP03R2, and BP03R3 slices. No term in this document is
+a Contract schema, implementation role, Gate result, security certification, or
+maturity claim.","Technical usage and settlement, data/Conversation/Memory/deletion governance,
+and untrusted-content/Skill/Artifact security predicates are deferred to the
+separately indexed BP03R1, BP03R2, and BP03R3 slices. No term in this document is
+a Contract schema, implementation role, Gate result, security certification, or
+maturity claim.",literal_equal,BC-W0006,,Current source定位不证明真实 issuer/current/合法读取或C3完成。
+M04-U0006,04_SECURITY_TENANCY_AND_DATA_GOVERNANCE.md,27,27,,Commercial source facts and verified projections,heading,metadata,,章节/canonical payload边界；package grammar/identity由既有BP00规则核验，非新运行义务,R8S-M04-U0006,veronica-blueprint-kernel-v1-revision-0036,,04_SECURITY_TENANCY_AND_DATA_GOVERNANCE.md,27,27,## Commercial source facts and verified projections,## Commercial source facts and verified projections,literal_equal,,,Current source定位不证明真实 issuer/current/合法读取或C3完成。
+M04-U0007,04_SECURITY_TENANCY_AND_DATA_GOVERNANCE.md,29,32,,Commercial source facts and verified projections,paragraph,mapped,O-03C-0007|O-03C-0008|O-03C-0009,逐独立字段/条件/禁止/case关联；同义原句才联合source，采用章节关系不冒充逐字段原文,R8S-M04-U0007,veronica-blueprint-kernel-v1-revision-0036,,04_SECURITY_TENANCY_AND_DATA_GOVERNANCE.md,29,32,"`ExecutionIntent` and `ExecutionGrant` are immutable source facts issued by
+exactly one BusinessApplication. Their issuer-current status, including
+revocation or supersession, remains a BusinessApplication fact. Veronica never
+extends, restores, widens, or substitutes for that authority.","`ExecutionIntent` and `ExecutionGrant` are immutable source facts issued by
+exactly one BusinessApplication. Their issuer-current status, including
+revocation or supersession, remains a BusinessApplication fact. Veronica never
+extends, restores, widens, or substitutes for that authority.",literal_equal,BC-W0007|BC-W0008|BC-W0009,,Current source定位不证明真实 issuer/current/合法读取或C3完成。
+M04-U0008,04_SECURITY_TENANCY_AND_DATA_GOVERNANCE.md,34,36,,Commercial source facts and verified projections,paragraph,mapped,O-03C-0010,逐独立字段/条件/禁止/case关联；同义原句才联合source，采用章节关系不冒充逐字段原文,R8S-M04-U0008,veronica-blueprint-kernel-v1-revision-0036,,04_SECURITY_TENANCY_AND_DATA_GOVERNANCE.md,34,36,"An `ExecutionIntentSnapshot`, `ExecutionGrantSnapshot`, or
+`ExecutionGrantStatusSnapshot` is a Veronica-owned immutable verified projection
+of one exact issuer fact or status revision. A projection binds:","An `ExecutionIntentSnapshot`, `ExecutionGrantSnapshot`, or
+`ExecutionGrantStatusSnapshot` is a Veronica-owned immutable verified projection
+of one exact issuer fact or status revision. A projection binds:",literal_equal,BC-W0010,,Current source定位不证明真实 issuer/current/合法读取或C3完成。
+M04-U0009,04_SECURITY_TENANCY_AND_DATA_GOVERNANCE.md,38,38,,Commercial source facts and verified projections,list,mapped,O-03C-0011|O-03C-0012,逐独立字段/条件/禁止/case关联；同义原句才联合source，采用章节关系不冒充逐字段原文,R8S-M04-U0009,veronica-blueprint-kernel-v1-revision-0036,,04_SECURITY_TENANCY_AND_DATA_GOVERNANCE.md,38,38,- the exact BusinessApplication and ClientApplication projection;,- the exact BusinessApplication and ClientApplication projection;,literal_equal,BC-W0011|BC-W0012,,Current source定位不证明真实 issuer/current/合法读取或C3完成。
+M04-U0010,04_SECURITY_TENANCY_AND_DATA_GOVERNANCE.md,39,39,,Commercial source facts and verified projections,list,mapped,O-03C-0013|O-03C-0014,逐独立字段/条件/禁止/case关联；同义原句才联合source，采用章节关系不冒充逐字段原文,R8S-M04-U0010,veronica-blueprint-kernel-v1-revision-0036,,04_SECURITY_TENANCY_AND_DATA_GOVERNANCE.md,39,39,- the exact source identity and immutable source revision;,- the exact source identity and immutable source revision;,literal_equal,BC-W0013|BC-W0014,,Current source定位不证明真实 issuer/current/合法读取或C3完成。
+M04-U0011,04_SECURITY_TENANCY_AND_DATA_GOVERNANCE.md,40,41,,Commercial source facts and verified projections,list,mapped,O-03C-0015|O-03C-0016|O-03C-0017,逐独立字段/条件/禁止/case关联；同义原句才联合source，采用章节关系不冒充逐字段原文,R8S-M04-U0011,veronica-blueprint-kernel-v1-revision-0036,,04_SECURITY_TENANCY_AND_DATA_GOVERNANCE.md,40,41,"- the verified product-scoped ClientApplication, Tenant, and Principal lineage
+  that applies;","- the verified product-scoped ClientApplication, Tenant, and Principal lineage
+  that applies;",literal_equal,BC-W0015|BC-W0016|BC-W0017,,Current source定位不证明真实 issuer/current/合法读取或C3完成。
+M04-U0012,04_SECURITY_TENANCY_AND_DATA_GOVERNANCE.md,42,42,,Commercial source facts and verified projections,list,mapped,O-03C-0018,逐独立字段/条件/禁止/case关联；同义原句才联合source，采用章节关系不冒充逐字段原文,R8S-M04-U0012,veronica-blueprint-kernel-v1-revision-0036,,04_SECURITY_TENANCY_AND_DATA_GOVERNANCE.md,42,42,- the source payload Digest or protected integrity reference;,- the source payload Digest or protected integrity reference;,literal_equal,BC-W0018,,Current source定位不证明真实 issuer/current/合法读取或C3完成。
+M04-U0013,04_SECURITY_TENANCY_AND_DATA_GOVERNANCE.md,43,43,,Commercial source facts and verified projections,list,mapped,O-03C-0019|O-03C-0020,逐独立字段/条件/禁止/case关联；同义原句才联合source，采用章节关系不冒充逐字段原文,R8S-M04-U0013,veronica-blueprint-kernel-v1-revision-0036,,04_SECURITY_TENANCY_AND_DATA_GOVERNANCE.md,43,43,- the observation and verification reason;,- the observation and verification reason;,literal_equal,BC-W0019|BC-W0020,,Current source定位不证明真实 issuer/current/合法读取或C3完成。
+M04-U0014,04_SECURITY_TENANCY_AND_DATA_GOVERNANCE.md,44,44,,Commercial source facts and verified projections,list,mapped,O-03C-0021|O-03C-0022|O-03C-0023|O-03C-0024,逐独立字段/条件/禁止/case关联；同义原句才联合source，采用章节关系不冒充逐字段原文,R8S-M04-U0014,veronica-blueprint-kernel-v1-revision-0036,,04_SECURITY_TENANCY_AND_DATA_GOVERNANCE.md,44,44,"- freshness, expiry, supersession, and revocation inputs when applicable; and","- freshness, expiry, supersession, and revocation inputs when applicable; and",literal_equal,BC-W0021|BC-W0022|BC-W0023|BC-W0024,,Current source定位不证明真实 issuer/current/合法读取或C3完成。
+M04-U0015,04_SECURITY_TENANCY_AND_DATA_GOVERNANCE.md,45,45,,Commercial source facts and verified projections,list,mapped,O-03C-0025|O-03C-0026,逐独立字段/条件/禁止/case关联；同义原句才联合source，采用章节关系不冒充逐字段原文,R8S-M04-U0015,veronica-blueprint-kernel-v1-revision-0036,,04_SECURITY_TENANCY_AND_DATA_GOVERNANCE.md,45,45,- the projection decision identity and immutable revision.,- the projection decision identity and immutable revision.,literal_equal,BC-W0025|BC-W0026,,Current source定位不证明真实 issuer/current/合法读取或C3完成。
+M04-U0016,04_SECURITY_TENANCY_AND_DATA_GOVERNANCE.md,47,52,,Commercial source facts and verified projections,paragraph,mapped,O-03C-0027|O-03C-0028|O-03C-0029|O-03C-0030|O-03C-0031|O-03C-0032|O-03C-0033|O-03C-0034|O-03C-0035|O-03C-0036|O-03C-0037|O-03C-0038,逐独立字段/条件/禁止/case关联；同义原句才联合source，采用章节关系不冒充逐字段原文,R8S-M04-U0016,veronica-blueprint-kernel-v1-revision-0036,,04_SECURITY_TENANCY_AND_DATA_GOVERNANCE.md,47,52,"A projection does not become the commercial source fact. Equal external labels,
+accounts, organizations, users, products, or payloads do not merge Veronica
+lineage. A ClientApplication service principal cannot invent a Tenant or
+Principal field. Missing, unknown, stale, revoked, conflicting, cross-issuer,
+cross-ClientApplication, cross-Tenant, cross-Principal, malformed, or
+unresolvable source input fails closed.","A projection does not become the commercial source fact. Equal external labels,
+accounts, organizations, users, products, or payloads do not merge Veronica
+lineage. A ClientApplication service principal cannot invent a Tenant or
+Principal field. Missing, unknown, stale, revoked, conflicting, cross-issuer,
+cross-ClientApplication, cross-Tenant, cross-Principal, malformed, or
+unresolvable source input fails closed.",literal_equal,BC-W0027|BC-W0028|BC-W0029|BC-W0030|BC-W0031|BC-W0032|BC-W0033|BC-W0034|BC-W0035|BC-W0036|BC-W0037|BC-W0038,,Current source定位不证明真实 issuer/current/合法读取或C3完成。
+M04-U0017,04_SECURITY_TENANCY_AND_DATA_GOVERNANCE.md,54,58,,Commercial source facts and verified projections,paragraph,mapped,O-03C-0039|O-03C-0040|O-03C-0041|O-03C-0042|O-03C-0043|O-03C-0044|O-03C-0045|O-03C-0046|O-03C-0047|O-03C-0048|O-03C-0049,逐独立字段/条件/禁止/case关联；同义原句才联合source，采用章节关系不冒充逐字段原文,R8S-M04-U0017,veronica-blueprint-kernel-v1-revision-0036,,04_SECURITY_TENANCY_AND_DATA_GOVERNANCE.md,54,58,"Observation recency alone does not prove issuer-current validity. Cache age,
+transport success, a login session, an AuditRecord, a RuntimeRecording, a
+Provider response, telemetry, or historical admission cannot restore or widen a
+source grant. Consumers bind an exact current projection decision or reject the
+operation.","Observation recency alone does not prove issuer-current validity. Cache age,
+transport success, a login session, an AuditRecord, a RuntimeRecording, a
+Provider response, telemetry, or historical admission cannot restore or widen a
+source grant. Consumers bind an exact current projection decision or reject the
+operation.",literal_equal,BC-W0039|BC-W0040|BC-W0041|BC-W0042|BC-W0043|BC-W0044|BC-W0045|BC-W0046|BC-W0047|BC-W0048|BC-W0049,,Current source定位不证明真实 issuer/current/合法读取或C3完成。
+M04-U0018,04_SECURITY_TENANCY_AND_DATA_GOVERNANCE.md,60,60,,WorkOrder admission,heading,metadata,,章节/canonical payload边界；package grammar/identity由既有BP00规则核验，非新运行义务,R8S-M04-U0018,veronica-blueprint-kernel-v1-revision-0036,,04_SECURITY_TENANCY_AND_DATA_GOVERNANCE.md,60,60,## WorkOrder admission,## WorkOrder admission,literal_equal,,,Current source定位不证明真实 issuer/current/合法读取或C3完成。
+M04-U0019,04_SECURITY_TENANCY_AND_DATA_GOVERNANCE.md,62,67,,WorkOrder admission,paragraph,mapped,O-03C-0050|O-03C-0051|O-03C-0052|O-03C-0053|O-03C-0054|O-03C-0055|O-03C-0056|O-03C-0057|O-03C-0058|O-03C-0059|O-03C-0060|O-03C-0061|O-03C-0062|O-03C-0063,逐独立字段/条件/禁止/case关联；同义原句才联合source，采用章节关系不冒充逐字段原文,R8S-M04-U0019,veronica-blueprint-kernel-v1-revision-0036,,04_SECURITY_TENANCY_AND_DATA_GOVERNANCE.md,62,67,"A `WorkOrderAdmissionRequest` is an immutable request to create one planned
+WorkOrder identity under an expected-absence comparison. It binds the exact
+intent and grant snapshots, current grant-status snapshot, ClientApplication,
+Tenant and Principal lineage, authenticated actor, requested execution purpose,
+requested capability boundary, applicable policy inputs, idempotency identity,
+and payload Digest.","A `WorkOrderAdmissionRequest` is an immutable request to create one planned
+WorkOrder identity under an expected-absence comparison. It binds the exact
+intent and grant snapshots, current grant-status snapshot, ClientApplication,
+Tenant and Principal lineage, authenticated actor, requested execution purpose,
+requested capability boundary, applicable policy inputs, idempotency identity,
+and payload Digest.",literal_equal,BC-W0050|BC-W0051|BC-W0052|BC-W0053|BC-W0054|BC-W0055|BC-W0056|BC-W0057|BC-W0058|BC-W0059|BC-W0060|BC-W0061|BC-W0062|BC-W0063,,Current source定位不证明真实 issuer/current/合法读取或C3完成。
+M04-U0020,04_SECURITY_TENANCY_AND_DATA_GOVERNANCE.md,69,70,,WorkOrder admission,paragraph,mapped,O-03C-0064|O-03C-0065,逐独立字段/条件/禁止/case关联；同义原句才联合source，采用章节关系不冒充逐字段原文,R8S-M04-U0020,veronica-blueprint-kernel-v1-revision-0036,,04_SECURITY_TENANCY_AND_DATA_GOVERNANCE.md,69,70,"Only the BP03 Authorization Authority issues a
+`WorkOrderAdmissionDecision`. Its exact outcomes are:","Only the BP03 Authorization Authority issues a
+`WorkOrderAdmissionDecision`. Its exact outcomes are:",literal_equal,BC-W0064|BC-W0065,,Current source定位不证明真实 issuer/current/合法读取或C3完成。
+M04-U0021,04_SECURITY_TENANCY_AND_DATA_GOVERNANCE.md,72,73,,WorkOrder admission,list,mapped,O-03C-0066,逐独立字段/条件/禁止/case关联；同义原句才联合source，采用章节关系不冒充逐字段原文,R8S-M04-U0021,veronica-blueprint-kernel-v1-revision-0036,,04_SECURITY_TENANCY_AND_DATA_GOVERNANCE.md,72,73,"- `admitted`: the exact request satisfies every current input and may be
+  consumed once by BP01 to create the planned WorkOrder;","- `admitted`: the exact request satisfies every current input and may be
+  consumed once by BP01 to create the planned WorkOrder;",literal_equal,BC-W0066,,Current source定位不证明真实 issuer/current/合法读取或C3完成。
+M04-U0022,04_SECURITY_TENANCY_AND_DATA_GOVERNANCE.md,74,74,,WorkOrder admission,list,mapped,O-03C-0067,逐独立字段/条件/禁止/case关联；同义原句才联合source，采用章节关系不冒充逐字段原文,R8S-M04-U0022,veronica-blueprint-kernel-v1-revision-0036,,04_SECURITY_TENANCY_AND_DATA_GOVERNANCE.md,74,74,- `rejected`: a complete authoritative evaluation denies creation; and,- `rejected`: a complete authoritative evaluation denies creation; and,literal_equal,BC-W0067,,Current source定位不证明真实 issuer/current/合法读取或C3完成。
+M04-U0023,04_SECURITY_TENANCY_AND_DATA_GOVERNANCE.md,75,76,,WorkOrder admission,list,mapped,O-03C-0068,逐独立字段/条件/禁止/case关联；同义原句才联合source，采用章节关系不冒充逐字段原文,R8S-M04-U0023,veronica-blueprint-kernel-v1-revision-0036,,04_SECURITY_TENANCY_AND_DATA_GOVERNANCE.md,75,76,"- `unresolved`: a required source, status, policy, authority, or consistency
+  input cannot be established.","- `unresolved`: a required source, status, policy, authority, or consistency
+  input cannot be established.",literal_equal,BC-W0068,,Current source定位不证明真实 issuer/current/合法读取或C3完成。
+M04-U0024,04_SECURITY_TENANCY_AND_DATA_GOVERNANCE.md,78,83,,WorkOrder admission,paragraph,mapped,O-03C-0069|O-03C-0070|O-03C-0071|O-03C-0072|O-03C-0073|O-03C-0074|O-03C-0075|O-03C-0076|O-03C-0077|O-03C-0078|O-03C-0079|O-03C-0080|O-03C-0081|O-03C-0082|O-03C-0083,逐独立字段/条件/禁止/case关联；同义原句才联合source，采用章节关系不冒充逐字段原文,R8S-M04-U0024,veronica-blueprint-kernel-v1-revision-0036,,04_SECURITY_TENANCY_AND_DATA_GOVERNANCE.md,78,83,"The decision binds the request, exact upstream revisions, outcome, reason,
+decision actor/authority, idempotency identity, payload Digest, and
+expected-absence boundary. `rejected` and `unresolved` create no WorkOrder,
+execution grant, capacity reservation, capability eligibility, CredentialGrant,
+or successful transition. A BP04 capacity admission or reservation cannot create
+or replace WorkOrder admission.","The decision binds the request, exact upstream revisions, outcome, reason,
+decision actor/authority, idempotency identity, payload Digest, and
+expected-absence boundary. `rejected` and `unresolved` create no WorkOrder,
+execution grant, capacity reservation, capability eligibility, CredentialGrant,
+or successful transition. A BP04 capacity admission or reservation cannot create
+or replace WorkOrder admission.",literal_equal,BC-W0069|BC-W0070|BC-W0071|BC-W0072|BC-W0073|BC-W0074|BC-W0075|BC-W0076|BC-W0077|BC-W0078|BC-W0079|BC-W0080|BC-W0081|BC-W0082|BC-W0083,,Current source定位不证明真实 issuer/current/合法读取或C3完成。
+M04-U0025,04_SECURITY_TENANCY_AND_DATA_GOVERNANCE.md,85,90,,WorkOrder admission,paragraph,mapped,O-03C-0084|O-03C-0085|O-03C-0086|O-03C-0087|O-03C-0088|O-03C-0089|O-03C-0090|O-03C-0091|O-03C-0503,逐独立字段/条件/禁止/case关联；同义原句才联合source，采用章节关系不冒充逐字段原文,R8S-M04-U0025,veronica-blueprint-kernel-v1-revision-0036,,04_SECURITY_TENANCY_AND_DATA_GOVERNANCE.md,85,90,"Same-idempotency same-payload replay resolves to the same request and decision.
+Same-idempotency different-payload, a competing planned identity, issuer or
+lineage substitution, stale status, policy drift, or conflicting current input
+is rejected. Only BP01 may atomically consume one current `admitted` decision to
+create the WorkOrder under its accepted transition semantics; BP03 does not
+write execution state.","Same-idempotency same-payload replay resolves to the same request and decision.
+Same-idempotency different-payload, a competing planned identity, issuer or
+lineage substitution, stale status, policy drift, or conflicting current input
+is rejected. Only BP01 may atomically consume one current `admitted` decision to
+create the WorkOrder under its accepted transition semantics; BP03 does not
+write execution state.",literal_equal,BC-W0084|BC-W0085|BC-W0086|BC-W0087|BC-W0088|BC-W0089|BC-W0090|BC-W0091|BC-W0503,,Current source定位不证明真实 issuer/current/合法读取或C3完成。
+M04-U0026,04_SECURITY_TENANCY_AND_DATA_GOVERNANCE.md,92,92,,Authorization lineage and contraction,heading,metadata,,章节/canonical payload边界；package grammar/identity由既有BP00规则核验，非新运行义务,R8S-M04-U0026,veronica-blueprint-kernel-v1-revision-0036,,04_SECURITY_TENANCY_AND_DATA_GOVERNANCE.md,92,92,## Authorization lineage and contraction,## Authorization lineage and contraction,literal_equal,,,Current source定位不证明真实 issuer/current/合法读取或C3完成。
+M04-U0027,04_SECURITY_TENANCY_AND_DATA_GOVERNANCE.md,94,94,,Authorization lineage and contraction,paragraph,context,,仅引出紧随的最小授权链；chain每edge和独立约束已映射,R8S-M04-U0027,veronica-blueprint-kernel-v1-revision-0036,,04_SECURITY_TENANCY_AND_DATA_GOVERNANCE.md,94,94,The minimum authorization chain is:,The minimum authorization chain is:,literal_equal,,,Current source定位不证明真实 issuer/current/合法读取或C3完成。
+M04-U0028,04_SECURITY_TENANCY_AND_DATA_GOVERNANCE.md,96,102,,Authorization lineage and contraction,code,mapped,O-03C-0092|O-03C-0093|O-03C-0094|O-03C-0095,逐独立字段/条件/禁止/case关联；同义原句才联合source，采用章节关系不冒充逐字段原文,R8S-M04-U0028,veronica-blueprint-kernel-v1-revision-0036,,04_SECURITY_TENANCY_AND_DATA_GOVERNANCE.md,96,102,"```text
+ExecutionGrantSnapshot
+  -> WorkOrderCapabilityGrant
+     -> AgentRunCapabilityGrant
+        -> OperationAuthorizationDecision
+           -> CredentialGrant when required
+```","```text
+ExecutionGrantSnapshot
+  -> WorkOrderCapabilityGrant
+     -> AgentRunCapabilityGrant
+        -> OperationAuthorizationDecision
+           -> CredentialGrant when required
+```",literal_equal,BC-W0092|BC-W0093|BC-W0094|BC-W0095,,Current source定位不证明真实 issuer/current/合法读取或C3完成。
+M04-U0029,04_SECURITY_TENANCY_AND_DATA_GOVERNANCE.md,104,110,,Authorization lineage and contraction,paragraph,mapped,O-03C-0096|O-03C-0097|O-03C-0098|O-03C-0099|O-03C-0100|O-03C-0101|O-03C-0102|O-03C-0103|O-03C-0104|O-03C-0105|O-03C-0106|O-03C-0107|O-03C-0108|O-03C-0109|O-03C-0110|O-03C-0111|O-03C-0112|O-03C-0113|O-03C-0114|O-03C-0115|O-03C-0116|O-03C-0117|O-03C-0394|O-03C-0395|O-03C-0481|O-03C-0482|O-03C-0483|O-03C-0484|O-03C-0485|O-03C-0486|O-03C-0487|O-03C-0488|O-03C-0489|O-03C-0490|O-03C-0491|O-03C-0492|O-03C-0493|O-03C-0494|O-03C-0495|O-03C-0496|O-03C-0497|O-03C-0498|O-03C-0499|O-03C-0500|O-03C-0501|O-03C-0502,逐独立字段/条件/禁止/case关联；同义原句才联合source，采用章节关系不冒充逐字段原文,R8S-M04-U0029,veronica-blueprint-kernel-v1-revision-0036,,04_SECURITY_TENANCY_AND_DATA_GOVERNANCE.md,104,110,"Every arrow is reduction-only. Each immutable grant or decision binds the exact
+upstream identity and revision, BusinessApplication/ClientApplication/Tenant/
+Principal lineage, WorkOrder and AgentRun where applicable, authenticated
+`OperationActorRef`, capability Port/Profile and current lifecycle references,
+operation and target, purpose, source cut, applicable current authorization and
+policy inputs, time and use boundary, idempotency identity,
+payload Digest, and expected-current predecessor.","Every arrow is reduction-only. Each immutable grant or decision binds the exact
+upstream identity and revision, BusinessApplication/ClientApplication/Tenant/
+Principal lineage, WorkOrder and AgentRun where applicable, authenticated
+`OperationActorRef`, capability Port/Profile and current lifecycle references,
+operation and target, purpose, source cut, applicable current authorization and
+policy inputs, time and use boundary, idempotency identity,
+payload Digest, and expected-current predecessor.",literal_equal,BC-W0096|BC-W0097|BC-W0098|BC-W0099|BC-W0100|BC-W0101|BC-W0102|BC-W0103|BC-W0104|BC-W0105|BC-W0106|BC-W0107|BC-W0108|BC-W0109|BC-W0110|BC-W0111|BC-W0112|BC-W0113|BC-W0114|BC-W0115|BC-W0116|BC-W0117|BC-W0394|BC-W0395|BC-W0481|BC-W0482|BC-W0483|BC-W0484|BC-W0485|BC-W0486|BC-W0487|BC-W0488|BC-W0489|BC-W0490|BC-W0491|BC-W0492|BC-W0493|BC-W0494|BC-W0495|BC-W0496|BC-W0497|BC-W0498|BC-W0499|BC-W0500|BC-W0501|BC-W0502,,Current source定位不证明真实 issuer/current/合法读取或C3完成。
+M04-U0030,04_SECURITY_TENANCY_AND_DATA_GOVERNANCE.md,112,117,,Authorization lineage and contraction,paragraph,mapped,O-03C-0118|O-03C-0119,逐独立字段/条件/禁止/case关联；同义原句才联合source，采用章节关系不冒充逐字段原文,R8S-M04-U0030,veronica-blueprint-kernel-v1-revision-0036,,04_SECURITY_TENANCY_AND_DATA_GOVERNANCE.md,112,117,"A child AgentRun grant cannot exceed its parent grant. An operation decision
+cannot exceed the current AgentRun or WorkOrder grant. A CredentialGrant cannot
+exceed the operation decision. An absent dimension is not a wildcard; it is
+either explicitly inapplicable under an accepted rule or the input is invalid.
+Scope alternatives remain mutually exclusive and may narrow only within the
+same product lineage.","A child AgentRun grant cannot exceed its parent grant. An operation decision
+cannot exceed the current AgentRun or WorkOrder grant. A CredentialGrant cannot
+exceed the operation decision. An absent dimension is not a wildcard; it is
+either explicitly inapplicable under an accepted rule or the input is invalid.
+Scope alternatives remain mutually exclusive and may narrow only within the
+same product lineage.",literal_equal,BC-W0118|BC-W0119,,Current source定位不证明真实 issuer/current/合法读取或C3完成。
+M04-U0031,04_SECURITY_TENANCY_AND_DATA_GOVERNANCE.md,119,120,,Authorization lineage and contraction,paragraph,mapped,O-03C-0120|O-03C-0121,逐独立字段/条件/禁止/case关联；同义原句才联合source，采用章节关系不冒充逐字段原文,R8S-M04-U0031,veronica-blueprint-kernel-v1-revision-0036,,04_SECURITY_TENANCY_AND_DATA_GOVERNANCE.md,119,120,"Only the BP03 Authorization Authority issues an immutable
+`OperationAuthorizationDecision`. Its exact outcomes are:","Only the BP03 Authorization Authority issues an immutable
+`OperationAuthorizationDecision`. Its exact outcomes are:",literal_equal,BC-W0120|BC-W0121,,Current source定位不证明真实 issuer/current/合法读取或C3完成。
+M04-U0032,04_SECURITY_TENANCY_AND_DATA_GOVERNANCE.md,122,123,,Authorization lineage and contraction,list,mapped,O-03C-0122,逐独立字段/条件/禁止/case关联；同义原句才联合source，采用章节关系不冒充逐字段原文,R8S-M04-U0032,veronica-blueprint-kernel-v1-revision-0036,,04_SECURITY_TENANCY_AND_DATA_GOVERNANCE.md,122,123,"- `authorized`: one exact operation may cross the stated side-effect boundary
+  while all bound inputs remain current;","- `authorized`: one exact operation may cross the stated side-effect boundary
+  while all bound inputs remain current;",literal_equal,BC-W0122,,Current source定位不证明真实 issuer/current/合法读取或C3完成。
+M04-U0033,04_SECURITY_TENANCY_AND_DATA_GOVERNANCE.md,124,124,,Authorization lineage and contraction,list,mapped,O-03C-0123,逐独立字段/条件/禁止/case关联；同义原句才联合source，采用章节关系不冒充逐字段原文,R8S-M04-U0033,veronica-blueprint-kernel-v1-revision-0036,,04_SECURITY_TENANCY_AND_DATA_GOVERNANCE.md,124,124,- `denied`: complete authoritative evaluation denies that operation; and,- `denied`: complete authoritative evaluation denies that operation; and,literal_equal,BC-W0123,,Current source定位不证明真实 issuer/current/合法读取或C3完成。
+M04-U0034,04_SECURITY_TENANCY_AND_DATA_GOVERNANCE.md,125,125,,Authorization lineage and contraction,list,mapped,O-03C-0124,逐独立字段/条件/禁止/case关联；同义原句才联合source，采用章节关系不冒充逐字段原文,R8S-M04-U0034,veronica-blueprint-kernel-v1-revision-0036,,04_SECURITY_TENANCY_AND_DATA_GOVERNANCE.md,125,125,- `unresolved`: current authority or a required input cannot be established.,- `unresolved`: current authority or a required input cannot be established.,literal_equal,BC-W0124,,Current source定位不证明真实 issuer/current/合法读取或C3完成。
+M04-U0035,04_SECURITY_TENANCY_AND_DATA_GOVERNANCE.md,127,133,,Authorization lineage and contraction,paragraph,mapped,O-03C-0125|O-03C-0126|O-03C-0127|O-03C-0128|O-03C-0129|O-03C-0130|O-03C-0131|O-03C-0132|O-03C-0133|O-03C-0134|O-03C-0135|O-03C-0136|O-03C-0137|O-03C-0138|O-03C-0139|O-03C-0140|O-03C-0141|O-03C-0142|O-03C-0143|O-03C-0144|O-03C-0145|O-03C-0146|O-03C-0147|O-03C-0148|O-03C-0149|O-03C-0150,逐独立字段/条件/禁止/case关联；同义原句才联合source，采用章节关系不冒充逐字段原文,R8S-M04-U0035,veronica-blueprint-kernel-v1-revision-0036,,04_SECURITY_TENANCY_AND_DATA_GOVERNANCE.md,127,133,"The decision does not dispatch, complete, cancel, reconcile, deliver, or account
+for the operation. Every side-effecting dispatch consumes the exact current
+`authorized` decision and revalidates all applicable current revisions at that
+boundary. A previous authorization, model-generated intent, Prompt, Context,
+Conversation, History, Memory, retrieval result, Tool/Provider output, Skill,
+Artifact, callback, receipt, AuditRecord, RuntimeRecording, telemetry signal, or
+historical success cannot authorize the current side effect.","The decision does not dispatch, complete, cancel, reconcile, deliver, or account
+for the operation. Every side-effecting dispatch consumes the exact current
+`authorized` decision and revalidates all applicable current revisions at that
+boundary. A previous authorization, model-generated intent, Prompt, Context,
+Conversation, History, Memory, retrieval result, Tool/Provider output, Skill,
+Artifact, callback, receipt, AuditRecord, RuntimeRecording, telemetry signal, or
+historical success cannot authorize the current side effect.",literal_equal,BC-W0125|BC-W0126|BC-W0127|BC-W0128|BC-W0129|BC-W0130|BC-W0131|BC-W0132|BC-W0133|BC-W0134|BC-W0135|BC-W0136|BC-W0137|BC-W0138|BC-W0139|BC-W0140|BC-W0141|BC-W0142|BC-W0143|BC-W0144|BC-W0145|BC-W0146|BC-W0147|BC-W0148|BC-W0149|BC-W0150,,Current source定位不证明真实 issuer/current/合法读取或C3完成。
+M04-U0036,04_SECURITY_TENANCY_AND_DATA_GOVERNANCE.md,135,140,,Authorization lineage and contraction,paragraph,mapped,O-03C-0151|O-03C-0152|O-03C-0153|O-03C-0154|O-03C-0155|O-03C-0156|O-03C-0157|O-03C-0158|O-03C-0159|O-03C-0160|O-03C-0161|O-03C-0162|O-03C-0163|O-03C-0164,逐独立字段/条件/禁止/case关联；同义原句才联合source，采用章节关系不冒充逐字段原文,R8S-M04-U0036,veronica-blueprint-kernel-v1-revision-0036,,04_SECURITY_TENANCY_AND_DATA_GOVERNANCE.md,135,140,"Missing, stale, revoked, expired, superseded, conflicting, cross-lineage,
+cross-WorkOrder, cross-AgentRun, cross-operation, cross-target, widened, or
+unresolvable input yields `denied` or `unresolved` according to the accepted
+reason; it never defaults to `authorized`. Revocation blocks new consumption and
+governed continuation without rewriting historical decisions or successful
+effects.","Missing, stale, revoked, expired, superseded, conflicting, cross-lineage,
+cross-WorkOrder, cross-AgentRun, cross-operation, cross-target, widened, or
+unresolvable input yields `denied` or `unresolved` according to the accepted
+reason; it never defaults to `authorized`. Revocation blocks new consumption and
+governed continuation without rewriting historical decisions or successful
+effects.",literal_equal,BC-W0151|BC-W0152|BC-W0153|BC-W0154|BC-W0155|BC-W0156|BC-W0157|BC-W0158|BC-W0159|BC-W0160|BC-W0161|BC-W0162|BC-W0163|BC-W0164,,Current source定位不证明真实 issuer/current/合法读取或C3完成。
+M04-U0037,04_SECURITY_TENANCY_AND_DATA_GOVERNANCE.md,142,142,,Scoped resource cleanup actor and authorization,heading,metadata,,章节/canonical payload边界；package grammar/identity由既有BP00规则核验，非新运行义务,R8S-M04-U0037,veronica-blueprint-kernel-v1-revision-0036,,04_SECURITY_TENANCY_AND_DATA_GOVERNANCE.md,664,664,## Scoped resource cleanup actor and authorization,## Scoped resource cleanup actor and authorization,literal_equal,,,Current source定位不证明真实 issuer/current/合法读取或C3完成。
+M04-U0038,04_SECURITY_TENANCY_AND_DATA_GOVERNANCE.md,144,150,,Scoped resource cleanup actor and authorization,paragraph,mapped,O-03C-0165|O-03C-0166|O-03C-0167|O-03C-0168|O-03C-0169|O-03C-0170|O-03C-0171|O-03C-0172|O-03C-0173|O-03C-0174,逐独立字段/条件/禁止/case关联；同义原句才联合source，采用章节关系不冒充逐字段原文,R8S-M04-U0038,veronica-blueprint-kernel-v1-revision-0036,,04_SECURITY_TENANCY_AND_DATA_GOVERNANCE.md,666,672,"Resource cleanup has an authenticated executing actor of its own. The actor may
+be a governed Veronica service actor or another already permitted OperationActorRef
+branch; neither a service name nor the former allocation holder establishes its
+identity or authority. BP03 verifies that identity and its exact product lineage,
+resource/target scope, purpose, applicable CredentialGrant and handling/safety
+policies. A service actor cannot invent a Tenant or Principal, borrow the old
+Run's grant, or broaden the allocation's bounds.","Resource cleanup has an authenticated executing actor of its own. The actor may
+be a governed Veronica service actor or another already permitted OperationActorRef
+branch; neither a service name nor the former allocation holder establishes its
+identity or authority. BP03 verifies that identity and its exact product lineage,
+resource/target scope, purpose, applicable CredentialGrant and handling/safety
+policies. A service actor cannot invent a Tenant or Principal, borrow the old
+Run's grant, or broaden the allocation's bounds.",literal_equal,BC-W0165|BC-W0166|BC-W0167|BC-W0168|BC-W0169|BC-W0170|BC-W0171|BC-W0172|BC-W0173|BC-W0174,,Current source定位不证明真实 issuer/current/合法读取或C3完成。
+M04-U0039,04_SECURITY_TENANCY_AND_DATA_GOVERNANCE.md,152,162,,Scoped resource cleanup actor and authorization,paragraph,mapped,O-03C-0175|O-03C-0176|O-03C-0177|O-03C-0178|O-03C-0179|O-03C-0180|O-03C-0181|O-03C-0182|O-03C-0183|O-03C-0184|O-03C-0185|O-03C-0186|O-03C-0187|O-03C-0188|O-03C-0189|O-03C-0190|O-03C-0191|O-03C-0192|O-03C-0193,逐独立字段/条件/禁止/case关联；同义原句才联合source，采用章节关系不冒充逐字段原文,R8S-M04-U0039,veronica-blueprint-kernel-v1-revision-0036,,04_SECURITY_TENANCY_AND_DATA_GOVERNANCE.md,674,684,"Only BP03 Authorization Authority issues the current OperationAuthorizationDecision
+for the exact cleanup action. It binds the stable resource-use key, immutable
+cleanup attempt and complete command, current lifecycle/Lease generation/token,
+cleanup executor identity and technical Binding, protected endpoint identity and
+scope, applicable current source/authority/policy revisions, and use boundary.
+The authorization chain and contraction rules above continue to apply. This
+profile creates no administrative grant, new service-authority root or exception
+to BusinessApplication revocation. If lawful current authority cannot authorize
+this actor/action, cleanup is denied or unresolved even if resource reclamation
+is desirable. A revoked work grant, reduction decision, cleanup intent or
+read-only dispatch basis cannot repair that absence.","Only BP03 Authorization Authority issues the current OperationAuthorizationDecision
+for the exact cleanup action. It binds the stable resource-use key, immutable
+cleanup attempt and complete command, current lifecycle/Lease generation/token,
+cleanup executor identity and technical Binding, protected endpoint identity and
+scope, applicable current source/authority/policy revisions, and use boundary.
+The authorization chain and contraction rules above continue to apply. This
+profile creates no administrative grant, new service-authority root or exception
+to BusinessApplication revocation. If lawful current authority cannot authorize
+this actor/action, cleanup is denied or unresolved even if resource reclamation
+is desirable. A revoked work grant, reduction decision, cleanup intent or
+read-only dispatch basis cannot repair that absence.",literal_equal,BC-W0175|BC-W0176|BC-W0177|BC-W0178|BC-W0179|BC-W0180|BC-W0181|BC-W0182|BC-W0183|BC-W0184|BC-W0185|BC-W0186|BC-W0187|BC-W0188|BC-W0189|BC-W0190|BC-W0191|BC-W0192|BC-W0193,,Current source定位不证明真实 issuer/current/合法读取或C3完成。
+M04-U0040,04_SECURITY_TENANCY_AND_DATA_GOVERNANCE.md,164,169,,Scoped resource cleanup actor and authorization,paragraph,mapped,O-03C-0194|O-03C-0195|O-03C-0196|O-03C-0197|O-03C-0198|O-03C-0199,逐独立字段/条件/禁止/case关联；同义原句才联合source，采用章节关系不冒充逐字段原文,R8S-M04-U0040,veronica-blueprint-kernel-v1-revision-0036,,04_SECURITY_TENANCY_AND_DATA_GOVERNANCE.md,686,691,"This finite cleanup route requires the exact governed CapabilityPortProfileRef,
+current applicability/eligibility and Provider Binding/configuration from the
+respective BP02 owners. They bind proposal, technical Binding, final authorization,
+admission and dispatch knowledge. A matching endpoint label does not establish
+those references. Missing, stale, mismatched or purportedly inapplicable required
+route inputs block this profile; private direct endpoint cleanup is outside it.","This finite cleanup route requires the exact governed CapabilityPortProfileRef,
+current applicability/eligibility and Provider Binding/configuration from the
+respective BP02 owners. They bind proposal, technical Binding, final authorization,
+admission and dispatch knowledge. A matching endpoint label does not establish
+those references. Missing, stale, mismatched or purportedly inapplicable required
+route inputs block this profile; private direct endpoint cleanup is outside it.",literal_equal,BC-W0194|BC-W0195|BC-W0196|BC-W0197|BC-W0198|BC-W0199,,Current source定位不证明真实 issuer/current/合法读取或C3完成。
+M04-U0041,04_SECURITY_TENANCY_AND_DATA_GOVERNANCE.md,171,175,,Scoped resource cleanup actor and authorization,paragraph,mapped,O-03C-0200|O-03C-0201|O-03C-0202|O-03C-0203|O-03C-0204|O-03C-0205,逐独立字段/条件/禁止/case关联；同义原句才联合source，采用章节关系不冒充逐字段原文,R8S-M04-U0041,veronica-blueprint-kernel-v1-revision-0036,,04_SECURITY_TENANCY_AND_DATA_GOVERNANCE.md,693,697,"Binding creation is independently authorized against the proposed actor, endpoint,
+attempt, command and current resource bounds. BP04 then issues the technical
+Binding; the final operation authorization references that exact issued Binding.
+The proposal or earlier binding-creation decision cannot stand in for the final
+effect authorization. This ordering requires no mutually self-issued facts.","Binding creation is independently authorized against the proposed actor, endpoint,
+attempt, command and current resource bounds. BP04 then issues the technical
+Binding; the final operation authorization references that exact issued Binding.
+The proposal or earlier binding-creation decision cannot stand in for the final
+effect authorization. This ordering requires no mutually self-issued facts.",literal_equal,BC-W0200|BC-W0201|BC-W0202|BC-W0203|BC-W0204|BC-W0205,,Current source定位不证明真实 issuer/current/合法读取或C3完成。
+M04-U0042,04_SECURITY_TENANCY_AND_DATA_GOVERNANCE.md,177,184,,Scoped resource cleanup actor and authorization,paragraph,mapped,O-03C-0206|O-03C-0207|O-03C-0208|O-03C-0209|O-03C-0210|O-03C-0211|O-03C-0212|O-03C-0213|O-03C-0214|O-03C-0215|O-03C-0216|O-03C-0217,逐独立字段/条件/禁止/case关联；同义原句才联合source，采用章节关系不冒充逐字段原文,R8S-M04-U0042,veronica-blueprint-kernel-v1-revision-0036,,04_SECURITY_TENANCY_AND_DATA_GOVERNANCE.md,699,706,"BP03 identity/source authentication and authorization remain separate inputs to
+BP04 and the protected endpoint. A current positive decision authorizes only the
+bound cleanup action; it does not submit, admit or execute it, restore an old Lease,
+restart a Run, alter Workspace content or establish physical fence coverage.
+Observing a late result separately requires lawful current collection/read and
+handling authority; expired effect permission neither erases actual history nor
+permits unrestricted evidence access. A Digest or matching issuer label does not
+prove an authenticated producer or the currentness of any supplied decision.","BP03 identity/source authentication and authorization remain separate inputs to
+BP04 and the protected endpoint. A current positive decision authorizes only the
+bound cleanup action; it does not submit, admit or execute it, restore an old Lease,
+restart a Run, alter Workspace content or establish physical fence coverage.
+Observing a late result separately requires lawful current collection/read and
+handling authority; expired effect permission neither erases actual history nor
+permits unrestricted evidence access. A Digest or matching issuer label does not
+prove an authenticated producer or the currentness of any supplied decision.",literal_equal,BC-W0206|BC-W0207|BC-W0208|BC-W0209|BC-W0210|BC-W0211|BC-W0212|BC-W0213|BC-W0214|BC-W0215|BC-W0216|BC-W0217,,Current source定位不证明真实 issuer/current/合法读取或C3完成。
+M04-U0043,04_SECURITY_TENANCY_AND_DATA_GOVERNANCE.md,186,186,,Approval and control boundary,heading,metadata,,章节/canonical payload边界；package grammar/identity由既有BP00规则核验，非新运行义务,R8S-M04-U0043,veronica-blueprint-kernel-v1-revision-0036,,04_SECURITY_TENANCY_AND_DATA_GOVERNANCE.md,708,708,## Approval and control boundary,## Approval and control boundary,literal_equal,,,Current source定位不证明真实 issuer/current/合法读取或C3完成。
+M04-U0044,04_SECURITY_TENANCY_AND_DATA_GOVERNANCE.md,188,193,,Approval and control boundary,paragraph,mapped,O-03C-0218|O-03C-0219|O-03C-0220|O-03C-0221|O-03C-0222|O-03C-0223|O-03C-0224,逐独立字段/条件/禁止/case关联；同义原句才联合source，采用章节关系不冒充逐字段原文,R8S-M04-U0044,veronica-blueprint-kernel-v1-revision-0036,,04_SECURITY_TENANCY_AND_DATA_GOVERNANCE.md,710,715,"An `ApprovalRequest`, `ApprovalDecision`, `ApprovalGrant`,
+`ApprovalUseReservation`, approval-use successor, WorkOrder control command, and
+`SystemSafetyInterventionDecision` are distinct facts. Eligibility to request,
+the request itself, human or service observation, an approved decision, a
+finite-use grant, reservation, consumption, release, expiry, and revocation do
+not imply one another.","An `ApprovalRequest`, `ApprovalDecision`, `ApprovalGrant`,
+`ApprovalUseReservation`, approval-use successor, WorkOrder control command, and
+`SystemSafetyInterventionDecision` are distinct facts. Eligibility to request,
+the request itself, human or service observation, an approved decision, a
+finite-use grant, reservation, consumption, release, expiry, and revocation do
+not imply one another.",literal_equal,BC-W0218|BC-W0219|BC-W0220|BC-W0221|BC-W0222|BC-W0223|BC-W0224,,Current source定位不证明真实 issuer/current/合法读取或C3完成。
+M04-U0045,04_SECURITY_TENANCY_AND_DATA_GOVERNANCE.md,195,200,,Approval and control boundary,paragraph,mapped,O-03C-0225|O-03C-0226|O-03C-0227|O-03C-0228|O-03C-0229|O-03C-0230|O-03C-0231|O-03C-0232|O-03C-0233|O-03C-0234|O-03C-0235|O-03C-0236|O-03C-0237|O-03C-0238,逐独立字段/条件/禁止/case关联；同义原句才联合source，采用章节关系不冒充逐字段原文,R8S-M04-U0045,veronica-blueprint-kernel-v1-revision-0036,,04_SECURITY_TENANCY_AND_DATA_GOVERNANCE.md,717,722,"Only the BP03 Approval/Control Authority issues an immutable
+`ApprovalDecision`. Its outcomes are `granted`, `denied`, or `unresolved`. A
+`granted` decision may create one immutable `ApprovalGrant` with exact subject,
+lineage, approver authority, requested action, purpose, scope, validity, maximum
+use count, current authorization inputs, reason, and expected-current or
+expected-absence boundary. `denied` and `unresolved` create no grant.","Only the BP03 Approval/Control Authority issues an immutable
+`ApprovalDecision`. Its outcomes are `granted`, `denied`, or `unresolved`. A
+`granted` decision may create one immutable `ApprovalGrant` with exact subject,
+lineage, approver authority, requested action, purpose, scope, validity, maximum
+use count, current authorization inputs, reason, and expected-current or
+expected-absence boundary. `denied` and `unresolved` create no grant.",literal_equal,BC-W0225|BC-W0226|BC-W0227|BC-W0228|BC-W0229|BC-W0230|BC-W0231|BC-W0232|BC-W0233|BC-W0234|BC-W0235|BC-W0236|BC-W0237|BC-W0238,,Current source定位不证明真实 issuer/current/合法读取或C3完成。
+M04-U0046,04_SECURITY_TENANCY_AND_DATA_GOVERNANCE.md,202,208,,Approval and control boundary,paragraph,mapped,O-03C-0239|O-03C-0240|O-03C-0241|O-03C-0242|O-03C-0243|O-03C-0244|O-03C-0245|O-03C-0246|O-03C-0247|O-03C-0504|O-03C-0505|O-03C-0506|O-03C-0507|O-03C-0508|O-03C-0509|O-03C-0512,逐独立字段/条件/禁止/case关联；同义原句才联合source，采用章节关系不冒充逐字段原文,R8S-M04-U0046,veronica-blueprint-kernel-v1-revision-0036,,04_SECURITY_TENANCY_AND_DATA_GOVERNANCE.md,724,730,"Finite-use approval is governed by immutable reservations and successors rather
+than a mutable `used_count`. One `ApprovalUseReservation` binds one exact grant
+revision, operation, actor, idempotency identity, payload Digest, current
+remaining-use watermark, and expected-current boundary. Same-idempotency
+same-payload replay resolves to the same reservation. Different payload,
+competing last-use reservation, stale/revoked/expired grant, or cross-operation
+reuse fails closed.","Finite-use approval is governed by immutable reservations and successors rather
+than a mutable `used_count`. One `ApprovalUseReservation` binds one exact grant
+revision, operation, actor, idempotency identity, payload Digest, current
+remaining-use watermark, and expected-current boundary. Same-idempotency
+same-payload replay resolves to the same reservation. Different payload,
+competing last-use reservation, stale/revoked/expired grant, or cross-operation
+reuse fails closed.",literal_equal,BC-W0239|BC-W0240|BC-W0241|BC-W0242|BC-W0243|BC-W0244|BC-W0245|BC-W0246|BC-W0247|BC-W0504|BC-W0505|BC-W0506|BC-W0507|BC-W0508|BC-W0509|BC-W0512,,Current source定位不证明真实 issuer/current/合法读取或C3完成。
+M04-U0047,04_SECURITY_TENANCY_AND_DATA_GOVERNANCE.md,210,215,,Approval and control boundary,paragraph,mapped,O-03C-0248|O-03C-0249|O-03C-0250|O-03C-0251|O-03C-0252|O-03C-0513,逐独立字段/条件/禁止/case关联；同义原句才联合source，采用章节关系不冒充逐字段原文,R8S-M04-U0047,veronica-blueprint-kernel-v1-revision-0036,,04_SECURITY_TENANCY_AND_DATA_GOVERNANCE.md,732,737,"When finite approval is required, the BP03 transaction that successfully issues
+the exact `authorized` OperationAuthorizationDecision is the semantic use
+producer. It atomically consumes exactly one current ApprovalUseReservation and
+creates its immutable consumed successor under expected-current. Authorization
+is the governed use of approval; later dispatch or external side-effect success
+is not the use producer.","When finite approval is required, the BP03 transaction that successfully issues
+the exact `authorized` OperationAuthorizationDecision is the semantic use
+producer. It atomically consumes exactly one current ApprovalUseReservation and
+creates its immutable consumed successor under expected-current. Authorization
+is the governed use of approval; later dispatch or external side-effect success
+is not the use producer.",literal_equal,BC-W0248|BC-W0249|BC-W0250|BC-W0251|BC-W0252|BC-W0513,,Current source定位不证明真实 issuer/current/合法读取或C3完成。
+M04-U0048,04_SECURITY_TENANCY_AND_DATA_GOVERNANCE.md,217,223,,Approval and control boundary,paragraph,mapped,O-03C-0253|O-03C-0254|O-03C-0255|O-03C-0256|O-03C-0257|O-03C-0258|O-03C-0259|O-03C-0260,逐独立字段/条件/禁止/case关联；同义原句才联合source，采用章节关系不冒充逐字段原文,R8S-M04-U0048,veronica-blueprint-kernel-v1-revision-0036,,04_SECURITY_TENANCY_AND_DATA_GOVERNANCE.md,739,745,"A reservation may receive one explicit released successor only when no
+authorized OperationAuthorizationDecision was committed against it. A denied or
+unresolved authorization does not consume it. Once authorization committed,
+later dispatch failure, timeout, cancellation, unknown/possibly-dispatched state,
+or reconciliation cannot restore the use. BP04 owns reliable propagation and
+reconciliation of the already decided facts, not consume/release semantics.
+Audit, retry, or manual counter edits cannot repair the chain.","A reservation may receive one explicit released successor only when no
+authorized OperationAuthorizationDecision was committed against it. A denied or
+unresolved authorization does not consume it. Once authorization committed,
+later dispatch failure, timeout, cancellation, unknown/possibly-dispatched state,
+or reconciliation cannot restore the use. BP04 owns reliable propagation and
+reconciliation of the already decided facts, not consume/release semantics.
+Audit, retry, or manual counter edits cannot repair the chain.",literal_equal,BC-W0253|BC-W0254|BC-W0255|BC-W0256|BC-W0257|BC-W0258|BC-W0259|BC-W0260,,Current source定位不证明真实 issuer/current/合法读取或C3完成。
+M04-U0049,04_SECURITY_TENANCY_AND_DATA_GOVERNANCE.md,225,227,,Approval and control boundary,paragraph,mapped,O-03C-0261|O-03C-0262|O-03C-0263|O-03C-0264|O-03C-0265|O-03C-0266,逐独立字段/条件/禁止/case关联；同义原句才联合source，采用章节关系不冒充逐字段原文,R8S-M04-U0049,veronica-blueprint-kernel-v1-revision-0036,,04_SECURITY_TENANCY_AND_DATA_GOVERNANCE.md,747,749,"A WorkOrder control command remains a BP01 execution input and binds its current
+ControlAuthority, final operation authorization, sequence, target execution
+revision, and idempotency identity. BP03 does not apply the execution transition.","A WorkOrder control command remains a BP01 execution input and binds its current
+ControlAuthority, final operation authorization, sequence, target execution
+revision, and idempotency identity. BP03 does not apply the execution transition.",literal_equal,BC-W0261|BC-W0262|BC-W0263|BC-W0264|BC-W0265|BC-W0266,,Current source定位不证明真实 issuer/current/合法读取或C3完成。
+M04-U0050,04_SECURITY_TENANCY_AND_DATA_GOVERNANCE.md,229,235,,Approval and control boundary,paragraph,mapped,O-03C-0267|O-03C-0268|O-03C-0269|O-03C-0270|O-03C-0271|O-03C-0272|O-03C-0273|O-03C-0274|O-03C-0275|O-03C-0276|O-03C-0277|O-03C-0278,逐独立字段/条件/禁止/case关联；同义原句才联合source，采用章节关系不冒充逐字段原文,R8S-M04-U0050,veronica-blueprint-kernel-v1-revision-0036,,04_SECURITY_TENANCY_AND_DATA_GOVERNANCE.md,751,757,"Only the BP03 Approval/Control Authority issues a
+`SystemSafetyInterventionDecision`. It may reduce, pause, isolate, quarantine, or
+revoke a current boundary when an accepted rule authorizes that action. It cannot
+create an ApprovalGrant, expand a grant, scope, capability, Credential, data
+visibility, execution responsibility, or business authority; replace ordinary
+authorization; or rewrite historical success. A service actor receives no
+Tenant authority merely by performing a reduction-only action.","Only the BP03 Approval/Control Authority issues a
+`SystemSafetyInterventionDecision`. It may reduce, pause, isolate, quarantine, or
+revoke a current boundary when an accepted rule authorizes that action. It cannot
+create an ApprovalGrant, expand a grant, scope, capability, Credential, data
+visibility, execution responsibility, or business authority; replace ordinary
+authorization; or rewrite historical success. A service actor receives no
+Tenant authority merely by performing a reduction-only action.",literal_equal,BC-W0267|BC-W0268|BC-W0269|BC-W0270|BC-W0271|BC-W0272|BC-W0273|BC-W0274|BC-W0275|BC-W0276|BC-W0277|BC-W0278,,Current source定位不证明真实 issuer/current/合法读取或C3完成。
+M04-U0051,04_SECURITY_TENANCY_AND_DATA_GOVERNANCE.md,237,237,,Credential identity reference and grant,heading,metadata,,章节/canonical payload边界；package grammar/identity由既有BP00规则核验，非新运行义务,R8S-M04-U0051,veronica-blueprint-kernel-v1-revision-0036,,04_SECURITY_TENANCY_AND_DATA_GOVERNANCE.md,866,866,## Credential identity reference and grant,## Credential identity reference and grant,literal_equal,,,Current source定位不证明真实 issuer/current/合法读取或C3完成。
+M04-U0052,04_SECURITY_TENANCY_AND_DATA_GOVERNANCE.md,239,244,,Credential identity reference and grant,paragraph,mapped,O-03C-0279|O-03C-0280|O-03C-0281|O-03C-0282|O-03C-0283|O-03C-0284|O-03C-0285|O-03C-0286|O-03C-0287|O-03C-0288,逐独立字段/条件/禁止/case关联；同义原句才联合source，采用章节关系不冒充逐字段原文,R8S-M04-U0052,veronica-blueprint-kernel-v1-revision-0036,,04_SECURITY_TENANCY_AND_DATA_GOVERNANCE.md,868,873,"Secret material, Credential identity, immutable `CredentialRevision`, protected
+`CredentialRef` or `SecretRef`, and short-lived `CredentialGrant` are separate.
+Identity grants only identity. A protected reference grants only reference. The
+existence of secret material, a Provider binding, a configured environment, a
+successful historical call, or the ability to resolve a reference grants no
+current use.","Secret material, Credential identity, immutable `CredentialRevision`, protected
+`CredentialRef` or `SecretRef`, and short-lived `CredentialGrant` are separate.
+Identity grants only identity. A protected reference grants only reference. The
+existence of secret material, a Provider binding, a configured environment, a
+successful historical call, or the ability to resolve a reference grants no
+current use.",literal_equal,BC-W0279|BC-W0280|BC-W0281|BC-W0282|BC-W0283|BC-W0284|BC-W0285|BC-W0286|BC-W0287|BC-W0288,,Current source定位不证明真实 issuer/current/合法读取或C3完成。
+M04-U0053,04_SECURITY_TENANCY_AND_DATA_GOVERNANCE.md,246,251,,Credential identity reference and grant,paragraph,mapped,O-03C-0289|O-03C-0290|O-03C-0291|O-03C-0292|O-03C-0293|O-03C-0294|O-03C-0295|O-03C-0296|O-03C-0297|O-03C-0298|O-03C-0396,逐独立字段/条件/禁止/case关联；同义原句才联合source，采用章节关系不冒充逐字段原文,R8S-M04-U0053,veronica-blueprint-kernel-v1-revision-0036,,04_SECURITY_TENANCY_AND_DATA_GOVERNANCE.md,875,880,"A `CredentialRevision` binds one non-recycled Credential identity, version,
+governing issuer or source, supported purpose and resource/action boundary,
+lineage applicability, rotation/supersession relationship, and protected
+integrity metadata without embedding long-lived plaintext secret material.
+Equivalent external account labels or secret bytes do not merge Credential
+identity, lineage, purpose, revocation, retention, or audit responsibility.","A `CredentialRevision` binds one non-recycled Credential identity, version,
+governing issuer or source, supported purpose and resource/action boundary,
+lineage applicability, rotation/supersession relationship, and protected
+integrity metadata without embedding long-lived plaintext secret material.
+Equivalent external account labels or secret bytes do not merge Credential
+identity, lineage, purpose, revocation, retention, or audit responsibility.",literal_equal,BC-W0289|BC-W0290|BC-W0291|BC-W0292|BC-W0293|BC-W0294|BC-W0295|BC-W0296|BC-W0297|BC-W0298|BC-W0396,,Current source定位不证明真实 issuer/current/合法读取或C3完成。
+M04-U0054,04_SECURITY_TENANCY_AND_DATA_GOVERNANCE.md,253,257,,Credential identity reference and grant,paragraph,mapped,O-03C-0299|O-03C-0300|O-03C-0301|O-03C-0302|O-03C-0303|O-03C-0304|O-03C-0305|O-03C-0306,逐独立字段/条件/禁止/case关联；同义原句才联合source，采用章节关系不冒充逐字段原文,R8S-M04-U0054,veronica-blueprint-kernel-v1-revision-0036,,04_SECURITY_TENANCY_AND_DATA_GOVERNANCE.md,882,886,"Only the BP03 Credential Authority issues an immutable
+`CredentialGrantDecision`. Its exact outcomes are `granted`, `denied`, or
+`unresolved`; only `granted` creates one usable `CredentialGrant`. The decision
+binds current inputs, reason, idempotency, payload Digest, and expected-current;
+the resulting grant binds:","Only the BP03 Credential Authority issues an immutable
+`CredentialGrantDecision`. Its exact outcomes are `granted`, `denied`, or
+`unresolved`; only `granted` creates one usable `CredentialGrant`. The decision
+binds current inputs, reason, idempotency, payload Digest, and expected-current;
+the resulting grant binds:",literal_equal,BC-W0299|BC-W0300|BC-W0301|BC-W0302|BC-W0303|BC-W0304|BC-W0305|BC-W0306,,Current source定位不证明真实 issuer/current/合法读取或C3完成。
+M04-U0055,04_SECURITY_TENANCY_AND_DATA_GOVERNANCE.md,259,260,,Credential identity reference and grant,list,mapped,O-03C-0307|O-03C-0308|O-03C-0309|O-03C-0310|O-03C-0311|O-03C-0312|O-03C-0313,逐独立字段/条件/禁止/case关联；同义原句才联合source，采用章节关系不冒充逐字段原文,R8S-M04-U0055,veronica-blueprint-kernel-v1-revision-0036,,04_SECURITY_TENANCY_AND_DATA_GOVERNANCE.md,888,889,"- exact actor, ClientApplication/Tenant/Principal lineage, WorkOrder, AgentRun,
+  and operation;","- exact actor, ClientApplication/Tenant/Principal lineage, WorkOrder, AgentRun,
+  and operation;",literal_equal,BC-W0307|BC-W0308|BC-W0309|BC-W0310|BC-W0311|BC-W0312|BC-W0313,,Current source定位不证明真实 issuer/current/合法读取或C3完成。
+M04-U0056,04_SECURITY_TENANCY_AND_DATA_GOVERNANCE.md,261,262,,Credential identity reference and grant,list,mapped,O-03C-0314|O-03C-0315|O-03C-0316|O-03C-0317|O-03C-0521|O-03C-0526|O-03C-0527|O-03C-0528,逐独立字段/条件/禁止/case关联；同义原句才联合source，采用章节关系不冒充逐字段原文,R8S-M04-U0056,veronica-blueprint-kernel-v1-revision-0036,,04_SECURITY_TENANCY_AND_DATA_GOVERNANCE.md,890,891,"- exact Capability Port/Profile, Provider definition, external-service and
+  Binding references where applicable;","- exact Capability Port/Profile, Provider definition, external-service and
+  Binding references where applicable;",literal_equal,BC-W0314|BC-W0315|BC-W0316|BC-W0317|BC-W0521|BC-W0526|BC-W0527|BC-W0528,,Current source定位不证明真实 issuer/current/合法读取或C3完成。
+M04-U0057,04_SECURITY_TENANCY_AND_DATA_GOVERNANCE.md,263,263,,Credential identity reference and grant,list,mapped,O-03C-0318|O-03C-0319|O-03C-0518|O-03C-0525,逐独立字段/条件/禁止/case关联；同义原句才联合source，采用章节关系不冒充逐字段原文,R8S-M04-U0057,veronica-blueprint-kernel-v1-revision-0036,,04_SECURITY_TENANCY_AND_DATA_GOVERNANCE.md,892,892,- exact CredentialRevision and protected Credential/Secret reference;,- exact CredentialRevision and protected Credential/Secret reference;,literal_equal,BC-W0318|BC-W0319|BC-W0518|BC-W0525,,Current source定位不证明真实 issuer/current/合法读取或C3完成。
+M04-U0058,04_SECURITY_TENANCY_AND_DATA_GOVERNANCE.md,264,264,,Credential identity reference and grant,list,mapped,O-03C-0320|O-03C-0321|O-03C-0322|O-03C-0323|O-03C-0324,逐独立字段/条件/禁止/case关联；同义原句才联合source，采用章节关系不冒充逐字段原文,R8S-M04-U0058,veronica-blueprint-kernel-v1-revision-0036,,04_SECURITY_TENANCY_AND_DATA_GOVERNANCE.md,893,893,"- purpose, resource, action, protocol/operation class, and permitted direction;","- purpose, resource, action, protocol/operation class, and permitted direction;",literal_equal,BC-W0320|BC-W0321|BC-W0322|BC-W0323|BC-W0324,,Current source定位不证明真实 issuer/current/合法读取或C3完成。
+M04-U0059,04_SECURITY_TENANCY_AND_DATA_GOVERNANCE.md,265,265,,Credential identity reference and grant,list,mapped,O-03C-0325|O-03C-0326|O-03C-0520,逐独立字段/条件/禁止/case关联；同义原句才联合source，采用章节关系不冒充逐字段原文,R8S-M04-U0059,veronica-blueprint-kernel-v1-revision-0036,,04_SECURITY_TENANCY_AND_DATA_GOVERNANCE.md,894,894,- validity interval or governed deadline input and finite-use limit;,- validity interval or governed deadline input and finite-use limit;,literal_equal,BC-W0325|BC-W0326|BC-W0520,,Current source定位不证明真实 issuer/current/合法读取或C3完成。
+M04-U0060,04_SECURITY_TENANCY_AND_DATA_GOVERNANCE.md,266,267,,Credential identity reference and grant,list,mapped,O-03C-0327|O-03C-0328|O-03C-0329|O-03C-0516|O-03C-0517|O-03C-0519,逐独立字段/条件/禁止/case关联；同义原句才联合source，采用章节关系不冒充逐字段原文,R8S-M04-U0060,veronica-blueprint-kernel-v1-revision-0036,,04_SECURITY_TENANCY_AND_DATA_GOVERNANCE.md,895,896,"- current operation authorization, approval when required, and revocation
+  watermark; and","- current operation authorization, approval when required, and revocation
+  watermark; and",literal_equal,BC-W0327|BC-W0328|BC-W0329|BC-W0516|BC-W0517|BC-W0519,,Current source定位不证明真实 issuer/current/合法读取或C3完成。
+M04-U0061,04_SECURITY_TENANCY_AND_DATA_GOVERNANCE.md,268,268,,Credential identity reference and grant,list,mapped,O-03C-0330|O-03C-0331|O-03C-0332|O-03C-0333,逐独立字段/条件/禁止/case关联；同义原句才联合source，采用章节关系不冒充逐字段原文,R8S-M04-U0061,veronica-blueprint-kernel-v1-revision-0036,,04_SECURITY_TENANCY_AND_DATA_GOVERNANCE.md,897,897,"- idempotency identity, payload Digest, reason, and expected-current boundary.","- idempotency identity, payload Digest, reason, and expected-current boundary.",literal_equal,BC-W0330|BC-W0331|BC-W0332|BC-W0333,,Current source定位不证明真实 issuer/current/合法读取或C3完成。
+M04-U0062,04_SECURITY_TENANCY_AND_DATA_GOVERNANCE.md,270,274,,Credential identity reference and grant,paragraph,mapped,O-03C-0334|O-03C-0335|O-03C-0336|O-03C-0337|O-03C-0338|O-03C-0339|O-03C-0340|O-03C-0341|O-03C-0342|O-03C-0343|O-03C-0344|O-03C-0345|O-03C-0346|O-03C-0347|O-03C-0348|O-03C-0349|O-03C-0350|O-03C-0351|O-03C-0352|O-03C-0353|O-03C-0516|O-03C-0517|O-03C-0518|O-03C-0519|O-03C-0520|O-03C-0521|O-03C-0525|O-03C-0526|O-03C-0527|O-03C-0528,逐独立字段/条件/禁止/case关联；同义原句才联合source，采用章节关系不冒充逐字段原文,R8S-M04-U0062,veronica-blueprint-kernel-v1-revision-0036,,04_SECURITY_TENANCY_AND_DATA_GOVERNANCE.md,899,903,"Every dimension contracts the upstream authorization. Missing, unknown, stale,
+revoked, rotated, superseded, expired, exhausted, conflicting, cross-lineage,
+cross-operation, cross-Binding, widened, or unresolvable input fails closed. A
+different purpose, resource, action, Provider binding, or operation requires a
+new decision; it cannot reuse a broadly described reference.","Every dimension contracts the upstream authorization. Missing, unknown, stale,
+revoked, rotated, superseded, expired, exhausted, conflicting, cross-lineage,
+cross-operation, cross-Binding, widened, or unresolvable input fails closed. A
+different purpose, resource, action, Provider binding, or operation requires a
+new decision; it cannot reuse a broadly described reference.",literal_equal,BC-W0334|BC-W0335|BC-W0336|BC-W0337|BC-W0338|BC-W0339|BC-W0340|BC-W0341|BC-W0342|BC-W0343|BC-W0344|BC-W0345|BC-W0346|BC-W0347|BC-W0348|BC-W0349|BC-W0350|BC-W0351|BC-W0352|BC-W0353|BC-W0516|BC-W0517|BC-W0518|BC-W0519|BC-W0520|BC-W0521|BC-W0525|BC-W0526|BC-W0527|BC-W0528,,Current source定位不证明真实 issuer/current/合法读取或C3完成。
+M04-U0063,04_SECURITY_TENANCY_AND_DATA_GOVERNANCE.md,276,288,,Credential identity reference and grant,paragraph,mapped,O-03C-0354|O-03C-0355|O-03C-0356|O-03C-0357|O-03C-0358|O-03C-0359|O-03C-0360|O-03C-0361|O-03C-0362|O-03C-0363|O-03C-0364|O-03C-0365|O-03C-0366|O-03C-0367|O-03C-0368|O-03C-0510|O-03C-0511|O-03C-0514|O-03C-0515|O-03C-0516|O-03C-0517|O-03C-0518|O-03C-0519|O-03C-0520|O-03C-0521|O-03C-0522|O-03C-0523|O-03C-0524|O-03C-0525|O-03C-0526|O-03C-0527|O-03C-0528,逐独立字段/条件/禁止/case关联；同义原句才联合source，采用章节关系不冒充逐字段原文,R8S-M04-U0063,veronica-blueprint-kernel-v1-revision-0036,,04_SECURITY_TENANCY_AND_DATA_GOVERNANCE.md,905,917,"Finite Credential use follows an immutable reservation/successor chain rather
+than a mutable counter. A `CredentialUseReservation` binds the exact grant,
+operation, protected resolution purpose, idempotency identity, payload Digest,
+remaining-use watermark, and expected-current predecessor. The successful
+authorized release of secret material from the protected resolver is the
+semantic use producer and consumes one reservation. Same-idempotency
+same-payload replay resolves to the same use outcome without releasing material
+again; different payload or competing last-use reservation fails closed.
+Failure proven before material release may receive one explicit release
+successor. Unknown material-release state remains unavailable until BP04-owned
+reconciliation; it never triggers permissive re-resolution. Wall-clock, timeout,
+cache, or resolver observations cannot themselves renew, revoke, or restore a
+grant.","Finite Credential use follows an immutable reservation/successor chain rather
+than a mutable counter. A `CredentialUseReservation` binds the exact grant,
+operation, protected resolution purpose, idempotency identity, payload Digest,
+remaining-use watermark, and expected-current predecessor. The successful
+authorized release of secret material from the protected resolver is the
+semantic use producer and consumes one reservation. Same-idempotency
+same-payload replay resolves to the same use outcome without releasing material
+again; different payload or competing last-use reservation fails closed.
+Failure proven before material release may receive one explicit release
+successor. Unknown material-release state remains unavailable until BP04-owned
+reconciliation; it never triggers permissive re-resolution. Wall-clock, timeout,
+cache, or resolver observations cannot themselves renew, revoke, or restore a
+grant.",literal_equal,BC-W0354|BC-W0355|BC-W0356|BC-W0357|BC-W0358|BC-W0359|BC-W0360|BC-W0361|BC-W0362|BC-W0363|BC-W0364|BC-W0365|BC-W0366|BC-W0367|BC-W0368|BC-W0510|BC-W0511|BC-W0514|BC-W0515|BC-W0516|BC-W0517|BC-W0518|BC-W0519|BC-W0520|BC-W0521|BC-W0522|BC-W0523|BC-W0524|BC-W0525|BC-W0526|BC-W0527|BC-W0528,,Current source定位不证明真实 issuer/current/合法读取或C3完成。
+M04-U0064,04_SECURITY_TENANCY_AND_DATA_GOVERNANCE.md,290,296,,Credential identity reference and grant,paragraph,mapped,O-03C-0369|O-03C-0370|O-03C-0371|O-03C-0372|O-03C-0373|O-03C-0374|O-03C-0375|O-03C-0376|O-03C-0377|O-03C-0378|O-03C-0379|O-03C-0380|O-03C-0381|O-03C-0382|O-03C-0383|O-03C-0384|O-03C-0385|O-03C-0386|O-03C-0387,逐独立字段/条件/禁止/case关联；同义原句才联合source，采用章节关系不冒充逐字段原文,R8S-M04-U0064,veronica-blueprint-kernel-v1-revision-0036,,04_SECURITY_TENANCY_AND_DATA_GOVERNANCE.md,919,925,"Long-lived plaintext secret material never enters a model, Module, Skill,
+Sandbox persistent state, Context, log, telemetry, Audit payload, public
+Application surface, or Blueprint/Contract fact. A future Adapter or Gateway may
+resolve a protected reference only inside the minimum already authorized
+execution boundary, keep material ephemeral, prevent diagnostic export, and
+honor revocation and cleanup. Resolution is an enforcement action, not authority,
+and the resolver cannot mint, widen, renew, or restore a CredentialGrant.","Long-lived plaintext secret material never enters a model, Module, Skill,
+Sandbox persistent state, Context, log, telemetry, Audit payload, public
+Application surface, or Blueprint/Contract fact. A future Adapter or Gateway may
+resolve a protected reference only inside the minimum already authorized
+execution boundary, keep material ephemeral, prevent diagnostic export, and
+honor revocation and cleanup. Resolution is an enforcement action, not authority,
+and the resolver cannot mint, widen, renew, or restore a CredentialGrant.",literal_equal,BC-W0369|BC-W0370|BC-W0371|BC-W0372|BC-W0373|BC-W0374|BC-W0375|BC-W0376|BC-W0377|BC-W0378|BC-W0379|BC-W0380|BC-W0381|BC-W0382|BC-W0383|BC-W0384|BC-W0385|BC-W0386|BC-W0387,,Current source定位不证明真实 issuer/current/合法读取或C3完成。
+M04-U0065,04_SECURITY_TENANCY_AND_DATA_GOVERNANCE.md,298,298,,Ownership and deferred surface,heading,metadata,,章节/canonical payload边界；package grammar/identity由既有BP00规则核验，非新运行义务,R8S-M04-U0065,veronica-blueprint-kernel-v1-revision-0036,,04_SECURITY_TENANCY_AND_DATA_GOVERNANCE.md,927,927,## Ownership and deferred surface,## Ownership and deferred surface,literal_equal,,,Current source定位不证明真实 issuer/current/合法读取或C3完成。
+M04-U0066,04_SECURITY_TENANCY_AND_DATA_GOVERNANCE.md,300,304,,Ownership and deferred surface,paragraph,mapped,O-03C-0388,逐独立字段/条件/禁止/case关联；同义原句才联合source，采用章节关系不冒充逐字段原文,R8S-M04-U0066,veronica-blueprint-kernel-v1-revision-0036,,04_SECURITY_TENANCY_AND_DATA_GOVERNANCE.md,929,933,"BP03 owns the admission, authorization, approval/control, and Credential
+semantics in this document. BusinessApplication owns original commercial facts.
+BP01 owns execution and Context application. BP02 owns capability, Provider,
+Artifact, transformation, and Skill content lifecycles. BP04 owns capacity,
+dispatch, reliable cross-context application, retry, fencing, and reconciliation.","BP03 owns the admission, authorization, approval/control, and Credential
+semantics in this document. BusinessApplication owns original commercial facts.
+BP01 owns execution and Context application. BP02 owns capability, Provider,
+Artifact, transformation, and Skill content lifecycles. BP04 owns capacity,
+dispatch, reliable cross-context application, retry, fencing, and reconciliation.",literal_equal,BC-W0388,,Current source定位不证明真实 issuer/current/合法读取或C3完成。
+M04-U0067,04_SECURITY_TENANCY_AND_DATA_GOVERNANCE.md,306,306,,Ownership and deferred surface,paragraph,context,,仅引出各后继领域职责列表；每个实际列表项另映射,R8S-M04-U0067,veronica-blueprint-kernel-v1-revision-0036,,04_SECURITY_TENANCY_AND_DATA_GOVERNANCE.md,935,935,The following remain deliberately undecided here:,The following remain deliberately undecided here:,literal_equal,,,Current source定位不证明真实 issuer/current/合法读取或C3完成。
+M04-U0068,04_SECURITY_TENANCY_AND_DATA_GOVERNANCE.md,308,309,,Ownership and deferred surface,list,mapped,O-03C-0389,逐独立字段/条件/禁止/case关联；同义原句才联合source，采用章节关系不冒充逐字段原文,R8S-M04-U0068,veronica-blueprint-kernel-v1-revision-0036,,04_SECURITY_TENANCY_AND_DATA_GOVERNANCE.md,937,938,"- TechnicalUsageEntry, BudgetLedgerEntry, adjustment, settlement, closure,
+  reopen, finalization, and no-usage semantics, owned by BP03R1;","- TechnicalUsageEntry, BudgetLedgerEntry, adjustment, settlement, closure,
+  reopen, finalization, and no-usage semantics, owned by BP03R1;",literal_equal,BC-W0389,,Current source定位不证明真实 issuer/current/合法读取或C3完成。
+M04-U0069,04_SECURITY_TENANCY_AND_DATA_GOVERNANCE.md,310,311,,Ownership and deferred surface,list,mapped,O-03C-0390,逐独立字段/条件/禁止/case关联；同义原句才联合source，采用章节关系不冒充逐字段原文,R8S-M04-U0069,veronica-blueprint-kernel-v1-revision-0036,,04_SECURITY_TENANCY_AND_DATA_GOVERNANCE.md,939,940,"- data classification, Conversation/Memory sharing, consent, retention,
+  deletion, audit access, redaction, and no-export semantics, owned by BP03R2;","- data classification, Conversation/Memory sharing, consent, retention,
+  deletion, audit access, redaction, and no-export semantics, owned by BP03R2;",literal_equal,BC-W0390,,Current source定位不证明真实 issuer/current/合法读取或C3完成。
+M04-U0070,04_SECURITY_TENANCY_AND_DATA_GOVERNANCE.md,312,314,,Ownership and deferred surface,list,mapped,O-03C-0391,逐独立字段/条件/禁止/case关联；同义原句才联合source，采用章节关系不冒充逐字段原文,R8S-M04-U0070,veronica-blueprint-kernel-v1-revision-0036,,04_SECURITY_TENANCY_AND_DATA_GOVERNANCE.md,941,943,"- indirect prompt injection, multimedia/active-content handling, opaque
+  pass-through, executable-bearing Skill predicates, transformation safety, and
+  ArtifactScanDecision, owned by BP03R3; and","- indirect prompt injection, multimedia/active-content handling, opaque
+  pass-through, executable-bearing Skill predicates, transformation safety, and
+  ArtifactScanDecision, owned by BP03R3; and",literal_equal,BC-W0391,,Current source定位不证明真实 issuer/current/合法读取或C3完成。
+M04-U0071,04_SECURITY_TENANCY_AND_DATA_GOVERNANCE.md,315,317,,Ownership and deferred surface,list,mapped,O-03C-0392,逐独立字段/条件/禁止/case关联；同义原句才联合source，采用章节关系不冒充逐字段原文,R8S-M04-U0071,veronica-blueprint-kernel-v1-revision-0036,,04_SECURITY_TENANCY_AND_DATA_GOVERNANCE.md,944,946,"- persistence transaction topology, leases, capacity, dispatch uncertainty,
+  reconciliation, secret-store/KMS mechanics, and operational cleanup, owned by
+  BP04 or later Contract/Application work as applicable.","- persistence transaction topology, leases, capacity, dispatch uncertainty,
+  reconciliation, secret-store/KMS mechanics, and operational cleanup, owned by
+  BP04 or later Contract/Application work as applicable.",literal_equal,BC-W0392,,Current source定位不证明真实 issuer/current/合法读取或C3完成。
+M04-U0072,04_SECURITY_TENANCY_AND_DATA_GOVERNANCE.md,319,321,,Ownership and deferred surface,paragraph,mapped,O-03C-0393,逐独立字段/条件/禁止/case关联；同义原句才联合source，采用章节关系不冒充逐字段原文,R8S-M04-U0072,veronica-blueprint-kernel-v1-revision-0036,,04_SECURITY_TENANCY_AND_DATA_GOVERNANCE.md,948,950,"No IAM system, policy engine, KMS, secret store, database, workflow engine,
+Gateway product, Provider SDK, wire representation, or deployment topology is
+selected.","No IAM system, policy engine, KMS, secret store, database, workflow engine,
+Gateway product, Provider SDK, wire representation, or deployment topology is
+selected.",literal_equal,BC-W0393,,Current source定位不证明真实 issuer/current/合法读取或C3完成。
+M04-U0073,04_SECURITY_TENANCY_AND_DATA_GOVERNANCE.md,323,323,,Required fixtures,heading,metadata,,章节/canonical payload边界；package grammar/identity由既有BP00规则核验，非新运行义务,R8S-M04-U0073,veronica-blueprint-kernel-v1-revision-0036,,04_SECURITY_TENANCY_AND_DATA_GOVERNANCE.md,952,952,## Required fixtures,## Required fixtures,literal_equal,,,Current source定位不证明真实 issuer/current/合法读取或C3完成。
+M04-U0074,04_SECURITY_TENANCY_AND_DATA_GOVERNANCE.md,325,325,,F1: issuer projection and admission,heading,metadata,,章节/canonical payload边界；package grammar/identity由既有BP00规则核验，非新运行义务,R8S-M04-U0074,veronica-blueprint-kernel-v1-revision-0036,,04_SECURITY_TENANCY_AND_DATA_GOVERNANCE.md,954,954,### F1: issuer projection and admission,### F1: issuer projection and admission,literal_equal,,,Current source定位不证明真实 issuer/current/合法读取或C3完成。
+M04-U0075,04_SECURITY_TENANCY_AND_DATA_GOVERNANCE.md,327,327,,F1: issuer projection and admission,table,metadata,,用例表头/separator，实际数据行另逐项映射,R8S-M04-U0075,veronica-blueprint-kernel-v1-revision-0036,,04_SECURITY_TENANCY_AND_DATA_GOVERNANCE.md,956,956,| Case | Required result |,| Case | Required result |,literal_equal,,,Current source定位不证明真实 issuer/current/合法读取或C3完成。
+M04-U0076,04_SECURITY_TENANCY_AND_DATA_GOVERNANCE.md,328,328,,F1: issuer projection and admission,table,metadata,,用例表头/separator，实际数据行另逐项映射,R8S-M04-U0076,veronica-blueprint-kernel-v1-revision-0036,,04_SECURITY_TENANCY_AND_DATA_GOVERNANCE.md,957,957,|---|---|,|---|---|,literal_equal,,,Current source定位不证明真实 issuer/current/合法读取或C3完成。
+M04-U0077,04_SECURITY_TENANCY_AND_DATA_GOVERNANCE.md,329,329,,F1: issuer projection and admission,table,mapped,O-03C-0426,逐独立字段/条件/禁止/case关联；同义原句才联合source，采用章节关系不冒充逐字段原文,R8S-M04-U0077,veronica-blueprint-kernel-v1-revision-0036,,04_SECURITY_TENANCY_AND_DATA_GOVERNANCE.md,958,958,"| Intent and Grant from the same exact issuer, product lineage, and current status | May produce one evaluated admission decision; no WorkOrder exists before `admitted` is consumed by BP01. |","| Intent and Grant from the same exact issuer, product lineage, and current status | May produce one evaluated admission decision; no WorkOrder exists before `admitted` is consumed by BP01. |",literal_equal,BC-W0426,,Current source定位不证明真实 issuer/current/合法读取或C3完成。
+M04-U0078,04_SECURITY_TENANCY_AND_DATA_GOVERNANCE.md,330,330,,F1: issuer projection and admission,table,mapped,O-03C-0427,逐独立字段/条件/禁止/case关联；同义原句才联合source，采用章节关系不冒充逐字段原文,R8S-M04-U0078,veronica-blueprint-kernel-v1-revision-0036,,04_SECURITY_TENANCY_AND_DATA_GOVERNANCE.md,959,959,| Intent from BusinessApplication A and Grant from B | Reject as cross-issuer. |,| Intent from BusinessApplication A and Grant from B | Reject as cross-issuer. |,literal_equal,BC-W0427,,Current source定位不证明真实 issuer/current/合法读取或C3完成。
+M04-U0079,04_SECURITY_TENANCY_AND_DATA_GOVERNANCE.md,331,331,,F1: issuer projection and admission,table,mapped,O-03C-0428,逐独立字段/条件/禁止/case关联；同义原句才联合source，采用章节关系不冒充逐字段原文,R8S-M04-U0079,veronica-blueprint-kernel-v1-revision-0036,,04_SECURITY_TENANCY_AND_DATA_GOVERNANCE.md,960,960,| Tenant or Principal belongs to another ClientApplication | Reject as cross-lineage. |,| Tenant or Principal belongs to another ClientApplication | Reject as cross-lineage. |,literal_equal,BC-W0428,,Current source定位不证明真实 issuer/current/合法读取或C3完成。
+M04-U0080,04_SECURITY_TENANCY_AND_DATA_GOVERNANCE.md,332,332,,F1: issuer projection and admission,table,mapped,O-03C-0429,逐独立字段/条件/禁止/case关联；同义原句才联合source，采用章节关系不冒充逐字段原文,R8S-M04-U0080,veronica-blueprint-kernel-v1-revision-0036,,04_SECURITY_TENANCY_AND_DATA_GOVERNANCE.md,961,961,| Service principal supplies an invented Tenant | Reject; service identity does not confer Tenant authority. |,| Service principal supplies an invented Tenant | Reject; service identity does not confer Tenant authority. |,literal_equal,BC-W0429,,Current source定位不证明真实 issuer/current/合法读取或C3完成。
+M04-U0081,04_SECURITY_TENANCY_AND_DATA_GOVERNANCE.md,333,333,,F1: issuer projection and admission,table,mapped,O-03C-0430,逐独立字段/条件/禁止/case关联；同义原句才联合source，采用章节关系不冒充逐字段原文,R8S-M04-U0081,veronica-blueprint-kernel-v1-revision-0036,,04_SECURITY_TENANCY_AND_DATA_GOVERNANCE.md,962,962,"| Status is missing, stale, revoked, superseded, or conflicting | Reject or remain unresolved; never admit. |","| Status is missing, stale, revoked, superseded, or conflicting | Reject or remain unresolved; never admit. |",literal_equal,BC-W0430,,Current source定位不证明真实 issuer/current/合法读取或C3完成。
+M04-U0082,04_SECURITY_TENANCY_AND_DATA_GOVERNANCE.md,334,334,,F1: issuer projection and admission,table,mapped,O-03C-0431,逐独立字段/条件/禁止/case关联；同义原句才联合source，采用章节关系不冒充逐字段原文,R8S-M04-U0082,veronica-blueprint-kernel-v1-revision-0036,,04_SECURITY_TENANCY_AND_DATA_GOVERNANCE.md,963,963,| Same idempotency and same payload | Resolve to the same request/decision. |,| Same idempotency and same payload | Resolve to the same request/decision. |,literal_equal,BC-W0431,,Current source定位不证明真实 issuer/current/合法读取或C3完成。
+M04-U0083,04_SECURITY_TENANCY_AND_DATA_GOVERNANCE.md,335,335,,F1: issuer projection and admission,table,mapped,O-03C-0432,逐独立字段/条件/禁止/case关联；同义原句才联合source，采用章节关系不冒充逐字段原文,R8S-M04-U0083,veronica-blueprint-kernel-v1-revision-0036,,04_SECURITY_TENANCY_AND_DATA_GOVERNANCE.md,964,964,| Same idempotency and different payload | Reject as conflict. |,| Same idempotency and different payload | Reject as conflict. |,literal_equal,BC-W0432,,Current source定位不证明真实 issuer/current/合法读取或C3完成。
+M04-U0084,04_SECURITY_TENANCY_AND_DATA_GOVERNANCE.md,336,336,,F1: issuer projection and admission,table,mapped,O-03C-0433,逐独立字段/条件/禁止/case关联；同义原句才联合source，采用章节关系不冒充逐字段原文,R8S-M04-U0084,veronica-blueprint-kernel-v1-revision-0036,,04_SECURITY_TENANCY_AND_DATA_GOVERNANCE.md,965,965,| BP04 capacity reservation exists without WorkOrder admission | It cannot create a WorkOrder. |,| BP04 capacity reservation exists without WorkOrder admission | It cannot create a WorkOrder. |,literal_equal,BC-W0433,,Current source定位不证明真实 issuer/current/合法读取或C3完成。
+M04-U0085,04_SECURITY_TENANCY_AND_DATA_GOVERNANCE.md,338,338,,F2: authorization contraction,heading,metadata,,章节/canonical payload边界；package grammar/identity由既有BP00规则核验，非新运行义务,R8S-M04-U0085,veronica-blueprint-kernel-v1-revision-0036,,04_SECURITY_TENANCY_AND_DATA_GOVERNANCE.md,967,967,### F2: authorization contraction,### F2: authorization contraction,literal_equal,,,Current source定位不证明真实 issuer/current/合法读取或C3完成。
+M04-U0086,04_SECURITY_TENANCY_AND_DATA_GOVERNANCE.md,340,340,,F2: authorization contraction,table,metadata,,用例表头/separator，实际数据行另逐项映射,R8S-M04-U0086,veronica-blueprint-kernel-v1-revision-0036,,04_SECURITY_TENANCY_AND_DATA_GOVERNANCE.md,956,956,| Case | Required result |,| Case | Required result |,literal_equal,,,Current source定位不证明真实 issuer/current/合法读取或C3完成。
+M04-U0087,04_SECURITY_TENANCY_AND_DATA_GOVERNANCE.md,341,341,,F2: authorization contraction,table,metadata,,用例表头/separator，实际数据行另逐项映射,R8S-M04-U0087,veronica-blueprint-kernel-v1-revision-0036,,04_SECURITY_TENANCY_AND_DATA_GOVERNANCE.md,957,957,|---|---|,|---|---|,literal_equal,,,Current source定位不证明真实 issuer/current/合法读取或C3完成。
+M04-U0088,04_SECURITY_TENANCY_AND_DATA_GOVERNANCE.md,342,342,,F2: authorization contraction,table,mapped,O-03C-0434,逐独立字段/条件/禁止/case关联；同义原句才联合source，采用章节关系不冒充逐字段原文,R8S-M04-U0088,veronica-blueprint-kernel-v1-revision-0036,,04_SECURITY_TENANCY_AND_DATA_GOVERNANCE.md,971,971,| Child grant is a strict same-lineage subset of parent grant | It may be evaluated under current inputs. |,| Child grant is a strict same-lineage subset of parent grant | It may be evaluated under current inputs. |,literal_equal,BC-W0434,,Current source定位不证明真实 issuer/current/合法读取或C3完成。
+M04-U0089,04_SECURITY_TENANCY_AND_DATA_GOVERNANCE.md,343,343,,F2: authorization contraction,table,mapped,O-03C-0435,逐独立字段/条件/禁止/case关联；同义原句才联合source，采用章节关系不冒充逐字段原文,R8S-M04-U0089,veronica-blueprint-kernel-v1-revision-0036,,04_SECURITY_TENANCY_AND_DATA_GOVERNANCE.md,972,972,"| Child or operation widens scope, capability, target, purpose, source cut, time, or use count | Reject. |","| Child or operation widens scope, capability, target, purpose, source cut, time, or use count | Reject. |",literal_equal,BC-W0435,,Current source定位不证明真实 issuer/current/合法读取或C3完成。
+M04-U0090,04_SECURITY_TENANCY_AND_DATA_GOVERNANCE.md,344,344,,F2: authorization contraction,table,mapped,O-03C-0436,逐独立字段/条件/禁止/case关联；同义原句才联合source，采用章节关系不冒充逐字段原文,R8S-M04-U0090,veronica-blueprint-kernel-v1-revision-0036,,04_SECURITY_TENANCY_AND_DATA_GOVERNANCE.md,973,973,| Historical authorization exists but the current grant is revoked | New dispatch is denied or unresolved. |,| Historical authorization exists but the current grant is revoked | New dispatch is denied or unresolved. |,literal_equal,BC-W0436,,Current source定位不证明真实 issuer/current/合法读取或C3完成。
+M04-U0091,04_SECURITY_TENANCY_AND_DATA_GOVERNANCE.md,345,345,,F2: authorization contraction,table,mapped,O-03C-0437,逐独立字段/条件/禁止/case关联；同义原句才联合source，采用章节关系不冒充逐字段原文,R8S-M04-U0091,veronica-blueprint-kernel-v1-revision-0036,,04_SECURITY_TENANCY_AND_DATA_GOVERNANCE.md,974,974,"| Model, Prompt, Context, Tool/Provider output, callback, Audit, or telemetry requests a privileged action | Content or observation supplies no authorization. |","| Model, Prompt, Context, Tool/Provider output, callback, Audit, or telemetry requests a privileged action | Content or observation supplies no authorization. |",literal_equal,BC-W0437,,Current source定位不证明真实 issuer/current/合法读取或C3完成。
+M04-U0092,04_SECURITY_TENANCY_AND_DATA_GOVERNANCE.md,346,346,,F2: authorization contraction,table,mapped,O-03C-0438,逐独立字段/条件/禁止/case关联；同义原句才联合source，采用章节关系不冒充逐字段原文,R8S-M04-U0092,veronica-blueprint-kernel-v1-revision-0036,,04_SECURITY_TENANCY_AND_DATA_GOVERNANCE.md,975,975,| Exact authorized decision and every bound revision remain current at dispatch | The owning dispatch boundary may consume it; no success is inferred. |,| Exact authorized decision and every bound revision remain current at dispatch | The owning dispatch boundary may consume it; no success is inferred. |,literal_equal,BC-W0438,,Current source定位不证明真实 issuer/current/合法读取或C3完成。
+M04-U0093,04_SECURITY_TENANCY_AND_DATA_GOVERNANCE.md,348,348,,F3: finite-use approval and control,heading,metadata,,章节/canonical payload边界；package grammar/identity由既有BP00规则核验，非新运行义务,R8S-M04-U0093,veronica-blueprint-kernel-v1-revision-0036,,04_SECURITY_TENANCY_AND_DATA_GOVERNANCE.md,977,977,### F3: finite-use approval and control,### F3: finite-use approval and control,literal_equal,,,Current source定位不证明真实 issuer/current/合法读取或C3完成。
+M04-U0094,04_SECURITY_TENANCY_AND_DATA_GOVERNANCE.md,350,350,,F3: finite-use approval and control,table,metadata,,用例表头/separator，实际数据行另逐项映射,R8S-M04-U0094,veronica-blueprint-kernel-v1-revision-0036,,04_SECURITY_TENANCY_AND_DATA_GOVERNANCE.md,956,956,| Case | Required result |,| Case | Required result |,literal_equal,,,Current source定位不证明真实 issuer/current/合法读取或C3完成。
+M04-U0095,04_SECURITY_TENANCY_AND_DATA_GOVERNANCE.md,351,351,,F3: finite-use approval and control,table,metadata,,用例表头/separator，实际数据行另逐项映射,R8S-M04-U0095,veronica-blueprint-kernel-v1-revision-0036,,04_SECURITY_TENANCY_AND_DATA_GOVERNANCE.md,957,957,|---|---|,|---|---|,literal_equal,,,Current source定位不证明真实 issuer/current/合法读取或C3完成。
+M04-U0096,04_SECURITY_TENANCY_AND_DATA_GOVERNANCE.md,352,352,,F3: finite-use approval and control,table,mapped,O-03C-0439,逐独立字段/条件/禁止/case关联；同义原句才联合source，采用章节关系不冒充逐字段原文,R8S-M04-U0096,veronica-blueprint-kernel-v1-revision-0036,,04_SECURITY_TENANCY_AND_DATA_GOVERNANCE.md,981,981,| Two different operations race for the final grant use | At most one reservation succeeds under expected-current. |,| Two different operations race for the final grant use | At most one reservation succeeds under expected-current. |,literal_equal,BC-W0439,,Current source定位不证明真实 issuer/current/合法读取或C3完成。
+M04-U0097,04_SECURITY_TENANCY_AND_DATA_GOVERNANCE.md,353,353,,F3: finite-use approval and control,table,mapped,O-03C-0440,逐独立字段/条件/禁止/case关联；同义原句才联合source，采用章节关系不冒充逐字段原文,R8S-M04-U0097,veronica-blueprint-kernel-v1-revision-0036,,04_SECURITY_TENANCY_AND_DATA_GOVERNANCE.md,982,982,| Same reservation payload is retried | Resolve idempotently; do not consume twice. |,| Same reservation payload is retried | Resolve idempotently; do not consume twice. |,literal_equal,BC-W0440,,Current source定位不证明真实 issuer/current/合法读取或C3完成。
+M04-U0098,04_SECURITY_TENANCY_AND_DATA_GOVERNANCE.md,354,354,,F3: finite-use approval and control,table,mapped,O-03C-0441,逐独立字段/条件/禁止/case关联；同义原句才联合source，采用章节关系不冒充逐字段原文,R8S-M04-U0098,veronica-blueprint-kernel-v1-revision-0036,,04_SECURITY_TENANCY_AND_DATA_GOVERNANCE.md,983,983,| Authorization decision is denied or unresolved and no authorized decision committed | One explicit release successor may restore semantic availability. |,| Authorization decision is denied or unresolved and no authorized decision committed | One explicit release successor may restore semantic availability. |,literal_equal,BC-W0441,,Current source定位不证明真实 issuer/current/合法读取或C3完成。
+M04-U0099,04_SECURITY_TENANCY_AND_DATA_GOVERNANCE.md,355,355,,F3: finite-use approval and control,table,mapped,O-03C-0442,逐独立字段/条件/禁止/case关联；同义原句才联合source，采用章节关系不冒充逐字段原文,R8S-M04-U0099,veronica-blueprint-kernel-v1-revision-0036,,04_SECURITY_TENANCY_AND_DATA_GOVERNANCE.md,984,984,"| Authorization committed but dispatch later fails, times out, or remains unknown | Keep the use consumed; execution observations cannot restore approval. |","| Authorization committed but dispatch later fails, times out, or remains unknown | Keep the use consumed; execution observations cannot restore approval. |",literal_equal,BC-W0442,,Current source定位不证明真实 issuer/current/合法读取或C3完成。
+M04-U0100,04_SECURITY_TENANCY_AND_DATA_GOVERNANCE.md,356,356,,F3: finite-use approval and control,table,mapped,O-03C-0443,逐独立字段/条件/禁止/case关联；同义原句才联合source，采用章节关系不冒充逐字段原文,R8S-M04-U0100,veronica-blueprint-kernel-v1-revision-0036,,04_SECURITY_TENANCY_AND_DATA_GOVERNANCE.md,985,985,| Audit claims the use was restored | Audit does not change the grant/use chain. |,| Audit claims the use was restored | Audit does not change the grant/use chain. |,literal_equal,BC-W0443,,Current source定位不证明真实 issuer/current/合法读取或C3完成。
+M04-U0101,04_SECURITY_TENANCY_AND_DATA_GOVERNANCE.md,357,357,,F3: finite-use approval and control,table,mapped,O-03C-0444,逐独立字段/条件/禁止/case关联；同义原句才联合source，采用章节关系不冒充逐字段原文,R8S-M04-U0101,veronica-blueprint-kernel-v1-revision-0036,,04_SECURITY_TENANCY_AND_DATA_GOVERNANCE.md,986,986,| Safety intervention narrows or pauses an authorized boundary | It may be evaluated only under an accepted reduction rule. |,| Safety intervention narrows or pauses an authorized boundary | It may be evaluated only under an accepted reduction rule. |,literal_equal,BC-W0444,,Current source定位不证明真实 issuer/current/合法读取或C3完成。
+M04-U0102,04_SECURITY_TENANCY_AND_DATA_GOVERNANCE.md,358,358,,F3: finite-use approval and control,table,mapped,O-03C-0445,逐独立字段/条件/禁止/case关联；同义原句才联合source，采用章节关系不冒充逐字段原文,R8S-M04-U0102,veronica-blueprint-kernel-v1-revision-0036,,04_SECURITY_TENANCY_AND_DATA_GOVERNANCE.md,987,987,"| Safety intervention adds capability, Credential, Tenant scope, or execution control | Reject. |","| Safety intervention adds capability, Credential, Tenant scope, or execution control | Reject. |",literal_equal,BC-W0445,,Current source定位不证明真实 issuer/current/合法读取或C3完成。
+M04-U0103,04_SECURITY_TENANCY_AND_DATA_GOVERNANCE.md,360,360,,F4: Credential separation,heading,metadata,,章节/canonical payload边界；package grammar/identity由既有BP00规则核验，非新运行义务,R8S-M04-U0103,veronica-blueprint-kernel-v1-revision-0036,,04_SECURITY_TENANCY_AND_DATA_GOVERNANCE.md,989,989,### F4: Credential separation,### F4: Credential separation,literal_equal,,,Current source定位不证明真实 issuer/current/合法读取或C3完成。
+M04-U0104,04_SECURITY_TENANCY_AND_DATA_GOVERNANCE.md,362,362,,F4: Credential separation,table,metadata,,用例表头/separator，实际数据行另逐项映射,R8S-M04-U0104,veronica-blueprint-kernel-v1-revision-0036,,04_SECURITY_TENANCY_AND_DATA_GOVERNANCE.md,956,956,| Case | Required result |,| Case | Required result |,literal_equal,,,Current source定位不证明真实 issuer/current/合法读取或C3完成。
+M04-U0105,04_SECURITY_TENANCY_AND_DATA_GOVERNANCE.md,363,363,,F4: Credential separation,table,metadata,,用例表头/separator，实际数据行另逐项映射,R8S-M04-U0105,veronica-blueprint-kernel-v1-revision-0036,,04_SECURITY_TENANCY_AND_DATA_GOVERNANCE.md,957,957,|---|---|,|---|---|,literal_equal,,,Current source定位不证明真实 issuer/current/合法读取或C3完成。
+M04-U0106,04_SECURITY_TENANCY_AND_DATA_GOVERNANCE.md,364,364,,F4: Credential separation,table,mapped,O-03C-0446,逐独立字段/条件/禁止/case关联；同义原句才联合source，采用章节关系不冒充逐字段原文,R8S-M04-U0106,veronica-blueprint-kernel-v1-revision-0036,,04_SECURITY_TENANCY_AND_DATA_GOVERNANCE.md,993,993,| Exact operation needs one exact CredentialRevision for one resource/action | A current contracted CredentialGrant may be issued. |,| Exact operation needs one exact CredentialRevision for one resource/action | A current contracted CredentialGrant may be issued. |,literal_equal,BC-W0446,,Current source定位不证明真实 issuer/current/合法读取或C3完成。
+M04-U0107,04_SECURITY_TENANCY_AND_DATA_GOVERNANCE.md,365,365,,F4: Credential separation,table,mapped,O-03C-0447,逐独立字段/条件/禁止/case关联；同义原句才联合source，采用章节关系不冒充逐字段原文,R8S-M04-U0107,veronica-blueprint-kernel-v1-revision-0036,,04_SECURITY_TENANCY_AND_DATA_GOVERNANCE.md,994,994,| CredentialRef exists but no grant exists | Reject use. |,| CredentialRef exists but no grant exists | Reject use. |,literal_equal,BC-W0447,,Current source定位不证明真实 issuer/current/合法读取或C3完成。
+M04-U0108,04_SECURITY_TENANCY_AND_DATA_GOVERNANCE.md,366,366,,F4: Credential separation,table,mapped,O-03C-0448,逐独立字段/条件/禁止/case关联；同义原句才联合source，采用章节关系不冒充逐字段原文,R8S-M04-U0108,veronica-blueprint-kernel-v1-revision-0036,,04_SECURITY_TENANCY_AND_DATA_GOVERNANCE.md,995,995,"| Grant purpose, operation, Binding, resource, action, lineage, version, or revocation watermark drifts | Reject and require a new decision. |","| Grant purpose, operation, Binding, resource, action, lineage, version, or revocation watermark drifts | Reject and require a new decision. |",literal_equal,BC-W0448,,Current source定位不证明真实 issuer/current/合法读取或C3完成。
+M04-U0109,04_SECURITY_TENANCY_AND_DATA_GOVERNANCE.md,367,367,,F4: Credential separation,table,mapped,O-03C-0449,逐独立字段/条件/禁止/case关联；同义原句才联合source，采用章节关系不冒充逐字段原文,R8S-M04-U0109,veronica-blueprint-kernel-v1-revision-0036,,04_SECURITY_TENANCY_AND_DATA_GOVERNANCE.md,996,996,| Provider reports that a secret worked previously | Treat as observation only; it grants no current use. |,| Provider reports that a secret worked previously | Treat as observation only; it grants no current use. |,literal_equal,BC-W0449,,Current source定位不证明真实 issuer/current/合法读取或C3完成。
+M04-U0110,04_SECURITY_TENANCY_AND_DATA_GOVERNANCE.md,368,368,,F4: Credential separation,table,mapped,O-03C-0450,逐独立字段/条件/禁止/case关联；同义原句才联合source，采用章节关系不冒充逐字段原文,R8S-M04-U0110,veronica-blueprint-kernel-v1-revision-0036,,04_SECURITY_TENANCY_AND_DATA_GOVERNANCE.md,997,997,| Two resolutions race for the final permitted use | At most one reservation and material release succeeds. |,| Two resolutions race for the final permitted use | At most one reservation and material release succeeds. |,literal_equal,BC-W0450,,Current source定位不证明真实 issuer/current/合法读取或C3完成。
+M04-U0111,04_SECURITY_TENANCY_AND_DATA_GOVERNANCE.md,369,369,,F4: Credential separation,table,mapped,O-03C-0451,逐独立字段/条件/禁止/case关联；同义原句才联合source，采用章节关系不冒充逐字段原文,R8S-M04-U0111,veronica-blueprint-kernel-v1-revision-0036,,04_SECURITY_TENANCY_AND_DATA_GOVERNANCE.md,998,998,| Material-release state is unknown | Keep the reservation unavailable; do not re-resolve by inference. |,| Material-release state is unknown | Keep the reservation unavailable; do not re-resolve by inference. |,literal_equal,BC-W0451,,Current source定位不证明真实 issuer/current/合法读取或C3完成。
+M04-U0112,04_SECURITY_TENANCY_AND_DATA_GOVERNANCE.md,370,370,,F4: Credential separation,table,mapped,O-03C-0452,逐独立字段/条件/禁止/case关联；同义原句才联合source，采用章节关系不冒充逐字段原文,R8S-M04-U0112,veronica-blueprint-kernel-v1-revision-0036,,04_SECURITY_TENANCY_AND_DATA_GOVERNANCE.md,999,999,"| Long-lived plaintext appears in model Context, log, telemetry, Audit payload, or persistent Sandbox state | Reject the design and treat the exposure as a security failure. |","| Long-lived plaintext appears in model Context, log, telemetry, Audit payload, or persistent Sandbox state | Reject the design and treat the exposure as a security failure. |",literal_equal,BC-W0452,,Current source定位不证明真实 issuer/current/合法读取或C3完成。
+M04-U0113,04_SECURITY_TENANCY_AND_DATA_GOVERNANCE.md,371,371,,F4: Credential separation,table,mapped,O-03C-0453,逐独立字段/条件/禁止/case关联；同义原句才联合source，采用章节关系不冒充逐字段原文,R8S-M04-U0113,veronica-blueprint-kernel-v1-revision-0036,,04_SECURITY_TENANCY_AND_DATA_GOVERNANCE.md,1000,1000,| Adapter resolves a protected Ref within an exact current grant | It may enforce that one operation but gains no grant-minting authority. |,| Adapter resolves a protected Ref within an exact current grant | It may enforce that one operation but gains no grant-minting authority. |,literal_equal,BC-W0453,,Current source定位不证明真实 issuer/current/合法读取或C3完成。
+M04-U0114,04_SECURITY_TENANCY_AND_DATA_GOVERNANCE.md,373,373,,F5: cross-slice non-authority,heading,metadata,,章节/canonical payload边界；package grammar/identity由既有BP00规则核验，非新运行义务,R8S-M04-U0114,veronica-blueprint-kernel-v1-revision-0036,,04_SECURITY_TENANCY_AND_DATA_GOVERNANCE.md,1002,1002,### F5: cross-slice non-authority,### F5: cross-slice non-authority,literal_equal,,,Current source定位不证明真实 issuer/current/合法读取或C3完成。
+M04-U0115,04_SECURITY_TENANCY_AND_DATA_GOVERNANCE.md,375,375,,F5: cross-slice non-authority,table,metadata,,用例表头/separator，实际数据行另逐项映射,R8S-M04-U0115,veronica-blueprint-kernel-v1-revision-0036,,04_SECURITY_TENANCY_AND_DATA_GOVERNANCE.md,956,956,| Case | Required result |,| Case | Required result |,literal_equal,,,Current source定位不证明真实 issuer/current/合法读取或C3完成。
+M04-U0116,04_SECURITY_TENANCY_AND_DATA_GOVERNANCE.md,376,376,,F5: cross-slice non-authority,table,metadata,,用例表头/separator，实际数据行另逐项映射,R8S-M04-U0116,veronica-blueprint-kernel-v1-revision-0036,,04_SECURITY_TENANCY_AND_DATA_GOVERNANCE.md,957,957,|---|---|,|---|---|,literal_equal,,,Current source定位不证明真实 issuer/current/合法读取或C3完成。
+M04-U0117,04_SECURITY_TENANCY_AND_DATA_GOVERNANCE.md,377,377,,F5: cross-slice non-authority,table,mapped,O-03C-0454,逐独立字段/条件/禁止/case关联；同义原句才联合source，采用章节关系不冒充逐字段原文,R8S-M04-U0117,veronica-blueprint-kernel-v1-revision-0036,,04_SECURITY_TENANCY_AND_DATA_GOVERNANCE.md,1006,1006,"| Admission is `admitted` | It does not imply capacity, dispatch, execution success, usage, data access, or maturity. |","| Admission is `admitted` | It does not imply capacity, dispatch, execution success, usage, data access, or maturity. |",literal_equal,BC-W0454,,Current source定位不证明真实 issuer/current/合法读取或C3完成。
+M04-U0118,04_SECURITY_TENANCY_AND_DATA_GOVERNANCE.md,378,378,,F5: cross-slice non-authority,table,mapped,O-03C-0455,逐独立字段/条件/禁止/case关联；同义原句才联合source，采用章节关系不冒充逐字段原文,R8S-M04-U0118,veronica-blueprint-kernel-v1-revision-0036,,04_SECURITY_TENANCY_AND_DATA_GOVERNANCE.md,1007,1007,"| Approval is `granted` | It does not imply operation authorization, Credential use, or execution transition. |","| Approval is `granted` | It does not imply operation authorization, Credential use, or execution transition. |",literal_equal,BC-W0455,,Current source定位不证明真实 issuer/current/合法读取或C3完成。
+M04-U0119,04_SECURITY_TENANCY_AND_DATA_GOVERNANCE.md,379,379,,F5: cross-slice non-authority,table,mapped,O-03C-0456,逐独立字段/条件/禁止/case关联；同义原句才联合source，采用章节关系不冒充逐字段原文,R8S-M04-U0119,veronica-blueprint-kernel-v1-revision-0036,,04_SECURITY_TENANCY_AND_DATA_GOVERNANCE.md,1008,1008,"| CredentialGrant is current | It does not imply capability eligibility, operation success, or safe content. |","| CredentialGrant is current | It does not imply capability eligibility, operation success, or safe content. |",literal_equal,BC-W0456,,Current source定位不证明真实 issuer/current/合法读取或C3完成。
+M04-U0120,04_SECURITY_TENANCY_AND_DATA_GOVERNANCE.md,380,380,,F5: cross-slice non-authority,table,mapped,O-03C-0457,逐独立字段/条件/禁止/case关联；同义原句才联合source，采用章节关系不冒充逐字段原文,R8S-M04-U0120,veronica-blueprint-kernel-v1-revision-0036,,04_SECURITY_TENANCY_AND_DATA_GOVERNANCE.md,1009,1009,| BP04 reconciles a reservation or Credential delivery observation | It supplies an accepted reliability input only; it cannot rewrite BP03 decisions. |,| BP04 reconciles a reservation or Credential delivery observation | It supplies an accepted reliability input only; it cannot rewrite BP03 decisions. |,literal_equal,BC-W0457,,Current source定位不证明真实 issuer/current/合法读取或C3完成。
+M04-U0121,04_SECURITY_TENANCY_AND_DATA_GOVERNANCE.md,381,381,,F5: cross-slice non-authority,table,mapped,O-03C-0458,逐独立字段/条件/禁止/case关联；同义原句才联合source，采用章节关系不冒充逐字段原文,R8S-M04-U0121,veronica-blueprint-kernel-v1-revision-0036,,04_SECURITY_TENANCY_AND_DATA_GOVERNANCE.md,1010,1010,| A later BP03R1-R3 predicate is absent or unknown | Its dependent operation fails closed; this document does not fabricate it. |,| A later BP03R1-R3 predicate is absent or unknown | Its dependent operation fails closed; this document does not fabricate it. |,literal_equal,BC-W0458,,Current source定位不证明真实 issuer/current/合法读取或C3完成。
+MD-U0698,DECISIONS.md,1355,1355,ADR-BP03-001-R1,Consequences,marker,metadata,,章节/canonical payload边界；package grammar/identity由既有BP00规则核验，非新运行义务,R8S-MD-U0698,veronica-blueprint-kernel-v1-revision-0036,ADR-BP03-001-R6,DECISIONS.md,1477,1477,<!-- ADR-CANONICAL-START:ADR-BP03-001-R6 -->,<!-- ADR-CANONICAL-START:ADR-BP03-001-R1 -->,blueprint_revision_or_current_edit,,,Current source定位不证明真实 issuer/current/合法读取或C3完成。
+MD-U0699,DECISIONS.md,1356,1356,ADR-BP03-001-R1,Commercial projection admission and operation authorization contraction,heading,metadata,,章节/canonical payload边界；package grammar/identity由既有BP00规则核验，非新运行义务,R8S-MD-U0699,veronica-blueprint-kernel-v1-revision-0036,ADR-BP03-001-R6,DECISIONS.md,1478,1478,## Commercial projection admission and authoritative grant contraction,## Commercial projection admission and operation authorization contraction,blueprint_revision_or_current_edit,,,r36 未找到原文；保留 unknown。
+MD-U0700,DECISIONS.md,1358,1358,ADR-BP03-001-R1,Commercial projection admission and operation authorization contraction,list,metadata,,有效ADR identity/语义owner metadata；不据此推断每个payload事实发行writer,R8S-MD-U0700,veronica-blueprint-kernel-v1-revision-0036,ADR-BP03-001-R6,DECISIONS.md,1480,1480,- Decision Revision identity: `ADR-BP03-001-R6`,- Decision Revision identity: `ADR-BP03-001-R1`,blueprint_revision_or_current_edit,,,Current source定位不证明真实 issuer/current/合法读取或C3完成。
+MD-U0701,DECISIONS.md,1359,1359,ADR-BP03-001-R1,Commercial projection admission and operation authorization contraction,list,metadata,,有效ADR identity/语义owner metadata；不据此推断每个payload事实发行writer,R8S-MD-U0701,veronica-blueprint-kernel-v1-revision-0036,ADR-BP03-001-R6,DECISIONS.md,1481,1481,- Owner: BP03 Authorization Authority,- Owner: BP03 Authorization Authority,literal_equal,,,Current source定位不证明真实 issuer/current/合法读取或C3完成。
+MD-U0702,DECISIONS.md,1361,1361,ADR-BP03-001-R1,Context,heading,metadata,,章节/canonical payload边界；package grammar/identity由既有BP00规则核验，非新运行义务,R8S-MD-U0702,veronica-blueprint-kernel-v1-revision-0036,ADR-BP03-001-R6,DECISIONS.md,1483,1483,### Context,### Context,literal_equal,,,Current source定位不证明真实 issuer/current/合法读取或C3完成。
+MD-U0703,DECISIONS.md,1363,1369,ADR-BP03-001-R1,Context,paragraph,context,,对应ADR背景/问题界面；随后Decision/Consequence/case逐项映射，背景不新增事实发行writer,R8S-MD-U0703,veronica-blueprint-kernel-v1-revision-0036,ADR-BP03-001-R6,DECISIONS.md,1485,1491,"BP00 separates BusinessApplication commercial authority from Veronica decisions
+and fixes product-scoped lineage, actor identity, scope non-grant, and fail-closed
+unknown inputs. BP01 creates a WorkOrder only after accepted admission and
+requires current final authorization for side effects. BP02 supplies exact
+capability and lifecycle references. The missing boundary is the immutable
+projection, admission, and reduction-only authorization chain that connects
+those facts without transferring their authority.","BP00 separates BusinessApplication commercial authority from Veronica decisions
+and fixes product-scoped lineage, actor identity, scope non-grant, and fail-closed
+unknown inputs. BP01 creates a WorkOrder only after accepted admission and
+requires current final authorization for side effects. BP02 supplies exact
+capability and lifecycle references. The missing boundary is the immutable
+projection, admission, and reduction-only authorization chain that connects
+those facts without transferring their authority.",literal_equal,,,Current source定位不证明真实 issuer/current/合法读取或C3完成。
+MD-U0704,DECISIONS.md,1371,1371,ADR-BP03-001-R1,Decision,heading,metadata,,章节/canonical payload边界；package grammar/identity由既有BP00规则核验，非新运行义务,R8S-MD-U0704,veronica-blueprint-kernel-v1-revision-0036,ADR-BP03-001-R6,DECISIONS.md,1493,1493,### Decision,### Decision,literal_equal,,,Current source定位不证明真实 issuer/current/合法读取或C3完成。
+MD-U0705,DECISIONS.md,1373,1380,ADR-BP03-001-R1,Decision,paragraph,mapped,O-03C-0007|O-03C-0008|O-03C-0009|O-03C-0010|O-03C-0011|O-03C-0012|O-03C-0013|O-03C-0014|O-03C-0015|O-03C-0016|O-03C-0017|O-03C-0018|O-03C-0020|O-03C-0021|O-03C-0022|O-03C-0023|O-03C-0024|O-03C-0397,逐独立字段/条件/禁止/case关联；同义原句才联合source，采用章节关系不冒充逐字段原文,R8S-MD-U0705,veronica-blueprint-kernel-v1-revision-0036,ADR-BP03-001-R6,DECISIONS.md,1495,1502,"`ExecutionIntent` and `ExecutionGrant`, including issuer-current status, remain
+facts of exactly one BusinessApplication. Veronica-owned
+`ExecutionIntentSnapshot`, `ExecutionGrantSnapshot`, and
+`ExecutionGrantStatusSnapshot` are immutable verified projections of exact source
+identities and revisions. They bind issuer, product-scoped lineage, source
+Digest or protected integrity reference, verification reason, and applicable
+freshness, supersession, expiry, and revocation inputs. A projection never
+extends, restores, widens, merges, or replaces the commercial source fact.","`ExecutionIntent` and `ExecutionGrant`, including issuer-current status, remain
+facts of exactly one BusinessApplication. Veronica-owned
+`ExecutionIntentSnapshot`, `ExecutionGrantSnapshot`, and
+`ExecutionGrantStatusSnapshot` are immutable verified projections of exact source
+identities and revisions. They bind issuer, product-scoped lineage, source
+Digest or protected integrity reference, verification reason, and applicable
+freshness, supersession, expiry, and revocation inputs. A projection never
+extends, restores, widens, merges, or replaces the commercial source fact.",literal_equal,BC-W0007|BC-W0008|BC-W0009|BC-W0010|BC-W0011|BC-W0012|BC-W0013|BC-W0014|BC-W0015|BC-W0016|BC-W0017|BC-W0018|BC-W0020|BC-W0021|BC-W0022|BC-W0023|BC-W0024|BC-W0397,,Current source定位不证明真实 issuer/current/合法读取或C3完成。
+MD-U0706,DECISIONS.md,1382,1389,ADR-BP03-001-R1,Decision,paragraph,mapped,O-03C-0050|O-03C-0051|O-03C-0052|O-03C-0053|O-03C-0054|O-03C-0055|O-03C-0056|O-03C-0057|O-03C-0058|O-03C-0059|O-03C-0060|O-03C-0061|O-03C-0062|O-03C-0063|O-03C-0064|O-03C-0065|O-03C-0069|O-03C-0070|O-03C-0071|O-03C-0072|O-03C-0073|O-03C-0074|O-03C-0075|O-03C-0076|O-03C-0091|O-03C-0398,逐独立字段/条件/禁止/case关联；同义原句才联合source，采用章节关系不冒充逐字段原文,R8S-MD-U0706,veronica-blueprint-kernel-v1-revision-0036,ADR-BP03-001-R6,DECISIONS.md,1504,1511,"A `WorkOrderAdmissionRequest` binds one planned WorkOrder under expected-absence,
+the exact projections, actor, lineage, purpose, requested capability boundary,
+current policy inputs, idempotency identity, and payload Digest. Only BP03
+Authorization Authority issues `WorkOrderAdmissionDecision` with exact outcome
+`admitted`, `rejected`, or `unresolved`. The decision binds all current inputs,
+reason, authority, idempotency, payload Digest, and expected-absence. Only BP01
+may consume one current `admitted` decision to create the WorkOrder. Rejected or
+unresolved decisions, and BP04 capacity admission, create no execution fact.","A `WorkOrderAdmissionRequest` binds one planned WorkOrder under expected-absence,
+the exact projections, actor, lineage, purpose, requested capability boundary,
+current policy inputs, idempotency identity, and payload Digest. Only BP03
+Authorization Authority issues `WorkOrderAdmissionDecision` with exact outcome
+`admitted`, `rejected`, or `unresolved`. The decision binds all current inputs,
+reason, authority, idempotency, payload Digest, and expected-absence. Only BP01
+may consume one current `admitted` decision to create the WorkOrder. Rejected or
+unresolved decisions, and BP04 capacity admission, create no execution fact.",literal_equal,BC-W0050|BC-W0051|BC-W0052|BC-W0053|BC-W0054|BC-W0055|BC-W0056|BC-W0057|BC-W0058|BC-W0059|BC-W0060|BC-W0061|BC-W0062|BC-W0063|BC-W0064|BC-W0065|BC-W0069|BC-W0070|BC-W0071|BC-W0072|BC-W0073|BC-W0074|BC-W0075|BC-W0076|BC-W0091|BC-W0398,,Current source定位不证明真实 issuer/current/合法读取或C3完成。
+MD-U0707,DECISIONS.md,1391,1397,ADR-BP03-001-R1,Decision,paragraph,mapped,O-03C-0092|O-03C-0093|O-03C-0094|O-03C-0095|O-03C-0096|O-03C-0097|O-03C-0098|O-03C-0099|O-03C-0100|O-03C-0101|O-03C-0102|O-03C-0103|O-03C-0104|O-03C-0105|O-03C-0106|O-03C-0107|O-03C-0108|O-03C-0109|O-03C-0110|O-03C-0111|O-03C-0112|O-03C-0113|O-03C-0114|O-03C-0115|O-03C-0116|O-03C-0117|O-03C-0119|O-03C-0394|O-03C-0395|O-03C-0481|O-03C-0482|O-03C-0483|O-03C-0484|O-03C-0485|O-03C-0486|O-03C-0487|O-03C-0488|O-03C-0489|O-03C-0490|O-03C-0491|O-03C-0492|O-03C-0493|O-03C-0494|O-03C-0495|O-03C-0496|O-03C-0497|O-03C-0498|O-03C-0499|O-03C-0500|O-03C-0501|O-03C-0502,逐独立字段/条件/禁止/case关联；同义原句才联合source，采用章节关系不冒充逐字段原文,R8S-MD-U0707,veronica-blueprint-kernel-v1-revision-0036,ADR-BP03-001-R6,DECISIONS.md,1513,1519,"The minimum reduction-only chain is `ExecutionGrantSnapshot ->
+WorkOrderCapabilityGrant -> AgentRunCapabilityGrant ->
+OperationAuthorizationDecision -> CredentialGrant when required`. Every
+successor binds its exact upstream revision, lineage, WorkOrder/AgentRun, actor,
+capability and lifecycle references, operation/target, purpose, source cut,
+current policy inputs, time/use boundary, idempotency, payload Digest, and
+expected-current predecessor. An absent dimension is not a wildcard.","The minimum reduction-only chain is `ExecutionGrantSnapshot ->
+WorkOrderCapabilityGrant -> AgentRunCapabilityGrant ->
+OperationAuthorizationDecision -> CredentialGrant when required`. Every
+successor binds its exact upstream revision, lineage, WorkOrder/AgentRun, actor,
+capability and lifecycle references, operation/target, purpose, source cut,
+current policy inputs, time/use boundary, idempotency, payload Digest, and
+expected-current predecessor. An absent dimension is not a wildcard.",literal_equal,BC-W0092|BC-W0093|BC-W0094|BC-W0095|BC-W0096|BC-W0097|BC-W0098|BC-W0099|BC-W0100|BC-W0101|BC-W0102|BC-W0103|BC-W0104|BC-W0105|BC-W0106|BC-W0107|BC-W0108|BC-W0109|BC-W0110|BC-W0111|BC-W0112|BC-W0113|BC-W0114|BC-W0115|BC-W0116|BC-W0117|BC-W0119|BC-W0394|BC-W0395|BC-W0481|BC-W0482|BC-W0483|BC-W0484|BC-W0485|BC-W0486|BC-W0487|BC-W0488|BC-W0489|BC-W0490|BC-W0491|BC-W0492|BC-W0493|BC-W0494|BC-W0495|BC-W0496|BC-W0497|BC-W0498|BC-W0499|BC-W0500|BC-W0501|BC-W0502,,Current source定位不证明真实 issuer/current/合法读取或C3完成。
+MD-U0708,DECISIONS.md,1399,1405,ADR-BP03-001-R1,Decision,paragraph,mapped,O-03C-0120|O-03C-0121|O-03C-0125|O-03C-0126|O-03C-0128|O-03C-0129|O-03C-0130|O-03C-0131|O-03C-0132|O-03C-0133|O-03C-0134|O-03C-0136|O-03C-0141|O-03C-0142|O-03C-0145|O-03C-0147|O-03C-0148|O-03C-0149|O-03C-0399,逐独立字段/条件/禁止/case关联；同义原句才联合source，采用章节关系不冒充逐字段原文,R8S-MD-U0708,veronica-blueprint-kernel-v1-revision-0036,ADR-BP03-001-R6,DECISIONS.md,1521,1527,"Only BP03 Authorization Authority issues `OperationAuthorizationDecision` with
+exact outcome `authorized`, `denied`, or `unresolved`. Every side-effecting
+dispatch consumes one exact current authorized decision and revalidates its
+bound revisions. The decision does not dispatch, transition, complete,
+reconcile, deliver, or account for work. Historical authorization, model intent,
+Context content, Provider/Tool output, callback, Audit, recording, or telemetry
+cannot authorize a current operation.","Only BP03 Authorization Authority issues `OperationAuthorizationDecision` with
+exact outcome `authorized`, `denied`, or `unresolved`. Every side-effecting
+dispatch consumes one exact current authorized decision and revalidates its
+bound revisions. The decision does not dispatch, transition, complete,
+reconcile, deliver, or account for work. Historical authorization, model intent,
+Context content, Provider/Tool output, callback, Audit, recording, or telemetry
+cannot authorize a current operation.",literal_equal,BC-W0120|BC-W0121|BC-W0125|BC-W0126|BC-W0128|BC-W0129|BC-W0130|BC-W0131|BC-W0132|BC-W0133|BC-W0134|BC-W0136|BC-W0141|BC-W0142|BC-W0145|BC-W0147|BC-W0148|BC-W0149|BC-W0399,,Current source定位不证明真实 issuer/current/合法读取或C3完成。
+MD-U0709,DECISIONS.md,1407,1411,ADR-BP03-001-R1,Decision,paragraph,mapped,O-03C-0151|O-03C-0152|O-03C-0153|O-03C-0154|O-03C-0155|O-03C-0156|O-03C-0157|O-03C-0158|O-03C-0159|O-03C-0160|O-03C-0161|O-03C-0162|O-03C-0163|O-03C-0164|O-03C-0400|O-03C-0401,逐独立字段/条件/禁止/case关联；同义原句才联合source，采用章节关系不冒充逐字段原文,R8S-MD-U0709,veronica-blueprint-kernel-v1-revision-0036,ADR-BP03-001-R6,DECISIONS.md,1529,1533,"Missing, stale, revoked, expired, superseded, conflicting, widened,
+cross-issuer, cross-lineage, cross-WorkOrder, cross-AgentRun, cross-operation,
+cross-target, or unresolvable input fails closed. Same-idempotency same-payload
+replay resolves to the same request/decision; different payload is a conflict.
+Revocation blocks new consumption without rewriting history.","Missing, stale, revoked, expired, superseded, conflicting, widened,
+cross-issuer, cross-lineage, cross-WorkOrder, cross-AgentRun, cross-operation,
+cross-target, or unresolvable input fails closed. Same-idempotency same-payload
+replay resolves to the same request/decision; different payload is a conflict.
+Revocation blocks new consumption without rewriting history.",literal_equal,BC-W0151|BC-W0152|BC-W0153|BC-W0154|BC-W0155|BC-W0156|BC-W0157|BC-W0158|BC-W0159|BC-W0160|BC-W0161|BC-W0162|BC-W0163|BC-W0164|BC-W0400|BC-W0401,,Current source定位不证明真实 issuer/current/合法读取或C3完成。
+MD-U0710,DECISIONS.md,1413,1413,ADR-BP03-001-R1,Required fixtures,heading,metadata,,章节/canonical payload边界；package grammar/identity由既有BP00规则核验，非新运行义务,R8S-MD-U0710,veronica-blueprint-kernel-v1-revision-0036,ADR-BP03-001-R6,DECISIONS.md,1712,1712,### Required fixtures,### Required fixtures,literal_equal,,,Current source定位不证明真实 issuer/current/合法读取或C3完成。
+MD-U0711,DECISIONS.md,1415,1415,ADR-BP03-001-R1,Required fixtures,table,metadata,,用例表头/separator，实际数据行另逐项映射,R8S-MD-U0711,veronica-blueprint-kernel-v1-revision-0036,ADR-BP03-001-R6,DECISIONS.md,1714,1714,| Case | Required result |,| Case | Required result |,literal_equal,,,Current source定位不证明真实 issuer/current/合法读取或C3完成。
+MD-U0712,DECISIONS.md,1416,1416,ADR-BP03-001-R1,Required fixtures,table,metadata,,用例表头/separator，实际数据行另逐项映射,R8S-MD-U0712,veronica-blueprint-kernel-v1-revision-0036,ADR-BP03-001-R6,DECISIONS.md,1715,1715,|---|---|,|---|---|,literal_equal,,,Current source定位不证明真实 issuer/current/合法读取或C3完成。
+MD-U0713,DECISIONS.md,1417,1417,ADR-BP03-001-R1,Required fixtures,table,mapped,O-03C-0459,逐独立字段/条件/禁止/case关联；同义原句才联合source，采用章节关系不冒充逐字段原文,R8S-MD-U0713,veronica-blueprint-kernel-v1-revision-0036,ADR-BP03-001-R6,DECISIONS.md,1716,1716,"| Intent and Grant bind the same issuer, lineage, and current status | May yield one admission decision; only BP01 creates a WorkOrder after `admitted`. |","| Intent and Grant bind the same issuer, lineage, and current status | May yield one admission decision; only BP01 creates a WorkOrder after `admitted`. |",literal_equal,BC-W0459,,Current source定位不证明真实 issuer/current/合法读取或C3完成。
+MD-U0714,DECISIONS.md,1418,1418,ADR-BP03-001-R1,Required fixtures,table,mapped,O-03C-0460,逐独立字段/条件/禁止/case关联；同义原句才联合source，采用章节关系不冒充逐字段原文,R8S-MD-U0714,veronica-blueprint-kernel-v1-revision-0036,ADR-BP03-001-R6,DECISIONS.md,1717,1717,"| Intent issuer, ClientApplication, Tenant, or Principal conflicts with the Grant | Reject as cross-authority or cross-lineage. |","| Intent issuer, ClientApplication, Tenant, or Principal conflicts with the Grant | Reject as cross-authority or cross-lineage. |",literal_equal,BC-W0460,,Current source定位不证明真实 issuer/current/合法读取或C3完成。
+MD-U0715,DECISIONS.md,1419,1419,ADR-BP03-001-R1,Required fixtures,table,mapped,O-03C-0461,逐独立字段/条件/禁止/case关联；同义原句才联合source，采用章节关系不冒充逐字段原文,R8S-MD-U0715,veronica-blueprint-kernel-v1-revision-0036,ADR-BP03-001-R6,DECISIONS.md,1718,1718,"| Grant status is stale, revoked, superseded, missing, or unknown | Reject or remain unresolved; never admit or authorize. |","| Grant status is stale, revoked, superseded, missing, or unknown | Reject or remain unresolved; never admit or authorize. |",literal_equal,BC-W0461,,Current source定位不证明真实 issuer/current/合法读取或C3完成。
+MD-U0716,DECISIONS.md,1420,1420,ADR-BP03-001-R1,Required fixtures,table,mapped,O-03C-0462,逐独立字段/条件/禁止/case关联；同义原句才联合source，采用章节关系不冒充逐字段原文,R8S-MD-U0716,veronica-blueprint-kernel-v1-revision-0036,ADR-BP03-001-R6,DECISIONS.md,1719,1719,"| Child grant or operation widens scope, capability, target, purpose, source cut, time, or use count | Reject. |","| Child grant or operation widens scope, capability, target, purpose, source cut, time, or use count | Reject. |",literal_equal,BC-W0462,,Current source定位不证明真实 issuer/current/合法读取或C3完成。
+MD-U0717,DECISIONS.md,1421,1421,ADR-BP03-001-R1,Required fixtures,table,mapped,O-03C-0463,逐独立字段/条件/禁止/case关联；同义原句才联合source，采用章节关系不冒充逐字段原文,R8S-MD-U0717,veronica-blueprint-kernel-v1-revision-0036,ADR-BP03-001-R6,DECISIONS.md,1720,1720,| Historical authorization or content/observation asks for a privileged side effect | It supplies no current authority. |,| Historical authorization or content/observation asks for a privileged side effect | It supplies no current authority. |,literal_equal,BC-W0463,,Current source定位不证明真实 issuer/current/合法读取或C3完成。
+MD-U0718,DECISIONS.md,1422,1422,ADR-BP03-001-R1,Required fixtures,table,mapped,O-03C-0464,逐独立字段/条件/禁止/case关联；同义原句才联合source，采用章节关系不冒充逐字段原文,R8S-MD-U0718,veronica-blueprint-kernel-v1-revision-0036,ADR-BP03-001-R6,DECISIONS.md,1721,1721,| Same idempotency identity carries a different payload | Reject as conflict. |,| Same idempotency identity carries a different payload | Reject as conflict. |,literal_equal,BC-W0464,,Current source定位不证明真实 issuer/current/合法读取或C3完成。
+MD-U0719,DECISIONS.md,1424,1424,ADR-BP03-001-R1,Consequences,heading,metadata,,章节/canonical payload边界；package grammar/identity由既有BP00规则核验，非新运行义务,R8S-MD-U0719,veronica-blueprint-kernel-v1-revision-0036,ADR-BP03-001-R6,DECISIONS.md,1737,1737,### Consequences,### Consequences,literal_equal,,,Current source定位不证明真实 issuer/current/合法读取或C3完成。
+MD-U0720,DECISIONS.md,1426,1427,ADR-BP03-001-R1,Consequences,list,mapped,O-03C-0402,逐独立字段/条件/禁止/case关联；同义原句才联合source，采用章节关系不冒充逐字段原文,R8S-MD-U0720,veronica-blueprint-kernel-v1-revision-0036,ADR-BP03-001-R6,DECISIONS.md,1739,1740,"- Commercial authority, admission, execution transition, operation authorization,
+  capacity, dispatch, and accounting remain separate.","- Commercial authority, admission, execution transition, operation authorization,
+  capacity, dispatch, and accounting remain separate.",literal_equal,BC-W0402,,Current source定位不证明真实 issuer/current/合法读取或C3完成。
+MD-U0721,DECISIONS.md,1428,1429,ADR-BP03-001-R1,Consequences,list,mapped,O-03C-0403,逐独立字段/条件/禁止/case关联；同义原句才联合source，采用章节关系不冒充逐字段原文,R8S-MD-U0721,veronica-blueprint-kernel-v1-revision-0036,ADR-BP03-001-R6,DECISIONS.md,1741,1742,"- Later BP03 slices may supply additional exact predicates without becoming
+  admission or execution writers.","- Later BP03 slices may supply additional exact predicates without becoming
+  admission or execution writers.",literal_equal,BC-W0403,,Current source定位不证明真实 issuer/current/合法读取或C3完成。
+MD-U0722,DECISIONS.md,1430,1430,ADR-BP03-001-R1,Consequences,marker,metadata,,章节/canonical payload边界；package grammar/identity由既有BP00规则核验，非新运行义务,R8S-MD-U0722,veronica-blueprint-kernel-v1-revision-0036,ADR-BP03-001-R6,DECISIONS.md,1743,1743,<!-- ADR-CANONICAL-END:ADR-BP03-001-R6 -->,<!-- ADR-CANONICAL-END:ADR-BP03-001-R1 -->,blueprint_revision_or_current_edit,,,Current source定位不证明真实 issuer/current/合法读取或C3完成。
+MD-U0723,DECISIONS.md,1431,1431,ADR-BP03-002-R1,Consequences,marker,metadata,,章节/canonical payload边界；package grammar/identity由既有BP00规则核验，非新运行义务,R8S-MD-U0723,veronica-blueprint-kernel-v1-revision-0036,ADR-BP03-002-R2,DECISIONS.md,1744,1744,<!-- ADR-CANONICAL-START:ADR-BP03-002-R2 -->,<!-- ADR-CANONICAL-START:ADR-BP03-002-R1 -->,blueprint_revision_or_current_edit,,,Current source定位不证明真实 issuer/current/合法读取或C3完成。
+MD-U0724,DECISIONS.md,1432,1432,ADR-BP03-002-R1,Finite-use approval control and reduction-only intervention,heading,metadata,,章节/canonical payload边界；package grammar/identity由既有BP00规则核验，非新运行义务,R8S-MD-U0724,veronica-blueprint-kernel-v1-revision-0036,ADR-BP03-002-R2,DECISIONS.md,1745,1745,## Finite-use approval control and reduction-only intervention,## Finite-use approval control and reduction-only intervention,literal_equal,,,Current source定位不证明真实 issuer/current/合法读取或C3完成。
+MD-U0725,DECISIONS.md,1434,1434,ADR-BP03-002-R1,Finite-use approval control and reduction-only intervention,list,metadata,,有效ADR identity/语义owner metadata；不据此推断每个payload事实发行writer,R8S-MD-U0725,veronica-blueprint-kernel-v1-revision-0036,ADR-BP03-002-R2,DECISIONS.md,1747,1747,- Decision Revision identity: `ADR-BP03-002-R2`,- Decision Revision identity: `ADR-BP03-002-R1`,blueprint_revision_or_current_edit,,,Current source定位不证明真实 issuer/current/合法读取或C3完成。
+MD-U0726,DECISIONS.md,1435,1435,ADR-BP03-002-R1,Finite-use approval control and reduction-only intervention,list,metadata,,有效ADR identity/语义owner metadata；不据此推断每个payload事实发行writer,R8S-MD-U0726,veronica-blueprint-kernel-v1-revision-0036,ADR-BP03-002-R2,DECISIONS.md,1748,1748,- Owner: BP03 Approval and Control Authority,- Owner: BP03 Approval and Control Authority,literal_equal,,,Current source定位不证明真实 issuer/current/合法读取或C3完成。
+MD-U0727,DECISIONS.md,1437,1437,ADR-BP03-002-R1,Context,heading,metadata,,章节/canonical payload边界；package grammar/identity由既有BP00规则核验，非新运行义务,R8S-MD-U0727,veronica-blueprint-kernel-v1-revision-0036,ADR-BP03-002-R2,DECISIONS.md,1750,1750,### Context,### Context,literal_equal,,,Current source定位不证明真实 issuer/current/合法读取或C3完成。
+MD-U0728,DECISIONS.md,1439,1443,ADR-BP03-002-R1,Context,paragraph,context,,对应ADR背景/问题界面；随后Decision/Consequence/case逐项映射，背景不新增事实发行writer,R8S-MD-U0728,veronica-blueprint-kernel-v1-revision-0036,ADR-BP03-002-R2,DECISIONS.md,1752,1756,"BP01 fixes WorkOrder/AgentRun transition CAS, A/B/C separation, grant
+contraction, and control-command application. It does not decide finite-use
+approval eligibility, reservation/consumption semantics, or the authority of a
+system safety intervention. A mutable use counter, Audit correction, timeout, or
+retry would permit double use or ambiguous restoration across failure windows.","BP01 fixes WorkOrder/AgentRun transition CAS, A/B/C separation, grant
+contraction, and control-command application. It does not decide finite-use
+approval eligibility, reservation/consumption semantics, or the authority of a
+system safety intervention. A mutable use counter, Audit correction, timeout, or
+retry would permit double use or ambiguous restoration across failure windows.",literal_equal,,,Current source定位不证明真实 issuer/current/合法读取或C3完成。
+MD-U0729,DECISIONS.md,1445,1445,ADR-BP03-002-R1,Decision,heading,metadata,,章节/canonical payload边界；package grammar/identity由既有BP00规则核验，非新运行义务,R8S-MD-U0729,veronica-blueprint-kernel-v1-revision-0036,ADR-BP03-002-R2,DECISIONS.md,1758,1758,### Decision,### Decision,literal_equal,,,Current source定位不证明真实 issuer/current/合法读取或C3完成。
+MD-U0730,DECISIONS.md,1447,1454,ADR-BP03-002-R1,Decision,paragraph,mapped,O-03C-0218|O-03C-0219|O-03C-0220|O-03C-0221|O-03C-0222|O-03C-0223|O-03C-0224|O-03C-0225|O-03C-0226|O-03C-0227|O-03C-0228|O-03C-0229|O-03C-0230|O-03C-0231|O-03C-0232|O-03C-0233|O-03C-0234|O-03C-0235|O-03C-0236|O-03C-0237|O-03C-0238,逐独立字段/条件/禁止/case关联；同义原句才联合source，采用章节关系不冒充逐字段原文,R8S-MD-U0730,veronica-blueprint-kernel-v1-revision-0036,ADR-BP03-002-R2,DECISIONS.md,1760,1767,"`ApprovalRequest`, `ApprovalDecision`, `ApprovalGrant`,
+`ApprovalUseReservation`, each approval-use successor, a WorkOrder control
+command, and `SystemSafetyInterventionDecision` are distinct facts. Only BP03
+Approval and Control Authority issues `ApprovalDecision` with exact outcome
+`granted`, `denied`, or `unresolved`. Only `granted` may create one immutable
+ApprovalGrant binding exact subject, lineage, approver authority, action,
+purpose, scope, validity, maximum use count, current authorization inputs,
+reason, and expected-current or expected-absence boundary.","`ApprovalRequest`, `ApprovalDecision`, `ApprovalGrant`,
+`ApprovalUseReservation`, each approval-use successor, a WorkOrder control
+command, and `SystemSafetyInterventionDecision` are distinct facts. Only BP03
+Approval and Control Authority issues `ApprovalDecision` with exact outcome
+`granted`, `denied`, or `unresolved`. Only `granted` may create one immutable
+ApprovalGrant binding exact subject, lineage, approver authority, action,
+purpose, scope, validity, maximum use count, current authorization inputs,
+reason, and expected-current or expected-absence boundary.",literal_equal,BC-W0218|BC-W0219|BC-W0220|BC-W0221|BC-W0222|BC-W0223|BC-W0224|BC-W0225|BC-W0226|BC-W0227|BC-W0228|BC-W0229|BC-W0230|BC-W0231|BC-W0232|BC-W0233|BC-W0234|BC-W0235|BC-W0236|BC-W0237|BC-W0238,,Current source定位不证明真实 issuer/current/合法读取或C3完成。
+MD-U0731,DECISIONS.md,1456,1462,ADR-BP03-002-R1,Decision,paragraph,mapped,O-03C-0239|O-03C-0240|O-03C-0241|O-03C-0242|O-03C-0243|O-03C-0244|O-03C-0245|O-03C-0246|O-03C-0247|O-03C-0504|O-03C-0505|O-03C-0506|O-03C-0507|O-03C-0508|O-03C-0509|O-03C-0512,逐独立字段/条件/禁止/case关联；同义原句才联合source，采用章节关系不冒充逐字段原文,R8S-MD-U0731,veronica-blueprint-kernel-v1-revision-0036,ADR-BP03-002-R2,DECISIONS.md,1769,1775,"Finite-use eligibility is derived from an immutable grant/use chain, never a
+mutable `used_count`. One `ApprovalUseReservation` binds one exact grant
+revision, operation, actor, idempotency identity, payload Digest, remaining-use
+watermark, and expected-current predecessor. Competing last-use reservations
+cannot both succeed. Same-idempotency same-payload replay resolves to the same
+reservation; different payload, stale/revoked/expired grant, or cross-operation
+reuse fails closed.","Finite-use eligibility is derived from an immutable grant/use chain, never a
+mutable `used_count`. One `ApprovalUseReservation` binds one exact grant
+revision, operation, actor, idempotency identity, payload Digest, remaining-use
+watermark, and expected-current predecessor. Competing last-use reservations
+cannot both succeed. Same-idempotency same-payload replay resolves to the same
+reservation; different payload, stale/revoked/expired grant, or cross-operation
+reuse fails closed.",literal_equal,BC-W0239|BC-W0240|BC-W0241|BC-W0242|BC-W0243|BC-W0244|BC-W0245|BC-W0246|BC-W0247|BC-W0504|BC-W0505|BC-W0506|BC-W0507|BC-W0508|BC-W0509|BC-W0512,,Current source定位不证明真实 issuer/current/合法读取或C3完成。
+MD-U0732,DECISIONS.md,1464,1468,ADR-BP03-002-R1,Decision,paragraph,mapped,O-03C-0248|O-03C-0249|O-03C-0250|O-03C-0251|O-03C-0252|O-03C-0513,逐独立字段/条件/禁止/case关联；同义原句才联合source，采用章节关系不冒充逐字段原文,R8S-MD-U0732,veronica-blueprint-kernel-v1-revision-0036,ADR-BP03-002-R2,DECISIONS.md,1777,1781,"When finite approval is required, the BP03 transaction that successfully issues
+the exact `authorized` OperationAuthorizationDecision is the semantic use
+producer. It atomically consumes one current ApprovalUseReservation and creates
+its immutable consumed successor under expected-current. Authorization is the
+governed use; later dispatch or external side-effect success is not the producer.","When finite approval is required, the BP03 transaction that successfully issues
+the exact `authorized` OperationAuthorizationDecision is the semantic use
+producer. It atomically consumes one current ApprovalUseReservation and creates
+its immutable consumed successor under expected-current. Authorization is the
+governed use; later dispatch or external side-effect success is not the producer.",literal_equal,BC-W0248|BC-W0249|BC-W0250|BC-W0251|BC-W0252|BC-W0513,,Current source定位不证明真实 issuer/current/合法读取或C3完成。
+MD-U0733,DECISIONS.md,1470,1476,ADR-BP03-002-R1,Decision,paragraph,mapped,O-03C-0253|O-03C-0254|O-03C-0255|O-03C-0256|O-03C-0257|O-03C-0258|O-03C-0259|O-03C-0260,逐独立字段/条件/禁止/case关联；同义原句才联合source，采用章节关系不冒充逐字段原文,R8S-MD-U0733,veronica-blueprint-kernel-v1-revision-0036,ADR-BP03-002-R2,DECISIONS.md,1783,1789,"A reservation may receive one explicit released successor only when no
+authorized OperationAuthorizationDecision committed against it. Denied or
+unresolved authorization does not consume it. Once authorization committed,
+later dispatch failure, timeout, cancellation, unknown/possibly-dispatched state,
+or reconciliation cannot restore the use. BP04 owns reliable propagation and
+reconciliation of decided facts, not consume/release semantics. Audit, retry, or
+manual edits cannot repair the chain.","A reservation may receive one explicit released successor only when no
+authorized OperationAuthorizationDecision committed against it. Denied or
+unresolved authorization does not consume it. Once authorization committed,
+later dispatch failure, timeout, cancellation, unknown/possibly-dispatched state,
+or reconciliation cannot restore the use. BP04 owns reliable propagation and
+reconciliation of decided facts, not consume/release semantics. Audit, retry, or
+manual edits cannot repair the chain.",literal_equal,BC-W0253|BC-W0254|BC-W0255|BC-W0256|BC-W0257|BC-W0258|BC-W0259|BC-W0260,,Current source定位不证明真实 issuer/current/合法读取或C3完成。
+MD-U0734,DECISIONS.md,1478,1480,ADR-BP03-002-R1,Decision,paragraph,mapped,O-03C-0261|O-03C-0262|O-03C-0263|O-03C-0264|O-03C-0265|O-03C-0266,逐独立字段/条件/禁止/case关联；同义原句才联合source，采用章节关系不冒充逐字段原文,R8S-MD-U0734,veronica-blueprint-kernel-v1-revision-0036,ADR-BP03-002-R2,DECISIONS.md,1791,1793,"A WorkOrder control command remains a BP01 execution input and binds current
+ControlAuthority, final operation authorization, sequence, target execution
+revision, and idempotency. BP03 does not apply its transition.","A WorkOrder control command remains a BP01 execution input and binds current
+ControlAuthority, final operation authorization, sequence, target execution
+revision, and idempotency. BP03 does not apply its transition.",literal_equal,BC-W0261|BC-W0262|BC-W0263|BC-W0264|BC-W0265|BC-W0266,,Current source定位不证明真实 issuer/current/合法读取或C3完成。
+MD-U0735,DECISIONS.md,1482,1487,ADR-BP03-002-R1,Decision,paragraph,mapped,O-03C-0267|O-03C-0268|O-03C-0269|O-03C-0270|O-03C-0271|O-03C-0272|O-03C-0273|O-03C-0274|O-03C-0275|O-03C-0276|O-03C-0277|O-03C-0278,逐独立字段/条件/禁止/case关联；同义原句才联合source，采用章节关系不冒充逐字段原文,R8S-MD-U0735,veronica-blueprint-kernel-v1-revision-0036,ADR-BP03-002-R2,DECISIONS.md,1795,1800,"Only BP03 Approval and Control Authority issues
+`SystemSafetyInterventionDecision`. Under an accepted rule it may reduce, pause,
+isolate, quarantine, or revoke a current boundary. It cannot create approval,
+expand any grant/scope/capability/Credential/data visibility/execution
+responsibility, replace ordinary authorization, rewrite historical success, or
+give a service actor Tenant authority.","Only BP03 Approval and Control Authority issues
+`SystemSafetyInterventionDecision`. Under an accepted rule it may reduce, pause,
+isolate, quarantine, or revoke a current boundary. It cannot create approval,
+expand any grant/scope/capability/Credential/data visibility/execution
+responsibility, replace ordinary authorization, rewrite historical success, or
+give a service actor Tenant authority.",literal_equal,BC-W0267|BC-W0268|BC-W0269|BC-W0270|BC-W0271|BC-W0272|BC-W0273|BC-W0274|BC-W0275|BC-W0276|BC-W0277|BC-W0278,,Current source定位不证明真实 issuer/current/合法读取或C3完成。
+MD-U0736,DECISIONS.md,1489,1489,ADR-BP03-002-R1,Required fixtures,heading,metadata,,章节/canonical payload边界；package grammar/identity由既有BP00规则核验，非新运行义务,R8S-MD-U0736,veronica-blueprint-kernel-v1-revision-0036,ADR-BP03-002-R2,DECISIONS.md,1802,1802,### Required fixtures,### Required fixtures,literal_equal,,,Current source定位不证明真实 issuer/current/合法读取或C3完成。
+MD-U0737,DECISIONS.md,1491,1491,ADR-BP03-002-R1,Required fixtures,table,metadata,,用例表头/separator，实际数据行另逐项映射,R8S-MD-U0737,veronica-blueprint-kernel-v1-revision-0036,ADR-BP03-002-R2,DECISIONS.md,1804,1804,| Case | Required result |,| Case | Required result |,literal_equal,,,Current source定位不证明真实 issuer/current/合法读取或C3完成。
+MD-U0738,DECISIONS.md,1492,1492,ADR-BP03-002-R1,Required fixtures,table,metadata,,用例表头/separator，实际数据行另逐项映射,R8S-MD-U0738,veronica-blueprint-kernel-v1-revision-0036,ADR-BP03-002-R2,DECISIONS.md,1805,1805,|---|---|,|---|---|,literal_equal,,,Current source定位不证明真实 issuer/current/合法读取或C3完成。
+MD-U0739,DECISIONS.md,1493,1493,ADR-BP03-002-R1,Required fixtures,table,mapped,O-03C-0465,逐独立字段/条件/禁止/case关联；同义原句才联合source，采用章节关系不冒充逐字段原文,R8S-MD-U0739,veronica-blueprint-kernel-v1-revision-0036,ADR-BP03-002-R2,DECISIONS.md,1806,1806,| Two operations race for the final use | At most one reservation succeeds under expected-current. |,| Two operations race for the final use | At most one reservation succeeds under expected-current. |,literal_equal,BC-W0465,,Current source定位不证明真实 issuer/current/合法读取或C3完成。
+MD-U0740,DECISIONS.md,1494,1494,ADR-BP03-002-R1,Required fixtures,table,mapped,O-03C-0466,逐独立字段/条件/禁止/case关联；同义原句才联合source，采用章节关系不冒充逐字段原文,R8S-MD-U0740,veronica-blueprint-kernel-v1-revision-0036,ADR-BP03-002-R2,DECISIONS.md,1807,1807,| Same reservation payload is retried | Resolve idempotently without double consumption. |,| Same reservation payload is retried | Resolve idempotently without double consumption. |,literal_equal,BC-W0466,,Current source定位不证明真实 issuer/current/合法读取或C3完成。
+MD-U0741,DECISIONS.md,1495,1495,ADR-BP03-002-R1,Required fixtures,table,mapped,O-03C-0467,逐独立字段/条件/禁止/case关联；同义原句才联合source，采用章节关系不冒充逐字段原文,R8S-MD-U0741,veronica-blueprint-kernel-v1-revision-0036,ADR-BP03-002-R2,DECISIONS.md,1808,1808,| Authorization is denied or unresolved and no authorized decision committed | One explicit release successor may be created. |,| Authorization is denied or unresolved and no authorized decision committed | One explicit release successor may be created. |,literal_equal,BC-W0467,,Current source定位不证明真实 issuer/current/合法读取或C3完成。
+MD-U0742,DECISIONS.md,1496,1496,ADR-BP03-002-R1,Required fixtures,table,mapped,O-03C-0442,逐独立字段/条件/禁止/case关联；同义原句才联合source，采用章节关系不冒充逐字段原文,R8S-MD-U0742,veronica-blueprint-kernel-v1-revision-0036,ADR-BP03-002-R2,DECISIONS.md,1809,1809,"| Authorization committed but dispatch later fails, times out, or remains unknown | Keep the use consumed; execution observations cannot restore approval. |","| Authorization committed but dispatch later fails, times out, or remains unknown | Keep the use consumed; execution observations cannot restore approval. |",literal_equal,BC-W0442,,Current source定位不证明真实 issuer/current/合法读取或C3完成。
+MD-U0743,DECISIONS.md,1497,1497,ADR-BP03-002-R1,Required fixtures,table,mapped,O-03C-0468,逐独立字段/条件/禁止/case关联；同义原句才联合source，采用章节关系不冒充逐字段原文,R8S-MD-U0743,veronica-blueprint-kernel-v1-revision-0036,ADR-BP03-002-R2,DECISIONS.md,1810,1810,| Audit or timeout claims a use was restored | The grant/use chain remains unchanged. |,| Audit or timeout claims a use was restored | The grant/use chain remains unchanged. |,literal_equal,BC-W0468,,Current source定位不证明真实 issuer/current/合法读取或C3完成。
+MD-U0744,DECISIONS.md,1498,1498,ADR-BP03-002-R1,Required fixtures,table,mapped,O-03C-0469,逐独立字段/条件/禁止/case关联；同义原句才联合source，采用章节关系不冒充逐字段原文,R8S-MD-U0744,veronica-blueprint-kernel-v1-revision-0036,ADR-BP03-002-R2,DECISIONS.md,1811,1811,| Safety intervention narrows a current boundary under accepted authority | It may be evaluated without granting execution authority. |,| Safety intervention narrows a current boundary under accepted authority | It may be evaluated without granting execution authority. |,literal_equal,BC-W0469,,Current source定位不证明真实 issuer/current/合法读取或C3完成。
+MD-U0745,DECISIONS.md,1499,1499,ADR-BP03-002-R1,Required fixtures,table,mapped,O-03C-0470,逐独立字段/条件/禁止/case关联；同义原句才联合source，采用章节关系不冒充逐字段原文,R8S-MD-U0745,veronica-blueprint-kernel-v1-revision-0036,ADR-BP03-002-R2,DECISIONS.md,1812,1812,"| Safety intervention expands a grant, Credential, scope, or control | Reject. |","| Safety intervention expands a grant, Credential, scope, or control | Reject. |",literal_equal,BC-W0470,,Current source定位不证明真实 issuer/current/合法读取或C3完成。
+MD-U0746,DECISIONS.md,1501,1501,ADR-BP03-002-R1,Consequences,heading,metadata,,章节/canonical payload边界；package grammar/identity由既有BP00规则核验，非新运行义务,R8S-MD-U0746,veronica-blueprint-kernel-v1-revision-0036,ADR-BP03-002-R2,DECISIONS.md,1921,1921,### Consequences,### Consequences,literal_equal,,,Current source定位不证明真实 issuer/current/合法读取或C3完成。
+MD-U0747,DECISIONS.md,1503,1504,ADR-BP03-002-R1,Consequences,list,mapped,O-03C-0404,逐独立字段/条件/禁止/case关联；同义原句才联合source，采用章节关系不冒充逐字段原文,R8S-MD-U0747,veronica-blueprint-kernel-v1-revision-0036,ADR-BP03-002-R2,DECISIONS.md,1923,1924,"- Approval eligibility, execution transition, and reliable cross-context
+  application have one-way interfaces and no mutable counter shortcut.","- Approval eligibility, execution transition, and reliable cross-context
+  application have one-way interfaces and no mutable counter shortcut.",literal_equal,BC-W0404,,Current source定位不证明真实 issuer/current/合法读取或C3完成。
+MD-U0748,DECISIONS.md,1505,1506,ADR-BP03-002-R1,Consequences,list,mapped,O-03C-0405,逐独立字段/条件/禁止/case关联；同义原句才联合source，采用章节关系不冒充逐字段原文,R8S-MD-U0748,veronica-blueprint-kernel-v1-revision-0036,ADR-BP03-002-R2,DECISIONS.md,1925,1926,"- Safety response can fail closed without becoming a universal authorization
+  or execution authority.","- Safety response can fail closed without becoming a universal authorization
+  or execution authority.",literal_equal,BC-W0405,,Current source定位不证明真实 issuer/current/合法读取或C3完成。
+MD-U0749,DECISIONS.md,1507,1507,ADR-BP03-002-R1,Consequences,marker,metadata,,章节/canonical payload边界；package grammar/identity由既有BP00规则核验，非新运行义务,R8S-MD-U0749,veronica-blueprint-kernel-v1-revision-0036,ADR-BP03-002-R2,DECISIONS.md,1927,1927,<!-- ADR-CANONICAL-END:ADR-BP03-002-R2 -->,<!-- ADR-CANONICAL-END:ADR-BP03-002-R1 -->,blueprint_revision_or_current_edit,,,Current source定位不证明真实 issuer/current/合法读取或C3完成。
+MD-U0750,DECISIONS.md,1508,1508,ADR-BP03-003-R1,Consequences,marker,metadata,,章节/canonical payload边界；package grammar/identity由既有BP00规则核验，非新运行义务,R8S-MD-U0750,veronica-blueprint-kernel-v1-revision-0036,ADR-BP03-003-R1,DECISIONS.md,1928,1928,<!-- ADR-CANONICAL-START:ADR-BP03-003-R1 -->,<!-- ADR-CANONICAL-START:ADR-BP03-003-R1 -->,literal_equal,,,Current source定位不证明真实 issuer/current/合法读取或C3完成。
+MD-U0751,DECISIONS.md,1509,1509,ADR-BP03-003-R1,Credential revision protected reference and short-lived grant,heading,metadata,,章节/canonical payload边界；package grammar/identity由既有BP00规则核验，非新运行义务,R8S-MD-U0751,veronica-blueprint-kernel-v1-revision-0036,ADR-BP03-003-R1,DECISIONS.md,1929,1929,## Credential revision protected reference and short-lived grant,## Credential revision protected reference and short-lived grant,literal_equal,,,Current source定位不证明真实 issuer/current/合法读取或C3完成。
+MD-U0752,DECISIONS.md,1511,1511,ADR-BP03-003-R1,Credential revision protected reference and short-lived grant,list,metadata,,有效ADR identity/语义owner metadata；不据此推断每个payload事实发行writer,R8S-MD-U0752,veronica-blueprint-kernel-v1-revision-0036,ADR-BP03-003-R1,DECISIONS.md,1931,1931,- Decision Revision identity: `ADR-BP03-003-R1`,- Decision Revision identity: `ADR-BP03-003-R1`,literal_equal,,,Current source定位不证明真实 issuer/current/合法读取或C3完成。
+MD-U0753,DECISIONS.md,1512,1512,ADR-BP03-003-R1,Credential revision protected reference and short-lived grant,list,metadata,,有效ADR identity/语义owner metadata；不据此推断每个payload事实发行writer,R8S-MD-U0753,veronica-blueprint-kernel-v1-revision-0036,ADR-BP03-003-R1,DECISIONS.md,1932,1932,- Owner: BP03 Credential Authority,- Owner: BP03 Credential Authority,literal_equal,,,Current source定位不证明真实 issuer/current/合法读取或C3完成。
+MD-U0754,DECISIONS.md,1514,1514,ADR-BP03-003-R1,Context,heading,metadata,,章节/canonical payload边界；package grammar/identity由既有BP00规则核验，非新运行义务,R8S-MD-U0754,veronica-blueprint-kernel-v1-revision-0036,ADR-BP03-003-R1,DECISIONS.md,1934,1934,### Context,### Context,literal_equal,,,Current source定位不证明真实 issuer/current/合法读取或C3完成。
+MD-U0755,DECISIONS.md,1516,1520,ADR-BP03-003-R1,Context,paragraph,context,,对应ADR背景/问题界面；随后Decision/Consequence/case逐项映射，背景不新增事实发行writer,R8S-MD-U0755,veronica-blueprint-kernel-v1-revision-0036,ADR-BP03-003-R1,DECISIONS.md,1936,1940,"BP00 separates identity, scope, and authorization. BP02 supplies exact Provider,
+external-service, and Binding references. Treating configured secret material,
+a Provider handle, or a resolvable reference as authority would expose
+long-lived credentials to untrusted execution and make rotation, revocation,
+lineage, and purpose ambiguous.","BP00 separates identity, scope, and authorization. BP02 supplies exact Provider,
+external-service, and Binding references. Treating configured secret material,
+a Provider handle, or a resolvable reference as authority would expose
+long-lived credentials to untrusted execution and make rotation, revocation,
+lineage, and purpose ambiguous.",literal_equal,,,Current source定位不证明真实 issuer/current/合法读取或C3完成。
+MD-U0756,DECISIONS.md,1522,1522,ADR-BP03-003-R1,Decision,heading,metadata,,章节/canonical payload边界；package grammar/identity由既有BP00规则核验，非新运行义务,R8S-MD-U0756,veronica-blueprint-kernel-v1-revision-0036,ADR-BP03-003-R1,DECISIONS.md,1942,1942,### Decision,### Decision,literal_equal,,,Current source定位不证明真实 issuer/current/合法读取或C3完成。
+MD-U0757,DECISIONS.md,1524,1528,ADR-BP03-003-R1,Decision,paragraph,mapped,O-03C-0279|O-03C-0280|O-03C-0281|O-03C-0282|O-03C-0283|O-03C-0284|O-03C-0285|O-03C-0286|O-03C-0287|O-03C-0288,逐独立字段/条件/禁止/case关联；同义原句才联合source，采用章节关系不冒充逐字段原文,R8S-MD-U0757,veronica-blueprint-kernel-v1-revision-0036,ADR-BP03-003-R1,DECISIONS.md,1944,1948,"Secret material, Credential identity, immutable `CredentialRevision`, protected
+`CredentialRef` or `SecretRef`, and short-lived `CredentialGrant` are distinct.
+Identity grants only identity and a protected reference grants only reference.
+Existence, configuration, resolvability, Provider binding, or historical success
+grants no use.","Secret material, Credential identity, immutable `CredentialRevision`, protected
+`CredentialRef` or `SecretRef`, and short-lived `CredentialGrant` are distinct.
+Identity grants only identity and a protected reference grants only reference.
+Existence, configuration, resolvability, Provider binding, or historical success
+grants no use.",literal_equal,BC-W0279|BC-W0280|BC-W0281|BC-W0282|BC-W0283|BC-W0284|BC-W0285|BC-W0286|BC-W0287|BC-W0288,,Current source定位不证明真实 issuer/current/合法读取或C3完成。
+MD-U0758,DECISIONS.md,1530,1534,ADR-BP03-003-R1,Decision,paragraph,mapped,O-03C-0289|O-03C-0290|O-03C-0291|O-03C-0292|O-03C-0293|O-03C-0294|O-03C-0295|O-03C-0296|O-03C-0297|O-03C-0298|O-03C-0396,逐独立字段/条件/禁止/case关联；同义原句才联合source，采用章节关系不冒充逐字段原文,R8S-MD-U0758,veronica-blueprint-kernel-v1-revision-0036,ADR-BP03-003-R1,DECISIONS.md,1950,1954,"A CredentialRevision binds a non-recycled identity, version, governed issuer or
+source, supported purpose/resource/action boundary, lineage applicability,
+rotation/supersession relationship, and protected integrity metadata without
+embedding long-lived plaintext. Equal account labels or secret bytes do not
+merge identity, lineage, purpose, revocation, retention, or audit responsibility.","A CredentialRevision binds a non-recycled identity, version, governed issuer or
+source, supported purpose/resource/action boundary, lineage applicability,
+rotation/supersession relationship, and protected integrity metadata without
+embedding long-lived plaintext. Equal account labels or secret bytes do not
+merge identity, lineage, purpose, revocation, retention, or audit responsibility.",literal_equal,BC-W0289|BC-W0290|BC-W0291|BC-W0292|BC-W0293|BC-W0294|BC-W0295|BC-W0296|BC-W0297|BC-W0298|BC-W0396,,Current source定位不证明真实 issuer/current/合法读取或C3完成。
+MD-U0759,DECISIONS.md,1536,1546,ADR-BP03-003-R1,Decision,paragraph,mapped,O-03C-0299|O-03C-0300|O-03C-0301|O-03C-0302|O-03C-0303|O-03C-0304|O-03C-0305|O-03C-0306|O-03C-0307|O-03C-0308|O-03C-0309|O-03C-0310|O-03C-0311|O-03C-0312|O-03C-0313|O-03C-0314|O-03C-0315|O-03C-0316|O-03C-0317|O-03C-0318|O-03C-0319|O-03C-0320|O-03C-0321|O-03C-0322|O-03C-0323|O-03C-0324|O-03C-0325|O-03C-0326|O-03C-0327|O-03C-0328|O-03C-0329|O-03C-0330|O-03C-0331|O-03C-0332|O-03C-0333|O-03C-0516|O-03C-0517|O-03C-0518|O-03C-0519|O-03C-0520|O-03C-0521|O-03C-0525|O-03C-0526|O-03C-0527|O-03C-0528,逐独立字段/条件/禁止/case关联；同义原句才联合source，采用章节关系不冒充逐字段原文,R8S-MD-U0759,veronica-blueprint-kernel-v1-revision-0036,ADR-BP03-003-R1,DECISIONS.md,1956,1966,"Only BP03 Credential Authority issues `CredentialGrantDecision` with exact
+outcome `granted`, `denied`, or `unresolved`; only `granted` creates a
+CredentialGrant. The decision binds current inputs, reason, idempotency, payload
+Digest, and expected-current. The grant binds exact actor and product lineage,
+WorkOrder/AgentRun/operation, Capability
+Port/Profile, Provider/external-service/Binding references, CredentialRevision
+and protected Ref, purpose/resource/action/protocol class/direction, validity or
+governed deadline, use limit, current operation authorization and approval when
+required, revocation watermark, idempotency, payload Digest, reason, and
+expected-current predecessor. Every dimension contracts its upstream
+authorization.","Only BP03 Credential Authority issues `CredentialGrantDecision` with exact
+outcome `granted`, `denied`, or `unresolved`; only `granted` creates a
+CredentialGrant. The decision binds current inputs, reason, idempotency, payload
+Digest, and expected-current. The grant binds exact actor and product lineage,
+WorkOrder/AgentRun/operation, Capability
+Port/Profile, Provider/external-service/Binding references, CredentialRevision
+and protected Ref, purpose/resource/action/protocol class/direction, validity or
+governed deadline, use limit, current operation authorization and approval when
+required, revocation watermark, idempotency, payload Digest, reason, and
+expected-current predecessor. Every dimension contracts its upstream
+authorization.",literal_equal,BC-W0299|BC-W0300|BC-W0301|BC-W0302|BC-W0303|BC-W0304|BC-W0305|BC-W0306|BC-W0307|BC-W0308|BC-W0309|BC-W0310|BC-W0311|BC-W0312|BC-W0313|BC-W0314|BC-W0315|BC-W0316|BC-W0317|BC-W0318|BC-W0319|BC-W0320|BC-W0321|BC-W0322|BC-W0323|BC-W0324|BC-W0325|BC-W0326|BC-W0327|BC-W0328|BC-W0329|BC-W0330|BC-W0331|BC-W0332|BC-W0333|BC-W0516|BC-W0517|BC-W0518|BC-W0519|BC-W0520|BC-W0521|BC-W0525|BC-W0526|BC-W0527|BC-W0528,,Current source定位不证明真实 issuer/current/合法读取或C3完成。
+MD-U0760,DECISIONS.md,1548,1551,ADR-BP03-003-R1,Decision,paragraph,mapped,O-03C-0334|O-03C-0335|O-03C-0336|O-03C-0337|O-03C-0338|O-03C-0339|O-03C-0340|O-03C-0341|O-03C-0342|O-03C-0343|O-03C-0344|O-03C-0345|O-03C-0346|O-03C-0347|O-03C-0348|O-03C-0349|O-03C-0350|O-03C-0351|O-03C-0352|O-03C-0353|O-03C-0516|O-03C-0517|O-03C-0518|O-03C-0519|O-03C-0520|O-03C-0521|O-03C-0525|O-03C-0526|O-03C-0527|O-03C-0528,逐独立字段/条件/禁止/case关联；同义原句才联合source，采用章节关系不冒充逐字段原文,R8S-MD-U0760,veronica-blueprint-kernel-v1-revision-0036,ADR-BP03-003-R1,DECISIONS.md,1968,1971,"Missing, unknown, stale, revoked, rotated, superseded, expired, exhausted,
+conflicting, widened, cross-lineage, cross-operation, cross-Binding, or
+unresolvable input fails closed. A different purpose, resource, action, Provider
+binding, or operation requires a new decision.","Missing, unknown, stale, revoked, rotated, superseded, expired, exhausted,
+conflicting, widened, cross-lineage, cross-operation, cross-Binding, or
+unresolvable input fails closed. A different purpose, resource, action, Provider
+binding, or operation requires a new decision.",literal_equal,BC-W0334|BC-W0335|BC-W0336|BC-W0337|BC-W0338|BC-W0339|BC-W0340|BC-W0341|BC-W0342|BC-W0343|BC-W0344|BC-W0345|BC-W0346|BC-W0347|BC-W0348|BC-W0349|BC-W0350|BC-W0351|BC-W0352|BC-W0353|BC-W0516|BC-W0517|BC-W0518|BC-W0519|BC-W0520|BC-W0521|BC-W0525|BC-W0526|BC-W0527|BC-W0528,,Current source定位不证明真实 issuer/current/合法读取或C3完成。
+MD-U0761,DECISIONS.md,1553,1564,ADR-BP03-003-R1,Decision,paragraph,mapped,O-03C-0354|O-03C-0355|O-03C-0356|O-03C-0357|O-03C-0358|O-03C-0359|O-03C-0360|O-03C-0361|O-03C-0362|O-03C-0363|O-03C-0364|O-03C-0365|O-03C-0366|O-03C-0367|O-03C-0368|O-03C-0510|O-03C-0511|O-03C-0514|O-03C-0515|O-03C-0516|O-03C-0517|O-03C-0518|O-03C-0519|O-03C-0520|O-03C-0521|O-03C-0522|O-03C-0523|O-03C-0524|O-03C-0525|O-03C-0526|O-03C-0527|O-03C-0528,逐独立字段/条件/禁止/case关联；同义原句才联合source，采用章节关系不冒充逐字段原文,R8S-MD-U0761,veronica-blueprint-kernel-v1-revision-0036,ADR-BP03-003-R1,DECISIONS.md,1973,1984,"Finite Credential use follows an immutable reservation/successor chain, never a
+mutable counter. `CredentialUseReservation` binds the exact grant, operation,
+protected resolution purpose, idempotency identity, payload Digest,
+remaining-use watermark, and expected-current predecessor. Successful authorized
+release of secret material from the protected resolver is the semantic use
+producer and consumes one reservation. Same-idempotency same-payload replay
+resolves to the same use outcome without releasing material again; different
+payload or a competing last-use reservation fails closed. Failure proven before
+material release may receive one explicit release successor. Unknown
+material-release state remains unavailable until BP04 reconciliation and never
+permits re-resolution. Clock, timeout, cache, or resolver observations cannot
+renew, revoke, or restore a grant.","Finite Credential use follows an immutable reservation/successor chain, never a
+mutable counter. `CredentialUseReservation` binds the exact grant, operation,
+protected resolution purpose, idempotency identity, payload Digest,
+remaining-use watermark, and expected-current predecessor. Successful authorized
+release of secret material from the protected resolver is the semantic use
+producer and consumes one reservation. Same-idempotency same-payload replay
+resolves to the same use outcome without releasing material again; different
+payload or a competing last-use reservation fails closed. Failure proven before
+material release may receive one explicit release successor. Unknown
+material-release state remains unavailable until BP04 reconciliation and never
+permits re-resolution. Clock, timeout, cache, or resolver observations cannot
+renew, revoke, or restore a grant.",literal_equal,BC-W0354|BC-W0355|BC-W0356|BC-W0357|BC-W0358|BC-W0359|BC-W0360|BC-W0361|BC-W0362|BC-W0363|BC-W0364|BC-W0365|BC-W0366|BC-W0367|BC-W0368|BC-W0510|BC-W0511|BC-W0514|BC-W0515|BC-W0516|BC-W0517|BC-W0518|BC-W0519|BC-W0520|BC-W0521|BC-W0522|BC-W0523|BC-W0524|BC-W0525|BC-W0526|BC-W0527|BC-W0528,,Current source定位不证明真实 issuer/current/合法读取或C3完成。
+MD-U0762,DECISIONS.md,1566,1572,ADR-BP03-003-R1,Decision,paragraph,mapped,O-03C-0369|O-03C-0370|O-03C-0371|O-03C-0372|O-03C-0373|O-03C-0374|O-03C-0375|O-03C-0376|O-03C-0377|O-03C-0378|O-03C-0379|O-03C-0380|O-03C-0381|O-03C-0382|O-03C-0383|O-03C-0384|O-03C-0385|O-03C-0386|O-03C-0387,逐独立字段/条件/禁止/case关联；同义原句才联合source，采用章节关系不冒充逐字段原文,R8S-MD-U0762,veronica-blueprint-kernel-v1-revision-0036,ADR-BP03-003-R1,DECISIONS.md,1986,1992,"Long-lived plaintext never enters a model, Module, Skill, Sandbox persistent
+state, Context, log, telemetry, Audit payload, public Application surface, or
+Blueprint/Contract fact. A future Adapter or Gateway may resolve a protected Ref
+only within the minimum already authorized operation, keep material ephemeral,
+prevent diagnostic export, and honor revocation and cleanup. Resolution is
+enforcement, not authority; the resolver cannot mint, widen, renew, or restore a
+grant.","Long-lived plaintext never enters a model, Module, Skill, Sandbox persistent
+state, Context, log, telemetry, Audit payload, public Application surface, or
+Blueprint/Contract fact. A future Adapter or Gateway may resolve a protected Ref
+only within the minimum already authorized operation, keep material ephemeral,
+prevent diagnostic export, and honor revocation and cleanup. Resolution is
+enforcement, not authority; the resolver cannot mint, widen, renew, or restore a
+grant.",literal_equal,BC-W0369|BC-W0370|BC-W0371|BC-W0372|BC-W0373|BC-W0374|BC-W0375|BC-W0376|BC-W0377|BC-W0378|BC-W0379|BC-W0380|BC-W0381|BC-W0382|BC-W0383|BC-W0384|BC-W0385|BC-W0386|BC-W0387,,Current source定位不证明真实 issuer/current/合法读取或C3完成。
+MD-U0763,DECISIONS.md,1574,1574,ADR-BP03-003-R1,Required fixtures,heading,metadata,,章节/canonical payload边界；package grammar/identity由既有BP00规则核验，非新运行义务,R8S-MD-U0763,veronica-blueprint-kernel-v1-revision-0036,ADR-BP03-003-R1,DECISIONS.md,1994,1994,### Required fixtures,### Required fixtures,literal_equal,,,Current source定位不证明真实 issuer/current/合法读取或C3完成。
+MD-U0764,DECISIONS.md,1576,1576,ADR-BP03-003-R1,Required fixtures,table,metadata,,用例表头/separator，实际数据行另逐项映射,R8S-MD-U0764,veronica-blueprint-kernel-v1-revision-0036,ADR-BP03-003-R1,DECISIONS.md,1996,1996,| Case | Required result |,| Case | Required result |,literal_equal,,,Current source定位不证明真实 issuer/current/合法读取或C3完成。
+MD-U0765,DECISIONS.md,1577,1577,ADR-BP03-003-R1,Required fixtures,table,metadata,,用例表头/separator，实际数据行另逐项映射,R8S-MD-U0765,veronica-blueprint-kernel-v1-revision-0036,ADR-BP03-003-R1,DECISIONS.md,1997,1997,|---|---|,|---|---|,literal_equal,,,Current source定位不证明真实 issuer/current/合法读取或C3完成。
+MD-U0766,DECISIONS.md,1578,1578,ADR-BP03-003-R1,Required fixtures,table,mapped,O-03C-0446,逐独立字段/条件/禁止/case关联；同义原句才联合source，采用章节关系不冒充逐字段原文,R8S-MD-U0766,veronica-blueprint-kernel-v1-revision-0036,ADR-BP03-003-R1,DECISIONS.md,1998,1998,| Exact operation needs one exact CredentialRevision for one resource/action | A current contracted CredentialGrant may be issued. |,| Exact operation needs one exact CredentialRevision for one resource/action | A current contracted CredentialGrant may be issued. |,literal_equal,BC-W0446,,Current source定位不证明真实 issuer/current/合法读取或C3完成。
+MD-U0767,DECISIONS.md,1579,1579,ADR-BP03-003-R1,Required fixtures,table,mapped,O-03C-0471,逐独立字段/条件/禁止/case关联；同义原句才联合source，采用章节关系不冒充逐字段原文,R8S-MD-U0767,veronica-blueprint-kernel-v1-revision-0036,ADR-BP03-003-R1,DECISIONS.md,1999,1999,| CredentialRef exists without a grant | Reject use. |,| CredentialRef exists without a grant | Reject use. |,literal_equal,BC-W0471,,Current source定位不证明真实 issuer/current/合法读取或C3完成。
+MD-U0768,DECISIONS.md,1580,1580,ADR-BP03-003-R1,Required fixtures,table,mapped,O-03C-0472,逐独立字段/条件/禁止/case关联；同义原句才联合source，采用章节关系不冒充逐字段原文,R8S-MD-U0768,veronica-blueprint-kernel-v1-revision-0036,ADR-BP03-003-R1,DECISIONS.md,2000,2000,"| Purpose, operation, Binding, resource, action, lineage, version, or revocation watermark drifts | Reject and require a new decision. |","| Purpose, operation, Binding, resource, action, lineage, version, or revocation watermark drifts | Reject and require a new decision. |",literal_equal,BC-W0472,,Current source定位不证明真实 issuer/current/合法读取或C3完成。
+MD-U0769,DECISIONS.md,1581,1581,ADR-BP03-003-R1,Required fixtures,table,mapped,O-03C-0473,逐独立字段/条件/禁止/case关联；同义原句才联合source，采用章节关系不冒充逐字段原文,R8S-MD-U0769,veronica-blueprint-kernel-v1-revision-0036,ADR-BP03-003-R1,DECISIONS.md,2001,2001,| Provider reports that the secret worked previously | Observation only; it grants no current use. |,| Provider reports that the secret worked previously | Observation only; it grants no current use. |,literal_equal,BC-W0473,,Current source定位不证明真实 issuer/current/合法读取或C3完成。
+MD-U0770,DECISIONS.md,1582,1582,ADR-BP03-003-R1,Required fixtures,table,mapped,O-03C-0450,逐独立字段/条件/禁止/case关联；同义原句才联合source，采用章节关系不冒充逐字段原文,R8S-MD-U0770,veronica-blueprint-kernel-v1-revision-0036,ADR-BP03-003-R1,DECISIONS.md,2002,2002,| Two resolutions race for the final permitted use | At most one reservation and material release succeeds. |,| Two resolutions race for the final permitted use | At most one reservation and material release succeeds. |,literal_equal,BC-W0450,,Current source定位不证明真实 issuer/current/合法读取或C3完成。
+MD-U0771,DECISIONS.md,1583,1583,ADR-BP03-003-R1,Required fixtures,table,mapped,O-03C-0451,逐独立字段/条件/禁止/case关联；同义原句才联合source，采用章节关系不冒充逐字段原文,R8S-MD-U0771,veronica-blueprint-kernel-v1-revision-0036,ADR-BP03-003-R1,DECISIONS.md,2003,2003,| Material-release state is unknown | Keep the reservation unavailable; do not re-resolve by inference. |,| Material-release state is unknown | Keep the reservation unavailable; do not re-resolve by inference. |,literal_equal,BC-W0451,,Current source定位不证明真实 issuer/current/合法读取或C3完成。
+MD-U0772,DECISIONS.md,1584,1584,ADR-BP03-003-R1,Required fixtures,table,mapped,O-03C-0474,逐独立字段/条件/禁止/case关联；同义原句才联合source，采用章节关系不冒充逐字段原文,R8S-MD-U0772,veronica-blueprint-kernel-v1-revision-0036,ADR-BP03-003-R1,DECISIONS.md,2004,2004,"| Long-lived plaintext appears in Context, persistent Sandbox state, log, telemetry, or Audit payload | Reject the design and treat exposure as a security failure. |","| Long-lived plaintext appears in Context, persistent Sandbox state, log, telemetry, or Audit payload | Reject the design and treat exposure as a security failure. |",literal_equal,BC-W0474,,Current source定位不证明真实 issuer/current/合法读取或C3完成。
+MD-U0773,DECISIONS.md,1585,1585,ADR-BP03-003-R1,Required fixtures,table,mapped,O-03C-0475,逐独立字段/条件/禁止/case关联；同义原句才联合source，采用章节关系不冒充逐字段原文,R8S-MD-U0773,veronica-blueprint-kernel-v1-revision-0036,ADR-BP03-003-R1,DECISIONS.md,2005,2005,| Adapter resolves a Ref inside one exact current grant | It may enforce that operation but gains no grant authority. |,| Adapter resolves a Ref inside one exact current grant | It may enforce that operation but gains no grant authority. |,literal_equal,BC-W0475,,Current source定位不证明真实 issuer/current/合法读取或C3完成。
+MD-U0774,DECISIONS.md,1587,1587,ADR-BP03-003-R1,Consequences,heading,metadata,,章节/canonical payload边界；package grammar/identity由既有BP00规则核验，非新运行义务,R8S-MD-U0774,veronica-blueprint-kernel-v1-revision-0036,ADR-BP03-003-R1,DECISIONS.md,2007,2007,### Consequences,### Consequences,literal_equal,,,Current source定位不证明真实 issuer/current/合法读取或C3完成。
+MD-U0775,DECISIONS.md,1589,1590,ADR-BP03-003-R1,Consequences,list,mapped,O-03C-0406,逐独立字段/条件/禁止/case关联；同义原句才联合source，采用章节关系不冒充逐字段原文,R8S-MD-U0775,veronica-blueprint-kernel-v1-revision-0036,ADR-BP03-003-R1,DECISIONS.md,2009,2010,"- Provider and secret-store implementations remain replaceable behind a
+  project-owned authorization boundary.","- Provider and secret-store implementations remain replaceable behind a
+  project-owned authorization boundary.",literal_equal,BC-W0406,,Current source定位不证明真实 issuer/current/合法读取或C3完成。
+MD-U0776,DECISIONS.md,1591,1592,ADR-BP03-003-R1,Consequences,list,mapped,O-03C-0407,逐独立字段/条件/禁止/case关联；同义原句才联合source，采用章节关系不冒充逐字段原文,R8S-MD-U0776,veronica-blueprint-kernel-v1-revision-0036,ADR-BP03-003-R1,DECISIONS.md,2011,2012,"- BP03R3 may add exact Skill/content safety predicates without changing
+  Credential identity or treating classification as a grant.","- BP03R3 may add exact Skill/content safety predicates without changing
+  Credential identity or treating classification as a grant.",literal_equal,BC-W0407,,Current source定位不证明真实 issuer/current/合法读取或C3完成。
+MD-U0777,DECISIONS.md,1593,1593,ADR-BP03-003-R1,Consequences,marker,metadata,,章节/canonical payload边界；package grammar/identity由既有BP00规则核验，非新运行义务,R8S-MD-U0777,veronica-blueprint-kernel-v1-revision-0036,ADR-BP03-003-R1,DECISIONS.md,2013,2013,<!-- ADR-CANONICAL-END:ADR-BP03-003-R1 -->,<!-- ADR-CANONICAL-END:ADR-BP03-003-R1 -->,literal_equal,,,Current source定位不证明真实 issuer/current/合法读取或C3完成。
+MD-U1448,DECISIONS.md,3425,3425,ADR-BP03-004-R1,Consequences and acceptance,marker,metadata,,章节/canonical payload边界；package grammar/identity由既有BP00规则核验，非新运行义务,R8S-MD-U1448,veronica-blueprint-kernel-v1-revision-0036,ADR-BP03-004-R1,DECISIONS.md,4041,4041,<!-- ADR-CANONICAL-START:ADR-BP03-004-R1 -->,<!-- ADR-CANONICAL-START:ADR-BP03-004-R1 -->,literal_equal,,,Current source定位不证明真实 issuer/current/合法读取或C3完成。
+MD-U1449,DECISIONS.md,3426,3426,ADR-BP03-004-R1,Scoped cleanup executor identity and operation authorization,heading,metadata,,章节/canonical payload边界；package grammar/identity由既有BP00规则核验，非新运行义务,R8S-MD-U1449,veronica-blueprint-kernel-v1-revision-0036,ADR-BP03-004-R1,DECISIONS.md,4042,4042,## Scoped cleanup executor identity and operation authorization,## Scoped cleanup executor identity and operation authorization,literal_equal,,,Current source定位不证明真实 issuer/current/合法读取或C3完成。
+MD-U1450,DECISIONS.md,3428,3428,ADR-BP03-004-R1,Scoped cleanup executor identity and operation authorization,list,metadata,,有效ADR identity/语义owner metadata；不据此推断每个payload事实发行writer,R8S-MD-U1450,veronica-blueprint-kernel-v1-revision-0036,ADR-BP03-004-R1,DECISIONS.md,4044,4044,- Decision Revision identity: `ADR-BP03-004-R1`,- Decision Revision identity: `ADR-BP03-004-R1`,literal_equal,,,Current source定位不证明真实 issuer/current/合法读取或C3完成。
+MD-U1451,DECISIONS.md,3429,3429,ADR-BP03-004-R1,Scoped cleanup executor identity and operation authorization,list,metadata,,有效ADR identity/语义owner metadata；不据此推断每个payload事实发行writer,R8S-MD-U1451,veronica-blueprint-kernel-v1-revision-0036,ADR-BP03-004-R1,DECISIONS.md,4045,4045,- Owner: BP03 Authorization Authority,- Owner: BP03 Authorization Authority,literal_equal,,,Current source定位不证明真实 issuer/current/合法读取或C3完成。
+MD-U1452,DECISIONS.md,3431,3431,ADR-BP03-004-R1,Context and alternatives,heading,metadata,,章节/canonical payload边界；package grammar/identity由既有BP00规则核验，非新运行义务,R8S-MD-U1452,veronica-blueprint-kernel-v1-revision-0036,ADR-BP03-004-R1,DECISIONS.md,4047,4047,### Context and alternatives,### Context and alternatives,literal_equal,,,Current source定位不证明真实 issuer/current/合法读取或C3完成。
+MD-U1453,DECISIONS.md,3433,3437,ADR-BP03-004-R1,Context and alternatives,paragraph,mapped,O-03C-0480,逐独立字段/条件/禁止/case关联；同义原句才联合source，采用章节关系不冒充逐字段原文,R8S-MD-U1453,veronica-blueprint-kernel-v1-revision-0036,ADR-BP03-004-R1,DECISIONS.md,4049,4053,"A cleanup intent or a technical Binding for the former work holder identifies
+neither a cleanup executor nor its current effect authority. Treating a negative
+Lease, safety reduction, service label or readable basis as permission would bypass
+the existing authorization chain. An implicit administrative cleanup exception
+would widen authority without a current source.","A cleanup intent or a technical Binding for the former work holder identifies
+neither a cleanup executor nor its current effect authority. Treating a negative
+Lease, safety reduction, service label or readable basis as permission would bypass
+the existing authorization chain. An implicit administrative cleanup exception
+would widen authority without a current source.",literal_equal,BC-W0480,,Current source定位不证明真实 issuer/current/合法读取或C3完成。
+MD-U1454,DECISIONS.md,3439,3439,ADR-BP03-004-R1,Decision,heading,metadata,,章节/canonical payload边界；package grammar/identity由既有BP00规则核验，非新运行义务,R8S-MD-U1454,veronica-blueprint-kernel-v1-revision-0036,ADR-BP03-004-R1,DECISIONS.md,4055,4055,### Decision,### Decision,literal_equal,,,Current source定位不证明真实 issuer/current/合法读取或C3完成。
+MD-U1455,DECISIONS.md,3441,3451,ADR-BP03-004-R1,Decision,paragraph,mapped,O-03C-0408|O-03C-0409|O-03C-0410|O-03C-0411|O-03C-0412|O-03C-0413|O-03C-0414|O-03C-0415,逐独立字段/条件/禁止/case关联；同义原句才联合source，采用章节关系不冒充逐字段原文,R8S-MD-U1455,veronica-blueprint-kernel-v1-revision-0036,ADR-BP03-004-R1,DECISIONS.md,4057,4067,"Adopt member04's scoped cleanup actor and authorization semantics. The actual
+cleanup actor and endpoint require authenticated governed identities and exact
+lineage, scope, Credential and handling/policy inputs. BP03 independently authorizes
+creation of the proposed bounded executor Binding; BP04 issues that Binding; only
+then does BP03 issue the final current authorization for the exact cleanup effect
+and issued Binding. Neither proposal nor binding-creation permission authorizes
+the effect. Required current BP02 Capability/Profile and Provider Binding/configuration
+bounds follow through this finite route. The existing lawful authorization chain
+and contraction remain; no
+service-authority root, cleanup exception to revocation or renewed business grant
+is created. Missing lawful current authority blocks cleanup.","Adopt member04's scoped cleanup actor and authorization semantics. The actual
+cleanup actor and endpoint require authenticated governed identities and exact
+lineage, scope, Credential and handling/policy inputs. BP03 independently authorizes
+creation of the proposed bounded executor Binding; BP04 issues that Binding; only
+then does BP03 issue the final current authorization for the exact cleanup effect
+and issued Binding. Neither proposal nor binding-creation permission authorizes
+the effect. Required current BP02 Capability/Profile and Provider Binding/configuration
+bounds follow through this finite route. The existing lawful authorization chain
+and contraction remain; no
+service-authority root, cleanup exception to revocation or renewed business grant
+is created. Missing lawful current authority blocks cleanup.",literal_equal,BC-W0408|BC-W0409|BC-W0410|BC-W0411|BC-W0412|BC-W0413|BC-W0414|BC-W0415,,Current source定位不证明真实 issuer/current/合法读取或C3完成。
+MD-U1456,DECISIONS.md,3453,3456,ADR-BP03-004-R1,Decision,paragraph,mapped,O-03C-0416|O-03C-0417|O-03C-0418|O-03C-0419|O-03C-0420,逐独立字段/条件/禁止/case关联；同义原句才联合source，采用章节关系不冒充逐字段原文,R8S-MD-U1456,veronica-blueprint-kernel-v1-revision-0036,ADR-BP03-004-R1,DECISIONS.md,4069,4072,"Source authentication, current permission, technical admission and actual effect
+remain distinct. Late observation collection needs its own current lawful read/
+handling authority; historical effect success grants no new permission. Member08
+retains BP04 technical owners and the protected endpoint's enforcement obligations.","Source authentication, current permission, technical admission and actual effect
+remain distinct. Late observation collection needs its own current lawful read/
+handling authority; historical effect success grants no new permission. Member08
+retains BP04 technical owners and the protected endpoint's enforcement obligations.",literal_equal,BC-W0416|BC-W0417|BC-W0418|BC-W0419|BC-W0420,,Current source定位不证明真实 issuer/current/合法读取或C3完成。
+MD-U1457,DECISIONS.md,3458,3458,ADR-BP03-004-R1,Consequences and acceptance,heading,metadata,,章节/canonical payload边界；package grammar/identity由既有BP00规则核验，非新运行义务,R8S-MD-U1457,veronica-blueprint-kernel-v1-revision-0036,ADR-BP03-004-R1,DECISIONS.md,4074,4074,### Consequences and acceptance,### Consequences and acceptance,literal_equal,,,Current source定位不证明真实 issuer/current/合法读取或C3完成。
+MD-U1458,DECISIONS.md,3460,3463,ADR-BP03-004-R1,Consequences and acceptance,paragraph,mapped,O-03C-0421|O-03C-0422|O-03C-0423|O-03C-0424|O-03C-0425,逐独立字段/条件/禁止/case关联；同义原句才联合source，采用章节关系不冒充逐字段原文,R8S-MD-U1458,veronica-blueprint-kernel-v1-revision-0036,ADR-BP03-004-R1,DECISIONS.md,4076,4079,"The future Contract must identify and authenticate each actual producer, prove the
+acyclic source/Binding/final-authorization chain, reject substitution or drift and
+preserve zero permission from a read basis. No IAM/credential product, executable
+schema, physical endpoint, acceptance or maturity is selected or proved here.","The future Contract must identify and authenticate each actual producer, prove the
+acyclic source/Binding/final-authorization chain, reject substitution or drift and
+preserve zero permission from a read basis. No IAM/credential product, executable
+schema, physical endpoint, acceptance or maturity is selected or proved here.",literal_equal,BC-W0421|BC-W0422|BC-W0423|BC-W0424|BC-W0425,,Current source定位不证明真实 issuer/current/合法读取或C3完成。
+MD-U1459,DECISIONS.md,3465,3465,ADR-BP03-004-R1,Fixtures,heading,metadata,,章节/canonical payload边界；package grammar/identity由既有BP00规则核验，非新运行义务,R8S-MD-U1459,veronica-blueprint-kernel-v1-revision-0036,ADR-BP03-004-R1,DECISIONS.md,4081,4081,### Fixtures,### Fixtures,literal_equal,,,Current source定位不证明真实 issuer/current/合法读取或C3完成。
+MD-U1460,DECISIONS.md,3467,3467,ADR-BP03-004-R1,Fixtures,table,metadata,,用例表头/separator，实际数据行另逐项映射,R8S-MD-U1460,veronica-blueprint-kernel-v1-revision-0036,ADR-BP03-004-R1,DECISIONS.md,4083,4083,| Case | Required result |,| Case | Required result |,literal_equal,,,Current source定位不证明真实 issuer/current/合法读取或C3完成。
+MD-U1461,DECISIONS.md,3468,3468,ADR-BP03-004-R1,Fixtures,table,metadata,,用例表头/separator，实际数据行另逐项映射,R8S-MD-U1461,veronica-blueprint-kernel-v1-revision-0036,ADR-BP03-004-R1,DECISIONS.md,4084,4084,|---|---|,|---|---|,literal_equal,,,Current source定位不证明真实 issuer/current/合法读取或C3完成。
+MD-U1462,DECISIONS.md,3469,3469,ADR-BP03-004-R1,Fixtures,table,mapped,O-03C-0476,逐独立字段/条件/禁止/case关联；同义原句才联合source，采用章节关系不冒充逐字段原文,R8S-MD-U1462,veronica-blueprint-kernel-v1-revision-0036,ADR-BP03-004-R1,DECISIONS.md,4085,4085,| Lawful current actor and exact Binding-creation authorization | BP04 may evaluate a Binding; no effect permission follows. |,| Lawful current actor and exact Binding-creation authorization | BP04 may evaluate a Binding; no effect permission follows. |,literal_equal,BC-W0476,,Current source定位不证明真实 issuer/current/合法读取或C3完成。
+MD-U1463,DECISIONS.md,3470,3470,ADR-BP03-004-R1,Fixtures,table,mapped,O-03C-0477,逐独立字段/条件/禁止/case关联；同义原句才联合source，采用章节关系不冒充逐字段原文,R8S-MD-U1463,veronica-blueprint-kernel-v1-revision-0036,ADR-BP03-004-R1,DECISIONS.md,4086,4086,| Old work holder or service name is offered as cleanup authority | Reject or remain unresolved. |,| Old work holder or service name is offered as cleanup authority | Reject or remain unresolved. |,literal_equal,BC-W0477,,Current source定位不证明真实 issuer/current/合法读取或C3完成。
+MD-U1464,DECISIONS.md,3471,3471,ADR-BP03-004-R1,Fixtures,table,mapped,O-03C-0478,逐独立字段/条件/禁止/case关联；同义原句才联合source，采用章节关系不冒充逐字段原文,R8S-MD-U1464,veronica-blueprint-kernel-v1-revision-0036,ADR-BP03-004-R1,DECISIONS.md,4087,4087,| Required grant is revoked or current policy cannot be established | No cleanup authorization; no exception is invented. |,| Required grant is revoked or current policy cannot be established | No cleanup authorization; no exception is invented. |,literal_equal,BC-W0478,,Current source定位不证明真实 issuer/current/合法读取或C3完成。
+MD-U1465,DECISIONS.md,3472,3472,ADR-BP03-004-R1,Fixtures,table,mapped,O-03C-0479,逐独立字段/条件/禁止/case关联；同义原句才联合source，采用章节关系不冒充逐字段原文,R8S-MD-U1465,veronica-blueprint-kernel-v1-revision-0036,ADR-BP03-004-R1,DECISIONS.md,4088,4088,| Binding-creation permission is reused for an effect or another endpoint | Reject as wrong operation/target. |,| Binding-creation permission is reused for an effect or another endpoint | Reject as wrong operation/target. |,literal_equal,BC-W0479,,Current source定位不证明真实 issuer/current/合法读取或C3完成。
+MD-U1466,DECISIONS.md,3473,3473,ADR-BP03-004-R1,Fixtures,marker,metadata,,章节/canonical payload边界；package grammar/identity由既有BP00规则核验，非新运行义务,R8S-MD-U1466,veronica-blueprint-kernel-v1-revision-0036,ADR-BP03-004-R1,DECISIONS.md,4089,4089,<!-- ADR-CANONICAL-END:ADR-BP03-004-R1 -->,<!-- ADR-CANONICAL-END:ADR-BP03-004-R1 -->,literal_equal,,,Current source定位不证明真实 issuer/current/合法读取或C3完成。

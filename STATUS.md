@@ -1,5 +1,9 @@
 # Veronica 项目状态
 
+[CT370 r33 disclosure limited C3 reference model](plans/CT370_R33_DISCLOSURE_C3.md)
+`in_progress`：r33 disclosure 36 父的 reference-model（19 encoded/13 partial/4 out）与 10 个测试；
+不声明真实 source/current、读取、事务、fencing、runtime/Gate 或成熟度。
+
 [CT369 r33 prior/evaluate limited C3 reference model](plans/CT369_R33_PRIOR_EVALUATE_C3.md)
 `accepted`（limited reference-model C3；C3 全域 open）：r33 prior-inputs 21 + provision-evaluate 19
 的 reference-model（3 encoded/5 partial/32 out）与 14 个测试。

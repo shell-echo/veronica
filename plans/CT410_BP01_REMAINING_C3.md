@@ -1,6 +1,6 @@
 # CT410 bp01 remaining carriers limited C3 reference model
 
-`in_progress`。目标：为 bp01 最后 **101 父**建立有限 C3 参考模型与测试：identity、fields、transition、
+`accepted`（limited reference-model C3；C3 全域仍 open）。目标：为 bp01 最后 **101 父**建立有限 C3 参考模型与测试：identity、fields、transition、
 no implicit inheritance。bp01 至此全部父进入 matrix 入口。范围仅 reference model，不声明真实
 source/current、读取、事务、fencing、runtime/Gate 或成熟度。
 
@@ -29,11 +29,11 @@ accepted r36 member01/02 与 bp01 ADR；bp01 remaining 的 101 父。
 ## Non-goals and stop conditions
 
 不改 Blueprint/Contract 原表/部署。真实 source/current、合法读取、持久事务、物理 fencing、runtime/Gate、
-C4–C7 与成熟度继续未闭。模型与测试只证明 55 父的部分谓词、46 父 out。
+C4–C7 与成熟度继续未闭。模型与测试证明 49 父的部分谓词、52 父 out。
 Deviations: none beyond the 46 out.
 
 当前候选已生成：`bp01_carrier2.py`、`test_bp01_carrier2.py`、`README.md`，4 个 case 全 PASS；
-`R36_BP01_REMAINING_C3.md` 记录 101 父矩阵（0/55/46）。独立审查尚未完成，CT410 仍不能 accepted。
+`R36_BP01_REMAINING_C3.md` 记录 101 父矩阵（0/49/52）。独立审查尚未完成，CT410 仍不能 accepted。
 
 ## Rollback and residual risk
 

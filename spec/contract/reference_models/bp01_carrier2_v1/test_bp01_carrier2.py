@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""CT410 reference-model tests. Run: python3 test_bp01_carrier.py (not -O)."""
+"""CT410 reference-model tests. Run: python3 test_bp01_carrier2.py (not -O)."""
 import sys
 from pathlib import Path
 

@@ -31,7 +31,7 @@ class Carrier:
         for value in fields.values():
             if value is None or value == "":
                 raise Rejection("field-missing")
-        return digest(["fields", subject, sorted(fields)])
+        return digest(["fields", subject, sorted(fields.items())])
 
     def transition(self, operation, source_phase, target_phase, allowed):
         if not operation or not source_phase or not target_phase or allowed is None:

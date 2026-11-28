@@ -6,7 +6,7 @@ source/current、读取、持久事务、fencing、runtime/Gate、C4–C7 或成
 
 ## Coverage（101 父逐项）
 
-0 encoded / 55 partial / 46 out-of-scope。判据：partial = 有通用 identity/fields/transition 检查；
+0 encoded / 49 partial / 52 out-of-scope。判据：partial = 有通用 identity/fields/transition 检查；
 out = 无代码路径。
 
 | parent | work | phase | status | note |
@@ -17,13 +17,11 @@ out = 无代码路径。
 | O-01-0261 | BR36-P-0261 | Assignment producer and ordered allocation / allocation causality | partial | subset only |
 | O-01-0388 | BR36-P-0388 | Restriction and scope limits / assignment revoke | partial | subset only |
 | O-01-0389 | BR36-P-0389 | Restriction and scope limits / Lease逻辑use限制 | partial | subset only |
-| O-01-0390 | BR36-P-0390 | Restriction and scope limits / 物理scope fence watermark/effect顺序 | partial | subset only |
 | O-01-0391 | BR36-P-0391 | Restriction and scope limits / no-new-work | partial | subset only |
 | O-01-0431 | BR36-P-0431 | State and immutable inputs / WorkOrder.phase | partial | subset only |
 | O-01-0432 | BR36-P-0432 | State and immutable inputs / WorkOrder.phase | partial | subset only |
 | O-01-0433 | BR36-P-0433 | State and immutable inputs / AgentRun.phase | partial | subset only |
 | O-01-0434 | BR36-P-0434 | State and immutable inputs / AgentRun.phase | partial | subset only |
-| O-01-0458 | BR36-P-0458 | State and immutable inputs / execution optional fields | partial | subset only |
 | O-01-0469 | BR36-P-0469 | State and immutable inputs / replan/active inputs | partial | subset only |
 | O-01-0503 | BR36-P-0503 | Serialization and A/B/C application / transition decision/application | partial | subset only |
 | O-01-0507 | BR36-P-0507 | Serialization and A/B/C application / spawn | partial | subset only |
@@ -44,7 +42,6 @@ out = 无代码路径。
 | O-01-0528 | BR36-P-0528 | Serialization and A/B/C application / WorkOrder.close | partial | subset only |
 | O-01-0529 | BR36-P-0529 | Serialization and A/B/C application / AgentRun.close | partial | subset only |
 | O-01-0533 | BR36-P-0533 | Serialization and A/B/C application / convergence-triggered cleanup | partial | subset only |
-| O-01-0534 | BR36-P-0534 | Serialization and A/B/C application / convergence-triggered resource fencing request | partial | subset only |
 | O-01-0535 | BR36-P-0535 | Serialization and A/B/C application / convergence-triggered dispatch | partial | subset only |
 | O-01-0536 | BR36-P-0536 | Serialization and A/B/C application / convergence-triggered 其他external effect | partial | subset only |
 | O-01-0727 | BR36-P-0727 | AgentRun transition matrix / cleanup not resume | partial | subset only |
@@ -52,11 +49,9 @@ out = 无代码路径。
 | O-01-0800 | BR36-P-0800 | Termination, cancellation and recovery races / late usage after execution closure | partial | subset only |
 | O-01-1020 | BR36-P-1020 | Decision / Conversation access | partial | subset only |
 | O-01-1031 | BR36-P-1031 | Decision / over-limit/failed transformation | partial | subset only |
-| O-01-1037 | BR36-P-1037 | Consequences / Context quality | partial | subset only |
 | O-01-1041 | BR36-P-1041 | Decision / Workspace fork | partial | subset only |
 | O-01-1042 | BR36-P-1042 | Decision / Workspace source | partial | subset only |
 | O-01-1043 | BR36-P-1043 | Consequences / Workspace source-cut | partial | subset only |
-| O-01-1054 | BR36-P-1054 | Alternatives and consequences / execution state representation | partial | subset only |
 | O-01-1055 | BR36-P-1055 | Alternatives and consequences / distributed Application serialization | partial | subset only |
 | O-01-1056 | BR36-P-1056 | Alternatives and consequences / external uncertainty | partial | subset only |
 | O-01-1057 | BR36-P-1057 | Single-use Workspace writer assignment / Workspace writer authority | partial | subset only |
@@ -65,7 +60,6 @@ out = 无代码路径。
 | O-01-1062 | BR36-P-1062 | AgentRun transition matrix / activate | partial | subset only |
 | O-01-1063 | BR36-P-1063 | AgentRun transition matrix / activate | partial | subset only |
 | O-01-1104 | BR36-P-1104 | State and immutable inputs / initial cuts existing references | partial | subset only |
-| O-01-1105 | BR36-P-1105 | State and immutable inputs / initial cuts explicit absence | partial | subset only |
 | O-01-0086 | BR36-P-0086 | Context and Conversation / Conversation | out | no-direct-check |
 | O-01-0087 | BR36-P-0087 | Context and Conversation / Context | out | no-direct-check |
 | O-01-0088 | BR36-P-0088 | Context and Conversation / Workspace | out | no-direct-check |
@@ -101,10 +95,15 @@ out = 无代码路径。
 | O-01-0289 | BR36-P-0289 | Assignment producer and ordered allocation / orphan allocation | out | no-direct-check |
 | O-01-0365 | BR36-P-0365 | Work admission, actual use and one-shot consumption / work obligation | out | no-direct-check |
 | O-01-0366 | BR36-P-0366 | Work admission, actual use and one-shot consumption / work obligation | out | no-direct-check |
+| O-01-0390 | BR36-P-0390 | Restriction and scope limits / 物理scope fence watermark/effect顺序 | out | no-direct-check |
+| O-01-0458 | BR36-P-0458 | State and immutable inputs / execution optional fields | out | no-direct-check |
 | O-01-0478 | BR36-P-0478 | State and immutable inputs / required child result | out | no-direct-check |
 | O-01-0479 | BR36-P-0479 | State and immutable inputs / required child result | out | no-direct-check |
+| O-01-0534 | BR36-P-0534 | Serialization and A/B/C application / convergence-triggered resource fencing request | out | no-direct-check |
 | O-01-1021 | BR36-P-1021 | Consequences / derived Context consumption | out | no-direct-check |
 | O-01-1022 | BR36-P-1022 | Consequences / derived Context consumption | out | no-direct-check |
+| O-01-1037 | BR36-P-1037 | Consequences / Context quality | out | no-direct-check |
+| O-01-1054 | BR36-P-1054 | Alternatives and consequences / execution state representation | out | no-direct-check |
 | O-01-1060 | BR36-P-1060 | State and immutable inputs / completion criteria boundary | out | no-direct-check |
 | O-01-1061 | BR36-P-1061 | State and immutable inputs / completion criteria boundary | out | no-direct-check |
 | O-01-1066 | BR36-P-1066 | Restriction and scope limits / in-flight Workspace effect/fence | out | no-direct-check |
@@ -112,6 +111,7 @@ out = 无代码路径。
 | O-01-1068 | BR36-P-1068 | Restriction and scope limits / in-flight committed Workspace result | out | no-direct-check |
 | O-01-1069 | BR36-P-1069 | Restriction and scope limits / in-flight unknown effect reconciliation | out | no-direct-check |
 | O-01-1070 | BR36-P-1070 | Restriction and scope limits / in-flight quiescence proof | out | no-direct-check |
+| O-01-1105 | BR36-P-1105 | State and immutable inputs / initial cuts explicit absence | out | no-direct-check |
 
 ## What the model checks (all shallow/partial)
 
@@ -135,6 +135,7 @@ Python 3.9。
 ## Boundaries
 
 - reference model，不是真实执行；subject/fields 是 fixture premise。
-- 8,600 父 C3 全域 all open；101 父（0 encoded/55 partial）有本片子覆盖、46 父 out；本片未关闭任何父；
-  bp01 至此全部父有 matrix 入口；其余 5,265 父尚无 matrix 入口（其他域）。
+- 8,600 父 C3 全域 all open；101 父（0 encoded/49 partial）有本片子覆盖、52 父 out；本片未关闭任何父；
+  bp01 793 remaining 全部有本套 C3 矩阵行（另 312 父为 disposition 入口）；其余 5,265 父尚无
+  matrix 入口（其他域）。
 - 不可由本页提升 C3 完成、C4–C7、Gate、runtime 或生产成熟度。

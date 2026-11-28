@@ -142,5 +142,5 @@ FAILED 0；需默认解释器（非 -O，脚本已硬拦）。本机 Docker 不�
 
 - reference model，不是真实执行；fields 是 fixture premise。
 - 8,600 父 C3 全域 all open；103 父全部 out（仅通用 fixture）；本片未关闭任何父；其中 4,678 父尚无
-  matrix 入口（bp04 余 231；含 312 bp01 原父）。
+  matrix 入口（bp04 余 231；含 312 bp01 原父；按切片入口累计，不可由单一 CSV 复算）。
 - 不可由本页提升 C3 完成、C4–C7、Gate、runtime 或生产成熟度。

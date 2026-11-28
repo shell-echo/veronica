@@ -32,6 +32,7 @@ O-04-0169/0170/0171 见 ADR-BP04-005-R1）；bp04 的 103 父。
 
 不改 Blueprint/Contract 原表/部署。真实 source/current、合法读取、持久事务、物理 fencing、runtime/Gate、
 C4–C7 与成熟度继续未闭。模型只提供无父绑定 fixture，103 父全部 out。
+停止条件：输入漂移、白名单外改动、测试失败、C3 状态被改变或越界声明即停止。
 Deviations: none beyond the 103 out.
 
 当前候选已生成：`bp04_publication.py`、`test_bp04_publication.py`、`README.md`，5 个 case 全 PASS；

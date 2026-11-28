@@ -31,6 +31,16 @@ def classify_explicit():
 
 
 @case
+def absent_dimensions_rejected():
+    p = ArchitectureCase()
+    expect("absent-dimension", p.classify, None, "experimental", True)
+    expect("absent-dimension", p.pair, None, "p1", True, True)
+    expect("absent-dimension", p.discoverability, None, "resolved")
+    expect("absent-dimension", p.dispatchability, None)
+    expect("absent-dimension", p.bp03_guard, None)
+
+
+@case
 def unknown_classification():
     expect("unknown-classification", ArchitectureCase().classify, "port-1", "mature", True)
 

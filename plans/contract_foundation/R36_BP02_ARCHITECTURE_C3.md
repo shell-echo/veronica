@@ -1,55 +1,55 @@
 # r36 bp02 architecture-cases limited C3 reference model
 
 本页记录 CT385 对 bp02 architecture-cases 130 父的 limited C3 reference model：Port/Profile
-classification 必须显式且 exact（experimental/target_public_candidate/public）；unknown/absent/stale/
-ambiguous/conflicting → 拒绝；pair 必须 canonical 且单一 exact；discoverability 不推出 resolvability；
+classification 必须显式且 exact（experimental/target_public_candidate/public）；absent/unknown/
+unclassified → 拒绝（stale/ambiguous/conflicting 未建模）；pair 必须 canonical 且单一 exact；discoverability 不推出 resolvability；
 resolvability 不推出 authorization/dispatchability；applicable BP03 predicate 缺失/非 current → fail
 closed。不覆盖 130 父全部要求，也不声明真实 source/current、读取、持久事务、fencing、runtime/Gate、
 C4–C7 或成熟度。
 
 ## Coverage（130 父逐项）
 
-6 encoded / 30 partial / 94 out-of-scope。判据：encoded = 专用谓词；partial = 仅通用前置/部分检查；
+5 encoded / 4 partial / 121 out-of-scope。判据：encoded = 专用谓词；partial = 仅通用前置/部分检查；
 out = 无代码路径；均未关闭。
 
 | parent | work | phase | status | note |
 |---|---|---|---|---|
 | O-02-0803 | R5W-0755 | architecture-cases | encoded | dedicated predicate |
-| O-02-0804 | R5W-0756 | architecture-cases | encoded | dedicated predicate |
-| O-02-0805 | R5W-0757 | architecture-cases | encoded | dedicated predicate |
-| O-02-0806 | R5W-0758 | architecture-cases | encoded | dedicated predicate |
-| O-02-0807 | R5W-0759 | architecture-cases | encoded | dedicated predicate |
+| O-02-0804 | R5W-0756 | architecture-cases | partial | subset only |
+| O-02-0805 | R5W-0757 | architecture-cases | partial | subset only |
+| O-02-0806 | R5W-0758 | architecture-cases | out | not modeled |
+| O-02-0807 | R5W-0759 | architecture-cases | out | not modeled |
 | O-02-0808 | R5W-0760 | architecture-cases | encoded | dedicated predicate |
 | O-02-0809 | R5W-0761 | architecture-cases | partial | subset only |
 | O-02-0810 | R5W-0762 | architecture-cases | partial | subset only |
-| O-02-0811 | R5W-0763 | architecture-cases | partial | subset only |
-| O-02-0812 | R5W-0764 | architecture-cases | partial | subset only |
-| O-02-0813 | R5W-0765 | architecture-cases | partial | subset only |
-| O-02-0814 | R5W-0766 | architecture-cases | partial | subset only |
-| O-02-0815 | R5W-0767 | architecture-cases | partial | subset only |
-| O-02-0816 | R5W-0768 | architecture-cases | partial | subset only |
-| O-02-0817 | R5W-0769 | architecture-cases | partial | subset only |
-| O-02-0818 | R5W-0770 | architecture-cases | partial | subset only |
-| O-02-0819 | R5W-0771 | architecture-cases | partial | subset only |
-| O-02-0820 | R5W-0772 | architecture-cases | partial | subset only |
-| O-02-0821 | R5W-0773 | architecture-cases | partial | subset only |
-| O-02-0822 | R5W-0774 | architecture-cases | partial | subset only |
-| O-02-0823 | R5W-0775 | architecture-cases | partial | subset only |
-| O-02-0824 | R5W-0776 | architecture-cases | partial | subset only |
-| O-02-0825 | R5W-0777 | architecture-cases | partial | subset only |
-| O-02-0826 | R5W-0778 | architecture-cases | partial | subset only |
-| O-02-0827 | R5W-0779 | architecture-cases | partial | subset only |
-| O-02-0828 | R5W-0780 | architecture-cases | partial | subset only |
-| O-02-0829 | R5W-0781 | architecture-cases | partial | subset only |
-| O-02-0830 | R5W-0782 | architecture-cases | partial | subset only |
-| O-02-0831 | R5W-0783 | architecture-cases | partial | subset only |
-| O-02-0832 | R5W-0784 | architecture-cases | partial | subset only |
-| O-02-0833 | R5W-0785 | architecture-cases | partial | subset only |
-| O-02-0834 | R5W-0786 | architecture-cases | partial | subset only |
-| O-02-0835 | R5W-0787 | architecture-cases | partial | subset only |
-| O-02-0836 | R5W-0788 | architecture-cases | partial | subset only |
-| O-02-0837 | R5W-0789 | architecture-cases | partial | subset only |
-| O-02-0838 | R5W-0790 | architecture-cases | partial | subset only |
+| O-02-0811 | R5W-0763 | architecture-cases | out | not modeled |
+| O-02-0812 | R5W-0764 | architecture-cases | out | not modeled |
+| O-02-0813 | R5W-0765 | architecture-cases | out | not modeled |
+| O-02-0814 | R5W-0766 | architecture-cases | encoded | dedicated predicate |
+| O-02-0815 | R5W-0767 | architecture-cases | out | not modeled |
+| O-02-0816 | R5W-0768 | architecture-cases | encoded | dedicated predicate |
+| O-02-0817 | R5W-0769 | architecture-cases | encoded | dedicated predicate |
+| O-02-0818 | R5W-0770 | architecture-cases | out | not modeled |
+| O-02-0819 | R5W-0771 | architecture-cases | out | not modeled |
+| O-02-0820 | R5W-0772 | architecture-cases | out | not modeled |
+| O-02-0821 | R5W-0773 | architecture-cases | out | not modeled |
+| O-02-0822 | R5W-0774 | architecture-cases | out | not modeled |
+| O-02-0823 | R5W-0775 | architecture-cases | out | not modeled |
+| O-02-0824 | R5W-0776 | architecture-cases | out | not modeled |
+| O-02-0825 | R5W-0777 | architecture-cases | out | not modeled |
+| O-02-0826 | R5W-0778 | architecture-cases | out | not modeled |
+| O-02-0827 | R5W-0779 | architecture-cases | out | not modeled |
+| O-02-0828 | R5W-0780 | architecture-cases | out | not modeled |
+| O-02-0829 | R5W-0781 | architecture-cases | out | not modeled |
+| O-02-0830 | R5W-0782 | architecture-cases | out | not modeled |
+| O-02-0831 | R5W-0783 | architecture-cases | out | not modeled |
+| O-02-0832 | R5W-0784 | architecture-cases | out | not modeled |
+| O-02-0833 | R5W-0785 | architecture-cases | out | not modeled |
+| O-02-0834 | R5W-0786 | architecture-cases | out | not modeled |
+| O-02-0835 | R5W-0787 | architecture-cases | out | not modeled |
+| O-02-0836 | R5W-0788 | architecture-cases | out | not modeled |
+| O-02-0837 | R5W-0789 | architecture-cases | out | not modeled |
+| O-02-0838 | R5W-0790 | architecture-cases | out | not modeled |
 | O-02-0839 | R5W-0791 | architecture-cases | out | not modeled |
 | O-02-0840 | R5W-0792 | architecture-cases | out | not modeled |
 | O-02-0841 | R5W-0793 | architecture-cases | out | not modeled |
@@ -168,7 +168,7 @@ FAILED 0；需默认解释器（非 -O）。本机 Docker 不可用（docker: co
 ## Boundaries
 
 - reference model，不是真实执行；classification/pair 是 fixture premise。
-- 948 行 bp02 C3 全 open；130 父（6 encoded/30 partial）有本片子覆盖、94 父 out；本片未动 8,470 父；
+- 948 行 bp02 C3 全 open；130 父（5 encoded/4 partial）有本片子覆盖、121 父 out；本片未动 8,470 父；
   其余 632 个 bp02 父（948 − 50 − 73 − 111 − 130 = 584 表内 + 48 provider 表）与 7,604 个非 bp02
   父仍 open。
 - 不可由本页提升 C3 完成、C4–C7、Gate、runtime 或生产成熟度。

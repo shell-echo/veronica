@@ -50,6 +50,7 @@ def admission_three_values():
 def protected_release():
     p = ObservabilityReservation()
     assert p.protected_release(True, "allowed", False) is True
+    expect("admission-not-allowed", p.protected_release, True, "denied", False)
     expect("release-cannot-erase-use", p.protected_release, True, "allowed", True)
 
 

@@ -54,8 +54,8 @@ class ObservabilityReservation:
             raise Rejection("absent-dimension")
         if not current:
             raise Rejection("not-current")
-        if admission not in ADMISSIONS:
-            raise Rejection("absent-dimension")
+        if admission != "allowed":
+            raise Rejection("admission-not-allowed")
         if erases_measured_use:
             raise Rejection("release-cannot-erase-use")
         return True

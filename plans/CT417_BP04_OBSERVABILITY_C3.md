@@ -14,7 +14,8 @@ spec/contract/reference_models/bp04_observability_v1/{bp04_observability.py,test
 
 ## Authoritative inputs
 
-accepted r36 member08 与 ADR-BP04-002-R1/006-R1；bp04 的 102 父。
+accepted r36 member08 + ADR-BP04-008-R1（observability 53）+ ADR-BP04-006-R1（reservation 49）；
+O-04-0751/0756 仅 member08。bp04 的 102 父。
 
 ## Model and tests
 
@@ -43,7 +44,8 @@ Deviations: none beyond the 102 out. 停止条件：输入漂移、白名单外�
   admission 三值仅 allowed、state 对齐 attach/renew/release/expire/revoke、export decision/redaction/
   retention、release 不得擦除 measured use、digest 绑维度、4 个 case。
 - 本切片只提供无父绑定 fixture；8,600 父 C3 全域全 open，本片未关闭任何父。
-- Deviations: 102 父全部 out；CAS/幂等/冲突、budget non-substitution 未编码。
+- Deviations: 102 父全部 out；CAS/幂等/冲突、budget non-substitution、no-export 决策全表未编码。
+- 语义 reviewer 在 `746b558e` 判 P1：ADR-002 应为 ADR-008；已改 008+006，release 要求 allowed。
 - P3 residual：release 幂等缺失、4,576 按切片累计；均不提升 C3。
 - C3 全域、真实 source/current、合法读取、持久事务、fencing、runtime/Gate 与生产成熟度未闭。
 

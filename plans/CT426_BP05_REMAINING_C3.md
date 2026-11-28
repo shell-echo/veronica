@@ -1,6 +1,6 @@
 # CT426 bp05 remaining limited C3 reference model
 
-`in_progress`。目标：为 bp05 最后 **93 父**（cleanup/freeze-input/workspace/compatibility/runtime/
+`accepted`（limited reference-model C3；C3 全域仍 open）。目标：为 bp05 最后 **93 父**（cleanup/freeze-input/workspace/compatibility/runtime/
 adr-normative）建立有限 C3 参考模型与测试：cleanup、freeze-input、workspace、runtime。bp05 至此
 805/805 父全部有 matrix 行。范围仅 reference model，不声明真实 source/current、读取、事务、fencing、
 runtime/Gate 或成熟度。
@@ -35,7 +35,18 @@ Deviations: none beyond the 93 out. 停止条件：输入漂移、白名单外�
 越界声明即停止。
 
 当前候选已生成：`bp05_remaining.py`、`test_bp05_remaining.py`、`README.md`，4 个 case 全 PASS；
-`R36_BP05_REMAINING_C3.md` 记录 93 父矩阵（0/0/93）。独立审查尚未完成，CT426 仍不能 accepted。
+`R36_BP05_REMAINING_C3.md` 记录 93 父矩阵（0/0/93；16 行 out-no-fixture）。
+
+## Acceptance
+
+- 结构 reviewer 在 `35abf5fb` 判 P1=0；P2 指出 16 行 note 无 fixture、测试缺口。已修：
+  compatibility/adr-normative → out-no-fixture、补 cleanup evidence/runtime observable/absent
+  负例、权威锚点、未编码清单。
+- 本切片只提供无父绑定 fixture；bp05 805 父全部有 matrix 行；8,600 父 C3 全域全 open，本片未
+  关闭任何父。
+- Deviations: 93 父全部 out；compatibility/adr-normative 无模型路径。
+- P3 residual：谓词为自造 premise、累计口径；均不提升 C3。
+- C3 全域、真实 source/current、合法读取、持久事务、fencing、runtime/Gate 与生产成熟度未闭。
 
 ## Rollback and residual risk
 

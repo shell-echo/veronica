@@ -28,6 +28,8 @@ def cleanup():
     p = Bp05Remaining()
     assert len(p.cleanup("scope", True, True)) == 64
     expect("cleanup-not-terminal", p.cleanup, "scope", False, True)
+    expect("cleanup-needs-evidence", p.cleanup, "scope", True, False)
+    expect("absent-dimension", p.cleanup, "", True, True)
 
 
 @case
@@ -49,6 +51,7 @@ def runtime():
     p = Bp05Remaining()
     assert len(p.runtime("profile", True, True)) == 64
     expect("runtime-not-current", p.runtime, "profile", False, True)
+    expect("runtime-not-observable", p.runtime, "profile", True, False)
 
 
 def main():

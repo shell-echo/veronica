@@ -1,9 +1,8 @@
 # Veronica 项目状态
 
 [CT426 bp05 remaining limited C3 reference model](plans/CT426_BP05_REMAINING_C3.md)
-`in_progress`：bp05 最后 93 父（cleanup/freeze-input/workspace/compatibility/runtime）的
-reference-model（0 encoded/0 partial/93 out）与 4 个测试；bp05 至此 805 父全部有入口；不声明真实
-source/current、读取、事务、fencing、runtime/Gate 或成熟度。
+`accepted`（limited reference-model C3；C3 全域 open）：bp05 最后 93 父的 reference-model
+（0 encoded/0 partial/93 out）与 4 个测试；bp05 805 父全部有入口。
 
 [CT425 bp05 gate-definitions/execution/independence limited C3 reference model](plans/CT425_BP05_GATE_DEF_C3.md)
 `accepted`（limited reference-model C3；C3 全域 open）：bp05 gate-definitions 36 + execution

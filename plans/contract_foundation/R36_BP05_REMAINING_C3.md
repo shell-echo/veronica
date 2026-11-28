@@ -89,23 +89,23 @@ source/current、读取、持久事务、fencing、runtime/Gate、C4–C7 或成
 | O-05-0758 | B5-W0711 | freeze-input | out | generic-fixture-only |
 | O-05-0759 | B5-W0712 | freeze-input | out | generic-fixture-only |
 | O-05-0760 | B5-W0713 | freeze-input | out | generic-fixture-only |
-| O-05-0786 | B5-W0739 | compatibility | out | generic-fixture-only |
-| O-05-0787 | B5-W0740 | compatibility | out | generic-fixture-only |
-| O-05-0788 | B5-W0741 | compatibility | out | generic-fixture-only |
-| O-05-0789 | B5-W0742 | compatibility | out | generic-fixture-only |
-| O-05-0790 | B5-W0743 | compatibility | out | generic-fixture-only |
-| O-05-0791 | B5-W0744 | compatibility | out | generic-fixture-only |
-| O-05-0792 | B5-W0745 | compatibility | out | generic-fixture-only |
-| O-05-0793 | B5-W0746 | compatibility | out | generic-fixture-only |
-| O-05-0794 | B5-W0747 | compatibility | out | generic-fixture-only |
-| O-05-0795 | B5-W0748 | compatibility | out | generic-fixture-only |
-| O-05-0796 | B5-W0749 | compatibility | out | generic-fixture-only |
-| O-05-0834 | B5-W0787 | adr-normative | out | generic-fixture-only |
-| O-05-0835 | B5-W0788 | adr-normative | out | generic-fixture-only |
-| O-05-0836 | B5-W0789 | adr-normative | out | generic-fixture-only |
-| O-05-0837 | B5-W0790 | adr-normative | out | generic-fixture-only |
+| O-05-0786 | B5-W0739 | compatibility | out | out-no-fixture |
+| O-05-0787 | B5-W0740 | compatibility | out | out-no-fixture |
+| O-05-0788 | B5-W0741 | compatibility | out | out-no-fixture |
+| O-05-0789 | B5-W0742 | compatibility | out | out-no-fixture |
+| O-05-0790 | B5-W0743 | compatibility | out | out-no-fixture |
+| O-05-0791 | B5-W0744 | compatibility | out | out-no-fixture |
+| O-05-0792 | B5-W0745 | compatibility | out | out-no-fixture |
+| O-05-0793 | B5-W0746 | compatibility | out | out-no-fixture |
+| O-05-0794 | B5-W0747 | compatibility | out | out-no-fixture |
+| O-05-0795 | B5-W0748 | compatibility | out | out-no-fixture |
+| O-05-0796 | B5-W0749 | compatibility | out | out-no-fixture |
+| O-05-0834 | B5-W0787 | adr-normative | out | out-no-fixture |
+| O-05-0835 | B5-W0788 | adr-normative | out | out-no-fixture |
+| O-05-0836 | B5-W0789 | adr-normative | out | out-no-fixture |
+| O-05-0837 | B5-W0790 | adr-normative | out | out-no-fixture |
 | O-05-0842 | B5-W0795 | runtime | out | generic-fixture-only |
-| O-05-0845 | B5-W0798 | compatibility | out | generic-fixture-only |
+| O-05-0845 | B5-W0798 | compatibility | out | out-no-fixture |
 
 ## What the model checks (all shallow/generic)
 
@@ -114,8 +114,8 @@ source/current、读取、持久事务、fencing、runtime/Gate、C4–C7 或成
 - workspace：branch + compatibility。
 - runtime：current + observable。
 
-未编码：cleanup 的 scope/义务、freeze-input 8 前驱、workspace 的 branch 绑定、runtime 的可观测性策略、
-adr-normative 的具体约束。
+未编码：cleanup 的 scope/义务、freeze-input 8 前驱、workspace 的 exact owner/authority 绑定（通用
+branch 非空已入 fixture）、runtime 的可观测性策略、compatibility 的兼容性判据、adr-normative 约束。
 
 ## Tests
 

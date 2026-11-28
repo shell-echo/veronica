@@ -48,9 +48,9 @@ current_applicability 逐父记录 phase/binding_role/subject/applicability。
 ## Guard catalog
 
 17 个 guard 与 17 phase 一一对应（applicability 141、gate-catalog 128、subject-branches 86、
-freeze-activation 63、evaluation 59、assessment-env 53、evidence 47、fixtures 46、gate-definitions 36、
+freeze-activation 58、evaluation 59、assessment-env 53、evidence 47、fixtures 46、gate-definitions 36、
 execution 31、independence 27、cleanup 26、freeze-input 22、workspace 19、compatibility 12、
-runtime 9）。guard 是 semantic-family 条件索引，不是 phase 覆盖证明。
+runtime 10、adr-normative 4）。guard 是 semantic-family 条件索引，不是 phase 覆盖证明。
 
 ## 验证范围
 

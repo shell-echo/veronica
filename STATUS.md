@@ -1,7 +1,7 @@
 # Veronica 项目状态
 
 [CT367 bp05 remaining parent semantics](plans/CT367_BP05_REMAINING_PARENT_SEMANTICS.md)
-`in_progress`：已建 bp05 805 个仅早期父的 disposition/work、240 source、16 guard；当前盘点 13 张
+`in_progress`：已建 bp05 805 个仅早期父的 disposition/work、240 source、17 guard；当前盘点 13 张
 原父表与 32 张处置表。source 237 literal/3 edit，805 行全 C3 open；不把结构一致当成本片完成。
 真实 source/current、读取、事务、runtime/Gate 未闭。
 

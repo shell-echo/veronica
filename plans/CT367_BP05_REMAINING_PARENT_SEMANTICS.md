@@ -4,7 +4,7 @@
 860 父中不在 `r36_scenario_disposition.csv` 的 805 个），覆盖 Gate catalog/applicability/subject
 branches、Evaluation、Assessment environment、Evidence、Gate definitions、Execution、Independence、
 Freeze/activation、Cleanup、Fixtures、freeze-input、workspace allocation、compatibility、runtime
-等 16 个 section family。全部行保持 C3 open 与 case not executed。
+等 17 个 section family。全部行保持 C3 open 与 case not executed。
 
 ## Scope and ownership
 
@@ -19,7 +19,7 @@ r36_parent_disposition_inventory.csv}。其余原表、Blueprint、Contract、�
 
 accepted r36 的 member00/01/04/11 与 4 个 BP05 ADR（BP05-001-R2、002-R1、003-R1、004-R1）。
 原 240 source unit（r29 基线）中 237 个在 r36 逐字存在、3 个改写（ADR-001 R1→R2 的 marker/
-revision/END）。805 父按 section 归一为 16 family。
+revision/END）。805 父按 section 归一为 17 family。
 
 ## Required behavior and completion criteria
 
@@ -41,7 +41,7 @@ canonical 边界、source/work/parent/guard direct 列对、case not_executed、
 round-trip、路径与 `git diff --check`。两位未参与写入者审查精确 candidate。
 
 当前候选已生成：disposition 805 行×27 列、work 805 行×21 列、source 240 行×21 列、guard
-16 行×14 列；17 phase（applicability 141、gate-catalog 128、subject-branches 86、freeze-activation 58、
+17 行×14 列；17 phase（applicability 141、gate-catalog 128、subject-branches 86、freeze-activation 58、
 evaluation 59、assessment-env 53、evidence 47、fixtures 46、gate-definitions 36、execution 31、
 independence 27、cleanup 26、freeze-input 22、workspace 19、compatibility 12、runtime 10、
 adr-normative 4）；805 行

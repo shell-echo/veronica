@@ -38,7 +38,7 @@ CT355 更新为当前目录中的显式逐父处置。它只盘点原父身份�
 | [bp03r2_obligations.csv](traceability/bp03r2_obligations.csv) | 680 | 680 | 0 | 0 |
 | [bp03r3_obligations.csv](traceability/bp03r3_obligations.csv) | 890 | 890 | 0 | 0 |
 | [bp04_obligations.csv](traceability/bp04_obligations.csv) | 818 | 818 | 0 | 0 |
-| [bp05_obligations.csv](traceability/bp05_obligations.csv) | 860 | 860 | 0 | 0 |
+| [bp05_obligations.csv](traceability/bp05_obligations.csv) | 860 | 860 | 0 | 0（805 个不在 r36_scenario，源已按 r36 重锚并新建 r36_bp05_remaining_disposition；早期谱系仍在 4 张 r34 表） |
 | [r30_grant_obligations.csv](traceability/r30_grant_obligations.csv) | 268 | 268 | 0 | 0 |
 | [r31_oad_obligations.csv](traceability/r31_oad_obligations.csv) | 379 | 379 | 0 | 0 |
 | [r33_provisioning_obligations.csv](traceability/r33_provisioning_obligations.csv) | 190 | 190 | 0 | 0 |

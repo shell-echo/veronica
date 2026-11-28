@@ -1,8 +1,8 @@
 # Veronica 项目状态
 
 [CT404 bp01 required execution-state cases limited C3 reference model](plans/CT404_BP01_CASES_C3.md)
-`in_progress`：bp01 Required execution-state cases 150 父的 reference-model（0 encoded/150 partial/
-0 out）与 3 个测试；不声明真实 source/current、读取、事务、fencing、runtime/Gate 或成熟度。
+`accepted`（limited reference-model C3；C3 全域 open）：bp01 Required execution-state cases 150 父
+的 reference-model（0 encoded/150 partial/0 out）与 3 个测试。
 
 [CT403 bp01 lease-use/merge/transition limited C3 reference model](plans/CT403_BP01_LEASE_C3.md)
 `accepted`（limited reference-model C3；C3 全域 open）：bp01 lease-use 13 + live profile 11 +

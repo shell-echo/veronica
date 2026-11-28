@@ -1,6 +1,6 @@
 # CT404 bp01 required execution-state cases limited C3 reference model
 
-`in_progress`。目标：为 bp01 的 **Required execution-state cases 45 组 150 父**建立有限 C3 参考模型与
+`accepted`（limited reference-model C3；C3 全域仍 open）。目标：为 bp01 的 **Required execution-state cases 45 组 150 父**建立有限 C3 参考模型与
 测试：case id/expected/observed outcome 匹配、case 非 authority/maturity、unresolved 非 pass。范围仅
 reference model，不声明真实 source/current、读取、事务、fencing、runtime/Gate 或成熟度。
 
@@ -32,7 +32,15 @@ accepted r36 member01/02 与 bp01 ADR；bp01 remaining 的 150 case 父。
 C4–C7 与成熟度继续未闭。模型与测试只证明通用前置，150 父均为 partial。
 
 当前候选已生成：`bp01_cases.py`、`test_bp01_cases.py`、`README.md`，3 个 case 全 PASS；
-`R36_BP01_CASES_C3.md` 记录 150 父矩阵（0/150/0）。独立审查尚未完成，CT404 仍不能 accepted。
+`R36_BP01_CASES_C3.md` 记录 150 父矩阵（0/150/0）。
+
+## Acceptance
+
+- 结构 reviewer 在 `7b5031a0` 判 P1/P2=0；P3 已修：duplicate/blank case id 拒绝、3 个测试措辞、
+  45 组构成说明。
+- 本切片只声明通用前置，150 父均为 partial、0 encoded；8,600 父 C3 全域全 open，本片未关闭任何父。
+- P3 residual：unresolved 路径、guard 调用方自证、-O 假绿、5,655 继承口径；均不提升 C3。
+- C3 全域、真实 source/current、合法读取、持久事务、fencing、runtime/Gate 与生产成熟度未闭。
 
 ## Rollback and residual risk
 

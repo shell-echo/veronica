@@ -28,6 +28,8 @@ def case_outcome():
     p = CaseRequirement()
     assert len(p.case("c1", "reject", "reject")) == 64
     expect("case-outcome-mismatch", p.case, "c2", "pass", "reject")
+    expect("duplicate-case-id", p.case, "c1", "reject", "reject")
+    expect("absent-dimension", p.case, "  ", "pass", "pass")
 
 
 @case

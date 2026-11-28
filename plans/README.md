@@ -1,8 +1,8 @@
 # 实施切片计划索引
 
 [CT404 bp01 required execution-state cases limited C3 reference model](CT404_BP01_CASES_C3.md)
-`in_progress`：bp01 Required execution-state cases 150 父的 reference-model 与 3 个测试（0 encoded/
-150 partial/0 out）；不声明真实 source/current、runtime/Gate 或成熟度。
+`accepted`（limited reference-model C3；C3 全域 open）：bp01 Required execution-state cases 150 父
+的 reference-model 与 3 个测试（0 encoded/150 partial/0 out）。
 
 [CT403 bp01 lease-use/merge/transition limited C3 reference model](CT403_BP01_LEASE_C3.md)
 `accepted`（limited reference-model C3；C3 全域 open）：bp01 lease-use 13 + live profile 11 +

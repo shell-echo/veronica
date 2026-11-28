@@ -22,8 +22,10 @@ class CaseRequirement:
         self.results = {}
 
     def case(self, case_id, outcome, observed):
-        if not case_id or outcome not in OUTCOMES or observed is None:
+        if not case_id or not case_id.strip() or outcome not in OUTCOMES or observed is None:
             raise Rejection("absent-dimension")
+        if case_id in self.results:
+            raise Rejection("duplicate-case-id")
         if outcome != observed:
             raise Rejection("case-outcome-mismatch")
         self.results[case_id] = outcome

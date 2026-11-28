@@ -1,6 +1,7 @@
 # r36 bp01 required execution-state cases limited C3 reference model
 
-本页记录 CT404 对 bp01 **Required execution-state cases 45 组 150 父**的 limited C3 reference model：
+本页记录 CT404 对 bp01 **Required execution-state cases 45 组 150 父**（15×(1 正例+8 负例)+15 special=150）
+的 limited C3 reference model：
 每个 case 有 exact case id、expected outcome（pass/reject/unresolved）与 observed outcome；outcome 不
 匹配拒绝；case 不构成 authority/maturity；unresolved 不得当作 pass。不覆盖 150 父全部要求，也不声明
 真实 source/current、读取、持久事务、fencing、runtime/Gate、C4–C7 或成熟度。
@@ -173,7 +174,7 @@
 
 ## Tests
 
-test_bp01_cases.py 3 个 case：outcome、no authority、unresolved。
+test_bp01_cases.py 3 个测试：outcome（含 duplicate/blank）、no authority、unresolved。
 运行 python3 spec/contract/reference_models/bp01_cases_v1/test_bp01_cases.py → PASS 3 / FAILED 0；
 需默认解释器（非 -O）。本机 Docker 不可用（docker: command not found），按用户规则使用本机
 Python 3.9。

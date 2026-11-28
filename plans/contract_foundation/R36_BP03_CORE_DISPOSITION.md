@@ -15,7 +15,7 @@ C3 执行、真实 source/current、读取、事务、fencing 或 runtime/Gate�
 [r36_bp03_core_sources.csv](traceability/r36_bp03_core_sources.csv)，guard 表是
 [r36_bp03_core_guards.csv](traceability/r36_bp03_core_guards.csv)。
 
-122 source：115 个原 unit 的 r36 重锚（114 literal/1 edit）+ **7 个 C-S221–C-S227 current-source
+120 source：115 个原 unit 的 r36 重锚（114 literal/1 edit）+ **5 个 C-S221–C-S225 current-source
 supplement**（从 r34 恢复，补 BP03 两 Grant issuer/current、namespace/key/slots、source-read 与
 A 侧 control）；69 个父挂 supplement，supplement 行有反向 obligation_ids。current_owner 取
 authority_owner，并对 O-0394/O-0395 改为 BP03 Authorization Authority（ADR-001-R6:1537-1547
@@ -50,7 +50,7 @@ not_executed。
 `G-bp03c-workorder`（43 父）约束 WorkOrder admission。
 `G-bp03c-authorization-lineage`（39 父）约束 authorization lineage/contraction。
 `G-bp03c-fixtures`（38 父）约束 required fixtures/cases。
-`G-bp03c-approval`（18 父）约束 approval/control boundary。
+`G-bp03c-approval`（18 父，owner 为 Approval/Control / WorkOrder control source / BP01 混合）约束 approval/control boundary；ApprovalUseReservation 链的 sole writer 是 BP03 Authorization Authority（该链在 CT315）。
 `G-bp03c-adr-normative`（10 父）约束 ADR Decision/Consequences。
 `G-bp03c-scope`（6 父）约束 scope/authority。
 `G-bp03c-ownership`（6 父）约束 ownership/deferred surface。
@@ -60,15 +60,16 @@ not_executed。
 
 ## 验证范围
 
-CT363 验证 400 父集合、原 16 列逐值保留、122 source current_text 与 r36 字节一致（114 literal/
-1 edit/7 supplement）、4 个 ADR block canonical 边界、source/work/parent/guard direct 列对（含
+CT363 验证 400 父集合、原 16 列逐值保留、120 source current_text 与 r36 字节一致（114 literal/
+1 edit/5 supplement）、4 个 ADR block canonical 边界、source/work/parent/guard direct 列对（含
 supplement 反向 obligation_ids）、
 38 case not_executed、CSV UTF-8/LF/固定列宽/round-trip、路径与 `git diff --check`。所有结果只
 证明本片材料一致性，不证明 C3 case 执行或真实运行前提。
 
 ## 剩余风险
 
-current_owner 398/400 从 authority_owner 继承（仅 O-0394/0395 校正）；work 的 requirement/title/
+current_owner 392/400 从 authority_owner 继承；8 行例外为 O-03C-0394/0395（sole issuer）与
+O-03C-0194–0199（BP02 CapabilityPort/Provider Binding owner）。work 的 requirement/title/
 normal/single_fault/unknown 逐字沿用原父；guard 是 phase 级条件索引。因此本片只做 r36 锚点
 重定位 + phase/guard 标注，不记作重新推导的 current 语义。C-S221–S227 是 supplement。真实 source/current、合法 ordinary read、持久事务、物理 fencing、
 runtime/Gate 与全域 C2/C3 仍未闭；C4–C7 与生产成熟度另行治理。

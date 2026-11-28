@@ -39,10 +39,10 @@ workorder、adr-normative、fixtures、scope、ownership。
 canonical 边界、source/work/parent/guard direct 列对、38 case not_executed、CSV UTF-8/LF/列宽/
 round-trip、路径与 `git diff --check`。两位未参与写入者审查精确 candidate。
 
-当前候选已生成：disposition 400 行×27 列、work 400 行×21 列、source 122 行×22 列、guard
+当前候选已生成：disposition 400 行×27 列、work 400 行×21 列、source 120 行×22 列、guard
 10 行×14 列；10 phase（credential 127、cleanup 69、commercial 44、workorder 43、authorization 39、
 fixtures 38、approval 18、adr 10、scope 6、ownership 6）；38 case not_executed；400 行全
-open/not_executed；114 literal/1 edit/7 C-S supplement；source↔work↔parent↔guard direct 列对、
+open/not_executed；114 literal/1 edit/5 C-S supplement；source↔work↔parent↔guard direct 列对、
 CSV UTF-8/LF/列宽/round-trip 均通过。独立审查尚未完成，CT363 仍不能 accepted。
 
 ## Rollback, deviations and residual risk

@@ -1,8 +1,8 @@
 # CT383 bp02 offering/selection/completion limited C3 reference model
 
-`in_progress`。目标：为 bp02 的 **offering/selection/completion 73 父**建立有限 C3 参考模型与测试：
-载体 14 项绑定；offering 不单独授予 execution authorization/fixed modality；outcome 精确为
-selected/no-match/unresolved。范围仅 reference model，不声明真实 source/current、读取、事务、
+`accepted`（limited reference-model C3；C3 全域仍 open）。目标：为 bp02 的 **offering/selection/completion 73 父**建立有限 C3 参考模型与测试：
+14 项为 Capability/Model/Tool union 覆盖；offering 不单独授予 execution authorization/fixed modality；outcome 精确为
+selected/no-match/unresolved（selection；completion 未建模）。范围仅 reference model，不声明真实 source/current、读取、事务、
 fencing、runtime/Gate 或成熟度。
 
 ## Scope and ownership
@@ -14,7 +14,7 @@ spec/contract/reference_models/bp02_offering_v1/{bp02_offering.py,test_bp02_offe
 
 ## Authoritative inputs
 
-accepted r36 member03/09 等与 bp02 ADR；CT356 的 offering 73 父。
+accepted r36 member03/09 与 ADR-BP02R3-002-R1；CT356 的 offering 73 父。
 
 ## Model and tests
 
@@ -34,7 +34,17 @@ offering not authorization。
 C4–C7 与成熟度继续未闭。模型与测试只证明 22 父的部分谓词、51 父 out。
 
 当前候选已生成：`bp02_offering.py`、`test_bp02_offering.py`、`README.md`，6 个 case 全 PASS；
-`R36_BP02_OFFERING_C3.md` 记录 73 父矩阵（7/15/51）。独立审查尚未完成，CT383 仍不能 accepted。
+`R36_BP02_OFFERING_C3.md` 记录 73 父矩阵（7/15/51）。
+
+## Acceptance
+
+- 结构 reviewer 在 `9c613ff1` 判 P1/P2=0；语义 reviewer 在 `2b0c901c` 判 P1=0、两处记录 P2，
+  已在本 commit 修正（bind exact、6 case/PASS 6）。
+- P1（0574–0577 仅 presence）、P2（三载体 union、0609/0952、0594–0598、no-match/unresolved）
+  已修复：expected 比对、矩阵 7/15/51、6 个 case。
+- 最终 candidate：73 父、6 case PASS；948 行 bp02 c3_status/case_status 不变（全 open）。
+- P3 residual：4/10 判据、completion 未建模、tie-break None 语义、-O 假绿；均不提升 C3。
+- C3 全域、真实 source/current、合法读取、持久事务、fencing、runtime/Gate 与生产成熟度未闭。
 
 ## Rollback and residual risk
 

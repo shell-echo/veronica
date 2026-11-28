@@ -4,7 +4,7 @@
 Capability/Model/Tool 三类 offering 的 union 覆盖，非单一载体）：载体精确绑定
 binding/CPPR/configuration/scope/input/output/model-role/capacity/completion/usage/model-revision/
 operation/side-effects/reconciliation；offering 不单独授予 execution authorization 或 fixed universal
-modality；outcome 精确为 selected/no-match/unresolved，不凭枚举赋权。不覆盖 73 父全部要求，也不声明
+modality；selection outcome 精确为 selected/no-match/unresolved，不凭枚举赋权；completion 4 值集未建模。不覆盖 73 父全部要求，也不声明
 真实 source/current、读取、持久事务、fencing、runtime/Gate、C4–C7 或成熟度。
 
 ## Coverage（73 父逐项）
@@ -90,7 +90,7 @@ out = 无代码路径；均未关闭。
 
 ## What the model actually encodes
 
-- bind：14 项绑定非空（presence-only，非 exact 语义）。
+- bind：14 项绑定非空；expected 提供时逐项比对，替换/缺失 → binding-mismatch。
 - select：无候选/无 eligible → no-match；eligible 缺 preference 或 tie 无 tie-break → unresolved；否则
   selected。
 - outcome_is_exact：仅 selected/no-match/unresolved。
@@ -102,9 +102,9 @@ observation、side-effect/reconciliation capabilities。
 
 ## Tests
 
-test_bp02_offering.py 5 个 case：normal bind、missing binding、exact outcomes、unknown outcome、
-offering not authorization。
-运行 python3 spec/contract/reference_models/bp02_offering_v1/test_bp02_offering.py → PASS 5 / FAILED 0；
+test_bp02_offering.py 6 个 case：normal bind、replaced binding、missing binding、exact outcomes、
+unknown outcome、offering not authorization。
+运行 python3 spec/contract/reference_models/bp02_offering_v1/test_bp02_offering.py → PASS 6 / FAILED 0；
 需默认解释器（非 -O）。本机 Docker 不可用（docker: command not found），按用户规则使用本机
 Python 3.9。
 

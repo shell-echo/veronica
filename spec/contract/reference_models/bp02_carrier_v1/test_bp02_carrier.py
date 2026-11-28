@@ -32,28 +32,28 @@ def bindings():
 @case
 def normal_bind_and_replay():
     p = DecisionCarrier()
-    assert len(p.bind(bindings(), True)) == 64
-    assert p.replay("k", "d1", "positive") == "positive"
-    assert p.replay("k", "d1", "positive") == "positive"
+    assert len(p.bind("k", bindings(), True)) == 64
+    assert p.replay("k", "payload_digest-v1", "positive") == "positive"
+    assert p.replay("k", "payload_digest-v1", "positive") == "positive"
 
 
 @case
 def missing_binding():
     b = bindings(); del b["scope"]
-    expect("binding-missing", DecisionCarrier().bind, b, True)
+    expect("binding-missing", DecisionCarrier().bind, "k", b, True)
 
 
 @case
 def replaced_binding_rejected():
     expected = bindings()
     changed = bindings(); changed["actor"] = "mallory"
-    expect("binding-mismatch", DecisionCarrier().bind, changed, True, expected)
-    assert len(DecisionCarrier().bind(bindings(), True, expected)) == 64
+    expect("binding-mismatch", DecisionCarrier().bind, "k", changed, True, expected)
+    assert len(DecisionCarrier().bind("k", bindings(), True, expected)) == 64
 
 
 @case
 def absent_expected_absence():
-    expect("absent-dimension", DecisionCarrier().bind, bindings(), None)
+    expect("absent-dimension", DecisionCarrier().bind, "k", bindings(), None)
 
 
 @case
@@ -64,7 +64,14 @@ def co_commit_all_or_none():
 
 
 @case
-def replay_conflict():
+def bind_replay_association():
+    p = DecisionCarrier()
+    p.bind("k", bindings(), True)
+    expect("bind-mismatch", p.replay, "k", "other-payload", "positive")
+
+
+@case
+def replay_conflict_positive():
     p = DecisionCarrier()
     p.replay("k", "d1", "positive")
     expect("replay-conflict", p.replay, "k", "d2", "positive")
@@ -72,18 +79,21 @@ def replay_conflict():
 
 
 @case
-def negative_not_positive():
+def denied_stays_negative_not_head():
     p = DecisionCarrier()
+    assert p.replay("k", "d1", "denied") == "denied"
+    assert "k" not in p.heads and p.negatives["k"] == ("d1", "denied")
     assert p.negative_is_not_transition(True, False) is True
     expect("negative-as-positive", p.negative_is_not_transition, True, True)
 
 
 @case
-def zero_target_exact():
+def zero_target_explicit():
     p = DecisionCarrier()
-    assert p.zero_target(0, False) is True
-    expect("target-not-zero", p.zero_target, 1, False)
-    expect("zero-target-grants", p.zero_target, 0, True)
+    assert p.zero_target(0, False, True) is True
+    expect("target-not-explicit", p.zero_target, 0, False, False)
+    expect("target-not-zero", p.zero_target, 1, False, True)
+    expect("zero-target-grants", p.zero_target, 0, True, True)
 
 
 @case

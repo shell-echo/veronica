@@ -36,13 +36,21 @@ Docker 本机不可用，按用户规则使用本机 Python 3.9。
 ## Non-goals and stop conditions
 
 不改 Blueprint/Contract 原表/部署。真实 source/current、合法读取、持久事务、物理 fencing、runtime/Gate、
-C4–C7 与成熟度继续未闭。模型与测试只证明 52 父的部分谓词。
+C4–C7 与成熟度继续未闭。模型与测试只证明 22 父的部分谓词、30 父 out。
 
 当前候选已生成：`installation_lifecycle.py`、`test_installation_lifecycle.py`、`README.md`，12 个 case
-全 PASS；`R36_INSTALLATION_LIFECYCLE_C3.md` 记录 52 父矩阵（0/22/30）。独立审查尚未完成，CT377 仍
-不能 accepted。
+全 PASS；`R36_INSTALLATION_LIFECYCLE_C3.md` 记录 52 父矩阵（0/22/30）。
+
+## Acceptance
+
+- 两位未参与写入者的 independent reviewer 读取精确 candidate `254a870e`：语义 P1/P2=0/0；
+  结构 P1/P2=0（3 处记录级 P2：CT376 11、49 记账、22/30 措辞，已在 acceptance commit 修正）。
+- P1（30 个零谓词父应 out）与原 P2（encoded 过称）已修复：矩阵 0/22/30、12 个 case。
+- 最终 candidate：52 父、12 case PASS；214 行 installation c3_status/case_status 不变（全 open）。
+- P3 residual：digest/consumed/resumed 死状态、-O 假绿、note 模板、O099–O102 泛化；均不提升 C3。
+- C3 全域、真实 source/current、合法读取、持久事务、fencing、runtime/Gate 与生产成熟度未闭。
 
 ## Rollback and residual risk
 
 失败保留可审查 diff，用新显式 Commit 回滚。参考模型不等于真实执行；214 行 installation C3 全 open，
-19 个 out 父仍无模型覆盖，8,386 个其他域父仍 open。
+49 个 out 父仍无模型覆盖，8,386 个其他域父仍 open。

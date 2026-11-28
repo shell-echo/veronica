@@ -34,14 +34,14 @@ Deviations: none beyond the 93 out. 停止条件：输入漂移、白名单外�
 越界声明即停止。
 
 当前候选已生成：`bp05_evidence.py`、`test_bp05_evidence.py`、`README.md`，2 个 case 全 PASS；
-`R36_BP05_EVIDENCE_C3.md` 记录 93 父矩阵（0/0/93）。
+`R36_BP05_EVIDENCE_C3.md` 记录 93 父矩阵（0/1/92）。
 
 ## Acceptance
 
-- 结构 reviewer 在 `15691c31` 判 P1=0；P2 指出 aggregate 误判。已修：aggregate override 语义、
+- 结构 reviewer 在 `15691c31` 判 P1=0；语义 reviewer 判 P2 指出 aggregate/self-evidence 标签过宽。P2 指出 aggregate 误判。已修：aggregate override 语义、
   self-evidence 身份比较、current bool、fixture kind/execution、missing issuer→unresolved、2 个 case。
 - 本切片只提供无父绑定 fixture；8,600 父 C3 全域全 open，本片未关闭任何父。
-- Deviations: 93 父全部 out；EvidenceBundle resolution/trust policy/revocation 未编码。
+- Deviations: 92 父 out、1 父 partial；EvidenceBundle resolution/trust policy/revocation 未编码。
 - P3 residual：digest 不绑维度、测试窄；均不提升 C3。
 - C3 全域、真实 source/current、合法读取、持久事务、fencing、runtime/Gate 与生产成熟度未闭。
 

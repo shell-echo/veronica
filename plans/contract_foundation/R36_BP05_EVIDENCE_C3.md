@@ -8,7 +8,7 @@ member11 + ADR-BP05-002-R1。
 
 ## Coverage（93 父逐项）
 
-0 encoded / 0 partial / 93 out-of-scope。判据：encoded = 专用谓词；partial = 部分检查；out = 无父
+0 encoded / 1 partial / 92 out-of-scope。判据：encoded = 专用谓词；partial = 部分检查；out = 无父
 专属路径。Evidence 为无父绑定 fixture，故全部 out。
 
 | parent | work | phase | status | note |
@@ -59,7 +59,7 @@ member11 + ADR-BP05-002-R1。
 | O-05-0565 | B5-W0518 | evidence | out | generic-fixture-only |
 | O-05-0566 | B5-W0519 | evidence | out | generic-fixture-only |
 | O-05-0567 | B5-W0520 | evidence | out | generic-fixture-only |
-| O-05-0568 | B5-W0521 | evidence | out | generic-fixture-only |
+| O-05-0568 | B5-W0521 | evidence | partial | subset only |
 | O-05-0569 | B5-W0522 | evidence | out | generic-fixture-only |
 | O-05-0570 | B5-W0523 | evidence | out | generic-fixture-only |
 | O-05-0571 | B5-W0524 | evidence | out | generic-fixture-only |
@@ -127,5 +127,5 @@ test_bp05_evidence.py 2 个 case：evidence、fixture。
 
 - reference model，不是真实执行；issuer/subject 是 fixture premise。
 - 8,600 父 C3 全域 all open；bp05 remaining 805，本片登记 93；扣除前四片后归入 bp05 余 187；其余
-  累计余量 3,829（去重 3,861；含 312 bp01 原父；按切片累计口径）。
+  累计余量 3,829（去重 3,861；含 312 bp01 原父；按切片累计口径，不可由单一 CSV 复算）。
 - 不可由本页提升 C3 完成、C4–C7、Gate、runtime 或生产成熟度。

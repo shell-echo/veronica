@@ -1,5 +1,10 @@
 # Veronica 项目状态
 
+[CT402 bp01 context/derived/immutable revision/transition decision limited C3 reference model](plans/CT402_BP01_CARRIER_C3.md)
+`in_progress`：bp01 context content 16 + derived 13 + immutable revision 12 + transition decision 12
+= 53 父的 reference-model（0 encoded/53 partial/0 out）与 4 个测试；不声明真实 source/current、读取、
+事务、fencing、runtime/Gate 或成熟度。
+
 [CT401 bp01 work admission/context content/AgentRun.activate limited C3 reference model](plans/CT401_BP01_WORK_C3.md)
 `accepted`（limited reference-model C3；C3 全域 open）：bp01 work admission 17 + context
 content 16 + AgentRun.activate 15 = 48 父的 reference-model（0 encoded/24 partial/24 out）与 3 个测试。

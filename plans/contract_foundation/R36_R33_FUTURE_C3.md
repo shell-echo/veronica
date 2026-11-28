@@ -17,7 +17,7 @@ source/current、读取、持久事务、fencing、runtime/Gate、C4–C7 或成
 | OP33-O092 | RP-W0092 | prepare | encoded | prepare no identity |
 | OP33-O093 | RP-W0093 | prepare | encoded | prepare no read |
 | OP33-O129 | RP-W0129 | audit-convergence | encoded | audit append authority |
-| OP33-O130 | RP-W0130 | audit-convergence | encoded | audit no reversal (unconditional) |
+| OP33-O130 | RP-W0130 | audit-convergence | encoded | append + no reversal; reconcile/alert not modeled |
 | OP33-O158 | RP-W0158 | design-boundary | encoded | design not selected |
 | OP33-O159 | RP-W0159 | design-boundary | encoded | design not selected |
 | OP33-O160 | RP-W0160 | design-boundary | encoded | design not selected |
@@ -56,7 +56,8 @@ source/current、读取、持久事务、fencing、runtime/Gate、C4–C7 或成
 - non_admission：8 类 content check/framework-private root/request/genesis/新 actor/新 Kernel type → 拒绝。
 - choose：6 设计维一律 profile-does-not-select。
 - prepare：creates_* 任一 true 或 None → 拒绝。
-- audit_append：非 Audit Append Authority 拒绝；reverses_domain_fact 为真或 None → 拒绝。
+- audit_append：仅 Audit Append Authority；expected_missing/reverses_domain_fact 为 None → absent-dimension；
+  reverses_domain_fact 为真无条件拒绝。
 
 未编码：8 类各自的具体谓词（actor/producer/eligibility/applicability/ordering/single-writer/
 maturity）、Grant/Approval/Handling/原 disclosure 前置保留、独立 prior 与递归 target 区分、fixture
@@ -75,5 +76,5 @@ PASS 14 / FAILED 0；需默认解释器（非 -O）。本机 Docker 不可用（
 
 - reference model，不是真实执行；fixture/authority 是 premise。
 - 8,600 父的 C3 全 open；35 父中 26 父（19 encoded/7 partial）有本片子覆盖、9 父 out；本片未动
-  8,565 父；CT368–CT372 共 190 父（r33 全覆盖），其余 8,410 父仍 open。
+  8,565 父；CT368–CT372 共 190 父均已进入各片 limited 矩阵（C3 仍全 open），其余 8,410 父仍 open。
 - 不可由本页提升 C3 完成、C4–C7、Gate、runtime 或生产成熟度。

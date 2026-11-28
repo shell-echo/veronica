@@ -1,7 +1,7 @@
 # CT372 r33 future-acceptance/design-boundary/prepare/audit limited C3 reference model
 
-`in_progress`。目标：为 r33 Provisioning 剩余 **35 父**（future-acceptance 21、design-boundary 9、
-prepare 3、audit-convergence 2）建立有限 C3 参考模型与测试：8 类具名 positive+single-fault negative、
+`accepted`（limited reference-model C3；C3 全域仍 open）。目标：为 r33 Provisioning 剩余 **35 父**（future-acceptance 21、design-boundary 9、
+prepare 3、audit-convergence 2）建立有限 C3 参考模型与测试：8 类 coverage gate（positive/negative 非空）、
 缺根 unresolved、content/Digest 检查不执行/不认证/不发 GateResult、无 genesis/new actor/Kernel type、
 profile 不选择设计维、prepare 不创建 trust/identity/read、audit 仅 Audit Append Authority append 且
 不逆转 domain fact。范围仅 reference model，不声明真实 source/current、读取、事务、fencing、
@@ -45,7 +45,18 @@ Docker 本机不可用，按用户规则使用本机 Python 3.9。
 C4–C7 与成熟度继续未闭。模型与测试只证明 35 父的部分谓词。
 
 当前候选已生成：`provisioning_future.py`、`test_provisioning_future.py`、`README.md`，14 个 case 全
-PASS；`R36_R33_FUTURE_C3.md` 记录 35 父矩阵（19/7/9）。独立审查尚未完成，CT372 仍不能 accepted。
+PASS；`R36_R33_FUTURE_C3.md` 记录 35 父矩阵（19/7/9）。
+
+## Acceptance
+
+- 两位未参与写入者的 independent reviewer 读取精确 candidate `57eb3fd0`：语义 P1/P2=0/0；
+  结构 P1/P2=0/0。
+- P1（矩阵 5 个零谓词 partial、audit 逆转 fail-open、None fail-open）已修复：矩阵 19/7/9、
+  audit 无条件拒绝逆转、prepare/audit None → absent-dimension；14 个 case PASS。
+- 最终 candidate：35 父、14 case PASS；190 行 r33 c3_status/case_status 不变（全 open）。
+- P3 residual：cover 为登记门、unresolved(True,True) 边界、non_admission 字符串 denylist、
+  digest/json 死代码、falsy 非 None 按 False；均不提升 C3。
+- C3 全域、真实 source/current、合法读取、持久事务、fencing、runtime/Gate 与生产成熟度未闭。
 
 ## Rollback and residual risk
 

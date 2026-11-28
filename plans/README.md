@@ -1,5 +1,9 @@
 # 实施切片计划索引
 
+[CT358 original installation remaining parent semantics](CT358_INSTALLATION_REMAINING_PARENT_SEMANTICS.md)
+`in_progress`：已建原安装 214 父的 disposition/work、88 source、4 guard（17 列、16 lifecycle
+phase、226 case，87 literal/1 edit），保留 C3 开放，不把结构一致当作 C3 完成。
+
 [CT357 BP00 remaining parent semantics](CT357_BP00_REMAINING_PARENT_SEMANTICS.md)
 `accepted`（C2 处置；C3 全 open）：已建 BP00 余 876 父的 disposition/work、796 source、8 guard
 （14 phase，778 literal/15 edit/3 superseded 源），保留原 16 列与 C3 开放；两位独立复核

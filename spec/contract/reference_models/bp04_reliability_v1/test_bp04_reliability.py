@@ -26,22 +26,26 @@ def expect(code, fn, *a, **k):
 @case
 def issue():
     p = ReliabilityProfile()
-    assert len(p.issue("profile", True, False)) == 64
+    assert len(p.issue("profile", False, True)) == 64
     expect("planning-not-authority", p.issue, "profile", True, True)
+    expect("not-profile-authority", p.issue, "profile", False, False)
 
 
 @case
 def evaluate():
     p = ReliabilityProfile()
-    assert len(p.evaluate("evaluated", True)) == 64
-    expect("profile-not-current", p.evaluate, "evaluated", False)
+    assert len(p.evaluate("satisfied", True)) == 64
+    expect("evaluation-not-satisfied", p.evaluate, "unknown", True)
+    expect("profile-not-current", p.evaluate, "satisfied", False)
 
 
 @case
 def authorize():
     p = ReliabilityProfile()
-    assert len(p.authorize(True, True)) == 64
-    expect("not-bp03r1-decision", p.authorize, True, False)
+    assert len(p.authorize(True, True, "allowed")) == 64
+    expect("admission-not-allowed", p.authorize, True, True, "denied")
+    expect("admission-not-allowed", p.authorize, True, True, "unresolved")
+    expect("not-bp03r1-decision", p.authorize, True, False, "allowed")
 
 
 def main():

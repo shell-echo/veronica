@@ -1,8 +1,8 @@
 # 实施切片计划索引
 
 [CT418 bp04 reliability profile/authorization limited C3 reference model](CT418_BP04_RELIABILITY_C3.md)
-`in_progress`：bp04 ReliabilityProfile 47 + authorization 41 = 88 父的 reference-model 与 3 个测试
-（0 encoded/0 partial/88 out）；不声明真实 source/current、runtime/Gate 或成熟度。
+`accepted`（limited reference-model C3；C3 全域 open）：bp04 ReliabilityProfile（含 TF00/App
+planning）47 + authorization 41 = 88 父的 reference-model 与 3 个测试（0 encoded/0 partial/88 out）。
 
 [CT417 bp04 observability/reservation limited C3 reference model](CT417_BP04_OBSERVABILITY_C3.md)
 `accepted`（limited reference-model C3；C3 全域 open）：bp04 observability 53 + reservation 49

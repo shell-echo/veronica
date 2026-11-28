@@ -1,7 +1,7 @@
 # r36 bp04 reliability profile/authorization limited C3 reference model
 
-本页记录 CT418 对 bp04 **ReliabilityProfile issuance/evaluation 47 + current BP03R1 decision to
-authorized A-path application 41 = 88 父**的 limited C3 reference model：TF00/App planning 非权威、
+本页记录 CT418 对 bp04 **ReliabilityProfile issuance/evaluation or non-authoritative TF00/App planning
+47 + current BP03R1 decision to authorized A-path application 41 = 88 父**的 limited C3 reference model：TF00/App planning 非权威、
 profile current 才可评估、authorization 需 current BP03R1 决定。不覆盖任何父专属要求（仅通用
 fixture），也不声明真实 source/current、读取、持久事务、fencing、runtime/Gate、C4–C7 或成熟度。
 权威：ADR-BP04-009-R1 / ADR-BP04-002-R1 / member08。
@@ -104,11 +104,12 @@ fixture），也不声明真实 source/current、读取、持久事务、fencing
 
 ## What the model checks (all shallow/generic)
 
-- issue：planning 非权威。
-- evaluate：profile state 词表 + current。
-- authorize：current BP03R1 决定。
+- issue：planning 非权威 + 必须是 Reliability Profile Authority。
+- evaluate：satisfied/not_satisfied/unknown，仅 satisfied 正向 + current。
+- authorize：current + BP03R1 + admission allowed（denied/unresolved 拒绝）。
 
-未编码：profile 的具体指标/阈值、evaluation 的通过条件、A-path application 的完整授权链。
+未编码：RPA 发行者身份/CAS、三值 evaluation 全表、decision 的 ledger/scope/payload 绑定、A-path
+完整授权链。4,488 为按切片累计口径（不可由单一 CSV 复算）。
 
 ## Tests
 

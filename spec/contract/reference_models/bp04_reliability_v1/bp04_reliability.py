@@ -3,7 +3,8 @@
 import hashlib
 import json
 
-PROFILE_STATES = ("issued", "evaluated", "superseded")
+EVALUATIONS = ("satisfied", "not_satisfied", "unknown")
+ADMISSIONS = ("allowed", "denied", "unresolved")
 
 
 class Rejection(Exception):
@@ -21,25 +22,33 @@ class ReliabilityProfile:
     def __init__(self):
         pass
 
-    def issue(self, profile, tf00_or_app_planning, authoritative):
-        if not profile or tf00_or_app_planning is None or authoritative is None:
+    def issue(self, profile, planning, profile_authority):
+        if not profile or planning is None or profile_authority is None:
             raise Rejection("absent-dimension")
-        if authoritative:
+        if planning:
             raise Rejection("planning-not-authority")
-        return digest(["issue", profile])
+        if not profile_authority:
+            raise Rejection("not-profile-authority")
+        return digest(["issue", profile, planning, profile_authority])
 
-    def evaluate(self, profile_state, profile_current):
-        if profile_state not in PROFILE_STATES or profile_current is None:
+    def evaluate(self, evaluation, profile_current):
+        if evaluation not in EVALUATIONS or profile_current is None:
             raise Rejection("absent-dimension")
         if not profile_current:
             raise Rejection("profile-not-current")
-        return digest(["evaluate", profile_state])
+        if evaluation != "satisfied":
+            raise Rejection("evaluation-not-satisfied")
+        return digest(["evaluate", evaluation])
 
-    def authorize(self, decision_current, decision_is_bp03r1):
-        if decision_current is None or decision_is_bp03r1 is None:
+    def authorize(self, decision_current, decision_is_bp03r1, admission):
+        if None in (decision_current, decision_is_bp03r1, admission):
+            raise Rejection("absent-dimension")
+        if admission not in ADMISSIONS:
             raise Rejection("absent-dimension")
         if not decision_current:
             raise Rejection("decision-not-current")
         if not decision_is_bp03r1:
             raise Rejection("not-bp03r1-decision")
-        return digest(["authorize", decision_current])
+        if admission != "allowed":
+            raise Rejection("admission-not-allowed")
+        return digest(["authorize", decision_current, admission])

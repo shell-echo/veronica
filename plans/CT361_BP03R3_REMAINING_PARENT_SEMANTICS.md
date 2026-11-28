@@ -19,7 +19,7 @@ accepted r36 的 member07（07_UNTRUSTED_CONTENT_SKILL_AND_ARTIFACT_SECURITY.md�
 （ADR-BP03R3-001-R1、002-R1、003-R1、004-R1）。原 243 source unit 中 242 个在 r36 逐字存在、
 1 个 revision identity 改写（M07-U0003）；DECISIONS 按 ADR block + 行号定位。890 父按 section 分
 decision-discipline、artifact-scan、skill-safety、interpretation、content-safety、
-directed-consumption、scope-authority、ownership-deferred、fixtures、adr-normative。
+directed-consumption、scope-authority、ownership-deferred、fixtures、c3-meta（2 父 C3 规划行）。
 
 ## Required behavior and completion criteria
 

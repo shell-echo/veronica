@@ -7,7 +7,7 @@
 
 [CT360 BP03R2 remaining parent semantics](plans/CT360_BP03R2_REMAINING_PARENT_SEMANTICS.md)
 `accepted`（C2 处置；C3 全 open）：已建 BP03R2 680 父的 disposition/work、151 source（148 原 + 3 r36 delta）、7 guard；
-当前盘点 13 张原父表与 25 张处置表。source 142 literal/6 edit/3 delta，680 行全 C3 open、
+当时盘点 13 张原父表与 25 张处置表。source 142 literal/6 edit/3 delta，680 行全 C3 open、
 37 case not_executed；r36 新增 OAD/控制读取区段与 4 条 fixture 属后继切片。真实 source/current、
 读取、事务、runtime/Gate 未闭。
 

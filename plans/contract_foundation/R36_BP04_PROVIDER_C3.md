@@ -1,9 +1,9 @@
 # r36 bp04 provider observation/delivery limited C3 reference model
 
 本页记录 CT411 对 bp04 **Provider observation / physical delivery / migration and recovery 79 父**的
-limited C3 reference model：仅 Provider Convergence 写本类事实、raw producer 需认证、exact
-operation/attempt/Binding revision 绑定、物理投递非 Dispatch authority、unknown 字段 fail closed、
-recovery current。不覆盖 79 父全部要求，也不声明真实 source/current、读取、持久事务、fencing、
+limited C3 reference model：仅 Provider Convergence 写本类事实、raw producer 需认证、
+operation/attempt/Binding revision 三字段非空、物理投递非 Dispatch authority、migration
+succeeded/failed/unknown 三态、recovery 仅 exact succeeded。不覆盖 79 父全部要求，也不声明真实 source/current、读取、持久事务、fencing、
 runtime/Gate、C4–C7 或成熟度。
 
 ## Coverage（79 父逐项）
@@ -96,10 +96,10 @@ runtime/Gate、C4–C7 或成熟度。
 ## What the model checks (all shallow/partial)
 
 - convergence_only：仅 Convergence 写、raw producer authenticated。
-- binding：operation/attempt/Binding revision 非空。
+- binding：operation/attempt/Binding revision 非空（非 exact/CAS）。
 - delivery：观察不授权 Dispatch。
-- migration：unknown fail closed。
-- recovery：recovered/current。
+- migration：succeeded/failed/unknown 三态，unknown fields fail closed。
+- recovery：仅 exact succeeded + current。
 
 既有覆盖：CT350/CT351 已 accepted 有限 C3，提供 exact operation/attempt、Binding/configuration、
 identity、locator/authentication、payload/sequence/observed_at 与 13 项定向测试；本片不重复、只作背景。

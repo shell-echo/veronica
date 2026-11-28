@@ -1,8 +1,8 @@
 # CT411 bp04 provider observation/delivery limited C3 reference model
 
 `accepted`（limited reference-model C3；C3 全域仍 open）。目标：为 bp04 **Provider observation / physical delivery / migration and recovery 79 父**
-建立有限 C3 参考模型与测试：Convergence-only 写、binding exact、delivery 非 authority、migration
-fail-closed、recovery current。范围仅 reference model，不声明真实 source/current、读取、事务、
+建立有限 C3 参考模型与测试：Convergence-only 写、binding 三字段非空、delivery 非 authority、
+migration 三态 fail-closed、recovery 仅 succeeded。范围仅 reference model，不声明真实 source/current、读取、事务、
 fencing、runtime/Gate 或成熟度。
 
 ## Scope and ownership
@@ -14,7 +14,7 @@ spec/contract/reference_models/bp04_provider_v1/{bp04_provider.py,test_bp04_prov
 
 ## Authoritative inputs
 
-accepted r36 member04 与 bp04 ADR；bp04 的 provider 79 父。
+accepted r36 member08（BP04 来源；member04 是 BP03 输入）与 ADR-BP04-005；bp04 的 provider 79 父。
 
 ## Model and tests
 

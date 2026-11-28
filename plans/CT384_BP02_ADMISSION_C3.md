@@ -34,7 +34,17 @@ unresolved not permit、synthetic purpose。
 C4–C7 与成熟度继续未闭。模型与测试只证明 20 父的部分谓词、91 父 out。
 
 当前候选已生成：`bp02_admission.py`、`test_bp02_admission.py`、`README.md`，7 个 case 全 PASS；
-`R36_BP02_ADMISSION_C3.md` 记录 111 父矩阵（1/19/91）。独立审查尚未完成，CT384 仍不能 accepted。
+`R36_BP02_ADMISSION_C3.md` 记录 111 父矩阵（1/19/91）。
+
+## Acceptance
+
+- 语义 reviewer 在 `b86c00f4` 判 P1/P2=0；结构 reviewer 指出 0640/0681 encoded 过称，本 commit 已降
+  partial（矩阵 1/19/91）。
+- P1（块状分级、无路径 partial、production 放行、0640/0681）与 P2（0642、0658 死参数）已修复：
+  1/19/91、7 个 case。
+- 最终 candidate：111 父、7 case PASS；948 行 bp02 c3_status/case_status 不变（全 open）。
+- P3 residual：denied 未钉住、-O 假绿、case 名、18/23 槽差集；均不提升 C3。
+- C3 全域、真实 source/current、合法读取、持久事务、fencing、runtime/Gate 与生产成熟度未闭。
 
 ## Rollback and residual risk
 

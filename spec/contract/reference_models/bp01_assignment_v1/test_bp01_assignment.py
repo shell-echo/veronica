@@ -33,6 +33,7 @@ def first_claim_absence():
     p = Assignment()
     assert len(p.claim("k", True, 1, fields())) == 64
     expect("already-assigned", p.claim, "k", True, 1, fields())
+    expect("expected-absence-required", p.claim, "k2", False, 1, fields())
 
 
 @case

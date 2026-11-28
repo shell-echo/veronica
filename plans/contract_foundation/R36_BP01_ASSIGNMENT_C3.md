@@ -44,7 +44,7 @@
 - 五字段：WorkOrder/AgentRun/ownership generation/execution revision/actor 绑定 identity。
 
 未编码：assignment 的 owner/authority 绑定、execution ownership 的 current 证明、actor 的真实认证、
-history 的持久存储/证明、ClientApplication/Tenant/Principal lineage、purpose、target Workspace、
+history 的持久存储/证明、consumed/revoked 后的 successor、exact predecessor 身份、ClientApplication/Tenant/Principal lineage、purpose、target Workspace、
 expected-current head、contribution/fork cut、command identity/content Digest、merge policy、Resource/
 holder/auth policy、BP04 resource-use key。
 

@@ -24,27 +24,37 @@ def expect(code, fn, *a, **k):
 
 
 @case
-def classify_four_classes():
+def four_classes_mutually_exclusive():
     p = AdmissionMatrix()
     for c in ("kernel_core", "platform_governance", "post_freeze", "adapter_private"):
-        assert len(p.classify("concept", c)) == 64
+        assert len(p.classify("concept-" + c, c)) == 64
     expect("unknown-class", p.classify, "concept", "other")
+    p.classify("same", "kernel_core")
+    expect("class-mutually-exclusive", p.classify, "same", "adapter_private")
 
 
 @case
-def move_requires_adr():
+def move_requires_bp00_adr():
     p = AdmissionMatrix()
-    assert p.move_requires_adr("kernel_core", "post_freeze", True) is True
-    expect("cross-class-move-requires-adr", p.move_requires_adr, "kernel_core", "post_freeze", False)
+    assert p.move_requires_adr("kernel_core", "kernel_core", None, None) is True
+    assert p.move_requires_adr("kernel_core", "post_freeze", "adr-1", "BP00") is True
+    expect("cross-class-move-requires-bp00-adr", p.move_requires_adr, "kernel_core", "post_freeze", "adr-1", "BP01")
+    expect("cross-class-move-requires-bp00-adr", p.move_requires_adr, "kernel_core", "post_freeze", "", "BP00")
 
 
 @case
-def consumers_and_writers():
+def consumers_none_allowed():
     p = AdmissionMatrix()
-    assert len(p.consumers(["a", "b"])) == 64
-    expect("consumers-required", p.consumers, [])
-    assert p.writers_not_merged(["w1", "w2"]) is True
-    expect("writers-merged", p.writers_not_merged, ["w1", "w1"])
+    assert len(p.consumers([])) == 64
+    assert len(p.consumers(["a"])) == 64
+
+
+@case
+def writers_not_merged():
+    p = AdmissionMatrix()
+    assert p.writers_not_merged(["authority-a"], "authority-a") is True
+    assert p.writers_not_merged(["authority-a", "authority-b"], "authority-a") is True
+    expect("writers-merged", p.writers_not_merged, ["authority-a", "authority-b"], "merged")
 
 
 @case

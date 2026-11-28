@@ -1,0 +1,76 @@
+# CT357 BP00 remaining parent semantics
+
+`in_progress`。目标：按 accepted r36 当前规范处置 BP00 原 1093 父中尚无显式当前行的 876 父
+（1093 − 11 `r36_oad_use` − 206 `r34_package`）。范围覆盖 member00 345、member01 387 与
+9 个 BP00 ADR 的 144 父。全部行保持 C3 open 与 case not executed。
+
+## Scope and ownership
+
+主会话唯一 writer。白名单为本计划、STATUS.md、plans/README.md、
+plans/contract_foundation/{R36_BP00_DISPOSITION.md,ATOMIC_TRACE.md,C2_C3_COMPLETION_PATH.md,
+R36_C2_PARENT_DISPOSITION_INVENTORY.md}、
+traceability/{r36_bp00_sources.csv,r36_bp00_disposition.csv,r36_bp00_work.csv,
+r36_bp00_guards.csv,r36_parent_disposition_inventory.csv}。
+其余原表、Blueprint、Contract、工具和审查记录只读。
+
+## Authoritative inputs
+
+accepted r36 的 member00（00_ARCHITECTURE_BASELINE.md）、member01
+（01_STABLE_KERNEL_AND_FACT_OWNERSHIP.md）、README.md 与 9 个 BP00 ADR canonical block。
+9 个 BP00 ADR canonical block 文本在 r29 与 r36 相同（行号 001–008 +7、009 +616）；
+member00（209→218 行）、member01（231→275 行）、README（175→177 行）在 r36 有新增/改写，
+不能按统一 offset 复制。输入身份来自 BLUEPRINT_INPUT_SCOPE.md / R36_BLUEPRINT_ACCEPTANCE.md。
+bp00_sources/bp00_obligations 与 CT143 是原身份；r36_oad_use 与 r34_package 只解释已处置 217 父，
+不改变其余 876 父的 authority。
+
+## Required behavior and completion criteria
+
+- 保留原 16 列及正常、失败、unknown、replay 预期；追加 current owner、phase、applicability、
+  direct/context source、work、guard 与 C3 状态。
+- source 逐 unit 重锚 r36：按唯一文本定位 594 个位移 unit 与 189 个同位 unit；
+  13 个文本变化 unit 逐项裁决（revision-only、DECISIONS 声明、member01 表行、README profile
+  替换）；DECISIONS BP00 ADR block 行号 001–008 +7、009 +616，不使用统一全文件 offset。
+- 876 父按 section/authority 分 phase：boundary/invariants、concept audit、canonical rules/
+  identity/lineage/scope/actor、eligibility/applicability、admission matrix、fact authority
+  matrix、failure convergence、information layers/high-level IO/phase boundaries、package/ADR
+  metadata、case requirements。每父一条 work。
+- 仅在父项实际消费条件时建立 guard；40 个 case_requirement 保留原 case 语义，不提升为 C6、
+  Gate 或 runtime authority。
+
+## Non-goals and stop conditions
+
+不改 Blueprint、原 bp00 CSV、Contract 源码、部署或真实运行。真实 source/current、合法读取、
+持久事务、provider/module issuer、物理端点、runtime/Gate 和全域 C2/C3 继续未闭。
+无法精确定位、需要新 owner 或语义变化时保留 unknown 并停止受影响结论。
+
+## Source delta findings
+
+对 796 个原 BP00 source unit 在 r36 中逐 unit 查找：
+- 189 个 unit 在同一起止行仍逐字存在；
+- 594 个 unit 行号位移但文本逐字存在（按唯一文本定位；r36 DECISIONS 新增 60 项本地声明与
+  5 个 replacement，漂移非均匀）；
+- 13 个 unit 文本变化或原位置被替换：M00-U0003、M01-U0004（revision identity 串
+  0029→0036）、MD-U0027/0033/0089/0095（DECISIONS 本地声明 58→60/replacement 语法）、
+  M01-U0017（fact authority 表行被新增行重排）、MR-U0001/0002/0003/0023/0041（README 由
+  Scoped Cleanup Executor profile 改为 Owner Allocation/Exact Scenario Source profile）。
+
+影响：594 个位移 unit 可按唯一文本 re-anchor；13 个变化 unit 必须逐项裁决（revision-only 可保留
+revision edit；README profile 被替换的原 cleanup 父可能 superseded/unknown，不得机械复制）。
+r36 新增内容（member00 initial-installation boundary、member01 Memory/WorkOrder grants/Provider
+original references/Witness Scenario/initial-installation/OAD 行）不在原 796 unit 中，属新 r36
+原子，需后继切片登记，不能计入本片 876。因此本片不是统一 offset 重锚：先建 594+189 的当前
+source 映射，再对 13 个变化 unit 与新增内容逐项裁决；未知保持 unknown。
+
+## Verification and acceptance
+
+核 876 父集合恰等 1093 原父扣除 11 `r36_oad_use` 与 206 `r34_package`；原 16 列逐值保留；
+796 source unit 的 current_text 与 r36 字节一致；9 个 BP00 ADR canonical 边界真实匹配；
+source/work/parent/guard direct/context 双向集合一致；CSV UTF-8/LF/列宽/round-trip、路径、
+`git diff --check` 与无 Git 自包含读取。两位未参与写入者审查精确 candidate，先从原规范推
+场景，再核 owner/phase/适用性、反例和 C3 开放边界。
+
+## Rollback, deviations and residual risk
+
+失败保留可审查 diff，已提交修改用新显式 Commit 回滚，不改共享历史。不引入依赖、服务或外部
+副作用。原子穷尽、跨域传递闭包、全部 C3 规范边、真实 source/current/read、物理事务、
+runtime/Gate 与 C4–C7 仍待，不能以 876 行或文档验证宣称全域完成。

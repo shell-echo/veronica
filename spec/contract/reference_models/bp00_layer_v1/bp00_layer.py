@@ -3,7 +3,7 @@
 import hashlib
 import json
 
-LAYERS = ("logical", "audit", "replay", "observability")
+LAYERS = ("authoritative_state", "audit", "recording", "telemetry")
 CHECKPOINTS = ("discover", "resolve", "dispatch")
 
 
@@ -25,10 +25,10 @@ class LayerCheckpoint:
     def layer(self, layer, sole_authority, rebuildable):
         if layer not in LAYERS or sole_authority is None or rebuildable is None:
             raise Rejection("absent-dimension")
-        if not sole_authority:
+        if not sole_authority and layer == "authoritative_state":
             raise Rejection("layer-not-authority")
-        if rebuildable:
-            raise Rejection("layer-not-rebuildable")
+        if rebuildable and layer == "authoritative_state":
+            raise Rejection("authoritative-not-rebuildable")
         return digest(["layer", layer])
 
     def checkpoint(self, checkpoint, inputs_current):
@@ -38,16 +38,18 @@ class LayerCheckpoint:
             raise Rejection("inputs-not-current")
         return digest(["checkpoint", checkpoint])
 
-    def no_grant(self, grants_downstream):
-        if grants_downstream is None:
+    def no_grant(self, checkpoint, grants_downstream):
+        if checkpoint not in CHECKPOINTS or grants_downstream is None:
             raise Rejection("absent-dimension")
         if grants_downstream:
             raise Rejection("checkpoint-cannot-grant")
         return True
 
-    def fail_closed(self, unknown_mapping, metadata_mismatch, rule_conflict):
-        if None in (unknown_mapping, metadata_mismatch, rule_conflict):
+    def fail_closed(self, unknown_mapping, metadata_mismatch, rule_conflict, unknown_profile,
+                    provider_not_applicable):
+        if None in (unknown_mapping, metadata_mismatch, rule_conflict, unknown_profile,
+                    provider_not_applicable):
             raise Rejection("absent-dimension")
-        if unknown_mapping or metadata_mismatch or rule_conflict:
+        if unknown_mapping or metadata_mismatch or rule_conflict or unknown_profile or provider_not_applicable:
             raise Rejection("fail-closed")
         return True

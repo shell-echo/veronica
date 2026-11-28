@@ -9,7 +9,7 @@ retry safety/maturity）；unknown mapping/metadata mismatch/规则冲突 fail c
 
 ## Coverage（44 父逐项）
 
-0 encoded / 20 partial / 24 out-of-scope。判据：encoded = 专用谓词；partial = 仅通用前置/部分检查；
+0 encoded / 31 partial / 13 out-of-scope。判据：encoded = 专用谓词；partial = 仅通用前置/部分检查；
 out = 无代码路径；均未关闭。
 
 | parent | work | phase | status | note |
@@ -34,37 +34,39 @@ out = 无代码路径；均未关闭。
 | O-00-0335 | BW-W0332 | eligibility-applicability | partial | subset only |
 | O-00-0336 | BW-W0333 | eligibility-applicability | partial | subset only |
 | O-00-0337 | BW-W0334 | eligibility-applicability | partial | subset only |
-| O-00-0338 | BW-W0335 | eligibility-applicability | out | not modeled |
-| O-00-0339 | BW-W0336 | eligibility-applicability | out | not modeled |
+| O-00-0338 | BW-W0335 | eligibility-applicability | partial | subset only |
+| O-00-0339 | BW-W0336 | eligibility-applicability | partial | subset only |
 | O-00-0340 | BW-W0337 | eligibility-applicability | out | not modeled |
-| O-00-0342 | BW-W0338 | eligibility-applicability | out | not modeled |
-| O-00-0534 | BW-W0515 | information-layers | out | not modeled |
+| O-00-0342 | BW-W0338 | eligibility-applicability | partial | subset only |
+| O-00-0534 | BW-W0515 | information-layers | partial | subset only |
 | O-00-0535 | BW-W0516 | information-layers | out | not modeled |
-| O-00-0536 | BW-W0517 | information-layers | out | not modeled |
+| O-00-0536 | BW-W0517 | information-layers | partial | subset only |
 | O-00-0537 | BW-W0518 | information-layers | out | not modeled |
 | O-00-0538 | BW-W0519 | information-layers | out | not modeled |
-| O-00-0539 | BW-W0520 | information-layers | out | not modeled |
+| O-00-0539 | BW-W0520 | information-layers | partial | subset only |
 | O-00-0540 | BW-W0521 | information-layers | out | not modeled |
-| O-00-0541 | BW-W0522 | information-layers | out | not modeled |
+| O-00-0541 | BW-W0522 | information-layers | partial | subset only |
 | O-00-0542 | BW-W0523 | information-layers | out | not modeled |
 | O-00-0543 | BW-W0524 | information-layers | out | not modeled |
-| O-00-0544 | BW-W0525 | information-layers | out | not modeled |
+| O-00-0544 | BW-W0525 | information-layers | partial | subset only |
 | O-00-0545 | BW-W0526 | information-layers | out | not modeled |
-| O-00-0546 | BW-W0527 | information-layers | out | not modeled |
+| O-00-0546 | BW-W0527 | information-layers | partial | subset only |
 | O-00-0547 | BW-W0528 | information-layers | out | not modeled |
 | O-00-0548 | BW-W0529 | information-layers | out | not modeled |
-| O-00-0549 | BW-W0530 | information-layers | out | not modeled |
+| O-00-0549 | BW-W0530 | information-layers | partial | subset only |
 | O-00-0550 | BW-W0531 | information-layers | out | not modeled |
-| O-00-0551 | BW-W0532 | information-layers | out | not modeled |
+| O-00-0551 | BW-W0532 | information-layers | partial | subset only |
 | O-00-0552 | BW-W0533 | information-layers | out | not modeled |
 | O-00-0553 | BW-W0534 | information-layers | out | not modeled |
 
 ## What the model checks (all shallow/partial)
 
-- layer：四层之一、sole authority、不被假设可重建。
+- layer：四层映射 Authoritative State/Audit/Recording/Telemetry；Authoritative State 必须 sole
+authority 且不可重建，其余层可为非权威/可部分重建。
 - checkpoint：discover/resolve/dispatch 之一、inputs current。
 - no_grant：checkpoint 不得授予下游。
-- fail_closed：unknown/mismatch/conflict 任一拒绝。
+- fail_closed：unknown mapping/Profile、metadata mismatch、规则冲突、Provider 自报 not_applicable
+  任一拒绝。
 
 未编码：层 retention/deletion 的 BP03 policy、审计 append-only 语义、replay 的 source 存在性、
 observability 统计性、checkpoint 的具体 lineage/visibility/classification/consumer/namespace/scope/
@@ -80,6 +82,6 @@ Python 3.9。
 ## Boundaries
 
 - reference model，不是真实执行；layer/checkpoint inputs 是 fixture premise。
-- 876 行 bp00 C3 全 open；44 父（0 encoded/20 partial）有本片子覆盖、24 父 out；本片未动 8,556 父；
-  其余 6,890 父（832 bp00 + 6,058 其他域）仍 open。
+- 876 行 bp00 C3 全 open；44 父（0 encoded/31 partial）有本片子覆盖、13 父 out；本片未动 8,556 父；
+  8,556 父仍 open；其中 6,890 父（832 bp00 + 6,058 其他域）尚无矩阵入口。
 - 不可由本页提升 C3 完成、C4–C7、Gate、runtime 或生产成熟度。

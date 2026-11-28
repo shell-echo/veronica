@@ -1,8 +1,8 @@
 # 实施切片计划索引
 
 [CT390 bp00 information-layers/eligibility limited C3 reference model](CT390_BP00_LAYER_C3.md)
-`in_progress`：bp00 information-layers 20 + eligibility 24 = 44 父的 reference-model 与 4 个测试
-（0 encoded/20 partial/24 out）；不声明真实 source/current、runtime/Gate 或成熟度。
+`accepted`（limited reference-model C3；C3 全域 open）：bp00 information-layers 20 + eligibility
+24 = 44 父的 reference-model 与 4 个测试（0 encoded/31 partial/13 out）。
 
 [CT389 bp02 provider reference/binding limited C3 reference model](CT389_BP02_PROVIDER_REF_C3.md)
 `accepted`（limited reference-model C3；C3 全域 open）：provider 表 bp02 48 父的 reference-model

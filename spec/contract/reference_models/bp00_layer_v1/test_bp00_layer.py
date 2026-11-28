@@ -26,9 +26,10 @@ def expect(code, fn, *a, **k):
 @case
 def layer_authority():
     p = LayerCheckpoint()
-    assert len(p.layer("logical", True, False)) == 64
-    expect("layer-not-authority", p.layer, "logical", False, False)
-    expect("layer-not-rebuildable", p.layer, "logical", True, True)
+    assert len(p.layer("authoritative_state", True, False)) == 64
+    assert len(p.layer("audit", False, True)) == 64
+    expect("layer-not-authority", p.layer, "authoritative_state", False, False)
+    expect("authoritative-not-rebuildable", p.layer, "authoritative_state", True, True)
 
 
 @case
@@ -43,16 +44,16 @@ def checkpoints_independent():
 @case
 def checkpoint_cannot_grant():
     p = LayerCheckpoint()
-    assert p.no_grant(False) is True
-    expect("checkpoint-cannot-grant", p.no_grant, True)
+    assert p.no_grant("discover", False) is True
+    expect("checkpoint-cannot-grant", p.no_grant, "dispatch", True)
 
 
 @case
 def fail_closed_conditions():
     p = LayerCheckpoint()
-    assert p.fail_closed(False, False, False) is True
-    for i in range(3):
-        flags = [False] * 3; flags[i] = True
+    assert p.fail_closed(False, False, False, False, False) is True
+    for i in range(5):
+        flags = [False] * 5; flags[i] = True
         expect("fail-closed", p.fail_closed, *flags)
 
 

@@ -1,6 +1,6 @@
 # CT390 bp00 information-layers/eligibility limited C3 reference model
 
-`in_progress`。目标：为 bp00 的 **information-layers 20 + eligibility-applicability 24 = 44 父**建立有限
+`accepted`（limited reference-model C3；C3 全域仍 open）。目标：为 bp00 的 **information-layers 20 + eligibility-applicability 24 = 44 父**建立有限
 C3 参考模型与测试：四层 sole authority/不假设可重建；discover/resolve/dispatch 独立 checkpoint，不
 制造上游、不授予下游；unknown/mismatch/conflict fail closed。范围仅 reference model，不声明真实
 source/current、读取、事务、fencing、runtime/Gate 或成熟度。
@@ -30,10 +30,18 @@ accepted r36 member02/03/09 等与 bp00 ADR；CT356 的 44 父。
 ## Non-goals and stop conditions
 
 不改 Blueprint/Contract 原表/部署。真实 source/current、合法读取、持久事务、物理 fencing、runtime/Gate、
-C4–C7 与成熟度继续未闭。模型与测试只证明 20 父的部分谓词、24 父 out。
+C4–C7 与成熟度继续未闭。模型与测试只证明 31 父的部分谓词、13 父 out。
 
 当前候选已生成：`bp00_layer.py`、`test_bp00_layer.py`、`README.md`，4 个 case 全 PASS；
-`R36_BP00_LAYER_C3.md` 记录 44 父矩阵（0/20/24）。独立审查尚未完成，CT390 仍不能 accepted。
+`R36_BP00_LAYER_C3.md` 记录 44 父矩阵（0/31/13）。
+
+## Acceptance
+
+- 结构 reviewer 在 `97a98ca3` 指出 0342/0339/0338 与层父误判、层语义压平。已修：矩阵 0/31/13、
+  四层映射与权威/可重建区分、fail_closed 增加 unknown Profile/Provider not_applicable。
+- 本切片只声明 31 父的部分谓词、13 父 out；876 行 bp00 c3_status/case_status 不变（全 open）。
+- P3 residual：层词汇/registry、no_grant 独立性、-O 假绿；均不提升 C3。
+- C3 全域、真实 source/current、合法读取、持久事务、fencing、runtime/Gate 与生产成熟度未闭。
 
 ## Rollback and residual risk
 

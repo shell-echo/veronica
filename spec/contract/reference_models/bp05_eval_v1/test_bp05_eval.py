@@ -26,22 +26,26 @@ def expect(code, fn, *a, **k):
 @case
 def evaluate():
     p = Evaluation()
-    assert len(p.evaluate("G1", "kernel_baseline_revision", "satisfied", True)) == 64
-    expect("satisfied-needs-evidence", p.evaluate, "G1", "b", "satisfied", False)
+    assert len(p.evaluate("E1", "kernel_baseline_revision", "satisfied", True)) == 64
+    assert len(p.evaluate("E1", "kernel_baseline_revision", "not-satisfied", False)) == 64
+    assert len(p.evaluate("E1", "kernel_baseline_revision", "unresolved", False)) == 64
+    expect("satisfied-needs-evidence", p.evaluate, "E1", "kernel_baseline_revision", "satisfied", False)
+    expect("unknown-branch", p.evaluate, "E1", "kernel", "satisfied", True)
 
 
 @case
 def branch_subject():
     p = Evaluation()
-    assert len(p.branch_subject("b", "subject")) == 64
-    expect("branch-subject-missing", p.branch_subject, "b", "")
+    assert len(p.branch_subject("contract_revision", "subject")) == 64
+    expect("unknown-branch", p.branch_subject, "kernel", "subject")
+    expect("branch-subject-missing", p.branch_subject, "contract_revision", "")
 
 
 @case
-def aggregate():
+def coverage():
     p = Evaluation()
-    assert len(p.no_aggregate(3, 5)) == 64
-    expect("covered-exceeds-total", p.no_aggregate, 6, 5)
+    assert len(p.coverage_sanity(3, 5)) == 64
+    expect("covered-exceeds-total", p.coverage_sanity, 6, 5)
 
 
 def main():

@@ -3,7 +3,18 @@
 import hashlib
 import json
 
-EVAL_RESULTS = ("satisfied", "not_satisfied", "unresolved")
+EVAL_RESULTS = ("satisfied", "not-satisfied", "unresolved")
+BRANCHES = (
+    "contract_revision",
+    "application_dependency_lock_revision",
+    "application_baseline_revision",
+    "platform_integration_revision",
+    "extension_qualification_subject_revision",
+    "kernel_baseline_revision",
+    "module_package_revision",
+    "deployment_revision",
+    "evaluation_subject_revision",
+)
 
 
 class Rejection(Exception):
@@ -21,26 +32,27 @@ class Evaluation:
     def __init__(self):
         pass
 
-    def evaluate(self, gate_id, branch, result, evidence):
-        for value in (gate_id, branch):
-            if not value:
-                raise Rejection("absent-dimension")
+    def evaluate(self, evaluation_id, branch, result, evidence):
+        if not evaluation_id or branch not in BRANCHES:
+            raise Rejection("unknown-branch")
         if result not in EVAL_RESULTS or evidence is None:
             raise Rejection("absent-dimension")
         if result == "satisfied" and not evidence:
             raise Rejection("satisfied-needs-evidence")
-        return digest(["evaluate", gate_id, branch, result])
+        return digest(["evaluate", evaluation_id, branch, result])
 
     def branch_subject(self, branch, subject):
-        if not branch or subject is None:
+        if subject is None:
             raise Rejection("absent-dimension")
+        if branch not in BRANCHES:
+            raise Rejection("unknown-branch")
         if not subject:
             raise Rejection("branch-subject-missing")
         return digest(["branch", branch, subject])
 
-    def no_aggregate(self, covered, total):
+    def coverage_sanity(self, covered, total):
         if covered is None or total is None:
             raise Rejection("absent-dimension")
         if covered > total:
             raise Rejection("covered-exceeds-total")
-        return digest(["aggregate", covered, total])
+        return digest(["coverage", covered, total])

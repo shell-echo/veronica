@@ -1,8 +1,8 @@
 # 实施切片计划索引
 
 [CT422 bp05 subject-branches/evaluation limited C3 reference model](CT422_BP05_EVAL_C3.md)
-`in_progress`：bp05 subject-branches 86 + evaluation 59 = 145 父的 reference-model 与 3 个测试
-（0 encoded/0 partial/145 out）；不声明真实 source/current、runtime/Gate 或成熟度。
+`accepted`（limited reference-model C3；C3 全域 open）：bp05 subject-branches 86 + evaluation
+59 = 145 父的 reference-model 与 3 个测试（0 encoded/0 partial/145 out）。
 
 [CT421 bp05 gate-catalog limited C3 reference model](CT421_BP05_GATE_C3.md)
 `accepted`（limited reference-model C3；C3 全域 open）：bp05 gate-catalog 128 父的

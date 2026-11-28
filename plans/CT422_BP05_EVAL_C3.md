@@ -1,6 +1,6 @@
 # CT422 bp05 subject-branches/evaluation limited C3 reference model
 
-`in_progress`。目标：为 bp05 **subject-branches 86 + evaluation 59 = 145 父**建立有限 C3 参考模型与
+`accepted`（limited reference-model C3；C3 全域仍 open）。目标：为 bp05 **subject-branches 86 + evaluation 59 = 145 父**建立有限 C3 参考模型与
 测试：evaluation 三结果、branch subject、aggregate 边界。范围仅 reference model，不声明真实
 source/current、读取、事务、fencing、runtime/Gate 或成熟度。
 
@@ -13,13 +13,14 @@ spec/contract/reference_models/bp05_eval_v1/{bp05_eval.py,test_bp05_eval.py,READ
 
 ## Authoritative inputs
 
-accepted r36 member11 与 ADR-BP05-002-R1；bp05 的 145 父。
+accepted r36 member10:241-248 (EvaluationDecision) + member11:103-130 (subject branches) +
+ADR-BP05-004-R1/002-R1；bp05 的 145 父（CT367 disposition）。
 
 ## Model and tests
 
 `Evaluation`：evaluate、branch_subject、no_aggregate。
 
-测试 3 个 case：evaluate、branch、aggregate。
+测试 3 个 case：evaluate、branch_subject、coverage。
 
 ## Verification
 
@@ -34,7 +35,17 @@ Deviations: none beyond the 145 out. 停止条件：输入漂移、白名单外�
 越界声明即停止。
 
 当前候选已生成：`bp05_eval.py`、`test_bp05_eval.py`、`README.md`，3 个 case 全 PASS；
-`R36_BP05_EVAL_C3.md` 记录 145 父矩阵（0/0/145）。独立审查尚未完成，CT422 仍不能 accepted。
+`R36_BP05_EVAL_C3.md` 记录 145 父矩阵（0/0/145）。
+
+## Acceptance
+
+- 结构 reviewer 在 `b1e52dc8` 判 P1：权威不含 evaluation 三态；P2：token/分支/aggregate 名实。
+  已修：member10/ADR-004-R1 权威、not-satisfied token、九分支封闭集合、coverage_sanity 更名、
+  3 个 case。
+- 本切片只提供无父绑定 fixture；8,600 父 C3 全域全 open，本片未关闭任何父。
+- Deviations: 145 父全部 out；evidence schema、aggregate-override 规则、branch-specific digest 未编码。
+- P3 residual：evaluate digest 不绑 evidence、测试窄；均不提升 C3。
+- C3 全域、真实 source/current、合法读取、持久事务、fencing、runtime/Gate 与生产成熟度未闭。
 
 ## Rollback and residual risk
 

@@ -1,9 +1,10 @@
 # r36 bp05 subject-branches/evaluation limited C3 reference model
 
 本页记录 CT422 对 bp05 **subject-branches 86 + evaluation 59 = 145 父**的 limited C3 reference
-model：evaluation satisfied/not_satisfied/unresolved（satisfied 需 evidence）、branch 需 subject、
-aggregate 不得 covered>total。不覆盖任何父专属要求（仅通用 fixture），也不声明真实 source/current、
-读取、持久事务、fencing、runtime/Gate、C4–C7 或成熟度。权威：member11 + ADR-BP05-002-R1。
+model：EvaluationDecision satisfied/not-satisfied/unresolved（satisfied 需 evidence）、九分支封闭集合、
+branch 需 subject、coverage sanity（非 aggregate-override 规则）。不覆盖任何父专属要求（仅通用 fixture），也不声明真实 source/current、
+读取、持久事务、fencing、runtime/Gate、C4–C7 或成熟度。权威：member10:241-248（EvaluationDecision）+ member11:103-130（subject branches）+ ADR-BP05-004-R1/
+002-R1。
 
 ## Coverage（145 父逐项）
 
@@ -160,11 +161,12 @@ aggregate 不得 covered>total。不覆盖任何父专属要求（仅通用 fixt
 
 ## What the model checks (all shallow/generic)
 
-- evaluate：三结果 + satisfied 需 evidence。
-- branch_subject：branch/subject 非空。
-- no_aggregate：covered <= total。
+- evaluate：三结果（not-satisfied token）+ satisfied 需 evidence + 九 branch。
+- branch_subject：九分支封闭集合 + subject 非空。
+- coverage_sanity：covered <= total（sanity，不是 aggregate-override）。
 
-未编码：九 branch 的实际 subject、每 Gate 的 branch 绑定、evaluation 的证据 schema、13 Gate 闭包。
+未编码：每 branch 的 typed canonical content Digest、每 Gate 的 branch 绑定、evidence schema、
+aggregate-override 规则、EvaluationDecision 绑定全部 metric results、13 Gate 闭包。
 
 ## Tests
 

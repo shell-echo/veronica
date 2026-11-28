@@ -27,7 +27,9 @@ def expect(code, fn, *a, **k):
 def layer_authority():
     p = LayerCheckpoint()
     assert len(p.layer("authoritative_state", True, False)) == 64
-    assert len(p.layer("audit", False, True)) == 64
+    assert len(p.layer("audit", True, True)) == 64
+    assert len(p.layer("telemetry", False, True)) == 64
+    expect("telemetry-not-authoritative", p.layer, "telemetry", True, False)
     expect("layer-not-authority", p.layer, "authoritative_state", False, False)
     expect("authoritative-not-rebuildable", p.layer, "authoritative_state", True, True)
 

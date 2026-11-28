@@ -1,7 +1,8 @@
 # CT390 bp00 information-layers/eligibility limited C3 reference model
 
 `accepted`（limited reference-model C3；C3 全域仍 open）。目标：为 bp00 的 **information-layers 20 + eligibility-applicability 24 = 44 父**建立有限
-C3 参考模型与测试：四层 sole authority/不假设可重建；discover/resolve/dispatch 独立 checkpoint，不
+C3 参考模型与测试：Authoritative State sole authority/不可重建，Audit/Recording/Telemetry 按
+各自权威边界（Telemetry 非权威）；discover/resolve/dispatch 独立 checkpoint，不
 制造上游、不授予下游；unknown/mismatch/conflict fail closed。范围仅 reference model，不声明真实
 source/current、读取、事务、fencing、runtime/Gate 或成熟度。
 
@@ -14,7 +15,8 @@ spec/contract/reference_models/bp00_layer_v1/{bp00_layer.py,test_bp00_layer.py,R
 
 ## Authoritative inputs
 
-accepted r36 member02/03/09 等与 bp00 ADR；CT356 的 44 父。
+accepted r36 member00/01 与 bp00 ADR；CT357 的 44 父（bp00 876 处置中的 information-layers +
+eligibility 两节；O-00-0341 属 package-boundary，不在本片）。
 
 ## Model and tests
 

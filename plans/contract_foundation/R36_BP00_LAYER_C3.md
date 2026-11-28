@@ -1,8 +1,8 @@
 # r36 bp00 information-layers/eligibility limited C3 reference model
 
 本页记录 CT390 对 bp00 information-layers 20 + eligibility-applicability 24 = 44 父的 limited C3
-reference model：每层只拥有自身 logical context（audit/replay/observability 各自边界），不被假设可从
-低层重建；discover/resolve/dispatch 是独立 checkpoint，各自消费合法 current 输入、不制造上游事实、
+reference model：四层为 Authoritative State/Audit/Recording/Telemetry；Authoritative State 拥有自身
+logical context 且不可假设重建，Audit/Recording/Telemetry 按各自权威边界（Telemetry 非权威）；discover/resolve/dispatch 是独立 checkpoint，各自消费合法 current 输入、不制造上游事实、
 不授予下游（resolution/installation/activation/invocation/dispatch/operation authorization/success/
 retry safety/maturity）；unknown mapping/metadata mismatch/规则冲突 fail closed。不覆盖 44 父全部
 要求，也不声明真实 source/current、读取、持久事务、fencing、runtime/Gate、C4–C7 或成熟度。
@@ -68,8 +68,8 @@ authority 且不可重建，其余层可为非权威/可部分重建。
 - fail_closed：unknown mapping/Profile、metadata mismatch、规则冲突、Provider 自报 not_applicable
   任一拒绝。
 
-未编码：层 retention/deletion 的 BP03 policy、审计 append-only 语义、replay 的 source 存在性、
-observability 统计性、checkpoint 的具体 lineage/visibility/classification/consumer/namespace/scope/
+未编码：层 retention/deletion 的 BP03 policy、审计 append-only 语义、Recording 的 source/transform
+条件、Telemetry 统计性、checkpoint 的具体 lineage/visibility/classification/consumer/namespace/scope/
 compatibility/budget/lease/side-effect 输入、headless/cache/direct address 无豁免。
 
 ## Tests
@@ -83,5 +83,5 @@ Python 3.9。
 
 - reference model，不是真实执行；layer/checkpoint inputs 是 fixture premise。
 - 876 行 bp00 C3 全 open；44 父（0 encoded/31 partial）有本片子覆盖、13 父 out；本片未动 8,556 父；
-  8,556 父仍 open；其中 6,890 父（832 bp00 + 6,058 其他域）尚无矩阵入口。
+  8,600 父 C3 全域全 open；本片未动 8,556 父，其中 6,890 父（832 bp00 + 6,058 其他域）尚无矩阵入口。
 - 不可由本页提升 C3 完成、C4–C7、Gate、runtime 或生产成熟度。

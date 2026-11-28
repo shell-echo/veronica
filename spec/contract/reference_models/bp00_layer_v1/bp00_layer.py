@@ -25,6 +25,8 @@ class LayerCheckpoint:
     def layer(self, layer, sole_authority, rebuildable):
         if layer not in LAYERS or sole_authority is None or rebuildable is None:
             raise Rejection("absent-dimension")
+        if layer == "telemetry" and sole_authority:
+            raise Rejection("telemetry-not-authoritative")
         if not sole_authority and layer == "authoritative_state":
             raise Rejection("layer-not-authority")
         if rebuildable and layer == "authoritative_state":

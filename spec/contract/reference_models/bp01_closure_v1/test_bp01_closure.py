@@ -59,10 +59,11 @@ def unique_root():
 @case
 def resume():
     p = ExecutionClosure()
-    assert p.resume("run", "suspended", False, False) == "ready"
-    assert p.resume("run", "suspended", False, True) == "waiting"
-    expect("ancestor-closed", p.resume, "run", "suspended", True, False)
-    expect("resume-edge-not-allowed", p.resume, "run", "closed", False, False)
+    assert p.resume("run", "suspended", True, False, False) == "ready"
+    assert p.resume("run", "suspended", True, False, True) == "waiting"
+    expect("work-order-not-open", p.resume, "run", "suspended", False, False, False)
+    expect("reduction-ancestor-started", p.resume, "run", "suspended", True, True, False)
+    expect("resume-edge-not-allowed", p.resume, "run", "closed", True, False, False)
 
 
 @case

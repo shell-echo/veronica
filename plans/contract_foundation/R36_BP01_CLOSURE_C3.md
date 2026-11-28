@@ -69,11 +69,12 @@ root、resume ancestor 限制、cleanup boundary。不覆盖全部要求，也�
 - local_transaction：commit 布尔。
 - request_cancel：open/closing→closing，closed absorbing。
 - unique_root：same-admission replay 返回历史，不同 admission 拒绝。
-- resume：suspended→resume、ancestor 未 closed，返回 ready/waiting。
+- resume：suspended→resume、WorkOrder open、reduction ancestor 未 started，返回 ready/waiting。
 - retired_allocation：retired allocation 不授权 mutable write。
 
-未编码：closure 的 evidence/descendant 全表、transaction 的 lock/journal、cancel 的 authority、
-root 的 admission replay、resume 的 checkpoint、cleanup 的真实副作用、context quality fixture。
+未编码：second-writer/五方 owner 排他、retired allocation 五条否定、negative separation、record-drain/
+树传播/race winner、request-suspend 6 父、cancel authority、root 的 admission replay、resume 的
+checkpoint/fencing、closure 的 Accounting/Artifact/Gate/zero-usage、context quality fixture。
 
 ## Tests
 

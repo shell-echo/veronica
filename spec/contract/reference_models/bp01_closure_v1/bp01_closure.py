@@ -66,11 +66,16 @@ class ExecutionClosure:
         self.roots[root_identity] = (admission, result)
         return result
 
-    def resume(self, run, source_phase, ancestor_closed, wait_obligation_open):
-        if not run or source_phase not in RUN_PHASES or ancestor_closed is None:
+    def resume(self, run, source_phase, work_order_open, reduction_ancestor_started,
+               wait_obligation_open):
+        if not run or source_phase not in RUN_PHASES:
             raise Rejection("absent-dimension")
-        if ancestor_closed:
-            raise Rejection("ancestor-closed")
+        if work_order_open is None or reduction_ancestor_started is None:
+            raise Rejection("absent-dimension")
+        if not work_order_open:
+            raise Rejection("work-order-not-open")
+        if reduction_ancestor_started:
+            raise Rejection("reduction-ancestor-started")
         if source_phase != "suspended":
             raise Rejection("resume-edge-not-allowed")
         if wait_obligation_open is None:

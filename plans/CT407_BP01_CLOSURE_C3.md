@@ -41,7 +41,8 @@ Deviations: none.
   root replay。已修：closure 要求 descendants closed、retired allocation 不授权写、root replay 历史、
   resume ready/waiting、矩阵 0/4/47、6 个 case。
 - 本切片只声明 4 父的部分谓词、47 父 out；8,600 父 C3 全域全 open，本片未关闭任何父。
-- Deviations: none beyond the 47 out; C3/C4–C7/Gate/runtime/成熟度未提升。
+- Deviations: 省略 WorkOrder-open 之外的 checkpoint/fencing、ancestor reduction 全表；47 父 out；
+  C3/C4–C7/Gate/runtime/成熟度未提升。
 - P3 residual：-O 假绿、request_cancel 缺口；均不提升 C3。
 - C3 全域、真实 source/current、合法读取、持久事务、fencing、runtime/Gate 与生产成熟度未闭。
 

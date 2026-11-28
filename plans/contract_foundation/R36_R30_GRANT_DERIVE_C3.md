@@ -84,7 +84,8 @@ Python 3.9。
 
 ## Boundaries
 
-- reference model，不是真实执行；parent/source/identity 是 fixture premise。
+- reference model，不是真实执行；parent/source/self current、expected_absence、slot/identity 占用、
+  competing/stale/fork、五类 side-effect 与 claim/derive 顺序均为 caller premise/fixture，不由模型认证。
 - 268 行 r30 Grant C3 全 open；41 父（19 encoded/9 partial）有本片子覆盖、13 父 out；本片未动
   8,559 父；另 227 个 Grant 父不在本片内（194 未覆盖 + 33 属 CT378 处置范围；未覆盖为 create-spawn 141、
   source-read 26、postcreate 25、c3-meta 2）；其余 8,332 个其他域父仍 open。

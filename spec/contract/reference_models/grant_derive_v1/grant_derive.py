@@ -43,7 +43,7 @@ class GrantDerive:
         return ref
 
     def claim(self, identity, slot, expected_absence):
-        if None in (identity, slot, expected_absence):
+        if not identity or not slot or expected_absence is None:
             raise Rejection("absent-dimension")
         if not expected_absence:
             raise Rejection("slot-not-absent")

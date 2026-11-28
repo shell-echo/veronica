@@ -85,6 +85,8 @@ def no_second_head_and_bounds():
     p = GrantDerive()
     assert p.no_second_head(False, False, False) is True
     expect("second-current-head", p.no_second_head, True, False, False)
+    expect("second-current-head", p.no_second_head, False, True, False)
+    expect("second-current-head", p.no_second_head, False, False, True)
     assert p.bounds({"wo"}, {"wo", "run"}, {"wo"}) is True
     expect("bounds-widened", p.bounds, {"run"}, {"wo"}, {"wo", "run"})
 

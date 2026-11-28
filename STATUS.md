@@ -1,5 +1,9 @@
 # Veronica 项目状态
 
+[CT416 bp04 publication/dispatch attempts limited C3 reference model](plans/CT416_BP04_PUBLICATION_C3.md)
+`in_progress`：bp04 publication 53 + dispatch attempts 50 = 103 父的 reference-model（0 encoded/
+0 partial/103 out）与 4 个测试；不声明真实 source/current、读取、事务、fencing、runtime/Gate 或成熟度。
+
 [CT415 bp04 planning/lifecycle limited C3 reference model](plans/CT415_BP04_LIFECYCLE_C3.md)
 `accepted`（limited reference-model C3；C3 全域 open）：bp04 planning/lifecycle 59 父的
 reference-model（0 encoded/0 partial/59 out）与 4 个测试。

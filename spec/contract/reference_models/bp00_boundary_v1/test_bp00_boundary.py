@@ -37,18 +37,26 @@ def single_writer():
 
 
 @case
-def layers_separate():
+def copy_not_writer():
     p = BoundaryInvariant()
-    assert p.layers_separate(True, True, True, True, False) is True
-    expect("observation-writes-current", p.layers_separate, True, True, False, False, True)
+    assert p.copy_is_not_writer(True, False) is True
+    assert p.copy_is_not_writer(False, True) is True
+    expect("copy-not-writer", p.copy_is_not_writer, True, True)
 
 
 @case
-def concepts_independent():
+def layers_separate():
     p = BoundaryInvariant()
-    assert len(p.concepts_independent(concepts())) == 64
+    assert p.layers_separate(True, True, False) is True
+    expect("observation-writes-current", p.layers_separate, False, True, True)
+
+
+@case
+def concepts_present():
+    p = BoundaryInvariant()
+    assert len(p.concepts_present(concepts())) == 64
     b = concepts(); del b["scope"]
-    expect("concept-missing", p.concepts_independent, b)
+    expect("concept-missing", p.concepts_present, b)
 
 
 @case
@@ -72,6 +80,7 @@ def no_technology_selection():
     p = BoundaryInvariant()
     assert p.no_technology_selection(False, False) is True
     expect("bp00-not-decision", p.no_technology_selection, True, False)
+    expect("bp00-not-decision", p.no_technology_selection, False, True)
 
 
 def main():

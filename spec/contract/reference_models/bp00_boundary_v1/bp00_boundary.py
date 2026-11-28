@@ -28,27 +28,27 @@ class BoundaryInvariant:
             raise Rejection("not-single-writer")
         return True
 
-    def copy_is_not_writer(self, is_copy):
-        if is_copy is None:
+    def copy_is_not_writer(self, is_copy, writes):
+        if None in (is_copy, writes):
             raise Rejection("absent-dimension")
-        if is_copy:
+        if is_copy and writes:
             raise Rejection("copy-not-writer")
         return True
 
-    def layers_separate(self, state, audit, recording, telemetry, writes_current):
-        if None in (state, audit, recording, telemetry, writes_current):
+    def layers_separate(self, state_writes_current, observation_layer, observation_writes_current):
+        if None in (state_writes_current, observation_layer, observation_writes_current):
             raise Rejection("absent-dimension")
-        if (audit or recording or telemetry) and writes_current:
+        if observation_layer and observation_writes_current:
             raise Rejection("observation-writes-current")
-        return True
+        return state_writes_current
 
-    def concepts_independent(self, mapped):
+    def concepts_present(self, mapped):
         if not isinstance(mapped, dict):
             raise Rejection("absent-dimension")
         for concept in CONCEPTS:
             if not mapped.get(concept):
                 raise Rejection("concept-missing")
-        return digest(["concepts", sorted(mapped)])
+        return digest(["concepts", [mapped[c] for c in CONCEPTS]])
 
     def private_identity_not_control(self, private_only, decides_control):
         if None in (private_only, decides_control):

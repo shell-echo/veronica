@@ -1,9 +1,8 @@
 # Veronica 项目状态
 
 [CT393 bp00 boundary-invariants/failure-convergence limited C3 reference model](plans/CT393_BP00_BOUNDARY_C3.md)
-`in_progress`：bp00 boundary-invariants 47 + failure-convergence 51 = 98 父的 reference-model
-（0 encoded/20 partial/78 out）与 6 个测试；不声明真实 source/current、读取、事务、fencing、
-runtime/Gate 或成熟度。
+`accepted`（limited reference-model C3；C3 全域 open）：bp00 boundary-invariants 47 +
+failure-convergence 51 = 98 父的 reference-model（0 encoded/10 partial/88 out）与 7 个测试。
 
 [CT392 bp00 case-requirements/admission-execution limited C3 reference model](plans/CT392_BP00_CASE_C3.md)
 `accepted`（limited reference-model C3；C3 全域 open）：bp00 case-requirements 40 +

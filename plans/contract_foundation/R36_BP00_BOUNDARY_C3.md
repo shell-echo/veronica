@@ -10,7 +10,7 @@ stale/cross-lineage/unresolvable 输入 fail closed；BP00 不选 technology/top
 
 ## Coverage（98 父逐项）
 
-0 encoded / 20 partial / 78 out-of-scope。判据：encoded = 专用谓词；partial = 仅通用前置/部分检查；
+0 encoded / 10 partial / 88 out-of-scope。判据：encoded = 专用谓词；partial = 仅通用前置/部分检查；
 out = 无代码路径；均未关闭。
 
 | parent | work | phase | status | note |
@@ -18,23 +18,23 @@ out = 无代码路径；均未关闭。
 | O-00-0002 | BW-W0001 | boundary-invariants | partial | subset only |
 | O-00-0005 | BW-W0002 | boundary-invariants | partial | subset only |
 | O-00-0006 | BW-W0003 | boundary-invariants | partial | subset only |
-| O-00-0007 | BW-W0004 | boundary-invariants | partial | subset only |
+| O-00-0007 | BW-W0004 | boundary-invariants | out | not modeled |
 | O-00-0008 | BW-W0005 | boundary-invariants | partial | subset only |
 | O-00-0009 | BW-W0006 | boundary-invariants | partial | subset only |
 | O-00-0010 | BW-W0007 | boundary-invariants | partial | subset only |
 | O-00-0011 | BW-W0008 | boundary-invariants | partial | subset only |
 | O-00-0012 | BW-W0009 | boundary-invariants | partial | subset only |
 | O-00-0013 | BW-W0010 | boundary-invariants | partial | subset only |
-| O-00-0014 | BW-W0011 | boundary-invariants | partial | subset only |
-| O-00-0015 | BW-W0012 | boundary-invariants | partial | subset only |
-| O-00-0016 | BW-W0013 | boundary-invariants | partial | subset only |
-| O-00-0017 | BW-W0014 | boundary-invariants | partial | subset only |
-| O-00-0018 | BW-W0015 | boundary-invariants | partial | subset only |
-| O-00-0019 | BW-W0016 | boundary-invariants | partial | subset only |
-| O-00-0020 | BW-W0017 | boundary-invariants | partial | subset only |
-| O-00-0021 | BW-W0018 | boundary-invariants | partial | subset only |
-| O-00-0022 | BW-W0019 | boundary-invariants | partial | subset only |
-| O-00-0023 | BW-W0020 | boundary-invariants | partial | subset only |
+| O-00-0014 | BW-W0011 | boundary-invariants | out | not modeled |
+| O-00-0015 | BW-W0012 | boundary-invariants | out | not modeled |
+| O-00-0016 | BW-W0013 | boundary-invariants | out | not modeled |
+| O-00-0017 | BW-W0014 | boundary-invariants | out | not modeled |
+| O-00-0018 | BW-W0015 | boundary-invariants | out | not modeled |
+| O-00-0019 | BW-W0016 | boundary-invariants | out | not modeled |
+| O-00-0020 | BW-W0017 | boundary-invariants | out | not modeled |
+| O-00-0021 | BW-W0018 | boundary-invariants | out | not modeled |
+| O-00-0022 | BW-W0019 | boundary-invariants | out | not modeled |
+| O-00-0023 | BW-W0020 | boundary-invariants | out | not modeled |
 | O-00-0024 | BW-W0021 | boundary-invariants | out | not modeled |
 | O-00-0343 | BW-W0339 | boundary-invariants | out | not modeled |
 | O-00-0344 | BW-W0340 | boundary-invariants | out | not modeled |
@@ -42,7 +42,7 @@ out = 无代码路径；均未关闭。
 | O-00-0346 | BW-W0342 | boundary-invariants | out | not modeled |
 | O-00-0347 | BW-W0343 | boundary-invariants | out | not modeled |
 | O-00-0348 | BW-W0344 | boundary-invariants | out | not modeled |
-| O-00-0349 | BW-W0345 | boundary-invariants | out | not modeled |
+| O-00-0349 | BW-W0345 | boundary-invariants | partial | subset only |
 | O-00-0498 | BW-W0479 | failure-convergence | out | not modeled |
 | O-00-0499 | BW-W0480 | failure-convergence | out | not modeled |
 | O-00-0500 | BW-W0481 | failure-convergence | out | not modeled |
@@ -117,9 +117,9 @@ out = 无代码路径；均未关闭。
 ## What the model checks (all shallow/partial)
 
 - single_writer：非空且唯一 writer。
-- copy_is_not_writer：副本不得成为 writer。
+- copy_is_not_writer：副本自身不合法，但副本成为 writer 时拒绝。
 - layers_separate：观察层不得写 current。
-- concepts_independent：六概念齐全。
+- concepts_present：六概念齐全（值纳入 digest，不编码独立性）。
 - private_identity_not_control：私有身份不得决定控制。
 - fail_closed_inputs：六类异常输入任一拒绝。
 - no_technology_selection：BP00 不选技术、不产生 Gate。
@@ -138,6 +138,6 @@ Python 3.9。
 ## Boundaries
 
 - reference model，不是真实执行；writer/concepts 是 fixture premise。
-- 876 行 bp00 C3 全 open；98 父（0 encoded/20 partial）有本片子覆盖、78 父 out；本片未动 8,502 父；
+- 876 行 bp00 C3 全 open；98 父（0 encoded/10 partial）有本片子覆盖、88 父 out；本片未动 8,502 父；
   其中 6,644 父（586 bp00 + 6,058 其他域）尚无矩阵入口。
 - 不可由本页提升 C3 完成、C4–C7、Gate、runtime 或生产成熟度。

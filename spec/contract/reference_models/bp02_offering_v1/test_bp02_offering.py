@@ -46,6 +46,7 @@ def select_returns_exact_outcomes():
     assert p.select(["a", "b"], {"a", "b"}, {"a": 2, "b": 1}, True) == "selected"
     assert p.select([], set(), {}, True) == "no-match"
     assert p.select(["a", "b"], {"a", "b"}, {"a": 1, "b": 1}, False) == "unresolved"
+    assert p.select(["a", "b"], {"a", "b"}, {"a": 1}, True) == "unresolved"
 
 
 @case

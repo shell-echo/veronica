@@ -39,9 +39,10 @@ class OfferingSelection:
         eligible = [c for c in candidates if c in eligibility]
         if not eligible:
             return "no-match"
-        if tie_break is None:
-            return "unresolved"
-        ranked = sorted(eligible, key=lambda c: preferences.get(c, 0), reverse=True)
+        for candidate in eligible:
+            if candidate not in preferences:
+                return "unresolved"
+        ranked = sorted(eligible, key=lambda c: preferences[c], reverse=True)
         if len(ranked) > 1 and preferences.get(ranked[0]) == preferences.get(ranked[1]) and not tie_break:
             return "unresolved"
         return "selected"

@@ -8,7 +8,7 @@ modality；outcome 精确为 selected/no-match/unresolved，不凭枚举赋权�
 
 ## Coverage（73 父逐项）
 
-6 encoded / 19 partial / 48 out-of-scope。判据：encoded = 专用谓词；partial = 仅通用前置/部分检查；
+7 encoded / 13 partial / 53 out-of-scope。判据：encoded = 专用谓词；partial = 仅通用前置/部分检查；
 out = 无代码路径；均未关闭。
 
 | parent | work | phase | status | note |
@@ -28,16 +28,16 @@ out = 无代码路径；均未关闭。
 | O-02-0586 | R5W-0541 | offering/selection/completion | partial | subset only |
 | O-02-0587 | R5W-0542 | offering/selection/completion | partial | subset only |
 | O-02-0588 | R5W-0543 | offering/selection/completion | encoded | dedicated predicate |
-| O-02-0589 | R5W-0544 | offering/selection/completion | partial | subset only |
+| O-02-0589 | R5W-0544 | offering/selection/completion | encoded | dedicated predicate |
 | O-02-0590 | R5W-0545 | offering/selection/completion | encoded | dedicated predicate |
 | O-02-0591 | R5W-0546 | offering/selection/completion | partial | subset only |
 | O-02-0592 | R5W-0547 | offering/selection/completion | partial | subset only |
 | O-02-0593 | R5W-0548 | offering/selection/completion | partial | subset only |
-| O-02-0594 | R5W-0549 | offering/selection/completion | partial | subset only |
-| O-02-0595 | R5W-0550 | offering/selection/completion | partial | subset only |
-| O-02-0596 | R5W-0551 | offering/selection/completion | partial | subset only |
-| O-02-0597 | R5W-0552 | offering/selection/completion | partial | subset only |
-| O-02-0598 | R5W-0553 | offering/selection/completion | partial | subset only |
+| O-02-0594 | R5W-0549 | offering/selection/completion | out | not modeled |
+| O-02-0595 | R5W-0550 | offering/selection/completion | out | not modeled |
+| O-02-0596 | R5W-0551 | offering/selection/completion | out | not modeled |
+| O-02-0597 | R5W-0552 | offering/selection/completion | out | not modeled |
+| O-02-0598 | R5W-0553 | offering/selection/completion | out | not modeled |
 | O-02-0599 | R5W-0554 | offering/selection/completion | out | not modeled |
 | O-02-0600 | R5W-0555 | offering/selection/completion | out | not modeled |
 | O-02-0601 | R5W-0556 | offering/selection/completion | out | not modeled |
@@ -89,8 +89,9 @@ out = 无代码路径；均未关闭。
 
 ## What the model actually encodes
 
-- bind：14 项绑定非空。
-- select：无候选/无 eligible → no-match；tie 无 tie-break → unresolved；否则 selected。
+- bind：14 项绑定非空（presence-only，非 exact 语义）。
+- select：无候选/无 eligible → no-match；eligible 缺 preference 或 tie 无 tie-break → unresolved；否则
+  selected。
 - outcome_is_exact：仅 selected/no-match/unresolved。
 - not_authorization：不得声称 execution authorization 或 fixed modality。
 
@@ -109,6 +110,6 @@ Python 3.9。
 ## Boundaries
 
 - reference model，不是真实执行；candidates/bindings 是 fixture premise。
-- 948 行 bp02 C3 全 open；73 父（6 encoded/19 partial）有本片子覆盖、48 父 out；本片未动 8,527 父；
+- 948 行 bp02 C3 全 open；73 父（7 encoded/13 partial）有本片子覆盖、53 父 out；本片未动 8,527 父；
   其余 873 个 bp02 父（898 表内 − 73 = 825 + 48 provider 表）与 7,604 个非 bp02 父仍 open。
 - 不可由本页提升 C3 完成、C4–C7、Gate、runtime 或生产成熟度。

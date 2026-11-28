@@ -30,6 +30,8 @@ class DecisionCarrier:
                 raise Rejection("binding-missing")
         if expected_absence is None:
             raise Rejection("absent-dimension")
+        if expected is not None and not isinstance(expected, dict):
+            raise Rejection("absent-dimension")
         if expected is not None:
             for name in BINDINGS:
                 if expected.get(name) != bindings.get(name):

@@ -11,7 +11,7 @@ runtime/Gate、C4–C7 或成熟度。
 
 ## Coverage（50 父逐项）
 
-12 encoded / 25 partial / 13 out-of-scope。判据：encoded = 专用谓词；partial = 仅通用前置/部分检查；
+11 encoded / 26 partial / 13 out-of-scope。判据：encoded = 专用谓词；partial = 仅通用前置/部分检查；
 out = 无代码路径；均未关闭。
 
 | parent | work | phase | status | note |
@@ -31,7 +31,7 @@ out = 无代码路径；均未关闭。
 | O-02-0422 | R5W-0414 | common-governed-decision | encoded | dedicated predicate |
 | O-02-0423 | R5W-0415 | common-governed-decision | encoded | dedicated predicate |
 | O-02-0424 | R5W-0416 | common-governed-decision | encoded | dedicated predicate |
-| O-02-0425 | R5W-0417 | common-governed-decision | encoded | dedicated predicate |
+| O-02-0425 | R5W-0417 | common-governed-decision | partial | subset only |
 | O-02-0426 | R5W-0418 | common-governed-decision | partial | subset only |
 | O-02-0427 | R5W-0419 | common-governed-decision | partial | subset only |
 | O-02-0428 | R5W-0420 | common-governed-decision | partial | subset only |
@@ -84,13 +84,13 @@ qualification/freeze、member09 deferred 语义。
 
 test_bp02_carrier.py 8 个 case：normal/replay、missing binding、absent expected absence、co-commit、
 replay conflict、negative not positive、zero target、boundary。
-运行 python3 spec/contract/reference_models/bp02_carrier_v1/test_bp02_carrier.py → PASS 8 / FAILED 0；
+运行 python3 spec/contract/reference_models/bp02_carrier_v1/test_bp02_carrier.py → PASS 9 / FAILED 0；
 需默认解释器（非 -O）。本机 Docker 不可用（docker: command not found），按用户规则使用本机
 Python 3.9。
 
 ## Boundaries
 
 - reference model，不是真实执行；issuer/binding/target 是 fixture premise。
-- 948 行 bp02 C3 全 open；50 父（12 encoded/25 partial）有本片子覆盖、13 父 out；本片未动 8,550 父；
+- 948 行 bp02 C3 全 open；50 父（11 encoded/26 partial）有本片子覆盖、13 父 out；本片未动 8,550 父；
   其余 946 个 bp02 父（898 表内 + 48 provider 表）与 7,604 个非 bp02 父仍 open。
 - 不可由本页提升 C3 完成、C4–C7、Gate、runtime 或生产成熟度。

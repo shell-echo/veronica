@@ -20,7 +20,7 @@ accepted r36 member02/09 等与 bp02 ADR；CT356 的 50 父。
 
 `DecisionCarrier`：bind、co_commit、replay、negative_is_not_transition、zero_target、boundary。
 
-测试 8 个 case：normal/replay、missing binding、absent expected absence、co-commit、replay conflict、
+测试 9 个 case：normal/replay、missing binding、absent expected absence、co-commit、replay conflict、
 negative not positive、zero target、boundary。
 
 ## Verification
@@ -33,8 +33,8 @@ Docker 本机不可用，按用户规则使用本机 Python 3.9。
 不改 Blueprint/Contract 原表/部署。真实 source/current、合法读取、持久事务、物理 fencing、runtime/Gate、
 C4–C7 与成熟度继续未闭。模型与测试只证明 37 父的部分谓词、13 父 out。
 
-当前候选已生成：`bp02_carrier.py`、`test_bp02_carrier.py`、`README.md`，8 个 case 全 PASS；
-`R36_BP02_CARRIER_C3.md` 记录 50 父矩阵（12/25/13）。独立审查尚未完成，CT382 仍不能 accepted。
+当前候选已生成：`bp02_carrier.py`、`test_bp02_carrier.py`、`README.md`，9 个 case 全 PASS；
+`R36_BP02_CARRIER_C3.md` 记录 50 父矩阵（11/26/13）。独立审查尚未完成，CT382 仍不能 accepted。
 
 ## Rollback and residual risk
 

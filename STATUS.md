@@ -1,8 +1,8 @@
 # Veronica 项目状态
 
 [CT382 bp02 decision-carrier/public-target/boundary limited C3 reference model](plans/CT382_BP02_CARRIER_C3.md)
-`in_progress`：bp02 common 22 + public-target 19 + cross-owner 9 = 50 父的 reference-model（12 encoded/
-25 partial/13 out）与 9 个测试；不声明真实 source/current、读取、事务、fencing、runtime/Gate 或成熟度。
+`in_progress`：bp02 common 22 + public-target 19 + cross-owner 9 = 50 父的 reference-model（11 encoded/
+26 partial/13 out）与 9 个测试；不声明真实 source/current、读取、事务、fencing、runtime/Gate 或成熟度。
 
 [CT381 r30 Grant create-spawn limited C3 reference model](plans/CT381_R30_GRANT_CREATE_C3.md)
 `accepted`（limited reference-model C3；C3 全域 open）：r30 Grant create-spawn 141 父的

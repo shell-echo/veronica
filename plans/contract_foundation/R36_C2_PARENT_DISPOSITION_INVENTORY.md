@@ -43,7 +43,7 @@ CT355 更新为当前目录中的显式逐父处置。它只盘点原父身份�
 | [r31_oad_obligations.csv](traceability/r31_oad_obligations.csv) | 379 | 0 | 379 | 0 |
 | [r33_provisioning_obligations.csv](traceability/r33_provisioning_obligations.csv) | 190 | 0 | 190 | 0 |
 | [r34_installation_obligations.csv](traceability/r34_installation_obligations.csv) | 214 | 214 | 0 | 0 |
-| 合计（仅旧父） | 8,600 | 7,148 | 1,452 | 0 |
+| 合计（仅旧父） | 8,600 | 7,020 | 1,580 | 0 |
 
 数字是当前材料定位结果，不是已完成/还剩的当前原子数，也不允许换算完成百分比。
 即使 BP01 的 1,105 个原父全部有 r36 行，其原规范新增与 C3 case 仍须按已声明边界

@@ -45,21 +45,21 @@ bp00_sources/bp00_obligations 与 CT143 是原身份；r36_oad_use 与 r34_packa
 
 ## Source delta findings
 
-对 796 个原 BP00 source unit 在 r36 中逐 unit 查找：
-- 189 个 unit 在同一起止行仍逐字存在；
-- 594 个 unit 行号位移但文本逐字存在（按唯一文本定位；r36 DECISIONS 新增 60 项本地声明与
-  5 个 replacement，漂移非均匀）；
-- 13 个 unit 文本变化或原位置被替换：M00-U0003、M01-U0004（revision identity 串
-  0029→0036）、MD-U0027/0033/0089/0095（DECISIONS 本地声明 58→60/replacement 语法）、
-  M01-U0017（fact authority 表行被新增行重排）、MR-U0001/0002/0003/0023/0041（README 由
-  Scoped Cleanup Executor profile 改为 Owner Allocation/Exact Scenario Source profile）。
+对 796 个原 BP00 source unit 在 r36 中逐 unit 查找并已建 [r36_bp00_sources.csv]：
+- **783 个 literal_equal**：其中 189 个在同一起止行，594 个行号位移但文本逐字存在（按唯一文本/
+  ADR block 定位；r36 DECISIONS 新增 60 项本地声明与 5 个 replacement，漂移非均匀）；
+- **10 个 blueprint_revision_or_current_edit**：M00-U0003、M01-U0004（revision identity 串
+  0029→0036）、M01-U0017（fact authority 表行新增 OAD/Provider 行）、MD-U0027/0033/0089/0095
+  （DECISIONS 本地声明 58→60/replacement 语法）、MR-U0023（README metadata block）、
+  MR-U0041（README local ADR declaration 58→60/replacement）；
+- **3 个 superseded_or_removed**：MR-U0001/0002/0003（README 由 Scoped Cleanup Executor profile
+  改为 Owner Allocation/Exact Scenario Source profile；原 cleanup 文本在 r36 不存在，按 unknown/
+  superseded 处置，不机械复制）。
 
-影响：594 个位移 unit 可按唯一文本 re-anchor；13 个变化 unit 必须逐项裁决（revision-only 可保留
-revision edit；README profile 被替换的原 cleanup 父可能 superseded/unknown，不得机械复制）。
-r36 新增内容（member00 initial-installation boundary、member01 Memory/WorkOrder grants/Provider
-original references/Witness Scenario/initial-installation/OAD 行）不在原 796 unit 中，属新 r36
-原子，需后继切片登记，不能计入本片 876。因此本片不是统一 offset 重锚：先建 594+189 的当前
-source 映射，再对 13 个变化 unit 与新增内容逐项裁决；未知保持 unknown。
+来源表已核：796 行、22 列、0 越界、309 个 ADR unit 全在 9 个 BP00 canonical block 内，
+783/10/3 三类关系与 r36 字节一致。r36 新增内容（member00 initial-installation boundary、
+member01 Memory/WorkOrder grants/Provider original references/Witness Scenario/initial-installation/
+OAD 行）不在原 796 unit 中，属新 r36 原子，需后继切片登记，不能计入本片 876。
 
 ## Verification and acceptance
 

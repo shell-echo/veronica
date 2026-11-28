@@ -1,8 +1,8 @@
 # 实施切片计划索引
 
 [CT370 r33 disclosure limited C3 reference model](CT370_R33_DISCLOSURE_C3.md)
-`in_progress`：r33 disclosure 36 父的 reference-model 与 16 个测试（19 encoded/8 partial/9 out）；
-不声明真实 source/current、runtime/Gate 或成熟度。
+`accepted`（limited reference-model C3；C3 全域 open）：r33 disclosure 36 父的 reference-model 与
+16 个测试（19 encoded/8 partial/9 out）。
 
 [CT369 r33 prior/evaluate limited C3 reference model](CT369_R33_PRIOR_EVALUATE_C3.md)
 `accepted`（limited reference-model C3；C3 全域 open）：r33 prior-inputs 21 + provision-evaluate 19

@@ -32,7 +32,7 @@ Handling/own-cut；drift 停止 payload。不覆盖 36 父全部要求，也不�
 | OP33-O079 | RP-W0079 | disclosure | encoded | source exact request |
 | OP33-O131 | RP-W0131 | disclosure | out | not modeled |
 | OP33-O132 | RP-W0132 | disclosure | out | not modeled |
-| OP33-O133 | RP-W0133 | disclosure | partial | drift() only; read-policy current not checked |
+| OP33-O133 | RP-W0133 | disclosure | partial | exact policy permit via check; read-policy current not checked |
 | OP33-O134 | RP-W0134 | disclosure | partial | active reader via check; authenticated identity is premise |
 | OP33-O135 | RP-W0135 | disclosure | partial | source permit exists; original-owner disclosure current not modeled |
 | OP33-O136 | RP-W0136 | disclosure | partial | handling presence bool only; Handling binding/content not modeled |
@@ -42,7 +42,7 @@ Handling/own-cut；drift 停止 payload。不覆盖 36 父全部要求，也不�
 | OP33-O140 | RP-W0140 | disclosure | out | not modeled |
 | OP33-O141 | RP-W0141 | disclosure | out | not modeled |
 | OP33-O142 | RP-W0142 | disclosure | out | not modeled |
-| OP33-O143 | RP-W0143 | disclosure | partial | a_read forbids new Handling |
+| OP33-O143 | RP-W0143 | disclosure | partial | a_read forbids new Handling; no-new-OAD half is O146 out |
 | OP33-O144 | RP-W0144 | disclosure | partial | representation is one dim; restrictions not modeled |
 | OP33-O145 | RP-W0145 | disclosure | partial | b_read needs handling+own_cut; classification/predicate not modeled |
 | OP33-O146 | RP-W0146 | disclosure | out | not modeled |
@@ -64,8 +64,8 @@ A/B 成功路径不调用 check，9 维 permit 与 A/B 的组合未编码；deni
 ## Tests
 
 test_provisioning_disclosure.py 16 个 case：normal 9 维、dimensions 不完整、unknown dimension、缺
-policy/source 维、policy-only/source-only mismatch、wildcard、extra dimension、policy/source conflict、
-A 新 Handling、A 无 OAD、B 缺控制、drift。
+policy/source 维、policy-only/source-only mismatch、request mismatch、wildcard、extra dimension、
+policy/source conflict、A 新 Handling、A 无 OAD、B 缺控制、drift。
 运行 python3 spec/contract/reference_models/provisioning_disclosure_v1/test_provisioning_disclosure.py →
 PASS 16 / FAILED 0；需默认解释器（非 -O）。本机 Docker 不可用（docker: command not found），按用户
 规则使用本机 Python 3.9。

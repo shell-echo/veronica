@@ -46,8 +46,10 @@ def implicit_winner_rejected():
 
 @case
 def cut_binding_missing():
-    b = bindings(); del b["revisions"]
-    expect("cut-binding-missing", GrantConsume().source_read, False, False, b, False)
+    for name in ("authority", "keys", "identities", "revisions", "digests", "reader_cut",
+                 "ancestors", "restrictions", "gaps"):
+        b = bindings(); del b[name]
+        expect("cut-binding-missing", GrantConsume().source_read, False, False, b, False)
 
 
 @case
@@ -64,16 +66,18 @@ def consume_exact_oad():
 def planned_grant_has_no_effect():
     p = GrantConsume()
     assert p.planned_grant_has_no_effect(False, False, False, False, False, False) is True
-    expect("planned-grant-has-effect", p.planned_grant_has_no_effect, True, False, False, False, False, False)
-    expect("planned-grant-has-effect", p.planned_grant_has_no_effect, False, False, False, False, False, True)
+    for i in range(6):
+        flags = [False] * 6; flags[i] = True
+        expect("planned-grant-has-effect", p.planned_grant_has_no_effect, *flags)
 
 
 @case
 def cut_is_not_fence_or_transaction():
     p = GrantConsume()
     assert p.cut_is_not(False, False, False, False, False) is True
-    expect("cut-is-not-fence-or-transaction", p.cut_is_not, True, False, False, False, False)
-    expect("cut-is-not-fence-or-transaction", p.cut_is_not, False, False, True, False, False)
+    for i in range(5):
+        flags = [False] * 5; flags[i] = True
+        expect("cut-is-not-fence-or-transaction", p.cut_is_not, *flags)
 
 
 def main():

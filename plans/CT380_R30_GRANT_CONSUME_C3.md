@@ -33,10 +33,10 @@ Docker 本机不可用，按用户规则使用本机 Python 3.9。
 ## Non-goals and stop conditions
 
 不改 Blueprint/Contract 原表/部署。真实 source/current、合法读取、持久事务、物理 fencing、runtime/Gate、
-C4–C7 与成熟度继续未闭。模型与测试只证明 51 父的部分谓词。
+C4–C7 与成熟度继续未闭。模型与测试只证明 32 父的部分谓词、19 父 out。
 
 当前候选已生成：`grant_consume.py`、`test_grant_consume.py`、`README.md`，7 个 case 全 PASS；
-`R36_R30_GRANT_CONSUME_C3.md` 记录 51 父矩阵（5/33/13）。独立审查尚未完成，CT380 仍不能 accepted。
+`R36_R30_GRANT_CONSUME_C3.md` 记录 51 父矩阵（15/17/19）。独立审查尚未完成，CT380 仍不能 accepted。
 
 ## Rollback and residual risk
 

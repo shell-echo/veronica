@@ -10,62 +10,62 @@ activate/dispatch/handoff/establish ownership/reserve capacity/authorize busines
 
 ## Coverage（51 父逐项）
 
-5 encoded / 33 partial / 13 out-of-scope。partial 表示只编码子集谓词；out 表示本参考模型未实现、
+15 encoded / 17 partial / 19 out-of-scope。partial 表示只编码子集谓词；out 表示本参考模型未实现、
 仍属 C3 缺口；partial/encoded/out 均未关闭。
 
 | parent | work | phase | status | note |
 |---|---|---|---|---|
-| G30-O046 | RG-W0046 | source-read | encoded | predicate encoded |
-| G30-O104 | RG-W0104 | postcreate | encoded | predicate encoded |
-| G30-O105 | RG-W0105 | postcreate | partial | subset only |
-| G30-O110 | RG-W0110 | postcreate | partial | subset only |
+| G30-O046 | RG-W0046 | source-read | encoded | dedicated predicate |
+| G30-O104 | RG-W0104 | postcreate | encoded | dedicated predicate |
+| G30-O105 | RG-W0105 | postcreate | out | not modeled |
+| G30-O110 | RG-W0110 | postcreate | encoded | dedicated predicate |
 | G30-O124 | RG-W0124 | source-read | partial | subset only |
-| G30-O169 | RG-W0169 | postcreate | partial | subset only |
-| G30-O170 | RG-W0170 | postcreate | partial | subset only |
-| G30-O171 | RG-W0171 | postcreate | partial | subset only |
-| G30-O172 | RG-W0172 | postcreate | partial | subset only |
-| G30-O173 | RG-W0173 | postcreate | partial | subset only |
-| G30-O174 | RG-W0174 | postcreate | partial | subset only |
-| G30-O175 | RG-W0175 | postcreate | partial | subset only |
+| G30-O169 | RG-W0169 | postcreate | encoded | dedicated predicate |
+| G30-O170 | RG-W0170 | postcreate | encoded | dedicated predicate |
+| G30-O171 | RG-W0171 | postcreate | encoded | dedicated predicate |
+| G30-O172 | RG-W0172 | postcreate | encoded | dedicated predicate |
+| G30-O173 | RG-W0173 | postcreate | encoded | dedicated predicate |
+| G30-O174 | RG-W0174 | postcreate | encoded | dedicated predicate |
+| G30-O175 | RG-W0175 | postcreate | out | not modeled |
 | G30-O176 | RG-W0176 | postcreate | partial | subset only |
-| G30-O177 | RG-W0177 | postcreate | partial | subset only |
-| G30-O178 | RG-W0178 | postcreate | partial | subset only |
-| G30-O179 | RG-W0179 | postcreate | partial | subset only |
-| G30-O191 | RG-W0191 | postcreate | partial | subset only |
+| G30-O177 | RG-W0177 | postcreate | out | not modeled |
+| G30-O178 | RG-W0178 | postcreate | out | not modeled |
+| G30-O179 | RG-W0179 | postcreate | out | not modeled |
+| G30-O191 | RG-W0191 | postcreate | out | not modeled |
 | G30-O192 | RG-W0192 | source-read | partial | subset only |
-| G30-O193 | RG-W0193 | source-read | out | not modeled |
-| G30-O194 | RG-W0194 | source-read | out | not modeled |
-| G30-O195 | RG-W0195 | source-read | out | not modeled |
-| G30-O196 | RG-W0196 | source-read | out | not modeled |
-| G30-O197 | RG-W0197 | source-read | out | not modeled |
-| G30-O198 | RG-W0198 | source-read | out | not modeled |
-| G30-O199 | RG-W0199 | source-read | out | not modeled |
-| G30-O200 | RG-W0200 | source-read | out | not modeled |
+| G30-O193 | RG-W0193 | source-read | partial | subset only |
+| G30-O194 | RG-W0194 | source-read | partial | subset only |
+| G30-O195 | RG-W0195 | source-read | partial | subset only |
+| G30-O196 | RG-W0196 | source-read | partial | subset only |
+| G30-O197 | RG-W0197 | source-read | partial | subset only |
+| G30-O198 | RG-W0198 | source-read | partial | subset only |
+| G30-O199 | RG-W0199 | source-read | partial | subset only |
+| G30-O200 | RG-W0200 | source-read | partial | subset only |
 | G30-O201 | RG-W0201 | source-read | partial | subset only |
-| G30-O202 | RG-W0202 | source-read | encoded | predicate encoded |
+| G30-O202 | RG-W0202 | source-read | partial | subset only |
 | G30-O203 | RG-W0203 | source-read | partial | subset only |
-| G30-O222 | RG-W0222 | source-read | partial | subset only |
-| G30-O223 | RG-W0223 | source-read | partial | subset only |
-| G30-O224 | RG-W0224 | source-read | partial | subset only |
-| G30-O225 | RG-W0225 | source-read | partial | subset only |
+| G30-O222 | RG-W0222 | source-read | encoded | dedicated predicate |
+| G30-O223 | RG-W0223 | source-read | encoded | dedicated predicate |
+| G30-O224 | RG-W0224 | source-read | encoded | dedicated predicate |
+| G30-O225 | RG-W0225 | source-read | encoded | dedicated predicate |
 | G30-O242 | RG-W0242 | source-read | out | not modeled |
 | G30-O243 | RG-W0243 | source-read | out | not modeled |
 | G30-O244 | RG-W0244 | source-read | out | not modeled |
 | G30-O245 | RG-W0245 | source-read | out | not modeled |
 | G30-O246 | RG-W0246 | source-read | out | not modeled |
-| G30-O256 | RG-W0256 | postcreate | encoded | predicate encoded |
-| G30-O257 | RG-W0257 | postcreate | encoded | predicate encoded |
+| G30-O256 | RG-W0256 | postcreate | encoded | dedicated predicate |
+| G30-O257 | RG-W0257 | postcreate | encoded | dedicated predicate |
 | G30-O258 | RG-W0258 | postcreate | partial | subset only |
-| G30-O259 | RG-W0259 | postcreate | partial | subset only |
-| G30-O260 | RG-W0260 | postcreate | partial | subset only |
-| G30-O261 | RG-W0261 | postcreate | partial | subset only |
-| G30-O262 | RG-W0262 | postcreate | partial | subset only |
-| G30-O263 | RG-W0263 | postcreate | partial | subset only |
-| G30-O264 | RG-W0264 | postcreate | partial | subset only |
-| G30-O265 | RG-W0265 | postcreate | partial | subset only |
+| G30-O259 | RG-W0259 | postcreate | out | not modeled |
+| G30-O260 | RG-W0260 | postcreate | out | not modeled |
+| G30-O261 | RG-W0261 | postcreate | out | not modeled |
+| G30-O262 | RG-W0262 | postcreate | out | not modeled |
+| G30-O263 | RG-W0263 | postcreate | out | not modeled |
+| G30-O264 | RG-W0264 | postcreate | out | not modeled |
+| G30-O265 | RG-W0265 | postcreate | out | not modeled |
 | G30-O266 | RG-W0266 | source-read | partial | subset only |
 | G30-O267 | RG-W0267 | source-read | partial | subset only |
-| G30-O268 | RG-W0268 | source-read | partial | subset only |
+| G30-O268 | RG-W0268 | source-read | out | not modeled |
 
 ## What the model actually encodes
 
@@ -90,6 +90,6 @@ Python 3.9。
 ## Boundaries
 
 - reference model，不是真实执行；authority/keys/cut/OAD 是 fixture premise。
-- 268 行 r30 Grant C3 全 open；51 父（5 encoded/33 partial）有本片子覆盖、13 父 out；本片未动
-  8,549 父；另 217 个 Grant 父不在本片内（create-spawn 141、c3-meta 2、CT378 33、CT379 41）；其余 8,332 个其他域父仍 open。
+- 268 行 r30 Grant C3 全 open；51 父中 32 父（15 encoded/17 partial）有本片子覆盖、19 父 out；未动 8,549 父（217 个 Grant 父 +
+  8,332 个其他域父）。
 - 不可由本页提升 C3 完成、C4–C7、Gate、runtime 或生产成熟度。

@@ -16,9 +16,10 @@ source 表是 [r36_r33_provisioning_sources.csv](traceability/r36_r33_provisioni
 guard 表是 [r36_r33_provisioning_guards.csv](traceability/r36_r33_provisioning_guards.csv)。
 
 119 source：114 literal_equal、5 blueprint_revision_or_current_edit；DECISIONS 按
-ADR-BP03-001-R6 block + 行号定位。current_owner 取 fact_owner，current_applicability 逐父记录
-phase/binding_role/subject/required_when。本 r36 表取代 r34_provisioning_disposition.csv 的当前
-语义。
+ADR-BP03-001-R6 block + 行号定位。current_owner 取 fact_owner，其中 62 个 placeholder 行改用
+r34 current_owner_boundary；current_applicability 逐父记录 phase/binding_role/subject/
+required_when + route_scope（只在本原供给 route 及本叶 phase 适用，不把缺 prior root 扩大为独立
+commissioning）。本 r36 表取代 r34_provisioning_disposition.csv 的当前语义。
 
 ## 当前 phase 与边界
 
@@ -52,12 +53,15 @@ guard owner 写“各type原语义owner分别约束”，不冒充单一 writer�
 ## 验证范围
 
 CT364 验证 190 父集合、原 17 列逐值保留、119 source current_text 与 r36 字节一致（114 literal/
-5 edit）、ADR-BP03-001-R6 canonical 边界、source/work/parent/guard direct 列对、case
+5 edit；S088=1641-1651、S045=1015）、ADR-BP03-001-R6 canonical 边界、source/work/parent/guard
+direct 列对、case
 not_executed、CSV UTF-8/LF/固定列宽/round-trip、路径与 `git diff --check`。所有结果只证明本片
 材料一致性，不证明 C3 case 执行或真实运行前提。
 
 ## 剩余风险
 
-work.normal/single_fault 取 required_when/on_failure，不是逐父 C3 oracle。真实 source/current、
+work.normal/single_fault 取 required_when/on_failure；unknown/replay/phase_error/remaining 为模板，
+不是逐父 C3 oracle。r36 新增的 bounded commissioning profile（DECISIONS:1592-1625、member04:179-283）
+不在本片，由 r36_installation_* 覆盖。真实 source/current、
 合法 ordinary read、持久事务、物理 fencing、runtime/Gate 与全域 C2/C3 仍未闭；C4–C7 与生产
 成熟度另行治理。

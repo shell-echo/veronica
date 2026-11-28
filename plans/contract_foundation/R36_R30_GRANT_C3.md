@@ -9,43 +9,43 @@ source/current、读取、持久事务、fencing、runtime/Gate、C4–C7 或成
 
 ## Coverage（33 父逐项）
 
-8 encoded / 25 partial / 0 out-of-scope。partial 表示只编码子集谓词；partial/encoded 均未关闭。
+4 encoded / 5 partial / 24 out-of-scope。partial 表示只编码子集谓词；out 表示本参考模型未实现、仍属 C3 缺口；partial/encoded/out 均未关闭。
 
 | parent | work | phase | status | note |
 |---|---|---|---|---|
 | G30-O006 | RG-W0006 | admission | partial | subset only |
-| G30-O007 | RG-W0007 | admission | partial | subset only |
-| G30-O008 | RG-W0008 | admission | partial | subset only |
-| G30-O009 | RG-W0009 | admission | partial | subset only |
-| G30-O010 | RG-W0010 | admission | partial | subset only |
-| G30-O011 | RG-W0011 | admission | partial | subset only |
+| G30-O007 | RG-W0007 | admission | out | not modeled |
+| G30-O008 | RG-W0008 | admission | out | not modeled |
+| G30-O009 | RG-W0009 | admission | out | not modeled |
+| G30-O010 | RG-W0010 | admission | out | not modeled |
+| G30-O011 | RG-W0011 | admission | out | not modeled |
 | G30-O040 | RG-W0040 | reconcile | encoded | predicate encoded |
-| G30-O082 | RG-W0082 | admission | partial | subset only |
-| G30-O083 | RG-W0083 | admission | partial | subset only |
-| G30-O084 | RG-W0084 | admission | partial | subset only |
-| G30-O085 | RG-W0085 | admission | partial | subset only |
-| G30-O086 | RG-W0086 | admission | partial | subset only |
-| G30-O087 | RG-W0087 | admission | partial | subset only |
-| G30-O088 | RG-W0088 | admission | partial | subset only |
-| G30-O089 | RG-W0089 | admission | partial | subset only |
-| G30-O090 | RG-W0090 | admission | partial | subset only |
-| G30-O091 | RG-W0091 | admission | partial | subset only |
-| G30-O092 | RG-W0092 | admission | partial | subset only |
-| G30-O093 | RG-W0093 | admission | partial | subset only |
-| G30-O094 | RG-W0094 | admission | partial | subset only |
-| G30-O095 | RG-W0095 | admission | partial | subset only |
-| G30-O096 | RG-W0096 | admission | partial | subset only |
-| G30-O097 | RG-W0097 | admission | partial | subset only |
+| G30-O082 | RG-W0082 | admission | out | not modeled |
+| G30-O083 | RG-W0083 | admission | out | not modeled |
+| G30-O084 | RG-W0084 | admission | out | not modeled |
+| G30-O085 | RG-W0085 | admission | out | not modeled |
+| G30-O086 | RG-W0086 | admission | out | not modeled |
+| G30-O087 | RG-W0087 | admission | out | not modeled |
+| G30-O088 | RG-W0088 | admission | out | not modeled |
+| G30-O089 | RG-W0089 | admission | out | not modeled |
+| G30-O090 | RG-W0090 | admission | out | not modeled |
+| G30-O091 | RG-W0091 | admission | out | not modeled |
+| G30-O092 | RG-W0092 | admission | out | not modeled |
+| G30-O093 | RG-W0093 | admission | out | not modeled |
+| G30-O094 | RG-W0094 | admission | out | not modeled |
+| G30-O095 | RG-W0095 | admission | out | not modeled |
+| G30-O096 | RG-W0096 | admission | out | not modeled |
+| G30-O097 | RG-W0097 | admission | out | not modeled |
 | G30-O099 | RG-W0099 | authorization | encoded | predicate encoded |
-| G30-O100 | RG-W0100 | authorization | encoded | predicate encoded |
-| G30-O101 | RG-W0101 | authorization | encoded | predicate encoded |
+| G30-O100 | RG-W0100 | authorization | partial | subset only |
+| G30-O101 | RG-W0101 | authorization | partial | subset only |
 | G30-O102 | RG-W0102 | authorization | encoded | predicate encoded |
-| G30-O103 | RG-W0103 | authorization | encoded | predicate encoded |
+| G30-O103 | RG-W0103 | authorization | partial | subset only |
 | G30-O236 | RG-W0236 | boundary | encoded | predicate encoded |
-| G30-O237 | RG-W0237 | boundary | encoded | predicate encoded |
-| G30-O249 | RG-W0249 | admission | partial | subset only |
-| G30-O250 | RG-W0250 | admission | partial | subset only |
-| G30-O251 | RG-W0251 | admission | partial | subset only |
+| G30-O237 | RG-W0237 | boundary | partial | subset only |
+| G30-O249 | RG-W0249 | admission | out | not modeled |
+| G30-O250 | RG-W0250 | admission | out | not modeled |
+| G30-O251 | RG-W0251 | admission | out | not modeled |
 
 ## What the model actually encodes
 
@@ -70,7 +70,7 @@ Python 3.9。
 ## Boundaries
 
 - reference model，不是真实执行；issuer/current/projection 是 fixture premise。
-- 268 行 r30 Grant C3 全 open；33 父（8 encoded/25 partial）有本片子覆盖；本片未动 8,567 父；
+- 268 行 r30 Grant C3 全 open；33 父中 9 父（4 encoded/5 partial）有本片子覆盖、24 父 out；本片未动 8,567 父；
   另 235 个 Grant 父不在本片内（create-spawn 141、derive 41、source-read 26、postcreate 25、
   c3-meta 2）；其余 8,332 个其他域父仍 open。
 - 不可由本页提升 C3 完成、C4–C7、Gate、runtime 或生产成熟度。

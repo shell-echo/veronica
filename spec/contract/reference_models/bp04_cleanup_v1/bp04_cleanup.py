@@ -31,17 +31,20 @@ class Cleanup:
             raise Rejection("unknown-cleanup-action")
         return digest(["proposal", allocation, scope, action])
 
-    def binding(self, binding_current, one_attempt, key):
-        if None in (binding_current, one_attempt) or not key:
+    def binding(self, binding_current, one_attempt, allocation, binding_id):
+        if None in (binding_current, one_attempt) or not allocation or not binding_id:
             raise Rejection("absent-dimension")
         if not binding_current:
             raise Rejection("binding-not-current")
         if not one_attempt:
             raise Rejection("one-attempt-required")
-        if key in self.attempts:
-            raise Rejection("already-attempted")
-        self.attempts[key] = True
-        return digest(["binding", key])
+        prior = self.attempts.get(allocation)
+        if prior is not None:
+            if prior == binding_id:
+                raise Rejection("already-attempted")
+            raise Rejection("new-identity-bypass")
+        self.attempts[allocation] = binding_id
+        return digest(["binding", allocation, binding_id])
 
     def endpoint(self, final_effect_authorized, endpoint_declared):
         if None in (final_effect_authorized, endpoint_declared):

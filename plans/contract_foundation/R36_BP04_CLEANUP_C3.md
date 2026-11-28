@@ -1,9 +1,11 @@
 # r36 bp04 cleanup proposal/binding/endpoint limited C3 reference model
 
 本页记录 CT413 对 bp04 **cleanup proposal / Binding authorization / issued Binding / final effect
-auth / admission / one attempt / endpoint 147 父**的 limited C3 reference model：retirement 仅退役
-exact allocation-scoped resource，不授权 Workspace merge/reset/delete/head mutation/writer
-reassignment；Binding current + one attempt；endpoint 需 final effect authorized。不覆盖 147 父全部
+auth / admission / one attempt / endpoint 147 父**（G-cleanup-finite 集合）的 limited C3 reference
+model：retirement 仅退役 exact allocation-scoped resource（exactness 为 fixture），不授权 Workspace
+merge/reset/delete/head mutation/writer reassignment（仅 5/7，resource key remap 与 positive Lease
+未编码）；Binding 绑 allocation + one attempt（new identity 拒绝）；endpoint 需 final effect authorized。
+权威：ADR-BP03-004-R1 + ADR-BP04-011-R1。不覆盖 147 父全部
 要求，也不声明真实 source/current、读取、持久事务、fencing、runtime/Gate、C4–C7 或成熟度。
 
 ## Coverage（147 父逐项）
@@ -167,8 +169,9 @@ reassignment；Binding current + one attempt；endpoint 需 final effect authori
 - binding：current + one attempt + 未尝试。
 - endpoint：final effect authorized + endpoint declared。
 
-未编码：cleanup proposal 的 authority/scope 字段、issued Binding 内容、admission 的具体谓词、
-one attempt 的存储/证明、endpoint 列表、final effect 的真实证据。
+未编码：new-identity/payload/config bypass、call 前 claim/possibly-dispatched/unknown、negative Lease、
+endpoint 认证 + admission/command/scope/fence 排序、late observation/collection、owner 分离、issued
+Binding 内容、admission 具体谓词、final effect 真实证据。三个方法互不链接，无跨方法顺序证明。
 
 ## Tests
 

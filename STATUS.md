@@ -1,8 +1,8 @@
 # Veronica 项目状态
 
 [CT413 bp04 cleanup proposal/binding/endpoint limited C3 reference model](plans/CT413_BP04_CLEANUP_C3.md)
-`in_progress`：bp04 cleanup proposal/binding 147 父的 reference-model（0 encoded/0 partial/147 out）
-与 4 个测试；不声明真实 source/current、读取、事务、fencing、runtime/Gate 或成熟度。
+`accepted`（limited reference-model C3；C3 全域 open）：bp04 cleanup proposal/binding 147 父的
+reference-model（0 encoded/0 partial/147 out）与 4 个测试。
 
 [CT412 bp04 event append/read/operability limited C3 reference model](plans/CT412_BP04_EVENT_C3.md)
 `accepted`（limited reference-model C3；C3 全域 open）：bp04 event append/read/operability 75 父

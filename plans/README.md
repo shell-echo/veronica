@@ -1,8 +1,8 @@
 # 实施切片计划索引
 
 [CT413 bp04 cleanup proposal/binding/endpoint limited C3 reference model](CT413_BP04_CLEANUP_C3.md)
-`in_progress`：bp04 cleanup proposal/binding 147 父的 reference-model 与 4 个测试（0 encoded/
-0 partial/147 out）；不声明真实 source/current、runtime/Gate 或成熟度。
+`accepted`（limited reference-model C3；C3 全域 open）：bp04 cleanup proposal/binding 147 父的
+reference-model 与 4 个测试（0 encoded/0 partial/147 out）。
 
 [CT412 bp04 event append/read/operability limited C3 reference model](CT412_BP04_EVENT_C3.md)
 `accepted`（limited reference-model C3；C3 全域 open）：bp04 event append/read/operability 75 父

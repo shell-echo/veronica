@@ -33,14 +33,15 @@ def proposal():
 @case
 def binding():
     p = Cleanup()
-    assert len(p.binding(True, True, "k")) == 64
-    expect("already-attempted", p.binding, True, True, "k")
+    assert len(p.binding(True, True, "alloc1", "b1")) == 64
+    expect("already-attempted", p.binding, True, True, "alloc1", "b1")
+    expect("new-identity-bypass", p.binding, True, True, "alloc1", "b2")
 
 
 @case
 def binding_not_current():
     p = Cleanup()
-    expect("binding-not-current", p.binding, False, True, "k2")
+    expect("binding-not-current", p.binding, False, True, "alloc2", "b2")
 
 
 @case

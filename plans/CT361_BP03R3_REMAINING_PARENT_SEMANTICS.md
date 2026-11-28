@@ -43,8 +43,8 @@ round-trip、路径与 `git diff --check`。两位未参与写入者审查精确
 再核 owner/phase/适用性、反例和 C3 边界。
 
 当前候选已生成：disposition 890 行×27 列、work 890 行×21 列、source 243 行×22 列、guard
-10 行×14 列；10 phase 合计 890（decision 386、artifact 90、skill 89、interpretation 87、
-content 66、directed 50、scope 44、ownership 37、fixtures 30、adr 11）；30 case not_executed；
+9 行×14 列；10 phase 合计 890（decision 384、artifact 93、skill 92、interpretation 90、
+content 68、directed 50、scope 44、ownership 37、fixtures 30、c3-meta 2）；30 case not_executed；
 890 行全 open/not_executed；242 literal/1 edit；source↔work↔parent↔guard direct 列对、CSV
 UTF-8/LF/列宽/round-trip 均通过。独立审查尚未完成，CT361 仍不能 accepted。
 

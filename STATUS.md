@@ -1,7 +1,7 @@
 # Veronica 项目状态
 
 [CT361 BP03R3 remaining parent semantics](plans/CT361_BP03R3_REMAINING_PARENT_SEMANTICS.md)
-`in_progress`：已建 BP03R3 890 父的 disposition/work、243 source、10 guard；当前盘点 13 张原父表
+`in_progress`：已建 BP03R3 890 父的 disposition/work、243 source、9 guard；当前盘点 13 张原父表
 与 26 张处置表。source 242 literal/1 edit，890 行全 C3 open、30 case not_executed；不把结构
 一致当成本片完成。真实 source/current、读取、事务、runtime/Gate 未闭。
 

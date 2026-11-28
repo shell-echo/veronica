@@ -30,12 +30,14 @@ CT314 的 `r36_provider_sources.csv` 覆盖（见下节 Provider allocation sour
 
 | phase | 父项数 | 语义边界 |
 |---|---:|---|
-| identity/scope/classification/checkpoint | 243 | Capability Port/Profile identity、explicit evolution、classification、scope binding、directed checkpoint、zero-target selection/classification、ownership/deferred-concern disposition 与 alternatives boundary。 |
+| identity/scope/classification/checkpoint | 216 | Capability Port/Profile identity、explicit evolution、classification、scope binding、directed checkpoint 与 alternatives boundary。 |
 | artifact/transformation/skill-content | 218 | Artifact identity、promotion/eligibility、Transformation semantic completion、Skill content identity/classification。 |
 | module/provider/skill-lifecycle | 151 | Module package/install/enable、Provider definition/projection/binding（Provider Lifecycle Authority sole writer）、Provider configuration/activation、Skill lifecycle、interoperability。 |
 | offering/selection/completion | 73 | Offering、deterministic selection/fallback 和 Capability Operation completion。 |
 | test/qualification/admission | 111 | Restricted Test Admission、Compatibility Qualification、Formal Module Admission 与 conditional qualification applicability。 |
 | common-governed-decision | 22 | member09:13-31 common rule：authority-issued immutable identity/revision、actor/subject/scope/purpose/operation/payload Digest、idempotency、policy/current inputs、one current head per key、replay/conflict。 |
+| public-target-baseline | 19 | member09 Explicit initial public-target baseline：zero-member public-extension target；no Port/Profile registered/classified、no compatibility promise、only zero-member extension replacement rows waived。 |
+| cross-owner-boundary | 8 | member03 Ownership and deferred surface、member09 Disposition of previously deferred BP02 concerns：BP01/BP03/BP04/BP05 与 Kernel admission 保持独立，不被 BP02 identity 桶吸收。 |
 | architecture-cases | 130 | 94 个精确 `source architecture case requirement` 与 36 个 required architecture case；均保持 `case_requirement`/not_executed。 |
 
 所有父项仍 `c3_status=open`、`case_status=not_executed`。94 个 `source architecture case requirement`
@@ -65,8 +67,8 @@ P1–P7 required allocation cases 已在 [r36_provider_work.csv](traceability/r3
 
 ## Guard catalog
 
-`G-identity-scope-checkpoint` 约束 exact Port/Profile、ScopeRef、classification、evolution、
-zero-target selection/classification 和三种 directed checkpoint。历史 identity immutable，
+`G-identity-scope-checkpoint` 约束 exact Port/Profile、ScopeRef、classification、evolution 和
+三种 directed checkpoint。历史 identity immutable，
 compatibility 只接受显式 predecessor/successor。missing、stale、cross-lineage、wildcard、
 Provider-derived 或 visibility-derived 输入保持 fail closed。
 
@@ -86,6 +88,11 @@ fallback 先经 BP04 reconciliation，transport success 不代 semantic completi
 `G-test-qualification-admission` 约束 restricted test、qualification、formal admission、exact
 subject Digest、review、isolation、cleanup、Gate/freeze 和 conditional qualification
 applicability。test authority 不可转 formal 或 business use，unknown input/cleanup 保持 unresolved。
+
+`G-public-target-baseline` 只约束显式 zero-member public-extension target 选择：exact current
+inputs 才可选择，missing file/试验失败不得推空；no Port/Profile registered/classified、no
+compatibility promise，只豁免 zero-member extension replacement rows。Kernel/security/recovery/
+usage/observability 不被豁免。
 
 `G-architecture-case` 只登记未来 architecture consistency case。case 结果不能选择基础设施、
 创建架构含义、满足 Gate 或建立成熟度。
@@ -117,11 +124,15 @@ CT356 验证 948 父集合等于 996 原父扣除 CT314 48 父，原 16 列逐�
 r36 实际字节一致，217 个 DECISIONS 行的 `current_adr_id` 落在 11 个 canonical block 内，
 source/work/parent/guard direct 与 context 反向集合一致，94 architecture source case 对应
 95 个 source-unit 引用，另有 36 个（4 组 BP02R3 ADR 各 9 类）required architecture case，
-130 case requirement 保持开放。phase 为 identity 243、artifact 218、module 151、offering 73、
-test 111、common-governed-decision 22、architecture-cases 130。CSV 使用 UTF-8/LF、固定列宽和
+130 case requirement 保持开放。phase 为 identity 216、artifact 218、module 151、offering 73、
+test 111、common-governed-decision 22、public-target-baseline 19、cross-owner-boundary 8、
+architecture-cases 130。CSV 使用 UTF-8/LF、固定列宽和
 round-trip。5 个 CT314-only unit 是 source→parent 闭包的已知例外（390/395 unit 双向）；
-work 的 replay/phase_error 是全局生命周期模板，不是逐父场景推导。所有结果只证明本片材料
-一致性，不证明 C3 case 执行或真实运行前提。
+work 的 replay/phase_error 是全局生命周期模板，不是逐父场景推导。本片是 C2 处置：
+work.normal/single_fault/unknown 逐字保留原 case_positive/negative/unknown_failure；
+stale/conflict/cross-lineage/wrong-Digest/wrong-current-head 只在 36 required case 与 94 fixture
+的原文/ADR 文本中登记，未逐父重推导。逐父场景重推导属于 C3，保持 open/not_executed，不作为
+本片 accepted 的已完成声明。所有结果只证明本片材料一致性，不证明 C3 case 执行或真实运行前提。
 
 phase 按当前 r36 owner 与来源主题定位：33 个 Provider reference/binding 父归 Provider Lifecycle
 Authority / module；19 个 zero-target 父归 Capability Governance / identity；2 个 interop 父归

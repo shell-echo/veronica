@@ -231,7 +231,7 @@ projection of an external service boundary. A `ProviderBindingRef` identifies
 one immutable binding revision that explicitly associates exactly one Provider
 definition, one external-service reference, one or more exact
 `CapabilityPortProfileRef` values, one exact `CapabilityScopeRef`, and immutable
-configuration references required to interpret the binding.",literal_equal,,,Current source定位不证明真实 issuer/current/合法读取或C3完成。
+configuration references required to interpret the binding.",literal_equal,,,CT314-only provider parent source; no BP02 direct/context work in this slice.
 M03-U0036,03_EXTENSION_PROVIDER_MODULE_AND_MODEL.md,165,169,,Provider definition external service and binding references,paragraph,mapped,O-02-0182|O-02-0183|O-02-0184|O-02-0185|O-02-0186|O-02-0187|O-02-0188|O-02-0189|O-02-0190,逐字段／condition／禁止／case关联；只有确切同义/显式采用的member段才联合来源，不以多source扇出代替语义核验,R5S-M03-U0036,veronica-blueprint-kernel-v1-revision-0036,,03_EXTENSION_PROVIDER_MODULE_AND_MODEL.md,165,169,"These identities are distinct. A Provider definition is not an external
 service, and a binding is not a Provider process, instance, SDK object, session,
 Endpoint, Credential, deployment, or availability observation. Provider-private
@@ -677,7 +677,7 @@ transport references, non-secret settings, protected CredentialRefs and their","
 and ProviderBindingRef retain member 03 meanings. A configuration revision binds
 one definition/binding, exact supported profiles, endpoint/transport references
 as protected implementation data, non-secret settings, protected CredentialRefs
-and their purpose, scope and content Digest. It never embeds secret material.",blueprint_revision_or_current_edit,,,Current source定位不证明真实 issuer/current/合法读取或C3完成。
+and their purpose, scope and content Digest. It never embeds secret material.",blueprint_revision_or_current_edit,,,CT314-only provider parent source; no BP02 direct/context work in this slice.
 M09-U0013,09_CAPABILITY_LIFECYCLE_AND_QUALIFICATION.md,79,89,,Provider configuration and activation,paragraph,mapped,O-02-0511|O-02-0512|O-02-0513|O-02-0514|O-02-0515|O-02-0516|O-02-0517|O-02-0518|O-02-0519|O-02-0520|O-02-0521|O-02-0522|O-02-0523|O-02-0524|O-02-0525|O-02-0526|O-02-0527|O-02-0528,逐字段／condition／禁止／case关联；只有确切同义/显式采用的member段才联合来源，不以多source扇出代替语义核验,R5S-M09-U0013,veronica-blueprint-kernel-v1-revision-0036,,09_CAPABILITY_LIFECYCLE_AND_QUALIFICATION.md,80,90,"Configuration decision outcomes are `active`, `inactive`, `denied`, `unresolved`.
 An active configuration needs a current enabled installation when package-based,
 or the separately admitted external-service integration boundary when service-
@@ -698,7 +698,7 @@ exact scope/purpose, admission identity, current BP03 predicates, BP04 capacity
 and Lease/fencing decisions and an expected-current comparison. BP04 alone owns
 the resource allocation/Lease facts; BP02 owns semantic capability-use eligibility.
 Only the conjunction of current activation, Dispatchability and final operation
-authorization permits work. Process reachability and heartbeat cannot reactivate.",literal_equal,,,Current source定位不证明真实 issuer/current/合法读取或C3完成。
+authorization permits work. Process reachability and heartbeat cannot reactivate.",literal_equal,,,CT314-only provider parent source; no BP02 direct/context work in this slice.
 M09-U0014,09_CAPABILITY_LIFECYCLE_AND_QUALIFICATION.md,91,96,,Provider configuration and activation,paragraph,mapped,O-02-0529|O-02-0530|O-02-0531|O-02-0532|O-02-0533,逐字段／condition／禁止／case关联；只有确切同义/显式采用的member段才联合来源，不以多source扇出代替语义核验,R5S-M09-U0014,veronica-blueprint-kernel-v1-revision-0036,,09_CAPABILITY_LIFECYCLE_AND_QUALIFICATION.md,92,97,"An active instance is one governed use boundary, not a framework object or an
 external account. Drain forbids new work and accounts for all in-flight effects;
 revocation blocks new use immediately while BP04 reconciles pending effects.
@@ -709,7 +709,7 @@ external account. Drain forbids new work and accounts for all in-flight effects;
 revocation blocks new use immediately while BP04 reconciles pending effects.
 Unknown stop/destruction never becomes inactive-with-proven-cleanup. Binding,
 configuration, scope or admitted purpose changes require a new activation, and
-current decisions cannot move between minimum-test and formal authority.",literal_equal,,,Current source定位不证明真实 issuer/current/合法读取或C3完成。
+current decisions cannot move between minimum-test and formal authority.",literal_equal,,,CT314-only provider parent source; no BP02 direct/context work in this slice.
 M09-U0015,09_CAPABILITY_LIFECYCLE_AND_QUALIFICATION.md,98,98,,Skill lifecycle and interoperability,heading,metadata,,章节／canonical payload边界导航；当前包identity/grammar由已接受BP00规则核验，不是新事实义务,R5S-M09-U0015,veronica-blueprint-kernel-v1-revision-0036,,09_CAPABILITY_LIFECYCLE_AND_QUALIFICATION.md,145,145,## Skill lifecycle and interoperability,## Skill lifecycle and interoperability,literal_equal,,,Current source定位不证明真实 issuer/current/合法读取或C3完成。
 M09-U0016,09_CAPABILITY_LIFECYCLE_AND_QUALIFICATION.md,100,109,,Skill lifecycle and interoperability,paragraph,mapped,O-02-0534|O-02-0535|O-02-0536|O-02-0537|O-02-0538|O-02-0539|O-02-0540|O-02-0541|O-02-0542|O-02-0543|O-02-0544|O-02-0545|O-02-0546|O-02-0547|O-02-0548|O-02-0549|O-02-0550|O-02-0551|O-02-0552|O-02-0553|O-02-0554|O-02-0555,逐字段／condition／禁止／case关联；只有确切同义/显式采用的member段才联合来源，不以多source扇出代替语义核验,R5S-M09-U0016,veronica-blueprint-kernel-v1-revision-0036,,09_CAPABILITY_LIFECYCLE_AND_QUALIFICATION.md,147,156,"Skill Lifecycle Authority owns `SkillInstallationDecision` and
 `SkillActivationDecision` over exact member-03 SkillPackageRevision/content
@@ -1304,7 +1304,7 @@ projection of an external service boundary. A `ProviderBindingRef` identifies on
 immutable binding revision that associates exactly one Provider definition, one
 external-service reference, one or more exact `CapabilityPortProfileRef` values,
 one exact `CapabilityScopeRef`, and immutable configuration references required
-to interpret the binding.",literal_equal,,,Current source定位不证明真实 issuer/current/合法读取或C3完成。
+to interpret the binding.",literal_equal,,,CT314-only provider parent source; no BP02 direct/context work in this slice.
 MD-U0611,DECISIONS.md,1119,1123,ADR-BP02-004-R1,Decision,paragraph,mapped,O-02-0182|O-02-0183|O-02-0184|O-02-0185|O-02-0186|O-02-0187|O-02-0188|O-02-0189|O-02-0190,逐字段／condition／禁止／case关联；只有确切同义/显式采用的member段才联合来源，不以多source扇出代替语义核验,R5S-MD-U0611,veronica-blueprint-kernel-v1-revision-0036,ADR-BP02-004-R2,DECISIONS.md,1187,1191,"The three identities are distinct. A definition is not an external service, and
 a binding is not a Provider process, instance, SDK object, session, Endpoint,
 Credential, deployment, or availability observation. Provider-private identities

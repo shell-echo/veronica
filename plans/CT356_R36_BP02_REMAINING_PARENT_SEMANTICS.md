@@ -57,9 +57,10 @@ BP02R3-001..004-R1 canonical blocks。bp02_sources.csv、bp02_obligations.csv �
 与 r36 文件实际区间逐行一致，948 父与 work 一对一，94 个精确 source architecture case 对应
 95 个 source-unit 引用，130 个 case requirement 均保持 open/not_executed。217 个 DECISIONS
 source 行全部按 canonical block 写入 \`current_adr_id\`（11 个有效 ADR；R2 块 23/13 行），旧 R1
-identity 只保留在 legacy \`adr_id\`。phase 现为 identity 243、artifact 218、module 151、
-offering 73、test 111、common-governed-decision 22、architecture-cases 130。第三轮修正后
-P1-1/P1-2/P2-1/P2-2 已闭，P2-3/P2-4/P2-5 与 P3 未闭，CT356 不 accepted。
+identity 只保留在 legacy \`adr_id\`。phase 现为 identity 216、artifact 218、module 151、
+offering 73、test 111、common 22、public-target-baseline 19、cross-owner-boundary 8、
+architecture-cases 130。第四轮修正后
+P1-1/P1-2/P2-1/P2-2/P2-3/P2-5 已闭，P2-4 与 P3 未闭，CT356 不 accepted。
 
 ## Independent review and rework
 
@@ -94,22 +95,27 @@ P1-1/P1-2/P2-1/P2-2 已闭，P2-3/P2-4/P2-5 与 P3 未闭，CT356 不 accepted�
   Governance/Artifact/Transformation/Skill/architecture）；36 required case 用 ADR owner 组；
   不再使用 TF00/App owner。
 
+### 第四轮修正（closed）
+
+- **P2-3（closed）**：19 个 zero-target 父（O-02-0745..0758、O-02-0969..0973）单列
+  \`public-target-baseline\` phase，并挂新的 \`G-public-target-baseline\`（19 父/19 work/3 source）；
+  identity 不再是 zero-target 的桶。
+- **P2-5（closed）**：8 个跨域 boundary/deferred 父（O-02-0411/0412、O-02-0413、
+  O-02-0740..0744）单列 \`cross-owner-boundary\` phase，明确 BP01/03/04/05 与 Kernel admission
+  保持独立，不被 BP02 identity 桶吸收。
+
 ### 仍未闭（阻断 accepted）
 
-- **P2-3（open）**：19 zero-target 父的 guard 与内容不符（0750/0755/0758 无 guard；0752-0756
-  identity；0757 offering；0748/0749 offering+test），phase=identity 与 member09:335
-  “no identity registered/classified” 需重新裁决（可能需 public-target phase）。
 - **P2-4（open）**：current_applicability/current_predicate 是 r29 副本；replay/phase_error 是
   948 行同一模板；stale/conflict/cross-lineage/wrong-Digest/wrong-current-head 没有逐父/逐 ADR
   场景字段，不能主张已按 r36 逐父推导。
-- **P2-5（open）**：跨域 boundary/deferred 父（O-02-0411/0413/0742/0936）压成 identity，
-  掩盖 BP01/03/04/05 与 Kernel-admission 边界；需按来源段重排。
 - **P3（open）**：33 Provider owner 丢 CT314 的独立性子句；G-module 对 0182-0190/0212 过挂；
   5 个 CT314-only unit 行级仍 mapped；22 common-rule owner 空洞/guard 关键词驱动；
-  O-02-0974/0975 无 guard；94 case normal 未给 required result；243 行无 guard 等。
+  O-02-0974/0975 无 guard；94 case normal 未给 required result；无 guard 行等。
 
-当前 phase：identity 243、artifact 218、module 151、offering 73、test 111、common 22、
-architecture-cases 130。CT356 保持 in_progress，不 accepted；P2-3/P2-4/P2-5 与 P3 未闭。
+当前 phase：identity 216、artifact 218、module 151、offering 73、test 111、common 22、
+public-target 19、cross-owner 8、architecture-cases 130。CT356 保持 in_progress，不 accepted；
+P2-4 与 P3 未闭。
 
 ## Handoff for the next agent
 

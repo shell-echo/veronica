@@ -26,37 +26,47 @@ def expect(code, fn, *a, **k):
 @case
 def tiers():
     p = StabilityLineage()
-    assert len(p.tier("concept", "kernel_core", "kernel_core")) == 64
-    expect("unknown-tier", p.tier, "concept", "unknown", "kernel_core")
+    for t in ("application_facing_stable", "public_extension_stable", "internal_governed",
+              "persistent_internal", "experimental", "adapter_private"):
+        assert len(p.tier("c-" + t, t, "kernel_core")) == 64
+    expect("unknown-tier-or-class", p.tier, "c", "kernel_core", "kernel_core")
+
+
+@case
+def concept_multiple_tiers():
+    p = StabilityLineage()
+    p.tier("c", "internal_governed", "kernel_core")
+    expect("concept-multiple-tiers", p.tier, "c", "experimental", "kernel_core")
 
 
 @case
 def admission_orthogonal():
     p = StabilityLineage()
-    assert p.admission_orthogonal_tier("kernel_core", "adapter_private") != p.admission_orthogonal_tier(
-        "adapter_private", "kernel_core")
+    a = p.admission_orthogonal_tier("kernel_core", "adapter_private")
+    b = p.admission_orthogonal_tier("adapter_private_or_removed", "internal_governed")
+    assert a != b
 
 
 @case
 def lineage():
     p = StabilityLineage()
-    assert len(p.lineage("subject", "r1", "cut1")) == 64
-    expect("absent-dimension", p.lineage, "subject", None, "cut1")
+    assert len(p.lineage("space", "owner", "id", "r1")) == 64
+    assert len(p.lineage("space", "owner", "id")) == 64
+    expect("absent-dimension", p.lineage, "space", "owner", None)
 
 
 @case
 def identity_stable():
     p = StabilityLineage()
-    assert p.identity_stable("id", "r1", False) is True
-    expect("identity-must-stay-stable", p.identity_stable, "id", "r1", True)
+    assert p.identity_stable("id", "r1", "r1") is True
+    expect("new-revision-requires-new-identity", p.identity_stable, "id", "r1", "r2")
 
 
 @case
 def hypothesis_report():
     p = StabilityLineage()
-    assert p.hypothesis_report(True, True, False) is True
-    expect("report-not-current", p.hypothesis_report, False, True, False)
-    expect("self-claim-not-authority", p.hypothesis_report, True, True, True)
+    assert len(p.hypothesis_report("h1", "adr-r1", "basis", "env", "obs", "inconclusive")) == 64
+    expect("absent-dimension", p.hypothesis_report, "h1", None, "basis", "env", "obs", "inconclusive")
 
 
 def main():

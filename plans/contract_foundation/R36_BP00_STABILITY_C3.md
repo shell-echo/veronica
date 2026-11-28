@@ -101,19 +101,19 @@ stable；lineage 绑定 subject/revision/source cut；TF hypothesis report 必�
 
 ## What the model checks (all shallow/partial)
 
-- tier：tier 六选一。
+- tier：ADR-002 六 tier 之一 + admission 四类之一；同 concept 不得静默换 tier。
 - admission_orthogonal_tier：tier 与 admission class 正交。
-- lineage：subject/revision/source cut 非空。
-- identity_stable：revision 变化时 identity 不变。
-- hypothesis_report：report current 且 subject-owned，自报 not_applicable 拒绝。
+- lineage：space/namespace owner/local identity/(versioned) revision。
+- identity_stable：新 revision 必须新 identity，旧 identity 不得 rebind。
+- hypothesis_report：exact hypothesis id/ADR revision/basis/environment/observations/outcome 六项非空。
 
 未编码：tier 逐概念的 stability 承诺、identity lineage 的完整祖先/迁移语义、TF hypothesis 的
 criteria/baseline/veto 绑定、BP05 的最终适用性决定。
 
 ## Tests
 
-test_bp00_stability.py 5 个 case：tiers、orthogonal、lineage、identity、hypothesis。
-运行 python3 spec/contract/reference_models/bp00_stability_v1/test_bp00_stability.py → PASS 5 / FAILED 0；
+test_bp00_stability.py 6 个 case：tiers、orthogonal、lineage、identity、hypothesis。
+运行 python3 spec/contract/reference_models/bp00_stability_v1/test_bp00_stability.py → PASS 6 / FAILED 0；
 需默认解释器（非 -O）。本机 Docker 不可用（docker: command not found），按用户规则使用本机
 Python 3.9。
 

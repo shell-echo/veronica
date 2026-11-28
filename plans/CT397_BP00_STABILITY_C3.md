@@ -20,7 +20,7 @@ accepted r36 member00/01/03 与 bp00 ADR；CT357 的剩余 86 父。
 
 `StabilityLineage`：tier、admission_orthogonal_tier、lineage、identity_stable、hypothesis_report。
 
-测试 5 个 case：tiers、orthogonal、lineage、identity、hypothesis。
+测试 6 个 case：tiers、orthogonal、lineage、identity、hypothesis。
 
 ## Verification
 
@@ -32,7 +32,7 @@ accepted r36 member00/01/03 与 bp00 ADR；CT357 的剩余 86 父。
 不改 Blueprint/Contract 原表/部署。真实 source/current、合法读取、持久事务、物理 fencing、runtime/Gate、
 C4–C7 与成熟度继续未闭。模型与测试只证明通用前置，86 父均为 partial。
 
-当前候选已生成：`bp00_stability.py`、`test_bp00_stability.py`、`README.md`，5 个 case 全 PASS；
+当前候选已生成：`bp00_stability.py`、`test_bp00_stability.py`、`README.md`，6 个 case 全 PASS；
 `R36_BP00_STABILITY_C3.md` 记录 86 父矩阵（0/86/0）。独立审查尚未完成，CT397 仍不能 accepted。
 
 ## Rollback and residual risk

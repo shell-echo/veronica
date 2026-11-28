@@ -17,22 +17,25 @@ class LeaseMergeTransition:
     """Reference model only: no real source/current, storage, fencing or runtime."""
 
     def __init__(self):
-        self.consumed = set()
+        self.history = {}
 
     def lease_use(self, admission, assignment, command, resource_key, lifecycle_decision):
         for value in (admission, assignment, command, resource_key, lifecycle_decision):
             if not value:
                 raise Rejection("absent-dimension")
-        key = (admission, assignment, command)
-        if key in self.consumed:
-            raise Rejection("already-consumed")
-        self.consumed.add(key)
-        return digest(["lease", admission, assignment, command, resource_key, lifecycle_decision])
+        key = (admission, assignment, command, resource_key, lifecycle_decision)
+        if key in self.history:
+            return self.history[key]
+        result = digest(["lease", admission, assignment, command, resource_key, lifecycle_decision])
+        self.history[key] = result
+        return result
 
     def merge(self, authorized_merged, client_app, tenant, workspace, policy, lineage_compatible,
               file_order_only):
         if None in (authorized_merged, client_app, tenant, workspace, policy, lineage_compatible,
                     file_order_only):
+            raise Rejection("absent-dimension")
+        if not isinstance(workspace, dict) or "different" not in workspace:
             raise Rejection("absent-dimension")
         if not authorized_merged:
             raise Rejection("merge-not-authorized")
@@ -40,7 +43,7 @@ class LeaseMergeTransition:
             raise Rejection("file-order-not-authority")
         if client_app != workspace.get("client_app") or tenant != workspace.get("tenant"):
             raise Rejection("cross-tenant-or-app-merge")
-        if workspace.get("different") and not (policy and lineage_compatible):
+        if workspace["different"] and not (policy and lineage_compatible):
             raise Rejection("cross-workspace-requires-policy")
         return digest(["merge", client_app, tenant, workspace.get("id")])
 

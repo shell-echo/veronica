@@ -28,10 +28,10 @@ def workspace():
 
 
 @case
-def lease_one_shot():
+def lease_replay_history():
     p = LeaseMergeTransition()
-    assert len(p.lease_use("adm", "asg", "cmd", "rk", "ld")) == 64
-    expect("already-consumed", p.lease_use, "adm", "asg", "cmd", "rk", "ld")
+    first = p.lease_use("adm", "asg", "cmd", "rk", "ld")
+    assert p.lease_use("adm", "asg", "cmd", "rk", "ld") == first
 
 
 @case
@@ -43,16 +43,20 @@ def merge_authorization():
 
 
 @case
-def merge_cross_tenant():
+def merge_cross_tenant_app_and_workspace():
     p = LeaseMergeTransition()
     expect("cross-tenant-or-app-merge", p.merge, True, "app", "other", workspace(), True, True, False)
+    expect("cross-tenant-or-app-merge", p.merge, True, "other", "t", workspace(), True, True, False)
+    different = workspace(); different["different"] = True
+    expect("cross-workspace-requires-policy", p.merge, True, "app", "t", different, False, True, False)
+    expect("absent-dimension", p.merge, True, "app", "t", {"client_app": "app"}, True, True, False)
 
 
 @case
-def transition():
+def transition_from_side():
     p = LeaseMergeTransition()
     assert len(p.transition("open", "closing", {"open"}, {"closing"})) == 64
-    expect("transition-not-allowed", p.transition, "open", "closed", {"open"}, {"closing"})
+    expect("transition-not-allowed", p.transition, "closed", "closing", {"open"}, {"closing"})
 
 
 @case

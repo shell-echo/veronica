@@ -1,6 +1,6 @@
 # CT403 bp01 lease-use/merge/transition limited C3 reference model
 
-`in_progress`。目标：为 bp01 的 **Lease-use admission 13 + live protected Workspace profile 11 +
+`accepted`（limited reference-model C3；C3 全域仍 open）。目标：为 bp01 的 **Lease-use admission 13 + live protected Workspace profile 11 +
 active assignment 10 + AgentRun.await 10 + Workspace.merge 9 + WorkOrder.begin-termination 9 = 62 父**
 建立有限 C3 参考模型与测试：lease one-shot、merge 授权/tenant/app/cross-workspace、transition
 from/to、await current。范围仅 reference model，不声明真实 source/current、读取、事务、fencing、
@@ -31,10 +31,18 @@ accepted r36 member01/02 与 bp01 ADR；bp01 remaining 的 62 父。
 ## Non-goals and stop conditions
 
 不改 Blueprint/Contract 原表/部署。真实 source/current、合法读取、持久事务、物理 fencing、runtime/Gate、
-C4–C7 与成熟度继续未闭。模型与测试只证明通用前置，62 父均为 partial。
+C4–C7 与成熟度继续未闭。模型与测试证明 14 父的部分谓词、48 父 out。
 
 当前候选已生成：`bp01_lease.py`、`test_bp01_lease.py`、`README.md`，5 个 case 全 PASS；
-`R36_BP01_LEASE_C3.md` 记录 62 父矩阵（0/62/0）。独立审查尚未完成，CT403 仍不能 accepted。
+`R36_BP01_LEASE_C3.md` 记录 62 父矩阵（0/14/48）。
+
+## Acceptance
+
+- 语义 reviewer 在 `ca6a6a6c` 指出 47 父无路径、merge cross-workspace fail-open、0134 replay 反向。
+  已修：矩阵 0/14/48、merge 缺键 fail closed、lease replay 返回历史、from 侧测试、5 个 case。
+- 本切片只声明 14 父的部分谓词、48 父 out；8,600 父 C3 全域全 open，本片未关闭任何父。
+- P3 residual：transition 调用方自证、await 布尔、note 模板；均不提升 C3。
+- C3 全域、真实 source/current、合法读取、持久事务、fencing、runtime/Gate 与生产成熟度未闭。
 
 ## Rollback and residual risk
 

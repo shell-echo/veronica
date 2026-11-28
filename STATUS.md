@@ -1,5 +1,9 @@
 # Veronica 项目状态
 
+[CT405 bp01 suspend/close/completion/CAS limited C3 reference model](plans/CT405_BP01_SUSPEND_C3.md)
+`in_progress`：bp01 suspend/close/completion/CAS 等 78 父的 reference-model（0 encoded/78 partial/
+0 out）与 5 个测试；不声明真实 source/current、读取、事务、fencing、runtime/Gate 或成熟度。
+
 [CT404 bp01 required execution-state cases limited C3 reference model](plans/CT404_BP01_CASES_C3.md)
 `accepted`（limited reference-model C3；C3 全域 open）：bp01 Required execution-state cases 150 父
 （remaining 集合）的 reference-model（0 encoded/135 partial/15 out）与 3 个测试。

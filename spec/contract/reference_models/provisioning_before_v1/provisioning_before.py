@@ -24,14 +24,18 @@ class BeforePrepare:
         self.permits = {}
         self.trusts = []
 
-    def admit_actor(self, actor, canonical, lineage_current, source):
+    def admit_actor(self, actor, canonical, source):
+        if not actor or not canonical:
+            raise Rejection("absent-dimension")
         if source != LINEAGE:
             raise Rejection("not-lineage")
         if actor != canonical:
             raise Rejection("actor-substitution")
-        self.actors[actor] = lineage_current
+        self.actors[actor] = canonical
 
     def grant_write(self, actor, operation, permit_current, source):
+        if not actor or not operation or not permit_current:
+            raise Rejection("absent-dimension")
         if source != BP03:
             raise Rejection("not-bp03-permit")
         if actor not in self.actors:
@@ -42,6 +46,8 @@ class BeforePrepare:
         self.permits[key] = permit_current
 
     def check_write(self, actor, operation, permit_current, authentication_only, target_binding_first):
+        if not actor or not operation or not permit_current:
+            raise Rejection("absent-dimension")
         if authentication_only:
             raise Rejection("auth-does-not-grant-write")
         if actor not in self.actors:
@@ -55,6 +61,8 @@ class BeforePrepare:
         return digest(["write", actor, operation, permit_current])
 
     def first_trust(self, actor, authorization_present, authorization_source, target_binding_first):
+        if not actor:
+            raise Rejection("absent-dimension")
         if actor not in self.actors:
             raise Rejection("unknown-actor")
         if authorization_source != BP03:

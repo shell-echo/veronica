@@ -16,7 +16,7 @@ def case(fn):
 
 def new():
     p = BeforePrepare()
-    p.admit_actor("alice", "alice", "c1", "Lineage")
+    p.admit_actor("alice", "alice", "Lineage")
     p.grant_write("alice", "provision", "p1", "BP03 Authorization Authority")
     return p
 
@@ -42,6 +42,15 @@ def authentication_does_not_grant_write():
 
 
 @case
+def absent_dimensions_rejected():
+    p = BeforePrepare()
+    expect("absent-dimension", p.admit_actor, None, None, "Lineage")
+    expect("absent-dimension", new().grant_write, None, None, None, "BP03 Authorization Authority")
+    expect("absent-dimension", new().check_write, None, None, None, False, False)
+    expect("absent-dimension", new().first_trust, None, True, "BP03 Authorization Authority", False)
+
+
+@case
 def unknown_actor_rejected():
     expect("unknown-actor", new().check_write, "bob", "provision", "p1", False, False)
 
@@ -62,21 +71,39 @@ def target_binding_before_roots_rejected():
 
 
 @case
-def actor_substitution_rejected():
+def provider_subject_substitution_rejected():
     p = BeforePrepare()
-    expect("actor-substitution", p.admit_actor, "provider-subject", "alice", "c1", "Lineage")
+    expect("actor-substitution", p.admit_actor, "provider-subject", "alice", "Lineage")
+
+
+@case
+def certificate_name_substitution_rejected():
+    p = BeforePrepare()
+    expect("actor-substitution", p.admit_actor, "CN=alice", "alice", "Lineage")
+
+
+@case
+def process_identity_substitution_rejected():
+    p = BeforePrepare()
+    expect("actor-substitution", p.admit_actor, "uid=1000", "alice", "Lineage")
+
+
+@case
+def service_label_substitution_rejected():
+    p = BeforePrepare()
+    expect("actor-substitution", p.admit_actor, "svc:alice", "alice", "Lineage")
 
 
 @case
 def non_lineage_actor_rejected():
     p = BeforePrepare()
-    expect("not-lineage", p.admit_actor, "alice", "alice", "c1", "self")
+    expect("not-lineage", p.admit_actor, "alice", "alice", "self")
 
 
 @case
 def non_bp03_permit_rejected():
     p = BeforePrepare()
-    p.admit_actor("alice", "alice", "c1", "Lineage")
+    p.admit_actor("alice", "alice", "Lineage")
     expect("not-bp03-permit", p.grant_write, "alice", "provision", "p1", "self")
 
 

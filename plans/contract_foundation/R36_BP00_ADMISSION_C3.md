@@ -1,7 +1,7 @@
 # r36 bp00 admission-matrix limited C3 reference model
 
 本页记录 CT394 对 bp00 admission-matrix 145 父的 limited C3 reference model：四互斥类别
-Kernel Core/Platform Governance/Post-freeze/Adapter-private 的精确边界；跨类移动必须新 BP00 ADR；
+Kernel Core/Platform Governance/Post-freeze/Adapter-private-or-removed 的精确边界；跨类移动必须新 BP00 ADR；
 每个概念精确准入分类与消费者集合；组合值不合并 writer；exact schemas/migration fixtures 属
 BP03/Contract，本页不冻结。不覆盖 145 父全部要求，也不声明真实 source/current、读取、持久事务、
 fencing、runtime/Gate、C4–C7 或成熟度。

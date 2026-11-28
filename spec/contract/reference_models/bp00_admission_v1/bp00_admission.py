@@ -3,7 +3,7 @@
 import hashlib
 import json
 
-CLASSES = ("kernel_core", "platform_governance", "post_freeze", "adapter_private")
+CLASSES = ("kernel_core", "platform_governance", "post_freeze", "adapter_private_or_removed")
 
 
 class Rejection(Exception):

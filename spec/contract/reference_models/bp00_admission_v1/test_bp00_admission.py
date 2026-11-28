@@ -26,11 +26,11 @@ def expect(code, fn, *a, **k):
 @case
 def four_classes_mutually_exclusive():
     p = AdmissionMatrix()
-    for c in ("kernel_core", "platform_governance", "post_freeze", "adapter_private"):
+    for c in ("kernel_core", "platform_governance", "post_freeze", "adapter_private_or_removed"):
         assert len(p.classify("concept-" + c, c)) == 64
     expect("unknown-class", p.classify, "concept", "other")
     p.classify("same", "kernel_core")
-    expect("class-mutually-exclusive", p.classify, "same", "adapter_private")
+    expect("class-mutually-exclusive", p.classify, "same", "adapter_private_or_removed")
 
 
 @case

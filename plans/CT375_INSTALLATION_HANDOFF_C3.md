@@ -1,6 +1,6 @@
 # CT375 installation handoff/handoff-read limited C3 reference model
 
-`in_progress`。目标：为 installation 的 **handoff 17 + handoff_read 15 = 32 父**建立有限 C3 参考
+`accepted`（limited reference-model C3；C3 全域仍 open）。目标：为 installation 的 **handoff 17 + handoff_read 15 = 32 父**建立有限 C3 参考
 模型与测试：consumer 必须独立核 Lineage/BP03 exact current committed result、durable local closure、
 matching terminal claim、publication/expected-audit 收敛；每个 owner 在自身 handoff/handoff_read
 独立重验 delegation/material/claim/Lineage/BP03 current；final-read 只允许 mandate 指定 read-only
@@ -38,11 +38,21 @@ Docker 本机不可用，按用户规则使用本机 Python 3.9。
 C4–C7 与成熟度继续未闭。模型与测试只证明 32 父的部分谓词。
 
 当前候选已生成：`installation_handoff.py`、`test_installation_handoff.py`、`README.md`，8 个 case 全
-PASS；`R36_INSTALLATION_HANDOFF_C3.md` 记录 32 父矩阵（3/28/1）。独立审查尚未完成，CT375 仍不能
-accepted。
+PASS；`R36_INSTALLATION_HANDOFF_C3.md` 记录 32 父矩阵（3/28/1）。
+
+## Acceptance
+
+- 两位未参与写入者的 independent reviewer 读取精确 candidate `45f08cb5` / `408551d8` / `8fc3c28f`：
+  语义 P1/P2=0/0；结构 P1/P2=0/0（最后只剩记账口径，已在 acceptance commit 精确到 85/88/9/1）。
+- P1（closure 未拆分、矩阵/文档不一致、O142–O148 encoded 过称）与 P2（final-read fail-open、
+  revalidate token 未绑输入、old-observation/ordinary-use 未披露、记账）已修复。
+- 最终 candidate：32 父、8 case PASS；214 行 installation c3_status/case_status 不变（全 open）。
+- P3 residual：self.reads 死状态、-O 假绿、audits=[] 语义、expected_representations None、
+  unknown-owner/absent 分支未测；均不提升 C3。
+- C3 全域、真实 source/current、合法读取、持久事务、fencing、runtime/Gate 与生产成熟度未闭。
 
 ## Rollback and residual risk
 
 失败保留可审查 diff，用新显式 Commit 回滚。参考模型不等于真实执行；214 行 installation C3 全 open，
-183 个 installation 父无本片模型覆盖（88 个未被任何 installation limited-model 切片处置、98 个
-仍无任何模型覆盖，含本片 1 个 out），8,386 个其他域父仍 open。
+另 182 个 installation 父不在本片内（85 已由 seed/write 覆盖、88 未被任何 installation 切片处置、
+9 为其它切片 out）；全 214 父中 98 个仍无任何模型覆盖（88+9+本片 1 个 out），8,386 个其他域父仍 open。

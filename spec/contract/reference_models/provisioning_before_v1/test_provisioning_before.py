@@ -47,6 +47,11 @@ def unknown_actor_rejected():
 
 
 @case
+def unknown_operation_rejected():
+    expect("unknown-operation", new().check_write, "alice", "other-operation", "p1", False, False)
+
+
+@case
 def stale_permit_rejected():
     expect("stale-permit", new().check_write, "alice", "provision", "p2", False, False)
 
@@ -71,13 +76,24 @@ def non_lineage_actor_rejected():
 @case
 def non_bp03_permit_rejected():
     p = BeforePrepare()
+    p.admit_actor("alice", "alice", "c1", "Lineage")
     expect("not-bp03-permit", p.grant_write, "alice", "provision", "p1", "self")
 
 
 @case
-def first_trust_requires_authorization():
-    expect("unknown-authorization", new().first_trust, False, False)
-    assert new().first_trust(True, False) is True
+def permit_conflict_rejected():
+    p = new()
+    expect("permit-conflict", p.grant_write, "alice", "provision", "p2", "BP03 Authorization Authority")
+
+
+@case
+def first_trust_requires_actor_and_bp03():
+    p = new()
+    assert p.first_trust("alice", True, "BP03 Authorization Authority", False) is True
+    expect("unknown-actor", p.first_trust, "bob", True, "BP03 Authorization Authority", False)
+    expect("not-bp03-authorization", p.first_trust, "alice", True, "self", False)
+    expect("unknown-authorization", p.first_trust, "alice", False, "BP03 Authorization Authority", False)
+    expect("target-binding-before-roots", p.first_trust, "alice", True, "BP03 Authorization Authority", True)
 
 
 @case
@@ -89,9 +105,11 @@ def producer_cannot_create_new_identity():
 
 @case
 def provenance_requires_independent_root():
-    expect("unresolved-root", new().provenance, [], False)
-    expect("target-recursion", new().provenance, ["root"], True)
-    assert new().provenance(["root"], False) is True
+    p = new()
+    assert p.provenance(["root"], False, False) is True
+    expect("unresolved-root", p.provenance, [], False, False)
+    expect("target-recursion", p.provenance, ["root"], True, False)
+    expect("target-recursion", p.provenance, ["root"], False, True)
 
 
 def main():

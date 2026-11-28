@@ -1,7 +1,7 @@
 # Veronica 项目状态
 
 [CT371 r33 before-prepare limited C3 reference model](plans/CT371_R33_BEFORE_PREPARE_C3.md)
-`in_progress`：r33 before-prepare 47 父的 reference-model（18 encoded/10 partial/19 out）与 11 个
+`in_progress`：r33 before-prepare 47 父的 reference-model（16 encoded/12 partial/19 out）与 13 个
 测试；不声明真实 source/current、读取、事务、fencing、runtime/Gate 或成熟度。
 
 [CT370 r33 disclosure limited C3 reference model](plans/CT370_R33_DISCLOSURE_C3.md)

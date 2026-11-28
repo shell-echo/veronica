@@ -1,7 +1,7 @@
 # 实施切片计划索引
 
 [CT371 r33 before-prepare limited C3 reference model](CT371_R33_BEFORE_PREPARE_C3.md)
-`in_progress`：r33 before-prepare 47 父的 reference-model 与 11 个测试（18 encoded/10 partial/
+`in_progress`：r33 before-prepare 47 父的 reference-model 与 13 个测试（16 encoded/12 partial/
 19 out）；不声明真实 source/current、runtime/Gate 或成熟度。
 
 [CT370 r33 disclosure limited C3 reference model](CT370_R33_DISCLOSURE_C3.md)

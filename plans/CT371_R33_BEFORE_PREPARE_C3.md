@@ -24,11 +24,12 @@ accepted r36 member01/04/11 与 ADR-BP03-001-R6；CT364 的 before-prepare 47 �
 - `grant_write(actor, operation, permit_current, source)`：source 必须 BP03；actor 已认证。
 - `check_write(...)`：authentication_only → auth-does-not-grant-write；未知 actor/operation；permit 不等
   → stale-permit；target 先于 roots → target-binding-before-roots。
-- `first_trust(authorization_present, target_binding_first)`；`allocate_producer(new_identity)`；
-  `provenance(chain, target_used)`。
+- `first_trust(actor, authorization_present, authorization_source, target_binding_first)`：actor 已认证、
+  source 必须 BP03；`allocate_producer(new_identity)`；`provenance(chain, target_oad_used, target_binding_used)`。
 
-测试 11 个 case：normal、auth no write、unknown actor、stale permit、target before roots、actor
-substitution、non-Lineage、non-BP03、first trust authorization、producer new identity、provenance。
+测试 13 个 case：normal、auth no write、unknown actor、unknown operation、stale permit、target before
+roots、actor substitution、non-Lineage、non-BP03、permit conflict、first trust actor/BP03、producer new
+identity、provenance root/recursion。
 
 ## Verification
 
@@ -40,8 +41,8 @@ Docker 本机不可用，按用户规则使用本机 Python 3.9。
 不改 Blueprint/Contract 原表/部署。真实 source/current、合法读取、持久事务、物理 fencing、runtime/Gate、
 C4–C7 与成熟度继续未闭。模型与测试只证明 47 父的部分谓词。
 
-当前候选已生成：`provisioning_before.py`、`test_provisioning_before.py`、`README.md`，11 个 case 全
-PASS；`R36_R33_BEFORE_C3.md` 记录 47 父矩阵（18/10/19）。独立审查尚未完成，CT371 仍不能 accepted。
+当前候选已生成：`provisioning_before.py`、`test_provisioning_before.py`、`README.md`，13 个 case 全
+PASS；`R36_R33_BEFORE_C3.md` 记录 47 父矩阵（16/12/19）。独立审查尚未完成，CT371 仍不能 accepted。
 
 ## Rollback and residual risk
 

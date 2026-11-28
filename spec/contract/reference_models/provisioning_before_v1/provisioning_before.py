@@ -36,7 +36,10 @@ class BeforePrepare:
             raise Rejection("not-bp03-permit")
         if actor not in self.actors:
             raise Rejection("unknown-actor")
-        self.permits[(actor, operation)] = permit_current
+        key = (actor, operation)
+        if key in self.permits and self.permits[key] != permit_current:
+            raise Rejection("permit-conflict")
+        self.permits[key] = permit_current
 
     def check_write(self, actor, operation, permit_current, authentication_only, target_binding_first):
         if authentication_only:
@@ -51,12 +54,16 @@ class BeforePrepare:
             raise Rejection("target-binding-before-roots")
         return digest(["write", actor, operation, permit_current])
 
-    def first_trust(self, authorization_present, target_binding_first):
+    def first_trust(self, actor, authorization_present, authorization_source, target_binding_first):
+        if actor not in self.actors:
+            raise Rejection("unknown-actor")
+        if authorization_source != BP03:
+            raise Rejection("not-bp03-authorization")
         if not authorization_present:
             raise Rejection("unknown-authorization")
         if target_binding_first:
             raise Rejection("target-binding-before-roots")
-        self.trusts.append("trust")
+        self.trusts.append(actor)
         return True
 
     def allocate_producer(self, new_installation_identity):
@@ -64,9 +71,9 @@ class BeforePrepare:
             raise Rejection("producer-new-identity")
         return True
 
-    def provenance(self, chain, target_used):
+    def provenance(self, chain, target_oad_used, target_binding_used):
         if not chain:
             raise Rejection("unresolved-root")
-        if target_used:
+        if target_oad_used or target_binding_used:
             raise Rejection("target-recursion")
         return True

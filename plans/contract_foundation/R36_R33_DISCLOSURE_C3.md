@@ -8,7 +8,7 @@ Handling/own-cut；drift 停止 payload。不覆盖 36 父全部要求，也不�
 
 ## Coverage（36 父逐项）
 
-19 encoded / 9 partial / 8 out-of-scope。partial 表示只编码子集谓词；out 表示未实现，仍属 C3 缺口。
+19 encoded / 8 partial / 9 out-of-scope。partial 表示只编码子集谓词；out 表示未实现，仍属 C3 缺口。
 
 | parent | work | phase | status | note |
 |---|---|---|---|---|
@@ -32,12 +32,12 @@ Handling/own-cut；drift 停止 payload。不覆盖 36 父全部要求，也不�
 | OP33-O079 | RP-W0079 | disclosure | encoded | source exact request |
 | OP33-O131 | RP-W0131 | disclosure | out | not modeled |
 | OP33-O132 | RP-W0132 | disclosure | out | not modeled |
-| OP33-O133 | RP-W0133 | disclosure | partial | drift/current check only; read-policy current not modeled |
+| OP33-O133 | RP-W0133 | disclosure | partial | drift() only; read-policy current not checked |
 | OP33-O134 | RP-W0134 | disclosure | partial | active reader via check; authenticated identity is premise |
 | OP33-O135 | RP-W0135 | disclosure | partial | source permit exists; original-owner disclosure current not modeled |
-| OP33-O136 | RP-W0136 | disclosure | partial | Handling is not modeled |
+| OP33-O136 | RP-W0136 | disclosure | partial | handling presence bool only; Handling binding/content not modeled |
 | OP33-O137 | RP-W0137 | disclosure | out | not modeled |
-| OP33-O138 | RP-W0138 | disclosure | partial | own-current-cut approximated by current equality |
+| OP33-O138 | RP-W0138 | disclosure | partial | own_cut bool only; own-current-cut not modeled |
 | OP33-O139 | RP-W0139 | disclosure | out | not modeled |
 | OP33-O140 | RP-W0140 | disclosure | out | not modeled |
 | OP33-O141 | RP-W0141 | disclosure | out | not modeled |
@@ -45,7 +45,7 @@ Handling/own-cut；drift 停止 payload。不覆盖 36 父全部要求，也不�
 | OP33-O143 | RP-W0143 | disclosure | partial | a_read forbids new Handling |
 | OP33-O144 | RP-W0144 | disclosure | partial | representation is one dim; restrictions not modeled |
 | OP33-O145 | RP-W0145 | disclosure | partial | b_read needs handling+own_cut; classification/predicate not modeled |
-| OP33-O146 | RP-W0146 | disclosure | partial | no second OAD is a comment, not a check |
+| OP33-O146 | RP-W0146 | disclosure | out | not modeled |
 | OP33-O147 | RP-W0147 | disclosure | encoded | drift check encodes stop |
 | OP33-O148 | RP-W0148 | disclosure | out | not modeled |
 
@@ -73,6 +73,6 @@ PASS 16 / FAILED 0；需默认解释器（非 -O）。本机 Docker 不可用（
 ## Boundaries
 
 - reference model，不是真实执行；policy/source 许可是 fixture premise，不由模型认证。
-- 8,600 父的 C3 全 open；36 父中 28 父（19 encoded/9 partial）有本片子覆盖、8 父 out；本片未动
+- 8,600 父的 C3 全 open；36 父中 27 父（19 encoded/8 partial）有本片子覆盖、9 父 out；本片未动
   8,564 父；CT368+CT369+CT370 共 108 父，其余 8,492 父仍 open。
 - 不可由本页提升 C3 完成、C4–C7、Gate、runtime 或生产成熟度。

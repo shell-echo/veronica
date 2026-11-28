@@ -3,7 +3,7 @@
 `in_progress`。目标：为 r33 Provisioning 的 **disclosure 36 父**（O062–O079、O131–O148）建立有限 C3
 参考模型与测试：9 维（reader/product lineage/target Ref/action/purpose/representation/destination/
 environment/request）必须同时由 BP03 read policy 与 original source disclosure 独立准许且 exact 匹配；
-A 不发行新 OAD/Handling；B 需自身完整 Handling/classification/原 predicate/own-cut；drift 停止
+A 不发行新 OAD/Handling；B 需自身 Handling/own-cut（classification/predicate 未编码）；drift 停止
 payload；denied/unresolved 不因合法读取变 authorized。范围仅 reference model，不声明真实
 source/current、读取、事务、fencing、runtime/Gate 或成熟度。
 
@@ -31,7 +31,8 @@ source disclosure 是两个独立许可来源；A/B 披露在既有 committed bi
 - `drift(before, after)`：不等 → 拒绝。
 
 测试（16 个 case）：normal 9 维、维度不完整、未知维度、缺 policy/source 维、policy-only/source-only
-mismatch、wildcard、extra dimension、policy/source conflict、A 新 Handling、A 无 OAD、B 缺控制、drift。
+mismatch、request mismatch、wildcard、extra dimension、policy/source conflict、A 新 Handling、A 无 OAD、
+B 缺控制、drift。
 
 ## Verification
 
@@ -44,7 +45,7 @@ Docker 本机不可用，按用户规则使用本机 Python 3.9。
 C4–C7 与成熟度继续未闭。模型与测试只证明 36 父的部分谓词。
 
 当前候选已生成：`provisioning_disclosure.py`、`test_provisioning_disclosure.py`、`README.md`，16 个
-case 全 PASS；`R36_R33_DISCLOSURE_C3.md` 记录 36 父矩阵（19/9/8）。独立审查尚未完成，CT370 仍
+case 全 PASS；`R36_R33_DISCLOSURE_C3.md` 记录 36 父矩阵（19/8/9）。独立审查尚未完成，CT370 仍
 不能 accepted。
 
 ## Rollback and residual risk

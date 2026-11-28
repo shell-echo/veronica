@@ -1,5 +1,10 @@
 # Veronica 项目状态
 
+[CT419 bp04 TF00/fixtures limited C3 reference model](plans/CT419_BP04_TF00_C3.md)
+`in_progress`：bp04 TF00 hypothesis 30 + fixtures 9 + report 1 + candidate 1 = 41 父的 reference-model
+（0 encoded/0 partial/41 out）与 3 个测试；bp04 至此 818 父全部有入口；不声明真实 source/current、
+读取、事务、fencing、runtime/Gate 或成熟度。
+
 [CT418 bp04 reliability profile/authorization limited C3 reference model](plans/CT418_BP04_RELIABILITY_C3.md)
 `accepted`（limited reference-model C3；C3 全域 open）：bp04 ReliabilityProfile（含 TF00/App
 planning）47 + authorization 41 = 88 父的 reference-model（0 encoded/0 partial/88 out）与 3 个测试。

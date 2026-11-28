@@ -42,11 +42,12 @@ canonical 边界、source/work/parent/guard direct 双向、37 case not_executed
 round-trip、路径与 `git diff --check`。两位未参与写入者审查精确 candidate，先从原规范推场景，
 再核 owner/phase/适用性、反例和 C3 边界。
 
-当前候选已生成：disposition 680 行×27 列、work 680 行×21 列、source 148 行×22 列、guard
-8 行×14 列；8 phase 合计 680（consent 194、retention 171、classification 150、redaction 81、
-fixtures 33、authority 28、adr 16、boundary 7）；37 case not_executed；680 行全
-open/not_executed；142 literal/6 edit；source↔work↔parent↔guard direct 双向、CSV UTF-8/LF/
-列宽/round-trip 均通过。独立审查尚未完成，CT360 仍不能 accepted。
+当前候选已生成：disposition 680 行×27 列、work 680 行×21 列、source 151 行×22 列（148 原 +
+3 r36 delta）、guard 7 行×14 列；7 phase 合计 680（consent 198、retention 177、classification 150、
+redaction 86、fixtures 37、authority 28、boundary 4）；37 case not_executed；680 行全
+open/not_executed；142 literal/6 edit/3 delta；source↔work↔parent↔guard direct 列对、CSV
+UTF-8/LF/列宽/round-trip 均通过。r36 delta（member06:105-144、DECISIONS:2352-2393、2414-2417
+及 4 条新 fixture）已登记、未建父项，属后继切片。独立审查尚未完成，CT360 仍不能 accepted。
 
 ## Rollback, deviations and residual risk
 

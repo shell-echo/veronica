@@ -902,3 +902,89 @@ MD-U0973,DECISIONS.md,2198,2198,ADR-BP03R2-004-R2,Fixtures,table,mapped,O-03R2-0
 MD-U0974,DECISIONS.md,2199,2199,ADR-BP03R2-004-R2,Fixtures,table,mapped,O-03R2-0662,原owner/字段/独立条件/禁止或case已有明确映射；不代表可信producer证明/机器实现或case通过,R6S-MD-U0974,veronica-blueprint-kernel-v1-revision-0036,ADR-BP03R2-004-R2,DECISIONS.md,2666,2666,| Backend expands its schema on retry | Reject the retry as a new payload. |,| Backend expands its schema on retry | Reject the retry as a new payload. |,literal_equal,BR-W0662,,Current source定位不证明真实 issuer/current/合法读取或C3完成。
 MD-U0975,DECISIONS.md,2200,2200,ADR-BP03R2-004-R2,Fixtures,table,mapped,O-03R2-0663|O-03R2-0664,原owner/字段/独立条件/禁止或case已有明确映射；不代表可信producer证明/机器实现或case通过,R6S-MD-U0975,veronica-blueprint-kernel-v1-revision-0036,ADR-BP03R2-004-R2,DECISIONS.md,2667,2667,| Hashing or metadata-only output is offered as anonymous | Require an explicit current decision; do not infer eligibility. |,| Hashing or metadata-only output is offered as anonymous | Require an explicit current decision; do not infer eligibility. |,literal_equal,BR-W0663|BR-W0664,,Current source定位不证明真实 issuer/current/合法读取或C3完成。
 MD-U0976,DECISIONS.md,2201,2201,ADR-BP03R2-004-R2,Fixtures,marker,metadata,,标题/ADR边界/作者身份或表头结构；原义务按具体载荷追溯，ADR owner不代授逐fact producer,R6S-MD-U0976,veronica-blueprint-kernel-v1-revision-0036,ADR-BP03R2-004-R2,DECISIONS.md,2668,2668,<!-- ADR-CANONICAL-END:ADR-BP03R2-004-R2 -->,<!-- ADR-CANONICAL-END:ADR-BP03R2-004-R2 -->,literal_equal,,,Current source定位不证明真实 issuer/current/合法读取或C3完成。
+D-M06-U0105,06_DATA_CONVERSATION_MEMORY_AND_DELETION_GOVERNANCE.md,105,144,,Bounded OAD source-read Handling boundary,r36_delta,new_r36_atom,,r36 新增内容，未在 680 原父内,R6S-D-M06-U0105,veronica-blueprint-kernel-v1-revision-0036,,06_DATA_CONVERSATION_MEMORY_AND_DELETION_GOVERNANCE.md,105,144,"## Bounded OAD source-read Handling boundary
+
+Member04 defines the independent governance root and two finite source-read
+rules. They do not make control facts public or let Handling issue ordinary
+operation authorization. A verifies only the closed BP03/Lineage/DHA/DCA control
+objects for one exact OAD read, under independently current read policy and each
+original owner's lawful disclosure constraints. A explicitly does not require
+another Handling decision or OAD for that verification. Required control bindings
+remain complete and verifiable; forbidden disclosure or missing lawful proof is
+unresolved, not redaction of a required failure.
+
+B requires the OAD's own exact current allowed Handling plus independent current
+trust/read policy, authenticated reader and original disclosure admission, full
+classification/original-predicate closure and BP03's own exact OAD consumability
+proof at its cut. B explicitly requires no other OAD. The native OAD source is
+not the projection it authorizes reading; one Handling cannot be substituted for
+the other. These are the explicit narrow governance rules, not a general internal
+read exemption or an alternative business authorization chain.
+
+The complete current canonical classification identity/revision sequence, bound
+outputs and evidence/coverage, applicable registry/classifier policy and original
+privacy/lifecycle/export/content-safety proofs must remain matched. Every
+classification-dependent predicate binds the same full sequence and outputs.
+DHA currentness cannot stand in for DCA currentness or any other owner's current
+input; no bare class label, opaque summary or incomplete predicate closure may
+produce allowed Handling. Other source proofs need independent lawful paths;
+A does not silently include their owners. Direct/indirect cycles or unavailable
+independent proofs leave B unresolved.
+
+For ordinary data/projection reads and business operations the direction above
+remains mandatory. A/B do not mint grants or change an OAD outcome, and ordinary
+read/effect eligibility cannot be smuggled through control verification. Each
+ordinary operation consumer still revalidates its own Handling, final OAD and
+applicable original inputs at the accepted boundary. A/B also revalidate their
+respective independent current read predicates at actual disclosure; A acquires
+no new Handling/OAD prerequisite and B acquires no second OAD. Drift between
+control verification and payload release stops that release. Read-cut knowledge
+is no transaction, one-use admission or fence. No extra OAD is added to initial WorkOrder/root
+creation. Candidate integrity and this architecture text prove no real source,
+read service, classification/currentness or formal acceptance.",,new_r36_atom,,,r36 新增语义，680 原父未覆盖；需后继切片建立父项。
+D-MD-U2352,DECISIONS.md,2352,2393,ADR-BP03R2-001-R2,Explicit bounded control/source reads,r36_delta,new_r36_atom,,r36 新增内容，未在 680 原父内,R6S-D-MD-U2352,veronica-blueprint-kernel-v1-revision-0036,ADR-BP03R2-001-R2,DECISIONS.md,2352,2393,"### Explicit bounded control/source reads
+
+Member04's independently provisioned source trust/read policy and already
+independently authenticated reader precede all verification. BP03 governs that
+policy; original owners govern their facts and current lawful disclosure. No
+OAD/response, fetched policy, service/admin label, Digest or acceptance tuple can
+bootstrap trust/read permission for itself. Current rotation/revocation evidence
+must be independently trusted, not merely verified with an old root.
+
+A is the closed BP03/Lineage/DHA/DCA control verification set for one exact OAD
+read stated in member04. It explicitly requires no other Handling or OAD for
+that verification, while independently current read policy and original-owner
+privacy/disclosure/lifecycle/export and applicable restrictions still govern
+its minimal verifiable representation. These sensitive control facts are not
+public/declassified; no existence oracle, arbitrary object/owner, native OAD
+payload, secret, directory or business/effect privilege is admitted. Any required
+binding that cannot lawfully be disclosed remains unresolved. Actual transports
+still satisfy applicable BP02/BP04 predicates.
+
+B requires independent current trust/read policy, authenticated reader and
+original disclosure admission, the OAD's own exact current allowed Handling and
+complete classification/original-predicate closure, plus BP03's own exact OAD
+current-consumability proof at its cut. B explicitly requires no other OAD.
+Projection Handling cannot replace OAD Handling. A current DHD flag cannot replace
+its exact current canonical DCD evidence/coverage/identity/revision/output
+sequence, registry/classifier policy, or original privacy/lifecycle/export/
+content-safety predicates. Those owners prove their own inputs; A does not
+silently expand to their lawful proof reads. A/B cannot fill a missing independent
+root or proof with the requested OAD, its response or a future child grant. Any
+indirect cycle or missing independent lawful path is unresolved.
+
+Only these explicit narrow rules qualify the ordinary direction above; all
+ordinary reads/effects keep that direction and exact revalidation at their own
+action boundary. A/B revalidate their own applicable independent read inputs at
+actual disclosure; intervening trust/policy/reader/Handling/local-disposition
+drift stops payload release, with no new recursive Handling/OAD prerequisite.
+Lawful read/authentication changes no native OAD outcome or
+business eligibility. BP03 own-current knowledge must include all committed local
+restrictions/successors through the cut; it cannot establish other owners'
+currentness or future nonrevocation. Cut knowledge is no transaction, one-use
+admission or fence. The original initial WorkOrder/root ordering gains no second
+OAD. No content schema, trust service or runtime permission is produced here.",,new_r36_atom,,,r36 新增语义，680 原父未覆盖；需后继切片建立父项。
+D-MD-U2414,DECISIONS.md,2414,2417,ADR-BP03R2-001-R2,Required fixtures,r36_delta,new_r36_atom,,r36 新增内容，未在 680 原父内,R6S-D-MD-U2414,veronica-blueprint-kernel-v1-revision-0036,ADR-BP03R2-001-R2,DECISIONS.md,2414,2417,"| A verification asks for another Handling/OAD or B for a second OAD | Reject that recursive implementation of the explicit bounded rules. |
+| Sensitive control binding cannot lawfully be disclosed completely | Unresolved; no declassification, opaque summary or existence leak. |
+| OAD Handling is replaced by projection Handling or incomplete DCD/original-predicate current proofs | Reject or remain unresolved before native OAD disclosure. |
+| Local OAD cut is used as another owner's currentness or a future effect/fence proof | Reject the substitution; actual consumers still revalidate. |",,new_r36_atom,,,r36 新增语义，680 原父未覆盖；需后继切片建立父项。

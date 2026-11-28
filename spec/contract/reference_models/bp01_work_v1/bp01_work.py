@@ -13,6 +13,9 @@ def digest(parts):
     return hashlib.sha256(raw).hexdigest()
 
 
+AGENTRUN_PHASES = ("ready", "running", "waiting", "suspending", "suspended", "stopping", "closed")
+
+
 class WorkActivation:
     """Reference model only: no real source/current, storage, fencing or runtime."""
 
@@ -33,6 +36,8 @@ class WorkActivation:
     def activate(self, run, source_phase, target_phase, allowed):
         if not run or not source_phase or not target_phase or allowed is None:
             raise Rejection("absent-dimension")
+        if source_phase not in AGENTRUN_PHASES or target_phase not in AGENTRUN_PHASES:
+            raise Rejection("unknown-phase")
         if (source_phase, target_phase) not in allowed:
             raise Rejection("activation-not-allowed")
         return digest(["activate", run, source_phase, target_phase])

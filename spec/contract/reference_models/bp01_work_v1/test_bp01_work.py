@@ -37,6 +37,7 @@ def activation_matrix():
     assert len(p.activate("run", "ready", "running", {("ready", "running")})) == 64
     expect("activation-not-allowed", p.activate, "run", "ready", "closed",
            {("ready", "running")})
+    expect("unknown-phase", p.activate, "run", "bogus", "closed", {("bogus", "closed")})
 
 
 @case

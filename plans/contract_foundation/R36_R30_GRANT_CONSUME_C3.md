@@ -69,8 +69,9 @@ activate/dispatch/handoff/establish ownership/reserve capacity/authorize busines
 
 ## What the model actually encodes
 
-- source_read：damaged/multiply → unresolved；winner_selected → implicit-winner；9 项 cut binding 缺失
-  （key 不在或 None）→ cut-binding-missing；显式空 restrictions/gaps 合法。
+- source_read：damaged/multiply → unresolved；winner_selected → implicit-winner；authority/keys/
+  identities/revisions/digests/reader_cut 必须非空，ancestors/restrictions/gaps 允许 known-empty；
+  缺失/None/必需项为空 → cut-binding-missing。
 - consume：OAD current、outcome authorized、operation/target 匹配、Credential 不超过 OAD。
 - planned_grant_has_no_effect：activation/dispatch/handoff/ownership/capacity/business-effect 任一真拒绝。
 - cut_is_not：lease/one-use/physical fence/cross-owner/BP01 proof 任一真拒绝。

@@ -31,8 +31,11 @@ class GrantConsume:
             raise Rejection("implicit-winner")
         if not isinstance(bindings, dict):
             raise Rejection("absent-dimension")
+        required = ("authority", "keys", "identities", "revisions", "digests", "reader_cut")
         for name in CUT_BINDINGS:
             if name not in bindings or bindings[name] is None:
+                raise Rejection("cut-binding-missing")
+            if name in required and not bindings[name]:
                 raise Rejection("cut-binding-missing")
         return digest(["cut", [bindings[n] for n in CUT_BINDINGS]])
 

@@ -50,6 +50,11 @@ def cut_binding_missing():
                  "ancestors", "restrictions", "gaps"):
         b = bindings(); del b[name]
         expect("cut-binding-missing", GrantConsume().source_read, False, False, b, False)
+    empty_ok = bindings(); empty_ok["restrictions"] = []; empty_ok["gaps"] = []
+    assert len(GrantConsume().source_read(False, False, empty_ok, False)) == 64
+    for name in ("authority", "keys", "identities", "revisions", "digests", "reader_cut"):
+        eb = bindings(); eb[name] = ""
+        expect("cut-binding-missing", GrantConsume().source_read, False, False, eb, False)
 
 
 @case

@@ -1,6 +1,6 @@
 # CT380 r30 Grant source-read/postcreate limited C3 reference model
 
-`in_progress`。目标：为 r30 Grant 的 **source-read 26 + postcreate 25 = 51 父**建立有限 C3 参考模型与
+`accepted`（limited reference-model C3；C3 全域仍 open）。目标：为 r30 Grant 的 **source-read 26 + postcreate 25 = 51 父**建立有限 C3 参考模型与
 测试：damaged/multiply-current → unresolved、不选隐式 winner；cut 绑定 9 项；cut 不是 Lease/one-use/
 fence/cross-owner transaction；consumer 消费与 operation/target 精确匹配的 current authorized OAD，
 Credential 不超过 OAD；planned Grant 不 activate/dispatch/handoff/ownership/capacity/business effect。
@@ -36,7 +36,16 @@ Docker 本机不可用，按用户规则使用本机 Python 3.9。
 C4–C7 与成熟度继续未闭。模型与测试只证明 32 父的部分谓词、19 父 out。
 
 当前候选已生成：`grant_consume.py`、`test_grant_consume.py`、`README.md`，7 个 case 全 PASS；
-`R36_R30_GRANT_CONSUME_C3.md` 记录 51 父矩阵（12/20/19）。独立审查尚未完成，CT380 仍不能 accepted。
+`R36_R30_GRANT_CONSUME_C3.md` 记录 51 父矩阵（12/20/19）。
+
+## Acceptance
+
+- 两位未参与写入者的 independent reviewer 读取精确 candidate `08e3c53e`：语义 P1/P2=0（统一判据）；
+  结构 P1/P2=0（empty binding P2 已在 acceptance commit 修正）。
+- P1（矩阵混判）与 P2（O202/O104、known-empty）已修复：矩阵 12/20/19、专用谓词判据、空值分层。
+- 最终 candidate：51 父、7 case PASS；268 行 r30 Grant c3_status/case_status 不变（全 open）。
+- P3 residual：O257 判据 underclaim、-O 假绿、winner 语义、reader authentication 未编码；均不提升 C3。
+- C3 全域、真实 source/current、合法读取、持久事务、fencing、runtime/Gate 与生产成熟度未闭。
 
 ## Rollback and residual risk
 

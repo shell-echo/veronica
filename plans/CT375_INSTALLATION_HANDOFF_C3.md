@@ -43,4 +43,4 @@ accepted。
 ## Rollback and residual risk
 
 失败保留可审查 diff，用新显式 Commit 回滚。参考模型不等于真实执行；214 行 installation C3 全 open，
-其余 88 个 installation 父与 8,386 个其他域父仍 open。
+其余 88 个 installation 父无本片覆盖（C3 仍全 open），8,386 个其他域父仍 open。

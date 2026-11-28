@@ -62,6 +62,8 @@ def revalidate_boundaries():
     assert a == p.revalidate("Lineage Authority", "handoff_read", True, True, True, True, True)
     b = p.revalidate("Lineage Authority", "handoff_read", "a", "b", "c", "d", "e")
     assert a != b
+    c = p.revalidate("Lineage Authority", "handoff", True, True, True, True, True)
+    assert a != c
     expect("unknown-boundary", p.revalidate, "Lineage Authority", "other", True, True, True, True, True)
 
 

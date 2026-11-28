@@ -58,7 +58,8 @@ matching terminal claim、publication 与 expected-audit 逐项收敛后才普�
 
 未编码：old observation / signed historic receipt / cached claim 的结构拒斥、ordinary-use 门禁、
 mandate 指定 recipient 的 current 证明、durable closure 的真实耐久性、expected-audit obligation
-的逐项来源。
+的逐项来源；matching terminal claim 的身份匹配与 exact committed result 的身份比较属 fixture
+premise（member11:257 允许，但不由模型认证）。
 
 ## Tests
 

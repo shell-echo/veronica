@@ -16,8 +16,8 @@ revision identity 改写（M05-U0003）。本页只表示 C2 当前处置与 C3 
 [r36_bp03r1_guards.csv](traceability/r36_bp03r1_guards.csv)。
 
 181 source：180 literal_equal、1 blueprint_revision_or_current_edit（M05-U0003 revision
-0029→0036）；DECISIONS 按 ADR block + 行号定位。current_owner 逐值取 authority_owner，27 个
-ADR 行的 owner 按 r36 ADR Owner 校正（Usage/Budget/Settlement/BP04/BusinessApplication）；
+0029→0036）；DECISIONS 按 ADR block + 行号定位。current_owner 逐值取 authority_owner；27 个 ADR 行先按 r36 ADR Owner、再按 subject family
+校正（4 行例外：O-0568/0575→BP04，O-0579/0538→BusinessApplication）；
 current_applicability 逐父记录 phase/binding_role/subject/applicability。原 r34 表记录的
 partial machine subcoverage 保留在 `existing_subcoverage` 说明，不当作 whole-case 执行。
 
@@ -30,7 +30,7 @@ partial machine subcoverage 保留在 `existing_subcoverage` 说明，不当作 
 | usage-correction | 38 | Correction/reversal/unknown adjustment 保留 prior usage，追加 immutable correction 或 fail closed。 |
 | budget-authority | 141 | Budget authority/separation：每 budget fact 一个 owner，不跨 boundary borrow。 |
 | settlement-closure | 107 | Settlement scope/closure/finalization 与 reopen 各自 immutable decision；无 silent reopen。 |
-| platform-observation | 47 | Platform technical operation/source observation 是 Usage 的 accounting projection，不写其他 accounting fact。 |
+| platform-observation | 47 | PlatformTechnicalOperation 是 Usage-owned accounting projection；TechnicalUsageSourceObservation 是 protected immutable evidence；两者都不写其他 accounting fact。 |
 | bp04-application | 40 | BP04 directed application 消费一个 exact current semantic decision 并可靠应用；无隐藏跨 owner transaction。 |
 | business-evidence | 22 | BusinessApplication evidence 只是输入，不是 accounting authority。 |
 | failure-obligations | 16 | Required failure obligations fail closed；unknown 保持 unresolved。 |
@@ -49,7 +49,7 @@ not_executed，work.kind 标记为 case_requirement。
 `G-bp03r1-usage-correction`（38 父）约束 correction/reversal/unknown adjustment。
 `G-bp03r1-budget`（141 父）约束 budget authority/separation。
 `G-bp03r1-settlement`（107 父）约束 settlement scope/closure/finalization/reopen。
-`G-bp03r1-platform-observation`（47 父）约束 platform observation 是 Usage accounting projection。
+`G-bp03r1-platform-observation`（47 父）约束 PlatformTechnicalOperation 是 Usage projection、TechnicalUsageSourceObservation 是 protected evidence，两者不写其他 accounting fact。
 `G-bp03r1-bp04-application`（40 父）约束 BP04 directed application/reconciliation。
 `G-bp03r1-business-evidence`（22 父）约束 BusinessApplication evidence 只是输入。
 `G-bp03r1-failure`（16 父）约束 required failure obligations。

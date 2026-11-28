@@ -1,6 +1,6 @@
 # CT359 BP03R1 剩余父当前语义处置
 
-`in_progress`。目标：按 accepted r36 当前规范处置 BP03R1（`bp03r1_obligations.csv`）579 父，
+`accepted`（C2 处置；C3 全 open）。目标：按 accepted r36 当前规范处置 BP03R1（`bp03r1_obligations.csv`）579 父，
 覆盖 member05 Usage/Budget/Settlement 与 3 个 BP03R1 ADR。全部行保持 C3 open 与 case not executed。
 
 ## Scope and ownership
@@ -45,8 +45,20 @@ round-trip、路径与 `git diff --check`。两位未参与写入者审查精确
 12 行×14 列；13 phase 合计 579（shared 79、usage-recognition 53、usage-correction 38、
 budget 141、settlement 107、platform 47、bp04 40、business 22、failure 16、revision 13、
 accounting 10、acceptance 8、deferred 5）；28 case not_executed；579 行全 open/not_executed；180 literal/
-1 edit；source↔work↔parent↔guard direct 双向、CSV UTF-8/LF/列宽/round-trip 均通过。独立审查
-尚未完成，CT359 仍不能 accepted。
+1 edit；source↔work↔parent↔guard direct 双向、CSV UTF-8/LF/列宽/round-trip 均通过。
+
+## Acceptance
+
+- 两位未参与写入者的 independent reviewer 读取精确 candidate `a68c4807`：语义 P1/P2=0/0；
+  结构 P1/P2=0/0。
+- P1（27 个 adr-metadata 行含 12 个 C3 case）已按 r36 语义重分到 usage/budget/settlement/
+  platform/bp04/business，adr-metadata 消失；P2（12 个 BP04 应用行、guard phase 并集、
+  O-0568/0575/0579/0538）已修正。
+- 最终 candidate：579 父、16 列、181 source（180 literal/1 edit）、13 phase、12 guard（574 父）、
+  28 case not_executed、579 行全 open/not_executed；existing_subcoverage 逐行保留 r34 partial。
+- P3 residual：revision-authority 13 行语义偏宽、guard owner 为 family 标签、O-0525/0569 边界、
+  context_work_ids 空、STATUS 历史快照。均不改变集合、字节或 C2 状态。
+- C3 全 open；真实 source/current、合法读取、持久事务、fencing、runtime/Gate 与生产成熟度未闭。
 
 ## Rollback, deviations and residual risk
 

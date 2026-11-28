@@ -31,10 +31,10 @@ private_identity_not_control、fail_closed_inputs、no_technology_selection。
 ## Non-goals and stop conditions
 
 不改 Blueprint/Contract 原表/部署。真实 source/current、合法读取、持久事务、物理 fencing、runtime/Gate、
-C4–C7 与成熟度继续未闭。模型与测试只证明 10 父的部分谓词、88 父 out。
+C4–C7 与成熟度继续未闭。模型与测试只证明 7 父的部分谓词、91 父 out。
 
 当前候选已生成：`bp00_boundary.py`、`test_bp00_boundary.py`、`README.md`，7 个 case 全 PASS；
-`R36_BP00_BOUNDARY_C3.md` 记录 98 父矩阵（0/10/88）。独立审查尚未完成，CT393 仍不能 accepted。
+`R36_BP00_BOUNDARY_C3.md` 记录 98 父矩阵（0/7/91）。独立审查尚未完成，CT393 仍不能 accepted。
 
 ## Rollback and residual risk
 

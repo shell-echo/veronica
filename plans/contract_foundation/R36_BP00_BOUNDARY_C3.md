@@ -10,12 +10,12 @@ stale/cross-lineage/unresolvable 输入 fail closed；BP00 不选 technology/top
 
 ## Coverage（98 父逐项）
 
-0 encoded / 10 partial / 88 out-of-scope。判据：encoded = 专用谓词；partial = 仅通用前置/部分检查；
+0 encoded / 7 partial / 91 out-of-scope。判据：encoded = 专用谓词；partial = 仅通用前置/部分检查；
 out = 无代码路径；均未关闭。
 
 | parent | work | phase | status | note |
 |---|---|---|---|---|
-| O-00-0002 | BW-W0001 | boundary-invariants | partial | subset only |
+| O-00-0002 | BW-W0001 | boundary-invariants | out | not modeled |
 | O-00-0005 | BW-W0002 | boundary-invariants | partial | subset only |
 | O-00-0006 | BW-W0003 | boundary-invariants | partial | subset only |
 | O-00-0007 | BW-W0004 | boundary-invariants | out | not modeled |
@@ -23,8 +23,8 @@ out = 无代码路径；均未关闭。
 | O-00-0009 | BW-W0006 | boundary-invariants | partial | subset only |
 | O-00-0010 | BW-W0007 | boundary-invariants | partial | subset only |
 | O-00-0011 | BW-W0008 | boundary-invariants | partial | subset only |
-| O-00-0012 | BW-W0009 | boundary-invariants | partial | subset only |
-| O-00-0013 | BW-W0010 | boundary-invariants | partial | subset only |
+| O-00-0012 | BW-W0009 | boundary-invariants | out | not modeled |
+| O-00-0013 | BW-W0010 | boundary-invariants | out | not modeled |
 | O-00-0014 | BW-W0011 | boundary-invariants | out | not modeled |
 | O-00-0015 | BW-W0012 | boundary-invariants | out | not modeled |
 | O-00-0016 | BW-W0013 | boundary-invariants | out | not modeled |
@@ -138,6 +138,6 @@ Python 3.9。
 ## Boundaries
 
 - reference model，不是真实执行；writer/concepts 是 fixture premise。
-- 876 行 bp00 C3 全 open；98 父（0 encoded/10 partial）有本片子覆盖、88 父 out；本片未动 8,502 父；
+- 876 行 bp00 C3 全 open；98 父（0 encoded/7 partial）有本片子覆盖、91 父 out；本片未动 8,502 父；
   其中 6,644 父（586 bp00 + 6,058 其他域）尚无矩阵入口。
 - 不可由本页提升 C3 完成、C4–C7、Gate、runtime 或生产成熟度。

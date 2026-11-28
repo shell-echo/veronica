@@ -2,7 +2,7 @@
 
 [CT393 bp00 boundary-invariants/failure-convergence limited C3 reference model](CT393_BP00_BOUNDARY_C3.md)
 `accepted`（limited reference-model C3；C3 全域 open）：bp00 boundary-invariants 47 +
-failure-convergence 51 = 98 父的 reference-model 与 7 个测试（0 encoded/10 partial/88 out）。
+failure-convergence 51 = 98 父的 reference-model 与 7 个测试（0 encoded/7 partial/91 out）。
 
 [CT392 bp00 case-requirements/admission-execution limited C3 reference model](CT392_BP00_CASE_C3.md)
 `accepted`（limited reference-model C3；C3 全域 open）：bp00 case-requirements 40 +

@@ -26,29 +26,31 @@ def expect(code, fn, *a, **k):
 @case
 def stream_policy():
     p = ObservabilityReservation()
-    assert len(p.stream_policy(True, True, False)) == 64
-    expect("cross-tenant-needs-governed-export", p.stream_policy, True, False, True)
+    assert len(p.stream_policy(True, True, True, True)) == 64
+    expect("export-decision-not-current", p.stream_policy, True, False, True, True)
+    expect("redaction-retention-not-current", p.stream_policy, True, True, False, True)
 
 
 @case
 def reservation_lifecycle():
     p = ObservabilityReservation()
-    assert len(p.reservation("r1", True, "requested")) == 64
-    assert len(p.reservation("r1", True, "released")) == 64
-    expect("no-reservation", p.reservation, "r2", True, "released")
+    assert len(p.reservation("r1", "allowed", "attach")) == 64
+    assert len(p.reservation("r1", "allowed", "release")) == 64
+    expect("no-reservation", p.reservation, "r2", "allowed", "release")
 
 
 @case
-def reservation_requires_admission():
+def admission_three_values():
     p = ObservabilityReservation()
-    expect("admission-missing", p.reservation, "r1", False, "requested")
+    expect("admission-not-allowed", p.reservation, "r1", "denied", "attach")
+    expect("admission-not-allowed", p.reservation, "r1", "unresolved", "attach")
 
 
 @case
 def protected_release():
     p = ObservabilityReservation()
-    assert p.protected_release(True, True, False) is True
-    expect("already-consumed", p.protected_release, True, True, True)
+    assert p.protected_release(True, "allowed", False) is True
+    expect("release-cannot-erase-use", p.protected_release, True, "allowed", True)
 
 
 def main():

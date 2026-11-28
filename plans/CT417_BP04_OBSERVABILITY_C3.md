@@ -1,6 +1,6 @@
 # CT417 bp04 observability/reservation limited C3 reference model
 
-`in_progress`。目标：为 bp04 **observability policy 53 + reservation lifecycle 49 = 102 父**建立有限
+`accepted`（limited reference-model C3；C3 全域仍 open）。目标：为 bp04 **observability policy 53 + reservation lifecycle 49 = 102 父**建立有限
 C3 参考模型与测试：own stream/governed export、reservation request/admission/lifecycle、protected
 release。范围仅 reference model，不声明真实 source/current、读取、事务、fencing、runtime/Gate 或
 成熟度。
@@ -18,7 +18,7 @@ accepted r36 member08 与 ADR-BP04-002-R1/006-R1；bp04 的 102 父。
 
 ## Model and tests
 
-`ObservabilityReservation`：stream_policy、reservation、protected_release。
+`ObservabilityReservation`：stream_policy、reservation、protected_release（无父绑定 fixture）。
 
 测试 4 个 case：policy、lifecycle、admission、release。
 
@@ -35,7 +35,17 @@ Deviations: none beyond the 102 out. 停止条件：输入漂移、白名单外�
 越界声明即停止。
 
 当前候选已生成：`bp04_observability.py`、`test_bp04_observability.py`、`README.md`，4 个 case 全 PASS；
-`R36_BP04_OBSERVABILITY_C3.md` 记录 102 父矩阵（0/0/102）。独立审查尚未完成，CT417 仍不能 accepted。
+`R36_BP04_OBSERVABILITY_C3.md` 记录 102 父矩阵（0/0/102）。
+
+## Acceptance
+
+- 结构 reviewer 在 `746b558e` 判 P1=0；P2 指出 admission fail-open、cross-tenant 无权威。已修：
+  admission 三值仅 allowed、state 对齐 attach/renew/release/expire/revoke、export decision/redaction/
+  retention、release 不得擦除 measured use、digest 绑维度、4 个 case。
+- 本切片只提供无父绑定 fixture；8,600 父 C3 全域全 open，本片未关闭任何父。
+- Deviations: 102 父全部 out；CAS/幂等/冲突、budget non-substitution 未编码。
+- P3 residual：release 幂等缺失、4,576 按切片累计；均不提升 C3。
+- C3 全域、真实 source/current、合法读取、持久事务、fencing、runtime/Gate 与生产成熟度未闭。
 
 ## Rollback and residual risk
 

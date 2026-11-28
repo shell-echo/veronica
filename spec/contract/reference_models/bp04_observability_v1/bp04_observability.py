@@ -3,7 +3,8 @@
 import hashlib
 import json
 
-RESERVATION_STATES = ("requested", "admitted", "reserved", "released")
+ADMISSIONS = ("allowed", "denied", "unresolved")
+RESERVATION_STATES = ("attach", "renew", "release", "expire", "revoke")
 
 
 class Rejection(Exception):
@@ -21,22 +22,26 @@ class ObservabilityReservation:
     def __init__(self):
         self.reservations = {}
 
-    def stream_policy(self, own_stream, governed_export, cross_tenant_export):
-        if None in (own_stream, governed_export, cross_tenant_export):
-            raise Rejection("absent-dimension")
+    def stream_policy(self, own_stream, export_decision_current, redaction_current, retention_current):
+        for value in (own_stream, export_decision_current, redaction_current, retention_current):
+            if value is None:
+                raise Rejection("absent-dimension")
         if not own_stream:
             raise Rejection("not-own-stream")
-        if cross_tenant_export and not governed_export:
-            raise Rejection("cross-tenant-needs-governed-export")
-        return digest(["policy", governed_export])
+        if not export_decision_current:
+            raise Rejection("export-decision-not-current")
+        if not redaction_current or not retention_current:
+            raise Rejection("redaction-retention-not-current")
+        return digest(["policy", own_stream, export_decision_current, redaction_current,
+                       retention_current])
 
     def reservation(self, request_params, admission, state):
-        if not request_params or admission is None or state not in RESERVATION_STATES:
+        if not request_params or admission not in ADMISSIONS or state not in RESERVATION_STATES:
             raise Rejection("absent-dimension")
-        if not admission:
-            raise Rejection("admission-missing")
+        if admission != "allowed":
+            raise Rejection("admission-not-allowed")
         key = request_params
-        if state == "released":
+        if state == "release":
             if key not in self.reservations:
                 raise Rejection("no-reservation")
             self.reservations.pop(key)
@@ -44,11 +49,13 @@ class ObservabilityReservation:
         self.reservations[key] = state
         return digest(["reserve", key, state])
 
-    def protected_release(self, current, admission, consumed):
-        if None in (current, admission, consumed):
+    def protected_release(self, current, admission, erases_measured_use):
+        if None in (current, admission, erases_measured_use):
             raise Rejection("absent-dimension")
         if not current:
             raise Rejection("not-current")
-        if consumed:
-            raise Rejection("already-consumed")
+        if admission not in ADMISSIONS:
+            raise Rejection("absent-dimension")
+        if erases_measured_use:
+            raise Rejection("release-cannot-erase-use")
         return True

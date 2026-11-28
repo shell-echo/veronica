@@ -5,7 +5,7 @@ parameters / admission / reservation lifecycle / protected release 49 = 102 父*
 reference model：own stream、cross-tenant export 需 governed；reservation 需 request params +
 admission，released 需既有 reservation；protected release 需 current 未消费。不覆盖任何父专属要求
 （仅通用 fixture），也不声明真实 source/current、读取、持久事务、fencing、runtime/Gate、C4–C7 或
-成熟度。权威：ADR-BP04-002-R1 / ADR-BP04-006-R1 / member08。
+成熟度。权威：ADR-BP04-002-R1 / ADR-BP04-006-R1 / member08 + BP03R2 redaction/retention。
 
 ## Coverage（102 父逐项）
 
@@ -119,12 +119,12 @@ admission，released 需既有 reservation；protected release 需 current 未�
 
 ## What the model checks (all shallow/generic)
 
-- stream_policy：own stream；cross-tenant 需 governed export。
-- reservation：request/admission/state 词表，released 需既有。
-- protected_release：current + 未消费。
+- stream_policy：own stream；export decision + redaction + retention current。
+- reservation：admission 三值（仅 allowed）；state attach/renew/release/expire/revoke。
+- protected_release：current + measured use 不得擦除。
 
-未编码：observability policy 版本/字段、export 的 governed 条件、reservation 的 capacity/fairness、
-protected release 的真实 fencing。
+未编码：observability policy 版本/字段、export 的完整 BP03R2 决策、reservation 的 capacity/fairness/
+CAS/幂等/冲突、budget non-substitution、protected release 的真实 fencing。
 
 ## Tests
 

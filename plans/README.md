@@ -1,5 +1,10 @@
 # 实施切片计划索引
 
+[CT426 bp05 remaining limited C3 reference model](CT426_BP05_REMAINING_C3.md)
+`in_progress`：bp05 最后 93 父（cleanup/freeze-input/workspace/compatibility/runtime）的
+reference-model 与 4 个测试（0 encoded/0 partial/93 out）；bp05 至此 805 父全部有入口；不声明真实
+source/current、runtime/Gate 或成熟度。
+
 [CT425 bp05 gate-definitions/execution/independence limited C3 reference model](CT425_BP05_GATE_DEF_C3.md)
 `accepted`（limited reference-model C3；C3 全域 open）：bp05 gate-definitions 36 + execution
 31 + independence 27 = 94 父的 reference-model 与 3 个测试（0 encoded/1 partial/93 out）。

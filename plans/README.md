@@ -1,5 +1,9 @@
 # 实施切片计划索引
 
+[CT361 BP03R3 remaining parent semantics](CT361_BP03R3_REMAINING_PARENT_SEMANTICS.md)
+`in_progress`：已建 BP03R3 890 父的 disposition/work、243 source、10 guard（242 literal/1 edit），
+保留 C3 开放，不把结构一致当作 C3 完成。
+
 [CT360 BP03R2 remaining parent semantics](CT360_BP03R2_REMAINING_PARENT_SEMANTICS.md)
 `accepted`（C2 处置；C3 全 open）：已建 BP03R2 680 父的 disposition/work、151 source（148 原 +
 3 delta）、7 guard（142 literal/6 edit/3 delta），保留 C3 开放；r36 新增区段属后继切片。

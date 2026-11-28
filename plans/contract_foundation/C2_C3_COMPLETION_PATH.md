@@ -11,7 +11,7 @@ CT354 集合盘点经独立 review 0/0/0 接受；CT355 已建立 BP04 原818父
 来源/consumer/phase、guard 与 C3 缺规范关系，818行仍开放且原数不代 r36 原子总数。
 
 [CT354 已接受的有限原父盘点](../CT354_R36_C2_PARENT_DISPOSITION_INVENTORY.md)保留旧集合快照：
-[当前盘点表](R36_C2_PARENT_DISPOSITION_INVENTORY.md)曾随 CT355 更新为20张、CT356 为21张、CT357 为22张，现已由 CT360 更新为25张处置表，
+[当前盘点表](R36_C2_PARENT_DISPOSITION_INVENTORY.md)曾随 CT355 更新为20张、CT356 为21张、CT357 为22张，现已由 CT361 更新为26张处置表，
 不把局部 C3 suite/切片数提升为全域进度；原父数不是 r36 当前原子总数。
 
 [CT355 BP04 当前父语义](../CT355_R36_BP04_CURRENT_DISPOSITION.md)含当前 source/work/disposition/guard 表，

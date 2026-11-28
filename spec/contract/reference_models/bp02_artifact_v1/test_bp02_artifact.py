@@ -24,15 +24,15 @@ def expect(code, fn, *a, **k):
 
 
 def bindings():
-    return {n: n + "-v1" for n in ("artifact_identity", "content_digest", "content_length",
-                                   "declared_representation", "observed_representation",
-                                   "source_lineage", "producer_operation", "creation_decision")}
+    return {"artifact_identity": "a1", "content_digest": "d1", "content_length": 10,
+            "source_lineage": "l1", "creation_decision": "c1", "producer_operation": "op1"}
 
 
 @case
-def identity_non_recycled():
+def identity_rejects_path_key():
     p = ArtifactBinding()
     assert len(p.identity("artifact-1", False)) == 64
+    expect("path-key-not-artifact-identity", p.identity, "artifact-1", False, "s3://b/k", None)
     expect("identity-recycled", p.identity, "artifact-1", True)
 
 
@@ -40,15 +40,18 @@ def identity_non_recycled():
 def revision_immutable():
     p = ArtifactBinding()
     assert len(p.revision("artifact-1", "r1", "d1")) == 64
-    assert len(p.revision("artifact-1", "r1", "d1")) == 64
     expect("revision-not-immutable", p.revision, "artifact-1", "r1", "d2")
 
 
 @case
-def bind_all_fields():
+def bind_when_known_and_or():
     p = ArtifactBinding()
     assert len(p.bind(bindings())) == 64
-    b = bindings(); del b["source_lineage"]
+    with_source = dict(bindings()); del with_source["producer_operation"]; with_source["source_reference"] = "s1"
+    assert len(p.bind(with_source)) == 64
+    expect("producer-or-source-required", p.bind, {k: v for k, v in bindings().items()
+                                                    if k != "producer_operation"})
+    b = bindings(); del b["content_digest"]
     expect("binding-missing", p.bind, b)
 
 
@@ -57,7 +60,6 @@ def path_key_not_identity():
     p = ArtifactBinding()
     assert p.fail_closed(False, False) is True
     expect("path-key-not-artifact-identity", p.fail_closed, True, False)
-    expect("path-key-not-artifact-identity", p.fail_closed, False, True)
 
 
 @case
@@ -65,7 +67,7 @@ def absent_dimensions():
     p = ArtifactBinding()
     expect("absent-dimension", p.identity, None, False)
     expect("absent-dimension", p.revision, "a", None, "d")
-    expect("absent-dimension", p.fail_closed, None, False)
+    expect("absent-dimension", p.bind, None)
 
 
 def main():

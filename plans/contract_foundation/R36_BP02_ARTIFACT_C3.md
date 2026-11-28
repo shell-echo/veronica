@@ -2,14 +2,15 @@
 
 本页记录 CT387 对 bp02 artifact/transformation/skill-content 218 父的 limited C3 reference model：
 Artifact identity distinct/non-recycled；ArtifactRevision 同 Artifact 内 immutable exact content
-revision；载体精确绑定 artifact identity/content Digest/length/declared+observed representation/
-source lineage/producer operation/creation decision；object path/storage key 出现时 fail closed。
+revision；载体绑定 5 项必填（identity/Digest/length/lineage/creation decision）+ declared/observed
+representation（when known）+ producer operation 或 source reference；object path/storage key 出现时
+在 identity 边界 fail closed。
 不覆盖 218 父全部要求，也不声明真实 source/current、读取、持久事务、fencing、runtime/Gate、C4–C7
 或成熟度。
 
 ## Coverage（218 父逐项）
 
-0 encoded / 30 partial / 188 out-of-scope。判据：encoded = 专用谓词；partial = 仅通用前置/部分检查；
+0 encoded / 13 partial / 205 out-of-scope。判据：encoded = 专用谓词；partial = 仅通用前置/部分检查；
 out = 无代码路径；均未关闭。
 
 | parent | work | phase | status | note |
@@ -26,24 +27,24 @@ out = 无代码路径；均未关闭。
 | O-02-0222 | R5W-0214 | artifact/transformation/skill-content | partial | subset only |
 | O-02-0223 | R5W-0215 | artifact/transformation/skill-content | partial | subset only |
 | O-02-0224 | R5W-0216 | artifact/transformation/skill-content | partial | subset only |
-| O-02-0225 | R5W-0217 | artifact/transformation/skill-content | partial | subset only |
-| O-02-0226 | R5W-0218 | artifact/transformation/skill-content | partial | subset only |
-| O-02-0227 | R5W-0219 | artifact/transformation/skill-content | partial | subset only |
-| O-02-0228 | R5W-0220 | artifact/transformation/skill-content | partial | subset only |
-| O-02-0229 | R5W-0221 | artifact/transformation/skill-content | partial | subset only |
-| O-02-0230 | R5W-0222 | artifact/transformation/skill-content | partial | subset only |
-| O-02-0231 | R5W-0223 | artifact/transformation/skill-content | partial | subset only |
-| O-02-0232 | R5W-0224 | artifact/transformation/skill-content | partial | subset only |
-| O-02-0233 | R5W-0225 | artifact/transformation/skill-content | partial | subset only |
+| O-02-0225 | R5W-0217 | artifact/transformation/skill-content | out | not modeled |
+| O-02-0226 | R5W-0218 | artifact/transformation/skill-content | out | not modeled |
+| O-02-0227 | R5W-0219 | artifact/transformation/skill-content | out | not modeled |
+| O-02-0228 | R5W-0220 | artifact/transformation/skill-content | out | not modeled |
+| O-02-0229 | R5W-0221 | artifact/transformation/skill-content | out | not modeled |
+| O-02-0230 | R5W-0222 | artifact/transformation/skill-content | out | not modeled |
+| O-02-0231 | R5W-0223 | artifact/transformation/skill-content | out | not modeled |
+| O-02-0232 | R5W-0224 | artifact/transformation/skill-content | out | not modeled |
+| O-02-0233 | R5W-0225 | artifact/transformation/skill-content | out | not modeled |
 | O-02-0234 | R5W-0226 | artifact/transformation/skill-content | partial | subset only |
-| O-02-0235 | R5W-0227 | artifact/transformation/skill-content | partial | subset only |
-| O-02-0236 | R5W-0228 | artifact/transformation/skill-content | partial | subset only |
-| O-02-0237 | R5W-0229 | artifact/transformation/skill-content | partial | subset only |
-| O-02-0238 | R5W-0230 | artifact/transformation/skill-content | partial | subset only |
-| O-02-0239 | R5W-0231 | artifact/transformation/skill-content | partial | subset only |
-| O-02-0240 | R5W-0232 | artifact/transformation/skill-content | partial | subset only |
-| O-02-0241 | R5W-0233 | artifact/transformation/skill-content | partial | subset only |
-| O-02-0242 | R5W-0234 | artifact/transformation/skill-content | partial | subset only |
+| O-02-0235 | R5W-0227 | artifact/transformation/skill-content | out | not modeled |
+| O-02-0236 | R5W-0228 | artifact/transformation/skill-content | out | not modeled |
+| O-02-0237 | R5W-0229 | artifact/transformation/skill-content | out | not modeled |
+| O-02-0238 | R5W-0230 | artifact/transformation/skill-content | out | not modeled |
+| O-02-0239 | R5W-0231 | artifact/transformation/skill-content | out | not modeled |
+| O-02-0240 | R5W-0232 | artifact/transformation/skill-content | out | not modeled |
+| O-02-0241 | R5W-0233 | artifact/transformation/skill-content | out | not modeled |
+| O-02-0242 | R5W-0234 | artifact/transformation/skill-content | out | not modeled |
 | O-02-0243 | R5W-0235 | artifact/transformation/skill-content | out | not modeled |
 | O-02-0244 | R5W-0236 | artifact/transformation/skill-content | out | not modeled |
 | O-02-0245 | R5W-0237 | artifact/transformation/skill-content | out | not modeled |
@@ -254,7 +255,7 @@ Python 3.9。
 ## Boundaries
 
 - reference model，不是真实执行；identity/digest 是 fixture premise。
-- 948 行 bp02 C3 全 open；218 父（0 encoded/30 partial）有本片子覆盖、188 父 out；本片未动 8,382 父；
+- 948 行 bp02 C3 全 open；218 父（0 encoded/13 partial）有本片子覆盖、205 父 out；本片未动 8,382 父；
   其余 264 个 bp02 父（948 − 50 − 73 − 111 − 130 − 150 − 218 = 216 表内 + 48 provider 表）与
   7,604 个非 bp02 父仍 open。
 - 不可由本页提升 C3 完成、C4–C7、Gate、runtime 或生产成熟度。

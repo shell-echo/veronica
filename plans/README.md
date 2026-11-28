@@ -2,7 +2,7 @@
 
 [CT387 bp02 artifact/transformation/skill-content limited C3 reference model](CT387_BP02_ARTIFACT_C3.md)
 `in_progress`：bp02 artifact/transformation/skill-content 218 父的 reference-model 与 5 个测试
-（0 encoded/30 partial/188 out）；不声明真实 source/current、runtime/Gate 或成熟度。
+（0 encoded/13 partial/205 out）；不声明真实 source/current、runtime/Gate 或成熟度。
 
 [CT386 bp02 module/provider/skill-lifecycle limited C3 reference model](CT386_BP02_PROVIDER_C3.md)
 `accepted`（limited reference-model C3；C3 全域 open）：bp02 module/provider/skill-lifecycle 150 父的

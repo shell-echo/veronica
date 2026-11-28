@@ -38,9 +38,19 @@ Docker 本机不可用，按用户规则使用本机 Python 3.9。
 C4–C7 与成熟度继续未闭。模型与测试只证明 28 父的部分谓词、13 父 out。
 
 当前候选已生成：`grant_derive.py`、`test_grant_derive.py`、`README.md`，9 个 case 全 PASS；
-`R36_R30_GRANT_DERIVE_C3.md` 记录 41 父矩阵（19/9/13）。独立审查尚未完成，CT379 仍不能 accepted。
+`R36_R30_GRANT_DERIVE_C3.md` 记录 41 父矩阵（19/9/13）。
+
+## Acceptance
+
+- 两位未参与写入者的 independent reviewer 读取精确 candidate `88e93640`：语义 P1/P2=0/0；
+  结构 P1/P2=0/0；`6dcd7fb5` 只完成 P3（空值、stale/fork、摘要、premise）。
+- P1（slot/head 混用、slot 未编码）与 P2（O029/O038/O039/O045、摘要/口径）已修复：claim
+  slot/identity occupancy、矩阵 19/9/13、9 个 case。
+- 最终 candidate：41 父、9 case PASS；268 行 r30 Grant c3_status/case_status 不变（全 open）。
+- P3 residual：self_current 语义位置、-O 假绿、KINDS 单值、note 模板、claim/derive 顺序；均不提升 C3。
+- C3 全域、真实 source/current、合法读取、持久事务、fencing、runtime/Gate 与生产成熟度未闭。
 
 ## Rollback and residual risk
 
 失败保留可审查 diff，用新显式 Commit 回滚。参考模型不等于真实执行；268 行 r30 Grant C3 全 open，
-其余 227 个 Grant 父（194 未覆盖 + 33 已由 CT378 覆盖）与 8,332 个其他域父仍 open。
+其余 227 个 Grant 父（194 未覆盖 + 33 属 CT378 处置范围）与 8,332 个其他域父仍 open。

@@ -3,7 +3,14 @@
 import hashlib
 import json
 
-OWNER_FACTS = ("source_successor", "publication_attempt", "receipt")
+OWNER_FACTS = ("source_successor", "publication_attempt", "inbox_attempt", "final_receipt")
+
+FACT_OWNER = {
+    "source_successor": "source_owner",
+    "publication_attempt": "publication",
+    "inbox_attempt": "inbox",
+    "final_receipt": "consumer",
+}
 
 
 class Rejection(Exception):
@@ -21,30 +28,34 @@ class Protocol:
     def __init__(self):
         pass
 
-    def scope(self, claims_infra_choice, claims_gate, claims_slo, claims_maturity):
-        for value in (claims_infra_choice, claims_gate, claims_slo, claims_maturity):
-            if value is None:
-                raise Rejection("absent-dimension")
-        if claims_infra_choice or claims_gate or claims_slo or claims_maturity:
+    def scope(self, claims_infra_choice, claims_contract_encoding, claims_gate, claims_slo,
+              claims_maturity, claims_feasibility_test):
+        values = (claims_infra_choice, claims_contract_encoding, claims_gate, claims_slo,
+                  claims_maturity, claims_feasibility_test)
+        if any(v is None for v in values):
+            raise Rejection("absent-dimension")
+        if any(values):
             raise Rejection("protocol-scope-exceeded")
         return True
 
     def owner_writer(self, owner, fact, writes):
-        if owner not in ("original_owner", "consumer") or fact not in OWNER_FACTS or writes is None:
+        if owner not in FACT_OWNER.values() or fact not in OWNER_FACTS or writes is None:
             raise Rejection("absent-dimension")
-        if writes and owner != "original_owner":
-            raise Rejection("only-original-owner-writes")
+        if writes and FACT_OWNER[fact] != owner:
+            raise Rejection("only-fact-owner-writes")
         return digest(["writer", owner, fact])
 
-    def context_assignment(self, resource_key, context_mapping, workspace_mapping, boundary_fence):
-        for value in (resource_key, context_mapping, workspace_mapping, boundary_fence):
+    def context_assignment(self, resource_key, context_mapping, workspace_mapping, boundary_mapping):
+        for value in (resource_key, context_mapping, workspace_mapping, boundary_mapping):
             if not value:
                 raise Rejection("absent-dimension")
-        return digest(["assignment", resource_key, context_mapping, workspace_mapping, boundary_fence])
+        return digest(["assignment", resource_key, context_mapping, workspace_mapping, boundary_mapping])
 
-    def pending_no_reuse(self, pending_current, reused):
-        if None in (pending_current, reused):
+    def pending_no_reuse(self, pending_current, reused, successor_authorized):
+        if None in (pending_current, reused, successor_authorized):
             raise Rejection("absent-dimension")
-        if reused:
+        if not pending_current:
+            raise Rejection("pending-not-current")
+        if reused and not successor_authorized:
             raise Rejection("pending-not-reusable")
         return True

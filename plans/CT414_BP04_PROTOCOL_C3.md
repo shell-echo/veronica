@@ -1,8 +1,8 @@
 # CT414 bp04 common protocol/pending Context limited C3 reference model
 
-`in_progress`。目标：为 bp04 **common type-specific protocol 62 + pending Context assignment 62 = 124
-父**建立有限 C3 参考模型与测试：protocol scope、owner-only 写、context assignment 四字段、pending
-不可复用。范围仅 reference model，不声明真实 source/current、读取、事务、fencing、runtime/Gate 或
+`accepted`（limited reference-model C3；C3 全域仍 open）。目标：为 bp04 **common type-specific protocol 62 + pending Context assignment 62 = 124
+父**建立有限 C3 参考模型与测试：protocol scope 六维、fact→owner 映射、context assignment 四字段、
+pending 显式后继才可复用。范围仅 reference model，不声明真实 source/current、读取、事务、fencing、runtime/Gate 或
 成熟度。
 
 ## Scope and ownership
@@ -14,7 +14,7 @@ spec/contract/reference_models/bp04_protocol_v1/{bp04_protocol.py,test_bp04_prot
 
 ## Authoritative inputs
 
-accepted r36 member08 与 ADR-BP04-002-R1/009-R1；bp04 的 124 父。
+accepted r36 member08 与 ADR-BP04-001-R1 + ADR-BP04-010-R1（O-04-0753 另见 003-R1）；bp04 的 124 父。
 
 ## Model and tests
 
@@ -34,7 +34,17 @@ C4–C7 与成熟度继续未闭。模型只提供无父绑定 fixture，124 父
 Deviations: none beyond the 124 out.
 
 当前候选已生成：`bp04_protocol.py`、`test_bp04_protocol.py`、`README.md`，4 个 case 全 PASS；
-`R36_BP04_PROTOCOL_C3.md` 记录 124 父矩阵（0/0/124）。独立审查尚未完成，CT414 仍不能 accepted。
+`R36_BP04_PROTOCOL_C3.md` 记录 124 父矩阵（0/0/124）。
+
+## Acceptance
+
+- 语义 reviewer 在 `c6467a57` 判 P1=0；P2 指出 ADR 引错、owner 角色合并、boundary 命名。已修：
+  ADR-001/010（+003）、fact→owner 四角色、boundary_mapping、scope 六维、pending successor 授权、
+  4 个 case。
+- 本切片只提供无父绑定 fixture；8,600 父 C3 全域全 open，本片未关闭任何父。
+- Deviations: 124 父全部 out；current disposition 字段未建模。
+- P3 residual：-O 假绿、测试覆盖窄；均不提升 C3。
+- C3 全域、真实 source/current、合法读取、持久事务、fencing、runtime/Gate 与生产成熟度未闭。
 
 ## Rollback and residual risk
 

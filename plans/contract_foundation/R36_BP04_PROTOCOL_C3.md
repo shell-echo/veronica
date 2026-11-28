@@ -1,9 +1,10 @@
 # r36 bp04 common protocol/pending Context limited C3 reference model
 
 本页记录 CT414 对 bp04 **common type-specific protocol 62 + pending Context assignment 62 = 124 父**
-的 limited C3 reference model：protocol 不选基础设施/不声称 Gate/SLO/成熟度；仅原 owner 写 source
-successor/attempt/receipt；pending Context assignment 绑定 resource key/context/workspace/boundary
-fence 且不可复用。不覆盖 124 父全部要求，也不声明真实 source/current、读取、持久事务、fencing、
+的 limited C3 reference model：protocol 不选基础设施/不编码 Contract/不声称 Gate/SLO/成熟度/
+feasibility；source successor 由 source owner 写、attempt 由 publication 写、inbox attempt 由 inbox
+写、final receipt 由 consumer 写；pending Context assignment 绑定 resource key/context/workspace/
+boundary mapping，显式后继授权才可复用。权威：ADR-BP04-001-R1 + 010-R1（+003）。不覆盖 124 父全部要求，也不声明真实 source/current、读取、持久事务、fencing、
 runtime/Gate、C4–C7 或成熟度。权威：ADR-BP04-002-R1/009-R1。
 
 ## Coverage（124 父逐项）
@@ -140,10 +141,10 @@ runtime/Gate、C4–C7 或成熟度。权威：ADR-BP04-002-R1/009-R1。
 
 ## What the model checks (all shallow/generic)
 
-- scope：不选基础设施、不声称 Gate/SLO/成熟度。
-- owner_writer：仅 original owner 写三类事实。
-- context_assignment：四字段非空。
-- pending_no_reuse：pending 不可复用。
+- scope：六维（infra/Contract encoding/Gate/SLO/maturity/feasibility）全否。
+- owner_writer：fact→owner 四角色（source_owner/publication/inbox/consumer）。
+- context_assignment：resource key/context/workspace/boundary mapping 四字段非空。
+- pending_no_reuse：pending current；复用需显式 successor 授权。
 
 未编码：各 type-specific protocol 的字段/状态机、owner 分离的具体事实、pending→allocation→active
 分步、endpoint 绑定、publication attempt/receipt 内容。

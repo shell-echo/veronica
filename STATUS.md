@@ -1,8 +1,8 @@
 # Veronica 项目状态
 
 [CT414 bp04 common protocol/pending Context limited C3 reference model](plans/CT414_BP04_PROTOCOL_C3.md)
-`in_progress`：bp04 common protocol 62 + pending Context 62 = 124 父的 reference-model（0 encoded/
-0 partial/124 out）与 4 个测试；不声明真实 source/current、读取、事务、fencing、runtime/Gate 或成熟度。
+`accepted`（limited reference-model C3；C3 全域 open）：bp04 common protocol 62 + pending
+Context 62 = 124 父的 reference-model（0 encoded/0 partial/124 out）与 4 个测试。
 
 [CT413 bp04 cleanup proposal/binding/endpoint limited C3 reference model](plans/CT413_BP04_CLEANUP_C3.md)
 `accepted`（limited reference-model C3；C3 全域 open）：bp04 cleanup proposal/binding 147 父的

@@ -8,7 +8,7 @@ independence）+ ADR-BP05-002-R1。
 
 ## Coverage（94 父逐项）
 
-0 encoded / 0 partial / 94 out-of-scope。判据：encoded = 专用谓词；partial = 部分检查；out = 无父
+0 encoded / 1 partial / 93 out-of-scope。判据：encoded = 专用谓词；partial = 部分检查；out = 无父
 专属路径。GateDefinition 为无父绑定 fixture，故全部 out。
 
 | parent | work | phase | status | note |
@@ -47,7 +47,7 @@ independence）+ ADR-BP05-002-R1。
 | O-05-0219 | B5-W0173 | execution | out | generic-fixture-only |
 | O-05-0220 | B5-W0174 | execution | out | generic-fixture-only |
 | O-05-0221 | B5-W0175 | execution | out | generic-fixture-only |
-| O-05-0222 | B5-W0176 | execution | out | generic-fixture-only |
+| O-05-0222 | B5-W0176 | execution | partial | subset only |
 | O-05-0223 | B5-W0177 | execution | out | generic-fixture-only |
 | O-05-0224 | B5-W0178 | execution | out | generic-fixture-only |
 | O-05-0225 | B5-W0179 | execution | out | generic-fixture-only |

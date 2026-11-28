@@ -30,19 +30,19 @@ accepted r36 member11:182-191/203-217/318-345（catalog/result）+ member10:144-
 ## Non-goals and stop conditions
 
 不改 Blueprint/Contract 原表/部署。真实 source/current、合法读取、持久事务、物理 fencing、runtime/Gate、
-C4–C7 与成熟度继续未闭。模型只提供无父绑定 fixture，94 父全部 out。
+C4–C7 与成熟度继续未闭。模型提供 1 父的部分谓词（0222 aggregate override）、93 父 out。
 Deviations: none beyond the 94 out. 停止条件：输入漂移、白名单外改动、测试失败、C3 状态被改变或
 越界声明即停止。
 
 当前候选已生成：`bp05_gate_def.py`、`test_bp05_gate_def.py`、`README.md`，3 个 case 全 PASS；
-`R36_BP05_GATE_DEF_C3.md` 记录 94 父矩阵（0/0/94）。
+`R36_BP05_GATE_DEF_C3.md` 记录 94 父矩阵（0/1/93）。
 
 ## Acceptance
 
 - 语义 reviewer 在 `01cf515b` 判 P1：权威缺 member10、GATES 七项缩写错误。已修：member10 权威、
   opaque catalog gate + 九 branch、verdict 域、independence 六绑定、aggregate-cannot-override、3 个 case。
 - 本切片只提供无父绑定 fixture；8,600 父 C3 全域全 open，本片未关闭任何父。
-- Deviations: 94 父全部 out；13 Gate 闭集/有向无环图、GateDefinitionRevision/GateResult 字段未编码。
+- Deviations: 93 父 out、1 父 partial；13 Gate 闭集/有向无环图、GateDefinitionRevision/GateResult 字段未编码。
 - P3 residual：测试窄、累计口径；均不提升 C3。
 - C3 全域、真实 source/current、合法读取、持久事务、fencing、runtime/Gate 与生产成熟度未闭。
 

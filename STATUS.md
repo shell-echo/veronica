@@ -2,7 +2,7 @@
 
 [CT425 bp05 gate-definitions/execution/independence limited C3 reference model](plans/CT425_BP05_GATE_DEF_C3.md)
 `accepted`（limited reference-model C3；C3 全域 open）：bp05 gate-definitions 36 + execution
-31 + independence 27 = 94 父的 reference-model（0 encoded/0 partial/94 out）与 3 个测试。
+31 + independence 27 = 94 父的 reference-model（0 encoded/1 partial/93 out）与 3 个测试。
 
 [CT424 bp05 evidence/fixtures limited C3 reference model](plans/CT424_BP05_EVIDENCE_C3.md)
 `accepted`（limited reference-model C3；C3 全域 open）：bp05 evidence 47 + fixtures 46 = 93 父的

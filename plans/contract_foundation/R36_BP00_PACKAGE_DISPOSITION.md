@@ -16,7 +16,8 @@ source 表是 [r36_bp00_package_sources.csv](traceability/r36_bp00_package_sourc
 252 source 均来自 r36_bp00_sources：250 个有非空 r36 锚点（236 literal + 14 edit），2 个
 （MR-U0002/MR-U0003）为 superseded/removed、仅 context、不 direct；影响 O-00-1035/0491/0978。
 current_owner 取 BP00 architecture authority（201 行 snapshot packaging scope + 5 行 Contract scope），
-current_applicability 逐父记录 phase/binding_role/subject/required_when。
+current_applicability 逐父记录 phase/binding_role/subject/applicability；applicability 为原父
+legacy 值（r29 期，未重推），不是 r36 新推导。
 
 ## 当前 phase 与边界
 

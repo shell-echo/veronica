@@ -393,7 +393,8 @@ fencing、runtime/Gate、C4–C7 或成熟度。
 
 ## What the fixture premises are (shape-only, not derived)
 
-- ownership：issuer 写自身事实；fact owner 可不同于 original source owner（62/379 合法）。
+- ownership：issuer 写自身事实（caller premise 布尔；模型无 issuer 身份参数）；fact owner 可不同于
+  original source owner（62/379 合法）。
 - enforce：enforcer 不写 own fact。
 - binding：binding role/subject/source ids 非空。
 

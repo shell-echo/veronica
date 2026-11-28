@@ -13,7 +13,8 @@ spec/contract/reference_models/r31_oad_v1/{r31_oad.py,test_r31_oad.py,README.md}
 
 ## Authoritative inputs
 
-r36_r31_oad_disposition.csv（379 父）+ r36_r31_oad_work.csv；权威 r36 member01/04/06/11 + ADR-BP03-001-R6 + ADR-BP03R2-001-R2（r36_r31_oad_sources.csv）。
+r36_r31_oad_disposition.csv（379 父）+ r36_r31_oad_work.csv；权威 r36 member01/04/06/11 + DECISIONS.md（ADR-BP03-001-R6 51、ADR-BP03R2-001-R2 37、无 ADR 74）
+（r36_r31_oad_sources.csv）；member08 在 r31 OAD 为 0 units（其 BP04 全局 97 units 不涉及本片）。
 三谓词为 shape-only，不从 Blueprint 推导；member08 为 0 source units。
 
 ## Model and tests

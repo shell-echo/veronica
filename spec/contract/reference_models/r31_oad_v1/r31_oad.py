@@ -23,7 +23,7 @@ class R31:
         for value in (subject, fact_owner, original_source_owner):
             if not value:
                 raise Rejection("absent-dimension")
-        if issuer_writes_own_facts is None:
+        if not isinstance(issuer_writes_own_facts, bool):
             raise Rejection("absent-dimension")
         # fact_owner may legitimately differ from original_source_owner (62/379 rows in the
         # disposition); the premise only requires the issuer to write its own facts.
@@ -32,7 +32,7 @@ class R31:
         return digest(["ownership", subject, fact_owner, original_source_owner])
 
     def enforce(self, obligation, enforcer, writes_own):
-        if not obligation or not enforcer or writes_own is None:
+        if not obligation or not enforcer or not isinstance(writes_own, bool):
             raise Rejection("absent-dimension")
         if writes_own:
             raise Rejection("enforcer-not-writer")

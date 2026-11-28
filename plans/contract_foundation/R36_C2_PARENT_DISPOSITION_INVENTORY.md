@@ -12,8 +12,8 @@ CT355 更新为当前目录中的显式逐父处置。它只盘点原父身份�
 表内和跨表唯一，共 8,600 行。它们保留各自 r29/r30/r31/r33/r34 范围，不能当 r36
 当前原子总数。r36 新增规范、ADR 全载荷、适用性与传递依赖另须逐源核查。
 
-当前统计纳入同目录下带 legacy_obligation_id 或 obligation_id 的 *_disposition.csv，共 31 张：
-18 张 r36、13 张早期。CT354 的 19 张、CT355 的 20 张、CT356 的 21 张、CT357 的 22 张、CT358 的
+当前统计纳入同目录下带 legacy_obligation_id 或 obligation_id 的 *_disposition.csv，共 32 张：
+19 张 r36、13 张早期。CT354 的 19 张、CT355 的 20 张、CT356 的 21 张、CT357 的 22 张、CT358 的
 23 张、CT359 的 24 张、CT360 的 25 张、CT361 的 26 张、CT362 的 27 张分别由其计划和记录保留为
 历史快照，当前表随着 CT364 新增 r33 Provisioning 逐父处置而更新。所有显式父身份均属于上述原总集；同父在多表出现先去重。
 每域的三列互斥并恰好并回其原父集：先取 r36 身份交集，再取早期有而 r36 无，
@@ -38,12 +38,12 @@ CT355 更新为当前目录中的显式逐父处置。它只盘点原父身份�
 | [bp03r2_obligations.csv](traceability/bp03r2_obligations.csv) | 680 | 680 | 0 | 0 |
 | [bp03r3_obligations.csv](traceability/bp03r3_obligations.csv) | 890 | 890 | 0 | 0 |
 | [bp04_obligations.csv](traceability/bp04_obligations.csv) | 818 | 818 | 0 | 0 |
-| [bp05_obligations.csv](traceability/bp05_obligations.csv) | 860 | 55 | 805 | 0 |
+| [bp05_obligations.csv](traceability/bp05_obligations.csv) | 860 | 860 | 0 | 0 |
 | [r30_grant_obligations.csv](traceability/r30_grant_obligations.csv) | 268 | 268 | 0 | 0 |
 | [r31_oad_obligations.csv](traceability/r31_oad_obligations.csv) | 379 | 379 | 0 | 0 |
 | [r33_provisioning_obligations.csv](traceability/r33_provisioning_obligations.csv) | 190 | 190 | 0 | 0 |
 | [r34_installation_obligations.csv](traceability/r34_installation_obligations.csv) | 214 | 214 | 0 | 0 |
-| 合计（仅旧父） | 8,600 | 7,795 | 805 | 0 |
+| 合计（仅旧父） | 8,600 | 8,600 | 0 | 0 |
 
 数字是当前材料定位结果，不是已完成/还剩的当前原子数，也不允许换算完成百分比。
 即使 BP01 的 1,105 个原父全部有 r36 行，其原规范新增与 C3 case 仍须按已声明边界
@@ -69,7 +69,7 @@ CT355 更新为当前目录中的显式逐父处置。它只盘点原父身份�
 
 ## 已验证与保持开放
 
-已核当前 13 张原父表与 31 张处置表的唯一身份/总集包含、三集合分区、计数、CSV UTF8/LF/列宽/往返、
+已核当前 13 张原父表与 32 张处置表的唯一身份/总集包含、三集合分区、计数、CSV UTF8/LF/列宽/往返、
 所引路径和 whitespace；这只是盘点材料检查，不执行原领域 case。
 真实 source/current/独立信任、合法 ordinary read、原子持久/物理事务、资源硬界、
 runtime/Gate 和全域 C2/C3 仍未闭。无新增平台事实、authority、实现选择或 Gate 结果。

@@ -12,6 +12,8 @@ R36_C2_PARENT_DISPOSITION_INVENTORY.md}、
 traceability/{r36_bp02_sources.csv,r36_bp02_disposition.csv,r36_bp02_work.csv,
 r36_bp02_guards.csv,r36_parent_disposition_inventory.csv}、
 `plans/CT356_DEEPSEEK_HANDOFF_PROMPT.md`。
+仅同步 21 表计数时另触碰 plans/CT355_R36_BP04_CURRENT_DISPOSITION.md 与
+plans/contract_foundation/R36_BP04_DISPOSITION.md；两者接受范围本身不改，已在偏差记录。
 其余原表、Blueprint、Contract、工具和审查记录只读。
 
 ## Authoritative inputs
@@ -32,8 +34,9 @@ BP02R3-001..004-R1 canonical blocks。bp02_sources.csv、bp02_obligations.csv �
 - 仅在父项实际消费 Provider/OAD/Memory/Scenario/Execution 条件时建立 context。CT314 的 48
   Provider 父只登记其直接范围，不把 synthetic 子覆盖扩展到其余 BP02 父。
 - 94 个精确 `source architecture case requirement` 父项对应 95 个 source-unit 引用，其中
-  O-02-0807 有 member03 与 ADR 两个来源。另有 4 个 mandatory case aggregate 父项，均保留
-  `case_requirement` 状态，不能提升为 C6、Gate 或 runtime authority。
+  O-02-0807 有 member03 与 ADR 两个来源。另有 36 个 required architecture case 父项
+  （4 组 BP02R3 ADR 各 9 类），均保留 `case_requirement` 状态，不能提升为 C6、Gate 或
+  runtime authority；两者合计 130 个 case requirement。
 
 ## Non-goals and stop conditions
 
@@ -54,7 +57,10 @@ BP02R3-001..004-R1 canonical blocks。bp02_sources.csv、bp02_obligations.csv �
 与 r36 文件实际区间逐行一致，948 父与 work 一对一，94 个精确 source architecture case 对应
 95 个 source-unit 引用，130 个 case requirement 均保持 open/not_executed。11 个 current ADR
 canonical identity 已写入 `current_adr_id`，BP02-004-R2 与 BP02R3-001-R2 的旧 R1 identity
-只保留在 legacy `adr_id`。这些是作者验证结果，独立审查尚未完成，CT356 仍不能标记 accepted。
+只保留在 legacy `adr_id`。独立审查前的结构复审发现文档 phase 计数与 28 个 BP02R3 ADR 行
+phase/owner 误归，已修正：phase 现为 identity 245、artifact 220、module 140、offering 74、
+test 139、architecture-cases 130，严格集合与字节检查仍通过。独立审查尚未完成，CT356 仍不能
+标记 accepted。
 
 ## Handoff for the next agent
 
@@ -69,5 +75,12 @@ zero-target、replay/unknown/conflict 场景。复核 `current_adr_id`、source�
 ## Rollback, deviations and residual risk
 
 失败保留可审查 diff，已提交修改用新显式 Commit 回滚，不改共享历史。不引入依赖、服务或外部副作用。
-当前无偏差。原子穷尽、跨域传递闭包、全部 C3 规范边、真实 source/current/read、物理事务、
-runtime/Gate 与 C4–C7 仍待，不能以 948 行或文档验证宣称全域完成。
+已记录偏差：(1) candidate 20e9c176 的 R36_BP02_DISPOSITION.md phase 表计数为旧分类
+（282/258/204/66/138）且漏 architecture-cases 行，已按 CSV 实测改为 245/220/140/74/139/130；
+(2) 同一 candidate 将 BP02R3-002/003/004 的 28 个 ADR decision 行归入
+module/provider/skill-lifecycle，与来源 ADR 主题及原 authority_owner 冲突，已按 ADR 主题改为
+offering 8 行、test 20 行（含 zero-target baseline），不动 id/source/work/guard；
+(3) 同一 candidate 为同步 21 表计数改动了白名单外的 CT355 计划与 R36_BP04_DISPOSITION.md，
+仅措辞/盘点数，已纳入本计划偏差记录。
+原子穷尽、跨域传递闭包、全部 C3 规范边、真实 source/current/read、物理事务、runtime/Gate
+与 C4–C7 仍待，不能以 948 行或文档验证宣称全域完成。

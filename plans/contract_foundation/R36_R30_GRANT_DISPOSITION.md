@@ -19,11 +19,15 @@ r36 逐字存在、5 个改写（member01 OA 行、member04 559-570、ADR R2→R
 ADR-BP03-001-R6 block + 行号定位。原 phase 是 multi-value 阶段集，保留在 `phase` 列；
 current_phase 按下列显式优先级归一为 family：
 
-`all` → c3-meta > admission > source-read > authorization > create-spawn > 含 grant_successor →
-derive > postcreate_use → postcreate > 仅 derive_root/derive_child 或 replay/reconcile → reconcile`。
+```text
+all → c3-meta > admission > source-read > authorization > create-spawn
+  > 含 grant_successor → derive > postcreate_use → postcreate
+  > 仅 derive_root/derive_child 或 replay/reconcile → reconcile
+```
+
 （`derive` 只覆盖含 grant_successor 的行；仅 derive_root/derive_child 的行归 reconcile。）
 
-current_applicability 记录 family + original_phase。current_owner 取 fact_owner；7 个占位/角色 owner 加 `UNRESOLVED-OWNER:` 前缀。work 的 8 列逐值
+current_applicability 记录 family + original_phase。current_owner 取 disposition.current_owner（其中 7 行为 fact_owner 加 `UNRESOLVED-OWNER:` 前缀）。work 的 8 列逐值
 复制原 17 列（phase=current_phase、requirement=field_or_predicate、title=subject、consumer=consumer、
 normal=required_when、single_fault=on_failure、applicability=current_applicability、
 current_owner=fact_owner）；unknown/replay/phase_error/remaining/existing_subcoverage 是单一模板，
@@ -35,11 +39,11 @@ current_owner=fact_owner）；unknown/replay/phase_error/remaining/existing_subc
 |---|---:|---|
 | create-spawn | 141 | Creation/spawn 绑定 exact proposal、root/child identity、writer exclusion 与 current grant consumption。 |
 | derive | 31 | Grant/root/child/successor derivation 保 exact identity/lineage/parent/acyclic authority。 |
-| postcreate | 27 | Post-create use 在自身边界消费 one exact current grant/leaf；不扩权/不 replay。 |
+| postcreate | 27 | Post-create use 在自身边界消费 one exact current grant/current disposition；不扩权/不 replay。 |
 | source-read | 26 | Protected source read 使用 exact current source/currentness/disclosure；不替代。 |
 | admission | 25 | Grant admission 使用 exact current admission/authorization decision；不自授/绕过。 |
 | reconcile | 11 | Reconcile/replay 保 committed facts 与 one exact current result；不二次 claim。 |
-| authorization | 5 | OperationAuthorizationDecision consumption 使用 exact current audience/lineage；无隐藏跨 owner commit。 |
+| authorization | 5 | OperationAuthorizationDecision issuance/consumption 使用 exact current actor/lineage/operation/target；无隐藏跨 owner commit。 |
 | c3-meta | 2 | C3/canonical 规划行（`all`）；不是 r36 predicate，not executed。 |
 
 全部 268 行仍 `c3_status=open`、`case_status=not_executed`；case_requirement 保持 not_executed。
@@ -54,7 +58,8 @@ current_owner=fact_owner）；unknown/replay/phase_error/remaining/existing_subc
 `G-r30-reconcile`（11 父）约束 reconcile/replay。
 `G-r30-authorization`（5 父）约束 operation authorization consumption。
 
-7 个 guard 覆盖 266 父；c3-meta 2 父未建立跨域 guard。guard 是 semantic-family 条件索引，
+7 个 guard 覆盖 266 父；c3-meta 2 父未建立跨域 guard。每行只挂主 family guard；原 phase 含多个
+family 的行，secondary family 条件未单独挂 guard（133/268 行属此类），不得读成完整条件覆盖。guard 是 semantic-family 条件索引，
 不是 phase 覆盖证明；混合 family 的 guard owner 写“各具体type原owner分别约束”，不冒充单一 writer。
 
 ## 验证范围

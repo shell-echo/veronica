@@ -233,11 +233,11 @@ out = 无代码路径；均未关闭。
 
 ## What the model checks (all shallow/partial)
 
-- port：port_id/namespace 非空。
-- revision：port_id/revision 非空且不得携带 profile。
-- profile：profile_id/port_revision 非空。
-- profile_set：显式、无重复。
-- checkpoint：必须 current。
+- port：port_id/namespace 必须非空字符串，digest 含 namespace。
+- revision：从 port digest + revision 派生（不同 namespace 不碰撞），不得携带 profile。
+- profile：从 profile_id + revision digest 派生。
+- profile_set：显式、无重复、拒绝 latest/current/*。
+- checkpoint：必须是 bool 且为 true。
 
 未编码：PortId/PortRevision 的 authority-issued 完整性、namespace 规则/reserved prefix、Profile 与
 revision 的 1:1 约束、CPPR 的 compound identity 完整性、classification/checkpoint 的 current 证明、

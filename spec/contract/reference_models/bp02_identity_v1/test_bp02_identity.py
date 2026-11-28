@@ -26,10 +26,12 @@ def expect(code, fn, *a, **k):
 @case
 def port_revision_profile():
     p = IdentityScope()
-    assert len(p.port("port-1", "bp02")) == 64
-    assert len(p.revision("port-1", "r1", None)) == 64
-    expect("revision-embeds-profile", p.revision, "port-1", "r1", "profile-1")
-    assert len(p.profile("profile-1", "r1")) == 64
+    port_a = p.port("port-1", "ns-a")
+    port_b = p.port("port-1", "ns-b")
+    assert port_a != port_b and len(port_a) == 64
+    assert p.revision(port_a, "r1") != p.revision(port_b, "r1")
+    expect("revision-embeds-profile", p.revision, port_a, "r1", "profile-1")
+    assert len(p.profile("profile-1", p.revision(port_a, "r1"))) == 64
 
 
 @case
@@ -38,6 +40,7 @@ def profile_set_explicit():
     assert p.profile_set(["p1", "p2"], True) == ["p1", "p2"]
     expect("profile-set-not-explicit", p.profile_set, ["p1"], False)
     expect("profile-set-duplicate", p.profile_set, ["p1", "p1"], True)
+    expect("profile-set-not-exact", p.profile_set, ["latest"], True)
 
 
 @case
@@ -45,13 +48,14 @@ def checkpoint_current():
     p = IdentityScope()
     assert p.checkpoint(True) is True
     expect("checkpoint-not-current", p.checkpoint, False)
+    expect("absent-dimension", p.checkpoint, "yes")
 
 
 @case
 def absent_dimensions():
     p = IdentityScope()
-    expect("absent-dimension", p.port, None, "bp02")
-    expect("absent-dimension", p.revision, "p", None, None)
+    expect("absent-dimension", p.port, None, "ns")
+    expect("absent-dimension", p.revision, None, "r1")
     expect("absent-dimension", p.profile, "p", None)
     expect("absent-dimension", p.checkpoint, None)
 

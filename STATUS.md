@@ -1,8 +1,8 @@
 # Veronica 项目状态
 
 [CT388 bp02 identity/scope/classification/checkpoint limited C3 reference model](plans/CT388_BP02_IDENTITY_C3.md)
-`in_progress`：bp02 identity/scope/classification/checkpoint 216 父的 reference-model（0 encoded/
-8 partial/208 out）与 4 个测试；不声明真实 source/current、读取、事务、fencing、runtime/Gate 或成熟度。
+`accepted`（limited reference-model C3；C3 全域 open）：bp02 identity/scope/classification/
+checkpoint 216 父的 reference-model（0 encoded/8 partial/208 out）与 4 个测试。
 
 [CT387 bp02 artifact/transformation/skill-content limited C3 reference model](plans/CT387_BP02_ARTIFACT_C3.md)
 `accepted`（limited reference-model C3；C3 全域 open）：bp02 artifact/transformation/skill-content

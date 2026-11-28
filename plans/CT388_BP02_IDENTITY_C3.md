@@ -1,6 +1,6 @@
 # CT388 bp02 identity/scope/classification/checkpoint limited C3 reference model
 
-`in_progress`。目标：为 bp02 的 **identity/scope/classification/checkpoint 216 父**建立有限 C3 参考模型
+`accepted`（limited reference-model C3；C3 全域仍 open）。目标：为 bp02 的 **identity/scope/classification/checkpoint 216 父**建立有限 C3 参考模型
 与测试：Port/Revision/Profile/CPPR 身份、Profile 不跨 revision、ProfileSet 显式有限、checkpoint
 current。范围仅 reference model，不声明真实 source/current、读取、事务、fencing、runtime/Gate 或成熟度。
 
@@ -32,7 +32,16 @@ accepted r36 member02/03/09 等与 bp02 ADR；CT356 的 identity 216 父。
 C4–C7 与成熟度继续未闭。模型与测试只证明 8 父的部分谓词、208 父 out。
 
 当前候选已生成：`bp02_identity.py`、`test_bp02_identity.py`、`README.md`，4 个 case 全 PASS；
-`R36_BP02_IDENTITY_C3.md` 记录 216 父矩阵（0/8/208）。独立审查尚未完成，CT388 仍不能 accepted。
+`R36_BP02_IDENTITY_C3.md` 记录 216 父矩阵（0/8/208）。
+
+## Acceptance
+
+- 结构 reviewer 在 `9ceb968a` 指出 40 块状 partial、导语过称；语义 reviewer 指出 identity 派生碰撞、
+  ProfileSet 非 exact、checkpoint 恒真。已修：矩阵 0/8/208、port→revision→profile 链式派生、
+  latest/current/* 拒绝、bool checkpoint。
+- 本切片只声明 8 父的部分谓词、208 父 out；948 行 bp02 c3_status/case_status 不变（全 open）。
+- P3 residual：接受任意真值、-O 假绿、6,982 措辞；均不提升 C3。
+- C3 全域、真实 source/current、合法读取、持久事务、fencing、runtime/Gate 与生产成熟度未闭。
 
 ## Rollback and residual risk
 

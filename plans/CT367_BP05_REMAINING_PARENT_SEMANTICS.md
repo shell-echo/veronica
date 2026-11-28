@@ -25,7 +25,7 @@ revision/END）。805 父按 section 归一为 16 family。
 
 - 保留原 16 列；追加 current owner、phase、phase rule、applicability、source、work、guard 与状态。
 - source 逐 unit 重锚 r36：237 literal、3 edit；DECISIONS 按 ADR block + 行号定位。
-- 805 父按 section 分 16 phase；每父一条 work；guard 按 family 挂载。
+- 805 父按 section 分 17 phase；每父一条 work；guard 按 family 挂载。
 - case_requirement 保持原 case 语义，不提升 C6/Gate/runtime。
 
 ## Non-goals and stop conditions
@@ -41,9 +41,10 @@ canonical 边界、source/work/parent/guard direct 列对、case not_executed、
 round-trip、路径与 `git diff --check`。两位未参与写入者审查精确 candidate。
 
 当前候选已生成：disposition 805 行×27 列、work 805 行×21 列、source 240 行×21 列、guard
-16 行×14 列；16 phase（applicability 141、gate-catalog 128、subject-branches 86、freeze-activation 63、
+16 行×14 列；17 phase（applicability 141、gate-catalog 128、subject-branches 86、freeze-activation 58、
 evaluation 59、assessment-env 53、evidence 47、fixtures 46、gate-definitions 36、execution 31、
-independence 27、cleanup 26、freeze-input 22、workspace 19、compatibility 12、runtime 9）；805 行
+independence 27、cleanup 26、freeze-input 22、workspace 19、compatibility 12、runtime 10、
+adr-normative 4）；805 行
 全 open/not_executed；237 literal/3 edit；source↔work↔parent↔guard direct 列对、CSV UTF-8/LF/
 列宽/round-trip 均通过。独立审查尚未完成，CT367 仍不能 accepted。
 

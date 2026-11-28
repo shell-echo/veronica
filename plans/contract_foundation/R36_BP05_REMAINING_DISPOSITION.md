@@ -16,8 +16,10 @@ runtime/Gate。
 guard 表是 [r36_bp05_remaining_guards.csv](traceability/r36_bp05_remaining_guards.csv)。
 
 240 source：237 literal_equal、3 blueprint_revision_or_current_edit；DECISIONS 按 4 个 BP05
-canonical ADR block + 行号定位。current_owner 取 authority_owner，current_applicability 逐父记录
-phase/binding_role/subject/applicability。
+canonical ADR block + 行号定位。158 个有父 unit 填 direct_work_ids，82 个无父 metadata/结构行保持空。
+current_owner 取 authority_owner：315/805 是显式占位（Gate Result issuer、各 type owner、Witness
+producer、Evidence producer、support owner、上游 issuer 待 C3 证明），须按未定 owner 读。
+current_applicability 逐父记录 phase/binding_role/subject/applicability。
 
 ## 当前 phase 与边界
 
@@ -26,7 +28,7 @@ phase/binding_role/subject/applicability。
 | applicability | 141 | Obligation applicability/coverage 绑定 exact subject/action 与 GateDefinition scope；unknown 非 N/A。 |
 | gate-catalog | 128 | Closed Gate catalog/directed dependencies exact 且 acyclic。 |
 | subject-branches | 86 | Closed Gate subject branches exact 且互斥；不扩 branch。 |
-| freeze-activation | 63 | Freeze decision/activation/deployment/maturity exact；eligibility 不是 activation。 |
+| freeze-activation | 58 | Freeze decision/activation/deployment/maturity exact；eligibility 不是 activation。 |
 | evaluation | 59 | Post-freeze scenario/product Evaluation 使用 exact current evidence 与一个 immutable result。 |
 | assessment-env | 53 | Assessment environment ownership/exact matching exact；不替代环境。 |
 | evidence | 47 | Evidence integrity/authenticity/current use exact 且 current。 |
@@ -38,13 +40,14 @@ phase/binding_role/subject/applicability。
 | freeze-input | 22 | Exact freeze-input matrix 绑定每个 input/owner/current。 |
 | workspace | 19 | Workspace writer allocation acceptance 保 exact writer ownership。 |
 | compatibility | 12 | Compatibility/support commitments 显式且有界。 |
-| runtime | 9 | Runtime composition/architecture completeness 只 disposition，不声明 runtime/Gate。 |
+| runtime | 10 | Runtime composition/architecture completeness 只 disposition，不声明 runtime/Gate。 |
+| adr-normative | 4 | BP05 ADR Alternatives/tradeoffs 规范内容；rejected alternatives 显式。 |
 
 全部 805 行仍 `c3_status=open`、`case_status=not_executed`。
 
 ## Guard catalog
 
-16 个 guard 与 16 phase 一一对应（applicability 141、gate-catalog 128、subject-branches 86、
+17 个 guard 与 17 phase 一一对应（applicability 141、gate-catalog 128、subject-branches 86、
 freeze-activation 63、evaluation 59、assessment-env 53、evidence 47、fixtures 46、gate-definitions 36、
 execution 31、independence 27、cleanup 26、freeze-input 22、workspace 19、compatibility 12、
 runtime 9）。guard 是 semantic-family 条件索引，不是 phase 覆盖证明。

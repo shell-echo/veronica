@@ -9,51 +9,51 @@ C4–C7 或成熟度。
 
 ## Coverage（216 父逐项）
 
-0 encoded / 40 partial / 176 out-of-scope。判据：encoded = 专用谓词；partial = 仅通用前置/部分检查；
+0 encoded / 8 partial / 208 out-of-scope。判据：encoded = 专用谓词；partial = 仅通用前置/部分检查；
 out = 无代码路径；均未关闭。
 
 | parent | work | phase | status | note |
 |---|---|---|---|---|
-| O-02-0001 | R5W-0001 | identity/scope/classification/checkpoint | partial | subset only |
-| O-02-0002 | R5W-0002 | identity/scope/classification/checkpoint | partial | subset only |
-| O-02-0003 | R5W-0003 | identity/scope/classification/checkpoint | partial | subset only |
-| O-02-0004 | R5W-0004 | identity/scope/classification/checkpoint | partial | subset only |
-| O-02-0005 | R5W-0005 | identity/scope/classification/checkpoint | partial | subset only |
+| O-02-0001 | R5W-0001 | identity/scope/classification/checkpoint | out | not modeled |
+| O-02-0002 | R5W-0002 | identity/scope/classification/checkpoint | out | not modeled |
+| O-02-0003 | R5W-0003 | identity/scope/classification/checkpoint | out | not modeled |
+| O-02-0004 | R5W-0004 | identity/scope/classification/checkpoint | out | not modeled |
+| O-02-0005 | R5W-0005 | identity/scope/classification/checkpoint | out | not modeled |
 | O-02-0006 | R5W-0006 | identity/scope/classification/checkpoint | partial | subset only |
 | O-02-0007 | R5W-0007 | identity/scope/classification/checkpoint | partial | subset only |
 | O-02-0008 | R5W-0008 | identity/scope/classification/checkpoint | partial | subset only |
 | O-02-0009 | R5W-0009 | identity/scope/classification/checkpoint | partial | subset only |
 | O-02-0010 | R5W-0010 | identity/scope/classification/checkpoint | partial | subset only |
-| O-02-0011 | R5W-0011 | identity/scope/classification/checkpoint | partial | subset only |
+| O-02-0011 | R5W-0011 | identity/scope/classification/checkpoint | out | not modeled |
 | O-02-0012 | R5W-0012 | identity/scope/classification/checkpoint | partial | subset only |
-| O-02-0013 | R5W-0013 | identity/scope/classification/checkpoint | partial | subset only |
+| O-02-0013 | R5W-0013 | identity/scope/classification/checkpoint | out | not modeled |
 | O-02-0014 | R5W-0014 | identity/scope/classification/checkpoint | partial | subset only |
-| O-02-0015 | R5W-0015 | identity/scope/classification/checkpoint | partial | subset only |
-| O-02-0016 | R5W-0016 | identity/scope/classification/checkpoint | partial | subset only |
-| O-02-0017 | R5W-0017 | identity/scope/classification/checkpoint | partial | subset only |
-| O-02-0018 | R5W-0018 | identity/scope/classification/checkpoint | partial | subset only |
-| O-02-0019 | R5W-0019 | identity/scope/classification/checkpoint | partial | subset only |
-| O-02-0020 | R5W-0020 | identity/scope/classification/checkpoint | partial | subset only |
-| O-02-0021 | R5W-0021 | identity/scope/classification/checkpoint | partial | subset only |
-| O-02-0022 | R5W-0022 | identity/scope/classification/checkpoint | partial | subset only |
+| O-02-0015 | R5W-0015 | identity/scope/classification/checkpoint | out | not modeled |
+| O-02-0016 | R5W-0016 | identity/scope/classification/checkpoint | out | not modeled |
+| O-02-0017 | R5W-0017 | identity/scope/classification/checkpoint | out | not modeled |
+| O-02-0018 | R5W-0018 | identity/scope/classification/checkpoint | out | not modeled |
+| O-02-0019 | R5W-0019 | identity/scope/classification/checkpoint | out | not modeled |
+| O-02-0020 | R5W-0020 | identity/scope/classification/checkpoint | out | not modeled |
+| O-02-0021 | R5W-0021 | identity/scope/classification/checkpoint | out | not modeled |
+| O-02-0022 | R5W-0022 | identity/scope/classification/checkpoint | out | not modeled |
 | O-02-0023 | R5W-0023 | identity/scope/classification/checkpoint | partial | subset only |
-| O-02-0024 | R5W-0024 | identity/scope/classification/checkpoint | partial | subset only |
-| O-02-0025 | R5W-0025 | identity/scope/classification/checkpoint | partial | subset only |
-| O-02-0026 | R5W-0026 | identity/scope/classification/checkpoint | partial | subset only |
-| O-02-0027 | R5W-0027 | identity/scope/classification/checkpoint | partial | subset only |
-| O-02-0028 | R5W-0028 | identity/scope/classification/checkpoint | partial | subset only |
-| O-02-0029 | R5W-0029 | identity/scope/classification/checkpoint | partial | subset only |
-| O-02-0030 | R5W-0030 | identity/scope/classification/checkpoint | partial | subset only |
-| O-02-0031 | R5W-0031 | identity/scope/classification/checkpoint | partial | subset only |
-| O-02-0032 | R5W-0032 | identity/scope/classification/checkpoint | partial | subset only |
-| O-02-0033 | R5W-0033 | identity/scope/classification/checkpoint | partial | subset only |
-| O-02-0034 | R5W-0034 | identity/scope/classification/checkpoint | partial | subset only |
-| O-02-0035 | R5W-0035 | identity/scope/classification/checkpoint | partial | subset only |
-| O-02-0036 | R5W-0036 | identity/scope/classification/checkpoint | partial | subset only |
-| O-02-0037 | R5W-0037 | identity/scope/classification/checkpoint | partial | subset only |
-| O-02-0038 | R5W-0038 | identity/scope/classification/checkpoint | partial | subset only |
-| O-02-0039 | R5W-0039 | identity/scope/classification/checkpoint | partial | subset only |
-| O-02-0040 | R5W-0040 | identity/scope/classification/checkpoint | partial | subset only |
+| O-02-0024 | R5W-0024 | identity/scope/classification/checkpoint | out | not modeled |
+| O-02-0025 | R5W-0025 | identity/scope/classification/checkpoint | out | not modeled |
+| O-02-0026 | R5W-0026 | identity/scope/classification/checkpoint | out | not modeled |
+| O-02-0027 | R5W-0027 | identity/scope/classification/checkpoint | out | not modeled |
+| O-02-0028 | R5W-0028 | identity/scope/classification/checkpoint | out | not modeled |
+| O-02-0029 | R5W-0029 | identity/scope/classification/checkpoint | out | not modeled |
+| O-02-0030 | R5W-0030 | identity/scope/classification/checkpoint | out | not modeled |
+| O-02-0031 | R5W-0031 | identity/scope/classification/checkpoint | out | not modeled |
+| O-02-0032 | R5W-0032 | identity/scope/classification/checkpoint | out | not modeled |
+| O-02-0033 | R5W-0033 | identity/scope/classification/checkpoint | out | not modeled |
+| O-02-0034 | R5W-0034 | identity/scope/classification/checkpoint | out | not modeled |
+| O-02-0035 | R5W-0035 | identity/scope/classification/checkpoint | out | not modeled |
+| O-02-0036 | R5W-0036 | identity/scope/classification/checkpoint | out | not modeled |
+| O-02-0037 | R5W-0037 | identity/scope/classification/checkpoint | out | not modeled |
+| O-02-0038 | R5W-0038 | identity/scope/classification/checkpoint | out | not modeled |
+| O-02-0039 | R5W-0039 | identity/scope/classification/checkpoint | out | not modeled |
+| O-02-0040 | R5W-0040 | identity/scope/classification/checkpoint | out | not modeled |
 | O-02-0041 | R5W-0041 | identity/scope/classification/checkpoint | out | not modeled |
 | O-02-0042 | R5W-0042 | identity/scope/classification/checkpoint | out | not modeled |
 | O-02-0043 | R5W-0043 | identity/scope/classification/checkpoint | out | not modeled |
@@ -253,6 +253,6 @@ Python 3.9。
 ## Boundaries
 
 - reference model，不是真实执行；identity/checkpoint 是 fixture premise。
-- 948 行 bp02 C3 全 open；216 父（0 encoded/40 partial）有本片子覆盖、176 父 out；本片未动 8,384 父；
+- 948 行 bp02 C3 全 open；216 父（0 encoded/8 partial）有本片子覆盖、208 父 out；本片未动 8,384 父；
   其余 6,982 父（48 bp02 provider + 6,934 其他域）仍 open。
 - 不可由本页提升 C3 完成、C4–C7、Gate、runtime 或生产成熟度。

@@ -29,10 +29,10 @@ accepted r36 member02/03/09 等与 bp02 ADR；CT356 的 identity 216 父。
 ## Non-goals and stop conditions
 
 不改 Blueprint/Contract 原表/部署。真实 source/current、合法读取、持久事务、物理 fencing、runtime/Gate、
-C4–C7 与成熟度继续未闭。模型与测试只证明 40 父的部分谓词、176 父 out。
+C4–C7 与成熟度继续未闭。模型与测试只证明 8 父的部分谓词、208 父 out。
 
 当前候选已生成：`bp02_identity.py`、`test_bp02_identity.py`、`README.md`，4 个 case 全 PASS；
-`R36_BP02_IDENTITY_C3.md` 记录 216 父矩阵（0/40/176）。独立审查尚未完成，CT388 仍不能 accepted。
+`R36_BP02_IDENTITY_C3.md` 记录 216 父矩阵（0/8/208）。独立审查尚未完成，CT388 仍不能 accepted。
 
 ## Rollback and residual risk
 

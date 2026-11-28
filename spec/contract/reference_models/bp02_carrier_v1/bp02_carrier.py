@@ -36,7 +36,12 @@ class DecisionCarrier:
             for name in BINDINGS:
                 if expected.get(name) != bindings.get(name):
                     raise Rejection("binding-mismatch")
+        if key != bindings["idempotency"]:
+            raise Rejection("key-idempotency-mismatch")
         ref = digest(["decision", [bindings[n] for n in BINDINGS], expected_absence])
+        prior = self.bindings.get(key)
+        if prior is not None and prior[0] != ref:
+            raise Rejection("bind-conflict")
         self.bindings[key] = (ref, bindings["payload_digest"])
         return ref
 
@@ -51,7 +56,9 @@ class DecisionCarrier:
         if not key or not payload_digest or outcome not in ("positive", "denied", "unresolved"):
             raise Rejection("absent-dimension")
         bound = self.bindings.get(key)
-        if bound is not None and bound[1] != payload_digest:
+        if bound is None:
+            raise Rejection("not-bound")
+        if bound[1] != payload_digest:
             raise Rejection("bind-mismatch")
         prior = self.heads.get(key) or self.negatives.get(key)
         if prior is not None and prior != (payload_digest, outcome):

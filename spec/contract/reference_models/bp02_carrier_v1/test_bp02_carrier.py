@@ -32,28 +32,41 @@ def bindings():
 @case
 def normal_bind_and_replay():
     p = DecisionCarrier()
-    assert len(p.bind("k", bindings(), True)) == 64
-    assert p.replay("k", "payload_digest-v1", "positive") == "positive"
-    assert p.replay("k", "payload_digest-v1", "positive") == "positive"
+    assert len(p.bind("idempotency-v1", bindings(), True)) == 64
+    assert p.replay("idempotency-v1", "payload_digest-v1", "positive") == "positive"
+    assert p.replay("idempotency-v1", "payload_digest-v1", "positive") == "positive"
 
 
 @case
 def missing_binding():
     b = bindings(); del b["scope"]
-    expect("binding-missing", DecisionCarrier().bind, "k", b, True)
+    expect("binding-missing", DecisionCarrier().bind, "idempotency-v1", b, True)
 
 
 @case
 def replaced_binding_rejected():
     expected = bindings()
     changed = bindings(); changed["actor"] = "mallory"
-    expect("binding-mismatch", DecisionCarrier().bind, "k", changed, True, expected)
-    assert len(DecisionCarrier().bind("k", bindings(), True, expected)) == 64
+    expect("binding-mismatch", DecisionCarrier().bind, "idempotency-v1", changed, True, expected)
+    assert len(DecisionCarrier().bind("idempotency-v1", bindings(), True, expected)) == 64
 
 
 @case
 def absent_expected_absence():
-    expect("absent-dimension", DecisionCarrier().bind, "k", bindings(), None)
+    expect("absent-dimension", DecisionCarrier().bind, "idempotency-v1", bindings(), None)
+
+
+@case
+def key_must_be_idempotency():
+    expect("key-idempotency-mismatch", DecisionCarrier().bind, "k", bindings(), True)
+
+
+@case
+def rebind_conflict():
+    p = DecisionCarrier()
+    p.bind("idempotency-v1", bindings(), True)
+    changed = bindings(); changed["actor"] = "other"
+    expect("bind-conflict", p.bind, "idempotency-v1", changed, True)
 
 
 @case
@@ -64,25 +77,32 @@ def co_commit_all_or_none():
 
 
 @case
+def unbound_replay_rejected():
+    expect("not-bound", DecisionCarrier().replay, "k", "d1", "positive")
+
+
+@case
 def bind_replay_association():
     p = DecisionCarrier()
-    p.bind("k", bindings(), True)
-    expect("bind-mismatch", p.replay, "k", "other-payload", "positive")
+    p.bind("idempotency-v1", bindings(), True)
+    expect("bind-mismatch", p.replay, "idempotency-v1", "other-payload", "positive")
 
 
 @case
 def replay_conflict_positive():
     p = DecisionCarrier()
-    p.replay("k", "d1", "positive")
-    expect("replay-conflict", p.replay, "k", "d2", "positive")
-    expect("replay-conflict", p.replay, "k", "d1", "denied")
+    p.bind("idempotency-v1", bindings(), True)
+    p.replay("idempotency-v1", "payload_digest-v1", "positive")
+    expect("replay-conflict", p.replay, "idempotency-v1", "payload_digest-v1", "denied")
 
 
 @case
 def denied_stays_negative_not_head():
     p = DecisionCarrier()
-    assert p.replay("k", "d1", "denied") == "denied"
-    assert "k" not in p.heads and p.negatives["k"] == ("d1", "denied")
+    p.bind("idempotency-v1", bindings(), True)
+    assert p.replay("idempotency-v1", "payload_digest-v1", "denied") == "denied"
+    assert "idempotency-v1" not in p.heads
+    assert p.negatives["idempotency-v1"] == ("payload_digest-v1", "denied")
     assert p.negative_is_not_transition(True, False) is True
     expect("negative-as-positive", p.negative_is_not_transition, True, True)
 

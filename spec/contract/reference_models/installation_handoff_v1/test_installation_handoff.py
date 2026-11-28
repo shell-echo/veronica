@@ -58,7 +58,10 @@ def unknown_handoff_rejected():
 @case
 def revalidate_boundaries():
     p = Handoff()
-    assert p.revalidate("Lineage Authority", "handoff_read", True, True, True, True, True) == p.revalidate("Lineage Authority", "handoff_read", True, True, True, True, True)
+    a = p.revalidate("Lineage Authority", "handoff_read", True, True, True, True, True)
+    assert a == p.revalidate("Lineage Authority", "handoff_read", True, True, True, True, True)
+    b = p.revalidate("Lineage Authority", "handoff_read", "a", "b", "c", "d", "e")
+    assert a != b
     expect("unknown-boundary", p.revalidate, "Lineage Authority", "other", True, True, True, True, True)
 
 

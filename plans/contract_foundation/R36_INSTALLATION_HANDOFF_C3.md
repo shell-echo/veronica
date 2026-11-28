@@ -1,15 +1,16 @@
 # r36 installation handoff/handoff-read limited C3 reference model
 
 本页记录 CT375 对 installation handoff 17 + handoff_read 15 = 32 父的 limited C3 reference model：
-consumer 必须独立核 Lineage/BP03 exact current committed result、durable local closure、matching
-terminal claim、publication 与 expected-audit 收敛后才普通使用 roots；每个 owner 在自身 handoff/
-handoff_read 独立重验 delegation/material/claim/Lineage/BP03 current；final-read 只允许 mandate 指定
-read-only recipient 与精确 representation，不赋 write 或 general read。不覆盖 32 父全部要求，也不
-声明真实 source/current、读取、持久事务、fencing、runtime/Gate、C4–C7 或成熟度。
+consumer 必须独立核 Lineage/BP03 exact current committed result、各自 durable local closure、
+matching terminal claim、publication 与 expected-audit 逐项收敛后才普通使用 roots；每个 owner 在
+自身 handoff/handoff_read 边界独立重验 delegation/material/claim/Lineage/BP03 current；final-read
+只允许 mandate 指定 read-only recipient 与精确 representation，不赋 write 或 general read。不覆盖
+32 父全部要求，也不声明真实 source/current、读取、持久事务、fencing、runtime/Gate、C4–C7 或
+成熟度。
 
 ## Coverage（32 父逐项）
 
-10 encoded / 22 partial / 0 out-of-scope。partial 表示只编码子集谓词；partial/encoded 均未关闭。
+10 encoded / 21 partial / 1 out-of-scope。partial/encoded/out 均未关闭；out 表示本参考模型未实现。
 
 | parent | work | phase | status | note |
 |---|---|---|---|---|
@@ -32,7 +33,7 @@ read-only recipient 与精确 representation，不赋 write 或 general read。�
 | IN34-O148 | IW-W0148 | handoff | encoded | predicate encoded |
 | IN34-O149 | IW-W0149 | handoff_read | encoded | predicate encoded |
 | IN34-O150 | IW-W0150 | handoff_read | encoded | predicate encoded |
-| IN34-O151 | IW-W0151 | handoff_read | partial | subset only |
+| IN34-O151 | IW-W0151 | handoff_read | out | not modeled |
 | IN34-O152 | IW-W0152 | handoff_read | partial | subset only |
 | IN34-O153 | IW-W0153 | handoff_read | encoded | predicate encoded |
 | IN34-O205 | IW-W0205 | handoff | partial | subset only |
@@ -48,19 +49,22 @@ read-only recipient 与精确 representation，不赋 write 或 general read。�
 
 ## What the model actually encodes
 
-- consume：consumer 必须等于 expected；lineage/bp03 current、closure、claim、publication、audits
-  全为真才返回 digest；None → unknown-handoff，false → handoff-not-converged。
-- revalidate：owner 仅 Lineage/BP03；5 个 current 维任一 None → absent，false → stale-current。
-- final_read：recipient 精确、representation 精确、write/general-read 拒绝。
+- consume：consumer 必须等于 expected；lineage/bp03 current、lineage/bp03 closure、claim、
+  publication 全为真；audits 必须是全真非空列表；None/空 → unknown-handoff，false →
+  handoff-not-converged。
+- revalidate：owner 仅 Lineage/BP03；boundary ∈ handoff/handoff_read；5 个 current 维非 None 且
+  必须为真；返回 digest 绑定 owner+boundary+5 维输入。
+- final_read：recipient 精确、representation 精确非空、privilege 必须为 read。
 
-未编码：owner 各自 write/handoff 边界的独立重验路径、durable closure 的真实耐久性、expected-audit
-obligation 的逐项收敛、mandate admission 的 current 证明。
+未编码：old observation / signed historic receipt / cached claim 的结构拒斥、ordinary-use 门禁、
+mandate 指定 recipient 的 current 证明、durable closure 的真实耐久性、expected-audit obligation
+的逐项来源。
 
 ## Tests
 
-test_installation_handoff.py 8 个 case：normal consume、wrong consumer、stale handoff、unknown
-handoff、revalidate all current、revalidate stale/absent、final-read recipient/representation、
-final-read no write/general。
+test_installation_handoff.py 8 个 case：normal consume、wrong consumer、7 类 single-fault、unknown
+handoff、revalidate boundary/current、revalidate stale/absent、final-read recipient/representation、
+final-read only read。
 运行 python3 spec/contract/reference_models/installation_handoff_v1/test_installation_handoff.py →
 PASS 8 / FAILED 0；需默认解释器（非 -O）。本机 Docker 不可用（docker: command not found），按用户
 规则使用本机 Python 3.9。
@@ -68,6 +72,6 @@ PASS 8 / FAILED 0；需默认解释器（非 -O）。本机 Docker 不可用（d
 ## Boundaries
 
 - reference model，不是真实执行；consumer/owner/mandate 是 fixture premise。
-- 214 行 installation C3 全 open；32 父中 32 父（10 encoded/22 partial）有本片子覆盖；本片未动
-  8,568 父；其余 88 个 installation 父与 8,386 个其他域父仍 open。
+- 214 行 installation C3 全 open；32 父中 31 父（10 encoded/21 partial）有本片子覆盖、1 父 out；
+  本片未动 8,568 父；其余 88 个 installation 父无本片覆盖（C3 仍全 open），8,386 个其他域父仍 open。
 - 不可由本页提升 C3 完成、C4–C7、Gate、runtime 或生产成熟度。

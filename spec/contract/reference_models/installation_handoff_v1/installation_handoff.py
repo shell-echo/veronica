@@ -51,7 +51,8 @@ class Handoff:
                 raise Rejection("absent-dimension")
             if not value:
                 raise Rejection("stale-current")
-        return digest(["revalidate", owner, boundary])
+        return digest(["revalidate", owner, boundary, delegation_current, material_current,
+                       claim_continuity, lineage_current, bp03_current])
 
     def final_read(self, recipient, expected_recipient, representations, expected_representations, privilege):
         if not recipient or not expected_recipient:

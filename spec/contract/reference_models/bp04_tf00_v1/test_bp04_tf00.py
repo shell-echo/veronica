@@ -28,6 +28,8 @@ def hypothesis():
     p = Tf00()
     assert len(p.hypothesis("h1", False, False, False)) == 64
     expect("hypothesis-not-authority", p.hypothesis, "h1", True, False, False)
+    expect("hypothesis-not-authority", p.hypothesis, "h1", False, True, False)
+    expect("hypothesis-not-authority", p.hypothesis, "h1", False, False, True)
 
 
 @case

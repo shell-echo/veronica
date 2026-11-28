@@ -19,9 +19,8 @@ unit 的 direct work；direct 与 context 不是互斥关系。
 
 395 个原 source unit 包含 member03 117、member09 61、DECISIONS 217。当前 source 逐区间
 读取 r36 文件，保留原文字和 current_text。该 395 是原 bp02 source 集合；r36 新增的
-member03:186-240、member09:98-144、DECISIONS:1217-1271/3481-3527（Provider sole-writer
-allocation、binding order、P1–P7 required allocation cases）尚未登记为当前 unit，因此 33 个
-Provider Lifecycle 父的 owner 依据来自 r36 原文但尚未进入 source 表（open P1-1）。member03 与 member09 的新增配置/生命周期内容
+member03:186-240、member09:98-144、DECISIONS:1217-1271/3481-3527 不重复登记在本表，而由
+CT314 的 `r36_provider_sources.csv` 覆盖（见下节 Provider allocation source basis）。member03 与 member09 的新增配置/生命周期内容
 按当前行定位。DECISIONS 使用每个 canonical START/END 边界。BP02-004-R2 和 BP02R3-001-R2
 的 revision/current identity 变化单列，不能沿用旧 R1 marker。source 表追加 `current_adr_id`：
 217 个 DECISIONS 行全部按 canonical block 写入（R2 块 23/13 行），其中 8 个 current edit
@@ -41,12 +40,28 @@ Provider Lifecycle 父的 owner 依据来自 r36 原文但尚未进入 source �
 
 所有父项仍 `c3_status=open`、`case_status=not_executed`。94 个 `source architecture case requirement`
 父项和另外 36 个 required architecture case 父项组成 130 个 case requirement；这是**原 996 父中**
-的 case_requirement 集合。r36 新增的 P1–P7 Provider allocation cases 不属于原父集合，需在后继
-切片按新原子登记，不能计入本片 130。94 个父项对应
+的 case_requirement 集合。94 个精确 case 的 `current_owner` 取原 `authority_owner`
+（BP02 Capability Governance/Artifact/Transformation/Skill/architecture），guard 为
+G-architecture-case；36 个 required case 按 ADR owner 组分派（R3-001 Lifecycle、R3-002
+Offering/Selection、R3-003 Test/Qualification/Admission、R3-004 Capability Governance+Interop），
+guard 为对应域 guard（R3-004 为 G-identity-scope-checkpoint|G-module-provider-lifecycle）。
+r36 新增的 P1–P7 Provider allocation cases 已在 CT314 的 PV-W104..PV-W110 登记，不属于本片 130。94 个父项对应
 95 个 source-unit 引用，其中 O-02-0807 有两个 source。它们登记未来
 fixture 的正常、单 fault、unknown、replay 和 phase error 预期，不能转为 C6、Gate 或 runtime
 authority。zero-target 是显式零 public-extension target 决策，只约束 extension target rows，
 不豁免 Kernel、security、recovery、usage、observability 或其他 BP02 义务。
+
+## Provider allocation source basis
+
+33 个 Provider reference/binding 父的 current owner 依据不是本表新增 unit，而是 CT314 已接受的
+r36 Provider 源登记 [r36_provider_sources.csv](traceability/r36_provider_sources.csv)：
+F-owner/AF-owner（member03:189-195、DECISIONS:1220-1226，Provider Lifecycle Authority sole
+writer）、F-commit/AF-commit、F-source/AF-source、F-independent/AF-independent、
+F-order/AF-order、C-role/AC-role、C-basis/AC-basis、C-runtime/AC-runtime、C-order/AC-order。
+P1–P7 required allocation cases 已在 [r36_provider_work.csv](traceability/r36_provider_work.csv)
+的 PV-W104..PV-W110 登记（required_case P1..P7；四处同一规范不重复计 28 case），不属于本表
+原 130 case_requirement。CT314 的 48 父子覆盖仍不覆盖这 33 父；本表只借用其 r36 source/case
+登记作为 owner 依据，不把 CT314 的 48 父当成本片的 33 父。
 
 ## Guard catalog
 

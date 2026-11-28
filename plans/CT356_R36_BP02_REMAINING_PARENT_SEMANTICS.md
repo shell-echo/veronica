@@ -58,8 +58,8 @@ BP02R3-001..004-R1 canonical blocks。bp02_sources.csv、bp02_obligations.csv �
 95 个 source-unit 引用，130 个 case requirement 均保持 open/not_executed。217 个 DECISIONS
 source 行全部按 canonical block 写入 \`current_adr_id\`（11 个有效 ADR；R2 块 23/13 行），旧 R1
 identity 只保留在 legacy \`adr_id\`。phase 现为 identity 243、artifact 218、module 151、
-offering 73、test 111、common-governed-decision 22、architecture-cases 130。第二轮独立复核
-已完成：P1-2 已修，P1-1 与 P2-1..P2-5 未闭，CT356 不 accepted。
+offering 73、test 111、common-governed-decision 22、architecture-cases 130。第三轮修正后
+P1-1/P1-2/P2-1/P2-2 已闭，P2-3/P2-4/P2-5 与 P3 未闭，CT356 不 accepted。
 
 ## Independent review and rework
 
@@ -81,17 +81,21 @@ offering 73、test 111、common-governed-decision 22、architecture-cases 130。
 - 结构 P2-1：变更范围说明改为“88 行 owner/phase/rule + 33 行 G-module 挂载 + 12 行跨域 owner”。
 - 结构 P3-1..P3-4：43/10 IDs、O-02-0413、5-unit 例外、replay/phase_error 模板说明。
 
+### 第三轮修正（closed）
+
+- **P1-1（closed）**：r36 新增 Provider allocation source 已由 CT314 的
+  r36_provider_sources.csv 登记（F-owner/AF-owner 等 61 unit）；P1–P7 required cases 已由
+  CT314 的 PV-W104..PV-W110 登记。CT356 的 33 Provider 父引用这些 unit 作为 owner 依据；
+  CT314 的 48 父子覆盖仍不覆盖 33 父，130 只是原父 case 集。
+- **P2-1（closed）**：R3-004 9 行（O-02-0924..0932）改挂
+  G-identity-scope-checkpoint|G-module-provider-lifecycle，owner 改为 Capability Governance
+  and Interoperability Mapping authorities；36 required case 按 4 个 ADR owner 组分派。
+- **P2-2（closed）**：94 精确 case 的 owner 改为原 authority_owner（BP02 Capability
+  Governance/Artifact/Transformation/Skill/architecture）；36 required case 用 ADR owner 组；
+  不再使用 TF00/App owner。
+
 ### 仍未闭（阻断 accepted）
 
-- **P1-1（open）**：395 source 集仍是原 bp02 集合，未登记 r36 新增
-  member03:186-240、member09:98-144、DECISIONS:1217-1271/3481-3527；33 Provider 父的
-  sole-writer 依据不在 source 表；r36 P1–P7 Provider allocation cases 未登记为原父集合的
-  case，需后继切片按新原子处理。
-- **P2-1（open）**：36 required case 的 R3-004 9 行（O-02-0924..0932）仍挂 G-test，与 ADR
-  owner（Capability Governance + Interop）及 zero-target/protocol-role 内容不符；4 个
-  “complete positive/negative” 行是样板重复，需按 4 个 ADR 的实际 case 语义重排。
-- **P2-2（open）**：94 精确 case 的 owner “future TF00/App...” 与 36 required case 的
-  “exact BP02 owner” 并存；94 行覆盖了原 named BP02 authority，需统一并说明非平台 case owner。
 - **P2-3（open）**：19 zero-target 父的 guard 与内容不符（0750/0755/0758 无 guard；0752-0756
   identity；0757 offering；0748/0749 offering+test），phase=identity 与 member09:335
   “no identity registered/classified” 需重新裁决（可能需 public-target phase）。
@@ -105,8 +109,7 @@ offering 73、test 111、common-governed-decision 22、architecture-cases 130。
   O-02-0974/0975 无 guard；94 case normal 未给 required result；243 行无 guard 等。
 
 当前 phase：identity 243、artifact 218、module 151、offering 73、test 111、common 22、
-architecture-cases 130。CT356 保持 in_progress，不 accepted；P1-1 需要新增 r36 source unit
-与 P1–P7 case 的新原子切片，属于本片停止条件。
+architecture-cases 130。CT356 保持 in_progress，不 accepted；P2-3/P2-4/P2-5 与 P3 未闭。
 
 ## Handoff for the next agent
 

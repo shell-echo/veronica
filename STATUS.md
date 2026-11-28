@@ -1,5 +1,9 @@
 # Veronica 项目状态
 
+[CT428 bp03r1 shape-only C3 reference model](plans/CT428_BP03R1_C3.md)
+`in_progress`：bp03r1 579 父的 entry-only shape fixture（0 encoded/0 partial/579 out）与 3 个测试；
+不声明真实 source/current、读取、事务、fencing、runtime/Gate 或成熟度。
+
 [CT427 bp03 core shape-only C3 reference model](plans/CT427_BP03_CORE_C3.md)
 `accepted`（limited reference-model C3；C3 全域 open）：bp03_core 528 父的 entry-only shape
 fixture（0 encoded/4 partial/524 out）与 3 个测试。

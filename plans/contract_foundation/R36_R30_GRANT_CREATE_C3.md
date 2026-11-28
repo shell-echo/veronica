@@ -10,7 +10,7 @@ projection 不扩张/恢复/合并/替代原商业权利；alias 不是 exact Re
 
 ## Coverage（141 父逐项）
 
-3 encoded / 29 partial / 109 out-of-scope。判据：encoded = 有专用谓词；partial = 仅通用前置/部分
+3 encoded / 27 partial / 111 out-of-scope。判据：encoded = 有专用谓词；partial = 仅通用前置/部分
 检查；out = 无代码路径；均未关闭。
 
 | parent | work | phase | status | note |
@@ -179,7 +179,7 @@ Python 3.9。
 ## Boundaries
 
 - reference model，不是真实执行；issuer/identity/slot/binding 是 fixture premise。
-- 268 行 r30 Grant C3 全 open；141 父（3 encoded/29 partial）有本片子覆盖、109 父 out；本片未动
+- 268 行 r30 Grant C3 全 open；141 父（3 encoded/27 partial）有本片子覆盖、109 父 out；本片未动
   8,459 父；其余 127 个 Grant 父（CT378 33 + CT379 41 + CT380 51 + c3-meta 2）与 8,332 个其他域父仍
   open。
 - 不可由本页提升 C3 完成、C4–C7、Gate、runtime 或生产成熟度。

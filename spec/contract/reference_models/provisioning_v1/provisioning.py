@@ -3,6 +3,7 @@
 import hashlib
 import json
 
+BP03_WRITER = "BP03 Authorization Authority"
 AUTHORIZED_RECOVERY = "independent-governance"
 
 
@@ -28,6 +29,8 @@ class ProvisioningLedger:
     def grant(self, key, owner, current):
         if not key or not owner or not current:
             raise Rejection("incomplete-grant")
+        if owner != BP03_WRITER:
+            raise Rejection("not-bp03-writer")
         if key in self.grants:
             if self.grants[key] != (owner, current):
                 raise Rejection("grant-conflict")

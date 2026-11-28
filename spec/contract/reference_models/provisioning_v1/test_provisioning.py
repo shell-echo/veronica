@@ -16,7 +16,7 @@ def case(fn):
 
 def new():
     ledger = ProvisioningLedger()
-    ledger.grant("kit", "installer", "cur-1")
+    ledger.grant("kit", "BP03 Authorization Authority", "cur-1")
     return ledger
 
 
@@ -32,7 +32,7 @@ def expect(rejection, fn, *args, **kwargs):
 @case
 def normal_commit():
     ledger = new()
-    d = ledger.local_commit("installer", "kit", {"a": 1}, "cur-1", True)
+    d = ledger.local_commit("BP03 Authorization Authority", "kit", {"a": 1}, "cur-1", True)
     assert len(d) == 64 and ledger.effects == 1
 
 
@@ -43,58 +43,63 @@ def cross_owner_rejected():
 
 @case
 def stale_current_rejected():
-    expect("stale-current", new().local_commit, "installer", "kit", {"a": 1}, "cur-0", True)
+    expect("stale-current", new().local_commit, "BP03 Authorization Authority", "kit", {"a": 1}, "cur-0", True)
 
 
 @case
 def unknown_current_rejected():
-    expect("unknown-current", new().local_commit, "installer", "kit", {"a": 1}, None, True)
+    expect("unknown-current", new().local_commit, "BP03 Authorization Authority", "kit", {"a": 1}, None, True)
 
 
 @case
 def not_revalidated_rejected():
-    expect("not-revalidated", new().local_commit, "installer", "kit", {"a": 1}, "cur-1", False)
+    expect("not-revalidated", new().local_commit, "BP03 Authorization Authority", "kit", {"a": 1}, "cur-1", False)
 
 
 @case
 def unknown_grant_rejected():
-    expect("unknown-grant", new().local_commit, "installer", "missing", {"a": 1}, "cur-1", True)
+    expect("unknown-grant", new().local_commit, "BP03 Authorization Authority", "missing", {"a": 1}, "cur-1", True)
 
 
 @case
 def duplicate_grant_same_is_idempotent():
     ledger = new()
-    ledger.grant("kit", "installer", "cur-1")
-    assert ledger.grants["kit"] == ("installer", "cur-1")
+    ledger.grant("kit", "BP03 Authorization Authority", "cur-1")
+    assert ledger.grants["kit"] == ("BP03 Authorization Authority", "cur-1")
+
+
+@case
+def non_bp03_grant_rejected():
+    expect("not-bp03-writer", new().grant, "kit", "other", "cur-9")
 
 
 @case
 def grant_conflict_rejected():
     ledger = new()
-    expect("grant-conflict", ledger.grant, "kit", "other", "cur-9")
+    expect("grant-conflict", ledger.grant, "kit", "BP03 Authorization Authority", "cur-9")
 
 
 @case
 def replay_same_result_no_second_effect():
     ledger = new()
-    d1 = ledger.local_commit("installer", "kit", {"a": 1}, "cur-1", True)
-    d2 = ledger.local_commit("installer", "kit", {"a": 1}, "cur-1", True)
+    d1 = ledger.local_commit("BP03 Authorization Authority", "kit", {"a": 1}, "cur-1", True)
+    d2 = ledger.local_commit("BP03 Authorization Authority", "kit", {"a": 1}, "cur-1", True)
     assert d1 == d2 and ledger.effects == 1
 
 
 @case
 def conflicting_commit_rejected():
     ledger = new()
-    ledger.local_commit("installer", "kit", {"a": 1}, "cur-1", True)
-    expect("conflicting-commit", ledger.local_commit, "installer", "kit", {"a": 2}, "cur-1", True)
+    ledger.local_commit("BP03 Authorization Authority", "kit", {"a": 1}, "cur-1", True)
+    expect("conflicting-commit", ledger.local_commit, "BP03 Authorization Authority", "kit", {"a": 2}, "cur-1", True)
 
 
 @case
 def retry_unknown_then_committed():
     ledger = new()
-    assert ledger.retry("installer", "kit") == "unknown"
-    d = ledger.local_commit("installer", "kit", {"a": 1}, "cur-1", True)
-    assert ledger.retry("installer", "kit") == d
+    assert ledger.retry("BP03 Authorization Authority", "kit") == "unknown"
+    d = ledger.local_commit("BP03 Authorization Authority", "kit", {"a": 1}, "cur-1", True)
+    assert ledger.retry("BP03 Authorization Authority", "kit") == d
 
 
 @case
@@ -119,7 +124,7 @@ def delivery_revoked_input_rejected():
 @case
 def recovery_requires_authorization():
     ledger = new()
-    d = ledger.local_commit("installer", "kit", {"a": 1}, "cur-1", True)
+    d = ledger.local_commit("BP03 Authorization Authority", "kit", {"a": 1}, "cur-1", True)
     expect("recovery-unauthorized", ledger.recover, "self")
     assert ledger.recover("independent-governance") == {"kit": d}
 
@@ -127,9 +132,9 @@ def recovery_requires_authorization():
 @case
 def recovery_does_not_reuse_revoked_grant():
     ledger = new()
-    ledger.local_commit("installer", "kit", {"a": 1}, "cur-1", True)
+    ledger.local_commit("BP03 Authorization Authority", "kit", {"a": 1}, "cur-1", True)
     ledger.revoke("kit")
-    expect("revoked", ledger.local_commit, "installer", "kit", {"a": 1}, "cur-1", True)
+    expect("revoked", ledger.local_commit, "BP03 Authorization Authority", "kit", {"a": 1}, "cur-1", True)
 
 
 def main():

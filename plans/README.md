@@ -1,7 +1,7 @@
 # 实施切片计划索引
 
 [CT368 r33 provisioning limited C3 reference model](CT368_R33_PROVISIONING_C3.md)
-`in_progress`：r33 四 phase 规则的 reference-model 与 16 个测试（11 encoded/12 partial/9 out）；
+`in_progress`：r33 四 phase 规则的 reference-model 与 17 个测试（6 encoded/16 partial/10 out）；
 不声明真实 source/current、runtime/Gate 或成熟度。
 
 [CT367 bp05 remaining parent semantics](CT367_BP05_REMAINING_PARENT_SEMANTICS.md)

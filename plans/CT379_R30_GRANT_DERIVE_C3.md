@@ -15,7 +15,8 @@ spec/contract/reference_models/grant_derive_v1/{grant_derive.py,test_grant_deriv
 
 ## Authoritative inputs
 
-accepted r36 member01/04/11 与 r30 Grant ADR；CT362 的 derive 41 父。
+accepted r36 member01/04/11 与 r30 ADR-BP03-001-R2 的 derive 文本（在已 accepted r36 R6 中原样
+保留）；CT362 的 derive 41 父。
 
 ## Model and tests
 
@@ -24,7 +25,7 @@ accepted r36 member01/04/11 与 r30 Grant ADR；CT362 的 derive 41 父。
 successor（predecessor 匹配）、no_second_head、bounds、no_side_effects。
 
 测试 9 个 case：normal、absent/unknown、parent/source/self stale、self-ref、second head、
-claim absence/slot-occupied、successor、no second head/bounds、side effects。
+claim absence/slot-occupied/identity-already-claimed、successor、no second head/bounds、side effects。
 
 ## Verification
 

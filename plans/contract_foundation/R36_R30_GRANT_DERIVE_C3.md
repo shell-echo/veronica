@@ -68,16 +68,16 @@ fencing、runtime/Gate、C4–C7 或成熟度。
 - bounds：new 必须是 prior/upstream 的子集。
 - no_side_effects：approval-use/credential/resource/execution-state/accounting 任一真拒绝。
 
-未编码：derive 仅 first issuance（successor head commit 未建模）、planned WO/root proposal、verified
-commercial authority、creation lineage/restriction、
+未编码：derive 仅 first issuance（successor head commit 未建模）、claim/derive 顺序与合并状态、
+planned WO/root proposal、verified commercial authority、creation lineage/restriction、
 parent contraction 与 child derivation 的序列化、same-key replay 不恢复 revoked、required parent
 current head 集合。
 
 ## Tests
 
 test_grant_derive.py 9 个 case：normal、absent/unknown kind、parent/source/self stale、self-ref
-incomplete、second head、claim absence/slot-occupied、successor mismatch、no second head/bounds、
-no side effects。
+incomplete、second head、claim absence/slot-occupied/identity-already-claimed、successor mismatch、
+no second head/bounds、no side effects。
 运行 python3 spec/contract/reference_models/grant_derive_v1/test_grant_derive.py → PASS 9 / FAILED 0；
 需默认解释器（非 -O）。本机 Docker 不可用（docker: command not found），按用户规则使用本机
 Python 3.9。

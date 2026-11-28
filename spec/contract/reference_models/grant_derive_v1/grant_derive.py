@@ -34,7 +34,7 @@ class GrantDerive:
             raise Rejection("parent-or-source-not-current")
         if not self_current:
             raise Rejection("self-not-current")
-        if not identity or not revision:
+        if not identity or not revision or not namespace or not payload_digest:
             raise Rejection("self-ref-incomplete")
         ref = digest(["grant", kind, namespace, identity, revision, payload_digest])
         if identity in self.heads and self.heads[identity] != ref:

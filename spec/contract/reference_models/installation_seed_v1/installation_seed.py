@@ -90,6 +90,8 @@ class InstallationMandate:
             raise Rejection("unknown-owner")
         if self.authority is None:
             raise Rejection("no-authority")
+        if self.bound is None:
+            raise Rejection("no-mandate")
         if (owner, claim_id) not in self.claims:
             raise Rejection("unknown-claim")
         if self.claims[(owner, claim_id)] != payload:

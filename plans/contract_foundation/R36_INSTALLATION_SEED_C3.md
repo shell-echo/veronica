@@ -16,8 +16,8 @@ runtime/Gate、C4–C7 或成熟度。
 | IN34-O002 | IW-W0002 | before_seed | out | not modeled |
 | IN34-O003 | IW-W0003 | before_seed | partial | subset only |
 | IN34-O004 | IW-W0004 | before_seed | partial | subset only |
-| IN34-O005 | IW-W0005 | before_seed | encoded | exact mandate dim |
-| IN34-O006 | IW-W0006 | before_seed | encoded | exact mandate dim |
+| IN34-O005 | IW-W0005 | before_seed | encoded | delegation blacklist |
+| IN34-O006 | IW-W0006 | before_seed | encoded | delegation blacklist |
 | IN34-O007 | IW-W0007 | before_seed | out | not modeled |
 | IN34-O008 | IW-W0008 | before_seed | encoded | exact mandate dim |
 | IN34-O009 | IW-W0009 | before_seed | encoded | exact mandate dim |

@@ -38,14 +38,16 @@ def new():
 def normal_designate_bind_check():
     p = new()
     assert p.one_installation(1) is True
-    assert len(p.check("Lineage Authority", dims())) == 64
-    assert len(p.check("BP03 Authorization Authority", dims())) == 64
+    d1 = p.check("Lineage Authority", dims())
+    d2 = p.check("BP03 Authorization Authority", dims())
+    assert len(d1) == 64 and len(d2) == 64 and d1 != d2
 
 
 @case
 def no_delegation_from_repo_or_key():
     p = InstallationMandate()
-    for source in ("repo-ownership", "key-possession", "provider-admin", "self-signed"):
+    for source in ("repo-ownership", "installation-access", "env", "path", "key-possession",
+                   "provider-admin", "self-signed"):
         expect("delegation-not-provided", p.designate, "a", source, True)
 
 
@@ -60,6 +62,8 @@ def missing_dimension_not_wildcard():
     p.designate("a", "external-delegation", True)
     d = dims(); d["validity"] = "*"
     expect("missing-dimension", p.bind, d)
+    e = dims(); del e["validity"]
+    expect("missing-dimension", p.bind, e)
 
 
 @case
@@ -115,6 +119,10 @@ def seed_requires_designated_authority():
     p = InstallationMandate()
     p.claim("Lineage Authority", "c1", {"seed": 1})
     expect("no-authority", p.seed, "Lineage Authority", "c1", {"seed": 1}, True)
+    q = InstallationMandate()
+    q.designate("a", "external-delegation", True)
+    q.claim("Lineage Authority", "c1", {"seed": 1})
+    expect("no-mandate", q.seed, "Lineage Authority", "c1", {"seed": 1}, True)
 
 
 @case

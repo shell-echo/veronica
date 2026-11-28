@@ -20,8 +20,10 @@ accepted r36 member01/04/11 与 installation ADR；CT358 的 before_seed 66 父�
 ## Model and tests
 
 `InstallationMandate`：designate（独立 external authority、拒绝 repo/key/provider/self-signed）、
-one_installation（恰为 1）、check（20 维 × Lineage/BP03，缺维 missing-dimension）、claim（同 payload
-幂等/异 payload 冲突）、seed（claim 存在、payload 匹配、truly_uninitialized）。
+one_installation（恰为 1）、bind（20 维缺失/wildcard → missing-dimension；已绑定不同值 →
+mandate-conflict）、check（与绑定 mandate 逐维比较，错配 → dimension-mismatch）、claim（同 payload
+幂等/异 payload 冲突）、seed（authority+bind 必须有、claim 存在/payload 匹配、truly_uninitialized、
+同 owner/claim 一次）。
 
 测试 13 个 case：normal、no delegation、independent designation、missing dimension、mismatch、check
 authority/mandate、unknown owner、one installation、claim one-use/conflict、seed claim/authority/

@@ -1,5 +1,9 @@
 # Veronica 项目状态
 
+[CT420 bp05 applicability limited C3 reference model](plans/CT420_BP05_APPLICABILITY_C3.md)
+`in_progress`：bp05 applicability 141 父的 reference-model（0 encoded/0 partial/141 out）与 4 个
+测试；不声明真实 source/current、读取、事务、fencing、runtime/Gate 或成熟度。
+
 [CT419 bp04 TF00/fixtures limited C3 reference model](plans/CT419_BP04_TF00_C3.md)
 `accepted`（limited reference-model C3；C3 全域 open）：bp04 TF00 hypothesis/declaration/experiment
 30 + fixtures 9 + report 1 + candidate 1 = 41 父的 reference-model（0 encoded/0 partial/41 out）与

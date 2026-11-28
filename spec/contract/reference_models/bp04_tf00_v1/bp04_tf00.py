@@ -19,13 +19,13 @@ class Tf00:
     def __init__(self):
         pass
 
-    def hypothesis(self, hypothesis_id, claims_support, claims_gate, claims_maturity):
-        for value in (claims_support, claims_gate, claims_maturity):
+    def hypothesis(self, hypothesis_id, claims_formal_support, claims_gate, claims_maturity):
+        for value in (claims_formal_support, claims_gate, claims_maturity):
             if value is None:
                 raise Rejection("absent-dimension")
         if not hypothesis_id:
             raise Rejection("absent-dimension")
-        if claims_support or claims_gate or claims_maturity:
+        if claims_formal_support or claims_gate or claims_maturity:
             raise Rejection("hypothesis-not-authority")
         return digest(["hypothesis", hypothesis_id])
 
@@ -33,7 +33,7 @@ class Tf00:
         for value in (report, pre_execution_declaration, bounded_execution):
             if not value:
                 raise Rejection("absent-dimension")
-        return digest(["report", report, pre_execution_declaration])
+        return digest(["report", report, pre_execution_declaration, bounded_execution])
 
     def fixture_not_executed(self, executed):
         if executed is None:

@@ -3,7 +3,7 @@ bp00_obligations.csv,1093,887,206,0,r36_bp00_disposition.csv|r36_oad_use_disposi
 bp01_obligations.csv,1105,1105,0,0,r36_bp01_remaining_disposition.csv|r36_execution_disposition.csv|r36_memory_disposition.csv,none,not_proven_by_inventory,open_not_reclassified
 bp02_obligations.csv,996,996,0,0,r36_bp02_disposition.csv|r36_provider_disposition.csv,none,not_proven_by_inventory,open_not_reclassified
 bp03_core_obligations.csv,528,128,400,0,r36_oad_use_disposition.csv,r34_authorization_core_disposition.csv,not_proven_by_inventory,open_not_reclassified
-bp03r1_obligations.csv,579,0,579,0,none,r34_technical_accounting_disposition.csv,not_proven_by_inventory,open_not_reclassified
+bp03r1_obligations.csv,579,579,0,0,r36_bp03r1_disposition.csv,r34_technical_accounting_disposition.csv,not_proven_by_inventory,open_not_reclassified
 bp03r2_obligations.csv,680,0,680,0,none,r34_data_governance_disposition.csv,not_proven_by_inventory,open_not_reclassified
 bp03r3_obligations.csv,890,0,890,0,none,r34_content_security_disposition.csv,not_proven_by_inventory,open_not_reclassified
 bp04_obligations.csv,818,818,0,0,r36_bp04_disposition.csv,none,not_proven_by_inventory,open_not_reclassified

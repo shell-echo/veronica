@@ -1,8 +1,9 @@
 # Veronica 项目状态
 
 [CT359 BP03R1 remaining parent semantics](plans/CT359_BP03R1_REMAINING_PARENT_SEMANTICS.md)
-`in_progress`：处置 BP03R1 579 父（member05 + 3 ADR），181 source 按 r36 重锚（180 literal/1 edit），
-保留 C3 open，不把结构一致当成本片完成；真实 source/current、读取、事务、runtime/Gate 未闭。
+`in_progress`：已建 BP03R1 579 父的 disposition/work、181 source、6 guard；当前盘点 13 张原父表
+与 24 张处置表。source 180 literal/1 edit，579 行全 C3 open、28 case not_executed；不把结构
+一致当成本片完成。真实 source/current、读取、事务、runtime/Gate 未闭。
 
 [CT358 original installation remaining parent semantics](plans/CT358_INSTALLATION_REMAINING_PARENT_SEMANTICS.md)
 `accepted`（C2 处置；C3 全 open）：已建原安装 214 父的 disposition/work、88 source、6 guard；当前盘点 13 张原父表

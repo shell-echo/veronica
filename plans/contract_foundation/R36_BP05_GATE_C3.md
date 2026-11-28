@@ -146,11 +146,11 @@ fixture），也不声明真实 source/current、读取、持久事务、fencing
 
 - define：identity/version/scope 三字段（immutable）。
 - result：passed/failed/unresolved；passed 需 evidence。
-- no_self_claim：pass 需 evidence。
+- no_self_claim：subject 自报拒绝、pass 需 evidence。
 - subject_branch：九分支封闭集合。
 
 未编码：13 个 Gate 的封闭集合、每 Gate 的 subject branch 绑定、前驱依赖与 acyclicity、definition 的
-validity/revocation 规则、证据 schema。
+validity/revocation 规则、证据 schema；模型连 predecessor/catalog closure 均未触及，仅通用 fixture。
 
 ## Tests
 

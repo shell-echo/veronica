@@ -46,9 +46,11 @@ class GateCatalog:
             raise Rejection("pass-needs-evidence")
         return digest(["result", outcome])
 
-    def no_self_claim(self, claimed_pass, evidence_present):
-        if None in (claimed_pass, evidence_present):
+    def no_self_claim(self, issuer, claimed_pass, evidence_present):
+        if not issuer or None in (claimed_pass, evidence_present):
             raise Rejection("absent-dimension")
+        if issuer == "subject":
+            raise Rejection("self-report-not-authority")
         if claimed_pass and not evidence_present:
             raise Rejection("gate-pass-needs-evidence")
         return True

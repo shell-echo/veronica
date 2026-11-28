@@ -38,10 +38,11 @@ Deviations: none beyond the 128 out. 停止条件：输入漂移、白名单外�
 
 ## Acceptance
 
-- 结构 reviewer 在 `a95f1651` 判 P1：branch 词表四值错误。已修：九 branch 封闭集合、GateResult 三态、
-  删除虚构 status、权威改 member11/12/ADR-002-R1、补 absent-dimension 负例、4 个 case。
+- 结构 reviewer 在 `a95f1651` 判 P1：branch 词表四值错误；语义 reviewer 另判 P1：权威错位、
+  不能自报未编码。已修：九 branch 封闭集合、GateResult 三态、删除虚构 status、权威改
+  member11/12/ADR-002-R1、no_self_claim 加 issuer、补负例、4 个 case。
 - 本切片只提供无父绑定 fixture；8,600 父 C3 全域全 open，本片未关闭任何父。
-- Deviations: 128 父全部 out；13 Gate 闭包/依赖图/acyclicity 未编码。
+- Deviations: 128 父全部 out；13 Gate 闭包/依赖图/acyclicity/predecessor 未编码。
 - P3 residual：无 catalog 成员闭包、805 余量口径；均不提升 C3。
 - C3 全域、真实 source/current、合法读取、持久事务、fencing、runtime/Gate 与生产成熟度未闭。
 

@@ -43,8 +43,9 @@ def result():
 @case
 def no_self_claim():
     p = GateCatalog()
-    assert p.no_self_claim(True, True) is True
-    expect("gate-pass-needs-evidence", p.no_self_claim, True, False)
+    assert p.no_self_claim("gate_evaluator", True, True) is True
+    expect("self-report-not-authority", p.no_self_claim, "subject", True, True)
+    expect("gate-pass-needs-evidence", p.no_self_claim, "gate_evaluator", True, False)
 
 
 @case

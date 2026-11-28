@@ -21,14 +21,14 @@ accepted r36 member01/04/11 与 ADR-BP03-001-R6；CT364 的 35 父。
 ## Model and tests
 
 `FutureAcceptance`：
-- `cover(kind, positive, negative_faults)`：8 类；positive 非空、至少 1 single-fault negative。
+- `cover(kind, positive, negative_faults)`：8 类；positive 非空、negative_faults 非空（覆盖登记门）。
 - `unresolved(prior_root_present, na_claimed)`：缺根且 N/A → na-not-allowed。
 - `non_admission(what)`：content check 执行/认证/GateResult、framework-private root、request、genesis/
   new actor/new Kernel type → 拒绝。
 - `choose(design, value)`：6 设计维一律 profile-does-not-select。
-- `prepare(creates_trust, creates_identity, creates_read)`：任一 true → 拒绝。
-- `audit_append(authority, expected_missing, reverses_domain_fact)`：仅 Audit Append Authority；缺
-  expected audit 且逆转 domain fact → 拒绝。
+- `prepare(creates_trust, creates_identity, creates_read)`：任一 true 或 None → 拒绝。
+- `audit_append(authority, expected_missing, reverses_domain_fact)`：仅 Audit Append Authority；
+  reverses_domain_fact 为真无条件拒绝；None → absent-dimension。
 
 测试 14 个 case：cover、缺 positive、缺 fault、unknown kind、unresolved、non-admission 全 8 类、
 no select 全 6 维、prepare、prepare None、audit authority、audit reverse（含 expected_missing=False）、

@@ -36,14 +36,15 @@ Deviations: none beyond the 528 out. 停止条件：输入漂移、白名单外�
 越界声明即停止。
 
 当前候选已生成：`bp03_core.py`、`test_bp03_core.py`、`README.md`，3 个 case 全 PASS；
-`R36_BP03_CORE_C3.md` 记录 528 父矩阵（0/0/528）。
+`R36_BP03_CORE_C3.md` 记录 528 父矩阵（0/4/524）。
 
 ## Acceptance
 
 - 结构 reviewer 在 `f76a35d5` 判 P1=0；P2 指出余量 3,098→3,146、member03 应为 member04。已修：
-  计数 3,146、权威 member04、400 work 锚点 + 128 CT315 标注、retained 措辞、decision 占位词说明。
+  计数 3,114/3,146、权威 member04、400 work 锚点 + 128 CT315 标注、retained 主体（bp03_writes）、
+  decision 占位词、O-03C-0002..0005 partial。语义 reviewer 同判 P2（retained 主体、计数口径），已修。
 - 本切片只提供 entry-only shape fixture；8,600 父 C3 全域全 open，本片未关闭任何父。
-- Deviations: 528 父全部 out；三谓词不从 Blueprint 推导。
+- Deviations: 524 父 out、4 父 partial（O-03C-0002..0005 no-write）；三谓词不从 Blueprint 推导。
 - P3 residual：digest 不绑维度、状态词占位、测试窄；均不提升 C3。
 - C3 全域、真实 source/current、合法读取、持久事务、fencing、runtime/Gate 与生产成熟度未闭。
 

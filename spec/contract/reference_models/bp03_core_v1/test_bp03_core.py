@@ -41,7 +41,7 @@ def decision():
 def retained():
     p = Bp03Core()
     assert len(p.retained_owner("owner", False)) == 64
-    expect("retained-owner-writes", p.retained_owner, "owner", True)
+    expect("bp03-writes-retained-fact", p.retained_owner, "owner", True)
 
 
 def main():

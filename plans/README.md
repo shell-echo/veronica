@@ -2,7 +2,7 @@
 
 [CT427 bp03 core shape-only C3 reference model](CT427_BP03_CORE_C3.md)
 `accepted`（limited reference-model C3；C3 全域 open）：bp03_core 528 父的 entry-only shape
-fixture 与 3 个测试（0 encoded/0 partial/528 out）。
+fixture 与 3 个测试（0 encoded/4 partial/524 out）。
 
 [CT426 bp05 remaining limited C3 reference model](CT426_BP05_REMAINING_C3.md)
 `accepted`（limited reference-model C3；C3 全域 open）：bp05 最后 93 父的 reference-model 与

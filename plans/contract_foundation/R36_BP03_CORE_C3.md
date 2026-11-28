@@ -6,16 +6,16 @@
 
 ## Coverage（528 父逐项）
 
-0 encoded / 0 partial / 528 out-of-scope。判据：encoded = 父专属谓词；out = 无父专属路径。三谓词为
+0 encoded / 4 partial / 524 out-of-scope。判据：encoded = 父专属谓词；out = 无父专属路径。三谓词为
 entry-only shape fixture，故全部 out。
 
 | parent | work | phase | status | note |
 |---|---|---|---|---|
 | O-03C-0001 | BC-W0001 | scope | out | shape-only-no-parent-binding |
-| O-03C-0002 | BC-W0002 | scope | out | shape-only-no-parent-binding |
-| O-03C-0003 | BC-W0003 | scope | out | shape-only-no-parent-binding |
-| O-03C-0004 | BC-W0004 | scope | out | shape-only-no-parent-binding |
-| O-03C-0005 | BC-W0005 | scope | out | shape-only-no-parent-binding |
+| O-03C-0002 | BC-W0002 | scope | partial | bp03-no-write-subset |
+| O-03C-0003 | BC-W0003 | scope | partial | bp03-no-write-subset |
+| O-03C-0004 | BC-W0004 | scope | partial | bp03-no-write-subset |
+| O-03C-0005 | BC-W0005 | scope | partial | bp03-no-write-subset |
 | O-03C-0006 | BC-W0006 | scope | out | shape-only-no-parent-binding |
 | O-03C-0007 | BC-W0007 | commercial | out | shape-only-no-parent-binding |
 | O-03C-0008 | BC-W0008 | commercial | out | shape-only-no-parent-binding |
@@ -560,5 +560,5 @@ Python 3.9。
 ## Boundaries
 
 - reference model，不是真实执行；fields 是 fixture premise。
-- 8,600 父 C3 全域 all open；528 父全部 out；本片未关闭任何父；其余 3,146 父无本类矩阵行（按父表行口径；含 55 bp05 scenario 与其他域）。
+- 8,600 父 C3 全域 all open；528 父中 4 父 partial（O-03C-0002..0005 no-write）、524 父 out；本片未关闭任何父；其余累计 3,114 / 去重 3,146 父无本类矩阵行（含 55 bp05 scenario 与其他域）。
 - 不可由本页提升 C3 完成、C4–C7、Gate、runtime 或生产成熟度。

@@ -36,9 +36,9 @@ class Bp03Core:
             raise Rejection("not-reduction-only")
         return digest(["decision", decision_state])
 
-    def retained_owner(self, owner, writes):
-        if not owner or writes is None:
+    def retained_owner(self, owner, bp03_writes):
+        if not owner or bp03_writes is None:
             raise Rejection("absent-dimension")
-        if writes:
-            raise Rejection("retained-owner-writes")
+        if bp03_writes:
+            raise Rejection("bp03-writes-retained-fact")
         return digest(["retained", owner])

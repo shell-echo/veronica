@@ -54,10 +54,12 @@ def absent_binding():
 
 
 @case
-def slot_occupied():
+def slot_occupied_and_second_head():
     p = GrantCreate()
     issue(p)
     expect("slot-occupied", issue, p, identity="g2")
+    expect("second-current-head", issue, p, payload_digest="d2")
+    expect("second-current-head", issue, p, identity="g1", slot="wo2")
 
 
 @case

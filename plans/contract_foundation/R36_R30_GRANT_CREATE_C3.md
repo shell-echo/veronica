@@ -10,25 +10,25 @@ projection 不扩张/恢复/合并/替代原商业权利；alias 不是 exact Re
 
 ## Coverage（141 父逐项）
 
-10 encoded / 20 partial / 111 out-of-scope。判据：encoded = 有专用谓词；partial = 仅通用前置/部分
+3 encoded / 29 partial / 109 out-of-scope。判据：encoded = 有专用谓词；partial = 仅通用前置/部分
 检查；out = 无代码路径；均未关闭。
 
 | parent | work | phase | status | note |
 |---|---|---|---|---|
-| G30-O001 | RG-W0001 | create-spawn | encoded | dedicated predicate |
-| G30-O002 | RG-W0002 | create-spawn | encoded | dedicated predicate |
-| G30-O003 | RG-W0003 | create-spawn | encoded | dedicated predicate |
+| G30-O001 | RG-W0001 | create-spawn | partial | subset only |
+| G30-O002 | RG-W0002 | create-spawn | partial | subset only |
+| G30-O003 | RG-W0003 | create-spawn | partial | subset only |
 | G30-O004 | RG-W0004 | create-spawn | partial | subset only |
 | G30-O005 | RG-W0005 | create-spawn | partial | subset only |
-| G30-O012 | RG-W0012 | create-spawn | partial | subset only |
-| G30-O018 | RG-W0018 | create-spawn | encoded | dedicated predicate |
-| G30-O019 | RG-W0019 | create-spawn | partial | subset only |
-| G30-O020 | RG-W0020 | create-spawn | encoded | dedicated predicate |
-| G30-O021 | RG-W0021 | create-spawn | encoded | dedicated predicate |
-| G30-O022 | RG-W0022 | create-spawn | encoded | dedicated predicate |
+| G30-O012 | RG-W0012 | create-spawn | encoded | dedicated predicate |
+| G30-O018 | RG-W0018 | create-spawn | partial | subset only |
+| G30-O019 | RG-W0019 | create-spawn | encoded | dedicated predicate |
+| G30-O020 | RG-W0020 | create-spawn | partial | subset only |
+| G30-O021 | RG-W0021 | create-spawn | partial | subset only |
+| G30-O022 | RG-W0022 | create-spawn | partial | subset only |
 | G30-O023 | RG-W0023 | create-spawn | encoded | dedicated predicate |
-| G30-O024 | RG-W0024 | create-spawn | encoded | dedicated predicate |
-| G30-O025 | RG-W0025 | create-spawn | encoded | dedicated predicate |
+| G30-O024 | RG-W0024 | create-spawn | partial | subset only |
+| G30-O025 | RG-W0025 | create-spawn | partial | subset only |
 | G30-O028 | RG-W0028 | create-spawn | partial | subset only |
 | G30-O047 | RG-W0047 | create-spawn | partial | subset only |
 | G30-O048 | RG-W0048 | create-spawn | partial | subset only |
@@ -164,8 +164,8 @@ projection 不扩张/恢复/合并/替代原商业权利；alias 不是 exact Re
 - no_other_mint：BP01/codec/read-model/Provider/service/caller 任一真拒绝。
 - alias_is_not_ref、distinct_authority_domains、projection_does_not_expand。
 
-未编码：versioned authority-owned identity 的版本语义、grant key 的 product lineage/WO identity 完整
-组成、ancestors 序列化、commercial snapshot/issuer-status 的 current 比较、capability Port/Profile/
+未编码：first/successor 比较、versioned identity 版本语义、grant key 的 lineage/WO identity 完整组成、
+WO/Run slot 映射、seal、ancestors 序列化、commercial snapshot/issuer-status 的 current 比较、capability Port/Profile/
 lifecycle inputs、每 consumer 的 invariant 复核、BP01 独占 execution identity/topology。
 
 ## Tests
@@ -179,7 +179,7 @@ Python 3.9。
 ## Boundaries
 
 - reference model，不是真实执行；issuer/identity/slot/binding 是 fixture premise。
-- 268 行 r30 Grant C3 全 open；141 父（10 encoded/20 partial）有本片子覆盖、111 父 out；本片未动
+- 268 行 r30 Grant C3 全 open；141 父（3 encoded/29 partial）有本片子覆盖、109 父 out；本片未动
   8,459 父；其余 127 个 Grant 父（CT378 33 + CT379 41 + CT380 51 + c3-meta 2）与 8,332 个其他域父仍
   open。
 - 不可由本页提升 C3 完成、C4–C7、Gate、runtime 或生产成熟度。

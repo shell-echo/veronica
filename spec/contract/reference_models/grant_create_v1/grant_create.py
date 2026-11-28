@@ -21,6 +21,7 @@ class GrantCreate:
 
     def __init__(self):
         self.slots = {}
+        self.heads = {}
 
     def issue(self, issuer, grant_type, identity, slot, payload_digest, commercial_snapshot,
               actor, target, source_cuts, purpose, boundary):
@@ -34,9 +35,13 @@ class GrantCreate:
                 raise Rejection("absent-dimension")
         if slot in self.slots and self.slots[slot] != identity:
             raise Rejection("slot-occupied")
+        ref = digest(["grant", grant_type, identity, slot, payload_digest, commercial_snapshot,
+                      actor, target, source_cuts, purpose, boundary])
+        if identity in self.heads and self.heads[identity] != ref:
+            raise Rejection("second-current-head")
         self.slots[slot] = identity
-        return digest(["grant", grant_type, identity, slot, payload_digest, commercial_snapshot,
-                       actor, target, source_cuts, purpose, boundary])
+        self.heads[identity] = ref
+        return ref
 
     def no_other_mint(self, bp01, codec, read_model, provider, service, caller):
         if None in (bp01, codec, read_model, provider, service, caller):

@@ -4,6 +4,10 @@ import hashlib
 import json
 
 
+PHASES = ("ready", "running", "waiting", "suspending", "suspended", "stopping", "closed",
+          "open", "closing", "cancelled")
+
+
 class Rejection(Exception):
     """A single exact condition failed; no positive result is inferred."""
 
@@ -36,6 +40,10 @@ class Carrier:
     def transition(self, operation, source_phase, target_phase, allowed):
         if not operation or not source_phase or not target_phase or allowed is None:
             raise Rejection("absent-dimension")
+        if source_phase not in PHASES or target_phase not in PHASES:
+            raise Rejection("unknown-phase")
+        if source_phase == "closed":
+            raise Rejection("closed-absorbing")
         if (source_phase, target_phase) not in allowed:
             raise Rejection("transition-not-allowed")
         return digest(["transition", operation, source_phase, target_phase])

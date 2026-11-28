@@ -41,8 +41,9 @@ def fields():
 def transition():
     p = Carrier()
     assert len(p.transition("activate", "ready", "running", {("ready", "running")})) == 64
-    expect("transition-not-allowed", p.transition, "activate", "closed", "running",
+    expect("transition-not-allowed", p.transition, "activate", "ready", "closed",
            {("ready", "running")})
+    expect("closed-absorbing", p.transition, "resume", "closed", "running", {("closed", "running")})
 
 
 @case

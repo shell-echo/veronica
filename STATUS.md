@@ -2,7 +2,8 @@
 
 [CT410 bp01 remaining carriers limited C3 reference model](plans/CT410_BP01_REMAINING_C3.md)
 `accepted`（limited reference-model C3；C3 全域 open）：bp01 最后 101 父的 reference-model
-（0 encoded/49 partial/52 out）与 4 个测试；bp01 793 remaining 全部有 C3 矩阵行。
+（0 encoded/0 partial/101 out）与 4 个测试；bp01 793 remaining 全部有 C3 矩阵行，312 个 bp01
+原父仍只有 disposition 入口。
 
 [CT409 bp01 output source/workspace/convergence limited C3 reference model](plans/CT409_BP01_OUTPUT_C3.md)
 `accepted`（limited reference-model C3；C3 全域 open）：bp01 output source/workspace/convergence

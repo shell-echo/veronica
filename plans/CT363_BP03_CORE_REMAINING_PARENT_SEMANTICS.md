@@ -25,7 +25,7 @@ workorder、adr-normative、fixtures、scope、ownership。
 - 保留原 16 列；追加 current owner、phase、phase rule、applicability、source、work、guard 与状态。
 - source 逐 unit 重锚 r36：212 literal、8 edit；DECISIONS 按 ADR block + 行号定位。
 - 528 父按 section 分 10 phase；每父一条 work；guard 按 semantic family 挂载。
-- 54 个 case_requirement 保持原 case 语义，不提升 C6/Gate/runtime。
+- 38 个 case_requirement 保持原 case 语义，不提升 C6/Gate/runtime。
 
 ## Non-goals and stop conditions
 
@@ -42,7 +42,7 @@ round-trip、路径与 `git diff --check`。两位未参与写入者审查精确
 当前候选已生成：disposition 400 行×27 列、work 400 行×21 列、source 122 行×22 列、guard
 10 行×14 列；10 phase（credential 127、cleanup 69、commercial 44、workorder 43、authorization 39、
 fixtures 38、approval 18、adr 10、scope 6、ownership 6）；38 case not_executed；400 行全
-open/not_executed；107 literal/8 edit/7 C-S supplement；source↔work↔parent↔guard direct 列对、
+open/not_executed；114 literal/1 edit/7 C-S supplement；source↔work↔parent↔guard direct 列对、
 CSV UTF-8/LF/列宽/round-trip 均通过。独立审查尚未完成，CT363 仍不能 accepted。
 
 ## Rollback, deviations and residual risk

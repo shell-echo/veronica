@@ -15,12 +15,14 @@ C3 执行、真实 source/current、读取、事务、fencing 或 runtime/Gate�
 [r36_bp03_core_sources.csv](traceability/r36_bp03_core_sources.csv)，guard 表是
 [r36_bp03_core_guards.csv](traceability/r36_bp03_core_guards.csv)。
 
-122 source：115 个原 unit 的 r36 重锚（107 literal/8 edit）+ **7 个 C-S221–C-S227 current-source
+122 source：115 个原 unit 的 r36 重锚（114 literal/1 edit）+ **7 个 C-S221–C-S227 current-source
 supplement**（从 r34 恢复，补 BP03 两 Grant issuer/current、namespace/key/slots、source-read 与
-A 侧 control）；69 个父挂 supplement。current_owner 取 authority_owner，并对 O-0394/O-0395 改为
-BP03 Authorization Authority（ADR-001-R6:1537-1547 sole issuer）；approval 18 行的 owner 为
-BP03 Authorization Authority（Operation Authorization logical context，member04:759-767）。本片
-的 128 个 r36 有行父以 CT315 为 current，CT363 不覆盖。
+A 侧 control）；69 个父挂 supplement，supplement 行有反向 obligation_ids。current_owner 取
+authority_owner，并对 O-0394/O-0395 改为 BP03 Authorization Authority（ADR-001-R6:1537-1547
+sole issuer）。approval 18 行保留其混合 owner（Approval/Control Authority 12、已认证 WorkOrder
+control 请求 source 5、BP01 Execution Authority 1）；r36 只把 **ApprovalUseReservation 链** 的
+sole writer 定为 BP03 Authorization Authority（该链的行在 CT315，不在本片）。本片的 128 个 r36
+有行父以 CT315 为 current，CT363 不覆盖。
 
 ## 当前 phase 与边界
 
@@ -33,7 +35,7 @@ BP03 Authorization Authority（Operation Authorization logical context，member0
 | authorization-lineage | 39 | Authorization lineage/contraction 保 exact parent/lineage/current 与 monotone restriction。 |
 | fixtures | 38 | Required fixtures/cases 定义 normal/negative/unknown；not executed。 |
 | approval | 18 | Approval/control boundary 绑定 exact finite-use reservation/current/successor；sole writer 为 BP03 Authorization Authority。 |
-| adr-normative | 10 | BP03 ADR-001/002/003 的 Decision/Consequences 规范内容；not metadata-only。 |
+| adr-normative | 10 | BP03 ADR-001/002/003 的 Decision/Consequences 与 ADR-004 cleanup Decision/Consequences 规范内容；not metadata-only。 |
 | scope | 6 | Scope/authority 每 fact 一个 owner；无 aggregate writer。 |
 | ownership | 6 | Ownership/deferred surface 显式；不静默扩 scope。 |
 
@@ -58,13 +60,15 @@ not_executed。
 
 ## 验证范围
 
-CT363 验证 400 父集合、原 16 列逐值保留、122 source current_text 与 r36 字节一致（107 literal/
-8 edit/7 supplement）、4 个 ADR block canonical 边界、source/work/parent/guard direct 列对、
+CT363 验证 400 父集合、原 16 列逐值保留、122 source current_text 与 r36 字节一致（114 literal/
+1 edit/7 supplement）、4 个 ADR block canonical 边界、source/work/parent/guard direct 列对（含
+supplement 反向 obligation_ids）、
 38 case not_executed、CSV UTF-8/LF/固定列宽/round-trip、路径与 `git diff --check`。所有结果只
 证明本片材料一致性，不证明 C3 case 执行或真实运行前提。
 
 ## 剩余风险
 
-work.normal/single_fault/unknown 逐字保留原 case 字段，不是逐父 C3 oracle；C-S221–S227 是
-supplement，不是 direct atom。真实 source/current、合法 ordinary read、持久事务、物理 fencing、
+current_owner 398/400 从 authority_owner 继承（仅 O-0394/0395 校正）；work 的 requirement/title/
+normal/single_fault/unknown 逐字沿用原父；guard 是 phase 级条件索引。因此本片只做 r36 锚点
+重定位 + phase/guard 标注，不记作重新推导的 current 语义。C-S221–S227 是 supplement。真实 source/current、合法 ordinary read、持久事务、物理 fencing、
 runtime/Gate 与全域 C2/C3 仍未闭；C4–C7 与生产成熟度另行治理。

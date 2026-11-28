@@ -9,6 +9,6 @@ bp03r3_obligations.csv,890,890,0,0,r36_bp03r3_disposition.csv,r34_content_securi
 bp04_obligations.csv,818,818,0,0,r36_bp04_disposition.csv,none,not_proven_by_inventory,open_not_reclassified
 bp05_obligations.csv,860,55,805,0,r36_scenario_disposition.csv,r34_freeze_support_disposition.csv|r34_gate_input_disposition.csv|r34_witness_coverage_disposition.csv|r34_witness_design_disposition.csv,not_proven_by_inventory,open_not_reclassified
 r30_grant_obligations.csv,268,268,0,0,r36_r30_grant_disposition.csv,r34_grant_disposition.csv,not_proven_by_inventory,open_not_reclassified
-r31_oad_obligations.csv,379,0,379,0,none,r34_oad_disposition.csv,not_proven_by_inventory,open_not_reclassified
+r31_oad_obligations.csv,379,379,0,0,r36_r31_oad_disposition.csv,r34_oad_disposition.csv,not_proven_by_inventory,open_not_reclassified
 r33_provisioning_obligations.csv,190,190,0,0,r36_r33_provisioning_disposition.csv,r34_provisioning_disposition.csv,not_proven_by_inventory,open_not_reclassified
 r34_installation_obligations.csv,214,214,0,0,r36_installation_disposition.csv,none,not_proven_by_inventory,open_not_reclassified

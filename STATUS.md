@@ -1,8 +1,8 @@
 # Veronica 项目状态
 
 [CT381 r30 Grant create-spawn limited C3 reference model](plans/CT381_R30_GRANT_CREATE_C3.md)
-`in_progress`：r30 Grant create-spawn 141 父的 reference-model（3 encoded/27 partial/111 out）与 9 个
-测试；不声明真实 source/current、读取、事务、fencing、runtime/Gate 或成熟度。
+`accepted`（limited reference-model C3；C3 全域 open）：r30 Grant create-spawn 141 父的
+reference-model（3 encoded/27 partial/111 out）与 9 个测试。
 
 [CT380 r30 Grant source-read/postcreate limited C3 reference model](plans/CT380_R30_GRANT_CONSUME_C3.md)
 `accepted`（limited reference-model C3；C3 全域 open）：r30 Grant source-read 26 + postcreate 25 =

@@ -1,6 +1,6 @@
 # CT381 r30 Grant create-spawn limited C3 reference model
 
-`in_progress`。目标：为 r30 Grant 的 **create-spawn 141 父**建立有限 C3 参考模型与测试：唯一 issuer
+`accepted`（limited reference-model C3；C3 全域仍 open）。目标：为 r30 Grant 的 **create-spawn 141 父**建立有限 C3 参考模型与测试：唯一 issuer
 BP03；非 BP03 不 mint/seal；versioned identity/exact key/slot；first/successor 输出绑定；projection
 不扩张；alias 不是 Ref。范围仅 reference model，不声明真实 source/current、读取、事务、fencing、
 runtime/Gate 或成熟度。
@@ -35,7 +35,17 @@ Docker 本机不可用，按用户规则使用本机 Python 3.9。
 C4–C7 与成熟度继续未闭。模型与测试只证明 30 父的部分谓词、111 父 out。
 
 当前候选已生成：`grant_create.py`、`test_grant_create.py`、`README.md`，9 个 case 全 PASS；
-`R36_R30_GRANT_CREATE_C3.md` 记录 141 父矩阵（3/29/109）。独立审查尚未完成，CT381 仍不能 accepted。
+`R36_R30_GRANT_CREATE_C3.md` 记录 141 父矩阵（3/27/111）。
+
+## Acceptance
+
+- 两位未参与写入者的 independent reviewer 读取精确 candidate `c294f912`：语义 P1/P2=0/0（两处计数
+  残行已在 acceptance commit 修正）；结构 P1/P2=0/0。
+- P1（O001–O003/O018/O020–O022/O024/O025 伪 encoded）与 P2（identity head 未约束、摘要过称）
+  已修复：矩阵 3/27/111、identity head、first/successor/slot/seal 未编码披露。
+- 最终 candidate：141 父、9 case PASS；268 行 r30 Grant c3_status/case_status 不变（全 open）。
+- P3 residual：Summary 措辞仍偏强、判据判断性、second-current-head 用例漏记；均不提升 C3。
+- C3 全域、真实 source/current、合法读取、持久事务、fencing、runtime/Gate 与生产成熟度未闭。
 
 ## Rollback and residual risk
 

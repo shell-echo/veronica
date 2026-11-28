@@ -179,7 +179,7 @@ Python 3.9。
 ## Boundaries
 
 - reference model，不是真实执行；issuer/identity/slot/binding 是 fixture premise。
-- 268 行 r30 Grant C3 全 open；141 父（3 encoded/27 partial）有本片子覆盖、109 父 out；本片未动
+- 268 行 r30 Grant C3 全 open；141 父（3 encoded/27 partial）有本片子覆盖、111 父 out；本片未动
   8,459 父；其余 127 个 Grant 父（CT378 33 + CT379 41 + CT380 51 + c3-meta 2）与 8,332 个其他域父仍
   open。
 - 不可由本页提升 C3 完成、C4–C7、Gate、runtime 或生产成熟度。

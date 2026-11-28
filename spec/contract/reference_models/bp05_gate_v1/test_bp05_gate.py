@@ -1,0 +1,65 @@
+#!/usr/bin/env python3
+"""CT421 reference-model tests. Run: python3 test_bp05_gate.py (not -O)."""
+import sys
+from pathlib import Path
+
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+from bp05_gate import GateCatalog, Rejection
+
+CASES = []
+
+
+def case(fn):
+    CASES.append(fn)
+    return fn
+
+
+def expect(code, fn, *a, **k):
+    try:
+        fn(*a, **k)
+    except Rejection as e:
+        assert str(e) == code, (str(e), code)
+        return
+    raise AssertionError("accepted: " + code)
+
+
+@case
+def define():
+    p = GateCatalog()
+    assert len(p.define("G1", "v1", "kernel", "current")) == 64
+    expect("unknown-status", p.define, "G1", "v1", "kernel", "unknown")
+
+
+@case
+def no_self_claim():
+    p = GateCatalog()
+    assert p.no_self_claim(True, True) is True
+    expect("gate-pass-needs-evidence", p.no_self_claim, True, False)
+
+
+@case
+def subject_branch():
+    p = GateCatalog()
+    assert len(p.subject_branch("subject", "kernel")) == 64
+    expect("unknown-branch", p.subject_branch, "subject", "other")
+
+
+def main():
+    failed = 0
+    for fn in CASES:
+        try:
+            fn()
+        except Exception as e:  # noqa: BLE001
+            failed += 1
+            print("FAIL", fn.__name__, type(e).__name__, e)
+        else:
+            print("PASS", fn.__name__)
+    print("TOTAL", len(CASES), "FAILED", failed)
+    return 1 if failed else 0
+
+
+if __name__ == "__main__":
+    if sys.flags.optimize:
+        print("FAIL: run without -O")
+        raise SystemExit(2)
+    raise SystemExit(main())

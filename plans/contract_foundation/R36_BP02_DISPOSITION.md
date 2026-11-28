@@ -32,12 +32,12 @@ CT314 的 `r36_provider_sources.csv` 覆盖（见下节 Provider allocation sour
 |---|---:|---|
 | identity/scope/classification/checkpoint | 216 | Capability Port/Profile identity、explicit evolution、classification、scope binding、directed checkpoint 与 alternatives boundary。 |
 | artifact/transformation/skill-content | 218 | Artifact identity、promotion/eligibility、Transformation semantic completion、Skill content identity/classification。 |
-| module/provider/skill-lifecycle | 151 | Module package/install/enable、Provider definition/projection/binding（Provider Lifecycle Authority sole writer）、Provider configuration/activation、Skill lifecycle、interoperability。 |
+| module/provider/skill-lifecycle | 150 | Module package/install/enable、Provider definition/projection/binding（Provider Lifecycle Authority sole writer）、Provider configuration/activation、Skill lifecycle、interoperability。 |
 | offering/selection/completion | 73 | Offering、deterministic selection/fallback 和 Capability Operation completion。 |
 | test/qualification/admission | 111 | Restricted Test Admission、Compatibility Qualification、Formal Module Admission 与 conditional qualification applicability。 |
 | common-governed-decision | 22 | member09:13-31 common rule：authority-issued immutable identity/revision、actor/subject/scope/purpose/operation/payload Digest、idempotency、policy/current inputs、one current head per key、replay/conflict。 |
 | public-target-baseline | 19 | member09 Explicit initial public-target baseline：zero-member public-extension target；no Port/Profile registered/classified、no compatibility promise、only zero-member extension replacement rows waived。 |
-| cross-owner-boundary | 8 | member03 Ownership and deferred surface、member09 Disposition of previously deferred BP02 concerns：BP01/BP03/BP04/BP05 与 Kernel admission 保持独立，不被 BP02 identity 桶吸收。 |
+| cross-owner-boundary | 9 | member03 Ownership and deferred surface、member09 Disposition of previously deferred BP02 concerns：BP01/BP03/BP04/BP05 与 Kernel admission 保持独立，不被 BP02 identity 桶吸收。 |
 | architecture-cases | 130 | 94 个精确 `source architecture case requirement` 与 36 个 required architecture case；均保持 `case_requirement`/not_executed。 |
 
 所有父项仍 `c3_status=open`、`case_status=not_executed`。94 个 `source architecture case requirement`
@@ -46,7 +46,7 @@ CT314 的 `r36_provider_sources.csv` 覆盖（见下节 Provider allocation sour
 （BP02 Capability Governance/Artifact/Transformation/Skill/architecture），guard 为
 G-architecture-case；36 个 required case 按 ADR owner 组分派（R3-001 Lifecycle、R3-002
 Offering/Selection、R3-003 Test/Qualification/Admission、R3-004 Capability Governance+Interop），
-guard 为对应域 guard（R3-004 为 G-identity-scope-checkpoint|G-module-provider-lifecycle）。
+guard 为对应域 guard（R3-004 为 G-public-target-baseline|G-module-provider-lifecycle）。
 r36 新增的 P1–P7 Provider allocation cases 已在 CT314 的 PV-W104..PV-W110 登记，不属于本片 130。94 个父项对应
 95 个 source-unit 引用，其中 O-02-0807 有两个 source。它们登记未来
 fixture 的正常、单 fault、unknown、replay 和 phase error 预期，不能转为 C6、Gate 或 runtime
@@ -55,20 +55,20 @@ authority。zero-target 是显式零 public-extension target 决策，只约束 
 
 ## Provider allocation source basis
 
-33 个 Provider reference/binding 父的 current owner 依据不是本表新增 unit，而是 CT314 已接受的
+32 个 Provider reference/binding 父（O-02-0182..0211、0797/0798；O-02-0212 归 cross-owner-boundary）的 current owner 依据不是本表新增 unit，而是 CT314 已接受的
 r36 Provider 源登记 [r36_provider_sources.csv](traceability/r36_provider_sources.csv)：
 F-owner/AF-owner（member03:189-195、DECISIONS:1220-1226，Provider Lifecycle Authority sole
 writer）、F-commit/AF-commit、F-source/AF-source、F-independent/AF-independent、
 F-order/AF-order、C-role/AC-role、C-basis/AC-basis、C-runtime/AC-runtime、C-order/AC-order。
 P1–P7 required allocation cases 已在 [r36_provider_work.csv](traceability/r36_provider_work.csv)
 的 PV-W104..PV-W110 登记（required_case P1..P7；四处同一规范不重复计 28 case），不属于本表
-原 130 case_requirement。CT314 的 48 父子覆盖仍不覆盖这 33 父；本表只借用其 r36 source/case
-登记作为 owner 依据，不把 CT314 的 48 父当成本片的 33 父。
+原 130 case_requirement。CT314 的 48 父子覆盖仍不覆盖这 32 父；本表只借用其 r36 source/case
+登记作为 owner 依据，不把 CT314 的 48 父当成本片的 32 父。
 
 ## Guard catalog
 
-`G-identity-scope-checkpoint` 约束 exact Port/Profile、ScopeRef、classification、evolution 和
-三种 directed checkpoint。历史 identity immutable，
+`G-identity-scope-checkpoint` 约束 exact Port/Profile、ScopeRef、classification、evolution、
+Provider definition/projection/binding identity 和三种 directed checkpoint。历史 identity immutable，
 compatibility 只接受显式 predecessor/successor。missing、stale、cross-lineage、wildcard、
 Provider-derived 或 visibility-derived 输入保持 fail closed。
 
@@ -94,6 +94,11 @@ inputs 才可选择，missing file/试验失败不得推空；no Port/Profile re
 compatibility promise，只豁免 zero-member extension replacement rows。Kernel/security/recovery/
 usage/observability 不被豁免。
 
+`G-cross-owner-boundary` 只约束 BP02 ownership allocation 与 deferred-surface 边界：BP01
+execution/Context、BP03 security/data/Credential/scan、BP04 Lease/fencing/delivery、BP05
+Witness/freeze 各自保原事实；BP02 lifecycle flag 不得静默填域，cross-scope reuse 只按现行
+BP03 grant/share。
+
 `G-architecture-case` 只登记未来 architecture consistency case。case 结果不能选择基础设施、
 创建架构含义、满足 Gate 或建立成熟度。
 
@@ -103,11 +108,14 @@ guard 是父项实际消费的跨领域条件索引，不是 phase 覆盖或父�
 
 ## 既有子覆盖和剩余风险
 
-CT314 Provider 48 父仍是独立有限处置。余下 43 个 Provider reference/binding 父中，33 个
-（O-02-0182..O-02-0212、O-02-0797/O-02-0798）当前归 Provider Lifecycle Authority / module
-phase 并挂 G-module-provider-lifecycle，10 个（O-02-0818..O-02-0822、O-02-0874..O-02-0878）
-保持 architecture-cases；其子覆盖不适用于 Capability、Artifact、Transformation、Skill、
-Offering、Selection、Completion、Test、Qualification 或 Formal Admission 父项。
+CT314 Provider 48 父仍是独立有限处置。余下 43 个 Provider reference/binding 父中，32 个
+（O-02-0182..O-02-0211、O-02-0797/O-02-0798）当前归 Provider Lifecycle Authority / module：
+其中 O-02-0182..0190 共 9 个 identity separation 行挂 G-identity-scope-checkpoint，
+O-02-0191..0211 与 0797/0798 共 23 个 binding-use 行挂 G-module-provider-lifecycle；
+O-02-0212（Provider ownership boundary）归 cross-owner-boundary；10 个
+（O-02-0818..O-02-0822、O-02-0874..O-02-0878）保持 architecture-cases。其子覆盖不适用于
+Capability、Artifact、Transformation、Skill、Offering、Selection、Completion、Test、
+Qualification 或 Formal Admission 父项。
 另有 12 个原 BP01/BP03/BP04/BP05 父保留非 BP02 current_owner（O-02-0002..0005、O-02-0241/
 0242、O-02-0273、O-02-0282..0284、O-02-0954、O-02-0977），不改为 BP02 owner。
 source 表保留 5 个只承载 CT314 父链接的原 unit（M03-U0035、M09-U0012..U0014、MD-U0610）作为输入背景；
@@ -124,18 +132,18 @@ CT356 验证 948 父集合等于 996 原父扣除 CT314 48 父，原 16 列逐�
 r36 实际字节一致，217 个 DECISIONS 行的 `current_adr_id` 落在 11 个 canonical block 内，
 source/work/parent/guard direct 与 context 反向集合一致，94 architecture source case 对应
 95 个 source-unit 引用，另有 36 个（4 组 BP02R3 ADR 各 9 类）required architecture case，
-130 case requirement 保持开放。phase 为 identity 216、artifact 218、module 151、offering 73、
-test 111、common-governed-decision 22、public-target-baseline 19、cross-owner-boundary 8、
-architecture-cases 130。CSV 使用 UTF-8/LF、固定列宽和
-round-trip。5 个 CT314-only unit 是 source→parent 闭包的已知例外（390/395 unit 双向）；
+130 case requirement 保持开放。phase 为 identity 216、artifact 218、module 150、offering 73、
+test 111、common-governed-decision 22、public-target-baseline 19、cross-owner-boundary 9、
+architecture-cases 130；guard 8 行。CSV 使用 UTF-8/LF、固定列宽和
+round-trip。5 个 CT314-only unit 是 source→parent 闭包的已知例外（217/395 unit 有父、222/395 有 obligation_ids、5 例外）；
 work 的 replay/phase_error 是全局生命周期模板，不是逐父场景推导。本片是 C2 处置：
 work.normal/single_fault/unknown 逐字保留原 case_positive/negative/unknown_failure；
 stale/conflict/cross-lineage/wrong-Digest/wrong-current-head 只在 36 required case 与 94 fixture
 的原文/ADR 文本中登记，未逐父重推导。逐父场景重推导属于 C3，保持 open/not_executed，不作为
 本片 accepted 的已完成声明。所有结果只证明本片材料一致性，不证明 C3 case 执行或真实运行前提。
 
-phase 按当前 r36 owner 与来源主题定位：33 个 Provider reference/binding 父归 Provider Lifecycle
-Authority / module；19 个 zero-target 父归 Capability Governance / identity；2 个 interop 父归
+phase 按当前 r36 owner 与来源主题定位：32 个 Provider reference/binding 父归 Provider Lifecycle
+Authority / module（O-02-0212 归 cross-owner-boundary）；19 个 zero-target 父归 Capability Governance / identity；2 个 interop 父归
 Interoperability Mapping / module；22 个 member09 common rule 父单列 common-governed-decision；
 4 个 alternatives、5 个 deferred-concern、2 个 ownership-boundary 与 1 个 platform-governance
 父归 identity/scope/classification。94 个精确 `source architecture case requirement`（非平台

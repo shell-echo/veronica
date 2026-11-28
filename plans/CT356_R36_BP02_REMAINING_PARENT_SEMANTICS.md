@@ -53,14 +53,13 @@ BP02R3-001..004-R1 canonical blocks。bp02_sources.csv、bp02_obligations.csv �
 精确 candidate，先从原规范推场景，再核 owner/phase/适用性、反例和 CT314 子覆盖边界。
 
 当前候选验证已完成结构检查。source 表 395 行、22 列，disposition 948 行、28 列，work 948 行、
-21 列，guard 6 行、14 列，inventory 13 行、9 列。所有 CSV 为 UTF-8/LF，source current_text
+21 列，guard 8 行、14 列，inventory 13 行、9 列。所有 CSV 为 UTF-8/LF，source current_text
 与 r36 文件实际区间逐行一致，948 父与 work 一对一，94 个精确 source architecture case 对应
 95 个 source-unit 引用，130 个 case requirement 均保持 open/not_executed。217 个 DECISIONS
 source 行全部按 canonical block 写入 \`current_adr_id\`（11 个有效 ADR；R2 块 23/13 行），旧 R1
-identity 只保留在 legacy \`adr_id\`。phase 现为 identity 216、artifact 218、module 151、
-offering 73、test 111、common 22、public-target-baseline 19、cross-owner-boundary 8、
-architecture-cases 130。第四轮修正后
-P1-1/P1-2/P2-1/P2-2/P2-3/P2-5 已闭，P2-4 与 P3 未闭，CT356 不 accepted。
+identity 只保留在 legacy \`adr_id\`。phase 现为 identity 216、artifact 218、module 150、
+offering 73、test 111、common 22、public-target-baseline 19、cross-owner-boundary 9、
+architecture-cases 130。第五轮后 P2-①..⑤ 已闭；C3 residual 已记录；CT356 的 C2 处置待最终复核。
 
 ## Independent review and rework
 
@@ -104,18 +103,32 @@ P1-1/P1-2/P2-1/P2-2/P2-3/P2-5 已闭，P2-4 与 P3 未闭，CT356 不 accepted�
   O-02-0740..0744）单列 \`cross-owner-boundary\` phase，明确 BP01/03/04/05 与 Kernel admission
   保持独立，不被 BP02 identity 桶吸收。
 
-### 仍未闭（阻断 accepted）
+### 第五轮修正（closed）
 
-- **P2-4（open）**：current_applicability/current_predicate 是 r29 副本；replay/phase_error 是
-  948 行同一模板；stale/conflict/cross-lineage/wrong-Digest/wrong-current-head 没有逐父/逐 ADR
-  场景字段，不能主张已按 r36 逐父推导。
-- **P3（open）**：33 Provider owner 丢 CT314 的独立性子句；G-module 对 0182-0190/0212 过挂；
-  5 个 CT314-only unit 行级仍 mapped；22 common-rule owner 空洞/guard 关键词驱动；
-  O-02-0974/0975 无 guard；94 case normal 未给 required result；无 guard 行等。
+- **P2-① cross-owner owner/guard（closed）**：9 父（0411/0412/0413/0740..0744/0212）owner 改为
+  BP02 architecture authority，并挂新 G-cross-owner-boundary（9 父/9 work/8 source）；0744
+  移出 G-identity。
+- **P2-② Provider guard（closed）**：9 个 separation 行（0182..0190）挂 G-identity、23 个
+  binding-use 行（0191..0211、0797/0798）挂 G-module；O-02-0212 归 cross-owner；G-identity/
+  G-module 的 source_refs/applicability 已扩写；文档不再写 33 全挂 G-module。
+- **P2-③ R3-004（closed）**：9 行改挂 G-public-target-baseline|G-module-provider-lifecycle；
+  G-public 由 19 扩到 28 父。
+- **P2-④ C2（closed）**：\`current_predicate\`/\`current_applicability\` 改名 \`legacy_predicate\`/
+  \`legacy_applicability\`，不再以 current 命名断言 currency；逐父场景重推导归 C3。
+- **P2-⑤ 计数（closed）**：390/395 → 217/395 有父、222/395 有 obligation_ids、5 例外；
+  guard 6→8；33→32 Provider（0212 归 cross-owner）。
 
-当前 phase：identity 216、artifact 218、module 151、offering 73、test 111、common 22、
-public-target 19、cross-owner 8、architecture-cases 130。CT356 保持 in_progress，不 accepted；
-P2-4 与 P3 未闭。
+### C3 residual（不阻断本 C2 切片）
+
+- work 的 replay/phase_error 是统一生命周期模板；stale/conflict/cross-lineage/wrong-Digest/
+  wrong-current-head 未逐父/逐 ADR 重推导，保持 C3 open。
+- 22 common-rule owner 占位/guard 关键词驱动；94 精确 case 的 work.normal 是通用句、
+  required result 在 requirement；5 个 CT314-only unit 行级仍 mapped（remaining 已注明）；
+  source.obligation_ids 仍含 CT314 48 父的 59 对；无 guard 行按索引原则保留。
+
+当前 phase：identity 216、artifact 218、module 150、offering 73、test 111、common 22、
+public-target 19、cross-owner 9、architecture-cases 130；guard 8 行。CT356 的 C2 处置待
+最终复核；C3 全 open。
 
 ## Handoff for the next agent
 

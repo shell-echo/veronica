@@ -160,7 +160,8 @@ runtime/Gate、C4–C7 或成熟度。权威：member10:126-137 + member00:179-2
 - applies：三分类、self-report 拒绝、not_applicable 需 rule + 理由、unresolved 不供给适用性。
 - no_broadening：unresolved 父拒绝；required 从 not_applicable 放宽需 accepted rule。
 
-未编码：每个 requirement 的具体适用条件、subject 分支、证据与评估方法。
+未编码：每个 requirement 的具体适用条件、exact subject/action + GateDefinition scope、证据与评估
+方法。
 
 ## Tests
 
@@ -172,6 +173,7 @@ FAILED 0；需默认解释器（非 -O，脚本已硬拦）。本机 Docker 不�
 ## Boundaries
 
 - reference model，不是真实执行；requirement/subject 是 fixture premise。
-- 8,600 父 C3 全域 all open；141 父全部 out（仅通用 fixture）；本片未关闭任何父；其余累计余量
-  4,306（去重 4,338；含 312 bp01 原父）。
+- 8,600 父 C3 全域 all open；bp05 remaining 共 805 父，本矩阵只覆盖其中 141 个 applicability 父，
+  余 664 个其他 phase 父不在本片；141 父全部 out（仅通用 fixture）；本片未关闭任何父；其余累计余量
+  4,306（去重 4,338；含 312 bp01 原父；按切片累计口径，不可由单一 CSV 复算）。
 - 不可由本页提升 C3 完成、C4–C7、Gate、runtime 或生产成熟度。

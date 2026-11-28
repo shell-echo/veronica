@@ -1,6 +1,6 @@
 # CT369 r33 Provisioning prior/evaluate limited C3 reference model
 
-`in_progress`。目标：为 r33 Provisioning 的 **prior-inputs 21 + provision-evaluate 19 = 40 父**建立
+`accepted`（limited reference-model C3；C3 全域仍 open）。目标：为 r33 Provisioning 的 **prior-inputs 21 + provision-evaluate 19 = 40 父**建立
 可执行的有限 C3 参考模型与测试：prior roots（actor identity/namespace/parent）必须由 Lineage 提供且
 current 精确匹配；evaluate 要求 prior roots 存在、producer 已授权、无 self-supply；missing →
 unknown，stale/mismatch/unauthorized → 拒绝。范围仅 reference model，不声明真实 source/current、
@@ -41,7 +41,18 @@ source、unknown kind、prior conflict。
 C4–C7 与成熟度继续未闭。模型与测试只证明 40 父的部分谓词，不覆盖 40 父全部要求。
 
 当前候选已生成：`provisioning_prior.py`、`test_provisioning_prior.py`、`README.md`，14 个 case 全
-PASS；`R36_R33_PRIOR_C3.md` 记录 40 父矩阵（3/5/32）。独立审查尚未完成，CT369 仍不能 accepted。
+PASS；`R36_R33_PRIOR_C3.md` 记录 40 父矩阵（3/5/32）。
+
+## Acceptance
+
+- 两位未参与写入者的 independent reviewer 读取精确 candidate `21cdc7f0`：语义 P1/P2=0/0；
+  结构 P1/P2=0/0。
+- P1（矩阵 9 partial 高估）已下调为 3 encoded/5 partial/32 out（逐父 note）；P2（40 父范围、
+  三 root current 压缩、O094 认证、旧数字残留）已修复。
+- 补齐 fail-open：provide 的 None current 与 evaluate 缺失 current 均拒绝 unknown-current。
+- 最终 candidate：40 父、14 个 case PASS；190 行 r33 c3_status/case_status 不变（全 open）。
+- P3 residual：roots_present=False 分支无测试、kind 说明、deviations 记录；均不提升 C3。
+- C3 全域、真实 source/current、合法读取、持久事务、fencing、runtime/Gate 与生产成熟度未闭。
 
 ## Rollback and residual risk
 

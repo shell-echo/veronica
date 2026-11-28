@@ -24,6 +24,8 @@ class PriorInputs:
         self.evaluations = []
 
     def provide(self, kind, name, lineage_current, source):
+        if lineage_current is None:
+            raise Rejection("unknown-current")
         if source != LINEAGE:
             raise Rejection("not-lineage-source")
         if kind not in KINDS:
@@ -41,6 +43,8 @@ class PriorInputs:
         for kind, name in (("actor", actor), ("namespace", namespace), ("parent", parent)):
             if (kind, name) not in self.priors:
                 raise Rejection("unknown-roots")
+            if currents.get(kind) is None:
+                raise Rejection("unknown-current")
             if self.priors[(kind, name)] != currents.get(kind):
                 raise Rejection("stale-prior")
         if not producer_authorized:

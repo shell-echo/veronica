@@ -1,8 +1,8 @@
 # 实施切片计划索引
 
 [CT369 r33 prior/evaluate limited C3 reference model](CT369_R33_PRIOR_EVALUATE_C3.md)
-`in_progress`：r33 prior-inputs 21 + provision-evaluate 19 的 reference-model 与 14 个测试
-（3 encoded/5 partial/32 out）；不声明真实 source/current、runtime/Gate 或成熟度。
+`accepted`（limited reference-model C3；C3 全域 open）：r33 prior-inputs 21 + provision-evaluate 19
+的 reference-model 与 14 个测试（3 encoded/5 partial/32 out）。
 
 [CT368 r33 provisioning limited C3 reference model](CT368_R33_PROVISIONING_C3.md)
 `accepted`（limited reference-model C3；C3 全域 open）：r33 四 phase 规则的 reference-model 与

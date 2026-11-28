@@ -2,7 +2,7 @@
 
 [CT409 bp01 output source/workspace/convergence limited C3 reference model](CT409_BP01_OUTPUT_C3.md)
 `accepted`（limited reference-model C3；C3 全域 open）：bp01 output source/workspace/convergence
-等 44 父的 reference-model 与 7 个测试（0 encoded/37 partial/7 out）。
+等 44 父的 reference-model 与 7 个测试（0 encoded/21 partial/23 out）。
 
 [CT408 bp01 state/transition records limited C3 reference model](CT408_BP01_STATE_C3.md)
 `accepted`（limited reference-model C3；C3 全域 open）：bp01 state/transition records 等 40 父的

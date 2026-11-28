@@ -29,17 +29,17 @@ accepted r36 member01/02 与 bp01 ADR；bp01 remaining 的 44 父。
 ## Non-goals and stop conditions
 
 不改 Blueprint/Contract 原表/部署。真实 source/current、合法读取、持久事务、物理 fencing、runtime/Gate、
-C4–C7 与成熟度继续未闭。模型与测试证明 37 父的部分谓词、7 父 out。
+C4–C7 与成熟度继续未闭。模型与测试证明 21 父的部分谓词、23 父 out。
 Deviations: none.
 
 当前候选已生成：`bp01_output.py`、`test_bp01_output.py`、`README.md`，7 个 case 全 PASS；
-`R36_BP01_OUTPUT_C3.md` 记录 44 父矩阵（0/37/7）。
+`R36_BP01_OUTPUT_C3.md` 记录 44 父矩阵（0/21/23）。
 
 ## Acceptance
 
 - 语义 reviewer 在 `06daf23a` 指出 7 父无路径、output identity 丢失、create_root replay 反向。
-  已修：observed 入 digest、create_root replay 历史、restriction 三分支、矩阵 0/37/7、7 个 case。
-- 本切片只声明 37 父的部分谓词、7 父 out；8,600 父 C3 全域全 open，本片未关闭任何父。
+  已修：observed 入 digest、create_root replay 历史、restriction 三分支、矩阵 0/21/23、7 个 case。
+- 本切片只声明 21 父的部分谓词、23 父 out；8,600 父 C3 全域全 open，本片未关闭任何父。
 - Deviations: 省略 Conversation 作者、execution generations、create-root authority、ArtifactRevision 内容。
 - P3 residual：source/restriction 单值测试、-O 假绿；均不提升 C3。
 - C3 全域、真实 source/current、合法读取、持久事务、fencing、runtime/Gate 与生产成熟度未闭。

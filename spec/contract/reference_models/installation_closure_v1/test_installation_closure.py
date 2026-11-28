@@ -60,6 +60,26 @@ def close_requires_committed_durable_irreversible():
 
 
 @case
+def none_flags_rejected():
+    expect("absent-dimension", close, ClosureAudit(), reversible=None)
+    expect("absent-dimension", audit, ClosureAudit(), future_oad_required=None)
+    expect("absent-dimension", audit, ClosureAudit(), changes_seed=None)
+    expect("absent-dimension", ClosureAudit().review, True, None, None, None)
+
+
+@case
+def audit_lawful_and_metadata_required():
+    expect("audit-rejected", audit, ClosureAudit(), lawful=False)
+    expect("audit-rejected", audit, ClosureAudit(), exact_metadata=False)
+
+
+@case
+def bp03_owner_close():
+    p = ClosureAudit()
+    assert len(close(p, owner="BP03 Authorization Authority")) == 64
+
+
+@case
 def close_unknown_owner():
     expect("unknown-owner", close, ClosureAudit(), owner="other")
 

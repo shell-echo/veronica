@@ -36,8 +36,8 @@ Docker 本机不可用，按用户规则使用本机 Python 3.9。
 不改 Blueprint/Contract 原表/部署。真实 source/current、合法读取、持久事务、物理 fencing、runtime/Gate、
 C4–C7 与成熟度继续未闭。模型与测试只证明 36 父的部分谓词。
 
-当前候选已生成：`installation_closure.py`、`test_installation_closure.py`、`README.md`，8 个 case 全
-PASS；`R36_INSTALLATION_CLOSURE_C3.md` 记录 36 父矩阵（15/21/0）。独立审查尚未完成，CT376 仍不能
+当前候选已生成：`installation_closure.py`、`test_installation_closure.py`、`README.md`，11 个 case 全
+PASS；`R36_INSTALLATION_CLOSURE_C3.md` 记录 36 父矩阵（0/27/9）。独立审查尚未完成，CT376 仍不能
 accepted。
 
 ## Rollback and residual risk

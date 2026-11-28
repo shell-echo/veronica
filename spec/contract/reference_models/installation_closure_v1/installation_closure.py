@@ -32,6 +32,8 @@ class ClosureAudit:
                 raise Rejection("absent-dimension")
             if not value:
                 raise Rejection("stale-current")
+        if result_committed is None or durable is None or reversible is None:
+            raise Rejection("absent-dimension")
         if not result_committed:
             raise Rejection("result-not-committed")
         if not durable:
@@ -46,7 +48,8 @@ class ClosureAudit:
                      creates_root, input_available, transport_receipt_only, changes_seed):
         if auditor != AUDIT:
             raise Rejection("not-audit-authority")
-        if authenticated is None or exact_metadata is None:
+        if None in (authenticated, exact_metadata, lawful, future_oad_required, creates_root,
+                    input_available, transport_receipt_only, changes_seed):
             raise Rejection("absent-dimension")
         if not authenticated or not exact_metadata or not lawful:
             raise Rejection("audit-rejected")
@@ -64,6 +67,8 @@ class ClosureAudit:
         return True
 
     def review(self, binding_private, new_kernel_id, design_selected, adds_kernel_type):
+        if None in (binding_private, new_kernel_id, design_selected, adds_kernel_type):
+            raise Rejection("absent-dimension")
         if new_kernel_id:
             raise Rejection("new-kernel-id")
         if design_selected:

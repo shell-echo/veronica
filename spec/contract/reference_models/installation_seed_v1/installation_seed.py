@@ -54,7 +54,10 @@ class InstallationMandate:
         for dim in DIMS:
             if not dimensions.get(dim) or dimensions.get(dim) == "*":
                 raise Rejection("missing-dimension")
-        self.bound = {d: dimensions[d] for d in DIMS}
+        exact = {d: dimensions[d] for d in DIMS}
+        if self.bound is not None and self.bound != exact:
+            raise Rejection("mandate-conflict")
+        self.bound = exact
         return True
 
     def check(self, owner, dimensions):

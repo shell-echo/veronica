@@ -1,7 +1,7 @@
 # Veronica 项目状态
 
 [CT374 installation before-seed limited C3 reference model](plans/CT374_INSTALLATION_SEED_C3.md)
-`in_progress`：installation before_seed 66 父的 reference-model（43 encoded/21 partial/2 out）与 12 个
+`in_progress`：installation before_seed 66 父的 reference-model（42 encoded/22 partial/2 out）与 13 个
 测试；不声明真实 source/current、读取、事务、fencing、runtime/Gate 或成熟度。
 
 [CT373 installation initial-write limited C3 reference model](plans/CT373_INSTALLATION_WRITE_C3.md)

@@ -8,13 +8,13 @@ runtime/Gate、C4–C7 或成熟度。
 
 ## Coverage（66 父逐项）
 
-43 encoded / 21 partial / 2 out-of-scope。partial 表示只编码子集谓词；partial/encoded/out 均未关闭。
+42 encoded / 22 partial / 2 out-of-scope。partial 表示只编码子集谓词；partial/encoded/out 均未关闭。
 
 | parent | work | phase | status | note |
 |---|---|---|---|---|
 | IN34-O001 | IW-W0001 | before_seed | partial | subset only |
 | IN34-O002 | IW-W0002 | before_seed | out | not modeled |
-| IN34-O003 | IW-W0003 | before_seed | encoded | exact mandate dim |
+| IN34-O003 | IW-W0003 | before_seed | partial | subset only |
 | IN34-O004 | IW-W0004 | before_seed | partial | subset only |
 | IN34-O005 | IW-W0005 | before_seed | encoded | exact mandate dim |
 | IN34-O006 | IW-W0006 | before_seed | encoded | exact mandate dim |
@@ -84,25 +84,27 @@ runtime/Gate、C4–C7 或成熟度。
 - designate：authority 非空；repo-ownership/installation-access/env/path/key-possession/provider-admin/
   self-signed 不提供 delegation；必须独立于 target。
 - one_installation(count)：必须恰为 1。
-- bind(dimensions)：20 维必须存在且非 wildcard；check 与已绑定 mandate 逐维比较，错配 → mismatch。
+- bind(dimensions)：20 维必须存在且非 wildcard；已绑定后不同值 → mandate-conflict。
+- check(owner, dimensions)：与已绑定 mandate 逐维比较，错配 → dimension-mismatch。
 - claim(owner, claim_id, payload)：同 owner/claim 同 payload 幂等，不同 payload claim-conflict。
-- seed：authority 必须已 designate、claim 存在且 payload 匹配、truly_uninitialized、claim 只能消费一次。
+- seed：authority 必须已 designate、claim 存在且 payload 匹配、truly_uninitialized、同 (owner, claim)
+  只能消费一次。
 
 未编码：claim 的 durable custody、truly-uninitialized 的独立证据、restored/restricted 分支、每 owner
 named substep 的独立消费、不造其它 owner 事实、installation 计数与 seed 组合。
 
 ## Tests
 
-test_installation_seed.py 12 个 case：normal、no delegation、independent designation、missing dimension、
+test_installation_seed.py 13 个 case：normal、no delegation、independent designation、missing dimension、
 mismatch、check authority/mandate、unknown owner、one installation、claim one-use/conflict、seed
 claim/authority/uninitialized、authority conflict。
 运行 python3 spec/contract/reference_models/installation_seed_v1/test_installation_seed.py →
-PASS 12 / FAILED 0；需默认解释器（非 -O）。本机 Docker 不可用（docker: command not found），按用户
+PASS 13 / FAILED 0；需默认解释器（非 -O）。本机 Docker 不可用（docker: command not found），按用户
 规则使用本机 Python 3.9。
 
 ## Boundaries
 
 - reference model，不是真实执行；external authority/delegation/custody 是 fixture premise。
-- 214 行 installation C3 全 open；66 父中 64 父（43 encoded/21 partial）有本片子覆盖、2 父 out；本片
+- 214 行 installation C3 全 open；66 父中 64 父（42 encoded/22 partial）有本片子覆盖、2 父 out；本片
   未动 8,534 父；其余 148 个 installation 父与 8,386 个其他域父仍 open。
 - 不可由本页提升 C3 完成、C4–C7、Gate、runtime 或生产成熟度。

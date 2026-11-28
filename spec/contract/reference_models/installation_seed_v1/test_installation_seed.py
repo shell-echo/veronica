@@ -73,6 +73,9 @@ def mismatch_rejected():
 @case
 def check_requires_authority_and_mandate():
     expect("no-authority", InstallationMandate().check, "Lineage Authority", dims())
+    p = InstallationMandate()
+    p.designate("a", "external-delegation", True)
+    expect("no-mandate", p.check, "Lineage Authority", dims())
 
 
 @case
@@ -112,6 +115,14 @@ def seed_requires_designated_authority():
     p = InstallationMandate()
     p.claim("Lineage Authority", "c1", {"seed": 1})
     expect("no-authority", p.seed, "Lineage Authority", "c1", {"seed": 1}, True)
+
+
+@case
+def rebind_different_mandate_rejected():
+    p = new()
+    d = dims(); d["environment"] = "other"
+    expect("mandate-conflict", p.bind, d)
+    assert p.bind(dims()) is True
 
 
 @case

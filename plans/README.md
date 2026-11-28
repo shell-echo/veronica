@@ -1,5 +1,9 @@
 # 实施切片计划索引
 
+[CT359 BP03R1 remaining parent semantics](CT359_BP03R1_REMAINING_PARENT_SEMANTICS.md)
+`in_progress`：按 accepted r36 处置 BP03R1 579 父（member05 + 3 ADR），181 source 重锚
+（180 literal/1 edit），保留 C3 开放，不把结构一致当作 C3 完成。
+
 [CT358 original installation remaining parent semantics](CT358_INSTALLATION_REMAINING_PARENT_SEMANTICS.md)
 `accepted`（C2 处置；C3 全 open）：已建原安装 214 父的 disposition/work、88 source、6 guard
 （17 列、16 lifecycle phase、226 case，87 literal/1 edit），保留 C3 开放；两位独立复核

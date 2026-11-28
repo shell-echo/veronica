@@ -166,8 +166,9 @@ merge/reset/delete/head mutation/writer reassignment（仅 5/7，resource key re
 ## What the model checks (all shallow/generic)
 
 - proposal：retire exact allocation-scoped resource；五类 Workspace mutation 拒绝。
-- binding：current + one attempt + 未尝试。
-- endpoint：final effect authorized + endpoint declared。
+- binding：current + one attempt + allocation 绑 new-identity 拒绝。
+- admission：issued Binding + current inputs。
+- endpoint：admission issued + final effect authorized + endpoint declared。
 
 未编码：new-identity/payload/config bypass、call 前 claim/possibly-dispatched/unknown、negative Lease、
 endpoint 认证 + admission/command/scope/fence 排序、late observation/collection、owner 分离、issued

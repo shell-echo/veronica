@@ -1,10 +1,10 @@
 #!/usr/bin/env python3
-"""CT413 bp04 cleanup proposal/binding/endpoint limited C3 reference model."""
+"""CT413 bp04 cleanup proposal/binding/admission/endpoint limited C3 reference model."""
 import hashlib
 import json
 
 FORBIDDEN_ACTIONS = ("content_merge", "content_reset", "content_delete", "head_mutation",
-                     "writer_reassignment")
+                     "writer_reassignment", "resource_key_remap", "positive_lease_activation")
 
 
 class Rejection(Exception):
@@ -21,6 +21,8 @@ class Cleanup:
 
     def __init__(self):
         self.attempts = {}
+        self.bindings = {}
+        self.admissions = {}
 
     def proposal(self, allocation, scope, action):
         if not allocation or not scope or not action:
@@ -44,13 +46,28 @@ class Cleanup:
                 raise Rejection("already-attempted")
             raise Rejection("new-identity-bypass")
         self.attempts[allocation] = binding_id
-        return digest(["binding", allocation, binding_id])
+        token = digest(["binding", allocation, binding_id])
+        self.bindings[binding_id] = token
+        return token
 
-    def endpoint(self, final_effect_authorized, endpoint_declared):
-        if None in (final_effect_authorized, endpoint_declared):
+    def admission(self, binding_id, current_inputs):
+        if not binding_id or current_inputs is None:
+            raise Rejection("absent-dimension")
+        if binding_id not in self.bindings:
+            raise Rejection("binding-not-issued")
+        if not current_inputs:
+            raise Rejection("inputs-not-current")
+        token = digest(["admission", binding_id])
+        self.admissions[token] = binding_id
+        return token
+
+    def endpoint(self, final_effect_authorized, endpoint_declared, admission_token):
+        if None in (final_effect_authorized, endpoint_declared, admission_token):
             raise Rejection("absent-dimension")
         if not endpoint_declared:
             raise Rejection("endpoint-not-declared")
+        if admission_token not in self.admissions:
+            raise Rejection("admission-not-issued")
         if not final_effect_authorized:
             raise Rejection("final-effect-not-authorized")
-        return digest(["endpoint", endpoint_declared])
+        return digest(["endpoint", endpoint_declared, admission_token])

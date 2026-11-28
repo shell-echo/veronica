@@ -28,6 +28,7 @@ def proposal():
     p = Cleanup()
     assert len(p.proposal("alloc", "scope", "retire")) == 64
     expect("retirement-not-authorization", p.proposal, "alloc", "scope", "content_merge")
+    expect("retirement-not-authorization", p.proposal, "alloc", "scope", "resource_key_remap")
 
 
 @case
@@ -45,10 +46,21 @@ def binding_not_current():
 
 
 @case
+def admission():
+    p = Cleanup()
+    p.binding(True, True, "alloc3", "b3")
+    assert len(p.admission("b3", True)) == 64
+    expect("binding-not-issued", p.admission, "unknown", True)
+
+
+@case
 def endpoint():
     p = Cleanup()
-    assert len(p.endpoint(True, "endpoint")) == 64
-    expect("final-effect-not-authorized", p.endpoint, False, "endpoint")
+    p.binding(True, True, "alloc4", "b4")
+    token = p.admission("b4", True)
+    assert len(p.endpoint(True, "endpoint", token)) == 64
+    expect("admission-not-issued", p.endpoint, True, "endpoint", "bad")
+    expect("final-effect-not-authorized", p.endpoint, False, "endpoint", token)
 
 
 def main():

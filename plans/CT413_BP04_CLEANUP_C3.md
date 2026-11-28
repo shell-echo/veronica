@@ -20,9 +20,9 @@ accepted r36 member08 与 ADR-BP03-004-R1 + ADR-BP04-011-R1（ADR-BP04-006 仅�
 
 ## Model and tests
 
-`Cleanup`：proposal、binding、endpoint。
+`Cleanup`：proposal、binding、admission、endpoint（admission 需 issued Binding，endpoint 需 admission）。
 
-测试 4 个 case：proposal、binding、binding not current、endpoint。
+测试 5 个 case：proposal、binding、binding not current、admission、endpoint。
 
 ## Verification
 
@@ -35,7 +35,7 @@ accepted r36 member08 与 ADR-BP03-004-R1 + ADR-BP04-011-R1（ADR-BP04-006 仅�
 C4–C7 与成熟度继续未闭。模型只提供无父绑定 fixture，147 父全部 out。
 Deviations: none beyond the 147 out.
 
-当前候选已生成：`bp04_cleanup.py`、`test_bp04_cleanup.py`、`README.md`，4 个 case 全 PASS；
+当前候选已生成：`bp04_cleanup.py`、`test_bp04_cleanup.py`、`README.md`，5 个 case 全 PASS；
 `R36_BP04_CLEANUP_C3.md` 记录 147 父矩阵（0/0/147）。
 
 ## Acceptance
@@ -44,7 +44,7 @@ Deviations: none beyond the 147 out.
   ADR-BP03-004-R1/BP04-011-R1、binding 绑 allocation + new-identity 拒绝、5/7 forbidden 说明、
   G-cleanup-finite 来源、未编码清单、4 个 case。
 - 本切片只提供无父绑定 fixture；8,600 父 C3 全域全 open，本片未关闭任何父。
-- Deviations: 147 父全部 out；exactness/fencing/endpoint 认证未编码。
+- Deviations: 147 父全部 out；exactness/fencing/endpoint 认证/late observation 未编码；三方法链已加 admission。
 - P3 residual：-O 假绿、测试覆盖窄；均不提升 C3。
 - C3 全域、真实 source/current、合法读取、持久事务、fencing、runtime/Gate 与生产成熟度未闭。
 

@@ -37,9 +37,11 @@ C4–C7 与成熟度继续未闭。模型与测试只证明 13 父的部分谓�
 ## Acceptance
 
 - 语义 reviewer 在 `1e86b527` 指出 partial 高估、8 项绑定误拒、fail_closed 未耦合；结构 reviewer 在
-  `a500389d` 指出 content_length=0 被拒。已修：矩阵 0/13/205、when-known/OR、identity 耦合、非负长度。
+  `a500389d` 指出 content_length=0 被拒；语义 reviewer 在最终候选 `0f114780` 复核 P1/P2=0。
+- 已修：矩阵 0/13/205、when-known/OR、identity 耦合、非负长度（0 合法）。
 - 本切片只声明 13 父的部分谓词、205 父 out；948 行 bp02 c3_status/case_status 不变（全 open）。
-- P3 residual：8 项表述、storage key 测试、when-known digest、-O 假绿；均不提升 C3。
+- P3 residual：required 存在性放宽（0/False/[] 被接受）、when-known 正向测试、storage key 直接测试、
+  -O 假绿；均不提升 C3。
 - C3 全域、真实 source/current、合法读取、持久事务、fencing、runtime/Gate 与生产成熟度未闭。
 
 ## Rollback and residual risk

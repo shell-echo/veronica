@@ -1,6 +1,6 @@
 # CT397 bp00 identity-lineage/contract-stability/tf-hypothesis limited C3 reference model
 
-`in_progress`。目标：为 bp00 的 **identity-lineage 16 + contract-stability-tier 54 + tf-hypothesis
+`accepted`（limited reference-model C3；C3 全域仍 open）。目标：为 bp00 的 **identity-lineage 16 + contract-stability-tier 54 + tf-hypothesis
 16 = 86 父**建立有限 C3 参考模型与测试：tier 与 admission class 正交、identity stable、lineage
 绑定、report current 且自报 not_applicable 不构成适用性。范围仅 reference model，不声明真实
 source/current、读取、事务、fencing、runtime/Gate 或成熟度。
@@ -33,7 +33,16 @@ accepted r36 member00/01/03 与 bp00 ADR；CT357 的剩余 86 父。
 C4–C7 与成熟度继续未闭。模型与测试只证明通用前置，86 父均为 partial。
 
 当前候选已生成：`bp00_stability.py`、`test_bp00_stability.py`、`README.md`，6 个 case 全 PASS；
-`R36_BP00_STABILITY_C3.md` 记录 86 父矩阵（0/86/0）。独立审查尚未完成，CT397 仍不能 accepted。
+`R36_BP00_STABILITY_C3.md` 记录 86 父矩阵（0/86/0）。
+
+## Acceptance
+
+- 结构 reviewer 在 `cf424c50` 指出 TIERS 与 ADR-002 冲突、正交/identity/lineage/hypothesis 过浅。
+  已修：ADR-002 六 tier、admission 四类、同 concept 多 tier 拒绝、lineage 四元组、新 revision 新
+  identity、hypothesis 六字段、6 个 case。
+- 本切片只声明通用前置，86 父均为 partial；bp00 876 父全部有矩阵入口，C3 全域 8,600 全 open。
+- P3 residual：-O 假绿、tier 承诺文本、ancestor 图、veto owner；均不提升 C3。
+- C3 全域、真实 source/current、合法读取、持久事务、fencing、runtime/Gate 与生产成熟度未闭。
 
 ## Rollback and residual risk
 

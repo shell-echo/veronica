@@ -14,7 +14,11 @@ def digest(parts):
 
 
 class Bp05Remaining:
-    """Reference model only: no real source/current, storage, fencing or runtime."""
+    """Shape-only fixtures, not derived from Blueprint: no real source/current, storage or runtime.
+
+    The four predicates are convenience premises (terminal/current/compatible/observable), not
+    authority semantics; the phases they touch are recorded as out with no parent binding.
+    """
 
     def __init__(self):
         pass

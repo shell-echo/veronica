@@ -2,9 +2,9 @@
 
 本页记录 CT426 对 bp05 最后 93 父（cleanup/freeze-input/workspace/compatibility/runtime/adr-normative）
 的 limited C3 reference model：cleanup terminal+evidence、freeze-input current+passed、workspace
-compatible、runtime current+observable。不覆盖任何父专属要求（仅通用 fixture），也不声明真实
-source/current、读取、持久事务、fencing、runtime/Gate、C4–C7 或成熟度。权威：member10/11 + ADR-BP05
-系列。
+compatible、runtime current+observable。不覆盖任何父专属要求（仅 shape-only fixture premise），也不声明真实 source/current、读取、持久
+事务、fencing、runtime/Gate、C4–C7 或成熟度。参考背景：member11（freeze-input :320）、member12:76-77、
+member08；四谓词不从 Blueprint 推导。
 
 ## Coverage（93 父逐项）
 
@@ -107,12 +107,12 @@ source/current、读取、持久事务、fencing、runtime/Gate、C4–C7 或成
 | O-05-0842 | B5-W0795 | runtime | out | generic-fixture-only |
 | O-05-0845 | B5-W0798 | compatibility | out | out-no-fixture |
 
-## What the model checks (all shallow/generic)
+## What the fixture premises are (shape-only, not derived)
 
-- cleanup：terminal + evidence。
-- freeze_input：current predecessor + passed + evidence。
-- workspace：branch + compatibility。
-- runtime：current + observable。
+- cleanup：terminal + evidence（非 authority 语义）。
+- freeze_input：current predecessor + passed + evidence（最近 member11:320）。
+- workspace：label + compatibility flag（非 exact owner 绑定）。
+- runtime：current + observability flag（非 runtime authority）。
 
 未编码：cleanup 的 scope/义务、freeze-input 8 前驱、workspace 的 exact owner/authority 绑定（通用
 branch 非空已入 fixture）、runtime 的可观测性策略、compatibility 的兼容性判据、adr-normative 约束。
@@ -127,6 +127,6 @@ test_bp05_remaining.py 4 个 case：cleanup、freeze_input、workspace、runtime
 ## Boundaries
 
 - reference model，不是真实执行；fields 是 fixture premise。
-- 8,600 父 C3 全域 all open；bp05 remaining 805 至此 805/805 全部有 matrix 行；本片登记 93；其余
-  累计余量 3,642（去重 3,674；含 312 bp01 原父；按切片累计口径）。
+- 8,600 父 C3 全域 all open；bp05 remaining 805 至此 805/805 全部有 matrix 行；本片登记 93；其余 3,674 父无任何父表行（bp05 55 scenario 父 + 其他域 3,619）；bp05 remaining 805/860 有本类
+  矩阵行，scenario 55 父在 r36_scenario_disposition.csv 且无本类行。
 - 不可由本页提升 C3 完成、C4–C7、Gate、runtime 或生产成熟度。

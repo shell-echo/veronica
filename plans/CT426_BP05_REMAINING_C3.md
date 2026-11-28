@@ -14,7 +14,8 @@ spec/contract/reference_models/bp05_remaining_v1/{bp05_remaining.py,test_bp05_re
 
 ## Authoritative inputs
 
-accepted r36 member10/11 与 ADR-BP05 系列；bp05 的 93 父。
+shape-only fixtures（不从 Blueprint 推导）；参考背景 member11:320、member12:76-77、member08。
+bp05 的 93 父。
 
 ## Model and tests
 

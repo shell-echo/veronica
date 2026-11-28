@@ -82,7 +82,7 @@ qualification/freeze、member09 deferred 语义。
 
 ## Tests
 
-test_bp02_carrier.py 8 个 case：normal/replay、missing binding、absent expected absence、co-commit、
+test_bp02_carrier.py 9 个 case：normal/replay、missing binding、replaced binding、absent expected absence、co-commit、
 replay conflict、negative not positive、zero target、boundary。
 运行 python3 spec/contract/reference_models/bp02_carrier_v1/test_bp02_carrier.py → PASS 9 / FAILED 0；
 需默认解释器（非 -O）。本机 Docker 不可用（docker: command not found），按用户规则使用本机

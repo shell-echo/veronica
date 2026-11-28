@@ -39,4 +39,4 @@ C4–C7 与成熟度继续未闭。模型与测试只证明 37 父的部分谓�
 ## Rollback and residual risk
 
 失败保留可审查 diff，用新显式 Commit 回滚。参考模型不等于真实执行；948 行 bp02 C3 全 open，其余
-898 个 bp02 父与 8,332 个其他域父仍 open。
+946 个 bp02 父与 7,604 个非 bp02 父仍 open。

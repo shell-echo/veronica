@@ -1,0 +1,43 @@
+# CT381 r30 Grant create-spawn limited C3 reference model
+
+`in_progress`。目标：为 r30 Grant 的 **create-spawn 141 父**建立有限 C3 参考模型与测试：唯一 issuer
+BP03；非 BP03 不 mint/seal；versioned identity/exact key/slot；first/successor 输出绑定；projection
+不扩张；alias 不是 Ref。范围仅 reference model，不声明真实 source/current、读取、事务、fencing、
+runtime/Gate 或成熟度。
+
+## Scope and ownership
+
+主会话唯一 writer。白名单为本计划、STATUS.md、plans/README.md、
+plans/contract_foundation/{R36_R30_GRANT_CREATE_C3.md,C2_C3_COMPLETION_PATH.md}、
+spec/contract/reference_models/grant_create_v1/{grant_create.py,test_grant_create.py,README.md}。
+其余原表、Blueprint、Contract、工具和审查记录只读。
+
+## Authoritative inputs
+
+accepted r36 member01/04/11 与 r30 Grant ADR；CT362 的 create-spawn 141 父。
+
+## Model and tests
+
+`GrantCreate`：issue（BP03、两类 grant、非空绑定、slot 占用）、no_other_mint、alias_is_not_ref、
+distinct_authority_domains、projection_does_not_expand。
+
+测试 9 个 case：normal/replay、only BP03、unknown type、absent binding、slot occupied、no other mint、
+alias not ref、distinct domains、projection no expand。
+
+## Verification
+
+运行 `python3 spec/contract/reference_models/grant_create_v1/test_grant_create.py`。
+Docker 本机不可用，按用户规则使用本机 Python 3.9。
+
+## Non-goals and stop conditions
+
+不改 Blueprint/Contract 原表/部署。真实 source/current、合法读取、持久事务、物理 fencing、runtime/Gate、
+C4–C7 与成熟度继续未闭。模型与测试只证明 30 父的部分谓词、111 父 out。
+
+当前候选已生成：`grant_create.py`、`test_grant_create.py`、`README.md`，9 个 case 全 PASS；
+`R36_R30_GRANT_CREATE_C3.md` 记录 141 父矩阵（10/20/111）。独立审查尚未完成，CT381 仍不能 accepted。
+
+## Rollback and residual risk
+
+失败保留可审查 diff，用新显式 Commit 回滚。参考模型不等于真实执行；268 行 r30 Grant C3 全 open，
+其余 127 个 Grant 父与 8,332 个其他域父仍 open。

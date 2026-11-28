@@ -1,8 +1,8 @@
 # Veronica 项目状态
 
 [CT378 r30 Grant authorization/boundary/reconcile/admission limited C3 reference model](plans/CT378_R30_GRANT_C3.md)
-`in_progress`：r30 Grant 33 父的 reference-model（2 encoded/7 partial/24 out）与 9 个测试；不声明真实
-source/current、读取、事务、fencing、runtime/Gate 或成熟度。
+`accepted`（limited reference-model C3；C3 全域 open）：r30 Grant 33 父的 reference-model
+（2 encoded/7 partial/24 out）与 9 个测试。
 
 [CT377 installation commissioning-lifecycle limited C3 reference model](plans/CT377_INSTALLATION_LIFECYCLE_C3.md)
 `accepted`（limited reference-model C3；C3 全域 open）：installation 剩余 52 父的 reference-model

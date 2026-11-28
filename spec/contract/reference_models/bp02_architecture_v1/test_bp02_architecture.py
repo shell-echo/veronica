@@ -26,8 +26,10 @@ def expect(code, fn, *a, **k):
 @case
 def classify_explicit():
     p = ArchitectureCase()
-    assert len(p.classify("port-1", "experimental", True)) == 64
+    for classification in ("internal", "experimental", "remove", "defer", "target_public_candidate"):
+        assert len(p.classify("port-1", classification, True)) == 64
     expect("classification-not-explicit", p.classify, "port-1", "experimental", False)
+    expect("unknown-classification", p.classify, "port-1", "public", True)
 
 
 @case

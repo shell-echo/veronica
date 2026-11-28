@@ -9,26 +9,26 @@ C4–C7 或成熟度。
 
 ## Coverage（130 父逐项）
 
-5 encoded / 4 partial / 121 out-of-scope。判据：encoded = 专用谓词；partial = 仅通用前置/部分检查；
+0 encoded / 12 partial / 118 out-of-scope。判据：encoded = 专用谓词；partial = 仅通用前置/部分检查；
 out = 无代码路径；均未关闭。
 
 | parent | work | phase | status | note |
 |---|---|---|---|---|
-| O-02-0803 | R5W-0755 | architecture-cases | encoded | dedicated predicate |
+| O-02-0803 | R5W-0755 | architecture-cases | partial | subset only |
 | O-02-0804 | R5W-0756 | architecture-cases | partial | subset only |
 | O-02-0805 | R5W-0757 | architecture-cases | partial | subset only |
 | O-02-0806 | R5W-0758 | architecture-cases | out | not modeled |
 | O-02-0807 | R5W-0759 | architecture-cases | out | not modeled |
-| O-02-0808 | R5W-0760 | architecture-cases | encoded | dedicated predicate |
+| O-02-0808 | R5W-0760 | architecture-cases | partial | subset only |
 | O-02-0809 | R5W-0761 | architecture-cases | partial | subset only |
 | O-02-0810 | R5W-0762 | architecture-cases | partial | subset only |
 | O-02-0811 | R5W-0763 | architecture-cases | out | not modeled |
 | O-02-0812 | R5W-0764 | architecture-cases | out | not modeled |
 | O-02-0813 | R5W-0765 | architecture-cases | out | not modeled |
-| O-02-0814 | R5W-0766 | architecture-cases | encoded | dedicated predicate |
+| O-02-0814 | R5W-0766 | architecture-cases | partial | subset only |
 | O-02-0815 | R5W-0767 | architecture-cases | out | not modeled |
-| O-02-0816 | R5W-0768 | architecture-cases | encoded | dedicated predicate |
-| O-02-0817 | R5W-0769 | architecture-cases | encoded | dedicated predicate |
+| O-02-0816 | R5W-0768 | architecture-cases | partial | subset only |
+| O-02-0817 | R5W-0769 | architecture-cases | partial | subset only |
 | O-02-0818 | R5W-0770 | architecture-cases | out | not modeled |
 | O-02-0819 | R5W-0771 | architecture-cases | out | not modeled |
 | O-02-0820 | R5W-0772 | architecture-cases | out | not modeled |
@@ -81,10 +81,10 @@ out = 无代码路径；均未关闭。
 | O-02-0867 | R5W-0819 | architecture-cases | out | not modeled |
 | O-02-0868 | R5W-0820 | architecture-cases | out | not modeled |
 | O-02-0869 | R5W-0821 | architecture-cases | out | not modeled |
-| O-02-0870 | R5W-0822 | architecture-cases | out | not modeled |
+| O-02-0870 | R5W-0822 | architecture-cases | partial | subset only |
 | O-02-0871 | R5W-0823 | architecture-cases | out | not modeled |
-| O-02-0872 | R5W-0824 | architecture-cases | out | not modeled |
-| O-02-0873 | R5W-0825 | architecture-cases | out | not modeled |
+| O-02-0872 | R5W-0824 | architecture-cases | partial | subset only |
+| O-02-0873 | R5W-0825 | architecture-cases | partial | subset only |
 | O-02-0874 | R5W-0826 | architecture-cases | out | not modeled |
 | O-02-0875 | R5W-0827 | architecture-cases | out | not modeled |
 | O-02-0876 | R5W-0828 | architecture-cases | out | not modeled |
@@ -159,16 +159,16 @@ extension admission、public compatibility promise。
 
 ## Tests
 
-test_bp02_architecture.py 6 个 case：classify explicit、unknown classification、canonical pair、
+test_bp02_architecture.py 7 个 case：classify explicit、unknown classification、canonical pair、
 resolvability not inferred、dispatchability not inferred、bp03 fail closed。
-运行 python3 spec/contract/reference_models/bp02_architecture_v1/test_bp02_architecture.py → PASS 6 /
+运行 python3 spec/contract/reference_models/bp02_architecture_v1/test_bp02_architecture.py → PASS 7 /
 FAILED 0；需默认解释器（非 -O）。本机 Docker 不可用（docker: command not found），按用户规则使用
 本机 Python 3.9。
 
 ## Boundaries
 
 - reference model，不是真实执行；classification/pair 是 fixture premise。
-- 948 行 bp02 C3 全 open；130 父（5 encoded/4 partial）有本片子覆盖、121 父 out；本片未动 8,470 父；
+- 948 行 bp02 C3 全 open；130 父（0 encoded/12 partial）有本片子覆盖、118 父 out；本片未动 8,470 父；
   其余 632 个 bp02 父（948 − 50 − 73 − 111 − 130 = 584 表内 + 48 provider 表）与 7,604 个非 bp02
   父仍 open。
 - 不可由本页提升 C3 完成、C4–C7、Gate、runtime 或生产成熟度。

@@ -3,7 +3,7 @@
 import hashlib
 import json
 
-CLASSES = ("experimental", "target_public_candidate", "public")
+CLASSES = ("internal", "experimental", "remove", "defer", "target_public_candidate")
 
 
 class Rejection(Exception):

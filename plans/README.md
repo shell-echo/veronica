@@ -1,8 +1,8 @@
 # 实施切片计划索引
 
 [CT385 bp02 architecture-cases limited C3 reference model](CT385_BP02_ARCHITECTURE_C3.md)
-`in_progress`：bp02 architecture-cases 130 父的 reference-model 与 7 个测试（5 encoded/4 partial/
-121 out）；不声明真实 source/current、runtime/Gate 或成熟度。
+`accepted`（limited reference-model C3；C3 全域 open）：bp02 architecture-cases 130 父的
+reference-model 与 7 个测试（0 encoded/12 partial/118 out）。
 
 [CT384 bp02 test/qualification/admission limited C3 reference model](CT384_BP02_ADMISSION_C3.md)
 `accepted`（limited reference-model C3；C3 全域 open）：bp02 test/qualification/admission 111 父的

@@ -16,9 +16,10 @@ r36_r30_grant_work.csv,r36_r30_grant_guards.csv,r36_parent_disposition_inventory
 ## Authoritative inputs
 
 accepted r36 的 member01/02/04/11 与 ADR-BP03-001-R6。原 102 source unit（r30 基线）中 97 个在
-r36 逐字存在、5 个改写（member01 OA 行、member04 559-568、ADR R2→R6 的 marker/revision/END）。
+r36 逐字存在、5 个改写（member01 OA 行、member04 559-570、ADR R2→R6 的 marker/标题/revision/END）。
 268 父按原 phase（admission/derive_root/derive_child/grant_successor/source_read/create/spawn/
-postcreate_use/replay/authorization/reconcile）保留，current_owner 取 fact_owner。
+postcreate_use/replay/authorization/reconcile/all）保留，current_phase 按 disposition 文档的显式优先级
+归一为 family，current_owner 取 fact_owner。
 
 ## Required behavior and completion criteria
 

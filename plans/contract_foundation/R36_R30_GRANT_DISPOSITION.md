@@ -19,14 +19,15 @@ r36 逐字存在、5 个改写（member01 OA 行、member04 559-570、ADR R2→R
 ADR-BP03-001-R6 block + 行号定位。原 phase 是 multi-value 阶段集，保留在 `phase` 列；
 current_phase 按下列显式优先级归一为 family：
 
-`admission > source-read > authorization（仅当不含 create/spawn）> create-spawn > derive >
-postcreate > reconcile；`all` → c3-meta`。
+`all` → c3-meta > admission > source-read > authorization > create-spawn > 含 grant_successor →
+derive > postcreate_use → postcreate > 仅 derive_root/derive_child 或 replay/reconcile → reconcile`。
+（`derive` 只覆盖含 grant_successor 的行；仅 derive_root/derive_child 的行归 reconcile。）
 
-current_applicability 记录 family + original_phase。current_owner 取 fact_owner；20 个占位/角色
-owner 加 `UNRESOLVED-OWNER:` 前缀。work 表 13 列是原 17 列的重标注（requirement=field_or_predicate、
-title=subject、consumer=consumer、normal=required_when、single_fault=on_failure、
-applicability=current_applicability、current_owner=fact_owner）；unknown/replay/phase_error/
-remaining 是单一模板，不构成逐父 C3 分解。本 r36 表取代 r34_grant_disposition.csv 的当前语义。
+current_applicability 记录 family + original_phase。current_owner 取 fact_owner；7 个占位/角色 owner 加 `UNRESOLVED-OWNER:` 前缀。work 的 8 列逐值
+复制原 17 列（phase=current_phase、requirement=field_or_predicate、title=subject、consumer=consumer、
+normal=required_when、single_fault=on_failure、applicability=current_applicability、
+current_owner=fact_owner）；unknown/replay/phase_error/remaining/existing_subcoverage 是单一模板，
+不构成逐父 C3 分解。本 r36 表取代 r34_grant_disposition.csv 的当前语义。
 
 ## 当前 phase 与边界
 
@@ -59,7 +60,8 @@ remaining 是单一模板，不构成逐父 C3 分解。本 r36 表取代 r34_gr
 ## 验证范围
 
 CT362 验证 268 父集合、原 17 列逐值保留、102 source current_text 与 r36 字节一致（97 literal/
-5 edit）、ADR-BP03-001-R6 canonical 边界、source/work/parent/guard direct 列对、case
+5 edit）、ADR-BP03-001-R6 canonical 边界（S068 锚 START 行、S102 锚 END 行；按含 marker 行定义
+0 越界，按内容区间 [1478,1742] 则为 2 个 marker edit）、source/work/parent/guard direct 列对、case
 not_executed、CSV UTF-8/LF/固定列宽/round-trip、路径与 `git diff --check`。所有结果只证明本片
 材料一致性，不证明 C3 case 执行或真实运行前提。
 

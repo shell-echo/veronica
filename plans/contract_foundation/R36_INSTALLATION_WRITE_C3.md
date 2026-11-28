@@ -45,8 +45,9 @@ for ordinary operations；revalidate 外部 delegation/material/claim continuity
 
 - mandate(installation, authority, scopes)：falsy 拒绝；同一 installation 不可重复 mandate。
 - initial_identity：仅 Lineage；mandate 必须存在；canonical/current 非空。
-- initial_policy：仅 BP03；actions 必须是 mandate scopes 子集；scopes 非空。
-- local_commit：owner 仅 Lineage/BP03；BP03 不得标 lineage/audit done；kind 与 owner 匹配；同 key 冲突拒绝。
+- initial_policy：仅 BP03；actions/scopes 非空且都必须是 mandate scopes 子集；否则 policy-widening。
+- local_commit：owner 仅 Lineage/BP03；kind 白名单 lineage/bp03；mandate 必须存在；BP03 不得标
+  lineage/audit done；kind 与 owner 匹配；同 key 冲突拒绝。
 - ordinary_use：staged-only 拒绝。
 - revalidate：delegation/material/claim 任一 None → absent；任一 false → stale/claim-discontinuity。
 

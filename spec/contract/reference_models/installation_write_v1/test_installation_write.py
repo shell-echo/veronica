@@ -90,6 +90,11 @@ def lineage_cannot_write_audit_kind():
 
 
 @case
+def bp03_cannot_write_audit_kind():
+    expect("unknown-kind", new().local_commit, "BP03 Authorization Authority", "inst1", "audit", {})
+
+
+@case
 def unknown_kind_rejected():
     expect("unknown-kind", new().local_commit, "Lineage Authority", "inst1", "foo", {})
 

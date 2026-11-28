@@ -24,7 +24,6 @@ class InitialWrite:
     def __init__(self):
         self.mandates = {}
         self.facts = {}
-        self.results = {}
 
     def mandate(self, installation, authority, scopes):
         if not installation or not authority or not scopes:
@@ -47,11 +46,11 @@ class InitialWrite:
             raise Rejection("policy-not-bp03")
         if installation not in self.mandates:
             raise Rejection("unknown-mandate")
+        if not actions or not scopes:
+            raise Rejection("absent-dimension")
         allowed = set(self.mandates[installation][1])
         if not set(actions).issubset(allowed) or not set(scopes).issubset(allowed):
             raise Rejection("policy-widening")
-        if not scopes:
-            raise Rejection("absent-dimension")
         return digest(["policy", installation, sorted(actions), sorted(scopes)])
 
     def local_commit(self, owner, installation, kind, payload):

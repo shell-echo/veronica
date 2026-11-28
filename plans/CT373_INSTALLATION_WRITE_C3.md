@@ -1,6 +1,6 @@
 # CT373 installation initial-write limited C3 reference model
 
-`in_progress`。目标：为 installation 的 **lineage_write 15 + bp03_write 13 = 28 父**建立有限 C3
+`accepted`（limited reference-model C3；C3 全域仍 open）。目标：为 installation 的 **lineage_write 15 + bp03_write 13 = 28 父**建立有限 C3
 参考模型与测试：只允许 Lineage 发初始 identity、只允许 BP03 在 external commissioning mandate 指定
 actions/scopes 内发初始 policy；每个 owner 只在自身本地事务提交自身 staged fact，不跨 owner、不标他人
 done；staged facts 不 eligible for ordinary operations；revalidate 外部 delegation/material/claim
@@ -39,8 +39,18 @@ Docker 本机不可用，按用户规则使用本机 Python 3.9。
 C4–C7 与成熟度继续未闭。模型与测试只证明 28 父的部分谓词。
 
 当前候选已生成：`installation_write.py`、`test_installation_write.py`、`README.md`，17 个 case 全
-PASS；`R36_INSTALLATION_WRITE_C3.md` 记录 28 父矩阵（2/19/7）。独立审查尚未完成，CT373 仍不能
-accepted。
+PASS；`R36_INSTALLATION_WRITE_C3.md` 记录 28 父矩阵（2/19/7）。
+
+## Acceptance
+
+- 两位未参与写入者的 independent reviewer 读取精确 candidate `64b1b23a`：语义 P1/P2=0/0；
+  结构 P1/P2=0/0。
+- P1（O080–O084 过称、owner-local fail-open、O090/O093/O094 零谓词 partial）已修复：矩阵
+  2/19/7、kind 白名单/mandate 前置、17 个 case。
+- 最终 candidate：28 父、17 case PASS；214 行 installation c3_status/case_status 不变（全 open）。
+- P3 residual：revalidate owner 未用、mandate 同 payload 重放冲突、initial_policy 可无 Lineage
+  result、列表粒度、格式；均不提升 C3。
+- C3 全域、真实 source/current、合法读取、持久事务、fencing、runtime/Gate 与生产成熟度未闭。
 
 ## Rollback and residual risk
 

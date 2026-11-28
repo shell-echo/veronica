@@ -1,5 +1,9 @@
 # 实施切片计划索引
 
+[CT375 installation handoff/handoff-read limited C3 reference model](CT375_INSTALLATION_HANDOFF_C3.md)
+`in_progress`：installation handoff 17 + handoff_read 15 = 32 父的 reference-model 与 8 个测试
+（10 encoded/22 partial/0 out）；不声明真实 source/current、runtime/Gate 或成熟度。
+
 [CT374 installation before-seed limited C3 reference model](CT374_INSTALLATION_SEED_C3.md)
 `accepted`（limited reference-model C3；C3 全域 open）：installation before_seed 66 父的
 reference-model 与 13 个测试（42 encoded/22 partial/2 out）。

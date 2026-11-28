@@ -1,6 +1,6 @@
 # CT362 r30 Grant 剩余父当前语义处置
 
-`in_progress`。目标：按 accepted r36 当前规范处置 r30 Grant（`r30_grant_obligations.csv`）268 父，
+`accepted`（C2 处置；C3 全 open）。目标：按 accepted r36 当前规范处置 r30 Grant（`r30_grant_obligations.csv`）268 父，
 覆盖 member01/02/04/11 与 ADR-BP03-001-R6 的 grant/creation/spawn 边界。全部行保持 C3 open 与
 case not executed。
 
@@ -44,7 +44,20 @@ round-trip、路径与 `git diff --check`。两位未参与写入者审查精确
 7 行×14 列；9 phase（create-spawn 141、derive 41、postcreate 25、source-read 26、admission 25、
 authorization 5、reconcile 1、boundary 2、c3-meta 2）；
 268 行全 open/not_executed；97 literal/5 edit；source↔work↔parent↔guard direct 列对、CSV
-UTF-8/LF/列宽/round-trip 均通过。独立审查尚未完成，CT362 仍不能 accepted。
+UTF-8/LF/列宽/round-trip 均通过。
+
+## Acceptance
+
+- 两位未参与写入者的 independent reviewer：结构在 `264be477` 判 P1/P2=0；语义在 `dbb46eaf`
+  判 P1/P2=0（268/268 复现，并复验 268×28/102 source/17 列/disp↔work/CSV）。
+- P1（family 规则不可复现、10 行 root/child 错归）已修复：root/child 回 derive（41）；reconcile
+  只留 replay 1 行；O236/O237 单列 boundary（2，不挂 guard）。
+- P2（guard 单挂/owner/leaf/audience/issuance、work 文案）已修复：7 guard 覆盖 264 父，
+  boundary 2 + c3-meta 2 未挂；guard catalog 标“仅主 family”。
+- 最终 candidate：268 父、17 列、102 source（97 literal/5 edit）、9 phase、7 guard、268 行全
+  open/not_executed。
+- P3 residual：O110/O236 未加前缀、boundary 为显式例外、边界说明措辞。均不改变集合/字节/C2。
+- C3 全 open；真实 source/current、合法读取、持久事务、fencing、runtime/Gate 与生产成熟度未闭。
 
 ## Rollback, deviations and residual risk
 

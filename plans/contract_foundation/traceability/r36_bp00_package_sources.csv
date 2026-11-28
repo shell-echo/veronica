@@ -456,7 +456,7 @@ MR-U0002,README.md,3,8,,Veronica Scoped Cleanup Executor Standalone Candidate,pa
 snapshot: every canonical member and the complete ordered effective Decision
 Revision set are local to this package. No earlier package is a base, dependency,
 historical authority source, Digest input, verifier input, record input, or
-trusted-tuple input.",superseded_or_removed,,PK2-W0008|PK2-W0138|PK2-W0174,r36 未找到原文；superseded/removed；仅 context，不 direct。
+trusted-tuple input.",superseded_or_removed,,TEST123,r36 未找到原文；superseded/removed；仅 context，不 direct。
 MR-U0003,README.md,10,17,,Veronica Scoped Cleanup Executor Standalone Candidate,paragraph,context,,逐叶核对真实原句／字段授权来源；联合来源只保留相关语义，不以章节整体扇出代替精确关联,R5S-MR-U0003,veronica-blueprint-kernel-v1-revision-0036,,README.md,0,0,,"The added finite profile specifies one governed cleanup executor Binding,
 negative-current cleanup admission and protected retirement boundary. BP03 retains
 lawful current operation authorization; BP04 Resource Lifecycle retains technical

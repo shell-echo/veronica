@@ -58,7 +58,9 @@ def convergence():
 def local_commit():
     p = FactAuthority()
     assert p.local_commit(True, True) is True
+    assert p.local_commit(False, False) is True
     expect("partial-commit", p.local_commit, True, False)
+    expect("partial-commit", p.local_commit, False, True)
 
 
 def main():

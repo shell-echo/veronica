@@ -52,6 +52,6 @@ class FactAuthority:
     def local_commit(self, same_branch, same_transaction):
         if None in (same_branch, same_transaction):
             raise Rejection("absent-dimension")
-        if same_branch and not same_transaction:
+        if same_branch != same_transaction:
             raise Rejection("partial-commit")
         return True

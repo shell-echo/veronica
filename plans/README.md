@@ -1,5 +1,9 @@
 # 实施切片计划索引
 
+[CT393 bp00 boundary-invariants/failure-convergence limited C3 reference model](CT393_BP00_BOUNDARY_C3.md)
+`in_progress`：bp00 boundary-invariants 47 + failure-convergence 51 = 98 父的 reference-model 与
+6 个测试（0 encoded/20 partial/78 out）；不声明真实 source/current、runtime/Gate 或成熟度。
+
 [CT392 bp00 case-requirements/admission-execution limited C3 reference model](CT392_BP00_CASE_C3.md)
 `accepted`（limited reference-model C3；C3 全域 open）：bp00 case-requirements 40 +
 admission-execution 17 = 57 父的 reference-model 与 6 个测试（0 encoded/8 partial/49 out）。

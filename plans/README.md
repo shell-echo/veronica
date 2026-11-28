@@ -1,5 +1,9 @@
 # 实施切片计划索引
 
+[CT407 bp01 closure/cancel/resume limited C3 reference model](CT407_BP01_CLOSURE_C3.md)
+`in_progress`：bp01 closure/cancel/resume 等 51 父的 reference-model 与 6 个测试（0 encoded/42 partial/
+9 out）；不声明真实 source/current、runtime/Gate 或成熟度。
+
 [CT406 bp01 execution/termination/serialization limited C3 reference model](CT406_BP01_RUNTIME_C3.md)
 `accepted`（limited reference-model C3；C3 全域 open）：bp01 execution/termination/serialization
 等 69 父的 reference-model 与 6 个测试（0 encoded/2 partial/67 out）。

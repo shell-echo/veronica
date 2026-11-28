@@ -32,9 +32,17 @@ def tuple_encoded():
 
 
 @case
-def whitespace_rejected():
+def duplicate_rejected():
+    p = CanonicalTuple()
+    p.encode("space", "owner", "id")
+    expect("duplicate-tuple", p.encode, "space", "owner", "id")
+
+
+@case
+def whitespace_and_unicode_rejected():
     p = CanonicalTuple()
     expect("whitespace-not-canonical", p.encode, " space", "owner", "id")
+    expect("non-canonical-unicode", p.encode, "e\u0301", "owner", "id")
 
 
 @case
@@ -45,11 +53,13 @@ def alias_not_identity():
 
 
 @case
-def single_writer_and_forbidden():
+def writers():
     p = CanonicalTuple()
-    assert p.single_writer("bp00", ["bp00"]) is True
-    expect("multiple-writers", p.single_writer, "bp00", ["bp00", "bp01"])
+    assert p.single_writer("key", ["bp00"]) is True
+    expect("multiple-writers", p.single_writer, "key", ["bp00", "bp01"])
+    expect("multiple-writers", p.single_writer, "key", [])
     assert p.forbidden_writer("bp00") is True
+    assert p.forbidden_writer("bp01") is True
     expect("forbidden-writer", p.forbidden_writer, "provider")
 
 

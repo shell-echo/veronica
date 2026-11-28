@@ -10,7 +10,7 @@ reconciler/framework 不得成为 writer。不覆盖 91 父全部要求，也不
 
 ## Coverage（91 父逐项）
 
-0 encoded / 30 partial / 61 out-of-scope。判据：encoded = 专用谓词；partial = 仅通用前置/部分检查；
+0 encoded / 34 partial / 57 out-of-scope。判据：encoded = 专用谓词；partial = 仅通用前置/部分检查；
 out = 无代码路径；均未关闭。
 
 | parent | work | phase | status | note |
@@ -25,7 +25,7 @@ out = 无代码路径；均未关闭。
 | O-00-0260 | BW-W0257 | canonical-rules | partial | subset only |
 | O-00-0261 | BW-W0258 | canonical-rules | partial | subset only |
 | O-00-0262 | BW-W0259 | canonical-rules | partial | subset only |
-| O-00-0263 | BW-W0260 | canonical-rules | partial | subset only |
+| O-00-0263 | BW-W0260 | canonical-rules | out | not modeled |
 | O-00-0264 | BW-W0261 | canonical-rules | partial | subset only |
 | O-00-0265 | BW-W0262 | canonical-rules | partial | subset only |
 | O-00-0266 | BW-W0263 | canonical-rules | partial | subset only |
@@ -61,12 +61,12 @@ out = 无代码路径；均未关闭。
 | O-00-0296 | BW-W0293 | canonical-rules | out | not modeled |
 | O-00-0297 | BW-W0294 | canonical-rules | out | not modeled |
 | O-00-0298 | BW-W0295 | canonical-rules | out | not modeled |
-| O-00-0353 | BW-W0346 | kernel-boundaries | out | not modeled |
+| O-00-0353 | BW-W0346 | kernel-boundaries | partial | subset only |
 | O-00-0492 | BW-W0473 | kernel-boundaries | out | not modeled |
-| O-00-0493 | BW-W0474 | kernel-boundaries | out | not modeled |
-| O-00-0494 | BW-W0475 | kernel-boundaries | out | not modeled |
-| O-00-0495 | BW-W0476 | kernel-boundaries | out | not modeled |
-| O-00-0496 | BW-W0477 | kernel-boundaries | out | not modeled |
+| O-00-0493 | BW-W0474 | kernel-boundaries | partial | subset only |
+| O-00-0494 | BW-W0475 | kernel-boundaries | partial | subset only |
+| O-00-0495 | BW-W0476 | kernel-boundaries | partial | subset only |
+| O-00-0496 | BW-W0477 | kernel-boundaries | partial | subset only |
 | O-00-0497 | BW-W0478 | kernel-boundaries | out | not modeled |
 | O-00-0708 | BW-W0689 | kernel-boundaries | out | not modeled |
 | O-00-0709 | BW-W0690 | kernel-boundaries | out | not modeled |
@@ -109,13 +109,14 @@ out = 无代码路径；均未关闭。
 
 ## What the model checks (all shallow/partial)
 
-- encode：space/owner/identity/revision 非空、NFC、无前后空白、length-delimited digest。
+- encode：space/owner/identity/revision 非空、必须已是 NFC（否则拒绝）、无前后空白、重复 tuple 拒绝。
 - alias_is_not_identity：alias 不得替代 identity。
 - single_writer：同一 authority key 不得多 writer。
 - forbidden_writer：Provider/read-model/gateway/reconciler/framework 不得 writer。
 - fail_closed：unknown space/namespace 拒绝。
 
-未编码：revision 的 versioned 条件、canonical tuple 的 duplicate/冲突检测、NFC 之外的编码规则、
+未编码：revision 的 versioned 条件、byte-for-byte roundtrip、malformed encoding、identity 永不 recycle、
+migration 的 one-way mapping、governed-migration 例外、
 跨边界 tuple 的 owner 证明、kernel boundary 的 phase/输出规格、TF00 的 BP04/BP05 边界。
 
 ## Tests
@@ -128,6 +129,6 @@ Python 3.9。
 ## Boundaries
 
 - reference model，不是真实执行；tuple/writer 是 fixture premise。
-- 876 行 bp00 C3 全 open；91 父（0 encoded/30 partial）有本片子覆盖、61 父 out；本片未动 8,509 父；
+- 876 行 bp00 C3 全 open；91 父（0 encoded/34 partial）有本片子覆盖、57 父 out；本片未动 8,509 父；
   其余 6,799 父（741 bp00 + 6,058 其他域）仍 open。
 - 不可由本页提升 C3 完成、C4–C7、Gate、runtime 或生产成熟度。

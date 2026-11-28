@@ -39,26 +39,29 @@ bp00_sources/bp00_obligations 与 CT143 是原身份；r36_oad_use 与 r34_packa
 
 ## Phase design (dry-run)
 
-876 父按 source section/authority 预映射为 12 个 phase，合计 876，无 other/unknown：
+876 父按 source section/authority 映射为 13 个 phase，合计 876，无 other/unknown：
 
 | phase | 父项数 | 来源 |
 |---|---:|---|
 | concept-audit | 227 | member00 Project concept audit |
-| admission-matrix | 145 | member01 Kernel Admission Matrix / Admission negative fixtures |
+| admission-matrix | 162 | member01 Kernel Admission Matrix（145）+ ADR-BP00-009 co-commit（17） |
 | fact-authority-matrix | 128 | member01 Logical context and fact authority matrix |
-| package-adr-metadata | 123 | DECISIONS BP00 ADR 元数据 |
+| contract-stability-tier | 54 | ADR-BP00-002 six Contract Stability Tiers |
 | failure-convergence | 51 | member01 Failure convergence / Cross-context consistency |
 | canonical-rules | 46 | member00 Common canonical rules |
 | case-requirements | 40 | binding_role=case_requirement |
-| kernel-boundaries | 34 | member00/01 high-level IO、phase/writer boundaries、Witness/TF interface |
-| boundary-invariants | 28 | member00 boundary/invariants/revision/contract/snapshot/ownership |
+| kernel-boundaries | 45 | member00/01 high-level IO、phase/writer boundaries、Witness、ADR-005 feasibility/TF interface（11） |
+| boundary-invariants | 47 | member00 boundary/invariants/revision/contract/snapshot/ownership + ADR-004 GateSubject（19） |
 | eligibility-applicability | 24 | member00 Eligibility and applicability |
 | information-layers | 20 | member01 Information layers |
-| identity-lineage | 10 | member00 Identity spaces / Lineage, scope, actor |
+| identity-lineage | 16 | member00 Identity spaces / Lineage/scope/actor + ADR-001 product isolation（6） |
+| tf-hypothesis | 16 | ADR-BP00-005 BP04 hypothesis fields |
 
-current_owner 取原 authority_owner（BP00 内容除 README profile 外与 r29 相同）；3 个
-superseded README 父（MR-U0001/2/3 对应）进 superseded-unknown，不机械映射。guard 只在
-父项实际消费条件时建立，首轮不按 phase 机械扇出。
+current_owner 逐值取原 authority_owner；876 父的 direct source 全部 literal_equal，r36 新增行的
+owner 不在本片，需后继切片重推导。3 个 superseded README unit（MR-U0001/2/3）本身无 876 父。
+6 个 guard 是 6 类实际消费条件（admission、contract tier、failure、case、fact authority、
+identity isolation）；其余 7 个 phase 的 425 父未建立跨域 guard，按来源条件保留，不按 phase
+机械扇出。
 
 ## Non-goals and stop conditions
 
@@ -69,20 +72,21 @@ superseded README 父（MR-U0001/2/3 对应）进 superseded-unknown，不机械
 ## Source delta findings
 
 对 796 个原 BP00 source unit 在 r36 中逐 unit 查找并已建 [r36_bp00_sources.csv]：
-- **783 个 literal_equal**：其中 189 个在同一起止行，594 个行号位移但文本逐字存在（按唯一文本/
-  ADR block 定位；r36 DECISIONS 新增 60 项本地声明与 5 个 replacement，漂移非均匀）；
-- **10 个 blueprint_revision_or_current_edit**：M00-U0003、M01-U0004（revision identity 串
-  0029→0036）、M01-U0017（fact authority 表行新增 OAD/Provider 行）、MD-U0027/0033/0089/0095
-  （DECISIONS 本地声明 58→60/replacement 语法）、MR-U0023（README metadata block）、
-  MR-U0041（README local ADR declaration 58→60/replacement）；
-- **3 个 superseded_or_removed**：MR-U0001/0002/0003（README 由 Scoped Cleanup Executor profile
-  改为 Owner Allocation/Exact Scenario Source profile；原 cleanup 文本在 r36 不存在，按 unknown/
-  superseded 处置，不机械复制）。
+- **778 个 literal_equal**：189 同位、589 位移（按 section/ADR block 上下文定位；r36 DECISIONS
+  新增 60 项本地声明与 5 个 replacement，漂移非均匀；separator/marker 文本多处出现，不能仅靠
+  唯一文本）；
+- **15 个 blueprint_revision_or_current_edit**：M00-U0003、M01-U0004、MR-U0043（revision
+  identity 串 0029→0036）；M01-U0017（fact authority 表行新增 OAD/Provider）；MD-U0027/0033/
+  0089/0095（DECISIONS 本地声明 58→60/replacement）；MR-U0023/0041（README metadata/local
+  declaration）；MD-U0077/0085/0090/0112/0116（5 个 R1 effective 行在 r36 变 R2，R1 文本移入
+  inherited comparison 表）；
+- **3 个 superseded_or_removed**：MR-U0001/0002/0003（README profile 改为 Owner Allocation/
+  Exact Scenario Source；原 cleanup 文本在 r36 不存在）。
 
 来源表已核：796 行、22 列、0 越界、309 个 ADR unit 全在 9 个 BP00 canonical block 内，
-783/10/3 三类关系与 r36 字节一致。r36 新增内容（member00 initial-installation boundary、
-member01 Memory/WorkOrder grants/Provider original references/Witness Scenario/initial-installation/
-OAD 行）不在原 796 unit 中，属新 r36 原子，需后继切片登记，不能计入本片 876。
+778/15/3 与 r36 字节一致。r36 新增内容（member00:160-168、member01:26/28/31/39/67-87/
+141-152/216-224、README:1-16、DECISIONS 新增声明/replacement）不在本片 876 的 direct source
+中，属新 r36 原子，需后继切片登记，不能计入本片 876。
 
 ## Verification and acceptance
 
@@ -93,9 +97,12 @@ source/work/parent/guard direct/context 双向集合一致；CSV UTF-8/LF/列宽
 场景，再核 owner/phase/适用性、反例和 C3 开放边界。
 
 当前候选已生成：disposition 876 行×27 列、work 876 行×21 列、source 796 行×22 列、guard
-4 行×14 列。phase 12 类合计 876；40 个 case_requirement；876 行全 `c3_status=open`、
-`case_status=not_executed`；876 = 1093 − 11 − 206、原 16 列、source↔work↔parent↔guard 双向、
-CSV UTF-8/LF/列宽/round-trip 均通过。独立审查尚未完成，CT357 仍不能 accepted。
+6 行×14 列。phase 13 类合计 876（concept 227、admission 162、fact-authority 128、
+contract-tier 54、failure 51、canonical 46、case 40、kernel-boundaries 45、boundary-invariants
+47、eligibility 24、information 20、identity-lineage 16、tf-hypothesis 16）；40 个
+case_requirement；876 行全 `c3_status=open`、`case_status=not_executed`；876 = 1093 − 11 − 206、
+原 16 列、source↔work↔parent↔guard direct 双向、CSV UTF-8/LF/列宽/round-trip 均通过。
+`context_work_ids` 本片未建模。独立审查尚未完成，CT357 仍不能 accepted。
 
 ## Rollback, deviations and residual risk
 

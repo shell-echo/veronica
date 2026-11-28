@@ -69,6 +69,7 @@ def claim_expected_absence_and_slot_occupancy():
     assert p.claim("g1", "s1", True) is True
     assert p.claim("g1", "s1", True) is True
     expect("slot-occupied", p.claim, "g2", "s1", True)
+    expect("identity-already-claimed", p.claim, "g1", "s2", True)
     expect("slot-not-absent", p.claim, "g1", "s1", False)
 
 

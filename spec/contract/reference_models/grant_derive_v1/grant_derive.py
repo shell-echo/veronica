@@ -21,6 +21,7 @@ class GrantDerive:
     def __init__(self):
         self.heads = {}
         self.slots = {}
+        self.identities = {}
 
     def derive(self, parent_current, self_current, kind, namespace, identity, revision, payload_digest,
                source_verified):
@@ -48,7 +49,10 @@ class GrantDerive:
             raise Rejection("slot-not-absent")
         if slot in self.slots and self.slots[slot] != identity:
             raise Rejection("slot-occupied")
+        if identity in self.identities and self.identities[identity] != slot:
+            raise Rejection("identity-already-claimed")
         self.slots[slot] = identity
+        self.identities[identity] = slot
         return True
 
     def successor(self, predecessor_identity, predecessor_revision, predecessor_digest,

@@ -19,9 +19,9 @@ accepted r36 member01/04/11 与 r30 Grant ADR；CT362 的 derive 41 父。
 
 ## Model and tests
 
-`GrantDerive`：derive（kind/namespace/identity/revision/digest/source、parent current、同 identity 不
-同 Ref 拒绝）、claim（expected absence）、successor（predecessor 匹配）、no_second_head、bounds、
-no_side_effects。
+`GrantDerive`：derive（kind/namespace/identity/revision/digest/source、parent/source/self current、
+同 identity 不同 Ref 拒绝，first issuance only）、claim（expected absence、slot/identity occupancy）、
+successor（predecessor 匹配）、no_second_head、bounds、no_side_effects。
 
 测试 9 个 case：normal、absent/unknown、parent/source/self stale、self-ref、second head、
 claim absence/slot-occupied、successor、no second head/bounds、side effects。
@@ -34,10 +34,10 @@ Docker 本机不可用，按用户规则使用本机 Python 3.9。
 ## Non-goals and stop conditions
 
 不改 Blueprint/Contract 原表/部署。真实 source/current、合法读取、持久事务、物理 fencing、runtime/Gate、
-C4–C7 与成熟度继续未闭。模型与测试只证明 30 父的部分谓词、11 父 out。
+C4–C7 与成熟度继续未闭。模型与测试只证明 28 父的部分谓词、13 父 out。
 
 当前候选已生成：`grant_derive.py`、`test_grant_derive.py`、`README.md`，9 个 case 全 PASS；
-`R36_R30_GRANT_DERIVE_C3.md` 记录 41 父矩阵（20/10/11）。独立审查尚未完成，CT379 仍不能 accepted。
+`R36_R30_GRANT_DERIVE_C3.md` 记录 41 父矩阵（19/9/13）。独立审查尚未完成，CT379 仍不能 accepted。
 
 ## Rollback and residual risk
 

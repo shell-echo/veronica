@@ -1,5 +1,9 @@
 # Veronica 项目状态
 
+[CT368 r33 provisioning limited C3 reference model](plans/CT368_R33_PROVISIONING_C3.md)
+`in_progress`：r33 provisioning 32 父的 reference-model C3（local-commit/revalidate/retry/delivery）
+与测试；不声明真实 source/current、读取、事务、fencing、runtime/Gate 或成熟度。
+
 [CT367 bp05 remaining parent semantics](plans/CT367_BP05_REMAINING_PARENT_SEMANTICS.md)
 `accepted`（C2 处置；C3 全 open）：已建 bp05 805 个仅早期父的 disposition/work、240 source、
 17 guard；当前盘点 13 张原父表与 32 张处置表。source 237 literal/3 edit，805 行全 C3 open。

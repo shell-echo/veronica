@@ -1,5 +1,9 @@
 # 实施切片计划索引
 
+[CT368 r33 provisioning limited C3 reference model](CT368_R33_PROVISIONING_C3.md)
+`in_progress`：为 r33 的 local-commit/revalidate/retry/delivery 32 父建 reference-model C3 与测试；
+不声明真实 source/current、runtime/Gate 或成熟度。
+
 [CT367 bp05 remaining parent semantics](CT367_BP05_REMAINING_PARENT_SEMANTICS.md)
 `accepted`（C2 处置；C3 全 open）：已建 bp05 805 个仅早期父的 disposition/work、240 source、
 17 guard（237 literal/3 edit），保留 C3 开放；两位独立复核 P1/P2=0/0。

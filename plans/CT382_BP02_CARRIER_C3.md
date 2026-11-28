@@ -38,11 +38,11 @@ C4–C7 与成熟度继续未闭。模型与测试只证明 38 父的部分谓�
 
 ## Acceptance
 
-- 两位未参与写入者的 independent reviewer 读取精确 candidate `06355875`/`ac8141bc`：语义 P1/P2=0；
-  结构 P1/P2=0（O0425、9 case、946/7,604 已修）。
-- P1（12 行仅 presence）与 P2（O0744、计数）已修复：expected 逐项比对、矩阵 11/26/13、9 个 case。
-- 最终 candidate：50 父、9 case PASS；948 行 bp02 c3_status/case_status 不变（全 open）。
-- P3 residual：expected 非 dict guard 已补、copy-package 与 cross-owner 同码、note 模板；均不提升 C3。
+- 独立 reviewer 在 `06355875`/`ac8141bc` 上指出 O0425/P2 未闭；本切片据以修正后在 `f7aef518` 复核。
+- P1（12 行仅 presence、O0425）与 P2（O0744、计数、zero/negative/bind-replay 关联）已修复：
+  expected 逐项比对、矩阵 13/25/12、10 个 case、负账本与显式 zero target。
+- 最终 candidate：50 父、10 case PASS；948 行 bp02 c3_status/case_status 不变（全 open）。
+- P3 residual：copy-package 与 cross-owner 同码、note 模板、-O 假绿；均不提升 C3。
 - C3 全域、真实 source/current、合法读取、持久事务、fencing、runtime/Gate 与生产成熟度未闭。
 
 ## Rollback and residual risk

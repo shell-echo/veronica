@@ -1,7 +1,7 @@
 # Veronica 项目状态
 
 [CT377 installation commissioning-lifecycle limited C3 reference model](plans/CT377_INSTALLATION_LIFECYCLE_C3.md)
-`in_progress`：installation 剩余 52 父的 reference-model（3 encoded/49 partial）与 11 个测试；不声明
+`in_progress`：installation 剩余 52 父的 reference-model（0 encoded/52 partial）与 11 个测试；不声明
 真实 source/current、读取、事务、fencing、runtime/Gate 或成熟度。
 
 [CT376 installation closure/audit/review limited C3 reference model](plans/CT376_INSTALLATION_CLOSURE_C3.md)

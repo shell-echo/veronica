@@ -1,7 +1,7 @@
 # 实施切片计划索引
 
 [CT377 installation commissioning-lifecycle limited C3 reference model](CT377_INSTALLATION_LIFECYCLE_C3.md)
-`in_progress`：installation 剩余 52 父的 reference-model 与 11 个测试（3 encoded/49 partial）；
+`in_progress`：installation 剩余 52 父的 reference-model 与 11 个测试（0 encoded/52 partial）；
 不声明真实 source/current、runtime/Gate 或成熟度。
 
 [CT376 installation closure/audit/review limited C3 reference model](CT376_INSTALLATION_CLOSURE_C3.md)

@@ -84,9 +84,25 @@ def claim_terminal_no_owner_fact():
 
 
 @case
-def absent_dimensions_rejected():
-    expect("absent-dimension", CommissioningLifecycle().consume, None)
-    expect("absent-dimension", CommissioningLifecycle().rotate, None)
+def recover_with_mandate_and_resume_all_scopes():
+    p = CommissioningLifecycle()
+    assert p.recover(True, True) is True
+    assert p.resume(True, True, True) is True
+    expect("resume-not-scoped", p.resume, False, True, True)
+    expect("resume-not-scoped", p.resume, True, True, False)
+
+
+@case
+def absent_dimensions_all_methods():
+    p = CommissioningLifecycle()
+    expect("absent-dimension", p.consume, None)
+    expect("absent-dimension", p.input_read, None, False)
+    expect("absent-dimension", p.resume, None, True, True)
+    expect("absent-dimension", p.recover, None, True)
+    expect("absent-dimension", p.bp03_prepare, None, True)
+    expect("absent-dimension", p.after_handoff, None)
+    expect("absent-dimension", p.rotate, None)
+    expect("absent-dimension", p.claim_terminal, None, False)
 
 
 def main():

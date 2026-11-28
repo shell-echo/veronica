@@ -1,5 +1,9 @@
 # Veronica 项目状态
 
+[CT418 bp04 reliability profile/authorization limited C3 reference model](plans/CT418_BP04_RELIABILITY_C3.md)
+`in_progress`：bp04 ReliabilityProfile 47 + authorization 41 = 88 父的 reference-model（0 encoded/
+0 partial/88 out）与 3 个测试；不声明真实 source/current、读取、事务、fencing、runtime/Gate 或成熟度。
+
 [CT417 bp04 observability/reservation limited C3 reference model](plans/CT417_BP04_OBSERVABILITY_C3.md)
 `accepted`（limited reference-model C3；C3 全域 open）：bp04 observability 53 + reservation 49
 = 102 父的 reference-model（0 encoded/0 partial/102 out）与 4 个测试。

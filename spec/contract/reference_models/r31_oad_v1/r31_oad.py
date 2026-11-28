@@ -19,13 +19,17 @@ class R31:
     def __init__(self):
         pass
 
-    def ownership(self, subject, fact_owner, original_source_owner):
+    def ownership(self, subject, fact_owner, original_source_owner, issuer_writes_own_facts):
         for value in (subject, fact_owner, original_source_owner):
             if not value:
                 raise Rejection("absent-dimension")
-        if fact_owner != original_source_owner:
-            raise Rejection("fact-owner-drift")
-        return digest(["ownership", subject, fact_owner])
+        if issuer_writes_own_facts is None:
+            raise Rejection("absent-dimension")
+        # fact_owner may legitimately differ from original_source_owner (62/379 rows in the
+        # disposition); the premise only requires the issuer to write its own facts.
+        if not issuer_writes_own_facts:
+            raise Rejection("issuer-not-own-writer")
+        return digest(["ownership", subject, fact_owner, original_source_owner])
 
     def enforce(self, obligation, enforcer, writes_own):
         if not obligation or not enforcer or writes_own is None:

@@ -1,7 +1,8 @@
 # 实施切片计划索引
 
 [CT431 r31 OAD shape-only C3 reference model](CT431_R31_OAD_C3.md)
-`in_progress`：r31 OAD 379 父的 entry-only shape fixture 与 3 个测试（0 encoded/0 partial/379 out）；
+`accepted`（limited reference-model C3；C3 全域 open）：r31 OAD 379 父的 entry-only shape fixture
+与 3 个测试（0 encoded/0 partial/379 out）；
 不声明真实 source/current、runtime/Gate 或成熟度。
 
 [CT430 bp03r3 shape-only C3 reference model](CT430_BP03R3_C3.md)

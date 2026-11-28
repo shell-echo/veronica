@@ -393,11 +393,12 @@ fencing、runtime/Gate、C4–C7 或成熟度。
 
 ## What the fixture premises are (shape-only, not derived)
 
-- ownership：fact owner 与 original source owner 一致。
+- ownership：issuer 写自身事实；fact owner 可不同于 original source owner（62/379 合法）。
 - enforce：enforcer 不写 own fact。
 - binding：binding role/subject/source ids 非空。
 
-未编码：r31 OAD 的 owner/enforcer/binding 具体语义、每父 predicate、case 与证据。
+未编码：r31 OAD 的 owner/enforcer/binding 具体语义、每父 predicate、431 源 case 与证据（全
+not_executed）。
 
 ## Tests
 
@@ -409,6 +410,6 @@ Python 3.9。
 ## Boundaries
 
 - reference model，不是真实执行；fields 是 fixture premise。
-- 8,600 父 C3 全域 all open；379 父全部 out；本片未关闭任何父；其余累计 570 / 去重 602 父无本类
+- 8,600 父 C3 全域 all open；379 父全部 out；本片未关闭任何父；其余累计 586 / 去重 618 父无本类
   矩阵行（含 55 bp05 scenario 与其他域；按切片累计口径）。
 - 不可由本页提升 C3 完成、C4–C7、Gate、runtime 或生产成熟度。

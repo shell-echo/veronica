@@ -1,6 +1,6 @@
 # CT431 r31 OAD shape-only C3 reference model
 
-`in_progress`。目标：为 **r31 OAD 379 父**建立 entry-only shape fixture（ownership/enforce/binding），
+`accepted`（limited reference-model C3；C3 全域仍 open）。目标：为 **r31 OAD 379 父**建立 entry-only shape fixture（ownership/enforce/binding），
 三谓词为 shape-only premise，不绑定父。范围仅 reference model，不声明真实 source/current、读取、
 事务、fencing、runtime/Gate 或成熟度。
 
@@ -13,8 +13,8 @@ spec/contract/reference_models/r31_oad_v1/{r31_oad.py,test_r31_oad.py,README.md}
 
 ## Authoritative inputs
 
-r36_r31_oad_disposition.csv（379 父）+ r36_r31_oad_work.csv；权威 r36 member08 + r31 OAD ADR。三谓词
-为 shape-only，不从 Blueprint 推导。
+r36_r31_oad_disposition.csv（379 父）+ r36_r31_oad_work.csv；权威 r36 member01/04/06/11 + ADR-BP03-001-R6 + ADR-BP03R2-001-R2（r36_r31_oad_sources.csv）。
+三谓词为 shape-only，不从 Blueprint 推导；member08 为 0 source units。
 
 ## Model and tests
 
@@ -35,8 +35,18 @@ Deviations: none beyond the 379 out. 停止条件：输入漂移、白名单外�
 越界声明即停止。
 
 当前候选已生成：`r31_oad.py`、`test_r31_oad.py`、`README.md`，3 个 case 全 PASS；
-`R36_R31_OAD_C3.md` 记录 379 父矩阵（0/0/379）。独立审查尚未完成，CT431 仍不能 accepted。
+`R36_R31_OAD_C3.md` 记录 379 父矩阵（0/0/379）。
+
+## Acceptance
+
+- 结构 reviewer 在 `642e8cc6` 判 P1=0；P2 指出 member08 不适用、余量 570/602→586/618、ownership 前提
+  与 62 行相反。已修：权威 member01/04/06/11 + ADR-BP03-001-R6/ADR-BP03R2-001-R2、计数、ownership
+  改为 issuer 写自身事实（允许 fact owner ≠ original source owner）、3 个 case。
+- 本切片只提供 entry-only shape fixture；8,600 父 C3 全域全 open，本片未关闭任何父。
+- Deviations: 379 父全部 out；431 源 case 全 not_executed；digest 维度未绑。
+- P3 residual：测试窄、case 口径；均不提升 C3。
+- C3 全域、真实 source/current、合法读取、持久事务、fencing、runtime/Gate 与生产成熟度未闭。
 
 ## Rollback and residual risk
 
-失败保留可审查 diff，用新显式 Commit 回滚。参考模型不等于真实执行；其余 570 父无本类矩阵行。
+失败保留可审查 diff，用新显式 Commit 回滚。参考模型不等于真实执行；其余 586 父无本类矩阵行。

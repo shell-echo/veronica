@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""CT431 reference-model tests. Run: python3 test_r31.py (not -O)."""
+"""CT431 reference-model tests. Run: python3 test_r31_oad.py (not -O)."""
 import sys
 from pathlib import Path
 
@@ -26,8 +26,9 @@ def expect(code, fn, *a, **k):
 @case
 def ownership():
     p = R31()
-    assert len(p.ownership("subject", "owner", "owner")) == 64
-    expect("fact-owner-drift", p.ownership, "subject", "owner", "other")
+    assert len(p.ownership("subject", "owner", "owner", True)) == 64
+    assert len(p.ownership("subject", "bp03", "other-authority", True)) == 64
+    expect("issuer-not-own-writer", p.ownership, "subject", "owner", "other", False)
 
 
 @case

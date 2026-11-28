@@ -1,10 +1,10 @@
 # Veronica 项目状态
 
 [CT363 bp03_core remaining parent semantics](plans/CT363_BP03_CORE_REMAINING_PARENT_SEMANTICS.md)
-`in_progress`：已 rescope 到 bp03_core 400 个仅早期父（128 个 r36 有行父由 accepted CT315 覆盖），
-建 disposition/work、120 source（114 literal/1 edit/5 C-S supplement）、10 guard；当前盘点仍为
-13 张原父表与 27 张处置表。400 行全 C3 open、38 case not_executed；需复审。真实 source/current、
-读取、事务、runtime/Gate 未闭。
+`accepted`（C2 处置；C3 全 open）：已 rescope 到 bp03_core 400 个仅早期父（128 个 r36 有行父由
+accepted CT315 覆盖），建 disposition/work、120 source（114 literal/1 edit/5 C-S supplement）、
+10 guard；当前盘点 13 张原父表与 28 张处置表。400 行全 C3 open、38 case not_executed。真实
+source/current、读取、事务、runtime/Gate 未闭。
 
 [CT362 r30 Grant remaining parent semantics](plans/CT362_R30_GRANT_REMAINING_PARENT_SEMANTICS.md)
 `accepted`（C2 处置；C3 全 open）：已建 r30 Grant 268 父的 disposition/work、102 source、7 guard（264 父）；当前盘点 13 张

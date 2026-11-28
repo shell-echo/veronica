@@ -1,8 +1,8 @@
 # CT363 bp03_core 剩余父当前语义处置
 
-`in_progress`。目标：按 accepted r36 当前规范处置 bp03_core（`bp03_core_obligations.csv`）中
-**400 个仅早期父**；128 个 r36 有行父由 accepted CT315 覆盖，本片不重复。全部行保持 C3 open
-与 case not executed。
+`accepted`（C2 处置；C3 全 open）。目标：按 accepted r36 当前规范处置 bp03_core
+（`bp03_core_obligations.csv`）中 **400 个仅早期父**；128 个 r36 有行父由 accepted CT315 覆盖，
+本片不重复。全部行保持 C3 open 与 case not executed。
 
 ## Scope and ownership
 
@@ -23,7 +23,7 @@ workorder、adr-normative、fixtures、scope、ownership。
 ## Required behavior and completion criteria
 
 - 保留原 16 列；追加 current owner、phase、phase rule、applicability、source、work、guard 与状态。
-- source 逐 unit 重锚 r36：212 literal、8 edit；DECISIONS 按 ADR block + 行号定位。
+- source 逐 unit 重锚 r36：114 literal、1 edit，另 5 个 C-S supplement；DECISIONS 按 ADR block + 行号定位。
 - 400 个仅早期父按 section 分 10 phase；每父一条 work；guard 按 semantic family 挂载。
 - 38 个 case_requirement 保持原 case 语义，不提升 C6/Gate/runtime。
 
@@ -43,7 +43,22 @@ round-trip、路径与 `git diff --check`。两位未参与写入者审查精确
 10 行×14 列；10 phase（credential 127、cleanup 69、commercial 44、workorder 43、authorization 39、
 fixtures 38、approval 18、adr 10、scope 6、ownership 6）；38 case not_executed；400 行全
 open/not_executed；114 literal/1 edit/5 C-S supplement；source↔work↔parent↔guard direct 列对、
-CSV UTF-8/LF/列宽/round-trip 均通过。独立审查尚未完成，CT363 仍不能 accepted。
+CSV UTF-8/LF/列宽/round-trip 均通过。
+
+## Acceptance
+
+- 两位未参与写入者的 independent reviewer 读取精确 candidate `9e90ee46`：语义 P1/P2=0/0
+  （仅 2 行文档残留已在本接受提交修正）；结构 P1/P2=0/0。
+- P1（C-S222–S225 指向 ADR-BP02-007、approval rule 单 writer）已修复：C-S222–S225 重锚到
+  ADR-BP03-001-R6 的 1537-1590；approval rule 改为 Approval/Control sole issuer + BP01 control
+  input + ApprovalUseReservation 链在 CT315。
+- 最终 candidate：400 父（bp03_core 仅早期）、16 列、120 source（114 literal/1 edit/5 supplement）、
+  10 phase、10 guard、38 case not_executed、400 行全 open/not_executed。
+- Deviations：CT363 与 accepted CT300/r34 的 C-S222–S225 位置不同（+119）；CT363 位置经逐字节
+  核验落在 ADR-001-R6 的 Grant producer 节，CT300 的 1418-1471 属 ADR-BP02-007；该分歧已记录。
+- P3 residual：cleanup O-0413 owner 未统一、guard 为 phase 级索引、supplement 命名 CS-C-S。均不
+  改变集合/字节/C2。
+- C3 全 open；真实 source/current、合法读取、持久事务、fencing、runtime/Gate 与生产成熟度未闭。
 
 ## Rollback, deviations and residual risk
 

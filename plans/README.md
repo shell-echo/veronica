@@ -1,8 +1,8 @@
 # 实施切片计划索引
 
 [CT363 bp03_core remaining parent semantics](CT363_BP03_CORE_REMAINING_PARENT_SEMANTICS.md)
-`in_progress`：已 rescope 到 bp03_core 400 个仅早期父（128 父由 CT315 覆盖），建 120 source、
-10 guard；保留 C3 开放，需复审。
+`accepted`（C2 处置；C3 全 open）：已 rescope 到 bp03_core 400 个仅早期父（128 父由 CT315 覆盖），
+建 120 source、10 guard；保留 C3 开放，两位独立复核 P1/P2=0/0。
 
 [CT362 r30 Grant remaining parent semantics](CT362_R30_GRANT_REMAINING_PARENT_SEMANTICS.md)
 `accepted`（C2 处置；C3 全 open）：已建 r30 Grant 268 父的 disposition/work、102 source、7 guard

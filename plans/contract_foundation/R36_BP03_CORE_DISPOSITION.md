@@ -71,5 +71,5 @@ supplement 反向 obligation_ids）、
 current_owner 392/400 从 authority_owner 继承；8 行例外为 O-03C-0394/0395（sole issuer）与
 O-03C-0194–0199（BP02 CapabilityPort/Provider Binding owner）。work 的 requirement/title/
 normal/single_fault/unknown 逐字沿用原父；guard 是 phase 级条件索引。因此本片只做 r36 锚点
-重定位 + phase/guard 标注，不记作重新推导的 current 语义。C-S221–S227 是 supplement。真实 source/current、合法 ordinary read、持久事务、物理 fencing、
+重定位 + phase/guard 标注，不记作重新推导的 current 语义。C-S221–C-S225 是 supplement。真实 source/current、合法 ordinary read、持久事务、物理 fencing、
 runtime/Gate 与全域 C2/C3 仍未闭；C4–C7 与生产成熟度另行治理。

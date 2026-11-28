@@ -25,7 +25,7 @@ resume（same claim/payload/results）、recover（changed + no mandate 拒绝�
 committed）、after_handoff（credential 必须不可用）、rotate（ordinary current）、claim_terminal（custody、
 不写 owner fact）。
 
-测试 11 个 case：normal、business effect、internal bypass、exact inputs、resume、recovery、bp03
+测试 12 个 case：normal、business effect、internal bypass、exact inputs、resume、recovery、bp03
 prepare、credential、rotation、claim terminal、absent。
 
 ## Verification
@@ -38,7 +38,7 @@ Docker 本机不可用，按用户规则使用本机 Python 3.9。
 不改 Blueprint/Contract 原表/部署。真实 source/current、合法读取、持久事务、物理 fencing、runtime/Gate、
 C4–C7 与成熟度继续未闭。模型与测试只证明 52 父的部分谓词。
 
-当前候选已生成：`installation_lifecycle.py`、`test_installation_lifecycle.py`、`README.md`，11 个 case
+当前候选已生成：`installation_lifecycle.py`、`test_installation_lifecycle.py`、`README.md`，12 个 case
 全 PASS；`R36_INSTALLATION_LIFECYCLE_C3.md` 记录 52 父矩阵（0/52/0）。独立审查尚未完成，CT377 仍
 不能 accepted。
 

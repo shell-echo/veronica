@@ -84,11 +84,11 @@ current 证明、ordinary governance 路径、custody 的耐久记录。
 
 ## Tests
 
-test_installation_lifecycle.py 11 个 case：normal paths、business effect、internal bypass、exact inputs、
+test_installation_lifecycle.py 12 个 case：normal paths、business effect、internal bypass、exact inputs、
 resume scoped、recovery mandate、bp03 prepare lawful/committed、credential unusable、rotation current、
-claim terminal custody、absent dimensions。
+claim terminal custody、absent dimensions、recover-mandate/resume-scopes。
 运行 python3 spec/contract/reference_models/installation_lifecycle_v1/test_installation_lifecycle.py →
-PASS 11 / FAILED 0；需默认解释器（非 -O）。本机 Docker 不可用（docker: command not found），按用户
+PASS 12 / FAILED 0；需默认解释器（非 -O）。本机 Docker 不可用（docker: command not found），按用户
 规则使用本机 Python 3.9。
 
 ## Boundaries

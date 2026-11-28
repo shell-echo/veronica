@@ -9,44 +9,44 @@ source/current、读取、持久事务、fencing、runtime/Gate、C4–C7 或成
 
 ## Coverage（35 父逐项）
 
-19 encoded / 12 partial / 4 out-of-scope。partial 表示只编码子集谓词；partial/encoded/out 均未关闭。
+19 encoded / 7 partial / 9 out-of-scope。partial 表示只编码子集谓词；partial/encoded/out 均未关闭。
 
 | parent | work | phase | status | note |
 |---|---|---|---|---|
-| OP33-O091 | RP-W0091 | prepare | encoded | prepare creates no trust |
-| OP33-O092 | RP-W0092 | prepare | encoded | prepare creates no identity |
-| OP33-O093 | RP-W0093 | prepare | encoded | prepare creates no read |
-| OP33-O129 | RP-W0129 | audit-convergence | encoded | audit append authority only |
-| OP33-O130 | RP-W0130 | audit-convergence | encoded | audit does not reverse domain fact |
-| OP33-O158 | RP-W0158 | design-boundary | encoded | design dimension not selected |
-| OP33-O159 | RP-W0159 | design-boundary | encoded | design dimension not selected |
-| OP33-O160 | RP-W0160 | design-boundary | encoded | design dimension not selected |
-| OP33-O161 | RP-W0161 | design-boundary | encoded | design dimension not selected |
-| OP33-O162 | RP-W0162 | design-boundary | encoded | design dimension not selected |
-| OP33-O163 | RP-W0163 | design-boundary | encoded | design dimension not selected |
+| OP33-O091 | RP-W0091 | prepare | encoded | prepare no trust |
+| OP33-O092 | RP-W0092 | prepare | encoded | prepare no identity |
+| OP33-O093 | RP-W0093 | prepare | encoded | prepare no read |
+| OP33-O129 | RP-W0129 | audit-convergence | encoded | audit append authority |
+| OP33-O130 | RP-W0130 | audit-convergence | encoded | audit no reversal (unconditional) |
+| OP33-O158 | RP-W0158 | design-boundary | encoded | design not selected |
+| OP33-O159 | RP-W0159 | design-boundary | encoded | design not selected |
+| OP33-O160 | RP-W0160 | design-boundary | encoded | design not selected |
+| OP33-O161 | RP-W0161 | design-boundary | encoded | design not selected |
+| OP33-O162 | RP-W0162 | design-boundary | encoded | design not selected |
+| OP33-O163 | RP-W0163 | design-boundary | encoded | design not selected |
 | OP33-O164 | RP-W0164 | design-boundary | encoded | framework-private root not admitted |
 | OP33-O165 | RP-W0165 | design-boundary | encoded | provisioning request not admitted |
-| OP33-O166 | RP-W0166 | design-boundary | partial | each stage required not modeled |
+| OP33-O166 | RP-W0166 | design-boundary | out | not modeled |
 | OP33-O167 | RP-W0167 | future-acceptance | partial | cover gate only; actor predicate not modeled |
 | OP33-O168 | RP-W0168 | future-acceptance | partial | cover gate only |
 | OP33-O169 | RP-W0169 | future-acceptance | partial | cover gate only |
 | OP33-O170 | RP-W0170 | future-acceptance | partial | cover gate only |
 | OP33-O171 | RP-W0171 | future-acceptance | partial | cover gate only |
 | OP33-O172 | RP-W0172 | future-acceptance | partial | cover gate only |
-| OP33-O173 | RP-W0173 | future-acceptance | encoded | non_admission encodes Kernel non-admission |
+| OP33-O173 | RP-W0173 | future-acceptance | encoded | non_admission |
 | OP33-O174 | RP-W0174 | future-acceptance | partial | cover gate only; maturity not modeled |
 | OP33-O175 | RP-W0175 | future-acceptance | encoded | unresolved-not-N/A |
-| OP33-O176 | RP-W0176 | future-acceptance | partial | independent-vs-target not modeled |
+| OP33-O176 | RP-W0176 | future-acceptance | out | not modeled |
 | OP33-O177 | RP-W0177 | future-acceptance | out | not modeled |
 | OP33-O178 | RP-W0178 | future-acceptance | out | not modeled |
 | OP33-O179 | RP-W0179 | future-acceptance | out | not modeled |
 | OP33-O180 | RP-W0180 | future-acceptance | out | not modeled |
-| OP33-O181 | RP-W0181 | future-acceptance | partial | fixture assumption explicit not modeled |
-| OP33-O182 | RP-W0182 | future-acceptance | partial | real installation root not proven |
+| OP33-O181 | RP-W0181 | future-acceptance | out | not modeled |
+| OP33-O182 | RP-W0182 | future-acceptance | out | not modeled |
 | OP33-O183 | RP-W0183 | future-acceptance | encoded | content check execute rejected |
 | OP33-O184 | RP-W0184 | future-acceptance | encoded | content check certify rejected |
 | OP33-O185 | RP-W0185 | future-acceptance | encoded | content check GateResult rejected |
-| OP33-O186 | RP-W0186 | future-acceptance | partial | stage separation not modeled |
+| OP33-O186 | RP-W0186 | future-acceptance | out | not modeled |
 | OP33-O187 | RP-W0187 | future-acceptance | encoded | genesis/new actor/new Kernel type rejected |
 
 ## What the model actually encodes
@@ -74,6 +74,6 @@ PASS 14 / FAILED 0；需默认解释器（非 -O）。本机 Docker 不可用（
 ## Boundaries
 
 - reference model，不是真实执行；fixture/authority 是 premise。
-- 8,600 父的 C3 全 open；35 父中 31 父（19 encoded/12 partial）有本片子覆盖、4 父 out；本片未动
+- 8,600 父的 C3 全 open；35 父中 26 父（19 encoded/7 partial）有本片子覆盖、9 父 out；本片未动
   8,565 父；CT368–CT372 共 190 父（r33 全覆盖），其余 8,410 父仍 open。
 - 不可由本页提升 C3 完成、C4–C7、Gate、runtime 或生产成熟度。

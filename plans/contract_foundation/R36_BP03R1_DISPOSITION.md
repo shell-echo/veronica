@@ -26,13 +26,13 @@ partial machine subcoverage 保留在 `existing_subcoverage` 说明，不当作 
 | phase | 父项数 | 语义边界 |
 |---|---:|---|
 | shared-identity-lineage | 79 | Usage/Budget/Settlement 共享 exact accounting identity/lineage；每 fact 一个 owner。 |
-| usage-recognition | 54 | Usage recognition/Entry application 使用 exact current inputs 与一个 immutable result。 |
+| usage-recognition | 53 | Usage recognition/Entry application 使用 exact current inputs 与一个 immutable result。 |
 | usage-correction | 38 | Correction/reversal/unknown adjustment 保留 prior usage，追加 immutable correction 或 fail closed。 |
-| budget-authority | 142 | Budget authority/separation：每 budget fact 一个 owner，不跨 boundary borrow。 |
-| settlement-closure | 109 | Settlement scope/closure/finalization 与 reopen 各自 immutable decision；无 silent reopen。 |
+| budget-authority | 141 | Budget authority/separation：每 budget fact 一个 owner，不跨 boundary borrow。 |
+| settlement-closure | 107 | Settlement scope/closure/finalization 与 reopen 各自 immutable decision；无 silent reopen。 |
 | platform-observation | 47 | Platform technical operation/source observation 是 Usage 的 accounting projection，不写其他 accounting fact。 |
-| bp04-application | 38 | BP04 directed application 消费一个 exact current semantic decision 并可靠应用；无隐藏跨 owner transaction。 |
-| business-evidence | 20 | BusinessApplication evidence 只是输入，不是 accounting authority。 |
+| bp04-application | 40 | BP04 directed application 消费一个 exact current semantic decision 并可靠应用；无隐藏跨 owner transaction。 |
+| business-evidence | 22 | BusinessApplication evidence 只是输入，不是 accounting authority。 |
 | failure-obligations | 16 | Required failure obligations fail closed；unknown 保持 unresolved。 |
 | revision-authority | 13 | Revision content/authority exact；不借旧 revision。 |
 | accounting-authority-map | 10 | Usage/Budget/Settlement owners 分离，无 aggregate writer。 |
@@ -45,13 +45,13 @@ not_executed，work.kind 标记为 case_requirement。
 ## Guard catalog
 
 `G-bp03r1-shared-identity`（79 父）约束 shared accounting identity/lineage。
-`G-bp03r1-usage-recognition`（54 父）约束 usage recognition/Entry application。
+`G-bp03r1-usage-recognition`（53 父）约束 usage recognition/Entry application。
 `G-bp03r1-usage-correction`（38 父）约束 correction/reversal/unknown adjustment。
-`G-bp03r1-budget`（142 父）约束 budget authority/separation。
-`G-bp03r1-settlement`（109 父）约束 settlement scope/closure/finalization/reopen。
+`G-bp03r1-budget`（141 父）约束 budget authority/separation。
+`G-bp03r1-settlement`（107 父）约束 settlement scope/closure/finalization/reopen。
 `G-bp03r1-platform-observation`（47 父）约束 platform observation 是 Usage accounting projection。
-`G-bp03r1-bp04-application`（38 父）约束 BP04 directed application/reconciliation。
-`G-bp03r1-business-evidence`（20 父）约束 BusinessApplication evidence 只是输入。
+`G-bp03r1-bp04-application`（40 父）约束 BP04 directed application/reconciliation。
+`G-bp03r1-business-evidence`（22 父）约束 BusinessApplication evidence 只是输入。
 `G-bp03r1-failure`（16 父）约束 required failure obligations。
 `G-bp03r1-revision-authority`（13 父）约束 revision content/authority。
 `G-bp03r1-accounting-map`（10 父）约束 accounting authority map。

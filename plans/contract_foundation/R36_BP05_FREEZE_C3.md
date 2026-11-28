@@ -127,11 +127,13 @@ ADR-BP05-003-R1/004-R1。
 
 ## What the model checks (all shallow/generic)
 
-- freeze：gates current + evidence complete + candidate。
-- activation：freeze current + authorized。
-- assessment_env：隔离 + evidence + 不改 subject。
+- freeze_eligibility：gates current/passed + evidence + baseline subject。
+- activation：current frozen decision + target set（zero→zero bindings）+ publication。
+- assessment_env：EnvironmentRevision current + 不改 subject。
 
-未编码：13 Gate 闭包/依赖、freeze 的具体证据、activation 的授权链、assessment env 的具体隔离方法。
+未编码：8 个 exact passed 前驱/其责任、KernelFreezeDecision identity/actor/authority、formal activation/
+deployment/production 25 父、EnvironmentRevision 身份/Digest/purpose/scope/platform/toolchain/
+isolation/network/file/data policy/limits/topology/clock/owner/validity/revocation/drift/exact matching。
 
 ## Tests
 

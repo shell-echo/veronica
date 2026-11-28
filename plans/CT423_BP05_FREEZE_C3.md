@@ -1,6 +1,6 @@
 # CT423 bp05 freeze-activation/assessment-env limited C3 reference model
 
-`in_progress`。目标：为 bp05 **freeze-activation 58 + assessment-env 53 = 111 父**建立有限 C3 参考
+`accepted`（limited reference-model C3；C3 全域仍 open）。目标：为 bp05 **freeze-activation 58 + assessment-env 53 = 111 父**建立有限 C3 参考
 模型与测试：freeze 前置、activation 前置、assessment env。范围仅 reference model，不声明真实
 source/current、读取、事务、fencing、runtime/Gate 或成熟度。
 
@@ -13,13 +13,14 @@ spec/contract/reference_models/bp05_freeze_v1/{bp05_freeze.py,test_bp05_freeze.p
 
 ## Authoritative inputs
 
-accepted r36 member11 与 ADR-BP05-003-R1/004-R1；bp05 的 111 父。
+accepted r36 member12:20-125（freeze/activation）+ member11:134-178（assessment env）+
+ADR-BP05-002-R1/003-R1；bp05 的 111 父。
 
 ## Model and tests
 
 `FreezeActivation`：freeze、activation、assessment_env。
 
-测试 3 个 case：freeze、activation、assessment。
+测试 3 个 case：freeze_eligibility、activation_zero_targets、assessment_env。
 
 ## Verification
 
@@ -34,7 +35,17 @@ Deviations: none beyond the 111 out. 停止条件：输入漂移、白名单外�
 越界声明即停止。
 
 当前候选已生成：`bp05_freeze.py`、`test_bp05_freeze.py`、`README.md`，3 个 case 全 PASS；
-`R36_BP05_FREEZE_C3.md` 记录 111 父矩阵（0/0/111）。独立审查尚未完成，CT423 仍不能 accepted。
+`R36_BP05_FREEZE_C3.md` 记录 111 父矩阵（0/0/111）。
+
+## Acceptance
+
+- 语义 reviewer 在 `9cb58638` 判 P1=0；P2 指出权威缺 member12、activation 自造 authorized、
+  freeze candidate、assessment env 披露。已修：member12/ADR-002-R1、zero-target bindings、
+  publication、baseline subject、environment revision current、3 个 case。
+- 本切片只提供无父绑定 fixture；8,600 父 C3 全域全 open，本片未关闭任何父。
+- Deviations: 111 父全部 out；8 exact passed 前驱、decision identity、environment 全字段未编码。
+- P3 residual：digest 为 fixture token、累计口径；均不提升 C3。
+- C3 全域、真实 source/current、合法读取、持久事务、fencing、runtime/Gate 与生产成熟度未闭。
 
 ## Rollback and residual risk
 

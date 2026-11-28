@@ -24,24 +24,30 @@ def expect(code, fn, *a, **k):
 
 
 @case
-def freeze():
+def freeze_eligibility():
     p = FreezeActivation()
-    assert len(p.freeze(True, True, True)) == 64
-    expect("evidence-incomplete", p.freeze, True, False, True)
+    assert len(p.freeze_eligibility(True, True, True)) == 64
+    expect("gates-not-current-passed", p.freeze_eligibility, False, True, True)
+    expect("baseline-subject-missing", p.freeze_eligibility, True, True, False)
 
 
 @case
-def activation():
+def activation_zero_targets():
     p = FreezeActivation()
-    assert len(p.activation(True, True)) == 64
-    expect("freeze-not-current", p.activation, False, True)
+    zero = p.activation(True, (), True)
+    assert zero["zero_targets"] is True and zero["bindings"] == ()
+    one = p.activation(True, ("port-a",), True)
+    assert one["bindings"] == ("binding:port-a",)
+    expect("frozen-decision-not-current", p.activation, False, ("port-a",), True)
+    expect("publication-not-ready", p.activation, True, ("port-a",), False)
 
 
 @case
 def assessment_env():
     p = FreezeActivation()
-    assert p.assessment_env(True, True, False) is True
-    expect("env-mutates-subject", p.assessment_env, True, True, True)
+    assert len(p.assessment_env("env-1", True, False)) == 64
+    expect("env-mutates-subject", p.assessment_env, "env-1", True, True)
+    expect("environment-not-current", p.assessment_env, "env-1", False, False)
 
 
 def main():

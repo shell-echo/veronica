@@ -19,34 +19,35 @@ class FreezeActivation:
     def __init__(self):
         pass
 
-    def freeze(self, gates_current, evidence_complete, freeze_candidate):
-        for value in (gates_current, evidence_complete, freeze_candidate):
+    def freeze_eligibility(self, gates_current_passed, evidence_complete, baseline_subject_present):
+        for value in (gates_current_passed, evidence_complete, baseline_subject_present):
             if value is None:
                 raise Rejection("absent-dimension")
-        if not gates_current:
-            raise Rejection("gates-not-current")
+        if not gates_current_passed:
+            raise Rejection("gates-not-current-passed")
         if not evidence_complete:
             raise Rejection("evidence-incomplete")
-        if not freeze_candidate:
-            raise Rejection("freeze-not-candidate")
-        return digest(["freeze", gates_current, evidence_complete])
+        if not baseline_subject_present:
+            raise Rejection("baseline-subject-missing")
+        return digest(["freeze-eligibility", gates_current_passed, evidence_complete])
 
-    def activation(self, freeze_current, activation_authorized):
-        if None in (freeze_current, activation_authorized):
-            raise Rejection("absent-dimension")
-        if not freeze_current:
-            raise Rejection("freeze-not-current")
-        if not activation_authorized:
-            raise Rejection("activation-not-authorized")
-        return digest(["activate", freeze_current])
+    def activation(self, frozen_decision_current, target_set, publication_ready):
+        for value in (frozen_decision_current, target_set, publication_ready):
+            if value is None:
+                raise Rejection("absent-dimension")
+        if not frozen_decision_current:
+            raise Rejection("frozen-decision-not-current")
+        if not publication_ready:
+            raise Rejection("publication-not-ready")
+        if len(target_set) == 0:
+            return {"bindings": (), "zero_targets": True}
+        return {"bindings": tuple("binding:" + t for t in target_set), "zero_targets": False}
 
-    def assessment_env(self, isolated, evidence_collected, mutates_subject):
-        if None in (isolated, evidence_collected, mutates_subject):
+    def assessment_env(self, environment_revision, current, mutates_subject):
+        if not environment_revision or current is None or mutates_subject is None:
             raise Rejection("absent-dimension")
-        if not isolated:
-            raise Rejection("env-not-isolated")
-        if not evidence_collected:
-            raise Rejection("evidence-not-collected")
+        if not current:
+            raise Rejection("environment-not-current")
         if mutates_subject:
             raise Rejection("env-mutates-subject")
-        return True
+        return digest(["assessment-env", environment_revision])

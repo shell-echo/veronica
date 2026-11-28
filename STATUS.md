@@ -1,8 +1,8 @@
 # Veronica 项目状态
 
 [CT423 bp05 freeze-activation/assessment-env limited C3 reference model](plans/CT423_BP05_FREEZE_C3.md)
-`in_progress`：bp05 freeze-activation 58 + assessment-env 53 = 111 父的 reference-model（0 encoded/
-0 partial/111 out）与 3 个测试；不声明真实 source/current、读取、事务、fencing、runtime/Gate 或成熟度。
+`accepted`（limited reference-model C3；C3 全域 open）：bp05 freeze-activation 58 + assessment-env
+53 = 111 父的 reference-model（0 encoded/0 partial/111 out）与 3 个测试。
 
 [CT422 bp05 subject-branches/evaluation limited C3 reference model](plans/CT422_BP05_EVAL_C3.md)
 `accepted`（limited reference-model C3；C3 全域 open）：bp05 subject-branches 86 + evaluation

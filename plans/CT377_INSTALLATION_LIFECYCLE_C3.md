@@ -1,6 +1,6 @@
 # CT377 installation commissioning-lifecycle limited C3 reference model
 
-`in_progress`。目标：为 installation 剩余 **52 父**（actual_consumption 11、input_read 9、resume 9、
+`accepted`（limited reference-model C3；C3 全域仍 open）。目标：为 installation 剩余 **52 父**（actual_consumption 11、input_read 9、resume 9、
 recovery 7、bp03_prepare 6、after_handoff 5、rotation 4、claim_terminal 1）建立有限 C3 参考模型与
 测试：mandate 不授权 business effect；exact inputs 且内部身份非豁免；resume 限 same claim/payload；
 changed partial inputs 需 recovery mandate；bp03_prepare 只经合法窄路径；handoff 后 credential 不可

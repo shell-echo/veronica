@@ -1,12 +1,12 @@
 # 实施切片计划索引
 
 [CT377 installation commissioning-lifecycle limited C3 reference model](CT377_INSTALLATION_LIFECYCLE_C3.md)
-`in_progress`：installation 剩余 52 父的 reference-model 与 12 个测试（0 encoded/22 partial/30 out）；
-不声明真实 source/current、runtime/Gate 或成熟度。
+`accepted`（limited reference-model C3；C3 全域 open）：installation 剩余 52 父的 reference-model 与
+12 个测试（0 encoded/22 partial/30 out）。
 
 [CT376 installation closure/audit/review limited C3 reference model](CT376_INSTALLATION_CLOSURE_C3.md)
 `accepted`（limited reference-model C3；C3 全域 open）：installation owner_closure 20 + audit_append 8
-+ review 8 的 reference-model 与 12 个测试（0 encoded/27 partial/9 out）。
++ review 8 的 reference-model 与 11 个测试（0 encoded/27 partial/9 out）。
 
 [CT375 installation handoff/handoff-read limited C3 reference model](CT375_INSTALLATION_HANDOFF_C3.md)
 `accepted`（limited reference-model C3；C3 全域 open）：installation handoff 17 + handoff_read 15 =

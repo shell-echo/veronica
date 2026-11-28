@@ -1,5 +1,10 @@
 # 实施切片计划索引
 
+[CT356 r36 BP02 remaining parent semantics](CT356_R36_BP02_REMAINING_PARENT_SEMANTICS.md)
+`in_progress`：完整核 BP02 余948父、member03/member09与11有效BP02/BP02R3 ADR，
+保留原16列、current source/owner/phase、direct/context和C3开放，不把CT314的48 Provider父扇出为全域完成。
+[DeepSeek 接续 prompt](CT356_DEEPSEEK_HANDOFF_PROMPT.md)已记录现场、验证、审查和模型使用边界。
+
 [CT355 r36 BP04 current parent semantics](CT355_R36_BP04_CURRENT_DISPOSITION.md)
 `accepted`：完成原818父、member08与11有效BP04 ADR的342来源、当前 source/owner/phase、
 条件consumer和七组 guard 双向处置。818行仍 open/not_executed，保留全部强制C3开放，
@@ -7,7 +12,7 @@
 
 [CT354 C2 current parent disposition inventory](CT354_R36_C2_PARENT_DISPOSITION_INVENTORY.md)
 accepted 有限历史快照：13 原父表与当时19显式逐父处置表去重分区核对通过，独立review 0/0/0。
-其旧父8600/r36有行1347/仅早期4397/两者均无2856保留为CT354证据；当前目录统计由CT355更新，
+其旧父8600/r36有行1347/仅早期4397/两者均无2856保留为CT354证据；CT355 的20张表与当前CT356的21张表分别保留在接受记录和盘点表，
 不是当前原子数、语义迁移或C3通过。
 
 [CT353 r36 composition continuity correction](CT353_R36_COMPOSITION_CONTINUITY_CORRECTION.md)

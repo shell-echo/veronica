@@ -51,8 +51,9 @@ R36_SCENARIO_DISPOSITION 与 R36_EXECUTION_IMPACT 为既有有限条件路由，
 逐current区间与r36实际字节相符，11ADR full canonical payload逐一核身份/边界；
 current source/work/parent直接与context双向集合相等。核正常/失败/unknown/replay/phase
 的原语义保留和跨owner条件是否实际适用；CSV UTF8/LF/列宽/往返、路径与diff-check。
-guard表保精确当前引用、条件/阶段、反向父/work集合及局部边界；不以同名guard
-证明所有关联行都执行其全部动作。新增逐父表后重算当前盘点（20表，r36 7/早期13），
+guard表保精确当前引用、条件/阶段、反向父/work集合及局部边界。CT355接受时盘点为20表，
+后继CT356使当前目录统计更新为21表。不以同名guard
+证明所有关联行都执行其全部动作。新增逐父表后重算当前盘点（当时20表，r36 7/早期13），
 保留CT354已验证的历史范围，不把新增818行当语义闭包或已执行case。
 最小无Git读取需要的规范/表/引用资产可从tracked当前树完整取得，不依赖Git历史/私有脚本。
 两位未参与写入的reviewer审精确candidate，先从原规范推场景，再核表/断言/边界；

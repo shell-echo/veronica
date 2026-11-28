@@ -1,0 +1,83 @@
+# r36 BP02 剩余父语义处置
+
+本页记录 CT356 对 BP02 原 996 个父项中尚未由 CT314 处置的 948 个父项的当前语义迁移。
+输入是 accepted r36 的 member03、member09、7 个 BP02 ADR 和 4 个 BP02R3 ADR。CT314 的
+48 个 Provider 父项作为已存在的直接子范围保留，不能扇出为其余 BP02 父项的覆盖。
+本页只表示 C2 当前处置和 C3 缺口登记。
+
+## 范围与表
+
+原父表是 [bp02_obligations.csv](traceability/bp02_obligations.csv)，共 996 行。当前 CT356
+处置表是 [r36_bp02_disposition.csv](traceability/r36_bp02_disposition.csv)，共 948 行，
+每行保留原 16 列并追加 current owner、phase、applicability、source、work、guard 和状态。
+对应工作表是 [r36_bp02_work.csv](traceability/r36_bp02_work.csv)，source 表是
+[r36_bp02_sources.csv](traceability/r36_bp02_sources.csv)，guard 表是
+[r36_bp02_guards.csv](traceability/r36_bp02_guards.csv)。
+
+395 个原 source unit 包含 member03 117、member09 61、DECISIONS 217。当前 source 逐区间
+读取 r36 文件，保留原文字和 current_text。member03 与 member09 的新增配置/生命周期内容
+按当前行定位。DECISIONS 使用每个 canonical START/END 边界。BP02-004-R2 和 BP02R3-001-R2
+的 revision/current identity 变化单列，不能沿用旧 R1 marker。source 表追加 `current_adr_id`，
+其中 8 个 current edit 包含成员 revision identity 变化和两组 R2 的 marker/identity 行。
+
+## 当前 phase、owner 与边界
+
+| phase | 父项数 | 语义边界 |
+|---|---:|---|
+| identity/scope/classification/checkpoint | 282 | Capability Port/Profile identity、explicit evolution、classification、scope binding 与 Discoverability/Resolvability/Dispatchability 的独立 checkpoint。 |
+| artifact/transformation/skill-content | 258 | Artifact identity、promotion/eligibility、Transformation semantic completion、Skill content identity/classification。 |
+| module/provider/skill-lifecycle | 204 | Module package/install/enable、Provider configuration/activation、Skill lifecycle、interoperability。 |
+| offering/selection/completion | 66 | Offering、deterministic selection/fallback 和 Capability Operation completion。 |
+| test/qualification/admission | 138 | Restricted Test Admission、Compatibility Qualification、Formal Module Admission、zero-target baseline。 |
+
+所有父项仍 `c3_status=open`、`case_status=not_executed`。94 个 `source architecture case requirement`
+父项和另外 36 个 required architecture case 父项组成 130 个 case requirement。94 个父项对应
+95 个 source-unit 引用，其中 O-02-0807 有两个 source。它们登记未来
+fixture 的正常、单 fault、unknown、replay 和 phase error 预期，不能转为 C6、Gate 或 runtime
+authority。zero-target 是显式零 public-extension target 决策，只约束 extension target rows，
+不豁免 Kernel、security、recovery、usage、observability 或其他 BP02 义务。
+
+## Guard catalog
+
+`G-identity-scope-checkpoint` 约束 exact Port/Profile、ScopeRef、classification、evolution 和
+三种 directed checkpoint。历史 identity immutable，compatibility 只接受显式 predecessor/
+successor。missing、stale、cross-lineage、wildcard、Provider-derived 或 visibility-derived
+输入保持 fail closed。
+
+`G-artifact-skill-content` 约束 Artifact lineage/Digest/source cut、promotion/eligibility、
+transformation loss/order/completion 和 Skill content classification。partial bytes、Provider
+success、scan、presence 或 matching Digest 不能替代语义完成、eligibility 或 executable safety。
+
+`G-module-provider-lifecycle` 约束 Module、Provider、Skill 的独立 current head、package/
+configuration/binding/scope/purpose、installation/enable/activation 和 BP03/BP04 输入。active
+configuration、heartbeat、cache 或历史 invocation 不能代 admission、activation、Lease 或 final auth。
+
+`G-offering-selection-completion` 约束 exact candidate sequence、policy、representation、source
+cut、current lifecycle、operation authorization 与 semantic completion。possibly-dispatched
+fallback 先经 BP04 reconciliation，transport success 不代 semantic completion。
+
+`G-test-qualification-admission` 约束 restricted test、qualification、formal admission、exact
+subject Digest、review、isolation、cleanup、Gate/freeze 和 zero-target。test authority 不可转 formal
+或 business use，unknown input/cleanup 保持 unresolved。
+
+`G-architecture-case` 只登记未来 architecture consistency case。case 结果不能选择基础设施、
+创建架构含义、满足 Gate 或建立成熟度。
+
+## 既有子覆盖和剩余风险
+
+CT314 Provider 48 父仍是独立有限处置。其合成 Provider 子覆盖只适用于直接 Provider 父，不能
+覆盖余下 43 个 Provider reference/binding 父，也不能覆盖 Capability、Artifact、Transformation、
+Skill、Offering、Selection、Completion、Test、Qualification 或 Formal Admission 父项。
+
+所有 948 父的 `implementation_ref` 仍为 `none`，原 `definition_gap` 或 `blueprint_blocked`
+状态逐值保留。真实 issuer/source/current、合法 ordinary read、持久事务、Module/Skill/Provider
+producer、物理端点、runtime/Gate 和全域 C2/C3 仍未闭。C4 到 C7 和生产成熟度另行治理。
+
+## 验证范围
+
+CT356 验证 948 父集合等于 996 原父扣除 CT314 48 父，原 16 列逐值保留，395 source range 与
+r36 实际字节一致，11 个有效 ADR canonical marker 与 `current_adr_id` 匹配，source/work/parent/guard direct 与
+context 反向集合一致，94 architecture source case 对应95个 source-unit引用，另有4个 mandatory
+case aggregate，130 case requirement 保持开放。CSV
+使用 UTF-8/LF、固定列宽和 round-trip。所有结果只证明本片材料一致性，不证明 C3 case 执行或真实
+运行前提。

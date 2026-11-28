@@ -1,8 +1,14 @@
 # Veronica 项目状态
 
+[CT356 r36 BP02 remaining parent semantics](plans/CT356_R36_BP02_REMAINING_PARENT_SEMANTICS.md)
+`in_progress`：已生成 BP02 余 948 父、395 source unit、948 work 和 6 组 guard，
+当前盘点为 13 张原父表与 21 张处置表，BP02 原 996 父已有显式 r36 处置行。所有 CT356 行仍
+`c3_status=open`、`case_status=not_executed`，source/current、合法 ordinary read、真实 issuer、
+持久事务、runtime/Gate 与全域 C2/C3 继续未闭。
+
 [CT355 r36 BP04 current parent semantics](plans/CT355_R36_BP04_CURRENT_DISPOSITION.md)
 `accepted`：当前材料已覆盖 BP04 原 818 父、342 source unit、11 个有效 BP04 ADR、
-七组有依据的 context guard 及 direct/context 反向关系。当前盘点为 13 张原父表与 20 张处置表，
+七组有依据的 context guard 及 direct/context 反向关系。CT355 接受时盘点为 20 张处置表，
 BP04 行已从“无显式行”更新为 818 条 r36 处置行。818 行仍 `c3_status=open`、
 `case_status=not_executed`，candidate `93310c6a` 已完成验证、独立审查、提交；真实 source/current、
 合法 ordinary read、物理事务、producer/endpoint fencing、runtime/Gate 与全域 C2/C3 继续未闭。
@@ -14,8 +20,8 @@ identity、blocked-bucket attach/renew、Credential 历史缺失拒绝重新初�
 阻断旧 retry 与完整新 reconciliation cut。当前定向测试 Credential20、Dispatch23、
 Convergence14、Capacity26 通过，内存编译、diff-check 与精确 candidate 独立边界/语义
 复核各 P1/P2/P3=0/0/0。真实 source/current/合法读取、物理事务、runtime/Gate 与全域 C2/C3 均未闭。
-CT354 集合盘点经独立 review 0/0/0 接受；下一步核 BP04 原818父的完整当前语义、
-来源/consumer/phase 与 C3 缺规范关系，原数不代 r36 原子总数。
+CT354 集合盘点经独立 review 0/0/0 接受，CT355 已完成 BP04 当前父语义处置。CT356 正在推进 BP02
+余 948 父，原父数不代 r36 当前原子总数。后续仍需 BP00 余 876 父、早期域传递影响和完整 C3。
 
 [CT354 已接受的有限原父盘点](plans/CT354_R36_C2_PARENT_DISPOSITION_INVENTORY.md)待独立复核：
 [盘点表](plans/contract_foundation/R36_C2_PARENT_DISPOSITION_INVENTORY.md)区分旧基线的显式逐父行，

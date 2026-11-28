@@ -315,7 +315,7 @@ typed operation允许关系及完整禁边差集的要求；不能将这些不�
 |---|---|---|
 | BP01 member02／10ADR | 本片248单位已人工分解，1,105追溯行已接受（仅本片） | 本片review已完成；每行后继仍须按C3/C4/C5/C6或BP01阻塞处理 |
 | BP00及包metadata | 本片796单位已接受：579映射、177metadata、40context；1,093追溯行，精确独立双审各0/0/0 | 基础／owner／Tier／identity／canonicalization／历史适用性细化；C3–C7仍待兑现 |
-| BP02 member03/09／11ADR | 本片395单位已接受：222 mapped、161 metadata、12 context；996追溯行含130待执行case要求，修正精确双审各0/0/0 | 旧表保原3项producer缺口；r36已明Provider writer/无环role，原父/新义务及C3–C7迁移仍未闭 |
+| BP02 member03/09／11ADR | CT141/CT144 的旧基线为395 source unit与996追溯行。CT356 已为扣除CT314 48父后的948父建立当前 source、owner、phase、work、guard与双向关系，行仍 open/not_executed | 旧3项Provider producer缺口、真实 source/current、C3规范边和C4–C7迁移仍未闭 |
 | BP03基础 member04／4ADR | 本片220单位已接受：146 mapped、69 metadata、5 context；528追溯行含54待执行case要求，修正精确双审各0/0/0 | 旧表保4阻塞行；r36已明OAD/use共同allocation key，原父/新增义务和四source的C3关系/真实证明仍待 |
 | BP03R1 member05／3ADR | 181单位已接受：129 mapped、51 metadata、1 context；579追溯行含28待执行case要求，修正精确双审各0/0/0 | 三个producer/source及shared carrier因果适用性待C3核，不补owner或未来决定 |
 | BP03R2 member06／4ADR | 148单位已接受：95 mapped、51 metadata、2 context；680追溯行含37待执行case要求，修正精确双审各0/0/0 | 四producer/source、profile/物理coverage来源及首发/阶段适用性待C3核，不补writer或未来输出 |
@@ -327,7 +327,7 @@ typed operation允许关系及完整禁边差集的要求；不能将这些不�
 推唯一规范义务总量、功能进度或语义闭包。BP05本片已接受；C2整体／U2保持in_progress／
 未关闭；r36已明Memory6、Provider3与approval-use原子owner/key，须迁原父/新增义务及规范边。其余各域
 source/proof/phase待C3核：已有源可证明的规范化，需新增架构含义则返原Blueprint。
-CT355 只完成 BP04 当前父语义路由。下一步按 r36 迁移 BP02 余948父、BP00 余876父及早期域传递影响，随后恢复其它 C3 工作；C4–C7另兑现，不再追加无据源分区或局部模型。
+CT355 已完成 BP04 当前父语义路由，CT356 正在完成 BP02 余948父。后续按 r36 迁移 BP00 余876父及早期域传递影响，随后恢复其它 C3 工作；C4–C7另兑现，不再追加无据源分区或局部模型。
 以下旧分区段落保留各自交付范围与当时后继，当前全域状态以本节和收口板为准。
 
 ## 表与双向读取

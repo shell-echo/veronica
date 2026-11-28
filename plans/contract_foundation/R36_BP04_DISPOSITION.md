@@ -105,8 +105,8 @@ endpoint fencing 仍是开放的 C3 条件。C4 到 C7、运行 Gate 和生产�
 
 ## 验证范围
 
-CT355 验证应重新计算原 818 父集合、原 16 列逐值保留、342 source unit、11 个
+CT355 接受时验证了原 818 父集合、原 16 列逐值保留、342 source unit、11 个
 ADR canonical 边界、source/work/parent 的 direct 与 context 反向集合、guard 的
-反向集合和 CSV 的 UTF-8、LF、列宽与 round-trip。当前盘点表应从目录中的 20 张
+反向集合和 CSV 的 UTF-8、LF、列宽与 round-trip。当前盘点表现从目录中的 21 张
 处置表实时重算。所有结果只证明本片处置材料的一致性，不关闭 C3 case，不发行
 Contract，也不证明物理或运行前提。

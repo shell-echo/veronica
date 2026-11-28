@@ -1,8 +1,8 @@
 # Veronica 项目状态
 
 [CT395 bp00 fact-authority-matrix limited C3 reference model](plans/CT395_BP00_FACT_C3.md)
-`in_progress`：bp00 fact-authority-matrix 128 父的 reference-model（0 encoded/30 partial/98 out）与
-5 个测试；不声明真实 source/current、读取、事务、fencing、runtime/Gate 或成熟度。
+`accepted`（limited reference-model C3；C3 全域 open）：bp00 fact-authority-matrix 128 父的
+reference-model（0 encoded/128 partial/0 out）与 5 个测试。
 
 [CT394 bp00 admission-matrix limited C3 reference model](plans/CT394_BP00_ADMISSION_C3.md)
 `accepted`（limited reference-model C3；C3 全域 open）：bp00 admission-matrix 145 父的

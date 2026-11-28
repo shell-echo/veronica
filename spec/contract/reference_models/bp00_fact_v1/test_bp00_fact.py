@@ -33,8 +33,10 @@ def original_writer_owns():
 @case
 def copy_not_decision():
     p = FactAuthority()
-    assert p.copy_not_decision(True, False) is True
-    expect("copy-not-decision", p.copy_not_decision, True, True)
+    assert p.copy_not_decision(True, False, False) is True
+    assert p.copy_not_decision(False, True, False) is True
+    expect("copy-not-decision", p.copy_not_decision, True, False, True)
+    expect("copy-not-decision", p.copy_not_decision, False, True, True)
 
 
 @case

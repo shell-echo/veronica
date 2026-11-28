@@ -26,10 +26,10 @@ class FactAuthority:
             raise Rejection("consumer-claims-ownership")
         return digest(["fact", fact, writer])
 
-    def copy_not_decision(self, is_copy, decides):
-        if None in (is_copy, decides):
+    def copy_not_decision(self, is_copy, is_consumer, decides):
+        if None in (is_copy, is_consumer, decides):
             raise Rejection("absent-dimension")
-        if is_copy and decides:
+        if (is_copy or is_consumer) and decides:
             raise Rejection("copy-not-decision")
         return True
 

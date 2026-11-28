@@ -1,8 +1,8 @@
 # 实施切片计划索引
 
 [CT382 bp02 decision-carrier/public-target/boundary limited C3 reference model](CT382_BP02_CARRIER_C3.md)
-`accepted`（limited reference-model C3；C3 全域 open）：bp02 common 22 + public-target 19 +
-cross-owner 9 = 50 父的 reference-model 与 10 个测试（13 encoded/25 partial/12 out）。
+`in_progress`：bp02 common 22 + public-target 19 + cross-owner 9 = 50 父的 reference-model 与 10 个
+测试（13 encoded/25 partial/12 out）；等待 `f7aef518` 复审确认。
 
 [CT381 r30 Grant create-spawn limited C3 reference model](CT381_R30_GRANT_CREATE_C3.md)
 `accepted`（limited reference-model C3；C3 全域 open）：r30 Grant create-spawn 141 父的

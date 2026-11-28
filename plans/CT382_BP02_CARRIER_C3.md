@@ -1,6 +1,6 @@
 # CT382 bp02 decision-carrier/public-target/boundary limited C3 reference model
 
-`accepted`（limited reference-model C3；C3 全域仍 open）。目标：为 bp02 的 **common-governed-decision 22 + public-target-baseline 19 +
+`in_progress`（等待 `f7aef518` 复审确认；C3 全域仍 open）。目标：为 bp02 的 **common-governed-decision 22 + public-target-baseline 19 +
 cross-owner-boundary 9 = 50 父**建立有限 C3 参考模型与测试：载体 11 项精确绑定、缺 scope 非 wildcard；
 co-commit；same key/payload 同 outcome；negative 非 positive head；zero target 不授权；BP02 不写他
 owner。范围仅 reference model，不声明真实 source/current、读取、事务、fencing、runtime/Gate 或成熟度。

@@ -1,36 +1,76 @@
 # r36 r33 Provisioning limited C3 reference model
 
-本页记录 CT368 对 CT364 已接受的 r33 Provisioning 190 父中 **32 个父**的 limited C3 reference-model
-定义与测试：local-commit 12（RP-W0117–W0128）、commit-revalidate 7（RP-W0110–W0116）、
-retry-recovery 9（RP-W0149–W0157）、delivery 4（RP-W0025–W0028）。它只把四个 phase 的语义写成
-可执行参考模型并跑通 normal/negative/unknown/replay，**不声明**真实 source/current、合法读取、
+本页记录 CT368 对 r33 Provisioning 的四个 phase（local-commit 12、commit-revalidate 7、retry-recovery 9、
+delivery 4）建立的 limited C3 **reference model**。它把四 phase 的部分规则写成可执行谓词并跑通
+normal/negative/unknown/replay，但**不覆盖 32 父的全部谓词**，也不声明真实 source/current、合法读取、
 持久事务、physical fencing、runtime/Gate、C4–C7 或成熟度。
 
-## What is encoded
+## Coverage（32 父逐项）
 
-参考模型 `spec/contract/candidates/provisioning_v1/provisioning.py` 的 `ProvisioningLedger`：
+11 encoded / 12 partial / 9 out-of-scope。partial 表示只编码了子集谓词；out 表示本参考模型未实现，
+仍属 C3 缺口。
 
-| phase | 父 | 模型规则 |
-|---|---:|---|
-| commit-revalidate | 7 | commit 前要求 `revalidated` 且 `current` 等于 grant current；否则 `not-revalidated` / `stale-current`。 |
-| local-commit | 12 | `owner` 必须等于 grant owner（否则 `cross-owner`）；grant 存在（否则 `unknown-grant`）；revoked 不可提交；原子提交只产生一次 effect。 |
-| retry-recovery | 9 | `retry` 未提交返回 `unknown`；已提交返回 committed digest；同 payload 重放 digest 相同且 effect 不增；冲突 payload 拒绝。 |
-| delivery | 4 | 只交付 `selected_inputs`；consumer 声称 domain authority 即拒绝；`recover` 保留 committed facts 且不复活 revoked grant。 |
+| work | parent | phase | status | note |
+|---|---|---|---|---|
+| W0025 | OP33-O025 | delivery | encoded | exact consumer |
+| W0026 | OP33-O026 | delivery | out | storage attribution |
+| W0027 | OP33-O027 | delivery | out | endpoint scope |
+| W0028 | OP33-O028 | delivery | encoded | no domain authority |
+| W0110 | OP33-O110 | commit-revalidate | partial | single current+revalidated; named predicates collapsed |
+| W0111 | OP33-O111 | commit-revalidate | partial | same |
+| W0112 | OP33-O112 | commit-revalidate | partial | same |
+| W0113 | OP33-O113 | commit-revalidate | partial | same |
+| W0114 | OP33-O114 | commit-revalidate | partial | same |
+| W0115 | OP33-O115 | commit-revalidate | partial | same |
+| W0116 | OP33-O116 | commit-revalidate | partial | same |
+| W0117 | OP33-O117 | local-commit | encoded | owner-scoped atomic commit |
+| W0118 | OP33-O118 | local-commit | encoded | idempotency |
+| W0119 | OP33-O119 | local-commit | encoded | single committed revision |
+| W0120 | OP33-O120 | local-commit | encoded | absence/current via grant-conflict/stale |
+| W0121 | OP33-O121 | local-commit | out | current disposition |
+| W0122 | OP33-O122 | local-commit | out | durable publication |
+| W0123 | OP33-O123 | local-commit | out | durable audit |
+| W0124 | OP33-O124 | local-commit | encoded | no cross-owner |
+| W0125 | OP33-O125 | local-commit | encoded | owner boundary |
+| W0126 | OP33-O126 | local-commit | out | no other-owner fact inference |
+| W0127 | OP33-O127 | local-commit | out | partial work obligation |
+| W0128 | OP33-O128 | local-commit | out | byte copy is not trusted binding |
+| W0149 | OP33-O149 | retry-recovery | encoded | retry same result |
+| W0150 | OP33-O150 | retry-recovery | encoded | replay no effect |
+| W0151 | OP33-O151 | retry-recovery | partial | first-claim via conflicting-commit |
+| W0152 | OP33-O152 | retry-recovery | out | rotation |
+| W0153 | OP33-O153 | retry-recovery | partial | authorized recovery |
+| W0154 | OP33-O154 | retry-recovery | partial | revoked input blocked in deliver |
+| W0155 | OP33-O155 | retry-recovery | partial | drift not distinguished |
+| W0156 | OP33-O156 | retry-recovery | partial | restricted vs revoked |
+| W0157 | OP33-O157 | retry-recovery | encoded | no effect repeat |
+
+## What the model actually encodes
+
+| 规则 | 编码 |
+|---|---|
+| owner-scoped atomic commit | \`local_commit\` 要求 owner==grant owner、grant 存在、非 revoked。 |
+| commit revalidate | \`revalidated\` 为真；\`current\` 为 None → \`unknown-current\`；不等 → \`stale-current\`。 |
+| idempotency/replay | 同 payload 同 owner 返回同 digest，effect 不增；冲突 payload 拒绝。 |
+| first claim | 通过 conflicting-commit 代理，不区分竞争与冲突。 |
+| recovery | \`recover(authorized_by)\` 要求 \`independent-governance\`，否则拒绝；保留 committed facts。 |
+| delivery | exact consumer；声称 domain authority 拒绝；revoked input 拒绝。 |
+
+未编码（out）：current disposition、durable publication/audit、other-owner fact 推断、partial work
+obligation、byte-copy-as-trust、rotation、storage attribution、endpoint scope。
 
 ## Tests
 
-`spec/contract/candidates/provisioning_v1/test_provisioning.py`，11 个 case：
-normal commit、cross-owner、stale current、not revalidated、unknown grant、replay no second effect、
-conflicting commit、retry unknown→committed、delivery selected inputs、delivery domain authority、
-recovery preserves committed and does not reuse revoked。
-
-运行：`python3 spec/contract/candidates/provisioning_v1/test_provisioning.py` → PASS 11 / FAILED 0。
-本机 Docker 不可用（`docker: command not found`），按用户规则使用本机 Python 3.9，未安装任何依赖。
+\`test_provisioning.py\` 16 个 case：normal、cross-owner、stale、unknown-current、not-revalidated、
+unknown-grant、duplicate grant、grant-conflict、replay、conflicting、retry、exact consumer、
+domain authority、revoked input、recovery authorization、recovery no reuse。
+运行 \`python3 spec/contract/candidates/provisioning_v1/test_provisioning.py\` → PASS 16 / FAILED 0；
+需默认解释器（非 \`-O\`）。本机 Docker 不可用（\`docker: command not found\`），按用户规则使用本机
+Python 3.9，未安装依赖。
 
 ## Boundaries
 
-- 这是 reference-model C3，不是真实执行：没有真实 source/current、no Git 读取、没有持久 store、
-  没有 endpoint fencing、没有 runtime/Gate。
-- 另外 158 个 r33 父（before-prepare 47、disclosure 36 等）与其余 8,568 父的 C3 仍 `open`。
-- 模型不消费 C2 表作为权威输入；它只按 r36 ADR/member 的语义实现四个 phase 的显式规则。
+- reference model，不是真实执行；没有真实 source/current、no Git 读取、持久 store、endpoint
+  fencing、runtime/Gate。
+- 32 父所在的四 phase 之外，另有 8 个 r33 phase、158 个父及其余 8,568 父的 C3 仍 open。
 - 不可由本页提升 C3 完成、C4–C7、Gate、runtime 或生产成熟度。

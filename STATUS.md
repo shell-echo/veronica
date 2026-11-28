@@ -1,7 +1,8 @@
 # Veronica 项目状态
 
 [CT368 r33 provisioning limited C3 reference model](plans/CT368_R33_PROVISIONING_C3.md)
-`in_progress`：r33 provisioning 32 父的 reference-model C3（local-commit/revalidate/retry/delivery）
+`in_progress`：r33 provisioning 四 phase 规则的 reference-model（11 encoded/12 partial/9 out，
+逐父矩阵见 R36 文档）
 与测试；不声明真实 source/current、读取、事务、fencing、runtime/Gate 或成熟度。
 
 [CT367 bp05 remaining parent semantics](plans/CT367_BP05_REMAINING_PARENT_SEMANTICS.md)

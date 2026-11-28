@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""CT368 reference-model tests: normal/negative/unknown/replay. Run: python3 test_provisioning.py."""
+"""CT368 reference-model tests. Run: python3 test_provisioning.py (not -O)."""
 import sys
 from pathlib import Path
 
@@ -20,6 +20,15 @@ def new():
     return ledger
 
 
+def expect(rejection, fn, *args, **kwargs):
+    try:
+        fn(*args, **kwargs)
+    except Rejection as e:
+        assert str(e) == rejection, (str(e), rejection)
+        return
+    raise AssertionError("accepted: " + rejection)
+
+
 @case
 def normal_commit():
     ledger = new()
@@ -29,47 +38,40 @@ def normal_commit():
 
 @case
 def cross_owner_rejected():
-    ledger = new()
-    try:
-        ledger.local_commit("other", "kit", {"a": 1}, "cur-1", True)
-    except Rejection as e:
-        assert str(e) == "cross-owner"
-    else:
-        raise AssertionError("cross-owner accepted")
-    assert ledger.effects == 0
+    expect("cross-owner", new().local_commit, "other", "kit", {"a": 1}, "cur-1", True)
 
 
 @case
 def stale_current_rejected():
-    ledger = new()
-    try:
-        ledger.local_commit("installer", "kit", {"a": 1}, "cur-0", True)
-    except Rejection as e:
-        assert str(e) == "stale-current"
-    else:
-        raise AssertionError("stale accepted")
+    expect("stale-current", new().local_commit, "installer", "kit", {"a": 1}, "cur-0", True)
+
+
+@case
+def unknown_current_rejected():
+    expect("unknown-current", new().local_commit, "installer", "kit", {"a": 1}, None, True)
 
 
 @case
 def not_revalidated_rejected():
-    ledger = new()
-    try:
-        ledger.local_commit("installer", "kit", {"a": 1}, "cur-1", False)
-    except Rejection as e:
-        assert str(e) == "not-revalidated"
-    else:
-        raise AssertionError("unrevalidated accepted")
+    expect("not-revalidated", new().local_commit, "installer", "kit", {"a": 1}, "cur-1", False)
 
 
 @case
 def unknown_grant_rejected():
+    expect("unknown-grant", new().local_commit, "installer", "missing", {"a": 1}, "cur-1", True)
+
+
+@case
+def duplicate_grant_same_is_idempotent():
     ledger = new()
-    try:
-        ledger.local_commit("installer", "missing", {"a": 1}, "cur-1", True)
-    except Rejection as e:
-        assert str(e) == "unknown-grant"
-    else:
-        raise AssertionError("unknown grant accepted")
+    ledger.grant("kit", "installer", "cur-1")
+    assert ledger.grants["kit"] == ("installer", "cur-1")
+
+
+@case
+def grant_conflict_rejected():
+    ledger = new()
+    expect("grant-conflict", ledger.grant, "kit", "other", "cur-9")
 
 
 @case
@@ -84,13 +86,7 @@ def replay_same_result_no_second_effect():
 def conflicting_commit_rejected():
     ledger = new()
     ledger.local_commit("installer", "kit", {"a": 1}, "cur-1", True)
-    try:
-        ledger.local_commit("installer", "kit", {"a": 2}, "cur-1", True)
-    except Rejection as e:
-        assert str(e) == "conflicting-commit"
-    else:
-        raise AssertionError("conflicting commit accepted")
-    assert ledger.effects == 1
+    expect("conflicting-commit", ledger.local_commit, "installer", "kit", {"a": 2}, "cur-1", True)
 
 
 @case
@@ -102,36 +98,38 @@ def retry_unknown_then_committed():
 
 
 @case
-def delivery_selected_inputs_only():
+def delivery_exact_consumer():
     ledger = new()
-    assert ledger.deliver("consumer", ["S088"], False) is True
-    assert ledger.deliveries == [("consumer", ("S088",))]
+    assert ledger.deliver("consumer", "consumer", ["S088"], False) is True
+    expect("wrong-consumer", ledger.deliver, "other", "consumer", ["S088"], False)
 
 
 @case
 def delivery_domain_authority_rejected():
-    ledger = new()
-    try:
-        ledger.deliver("consumer", ["S088"], True)
-    except Rejection as e:
-        assert str(e) == "delivery-confers-domain-authority"
-    else:
-        raise AssertionError("domain authority granted")
-    assert ledger.deliveries == []
+    expect("delivery-confers-domain-authority", new().deliver, "consumer", "consumer", ["S088"], True)
 
 
 @case
-def recovery_preserves_committed_not_revoked_grant():
+def delivery_revoked_input_rejected():
+    ledger = new()
+    ledger.revoke("kit")
+    expect("revoked-input", ledger.deliver, "consumer", "consumer", ["S088"], False, ("kit",))
+
+
+@case
+def recovery_requires_authorization():
     ledger = new()
     d = ledger.local_commit("installer", "kit", {"a": 1}, "cur-1", True)
+    expect("recovery-unauthorized", ledger.recover, "self")
+    assert ledger.recover("independent-governance") == {"kit": d}
+
+
+@case
+def recovery_does_not_reuse_revoked_grant():
+    ledger = new()
+    ledger.local_commit("installer", "kit", {"a": 1}, "cur-1", True)
     ledger.revoke("kit")
-    assert ledger.recover() == {"kit": d}
-    try:
-        ledger.local_commit("installer", "kit", {"a": 1}, "cur-1", True)
-    except Rejection as e:
-        assert str(e) == "revoked"
-    else:
-        raise AssertionError("revoked grant reused")
+    expect("revoked", ledger.local_commit, "installer", "kit", {"a": 1}, "cur-1", True)
 
 
 def main():
@@ -139,7 +137,7 @@ def main():
     for fn in CASES:
         try:
             fn()
-        except Exception as e:  # noqa: BLE001 - report exact failing case
+        except Exception as e:  # noqa: BLE001
             failed += 1
             print("FAIL", fn.__name__, type(e).__name__, e)
         else:

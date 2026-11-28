@@ -22,15 +22,17 @@ class ExecutionClosure:
     def __init__(self):
         self.roots = {}
 
-    def closure(self, descendants_quiescent, pending_effects, closed):
-        if None in (descendants_quiescent, pending_effects, closed):
+    def closure(self, current_phase, descendants_closed, pending_effects, cleanup_done):
+        if not current_phase or None in (descendants_closed, pending_effects, cleanup_done):
             raise Rejection("absent-dimension")
-        if not closed:
-            raise Rejection("not-closing")
-        if not descendants_quiescent:
-            raise Rejection("descendants-not-quiescent")
+        if current_phase != "stopping":
+            raise Rejection("not-stopping")
+        if not descendants_closed:
+            raise Rejection("descendants-not-closed")
         if pending_effects:
             raise Rejection("pending-effects")
+        if not cleanup_done:
+            raise Rejection("cleanup-not-done")
         return True
 
     def local_transaction(self, work_order, run, commit):
@@ -52,26 +54,32 @@ class ExecutionClosure:
             raise Rejection("cancel-edge-not-allowed")
         return digest(["cancel", source_phase, target_phase])
 
-    def unique_root(self, root_identity):
-        if not root_identity:
+    def unique_root(self, admission, root_identity, replay):
+        if not admission or not root_identity or replay is None:
             raise Rejection("absent-dimension")
-        if root_identity in self.roots:
-            raise Rejection("root-already-exists")
-        self.roots[root_identity] = True
-        return digest(["root", root_identity])
+        prior = self.roots.get(root_identity)
+        if prior is not None:
+            if replay and prior[0] == admission:
+                return prior[1]
+            raise Rejection("second-admission")
+        result = digest(["root", admission, root_identity])
+        self.roots[root_identity] = (admission, result)
+        return result
 
-    def resume(self, run, source_phase, ancestor_closed):
+    def resume(self, run, source_phase, ancestor_closed, wait_obligation_open):
         if not run or source_phase not in RUN_PHASES or ancestor_closed is None:
             raise Rejection("absent-dimension")
         if ancestor_closed:
             raise Rejection("ancestor-closed")
         if source_phase != "suspended":
             raise Rejection("resume-edge-not-allowed")
-        return digest(["resume", run, source_phase])
-
-    def cleanup_boundary(self, cleanup_done, mutable_writes):
-        if None in (cleanup_done, mutable_writes):
+        if wait_obligation_open is None:
             raise Rejection("absent-dimension")
-        if not cleanup_done and mutable_writes:
-            raise Rejection("cleanup-not-done")
+        return "waiting" if wait_obligation_open else "ready"
+
+    def retired_allocation(self, mutable_write_attempt):
+        if mutable_write_attempt is None:
+            raise Rejection("absent-dimension")
+        if mutable_write_attempt:
+            raise Rejection("retired-not-authorization")
         return True

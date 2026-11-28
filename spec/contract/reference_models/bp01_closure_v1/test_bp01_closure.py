@@ -26,9 +26,9 @@ def expect(code, fn, *a, **k):
 @case
 def closure():
     p = ExecutionClosure()
-    assert p.closure(True, False, True) is True
-    expect("descendants-not-quiescent", p.closure, False, False, True)
-    expect("pending-effects", p.closure, True, True, True)
+    assert p.closure("stopping", True, False, True) is True
+    expect("descendants-not-closed", p.closure, "stopping", False, False, True)
+    expect("not-stopping", p.closure, "running", True, False, True)
 
 
 @case
@@ -49,23 +49,27 @@ def request_cancel():
 @case
 def unique_root():
     p = ExecutionClosure()
-    assert len(p.unique_root("root")) == 64
-    expect("root-already-exists", p.unique_root, "root")
+    first = p.unique_root("adm", "root", False)
+    assert p.unique_root("adm", "root", True) == first
+    p2 = ExecutionClosure()
+    p2.unique_root("adm1", "root", False)
+    expect("second-admission", p2.unique_root, "adm2", "root", False)
 
 
 @case
 def resume():
     p = ExecutionClosure()
-    assert len(p.resume("run", "suspended", False)) == 64
-    expect("ancestor-closed", p.resume, "run", "suspended", True)
-    expect("resume-edge-not-allowed", p.resume, "run", "closed", False)
+    assert p.resume("run", "suspended", False, False) == "ready"
+    assert p.resume("run", "suspended", False, True) == "waiting"
+    expect("ancestor-closed", p.resume, "run", "suspended", True, False)
+    expect("resume-edge-not-allowed", p.resume, "run", "closed", False, False)
 
 
 @case
-def cleanup_boundary():
+def retired_allocation():
     p = ExecutionClosure()
-    assert p.cleanup_boundary(True, True) is True
-    expect("cleanup-not-done", p.cleanup_boundary, False, True)
+    assert p.retired_allocation(False) is True
+    expect("retired-not-authorization", p.retired_allocation, True)
 
 
 def main():

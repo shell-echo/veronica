@@ -1,8 +1,8 @@
 # Veronica 项目状态
 
 [CT407 bp01 closure/cancel/resume limited C3 reference model](plans/CT407_BP01_CLOSURE_C3.md)
-`in_progress`：bp01 closure/cancel/resume 等 51 父的 reference-model（0 encoded/42 partial/9 out）与
-6 个测试；不声明真实 source/current、读取、事务、fencing、runtime/Gate 或成熟度。
+`accepted`（limited reference-model C3；C3 全域 open）：bp01 closure/cancel/resume 等 51 父的
+reference-model（0 encoded/4 partial/47 out）与 6 个测试。
 
 [CT406 bp01 execution/termination/serialization limited C3 reference model](plans/CT406_BP01_RUNTIME_C3.md)
 `accepted`（limited reference-model C3；C3 全域 open）：bp01 execution/termination/serialization

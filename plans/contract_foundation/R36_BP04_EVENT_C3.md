@@ -2,8 +2,10 @@
 
 本页记录 CT412 对 bp04 **event append / pre-read parameters / post-read item / affected-authority
 operability 75 父**的 limited C3 reference model：event 是 immutable append projection，不得创建/修复
-source state；envelope sequence/cursor/gap；pre-read expected cursor；post-read 不回退；operability 非
-authority。不覆盖 75 父全部要求，也不声明真实 source/current、读取、持久事务、fencing、runtime/Gate、
+source state；envelope sequence/cursor 下限 + gap 非空；pre-read declared cut（允许 replay，拒绝 guessed）；post-read
+单调 fixture；operability boolean fixture。
+
+## What the model checks不覆盖 75 父全部要求，也不声明真实 source/current、读取、持久事务、fencing、runtime/Gate、
 C4–C7 或成熟度。
 
 ## Coverage（75 父逐项）
@@ -92,13 +94,13 @@ C4–C7 或成熟度。
 ## What the model checks (all shallow/generic)
 
 - append：event 不得创建 source state。
-- envelope：sequence/cursor/gap 合法性。
-- pre_read：expected == current。
-- post_read：cursor 不回退。
-- operability：operability 声明非 authority。
+- envelope：sequence>=1、cursor>=0、gap 非空（无 stream identity/monotonic）。
+- pre_read：declared cut 非空、不超 head、拒绝 guessed；允许 replay/backfill。
+- post_read：cursor 单调 fixture（非 post-read 绑定语义）。
+- operability：boolean fixture（非 affected-authority 三态）。
 
-未编码：PlatformEvent 的 source payload、envelope policy 具体规则、cursor/gap 表示、pre-read 参数集、
-post-read item 内容、affected-authority operability 的具体谓词。
+未编码：PlatformEvent 的 source payload、append binding 9 字段（O-04-0560..0568）、envelope policy
+具体规则、cursor/gap 表示、pre-read 参数集、post-read item 内容、affected-authority operability 三态。
 
 ## Tests
 

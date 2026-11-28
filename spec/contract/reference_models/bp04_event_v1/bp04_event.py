@@ -33,12 +33,14 @@ class EventAppend:
             raise Rejection("invalid-sequence")
         return digest(["envelope", sequence, cursor, gap])
 
-    def pre_read(self, expected_cursor, current_cursor):
-        if expected_cursor is None or current_cursor is None:
+    def pre_read(self, declared_cut, current_cut, guessed):
+        if declared_cut is None or current_cut is None or guessed is None:
             raise Rejection("absent-dimension")
-        if expected_cursor != current_cursor:
-            raise Rejection("stale-cursor")
-        return digest(["pre-read", expected_cursor])
+        if guessed:
+            raise Rejection("guessed-cut-not-authority")
+        if declared_cut > current_cut:
+            raise Rejection("declared-cut-beyond-head")
+        return digest(["pre-read", declared_cut, current_cut])
 
     def post_read(self, returned_cursor, expected_cursor):
         if returned_cursor is None or expected_cursor is None:

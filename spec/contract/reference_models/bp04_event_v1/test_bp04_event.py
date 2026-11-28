@@ -40,8 +40,10 @@ def envelope():
 @case
 def pre_read():
     p = EventAppend()
-    assert len(p.pre_read(5, 5)) == 64
-    expect("stale-cursor", p.pre_read, 5, 6)
+    assert len(p.pre_read(5, 5, False)) == 64
+    assert len(p.pre_read(2, 10, False)) == 64
+    expect("declared-cut-beyond-head", p.pre_read, 11, 10, False)
+    expect("guessed-cut-not-authority", p.pre_read, 2, 10, True)
 
 
 @case

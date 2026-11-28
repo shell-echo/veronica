@@ -11,7 +11,7 @@ runtime/Gate、C4–C7 或成熟度。
 
 ## Coverage（50 父逐项）
 
-12 encoded / 18 partial / 20 out-of-scope。判据：encoded = 专用谓词；partial = 仅通用前置/部分检查；
+12 encoded / 19 partial / 19 out-of-scope。判据：encoded = 专用谓词；partial = 仅通用前置/部分检查；
 out = 无代码路径；均未关闭。
 
 | parent | work | phase | status | note |
@@ -65,7 +65,7 @@ out = 无代码路径；均未关闭。
 | O-02-0971 | R5W-0922 | public-target-baseline | partial | subset only |
 | O-02-0972 | R5W-0923 | public-target-baseline | out | not modeled |
 | O-02-0973 | R5W-0924 | public-target-baseline | out | not modeled |
-| O-02-0976 | R5W-0927 | common-governed-decision | out | not modeled |
+| O-02-0976 | R5W-0927 | common-governed-decision | partial | subset only |
 
 ## What the model actually encodes
 
@@ -94,6 +94,6 @@ Python 3.9。
 ## Boundaries
 
 - reference model，不是真实执行；issuer/binding/target 是 fixture premise。
-- 948 行 bp02 C3 全 open；50 父（12 encoded/18 partial）有本片子覆盖、20 父 out；本片未动 8,550 父；
+- 948 行 bp02 C3 全 open；50 父（12 encoded/19 partial）有本片子覆盖、19 父 out；本片未动 8,550 父；
   其余 946 个 bp02 父（898 表内 + 48 provider 表）与 7,604 个非 bp02 父仍 open。
 - 不可由本页提升 C3 完成、C4–C7、Gate、runtime 或生产成熟度。

@@ -20,11 +20,12 @@ accepted r36 member01/04/11 与 installation ADR；CT358 的 handoff/handoff_rea
 
 ## Model and tests
 
-`Handoff`：consume（exact consumer、6 项 current/收敛全真）、revalidate（owner 限 Lineage/BP03，
-5 维 current）、final_read（exact recipient/representation、拒绝 write/general-read）。
+`Handoff`：consume（exact consumer、lineage/bp03 current、lineage/bp03 closure、claim、publication
+全真、audits 全真非空）、revalidate（owner+boundary、5 维 current、返回绑定 digest）、final_read
+（exact recipient/representation、privilege 仅 read）。
 
-测试 8 个 case：normal consume、wrong consumer、stale/unknown handoff、revalidate current、
-revalidate stale/absent、final-read exact、final-read no write/general。
+测试 8 个 case：normal、wrong consumer、7 类 single-fault、unknown handoff、revalidate boundary/current、
+revalidate stale/absent、final-read exact、final-read only read。
 
 ## Verification
 
@@ -37,7 +38,7 @@ Docker 本机不可用，按用户规则使用本机 Python 3.9。
 C4–C7 与成熟度继续未闭。模型与测试只证明 32 父的部分谓词。
 
 当前候选已生成：`installation_handoff.py`、`test_installation_handoff.py`、`README.md`，8 个 case 全
-PASS；`R36_INSTALLATION_HANDOFF_C3.md` 记录 32 父矩阵（10/21/1）。独立审查尚未完成，CT375 仍不能
+PASS；`R36_INSTALLATION_HANDOFF_C3.md` 记录 32 父矩阵（3/28/1）。独立审查尚未完成，CT375 仍不能
 accepted。
 
 ## Rollback and residual risk

@@ -10,48 +10,49 @@ matching terminal claim、publication 与 expected-audit 逐项收敛后才普�
 
 ## Coverage（32 父逐项）
 
-10 encoded / 21 partial / 1 out-of-scope。partial/encoded/out 均未关闭；out 表示本参考模型未实现。
+3 encoded / 28 partial / 1 out-of-scope。partial 表示只编码子集谓词；partial/encoded/out 均未关闭；
+out 表示本参考模型未实现。
 
 | parent | work | phase | status | note |
 |---|---|---|---|---|
-| IN34-O121 | IW-W0121 | handoff_read | partial | subset only |
-| IN34-O122 | IW-W0122 | handoff_read | partial | subset only |
-| IN34-O123 | IW-W0123 | handoff_read | partial | subset only |
-| IN34-O124 | IW-W0124 | handoff_read | partial | subset only |
-| IN34-O125 | IW-W0125 | handoff_read | partial | subset only |
-| IN34-O126 | IW-W0126 | handoff_read | partial | subset only |
-| IN34-O127 | IW-W0127 | handoff_read | partial | subset only |
-| IN34-O128 | IW-W0128 | handoff_read | partial | subset only |
-| IN34-O129 | IW-W0129 | handoff_read | partial | subset only |
-| IN34-O130 | IW-W0130 | handoff_read | partial | subset only |
-| IN34-O142 | IW-W0142 | handoff | encoded | predicate encoded |
-| IN34-O143 | IW-W0143 | handoff | encoded | predicate encoded |
-| IN34-O144 | IW-W0144 | handoff | encoded | predicate encoded |
-| IN34-O145 | IW-W0145 | handoff | encoded | predicate encoded |
-| IN34-O146 | IW-W0146 | handoff | encoded | predicate encoded |
-| IN34-O147 | IW-W0147 | handoff | encoded | predicate encoded |
-| IN34-O148 | IW-W0148 | handoff | encoded | predicate encoded |
-| IN34-O149 | IW-W0149 | handoff_read | encoded | predicate encoded |
-| IN34-O150 | IW-W0150 | handoff_read | encoded | predicate encoded |
+| IN34-O121 | IW-W0121 | handoff_read | partial | flag premise only |
+| IN34-O122 | IW-W0122 | handoff_read | partial | flag premise only |
+| IN34-O123 | IW-W0123 | handoff_read | partial | flag premise only |
+| IN34-O124 | IW-W0124 | handoff_read | partial | flag premise only |
+| IN34-O125 | IW-W0125 | handoff_read | partial | flag premise only |
+| IN34-O126 | IW-W0126 | handoff_read | partial | flag premise only |
+| IN34-O127 | IW-W0127 | handoff_read | partial | flag premise only |
+| IN34-O128 | IW-W0128 | handoff_read | partial | flag premise only |
+| IN34-O129 | IW-W0129 | handoff_read | partial | flag premise only |
+| IN34-O130 | IW-W0130 | handoff_read | partial | flag premise only |
+| IN34-O142 | IW-W0142 | handoff | partial | flag premise only |
+| IN34-O143 | IW-W0143 | handoff | partial | flag premise only |
+| IN34-O144 | IW-W0144 | handoff | partial | flag premise only |
+| IN34-O145 | IW-W0145 | handoff | partial | flag premise only |
+| IN34-O146 | IW-W0146 | handoff | partial | flag premise only |
+| IN34-O147 | IW-W0147 | handoff | partial | flag premise only |
+| IN34-O148 | IW-W0148 | handoff | partial | flag premise only |
+| IN34-O149 | IW-W0149 | handoff_read | encoded | exact recipient/representation |
+| IN34-O150 | IW-W0150 | handoff_read | encoded | exact representation |
 | IN34-O151 | IW-W0151 | handoff_read | out | not modeled |
-| IN34-O152 | IW-W0152 | handoff_read | partial | subset only |
-| IN34-O153 | IW-W0153 | handoff_read | encoded | predicate encoded |
-| IN34-O205 | IW-W0205 | handoff | partial | subset only |
-| IN34-O206 | IW-W0206 | handoff | partial | subset only |
-| IN34-O207 | IW-W0207 | handoff | partial | subset only |
-| IN34-O208 | IW-W0208 | handoff | partial | subset only |
-| IN34-O209 | IW-W0209 | handoff | partial | subset only |
-| IN34-O210 | IW-W0210 | handoff | partial | subset only |
-| IN34-O211 | IW-W0211 | handoff | partial | subset only |
-| IN34-O212 | IW-W0212 | handoff | partial | subset only |
-| IN34-O213 | IW-W0213 | handoff | partial | subset only |
-| IN34-O214 | IW-W0214 | handoff | partial | subset only |
+| IN34-O152 | IW-W0152 | handoff_read | partial | flag premise only |
+| IN34-O153 | IW-W0153 | handoff_read | encoded | read-only privilege |
+| IN34-O205 | IW-W0205 | handoff | partial | flag premise only |
+| IN34-O206 | IW-W0206 | handoff | partial | flag premise only |
+| IN34-O207 | IW-W0207 | handoff | partial | flag premise only |
+| IN34-O208 | IW-W0208 | handoff | partial | flag premise only |
+| IN34-O209 | IW-W0209 | handoff | partial | flag premise only |
+| IN34-O210 | IW-W0210 | handoff | partial | flag premise only |
+| IN34-O211 | IW-W0211 | handoff | partial | flag premise only |
+| IN34-O212 | IW-W0212 | handoff | partial | flag premise only |
+| IN34-O213 | IW-W0213 | handoff | partial | flag premise only |
+| IN34-O214 | IW-W0214 | handoff | partial | flag premise only |
 
 ## What the model actually encodes
 
 - consume：consumer 必须等于 expected；lineage/bp03 current、lineage/bp03 closure、claim、
-  publication 全为真；audits 必须是全真非空列表；None/空 → unknown-handoff，false →
-  handoff-not-converged。
+  publication 全为真；audits 必须是全真非空列表（空列表按 unknown 处理）；None → unknown-handoff，
+  false → handoff-not-converged。这些是 flag premise，exact result/claim 身份比较未编码。
 - revalidate：owner 仅 Lineage/BP03；boundary ∈ handoff/handoff_read；5 个 current 维非 None 且
   必须为真；返回 digest 绑定 owner+boundary+5 维输入。
 - final_read：recipient 精确、representation 精确非空、privilege 必须为 read。
@@ -73,6 +74,7 @@ PASS 8 / FAILED 0；需默认解释器（非 -O）。本机 Docker 不可用（d
 ## Boundaries
 
 - reference model，不是真实执行；consumer/owner/mandate 是 fixture premise。
-- 214 行 installation C3 全 open；32 父中 31 父（10 encoded/21 partial）有本片子覆盖、1 父 out；
-  本片未动 8,568 父；其余 88 个 installation 父无本片覆盖（C3 仍全 open），8,386 个其他域父仍 open。
+- 214 行 installation C3 全 open；32 父中 31 父（3 encoded/28 partial）有本片子覆盖、1 父 out；本片未动 8,568 父；182 个
+  installation 父无本片覆盖（其中 88 个未被任何 installation limited-model 切片处置、98 个仍无
+  模型覆盖），8,386 个其他域父仍 open。
 - 不可由本页提升 C3 完成、C4–C7、Gate、runtime 或生产成熟度。

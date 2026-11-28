@@ -1,8 +1,8 @@
 # Veronica 项目状态
 
 [CT365 r31 OAD remaining parent semantics](plans/CT365_R31_OAD_REMAINING_PARENT_SEMANTICS.md)
-`in_progress`：已建 r31 OAD 379 父的 disposition/work、162 source、10 guard；当前盘点 13 张原父表
-与 30 张处置表。source 157 literal/5 edit，379 行全 C3 open；不把结构一致当成本片完成。真实
+`accepted`（C2 处置；C3 全 open）：已建 r31 OAD 379 父的 disposition/work、162 source、10 guard；
+当前盘点 13 张原父表与 30 张处置表。source 157 literal/5 edit，379 行全 C3 open。真实
 source/current、读取、事务、runtime/Gate 未闭。
 
 [CT364 r33 provisioning remaining parent semantics](plans/CT364_R33_PROVISIONING_REMAINING_PARENT_SEMANTICS.md)

@@ -1,6 +1,6 @@
 # CT365 r31 OAD 剩余父当前语义处置
 
-`in_progress`。目标：按 accepted r36 当前规范处置 r31 OAD（`r31_oad_obligations.csv`）379 父，
+`accepted`（C2 处置；C3 全 open）。目标：按 accepted r36 当前规范处置 r31 OAD（`r31_oad_obligations.csv`）379 父，
 覆盖 member01/04/06/11 与 ADR-BP03-001-R6/BP03R2-001-R2 的 OAD 边界。全部行保持 C3 open 与
 case not executed。
 
@@ -19,7 +19,7 @@ accepted r36 的 member01/04/06/11 与 ADR-BP03-001-R6、ADR-BP03R2-001-R2。原
 （r31 基线）中 157 个在 r36 逐字存在、5 个改写（member01 OA 行、member11 R3→R6 段、ADR R3→R6 的
 marker/revision/END）。379 父按 phase 组合归一为 classification、handling、provision、
 own-disposition、original-proof、ordinary-operation、retained-grant、initial-create、disclosure、
-c3-meta。
+trace-proof、c3-meta。
 
 ## Required behavior and completion criteria
 
@@ -45,7 +45,20 @@ source/work/parent/guard direct 列对、case not_executed、CSV UTF-8/LF/列宽
 provision 34、original-proof 30、own-disposition 16、retained-grant 11、initial-create 2、
 trace-proof 3、c3-meta 1）；379 行全 open/not_executed；157 literal/5 edit；source↔work↔parent↔
 guard direct
-列对、CSV UTF-8/LF/列宽/round-trip 均通过。独立审查尚未完成，CT365 仍不能 accepted。
+列对、CSV UTF-8/LF/列宽/round-trip 均通过。
+
+## Acceptance
+
+- 两位未参与写入者的 independent reviewer 读取精确 candidate `74ef95c7`：语义 P1/P2=0/0；
+  结构 P1/P2=0/0。
+- P1（5 个 source 锚点落到 ADR-BP03R1-001-R1、trace-proof guard source 错拷）已修复：
+  S130/S132/S145/S150/S151 → 2287/2294/2395/2406/2407；G-trace-proof source=OR31-S053。
+- P2（c3-meta/S053、initial-create 规则、applicability、owner、计数）已修复。
+- 最终 candidate：379 父、17 列、162 source（157 literal/5 edit）、11 phase、10 guard（378 父；
+  c3-meta 1 未挂）、379 行全 open/not_executed。
+- P3 residual：22 个未解析 owner、43 个参数化 role owner、guard 为 phase 级索引、work 模板、
+  R6 新增段由 IN34/OP33 覆盖。均不改变集合/字节/C2。
+- C3 全 open；真实 source/current、合法读取、持久事务、fencing、runtime/Gate 与生产成熟度未闭。
 
 ## Rollback, deviations and residual risk
 

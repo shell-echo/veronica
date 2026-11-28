@@ -3,7 +3,8 @@
 本页记录 CT365 对 r31 OAD（`r31_oad_obligations.csv`）379 父的 r36 当前处置。输入是
 accepted r36 的 member01/04/06/11 与 ADR-BP03-001-R6、ADR-BP03R2-001-R2。原 162 source unit
 （r31 基线）中 157 个在 r36 逐字存在、5 个改写（member01 OA 行、member11 R3→R6 段、ADR R3→R6 的
-marker/revision/END）。本页只表示 C2 当前处置与 C3 缺口登记，不表示 C3 执行、真实 source/current、
+marker/revision/END）。R6 新增的 1592-1624/1641-1662 两段不在本片 162 source 内，由
+r36_installation_*/r36_r33_provisioning_* 覆盖。本页只表示 C2 当前处置与 C3 缺口登记，不表示 C3 执行、真实 source/current、
 读取、事务、fencing 或 runtime/Gate。
 
 ## 范围与表
@@ -17,7 +18,8 @@ marker/revision/END）。本页只表示 C2 当前处置与 C3 缺口登记，�
 
 162 source：157 literal_equal、5 blueprint_revision_or_current_edit；S130/S132/S145/S150/S151
 重锚到 ADR-BP03R2-001-R2 的 2287/2294/2395/2406/2407（+282）。current_owner 取 fact_owner，
-22 个明确未命名 owner 加 `UNRESOLVED-OWNER:` 前缀，43 个按 type 参数化保留；62 个 fact≠
+22 个未解析 owner 加 `UNRESOLVED-OWNER:` 前缀（含 4 个未在本片命名），43 个按 type 参数化
+role owner 保留；62 个 fact≠
 original-source 行加 original-source 注记；current_applicability 逐父记录 phase/binding_role/subject/required_when。本 r36 表取代 r34_oad_disposition.csv 的当前语义。
 
 ## 当前 phase 与边界
@@ -58,7 +60,7 @@ C3 case 执行或真实运行前提。
 
 ## 剩余风险
 
-work.normal/single_fault 取 required_when/on_failure（379/379 相同模板），unknown/replay/phase_error/
-remaining/existing_subcoverage 各只有 1 种取值；phase 是 r31 phase 列的字符串归一，不是 r36 重新
+work.normal 有 2 种取值（371/379 相同）、single_fault 有 8 种（361/379 相同），属模板化；
+unknown/replay/phase_error/remaining/existing_subcoverage 各只有 1 种取值；phase 是 r31 phase 列的字符串归一，不是 r36 重新
 判定。work 不是逐父 C3 oracle。真实 source/current、合法 ordinary read、持久事务、物理 fencing、runtime/Gate
 与全域 C2/C3 仍未闭；C4–C7 与生产成熟度另行治理。

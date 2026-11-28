@@ -62,8 +62,10 @@ def close_requires_committed_durable_irreversible():
 @case
 def none_flags_rejected():
     expect("absent-dimension", close, ClosureAudit(), reversible=None)
-    expect("absent-dimension", audit, ClosureAudit(), future_oad_required=None)
-    expect("absent-dimension", audit, ClosureAudit(), changes_seed=None)
+    expect("absent-dimension", close, ClosureAudit(), result_committed=None)
+    expect("absent-dimension", close, ClosureAudit(), durable=None)
+    for key in ("future_oad_required", "creates_root", "transport_receipt_only", "changes_seed"):
+        expect("absent-dimension", audit, ClosureAudit(), **{key: None})
     expect("absent-dimension", ClosureAudit().review, True, None, None, None)
 
 

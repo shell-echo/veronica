@@ -69,7 +69,7 @@ runtime/Gate、C4–C7 或成熟度。
 
 test_installation_closure.py 11 个 case：normal close/audit、stale/absent、committed/durable/
 irreversible、unknown owner、audit authority、receipt/future OAD/root/seed、absent/unauthenticated、
-review binding/kernel/design/type。
+review binding/kernel/design/type、None 三态、lawful/metadata、BP03 close。
 运行 python3 spec/contract/reference_models/installation_closure_v1/test_installation_closure.py →
 PASS 11 / FAILED 0；需默认解释器（非 -O）。本机 Docker 不可用（docker: command not found），按用户
 规则使用本机 Python 3.9。

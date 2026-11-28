@@ -23,8 +23,8 @@ accepted r36 member01/04/11 与 installation ADR；CT358 的 owner_closure/audit
 audit_append（仅 Audit Append Authority、exact metadata、拒 future OAD/root/receipt/seed 变更、input
 缺失 handoff-incomplete）、review（binding private、拒新 Kernel ID/type/design 选择）。
 
-测试 8 个 case：normal、stale/absent、committed/durable/irreversible、unknown owner、audit authority、
-receipt/future OAD/root/seed、absent/unauthenticated、review。
+测试 11 个 case：normal、stale/absent、committed/durable/irreversible、unknown owner、audit authority、
+receipt/future OAD/root/seed、absent/unauthenticated、review、None 三态、lawful/metadata、BP03 close。
 
 ## Verification
 
@@ -34,7 +34,7 @@ Docker 本机不可用，按用户规则使用本机 Python 3.9。
 ## Non-goals and stop conditions
 
 不改 Blueprint/Contract 原表/部署。真实 source/current、合法读取、持久事务、物理 fencing、runtime/Gate、
-C4–C7 与成熟度继续未闭。模型与测试只证明 36 父的部分谓词。
+C4–C7 与成熟度继续未闭。模型与测试只证明 27 父的部分谓词、9 父 out。
 
 当前候选已生成：`installation_closure.py`、`test_installation_closure.py`、`README.md`，11 个 case 全
 PASS；`R36_INSTALLATION_CLOSURE_C3.md` 记录 36 父矩阵（0/27/9）。独立审查尚未完成，CT376 仍不能

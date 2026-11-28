@@ -1,8 +1,8 @@
 # Veronica 项目状态
 
 [CT399 bp01 protected merge/active assignment inheritance limited C3 reference model](plans/CT399_BP01_INHERITANCE_C3.md)
-`in_progress`：bp01 protected merge 22 + active inheritance 21 = 43 父的 reference-model（0 encoded/
-21 partial/22 out）与 3 个测试；不声明真实 source/current、读取、事务、fencing、runtime/Gate 或成熟度。
+`accepted`（limited reference-model C3；C3 全域 open）：bp01 protected merge 22 + active
+inheritance 21 = 43 父的 reference-model（0 encoded/11 partial/32 out）与 3 个测试。
 
 [CT398 bp01 WorkspaceWriterAssignment limited C3 reference model](plans/CT398_BP01_ASSIGNMENT_C3.md)
 `accepted`（limited reference-model C3；C3 全域 open）：bp01 WorkspaceWriterAssignment 24 父

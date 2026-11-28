@@ -25,7 +25,7 @@ def expect(code, fn, *a, **k):
 
 def new():
     p = InitialWrite()
-    p.mandate("inst1", "external-commissioning", ("manage-policy",))
+    p.mandate("inst1", "external-commissioning", ("manage-policy", "s1"))
     return p
 
 
@@ -82,6 +82,27 @@ def cross_owner_commit_rejected():
 @case
 def bp03_cannot_mark_other_owner_done():
     expect("bp03-marks-other-owner-done", new().local_commit, "BP03 Authorization Authority", "inst1", "lineage", {})
+
+
+@case
+def lineage_cannot_write_audit_kind():
+    expect("unknown-kind", new().local_commit, "Lineage Authority", "inst1", "audit", {})
+
+
+@case
+def unknown_kind_rejected():
+    expect("unknown-kind", new().local_commit, "Lineage Authority", "inst1", "foo", {})
+
+
+@case
+def commit_requires_mandate():
+    expect("unknown-mandate", InitialWrite().local_commit, "Lineage Authority", "nosuch", "lineage", {})
+
+
+@case
+def policy_scopes_cannot_exceed_mandate():
+    expect("policy-widening", new().initial_policy, "inst1", "BP03 Authorization Authority",
+           ["manage-policy"], ["outside-scope"])
 
 
 @case

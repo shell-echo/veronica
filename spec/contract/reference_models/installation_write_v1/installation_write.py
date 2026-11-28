@@ -6,6 +6,7 @@ import json
 LINEAGE = "Lineage Authority"
 BP03 = "BP03 Authorization Authority"
 OWNERS = (LINEAGE, BP03)
+KINDS = ("lineage", "bp03")
 
 
 class Rejection(Exception):
@@ -46,8 +47,8 @@ class InitialWrite:
             raise Rejection("policy-not-bp03")
         if installation not in self.mandates:
             raise Rejection("unknown-mandate")
-        allowed = self.mandates[installation][1]
-        if not set(actions).issubset(set(allowed)):
+        allowed = set(self.mandates[installation][1])
+        if not set(actions).issubset(allowed) or not set(scopes).issubset(allowed):
             raise Rejection("policy-widening")
         if not scopes:
             raise Rejection("absent-dimension")
@@ -56,7 +57,11 @@ class InitialWrite:
     def local_commit(self, owner, installation, kind, payload):
         if owner not in OWNERS:
             raise Rejection("unknown-owner")
-        if owner == BP03 and kind in ("lineage", "audit"):
+        if installation not in self.mandates:
+            raise Rejection("unknown-mandate")
+        if kind not in KINDS:
+            raise Rejection("unknown-kind")
+        if owner == BP03 and kind != "bp03":
             raise Rejection("bp03-marks-other-owner-done")
         if kind == "lineage" and owner != LINEAGE:
             raise Rejection("cross-owner")

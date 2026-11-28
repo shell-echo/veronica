@@ -24,10 +24,11 @@ redaction/export、fixtures、authority allocation、adr-normative、boundary。
 ## Required behavior and completion criteria
 
 - 保留原 16 列；追加 current owner、phase、phase rule、applicability、source、work、guard 与状态。
-- source 逐 unit 重锚 r36：142 literal、6 edit；ADR-001-R1 unit 映射 R2 block，DECISIONS 按
-  ADR block + 行号定位。
-- 680 父按 section 分 phase；每父一条 work；guard 按 semantic family 挂载。
-- 37 个 case_requirement 保持原 case 语义，不提升 C6/Gate/runtime。
+- source 逐 unit 重锚 r36：142 literal、6 edit、3 new_r36_atom；ADR-001-R1 unit 映射 R2 block，
+  DECISIONS 按 ADR block + 行号定位。
+- 680 父按 section 分 7 phase（consent/retention/classification/redaction/fixtures/authority/
+  boundary）；每父一条 work；guard 按 semantic family 挂载。
+- 37 个 case_requirement 保持原 case 语义，不提升 C6/Gate/runtime；r36 新增 4 条 fixture 属后继切片。
 
 ## Non-goals and stop conditions
 
@@ -37,7 +38,7 @@ redaction/export、fixtures、authority allocation、adr-normative、boundary。
 
 ## Verification and acceptance
 
-核 680 父集合、原 16 列逐值保留、148 source current_text 与 r36 字节一致、4 个 BP03R2 ADR
+核 680 父集合、原 16 列逐值保留、151 source current_text 与 r36 字节一致（148 原 + 3 delta）、4 个 BP03R2 ADR
 canonical 边界、source/work/parent/guard direct 双向、37 case not_executed、CSV UTF-8/LF/列宽/
 round-trip、路径与 `git diff --check`。两位未参与写入者审查精确 candidate，先从原规范推场景，
 再核 owner/phase/适用性、反例和 C3 边界。

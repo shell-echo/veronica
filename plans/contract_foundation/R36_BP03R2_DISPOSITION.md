@@ -19,7 +19,7 @@ runtime/Gate。
 148 个原 source：142 literal_equal、6 blueprint_revision_or_current_edit；另加 3 个
 `new_r36_atom` source（member06:105-144、DECISIONS:2352-2393、2414-2417），它们没有 680 原父，
 登记为后继切片输入。current_owner 取 authority_owner，current_applicability 逐父记录
-phase/binding_role/subject/applicability；existing_subcoverage 逐行保留 r34 原值（或 none）。
+phase/binding_role/subject/applicability；existing_subcoverage 逐行保留 r34 原值并追加“; whole-case not executed”（无覆盖时写 none）。
 
 ## r36 新增内容（delta gap）
 

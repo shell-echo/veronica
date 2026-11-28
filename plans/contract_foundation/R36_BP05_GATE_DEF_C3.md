@@ -3,7 +3,8 @@
 本页记录 CT425 对 bp05 **gate-definitions 36 + execution 31 + independence 27 = 94 父**的 limited C3
 reference model：gate 定义不自依赖/依赖未知拒绝、execution 无 aggregate、branches 独立。不覆盖任何
 父专属要求（仅通用 fixture），也不声明真实 source/current、读取、持久事务、fencing、runtime/Gate、
-C4–C7 或成熟度。权威：member11 + ADR-BP05-002-R1。
+C4–C7 或成熟度。权威：member11:182-191/203-217/318-345（catalog/result）+ member10:144-208（execution/
+independence）+ ADR-BP05-002-R1。
 
 ## Coverage（94 父逐项）
 
@@ -109,11 +110,13 @@ C4–C7 或成熟度。权威：member11 + ADR-BP05-002-R1。
 
 ## What the model checks (all shallow/generic)
 
-- definition：gate 词表、无 self-dependency、依赖未知拒绝。
-- execution：verdict 非空、aggregate 拒绝。
-- independence：branch 不重复。
+- definition：opaque catalog gate、九 branch、非空依赖、无 self-dependency。
+- execution：verdict ∈ passed/failed/unresolved；aggregate 不得 override。
+- independence：九 branch 两两不同 + 六绑定字段（source/build/state_model/transport/
+adapter_mapping/failure）。
 
-未编码：13 Gate 的完整闭集/有向无环图、每 branch verdict 的 evidence、独立性的具体判据。
+未编码：13 Gate 的完整闭集/有向无环图、catalog_gate 为 opaque fixture、GateDefinitionRevision
+14 字段、GateResult 11 字段、applicability/exclusion、expected-negative。
 
 ## Tests
 
@@ -125,6 +128,6 @@ test_bp05_gate_def.py 3 个 case：definition、execution、independence。
 ## Boundaries
 
 - reference model，不是真实执行；gate/dependencies 是 fixture premise。
-- 8,600 父 C3 全域 all open；bp05 remaining 805，本片登记 94；扣除前五片后归入 bp05 余 93；其余
-  累计余量 3,735（去重 3,767；含 312 bp01 原父；按切片累计口径）。
+- 8,600 父 C3 全域 all open；bp05 remaining 805；扣除 CT420 141 + CT421 128 + CT422 145 + CT423 111 + CT424 93 与本片 94
+  后余 93；其余累计余量 3,735（去重 3,767；含 312 bp01 原父；按切片累计口径，不可由单一 CSV 复算）。
 - 不可由本页提升 C3 完成、C4–C7、Gate、runtime 或生产成熟度。

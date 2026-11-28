@@ -23,25 +23,35 @@ def expect(code, fn, *a, **k):
     raise AssertionError("accepted: " + code)
 
 
+def bindings():
+    return {"source": "a", "build": "b", "state_model": "c", "transport": "d",
+            "adapter_mapping": "e", "failure": "f"}
+
+
 @case
 def definition():
     p = GateDefinition()
-    assert len(p.definition("kernel_baseline", ("evaluation",))) == 64
-    expect("self-dependency", p.definition, "kernel_baseline", ("kernel_baseline",))
+    assert len(p.definition("KernelFreezeGate", "kernel_baseline_revision", ("EvaluationGate",))) == 64
+    expect("self-dependency", p.definition, "KernelFreezeGate", "kernel_baseline_revision",
+           ("KernelFreezeGate",))
+    expect("absent-dimension", p.definition, "KernelFreezeGate", "short", ("EvaluationGate",))
 
 
 @case
 def execution():
     p = GateDefinition()
-    assert len(p.execution("kernel_baseline", ("contract_revision",), False)) == 64
-    expect("aggregate-not-execution", p.execution, "kernel_baseline", ("contract_revision",), True)
+    assert len(p.execution("KernelFreezeGate", {"kernel_baseline_revision": "passed"}, False)) == 64
+    expect("aggregate-cannot-override", p.execution, "KernelFreezeGate",
+           {"kernel_baseline_revision": "passed"}, True)
+    expect("bad-verdict", p.execution, "KernelFreezeGate", {"kernel_baseline_revision": "success"}, False)
 
 
 @case
 def independence():
     p = GateDefinition()
-    assert len(p.independence(("a", "b"))) == 64
-    expect("branches-not-independent", p.independence, ("a", "a"))
+    assert len(p.independence("contract_revision", "kernel_baseline_revision", bindings())) == 64
+    expect("independence-binding-missing", p.independence, "contract_revision",
+           "kernel_baseline_revision", {"source": "a"})
 
 
 def main():

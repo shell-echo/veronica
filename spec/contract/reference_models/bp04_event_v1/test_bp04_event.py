@@ -57,6 +57,7 @@ def post_read():
 def operability():
     p = EventAppend()
     assert p.operability(True, True) is True
+    expect("authority-not-operable", p.operability, False, False)
     expect("operability-not-authority", p.operability, False, True)
 
 

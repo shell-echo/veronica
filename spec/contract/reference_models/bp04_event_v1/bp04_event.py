@@ -54,4 +54,6 @@ class EventAppend:
             raise Rejection("absent-dimension")
         if claims_operable and not authority_operable:
             raise Rejection("operability-not-authority")
+        if not authority_operable:
+            raise Rejection("authority-not-operable")
         return True

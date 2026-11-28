@@ -97,7 +97,7 @@ C4–C7 或成熟度。
 - envelope：sequence>=1、cursor>=0、gap 非空（无 stream identity/monotonic）。
 - pre_read：declared cut 非空、不超 head、拒绝 guessed；允许 replay/backfill。
 - post_read：cursor 单调 fixture（非 post-read 绑定语义）。
-- operability：boolean fixture（非 affected-authority 三态）。
+- operability：authority 不可操作即拒绝（fail closed）；boolean fixture，非三态。
 
 未编码：PlatformEvent 的 source payload、append binding 9 字段（O-04-0560..0568）、envelope policy
 具体规则、cursor/gap 表示、pre-read 参数集、post-read item 内容、affected-authority operability 三态。
@@ -113,5 +113,5 @@ Python 3.9。
 
 - reference model，不是真实执行；event/fields 是 fixture premise。
 - 8,600 父 C3 全域 all open；75 父全部 out（仅通用 fixture）；本片未关闭任何父；其中 5,111 父尚无
-  matrix 入口（bp04 余 664）。
+  matrix 入口（bp04 余 664；含 312 bp01 原父）。
 - 不可由本页提升 C3 完成、C4–C7、Gate、runtime 或生产成熟度。

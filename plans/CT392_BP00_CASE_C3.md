@@ -1,6 +1,6 @@
 # CT392 bp00 case-requirements/admission-execution limited C3 reference model
 
-`in_progress`。目标：为 bp00 的 **case-requirements 40 + admission-execution-boundary 17 = 57 父**建立
+`accepted`（limited reference-model C3；C3 全域仍 open）。目标：为 bp00 的 **case-requirements 40 + admission-execution-boundary 17 = 57 父**建立
 有限 C3 参考模型与测试：跨 Tenant/ClientApplication/Principal 隔离、visible/resolvable/dispatchable
 独立、expired/stale 拒绝、Provider 自报不构成适用性、Runtime/Telemetry 非 authority、framework ID
 非 identity。范围仅 reference model，不声明真实 source/current、读取、事务、fencing、runtime/Gate 或
@@ -32,10 +32,10 @@ provider_not_applicable_ignored、observation_not_authority、framework_id_not_i
 ## Non-goals and stop conditions
 
 不改 Blueprint/Contract 原表/部署。真实 source/current、合法读取、持久事务、物理 fencing、runtime/Gate、
-C4–C7 与成熟度继续未闭。模型与测试只证明 20 父的部分谓词、37 父 out。
+C4–C7 与成熟度继续未闭。模型与测试只证明 8 父的部分谓词、49 父 out。
 
 当前候选已生成：`bp00_case.py`、`test_bp00_case.py`、`README.md`，6 个 case 全 PASS；
-`R36_BP00_CASE_C3.md` 记录 57 父矩阵（0/20/37）。独立审查尚未完成，CT392 仍不能 accepted。
+`R36_BP00_CASE_C3.md` 记录 57 父矩阵（0/8/49）。
 
 ## Rollback and residual risk
 

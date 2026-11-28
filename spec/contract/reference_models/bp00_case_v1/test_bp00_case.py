@@ -26,8 +26,9 @@ def expect(code, fn, *a, **k):
 @case
 def tenant_isolation():
     p = CaseCounterexample()
-    assert len(p.tenant_isolation("t1", "t1", "app1", "app1")) == 64
-    expect("cross-tenant-identity", p.tenant_isolation, "t1", "t2", "app1", "app1")
+    assert len(p.tenant_isolation("t1", "t1", "app1", "t1")) == 64
+    expect("cross-tenant-identity", p.tenant_isolation, "t1", "t2", "app1", "t1")
+    expect("cross-tenant-identity", p.tenant_isolation, "t1", "t1", "app1", "t2")
 
 
 @case

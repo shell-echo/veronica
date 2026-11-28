@@ -8,31 +8,31 @@ reference model：跨 Tenant/ClientApplication/Principal 身份不得混用；vi
 
 ## Coverage（57 父逐项）
 
-0 encoded / 20 partial / 37 out-of-scope。判据：encoded = 专用谓词；partial = 仅通用前置/部分检查；
+0 encoded / 8 partial / 49 out-of-scope。判据：encoded = 专用谓词；partial = 仅通用前置/部分检查；
 out = 无代码路径；均未关闭。
 
 | parent | work | phase | status | note |
 |---|---|---|---|---|
 | O-00-0308 | BW-W0305 | case-requirements | partial | subset only |
-| O-00-0309 | BW-W0306 | case-requirements | partial | subset only |
-| O-00-0310 | BW-W0307 | case-requirements | partial | subset only |
-| O-00-0311 | BW-W0308 | case-requirements | partial | subset only |
+| O-00-0309 | BW-W0306 | case-requirements | out | not modeled |
+| O-00-0310 | BW-W0307 | case-requirements | out | not modeled |
+| O-00-0311 | BW-W0308 | case-requirements | out | not modeled |
 | O-00-0312 | BW-W0309 | case-requirements | partial | subset only |
 | O-00-0313 | BW-W0310 | case-requirements | partial | subset only |
 | O-00-0314 | BW-W0311 | case-requirements | partial | subset only |
-| O-00-0315 | BW-W0312 | case-requirements | partial | subset only |
+| O-00-0315 | BW-W0312 | case-requirements | out | not modeled |
 | O-00-0316 | BW-W0313 | case-requirements | partial | subset only |
-| O-00-0317 | BW-W0314 | case-requirements | partial | subset only |
+| O-00-0317 | BW-W0314 | case-requirements | out | not modeled |
 | O-00-0554 | BW-W0535 | case-requirements | partial | subset only |
 | O-00-0555 | BW-W0536 | case-requirements | partial | subset only |
-| O-00-0556 | BW-W0537 | case-requirements | partial | subset only |
-| O-00-0557 | BW-W0538 | case-requirements | partial | subset only |
+| O-00-0556 | BW-W0537 | case-requirements | out | not modeled |
+| O-00-0557 | BW-W0538 | case-requirements | out | not modeled |
 | O-00-0703 | BW-W0684 | case-requirements | partial | subset only |
-| O-00-0704 | BW-W0685 | case-requirements | partial | subset only |
-| O-00-0705 | BW-W0686 | case-requirements | partial | subset only |
-| O-00-0706 | BW-W0687 | case-requirements | partial | subset only |
-| O-00-0707 | BW-W0688 | case-requirements | partial | subset only |
-| O-00-0968 | BW-W0820 | admission-execution-boundary | partial | subset only |
+| O-00-0704 | BW-W0685 | case-requirements | out | not modeled |
+| O-00-0705 | BW-W0686 | case-requirements | out | not modeled |
+| O-00-0706 | BW-W0687 | case-requirements | out | not modeled |
+| O-00-0707 | BW-W0688 | case-requirements | out | not modeled |
+| O-00-0968 | BW-W0820 | admission-execution-boundary | out | not modeled |
 | O-00-0969 | BW-W0821 | admission-execution-boundary | out | not modeled |
 | O-00-0970 | BW-W0822 | admission-execution-boundary | out | not modeled |
 | O-00-0971 | BW-W0823 | admission-execution-boundary | out | not modeled |
@@ -73,7 +73,7 @@ out = 无代码路径；均未关闭。
 
 ## What the model checks (all shallow/partial)
 
-- tenant_isolation：tenant/principal/client app 的 tenant 必须一致。
+- tenant_isolation：tenant、principal tenant、client application tenant 三者必须一致。
 - visible_not_resolvable：resolvable 需 visible，dispatchable 需 resolvable。
 - stale_or_expired：authorization/lease 必须 current。
 - provider_not_applicable_ignored：Provider 自报不覆盖 accepted mapping。
@@ -95,6 +95,6 @@ Python 3.9。
 ## Boundaries
 
 - reference model，不是真实执行；tenant/observation 是 fixture premise。
-- 876 行 bp00 C3 全 open；57 父（0 encoded/20 partial）有本片子覆盖、37 父 out；本片未动 8,543 父；
+- 876 行 bp00 C3 全 open；57 父（0 encoded/8 partial）有本片子覆盖、49 父 out；本片未动 8,543 父；
   其余 6,742 父（684 bp00 + 6,058 其他域）仍 open。
 - 不可由本页提升 C3 完成、C4–C7、Gate、runtime 或生产成熟度。

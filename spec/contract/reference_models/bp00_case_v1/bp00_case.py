@@ -22,7 +22,7 @@ class CaseCounterexample:
     def tenant_isolation(self, tenant, principal_tenant, client_app, client_app_tenant):
         if not tenant or not principal_tenant or not client_app or not client_app_tenant:
             raise Rejection("absent-dimension")
-        if tenant != principal_tenant or client_app != client_app_tenant:
+        if tenant != principal_tenant or tenant != client_app_tenant:
             raise Rejection("cross-tenant-identity")
         return digest(["tenant", tenant, client_app])
 

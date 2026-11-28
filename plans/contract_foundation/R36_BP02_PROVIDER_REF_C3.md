@@ -9,7 +9,7 @@ consumer 不获得发行原 fact 的权力。不覆盖 48 父全部要求，也�
 
 ## Coverage（48 父逐项）
 
-0 encoded / 20 partial / 28 out-of-scope。判据：encoded = 专用谓词；partial = 仅通用前置/部分检查；
+0 encoded / 12 partial / 36 out-of-scope。判据：encoded = 专用谓词；partial = 仅通用前置/部分检查；
 out = 无代码路径；均未关闭。
 
 | parent | work | phase | status | note |
@@ -26,14 +26,14 @@ out = 无代码路径；均未关闭。
 | O-02-0498 | PV-W010 | provider | partial | subset only |
 | O-02-0499 | PV-W011 | provider | partial | subset only |
 | O-02-0500 | PV-W012 | provider | partial | subset only |
-| O-02-0501 | PV-W013 | provider | partial | subset only |
-| O-02-0502 | PV-W014 | provider | partial | subset only |
-| O-02-0503 | PV-W015 | provider | partial | subset only |
-| O-02-0504 | PV-W016 | provider | partial | subset only |
-| O-02-0505 | PV-W017 | provider | partial | subset only |
-| O-02-0506 | PV-W018 | provider | partial | subset only |
-| O-02-0507 | PV-W019 | provider | partial | subset only |
-| O-02-0508 | PV-W020 | provider | partial | subset only |
+| O-02-0501 | PV-W013 | provider | out | not modeled |
+| O-02-0502 | PV-W014 | provider | out | not modeled |
+| O-02-0503 | PV-W015 | provider | out | not modeled |
+| O-02-0504 | PV-W016 | provider | out | not modeled |
+| O-02-0505 | PV-W017 | provider | out | not modeled |
+| O-02-0506 | PV-W018 | provider | out | not modeled |
+| O-02-0507 | PV-W019 | provider | out | not modeled |
+| O-02-0508 | PV-W020 | provider | out | not modeled |
 | O-02-0509 | PV-W021 | provider | out | not modeled |
 | O-02-0510 | PV-W022 | provider | out | not modeled |
 | O-02-0511 | PV-W023 | provider | out | not modeled |
@@ -59,14 +59,14 @@ out = 无代码路径；均未关闭。
 | O-02-0531 | PV-W043 | provider | out | not modeled |
 | O-02-0532 | PV-W044 | provider | out | not modeled |
 | O-02-0533 | PV-W045 | provider | out | not modeled |
-| O-02-0759 | PV-W046|PV-W049|PV-W050|PV-W051|PV-W052|PV-W053|PV-W054|PV-W055 | provider | out | not modeled |
-| O-02-0760 | PV-W047|PV-W056|PV-W057|PV-W058|PV-W059|PV-W060|PV-W061|PV-W062 | provider | out | not modeled |
-| O-02-0761 | PV-W048|PV-W063|PV-W064|PV-W065|PV-W066|PV-W067|PV-W068|PV-W069 | provider | out | not modeled |
+| O-02-0759 | PV-W046, PV-W049, PV-W050, PV-W051, PV-W052, PV-W053, PV-W054, PV-W055 | provider | out | not modeled |
+| O-02-0760 | PV-W047, PV-W056, PV-W057, PV-W058, PV-W059, PV-W060, PV-W061, PV-W062 | provider | out | not modeled |
+| O-02-0761 | PV-W048, PV-W063, PV-W064, PV-W065, PV-W066, PV-W067, PV-W068, PV-W069 | provider | out | not modeled |
 
 ## What the model checks (all shallow/partial)
 
 - definition/service：非空字符串，digest 区分 type。
-- binding：definition/service 非空，profiles/scope/config 非空。
+- binding：definition/service/scope 必须 exactly-one（纯量），profiles/config 非空。
 - binding_revision：binding/revision 非空。
 - no_mint：consumer 不得声称 mint 权力。
 
@@ -84,6 +84,6 @@ FAILED 0；需默认解释器（非 -O）。本机 Docker 不可用（docker: co
 ## Boundaries
 
 - reference model，不是真实执行；definition/service/binding 是 fixture premise。
-- 48 父（0 encoded/20 partial）有本片子覆盖、28 父 out；bp02 996 父至此全部有矩阵入口（948 表内 +
-  48 provider）；其余 6,934 个非 bp02 父仍 open；C3 全域 8,600 全 open。
+- 48 父（0 encoded/12 partial）有本片子覆盖、36 父 out；bp02 996 父至此全部有矩阵入口（948 表内 +
+  48 provider）；其余 6,934 个尚无矩阵入口的非 bp02 父仍 open；C3 全域 8,600 全 open。
 - 不可由本页提升 C3 完成、C4–C7、Gate、runtime 或生产成熟度。

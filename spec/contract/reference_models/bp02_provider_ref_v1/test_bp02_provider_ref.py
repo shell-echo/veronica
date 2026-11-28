@@ -30,6 +30,9 @@ def definition_service_binding():
     s = p.service("svc-1")
     assert len(p.binding(d, s, ["profile-1"], "scope-1", "config-1")) == 64
     expect("binding-incomplete", p.binding, d, s, [], "scope-1", "config-1")
+    expect("exactly-one-required", p.binding, [d, d], s, ["p"], "sc", "c")
+    expect("exactly-one-required", p.binding, d, [s, s], ["p"], "sc", "c")
+    expect("exactly-one-required", p.binding, d, s, ["p"], ["sc", "sc"], "c")
 
 
 @case

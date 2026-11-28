@@ -1,8 +1,8 @@
 # 实施切片计划索引
 
 [CT389 bp02 provider reference/binding limited C3 reference model](CT389_BP02_PROVIDER_REF_C3.md)
-`in_progress`：provider 表 bp02 48 父的 reference-model 与 4 个测试（0 encoded/20 partial/28 out）；
-不声明真实 source/current、runtime/Gate 或成熟度。
+`accepted`（limited reference-model C3；C3 全域 open）：provider 表 bp02 48 父的 reference-model
+与 4 个测试（0 encoded/12 partial/36 out）。
 
 [CT388 bp02 identity/scope/classification/checkpoint limited C3 reference model](CT388_BP02_IDENTITY_C3.md)
 `accepted`（limited reference-model C3；C3 全域 open）：bp02 identity/scope/classification/

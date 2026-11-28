@@ -1,6 +1,6 @@
 # CT389 bp02 provider reference/binding limited C3 reference model
 
-`in_progress`。目标：为 r36 provider 表中 bp02 的 **48 父**建立有限 C3 参考模型与测试：
+`accepted`（limited reference-model C3；C3 全域仍 open）。目标：为 r36 provider 表中 bp02 的 **48 父**建立有限 C3 参考模型与测试：
 ProviderDefinitionRef/ExternalProviderServiceRef/ProviderBindingRef 身份、binding 的 definition+
 service+profiles/scope/config、consumer 不 mint。范围仅 reference model，不声明真实 source/current、
 读取、事务、fencing、runtime/Gate 或成熟度。
@@ -30,12 +30,20 @@ accepted r36 member03 等与 bp02 ADR；provider 表 bp02 48 父。
 ## Non-goals and stop conditions
 
 不改 Blueprint/Contract 原表/部署。真实 source/current、合法读取、持久事务、物理 fencing、runtime/Gate、
-C4–C7 与成熟度继续未闭。模型与测试只证明 20 父的部分谓词、28 父 out。
+C4–C7 与成熟度继续未闭。模型与测试只证明 12 父的部分谓词、36 父 out。
 
 当前候选已生成：`bp02_provider_ref.py`、`test_bp02_provider_ref.py`、`README.md`，4 个 case 全 PASS；
-`R36_BP02_PROVIDER_REF_C3.md` 记录 48 父矩阵（0/20/28）。独立审查尚未完成，CT389 仍不能 accepted。
+`R36_BP02_PROVIDER_REF_C3.md` 记录 48 父矩阵（0/12/36）。
+
+## Acceptance
+
+- 结构 reviewer 在 `b7fd9bb2` 指出 0501–0508 无路径、exactly-one 未编码。已修：矩阵 0/12/36、
+  exactly-one 校验（含负例）、表格 work 列转义。
+- 本切片只声明 12 父的部分谓词、36 父 out；C3 全域 8,600 全 open，bp02 996 均有矩阵入口。
+- P3 residual：consumer-side no-mint、类型覆盖、-O 假绿；均不提升 C3。
+- C3 全域、真实 source/current、合法读取、持久事务、fencing、runtime/Gate 与生产成熟度未闭。
 
 ## Rollback and residual risk
 
-失败保留可审查 diff，用新显式 Commit 回滚。参考模型不等于真实执行；其余 6,934 个非 bp02 父仍 open，
+失败保留可审查 diff，用新显式 Commit 回滚。参考模型不等于真实执行；其余 6,934 个尚无矩阵入口的非 bp02 父仍 open，
 C3 全域 8,600 全 open。

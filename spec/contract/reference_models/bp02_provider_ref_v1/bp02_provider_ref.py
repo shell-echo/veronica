@@ -34,6 +34,10 @@ class ProviderRef:
             raise Rejection("absent-dimension")
         if None in (profiles, scope, configuration):
             raise Rejection("absent-dimension")
+        if isinstance(definition_ref, (list, tuple)) or isinstance(service_ref, (list, tuple)):
+            raise Rejection("exactly-one-required")
+        if isinstance(scope, (list, tuple)):
+            raise Rejection("exactly-one-required")
         if not profiles or not scope or not configuration:
             raise Rejection("binding-incomplete")
         return digest(["provider-binding", definition_ref, service_ref, sorted(profiles), scope,

@@ -1,5 +1,9 @@
 # 实施切片计划索引
 
+[CT374 installation before-seed limited C3 reference model](CT374_INSTALLATION_SEED_C3.md)
+`in_progress`：installation before_seed 66 父的 reference-model 与 8 个测试（44 encoded/20 partial/
+2 out）；不声明真实 source/current、runtime/Gate 或成熟度。
+
 [CT373 installation initial-write limited C3 reference model](CT373_INSTALLATION_WRITE_C3.md)
 `accepted`（limited reference-model C3；C3 全域 open）：installation lineage_write + bp03_write
 28 父的 reference-model 与 17 个测试（2 encoded/19 partial/7 out）。

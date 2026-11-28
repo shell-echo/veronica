@@ -2,7 +2,7 @@
 
 [CT378 r30 Grant authorization/boundary/reconcile/admission limited C3 reference model](CT378_R30_GRANT_C3.md)
 `in_progress`：r30 Grant authorization 5 + boundary 2 + reconcile 1 + admission 25 = 33 父的
-reference-model 与 9 个测试（4 encoded/5 partial/24 out）；不声明真实 source/current、runtime/Gate 或成熟度。
+reference-model 与 9 个测试（2 encoded/7 partial/24 out）；不声明真实 source/current、runtime/Gate 或成熟度。
 
 [CT377 installation commissioning-lifecycle limited C3 reference model](CT377_INSTALLATION_LIFECYCLE_C3.md)
 `accepted`（limited reference-model C3；C3 全域 open）：installation 剩余 52 父的 reference-model 与

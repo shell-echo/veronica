@@ -9,7 +9,7 @@ source/current、读取、持久事务、fencing、runtime/Gate、C4–C7 或成
 
 ## Coverage（33 父逐项）
 
-4 encoded / 5 partial / 24 out-of-scope。partial 表示只编码子集谓词；out 表示本参考模型未实现、仍属 C3 缺口；partial/encoded/out 均未关闭。
+2 encoded / 7 partial / 24 out-of-scope。partial 表示只编码子集谓词；out 表示本参考模型未实现、仍属 C3 缺口；partial/encoded/out 均未关闭。
 
 | parent | work | phase | status | note |
 |---|---|---|---|---|
@@ -36,12 +36,12 @@ source/current、读取、持久事务、fencing、runtime/Gate、C4–C7 或成
 | G30-O095 | RG-W0095 | admission | out | not modeled |
 | G30-O096 | RG-W0096 | admission | out | not modeled |
 | G30-O097 | RG-W0097 | admission | out | not modeled |
-| G30-O099 | RG-W0099 | authorization | encoded | predicate encoded |
+| G30-O099 | RG-W0099 | authorization | partial | subset only |
 | G30-O100 | RG-W0100 | authorization | partial | subset only |
 | G30-O101 | RG-W0101 | authorization | partial | subset only |
 | G30-O102 | RG-W0102 | authorization | encoded | predicate encoded |
 | G30-O103 | RG-W0103 | authorization | partial | subset only |
-| G30-O236 | RG-W0236 | boundary | encoded | predicate encoded |
+| G30-O236 | RG-W0236 | boundary | partial | subset only |
 | G30-O237 | RG-W0237 | boundary | partial | subset only |
 | G30-O249 | RG-W0249 | admission | out | not modeled |
 | G30-O250 | RG-W0250 | admission | out | not modeled |
@@ -61,16 +61,16 @@ complete/cancel/reconcile/deliver/account 逐项、CredentialRevision 原 source
 
 ## Tests
 
-test_grant_issuance.py 8 个 case：only BP03、unresolved、inputs current、OAD not effect、boundary、
+test_grant_issuance.py 9 个 case：only BP03、denied、unresolved、inputs current、OAD not effect、boundary、
 upstream ref、reconcile、admission。
-运行 python3 spec/contract/reference_models/grant_issuance_v1/test_grant_issuance.py → PASS 8 / FAILED 0；
+运行 python3 spec/contract/reference_models/grant_issuance_v1/test_grant_issuance.py → PASS 9 / FAILED 0；
 需默认解释器（非 -O）。本机 Docker 不可用（docker: command not found），按用户规则使用本机
 Python 3.9。
 
 ## Boundaries
 
 - reference model，不是真实执行；issuer/current/projection 是 fixture premise。
-- 268 行 r30 Grant C3 全 open；33 父中 9 父（4 encoded/5 partial）有本片子覆盖、24 父 out；本片未动 8,567 父；
+- 268 行 r30 Grant C3 全 open；33 父中 9 父（2 encoded/7 partial）有本片子覆盖、24 父 out；本片未动 8,567 父；
   另 235 个 Grant 父不在本片内（create-spawn 141、derive 41、source-read 26、postcreate 25、
   c3-meta 2）；其余 8,332 个其他域父仍 open。
 - 不可由本页提升 C3 完成、C4–C7、Gate、runtime 或生产成熟度。

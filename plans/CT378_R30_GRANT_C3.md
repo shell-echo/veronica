@@ -24,7 +24,7 @@ accepted r36 member01/04/11 与 r30 Grant ADR；CT362 的 33 父。
 oad_is_not_effect、boundary、credential_independent、reconcile（同 idem+payload 同 Ref、异 payload
 冲突）、admission（projection exact、不替代原事实）。
 
-测试 8 个 case：only BP03、unresolved、inputs current、OAD not effect、boundary、upstream ref、
+测试 9 个 case：only BP03、denied、unresolved、inputs current、OAD not effect、boundary、upstream ref、
 reconcile、admission。
 
 ## Verification
@@ -37,8 +37,8 @@ Docker 本机不可用，按用户规则使用本机 Python 3.9。
 不改 Blueprint/Contract 原表/部署。真实 source/current、合法读取、持久事务、物理 fencing、runtime/Gate、
 C4–C7 与成熟度继续未闭。模型与测试只证明 9 父的部分谓词、24 父 out。
 
-当前候选已生成：`grant_issuance.py`、`test_grant_issuance.py`、`README.md`，8 个 case 全 PASS；
-`R36_R30_GRANT_C3.md` 记录 33 父矩阵（4/5/24）。独立审查尚未完成，CT378 仍不能 accepted。
+当前候选已生成：`grant_issuance.py`、`test_grant_issuance.py`、`README.md`，9 个 case 全 PASS；
+`R36_R30_GRANT_C3.md` 记录 33 父矩阵（2/7/24）。独立审查尚未完成，CT378 仍不能 accepted。
 
 ## Rollback and residual risk
 

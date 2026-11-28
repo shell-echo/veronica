@@ -17,15 +17,16 @@ r36_parent_disposition_inventory.csv}。其余原表、Blueprint、Contract、�
 ## Authoritative inputs
 
 accepted r36 的 BP00 成员与 ADR。源 unit 复用 accepted CT357 的 `r36_bp00_sources.csv`（252 个
-被 206 父引用的 unit；250 有当前锚点、2 superseded）；不再新增成员读取。206 父按语义归一：
-fixtures 优先，package/snapshot/revision 边界次之，其余 ADR Decision/Consequences 归
-adr-metadata（5 个含 ADR source 的 package-boundary 父为例外）。206 与 CT357 的 876、CT315 的
+被 206 父引用的 unit；250 有当前锚点、2 superseded）；不再新增成员读取。206 父按 **第一个 direct source 的 section family** 归一：Required fixtures → fixtures；
+Package/snapshot/revision/portable-resolution 边界 → package-boundary；其余 ADR Decision/
+Consequences/Context → adr-metadata。206 与 CT357 的 876、CT315 的
 11 互斥，876+11+206=1093。
 
 ## Required behavior and completion criteria
 
 - 保留原 16 列；追加 current owner、phase、phase rule、applicability、source、work、guard 与状态。
-- source 从 r36_bp00_sources 取被 206 父引用的 252 unit，current_text 与 r36 字节一致。
+- source 从 r36_bp00_sources 取被 206 父引用的 252 unit：250 有非空 r36 锚点（236 literal +
+  14 edit），2 superseded/context（MR-U0002/MR-U0003）。
 - 206 父按 semantic family 分 3 phase；每父一条 work；guard 按 family 挂载。
 - case_requirement 保持原 case 语义，不提升 C6/Gate/runtime。
 
@@ -37,7 +38,7 @@ adr-metadata（5 个含 ADR source 的 package-boundary 父为例外）。206 �
 
 ## Verification and acceptance
 
-核 206 父集合、原 16 列逐值保留、252 source current_text 与 r36 字节一致、ADR canonical 边界、
+核 206 父集合、原 16 列逐值保留、250 source current_text 与 r36 字节一致（另 2 superseded/context）、ADR canonical 边界、
 source/work/parent/guard direct 列对、case not_executed、CSV UTF-8/LF/列宽/round-trip、路径与
 `git diff --check`。两位未参与写入者审查精确 candidate。
 

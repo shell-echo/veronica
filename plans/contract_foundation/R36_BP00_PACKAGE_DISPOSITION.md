@@ -38,7 +38,8 @@ current_owner 取 BP00 architecture authority（snapshot packaging scope），cu
 
 ## 验证范围
 
-CT366 验证 206 父集合、原 16 列逐值保留、252 source current_text 与 r36 字节一致、ADR canonical
+CT366 验证 206 父集合、原 16 列逐值保留、250 个非空 source current_text 与 r36 字节一致
+（另 2 superseded/context）、ADR canonical
 边界、source/work/parent/guard direct 列对、case not_executed、CSV UTF-8/LF/固定列宽/round-trip、
 路径与 `git diff --check`。所有结果只证明本片材料一致性，不证明 C3 case 执行或真实运行前提。
 

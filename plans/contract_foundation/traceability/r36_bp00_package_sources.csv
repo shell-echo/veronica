@@ -451,20 +451,20 @@ surface, packaging rule or trust mechanism changes.","This is the precise Admiss
 it narrows its prior broad wording without changing the explicit member-04 rule.
 BP01-009-R1 supplies execution states, not BP00. No Kernel admission category, public
 surface, packaging rule or trust mechanism changes.",literal_equal,PK2-W0138,,Current source定位不证明真实 issuer/current/合法读取或C3完成。
-MR-U0002,README.md,3,8,,Veronica Scoped Cleanup Executor Standalone Candidate,paragraph,mapped,O-00-1035,逐叶核对真实原句／字段授权来源；联合来源只保留相关语义，不以章节整体扇出代替精确关联,R5S-MR-U0002,veronica-blueprint-kernel-v1-revision-0036,,README.md,0,0,,"This directory defines the lifecycle-neutral architecture content for
+MR-U0002,README.md,3,8,,Veronica Scoped Cleanup Executor Standalone Candidate,paragraph,context,,逐叶核对真实原句／字段授权来源；联合来源只保留相关语义，不以章节整体扇出代替精确关联,R5S-MR-U0002,veronica-blueprint-kernel-v1-revision-0036,,README.md,0,0,,"This directory defines the lifecycle-neutral architecture content for
 `veronica-blueprint-kernel-v1-revision-0029`. It is one standalone successor
 snapshot: every canonical member and the complete ordered effective Decision
 Revision set are local to this package. No earlier package is a base, dependency,
 historical authority source, Digest input, verifier input, record input, or
-trusted-tuple input.",superseded_or_removed,,,r36 未找到原文；superseded/removed；仅 context，不 direct。
-MR-U0003,README.md,10,17,,Veronica Scoped Cleanup Executor Standalone Candidate,paragraph,mapped,O-00-0491|O-00-0978,逐叶核对真实原句／字段授权来源；联合来源只保留相关语义，不以章节整体扇出代替精确关联,R5S-MR-U0003,veronica-blueprint-kernel-v1-revision-0036,,README.md,0,0,,"The added finite profile specifies one governed cleanup executor Binding,
+trusted-tuple input.",superseded_or_removed,,PK2-W0008|PK2-W0138|PK2-W0174,r36 未找到原文；superseded/removed；仅 context，不 direct。
+MR-U0003,README.md,10,17,,Veronica Scoped Cleanup Executor Standalone Candidate,paragraph,context,,逐叶核对真实原句／字段授权来源；联合来源只保留相关语义，不以章节整体扇出代替精确关联,R5S-MR-U0003,veronica-blueprint-kernel-v1-revision-0036,,README.md,0,0,,"The added finite profile specifies one governed cleanup executor Binding,
 negative-current cleanup admission and protected retirement boundary. BP03 retains
 lawful current operation authorization; BP04 Resource Lifecycle retains technical
 Binding/admission and lifecycle reconciliation; Dispatch Reliability retains the
 one dispatch attempt and uncertainty through an existing governed cleanup
 Capability/Profile and current Provider Binding/configuration. Read projections and old work holders grant
 no cleanup effect. This package supplies architecture, not a physical producer,
-formal acceptance or an executable permission.",superseded_or_removed,,,r36 未找到原文；superseded/removed；仅 context，不 direct。
+formal acceptance or an executable permission.",superseded_or_removed,,PK2-W0008|PK2-W0138|PK2-W0174,r36 未找到原文；superseded/removed；仅 context，不 direct。
 MR-U0005,README.md,21,21,,Reading order,list,mapped,O-00-0793,逐叶核对真实原句／字段授权来源；联合来源只保留相关语义，不以章节整体扇出代替精确关联,R5S-MR-U0005,veronica-blueprint-kernel-v1-revision-0036,,README.md,19,19,1. Verify the explicitly selected package.,1. Verify the explicitly selected package.,literal_equal,PK2-W0009,,Current source定位不证明真实 issuer/current/合法读取或C3完成。
 MR-U0021,README.md,39,40,,Snapshot metadata,paragraph,mapped,O-00-0821,逐叶核对真实原句／字段授权来源；联合来源只保留相关语义，不以章节整体扇出代替精确关联,R5S-MR-U0021,veronica-blueprint-kernel-v1-revision-0036,,README.md,37,38,"The metadata markers, one YAML fence, keys, ordered members, and Digest
 declaration occur exactly once.","The metadata markers, one YAML fence, keys, ordered members, and Digest

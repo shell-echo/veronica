@@ -1,9 +1,8 @@
 # 实施切片计划索引
 
 [CT401 bp01 work admission/context content/AgentRun.activate limited C3 reference model](CT401_BP01_WORK_C3.md)
-`in_progress`：bp01 work admission 17 + context content 16 + AgentRun.activate 15 = 48 父的
-reference-model 与 4 个测试（0 encoded/48 partial/0 out）；不声明真实 source/current、runtime/Gate 或
-成熟度。
+`accepted`（limited reference-model C3；C3 全域 open）：bp01 work admission 17 + context
+content 16 + AgentRun.activate 15 = 48 父的 reference-model 与 3 个测试（0 encoded/29 partial/19 out）。
 
 [CT400 bp01 context content/WorkOrder.create limited C3 reference model](CT400_BP01_CONTEXT_C3.md)
 `accepted`（limited reference-model C3；C3 全域 open）：bp01 context content 20 +

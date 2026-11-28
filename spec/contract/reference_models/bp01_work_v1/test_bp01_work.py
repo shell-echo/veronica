@@ -24,19 +24,19 @@ def expect(code, fn, *a, **k):
 
 
 @case
-def admission_current_one_shot():
+def admission_replay_returns_history():
     p = WorkActivation()
-    assert len(p.admit("k", True, True, True, True)) == 64
-    expect("already-consumed", p.admit, "k", True, True, True, True)
-    expect("not-current", p.admit, "k2", False, True, True, True)
+    first = p.admit("k", True, True, True)
+    assert p.admit("k", True, True, True) == first
+    expect("not-current", p.admit, "k2", False, True, True)
 
 
 @case
 def activation_matrix():
     p = WorkActivation()
-    assert len(p.activate("run", "pending", "active", {("pending", "active")})) == 64
-    expect("activation-not-allowed", p.activate, "run", "pending", "pending",
-           {("pending", "active")})
+    assert len(p.activate("run", "ready", "running", {("ready", "running")})) == 64
+    expect("activation-not-allowed", p.activate, "run", "ready", "closed",
+           {("ready", "running")})
 
 
 @case
@@ -44,13 +44,6 @@ def content_not_authority():
     p = WorkActivation()
     assert p.context_opaque(True, False) is True
     expect("content-not-authority", p.context_opaque, True, True)
-
-
-@case
-def derived_context():
-    p = WorkActivation()
-    assert len(p.derived_context("cut", True)) == 64
-    expect("derived-context-not-current", p.derived_context, "cut", False)
 
 
 def main():

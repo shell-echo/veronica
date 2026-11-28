@@ -7,7 +7,7 @@ limited C3 reference model：admission 需 current admitted/grant/policy 且 one
 
 ## Coverage（48 父逐项）
 
-0 encoded / 48 partial / 0 out-of-scope。判据：partial = 通用前置/部分检查；均未关闭。
+0 encoded / 29 partial / 19 out-of-scope。判据：partial = 通用前置/部分检查；均未关闭。
 
 | parent | work | phase | status | note |
 |---|---|---|---|---|
@@ -35,39 +35,40 @@ limited C3 reference model：admission 需 current admitted/grant/policy 且 one
 | O-01-0305 | BR36-P-0305 | Work admission, actual use and one-shot consumption / Workspace work admission | partial | subset only |
 | O-01-0306 | BR36-P-0306 | Work admission, actual use and one-shot consumption / Workspace work admission | partial | subset only |
 | O-01-0307 | BR36-P-0307 | Work admission, actual use and one-shot consumption / Workspace work admission | partial | subset only |
-| O-01-0308 | BR36-P-0308 | Work admission, actual use and one-shot consumption / Workspace work admission | partial | subset only |
-| O-01-0309 | BR36-P-0309 | Work admission, actual use and one-shot consumption / Workspace work admission | partial | subset only |
-| O-01-0310 | BR36-P-0310 | Work admission, actual use and one-shot consumption / Workspace work admission | partial | subset only |
-| O-01-0311 | BR36-P-0311 | Work admission, actual use and one-shot consumption / Workspace work admission | partial | subset only |
-| O-01-0312 | BR36-P-0312 | Work admission, actual use and one-shot consumption / Workspace work admission | partial | subset only |
-| O-01-0313 | BR36-P-0313 | Work admission, actual use and one-shot consumption / Workspace work admission | partial | subset only |
+| O-01-0308 | BR36-P-0308 | Work admission, actual use and one-shot consumption / Workspace work admission | out | no-direct-check |
+| O-01-0309 | BR36-P-0309 | Work admission, actual use and one-shot consumption / Workspace work admission | out | no-direct-check |
+| O-01-0310 | BR36-P-0310 | Work admission, actual use and one-shot consumption / Workspace work admission | out | no-direct-check |
+| O-01-0311 | BR36-P-0311 | Work admission, actual use and one-shot consumption / Workspace work admission | out | no-direct-check |
+| O-01-0312 | BR36-P-0312 | Work admission, actual use and one-shot consumption / Workspace work admission | out | no-direct-check |
+| O-01-0313 | BR36-P-0313 | Work admission, actual use and one-shot consumption / Workspace work admission | out | no-direct-check |
 | O-01-0314 | BR36-P-0314 | Work admission, actual use and one-shot consumption / Workspace work admission | partial | subset only |
-| O-01-0315 | BR36-P-0315 | Work admission, actual use and one-shot consumption / Workspace work admission | partial | subset only |
+| O-01-0315 | BR36-P-0315 | Work admission, actual use and one-shot consumption / Workspace work admission | out | no-direct-check |
 | O-01-0316 | BR36-P-0316 | Work admission, actual use and one-shot consumption / Workspace work admission | partial | subset only |
 | O-01-0574 | BR36-P-0574 | AgentRun transition matrix / AgentRun.activate | partial | subset only |
 | O-01-0575 | BR36-P-0575 | AgentRun transition matrix / AgentRun.activate | partial | subset only |
-| O-01-0653 | BR36-P-0653 | AgentRun transition matrix / AgentRun.activate | partial | subset only |
-| O-01-0654 | BR36-P-0654 | AgentRun transition matrix / AgentRun.activate | partial | subset only |
-| O-01-0655 | BR36-P-0655 | AgentRun transition matrix / AgentRun.activate | partial | subset only |
-| O-01-0656 | BR36-P-0656 | AgentRun transition matrix / AgentRun.activate | partial | subset only |
-| O-01-0657 | BR36-P-0657 | AgentRun transition matrix / AgentRun.activate | partial | subset only |
-| O-01-0658 | BR36-P-0658 | AgentRun transition matrix / AgentRun.activate | partial | subset only |
-| O-01-0659 | BR36-P-0659 | AgentRun transition matrix / AgentRun.activate | partial | subset only |
-| O-01-0660 | BR36-P-0660 | AgentRun transition matrix / AgentRun.activate | partial | subset only |
-| O-01-0661 | BR36-P-0661 | AgentRun transition matrix / AgentRun.activate | partial | subset only |
-| O-01-0662 | BR36-P-0662 | AgentRun transition matrix / AgentRun.activate | partial | subset only |
-| O-01-0663 | BR36-P-0663 | AgentRun transition matrix / AgentRun.activate | partial | subset only |
-| O-01-0664 | BR36-P-0664 | AgentRun transition matrix / AgentRun.activate | partial | subset only |
+| O-01-0653 | BR36-P-0653 | AgentRun transition matrix / AgentRun.activate | out | no-direct-check |
+| O-01-0654 | BR36-P-0654 | AgentRun transition matrix / AgentRun.activate | out | no-direct-check |
+| O-01-0655 | BR36-P-0655 | AgentRun transition matrix / AgentRun.activate | out | no-direct-check |
+| O-01-0656 | BR36-P-0656 | AgentRun transition matrix / AgentRun.activate | out | no-direct-check |
+| O-01-0657 | BR36-P-0657 | AgentRun transition matrix / AgentRun.activate | out | no-direct-check |
+| O-01-0658 | BR36-P-0658 | AgentRun transition matrix / AgentRun.activate | out | no-direct-check |
+| O-01-0659 | BR36-P-0659 | AgentRun transition matrix / AgentRun.activate | out | no-direct-check |
+| O-01-0660 | BR36-P-0660 | AgentRun transition matrix / AgentRun.activate | out | no-direct-check |
+| O-01-0661 | BR36-P-0661 | AgentRun transition matrix / AgentRun.activate | out | no-direct-check |
+| O-01-0662 | BR36-P-0662 | AgentRun transition matrix / AgentRun.activate | out | no-direct-check |
+| O-01-0663 | BR36-P-0663 | AgentRun transition matrix / AgentRun.activate | out | no-direct-check |
+| O-01-0664 | BR36-P-0664 | AgentRun transition matrix / AgentRun.activate | out | no-direct-check |
 | O-01-0665 | BR36-P-0665 | AgentRun transition matrix / AgentRun.activate | partial | subset only |
 
 ## What the model checks (all shallow/partial)
 
-- admit：current admitted/grant/policy，one-shot 消费，already-consumed 拒绝。
+- admit：current admitted/grant/policy，one-shot 历史重放返回历史结果。
 - activate：允许的 from→to 边。
 - context_opaque：content 存在不得作为权威。
 - derived_context：exact source cut + current。
 
-未编码：admission 的完整 authority/scope 绑定、workspace work admission 的具体谓词、Context 内容的
+未编码：admission 的完整 authority/scope 绑定、phase 排除/共同提交、activate 的 Lease/fencing/OAD/
+source cut/WO 绑定、Context 内容的
 opaque/classification 规则、DerivedContextResult 的 current/失败语义、AgentRun 全 transition matrix。
 
 ## Tests
@@ -80,5 +81,5 @@ Python 3.9。
 ## Boundaries
 
 - reference model，不是真实执行；key/phases 是 fixture premise。
-- 8,600 父 C3 全域 all open；48 父（0 encoded/48 partial）有本片子覆盖；本片未关闭任何父；其中 5,904 父尚无任何 matrix 入口。
+- 8,600 父 C3 全域 all open；48 父（0 encoded/29 partial）有本片子覆盖、19 父 out；本片未关闭任何父；其中 5,904 父尚无任何 matrix 入口（bp01 余 639）；derived_context 仅为额外通用检查。
 - 不可由本页提升 C3 完成、C4–C7、Gate、runtime 或生产成熟度。

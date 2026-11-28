@@ -10,7 +10,7 @@ literal/15 edit/3 superseded，876 行仍全部 C3 open/not_executed；r36 新�
 
 [CT356 r36 BP02 remaining parent semantics](plans/CT356_R36_BP02_REMAINING_PARENT_SEMANTICS.md)
 `accepted`（C2 处置；C3 全 open）：已生成 BP02 余 948 父、395 source unit、948 work 和
-8 组 guard，当前盘点为 13 张原父表与 21 张处置表，BP02 原 996 父已有显式 r36 处置行。
+8 组 guard，接受时为 13 张原父表与 21 张处置表（CT357 后当前 22 张），BP02 原 996 父已有显式 r36 处置行。
 所有 CT356 行仍 `c3_status=open`、`case_status=not_executed`。五轮修正后 P2-①..⑤ 已闭
 （cross-owner-boundary 9 父 + G-cross-owner-boundary、Provider 9 separation/23 binding
 guard 拆分、R3-004 G-public、legacy_* 改名、计数修正）；独立复核 P1/P2=0/0，C3 residual

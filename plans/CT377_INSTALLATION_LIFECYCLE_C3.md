@@ -39,7 +39,7 @@ Docker 本机不可用，按用户规则使用本机 Python 3.9。
 C4–C7 与成熟度继续未闭。模型与测试只证明 52 父的部分谓词。
 
 当前候选已生成：`installation_lifecycle.py`、`test_installation_lifecycle.py`、`README.md`，12 个 case
-全 PASS；`R36_INSTALLATION_LIFECYCLE_C3.md` 记录 52 父矩阵（0/52/0）。独立审查尚未完成，CT377 仍
+全 PASS；`R36_INSTALLATION_LIFECYCLE_C3.md` 记录 52 父矩阵（0/22/30）。独立审查尚未完成，CT377 仍
 不能 accepted。
 
 ## Rollback and residual risk

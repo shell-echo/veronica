@@ -11,7 +11,7 @@ ordinary independently current governance；claim terminal 只记录 custody、�
 
 ## Coverage（52 父逐项）
 
-0 encoded / 52 partial / 0 out-of-scope。partial 表示只编码子集谓词；partial/encoded 均未关闭。
+0 encoded / 22 partial / 30 out-of-scope。partial 表示只编码子集谓词；out 表示本参考模型未实现、仍属 C3 缺口；partial/out 均未关闭。
 
 | parent | work | phase | status | note |
 |---|---|---|---|---|
@@ -33,40 +33,40 @@ ordinary independently current governance；claim terminal 只记录 custody、�
 | IN34-O102 | IW-W0102 | bp03_prepare | partial | subset only |
 | IN34-O141 | IW-W0141 | claim_terminal | partial | subset only |
 | IN34-O154 | IW-W0154 | after_handoff | partial | subset only |
-| IN34-O155 | IW-W0155 | after_handoff | partial | subset only |
-| IN34-O156 | IW-W0156 | after_handoff | partial | subset only |
-| IN34-O157 | IW-W0157 | after_handoff | partial | subset only |
-| IN34-O166 | IW-W0166 | actual_consumption | partial | subset only |
-| IN34-O167 | IW-W0167 | after_handoff | partial | subset only |
-| IN34-O168 | IW-W0168 | actual_consumption | partial | subset only |
-| IN34-O169 | IW-W0169 | actual_consumption | partial | subset only |
-| IN34-O170 | IW-W0170 | actual_consumption | partial | subset only |
+| IN34-O155 | IW-W0155 | after_handoff | out | not modeled |
+| IN34-O156 | IW-W0156 | after_handoff | out | not modeled |
+| IN34-O157 | IW-W0157 | after_handoff | out | not modeled |
+| IN34-O166 | IW-W0166 | actual_consumption | out | not modeled |
+| IN34-O167 | IW-W0167 | after_handoff | out | not modeled |
+| IN34-O168 | IW-W0168 | actual_consumption | out | not modeled |
+| IN34-O169 | IW-W0169 | actual_consumption | out | not modeled |
+| IN34-O170 | IW-W0170 | actual_consumption | out | not modeled |
 | IN34-O171 | IW-W0171 | resume | partial | subset only |
 | IN34-O172 | IW-W0172 | resume | partial | subset only |
-| IN34-O173 | IW-W0173 | resume | partial | subset only |
-| IN34-O174 | IW-W0174 | resume | partial | subset only |
-| IN34-O175 | IW-W0175 | resume | partial | subset only |
-| IN34-O176 | IW-W0176 | resume | partial | subset only |
-| IN34-O177 | IW-W0177 | resume | partial | subset only |
-| IN34-O178 | IW-W0178 | resume | partial | subset only |
-| IN34-O179 | IW-W0179 | resume | partial | subset only |
+| IN34-O173 | IW-W0173 | resume | out | not modeled |
+| IN34-O174 | IW-W0174 | resume | out | not modeled |
+| IN34-O175 | IW-W0175 | resume | out | not modeled |
+| IN34-O176 | IW-W0176 | resume | out | not modeled |
+| IN34-O177 | IW-W0177 | resume | out | not modeled |
+| IN34-O178 | IW-W0178 | resume | out | not modeled |
+| IN34-O179 | IW-W0179 | resume | out | not modeled |
 | IN34-O180 | IW-W0180 | rotation | partial | subset only |
-| IN34-O181 | IW-W0181 | rotation | partial | subset only |
-| IN34-O182 | IW-W0182 | rotation | partial | subset only |
-| IN34-O183 | IW-W0183 | rotation | partial | subset only |
+| IN34-O181 | IW-W0181 | rotation | out | not modeled |
+| IN34-O182 | IW-W0182 | rotation | out | not modeled |
+| IN34-O183 | IW-W0183 | rotation | out | not modeled |
 | IN34-O184 | IW-W0184 | recovery | partial | subset only |
-| IN34-O185 | IW-W0185 | recovery | partial | subset only |
-| IN34-O186 | IW-W0186 | recovery | partial | subset only |
-| IN34-O187 | IW-W0187 | recovery | partial | subset only |
-| IN34-O188 | IW-W0188 | recovery | partial | subset only |
-| IN34-O189 | IW-W0189 | recovery | partial | subset only |
-| IN34-O190 | IW-W0190 | recovery | partial | subset only |
-| IN34-O191 | IW-W0191 | actual_consumption | partial | subset only |
-| IN34-O192 | IW-W0192 | actual_consumption | partial | subset only |
-| IN34-O193 | IW-W0193 | actual_consumption | partial | subset only |
-| IN34-O194 | IW-W0194 | actual_consumption | partial | subset only |
-| IN34-O195 | IW-W0195 | actual_consumption | partial | subset only |
-| IN34-O196 | IW-W0196 | actual_consumption | partial | subset only |
+| IN34-O185 | IW-W0185 | recovery | out | not modeled |
+| IN34-O186 | IW-W0186 | recovery | out | not modeled |
+| IN34-O187 | IW-W0187 | recovery | out | not modeled |
+| IN34-O188 | IW-W0188 | recovery | out | not modeled |
+| IN34-O189 | IW-W0189 | recovery | out | not modeled |
+| IN34-O190 | IW-W0190 | recovery | out | not modeled |
+| IN34-O191 | IW-W0191 | actual_consumption | out | not modeled |
+| IN34-O192 | IW-W0192 | actual_consumption | out | not modeled |
+| IN34-O193 | IW-W0193 | actual_consumption | out | not modeled |
+| IN34-O194 | IW-W0194 | actual_consumption | out | not modeled |
+| IN34-O195 | IW-W0195 | actual_consumption | out | not modeled |
+| IN34-O196 | IW-W0196 | actual_consumption | out | not modeled |
 
 ## What the model actually encodes
 
@@ -94,7 +94,8 @@ PASS 12 / FAILED 0；需默认解释器（非 -O）。本机 Docker 不可用（
 ## Boundaries
 
 - reference model，不是真实执行；mandate/owner/credential 是 fixture premise。
-- 214 行 installation C3 全 open；52 父（0 encoded/52 partial）有本片子覆盖；本片未动 8,548 父；
+- 214 行 installation C3 全 open；52 父中 22 父（0 encoded/22 partial）有本片子覆盖、30 父 out；本片未动 8,548 父；
   另 162 个 installation 父不在本片内（已由 seed/write/handoff/closure 覆盖，或为 out）；全 214 父中
-  19 个 out 仍无任何模型覆盖（seed 2 + write 7 + handoff 1 + closure 9），8,386 个其他域父仍 open。
+  49 个 out 仍无任何模型覆盖（seed 2 + write 7 + handoff 1 + closure 9 + 本片 30），8,386 个其他域父仍
+  open。
 - 不可由本页提升 C3 完成、C4–C7、Gate、runtime 或生产成熟度。

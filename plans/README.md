@@ -1,8 +1,8 @@
 # 实施切片计划索引
 
 [CT386 bp02 module/provider/skill-lifecycle limited C3 reference model](CT386_BP02_PROVIDER_C3.md)
-`in_progress`：bp02 module/provider/skill-lifecycle 150 父的 reference-model 与 7 个测试（0 encoded/
-15 partial/135 out）；不声明真实 source/current、runtime/Gate 或成熟度。
+`accepted`（limited reference-model C3；C3 全域 open）：bp02 module/provider/skill-lifecycle 150 父的
+reference-model 与 7 个测试（0 encoded/15 partial/135 out）。
 
 [CT385 bp02 architecture-cases limited C3 reference model](CT385_BP02_ARCHITECTURE_C3.md)
 `accepted`（limited reference-model C3；C3 全域 open）：bp02 architecture-cases 130 父的

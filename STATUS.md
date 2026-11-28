@@ -4,10 +4,9 @@
 `in_progress`：已生成 BP02 余 948 父、395 source unit、948 work 和 6 组 guard，
 当前盘点为 13 张原父表与 21 张处置表，BP02 原 996 父已有显式 r36 处置行。所有 CT356 行仍
 `c3_status=open`、`case_status=not_executed`，source/current、合法 ordinary read、真实 issuer、
-持久事务、runtime/Gate 与全域 C2/C3 继续未闭。首轮独立审查的 P1
-Provider reference/binding owner/phase 与 P2 zero-target/interop/common-rule/deferred 归属
-已按 accepted r36 重做（88 行 owner/phase、G-module 159 父），待独立复核本轮 candidate；
-CT356 暂不 accepted，精确位置见计划 Independent review and rework。
+持久事务、runtime/Gate 与全域 C2/C3 继续未闭。两轮独立审查后 P1-2（12 个跨域 owner）已修；P1-1（r36 新增 Provider source/case 未登记）与
+P2-1..P2-5（36 required case、zero-target、common-rule、逐父场景、跨域 boundary）仍未闭。
+CT356 保持 in_progress、不 accepted；精确位置见计划 Independent review and rework。
 
 [CT355 r36 BP04 current parent semantics](plans/CT355_R36_BP04_CURRENT_DISPOSITION.md)
 `accepted`：当前材料已覆盖 BP04 原 818 父、342 source unit、11 个有效 BP04 ADR、

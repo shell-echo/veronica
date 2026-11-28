@@ -18,7 +18,10 @@ unit 的 direct work；direct 与 context 不是互斥关系。
 [r36_bp02_guards.csv](traceability/r36_bp02_guards.csv)。
 
 395 个原 source unit 包含 member03 117、member09 61、DECISIONS 217。当前 source 逐区间
-读取 r36 文件，保留原文字和 current_text。member03 与 member09 的新增配置/生命周期内容
+读取 r36 文件，保留原文字和 current_text。该 395 是原 bp02 source 集合；r36 新增的
+member03:186-240、member09:98-144、DECISIONS:1217-1271/3481-3527（Provider sole-writer
+allocation、binding order、P1–P7 required allocation cases）尚未登记为当前 unit，因此 33 个
+Provider Lifecycle 父的 owner 依据来自 r36 原文但尚未进入 source 表（open P1-1）。member03 与 member09 的新增配置/生命周期内容
 按当前行定位。DECISIONS 使用每个 canonical START/END 边界。BP02-004-R2 和 BP02R3-001-R2
 的 revision/current identity 变化单列，不能沿用旧 R1 marker。source 表追加 `current_adr_id`：
 217 个 DECISIONS 行全部按 canonical block 写入（R2 块 23/13 行），其中 8 个 current edit
@@ -37,7 +40,9 @@ unit 的 direct work；direct 与 context 不是互斥关系。
 | architecture-cases | 130 | 94 个精确 `source architecture case requirement` 与 36 个 required architecture case；均保持 `case_requirement`/not_executed。 |
 
 所有父项仍 `c3_status=open`、`case_status=not_executed`。94 个 `source architecture case requirement`
-父项和另外 36 个 required architecture case 父项组成 130 个 case requirement。94 个父项对应
+父项和另外 36 个 required architecture case 父项组成 130 个 case requirement；这是**原 996 父中**
+的 case_requirement 集合。r36 新增的 P1–P7 Provider allocation cases 不属于原父集合，需在后继
+切片按新原子登记，不能计入本片 130。94 个父项对应
 95 个 source-unit 引用，其中 O-02-0807 有两个 source。它们登记未来
 fixture 的正常、单 fault、unknown、replay 和 phase error 预期，不能转为 C6、Gate 或 runtime
 authority。zero-target 是显式零 public-extension target 决策，只约束 extension target rows，
@@ -76,10 +81,13 @@ guard 是父项实际消费的跨领域条件索引，不是 phase 覆盖或父�
 
 ## 既有子覆盖和剩余风险
 
-CT314 Provider 48 父仍是独立有限处置。余下 43 个 Provider reference/binding 父中，33 个当前
-归 Provider Lifecycle Authority / module phase 并挂 G-module-provider-lifecycle，10 个保持
-architecture-cases；其子覆盖不适用于 Capability、Artifact、Transformation、Skill、Offering、
-Selection、Completion、Test、Qualification 或 Formal Admission 父项。
+CT314 Provider 48 父仍是独立有限处置。余下 43 个 Provider reference/binding 父中，33 个
+（O-02-0182..O-02-0212、O-02-0797/O-02-0798）当前归 Provider Lifecycle Authority / module
+phase 并挂 G-module-provider-lifecycle，10 个（O-02-0818..O-02-0822、O-02-0874..O-02-0878）
+保持 architecture-cases；其子覆盖不适用于 Capability、Artifact、Transformation、Skill、
+Offering、Selection、Completion、Test、Qualification 或 Formal Admission 父项。
+另有 12 个原 BP01/BP03/BP04/BP05 父保留非 BP02 current_owner（O-02-0002..0005、O-02-0241/
+0242、O-02-0273、O-02-0282..0284、O-02-0954、O-02-0977），不改为 BP02 owner。
 source 表保留 5 个只承载 CT314 父链接的原 unit（M03-U0035、M09-U0012..U0014、MD-U0610）作为输入背景；
 它们没有 BP02 direct/context work，不表示 CT314 子覆盖扇出到本片。
 
@@ -96,7 +104,9 @@ source/work/parent/guard direct 与 context 反向集合一致，94 architecture
 95 个 source-unit 引用，另有 36 个（4 组 BP02R3 ADR 各 9 类）required architecture case，
 130 case requirement 保持开放。phase 为 identity 243、artifact 218、module 151、offering 73、
 test 111、common-governed-decision 22、architecture-cases 130。CSV 使用 UTF-8/LF、固定列宽和
-round-trip。所有结果只证明本片材料一致性，不证明 C3 case 执行或真实运行前提。
+round-trip。5 个 CT314-only unit 是 source→parent 闭包的已知例外（390/395 unit 双向）；
+work 的 replay/phase_error 是全局生命周期模板，不是逐父场景推导。所有结果只证明本片材料
+一致性，不证明 C3 case 执行或真实运行前提。
 
 phase 按当前 r36 owner 与来源主题定位：33 个 Provider reference/binding 父归 Provider Lifecycle
 Authority / module；19 个 zero-target 父归 Capability Governance / identity；2 个 interop 父归

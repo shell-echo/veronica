@@ -20,7 +20,7 @@ accepted r36 member02/03/09 等与 bp02 ADR；CT356 的 architecture-cases 130 �
 
 `ArchitectureCase`：classify、pair、discoverability、dispatchability、bp03_guard。
 
-测试 7 个 case：classify explicit、unknown classification、canonical pair、resolvability not inferred、
+测试 7 个 case：classify explicit、absent dimensions、unknown classification、canonical pair、resolvability not inferred、
 dispatchability not inferred、bp03 fail closed。
 
 ## Verification
@@ -31,10 +31,10 @@ dispatchability not inferred、bp03 fail closed。
 ## Non-goals and stop conditions
 
 不改 Blueprint/Contract 原表/部署。真实 source/current、合法读取、持久事务、物理 fencing、runtime/Gate、
-C4–C7 与成熟度继续未闭。模型与测试只证明 12 父的部分谓词、118 父 out。
+C4–C7 与成熟度继续未闭。模型与测试只证明 14 父的部分谓词、116 父 out。
 
 当前候选已生成：`bp02_architecture.py`、`test_bp02_architecture.py`、`README.md`，7 个 case 全 PASS；
-`R36_BP02_ARCHITECTURE_C3.md` 记录 130 父矩阵（0/12/118）。独立审查尚未完成，CT385 仍不能 accepted。
+`R36_BP02_ARCHITECTURE_C3.md` 记录 130 父矩阵（0/14/116）。独立审查尚未完成，CT385 仍不能 accepted。
 
 ## Rollback and residual risk
 

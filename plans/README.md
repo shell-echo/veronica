@@ -2,7 +2,7 @@
 
 [CT385 bp02 architecture-cases limited C3 reference model](CT385_BP02_ARCHITECTURE_C3.md)
 `accepted`（limited reference-model C3；C3 全域 open）：bp02 architecture-cases 130 父的
-reference-model 与 7 个测试（0 encoded/12 partial/118 out）。
+reference-model 与 7 个测试（0 encoded/14 partial/116 out）。
 
 [CT384 bp02 test/qualification/admission limited C3 reference model](CT384_BP02_ADMISSION_C3.md)
 `accepted`（limited reference-model C3；C3 全域 open）：bp02 test/qualification/admission 111 父的

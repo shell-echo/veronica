@@ -9,7 +9,7 @@ C4–C7 或成熟度。
 
 ## Coverage（130 父逐项）
 
-0 encoded / 12 partial / 118 out-of-scope。判据：encoded = 专用谓词；partial = 仅通用前置/部分检查；
+0 encoded / 14 partial / 116 out-of-scope。判据：encoded = 专用谓词；partial = 仅通用前置/部分检查；
 out = 无代码路径；均未关闭。
 
 | parent | work | phase | status | note |
@@ -73,8 +73,8 @@ out = 无代码路径；均未关闭。
 | O-02-0859 | R5W-0811 | architecture-cases | out | not modeled |
 | O-02-0860 | R5W-0812 | architecture-cases | out | not modeled |
 | O-02-0861 | R5W-0813 | architecture-cases | out | not modeled |
-| O-02-0862 | R5W-0814 | architecture-cases | out | not modeled |
-| O-02-0863 | R5W-0815 | architecture-cases | out | not modeled |
+| O-02-0862 | R5W-0814 | architecture-cases | partial | subset only |
+| O-02-0863 | R5W-0815 | architecture-cases | partial | subset only |
 | O-02-0864 | R5W-0816 | architecture-cases | out | not modeled |
 | O-02-0865 | R5W-0817 | architecture-cases | out | not modeled |
 | O-02-0866 | R5W-0818 | architecture-cases | out | not modeled |
@@ -168,7 +168,7 @@ FAILED 0；需默认解释器（非 -O）。本机 Docker 不可用（docker: co
 ## Boundaries
 
 - reference model，不是真实执行；classification/pair 是 fixture premise。
-- 948 行 bp02 C3 全 open；130 父（0 encoded/12 partial）有本片子覆盖、118 父 out；本片未动 8,470 父；
+- 948 行 bp02 C3 全 open；130 父（0 encoded/14 partial）有本片子覆盖、116 父 out；本片未动 8,470 父；
   其余 632 个 bp02 父（948 − 50 − 73 − 111 − 130 = 584 表内 + 48 provider 表）与 7,604 个非 bp02
   父仍 open。
 - 不可由本页提升 C3 完成、C4–C7、Gate、runtime 或生产成熟度。

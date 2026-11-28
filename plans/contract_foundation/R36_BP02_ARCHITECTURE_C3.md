@@ -9,7 +9,7 @@ C4–C7 或成熟度。
 
 ## Coverage（130 父逐项）
 
-0 encoded / 14 partial / 116 out-of-scope。判据：encoded = 专用谓词；partial = 仅通用前置/部分检查；
+0 encoded / 15 partial / 115 out-of-scope。判据：encoded = 专用谓词；partial = 仅通用前置/部分检查；
 out = 无代码路径；均未关闭。
 
 | parent | work | phase | status | note |
@@ -77,7 +77,7 @@ out = 无代码路径；均未关闭。
 | O-02-0863 | R5W-0815 | architecture-cases | partial | subset only |
 | O-02-0864 | R5W-0816 | architecture-cases | out | not modeled |
 | O-02-0865 | R5W-0817 | architecture-cases | out | not modeled |
-| O-02-0866 | R5W-0818 | architecture-cases | out | not modeled |
+| O-02-0866 | R5W-0818 | architecture-cases | partial | subset only |
 | O-02-0867 | R5W-0819 | architecture-cases | out | not modeled |
 | O-02-0868 | R5W-0820 | architecture-cases | out | not modeled |
 | O-02-0869 | R5W-0821 | architecture-cases | out | not modeled |
@@ -145,7 +145,7 @@ out = 无代码路径；均未关闭。
 | O-02-0931 | R5W-0883 | architecture-cases | out | not modeled |
 | O-02-0932 | R5W-0884 | architecture-cases | out | not modeled |
 
-## What the model actually encodes
+## What the model checks (all shallow/partial)
 
 - classify：classification 必须显式且属于五类（internal/experimental/remove/defer/target_public_candidate）；
   public 不属于该类，拒绝。
@@ -169,7 +169,7 @@ FAILED 0；需默认解释器（非 -O）。本机 Docker 不可用（docker: co
 ## Boundaries
 
 - reference model，不是真实执行；classification/pair 是 fixture premise。
-- 948 行 bp02 C3 全 open；130 父（0 encoded/14 partial）有本片子覆盖、116 父 out；本片未动 8,470 父；
+- 948 行 bp02 C3 全 open；130 父（0 encoded/15 partial）有本片子覆盖、115 父 out；本片未动 8,470 父；
   其余 632 个 bp02 父（948 − 50 − 73 − 111 − 130 = 584 表内 + 48 provider 表）与 7,604 个非 bp02
   父仍 open。
 - 不可由本页提升 C3 完成、C4–C7、Gate、runtime 或生产成熟度。

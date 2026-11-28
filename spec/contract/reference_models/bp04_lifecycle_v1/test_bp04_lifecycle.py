@@ -41,7 +41,9 @@ def phase():
 def bounded_use():
     p = Lifecycle()
     assert len(p.bounded_use(10, 3)) == 64
+    assert len(p.bounded_use(10, 10)) == 64
     expect("budget-exceeded", p.bounded_use, 10, 11)
+    expect("negative-budget", p.bounded_use, -1, 0)
 
 
 @case

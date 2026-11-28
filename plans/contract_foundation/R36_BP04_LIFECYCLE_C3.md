@@ -4,7 +4,8 @@
 limited C3 reference model：governed identity 发 versioned lifecycle（caller config 非权威）、phase
 from→to、bounded use、protected effect 需 fence + authorization。不覆盖任何父专属要求（仅通用
 fixture），也不声明真实 source/current、读取、持久事务、fencing、runtime/Gate、C4–C7 或成熟度。
-权威：ADR-BP04-011-R1 / member02:220-244。
+权威：ADR-BP04-004-R1 / member08:153-245（member02:220-244 仅作 Workspace allocation 交叉引用，属
+CT414）。
 
 ## Coverage（59 父逐项）
 
@@ -80,8 +81,9 @@ fixture），也不声明真实 source/current、读取、持久事务、fencing
 - bounded_use：consumed <= budget。
 - protected_effect：fence current + effect authorized。
 
-未编码：五类 lifecycle 的具体 phase/权限、source/current 条件、successor 绑定、bounded use 的预算
-grant、protected effect 的真实 fencing。
+未编码：五类 lifecycle 的具体 phase/权限、source/current 条件、successor CAS/generation、bounded use
+的预算 grant、protected effect 的真实 fencing（generation/FencingToken/scope/binding）。四个方法互不
+链接，无跨方法顺序证明；`protected_effect` 返回裸 True，不是 grant。
 
 ## Tests
 

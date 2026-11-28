@@ -1,6 +1,6 @@
 # CT415 bp04 planning/lifecycle limited C3 reference model
 
-`in_progress`。目标：为 bp04 **planning / lifecycle successor / bounded use / protected effect 59 父**
+`accepted`（limited reference-model C3；C3 全域仍 open）。目标：为 bp04 **planning / lifecycle successor / bounded use / protected effect 59 父**
 建立有限 C3 参考模型与测试：governed lifecycle、phase、bounded use、protected effect。范围仅
 reference model，不声明真实 source/current、读取、事务、fencing、runtime/Gate 或成熟度。
 
@@ -13,7 +13,8 @@ spec/contract/reference_models/bp04_lifecycle_v1/{bp04_lifecycle.py,test_bp04_li
 
 ## Authoritative inputs
 
-accepted r36 member02:220-244 与 ADR-BP04-011-R1；bp04 的 59 父。
+accepted r36 member08:153-245 与 ADR-BP04-004-R1；bp04 的 59 父（member02:220-244 仅作
+Workspace allocation 交叉引用，属 CT414）。
 
 ## Model and tests
 
@@ -33,7 +34,16 @@ C4–C7 与成熟度继续未闭。模型只提供无父绑定 fixture，59 父�
 Deviations: none beyond the 59 out.
 
 当前候选已生成：`bp04_lifecycle.py`、`test_bp04_lifecycle.py`、`README.md`，4 个 case 全 PASS；
-`R36_BP04_LIFECYCLE_C3.md` 记录 59 父矩阵（0/0/59）。独立审查尚未完成，CT415 仍不能 accepted。
+`R36_BP04_LIFECYCLE_C3.md` 记录 59 父矩阵（0/0/59）。
+
+## Acceptance
+
+- 结构 reviewer 在 `44029a50` 判 P1=0；P2 指出权威应为 member08 + ADR-BP04-004-R1。已修：
+  member08:153-245/ADR-004-R1、bounded use 负值拒绝、方法链未声明补入、4 个 case。
+- 本切片只提供无父绑定 fixture；8,600 父 C3 全域全 open，本片未关闭任何父。
+- Deviations: 59 父全部 out；successor CAS/fence-vs-effect ordering 未编码。
+- P3 residual：方法互不链接、protected_effect 返回裸 True、-O 已硬拦；均不提升 C3。
+- C3 全域、真实 source/current、合法读取、持久事务、fencing、runtime/Gate 与生产成熟度未闭。
 
 ## Rollback and residual risk
 

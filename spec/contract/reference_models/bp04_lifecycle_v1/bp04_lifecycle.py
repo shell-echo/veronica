@@ -40,6 +40,8 @@ class Lifecycle:
     def bounded_use(self, budget, consumed):
         if budget is None or consumed is None:
             raise Rejection("absent-dimension")
+        if budget < 0 or consumed < 0:
+            raise Rejection("negative-budget")
         if consumed > budget:
             raise Rejection("budget-exceeded")
         return digest(["use", consumed])

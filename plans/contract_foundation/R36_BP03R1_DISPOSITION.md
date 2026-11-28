@@ -16,42 +16,49 @@ revision identity 改写（M05-U0003）。本页只表示 C2 当前处置与 C3 
 [r36_bp03r1_guards.csv](traceability/r36_bp03r1_guards.csv)。
 
 181 source：180 literal_equal、1 blueprint_revision_or_current_edit（M05-U0003 revision
-0029→0036）；DECISIONS 按 ADR block + 行号定位。current_owner 取 authority_owner，
-current_applicability 逐父记录 phase/binding_role/subject/applicability。
+0029→0036）；DECISIONS 按 ADR block + 行号定位。current_owner 逐值取 authority_owner，27 个
+ADR 行的 owner 按 r36 ADR Owner 校正（Usage/Budget/Settlement/BP04/BusinessApplication）；
+current_applicability 逐父记录 phase/binding_role/subject/applicability。原 r34 表记录的
+partial machine subcoverage 保留在 `existing_subcoverage` 说明，不当作 whole-case 执行。
 
 ## 当前 phase 与边界
 
 | phase | 父项数 | 语义边界 |
 |---|---:|---|
 | shared-identity-lineage | 79 | Usage/Budget/Settlement 共享 exact accounting identity/lineage；每 fact 一个 owner。 |
-| usage-recognition | 62 | Usage recognition/Entry application 使用 exact current inputs 与一个 immutable result。 |
-| usage-correction | 36 | Correction/reversal 保留 prior usage，追加 immutable correction，不重写。 |
-| budget-authority | 133 | Budget authority/separation：每 budget fact 一个 owner，不跨 bucket borrow。 |
-| settlement-closure | 100 | Settlement scope/closure/finalization 一个 immutable terminal result。 |
-| platform-observation | 46 | Platform technical operation/source observation 只观察，不写 accounting fact。 |
-| bp04-application | 25 | BP04 directed application/reconciliation 消费 exact current decisions，无隐藏跨 owner transaction。 |
-| business-evidence | 19 | BusinessApplication evidence 只是输入，不是 accounting authority。 |
+| usage-recognition | 54 | Usage recognition/Entry application 使用 exact current inputs 与一个 immutable result。 |
+| usage-correction | 38 | Correction/reversal/unknown adjustment 保留 prior usage，追加 immutable correction 或 fail closed。 |
+| budget-authority | 142 | Budget authority/separation：每 budget fact 一个 owner，不跨 boundary borrow。 |
+| settlement-closure | 109 | Settlement scope/closure/finalization 与 reopen 各自 immutable decision；无 silent reopen。 |
+| platform-observation | 47 | Platform technical operation/source observation 是 Usage 的 accounting projection，不写其他 accounting fact。 |
+| bp04-application | 38 | BP04 directed application 消费一个 exact current semantic decision 并可靠应用；无隐藏跨 owner transaction。 |
+| business-evidence | 20 | BusinessApplication evidence 只是输入，不是 accounting authority。 |
 | failure-obligations | 16 | Required failure obligations fail closed；unknown 保持 unresolved。 |
 | revision-authority | 13 | Revision content/authority exact；不借旧 revision。 |
 | accounting-authority-map | 10 | Usage/Budget/Settlement owners 分离，无 aggregate writer。 |
 | acceptance-obligations | 8 | Acceptance obligations 在边界检查；不提升 maturity。 |
-| deferred-non-goals | 5 | Deferred concerns/non-goals 显式；不静默扩 scope。 |
-| adr-metadata | 27 | BP03R1 ADR identity/canonical payload/declaration metadata；不读 earlier package。 |
+| deferred-non-goals | 5 | Deferred concerns/non-goals 显式，由 BP03R2/R3/BP04/BP05 拥有；不静默扩 scope。 |
 
 全部 579 行仍 `c3_status=open`、`case_status=not_executed`；28 个 case_requirement 保持
-not_executed。
+not_executed，work.kind 标记为 case_requirement。
 
 ## Guard catalog
 
-`G-bp03r1-shared-identity`（107 父）约束 shared identity/lineage、revision authority、accounting map 与 deferred。
-`G-bp03r1-usage`（98 父）约束 usage recognition/Entry 与 correction/reversal。
-`G-bp03r1-budget`（133 父）约束 budget authority/separation。
-`G-bp03r1-settlement`（100 父）约束 settlement scope/closure/finalization。
-`G-bp03r1-bp04-application`（90 父）约束 platform observation、BP04 application 与 business evidence。
-`G-bp03r1-failure-acceptance`（24 父）约束 required failure 与 acceptance obligations。
+`G-bp03r1-shared-identity`（79 父）约束 shared accounting identity/lineage。
+`G-bp03r1-usage-recognition`（54 父）约束 usage recognition/Entry application。
+`G-bp03r1-usage-correction`（38 父）约束 correction/reversal/unknown adjustment。
+`G-bp03r1-budget`（142 父）约束 budget authority/separation。
+`G-bp03r1-settlement`（109 父）约束 settlement scope/closure/finalization/reopen。
+`G-bp03r1-platform-observation`（47 父）约束 platform observation 是 Usage accounting projection。
+`G-bp03r1-bp04-application`（38 父）约束 BP04 directed application/reconciliation。
+`G-bp03r1-business-evidence`（20 父）约束 BusinessApplication evidence 只是输入。
+`G-bp03r1-failure`（16 父）约束 required failure obligations。
+`G-bp03r1-revision-authority`（13 父）约束 revision content/authority。
+`G-bp03r1-accounting-map`（10 父）约束 accounting authority map。
+`G-bp03r1-acceptance`（8 父）约束 acceptance obligations。
 
-6 个 guard 是 6 类实际消费条件；adr-metadata 27 父未建立跨域 guard，按来源保留。guard 是条件
-索引，不是 phase 覆盖证明。
+12 个 guard 覆盖 574 父；deferred-non-goals 5 父为跨 owner 边界，未建立跨域 guard，按来源保留。
+guard 是条件索引，不是 phase 覆盖证明。
 
 ## 验证范围
 

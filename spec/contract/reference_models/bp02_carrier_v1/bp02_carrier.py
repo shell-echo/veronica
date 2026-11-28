@@ -22,7 +22,7 @@ class DecisionCarrier:
     def __init__(self):
         self.heads = {}
 
-    def bind(self, bindings, expected_absence):
+    def bind(self, bindings, expected_absence, expected=None):
         if not isinstance(bindings, dict):
             raise Rejection("absent-dimension")
         for name in BINDINGS:
@@ -30,6 +30,10 @@ class DecisionCarrier:
                 raise Rejection("binding-missing")
         if expected_absence is None:
             raise Rejection("absent-dimension")
+        if expected is not None:
+            for name in BINDINGS:
+                if expected.get(name) != bindings.get(name):
+                    raise Rejection("binding-mismatch")
         return digest(["decision", [bindings[n] for n in BINDINGS], expected_absence])
 
     def co_commit(self, decision, local_successor, claim, intent):

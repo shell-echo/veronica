@@ -11,7 +11,7 @@ runtime/Gate、C4–C7 或成熟度。
 
 ## Coverage（50 父逐项）
 
-12 encoded / 24 partial / 14 out-of-scope。判据：encoded = 专用谓词；partial = 仅通用前置/部分检查；
+12 encoded / 25 partial / 13 out-of-scope。判据：encoded = 专用谓词；partial = 仅通用前置/部分检查；
 out = 无代码路径；均未关闭。
 
 | parent | work | phase | status | note |
@@ -45,7 +45,7 @@ out = 无代码路径；均未关闭。
 | O-02-0741 | R5W-0696 | cross-owner-boundary | out | not modeled |
 | O-02-0742 | R5W-0697 | cross-owner-boundary | partial | subset only |
 | O-02-0743 | R5W-0698 | cross-owner-boundary | out | not modeled |
-| O-02-0744 | R5W-0699 | cross-owner-boundary | out | not modeled |
+| O-02-0744 | R5W-0699 | cross-owner-boundary | partial | subset only |
 | O-02-0745 | R5W-0700 | public-target-baseline | partial | subset only |
 | O-02-0746 | R5W-0701 | public-target-baseline | partial | subset only |
 | O-02-0747 | R5W-0702 | public-target-baseline | partial | subset only |
@@ -69,7 +69,7 @@ out = 无代码路径；均未关闭。
 
 ## What the model actually encodes
 
-- bind：11 项绑定非空；expected_absence 非 None。
+- bind：11 项绑定非空；expected_absence 非 None；expected 提供时逐项比对，替换 → binding-mismatch。
 - co_commit：decision/local_successor/claim/intent 全真。
 - replay：same key/payload 同 outcome；changed payload/outcome → replay-conflict。
 - negative_is_not_transition：denied/unresolved 不得声称 positive head。
@@ -91,7 +91,6 @@ Python 3.9。
 ## Boundaries
 
 - reference model，不是真实执行；issuer/binding/target 是 fixture premise。
-- 948 行 bp02 C3 全 open；50 父（12 encoded/24 partial）有本片子覆盖、14 父 out；本片未动 8,550 父；
-  其余 898 个 bp02 父（artifact 218、identity 216、module 150、architecture-cases 130、test 111、
-  offering 73 等）与 8,332 个其他域父仍 open。
+- 948 行 bp02 C3 全 open；50 父（12 encoded/25 partial）有本片子覆盖、13 父 out；本片未动 8,550 父；
+  其余 946 个 bp02 父（898 表内 + 48 provider 表）与 7,604 个非 bp02 父仍 open。
 - 不可由本页提升 C3 完成、C4–C7、Gate、runtime 或生产成熟度。

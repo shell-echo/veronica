@@ -44,6 +44,14 @@ def missing_binding():
 
 
 @case
+def replaced_binding_rejected():
+    expected = bindings()
+    changed = bindings(); changed["actor"] = "mallory"
+    expect("binding-mismatch", DecisionCarrier().bind, changed, True, expected)
+    assert len(DecisionCarrier().bind(bindings(), True, expected)) == 64
+
+
+@case
 def absent_expected_absence():
     expect("absent-dimension", DecisionCarrier().bind, bindings(), None)
 

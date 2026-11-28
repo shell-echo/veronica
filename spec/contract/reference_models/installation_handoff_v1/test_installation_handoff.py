@@ -25,7 +25,8 @@ def expect(code, fn, *a, **k):
 
 def consume(p, **over):
     args = dict(consumer="c1", expected_consumer="c1", lineage_current=True, bp03_current=True,
-                closure=True, claim=True, publication=True, audits=True)
+                lineage_closure=True, bp03_closure=True, claim=True, publication=True,
+                audits=[True, True])
     args.update(over)
     return p.consume(**args)
 
@@ -41,26 +42,30 @@ def wrong_consumer_rejected():
 
 
 @case
-def stale_handoff_rejected():
-    expect("handoff-not-converged", consume, Handoff(), closure=False)
+def each_single_fault_rejected():
+    for over in ({"lineage_current": False}, {"bp03_current": False},
+                 {"lineage_closure": False}, {"bp03_closure": False},
+                 {"claim": False}, {"publication": False}, {"audits": [True, False]}):
+        expect("handoff-not-converged", consume, Handoff(), **over)
 
 
 @case
 def unknown_handoff_rejected():
     expect("unknown-handoff", consume, Handoff(), publication=None)
+    expect("unknown-handoff", consume, Handoff(), audits=[])
 
 
 @case
-def revalidate_all_current():
+def revalidate_boundaries():
     p = Handoff()
-    assert p.revalidate("Lineage Authority", True, True, True, True, True) is True
-    assert p.revalidate("BP03 Authorization Authority", True, True, True, True, True) is True
+    assert p.revalidate("Lineage Authority", "handoff_read", True, True, True, True, True) == p.revalidate("Lineage Authority", "handoff_read", True, True, True, True, True)
+    expect("unknown-boundary", p.revalidate, "Lineage Authority", "other", True, True, True, True, True)
 
 
 @case
 def revalidate_stale_rejected():
-    expect("stale-current", Handoff().revalidate, "Lineage Authority", False, True, True, True, True)
-    expect("absent-dimension", Handoff().revalidate, "Lineage Authority", None, True, True, True, True)
+    expect("stale-current", Handoff().revalidate, "Lineage Authority", "handoff", False, True, True, True, True)
+    expect("absent-dimension", Handoff().revalidate, "Lineage Authority", "handoff", None, True, True, True, True)
 
 
 @case
@@ -69,13 +74,14 @@ def final_read_exact_recipient_and_representation():
     assert p.final_read("r1", "r1", ["repr-1"], ["repr-1"], "read") is True
     expect("wrong-recipient", p.final_read, "r2", "r1", ["repr-1"], ["repr-1"], "read")
     expect("representation-mismatch", p.final_read, "r1", "r1", ["repr-2"], ["repr-1"], "read")
+    expect("representation-mismatch", p.final_read, "r1", "r1", [], [], "read")
 
 
 @case
-def final_read_no_write_or_general():
+def final_read_only_read_privilege():
     p = Handoff()
-    expect("final-read-not-privileged", p.final_read, "r1", "r1", ["repr-1"], ["repr-1"], "write")
-    expect("final-read-not-privileged", p.final_read, "r1", "r1", ["repr-1"], ["repr-1"], "general-read")
+    for privilege in (None, "write", "general-read", "admin"):
+        expect("final-read-not-privileged", p.final_read, "r1", "r1", ["repr-1"], ["repr-1"], privilege)
 
 
 def main():

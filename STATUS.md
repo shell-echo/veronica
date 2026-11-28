@@ -1,8 +1,8 @@
 # Veronica 项目状态
 
 [CT375 installation handoff/handoff-read limited C3 reference model](plans/CT375_INSTALLATION_HANDOFF_C3.md)
-`in_progress`：installation handoff 17 + handoff_read 15 的 reference-model（10 encoded/22 partial）
-与 8 个测试；不声明真实 source/current、读取、事务、fencing、runtime/Gate 或成熟度。
+`in_progress`：installation handoff 17 + handoff_read 15 的 reference-model（10 encoded/21 partial/
+1 out）与 8 个测试；不声明真实 source/current、读取、事务、fencing、runtime/Gate 或成熟度。
 
 [CT374 installation before-seed limited C3 reference model](plans/CT374_INSTALLATION_SEED_C3.md)
 `accepted`（limited reference-model C3；C3 全域 open）：installation before_seed 66 父的 reference-model

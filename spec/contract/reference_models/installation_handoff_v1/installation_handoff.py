@@ -4,7 +4,7 @@ import hashlib
 import json
 
 OWNERS = ("Lineage Authority", "BP03 Authorization Authority")
-NO_WRITE_CHECKS = ("write", "general-read")
+BOUNDARIES = ("handoff", "handoff_read")
 
 
 class Rejection(Exception):
@@ -22,35 +22,44 @@ class Handoff:
     def __init__(self):
         self.reads = []
 
-    def consume(self, consumer, expected_consumer, lineage_current, bp03_current, closure, claim, publication, audits):
+    def consume(self, consumer, expected_consumer, lineage_current, bp03_current,
+                lineage_closure, bp03_closure, claim, publication, audits):
         if not consumer or not expected_consumer:
             raise Rejection("absent-dimension")
         if consumer != expected_consumer:
             raise Rejection("wrong-consumer")
-        for value in (lineage_current, bp03_current, closure, claim, publication, audits):
+        for value in (lineage_current, bp03_current, lineage_closure, bp03_closure, claim, publication):
             if value is None:
                 raise Rejection("unknown-handoff")
             if not value:
                 raise Rejection("handoff-not-converged")
-        return digest(["consume", consumer, lineage_current, bp03_current, closure, claim, publication, audits])
+        if not isinstance(audits, (list, tuple)) or not audits or None in audits:
+            raise Rejection("unknown-handoff")
+        if not all(audits):
+            raise Rejection("handoff-not-converged")
+        return digest(["consume", consumer, lineage_current, bp03_current, lineage_closure,
+                       bp03_closure, claim, publication, list(audits)])
 
-    def revalidate(self, owner, delegation_current, material_current, claim_continuity, lineage_current, bp03_current):
+    def revalidate(self, owner, boundary, delegation_current, material_current, claim_continuity,
+                   lineage_current, bp03_current):
         if owner not in OWNERS:
             raise Rejection("unknown-owner")
+        if boundary not in BOUNDARIES:
+            raise Rejection("unknown-boundary")
         for value in (delegation_current, material_current, claim_continuity, lineage_current, bp03_current):
             if value is None:
                 raise Rejection("absent-dimension")
             if not value:
                 raise Rejection("stale-current")
-        return True
+        return digest(["revalidate", owner, boundary])
 
-    def final_read(self, recipient, expected_recipient, representations, expected_representations, write_or_general):
+    def final_read(self, recipient, expected_recipient, representations, expected_representations, privilege):
         if not recipient or not expected_recipient:
             raise Rejection("absent-dimension")
         if recipient != expected_recipient:
             raise Rejection("wrong-recipient")
-        if list(representations) != list(expected_representations):
+        if not representations or list(representations) != list(expected_representations):
             raise Rejection("representation-mismatch")
-        if write_or_general in NO_WRITE_CHECKS:
+        if privilege != "read":
             raise Rejection("final-read-not-privileged")
         return True

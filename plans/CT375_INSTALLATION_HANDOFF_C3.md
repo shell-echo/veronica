@@ -37,7 +37,7 @@ Docker 本机不可用，按用户规则使用本机 Python 3.9。
 C4–C7 与成熟度继续未闭。模型与测试只证明 32 父的部分谓词。
 
 当前候选已生成：`installation_handoff.py`、`test_installation_handoff.py`、`README.md`，8 个 case 全
-PASS；`R36_INSTALLATION_HANDOFF_C3.md` 记录 32 父矩阵（10/22/0）。独立审查尚未完成，CT375 仍不能
+PASS；`R36_INSTALLATION_HANDOFF_C3.md` 记录 32 父矩阵（10/21/1）。独立审查尚未完成，CT375 仍不能
 accepted。
 
 ## Rollback and residual risk

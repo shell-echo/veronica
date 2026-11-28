@@ -1,9 +1,9 @@
 # Veronica 项目状态
 
 [CT366 bp00 package remaining parent semantics](plans/CT366_BP00_PACKAGE_REMAINING_PARENT_SEMANTICS.md)
-`in_progress`：已建 bp00 206 个仅早期 package/ADR 父的 disposition/work、252 source、3 guard；
-当前盘点 13 张原父表与 31 张处置表。206 行全 C3 open；不把结构一致当成本片完成。真实
-source/current、读取、事务、runtime/Gate 未闭。
+`accepted`（C2 处置；C3 全 open）：已建 bp00 206 个仅早期 package/ADR 父的 disposition/work、
+252 source、3 guard；当前盘点 13 张原父表与 31 张处置表。206 行全 C3 open。真实 source/current、
+读取、事务、runtime/Gate 未闭。
 
 [CT365 r31 OAD remaining parent semantics](plans/CT365_R31_OAD_REMAINING_PARENT_SEMANTICS.md)
 `accepted`（C2 处置；C3 全 open）：已建 r31 OAD 379 父的 disposition/work、162 source、10 guard；

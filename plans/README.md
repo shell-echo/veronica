@@ -1,8 +1,8 @@
 # 实施切片计划索引
 
 [CT366 bp00 package remaining parent semantics](CT366_BP00_PACKAGE_REMAINING_PARENT_SEMANTICS.md)
-`in_progress`：已建 bp00 206 个仅早期 package/ADR 父的 disposition/work、252 source、3 guard
-（复用 r36_bp00_sources），保留 C3 开放，不把结构一致当作 C3 完成。
+`accepted`（C2 处置；C3 全 open）：已建 bp00 206 个仅早期 package/ADR 父的 disposition/work、
+252 source、3 guard（复用 r36_bp00_sources），保留 C3 开放；两位独立复核 P1/P2=0/0。
 
 [CT365 r31 OAD remaining parent semantics](CT365_R31_OAD_REMAINING_PARENT_SEMANTICS.md)
 `accepted`（C2 处置；C3 全 open）：已建 r31 OAD 379 父的 disposition/work、162 source、10 guard

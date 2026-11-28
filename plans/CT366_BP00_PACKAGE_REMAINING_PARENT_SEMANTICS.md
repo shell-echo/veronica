@@ -1,6 +1,6 @@
 # CT366 bp00 Package/ADR 剩余父当前语义处置
 
-`in_progress`。目标：按 accepted r36 当前规范处置 bp00 的 206 个仅早期父（`r34_package_disposition.csv`
+`accepted`（C2 处置；C3 全 open）。目标：按 accepted r36 当前规范处置 bp00 的 206 个仅早期父（`r34_package_disposition.csv`
 的 206 个 O-00-*），覆盖 ADR Decision/Consequences、Required fixtures、Explicit selection/portable
 resolution、Standalone snapshot、Revision/snapshot packaging 等 package 边界。全部行保持 C3 open 与
 case not executed。
@@ -45,7 +45,19 @@ source/work/parent/guard direct 列对、case not_executed、CSV UTF-8/LF/列宽
 当前候选已生成：disposition 206 行×27 列、work 206 行×21 列、source 252 行×22 列、guard
 3 行×14 列；3 phase（adr-metadata 141、fixtures 38、package-boundary 27）；206 行全
 open/not_executed；source 复用 r36_bp00_sources；source↔work↔parent↔guard direct 列对、CSV
-UTF-8/LF/列宽/round-trip 均通过。独立审查尚未完成，CT366 仍不能 accepted。
+UTF-8/LF/列宽/round-trip 均通过。
+
+## Acceptance
+
+- 两位未参与写入者的 independent reviewer 读取精确 candidate `5637928c`：语义 P1/P2=0/0；
+  结构 P1/P2=0/0。
+- P1（MR-U0003/MR-U0002 被重新 direct）已修复：改 context 且 context_work_ids 按 unit 纠正
+  （MR-U0002=PK2-W0174；MR-U0003=PK2-W0008|PK2-W0138）。
+- 最终 candidate：206 父、16 列、252 source（250 有锚点 + 2 superseded/context）、3 phase、
+  3 guard、206 行全 open/not_executed；206+876+11=1093。
+- P3 residual：applicability 为固定 legacy 标记（读第 8 列）、adr-metadata 命名、guard unknown/replay
+  模板、inventory 沿革。均不改变集合/字节/C2。
+- C3 全 open；真实 source/current、合法读取、持久事务、fencing、runtime/Gate 与生产成熟度未闭。
 
 ## Rollback, deviations and residual risk
 

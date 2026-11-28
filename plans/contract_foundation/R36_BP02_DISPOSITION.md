@@ -17,8 +17,9 @@
 395 个原 source unit 包含 member03 117、member09 61、DECISIONS 217。当前 source 逐区间
 读取 r36 文件，保留原文字和 current_text。member03 与 member09 的新增配置/生命周期内容
 按当前行定位。DECISIONS 使用每个 canonical START/END 边界。BP02-004-R2 和 BP02R3-001-R2
-的 revision/current identity 变化单列，不能沿用旧 R1 marker。source 表追加 `current_adr_id`，
-其中 8 个 current edit 包含成员 revision identity 变化和两组 R2 的 marker/identity 行。
+的 revision/current identity 变化单列，不能沿用旧 R1 marker。source 表追加 `current_adr_id`：
+217 个 DECISIONS 行全部按 canonical block 写入（R2 块 23/13 行），其中 8 个 current edit
+包含成员 revision identity 变化和两组 R2 的 marker/identity 行。
 
 ## 当前 phase、owner 与边界
 
@@ -90,5 +91,5 @@ phase 按当前来源的规范主题定位。94 个精确 `source architecture c
 case owner，G-architecture-case）与 36 个 required architecture case
 （original_type_scoped_requirement，域 guard 与 exact BP02 owner）合计 130 个 case_requirement：
 计数相同但模型不同，不能合并语义。CT356 的 28 行修正是部分修正；独立审查仍发现 owner/phase
-冲突，见 [CT356 计划的 open findings](CT356_R36_BP02_REMAINING_PARENT_SEMANTICS.md#independent-review-findings-open)。
+冲突，见 [CT356 计划的 open findings](../CT356_R36_BP02_REMAINING_PARENT_SEMANTICS.md#independent-review-findings-open)。
 本页不能作为 accepted 依据。

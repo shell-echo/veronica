@@ -63,8 +63,9 @@ offering 74、test 139、architecture-cases 130。独立审查已完成；结构
 
 ## Independent review findings (open)
 
-独立语义/结构审查读取 immutable candidate `6755ab4b`。结构 reviewer 结论 P1/P2/P3=0/1/4，
-语义 reviewer 结论 P1/P2/P3=1/5/7。以下未关闭即不得 accepted：
+独立语义/结构审查读取 immutable candidate `6755ab4b`。语义 reviewer 原始计数 P1/P2/P3=1/5/7，
+未闭为 1/4/6；结构 reviewer 首轮 0/1/4（其 P2-1 与 4 个 P3 已在 `d3e56c58` 复核关闭），
+第二轮 0/0/4 文档 P3（已在本次修正）。以下未闭项按语义 reviewer 原始编号列出：
 
 - **P1-1 Provider reference/binding owner/phase**：33 父（O-02-0182..O-02-0212、
   O-02-0797/O-02-0798）的 current_owner/phase 为 Capability Governance / identity，与 accepted
@@ -79,20 +80,26 @@ offering 74、test 139、architecture-cases 130。独立审查已完成；结构
 - **P2-3 common governed-decision**：O-02-0414..O-02-0434、O-02-0976 被收窄为 module owner，
   与跨 owner common rule 及 G-artifact/G-offering guard 证据冲突。
 - **P2-4 deferred concerns**：O-02-0740..O-02-0744 归 test，缺少该 phase 依据。
-- **P3-1**：193/395 source unit 的 direct_work_ids 与 context_work_ids 有交集（CT314 为 0），
-  与 “direct/context 分开” 的表述不一致，放大了 context 边。
-- **P3-2**：22 个 qualification 父的 current_applicability 仍含 “当前r29显式zero target”，
-  与 current_revision=0036 并列时需说明它是原值逐字保留，不是 r36 重推导。
-- **P3-3**：O-02-0411/O-02-0412 的 artifact phase 与 “ownership/deferred surface” 来源段
-  缺少直接依据。
-- **P3-4**：130 个 case requirement 实为两种模型（94 非平台 case owner/G-architecture-case；
-  36 original_type_scoped_requirement/域 guard），计数相同但不能合并语义（已在
-  R36_BP02_DISPOSITION.md 说明）。
+- **P3-2（原始）**：193/395 source unit 的 direct_work_ids 与 context_work_ids 有交集
+  （960 对，CT314 为 0），与 “direct/context 分开” 的表述不一致，放大了 context 边。
+- **P3-3（原始）**：130 个 case requirement 实为两种模型（94 非平台 case owner/
+  G-architecture-case；36 original_type_scoped_requirement/域 guard），计数相同但不能合并语义
+  （已在 R36_BP02_DISPOSITION.md 说明）。
+- **P3-4（原始）**：243/948 work 行无任何 guard，且同一来源序列内不一致（O-02-0208 有 guard、
+  O-02-0204..0207/0209..0211 无）；guard 反向集合通过不等于 phase 边界有 guard 证据。
+- **P3-5（原始）**：22 个 qualification 父的 current_applicability 仍含 “当前r29显式zero
+  target”，与 current_revision=0036 并列时需说明它是原值逐字保留，不是 r36 重推导。
+- **P3-6（原始）**：O-02-0411/O-02-0412 的 artifact phase 与 “ownership/deferred surface”
+  来源段缺少直接依据。
+- **P3-7（原始）**：phase 归属理由需随 P1/P2 的新 owner/phase 边界重写；当前页只保留
+  “部分修正” 说明。
 
-已在本轮关闭：文档 phase 计数（245/220/140/74/139/130）、4→36 聚合计数、MD-U0610 清单、
-definition_gap 措辞、`current_adr_id` 184 行补全、948 行 replay “ordinary read lawful” 越界
-表述。上述 P1/P2 需要重新推导 owner/phase 边界（可能新增 Provider reference/binding 与
-common-rule phase），属于本片停止条件；CT356 保持 in_progress，不提交 accepted 状态。
+已关闭：语义 P2-5（replay “ordinary read lawful” 越界，948 行改为 “independently governed and
+unproven”）、语义 P3-1（MD-U0610 清单）；结构 P2-1（current_adr_id 217/217）；结构首轮
+P3-1..P3-4（MD-U0610、4→36、handoff 过期、definition_gap）与第二轮 P3-1..P3-4（链接、
+handoff 状态、current_adr_id 说明、计数对账）。上述 P1/P2 需要重新推导
+owner/phase 边界（可能新增 Provider reference/binding 与 common-rule phase），属于本片停止
+条件；CT356 保持 in_progress，不提交 accepted 状态。
 
 ## Handoff for the next agent
 

@@ -34,7 +34,15 @@ dispatchability not inferred、bp03 fail closed。
 C4–C7 与成熟度继续未闭。模型与测试只证明 14 父的部分谓词、116 父 out。
 
 当前候选已生成：`bp02_architecture.py`、`test_bp02_architecture.py`、`README.md`，7 个 case 全 PASS；
-`R36_BP02_ARCHITECTURE_C3.md` 记录 130 父矩阵（0/14/116）。独立审查尚未完成，CT385 仍不能 accepted。
+`R36_BP02_ARCHITECTURE_C3.md` 记录 130 父矩阵（0/14/116）。
+
+## Acceptance
+
+- 结构 reviewer 指出 encoded/partial 与代码不符、同义父状态不一；语义 reviewer 指出 classification
+  域应为五类。已修：CLASSES 五类（public 拒绝）、矩阵 0/14/116、7 个 case（含 absent）。
+- 本切片只声明 14 父的部分谓词、116 父 out；948 行 bp02 c3_status/case_status 不变（全 open）。
+- P3 residual：浅层谓词、-O 假绿、重复父规则、member02 引用；均不提升 C3。
+- C3 全域、真实 source/current、合法读取、持久事务、fencing、runtime/Gate 与生产成熟度未闭。
 
 ## Rollback and residual risk
 

@@ -1,7 +1,7 @@
 # Veronica 项目状态
 
 [CT358 original installation remaining parent semantics](plans/CT358_INSTALLATION_REMAINING_PARENT_SEMANTICS.md)
-`in_progress`：已建原安装 214 父的 disposition/work、88 source、4 guard；当前盘点 13 张原父表
+`accepted`（C2 处置；C3 全 open）：已建原安装 214 父的 disposition/work、88 source、6 guard；当前盘点 13 张原父表
 与 23 张处置表。source 87 literal/1 edit，214 行全 C3 open、226 case not_executed；不把结构
 一致或 case 数当成本片完成。真实 source/current、读取、事务、fencing、runtime/Gate 未闭。
 

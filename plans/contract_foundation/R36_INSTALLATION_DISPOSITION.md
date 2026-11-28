@@ -16,8 +16,8 @@ source 表是 [r36_installation_sources.csv](traceability/r36_installation_sourc
 [r34_installation_cases.csv](traceability/r34_installation_cases.csv)，全部保持 not_executed。
 
 88 source：87 literal_equal、1 blueprint_revision_or_current_edit（IN34-S026 从 member01:26 映射
-到 r36 member01:27；r36 该 Operation Authorization 行原位改写，新增的是 member01:26 Memory 与
-:31 Provider 行）。DECISIONS source 按 current_adr_id 的 ADR block + 行号定位；S039/S041 的
+到 r36 member01:27；r36 该 Operation Authorization 行原位改写，新增的是 member01:26 Memory、
+:31 Provider 与 :39 Witness 行）。DECISIONS source 按 current_adr_id 的 ADR block + 行号定位；S039/S041 的
 `### Context`/`### Decision` 重复出现，已按 ADR-BP03-001-R6 block 定位到 1483/1493。current_owner
 取 fact_owner，current_phase 取原安装 phase，current_applicability 逐父记录 phase/binding_role/
 subject/required_when。
@@ -27,15 +27,15 @@ subject/required_when。
 | phase | 父项数 | 语义边界 |
 |---|---:|---|
 | before_seed | 66 | seed 前必须有 exact external commissioning mandate/authority/designation 与验证/currentness 路径。 |
-| owner_closure | 20 | 各 owner 关闭自己的 fact/boundary，不代写或推断他人。 |
+| owner_closure | 20 | 各 owner 关闭自己的 fact/boundary，并独立重验其适用 current 输入（五项 current），不代写或推断他人。 |
 | handoff | 17 | handoff 携带 exact refs/current context，无隐藏 cross-owner commit。 |
 | lineage_write | 15 | Lineage 只写 canonical actor/identity/lineage roots。 |
 | handoff_read | 15 | handoff read 认证 currentness 与 disclosure，不扩权。 |
 | bp03_write | 13 | BP03 只写 authorization/root policy facts。 |
-| actual_consumption | 11 | actual consumer 只用其 exact current boundary，不预称 effect。 |
+| actual_consumption | 11 | actual consumer 只用其 exact current boundary，不预称 effect；含 leaf-current（旧签名/token/PID/cached claim 不替 current）与 leaf-continuity（clone/empty replacement 不是新 installation）。 |
 | input_read | 9 | input read 保 exact source/currentness/disclosure boundary。 |
 | resume | 9 | resume 使用 exact current inputs；stale/unknown 阻断。 |
-| review | 8 | review 只记录观察，不转移 authority。 |
+| review | 8 | review 只记录观察，不转移 authority；含 leaf-maturity（fixture/review 不升级为 installation/maturity）。 |
 | audit_append | 8 | audit append 只追加，不写被审计状态。 |
 | recovery | 7 | recovery 保 committed facts/exact current，不重放 effect。 |
 | bp03_prepare | 6 | BP03 只准备自己的 policy/root inputs，不 seed。 |
@@ -62,7 +62,7 @@ normal/single_fault 逐父取自对应 case 的 expected_oracle/single_fault（2
 ## 验证范围
 
 CT358 验证 214 父集合、原 17 列逐值保留、88 source current_text 与 r36 字节一致（87 literal/1 edit）、
-source/work/parent/guard direct 双向集合一致、226 case 全部 not_executed、work normal 26 distinct/
+24 个被 work 引用的 source 与 work/parent/guard direct 双向一致（64 个 metadata/dependency source 无 work 链接，空集）；226 case 全部 not_executed、work normal 26 distinct/
 single_fault 162 distinct、CSV UTF-8/LF/固定列宽/
 round-trip、路径与 `git diff --check`。所有结果只证明本片材料一致性，不证明 C3 case 执行或真实
 运行前提。

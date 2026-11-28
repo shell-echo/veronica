@@ -1,6 +1,6 @@
 # CT374 installation before-seed limited C3 reference model
 
-`in_progress`。目标：为 installation 的 **before_seed 66 父**建立有限 C3 参考模型与测试：唯一 fresh
+`accepted`（limited reference-model C3；C3 全域仍 open）。目标：为 installation 的 **before_seed 66 父**建立有限 C3 参考模型与测试：唯一 fresh
 installation、external authority designation（repo ownership/key possession/provider admin/self-signed
 不提供 delegation）、20 维 mandate 由 Lineage 与 BP03 各自独立核验且缺失非 wildcard、one-use claim/
 seed 真正未初始化。范围仅 reference model，不声明真实 source/current、读取、事务、fencing、

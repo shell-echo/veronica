@@ -24,29 +24,29 @@ def expect(code, fn, *a, **k):
 
 
 @case
-def applies():
+def applies_three_classes():
     p = Applicability()
-    assert len(p.applies("R1", "subject", "required", "n/a")) == 64
-    assert len(p.applies("R1", "subject", "not_applicable", "no scope")) == 64
+    assert len(p.applies("R1", "s", "required", False, "reason", False)) == 64
+    assert len(p.applies("R1", "s", "not_applicable", True, "reason", False)) == 64
+    assert p.applies("R1", "s", "unresolved", False, "reason", False)[0] == "unresolved"
+    expect("self-report-not-authority", p.applies, "R1", "s", "required", False, "r", True)
 
 
 @case
-def not_applicable_needs_justification():
+def not_applicable_needs_rule():
     p = Applicability()
-    expect("not-applicable-needs-justification", p.applies, "R1", "s", "not_applicable", "")
+    expect("not-applicable-needs-accepted-rule", p.applies, "R1", "s", "not_applicable",
+           False, "reason", False)
+    expect("not-applicable-needs-reason", p.applies, "R1", "s", "not_applicable", True, "", False)
 
 
 @case
-def unknown_rejected():
+def no_broadening():
     p = Applicability()
-    expect("unknown-not-applicable", p.applies, "R1", "s", "unknown", "?")
-
-
-@case
-def inheritance():
-    p = Applicability()
-    assert p.no_inheritance("required", "required") is True
-    expect("cannot-narrow-inherit", p.no_inheritance, "required", "not_applicable")
+    assert p.no_broadening("required", "required", False) is True
+    assert p.no_broadening("required", "not_applicable", True) is True
+    expect("cannot-broaden-without-rule", p.no_broadening, "required", "not_applicable", False)
+    expect("unresolved-parent", p.no_broadening, "required", "unresolved", False)
 
 
 def main():

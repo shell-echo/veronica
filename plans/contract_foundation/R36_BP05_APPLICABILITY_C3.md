@@ -1,9 +1,10 @@
 # r36 bp05 applicability limited C3 reference model
 
 本页记录 CT420 对 bp05 **applicability 141 父**的 limited C3 reference model：required/not_applicable/
-unknown 三分类；not_applicable 需显式理由；unknown 不供给适用性；不得从 not_applicable 收窄继承。
+unresolved 三分类；not_applicable 需 accepted rule + 理由；self-report 拒绝；required→not_applicable
+需 rule（不得无据放宽）；unresolved 父 fail closed。
 不覆盖任何父专属要求（仅通用 fixture），也不声明真实 source/current、读取、持久事务、fencing、
-runtime/Gate、C4–C7 或成熟度。权威：ADR-BP05 系列 / member05。
+runtime/Gate、C4–C7 或成熟度。权威：member10:126-137 + member00:179-201 + ADR-BP05-001-R2；member05 仅背景。
 
 ## Coverage（141 父逐项）
 
@@ -156,8 +157,8 @@ runtime/Gate、C4–C7 或成熟度。权威：ADR-BP05 系列 / member05。
 
 ## What the model checks (all shallow/generic)
 
-- applies：三分类、not_applicable 理由、unknown 拒绝。
-- no_inheritance：不能从 not_applicable 收窄为 required。
+- applies：三分类、self-report 拒绝、not_applicable 需 rule + 理由、unresolved 不供给适用性。
+- no_broadening：unresolved 父拒绝；required 从 not_applicable 放宽需 accepted rule。
 
 未编码：每个 requirement 的具体适用条件、subject 分支、证据与评估方法。
 

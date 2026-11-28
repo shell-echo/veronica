@@ -3,7 +3,7 @@
 import hashlib
 import json
 
-CLASSES = ("required", "not_applicable", "unknown")
+CLASSES = ("required", "not_applicable", "unresolved")
 
 
 class Rejection(Exception):
@@ -21,18 +21,29 @@ class Applicability:
     def __init__(self):
         pass
 
-    def applies(self, requirement, subject, klass, justification):
-        if not requirement or not subject or klass not in CLASSES or justification is None:
+    def applies(self, requirement, subject, klass, accepted_rule, reason, self_report):
+        if not requirement or not subject or klass not in CLASSES:
             raise Rejection("absent-dimension")
-        if klass == "not_applicable" and not justification:
-            raise Rejection("not-applicable-needs-justification")
-        if klass == "unknown":
-            raise Rejection("unknown-not-applicable")
-        return digest(["applies", requirement, subject, klass, justification])
+        if accepted_rule is None or reason is None or self_report is None:
+            raise Rejection("absent-dimension")
+        if self_report:
+            raise Rejection("self-report-not-authority")
+        if klass == "required":
+            return digest(["applies", requirement, subject, klass, reason])
+        if klass == "not_applicable":
+            if not accepted_rule:
+                raise Rejection("not-applicable-needs-accepted-rule")
+            if not reason:
+                raise Rejection("not-applicable-needs-reason")
+            return digest(["applies", requirement, subject, klass, accepted_rule, reason])
+        return ("unresolved", digest(["applies", requirement, subject, klass, reason]))
 
-    def no_inheritance(self, child_class, parent_class):
-        if child_class not in CLASSES or parent_class not in CLASSES:
+    def no_broadening(self, child_class, parent_class, accepted_rule):
+        if child_class not in CLASSES or parent_class not in CLASSES or accepted_rule is None:
             raise Rejection("absent-dimension")
+        if parent_class == "unresolved":
+            raise Rejection("unresolved-parent")
         if child_class == "required" and parent_class == "not_applicable":
-            raise Rejection("cannot-narrow-inherit")
+            if not accepted_rule:
+                raise Rejection("cannot-broaden-without-rule")
         return True

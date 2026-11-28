@@ -1,8 +1,8 @@
 # 实施切片计划索引
 
 [CT420 bp05 applicability limited C3 reference model](CT420_BP05_APPLICABILITY_C3.md)
-`in_progress`：bp05 applicability 141 父的 reference-model 与 4 个测试（0 encoded/0 partial/141 out）；
-不声明真实 source/current、runtime/Gate 或成熟度。
+`accepted`（limited reference-model C3；C3 全域 open）：bp05 applicability 141 父的
+reference-model 与 3 个测试（0 encoded/0 partial/141 out）。
 
 [CT419 bp04 TF00/fixtures limited C3 reference model](CT419_BP04_TF00_C3.md)
 `accepted`（limited reference-model C3；C3 全域 open）：bp04 TF00 hypothesis/declaration/experiment

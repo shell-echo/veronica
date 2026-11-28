@@ -31,7 +31,8 @@ class GrantIssuance:
             raise Rejection("inputs-not-current")
         if decision == "unresolved":
             raise Rejection("unresolved-not-permit")
-        return digest(["oad", issuer, operation, decision])
+        outcome = "authorized" if decision == "authorized" else "denied"
+        return {"decision": outcome, "token": digest(["oad", issuer, operation, decision])}
 
     def oad_is_not_effect(self, claims_dispatch_or_complete):
         if claims_dispatch_or_complete:

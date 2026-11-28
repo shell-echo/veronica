@@ -26,8 +26,17 @@ def expect(code, fn, *a, **k):
 @case
 def only_bp03_issues_oad():
     p = GrantIssuance()
-    assert len(p.authorize("BP03 Authorization Authority", "op", True, "authorized")) == 64
+    out = p.authorize("BP03 Authorization Authority", "op", True, "authorized")
+    assert out["decision"] == "authorized" and len(out["token"]) == 64
     expect("only-bp03-issues-oad", p.authorize, "grant-issuer", "op", True, "authorized")
+
+
+@case
+def denied_is_distinct_and_not_permit():
+    denied = GrantIssuance().authorize("BP03 Authorization Authority", "op", True, "denied")
+    allowed = GrantIssuance().authorize("BP03 Authorization Authority", "op", True, "authorized")
+    assert denied["decision"] == "denied"
+    assert denied["token"] != allowed["token"]
 
 
 @case

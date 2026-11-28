@@ -1,7 +1,7 @@
 # r36 bp02 architecture-cases limited C3 reference model
 
 本页记录 CT385 对 bp02 architecture-cases 130 父的 limited C3 reference model：Port/Profile
-classification 必须显式且 exact（experimental/target_public_candidate/public）；absent/unknown/
+classification 必须显式且 exact（internal/experimental/remove/defer/target_public_candidate）；absent/unknown/
 unclassified → 拒绝（stale/ambiguous/conflicting 未建模）；pair 必须 canonical 且单一 exact；discoverability 不推出 resolvability；
 resolvability 不推出 authorization/dispatchability；applicable BP03 predicate 缺失/非 current → fail
 closed。不覆盖 130 父全部要求，也不声明真实 source/current、读取、持久事务、fencing、runtime/Gate、
@@ -147,7 +147,8 @@ out = 无代码路径；均未关闭。
 
 ## What the model actually encodes
 
-- classify：classification 必须显式且属于三类；否则拒绝。
+- classify：classification 必须显式且属于五类（internal/experimental/remove/defer/target_public_candidate）；
+  public 不属于该类，拒绝。
 - pair：namespace_valid 与 one_exact 必须真。
 - discoverability：成功时必须有独立 resolvability 结果，不得推出。
 - dispatchability：不得由 installation/reachability 推出。
@@ -159,8 +160,8 @@ extension admission、public compatibility promise。
 
 ## Tests
 
-test_bp02_architecture.py 7 个 case：classify explicit、unknown classification、canonical pair、
-resolvability not inferred、dispatchability not inferred、bp03 fail closed。
+test_bp02_architecture.py 7 个 case：classify explicit、absent dimensions、unknown classification、
+canonical pair、resolvability not inferred、dispatchability not inferred、bp03 fail closed。
 运行 python3 spec/contract/reference_models/bp02_architecture_v1/test_bp02_architecture.py → PASS 7 /
 FAILED 0；需默认解释器（非 -O）。本机 Docker 不可用（docker: command not found），按用户规则使用
 本机 Python 3.9。

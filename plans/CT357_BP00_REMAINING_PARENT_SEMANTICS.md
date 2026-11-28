@@ -37,6 +37,29 @@ bp00_sources/bp00_obligations 与 CT143 是原身份；r36_oad_use 与 r34_packa
 - 仅在父项实际消费条件时建立 guard；40 个 case_requirement 保留原 case 语义，不提升为 C6、
   Gate 或 runtime authority。
 
+## Phase design (dry-run)
+
+876 父按 source section/authority 预映射为 12 个 phase，合计 876，无 other/unknown：
+
+| phase | 父项数 | 来源 |
+|---|---:|---|
+| concept-audit | 227 | member00 Project concept audit |
+| admission-matrix | 145 | member01 Kernel Admission Matrix / Admission negative fixtures |
+| fact-authority-matrix | 128 | member01 Logical context and fact authority matrix |
+| package-adr-metadata | 123 | DECISIONS BP00 ADR 元数据 |
+| failure-convergence | 51 | member01 Failure convergence / Cross-context consistency |
+| canonical-rules | 46 | member00 Common canonical rules |
+| case-requirements | 40 | binding_role=case_requirement |
+| kernel-boundaries | 34 | member00/01 high-level IO、phase/writer boundaries、Witness/TF interface |
+| boundary-invariants | 28 | member00 boundary/invariants/revision/contract/snapshot/ownership |
+| eligibility-applicability | 24 | member00 Eligibility and applicability |
+| information-layers | 20 | member01 Information layers |
+| identity-lineage | 10 | member00 Identity spaces / Lineage, scope, actor |
+
+current_owner 取原 authority_owner（BP00 内容除 README profile 外与 r29 相同）；3 个
+superseded README 父（MR-U0001/2/3 对应）进 superseded-unknown，不机械映射。guard 只在
+父项实际消费条件时建立，首轮不按 phase 机械扇出。
+
 ## Non-goals and stop conditions
 
 不改 Blueprint、原 bp00 CSV、Contract 源码、部署或真实运行。真实 source/current、合法读取、

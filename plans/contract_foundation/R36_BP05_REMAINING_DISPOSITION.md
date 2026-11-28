@@ -16,7 +16,8 @@ runtime/Gate。
 guard 表是 [r36_bp05_remaining_guards.csv](traceability/r36_bp05_remaining_guards.csv)。
 
 240 source：237 literal_equal、3 blueprint_revision_or_current_edit；DECISIONS 按 4 个 BP05
-canonical ADR block + 行号定位。158 个有父 unit 填 direct_work_ids，82 个无父 metadata/结构行保持空。
+canonical ADR block + 行号定位。158 个有 805 父的 unit 填 direct_work_ids；82 个无 805 work 的 unit 保持空（75 metadata、
+4 context、3 仅 55-scenario 父）。
 current_owner 取 authority_owner：315/805 是显式占位（Gate Result issuer、各 type owner、Witness
 producer、Evidence producer、support owner、上游 issuer 待 C3 证明），须按未定 owner 读。
 current_applicability 逐父记录 phase/binding_role/subject/applicability。
@@ -42,6 +43,9 @@ current_applicability 逐父记录 phase/binding_role/subject/applicability。
 | compatibility | 12 | Compatibility/support commitments 显式且有界。 |
 | runtime | 10 | Runtime composition/architecture completeness 只 disposition，不声明 runtime/Gate。 |
 | adr-normative | 4 | BP05 ADR Alternatives/tradeoffs 规范内容；rejected alternatives 显式。 |
+
+O-05-0842 归 runtime 的理由：其 subject 是 C3 producer source pending branch verdict issuer，
+属 architecture-completeness disposition 桶，不是 runtime section 直推。
 
 全部 805 行仍 `c3_status=open`、`case_status=not_executed`。
 

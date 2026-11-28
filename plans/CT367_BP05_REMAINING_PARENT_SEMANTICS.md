@@ -1,10 +1,10 @@
 # CT367 bp05 剩余父当前语义处置
 
-`in_progress`。目标：按 accepted r36 当前规范处置 bp05 的 805 个仅早期父（`bp05_obligations.csv`
+`accepted`（C2 处置；C3 全 open）。目标：按 accepted r36 当前规范处置 bp05 的 805 个仅早期父（`bp05_obligations.csv`
 860 父中不在 `r36_scenario_disposition.csv` 的 805 个），覆盖 Gate catalog/applicability/subject
 branches、Evaluation、Assessment environment、Evidence、Gate definitions、Execution、Independence、
 Freeze/activation、Cleanup、Fixtures、freeze-input、workspace allocation、compatibility、runtime
-等 17 个 section family。全部行保持 C3 open 与 case not executed。
+等 17 个 section family（含 adr-normative）。全部行保持 C3 open 与 case not executed。
 
 ## Scope and ownership
 
@@ -46,7 +46,20 @@ evaluation 59、assessment-env 53、evidence 47、fixtures 46、gate-definitions
 independence 27、cleanup 26、freeze-input 22、workspace 19、compatibility 12、runtime 10、
 adr-normative 4）；805 行
 全 open/not_executed；237 literal/3 edit；source↔work↔parent↔guard direct 列对、CSV UTF-8/LF/
-列宽/round-trip 均通过。独立审查尚未完成，CT367 仍不能 accepted。
+列宽/round-trip 均通过。
+
+## Acceptance
+
+- 两位未参与写入者的 independent reviewer 读取精确 candidate `cec650a5`：语义 P1/P2=0/0；
+  结构 P1/P2=0/0。
+- P1（source direct_work_ids 全空、5 行 phase/applicability 不同步、3 guard source 错）已修复；
+  P2（315 owner 占位、adr-normative 规则、16→17 计数、inventory 口径）已披露/修复。
+- 最终 candidate：805 父、16 列、240 source（237 literal/3 edit，158 有 direct work）、17 phase、
+  17 guard、805 行全 open/not_executed。
+- 805 不在 r36_scenario（55 父另表）；805 与 CT357/CT366 等 bp00 分区无关；inventory 已加注。
+- P3 residual：315/805 占位 owner、O-0842 runtime 例外、context_work_ids 空、work 模板、
+  ADR-001 正文 3648–3749 由 scenario 切片覆盖。均不改变集合/字节/C2。
+- C3 全 open；真实 source/current、合法读取、持久事务、fencing、runtime/Gate 与生产成熟度未闭。
 
 ## Rollback, deviations and residual risk
 

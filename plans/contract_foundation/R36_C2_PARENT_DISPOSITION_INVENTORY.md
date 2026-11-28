@@ -15,7 +15,7 @@ CT355 更新为当前目录中的显式逐父处置。它只盘点原父身份�
 当前统计纳入同目录下带 legacy_obligation_id 或 obligation_id 的 *_disposition.csv，共 32 张：
 19 张 r36、13 张早期。CT354 的 19 张、CT355 的 20 张、CT356 的 21 张、CT357 的 22 张、CT358 的
 23 张、CT359 的 24 张、CT360 的 25 张、CT361 的 26 张、CT362 的 27 张分别由其计划和记录保留为
-历史快照，当前表随着 CT364 新增 r33 Provisioning 逐父处置而更新。所有显式父身份均属于上述原总集；同父在多表出现先去重。
+历史快照，当前表随着 CT367 新增 bp05 805 个仅早期父逐父处置而更新。所有显式父身份均属于上述原总集；同父在多表出现先去重。
 每域的三列互斥并恰好并回其原父集：先取 r36 身份交集，再取早期有而 r36 无，
 最后取两者都无。目录名称仅区分材料范围，不替代逐行 source/owner/phase/适用性验证。
 
@@ -38,7 +38,7 @@ CT355 更新为当前目录中的显式逐父处置。它只盘点原父身份�
 | [bp03r2_obligations.csv](traceability/bp03r2_obligations.csv) | 680 | 680 | 0 | 0 |
 | [bp03r3_obligations.csv](traceability/bp03r3_obligations.csv) | 890 | 890 | 0 | 0 |
 | [bp04_obligations.csv](traceability/bp04_obligations.csv) | 818 | 818 | 0 | 0 |
-| [bp05_obligations.csv](traceability/bp05_obligations.csv) | 860 | 860 | 0 | 0（805 个不在 r36_scenario，源已按 r36 重锚并新建 r36_bp05_remaining_disposition；早期谱系仍在 4 张 r34 表） |
+| [bp05_obligations.csv](traceability/bp05_obligations.csv) | 860 | 860 | 0 | 0（805 个不在 r36_scenario，源已按 r36 重锚并新建 r36_bp05_remaining_disposition；早期谱系在 3 张 r34 表，witness_design 属 55-scenario） |
 | [r30_grant_obligations.csv](traceability/r30_grant_obligations.csv) | 268 | 268 | 0 | 0 |
 | [r31_oad_obligations.csv](traceability/r31_oad_obligations.csv) | 379 | 379 | 0 | 0 |
 | [r33_provisioning_obligations.csv](traceability/r33_provisioning_obligations.csv) | 190 | 190 | 0 | 0 |

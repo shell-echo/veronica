@@ -1,8 +1,8 @@
 # 实施切片计划索引
 
 [CT424 bp05 evidence/fixtures limited C3 reference model](CT424_BP05_EVIDENCE_C3.md)
-`in_progress`：bp05 evidence 47 + fixtures 46 = 93 父的 reference-model 与 2 个测试（0 encoded/
-0 partial/93 out）；不声明真实 source/current、runtime/Gate 或成熟度。
+`accepted`（limited reference-model C3；C3 全域 open）：bp05 evidence 47 + fixtures 46 = 93 父的
+reference-model 与 2 个测试（0 encoded/0 partial/93 out）。
 
 [CT423 bp05 freeze-activation/assessment-env limited C3 reference model](CT423_BP05_FREEZE_C3.md)
 `accepted`（limited reference-model C3；C3 全域 open）：bp05 freeze-activation 58 + assessment-env

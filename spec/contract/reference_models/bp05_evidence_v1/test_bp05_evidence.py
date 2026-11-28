@@ -27,15 +27,19 @@ def expect(code, fn, *a, **k):
 def evidence():
     p = Evidence()
     assert len(p.evidence("gate_evaluator", "subject", True, False)) == 64
-    expect("self-evidence-not-authority", p.evidence, "subject", "subject", True, False)
-    expect("aggregate-not-evidence", p.evidence, "gate_evaluator", "subject", True, True)
+    assert p.evidence("", "subject", True, False)[0] == "unresolved"
+    assert p.evidence("", "subject", True, False)[0] == "unresolved"
+    expect("self-evidence-not-authority", p.evidence, "alice", "alice", True, False)
+    expect("aggregate-override-not-evidence", p.evidence, "gate_evaluator", "subject", True, True)
+    expect("evidence-not-current", p.evidence, "gate_evaluator", "subject", False, False)
 
 
 @case
 def fixture():
     p = Evidence()
-    assert len(p.fixture("F1", False, "pass")) == 64
-    expect("fixture-not-executed", p.fixture, "F1", True, "pass")
+    assert len(p.fixture("F1", False, "normal")) == 64
+    expect("fixture-is-not-execution", p.fixture, "F1", True, "normal")
+    expect("absent-dimension", p.fixture, "F1", False, "other")
 
 
 def main():

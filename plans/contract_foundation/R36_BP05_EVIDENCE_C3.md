@@ -1,7 +1,8 @@
 # r36 bp05 evidence/fixtures limited C3 reference model
 
 本页记录 CT424 对 bp05 **evidence 47 + fixtures 46 = 93 父**的 limited C3 reference model：evidence
-issuer/subject/current/非 aggregate；fixtures 未执行。不覆盖任何父专属要求（仅通用 fixture），也不
+issuer/subject/current + aggregate override 拒绝 + missing issuer→unresolved；fixtures normal/negative/
+unknown 且非 execution result。不覆盖任何父专属要求（仅通用 fixture），也不
 声明真实 source/current、读取、持久事务、fencing、runtime/Gate、C4–C7 或成熟度。权威：member10/
 member11 + ADR-BP05-002-R1。
 
@@ -108,10 +109,12 @@ member11 + ADR-BP05-002-R1。
 
 ## What the model checks (all shallow/generic)
 
-- evidence：issuer/subject 非空、self-evidence 拒绝、current、非 aggregate。
-- fixture：fixture id、未执行、expected outcome。
+- evidence：issuer/subject；self-evidence 按身份拒绝；current；aggregate score/test-count 不得覆盖
+  required branch；missing issuer→unresolved。
+- fixture：fixture id、kind normal/negative/unknown、非 execution result。
 
-未编码：evidence 的具体 schema/issuer 信任链、aggregate-override 规则、fixture 的输入/预期副作用。
+未编码：EvidenceBundle resolution、issuer 信任链、trust policy/revocation、failed/unknown disposition、
+fixture 的输入/预期副作用。
 
 ## Tests
 

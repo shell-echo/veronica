@@ -10,7 +10,8 @@ activate/dispatch/handoff/establish ownership/reserve capacity/authorize busines
 
 ## Coverage（51 父逐项）
 
-12 encoded / 20 partial / 19 out-of-scope。partial 表示只编码子集谓词；out 表示本参考模型未实现、
+12 encoded / 20 partial / 19 out-of-scope。判据：encoded = 有专用谓词；partial = 仅通用前置/部分
+检查；out = 无代码路径。partial 表示只编码子集谓词；out 表示本参考模型未实现、
 仍属 C3 缺口；partial/encoded/out 均未关闭。
 
 | parent | work | phase | status | note |
@@ -78,7 +79,8 @@ activate/dispatch/handoff/establish ownership/reserve capacity/authorize busines
 
 未编码：cut binding 与真实 authority/keys 的身份比较、restrictions/gaps 的来源、required CredentialGrant
 精确语义、已创建目标的业务 use/read/release 复核、Grant 消费不替代 execution/ownership/Handling/
-content/capability/Resource/accounting。
+content/capability/Resource/accounting、O202 的 cached child label 分支、reader authentication、BP03
+history/current slots、typed cut/current-proof。
 
 ## Tests
 

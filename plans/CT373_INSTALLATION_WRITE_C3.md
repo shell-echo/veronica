@@ -24,9 +24,9 @@ accepted r36 member01/04/11 与 installation ADR；CT358 的 28 父。
 local_commit（owner/kind 匹配、BP03 不标他人 done、冲突拒绝）、ordinary_use（staged-only 拒绝）、
 revalidate（delegation/material/claim current，None/失败拒绝）。
 
-测试 16 个 case：normal、identity/policy 来源、policy widening、unknown mandate、absent dimensions、
-mandate conflict、cross-owner、BP03 marks other done、Lineage audit kind、unknown kind、commit without
-mandate、scopes outside mandate、commit conflict、staged not ordinary、revalidate。
+测试 17 个 case：normal、identity/policy 来源、policy widening、unknown mandate、absent dimensions、
+mandate conflict、cross-owner、BP03 marks other done、Lineage/BP03 audit kind、unknown kind、commit
+without mandate、scopes outside mandate、commit conflict、staged not ordinary、revalidate。
 
 ## Verification
 
@@ -38,8 +38,8 @@ Docker 本机不可用，按用户规则使用本机 Python 3.9。
 不改 Blueprint/Contract 原表/部署。真实 source/current、合法读取、持久事务、物理 fencing、runtime/Gate、
 C4–C7 与成熟度继续未闭。模型与测试只证明 28 父的部分谓词。
 
-当前候选已生成：`installation_write.py`、`test_installation_write.py`、`README.md`，16 个 case 全
-PASS；`R36_INSTALLATION_WRITE_C3.md` 记录 28 父矩阵（2/22/4）。独立审查尚未完成，CT373 仍不能
+当前候选已生成：`installation_write.py`、`test_installation_write.py`、`README.md`，17 个 case 全
+PASS；`R36_INSTALLATION_WRITE_C3.md` 记录 28 父矩阵（2/19/7）。独立审查尚未完成，CT373 仍不能
 accepted。
 
 ## Rollback and residual risk

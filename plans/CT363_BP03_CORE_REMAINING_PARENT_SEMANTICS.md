@@ -1,7 +1,8 @@
 # CT363 bp03_core 剩余父当前语义处置
 
-`in_progress`。目标：按 accepted r36 当前规范处置 bp03_core（`bp03_core_obligations.csv`）528 父，
-覆盖 member04 与 ADR-BP03-001-R6/002-R2/003-R1/004-R1。全部行保持 C3 open 与 case not executed。
+`in_progress`。目标：按 accepted r36 当前规范处置 bp03_core（`bp03_core_obligations.csv`）中
+**400 个仅早期父**；128 个 r36 有行父由 accepted CT315 覆盖，本片不重复。全部行保持 C3 open
+与 case not executed。
 
 ## Scope and ownership
 
@@ -38,11 +39,11 @@ workorder、adr-normative、fixtures、scope、ownership。
 canonical 边界、source/work/parent/guard direct 列对、54 case not_executed、CSV UTF-8/LF/列宽/
 round-trip、路径与 `git diff --check`。两位未参与写入者审查精确 candidate。
 
-当前候选已生成：disposition 528 行×27 列、work 528 行×21 列、source 220 行×22 列、guard
-10 行×14 列；10 phase（credential 127、authorization 97、approval 69、fixtures 54、cleanup 53、
-commercial 43、workorder 43、adr 30、scope 6、ownership 6）；54 case not_executed；528 行全
-open/not_executed；212 literal/8 edit；source↔work↔parent↔guard direct 列对、CSV UTF-8/LF/
-列宽/round-trip 均通过。独立审查尚未完成，CT363 仍不能 accepted。
+当前候选已生成：disposition 400 行×27 列、work 400 行×21 列、source 122 行×22 列、guard
+10 行×14 列；10 phase（credential 127、cleanup 69、commercial 44、workorder 43、authorization 39、
+fixtures 38、approval 18、adr 10、scope 6、ownership 6）；38 case not_executed；400 行全
+open/not_executed；107 literal/8 edit/7 C-S supplement；source↔work↔parent↔guard direct 列对、
+CSV UTF-8/LF/列宽/round-trip 均通过。独立审查尚未完成，CT363 仍不能 accepted。
 
 ## Rollback, deviations and residual risk
 

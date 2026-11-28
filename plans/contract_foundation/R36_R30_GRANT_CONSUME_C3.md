@@ -10,13 +10,13 @@ activate/dispatch/handoff/establish ownership/reserve capacity/authorize busines
 
 ## Coverage（51 父逐项）
 
-15 encoded / 17 partial / 19 out-of-scope。partial 表示只编码子集谓词；out 表示本参考模型未实现、
+12 encoded / 20 partial / 19 out-of-scope。partial 表示只编码子集谓词；out 表示本参考模型未实现、
 仍属 C3 缺口；partial/encoded/out 均未关闭。
 
 | parent | work | phase | status | note |
 |---|---|---|---|---|
 | G30-O046 | RG-W0046 | source-read | encoded | dedicated predicate |
-| G30-O104 | RG-W0104 | postcreate | encoded | dedicated predicate |
+| G30-O104 | RG-W0104 | postcreate | partial | subset only |
 | G30-O105 | RG-W0105 | postcreate | out | not modeled |
 | G30-O110 | RG-W0110 | postcreate | encoded | dedicated predicate |
 | G30-O124 | RG-W0124 | source-read | partial | subset only |
@@ -53,8 +53,8 @@ activate/dispatch/handoff/establish ownership/reserve capacity/authorize busines
 | G30-O244 | RG-W0244 | source-read | out | not modeled |
 | G30-O245 | RG-W0245 | source-read | out | not modeled |
 | G30-O246 | RG-W0246 | source-read | out | not modeled |
-| G30-O256 | RG-W0256 | postcreate | encoded | dedicated predicate |
-| G30-O257 | RG-W0257 | postcreate | encoded | dedicated predicate |
+| G30-O256 | RG-W0256 | postcreate | partial | subset only |
+| G30-O257 | RG-W0257 | postcreate | partial | subset only |
 | G30-O258 | RG-W0258 | postcreate | partial | subset only |
 | G30-O259 | RG-W0259 | postcreate | out | not modeled |
 | G30-O260 | RG-W0260 | postcreate | out | not modeled |
@@ -69,8 +69,8 @@ activate/dispatch/handoff/establish ownership/reserve capacity/authorize busines
 
 ## What the model actually encodes
 
-- source_read：damaged/multiply → unresolved；winner_selected → implicit-winner；9 项 cut binding 缺一
-  → cut-binding-missing。
+- source_read：damaged/multiply → unresolved；winner_selected → implicit-winner；9 项 cut binding 缺失
+  （key 不在或 None）→ cut-binding-missing；显式空 restrictions/gaps 合法。
 - consume：OAD current、outcome authorized、operation/target 匹配、Credential 不超过 OAD。
 - planned_grant_has_no_effect：activation/dispatch/handoff/ownership/capacity/business-effect 任一真拒绝。
 - cut_is_not：lease/one-use/physical fence/cross-owner/BP01 proof 任一真拒绝。
@@ -90,6 +90,6 @@ Python 3.9。
 ## Boundaries
 
 - reference model，不是真实执行；authority/keys/cut/OAD 是 fixture premise。
-- 268 行 r30 Grant C3 全 open；51 父中 32 父（15 encoded/17 partial）有本片子覆盖、19 父 out；未动 8,549 父（217 个 Grant 父 +
+- 268 行 r30 Grant C3 全 open；51 父中 32 父（12 encoded/20 partial）有本片子覆盖、19 父 out；未动 8,549 父（217 个 Grant 父 +
   8,332 个其他域父）。
 - 不可由本页提升 C3 完成、C4–C7、Gate、runtime 或生产成熟度。

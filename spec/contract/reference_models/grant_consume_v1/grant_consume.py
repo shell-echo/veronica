@@ -29,8 +29,10 @@ class GrantConsume:
             raise Rejection("unresolved")
         if winner_selected:
             raise Rejection("implicit-winner")
+        if not isinstance(bindings, dict):
+            raise Rejection("absent-dimension")
         for name in CUT_BINDINGS:
-            if not bindings.get(name):
+            if name not in bindings or bindings[name] is None:
                 raise Rejection("cut-binding-missing")
         return digest(["cut", [bindings[n] for n in CUT_BINDINGS]])
 

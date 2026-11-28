@@ -1,9 +1,9 @@
 # 实施切片计划索引
 
 [CT357 BP00 remaining parent semantics](CT357_BP00_REMAINING_PARENT_SEMANTICS.md)
-`in_progress`：已建 BP00 余 876 父的 disposition/work、796 source、8 guard（14 phase，
-778 literal/15 edit/3 superseded 源），保留原 16 列与 C3 开放；不把已处置 217 父或 r36 新增
-原子当作本片覆盖。
+`accepted`（C2 处置；C3 全 open）：已建 BP00 余 876 父的 disposition/work、796 source、8 guard
+（14 phase，778 literal/15 edit/3 superseded 源），保留原 16 列与 C3 开放；两位独立复核
+P1/P2=0/0；不把已处置 217 父或 r36 新增原子当作本片覆盖。
 
 [CT356 r36 BP02 remaining parent semantics](CT356_R36_BP02_REMAINING_PARENT_SEMANTICS.md)
 `accepted`（C2 处置；C3 全 open）：完整核 BP02 余948父、member03/member09与11有效

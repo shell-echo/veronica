@@ -1,6 +1,6 @@
 # CT357 BP00 remaining parent semantics
 
-`in_progress`。目标：按 accepted r36 当前规范处置 BP00 原 1093 父中尚无显式当前行的 876 父
+`accepted`（C2 处置；C3 全 open）。目标：按 accepted r36 当前规范处置 BP00 原 1093 父中尚无显式当前行的 876 父
 （1093 − 11 `r36_oad_use` − 206 `r34_package`）。范围覆盖 member00 345、member01 387 与
 9 个 BP00 ADR 的 144 父。全部行保持 C3 open 与 case not executed。
 
@@ -26,7 +26,7 @@ bp00_sources/bp00_obligations 与 CT143 是原身份；r36_oad_use 与 r34_packa
 ## Required behavior and completion criteria
 
 - 保留原 16 列及正常、失败、unknown、replay 预期；追加 current owner、phase、applicability、
-  direct/context source、work、guard 与 C3 状态。
+  direct source、work、guard 与 C3 状态（context 本片未建模）。
 - source 逐 unit 重锚 r36：按 section/ADR block 上下文定位 589 个位移 unit 与 189 个同位 unit；
   15 个文本变化 unit 逐项裁决（revision-only、DECISIONS 声明、member01 表行、README profile、
   5 个 R1→R2 effective 行）；DECISIONS BP00 ADR block 行号 001–008 +7、009 +616，不使用统一
@@ -63,8 +63,9 @@ bp00_sources/bp00_obligations 与 CT143 是原身份；r36_oad_use 与 r34_packa
 current_owner 逐值取原 authority_owner；876 父的 direct source 全部 literal_equal，r36 新增行的
 owner 不在本片，需后继切片重推导。3 个 superseded README unit（MR-U0001/2/3）本身无 876 父。
 8 个 guard 是 8 类实际消费条件（admission、admission-execution、contract tier、failure、
-case、fact authority、identity isolation、GateSubject）；其余 6 个 phase 的 406 父未建立跨域
-guard，按来源条件保留，不按 phase 机械扇出。
+case、fact authority、identity isolation、GateSubject）；其余 7 个 phase 的 406 父未建立跨域
+guard（6 个零 guard phase 共 378 父 + boundary-invariants 未挂 gate-subject 的 28 父），
+按来源条件保留，不按 phase 机械扇出。
 
 ## Non-goals and stop conditions
 
@@ -105,7 +106,17 @@ fact-authority 128、contract-tier 54、failure 51、canonical 46、case 40、ke
 boundary-invariants 47、eligibility 24、information 20、identity-lineage 16、tf-hypothesis 16）；
 40 个 case_requirement；876 行全 `c3_status=open`、`case_status=not_executed`；
 876 = 1093 − 11 − 206、原 16 列、source↔work↔parent↔guard direct 双向、CSV UTF-8/LF/列宽/
-round-trip 均通过。`context_work_ids` 本片未建模。独立审查尚未完成，CT357 仍不能 accepted。
+round-trip 均通过。`context_work_ids` 本片未建模。
+
+## Acceptance
+
+- 两位未参与写入者的 independent reviewer 读取精确 candidate `c25ea74b`：结构 P1/P2=0/0，
+  语义 P1/P2=0/0；P2-1（5 replacement 锚点）与残留 P2（17 ADR-009 行）已关闭。
+- 最终 candidate 的 C2 处置接受：876 = 1093 − 11 − 206、原 16 列、778/15/3 source、
+  14 phase、8 guard 470 父、40 case、876 行全 open/not_executed。
+- P3 residual：5 个 R2 行 reason 仍模板、4 个 case 父占位 owner、40 case work kind 统一；
+  均为文本/具体化事项，不改变集合、字节或 C2 状态。
+- C3 全 open；真实 source/current、合法读取、持久事务、fencing、runtime/Gate 与生产成熟度未闭。
 
 ## Rollback, deviations and residual risk
 

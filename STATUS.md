@@ -1,8 +1,8 @@
 # Veronica 项目状态
 
 [CT408 bp01 state/transition records limited C3 reference model](plans/CT408_BP01_STATE_C3.md)
-`in_progress`：bp01 state/transition records 等 40 父的 reference-model（0 encoded/40 partial/0 out）
-与 6 个测试；不声明真实 source/current、读取、事务、fencing、runtime/Gate 或成熟度。
+`accepted`（limited reference-model C3；C3 全域 open）：bp01 state/transition records 等 40 父的
+reference-model（0 encoded/26 partial/14 out）与 6 个测试。
 
 [CT407 bp01 closure/cancel/resume limited C3 reference model](plans/CT407_BP01_CLOSURE_C3.md)
 `accepted`（limited reference-model C3；C3 全域 open）：bp01 closure/cancel/resume 等 51 父的

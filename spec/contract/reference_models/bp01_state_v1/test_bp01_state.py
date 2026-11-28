@@ -29,13 +29,14 @@ def record_edges():
     assert len(p.record("record-progress", "running", "running", {("running", "running")})) == 64
     expect("record-edge-not-allowed", p.record, "record-drain", "running", "waiting",
            {("running", "running")})
+    expect("closed-absorbing", p.record, "resume", "closed", "ready", {("closed", "ready")})
 
 
 @case
 def final_outcome():
     p = StateRecord()
     assert p.final_outcome(True, "failed") is True
-    expect("closed-requires-outcome", p.final_outcome, True, "running")
+    expect("closed-requires-outcome", p.final_outcome, True, "unresolved")
     expect("non-closed-has-no-outcome", p.final_outcome, False, "failed")
 
 
@@ -63,8 +64,10 @@ def activation():
 @case
 def restriction_race():
     p = StateRecord()
-    assert p.restriction_race(True, True) is True
-    expect("admission-before-restriction", p.restriction_race, False, True)
+    assert p.restriction_race("restriction", False, False) is True
+    assert p.restriction_race("admission", False, True) is True
+    expect("restriction-wins-no-new-admission", p.restriction_race, "restriction", True, False)
+    expect("admission-wins-in-flight", p.restriction_race, "admission", False, False)
 
 
 def main():

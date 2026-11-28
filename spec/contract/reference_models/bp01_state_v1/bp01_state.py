@@ -5,7 +5,7 @@ import json
 
 RUN_PHASES = ("ready", "running", "waiting", "suspending", "suspended", "stopping", "closed")
 WO_PHASES = ("open", "closing", "closed")
-OUTCOMES = ("succeeded", "failed", "cancelled", "unresolved")
+OUTCOMES = ("succeeded", "failed", "cancelled")
 
 
 class Rejection(Exception):
@@ -28,6 +28,8 @@ class StateRecord:
             raise Rejection("absent-dimension")
         if source_phase not in RUN_PHASES + WO_PHASES or target_phase not in RUN_PHASES + WO_PHASES:
             raise Rejection("absent-dimension")
+        if source_phase == "closed":
+            raise Rejection("closed-absorbing")
         if (source_phase, target_phase) not in allowed:
             raise Rejection("record-edge-not-allowed")
         return digest(["record", operation, source_phase, target_phase])
@@ -59,9 +61,13 @@ class StateRecord:
                 raise Rejection("absent-dimension")
         return digest(["activation", pending, allocation, lease])
 
-    def restriction_race(self, restriction_applied, admission_used):
-        if None in (restriction_applied, admission_used):
+    def restriction_race(self, winner, new_admission, in_flight):
+        if winner not in ("restriction", "admission"):
             raise Rejection("absent-dimension")
-        if admission_used and not restriction_applied:
-            raise Rejection("admission-before-restriction")
+        if new_admission is None or in_flight is None:
+            raise Rejection("absent-dimension")
+        if winner == "restriction" and new_admission:
+            raise Rejection("restriction-wins-no-new-admission")
+        if winner == "admission" and not in_flight:
+            raise Rejection("admission-wins-in-flight")
         return True

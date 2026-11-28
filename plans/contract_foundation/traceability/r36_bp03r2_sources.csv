@@ -1,0 +1,904 @@
+unit_id,source_member,start_line,end_line,adr_id,section,kind,disposition,obligation_ids,reason,source_id,current_revision,current_adr_id,current_member,current_start,current_end,current_text,original_text,current_relation,direct_work_ids,context_work_ids,remaining
+M06-U0001,06_DATA_CONVERSATION_MEMORY_AND_DELETION_GOVERNANCE.md,1,1,,"Data, Conversation, Memory, and Deletion Governance",heading,metadata,,标题/ADR边界/作者身份或表头结构；原义务按具体载荷追溯，ADR owner不代授逐fact producer,R6S-M06-U0001,veronica-blueprint-kernel-v1-revision-0036,,06_DATA_CONVERSATION_MEMORY_AND_DELETION_GOVERNANCE.md,1,1,"# Data, Conversation, Memory, and Deletion Governance","# Data, Conversation, Memory, and Deletion Governance",literal_equal,,,Current source定位不证明真实 issuer/current/合法读取或C3完成。
+M06-U0002,06_DATA_CONVERSATION_MEMORY_AND_DELETION_GOVERNANCE.md,3,7,,"Data, Conversation, Memory, and Deletion Governance",paragraph,mapped,O-03R2-0001,原owner/字段/独立条件/禁止或case已有明确映射；不代表可信producer证明/机器实现或case通过,R6S-M06-U0002,veronica-blueprint-kernel-v1-revision-0036,,06_DATA_CONVERSATION_MEMORY_AND_DELETION_GOVERNANCE.md,3,7,"This member defines the BP03R2 semantic boundary for data classification,
+purpose-specific handling, consent and privacy access, retention and deletion,
+redaction, and export. It governs decisions about information; it does not
+define execution state, storage topology, a Contract schema, or physical
+reliability.","This member defines the BP03R2 semantic boundary for data classification,
+purpose-specific handling, consent and privacy access, retention and deletion,
+redaction, and export. It governs decisions about information; it does not
+define execution state, storage topology, a Contract schema, or physical
+reliability.",literal_equal,BR-W0001,,Current source定位不证明真实 issuer/current/合法读取或C3完成。
+M06-U0003,06_DATA_CONVERSATION_MEMORY_AND_DELETION_GOVERNANCE.md,9,9,,Authority allocation,heading,metadata,,标题/ADR边界/作者身份或表头结构；原义务按具体载荷追溯，ADR owner不代授逐fact producer,R6S-M06-U0003,veronica-blueprint-kernel-v1-revision-0036,,06_DATA_CONVERSATION_MEMORY_AND_DELETION_GOVERNANCE.md,9,9,## Authority allocation,## Authority allocation,literal_equal,,,Current source定位不证明真实 issuer/current/合法读取或C3完成。
+M06-U0004,06_DATA_CONVERSATION_MEMORY_AND_DELETION_GOVERNANCE.md,11,14,,Authority allocation,paragraph,mapped,O-03R2-0002|O-03R2-0003|O-03R2-0004|O-03R2-0005|O-03R2-0006|O-03R2-0007,原owner/字段/独立条件/禁止或case已有明确映射；不代表可信producer证明/机器实现或case通过,R6S-M06-U0004,veronica-blueprint-kernel-v1-revision-0036,,06_DATA_CONVERSATION_MEMORY_AND_DELETION_GOVERNANCE.md,11,14,"The following logical authorities are distinct even when one implementation
+component hosts them. Each has its own immutable identity, idempotency
+namespace, current-policy watermark, reason, successor chain, and transaction
+boundary:","The following logical authorities are distinct even when one implementation
+component hosts them. Each has its own immutable identity, idempotency
+namespace, current-policy watermark, reason, successor chain, and transaction
+boundary:",literal_equal,BR-W0002|BR-W0003|BR-W0004|BR-W0005|BR-W0006|BR-W0007,,Current source定位不证明真实 issuer/current/合法读取或C3完成。
+M06-U0005,06_DATA_CONVERSATION_MEMORY_AND_DELETION_GOVERNANCE.md,16,16,,Authority allocation,list,mapped,O-03R2-0008,原owner/字段/独立条件/禁止或case已有明确映射；不代表可信producer证明/机器实现或case通过,R6S-M06-U0005,veronica-blueprint-kernel-v1-revision-0036,,06_DATA_CONVERSATION_MEMORY_AND_DELETION_GOVERNANCE.md,16,16,- The Data Classification Authority issues `DataClassificationDecision`.,- The Data Classification Authority issues `DataClassificationDecision`.,literal_equal,BR-W0008,,Current source定位不证明真实 issuer/current/合法读取或C3完成。
+M06-U0006,06_DATA_CONVERSATION_MEMORY_AND_DELETION_GOVERNANCE.md,17,17,,Authority allocation,list,mapped,O-03R2-0009,原owner/字段/独立条件/禁止或case已有明确映射；不代表可信producer证明/机器实现或case通过,R6S-M06-U0006,veronica-blueprint-kernel-v1-revision-0036,,06_DATA_CONVERSATION_MEMORY_AND_DELETION_GOVERNANCE.md,17,17,- The Data Handling Authority issues `DataHandlingDecision`.,- The Data Handling Authority issues `DataHandlingDecision`.,literal_equal,BR-W0009,,Current source定位不证明真实 issuer/current/合法读取或C3完成。
+M06-U0007,06_DATA_CONVERSATION_MEMORY_AND_DELETION_GOVERNANCE.md,18,18,,Authority allocation,list,mapped,O-03R2-0010,原owner/字段/独立条件/禁止或case已有明确映射；不代表可信producer证明/机器实现或case通过,R6S-M06-U0007,veronica-blueprint-kernel-v1-revision-0036,,06_DATA_CONVERSATION_MEMORY_AND_DELETION_GOVERNANCE.md,18,18,- The BusinessApplication writes original `ConsentSourceRevision` facts.,- The BusinessApplication writes original `ConsentSourceRevision` facts.,literal_equal,BR-W0010,,Current source定位不证明真实 issuer/current/合法读取或C3完成。
+M06-U0008,06_DATA_CONVERSATION_MEMORY_AND_DELETION_GOVERNANCE.md,19,19,,Authority allocation,list,mapped,O-03R2-0011,原owner/字段/独立条件/禁止或case已有明确映射；不代表可信producer证明/机器实现或case通过,R6S-M06-U0008,veronica-blueprint-kernel-v1-revision-0036,,06_DATA_CONVERSATION_MEMORY_AND_DELETION_GOVERNANCE.md,19,19,- The Consent Projection Authority issues verified `ConsentStatusSnapshot`.,- The Consent Projection Authority issues verified `ConsentStatusSnapshot`.,literal_equal,BR-W0011,,Current source定位不证明真实 issuer/current/合法读取或C3完成。
+M06-U0009,06_DATA_CONVERSATION_MEMORY_AND_DELETION_GOVERNANCE.md,20,22,,Authority allocation,list,mapped,O-03R2-0012|O-03R2-0013|O-03R2-0014|O-03R2-0015,原owner/字段/独立条件/禁止或case已有明确映射；不代表可信producer证明/机器实现或case通过,R6S-M06-U0009,veronica-blueprint-kernel-v1-revision-0036,,06_DATA_CONVERSATION_MEMORY_AND_DELETION_GOVERNANCE.md,20,22,"- The Privacy Access Authority issues `PrivacyPolicyRevision`,
+  `PrivacyBasisDecision`, `ConversationPrivacyAccessDecision`, and
+  `MemoryPrivacyUseDecision`.","- The Privacy Access Authority issues `PrivacyPolicyRevision`,
+  `PrivacyBasisDecision`, `ConversationPrivacyAccessDecision`, and
+  `MemoryPrivacyUseDecision`.",literal_equal,BR-W0012|BR-W0013|BR-W0014|BR-W0015,,Current source定位不证明真实 issuer/current/合法读取或C3完成。
+M06-U0010,06_DATA_CONVERSATION_MEMORY_AND_DELETION_GOVERNANCE.md,23,25,,Authority allocation,list,mapped,O-03R2-0016|O-03R2-0017|O-03R2-0018|O-03R2-0019,原owner/字段/独立条件/禁止或case已有明确映射；不代表可信producer证明/机器实现或case通过,R6S-M06-U0010,veronica-blueprint-kernel-v1-revision-0036,,06_DATA_CONVERSATION_MEMORY_AND_DELETION_GOVERNANCE.md,23,25,"- The Data Lifecycle Authority issues `DataRetentionDecision`,
+  `DataHoldDecision`, `SemanticDeletionDecision`, and
+  `DeletionCompletionDecision`.","- The Data Lifecycle Authority issues `DataRetentionDecision`,
+  `DataHoldDecision`, `SemanticDeletionDecision`, and
+  `DeletionCompletionDecision`.",literal_equal,BR-W0016|BR-W0017|BR-W0018|BR-W0019,,Current source定位不证明真实 issuer/current/合法读取或C3完成。
+M06-U0011,06_DATA_CONVERSATION_MEMORY_AND_DELETION_GOVERNANCE.md,26,27,,Authority allocation,list,mapped,O-03R2-0020|O-03R2-0021|O-03R2-0539,原owner/字段/独立条件/禁止或case已有明确映射；不代表可信producer证明/机器实现或case通过,R6S-M06-U0011,veronica-blueprint-kernel-v1-revision-0036,,06_DATA_CONVERSATION_MEMORY_AND_DELETION_GOVERNANCE.md,26,27,"- The Export Governance Authority issues redaction/projection plans and
+  `ExportEligibilityDecision`.","- The Export Governance Authority issues redaction/projection plans and
+  `ExportEligibilityDecision`.",literal_equal,BR-W0020|BR-W0021|BR-W0539,,Current source定位不证明真实 issuer/current/合法读取或C3完成。
+M06-U0012,06_DATA_CONVERSATION_MEMORY_AND_DELETION_GOVERNANCE.md,29,34,,Authority allocation,paragraph,mapped,O-03R2-0022|O-03R2-0023|O-03R2-0024|O-03R2-0025|O-03R2-0357|O-03R2-0673|O-03R2-0676,原owner/字段/独立条件/禁止或case已有明确映射；不代表可信producer证明/机器实现或case通过,R6S-M06-U0012,veronica-blueprint-kernel-v1-revision-0036,,06_DATA_CONVERSATION_MEMORY_AND_DELETION_GOVERNANCE.md,29,34,"BP01 remains the authority for Conversation and Memory execution state, source
+cuts, and state transitions. BP02 remains the authority for Artifact and
+content transformation facts. BP03 remains the authority for final
+`OperationAuthorizationDecision`, Credential, and accounting decisions. BP04
+may execute and reconcile accepted decisions but cannot change their meaning or
+become a semantic writer.","BP01 remains the authority for Conversation and Memory execution state, source
+cuts, and state transitions. BP02 remains the authority for Artifact and
+content transformation facts. BP03 remains the authority for final
+`OperationAuthorizationDecision`, Credential, and accounting decisions. BP04
+may execute and reconcile accepted decisions but cannot change their meaning or
+become a semantic writer.",literal_equal,BR-W0022|BR-W0023|BR-W0024|BR-W0025|BR-W0357|BR-W0673|BR-W0676,,Current source定位不证明真实 issuer/current/合法读取或C3完成。
+M06-U0013,06_DATA_CONVERSATION_MEMORY_AND_DELETION_GOVERNANCE.md,36,36,,Classification and handling,heading,metadata,,标题/ADR边界/作者身份或表头结构；原义务按具体载荷追溯，ADR owner不代授逐fact producer,R6S-M06-U0013,veronica-blueprint-kernel-v1-revision-0036,,06_DATA_CONVERSATION_MEMORY_AND_DELETION_GOVERNANCE.md,36,36,## Classification and handling,## Classification and handling,literal_equal,,,Current source定位不证明真实 issuer/current/合法读取或C3完成。
+M06-U0014,06_DATA_CONVERSATION_MEMORY_AND_DELETION_GOVERNANCE.md,38,42,,Classification and handling,paragraph,mapped,O-03R2-0026|O-03R2-0027|O-03R2-0028|O-03R2-0029|O-03R2-0030|O-03R2-0031|O-03R2-0032|O-03R2-0033|O-03R2-0034|O-03R2-0035,原owner/字段/独立条件/禁止或case已有明确映射；不代表可信producer证明/机器实现或case通过,R6S-M06-U0014,veronica-blueprint-kernel-v1-revision-0036,,06_DATA_CONVERSATION_MEMORY_AND_DELETION_GOVERNANCE.md,38,42,"`DataClassRef` is a governed-open identity resolved by an accepted class
+registry. It is not an output disposition such as full, redacted, metadata-only,
+or forbidden. An unknown class, unmapped combination, classifier drift, or
+missing registry entry is `unresolved` and is never treated as an allowed
+extension.","`DataClassRef` is a governed-open identity resolved by an accepted class
+registry. It is not an output disposition such as full, redacted, metadata-only,
+or forbidden. An unknown class, unmapped combination, classifier drift, or
+missing registry entry is `unresolved` and is never treated as an allowed
+extension.",literal_equal,BR-W0026|BR-W0027|BR-W0028|BR-W0029|BR-W0030|BR-W0031|BR-W0032|BR-W0033|BR-W0034|BR-W0035,,Current source定位不证明真实 issuer/current/合法读取或C3完成。
+M06-U0015,06_DATA_CONVERSATION_MEMORY_AND_DELETION_GOVERNANCE.md,44,53,,Classification and handling,paragraph,mapped,O-03R2-0035|O-03R2-0036|O-03R2-0039|O-03R2-0040|O-03R2-0041|O-03R2-0042|O-03R2-0043|O-03R2-0044|O-03R2-0045|O-03R2-0046|O-03R2-0047|O-03R2-0048|O-03R2-0049|O-03R2-0050|O-03R2-0051|O-03R2-0052|O-03R2-0053|O-03R2-0054|O-03R2-0055|O-03R2-0056|O-03R2-0057|O-03R2-0058|O-03R2-0059|O-03R2-0060|O-03R2-0061|O-03R2-0062|O-03R2-0063|O-03R2-0064|O-03R2-0065|O-03R2-0066|O-03R2-0067|O-03R2-0100|O-03R2-0101|O-03R2-0669,原owner/字段/独立条件/禁止或case已有明确映射；不代表可信producer证明/机器实现或case通过,R6S-M06-U0015,veronica-blueprint-kernel-v1-revision-0036,,06_DATA_CONVERSATION_MEMORY_AND_DELETION_GOVERNANCE.md,44,53,"The Data Classification Authority issues an immutable
+`DataClassificationDecision` bound to the exact logical data/content identity
+or immutable source cut, product and Tenant lineage, owner, provenance,
+representation, current classifier policy/revision, and class-registry
+revision. It also binds the complete canonical evidence sequence. Each evidence
+item identifies its issuer and authority, identity, revision, Digest, subject,
+source, and representation. The decision declares coverage dimensions, the
+canonical `DataClassRef` output sequence, reason, idempotency identity, payload
+Digest, and expected-current predecessor; first issuance binds expected absence.
+Its outcome is exactly `classified` or `unresolved`.","The Data Classification Authority issues an immutable
+`DataClassificationDecision` bound to the exact logical data/content identity
+or immutable source cut, product and Tenant lineage, owner, provenance,
+representation, current classifier policy/revision, and class-registry
+revision. It also binds the complete canonical evidence sequence. Each evidence
+item identifies its issuer and authority, identity, revision, Digest, subject,
+source, and representation. The decision declares coverage dimensions, the
+canonical `DataClassRef` output sequence, reason, idempotency identity, payload
+Digest, and expected-current predecessor; first issuance binds expected absence.
+Its outcome is exactly `classified` or `unresolved`.",literal_equal,BR-W0035|BR-W0036|BR-W0039|BR-W0040|BR-W0041|BR-W0042|BR-W0043|BR-W0044|BR-W0045|BR-W0046|BR-W0047|BR-W0048|BR-W0049|BR-W0050|BR-W0051|BR-W0052|BR-W0053|BR-W0054|BR-W0055|BR-W0056|BR-W0057|BR-W0058|BR-W0059|BR-W0060|BR-W0061|BR-W0062|BR-W0063|BR-W0064|BR-W0065|BR-W0066|BR-W0067|BR-W0100|BR-W0101|BR-W0669,,Current source定位不证明真实 issuer/current/合法读取或C3完成。
+M06-U0016,06_DATA_CONVERSATION_MEMORY_AND_DELETION_GOVERNANCE.md,55,63,,Classification and handling,paragraph,mapped,O-03R2-0036|O-03R2-0068|O-03R2-0069|O-03R2-0070|O-03R2-0071|O-03R2-0072|O-03R2-0073|O-03R2-0074|O-03R2-0075|O-03R2-0076|O-03R2-0077|O-03R2-0078|O-03R2-0079|O-03R2-0080|O-03R2-0081|O-03R2-0082|O-03R2-0083|O-03R2-0084|O-03R2-0085|O-03R2-0086|O-03R2-0087|O-03R2-0088|O-03R2-0089|O-03R2-0090|O-03R2-0091|O-03R2-0100|O-03R2-0101|O-03R2-0669,原owner/字段/独立条件/禁止或case已有明确映射；不代表可信producer证明/机器实现或case通过,R6S-M06-U0016,veronica-blueprint-kernel-v1-revision-0036,,06_DATA_CONVERSATION_MEMORY_AND_DELETION_GOVERNANCE.md,55,63,"The bound classifier policy fixes a deterministic total order for evidence and
+outputs. Evidence is unique by exact authority and identity; outputs are unique
+by exact `DataClassRef`. Duplicate authority/identity, duplicate tuple or ref,
+noncanonical reorder, or any issuer, subject, source, representation, identity,
+revision, or Digest mismatch fails closed both when issuing and when consuming
+the decision. A `classified` output is nonempty and every ref is known and
+applicable in the bound registry. An `unresolved` output is empty. Missing,
+stale, partial, conflicting, unknown, or non-current input supplies no allowed
+classification.","The bound classifier policy fixes a deterministic total order for evidence and
+outputs. Evidence is unique by exact authority and identity; outputs are unique
+by exact `DataClassRef`. Duplicate authority/identity, duplicate tuple or ref,
+noncanonical reorder, or any issuer, subject, source, representation, identity,
+revision, or Digest mismatch fails closed both when issuing and when consuming
+the decision. A `classified` output is nonempty and every ref is known and
+applicable in the bound registry. An `unresolved` output is empty. Missing,
+stale, partial, conflicting, unknown, or non-current input supplies no allowed
+classification.",literal_equal,BR-W0036|BR-W0068|BR-W0069|BR-W0070|BR-W0071|BR-W0072|BR-W0073|BR-W0074|BR-W0075|BR-W0076|BR-W0077|BR-W0078|BR-W0079|BR-W0080|BR-W0081|BR-W0082|BR-W0083|BR-W0084|BR-W0085|BR-W0086|BR-W0087|BR-W0088|BR-W0089|BR-W0090|BR-W0091|BR-W0100|BR-W0101|BR-W0669,,Current source定位不证明真实 issuer/current/合法读取或C3完成。
+M06-U0017,06_DATA_CONVERSATION_MEMORY_AND_DELETION_GOVERNANCE.md,65,67,,Classification and handling,paragraph,mapped,O-03R2-0092|O-03R2-0093|O-03R2-0094|O-03R2-0095|O-03R2-0096|O-03R2-0097|O-03R2-0098|O-03R2-0099,原owner/字段/独立条件/禁止或case已有明确映射；不代表可信producer证明/机器实现或case通过,R6S-M06-U0017,veronica-blueprint-kernel-v1-revision-0036,,06_DATA_CONVERSATION_MEMORY_AND_DELETION_GOVERNANCE.md,65,67,"Equal bytes, Digests, storage keys, Provider labels, and physical locations do
+not merge scope, visibility, retention, lineage, or classification. A cached,
+self-reported, or inferred label is not a classification decision.","Equal bytes, Digests, storage keys, Provider labels, and physical locations do
+not merge scope, visibility, retention, lineage, or classification. A cached,
+self-reported, or inferred label is not a classification decision.",literal_equal,BR-W0092|BR-W0093|BR-W0094|BR-W0095|BR-W0096|BR-W0097|BR-W0098|BR-W0099,,Current source定位不证明真实 issuer/current/合法读取或C3完成。
+M06-U0018,06_DATA_CONVERSATION_MEMORY_AND_DELETION_GOVERNANCE.md,69,76,,Classification and handling,paragraph,mapped,O-03R2-0037|O-03R2-0102|O-03R2-0103|O-03R2-0104|O-03R2-0105|O-03R2-0106|O-03R2-0107|O-03R2-0108|O-03R2-0109|O-03R2-0110|O-03R2-0111|O-03R2-0112|O-03R2-0113|O-03R2-0114|O-03R2-0115|O-03R2-0116|O-03R2-0117|O-03R2-0118|O-03R2-0119|O-03R2-0120|O-03R2-0121|O-03R2-0122|O-03R2-0123|O-03R2-0124|O-03R2-0153|O-03R2-0154|O-03R2-0155|O-03R2-0156|O-03R2-0563|O-03R2-0564|O-03R2-0565|O-03R2-0566,原owner/字段/独立条件/禁止或case已有明确映射；不代表可信producer证明/机器实现或case通过,R6S-M06-U0018,veronica-blueprint-kernel-v1-revision-0036,,06_DATA_CONVERSATION_MEMORY_AND_DELETION_GOVERNANCE.md,69,76,"The Data Handling Authority separately issues `DataHandlingDecision`. It binds
+the exact actor, action, purpose, source, destination and environment; the
+requested representation; policy and idempotency; expected-current predecessor;
+current privacy, lifecycle, export, and applicable accepted content-safety
+predicates; and, for every covered source and representation, the complete
+canonical sequence of exact current `DataClassificationDecision` identities,
+revisions, and bound outputs. Its outcome is exactly `allowed`, `denied`, or
+`unresolved`; only an exact allowed representation may be consumed.","The Data Handling Authority separately issues `DataHandlingDecision`. It binds
+the exact actor, action, purpose, source, destination and environment; the
+requested representation; policy and idempotency; expected-current predecessor;
+current privacy, lifecycle, export, and applicable accepted content-safety
+predicates; and, for every covered source and representation, the complete
+canonical sequence of exact current `DataClassificationDecision` identities,
+revisions, and bound outputs. Its outcome is exactly `allowed`, `denied`, or
+`unresolved`; only an exact allowed representation may be consumed.",literal_equal,BR-W0037|BR-W0102|BR-W0103|BR-W0104|BR-W0105|BR-W0106|BR-W0107|BR-W0108|BR-W0109|BR-W0110|BR-W0111|BR-W0112|BR-W0113|BR-W0114|BR-W0115|BR-W0116|BR-W0117|BR-W0118|BR-W0119|BR-W0120|BR-W0121|BR-W0122|BR-W0123|BR-W0124|BR-W0153|BR-W0154|BR-W0155|BR-W0156|BR-W0563|BR-W0564|BR-W0565|BR-W0566,,Current source定位不证明真实 issuer/current/合法读取或C3完成。
+M06-U0019,06_DATA_CONVERSATION_MEMORY_AND_DELETION_GOVERNANCE.md,78,86,,Classification and handling,paragraph,mapped,O-03R2-0037|O-03R2-0125|O-03R2-0126|O-03R2-0127|O-03R2-0128|O-03R2-0129|O-03R2-0130|O-03R2-0131|O-03R2-0132|O-03R2-0133|O-03R2-0134|O-03R2-0135|O-03R2-0136|O-03R2-0137|O-03R2-0138|O-03R2-0139|O-03R2-0140|O-03R2-0141|O-03R2-0142|O-03R2-0143|O-03R2-0144|O-03R2-0145|O-03R2-0146|O-03R2-0147|O-03R2-0148|O-03R2-0149|O-03R2-0150|O-03R2-0151|O-03R2-0152|O-03R2-0670|O-03R2-0671|O-03R2-0672,原owner/字段/独立条件/禁止或case已有明确映射；不代表可信producer证明/机器实现或case通过,R6S-M06-U0019,veronica-blueprint-kernel-v1-revision-0036,,06_DATA_CONVERSATION_MEMORY_AND_DELETION_GOVERNANCE.md,78,86,"The bound handling policy supplies a deterministic total order for those
+references. Duplicate, reordered, missing, stale, non-current, or mismatched
+decision/output coverage, a purpose or lineage drift, or any bare/cached/
+self-reported/inferred class label fails closed at issuance and consumption.
+Every classification-dependent privacy, lifecycle, or export predicate binds
+the same complete exact current classification sequence and outputs for every
+source and representation. A predicate with a different revision, order,
+output, or incomplete coverage is `unresolved`/denied and cannot produce an
+allowed handling decision.","The bound handling policy supplies a deterministic total order for those
+references. Duplicate, reordered, missing, stale, non-current, or mismatched
+decision/output coverage, a purpose or lineage drift, or any bare/cached/
+self-reported/inferred class label fails closed at issuance and consumption.
+Every classification-dependent privacy, lifecycle, or export predicate binds
+the same complete exact current classification sequence and outputs for every
+source and representation. A predicate with a different revision, order,
+output, or incomplete coverage is `unresolved`/denied and cannot produce an
+allowed handling decision.",literal_equal,BR-W0037|BR-W0125|BR-W0126|BR-W0127|BR-W0128|BR-W0129|BR-W0130|BR-W0131|BR-W0132|BR-W0133|BR-W0134|BR-W0135|BR-W0136|BR-W0137|BR-W0138|BR-W0139|BR-W0140|BR-W0141|BR-W0142|BR-W0143|BR-W0144|BR-W0145|BR-W0146|BR-W0147|BR-W0148|BR-W0149|BR-W0150|BR-W0151|BR-W0152|BR-W0670|BR-W0671|BR-W0672,,Current source定位不证明真实 issuer/current/合法读取或C3完成。
+M06-U0020,06_DATA_CONVERSATION_MEMORY_AND_DELETION_GOVERNANCE.md,88,88,,Classification and handling,paragraph,context,,引出随后规范方向图；实际三条有向消费边分别追溯，不在此复制全字段,R6S-M06-U0020,veronica-blueprint-kernel-v1-revision-0036,,06_DATA_CONVERSATION_MEMORY_AND_DELETION_GOVERNANCE.md,88,89,"For ordinary data/projection reads and business operations, the authorization
+direction is:",The only authorization direction is:,blueprint_revision_or_current_edit,,,Current source定位不证明真实 issuer/current/合法读取或C3完成。
+M06-U0021,06_DATA_CONVERSATION_MEMORY_AND_DELETION_GOVERNANCE.md,90,95,,Classification and handling,code,mapped,O-03R2-0157|O-03R2-0158|O-03R2-0159,原owner/字段/独立条件/禁止或case已有明确映射；不代表可信producer证明/机器实现或case通过,R6S-M06-U0021,veronica-blueprint-kernel-v1-revision-0036,,06_DATA_CONVERSATION_MEMORY_AND_DELETION_GOVERNANCE.md,91,96,"```text
+classification/privacy/lifecycle/export/content-safety predicates
+  -> DataHandlingDecision
+  -> BP03 OperationAuthorizationDecision
+  -> BP01/BP02/BP04 executor
+```","```text
+classification/privacy/lifecycle/export/content-safety predicates
+  -> DataHandlingDecision
+  -> BP03 OperationAuthorizationDecision
+  -> BP01/BP02/BP04 executor
+```",literal_equal,BR-W0157|BR-W0158|BR-W0159,,Current source定位不证明真实 issuer/current/合法读取或C3完成。
+M06-U0022,06_DATA_CONVERSATION_MEMORY_AND_DELETION_GOVERNANCE.md,97,102,,Classification and handling,paragraph,mapped,O-03R2-0153|O-03R2-0154|O-03R2-0155|O-03R2-0156|O-03R2-0160|O-03R2-0161|O-03R2-0162|O-03R2-0163|O-03R2-0164|O-03R2-0165|O-03R2-0166|O-03R2-0167|O-03R2-0168|O-03R2-0169|O-03R2-0170|O-03R2-0171|O-03R2-0172|O-03R2-0676,原owner/字段/独立条件/禁止或case已有明确映射；不代表可信producer证明/机器实现或case通过,R6S-M06-U0022,veronica-blueprint-kernel-v1-revision-0036,,06_DATA_CONVERSATION_MEMORY_AND_DELETION_GOVERNANCE.md,98,103,"Handling does not issue or replace final authorization. BP03 final authorization
+may only consume and further restrict the exact current handling decision. A
+privacy, lifecycle, or export predicate does not consume final authorization.
+At the action boundary the executor revalidates both decisions and fails closed
+on any drift. Passing classification, consent, visibility, authorization,
+retention, content safety, or export eligibility never implies another predicate.","Handling does not issue or replace final authorization. BP03 final authorization
+may only consume and further restrict the exact current handling decision. A
+privacy, lifecycle, or export predicate does not consume final authorization.
+At the action boundary the executor revalidates both decisions and fails closed
+on any drift. Passing classification, consent, visibility, authorization,
+retention, content safety, or export eligibility never implies another predicate.",literal_equal,BR-W0153|BR-W0154|BR-W0155|BR-W0156|BR-W0160|BR-W0161|BR-W0162|BR-W0163|BR-W0164|BR-W0165|BR-W0166|BR-W0167|BR-W0168|BR-W0169|BR-W0170|BR-W0171|BR-W0172|BR-W0676,,Current source定位不证明真实 issuer/current/合法读取或C3完成。
+M06-U0023,06_DATA_CONVERSATION_MEMORY_AND_DELETION_GOVERNANCE.md,104,104,,"Consent, privacy, Conversation, and Memory",heading,metadata,,标题/ADR边界/作者身份或表头结构；原义务按具体载荷追溯，ADR owner不代授逐fact producer,R6S-M06-U0023,veronica-blueprint-kernel-v1-revision-0036,,06_DATA_CONVERSATION_MEMORY_AND_DELETION_GOVERNANCE.md,146,146,"## Consent, privacy, Conversation, and Memory","## Consent, privacy, Conversation, and Memory",literal_equal,,,Current source定位不证明真实 issuer/current/合法读取或C3完成。
+M06-U0024,06_DATA_CONVERSATION_MEMORY_AND_DELETION_GOVERNANCE.md,106,111,,"Consent, privacy, Conversation, and Memory",paragraph,mapped,O-03R2-0173|O-03R2-0174|O-03R2-0175|O-03R2-0176|O-03R2-0177|O-03R2-0178|O-03R2-0179|O-03R2-0180|O-03R2-0181|O-03R2-0182|O-03R2-0183|O-03R2-0184|O-03R2-0185|O-03R2-0186|O-03R2-0187|O-03R2-0188|O-03R2-0189|O-03R2-0190|O-03R2-0191|O-03R2-0192|O-03R2-0674,原owner/字段/独立条件/禁止或case已有明确映射；不代表可信producer证明/机器实现或case通过,R6S-M06-U0024,veronica-blueprint-kernel-v1-revision-0036,,06_DATA_CONVERSATION_MEMORY_AND_DELETION_GOVERNANCE.md,148,153,"The BusinessApplication is the sole writer of original `ConsentSourceRevision`
+facts and their status successors. A source binds the exact issuer, subject,
+ClientApplication/Tenant/Principal lineage, purpose and action, data scope,
+status, validity, supersession or withdrawal predecessor, idempotency identity,
+and payload Digest. A user label, UI action, clock, Audit entry, or telemetry
+observation cannot create a consent source fact.","The BusinessApplication is the sole writer of original `ConsentSourceRevision`
+facts and their status successors. A source binds the exact issuer, subject,
+ClientApplication/Tenant/Principal lineage, purpose and action, data scope,
+status, validity, supersession or withdrawal predecessor, idempotency identity,
+and payload Digest. A user label, UI action, clock, Audit entry, or telemetry
+observation cannot create a consent source fact.",literal_equal,BR-W0173|BR-W0174|BR-W0175|BR-W0176|BR-W0177|BR-W0178|BR-W0179|BR-W0180|BR-W0181|BR-W0182|BR-W0183|BR-W0184|BR-W0185|BR-W0186|BR-W0187|BR-W0188|BR-W0189|BR-W0190|BR-W0191|BR-W0192|BR-W0674,,Current source定位不证明真实 issuer/current/合法读取或C3完成。
+M06-U0025,06_DATA_CONVERSATION_MEMORY_AND_DELETION_GOVERNANCE.md,113,120,,"Consent, privacy, Conversation, and Memory",paragraph,mapped,O-03R2-0193|O-03R2-0194|O-03R2-0195|O-03R2-0196|O-03R2-0197|O-03R2-0198|O-03R2-0199|O-03R2-0200|O-03R2-0201|O-03R2-0202|O-03R2-0203|O-03R2-0204|O-03R2-0205|O-03R2-0206|O-03R2-0207|O-03R2-0208|O-03R2-0209|O-03R2-0210|O-03R2-0211|O-03R2-0212|O-03R2-0213|O-03R2-0214|O-03R2-0215|O-03R2-0675|O-03R2-0678,原owner/字段/独立条件/禁止或case已有明确映射；不代表可信producer证明/机器实现或case通过,R6S-M06-U0025,veronica-blueprint-kernel-v1-revision-0036,,06_DATA_CONVERSATION_MEMORY_AND_DELETION_GOVERNANCE.md,155,162,"The Consent Projection Authority only verifies and projects a source into an
+immutable `ConsentStatusSnapshot`. The snapshot binds the exact source
+identity, revision, and Digest; verified issuer; subject, purpose, and scope;
+status; freshness; supersession/withdrawal watermark; verification result; and
+expected-current predecessor. Missing, stale, conflicting, cross-lineage, or
+unverifiable sources, two current successors, and last-write-wins recovery all
+produce an unresolved projection. Veronica does not rewrite the original
+source.","The Consent Projection Authority only verifies and projects a source into an
+immutable `ConsentStatusSnapshot`. The snapshot binds the exact source
+identity, revision, and Digest; verified issuer; subject, purpose, and scope;
+status; freshness; supersession/withdrawal watermark; verification result; and
+expected-current predecessor. Missing, stale, conflicting, cross-lineage, or
+unverifiable sources, two current successors, and last-write-wins recovery all
+produce an unresolved projection. Veronica does not rewrite the original
+source.",literal_equal,BR-W0193|BR-W0194|BR-W0195|BR-W0196|BR-W0197|BR-W0198|BR-W0199|BR-W0200|BR-W0201|BR-W0202|BR-W0203|BR-W0204|BR-W0205|BR-W0206|BR-W0207|BR-W0208|BR-W0209|BR-W0210|BR-W0211|BR-W0212|BR-W0213|BR-W0214|BR-W0215|BR-W0675|BR-W0678,,Current source定位不证明真实 issuer/current/合法读取或C3完成。
+M06-U0026,06_DATA_CONVERSATION_MEMORY_AND_DELETION_GOVERNANCE.md,122,131,,"Consent, privacy, Conversation, and Memory",paragraph,mapped,O-03R2-0216|O-03R2-0217|O-03R2-0218|O-03R2-0219|O-03R2-0220|O-03R2-0221|O-03R2-0222|O-03R2-0223|O-03R2-0224|O-03R2-0225|O-03R2-0226|O-03R2-0227|O-03R2-0228|O-03R2-0229|O-03R2-0230|O-03R2-0231|O-03R2-0232|O-03R2-0233|O-03R2-0234|O-03R2-0235|O-03R2-0236|O-03R2-0237|O-03R2-0238|O-03R2-0679,原owner/字段/独立条件/禁止或case已有明确映射；不代表可信producer证明/机器实现或case通过,R6S-M06-U0026,veronica-blueprint-kernel-v1-revision-0036,,06_DATA_CONVERSATION_MEMORY_AND_DELETION_GOVERNANCE.md,164,173,"The Privacy Access Authority is the sole writer for `PrivacyPolicyRevision`,
+`PrivacyBasisDecision`, `ConversationPrivacyAccessDecision`, and
+`MemoryPrivacyUseDecision`. These are different facts with separate
+identities, successor chains, and transactions.
+A policy revision binds the exact Veronica issuer, accepted governing profile
+identity and Digest, ClientApplication/Tenant scope, applicable subjects and
+data classes, purpose/action, basis mapping, validity, supersession
+predecessor, payload Digest, idempotency, and expected-current predecessor.
+Missing, stale, conflicting, unknown, or multiply-current policy input fails
+closed.","The Privacy Access Authority is the sole writer for `PrivacyPolicyRevision`,
+`PrivacyBasisDecision`, `ConversationPrivacyAccessDecision`, and
+`MemoryPrivacyUseDecision`. These are different facts with separate
+identities, successor chains, and transactions.
+A policy revision binds the exact Veronica issuer, accepted governing profile
+identity and Digest, ClientApplication/Tenant scope, applicable subjects and
+data classes, purpose/action, basis mapping, validity, supersession
+predecessor, payload Digest, idempotency, and expected-current predecessor.
+Missing, stale, conflicting, unknown, or multiply-current policy input fails
+closed.",literal_equal,BR-W0216|BR-W0217|BR-W0218|BR-W0219|BR-W0220|BR-W0221|BR-W0222|BR-W0223|BR-W0224|BR-W0225|BR-W0226|BR-W0227|BR-W0228|BR-W0229|BR-W0230|BR-W0231|BR-W0232|BR-W0233|BR-W0234|BR-W0235|BR-W0236|BR-W0237|BR-W0238|BR-W0679,,Current source定位不证明真实 issuer/current/合法读取或C3完成。
+M06-U0027,06_DATA_CONVERSATION_MEMORY_AND_DELETION_GOVERNANCE.md,133,140,,"Consent, privacy, Conversation, and Memory",paragraph,mapped,O-03R2-0238|O-03R2-0239|O-03R2-0240|O-03R2-0241|O-03R2-0242|O-03R2-0243|O-03R2-0244|O-03R2-0245|O-03R2-0246|O-03R2-0247|O-03R2-0248|O-03R2-0249|O-03R2-0250|O-03R2-0251|O-03R2-0252|O-03R2-0253|O-03R2-0254|O-03R2-0255|O-03R2-0256|O-03R2-0257|O-03R2-0258|O-03R2-0259|O-03R2-0260|O-03R2-0261|O-03R2-0262|O-03R2-0263|O-03R2-0264|O-03R2-0265|O-03R2-0680,原owner/字段/独立条件/禁止或case已有明确映射；不代表可信producer证明/机器实现或case通过,R6S-M06-U0027,veronica-blueprint-kernel-v1-revision-0036,,06_DATA_CONVERSATION_MEMORY_AND_DELETION_GOVERNANCE.md,175,182,"A basis decision binds exact basis identity and kind, subject, purpose/action,
+scope, current policy revision, applicable source projection, validity, reason,
+idempotency, and expected-current predecessor. Its outcome is exactly
+`applicable`, `denied`, or `unresolved`. A consent basis consumes only the
+current exact consent snapshot. A non-consent basis must name an accepted
+profile source authority and projection; unknown issuer, kind, or mapping fails
+closed. Consent is a possible policy input, not universal authorization and not
+an automatic operation grant.","A basis decision binds exact basis identity and kind, subject, purpose/action,
+scope, current policy revision, applicable source projection, validity, reason,
+idempotency, and expected-current predecessor. Its outcome is exactly
+`applicable`, `denied`, or `unresolved`. A consent basis consumes only the
+current exact consent snapshot. A non-consent basis must name an accepted
+profile source authority and projection; unknown issuer, kind, or mapping fails
+closed. Consent is a possible policy input, not universal authorization and not
+an automatic operation grant.",literal_equal,BR-W0238|BR-W0239|BR-W0240|BR-W0241|BR-W0242|BR-W0243|BR-W0244|BR-W0245|BR-W0246|BR-W0247|BR-W0248|BR-W0249|BR-W0250|BR-W0251|BR-W0252|BR-W0253|BR-W0254|BR-W0255|BR-W0256|BR-W0257|BR-W0258|BR-W0259|BR-W0260|BR-W0261|BR-W0262|BR-W0263|BR-W0264|BR-W0265|BR-W0680,,Current source定位不证明真实 issuer/current/合法读取或C3完成。
+M06-U0028,06_DATA_CONVERSATION_MEMORY_AND_DELETION_GOVERNANCE.md,142,155,,"Consent, privacy, Conversation, and Memory",paragraph,mapped,O-03R2-0266|O-03R2-0267|O-03R2-0268|O-03R2-0269|O-03R2-0270|O-03R2-0271|O-03R2-0272|O-03R2-0273|O-03R2-0274|O-03R2-0275|O-03R2-0276|O-03R2-0277|O-03R2-0278|O-03R2-0279|O-03R2-0280|O-03R2-0281|O-03R2-0282|O-03R2-0283|O-03R2-0284|O-03R2-0285|O-03R2-0286|O-03R2-0287|O-03R2-0288|O-03R2-0289|O-03R2-0290|O-03R2-0291|O-03R2-0292|O-03R2-0293|O-03R2-0294|O-03R2-0295|O-03R2-0296|O-03R2-0297|O-03R2-0298|O-03R2-0299|O-03R2-0300|O-03R2-0301|O-03R2-0302|O-03R2-0303|O-03R2-0304|O-03R2-0344|O-03R2-0345|O-03R2-0346|O-03R2-0347|O-03R2-0348|O-03R2-0349|O-03R2-0350|O-03R2-0351|O-03R2-0673,原owner/字段/独立条件/禁止或case已有明确映射；不代表可信producer证明/机器实现或case通过,R6S-M06-U0028,veronica-blueprint-kernel-v1-revision-0036,,06_DATA_CONVERSATION_MEMORY_AND_DELETION_GOVERNANCE.md,184,197,"The Privacy Access Authority issues `ConversationPrivacyAccessDecision` for
+Conversation read, append, branch, share, and revoke. Each immutable decision
+has its own identity and payload Digest and binds the exact actor,
+owner/subject, ClientApplication/Tenant/Principal lineage, scope, purpose,
+source cut, current policy and basis decisions, applicable consent projection,
+idempotency, and expected-current predecessor, or expected absence for initial
+issuance. Its outcome is exactly `allowed`, `denied`, or `unresolved`; only the
+unique current `allowed` successor is a positive privacy predicate. `denied`
+and `unresolved` grant nothing. When classification applies, the decision binds
+the same complete exact current classification sequence and outputs for every
+source and representation. Same-Tenant membership, a participant label,
+historical Context copies, or storage visibility do not grant access.
+Cross-ClientApplication and cross-Tenant sharing fails closed; same-Tenant
+cross-Principal access still needs an explicit current decision.","The Privacy Access Authority issues `ConversationPrivacyAccessDecision` for
+Conversation read, append, branch, share, and revoke. Each immutable decision
+has its own identity and payload Digest and binds the exact actor,
+owner/subject, ClientApplication/Tenant/Principal lineage, scope, purpose,
+source cut, current policy and basis decisions, applicable consent projection,
+idempotency, and expected-current predecessor, or expected absence for initial
+issuance. Its outcome is exactly `allowed`, `denied`, or `unresolved`; only the
+unique current `allowed` successor is a positive privacy predicate. `denied`
+and `unresolved` grant nothing. When classification applies, the decision binds
+the same complete exact current classification sequence and outputs for every
+source and representation. Same-Tenant membership, a participant label,
+historical Context copies, or storage visibility do not grant access.
+Cross-ClientApplication and cross-Tenant sharing fails closed; same-Tenant
+cross-Principal access still needs an explicit current decision.",literal_equal,BR-W0266|BR-W0267|BR-W0268|BR-W0269|BR-W0270|BR-W0271|BR-W0272|BR-W0273|BR-W0274|BR-W0275|BR-W0276|BR-W0277|BR-W0278|BR-W0279|BR-W0280|BR-W0281|BR-W0282|BR-W0283|BR-W0284|BR-W0285|BR-W0286|BR-W0287|BR-W0288|BR-W0289|BR-W0290|BR-W0291|BR-W0292|BR-W0293|BR-W0294|BR-W0295|BR-W0296|BR-W0297|BR-W0298|BR-W0299|BR-W0300|BR-W0301|BR-W0302|BR-W0303|BR-W0304|BR-W0344|BR-W0345|BR-W0346|BR-W0347|BR-W0348|BR-W0349|BR-W0350|BR-W0351|BR-W0673,,Current source定位不证明真实 issuer/current/合法读取或C3完成。
+M06-U0029,06_DATA_CONVERSATION_MEMORY_AND_DELETION_GOVERNANCE.md,157,170,,"Consent, privacy, Conversation, and Memory",paragraph,mapped,O-03R2-0305|O-03R2-0306|O-03R2-0307|O-03R2-0308|O-03R2-0309|O-03R2-0310|O-03R2-0311|O-03R2-0312|O-03R2-0313|O-03R2-0314|O-03R2-0315|O-03R2-0316|O-03R2-0317|O-03R2-0318|O-03R2-0319|O-03R2-0320|O-03R2-0321|O-03R2-0322|O-03R2-0323|O-03R2-0324|O-03R2-0325|O-03R2-0326|O-03R2-0327|O-03R2-0328|O-03R2-0329|O-03R2-0330|O-03R2-0331|O-03R2-0332|O-03R2-0333|O-03R2-0334|O-03R2-0335|O-03R2-0336|O-03R2-0337|O-03R2-0338|O-03R2-0339|O-03R2-0340|O-03R2-0341|O-03R2-0342|O-03R2-0343|O-03R2-0352|O-03R2-0353|O-03R2-0354|O-03R2-0676,原owner/字段/独立条件/禁止或case已有明确映射；不代表可信producer证明/机器实现或case通过,R6S-M06-U0029,veronica-blueprint-kernel-v1-revision-0036,,06_DATA_CONVERSATION_MEMORY_AND_DELETION_GOVERNANCE.md,199,212,"The Privacy Access Authority separately issues `MemoryPrivacyUseDecision` for
+Memory store, retrieve, merge, cross-session reuse, and export. It has the same
+closed `allowed`, `denied`, or `unresolved` outcome set, immutable identity and
+payload Digest, exact actor, owner, lineage, scope, purpose, source-cut, policy,
+basis, consent-when-applicable, classification-sequence, idempotency, and
+expected-current-or-absence bindings. Only its unique current `allowed`
+successor is positive; `denied`, `unresolved`, stale, conflicting, or
+multiply-current decisions grant nothing. BP01 owns the Memory fact and
+source-cut semantics; this member supplies privacy and handling predicates
+only. Cross-scope retrieval and reuse fail closed unless an explicit current
+decision binds both scopes and the exact destination. A withdrawal or
+revocation narrows future consumption and triggers lifecycle evaluation; it
+does not silently rewrite historical source cuts, Audit facts, or another
+explicit lawful basis.","The Privacy Access Authority separately issues `MemoryPrivacyUseDecision` for
+Memory store, retrieve, merge, cross-session reuse, and export. It has the same
+closed `allowed`, `denied`, or `unresolved` outcome set, immutable identity and
+payload Digest, exact actor, owner, lineage, scope, purpose, source-cut, policy,
+basis, consent-when-applicable, classification-sequence, idempotency, and
+expected-current-or-absence bindings. Only its unique current `allowed`
+successor is positive; `denied`, `unresolved`, stale, conflicting, or
+multiply-current decisions grant nothing. BP01 owns the Memory fact and
+source-cut semantics; this member supplies privacy and handling predicates
+only. Cross-scope retrieval and reuse fail closed unless an explicit current
+decision binds both scopes and the exact destination. A withdrawal or
+revocation narrows future consumption and triggers lifecycle evaluation; it
+does not silently rewrite historical source cuts, Audit facts, or another
+explicit lawful basis.",literal_equal,BR-W0305|BR-W0306|BR-W0307|BR-W0308|BR-W0309|BR-W0310|BR-W0311|BR-W0312|BR-W0313|BR-W0314|BR-W0315|BR-W0316|BR-W0317|BR-W0318|BR-W0319|BR-W0320|BR-W0321|BR-W0322|BR-W0323|BR-W0324|BR-W0325|BR-W0326|BR-W0327|BR-W0328|BR-W0329|BR-W0330|BR-W0331|BR-W0332|BR-W0333|BR-W0334|BR-W0335|BR-W0336|BR-W0337|BR-W0338|BR-W0339|BR-W0340|BR-W0341|BR-W0342|BR-W0343|BR-W0352|BR-W0353|BR-W0354|BR-W0676,,Current source定位不证明真实 issuer/current/合法读取或C3完成。
+M06-U0030,06_DATA_CONVERSATION_MEMORY_AND_DELETION_GOVERNANCE.md,172,174,,"Consent, privacy, Conversation, and Memory",paragraph,mapped,O-03R2-0355|O-03R2-0356|O-03R2-0357|O-03R2-0358|O-03R2-0359|O-03R2-0360|O-03R2-0361|O-03R2-0362|O-03R2-0673|O-03R2-0674|O-03R2-0675|O-03R2-0676,原owner/字段/独立条件/禁止或case已有明确映射；不代表可信producer证明/机器实现或case通过,R6S-M06-U0030,veronica-blueprint-kernel-v1-revision-0036,,06_DATA_CONVERSATION_MEMORY_AND_DELETION_GOVERNANCE.md,214,216,"Share/revoke, retrieval/withdrawal, and source-cut creation races use
+expected-current to permit one successor. A stale consumer, derived copy,
+cache, index, or Context material cannot restore revoked visibility.","Share/revoke, retrieval/withdrawal, and source-cut creation races use
+expected-current to permit one successor. A stale consumer, derived copy,
+cache, index, or Context material cannot restore revoked visibility.",literal_equal,BR-W0355|BR-W0356|BR-W0357|BR-W0358|BR-W0359|BR-W0360|BR-W0361|BR-W0362|BR-W0673|BR-W0674|BR-W0675|BR-W0676,,Current source定位不证明真实 issuer/current/合法读取或C3完成。
+M06-U0031,06_DATA_CONVERSATION_MEMORY_AND_DELETION_GOVERNANCE.md,176,176,,"Retention, hold, and deletion",heading,metadata,,标题/ADR边界/作者身份或表头结构；原义务按具体载荷追溯，ADR owner不代授逐fact producer,R6S-M06-U0031,veronica-blueprint-kernel-v1-revision-0036,,06_DATA_CONVERSATION_MEMORY_AND_DELETION_GOVERNANCE.md,218,218,"## Retention, hold, and deletion","## Retention, hold, and deletion",literal_equal,,,Current source定位不证明真实 issuer/current/合法读取或C3完成。
+M06-U0032,06_DATA_CONVERSATION_MEMORY_AND_DELETION_GOVERNANCE.md,178,182,,"Retention, hold, and deletion",paragraph,mapped,O-03R2-0038|O-03R2-0363|O-03R2-0364|O-03R2-0365|O-03R2-0366|O-03R2-0367|O-03R2-0368|O-03R2-0369|O-03R2-0370|O-03R2-0371|O-03R2-0372|O-03R2-0373|O-03R2-0374|O-03R2-0375,原owner/字段/独立条件/禁止或case已有明确映射；不代表可信producer证明/机器实现或case通过,R6S-M06-U0032,veronica-blueprint-kernel-v1-revision-0036,,06_DATA_CONVERSATION_MEMORY_AND_DELETION_GOVERNANCE.md,220,224,"`RetentionPolicyRevision`, `DataRetentionDecision`, `DataHoldDecision`,
+deletion request, `SemanticDeletionDecision`, BP04 physical execution
+observation, and `DeletionCompletionDecision` are distinct immutable facts. A
+request, policy expiry, tombstone, object invisibility, one-store deletion, or
+key-destroy observation alone never proves completion.","`RetentionPolicyRevision`, `DataRetentionDecision`, `DataHoldDecision`,
+deletion request, `SemanticDeletionDecision`, BP04 physical execution
+observation, and `DeletionCompletionDecision` are distinct immutable facts. A
+request, policy expiry, tombstone, object invisibility, one-store deletion, or
+key-destroy observation alone never proves completion.",literal_equal,BR-W0038|BR-W0363|BR-W0364|BR-W0365|BR-W0366|BR-W0367|BR-W0368|BR-W0369|BR-W0370|BR-W0371|BR-W0372|BR-W0373|BR-W0374|BR-W0375,,Current source定位不证明真实 issuer/current/合法读取或C3完成。
+M06-U0033,06_DATA_CONVERSATION_MEMORY_AND_DELETION_GOVERNANCE.md,184,203,,"Retention, hold, and deletion",paragraph,mapped,O-03R2-0038|O-03R2-0376|O-03R2-0377|O-03R2-0378|O-03R2-0379|O-03R2-0380|O-03R2-0381|O-03R2-0382|O-03R2-0383|O-03R2-0384|O-03R2-0385|O-03R2-0386|O-03R2-0387|O-03R2-0388|O-03R2-0389|O-03R2-0390|O-03R2-0391|O-03R2-0392|O-03R2-0393|O-03R2-0394|O-03R2-0395|O-03R2-0396|O-03R2-0397|O-03R2-0398|O-03R2-0399|O-03R2-0400|O-03R2-0401|O-03R2-0402|O-03R2-0403|O-03R2-0404|O-03R2-0405|O-03R2-0406|O-03R2-0407|O-03R2-0408|O-03R2-0409|O-03R2-0410|O-03R2-0411|O-03R2-0412|O-03R2-0413|O-03R2-0414|O-03R2-0415|O-03R2-0416|O-03R2-0417|O-03R2-0418|O-03R2-0419|O-03R2-0420|O-03R2-0421|O-03R2-0422|O-03R2-0423|O-03R2-0424|O-03R2-0425|O-03R2-0426|O-03R2-0427|O-03R2-0428|O-03R2-0429|O-03R2-0430|O-03R2-0431|O-03R2-0432|O-03R2-0433|O-03R2-0434|O-03R2-0435|O-03R2-0436|O-03R2-0437|O-03R2-0438|O-03R2-0439|O-03R2-0440|O-03R2-0441|O-03R2-0442|O-03R2-0443|O-03R2-0444|O-03R2-0445|O-03R2-0446|O-03R2-0447|O-03R2-0448|O-03R2-0449|O-03R2-0450|O-03R2-0451|O-03R2-0452|O-03R2-0453|O-03R2-0454|O-03R2-0455|O-03R2-0456|O-03R2-0457|O-03R2-0458|O-03R2-0459|O-03R2-0460|O-03R2-0461|O-03R2-0462|O-03R2-0463|O-03R2-0464|O-03R2-0465|O-03R2-0466|O-03R2-0467|O-03R2-0468|O-03R2-0469|O-03R2-0470|O-03R2-0471|O-03R2-0472|O-03R2-0473|O-03R2-0474|O-03R2-0475|O-03R2-0476|O-03R2-0477|O-03R2-0478|O-03R2-0479|O-03R2-0480|O-03R2-0481|O-03R2-0482|O-03R2-0483|O-03R2-0484|O-03R2-0485|O-03R2-0486|O-03R2-0487|O-03R2-0488|O-03R2-0489|O-03R2-0490|O-03R2-0491|O-03R2-0492|O-03R2-0493|O-03R2-0494|O-03R2-0495|O-03R2-0496|O-03R2-0497|O-03R2-0498|O-03R2-0499|O-03R2-0500|O-03R2-0501|O-03R2-0502|O-03R2-0503|O-03R2-0504,原owner/字段/独立条件/禁止或case已有明确映射；不代表可信producer证明/机器实现或case通过,R6S-M06-U0033,veronica-blueprint-kernel-v1-revision-0036,,06_DATA_CONVERSATION_MEMORY_AND_DELETION_GOVERNANCE.md,226,245,"Each lifecycle decision has a distinct identity and payload Digest and binds
+exact subject and data lineage, current policy and hold inputs, scope and source
+cut, copy/projection coverage, reason, authority, idempotency, expected-current
+predecessor or expected absence for initial issuance, and the same complete
+exact current classification sequence and outputs for every covered source and
+representation. The unique successor rule rejects stale, conflicting, or
+multiply-current decisions. `DataRetentionDecision` has exactly
+`retention-required`, `retention-not-required`, or `unresolved`;
+`DataHoldDecision` has exactly `held`, `released`, or `unresolved`;
+`SemanticDeletionDecision` has exactly `deletion-authorized`,
+`deletion-denied`, or `unresolved`; and `DeletionCompletionDecision` has
+exactly `completed`, `incomplete`, or `unresolved`. Only the exact current
+outcome named for the corresponding consumption is positive.
+`retention-not-required` and `released` never by themselves authorize
+deletion. Unknown or partial input never becomes `released`,
+`deletion-authorized`, or `completed`. Each decision names the minimum causal
+fields that the exact policy permits to remain. Authoritative payload, Audit,
+RuntimeRecording, Artifact bytes, cache/index/queue, backup, and derived
+projections are evaluated as separate copies; deleting one layer never
+represents deleting all layers.","Each lifecycle decision has a distinct identity and payload Digest and binds
+exact subject and data lineage, current policy and hold inputs, scope and source
+cut, copy/projection coverage, reason, authority, idempotency, expected-current
+predecessor or expected absence for initial issuance, and the same complete
+exact current classification sequence and outputs for every covered source and
+representation. The unique successor rule rejects stale, conflicting, or
+multiply-current decisions. `DataRetentionDecision` has exactly
+`retention-required`, `retention-not-required`, or `unresolved`;
+`DataHoldDecision` has exactly `held`, `released`, or `unresolved`;
+`SemanticDeletionDecision` has exactly `deletion-authorized`,
+`deletion-denied`, or `unresolved`; and `DeletionCompletionDecision` has
+exactly `completed`, `incomplete`, or `unresolved`. Only the exact current
+outcome named for the corresponding consumption is positive.
+`retention-not-required` and `released` never by themselves authorize
+deletion. Unknown or partial input never becomes `released`,
+`deletion-authorized`, or `completed`. Each decision names the minimum causal
+fields that the exact policy permits to remain. Authoritative payload, Audit,
+RuntimeRecording, Artifact bytes, cache/index/queue, backup, and derived
+projections are evaluated as separate copies; deleting one layer never
+represents deleting all layers.",literal_equal,BR-W0038|BR-W0376|BR-W0377|BR-W0378|BR-W0379|BR-W0380|BR-W0381|BR-W0382|BR-W0383|BR-W0384|BR-W0385|BR-W0386|BR-W0387|BR-W0388|BR-W0389|BR-W0390|BR-W0391|BR-W0392|BR-W0393|BR-W0394|BR-W0395|BR-W0396|BR-W0397|BR-W0398|BR-W0399|BR-W0400|BR-W0401|BR-W0402|BR-W0403|BR-W0404|BR-W0405|BR-W0406|BR-W0407|BR-W0408|BR-W0409|BR-W0410|BR-W0411|BR-W0412|BR-W0413|BR-W0414|BR-W0415|BR-W0416|BR-W0417|BR-W0418|BR-W0419|BR-W0420|BR-W0421|BR-W0422|BR-W0423|BR-W0424|BR-W0425|BR-W0426|BR-W0427|BR-W0428|BR-W0429|BR-W0430|BR-W0431|BR-W0432|BR-W0433|BR-W0434|BR-W0435|BR-W0436|BR-W0437|BR-W0438|BR-W0439|BR-W0440|BR-W0441|BR-W0442|BR-W0443|BR-W0444|BR-W0445|BR-W0446|BR-W0447|BR-W0448|BR-W0449|BR-W0450|BR-W0451|BR-W0452|BR-W0453|BR-W0454|BR-W0455|BR-W0456|BR-W0457|BR-W0458|BR-W0459|BR-W0460|BR-W0461|BR-W0462|BR-W0463|BR-W0464|BR-W0465|BR-W0466|BR-W0467|BR-W0468|BR-W0469|BR-W0470|BR-W0471|BR-W0472|BR-W0473|BR-W0474|BR-W0475|BR-W0476|BR-W0477|BR-W0478|BR-W0479|BR-W0480|BR-W0481|BR-W0482|BR-W0483|BR-W0484|BR-W0485|BR-W0486|BR-W0487|BR-W0488|BR-W0489|BR-W0490|BR-W0491|BR-W0492|BR-W0493|BR-W0494|BR-W0495|BR-W0496|BR-W0497|BR-W0498|BR-W0499|BR-W0500|BR-W0501|BR-W0502|BR-W0503|BR-W0504,,Current source定位不证明真实 issuer/current/合法读取或C3完成。
+M06-U0034,06_DATA_CONVERSATION_MEMORY_AND_DELETION_GOVERNANCE.md,205,209,,"Retention, hold, and deletion",paragraph,mapped,O-03R2-0505|O-03R2-0506|O-03R2-0507|O-03R2-0508|O-03R2-0509|O-03R2-0510|O-03R2-0511|O-03R2-0512|O-03R2-0513|O-03R2-0514|O-03R2-0515,原owner/字段/独立条件/禁止或case已有明确映射；不代表可信producer证明/机器实现或case通过,R6S-M06-U0034,veronica-blueprint-kernel-v1-revision-0036,,06_DATA_CONVERSATION_MEMORY_AND_DELETION_GOVERNANCE.md,247,251,"No identity, Decision, Revision, or Digest is presumed permanently retained.
+Retention is limited to the minimum causal history needed to preserve remaining
+authoritative facts, prevent resurrection, or prove disposition, and only when
+the exact policy permits it. Metadata, Digests, key material, and payloads can
+all be sensitive and require their own classification and retention decision.","No identity, Decision, Revision, or Digest is presumed permanently retained.
+Retention is limited to the minimum causal history needed to preserve remaining
+authoritative facts, prevent resurrection, or prove disposition, and only when
+the exact policy permits it. Metadata, Digests, key material, and payloads can
+all be sensitive and require their own classification and retention decision.",literal_equal,BR-W0505|BR-W0506|BR-W0507|BR-W0508|BR-W0509|BR-W0510|BR-W0511|BR-W0512|BR-W0513|BR-W0514|BR-W0515,,Current source定位不证明真实 issuer/current/合法读取或C3完成。
+M06-U0035,06_DATA_CONVERSATION_MEMORY_AND_DELETION_GOVERNANCE.md,211,222,,"Retention, hold, and deletion",paragraph,mapped,O-03R2-0516|O-03R2-0517|O-03R2-0518|O-03R2-0519|O-03R2-0520|O-03R2-0521|O-03R2-0522|O-03R2-0523|O-03R2-0524|O-03R2-0525|O-03R2-0526|O-03R2-0527|O-03R2-0528|O-03R2-0529|O-03R2-0530|O-03R2-0531|O-03R2-0677,原owner/字段/独立条件/禁止或case已有明确映射；不代表可信producer证明/机器实现或case通过,R6S-M06-U0035,veronica-blueprint-kernel-v1-revision-0036,,06_DATA_CONVERSATION_MEMORY_AND_DELETION_GOVERNANCE.md,253,264,"The Data Lifecycle Authority may issue the unique current `completed`
+`DeletionCompletionDecision` only after BP04 proves exact copy and projection
+coverage and the current `SemanticDeletionDecision` is
+`deletion-authorized`. Partial or unknown coverage, an unreachable store,
+ambiguous key scope, shared-key cryptographic erasure, recoverable backup, or
+an unconverged restore watermark requires `incomplete` or `unresolved` and
+never proves completion. A future
+restore must replay the current tombstone/deletion disposition before data is
+visible or consumable. Deletion preserves the referential and causal integrity
+of facts that remain. A permitted tombstone, erased-field marker, or protected
+proof reference cannot restore payload, widen visibility, or become a new
+business or security authority.","The Data Lifecycle Authority may issue the unique current `completed`
+`DeletionCompletionDecision` only after BP04 proves exact copy and projection
+coverage and the current `SemanticDeletionDecision` is
+`deletion-authorized`. Partial or unknown coverage, an unreachable store,
+ambiguous key scope, shared-key cryptographic erasure, recoverable backup, or
+an unconverged restore watermark requires `incomplete` or `unresolved` and
+never proves completion. A future
+restore must replay the current tombstone/deletion disposition before data is
+visible or consumable. Deletion preserves the referential and causal integrity
+of facts that remain. A permitted tombstone, erased-field marker, or protected
+proof reference cannot restore payload, widen visibility, or become a new
+business or security authority.",literal_equal,BR-W0516|BR-W0517|BR-W0518|BR-W0519|BR-W0520|BR-W0521|BR-W0522|BR-W0523|BR-W0524|BR-W0525|BR-W0526|BR-W0527|BR-W0528|BR-W0529|BR-W0530|BR-W0531|BR-W0677,,Current source定位不证明真实 issuer/current/合法读取或C3完成。
+M06-U0036,06_DATA_CONVERSATION_MEMORY_AND_DELETION_GOVERNANCE.md,224,224,,Redaction and export,heading,metadata,,标题/ADR边界/作者身份或表头结构；原义务按具体载荷追溯，ADR owner不代授逐fact producer,R6S-M06-U0036,veronica-blueprint-kernel-v1-revision-0036,,06_DATA_CONVERSATION_MEMORY_AND_DELETION_GOVERNANCE.md,266,266,## Redaction and export,## Redaction and export,literal_equal,,,Current source定位不证明真实 issuer/current/合法读取或C3完成。
+M06-U0037,06_DATA_CONVERSATION_MEMORY_AND_DELETION_GOVERNANCE.md,226,229,,Redaction and export,paragraph,mapped,O-03R2-0534|O-03R2-0535|O-03R2-0536|O-03R2-0537|O-03R2-0538|O-03R2-0539,原owner/字段/独立条件/禁止或case已有明确映射；不代表可信producer证明/机器实现或case通过,R6S-M06-U0037,veronica-blueprint-kernel-v1-revision-0036,,06_DATA_CONVERSATION_MEMORY_AND_DELETION_GOVERNANCE.md,268,271,"Projection/redaction plan, BP02 transformation completion, export eligibility
+decision, BP04 delivery attempt/receipt, and external consumption are separate
+facts. BP02 remains the semantic transformation authority; BP03R2 never becomes
+a second transformation writer.","Projection/redaction plan, BP02 transformation completion, export eligibility
+decision, BP04 delivery attempt/receipt, and external consumption are separate
+facts. BP02 remains the semantic transformation authority; BP03R2 never becomes
+a second transformation writer.",literal_equal,BR-W0534|BR-W0535|BR-W0536|BR-W0537|BR-W0538|BR-W0539,,Current source定位不证明真实 issuer/current/合法读取或C3完成。
+M06-U0038,06_DATA_CONVERSATION_MEMORY_AND_DELETION_GOVERNANCE.md,231,243,,Redaction and export,paragraph,mapped,O-03R2-0540|O-03R2-0541|O-03R2-0542|O-03R2-0543|O-03R2-0544|O-03R2-0545|O-03R2-0546|O-03R2-0547|O-03R2-0548|O-03R2-0549|O-03R2-0550|O-03R2-0551|O-03R2-0552|O-03R2-0553|O-03R2-0554|O-03R2-0555|O-03R2-0556|O-03R2-0557|O-03R2-0558|O-03R2-0559|O-03R2-0560|O-03R2-0561|O-03R2-0562|O-03R2-0563|O-03R2-0564|O-03R2-0565|O-03R2-0566|O-03R2-0567|O-03R2-0568|O-03R2-0569|O-03R2-0570,原owner/字段/独立条件/禁止或case已有明确映射；不代表可信producer证明/机器实现或case通过,R6S-M06-U0038,veronica-blueprint-kernel-v1-revision-0036,,06_DATA_CONVERSATION_MEMORY_AND_DELETION_GOVERNANCE.md,273,285,"The Export Governance Authority issues an immutable
+`ExportEligibilityDecision` with its own identity and payload Digest, bound to
+exact source cut, destination/recipient, purpose, fields and representation,
+current privacy, retention, and content predicates, validated transformed
+output when applicable, policy revision, expiry, idempotency, and
+expected-current predecessor or expected absence for initial issuance. Its
+outcome is exactly `eligible`, `denied`, or `unresolved`; only the unique
+current `eligible` successor is a positive export predicate. `denied`,
+`unresolved`, stale, conflicting, or multiply-current decisions authorize
+nothing. For every source and representation it binds the same complete
+canonical exact current classification sequence and outputs used by the
+downstream handling decision. The handling and eligibility sequences and
+outputs must match exactly.","The Export Governance Authority issues an immutable
+`ExportEligibilityDecision` with its own identity and payload Digest, bound to
+exact source cut, destination/recipient, purpose, fields and representation,
+current privacy, retention, and content predicates, validated transformed
+output when applicable, policy revision, expiry, idempotency, and
+expected-current predecessor or expected absence for initial issuance. Its
+outcome is exactly `eligible`, `denied`, or `unresolved`; only the unique
+current `eligible` successor is a positive export predicate. `denied`,
+`unresolved`, stale, conflicting, or multiply-current decisions authorize
+nothing. For every source and representation it binds the same complete
+canonical exact current classification sequence and outputs used by the
+downstream handling decision. The handling and eligibility sequences and
+outputs must match exactly.",literal_equal,BR-W0540|BR-W0541|BR-W0542|BR-W0543|BR-W0544|BR-W0545|BR-W0546|BR-W0547|BR-W0548|BR-W0549|BR-W0550|BR-W0551|BR-W0552|BR-W0553|BR-W0554|BR-W0555|BR-W0556|BR-W0557|BR-W0558|BR-W0559|BR-W0560|BR-W0561|BR-W0562|BR-W0563|BR-W0564|BR-W0565|BR-W0566|BR-W0567|BR-W0568|BR-W0569|BR-W0570,,Current source定位不证明真实 issuer/current/合法读取或C3完成。
+M06-U0039,06_DATA_CONVERSATION_MEMORY_AND_DELETION_GOVERNANCE.md,245,254,,Redaction and export,paragraph,mapped,O-03R2-0571|O-03R2-0572|O-03R2-0573|O-03R2-0574|O-03R2-0575|O-03R2-0576|O-03R2-0577|O-03R2-0578|O-03R2-0579|O-03R2-0580|O-03R2-0581|O-03R2-0582|O-03R2-0583|O-03R2-0584|O-03R2-0585|O-03R2-0586|O-03R2-0587|O-03R2-0588|O-03R2-0589|O-03R2-0590|O-03R2-0591|O-03R2-0592|O-03R2-0593|O-03R2-0594|O-03R2-0595|O-03R2-0596|O-03R2-0597|O-03R2-0598|O-03R2-0599|O-03R2-0600|O-03R2-0601|O-03R2-0602|O-03R2-0603|O-03R2-0604|O-03R2-0605|O-03R2-0606|O-03R2-0607|O-03R2-0608|O-03R2-0609|O-03R2-0610|O-03R2-0611|O-03R2-0612|O-03R2-0613|O-03R2-0614|O-03R2-0615,原owner/字段/独立条件/禁止或case已有明确映射；不代表可信producer证明/机器实现或case通过,R6S-M06-U0039,veronica-blueprint-kernel-v1-revision-0036,,06_DATA_CONVERSATION_MEMORY_AND_DELETION_GOVERNANCE.md,287,296,"An exporter, telemetry backend, Gateway, Adapter, or Provider only executes an
+exact current `eligible` decision after Data Handling and BP03 final
+authorization further restrict it. Export eligibility does not issue or
+replace final authorization. Explicit current no-export or denial takes
+precedence. Missing, stale, unknown,
+partial, or conflicting mapping; incomplete redaction; secret or sensitive
+field leakage; destination drift; backend schema expansion; payload-changing
+retry; and policy revocation fail closed. Sampling, aggregation, hashing,
+encryption, pseudonymization, and metadata-only output do not by themselves
+prove anonymity, redaction, or exportability.","An exporter, telemetry backend, Gateway, Adapter, or Provider only executes an
+exact current `eligible` decision after Data Handling and BP03 final
+authorization further restrict it. Export eligibility does not issue or
+replace final authorization. Explicit current no-export or denial takes
+precedence. Missing, stale, unknown,
+partial, or conflicting mapping; incomplete redaction; secret or sensitive
+field leakage; destination drift; backend schema expansion; payload-changing
+retry; and policy revocation fail closed. Sampling, aggregation, hashing,
+encryption, pseudonymization, and metadata-only output do not by themselves
+prove anonymity, redaction, or exportability.",literal_equal,BR-W0571|BR-W0572|BR-W0573|BR-W0574|BR-W0575|BR-W0576|BR-W0577|BR-W0578|BR-W0579|BR-W0580|BR-W0581|BR-W0582|BR-W0583|BR-W0584|BR-W0585|BR-W0586|BR-W0587|BR-W0588|BR-W0589|BR-W0590|BR-W0591|BR-W0592|BR-W0593|BR-W0594|BR-W0595|BR-W0596|BR-W0597|BR-W0598|BR-W0599|BR-W0600|BR-W0601|BR-W0602|BR-W0603|BR-W0604|BR-W0605|BR-W0606|BR-W0607|BR-W0608|BR-W0609|BR-W0610|BR-W0611|BR-W0612|BR-W0613|BR-W0614|BR-W0615,,Current source定位不证明真实 issuer/current/合法读取或C3完成。
+M06-U0040,06_DATA_CONVERSATION_MEMORY_AND_DELETION_GOVERNANCE.md,256,256,,Boundary and fixtures,heading,metadata,,标题/ADR边界/作者身份或表头结构；原义务按具体载荷追溯，ADR owner不代授逐fact producer,R6S-M06-U0040,veronica-blueprint-kernel-v1-revision-0036,,06_DATA_CONVERSATION_MEMORY_AND_DELETION_GOVERNANCE.md,298,298,## Boundary and fixtures,## Boundary and fixtures,literal_equal,,,Current source定位不证明真实 issuer/current/合法读取或C3完成。
+M06-U0041,06_DATA_CONVERSATION_MEMORY_AND_DELETION_GOVERNANCE.md,258,263,,Boundary and fixtures,paragraph,mapped,O-03R2-0630|O-03R2-0631,原owner/字段/独立条件/禁止或case已有明确映射；不代表可信producer证明/机器实现或case通过,R6S-M06-U0041,veronica-blueprint-kernel-v1-revision-0036,,06_DATA_CONVERSATION_MEMORY_AND_DELETION_GOVERNANCE.md,300,305,"These decisions are semantic inputs, not Contract conformance, privacy
+compliance, security maturity, physical deletion proof, or production
+readiness. Database, object-store, cache, search, queue, backup, KMS, DLP,
+telemetry, policy-engine, IAM, and deployment choices remain open for later
+accepted design. Unknown policy mappings and unavailable evidence are always
+unresolved rather than permissive defaults.","These decisions are semantic inputs, not Contract conformance, privacy
+compliance, security maturity, physical deletion proof, or production
+readiness. Database, object-store, cache, search, queue, backup, KMS, DLP,
+telemetry, policy-engine, IAM, and deployment choices remain open for later
+accepted design. Unknown policy mappings and unavailable evidence are always
+unresolved rather than permissive defaults.",literal_equal,BR-W0630|BR-W0631,,Current source定位不证明真实 issuer/current/合法读取或C3完成。
+M06-U0042,06_DATA_CONVERSATION_MEMORY_AND_DELETION_GOVERNANCE.md,265,273,,Boundary and fixtures,paragraph,mapped,O-03R2-0632|O-03R2-0633|O-03R2-0634|O-03R2-0635|O-03R2-0636|O-03R2-0637|O-03R2-0638|O-03R2-0643|O-03R2-0644|O-03R2-0646|O-03R2-0647|O-03R2-0648|O-03R2-0649|O-03R2-0650|O-03R2-0651|O-03R2-0652|O-03R2-0653|O-03R2-0654|O-03R2-0655|O-03R2-0656|O-03R2-0657|O-03R2-0658|O-03R2-0661|O-03R2-0665|O-03R2-0666|O-03R2-0667|O-03R2-0668,原owner/字段/独立条件/禁止或case已有明确映射；不代表可信producer证明/机器实现或case通过,R6S-M06-U0042,veronica-blueprint-kernel-v1-revision-0036,,06_DATA_CONVERSATION_MEMORY_AND_DELETION_GOVERNANCE.md,307,315,"The minimum conformance fixtures for a later Contract include duplicate or
+reordered evidence, issuer/subject/source/representation/Digest mismatch,
+classification output cardinality, stale current decisions, bare labels,
+purpose or lineage drift, consent withdrawal, cross-lineage sharing, same-
+Tenant implicit access, share/revoke race, source-cut drift, hold/deletion race,
+partial deletion, shared-key erasure, backup restore, projection resurrection,
+secret or metadata leakage, no-export bypass, destination drift, and unknown
+profile or class mappings. Every negative fixture must fail closed at issuance,
+consumption, and action execution boundaries.","The minimum conformance fixtures for a later Contract include duplicate or
+reordered evidence, issuer/subject/source/representation/Digest mismatch,
+classification output cardinality, stale current decisions, bare labels,
+purpose or lineage drift, consent withdrawal, cross-lineage sharing, same-
+Tenant implicit access, share/revoke race, source-cut drift, hold/deletion race,
+partial deletion, shared-key erasure, backup restore, projection resurrection,
+secret or metadata leakage, no-export bypass, destination drift, and unknown
+profile or class mappings. Every negative fixture must fail closed at issuance,
+consumption, and action execution boundaries.",literal_equal,BR-W0632|BR-W0633|BR-W0634|BR-W0635|BR-W0636|BR-W0637|BR-W0638|BR-W0643|BR-W0644|BR-W0646|BR-W0647|BR-W0648|BR-W0649|BR-W0650|BR-W0651|BR-W0652|BR-W0653|BR-W0654|BR-W0655|BR-W0656|BR-W0657|BR-W0658|BR-W0661|BR-W0665|BR-W0666|BR-W0667|BR-W0668,,Current source定位不证明真实 issuer/current/合法读取或C3完成。
+MD-U0871,DECISIONS.md,1861,1861,ADR-BP03R2-001-R1,Consequences,marker,metadata,,标题/ADR边界/作者身份或表头结构；原义务按具体载荷追溯，ADR owner不代授逐fact producer,R6S-MD-U0871,veronica-blueprint-kernel-v1-revision-0036,ADR-BP03R2-001-R2,DECISIONS.md,2281,2281,<!-- ADR-CANONICAL-START:ADR-BP03R2-001-R2 -->,<!-- ADR-CANONICAL-START:ADR-BP03R2-001-R1 -->,blueprint_revision_or_current_edit,,,Current source定位不证明真实 issuer/current/合法读取或C3完成。
+MD-U0872,DECISIONS.md,1862,1862,ADR-BP03R2-001-R1,ADR-BP03R2-001: Governed classification and purpose-specific handling,heading,metadata,,标题/ADR边界/作者身份或表头结构；原义务按具体载荷追溯，ADR owner不代授逐fact producer,R6S-MD-U0872,veronica-blueprint-kernel-v1-revision-0036,ADR-BP03R2-001-R2,DECISIONS.md,2282,2282,## ADR-BP03R2-001: Governed classification and purpose-specific handling,## ADR-BP03R2-001: Governed classification and purpose-specific handling,literal_equal,,,Current source定位不证明真实 issuer/current/合法读取或C3完成。
+MD-U0873,DECISIONS.md,1864,1864,ADR-BP03R2-001-R1,ADR-BP03R2-001: Governed classification and purpose-specific handling,list,metadata,,标题/ADR边界/作者身份或表头结构；原义务按具体载荷追溯，ADR owner不代授逐fact producer,R6S-MD-U0873,veronica-blueprint-kernel-v1-revision-0036,ADR-BP03R2-001-R2,DECISIONS.md,2284,2284,- Decision Revision identity: `ADR-BP03R2-001-R2`,- Decision Revision identity: `ADR-BP03R2-001-R1`,blueprint_revision_or_current_edit,,,Current source定位不证明真实 issuer/current/合法读取或C3完成。
+MD-U0874,DECISIONS.md,1865,1865,ADR-BP03R2-001-R1,ADR-BP03R2-001: Governed classification and purpose-specific handling,list,metadata,,标题/ADR边界/作者身份或表头结构；原义务按具体载荷追溯，ADR owner不代授逐fact producer,R6S-MD-U0874,veronica-blueprint-kernel-v1-revision-0036,ADR-BP03R2-001-R2,DECISIONS.md,2285,2285,- Owner: BP03R2 Data Classification and Handling Authorities,- Owner: BP03R2 Data Classification and Handling Authorities,literal_equal,,,Current source定位不证明真实 issuer/current/合法读取或C3完成。
+MD-U0875,DECISIONS.md,1867,1867,ADR-BP03R2-001-R1,Context,heading,metadata,,标题/ADR边界/作者身份或表头结构；原义务按具体载荷追溯，ADR owner不代授逐fact producer,R6S-MD-U0875,veronica-blueprint-kernel-v1-revision-0036,ADR-BP03R2-001-R2,DECISIONS.md,2287,2287,### Context,### Context,literal_equal,,,Current source定位不证明真实 issuer/current/合法读取或C3完成。
+MD-U0876,DECISIONS.md,1869,1872,ADR-BP03R2-001-R1,Context,paragraph,mapped,O-03R2-0097|O-03R2-0098|O-03R2-0099,原owner/字段/独立条件/禁止或case已有明确映射；不代表可信producer证明/机器实现或case通过,R6S-MD-U0876,veronica-blueprint-kernel-v1-revision-0036,ADR-BP03R2-001-R2,DECISIONS.md,2289,2292,"r19 separated authoritative data, Audit, RuntimeRecording, and telemetry, but
+did not provide a current classification decision or a non-circular handling
+boundary. A class label is not an authorization outcome, and a cached label
+cannot prove that the source and representation being acted on are covered.","r19 separated authoritative data, Audit, RuntimeRecording, and telemetry, but
+did not provide a current classification decision or a non-circular handling
+boundary. A class label is not an authorization outcome, and a cached label
+cannot prove that the source and representation being acted on are covered.",literal_equal,BR-W0097|BR-W0098|BR-W0099,,Current source定位不证明真实 issuer/current/合法读取或C3完成。
+MD-U0877,DECISIONS.md,1874,1874,ADR-BP03R2-001-R1,Decision,heading,metadata,,标题/ADR边界/作者身份或表头结构；原义务按具体载荷追溯，ADR owner不代授逐fact producer,R6S-MD-U0877,veronica-blueprint-kernel-v1-revision-0036,ADR-BP03R2-001-R2,DECISIONS.md,2294,2294,### Decision,### Decision,literal_equal,,,Current source定位不证明真实 issuer/current/合法读取或C3完成。
+MD-U0878,DECISIONS.md,1876,1885,ADR-BP03R2-001-R1,Decision,paragraph,mapped,O-03R2-0035|O-03R2-0036|O-03R2-0039|O-03R2-0040|O-03R2-0041|O-03R2-0042|O-03R2-0043|O-03R2-0044|O-03R2-0045|O-03R2-0046|O-03R2-0047|O-03R2-0048|O-03R2-0049|O-03R2-0050|O-03R2-0051|O-03R2-0052|O-03R2-0053|O-03R2-0054|O-03R2-0055|O-03R2-0056|O-03R2-0057|O-03R2-0058|O-03R2-0059|O-03R2-0060|O-03R2-0061|O-03R2-0062|O-03R2-0063|O-03R2-0064|O-03R2-0065|O-03R2-0066|O-03R2-0067|O-03R2-0100|O-03R2-0101|O-03R2-0669,原owner/字段/独立条件/禁止或case已有明确映射；不代表可信producer证明/机器实现或case通过,R6S-MD-U0878,veronica-blueprint-kernel-v1-revision-0036,ADR-BP03R2-001-R2,DECISIONS.md,2296,2305,"The Data Classification Authority is the only writer of an immutable
+`DataClassificationDecision`. It binds the exact logical data/content identity
+or immutable source cut, product/Tenant lineage, owner, provenance,
+representation, current classifier policy/revision, and class-registry
+revision. It also binds a complete canonical evidence sequence. Each evidence
+item includes its issuer and authority, identity, revision, Digest, subject,
+source, and representation. The decision declares coverage dimensions, an
+exact canonical `DataClassRef` output sequence, reason, idempotency identity,
+payload Digest, and expected-current predecessor; first issuance binds
+expected absence. The outcome is exactly `classified` or `unresolved`.","The Data Classification Authority is the only writer of an immutable
+`DataClassificationDecision`. It binds the exact logical data/content identity
+or immutable source cut, product/Tenant lineage, owner, provenance,
+representation, current classifier policy/revision, and class-registry
+revision. It also binds a complete canonical evidence sequence. Each evidence
+item includes its issuer and authority, identity, revision, Digest, subject,
+source, and representation. The decision declares coverage dimensions, an
+exact canonical `DataClassRef` output sequence, reason, idempotency identity,
+payload Digest, and expected-current predecessor; first issuance binds
+expected absence. The outcome is exactly `classified` or `unresolved`.",literal_equal,BR-W0035|BR-W0036|BR-W0039|BR-W0040|BR-W0041|BR-W0042|BR-W0043|BR-W0044|BR-W0045|BR-W0046|BR-W0047|BR-W0048|BR-W0049|BR-W0050|BR-W0051|BR-W0052|BR-W0053|BR-W0054|BR-W0055|BR-W0056|BR-W0057|BR-W0058|BR-W0059|BR-W0060|BR-W0061|BR-W0062|BR-W0063|BR-W0064|BR-W0065|BR-W0066|BR-W0067|BR-W0100|BR-W0101|BR-W0669,,Current source定位不证明真实 issuer/current/合法读取或C3完成。
+MD-U0879,DECISIONS.md,1887,1896,ADR-BP03R2-001-R1,Decision,paragraph,mapped,O-03R2-0036|O-03R2-0068|O-03R2-0069|O-03R2-0070|O-03R2-0071|O-03R2-0072|O-03R2-0073|O-03R2-0074|O-03R2-0075|O-03R2-0076|O-03R2-0077|O-03R2-0078|O-03R2-0079|O-03R2-0080|O-03R2-0081|O-03R2-0082|O-03R2-0083|O-03R2-0084|O-03R2-0085|O-03R2-0086|O-03R2-0087|O-03R2-0088|O-03R2-0089|O-03R2-0090|O-03R2-0091|O-03R2-0092|O-03R2-0093|O-03R2-0094|O-03R2-0095|O-03R2-0096|O-03R2-0100|O-03R2-0101|O-03R2-0669,原owner/字段/独立条件/禁止或case已有明确映射；不代表可信producer证明/机器实现或case通过,R6S-MD-U0879,veronica-blueprint-kernel-v1-revision-0036,ADR-BP03R2-001-R2,DECISIONS.md,2307,2316,"The classifier policy defines a deterministic total order for evidence and
+outputs. Evidence is unique by exact authority and identity and output refs are
+unique by exact ref. Duplicate authority/identity, duplicate tuple or ref,
+noncanonical reorder, and issuer, subject, source, representation, identity,
+revision, or Digest mismatch fail closed during issuance and consumption. A
+classified output is nonempty and every ref is known and applicable in the
+bound registry. An unresolved output is empty. Missing, stale, partial,
+conflicting, unknown, or non-current input supplies no allowed classification.
+Equal bytes, Digests, storage keys, Provider labels, and locations never merge
+scope, visibility, retention, lineage, or classification.","The classifier policy defines a deterministic total order for evidence and
+outputs. Evidence is unique by exact authority and identity and output refs are
+unique by exact ref. Duplicate authority/identity, duplicate tuple or ref,
+noncanonical reorder, and issuer, subject, source, representation, identity,
+revision, or Digest mismatch fail closed during issuance and consumption. A
+classified output is nonempty and every ref is known and applicable in the
+bound registry. An unresolved output is empty. Missing, stale, partial,
+conflicting, unknown, or non-current input supplies no allowed classification.
+Equal bytes, Digests, storage keys, Provider labels, and locations never merge
+scope, visibility, retention, lineage, or classification.",literal_equal,BR-W0036|BR-W0068|BR-W0069|BR-W0070|BR-W0071|BR-W0072|BR-W0073|BR-W0074|BR-W0075|BR-W0076|BR-W0077|BR-W0078|BR-W0079|BR-W0080|BR-W0081|BR-W0082|BR-W0083|BR-W0084|BR-W0085|BR-W0086|BR-W0087|BR-W0088|BR-W0089|BR-W0090|BR-W0091|BR-W0092|BR-W0093|BR-W0094|BR-W0095|BR-W0096|BR-W0100|BR-W0101|BR-W0669,,Current source定位不证明真实 issuer/current/合法读取或C3完成。
+MD-U0880,DECISIONS.md,1898,1906,ADR-BP03R2-001-R1,Decision,paragraph,mapped,O-03R2-0037|O-03R2-0102|O-03R2-0103|O-03R2-0104|O-03R2-0105|O-03R2-0106|O-03R2-0107|O-03R2-0108|O-03R2-0109|O-03R2-0110|O-03R2-0111|O-03R2-0112|O-03R2-0113|O-03R2-0114|O-03R2-0115|O-03R2-0116|O-03R2-0117|O-03R2-0118|O-03R2-0119|O-03R2-0120|O-03R2-0121|O-03R2-0122|O-03R2-0123|O-03R2-0124|O-03R2-0153|O-03R2-0154|O-03R2-0155|O-03R2-0156,原owner/字段/独立条件/禁止或case已有明确映射；不代表可信producer证明/机器实现或case通过,R6S-MD-U0880,veronica-blueprint-kernel-v1-revision-0036,ADR-BP03R2-001-R2,DECISIONS.md,2318,2326,"The Data Handling Authority separately writes an immutable
+`DataHandlingDecision`. It binds exact actor, action, purpose, source,
+destination/environment, requested representation, policy, idempotency,
+expected-current predecessor, current privacy/lifecycle/export predicates,
+and any accepted content-safety predicate. For every covered source and
+representation it binds the complete canonical sequence of exact current
+`DataClassificationDecision` identity/revision references and their bound
+`DataClassRef` outputs. Its outcome is exactly `allowed`, `denied`, or
+`unresolved`; only an exact allowed representation can be consumed.","The Data Handling Authority separately writes an immutable
+`DataHandlingDecision`. It binds exact actor, action, purpose, source,
+destination/environment, requested representation, policy, idempotency,
+expected-current predecessor, current privacy/lifecycle/export predicates,
+and any accepted content-safety predicate. For every covered source and
+representation it binds the complete canonical sequence of exact current
+`DataClassificationDecision` identity/revision references and their bound
+`DataClassRef` outputs. Its outcome is exactly `allowed`, `denied`, or
+`unresolved`; only an exact allowed representation can be consumed.",literal_equal,BR-W0037|BR-W0102|BR-W0103|BR-W0104|BR-W0105|BR-W0106|BR-W0107|BR-W0108|BR-W0109|BR-W0110|BR-W0111|BR-W0112|BR-W0113|BR-W0114|BR-W0115|BR-W0116|BR-W0117|BR-W0118|BR-W0119|BR-W0120|BR-W0121|BR-W0122|BR-W0123|BR-W0124|BR-W0153|BR-W0154|BR-W0155|BR-W0156,,Current source定位不证明真实 issuer/current/合法读取或C3完成。
+MD-U0881,DECISIONS.md,1908,1915,ADR-BP03R2-001-R1,Decision,paragraph,mapped,O-03R2-0037|O-03R2-0125|O-03R2-0126|O-03R2-0127|O-03R2-0128|O-03R2-0129|O-03R2-0130|O-03R2-0131|O-03R2-0132|O-03R2-0133|O-03R2-0134|O-03R2-0135|O-03R2-0136|O-03R2-0137|O-03R2-0138|O-03R2-0139|O-03R2-0140|O-03R2-0141|O-03R2-0142|O-03R2-0143|O-03R2-0144|O-03R2-0145|O-03R2-0146|O-03R2-0147|O-03R2-0148|O-03R2-0149|O-03R2-0150|O-03R2-0151|O-03R2-0152|O-03R2-0670|O-03R2-0671|O-03R2-0672,原owner/字段/独立条件/禁止或case已有明确映射；不代表可信producer证明/机器实现或case通过,R6S-MD-U0881,veronica-blueprint-kernel-v1-revision-0036,ADR-BP03R2-001-R2,DECISIONS.md,2328,2335,"The handling policy supplies a deterministic total order for those references.
+Duplicate, reordered, missing, stale, mismatched, or non-current decisions or
+outputs, purpose or lineage drift, and bare, cached, self-reported, or inferred
+labels fail closed at both issuance and consumption. Every classification-
+dependent privacy, lifecycle, or export predicate binds the same complete exact
+current classification sequence and outputs for each source and
+representation. A different revision, order, output, or incomplete coverage
+makes that predicate unresolved/denied and prevents allowed handling.","The handling policy supplies a deterministic total order for those references.
+Duplicate, reordered, missing, stale, mismatched, or non-current decisions or
+outputs, purpose or lineage drift, and bare, cached, self-reported, or inferred
+labels fail closed at both issuance and consumption. Every classification-
+dependent privacy, lifecycle, or export predicate binds the same complete exact
+current classification sequence and outputs for each source and
+representation. A different revision, order, output, or incomplete coverage
+makes that predicate unresolved/denied and prevents allowed handling.",literal_equal,BR-W0037|BR-W0125|BR-W0126|BR-W0127|BR-W0128|BR-W0129|BR-W0130|BR-W0131|BR-W0132|BR-W0133|BR-W0134|BR-W0135|BR-W0136|BR-W0137|BR-W0138|BR-W0139|BR-W0140|BR-W0141|BR-W0142|BR-W0143|BR-W0144|BR-W0145|BR-W0146|BR-W0147|BR-W0148|BR-W0149|BR-W0150|BR-W0151|BR-W0152|BR-W0670|BR-W0671|BR-W0672,,Current source定位不证明真实 issuer/current/合法读取或C3完成。
+MD-U0882,DECISIONS.md,1917,1917,ADR-BP03R2-001-R1,Decision,paragraph,context,,引出随后规范方向图；实际三条有向消费边分别追溯，不在此复制全字段,R6S-MD-U0882,veronica-blueprint-kernel-v1-revision-0036,ADR-BP03R2-001-R2,DECISIONS.md,2337,2337,"For ordinary data/projection reads and business operations, the directed order is:",The directed order is:,blueprint_revision_or_current_edit,,,Current source定位不证明真实 issuer/current/合法读取或C3完成。
+MD-U0883,DECISIONS.md,1919,1924,ADR-BP03R2-001-R1,Decision,code,mapped,O-03R2-0157|O-03R2-0158|O-03R2-0159,原owner/字段/独立条件/禁止或case已有明确映射；不代表可信producer证明/机器实现或case通过,R6S-MD-U0883,veronica-blueprint-kernel-v1-revision-0036,ADR-BP03R2-001-R2,DECISIONS.md,2339,2344,"```text
+classification/privacy/lifecycle/export/content-safety predicates
+  -> DataHandlingDecision
+  -> BP03 OperationAuthorizationDecision
+  -> BP01/BP02/BP04 executor
+```","```text
+classification/privacy/lifecycle/export/content-safety predicates
+  -> DataHandlingDecision
+  -> BP03 OperationAuthorizationDecision
+  -> BP01/BP02/BP04 executor
+```",literal_equal,BR-W0157|BR-W0158|BR-W0159,,Current source定位不证明真实 issuer/current/合法读取或C3完成。
+MD-U0884,DECISIONS.md,1926,1930,ADR-BP03R2-001-R1,Decision,paragraph,mapped,O-03R2-0153|O-03R2-0154|O-03R2-0155|O-03R2-0156|O-03R2-0160|O-03R2-0161|O-03R2-0162|O-03R2-0163|O-03R2-0164|O-03R2-0165,原owner/字段/独立条件/禁止或case已有明确映射；不代表可信producer证明/机器实现或case通过,R6S-MD-U0884,veronica-blueprint-kernel-v1-revision-0036,ADR-BP03R2-001-R2,DECISIONS.md,2346,2350,"Data Handling does not issue or replace final operation authorization. BP03
+authorization may only consume and further restrict the exact current handling
+decision. Privacy, lifecycle, and export predicates do not consume final
+authorization. The executor revalidates handling and final authorization at
+the action boundary and fails closed on drift.","Data Handling does not issue or replace final operation authorization. BP03
+authorization may only consume and further restrict the exact current handling
+decision. Privacy, lifecycle, and export predicates do not consume final
+authorization. The executor revalidates handling and final authorization at
+the action boundary and fails closed on drift.",literal_equal,BR-W0153|BR-W0154|BR-W0155|BR-W0156|BR-W0160|BR-W0161|BR-W0162|BR-W0163|BR-W0164|BR-W0165,,Current source定位不证明真实 issuer/current/合法读取或C3完成。
+MD-U0885,DECISIONS.md,1932,1932,ADR-BP03R2-001-R1,Consequences,heading,metadata,,标题/ADR边界/作者身份或表头结构；原义务按具体载荷追溯，ADR owner不代授逐fact producer,R6S-MD-U0885,veronica-blueprint-kernel-v1-revision-0036,ADR-BP03R2-001-R2,DECISIONS.md,2395,2395,### Consequences,### Consequences,literal_equal,,,Current source定位不证明真实 issuer/current/合法读取或C3完成。
+MD-U0886,DECISIONS.md,1934,1935,ADR-BP03R2-001-R1,Consequences,list,mapped,O-03R2-0026,原owner/字段/独立条件/禁止或case已有明确映射；不代表可信producer证明/机器实现或case通过,R6S-MD-U0886,veronica-blueprint-kernel-v1-revision-0036,ADR-BP03R2-001-R2,DECISIONS.md,2397,2398,"- Classification remains a governed-open identity, while handling outcomes
+  remain action and representation specific.","- Classification remains a governed-open identity, while handling outcomes
+  remain action and representation specific.",literal_equal,BR-W0026,,Current source定位不证明真实 issuer/current/合法读取或C3完成。
+MD-U0887,DECISIONS.md,1936,1937,ADR-BP03R2-001-R1,Consequences,list,mapped,O-03R2-0617,原owner/字段/独立条件/禁止或case已有明确映射；不代表可信producer证明/机器实现或case通过,R6S-MD-U0887,veronica-blueprint-kernel-v1-revision-0036,ADR-BP03R2-001-R2,DECISIONS.md,2399,2400,"- All downstream predicates can prove coverage without consulting another
+  package, arrival order, or a mutable label cache.","- All downstream predicates can prove coverage without consulting another
+  package, arrival order, or a mutable label cache.",literal_equal,BR-W0617,,Current source定位不证明真实 issuer/current/合法读取或C3完成。
+MD-U0888,DECISIONS.md,1938,1939,ADR-BP03R2-001-R1,Consequences,list,mapped,O-03R2-0166|O-03R2-0167|O-03R2-0168|O-03R2-0169|O-03R2-0170|O-03R2-0171|O-03R2-0172,原owner/字段/独立条件/禁止或case已有明确映射；不代表可信producer证明/机器实现或case通过,R6S-MD-U0888,veronica-blueprint-kernel-v1-revision-0036,ADR-BP03R2-001-R2,DECISIONS.md,2401,2402,"- Passing one predicate never grants visibility, consent, authorization,
+  retention, content safety, or export eligibility for another purpose.","- Passing one predicate never grants visibility, consent, authorization,
+  retention, content safety, or export eligibility for another purpose.",literal_equal,BR-W0166|BR-W0167|BR-W0168|BR-W0169|BR-W0170|BR-W0171|BR-W0172,,Current source定位不证明真实 issuer/current/合法读取或C3完成。
+MD-U0889,DECISIONS.md,1941,1941,ADR-BP03R2-001-R1,Fixtures,heading,metadata,,标题/ADR边界/作者身份或表头结构；原义务按具体载荷追溯，ADR owner不代授逐fact producer,R6S-MD-U0889,veronica-blueprint-kernel-v1-revision-0036,ADR-BP03R2-001-R2,DECISIONS.md,2404,2404,### Fixtures,### Fixtures,literal_equal,,,Current source定位不证明真实 issuer/current/合法读取或C3完成。
+MD-U0890,DECISIONS.md,1943,1943,ADR-BP03R2-001-R1,Fixtures,table,metadata,,标题/ADR边界/作者身份或表头结构；原义务按具体载荷追溯，ADR owner不代授逐fact producer,R6S-MD-U0890,veronica-blueprint-kernel-v1-revision-0036,ADR-BP03R2-001-R2,DECISIONS.md,2406,2406,| Case | Required result |,| Case | Required result |,literal_equal,,,Current source定位不证明真实 issuer/current/合法读取或C3完成。
+MD-U0891,DECISIONS.md,1944,1944,ADR-BP03R2-001-R1,Fixtures,table,metadata,,标题/ADR边界/作者身份或表头结构；原义务按具体载荷追溯，ADR owner不代授逐fact producer,R6S-MD-U0891,veronica-blueprint-kernel-v1-revision-0036,ADR-BP03R2-001-R2,DECISIONS.md,2407,2407,|---|---|,|---|---|,literal_equal,,,Current source定位不证明真实 issuer/current/合法读取或C3完成。
+MD-U0892,DECISIONS.md,1945,1945,ADR-BP03R2-001-R1,Fixtures,table,mapped,O-03R2-0632|O-03R2-0633,原owner/字段/独立条件/禁止或case已有明确映射；不代表可信producer证明/机器实现或case通过,R6S-MD-U0892,veronica-blueprint-kernel-v1-revision-0036,ADR-BP03R2-001-R2,DECISIONS.md,2408,2408,| Duplicate or reordered evidence | Reject issuance and consumption. |,| Duplicate or reordered evidence | Reject issuance and consumption. |,literal_equal,BR-W0632|BR-W0633,,Current source定位不证明真实 issuer/current/合法读取或C3完成。
+MD-U0893,DECISIONS.md,1946,1946,ADR-BP03R2-001-R1,Fixtures,table,mapped,O-03R2-0634,原owner/字段/独立条件/禁止或case已有明确映射；不代表可信producer证明/机器实现或case通过,R6S-MD-U0893,veronica-blueprint-kernel-v1-revision-0036,ADR-BP03R2-001-R2,DECISIONS.md,2409,2409,"| Evidence issuer, source, representation, revision, or Digest mismatch | Reject and preserve the current head. |","| Evidence issuer, source, representation, revision, or Digest mismatch | Reject and preserve the current head. |",literal_equal,BR-W0634,,Current source定位不证明真实 issuer/current/合法读取或C3完成。
+MD-U0894,DECISIONS.md,1947,1947,ADR-BP03R2-001-R1,Fixtures,table,mapped,O-03R2-0635|O-03R2-0636,原owner/字段/独立条件/禁止或case已有明确映射；不代表可信producer证明/机器实现或case通过,R6S-MD-U0894,veronica-blueprint-kernel-v1-revision-0036,ADR-BP03R2-001-R2,DECISIONS.md,2410,2410,| Classified output is empty or unresolved output is nonempty | Reject. |,| Classified output is empty or unresolved output is nonempty | Reject. |,literal_equal,BR-W0635|BR-W0636,,Current source定位不证明真实 issuer/current/合法读取或C3完成。
+MD-U0895,DECISIONS.md,1948,1948,ADR-BP03R2-001-R1,Fixtures,table,mapped,O-03R2-0637|O-03R2-0638,原owner/字段/独立条件/禁止或case已有明确映射；不代表可信producer证明/机器实现或case通过,R6S-MD-U0895,veronica-blueprint-kernel-v1-revision-0036,ADR-BP03R2-001-R2,DECISIONS.md,2411,2411,| Handling carries only a class label or a stale decision | Produce unresolved/denied handling. |,| Handling carries only a class label or a stale decision | Produce unresolved/denied handling. |,literal_equal,BR-W0637|BR-W0638,,Current source定位不证明真实 issuer/current/合法读取或C3完成。
+MD-U0896,DECISIONS.md,1949,1949,ADR-BP03R2-001-R1,Fixtures,table,mapped,O-03R2-0639,原owner/字段/独立条件/禁止或case已有明确映射；不代表可信producer证明/机器实现或case通过,R6S-MD-U0896,veronica-blueprint-kernel-v1-revision-0036,ADR-BP03R2-001-R2,DECISIONS.md,2412,2412,| Ordinary final authorization is requested without current allowed handling | Reject before execution; only the explicit A/B governance read rules apply to their own narrow objects. |,| Final authorization is requested without current allowed handling | Reject before execution. |,blueprint_revision_or_current_edit,BR-W0639,,Current source定位不证明真实 issuer/current/合法读取或C3完成。
+MD-U0897,DECISIONS.md,1950,1950,ADR-BP03R2-001-R1,Fixtures,table,mapped,O-03R2-0640,原owner/字段/独立条件/禁止或case已有明确映射；不代表可信producer证明/机器实现或case通过,R6S-MD-U0897,veronica-blueprint-kernel-v1-revision-0036,ADR-BP03R2-001-R2,DECISIONS.md,2413,2413,| Handling and final authorization race or drift | Executor fails closed. |,| Handling and final authorization race or drift | Executor fails closed. |,literal_equal,BR-W0640,,Current source定位不证明真实 issuer/current/合法读取或C3完成。
+MD-U0898,DECISIONS.md,1951,1951,ADR-BP03R2-001-R1,Fixtures,marker,metadata,,标题/ADR边界/作者身份或表头结构；原义务按具体载荷追溯，ADR owner不代授逐fact producer,R6S-MD-U0898,veronica-blueprint-kernel-v1-revision-0036,ADR-BP03R2-001-R2,DECISIONS.md,2418,2418,<!-- ADR-CANONICAL-END:ADR-BP03R2-001-R2 -->,<!-- ADR-CANONICAL-END:ADR-BP03R2-001-R1 -->,blueprint_revision_or_current_edit,,,Current source定位不证明真实 issuer/current/合法读取或C3完成。
+MD-U0899,DECISIONS.md,1952,1952,ADR-BP03R2-002-R2,Fixtures,marker,metadata,,标题/ADR边界/作者身份或表头结构；原义务按具体载荷追溯，ADR owner不代授逐fact producer,R6S-MD-U0899,veronica-blueprint-kernel-v1-revision-0036,ADR-BP03R2-002-R2,DECISIONS.md,2419,2419,<!-- ADR-CANONICAL-START:ADR-BP03R2-002-R2 -->,<!-- ADR-CANONICAL-START:ADR-BP03R2-002-R2 -->,literal_equal,,,Current source定位不证明真实 issuer/current/合法读取或C3完成。
+MD-U0900,DECISIONS.md,1953,1953,ADR-BP03R2-002-R2,ADR-BP03R2-002: Consent projection and privacy access for Conversation and Memory,heading,metadata,,标题/ADR边界/作者身份或表头结构；原义务按具体载荷追溯，ADR owner不代授逐fact producer,R6S-MD-U0900,veronica-blueprint-kernel-v1-revision-0036,ADR-BP03R2-002-R2,DECISIONS.md,2420,2420,## ADR-BP03R2-002: Consent projection and privacy access for Conversation and Memory,## ADR-BP03R2-002: Consent projection and privacy access for Conversation and Memory,literal_equal,,,Current source定位不证明真实 issuer/current/合法读取或C3完成。
+MD-U0901,DECISIONS.md,1955,1955,ADR-BP03R2-002-R2,ADR-BP03R2-002: Consent projection and privacy access for Conversation and Memory,list,metadata,,标题/ADR边界/作者身份或表头结构；原义务按具体载荷追溯，ADR owner不代授逐fact producer,R6S-MD-U0901,veronica-blueprint-kernel-v1-revision-0036,ADR-BP03R2-002-R2,DECISIONS.md,2422,2422,- Decision Revision identity: `ADR-BP03R2-002-R2`,- Decision Revision identity: `ADR-BP03R2-002-R2`,literal_equal,,,Current source定位不证明真实 issuer/current/合法读取或C3完成。
+MD-U0902,DECISIONS.md,1956,1956,ADR-BP03R2-002-R2,ADR-BP03R2-002: Consent projection and privacy access for Conversation and Memory,list,metadata,,标题/ADR边界/作者身份或表头结构；原义务按具体载荷追溯，ADR owner不代授逐fact producer,R6S-MD-U0902,veronica-blueprint-kernel-v1-revision-0036,ADR-BP03R2-002-R2,DECISIONS.md,2423,2423,- Owner: BP03R2 Consent Projection and Privacy Access Authorities,- Owner: BP03R2 Consent Projection and Privacy Access Authorities,literal_equal,,,Current source定位不证明真实 issuer/current/合法读取或C3完成。
+MD-U0903,DECISIONS.md,1958,1958,ADR-BP03R2-002-R2,Context,heading,metadata,,标题/ADR边界/作者身份或表头结构；原义务按具体载荷追溯，ADR owner不代授逐fact producer,R6S-MD-U0903,veronica-blueprint-kernel-v1-revision-0036,ADR-BP03R2-002-R2,DECISIONS.md,2425,2425,### Context,### Context,literal_equal,,,Current source定位不证明真实 issuer/current/合法读取或C3完成。
+MD-U0904,DECISIONS.md,1960,1963,ADR-BP03R2-002-R2,Context,paragraph,mapped,O-03R2-0618,原owner/字段/独立条件/禁止或case已有明确映射；不代表可信producer证明/机器实现或case通过,R6S-MD-U0904,veronica-blueprint-kernel-v1-revision-0036,ADR-BP03R2-002-R2,DECISIONS.md,2427,2430,"BusinessApplications own original consent facts, while Veronica must evaluate
+current privacy policy and access for Conversation and Memory. Consent,
+policy, and a final operation authorization are different facts. Same-Tenant
+membership and a visible storage copy do not establish a privacy grant.","BusinessApplications own original consent facts, while Veronica must evaluate
+current privacy policy and access for Conversation and Memory. Consent,
+policy, and a final operation authorization are different facts. Same-Tenant
+membership and a visible storage copy do not establish a privacy grant.",literal_equal,BR-W0618,,Current source定位不证明真实 issuer/current/合法读取或C3完成。
+MD-U0905,DECISIONS.md,1965,1965,ADR-BP03R2-002-R2,Decision,heading,metadata,,标题/ADR边界/作者身份或表头结构；原义务按具体载荷追溯，ADR owner不代授逐fact producer,R6S-MD-U0905,veronica-blueprint-kernel-v1-revision-0036,ADR-BP03R2-002-R2,DECISIONS.md,2432,2432,### Decision,### Decision,literal_equal,,,Current source定位不证明真实 issuer/current/合法读取或C3完成。
+MD-U0906,DECISIONS.md,1967,1972,ADR-BP03R2-002-R2,Decision,paragraph,mapped,O-03R2-0173|O-03R2-0174|O-03R2-0175|O-03R2-0176|O-03R2-0177|O-03R2-0178|O-03R2-0179|O-03R2-0180|O-03R2-0181|O-03R2-0182|O-03R2-0183|O-03R2-0184|O-03R2-0185|O-03R2-0186|O-03R2-0187|O-03R2-0188|O-03R2-0189|O-03R2-0190|O-03R2-0191|O-03R2-0192|O-03R2-0674,原owner/字段/独立条件/禁止或case已有明确映射；不代表可信producer证明/机器实现或case通过,R6S-MD-U0906,veronica-blueprint-kernel-v1-revision-0036,ADR-BP03R2-002-R2,DECISIONS.md,2434,2439,"The BusinessApplication is the sole writer of original
+`ConsentSourceRevision` facts and status successors. A source binds exact
+issuer, subject, ClientApplication/Tenant/Principal lineage, purpose/action,
+data scope, consent status, validity, supersession or withdrawal predecessor,
+idempotency identity, and payload Digest. A user label, UI action, clock,
+Audit, or telemetry observation cannot create that source fact.","The BusinessApplication is the sole writer of original
+`ConsentSourceRevision` facts and status successors. A source binds exact
+issuer, subject, ClientApplication/Tenant/Principal lineage, purpose/action,
+data scope, consent status, validity, supersession or withdrawal predecessor,
+idempotency identity, and payload Digest. A user label, UI action, clock,
+Audit, or telemetry observation cannot create that source fact.",literal_equal,BR-W0173|BR-W0174|BR-W0175|BR-W0176|BR-W0177|BR-W0178|BR-W0179|BR-W0180|BR-W0181|BR-W0182|BR-W0183|BR-W0184|BR-W0185|BR-W0186|BR-W0187|BR-W0188|BR-W0189|BR-W0190|BR-W0191|BR-W0192|BR-W0674,,Current source定位不证明真实 issuer/current/合法读取或C3完成。
+MD-U0907,DECISIONS.md,1974,1980,ADR-BP03R2-002-R2,Decision,paragraph,mapped,O-03R2-0193|O-03R2-0194|O-03R2-0195|O-03R2-0196|O-03R2-0197|O-03R2-0198|O-03R2-0199|O-03R2-0200|O-03R2-0201|O-03R2-0202|O-03R2-0203|O-03R2-0204|O-03R2-0205|O-03R2-0206|O-03R2-0207|O-03R2-0208|O-03R2-0209|O-03R2-0210|O-03R2-0211|O-03R2-0212|O-03R2-0213|O-03R2-0214|O-03R2-0215|O-03R2-0675|O-03R2-0678,原owner/字段/独立条件/禁止或case已有明确映射；不代表可信producer证明/机器实现或case通过,R6S-MD-U0907,veronica-blueprint-kernel-v1-revision-0036,ADR-BP03R2-002-R2,DECISIONS.md,2441,2447,"The Consent Projection Authority only issues an immutable
+`ConsentStatusSnapshot`. It binds the exact source identity, revision, and
+Digest; verified issuer; subject, purpose, and scope; status; freshness;
+supersession/withdrawal watermark; verification result; and expected-current
+predecessor. Missing, stale, conflicting, cross-lineage, or unverifiable
+sources, two current successors, and last-write-wins or cache recovery produce
+an unresolved projection. Veronica never rewrites the original source.","The Consent Projection Authority only issues an immutable
+`ConsentStatusSnapshot`. It binds the exact source identity, revision, and
+Digest; verified issuer; subject, purpose, and scope; status; freshness;
+supersession/withdrawal watermark; verification result; and expected-current
+predecessor. Missing, stale, conflicting, cross-lineage, or unverifiable
+sources, two current successors, and last-write-wins or cache recovery produce
+an unresolved projection. Veronica never rewrites the original source.",literal_equal,BR-W0193|BR-W0194|BR-W0195|BR-W0196|BR-W0197|BR-W0198|BR-W0199|BR-W0200|BR-W0201|BR-W0202|BR-W0203|BR-W0204|BR-W0205|BR-W0206|BR-W0207|BR-W0208|BR-W0209|BR-W0210|BR-W0211|BR-W0212|BR-W0213|BR-W0214|BR-W0215|BR-W0675|BR-W0678,,Current source定位不证明真实 issuer/current/合法读取或C3完成。
+MD-U0908,DECISIONS.md,1982,1996,ADR-BP03R2-002-R2,Decision,paragraph,mapped,O-03R2-0216|O-03R2-0217|O-03R2-0218|O-03R2-0219|O-03R2-0220|O-03R2-0221|O-03R2-0222|O-03R2-0223|O-03R2-0224|O-03R2-0225|O-03R2-0226|O-03R2-0227|O-03R2-0228|O-03R2-0229|O-03R2-0230|O-03R2-0231|O-03R2-0232|O-03R2-0233|O-03R2-0234|O-03R2-0235|O-03R2-0236|O-03R2-0237|O-03R2-0238|O-03R2-0239|O-03R2-0240|O-03R2-0241|O-03R2-0242|O-03R2-0243|O-03R2-0244|O-03R2-0245|O-03R2-0246|O-03R2-0247|O-03R2-0248|O-03R2-0249|O-03R2-0250|O-03R2-0251|O-03R2-0252|O-03R2-0253|O-03R2-0254|O-03R2-0255|O-03R2-0256|O-03R2-0257|O-03R2-0258|O-03R2-0259|O-03R2-0260|O-03R2-0261|O-03R2-0262|O-03R2-0263|O-03R2-0264|O-03R2-0679|O-03R2-0680,原owner/字段/独立条件/禁止或case已有明确映射；不代表可信producer证明/机器实现或case通过,R6S-MD-U0908,veronica-blueprint-kernel-v1-revision-0036,ADR-BP03R2-002-R2,DECISIONS.md,2449,2463,"The Privacy Access Authority is the sole writer of immutable
+`PrivacyPolicyRevision`, `PrivacyBasisDecision`,
+`ConversationPrivacyAccessDecision`, and `MemoryPrivacyUseDecision`. They have
+separate identities, successor chains, and
+transaction boundaries. A policy revision binds exact Veronica issuer,
+accepted governing profile identity and Digest, ClientApplication/Tenant scope,
+applicable subjects and data classes, purpose/action, basis mapping, validity,
+supersession predecessor, payload Digest, idempotency, and expected-current
+predecessor. A basis decision binds exact basis identity and kind, subject,
+purpose/action, scope, current policy revision, applicable source projection,
+validity, reason, idempotency, and expected-current predecessor. Its outcome is
+exactly `applicable`, `denied`, or `unresolved`. Consent basis consumes only a
+current exact consent snapshot. A non-consent basis must name an accepted
+profile source authority and projection. Unknown mappings, stale policy,
+conflict, or multiply-current successors fail closed.","The Privacy Access Authority is the sole writer of immutable
+`PrivacyPolicyRevision`, `PrivacyBasisDecision`,
+`ConversationPrivacyAccessDecision`, and `MemoryPrivacyUseDecision`. They have
+separate identities, successor chains, and
+transaction boundaries. A policy revision binds exact Veronica issuer,
+accepted governing profile identity and Digest, ClientApplication/Tenant scope,
+applicable subjects and data classes, purpose/action, basis mapping, validity,
+supersession predecessor, payload Digest, idempotency, and expected-current
+predecessor. A basis decision binds exact basis identity and kind, subject,
+purpose/action, scope, current policy revision, applicable source projection,
+validity, reason, idempotency, and expected-current predecessor. Its outcome is
+exactly `applicable`, `denied`, or `unresolved`. Consent basis consumes only a
+current exact consent snapshot. A non-consent basis must name an accepted
+profile source authority and projection. Unknown mappings, stale policy,
+conflict, or multiply-current successors fail closed.",literal_equal,BR-W0216|BR-W0217|BR-W0218|BR-W0219|BR-W0220|BR-W0221|BR-W0222|BR-W0223|BR-W0224|BR-W0225|BR-W0226|BR-W0227|BR-W0228|BR-W0229|BR-W0230|BR-W0231|BR-W0232|BR-W0233|BR-W0234|BR-W0235|BR-W0236|BR-W0237|BR-W0238|BR-W0239|BR-W0240|BR-W0241|BR-W0242|BR-W0243|BR-W0244|BR-W0245|BR-W0246|BR-W0247|BR-W0248|BR-W0249|BR-W0250|BR-W0251|BR-W0252|BR-W0253|BR-W0254|BR-W0255|BR-W0256|BR-W0257|BR-W0258|BR-W0259|BR-W0260|BR-W0261|BR-W0262|BR-W0263|BR-W0264|BR-W0679|BR-W0680,,Current source定位不证明真实 issuer/current/合法读取或C3完成。
+MD-U0909,DECISIONS.md,1998,2004,ADR-BP03R2-002-R2,Decision,paragraph,mapped,O-03R2-0266|O-03R2-0267|O-03R2-0268|O-03R2-0269|O-03R2-0270|O-03R2-0271|O-03R2-0272|O-03R2-0273|O-03R2-0274|O-03R2-0275|O-03R2-0276|O-03R2-0277|O-03R2-0278|O-03R2-0279|O-03R2-0280|O-03R2-0281|O-03R2-0282|O-03R2-0283|O-03R2-0284|O-03R2-0285|O-03R2-0286|O-03R2-0287|O-03R2-0288|O-03R2-0289|O-03R2-0290|O-03R2-0291|O-03R2-0292|O-03R2-0293|O-03R2-0294|O-03R2-0295|O-03R2-0296|O-03R2-0297|O-03R2-0298|O-03R2-0299|O-03R2-0300|O-03R2-0301|O-03R2-0302|O-03R2-0303|O-03R2-0304|O-03R2-0305|O-03R2-0306|O-03R2-0307|O-03R2-0308|O-03R2-0309|O-03R2-0310|O-03R2-0311|O-03R2-0312|O-03R2-0313|O-03R2-0314|O-03R2-0315|O-03R2-0316|O-03R2-0317|O-03R2-0318|O-03R2-0319|O-03R2-0320|O-03R2-0321|O-03R2-0322|O-03R2-0323|O-03R2-0324|O-03R2-0325|O-03R2-0326|O-03R2-0327|O-03R2-0328|O-03R2-0329|O-03R2-0330|O-03R2-0331|O-03R2-0332|O-03R2-0333|O-03R2-0334|O-03R2-0335|O-03R2-0336|O-03R2-0337|O-03R2-0338|O-03R2-0339|O-03R2-0340|O-03R2-0341|O-03R2-0342|O-03R2-0343|O-03R2-0353|O-03R2-0357|O-03R2-0673|O-03R2-0676,原owner/字段/独立条件/禁止或case已有明确映射；不代表可信producer证明/机器实现或case通过,R6S-MD-U0909,veronica-blueprint-kernel-v1-revision-0036,ADR-BP03R2-002-R2,DECISIONS.md,2465,2471,"BP01 remains the writer for Conversation/Memory execution state and source
+cuts; BP03 remains the writer for final operation authorization. Privacy
+predicates bind exact actor, owner/subject, ClientApplication/Tenant/Principal
+lineage, scope, purpose, source cut, current policy and basis decisions,
+applicable consent projection, idempotency, expected-current predecessor, and,
+when classification applies, the same complete exact current classification
+sequence and outputs for every source and representation.","BP01 remains the writer for Conversation/Memory execution state and source
+cuts; BP03 remains the writer for final operation authorization. Privacy
+predicates bind exact actor, owner/subject, ClientApplication/Tenant/Principal
+lineage, scope, purpose, source cut, current policy and basis decisions,
+applicable consent projection, idempotency, expected-current predecessor, and,
+when classification applies, the same complete exact current classification
+sequence and outputs for every source and representation.",literal_equal,BR-W0266|BR-W0267|BR-W0268|BR-W0269|BR-W0270|BR-W0271|BR-W0272|BR-W0273|BR-W0274|BR-W0275|BR-W0276|BR-W0277|BR-W0278|BR-W0279|BR-W0280|BR-W0281|BR-W0282|BR-W0283|BR-W0284|BR-W0285|BR-W0286|BR-W0287|BR-W0288|BR-W0289|BR-W0290|BR-W0291|BR-W0292|BR-W0293|BR-W0294|BR-W0295|BR-W0296|BR-W0297|BR-W0298|BR-W0299|BR-W0300|BR-W0301|BR-W0302|BR-W0303|BR-W0304|BR-W0305|BR-W0306|BR-W0307|BR-W0308|BR-W0309|BR-W0310|BR-W0311|BR-W0312|BR-W0313|BR-W0314|BR-W0315|BR-W0316|BR-W0317|BR-W0318|BR-W0319|BR-W0320|BR-W0321|BR-W0322|BR-W0323|BR-W0324|BR-W0325|BR-W0326|BR-W0327|BR-W0328|BR-W0329|BR-W0330|BR-W0331|BR-W0332|BR-W0333|BR-W0334|BR-W0335|BR-W0336|BR-W0337|BR-W0338|BR-W0339|BR-W0340|BR-W0341|BR-W0342|BR-W0343|BR-W0353|BR-W0357|BR-W0673|BR-W0676,,Current source定位不证明真实 issuer/current/合法读取或C3完成。
+MD-U0910,DECISIONS.md,2006,2019,ADR-BP03R2-002-R2,Decision,paragraph,mapped,O-03R2-0265|O-03R2-0266|O-03R2-0267|O-03R2-0268|O-03R2-0269|O-03R2-0270|O-03R2-0271|O-03R2-0272|O-03R2-0273|O-03R2-0274|O-03R2-0275|O-03R2-0276|O-03R2-0277|O-03R2-0278|O-03R2-0279|O-03R2-0280|O-03R2-0281|O-03R2-0282|O-03R2-0283|O-03R2-0284|O-03R2-0285|O-03R2-0286|O-03R2-0287|O-03R2-0288|O-03R2-0289|O-03R2-0290|O-03R2-0291|O-03R2-0292|O-03R2-0293|O-03R2-0294|O-03R2-0295|O-03R2-0296|O-03R2-0297|O-03R2-0298|O-03R2-0299|O-03R2-0300|O-03R2-0301|O-03R2-0302|O-03R2-0303|O-03R2-0304|O-03R2-0305|O-03R2-0306|O-03R2-0307|O-03R2-0308|O-03R2-0309|O-03R2-0310|O-03R2-0311|O-03R2-0312|O-03R2-0313|O-03R2-0314|O-03R2-0315|O-03R2-0316|O-03R2-0317|O-03R2-0318|O-03R2-0319|O-03R2-0320|O-03R2-0321|O-03R2-0322|O-03R2-0323|O-03R2-0324|O-03R2-0325|O-03R2-0326|O-03R2-0327|O-03R2-0328|O-03R2-0329|O-03R2-0330|O-03R2-0331|O-03R2-0332|O-03R2-0333|O-03R2-0334|O-03R2-0335|O-03R2-0336|O-03R2-0337|O-03R2-0338|O-03R2-0339|O-03R2-0340|O-03R2-0341|O-03R2-0342|O-03R2-0343|O-03R2-0344|O-03R2-0345|O-03R2-0346|O-03R2-0347|O-03R2-0348|O-03R2-0349|O-03R2-0350|O-03R2-0351|O-03R2-0352,原owner/字段/独立条件/禁止或case已有明确映射；不代表可信producer证明/机器实现或case通过,R6S-MD-U0910,veronica-blueprint-kernel-v1-revision-0036,ADR-BP03R2-002-R2,DECISIONS.md,2473,2486,"`ConversationPrivacyAccessDecision` covers Conversation read, append, branch,
+share, and revoke. `MemoryPrivacyUseDecision` separately covers Memory store,
+retrieve, merge, cross-session reuse, and export. Each decision has an
+immutable identity and payload Digest, idempotency, expected-current
+predecessor or expected absence for initial issuance, and exactly one successor
+that may be current. Each outcome is exactly `allowed`, `denied`, or
+`unresolved`; only the unique current `allowed` successor is a positive privacy
+predicate. `denied`, `unresolved`, stale, conflicting, or multiply-current
+decisions grant nothing. A same-Tenant participant label, historical Context
+copy, or storage visibility does not grant them. Cross-ClientApplication and
+cross-Tenant sharing fails closed, and same-Tenant cross-Principal access
+requires an explicit current decision. Raw consent or a class label cannot be
+used directly as an access decision. Consent is a possible policy input, not
+universal authorization.","`ConversationPrivacyAccessDecision` covers Conversation read, append, branch,
+share, and revoke. `MemoryPrivacyUseDecision` separately covers Memory store,
+retrieve, merge, cross-session reuse, and export. Each decision has an
+immutable identity and payload Digest, idempotency, expected-current
+predecessor or expected absence for initial issuance, and exactly one successor
+that may be current. Each outcome is exactly `allowed`, `denied`, or
+`unresolved`; only the unique current `allowed` successor is a positive privacy
+predicate. `denied`, `unresolved`, stale, conflicting, or multiply-current
+decisions grant nothing. A same-Tenant participant label, historical Context
+copy, or storage visibility does not grant them. Cross-ClientApplication and
+cross-Tenant sharing fails closed, and same-Tenant cross-Principal access
+requires an explicit current decision. Raw consent or a class label cannot be
+used directly as an access decision. Consent is a possible policy input, not
+universal authorization.",literal_equal,BR-W0265|BR-W0266|BR-W0267|BR-W0268|BR-W0269|BR-W0270|BR-W0271|BR-W0272|BR-W0273|BR-W0274|BR-W0275|BR-W0276|BR-W0277|BR-W0278|BR-W0279|BR-W0280|BR-W0281|BR-W0282|BR-W0283|BR-W0284|BR-W0285|BR-W0286|BR-W0287|BR-W0288|BR-W0289|BR-W0290|BR-W0291|BR-W0292|BR-W0293|BR-W0294|BR-W0295|BR-W0296|BR-W0297|BR-W0298|BR-W0299|BR-W0300|BR-W0301|BR-W0302|BR-W0303|BR-W0304|BR-W0305|BR-W0306|BR-W0307|BR-W0308|BR-W0309|BR-W0310|BR-W0311|BR-W0312|BR-W0313|BR-W0314|BR-W0315|BR-W0316|BR-W0317|BR-W0318|BR-W0319|BR-W0320|BR-W0321|BR-W0322|BR-W0323|BR-W0324|BR-W0325|BR-W0326|BR-W0327|BR-W0328|BR-W0329|BR-W0330|BR-W0331|BR-W0332|BR-W0333|BR-W0334|BR-W0335|BR-W0336|BR-W0337|BR-W0338|BR-W0339|BR-W0340|BR-W0341|BR-W0342|BR-W0343|BR-W0344|BR-W0345|BR-W0346|BR-W0347|BR-W0348|BR-W0349|BR-W0350|BR-W0351|BR-W0352,,Current source定位不证明真实 issuer/current/合法读取或C3完成。
+MD-U0911,DECISIONS.md,2021,2025,ADR-BP03R2-002-R2,Decision,paragraph,mapped,O-03R2-0354|O-03R2-0355|O-03R2-0356|O-03R2-0357|O-03R2-0358|O-03R2-0359|O-03R2-0360|O-03R2-0361|O-03R2-0362|O-03R2-0673|O-03R2-0674|O-03R2-0675|O-03R2-0676,原owner/字段/独立条件/禁止或case已有明确映射；不代表可信producer证明/机器实现或case通过,R6S-MD-U0911,veronica-blueprint-kernel-v1-revision-0036,ADR-BP03R2-002-R2,DECISIONS.md,2488,2492,"Withdrawal or revocation narrows future consumption and triggers lifecycle
+evaluation; it does not rewrite historical source cuts, Audit facts, or another
+explicit policy basis. Share/revoke, retrieval/withdrawal, and source-cut races
+use expected-current to permit one successor. A stale consumer, derived copy,
+cache, index, or Context material cannot restore revoked visibility.","Withdrawal or revocation narrows future consumption and triggers lifecycle
+evaluation; it does not rewrite historical source cuts, Audit facts, or another
+explicit policy basis. Share/revoke, retrieval/withdrawal, and source-cut races
+use expected-current to permit one successor. A stale consumer, derived copy,
+cache, index, or Context material cannot restore revoked visibility.",literal_equal,BR-W0354|BR-W0355|BR-W0356|BR-W0357|BR-W0358|BR-W0359|BR-W0360|BR-W0361|BR-W0362|BR-W0673|BR-W0674|BR-W0675|BR-W0676,,Current source定位不证明真实 issuer/current/合法读取或C3完成。
+MD-U0912,DECISIONS.md,2027,2027,ADR-BP03R2-002-R2,Consequences,heading,metadata,,标题/ADR边界/作者身份或表头结构；原义务按具体载荷追溯，ADR owner不代授逐fact producer,R6S-MD-U0912,veronica-blueprint-kernel-v1-revision-0036,ADR-BP03R2-002-R2,DECISIONS.md,2494,2494,### Consequences,### Consequences,literal_equal,,,Current source定位不证明真实 issuer/current/合法读取或C3完成。
+MD-U0913,DECISIONS.md,2029,2030,ADR-BP03R2-002-R2,Consequences,list,mapped,O-03R2-0619,原owner/字段/独立条件/禁止或case已有明确映射；不代表可信producer证明/机器实现或case通过,R6S-MD-U0913,veronica-blueprint-kernel-v1-revision-0036,ADR-BP03R2-002-R2,DECISIONS.md,2496,2497,"- Original consent remains attributable to its external issuer while the
+  verified projection is locally current and fail closed.","- Original consent remains attributable to its external issuer while the
+  verified projection is locally current and fail closed.",literal_equal,BR-W0619,,Current source定位不证明真实 issuer/current/合法读取或C3完成。
+MD-U0914,DECISIONS.md,2031,2032,ADR-BP03R2-002-R2,Consequences,list,mapped,O-03R2-0620,原owner/字段/独立条件/禁止或case已有明确映射；不代表可信producer证明/机器实现或case通过,R6S-MD-U0914,veronica-blueprint-kernel-v1-revision-0036,ADR-BP03R2-002-R2,DECISIONS.md,2498,2499,"- Privacy access can vary by purpose, action, scope, and representation without
+  granting final operation authority.","- Privacy access can vary by purpose, action, scope, and representation without
+  granting final operation authority.",literal_equal,BR-W0620,,Current source定位不证明真实 issuer/current/合法读取或C3完成。
+MD-U0915,DECISIONS.md,2033,2034,ADR-BP03R2-002-R2,Consequences,list,mapped,O-03R2-0621,原owner/字段/独立条件/禁止或case已有明确映射；不代表可信producer证明/机器实现或case通过,R6S-MD-U0915,veronica-blueprint-kernel-v1-revision-0036,ADR-BP03R2-002-R2,DECISIONS.md,2500,2501,"- Conversation and Memory execution can evolve under BP01 without duplicating
+  privacy or consent ownership.","- Conversation and Memory execution can evolve under BP01 without duplicating
+  privacy or consent ownership.",literal_equal,BR-W0621,,Current source定位不证明真实 issuer/current/合法读取或C3完成。
+MD-U0916,DECISIONS.md,2036,2036,ADR-BP03R2-002-R2,Fixtures,heading,metadata,,标题/ADR边界/作者身份或表头结构；原义务按具体载荷追溯，ADR owner不代授逐fact producer,R6S-MD-U0916,veronica-blueprint-kernel-v1-revision-0036,ADR-BP03R2-002-R2,DECISIONS.md,2503,2503,### Fixtures,### Fixtures,literal_equal,,,Current source定位不证明真实 issuer/current/合法读取或C3完成。
+MD-U0917,DECISIONS.md,2038,2038,ADR-BP03R2-002-R2,Fixtures,table,metadata,,标题/ADR边界/作者身份或表头结构；原义务按具体载荷追溯，ADR owner不代授逐fact producer,R6S-MD-U0917,veronica-blueprint-kernel-v1-revision-0036,ADR-BP03R2-002-R2,DECISIONS.md,2505,2505,| Case | Required result |,| Case | Required result |,literal_equal,,,Current source定位不证明真实 issuer/current/合法读取或C3完成。
+MD-U0918,DECISIONS.md,2039,2039,ADR-BP03R2-002-R2,Fixtures,table,metadata,,标题/ADR边界/作者身份或表头结构；原义务按具体载荷追溯，ADR owner不代授逐fact producer,R6S-MD-U0918,veronica-blueprint-kernel-v1-revision-0036,ADR-BP03R2-002-R2,DECISIONS.md,2506,2506,|---|---|,|---|---|,literal_equal,,,Current source定位不证明真实 issuer/current/合法读取或C3完成。
+MD-U0919,DECISIONS.md,2040,2040,ADR-BP03R2-002-R2,Fixtures,table,mapped,O-03R2-0641,原owner/字段/独立条件/禁止或case已有明确映射；不代表可信producer证明/机器实现或case通过,R6S-MD-U0919,veronica-blueprint-kernel-v1-revision-0036,ADR-BP03R2-002-R2,DECISIONS.md,2507,2507,| Two current consent successors | Unresolved projection; no access grant. |,| Two current consent successors | Unresolved projection; no access grant. |,literal_equal,BR-W0641,,Current source定位不证明真实 issuer/current/合法读取或C3完成。
+MD-U0920,DECISIONS.md,2041,2041,ADR-BP03R2-002-R2,Fixtures,table,mapped,O-03R2-0642,原owner/字段/独立条件/禁止或case已有明确映射；不代表可信producer证明/机器实现或case通过,R6S-MD-U0920,veronica-blueprint-kernel-v1-revision-0036,ADR-BP03R2-002-R2,DECISIONS.md,2508,2508,| Same external label in another ClientApplication | Treat as a different lineage. |,| Same external label in another ClientApplication | Treat as a different lineage. |,literal_equal,BR-W0642,,Current source定位不证明真实 issuer/current/合法读取或C3完成。
+MD-U0921,DECISIONS.md,2042,2042,ADR-BP03R2-002-R2,Fixtures,table,mapped,O-03R2-0643,原owner/字段/独立条件/禁止或case已有明确映射；不代表可信producer证明/机器实现或case通过,R6S-MD-U0921,veronica-blueprint-kernel-v1-revision-0036,ADR-BP03R2-002-R2,DECISIONS.md,2509,2509,| Same-Tenant participant without a current predicate | Reject access. |,| Same-Tenant participant without a current predicate | Reject access. |,literal_equal,BR-W0643,,Current source定位不证明真实 issuer/current/合法读取或C3完成。
+MD-U0922,DECISIONS.md,2043,2043,ADR-BP03R2-002-R2,Fixtures,table,mapped,O-03R2-0644|O-03R2-0645,原owner/字段/独立条件/禁止或case已有明确映射；不代表可信producer证明/机器实现或case通过,R6S-MD-U0922,veronica-blueprint-kernel-v1-revision-0036,ADR-BP03R2-002-R2,DECISIONS.md,2510,2510,| Cross-Tenant share or destination drift | Reject before handling. |,| Cross-Tenant share or destination drift | Reject before handling. |,literal_equal,BR-W0644|BR-W0645,,Current source定位不证明真实 issuer/current/合法读取或C3完成。
+MD-U0923,DECISIONS.md,2044,2044,ADR-BP03R2-002-R2,Fixtures,table,mapped,O-03R2-0646,原owner/字段/独立条件/禁止或case已有明确映射；不代表可信producer证明/机器实现或case通过,R6S-MD-U0923,veronica-blueprint-kernel-v1-revision-0036,ADR-BP03R2-002-R2,DECISIONS.md,2511,2511,| Consent withdrawal races with retrieval | Only one expected-current successor; stale retrieval fails. |,| Consent withdrawal races with retrieval | Only one expected-current successor; stale retrieval fails. |,literal_equal,BR-W0646,,Current source定位不证明真实 issuer/current/合法读取或C3完成。
+MD-U0924,DECISIONS.md,2045,2045,ADR-BP03R2-002-R2,Fixtures,table,mapped,O-03R2-0647,原owner/字段/独立条件/禁止或case已有明确映射；不代表可信producer证明/机器实现或case通过,R6S-MD-U0924,veronica-blueprint-kernel-v1-revision-0036,ADR-BP03R2-002-R2,DECISIONS.md,2512,2512,| Historical Context copy after revoke | It cannot restore visibility. |,| Historical Context copy after revoke | It cannot restore visibility. |,literal_equal,BR-W0647,,Current source定位不证明真实 issuer/current/合法读取或C3完成。
+MD-U0925,DECISIONS.md,2046,2046,ADR-BP03R2-002-R2,Fixtures,marker,metadata,,标题/ADR边界/作者身份或表头结构；原义务按具体载荷追溯，ADR owner不代授逐fact producer,R6S-MD-U0925,veronica-blueprint-kernel-v1-revision-0036,ADR-BP03R2-002-R2,DECISIONS.md,2513,2513,<!-- ADR-CANONICAL-END:ADR-BP03R2-002-R2 -->,<!-- ADR-CANONICAL-END:ADR-BP03R2-002-R2 -->,literal_equal,,,Current source定位不证明真实 issuer/current/合法读取或C3完成。
+MD-U0926,DECISIONS.md,2047,2047,ADR-BP03R2-003-R2,Fixtures,marker,metadata,,标题/ADR边界/作者身份或表头结构；原义务按具体载荷追溯，ADR owner不代授逐fact producer,R6S-MD-U0926,veronica-blueprint-kernel-v1-revision-0036,ADR-BP03R2-003-R2,DECISIONS.md,2514,2514,<!-- ADR-CANONICAL-START:ADR-BP03R2-003-R2 -->,<!-- ADR-CANONICAL-START:ADR-BP03R2-003-R2 -->,literal_equal,,,Current source定位不证明真实 issuer/current/合法读取或C3完成。
+MD-U0927,DECISIONS.md,2048,2048,ADR-BP03R2-003-R2,"ADR-BP03R2-003: Retention, hold, and deletion convergence boundary",heading,metadata,,标题/ADR边界/作者身份或表头结构；原义务按具体载荷追溯，ADR owner不代授逐fact producer,R6S-MD-U0927,veronica-blueprint-kernel-v1-revision-0036,ADR-BP03R2-003-R2,DECISIONS.md,2515,2515,"## ADR-BP03R2-003: Retention, hold, and deletion convergence boundary","## ADR-BP03R2-003: Retention, hold, and deletion convergence boundary",literal_equal,,,Current source定位不证明真实 issuer/current/合法读取或C3完成。
+MD-U0928,DECISIONS.md,2050,2050,ADR-BP03R2-003-R2,"ADR-BP03R2-003: Retention, hold, and deletion convergence boundary",list,metadata,,标题/ADR边界/作者身份或表头结构；原义务按具体载荷追溯，ADR owner不代授逐fact producer,R6S-MD-U0928,veronica-blueprint-kernel-v1-revision-0036,ADR-BP03R2-003-R2,DECISIONS.md,2517,2517,- Decision Revision identity: `ADR-BP03R2-003-R2`,- Decision Revision identity: `ADR-BP03R2-003-R2`,literal_equal,,,Current source定位不证明真实 issuer/current/合法读取或C3完成。
+MD-U0929,DECISIONS.md,2051,2051,ADR-BP03R2-003-R2,"ADR-BP03R2-003: Retention, hold, and deletion convergence boundary",list,metadata,,标题/ADR边界/作者身份或表头结构；原义务按具体载荷追溯，ADR owner不代授逐fact producer,R6S-MD-U0929,veronica-blueprint-kernel-v1-revision-0036,ADR-BP03R2-003-R2,DECISIONS.md,2518,2518,- Owner: BP03R2 Data Lifecycle Authority,- Owner: BP03R2 Data Lifecycle Authority,literal_equal,,,Current source定位不证明真实 issuer/current/合法读取或C3完成。
+MD-U0930,DECISIONS.md,2053,2053,ADR-BP03R2-003-R2,Context,heading,metadata,,标题/ADR边界/作者身份或表头结构；原义务按具体载荷追溯，ADR owner不代授逐fact producer,R6S-MD-U0930,veronica-blueprint-kernel-v1-revision-0036,ADR-BP03R2-003-R2,DECISIONS.md,2520,2520,### Context,### Context,literal_equal,,,Current source定位不证明真实 issuer/current/合法读取或C3完成。
+MD-U0931,DECISIONS.md,2055,2059,ADR-BP03R2-003-R2,Context,paragraph,mapped,O-03R2-0622,原owner/字段/独立条件/禁止或case已有明确映射；不代表可信producer证明/机器实现或case通过,R6S-MD-U0931,veronica-blueprint-kernel-v1-revision-0036,ADR-BP03R2-003-R2,DECISIONS.md,2522,2526,"A deletion request or one successful store operation cannot prove that all
+copies, projections, and backups have converged. Physical execution and
+recovery belong to BP04, while semantic retention and deletion dispositions
+must remain explicit and auditable without making every historical byte
+permanent.","A deletion request or one successful store operation cannot prove that all
+copies, projections, and backups have converged. Physical execution and
+recovery belong to BP04, while semantic retention and deletion dispositions
+must remain explicit and auditable without making every historical byte
+permanent.",literal_equal,BR-W0622,,Current source定位不证明真实 issuer/current/合法读取或C3完成。
+MD-U0932,DECISIONS.md,2061,2061,ADR-BP03R2-003-R2,Decision,heading,metadata,,标题/ADR边界/作者身份或表头结构；原义务按具体载荷追溯，ADR owner不代授逐fact producer,R6S-MD-U0932,veronica-blueprint-kernel-v1-revision-0036,ADR-BP03R2-003-R2,DECISIONS.md,2528,2528,### Decision,### Decision,literal_equal,,,Current source定位不证明真实 issuer/current/合法读取或C3完成。
+MD-U0933,DECISIONS.md,2063,2067,ADR-BP03R2-003-R2,Decision,paragraph,mapped,O-03R2-0038|O-03R2-0363|O-03R2-0364|O-03R2-0365|O-03R2-0366|O-03R2-0367|O-03R2-0368|O-03R2-0369|O-03R2-0370|O-03R2-0371|O-03R2-0372|O-03R2-0373|O-03R2-0374|O-03R2-0375,原owner/字段/独立条件/禁止或case已有明确映射；不代表可信producer证明/机器实现或case通过,R6S-MD-U0933,veronica-blueprint-kernel-v1-revision-0036,ADR-BP03R2-003-R2,DECISIONS.md,2530,2534,"`RetentionPolicyRevision`, `DataRetentionDecision`, `DataHoldDecision`,
+deletion request, `SemanticDeletionDecision`, BP04 physical execution
+observation, and `DeletionCompletionDecision` are separate immutable facts. A
+request, policy expiry, tombstone, object invisibility, one-store deletion, or
+key-destroy observation alone does not prove completion.","`RetentionPolicyRevision`, `DataRetentionDecision`, `DataHoldDecision`,
+deletion request, `SemanticDeletionDecision`, BP04 physical execution
+observation, and `DeletionCompletionDecision` are separate immutable facts. A
+request, policy expiry, tombstone, object invisibility, one-store deletion, or
+key-destroy observation alone does not prove completion.",literal_equal,BR-W0038|BR-W0363|BR-W0364|BR-W0365|BR-W0366|BR-W0367|BR-W0368|BR-W0369|BR-W0370|BR-W0371|BR-W0372|BR-W0373|BR-W0374|BR-W0375,,Current source定位不证明真实 issuer/current/合法读取或C3完成。
+MD-U0934,DECISIONS.md,2069,2088,ADR-BP03R2-003-R2,Decision,paragraph,mapped,O-03R2-0038|O-03R2-0376|O-03R2-0377|O-03R2-0378|O-03R2-0379|O-03R2-0380|O-03R2-0381|O-03R2-0382|O-03R2-0383|O-03R2-0384|O-03R2-0385|O-03R2-0386|O-03R2-0387|O-03R2-0388|O-03R2-0389|O-03R2-0390|O-03R2-0391|O-03R2-0392|O-03R2-0393|O-03R2-0394|O-03R2-0395|O-03R2-0396|O-03R2-0397|O-03R2-0398|O-03R2-0399|O-03R2-0400|O-03R2-0401|O-03R2-0402|O-03R2-0403|O-03R2-0404|O-03R2-0405|O-03R2-0406|O-03R2-0407|O-03R2-0408|O-03R2-0409|O-03R2-0410|O-03R2-0411|O-03R2-0412|O-03R2-0413|O-03R2-0414|O-03R2-0415|O-03R2-0416|O-03R2-0417|O-03R2-0418|O-03R2-0419|O-03R2-0420|O-03R2-0421|O-03R2-0422|O-03R2-0423|O-03R2-0424|O-03R2-0425|O-03R2-0426|O-03R2-0427|O-03R2-0428|O-03R2-0429|O-03R2-0430|O-03R2-0431|O-03R2-0432|O-03R2-0433|O-03R2-0434|O-03R2-0435|O-03R2-0436|O-03R2-0437|O-03R2-0438|O-03R2-0439|O-03R2-0440|O-03R2-0441|O-03R2-0442|O-03R2-0443|O-03R2-0444|O-03R2-0445|O-03R2-0446|O-03R2-0447|O-03R2-0448|O-03R2-0449|O-03R2-0450|O-03R2-0451|O-03R2-0452|O-03R2-0453|O-03R2-0454|O-03R2-0455|O-03R2-0456|O-03R2-0457|O-03R2-0458|O-03R2-0459|O-03R2-0460|O-03R2-0461|O-03R2-0462|O-03R2-0463|O-03R2-0464|O-03R2-0465|O-03R2-0466|O-03R2-0467|O-03R2-0468|O-03R2-0469|O-03R2-0470|O-03R2-0471|O-03R2-0472|O-03R2-0473|O-03R2-0474|O-03R2-0475|O-03R2-0476|O-03R2-0477|O-03R2-0478|O-03R2-0479|O-03R2-0480|O-03R2-0481|O-03R2-0482|O-03R2-0483|O-03R2-0484|O-03R2-0485|O-03R2-0486|O-03R2-0487|O-03R2-0488|O-03R2-0489|O-03R2-0490|O-03R2-0491|O-03R2-0492|O-03R2-0493|O-03R2-0494|O-03R2-0495|O-03R2-0496|O-03R2-0497|O-03R2-0498|O-03R2-0499|O-03R2-0500|O-03R2-0501|O-03R2-0502|O-03R2-0503|O-03R2-0504,原owner/字段/独立条件/禁止或case已有明确映射；不代表可信producer证明/机器实现或case通过,R6S-MD-U0934,veronica-blueprint-kernel-v1-revision-0036,ADR-BP03R2-003-R2,DECISIONS.md,2536,2555,"The Data Lifecycle Authority gives each decision a distinct identity and
+payload Digest and binds exact subject and data lineage, current policy and hold
+inputs, scope and source cut, copy/projection coverage, reason, authority,
+idempotency identity, expected-current predecessor or expected absence for
+initial issuance, and the same complete exact current classification sequence
+and outputs for every covered source and representation. One successor may be
+current; stale, conflicting, or multiply-current decisions fail closed.
+`DataRetentionDecision` has exactly `retention-required`,
+`retention-not-required`, or `unresolved`; `DataHoldDecision` has exactly
+`held`, `released`, or `unresolved`; `SemanticDeletionDecision` has exactly
+`deletion-authorized`, `deletion-denied`, or `unresolved`; and
+`DeletionCompletionDecision` has exactly `completed`, `incomplete`, or
+`unresolved`. Only the exact current outcome named for the corresponding
+consumption is positive. `retention-not-required` and `released` never by
+themselves authorize deletion. Unknown or partial input never becomes
+`released`, `deletion-authorized`, or `completed`. Each decision records the
+minimum causal fields that the exact policy permits to remain. Authoritative
+payload, Audit, RuntimeRecording, Artifact bytes, cache/index/queue, backup,
+and derived projections are separately covered; deleting one layer never
+represents deleting all layers.","The Data Lifecycle Authority gives each decision a distinct identity and
+payload Digest and binds exact subject and data lineage, current policy and hold
+inputs, scope and source cut, copy/projection coverage, reason, authority,
+idempotency identity, expected-current predecessor or expected absence for
+initial issuance, and the same complete exact current classification sequence
+and outputs for every covered source and representation. One successor may be
+current; stale, conflicting, or multiply-current decisions fail closed.
+`DataRetentionDecision` has exactly `retention-required`,
+`retention-not-required`, or `unresolved`; `DataHoldDecision` has exactly
+`held`, `released`, or `unresolved`; `SemanticDeletionDecision` has exactly
+`deletion-authorized`, `deletion-denied`, or `unresolved`; and
+`DeletionCompletionDecision` has exactly `completed`, `incomplete`, or
+`unresolved`. Only the exact current outcome named for the corresponding
+consumption is positive. `retention-not-required` and `released` never by
+themselves authorize deletion. Unknown or partial input never becomes
+`released`, `deletion-authorized`, or `completed`. Each decision records the
+minimum causal fields that the exact policy permits to remain. Authoritative
+payload, Audit, RuntimeRecording, Artifact bytes, cache/index/queue, backup,
+and derived projections are separately covered; deleting one layer never
+represents deleting all layers.",literal_equal,BR-W0038|BR-W0376|BR-W0377|BR-W0378|BR-W0379|BR-W0380|BR-W0381|BR-W0382|BR-W0383|BR-W0384|BR-W0385|BR-W0386|BR-W0387|BR-W0388|BR-W0389|BR-W0390|BR-W0391|BR-W0392|BR-W0393|BR-W0394|BR-W0395|BR-W0396|BR-W0397|BR-W0398|BR-W0399|BR-W0400|BR-W0401|BR-W0402|BR-W0403|BR-W0404|BR-W0405|BR-W0406|BR-W0407|BR-W0408|BR-W0409|BR-W0410|BR-W0411|BR-W0412|BR-W0413|BR-W0414|BR-W0415|BR-W0416|BR-W0417|BR-W0418|BR-W0419|BR-W0420|BR-W0421|BR-W0422|BR-W0423|BR-W0424|BR-W0425|BR-W0426|BR-W0427|BR-W0428|BR-W0429|BR-W0430|BR-W0431|BR-W0432|BR-W0433|BR-W0434|BR-W0435|BR-W0436|BR-W0437|BR-W0438|BR-W0439|BR-W0440|BR-W0441|BR-W0442|BR-W0443|BR-W0444|BR-W0445|BR-W0446|BR-W0447|BR-W0448|BR-W0449|BR-W0450|BR-W0451|BR-W0452|BR-W0453|BR-W0454|BR-W0455|BR-W0456|BR-W0457|BR-W0458|BR-W0459|BR-W0460|BR-W0461|BR-W0462|BR-W0463|BR-W0464|BR-W0465|BR-W0466|BR-W0467|BR-W0468|BR-W0469|BR-W0470|BR-W0471|BR-W0472|BR-W0473|BR-W0474|BR-W0475|BR-W0476|BR-W0477|BR-W0478|BR-W0479|BR-W0480|BR-W0481|BR-W0482|BR-W0483|BR-W0484|BR-W0485|BR-W0486|BR-W0487|BR-W0488|BR-W0489|BR-W0490|BR-W0491|BR-W0492|BR-W0493|BR-W0494|BR-W0495|BR-W0496|BR-W0497|BR-W0498|BR-W0499|BR-W0500|BR-W0501|BR-W0502|BR-W0503|BR-W0504,,Current source定位不证明真实 issuer/current/合法读取或C3完成。
+MD-U0935,DECISIONS.md,2090,2094,ADR-BP03R2-003-R2,Decision,paragraph,mapped,O-03R2-0505|O-03R2-0506|O-03R2-0507|O-03R2-0508|O-03R2-0509|O-03R2-0510|O-03R2-0511|O-03R2-0512|O-03R2-0513|O-03R2-0514|O-03R2-0515,原owner/字段/独立条件/禁止或case已有明确映射；不代表可信producer证明/机器实现或case通过,R6S-MD-U0935,veronica-blueprint-kernel-v1-revision-0036,ADR-BP03R2-003-R2,DECISIONS.md,2557,2561,"No identity, Decision, Revision, or Digest is automatically permanent. Retain
+only the minimum causal history needed to preserve remaining authoritative
+facts, prevent resurrection, or prove disposition, and only when the exact
+policy permits it. Digests, metadata, key material, and payloads can all be
+sensitive and require their own classification and retention decision.","No identity, Decision, Revision, or Digest is automatically permanent. Retain
+only the minimum causal history needed to preserve remaining authoritative
+facts, prevent resurrection, or prove disposition, and only when the exact
+policy permits it. Digests, metadata, key material, and payloads can all be
+sensitive and require their own classification and retention decision.",literal_equal,BR-W0505|BR-W0506|BR-W0507|BR-W0508|BR-W0509|BR-W0510|BR-W0511|BR-W0512|BR-W0513|BR-W0514|BR-W0515,,Current source定位不证明真实 issuer/current/合法读取或C3完成。
+MD-U0936,DECISIONS.md,2096,2106,ADR-BP03R2-003-R2,Decision,paragraph,mapped,O-03R2-0516|O-03R2-0517|O-03R2-0518|O-03R2-0519|O-03R2-0520|O-03R2-0521|O-03R2-0522|O-03R2-0523|O-03R2-0524|O-03R2-0525|O-03R2-0526|O-03R2-0527|O-03R2-0528|O-03R2-0529|O-03R2-0530|O-03R2-0531|O-03R2-0677,原owner/字段/独立条件/禁止或case已有明确映射；不代表可信producer证明/机器实现或case通过,R6S-MD-U0936,veronica-blueprint-kernel-v1-revision-0036,ADR-BP03R2-003-R2,DECISIONS.md,2563,2573,"The Data Lifecycle Authority may issue the unique current `completed`
+`DeletionCompletionDecision` only after BP04 proves exact coverage and the
+current `SemanticDeletionDecision` is `deletion-authorized`. Partial or unknown
+coverage, unreachable stores, ambiguous key scope, shared-key cryptographic
+erasure, recoverable backup, or an unconverged restore watermark requires
+`incomplete` or `unresolved` and never proves completion. A future restore must
+replay the current
+tombstone or deletion disposition before any data becomes visible or
+consumable. Deletion preserves referential and causal integrity of facts that
+remain; a permitted tombstone, erased-field marker, or protected proof
+reference cannot restore payload, widen visibility, or become a new authority.","The Data Lifecycle Authority may issue the unique current `completed`
+`DeletionCompletionDecision` only after BP04 proves exact coverage and the
+current `SemanticDeletionDecision` is `deletion-authorized`. Partial or unknown
+coverage, unreachable stores, ambiguous key scope, shared-key cryptographic
+erasure, recoverable backup, or an unconverged restore watermark requires
+`incomplete` or `unresolved` and never proves completion. A future restore must
+replay the current
+tombstone or deletion disposition before any data becomes visible or
+consumable. Deletion preserves referential and causal integrity of facts that
+remain; a permitted tombstone, erased-field marker, or protected proof
+reference cannot restore payload, widen visibility, or become a new authority.",literal_equal,BR-W0516|BR-W0517|BR-W0518|BR-W0519|BR-W0520|BR-W0521|BR-W0522|BR-W0523|BR-W0524|BR-W0525|BR-W0526|BR-W0527|BR-W0528|BR-W0529|BR-W0530|BR-W0531|BR-W0677,,Current source定位不证明真实 issuer/current/合法读取或C3完成。
+MD-U0937,DECISIONS.md,2108,2112,ADR-BP03R2-003-R2,Decision,paragraph,mapped,O-03R2-0532|O-03R2-0533|O-03R2-0677,原owner/字段/独立条件/禁止或case已有明确映射；不代表可信producer证明/机器实现或case通过,R6S-MD-U0937,veronica-blueprint-kernel-v1-revision-0036,ADR-BP03R2-003-R2,DECISIONS.md,2575,2579,"Retention and deletion decisions are predicates consumed by Data Handling and
+then by final BP03 operation authorization. BP01, BP02, and BP04 enforce only
+after that directed authorization and cannot infer completion or change the
+semantic cut. Expected-current successor rules resolve hold/deletion and
+restore races without last-write-wins mutation.","Retention and deletion decisions are predicates consumed by Data Handling and
+then by final BP03 operation authorization. BP01, BP02, and BP04 enforce only
+after that directed authorization and cannot infer completion or change the
+semantic cut. Expected-current successor rules resolve hold/deletion and
+restore races without last-write-wins mutation.",literal_equal,BR-W0532|BR-W0533|BR-W0677,,Current source定位不证明真实 issuer/current/合法读取或C3完成。
+MD-U0938,DECISIONS.md,2114,2114,ADR-BP03R2-003-R2,Consequences,heading,metadata,,标题/ADR边界/作者身份或表头结构；原义务按具体载荷追溯，ADR owner不代授逐fact producer,R6S-MD-U0938,veronica-blueprint-kernel-v1-revision-0036,ADR-BP03R2-003-R2,DECISIONS.md,2581,2581,### Consequences,### Consequences,literal_equal,,,Current source定位不证明真实 issuer/current/合法读取或C3完成。
+MD-U0939,DECISIONS.md,2116,2117,ADR-BP03R2-003-R2,Consequences,list,mapped,O-03R2-0623,原owner/字段/独立条件/禁止或case已有明确映射；不代表可信producer证明/机器实现或case通过,R6S-MD-U0939,veronica-blueprint-kernel-v1-revision-0036,ADR-BP03R2-003-R2,DECISIONS.md,2583,2584,"- Semantic disposition and physical execution remain distinguishable under
+  partial stores, backups, and restore.","- Semantic disposition and physical execution remain distinguishable under
+  partial stores, backups, and restore.",literal_equal,BR-W0623,,Current source定位不证明真实 issuer/current/合法读取或C3完成。
+MD-U0940,DECISIONS.md,2118,2119,ADR-BP03R2-003-R2,Consequences,list,mapped,O-03R2-0624,原owner/字段/独立条件/禁止或case已有明确映射；不代表可信producer证明/机器实现或case通过,R6S-MD-U0940,veronica-blueprint-kernel-v1-revision-0036,ADR-BP03R2-003-R2,DECISIONS.md,2585,2586,"- Policy can protect causal integrity while allowing sensitive payload,
+  metadata, or key material to expire at different cuts.","- Policy can protect causal integrity while allowing sensitive payload,
+  metadata, or key material to expire at different cuts.",literal_equal,BR-W0624,,Current source定位不证明真实 issuer/current/合法读取或C3完成。
+MD-U0941,DECISIONS.md,2120,2121,ADR-BP03R2-003-R2,Consequences,list,mapped,O-03R2-0625,原owner/字段/独立条件/禁止或case已有明确映射；不代表可信producer证明/机器实现或case通过,R6S-MD-U0941,veronica-blueprint-kernel-v1-revision-0036,ADR-BP03R2-003-R2,DECISIONS.md,2587,2588,"- A deletion claim cannot silently resurrect a derived projection or be used as
+  an authorization source.","- A deletion claim cannot silently resurrect a derived projection or be used as
+  an authorization source.",literal_equal,BR-W0625,,Current source定位不证明真实 issuer/current/合法读取或C3完成。
+MD-U0942,DECISIONS.md,2123,2123,ADR-BP03R2-003-R2,Fixtures,heading,metadata,,标题/ADR边界/作者身份或表头结构；原义务按具体载荷追溯，ADR owner不代授逐fact producer,R6S-MD-U0942,veronica-blueprint-kernel-v1-revision-0036,ADR-BP03R2-003-R2,DECISIONS.md,2590,2590,### Fixtures,### Fixtures,literal_equal,,,Current source定位不证明真实 issuer/current/合法读取或C3完成。
+MD-U0943,DECISIONS.md,2125,2125,ADR-BP03R2-003-R2,Fixtures,table,metadata,,标题/ADR边界/作者身份或表头结构；原义务按具体载荷追溯，ADR owner不代授逐fact producer,R6S-MD-U0943,veronica-blueprint-kernel-v1-revision-0036,ADR-BP03R2-003-R2,DECISIONS.md,2592,2592,| Case | Required result |,| Case | Required result |,literal_equal,,,Current source定位不证明真实 issuer/current/合法读取或C3完成。
+MD-U0944,DECISIONS.md,2126,2126,ADR-BP03R2-003-R2,Fixtures,table,metadata,,标题/ADR边界/作者身份或表头结构；原义务按具体载荷追溯，ADR owner不代授逐fact producer,R6S-MD-U0944,veronica-blueprint-kernel-v1-revision-0036,ADR-BP03R2-003-R2,DECISIONS.md,2593,2593,|---|---|,|---|---|,literal_equal,,,Current source定位不证明真实 issuer/current/合法读取或C3完成。
+MD-U0945,DECISIONS.md,2127,2127,ADR-BP03R2-003-R2,Fixtures,table,mapped,O-03R2-0648,原owner/字段/独立条件/禁止或case已有明确映射；不代表可信producer证明/机器实现或case通过,R6S-MD-U0945,veronica-blueprint-kernel-v1-revision-0036,ADR-BP03R2-003-R2,DECISIONS.md,2594,2594,| One store deletes successfully while a backup is reachable | Completion remains unresolved. |,| One store deletes successfully while a backup is reachable | Completion remains unresolved. |,literal_equal,BR-W0648,,Current source定位不证明真实 issuer/current/合法读取或C3完成。
+MD-U0946,DECISIONS.md,2128,2128,ADR-BP03R2-003-R2,Fixtures,table,mapped,O-03R2-0649,原owner/字段/独立条件/禁止或case已有明确映射；不代表可信producer证明/机器实现或case通过,R6S-MD-U0946,veronica-blueprint-kernel-v1-revision-0036,ADR-BP03R2-003-R2,DECISIONS.md,2595,2595,| Shared key covers unrelated scopes | Do not claim cryptographic erasure without exact coverage. |,| Shared key covers unrelated scopes | Do not claim cryptographic erasure without exact coverage. |,literal_equal,BR-W0649,,Current source定位不证明真实 issuer/current/合法读取或C3完成。
+MD-U0947,DECISIONS.md,2129,2129,ADR-BP03R2-003-R2,Fixtures,table,mapped,O-03R2-0650,原owner/字段/独立条件/禁止或case已有明确映射；不代表可信producer证明/机器实现或case通过,R6S-MD-U0947,veronica-blueprint-kernel-v1-revision-0036,ADR-BP03R2-003-R2,DECISIONS.md,2596,2596,| Restore reintroduces a tombstoned projection | Reapply the current disposition before visibility. |,| Restore reintroduces a tombstoned projection | Reapply the current disposition before visibility. |,literal_equal,BR-W0650,,Current source定位不证明真实 issuer/current/合法读取或C3完成。
+MD-U0948,DECISIONS.md,2130,2130,ADR-BP03R2-003-R2,Fixtures,table,mapped,O-03R2-0651,原owner/字段/独立条件/禁止或case已有明确映射；不代表可信producer证明/机器实现或case通过,R6S-MD-U0948,veronica-blueprint-kernel-v1-revision-0036,ADR-BP03R2-003-R2,DECISIONS.md,2597,2597,| Hold and deletion race | One expected-current successor; stale decision fails. |,| Hold and deletion race | One expected-current successor; stale decision fails. |,literal_equal,BR-W0651,,Current source定位不证明真实 issuer/current/合法读取或C3完成。
+MD-U0949,DECISIONS.md,2131,2131,ADR-BP03R2-003-R2,Fixtures,table,mapped,O-03R2-0652|O-03R2-0653,原owner/字段/独立条件/禁止或case已有明确映射；不代表可信producer证明/机器实现或case通过,R6S-MD-U0949,veronica-blueprint-kernel-v1-revision-0036,ADR-BP03R2-003-R2,DECISIONS.md,2598,2598,| Unknown or partial copy inventory | No allowed completion outcome. |,| Unknown or partial copy inventory | No allowed completion outcome. |,literal_equal,BR-W0652|BR-W0653,,Current source定位不证明真实 issuer/current/合法读取或C3完成。
+MD-U0950,DECISIONS.md,2132,2132,ADR-BP03R2-003-R2,Fixtures,table,mapped,O-03R2-0654,原owner/字段/独立条件/禁止或case已有明确映射；不代表可信producer证明/机器实现或case通过,R6S-MD-U0950,veronica-blueprint-kernel-v1-revision-0036,ADR-BP03R2-003-R2,DECISIONS.md,2599,2599,| Protected proof references contain sensitive metadata | They receive their own classification and retention decision. |,| Protected proof references contain sensitive metadata | They receive their own classification and retention decision. |,literal_equal,BR-W0654,,Current source定位不证明真实 issuer/current/合法读取或C3完成。
+MD-U0951,DECISIONS.md,2133,2133,ADR-BP03R2-003-R2,Fixtures,marker,metadata,,标题/ADR边界/作者身份或表头结构；原义务按具体载荷追溯，ADR owner不代授逐fact producer,R6S-MD-U0951,veronica-blueprint-kernel-v1-revision-0036,ADR-BP03R2-003-R2,DECISIONS.md,2600,2600,<!-- ADR-CANONICAL-END:ADR-BP03R2-003-R2 -->,<!-- ADR-CANONICAL-END:ADR-BP03R2-003-R2 -->,literal_equal,,,Current source定位不证明真实 issuer/current/合法读取或C3完成。
+MD-U0952,DECISIONS.md,2134,2134,ADR-BP03R2-004-R2,Fixtures,marker,metadata,,标题/ADR边界/作者身份或表头结构；原义务按具体载荷追溯，ADR owner不代授逐fact producer,R6S-MD-U0952,veronica-blueprint-kernel-v1-revision-0036,ADR-BP03R2-004-R2,DECISIONS.md,2601,2601,<!-- ADR-CANONICAL-START:ADR-BP03R2-004-R2 -->,<!-- ADR-CANONICAL-START:ADR-BP03R2-004-R2 -->,literal_equal,,,Current source定位不证明真实 issuer/current/合法读取或C3完成。
+MD-U0953,DECISIONS.md,2135,2135,ADR-BP03R2-004-R2,"ADR-BP03R2-004: Redaction, projection, and export eligibility",heading,metadata,,标题/ADR边界/作者身份或表头结构；原义务按具体载荷追溯，ADR owner不代授逐fact producer,R6S-MD-U0953,veronica-blueprint-kernel-v1-revision-0036,ADR-BP03R2-004-R2,DECISIONS.md,2602,2602,"## ADR-BP03R2-004: Redaction, projection, and export eligibility","## ADR-BP03R2-004: Redaction, projection, and export eligibility",literal_equal,,,Current source定位不证明真实 issuer/current/合法读取或C3完成。
+MD-U0954,DECISIONS.md,2137,2137,ADR-BP03R2-004-R2,"ADR-BP03R2-004: Redaction, projection, and export eligibility",list,metadata,,标题/ADR边界/作者身份或表头结构；原义务按具体载荷追溯，ADR owner不代授逐fact producer,R6S-MD-U0954,veronica-blueprint-kernel-v1-revision-0036,ADR-BP03R2-004-R2,DECISIONS.md,2604,2604,- Decision Revision identity: `ADR-BP03R2-004-R2`,- Decision Revision identity: `ADR-BP03R2-004-R2`,literal_equal,,,Current source定位不证明真实 issuer/current/合法读取或C3完成。
+MD-U0955,DECISIONS.md,2138,2138,ADR-BP03R2-004-R2,"ADR-BP03R2-004: Redaction, projection, and export eligibility",list,metadata,,标题/ADR边界/作者身份或表头结构；原义务按具体载荷追溯，ADR owner不代授逐fact producer,R6S-MD-U0955,veronica-blueprint-kernel-v1-revision-0036,ADR-BP03R2-004-R2,DECISIONS.md,2605,2605,- Owner: BP03R2 Export Governance Authority,- Owner: BP03R2 Export Governance Authority,literal_equal,,,Current source定位不证明真实 issuer/current/合法读取或C3完成。
+MD-U0956,DECISIONS.md,2140,2140,ADR-BP03R2-004-R2,Context,heading,metadata,,标题/ADR边界/作者身份或表头结构；原义务按具体载荷追溯，ADR owner不代授逐fact producer,R6S-MD-U0956,veronica-blueprint-kernel-v1-revision-0036,ADR-BP03R2-004-R2,DECISIONS.md,2607,2607,### Context,### Context,literal_equal,,,Current source定位不证明真实 issuer/current/合法读取或C3完成。
+MD-U0957,DECISIONS.md,2142,2145,ADR-BP03R2-004-R2,Context,paragraph,mapped,O-03R2-0626,原owner/字段/独立条件/禁止或case已有明确映射；不代表可信producer证明/机器实现或case通过,R6S-MD-U0957,veronica-blueprint-kernel-v1-revision-0036,ADR-BP03R2-004-R2,DECISIONS.md,2609,2612,"Transforming bytes, deciding whether a representation may leave its source
+scope, delivering it, and observing external consumption are different facts.
+An exporter or telemetry backend must not turn a convenient hash, sample, or
+metadata projection into a privacy or authorization grant.","Transforming bytes, deciding whether a representation may leave its source
+scope, delivering it, and observing external consumption are different facts.
+An exporter or telemetry backend must not turn a convenient hash, sample, or
+metadata projection into a privacy or authorization grant.",literal_equal,BR-W0626,,Current source定位不证明真实 issuer/current/合法读取或C3完成。
+MD-U0958,DECISIONS.md,2147,2147,ADR-BP03R2-004-R2,Decision,heading,metadata,,标题/ADR边界/作者身份或表头结构；原义务按具体载荷追溯，ADR owner不代授逐fact producer,R6S-MD-U0958,veronica-blueprint-kernel-v1-revision-0036,ADR-BP03R2-004-R2,DECISIONS.md,2614,2614,### Decision,### Decision,literal_equal,,,Current source定位不证明真实 issuer/current/合法读取或C3完成。
+MD-U0959,DECISIONS.md,2149,2152,ADR-BP03R2-004-R2,Decision,paragraph,mapped,O-03R2-0534|O-03R2-0535|O-03R2-0536|O-03R2-0537|O-03R2-0538,原owner/字段/独立条件/禁止或case已有明确映射；不代表可信producer证明/机器实现或case通过,R6S-MD-U0959,veronica-blueprint-kernel-v1-revision-0036,ADR-BP03R2-004-R2,DECISIONS.md,2616,2619,"Projection/redaction plan, BP02 transformation completion, export eligibility
+decision, BP04 delivery attempt/receipt, and external consumption remain
+separate facts. BP02 is the semantic transformation authority; BP03R2 never
+becomes a second transformation writer.","Projection/redaction plan, BP02 transformation completion, export eligibility
+decision, BP04 delivery attempt/receipt, and external consumption remain
+separate facts. BP02 is the semantic transformation authority; BP03R2 never
+becomes a second transformation writer.",literal_equal,BR-W0534|BR-W0535|BR-W0536|BR-W0537|BR-W0538,,Current source定位不证明真实 issuer/current/合法读取或C3完成。
+MD-U0960,DECISIONS.md,2154,2166,ADR-BP03R2-004-R2,Decision,paragraph,mapped,O-03R2-0540|O-03R2-0541|O-03R2-0542|O-03R2-0543|O-03R2-0544|O-03R2-0545|O-03R2-0546|O-03R2-0547|O-03R2-0548|O-03R2-0549|O-03R2-0550|O-03R2-0551|O-03R2-0552|O-03R2-0553|O-03R2-0554|O-03R2-0555|O-03R2-0556|O-03R2-0557|O-03R2-0558|O-03R2-0559|O-03R2-0560|O-03R2-0561|O-03R2-0562|O-03R2-0563|O-03R2-0564|O-03R2-0565|O-03R2-0566|O-03R2-0567|O-03R2-0568|O-03R2-0569|O-03R2-0570,原owner/字段/独立条件/禁止或case已有明确映射；不代表可信producer证明/机器实现或case通过,R6S-MD-U0960,veronica-blueprint-kernel-v1-revision-0036,ADR-BP03R2-004-R2,DECISIONS.md,2621,2633,"The Export Governance Authority issues immutable `ExportEligibilityDecision`
+facts. Each has its own identity and payload Digest and binds exact source cut,
+destination/recipient, purpose, fields and representation, current privacy,
+retention, and applicable content predicates, validated transformed output when
+applicable, policy revision, expiry, idempotency identity, and expected-current
+predecessor or expected absence for initial issuance. Its outcome is exactly
+`eligible`, `denied`, or `unresolved`; only the unique current `eligible`
+successor is a positive export predicate. `denied`, `unresolved`, stale,
+conflicting, or multiply-current decisions authorize nothing. For every source
+and representation it binds the
+same complete canonical exact current `DataClassificationDecision` identity and
+revision sequence and bound outputs consumed by downstream handling. The
+sequence and outputs must match the `DataHandlingDecision` exactly.","The Export Governance Authority issues immutable `ExportEligibilityDecision`
+facts. Each has its own identity and payload Digest and binds exact source cut,
+destination/recipient, purpose, fields and representation, current privacy,
+retention, and applicable content predicates, validated transformed output when
+applicable, policy revision, expiry, idempotency identity, and expected-current
+predecessor or expected absence for initial issuance. Its outcome is exactly
+`eligible`, `denied`, or `unresolved`; only the unique current `eligible`
+successor is a positive export predicate. `denied`, `unresolved`, stale,
+conflicting, or multiply-current decisions authorize nothing. For every source
+and representation it binds the
+same complete canonical exact current `DataClassificationDecision` identity and
+revision sequence and bound outputs consumed by downstream handling. The
+sequence and outputs must match the `DataHandlingDecision` exactly.",literal_equal,BR-W0540|BR-W0541|BR-W0542|BR-W0543|BR-W0544|BR-W0545|BR-W0546|BR-W0547|BR-W0548|BR-W0549|BR-W0550|BR-W0551|BR-W0552|BR-W0553|BR-W0554|BR-W0555|BR-W0556|BR-W0557|BR-W0558|BR-W0559|BR-W0560|BR-W0561|BR-W0562|BR-W0563|BR-W0564|BR-W0565|BR-W0566|BR-W0567|BR-W0568|BR-W0569|BR-W0570,,Current source定位不证明真实 issuer/current/合法读取或C3完成。
+MD-U0961,DECISIONS.md,2168,2172,ADR-BP03R2-004-R2,Decision,paragraph,mapped,O-03R2-0571|O-03R2-0572|O-03R2-0573|O-03R2-0574|O-03R2-0575|O-03R2-0576|O-03R2-0577|O-03R2-0578|O-03R2-0579|O-03R2-0580|O-03R2-0581|O-03R2-0582|O-03R2-0583|O-03R2-0584|O-03R2-0585,原owner/字段/独立条件/禁止或case已有明确映射；不代表可信producer证明/机器实现或case通过,R6S-MD-U0961,veronica-blueprint-kernel-v1-revision-0036,ADR-BP03R2-004-R2,DECISIONS.md,2635,2639,"An exporter, telemetry backend, Gateway, Adapter, or Provider may execute only
+the exact current `eligible` decision after Data Handling and BP03 final
+`OperationAuthorizationDecision` further restrict it. Export eligibility does
+not issue or replace final authorization. Explicit current no-export or denial
+takes precedence over an otherwise eligible path.","An exporter, telemetry backend, Gateway, Adapter, or Provider may execute only
+the exact current `eligible` decision after Data Handling and BP03 final
+`OperationAuthorizationDecision` further restrict it. Export eligibility does
+not issue or replace final authorization. Explicit current no-export or denial
+takes precedence over an otherwise eligible path.",literal_equal,BR-W0571|BR-W0572|BR-W0573|BR-W0574|BR-W0575|BR-W0576|BR-W0577|BR-W0578|BR-W0579|BR-W0580|BR-W0581|BR-W0582|BR-W0583|BR-W0584|BR-W0585,,Current source定位不证明真实 issuer/current/合法读取或C3完成。
+MD-U0962,DECISIONS.md,2174,2180,ADR-BP03R2-004-R2,Decision,paragraph,mapped,O-03R2-0586|O-03R2-0587|O-03R2-0588|O-03R2-0589|O-03R2-0590|O-03R2-0591|O-03R2-0592|O-03R2-0593|O-03R2-0594|O-03R2-0595|O-03R2-0596|O-03R2-0597|O-03R2-0598|O-03R2-0599|O-03R2-0600|O-03R2-0601|O-03R2-0602|O-03R2-0603|O-03R2-0604|O-03R2-0605|O-03R2-0606|O-03R2-0607|O-03R2-0608|O-03R2-0609|O-03R2-0610|O-03R2-0611|O-03R2-0612|O-03R2-0613|O-03R2-0614|O-03R2-0615|O-03R2-0616,原owner/字段/独立条件/禁止或case已有明确映射；不代表可信producer证明/机器实现或case通过,R6S-MD-U0962,veronica-blueprint-kernel-v1-revision-0036,ADR-BP03R2-004-R2,DECISIONS.md,2641,2647,"Missing, stale, unknown, partial, or conflicting class/profile mapping;
+incomplete redaction; secret or sensitive field leakage; destination drift;
+backend schema expansion; a retry carrying a new payload; and policy
+revocation fail closed. Sampling, aggregation, hashing, encryption,
+pseudonymization, or metadata-only output does not itself prove anonymity,
+redaction, or exportability. A classification label without the exact bound
+decision sequence is not an eligibility input.","Missing, stale, unknown, partial, or conflicting class/profile mapping;
+incomplete redaction; secret or sensitive field leakage; destination drift;
+backend schema expansion; a retry carrying a new payload; and policy
+revocation fail closed. Sampling, aggregation, hashing, encryption,
+pseudonymization, or metadata-only output does not itself prove anonymity,
+redaction, or exportability. A classification label without the exact bound
+decision sequence is not an eligibility input.",literal_equal,BR-W0586|BR-W0587|BR-W0588|BR-W0589|BR-W0590|BR-W0591|BR-W0592|BR-W0593|BR-W0594|BR-W0595|BR-W0596|BR-W0597|BR-W0598|BR-W0599|BR-W0600|BR-W0601|BR-W0602|BR-W0603|BR-W0604|BR-W0605|BR-W0606|BR-W0607|BR-W0608|BR-W0609|BR-W0610|BR-W0611|BR-W0612|BR-W0613|BR-W0614|BR-W0615|BR-W0616,,Current source定位不证明真实 issuer/current/合法读取或C3完成。
+MD-U0963,DECISIONS.md,2182,2182,ADR-BP03R2-004-R2,Consequences,heading,metadata,,标题/ADR边界/作者身份或表头结构；原义务按具体载荷追溯，ADR owner不代授逐fact producer,R6S-MD-U0963,veronica-blueprint-kernel-v1-revision-0036,ADR-BP03R2-004-R2,DECISIONS.md,2649,2649,### Consequences,### Consequences,literal_equal,,,Current source定位不证明真实 issuer/current/合法读取或C3完成。
+MD-U0964,DECISIONS.md,2184,2185,ADR-BP03R2-004-R2,Consequences,list,mapped,O-03R2-0627,原owner/字段/独立条件/禁止或case已有明确映射；不代表可信producer证明/机器实现或case通过,R6S-MD-U0964,veronica-blueprint-kernel-v1-revision-0036,ADR-BP03R2-004-R2,DECISIONS.md,2651,2652,"- Export policy can bind a representation to its exact destination and purpose
+  without creating a second transformation or final-authorization authority.","- Export policy can bind a representation to its exact destination and purpose
+  without creating a second transformation or final-authorization authority.",literal_equal,BR-W0627,,Current source定位不证明真实 issuer/current/合法读取或C3完成。
+MD-U0965,DECISIONS.md,2186,2187,ADR-BP03R2-004-R2,Consequences,list,mapped,O-03R2-0628,原owner/字段/独立条件/禁止或case已有明确映射；不代表可信producer证明/机器实现或case通过,R6S-MD-U0965,veronica-blueprint-kernel-v1-revision-0036,ADR-BP03R2-004-R2,DECISIONS.md,2653,2654,"- No-export remains a current predicate that cannot be bypassed by telemetry,
+  retries, or a backend schema change.","- No-export remains a current predicate that cannot be bypassed by telemetry,
+  retries, or a backend schema change.",literal_equal,BR-W0628,,Current source定位不证明真实 issuer/current/合法读取或C3完成。
+MD-U0966,DECISIONS.md,2188,2189,ADR-BP03R2-004-R2,Consequences,list,mapped,O-03R2-0629,原owner/字段/独立条件/禁止或case已有明确映射；不代表可信producer证明/机器实现或case通过,R6S-MD-U0966,veronica-blueprint-kernel-v1-revision-0036,ADR-BP03R2-004-R2,DECISIONS.md,2655,2656,"- Later Contracts must inventory every field and representation, including
+  metadata and transformed outputs, before claiming eligibility.","- Later Contracts must inventory every field and representation, including
+  metadata and transformed outputs, before claiming eligibility.",literal_equal,BR-W0629,,Current source定位不证明真实 issuer/current/合法读取或C3完成。
+MD-U0967,DECISIONS.md,2191,2191,ADR-BP03R2-004-R2,Fixtures,heading,metadata,,标题/ADR边界/作者身份或表头结构；原义务按具体载荷追溯，ADR owner不代授逐fact producer,R6S-MD-U0967,veronica-blueprint-kernel-v1-revision-0036,ADR-BP03R2-004-R2,DECISIONS.md,2658,2658,### Fixtures,### Fixtures,literal_equal,,,Current source定位不证明真实 issuer/current/合法读取或C3完成。
+MD-U0968,DECISIONS.md,2193,2193,ADR-BP03R2-004-R2,Fixtures,table,metadata,,标题/ADR边界/作者身份或表头结构；原义务按具体载荷追溯，ADR owner不代授逐fact producer,R6S-MD-U0968,veronica-blueprint-kernel-v1-revision-0036,ADR-BP03R2-004-R2,DECISIONS.md,2660,2660,| Case | Required result |,| Case | Required result |,literal_equal,,,Current source定位不证明真实 issuer/current/合法读取或C3完成。
+MD-U0969,DECISIONS.md,2194,2194,ADR-BP03R2-004-R2,Fixtures,table,metadata,,标题/ADR边界/作者身份或表头结构；原义务按具体载荷追溯，ADR owner不代授逐fact producer,R6S-MD-U0969,veronica-blueprint-kernel-v1-revision-0036,ADR-BP03R2-004-R2,DECISIONS.md,2661,2661,|---|---|,|---|---|,literal_equal,,,Current source定位不证明真实 issuer/current/合法读取或C3完成。
+MD-U0970,DECISIONS.md,2195,2195,ADR-BP03R2-004-R2,Fixtures,table,mapped,O-03R2-0655|O-03R2-0656,原owner/字段/独立条件/禁止或case已有明确映射；不代表可信producer证明/机器实现或case通过,R6S-MD-U0970,veronica-blueprint-kernel-v1-revision-0036,ADR-BP03R2-004-R2,DECISIONS.md,2662,2662,| Redaction is partial or leaves a secret field | Eligibility is denied/unresolved. |,| Redaction is partial or leaves a secret field | Eligibility is denied/unresolved. |,literal_equal,BR-W0655|BR-W0656,,Current source定位不证明真实 issuer/current/合法读取或C3完成。
+MD-U0971,DECISIONS.md,2196,2196,ADR-BP03R2-004-R2,Fixtures,table,mapped,O-03R2-0657|O-03R2-0658,原owner/字段/独立条件/禁止或case已有明确映射；不代表可信producer证明/机器实现或case通过,R6S-MD-U0971,veronica-blueprint-kernel-v1-revision-0036,ADR-BP03R2-004-R2,DECISIONS.md,2663,2663,| Destination or purpose changes after decision | Revalidate and fail closed. |,| Destination or purpose changes after decision | Revalidate and fail closed. |,literal_equal,BR-W0657|BR-W0658,,Current source定位不证明真实 issuer/current/合法读取或C3完成。
+MD-U0972,DECISIONS.md,2197,2197,ADR-BP03R2-004-R2,Fixtures,table,mapped,O-03R2-0659|O-03R2-0660,原owner/字段/独立条件/禁止或case已有明确映射；不代表可信producer证明/机器实现或case通过,R6S-MD-U0972,veronica-blueprint-kernel-v1-revision-0036,ADR-BP03R2-004-R2,DECISIONS.md,2664,2664,| Export carries a bare or reordered class label | Reject sequence mismatch. |,| Export carries a bare or reordered class label | Reject sequence mismatch. |,literal_equal,BR-W0659|BR-W0660,,Current source定位不证明真实 issuer/current/合法读取或C3完成。
+MD-U0973,DECISIONS.md,2198,2198,ADR-BP03R2-004-R2,Fixtures,table,mapped,O-03R2-0661,原owner/字段/独立条件/禁止或case已有明确映射；不代表可信producer证明/机器实现或case通过,R6S-MD-U0973,veronica-blueprint-kernel-v1-revision-0036,ADR-BP03R2-004-R2,DECISIONS.md,2665,2665,| Current no-export conflicts with an older allow | No-export wins. |,| Current no-export conflicts with an older allow | No-export wins. |,literal_equal,BR-W0661,,Current source定位不证明真实 issuer/current/合法读取或C3完成。
+MD-U0974,DECISIONS.md,2199,2199,ADR-BP03R2-004-R2,Fixtures,table,mapped,O-03R2-0662,原owner/字段/独立条件/禁止或case已有明确映射；不代表可信producer证明/机器实现或case通过,R6S-MD-U0974,veronica-blueprint-kernel-v1-revision-0036,ADR-BP03R2-004-R2,DECISIONS.md,2666,2666,| Backend expands its schema on retry | Reject the retry as a new payload. |,| Backend expands its schema on retry | Reject the retry as a new payload. |,literal_equal,BR-W0662,,Current source定位不证明真实 issuer/current/合法读取或C3完成。
+MD-U0975,DECISIONS.md,2200,2200,ADR-BP03R2-004-R2,Fixtures,table,mapped,O-03R2-0663|O-03R2-0664,原owner/字段/独立条件/禁止或case已有明确映射；不代表可信producer证明/机器实现或case通过,R6S-MD-U0975,veronica-blueprint-kernel-v1-revision-0036,ADR-BP03R2-004-R2,DECISIONS.md,2667,2667,| Hashing or metadata-only output is offered as anonymous | Require an explicit current decision; do not infer eligibility. |,| Hashing or metadata-only output is offered as anonymous | Require an explicit current decision; do not infer eligibility. |,literal_equal,BR-W0663|BR-W0664,,Current source定位不证明真实 issuer/current/合法读取或C3完成。
+MD-U0976,DECISIONS.md,2201,2201,ADR-BP03R2-004-R2,Fixtures,marker,metadata,,标题/ADR边界/作者身份或表头结构；原义务按具体载荷追溯，ADR owner不代授逐fact producer,R6S-MD-U0976,veronica-blueprint-kernel-v1-revision-0036,ADR-BP03R2-004-R2,DECISIONS.md,2668,2668,<!-- ADR-CANONICAL-END:ADR-BP03R2-004-R2 -->,<!-- ADR-CANONICAL-END:ADR-BP03R2-004-R2 -->,literal_equal,,,Current source定位不证明真实 issuer/current/合法读取或C3完成。

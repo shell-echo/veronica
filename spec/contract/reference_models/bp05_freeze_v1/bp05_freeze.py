@@ -35,6 +35,8 @@ class FreezeActivation:
         for value in (frozen_decision_current, target_set, publication_ready):
             if value is None:
                 raise Rejection("absent-dimension")
+        if not isinstance(target_set, (tuple, list)):
+            raise Rejection("absent-dimension")
         if not frozen_decision_current:
             raise Rejection("frozen-decision-not-current")
         if not publication_ready:

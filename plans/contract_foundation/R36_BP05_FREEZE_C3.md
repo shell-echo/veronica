@@ -127,7 +127,8 @@ ADR-BP05-003-R1/004-R1。
 
 ## What the model checks (all shallow/generic)
 
-- freeze_eligibility：gates current/passed + evidence + baseline subject。
+- freeze_eligibility：gates current/passed + evidence + baseline subject；该前置对应 O-05-0739..0760
+  （freeze-input 22 父，不在本片 111 内），本片 58 父的 decision/activation 主体未编码。
 - activation：current frozen decision + target set（zero→zero bindings）+ publication。
 - assessment_env：EnvironmentRevision current + 不改 subject。
 
@@ -146,5 +147,5 @@ test_bp05_freeze.py 3 个 case：freeze、activation、assessment。
 
 - reference model，不是真实执行；flags 是 fixture premise。
 - 8,600 父 C3 全域 all open；bp05 remaining 805，本片登记 111；扣除 CT420 141 + CT421 128 + CT422
-  145 后归入 bp05 余 280；其余累计余量 3,922（去重 3,954；含 312 bp01 原父）。
+  145 后归入 bp05 余 280；其余累计余量 3,922（去重 3,954；含 312 bp01 原父；按切片累计口径，不可由单一 CSV 复算）。
 - 不可由本页提升 C3 完成、C4–C7、Gate、runtime 或生产成熟度。

@@ -39,7 +39,7 @@ Deviations: none beyond the 111 out. 停止条件：输入漂移、白名单外�
 
 ## Acceptance
 
-- 语义 reviewer 在 `9cb58638` 判 P1=0；P2 指出权威缺 member12、activation 自造 authorized、
+- 结构/语义 reviewer 在 `9cb58638` 判 P1=0；P2 指出权威缺 member12、activation 自造 authorized、
   freeze candidate、assessment env 披露。已修：member12/ADR-002-R1、zero-target bindings、
   publication、baseline subject、environment revision current、3 个 case。
 - 本切片只提供无父绑定 fixture；8,600 父 C3 全域全 open，本片未关闭任何父。

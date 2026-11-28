@@ -40,7 +40,17 @@ Docker 本机不可用，按用户规则使用本机 Python 3.9。
 C4–C7 与成熟度继续未闭。模型与测试只证明 66 父的部分谓词。
 
 当前候选已生成：`installation_seed.py`、`test_installation_seed.py`、`README.md`，13 个 case 全 PASS；
-`R36_INSTALLATION_SEED_C3.md` 记录 66 父矩阵（42/22/2）。独立审查尚未完成，CT374 仍不能 accepted。
+`R36_INSTALLATION_SEED_C3.md` 记录 66 父矩阵（42/22/2）。
+
+## Acceptance
+
+- 两位未参与写入者的 independent reviewer 读取精确 candidate `79159ba8`：语义 P1/P2=0/0；
+  结构 P1/P2=0/0；随后 `e64e36fd` 只完成 P3（seed 要求 bind、测试/文案补全），严格化未引入新谓词。
+- P1（check 未比对 mandate、authority 脱钩）与 P2（one-use、bind 可换 mandate）已修复：bind 不可变、
+  check mismatch、claim 一次、seed 要求 designate+bind。
+- 最终 candidate：66 父、13 case PASS；214 行 installation c3_status/case_status 不变（全 open）。
+- P3 residual：mandate 重放冲突、wildcard 仅 `"*"`、partial note 模板、actor/fact 分支未建模；均不提升 C3。
+- C3 全域、真实 source/current、合法读取、持久事务、fencing、runtime/Gate 与生产成熟度未闭。
 
 ## Rollback and residual risk
 

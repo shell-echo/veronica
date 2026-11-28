@@ -15,7 +15,7 @@ spec/contract/reference_models/provisioning_prior_v1/{provisioning_prior.py,test
 
 ## Authoritative inputs
 
-accepted r36 member01/04/11 与 ADR-BP03-001-R6；CT364 的 40 父（OP33-O004–O024、O094–O112 范围）。
+accepted r36 member01/04/11 与 ADR-BP03-001-R6；CT364 的 40 父（prior-inputs O004–O024 共 21；provision-evaluate O094–O109 + O188–O190 共 19）。
 prior roots 由原 Lineage 独立提供；evaluate 在原治理评价时精确匹配。
 
 ## Model and tests
@@ -40,9 +40,9 @@ namespace/parent mismatch、非 Lineage source 拒绝、同值幂等。
 C4–C7 与成熟度继续未闭。模型与测试只证明 40 父的部分谓词，不覆盖 40 父全部要求。
 
 当前候选已生成：`provisioning_prior.py`、`test_provisioning_prior.py`、`README.md`，10 个 case 全
-PASS；`R36_R33_PRIOR_C3.md` 记录 40 父矩阵（4/9/27）。独立审查尚未完成，CT369 仍不能 accepted。
+PASS；`R36_R33_PRIOR_C3.md` 记录 40 父矩阵（3/5/32）。独立审查尚未完成，CT369 仍不能 accepted。
 
 ## Rollback and residual risk
 
-失败保留可审查 diff，用新显式 Commit 回滚。参考模型不等于真实执行；其余 8 个 r33 phase、190 行
-仍全 open；其余 8,560 父 C3 仍 open。
+失败保留可审查 diff，用新显式 Commit 回滚。参考模型不等于真实执行；其余 6 个 r33 phase、118 父无本片覆盖；190 行 C3 全 open；其余 8,560 父
+C3 仍 open。

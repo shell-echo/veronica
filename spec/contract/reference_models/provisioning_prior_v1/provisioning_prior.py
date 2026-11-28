@@ -4,6 +4,7 @@ import hashlib
 import json
 
 LINEAGE = "Lineage"
+KINDS = ("actor", "namespace", "parent")
 
 
 class Rejection(Exception):
@@ -25,6 +26,8 @@ class PriorInputs:
     def provide(self, kind, name, lineage_current, source):
         if source != LINEAGE:
             raise Rejection("not-lineage-source")
+        if kind not in KINDS:
+            raise Rejection("unknown-kind")
         key = (kind, name)
         if key in self.priors:
             if self.priors[key] != lineage_current:
@@ -32,18 +35,19 @@ class PriorInputs:
             return
         self.priors[key] = lineage_current
 
-    def evaluate(self, actor, producer, namespace, parent, producer_authorized, current, roots_present):
+    def evaluate(self, actor, producer, namespace, parent, producer_authorized, currents, roots_present):
         if not roots_present:
             raise Rejection("unknown-roots")
         for kind, name in (("actor", actor), ("namespace", namespace), ("parent", parent)):
             if (kind, name) not in self.priors:
                 raise Rejection("unknown-roots")
-            if self.priors[(kind, name)] != current:
+            if self.priors[(kind, name)] != currents.get(kind):
                 raise Rejection("stale-prior")
         if not producer_authorized:
             raise Rejection("producer-unauthorized")
         if producer == actor:
             raise Rejection("self-supply")
-        d = digest(["evaluation", actor, producer, namespace, parent, current])
+        d = digest(["evaluation", actor, producer, namespace, parent,
+                    [currents.get(k) for k in KINDS]])
         self.evaluations.append(d)
         return d

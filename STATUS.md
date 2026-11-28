@@ -1,5 +1,9 @@
 # Veronica 项目状态
 
+[CT385 bp02 architecture-cases limited C3 reference model](plans/CT385_BP02_ARCHITECTURE_C3.md)
+`in_progress`：bp02 architecture-cases 130 父的 reference-model（6 encoded/30 partial/94 out）与 6 个
+测试；不声明真实 source/current、读取、事务、fencing、runtime/Gate 或成熟度。
+
 [CT384 bp02 test/qualification/admission limited C3 reference model](plans/CT384_BP02_ADMISSION_C3.md)
 `accepted`（limited reference-model C3；C3 全域 open）：bp02 test/qualification/admission 111 父的
 reference-model（1 encoded/19 partial/91 out）与 7 个测试。

@@ -1,5 +1,9 @@
 # 实施切片计划索引
 
+[CT394 bp00 admission-matrix limited C3 reference model](CT394_BP00_ADMISSION_C3.md)
+`in_progress`：bp00 admission-matrix 145 父的 reference-model 与 4 个测试（0 encoded/30 partial/
+115 out）；不声明真实 source/current、runtime/Gate 或成熟度。
+
 [CT393 bp00 boundary-invariants/failure-convergence limited C3 reference model](CT393_BP00_BOUNDARY_C3.md)
 `accepted`（limited reference-model C3；C3 全域 open）：bp00 boundary-invariants 47 +
 failure-convergence 51 = 98 父的 reference-model 与 7 个测试（0 encoded/7 partial/91 out）。

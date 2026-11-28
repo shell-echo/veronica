@@ -1,5 +1,9 @@
 # Veronica 项目状态
 
+[CT394 bp00 admission-matrix limited C3 reference model](plans/CT394_BP00_ADMISSION_C3.md)
+`in_progress`：bp00 admission-matrix 145 父的 reference-model（0 encoded/30 partial/115 out）与 4 个
+测试；不声明真实 source/current、读取、事务、fencing、runtime/Gate 或成熟度。
+
 [CT393 bp00 boundary-invariants/failure-convergence limited C3 reference model](plans/CT393_BP00_BOUNDARY_C3.md)
 `accepted`（limited reference-model C3；C3 全域 open）：bp00 boundary-invariants 47 +
 failure-convergence 51 = 98 父的 reference-model（0 encoded/7 partial/91 out）与 7 个测试。

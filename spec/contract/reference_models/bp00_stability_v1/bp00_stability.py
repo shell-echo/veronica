@@ -29,8 +29,8 @@ class StabilityLineage:
         if tier not in TIERS or admission_class not in ADMISSION_CLASSES:
             raise Rejection("unknown-tier-or-class")
         prior = self.tier_by_concept.get(concept)
-        if prior is not None and prior[0] != tier:
-            raise Rejection("concept-multiple-tiers")
+        if prior is not None and prior != (tier, admission_class):
+            raise Rejection("concept-multiple-tiers-or-classes")
         self.tier_by_concept[concept] = (tier, admission_class)
         return digest(["tier", concept, tier, admission_class])
 
@@ -47,17 +47,22 @@ class StabilityLineage:
             raise Rejection("absent-dimension")
         return digest(["lineage", space, namespace_owner, local_identity, revision])
 
-    def identity_stable(self, identity, old_revision, new_revision):
-        if not identity or not old_revision or not new_revision:
-            raise Rejection("absent-dimension")
-        if old_revision != new_revision:
+    def identity_stable(self, identity, old_revision, new_revision, new_identity):
+        for value in (identity, old_revision, new_revision, new_identity):
+            if not value:
+                raise Rejection("absent-dimension")
+        if old_revision != new_revision and new_identity == identity:
             raise Rejection("new-revision-requires-new-identity")
         return True
 
-    def hypothesis_report(self, hypothesis_id, adr_revision, comparison_basis, environment,
-                          observations, outcome):
+    def hypothesis_report(self, current, subject_claims_not_applicable, hypothesis_id, adr_revision,
+                          comparison_basis, environment, observations, outcome):
         for value in (hypothesis_id, adr_revision, comparison_basis, environment, observations, outcome):
             if not value:
                 raise Rejection("absent-dimension")
+        if not current:
+            raise Rejection("report-not-current")
+        if subject_claims_not_applicable:
+            raise Rejection("self-claim-not-authority")
         return digest(["hypothesis", hypothesis_id, adr_revision, comparison_basis, environment,
                        observations, outcome])

@@ -36,15 +36,16 @@ def tiers():
 def concept_multiple_tiers():
     p = StabilityLineage()
     p.tier("c", "internal_governed", "kernel_core")
-    expect("concept-multiple-tiers", p.tier, "c", "experimental", "kernel_core")
+    expect("concept-multiple-tiers-or-classes", p.tier, "c", "experimental", "kernel_core")
+    expect("concept-multiple-tiers-or-classes", p.tier, "c", "internal_governed", "post_freeze")
 
 
 @case
 def admission_orthogonal():
     p = StabilityLineage()
-    a = p.admission_orthogonal_tier("kernel_core", "adapter_private")
-    b = p.admission_orthogonal_tier("adapter_private_or_removed", "internal_governed")
-    assert a != b
+    same_tier = p.admission_orthogonal_tier("kernel_core", "internal_governed")
+    other_class = p.admission_orthogonal_tier("post_freeze", "internal_governed")
+    assert same_tier != other_class
 
 
 @case
@@ -58,15 +59,20 @@ def lineage():
 @case
 def identity_stable():
     p = StabilityLineage()
-    assert p.identity_stable("id", "r1", "r1") is True
-    expect("new-revision-requires-new-identity", p.identity_stable, "id", "r1", "r2")
+    assert p.identity_stable("id", "r1", "r1", "id") is True
+    assert p.identity_stable("id", "r1", "r2", "id-new") is True
+    expect("new-revision-requires-new-identity", p.identity_stable, "id", "r1", "r2", "id")
 
 
 @case
 def hypothesis_report():
     p = StabilityLineage()
-    assert len(p.hypothesis_report("h1", "adr-r1", "basis", "env", "obs", "inconclusive")) == 64
-    expect("absent-dimension", p.hypothesis_report, "h1", None, "basis", "env", "obs", "inconclusive")
+    assert len(p.hypothesis_report(True, False, "h1", "adr-r1", "basis", "env", "obs",
+                                   "inconclusive")) == 64
+    expect("report-not-current", p.hypothesis_report, False, False, "h1", "adr-r1", "basis",
+           "env", "obs", "inconclusive")
+    expect("self-claim-not-authority", p.hypothesis_report, True, True, "h1", "adr-r1", "basis",
+           "env", "obs", "inconclusive")
 
 
 def main():

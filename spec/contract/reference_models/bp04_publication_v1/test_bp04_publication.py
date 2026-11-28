@@ -33,24 +33,34 @@ def bind():
 @case
 def attempt():
     p = Publication()
-    first = p.attempt("d1", "a1", True)
-    assert p.attempt("d1", "a2", True) == first
-    expect("claim-not-committed", p.attempt, "d2", "a2", False)
+    first = p.attempt("d1", "a1", True, "possibly_dispatched")
+    assert p.attempt("d1", "a2", True, "dispatched") == first
+    expect("no-prior-dispatch-proof-missing", p.attempt, "d2", "a2", False, "dispatched")
+    expect("unknown-disposition", p.attempt, "d3", "a3", True, "maybe")
+
+
+@case
+def outcome():
+    p = Publication()
+    p.attempt("d1", "a1", True, "dispatched")
+    assert len(p.outcome("d1", "unknown")) == 64
+    expect("unknown-outcome", p.outcome, "d1", "maybe")
+    expect("no-attempt", p.outcome, "d9", "succeeded")
 
 
 @case
 def owner_only():
     p = Publication()
     assert p.owner_only("dispatch_reliability", True) is True
-    expect("absent-dimension", p.owner_only, "other", True)
+    expect("only-dispatch-reliability-writes", p.owner_only, "other", True)
 
 
 @case
 def reconciliation():
     p = Publication()
-    assert len(p.reconciliation(True, "explicit")) == 64
-    expect("observation-not-current", p.reconciliation, False, "explicit")
-    expect("reconciliation-required", p.reconciliation, True, "")
+    assert len(p.reconciliation("obs-1", True, "explicit")) == 64
+    assert p.reconciliation("obs-1", True, "explicit") != p.reconciliation("obs-2", True, "explicit")
+    expect("observation-not-current", p.reconciliation, "obs-1", False, "explicit")
 
 
 def main():

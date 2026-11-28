@@ -5,7 +5,8 @@ observations / explicit reconciliation 50 = 103 父**的 limited C3 reference mo
 source identity/revision/Digest/transaction；attempt 仅 Dispatch Reliability 写、claim 先提交、同
 dispatch 重放返回历史；observation current、reconciliation 显式。不覆盖任何父专属要求（仅通用
 fixture），也不声明真实 source/current、读取、持久事务、fencing、runtime/Gate、C4–C7 或成熟度。
-权威：ADR-BP04-001-R1 / ADR-BP04-006-R1 / member08。
+权威：ADR-BP04-001-R1（publication 53）+ ADR-BP04-003-R1（attempt 50；3 父见 ADR-BP04-005-R1）
++ member08。ADR-BP04-006 不属本片。
 
 ## Coverage（103 父逐项）
 
@@ -120,13 +121,15 @@ fixture），也不声明真实 source/current、读取、持久事务、fencing
 
 ## What the model checks (all shallow/generic)
 
-- bind：source identity/revision/Digest/transaction 非空。
-- attempt：Dispatch Reliability、claim 先提交、same-dispatch replay 历史。
-- owner_only：仅 Dispatch Reliability 写 dispatch 知识。
-- reconciliation：observation current + explicit。
+- bind：source identity/revision/Digest/transaction 四维非空（无 conflict 规则）。
+- attempt：disposition 词表 + no-prior-dispatch 证明 + same-dispatch replay 历史。
+- outcome：succeeded/failed/cancelled/unknown。
+- owner_only：dispatch 知识仅 Dispatch Reliability 写。
+- reconciliation：observation 入 digest + current + explicit。
 
-未编码：publication attempt/receipt 的真实内容、watermark、incoming final application、protected
-observation 集合、reconciliation 的具体义务。
+未编码：publication attempt/receipt 的真实内容、same identity 不同 Digest conflict、InboxProcessingAttempt、
+final IdempotentInboxReceipt、watermark、crash window、protected observation 集合、reconciliation
+具体义务。
 
 ## Tests
 

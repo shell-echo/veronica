@@ -1,8 +1,8 @@
 # 实施切片计划索引
 
 [CT416 bp04 publication/dispatch attempts limited C3 reference model](CT416_BP04_PUBLICATION_C3.md)
-`in_progress`：bp04 publication 53 + dispatch attempts 50 = 103 父的 reference-model 与 4 个测试
-（0 encoded/0 partial/103 out）；不声明真实 source/current、runtime/Gate 或成熟度。
+`accepted`（limited reference-model C3；C3 全域 open）：bp04 publication 53 + dispatch attempts
+50 = 103 父的 reference-model 与 5 个测试（0 encoded/0 partial/103 out）。
 
 [CT415 bp04 planning/lifecycle limited C3 reference model](CT415_BP04_LIFECYCLE_C3.md)
 `accepted`（limited reference-model C3；C3 全域 open）：bp04 planning/lifecycle 59 父的

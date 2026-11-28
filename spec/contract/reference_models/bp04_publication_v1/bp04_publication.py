@@ -3,6 +3,9 @@
 import hashlib
 import json
 
+DISPOSITIONS = ("not_dispatched", "possibly_dispatched", "dispatched")
+OUTCOMES = ("succeeded", "failed", "cancelled", "unknown")
+
 
 class Rejection(Exception):
     """A single exact condition failed; no positive result is inferred."""
@@ -18,6 +21,7 @@ class Publication:
 
     def __init__(self):
         self.attempts = {}
+        self.last_outcome = {}
 
     def bind(self, source_identity, revision, source_digest, transaction_identity):
         for value in (source_identity, revision, source_digest, transaction_identity):
@@ -25,29 +29,41 @@ class Publication:
                 raise Rejection("absent-dimension")
         return digest(["bind", source_identity, revision, source_digest, transaction_identity])
 
-    def attempt(self, dispatch, attempt_id, claim_committed_before_call):
-        if not dispatch or not attempt_id or None in (claim_committed_before_call,):
+    def attempt(self, dispatch, attempt_id, proof_of_no_prior_dispatch, disposition):
+        if not dispatch or not attempt_id or None in (proof_of_no_prior_dispatch, disposition):
             raise Rejection("absent-dimension")
-        if not claim_committed_before_call:
-            raise Rejection("claim-not-committed")
+        if disposition not in DISPOSITIONS:
+            raise Rejection("unknown-disposition")
         if dispatch in self.attempts:
             return self.attempts[dispatch]
-        result = digest(["attempt", dispatch, attempt_id])
+        if not proof_of_no_prior_dispatch:
+            raise Rejection("no-prior-dispatch-proof-missing")
+        result = digest(["attempt", dispatch, attempt_id, disposition])
         self.attempts[dispatch] = result
         return result
 
-    def owner_only(self, owner, writes_dispatch_knowledge):
-        if owner != "dispatch_reliability" or writes_dispatch_knowledge is None:
+    def outcome(self, dispatch, outcome):
+        if not dispatch or outcome is None:
             raise Rejection("absent-dimension")
-        if writes_dispatch_knowledge:
-            return True
-        return False
+        if dispatch not in self.attempts:
+            raise Rejection("no-attempt")
+        if outcome not in OUTCOMES:
+            raise Rejection("unknown-outcome")
+        self.last_outcome[dispatch] = outcome
+        return digest(["outcome", dispatch, outcome])
 
-    def reconciliation(self, observation_current, explicit):
-        if None in (observation_current, explicit):
+    def owner_only(self, owner, writes_dispatch_knowledge):
+        if not owner or writes_dispatch_knowledge is None:
+            raise Rejection("absent-dimension")
+        if owner != "dispatch_reliability" and writes_dispatch_knowledge:
+            raise Rejection("only-dispatch-reliability-writes")
+        return True
+
+    def reconciliation(self, observation, observation_current, explicit):
+        if not observation or None in (observation_current, explicit):
             raise Rejection("absent-dimension")
         if not observation_current:
             raise Rejection("observation-not-current")
         if not explicit:
             raise Rejection("reconciliation-required")
-        return digest(["reconcile", explicit])
+        return digest(["reconcile", observation, explicit])

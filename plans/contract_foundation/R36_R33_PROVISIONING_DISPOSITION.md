@@ -47,8 +47,9 @@ commissioning）。本 r36 表取代 r34_provisioning_disposition.csv 的当前�
 `G-r33-retry-recovery`（9）、`G-r33-design-boundary`（9）、`G-r33-commit-revalidate`（7）、
 `G-r33-delivery`（4）、`G-r33-prepare`（3）、`G-r33-audit-convergence`（2）。
 
-12 个 guard 覆盖 190 父；它们是 semantic-family 条件索引，不是 phase 覆盖证明。混合 family 的
-guard owner 写“各type原语义owner分别约束”，不冒充单一 writer。
+12 个 guard 覆盖 190 父；它们是 semantic-family 条件索引，不是 phase 覆盖证明。12 条 guard
+owner 均写“各type原语义owner分别约束”，不冒充单一 writer；A/B disclosure 在 guard 层合并为
+一个 family，per-parent 行仍保留 original_phase 与 A/B 专属谓词。
 
 ## 验证范围
 

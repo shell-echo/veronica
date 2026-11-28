@@ -75,6 +75,6 @@ FAILED 0；需默认解释器（非 -O）。本机 Docker 不可用（docker: co
 ## Boundaries
 
 - reference model，不是真实执行；pending/active 是 fixture premise。
-- 793 行 bp01 remaining C3 全 open；43 父（0 encoded/11 partial）有本片子覆盖、32 父 out；本片未动
-  8,557 父；其余 6,661 父（726 bp01 + 5,935 其他域）仍 open；C3 全域 8,600 全 open。
+- C3 全域 8,600（含本片 43 父）全 open；本片未关闭任何父；其中 8,557 父无本片矩阵入口（726 bp01
+  + 5,935 其他域）。本片只给 11 父的部分谓词、32 父 out。
 - 不可由本页提升 C3 完成、C4–C7、Gate、runtime 或生产成熟度。

@@ -2,7 +2,7 @@
 
 [CT397 bp00 identity-lineage/contract-stability/tf-hypothesis limited C3 reference model](plans/CT397_BP00_STABILITY_C3.md)
 `accepted`（limited reference-model C3；C3 全域 open）：bp00 剩余 86 父的 reference-model
-（0 encoded/86 partial/0 out）与 6 个测试。
+（0 encoded/85 partial/1 out）与 6 个测试。
 
 [CT396 bp00 concept-audit limited C3 reference model](plans/CT396_BP00_CONCEPT_C3.md)
 `accepted`（limited reference-model C3；C3 全域 open）：bp00 concept-audit 227 父的

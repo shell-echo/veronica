@@ -1,5 +1,10 @@
 # Veronica 项目状态
 
+[CT401 bp01 work admission/context content/AgentRun.activate limited C3 reference model](plans/CT401_BP01_WORK_C3.md)
+`in_progress`：bp01 work admission 17 + context content 16 + AgentRun.activate 15 = 48 父的
+reference-model（0 encoded/48 partial/0 out）与 4 个测试；不声明真实 source/current、读取、事务、
+fencing、runtime/Gate 或成熟度。
+
 [CT400 bp01 context content/WorkOrder.create limited C3 reference model](plans/CT400_BP01_CONTEXT_C3.md)
 `accepted`（limited reference-model C3；C3 全域 open）：bp01 context content 20 +
 WorkOrder.create 19 = 39 父的 reference-model（0 encoded/14 partial/25 out）与 4 个测试。

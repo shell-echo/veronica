@@ -73,8 +73,9 @@ current head 集合。
 
 ## Tests
 
-test_grant_derive.py 9 个 case：normal、absent/unknown kind、parent/source stale、self-ref incomplete、
-second head、claim absence、successor mismatch、no second head/bounds、no side effects。
+test_grant_derive.py 9 个 case：normal、absent/unknown kind、parent/source/self stale、self-ref
+incomplete、second head、claim absence/slot-occupied、successor mismatch、no second head/bounds、
+no side effects。
 运行 python3 spec/contract/reference_models/grant_derive_v1/test_grant_derive.py → PASS 9 / FAILED 0；
 需默认解释器（非 -O）。本机 Docker 不可用（docker: command not found），按用户规则使用本机
 Python 3.9。
@@ -83,6 +84,6 @@ Python 3.9。
 
 - reference model，不是真实执行；parent/source/identity 是 fixture premise。
 - 268 行 r30 Grant C3 全 open；41 父（20 encoded/10 partial）有本片子覆盖、11 父 out；本片未动
-  8,559 父；另 194 个 Grant 父不在本片内（create-spawn 141、source-read 26、postcreate 25、
-  c3-meta 2）；其余 8,332 个其他域父仍 open。
+  8,559 父；另 227 个 Grant 父不在本片内（194 未覆盖 + 33 已由 CT378 覆盖；未覆盖为 create-spawn 141、
+  source-read 26、postcreate 25、c3-meta 2）；其余 8,332 个其他域父仍 open。
 - 不可由本页提升 C3 完成、C4–C7、Gate、runtime 或生产成熟度。

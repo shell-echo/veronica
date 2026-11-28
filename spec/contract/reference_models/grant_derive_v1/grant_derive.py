@@ -20,6 +20,7 @@ class GrantDerive:
 
     def __init__(self):
         self.heads = {}
+        self.slots = {}
 
     def derive(self, parent_current, self_current, kind, namespace, identity, revision, payload_digest,
                source_verified):
@@ -45,9 +46,9 @@ class GrantDerive:
             raise Rejection("absent-dimension")
         if not expected_absence:
             raise Rejection("slot-not-absent")
-        if slot in self.heads and self.heads[slot] != identity:
+        if slot in self.slots and self.slots[slot] != identity:
             raise Rejection("slot-occupied")
-        self.heads[slot] = identity
+        self.slots[slot] = identity
         return True
 
     def successor(self, predecessor_identity, predecessor_revision, predecessor_digest,

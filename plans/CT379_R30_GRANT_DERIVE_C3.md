@@ -23,8 +23,8 @@ accepted r36 member01/04/11 与 r30 Grant ADR；CT362 的 derive 41 父。
 同 Ref 拒绝）、claim（expected absence）、successor（predecessor 匹配）、no_second_head、bounds、
 no_side_effects。
 
-测试 9 个 case：normal、absent/unknown、parent/source stale、self-ref、second head、claim、successor、
-no second head/bounds、side effects。
+测试 9 个 case：normal、absent/unknown、parent/source/self stale、self-ref、second head、
+claim absence/slot-occupied、successor、no second head/bounds、side effects。
 
 ## Verification
 
@@ -42,4 +42,4 @@ C4–C7 与成熟度继续未闭。模型与测试只证明 30 父的部分谓�
 ## Rollback and residual risk
 
 失败保留可审查 diff，用新显式 Commit 回滚。参考模型不等于真实执行；268 行 r30 Grant C3 全 open，
-其余 194 个 Grant 父与 8,332 个其他域父仍 open。
+其余 227 个 Grant 父（194 未覆盖 + 33 已由 CT378 覆盖）与 8,332 个其他域父仍 open。

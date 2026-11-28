@@ -33,9 +33,10 @@ def content_not_authority():
 @case
 def derived_fields():
     p = ContextCarrier()
-    assert len(p.derived("lineage", "none", "low", "reason", False)) == 64
-    expect("derived-must-not-cover-sources", p.derived, "lineage", "none", "low", "reason", True)
-    expect("absent-dimension", p.derived, "lineage", None, "low", "reason", False)
+    assert len(p.derived("lineage", "none", "low", "reason", 2, False)) == 64
+    expect("derived-must-not-cover-sources", p.derived, "lineage", "none", "low", "reason", 2, True)
+    expect("absent-dimension", p.derived, "lineage", None, "low", "reason", 2, False)
+    expect("absent-dimension", p.derived, "lineage", "none", "low", "reason", 2, None)
 
 
 @case

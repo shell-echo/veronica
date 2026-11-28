@@ -2,7 +2,7 @@
 
 `accepted`（limited reference-model C3；C3 全域仍 open）。目标：为 bp01 的 **Context内容 16 + DerivedContextResult 13 + ImmutableExecutionRevision
 12 + ImmutableTransitionDecision 12 = 53 父**建立有限 C3 参考模型与测试：content 非权威、derived
-四字段且不覆盖源、revision 四字段、decision 四字段。范围仅 reference model，不声明真实
+五字段（含 depth）且不覆盖源、revision 四字段、decision 四字段。范围仅 reference model，不声明真实
 source/current、读取、事务、fencing、runtime/Gate 或成熟度。
 
 ## Scope and ownership

@@ -26,13 +26,15 @@ class ContextCarrier:
             raise Rejection("content-not-authority")
         return digest(["content", source_kind])
 
-    def derived(self, lineage, omissions, uncertainty, transform_reason, covers_sources):
-        for value in (lineage, omissions, uncertainty, transform_reason):
+    def derived(self, lineage, omissions, uncertainty, transform_reason, depth, covers_sources):
+        for value in (lineage, omissions, uncertainty, transform_reason, depth):
             if not value:
                 raise Rejection("absent-dimension")
+        if not isinstance(covers_sources, bool):
+            raise Rejection("absent-dimension")
         if covers_sources:
             raise Rejection("derived-must-not-cover-sources")
-        return digest(["derived", lineage, omissions, uncertainty, transform_reason])
+        return digest(["derived", lineage, omissions, uncertainty, transform_reason, depth])
 
     def execution_revision(self, work_order, topology, lineage, phase):
         for value in (work_order, topology, lineage, phase):

@@ -70,7 +70,7 @@ C4–C7 或成熟度。
 ## What the model checks (all shallow/partial)
 
 - content_not_authority：八类来源不得声称 final control/operation authorization。
-- derived：四字段非空且不覆盖源。
+- derived：lineage/omissions/uncertainty/reason/depth 五字段非空且不覆盖源（covers_sources 必须 bool）。
 - execution_revision：四字段非空。
 - transition_decision：四字段非空。
 

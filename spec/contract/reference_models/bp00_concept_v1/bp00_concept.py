@@ -32,12 +32,13 @@ class ConceptAudit:
         self.dispositions[name] = entry
         return digest(["audit", name, disposition, canonical_name])
 
-    def inherits(self, name, inherited):
-        if not name or inherited is None:
+    def inherits(self, name, disposition, inherited):
+        if not name or disposition is None or inherited is None:
             raise Rejection("absent-dimension")
-        if name not in self.dispositions:
+        entry = self.dispositions.get(name)
+        if entry is None:
             raise Rejection("name-not-audited")
-        if not inherited:
+        if not inherited or entry[0] != disposition:
             raise Rejection("disposition-not-inherited")
         return True
 

@@ -36,8 +36,9 @@ C4–C7 与成熟度继续未闭。模型与测试只证明通用前置，172 �
 
 ## Acceptance
 
-- 语义 reviewer 在 `5a66a9b4` 指出 inherits 未编码、55 boundary 行应 out、canonical/merge/remove 浅。
-  已修：inherits 查审计表、canonical 入 digest、merge 需 canonical、remove 绑定 term、矩阵 0/172/55。
+- 语义 reviewer 在 `5a66a9b4` 指出 inherits 未编码、55 boundary 行应 out、canonical/merge/remove 浅；
+  结构 reviewer 指出 inherits 未比较处置一致。已修：inherits 查审计表并比较处置、canonical 入 digest、
+  merge 需 canonical、remove 绑定 term、矩阵 0/172/55。
 - 本切片只声明 172 父的部分谓词、55 父 out；876 行 bp00 c3_status/case_status 不变（全 open）。
 - P3 residual：空白名/NFC、-O 假绿、字段分离布尔门；均不提升 C3。
 - C3 全域、真实 source/current、合法读取、持久事务、fencing、runtime/Gate 与生产成熟度未闭。

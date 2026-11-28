@@ -46,9 +46,10 @@ def disposition_conflict():
 def inheritance():
     p = ConceptAudit()
     p.dispose("source", "demote")
-    assert p.inherits("source", True) is True
-    expect("name-not-audited", p.inherits, "alias", True)
-    expect("disposition-not-inherited", p.inherits, "source", False)
+    assert p.inherits("source", "demote", True) is True
+    expect("name-not-audited", p.inherits, "alias", "demote", True)
+    expect("disposition-not-inherited", p.inherits, "source", "demote", False)
+    expect("disposition-not-inherited", p.inherits, "source", "retain", True)
 
 
 @case

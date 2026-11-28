@@ -17,8 +17,10 @@ r36_parent_disposition_inventory.csv}。其余原表、Blueprint、Contract、�
 ## Authoritative inputs
 
 accepted r36 的 BP00 成员与 ADR。源 unit 复用 accepted CT357 的 `r36_bp00_sources.csv`（252 个
-被 206 父引用的 unit，已逐字重锚 r36）；不再新增成员读取。206 父按 section 归一为 adr-metadata、
-fixtures、package-boundary。
+被 206 父引用的 unit；250 有当前锚点、2 superseded）；不再新增成员读取。206 父按语义归一：
+fixtures 优先，package/snapshot/revision 边界次之，其余 ADR Decision/Consequences 归
+adr-metadata（5 个含 ADR source 的 package-boundary 父为例外）。206 与 CT357 的 876、CT315 的
+11 互斥，876+11+206=1093。
 
 ## Required behavior and completion criteria
 

@@ -13,8 +13,10 @@ source、work、guard 和状态。工作表是 [r36_bp00_package_work.csv](trace
 source 表是 [r36_bp00_package_sources.csv](traceability/r36_bp00_package_sources.csv)（252 行，
 复用 CT357 映射），guard 表是 [r36_bp00_package_guards.csv](traceability/r36_bp00_package_guards.csv)。
 
-252 source 均来自 r36_bp00_sources，current_text 与 r36 字节一致。current_owner 取
-authority_owner，current_applicability 逐父记录 phase/binding_role/subject/applicability。
+252 source 均来自 r36_bp00_sources：250 个有非空 r36 锚点（236 literal + 14 edit），2 个
+（MR-U0002/MR-U0003）为 superseded/removed、仅 context、不 direct；影响 O-00-1035/0491/0978。
+current_owner 取 BP00 architecture authority（snapshot packaging scope），current_applicability
+逐父记录 phase/binding_role/subject/applicability。
 
 ## 当前 phase 与边界
 
@@ -24,13 +26,15 @@ authority_owner，current_applicability 逐父记录 phase/binding_role/subject/
 | fixtures | 38 | Required fixtures/cases 定义 normal/negative/unknown；not executed。 |
 | package-boundary | 27 | Package/snapshot/revision/portable-resolution 边界保 exact content 与 trust record；规范本身不授予 acceptance。 |
 
-全部 206 行仍 `c3_status=open`、`case_status=not_executed`。
+全部 206 行仍 `c3_status=open`、`case_status=not_executed`。206 与 CT357 的 876、CT315 的 11
+（O-00-0404–0414）互斥，876+11+206=1093。
 
 ## Guard catalog
 
 `G-pkg-adr-metadata`（141 父）、`G-pkg-fixtures`（38）、`G-pkg-package-boundary`（27）。
 
-3 个 guard 覆盖 206 父；它们是 semantic-family 条件索引，不是 phase 覆盖证明。
+3 个 guard 覆盖 206 父；各自有 family 专属 owner/normal/single_fault（ADR content、fixtures、package boundary）；
+8 个 source 同时出现在 adr-metadata 与 package-boundary guard，guard source 索引非 phase 互斥。
 
 ## 验证范围
 

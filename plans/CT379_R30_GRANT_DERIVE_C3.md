@@ -1,6 +1,6 @@
 # CT379 r30 Grant derive limited C3 reference model
 
-`in_progress`。目标：为 r30 Grant 的 **derive 41 父**建立有限 C3 参考模型与测试：self Ref 显式绑定
+`accepted`（limited reference-model C3；C3 全域仍 open）。目标：为 r30 Grant 的 **derive 41 父**建立有限 C3 参考模型与测试：self Ref 显式绑定
 kind/namespace/identity/revision/digest；原子 claim identity/slot，first issuance expected absence，
 successor 比较 predecessor；同 idempotency 异 payload/competing/stale/fork 不产生第二 head；bounds
 不扩张；derivation 无 approval-use/credential/resource/state/accounting 副作用。范围仅 reference

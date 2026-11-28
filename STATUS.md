@@ -1,8 +1,8 @@
 # Veronica 项目状态
 
 [CT379 r30 Grant derive limited C3 reference model](plans/CT379_R30_GRANT_DERIVE_C3.md)
-`in_progress`：r30 Grant derive 41 父的 reference-model（19 encoded/9 partial/13 out）与 9 个测试；
-不声明真实 source/current、读取、事务、fencing、runtime/Gate 或成熟度。
+`accepted`（limited reference-model C3；C3 全域 open）：r30 Grant derive 41 父的 reference-model
+（19 encoded/9 partial/13 out）与 9 个测试。
 
 [CT378 r30 Grant authorization/boundary/reconcile/admission limited C3 reference model](plans/CT378_R30_GRANT_C3.md)
 `accepted`（limited reference-model C3；C3 全域 open）：r30 Grant 33 父的 reference-model

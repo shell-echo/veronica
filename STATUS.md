@@ -1,8 +1,8 @@
 # Veronica 项目状态
 
 [CT369 r33 prior/evaluate limited C3 reference model](plans/CT369_R33_PRIOR_EVALUATE_C3.md)
-`in_progress`：r33 prior-inputs 21 + provision-evaluate 19 的 reference-model（4 encoded/9 partial/
-27 out）与 10 个测试；不声明真实 source/current、读取、事务、fencing、runtime/Gate 或成熟度。
+`in_progress`：r33 prior-inputs 21 + provision-evaluate 19 的 reference-model（3 encoded/5 partial/
+32 out）与 14 个测试；不声明真实 source/current、读取、事务、fencing、runtime/Gate 或成熟度。
 
 [CT368 r33 provisioning limited C3 reference model](plans/CT368_R33_PROVISIONING_C3.md)
 `accepted`（limited reference-model C3；C3 全域 open）：r33 provisioning 四 phase 规则的

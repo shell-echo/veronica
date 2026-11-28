@@ -22,12 +22,13 @@ prior roots 由原 Lineage 独立提供；evaluate 在原治理评价时精确�
 
 `PriorInputs`：
 - `provide(kind, name, lineage_current, source)`：source 必须是 Lineage；同值幂等，不同值拒绝。
-- `evaluate(actor, producer, namespace, parent, producer_authorized, current, roots_present)`：
-  roots 缺失 → `unknown-roots`；current 不匹配 → `stale-prior`；producer 未授权 →
+- `evaluate(actor, producer, namespace, parent, producer_authorized, currents, roots_present)`：
+  roots 缺失 → `unknown-roots`；每个 root 与各自 current 不匹配 → `stale-prior`；producer 未授权 →
   `producer-unauthorized`；self-supply → `self-supply`；否则返回 evaluation digest。
 
-测试：normal evaluate、missing roots unknown、stale prior 拒绝、producer unauthorized、self-supply、
-namespace/parent mismatch、非 Lineage source 拒绝、同值幂等。
+测试（14 个 case）：normal、per-root independent currents、missing roots、unknown prior、stale
+actor/namespace/parent、producer unauthorized、self-supply、namespace/parent mismatch、non-Lineage
+source、unknown kind、prior conflict。
 
 ## Verification
 
@@ -39,7 +40,7 @@ namespace/parent mismatch、非 Lineage source 拒绝、同值幂等。
 不改 Blueprint/Contract 原表/部署。真实 source/current、合法读取、持久事务、物理 fencing、runtime/Gate、
 C4–C7 与成熟度继续未闭。模型与测试只证明 40 父的部分谓词，不覆盖 40 父全部要求。
 
-当前候选已生成：`provisioning_prior.py`、`test_provisioning_prior.py`、`README.md`，10 个 case 全
+当前候选已生成：`provisioning_prior.py`、`test_provisioning_prior.py`、`README.md`，14 个 case 全
 PASS；`R36_R33_PRIOR_C3.md` 记录 40 父矩阵（3/5/32）。独立审查尚未完成，CT369 仍不能 accepted。
 
 ## Rollback and residual risk

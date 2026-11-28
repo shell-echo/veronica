@@ -8,12 +8,12 @@ runtime/Gate、C4–C7 或成熟度。
 
 ## Coverage（111 父逐项）
 
-3 encoded / 17 partial / 91 out-of-scope。判据：encoded = 专用谓词；partial = 仅通用前置/部分检查；
+1 encoded / 19 partial / 91 out-of-scope。判据：encoded = 专用谓词；partial = 仅通用前置/部分检查；
 out = 无代码路径；均未关闭。
 
 | parent | work | phase | status | note |
 |---|---|---|---|---|
-| O-02-0640 | R5W-0595 | test/qualification/admission | encoded | dedicated predicate |
+| O-02-0640 | R5W-0595 | test/qualification/admission | partial | subset only |
 | O-02-0641 | R5W-0596 | test/qualification/admission | partial | subset only |
 | O-02-0642 | R5W-0597 | test/qualification/admission | out | not modeled |
 | O-02-0643 | R5W-0598 | test/qualification/admission | partial | subset only |
@@ -54,7 +54,7 @@ out = 无代码路径；均未关闭。
 | O-02-0678 | R5W-0633 | test/qualification/admission | out | not modeled |
 | O-02-0679 | R5W-0634 | test/qualification/admission | out | not modeled |
 | O-02-0680 | R5W-0635 | test/qualification/admission | out | not modeled |
-| O-02-0681 | R5W-0636 | test/qualification/admission | encoded | dedicated predicate |
+| O-02-0681 | R5W-0636 | test/qualification/admission | partial | subset only |
 | O-02-0682 | R5W-0637 | test/qualification/admission | out | not modeled |
 | O-02-0683 | R5W-0638 | test/qualification/admission | out | not modeled |
 | O-02-0684 | R5W-0639 | test/qualification/admission | out | not modeled |
@@ -147,6 +147,6 @@ Python 3.9。
 ## Boundaries
 
 - reference model，不是真实执行；bindings/evidence 是 fixture premise。
-- 948 行 bp02 C3 全 open；111 父（3 encoded/17 partial）有本片子覆盖、91 父 out；本片未动 8,489 父；
+- 948 行 bp02 C3 全 open；111 父（1 encoded/19 partial）有本片子覆盖、91 父 out；本片未动 8,489 父；
   其余 762 个 bp02 父（948 − 50 − 73 − 111 = 714 表内 + 48 provider 表）与 7,604 个非 bp02 父仍 open。
 - 不可由本页提升 C3 完成、C4–C7、Gate、runtime 或生产成熟度。

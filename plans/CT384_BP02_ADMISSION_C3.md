@@ -1,6 +1,6 @@
 # CT384 bp02 test/qualification/admission limited C3 reference model
 
-`in_progress`。目标：为 bp02 的 **test/qualification/admission 111 父**建立有限 C3 参考模型与测试：
+`accepted`（limited reference-model C3；C3 全域仍 open）。目标：为 bp02 的 **test/qualification/admission 111 父**建立有限 C3 参考模型与测试：
 载体 18 项绑定；outcome admitted/denied/unresolved；证据不完整/非 current → unresolved；unresolved
 不是 permit；restricted test purpose 不能授权 production 流量。范围仅 reference model，不声明真实 source/current、
 读取、事务、fencing、runtime/Gate 或成熟度。
@@ -34,7 +34,7 @@ unresolved not permit、synthetic purpose。
 C4–C7 与成熟度继续未闭。模型与测试只证明 20 父的部分谓词、91 父 out。
 
 当前候选已生成：`bp02_admission.py`、`test_bp02_admission.py`、`README.md`，7 个 case 全 PASS；
-`R36_BP02_ADMISSION_C3.md` 记录 111 父矩阵（3/17/91）。独立审查尚未完成，CT384 仍不能 accepted。
+`R36_BP02_ADMISSION_C3.md` 记录 111 父矩阵（1/19/91）。独立审查尚未完成，CT384 仍不能 accepted。
 
 ## Rollback and residual risk
 

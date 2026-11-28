@@ -1,8 +1,9 @@
 # CT356 r36 BP02 remaining parent semantics
 
-`in_progress`。目标是按 accepted r36 当前规范补齐 BP02 原 996 父中尚未有 r36 逐父处置的 948 父。
-范围覆盖 member03、member09、7 个 BP02 ADR 和 4 个 BP02R3 ADR。CT314 的 Provider 48 父属于
-本片输入背景，不能替代其余父项。全部 948 行保持 C3 open 与 case not executed。
+`accepted`（C2 处置；C3 全 open）。目标是按 accepted r36 当前规范补齐 BP02 原 996 父中尚未有
+r36 逐父处置的 948 父。范围覆盖 member03、member09、7 个 BP02 ADR 和 4 个 BP02R3 ADR。
+CT314 的 Provider 48 父属于本片输入背景，不能替代其余父项。全部 948 行保持 C3 open 与
+case not executed。
 
 ## Scope and ownership
 
@@ -59,7 +60,18 @@ BP02R3-001..004-R1 canonical blocks。bp02_sources.csv、bp02_obligations.csv �
 source 行全部按 canonical block 写入 \`current_adr_id\`（11 个有效 ADR；R2 块 23/13 行），旧 R1
 identity 只保留在 legacy \`adr_id\`。phase 现为 identity 216、artifact 218、module 150、
 offering 73、test 111、common 22、public-target-baseline 19、cross-owner-boundary 9、
-architecture-cases 130。第五轮后 P2-①..⑤ 已闭；C3 residual 已记录；CT356 的 C2 处置待最终复核。
+architecture-cases 130。独立审查与复核完成：P1/P2 关闭，P3 记录为不阻断；CT356 的 C2 处置
+accepted，C3 全 open。
+
+## Acceptance
+
+- 首轮 `6755ab4b` 语义 P1/P2/P3=1/5/7；第二轮 `4fd4629f` 语义 2/5/6；第三轮 `31c90d2b`
+  语义 0/5/8、结构 P1=1/P2=3（均文档/记录层）。
+- 修复后 `4449b272` 语义复核 P1/P2=0/0；结构复核 P1=0，剩余文档列名/phase 段/guard 裁决
+  已在本 commit 关闭。
+- 本 commit 接受 C2 处置：948 行 owner/phase/guard/source/work 一致，8 guard 三组闭包一致；
+  C3 全 open，C3 residual 见下节。未提升为 C2/C3 完成、真实 source/current、读取、事务、
+fencing、runtime/Gate 或生产成熟度。
 
 ## Independent review and rework
 
@@ -109,8 +121,9 @@ architecture-cases 130。第五轮后 P2-①..⑤ 已闭；C3 residual 已记录
   BP02 architecture authority，并挂新 G-cross-owner-boundary（9 父/9 work/8 source）；0744
   移出 G-identity。
 - **P2-② Provider guard（closed）**：9 个 separation 行（0182..0190）挂 G-identity、23 个
-  binding-use 行（0191..0211、0797/0798）挂 G-module；O-02-0212 归 cross-owner；G-identity/
-  G-module 的 source_refs/applicability 已扩写；文档不再写 33 全挂 G-module。
+  binding-use 行（0191..0211、0797/0798）挂 G-module（O-02-0208 同时挂两者，9/23 非互斥）；
+  O-02-0212 归 cross-owner；G-identity 的 source_refs/applicability 已扩写（G-module 原文已
+  覆盖 Provider binding，未改）；文档不再写 33 全挂 G-module。
 - **P2-③ R3-004（closed）**：9 行改挂 G-public-target-baseline|G-module-provider-lifecycle；
   G-public 由 19 扩到 28 父。
 - **P2-④ C2（closed）**：\`current_predicate\`/\`current_applicability\` 改名 \`legacy_predicate\`/
@@ -122,7 +135,7 @@ architecture-cases 130。第五轮后 P2-①..⑤ 已闭；C3 residual 已记录
 
 - work 的 replay/phase_error 是统一生命周期模板；stale/conflict/cross-lineage/wrong-Digest/
   wrong-current-head 未逐父/逐 ADR 重推导，保持 C3 open。
-- 22 common-rule owner 占位/guard 关键词驱动；94 精确 case 的 work.normal 是通用句、
+- 26 个占位 owner（22 common + 4 alternatives）/部分 guard 关键词驱动；94 精确 case 的 work.normal 是通用句、
   required result 在 requirement；5 个 CT314-only unit 行级仍 mapped（remaining 已注明）；
   source.obligation_ids 仍含 CT314 48 父的 59 对；无 guard 行按索引原则保留。
 

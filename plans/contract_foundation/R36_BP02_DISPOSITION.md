@@ -10,9 +10,9 @@
 原父表是 [bp02_obligations.csv](traceability/bp02_obligations.csv)，共 996 行。当前 CT356
 处置表是 [r36_bp02_disposition.csv](traceability/r36_bp02_disposition.csv)，共 948 行，
 每行保留原 16 列并追加 current owner、phase、applicability、source、work、guard 和状态。
-`current_predicate`/`current_applicability` 是原 predicate/applicability 的逐字副本（含 r29 限定），
-用于保留原值；它们不是 r36 重推导。source 的 `context_work_ids` 是 guard 闭包的超集，包含同
-unit 的 direct work；direct 与 context 不是互斥关系。
+`legacy_predicate`/`legacy_applicability` 是原 predicate/applicability 的逐字副本（含 r29 限定），
+用于保留原值；它们不是 r36 重推导。source 的 `context_work_ids` 在部分 unit 包含同 unit 的
+direct work；direct 与 context 不是互斥关系，也不保证每个 unit 的 context 覆盖全部 direct work。
 对应工作表是 [r36_bp02_work.csv](traceability/r36_bp02_work.csv)，source 表是
 [r36_bp02_sources.csv](traceability/r36_bp02_sources.csv)，guard 表是
 [r36_bp02_guards.csv](traceability/r36_bp02_guards.csv)。
@@ -52,6 +52,13 @@ r36 新增的 P1–P7 Provider allocation cases 已在 CT314 的 PV-W104..PV-W11
 fixture 的正常、单 fault、unknown、replay 和 phase error 预期，不能转为 C6、Gate 或 runtime
 authority。zero-target 是显式零 public-extension target 决策，只约束 extension target rows，
 不豁免 Kernel、security、recovery、usage、observability 或其他 BP02 义务。
+
+19 个 public-target-baseline 父除 G-public-target-baseline 外，部分行保留 test/identity/offering
+guard：6 行（O-02-0746/0747/0752/0753/0754/0756）的 G-identity 对应 Port/Profile
+registration/classification/scope/checkpoint 的实际消费；O-02-0745/0748/0749/0751 的 G-test、
+O-02-0748/0749/0757 的 G-offering 记录为该行 predicate 的上下文条件（qualification
+applicability、public compatibility promise、operation authorization），不表示 zero-target 扇出
+为这些域的义务。若后续 C3 逐行核验发现不消费，则在该行移除，不改变本 C2 分类。
 
 ## Provider allocation source basis
 
@@ -111,7 +118,8 @@ guard 是父项实际消费的跨领域条件索引，不是 phase 覆盖或父�
 CT314 Provider 48 父仍是独立有限处置。余下 43 个 Provider reference/binding 父中，32 个
 （O-02-0182..O-02-0211、O-02-0797/O-02-0798）当前归 Provider Lifecycle Authority / module：
 其中 O-02-0182..0190 共 9 个 identity separation 行挂 G-identity-scope-checkpoint，
-O-02-0191..0211 与 0797/0798 共 23 个 binding-use 行挂 G-module-provider-lifecycle；
+O-02-0191..0211 与 0797/0798 共 23 个 binding-use 行挂 G-module-provider-lifecycle
+（O-02-0208 同时挂两者，故 9/23 非互斥划分）；
 O-02-0212（Provider ownership boundary）归 cross-owner-boundary；10 个
 （O-02-0818..O-02-0822、O-02-0874..O-02-0878）保持 architecture-cases。其子覆盖不适用于
 Capability、Artifact、Transformation、Skill、Offering、Selection、Completion、Test、
@@ -143,10 +151,12 @@ stale/conflict/cross-lineage/wrong-Digest/wrong-current-head 只在 36 required 
 本片 accepted 的已完成声明。所有结果只证明本片材料一致性，不证明 C3 case 执行或真实运行前提。
 
 phase 按当前 r36 owner 与来源主题定位：32 个 Provider reference/binding 父归 Provider Lifecycle
-Authority / module（O-02-0212 归 cross-owner-boundary）；19 个 zero-target 父归 Capability Governance / identity；2 个 interop 父归
+Authority / module（O-02-0212 归 cross-owner-boundary）；19 个 zero-target 父归
+`public-target-baseline`（Capability Governance Authority）；2 个 interop 父归
 Interoperability Mapping / module；22 个 member09 common rule 父单列 common-governed-decision；
-4 个 alternatives、5 个 deferred-concern、2 个 ownership-boundary 与 1 个 platform-governance
-父归 identity/scope/classification。94 个精确 `source architecture case requirement`（非平台
-case owner，G-architecture-case）与 36 个 required architecture case
-（original_type_scoped_requirement，域 guard 与 exact BP02 owner）合计 130 个 case_requirement：
-计数相同但模型不同，不能合并语义。独立审查的 P1/P2 已按此重做，仍待复核后 accepted。
+9 个 ownership/deferred-boundary 父（O-02-0411/0412/0413、O-02-0740..0744、O-02-0212）归
+cross-owner-boundary；4 个 alternatives 仍归 identity/scope/classification。94 个精确
+`source architecture case requirement`（非平台 case owner，G-architecture-case）与 36 个
+required architecture case（original_type_scoped_requirement，域 guard 与 exact BP02 owner）
+合计 130 个 case_requirement：计数相同但模型不同，不能合并语义。独立审查的 P1/P2 已按此
+重做并复核；C3 仍 open。

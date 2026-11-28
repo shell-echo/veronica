@@ -22,16 +22,16 @@ CT314 已处置 48 父后的 948 父。CT356 当前状态是 `in_progress`，已
 当前事实
 
 - 分支是 `codex/ct330-r36-provider-content-corr2`
-- 远端已推送 CT356 候选 `20e9c176`；`6755ab4b`/`d3e56c58`/`c62a8ae3` 为本地后继
-- CT356 当前候选已提交（不在工作树），包含 395 source unit、948 disposition、948 work、6 guard
+- 远端已推送 CT356 accepted 后继；`20e9c176` 为原候选
+- CT356 已提交，包含 395 source unit、948 disposition、948 work、8 guard
 - 21 张当前处置表的盘点已写入 `R36_C2_PARENT_DISPOSITION_INVENTORY.md` 和 inventory CSV
 - 所有 CT356 parent/work/guard 行保持 `c3_status=open`、`case_status=not_executed`
 - 94 个精确 `source architecture case requirement` 父项对应 95 个 source-unit 引用
 - 另有 36 个 required architecture case 父项（4 组 BP02R3 ADR 各 9 类），共 130 个 case requirement
-- CT356 仍未 accepted：两轮审查后 P1-2 已修；P1-1（r36 新增 Provider source/case 未登记）
-  与 P2-1..P2-5 未闭；详见计划 Independent review and rework
+- CT356 已 accepted 为 C2 处置：P1/P2 关闭、P3 记录为不阻断；C3 全 open，C3 residual 见计划
 - source 表保留旧 `adr_id`，并追加 `current_adr_id`。BP02-004-R2 与 BP02R3-001-R2 的 current identity 必须使用 R2
 - CT314 的 48 个 Provider 父项和其合成子覆盖不能扩展到 CT356 的其他 948 父项
+- 下一片：BP00 余 876 父、原安装 214 父及其他早期领域迁移
 
 执行顺序
 

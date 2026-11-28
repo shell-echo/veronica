@@ -30,10 +30,10 @@ accepted r36 member00/01 与 bp00 ADR；CT357 的 kernel/canonical 91 父。
 ## Non-goals and stop conditions
 
 不改 Blueprint/Contract 原表/部署。真实 source/current、合法读取、持久事务、物理 fencing、runtime/Gate、
-C4–C7 与成熟度继续未闭。模型与测试只证明 34 父的部分谓词、57 父 out。
+C4–C7 与成熟度继续未闭。模型与测试只证明 16 父的部分谓词、75 父 out。
 
 当前候选已生成：`bp00_canonical.py`、`test_bp00_canonical.py`、`README.md`，6 个 case 全 PASS；
-`R36_BP00_CANONICAL_C3.md` 记录 91 父矩阵（0/34/57）。
+`R36_BP00_CANONICAL_C3.md` 记录 91 父矩阵（0/16/75）。
 
 ## Acceptance
 

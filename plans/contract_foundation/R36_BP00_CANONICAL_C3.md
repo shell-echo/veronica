@@ -10,7 +10,7 @@ reconciler/framework 不得成为 writer。不覆盖 91 父全部要求，也不
 
 ## Coverage（91 父逐项）
 
-0 encoded / 34 partial / 57 out-of-scope。判据：encoded = 专用谓词；partial = 仅通用前置/部分检查；
+0 encoded / 16 partial / 75 out-of-scope。判据：encoded = 专用谓词；partial = 仅通用前置/部分检查；
 out = 无代码路径；均未关闭。
 
 | parent | work | phase | status | note |
@@ -26,25 +26,25 @@ out = 无代码路径；均未关闭。
 | O-00-0261 | BW-W0258 | canonical-rules | partial | subset only |
 | O-00-0262 | BW-W0259 | canonical-rules | partial | subset only |
 | O-00-0263 | BW-W0260 | canonical-rules | out | not modeled |
-| O-00-0264 | BW-W0261 | canonical-rules | partial | subset only |
-| O-00-0265 | BW-W0262 | canonical-rules | partial | subset only |
+| O-00-0264 | BW-W0261 | canonical-rules | out | not modeled |
+| O-00-0265 | BW-W0262 | canonical-rules | out | not modeled |
 | O-00-0266 | BW-W0263 | canonical-rules | partial | subset only |
-| O-00-0267 | BW-W0264 | canonical-rules | partial | subset only |
-| O-00-0268 | BW-W0265 | canonical-rules | partial | subset only |
-| O-00-0269 | BW-W0266 | canonical-rules | partial | subset only |
-| O-00-0270 | BW-W0267 | canonical-rules | partial | subset only |
-| O-00-0271 | BW-W0268 | canonical-rules | partial | subset only |
-| O-00-0272 | BW-W0269 | canonical-rules | partial | subset only |
-| O-00-0273 | BW-W0270 | canonical-rules | partial | subset only |
-| O-00-0274 | BW-W0271 | canonical-rules | partial | subset only |
-| O-00-0275 | BW-W0272 | canonical-rules | partial | subset only |
-| O-00-0276 | BW-W0273 | canonical-rules | partial | subset only |
-| O-00-0277 | BW-W0274 | canonical-rules | partial | subset only |
-| O-00-0278 | BW-W0275 | canonical-rules | partial | subset only |
-| O-00-0279 | BW-W0276 | canonical-rules | partial | subset only |
-| O-00-0280 | BW-W0277 | canonical-rules | partial | subset only |
-| O-00-0281 | BW-W0278 | canonical-rules | partial | subset only |
-| O-00-0282 | BW-W0279 | canonical-rules | partial | subset only |
+| O-00-0267 | BW-W0264 | canonical-rules | out | not modeled |
+| O-00-0268 | BW-W0265 | canonical-rules | out | not modeled |
+| O-00-0269 | BW-W0266 | canonical-rules | out | not modeled |
+| O-00-0270 | BW-W0267 | canonical-rules | out | not modeled |
+| O-00-0271 | BW-W0268 | canonical-rules | out | not modeled |
+| O-00-0272 | BW-W0269 | canonical-rules | out | not modeled |
+| O-00-0273 | BW-W0270 | canonical-rules | out | not modeled |
+| O-00-0274 | BW-W0271 | canonical-rules | out | not modeled |
+| O-00-0275 | BW-W0272 | canonical-rules | out | not modeled |
+| O-00-0276 | BW-W0273 | canonical-rules | out | not modeled |
+| O-00-0277 | BW-W0274 | canonical-rules | out | not modeled |
+| O-00-0278 | BW-W0275 | canonical-rules | out | not modeled |
+| O-00-0279 | BW-W0276 | canonical-rules | out | not modeled |
+| O-00-0280 | BW-W0277 | canonical-rules | out | not modeled |
+| O-00-0281 | BW-W0278 | canonical-rules | out | not modeled |
+| O-00-0282 | BW-W0279 | canonical-rules | out | not modeled |
 | O-00-0283 | BW-W0280 | canonical-rules | out | not modeled |
 | O-00-0284 | BW-W0281 | canonical-rules | out | not modeled |
 | O-00-0285 | BW-W0282 | canonical-rules | out | not modeled |
@@ -129,6 +129,6 @@ Python 3.9。
 ## Boundaries
 
 - reference model，不是真实执行；tuple/writer 是 fixture premise。
-- 876 行 bp00 C3 全 open；91 父（0 encoded/34 partial）有本片子覆盖、57 父 out；本片未动 8,509 父；
+- 876 行 bp00 C3 全 open；91 父（0 encoded/16 partial）有本片子覆盖、75 父 out；本片未动 8,509 父；
   其余 6,799 父（741 bp00 + 6,058 其他域）仍 open。
 - 不可由本页提升 C3 完成、C4–C7、Gate、runtime 或生产成熟度。

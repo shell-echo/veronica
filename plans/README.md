@@ -2,7 +2,7 @@
 
 [CT391 bp00 kernel-boundaries/canonical-rules limited C3 reference model](CT391_BP00_CANONICAL_C3.md)
 `accepted`（limited reference-model C3；C3 全域 open）：bp00 kernel-boundaries 45 +
-canonical-rules 46 = 91 父的 reference-model 与 6 个测试（0 encoded/34 partial/57 out）。
+canonical-rules 46 = 91 父的 reference-model 与 6 个测试（0 encoded/16 partial/75 out）。
 
 [CT390 bp00 information-layers/eligibility limited C3 reference model](CT390_BP00_LAYER_C3.md)
 `accepted`（limited reference-model C3；C3 全域 open）：bp00 information-layers 20 + eligibility

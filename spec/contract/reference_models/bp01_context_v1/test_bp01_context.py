@@ -28,13 +28,15 @@ def content_not_authority():
     p = ContextWorkOrder()
     assert p.content_not_authority("parse", False) is True
     expect("content-existence-not-authority", p.content_not_authority, "parse", True)
+    expect("absent-dimension", p.content_not_authority, "representation_similarity", False)
 
 
 @case
 def transition_matrix():
     p = ContextWorkOrder()
-    assert len(p.transition("create", "planned", {"create"}, {"planned"})) == 64
-    expect("transition-not-allowed", p.transition, "create", "active", {"create"}, {"planned"})
+    assert len(p.transition("open", "closing", {"open"}, {"closing"})) == 64
+    expect("transition-not-allowed", p.transition, "open", "closed", {"open"}, {"closing"})
+    expect("closed-absorbing", p.transition, "closed", "open", {"closed"}, {"open"})
 
 
 @case

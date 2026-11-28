@@ -3,7 +3,7 @@
 import hashlib
 import json
 
-CONTENT_USES = ("parse", "render", "execute", "model_consume", "control", "representation_similarity")
+PERMISSIONS = ("parse", "render", "execute", "model_consume", "control")
 
 
 class Rejection(Exception):
@@ -22,7 +22,7 @@ class ContextWorkOrder:
         pass
 
     def content_not_authority(self, permission_claimed_from, content_exists):
-        if permission_claimed_from not in CONTENT_USES or content_exists is None:
+        if permission_claimed_from not in PERMISSIONS or content_exists is None:
             raise Rejection("absent-dimension")
         if content_exists:
             raise Rejection("content-existence-not-authority")
@@ -31,6 +31,8 @@ class ContextWorkOrder:
     def transition(self, source_phase, target_phase, allowed_from, allowed_to):
         if not source_phase or not target_phase or allowed_from is None or allowed_to is None:
             raise Rejection("absent-dimension")
+        if source_phase == "closed":
+            raise Rejection("closed-absorbing")
         if source_phase not in allowed_from or target_phase not in allowed_to:
             raise Rejection("transition-not-allowed")
         return digest(["transition", source_phase, target_phase])
@@ -44,9 +46,9 @@ class ContextWorkOrder:
             raise Rejection("admission-already-consumed")
         return True
 
-    def planned_identity(self, planned_identity, current_inputs):
-        if not planned_identity or current_inputs is None:
+    def planned_identity(self, planned_identity, current_inputs_present):
+        if not planned_identity or current_inputs_present is None:
             raise Rejection("absent-dimension")
-        if not current_inputs:
+        if not current_inputs_present:
             raise Rejection("planned-identity-not-current")
         return digest(["planned", planned_identity])

@@ -1,8 +1,8 @@
 # 实施切片计划索引
 
 [CT400 bp01 context content/WorkOrder.create limited C3 reference model](CT400_BP01_CONTEXT_C3.md)
-`in_progress`：bp01 context content 20 + WorkOrder.create 19 = 39 父的 reference-model 与 4 个测试
-（0 encoded/39 partial/0 out）；不声明真实 source/current、runtime/Gate 或成熟度。
+`accepted`（limited reference-model C3；C3 全域 open）：bp01 context content 20 +
+WorkOrder.create 19 = 39 父的 reference-model 与 4 个测试（0 encoded/11 partial/28 out）。
 
 [CT399 bp01 protected merge/active assignment inheritance limited C3 reference model](CT399_BP01_INHERITANCE_C3.md)
 `accepted`（limited reference-model C3；C3 全域 open）：bp01 protected merge 22 + active

@@ -69,4 +69,7 @@ def main():
 
 
 if __name__ == "__main__":
+    if sys.flags.optimize:
+        print("FAIL: run without -O")
+        raise SystemExit(2)
     raise SystemExit(main())

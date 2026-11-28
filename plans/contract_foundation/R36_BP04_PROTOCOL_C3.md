@@ -4,8 +4,8 @@
 的 limited C3 reference model：protocol 不选基础设施/不编码 Contract/不声称 Gate/SLO/成熟度/
 feasibility；source successor 由 source owner 写、attempt 由 publication 写、inbox attempt 由 inbox
 写、final receipt 由 consumer 写；pending Context assignment 绑定 resource key/context/workspace/
-boundary mapping，显式后继授权才可复用。权威：ADR-BP04-001-R1 + 010-R1（+003）。不覆盖 124 父全部要求，也不声明真实 source/current、读取、持久事务、fencing、
-runtime/Gate、C4–C7 或成熟度。权威：ADR-BP04-002-R1/009-R1。
+boundary mapping，显式后继授权才可复用。权威：ADR-BP04-001-R1 + 010-R1（+003）。不覆盖任何父专属要求（仅通用 fixture，矩阵只登记入口），也不声明真实 source/current、读取、
+持久事务、fencing、runtime/Gate、C4–C7 或成熟度。权威：ADR-BP04-002-R1/009-R1。
 
 ## Coverage（124 父逐项）
 
@@ -160,5 +160,5 @@ Python 3.9。
 
 - reference model，不是真实执行；owner/fields 是 fixture premise。
 - 8,600 父 C3 全域 all open；124 父全部 out（仅通用 fixture）；本片未关闭任何父；其中 4,840 父尚无
-  matrix 入口（bp04 余 393；含 312 bp01 原父）。
+  matrix 入口（bp04 余 393；含 312 bp01 原父）。3,776 为按切片入口累计，口径不可由单一 CSV 复算。
 - 不可由本页提升 C3 完成、C4–C7、Gate、runtime 或生产成熟度。

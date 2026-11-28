@@ -28,6 +28,8 @@ def convergence_only():
     p = ProviderObservation()
     assert len(p.convergence_only("provider_convergence", True, True)) == 64
     expect("only-convergence-writes", p.convergence_only, "raw_producer", True, True)
+    p2 = ProviderObservation()
+    expect("raw-producer-not-authenticated", p2.convergence_only, "raw_producer", False, False)
 
 
 @case
@@ -47,15 +49,16 @@ def delivery():
 @case
 def migration():
     p = ProviderObservation()
-    assert len(p.migration(True, False)) == 64
-    expect("unknown-fields-fail-closed", p.migration, True, True)
+    assert len(p.migration("succeeded", False)) == 64
+    expect("unknown-fields-fail-closed", p.migration, "succeeded", True)
 
 
 @case
 def recovery():
     p = ProviderObservation()
-    assert p.recovery(True, True) is True
-    expect("recovery-not-current", p.recovery, True, False)
+    assert p.recovery("succeeded", True) is True
+    expect("migration-not-succeeded", p.recovery, "failed", True)
+    expect("recovery-not-current", p.recovery, "succeeded", False)
 
 
 def main():

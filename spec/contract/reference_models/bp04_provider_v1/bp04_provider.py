@@ -3,6 +3,8 @@
 import hashlib
 import json
 
+MIGRATION_RESULTS = ("succeeded", "failed", "unknown")
+
 
 class Rejection(Exception):
     """A single exact condition failed; no positive result is inferred."""
@@ -25,7 +27,7 @@ class ProviderObservation:
             raise Rejection("absent-dimension")
         if writes_observation and producer_role != "provider_convergence":
             raise Rejection("only-convergence-writes")
-        if writes_observation and not raw_producer_authenticated:
+        if producer_role == "raw_producer" and not raw_producer_authenticated:
             raise Rejection("raw-producer-not-authenticated")
         return digest(["convergence", producer_role, raw_producer_authenticated])
 
@@ -42,16 +44,18 @@ class ProviderObservation:
             raise Rejection("observation-not-dispatch-authority")
         return digest(["delivery", observed, physical_delivery])
 
-    def migration(self, migrated, unknown_fields):
-        if None in (migrated, unknown_fields):
+    def migration(self, result, unknown_fields):
+        if result not in MIGRATION_RESULTS or unknown_fields is None:
             raise Rejection("absent-dimension")
         if unknown_fields:
             raise Rejection("unknown-fields-fail-closed")
-        return digest(["migration", migrated])
+        return digest(["migration", result])
 
-    def recovery(self, recovered, current):
-        if None in (recovered, current):
+    def recovery(self, migration_result, current):
+        if migration_result not in MIGRATION_RESULTS or current is None:
             raise Rejection("absent-dimension")
-        if not recovered or not current:
+        if migration_result != "succeeded":
+            raise Rejection("migration-not-succeeded")
+        if not current:
             raise Rejection("recovery-not-current")
         return True

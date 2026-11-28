@@ -1,8 +1,8 @@
 # Veronica 项目状态
 
 [CT411 bp04 provider observation/delivery limited C3 reference model](plans/CT411_BP04_PROVIDER_C3.md)
-`in_progress`：bp04 provider observation/delivery 79 父的 reference-model（0 encoded/79 partial/
-0 out）与 5 个测试；不声明真实 source/current、读取、事务、fencing、runtime/Gate 或成熟度。
+`accepted`（limited reference-model C3；C3 全域 open）：bp04 provider observation/delivery 79 父
+的 reference-model（0 encoded/0 partial/79 out）与 5 个测试。
 
 [CT410 bp01 remaining carriers limited C3 reference model](plans/CT410_BP01_REMAINING_C3.md)
 `accepted`（limited reference-model C3；C3 全域 open）：bp01 最后 101 父的 reference-model

@@ -30,10 +30,10 @@ accepted r36 member01/02 与 bp01 ADR；bp01 remaining 的 39 父。
 ## Non-goals and stop conditions
 
 不改 Blueprint/Contract 原表/部署。真实 source/current、合法读取、持久事务、物理 fencing、runtime/Gate、
-C4–C7 与成熟度继续未闭。模型与测试证明 11 父的部分谓词、28 父 out。
+C4–C7 与成熟度继续未闭。模型与测试证明 14 父的部分谓词、25 父 out。
 
 当前候选已生成：`bp01_context.py`、`test_bp01_context.py`、`README.md`，4 个 case 全 PASS；
-`R36_BP01_CONTEXT_C3.md` 记录 39 父矩阵（0/11/28）。
+`R36_BP01_CONTEXT_C3.md` 记录 39 父矩阵（0/14/25）。
 
 ## Acceptance
 

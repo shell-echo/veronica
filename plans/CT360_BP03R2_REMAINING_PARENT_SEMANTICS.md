@@ -1,6 +1,6 @@
 # CT360 BP03R2 剩余父当前语义处置
 
-`in_progress`。目标：按 accepted r36 当前规范处置 BP03R2（`bp03r2_obligations.csv`）680 父，
+`accepted`（C2 处置；C3 全 open）。目标：按 accepted r36 当前规范处置 BP03R2（`bp03r2_obligations.csv`）680 父，
 覆盖 member06 Data/Conversation/Memory/Deletion Governance 与 4 个 BP03R2 ADR。全部行保持 C3 open
 与 case not executed。
 
@@ -18,8 +18,9 @@ r36_bp03r2_work.csv,r36_bp03r2_guards.csv,r36_parent_disposition_inventory.csv}�
 accepted r36 的 member06（06_DATA_CONVERSATION_MEMORY_AND_DELETION_GOVERNANCE.md）与 4 个
 BP03R2 ADR（ADR-BP03R2-001-R2、002-R2、003-R2、004-R2）。原 148 source unit 中 142 个在 r36
 逐字存在、6 个改写（ADR-001-R1→R2 的 marker/revision/order/fixture 与 member06 授权方向句）。
-680 父按 section 分 consent/privacy/memory、retention/deletion、classification/handling、
-redaction/export、fixtures、authority allocation、adr-normative、boundary。
+r36 另新增 member06:105-144、DECISIONS:2352-2393/2414-2417 与 4 条 fixture，登记为 3 个
+new_r36_atom，属后继切片。680 父按 section 分 consent/privacy/memory、retention/deletion、
+classification/handling、redaction/export、fixtures、authority allocation、boundary。
 
 ## Required behavior and completion criteria
 
@@ -39,7 +40,7 @@ redaction/export、fixtures、authority allocation、adr-normative、boundary。
 ## Verification and acceptance
 
 核 680 父集合、原 16 列逐值保留、151 source current_text 与 r36 字节一致（148 原 + 3 delta）、4 个 BP03R2 ADR
-canonical 边界、source/work/parent/guard direct 双向、37 case not_executed、CSV UTF-8/LF/列宽/
+canonical 边界、source/work/parent/guard direct 列对、37 case not_executed、CSV UTF-8/LF/列宽/
 round-trip、路径与 `git diff --check`。两位未参与写入者审查精确 candidate，先从原规范推场景，
 再核 owner/phase/适用性、反例和 C3 边界。
 
@@ -48,7 +49,22 @@ round-trip、路径与 `git diff --check`。两位未参与写入者审查精确
 redaction 86、fixtures 37、authority 28、boundary 4）；37 case not_executed；680 行全
 open/not_executed；142 literal/6 edit/3 delta；source↔work↔parent↔guard direct 列对、CSV
 UTF-8/LF/列宽/round-trip 均通过。r36 delta（member06:105-144、DECISIONS:2352-2393、2414-2417
-及 4 条新 fixture）已登记、未建父项，属后继切片。独立审查尚未完成，CT360 仍不能 accepted。
+及 4 条新 fixture）已登记、未建父项，属后继切片。
+
+## Acceptance
+
+- 两位未参与写入者的 independent reviewer 读取精确 candidate `b86ca392`：语义 P1/P2=0/0；
+  结构 P1/P2=0/0。
+- P1（r36 delta 缺失、subcoverage 虚假）已修复：3 个 new_r36_atom 逐字节登记、无父；
+  existing_subcoverage 680 行逐行取 r34 原值。P2（4 case 错 phase、boundary owner、20 行
+  applicability、retention rule 分裂）已修复。
+- 最终 candidate：680 父、16 列、151 source（142 literal/6 edit/3 delta）、7 phase、7 guard
+  （198/177/150/86/37/28/4）、37 case not_executed、680 行全 open/not_executed。
+- r36 delta（member06:105-144、DECISIONS:2352-2393/2414-2417 与 4 条新 fixture）未建父项，
+  属后继切片；不得把 151 source 读成 r36 BP03R2 语义已全覆盖。
+- P3 residual：boundary rule 非 r36 原文、O-0617 归 boundary 可争议、guard owner 为 family 标签、
+  work replay/phase_error 单常量。均不改变集合、字节或 C2 状态。
+- C3 全 open；真实 source/current、合法读取、持久事务、fencing、runtime/Gate 与生产成熟度未闭。
 
 ## Rollback, deviations and residual risk
 

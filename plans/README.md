@@ -2,7 +2,7 @@
 
 [CT381 r30 Grant create-spawn limited C3 reference model](CT381_R30_GRANT_CREATE_C3.md)
 `accepted`（limited reference-model C3；C3 全域 open）：r30 Grant create-spawn 141 父的
-reference-model 与 9 个测试（3 encoded/27 partial/111 out）。
+reference-model 与 9 个测试（3 encoded/19 partial/119 out）。
 
 [CT380 r30 Grant source-read/postcreate limited C3 reference model](CT380_R30_GRANT_CONSUME_C3.md)
 `accepted`（limited reference-model C3；C3 全域 open）：r30 Grant source-read 26 + postcreate 25 =

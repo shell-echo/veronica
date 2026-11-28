@@ -35,12 +35,12 @@ Docker 本机不可用，按用户规则使用本机 Python 3.9。
 C4–C7 与成熟度继续未闭。模型与测试只证明 30 父的部分谓词、111 父 out。
 
 当前候选已生成：`grant_create.py`、`test_grant_create.py`、`README.md`，9 个 case 全 PASS；
-`R36_R30_GRANT_CREATE_C3.md` 记录 141 父矩阵（3/27/111）。
+`R36_R30_GRANT_CREATE_C3.md` 记录 141 父矩阵（3/19/119）。
 
 ## Acceptance
 
-- 两位未参与写入者的 independent reviewer 读取精确 candidate `c294f912`：语义 P1/P2=0/0（两处计数
-  残行已在 acceptance commit 修正）；结构 P1/P2=0/0。
+- accepted commit 为 `96ad2e55`（`c294f912` 上的两处计数残行已在此修正）；语义与结构复审在
+  `c294f912`/`96ad2e55` 上均无 P1，记录级 P2 已在 acceptance 修正。
 - P1（O001–O003/O018/O020–O022/O024/O025 伪 encoded）与 P2（identity head 未约束、摘要过称）
   已修复：矩阵 3/27/111、identity head、first/successor/slot/seal 未编码披露。
 - 最终 candidate：141 父、9 case PASS；268 行 r30 Grant c3_status/case_status 不变（全 open）。

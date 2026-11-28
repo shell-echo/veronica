@@ -10,7 +10,7 @@ projection 不扩张/恢复/合并/替代原商业权利；alias 不是 exact Re
 
 ## Coverage（141 父逐项）
 
-3 encoded / 27 partial / 111 out-of-scope。判据：encoded = 有专用谓词；partial = 仅通用前置/部分
+3 encoded / 19 partial / 119 out-of-scope。判据：encoded = 有专用谓词；partial = 仅通用前置/部分
 检查；out = 无代码路径；均未关闭。
 
 | parent | work | phase | status | note |
@@ -31,18 +31,18 @@ projection 不扩张/恢复/合并/替代原商业权利；alias 不是 exact Re
 | G30-O025 | RG-W0025 | create-spawn | partial | subset only |
 | G30-O028 | RG-W0028 | create-spawn | partial | subset only |
 | G30-O047 | RG-W0047 | create-spawn | partial | subset only |
-| G30-O048 | RG-W0048 | create-spawn | partial | subset only |
-| G30-O049 | RG-W0049 | create-spawn | partial | subset only |
+| G30-O048 | RG-W0048 | create-spawn | out | not modeled |
+| G30-O049 | RG-W0049 | create-spawn | out | not modeled |
 | G30-O050 | RG-W0050 | create-spawn | partial | subset only |
 | G30-O051 | RG-W0051 | create-spawn | partial | subset only |
-| G30-O052 | RG-W0052 | create-spawn | partial | subset only |
-| G30-O053 | RG-W0053 | create-spawn | partial | subset only |
+| G30-O052 | RG-W0052 | create-spawn | out | not modeled |
+| G30-O053 | RG-W0053 | create-spawn | out | not modeled |
 | G30-O054 | RG-W0054 | create-spawn | partial | subset only |
-| G30-O055 | RG-W0055 | create-spawn | partial | subset only |
+| G30-O055 | RG-W0055 | create-spawn | out | not modeled |
 | G30-O056 | RG-W0056 | create-spawn | partial | subset only |
-| G30-O057 | RG-W0057 | create-spawn | partial | subset only |
-| G30-O058 | RG-W0058 | create-spawn | partial | subset only |
-| G30-O059 | RG-W0059 | create-spawn | partial | subset only |
+| G30-O057 | RG-W0057 | create-spawn | out | not modeled |
+| G30-O058 | RG-W0058 | create-spawn | out | not modeled |
+| G30-O059 | RG-W0059 | create-spawn | out | not modeled |
 | G30-O060 | RG-W0060 | create-spawn | partial | subset only |
 | G30-O061 | RG-W0061 | create-spawn | partial | subset only |
 | G30-O062 | RG-W0062 | create-spawn | out | not modeled |
@@ -160,7 +160,7 @@ projection 不扩张/恢复/合并/替代原商业权利；alias 不是 exact Re
 ## What the model actually encodes
 
 - issue：issuer BP03；grant type 两类；identity/slot/payload/commercial/actor/target/cuts/purpose/
-  boundary 非空；slot 占用 → slot-occupied。
+  boundary 非空；slot 占用 → slot-occupied；同 identity 不同 ref → second-current-head。
 - no_other_mint：BP01/codec/read-model/Provider/service/caller 任一真拒绝。
 - alias_is_not_ref、distinct_authority_domains、projection_does_not_expand。
 
@@ -179,7 +179,7 @@ Python 3.9。
 ## Boundaries
 
 - reference model，不是真实执行；issuer/identity/slot/binding 是 fixture premise。
-- 268 行 r30 Grant C3 全 open；141 父（3 encoded/27 partial）有本片子覆盖、111 父 out；本片未动
+- 268 行 r30 Grant C3 全 open；141 父（3 encoded/19 partial）有本片子覆盖、119 父 out；本片未动
   8,459 父；其余 127 个 Grant 父（CT378 33 + CT379 41 + CT380 51 + c3-meta 2）与 8,332 个其他域父仍
   open。
 - 不可由本页提升 C3 完成、C4–C7、Gate、runtime 或生产成熟度。

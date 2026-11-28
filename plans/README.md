@@ -1,5 +1,9 @@
 # 实施切片计划索引
 
+[CT399 bp01 protected merge/active assignment inheritance limited C3 reference model](CT399_BP01_INHERITANCE_C3.md)
+`in_progress`：bp01 protected merge 22 + active inheritance 21 = 43 父的 reference-model 与 3 个测试
+（0 encoded/21 partial/22 out）；不声明真实 source/current、runtime/Gate 或成熟度。
+
 [CT398 bp01 WorkspaceWriterAssignment limited C3 reference model](CT398_BP01_ASSIGNMENT_C3.md)
 `accepted`（limited reference-model C3；C3 全域 open）：bp01 WorkspaceWriterAssignment 24 父
 （phase-scoped）的 reference-model 与 4 个测试（0 encoded/8 partial/16 out）。

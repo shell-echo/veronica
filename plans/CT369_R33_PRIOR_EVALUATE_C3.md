@@ -1,0 +1,48 @@
+# CT369 r33 Provisioning prior/evaluate limited C3 reference model
+
+`in_progress`。目标：为 r33 Provisioning 的 **prior-inputs 21 + provision-evaluate 19 = 40 父**建立
+可执行的有限 C3 参考模型与测试：prior roots（actor identity/namespace/parent）必须由 Lineage 提供且
+current 精确匹配；evaluate 要求 prior roots 存在、producer 已授权、无 self-supply；missing →
+unknown，stale/mismatch/unauthorized → 拒绝。范围仅 reference model，不声明真实 source/current、
+读取、持久事务、fencing、runtime/Gate 或成熟度。
+
+## Scope and ownership
+
+主会话唯一 writer。白名单为本计划、STATUS.md、plans/README.md、
+plans/contract_foundation/{R36_R33_PRIOR_C3.md,C2_C3_COMPLETION_PATH.md}、
+spec/contract/reference_models/provisioning_prior_v1/{provisioning_prior.py,test_provisioning_prior.py,README.md}。
+其余原表、Blueprint、Contract、工具和审查记录只读。
+
+## Authoritative inputs
+
+accepted r36 member01/04/11 与 ADR-BP03-001-R6；CT364 的 40 父（OP33-O004–O024、O094–O112 范围）。
+prior roots 由原 Lineage 独立提供；evaluate 在原治理评价时精确匹配。
+
+## Model and tests
+
+`PriorInputs`：
+- `provide(kind, name, lineage_current, source)`：source 必须是 Lineage；同值幂等，不同值拒绝。
+- `evaluate(actor, producer, namespace, parent, producer_authorized, current, roots_present)`：
+  roots 缺失 → `unknown-roots`；current 不匹配 → `stale-prior`；producer 未授权 →
+  `producer-unauthorized`；self-supply → `self-supply`；否则返回 evaluation digest。
+
+测试：normal evaluate、missing roots unknown、stale prior 拒绝、producer unauthorized、self-supply、
+namespace/parent mismatch、非 Lineage source 拒绝、同值幂等。
+
+## Verification
+
+运行 `python3 spec/contract/reference_models/provisioning_prior_v1/test_provisioning_prior.py`。Docker
+本机不可用，按用户规则使用本机 Python 3.9。
+
+## Non-goals and stop conditions
+
+不改 Blueprint/Contract 原表/部署。真实 source/current、合法读取、持久事务、物理 fencing、runtime/Gate、
+C4–C7 与成熟度继续未闭。模型与测试只证明 40 父的部分谓词，不覆盖 40 父全部要求。
+
+当前候选已生成：`provisioning_prior.py`、`test_provisioning_prior.py`、`README.md`，10 个 case 全
+PASS；`R36_R33_PRIOR_C3.md` 记录 40 父矩阵（4/9/27）。独立审查尚未完成，CT369 仍不能 accepted。
+
+## Rollback and residual risk
+
+失败保留可审查 diff，用新显式 Commit 回滚。参考模型不等于真实执行；其余 8 个 r33 phase、190 行
+仍全 open；其余 8,560 父 C3 仍 open。

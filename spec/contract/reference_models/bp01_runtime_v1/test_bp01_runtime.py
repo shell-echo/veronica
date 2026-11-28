@@ -26,9 +26,10 @@ def expect(code, fn, *a, **k):
 @case
 def request_edges():
     p = RuntimeState()
-    assert len(p.request("request-stop", "running", "stopping", {("running", "stopping")})) == 64
-    expect("request-edge-not-allowed", p.request, "request-stop", "ready", "stopping",
-           {("running", "stopping")})
+    assert len(p.request("request-stop", "ready", "stopping")) == 64
+    assert len(p.request("request-suspend", "running", "suspending")) == 64
+    expect("request-edge-not-allowed", p.request, "request-suspend", "running", "stopping")
+    expect("closed-absorbing", p.request, "request-stop", "closed", "stopping")
 
 
 @case

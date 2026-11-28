@@ -21,12 +21,16 @@ class RuntimeState:
     def __init__(self):
         pass
 
-    def request(self, operation, source_phase, target_phase, allowed):
-        if operation not in ("request-stop", "request-suspend") or allowed is None:
+    def request(self, operation, source_phase, target_phase):
+        if operation not in ("request-stop", "request-suspend"):
             raise Rejection("absent-dimension")
         if source_phase not in AGENTRUN_PHASES or target_phase not in AGENTRUN_PHASES:
             raise Rejection("absent-dimension")
-        if (source_phase, target_phase) not in allowed:
+        if source_phase == "closed":
+            raise Rejection("closed-absorbing")
+        if operation == "request-stop" and target_phase != "stopping":
+            raise Rejection("request-edge-not-allowed")
+        if operation == "request-suspend" and target_phase != "suspending":
             raise Rejection("request-edge-not-allowed")
         return digest(["request", operation, source_phase, target_phase])
 

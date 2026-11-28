@@ -1,8 +1,8 @@
 # Veronica 项目状态
 
 [CT406 bp01 execution/termination/serialization limited C3 reference model](plans/CT406_BP01_RUNTIME_C3.md)
-`in_progress`：bp01 execution/termination/serialization 等 69 父的 reference-model（0 encoded/
-69 partial/0 out）与 6 个测试；不声明真实 source/current、读取、事务、fencing、runtime/Gate 或成熟度。
+`accepted`（limited reference-model C3；C3 全域 open）：bp01 execution/termination/serialization
+等 69 父的 reference-model（0 encoded/2 partial/67 out）与 6 个测试。
 
 [CT405 bp01 suspend/close/completion/CAS limited C3 reference model](plans/CT405_BP01_SUSPEND_C3.md)
 `accepted`（limited reference-model C3；C3 全域 open）：bp01 suspend/close/completion/CAS 等

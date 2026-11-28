@@ -2,7 +2,7 @@
 
 `in_progress`。目标：为 bp02 的 **test/qualification/admission 111 父**建立有限 C3 参考模型与测试：
 载体 18 项绑定；outcome admitted/denied/unresolved；证据不完整/非 current → unresolved；unresolved
-不是 permit；production use 需 synthetic purpose。范围仅 reference model，不声明真实 source/current、
+不是 permit；restricted test purpose 不能授权 production 流量。范围仅 reference model，不声明真实 source/current、
 读取、事务、fencing、runtime/Gate 或成熟度。
 
 ## Scope and ownership
@@ -31,10 +31,10 @@ unresolved not permit、synthetic purpose。
 ## Non-goals and stop conditions
 
 不改 Blueprint/Contract 原表/部署。真实 source/current、合法读取、持久事务、物理 fencing、runtime/Gate、
-C4–C7 与成熟度继续未闭。模型与测试只证明 50 父的部分谓词、61 父 out。
+C4–C7 与成熟度继续未闭。模型与测试只证明 21 父的部分谓词、90 父 out。
 
 当前候选已生成：`bp02_admission.py`、`test_bp02_admission.py`、`README.md`，7 个 case 全 PASS；
-`R36_BP02_ADMISSION_C3.md` 记录 111 父矩阵（10/40/61）。独立审查尚未完成，CT384 仍不能 accepted。
+`R36_BP02_ADMISSION_C3.md` 记录 111 父矩阵（3/18/90）。独立审查尚未完成，CT384 仍不能 accepted。
 
 ## Rollback and residual risk
 

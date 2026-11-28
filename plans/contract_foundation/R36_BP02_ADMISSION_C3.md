@@ -3,27 +3,26 @@
 本页记录 CT384 对 bp02 test/qualification/admission 111 父的 limited C3 reference model：载体精确
 绑定 package/configuration/binding/CPPR/subject source+Digest/license/supply-chain/security/isolation/
 Credential/data/network/file/process/resource/purpose/fixture；outcome 精确为 admitted/denied/
-unresolved；证据不完整或非 current → unresolved，unresolved 不是 permit；production use 需 exact
-synthetic test purpose。不覆盖 111 父全部要求，也不声明真实 source/current、读取、持久事务、fencing、
+unresolved；证据不完整或非 current → unresolved，unresolved 不是 permit；restricted test purpose 不能授权 production 流量。不覆盖 111 父全部要求，也不声明真实 source/current、读取、持久事务、fencing、
 runtime/Gate、C4–C7 或成熟度。
 
 ## Coverage（111 父逐项）
 
-10 encoded / 40 partial / 61 out-of-scope。判据：encoded = 专用谓词；partial = 仅通用前置/部分检查；
+3 encoded / 18 partial / 90 out-of-scope。判据：encoded = 专用谓词；partial = 仅通用前置/部分检查；
 out = 无代码路径；均未关闭。
 
 | parent | work | phase | status | note |
 |---|---|---|---|---|
 | O-02-0640 | R5W-0595 | test/qualification/admission | encoded | dedicated predicate |
-| O-02-0641 | R5W-0596 | test/qualification/admission | encoded | dedicated predicate |
-| O-02-0642 | R5W-0597 | test/qualification/admission | encoded | dedicated predicate |
-| O-02-0643 | R5W-0598 | test/qualification/admission | encoded | dedicated predicate |
-| O-02-0644 | R5W-0599 | test/qualification/admission | encoded | dedicated predicate |
-| O-02-0645 | R5W-0600 | test/qualification/admission | encoded | dedicated predicate |
-| O-02-0646 | R5W-0601 | test/qualification/admission | encoded | dedicated predicate |
-| O-02-0647 | R5W-0602 | test/qualification/admission | encoded | dedicated predicate |
-| O-02-0648 | R5W-0603 | test/qualification/admission | encoded | dedicated predicate |
-| O-02-0649 | R5W-0604 | test/qualification/admission | encoded | dedicated predicate |
+| O-02-0641 | R5W-0596 | test/qualification/admission | partial | subset only |
+| O-02-0642 | R5W-0597 | test/qualification/admission | partial | subset only |
+| O-02-0643 | R5W-0598 | test/qualification/admission | partial | subset only |
+| O-02-0644 | R5W-0599 | test/qualification/admission | partial | subset only |
+| O-02-0645 | R5W-0600 | test/qualification/admission | partial | subset only |
+| O-02-0646 | R5W-0601 | test/qualification/admission | partial | subset only |
+| O-02-0647 | R5W-0602 | test/qualification/admission | partial | subset only |
+| O-02-0648 | R5W-0603 | test/qualification/admission | partial | subset only |
+| O-02-0649 | R5W-0604 | test/qualification/admission | partial | subset only |
 | O-02-0650 | R5W-0605 | test/qualification/admission | partial | subset only |
 | O-02-0651 | R5W-0606 | test/qualification/admission | partial | subset only |
 | O-02-0652 | R5W-0607 | test/qualification/admission | partial | subset only |
@@ -32,38 +31,38 @@ out = 无代码路径；均未关闭。
 | O-02-0655 | R5W-0610 | test/qualification/admission | partial | subset only |
 | O-02-0656 | R5W-0611 | test/qualification/admission | partial | subset only |
 | O-02-0657 | R5W-0612 | test/qualification/admission | partial | subset only |
-| O-02-0658 | R5W-0613 | test/qualification/admission | partial | subset only |
+| O-02-0658 | R5W-0613 | test/qualification/admission | encoded | dedicated predicate |
 | O-02-0659 | R5W-0614 | test/qualification/admission | partial | subset only |
-| O-02-0660 | R5W-0615 | test/qualification/admission | partial | subset only |
-| O-02-0661 | R5W-0616 | test/qualification/admission | partial | subset only |
-| O-02-0662 | R5W-0617 | test/qualification/admission | partial | subset only |
-| O-02-0663 | R5W-0618 | test/qualification/admission | partial | subset only |
-| O-02-0664 | R5W-0619 | test/qualification/admission | partial | subset only |
-| O-02-0665 | R5W-0620 | test/qualification/admission | partial | subset only |
-| O-02-0666 | R5W-0621 | test/qualification/admission | partial | subset only |
-| O-02-0667 | R5W-0622 | test/qualification/admission | partial | subset only |
-| O-02-0668 | R5W-0623 | test/qualification/admission | partial | subset only |
-| O-02-0669 | R5W-0624 | test/qualification/admission | partial | subset only |
-| O-02-0670 | R5W-0625 | test/qualification/admission | partial | subset only |
-| O-02-0671 | R5W-0626 | test/qualification/admission | partial | subset only |
-| O-02-0672 | R5W-0627 | test/qualification/admission | partial | subset only |
-| O-02-0673 | R5W-0628 | test/qualification/admission | partial | subset only |
-| O-02-0674 | R5W-0629 | test/qualification/admission | partial | subset only |
-| O-02-0675 | R5W-0630 | test/qualification/admission | partial | subset only |
-| O-02-0676 | R5W-0631 | test/qualification/admission | partial | subset only |
-| O-02-0677 | R5W-0632 | test/qualification/admission | partial | subset only |
-| O-02-0678 | R5W-0633 | test/qualification/admission | partial | subset only |
-| O-02-0679 | R5W-0634 | test/qualification/admission | partial | subset only |
-| O-02-0680 | R5W-0635 | test/qualification/admission | partial | subset only |
-| O-02-0681 | R5W-0636 | test/qualification/admission | partial | subset only |
-| O-02-0682 | R5W-0637 | test/qualification/admission | partial | subset only |
-| O-02-0683 | R5W-0638 | test/qualification/admission | partial | subset only |
-| O-02-0684 | R5W-0639 | test/qualification/admission | partial | subset only |
-| O-02-0685 | R5W-0640 | test/qualification/admission | partial | subset only |
-| O-02-0686 | R5W-0641 | test/qualification/admission | partial | subset only |
-| O-02-0687 | R5W-0642 | test/qualification/admission | partial | subset only |
-| O-02-0688 | R5W-0643 | test/qualification/admission | partial | subset only |
-| O-02-0689 | R5W-0644 | test/qualification/admission | partial | subset only |
+| O-02-0660 | R5W-0615 | test/qualification/admission | out | not modeled |
+| O-02-0661 | R5W-0616 | test/qualification/admission | out | not modeled |
+| O-02-0662 | R5W-0617 | test/qualification/admission | out | not modeled |
+| O-02-0663 | R5W-0618 | test/qualification/admission | out | not modeled |
+| O-02-0664 | R5W-0619 | test/qualification/admission | out | not modeled |
+| O-02-0665 | R5W-0620 | test/qualification/admission | out | not modeled |
+| O-02-0666 | R5W-0621 | test/qualification/admission | out | not modeled |
+| O-02-0667 | R5W-0622 | test/qualification/admission | out | not modeled |
+| O-02-0668 | R5W-0623 | test/qualification/admission | out | not modeled |
+| O-02-0669 | R5W-0624 | test/qualification/admission | out | not modeled |
+| O-02-0670 | R5W-0625 | test/qualification/admission | out | not modeled |
+| O-02-0671 | R5W-0626 | test/qualification/admission | out | not modeled |
+| O-02-0672 | R5W-0627 | test/qualification/admission | out | not modeled |
+| O-02-0673 | R5W-0628 | test/qualification/admission | out | not modeled |
+| O-02-0674 | R5W-0629 | test/qualification/admission | out | not modeled |
+| O-02-0675 | R5W-0630 | test/qualification/admission | out | not modeled |
+| O-02-0676 | R5W-0631 | test/qualification/admission | out | not modeled |
+| O-02-0677 | R5W-0632 | test/qualification/admission | out | not modeled |
+| O-02-0678 | R5W-0633 | test/qualification/admission | out | not modeled |
+| O-02-0679 | R5W-0634 | test/qualification/admission | out | not modeled |
+| O-02-0680 | R5W-0635 | test/qualification/admission | out | not modeled |
+| O-02-0681 | R5W-0636 | test/qualification/admission | encoded | dedicated predicate |
+| O-02-0682 | R5W-0637 | test/qualification/admission | out | not modeled |
+| O-02-0683 | R5W-0638 | test/qualification/admission | out | not modeled |
+| O-02-0684 | R5W-0639 | test/qualification/admission | out | not modeled |
+| O-02-0685 | R5W-0640 | test/qualification/admission | out | not modeled |
+| O-02-0686 | R5W-0641 | test/qualification/admission | out | not modeled |
+| O-02-0687 | R5W-0642 | test/qualification/admission | out | not modeled |
+| O-02-0688 | R5W-0643 | test/qualification/admission | out | not modeled |
+| O-02-0689 | R5W-0644 | test/qualification/admission | out | not modeled |
 | O-02-0690 | R5W-0645 | test/qualification/admission | out | not modeled |
 | O-02-0691 | R5W-0646 | test/qualification/admission | out | not modeled |
 | O-02-0692 | R5W-0647 | test/qualification/admission | out | not modeled |
@@ -131,7 +130,7 @@ out = 无代码路径；均未关闭。
 - bind：18 项绑定非空；expected 逐项比对，替换 → binding-mismatch。
 - admit：outcome 三态；证据不完整/非 current → unresolved。
 - unresolved_not_permit：unresolved 不得声称 admitted。
-- synthetic_scope：production use 需 synthetic purpose。
+- synthetic_scope：production use 无条件拒绝（restricted test 不能授权生产流量）。
 
 未编码：package/external-service 身份、Provider ref、license/supply-chain/security review 的 current
 证明、isolation/Credential/data/network/file/process/resource limits 的实际约束、fixture 真实性、
@@ -148,6 +147,6 @@ Python 3.9。
 ## Boundaries
 
 - reference model，不是真实执行；bindings/evidence 是 fixture premise。
-- 948 行 bp02 C3 全 open；111 父（10 encoded/40 partial）有本片子覆盖、61 父 out；本片未动 8,489 父；
+- 948 行 bp02 C3 全 open；111 父（3 encoded/18 partial）有本片子覆盖、90 父 out；本片未动 8,489 父；
   其余 762 个 bp02 父（948 − 50 − 73 − 111 = 714 表内 + 48 provider 表）与 7,604 个非 bp02 父仍 open。
 - 不可由本页提升 C3 完成、C4–C7、Gate、runtime 或生产成熟度。

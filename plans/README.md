@@ -1,8 +1,8 @@
 # 实施切片计划索引
 
 [CT384 bp02 test/qualification/admission limited C3 reference model](CT384_BP02_ADMISSION_C3.md)
-`in_progress`：bp02 test/qualification/admission 111 父的 reference-model 与 7 个测试（10 encoded/
-40 partial/61 out）；不声明真实 source/current、runtime/Gate 或成熟度。
+`in_progress`：bp02 test/qualification/admission 111 父的 reference-model 与 7 个测试（3 encoded/
+18 partial/90 out）；不声明真实 source/current、runtime/Gate 或成熟度。
 
 [CT383 bp02 offering/selection/completion limited C3 reference model](CT383_BP02_OFFERING_C3.md)
 `accepted`（limited reference-model C3；C3 全域 open）：bp02 offering/selection/completion 73 父的

@@ -70,10 +70,11 @@ def unresolved_not_permit():
 
 
 @case
-def synthetic_purpose_required():
+def synthetic_scope_excludes_production():
     p = QualificationAdmission()
-    assert p.synthetic_scope(True, True) is True
-    expect("synthetic-purpose-required", p.synthetic_scope, True, False)
+    assert p.synthetic_scope(False, True) is True
+    expect("synthetic-cannot-authorize-production", p.synthetic_scope, True, True)
+    expect("synthetic-cannot-authorize-production", p.synthetic_scope, True, False)
 
 
 def main():

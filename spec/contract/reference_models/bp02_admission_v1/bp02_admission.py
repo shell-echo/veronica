@@ -56,6 +56,6 @@ class QualificationAdmission:
     def synthetic_scope(self, production_use, purpose_is_synthetic):
         if None in (production_use, purpose_is_synthetic):
             raise Rejection("absent-dimension")
-        if production_use and not purpose_is_synthetic:
-            raise Rejection("synthetic-purpose-required")
+        if production_use:
+            raise Rejection("synthetic-cannot-authorize-production")
         return True

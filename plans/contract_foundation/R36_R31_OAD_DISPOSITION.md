@@ -15,9 +15,10 @@ marker/revision/END）。本页只表示 C2 当前处置与 C3 缺口登记，�
 [r36_r31_oad_sources.csv](traceability/r36_r31_oad_sources.csv)，guard 表是
 [r36_r31_oad_guards.csv](traceability/r36_r31_oad_guards.csv)。
 
-162 source：157 literal_equal、5 blueprint_revision_or_current_edit；DECISIONS 按 ADR block +
-行号定位。current_owner 取 fact_owner，current_applicability 逐父记录 phase/binding_role/subject/
-required_when。本 r36 表取代 r34_oad_disposition.csv 的当前语义。
+162 source：157 literal_equal、5 blueprint_revision_or_current_edit；S130/S132/S145/S150/S151
+重锚到 ADR-BP03R2-001-R2 的 2287/2294/2395/2406/2407（+282）。current_owner 取 fact_owner，
+71 个占位 owner 加 `UNRESOLVED-OWNER:` 前缀，62 个 fact≠original-source 行加 original-source
+注记；current_applicability 逐父记录 phase/binding_role/subject/required_when。本 r36 表取代 r34_oad_disposition.csv 的当前语义。
 
 ## 当前 phase 与边界
 
@@ -31,8 +32,9 @@ required_when。本 r36 表取代 r34_oad_disposition.csv 的当前语义。
 | original-proof | 30 | Original proof 绑定 exact source/current/owner；不伪造。 |
 | own-disposition | 16 | OAD own-disposition 保 exact current decision/lineage。 |
 | retained-grant | 11 | Retained grant dependency 保 exact current grant；不扩权。 |
-| initial-create | 2 | Initial create 绑定 exact initial identity/grant；无 bootstrap 例外。 |
-| c3-meta | 4 | C3/actual-consumer 规划行；不是 r36 predicate，不挂 guard。 |
+| initial-create | 2 | Initial WO/root 创建顺序不增加 second OAD/future-execution 前置；bounded initial installation 不是 bootstrap 例外。 |
+| trace-proof | 3 | S053 原文：每个独立 input 在真实 consumer 依赖前可追溯到 original owner/current scope/lawful path。 |
+| c3-meta | 1 | 单一 C3/not-executed 规划行；不是 r36 predicate，不挂 guard。 |
 
 全部 379 行仍 `c3_status=open`、`case_status=not_executed`。
 
@@ -40,9 +42,10 @@ required_when。本 r36 表取代 r34_oad_disposition.csv 的当前语义。
 
 `G-r31-disclosure`（145 父）、`G-r31-classification`（53）、`G-r31-ordinary-operation`（43）、
 `G-r31-handling`（41）、`G-r31-provision`（34）、`G-r31-original-proof`（30）、
-`G-r31-own-disposition`（16）、`G-r31-retained-grant`（11）、`G-r31-initial-create`（2）。
+`G-r31-own-disposition`（16）、`G-r31-retained-grant`（11）、`G-r31-initial-create`（2）、
+`G-r31-trace-proof`（3）。
 
-9 个 guard 覆盖 375 父；c3-meta 4 父未挂 guard。guard 是 semantic-family 条件索引，不是 phase
+10 个 guard 覆盖 378 父；c3-meta 1 父未挂 guard。guard 是 semantic-family 条件索引，不是 phase
 覆盖证明。混合 family 的 guard owner 写“各type原语义owner分别约束”，不冒充单一 writer。
 
 ## 验证范围
@@ -54,6 +57,7 @@ C3 case 执行或真实运行前提。
 
 ## 剩余风险
 
-work.normal/single_fault 取 required_when/on_failure；unknown/replay/phase_error/remaining 为模板，
-不是逐父 C3 oracle。真实 source/current、合法 ordinary read、持久事务、物理 fencing、runtime/Gate
+work.normal/single_fault 取 required_when/on_failure（379/379 相同模板），unknown/replay/phase_error/
+remaining/existing_subcoverage 各只有 1 种取值；phase 是 r31 phase 列的字符串归一，不是 r36 重新
+判定。work 不是逐父 C3 oracle。真实 source/current、合法 ordinary read、持久事务、物理 fencing、runtime/Gate
 与全域 C2/C3 仍未闭；C4–C7 与生产成熟度另行治理。

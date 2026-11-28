@@ -29,7 +29,8 @@ applicability 的逐字副本，不是 r36 重推导。
 | phase | 父项数 | 语义边界 |
 |---|---:|---|
 | concept-audit | 227 | member00 Project concept audit：admission set、consumer、authority responsibility、non-goal。 |
-| admission-matrix | 162 | member01 Kernel Admission Matrix（145）+ ADR-BP00-009 Admission→Execution co-commit（17）：四类互斥、无跨 tier 提升。 |
+| admission-matrix | 145 | member01 Kernel Admission Matrix：Kernel Core、Platform Governance、Post-freeze、Adapter-private-or-removed 四类互斥，无跨 tier 提升。 |
+| admission-execution-boundary | 17 | ADR-BP00-009：BP03 只发 admitted/rejected/unresolved；BP01 消费一个 exact current admitted decision 并 co-commit 自己的 WO/root 与 bounded inputs；无 hidden BP03/BP04 transaction/double consume。 |
 | fact-authority-matrix | 128 | member01 Logical context and fact authority matrix：每 fact 一个 sole writer。 |
 | contract-stability-tier | 54 | ADR-BP00-002 六 Contract Stability Tier：declared consumer、meaning owner、独立版本，无 undeclared consumer/borrow。 |
 | failure-convergence | 51 | member01 failure convergence / cross-context consistency：durable knowledge、convergence owner、terminal behavior。 |
@@ -48,16 +49,17 @@ applicability 的逐字副本，不是 r36 重推导。
 
 ## Guard catalog
 
-`G-bp00-admission-tier`（162 父）约束四类互斥 admission 与 ADR-009 co-commit；不得跨 tier 静默提升。
-`G-bp00-contract-tier`（54 父）约束 Contract Stability Tier 的 declared consumer、meaning owner 与独立版本。
-`G-bp00-failure-convergence`（51 父）约束每个 failure point 的 durable knowledge、convergence owner 与 terminal behavior。
-`G-bp00-case-requirement`（40 父）只登记 required fixture/case 的 normal/negative/unknown；不提升为 Gate/runtime。
-`G-bp00-fact-authority`（128 父）约束每 fact 一个 sole writer，其他 authority 只引用不 co-write。
-`G-bp00-identity-isolation`（16 父）约束 Tenant/Principal/ClientApplication/BusinessApplication 身份与 lineage 不跨租户合并。
+\`G-bp00-admission-tier\`（145 父）只约束 Kernel Admission Matrix 四类互斥；不得跨 tier 静默提升。
+\`G-bp00-admission-execution\`（17 父）约束 BP03 admission 与 BP01 co-commit：一个 exact current admitted decision、一次消费、无 hidden BP03/BP04 transaction。
+\`G-bp00-contract-tier\`（54 父）约束 Contract Stability Tier 的 declared consumer、meaning owner、独立版本与合规升降级。
+\`G-bp00-failure-convergence\`（51 父）约束每个 failure point 的 durable knowledge、convergence owner 与 terminal behavior。
+\`G-bp00-case-requirement\`（40 父）只登记 required fixture/case 的 normal/negative/unknown；不提升为 Gate/runtime。
+\`G-bp00-fact-authority\`（128 父）约束每 fact 一个 sole writer，其他 authority 只引用不 co-write。
+\`G-bp00-identity-isolation\`（16 父）约束 Tenant/Principal/ClientApplication/BusinessApplication 身份与 lineage 不跨租户合并。
+\`G-bp00-gate-subject\`（19 父）约束 ADR-BP00-004 GateSubject 的 exact subject、Digest、self-contained locator、canonicalization/version 与 VCS-neutral 要求。
 
-6 个 guard 是 6 类实际消费条件（admission、contract tier、failure、case、fact authority、identity isolation），
-父集与对应 phase 相等是因为这些 phase 本身即条件族；其余 7 个 phase（425 父）未建立跨域 guard，
-按来源条件保留。guard 是条件索引，不是 phase 覆盖证明。
+8 个 guard 是 8 类实际消费条件；其余 6 个 phase 的 406 父未建立跨域 guard，按来源条件保留。
+guard 是条件索引，不是 phase 覆盖证明。
 
 ## 验证范围
 

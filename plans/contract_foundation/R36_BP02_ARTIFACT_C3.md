@@ -238,7 +238,8 @@ out = 无代码路径；均未关闭。
 
 - identity：非空且 non-recycled。
 - revision：同 (artifact, revision) 的 content digest 不可变。
-- bind：8 项非空。
+- bind：5 项必填（identity/Digest/length/lineage/creation decision）+ declared/observed when known +
+  producer operation 或 source reference；content length 必须非负整数（0 合法）。
 - fail_closed：object path/storage key 出现即拒绝。
 
 未编码：Artifact/Revision 的 authority-issued 语义、declared/observed representation 的真实比较、

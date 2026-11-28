@@ -53,6 +53,12 @@ def bind_when_known_and_or():
                                                     if k != "producer_operation"})
     b = bindings(); del b["content_digest"]
     expect("binding-missing", p.bind, b)
+    zero = bindings(); zero["content_length"] = 0
+    assert len(p.bind(zero)) == 64
+    negative = bindings(); negative["content_length"] = -1
+    expect("invalid-content-length", p.bind, negative)
+    expect("path-key-not-artifact-identity", p.fail_closed, False, True)
+    expect("absent-dimension", p.fail_closed, None, False)
 
 
 @case

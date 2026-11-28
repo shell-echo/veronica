@@ -44,8 +44,11 @@ class ArtifactBinding:
         if not isinstance(bindings, dict):
             raise Rejection("absent-dimension")
         for name in REQUIRED:
-            if not bindings.get(name):
+            if bindings.get(name) is None or bindings.get(name) == "":
                 raise Rejection("binding-missing")
+        length = bindings.get("content_length")
+        if not isinstance(length, int) or isinstance(length, bool) or length < 0:
+            raise Rejection("invalid-content-length")
         if not (bindings.get("producer_operation") or bindings.get("source_reference")):
             raise Rejection("producer-or-source-required")
         return digest(["artifact-binding", [bindings[n] for n in sorted(bindings)]])

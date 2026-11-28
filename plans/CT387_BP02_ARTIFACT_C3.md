@@ -1,6 +1,6 @@
 # CT387 bp02 artifact/transformation/skill-content limited C3 reference model
 
-`in_progress`。目标：为 bp02 的 **artifact/transformation/skill-content 218 父**建立有限 C3 参考模型与
+`accepted`（limited reference-model C3；C3 全域仍 open）。目标：为 bp02 的 **artifact/transformation/skill-content 218 父**建立有限 C3 参考模型与
 测试：Artifact identity non-recycled、Revision immutable、8 项绑定、object path/storage key fail
 closed。范围仅 reference model，不声明真实 source/current、读取、事务、fencing、runtime/Gate 或成熟度。
 
@@ -32,7 +32,15 @@ accepted r36 member03/09 等与 bp02 ADR；CT356 的 artifact 218 父。
 C4–C7 与成熟度继续未闭。模型与测试只证明 13 父的部分谓词、205 父 out。
 
 当前候选已生成：`bp02_artifact.py`、`test_bp02_artifact.py`、`README.md`，5 个 case 全 PASS；
-`R36_BP02_ARTIFACT_C3.md` 记录 218 父矩阵（0/13/205）。独立审查尚未完成，CT387 仍不能 accepted。
+`R36_BP02_ARTIFACT_C3.md` 记录 218 父矩阵（0/13/205）。
+
+## Acceptance
+
+- 语义 reviewer 在 `1e86b527` 指出 partial 高估、8 项绑定误拒、fail_closed 未耦合；结构 reviewer 在
+  `a500389d` 指出 content_length=0 被拒。已修：矩阵 0/13/205、when-known/OR、identity 耦合、非负长度。
+- 本切片只声明 13 父的部分谓词、205 父 out；948 行 bp02 c3_status/case_status 不变（全 open）。
+- P3 residual：8 项表述、storage key 测试、when-known digest、-O 假绿；均不提升 C3。
+- C3 全域、真实 source/current、合法读取、持久事务、fencing、runtime/Gate 与生产成熟度未闭。
 
 ## Rollback and residual risk
 

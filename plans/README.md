@@ -1,5 +1,10 @@
 # 实施切片计划索引
 
+[CT403 bp01 lease-use/merge/transition limited C3 reference model](CT403_BP01_LEASE_C3.md)
+`in_progress`：bp01 lease-use 13 + live profile 11 + active assignment 10 + AgentRun.await 10 +
+Workspace.merge 9 + begin-termination 9 = 62 父的 reference-model 与 5 个测试（0 encoded/62 partial/
+0 out）；不声明真实 source/current、runtime/Gate 或成熟度。
+
 [CT402 bp01 context/derived/immutable revision/transition decision limited C3 reference model](CT402_BP01_CARRIER_C3.md)
 `accepted`（limited reference-model C3；C3 全域 open）：bp01 context content 16 + derived 13 +
 immutable revision 12 + transition decision 12 = 53 父的 reference-model 与 4 个测试（0 encoded/

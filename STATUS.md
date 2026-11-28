@@ -9,14 +9,14 @@
 `accepted`（C2 处置；C3 全 open）：已建 BP00 余 876 父的 disposition/work、796 source、8 guard（14 phase：
 concept 227、admission 145、admission-execution 17、fact-authority 128、contract-tier 54、
 failure 51、canonical 46、case 40、kernel-boundaries 45、boundary-invariants 47、eligibility 24、
-information 20、identity-lineage 16、tf-hypothesis 16）；当前盘点 13 张原父表与 22 张处置表。
+information 20、identity-lineage 16、tf-hypothesis 16）；CT358 后当前 23 张处置表。
 source 778 literal/15 edit/3 superseded，876 行仍全部 C3 open/not_executed；r36 新增 BP00 原子
 属后继切片。两位独立 reviewer 复核 P1/P2=0/0；P3 记录为不阻断。真实 source/current、读取、
 事务、runtime/Gate 未闭。
 
 [CT356 r36 BP02 remaining parent semantics](plans/CT356_R36_BP02_REMAINING_PARENT_SEMANTICS.md)
 `accepted`（C2 处置；C3 全 open）：已生成 BP02 余 948 父、395 source unit、948 work 和
-8 组 guard，接受时为 13 张原父表与 21 张处置表（CT357 后当前 22 张），BP02 原 996 父已有显式 r36 处置行。
+8 组 guard，接受时为 13 张原父表与 21 张处置表（CT358 后当前 23 张），BP02 原 996 父已有显式 r36 处置行。
 所有 CT356 行仍 `c3_status=open`、`case_status=not_executed`。五轮修正后 P2-①..⑤ 已闭
 （cross-owner-boundary 9 父 + G-cross-owner-boundary、Provider 9 separation/23 binding
 guard 拆分、R3-004 G-public、legacy_* 改名、计数修正）；独立复核 P1/P2=0/0，C3 residual

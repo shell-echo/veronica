@@ -26,12 +26,14 @@ r34_installation_cases.csv 的 226 个 case 保留 not_executed。
 ## Required behavior and completion criteria
 
 - 保留原 17 列；追加 current owner、phase、phase rule、applicability、source、work、guard 与
-  C3 状态。current_owner 取 fact_owner；current_phase 取原安装 phase；current_applicability
-  取 required_when。
-- source 逐 unit 重锚 r36：87 个按唯一文本定位，IN34-S026 映射 member01:27 并标 edit。
-- 仅在父项实际消费条件时建立 guard：external mandate、lineage/BP03 roots、handoff、
-  consumption；其余 45 父按来源保留。
-- 214 父各一条 work；226 case 保持 not_executed，不提升为 C6、Gate 或 runtime。
+  C3 状态。current_owner 取 fact_owner；current_phase 取原安装 phase；current_applicability 逐父
+  记录 phase/binding_role/subject/required_when。
+- source 逐 unit 重锚 r36：87 个按 ADR block + 行号上下文定位（非唯一文本），IN34-S026 映射
+  member01:27 并标 edit。
+- guard 按 case_family 条件族挂载：external mandate 56、lineage/BP03 25、handoff 28、
+  claim/current 70、recovery/retry 20、audit/maturity 15；覆盖 214 父。
+- 214 父各一条 work；work.normal/single_fault 逐父取自对应 case 的 expected_oracle/single_fault；
+  226 case 保持 not_executed，不提升为 C6、Gate 或 runtime。
 
 ## Non-goals and stop conditions
 
@@ -46,8 +48,9 @@ direct 双向、226 case not_executed、CSV UTF-8/LF/列宽/round-trip、路径�
 两位未参与写入者审查精确 candidate，先从原规范推场景，再核 owner/phase/适用性、反例和 C3 边界。
 
 当前候选已生成：disposition 214 行×28 列、work 214 行×21 列、source 88 行×22 列、guard
-4 行×14 列；16 phase 合计 214；226 case 全部 not_executed；214 行全 open/not_executed；
-87 literal/1 edit；source↔work↔parent↔guard direct 双向、CSV UTF-8/LF/列宽/round-trip 均通过。
+6 行×14 列；16 phase 合计 214；226 case 全部 not_executed；214 行全 open/not_executed；
+87 literal/1 edit；work normal 26 distinct/single_fault 162 distinct；source↔work↔parent↔guard
+direct 双向、CSV UTF-8/LF/列宽/round-trip 均通过。
 独立审查尚未完成，CT358 仍不能 accepted。
 
 ## Rollback, deviations and residual risk

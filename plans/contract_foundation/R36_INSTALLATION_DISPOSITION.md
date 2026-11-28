@@ -16,8 +16,11 @@ source 表是 [r36_installation_sources.csv](traceability/r36_installation_sourc
 [r34_installation_cases.csv](traceability/r34_installation_cases.csv)，全部保持 not_executed。
 
 88 source：87 literal_equal、1 blueprint_revision_or_current_edit（IN34-S026 从 member01:26 映射
-到 r36 member01:27，fact authority 表新增 OAD/Provider 行）。current_owner 取 fact_owner，
-current_phase 取原安装 phase，current_applicability 取 required_when。
+到 r36 member01:27；r36 该 Operation Authorization 行原位改写，新增的是 member01:26 Memory 与
+:31 Provider 行）。DECISIONS source 按 current_adr_id 的 ADR block + 行号定位；S039/S041 的
+`### Context`/`### Decision` 重复出现，已按 ADR-BP03-001-R6 block 定位到 1483/1493。current_owner
+取 fact_owner，current_phase 取原安装 phase，current_applicability 逐父记录 phase/binding_role/
+subject/required_when。
 
 ## 当前 phase 与边界
 
@@ -44,18 +47,23 @@ current_phase 取原安装 phase，current_applicability 取 required_when。
 
 ## Guard catalog
 
-`G-installation-external-mandate`（66 父）约束 before_seed 的 external mandate/authority/designation 与验证/currentness。
-`G-installation-lineage-bp03`（34 父）约束 Lineage roots 与 BP03 policy/root 各自写入，不共享 writer/merged transaction。
-`G-installation-handoff`（37 父）约束 handoff/handoff read 的 exact refs、current context 与 disclosure。
-`G-installation-consumption`（32 父）约束 actual consumption、owner closure 与 terminal claim 的一次 immutable result。
+guards 按 case_family 条件族挂载（226 case 的 case_family 与 single_fault/expected_oracle 决定）：
 
-4 个 guard 是 4 类实际消费条件；其余 45 父（input_read 9、resume 9、review 8、audit_append 8、
-recovery 7、rotation 4）未建立跨域 guard，按来源条件保留。guard 是条件索引，不是 phase 覆盖证明。
+`G-installation-external-mandate`（56 父；leaf-mandate/origin/profile/actor）约束 external mandate/origin/profile/actor 与验证/currentness。
+`G-installation-lineage-bp03`（25 父；leaf-lineage/bp03）约束 Lineage roots 与 BP03 policy/root 各自写入，不共享 writer。
+`G-installation-handoff`（28 父；leaf-handoff/disclosure）约束 handoff/disclosure 的 exact refs、current 与 lawful disclosure。
+`G-installation-claim-current`（70 父；leaf-claim/current/closure/continuity）约束 one claim、current boundary、owner closure 与 continuity。
+`G-installation-recovery-retry`（20 父；leaf-recovery/retry）约束 recovery 独立 current mandate 与 retry exact current inputs。
+`G-installation-audit-maturity`（15 父；leaf-audit/maturity）约束 audit append-only 与 review/fixture 不升级为 installation/maturity。
+
+6 个 guard 是 6 类 case_family 条件，覆盖 214 父；它们是条件索引，不是 phase 覆盖证明。work 的
+normal/single_fault 逐父取自对应 case 的 expected_oracle/single_fault（26/162 distinct），不是通用模板。
 
 ## 验证范围
 
 CT358 验证 214 父集合、原 17 列逐值保留、88 source current_text 与 r36 字节一致（87 literal/1 edit）、
-source/work/parent/guard direct 双向集合一致、226 case 全部 not_executed、CSV UTF-8/LF/固定列宽/
+source/work/parent/guard direct 双向集合一致、226 case 全部 not_executed、work normal 26 distinct/
+single_fault 162 distinct、CSV UTF-8/LF/固定列宽/
 round-trip、路径与 `git diff --check`。所有结果只证明本片材料一致性，不证明 C3 case 执行或真实
 运行前提。
 

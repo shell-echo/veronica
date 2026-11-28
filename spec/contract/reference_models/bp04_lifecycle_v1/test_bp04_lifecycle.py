@@ -26,7 +26,9 @@ def expect(code, fn, *a, **k):
 @case
 def issue():
     p = Lifecycle()
-    assert len(p.issue("runtime", "v1", True, False)) == 64
+    a = p.issue("runtime", "v1", "proof-a", False)
+    assert len(a) == 64
+    assert a != p.issue("runtime", "v1", "proof-b", False)
     expect("caller-config-not-authority", p.issue, "runtime", "v1", True, True)
 
 
@@ -34,7 +36,8 @@ def issue():
 def phase():
     p = Lifecycle()
     assert len(p.phase("planned", "active", {("planned", "active")})) == 64
-    expect("phase-not-allowed", p.phase, "planned", "closed", {("planned", "active")})
+    expect("terminal-absorbing", p.phase, "destroyed", "planned", {("destroyed", "planned")})
+    expect("phase-not-allowed", p.phase, "planned", "destroyed", {("planned", "active")})
 
 
 @case
@@ -42,8 +45,10 @@ def bounded_use():
     p = Lifecycle()
     assert len(p.bounded_use(10, 3)) == 64
     assert len(p.bounded_use(10, 10)) == 64
+    assert p.bounded_use(10, 3) != p.bounded_use(10, 4)
     expect("budget-exceeded", p.bounded_use, 10, 11)
-    expect("negative-budget", p.bounded_use, -1, 0)
+    expect("nonpositive-budget", p.bounded_use, 0, 0)
+    expect("nonpositive-budget", p.bounded_use, -1, 0)
 
 
 @case

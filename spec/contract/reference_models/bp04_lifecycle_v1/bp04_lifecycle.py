@@ -4,6 +4,9 @@ import hashlib
 import json
 
 LIFECYCLE_KINDS = ("worker", "runtime", "sandbox", "provider_session", "external_resource")
+PHASES = ("planned", "active", "renewed", "draining", "revoked", "released", "cleanup",
+          "destroyed", "recovery")
+TERMINAL = ("released", "destroyed")
 
 
 class Rejection(Exception):
@@ -28,11 +31,13 @@ class Lifecycle:
             raise Rejection("caller-config-not-authority")
         if not source_proof:
             raise Rejection("source-proof-missing")
-        return digest(["issue", kind, version])
+        return digest(["issue", kind, version, source_proof])
 
     def phase(self, source_phase, target_phase, allowed):
-        if not source_phase or not target_phase or allowed is None:
+        if source_phase not in PHASES or target_phase not in PHASES or allowed is None:
             raise Rejection("absent-dimension")
+        if source_phase in TERMINAL:
+            raise Rejection("terminal-absorbing")
         if (source_phase, target_phase) not in allowed:
             raise Rejection("phase-not-allowed")
         return digest(["phase", source_phase, target_phase])
@@ -40,11 +45,11 @@ class Lifecycle:
     def bounded_use(self, budget, consumed):
         if budget is None or consumed is None:
             raise Rejection("absent-dimension")
-        if budget < 0 or consumed < 0:
-            raise Rejection("negative-budget")
+        if budget <= 0 or consumed < 0:
+            raise Rejection("nonpositive-budget")
         if consumed > budget:
             raise Rejection("budget-exceeded")
-        return digest(["use", consumed])
+        return digest(["use", budget, consumed])
 
     def protected_effect(self, fence_current, effect_authorized):
         if None in (fence_current, effect_authorized):

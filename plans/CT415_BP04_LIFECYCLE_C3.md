@@ -39,9 +39,12 @@ Deviations: none beyond the 59 out.
 ## Acceptance
 
 - 结构 reviewer 在 `44029a50` 判 P1=0；P2 指出权威应为 member08 + ADR-BP04-004-R1。已修：
-  member08:153-245/ADR-004-R1、bounded use 负值拒绝、方法链未声明补入、4 个 case。
+  member08:153-245/ADR-004-R1、phase 词汇 + terminal absorbing、budget>0、source proof/budget 入
+  digest、方法链未声明补入、4 个 case。
+- 语义 reviewer 在 `44029a50` 另指出 phase caller 自证、bounded 0 放行、digest 未绑输入；已在
+  `72925303..HEAD` 修复。P3 residual：protected_effect 裸 True、时间/cleanup 未编码。
 - 本切片只提供无父绑定 fixture；8,600 父 C3 全域全 open，本片未关闭任何父。
-- Deviations: 59 父全部 out；successor CAS/fence-vs-effect ordering 未编码。
+- Deviations: 59 父全部 out；successor CAS/fence-vs-effect ordering、time/cleanup 未编码。
 - P3 residual：方法互不链接、protected_effect 返回裸 True、-O 已硬拦；均不提升 C3。
 - C3 全域、真实 source/current、合法读取、持久事务、fencing、runtime/Gate 与生产成熟度未闭。
 

@@ -76,13 +76,14 @@ CT414）。
 
 ## What the model checks (all shallow/generic)
 
-- issue：五类 lifecycle kind、source proof、caller config 拒绝。
-- phase：from→to 允许集合。
-- bounded_use：consumed <= budget。
-- protected_effect：fence current + effect authorized。
+- issue：五类 lifecycle kind、source proof 入 digest、caller config 拒绝。
+- phase：模块 phase 词汇 + terminal absorbing；from→to 允许集合。
+- bounded_use：budget > 0、consumed <= budget、二者入 digest。
+- protected_effect：fence current + effect authorized（裸 True，非 grant）。
 
-未编码：五类 lifecycle 的具体 phase/权限、source/current 条件、successor CAS/generation、bounded use
-的预算 grant、protected effect 的真实 fencing（generation/FencingToken/scope/binding）。四个方法互不
+未编码：五类 lifecycle 的具体 phase/权限、successor CAS/generation、time/clock/skew/suspension、
+cleanup succeeded/failed/unknown 与禁止复用、initial expected absence、protected effect 的真实 fencing
+（generation/FencingToken/scope/binding）。bounded use 的 budget 是 fixture 计数，非 Lease 授予。四个方法互不
 链接，无跨方法顺序证明；`protected_effect` 返回裸 True，不是 grant。
 
 ## Tests

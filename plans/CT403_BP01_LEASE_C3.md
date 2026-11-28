@@ -1,6 +1,7 @@
 # CT403 bp01 lease-use/merge/transition limited C3 reference model
 
-`accepted`（limited reference-model C3；C3 全域仍 open）。目标：为 bp01 的 **Lease-use admission 13 + live protected Workspace profile 11 +
+`accepted`（limited reference-model C3；C3 全域仍 open）。范围限定：Begin-termination/await 仅取
+transition-matrix phase（不含同 subject 的 case-requirement 行）。目标：为 bp01 的 **Lease-use admission 13 + live protected Workspace profile 11 +
 active assignment 10 + AgentRun.await 10 + Workspace.merge 9 + WorkOrder.begin-termination 9 = 62 父**
 建立有限 C3 参考模型与测试：lease one-shot、merge 授权/tenant/app/cross-workspace、transition
 from/to、await current。范围仅 reference model，不声明真实 source/current、读取、事务、fencing、

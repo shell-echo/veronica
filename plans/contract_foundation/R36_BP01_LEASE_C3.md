@@ -83,8 +83,10 @@ lineage、文件顺序非权威；transition from/to；await 依赖 current。�
 - transition：from/to 集合。
 - await_dependency：dependency current。
 
-未编码：lease/fencing 的 current 证明、live profile 的完整限制、active assignment 全字段、await
-依赖的完整状态机、merge 的 lineage/兼容策略、begin-termination 的 failure/completion 绑定。
+未编码：lease/fencing generation/scope/Binding/holder/independent authorization、live profile 的 11
+条 producer 验证（reference model 明确不能替代）、active assignment 的 10 个精确绑定、await 的 wait
+condition/cuts/pending effects/timeout、merge 的 provider handle/runtime session/协作 edge/未记录共享
+写、begin-termination 的 failure/completion 决定/reason/source cut/共同提交/callback。
 
 ## Tests
 

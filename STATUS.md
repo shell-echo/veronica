@@ -2,7 +2,7 @@
 
 [CT422 bp05 subject-branches/evaluation limited C3 reference model](plans/CT422_BP05_EVAL_C3.md)
 `accepted`（limited reference-model C3；C3 全域 open）：bp05 subject-branches 86 + evaluation
-59 = 145 父的 reference-model（0 encoded/0 partial/145 out）与 3 个测试。
+59 = 145 父的 reference-model（0 encoded/3 partial/142 out）与 3 个测试。
 
 [CT421 bp05 gate-catalog limited C3 reference model](plans/CT421_BP05_GATE_C3.md)
 `accepted`（limited reference-model C3；C3 全域 open）：bp05 gate-catalog 128 父的

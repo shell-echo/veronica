@@ -35,10 +35,12 @@ class Evaluation:
     def evaluate(self, evaluation_id, branch, result, evidence):
         if not evaluation_id or branch not in BRANCHES:
             raise Rejection("unknown-branch")
-        if result not in EVAL_RESULTS or evidence is None:
+        if result not in EVAL_RESULTS or evidence not in ("valid", "missing", "invalid"):
             raise Rejection("absent-dimension")
-        if result == "satisfied" and not evidence:
+        if result == "satisfied" and evidence != "valid":
             raise Rejection("satisfied-needs-evidence")
+        if result == "unresolved" and evidence == "valid":
+            raise Rejection("unresolved-with-valid-evidence")
         return digest(["evaluate", evaluation_id, branch, result])
 
     def branch_subject(self, branch, subject):

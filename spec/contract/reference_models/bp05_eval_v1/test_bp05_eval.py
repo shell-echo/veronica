@@ -26,11 +26,12 @@ def expect(code, fn, *a, **k):
 @case
 def evaluate():
     p = Evaluation()
-    assert len(p.evaluate("E1", "kernel_baseline_revision", "satisfied", True)) == 64
-    assert len(p.evaluate("E1", "kernel_baseline_revision", "not-satisfied", False)) == 64
-    assert len(p.evaluate("E1", "kernel_baseline_revision", "unresolved", False)) == 64
-    expect("satisfied-needs-evidence", p.evaluate, "E1", "kernel_baseline_revision", "satisfied", False)
-    expect("unknown-branch", p.evaluate, "E1", "kernel", "satisfied", True)
+    assert len(p.evaluate("E1", "kernel_baseline_revision", "satisfied", "valid")) == 64
+    assert len(p.evaluate("E1", "kernel_baseline_revision", "not-satisfied", "invalid")) == 64
+    assert len(p.evaluate("E1", "kernel_baseline_revision", "unresolved", "missing")) == 64
+    expect("satisfied-needs-evidence", p.evaluate, "E1", "kernel_baseline_revision", "satisfied", "missing")
+    expect("unresolved-with-valid-evidence", p.evaluate, "E1", "kernel_baseline_revision", "unresolved", "valid")
+    expect("unknown-branch", p.evaluate, "E1", "kernel", "satisfied", "valid")
 
 
 @case

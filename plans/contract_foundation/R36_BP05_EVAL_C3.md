@@ -8,7 +8,7 @@ branch 需 subject、coverage sanity（非 aggregate-override 规则）。不覆
 
 ## Coverage（145 父逐项）
 
-0 encoded / 0 partial / 145 out-of-scope。判据：encoded = 专用谓词；partial = 部分检查；out = 无父
+0 encoded / 3 partial / 142 out-of-scope（0291/0293/0361）。判据：encoded = 专用谓词；partial = 部分检查；out = 无父
 专属路径。Evaluation 为无父绑定 fixture，故全部 out。
 
 | parent | work | phase | status | note |
@@ -59,9 +59,9 @@ branch 需 subject、coverage sanity（非 aggregate-override 规则）。不覆
 | O-05-0288 | B5-W0241 | evaluation | out | generic-fixture-only |
 | O-05-0289 | B5-W0242 | evaluation | out | generic-fixture-only |
 | O-05-0290 | B5-W0243 | evaluation | out | generic-fixture-only |
-| O-05-0291 | B5-W0244 | evaluation | out | generic-fixture-only |
+| O-05-0291 | B5-W0244 | evaluation | partial | subset only |
 | O-05-0292 | B5-W0245 | evaluation | out | generic-fixture-only |
-| O-05-0293 | B5-W0246 | evaluation | out | generic-fixture-only |
+| O-05-0293 | B5-W0246 | evaluation | partial | subset only |
 | O-05-0294 | B5-W0247 | evaluation | out | generic-fixture-only |
 | O-05-0295 | B5-W0248 | evaluation | out | generic-fixture-only |
 | O-05-0296 | B5-W0249 | evaluation | out | generic-fixture-only |
@@ -71,7 +71,7 @@ branch 需 subject、coverage sanity（非 aggregate-override 规则）。不覆
 | O-05-0300 | B5-W0253 | evaluation | out | generic-fixture-only |
 | O-05-0301 | B5-W0254 | evaluation | out | generic-fixture-only |
 | O-05-0302 | B5-W0255 | evaluation | out | generic-fixture-only |
-| O-05-0361 | B5-W0314 | subject-branches | out | generic-fixture-only |
+| O-05-0361 | B5-W0314 | subject-branches | partial | subset only |
 | O-05-0362 | B5-W0315 | subject-branches | out | generic-fixture-only |
 | O-05-0363 | B5-W0316 | subject-branches | out | generic-fixture-only |
 | O-05-0364 | B5-W0317 | subject-branches | out | generic-fixture-only |
@@ -161,7 +161,7 @@ branch 需 subject、coverage sanity（非 aggregate-override 规则）。不覆
 
 ## What the model checks (all shallow/generic)
 
-- evaluate：三结果（not-satisfied token）+ satisfied 需 evidence + 九 branch。
+- evaluate：三 token + satisfied 需 valid evidence；unresolved 不得 valid；九 branch。
 - branch_subject：九分支封闭集合 + subject 非空。
 - coverage_sanity：covered <= total（sanity，不是 aggregate-override）。
 
@@ -178,6 +178,6 @@ test_bp05_eval.py 3 个 case：evaluate、branch、aggregate。
 ## Boundaries
 
 - reference model，不是真实执行；gate/branch 是 fixture premise。
-- 8,600 父 C3 全域 all open；bp05 remaining 805，本片登记 145；归入 bp05 余 391；其余累计余量
+- 8,600 父 C3 全域 all open；bp05 remaining 805，扣除 CT420 141 + CT421 128 后，本片登记 145，归入 bp05 余 391；其余累计余量
   4,033（去重 4,065；含 312 bp01 原父；按切片累计口径）。
 - 不可由本页提升 C3 完成、C4–C7、Gate、runtime 或生产成熟度。

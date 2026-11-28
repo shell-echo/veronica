@@ -20,7 +20,7 @@ ADR-BP05-004-R1/002-R1；bp05 的 145 父（CT367 disposition）。
 
 `Evaluation`：evaluate、branch_subject、no_aggregate。
 
-测试 3 个 case：evaluate、branch_subject、coverage。
+测试 3 个 case：evaluate（三 token + evidence 语义）、branch_subject、coverage_sanity。
 
 ## Verification
 
@@ -35,7 +35,7 @@ Deviations: none beyond the 145 out. 停止条件：输入漂移、白名单外�
 越界声明即停止。
 
 当前候选已生成：`bp05_eval.py`、`test_bp05_eval.py`、`README.md`，3 个 case 全 PASS；
-`R36_BP05_EVAL_C3.md` 记录 145 父矩阵（0/0/145）。
+`R36_BP05_EVAL_C3.md` 记录 145 父矩阵（0/3/142）。
 
 ## Acceptance
 
@@ -43,7 +43,8 @@ Deviations: none beyond the 145 out. 停止条件：输入漂移、白名单外�
   已修：member10/ADR-004-R1 权威、not-satisfied token、九分支封闭集合、coverage_sanity 更名、
   3 个 case。
 - 本切片只提供无父绑定 fixture；8,600 父 C3 全域全 open，本片未关闭任何父。
-- Deviations: 145 父全部 out；evidence schema、aggregate-override 规则、branch-specific digest 未编码。
+- Deviations: 142 父 out；evidence schema、aggregate-override 规则、branch-specific digest 未编码。
+- 语义 reviewer 指出 evidence None 拒绝 unresolved；已改 valid/missing/invalid，unresolved 不允许 valid。
 - P3 residual：evaluate digest 不绑 evidence、测试窄；均不提升 C3。
 - C3 全域、真实 source/current、合法读取、持久事务、fencing、runtime/Gate 与生产成熟度未闭。
 

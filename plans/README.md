@@ -1,5 +1,9 @@
 # 实施切片计划索引
 
+[CT388 bp02 identity/scope/classification/checkpoint limited C3 reference model](CT388_BP02_IDENTITY_C3.md)
+`in_progress`：bp02 identity/scope/classification/checkpoint 216 父的 reference-model 与 4 个测试
+（0 encoded/40 partial/176 out）；不声明真实 source/current、runtime/Gate 或成熟度。
+
 [CT387 bp02 artifact/transformation/skill-content limited C3 reference model](CT387_BP02_ARTIFACT_C3.md)
 `accepted`（limited reference-model C3；C3 全域 open）：bp02 artifact/transformation/skill-content
 218 父的 reference-model 与 5 个测试（0 encoded/13 partial/205 out）。

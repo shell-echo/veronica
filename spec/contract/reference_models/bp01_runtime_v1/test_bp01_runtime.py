@@ -29,6 +29,8 @@ def request_edges():
     assert len(p.request("request-stop", "ready", "stopping")) == 64
     assert len(p.request("request-suspend", "running", "suspending")) == 64
     expect("request-edge-not-allowed", p.request, "request-suspend", "running", "stopping")
+    expect("request-edge-not-allowed", p.request, "request-stop", "stopping", "stopping")
+    expect("request-edge-not-allowed", p.request, "request-suspend", "suspended", "suspending")
     expect("closed-absorbing", p.request, "request-stop", "closed", "stopping")
 
 

@@ -28,10 +28,16 @@ class RuntimeState:
             raise Rejection("absent-dimension")
         if source_phase == "closed":
             raise Rejection("closed-absorbing")
-        if operation == "request-stop" and target_phase != "stopping":
-            raise Rejection("request-edge-not-allowed")
-        if operation == "request-suspend" and target_phase != "suspending":
-            raise Rejection("request-edge-not-allowed")
+        if operation == "request-stop":
+            if source_phase not in ("ready", "running", "waiting", "suspending", "suspended"):
+                raise Rejection("request-edge-not-allowed")
+            if target_phase != "stopping":
+                raise Rejection("request-edge-not-allowed")
+        if operation == "request-suspend":
+            if source_phase not in ("ready", "running", "waiting"):
+                raise Rejection("request-edge-not-allowed")
+            if target_phase != "suspending":
+                raise Rejection("request-edge-not-allowed")
         return digest(["request", operation, source_phase, target_phase])
 
     def terminal(self, closed, outcome):

@@ -717,17 +717,17 @@ same-payload replay returns the same historical disposition and references,
 without a new grant or permission; a different payload, competing initial claim,
 stale predecessor, fork or competing successor creates no second current head.
 Damaged or multiply-current state remains unresolved, never last-write-wins.",literal_equal,BC-W0050|BC-W0051|BC-W0052|BC-W0053|BC-W0054|BC-W0055|BC-W0056|BC-W0057|BC-W0058|BC-W0059|BC-W0060|BC-W0061|BC-W0062|BC-W0063|BC-W0064|BC-W0065|BC-W0066|BC-W0067|BC-W0068|BC-W0069|BC-W0070|BC-W0071|BC-W0072|BC-W0073|BC-W0074|BC-W0075|BC-W0076|BC-W0077|BC-W0078|BC-W0079|BC-W0080|BC-W0081|BC-W0082|BC-W0083|BC-W0084|BC-W0085|BC-W0086|BC-W0087|BC-W0088|BC-W0089|BC-W0090|BC-W0091|BC-W0092|BC-W0093|BC-W0094|BC-W0095|BC-W0118|BC-W0119|BC-W0394|BC-W0395|BC-W0398|BC-W0426|BC-W0434|BC-W0459,,supplement; not a direct atom
-C-S222,DECISIONS.md,1418,1428,ADR-BP03-001-R6,supplement,current_source_supplement,supplement,O-03C-0050|O-03C-0051|O-03C-0052|O-03C-0053|O-03C-0054|O-03C-0055|O-03C-0056|O-03C-0057|O-03C-0058|O-03C-0059|O-03C-0060|O-03C-0061|O-03C-0062|O-03C-0063|O-03C-0064|O-03C-0065|O-03C-0066|O-03C-0067|O-03C-0068|O-03C-0069|O-03C-0070|O-03C-0071|O-03C-0072|O-03C-0073|O-03C-0074|O-03C-0075|O-03C-0076|O-03C-0077|O-03C-0078|O-03C-0079|O-03C-0080|O-03C-0081|O-03C-0082|O-03C-0083|O-03C-0084|O-03C-0085|O-03C-0086|O-03C-0087|O-03C-0088|O-03C-0089|O-03C-0090|O-03C-0091|O-03C-0092|O-03C-0093|O-03C-0094|O-03C-0095|O-03C-0118|O-03C-0119|O-03C-0394|O-03C-0395|O-03C-0398|O-03C-0426|O-03C-0434|O-03C-0459,r34 C-S current-source supplement,CS-C-S222,veronica-blueprint-kernel-v1-revision-0036,ADR-BP03-001-R6,DECISIONS.md,1418,1428,"### Context
-
-BP00 assigns Skill content lifecycle to BP02 and executable-content security
-predicates to BP03. A Skill name, manifest, importer, package format, or
-declarative outer wrapper cannot prove that nested or dynamically referenced
-content is non-executable. BP03 needs an immutable exact classification subject
-without becoming the content or lifecycle owner.
-
-### Decision
-
-A governed Skill content identity owns a lineage of immutable","### Context
+C-S222,DECISIONS.md,1418,1428,ADR-BP03-001-R6,supplement,current_source_supplement,supplement,O-03C-0050|O-03C-0051|O-03C-0052|O-03C-0053|O-03C-0054|O-03C-0055|O-03C-0056|O-03C-0057|O-03C-0058|O-03C-0059|O-03C-0060|O-03C-0061|O-03C-0062|O-03C-0063|O-03C-0064|O-03C-0065|O-03C-0066|O-03C-0067|O-03C-0068|O-03C-0069|O-03C-0070|O-03C-0071|O-03C-0072|O-03C-0073|O-03C-0074|O-03C-0075|O-03C-0076|O-03C-0077|O-03C-0078|O-03C-0079|O-03C-0080|O-03C-0081|O-03C-0082|O-03C-0083|O-03C-0084|O-03C-0085|O-03C-0086|O-03C-0087|O-03C-0088|O-03C-0089|O-03C-0090|O-03C-0091|O-03C-0092|O-03C-0093|O-03C-0094|O-03C-0095|O-03C-0118|O-03C-0119|O-03C-0394|O-03C-0395|O-03C-0398|O-03C-0426|O-03C-0434|O-03C-0459,r34 C-S current-source supplement,CS-C-S222,veronica-blueprint-kernel-v1-revision-0036,ADR-BP03-001-R6,DECISIONS.md,1537,1547,"The existing BP03 Authorization Authority is the sole issuer of
+WorkOrderCapabilityGrant and AgentRunCapabilityGrant immutable versioned facts
+and their own current dispositions. This is an explicit allocation. BP01 owns
+only execution identity claims, topology and application; no consumer, Contract
+codec, read model or service host may mint a grant or infer its issuer from a
+chain name. The grant-authority key is BP03's grant domain plus the exact full
+applicable product lineage and WorkOrder identity, distinct from BP01's key.
+One logical WorkOrder-grant slot and a separate slot for each Run serialize their
+identity claims, absence/predecessor and parent comparisons, immutable revisions,
+current slots, idempotency dispositions and durable publication intents locally.
+Sibling grants cannot replace one another. Conflicting/multiple heads fail closed.","### Context
 
 BP00 assigns Skill content lifecycle to BP02 and executable-content security
 predicates to BP03. A Skill name, manifest, importer, package format, or
@@ -738,15 +738,15 @@ without becoming the content or lifecycle owner.
 ### Decision
 
 A governed Skill content identity owns a lineage of immutable",literal_equal,BC-W0050|BC-W0051|BC-W0052|BC-W0053|BC-W0054|BC-W0055|BC-W0056|BC-W0057|BC-W0058|BC-W0059|BC-W0060|BC-W0061|BC-W0062|BC-W0063|BC-W0064|BC-W0065|BC-W0066|BC-W0067|BC-W0068|BC-W0069|BC-W0070|BC-W0071|BC-W0072|BC-W0073|BC-W0074|BC-W0075|BC-W0076|BC-W0077|BC-W0078|BC-W0079|BC-W0080|BC-W0081|BC-W0082|BC-W0083|BC-W0084|BC-W0085|BC-W0086|BC-W0087|BC-W0088|BC-W0089|BC-W0090|BC-W0091|BC-W0092|BC-W0093|BC-W0094|BC-W0095|BC-W0118|BC-W0119|BC-W0394|BC-W0395|BC-W0398|BC-W0426|BC-W0434|BC-W0459,,supplement; not a direct atom
-C-S223,DECISIONS.md,1430,1438,ADR-BP03-001-R6,supplement,current_source_supplement,supplement,O-03C-0050|O-03C-0051|O-03C-0052|O-03C-0053|O-03C-0054|O-03C-0055|O-03C-0056|O-03C-0057|O-03C-0058|O-03C-0059|O-03C-0060|O-03C-0061|O-03C-0062|O-03C-0063|O-03C-0064|O-03C-0065|O-03C-0066|O-03C-0067|O-03C-0068|O-03C-0069|O-03C-0070|O-03C-0071|O-03C-0072|O-03C-0073|O-03C-0074|O-03C-0075|O-03C-0076|O-03C-0077|O-03C-0078|O-03C-0079|O-03C-0080|O-03C-0081|O-03C-0082|O-03C-0083|O-03C-0084|O-03C-0085|O-03C-0086|O-03C-0087|O-03C-0088|O-03C-0089|O-03C-0090|O-03C-0091|O-03C-0394|O-03C-0395|O-03C-0398|O-03C-0426|O-03C-0459,r34 C-S current-source supplement,CS-C-S223,veronica-blueprint-kernel-v1-revision-0036,ADR-BP03-001-R6,DECISIONS.md,1430,1438,"canonical content Digest or manifest of content Digests, byte lengths,
-provenance and source lineage, and classification-decision input. It is not an
-installation, activation, Module, Importer, manifest claim, directory, package-
-manager entry, Provider object, Runtime session, or qualification identity.
-Physical byte reuse does not merge logical identity, scope, visibility,
-lifecycle, authorization, or classification.
-
-The content-classification decision has exactly `declarative_only`,
-`executable_bearing`, or `unresolved`. `declarative_only` requires governed","canonical content Digest or manifest of content Digests, byte lengths,
+C-S223,DECISIONS.md,1430,1438,ADR-BP03-001-R6,supplement,current_source_supplement,supplement,O-03C-0050|O-03C-0051|O-03C-0052|O-03C-0053|O-03C-0054|O-03C-0055|O-03C-0056|O-03C-0057|O-03C-0058|O-03C-0059|O-03C-0060|O-03C-0061|O-03C-0062|O-03C-0063|O-03C-0064|O-03C-0065|O-03C-0066|O-03C-0067|O-03C-0068|O-03C-0069|O-03C-0070|O-03C-0071|O-03C-0072|O-03C-0073|O-03C-0074|O-03C-0075|O-03C-0076|O-03C-0077|O-03C-0078|O-03C-0079|O-03C-0080|O-03C-0081|O-03C-0082|O-03C-0083|O-03C-0084|O-03C-0085|O-03C-0086|O-03C-0087|O-03C-0088|O-03C-0089|O-03C-0090|O-03C-0091|O-03C-0394|O-03C-0395|O-03C-0398|O-03C-0426|O-03C-0459,r34 C-S current-source supplement,CS-C-S223,veronica-blueprint-kernel-v1-revision-0036,ADR-BP03-001-R6,DECISIONS.md,1549,1557,"Initial grants bind an authenticated immutable BP01 creation proposal with the
+exact planned identities, lineage, actor, admitted purpose, bounds and source
+command/comparisons. Preparation is no execution fact. The current admitted
+WorkOrder and original commercial inputs precede BP03's WorkOrder grant, then
+the root Run grant, then BP01's atomic WorkOrder/root create with both grant refs.
+For spawn the existing parent grant chain supports the parent-scoped OAD and
+planned child proposal; the child grant precedes BP01's child creation, never
+the other way around. A future child grant/instance is not an upstream input to
+its own spawn authorization. BP01 creates no BP03 fact, no capacity or grant.","canonical content Digest or manifest of content Digests, byte lengths,
 provenance and source lineage, and classification-decision input. It is not an
 installation, activation, Module, Importer, manifest claim, directory, package-
 manager entry, Provider object, Runtime session, or qualification identity.
@@ -755,21 +755,21 @@ lifecycle, authorization, or classification.
 
 The content-classification decision has exactly `declarative_only`,
 `executable_bearing`, or `unresolved`. `declarative_only` requires governed",literal_equal,BC-W0050|BC-W0051|BC-W0052|BC-W0053|BC-W0054|BC-W0055|BC-W0056|BC-W0057|BC-W0058|BC-W0059|BC-W0060|BC-W0061|BC-W0062|BC-W0063|BC-W0064|BC-W0065|BC-W0066|BC-W0067|BC-W0068|BC-W0069|BC-W0070|BC-W0071|BC-W0072|BC-W0073|BC-W0074|BC-W0075|BC-W0076|BC-W0077|BC-W0078|BC-W0079|BC-W0080|BC-W0081|BC-W0082|BC-W0083|BC-W0084|BC-W0085|BC-W0086|BC-W0087|BC-W0088|BC-W0089|BC-W0090|BC-W0091|BC-W0394|BC-W0395|BC-W0398|BC-W0426|BC-W0459,,supplement; not a direct atom
-C-S224,DECISIONS.md,1440,1454,ADR-BP03-001-R6,supplement,current_source_supplement,supplement,O-03C-0050|O-03C-0051|O-03C-0052|O-03C-0053|O-03C-0054|O-03C-0055|O-03C-0056|O-03C-0057|O-03C-0058|O-03C-0059|O-03C-0060|O-03C-0061|O-03C-0062|O-03C-0063|O-03C-0064|O-03C-0065|O-03C-0066|O-03C-0067|O-03C-0068|O-03C-0069|O-03C-0070|O-03C-0071|O-03C-0072|O-03C-0073|O-03C-0074|O-03C-0075|O-03C-0076|O-03C-0077|O-03C-0078|O-03C-0079|O-03C-0080|O-03C-0081|O-03C-0082|O-03C-0083|O-03C-0084|O-03C-0085|O-03C-0086|O-03C-0087|O-03C-0088|O-03C-0089|O-03C-0090|O-03C-0091|O-03C-0092|O-03C-0093|O-03C-0094|O-03C-0095|O-03C-0118|O-03C-0119|O-03C-0394|O-03C-0395|O-03C-0398|O-03C-0426|O-03C-0434|O-03C-0459,r34 C-S current-source supplement,CS-C-S224,veronica-blueprint-kernel-v1-revision-0036,ADR-BP03-001-R6,DECISIONS.md,1440,1454,"content needed to interpret it. Script, code, binary, command, installer, macro,
-active template, resource-triggered behavior, dynamic download or loading, or
-content whose execution behavior cannot be excluded is `executable_bearing` or
-`unresolved`, never declarative-only by an outer wrapper.
+C-S224,DECISIONS.md,1440,1454,ADR-BP03-001-R6,supplement,current_source_supplement,supplement,O-03C-0050|O-03C-0051|O-03C-0052|O-03C-0053|O-03C-0054|O-03C-0055|O-03C-0056|O-03C-0057|O-03C-0058|O-03C-0059|O-03C-0060|O-03C-0061|O-03C-0062|O-03C-0063|O-03C-0064|O-03C-0065|O-03C-0066|O-03C-0067|O-03C-0068|O-03C-0069|O-03C-0070|O-03C-0071|O-03C-0072|O-03C-0073|O-03C-0074|O-03C-0075|O-03C-0076|O-03C-0077|O-03C-0078|O-03C-0079|O-03C-0080|O-03C-0081|O-03C-0082|O-03C-0083|O-03C-0084|O-03C-0085|O-03C-0086|O-03C-0087|O-03C-0088|O-03C-0089|O-03C-0090|O-03C-0091|O-03C-0092|O-03C-0093|O-03C-0094|O-03C-0095|O-03C-0118|O-03C-0119|O-03C-0394|O-03C-0395|O-03C-0398|O-03C-0426|O-03C-0434|O-03C-0459,r34 C-S current-source supplement,CS-C-S224,veronica-blueprint-kernel-v1-revision-0036,ADR-BP03-001-R6,DECISIONS.md,1559,1573,"Grant references bind the BP03 namespace owner, non-recycled identity, immutable
+revision and payload Digest; every member04 dimension and source is explicit.
+First issuance compares exact expected absence, successors compare the current
+grant predecessor and all required parent heads. Same-payload idempotent replay
+is historical only. New bounds cannot exceed either their prior grant or any
+current upstream bound. Changed proposal/target, competing initial claim,
+reordered lineage, stale parent or changed idempotency payload cannot borrow a
+positive grant. Existing-target successors prove their creation-bound lineage.
 
-Unknown, missing, stale, conflicting, partial, non-closed, masquerading, or
-unresolvable content or classification fails closed as `unresolved`. Names,
-extensions, MIME claims, manifest self-claims, Importers, package formats,
-locations, Provider observations, old classifications, and historical execution
-cannot prove declarative-only. Content or classifier-input drift requires a new
-immutable revision or decision and does not rewrite history.
-
-Classification is only a directed input to BP03 provenance, supply-chain,
-trust, isolation, Credential, network, file, process, data, cleanup, revocation,
-and tenant-safety predicates. It grants no installation, activation, resolution,","content needed to interpret it. Script, code, binary, command, installer, macro,
+A planned grant proves no current WorkOrder/Run, ownership or business right.
+BP01 creation/spawn failure leaves an unfulfilled/orphan grant, never an active
+child or rollback of BP03 history. Only an exact retry meeting all original
+current predicates may apply. Activation/handoff/dispatch require the committed
+BP01 creation binding and independently current eligibility and authorization.
+Handoff never creates or widens a grant.","content needed to interpret it. Script, code, binary, command, installer, macro,
 active template, resource-triggered behavior, dynamic download or loading, or
 content whose execution behavior cannot be excluded is `executable_bearing` or
 `unresolved`, never declarative-only by an outer wrapper.
@@ -784,22 +784,22 @@ immutable revision or decision and does not rewrite history.
 Classification is only a directed input to BP03 provenance, supply-chain,
 trust, isolation, Credential, network, file, process, data, cleanup, revocation,
 and tenant-safety predicates. It grants no installation, activation, resolution,",literal_equal,BC-W0050|BC-W0051|BC-W0052|BC-W0053|BC-W0054|BC-W0055|BC-W0056|BC-W0057|BC-W0058|BC-W0059|BC-W0060|BC-W0061|BC-W0062|BC-W0063|BC-W0064|BC-W0065|BC-W0066|BC-W0067|BC-W0068|BC-W0069|BC-W0070|BC-W0071|BC-W0072|BC-W0073|BC-W0074|BC-W0075|BC-W0076|BC-W0077|BC-W0078|BC-W0079|BC-W0080|BC-W0081|BC-W0082|BC-W0083|BC-W0084|BC-W0085|BC-W0086|BC-W0087|BC-W0088|BC-W0089|BC-W0090|BC-W0091|BC-W0092|BC-W0093|BC-W0094|BC-W0095|BC-W0118|BC-W0119|BC-W0394|BC-W0395|BC-W0398|BC-W0426|BC-W0434|BC-W0459,,supplement; not a direct atom
-C-S225,DECISIONS.md,1456,1471,ADR-BP03-001-R6,supplement,current_source_supplement,supplement,O-03C-0118|O-03C-0119|O-03C-0151|O-03C-0152|O-03C-0153|O-03C-0154|O-03C-0155|O-03C-0156|O-03C-0157|O-03C-0158|O-03C-0159|O-03C-0160|O-03C-0161|O-03C-0162|O-03C-0163|O-03C-0394|O-03C-0395|O-03C-0430|O-03C-0434|O-03C-0461,r34 C-S current-source supplement,CS-C-S225,veronica-blueprint-kernel-v1-revision-0036,ADR-BP03-001-R6,DECISIONS.md,1456,1471,"business or production use, public compatibility, freeze input, or maturity.
-A later BP02 lifecycle decision must consume exact accepted BP03 outcomes.
+C-S225,DECISIONS.md,1456,1471,ADR-BP03-001-R6,supplement,current_source_supplement,supplement,O-03C-0118|O-03C-0119|O-03C-0151|O-03C-0152|O-03C-0153|O-03C-0154|O-03C-0155|O-03C-0156|O-03C-0157|O-03C-0158|O-03C-0159|O-03C-0160|O-03C-0161|O-03C-0162|O-03C-0163|O-03C-0394|O-03C-0395|O-03C-0430|O-03C-0434|O-03C-0461,r34 C-S current-source supplement,CS-C-S225,veronica-blueprint-kernel-v1-revision-0036,ADR-BP03-001-R6,DECISIONS.md,1575,1590,"The grant source is BP03's own committed history/per-grant current slots, read
+under its grant key with an exact committed cut, requested identities, ancestor
+heads and explicit restrictions/gaps. BusinessApplication issuer-current,
+projection/status, BP01 execution and other owners' sources remain independent.
+Parent/issuer revocation, supersession, expiry/exhaustion or unknown required
+input blocks new descendant/old-OAD consumption even if local child bytes stay
+unchanged. Parent reduction and child derivation serialize under the BP03 key;
+an earlier child commitment remains history, not a later exemption.
 
-### Required fixtures
-
-| Case | Required result |
-|---|---|
-| Entire exact closed content set is proven non-executable under current classifier inputs | The decision may be `declarative_only`; it grants no use or admission. |
-| Code, command, installer, macro, active template, dynamic load or resource-triggered behavior exists | Decide `executable_bearing` or `unresolved`; never declarative-only. |
-| Name, extension, MIME, manifest, Importer, location or historical execution claims declarative-only | Reject the inference. |
-| Referenced content is missing, mutable, stale, conflicting or outside the classified closure | Decide `unresolved` and fail closed. |
-| BP03 predicate is absent or content/classifier input drifts | Grant no install, activation, dispatch, execution, business or production use. |
-| Classification is used as test admission, qualification or maturity | Reject; require separate accepted decisions. |
-
-### Consequences
-","business or production use, public compatibility, freeze input, or maturity.
+A source read is knowledge at its cut, not a cross-owner transaction, one-use
+admission or physical fence. Consumers must prove current applicability at their
+actual accepted boundary; a read preceding a later revocation/creation/effect
+race cannot prove that ordering on its own. Unknown ordering stops new use.
+Grant derivation does not consume approval reservations, issue Credential grants,
+perform accounting or move execution state. The separate approval-use writer/key
+and atomic OAD use boundary remain unresolved by this allocation.","business or production use, public compatibility, freeze input, or maturity.
 A later BP02 lifecycle decision must consume exact accepted BP03 outcomes.
 
 ### Required fixtures
@@ -815,165 +815,3 @@ A later BP02 lifecycle decision must consume exact accepted BP03 outcomes.
 
 ### Consequences
 ",literal_equal,BC-W0118|BC-W0119|BC-W0151|BC-W0152|BC-W0153|BC-W0154|BC-W0155|BC-W0156|BC-W0157|BC-W0158|BC-W0159|BC-W0160|BC-W0161|BC-W0162|BC-W0163|BC-W0394|BC-W0395|BC-W0430|BC-W0434|BC-W0461,,supplement; not a direct atom
-C-S226,DECISIONS.md,1509,1543,ADR-BP03-001-R6,supplement,current_source_supplement,supplement,,r34 C-S current-source supplement,CS-C-S226,veronica-blueprint-kernel-v1-revision-0036,ADR-BP03-001-R6,DECISIONS.md,1509,1543,"reason, authority, idempotency, payload Digest, and expected-absence. Only BP01
-may consume one current `admitted` decision to create the WorkOrder. Rejected or
-unresolved decisions, and BP04 capacity admission, create no execution fact.
-
-The minimum reduction-only chain is `ExecutionGrantSnapshot ->
-WorkOrderCapabilityGrant -> AgentRunCapabilityGrant ->
-OperationAuthorizationDecision -> CredentialGrant when required`. Every
-successor binds its exact upstream revision, lineage, WorkOrder/AgentRun, actor,
-capability and lifecycle references, operation/target, purpose, source cut,
-current policy inputs, time/use boundary, idempotency, payload Digest, and
-expected-current predecessor. An absent dimension is not a wildcard.
-
-Only BP03 Authorization Authority issues `OperationAuthorizationDecision` with
-exact outcome `authorized`, `denied`, or `unresolved`. Every side-effecting
-dispatch consumes one exact current authorized decision and revalidates its
-bound revisions. The decision does not dispatch, transition, complete,
-reconcile, deliver, or account for work. Historical authorization, model intent,
-Context content, Provider/Tool output, callback, Audit, recording, or telemetry
-cannot authorize a current operation.
-
-Missing, stale, revoked, expired, superseded, conflicting, widened,
-cross-issuer, cross-lineage, cross-WorkOrder, cross-AgentRun, cross-operation,
-cross-target, or unresolvable input fails closed. Same-idempotency same-payload
-replay resolves to the same request/decision; different payload is a conflict.
-Revocation blocks new consumption without rewriting history.
-
-### Grant producer, planned target and current source
-
-The existing BP03 Authorization Authority is the sole issuer of
-WorkOrderCapabilityGrant and AgentRunCapabilityGrant immutable versioned facts
-and their own current dispositions. This is an explicit allocation. BP01 owns
-only execution identity claims, topology and application; no consumer, Contract
-codec, read model or service host may mint a grant or infer its issuer from a
-chain name. The grant-authority key is BP03's grant domain plus the exact full
-applicable product lineage and WorkOrder identity, distinct from BP01's key.","reason, authority, idempotency, payload Digest, and expected-absence. Only BP01
-may consume one current `admitted` decision to create the WorkOrder. Rejected or
-unresolved decisions, and BP04 capacity admission, create no execution fact.
-
-The minimum reduction-only chain is `ExecutionGrantSnapshot ->
-WorkOrderCapabilityGrant -> AgentRunCapabilityGrant ->
-OperationAuthorizationDecision -> CredentialGrant when required`. Every
-successor binds its exact upstream revision, lineage, WorkOrder/AgentRun, actor,
-capability and lifecycle references, operation/target, purpose, source cut,
-current policy inputs, time/use boundary, idempotency, payload Digest, and
-expected-current predecessor. An absent dimension is not a wildcard.
-
-Only BP03 Authorization Authority issues `OperationAuthorizationDecision` with
-exact outcome `authorized`, `denied`, or `unresolved`. Every side-effecting
-dispatch consumes one exact current authorized decision and revalidates its
-bound revisions. The decision does not dispatch, transition, complete,
-reconcile, deliver, or account for work. Historical authorization, model intent,
-Context content, Provider/Tool output, callback, Audit, recording, or telemetry
-cannot authorize a current operation.
-
-Missing, stale, revoked, expired, superseded, conflicting, widened,
-cross-issuer, cross-lineage, cross-WorkOrder, cross-AgentRun, cross-operation,
-cross-target, or unresolvable input fails closed. Same-idempotency same-payload
-replay resolves to the same request/decision; different payload is a conflict.
-Revocation blocks new consumption without rewriting history.
-
-### Grant producer, planned target and current source
-
-The existing BP03 Authorization Authority is the sole issuer of
-WorkOrderCapabilityGrant and AgentRunCapabilityGrant immutable versioned facts
-and their own current dispositions. This is an explicit allocation. BP01 owns
-only execution identity claims, topology and application; no consumer, Contract
-codec, read model or service host may mint a grant or infer its issuer from a
-chain name. The grant-authority key is BP03's grant domain plus the exact full
-applicable product lineage and WorkOrder identity, distinct from BP01's key.",literal_equal,,,supplement; not a direct atom
-C-S227,DECISIONS.md,1545,1591,ADR-BP03-001-R6,supplement,current_source_supplement,supplement,,r34 C-S current-source supplement,CS-C-S227,veronica-blueprint-kernel-v1-revision-0036,ADR-BP03-001-R6,DECISIONS.md,1545,1591,"identity claims, absence/predecessor and parent comparisons, immutable revisions,
-current slots, idempotency dispositions and durable publication intents locally.
-Sibling grants cannot replace one another. Conflicting/multiple heads fail closed.
-
-Initial grants bind an authenticated immutable BP01 creation proposal with the
-exact planned identities, lineage, actor, admitted purpose, bounds and source
-command/comparisons. Preparation is no execution fact. The current admitted
-WorkOrder and original commercial inputs precede BP03's WorkOrder grant, then
-the root Run grant, then BP01's atomic WorkOrder/root create with both grant refs.
-For spawn the existing parent grant chain supports the parent-scoped OAD and
-planned child proposal; the child grant precedes BP01's child creation, never
-the other way around. A future child grant/instance is not an upstream input to
-its own spawn authorization. BP01 creates no BP03 fact, no capacity or grant.
-
-Grant references bind the BP03 namespace owner, non-recycled identity, immutable
-revision and payload Digest; every member04 dimension and source is explicit.
-First issuance compares exact expected absence, successors compare the current
-grant predecessor and all required parent heads. Same-payload idempotent replay
-is historical only. New bounds cannot exceed either their prior grant or any
-current upstream bound. Changed proposal/target, competing initial claim,
-reordered lineage, stale parent or changed idempotency payload cannot borrow a
-positive grant. Existing-target successors prove their creation-bound lineage.
-
-A planned grant proves no current WorkOrder/Run, ownership or business right.
-BP01 creation/spawn failure leaves an unfulfilled/orphan grant, never an active
-child or rollback of BP03 history. Only an exact retry meeting all original
-current predicates may apply. Activation/handoff/dispatch require the committed
-BP01 creation binding and independently current eligibility and authorization.
-Handoff never creates or widens a grant.
-
-The grant source is BP03's own committed history/per-grant current slots, read
-under its grant key with an exact committed cut, requested identities, ancestor
-heads and explicit restrictions/gaps. BusinessApplication issuer-current,
-projection/status, BP01 execution and other owners' sources remain independent.
-Parent/issuer revocation, supersession, expiry/exhaustion or unknown required
-input blocks new descendant/old-OAD consumption even if local child bytes stay
-unchanged. Parent reduction and child derivation serialize under the BP03 key;
-an earlier child commitment remains history, not a later exemption.
-
-A source read is knowledge at its cut, not a cross-owner transaction, one-use
-admission or physical fence. Consumers must prove current applicability at their
-actual accepted boundary; a read preceding a later revocation/creation/effect
-race cannot prove that ordering on its own. Unknown ordering stops new use.
-Grant derivation does not consume approval reservations, issue Credential grants,
-perform accounting or move execution state. The separate approval-use writer/key
-and atomic OAD use boundary remain unresolved by this allocation.
-","identity claims, absence/predecessor and parent comparisons, immutable revisions,
-current slots, idempotency dispositions and durable publication intents locally.
-Sibling grants cannot replace one another. Conflicting/multiple heads fail closed.
-
-Initial grants bind an authenticated immutable BP01 creation proposal with the
-exact planned identities, lineage, actor, admitted purpose, bounds and source
-command/comparisons. Preparation is no execution fact. The current admitted
-WorkOrder and original commercial inputs precede BP03's WorkOrder grant, then
-the root Run grant, then BP01's atomic WorkOrder/root create with both grant refs.
-For spawn the existing parent grant chain supports the parent-scoped OAD and
-planned child proposal; the child grant precedes BP01's child creation, never
-the other way around. A future child grant/instance is not an upstream input to
-its own spawn authorization. BP01 creates no BP03 fact, no capacity or grant.
-
-Grant references bind the BP03 namespace owner, non-recycled identity, immutable
-revision and payload Digest; every member04 dimension and source is explicit.
-First issuance compares exact expected absence, successors compare the current
-grant predecessor and all required parent heads. Same-payload idempotent replay
-is historical only. New bounds cannot exceed either their prior grant or any
-current upstream bound. Changed proposal/target, competing initial claim,
-reordered lineage, stale parent or changed idempotency payload cannot borrow a
-positive grant. Existing-target successors prove their creation-bound lineage.
-
-A planned grant proves no current WorkOrder/Run, ownership or business right.
-BP01 creation/spawn failure leaves an unfulfilled/orphan grant, never an active
-child or rollback of BP03 history. Only an exact retry meeting all original
-current predicates may apply. Activation/handoff/dispatch require the committed
-BP01 creation binding and independently current eligibility and authorization.
-Handoff never creates or widens a grant.
-
-The grant source is BP03's own committed history/per-grant current slots, read
-under its grant key with an exact committed cut, requested identities, ancestor
-heads and explicit restrictions/gaps. BusinessApplication issuer-current,
-projection/status, BP01 execution and other owners' sources remain independent.
-Parent/issuer revocation, supersession, expiry/exhaustion or unknown required
-input blocks new descendant/old-OAD consumption even if local child bytes stay
-unchanged. Parent reduction and child derivation serialize under the BP03 key;
-an earlier child commitment remains history, not a later exemption.
-
-A source read is knowledge at its cut, not a cross-owner transaction, one-use
-admission or physical fence. Consumers must prove current applicability at their
-actual accepted boundary; a read preceding a later revocation/creation/effect
-race cannot prove that ordering on its own. Unknown ordering stops new use.
-Grant derivation does not consume approval reservations, issue Credential grants,
-perform accounting or move execution state. The separate approval-use writer/key
-and atomic OAD use boundary remain unresolved by this allocation.
-",literal_equal,,,supplement; not a direct atom

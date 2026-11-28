@@ -30,6 +30,8 @@ class GrantDerive:
             raise Rejection("unknown-kind")
         if not parent_current or not source_verified:
             raise Rejection("parent-or-source-not-current")
+        if not self_current:
+            raise Rejection("self-not-current")
         if not identity or not revision:
             raise Rejection("self-ref-incomplete")
         ref = digest(["grant", kind, namespace, identity, revision, payload_digest])
@@ -43,6 +45,9 @@ class GrantDerive:
             raise Rejection("absent-dimension")
         if not expected_absence:
             raise Rejection("slot-not-absent")
+        if slot in self.heads and self.heads[slot] != identity:
+            raise Rejection("slot-occupied")
+        self.heads[slot] = identity
         return True
 
     def successor(self, predecessor_identity, predecessor_revision, predecessor_digest,

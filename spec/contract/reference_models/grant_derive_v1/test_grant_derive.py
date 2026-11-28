@@ -44,9 +44,10 @@ def absent_or_unknown_kind():
 
 
 @case
-def parent_or_source_stale():
+def parent_or_source_or_self_stale():
     expect("parent-or-source-not-current", derive, GrantDerive(), parent_current=False)
     expect("parent-or-source-not-current", derive, GrantDerive(), source_verified=False)
+    expect("self-not-current", derive, GrantDerive(), self_current=False)
 
 
 @case
@@ -63,9 +64,11 @@ def second_current_head_rejected():
 
 
 @case
-def claim_expected_absence():
+def claim_expected_absence_and_slot_occupancy():
     p = GrantDerive()
     assert p.claim("g1", "s1", True) is True
+    assert p.claim("g1", "s1", True) is True
+    expect("slot-occupied", p.claim, "g2", "s1", True)
     expect("slot-not-absent", p.claim, "g1", "s1", False)
 
 

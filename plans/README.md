@@ -1,7 +1,7 @@
 # 实施切片计划索引
 
 [CT379 r30 Grant derive limited C3 reference model](CT379_R30_GRANT_DERIVE_C3.md)
-`in_progress`：r30 Grant derive 41 父的 reference-model 与 9 个测试（22 encoded/10 partial/9 out）；
+`in_progress`：r30 Grant derive 41 父的 reference-model 与 9 个测试（20 encoded/10 partial/11 out）；
 不声明真实 source/current、runtime/Gate 或成熟度。
 
 [CT378 r30 Grant authorization/boundary/reconcile/admission limited C3 reference model](CT378_R30_GRANT_C3.md)

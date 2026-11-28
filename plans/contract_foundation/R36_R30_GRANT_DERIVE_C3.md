@@ -10,7 +10,7 @@ fencing、runtime/Gate、C4–C7 或成熟度。
 
 ## Coverage（41 父逐项）
 
-22 encoded / 10 partial / 9 out-of-scope。partial 表示只编码子集谓词；out 表示本参考模型未实现、
+20 encoded / 10 partial / 11 out-of-scope。partial 表示只编码子集谓词；out 表示本参考模型未实现、
 仍属 C3 缺口；partial/encoded/out 均未关闭。
 
 | parent | work | phase | status | note |
@@ -21,7 +21,7 @@ fencing、runtime/Gate、C4–C7 或成熟度。
 | G30-O016 | RG-W0016 | derive | encoded | predicate encoded |
 | G30-O017 | RG-W0017 | derive | encoded | predicate encoded |
 | G30-O026 | RG-W0026 | derive | encoded | predicate encoded |
-| G30-O027 | RG-W0027 | derive | encoded | predicate encoded |
+| G30-O027 | RG-W0027 | derive | partial | subset only |
 | G30-O029 | RG-W0029 | derive | encoded | predicate encoded |
 | G30-O030 | RG-W0030 | derive | encoded | predicate encoded |
 | G30-O031 | RG-W0031 | derive | encoded | predicate encoded |
@@ -33,7 +33,7 @@ fencing、runtime/Gate、C4–C7 或成熟度。
 | G30-O037 | RG-W0037 | derive | partial | subset only |
 | G30-O038 | RG-W0038 | derive | partial | subset only |
 | G30-O039 | RG-W0039 | derive | partial | subset only |
-| G30-O041 | RG-W0041 | derive | encoded | predicate encoded |
+| G30-O041 | RG-W0041 | derive | partial | subset only |
 | G30-O042 | RG-W0042 | derive | encoded | predicate encoded |
 | G30-O043 | RG-W0043 | derive | encoded | predicate encoded |
 | G30-O044 | RG-W0044 | derive | encoded | predicate encoded |
@@ -48,9 +48,9 @@ fencing、runtime/Gate、C4–C7 或成熟度。
 | G30-O183 | RG-W0183 | derive | out | not modeled |
 | G30-O184 | RG-W0184 | derive | out | not modeled |
 | G30-O188 | RG-W0188 | derive | out | not modeled |
-| G30-O209 | RG-W0209 | derive | partial | subset only |
+| G30-O209 | RG-W0209 | derive | out | not modeled |
 | G30-O210 | RG-W0210 | derive | partial | subset only |
-| G30-O220 | RG-W0220 | derive | partial | subset only |
+| G30-O220 | RG-W0220 | derive | out | not modeled |
 | G30-O231 | RG-W0231 | derive | encoded | predicate encoded |
 | G30-O232 | RG-W0232 | derive | encoded | predicate encoded |
 | G30-O233 | RG-W0233 | derive | encoded | predicate encoded |
@@ -59,9 +59,9 @@ fencing、runtime/Gate、C4–C7 或成熟度。
 
 ## What the model actually encodes
 
-- derive：kind/namespace/identity/revision/digest/source 必须存在；parent/source current；同 identity
+- derive：kind/namespace/identity/revision/digest/source 必须存在；parent/source/self current；同 identity
   不同 Ref → second-current-head。
-- claim：expected absence 必须为真。
+- claim：expected absence 必须为真；slot 已由另一 identity 占用 → slot-occupied。
 - successor：predecessor identity/revision/digest 必须匹配。
 - no_second_head：competing/stale/fork 任一真拒绝。
 - bounds：new 必须是 prior/upstream 的子集。
@@ -82,7 +82,7 @@ Python 3.9。
 ## Boundaries
 
 - reference model，不是真实执行；parent/source/identity 是 fixture premise。
-- 268 行 r30 Grant C3 全 open；41 父（22 encoded/10 partial）有本片子覆盖、9 父 out；本片未动
+- 268 行 r30 Grant C3 全 open；41 父（20 encoded/10 partial）有本片子覆盖、11 父 out；本片未动
   8,559 父；另 194 个 Grant 父不在本片内（create-spawn 141、source-read 26、postcreate 25、
   c3-meta 2）；其余 8,332 个其他域父仍 open。
 - 不可由本页提升 C3 完成、C4–C7、Gate、runtime 或生产成熟度。

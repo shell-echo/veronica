@@ -1,7 +1,8 @@
 # 实施切片计划索引
 
 [CT428 bp03r1 shape-only C3 reference model](CT428_BP03R1_C3.md)
-`in_progress`：bp03r1 579 父的 entry-only shape fixture 与 3 个测试（0 encoded/1 partial/578 out）；
+`accepted`（limited reference-model C3；C3 全域 open）：bp03r1 579 父的 entry-only shape fixture
+与 3 个测试（0 encoded/1 partial/578 out）；
 不声明真实 source/current、runtime/Gate 或成熟度。
 
 [CT427 bp03 core shape-only C3 reference model](CT427_BP03_CORE_C3.md)

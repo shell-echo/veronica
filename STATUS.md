@@ -1,5 +1,9 @@
 # Veronica 项目状态
 
+[CT391 bp00 kernel-boundaries/canonical-rules limited C3 reference model](plans/CT391_BP00_CANONICAL_C3.md)
+`in_progress`：bp00 kernel-boundaries 45 + canonical-rules 46 = 91 父的 reference-model（0 encoded/
+30 partial/61 out）与 5 个测试；不声明真实 source/current、读取、事务、fencing、runtime/Gate 或成熟度。
+
 [CT390 bp00 information-layers/eligibility limited C3 reference model](plans/CT390_BP00_LAYER_C3.md)
 `accepted`（limited reference-model C3；C3 全域 open）：bp00 information-layers 20 + eligibility
 24 = 44 父的 reference-model（0 encoded/31 partial/13 out）与 4 个测试。

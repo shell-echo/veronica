@@ -20,7 +20,7 @@ accepted r36 member03/09 等与 bp02 ADR；CT356 的 offering 73 父。
 
 `OfferingSelection`：bind、select、outcome_is_exact、not_authorization。
 
-测试 5 个 case：normal bind、missing binding、exact outcomes、unknown outcome、offering not
+测试 6 个 case：normal bind、missing binding、exact outcomes、unknown outcome、offering not
 authorization。
 
 ## Verification
@@ -31,10 +31,10 @@ Docker 本机不可用，按用户规则使用本机 Python 3.9。
 ## Non-goals and stop conditions
 
 不改 Blueprint/Contract 原表/部署。真实 source/current、合法读取、持久事务、物理 fencing、runtime/Gate、
-C4–C7 与成熟度继续未闭。模型与测试只证明 20 父的部分谓词、53 父 out。
+C4–C7 与成熟度继续未闭。模型与测试只证明 22 父的部分谓词、51 父 out。
 
-当前候选已生成：`bp02_offering.py`、`test_bp02_offering.py`、`README.md`，5 个 case 全 PASS；
-`R36_BP02_OFFERING_C3.md` 记录 73 父矩阵（7/13/53）。独立审查尚未完成，CT383 仍不能 accepted。
+当前候选已生成：`bp02_offering.py`、`test_bp02_offering.py`、`README.md`，6 个 case 全 PASS；
+`R36_BP02_OFFERING_C3.md` 记录 73 父矩阵（7/15/51）。独立审查尚未完成，CT383 仍不能 accepted。
 
 ## Rollback and residual risk
 

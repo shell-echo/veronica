@@ -23,12 +23,16 @@ class OfferingSelection:
     def __init__(self):
         pass
 
-    def bind(self, bindings):
-        if not isinstance(bindings, dict):
+    def bind(self, bindings, expected=None):
+        if not isinstance(bindings, dict) or expected is not None and not isinstance(expected, dict):
             raise Rejection("absent-dimension")
         for name in BINDINGS:
             if not bindings.get(name):
                 raise Rejection("binding-missing")
+        if expected is not None:
+            for name in BINDINGS:
+                if expected.get(name) != bindings.get(name):
+                    raise Rejection("binding-mismatch")
         return digest(["offering", [bindings[n] for n in BINDINGS]])
 
     def select(self, candidates, eligibility, preferences, tie_break):

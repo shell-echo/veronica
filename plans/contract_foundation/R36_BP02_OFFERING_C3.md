@@ -1,6 +1,7 @@
 # r36 bp02 offering/selection/completion limited C3 reference model
 
-本页记录 CT383 对 bp02 offering/selection/completion 73 父的 limited C3 reference model：载体精确绑定
+本页记录 CT383 对 bp02 offering/selection/completion 73 父的 limited C3 reference model（14 项为
+Capability/Model/Tool 三类 offering 的 union 覆盖，非单一载体）：载体精确绑定
 binding/CPPR/configuration/scope/input/output/model-role/capacity/completion/usage/model-revision/
 operation/side-effects/reconciliation；offering 不单独授予 execution authorization 或 fixed universal
 modality；outcome 精确为 selected/no-match/unresolved，不凭枚举赋权。不覆盖 73 父全部要求，也不声明
@@ -8,7 +9,7 @@ modality；outcome 精确为 selected/no-match/unresolved，不凭枚举赋权�
 
 ## Coverage（73 父逐项）
 
-7 encoded / 13 partial / 53 out-of-scope。判据：encoded = 专用谓词；partial = 仅通用前置/部分检查；
+7 encoded / 15 partial / 51 out-of-scope。判据：encoded = 专用谓词；partial = 仅通用前置/部分检查；
 out = 无代码路径；均未关闭。
 
 | parent | work | phase | status | note |
@@ -48,7 +49,7 @@ out = 无代码路径；均未关闭。
 | O-02-0606 | R5W-0561 | offering/selection/completion | out | not modeled |
 | O-02-0607 | R5W-0562 | offering/selection/completion | out | not modeled |
 | O-02-0608 | R5W-0563 | offering/selection/completion | out | not modeled |
-| O-02-0609 | R5W-0564 | offering/selection/completion | out | not modeled |
+| O-02-0609 | R5W-0564 | offering/selection/completion | partial | subset only |
 | O-02-0610 | R5W-0565 | offering/selection/completion | out | not modeled |
 | O-02-0611 | R5W-0566 | offering/selection/completion | out | not modeled |
 | O-02-0612 | R5W-0567 | offering/selection/completion | out | not modeled |
@@ -81,7 +82,7 @@ out = 无代码路径；均未关闭。
 | O-02-0639 | R5W-0594 | offering/selection/completion | out | not modeled |
 | O-02-0950 | R5W-0902 | offering/selection/completion | out | not modeled |
 | O-02-0951 | R5W-0903 | offering/selection/completion | out | not modeled |
-| O-02-0952 | R5W-0904 | offering/selection/completion | out | not modeled |
+| O-02-0952 | R5W-0904 | offering/selection/completion | partial | subset only |
 | O-02-0953 | R5W-0905 | offering/selection/completion | out | not modeled |
 | O-02-0954 | R5W-0906 | offering/selection/completion | out | not modeled |
 | O-02-0955 | R5W-0907 | offering/selection/completion | out | not modeled |
@@ -110,6 +111,7 @@ Python 3.9。
 ## Boundaries
 
 - reference model，不是真实执行；candidates/bindings 是 fixture premise。
-- 948 行 bp02 C3 全 open；73 父（7 encoded/13 partial）有本片子覆盖、53 父 out；本片未动 8,527 父；
-  其余 873 个 bp02 父（898 表内 − 73 = 825 + 48 provider 表）与 7,604 个非 bp02 父仍 open。
+- 948 行 bp02 C3 全 open；73 父（7 encoded/15 partial）有本片子覆盖、51 父 out；本片未动 8,527 父；
+  其余 873 个 bp02 父（948 − 50(CT382) − 73 = 825 表内 + 48 provider 表）与 7,604 个非 bp02 父仍
+  open。
 - 不可由本页提升 C3 完成、C4–C7、Gate、runtime 或生产成熟度。

@@ -35,6 +35,14 @@ def normal_bind():
 
 
 @case
+def replaced_binding_rejected():
+    expected = bindings()
+    changed = bindings(); changed["binding"] = "other"
+    expect("binding-mismatch", OfferingSelection().bind, changed, expected)
+    assert len(OfferingSelection().bind(bindings(), expected)) == 64
+
+
+@case
 def missing_binding():
     b = bindings(); del b["scope"]
     expect("binding-missing", OfferingSelection().bind, b)

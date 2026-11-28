@@ -17,8 +17,8 @@ marker/revision/END）。本页只表示 C2 当前处置与 C3 缺口登记，�
 
 162 source：157 literal_equal、5 blueprint_revision_or_current_edit；S130/S132/S145/S150/S151
 重锚到 ADR-BP03R2-001-R2 的 2287/2294/2395/2406/2407（+282）。current_owner 取 fact_owner，
-71 个占位 owner 加 `UNRESOLVED-OWNER:` 前缀，62 个 fact≠original-source 行加 original-source
-注记；current_applicability 逐父记录 phase/binding_role/subject/required_when。本 r36 表取代 r34_oad_disposition.csv 的当前语义。
+22 个明确未命名 owner 加 `UNRESOLVED-OWNER:` 前缀，43 个按 type 参数化保留；62 个 fact≠
+original-source 行加 original-source 注记；current_applicability 逐父记录 phase/binding_role/subject/required_when。本 r36 表取代 r34_oad_disposition.csv 的当前语义。
 
 ## 当前 phase 与边界
 
@@ -45,8 +45,9 @@ marker/revision/END）。本页只表示 C2 当前处置与 C3 缺口登记，�
 `G-r31-own-disposition`（16）、`G-r31-retained-grant`（11）、`G-r31-initial-create`（2）、
 `G-r31-trace-proof`（3）。
 
-10 个 guard 覆盖 378 父；c3-meta 1 父未挂 guard。guard 是 semantic-family 条件索引，不是 phase
-覆盖证明。混合 family 的 guard owner 写“各type原语义owner分别约束”，不冒充单一 writer。
+10 个 guard 覆盖 378 父；c3-meta 1 父未挂 guard。guard 是 phase 级条件索引（guard 父集合与
+phase 相等），不覆盖多 binding_role 的次条件；混合 family 的 guard owner 写“各type原语义owner
+分别约束”，不冒充单一 writer。
 
 ## 验证范围
 

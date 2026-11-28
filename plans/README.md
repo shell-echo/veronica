@@ -1,7 +1,7 @@
 # 实施切片计划索引
 
 [CT365 r31 OAD remaining parent semantics](CT365_R31_OAD_REMAINING_PARENT_SEMANTICS.md)
-`in_progress`：已建 r31 OAD 379 父的 disposition/work、162 source、9 guard（157 literal/5 edit），
+`in_progress`：已建 r31 OAD 379 父的 disposition/work、162 source、10 guard（157 literal/5 edit），
 保留 C3 开放，不把结构一致当作 C3 完成。
 
 [CT364 r33 provisioning remaining parent semantics](CT364_R33_PROVISIONING_REMAINING_PARENT_SEMANTICS.md)

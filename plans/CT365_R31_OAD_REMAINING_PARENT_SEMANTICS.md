@@ -41,9 +41,10 @@ source/work/parent/guard direct 列对、case not_executed、CSV UTF-8/LF/列宽
 `git diff --check`。两位未参与写入者审查精确 candidate。
 
 当前候选已生成：disposition 379 行×28 列、work 379 行×21 列、source 162 行×22 列、guard
-9 行×14 列；10 phase（disclosure 145、classification 53、ordinary-operation 43、handling 41、
+10 行×14 列；11 phase（disclosure 145、classification 53、ordinary-operation 43、handling 41、
 provision 34、original-proof 30、own-disposition 16、retained-grant 11、initial-create 2、
-c3-meta 4）；379 行全 open/not_executed；157 literal/5 edit；source↔work↔parent↔guard direct
+trace-proof 3、c3-meta 1）；379 行全 open/not_executed；157 literal/5 edit；source↔work↔parent↔
+guard direct
 列对、CSV UTF-8/LF/列宽/round-trip 均通过。独立审查尚未完成，CT365 仍不能 accepted。
 
 ## Rollback, deviations and residual risk

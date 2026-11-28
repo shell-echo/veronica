@@ -46,6 +46,14 @@ def lifecycle_requires_explicit_decision():
 
 
 @case
+def lifecycle_rejects_existence():
+    p = ProviderBindingLifecycle()
+    expect("existence-is-not-success", p.lifecycle, "current", True, True, False, False)
+    expect("existence-is-not-success", p.lifecycle, "current", True, False, True, False)
+    expect("existence-is-not-success", p.lifecycle, "current", True, False, False, True)
+
+
+@case
 def lifecycle_requires_current_inputs():
     expect("inputs-not-current", ProviderBindingLifecycle().lifecycle, "current", False)
 

@@ -8,7 +8,7 @@ source/current、读取、持久事务、fencing、runtime/Gate、C4–C7 或成
 
 ## Coverage（150 父逐项）
 
-0 encoded / 13 partial / 137 out-of-scope。判据：encoded = 专用谓词；partial = 仅通用前置/部分检查；
+0 encoded / 15 partial / 135 out-of-scope。判据：encoded = 专用谓词；partial = 仅通用前置/部分检查；
 out = 无代码路径；均未关闭。
 
 | parent | work | phase | status | note |
@@ -35,13 +35,13 @@ out = 无代码路径；均未关闭。
 | O-02-0201 | R5W-0193 | module/provider/skill-lifecycle | out | not modeled |
 | O-02-0202 | R5W-0194 | module/provider/skill-lifecycle | out | not modeled |
 | O-02-0203 | R5W-0195 | module/provider/skill-lifecycle | out | not modeled |
-| O-02-0204 | R5W-0196 | module/provider/skill-lifecycle | out | not modeled |
+| O-02-0204 | R5W-0196 | module/provider/skill-lifecycle | partial | subset only |
 | O-02-0205 | R5W-0197 | module/provider/skill-lifecycle | out | not modeled |
 | O-02-0206 | R5W-0198 | module/provider/skill-lifecycle | out | not modeled |
 | O-02-0207 | R5W-0199 | module/provider/skill-lifecycle | out | not modeled |
 | O-02-0208 | R5W-0200 | module/provider/skill-lifecycle | out | not modeled |
 | O-02-0209 | R5W-0201 | module/provider/skill-lifecycle | out | not modeled |
-| O-02-0210 | R5W-0202 | module/provider/skill-lifecycle | out | not modeled |
+| O-02-0210 | R5W-0202 | module/provider/skill-lifecycle | partial | subset only |
 | O-02-0211 | R5W-0203 | module/provider/skill-lifecycle | out | not modeled |
 | O-02-0435 | R5W-0427 | module/provider/skill-lifecycle | out | not modeled |
 | O-02-0436 | R5W-0428 | module/provider/skill-lifecycle | out | not modeled |
@@ -185,7 +185,7 @@ Python 3.9。
 ## Boundaries
 
 - reference model，不是真实执行；identity/current 是 fixture premise。
-- 948 行 bp02 C3 全 open；150 父（0 encoded/13 partial）有本片子覆盖、137 父 out；本片未动 8,450 父；
+- 948 行 bp02 C3 全 open；150 父（0 encoded/15 partial）有本片子覆盖、135 父 out；本片未动 8,450 父；
   其余 482 个 bp02 父（948 − 50 − 73 − 111 − 130 − 150 = 434 表内 + 48 provider 表）与 7,604 个
   非 bp02 父仍 open。
 - 不可由本页提升 C3 完成、C4–C7、Gate、runtime 或生产成熟度。

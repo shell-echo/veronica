@@ -30,9 +30,12 @@ class ProviderBindingLifecycle:
                 raise Rejection("private-id-not-binding")
         return digest(["binding", identity])
 
-    def lifecycle(self, explicit_decision, current_inputs):
+    def lifecycle(self, explicit_decision, current_inputs, process_exists=False,
+                  config_present=False, reachable=False):
         if explicit_decision is None or current_inputs is None:
             raise Rejection("absent-dimension")
+        if process_exists or config_present or reachable:
+            raise Rejection("existence-is-not-success")
         if not explicit_decision:
             raise Rejection("no-explicit-lifecycle-decision")
         if not current_inputs:

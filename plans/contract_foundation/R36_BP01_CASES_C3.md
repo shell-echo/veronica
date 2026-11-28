@@ -1,6 +1,6 @@
 # r36 bp01 required execution-state cases limited C3 reference model
 
-本页记录 CT404 对 bp01 **Required execution-state cases 45 组 150 父**（15×(1 正例+8 负例)+15 special=150）
+本页记录 CT404 对 bp01 **Required execution-state cases 45 组 150 父**（remaining 集合，非 member02 全部 required cases；15×(1 正例+8 负例)+15 special=150）
 的 limited C3 reference model：
 每个 case 有 exact case id、expected outcome（pass/reject/unresolved）与 observed outcome；outcome 不
 匹配拒绝；case 不构成 authority/maturity；unresolved 不得当作 pass。不覆盖 150 父全部要求，也不声明
@@ -8,7 +8,7 @@
 
 ## Coverage（150 父逐项）
 
-0 encoded / 150 partial / 0 out-of-scope。判据：partial = 通用前置/部分检查；均未关闭。
+0 encoded / 135 partial / 15 out-of-scope。判据：partial = 通用前置/部分检查；均未关闭。
 
 | parent | work | phase | status | note |
 |---|---|---|---|---|
@@ -132,21 +132,21 @@
 | O-01-0949 | BR36-P-0949 | Required execution-state cases / AgentRun.close case requirement | partial | generic precondition only |
 | O-01-0950 | BR36-P-0950 | Required execution-state cases / AgentRun.close case requirement | partial | generic precondition only |
 | O-01-0951 | BR36-P-0951 | Required execution-state cases / AgentRun.close case requirement | partial | generic precondition only |
-| O-01-0952 | BR36-P-0952 | Required execution-state cases / WorkOrder.create | partial | generic precondition only |
-| O-01-0953 | BR36-P-0953 | Required execution-state cases / WorkOrder.request-cancel | partial | generic precondition only |
-| O-01-0954 | BR36-P-0954 | Required execution-state cases / WorkOrder.begin-termination | partial | generic precondition only |
-| O-01-0955 | BR36-P-0955 | Required execution-state cases / WorkOrder.record-convergence | partial | generic precondition only |
-| O-01-0956 | BR36-P-0956 | Required execution-state cases / WorkOrder.close | partial | generic precondition only |
-| O-01-0957 | BR36-P-0957 | Required execution-state cases / AgentRun.create-root | partial | generic precondition only |
-| O-01-0959 | BR36-P-0959 | Required execution-state cases / AgentRun.activate | partial | generic precondition only |
-| O-01-0960 | BR36-P-0960 | Required execution-state cases / AgentRun.await | partial | generic precondition only |
-| O-01-0961 | BR36-P-0961 | Required execution-state cases / AgentRun.continue-wait | partial | generic precondition only |
-| O-01-0962 | BR36-P-0962 | Required execution-state cases / AgentRun.record-progress | partial | generic precondition only |
-| O-01-0964 | BR36-P-0964 | Required execution-state cases / AgentRun.request-suspend | partial | generic precondition only |
-| O-01-0965 | BR36-P-0965 | Required execution-state cases / AgentRun.confirm-suspend | partial | generic precondition only |
-| O-01-0967 | BR36-P-0967 | Required execution-state cases / AgentRun.request-stop | partial | generic precondition only |
-| O-01-0968 | BR36-P-0968 | Required execution-state cases / AgentRun.record-drain | partial | generic precondition only |
-| O-01-0969 | BR36-P-0969 | Required execution-state cases / AgentRun.close | partial | generic precondition only |
+| O-01-0952 | BR36-P-0952 | Required execution-state cases / WorkOrder.create | out | no-direct-check |
+| O-01-0953 | BR36-P-0953 | Required execution-state cases / WorkOrder.request-cancel | out | no-direct-check |
+| O-01-0954 | BR36-P-0954 | Required execution-state cases / WorkOrder.begin-termination | out | no-direct-check |
+| O-01-0955 | BR36-P-0955 | Required execution-state cases / WorkOrder.record-convergence | out | no-direct-check |
+| O-01-0956 | BR36-P-0956 | Required execution-state cases / WorkOrder.close | out | no-direct-check |
+| O-01-0957 | BR36-P-0957 | Required execution-state cases / AgentRun.create-root | out | no-direct-check |
+| O-01-0959 | BR36-P-0959 | Required execution-state cases / AgentRun.activate | out | no-direct-check |
+| O-01-0960 | BR36-P-0960 | Required execution-state cases / AgentRun.await | out | no-direct-check |
+| O-01-0961 | BR36-P-0961 | Required execution-state cases / AgentRun.continue-wait | out | no-direct-check |
+| O-01-0962 | BR36-P-0962 | Required execution-state cases / AgentRun.record-progress | out | no-direct-check |
+| O-01-0964 | BR36-P-0964 | Required execution-state cases / AgentRun.request-suspend | out | no-direct-check |
+| O-01-0965 | BR36-P-0965 | Required execution-state cases / AgentRun.confirm-suspend | out | no-direct-check |
+| O-01-0967 | BR36-P-0967 | Required execution-state cases / AgentRun.request-stop | out | no-direct-check |
+| O-01-0968 | BR36-P-0968 | Required execution-state cases / AgentRun.record-drain | out | no-direct-check |
+| O-01-0969 | BR36-P-0969 | Required execution-state cases / AgentRun.close | out | no-direct-check |
 | O-01-0970 | BR36-P-0970 | Required execution-state cases / one admitted creation/one root case requirement | partial | generic precondition only |
 | O-01-0971 | BR36-P-0971 | Required execution-state cases / atomic missing member case requirement | partial | generic precondition only |
 | O-01-0972 | BR36-P-0972 | Required execution-state cases / A/B/C separation case requirement | partial | generic precondition only |
@@ -182,6 +182,6 @@ Python 3.9。
 ## Boundaries
 
 - reference model，不是真实执行；case id/outcome 是 fixture premise。
-- 8,600 父 C3 全域 all open；150 父（0 encoded/150 partial）有本片子覆盖；本片未关闭任何父；其中
+- 8,600 父 C3 全域 all open；150 父（0 encoded/135 partial）有本片子覆盖、15 父 out；本片未关闭任何父；其中
   5,655 父尚无 matrix 入口（bp01 余 390）。
 - 不可由本页提升 C3 完成、C4–C7、Gate、runtime 或生产成熟度。

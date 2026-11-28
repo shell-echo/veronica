@@ -32,15 +32,16 @@ accepted r36 member01/02 与 bp01 ADR；bp01 remaining 的 150 case 父。
 C4–C7 与成熟度继续未闭。模型与测试只证明通用前置，150 父均为 partial。
 
 当前候选已生成：`bp01_cases.py`、`test_bp01_cases.py`、`README.md`，3 个 case 全 PASS；
-`R36_BP01_CASES_C3.md` 记录 150 父矩阵（0/150/0）。
+`R36_BP01_CASES_C3.md` 记录 150 父矩阵（0/135/15）。
 
 ## Acceptance
 
 - 结构 reviewer 在 `7b5031a0` 判 P1/P2=0；P3 已修：duplicate/blank case id 拒绝、3 个测试措辞、
   45 组构成说明。
-- 本切片只声明通用前置，150 父均为 partial、0 encoded；8,600 父 C3 全域全 open，本片未关闭任何父。
+- 本切片只声明通用前置（15 typed relation 父 out）；150 为 remaining 集合，非 member02 全部 required cases，135 父 partial、15 typed relation 父 out、0 encoded；8,600 父 C3 全域全 open，本片未关闭任何父。
 - P3 residual：unresolved 路径、guard 调用方自证、-O 假绿、5,655 继承口径；均不提升 C3。
-- C3 全域、真实 source/current、合法读取、持久事务、fencing、runtime/Gate 与生产成熟度未闭。
+- Deviations: none. C3 全域、真实 source/current、合法读取、持久事务、fencing、runtime/Gate 与
+  生产成熟度未闭。
 
 ## Rollback and residual risk
 

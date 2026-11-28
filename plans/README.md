@@ -2,7 +2,7 @@
 
 [CT404 bp01 required execution-state cases limited C3 reference model](CT404_BP01_CASES_C3.md)
 `accepted`（limited reference-model C3；C3 全域 open）：bp01 Required execution-state cases 150 父
-的 reference-model 与 3 个测试（0 encoded/150 partial/0 out）。
+（remaining 集合）的 reference-model 与 3 个测试（0 encoded/135 partial/15 out）。
 
 [CT403 bp01 lease-use/merge/transition limited C3 reference model](CT403_BP01_LEASE_C3.md)
 `accepted`（limited reference-model C3；C3 全域 open）：bp01 lease-use 13 + live profile 11 +

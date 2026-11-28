@@ -1,5 +1,9 @@
 # 实施切片计划索引
 
+[CT412 bp04 event append/read/operability limited C3 reference model](CT412_BP04_EVENT_C3.md)
+`in_progress`：bp04 event append/read/operability 75 父的 reference-model 与 5 个测试（0 encoded/
+0 partial/75 out）；不声明真实 source/current、runtime/Gate 或成熟度。
+
 [CT411 bp04 provider observation/delivery limited C3 reference model](CT411_BP04_PROVIDER_C3.md)
 `accepted`（limited reference-model C3；C3 全域 open）：bp04 provider observation/delivery 79 父
 的 reference-model 与 5 个测试（0 encoded/0 partial/79 out）。

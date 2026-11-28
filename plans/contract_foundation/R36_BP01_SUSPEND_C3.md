@@ -9,32 +9,10 @@ current + one-shot、close outcome precedence。不覆盖 78 父全部要求，�
 
 ## Coverage（78 父逐项）
 
-0 encoded / 78 partial / 0 out-of-scope。判据：partial = 通用前置/部分检查；均未关闭。
+0 encoded / 48 partial / 30 out-of-scope。判据：partial = 通用前置/部分检查；均未关闭。
 
 | parent | work | phase | status | note |
 |---|---|---|---|---|
-| O-01-0227 | BR36-P-0227 | Assignment producer and ordered allocation / assignment authority key | partial | subset only |
-| O-01-0228 | BR36-P-0228 | Assignment producer and ordered allocation / assignment authority key | partial | subset only |
-| O-01-0229 | BR36-P-0229 | Assignment producer and ordered allocation / assignment authority key | partial | subset only |
-| O-01-0230 | BR36-P-0230 | Assignment producer and ordered allocation / assignment authority key | partial | subset only |
-| O-01-0231 | BR36-P-0231 | Assignment producer and ordered allocation / assignment authority key | partial | subset only |
-| O-01-0232 | BR36-P-0232 | Assignment producer and ordered allocation / assignment authority key | partial | subset only |
-| O-01-0233 | BR36-P-0233 | Assignment producer and ordered allocation / assignment authority key | partial | subset only |
-| O-01-0234 | BR36-P-0234 | Assignment producer and ordered allocation / assignment authority key | partial | subset only |
-| O-01-0336 | BR36-P-0336 | Work admission, actual use and one-shot consumption / protected merge acceptance | partial | subset only |
-| O-01-0337 | BR36-P-0337 | Work admission, actual use and one-shot consumption / protected merge acceptance | partial | subset only |
-| O-01-0338 | BR36-P-0338 | Work admission, actual use and one-shot consumption / protected merge acceptance | partial | subset only |
-| O-01-0339 | BR36-P-0339 | Work admission, actual use and one-shot consumption / protected merge acceptance | partial | subset only |
-| O-01-0340 | BR36-P-0340 | Work admission, actual use and one-shot consumption / protected merge acceptance | partial | subset only |
-| O-01-0341 | BR36-P-0341 | Work admission, actual use and one-shot consumption / protected merge acceptance | partial | subset only |
-| O-01-0342 | BR36-P-0342 | Work admission, actual use and one-shot consumption / protected merge acceptance | partial | subset only |
-| O-01-0367 | BR36-P-0367 | Work admission, actual use and one-shot consumption / merged assignment consumption | partial | subset only |
-| O-01-0368 | BR36-P-0368 | Work admission, actual use and one-shot consumption / merged assignment consumption | partial | subset only |
-| O-01-0369 | BR36-P-0369 | Work admission, actual use and one-shot consumption / merged assignment consumption | partial | subset only |
-| O-01-0370 | BR36-P-0370 | Work admission, actual use and one-shot consumption / merged assignment consumption | partial | subset only |
-| O-01-0371 | BR36-P-0371 | Work admission, actual use and one-shot consumption / merged assignment consumption | partial | subset only |
-| O-01-0372 | BR36-P-0372 | Work admission, actual use and one-shot consumption / merged assignment consumption | partial | subset only |
-| O-01-0373 | BR36-P-0373 | Work admission, actual use and one-shot consumption / merged assignment consumption | partial | subset only |
 | O-01-0374 | BR36-P-0374 | Work admission, actual use and one-shot consumption / assignment consume CAS | partial | subset only |
 | O-01-0375 | BR36-P-0375 | Work admission, actual use and one-shot consumption / assignment consume CAS | partial | subset only |
 | O-01-0376 | BR36-P-0376 | Work admission, actual use and one-shot consumption / assignment consume CAS | partial | subset only |
@@ -83,22 +61,44 @@ current + one-shot、close outcome precedence。不覆盖 78 父全部要求，�
 | O-01-0697 | BR36-P-0697 | AgentRun transition matrix / AgentRun.confirm-suspend | partial | subset only |
 | O-01-0698 | BR36-P-0698 | AgentRun transition matrix / AgentRun.confirm-suspend | partial | subset only |
 | O-01-0699 | BR36-P-0699 | AgentRun transition matrix / AgentRun.confirm-suspend | partial | subset only |
-| O-01-1023 | BR36-P-1023 | Decision / derived Context result | partial | subset only |
-| O-01-1024 | BR36-P-1024 | Decision / derived Context result | partial | subset only |
-| O-01-1025 | BR36-P-1025 | Decision / derived Context result | partial | subset only |
-| O-01-1026 | BR36-P-1026 | Decision / derived Context result | partial | subset only |
-| O-01-1027 | BR36-P-1027 | Decision / derived Context result | partial | subset only |
-| O-01-1028 | BR36-P-1028 | Decision / derived Context result | partial | subset only |
-| O-01-1029 | BR36-P-1029 | Decision / derived Context result | partial | subset only |
-| O-01-1030 | BR36-P-1030 | Decision / derived Context result | partial | subset only |
+| O-01-0227 | BR36-P-0227 | Assignment producer and ordered allocation / assignment authority key | out | no-direct-check |
+| O-01-0228 | BR36-P-0228 | Assignment producer and ordered allocation / assignment authority key | out | no-direct-check |
+| O-01-0229 | BR36-P-0229 | Assignment producer and ordered allocation / assignment authority key | out | no-direct-check |
+| O-01-0230 | BR36-P-0230 | Assignment producer and ordered allocation / assignment authority key | out | no-direct-check |
+| O-01-0231 | BR36-P-0231 | Assignment producer and ordered allocation / assignment authority key | out | no-direct-check |
+| O-01-0232 | BR36-P-0232 | Assignment producer and ordered allocation / assignment authority key | out | no-direct-check |
+| O-01-0233 | BR36-P-0233 | Assignment producer and ordered allocation / assignment authority key | out | no-direct-check |
+| O-01-0234 | BR36-P-0234 | Assignment producer and ordered allocation / assignment authority key | out | no-direct-check |
+| O-01-0336 | BR36-P-0336 | Work admission, actual use and one-shot consumption / protected merge acceptance | out | no-direct-check |
+| O-01-0337 | BR36-P-0337 | Work admission, actual use and one-shot consumption / protected merge acceptance | out | no-direct-check |
+| O-01-0338 | BR36-P-0338 | Work admission, actual use and one-shot consumption / protected merge acceptance | out | no-direct-check |
+| O-01-0339 | BR36-P-0339 | Work admission, actual use and one-shot consumption / protected merge acceptance | out | no-direct-check |
+| O-01-0340 | BR36-P-0340 | Work admission, actual use and one-shot consumption / protected merge acceptance | out | no-direct-check |
+| O-01-0341 | BR36-P-0341 | Work admission, actual use and one-shot consumption / protected merge acceptance | out | no-direct-check |
+| O-01-0342 | BR36-P-0342 | Work admission, actual use and one-shot consumption / protected merge acceptance | out | no-direct-check |
+| O-01-0367 | BR36-P-0367 | Work admission, actual use and one-shot consumption / merged assignment consumption | out | no-direct-check |
+| O-01-0368 | BR36-P-0368 | Work admission, actual use and one-shot consumption / merged assignment consumption | out | no-direct-check |
+| O-01-0369 | BR36-P-0369 | Work admission, actual use and one-shot consumption / merged assignment consumption | out | no-direct-check |
+| O-01-0370 | BR36-P-0370 | Work admission, actual use and one-shot consumption / merged assignment consumption | out | no-direct-check |
+| O-01-0371 | BR36-P-0371 | Work admission, actual use and one-shot consumption / merged assignment consumption | out | no-direct-check |
+| O-01-0372 | BR36-P-0372 | Work admission, actual use and one-shot consumption / merged assignment consumption | out | no-direct-check |
+| O-01-0373 | BR36-P-0373 | Work admission, actual use and one-shot consumption / merged assignment consumption | out | no-direct-check |
+| O-01-1023 | BR36-P-1023 | Decision / derived Context result | out | no-direct-check |
+| O-01-1024 | BR36-P-1024 | Decision / derived Context result | out | no-direct-check |
+| O-01-1025 | BR36-P-1025 | Decision / derived Context result | out | no-direct-check |
+| O-01-1026 | BR36-P-1026 | Decision / derived Context result | out | no-direct-check |
+| O-01-1027 | BR36-P-1027 | Decision / derived Context result | out | no-direct-check |
+| O-01-1028 | BR36-P-1028 | Decision / derived Context result | out | no-direct-check |
+| O-01-1029 | BR36-P-1029 | Decision / derived Context result | out | no-direct-check |
+| O-01-1030 | BR36-P-1030 | Decision / derived Context result | out | no-direct-check |
 
 ## What the model checks (all shallow/partial)
 
-- confirm_suspend：证据 current、phase 合法。
-- transition：closed absorbing、from/to 允许集合。
-- completion：satisfied/failed 不冲突、conclusive。
-- cas_consume：expected==observed、one-shot。
-- outcome_precedence：succeeded/failed/cancelled 唯一。
+- confirm_suspend：证据 current、仅 suspending→suspended。
+- transition：AgentRun + WorkOrder phase、closed absorbing、from/to 允许集合。
+- completion：satisfied/failed 不冲突、必须 conclusive（all-false 拒绝）。
+- cas_consume：绑定 assignment、expected==observed、one-shot。
+- outcome_precedence：failed > cancelled > succeeded 顺序，all-false 拒绝。
 
 未编码：suspend 证据来源、authority key 绑定、completion criteria 的 exact 语义、merge acceptance/
 consumption 的具体谓词、crash recovery、close 的完整 terminal predicate。
@@ -113,6 +113,6 @@ Python 3.9。
 ## Boundaries
 
 - reference model，不是真实执行；evidence/phase 是 fixture premise。
-- 8,600 父 C3 全域 all open；78 父（0 encoded/78 partial）有本片子覆盖；本片未关闭任何父；其中
+- 8,600 父 C3 全域 all open；78 父（0 encoded/48 partial）有本片子覆盖、30 父 out；本片未关闭任何父；其中
   5,577 父尚无 matrix 入口（bp01 余 312）。
 - 不可由本页提升 C3 完成、C4–C7、Gate、runtime 或生产成熟度。

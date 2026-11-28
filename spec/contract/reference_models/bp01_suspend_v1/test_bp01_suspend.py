@@ -26,14 +26,16 @@ def expect(code, fn, *a, **k):
 @case
 def confirm_suspend():
     p = SuspendClose()
-    assert len(p.confirm_suspend(True, "suspending")) == 64
-    expect("not-current", p.confirm_suspend, False, "suspending")
+    assert len(p.confirm_suspend(True, "suspending", "suspended")) == 64
+    expect("confirm-suspend-edge-not-allowed", p.confirm_suspend, True, "closed", "suspended")
+    expect("not-current", p.confirm_suspend, False, "suspending", "suspended")
 
 
 @case
 def transition():
     p = SuspendClose()
     assert len(p.transition("suspending", "suspended", {("suspending", "suspended")})) == 64
+    assert len(p.transition("closing", "closed", {("closing", "closed")})) == 64
     expect("closed-absorbing", p.transition, "closed", "running", {("closed", "running")})
 
 
@@ -42,22 +44,24 @@ def completion():
     p = SuspendClose()
     assert len(p.completion(True, False, True)) == 64
     expect("conflicting-completion", p.completion, True, True, True)
-    expect("inconclusive-completion", p.completion, True, False, False)
+    expect("inconclusive-completion", p.completion, False, False, False)
 
 
 @case
 def cas_consume():
     p = SuspendClose()
-    assert len(p.cas_consume("k", 1, 1)) == 64
-    expect("already-consumed", p.cas_consume, "k", 1, 1)
-    expect("cas-mismatch", p.cas_consume, "k2", 1, 2)
+    assert len(p.cas_consume("asg", 1, 1)) == 64
+    expect("already-consumed", p.cas_consume, "asg", 1, 1)
+    expect("cas-mismatch", p.cas_consume, "asg2", 1, 2)
 
 
 @case
 def outcome_precedence():
     p = SuspendClose()
-    assert p.outcome_precedence(True, False, False) is True
-    expect("ambiguous-outcome", p.outcome_precedence, True, True, False)
+    assert p.outcome_precedence(False, True, True) == "failed"
+    assert p.outcome_precedence(False, False, True) == "cancelled"
+    assert p.outcome_precedence(True, False, False) == "succeeded"
+    expect("no-terminal-outcome", p.outcome_precedence, False, False, False)
 
 
 def main():

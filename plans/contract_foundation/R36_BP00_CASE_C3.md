@@ -77,7 +77,8 @@ out = 无代码路径；均未关闭。
 - visible_not_resolvable：resolvable 需 visible，dispatchable 需 resolvable。
 - stale_or_expired：authorization/lease 必须 current。
 - provider_not_applicable_ignored：Provider 自报不覆盖 accepted mapping。
-- observation_not_authority：Runtime/Telemetry 不得替代 authoritative state。
+- observation_not_authority：Runtime/Telemetry 不得替代 authoritative state（只表达不得提升，未编码
+  state unchanged/closure blocked 的结果语义）。
 - framework_id_not_identity：framework ID 不得当 identity。
 
 未编码：同 external user 跨 Tenant 的两 identity、service principal + invented Tenant、Principal-private

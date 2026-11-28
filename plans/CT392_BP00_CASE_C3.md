@@ -1,9 +1,9 @@
 # CT392 bp00 case-requirements/admission-execution limited C3 reference model
 
-`accepted`（limited reference-model C3；C3 全域仍 open）。目标：为 bp00 的 **case-requirements 40 + admission-execution-boundary 17 = 57 父**建立
-有限 C3 参考模型与测试：跨 Tenant/ClientApplication/Principal 隔离、visible/resolvable/dispatchable
-独立、expired/stale 拒绝、Provider 自报不构成适用性、Runtime/Telemetry 非 authority、framework ID
-非 identity。范围仅 reference model，不声明真实 source/current、读取、事务、fencing、runtime/Gate 或
+`accepted`（limited reference-model C3；C3 全域仍 open）。目标：为 bp00 的 **case-requirements 40 + admission-execution-boundary 17 = 57 父**建立有限 C3
+参考模型与测试（本模型只覆盖 case-requirements 的 8 父，admission 17 父全部 out）：跨 Tenant/
+ClientApplication/Principal 隔离、visible/resolvable/dispatchable 不得跳过、expired/stale 拒绝、
+Provider 自报不构成适用性、Runtime/Telemetry 非 authority、framework ID 非 identity。范围仅 reference model，不声明真实 source/current、读取、事务、fencing、runtime/Gate 或
 成熟度。
 
 ## Scope and ownership

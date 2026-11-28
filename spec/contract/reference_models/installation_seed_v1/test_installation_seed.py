@@ -30,11 +30,12 @@ def dims():
 def new():
     p = InstallationMandate()
     p.designate("external-commissioning", "external-delegation", True)
+    p.bind(dims())
     return p
 
 
 @case
-def normal_designate_and_check():
+def normal_designate_bind_check():
     p = new()
     assert p.one_installation(1) is True
     assert len(p.check("Lineage Authority", dims())) == 64
@@ -55,8 +56,23 @@ def designation_must_be_independent():
 
 @case
 def missing_dimension_not_wildcard():
-    d = dims(); del d["validity"]
-    expect("missing-dimension", new().check, "Lineage Authority", d)
+    p = InstallationMandate()
+    p.designate("a", "external-delegation", True)
+    d = dims(); d["validity"] = "*"
+    expect("missing-dimension", p.bind, d)
+
+
+@case
+def mismatch_rejected():
+    p = new()
+    d = dims(); d["environment"] = "other"
+    expect("dimension-mismatch", p.check, "Lineage Authority", d)
+    expect("dimension-mismatch", p.check, "BP03 Authorization Authority", d)
+
+
+@case
+def check_requires_authority_and_mandate():
+    expect("no-authority", InstallationMandate().check, "Lineage Authority", dims())
 
 
 @case
@@ -80,13 +96,28 @@ def claim_one_use_and_conflict():
 
 
 @case
-def seed_requires_claim_and_uninitialized():
+def seed_requires_claim_authority_and_uninitialized():
     p = new()
     p.claim("Lineage Authority", "c1", {"seed": 1})
     assert p.seed("Lineage Authority", "c1", {"seed": 1}, True) is True
+    expect("claim-consumed", p.seed, "Lineage Authority", "c1", {"seed": 1}, True)
     expect("unknown-claim", p.seed, "Lineage Authority", "c2", {"seed": 1}, True)
     expect("claim-payload-mismatch", p.seed, "Lineage Authority", "c1", {"seed": 2}, True)
-    expect("not-truly-uninitialized", p.seed, "Lineage Authority", "c1", {"seed": 1}, False)
+    p.claim("BP03 Authorization Authority", "c3", {"seed": 3})
+    expect("not-truly-uninitialized", p.seed, "BP03 Authorization Authority", "c3", {"seed": 3}, False)
+
+
+@case
+def seed_requires_designated_authority():
+    p = InstallationMandate()
+    p.claim("Lineage Authority", "c1", {"seed": 1})
+    expect("no-authority", p.seed, "Lineage Authority", "c1", {"seed": 1}, True)
+
+
+@case
+def authority_conflict_rejected():
+    p = new()
+    expect("authority-conflict", p.designate, "other", "external-delegation", True)
 
 
 def main():

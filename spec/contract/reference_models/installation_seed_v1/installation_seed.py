@@ -27,8 +27,9 @@ class InstallationMandate:
 
     def __init__(self):
         self.authority = None
+        self.bound = None
         self.claims = {}
-        self.conflicts = 0
+        self.used = set()
 
     def designate(self, authority, source, independent_of_target):
         if not authority:
@@ -37,6 +38,8 @@ class InstallationMandate:
             raise Rejection("delegation-not-provided")
         if not independent_of_target:
             raise Rejection("designation-not-independent")
+        if self.authority is not None and self.authority != authority:
+            raise Rejection("authority-conflict")
         self.authority = authority
         return True
 
@@ -45,13 +48,26 @@ class InstallationMandate:
             raise Rejection("not-one-installation")
         return True
 
+    def bind(self, dimensions):
+        if self.authority is None:
+            raise Rejection("no-authority")
+        for dim in DIMS:
+            if not dimensions.get(dim) or dimensions.get(dim) == "*":
+                raise Rejection("missing-dimension")
+        self.bound = {d: dimensions[d] for d in DIMS}
+        return True
+
     def check(self, owner, dimensions):
         if owner not in OWNERS:
             raise Rejection("unknown-owner")
+        if self.authority is None:
+            raise Rejection("no-authority")
+        if self.bound is None:
+            raise Rejection("no-mandate")
         for dim in DIMS:
-            if not dimensions.get(dim):
-                raise Rejection("missing-dimension")
-        return digest(["mandate", owner, [dimensions[d] for d in DIMS]])
+            if dimensions.get(dim) != self.bound[dim]:
+                raise Rejection("dimension-mismatch")
+        return digest(["mandate", owner, [self.bound[d] for d in DIMS]])
 
     def claim(self, owner, claim_id, payload):
         if owner not in OWNERS:
@@ -61,7 +77,6 @@ class InstallationMandate:
         key = (owner, claim_id)
         if key in self.claims:
             if self.claims[key] != payload:
-                self.conflicts += 1
                 raise Rejection("claim-conflict")
             return True
         self.claims[key] = payload
@@ -70,10 +85,15 @@ class InstallationMandate:
     def seed(self, owner, claim_id, payload, truly_uninitialized):
         if owner not in OWNERS:
             raise Rejection("unknown-owner")
+        if self.authority is None:
+            raise Rejection("no-authority")
         if (owner, claim_id) not in self.claims:
             raise Rejection("unknown-claim")
         if self.claims[(owner, claim_id)] != payload:
             raise Rejection("claim-payload-mismatch")
         if not truly_uninitialized:
             raise Rejection("not-truly-uninitialized")
+        if (owner, claim_id) in self.used:
+            raise Rejection("claim-consumed")
+        self.used.add((owner, claim_id))
         return True

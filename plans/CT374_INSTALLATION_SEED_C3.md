@@ -23,8 +23,9 @@ accepted r36 member01/04/11 与 installation ADR；CT358 的 before_seed 66 父�
 one_installation（恰为 1）、check（20 维 × Lineage/BP03，缺维 missing-dimension）、claim（同 payload
 幂等/异 payload 冲突）、seed（claim 存在、payload 匹配、truly_uninitialized）。
 
-测试 8 个 case：normal、no delegation、independent designation、missing dimension、unknown owner、
-one installation、claim one-use/conflict、seed claim/uninitialized。
+测试 12 个 case：normal、no delegation、independent designation、missing dimension、mismatch、check
+authority/mandate、unknown owner、one installation、claim one-use/conflict、seed claim/authority/
+uninitialized、authority conflict。
 
 ## Verification
 
@@ -36,8 +37,8 @@ Docker 本机不可用，按用户规则使用本机 Python 3.9。
 不改 Blueprint/Contract 原表/部署。真实 source/current、合法读取、持久事务、物理 fencing、runtime/Gate、
 C4–C7 与成熟度继续未闭。模型与测试只证明 66 父的部分谓词。
 
-当前候选已生成：`installation_seed.py`、`test_installation_seed.py`、`README.md`，8 个 case 全 PASS；
-`R36_INSTALLATION_SEED_C3.md` 记录 66 父矩阵（44/20/2）。独立审查尚未完成，CT374 仍不能 accepted。
+当前候选已生成：`installation_seed.py`、`test_installation_seed.py`、`README.md`，12 个 case 全 PASS；
+`R36_INSTALLATION_SEED_C3.md` 记录 66 父矩阵（43/21/2）。独立审查尚未完成，CT374 仍不能 accepted。
 
 ## Rollback and residual risk
 

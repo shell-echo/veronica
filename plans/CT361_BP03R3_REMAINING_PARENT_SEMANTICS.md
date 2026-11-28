@@ -1,6 +1,6 @@
 # CT361 BP03R3 剩余父当前语义处置
 
-`in_progress`。目标：按 accepted r36 当前规范处置 BP03R3（`bp03r3_obligations.csv`）890 父，
+`accepted`（C2 处置；C3 全 open）。目标：按 accepted r36 当前规范处置 BP03R3（`bp03r3_obligations.csv`）890 父，
 覆盖 member07 Untrusted Content/Skill/Artifact Security 与 4 个 BP03R3 ADR。全部行保持 C3 open
 与 case not executed。
 
@@ -46,7 +46,20 @@ round-trip、路径与 `git diff --check`。两位未参与写入者审查精确
 9 行×14 列；10 phase 合计 890（decision 384、artifact 93、skill 92、interpretation 90、
 content 68、directed 50、scope 44、ownership 37、fixtures 30、c3-meta 2）；30 case not_executed；
 890 行全 open/not_executed；242 literal/1 edit；source↔work↔parent↔guard direct 列对、CSV
-UTF-8/LF/列宽/round-trip 均通过。独立审查尚未完成，CT361 仍不能 accepted。
+UTF-8/LF/列宽/round-trip 均通过。
+
+## Acceptance
+
+- 两位未参与写入者的 independent reviewer 读取精确 candidate `6e6c93d0`：语义 P1/P2=0/0；
+  结构 P1/P2=0/0。
+- P1（890 行 subcoverage 统一虚假）已修复：逐行取 r34 原值（5 类，171 行无覆盖）。
+- P2（11 行 ADR phase、30 case owner、0757/0758 Data Handling、guard 覆盖、0856 UNKNOWN、
+  artifact 93 行、c3-meta）已修复。
+- 最终 candidate：890 父、16 列、243 source（242 literal/1 edit）、10 phase、9 guard（888 父，
+  c3-meta 2 未挂）、30 case not_executed、890 行全 open/not_executed。
+- P3 residual：0757/0758 owner 为整链、guard fixtures 分类、CT360 历史快照措辞。均不改变集合、
+  字节或 C2 状态。
+- C3 全 open；真实 source/current、合法读取、持久事务、fencing、runtime/Gate 与生产成熟度未闭。
 
 ## Rollback, deviations and residual risk
 

@@ -16,7 +16,7 @@ accepted r36 的 member07（Untrusted Content/Skill/Artifact Security）与 4 �
 [r36_bp03r3_guards.csv](traceability/r36_bp03r3_guards.csv)。
 
 243 source：242 literal_equal、1 blueprint_revision_or_current_edit（M07-U0003 revision
-0029→0036）；DECISIONS 按 ADR block + 行号定位。current_owner 取 authority_owner，另有 42 行按 subject/r34 覆盖（30 个 case 按 subject 落到
+0029→0036）；DECISIONS 按 ADR block + 行号定位。current_owner 取 authority_owner，另有 46 行按 subject/r34 覆盖（30 个 case 按 subject 落到
 Content/Interpretation/Skill/Artifact/directed owner；14 个未定位行标 UNKNOWN-C3-PENDING；
 0757/0758 补 BP03R2 Data Handling/BP03），current_applicability 逐父记录
 phase/binding_role/subject/applicability。existing_subcoverage 逐行保留 r34 原值（5 类），

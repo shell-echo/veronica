@@ -26,8 +26,18 @@ def expect(code, fn, *a, **k):
 @case
 def define():
     p = GateCatalog()
-    assert len(p.define("G1", "v1", "kernel", "current")) == 64
-    expect("unknown-status", p.define, "G1", "v1", "kernel", "unknown")
+    assert len(p.define("G1", "v1", "kernel")) == 64
+    expect("absent-dimension", p.define, "", "v1", "kernel")
+    expect("absent-dimension", p.define, "G1", "", "kernel")
+    expect("absent-dimension", p.define, "G1", "v1", "")
+
+
+@case
+def result():
+    p = GateCatalog()
+    assert len(p.result("failed", False)) == 64
+    assert len(p.result("unresolved", False)) == 64
+    expect("pass-needs-evidence", p.result, "passed", False)
 
 
 @case
@@ -40,8 +50,9 @@ def no_self_claim():
 @case
 def subject_branch():
     p = GateCatalog()
-    assert len(p.subject_branch("subject", "kernel")) == 64
-    expect("unknown-branch", p.subject_branch, "subject", "other")
+    for branch in ("contract_revision", "kernel_baseline_revision", "evaluation_subject_revision"):
+        assert len(p.subject_branch(branch)) == 64
+    expect("unknown-branch", p.subject_branch, "kernel")
 
 
 def main():

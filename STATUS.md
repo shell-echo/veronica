@@ -1,8 +1,8 @@
 # Veronica 项目状态
 
 [CT421 bp05 gate-catalog limited C3 reference model](plans/CT421_BP05_GATE_C3.md)
-`in_progress`：bp05 gate-catalog 128 父的 reference-model（0 encoded/0 partial/128 out）与 3 个
-测试；不声明真实 source/current、读取、事务、fencing、runtime/Gate 或成熟度。
+`accepted`（limited reference-model C3；C3 全域 open）：bp05 gate-catalog 128 父的
+reference-model（0 encoded/0 partial/128 out）与 4 个测试。
 
 [CT420 bp05 applicability limited C3 reference model](plans/CT420_BP05_APPLICABILITY_C3.md)
 `accepted`（limited reference-model C3；C3 全域 open）：bp05 applicability 141 父的

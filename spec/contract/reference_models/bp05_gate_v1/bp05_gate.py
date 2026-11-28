@@ -3,7 +3,19 @@
 import hashlib
 import json
 
-GATE_STATUSES = ("draft", "current", "superseded")
+BRANCHES = (
+    "contract_revision",
+    "application_dependency_lock_revision",
+    "application_baseline_revision",
+    "platform_integration_revision",
+    "extension_qualification_subject_revision",
+    "kernel_baseline_revision",
+    "module_package_revision",
+    "deployment_revision",
+    "evaluation_subject_revision",
+)
+
+RESULTS = ("passed", "failed", "unresolved")
 
 
 class Rejection(Exception):
@@ -21,15 +33,18 @@ class GateCatalog:
     def __init__(self):
         pass
 
-    def define(self, gate_id, version, scope, status):
+    def define(self, gate_id, version, scope):
         for value in (gate_id, version, scope):
             if not value:
                 raise Rejection("absent-dimension")
-        if status not in GATE_STATUSES:
-            raise Rejection("unknown-status")
-        if status == "current" and not version:
+        return digest(["define", gate_id, version, scope])
+
+    def result(self, outcome, verdict_evidence):
+        if outcome not in RESULTS or None in (verdict_evidence,):
             raise Rejection("absent-dimension")
-        return digest(["define", gate_id, version, scope, status])
+        if outcome == "passed" and not verdict_evidence:
+            raise Rejection("pass-needs-evidence")
+        return digest(["result", outcome])
 
     def no_self_claim(self, claimed_pass, evidence_present):
         if None in (claimed_pass, evidence_present):
@@ -38,9 +53,7 @@ class GateCatalog:
             raise Rejection("gate-pass-needs-evidence")
         return True
 
-    def subject_branch(self, subject_kind, branch):
-        if not subject_kind or not branch:
-            raise Rejection("absent-dimension")
-        if branch not in ("kernel", "witness", "application", "module"):
+    def subject_branch(self, branch):
+        if branch not in BRANCHES:
             raise Rejection("unknown-branch")
-        return digest(["branch", subject_kind, branch])
+        return digest(["branch", branch])

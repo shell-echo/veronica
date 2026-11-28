@@ -1,9 +1,10 @@
 # r36 bp05 gate-catalog limited C3 reference model
 
 本页记录 CT421 对 bp05 **gate-catalog 128 父**的 limited C3 reference model：gate 定义 identity/version/
-scope/status；pass 需 evidence、不能自报；subject branch 词表。不覆盖任何父专属要求（仅通用
+scope；GateResult passed/failed/unresolved（passed 需 evidence）；subject branch 为九分支封闭集合；
+不能自报 pass。权威：member11:101-130/180-217/318-345 + member12 + ADR-BP05-002-R1。不覆盖任何父专属要求（仅通用
 fixture），也不声明真实 source/current、读取、持久事务、fencing、runtime/Gate、C4–C7 或成熟度。
-权威：member10/ADR-BP05 系列。
+权威：member11（gate catalog/result/subject branch）+ member12 + ADR-BP05-002-R1；member10 仅背景。
 
 ## Coverage（128 父逐项）
 
@@ -143,11 +144,13 @@ fixture），也不声明真实 source/current、读取、持久事务、fencing
 
 ## What the model checks (all shallow/generic)
 
-- define：identity/version/scope/status 词表。
+- define：identity/version/scope 三字段（immutable）。
+- result：passed/failed/unresolved；passed 需 evidence。
 - no_self_claim：pass 需 evidence。
-- subject_branch：四 branch 词表。
+- subject_branch：九分支封闭集合。
 
-未编码：gate definition 的具体输入/证据 schema、catalog 版本管理、subject 分支条件。
+未编码：13 个 Gate 的封闭集合、每 Gate 的 subject branch 绑定、前驱依赖与 acyclicity、definition 的
+validity/revocation 规则、证据 schema。
 
 ## Tests
 
@@ -159,7 +162,7 @@ test_bp05_gate.py 3 个 case：define、self-claim、branch。
 ## Boundaries
 
 - reference model，不是真实执行；gate/scope 是 fixture premise。
-- 8,600 父 C3 全域 all open；bp05 remaining 805 父，本片覆盖 128 gate-catalog 父，余 536；128 父
+- 8,600 父 C3 全域 all open；bp05 remaining 805 父；扣除 CT420 applicability 141 与本片 128 后余 536；128 父
   全部 out（仅通用 fixture）；本片未关闭任何父；其余累计余量 4,178（去重 4,210；含 312 bp01 原父；
   按切片累计口径）。
 - 不可由本页提升 C3 完成、C4–C7、Gate、runtime 或生产成熟度。

@@ -69,12 +69,13 @@ subject Digest、review、isolation、cleanup、Gate/freeze 和 zero-target。te
 CT314 Provider 48 父仍是独立有限处置。其合成 Provider 子覆盖只适用于直接 Provider 父，不能
 覆盖余下 43 个 Provider reference/binding 父，也不能覆盖 Capability、Artifact、Transformation、
 Skill、Offering、Selection、Completion、Test、Qualification 或 Formal Admission 父项。
-source 表保留 5 个只承载 CT314 父链接的原 unit（M03-U0035、M09-U0012..U0014）作为输入背景；
+source 表保留 5 个只承载 CT314 父链接的原 unit（M03-U0035、M09-U0012..U0014、MD-U0610）作为输入背景；
 它们没有 BP02 direct/context work，不表示 CT314 子覆盖扇出到本片。
 
-所有 948 父的 `implementation_ref` 仍为 `none`，原 `definition_gap` 或 `blueprint_blocked`
-状态逐值保留。真实 issuer/source/current、合法 ordinary read、持久事务、Module/Skill/Provider
-producer、物理端点、runtime/Gate 和全域 C2/C3 仍未闭。C4 到 C7 和生产成熟度另行治理。
+所有 948 父的 `implementation_ref` 仍为 `none`，`definition_gap` 逐值保留；3 个
+`blueprint_blocked`（O-02-0759..0761）属于 CT314 的 48 Provider 父，不在本表。真实
+issuer/source/current、合法 ordinary read、持久事务、Module/Skill/Provider producer、物理端点、
+runtime/Gate 和全域 C2/C3 仍未闭。C4 到 C7 和生产成熟度另行治理。
 
 ## 验证范围
 
@@ -85,8 +86,9 @@ context 反向集合一致，94 architecture source case 对应 95 个 source-un
 使用 UTF-8/LF、固定列宽和 round-trip。所有结果只证明本片材料一致性，不证明 C3 case 执行或真实
 运行前提。
 
-phase 按当前来源的规范主题定位：member03 各 section、7 个 BP02 ADR 与 4 个 BP02R3 ADR 的
-decision 分别落到其领域；130 个 `case_requirement` 单列 architecture-cases。CT356 修正了
-BP02R3-002/003/004 的 28 个 ADR 行原先被误归 module/provider/skill-lifecycle 的 phase/owner
-（不改变 id、source、work 链接或 guard），其中 8 行归 offering/selection/completion、20 行归
-test/qualification/admission（含 zero-target baseline），与 member03 同名 public-target 父项一致。
+phase 按当前来源的规范主题定位。94 个精确 `source architecture case requirement`（非平台
+case owner，G-architecture-case）与 36 个 required architecture case
+（original_type_scoped_requirement，域 guard 与 exact BP02 owner）合计 130 个 case_requirement：
+计数相同但模型不同，不能合并语义。CT356 的 28 行修正是部分修正；独立审查仍发现 owner/phase
+冲突，见 [CT356 计划的 open findings](CT356_R36_BP02_REMAINING_PARENT_SEMANTICS.md#independent-review-findings-open)。
+本页不能作为 accepted 依据。

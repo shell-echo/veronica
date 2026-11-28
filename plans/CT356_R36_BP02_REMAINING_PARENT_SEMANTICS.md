@@ -55,12 +55,44 @@ BP02R3-001..004-R1 canonical blocks。bp02_sources.csv、bp02_obligations.csv �
 当前候选验证已完成结构检查。source 表 395 行、22 列，disposition 948 行、28 列，work 948 行、
 21 列，guard 6 行、14 列，inventory 13 行、9 列。所有 CSV 为 UTF-8/LF，source current_text
 与 r36 文件实际区间逐行一致，948 父与 work 一对一，94 个精确 source architecture case 对应
-95 个 source-unit 引用，130 个 case requirement 均保持 open/not_executed。11 个 current ADR
-canonical identity 已写入 `current_adr_id`，BP02-004-R2 与 BP02R3-001-R2 的旧 R1 identity
-只保留在 legacy `adr_id`。独立审查前的结构复审发现文档 phase 计数与 28 个 BP02R3 ADR 行
-phase/owner 误归，已修正：phase 现为 identity 245、artifact 220、module 140、offering 74、
-test 139、architecture-cases 130，严格集合与字节检查仍通过。独立审查尚未完成，CT356 仍不能
-标记 accepted。
+95 个 source-unit 引用，130 个 case requirement 均保持 open/not_executed。217 个 DECISIONS
+source 行全部按 canonical block 写入 `current_adr_id`（11 个有效 ADR；R2 块 23/13 行），旧 R1
+identity 只保留在 legacy `adr_id`。phase 现为 identity 245、artifact 220、module 140、
+offering 74、test 139、architecture-cases 130。独立审查已完成；结构项除已修项外通过，语义
+项仍有 P1/P2 未闭，CT356 不能标记 accepted。
+
+## Independent review findings (open)
+
+独立语义/结构审查读取 immutable candidate `6755ab4b`。结构 reviewer 结论 P1/P2/P3=0/1/4，
+语义 reviewer 结论 P1/P2/P3=1/5/7。以下未关闭即不得 accepted：
+
+- **P1-1 Provider reference/binding owner/phase**：33 父（O-02-0182..O-02-0212、
+  O-02-0797/O-02-0798）的 current_owner/phase 为 Capability Governance / identity，与 accepted
+  r36 明确 “Provider Lifecycle Authority is the sole Veronica writer of ProviderDefinitionRef /
+  ExternalProviderServiceRef / ProviderBindingRef”（member03:189-195、DECISIONS:1220-1226）
+  冲突；CT314 同族父的 current_owner 是 Provider Lifecycle Authority。
+- **P2-1 zero-target/interop 归属**：O-02-0745..O-02-0758、O-02-0969..O-02-0973 归 test owner，
+  与 member09:329-330 的 Capability Governance 选择冲突；O-02-0974/O-02-0975 的
+  Interoperability Mapping 归属仍归 test。
+- **P2-2 R3 alternatives/interop**：O-02-0933..O-02-0936 四条相同 alternatives predicate 分属
+  module/offering/test；R3-004 的 28 行修正不彻底。
+- **P2-3 common governed-decision**：O-02-0414..O-02-0434、O-02-0976 被收窄为 module owner，
+  与跨 owner common rule 及 G-artifact/G-offering guard 证据冲突。
+- **P2-4 deferred concerns**：O-02-0740..O-02-0744 归 test，缺少该 phase 依据。
+- **P3-1**：193/395 source unit 的 direct_work_ids 与 context_work_ids 有交集（CT314 为 0），
+  与 “direct/context 分开” 的表述不一致，放大了 context 边。
+- **P3-2**：22 个 qualification 父的 current_applicability 仍含 “当前r29显式zero target”，
+  与 current_revision=0036 并列时需说明它是原值逐字保留，不是 r36 重推导。
+- **P3-3**：O-02-0411/O-02-0412 的 artifact phase 与 “ownership/deferred surface” 来源段
+  缺少直接依据。
+- **P3-4**：130 个 case requirement 实为两种模型（94 非平台 case owner/G-architecture-case；
+  36 original_type_scoped_requirement/域 guard），计数相同但不能合并语义（已在
+  R36_BP02_DISPOSITION.md 说明）。
+
+已在本轮关闭：文档 phase 计数（245/220/140/74/139/130）、4→36 聚合计数、MD-U0610 清单、
+definition_gap 措辞、`current_adr_id` 184 行补全、948 行 replay “ordinary read lawful” 越界
+表述。上述 P1/P2 需要重新推导 owner/phase 边界（可能新增 Provider reference/binding 与
+common-rule phase），属于本片停止条件；CT356 保持 in_progress，不提交 accepted 状态。
 
 ## Handoff for the next agent
 
@@ -79,8 +111,12 @@ zero-target、replay/unknown/conflict 场景。复核 `current_adr_id`、source�
 （282/258/204/66/138）且漏 architecture-cases 行，已按 CSV 实测改为 245/220/140/74/139/130；
 (2) 同一 candidate 将 BP02R3-002/003/004 的 28 个 ADR decision 行归入
 module/provider/skill-lifecycle，与来源 ADR 主题及原 authority_owner 冲突，已按 ADR 主题改为
-offering 8 行、test 20 行（含 zero-target baseline），不动 id/source/work/guard；
+offering 8 行、test 20 行，不动 id/source/work/guard；其中 R3-004 的 zero-target 5 行与
+interop 2 行仍被独立审查列为 P2，未视为已闭合；
 (3) 同一 candidate 为同步 21 表计数改动了白名单外的 CT355 计划与 R36_BP04_DISPOSITION.md，
-仅措辞/盘点数，已纳入本计划偏差记录。
+仅措辞/盘点数，已纳入本计划偏差记录；
+(4) 结构复审后把 184 个 DECISIONS source 行的 current_adr_id 按 canonical block 补全，
+并把 948 行 replay 的 “ordinary read lawful” 改为 “independently governed and unproven”；
+(5) 本片在语义 P1/P2 未闭时停止于 in_progress，不产出 accepted 状态或新的全域 C2/C3 声明。
 原子穷尽、跨域传递闭包、全部 C3 规范边、真实 source/current/read、物理事务、runtime/Gate
 与 C4–C7 仍待，不能以 948 行或文档验证宣称全域完成。

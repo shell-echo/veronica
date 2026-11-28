@@ -40,7 +40,8 @@ canonical 边界、source/work/parent/guard direct 列对、case not_executed、
 round-trip、路径与 `git diff --check`。两位未参与写入者审查精确 candidate。
 
 当前候选已生成：disposition 268 行×28 列、work 268 行×21 列、source 102 行×22 列、guard
-5 行×14 列；5 phase（create-spawn 174、derive 39、source-read 26、admission 25、reconcile 4）；
+7 行×14 列；8 phase（create-spawn 141、derive 31、postcreate 27、source-read 26、admission 25、
+reconcile 11、authorization 5、c3-meta 2）；
 268 行全 open/not_executed；97 literal/5 edit；source↔work↔parent↔guard direct 列对、CSV
 UTF-8/LF/列宽/round-trip 均通过。独立审查尚未完成，CT362 仍不能 accepted。
 

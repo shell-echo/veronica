@@ -2,7 +2,7 @@
 
 本页记录 CT362 对 r30 Grant（`r30_grant_obligations.csv`）268 父的 r36 当前处置。输入是
 accepted r36 的 member01/02/04/11 与 ADR-BP03-001-R6。原 102 source unit（r30 基线）中 97 个在
-r36 逐字存在、5 个改写（member01 OA 行、member04 559-568、ADR R2→R6 的 marker/revision/END）。
+r36 逐字存在、5 个改写（member01 OA 行、member04 559-570、ADR R2→R6 的 marker/标题/revision/END）。
 本页只表示 C2 当前处置与 C3 缺口登记，不表示 C3 执行、真实 source/current、读取、事务、fencing
 或 runtime/Gate。
 
@@ -16,31 +16,45 @@ r36 逐字存在、5 个改写（member01 OA 行、member04 559-568、ADR R2→R
 [r36_r30_grant_guards.csv](traceability/r36_r30_grant_guards.csv)。
 
 102 source：97 literal_equal、5 blueprint_revision_or_current_edit；DECISIONS 按
-ADR-BP03-001-R6 block + 行号定位。原 17 列中的 phase 是 multi-value 原始阶段集，保留在
-`phase` 列；current_phase 取 semantic family，current_applicability 记录 family + 原始 phase。
-current_owner 取 fact_owner。
+ADR-BP03-001-R6 block + 行号定位。原 phase 是 multi-value 阶段集，保留在 `phase` 列；
+current_phase 按下列显式优先级归一为 family：
+
+`admission > source-read > authorization（仅当不含 create/spawn）> create-spawn > derive >
+postcreate > reconcile；`all` → c3-meta`。
+
+current_applicability 记录 family + original_phase。current_owner 取 fact_owner；20 个占位/角色
+owner 加 `UNRESOLVED-OWNER:` 前缀。work 表 13 列是原 17 列的重标注（requirement=field_or_predicate、
+title=subject、consumer=consumer、normal=required_when、single_fault=on_failure、
+applicability=current_applicability、current_owner=fact_owner）；unknown/replay/phase_error/
+remaining 是单一模板，不构成逐父 C3 分解。本 r36 表取代 r34_grant_disposition.csv 的当前语义。
 
 ## 当前 phase 与边界
 
 | phase | 父项数 | 语义边界 |
 |---|---:|---|
-| create-spawn | 174 | Creation/spawn 绑定 exact proposal、root/child identity、writer exclusion 与 one-use claim。 |
-| derive | 39 | Grant/root/child/successor derivation 保 exact identity/lineage/parent/acyclic authority。 |
+| create-spawn | 141 | Creation/spawn 绑定 exact proposal、root/child identity、writer exclusion 与 current grant consumption。 |
+| derive | 31 | Grant/root/child/successor derivation 保 exact identity/lineage/parent/acyclic authority。 |
+| postcreate | 27 | Post-create use 在自身边界消费 one exact current grant/leaf；不扩权/不 replay。 |
 | source-read | 26 | Protected source read 使用 exact current source/currentness/disclosure；不替代。 |
 | admission | 25 | Grant admission 使用 exact current admission/authorization decision；不自授/绕过。 |
-| reconcile | 4 | Reconcile/replay/authorization 保 committed facts 与 one exact current result；不二次 claim。 |
+| reconcile | 11 | Reconcile/replay 保 committed facts 与 one exact current result；不二次 claim。 |
+| authorization | 5 | OperationAuthorizationDecision consumption 使用 exact current audience/lineage；无隐藏跨 owner commit。 |
+| c3-meta | 2 | C3/canonical 规划行（`all`）；不是 r36 predicate，not executed。 |
 
 全部 268 行仍 `c3_status=open`、`case_status=not_executed`；case_requirement 保持 not_executed。
 
 ## Guard catalog
 
-`G-r30-create-spawn`（174 父）约束 creation/spawn。
-`G-r30-derive`（39 父）约束 grant/root/child/successor derivation。
+`G-r30-create-spawn`（141 父）约束 creation/spawn。
+`G-r30-derive`（31 父）约束 grant/root/child/successor derivation。
+`G-r30-postcreate`（27 父）约束 post-create use。
 `G-r30-source-read`（26 父）约束 protected source read。
 `G-r30-admission`（25 父）约束 grant admission。
-`G-r30-reconcile`（4 父）约束 reconcile/replay/authorization。
+`G-r30-reconcile`（11 父）约束 reconcile/replay。
+`G-r30-authorization`（5 父）约束 operation authorization consumption。
 
-5 个 guard 覆盖 268 父；它们是 semantic-family 条件索引，不是 phase 覆盖证明。
+7 个 guard 覆盖 266 父；c3-meta 2 父未建立跨域 guard。guard 是 semantic-family 条件索引，
+不是 phase 覆盖证明；混合 family 的 guard owner 写“各具体type原owner分别约束”，不冒充单一 writer。
 
 ## 验证范围
 
@@ -51,7 +65,7 @@ not_executed、CSV UTF-8/LF/固定列宽/round-trip、路径与 `git diff --chec
 
 ## 剩余风险
 
-work.normal/single_fault 取 required_when/on_failure，不是逐父 C3 oracle；原 phase 是
-multi-value，current_phase 是 semantic family 映射，二者都保留。真实 source/current、合法
+work 13 列为重标注，unknown/replay/phase_error/remaining 为模板；不是逐父 C3 oracle。原 phase
+是 multi-value，current_phase 是显式优先级 family 映射，二者都保留。真实 source/current、合法
 ordinary read、持久事务、物理 fencing、runtime/Gate 与全域 C2/C3 仍未闭；C4–C7 与生产成熟度
 另行治理。

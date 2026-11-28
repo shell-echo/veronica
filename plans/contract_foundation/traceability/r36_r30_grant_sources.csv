@@ -244,7 +244,7 @@ and, for a child, its direct parent's Run grant and the complete ancestor chain.
 Every bound dimension contracts all applicable upstream bounds. Missing required
 knowledge is unresolved, not an empty limit or an invented exemption.",literal_equal,RG-W0047|RG-W0048|RG-W0049|RG-W0050|RG-W0051|RG-W0052|RG-W0053|RG-W0054|RG-W0055|RG-W0056|RG-W0057|RG-W0058|RG-W0059|RG-W0060|RG-W0061|RG-W0062|RG-W0063|RG-W0064|RG-W0065|RG-W0066|RG-W0067|RG-W0068|RG-W0069|RG-W0070|RG-W0071|RG-W0072|RG-W0073|RG-W0074|RG-W0075|RG-W0076|RG-W0077|RG-W0081|RG-W0242|RG-W0243|RG-W0244|RG-W0245|RG-W0246|RG-W0247|RG-W0248,,Current source定位不证明真实 issuer/current/合法读取或C3完成。
 G30-S037,veronica-blueprint-kernel-v1-revision-0030,04_SECURITY_TENANCY_AND_DATA_GOVERNANCE.md,189,189,,metadata,metadata,,,结构/上下文定位，不新增运行fact,veronica-blueprint-kernel-v1-revision-0036,,04_SECURITY_TENANCY_AND_DATA_GOVERNANCE.md,557,557,### Planned targets and BP01 creation ordering,### Planned targets and BP01 creation ordering,literal_equal,,,Current source定位不证明真实 issuer/current/合法读取或C3完成。
-G30-S038,veronica-blueprint-kernel-v1-revision-0030,04_SECURITY_TENANCY_AND_DATA_GOVERNANCE.md,191,200,,normative,mapped,G30-O113|G30-O114|G30-O115|G30-O116|G30-O117|G30-O118|G30-O119|G30-O120|G30-O121|G30-O122|G30-O123|G30-O124,G30-C002|G30-C004|G30-C153|G30-C154|G30-C155|G30-C156|G30-C157|G30-C158|G30-C159|G30-C160|G30-C161|G30-C162|G30-C163|G30-C164,原文为准；本地追溯标签非平台identity,veronica-blueprint-kernel-v1-revision-0036,,04_SECURITY_TENANCY_AND_DATA_GOVERNANCE.md,559,568,"BP01 may prepare an authenticated immutable creation/spawn proposal binding the
+G30-S038,veronica-blueprint-kernel-v1-revision-0030,04_SECURITY_TENANCY_AND_DATA_GOVERNANCE.md,191,200,,normative,mapped,G30-O113|G30-O114|G30-O115|G30-O116|G30-O117|G30-O118|G30-O119|G30-O120|G30-O121|G30-O122|G30-O123|G30-O124,G30-C002|G30-C004|G30-C153|G30-C154|G30-C155|G30-C156|G30-C157|G30-C158|G30-C159|G30-C160|G30-C161|G30-C162|G30-C163|G30-C164,原文为准；本地追溯标签非平台identity,veronica-blueprint-kernel-v1-revision-0036,,04_SECURITY_TENANCY_AND_DATA_GOVERNANCE.md,559,570,"BP01 may prepare an authenticated immutable creation/spawn proposal binding the
 exact planned WorkOrder/root or child identities, existing parent where needed,
 lineage, actor, purpose, bounds, source command and expected-absence/current
 comparisons. This is a request, not a new execution fact or permission. BP01
@@ -253,7 +253,9 @@ callback or already issued grant cannot authenticate that proposal or prove a
 target exists. Grant derivation is BP03 governance under its verified commercial
 authority and current derivation policy; it does not depend on an operation
 authorization derived from the very grant being produced. No proposal or
-governance role supplies missing authority for protected source reads. Only the","BP01 may prepare an authenticated immutable creation/spawn proposal binding the
+governance role supplies missing authority for protected source reads. Only the
+explicit bounded OAD source-read rules above have independent current policy/
+original-owner admission; this grant-derivation role is not that read permission.","BP01 may prepare an authenticated immutable creation/spawn proposal binding the
 exact planned WorkOrder/root or child identities, existing parent where needed,
 lineage, actor, purpose, bounds, source command and expected-absence/current
 comparisons. This is a request, not a new execution fact or permission. BP01
@@ -438,7 +440,8 @@ package or verifying canonical Digests does not execute the scenarios, issue a
 grant, close a Contract proof gap or produce a GateResult.","These are architecture acceptance requirements. Listing them, validating this
 package or verifying canonical Digests does not execute the scenarios, issue a
 grant, close a Contract proof gap or produce a GateResult.",literal_equal,RG-W0239|RG-W0240,,Current source定位不证明真实 issuer/current/合法读取或C3完成。
-G30-S068,veronica-blueprint-kernel-v1-revision-0030,DECISIONS.md,1358,1359,ADR-BP03-001-R2,metadata,metadata,,,结构/上下文定位，不新增运行fact,veronica-blueprint-kernel-v1-revision-0036,ADR-BP03-001-R6,DECISIONS.md,1477,1477,<!-- ADR-CANONICAL-START:ADR-BP03-001-R6 -->,"<!-- ADR-CANONICAL-START:ADR-BP03-001-R2 -->
+G30-S068,veronica-blueprint-kernel-v1-revision-0030,DECISIONS.md,1358,1359,ADR-BP03-001-R2,metadata,metadata,,,结构/上下文定位，不新增运行fact,veronica-blueprint-kernel-v1-revision-0036,ADR-BP03-001-R6,DECISIONS.md,1477,1478,"<!-- ADR-CANONICAL-START:ADR-BP03-001-R6 -->
+## Commercial projection admission and authoritative grant contraction","<!-- ADR-CANONICAL-START:ADR-BP03-001-R2 -->
 ## Commercial projection admission and authoritative grant contraction",blueprint_revision_or_current_edit,,,Current source定位不证明真实 issuer/current/合法读取或C3完成。
 G30-S069,veronica-blueprint-kernel-v1-revision-0030,DECISIONS.md,1361,1362,ADR-BP03-001-R2,metadata,metadata,,,结构/上下文定位，不新增运行fact,veronica-blueprint-kernel-v1-revision-0036,ADR-BP03-001-R6,DECISIONS.md,1480,1481,"- Decision Revision identity: `ADR-BP03-001-R6`
 - Owner: BP03 Authorization Authority","- Decision Revision identity: `ADR-BP03-001-R2`

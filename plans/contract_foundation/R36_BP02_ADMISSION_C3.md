@@ -8,14 +8,14 @@ runtime/Gate、C4–C7 或成熟度。
 
 ## Coverage（111 父逐项）
 
-3 encoded / 18 partial / 90 out-of-scope。判据：encoded = 专用谓词；partial = 仅通用前置/部分检查；
+3 encoded / 17 partial / 91 out-of-scope。判据：encoded = 专用谓词；partial = 仅通用前置/部分检查；
 out = 无代码路径；均未关闭。
 
 | parent | work | phase | status | note |
 |---|---|---|---|---|
 | O-02-0640 | R5W-0595 | test/qualification/admission | encoded | dedicated predicate |
 | O-02-0641 | R5W-0596 | test/qualification/admission | partial | subset only |
-| O-02-0642 | R5W-0597 | test/qualification/admission | partial | subset only |
+| O-02-0642 | R5W-0597 | test/qualification/admission | out | not modeled |
 | O-02-0643 | R5W-0598 | test/qualification/admission | partial | subset only |
 | O-02-0644 | R5W-0599 | test/qualification/admission | partial | subset only |
 | O-02-0645 | R5W-0600 | test/qualification/admission | partial | subset only |
@@ -130,7 +130,7 @@ out = 无代码路径；均未关闭。
 - bind：18 项绑定非空；expected 逐项比对，替换 → binding-mismatch。
 - admit：outcome 三态；证据不完整/非 current → unresolved。
 - unresolved_not_permit：unresolved 不得声称 admitted。
-- synthetic_scope：production use 无条件拒绝（restricted test 不能授权生产流量）。
+- synthetic_scope：production use 无条件拒绝；purpose 必须为 exact synthetic test purpose。
 
 未编码：package/external-service 身份、Provider ref、license/supply-chain/security review 的 current
 证明、isolation/Credential/data/network/file/process/resource limits 的实际约束、fixture 真实性、
@@ -147,6 +147,6 @@ Python 3.9。
 ## Boundaries
 
 - reference model，不是真实执行；bindings/evidence 是 fixture premise。
-- 948 行 bp02 C3 全 open；111 父（3 encoded/18 partial）有本片子覆盖、90 父 out；本片未动 8,489 父；
+- 948 行 bp02 C3 全 open；111 父（3 encoded/17 partial）有本片子覆盖、91 父 out；本片未动 8,489 父；
   其余 762 个 bp02 父（948 − 50 − 73 − 111 = 714 表内 + 48 provider 表）与 7,604 个非 bp02 父仍 open。
 - 不可由本页提升 C3 完成、C4–C7、Gate、runtime 或生产成熟度。

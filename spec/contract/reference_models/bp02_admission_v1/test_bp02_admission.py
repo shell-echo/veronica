@@ -75,6 +75,7 @@ def synthetic_scope_excludes_production():
     assert p.synthetic_scope(False, True) is True
     expect("synthetic-cannot-authorize-production", p.synthetic_scope, True, True)
     expect("synthetic-cannot-authorize-production", p.synthetic_scope, True, False)
+    expect("synthetic-purpose-required", p.synthetic_scope, False, False)
 
 
 def main():

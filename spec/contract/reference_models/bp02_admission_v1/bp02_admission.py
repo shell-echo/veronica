@@ -58,4 +58,6 @@ class QualificationAdmission:
             raise Rejection("absent-dimension")
         if production_use:
             raise Rejection("synthetic-cannot-authorize-production")
+        if not purpose_is_synthetic:
+            raise Rejection("synthetic-purpose-required")
         return True

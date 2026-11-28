@@ -31,10 +31,10 @@ unresolved not permit、synthetic purpose。
 ## Non-goals and stop conditions
 
 不改 Blueprint/Contract 原表/部署。真实 source/current、合法读取、持久事务、物理 fencing、runtime/Gate、
-C4–C7 与成熟度继续未闭。模型与测试只证明 21 父的部分谓词、90 父 out。
+C4–C7 与成熟度继续未闭。模型与测试只证明 20 父的部分谓词、91 父 out。
 
 当前候选已生成：`bp02_admission.py`、`test_bp02_admission.py`、`README.md`，7 个 case 全 PASS；
-`R36_BP02_ADMISSION_C3.md` 记录 111 父矩阵（3/18/90）。独立审查尚未完成，CT384 仍不能 accepted。
+`R36_BP02_ADMISSION_C3.md` 记录 111 父矩阵（3/17/91）。独立审查尚未完成，CT384 仍不能 accepted。
 
 ## Rollback and residual risk
 

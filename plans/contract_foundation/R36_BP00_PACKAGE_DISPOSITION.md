@@ -2,7 +2,7 @@
 
 本页记录 CT366 对 bp00 的 206 个仅早期父（`r34_package_disposition.csv` 的 206 个 O-00-*）的 r36
 当前处置。源 unit 复用 accepted CT357 的 `r36_bp00_sources.csv`（252 个被 206 父引用的 unit，
-已逐字重锚 r36）。本页只表示 C2 当前处置与 C3 缺口登记，不表示 C3 执行、真实 source/current、
+250 有非空 r36 锚点 + 2 superseded/context）。本页只表示 C2 当前处置与 C3 缺口登记，不表示 C3 执行、真实 source/current、
 读取、事务、fencing 或 runtime/Gate。
 
 ## 范围与表
@@ -15,8 +15,8 @@ source 表是 [r36_bp00_package_sources.csv](traceability/r36_bp00_package_sourc
 
 252 source 均来自 r36_bp00_sources：250 个有非空 r36 锚点（236 literal + 14 edit），2 个
 （MR-U0002/MR-U0003）为 superseded/removed、仅 context、不 direct；影响 O-00-1035/0491/0978。
-current_owner 取 BP00 architecture authority（snapshot packaging scope），current_applicability
-逐父记录 phase/binding_role/subject/applicability。
+current_owner 取 BP00 architecture authority（201 行 snapshot packaging scope + 5 行 Contract scope），
+current_applicability 逐父记录 phase/binding_role/subject/required_when。
 
 ## 当前 phase 与边界
 
@@ -34,7 +34,7 @@ current_owner 取 BP00 architecture authority（snapshot packaging scope），cu
 `G-pkg-adr-metadata`（141 父）、`G-pkg-fixtures`（38）、`G-pkg-package-boundary`（27）。
 
 3 个 guard 覆盖 206 父；各自有 family 专属 owner/normal/single_fault（ADR content、fixtures、package boundary）；
-8 个 source 同时出现在 adr-metadata 与 package-boundary guard，guard source 索引非 phase 互斥。
+7 个 source 同时出现在 adr-metadata 与 package-boundary guard，guard source 索引非 phase 互斥。
 
 ## 验证范围
 

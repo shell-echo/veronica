@@ -67,7 +67,8 @@ not_executed、CSV UTF-8/LF/固定列宽/round-trip、路径与 `git diff --chec
 
 ## 剩余风险
 
-work 13 列为重标注，unknown/replay/phase_error/remaining 为模板；不是逐父 C3 oracle。原 phase
+work 8 列逐值复制原 17 列，unknown/replay/phase_error/remaining/existing_subcoverage 5 列为模板；
+不是逐父 C3 oracle。原 phase
 是 multi-value，current_phase 是显式优先级 family 映射，二者都保留。真实 source/current、合法
 ordinary read、持久事务、物理 fencing、runtime/Gate 与全域 C2/C3 仍未闭；C4–C7 与生产成熟度
 另行治理。

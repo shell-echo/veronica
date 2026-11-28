@@ -20,7 +20,7 @@ accepted r36 的 member01/04/11 与 ADR-BP03-001-R6。原 119 source unit（r33 
 逐字存在、5 个改写（member01 OA 行、ADR R5→R6 的 marker/revision/provisioning 段/END）。
 190 父按原 phase（before_prepare、disclosure、prior_inputs、future_acceptance、provision_evaluate、
 local_commit、retry/recovery、design_boundary、commit_revalidate、delivery、prepare、audit）归一。
-r36 新增的 bounded commissioning profile（DECISIONS:1592-1625、member04:179-283）不在本片，
+r36 新增的 bounded commissioning profile（DECISIONS:1592-1624、member04:179-287）不在本片，
 由 r36_installation_* 覆盖。
 
 ## Required behavior and completion criteria

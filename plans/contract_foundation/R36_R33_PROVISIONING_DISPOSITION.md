@@ -17,7 +17,7 @@ guard 表是 [r36_r33_provisioning_guards.csv](traceability/r36_r33_provisioning
 
 119 source：114 literal_equal、5 blueprint_revision_or_current_edit；DECISIONS 按
 ADR-BP03-001-R6 block + 行号定位。current_owner 取 fact_owner，其中 62 个 placeholder 行改用
-r34 current_owner_boundary；current_applicability 逐父记录 phase/binding_role/subject/
+r34 current_owner_boundary（已按 r36 member04:336-341 生产者边界复核）；current_applicability 逐父记录 phase/binding_role/subject/
 required_when + route_scope（只在本原供给 route 及本叶 phase 适用，不把缺 prior root 扩大为独立
 commissioning）。本 r36 表取代 r34_provisioning_disposition.csv 的当前语义。
 
@@ -34,7 +34,7 @@ commissioning）。本 r36 表取代 r34_provisioning_disposition.csv 的当前�
 | retry-recovery | 9 | Retry/rotation/recovery 保 committed facts 与 exact current；不重放 effect。 |
 | design-boundary | 9 | Design boundary 分离 Contract/fixture 与实际实现；不提升 maturity。 |
 | commit-revalidate | 7 | Commit 前重验 exact current；stale/unknown 阻断。 |
-| delivery | 4 | Delivery 把 exact result 交给 exact consumer；不扩权。 |
+| delivery | 4 | Transport/delivery 只把 selected original inputs 交给 exact provisioning consumer；不授领域 authority。 |
 | prepare | 3 | Prepare 只写自己的 preparation facts；不 admission。 |
 | audit-convergence | 2 | Audit convergence 保 observed facts；不转移 authority。 |
 
@@ -62,7 +62,7 @@ not_executed、CSV UTF-8/LF/固定列宽/round-trip、路径与 `git diff --chec
 ## 剩余风险
 
 work.normal/single_fault 取 required_when/on_failure；unknown/replay/phase_error/remaining 为模板，
-不是逐父 C3 oracle。r36 新增的 bounded commissioning profile（DECISIONS:1592-1625、member04:179-283）
+不是逐父 C3 oracle。r36 新增的 bounded commissioning profile（DECISIONS:1592-1624、member04:179-287）
 不在本片，由 r36_installation_* 覆盖。真实 source/current、
 合法 ordinary read、持久事务、物理 fencing、runtime/Gate 与全域 C2/C3 仍未闭；C4–C7 与生产
 成熟度另行治理。

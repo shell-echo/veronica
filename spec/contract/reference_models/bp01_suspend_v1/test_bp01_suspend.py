@@ -50,8 +50,9 @@ def completion():
 @case
 def cas_consume():
     p = SuspendClose()
-    assert len(p.cas_consume("asg", 1, 1)) == 64
-    expect("already-consumed", p.cas_consume, "asg", 1, 1)
+    first = p.cas_consume("asg", 1, 1)
+    assert len(first) == 64
+    assert p.cas_consume("asg", 1, 1) == first
     expect("cas-mismatch", p.cas_consume, "asg2", 1, 2)
 
 

@@ -2,14 +2,14 @@
 
 本页记录 CT405 对 bp01 剩余 10 个 phase（confirm-suspend、continue-wait、authority key、completion
 evaluation、WorkOrder.close、derived result、protected merge acceptance、merged assignment
-consumption、assignment consume CAS、confirm-suspend）共 78 父的 limited C3 reference model：suspend
+consumption、assignment consume CAS、confirm-suspend）共 85 父（含 close outcome precedence 7 父）的 limited C3 reference model：suspend
 证据 current、transition from/to/closed absorbing、completion conclusive 且不冲突、CAS expected
 current + one-shot、close outcome precedence。不覆盖 78 父全部要求，也不声明真实 source/current、
 读取、持久事务、fencing、runtime/Gate、C4–C7 或成熟度。
 
 ## Coverage（78 父逐项）
 
-0 encoded / 48 partial / 30 out-of-scope。判据：partial = 通用前置/部分检查；均未关闭。
+0 encoded / 47 partial / 38 out-of-scope。判据：partial = 通用前置/部分检查；均未关闭。
 
 | parent | work | phase | status | note |
 |---|---|---|---|---|
@@ -37,18 +37,10 @@ current + one-shot、close outcome precedence。不覆盖 78 父全部要求，�
 | O-01-0475 | BR36-P-0475 | State and immutable inputs / completion evaluation | partial | subset only |
 | O-01-0476 | BR36-P-0476 | State and immutable inputs / completion evaluation | partial | subset only |
 | O-01-0477 | BR36-P-0477 | State and immutable inputs / completion evaluation | partial | subset only |
-| O-01-0568 | BR36-P-0568 | WorkOrder transition matrix / WorkOrder.close | partial | subset only |
-| O-01-0569 | BR36-P-0569 | WorkOrder transition matrix / WorkOrder.close | partial | subset only |
 | O-01-0578 | BR36-P-0578 | AgentRun transition matrix / AgentRun.continue-wait | partial | subset only |
 | O-01-0579 | BR36-P-0579 | AgentRun transition matrix / AgentRun.continue-wait | partial | subset only |
 | O-01-0586 | BR36-P-0586 | AgentRun transition matrix / AgentRun.confirm-suspend | partial | subset only |
 | O-01-0587 | BR36-P-0587 | AgentRun transition matrix / AgentRun.confirm-suspend | partial | subset only |
-| O-01-0625 | BR36-P-0625 | WorkOrder transition matrix / WorkOrder.close | partial | subset only |
-| O-01-0626 | BR36-P-0626 | WorkOrder transition matrix / WorkOrder.close | partial | subset only |
-| O-01-0627 | BR36-P-0627 | WorkOrder transition matrix / WorkOrder.close | partial | subset only |
-| O-01-0628 | BR36-P-0628 | WorkOrder transition matrix / WorkOrder.close | partial | subset only |
-| O-01-0629 | BR36-P-0629 | WorkOrder transition matrix / WorkOrder.close | partial | subset only |
-| O-01-0630 | BR36-P-0630 | WorkOrder transition matrix / WorkOrder.close | partial | subset only |
 | O-01-0674 | BR36-P-0674 | AgentRun transition matrix / AgentRun.continue-wait | partial | subset only |
 | O-01-0675 | BR36-P-0675 | AgentRun transition matrix / AgentRun.continue-wait | partial | subset only |
 | O-01-0676 | BR36-P-0676 | AgentRun transition matrix / AgentRun.continue-wait | partial | subset only |
@@ -61,6 +53,13 @@ current + one-shot、close outcome precedence。不覆盖 78 父全部要求，�
 | O-01-0697 | BR36-P-0697 | AgentRun transition matrix / AgentRun.confirm-suspend | partial | subset only |
 | O-01-0698 | BR36-P-0698 | AgentRun transition matrix / AgentRun.confirm-suspend | partial | subset only |
 | O-01-0699 | BR36-P-0699 | AgentRun transition matrix / AgentRun.confirm-suspend | partial | subset only |
+| O-01-0775 | BR36-P-0775 | Termination, cancellation and recovery races / close outcome precedence | partial | subset only |
+| O-01-0776 | BR36-P-0776 | Termination, cancellation and recovery races / close outcome precedence | partial | subset only |
+| O-01-0777 | BR36-P-0777 | Termination, cancellation and recovery races / close outcome precedence | partial | subset only |
+| O-01-0778 | BR36-P-0778 | Termination, cancellation and recovery races / close outcome precedence | partial | subset only |
+| O-01-0779 | BR36-P-0779 | Termination, cancellation and recovery races / close outcome precedence | partial | subset only |
+| O-01-0780 | BR36-P-0780 | Termination, cancellation and recovery races / close outcome precedence | partial | subset only |
+| O-01-0781 | BR36-P-0781 | Termination, cancellation and recovery races / close outcome precedence | partial | subset only |
 | O-01-0227 | BR36-P-0227 | Assignment producer and ordered allocation / assignment authority key | out | no-direct-check |
 | O-01-0228 | BR36-P-0228 | Assignment producer and ordered allocation / assignment authority key | out | no-direct-check |
 | O-01-0229 | BR36-P-0229 | Assignment producer and ordered allocation / assignment authority key | out | no-direct-check |
@@ -83,6 +82,14 @@ current + one-shot、close outcome precedence。不覆盖 78 父全部要求，�
 | O-01-0371 | BR36-P-0371 | Work admission, actual use and one-shot consumption / merged assignment consumption | out | no-direct-check |
 | O-01-0372 | BR36-P-0372 | Work admission, actual use and one-shot consumption / merged assignment consumption | out | no-direct-check |
 | O-01-0373 | BR36-P-0373 | Work admission, actual use and one-shot consumption / merged assignment consumption | out | no-direct-check |
+| O-01-0568 | BR36-P-0568 | WorkOrder transition matrix / WorkOrder.close | out | no-direct-check |
+| O-01-0569 | BR36-P-0569 | WorkOrder transition matrix / WorkOrder.close | out | no-direct-check |
+| O-01-0625 | BR36-P-0625 | WorkOrder transition matrix / WorkOrder.close | out | no-direct-check |
+| O-01-0626 | BR36-P-0626 | WorkOrder transition matrix / WorkOrder.close | out | no-direct-check |
+| O-01-0627 | BR36-P-0627 | WorkOrder transition matrix / WorkOrder.close | out | no-direct-check |
+| O-01-0628 | BR36-P-0628 | WorkOrder transition matrix / WorkOrder.close | out | no-direct-check |
+| O-01-0629 | BR36-P-0629 | WorkOrder transition matrix / WorkOrder.close | out | no-direct-check |
+| O-01-0630 | BR36-P-0630 | WorkOrder transition matrix / WorkOrder.close | out | no-direct-check |
 | O-01-1023 | BR36-P-1023 | Decision / derived Context result | out | no-direct-check |
 | O-01-1024 | BR36-P-1024 | Decision / derived Context result | out | no-direct-check |
 | O-01-1025 | BR36-P-1025 | Decision / derived Context result | out | no-direct-check |
@@ -113,6 +120,6 @@ Python 3.9。
 ## Boundaries
 
 - reference model，不是真实执行；evidence/phase 是 fixture premise。
-- 8,600 父 C3 全域 all open；78 父（0 encoded/48 partial）有本片子覆盖、30 父 out；本片未关闭任何父；其中
-  5,577 父尚无 matrix 入口（bp01 余 312）。
+- 8,600 父 C3 全域 all open；85 父（0 encoded/47 partial）有本片子覆盖、38 父 out；本片未关闭任何父；其中
+  5,570 父尚无 matrix 入口（bp01 余 305）。
 - 不可由本页提升 C3 完成、C4–C7、Gate、runtime 或生产成熟度。

@@ -2,7 +2,7 @@
 
 [CT405 bp01 suspend/close/completion/CAS limited C3 reference model](plans/CT405_BP01_SUSPEND_C3.md)
 `accepted`（limited reference-model C3；C3 全域 open）：bp01 suspend/close/completion/CAS 等
-78 父的 reference-model（0 encoded/48 partial/30 out）与 5 个测试。
+85 父的 reference-model（0 encoded/47 partial/38 out）与 5 个测试。
 
 [CT404 bp01 required execution-state cases limited C3 reference model](plans/CT404_BP01_CASES_C3.md)
 `accepted`（limited reference-model C3；C3 全域 open）：bp01 Required execution-state cases 150 父

@@ -22,6 +22,7 @@ class SuspendClose:
 
     def __init__(self):
         self.consumed = {}
+        self.dispositions = {}
 
     def confirm_suspend(self, evidence_current, source_phase, target_phase):
         if evidence_current is None or not source_phase or not target_phase:
@@ -54,11 +55,13 @@ class SuspendClose:
         if not assignment or expected_current is None or observed_current is None:
             raise Rejection("absent-dimension")
         if assignment in self.consumed:
-            raise Rejection("already-consumed")
+            return self.dispositions[assignment]
         if expected_current != observed_current:
             raise Rejection("cas-mismatch")
+        result = digest(["cas", assignment, expected_current])
         self.consumed[assignment] = True
-        return digest(["cas", assignment, expected_current])
+        self.dispositions[assignment] = result
+        return result
 
     def outcome_precedence(self, succeeded, failed, cancelled):
         if None in (succeeded, failed, cancelled):

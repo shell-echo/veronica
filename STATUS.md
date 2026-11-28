@@ -1,5 +1,9 @@
 # Veronica 项目状态
 
+[CT417 bp04 observability/reservation limited C3 reference model](plans/CT417_BP04_OBSERVABILITY_C3.md)
+`in_progress`：bp04 observability 53 + reservation 49 = 102 父的 reference-model（0 encoded/
+0 partial/102 out）与 4 个测试；不声明真实 source/current、读取、事务、fencing、runtime/Gate 或成熟度。
+
 [CT416 bp04 publication/dispatch attempts limited C3 reference model](plans/CT416_BP04_PUBLICATION_C3.md)
 `accepted`（limited reference-model C3；C3 全域 open）：bp04 publication 53 + dispatch attempts
 50 = 103 父的 reference-model（0 encoded/0 partial/103 out）与 5 个测试。

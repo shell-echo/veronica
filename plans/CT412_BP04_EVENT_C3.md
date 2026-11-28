@@ -1,6 +1,6 @@
 # CT412 bp04 event append/read/operability limited C3 reference model
 
-`in_progress`。目标：为 bp04 **event append / pre-read / post-read / operability 75 父**建立有限 C3
+`accepted`（limited reference-model C3；C3 全域仍 open）。目标：为 bp04 **event append / pre-read / post-read / operability 75 父**建立有限 C3
 参考模型与测试：event 不创建 source state、envelope sequence/cursor、pre-read declared cut（允许 replay，拒绝 guessed）、post-read 不回退、operability 非 authority。范围仅 reference model，不声明真实 source/current、读取、事务、
 fencing、runtime/Gate 或成熟度。
 
@@ -33,7 +33,17 @@ C4–C7 与成熟度继续未闭。模型只提供无父绑定 fixture，75 父�
 Deviations: none beyond the 75 out.
 
 当前候选已生成：`bp04_event.py`、`test_bp04_event.py`、`README.md`，5 个 case 全 PASS；
-`R36_BP04_EVENT_C3.md` 记录 75 父矩阵（0/0/75）。独立审查尚未完成，CT412 仍不能 accepted。
+`R36_BP04_EVENT_C3.md` 记录 75 父矩阵（0/0/75）。
+
+## Acceptance
+
+- 结构 reviewer 在 `1c53c504` 判 P1=0；P2 指出 ADR 引错（005→007）、pre_read 拒绝合法 replay。
+  已修：ADR-BP04-007-R1、pre_read declared cut 允许 replay、envelope/post-read/operability 措辞、
+  未编码补 append binding 9 字段、白名单去掉未改文件、5 个 case。
+- 本切片只提供无父绑定 fixture；8,600 父 C3 全域全 open，本片未关闭任何父。
+- Deviations: 75 父全部 out。
+- P3 residual：-O 假绿、摘要丢维度；均不提升 C3。
+- C3 全域、真实 source/current、合法读取、持久事务、fencing、runtime/Gate 与生产成熟度未闭。
 
 ## Rollback and residual risk
 

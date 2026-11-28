@@ -1,8 +1,8 @@
 # Veronica 项目状态
 
 [CT398 bp01 WorkspaceWriterAssignment limited C3 reference model](plans/CT398_BP01_ASSIGNMENT_C3.md)
-`in_progress`：bp01 WorkspaceWriterAssignment 24 父的 reference-model（0 encoded/24 partial/0 out）与
-4 个测试；不声明真实 source/current、读取、事务、fencing、runtime/Gate 或成熟度。
+`accepted`（limited reference-model C3；C3 全域 open）：bp01 WorkspaceWriterAssignment 24 父
+（phase-scoped）的 reference-model（0 encoded/8 partial/16 out）与 4 个测试。
 
 [CT397 bp00 identity-lineage/contract-stability/tf-hypothesis limited C3 reference model](plans/CT397_BP00_STABILITY_C3.md)
 `accepted`（limited reference-model C3；C3 全域 open）：bp00 剩余 86 父的 reference-model

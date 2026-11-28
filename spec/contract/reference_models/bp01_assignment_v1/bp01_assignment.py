@@ -3,6 +3,8 @@
 import hashlib
 import json
 
+FIELD_NAMES = ("work_order", "agent_run", "ownership_generation", "execution_revision", "actor")
+
 
 class Rejection(Exception):
     """A single exact condition failed; no positive result is inferred."""
@@ -20,35 +22,39 @@ class Assignment:
         self.current = {}
         self.history = {}
 
-    def claim(self, key, expected_absence, current_generation):
-        if not key or expected_absence is None or current_generation is None:
+    def claim(self, key, expected_absence, assignment_generation, fields):
+        if not key or expected_absence is None or assignment_generation is None:
             raise Rejection("absent-dimension")
+        if not isinstance(fields, dict):
+            raise Rejection("absent-dimension")
+        for name in FIELD_NAMES:
+            if not fields.get(name):
+                raise Rejection("field-missing")
         if key in self.current:
             raise Rejection("already-assigned")
         if not expected_absence:
             raise Rejection("expected-absence-required")
-        self.current[key] = current_generation
-        self.history.setdefault(key, []).append((current_generation, "assigned"))
-        return digest(["assignment", key, current_generation])
+        identity = digest(["assignment", key, fields])
+        self.current[key] = (assignment_generation, identity, dict(fields))
+        self.history.setdefault(key, []).append((assignment_generation, "assigned", identity))
+        return identity
 
     def advance(self, key, observed_generation, expected_generation):
         if not key or observed_generation is None or expected_generation is None:
             raise Rejection("absent-dimension")
-        if key not in self.current:
+        entry = self.current.get(key)
+        if entry is None:
             raise Rejection("no-current-assignment")
-        if observed_generation != expected_generation or self.current[key] != expected_generation:
+        generation, identity, fields = entry
+        if observed_generation != expected_generation or generation != expected_generation:
             raise Rejection("stale-generation")
-        self.current[key] = expected_generation + 1
-        self.history[key].append((expected_generation + 1, "advanced"))
-        return digest(["generation", key, expected_generation + 1])
+        new_generation = expected_generation + 1
+        self.current[key] = (new_generation, identity, fields)
+        self.history[key].append((new_generation, "advanced", identity))
+        return digest(["generation", key, new_generation, identity])
 
     def history_immutable(self, key):
-        if not key or key not in self.history:
+        entry = self.history.get(key)
+        if not key or entry is None:
             raise Rejection("absent-dimension")
-        return tuple(self.history[key])
-
-    def fields(self, work_order, agent_run, generation, execution_revision, actor):
-        for value in (work_order, agent_run, generation, execution_revision, actor):
-            if not value:
-                raise Rejection("absent-dimension")
-        return digest(["fields", work_order, agent_run, generation, execution_revision, actor])
+        return tuple(entry)

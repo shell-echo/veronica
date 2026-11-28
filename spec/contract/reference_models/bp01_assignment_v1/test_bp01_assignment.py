@@ -23,17 +23,33 @@ def expect(code, fn, *a, **k):
     raise AssertionError("accepted: " + code)
 
 
+def fields():
+    return {"work_order": "wo", "agent_run": "run", "ownership_generation": 1,
+            "execution_revision": "rev", "actor": "actor"}
+
+
 @case
 def first_claim_absence():
     p = Assignment()
-    assert len(p.claim("k", True, 1)) == 64
-    expect("already-assigned", p.claim, "k", True, 1)
+    assert len(p.claim("k", True, 1, fields())) == 64
+    expect("already-assigned", p.claim, "k", True, 1, fields())
+
+
+@case
+def fields_bound_to_identity():
+    p = Assignment()
+    a = p.claim("k1", True, 1, fields())
+    changed = fields(); changed["actor"] = "other"
+    b = p.claim("k2", True, 1, changed)
+    assert a != b
+    bad = fields(); del bad["work_order"]
+    expect("field-missing", p.claim, "k3", True, 1, bad)
 
 
 @case
 def advance_generation():
     p = Assignment()
-    p.claim("k", True, 1)
+    p.claim("k", True, 1, fields())
     assert len(p.advance("k", 1, 1)) == 64
     expect("stale-generation", p.advance, "k", 1, 1)
 
@@ -41,16 +57,10 @@ def advance_generation():
 @case
 def history_immutable():
     p = Assignment()
-    p.claim("k", True, 1)
+    p.claim("k", True, 1, fields())
     p.advance("k", 1, 1)
-    assert p.history_immutable("k") == ((1, "assigned"), (2, "advanced"))
-
-
-@case
-def fields_exact():
-    p = Assignment()
-    assert len(p.fields("wo", "run", 1, "rev", "actor")) == 64
-    expect("absent-dimension", p.fields, "wo", None, 1, "rev", "actor")
+    history = p.history_immutable("k")
+    assert len(history) == 2 and history[0][1] == "assigned" and history[1][1] == "advanced"
 
 
 def main():

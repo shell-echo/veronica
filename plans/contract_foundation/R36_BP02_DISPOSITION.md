@@ -10,6 +10,9 @@
 原父表是 [bp02_obligations.csv](traceability/bp02_obligations.csv)，共 996 行。当前 CT356
 处置表是 [r36_bp02_disposition.csv](traceability/r36_bp02_disposition.csv)，共 948 行，
 每行保留原 16 列并追加 current owner、phase、applicability、source、work、guard 和状态。
+`current_predicate`/`current_applicability` 是原 predicate/applicability 的逐字副本（含 r29 限定），
+用于保留原值；它们不是 r36 重推导。source 的 `context_work_ids` 是 guard 闭包的超集，包含同
+unit 的 direct work；direct 与 context 不是互斥关系。
 对应工作表是 [r36_bp02_work.csv](traceability/r36_bp02_work.csv)，source 表是
 [r36_bp02_sources.csv](traceability/r36_bp02_sources.csv)，guard 表是
 [r36_bp02_guards.csv](traceability/r36_bp02_guards.csv)。
@@ -25,11 +28,12 @@
 
 | phase | 父项数 | 语义边界 |
 |---|---:|---|
-| identity/scope/classification/checkpoint | 245 | Capability Port/Profile identity、explicit evolution、classification、scope binding 与 Discoverability/Resolvability/Dispatchability 的独立 checkpoint。 |
-| artifact/transformation/skill-content | 220 | Artifact identity、promotion/eligibility、Transformation semantic completion、Skill content identity/classification。 |
-| module/provider/skill-lifecycle | 140 | Module package/install/enable、Provider configuration/activation、Skill lifecycle、interoperability。 |
-| offering/selection/completion | 74 | Offering、deterministic selection/fallback 和 Capability Operation completion。 |
-| test/qualification/admission | 139 | Restricted Test Admission、Compatibility Qualification、Formal Module Admission、zero-target baseline。 |
+| identity/scope/classification/checkpoint | 243 | Capability Port/Profile identity、explicit evolution、classification、scope binding、directed checkpoint、zero-target selection/classification、ownership/deferred-concern disposition 与 alternatives boundary。 |
+| artifact/transformation/skill-content | 218 | Artifact identity、promotion/eligibility、Transformation semantic completion、Skill content identity/classification。 |
+| module/provider/skill-lifecycle | 151 | Module package/install/enable、Provider definition/projection/binding（Provider Lifecycle Authority sole writer）、Provider configuration/activation、Skill lifecycle、interoperability。 |
+| offering/selection/completion | 73 | Offering、deterministic selection/fallback 和 Capability Operation completion。 |
+| test/qualification/admission | 111 | Restricted Test Admission、Compatibility Qualification、Formal Module Admission 与 conditional qualification applicability。 |
+| common-governed-decision | 22 | member09:13-31 common rule：authority-issued immutable identity/revision、actor/subject/scope/purpose/operation/payload Digest、idempotency、policy/current inputs、one current head per key、replay/conflict。 |
 | architecture-cases | 130 | 94 个精确 `source architecture case requirement` 与 36 个 required architecture case；均保持 `case_requirement`/not_executed。 |
 
 所有父项仍 `c3_status=open`、`case_status=not_executed`。94 个 `source architecture case requirement`
@@ -41,35 +45,41 @@ authority。zero-target 是显式零 public-extension target 决策，只约束 
 
 ## Guard catalog
 
-`G-identity-scope-checkpoint` 约束 exact Port/Profile、ScopeRef、classification、evolution 和
-三种 directed checkpoint。历史 identity immutable，compatibility 只接受显式 predecessor/
-successor。missing、stale、cross-lineage、wildcard、Provider-derived 或 visibility-derived
-输入保持 fail closed。
+`G-identity-scope-checkpoint` 约束 exact Port/Profile、ScopeRef、classification、evolution、
+zero-target selection/classification 和三种 directed checkpoint。历史 identity immutable，
+compatibility 只接受显式 predecessor/successor。missing、stale、cross-lineage、wildcard、
+Provider-derived 或 visibility-derived 输入保持 fail closed。
 
 `G-artifact-skill-content` 约束 Artifact lineage/Digest/source cut、promotion/eligibility、
 transformation loss/order/completion 和 Skill content classification。partial bytes、Provider
 success、scan、presence 或 matching Digest 不能替代语义完成、eligibility 或 executable safety。
 
-`G-module-provider-lifecycle` 约束 Module、Provider、Skill 的独立 current head、package/
-configuration/binding/scope/purpose、installation/enable/activation 和 BP03/BP04 输入。active
-configuration、heartbeat、cache 或历史 invocation 不能代 admission、activation、Lease 或 final auth。
+`G-module-provider-lifecycle` 约束 Module、Provider、Skill 的独立 current head、Provider
+definition/projection/binding 的 sole-writer、package/configuration/binding/scope/purpose、
+installation/enable/activation 和 BP03/BP04 输入。active configuration、heartbeat、cache 或
+历史 invocation 不能代 admission、activation、Lease 或 final auth。
 
 `G-offering-selection-completion` 约束 exact candidate sequence、policy、representation、source
 cut、current lifecycle、operation authorization 与 semantic completion。possibly-dispatched
 fallback 先经 BP04 reconciliation，transport success 不代 semantic completion。
 
 `G-test-qualification-admission` 约束 restricted test、qualification、formal admission、exact
-subject Digest、review、isolation、cleanup、Gate/freeze 和 zero-target。test authority 不可转 formal
-或 business use，unknown input/cleanup 保持 unresolved。
+subject Digest、review、isolation、cleanup、Gate/freeze 和 conditional qualification
+applicability。test authority 不可转 formal 或 business use，unknown input/cleanup 保持 unresolved。
 
 `G-architecture-case` 只登记未来 architecture consistency case。case 结果不能选择基础设施、
 创建架构含义、满足 Gate 或建立成熟度。
 
+guard 是父项实际消费的跨领域条件索引，不是 phase 覆盖或父项完备性证明。同一规范序列内只有
+实际消费条件的父项挂 guard；未挂 guard 不表示该 phase 无约束，挂 guard 也不表示其他父项
+自动继承。
+
 ## 既有子覆盖和剩余风险
 
-CT314 Provider 48 父仍是独立有限处置。其合成 Provider 子覆盖只适用于直接 Provider 父，不能
-覆盖余下 43 个 Provider reference/binding 父，也不能覆盖 Capability、Artifact、Transformation、
-Skill、Offering、Selection、Completion、Test、Qualification 或 Formal Admission 父项。
+CT314 Provider 48 父仍是独立有限处置。余下 43 个 Provider reference/binding 父中，33 个当前
+归 Provider Lifecycle Authority / module phase 并挂 G-module-provider-lifecycle，10 个保持
+architecture-cases；其子覆盖不适用于 Capability、Artifact、Transformation、Skill、Offering、
+Selection、Completion、Test、Qualification 或 Formal Admission 父项。
 source 表保留 5 个只承载 CT314 父链接的原 unit（M03-U0035、M09-U0012..U0014、MD-U0610）作为输入背景；
 它们没有 BP02 direct/context work，不表示 CT314 子覆盖扇出到本片。
 
@@ -81,15 +91,18 @@ runtime/Gate 和全域 C2/C3 仍未闭。C4 到 C7 和生产成熟度另行治�
 ## 验证范围
 
 CT356 验证 948 父集合等于 996 原父扣除 CT314 48 父，原 16 列逐值保留，395 source range 与
-r36 实际字节一致，11 个有效 ADR canonical marker 与 `current_adr_id` 匹配，source/work/parent/guard direct 与
-context 反向集合一致，94 architecture source case 对应 95 个 source-unit 引用，另有 36 个
-（4 组 BP02R3 ADR 各 9 类）required architecture case，130 case requirement 保持开放。CSV
-使用 UTF-8/LF、固定列宽和 round-trip。所有结果只证明本片材料一致性，不证明 C3 case 执行或真实
-运行前提。
+r36 实际字节一致，217 个 DECISIONS 行的 `current_adr_id` 落在 11 个 canonical block 内，
+source/work/parent/guard direct 与 context 反向集合一致，94 architecture source case 对应
+95 个 source-unit 引用，另有 36 个（4 组 BP02R3 ADR 各 9 类）required architecture case，
+130 case requirement 保持开放。phase 为 identity 243、artifact 218、module 151、offering 73、
+test 111、common-governed-decision 22、architecture-cases 130。CSV 使用 UTF-8/LF、固定列宽和
+round-trip。所有结果只证明本片材料一致性，不证明 C3 case 执行或真实运行前提。
 
-phase 按当前来源的规范主题定位。94 个精确 `source architecture case requirement`（非平台
+phase 按当前 r36 owner 与来源主题定位：33 个 Provider reference/binding 父归 Provider Lifecycle
+Authority / module；19 个 zero-target 父归 Capability Governance / identity；2 个 interop 父归
+Interoperability Mapping / module；22 个 member09 common rule 父单列 common-governed-decision；
+4 个 alternatives、5 个 deferred-concern、2 个 ownership-boundary 与 1 个 platform-governance
+父归 identity/scope/classification。94 个精确 `source architecture case requirement`（非平台
 case owner，G-architecture-case）与 36 个 required architecture case
 （original_type_scoped_requirement，域 guard 与 exact BP02 owner）合计 130 个 case_requirement：
-计数相同但模型不同，不能合并语义。CT356 的 28 行修正是部分修正；独立审查仍发现 owner/phase
-冲突，见 [CT356 计划的 open findings](../CT356_R36_BP02_REMAINING_PARENT_SEMANTICS.md#independent-review-findings-open)。
-本页不能作为 accepted 依据。
+计数相同但模型不同，不能合并语义。独立审查的 P1/P2 已按此重做，仍待复核后 accepted。

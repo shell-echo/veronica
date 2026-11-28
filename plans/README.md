@@ -3,7 +3,7 @@
 [CT356 r36 BP02 remaining parent semantics](CT356_R36_BP02_REMAINING_PARENT_SEMANTICS.md)
 `in_progress`：完整核 BP02 余948父、member03/member09与11有效BP02/BP02R3 ADR，
 保留原16列、current source/owner/phase、direct/context和C3开放，不把CT314的48 Provider父扇出为全域完成。
-独立审查 P1/P2 未闭，CT356 不 accepted；精确 finding 见计划 Independent review findings。
+首轮 P1/P2 已按 r36 重做，待独立复核；CT356 暂不 accepted，精确记录见计划 Independent review and rework。
 [DeepSeek 接续 prompt](CT356_DEEPSEEK_HANDOFF_PROMPT.md)已记录现场、验证、审查和模型使用边界。
 
 [CT355 r36 BP04 current parent semantics](CT355_R36_BP04_CURRENT_DISPOSITION.md)

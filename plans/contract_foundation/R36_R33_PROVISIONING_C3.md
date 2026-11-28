@@ -31,7 +31,7 @@ normal/negative/unknown/replay，但**不覆盖 32 父的全部谓词**，也不
 | W0122 | OP33-O122 | local-commit | out | durable publication |
 | W0123 | OP33-O123 | local-commit | out | durable audit |
 | W0124 | OP33-O124 | local-commit | partial | owner check only; no Lineage tx |
-| W0125 | OP33-O125 | local-commit | partial | owner check only; no Lineage tx |
+| W0125 | OP33-O125 | local-commit | partial | owner check only; no source-owner tx |
 | W0126 | OP33-O126 | local-commit | out | no other-owner fact inference |
 | W0127 | OP33-O127 | local-commit | out | partial work obligation |
 | W0128 | OP33-O128 | local-commit | out | byte copy is not trusted binding |
@@ -71,7 +71,7 @@ Python 3.9，未安装依赖。
 
 ## Boundaries
 
-- reference model，不是真实执行；没有真实 source/current、不读取 Git、无持久 store、无 endpoint
-  fencing、无 runtime/Gate。
+- reference model，不是真实执行；调用方 BP03 授权是 fixture premise，不由模型认证；没有真实
+  source/current、不读取 Git、无持久 store、无 endpoint fencing、无 runtime/Gate。
 - 8,600 父的 C3 全 open；32 父有本参考模型的子覆盖（仍 open），158 个 r33 父无；其余 8,410 父未动。
 - 不可由本页提升 C3 完成、C4–C7、Gate、runtime 或生产成熟度。

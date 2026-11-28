@@ -27,7 +27,8 @@ accepted r36 member01/04/11 与 ADR-BP03-001-R6；CT364 的 32 个父：
 - `local_commit(owner, key, payload, current, revalidated)`：要求 owner==grant owner、grant 存在、非 revoked、
   revalidated 为真、current 非 None 且匹配；否则拒绝（cross-owner/unknown-grant/revoked/not-revalidated/
   unknown-current/stale-current/conflicting-commit）；grant-conflict 由 grant() 抛出。同 payload 重放同 digest，effect 不增。
-- `grant(key, owner, current)`：同值幂等；不同值拒绝 grant-conflict（不静默覆盖）。
+- `grant(key, owner, current)`：owner 必须是 BP03 Authorization Authority（否则 not-bp03-writer）；
+  同值幂等；不同值拒绝 grant-conflict（不静默覆盖）。
 - `retry(owner, key)`：已 committed 返回 committed digest，不重复 effect；未提交返回 unknown。
 - `deliver(consumer, expected_consumer, selected_inputs, claims_domain_authority, required_keys=())`：
   consumer 必须等于 expected；required_keys 中任一 revoked 则拒绝；声称 domain authority 拒绝。
@@ -39,7 +40,7 @@ exact consumer、domain authority、revoked input、recovery authorization、rec
 
 ## Verification
 
-运行 `python3 spec/contract/candidates/provisioning_v1/test_provisioning.py`，全部断言通过。Docker 在本机
+运行 `python3 spec/contract/reference_models/provisioning_v1/test_provisioning.py`，17 个断言通过。Docker 在本机
 不可用（`docker: command not found`），按用户规则改用本机 Python 3.9 并说明；不使用全局安装。
 
 ## Non-goals and stop conditions
@@ -56,4 +57,3 @@ C3 全域完成。
 
 失败保留可审查 diff，用新显式 Commit 回滚。参考模型不等于真实执行；8,600 父全 open；32 父有子覆盖
 （仍 open），158 个 r33 父无；其余 8,410 父未动。
-8,568 父的 C3 仍 open。

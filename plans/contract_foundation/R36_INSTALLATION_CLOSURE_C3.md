@@ -10,7 +10,8 @@ runtime/Gate、C4–C7 或成熟度。
 
 ## Coverage（36 父逐项）
 
-0 encoded / 27 partial / 9 out-of-scope。partial 表示只编码子集谓词；partial/encoded 均未关闭。
+0 encoded / 27 partial / 9 out-of-scope。partial 表示只编码子集谓词；out 表示本参考模型未实现、
+仍属 C3 缺口（9 父仍 open、待后继处置）；partial/out 均未关闭。
 
 | parent | work | phase | status | note |
 |---|---|---|---|---|
@@ -79,5 +80,6 @@ PASS 11 / FAILED 0；需默认解释器（非 -O）。本机 Docker 不可用（
 - reference model，不是真实执行；owner/auditor/mandate 是 fixture premise。
 - 214 行 installation C3 全 open；36 父中 27 父（0 encoded/27 partial）有本片子覆盖、9 父 out；本片未动 8,564 父；
   另 178 个 installation 父不在本片内（116 已由 seed/write/handoff 覆盖、52 未被任何 installation
-  切片处置、10 为其它切片 out）；全 214 父中 62 个仍无任何模型覆盖（52+10），8,386 个其他域父仍 open。
+  切片处置、10 为其它切片 out）；全 214 父中 71 个仍无任何模型覆盖（52+10+9 本片 out），8,386 个
+  其他域父仍 open。
 - 不可由本页提升 C3 完成、C4–C7、Gate、runtime 或生产成熟度。

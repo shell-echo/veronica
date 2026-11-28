@@ -20,13 +20,13 @@ accepted r36 member03/09 等与 bp02 ADR；CT356 的 offering 73 父。
 
 `OfferingSelection`：bind、select、outcome_is_exact、not_authorization。
 
-测试 6 个 case：normal bind、missing binding、exact outcomes、unknown outcome、offering not
-authorization。
+测试 6 个 case：normal bind、replaced binding、missing binding、exact outcomes、unknown outcome、
+offering not authorization。
 
 ## Verification
 
-运行 `python3 spec/contract/reference_models/bp02_offering_v1/test_bp02_offering.py`。
-Docker 本机不可用，按用户规则使用本机 Python 3.9。
+运行 `python3 spec/contract/reference_models/bp02_offering_v1/test_bp02_offering.py`；并核对
+`git diff --check`、白名单路径与 948 行 C3 状态不变。Docker 本机不可用，按用户规则使用本机 Python 3.9。
 
 ## Non-goals and stop conditions
 

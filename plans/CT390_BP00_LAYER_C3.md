@@ -39,8 +39,9 @@ C4–C7 与成熟度继续未闭。模型与测试只证明 31 父的部分谓�
 
 ## Acceptance
 
-- 结构 reviewer 在 `97a98ca3` 指出 0342/0339/0338 与层父误判、层语义压平。已修：矩阵 0/31/13、
-  四层映射与权威/可重建区分、fail_closed 增加 unknown Profile/Provider not_applicable。
+- 结构 reviewer 在 `97a98ca3` 指出 0342/0339/0338 与层父误判、层语义压平；语义 reviewer 在
+  `e4212ce3` 指出 telemetry 非权威、plan 权威输入错误。已修：矩阵 0/31/13、四层 canonical 名、
+  Authoritative/Telemetry 边界、fail_closed 增加 unknown Profile/Provider not_applicable。
 - 本切片只声明 31 父的部分谓词、13 父 out；876 行 bp00 c3_status/case_status 不变（全 open）。
 - P3 residual：层词汇/registry、no_grant 独立性、-O 假绿；均不提升 C3。
 - C3 全域、真实 source/current、合法读取、持久事务、fencing、runtime/Gate 与生产成熟度未闭。

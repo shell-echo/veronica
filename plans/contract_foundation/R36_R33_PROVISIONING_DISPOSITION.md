@@ -16,7 +16,7 @@ source 表是 [r36_r33_provisioning_sources.csv](traceability/r36_r33_provisioni
 guard 表是 [r36_r33_provisioning_guards.csv](traceability/r36_r33_provisioning_guards.csv)。
 
 119 source：114 literal_equal、5 blueprint_revision_or_current_edit；DECISIONS 按
-ADR-BP03-001-R6 block + 行号定位。current_owner 取 fact_owner，其中 62 个 placeholder 行改用
+ADR-BP03-001-R6 block + 行号定位。current_owner 取 fact_owner，其中 63 个 placeholder 行改用
 r34 current_owner_boundary（已按 r36 member04:336-341 生产者边界复核）；current_applicability 逐父记录 phase/binding_role/subject/
 required_when + route_scope（只在本原供给 route 及本叶 phase 适用，不把缺 prior root 扩大为独立
 commissioning）。本 r36 表取代 r34_provisioning_disposition.csv 的当前语义。

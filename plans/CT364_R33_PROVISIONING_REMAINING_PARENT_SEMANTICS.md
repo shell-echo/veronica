@@ -1,6 +1,6 @@
 # CT364 r33 Provisioning 剩余父当前语义处置
 
-`in_progress`。目标：按 accepted r36 当前规范处置 r33 Provisioning
+`accepted`（C2 处置；C3 全 open）。目标：按 accepted r36 当前规范处置 r33 Provisioning
 （`r33_provisioning_obligations.csv`）190 父，覆盖 member01/04/11 与 ADR-BP03-001-R6 的 original
 provisioning/disclosure/commit 边界。全部行保持 C3 open 与 case not executed。
 
@@ -46,8 +46,21 @@ round-trip、路径与 `git diff --check`。两位未参与写入者审查精确
 12 行×14 列；12 phase（before-prepare 47、disclosure 36、prior-inputs 21、future-acceptance 21、
 provision-evaluate 19、local-commit 12、retry-recovery 9、design-boundary 9、commit-revalidate 7、
 delivery 4、prepare 3、audit-convergence 2）；190 行全 open/not_executed；114 literal/5 edit；
-source↔work↔parent↔guard direct 列对、CSV UTF-8/LF/列宽/round-trip 均通过。独立审查尚未完成，
-CT364 仍不能 accepted。
+source↔work↔parent↔guard direct 列对、CSV UTF-8/LF/列宽/round-trip 均通过。
+
+## Acceptance
+
+- 两位未参与写入者的 independent reviewer 读取精确 candidate `cd688e84`：语义 P1/P2=0/0；
+  结构 P1/P2=0/0。
+- P1（S088 1641-1649 截断、S045 957 错锚）已修复；P2（delivery rule 非 r36 推导）已修：
+  “Transport/delivery carries selected original inputs … confers no domain authority”。
+- 最终 candidate：190 父、17 列、119 source（114 literal/5 edit）、12 phase、12 guard、190 行全
+  open/not_executed。
+- Deviations：S088 扩到 1641-1651；S045 改 1015；63 个 placeholder owner 取 r34
+  current_owner_boundary（已按 r36 生产者/披露边界复核）；O054 补改。
+- P3 residual：guard 为 phase 级索引、A/B disclosure 在 guard 合并、63/119 source 无 direct 父、
+  route_scope 同模板。均不改变集合/字节/C2。
+- C3 全 open；真实 source/current、合法读取、持久事务、fencing、runtime/Gate 与生产成熟度未闭。
 
 ## Rollback, deviations and residual risk
 

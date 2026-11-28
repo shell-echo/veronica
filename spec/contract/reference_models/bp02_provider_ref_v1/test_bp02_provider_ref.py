@@ -28,11 +28,22 @@ def definition_service_binding():
     p = ProviderRef()
     d = p.definition("def-1")
     s = p.service("svc-1")
-    assert len(p.binding(d, s, ["profile-1"], "scope-1", "config-1")) == 64
+    base = p.binding(d, s, ["profile-1"], "scope-1", "config-1")
+    assert len(base) == 64
+    assert base != p.binding(d, s, ["profile-1"], "scope-1", "config-2")
+    assert base != p.binding(d, s, ["profile-2"], "scope-1", "config-1")
     expect("binding-incomplete", p.binding, d, s, [], "scope-1", "config-1")
+    expect("duplicate-profile", p.binding, d, s, ["p1", "p1"], "scope-1", "config-1")
     expect("exactly-one-required", p.binding, [d, d], s, ["p"], "sc", "c")
     expect("exactly-one-required", p.binding, d, [s, s], ["p"], "sc", "c")
     expect("exactly-one-required", p.binding, d, s, ["p"], ["sc", "sc"], "c")
+
+
+@case
+def non_exact_labels():
+    p = ProviderRef()
+    expect("absent-dimension", p.definition, "latest")
+    expect("absent-dimension", p.service, "current")
 
 
 @case

@@ -9,7 +9,7 @@ consumer 不获得发行原 fact 的权力。不覆盖 48 父全部要求，也�
 
 ## Coverage（48 父逐项）
 
-0 encoded / 12 partial / 36 out-of-scope。判据：encoded = 专用谓词；partial = 仅通用前置/部分检查；
+0 encoded / 8 partial / 40 out-of-scope。判据：encoded = 专用谓词；partial = 仅通用前置/部分检查；
 out = 无代码路径；均未关闭。
 
 | parent | work | phase | status | note |
@@ -22,10 +22,10 @@ out = 无代码路径；均未关闭。
 | O-02-0179 | PV-W006 | provider | partial | subset only |
 | O-02-0180 | PV-W007 | provider | partial | subset only |
 | O-02-0181 | PV-W008 | provider | partial | subset only |
-| O-02-0497 | PV-W009 | provider | partial | subset only |
-| O-02-0498 | PV-W010 | provider | partial | subset only |
-| O-02-0499 | PV-W011 | provider | partial | subset only |
-| O-02-0500 | PV-W012 | provider | partial | subset only |
+| O-02-0497 | PV-W009 | provider | out | not modeled |
+| O-02-0498 | PV-W010 | provider | out | not modeled |
+| O-02-0499 | PV-W011 | provider | out | not modeled |
+| O-02-0500 | PV-W012 | provider | out | not modeled |
 | O-02-0501 | PV-W013 | provider | out | not modeled |
 | O-02-0502 | PV-W014 | provider | out | not modeled |
 | O-02-0503 | PV-W015 | provider | out | not modeled |
@@ -65,8 +65,8 @@ out = 无代码路径；均未关闭。
 
 ## What the model checks (all shallow/partial)
 
-- definition/service：非空字符串，digest 区分 type。
-- binding：definition/service/scope 必须 exactly-one（纯量），profiles/config 非空。
+- definition/service：非空字符串且拒绝 latest/current/*，digest 区分 type。
+- binding：definition/service/scope 必须 exactly-one（纯量），profiles/config 非空且 profiles 无重复。
 - binding_revision：binding/revision 非空。
 - no_mint：consumer 不得声称 mint 权力。
 
@@ -76,14 +76,14 @@ admission、external service 的真实边界。
 
 ## Tests
 
-test_bp02_provider_ref.py 4 个 case：definition/service/binding、binding revision、no mint、absent。
-运行 python3 spec/contract/reference_models/bp02_provider_ref_v1/test_bp02_provider_ref.py → PASS 4 /
+test_bp02_provider_ref.py 5 个 case：definition/service/binding、binding revision、no mint、absent。
+运行 python3 spec/contract/reference_models/bp02_provider_ref_v1/test_bp02_provider_ref.py → PASS 5 /
 FAILED 0；需默认解释器（非 -O）。本机 Docker 不可用（docker: command not found），按用户规则使用
 本机 Python 3.9。
 
 ## Boundaries
 
 - reference model，不是真实执行；definition/service/binding 是 fixture premise。
-- 48 父（0 encoded/12 partial）有本片子覆盖、36 父 out；bp02 996 父至此全部有矩阵入口（948 表内 +
+- 48 父（0 encoded/8 partial）有本片子覆盖、40 父 out；bp02 996 父至此全部有矩阵入口（948 表内 +
   48 provider）；其余 6,934 个尚无矩阵入口的非 bp02 父仍 open；C3 全域 8,600 全 open。
 - 不可由本页提升 C3 完成、C4–C7、Gate、runtime 或生产成熟度。

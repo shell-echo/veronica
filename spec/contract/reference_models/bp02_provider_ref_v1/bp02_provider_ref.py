@@ -3,6 +3,8 @@
 import hashlib
 import json
 
+NON_EXACT = ("latest", "current", "*")
+
 
 class Rejection(Exception):
     """A single exact condition failed; no positive result is inferred."""
@@ -20,12 +22,12 @@ class ProviderRef:
         pass
 
     def definition(self, definition_id):
-        if not isinstance(definition_id, str) or not definition_id:
+        if not isinstance(definition_id, str) or not definition_id or definition_id in NON_EXACT:
             raise Rejection("absent-dimension")
         return digest(["provider-definition", definition_id])
 
     def service(self, service_id):
-        if not isinstance(service_id, str) or not service_id:
+        if not isinstance(service_id, str) or not service_id or service_id in NON_EXACT:
             raise Rejection("absent-dimension")
         return digest(["external-service", service_id])
 
@@ -40,6 +42,8 @@ class ProviderRef:
             raise Rejection("exactly-one-required")
         if not profiles or not scope or not configuration:
             raise Rejection("binding-incomplete")
+        if len(set(profiles)) != len(profiles):
+            raise Rejection("duplicate-profile")
         return digest(["provider-binding", definition_ref, service_ref, sorted(profiles), scope,
                        configuration])
 

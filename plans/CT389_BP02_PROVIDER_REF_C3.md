@@ -20,7 +20,7 @@ accepted r36 member03 等与 bp02 ADR；provider 表 bp02 48 父。
 
 `ProviderRef`：definition、service、binding、binding_revision、no_mint。
 
-测试 4 个 case：definition/service/binding、binding revision、no mint、absent。
+测试 5 个 case：definition/service/binding、binding revision、no mint、absent。
 
 ## Verification
 
@@ -30,10 +30,10 @@ accepted r36 member03 等与 bp02 ADR；provider 表 bp02 48 父。
 ## Non-goals and stop conditions
 
 不改 Blueprint/Contract 原表/部署。真实 source/current、合法读取、持久事务、物理 fencing、runtime/Gate、
-C4–C7 与成熟度继续未闭。模型与测试只证明 12 父的部分谓词、36 父 out。
+C4–C7 与成熟度继续未闭。模型与测试只证明 8 父的部分谓词、40 父 out。
 
-当前候选已生成：`bp02_provider_ref.py`、`test_bp02_provider_ref.py`、`README.md`，4 个 case 全 PASS；
-`R36_BP02_PROVIDER_REF_C3.md` 记录 48 父矩阵（0/12/36）。
+当前候选已生成：`bp02_provider_ref.py`、`test_bp02_provider_ref.py`、`README.md`，5 个 case 全 PASS；
+`R36_BP02_PROVIDER_REF_C3.md` 记录 48 父矩阵（0/8/40）。
 
 ## Acceptance
 

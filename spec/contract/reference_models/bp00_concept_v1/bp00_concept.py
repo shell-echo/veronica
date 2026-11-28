@@ -24,24 +24,30 @@ class ConceptAudit:
     def dispose(self, name, disposition, canonical_name=None):
         if not name or disposition not in DISPOSITIONS:
             raise Rejection("absent-or-unknown-disposition")
-        if disposition == "rename" and not canonical_name:
-            raise Rejection("rename-requires-canonical-name")
-        if name in self.dispositions and self.dispositions[name] != disposition:
+        if disposition in ("rename", "merge") and not canonical_name:
+            raise Rejection("canonical-name-required")
+        entry = (disposition, canonical_name)
+        if name in self.dispositions and self.dispositions[name] != entry:
             raise Rejection("disposition-conflict")
-        self.dispositions[name] = disposition
-        return digest(["audit", name, disposition])
+        self.dispositions[name] = entry
+        return digest(["audit", name, disposition, canonical_name])
 
     def inherits(self, name, inherited):
         if not name or inherited is None:
             raise Rejection("absent-dimension")
+        if name not in self.dispositions:
+            raise Rejection("name-not-audited")
         if not inherited:
             raise Rejection("disposition-not-inherited")
         return True
 
-    def remove_prohibits_normative_use(self, disposition, used_normatively):
-        if disposition is None or used_normatively is None:
+    def remove_prohibits_normative_use(self, term, used_normatively):
+        if not term or used_normatively is None:
             raise Rejection("absent-dimension")
-        if disposition == "remove" and used_normatively:
+        entry = self.dispositions.get(term)
+        if entry is None or entry[0] != "remove":
+            raise Rejection("term-not-removed")
+        if used_normatively:
             raise Rejection("removed-term-normative-use")
         return True
 

@@ -26,10 +26,11 @@ def expect(code, fn, *a, **k):
 @case
 def dispositions_exact():
     p = ConceptAudit()
-    for name in ("retain", "merge", "demote", "remove"):
+    for name in ("retain", "demote", "remove"):
         assert len(p.dispose("n-" + name, name)) == 64
-    expect("rename-requires-canonical-name", p.dispose, "n-rename", "rename")
+    expect("canonical-name-required", p.dispose, "n-rename", "rename")
     assert len(p.dispose("n-rename", "rename", "CanonicalName")) == 64
+    expect("canonical-name-required", p.dispose, "n-merge", "merge")
 
 
 @case
@@ -37,20 +38,26 @@ def disposition_conflict():
     p = ConceptAudit()
     p.dispose("x", "retain")
     expect("disposition-conflict", p.dispose, "x", "remove")
+    p.dispose("y", "rename", "A")
+    expect("disposition-conflict", p.dispose, "y", "rename", "B")
 
 
 @case
 def inheritance():
     p = ConceptAudit()
-    assert p.inherits("alias", True) is True
-    expect("disposition-not-inherited", p.inherits, "alias", False)
+    p.dispose("source", "demote")
+    assert p.inherits("source", True) is True
+    expect("name-not-audited", p.inherits, "alias", True)
+    expect("disposition-not-inherited", p.inherits, "source", False)
 
 
 @case
 def removed_term_not_normative():
     p = ConceptAudit()
-    assert p.remove_prohibits_normative_use("remove", False) is True
-    expect("removed-term-normative-use", p.remove_prohibits_normative_use, "remove", True)
+    p.dispose("old-term", "remove")
+    assert p.remove_prohibits_normative_use("old-term", False) is True
+    expect("removed-term-normative-use", p.remove_prohibits_normative_use, "old-term", True)
+    expect("term-not-removed", p.remove_prohibits_normative_use, "kept", False)
 
 
 @case

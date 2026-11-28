@@ -1,8 +1,8 @@
 # 实施切片计划索引
 
 [CT396 bp00 concept-audit limited C3 reference model](CT396_BP00_CONCEPT_C3.md)
-`in_progress`：bp00 concept-audit 227 父的 reference-model 与 5 个测试（0 encoded/227 partial/0 out）；
-不声明真实 source/current、runtime/Gate 或成熟度。
+`accepted`（limited reference-model C3；C3 全域 open）：bp00 concept-audit 227 父的
+reference-model 与 5 个测试（0 encoded/172 partial/55 out）。
 
 [CT395 bp00 fact-authority-matrix limited C3 reference model](CT395_BP00_FACT_C3.md)
 `accepted`（limited reference-model C3；C3 全域 open）：bp00 fact-authority-matrix 128 父的

@@ -1,5 +1,9 @@
 # 实施切片计划索引
 
+[CT373 installation initial-write limited C3 reference model](CT373_INSTALLATION_WRITE_C3.md)
+`in_progress`：installation lineage_write + bp03_write 28 父的 reference-model 与 12 个测试
+（12 encoded/12 partial/4 out）；不声明真实 source/current、runtime/Gate 或成熟度。
+
 [CT372 r33 future/design/prepare/audit limited C3 reference model](CT372_R33_FUTURE_C3.md)
 `accepted`（limited reference-model C3；C3 全域 open）：r33 剩余 35 父的 reference-model 与
 14 个测试（19 encoded/7 partial/9 out）。

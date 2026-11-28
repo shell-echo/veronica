@@ -35,7 +35,7 @@ out 表示本参考模型未实现。
 | IN34-O149 | IW-W0149 | handoff_read | encoded | exact recipient/representation |
 | IN34-O150 | IW-W0150 | handoff_read | encoded | exact representation |
 | IN34-O151 | IW-W0151 | handoff_read | out | not modeled |
-| IN34-O152 | IW-W0152 | handoff_read | partial | flag premise only |
+| IN34-O152 | IW-W0152 | handoff_read | partial | final-read path only; closure interaction not modeled |
 | IN34-O153 | IW-W0153 | handoff_read | encoded | read-only privilege |
 | IN34-O205 | IW-W0205 | handoff | partial | flag premise only |
 | IN34-O206 | IW-W0206 | handoff | partial | flag premise only |
@@ -74,7 +74,7 @@ PASS 8 / FAILED 0；需默认解释器（非 -O）。本机 Docker 不可用（d
 ## Boundaries
 
 - reference model，不是真实执行；consumer/owner/mandate 是 fixture premise。
-- 214 行 installation C3 全 open；32 父中 31 父（3 encoded/28 partial）有本片子覆盖、1 父 out；本片未动 8,568 父；182 个
-  installation 父无本片覆盖（其中 88 个未被任何 installation limited-model 切片处置、98 个仍无
-  模型覆盖），8,386 个其他域父仍 open。
+- 214 行 installation C3 全 open；32 父中 31 父（3 encoded/28 partial）有本片模型覆盖、1 父 out；本片未动 8,568 父；183 个
+  installation 父无本片模型覆盖（其中 88 个未被任何 installation limited-model 切片处置、98 个仍无
+  任何模型覆盖，含本片 1 个 out），8,386 个其他域父仍 open。
 - 不可由本页提升 C3 完成、C4–C7、Gate、runtime 或生产成熟度。

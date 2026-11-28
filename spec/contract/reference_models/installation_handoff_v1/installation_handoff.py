@@ -59,6 +59,8 @@ class Handoff:
             raise Rejection("absent-dimension")
         if recipient != expected_recipient:
             raise Rejection("wrong-recipient")
+        if representations is None or expected_representations is None:
+            raise Rejection("absent-dimension")
         if not representations or list(representations) != list(expected_representations):
             raise Rejection("representation-mismatch")
         if privilege != "read":

@@ -1,5 +1,9 @@
 # Veronica 项目状态
 
+[CT431 r31 OAD shape-only C3 reference model](plans/CT431_R31_OAD_C3.md)
+`in_progress`：r31 OAD 379 父的 entry-only shape fixture（0 encoded/0 partial/379 out）与 3 个
+测试；不声明真实 source/current、读取、事务、fencing、runtime/Gate 或成熟度。
+
 [CT430 bp03r3 shape-only C3 reference model](plans/CT430_BP03R3_C3.md)
 `accepted`（limited reference-model C3；C3 全域 open）：bp03r3 890 父的 entry-only shape fixture
 （0 encoded/1 partial/889 out）与 3 个测试；

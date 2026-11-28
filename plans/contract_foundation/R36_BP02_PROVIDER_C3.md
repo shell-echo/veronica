@@ -1,20 +1,19 @@
 # r36 bp02 module/provider/skill-lifecycle limited C3 reference model
 
 本页记录 CT386 对 bp02 module/provider/skill-lifecycle 150 父的 limited C3 reference model：
-definition/external service/process/instance/SDK object/session/Endpoint/Credential/deployment/
-availability observation 不替代 Veronica ProviderBinding identity；binding 只由 exact immutable
-carrier 与 current inputs 表达；只有显式 BP02 lifecycle 决定表达 current/revoked；process existence/
+process/instance/SDK object/session/Endpoint/Credential/deployment/availability observation 出现时不得
+替代 Veronica ProviderBinding identity（存在即拒绝）；只有显式 BP02 lifecycle 决定表达 current/revoked；process existence/
 configuration presence/network reachability 出现时 fail closed。不覆盖 150 父全部要求，也不声明真实
 source/current、读取、持久事务、fencing、runtime/Gate、C4–C7 或成熟度。
 
 ## Coverage（150 父逐项）
 
-0 encoded / 20 partial / 130 out-of-scope。判据：encoded = 专用谓词；partial = 仅通用前置/部分检查；
+0 encoded / 13 partial / 137 out-of-scope。判据：encoded = 专用谓词；partial = 仅通用前置/部分检查；
 out = 无代码路径；均未关闭。
 
 | parent | work | phase | status | note |
 |---|---|---|---|---|
-| O-02-0182 | R5W-0174 | module/provider/skill-lifecycle | partial | subset only |
+| O-02-0182 | R5W-0174 | module/provider/skill-lifecycle | out | not modeled |
 | O-02-0183 | R5W-0175 | module/provider/skill-lifecycle | partial | subset only |
 | O-02-0184 | R5W-0176 | module/provider/skill-lifecycle | partial | subset only |
 | O-02-0185 | R5W-0177 | module/provider/skill-lifecycle | partial | subset only |
@@ -23,17 +22,17 @@ out = 无代码路径；均未关闭。
 | O-02-0188 | R5W-0180 | module/provider/skill-lifecycle | partial | subset only |
 | O-02-0189 | R5W-0181 | module/provider/skill-lifecycle | partial | subset only |
 | O-02-0190 | R5W-0182 | module/provider/skill-lifecycle | partial | subset only |
-| O-02-0191 | R5W-0183 | module/provider/skill-lifecycle | partial | subset only |
+| O-02-0191 | R5W-0183 | module/provider/skill-lifecycle | out | not modeled |
 | O-02-0192 | R5W-0184 | module/provider/skill-lifecycle | partial | subset only |
 | O-02-0193 | R5W-0185 | module/provider/skill-lifecycle | partial | subset only |
 | O-02-0194 | R5W-0186 | module/provider/skill-lifecycle | partial | subset only |
 | O-02-0195 | R5W-0187 | module/provider/skill-lifecycle | partial | subset only |
 | O-02-0196 | R5W-0188 | module/provider/skill-lifecycle | partial | subset only |
-| O-02-0197 | R5W-0189 | module/provider/skill-lifecycle | partial | subset only |
-| O-02-0198 | R5W-0190 | module/provider/skill-lifecycle | partial | subset only |
-| O-02-0199 | R5W-0191 | module/provider/skill-lifecycle | partial | subset only |
-| O-02-0200 | R5W-0192 | module/provider/skill-lifecycle | partial | subset only |
-| O-02-0201 | R5W-0193 | module/provider/skill-lifecycle | partial | subset only |
+| O-02-0197 | R5W-0189 | module/provider/skill-lifecycle | out | not modeled |
+| O-02-0198 | R5W-0190 | module/provider/skill-lifecycle | out | not modeled |
+| O-02-0199 | R5W-0191 | module/provider/skill-lifecycle | out | not modeled |
+| O-02-0200 | R5W-0192 | module/provider/skill-lifecycle | out | not modeled |
+| O-02-0201 | R5W-0193 | module/provider/skill-lifecycle | out | not modeled |
 | O-02-0202 | R5W-0194 | module/provider/skill-lifecycle | out | not modeled |
 | O-02-0203 | R5W-0195 | module/provider/skill-lifecycle | out | not modeled |
 | O-02-0204 | R5W-0196 | module/provider/skill-lifecycle | out | not modeled |
@@ -186,7 +185,7 @@ Python 3.9。
 ## Boundaries
 
 - reference model，不是真实执行；identity/current 是 fixture premise。
-- 948 行 bp02 C3 全 open；150 父（0 encoded/20 partial）有本片子覆盖、130 父 out；本片未动 8,450 父；
+- 948 行 bp02 C3 全 open；150 父（0 encoded/13 partial）有本片子覆盖、137 父 out；本片未动 8,450 父；
   其余 482 个 bp02 父（948 − 50 − 73 − 111 − 130 − 150 = 434 表内 + 48 provider 表）与 7,604 个
   非 bp02 父仍 open。
 - 不可由本页提升 C3 完成、C4–C7、Gate、runtime 或生产成熟度。

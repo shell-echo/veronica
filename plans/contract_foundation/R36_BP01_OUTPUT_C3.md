@@ -7,12 +7,12 @@ fencing、runtime/Gate、C4–C7 或成熟度。
 
 ## Coverage（44 父逐项）
 
-0 encoded / 44 partial / 0 out-of-scope。判据：partial = 通用前置/部分检查；均未关闭。
+0 encoded / 37 partial / 7 out-of-scope。判据：partial = 通用前置/部分检查；均未关闭。
 
 | parent | work | phase | status | note |
 |---|---|---|---|---|
-| O-01-0094 | BR36-P-0094 | Context and Conversation / Conversation message作者/actor记录 | partial | subset only |
-| O-01-0095 | BR36-P-0095 | Context and Conversation / Conversation message作者/actor记录 | partial | subset only |
+| O-01-0094 | BR36-P-0094 | Context and Conversation / Conversation message作者/actor记录 | out | no-direct-check |
+| O-01-0095 | BR36-P-0095 | Context and Conversation / Conversation message作者/actor记录 | out | no-direct-check |
 | O-01-0101 | BR36-P-0101 | Context and Conversation / ConversationHistoryCut | partial | subset only |
 | O-01-0102 | BR36-P-0102 | Context and Conversation / ConversationHistoryCut | partial | subset only |
 | O-01-0213 | BR36-P-0213 | Workspace and results / normalized invocation/technical-operation outcome中的输出来源 | partial | subset only |
@@ -36,11 +36,11 @@ fencing、runtime/Gate、C4–C7 或成熟度。
 | O-01-0401 | BR36-P-0401 | Restriction and scope limits / live protected write | partial | subset only |
 | O-01-0402 | BR36-P-0402 | Restriction and scope limits / live protected write | partial | subset only |
 | O-01-0403 | BR36-P-0403 | Restriction and scope limits / live protected write | partial | subset only |
-| O-01-0451 | BR36-P-0451 | State and immutable inputs / execution generations | partial | subset only |
-| O-01-0452 | BR36-P-0452 | State and immutable inputs / execution generations | partial | subset only |
-| O-01-0453 | BR36-P-0453 | State and immutable inputs / execution generations | partial | subset only |
-| O-01-0504 | BR36-P-0504 | Serialization and A/B/C application / create/create-root authority | partial | subset only |
-| O-01-0505 | BR36-P-0505 | Serialization and A/B/C application / create/create-root authority | partial | subset only |
+| O-01-0451 | BR36-P-0451 | State and immutable inputs / execution generations | out | no-direct-check |
+| O-01-0452 | BR36-P-0452 | State and immutable inputs / execution generations | out | no-direct-check |
+| O-01-0453 | BR36-P-0453 | State and immutable inputs / execution generations | out | no-direct-check |
+| O-01-0504 | BR36-P-0504 | Serialization and A/B/C application / create/create-root authority | out | no-direct-check |
+| O-01-0505 | BR36-P-0505 | Serialization and A/B/C application / create/create-root authority | out | no-direct-check |
 | O-01-0506 | BR36-P-0506 | Serialization and A/B/C application / create/create-root authority | partial | subset only |
 | O-01-0530 | BR36-P-0530 | Serialization and A/B/C application / pure convergence | partial | subset only |
 | O-01-0531 | BR36-P-0531 | Serialization and A/B/C application / pure convergence | partial | subset only |
@@ -58,15 +58,15 @@ fencing、runtime/Gate、C4–C7 或成熟度。
 
 ## What the model checks (all shallow/partial)
 
-- output：invocation/callback/artifact 观察不是 authority。
+- output：invocation/callback/artifact 观察不是 authority，observed 入 digest。
 - writer_assignment：四字段非空。
-- restriction：三类 restriction 阻断新 admission。
+- restriction：三类 restriction 各自保留，restriction/admission/unknown 三分支。
 - live_write：protected 需 producer verified。
-- create_root：admission 唯一 root。
+- create_root：same-admission replay 返回历史，第二 root 拒绝。
 - convergence：pure 且无 pending effects。
 - source_cut：cut current。
 
-未编码：ArtifactRevision 的真实来源/内容、Workspace contribution/output consumption、conversation
+未编码：Conversation message 作者/actor、execution generations、create-root authority、ArtifactRevision 的真实来源/内容、Workspace contribution/output consumption、conversation
 作者/历史 cut、assignment issuance/orphan、create-root authority、execution generations、phase 字段。
 
 ## Tests
@@ -79,6 +79,6 @@ Python 3.9。
 ## Boundaries
 
 - reference model，不是真实执行；source/fields 是 fixture premise。
-- 8,600 父 C3 全域 all open；44 父（0 encoded/44 partial）有本片子覆盖；本片未关闭任何父；其中
+- 8,600 父 C3 全域 all open；44 父（0 encoded/37 partial）有本片子覆盖、7 父 out；本片未关闭任何父；其中
   5,366 父尚无 matrix 入口（bp01 余 101）。
 - 不可由本页提升 C3 完成、C4–C7、Gate、runtime 或生产成熟度。

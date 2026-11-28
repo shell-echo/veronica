@@ -1,6 +1,6 @@
 # CT409 bp01 output source/workspace/convergence limited C3 reference model
 
-`in_progress`。目标：为 bp01 剩余 15 个 phase 共 **44 父**建立有限 C3 参考模型与测试：output 非权威、
+`accepted`（limited reference-model C3；C3 全域仍 open）。目标：为 bp01 剩余 15 个 phase 共 **44 父**建立有限 C3 参考模型与测试：output 非权威、
 WWA 字段、三类 restriction、live write producer、create-root 唯一、pure convergence、source cut。
 范围仅 reference model，不声明真实 source/current、读取、事务、fencing、runtime/Gate 或成熟度。
 
@@ -29,11 +29,20 @@ accepted r36 member01/02 与 bp01 ADR；bp01 remaining 的 44 父。
 ## Non-goals and stop conditions
 
 不改 Blueprint/Contract 原表/部署。真实 source/current、合法读取、持久事务、物理 fencing、runtime/Gate、
-C4–C7 与成熟度继续未闭。模型与测试只证明通用前置，44 父均为 partial。
+C4–C7 与成熟度继续未闭。模型与测试证明 37 父的部分谓词、7 父 out。
 Deviations: none.
 
 当前候选已生成：`bp01_output.py`、`test_bp01_output.py`、`README.md`，7 个 case 全 PASS；
-`R36_BP01_OUTPUT_C3.md` 记录 44 父矩阵（0/44/0）。独立审查尚未完成，CT409 仍不能 accepted。
+`R36_BP01_OUTPUT_C3.md` 记录 44 父矩阵（0/37/7）。
+
+## Acceptance
+
+- 语义 reviewer 在 `06daf23a` 指出 7 父无路径、output identity 丢失、create_root replay 反向。
+  已修：observed 入 digest、create_root replay 历史、restriction 三分支、矩阵 0/37/7、7 个 case。
+- 本切片只声明 37 父的部分谓词、7 父 out；8,600 父 C3 全域全 open，本片未关闭任何父。
+- Deviations: 省略 Conversation 作者、execution generations、create-root authority、ArtifactRevision 内容。
+- P3 residual：source/restriction 单值测试、-O 假绿；均不提升 C3。
+- C3 全域、真实 source/current、合法读取、持久事务、fencing、runtime/Gate 与生产成熟度未闭。
 
 ## Rollback and residual risk
 

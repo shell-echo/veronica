@@ -4,6 +4,7 @@ import hashlib
 import json
 
 SOURCES = ("invocation", "callback", "artifact_revision")
+RESTRICTIONS = ("context_revoke", "bp04_lease", "execution_no_new_work")
 
 
 class Rejection(Exception):
@@ -26,21 +27,27 @@ class OutputSource:
             raise Rejection("absent-dimension")
         if authorizes:
             raise Rejection("observation-not-authority")
-        return digest(["output", source])
+        return digest(["output", source, observed])
 
     def writer_assignment(self, work_order, agent_run, generation, actor):
-        for value in (work_order, agent_run, generation, actor):
+        for value in (work_order, agent_run, actor):
             if not value:
                 raise Rejection("absent-dimension")
+        if generation is None or generation < 0:
+            raise Rejection("absent-dimension")
         return digest(["assignment", work_order, agent_run, generation, actor])
 
-    def restriction(self, restriction_kind, new_admission):
-        if restriction_kind not in ("context_revoke", "bp04_lease", "execution_no_new_work"):
+    def restriction(self, restriction_kind, winner, new_admission, in_flight, reconciled):
+        if restriction_kind not in RESTRICTIONS:
             raise Rejection("absent-dimension")
-        if new_admission is None:
+        if winner not in ("restriction", "admission", "unknown") or None in (new_admission, in_flight):
             raise Rejection("absent-dimension")
-        if new_admission:
+        if winner == "restriction" and new_admission:
             raise Rejection("restriction-blocks-new-admission")
+        if winner == "admission" and not in_flight:
+            raise Rejection("admission-wins-in-flight")
+        if winner == "unknown" and not reconciled:
+            raise Rejection("unknown-not-reconciled")
         return True
 
     def live_write(self, producer_verified, protected):
@@ -50,11 +57,14 @@ class OutputSource:
             raise Rejection("producer-not-verified")
         return digest(["live", producer_verified])
 
-    def create_root(self, admission, root):
-        if not admission or not root:
+    def create_root(self, admission, root, replay):
+        if not admission or not root or replay is None:
             raise Rejection("absent-dimension")
-        if admission in self.roots:
-            raise Rejection("root-already-exists")
+        prior = self.roots.get(admission)
+        if prior is not None:
+            if replay and prior == root:
+                return digest(["root", admission, root])
+            raise Rejection("second-root")
         self.roots[admission] = root
         return digest(["root", admission, root])
 

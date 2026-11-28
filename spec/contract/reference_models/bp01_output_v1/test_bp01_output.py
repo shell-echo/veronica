@@ -26,22 +26,27 @@ def expect(code, fn, *a, **k):
 @case
 def output_source():
     p = OutputSource()
-    assert len(p.output("callback", True, False)) == 64
-    expect("observation-not-authority", p.output, "callback", True, True)
+    assert len(p.output("callback", "obs1", False)) == 64
+    assert p.output("callback", "obs1", False) != p.output("callback", "obs2", False)
+    expect("observation-not-authority", p.output, "callback", "obs", True)
 
 
 @case
 def writer_assignment():
     p = OutputSource()
-    assert len(p.writer_assignment("wo", "run", 1, "actor")) == 64
+    assert len(p.writer_assignment("wo", "run", 0, "actor")) == 64
     expect("absent-dimension", p.writer_assignment, "wo", None, 1, "actor")
 
 
 @case
 def restriction():
     p = OutputSource()
-    assert p.restriction("context_revoke", False) is True
-    expect("restriction-blocks-new-admission", p.restriction, "context_revoke", True)
+    assert p.restriction("context_revoke", "restriction", False, False, False) is True
+    assert p.restriction("bp04_lease", "admission", False, True, False) is True
+    assert p.restriction("execution_no_new_work", "unknown", False, False, True) is True
+    expect("restriction-blocks-new-admission", p.restriction, "context_revoke", "restriction",
+           True, False, False)
+    expect("unknown-not-reconciled", p.restriction, "bp04_lease", "unknown", False, False, False)
 
 
 @case
@@ -54,8 +59,9 @@ def live_write():
 @case
 def create_root():
     p = OutputSource()
-    assert len(p.create_root("adm", "root")) == 64
-    expect("root-already-exists", p.create_root, "adm", "root")
+    first = p.create_root("adm", "root", False)
+    assert p.create_root("adm", "root", True) == first
+    expect("second-root", p.create_root, "adm", "other", False)
 
 
 @case

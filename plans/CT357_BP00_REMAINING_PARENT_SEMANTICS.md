@@ -92,6 +92,11 @@ source/work/parent/guard direct/context 双向集合一致；CSV UTF-8/LF/列宽
 `git diff --check` 与无 Git 自包含读取。两位未参与写入者审查精确 candidate，先从原规范推
 场景，再核 owner/phase/适用性、反例和 C3 开放边界。
 
+当前候选已生成：disposition 876 行×27 列、work 876 行×21 列、source 796 行×22 列、guard
+4 行×14 列。phase 12 类合计 876；40 个 case_requirement；876 行全 `c3_status=open`、
+`case_status=not_executed`；876 = 1093 − 11 − 206、原 16 列、source↔work↔parent↔guard 双向、
+CSV UTF-8/LF/列宽/round-trip 均通过。独立审查尚未完成，CT357 仍不能 accepted。
+
 ## Rollback, deviations and residual risk
 
 失败保留可审查 diff，已提交修改用新显式 Commit 回滚，不改共享历史。不引入依赖、服务或外部

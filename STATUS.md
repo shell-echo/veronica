@@ -1,11 +1,13 @@
 # Veronica 项目状态
 
 [CT357 BP00 remaining parent semantics](plans/CT357_BP00_REMAINING_PARENT_SEMANTICS.md)
-`in_progress`：处置 BP00 原 1093 父中尚无显式当前行的 876 父（1093 − 11 r36_oad_use −
-206 r34_package），覆盖 member00 345、member01 387 与 9 个 BP00 ADR 144 父。source 按 r36
-逐 unit 重锚：189 同位、594 位移逐字、13 文本变化（README profile 替换等），ADR 001–008 +7、
-009 +616；r36 新增内容属后继原子。全部行保持 C3 open，不把已处置 217 父或结构一致当成
-本片覆盖；真实 source/current、读取、事务、runtime/Gate 未闭。
+`in_progress`：已建 BP00 余 876 父的 disposition/work、796 source、4 guard（12 phase：
+concept-audit 227、admission-matrix 145、fact-authority 128、package-adr 123、
+failure-convergence 51、canonical-rules 46、case 40、kernel-boundaries 34、
+boundary-invariants 28、eligibility 24、information-layers 20、identity-lineage 10）；
+当前盘点 13 张原父表与 22 张处置表。source 783 literal/10 edit/3 superseded，876 行仍全部
+C3 open/not_executed；r36 新增 BP00 原子属后继切片。真实 source/current、读取、事务、
+runtime/Gate 未闭。
 
 [CT356 r36 BP02 remaining parent semantics](plans/CT356_R36_BP02_REMAINING_PARENT_SEMANTICS.md)
 `accepted`（C2 处置；C3 全 open）：已生成 BP02 余 948 父、395 source unit、948 work 和

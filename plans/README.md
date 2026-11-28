@@ -1,5 +1,9 @@
 # 实施切片计划索引
 
+[CT411 bp04 provider observation/delivery limited C3 reference model](CT411_BP04_PROVIDER_C3.md)
+`in_progress`：bp04 provider observation/delivery 79 父的 reference-model 与 5 个测试（0 encoded/
+79 partial/0 out）；不声明真实 source/current、runtime/Gate 或成熟度。
+
 [CT410 bp01 remaining carriers limited C3 reference model](CT410_BP01_REMAINING_C3.md)
 `accepted`（limited reference-model C3；C3 全域 open）：bp01 最后 101 父的 reference-model 与
 4 个测试（0 encoded/0 partial/101 out）；bp01 793 remaining 全部有 C3 矩阵行，312 个 bp01

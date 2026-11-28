@@ -73,5 +73,6 @@ Python 3.9，未安装依赖。
 
 - reference model，不是真实执行；调用方 BP03 授权是 fixture premise，不由模型认证；没有真实
   source/current、不读取 Git、无持久 store、无 endpoint fencing、无 runtime/Gate。
-- 8,600 父的 C3 全 open；32 父有本参考模型的子覆盖（仍 open），158 个 r33 父无；其余 8,410 父未动。
+- 8,600 父的 C3 全 open；32 父有本片矩阵，其中 22 父（6 encoded/16 partial）有子覆盖、10 父 out
+  未实现；158 个其余 r33 父无本片覆盖；其余 8,410 父本片未动。
 - 不可由本页提升 C3 完成、C4–C7、Gate、runtime 或生产成熟度。

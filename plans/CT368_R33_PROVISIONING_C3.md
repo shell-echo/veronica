@@ -1,6 +1,6 @@
 # CT368 r33 Provisioning limited C3 reference model
 
-`in_progress`。目标：为 CT364 已接受的 r33 Provisioning 190 父中 **local-commit 12、commit-revalidate 7、
+`accepted`（limited reference-model C3；C3 全域仍 open）。目标：为 CT364 已接受的 r33 Provisioning 190 父中 **local-commit 12、commit-revalidate 7、
 retry-recovery 9、delivery 4 = 32 个父**建立四 phase 规则的有限 C3 参考模型与测试（6 encoded /
 16 partial / 10 out；逐父矩阵见 R36 文档）。范围仅 reference-model
 谓词级语义（失败、unknown、replay），不声明真实 source/current、读取、持久事务、
@@ -50,10 +50,23 @@ C4–C7 与成熟度继续未闭。模型与测试只证明四 phase 的部分�
 C3 全域完成。
 
 当前候选已生成：`provisioning.py`、`test_provisioning.py`、`README.md`，17 个 case 全 PASS；文档
-`R36_R33_PROVISIONING_C3.md` 记录 32 父逐项矩阵（6/16/10）与边界。独立审查尚未完成，CT368
-仍不能 accepted。
+`R36_R33_PROVISIONING_C3.md` 记录 32 父逐项矩阵（6/16/10）与边界。
+
+## Acceptance
+
+- 两位未参与写入者的 independent reviewer 读取精确 candidate `1dbaaf01`：语义 P1/P2=0/0；
+  结构 P1/P2=0（仅余一行覆盖记账，已在 acceptance commit 修正）。
+- P1（writer 边界、matrix 高估）与 P2（8,568 记账、candidate 目录漂移、旧验证路径）均已修复：
+  grant 限 BP03 Authorization Authority；矩阵 6 encoded/16 partial/10 out；移到
+  `spec/contract/reference_models/`；17 个 case PASS。
+- 最终 candidate：32 父四 phase 规则的 reference model；190 行 r33 c3_status/case_status 不变
+  （全 open/not_executed）。
+- P3 residual：recover 授权为字面 fixture premise、deliver 的 revoked 为 opt-in、assert harness
+  非 -O、candidate 目录 110 不变。均不提升 C3。
+- C3 全域、真实 source/current、合法读取、持久事务、fencing、runtime/Gate 与生产成熟度未闭。
 
 ## Rollback and residual risk
 
-失败保留可审查 diff，用新显式 Commit 回滚。参考模型不等于真实执行；8,600 父全 open；32 父有子覆盖
-（仍 open），158 个 r33 父无；其余 8,410 父未动。
+失败保留可审查 diff，用新显式 Commit 回滚。参考模型不等于真实执行；8,600 父的 C3 全 open；32 父
+有本片逐项矩阵，其中 22 父（6 encoded/16 partial）有子覆盖、10 父 out 未实现；158 个其余 r33 父
+无本片覆盖；其余 8,410 父本片未动。

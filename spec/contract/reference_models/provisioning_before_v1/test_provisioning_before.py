@@ -51,6 +51,22 @@ def absent_dimensions_rejected():
 
 
 @case
+def admitted_actor_cannot_use_other_actor_permit():
+    p = new()
+    p.admit_actor("bob", "bob", "Lineage")
+    expect("unknown-operation", p.check_write, "bob", "provision", "p1", False, False)
+
+
+@case
+def single_dimension_absent_rejected():
+    p = new()
+    assert p.check_write("alice", "provision", "p1", False, False)
+    expect("absent-dimension", p.admit_actor, "alice", None, "Lineage")
+    expect("absent-dimension", p.grant_write, "alice", None, "p1", "BP03 Authorization Authority")
+    expect("absent-dimension", p.grant_write, "alice", "provision", None, "BP03 Authorization Authority")
+
+
+@case
 def unknown_actor_rejected():
     expect("unknown-actor", new().check_write, "bob", "provision", "p1", False, False)
 

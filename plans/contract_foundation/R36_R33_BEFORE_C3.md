@@ -56,7 +56,7 @@ authentication 不授 write；provenance 终止于独立先存输入、不递归
 | OP33-O083 | RP-W0083 | before-prepare | encoded | target_oad flag rejected |
 | OP33-O084 | RP-W0084 | before-prepare | encoded | target_binding flag rejected |
 | OP33-O085 | RP-W0085 | before-prepare | partial | empty chain only; root set not modeled |
-| OP33-O086 | RP-W0086 | before-prepare | partial | not modeled |
+| OP33-O086 | RP-W0086 | before-prepare | partial | empty chain rejected; root set not modeled |
 | OP33-O087 | RP-W0087 | before-prepare | out | not modeled |
 | OP33-O088 | RP-W0088 | before-prepare | out | not modeled |
 | OP33-O089 | RP-W0089 | before-prepare | out | not modeled |
@@ -67,6 +67,7 @@ authentication 不授 write；provenance 终止于独立先存输入、不递归
 - admit_actor：Lineage-only；actor==canonical；falsy actor/canonical 拒绝 absent-dimension。
 - grant_write：BP03-only；permit 绑定 actor+operation；同 key 不同值 permit-conflict；falsy 拒绝。
 - check_write：authentication_only、unknown actor/operation、stale-permit、target-binding-before-roots。
+- 四个入口 falsy actor/canonical/operation/permit → absent-dimension。
 - first_trust：actor 已认证、authorization 来自 BP03、authorization_present、target 不先于 roots。
 - allocate_producer：新 installation identity 拒绝。
 - provenance：空链 unresolved-root；target_oad/target_binding 任一使用 → target-recursion。
@@ -77,12 +78,12 @@ proposal 不自选 authority/currentness、independent-root/root-set 可强制�
 
 ## Tests
 
-test_provisioning_before.py 17 个 case：normal、auth no write、absent dimensions、unknown actor、unknown
-operation、stale permit、target before roots、provider-subject/certificate/process/service
-substitution、non-Lineage、non-BP03、permit conflict、first trust actor/BP03、producer new identity、
-provenance root/recursion。
+test_provisioning_before.py 19 个 case：normal、auth no write、absent dimensions（含单维）、unknown
+actor、admitted-actor other-permit、unknown operation、stale permit、target before roots、provider-
+subject/certificate/process/service substitution、non-Lineage、non-BP03、permit conflict、first trust
+actor/BP03、producer new identity、provenance root/recursion。
 运行 python3 spec/contract/reference_models/provisioning_before_v1/test_provisioning_before.py →
-PASS 17 / FAILED 0；需默认解释器（非 -O）。本机 Docker 不可用（docker: command not found），按用户
+PASS 19 / FAILED 0；需默认解释器（非 -O）。本机 Docker 不可用（docker: command not found），按用户
 规则使用本机 Python 3.9。
 
 ## Boundaries

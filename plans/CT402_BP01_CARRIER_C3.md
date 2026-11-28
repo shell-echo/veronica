@@ -1,6 +1,6 @@
 # CT402 bp01 context/derived/immutable revision/transition decision limited C3 reference model
 
-`in_progress`。目标：为 bp01 的 **Context内容 16 + DerivedContextResult 13 + ImmutableExecutionRevision
+`accepted`（limited reference-model C3；C3 全域仍 open）。目标：为 bp01 的 **Context内容 16 + DerivedContextResult 13 + ImmutableExecutionRevision
 12 + ImmutableTransitionDecision 12 = 53 父**建立有限 C3 参考模型与测试：content 非权威、derived
 四字段且不覆盖源、revision 四字段、decision 四字段。范围仅 reference model，不声明真实
 source/current、读取、事务、fencing、runtime/Gate 或成熟度。
@@ -30,10 +30,18 @@ accepted r36 member01/02 与 bp01 ADR；bp01 remaining 的 53 父。
 ## Non-goals and stop conditions
 
 不改 Blueprint/Contract 原表/部署。真实 source/current、合法读取、持久事务、物理 fencing、runtime/Gate、
-C4–C7 与成熟度继续未闭。模型与测试只证明通用前置，53 父均为 partial。
+C4–C7 与成熟度继续未闭。模型与测试证明 29 父的部分谓词、24 父 out。
 
 当前候选已生成：`bp01_carrier.py`、`test_bp01_carrier.py`、`README.md`，4 个 case 全 PASS；
-`R36_BP01_CARRIER_C3.md` 记录 53 父矩阵（0/53/0）。独立审查尚未完成，CT402 仍不能 accepted。
+`R36_BP01_CARRIER_C3.md` 记录 53 父矩阵（0/29/24）。
+
+## Acceptance
+
+- 结构 reviewer 在 `1554948e` 指出 24 父无维度、16 父与 CT401 重叠。已修：矩阵 0/29/24、
+  5,867/602 口径、derived 空串拒绝、4 个 case。
+- 本切片只声明 29 父的部分谓词、24 父 out；8,600 父 C3 全域全 open，本片未关闭任何父。
+- P3 residual：derived 字段真值、context 单组合、-O 假绿；均不提升 C3。
+- C3 全域、真实 source/current、合法读取、持久事务、fencing、runtime/Gate 与生产成熟度未闭。
 
 ## Rollback and residual risk
 

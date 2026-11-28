@@ -28,7 +28,7 @@ class ContextCarrier:
 
     def derived(self, lineage, omissions, uncertainty, transform_reason, covers_sources):
         for value in (lineage, omissions, uncertainty, transform_reason):
-            if value is None:
+            if not value:
                 raise Rejection("absent-dimension")
         if covers_sources:
             raise Rejection("derived-must-not-cover-sources")

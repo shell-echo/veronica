@@ -9,7 +9,7 @@ C4–C7 或成熟度。
 
 ## Coverage（53 父逐项）
 
-0 encoded / 53 partial / 0 out-of-scope。判据：partial = 通用前置/部分检查；均未关闭。
+0 encoded / 29 partial / 24 out-of-scope。判据：partial = 通用前置/部分检查；均未关闭。
 
 | parent | work | phase | status | note |
 |---|---|---|---|---|
@@ -33,39 +33,39 @@ C4–C7 或成熟度。
 | O-01-0179 | BR36-P-0179 | Context Engineering / DerivedContextResult | partial | subset only |
 | O-01-0180 | BR36-P-0180 | Context Engineering / DerivedContextResult | partial | subset only |
 | O-01-0181 | BR36-P-0181 | Context Engineering / DerivedContextResult | partial | subset only |
-| O-01-0182 | BR36-P-0182 | Context Engineering / DerivedContextResult | partial | subset only |
+| O-01-0182 | BR36-P-0182 | Context Engineering / DerivedContextResult | out | no-direct-check |
 | O-01-0183 | BR36-P-0183 | Context Engineering / DerivedContextResult | partial | subset only |
-| O-01-0184 | BR36-P-0184 | Context Engineering / DerivedContextResult | partial | subset only |
-| O-01-0185 | BR36-P-0185 | Context Engineering / DerivedContextResult | partial | subset only |
-| O-01-0186 | BR36-P-0186 | Context Engineering / DerivedContextResult | partial | subset only |
-| O-01-0187 | BR36-P-0187 | Context Engineering / DerivedContextResult | partial | subset only |
-| O-01-0188 | BR36-P-0188 | Context Engineering / DerivedContextResult | partial | subset only |
-| O-01-0189 | BR36-P-0189 | Context Engineering / DerivedContextResult | partial | subset only |
-| O-01-0190 | BR36-P-0190 | Context Engineering / DerivedContextResult | partial | subset only |
+| O-01-0184 | BR36-P-0184 | Context Engineering / DerivedContextResult | out | no-direct-check |
+| O-01-0185 | BR36-P-0185 | Context Engineering / DerivedContextResult | out | no-direct-check |
+| O-01-0186 | BR36-P-0186 | Context Engineering / DerivedContextResult | out | no-direct-check |
+| O-01-0187 | BR36-P-0187 | Context Engineering / DerivedContextResult | out | no-direct-check |
+| O-01-0188 | BR36-P-0188 | Context Engineering / DerivedContextResult | out | no-direct-check |
+| O-01-0189 | BR36-P-0189 | Context Engineering / DerivedContextResult | out | no-direct-check |
+| O-01-0190 | BR36-P-0190 | Context Engineering / DerivedContextResult | out | no-direct-check |
 | O-01-0439 | BR36-P-0439 | State and immutable inputs / ImmutableExecutionRevision | partial | subset only |
 | O-01-0440 | BR36-P-0440 | State and immutable inputs / ImmutableExecutionRevision | partial | subset only |
 | O-01-0441 | BR36-P-0441 | State and immutable inputs / ImmutableExecutionRevision | partial | subset only |
 | O-01-0442 | BR36-P-0442 | State and immutable inputs / ImmutableExecutionRevision | partial | subset only |
-| O-01-0443 | BR36-P-0443 | State and immutable inputs / ImmutableExecutionRevision | partial | subset only |
-| O-01-0444 | BR36-P-0444 | State and immutable inputs / ImmutableExecutionRevision | partial | subset only |
-| O-01-0445 | BR36-P-0445 | State and immutable inputs / ImmutableExecutionRevision | partial | subset only |
-| O-01-0446 | BR36-P-0446 | State and immutable inputs / ImmutableExecutionRevision | partial | subset only |
-| O-01-0447 | BR36-P-0447 | State and immutable inputs / ImmutableExecutionRevision | partial | subset only |
-| O-01-0448 | BR36-P-0448 | State and immutable inputs / ImmutableExecutionRevision | partial | subset only |
-| O-01-0449 | BR36-P-0449 | State and immutable inputs / ImmutableExecutionRevision | partial | subset only |
-| O-01-0450 | BR36-P-0450 | State and immutable inputs / ImmutableExecutionRevision | partial | subset only |
+| O-01-0443 | BR36-P-0443 | State and immutable inputs / ImmutableExecutionRevision | out | no-direct-check |
+| O-01-0444 | BR36-P-0444 | State and immutable inputs / ImmutableExecutionRevision | out | no-direct-check |
+| O-01-0445 | BR36-P-0445 | State and immutable inputs / ImmutableExecutionRevision | out | no-direct-check |
+| O-01-0446 | BR36-P-0446 | State and immutable inputs / ImmutableExecutionRevision | out | no-direct-check |
+| O-01-0447 | BR36-P-0447 | State and immutable inputs / ImmutableExecutionRevision | out | no-direct-check |
+| O-01-0448 | BR36-P-0448 | State and immutable inputs / ImmutableExecutionRevision | out | no-direct-check |
+| O-01-0449 | BR36-P-0449 | State and immutable inputs / ImmutableExecutionRevision | out | no-direct-check |
+| O-01-0450 | BR36-P-0450 | State and immutable inputs / ImmutableExecutionRevision | out | no-direct-check |
 | O-01-0491 | BR36-P-0491 | Serialization and A/B/C application / ImmutableTransitionDecision | partial | subset only |
 | O-01-0492 | BR36-P-0492 | Serialization and A/B/C application / ImmutableTransitionDecision | partial | subset only |
 | O-01-0493 | BR36-P-0493 | Serialization and A/B/C application / ImmutableTransitionDecision | partial | subset only |
 | O-01-0494 | BR36-P-0494 | Serialization and A/B/C application / ImmutableTransitionDecision | partial | subset only |
-| O-01-0495 | BR36-P-0495 | Serialization and A/B/C application / ImmutableTransitionDecision | partial | subset only |
-| O-01-0496 | BR36-P-0496 | Serialization and A/B/C application / ImmutableTransitionDecision | partial | subset only |
-| O-01-0497 | BR36-P-0497 | Serialization and A/B/C application / ImmutableTransitionDecision | partial | subset only |
-| O-01-0498 | BR36-P-0498 | Serialization and A/B/C application / ImmutableTransitionDecision | partial | subset only |
-| O-01-0499 | BR36-P-0499 | Serialization and A/B/C application / ImmutableTransitionDecision | partial | subset only |
-| O-01-0500 | BR36-P-0500 | Serialization and A/B/C application / ImmutableTransitionDecision | partial | subset only |
-| O-01-0501 | BR36-P-0501 | Serialization and A/B/C application / ImmutableTransitionDecision | partial | subset only |
-| O-01-0502 | BR36-P-0502 | Serialization and A/B/C application / ImmutableTransitionDecision | partial | subset only |
+| O-01-0495 | BR36-P-0495 | Serialization and A/B/C application / ImmutableTransitionDecision | out | no-direct-check |
+| O-01-0496 | BR36-P-0496 | Serialization and A/B/C application / ImmutableTransitionDecision | out | no-direct-check |
+| O-01-0497 | BR36-P-0497 | Serialization and A/B/C application / ImmutableTransitionDecision | out | no-direct-check |
+| O-01-0498 | BR36-P-0498 | Serialization and A/B/C application / ImmutableTransitionDecision | out | no-direct-check |
+| O-01-0499 | BR36-P-0499 | Serialization and A/B/C application / ImmutableTransitionDecision | out | no-direct-check |
+| O-01-0500 | BR36-P-0500 | Serialization and A/B/C application / ImmutableTransitionDecision | out | no-direct-check |
+| O-01-0501 | BR36-P-0501 | Serialization and A/B/C application / ImmutableTransitionDecision | out | no-direct-check |
+| O-01-0502 | BR36-P-0502 | Serialization and A/B/C application / ImmutableTransitionDecision | out | no-direct-check |
 
 ## What the model checks (all shallow/partial)
 
@@ -87,6 +87,6 @@ Python 3.9。
 ## Boundaries
 
 - reference model，不是真实执行；source/fields 是 fixture premise。
-- 8,600 父 C3 全域 all open；53 父（0 encoded/53 partial）有本片子覆盖；本片未关闭任何父；其中
-  5,851 父尚无 matrix 入口（bp01 余 586）。
+- 8,600 父 C3 全域 all open；53 父（0 encoded/29 partial）有本片子覆盖、24 父 out；本片未关闭任何父；其中
+  5,867 父尚无 matrix 入口（bp01 余 602；16 父与 CT401 重叠）。
 - 不可由本页提升 C3 完成、C4–C7、Gate、runtime 或生产成熟度。

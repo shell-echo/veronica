@@ -16,10 +16,10 @@ C3 执行、真实 source/current、读取、事务、fencing 或 runtime/Gate�
 [r36_bp03_core_guards.csv](traceability/r36_bp03_core_guards.csv)。
 
 120 source：115 个原 unit 的 r36 重锚（114 literal/1 edit）+ **5 个 C-S221–C-S225 current-source
-supplement**（从 r34 恢复，补 BP03 两 Grant issuer/current、namespace/key/slots、source-read 与
-A 侧 control）；69 个父挂 supplement，supplement 行有反向 obligation_ids。current_owner 取
-authority_owner，并对 O-0394/O-0395 改为 BP03 Authorization Authority（ADR-001-R6:1537-1547
-sole issuer）。approval 18 行保留其混合 owner（Approval/Control Authority 12、已认证 WorkOrder
+supplement**（从 r34 恢复，补 BP03 两 Grant issuer/current、namespace/key/slots）；69 个父挂
+supplement，supplement 行有反向 obligation_ids。current_owner 取
+authority_owner，并对 O-03C-0394/O-03C-0395 改为 BP03 Authorization Authority（ADR-001-R6:1537-1547
+sole issuer；其 legacy predicate/notes 保留原值，C3 只剩 source/current proof）。approval 18 行保留其混合 owner（Approval/Control Authority 12、已认证 WorkOrder
 control 请求 source 5、BP01 Execution Authority 1）；r36 只把 **ApprovalUseReservation 链** 的
 sole writer 定为 BP03 Authorization Authority（该链的行在 CT315，不在本片）。本片的 128 个 r36
 有行父以 CT315 为 current，CT363 不覆盖。
@@ -34,7 +34,7 @@ sole writer 定为 BP03 Authorization Authority（该链的行在 CT315，不在
 | workorder | 43 | WorkOrder admission 使用 exact current admission decision/identity。 |
 | authorization-lineage | 39 | Authorization lineage/contraction 保 exact parent/lineage/current 与 monotone restriction。 |
 | fixtures | 38 | Required fixtures/cases 定义 normal/negative/unknown；not executed。 |
-| approval | 18 | Approval/control boundary 绑定 exact finite-use reservation/current/successor；sole writer 为 BP03 Authorization Authority。 |
+| approval | 18 | Approval/Control Authority 是 ApprovalDecision/ApprovalGrant/SystemSafetyInterventionDecision 的 sole issuer；WorkOrder control command 是 BP01 execution input；ApprovalUseReservation 链的 sole writer 是 BP03 Authorization Authority（在 CT315）。 |
 | adr-normative | 10 | BP03 ADR-001/002/003 的 Decision/Consequences 与 ADR-004 cleanup Decision/Consequences 规范内容；not metadata-only。 |
 | scope | 6 | Scope/authority 每 fact 一个 owner；无 aggregate writer。 |
 | ownership | 6 | Ownership/deferred surface 显式；不静默扩 scope。 |

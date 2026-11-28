@@ -1,5 +1,10 @@
 # Veronica 项目状态
 
+[CT376 installation closure/audit/review limited C3 reference model](plans/CT376_INSTALLATION_CLOSURE_C3.md)
+`in_progress`：installation owner_closure 20 + audit_append 8 + review 8 的 reference-model
+（15 encoded/21 partial）与 8 个测试；不声明真实 source/current、读取、事务、fencing、runtime/Gate
+或成熟度。
+
 [CT375 installation handoff/handoff-read limited C3 reference model](plans/CT375_INSTALLATION_HANDOFF_C3.md)
 `accepted`（limited reference-model C3；C3 全域 open）：installation handoff 17 + handoff_read 15 的
 reference-model（3 encoded/28 partial/1 out）与 8 个测试。

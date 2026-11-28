@@ -1,5 +1,9 @@
 # 实施切片计划索引
 
+[CT376 installation closure/audit/review limited C3 reference model](CT376_INSTALLATION_CLOSURE_C3.md)
+`in_progress`：installation owner_closure 20 + audit_append 8 + review 8 的 reference-model 与 8 个
+测试（15 encoded/21 partial）；不声明真实 source/current、runtime/Gate 或成熟度。
+
 [CT375 installation handoff/handoff-read limited C3 reference model](CT375_INSTALLATION_HANDOFF_C3.md)
 `accepted`（limited reference-model C3；C3 全域 open）：installation handoff 17 + handoff_read 15 =
 32 父的 reference-model 与 8 个测试（3 encoded/28 partial/1 out）。

@@ -105,10 +105,12 @@ Authorization 有限额度分到各自边界。可变计数、Audit、超时和�
 | 747–749 / 1791–1793 | BP01 Execution 独占实际状态转换 | BP03 决定不能写 execution current | BC-W0266 |
 | 751–753 / 1795–1797 | BP03 Approval/Control 独占签发安全干预。核 accepted reduction rule 与当前目标，才可评价 reduce、pause、isolate、quarantine 或 revoke | 未知规则、目标失效或其它 writer 不得签发正向干预 | BC-W0267 |
 | 753–757 / 1797–1800 | 干预消费方各按原职责限制其效果 | 分别拒绝造 ApprovalGrant、扩大 grant、scope、capability、Credential、data visibility、execution responsibility 或 business authority，以及替代普通授权、改写历史成功或给 service actor 加 Tenant authority | BC-W0268–BC-W0278 |
-| 981–982 / 1806–1807 | 末额度竞争和同载荷重试分别保存在原案例中 | 只有一份 reservation，重放不重复消费 | OU36-C-W18。OU36-A01 / OU36-A02 提供 r36 同键案例 |
+| 981–982 / 1806–1807 | 末额度竞争和同载荷重试分别保存在原案例中 | 比较当前水位后至多一份预留成功，双方均不满足条件时可零成功。同身份及载荷重放不重复消费 | OU36-C-W18。OU36-A01 / OU36-A02 提供 r36 同键案例 |
 | 983–985 / 1808–1810 | 非正向后显式 release、已消费后 dispatch 失败、Audit 声称返还分别核 | 待释放和已消费的分界保持，Audit 或超时不改原链 | OU36-C-W19。OU36-A07 / OU36-A09 提供 r36 同键案例 |
 | 986 / 1811 | 对当前已授权边界收窄或暂停，由 BP03 按 accepted 规则评价 | 正例保留干预可达性，实际执行权仍由适用原 owner 判定 | BC-W0444 / BC-W0469 |
 | 987 / 1812 | 按原两张案例表核加 capability、Credential、Tenant scope、执行控制及一般 grant 或 scope 扩大 | 对每种变体单独拒绝，保原决定和历史 | BC-W0445 / BC-W0470 |
+| — / 1923–1924 | 批准资格、执行转换和可靠跨上下文应用沿单向接口，各自保留决定权 | 执行或传播结果不能倒写额度，可变计数不能替代不可变链 | OU36-C-W16 / OU36-C-W18 |
+| — / 1925–1926 | 原安全响应可在接受的规则下关闭受影响操作 | 安全响应只限原作用域，通用授权和实际执行仍由各自权威边界判断 | BC-W0405 |
 
 最后两行保留 member04 F3 与 ADR 原案例各自的失败变体和原来源。四项
 Core 案例仍为 `not_executed`。基础额度案例仍按 OU36 的原来源和 r36

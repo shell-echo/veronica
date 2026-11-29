@@ -25,5 +25,5 @@ Operation Authorization、BP01 Execution 和 BP04 传播／对账。
 
 ## 候选验证
 
-18 行关联 36 个既有工作。98 条工作与来源的直接关系逐条反查，
+20 行关联 37 个既有工作。99 条工作与来源的直接关系逐条反查，
 引文与 accepted r36 一致。六个路径、11 个本地链接及 `git diff --check` 通过。

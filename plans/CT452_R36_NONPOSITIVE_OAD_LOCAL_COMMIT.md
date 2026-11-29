@@ -1,6 +1,6 @@
 # CT452 r36 非正向 OAD 本地记录
 
-`in_progress`（有限 C3）。为已选定 reservation 的 denied 或 unresolved OAD
+`accepted`（有限 C3）。为已选定 reservation 的 denied 或 unresolved OAD
 记录不可变决定、自己独立的 current、请求处置和 pending publication。原
 reservation 及 grant use-state 水位可供后继显式 release 精确比较。
 
@@ -32,8 +32,14 @@ OAD claim 同域、显式 release 后继、差异拒绝、故障回滚和只读�
 输入或历史漂移、P1/P2 未闭时停止受影响接受，保留差异。回滚用新显式提交。
 原父、工作和 A1–A15 按原状态。
 
-## 候选交付
+## 验收
 
-本机 CPython 3.13.16 / SQLite 3.53.1 定向套件 58/58，含 8 项非正向 OAD
-测试。覆盖两种 outcome、显式 release、原水位、与授权共用 claim、审计适用
-分支边界、发布回滚和只读恢复。独立双审待完成。
+本机 CPython 3.13.16 / SQLite 3.53.1 定向套件 58/58，含 8 项本片测试。
+两种非正向结果保原水位，随后显式 release 仍能比较原 reservation。
+实测共用 OAD claim、拒绝未知审计适用性和错配输入、发布失败回滚及只读恢复。
+
+独立语义审查 P1/P2/P3 为 0/0/1，结构为 0/0/0。P3 为 release 后新 OAD
+遭拒并同时恢复旧 denied 结果的顺序断言。九路径、链接、工作引用和
+`git diff --check` 通过。无偏差。原 139 父、43 工作及 A1–A15 保持
+`open` / `not_executed`。完整其它分支、真实来源、读取、投递与物理持久性
+待独立验收。

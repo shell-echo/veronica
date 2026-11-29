@@ -16,8 +16,9 @@ actor、operation、reservation 及 payload Digest 随请求负载比较。
 此片实现 reserve-only 私有 profile，创建时比较 authoritative absence 的本地
 前置，随后比较所属 grant 的精确 watermark。提交 exact reservation、immutable
 use-state/current slots、request disposition 与 durable pending publication 一并
-成立。恢复以独立选定的本地历史 checkpoint 核原提交记录。该 profile 仅接受
-自身跟踪的 reservation 历史，拒绝以新 grant revision 或空库重置累积使用。
+成立。恢复以独立选定的本地历史 checkpoint 核原提交记录。该 profile 仅接受自身跟踪的 reservation 历史。运行中的连接核对已观察的
+最新 checkpoint，重开依赖调用方独立保留并提供最新已提交 checkpoint。
+历史恢复使用原命令和独立本地 checkpoint，可在原 grant 撤销后恢复原回执。
 实际 grant 认证、合法读取、consumed/released successor、OAD 发行、完整
 Outbox、物理事务、真实 dispatch 及运行 Gate 按原条件验收。
 
@@ -38,7 +39,7 @@ Outbox、物理事务、真实 dispatch 及运行 Gate 按原条件验收。
 
 ## 候选交付
 
-本机 CPython 3.13.16 / SQLite 3.53.1 定向套件 24/24，含 11 项 reservation
+本机 CPython 3.13.16 / SQLite 3.53.1 定向套件 27/27，含 14 项 reservation
 事务测试。覆盖末额度竞争、每 grant 独立水位、成员失败回滚、只读重开、
 请求冲突、历史缺口及旧 grant revision。验证范围为有界 reserve-only 本地
-profile。独立双审待完成。
+profile。已补 grant 撤销后的恢复、已知历史整体回退和两个不同 operation 并发。独立复审待完成。

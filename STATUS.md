@@ -17,7 +17,7 @@
 
 [CT449 r36 approval reservation 本地原子提交](plans/CT449_R36_APPROVAL_RESERVATION_LOCAL_COMMIT.md)
 `in_progress`（有限 C3）。在同一 allocation 下比较各 grant 独立水位和剩余额度，
-原子写 reservation、use-state、幂等和发布意图。定向套件 24/24，双审待完成。
+原子写 reservation、use-state、幂等和发布意图。定向套件 27/27，复审待完成。
 
 [CT448 r36 OAD 与 approval-use 分配绑定](plans/CT448_R36_OAD_APPROVAL_USE_ALLOCATION_BINDING.md)
 `accepted`（有限 C3）。核独立治理分配及 grant、reservation 与 OAD 的

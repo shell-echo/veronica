@@ -1,9 +1,11 @@
+from concurrent.futures import ThreadPoolExecutor
 from contextlib import closing
 from dataclasses import replace
 import json
 from pathlib import Path
 import sqlite3
 from tempfile import TemporaryDirectory
+from threading import Barrier
 import unittest
 
 import allocation as a
@@ -48,6 +50,14 @@ class ReservationTransactions(unittest.TestCase):
             request=request, reservation=reservation, expected_request=request,
             assignment_expected=self.assignment, assignment_observed=(self.assignment,),
             expected_limit=limit, observed_limit=limit, checkpoint=checkpoint or self.empty,
+        )
+
+    def original_inputs(self, number=1, *, expected_watermark=None, checkpoint, limit=None):
+        inputs = self.inputs(number, expected_watermark=expected_watermark, limit=limit)
+        return dict(
+            request=inputs['request'], reservation=inputs['reservation'], checkpoint=checkpoint,
+            original_maximum_uses=inputs['expected_limit'].maximum_uses,
+            original_governance=inputs['assignment_expected'].governance,
         )
 
     @staticmethod
@@ -163,7 +173,7 @@ class ReservationTransactions(unittest.TestCase):
             self.store.reserve(**self.inputs(2, checkpoint=Checkpoint(1, self.empty.digest)))
         self.db.execute('DELETE FROM main.approval_events')
         with self.assertRaisesRegex(ReservationRejected, 'history-cut'):
-            self.store.recover(**self.inputs(checkpoint=receipt.checkpoint))
+            self.store.recover(**self.original_inputs(checkpoint=receipt.checkpoint))
 
     def test_required_member_failure_rolls_back_prior_changes(self):
         for table in ('approval_events', 'approval_grant_current',
@@ -203,10 +213,73 @@ class ReservationTransactions(unittest.TestCase):
                     second.reserve(**self.inputs(2, limit=one, expected_watermark=committed.watermark))
             with closing(sqlite3.connect(path.as_uri() + '?mode=ro', uri=True, isolation_level=None)) as db:
                 reopened = ReservationStore(db, self.key, committed.checkpoint)
-                recovered = reopened.recover(**self.inputs(limit=one, checkpoint=committed.checkpoint))
+                recovered = reopened.recover(**self.original_inputs(limit=one, checkpoint=committed.checkpoint))
                 self.assertEqual(recovered, replace(committed, historical_retry=True))
                 with self.assertRaisesRegex(ReservationRejected, 'independent-recovery-checkpoint'):
-                    reopened.recover(**self.inputs(limit=one))
+                    reopened.recover(**self.original_inputs(limit=one, checkpoint=self.empty))
+
+
+    def test_historical_recovery_after_revocation_keeps_original_intent(self):
+        committed = self.store.reserve(**self.inputs())
+        revoked = replace(self.limit, disposition='revoked')
+        with self.assertRaisesRegex(ReservationRejected, 'request-or-grant-limit'):
+            self.store.reserve(**self.inputs(2, expected_watermark=committed.watermark, limit=revoked))
+        original = self.original_inputs(checkpoint=committed.checkpoint)
+        before = self.snapshot(self.db)
+        self.assertEqual(self.store.recover(**original), replace(committed, historical_retry=True))
+        changed = replace(self.assignment.governance, revision='two')
+        with self.assertRaisesRegex(ReservationRejected, 'request-payload-conflict'):
+            self.store.recover(**(original | dict(original_governance=changed)))
+        self.assertEqual(self.snapshot(self.db), before)
+
+    def test_live_store_rejects_a_complete_rollback_of_known_history(self):
+        with closing(sqlite3.connect(':memory:', isolation_level=None)) as older:
+            self.db.backup(older)
+            committed = self.store.reserve(**self.inputs())
+            older.backup(self.db)
+        for create in (False, True):
+            with self.subTest(create=create), closing(sqlite3.connect(':memory:', isolation_level=None)) as blank:
+                with self.assertRaises(ReservationRejected):
+                    ReservationStore(blank, self.key, committed.checkpoint, create=create)
+        with self.assertRaisesRegex(ReservationRejected, 'independent-recovery-checkpoint'):
+            self.store.reserve(**self.inputs(2))
+
+    def test_different_operations_race_for_the_same_final_use(self):
+        root = Path(__file__).resolve().parents[4]
+        one = replace(self.limit, maximum_uses=1)
+        previous = self.inputs(limit=one)
+        other_boundary = replace(self.boundary, operation=replace(self.boundary.operation, revision='other'))
+        other = self.inputs(2, limit=one)
+        other['reservation'] = replace(other['reservation'], boundary=other_boundary)
+        other_assignment = replace(self.assignment, boundary=other_boundary)
+        other.update(assignment_expected=other_assignment, assignment_observed=(other_assignment,))
+        start = Barrier(2, timeout=5)
+
+        with TemporaryDirectory(prefix='.ct449-', dir=root) as output:
+            path = Path(output) / 'approval.sqlite'
+            with closing(sqlite3.connect(path, isolation_level=None)) as setup:
+                ReservationStore(setup, self.key, self.empty, create=True)
+
+            def reserve(inputs):
+                with closing(sqlite3.connect(path, isolation_level=None)) as db:
+                    store = ReservationStore(db, self.key, self.empty)
+                    start.wait()
+                    try:
+                        return store.reserve(**inputs)
+                    except ReservationRejected as error:
+                        return str(error)
+
+            with ThreadPoolExecutor(max_workers=2) as pool:
+                results = list(pool.map(reserve, (previous, other)))
+            committed, = [result for result in results if not isinstance(result, str)]
+            self.assertIn('stale-grant-watermark', results)
+            self.assertEqual(committed.remaining, 0)
+            with closing(sqlite3.connect(path, isolation_level=None)) as db:
+                meta, events, grants, reservations, publication = self.snapshot(db)
+                self.assertEqual([len(rows) for rows in (meta, events, grants, reservations, publication)],
+                                 [1, 1, 1, 1, 1])
+                self.assertEqual(json.loads(events[0][2])['request_disposition'], 'reserved')
+                self.assertEqual(publication, [(committed.publication, 'pending')])
 
 
 if __name__ == '__main__':

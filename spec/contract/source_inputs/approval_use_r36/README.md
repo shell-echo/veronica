@@ -36,7 +36,9 @@ events and admits source bounds within the same limit. The caller supplies an
 independently selected local history checkpoint, the exact request, matching
 grant limit observations, and the allocation premises from CT448. An explicit
 creation operation provisions a new empty fixture store. Reopening compares
-the complete stored local cut with the supplied checkpoint.
+the complete stored local cut with the latest checkpoint independently retained
+by the caller. A live store also requires that history include its latest
+observed checkpoint.
 
 The idempotency claim covers allocation, request kind, lineage namespace, and
 the full request identity. Grant, reservation, actor, operation, selected
@@ -50,7 +52,9 @@ separate continuity decision.
 
 An exact retry returns the historical result and intent. The read-only
 `recover` operation verifies the complete current local cut and the original
-command within one transaction. Both return an unresolved, unusable receipt.
+command within one transaction. Historical recovery accepts the original grant
+limit and original governance ref. New reservations separately require current
+observations. Both operations return an unresolved, unusable receipt.
 This profile models the reservation branch. Source authentication and grant
 currentness proof, consume or release, actual publication, physical durability,
 lawful reads and authorization require their independent evidence.

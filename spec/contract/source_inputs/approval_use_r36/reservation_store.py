@@ -157,6 +157,7 @@ class ReservationStore:
                 self._initialize()
             history, _, _, _ = self._history()
             _need(history[-1] == checkpoint, 'independent-recovery-checkpoint')
+        self._observed_checkpoint = checkpoint
 
     @contextmanager
     def _transaction(self, *, write):
@@ -240,6 +241,13 @@ class ReservationStore:
         _need(_valid_checkpoint(expected) and expected.sequence < len(history)
               and history[expected.sequence] == expected, 'independent-recovery-checkpoint')
 
+    def _checked_history(self):
+        snapshot = self._history()
+        history = snapshot[0]
+        self._known_checkpoint(history, self._observed_checkpoint)
+        self._observed_checkpoint = history[-1]
+        return snapshot
+
     def _command(self, request, reservation, *, expected_request, assignment_expected,
                  assignment_observed, expected_limit, observed_limit):
         _need(_request(expected_request) and _request(request)
@@ -271,7 +279,7 @@ class ReservationStore:
         reservation_id = _bytes(command['reservation']['reservation']['identity'])
         db = self.connection
         with self._transaction(write=True):
-            history, grants, reservations, claims = self._history()
+            history, grants, reservations, claims = self._checked_history()
             self._known_checkpoint(history, checkpoint)
             if claim in claims:
                 old_command, receipt = claims[claim]
@@ -291,19 +299,24 @@ class ReservationStore:
             updated = db.execute('UPDATE main.approval_meta SET cut=? WHERE allocation=? AND cut=?',
                                  (receipt.checkpoint.digest, _bytes(self._wire_key), history[-1].digest))
             _need(updated.rowcount == 1 and self._history()[0][-1] == receipt.checkpoint, 'commit-cut')
-            return receipt
+        self._observed_checkpoint = receipt.checkpoint
+        return receipt
 
-    def recover(self, request, reservation, *, checkpoint, expected_request, assignment_expected,
-                assignment_observed, expected_limit, observed_limit):
-        """Retrieve the exact historical result against the independently selected local cut."""
-        command = self._command(
-            request, reservation, expected_request=expected_request,
-            assignment_expected=assignment_expected, assignment_observed=assignment_observed,
-            expected_limit=expected_limit, observed_limit=observed_limit,
-        )
+    def recover(self, request, reservation, *, checkpoint, original_maximum_uses, original_governance):
+        """Retrieve a historical result using the original inputs and an independent local cut."""
+        _need(_request(request) and a._reservation(reservation) and reservation.key == self.key
+              and reservation.disposition == 'reserved', 'historical-request')
+        _need(type(original_maximum_uses) is int and 0 <= original_maximum_uses <= MAX_EVENTS
+              and a._ref(original_governance, a.AUTHORIZATION, a.GOVERNANCE), 'historical-grant-or-governance')
+        command = {
+            'request': asdict(request),
+            'reservation': asdict(reservation),
+            'maximum_uses': original_maximum_uses,
+            'governance': asdict(original_governance),
+        }
         claim = _claim(self._wire_key, command['request'])
         with self._transaction(write=False):
-            history, _, _, claims = self._history()
+            history, _, _, claims = self._checked_history()
             _need(_valid_checkpoint(checkpoint) and history[-1] == checkpoint,
                   'independent-recovery-checkpoint')
             _need(claim in claims, 'unknown-request')

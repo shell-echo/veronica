@@ -1,4 +1,4 @@
-"""Owner-local reserve-only transaction profile for one Operation Authorization key."""
+"""Owner-local approval-use transactions for one Operation Authorization key."""
 
 from contextlib import contextmanager
 from dataclasses import asdict, dataclass, field, replace
@@ -9,6 +9,7 @@ import sqlite3
 
 import allocation as a
 import consumption as c
+import release as r
 
 
 PROFILE = 'approval-reservation-local-v1'
@@ -161,6 +162,7 @@ def _consume_event(key, command, previous, prior, original):
     old_command, previous_receipt = prior
     reservation_command, reservation_receipt = original
     _need('authorization' not in reservation_command, 'reservation-already-consumed')
+    _need('release' not in reservation_command, 'reservation-already-released')
     reservation = command['reservation']
     authorization = command['authorization']
     selected = c.read_authorization(authorization)
@@ -213,8 +215,59 @@ def _consume_event(key, command, previous, prior, original):
                          consumed=previous_receipt.consumed + 1, expected_audit=audit)
 
 
+def _release_event(key, command, previous, prior, original):
+    _need(type(command) is dict and set(command) == {
+        'request', 'reservation', 'maximum_uses', 'governance', 'release',
+        'successor', 'reservation_watermark',
+    }, 'history-release-fields')
+    maximum = command['maximum_uses']
+    _need(type(maximum) is int and 0 <= maximum <= MAX_EVENTS, 'history-release-limit')
+    _need(a._ref(c.read_ref(command['governance']), a.AUTHORIZATION, a.GOVERNANCE),
+          'history-release-governance')
+    _need(prior is not None and original is not None, 'unknown-reservation')
+    grant_command, grant_receipt = prior
+    reservation_command, reservation_receipt = original
+    _need('authorization' not in reservation_command, 'reservation-already-consumed')
+    _need('release' not in reservation_command, 'reservation-already-released')
+    reservation = command['reservation']
+    request = command['request']
+    decision = r.read_decision(command['release'])
+    _need(r.valid(decision) and command['release']['reservation'] == reservation['reservation'],
+          'release-decision')
+    _need(command['release']['actor'] == request['actor']
+          and command['release']['request_namespace'] == request['namespace']
+          and command['release']['request_identity'] == request['identity']
+          and command['release']['payload_digest'] == request['payload_digest'], 'release-request-mismatch')
+    _need(r.valid_successor(c.read_ref(command['successor']), decision.reservation, decision.ref),
+          'released-successor')
+    _need(reservation_command['reservation'] == reservation, 'different-original-reservation')
+    _need(command['reservation_watermark'] == reservation_receipt.watermark
+          and request['expected_watermark'] == grant_receipt.watermark, 'stale-release-watermark')
+    _need(grant_command['reservation']['grant'] == reservation['grant']
+          and grant_command['maximum_uses'] == maximum, 'grant-continuity-mismatch')
+    outstanding = maximum - grant_receipt.remaining - grant_receipt.consumed
+    _need(outstanding > 0, 'no-outstanding-reservation')
+
+    publication = _sha(_bytes({
+        'profile': PROFILE, 'key': key, 'previous': previous.digest, 'command': command,
+    }))
+    body = _bytes({
+        'profile': PROFILE, 'key': key, 'sequence': previous.sequence + 1,
+        'previous': previous.digest, 'command': command,
+        'reservation_current': command['successor'],
+        'use_state': {'grant': reservation['grant'], 'watermark': publication,
+                      'consumed': grant_receipt.consumed, 'outstanding': outstanding - 1,
+                      'remaining': grant_receipt.remaining + 1},
+        'request_disposition': 'released',
+        'publication': {'event': publication, 'state': 'pending'},
+    })
+    _need(len(body) <= MAX_EVENT_BYTES, 'event-size')
+    return body, Receipt(Checkpoint(previous.sequence + 1, _sha(body)), publication,
+                         grant_receipt.remaining + 1, publication, consumed=grant_receipt.consumed)
+
+
 class ReservationStore:
-    """Compare local history and commit reservation-only transitions on an assigned connection."""
+    """Commit approval-use transitions on an assigned connection."""
 
     def __init__(self, connection, key, checkpoint, *, create=False):
         _need(type(connection) is sqlite3.Connection and type(create) is bool
@@ -284,6 +337,8 @@ class ReservationStore:
                 reservation_id = _bytes(reservation['reservation']['identity'])
                 _need(reservation['key'] == self._wire_key, 'history-allocation')
                 kind = 'oad' if 'authorization' in command else 'reserve'
+                if 'release' in command:
+                    kind = 'release'
                 typed_reservation = c.read_reservation(reservation)
                 _need(a._reservation(typed_reservation) and typed_reservation.disposition == 'reserved',
                       'history-reservation-binding')
@@ -302,6 +357,11 @@ class ReservationStore:
                         grants.get(grant_key), reservations.get(reservation_id),
                     )
                     oads.add(oad_id)
+                elif kind == 'release':
+                    expected, receipt = _release_event(
+                        self._wire_key, command, history[-1],
+                        grants.get(grant_key), reservations.get(reservation_id),
+                    )
                 else:
                     _need(set(command) == {'request', 'reservation', 'maximum_uses', 'governance'}
                           and a._ref(c.read_ref(command['governance']), a.AUTHORIZATION, a.GOVERNANCE),
@@ -445,6 +505,48 @@ class ReservationStore:
         self._observed_checkpoint = receipt.checkpoint
         return receipt
 
+    def release(self, request, reservation, *, checkpoint, expected_request, assignment_expected,
+                assignment_observed, original_maximum_uses, expected_decision, observed_decision,
+                successor, reservation_watermark):
+        """Commit a released successor when the same history has no authorized consumption."""
+        _need(_request(expected_request) and expected_request == request, 'request-observation-drift')
+        _need(a._reservation(reservation), 'typed-reservation-binding')
+        selected = a.select_assignment(reservation.boundary, assignment_expected, assignment_observed)
+        _need(selected.key == self.key, selected.reason)
+        _need(r.valid(expected_decision) and r.valid(observed_decision)
+              and expected_decision == observed_decision, 'release-selection')
+        command = self._original_command(
+            request, reservation, original_maximum_uses, assignment_expected.governance,
+        )
+        command = self._release_fields(command, observed_decision, successor, reservation_watermark)
+        claim = _claim(self._wire_key, command['request'], 'release')
+        grant_key = _bytes(command['reservation']['grant']['identity'])
+        reservation_id = _bytes(command['reservation']['reservation']['identity'])
+        with self._transaction(write=True):
+            history, grants, reservations, claims = self._checked_history()
+            self._known_checkpoint(history, checkpoint)
+            if claim in claims:
+                old_command, receipt = claims[claim]
+                _need(_bytes(command) == _bytes(old_command), 'request-payload-conflict')
+                return replace(receipt, historical_retry=True)
+            _need(len(history) <= MAX_EVENTS, 'history-budget')
+            body, receipt = _release_event(
+                self._wire_key, command, history[-1], grants.get(grant_key), reservations.get(reservation_id),
+            )
+            self._persist(claim, body, receipt, grant_key, reservation_id, history[-1])
+        self._observed_checkpoint = receipt.checkpoint
+        return receipt
+
+    @staticmethod
+    def _release_fields(command, decision, successor, reservation_watermark):
+        _need(r.valid(decision) and _digest(reservation_watermark), 'release-history-inputs')
+        _need(a._ref(successor, a.AUTHORIZATION, c.SUCCESSOR), 'released-successor')
+        return command | {
+            'release': asdict(decision),
+            'successor': asdict(successor),
+            'reservation_watermark': reservation_watermark,
+        }
+
     def _persist(self, claim, body, receipt, grant_key, reservation_id, previous):
         db = self.connection
         db.execute('INSERT INTO main.approval_events VALUES (?,?,?)',
@@ -488,6 +590,13 @@ class ReservationStore:
             command, request, reservation, authorization, successor, reservation_watermark,
         )
         return self._recover_command(command, checkpoint, 'oad')
+
+    def recover_release(self, request, reservation, *, checkpoint, original_maximum_uses, original_governance,
+                        decision, successor, reservation_watermark):
+        """Retrieve a committed release using the original request and local history cut."""
+        command = self._original_command(request, reservation, original_maximum_uses, original_governance)
+        command = self._release_fields(command, decision, successor, reservation_watermark)
+        return self._recover_command(command, checkpoint, 'release')
 
     def _recover_command(self, command, checkpoint, kind):
         claim = _claim(self._wire_key, command['request'], kind)

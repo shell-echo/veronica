@@ -81,3 +81,20 @@ authentication, release, actual publication, audit append and physical
 durability require independent evidence.
 
 [CT450](../../../../plans/CT450_R36_FINITE_OAD_LOCAL_CONSUMPTION.md)
+
+## Explicit release
+
+`release` requires independently selected and observed release content, the
+same allocation, the exact reservation, and matching current watermarks. The
+owner-local journal must show a still-reserved predecessor. A committed
+authorized OAD or previous release closes that predecessor to new transitions.
+The commit keeps a released successor, independent current slots, the updated
+use-state, the original disposition, and a pending publication intent.
+
+Only the outstanding reservation is returned to local availability. Each new
+reservation still requires matching current grant observations. The original
+release can be recovered against an independently selected local cut with
+`recover_release`. Actual governance, source proofs, authorization, publication,
+and physical durability require their separate evidence.
+
+[CT451](../../../../plans/CT451_R36_APPROVAL_RELEASE_LOCAL_COMMIT.md)

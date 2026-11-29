@@ -235,6 +235,10 @@ OU36-K07/K08/K11。限定本地 SQLite 和独立选定的合成顺序观察。�
 authorized OAD、consumed successor、独立状态及义务，历史恢复保原结果。
 实际 grant/current、撤销排序、release、合法读取、AuditRecord 和物理持久性待验。
 
+[CT451](../CT451_R36_APPROVAL_RELEASE_LOCAL_COMMIT.md)（有限 C3）验证 OU36-K09–K11
+的显式 release、原水位、与消费竞争及发布义务的本地恢复。已 consumed 的额度继续计入
+use-state。真实来源、完整非正向 OAD、物理持久性和外部消费另验。
+
 ## A1–A15与旧证据
 
 work表逐条保留member04:850–864与BP03-002-R2:1905–1919的同一15要求，各自

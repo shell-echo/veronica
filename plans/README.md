@@ -1,5 +1,8 @@
 # 实施切片计划索引
 
+[CT451 r36 approval release 本地原子提交](CT451_R36_APPROVAL_RELEASE_LOCAL_COMMIT.md)
+`in_progress`（有限 C3）。验证未消费 reservation 的显式 release 和同键竞争。
+
 [CT450 r36 有限额度 OAD 与消费同提交](CT450_R36_FINITE_OAD_LOCAL_CONSUMPTION.md)
 `accepted`（有限 C3）。验证 exact authorized OAD、consumed successor 和本地义务同提交。
 

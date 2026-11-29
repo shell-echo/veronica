@@ -1,7 +1,7 @@
 # 实施切片计划索引
 
 [CT441 r36 Memory cut 发布连续性](CT441_R36_MEMORY_CUT_PUBLICATION_CONTINUITY.md)
-`in_progress`（有限 C3）。核对 cut 重放、待发布意图及原子回滚。
+`accepted`（有限 C3）。核对 cut 重放、待发布意图及原子回滚，事务测试 19/19 通过。
 
 [CT440 r36 BP00 Memory 原子追溯](CT440_R36_BP00_MEMORY_ATOMIC_TRACE.md)
 `accepted`（有限 C2）。17 行追溯定位 member01 的 Memory 事实、事务和责任边界。

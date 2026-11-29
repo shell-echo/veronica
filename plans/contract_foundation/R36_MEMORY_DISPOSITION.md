@@ -85,7 +85,7 @@ stale/竞争冲突、target-only merge、拒投影替代、撤销/未知阻新us
 | record 请求处置 | 每次 record 变更随事务记录原 request 和 payload 的幂等处置。拒绝同请求改 payload。 | Context 写入与恢复，精确重放返回历史结果。 | MM-W20、MM-W23。有限重放关系已测，未知提交的权威恢复与完整证据待验。 |
 | cut 请求处置 | cut 的原请求处置与有序 manifest 等成员一并提交。拒绝用不同 manifest 复用请求身份。 | Context 写入与恢复，后继重放消费原 cut。 | MM-W26、MM-W27。局部 SQLite 已有绑定，实际恢复连续性待验。 |
 | record 耐久发布 | record 变更随自身事实提交耐久发布意图。拒绝先写事实、后尝试补未记录的发布。 | Context 保留意图，发布消费者使用原已提交义务。 | MM-W21。进程级 SQLite 保留有限记录，完整 Outbox、实际投递和物理持久性待验。 |
-| cut 耐久发布 | cut 初始 claim、manifest、请求处置与发布意图同成同败。拒绝 cut 登记只留下部分原子成员。 | Context 登记及恢复，发布消费者按原 cut 推进。 | MM-W25–MM-W28。CT441 候选在本地 SQLite 核对 cut 自身的意图、重开重放及写入失败后的整体回滚。完整 Outbox 恢复及实际投递仍待验。 |
+| cut 耐久发布 | cut 初始 claim、manifest、请求处置与发布意图同成同败。拒绝 cut 登记只留下部分原子成员。 | Context 登记及恢复，发布消费者按原 cut 推进。 | MM-W25–MM-W28。CT441 在本地 SQLite 核对 cut 自身的意图、重开重放及写入失败后的整体回滚。完整 Outbox 恢复及实际投递仍待验。 |
 | merge 只提交目标 | merge 在目标 key 内比较 target head，同提交目标 revision 及不可变 merge disposition。拒绝覆盖原 source cut 或 BP03 事实。 | Context 写目标，合并及后继消费者读精确来源引用。 | MM-W15、MM-W16、MM-W22。有限 SQLite 可保 target-only 关系，实际跨源获取、连续性和隔离待验。 |
 | 保留两种概念及六维 | record 和 cut 分别遵守各自的 scope、provenance、execution/Context role、source-cut use、跨 session reuse 与 fact authority。拒绝用 cut 的作用域或历史权限代 record 判据。 | Context 发行，实际每类读、选择、merge、表示或复用按原阶段验证。 | MM-W01–MM-W12、MM-W33。局部内容和重验已有组件，真实源、适用性与合法读组合待验。 |
 | 保留各自精确 key | record 按 Context allocation/Memory identity，cut 按 Context allocation/cut identity。拒绝由 revision、Digest 或宿主重新选择 writer key。 | Context 分别登记与恢复，内容消费者核相应原 key。 | MM-W13、MM-W24。有限 key 结构已编码，治理分配的真实性和排他性待验。 |

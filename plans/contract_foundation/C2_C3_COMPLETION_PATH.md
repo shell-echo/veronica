@@ -1,7 +1,7 @@
 # C2/C3当前收口路径
 
 [CT450 有限额度 OAD 与消费同提交](../CT450_R36_FINITE_OAD_LOCAL_CONSUMPTION.md)
-`in_progress`（有限 C3）。继续 K07/K08/K11，在同一 key 验证正向 OAD 与
+`accepted`（有限 C3）。继续 K07/K08/K11，在同一 key 验证正向 OAD 与
 reservation 消费同提交，阻断 unknown、旧水位及双消费。release 和真实来源待验。
 
 [CT449 approval reservation 本地原子提交](../CT449_R36_APPROVAL_RESERVATION_LOCAL_COMMIT.md)

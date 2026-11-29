@@ -1,6 +1,6 @@
 # CT450 r36 有限额度 OAD 与消费同提交
 
-`in_progress`（有限 C3）。在 CT449 的单 allocation 本地事务内提交一份 exact
+`accepted`（有限 C3）。在 CT449 的单 allocation 本地事务内提交一份 exact
 authorized OAD、恰一个 reservation 的 consumed successor、更新后的 use-state、
 独立 current slots、请求处置及发布/适用审计义务。
 
@@ -31,8 +31,16 @@ authorized OAD、恰一个 reservation 的 consumed successor、更新后的 use
 复核精确候选。发现输入漂移、未明权威、原子断裂或 P1/P2 未闭时停止受影响接受，
 保留差异。回滚用新显式提交。原 139 父、43 工作和 A1–A15 按原状态。
 
-## 候选交付
+## 验收
 
-本机 Darwin arm64 CPython 3.13.16 / SQLite 3.53.1 定向套件 42/42，含 15 项
-消费测试。覆盖 OAD 内容与原操作绑定、unknown 顺序和非正向拒绝、原水位、两个
-连接竞争、审计义务失败回滚、历史恢复和旧 reservation 兼容。独立复审待完成。
+本机 CPython 3.13.16 / SQLite 3.53.1 定向套件 42/42，含 15 项消费测试。
+覆盖完整 OAD/request、原 actor/payload、所选 policy 和 grant 的精确 current、
+原 reservation 水位、两连接竞争、审计义务失败回滚和历史恢复。经审查补齐
+原子提交前置及历史重放的有效性核查，缺字段、错误类型、冲突 current 或
+无效的原 reserved 前驱均拒绝。原 CT449 运行回归通过。
+
+最终独立语义、结构复审各 P1/P2/P3 0/0/1。P3 剩余项包括损坏 boundary 抛出
+的异常类型，以及尚未固定 CT449 的旧事件字节夹具。既有模块说明仍称 reserve-only。
+九路径、链接、工作引用及 `git diff --check` 通过。无偏差。原 139 父、43
+工作与 A1–A15 保持 `open` / `not_executed`。实际 source/current、合法读取、
+release、外部发布、AuditRecord、物理持久性和 Gate 待后继验收。

@@ -27,3 +27,32 @@ mise exec python@3.13.16 -- python3.13 -I -S -B -c 'import sys, unittest; from p
 ```
 
 [CT448](../../../../plans/CT448_R36_OAD_APPROVAL_USE_ALLOCATION_BINDING.md)
+
+## Owner-local reservation commit
+
+`ReservationStore` accepts an assigned SQLite connection and one selected
+Operation Authorization key. The bounded profile stores up to 64 reservation
+events and admits source bounds within the same limit. The caller supplies an
+independently selected local history checkpoint, the exact request, matching
+grant limit observations, and the allocation premises from CT448. An explicit
+creation operation provisions a new empty fixture store. Reopening compares
+the complete stored local cut with the supplied checkpoint.
+
+The idempotency claim covers allocation, request kind, lineage namespace, and
+the full request identity. Grant, reservation, actor, operation, selected
+governance revision, request payload Digest and expected watermark are
+recorded in the command. Reservation checks compare the current state for
+that grant. The journal cut covers recovery while each grant and reservation
+has its own current slot. Successful local transactions commit the immutable
+request and reservation, use-state, current slots, request disposition, and a
+pending publication intent. Changes to a grant revision or limit require a
+separate continuity decision.
+
+An exact retry returns the historical result and intent. The read-only
+`recover` operation verifies the complete current local cut and the original
+command within one transaction. Both return an unresolved, unusable receipt.
+This profile models the reservation branch. Source authentication and grant
+currentness proof, consume or release, actual publication, physical durability,
+lawful reads and authorization require their independent evidence.
+
+[CT449](../../../../plans/CT449_R36_APPROVAL_RESERVATION_LOCAL_COMMIT.md)

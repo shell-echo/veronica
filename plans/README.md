@@ -1,5 +1,8 @@
 # 实施切片计划索引
 
+[CT449 r36 approval reservation 本地原子提交](CT449_R36_APPROVAL_RESERVATION_LOCAL_COMMIT.md)
+`in_progress`（有限 C3）。比较额度、同键水位，提交 reservation 和发布义务。
+
 [CT448 r36 OAD 与 approval-use 分配绑定](CT448_R36_OAD_APPROVAL_USE_ALLOCATION_BINDING.md)
 `accepted`（有限 C3）。独立比较治理、grant 与各自 reservation/OAD 的原 key。
 

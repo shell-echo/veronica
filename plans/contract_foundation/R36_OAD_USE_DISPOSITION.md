@@ -225,6 +225,11 @@ lineage/operation 选择一份独立治理观察，分别比较原 grant、reser
 的 grant 初始化、reservation 与 OAD 单独错配、以及无 finite approval 仍用共同
 key。数值额度、真实治理/grant 认证、当前性和提交仍待后继验收。
 
+[CT449](../CT449_R36_APPROVAL_RESERVATION_LOCAL_COMMIT.md)（有限 C3）在 owner-local
+SQLite 验证 OU36-K03–K06 的 reservation 路径。以独立选择的本地 history checkpoint
+和原 grant 为前置，比较额度、记录五成员及历史发布义务。实际原 grant 及其 current、
+consume/release、真实持久性和传输分别待验收。
+
 ## A1–A15与旧证据
 
 work表逐条保留member04:850–864与BP03-002-R2:1905–1919的同一15要求，各自

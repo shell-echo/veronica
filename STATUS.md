@@ -15,6 +15,10 @@
   当前登记按源码 parent 列去重。
 - **矩阵进度** 13 张原 obligations 表的 8,600 个唯一父均有 accepted 矩阵行。各行覆盖等级以其切片为准，C3 父仍开放。
 
+[CT449 r36 approval reservation 本地原子提交](plans/CT449_R36_APPROVAL_RESERVATION_LOCAL_COMMIT.md)
+`in_progress`（有限 C3）。在同一 allocation 下比较各 grant 独立水位和剩余额度，
+原子写 reservation、use-state、幂等和发布意图。定向套件 24/24，双审待完成。
+
 [CT448 r36 OAD 与 approval-use 分配绑定](plans/CT448_R36_OAD_APPROVAL_USE_ALLOCATION_BINDING.md)
 `accepted`（有限 C3）。核独立治理分配及 grant、reservation 与 OAD 的
 exact key。定向测试 13/13，额度事务和实际消费仍待验收，独立复审 P1/P2 均为 0。

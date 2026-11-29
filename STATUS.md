@@ -16,8 +16,8 @@
 - **矩阵进度** 13 张原 obligations 表的 8,600 个唯一父均有 accepted 矩阵行。各行覆盖等级以其切片为准，C3 父仍开放。
 
 [CT451 r36 approval release 本地原子提交](plans/CT451_R36_APPROVAL_RELEASE_LOCAL_COMMIT.md)
-`in_progress`（有限 C3）。同键比较原 reservation 与原消费历史，原子提交
-released successor 和待发布义务。定向套件 50/50，双审待完成。
+`accepted`（有限 C3）。同键比较原 reservation 与原消费历史，原子提交
+released successor 和待发布义务。定向套件 50/50，独立审查 P1/P2 均为 0。
 
 [CT450 r36 有限额度 OAD 与消费同提交](plans/CT450_R36_FINITE_OAD_LOCAL_CONSUMPTION.md)
 `accepted`（有限 C3）。owner-local SQLite 同提交 exact OAD、consumed

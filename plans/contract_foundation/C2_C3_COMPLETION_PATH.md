@@ -1,7 +1,7 @@
 # C2/C3当前收口路径
 
 [CT451 approval release 本地原子提交](../CT451_R36_APPROVAL_RELEASE_LOCAL_COMMIT.md)
-`in_progress`（有限 C3）。追加显式 release、终态互斥及原回执恢复，覆盖同一
+`accepted`（有限 C3）。追加显式 release、终态互斥及原回执恢复，覆盖同一
 reservation 的两连接竞争。后继补原非正向 OAD、实际来源及外部传播关系。
 
 [CT450 有限额度 OAD 与消费同提交](../CT450_R36_FINITE_OAD_LOCAL_CONSUMPTION.md)

@@ -1,6 +1,6 @@
 # CT451 r36 approval release 本地原子提交
 
-`in_progress`（有限 C3）。在同一 Operation Authorization key 下比较精确
+`accepted`（有限 C3）。在同一 Operation Authorization key 下比较精确
 current reservation。只有显式选定的 release 判定且同一日志确无 authorized
 消费时，才提交 immutable released successor、use-state/current slots、
 请求处置及待发布义务。
@@ -31,8 +31,14 @@ BP04 和运行 Gate 待独立验收。
 独立双审精确候选。输入漂移、历史失效或 P1/P2 未闭时保留差异并停止接受。
 采用新显式提交回滚。原父与 A1–A15 按原状态。
 
-## 候选交付
+## 验收
 
 本机 CPython 3.13.16 / SQLite 3.53.1 定向套件 50/50，含 8 项 release 测试。
-核显式 release、旧水位、两连接的 terminate 竞争、回滚、原回执恢复及
-grant 过期时后继 reserve 拒绝。语义和结构双审待完成。
+显式 release 与消费经两连接竞争同一 reservation 只产生一个终态。
+实测独立水位、旧终态拒绝、发布失败回滚、只读原结果恢复和当前 grant 前置。
+
+独立语义、结构审查各 P1/P2/P3 为 0/0/1。P3 剩余项为同一 grant 的两条
+reservation 先消费一条再释放另一条的混合额度断言，以及两份各自有效但
+不相等的 release 判定的单独拒绝断言。九路径、链接、工作引用和
+`git diff --check` 通过。无偏差。原父及 A1–A15 仍为 `open` /
+`not_executed`，完整非正向 OAD、真实来源、实际消费及物理持久性待后继验收。

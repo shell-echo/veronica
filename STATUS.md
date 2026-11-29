@@ -16,8 +16,8 @@
 - **矩阵进度** 13 张原 obligations 表的 8,600 个唯一父均有 accepted 矩阵行。各行覆盖等级以其切片为准，C3 父仍开放。
 
 [CT448 r36 OAD 与 approval-use 分配绑定](plans/CT448_R36_OAD_APPROVAL_USE_ALLOCATION_BINDING.md)
-`in_progress`（有限 C3）。核独立治理分配及 grant、reservation 与 OAD 的
-exact key。定向测试 13/13，额度事务和实际消费仍待验收，独立复审待完成。
+`accepted`（有限 C3）。核独立治理分配及 grant、reservation 与 OAD 的
+exact key。定向测试 13/13，额度事务和实际消费仍待验收，独立复审 P1/P2 均为 0。
 
 [CT447 r36 BP00 包选择与接受原子追溯](plans/CT447_R36_BP00_PACKAGE_SELECTION_ATOMIC_TRACE.md)
 `accepted`（有限 C2）。32 行关联 35 个既有工作，核 r36 显式选择、

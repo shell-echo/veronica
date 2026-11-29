@@ -1,7 +1,7 @@
 # 实施切片计划索引
 
 [CT448 r36 OAD 与 approval-use 分配绑定](CT448_R36_OAD_APPROVAL_USE_ALLOCATION_BINDING.md)
-`in_progress`（有限 C3）。独立比较治理、grant 与各自 reservation/OAD 的原 key。
+`accepted`（有限 C3）。独立比较治理、grant 与各自 reservation/OAD 的原 key。
 
 [CT447 r36 BP00 包选择与接受原子追溯](CT447_R36_BP00_PACKAGE_SELECTION_ATOMIC_TRACE.md)
 `accepted`（有限 C2）。32 行关联 35 个既有工作，核精确选择、五项 ADR 替换和独立接受。

@@ -1,5 +1,10 @@
 # C2/C3当前收口路径
 
+[CT437 Scenario 注册结果恢复](../CT437_R36_SCENARIO_REGISTRATION_RECOVERY.md)
+`in_progress`。继续 SC36-K05 的恢复语义，复用 CT321 完整历史校验。在同一只读事务
+中核独立检查点与原请求载荷后返回历史回执。实际外部检查点信任、合法读取、物理事务、
+发布交付与运行 Gate 仍需独立证据。
+
 [CT352 Capacity admission](../CT352_R36_CAPACITY_ADMISSION_COMPOSITION.md) 与
 [CT353 continuity correction](../CT353_R36_COMPOSITION_CONTINUITY_CORRECTION.md)
 accepted 有限 C3：explicit current authorization、immutable denial/replay、无歧义 reservation

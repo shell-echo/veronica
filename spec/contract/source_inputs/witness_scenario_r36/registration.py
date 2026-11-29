@@ -213,6 +213,21 @@ class LocalStore:
         with self.transaction():
             return self._snapshot()[0]
 
+    def recover_registration(self, expected_checkpoint, request, scenario_ref, context_digest):
+        """Recover an existing receipt against an independently selected store checkpoint."""
+        _check_checkpoint(expected_checkpoint, self.key)
+        s._text(request)
+        s._ref(scenario_ref)
+        need(scenario_ref.identity == self.key.identity, 'writer-key')
+        payload = _payload(self.key, scenario_ref, context_digest)
+        with self.transaction():
+            checkpoint, requests = self._snapshot()
+            need(checkpoint == expected_checkpoint, 'independent-recovery-checkpoint')
+            need(request in requests, 'unknown-recovery-request')
+            old_payload, receipt, historical_checkpoint = requests[request]
+            need(payload == old_payload, 'idempotency-payload-conflict')
+            return Outcome(receipt, historical_checkpoint, True)
+
     def register(self, request, context_digest, *, native_inputs):
         s._text(request)
         need(type(native_inputs) is dict, 'native-inputs')

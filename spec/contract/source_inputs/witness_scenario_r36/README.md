@@ -86,6 +86,21 @@ admission, not real Scenario/SDK/VM/security software/platform execution. The ol
 external workspace is only a candidate byte source, never architecture authority;
 no outside writes, installer hooks, package resolution, download or global changes.
 
+## Registration recovery
+
+After an ambiguous registration result, the owner can call
+`LocalStore.recover_registration(expected_checkpoint, request, scenario_ref, context_digest)`
+on an owner-assigned read-only connection. Obtain the expected store checkpoint
+independently of the queried storage. The method validates the complete history
+and matches the checkpoint in the same SQLite read transaction. It then compares
+the original request and exact payload under the store's fixed logical key.
+A match returns the original receipt and the checkpoint from that registration,
+even after a later registration. Missing or stale checkpoints, unknown requests,
+conflicting payloads and inconsistent history fail closed. Recovery leaves the
+receipt's source, current, read, use and execution flags false. Real checkpoint
+authentication, lawful disclosure and delivery of pending obligations require
+their own evidence.
+
 ## Source verification payload candidate
 
 `source.py` connects the complete native comparison to independently preselected

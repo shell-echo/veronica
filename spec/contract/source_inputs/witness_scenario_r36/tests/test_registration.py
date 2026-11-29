@@ -236,5 +236,66 @@ class RegistrationTests(unittest.TestCase):
             finally:db.close()
         scratch.rmdir()
 
+    def test_recover_lost_response_on_read_only_connection(self):
+        with tempfile.TemporaryDirectory() as directory:
+            path = Path(directory) / 'scenario.sqlite'
+            db = sqlite3.connect(path, isolation_level=None)
+            try:
+                store = self.store(db)
+                first = self.register(store)
+                later = self.register(store, 'later-request', self.two)
+            finally:
+                db.close()
+            reader = sqlite3.connect(path.as_uri() + '?mode=ro', uri=True, isolation_level=None)
+            try:
+                store = r.LocalStore(reader, self.key, later.checkpoint)
+                counts = self.counts(reader)
+                ref = self.one['expected_ref']
+                outcome = store.recover_registration(later.checkpoint, 'request-one', ref, self.context)
+                self.assertEqual(outcome, replace(first, historical_retry=True))
+                self.assertTrue(outcome.unresolved)
+                for flag in ('source_authenticated', 'source_current', 'read_authorized', 'use_authorized',
+                             'witness_execution', 'witness_passed', 'gate_passed'):
+                    self.assertFalse(getattr(outcome, flag))
+                self.assertEqual(self.counts(reader), counts)
+                self.assertEqual(store.checkpoint(), later.checkpoint)
+                self.assertFalse(reader.in_transaction)
+            finally:
+                reader.close()
+
+    def test_recover_requires_exact_checkpoint_request_ref_and_context(self):
+        store = self.store()
+        out = self.register(store)
+        ref = self.one['expected_ref']
+        other_identity = replace(ref.identity, local_identity='other')
+        cases = (
+            (None, 'request-one', ref, self.context, 'checkpoint-key'),
+            (self.zero, 'request-one', ref, self.context, 'independent-recovery-checkpoint'),
+            (out.checkpoint, 'unknown-request', ref, self.context, 'unknown-recovery-request'),
+            (out.checkpoint, 'request-one', self.two['expected_ref'], self.context, 'idempotency-payload-conflict'),
+            (out.checkpoint, 'request-one', replace(ref, digest=fixture.f.sha(b'changed')), self.context,
+             'idempotency-payload-conflict'),
+            (out.checkpoint, 'request-one', replace(ref, identity=other_identity), self.context, 'writer-key'),
+            (out.checkpoint, 'request-one', ref, fixture.f.sha(b'changed'), 'idempotency-payload-conflict'),
+        )
+        counts = self.counts(store.connection)
+        for checkpoint, request, actual_ref, context, reason in cases:
+            with self.subTest(reason=reason), self.assertRaisesRegex(r.s.Rejection, reason):
+                store.recover_registration(checkpoint, request, actual_ref, context)
+        self.assertEqual(store.checkpoint(), out.checkpoint)
+        self.assertEqual(self.counts(store.connection), counts)
+
+    def test_recover_requires_complete_history_even_for_an_earlier_request(self):
+        store = self.store()
+        self.register(store)
+        later = self.register(store, 'later-request', self.two)
+        store.connection.execute(
+            'DELETE FROM main.scenario_expected_audit WHERE event = ?',
+            (fixture.json.loads(later.receipt)['expected_audit']['event'],),
+        )
+        with self.assertRaisesRegex(r.s.Rejection, 'expected-audit'):
+            store.recover_registration(later.checkpoint, 'request-one', self.one['expected_ref'], self.context)
+        self.assertFalse(store.connection.in_transaction)
+
 
 if __name__=='__main__':unittest.main()

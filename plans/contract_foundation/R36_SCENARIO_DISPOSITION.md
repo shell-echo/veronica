@@ -108,10 +108,10 @@ Gate、freeze、deployment或production。S20明确设计/读不等未来executi
 
 [CT438](../CT438_R36_BP00_SCENARIO_ATOMIC_TRACE.md)细化 member01 两处原文的 C2
 处置。表中的行号同属 [accepted r36 member01](../../spec/blueprint/revisions/veronica-blueprint-kernel-v1-revision-0036/01_STABLE_KERNEL_AND_FACT_OWNERSHIP.md)。
-第 39 行为 `SC36-S037`，第 216–223 行为 `SC36-S038`。从任一源 ID 可经
+第 39 行为 `SC36-S037`，第 216–223 行为 `SC36-S038`。
 [来源表](traceability/r36_scenario_sources.csv)及[工作表](traceability/r36_scenario_work.csv)
-反查下表所列的工作。两条来源在原表中是 K01–K05 的上下文边。下表引用 K06–K11
-的行细化 member01 与 member10 的跨规则关系，其直接来源仍按原工作表。
+双向记录两条来源与 K01–K05 的上下文边。表中引用 K06–K11、K13 的行给出跨规则
+关系。可按这些 K 编号到工作表定位 member10 和有效 ADR 的直接来源。
 
 | member01 行 | 适用条件与单项义务 | 原 owner、阶段与消费 | 现有工作及待验边界 |
 |---|---|---|---|
@@ -120,9 +120,10 @@ Gate、freeze、deployment或production。S20明确设计/读不等未来executi
 | 39、219 | 同一逻辑 Scenario key 序列化注册。拒绝以版本或 Digest 创建第二个 writer key。 | BP05 注册与恢复，writer 先消费独立选定逻辑 key。 | K02、K05。CT321 绑定本地 key，权威分配和实际 writer 排他待验。 |
 | 39、219 | 新版本的 identity/content claim 永久绑定原 Digest。拒绝同版本换摘要，即使另发请求。 | BP05 在注册与恢复验证 claim，选择方按精确版本核绑定。 | K02、K05。CT321 验证本地 claim，实际持久及外部恢复连续性待验。 |
 | 39、219 | 原请求的幂等处置随注册提交且可恢复。拒绝变更 payload 冒充原请求。 | BP05 注册及历史恢复，重放消费者只取得原结果。 | K03–K05。CT321/CT437 验证本地关系，权威检查点与生产持久性待验。 |
-| 39 | 注册、永久 claim、请求处置及适用的发布和审计义务同属该 key 的原子提交。拒绝仅提交其中一部分。 | BP05 注册本地事务，恢复方查同一已提交历史。 | K03、K05。CT321 核 SQLite 合成事务及回滚，实际事务与外部锚定待验。 |
-| 39、222 | 注册当次记录耐久发布义务。提交后丢回复不得遗失原发布义务。 | BP05 记录发布意图，发布消费者按原义务继续处理。 | K03、K05。CT321 留存本地 pending 关系，实际发布、重试与交付待验。 |
-| 39 | 适用审计时保留原 expected-audit 义务。拒绝将 Scenario 的登记回执当作 AuditRecord。 | BP05 记录本地义务，Audit Append Authority 消费并追加审计事实。 | K03。CT321 核 pending 义务，实际审计追加及对账待验。 |
+| 39 | 注册、永久 claim、请求处置与耐久发布义务在同一 key 下原子提交，适用审计时按下列 context 分支一并处理。拒绝仅提交其中一部分。 | BP05 注册本地事务，恢复方查同一已提交历史。 | K03、K05。CT321 核 SQLite 合成事务及回滚，实际事务与外部锚定待验。 |
+| 39 | 注册当次记录耐久发布义务。提交后丢回复不得遗失原发布义务。 | BP05 记录发布意图，发布消费者按原义务继续处理。 | K03、K05。CT321 留存本地 pending 关系，实际发布、重试与交付待验。 |
+| 39 | 适用审计且审计与动作同属一个 context 时，动作或决定引用与 AuditRecord 同提交。拒绝只写待办后延迟同 context 的审计追加。 | Audit Append Authority 写 AuditRecord，BP05 写自身注册成员，按原同 context 边界提交。 | K03。此适用分支的机器关系与实际同提交待验。 |
+| 39 | 适用审计且跨 context 时，Scenario 注册同提交耐久 expected-audit 义务。缺少原 AuditRecord 时须对账并告警。拒绝用注册回执充当 AuditRecord。 | BP05 记录 expected-audit。Audit Append Authority 在自身 context 追加 AuditRecord。 | K03。CT321 核 pending 义务，实际审计追加、对账和告警待验。 |
 | 39、216–218 | 选择一个设计时用预先独立选定的完整版本身份与内容 Digest。拒绝更新路径或隐式 latest 替代。 | BP05/B19 设计来源及实际消费边界。 | K01、K07。CT317/CT319 核 exact 内容比较，独立选择来源及其合法取得待验。 |
 | 39、217 | 此 profile 中没有 Scenario 自属可变 current/head 槽。拒绝以新注册自动推进本类 head。 | BP05 写模型与下游选择消费者。 | K01。CT317/CT321 保留有限 immutable 模型，完整消费面的无 head 核验待验。 |
 | 39、217、222 | 此 profile 中没有 Scenario replacement 事实。拒绝将另一个 revision 视为对旧版本的替换。 | BP05 注册和 B19 精确版本消费。 | K01、K02。CT321 支持两个 opaque 版本共存，各版本实际消费条件分别待验。 |
@@ -133,7 +134,7 @@ Gate、freeze、deployment或production。S20明确设计/读不等未来executi
 | 39、220 | 成功发行或精确选择仅允许后继按各自条件评估。拒绝以登记回执代执行许可。 | BP05 写设计，执行、授权与资源各原 owner 在自身边界裁决。 | K01、K11。CT321/CT437 的 flags 保留未决，实际权限验证待验。 |
 | 39、223 | 有声明或 profile 要求有效期时，在每次新语义使用核该设计有效期。拒绝用过期设计生成新 positive。 | BP05 写设计约束，B19/B20 实际用途消费者核窗口与受治理时间。 | K06。CT318/CT319/CT323 有窗口关系，实际时间与完整消费边界待验。 |
 | 39、223 | 读取或处理 Scenario 字节、引用或元数据时，按实际边界核合法数据、精确当前授权和原源披露。拒绝给予引用或元数据读取豁免。 | 原数据治理、授权、披露 owner 各出其输入，读取者在实际边界验证。 | K07–K09。CT322/CT323 提供有限绑定，实际认证、ordinary read 与披露待验。 |
-| 39 | 原子义务适用性独立于 Scenario 是否登记、可取或有效。拒绝因所选 Scenario 到期跳过 Kernel 必做义务。 | 适用性原 owner 出具适用结论，评估或执行消费者消费。 | K06、K11。CT318 提供有限窗口关系，实际适用性发行、消费及逐义务完整性待验。 |
+| 39、223 | 新的适用性评估依赖该设计时，须核精确 Scenario、完整义务映射和适用窗口。缺映射保持 unresolved，过期设计阻断新 positive，已经 required 的 Kernel 义务继续适用。 | BP05 Witness Applicability Authority 出具适用结论，评估或执行消费者核对精确所选设计。 | K06、K11，另见 WD-G24–WD-G26 的适用性要求。CT318 提供有限窗口关系，实际发行、消费及逐义务完整性待验。 |
 | 39 | 执行有独立实际执行输入与阶段。拒绝把前置的设计登记或读取当作已执行。 | BP05 保存设计，实际执行与结果的原 owner 各自记录。 | K11、K13。设计与验证任务已有有限候选，实际执行和结果待验。 |
 | 222–223 | Scenario 发布不能恢复原 owner 撤销的权限或绕过现用与合法数据条件。拒绝把发布事件用作权限恢复凭据。 | 发布消费者记录原发布，实际新用的消费者另核原 owner 的权限。 | K06、K10、K11。实际发布和独立当前权限组合待验。 |
 | 39、222–223 | 选择另一个版本仍须满足当前原输入与合法数据条件。拒绝通过更换版本绕过既有撤销。 | 新版本的用途消费者按原决定重验。 | K06、K10、K11。CT317/CT321 证明有限共存，真实现用拒绝组合待验。 |

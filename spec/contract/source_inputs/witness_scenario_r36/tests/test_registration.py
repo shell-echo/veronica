@@ -237,7 +237,9 @@ class RegistrationTests(unittest.TestCase):
         scratch.rmdir()
 
     def test_recover_lost_response_on_read_only_connection(self):
-        with tempfile.TemporaryDirectory() as directory:
+        scratch = r.n.n.launcher.REPO / 'plans/contract_foundation/.checks'
+        scratch.mkdir(parents=True, exist_ok=True)
+        with tempfile.TemporaryDirectory(prefix='ct437-', dir=scratch) as directory:
             path = Path(directory) / 'scenario.sqlite'
             db = sqlite3.connect(path, isolation_level=None)
             try:

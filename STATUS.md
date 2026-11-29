@@ -7,9 +7,9 @@
   原子分解、适用性与反向覆盖。见[全域退出条件](plans/contract_foundation/CONTRACT_CLOSEOUT.md#固定剩余工作包与退出条件)。
 - **C3 limited reference-model** CT368–CT436 共 69 片 accepted。所有 8,600 父仍
   `open` / `not_executed`。各切片报告覆盖状态与测试，跨域余量由原父 ID 和实际矩阵行去重求差。
-- **边界** 当前切片交付为 shape-only fixture 与矩阵入口。真实 source/current、合法读取、
+- **边界** CT368–CT436 的登记及测试范围见各切片。真实 source/current、合法读取、
   持久或物理事务、fencing、runtime/Gate、C4–C7 与生产成熟度仍待后继验收。
-- **验证** 默认 Python 3.9 运行定向测试，逐行对齐 CSV，并核对七文件白名单与四页计数。
+- **验证** CT368–CT436 用默认 Python 3.9 运行定向测试，核对 CSV、白名单与四页计数。
   每个候选由两位独立只读 reviewer 审查。P1/P2 归零后接受，P3 记入计划。
 - **CT432 矩阵排版** [CT432 矩阵](plans/contract_foundation/R36_BP01_ORIGINAL_C3.md) 的 312 条登记已整理为连续 Markdown 表格，
   当前登记按源码 parent 列去重。

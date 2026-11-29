@@ -1,7 +1,7 @@
 # C2/C3当前收口路径
 
 [CT445 Provider 外部服务投影原源绑定](../CT445_R36_PROVIDER_PROJECTION_SOURCE_BINDING.md)
-`in_progress`（有限 C3）。核一个 exact 原 source 与投影内容、独立读取关口和
+`accepted`（有限 C3）。核一个 exact 原 source 与投影内容、独立读取关口和
 完整四段 lineage 的关系。为后续投影发行提供局部输入验证，原源信任和持久提交待验。
 
 [CT444 Provider definition 发行关系](../CT444_R36_PROVIDER_DEFINITION_ISSUANCE.md)

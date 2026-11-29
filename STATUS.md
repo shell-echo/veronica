@@ -16,8 +16,8 @@
 - **矩阵进度** 13 张原 obligations 表的 8,600 个唯一父均有 accepted 矩阵行。各行覆盖等级以其切片为准，C3 父仍开放。
 
 [CT445 r36 Provider 外部服务投影原源绑定](plans/CT445_R36_PROVIDER_PROJECTION_SOURCE_BINDING.md)
-`in_progress`（有限 C3）。对齐投影、单份原源、lineage 和原读取观察。
-Provider suite 117/117，投影原子发行和真实来源验收待后继，独立复审待完成。
+`accepted`（有限 C3）。对齐投影、单份原源、lineage 和原读取观察。
+Provider suite 117/117，投影原子发行和真实来源验收待后继，独立双审各 0/0/0。
 
 [CT444 r36 Provider definition 发行关系](plans/CT444_R36_PROVIDER_DEFINITION_ISSUANCE.md)
 `accepted`（有限 C3）。验证单个 definition key 下五成员提交、后继比较与本地

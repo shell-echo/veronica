@@ -1,6 +1,6 @@
 # CT445 r36 Provider 外部服务投影原源绑定
 
-`in_progress`（有限 C3）。逐项绑定一份 ExternalProviderServiceRef 候选内容与
+`accepted`（有限 C3）。逐项绑定一份 ExternalProviderServiceRef 候选内容与
 独立选定的原源和 BP03 trust/read 观察，保留 provenance 与使用资格边界。
 
 ## 范围与适用权威
@@ -31,9 +31,14 @@ binding/runtime 和 Gate 待后继独立验收。无新公共 wire、信任根�
 P1/P2 未闭则保留差异并停止受影响接受。用新显式提交回滚。原父、P1–P7 和
 全域 C2/C3 依旧按各自验收条件推进。
 
-## 候选交付
+## 验收
 
 本机 Darwin arm64 CPython 3.13.16 跑 Provider suite 117/117，含 12 项定向测试。
-验证内容/键错配、两层分别合法但组合错配、原 lineage owner/space、读取边界、
-撤销和未知状态。输出保持 unresolved、不可用及无发行效果。初审发现披露类型和观察编码边界。
-定向测试复现后已修正，独立复审待完成。
+核对投影内容、原源、四段 lineage、读取关口、撤销/未知及结果范围。八路径、
+工作引用、链接和 `git diff --check` 通过。
+
+首轮审查发现数值披露标志错误通过等值比较，以及不可编码观察导致异常。定向测试复现，
+修订后数值披露和不可编码观察均返回无摘要的拒绝结果。独立语义和结构复审各
+P1/P2/P3 0/0/0。无偏差或 P3 剩余项。原父与 P1–P7 保持
+`open` / `not_executed`。原源认证、Lineage mapping、合法读取、投影发行事务、
+实际发布和运行 Gate 仍待后继验收。

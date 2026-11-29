@@ -219,6 +219,12 @@ K05 最后额度竞争、K07 与 K09 的 consume/release
 原 139 父、43 工作和 A1–A15 仍为 `open` / `not_executed`。其余 Core 传递父与全部
 强制 C3 缺口依各自依据继续核定。
 
+[CT448](../CT448_R36_OAD_APPROVAL_USE_ALLOCATION_BINDING.md)（有限 C3）用 exact
+lineage/operation 选择一份独立治理观察，分别比较原 grant、reservation 和 OAD。
+涵盖 OU36-K01–K04、K07、K08 和 K12 的本地分配条件。定向验证不同 allocation
+的 grant 初始化、reservation 与 OAD 单独错配、以及无 finite approval 仍用共同
+key。数值额度、真实治理/grant 认证、当前性和提交仍待后继验收。
+
 ## A1–A15与旧证据
 
 work表逐条保留member04:850–864与BP03-002-R2:1905–1919的同一15要求，各自

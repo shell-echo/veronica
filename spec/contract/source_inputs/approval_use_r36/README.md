@@ -1,0 +1,28 @@
+# r36 approval-use allocation binding
+
+`allocation.py` compares the exact Operation Authorization authority and
+allocation before reservation or OAD issuance. The caller supplies a selected
+lineage and operation, independently selected BP03 governance assignment, and
+the observations applicable to the same boundary. Comparison requires one
+matching current assignment. Missing, multiple, stale, or drifted assignments
+give an unresolved or blocked result.
+
+For finite approval, the original grant's selected binding retains its exact
+authority and allocation. The reservation and the OAD separately match that
+key and the original grant. The finite OAD also matches one exact reserved
+reservation and its operation boundary. With an independently selected
+non-finite branch, the OAD still uses the same key and carries no finite-use
+binding. The compared inputs remain synthetic premises. Real governance,
+complete grant authentication and immutable source binding, current read and
+claim/consume transactions require their own proof.
+
+A successful result supplies an internal comparison result with unresolved
+true and usability and authorization false. Callers must establish capacity,
+serial history, source ordering and their action preconditions independently.
+Replay repeats the comparison under its supplied inputs.
+
+```sh
+mise exec python@3.13.16 -- python3.13 -I -S -B -c 'import sys, unittest; from pathlib import Path; base=Path("spec/contract/source_inputs/approval_use_r36").resolve(); sys.path.insert(0,str(base)); suite=unittest.defaultTestLoader.discover(str(base/"tests")); raise SystemExit(not unittest.TextTestRunner(verbosity=2).run(suite).wasSuccessful())'
+```
+
+[CT448](../../../../plans/CT448_R36_OAD_APPROVAL_USE_ALLOCATION_BINDING.md)

@@ -120,7 +120,7 @@ class Tx(unittest.TestCase):
    self.assertEqual((replay.identity,replay.revision),('r1','v1'))
    self.assertEqual(reopened.close().state,'closed')
  def test_reopen_preserves_cut_publication_before_and_after_ack(self):
-  scratch = Path(__file__).resolve().parents[5] / 'plans/contract_foundation/.checks'
+  scratch = Path(__file__).resolve().parents[5] / 'plans/contract_foundation'
   with TemporaryDirectory(prefix='ct441-', dir=scratch) as root:
    path = str(Path(root) / 'memory.sqlite')
    manifest = [('a', 'r1', 'v1')]

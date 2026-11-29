@@ -1,3 +1,4 @@
+from dataclasses import dataclass, field
 import unittest
 
 from provider_source import SourceEvidence, verify
@@ -84,7 +85,25 @@ class ProviderSource(unittest.TestCase):
                 result = verify(expected, actual, ('source/1',))
                 self.assertEqual(result.state, 'unresolved')
                 self.assertEqual(result.reason, 'lawful-disclosure-missing')
+        for previously_rejected in (False, 0, None):
+            with self.subTest(previously_rejected=previously_rejected):
+                actual = (evidence(lawful_disclosure=previously_rejected),)
+                self.assertEqual(verify(expected, actual, ('source/1',)).reason,
+                                 'expected-source-evidence-drift')
         self.assertEqual(verify(expected, expected, ('source/1',)).state, 'revalidated')
+
+    def test_observed_false_is_rejected_even_if_equality_omits_disclosure(self):
+        @dataclass(frozen=True)
+        class SourceObservation(SourceEvidence):
+            lawful_disclosure: bool = field(compare=False)
+
+        declared = evidence()
+        expected = (SourceObservation(**vars(declared)),)
+        actual = (SourceObservation(**{**vars(declared), 'lawful_disclosure': False}),)
+        self.assertEqual(expected, actual)
+        result = verify(expected, actual, ('source/1',))
+        self.assertEqual(result.state, 'unresolved')
+        self.assertEqual(result.reason, 'expected-source-evidence-drift')
 
     def test_expected_actual_content_drift_does_not_pass(self):
         self.assertEqual(verify((evidence(),), (evidence(issuer='other'),), ('source/1',)).reason, 'expected-source-evidence-drift')

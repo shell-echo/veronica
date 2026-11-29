@@ -17,7 +17,7 @@
 
 [CT446 r36 Provider 原源披露观察校验](plans/CT446_R36_PROVIDER_SOURCE_OBSERVED_DISCLOSURE.md)
 `in_progress`（有限 C3）。在共享 source 校验拒绝实际的非布尔披露输入，
-阻断下游 current 检查。Provider suite 119/119，独立双审待完成。
+阻断下游 current 检查。Provider suite 120/120，独立复审待完成。
 
 [CT445 r36 Provider 外部服务投影原源绑定](plans/CT445_R36_PROVIDER_PROJECTION_SOURCE_BINDING.md)
 `accepted`（有限 C3）。对齐投影、单份原源、lineage 和原读取观察。

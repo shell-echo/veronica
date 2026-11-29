@@ -1,4 +1,4 @@
-import os,subprocess,sys,unittest
+import json,os,sqlite3,subprocess,sys,unittest
 from pathlib import Path
 from tempfile import TemporaryDirectory
 from memory_tx import Registry,TxError
@@ -119,6 +119,84 @@ class Tx(unittest.TestCase):
    self.assertTrue(replay.replay)
    self.assertEqual((replay.identity,replay.revision),('r1','v1'))
    self.assertEqual(reopened.close().state,'closed')
+ def test_reopen_preserves_cut_publication_before_and_after_ack(self):
+  scratch = Path(__file__).resolve().parents[5] / 'plans/contract_foundation/.checks'
+  with TemporaryDirectory(prefix='ct441-', dir=scratch) as root:
+   path = str(Path(root) / 'memory.sqlite')
+   manifest = [('a', 'r1', 'v1')]
+   initial = Registry(path)
+   try:
+    self.create_registry_record(initial)
+    created = initial.create_cut('cq', 'c1', 'a', manifest, 'cut')
+    self.assertEqual(created.state, 'cut-created')
+    self.assertEqual(initial.publication('a', 'cq').state, 'pending')
+   finally:
+    initial.close()
+   for state in ('pending', 'published'):
+    reopened = Registry(path)
+    try:
+     replay = reopened.create_cut('cq', 'c1', 'a', manifest, 'cut')
+     self.assertEqual((replay.state, replay.identity, replay.replay, replay.usable),
+                      ('cut-created', 'c1', True, False))
+     self.assertEqual(reopened.publication('a', 'cq').state, state)
+     stored = reopened.db.execute(
+      'SELECT payload FROM outbox WHERE allocation=? AND id=?', ('a', 'cq')
+     ).fetchone()
+     self.assertEqual(json.loads(stored[0]), created.__dict__)
+     if state == 'pending':
+      self.assertEqual(reopened.publication('a', 'cq', ack=True).state, 'published')
+    finally:
+     reopened.close()
+
+ def test_cut_publication_insert_failure_rolls_back_and_allows_retry(self):
+  self.create()
+  def deny_outbox_insert(action, table, *_):
+   if action == sqlite3.SQLITE_INSERT and table == 'outbox':
+    return sqlite3.SQLITE_DENY
+   return sqlite3.SQLITE_OK
+  manifest = [('a', 'r1', 'v1')]
+  self.r.db.set_authorizer(deny_outbox_insert)
+  try:
+   with self.assertRaises(sqlite3.DatabaseError):
+    self.r.create_cut('cq', 'c1', 'a', manifest, 'cut')
+  finally:
+   self.r.db.set_authorizer(None)
+  for table in ('cuts', 'requests', 'outbox'):
+   expected = [] if table == 'cuts' else [('q1',)]
+   self.assertEqual(self.r.db.execute(f'SELECT id FROM {table}').fetchall(), expected)
+  self.assertFalse(self.r.db.in_transaction)
+  retry = self.r.create_cut('cq', 'c1', 'a', manifest, 'cut')
+  self.assertEqual((retry.state, retry.replay), ('cut-created', False))
+  self.assertEqual(self.r.publication('a', 'cq').state, 'pending')
+
+ def test_cut_replay_rejects_incomplete_or_conflicting_history(self):
+  manifest = [('a', 'r1', 'v1')]
+  cases = (
+   ("DELETE FROM outbox WHERE id='cq'", 'cut-history-conflict'),
+   ("UPDATE outbox SET payload='{}' WHERE id='cq'", 'cut-history-conflict'),
+   ("UPDATE outbox SET state='other' WHERE id='cq'", 'cut-history-conflict'),
+   ("DELETE FROM cuts WHERE id='c1'", 'cut-history-conflict'),
+   ("UPDATE cuts SET manifest='[]' WHERE id='c1'", 'cut-history-conflict'),
+   ("DELETE FROM requests WHERE id='cq'", 'cut-history-conflict'),
+   ("UPDATE requests SET result='{}' WHERE id='cq'", 'cut-history-conflict'),
+   ("UPDATE requests SET status='unknown' WHERE id='cq'", 'cut-history-conflict'),
+   ("DELETE FROM revisions WHERE record_id='r1'", 'unknown-manifest-member'),
+  )
+  for mutation, reason in cases:
+   with self.subTest(mutation=mutation):
+    registry = Registry()
+    try:
+     self.create_registry_record(registry)
+     registry.create_cut('cq', 'c1', 'a', manifest, 'cut')
+     registry.db.execute(mutation)
+     before = tuple(registry.db.iterdump())
+     with self.assertRaisesRegex(TxError, reason):
+      registry.create_cut('cq', 'c1', 'a', manifest, 'cut')
+     self.assertEqual(tuple(registry.db.iterdump()), before)
+     self.assertFalse(registry.db.in_transaction)
+    finally:
+     registry.close()
+
  def create_registry_record(self,registry):
   self.assertEqual(registry.create_record('q1','r1','a','v1','p1',self.bounds).state,'created')
 if __name__=='__main__':unittest.main()

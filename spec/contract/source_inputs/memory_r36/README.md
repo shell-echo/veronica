@@ -90,6 +90,12 @@ it does not prove fsync, media survival, crash ordering, cross-process fencing,
 distributed durability or a trusted producer. An explicit non-empty string database
 path is required, and the default remains `:memory:` for the synthetic suite.
 
+An exact cut retry checks the stored request, immutable ordered manifest, referenced
+revisions and original publication intent in one SQLite transaction. It preserves
+the intent's recorded pending or published state. Missing or conflicting history
+rejects the retry without reconstructing the cut or intent. These local states
+describe the SQLite model. Delivery and acknowledgement require their own evidence.
+
 The file-backed process durability profile selects SQLite WAL with `synchronous=FULL` and a
 bounded WAL checkpoint on close. A committed request remains replayable after a writer exits
 through `os._exit` in the isolated fixture, and the profile is inspectable through

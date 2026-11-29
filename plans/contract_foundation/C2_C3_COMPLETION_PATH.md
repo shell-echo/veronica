@@ -1,5 +1,9 @@
 # C2/C3当前收口路径
 
+[CT441 Memory cut 发布连续性](../CT441_R36_MEMORY_CUT_PUBLICATION_CONTINUITY.md)
+`in_progress`（有限 C3）。承接 CT440 的 cut 发布缺口，核本地重放、发布意图缺失与
+发布写入失败时的回滚。完整 Outbox 与实际投递另有验收条件。
+
 [CT440 BP00 Memory 原子追溯](../CT440_R36_BP00_MEMORY_ATOMIC_TRACE.md)
 `accepted`（有限 C2）。17 行追溯关联 CT313 的 40 个工作，区分 record 与 cut
 的发行、提交、恢复和消费条件。双审各 0/0/0。cut 的发布意图与失败回滚仍待定向核对。

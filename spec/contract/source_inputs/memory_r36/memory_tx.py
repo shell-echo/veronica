@@ -113,16 +113,53 @@ CREATE TABLE IF NOT EXISTS outbox(allocation TEXT,id TEXT,state TEXT NOT NULL,pa
   if not all(_text(x) for x in (request,cut_id,allocation)) or not _string(payload):return Outcome('unresolved',unresolved=True)
   manifest=_manifest(manifest)
   if manifest is None:raise TxError('manifest-member-shape')
-  self._begin();ok=False
+  members = [list(member) for member in manifest]
+  fingerprint = self._fp(payload, op='cut', cut_id=cut_id, manifest=members)
+  canonical = json.dumps(members, separators=(',', ':'))
+  outcome = Outcome('cut-created', cut_id)
+  expected_result = json.dumps(outcome.__dict__, sort_keys=True)
+  self._begin()
+  ok = False
   try:
-   prior=self._replay(allocation,request,self._fp(payload,op='cut',cut_id=cut_id,manifest=[list(x) for x in manifest]))
-   if prior:self._finish(True);return prior
-   if self.db.execute('SELECT 1 FROM cuts WHERE allocation=? AND id=?',(allocation,cut_id)).fetchone():raise TxError('cut-expected-absence-conflict')
-   for member_allocation,record_id,rev in manifest:
-    if not self.db.execute('SELECT 1 FROM revisions WHERE allocation=? AND record_id=? AND rev=?',(member_allocation,record_id,rev)).fetchone():raise TxError('unknown-manifest-member')
-   canonical=json.dumps([list(x) for x in manifest],separators=(',',':'));self.db.execute('INSERT INTO cuts VALUES(?,?,?)',(allocation,cut_id,canonical))
-   o=Outcome('cut-created',cut_id);self._save(allocation,request,self._fp(payload,op='cut',cut_id=cut_id,manifest=[list(x) for x in manifest]),o);self._finish(True);ok=True;return o
-  finally:self._abort(ok)
+   prior = self.db.execute(
+    'SELECT payload_hash,result,status FROM requests WHERE allocation=? AND id=?',
+    (allocation, request)
+   ).fetchone()
+   cut = self.db.execute(
+    'SELECT manifest FROM cuts WHERE allocation=? AND id=?', (allocation, cut_id)
+   ).fetchone()
+   intent = self.db.execute(
+    'SELECT state,payload FROM outbox WHERE allocation=? AND id=?', (allocation, request)
+   ).fetchone()
+   if prior is not None:
+    if prior[0] != self._hash(fingerprint):
+     raise TxError('changed-payload-conflict')
+    if (prior[1:] != (expected_result, 'committed') or cut != (canonical,)
+        or intent not in (('pending', expected_result), ('published', expected_result))):
+     raise TxError('cut-history-conflict')
+   else:
+    if intent is not None:
+     raise TxError('cut-history-conflict')
+    if cut is not None:
+     raise TxError('cut-expected-absence-conflict')
+
+   for member_allocation, record_id, revision in manifest:
+    if not self.db.execute(
+     'SELECT 1 FROM revisions WHERE allocation=? AND record_id=? AND rev=?',
+     (member_allocation, record_id, revision)
+    ).fetchone():
+     raise TxError('unknown-manifest-member')
+
+   if prior is None:
+    self.db.execute('INSERT INTO cuts VALUES(?,?,?)', (allocation, cut_id, canonical))
+    self._save(allocation, request, fingerprint, outcome)
+   else:
+    outcome = Outcome('cut-created', cut_id, replay=True)
+   self._finish(True)
+   ok = True
+   return outcome
+  finally:
+   self._abort(ok)
  def merge(self,request,target_id,allocation,expected_rev,new_rev,source_cut_ids,payload,bounds):
   if None in (request,target_id,allocation,expected_rev,new_rev,source_cut_ids,payload,bounds) or not source_cut_ids:return Outcome('unresolved',unresolved=True)
   if not all(_text(x) for x in (request,target_id,allocation,expected_rev,new_rev)) or not _string(payload) or not _bounds(bounds):return Outcome('unresolved',unresolved=True)

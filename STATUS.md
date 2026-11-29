@@ -3,7 +3,7 @@
 ## 交接摘要（2026-11-29，供跨机续作）
 
 - **C2** 已处置 8,600/8,600 原父基线。CT355–CT367 共 13 个切片 accepted，32 张处置表。
-- **C3 limited reference-model** CT368–CT435 共 68 片 accepted。所有 8,600 父仍
+- **C3 limited reference-model** CT368–CT436 共 69 片 accepted。所有 8,600 父仍
   `open` / `not_executed`。各切片报告覆盖状态与测试，跨域余量由原父 ID 和实际矩阵行去重求差。
 - **边界** 当前切片交付为 shape-only fixture 与矩阵入口。真实 source/current、合法读取、
   持久或物理事务、fencing、runtime/Gate、C4–C7 与生产成熟度仍待后继验收。
@@ -11,11 +11,10 @@
   每个候选由两位独立只读 reviewer 审查。P1/P2 归零后接受，P3 记入计划。
 - **既有矩阵排版** [CT432 矩阵](plans/contract_foundation/R36_BP01_ORIGINAL_C3.md) 的源码有 312 条登记，
   行间空行使 GitHub Markdown 表格仅呈现首行。当前登记按源码 parent 列去重。
-- **矩阵进度** 已接受矩阵仍缺 2 个唯一父。CT436 正在处理 R30 Grant c3-meta 的 2 个父，
-  接受后剩余 0 个。接受后完成本轮 reference-model 矩阵登记。后继 C3 执行与 C4–C7 须由相应权威输入和单独切片推进。
+- **矩阵进度** 13 张原 obligations 表的 8,600 个唯一父均有 accepted 矩阵行。各行覆盖等级以其切片为准，C3 父仍开放。
 
 [CT436 R30 Grant c3-meta shape-only C3 reference model](plans/CT436_R30_GRANT_META_C3.md)
-`in_progress`（limited reference-model C3）。2 父（0 encoded / 0 partial / 2 out），3 个 shape-only fixture 测试。
+`accepted`（limited reference-model C3）。2 父（0 encoded / 0 partial / 2 out），3 个 shape-only fixture 测试。
 
 [CT435 BP05 scenario shape-only C3 reference model](plans/CT435_BP05_SCENARIO_C3.md)
 `accepted`（limited reference-model C3）。55 父（0 encoded / 0 partial / 55 out），3 个 shape-only fixture 测试。

@@ -1,6 +1,6 @@
 # CT436 R30 Grant c3-meta shape-only C3 reference model
 
-`in_progress`。本切片提交 2 父（0 encoded / 0 partial / 2 out）的矩阵入口及 3 个 shape-only fixture 测试。
+`accepted`。本切片提交 2 父（0 encoded / 0 partial / 2 out）的矩阵入口及 3 个 shape-only fixture 测试。
 所有父仍 `open` / `not_executed`。
 
 ## Scope and ownership
@@ -38,3 +38,10 @@ P1/P2 时暂停受影响工作并保留可审查差异。
 以新显式提交回滚本切片。2 父全部 `out`，父谓词和原有平台 case 留待后续阶段。
 按原表与当前矩阵父集合去重，候选前有 2 个父无矩阵行。接受本片后剩余 0 个。
 接受后完成本轮 reference-model 矩阵登记。后继 C3 执行与 C4–C7 须由相应权威输入和单独切片推进。
+
+## Acceptance
+
+- 独立语义与结构审查各 P1/P2/P3 为 0/0/0。两行 CSV 对齐，13 张原表与 69 张矩阵源码的父集合相等，共 8,600 个唯一父。
+- 本片 P3 residual 无。既有 CT432 表格渲染问题见状态页。
+- 实测 Python 3.9.6 默认模式 3/3 通过。矩阵逐行核对 2/2，四页计数、七文件白名单和 `git diff --check` 通过。
+- Deviations：2 父为 `out`，测试仅覆盖 fixture 结构。所有父仍 `open` / `not_executed`。

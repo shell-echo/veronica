@@ -172,6 +172,12 @@ PV-W070 的有限关系。覆盖五个提交成员、same-key exact predecessor�
 same-request 历史恢复及 pending intent。真实发行权威、合法读取、物理持久性、
 projection 与 binding 交付以及 Outbox 投递仍待验证。
 
+[CT445](../CT445_R36_PROVIDER_PROJECTION_SOURCE_BINDING.md)（有限 C3）
+覆盖 PV-W047、PV-W056、PV-W071–078 的局部输入关系。必须使候选投影、source
+observation 与原 trust/read 观察绑定到同一份原源、完整 lineage 及读取边界，输
+出保留 unresolved。真实 Lineage mapping、原 owner 认证和合法读取、投影发行事务
+及后续 binding 仍待验证。
+
 ## 已有子覆盖和具体 C3 后继
 
 [CT10](../../spec/contract/candidates/provider_v1/ENCODING.md)只证r27 normalized

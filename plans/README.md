@@ -1,5 +1,8 @@
 # 实施切片计划索引
 
+[CT445 r36 Provider 外部服务投影原源绑定](CT445_R36_PROVIDER_PROJECTION_SOURCE_BINDING.md)
+`in_progress`（有限 C3）。比较原 source、投影、lineage 和 trust/read 关口的精确绑定。
+
 [CT444 r36 Provider definition 发行关系](CT444_R36_PROVIDER_DEFINITION_ISSUANCE.md)
 `accepted`（有限 C3）。验证独立 key 下的本地创建、后继提交和只读恢复。
 

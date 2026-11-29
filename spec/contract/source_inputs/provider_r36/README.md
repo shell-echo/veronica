@@ -80,3 +80,27 @@ private persistence profile with synthetic expected inputs. Real authority,
 source/current, lawful disclosure, physical durability, fencing and runtime
 admission require their original independent evidence. External-service and
 binding issuance retain their additional source and configuration prerequisites.
+
+## External-service projection source checkpoint
+
+`projection_source_binding.bind` consumes independently selected expected and
+observed projection inputs. Each includes canonical ExternalProviderServiceRef
+content, one original source observation, and the matching BP03 trust/read
+observation. The caller also supplies the independently selected canonical
+projection key. The source and read observations must share the original owner,
+source ref, identity, revision and integrity. Both carry the complete four
+governing lineage identities, including identity space and namespace owner.
+
+In this finite profile, the read targets that original source ref, uses the same
+purpose as the projection, and represents its scope with the visibility and the
+canonical tenant identity. The trust/read observation also binds its own
+representation, destination, environment, policy, authentication and disclosure
+references. Unknown required input, stale or revoked observations and drift
+block the checkpoint. A match returns a Digest of the projection and both
+observations. The result remains unresolved and unusable. A subsequent check
+requires its own observations.
+
+[CT445](../../../../plans/CT445_R36_PROVIDER_PROJECTION_SOURCE_BINDING.md) covers
+this conditional content relationship. Original owner authentication, lawful
+read, Lineage mapping provenance, and original fact publication and persistence
+require their independent evidence.

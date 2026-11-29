@@ -1,7 +1,7 @@
 # C2/C3当前收口路径
 
 [CT449 approval reservation 本地原子提交](../CT449_R36_APPROVAL_RESERVATION_LOCAL_COMMIT.md)
-`in_progress`（有限 C3）。复用 CT448 的同键验证，维护独立 grant 与 reservation
+`accepted`（有限 C3）。复用 CT448 的同键验证，维护独立 grant 与 reservation
 current slots，覆盖末额度竞争、回滚与只读历史恢复。授权消费和 release 仍待实现。
 
 [CT448 OAD 与 approval-use 分配绑定](../CT448_R36_OAD_APPROVAL_USE_ALLOCATION_BINDING.md)

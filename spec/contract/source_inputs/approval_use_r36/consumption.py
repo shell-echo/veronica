@@ -69,7 +69,8 @@ def valid(value):
         and a._ref(value.policy, a.AUTHORIZATION, POLICY)
         and type(value.current_inputs) is tuple and bool(value.current_inputs)
         and all(_current(item) for item in value.current_inputs)
-        and len({item.subject for item in value.current_inputs}) == len(value.current_inputs)
+        and len({(item.subject.kind, item.subject.issuer, item.subject.identity)
+                 for item in value.current_inputs}) == len(value.current_inputs)
         and value.oad.grant in {item.subject for item in value.current_inputs}
         and a._ref(value.source_order, a.AUTHORIZATION, SOURCE_ORDER)
         and type(value.ordering) is str and value.ordering == 'established'

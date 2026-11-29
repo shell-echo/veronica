@@ -147,12 +147,26 @@ def _event(key, command, previous, prior):
 
 
 def _consume_event(key, command, previous, prior, original):
+    _need(type(command) is dict and set(command) == {
+        'request', 'reservation', 'maximum_uses', 'governance', 'authorization',
+        'successor', 'reservation_watermark',
+    }, 'history-consumption-fields')
+    maximum = command['maximum_uses']
+    _need(type(maximum) is int and 0 <= maximum <= MAX_EVENTS, 'history-consumption-limit')
+    _need(a._ref(c.read_ref(command['governance']), a.AUTHORIZATION, a.GOVERNANCE),
+          'history-consumption-governance')
+    request = command['request']
+    _need(type(request) is dict, 'history-consumption-request')
+    typed_request = Request(**(request | {
+        name: a.Identity(**request[name]) for name in ('namespace', 'identity', 'actor')
+    }))
+    _need(_request(typed_request) and _digest(command['reservation_watermark']),
+          'history-consumption-request')
     _need(prior is not None and original is not None, 'unknown-reservation')
     old_command, previous_receipt = prior
     reservation_command, reservation_receipt = original
     _need('authorization' not in reservation_command, 'reservation-already-consumed')
     reservation = command['reservation']
-    request = command['request']
     authorization = command['authorization']
     selected = c.read_authorization(authorization)
     _need(c.valid(selected) and authorization['oad']['key'] == key
@@ -173,7 +187,6 @@ def _consume_event(key, command, previous, prior, original):
           'different-original-reservation')
     _need(command['reservation_watermark'] == reservation_receipt.watermark
           and request['expected_watermark'] == previous_receipt.watermark, 'stale-consumption-watermark')
-    maximum = command['maximum_uses']
     _need(old_command['reservation']['grant'] == reservation['grant']
           and old_command['maximum_uses'] == maximum, 'grant-continuity-mismatch')
     outstanding = maximum - previous_receipt.remaining - previous_receipt.consumed
@@ -360,7 +373,7 @@ class ReservationStore:
             self._known_checkpoint(history, checkpoint)
             if claim in claims:
                 old_command, receipt = claims[claim]
-                _need(command == old_command, 'request-payload-conflict')
+                _need(_bytes(command) == _bytes(old_command), 'request-payload-conflict')
                 return replace(receipt, historical_retry=True)
             _need(reservation_id not in reservations, 'reservation-identity-already-claimed')
             _need(len(history) <= MAX_EVENTS, 'history-budget')
@@ -416,7 +429,7 @@ class ReservationStore:
             self._known_checkpoint(history, checkpoint)
             if claim in claims:
                 old_command, receipt = claims[claim]
-                _need(command == old_command, 'request-payload-conflict')
+                _need(_bytes(command) == _bytes(old_command), 'request-payload-conflict')
                 return replace(receipt, historical_retry=True)
             _need(len(history) <= MAX_EVENTS, 'history-budget')
             body, receipt = _consume_event(
@@ -478,5 +491,5 @@ class ReservationStore:
                   'independent-recovery-checkpoint')
             _need(claim in claims, 'unknown-request')
             original, receipt = claims[claim]
-            _need(command == original, 'request-payload-conflict')
+            _need(_bytes(command) == _bytes(original), 'request-payload-conflict')
             return replace(receipt, historical_retry=True)

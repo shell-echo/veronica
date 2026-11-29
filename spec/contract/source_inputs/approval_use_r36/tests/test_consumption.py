@@ -136,6 +136,7 @@ class ConsumptionTests(unittest.TestCase):
             dict(policy=original.source_order),
             dict(current_inputs=(replace(current, observation=original.source_order),)),
             dict(current_inputs=(replace(current, subject=wrong_grant),)),
+            dict(current_inputs=(current, replace(current, subject=wrong_grant))),
             dict(current_inputs=(replace(current, disposition='revoked'),)),
         ):
             with self.subTest(changes=changes):
@@ -234,29 +235,44 @@ class ConsumptionTests(unittest.TestCase):
                 self.assertEqual(len(obligations), 3)
                 self.assertIn((winner.expected_audit, 'pending'), obligations)
 
-    def test_history_rechecks_authorization_even_if_later_rows_are_internally_consistent(self):
+    def test_history_rejects_semantically_invalid_but_internally_consistent_tail(self):
         observer = ReservationStore(self.db, self.fixture.key, self.reserved.checkpoint)
         inputs = self.inputs()
         receipt = self.store.consume(**inputs)
-        event = json.loads(self.snapshot()[1][-1][2])
-        event['command']['authorization']['outcome'] = 'denied'
-        publication = store_module._sha(store_module._bytes({
-            'profile': event['profile'], 'key': event['key'], 'previous': event['previous'],
-            'command': event['command'],
-        }))
-        audit = store_module._sha(store_module._bytes({'publication': publication, 'kind': 'expected-audit'}))
-        event['use_state']['watermark'] = publication
-        event['publication']['event'] = publication
-        event['expected_audit']['event'] = audit
-        updated = store_module._bytes(event)
-        self.db.execute('UPDATE main.approval_events SET event=? WHERE ordinal=2', (updated,))
-        self.db.execute('UPDATE main.approval_meta SET cut=?', (store_module._sha(updated),))
-        self.db.execute('UPDATE main.approval_grant_current SET event=?', (publication,))
-        self.db.execute('UPDATE main.approval_reservation_current SET event=?', (publication,))
-        for old, new in ((receipt.publication, publication), (receipt.expected_audit, audit)):
-            self.db.execute('UPDATE main.approval_publication SET event=? WHERE event=?', (new, old))
-        with self.assertRaisesRegex(ReservationRejected, 'history-authorization-content'):
-            observer.consume(**inputs)
+        original = self.snapshot()[1][-1][2]
+
+        with closing(sqlite3.connect(':memory:', isolation_level=None)) as saved:
+            self.db.backup(saved)
+            for reason in ('history-authorization-content', 'history-consumption-fields',
+                           'history-consumption-limit'):
+                with self.subTest(reason=reason):
+                    saved.backup(self.db)
+                    event = json.loads(original)
+                    command = event['command']
+                    if reason == 'history-authorization-content':
+                        command['authorization']['outcome'] = 'denied'
+                    elif reason == 'history-consumption-fields':
+                        del command['governance']
+                    else:
+                        command['maximum_uses'] = 2.0
+                        event['use_state']['outstanding'] = 0.0
+                    publication = store_module._sha(store_module._bytes({
+                        'profile': event['profile'], 'key': event['key'], 'previous': event['previous'],
+                        'command': command,
+                    }))
+                    audit = store_module._sha(store_module._bytes({'publication': publication, 'kind': 'expected-audit'}))
+                    event['use_state']['watermark'] = publication
+                    event['publication']['event'] = publication
+                    event['expected_audit']['event'] = audit
+                    updated = store_module._bytes(event)
+                    self.db.execute('UPDATE main.approval_events SET event=? WHERE ordinal=2', (updated,))
+                    self.db.execute('UPDATE main.approval_meta SET cut=?', (store_module._sha(updated),))
+                    self.db.execute('UPDATE main.approval_grant_current SET event=?', (publication,))
+                    self.db.execute('UPDATE main.approval_reservation_current SET event=?', (publication,))
+                    for old, new in ((receipt.publication, publication), (receipt.expected_audit, audit)):
+                        self.db.execute('UPDATE main.approval_publication SET event=? WHERE event=?', (new, old))
+                    with self.assertRaisesRegex(ReservationRejected, reason):
+                        observer.consume(**inputs)
 
     def test_oad_identity_conflict_rolls_back_a_distinct_reservation_attempt(self):
         first = self.store.consume(**self.inputs())

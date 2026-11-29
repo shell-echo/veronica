@@ -1,7 +1,7 @@
 # C2/C3当前收口路径
 
 [CT457 OAD 同键后继关系](../CT457_R36_OAD_LOCAL_SUCCESSOR.md)
-`in_progress`（有限 C3）。校验同域已发行的后继、两侧水位和本地义务，
+`accepted`（有限 C3）。校验同域已发行的后继、两侧水位和本地义务，
 实际 consumer 仍须独立核原输入。
 
 [CT456 BP00 初始身份与委任边界](../CT456_R36_BP00_INITIAL_IDENTITY_TRACE.md)
@@ -9,8 +9,8 @@
 写入边界和普通操作交接条件。安装、原真实来源和实际消费继续按各自前置核验。
 
 [CT455 OAD 同键限制与本地读取](../CT455_R36_OAD_LOCAL_RESTRICTION.md)
-`accepted`（有限 C3）。比较 exact OAD 水位并追加自身限制。后继核
-OAD successor、独立原来源前置和真实消费边界。
+`accepted`（有限 C3）。比较 exact OAD 水位并追加自身限制。CT457 记录
+后继关系，独立原来源和真实消费待验。
 
 [CT454 无有限额度的非正向 OAD](../CT454_R36_STANDALONE_NONPOSITIVE_OAD.md)
 `accepted`（有限 C3）。在选定分配比较适用性和 outcome/reason，

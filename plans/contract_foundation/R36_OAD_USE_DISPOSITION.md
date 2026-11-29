@@ -256,10 +256,10 @@ OU36-AT-W04、OU36-K03/K06/K11/K12 与 A13。记录选定分配中明确无需�
 
 [CT455](../CT455_R36_OAD_LOCAL_RESTRICTION.md)（accepted，有限 C3）接续
 OU36-K03/K11 与 OA-G39/G40。以发行 allocation 同键记录 exact OAD 的限制、
-独立水位、发布及 expected-audit。只读查询核完整本地日志。后继保留 successor、
-真实原来源、合法读取及实际消费条件。
+独立水位、发布及 expected-audit。只读查询核完整本地日志。CT457 接续
+后继关系，真实原来源、合法读取及实际消费各按原条件验收。
 
-[CT457](../CT457_R36_OAD_LOCAL_SUCCESSOR.md)（有限 C3，待审）接续
+[CT457](../CT457_R36_OAD_LOCAL_SUCCESSOR.md)（accepted，有限 C3）接续
 OU36-K03/K11 与 OA-G39/G40。在同一 Operation Authorization allocation
 追加已发行 exact OAD 的后继关系，保留原限制、原回执和 use 状态。
 实际授权评价、合法读取、原来源及 actual consumer 待验。

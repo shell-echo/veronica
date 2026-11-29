@@ -1,7 +1,8 @@
 # 实施切片计划索引
 
 [CT457 r36 OAD 同键后继关系](CT457_R36_OAD_LOCAL_SUCCESSOR.md)
-`in_progress`（有限 C3）。记录两份已发行 OAD 的显式后继。
+`accepted`（有限 C3）。记录两份已发行 OAD 的显式后继。
+定向套件 84/84，双审 P1/P2 均为 0。
 
 [CT456 r36 BP00 初始身份与委任边界原子追溯](CT456_R36_BP00_INITIAL_IDENTITY_TRACE.md)
 `accepted`（有限 C2）。13 行核对初始身份、外部委任和普通消费边界。

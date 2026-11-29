@@ -1,7 +1,7 @@
 # 实施切片计划索引
 
 [CT437 r36 Scenario 注册结果恢复](CT437_R36_SCENARIO_REGISTRATION_RECOVERY.md)
-`in_progress`。按独立恢复检查点和原请求查询历史回执，关联 SC36-K05 与 S6/S7。
+`accepted`（有限 C3）。按独立恢复检查点和原请求查询历史回执，关联 SC36-K05 与 S6/S7。
 
 [CT436 R30 Grant c3-meta shape-only C3 reference model](CT436_R30_GRANT_META_C3.md)
 `accepted`（limited reference-model C3）。2 父（0 encoded / 0 partial / 2 out），3 个 shape-only fixture 测试。

@@ -82,7 +82,8 @@ runtime/Gate 与全域 C2/C3 仍未闭；C4–C7 与生产成熟度另行治理�
 
 ## CT456 初始身份与委任边界
 
-下表按 member00 第 158–167 行的规范语义定位。该段在 r34 同位置已有，
+下表按 member00 第 160–167 行定位，第 158 行提供普通 actor 的上下文。
+两处在 r34 同位置已有，
 CT215 的义务和案例保留原锚点，以下逐行指向这些既有记录。其它成员的引用只
 限定对应条件。工作与案例的短编号按表头所列前缀解释。
 [CT456 计划](../CT456_R36_BP00_INITIAL_IDENTITY_TRACE.md) ·
@@ -96,21 +97,24 @@ CT215 的义务和案例保留原锚点，以下逐行指向这些既有记录�
 
 | r36 直接原文 | 原子要求 | 原责任及消费边界 | 拒绝条件 | 既有工作（IN34- 前缀除 BW） | 案例（IN34- 前缀） |
 |---|---|---|---|---|---|
-| member00 158、160；member04 241–248、275–278 | 初始身份写入与认证原有 actor 为不同操作 | Lineage 独占初始身份发行，写入绑定原认证来源。普通认证核既有身份 | 以登录结果代初始发行，或 staged 身份直接取得普通资格 | O080 / O081 / O095；BW-W0303（普通分支） | C080 / C081 / C095 / N02 |
+| member00 160；member04 241–248、275–278 | 初始身份写入与认证原有 actor 为不同操作 | Lineage 独占初始身份发行，写入绑定原认证来源。普通认证核既有身份 | 以登录结果代初始发行，或 staged 身份直接取得普通资格 | O080 / O081 / O095；BW-W0303（member00 158 上下文） | C080 / C081 / C095 / N02 |
 | member00 161–162；member04 181–186、190–197；R6 1594–1597 | 一个明确选定的 fresh installation 要求独立有效外部委任 | 部署组织先指定委任与验证路径；Lineage、BP03 在各自写入前消费 | 仅靠空库、仓库身份、安装权限或自选委任时停止 seed | O001 / O003 / O005 | C001 / C003 / C005 / N01 |
 | member00 161–162；member01 143–151；R6 1604–1611 | 初始写入由 Lineage 和 BP03 分别进行，仅限各自事实 | Lineage 发行初始身份。BP03 写有限 governance/trust/read policy。两者各自本地提交 | 一个 writer 同时登记另一方的事实，或将另一方回执当作本地提交 | O080 / O087 / O096 | C080 / C087 / C096 / N02 / N03 |
-| member00 162；member04 246–248、264–278；R6 1606–1608 | 普通操作等待相应初始化及交接完成 | 实际 consumer 核两侧结果及关闭、terminal claim、发布和适用审计收敛 | staged 状态或任一必需交接输入未知时保留当前不可用状态 | O095 / O142 / O143 / O144 / O145 / O146 / O147 / O148 | C095 / C142 / C143 / C144 / C145 / C146 / C147 / C148 / N02 / N06 |
-| member00 163；R6 1597–1598 | 外部 commissioning principal 不增设 actor 分支 | Lineage 仍核 accepted 的 OperationActorRef 分支；外部主体只在委任路径中出现 | 外部主体作为请求中的普通 canonical actor 时拒绝 | O052；BW-W0303（普通分支） | C052 / N11 |
+| member00 162；member04 246–248、264–268；R6 1606–1608 | 普通操作等待相应初始化及交接完成 | 实际 consumer 核两侧结果及关闭、terminal claim、发布和适用审计收敛 | staged 状态或任一必需交接输入未知时保留当前不可用状态 | O095 / O142 / O143 / O144 / O145 / O146 / O147 / O148 | C095 / C142 / C143 / C144 / C145 / C146 / C147 / C148 / N02 / N06 |
+| member04 269–272 | 交接最终读取遵守委任选定的只读范围 | 各原 owner 在实际读取时核准精确 recipient、representation 和本方当前准入，写关闭后仍维持该窄读路径 | 错接收方、错表示或当前准入已撤销即停止读取。写关闭时切断合规最终读，或用最终读越权写入和一般读，也应拒绝 | O149 / O150 / O151 / O152 / O153 | C149 / C150 / C151 / C152 / C153 / N04 / N05 |
+| member04 272–278；R6 1610–1611 | 完成交接后切换至普通认证、授权与读取 | 原 owner 停用 commissioning-only read。Lineage、BP03 和普通 reader 依原 actor 与精确当前规则执行 | 旧 commissioning reader 继续取数，或普通供应和 A/B 缺当前原输入时，停止受影响操作 | O154 / O155 / O156 / O157 | C154 / C155 / C156 / C157 / N06 |
+| member00 163；R6 1597–1598 | 外部 commissioning principal 不增设 actor 分支 | Lineage 仍核 accepted 的 OperationActorRef 分支；外部主体只在委任路径中出现 | 外部主体作为请求中的普通 canonical actor 时拒绝 | O052；BW-W0303（member00 158 上下文） | C052 / N11 |
 | member00 163–164；member01 143–149 | 外部委任或 custody 不取得领域写入权 | 委任和 claim 是原外部输入；Lineage、BP03、Audit 各持原写入权 | 以 custody 的 claim 代 owner 决定时拒绝 | O052 / O096 | C052 / C096 / N11 |
 | member00 163–164；member04 224–227；R6 1601–1602 | 本委任仅适用于精确初始化动作 | 普通操作 consumer 核普通身份、policy 及其它适用前置 | 由委任直接执行普通操作或商业效果时拒绝 | O066 / O067 / O068 | C066 / C067 / C068 / N11 |
-| member00 164–165；member01 143–145；member04 210–216 | Lineage 单独发行既有分支的初始 governed Veronica service actor | 两 writer 核原 mandate 选定的 actor；BP03 消费身份，保有限治理写入 | 由 Provider 或 BP03 发身份，或选产品服务主体作为初始 actor | O051 / O053 / O080 | C051 / C053 / C080 / N02 / N11 |
+| member00 164–165；member01 143–145；member04 210–216 | Lineage 单独发行既有分支的初始 governed Veronica service actor | Lineage 在本地事务发行精确初始身份 | 由 Provider 或 BP03 发身份，或选产品服务主体作为初始 actor | O051 / O053 / O080 | C051 / C053 / C080 / N02 / N11 |
+| member04 199–208、249–251 | 两 writer 分别核 exact 初始 actor | Lineage、BP03 在各自入口比较同一 mandate 的 actor，BP03 准备本地治理写入时再核 Lineage 已提交结果中的 actor 输入 | 任一 writer 接受空缺或错配 actor，或 BP03 以另一个 actor 代原 Lineage 输入时停止该子步 | O016 / O036 / O101 | C016 / C036 / C101 / N01 / N03 / N11 |
 | member00 165–166；member04 241–248 | 外部或 Provider identity 只进入原输入关系 | Lineage 比较委任的 namespace authority、外部认证来源与所选 canonical actor | 别名或未经合法原 owner 提供的标识直接进入 canonical identity | O053 / O081 / O093 | C053 / C081 / C093 / N02 / N11 |
 | member00 166–167；member04 213–216；R6 1600–1602 | commissioning access 不产生 Tenant、Principal、ClientApplication 或 BusinessApplication 投影 | 各独立原 producer 保留产品身份或投影建立边界；Lineage 拒绝超范围 seed | 从安装访问推任一产品或租户投影时停止发行 | O055 | C055 / N11 |
 
 表内初始发行、委任、写入及交接条件适用于明确选定的受限初始安装。原有 actor
 认证和普通操作遵循原有边界，既有 original provisioning 仍核独立先存根，
 实际普通操作核原 actor、scope 和每项授权输入。member11 246–260 为
-验收来源，表中的具名正例和逐叶单故障目前都是待执行要求。BW 两项保原
+验收来源，表中的具名正例和逐叶单故障目前都是待执行要求。上下文工作 BW-W0303 保原
 `open` / `not_executed`，IN34 义务保 `not_proven_here`，案例保
 `not_executed`。先前拟 Lineage seed 校验提供有限内容入口，当前委任、身份
 原来源、合法披露和实际写入各有独立前置。

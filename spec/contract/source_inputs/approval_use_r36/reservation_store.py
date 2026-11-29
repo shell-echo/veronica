@@ -11,6 +11,7 @@ import allocation as a
 import consumption as c
 import release as r
 import nonpositive as n
+import standalone as u
 
 
 PROFILE = 'approval-reservation-local-v1'
@@ -61,7 +62,7 @@ class OADReceipt:
     publication: str
     outcome: str
     historical_retry: bool = False
-    expected_audit: None = field(default=None, init=False)
+    expected_audit: str | None = None
     unresolved: bool = field(default=True, init=False)
     usable: bool = field(default=False, init=False)
 
@@ -324,6 +325,38 @@ def _nonpositive_event(key, command, previous, prior, original):
     return body, OADReceipt(Checkpoint(previous.sequence + 1, _sha(body)), publication, decision.outcome)
 
 
+def _standalone_event(key, command, previous):
+    _need(set(command) == {'request', 'governance', 'standalone'}, 'history-standalone-fields')
+    _need(a._ref(c.read_ref(command['governance']), a.AUTHORIZATION, a.GOVERNANCE),
+          'history-standalone-governance')
+    decision = u.read_decision(command['standalone'])
+    authorization = command['standalone']['authorization']
+    request = command['request']
+    _need(u.valid(decision) and authorization['oad']['key'] == key, 'standalone-decision')
+    _need(authorization['actor'] == request['actor']
+          and authorization['request_namespace'] == request['namespace']
+          and authorization['request_identity'] == request['identity']
+          and authorization['payload_digest'] == request['payload_digest']
+          and request['expected_watermark'] is None, 'standalone-request-mismatch')
+
+    publication = _sha(_bytes({
+        'profile': PROFILE, 'key': key, 'previous': previous.digest, 'command': command,
+    }))
+    audit = _sha(_bytes({'publication': publication, 'kind': 'expected-audit'})) if authorization['audit_required'] else None
+    body = _bytes({
+        'profile': PROFILE, 'key': key, 'sequence': previous.sequence + 1,
+        'previous': previous.digest, 'command': command,
+        'oad_current': authorization['oad']['oad'], 'request_disposition': authorization['outcome'],
+        'publication': {'event': publication, 'state': 'pending'},
+        'expected_audit': None if audit is None else {
+            'event': audit, 'destination': 'Audit Append Authority', 'state': 'pending',
+        },
+    })
+    _need(len(body) <= MAX_EVENT_BYTES, 'event-size')
+    return body, OADReceipt(Checkpoint(previous.sequence + 1, _sha(body)), publication,
+                            authorization['outcome'], expected_audit=audit)
+
+
 class ReservationStore:
     """Commit approval-use transitions on an assigned connection."""
 
@@ -390,16 +423,21 @@ class ReservationStore:
             try:
                 value = json.loads(raw)
                 command = value['command']
-                reservation = command['reservation']
-                grant_key = _bytes(reservation['grant']['identity'])
-                reservation_id = _bytes(reservation['reservation']['identity'])
-                _need(reservation['key'] == self._wire_key, 'history-allocation')
-                kind = 'oad' if 'authorization' in command or 'nonpositive' in command else 'reserve'
-                if 'release' in command:
-                    kind = 'release'
-                typed_reservation = c.read_reservation(reservation)
-                _need(a._reservation(typed_reservation) and typed_reservation.disposition == 'reserved',
-                      'history-reservation-binding')
+                standalone = 'standalone' in command
+                grant_key = reservation_id = None
+                kind = 'oad'
+                if not standalone:
+                    reservation = command['reservation']
+                    grant_key = _bytes(reservation['grant']['identity'])
+                    reservation_id = _bytes(reservation['reservation']['identity'])
+                    _need(reservation['key'] == self._wire_key, 'history-allocation')
+                    typed_reservation = c.read_reservation(reservation)
+                    _need(a._reservation(typed_reservation) and typed_reservation.disposition == 'reserved',
+                          'history-reservation-binding')
+                    if 'release' in command:
+                        kind = 'release'
+                    elif 'authorization' not in command and 'nonpositive' not in command:
+                        kind = 'reserve'
                 request = command['request']
                 typed_request = Request(**(request | {
                     name: a.Identity(**request[name]) for name in ('namespace', 'identity', 'actor')
@@ -407,7 +445,12 @@ class ReservationStore:
                 _need(_request(typed_request), 'history-request')
                 _need(claim == _claim(self._wire_key, command['request'], kind)
                       and claim not in claims, 'history-claim')
-                if kind == 'oad':
+                if standalone:
+                    oad_id = _bytes(command['standalone']['authorization']['oad']['oad']['identity'])
+                    _need(oad_id not in oads, 'oad-identity-already-claimed')
+                    expected, receipt = _standalone_event(self._wire_key, command, history[-1])
+                    oads.add(oad_id)
+                elif kind == 'oad':
                     field = 'nonpositive' if 'nonpositive' in command else 'authorization'
                     oad_id = _bytes(command[field]['oad']['oad']['identity'])
                     _need(oad_id not in oads, 'oad-identity-already-claimed')
@@ -433,7 +476,7 @@ class ReservationStore:
             _need(raw == expected, 'history-event')
             history.append(receipt.checkpoint)
             claims[claim] = (command, receipt)
-            if 'nonpositive' not in command:
+            if grant_key is not None and 'nonpositive' not in command:
                 grants[grant_key] = (command, receipt)
                 reservations[reservation_id] = (command, receipt)
 
@@ -636,6 +679,47 @@ class ReservationStore:
             self._persist(claim, body, receipt, None, None, history[-1])
         self._observed_checkpoint = receipt.checkpoint
         return receipt
+
+    def record_standalone(self, request, *, checkpoint, expected_request, assignment_expected,
+                          assignment_observed, expected_decision, observed_decision):
+        _need(_request(expected_request) and expected_request == request, 'request-observation-drift')
+        _need(u.valid(expected_decision) and u.valid(observed_decision)
+              and expected_decision == observed_decision, 'standalone-selection')
+        oad = observed_decision.authorization.oad
+        result = a.bind_oad(
+            oad.boundary, assignment_expected, assignment_observed, oad,
+            expected_finite=expected_decision.finite_approval_required,
+            observed_finite=observed_decision.finite_approval_required,
+        )
+        _need(result.key == self.key, result.reason)
+        command = self._standalone_command(request, assignment_expected.governance, observed_decision)
+        claim = _claim(self._wire_key, command['request'], 'oad')
+        with self._transaction(write=True):
+            history, _, _, claims = self._checked_history()
+            self._known_checkpoint(history, checkpoint)
+            if claim in claims:
+                old_command, receipt = claims[claim]
+                _need(_bytes(command) == _bytes(old_command), 'request-payload-conflict')
+                return replace(receipt, historical_retry=True)
+            _need(len(history) <= MAX_EVENTS, 'history-budget')
+            body, receipt = _standalone_event(self._wire_key, command, history[-1])
+            self._persist(claim, body, receipt, None, None, history[-1])
+        self._observed_checkpoint = receipt.checkpoint
+        return receipt
+
+    def _standalone_command(self, request, governance, decision):
+        _need(_request(request) and a._ref(governance, a.AUTHORIZATION, a.GOVERNANCE),
+              'standalone-original-request')
+        _need(u.valid(decision) and decision.authorization.oad.key == self.key, 'standalone-decision')
+        return {
+            'request': asdict(request),
+            'governance': asdict(governance),
+            'standalone': json.loads(_bytes(asdict(decision))),
+        }
+
+    def recover_standalone(self, request, *, checkpoint, original_governance, decision):
+        command = self._standalone_command(request, original_governance, decision)
+        return self._recover_command(command, checkpoint, 'oad')
 
     def _persist(self, claim, body, receipt, grant_key, reservation_id, previous):
         db = self.connection

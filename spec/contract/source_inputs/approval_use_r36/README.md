@@ -115,3 +115,22 @@ Real authorization evaluation, actual disclosure, other applicability branches,
 external delivery and physical durability require their own validation.
 
 [CT452](../../../../plans/CT452_R36_NONPOSITIVE_OAD_LOCAL_COMMIT.md)
+
+## Authorization without finite approval
+
+`record_standalone` compares the selected and observed decision under the same
+Operation Authorization allocation and OAD request claim used by the other
+issuance paths. The bounded profile requires an explicitly selected false
+finite-approval observation, current policy and applicability observations, and
+established source ordering. It records the exact authorized OAD, its own
+current reference, the request disposition, and pending publication and
+applicable expected-audit obligations. Grant and reservation use state keeps
+its prior watermarks, including when the store starts with no use state.
+
+`recover_standalone` compares the original command against an independently
+selected local cut. Its historical receipt carries the original obligations
+and remains unusable for dispatch. Other outcomes, own OAD restriction
+changes, actual consumer checks, original source proof, publication delivery,
+and physical durability remain open.
+
+[CT453](../../../../plans/CT453_R36_OAD_WITHOUT_FINITE_APPROVAL.md)

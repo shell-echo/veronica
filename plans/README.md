@@ -1,5 +1,8 @@
 # 实施切片计划索引
 
+[CT453 r36 无有限额度批准的 OAD 同键记录](CT453_R36_OAD_WITHOUT_FINITE_APPROVAL.md)
+`in_progress`（有限 C3）。同键记录明确不需要有限额度的原 OAD。
+
 [CT452 r36 非正向 OAD 本地记录](CT452_R36_NONPOSITIVE_OAD_LOCAL_COMMIT.md)
 `accepted`（有限 C3）。验证 denied/unresolved OAD 的原日志及显式 release 顺序。
 

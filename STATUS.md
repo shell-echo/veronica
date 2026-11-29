@@ -15,6 +15,10 @@
   当前登记按源码 parent 列去重。
 - **矩阵进度** 13 张原 obligations 表的 8,600 个唯一父均有 accepted 矩阵行。各行覆盖等级以其切片为准，C3 父仍开放。
 
+[CT453 r36 无有限额度批准的 OAD 同键记录](plans/CT453_R36_OAD_WITHOUT_FINITE_APPROVAL.md)
+`in_progress`（有限 C3）。记录明确无需有限额度的 authorized OAD、独立 current
+及发布和适用审计义务，保留既有 use 水位。定向套件 65/65，待独立审查。
+
 [CT452 r36 非正向 OAD 本地记录](plans/CT452_R36_NONPOSITIVE_OAD_LOCAL_COMMIT.md)
 `accepted`（有限 C3）。记录 denied/unresolved OAD、请求处置和发布意图，
 保留 grant 和 reservation 现有水位。定向套件 58/58，独立审查 P1/P2 均为 0。

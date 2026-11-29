@@ -1,8 +1,12 @@
 # C2/C3当前收口路径
 
+[CT453 无有限额度批准的 OAD 同键记录](../CT453_R36_OAD_WITHOUT_FINITE_APPROVAL.md)
+`in_progress`（有限 C3）。核选定的适用性、policy/current、同一 OAD claim
+及原结果与义务恢复。后继核非正向无有限额度分支及 OAD restriction/current
+与实际 consumer 的关系。
+
 [CT452 非正向 OAD 本地记录](../CT452_R36_NONPOSITIVE_OAD_LOCAL_COMMIT.md)
 `accepted`（有限 C3）。核同键非正向结果、幂等、发布和随后显式 release。
-下一步核无有限额度 OAD 的选定本地关口及其真实用源边界。
 
 [CT451 approval release 本地原子提交](../CT451_R36_APPROVAL_RELEASE_LOCAL_COMMIT.md)
 `accepted`（有限 C3）。追加显式 release、终态互斥及原回执恢复，覆盖同一

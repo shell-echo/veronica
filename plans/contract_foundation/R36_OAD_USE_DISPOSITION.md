@@ -112,7 +112,7 @@ required维度仍在原适用phase，无输入不作wildcard，不能借共同ke
 ## CT443 BP00 原子追溯
 
 member01 第 27 行委派 OAD、读取治理与 approval-use 的 owner，细化范围由
-member04 和有效 ADR-BP03-002-R2 给出。以下 48 行关联 24 个现有工作。
+member04 和有效 ADR-BP03-002-R2 给出。以下 50 行关联 24 个现有工作。
 来源列只引用对应子句，完整直接和上下文关系见原 CSV。member01 的
 `OU36-S005` 直接关联 AT-W01–12，K01–K12 通过 member04 和 ADR 的直接来源
 细化对应条件。 [member01 第 27 行](../../spec/blueprint/revisions/veronica-blueprint-kernel-v1-revision-0036/01_STABLE_KERNEL_AND_FACT_OWNERSHIP.md#L27) ·
@@ -126,20 +126,22 @@ member04 和有效 ADR-BP03-002-R2 给出。以下 48 行关联 24 个现有工�
 
 | 适用阶段 | 原子要求 | 单故障、未知或重放 | 工作 | 直接子句来源 |
 |---|---|---|---|---|
-| 请求评价 | 比较所选政策与授权输入 | 缺少适用政策时保留未知，评价本身不发行新的事实 | OU36-AT-W01 | OU36-S005 |
-| Approval/Control 发行 | ApprovalDecision、ApprovalGrant 与 SystemSafetyInterventionDecision 各有原 owner | use writer 代写原 grant 或调整其额度时拒绝 | OU36-AT-W02 | OU36-S005 / OU36-S007 |
+| 请求评价 | 比较所选政策与授权输入 | 缺少适用政策时保留未知，评价本身不发行新的事实 | OU36-AT-W01 | OU36-S001 / OU36-S002 / OU36-S005 |
+| Approval/Control 发行 | Approval/Control 独立发行 ApprovalDecision 及其适用的 ApprovalGrant | use writer 代写原 grant 或调整其额度时拒绝 | OU36-AT-W02 | OU36-S005 / OU36-S007 |
 | 消费原 grant | 核原 owner 的 exact grant 与 current disposition | 历史 grant 无本次当前性时阻新授权 | OU36-AT-W03 | OU36-S005 / OU36-S012 / OU36-S013 |
 | OAD 发行 | BP03 独占不可变 OAD 及三种既有 outcome | 缺失权威输入按原因 unresolved 或 denied | OU36-AT-W04 | OU36-S002 / OU36-S005 |
 | 现有读取治理 | BP03 独立治理 versioned source trust 和 source-read policy | 保留各原 owner 的证明和披露责任，领取 OAD 内容不产生操作授权 | OU36-AT-W04 | OU36-S003 / OU36-S005 |
-| 提交与恢复 | 同一结果保完整决策和本地可恢复知识 | 部分写入不得成为已提交结果 | OU36-AT-W05 | OU36-S005 / OU36-S009 |
+| 提交与恢复 | 同一结果保完整决策和本地可恢复知识 | 部分写入不得成为已提交结果 | OU36-AT-W05 | OU36-S005 / OU36-S028 |
 | 正向评价 | 绑定 exact authenticated actor | 换 actor 拒绝新的正向结果 | OU36-AT-W06 | OU36-S005 / OU36-S029 |
-| 正向评价 | 只选一组 exact operation 和 target 及适用阶段 | 跨操作或目标拒绝新的正向结果 | OU36-AT-W07 | OU36-S005 / OU36-S030 |
+| 正向评价 | 只选一组 exact operation 和 target 及适用阶段 | 跨操作或目标拒绝新的正向结果 | OU36-AT-W07 | OU36-S005 / OU36-S029 |
 | 正向评价与幂等 | 绑定原操作 payload Digest | 变 payload 不沿用旧授权 | OU36-AT-W08 | OU36-S005 / OU36-S029 |
 | 发行及适用的消费 | 绑定所有适用 current inputs | 缺失、过期或撤销阻正向路径 | OU36-AT-W09 | OU36-S005 / OU36-S013 |
-| 请求恢复 | 用精确请求取原已提交结果 | 不同 payload 不得复用原幂等结果 | OU36-AT-W10 | OU36-S005 / OU36-S028 |
-| use 状态所有权 | 仅 Operation Authorization 写 reservation、reserved/released/consumed successor、不可变 use-state、水位与独立 current slots | Approval/Control、Lineage、BP01、BP04 和 Audit 均不代写 | OU36-K01 | OU36-S056 / OU36-S057 |
+| 请求恢复 | 用精确请求取原已提交结果 | 不同 payload 不得复用原幂等结果 | OU36-AT-W10 | OU36-S005 / OU36-S014 / OU36-S031 |
+| use 状态所有权 | 仅 Operation Authorization 写 reservation、reserved/released/consumed successor、不可变 use-state、水位与独立 current slots。原 ApprovalDecision、ApprovalGrant、SystemSafetyInterventionDecision 仍由 Approval/Control 独占发行 | use writer 不改写原 grant 或额度，Approval/Control、Lineage、BP01、BP04 和 Audit 不代写 use 链 | OU36-K01 | OU36-S056 / OU36-S057 |
 | 评价前置 | 当前 BP03 治理独立分配 exact lineage/operation 的 authority/allocation | 请求、Lineage 认证或空库均不能选 key。缺失、重叠、冲突或未知阻正向 | OU36-K02 | OU36-S058 / OU36-S059 |
-| 原 grant 发行 | Approval/Control 将唯一 exact allocation 永久绑定到 grant | 旧 grant 缺绑定不能初始化，两处局部 absence 不能让同一 grant 双初始化 | OU36-K02 | OU36-S058 / OU36-S059 |
+| 原 grant 发行 | Approval/Control 将独立选定的 exact authority identity 和 allocation 永久绑定到 grant | 旧 grant 缺绑定不能初始化，两处局部 absence 不能让同一 grant 双初始化 | OU36-K02 | OU36-S058 / OU36-S059 |
+| reservation 发行 | reservation 的 exact authority identity 和 allocation 与原 grant 的固定绑定及适用治理一致 | 单独替换任一标识，或匹配无法证明时，阻正向 reservation | OU36-K02 | OU36-S058 / OU36-S059 |
+| 有限额度 OAD 发行 | OAD 自身的 exact authority identity 和 allocation 与原 grant 固定绑定、reservation 及适用治理一致 | 已有 exact reservation 时，OAD 单独错配或匹配未知仍阻正向提交 | OU36-K02 | OU36-S058 / OU36-S059 |
 | 本地序列化 | 所有 OAD 发行、OAD restriction/current 变化及 approval-use 变化按同一 non-recycled authority 和 allocation key 串行 | 每 grant 或每 operation 另分 key 或借 WO/Run、BP01、Approval/Control key 均拒绝 | OU36-K03 | OU36-S060 / OU36-S061 |
 | 本地 current 维护 | 每条 use chain、reservation 和 OAD 各有独立 slot | 无关操作不能以全局 head 覆盖已有结果 | OU36-K03 | OU36-S060 / OU36-S061 |
 | 恢复与重分配 | 保留原 allocation 的完整已提交 use/request 历史 | 缺历史、权威 absence 或连续性无法证明时阻新用。重分配须有新 accepted 决策 | OU36-K04 | OU36-S062 / OU36-S063 |
@@ -207,7 +209,8 @@ own cut 只表示
 现有 r31 BP03-local OAD journal 记录已发行引用，其本地 role 是 restriction/current
 与历史恢复。r36 Provider OAD 子片编码有界消费内容及比较关系。共同 key 上的原 OAD
 发行与 reservation/use 的并发竞争、事务完整性和未知结果恢复还需可执行关系。具体
-验收需验证 K02 原 grant 的唯一分配、K05 最后额度竞争、K07 与 K09 的 consume/release
+验收需验证 K02 原 grant 的唯一分配及 reservation 和 OAD 各自的分配错配、
+K05 最后额度竞争、K07 与 K09 的 consume/release
 竞争、K08 的合法输入及撤销排序，以及 K11 残缺历史拒绝和原发布义务重放。真实源、
 物理 durability、实际发布、运行 Gate 的证明各有原验收条件。
 [现有 journal](../../spec/contract/source_inputs/oad_local_disposition/README.md) ·

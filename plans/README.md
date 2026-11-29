@@ -1,7 +1,7 @@
 # 实施切片计划索引
 
 [CT446 r36 Provider 原源披露观察校验](CT446_R36_PROVIDER_SOURCE_OBSERVED_DISCLOSURE.md)
-`in_progress`（有限 C3）。核共享 source 校验及所连组合入口的观察类型。
+`accepted`（有限 C3）。核共享 source 校验及所连组合入口的观察类型。
 
 [CT445 r36 Provider 外部服务投影原源绑定](CT445_R36_PROVIDER_PROJECTION_SOURCE_BINDING.md)
 `accepted`（有限 C3）。比较原 source、投影、lineage 和 trust/read 关口的精确绑定。

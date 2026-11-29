@@ -248,7 +248,12 @@ class ReservationTransactions(unittest.TestCase):
         root = Path(__file__).resolve().parents[4]
         one = replace(self.limit, maximum_uses=1)
         previous = self.inputs(limit=one)
-        other_boundary = replace(self.boundary, operation=replace(self.boundary.operation, revision='other'))
+        other_operation = replace(
+            self.boundary.operation,
+            identity=replace(self.boundary.operation.identity, local_identity='other-operation'),
+        )
+        self.assertNotEqual(self.boundary.operation.identity, other_operation.identity)
+        other_boundary = replace(self.boundary, operation=other_operation)
         other = self.inputs(2, limit=one)
         other['reservation'] = replace(other['reservation'], boundary=other_boundary)
         other_assignment = replace(self.assignment, boundary=other_boundary)

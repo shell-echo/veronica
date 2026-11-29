@@ -14,7 +14,7 @@
 
 [CT432 bp01 remaining shape-only C3 reference model](CT432_BP01_ORIGINAL_C3.md)
 `accepted`（limited reference-model C3；C3 全域 open）：bp01 余 312 父的 entry-only shape fixture
-与 3 个测试（0 encoded/0 partial/312 out）；
+与 3 个测试（0 encoded/0 partial/312 out）；矩阵表格行已整理为连续 Markdown；
 不声明真实 source/current、runtime/Gate 或成熟度。
 
 [CT431 r31 OAD shape-only C3 reference model](CT431_R31_OAD_C3.md)

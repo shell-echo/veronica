@@ -9,8 +9,8 @@
   持久或物理事务、fencing、runtime/Gate、C4–C7 与生产成熟度仍待后继验收。
 - **验证** 默认 Python 3.9 运行定向测试，逐行对齐 CSV，并核对七文件白名单与四页计数。
   每个候选由两位独立只读 reviewer 审查。P1/P2 归零后接受，P3 记入计划。
-- **既有矩阵排版** [CT432 矩阵](plans/contract_foundation/R36_BP01_ORIGINAL_C3.md) 的源码有 312 条登记，
-  行间空行使 GitHub Markdown 表格仅呈现首行。当前登记按源码 parent 列去重。
+- **CT432 矩阵排版** [CT432 矩阵](plans/contract_foundation/R36_BP01_ORIGINAL_C3.md) 的 312 条登记已整理为连续 Markdown 表格，
+  当前登记按源码 parent 列去重。
 - **矩阵进度** 13 张原 obligations 表的 8,600 个唯一父均有 accepted 矩阵行。各行覆盖等级以其切片为准，C3 父仍开放。
 
 [CT436 R30 Grant c3-meta shape-only C3 reference model](plans/CT436_R30_GRANT_META_C3.md)

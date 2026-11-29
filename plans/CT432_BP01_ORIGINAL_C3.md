@@ -35,7 +35,7 @@ Deviations: none beyond the 312 out. 停止条件：输入漂移、白名单外�
 越界声明即停止。
 
 当前候选已生成：`bp01_remaining.py`、`test_bp01_remaining.py`、`README.md`，3 个 case 全 PASS；
-`R36_BP01_ORIGINAL_C3.md` 记录 312 父矩阵（0/0/312）。
+`R36_BP01_ORIGINAL_C3.md` 记录 312 父矩阵（0/0/312），表格行保持连续可渲染。
 
 ## Acceptance
 

@@ -18,6 +18,10 @@
   后继核 OAD restriction/current 与实际 consumer，以及其余成员和 ADR 的
   C2 原子追溯。见[当前收口路径](plans/contract_foundation/C2_C3_COMPLETION_PATH.md)。
 
+[CT455 r36 OAD 同键限制与本地读取](plans/CT455_R36_OAD_LOCAL_RESTRICTION.md)
+`in_progress`（有限 C3）。同键提交 exact OAD 的限制和义务，从完整本地
+切点读取单项状态。定向套件 78/78，待独立审查。
+
 [CT454 r36 无有限额度的非正向 OAD](plans/CT454_R36_STANDALONE_NONPOSITIVE_OAD.md)
 `accepted`（有限 C3）。记录选定无需有限额度的 denied/unresolved OAD
 和原发布义务。定向套件 71/71，双审 P1/P2 均为 0。

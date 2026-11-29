@@ -1,5 +1,8 @@
 # 实施切片计划索引
 
+[CT455 r36 OAD 同键限制与本地读取](CT455_R36_OAD_LOCAL_RESTRICTION.md)
+`in_progress`（有限 C3）。在发行 allocation 追加限制并读取 exact Ref 的本地状态。
+
 [CT454 r36 无有限额度的非正向 OAD](CT454_R36_STANDALONE_NONPOSITIVE_OAD.md)
 `accepted`（有限 C3）。同键记录无需有限额度的 denied/unresolved OAD。
 定向套件 71/71，双审 P1/P2 均为 0。

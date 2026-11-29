@@ -1,5 +1,9 @@
 # C2/C3当前收口路径
 
+[CT455 OAD 同键限制与本地读取](../CT455_R36_OAD_LOCAL_RESTRICTION.md)
+`in_progress`（有限 C3）。比较 exact OAD 水位并追加自身限制。后继核
+OAD successor、独立原来源前置和真实消费边界。
+
 [CT454 无有限额度的非正向 OAD](../CT454_R36_STANDALONE_NONPOSITIVE_OAD.md)
 `accepted`（有限 C3）。在选定分配比较适用性和 outcome/reason，
 与正向 OAD 共用本地 claim 和恢复。后续核同键的 OAD restriction/current

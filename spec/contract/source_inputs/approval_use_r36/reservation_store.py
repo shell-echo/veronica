@@ -12,6 +12,7 @@ import consumption as c
 import release as r
 import nonpositive as n
 import standalone as u
+import restriction
 
 
 PROFILE = 'approval-reservation-local-v1'
@@ -65,6 +66,23 @@ class OADReceipt:
     expected_audit: str | None = None
     unresolved: bool = field(default=True, init=False)
     usable: bool = field(default=False, init=False)
+
+
+@dataclass(frozen=True)
+class RestrictionReceipt:
+    checkpoint: Checkpoint
+    publication: str
+    expected_audit: str
+    historical_retry: bool = False
+    usable: bool = field(default=False, init=False)
+
+
+@dataclass(frozen=True)
+class _OADSlot:
+    ref: a.Ref
+    boundary: a.Boundary
+    watermark: str
+    restricted: bool = False
 
 
 class ReservationRejected(ValueError):
@@ -356,6 +374,31 @@ def _standalone_event(key, command, previous, decision):
                             content.outcome, expected_audit=audit)
 
 
+def _restriction_event(key, command, previous, selected, slot):
+    _need(set(command) == {'request', 'governance', 'restriction'}
+          and a._ref(c.read_ref(command['governance']), a.AUTHORIZATION, a.GOVERNANCE),
+          'history-restriction-fields')
+    _need(restriction.valid(selected), 'restriction-command')
+    _need(slot is not None and slot.ref == selected.oad and slot.boundary == selected.boundary,
+          'restriction-target')
+    _need(not slot.restricted and command['request']['expected_watermark'] == slot.watermark,
+          'restriction-current')
+    publication = _sha(_bytes({
+        'profile': PROFILE, 'key': key, 'previous': previous.digest, 'command': command,
+    }))
+    audit = _sha(_bytes({'publication': publication, 'kind': 'expected-audit'}))
+    body = _bytes({
+        'profile': PROFILE, 'key': key, 'sequence': previous.sequence + 1,
+        'previous': previous.digest, 'command': command,
+        'oad_current': {'target': asdict(selected.oad), 'state': 'restricted'},
+        'request_disposition': 'restricted',
+        'publication': {'event': publication, 'state': 'pending'},
+        'expected_audit': {'event': audit, 'destination': 'Audit Append Authority', 'state': 'pending'},
+    })
+    _need(len(body) <= MAX_EVENT_BYTES, 'event-size')
+    return body, RestrictionReceipt(Checkpoint(previous.sequence + 1, _sha(body)), publication, audit)
+
+
 class ReservationStore:
     """Commit approval-use transitions on an assigned connection."""
 
@@ -370,7 +413,7 @@ class ReservationStore:
             if create:
                 _need(checkpoint == self.root, 'nonempty-checkpoint')
                 self._initialize()
-            history, _, _, _ = self._history()
+            history, _, _, _, _ = self._history()
             _need(history[-1] == checkpoint, 'independent-recovery-checkpoint')
         self._observed_checkpoint = checkpoint
 
@@ -416,7 +459,7 @@ class ReservationStore:
                           (MAX_EVENTS + 1,)).fetchall()
         _need(len(rows) <= MAX_EVENTS, 'history-budget')
         history = [self.root]
-        grants, reservations, claims, oads = {}, {}, {}, set()
+        grants, reservations, claims, oads = {}, {}, {}, {}
         for ordinal, claim, raw in rows:
             _need(ordinal == len(history), 'history-sequence')
             try:
@@ -424,8 +467,11 @@ class ReservationStore:
                 command = value['command']
                 standalone = 'standalone' in command
                 grant_key = reservation_id = None
-                kind = 'oad'
-                if not standalone:
+                if 'restriction' in command:
+                    kind = 'oad-restriction'
+                elif standalone:
+                    kind = 'oad'
+                else:
                     reservation = command['reservation']
                     grant_key = _bytes(reservation['grant']['identity'])
                     reservation_id = _bytes(reservation['reservation']['identity'])
@@ -435,7 +481,9 @@ class ReservationStore:
                           'history-reservation-binding')
                     if 'release' in command:
                         kind = 'release'
-                    elif 'authorization' not in command and 'nonpositive' not in command:
+                    elif 'authorization' in command or 'nonpositive' in command:
+                        kind = 'oad'
+                    else:
                         kind = 'reserve'
                 request = command['request']
                 typed_request = Request(**(request | {
@@ -444,22 +492,31 @@ class ReservationStore:
                 _need(_request(typed_request), 'history-request')
                 _need(claim == _claim(self._wire_key, command['request'], kind)
                       and claim not in claims, 'history-claim')
-                if standalone:
+                if kind == 'oad-restriction':
+                    selected = restriction.read_command(command['restriction'])
+                    oad_id = _bytes(asdict(selected.oad.identity))
+                    slot = oads.get(oad_id)
+                    expected, receipt = _restriction_event(self._wire_key, command, history[-1], selected, slot)
+                    oads[oad_id] = replace(slot, restricted=True, watermark=receipt.checkpoint.digest)
+                elif standalone:
                     decision = u.read_decision(command['standalone'])
                     expected, receipt = _standalone_event(self._wire_key, command, history[-1], decision)
-                    oad_id = _bytes(asdict(u.oad_content(decision).oad.oad.identity))
+                    binding = u.oad_content(decision).oad
+                    oad_id = _bytes(asdict(binding.oad.identity))
                     _need(oad_id not in oads, 'oad-identity-already-claimed')
-                    oads.add(oad_id)
+                    oads[oad_id] = _OADSlot(binding.oad, binding.boundary, receipt.checkpoint.digest)
                 elif kind == 'oad':
                     field = 'nonpositive' if 'nonpositive' in command else 'authorization'
-                    oad_id = _bytes(command[field]['oad']['oad']['identity'])
+                    binding = command[field]['oad']
+                    oad_id = _bytes(binding['oad']['identity'])
                     _need(oad_id not in oads, 'oad-identity-already-claimed')
                     apply_event = _nonpositive_event if field == 'nonpositive' else _consume_event
                     expected, receipt = apply_event(
                         self._wire_key, command, history[-1],
                         grants.get(grant_key), reservations.get(reservation_id),
                     )
-                    oads.add(oad_id)
+                    oads[oad_id] = _OADSlot(c.read_ref(binding['oad']), c._read_boundary(binding['boundary']),
+                                           receipt.checkpoint.digest)
                 elif kind == 'release':
                     expected, receipt = _release_event(
                         self._wire_key, command, history[-1],
@@ -490,7 +547,7 @@ class ReservationStore:
         obligations.update((receipt.expected_audit, 'pending') for _, receipt in claims.values()
                            if receipt.expected_audit is not None)
         self._check_rows('approval_publication', obligations, maximum=2 * MAX_EVENTS)
-        return history, grants, reservations, claims
+        return history, grants, reservations, claims, oads
 
     def _check_rows(self, table, expected, *, maximum=MAX_EVENTS):
         rows = self.connection.execute('SELECT * FROM main.' + table + ' LIMIT ?',
@@ -539,7 +596,7 @@ class ReservationStore:
         grant_key = _bytes(command['reservation']['grant']['identity'])
         reservation_id = _bytes(command['reservation']['reservation']['identity'])
         with self._transaction(write=True):
-            history, grants, reservations, claims = self._checked_history()
+            history, grants, reservations, claims, _ = self._checked_history()
             self._known_checkpoint(history, checkpoint)
             if claim in claims:
                 old_command, receipt = claims[claim]
@@ -595,7 +652,7 @@ class ReservationStore:
         grant_key = _bytes(command['reservation']['grant']['identity'])
         reservation_id = _bytes(command['reservation']['reservation']['identity'])
         with self._transaction(write=True):
-            history, grants, reservations, claims = self._checked_history()
+            history, grants, reservations, claims, _ = self._checked_history()
             self._known_checkpoint(history, checkpoint)
             if claim in claims:
                 old_command, receipt = claims[claim]
@@ -627,7 +684,7 @@ class ReservationStore:
         grant_key = _bytes(command['reservation']['grant']['identity'])
         reservation_id = _bytes(command['reservation']['reservation']['identity'])
         with self._transaction(write=True):
-            history, grants, reservations, claims = self._checked_history()
+            history, grants, reservations, claims, _ = self._checked_history()
             self._known_checkpoint(history, checkpoint)
             if claim in claims:
                 old_command, receipt = claims[claim]
@@ -666,7 +723,7 @@ class ReservationStore:
         grant_key = _bytes(command['reservation']['grant']['identity'])
         reservation_id = _bytes(command['reservation']['reservation']['identity'])
         with self._transaction(write=True):
-            history, grants, reservations, claims = self._checked_history()
+            history, grants, reservations, claims, _ = self._checked_history()
             self._known_checkpoint(history, checkpoint)
             if claim in claims:
                 old_command, receipt = claims[claim]
@@ -695,7 +752,7 @@ class ReservationStore:
         command = self._standalone_command(request, assignment_expected.governance, observed_decision)
         claim = _claim(self._wire_key, command['request'], 'oad')
         with self._transaction(write=True):
-            history, _, _, claims = self._checked_history()
+            history, _, _, claims, _ = self._checked_history()
             self._known_checkpoint(history, checkpoint)
             if claim in claims:
                 old_command, receipt = claims[claim]
@@ -721,6 +778,54 @@ class ReservationStore:
     def recover_standalone(self, request, *, checkpoint, original_governance, decision):
         command = self._standalone_command(request, original_governance, decision)
         return self._recover_command(command, checkpoint, 'oad')
+
+    def restrict_oad(self, request, *, checkpoint, expected_request, assignment_expected,
+                     assignment_observed, expected_restriction, observed_restriction):
+        _need(_request(expected_request) and expected_request == request, 'request-observation-drift')
+        _need(restriction.valid(expected_restriction) and restriction.valid(observed_restriction)
+              and expected_restriction == observed_restriction, 'restriction-selection')
+        assignment = a.select_assignment(expected_restriction.boundary, assignment_expected, assignment_observed)
+        _need(assignment.key == self.key, assignment.reason)
+        command = self._restriction_command(request, assignment_expected.governance, expected_restriction)
+        claim = _claim(self._wire_key, command['request'], 'oad-restriction')
+        with self._transaction(write=True):
+            history, _, _, claims, oads = self._checked_history()
+            self._known_checkpoint(history, checkpoint)
+            if claim in claims:
+                old_command, receipt = claims[claim]
+                _need(_bytes(command) == _bytes(old_command), 'request-payload-conflict')
+                return replace(receipt, historical_retry=True)
+            _need(len(history) <= MAX_EVENTS, 'history-budget')
+            selected = restriction.read_command(command['restriction'])
+            slot = oads.get(_bytes(asdict(selected.oad.identity)))
+            body, receipt = _restriction_event(self._wire_key, command, history[-1], selected, slot)
+            self._persist(claim, body, receipt, None, None, history[-1])
+        self._observed_checkpoint = receipt.checkpoint
+        return receipt
+
+    @staticmethod
+    def _restriction_command(request, governance, selected):
+        _need(_request(request) and request.expected_watermark is not None
+              and a._ref(governance, a.AUTHORIZATION, a.GOVERNANCE), 'restriction-original-request')
+        _need(restriction.valid(selected), 'restriction-command')
+        return {'request': asdict(request), 'governance': asdict(governance), 'restriction': asdict(selected)}
+
+    def recover_restriction(self, request, *, checkpoint, original_governance, selected):
+        command = self._restriction_command(request, original_governance, selected)
+        return self._recover_command(command, checkpoint, 'oad-restriction')
+
+    def read_oad_disposition(self, ref):
+        """Read the exact OAD's own disposition as of one checked local snapshot."""
+        _need(a._ref(ref, a.AUTHORIZATION, a.OAD), 'oad-reference')
+        with self._transaction(write=False):
+            history, _, _, _, oads = self._checked_history()
+            slot = oads.get(_bytes(asdict(ref.identity)))
+            cut = history[-1].digest
+            if slot is None:
+                return restriction.LocalDisposition('unknown', cut, None)
+            _need(slot.ref == ref, 'oad-reference-mismatch')
+            state = 'restricted' if slot.restricted else 'no-local-restriction'
+            return restriction.LocalDisposition(state, cut, slot.watermark)
 
     def _persist(self, claim, body, receipt, grant_key, reservation_id, previous):
         db = self.connection
@@ -783,7 +888,7 @@ class ReservationStore:
     def _recover_command(self, command, checkpoint, kind):
         claim = _claim(self._wire_key, command['request'], kind)
         with self._transaction(write=False):
-            history, _, _, claims = self._checked_history()
+            history, _, _, claims, _ = self._checked_history()
             _need(_valid_checkpoint(checkpoint) and history[-1] == checkpoint,
                   'independent-recovery-checkpoint')
             _need(claim in claims, 'unknown-request')

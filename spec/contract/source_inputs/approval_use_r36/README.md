@@ -149,3 +149,19 @@ disclosure, restriction changes, and actual consumption have separate acceptance
 conditions.
 
 [CT454](../../../../plans/CT454_R36_STANDALONE_NONPOSITIVE_OAD.md)
+
+## Owner-local OAD restriction
+
+`restrict_oad` compares an independently selected command, current allocation
+assignment, exact issued OAD and operation boundary, and that OAD's current
+local watermark. One transaction records the restriction, request disposition,
+pending publication and expected-audit obligation. `recover_restriction`
+returns the historical receipt for the exact original command and local cut.
+
+`read_oad_disposition` validates the complete committed local journal in one
+read transaction. It reports the disposition for one exact Ref as of that
+cut. The per-OAD watermark stays independent of unrelated issuance and use
+state. Successor changes, actual effect consumption, lawful A/B disclosure,
+and source authentication require separate proof.
+
+[CT455](../../../../plans/CT455_R36_OAD_LOCAL_RESTRICTION.md)

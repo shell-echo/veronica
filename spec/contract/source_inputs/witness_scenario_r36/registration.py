@@ -5,6 +5,7 @@ actual writer exclusion, authority and operation admission remain external input
 """
 from contextlib import contextmanager
 from dataclasses import dataclass, field
+import re
 import sqlite3
 
 import native as n
@@ -38,6 +39,14 @@ class Outcome:
     witness_execution: bool = field(default=False, init=False)
     witness_passed: bool = field(default=False, init=False)
     gate_passed: bool = field(default=False, init=False)
+
+
+@dataclass(frozen=True)
+class PendingPublication:
+    """Registration obligation retained in the owner-local store."""
+
+    event: str
+    registration_receipt: bytes
 
 
 def need(value, code):
@@ -227,6 +236,23 @@ class LocalStore:
             old_payload, receipt, historical_checkpoint = requests[request]
             need(payload == old_payload, 'idempotency-payload-conflict')
             return Outcome(receipt, historical_checkpoint, True)
+
+    def recover_pending_publication(self, expected_checkpoint, event, registration_receipt_digest):
+        """Read one exact registration obligation from the validated store snapshot."""
+        _check_checkpoint(expected_checkpoint, self.key)
+        for value in (event, registration_receipt_digest):
+            need(type(value) is str and re.fullmatch(r'sha256:[0-9a-f]{64}', value) is not None,
+                 'publication-recovery-digest-format')
+        with self.transaction():
+            checkpoint, _ = self._snapshot()
+            need(checkpoint == expected_checkpoint, 'independent-recovery-checkpoint')
+            row = self.connection.execute(
+                'SELECT receipt FROM main.scenario_publication WHERE event=?', (event,)
+            ).fetchone()
+            need(row is not None, 'unknown-publication-obligation')
+            (receipt,) = row
+            need(n.n.b.digest(receipt) == registration_receipt_digest, 'publication-recovery-receipt')
+            return PendingPublication(event, receipt)
 
     def register(self, request, context_digest, *, native_inputs):
         s._text(request)

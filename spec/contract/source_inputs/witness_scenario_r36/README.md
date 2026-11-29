@@ -101,6 +101,14 @@ receipt's source, current, read, use and execution flags false. Real checkpoint
 authentication, lawful disclosure and delivery of pending obligations require
 their own evidence.
 
+`LocalStore.recover_pending_publication(expected_checkpoint, event, registration_receipt_digest)`
+recovers one exact pending obligation from the same kind of validated snapshot.
+The caller independently selects the store checkpoint, event identity and
+SHA-256 Digest of the original registration receipt. Exact recovery is read-only
+and can be repeated after later registrations. The returned event and receipt
+are internal registration data. A publication consumer still needs the governed
+Outbox entry, protected inputs, transport attempt and acknowledgement evidence.
+
 ## Source verification payload candidate
 
 `source.py` connects the complete native comparison to independently preselected

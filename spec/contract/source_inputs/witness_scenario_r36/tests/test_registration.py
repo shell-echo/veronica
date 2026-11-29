@@ -262,6 +262,16 @@ class RegistrationTests(unittest.TestCase):
                 self.assertEqual(self.counts(reader), counts)
                 self.assertEqual(store.checkpoint(), later.checkpoint)
                 self.assertFalse(reader.in_transaction)
+
+                event = fixture.json.loads(first.receipt)['publication']['event']
+                receipt_digest = fixture.f.sha(first.receipt)
+                for _ in range(2):
+                    pending = store.recover_pending_publication(later.checkpoint, event, receipt_digest)
+                    self.assertEqual(pending.event, event)
+                    self.assertEqual(pending.registration_receipt, first.receipt)
+                self.assertEqual(self.counts(reader), counts)
+                self.assertEqual(store.checkpoint(), later.checkpoint)
+                self.assertFalse(reader.in_transaction)
             finally:
                 reader.close()
 
@@ -297,6 +307,42 @@ class RegistrationTests(unittest.TestCase):
         )
         with self.assertRaisesRegex(r.s.Rejection, 'expected-audit'):
             store.recover_registration(later.checkpoint, 'request-one', self.one['expected_ref'], self.context)
+        self.assertFalse(store.connection.in_transaction)
+
+    def test_recover_pending_publication_requires_exact_checkpoint_event_and_receipt(self):
+        store = self.store()
+        first = self.register(store)
+        second = self.register(store, 'later-request', self.two)
+        event = fixture.json.loads(first.receipt)['publication']['event']
+        other_event = fixture.json.loads(second.receipt)['publication']['event']
+        receipt_digest = fixture.f.sha(first.receipt)
+        unknown_digest = fixture.f.sha(b'unknown reference')
+        drifted_checkpoint = replace(second.checkpoint, digest=unknown_digest)
+        cases = (
+            (None, event, receipt_digest, 'checkpoint-key'),
+            (first.checkpoint, event, receipt_digest, 'independent-recovery-checkpoint'),
+            (drifted_checkpoint, event, receipt_digest, 'independent-recovery-checkpoint'),
+            (second.checkpoint, unknown_digest, receipt_digest, 'unknown-publication-obligation'),
+            (second.checkpoint, other_event, receipt_digest, 'publication-recovery-receipt'),
+            (second.checkpoint, event, fixture.f.sha(second.receipt), 'publication-recovery-receipt'),
+            (second.checkpoint, 'latest', receipt_digest, 'publication-recovery-digest-format'),
+            (second.checkpoint, event, True, 'publication-recovery-digest-format'),
+        )
+        for checkpoint, selected_event, digest, reason in cases:
+            with self.subTest(reason=reason), self.assertRaisesRegex(r.s.Rejection, reason):
+                store.recover_pending_publication(checkpoint, selected_event, digest)
+        self.assertEqual(store.checkpoint(), second.checkpoint)
+        self.assertFalse(store.connection.in_transaction)
+
+    def test_recover_pending_publication_rejects_incomplete_store(self):
+        store = self.store()
+        first = self.register(store)
+        second = self.register(store, 'later-request', self.two)
+        event = fixture.json.loads(first.receipt)['publication']['event']
+        missing_event = fixture.json.loads(second.receipt)['publication']['event']
+        store.connection.execute('DELETE FROM main.scenario_publication WHERE event=?', (missing_event,))
+        with self.assertRaisesRegex(r.s.Rejection, 'durable-publication'):
+            store.recover_pending_publication(second.checkpoint, event, fixture.f.sha(first.receipt))
         self.assertFalse(store.connection.in_transaction)
 
 

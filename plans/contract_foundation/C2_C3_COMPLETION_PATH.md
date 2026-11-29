@@ -1,5 +1,9 @@
 # C2/C3当前收口路径
 
+[CT440 BP00 Memory 原子追溯](../CT440_R36_BP00_MEMORY_ATOMIC_TRACE.md)
+`in_progress`（有限 C2）。将 member01 第 26 行关联 CT313 的工作，区分 record 与 cut
+的发行、提交、恢复和消费条件。
+
 [CT439 Scenario 待发布义务恢复](../CT439_R36_SCENARIO_PUBLICATION_RECOVERY.md)
 `accepted`（有限 C3）。继续 SC36-K03/K05 的发布义务恢复，按独立检查点、
 事件与回执 Digest 查询本地历史。实际 Outbox、传输和审计结果待后继验证。

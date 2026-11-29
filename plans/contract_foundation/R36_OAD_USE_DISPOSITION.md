@@ -247,9 +247,9 @@ K06/K09/K11 与 A7，记录私有 denied/unresolved OAD及其待发布义务。�
 [CT453](../CT453_R36_OAD_WITHOUT_FINITE_APPROVAL.md)（accepted，有限 C3）接续
 OU36-K03/K06/K11/K12 与 A13。独立选定无需有限额度的正向分支，验证同键
 OAD claim、自己的 current 引用、待发布与适用审计义务。空库及含 reservation
-历史均保持原 use 槽位。其它 outcome、restriction 变化、实际消费和真实来源另验。
+历史均保持原 use 槽位。CT454 接续无需额外审计的非正向分支。
 
-[CT454](../CT454_R36_STANDALONE_NONPOSITIVE_OAD.md)（有限 C3，待审）接续
+[CT454](../CT454_R36_STANDALONE_NONPOSITIVE_OAD.md)（accepted，有限 C3）接续
 OU36-AT-W04、OU36-K03/K06/K11/K12 与 A13。记录选定分配中明确无需有限
 额度且无需额外审计的 denied/unresolved OAD。共用 OAD claim、独立 current 引用
 和原发布义务恢复，保留原 use 水位。restriction 变化、真实输入及实际消费仍待。

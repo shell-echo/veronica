@@ -16,7 +16,8 @@
 - **矩阵进度** 13 张原 obligations 表的 8,600 个唯一父均有 accepted 矩阵行。各行覆盖等级以其切片为准，C3 父仍开放。
 
 [CT440 r36 BP00 Memory 原子追溯](plans/CT440_R36_BP00_MEMORY_ATOMIC_TRACE.md)
-`in_progress`（有限 C2）。追溯 member01 第 26 行的两种 Memory 事实、提交成员和消费关系。
+`accepted`（有限 C2）。17 行追溯关联 40 个工作，独立双审各 0/0/0。
+cut 自身待发布意图及发布写入失败的回滚仍需定向断言。
 
 [CT439 r36 Scenario 待发布义务恢复](plans/CT439_R36_SCENARIO_PUBLICATION_RECOVERY.md)
 `accepted`（有限 C3）。在同一读事务中核对独立检查点、事件与原回执 Digest，

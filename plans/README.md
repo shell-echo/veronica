@@ -1,7 +1,7 @@
 # 实施切片计划索引
 
 [CT440 r36 BP00 Memory 原子追溯](CT440_R36_BP00_MEMORY_ATOMIC_TRACE.md)
-`in_progress`（有限 C2）。核对 member01 的 Memory 事实、事务和责任边界。
+`accepted`（有限 C2）。17 行追溯定位 member01 的 Memory 事实、事务和责任边界。
 
 [CT439 r36 Scenario 待发布义务恢复](CT439_R36_SCENARIO_PUBLICATION_RECOVERY.md)
 `accepted`（有限 C3）。按预选事件与回执 Digest 恢复原待发布义务。

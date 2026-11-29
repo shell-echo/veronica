@@ -81,8 +81,11 @@ class RestrictionReceipt:
 class _OADSlot:
     ref: a.Ref
     boundary: a.Boundary
-    watermark: str
+    watermark: Checkpoint
+    issued_at: int
     restricted: bool = False
+    superseded: bool = False
+    has_predecessor: bool = False
 
 
 class ReservationRejected(ValueError):
@@ -381,8 +384,27 @@ def _restriction_event(key, command, previous, selected, slot):
     _need(restriction.valid(selected), 'restriction-command')
     _need(slot is not None and slot.ref == selected.oad and slot.boundary == selected.boundary,
           'restriction-target')
-    _need(not slot.restricted and command['request']['expected_watermark'] == slot.watermark,
+    _need(not slot.restricted and command['request']['expected_watermark'] == slot.watermark.digest,
           'restriction-current')
+    return _oad_disposition_event(key, command, previous, selected.oad, 'restricted')
+
+
+def _successor_event(key, command, previous, selected, slot, successor):
+    _need(set(command) == {'request', 'governance', 'oad_successor'}
+          and a._ref(c.read_ref(command['governance']), a.AUTHORIZATION, a.GOVERNANCE),
+          'history-successor-fields')
+    _need(restriction.valid_successor(selected), 'successor-command')
+    _need(slot is not None and slot.ref == selected.oad and slot.boundary == selected.boundary
+          and successor is not None and successor.ref == selected.successor
+          and successor.boundary == selected.boundary, 'successor-target')
+    _need(not slot.superseded and not successor.restricted and not successor.superseded
+          and not successor.has_predecessor and successor.issued_at > slot.issued_at
+          and command['request']['expected_watermark'] == slot.watermark.digest
+          and selected.successor_watermark == successor.watermark.digest, 'successor-current')
+    return _oad_disposition_event(key, command, previous, selected.oad, 'superseded')
+
+
+def _oad_disposition_event(key, command, previous, target, state):
     publication = _sha(_bytes({
         'profile': PROFILE, 'key': key, 'previous': previous.digest, 'command': command,
     }))
@@ -390,8 +412,8 @@ def _restriction_event(key, command, previous, selected, slot):
     body = _bytes({
         'profile': PROFILE, 'key': key, 'sequence': previous.sequence + 1,
         'previous': previous.digest, 'command': command,
-        'oad_current': {'target': asdict(selected.oad), 'state': 'restricted'},
-        'request_disposition': 'restricted',
+        'oad_current': {'target': asdict(target), 'state': state},
+        'request_disposition': state,
         'publication': {'event': publication, 'state': 'pending'},
         'expected_audit': {'event': audit, 'destination': 'Audit Append Authority', 'state': 'pending'},
     })
@@ -467,7 +489,9 @@ class ReservationStore:
                 command = value['command']
                 standalone = 'standalone' in command
                 grant_key = reservation_id = None
-                if 'restriction' in command:
+                if 'oad_successor' in command:
+                    kind = 'oad-successor'
+                elif 'restriction' in command:
                     kind = 'oad-restriction'
                 elif standalone:
                     kind = 'oad'
@@ -492,19 +516,28 @@ class ReservationStore:
                 _need(_request(typed_request), 'history-request')
                 _need(claim == _claim(self._wire_key, command['request'], kind)
                       and claim not in claims, 'history-claim')
-                if kind == 'oad-restriction':
+                if kind == 'oad-successor':
+                    selected = restriction.read_successor(command['oad_successor'])
+                    oad_id = _bytes(asdict(selected.oad.identity))
+                    successor_id = _bytes(asdict(selected.successor.identity))
+                    slot, successor = oads.get(oad_id), oads.get(successor_id)
+                    expected, receipt = _successor_event(self._wire_key, command, history[-1],
+                                                         selected, slot, successor)
+                    oads[oad_id] = replace(slot, superseded=True, watermark=receipt.checkpoint)
+                    oads[successor_id] = replace(successor, has_predecessor=True, watermark=receipt.checkpoint)
+                elif kind == 'oad-restriction':
                     selected = restriction.read_command(command['restriction'])
                     oad_id = _bytes(asdict(selected.oad.identity))
                     slot = oads.get(oad_id)
                     expected, receipt = _restriction_event(self._wire_key, command, history[-1], selected, slot)
-                    oads[oad_id] = replace(slot, restricted=True, watermark=receipt.checkpoint.digest)
+                    oads[oad_id] = replace(slot, restricted=True, watermark=receipt.checkpoint)
                 elif standalone:
                     decision = u.read_decision(command['standalone'])
                     expected, receipt = _standalone_event(self._wire_key, command, history[-1], decision)
                     binding = u.oad_content(decision).oad
                     oad_id = _bytes(asdict(binding.oad.identity))
                     _need(oad_id not in oads, 'oad-identity-already-claimed')
-                    oads[oad_id] = _OADSlot(binding.oad, binding.boundary, receipt.checkpoint.digest)
+                    oads[oad_id] = _OADSlot(binding.oad, binding.boundary, receipt.checkpoint, ordinal)
                 elif kind == 'oad':
                     field = 'nonpositive' if 'nonpositive' in command else 'authorization'
                     binding = command[field]['oad']
@@ -516,7 +549,7 @@ class ReservationStore:
                         grants.get(grant_key), reservations.get(reservation_id),
                     )
                     oads[oad_id] = _OADSlot(c.read_ref(binding['oad']), c._read_boundary(binding['boundary']),
-                                           receipt.checkpoint.digest)
+                                           receipt.checkpoint, ordinal)
                 elif kind == 'release':
                     expected, receipt = _release_event(
                         self._wire_key, command, history[-1],
@@ -814,6 +847,43 @@ class ReservationStore:
         command = self._restriction_command(request, original_governance, selected)
         return self._recover_command(command, checkpoint, 'oad-restriction')
 
+    def supersede_oad(self, request, *, checkpoint, expected_request, assignment_expected,
+                      assignment_observed, expected_successor, observed_successor):
+        _need(_request(expected_request) and expected_request == request, 'request-observation-drift')
+        _need(restriction.valid_successor(expected_successor) and restriction.valid_successor(observed_successor)
+              and expected_successor == observed_successor, 'successor-selection')
+        assignment = a.select_assignment(expected_successor.boundary, assignment_expected, assignment_observed)
+        _need(assignment.key is not None, assignment.reason)
+        _need(assignment.key == self.key, 'store-allocation-mismatch')
+        command = self._successor_command(request, assignment_expected.governance, expected_successor)
+        claim = _claim(self._wire_key, command['request'], 'oad-successor')
+        with self._transaction(write=True):
+            history, _, _, claims, oads = self._checked_history()
+            self._known_checkpoint(history, checkpoint)
+            if claim in claims:
+                old_command, receipt = claims[claim]
+                _need(_bytes(command) == _bytes(old_command), 'request-payload-conflict')
+                return replace(receipt, historical_retry=True)
+            _need(len(history) <= MAX_EVENTS, 'history-budget')
+            selected = restriction.read_successor(command['oad_successor'])
+            slot = oads.get(_bytes(asdict(selected.oad.identity)))
+            successor = oads.get(_bytes(asdict(selected.successor.identity)))
+            body, receipt = _successor_event(self._wire_key, command, history[-1], selected, slot, successor)
+            self._persist(claim, body, receipt, None, None, history[-1])
+        self._observed_checkpoint = receipt.checkpoint
+        return receipt
+
+    @staticmethod
+    def _successor_command(request, governance, selected):
+        _need(_request(request) and request.expected_watermark is not None
+              and a._ref(governance, a.AUTHORIZATION, a.GOVERNANCE), 'successor-original-request')
+        _need(restriction.valid_successor(selected), 'successor-command')
+        return {'request': asdict(request), 'governance': asdict(governance), 'oad_successor': asdict(selected)}
+
+    def recover_successor(self, request, *, checkpoint, original_governance, selected):
+        command = self._successor_command(request, original_governance, selected)
+        return self._recover_command(command, checkpoint, 'oad-successor')
+
     def read_oad_disposition(self, ref):
         """Read the exact OAD's own disposition as of one checked local snapshot."""
         _need(a._ref(ref, a.AUTHORIZATION, a.OAD), 'oad-reference')
@@ -824,8 +894,8 @@ class ReservationStore:
             if slot is None:
                 return restriction.LocalDisposition('unknown', cut, None)
             _need(slot.ref == ref, 'oad-reference-mismatch')
-            state = 'restricted' if slot.restricted else 'no-local-restriction'
-            return restriction.LocalDisposition(state, cut, slot.watermark)
+            state = 'restricted' if slot.restricted else 'superseded' if slot.superseded else 'no-local-restriction'
+            return restriction.LocalDisposition(state, cut, slot.watermark.digest)
 
     def _persist(self, claim, body, receipt, grant_key, reservation_id, previous):
         db = self.connection

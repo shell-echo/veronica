@@ -19,6 +19,10 @@
   consumer，以及其余成员和 ADR 的 C2 原子追溯。
   见[当前收口路径](plans/contract_foundation/C2_C3_COMPLETION_PATH.md)。
 
+[CT457 r36 OAD 同键后继关系](plans/CT457_R36_OAD_LOCAL_SUCCESSOR.md)
+`in_progress`（有限 C3）。关联同键两份已发行的 OAD，比较各自水位，并
+保留原限制与批准额度。定向套件 84/84，待独立审查。
+
 [CT456 r36 BP00 初始身份与委任边界原子追溯](plans/CT456_R36_BP00_INITIAL_IDENTITY_TRACE.md)
 `accepted`（有限 C2）。13 行关联 35 个既有安装义务、1 个 CT357 上下文
 工作和 42 个待执行案例。独立双审终审均为 0/0/0。

@@ -165,3 +165,19 @@ state. Successor changes, actual effect consumption, lawful A/B disclosure,
 and source authentication require separate proof.
 
 [CT455](../../../../plans/CT455_R36_OAD_LOCAL_RESTRICTION.md)
+
+## Owner-local OAD successor
+
+`supersede_oad` records an independently selected relation between two exact
+OADs already issued in the same allocation and operation boundary. This
+bounded profile compares both local watermarks and requires the successor to
+have been issued later. A successor with its own restriction or successor, or
+one already bound to a predecessor, fails the comparison. The relation carries
+its own request decision, pending publication and expected-audit obligation.
+
+The predecessor reads as superseded when unrestricted. A prior restriction
+remains visible. `recover_successor` returns the original historical receipt.
+Each OAD retains its immutable issuance and original obligations. Source
+authentication, lawful disclosure and actual dispatch require separate proof.
+
+[CT457](../../../../plans/CT457_R36_OAD_LOCAL_SUCCESSOR.md)

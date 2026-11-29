@@ -18,6 +18,10 @@
   非正向决定，随后核 OAD restriction/current 与实际 consumer，以及其余成员和 ADR 的
   C2 原子追溯。见[当前收口路径](plans/contract_foundation/C2_C3_COMPLETION_PATH.md)。
 
+[CT454 r36 无有限额度的非正向 OAD](plans/CT454_R36_STANDALONE_NONPOSITIVE_OAD.md)
+`in_progress`（有限 C3）。记录选定无需有限额度的 denied/unresolved OAD
+和原发布义务。定向套件 71/71，待独立审查。
+
 [CT453 r36 无有限额度批准的 OAD 同键记录](plans/CT453_R36_OAD_WITHOUT_FINITE_APPROVAL.md)
 `accepted`（有限 C3）。记录明确无需有限额度的 authorized OAD、独立 current
 及发布和适用审计义务，保留既有 use 水位。定向套件 65/65，双审 P1/P2 均为 0。

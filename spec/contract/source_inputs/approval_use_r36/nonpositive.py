@@ -31,19 +31,25 @@ def content_digest(value):
     return 'sha256:' + hashlib.sha256(raw).hexdigest()
 
 
-def valid(value):
+def _valid_content(value):
     return (
         type(value) is Decision and type(value.oad) is a.OADBinding
         and a._ref(value.oad.oad, a.AUTHORIZATION, a.OAD)
         and a._boundary(value.oad.boundary) and a._key(value.oad.key)
-        and a._ref(value.oad.grant, a.APPROVAL, a.GRANT)
-        and a._ref(value.oad.reservation, a.AUTHORIZATION, a.RESERVATION)
         and a._identity(value.actor) and a._identity(value.request_namespace)
         and a._identity(value.request_identity) and type(value.payload_digest) is str
         and re.fullmatch(r'sha256:[a-f0-9]{64}', value.payload_digest) is not None
         and type(value.outcome) is str and value.outcome in REASONS
         and a._ref(value.reason, a.AUTHORIZATION, REASONS[value.outcome])
         and value.audit_required is False
+    )
+
+
+def valid(value):
+    return (
+        _valid_content(value)
+        and a._ref(value.oad.grant, a.APPROVAL, a.GRANT)
+        and a._ref(value.oad.reservation, a.AUTHORIZATION, a.RESERVATION)
         and value.oad.oad.digest == content_digest(value)
     )
 
@@ -55,8 +61,8 @@ def read_decision(raw):
             'oad': read_ref(binding['oad']),
             'boundary': _read_boundary(binding['boundary']),
             'key': _read_key(binding['key']),
-            'grant': read_ref(binding['grant']),
-            'reservation': read_ref(binding['reservation']),
+            'grant': None if binding['grant'] is None else read_ref(binding['grant']),
+            'reservation': None if binding['reservation'] is None else read_ref(binding['reservation']),
         })),
         'actor': a.Identity(**raw['actor']),
         'request_namespace': a.Identity(**raw['request_namespace']),

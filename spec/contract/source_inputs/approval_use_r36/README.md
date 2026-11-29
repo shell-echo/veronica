@@ -134,3 +134,18 @@ changes, actual consumer checks, original source proof, publication delivery,
 and physical durability remain open.
 
 [CT453](../../../../plans/CT453_R36_OAD_WITHOUT_FINITE_APPROVAL.md)
+
+## Nonpositive dispositions without finite approval
+
+The same `record_standalone` and `recover_standalone` entry points also accept
+`NonpositiveDecision`. The caller supplies independently selected and observed
+decisions, with an exact current applicability observation, a selected
+allocation, and a reason reference specific to `denied` or `unresolved`. This
+profile requires explicit false for both finite approval and extra expected
+audit. It commits the original disposition, its own OAD reference and pending
+publication intent under the common OAD claim. Recovery returns the same
+historical result and obligation. Policy evaluation, original proof and lawful
+disclosure, restriction changes, and actual consumption have separate acceptance
+conditions.
+
+[CT454](../../../../plans/CT454_R36_STANDALONE_NONPOSITIVE_OAD.md)

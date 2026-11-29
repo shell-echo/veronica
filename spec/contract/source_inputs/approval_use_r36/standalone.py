@@ -1,4 +1,4 @@
-"""Private authorized OAD content for a selected non-finite-approval branch."""
+"""Private OAD content for a selected non-finite-approval branch."""
 
 from dataclasses import asdict, dataclass
 import hashlib
@@ -6,6 +6,7 @@ import json
 
 import allocation as a
 import consumption as c
+import nonpositive as n
 
 
 APPLICABILITY = 'approval-applicability-observation'
@@ -18,14 +19,39 @@ class Decision:
     finite_approval_required: bool
 
 
+@dataclass(frozen=True)
+class NonpositiveDecision:
+    disposition: n.Decision
+    applicability: c.CurrentInput
+    finite_approval_required: bool
+
+
+def oad_content(value):
+    if type(value) is NonpositiveDecision:
+        return value.disposition
+    return value.authorization
+
+
 def content_digest(value):
     body = asdict(value)
-    del body['authorization']['oad']['oad']['digest']
+    decision_field = 'disposition' if type(value) is NonpositiveDecision else 'authorization'
+    del body[decision_field]['oad']['oad']['digest']
     raw = json.dumps(body, sort_keys=True, separators=(',', ':'), allow_nan=False).encode('ascii')
     return 'sha256:' + hashlib.sha256(raw).hexdigest()
 
 
 def valid(value):
+    if type(value) is NonpositiveDecision:
+        decision = value.disposition
+        return (
+            value.finite_approval_required is False
+            and c._current(value.applicability)
+            and a._ref(value.applicability.subject, a.AUTHORIZATION, APPLICABILITY)
+            and n._valid_content(decision)
+            and decision.oad.grant is None and decision.oad.reservation is None
+            and decision.oad.oad.digest == content_digest(value)
+        )
+
     if (type(value) is not Decision or value.finite_approval_required is not False
             or not a._ref(value.applicability, a.AUTHORIZATION, APPLICABILITY)):
         return False
@@ -51,6 +77,16 @@ def valid(value):
 
 
 def read_decision(raw):
+    if 'disposition' in raw:
+        applicability = raw['applicability']
+        return NonpositiveDecision(**(raw | {
+            'disposition': n.read_decision(raw['disposition']),
+            'applicability': c.CurrentInput(**(applicability | {
+                'subject': c.read_ref(applicability['subject']),
+                'observation': c.read_ref(applicability['observation']),
+            })),
+        }))
+
     decision = raw['authorization']
     binding = decision['oad']
     return Decision(**(raw | {

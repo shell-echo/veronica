@@ -1,5 +1,8 @@
 # 实施切片计划索引
 
+[CT454 r36 无有限额度的非正向 OAD](CT454_R36_STANDALONE_NONPOSITIVE_OAD.md)
+`in_progress`（有限 C3）。在同一分配记录无需有限额度的 denied/unresolved OAD。
+
 [CT453 r36 无有限额度批准的 OAD 同键记录](CT453_R36_OAD_WITHOUT_FINITE_APPROVAL.md)
 `accepted`（有限 C3）。同键记录明确不需要有限额度的正向 OAD。
 定向套件 65/65，双审 P1/P2 均为 0。

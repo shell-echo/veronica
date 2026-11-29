@@ -325,28 +325,27 @@ def _nonpositive_event(key, command, previous, prior, original):
     return body, OADReceipt(Checkpoint(previous.sequence + 1, _sha(body)), publication, decision.outcome)
 
 
-def _standalone_event(key, command, previous):
+def _standalone_event(key, command, previous, decision):
     _need(set(command) == {'request', 'governance', 'standalone'}, 'history-standalone-fields')
     _need(a._ref(c.read_ref(command['governance']), a.AUTHORIZATION, a.GOVERNANCE),
           'history-standalone-governance')
-    decision = u.read_decision(command['standalone'])
-    authorization = command['standalone']['authorization']
     request = command['request']
-    _need(u.valid(decision) and authorization['oad']['key'] == key, 'standalone-decision')
-    _need(authorization['actor'] == request['actor']
-          and authorization['request_namespace'] == request['namespace']
-          and authorization['request_identity'] == request['identity']
-          and authorization['payload_digest'] == request['payload_digest']
+    content = u.oad_content(decision)
+    _need(u.valid(decision) and asdict(content.oad.key) == key, 'standalone-decision')
+    _need(asdict(content.actor) == request['actor']
+          and asdict(content.request_namespace) == request['namespace']
+          and asdict(content.request_identity) == request['identity']
+          and content.payload_digest == request['payload_digest']
           and request['expected_watermark'] is None, 'standalone-request-mismatch')
 
     publication = _sha(_bytes({
         'profile': PROFILE, 'key': key, 'previous': previous.digest, 'command': command,
     }))
-    audit = _sha(_bytes({'publication': publication, 'kind': 'expected-audit'})) if authorization['audit_required'] else None
+    audit = _sha(_bytes({'publication': publication, 'kind': 'expected-audit'})) if content.audit_required else None
     body = _bytes({
         'profile': PROFILE, 'key': key, 'sequence': previous.sequence + 1,
         'previous': previous.digest, 'command': command,
-        'oad_current': authorization['oad']['oad'], 'request_disposition': authorization['outcome'],
+        'oad_current': asdict(content.oad.oad), 'request_disposition': content.outcome,
         'publication': {'event': publication, 'state': 'pending'},
         'expected_audit': None if audit is None else {
             'event': audit, 'destination': 'Audit Append Authority', 'state': 'pending',
@@ -354,7 +353,7 @@ def _standalone_event(key, command, previous):
     })
     _need(len(body) <= MAX_EVENT_BYTES, 'event-size')
     return body, OADReceipt(Checkpoint(previous.sequence + 1, _sha(body)), publication,
-                            authorization['outcome'], expected_audit=audit)
+                            content.outcome, expected_audit=audit)
 
 
 class ReservationStore:
@@ -446,9 +445,10 @@ class ReservationStore:
                 _need(claim == _claim(self._wire_key, command['request'], kind)
                       and claim not in claims, 'history-claim')
                 if standalone:
-                    oad_id = _bytes(command['standalone']['authorization']['oad']['oad']['identity'])
+                    decision = u.read_decision(command['standalone'])
+                    expected, receipt = _standalone_event(self._wire_key, command, history[-1], decision)
+                    oad_id = _bytes(asdict(u.oad_content(decision).oad.oad.identity))
                     _need(oad_id not in oads, 'oad-identity-already-claimed')
-                    expected, receipt = _standalone_event(self._wire_key, command, history[-1])
                     oads.add(oad_id)
                 elif kind == 'oad':
                     field = 'nonpositive' if 'nonpositive' in command else 'authorization'
@@ -685,7 +685,7 @@ class ReservationStore:
         _need(_request(expected_request) and expected_request == request, 'request-observation-drift')
         _need(u.valid(expected_decision) and u.valid(observed_decision)
               and expected_decision == observed_decision, 'standalone-selection')
-        oad = observed_decision.authorization.oad
+        oad = u.oad_content(observed_decision).oad
         result = a.bind_oad(
             oad.boundary, assignment_expected, assignment_observed, oad,
             expected_finite=expected_decision.finite_approval_required,
@@ -702,7 +702,8 @@ class ReservationStore:
                 _need(_bytes(command) == _bytes(old_command), 'request-payload-conflict')
                 return replace(receipt, historical_retry=True)
             _need(len(history) <= MAX_EVENTS, 'history-budget')
-            body, receipt = _standalone_event(self._wire_key, command, history[-1])
+            committed_content = u.read_decision(command['standalone'])
+            body, receipt = _standalone_event(self._wire_key, command, history[-1], committed_content)
             self._persist(claim, body, receipt, None, None, history[-1])
         self._observed_checkpoint = receipt.checkpoint
         return receipt
@@ -710,7 +711,7 @@ class ReservationStore:
     def _standalone_command(self, request, governance, decision):
         _need(_request(request) and a._ref(governance, a.AUTHORIZATION, a.GOVERNANCE),
               'standalone-original-request')
-        _need(u.valid(decision) and decision.authorization.oad.key == self.key, 'standalone-decision')
+        _need(u.valid(decision) and u.oad_content(decision).oad.key == self.key, 'standalone-decision')
         return {
             'request': asdict(request),
             'governance': asdict(governance),

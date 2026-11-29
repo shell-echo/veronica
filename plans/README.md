@@ -1,5 +1,8 @@
 # 实施切片计划索引
 
+[CT438 r36 BP00 Witness Scenario 原子追溯](CT438_R36_BP00_SCENARIO_ATOMIC_TRACE.md)
+`in_progress`（有限 C2）。逐项核对 member01 的 Scenario 事实所有权和现用边界。
+
 [CT437 r36 Scenario 注册结果恢复](CT437_R36_SCENARIO_REGISTRATION_RECOVERY.md)
 `accepted`（有限 C3）。按独立恢复检查点和原请求查询历史回执，关联 SC36-K05 与 S6/S7。
 

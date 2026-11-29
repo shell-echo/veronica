@@ -1,5 +1,9 @@
 # C2/C3当前收口路径
 
+[CT438 BP00 Witness Scenario 原子追溯](../CT438_R36_BP00_SCENARIO_ATOMIC_TRACE.md)
+`in_progress`（有限 C2）。按 member01 两处规范核对适用条件、原 owner、消费阶段及
+C3 缺口，复用 CT316 的 Scenario 工作项。
+
 [CT437 Scenario 注册结果恢复](../CT437_R36_SCENARIO_REGISTRATION_RECOVERY.md)
 `accepted`（有限 C3）。继续 SC36-K05 的恢复语义，复用 CT321 完整历史校验。在同一只读事务
 中核独立检查点与原请求载荷后返回历史回执。实际外部检查点信任、合法读取、物理事务、

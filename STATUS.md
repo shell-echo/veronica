@@ -15,6 +15,10 @@
   当前登记按源码 parent 列去重。
 - **矩阵进度** 13 张原 obligations 表的 8,600 个唯一父均有 accepted 矩阵行。各行覆盖等级以其切片为准，C3 父仍开放。
 
+[CT438 r36 BP00 Witness Scenario 原子追溯](plans/CT438_R36_BP00_SCENARIO_ATOMIC_TRACE.md)
+`in_progress`（有限 C2）。核对 member01 的 Scenario 所有权和现用条款，
+逐项定位消费阶段、现有工作和待验关系。
+
 [CT437 r36 Scenario 注册结果恢复](plans/CT437_R36_SCENARIO_REGISTRATION_RECOVERY.md)
 `accepted`（有限 C3）。注册结果未知时，在一次只读事务内核独立检查点和精确请求，返回历史回执。
 registration suite 25/25 通过，独立双审 P1/P2 均为 0。

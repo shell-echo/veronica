@@ -1,6 +1,6 @@
 # CT444 r36 Provider definition 发行关系
 
-`in_progress`（有限 C3）。在 owner-local SQLite 验证 ProviderDefinitionRef
+`accepted`（有限 C3）。在 owner-local SQLite 验证 ProviderDefinitionRef
 的首次发行、exact successor、幂等冲突及历史恢复。
 
 ## 范围与输入
@@ -35,9 +35,14 @@ projection 与 binding 发行和 C4–C7 各自待后继验收。
 P1/P2 归零后接受。输入漂移、权威缺口或证据失效时停受影响接受并保留差异。
 回滚采用新显式提交。原父与 P1–P7 案例状态仍按原表。
 
-## 候选交付
+## 验收
 
 本机 Darwin arm64 CPython 3.13.16 与 SQLite 3.53.1 跑 Provider suite 105/105，
-含 12 项事务定向测试。五个创建成员分别注入失败，后继发布失败保原 head。
-两连接完成写锁阻断、竞争前驱拒绝及只读重开恢复。初审识别重复读取可变输入。
-定向测试复现后已修正，独立复审待完成。
+含 12 项定向测试。五个创建成员分别注入失败，后继发布失败保原 head。
+两连接覆盖写锁、过期前驱及只读重开恢复。核对工作引用、八路径、链接和 `git diff --check`。
+
+初审发现取出待写字节后重复读取可变输入。定向测试复现候选错误接受。修订用
+同一份不可变字节校验、提交与恢复，回归通过。独立语义和结构复审均为
+P1/P2/P3 0/0/0。无偏差或 P3 剩余项。原父与 P1–P7 仍为
+`open` / `not_executed`。真实发行权威、完整 Outbox、真实 source/current、
+合法读取、物理持久性和实际发布需独立验收。

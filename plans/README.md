@@ -1,7 +1,7 @@
 # 实施切片计划索引
 
 [CT444 r36 Provider definition 发行关系](CT444_R36_PROVIDER_DEFINITION_ISSUANCE.md)
-`in_progress`（有限 C3）。验证独立 key 下的本地创建、后继提交和只读恢复。
+`accepted`（有限 C3）。验证独立 key 下的本地创建、后继提交和只读恢复。
 
 [CT443 r36 BP00 OAD/use 原子追溯](CT443_R36_BP00_OAD_USE_ATOMIC_TRACE.md)
 `accepted`（有限 C2）。50 行关联 24 个工作，核定共同 key、有限额度事务和实际消费。

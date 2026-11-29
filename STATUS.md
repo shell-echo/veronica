@@ -19,6 +19,10 @@
   OAD 实际 consumer，以及其余成员和 ADR 的 C2 原子追溯。
   见[当前收口路径](plans/contract_foundation/C2_C3_COMPLETION_PATH.md)。
 
+[CT458 r36 OAD 消费前置的本地复核](plans/CT458_R36_OAD_LOCAL_CONSUMER_CHECK.md)
+`in_progress`（有限 C3）。在只读事务核 OAD 当前本地状态、原结果和本次
+选定输入。定向套件 91/91，待独立审查。
+
 [CT457 r36 OAD 同键后继关系](plans/CT457_R36_OAD_LOCAL_SUCCESSOR.md)
 `accepted`（有限 C3）。关联同键两份已发行的 OAD，比较各自水位，并
 保留原限制与批准额度。定向套件 84/84，双审 P1/P2 均为 0。

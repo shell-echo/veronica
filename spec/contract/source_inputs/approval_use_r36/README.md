@@ -181,3 +181,19 @@ Each OAD retains its immutable issuance and original obligations. Source
 authentication, lawful disclosure and actual dispatch require separate proof.
 
 [CT457](../../../../plans/CT457_R36_OAD_LOCAL_SUCCESSOR.md)
+
+## Local OAD consumption check
+
+`check_oad_use` compares a proposed use to one checked SQLite read snapshot.
+It requires the exact issued OAD, its operation boundary, actor and payload
+Digest, an authorized outcome, and the absence of a local restriction or
+supersession. It compares independently supplied expected and observed current
+inputs and a source-order observation. The current input subjects must match the
+exact revisions and order selected by the issued OAD.
+
+The returned cut identifies the local snapshot. Results carry no effect
+permission. A dispatch consumer still requires independently authenticated
+original current inputs, lawful disclosure and ordering at its accepted effect
+boundary. This profile performs no dispatch.
+
+[CT458](../../../../plans/CT458_R36_OAD_LOCAL_CONSUMER_CHECK.md)

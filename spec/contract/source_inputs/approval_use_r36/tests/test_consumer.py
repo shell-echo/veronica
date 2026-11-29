@@ -1,0 +1,112 @@
+from dataclasses import replace
+import unittest
+
+import allocation as a
+import consumer
+import consumption as c
+from reservation_store import ReservationRejected
+from test_allocation import ref
+import test_successor as fixtures
+
+
+class ConsumerTests(unittest.TestCase):
+    def setUp(self):
+        self.fixture = fixtures.SuccessorTests()
+        self.addCleanup(self.fixture.doCleanups)
+        self.fixture.setUp()
+        self.store = self.fixture.store
+        self.authorization = self.fixture.fixture.issuance['expected_decision'].authorization
+
+    def inputs(self, authorization=None):
+        content = authorization or self.authorization
+        use = consumer.Use(content.oad.oad, content.oad.boundary, content.actor, content.payload_digest)
+        current = tuple(replace(item, observation=replace(item.observation, revision='at-use'))
+                        for item in content.current_inputs)
+        observation = consumer.Observation(
+            use, current, ref(c.SOURCE_ORDER, a.AUTHORIZATION, 'at-use-order'), 'established',
+        )
+        return dict(use=use, expected_observation=observation, observed=observation)
+
+    def test_exact_positive_use_compares_the_new_observation_without_writing(self):
+        before = self.fixture.snapshot()
+        result = self.store.check_oad_use(**self.inputs())
+        self.assertEqual((result.state, result.reason), ('revalidated', 'oad-local-use-check-only'))
+        self.assertEqual(result.cut_digest, self.fixture.new_issue.checkpoint.digest)
+        self.assertFalse(result.usable or result.effect_permitted)
+        self.assertEqual(self.fixture.snapshot(), before)
+
+    def test_finite_oad_uses_the_same_check_without_consuming_again(self):
+        finite = self.fixture.fixture.fixture.fixture.inputs(request_number=3, oad_name='finite')
+        self.store.consume(**finite)
+        before = self.fixture.snapshot()
+        result = self.store.check_oad_use(**self.inputs(finite['expected_authorization']))
+        self.assertEqual(result.state, 'revalidated')
+        self.assertFalse(result.usable or result.effect_permitted)
+        self.assertEqual(self.fixture.snapshot(), before)
+
+    def test_earlier_comparison_cannot_survive_restriction_or_supersession(self):
+        args = self.inputs()
+        self.assertEqual(self.store.check_oad_use(**args).state, 'revalidated')
+        self.store.supersede_oad(**self.fixture.inputs())
+        self.assertEqual(self.store.check_oad_use(**args).reason, 'oad-superseded')
+        selected = self.fixture.fixture.inputs()
+        view = self.store.read_oad_disposition(args['use'].oad)
+        request = replace(selected['request'], expected_watermark=view.watermark)
+        self.store.restrict_oad(**(selected | {'request': request, 'expected_request': request}))
+        self.assertEqual(self.store.check_oad_use(**args).reason, 'oad-restricted')
+
+    def test_wrong_revision_actor_lineage_and_payload_fail_with_matching_observations(self):
+        args = self.inputs()
+        use = args['use']
+        for invalid in (
+            replace(use, oad=replace(use.oad, revision='wrong')),
+            replace(use, actor=replace(use.actor, local_identity='wrong')),
+            replace(use, boundary=replace(use.boundary, tenant=replace(use.boundary.tenant, local_identity='wrong'))),
+            replace(use, payload_digest='sha256:' + 'f' * 64),
+        ):
+            observation = replace(args['observed'], use=invalid)
+            with self.subTest(invalid=invalid):
+                result = self.store.check_oad_use(invalid, expected_observation=observation, observed=observation)
+                self.assertEqual((result.state, result.reason), ('blocked', 'oad-use-mismatch'))
+
+    def test_missing_stale_and_unknown_source_inputs_fail_closed(self):
+        args = self.inputs()
+        observation = args['observed']
+        for invalid, reason in (
+            (replace(observation, current=observation.current[:-1]), 'oad-current-input-selection'),
+            (replace(observation, current=tuple(reversed(observation.current))), 'oad-current-input-selection'),
+            (replace(observation, current=(replace(observation.current[0], disposition='revoked'),)
+                     + observation.current[1:]), 'use-observation'),
+            (replace(observation, ordering='unknown'), 'use-observation'),
+        ):
+            with self.subTest(invalid=invalid):
+                result = self.store.check_oad_use(args['use'], expected_observation=invalid, observed=invalid)
+                self.assertEqual((result.state, result.reason), ('unresolved', reason))
+        valid_drift = replace(observation, source_order=replace(observation.source_order, revision='different'))
+        self.assertTrue(consumer.valid_observation(valid_drift, args['use']))
+        self.assertEqual(self.store.check_oad_use(**(args | {'observed': valid_drift})).reason, 'use-observation')
+
+    def test_unknown_and_negative_oads_never_revalidate(self):
+        args = self.inputs()
+        missing = replace(args['use'], oad=ref(a.OAD, a.AUTHORIZATION, 'unknown'))
+        comparison = replace(args['observed'], use=missing)
+        result = self.store.check_oad_use(missing, expected_observation=comparison, observed=comparison)
+        self.assertEqual((result.state, result.reason), ('unresolved', 'unknown-oad'))
+        for number, outcome in enumerate(('denied', 'unresolved'), 3):
+            issuance = self.fixture.fixture.fixture.nonpositive_inputs(outcome, number=number, oad_name=outcome)
+            self.store.record_standalone(**issuance)
+            use = replace(args['use'], oad=issuance['expected_decision'].disposition.oad.oad)
+            comparison = replace(args['observed'], use=use)
+            result = self.store.check_oad_use(use, expected_observation=comparison, observed=comparison)
+            self.assertEqual((result.state, result.reason), ('blocked', 'oad-outcome-not-authorized'))
+
+    def test_damaged_unrelated_obligation_blocks_read_snapshot(self):
+        self.fixture.db.execute('DELETE FROM main.approval_publication WHERE event=?',
+                                (self.fixture.new_issue.publication,))
+        with self.assertRaisesRegex(ReservationRejected, 'history-approval_publication'):
+            self.store.check_oad_use(**self.inputs())
+        self.assertFalse(self.fixture.db.in_transaction)
+
+
+if __name__ == '__main__':
+    unittest.main()

@@ -13,6 +13,7 @@ import release as r
 import nonpositive as n
 import standalone as u
 import restriction
+import consumer
 
 
 PROFILE = 'approval-reservation-local-v1'
@@ -83,6 +84,7 @@ class _OADSlot:
     boundary: a.Boundary
     watermark: Checkpoint
     issued_at: int
+    authorization: c.Authorization | None
     restricted: bool = False
     superseded: bool = False
     has_predecessor: bool = False
@@ -537,7 +539,8 @@ class ReservationStore:
                     binding = u.oad_content(decision).oad
                     oad_id = _bytes(asdict(binding.oad.identity))
                     _need(oad_id not in oads, 'oad-identity-already-claimed')
-                    oads[oad_id] = _OADSlot(binding.oad, binding.boundary, receipt.checkpoint, ordinal)
+                    authorization = decision.authorization if type(decision) is u.Decision else None
+                    oads[oad_id] = _OADSlot(binding.oad, binding.boundary, receipt.checkpoint, ordinal, authorization)
                 elif kind == 'oad':
                     field = 'nonpositive' if 'nonpositive' in command else 'authorization'
                     binding = command[field]['oad']
@@ -548,8 +551,9 @@ class ReservationStore:
                         self._wire_key, command, history[-1],
                         grants.get(grant_key), reservations.get(reservation_id),
                     )
+                    authorization = c.read_authorization(command[field]) if field == 'authorization' else None
                     oads[oad_id] = _OADSlot(c.read_ref(binding['oad']), c._read_boundary(binding['boundary']),
-                                           receipt.checkpoint, ordinal)
+                                           receipt.checkpoint, ordinal, authorization)
                 elif kind == 'release':
                     expected, receipt = _release_event(
                         self._wire_key, command, history[-1],
@@ -896,6 +900,35 @@ class ReservationStore:
             _need(slot.ref == ref, 'oad-reference-mismatch')
             state = 'restricted' if slot.restricted else 'superseded' if slot.superseded else 'no-local-restriction'
             return restriction.LocalDisposition(state, cut, slot.watermark.digest)
+
+    def check_oad_use(self, use, *, expected_observation, observed):
+        """Compare a proposed use against one complete owner-local snapshot."""
+        if not consumer.valid_use(use):
+            return consumer.Result('unresolved', 'typed-oad-use')
+        if (not consumer.valid_observation(expected_observation, use)
+                or not consumer.valid_observation(observed, use)
+                or observed != expected_observation):
+            return consumer.Result('unresolved', 'use-observation')
+        with self._transaction(write=False):
+            history, _, _, _, oads = self._checked_history()
+            cut = history[-1].digest
+            slot = oads.get(_bytes(asdict(use.oad.identity)))
+            if slot is None:
+                return consumer.Result('unresolved', 'unknown-oad', cut)
+            if slot.ref != use.oad or slot.boundary != use.boundary:
+                return consumer.Result('blocked', 'oad-use-mismatch', cut)
+            if slot.restricted or slot.superseded:
+                reason = 'oad-restricted' if slot.restricted else 'oad-superseded'
+                return consumer.Result('blocked', reason, cut)
+            authorization = slot.authorization
+            if authorization is None:
+                return consumer.Result('blocked', 'oad-outcome-not-authorized', cut)
+            if authorization.actor != use.actor or authorization.payload_digest != use.payload_digest:
+                return consumer.Result('blocked', 'oad-use-mismatch', cut)
+            if tuple(item.subject for item in observed.current) != tuple(
+                    item.subject for item in authorization.current_inputs):
+                return consumer.Result('unresolved', 'oad-current-input-selection', cut)
+            return consumer.Result('revalidated', 'oad-local-use-check-only', cut)
 
     def _persist(self, claim, body, receipt, grant_key, reservation_id, previous):
         db = self.connection

@@ -1,6 +1,6 @@
 # CT455 r36 OAD 同键限制与本地读取
 
-`in_progress`（有限 C3）。在发行 OAD 的同一 Operation Authorization
+`accepted`（有限 C3）。在发行 OAD 的同一 Operation Authorization
 allocation 保存一项明确选定的限制，并提供 exact Ref 的本地状态读取。
 
 ## 范围与权威
@@ -34,9 +34,14 @@ CAS、分配/命令漂移拒绝及只读恢复。核白名单、链接、工作�
 两位 fresh-context reviewer 独立审候选。输入漂移、历史不兼容或 P1/P2
 未闭时保留差异并停止接受，回滚采用新显式提交。原父和架构案例状态按原表。
 
-## 候选验证
+## 验收
 
 CPython 3.13.16 / SQLite 3.53.1 定向套件 78/78，含本片 7 项。含既有只读
 连接观察后继限制和恢复，原有限额度消费水位和回执保留，审计写入失败整体回滚。
 以 CT454 代码生成的混合 OAD 历史，对照同输入的整库字节和原回执一致，
 本片代码以只读连接恢复 CT454 生成的数据库。
+九路径、五个链接、四个工作引用与 `git diff --check` 通过。
+
+独立语义和结构审查各为 P1/P2/P3 0/0/1。P3 余项为补测正确 Ref 与同分配内
+其它 operation 错配，以及把外分配拒绝原因从 `allocation-only` 改为分配
+错配。无偏差。原 C3 父与架构案例仍为 `open` / `not_executed`。

@@ -252,9 +252,9 @@ OAD claim、自己的 current 引用、待发布与适用审计义务。空库�
 [CT454](../CT454_R36_STANDALONE_NONPOSITIVE_OAD.md)（accepted，有限 C3）接续
 OU36-AT-W04、OU36-K03/K06/K11/K12 与 A13。记录选定分配中明确无需有限
 额度且无需额外审计的 denied/unresolved OAD。共用 OAD claim、独立 current 引用
-和原发布义务恢复，保留原 use 水位。restriction 变化、真实输入及实际消费仍待。
+和原发布义务恢复，保留原 use 水位。CT455 接续同键本地限制。
 
-[CT455](../CT455_R36_OAD_LOCAL_RESTRICTION.md)（有限 C3，待审）接续
+[CT455](../CT455_R36_OAD_LOCAL_RESTRICTION.md)（accepted，有限 C3）接续
 OU36-K03/K11 与 OA-G39/G40。以发行 allocation 同键记录 exact OAD 的限制、
 独立水位、发布及 expected-audit。只读查询核完整本地日志。后继保留 successor、
 真实原来源、合法读取及实际消费条件。

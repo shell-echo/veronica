@@ -21,6 +21,10 @@
   全域逐原子反查和 BP04 实际消费边界。
   见[当前收口路径](plans/contract_foundation/C2_C3_COMPLETION_PATH.md)。
 
+[CT462 r36 cleanup 执行者与授权追溯](plans/CT462_R36_CLEANUP_AUTHORIZATION_TRACE.md)
+`in_progress`（有限 C2）。核受治理 cleanup 的身份、两道授权、技术 Binding
+及实际效果边界。
+
 [CT461 r36 Credential 发行与使用原子追溯](plans/CT461_R36_CREDENTIAL_ATOMIC_TRACE.md)
 `accepted`（有限 C2）。21 行关联 142 项既有工作，核 Credential 原载体、
 grant、受保护解析及额度案例。独立复审均为 0/0/0。

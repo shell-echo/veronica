@@ -162,3 +162,38 @@ member04 和 ADR-BP03-003-R1 分别约束 Credential 原载体、grant 发行和
 原合法解析、真实物料释放与结果对账仍需建设和验证。
 [原工作表](traceability/r36_bp03_core_work.csv) ·
 [原来源表](traceability/r36_bp03_core_sources.csv)
+
+## CT462 cleanup 执行者与授权
+
+本片核受治理的资源 cleanup。该路径沿原授权链收缩，依据精确的当前
+角色和原输入。BP03 Authorization Authority 负责授权，BP04 负责技术
+Binding 和原接入职责，受保护 endpoint 执行其适用的验收。当前缺口包括各原
+producer 的独立认证、合法读取、当前输入与实际效果顺序。
+[CT462 计划](../CT462_R36_CLEANUP_AUTHORIZATION_TRACE.md) ·
+[member04](../../spec/blueprint/revisions/veronica-blueprint-kernel-v1-revision-0036/04_SECURITY_TENANCY_AND_DATA_GOVERNANCE.md#L664) ·
+[member08](../../spec/blueprint/revisions/veronica-blueprint-kernel-v1-revision-0036/08_CONTROL_PLANE_RELIABILITY_AND_OPERABILITY.md#L246) ·
+[ADR-BP03-004-R1](../../spec/blueprint/revisions/veronica-blueprint-kernel-v1-revision-0036/DECISIONS.md#L4049)
+
+| member04 / ADR 原行 | 适用阶段与责任 | 独立失败条件 | 既有工作 |
+|---|---|---|---|
+| 666–672 / 4049–4053、4057–4059 | BP03 核实际执行者属于现有受治理 service actor 或另一允许的 OperationActorRef 分支，逐项检查认证、产品 lineage、资源及目标 scope、purpose、适用 CredentialGrant 与 handling/safety | 服务名、旧执行者及旧技术 Binding 无从证明当前执行者或权限。伪造 Tenant/Principal、借旧 Run grant 或扩 allocation 均拒绝 | BC-W0165–BC-W0174 / BC-W0408–BC-W0409 / BC-W0480 |
+| 674–678 / 4060–4063 | BP03 独占最终 OAD。绑定稳定 resource-use key、不可变 attempt、完整命令、当前 lifecycle 与 Lease 代际及 token、执行者和已发行 Binding、受保护 endpoint identity/scope、各适用 current source/authority/policy 和 use boundary | 任一适用输入缺失、陈旧、漂移或错配，停止受影响授权 | BC-W0175–BC-W0188 / BC-W0412 |
+| 679–684 / 4064–4067 | 原授权链与收缩继续约束 cleanup。BP03 按原原因保留 denied 或 unresolved | 资源回收的必要性、已撤销 grant、reduction decision、intent 或只读 dispatch basis 均不能替代精确授权。禁止业务撤销例外、新服务授权根和行政 grant | BC-W0189–BC-W0193 / BC-W0414–BC-W0415 |
+| 686–691 / 4063–4064 | 各 BP02 原 owner 提供 exact CapabilityPortProfileRef、当前适用性和资格、Provider Binding 和配置，依次由 proposal、技术 Binding、最终授权、admission 及 dispatch knowledge 核验 | 同 endpoint 名、缺失或陈旧引用、错误声称不适用时拒绝。私有直连不进入本 profile | BC-W0194–BC-W0199 / BC-W0413 |
+| 693–694 / 4059–4060 | BP03 独立核 Binding 创建授权，绑定所提议执行者、endpoint、attempt、命令和当前资源范围 | 任一字段不同即停止创建路径。未来 Binding 不可以作为自身创建前置 | BC-W0200–BC-W0204 / BC-W0410 |
+| 694–697 / 4060–4063 | BP04 发行技术 Binding，BP03 最终 OAD 再绑定该精确已发行版本 | 只拿提案或者创建授权执行效果，引用另一个 Binding 或形成循环时拒绝 | BC-W0205 / BC-W0411–BC-W0412 |
+| 699–702 / 4069–4072 | 原身份／来源认证、当前授权、BP04 提交和技术接入、实际 effect、endpoint 约束分别核验 | 正向 OAD 不代提交、接入、执行，不能恢复 Lease、重启 Run、修改 Workspace 或证明物理 fencing | BC-W0206–BC-W0213 / BC-W0416 / BC-W0420 |
+| 703–706 / 4070–4072 | 迟到结果按原 owner 重新核当前合法采集、读取与 handling | 原授权过期保实际历史。过去成功、摘要、相同 issuer 标签或原效果许可不能授历史读取权或证明 current | BC-W0214–BC-W0217 / BC-W0417–BC-W0419 |
+| — / 4076–4079 | Contract 后继须明确实际 producer、认证与阶段，验证 source 到 Binding 再到最终授权的单向关系 | 输入漂移和替代须被拒绝，只读 basis 的效果权限为零。保留物理 endpoint 和实施选型的独立验收 | BC-W0421–BC-W0425 |
+
+| ADR 案例原行 | 单独验证的预期 | 既有案例 |
+|---|---|---|
+| 4085 | 合法当前 actor 和 exact 创建授权允许 BP04 评价 Binding，实际效果尚需最终授权 | BC-W0476 |
+| 4086 | 仅提供旧持有人或者服务名时拒绝或保持 unresolved | BC-W0477 |
+| 4087 | 必需 grant 已撤销或当前 policy 无法建立时无 cleanup 授权 | BC-W0478 |
+| 4088 | 把创建授权用于效果，或拿同一授权创建另一 endpoint 的 Binding，均按错 operation/target 拒绝 | BC-W0479 |
+
+原案例仍为 `not_executed`，工作 C3 为 `open`。实际运行继续核原来源、
+合法读取、独立技术接入和受保护 endpoint 的实际执行证据。
+[原工作表](traceability/r36_bp03_core_work.csv) ·
+[原来源表](traceability/r36_bp03_core_sources.csv)

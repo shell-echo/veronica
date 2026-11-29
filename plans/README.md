@@ -1,5 +1,8 @@
 # 实施切片计划索引
 
+[CT433 BP00 package/ADR shape-only C3 reference model](CT433_BP00_PACKAGE_C3.md)
+`in_progress`（limited reference-model C3）。206 父（0 encoded / 0 partial / 206 out），3 个 shape-only fixture 测试。
+
 [CT432 bp01 remaining shape-only C3 reference model](CT432_BP01_ORIGINAL_C3.md)
 `accepted`（limited reference-model C3；C3 全域 open）：bp01 余 312 父的 entry-only shape fixture
 与 3 个测试（0 encoded/0 partial/312 out）；

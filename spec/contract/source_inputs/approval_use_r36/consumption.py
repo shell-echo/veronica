@@ -71,7 +71,7 @@ def valid(value):
         and all(_current(item) for item in value.current_inputs)
         and len({(item.subject.kind, item.subject.issuer, item.subject.identity)
                  for item in value.current_inputs}) == len(value.current_inputs)
-        and value.oad.grant in {item.subject for item in value.current_inputs}
+        and {value.oad.grant, value.policy} <= {item.subject for item in value.current_inputs}
         and a._ref(value.source_order, a.AUTHORIZATION, SOURCE_ORDER)
         and type(value.ordering) is str and value.ordering == 'established'
         and type(value.audit_required) is bool
@@ -98,19 +98,34 @@ def read_ref(raw):
     return a.Ref(**(raw | {'identity': a.Identity(**raw['identity'])}))
 
 
+def _read_boundary(raw):
+    return a.Boundary(**{
+        name: read_ref(value) if name == 'operation' else a.Identity(**value)
+        for name, value in raw.items()
+    })
+
+
+def _read_key(raw):
+    return a.AuthorityKey(**(raw | {'authority': a.Identity(**raw['authority']),
+                                    'allocation': a.Identity(**raw['allocation'])}))
+
+
+def read_reservation(raw):
+    return a.ReservationBinding(**(raw | {
+        'reservation': read_ref(raw['reservation']),
+        'grant': read_ref(raw['grant']),
+        'key': _read_key(raw['key']),
+        'boundary': _read_boundary(raw['boundary']),
+    }))
+
+
 def read_authorization(raw):
     binding = raw['oad']
-    boundary = binding['boundary']
-    key = binding['key']
     return Authorization(**(raw | {
         'oad': a.OADBinding(**(binding | {
             'oad': read_ref(binding['oad']),
-            'boundary': a.Boundary(**{
-                name: read_ref(value) if name == 'operation' else a.Identity(**value)
-                for name, value in boundary.items()
-            }),
-            'key': a.AuthorityKey(**(key | {'authority': a.Identity(**key['authority']),
-                                           'allocation': a.Identity(**key['allocation'])})),
+            'boundary': _read_boundary(binding['boundary']),
+            'key': _read_key(binding['key']),
             'grant': read_ref(binding['grant']),
             'reservation': read_ref(binding['reservation']),
         })),

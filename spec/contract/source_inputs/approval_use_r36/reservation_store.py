@@ -156,12 +156,7 @@ def _consume_event(key, command, previous, prior, original):
     _need(a._ref(c.read_ref(command['governance']), a.AUTHORIZATION, a.GOVERNANCE),
           'history-consumption-governance')
     request = command['request']
-    _need(type(request) is dict, 'history-consumption-request')
-    typed_request = Request(**(request | {
-        name: a.Identity(**request[name]) for name in ('namespace', 'identity', 'actor')
-    }))
-    _need(_request(typed_request) and _digest(command['reservation_watermark']),
-          'history-consumption-request')
+    _need(_digest(command['reservation_watermark']), 'history-consumption-request')
     _need(prior is not None and original is not None, 'unknown-reservation')
     old_command, previous_receipt = prior
     reservation_command, reservation_receipt = original
@@ -289,6 +284,14 @@ class ReservationStore:
                 reservation_id = _bytes(reservation['reservation']['identity'])
                 _need(reservation['key'] == self._wire_key, 'history-allocation')
                 kind = 'oad' if 'authorization' in command else 'reserve'
+                typed_reservation = c.read_reservation(reservation)
+                _need(a._reservation(typed_reservation) and typed_reservation.disposition == 'reserved',
+                      'history-reservation-binding')
+                request = command['request']
+                typed_request = Request(**(request | {
+                    name: a.Identity(**request[name]) for name in ('namespace', 'identity', 'actor')
+                }))
+                _need(_request(typed_request), 'history-request')
                 _need(claim == _claim(self._wire_key, command['request'], kind)
                       and claim not in claims, 'history-claim')
                 if kind == 'oad':
@@ -300,6 +303,9 @@ class ReservationStore:
                     )
                     oads.add(oad_id)
                 else:
+                    _need(set(command) == {'request', 'reservation', 'maximum_uses', 'governance'}
+                          and a._ref(c.read_ref(command['governance']), a.AUTHORIZATION, a.GOVERNANCE),
+                          'history-reservation-command')
                     _need(reservation_id not in reservations, 'history-reservation-claim')
                     expected, receipt = _event(self._wire_key, command, history[-1], grants.get(grant_key))
             except (KeyError, TypeError, UnicodeError, json.JSONDecodeError) as exc:

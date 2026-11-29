@@ -39,10 +39,12 @@ class ConsumptionTests(unittest.TestCase):
         request = inputs['request']
         oad = a.OADBinding(ref(a.OAD, a.AUTHORIZATION, oad_name), reservation.boundary,
                            reservation.key, reservation.grant, reservation.reservation)
+        policy = ref(c.POLICY, a.AUTHORIZATION, 'policy')
         authorization = self.seal(c.Authorization(
             oad, request.actor, request.namespace, request.identity, request.payload_digest, 'authorized',
-            ref(c.POLICY, a.AUTHORIZATION, 'policy'),
-            (c.CurrentInput(reservation.grant, ref(c.CURRENT_INPUT, a.APPROVAL, 'current'), 'current'),),
+            policy,
+            (c.CurrentInput(reservation.grant, ref(c.CURRENT_INPUT, a.APPROVAL, 'current'), 'current'),
+             c.CurrentInput(policy, ref(c.CURRENT_INPUT, a.AUTHORIZATION, 'current-policy'), 'current')),
             ref(c.SOURCE_ORDER, a.AUTHORIZATION, 'source-order'), 'established', audit,
         ))
         successor = replace(
@@ -129,15 +131,17 @@ class ConsumptionTests(unittest.TestCase):
     def test_policy_order_and_current_observations_have_distinct_roles(self):
         inputs = self.inputs()
         original = inputs['expected_authorization']
-        current = original.current_inputs[0]
+        current, policy_current = original.current_inputs
+        wrong_policy = replace(policy_current, subject=replace(original.policy, revision='later'))
         wrong_grant = replace(current.subject, revision='other')
         before = self.snapshot()
         for changes in (
             dict(policy=original.source_order),
-            dict(current_inputs=(replace(current, observation=original.source_order),)),
-            dict(current_inputs=(replace(current, subject=wrong_grant),)),
-            dict(current_inputs=(current, replace(current, subject=wrong_grant))),
-            dict(current_inputs=(replace(current, disposition='revoked'),)),
+            dict(current_inputs=(replace(current, observation=original.source_order), policy_current)),
+            dict(current_inputs=(replace(current, subject=wrong_grant), policy_current)),
+            dict(current_inputs=(current, replace(current, subject=wrong_grant), policy_current)),
+            dict(current_inputs=(current, wrong_policy)),
+            dict(current_inputs=(replace(current, disposition='revoked'), policy_current)),
         ):
             with self.subTest(changes=changes):
                 wrong = self.seal(replace(original, **changes))
@@ -273,6 +277,24 @@ class ConsumptionTests(unittest.TestCase):
                         self.db.execute('UPDATE main.approval_publication SET event=? WHERE event=?', (new, old))
                     with self.assertRaisesRegex(ReservationRejected, reason):
                         observer.consume(**inputs)
+
+    def test_history_rejects_unreserved_predecessor_before_consumption(self):
+        event = json.loads(self.snapshot()[1][0][2])
+        event['command']['reservation']['disposition'] = 'released'
+        publication = store_module._sha(store_module._bytes({
+            'profile': event['profile'], 'key': event['key'], 'previous': event['previous'],
+            'command': event['command'],
+        }))
+        event['use_state']['watermark'] = publication
+        event['publication']['event'] = publication
+        updated = store_module._bytes(event)
+        self.db.execute('UPDATE main.approval_events SET event=? WHERE ordinal=1', (updated,))
+        self.db.execute('UPDATE main.approval_meta SET cut=?', (store_module._sha(updated),))
+        self.db.execute('UPDATE main.approval_grant_current SET event=?', (publication,))
+        self.db.execute('UPDATE main.approval_reservation_current SET event=?', (publication,))
+        self.db.execute('UPDATE main.approval_publication SET event=?', (publication,))
+        with self.assertRaisesRegex(ReservationRejected, 'history-reservation-binding'):
+            ReservationStore(self.db, self.fixture.key, self.fixture.empty)
 
     def test_oad_identity_conflict_rolls_back_a_distinct_reservation_attempt(self):
         first = self.store.consume(**self.inputs())

@@ -17,7 +17,7 @@
 
 [CT450 r36 有限额度 OAD 与消费同提交](plans/CT450_R36_FINITE_OAD_LOCAL_CONSUMPTION.md)
 `in_progress`（有限 C3）。owner-local SQLite 同提交 exact OAD、consumed
-successor、use-state、发布和适用审计义务。定向套件 41/41，复审待完成。
+successor、use-state、发布和适用审计义务。定向套件 42/42，复审待完成。
 
 [CT449 r36 approval reservation 本地原子提交](plans/CT449_R36_APPROVAL_RESERVATION_LOCAL_COMMIT.md)
 `accepted`（有限 C3）。在同一 allocation 下比较各 grant 独立水位和剩余额度，

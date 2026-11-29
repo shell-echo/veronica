@@ -15,6 +15,10 @@
   当前登记按源码 parent 列去重。
 - **矩阵进度** 13 张原 obligations 表的 8,600 个唯一父均有 accepted 矩阵行。各行覆盖等级以其切片为准，C3 父仍开放。
 
+[CT443 r36 BP00 OAD/use 原子追溯](plans/CT443_R36_BP00_OAD_USE_ATOMIC_TRACE.md)
+`in_progress`（有限 C2）。48 行关联 24 个工作，对齐 BP03 的共同 key、
+有限额度原子成员及实际消费。原 139 父与 A1–A15 保持开放。
+
 [CT442 r36 BP00 Provider 原子追溯](plans/CT442_R36_BP00_PROVIDER_ATOMIC_TRACE.md)
 `accepted`（有限 C2）。39 行追溯覆盖三个原事实、独立源和配置先后关系，关联
 39 个既有工作。发行事务、真实 source/current 和实际发布仍待验收。独立双审各 0/0/0。

@@ -1,5 +1,8 @@
 # 实施切片计划索引
 
+[CT443 r36 BP00 OAD/use 原子追溯](CT443_R36_BP00_OAD_USE_ATOMIC_TRACE.md)
+`in_progress`（有限 C2）。48 行关联 24 个工作，核定共同 key、有限额度事务和实际消费。
+
 [CT442 r36 BP00 Provider 原子追溯](CT442_R36_BP00_PROVIDER_ATOMIC_TRACE.md)
 `accepted`（有限 C2）。39 行追溯关联 39 个既有工作，核各自提交成员、原源与配置顺序。
 

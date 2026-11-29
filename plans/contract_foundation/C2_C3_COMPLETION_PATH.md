@@ -1,5 +1,10 @@
 # C2/C3当前收口路径
 
+[CT444 Provider definition 发行关系](../CT444_R36_PROVIDER_DEFINITION_ISSUANCE.md)
+`in_progress`（有限 C3）。接续 CT442 的 definition 发行关系，覆盖 owner-local
+SQLite 创建、successor、回滚及只读历史恢复。真实 issuer/current、合法读取、
+外源投影、binding 和实际发布继续按各自前置核定。
+
 [CT443 BP00 OAD/use 原子追溯](../CT443_R36_BP00_OAD_USE_ATOMIC_TRACE.md)
 `accepted`（有限 C2）。50 行关联 24 个工作，定位 finite approval 的
 reserve/consume/release 关系与已存在的本地 journal 边界。完整 C3 发行和实际消费待验。

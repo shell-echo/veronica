@@ -53,3 +53,30 @@ trust/source/reader/read/effect flags false. The relation does not authenticate 
 key, fetch an external source, release OAD or source bytes, issue a Credential, create a BP04
 attempt, or authorize an ordinary read. Real trust roots, reader authentication, source
 currentness and lawful disclosure remain unresolved.
+
+## Owner-local Provider definition issuance
+
+`DefinitionStore` uses one assigned SQLite connection and one independently
+selected `ProviderDefinitionRef` key. `create=True` explicitly provisions empty
+fixture storage. The caller supplies exact expected and actual definition
+content, the original request ID and an independent request-context Digest.
+A first write compares an explicitly selected absence with the empty local
+history. A successor requires the exact previous revision and event Digest.
+This finite profile keeps lineage and both scope representations equal across
+successors. The caller retains responsibility for authenticating the writer and
+evaluating the original request.
+
+A successful transaction records the identity claim, immutable revision,
+own current slot, request disposition and pending publication intent together.
+It preserves the original receipt on an exact retry, including after a later
+successor. A changed payload, context or original predecessor conflicts.
+`recover` takes a separately selected current local head and returns the
+historical receipt and its pending intent from one read transaction. Its
+receipt remains unresolved and unusable. Actual publisher delivery and
+acknowledgment require a later boundary.
+
+[CT444](../../../../plans/CT444_R36_PROVIDER_DEFINITION_ISSUANCE.md) tests this
+private persistence profile with synthetic expected inputs. Real authority,
+source/current, lawful disclosure, physical durability, fencing and runtime
+admission require their original independent evidence. External-service and
+binding issuance retain their additional source and configuration prerequisites.

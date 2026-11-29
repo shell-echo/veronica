@@ -166,6 +166,12 @@ successor CAS、五成员原子性、冲突及未知结果恢复，并保留可�
 合法读取、实际发布及物理事务的独立验收。配置与 activation 按 member09 的
 适用前置继续核定。此追溯范围限于 BP00 Provider 分配及其直接落点。
 
+[CT444](../CT444_R36_PROVIDER_DEFINITION_ISSUANCE.md)（有限 C3）
+在单个独立选定 definition key 的本地 SQLite 事务验证 PV-W046、PV-W049–055、
+PV-W070 的有限关系。覆盖五个提交成员、same-key exact predecessor、
+same-request 历史恢复及 pending intent。真实发行权威、合法读取、物理持久性、
+projection 与 binding 交付以及 Outbox 投递仍待验证。
+
 ## 已有子覆盖和具体 C3 后继
 
 [CT10](../../spec/contract/candidates/provider_v1/ENCODING.md)只证r27 normalized

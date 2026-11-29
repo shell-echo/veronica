@@ -76,6 +76,96 @@ expected-current。只有current activation、Dispatchability和final auth共同
 即禁新use，stop/destruction未知不等proven cleanup。binding/config/scope/
 admitted purpose变化需new activation，minimum-test与formal决定不能互移。
 
+## CT442 BP00 原子追溯
+
+[member01 第 31 行](../../spec/blueprint/revisions/veronica-blueprint-kernel-v1-revision-0036/01_STABLE_KERNEL_AND_FACT_OWNERSHIP.md#L31)
+分配三种原事实、各自的原子提交及下游顺序。来源表的 `S-fact` 是 110 个工作的
+context 边。以下 39 行关联 39 个既有工作，直接来源列与工作表一致。源 ID 可在
+[来源表](traceability/r36_provider_sources.csv)中反查
+[member03](../../spec/blueprint/revisions/veronica-blueprint-kernel-v1-revision-0036/03_EXTENSION_PROVIDER_MODULE_AND_MODEL.md#L187)、
+[member09](../../spec/blueprint/revisions/veronica-blueprint-kernel-v1-revision-0036/09_CAPABILITY_LIFECYCLE_AND_QUALIFICATION.md#L123)
+和[两项有效 ADR](../../spec/blueprint/revisions/veronica-blueprint-kernel-v1-revision-0036/DECISIONS.md)
+的逐行原文。原父、工作和 P1–P7 仍按各表保持 `open` / `not_executed`。
+
+### 原事实发行与独立提交
+
+本段三种事实的发行、选择、提交、恢复和意图持有均归 BP02 Provider Lifecycle
+Authority。发行、历史恢复与生命周期消费各自按表中的适用阶段判断。
+
+| 工作 | 直接来源 | 适用条件及单故障 | 强制 C3 待验证关系 |
+|---|---|---|---|
+| PV-W046 | F-owner / AF-owner / F-commit / AF-commit | 仅既有 owner 发行 normalized definition；非 owner 发行拒绝 | issuer 与 allocation、原 key 和提交结果绑定 |
+| PV-W047 | F-owner / AF-owner / F-commit / AF-commit | 仅既有 owner 发行 Veronica external-service projection；冒领源 issuer 权力拒绝 | issuer、已验证源输入与投影发行结果绑定 |
+| PV-W048 | F-owner / AF-owner / F-commit / AF-commit | exact 前置满足后仅既有 owner 发行 immutable binding；consumer 自发拒绝 | issuer、五组 exact 前置与提交结果绑定 |
+| PV-W049 | F-owner / AF-owner | definition 选择自身 non-recycled identity/key、exact lineage/scope 和 immutable revision/Digest；复用 identity 或跨事实共 head 冲突 | 已有类型及 key 比较，仍缺登记连续性与独立 head |
+| PV-W050 | F-commit / AF-commit | definition 首次提交缺 identity/namespace claim 则整体失败 | own key 内 claim 与其余四成员同提交 |
+| PV-W051 | F-commit / AF-commit | definition 提交缺 immutable revision 则整体失败 | revision 与其余四成员同提交 |
+| PV-W052 | F-commit / AF-commit | definition 提交缺 own current slot 则整体失败 | own current 与其余四成员同提交 |
+| PV-W053 | F-commit / AF-commit | definition 提交缺 idempotency disposition 则整体失败 | request/payload 与结果同提交 |
+| PV-W054 | F-commit / AF-commit | definition 提交缺 durable publication intent 则整体失败 | 义务同提交及按原结果恢复 |
+| PV-W055 | F-commit / AF-commit / C-common | 初发比较 own key 的 authoritative absence；successor 比 own exact current；重放按下文 | absence、CAS、冲突、结果未知及重放 |
+| PV-W056 | F-owner / AF-owner | projection 选择自身 non-recycled identity/key、exact lineage/scope 和 immutable revision/Digest；以同名替换 identity 或跨事实共 head 冲突 | 已有类型及 key 比较，仍缺登记连续性与独立 head |
+| PV-W057 | F-commit / AF-commit | projection 首次提交缺 identity/namespace claim 则整体失败 | own key 内 claim 与其余四成员同提交 |
+| PV-W058 | F-commit / AF-commit | projection 提交缺 immutable revision 则整体失败 | revision 与其余四成员同提交 |
+| PV-W059 | F-commit / AF-commit | projection 提交缺 own current slot 则整体失败 | own current 与其余四成员同提交 |
+| PV-W060 | F-commit / AF-commit | projection 提交缺 idempotency disposition 则整体失败 | request/payload 与结果同提交 |
+| PV-W061 | F-commit / AF-commit | projection 提交缺 durable publication intent 则整体失败 | 义务同提交及按原结果恢复 |
+| PV-W062 | F-commit / AF-commit / C-common | 初发比较 own key 的 authoritative absence；successor 比 own exact current；重放按下文 | absence、CAS、冲突、结果未知及重放 |
+| PV-W063 | F-owner / AF-owner | binding 选择自身 non-recycled identity/key、exact lineage/scope 和 immutable revision/Digest；私有 ID 替代或跨事实共 head 冲突 | 已有类型及 key 比较，仍缺登记连续性与独立 head |
+| PV-W064 | F-commit / AF-commit | binding 首次提交缺 identity/namespace claim 则整体失败 | own key 内 claim 与其余四成员同提交 |
+| PV-W065 | F-commit / AF-commit | binding 提交缺 immutable revision 则整体失败 | revision 与其余四成员同提交 |
+| PV-W066 | F-commit / AF-commit | binding 提交缺 own current slot 则整体失败 | own current 与其余四成员同提交 |
+| PV-W067 | F-commit / AF-commit | binding 提交缺 idempotency disposition 则整体失败 | request/payload 与结果同提交 |
+| PV-W068 | F-commit / AF-commit | binding 提交缺 durable publication intent 则整体失败 | 义务同提交及按原结果恢复 |
+| PV-W069 | F-commit / AF-commit / C-common | 初发比较 own key 的 authoritative absence；successor 比 own exact current；重放按下文 | absence、CAS、冲突、结果未知及重放 |
+| PV-W070 | F-commit / AF-commit | 发事实与 exact immutable 输入上的 binding use/revocation 决定分开；从发行推 activation、Credential、Lease、dispatch、admission 或 qualification 均拒绝 | 发行结果与各独立消费决定的机器隔离 |
+
+各事实在自身 key 下对同 request、同 payload 返回原结果，保留原发布义务。各自
+隔离验证 payload 改变、identity 冲突、predecessor 过期、scope 扩大及 lineage
+冲突。任一提交成员失败时原状态完整保留。提交结果未知时查权威历史，absence 或
+current 无法确定即阻新写。恢复历史不刷新 current 或消费许可。提交边界不包含外部
+issuer、Lineage、BP03 或 BP04 的写入。
+
+### 独立原源、binding 前置与配置顺序
+
+| 工作 | 直接来源 | 适用条件及单故障 | 强制 C3 待验证关系 |
+|---|---|---|---|
+| PV-W071 | F-source / AF-source | 投影绑定独立 original issuer；错 issuer 阻正向投影 | 原 issuer 保原 service facts/current，投影只拥有 verification/disposition 知识；补独立认证 |
+| PV-W072 | F-source / AF-source | 投影绑定 exact source identity/revision；替换任一值阻正向投影 | 将可信源选择与不可变投影绑定 |
+| PV-W073 | F-source / AF-source | 投影绑定源内容或 protected integrity；匹配名称或自报 Digest 无法推进候选 observation | 可信完整性到原源内容的验证 |
+| PV-W074 | F-source / AF-source | 投影绑定 governing lineage；错 lineage 关闭正向路径 | 可信 lineage 及 mapping 与源对应 |
+| PV-W075 | F-source / AF-source | 投影绑定 source verification；未知真实性或披露阻正向投影及新 usable binding | 可信 source verification 与合法披露 |
+| PV-W076 | F-source / AF-source | 投影绑定适用 currentness 输入；撤销状态或 currentness 未知则阻新正向结果 | 独立原 source head、撤销与投影复验 |
+| PV-W077 | F-independent / AF-independent | source seam 要求时先由 Lineage Authority 独立建立 canonical actor/identity/mapping；缺所需 mapping 阻正向结果 | exact Lineage facts 的可信读取和引用，外部标识与 Adapter 对象保留为受保护观察 |
+| PV-W078 | F-independent / AF-independent | 实际适用关口仍由 BP03 提供 source trust/read、Credential、data、isolation、authorization，BP04 提供 physical/dispatch；缺根或缺输入保持未决 | 按关口逐项验证独立引入的前置及 owner |
+| PV-W079 | F-order / AF-order | binding 发行前 exact definition 可取得且当前适用；错 Ref 阻发行 | 原 definition 的合法读取、exact 选择及当前适用 |
+| PV-W080 | F-order / AF-order | binding 发行前 exact external-service projection 可取得且当前适用；过期投影阻发行 | 原投影的合法读取、exact 选择及当前适用 |
+| PV-W081 | F-order / AF-order | binding 发行前所需 exact profiles 可取得且当前适用；缺一个所需 profile 阻发行 | 完整 profiles 与发行输入的精确绑定 |
+| PV-W082 | F-order / AF-order | binding 发行前 exact scope 可取得且当前适用；scope 漂移阻发行 | scope 精确覆盖与当前适用 |
+| PV-W083 | F-order / AF-order | binding 发行前 exact definition-bound basis revisions 可取得且当前适用；未知 basis head 或 BP02 disposition 阻发行 | basis 原内容、精确引用及适用 current 的独立验证 |
+| PV-W101 | C-order / AC-order | definition 与 projection → inert basis → binding → binding-bound runtime → 适用配置/activation 决定；任一 future-ref 环阻新下游 | exact refs、固定 role 及前置状态的实际顺序验证 |
+
+PV-W079–083 的各个前置均单独检查未来 binding、activation 或后继 runtime 配置
+依赖。原 source 的真实性、mapping、披露、撤销及 currentness 中任一所需输入未知，
+候选观察保持 unresolved。历史投影或 binding 的恢复保留原 refs、顺序和结果。
+basis、binding、source 或 current predicate 过期、撤回、不匹配或未知时停止新下游
+使用。解释变化需要新的 exact basis/binding/runtime refs 和适用决定，同时保留
+历史与 BP04 对账。
+
+### 当前实现与可派发缺口
+
+[Provider 有限内容关系](../../spec/contract/source_inputs/provider_r36/provider.py)
+比较同一组完整 canonical expected/actual 值及 typed fact key。组件已编码三种
+fact kind 的区分与局部 immutable 内容约束。现有
+[source/current checkpoint](../../spec/contract/source_inputs/provider_r36/README.md#sourcecurrent-composition)
+先核合成源输入及顺序、lineage 和 exact refs，再比较 binding、configuration、
+scope、lineage、purpose 及当前观察。结果保持 unresolved 及无权限。
+
+可独立派发的 Provider C3 缺口是原事实发行的机器关系。应按 own key 验证 absence、
+successor CAS、五成员原子性、冲突及未知结果恢复，并保留可信 source/Lineage、
+合法读取、实际发布及物理事务的独立验收。配置与 activation 按 member09 的
+适用前置继续核定。此追溯范围限于 BP00 Provider 分配及其直接落点。
+
 ## 已有子覆盖和具体 C3 后继
 
 [CT10](../../spec/contract/candidates/provider_v1/ENCODING.md)只证r27 normalized

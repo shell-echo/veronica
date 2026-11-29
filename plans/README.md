@@ -1,5 +1,8 @@
 # 实施切片计划索引
 
+[CT442 r36 BP00 Provider 原子追溯](CT442_R36_BP00_PROVIDER_ATOMIC_TRACE.md)
+`in_progress`（有限 C2）。39 行追溯关联 39 个既有工作，核各自提交成员、原源与配置顺序。
+
 [CT441 r36 Memory cut 发布连续性](CT441_R36_MEMORY_CUT_PUBLICATION_CONTINUITY.md)
 `accepted`（有限 C3）。核对 cut 重放、待发布意图及原子回滚，事务测试 19/19 通过。
 

@@ -64,7 +64,7 @@ CT366 验证 206 父集合、原 16 列逐值保留、250 个非空 source curre
 | 读元数据 | 精确匹配现行 canonicalization。不同协议阻完整性确认 | PK2-W0044 (MR-U0023) |
 | 读元数据 | physical representation 为 standalone_snapshot。base/delta 声明拒绝 | PK2-W0041 (MR-U0023) |
 | 读元数据 | digest_algorithm 为 sha-256。不同算法声明拒绝 | PK2-W0042 (MR-U0023) |
-| 匹配选择 | r36 opaque identity 与包外选择精确相等。构造同名或把内容 Digest 充作 identity 时拒绝 | PK2-W0011 (MR-U0027) / PK2-W0175 (MR-U0025) |
+| 匹配选择 | r36 opaque identity 与包外选择精确相等。即使 Digest 相同，所选 identity 与 metadata 不同也须拒绝。逐字节相同的包可在另一 export root 的相同规范路径验证 | PK2-W0011 (MR-U0027) / PK2-W0175 (MR-U0025) |
 | 匹配选择及完整性 | 声明 Digest 等于独立预期，且按完整成员复算相符。只改预期或只改包内声明均不足 | PK2-W0012 (MR-U0027) |
 | 解析成员 | 按 metadata identity 原样定位 r36 路径，成员使用完整规范 key。移包、suffix 猜配或另传 package locator 均拒绝 | PK2-W0021 (MR-U0027) / PK2-W0022 (MR-U0027) / PK2-W0186 (MR-U0027) |
 | 解析成员 | 读取 15 个唯一成员，保声明顺序和其中恰一个 README 与 DECISIONS。遗漏、重复或错序时拒绝 | PK2-W0045 (MR-U0023) |
@@ -97,7 +97,7 @@ CT366 验证 206 父集合、原 16 列逐值保留、250 个非空 source curre
 | 包外预期 | 独立选择 acceptance authority identity。仅记录自述不能授信 | PK2-W0094 (MD-U0406) |
 | 包外预期 | 独立选择 AcceptanceRecord identity。重复或跨包记录不能匹配 | PK2-W0095 (MD-U0406) |
 | 包外预期 | 独立选择预期 record Digest。不能从待校验记录自行读取作为预期 | PK2-W0096 (MD-U0406) |
-| 接受消费顺序 | 先核 Blueprint 与 ADR 完整性，再核记录的全部绑定和独立三元。缺任一前置拒绝 accepted 消费 | PK2-W0097 (MD-U0221) / PK2-W0098 (MD-U0406) |
+| 接受消费顺序 | 先核 Blueprint 与 ADR 完整性，再核恰一份接受记录的全部绑定，最后同独立包外三元逐项比较。记录缺失或重复、任一绑定遗漏或不匹配均拒绝 accepted 消费 | PK2-W0097 (MD-U0221) / PK2-W0098 (MD-U0406) |
 | 回退选择 | 回退须获授权并显式另选、独立验证不可变包。可变 current、自动回退及重建均不能代替 | PK2-W0102 (MR-U0044) |
 
 CT311 的实际记录与包外预期已经接受，CT312 消费明确选择的 r36 包。

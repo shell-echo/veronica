@@ -93,6 +93,9 @@ def verify(expected, actual, source_refs):
             return Result('unresolved', 'source-not-current')
         if type(item.lawful_disclosure) is not bool or item.lawful_disclosure is not True:
             return Result('unresolved', 'lawful-disclosure-missing')
+    # Dataclass equality treats numeric 1 as equal to True.
+    if any(type(item.lawful_disclosure) is not bool for item in actual):
+        return Result('unresolved', 'lawful-disclosure-missing')
     if expected != actual:
         return Result('unresolved', 'expected-source-evidence-drift')
     return Result('revalidated', 'source-binding-only')

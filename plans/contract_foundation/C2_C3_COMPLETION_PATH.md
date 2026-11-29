@@ -1,5 +1,9 @@
 # C2/C3当前收口路径
 
+[CT446 Provider 原源披露观察校验](../CT446_R36_PROVIDER_SOURCE_OBSERVED_DISCLOSURE.md)
+`in_progress`（有限 C3）。将 CT445 的非布尔披露拒绝移到共用 source 校验，
+验证 source/current 两处观察位置均停止后继 current 关系。真实披露待独立验收。
+
 [CT445 Provider 外部服务投影原源绑定](../CT445_R36_PROVIDER_PROJECTION_SOURCE_BINDING.md)
 `accepted`（有限 C3）。核一个 exact 原 source 与投影内容、独立读取关口和
 完整四段 lineage 的关系。为后续投影发行提供局部输入验证，原源信任和持久提交待验。

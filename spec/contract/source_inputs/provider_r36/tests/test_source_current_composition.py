@@ -1,4 +1,5 @@
 import unittest
+from dataclasses import replace
 
 from provider_current import Observation, Request
 from provider_source import SourceEvidence
@@ -135,6 +136,18 @@ class ProviderSourceCurrentComposition(unittest.TestCase):
         self.assertEqual(result.reason, 'current-source-not-current')
         self.assertTrue(result.source_revalidated)
         self.assertFalse(result.current_revalidated)
+
+    def test_invalid_observed_disclosure_stops_before_current_revalidation(self):
+        for index, original in enumerate(self.source):
+            with self.subTest(source_ref=original.ref):
+                actual = list(self.source)
+                actual[index] = replace(original, lawful_disclosure=1)
+                result = self.call(source_actual=tuple(actual))
+                self.assertEqual(result.reason, 'source-lawful-disclosure-missing')
+                self.assertTrue(result.unresolved)
+                self.assertFalse(result.source_revalidated)
+                self.assertFalse(result.current_revalidated)
+                self.assertFalse(result.revalidated)
 
     def test_malformed_and_lawful_disclosure_fail_closed(self):
         self.assertEqual(self.call(source_expected=None).reason,

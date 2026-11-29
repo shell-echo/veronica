@@ -76,6 +76,16 @@ class ProviderSource(unittest.TestCase):
         self.assertEqual(verify((evidence(lawful_disclosure=False),), (evidence(lawful_disclosure=False),), ('source/1',)).reason, 'lawful-disclosure-missing')
         self.assertEqual(verify((evidence(lawful_disclosure=1),), (evidence(lawful_disclosure=1),), ('source/1',)).reason, 'lawful-disclosure-missing')
 
+    def test_observed_disclosure_requires_a_boolean_even_when_equal_to_true(self):
+        expected = (evidence(),)
+        for numeric in (1, 1.0):
+            with self.subTest(numeric=numeric):
+                actual = (evidence(lawful_disclosure=numeric),)
+                result = verify(expected, actual, ('source/1',))
+                self.assertEqual(result.state, 'unresolved')
+                self.assertEqual(result.reason, 'lawful-disclosure-missing')
+        self.assertEqual(verify(expected, expected, ('source/1',)).state, 'revalidated')
+
     def test_expected_actual_content_drift_does_not_pass(self):
         self.assertEqual(verify((evidence(),), (evidence(issuer='other'),), ('source/1',)).reason, 'expected-source-evidence-drift')
 

@@ -178,6 +178,10 @@ observation 与原 trust/read 观察绑定到同一份原源、完整 lineage �
 出保留 unresolved。真实 Lineage mapping、原 owner 认证和合法读取、投影发行事务
 及后续 binding 仍待验证。
 
+[CT446](../CT446_R36_PROVIDER_SOURCE_OBSERVED_DISCLOSURE.md)（有限 C3）
+接续 PV-W075、PV-W076、PV-W078。共用原源验证严格核实际披露标志，阻断
+source/current 及其后继组合的错误复验。鉴权、真实 current 和合法披露证据仍由原 owner 提供。
+
 ## 已有子覆盖和具体 C3 后继
 
 [CT10](../../spec/contract/candidates/provider_v1/ENCODING.md)只证r27 normalized

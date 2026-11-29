@@ -71,8 +71,6 @@ def bind(expected, actual, *, expected_key):
     source_result = provider_source.verify((expected.source,), (actual.source,), (source_ref,))
     if source_result.state != 'revalidated':
         return Result(source_result.state, 'source-' + source_result.reason)
-    if actual.source.lawful_disclosure is not True:
-        return Result('unresolved', 'source-lawful-disclosure-missing')
     read_result = source_trust_read.bind(expected.read, actual.read)
     if read_result.state != 'revalidated':
         return Result(read_result.state, 'read-' + read_result.reason)

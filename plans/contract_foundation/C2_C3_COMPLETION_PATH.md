@@ -1,7 +1,7 @@
 # C2/C3当前收口路径
 
 [CT443 BP00 OAD/use 原子追溯](../CT443_R36_BP00_OAD_USE_ATOMIC_TRACE.md)
-`in_progress`（有限 C2）。50 行关联 24 个工作，定位 finite approval 的
+`accepted`（有限 C2）。50 行关联 24 个工作，定位 finite approval 的
 reserve/consume/release 关系与已存在的本地 journal 边界。完整 C3 发行和实际消费待验。
 
 [CT442 BP00 Provider 原子追溯](../CT442_R36_BP00_PROVIDER_ATOMIC_TRACE.md)

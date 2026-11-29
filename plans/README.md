@@ -1,5 +1,8 @@
 # 实施切片计划索引
 
+[CT436 R30 Grant c3-meta shape-only C3 reference model](CT436_R30_GRANT_META_C3.md)
+`in_progress`（limited reference-model C3）。2 父（0 encoded / 0 partial / 2 out），3 个 shape-only fixture 测试。
+
 [CT435 BP05 scenario shape-only C3 reference model](CT435_BP05_SCENARIO_C3.md)
 `accepted`（limited reference-model C3）。55 父（0 encoded / 0 partial / 55 out），3 个 shape-only fixture 测试。
 

@@ -33,6 +33,6 @@ authorized OAD、恰一个 reservation 的 consumed successor、更新后的 use
 
 ## 候选交付
 
-本机 Darwin arm64 CPython 3.13.16 / SQLite 3.53.1 定向套件 38/38，含 11 项
+本机 Darwin arm64 CPython 3.13.16 / SQLite 3.53.1 定向套件 41/41，含 14 项
 消费测试。覆盖 OAD 内容与原操作绑定、unknown 顺序和非正向拒绝、原水位、两个
-连接竞争、审计义务失败回滚、历史恢复和旧 reservation 兼容。独立双审待完成。
+连接竞争、审计义务失败回滚、历史恢复和旧 reservation 兼容。独立复审待完成。

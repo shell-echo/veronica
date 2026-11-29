@@ -64,8 +64,10 @@ lawful reads and authorization require their independent evidence.
 ## Finite authorization and consumption
 
 `consume` compares independently selected and observed authorization content,
-including the exact OAD Ref and Digest, actor, payload, current inputs,
-governance, and source ordering for this finite profile. The transaction checks
+including the exact OAD Ref and Digest, request namespace/identity, actor,
+payload, policy, current input roles and source ordering for this finite
+profile. Historical replay checks the canonical decision and consumed successor
+before deriving state. The transaction checks
 one reserved predecessor and the grant's current watermark. It stores the
 authorized OAD, immutable consumed successor, updated use-state and current
 slots, request disposition and pending publication. When the selected

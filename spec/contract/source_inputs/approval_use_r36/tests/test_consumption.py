@@ -10,6 +10,7 @@ import unittest
 
 import allocation as a
 import consumption as c
+import reservation_store as store_module
 from reservation_store import ReservationRejected, ReservationStore
 import test_reservation_store as reserve_fixtures
 from test_allocation import ref
@@ -39,9 +40,9 @@ class ConsumptionTests(unittest.TestCase):
         oad = a.OADBinding(ref(a.OAD, a.AUTHORIZATION, oad_name), reservation.boundary,
                            reservation.key, reservation.grant, reservation.reservation)
         authorization = self.seal(c.Authorization(
-            oad, request.actor, request.payload_digest, 'authorized',
-            ref('policy', a.AUTHORIZATION, 'policy'),
-            (ref('grant-current-observation', a.APPROVAL, 'current'),),
+            oad, request.actor, request.namespace, request.identity, request.payload_digest, 'authorized',
+            ref(c.POLICY, a.AUTHORIZATION, 'policy'),
+            (c.CurrentInput(reservation.grant, ref(c.CURRENT_INPUT, a.APPROVAL, 'current'), 'current'),),
             ref(c.SOURCE_ORDER, a.AUTHORIZATION, 'source-order'), 'established', audit,
         ))
         successor = replace(
@@ -115,6 +116,33 @@ class ConsumptionTests(unittest.TestCase):
                 request=request, expected_request=request,
                 expected_authorization=decision, observed_authorization=decision, successor=successor,
             )))
+        self.assertEqual(self.snapshot(), before)
+
+    def test_matched_original_oad_does_not_bind_a_different_request(self):
+        inputs = self.inputs()
+        request = replace(inputs['request'], identity=replace(inputs['request'].identity, local_identity='another'))
+        before = self.snapshot()
+        with self.assertRaisesRegex(ReservationRejected, 'authorization-request-mismatch'):
+            self.store.consume(**(inputs | dict(request=request, expected_request=request)))
+        self.assertEqual(self.snapshot(), before)
+
+    def test_policy_order_and_current_observations_have_distinct_roles(self):
+        inputs = self.inputs()
+        original = inputs['expected_authorization']
+        current = original.current_inputs[0]
+        wrong_grant = replace(current.subject, revision='other')
+        before = self.snapshot()
+        for changes in (
+            dict(policy=original.source_order),
+            dict(current_inputs=(replace(current, observation=original.source_order),)),
+            dict(current_inputs=(replace(current, subject=wrong_grant),)),
+            dict(current_inputs=(replace(current, disposition='revoked'),)),
+        ):
+            with self.subTest(changes=changes):
+                wrong = self.seal(replace(original, **changes))
+                with self.assertRaisesRegex(ReservationRejected, 'authorization-selection'):
+                    self.store.consume(**(inputs | dict(expected_authorization=wrong,
+                                                        observed_authorization=wrong)))
         self.assertEqual(self.snapshot(), before)
 
     def test_wrong_successor_or_predecessor_is_rejected_without_writes(self):
@@ -205,6 +233,30 @@ class ConsumptionTests(unittest.TestCase):
                 self.assertEqual(len(reservations), 1)
                 self.assertEqual(len(obligations), 3)
                 self.assertIn((winner.expected_audit, 'pending'), obligations)
+
+    def test_history_rechecks_authorization_even_if_later_rows_are_internally_consistent(self):
+        observer = ReservationStore(self.db, self.fixture.key, self.reserved.checkpoint)
+        inputs = self.inputs()
+        receipt = self.store.consume(**inputs)
+        event = json.loads(self.snapshot()[1][-1][2])
+        event['command']['authorization']['outcome'] = 'denied'
+        publication = store_module._sha(store_module._bytes({
+            'profile': event['profile'], 'key': event['key'], 'previous': event['previous'],
+            'command': event['command'],
+        }))
+        audit = store_module._sha(store_module._bytes({'publication': publication, 'kind': 'expected-audit'}))
+        event['use_state']['watermark'] = publication
+        event['publication']['event'] = publication
+        event['expected_audit']['event'] = audit
+        updated = store_module._bytes(event)
+        self.db.execute('UPDATE main.approval_events SET event=? WHERE ordinal=2', (updated,))
+        self.db.execute('UPDATE main.approval_meta SET cut=?', (store_module._sha(updated),))
+        self.db.execute('UPDATE main.approval_grant_current SET event=?', (publication,))
+        self.db.execute('UPDATE main.approval_reservation_current SET event=?', (publication,))
+        for old, new in ((receipt.publication, publication), (receipt.expected_audit, audit)):
+            self.db.execute('UPDATE main.approval_publication SET event=? WHERE event=?', (new, old))
+        with self.assertRaisesRegex(ReservationRejected, 'history-authorization-content'):
+            observer.consume(**inputs)
 
     def test_oad_identity_conflict_rolls_back_a_distinct_reservation_attempt(self):
         first = self.store.consume(**self.inputs())

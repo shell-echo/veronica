@@ -9,17 +9,28 @@ import allocation as a
 
 
 SOURCE_ORDER = 'source-commit-order'
+POLICY = 'operation-authorization-policy'
+CURRENT_INPUT = 'current-input-observation'
 SUCCESSOR = 'approval-use-successor'
+
+
+@dataclass(frozen=True)
+class CurrentInput:
+    subject: a.Ref
+    observation: a.Ref
+    disposition: str
 
 
 @dataclass(frozen=True)
 class Authorization:
     oad: a.OADBinding
     actor: a.Identity
+    request_namespace: a.Identity
+    request_identity: a.Identity
     payload_digest: str
     outcome: str
     policy: a.Ref
-    current_inputs: tuple[a.Ref, ...]
+    current_inputs: tuple[CurrentInput, ...]
     source_order: a.Ref
     ordering: str
     audit_required: bool
@@ -37,6 +48,14 @@ def content_digest(value):
     return 'sha256:' + hashlib.sha256(raw).hexdigest()
 
 
+def _current(value):
+    return (
+        type(value) is CurrentInput and a._ref(value.subject)
+        and a._ref(value.observation, value.subject.issuer, CURRENT_INPUT)
+        and type(value.disposition) is str and value.disposition == 'current'
+    )
+
+
 def valid(value):
     return (
         type(value) is Authorization and type(value.oad) is a.OADBinding
@@ -44,12 +63,14 @@ def valid(value):
         and a._boundary(value.oad.boundary) and a._key(value.oad.key)
         and a._ref(value.oad.grant, a.APPROVAL, a.GRANT)
         and a._ref(value.oad.reservation, a.AUTHORIZATION, a.RESERVATION)
-        and a._identity(value.actor) and _digest(value.payload_digest)
+        and a._identity(value.actor) and a._identity(value.request_namespace)
+        and a._identity(value.request_identity) and _digest(value.payload_digest)
         and type(value.outcome) is str and value.outcome == 'authorized'
-        and a._ref(value.policy, a.AUTHORIZATION)
+        and a._ref(value.policy, a.AUTHORIZATION, POLICY)
         and type(value.current_inputs) is tuple and bool(value.current_inputs)
-        and all(a._ref(item) for item in value.current_inputs)
-        and len(set(value.current_inputs)) == len(value.current_inputs)
+        and all(_current(item) for item in value.current_inputs)
+        and len({item.subject for item in value.current_inputs}) == len(value.current_inputs)
+        and value.oad.grant in {item.subject for item in value.current_inputs}
         and a._ref(value.source_order, a.AUTHORIZATION, SOURCE_ORDER)
         and type(value.ordering) is str and value.ordering == 'established'
         and type(value.audit_required) is bool
@@ -70,3 +91,34 @@ def valid_successor(successor, reservation, decision):
             and successor.identity == reservation.identity
             and successor.revision != reservation.revision
             and successor.digest == successor_digest(successor, reservation, decision))
+
+
+def read_ref(raw):
+    return a.Ref(**(raw | {'identity': a.Identity(**raw['identity'])}))
+
+
+def read_authorization(raw):
+    binding = raw['oad']
+    boundary = binding['boundary']
+    key = binding['key']
+    return Authorization(**(raw | {
+        'oad': a.OADBinding(**(binding | {
+            'oad': read_ref(binding['oad']),
+            'boundary': a.Boundary(**{
+                name: read_ref(value) if name == 'operation' else a.Identity(**value)
+                for name, value in boundary.items()
+            }),
+            'key': a.AuthorityKey(**(key | {'authority': a.Identity(**key['authority']),
+                                           'allocation': a.Identity(**key['allocation'])})),
+            'grant': read_ref(binding['grant']),
+            'reservation': read_ref(binding['reservation']),
+        })),
+        'actor': a.Identity(**raw['actor']),
+        'request_namespace': a.Identity(**raw['request_namespace']),
+        'request_identity': a.Identity(**raw['request_identity']),
+        'policy': read_ref(raw['policy']),
+        'source_order': read_ref(raw['source_order']),
+        'current_inputs': tuple(CurrentInput(**(item | {
+            'subject': read_ref(item['subject']), 'observation': read_ref(item['observation']),
+        })) for item in raw['current_inputs']),
+    }))

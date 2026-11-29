@@ -154,6 +154,19 @@ def _consume_event(key, command, previous, prior, original):
     reservation = command['reservation']
     request = command['request']
     authorization = command['authorization']
+    selected = c.read_authorization(authorization)
+    _need(c.valid(selected) and authorization['oad']['key'] == key
+          and authorization['oad']['boundary'] == reservation['boundary']
+          and authorization['oad']['grant'] == reservation['grant']
+          and authorization['oad']['reservation'] == reservation['reservation'],
+          'history-authorization-content')
+    _need(authorization['actor'] == request['actor']
+          and authorization['request_namespace'] == request['namespace']
+          and authorization['request_identity'] == request['identity']
+          and authorization['payload_digest'] == request['payload_digest'],
+          'history-authorization-request')
+    _need(c.valid_successor(c.read_ref(command['successor']), selected.oad.reservation,
+                            selected.oad.oad), 'history-consumed-successor')
     _need(reservation_command['reservation'] == reservation
           and reservation_command['request']['actor'] == request['actor']
           and reservation_command['request']['payload_digest'] == request['payload_digest'],
@@ -361,8 +374,10 @@ class ReservationStore:
               and authorization.oad.boundary == reservation.boundary
               and authorization.oad.reservation == reservation.reservation
               and authorization.oad.grant == reservation.grant, 'authorization-content')
-        _need(authorization.actor == request.actor and authorization.payload_digest == request.payload_digest,
-              'authorization-request-mismatch')
+        _need(authorization.actor == request.actor
+              and authorization.request_namespace == request.namespace
+              and authorization.request_identity == request.identity
+              and authorization.payload_digest == request.payload_digest, 'authorization-request-mismatch')
         _need(c.valid_successor(successor, reservation.reservation, authorization.oad.oad),
               'consumed-successor')
         _need(_digest(reservation_watermark), 'reservation-watermark')

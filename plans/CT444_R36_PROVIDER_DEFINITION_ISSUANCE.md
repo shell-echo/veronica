@@ -8,7 +8,7 @@
 以 CT312 选定的完整 accepted r36 为权威。适用 member01 第 31 行、member03
 第 189–204 行、member09 第 15–31 行及有效 ADR-BP02-004-R2 的原事实分配。
 承接 CT442 的 PV-W046、PV-W049–055 和 PV-W070。沿用 provider.py 的类型、
-canonical 内容和 key 比较。参考现有 Scenario 和 OAD 本地 SQLite 对独立
+canonical 编码和 key 计算。参考现有 Scenario 和 OAD 本地 SQLite 对独立
 存储选择及原子回滚的约束。采用一份由调用者独占分配、绑定单个 definition key
 的连接，避免共享 head。接口消费独立已选的 expected key、内容、前驱和请求
 上下文 Digest，并以同一事务比对本地已提交成员。
@@ -37,6 +37,7 @@ P1/P2 归零后接受。输入漂移、权威缺口或证据失效时停受影�
 
 ## 候选交付
 
-本机 Darwin arm64 CPython 3.13.16 与 SQLite 3.53.1 跑 Provider suite 104/104，
-含 11 项事务定向测试。五个创建成员分别注入失败，后继发布失败保原 head。
-两连接完成写锁阻断、竞争前驱拒绝及只读重开恢复。独立双审待完成。
+本机 Darwin arm64 CPython 3.13.16 与 SQLite 3.53.1 跑 Provider suite 105/105，
+含 12 项事务定向测试。五个创建成员分别注入失败，后继发布失败保原 head。
+两连接完成写锁阻断、竞争前驱拒绝及只读重开恢复。初审识别重复读取可变输入。
+定向测试复现后已修正，独立复审待完成。

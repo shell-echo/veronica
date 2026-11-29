@@ -4,7 +4,9 @@ import unittest
 from contextlib import closing
 from copy import deepcopy
 from pathlib import Path
+from unittest.mock import patch
 
+import definition_issuance
 from definition_issuance import DefinitionStore, Head
 import provider
 from test_provider import fact
@@ -103,6 +105,23 @@ class DefinitionIssuance(unittest.TestCase):
             issue(self.store, service)
         with self.assertRaisesRegex(ValueError, 'definition-request'):
             issue(self.store, self.initial, context='reported-current')
+        self.assertEqual(self.snapshot(self.db), ([], [], [], [], []))
+
+    def test_compare_and_storage_use_the_same_immutable_input_snapshot(self):
+        actual = deepcopy(self.initial)
+        expected = definition(name='changed')
+        encode = definition_issuance._encode_definition
+
+        def change_after_encoding(value):
+            raw = encode(value)
+            if value is actual:
+                actual.update(deepcopy(expected))
+            return raw
+
+        with patch.object(definition_issuance, '_encode_definition', side_effect=change_after_encoding):
+            with self.assertRaisesRegex(ValueError, 'expected-actual-drift'):
+                self.store.issue('create', CONTEXT, expected=expected, actual=actual, predecessor=None)
+        self.assertEqual(actual, expected)
         self.assertEqual(self.snapshot(self.db), ([], [], [], [], []))
 
     def test_changed_payload_context_or_original_predecessor_conflicts_on_retry(self):

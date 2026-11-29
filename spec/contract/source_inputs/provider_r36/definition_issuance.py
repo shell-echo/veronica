@@ -208,10 +208,13 @@ class DefinitionStore:
     def _inputs(self, request, context_digest, expected, actual, predecessor):
         _check_head(predecessor)
         provider.need(_text(request) and _digest(context_digest), 'definition-request')
-        _encode_definition(expected)
+        expected_raw = _encode_definition(expected)
         raw = _encode_definition(actual)
-        expected_key = json.loads(self._key)
-        provider.compare(expected, actual, expected_key, expected_key)
+        provider.need(expected_raw == raw, 'expected-actual-drift')
+        # Validate and bind the same immutable bytes used by issue and recover.
+        selected = json.loads(raw)
+        provider.need(_encode_definition(selected) == raw, 'definition-canonical-input')
+        provider.need(provider.canonical(provider.key(selected)) == self._key, 'key-drift')
         return raw
 
     @staticmethod

@@ -1,6 +1,6 @@
 # CT442 r36 BP00 Provider 原子追溯
 
-`in_progress`（有限 C2）。逐项核定 accepted r36 member01 第 31 行列出的三种
+`accepted`（有限 C2）。逐项核定 accepted r36 member01 第 31 行列出的三种
 Provider 原事实及其提交成员，定位各自的 owner、适用阶段和验证缺口。
 
 ## 范围与输入
@@ -23,8 +23,12 @@ CT312 选定的完整 accepted r36 为权威。适用 member01 第 31 行、memb
 原父与 P1–P7 架构场景保持开放。全域 C2/C3、真实 source/current、合法读取、
 物理事务、运行 Gate 和成熟度按原条件验收。
 
-## 候选交付
+## 验收
 
-既有处置页新增 39 行，关联 39 个工作。逐行列出直接来源、适用条件、单故障及
-C3 缺口。三种原事实的共同恢复条件和外源与配置的阻断条件随表列出。保留
-`S-fact` 的 context 边及原父与架构场景状态。片内交付为文档，按现有实现核对 Provider 内容及 current 关系的适用范围。无已知偏差，独立双审待完成。
+39 行追溯关联 39 个工作。核对 87 条直接来源关系、`S-fact` 的 110 条 context
+边、来源原文、五路径、Markdown 链接及 `git diff --check`。片内为文档变更，
+按现有实现核对内容与 current 关系的适用范围。
+
+独立语义和结构审查各为 P1/P2/P3 0/0/0。无偏差或 P3 剩余项。原 48 父、
+110 个工作及 P1–P7 保持 `open` / `not_executed`。Provider 发行机器关系、
+实际发布、真实 source/current、合法读取和物理事务待后继验收。

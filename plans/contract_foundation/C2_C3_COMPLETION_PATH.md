@@ -1,7 +1,7 @@
 # C2/C3当前收口路径
 
 [CT442 BP00 Provider 原子追溯](../CT442_R36_BP00_PROVIDER_ATOMIC_TRACE.md)
-`in_progress`（有限 C2）。39 行追溯关联 39 个工作，核三种原事实、配置无环顺序及各自的 C3 缺口。
+`accepted`（有限 C2）。39 行追溯关联 39 个工作，核三种原事实、配置无环顺序及各自的 C3 缺口。
 后继按 scope 派发 Provider 发行机器关系，继续核 BP00 OAD/use 原子分配及其传递影响。
 
 [CT441 Memory cut 发布连续性](../CT441_R36_MEMORY_CUT_PUBLICATION_CONTINUITY.md)

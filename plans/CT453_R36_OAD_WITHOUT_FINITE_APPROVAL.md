@@ -1,6 +1,6 @@
 # CT453 r36 无有限额度批准的 OAD 同键记录
 
-`in_progress`（有限 C3）。在 same allocation 公共 OAD claim 空间记录显式选择的
+`accepted`（有限 C3）。在 same allocation 公共 OAD claim 空间记录显式选择的
 无有限额度 authorized OAD，保存自己 current 和适用义务。
 
 ## 范围与权威
@@ -30,9 +30,16 @@ claim 与 identity 去重，并保持早期事件可读。
 双独立 reviewer 审精确提交。输入漂移或 P1/P2 未闭时保留差异并停止接受，
 回滚采用新显式提交。原父及 A1–A15 按原状态。
 
-## 候选验证
+## 验收
 
 CPython 3.13.16 / SQLite 3.53.1 定向套件 65/65，含本片 7 项。
 验证空库无 use chain、原 use 水位、错配及未知输入拒绝、共同 claim 和
 OAD identity、义务写入失败的整体回滚以及只读原回执恢复。
 OU36-K03/K06/K11/K12 与 A13 按工作表及 accepted r36 原文定位。
+九路径、链接及 `git diff --check` 通过。
+
+独立语义和结构审查各为 P1/P2/P3 0/0/1。两路同一 P3 为缺一条观测侧
+单独漂移的回归测试。应保持原预期，修改观察的 source-order Revision 或审计
+适用性并重算 Digest，验证两侧各自有效时仍拒绝提交且库快照相同。
+无偏差。原 139 父、43 工作及 A1–A15 的 C3 或架构执行状态按原表，仍为
+`open` / `not_executed`。实际消费与真实来源仍待独立验收。

@@ -14,10 +14,13 @@
 - **CT432 矩阵排版** [CT432 矩阵](plans/contract_foundation/R36_BP01_ORIGINAL_C3.md) 的 312 条登记已整理为连续 Markdown 表格，
   当前登记按源码 parent 列去重。
 - **矩阵进度** 13 张原 obligations 表的 8,600 个唯一父均有 accepted 矩阵行。各行覆盖等级以其切片为准，C3 父仍开放。
+- **当前续作** CT453 已接受同键正向 OAD 的有限本地关系。下一片处理无需有限额度的
+  非正向决定，随后核 OAD restriction/current 与实际 consumer，以及其余成员和 ADR 的
+  C2 原子追溯。见[当前收口路径](plans/contract_foundation/C2_C3_COMPLETION_PATH.md)。
 
 [CT453 r36 无有限额度批准的 OAD 同键记录](plans/CT453_R36_OAD_WITHOUT_FINITE_APPROVAL.md)
-`in_progress`（有限 C3）。记录明确无需有限额度的 authorized OAD、独立 current
-及发布和适用审计义务，保留既有 use 水位。定向套件 65/65，待独立审查。
+`accepted`（有限 C3）。记录明确无需有限额度的 authorized OAD、独立 current
+及发布和适用审计义务，保留既有 use 水位。定向套件 65/65，双审 P1/P2 均为 0。
 
 [CT452 r36 非正向 OAD 本地记录](plans/CT452_R36_NONPOSITIVE_OAD_LOCAL_COMMIT.md)
 `accepted`（有限 C3）。记录 denied/unresolved OAD、请求处置和发布意图，

@@ -1,5 +1,8 @@
 # 实施切片计划索引
 
+[CT456 r36 BP00 初始身份与委任边界原子追溯](CT456_R36_BP00_INITIAL_IDENTITY_TRACE.md)
+`in_progress`（有限 C2）。核初始身份发行、外部委任和原消费阶段。
+
 [CT455 r36 OAD 同键限制与本地读取](CT455_R36_OAD_LOCAL_RESTRICTION.md)
 `accepted`（有限 C3）。在发行 allocation 追加限制并读取 exact Ref 的本地状态。
 定向套件 78/78，双审 P1/P2 均为 0。

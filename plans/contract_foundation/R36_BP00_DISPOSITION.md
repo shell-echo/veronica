@@ -72,9 +72,46 @@ CSV 使用 UTF-8/LF、固定列宽和 round-trip。所有结果只证明本片�
 
 ## 剩余风险
 
-r36 新增内容（member00:160-168、member01:26/28/31/39/67-87/141-152/216-224、README:1-16、
-DECISIONS 新增声明/replacement）不在本片 876 的 direct source 中，属新 r36 原子，需后继切片
-登记，不能计入本片 876。3 个 superseded README unit 的父（O-00-1035/O-00-0491/O-00-0978）
+原 876 父的 direct source 未纳入 member00:160–167。CT456 补该段的原子追溯。
+其它未在本片核对的 r36 内容（member01:26/28/31/39/67-87/141-152/216-224、README:1-16、
+DECISIONS 新增声明/replacement）在 CT357 的 876 父 direct source 范围之外，
+各项追溯以对应后继切片为准。3 个 superseded README unit 的父（O-00-1035/O-00-0491/O-00-0978）
 在 206 仅早期有行内，不在本片 876；本片只把 unit 标为 unknown/superseded，不机械复制。
 真实 source/current、合法 ordinary read、持久事务、Module/Skill/Provider producer、物理端点、
 runtime/Gate 与全域 C2/C3 仍未闭；C4–C7 与生产成熟度另行治理。
+
+## CT456 初始身份与委任边界
+
+下表按 member00 第 158–167 行的规范语义定位。该段在 r34 同位置已有，
+CT215 的义务和案例保留原锚点，以下逐行指向这些既有记录。其它成员的引用只
+限定对应条件。工作与案例的短编号按表头所列前缀解释。
+[CT456 计划](../CT456_R36_BP00_INITIAL_IDENTITY_TRACE.md) ·
+[r36 member00](../../spec/blueprint/revisions/veronica-blueprint-kernel-v1-revision-0036/00_ARCHITECTURE_BASELINE.md#L158) ·
+[member01](../../spec/blueprint/revisions/veronica-blueprint-kernel-v1-revision-0036/01_STABLE_KERNEL_AND_FACT_OWNERSHIP.md#L141) ·
+[member04](../../spec/blueprint/revisions/veronica-blueprint-kernel-v1-revision-0036/04_SECURITY_TENANCY_AND_DATA_GOVERNANCE.md#L179) ·
+[member11](../../spec/blueprint/revisions/veronica-blueprint-kernel-v1-revision-0036/11_ARCHITECTURE_ACCEPTANCE.md#L244) ·
+[ADR-BP03-001-R6](../../spec/blueprint/revisions/veronica-blueprint-kernel-v1-revision-0036/DECISIONS.md#L1592) ·
+[CT215 义务表](traceability/r34_installation_obligations.csv) ·
+[CT215 案例表](traceability/r34_installation_cases.csv)
+
+| r36 直接原文 | 原子要求 | 原责任及消费边界 | 拒绝条件 | 既有工作（IN34- 前缀除 BW） | 案例（IN34- 前缀） |
+|---|---|---|---|---|---|
+| member00 158、160；member04 241–248、275–278 | 初始身份写入与认证原有 actor 为不同操作 | Lineage 独占初始身份发行，写入绑定原认证来源。普通认证核既有身份 | 以登录结果代初始发行，或 staged 身份直接取得普通资格 | O080 / O081 / O095；BW-W0303（普通分支） | C080 / C081 / C095 / N02 |
+| member00 161–162；member04 181–186、190–197；R6 1594–1597 | 一个明确选定的 fresh installation 要求独立有效外部委任 | 部署组织先指定委任与验证路径；Lineage、BP03 在各自写入前消费 | 仅靠空库、仓库身份、安装权限或自选委任时停止 seed | O001 / O003 / O005 | C001 / C003 / C005 / N01 |
+| member00 161–162；member01 143–151；R6 1604–1611 | 初始写入由 Lineage 和 BP03 分别进行，仅限各自事实 | Lineage 发行初始身份。BP03 写有限 governance/trust/read policy。两者各自本地提交 | 一个 writer 同时登记另一方的事实，或将另一方回执当作本地提交 | O080 / O087 / O096 | C080 / C087 / C096 / N02 / N03 |
+| member00 162；member04 246–248、264–278；R6 1606–1608 | 普通操作等待相应初始化及交接完成 | 实际 consumer 核两侧结果及关闭、terminal claim、发布和适用审计收敛 | staged 状态或任一必需交接输入未知时保留当前不可用状态 | O095 / O142 / O143 / O144 / O145 / O146 / O147 / O148 | C095 / C142 / C143 / C144 / C145 / C146 / C147 / C148 / N02 / N06 |
+| member00 163；R6 1597–1598 | 外部 commissioning principal 不增设 actor 分支 | Lineage 仍核 accepted 的 OperationActorRef 分支；外部主体只在委任路径中出现 | 外部主体作为请求中的普通 canonical actor 时拒绝 | O052；BW-W0303（普通分支） | C052 / N11 |
+| member00 163–164；member01 143–149 | 外部委任或 custody 不取得领域写入权 | 委任和 claim 是原外部输入；Lineage、BP03、Audit 各持原写入权 | 以 custody 的 claim 代 owner 决定时拒绝 | O052 / O096 | C052 / C096 / N11 |
+| member00 163–164；member04 224–227；R6 1601–1602 | 本委任仅适用于精确初始化动作 | 普通操作 consumer 核普通身份、policy 及其它适用前置 | 由委任直接执行普通操作或商业效果时拒绝 | O066 / O067 / O068 | C066 / C067 / C068 / N11 |
+| member00 164–165；member01 143–145；member04 210–216 | Lineage 单独发行既有分支的初始 governed Veronica service actor | 两 writer 核原 mandate 选定的 actor；BP03 消费身份，保有限治理写入 | 由 Provider 或 BP03 发身份，或选产品服务主体作为初始 actor | O051 / O053 / O080 | C051 / C053 / C080 / N02 / N11 |
+| member00 165–166；member04 241–248 | 外部或 Provider identity 只进入原输入关系 | Lineage 比较委任的 namespace authority、外部认证来源与所选 canonical actor | 别名或未经合法原 owner 提供的标识直接进入 canonical identity | O053 / O081 / O093 | C053 / C081 / C093 / N02 / N11 |
+| member00 166–167；member04 213–216；R6 1600–1602 | commissioning access 不产生 Tenant、Principal、ClientApplication 或 BusinessApplication 投影 | 各独立原 producer 保留产品身份或投影建立边界；Lineage 拒绝超范围 seed | 从安装访问推任一产品或租户投影时停止发行 | O055 | C055 / N11 |
+
+表内初始发行、委任、写入及交接条件适用于明确选定的受限初始安装。原有 actor
+认证和普通操作遵循原有边界，既有 original provisioning 仍核独立先存根，
+实际普通操作核原 actor、scope 和每项授权输入。member11 246–260 为
+验收来源，表中的具名正例和逐叶单故障目前都是待执行要求。BW 两项保原
+`open` / `not_executed`，IN34 义务保 `not_proven_here`，案例保
+`not_executed`。先前拟 Lineage seed 校验提供有限内容入口，当前委任、身份
+原来源、合法披露和实际写入各有独立前置。
+[拟 Lineage seed 入口](LINEAGE_INITIAL_SEED_INPUT.md)

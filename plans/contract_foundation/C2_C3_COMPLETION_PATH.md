@@ -1,5 +1,9 @@
 # C2/C3当前收口路径
 
+[CT456 BP00 初始身份与委任边界](../CT456_R36_BP00_INITIAL_IDENTITY_TRACE.md)
+`in_progress`（有限 C2）。对照 member00 及其直接依赖，核初始发行、外部委任、
+写入边界和普通操作交接条件。安装、原真实来源和实际消费继续按各自前置核验。
+
 [CT455 OAD 同键限制与本地读取](../CT455_R36_OAD_LOCAL_RESTRICTION.md)
 `accepted`（有限 C3）。比较 exact OAD 水位并追加自身限制。后继核
 OAD successor、独立原来源前置和真实消费边界。

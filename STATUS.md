@@ -18,6 +18,10 @@
   后继核 OAD successor、实际 consumer，以及其余成员和 ADR 的 C2 原子追溯。
   见[当前收口路径](plans/contract_foundation/C2_C3_COMPLETION_PATH.md)。
 
+[CT456 r36 BP00 初始身份与委任边界原子追溯](plans/CT456_R36_BP00_INITIAL_IDENTITY_TRACE.md)
+`in_progress`（有限 C2）。将初始身份发行、委任、原 writer 及普通消费前置
+逐项连到 r36 原文和既有安装义务。待独立审查。
+
 [CT455 r36 OAD 同键限制与本地读取](plans/CT455_R36_OAD_LOCAL_RESTRICTION.md)
 `accepted`（有限 C3）。同键提交 exact OAD 的限制和义务，从完整本地
 切点读取单项状态。定向套件 78/78，双审 P1/P2 均为 0。

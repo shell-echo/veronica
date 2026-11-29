@@ -9,7 +9,11 @@
   持久或物理事务、fencing、runtime/Gate、C4–C7 与生产成熟度仍待后继验收。
 - **验证** 默认 Python 3.9 运行定向测试，逐行对齐 CSV，并核对七文件白名单与四页计数。
   每个候选由两位独立只读 reviewer 审查。P1/P2 归零后接受，P3 记入计划。
-- **矩阵进度** 归档的 accepted 矩阵仍缺 68 个唯一父。剩余范围为 BP00 OAD/use 11 父、BP05 scenario 55 父和 R30 Grant c3-meta 2 父。
+- **矩阵进度** 已接受矩阵仍缺 68 个唯一父。CT434 正在处理 BP00 OAD/use 的 11 个父，
+  接受后剩余 57 个。剩余范围为 BP05 scenario 55 父和 R30 Grant c3-meta 2 父。
+
+[CT434 BP00 OAD/use shape-only C3 reference model](plans/CT434_BP00_OAD_USE_C3.md)
+`in_progress`（limited reference-model C3）。11 父（0 encoded / 0 partial / 11 out），3 个 shape-only fixture 测试。
 
 [CT433 BP00 package/ADR shape-only C3 reference model](plans/CT433_BP00_PACKAGE_C3.md)
 `accepted`（limited reference-model C3）。206 父（0 encoded / 0 partial / 206 out），3 个 shape-only fixture 测试。

@@ -16,8 +16,8 @@
 - **矩阵进度** 13 张原 obligations 表的 8,600 个唯一父均有 accepted 矩阵行。各行覆盖等级以其切片为准，C3 父仍开放。
 
 [CT439 r36 Scenario 待发布义务恢复](plans/CT439_R36_SCENARIO_PUBLICATION_RECOVERY.md)
-`in_progress`（有限 C3）。在同一读事务中核对独立检查点、事件与原回执 Digest，
-恢复本地待发布义务。
+`accepted`（有限 C3）。在同一读事务中核对独立检查点、事件与原回执 Digest，
+恢复本地待发布义务。registration suite 27/27 通过，独立双审各 0/0/0。
 
 [CT438 r36 BP00 Witness Scenario 原子追溯](plans/CT438_R36_BP00_SCENARIO_ATOMIC_TRACE.md)
 `accepted`（有限 C2）。24 行处置覆盖 member01 两处 Scenario 条款，关联 15 个工作 ID。

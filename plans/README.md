@@ -1,7 +1,7 @@
 # 实施切片计划索引
 
 [CT439 r36 Scenario 待发布义务恢复](CT439_R36_SCENARIO_PUBLICATION_RECOVERY.md)
-`in_progress`（有限 C3）。按预选事件与回执 Digest 恢复原待发布义务。
+`accepted`（有限 C3）。按预选事件与回执 Digest 恢复原待发布义务。
 
 [CT438 r36 BP00 Witness Scenario 原子追溯](CT438_R36_BP00_SCENARIO_ATOMIC_TRACE.md)
 `accepted`（有限 C2）。24 行处置覆盖 member01 的 Scenario 事实所有权和现用边界。

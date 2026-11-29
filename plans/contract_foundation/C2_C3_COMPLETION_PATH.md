@@ -1,7 +1,7 @@
 # C2/C3当前收口路径
 
 [CT439 Scenario 待发布义务恢复](../CT439_R36_SCENARIO_PUBLICATION_RECOVERY.md)
-`in_progress`（有限 C3）。继续 SC36-K03/K05 的发布义务恢复，按独立检查点、
+`accepted`（有限 C3）。继续 SC36-K03/K05 的发布义务恢复，按独立检查点、
 事件与回执 Digest 查询本地历史。实际 Outbox、传输和审计结果待后继验证。
 
 [CT438 BP00 Witness Scenario 原子追溯](../CT438_R36_BP00_SCENARIO_ATOMIC_TRACE.md)

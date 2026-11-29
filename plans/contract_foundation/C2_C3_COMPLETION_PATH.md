@@ -1,12 +1,12 @@
 # C2/C3当前收口路径
 
 [CT458 OAD 消费前置的本地复核](../CT458_R36_OAD_LOCAL_CONSUMER_CHECK.md)
-`in_progress`（有限 C3）。在完整本地日志的一个只读快照核原决定与每项
+`accepted`（有限 C3）。在完整本地日志的一个只读快照核原决定与每项
 适用的有界输入。BP04 实际消费还需完整可信来源和操作边界绑定。
 
 [CT457 OAD 同键后继关系](../CT457_R36_OAD_LOCAL_SUCCESSOR.md)
-`accepted`（有限 C3）。校验同域已发行的后继、两侧水位和本地义务，
-实际 consumer 仍须独立核原输入。
+`accepted`（有限 C3）。校验同域已发行的后继、两侧水位和本地义务。
+CT458 接续消费前的本地复核。
 
 [CT456 BP00 初始身份与委任边界](../CT456_R36_BP00_INITIAL_IDENTITY_TRACE.md)
 `accepted`（有限 C2）。对照 member00 及其直接依赖，核初始发行、外部委任、

@@ -264,7 +264,7 @@ OU36-K03/K11 与 OA-G39/G40。在同一 Operation Authorization allocation
 追加已发行 exact OAD 的后继关系，保留原限制、原回执和 use 状态。
 实际授权评价、合法读取、原来源及 actual consumer 待验。
 
-[CT458](../CT458_R36_OAD_LOCAL_CONSUMER_CHECK.md)（有限 C3，待审）接续
+[CT458](../CT458_R36_OAD_LOCAL_CONSUMER_CHECK.md)（accepted，有限 C3）接续
 OU36-AT-W09/W11、OU36-K11 与 OA-G42。以一次只读事务核有界的 exact OAD
 和已绑定的输入角色，拒绝已受限、被替代、非正向或不匹配的本地决定。
 真实原输入、合法读取及 BP04 实际消费继续按原条件验收。

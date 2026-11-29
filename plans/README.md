@@ -1,7 +1,8 @@
 # 实施切片计划索引
 
 [CT458 r36 OAD 消费前置的本地复核](CT458_R36_OAD_LOCAL_CONSUMER_CHECK.md)
-`in_progress`（有限 C3）。以同键实际日志检查一次选定消费的本地前置。
+`accepted`（有限 C3）。以同键实际日志检查一次选定消费的本地前置。
+定向套件 91/91，双审 P1/P2 均为 0。
 
 [CT457 r36 OAD 同键后继关系](CT457_R36_OAD_LOCAL_SUCCESSOR.md)
 `accepted`（有限 C3）。记录两份已发行 OAD 的显式后继。

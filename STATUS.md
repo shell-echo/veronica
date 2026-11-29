@@ -21,6 +21,9 @@
   全域逐原子反查和 BP04 实际消费边界。
   见[当前收口路径](plans/contract_foundation/C2_C3_COMPLETION_PATH.md)。
 
+[CT461 r36 Credential 发行与使用原子追溯](plans/CT461_R36_CREDENTIAL_ATOMIC_TRACE.md)
+`in_progress`（有限 C2）。核 Credential 原载体、grant、受保护解析及额度案例。
+
 [CT460 r36 有限额度与安全干预原子追溯](plans/CT460_R36_APPROVAL_CONTROL_ATOMIC_TRACE.md)
 `accepted`（有限 C2）。20 行关联 37 个既有工作，核额度状态、BP01
 控制命令、安全干预及原案例。独立复审 P1/P2 均为 0。

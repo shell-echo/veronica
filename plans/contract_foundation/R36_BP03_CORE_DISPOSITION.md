@@ -116,3 +116,49 @@ Authorization 有限额度分到各自边界。可变计数、Audit、超时和�
 Core 案例仍为 `not_executed`。基础额度案例仍按 OU36 的原来源和 r36
 适用条件核对。当前缺口是完整干预发行与受约束消费、其它原输入和真实跨
 owner 顺序。CT448–CT458 的本地事务与复核只证明各自有界关系。
+
+## CT461 Credential 发行与使用
+
+member04 和 ADR-BP03-003-R1 分别约束 Credential 原载体、grant 发行和实际
+受保护解析。ADR Context 第 1936–1940 行给出前置关系。BP00 的身份、scope
+和授权各自核验，BP02 提供精确 Provider、external-service 和 Binding。
+配置、Provider handle 和可解析引用不能证明短期 grant。原 CredentialRevision
+来源、use chain writer/key 和实际释放观察仍按各自缺口核定。
+[CT461 计划](../CT461_R36_CREDENTIAL_ATOMIC_TRACE.md) ·
+[member04](../../spec/blueprint/revisions/veronica-blueprint-kernel-v1-revision-0036/04_SECURITY_TENANCY_AND_DATA_GOVERNANCE.md#L866) ·
+[有效 ADR](../../spec/blueprint/revisions/veronica-blueprint-kernel-v1-revision-0036/DECISIONS.md#L1928) ·
+[既有有限机器关系](../CT349_R36_CREDENTIAL_GRANT_USE_COMPOSITION.md)
+
+| member04 / ADR 行 | 应用阶段与原要求 | 失败或边界 | 既有工作 |
+|---|---|---|---|
+| 868–873 / 1936–1940、1944–1948 | 分开材料、身份、不可变 revision、受保护 CredentialRef 或 SecretRef、短期 grant。在本次 use 核独立授权 | 材料存在、Provider binding、环境配置、历史成功和可解析引用都不能独自满足当前使用条件 | BC-W0279–BC-W0288 |
+| 875–880 / 1950–1954 | 原 CredentialRevision 绑定非回收身份、版本、原 issuer/source、purpose、resource/action、lineage applicability、轮换／替代和受保护完整性信息 | 相同标签或材料字节分别保留原身份、lineage、purpose、撤销、保留与审计责任。记录不携带长效明文。具体原 producer 仍待定位 | BC-W0289–BC-W0298 / BC-W0396 |
+| 882–886 / 1956–1959 | BP03 Credential Authority 签发不可变三值决定。比较 current inputs、reason、idempotency、payload Digest 和 expected-current。仅 granted 可产生一份可用 grant | 拒绝由其它 owner 发行，denied/unresolved 无 grant | BC-W0299–BC-W0306 |
+| 888–889 / 1959–1960 | 发行绑定 exact actor、ClientApplication、适用的 Tenant 和 Principal、WorkOrder、AgentRun、operation | 身份、用域或执行对象错配时停止该 grant | BC-W0307–BC-W0313 |
+| 890–892 / 1960–1962 | 发行绑定适用 Port/Profile 及 Provider definition、external-service 和 Binding，分别绑定 CredentialRevision 与受保护 Credential/Secret Ref | 缺少适用引用或引用改变时拒绝，每种引用在实际使用时还需自己的当前证明 | BC-W0314–BC-W0319 / BC-W0518 / BC-W0521 / BC-W0525–BC-W0528 |
+| 893–897 / 1962–1966 | 发行绑定 purpose、resource、action、protocol/operation class、direction、validity 或 governed deadline、use limit、current OAD、适用 approval、revocation watermark、idempotency、payload Digest、reason 和 expected-current | 各维度保持收缩关系。实际使用分别核授权、适用审批、水位和有效期，已随 OAD 消耗的批准额度不重复扣减 | BC-W0320–BC-W0334 / BC-W0516–BC-W0517 / BC-W0519–BC-W0520 |
+| 899–903 / 1965–1971 | 各角色分别核原输入的适用性和可解析性。purpose、resource、action、Provider binding 或 operation 改变要求新决定 | 对缺失、未知、陈旧、撤销、轮换、替代、过期、耗尽、冲突、跨 lineage、跨 operation、跨 Binding、扩大或不可解析逐项关闭受影响路径 | BC-W0334–BC-W0353 |
+| 905–908 / 1973–1976 | 有限 use 发行阶段比较 exact grant、operation、protected purpose、幂等身份、payload Digest、水位及当前前驱，提交不可变 reservation | 水位或前驱竞争失败不创建可用预留。相同身份改载荷冲突。末额度至多一项预留和物料释放可成功 | BC-W0354–BC-W0361 / BC-W0510–BC-W0511 / BC-W0514 |
+| 908–912 / 1976–1980 | 实际释放前重验 exact current grant 和全部适用原输入、唯一有效 reservation 以及剩余可用额度。成功的获授权物料释放触发该有限 use 的消耗 | 调用尝试或回执无法证明成功释放。原 use writer 凭受保护事实确认一次消费。同身份同载荷只能返回原处置 | BC-W0362–BC-W0366 / BC-W0515–BC-W0528 |
+| 913–917 / 1980–1984 | 确证失败发生于物料释放前，才可提交一次显式 release successor。释放状态不明时保持 reservation 不可用，等待 BP04 对账 | 超时、缓存、时钟和 resolver 观察不成为 grant 的更新、撤销或恢复。结果未知时停止再次解析 | BC-W0367–BC-W0368 |
+| 919–921 / 1986–1988 | 禁止长效明文进入 model、Module、Skill、Sandbox 持久状态、Context、log、telemetry、Audit payload、公共 Application 面及 Blueprint/Contract 事实 | 每个明文出口分别作为必须拒绝的暴露 | BC-W0369–BC-W0378 |
+| 921–925 / 1988–1992 | Adapter/Gateway 可在最小已授权边界执行受保护解析，材料短驻，防诊断导出，执行撤销及清理 | 解析实施者不得发行、扩权、续期或恢复 grant | BC-W0379–BC-W0387 |
+| — / 2009–2012 | Provider 与 secret-store 实现应能在项目自己的授权边界内替换。BP03R3 可加适用 Skill/content 安全谓词 | 实现替换不能移交原授权。分类不能授予 Credential grant 或改写其身份 | BC-W0406–BC-W0407 |
+
+| member04 F4 / ADR 案例原行 | 单独验证的行为 | 既有案例工作 |
+|---|---|---|
+| 993 / 1998 | 精确操作需要指定 CredentialRevision 和资源动作时，可签发保持收缩关系的当前 grant | BC-W0446 |
+| 994 / 1999 | 只有受保护引用时拒绝使用 | BC-W0447 / BC-W0471 |
+| 995 / 2000 | purpose、operation、Binding、resource、action、lineage、version 或撤销水位变化分别要求新决定 | BC-W0448 / BC-W0472 |
+| 996 / 2001 | 历史 Provider 成功只保留观察，尚无当前授权 | BC-W0449 / BC-W0473 |
+| 997 / 2002 | 末额度竞争至多一次成功，双方条件不足时均可失败 | BC-W0450 |
+| 998 / 2003 | 释放状态未知时保持不可用并禁止重复解析 | BC-W0451 |
+| 999 / 2004 | 逐原面拒绝长效明文暴露 | BC-W0452 / BC-W0474 |
+| 1000 / 2005 | 允许 Adapter 在 exact current grant 内实施已准操作，grant 发行仍由原 owner 负责 | BC-W0453 / BC-W0475 |
+
+字段及案例工作可从原工作表反查来源单元。共享案例保两处规范出现及各自
+工作号。原案例均为 `not_executed`，C3 仍为 `open`。CT349 的无材料
+合成关系可复用到相应检查。具体 CredentialRevision 发行者、用链 writer/key、
+原合法解析、真实物料释放与结果对账仍需建设和验证。
+[原工作表](traceability/r36_bp03_core_work.csv) ·
+[原来源表](traceability/r36_bp03_core_sources.csv)

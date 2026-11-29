@@ -1,5 +1,9 @@
 # C2/C3当前收口路径
 
+[CT461 Credential 发行与使用原子追溯](../CT461_R36_CREDENTIAL_ATOMIC_TRACE.md)
+`in_progress`（有限 C2）。核发行与受保护解析的独立职责和适用前置，
+后继继续核 cleanup、原 use writer/key 和实际消费。
+
 [CT460 有限额度与安全干预原子追溯](../CT460_R36_APPROVAL_CONTROL_ATOMIC_TRACE.md)
 `accepted`（有限 C2）。核额度发行与恢复、BP01 控制和 BP03 干预的原边界，
 后继继续核 BP03 Credential/cleanup 及强制 C3 关系。

@@ -1,5 +1,8 @@
 # 实施切片计划索引
 
+[CT450 r36 有限额度 OAD 与消费同提交](CT450_R36_FINITE_OAD_LOCAL_CONSUMPTION.md)
+`in_progress`（有限 C3）。验证 exact authorized OAD、consumed successor 和本地义务同提交。
+
 [CT449 r36 approval reservation 本地原子提交](CT449_R36_APPROVAL_RESERVATION_LOCAL_COMMIT.md)
 `accepted`（有限 C3）。比较额度、同键水位，提交 reservation 和发布义务。
 

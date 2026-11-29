@@ -8,6 +8,7 @@ import re
 import sqlite3
 
 import allocation as a
+import consumption as c
 
 
 PROFILE = 'approval-reservation-local-v1'
@@ -46,6 +47,8 @@ class Receipt:
     remaining: int
     publication: str
     historical_retry: bool = False
+    consumed: int = 0
+    expected_audit: str | None = None
     unresolved: bool = field(default=True, init=False)
     usable: bool = field(default=False, init=False)
 
@@ -94,10 +97,10 @@ def _limit(value):
             and type(value.binding) is a.GrantBinding)
 
 
-def _claim(key, request):
+def _claim(key, request, kind='reserve'):
     return _bytes({
         'allocation': key,
-        'kind': 'reserve',
+        'kind': kind,
         'namespace': request['namespace'],
         'request': request['identity'],
     })
@@ -113,12 +116,14 @@ def _event(key, command, previous, prior):
     if prior is None:
         _need(expected_watermark is None, 'unknown-grant-watermark')
         count = 0
+        consumed = 0
     else:
         old_command, old_receipt = prior
         _need(old_command['reservation']['grant'] == grant
               and old_command['maximum_uses'] == maximum, 'grant-continuity-mismatch')
         _need(expected_watermark == old_receipt.watermark, 'stale-grant-watermark')
         count = maximum - old_receipt.remaining
+        consumed = old_receipt.consumed
     _need(count < maximum, 'grant-capacity-exhausted')
 
     publication = _sha(_bytes({
@@ -131,14 +136,60 @@ def _event(key, command, previous, prior):
         'previous': previous.digest,
         'command': command,
         'reservation_current': reservation['reservation'],
-        'use_state': {'grant': grant, 'watermark': publication, 'consumed': 0,
-                      'outstanding': count + 1, 'remaining': maximum - count - 1},
+        'use_state': {'grant': grant, 'watermark': publication, 'consumed': consumed,
+                      'outstanding': count + 1 - consumed, 'remaining': maximum - count - 1},
         'request_disposition': 'reserved',
         'publication': {'event': publication, 'state': 'pending'},
     })
     _need(len(body) <= MAX_EVENT_BYTES, 'event-size')
     return body, Receipt(Checkpoint(previous.sequence + 1, _sha(body)),
-                         publication, maximum - count - 1, publication)
+                         publication, maximum - count - 1, publication, consumed=consumed)
+
+
+def _consume_event(key, command, previous, prior, original):
+    _need(prior is not None and original is not None, 'unknown-reservation')
+    old_command, previous_receipt = prior
+    reservation_command, reservation_receipt = original
+    _need('authorization' not in reservation_command, 'reservation-already-consumed')
+    reservation = command['reservation']
+    request = command['request']
+    authorization = command['authorization']
+    _need(reservation_command['reservation'] == reservation
+          and reservation_command['request']['actor'] == request['actor']
+          and reservation_command['request']['payload_digest'] == request['payload_digest'],
+          'different-original-reservation')
+    _need(command['reservation_watermark'] == reservation_receipt.watermark
+          and request['expected_watermark'] == previous_receipt.watermark, 'stale-consumption-watermark')
+    maximum = command['maximum_uses']
+    _need(old_command['reservation']['grant'] == reservation['grant']
+          and old_command['maximum_uses'] == maximum, 'grant-continuity-mismatch')
+    outstanding = maximum - previous_receipt.remaining - previous_receipt.consumed
+    _need(outstanding > 0, 'no-outstanding-reservation')
+    publication = _sha(_bytes({
+        'profile': PROFILE, 'key': key, 'previous': previous.digest, 'command': command,
+    }))
+    audit = _sha(_bytes({'publication': publication, 'kind': 'expected-audit'})) if authorization['audit_required'] else None
+    body = _bytes({
+        'profile': PROFILE,
+        'key': key,
+        'sequence': previous.sequence + 1,
+        'previous': previous.digest,
+        'command': command,
+        'reservation_current': command['successor'],
+        'oad_current': authorization['oad']['oad'],
+        'use_state': {'grant': reservation['grant'], 'watermark': publication,
+                      'consumed': previous_receipt.consumed + 1, 'outstanding': outstanding - 1,
+                      'remaining': previous_receipt.remaining},
+        'request_disposition': 'authorized',
+        'publication': {'event': publication, 'state': 'pending'},
+        'expected_audit': None if audit is None else {
+            'event': audit, 'destination': 'Audit Append Authority', 'state': 'pending',
+        },
+    })
+    _need(len(body) <= MAX_EVENT_BYTES, 'event-size')
+    return body, Receipt(Checkpoint(previous.sequence + 1, _sha(body)), publication,
+                         previous_receipt.remaining, publication,
+                         consumed=previous_receipt.consumed + 1, expected_audit=audit)
 
 
 class ReservationStore:
@@ -201,7 +252,7 @@ class ReservationStore:
                           (MAX_EVENTS + 1,)).fetchall()
         _need(len(rows) <= MAX_EVENTS, 'history-budget')
         history = [self.root]
-        grants, reservations, claims = {}, {}, {}
+        grants, reservations, claims, oads = {}, {}, {}, set()
         for ordinal, claim, raw in rows:
             _need(ordinal == len(history), 'history-sequence')
             try:
@@ -211,29 +262,43 @@ class ReservationStore:
                 grant_key = _bytes(reservation['grant']['identity'])
                 reservation_id = _bytes(reservation['reservation']['identity'])
                 _need(reservation['key'] == self._wire_key, 'history-allocation')
-                _need(claim == _claim(self._wire_key, command['request'])
-                      and claim not in claims and reservation_id not in reservations, 'history-claim')
-                expected, receipt = _event(self._wire_key, command, history[-1], grants.get(grant_key))
+                kind = 'oad' if 'authorization' in command else 'reserve'
+                _need(claim == _claim(self._wire_key, command['request'], kind)
+                      and claim not in claims, 'history-claim')
+                if kind == 'oad':
+                    oad_id = _bytes(command['authorization']['oad']['oad']['identity'])
+                    _need(oad_id not in oads, 'oad-identity-already-claimed')
+                    expected, receipt = _consume_event(
+                        self._wire_key, command, history[-1],
+                        grants.get(grant_key), reservations.get(reservation_id),
+                    )
+                    oads.add(oad_id)
+                else:
+                    _need(reservation_id not in reservations, 'history-reservation-claim')
+                    expected, receipt = _event(self._wire_key, command, history[-1], grants.get(grant_key))
             except (KeyError, TypeError, UnicodeError, json.JSONDecodeError) as exc:
                 raise ReservationRejected('history-event') from exc
             _need(raw == expected, 'history-event')
             history.append(receipt.checkpoint)
             claims[claim] = (command, receipt)
             grants[grant_key] = (command, receipt)
-            reservations[reservation_id] = receipt.watermark
+            reservations[reservation_id] = (command, receipt)
 
         _need(db.execute('SELECT allocation, cut FROM main.approval_meta LIMIT 2').fetchall()
               == [(_bytes(self._wire_key), history[-1].digest)], 'history-cut')
         self._check_rows('approval_grant_current',
                          {(key, receipt.watermark) for key, (_, receipt) in grants.items()})
-        self._check_rows('approval_reservation_current', set(reservations.items()))
-        self._check_rows('approval_publication',
-                         {(receipt.publication, 'pending') for _, receipt in claims.values()})
+        self._check_rows('approval_reservation_current',
+                         {(key, receipt.watermark) for key, (_, receipt) in reservations.items()})
+        obligations = {(receipt.publication, 'pending') for _, receipt in claims.values()}
+        obligations.update((receipt.expected_audit, 'pending') for _, receipt in claims.values()
+                           if receipt.expected_audit is not None)
+        self._check_rows('approval_publication', obligations, maximum=2 * MAX_EVENTS)
         return history, grants, reservations, claims
 
-    def _check_rows(self, table, expected):
+    def _check_rows(self, table, expected, *, maximum=MAX_EVENTS):
         rows = self.connection.execute('SELECT * FROM main.' + table + ' LIMIT ?',
-                                       (MAX_EVENTS + 1,)).fetchall()
+                                       (maximum + 1,)).fetchall()
         _need(len(rows) == len(expected) and set(rows) == expected, 'history-' + table)
 
     @staticmethod
@@ -277,7 +342,6 @@ class ReservationStore:
         claim = _claim(self._wire_key, command['request'])
         grant_key = _bytes(command['reservation']['grant']['identity'])
         reservation_id = _bytes(command['reservation']['reservation']['identity'])
-        db = self.connection
         with self._transaction(write=True):
             history, grants, reservations, claims = self._checked_history()
             self._known_checkpoint(history, checkpoint)
@@ -288,33 +352,111 @@ class ReservationStore:
             _need(reservation_id not in reservations, 'reservation-identity-already-claimed')
             _need(len(history) <= MAX_EVENTS, 'history-budget')
             body, receipt = _event(self._wire_key, command, history[-1], grants.get(grant_key))
-            db.execute('INSERT INTO main.approval_events VALUES (?,?,?)',
-                       (receipt.checkpoint.sequence, claim, body))
-            db.execute('''INSERT INTO main.approval_grant_current VALUES (?,?)
-                ON CONFLICT(grant_key) DO UPDATE SET event=excluded.event''', (grant_key, receipt.watermark))
-            db.execute('INSERT INTO main.approval_reservation_current VALUES (?,?)',
-                       (reservation_id, receipt.watermark))
-            db.execute("INSERT INTO main.approval_publication VALUES (?, 'pending')",
-                       (receipt.publication,))
-            updated = db.execute('UPDATE main.approval_meta SET cut=? WHERE allocation=? AND cut=?',
-                                 (receipt.checkpoint.digest, _bytes(self._wire_key), history[-1].digest))
-            _need(updated.rowcount == 1 and self._history()[0][-1] == receipt.checkpoint, 'commit-cut')
+            self._persist(claim, body, receipt, grant_key, reservation_id, history[-1])
         self._observed_checkpoint = receipt.checkpoint
         return receipt
 
-    def recover(self, request, reservation, *, checkpoint, original_maximum_uses, original_governance):
-        """Retrieve a historical result using the original inputs and an independent local cut."""
+    def _consumption_fields(self, command, request, reservation, authorization, successor, reservation_watermark):
+        _need(c.valid(authorization) and authorization.oad.key == self.key
+              and authorization.oad.boundary == reservation.boundary
+              and authorization.oad.reservation == reservation.reservation
+              and authorization.oad.grant == reservation.grant, 'authorization-content')
+        _need(authorization.actor == request.actor and authorization.payload_digest == request.payload_digest,
+              'authorization-request-mismatch')
+        _need(c.valid_successor(successor, reservation.reservation, authorization.oad.oad),
+              'consumed-successor')
+        _need(_digest(reservation_watermark), 'reservation-watermark')
+        return command | {
+            'authorization': json.loads(_bytes(asdict(authorization))),
+            'successor': asdict(successor),
+            'reservation_watermark': reservation_watermark,
+        }
+
+    def consume(self, request, reservation, *, checkpoint, expected_request, assignment_expected,
+                assignment_observed, expected_limit, observed_limit, expected_authorization,
+                observed_authorization, successor, reservation_watermark):
+        """Atomically record one eligible finite-use OAD and its consumed successor."""
+        command = self._command(
+            request, reservation, expected_request=expected_request,
+            assignment_expected=assignment_expected, assignment_observed=assignment_observed,
+            expected_limit=expected_limit, observed_limit=observed_limit,
+        )
+        _need(c.valid(expected_authorization) and c.valid(observed_authorization)
+              and expected_authorization == observed_authorization, 'authorization-selection')
+        checked = a.bind_oad(
+            reservation.boundary, assignment_expected, assignment_observed, observed_authorization.oad,
+            expected_finite=True, observed_finite=True, grant_expected=expected_limit.binding,
+            grant_observed=observed_limit.binding, reservation_expected=reservation,
+            reservation_observed=reservation,
+        )
+        _need(checked.key == self.key, checked.reason)
+        command = self._consumption_fields(
+            command, request, reservation, observed_authorization, successor, reservation_watermark,
+        )
+        claim = _claim(self._wire_key, command['request'], 'oad')
+        grant_key = _bytes(command['reservation']['grant']['identity'])
+        reservation_id = _bytes(command['reservation']['reservation']['identity'])
+        with self._transaction(write=True):
+            history, grants, reservations, claims = self._checked_history()
+            self._known_checkpoint(history, checkpoint)
+            if claim in claims:
+                old_command, receipt = claims[claim]
+                _need(command == old_command, 'request-payload-conflict')
+                return replace(receipt, historical_retry=True)
+            _need(len(history) <= MAX_EVENTS, 'history-budget')
+            body, receipt = _consume_event(
+                self._wire_key, command, history[-1], grants.get(grant_key), reservations.get(reservation_id),
+            )
+            self._persist(claim, body, receipt, grant_key, reservation_id, history[-1])
+        self._observed_checkpoint = receipt.checkpoint
+        return receipt
+
+    def _persist(self, claim, body, receipt, grant_key, reservation_id, previous):
+        db = self.connection
+        db.execute('INSERT INTO main.approval_events VALUES (?,?,?)',
+                   (receipt.checkpoint.sequence, claim, body))
+        db.execute('''INSERT INTO main.approval_grant_current VALUES (?,?)
+            ON CONFLICT(grant_key) DO UPDATE SET event=excluded.event''', (grant_key, receipt.watermark))
+        db.execute('''INSERT INTO main.approval_reservation_current VALUES (?,?)
+            ON CONFLICT(reservation) DO UPDATE SET event=excluded.event''',
+                   (reservation_id, receipt.watermark))
+        db.execute("INSERT INTO main.approval_publication VALUES (?, 'pending')",
+                   (receipt.publication,))
+        if receipt.expected_audit is not None:
+            db.execute("INSERT INTO main.approval_publication VALUES (?, 'pending')",
+                       (receipt.expected_audit,))
+        updated = db.execute('UPDATE main.approval_meta SET cut=? WHERE allocation=? AND cut=?',
+                             (receipt.checkpoint.digest, _bytes(self._wire_key), previous.digest))
+        _need(updated.rowcount == 1 and self._history()[0][-1] == receipt.checkpoint, 'commit-cut')
+
+    def _original_command(self, request, reservation, original_maximum_uses, original_governance):
         _need(_request(request) and a._reservation(reservation) and reservation.key == self.key
               and reservation.disposition == 'reserved', 'historical-request')
         _need(type(original_maximum_uses) is int and 0 <= original_maximum_uses <= MAX_EVENTS
               and a._ref(original_governance, a.AUTHORIZATION, a.GOVERNANCE), 'historical-grant-or-governance')
-        command = {
+        return {
             'request': asdict(request),
             'reservation': asdict(reservation),
             'maximum_uses': original_maximum_uses,
             'governance': asdict(original_governance),
         }
-        claim = _claim(self._wire_key, command['request'])
+
+    def recover(self, request, reservation, *, checkpoint, original_maximum_uses, original_governance):
+        """Retrieve an original reservation using its immutable inputs and an independent local cut."""
+        command = self._original_command(request, reservation, original_maximum_uses, original_governance)
+        return self._recover_command(command, checkpoint, 'reserve')
+
+    def recover_consumption(self, request, reservation, *, checkpoint, original_maximum_uses,
+                            original_governance, authorization, successor, reservation_watermark):
+        """Retrieve the original OAD result and obligations without retaking its use."""
+        command = self._original_command(request, reservation, original_maximum_uses, original_governance)
+        command = self._consumption_fields(
+            command, request, reservation, authorization, successor, reservation_watermark,
+        )
+        return self._recover_command(command, checkpoint, 'oad')
+
+    def _recover_command(self, command, checkpoint, kind):
+        claim = _claim(self._wire_key, command['request'], kind)
         with self._transaction(write=False):
             history, _, _, claims = self._checked_history()
             _need(_valid_checkpoint(checkpoint) and history[-1] == checkpoint,

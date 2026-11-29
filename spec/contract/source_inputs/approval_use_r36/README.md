@@ -31,7 +31,7 @@ mise exec python@3.13.16 -- python3.13 -I -S -B -c 'import sys, unittest; from p
 ## Owner-local reservation commit
 
 `ReservationStore` accepts an assigned SQLite connection and one selected
-Operation Authorization key. The bounded profile stores up to 64 reservation
+Operation Authorization key. The bounded profile stores up to 64 local
 events and admits source bounds within the same limit. The caller supplies an
 independently selected local history checkpoint, the exact request, matching
 grant limit observations, and the allocation premises from CT448. An explicit
@@ -60,3 +60,22 @@ currentness proof, consume or release, actual publication, physical durability,
 lawful reads and authorization require their independent evidence.
 
 [CT449](../../../../plans/CT449_R36_APPROVAL_RESERVATION_LOCAL_COMMIT.md)
+
+## Finite authorization and consumption
+
+`consume` compares independently selected and observed authorization content,
+including the exact OAD Ref and Digest, actor, payload, current inputs,
+governance, and source ordering for this finite profile. The transaction checks
+one reserved predecessor and the grant's current watermark. It stores the
+authorized OAD, immutable consumed successor, updated use-state and current
+slots, request disposition and pending publication. When the selected
+authorization requires audit, the commit also retains a pending obligation to
+the Audit Append Authority. Earlier reservation events use the same encoding.
+
+`recover_consumption` verifies the independently selected local cut and returns
+the immutable original disposition and obligations within one read transaction.
+A recovery receipt carries no new use eligibility. Real source ordering,
+authentication, release, actual publication, audit append and physical
+durability require independent evidence.
+
+[CT450](../../../../plans/CT450_R36_FINITE_OAD_LOCAL_CONSUMPTION.md)

@@ -230,6 +230,11 @@ SQLite 验证 OU36-K03–K06 的 reservation 路径。以独立选择的本地 h
 和原 grant 为前置，比较额度、记录五成员及历史发布义务。实际原 grant 及其 current、
 consume/release、真实持久性和传输分别待验收。
 
+[CT450](../CT450_R36_FINITE_OAD_LOCAL_CONSUMPTION.md)（有限 C3）接续
+OU36-K07/K08/K11。限定本地 SQLite 和独立选定的合成顺序观察。提交 exact
+authorized OAD、consumed successor、独立状态及义务，历史恢复保原结果。
+实际 grant/current、撤销排序、release、合法读取、AuditRecord 和物理持久性待验。
+
 ## A1–A15与旧证据
 
 work表逐条保留member04:850–864与BP03-002-R2:1905–1919的同一15要求，各自

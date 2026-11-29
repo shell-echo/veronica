@@ -1,7 +1,7 @@
 # 实施切片计划索引
 
 [CT462 r36 cleanup 执行者与授权追溯](CT462_R36_CLEANUP_AUTHORIZATION_TRACE.md)
-`in_progress`（有限 C2）。核执行者、创建 Binding、最终授权和迟到读取。
+`accepted`（有限 C2）。14 行关联 88 项工作，独立复审均为 0/0/0。
 
 [CT461 r36 Credential 发行与使用原子追溯](CT461_R36_CREDENTIAL_ATOMIC_TRACE.md)
 `accepted`（有限 C2）。21 行关联 142 项工作，独立复审均为 0/0/0。

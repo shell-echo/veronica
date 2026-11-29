@@ -1,7 +1,7 @@
 # C2/C3当前收口路径
 
 [CT462 cleanup 执行者与授权追溯](../CT462_R36_CLEANUP_AUTHORIZATION_TRACE.md)
-`in_progress`（有限 C2）。核身份、技术 Binding、最终授权、endpoint 与迟到读取。
+`accepted`（有限 C2）。核身份、技术 Binding、最终授权、endpoint 与迟到读取。
 
 [CT461 Credential 发行与使用原子追溯](../CT461_R36_CREDENTIAL_ATOMIC_TRACE.md)
 `accepted`（有限 C2）。核发行与受保护解析的独立职责和适用前置，

@@ -17,13 +17,13 @@
 - **当前续作** CT453–CT455 已接受同键 OAD 发行及本地限制的有限关系。
   CT456 已补 BP00 初始身份和委任边界。CT457 与 CT458 已补 OAD 后继
   和消费前本地复核。CT459 登记完整 r36 的 125 个引文差集行。CT460
-  已核有限额度、控制命令和安全干预，CT461 已核 Credential 发行与使用。后继核 cleanup，再继续
-  全域逐原子反查和 BP04 实际消费边界。
+  已核有限额度、控制命令和安全干预，CT461 已核 Credential 发行与使用，CT462
+  已核 cleanup 执行者与授权。后继继续全域逐原子反查和 BP04 实际消费边界。
   见[当前收口路径](plans/contract_foundation/C2_C3_COMPLETION_PATH.md)。
 
 [CT462 r36 cleanup 执行者与授权追溯](plans/CT462_R36_CLEANUP_AUTHORIZATION_TRACE.md)
-`in_progress`（有限 C2）。核受治理 cleanup 的身份、两道授权、技术 Binding
-及实际效果边界。
+`accepted`（有限 C2）。14 行关联 88 项既有工作，核 cleanup 身份、两道授权、
+技术 Binding 及实际效果边界。两位独立 reviewer 复审均为 0/0/0。
 
 [CT461 r36 Credential 发行与使用原子追溯](plans/CT461_R36_CREDENTIAL_ATOMIC_TRACE.md)
 `accepted`（有限 C2）。21 行关联 142 项既有工作，核 Credential 原载体、

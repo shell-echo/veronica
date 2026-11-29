@@ -3,17 +3,16 @@
 ## 交接摘要（2026-11-29，供跨机续作）
 
 - **C2** 已处置 8,600/8,600 原父基线。CT355–CT367 共 13 个切片 accepted，32 张处置表。
-- **C3 limited reference-model** 当前已接受 CT368–CT432 共 65 片。所有父仍 `open` /
-  `not_executed`。各切片报告其覆盖状态与测试，跨域余量由原父 ID 和实际矩阵行去重求差。
+- **C3 limited reference-model** CT368–CT433 共 66 片 accepted。所有 8,600 父仍
+  `open` / `not_executed`。各切片报告覆盖状态与测试，跨域余量由原父 ID 和实际矩阵行去重求差。
 - **边界** 当前切片交付为 shape-only fixture 与矩阵入口。真实 source/current、合法读取、
   持久或物理事务、fencing、runtime/Gate、C4–C7 与生产成熟度仍待后继验收。
 - **验证** 默认 Python 3.9 运行定向测试，逐行对齐 CSV，并核对七文件白名单与四页计数。
   每个候选由两位独立只读 reviewer 审查。P1/P2 归零后接受，P3 记入计划。
-- **矩阵进度** 已接受矩阵仍缺 274 个唯一父。CT433 正在处理 BP00 package/ADR 的 206 个父，
-  接受后剩余 68 个。剩余范围为 BP00 OAD/use 11 父、BP05 scenario 55 父和 R30 Grant c3-meta 2 父。
+- **矩阵进度** 归档的 accepted 矩阵仍缺 68 个唯一父。剩余范围为 BP00 OAD/use 11 父、BP05 scenario 55 父和 R30 Grant c3-meta 2 父。
 
 [CT433 BP00 package/ADR shape-only C3 reference model](plans/CT433_BP00_PACKAGE_C3.md)
-`in_progress`（limited reference-model C3）。206 父（0 encoded / 0 partial / 206 out），3 个 shape-only fixture 测试。
+`accepted`（limited reference-model C3）。206 父（0 encoded / 0 partial / 206 out），3 个 shape-only fixture 测试。
 
 [CT432 bp01 remaining shape-only C3 reference model](plans/CT432_BP01_ORIGINAL_C3.md)
 `accepted`（limited reference-model C3；C3 全域 open）：bp01 余 312 父的 entry-only shape fixture

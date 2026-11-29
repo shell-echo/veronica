@@ -119,3 +119,34 @@ CT215 的义务和案例保留原锚点，以下逐行指向这些既有记录�
 `not_executed`。先前拟 Lineage seed 校验提供有限内容入口，当前委任、身份
 原来源、合法披露和实际写入各有独立前置。
 [拟 Lineage seed 入口](LINEAGE_INITIAL_SEED_INPUT.md)
+
+## CT463 OAD 读取与 Grant 写入权威
+
+member01 第 67–73 行规定受保护 OAD 读取的各原 owner。第 77–86 行规定
+CapabilityGrant 与 BP01 执行隔离。第 75 行为章节标题。member04 的
+Operation Authorization allocation 单独规定 OAD 和 approval-use 的共同 key。
+[CT463 计划](../CT463_R36_BP00_OAD_READ_GRANT_OWNERSHIP_TRACE.md) ·
+[member01](../../spec/blueprint/revisions/veronica-blueprint-kernel-v1-revision-0036/01_STABLE_KERNEL_AND_FACT_OWNERSHIP.md#L67) ·
+[member04](../../spec/blueprint/revisions/veronica-blueprint-kernel-v1-revision-0036/04_SECURITY_TENANCY_AND_DATA_GOVERNANCE.md) ·
+[member06](../../spec/blueprint/revisions/veronica-blueprint-kernel-v1-revision-0036/06_DATA_CONVERSATION_MEMORY_AND_DELETION_GOVERNANCE.md)
+
+| member01 原行 | 当前责任与消费阶段 | 单独拒绝或保持结果 | 既有工作 |
+|---|---|---|---|
+| 67–68 | BP03 在既有 scope 内治理版本化 source-trust/read policy。BP03 独占 OAD 的 committed identity 和本地 restriction/currentness。A/B 分别消费两类当前输入 | OAD 决定不能自选 read policy，已获准读取也不改变原决定 | OR-W0001 / OR-W0002 / OR-W0005 |
+| 68–69 | Lineage 在 A/B 准入前独立认证既有 reader 及其精确 lineage 和当前身份 | BP03、reader 自述或已有 Handling 不能认证身份，身份单独不授读权 | OR-W0008 / OR-W0042 |
+| 69–70 | 各原 owner 认证自己的事实与 proof，按实际披露检查本方当前限制。BP03 当前 policy 与原 owner 披露约束各核 reader、lineage、目标、动作、purpose、representation、destination、environment 和 request | 任一适用输入缺失、失效或错配，停止受影响披露。BP03 不代写 Lineage、分类或 Handling | OR-W0003 / OR-W0065–OR-W0082 |
+| 70–71 | A/B 依独立根。first trust、source mapping、policy、rotation 和 revocation 均有各自的治理授权与原边界 | 所求 OAD 或未准入读取的结果不能成为自身治理根，待验证输出不能补前置 | OR-W0026–OR-W0034 |
+| 70–73 | A 保留封闭控制读取，B 核原生 OAD 表示的完整 Handling 和 current。普通 operation 沿原 predicate→Handling→final OAD→executor | 同 host 不能合并 owner，正向 Handling 不能代另一原输入。该 profile 不新增 Kernel type、公开面、业务 grant 或真实 source service | OR-W0004–OR-W0007 / OR-W0152 |
+| 77–79 | BP03 grant key 包含 grant domain、适用产品 lineage 和 exact WorkOrder identity。BP01 执行用自身 key | 即便 WorkOrder identity 相同，仍拒绝跨域 key 互换 | RG-W0020–RG-W0023 |
+| 79–81 | 同一 BP03 key 下一个 WorkOrder grant 和每个 AgentRun grant 有独立 current slot | 不用一个 WorkOrder 全局头替代兄弟 Run grant 的当前状态 | RG-W0024 / RG-W0025 |
+| 81–84 | BP01 独占执行身份 claim 及 WorkOrder/root 或 child 创建。BP03 只提交 grant 事实 | 每个 owner 只写自己的事实，共享进程或存储不合并事务 | RG-W0003 / RG-W0004 |
+| 84–86 | planned-target 按 member04 的顺序与原 source 条件处理。Grant key 与 Operation Authorization allocation key 分开。后者承载本地 OAD/current 与 approval-use 串行 | 不从原 grant key 或共址推 use writer，不把未来目标或授权作为自己的前置 | RG-W0236 / OU36-K01 / OU36-K03 |
+
+OR-W0001–0008 与 OR-W0042 等从 [OAD 工作表](traceability/r36_r31_oad_work.csv)
+反查 [原来源](traceability/r36_r31_oad_sources.csv) 和各自阶段。原授权与读取
+相互独立。Grant 及 OAD/use 通过各自工作表定位，保持原适用分支、原 C3
+`open` 与案例 `not_executed`。真实来源、A/B 合法披露和实际消费仍待各自验证。
+[Grant 工作表](traceability/r36_r30_grant_work.csv) ·
+[Grant 来源表](traceability/r36_r30_grant_sources.csv) ·
+[OAD/use 工作表](traceability/r36_oad_use_work.csv) ·
+[OAD/use 来源表](traceability/r36_oad_use_sources.csv)

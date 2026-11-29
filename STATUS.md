@@ -21,6 +21,9 @@
   已核 cleanup 执行者与授权。后继继续全域逐原子反查和 BP04 实际消费边界。
   见[当前收口路径](plans/contract_foundation/C2_C3_COMPLETION_PATH.md)。
 
+[CT463 r36 BP00 OAD 读取与 Grant 写入权威](plans/CT463_R36_BP00_OAD_READ_GRANT_OWNERSHIP_TRACE.md)
+`in_progress`（有限 C2）。核独立原 source、读取责任和 Grant、BP01、OAD/use 写入边界。
+
 [CT462 r36 cleanup 执行者与授权追溯](plans/CT462_R36_CLEANUP_AUTHORIZATION_TRACE.md)
 `accepted`（有限 C2）。14 行关联 88 项既有工作，核 cleanup 身份、两道授权、
 技术 Binding 及实际效果边界。两位独立 reviewer 复审均为 0/0/0。

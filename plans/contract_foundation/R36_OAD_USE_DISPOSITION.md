@@ -239,6 +239,11 @@ authorized OAD、consumed successor、独立状态及义务，历史恢复保原
 的显式 release、原水位、与消费竞争及发布义务的本地恢复。已 consumed 的额度继续计入
 use-state。真实来源、完整非正向 OAD、物理持久性和外部消费另验。
 
+[CT452](../CT452_R36_NONPOSITIVE_OAD_LOCAL_COMMIT.md)（有限 C3）接续 OU36-K03/
+K06/K09/K11 与 A7，记录私有 denied/unresolved OAD及其待发布义务。与正向
+发行共享同一 OAD claim，保持 reservation 和 grant 原水位，后续显式 release
+仍独立比较原状态。无有限额度的发行与其它非正向分支另验。
+
 ## A1–A15与旧证据
 
 work表逐条保留member04:850–864与BP03-002-R2:1905–1919的同一15要求，各自

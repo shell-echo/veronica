@@ -98,3 +98,20 @@ release can be recovered against an independently selected local cut with
 and physical durability require their separate evidence.
 
 [CT451](../../../../plans/CT451_R36_APPROVAL_RELEASE_LOCAL_COMMIT.md)
+
+## Nonpositive local dispositions
+
+`record_nonpositive` records an exact denied or unresolved OAD against a
+still-reserved finite-use input in the selected allocation. It checks the
+independently selected outcome and private reason reference. This profile
+requires an explicit audit applicability observation of false. The OAD shares
+request and identity claims with the authorized OAD workflow and retains
+its own local current reference and pending publication. The prior grant and
+reservation watermarks remain available to the separate explicit release path.
+
+`recover_nonpositive` requires the original inputs and independently selected
+local cut. It returns the original historical disposition and obligation.
+Real authorization evaluation, actual disclosure, other applicability branches,
+external delivery and physical durability require their own validation.
+
+[CT452](../../../../plans/CT452_R36_NONPOSITIVE_OAD_LOCAL_COMMIT.md)

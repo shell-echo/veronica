@@ -1,5 +1,8 @@
 # 实施切片计划索引
 
+[CT452 r36 非正向 OAD 本地记录](CT452_R36_NONPOSITIVE_OAD_LOCAL_COMMIT.md)
+`in_progress`（有限 C3）。验证 denied/unresolved OAD 的原日志及显式 release 顺序。
+
 [CT451 r36 approval release 本地原子提交](CT451_R36_APPROVAL_RELEASE_LOCAL_COMMIT.md)
 `accepted`（有限 C3）。验证未消费 reservation 的显式 release 和同键竞争。
 

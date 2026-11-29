@@ -10,6 +10,7 @@ import sqlite3
 import allocation as a
 import consumption as c
 import release as r
+import nonpositive as n
 
 
 PROFILE = 'approval-reservation-local-v1'
@@ -50,6 +51,17 @@ class Receipt:
     historical_retry: bool = False
     consumed: int = 0
     expected_audit: str | None = None
+    unresolved: bool = field(default=True, init=False)
+    usable: bool = field(default=False, init=False)
+
+
+@dataclass(frozen=True)
+class OADReceipt:
+    checkpoint: Checkpoint
+    publication: str
+    outcome: str
+    historical_retry: bool = False
+    expected_audit: None = field(default=None, init=False)
     unresolved: bool = field(default=True, init=False)
     usable: bool = field(default=False, init=False)
 
@@ -266,6 +278,52 @@ def _release_event(key, command, previous, prior, original):
                          grant_receipt.remaining + 1, publication, consumed=grant_receipt.consumed)
 
 
+def _nonpositive_event(key, command, previous, prior, original):
+    _need(set(command) == {'request', 'reservation', 'maximum_uses', 'governance', 'nonpositive'},
+          'history-nonpositive-fields')
+    maximum = command['maximum_uses']
+    _need(type(maximum) is int and 0 <= maximum <= MAX_EVENTS, 'history-nonpositive-limit')
+    _need(a._ref(c.read_ref(command['governance']), a.AUTHORIZATION, a.GOVERNANCE),
+          'history-nonpositive-governance')
+    _need(prior is not None and original is not None, 'unknown-reservation')
+    grant_command, grant_receipt = prior
+    reservation_command, _ = original
+    _need('authorization' not in reservation_command and 'release' not in reservation_command,
+          'reservation-not-reserved')
+    reservation = command['reservation']
+    request = command['request']
+    decision = n.read_decision(command['nonpositive'])
+    _need(n.valid(decision) and command['nonpositive']['oad']['key'] == key
+          and command['nonpositive']['oad']['boundary'] == reservation['boundary']
+          and command['nonpositive']['oad']['grant'] == reservation['grant']
+          and command['nonpositive']['oad']['reservation'] == reservation['reservation'],
+          'nonpositive-decision')
+    _need(command['nonpositive']['actor'] == request['actor']
+          and command['nonpositive']['request_namespace'] == request['namespace']
+          and command['nonpositive']['request_identity'] == request['identity']
+          and command['nonpositive']['payload_digest'] == request['payload_digest'], 'nonpositive-request-mismatch')
+    _need(reservation_command['reservation'] == reservation
+          and reservation_command['request']['actor'] == request['actor']
+          and reservation_command['request']['payload_digest'] == request['payload_digest'],
+          'different-original-reservation')
+    _need(grant_command['reservation']['grant'] == reservation['grant']
+          and grant_command['maximum_uses'] == maximum, 'grant-continuity-mismatch')
+    _need(request['expected_watermark'] == grant_receipt.watermark, 'stale-observation-watermark')
+
+    publication = _sha(_bytes({
+        'profile': PROFILE, 'key': key, 'previous': previous.digest, 'command': command,
+    }))
+    body = _bytes({
+        'profile': PROFILE, 'key': key, 'sequence': previous.sequence + 1,
+        'previous': previous.digest, 'command': command,
+        'oad_current': command['nonpositive']['oad']['oad'],
+        'request_disposition': decision.outcome,
+        'publication': {'event': publication, 'state': 'pending'},
+    })
+    _need(len(body) <= MAX_EVENT_BYTES, 'event-size')
+    return body, OADReceipt(Checkpoint(previous.sequence + 1, _sha(body)), publication, decision.outcome)
+
+
 class ReservationStore:
     """Commit approval-use transitions on an assigned connection."""
 
@@ -336,7 +394,7 @@ class ReservationStore:
                 grant_key = _bytes(reservation['grant']['identity'])
                 reservation_id = _bytes(reservation['reservation']['identity'])
                 _need(reservation['key'] == self._wire_key, 'history-allocation')
-                kind = 'oad' if 'authorization' in command else 'reserve'
+                kind = 'oad' if 'authorization' in command or 'nonpositive' in command else 'reserve'
                 if 'release' in command:
                     kind = 'release'
                 typed_reservation = c.read_reservation(reservation)
@@ -350,9 +408,11 @@ class ReservationStore:
                 _need(claim == _claim(self._wire_key, command['request'], kind)
                       and claim not in claims, 'history-claim')
                 if kind == 'oad':
-                    oad_id = _bytes(command['authorization']['oad']['oad']['identity'])
+                    field = 'nonpositive' if 'nonpositive' in command else 'authorization'
+                    oad_id = _bytes(command[field]['oad']['oad']['identity'])
                     _need(oad_id not in oads, 'oad-identity-already-claimed')
-                    expected, receipt = _consume_event(
+                    apply_event = _nonpositive_event if field == 'nonpositive' else _consume_event
+                    expected, receipt = apply_event(
                         self._wire_key, command, history[-1],
                         grants.get(grant_key), reservations.get(reservation_id),
                     )
@@ -373,8 +433,9 @@ class ReservationStore:
             _need(raw == expected, 'history-event')
             history.append(receipt.checkpoint)
             claims[claim] = (command, receipt)
-            grants[grant_key] = (command, receipt)
-            reservations[reservation_id] = (command, receipt)
+            if 'nonpositive' not in command:
+                grants[grant_key] = (command, receipt)
+                reservations[reservation_id] = (command, receipt)
 
         _need(db.execute('SELECT allocation, cut FROM main.approval_meta LIMIT 2').fetchall()
               == [(_bytes(self._wire_key), history[-1].digest)], 'history-cut')
@@ -547,15 +608,45 @@ class ReservationStore:
             'reservation_watermark': reservation_watermark,
         }
 
+    def record_nonpositive(self, request, reservation, *, checkpoint, expected_request, assignment_expected,
+                           assignment_observed, original_maximum_uses, expected_decision, observed_decision):
+        _need(_request(expected_request) and expected_request == request, 'request-observation-drift')
+        _need(a._reservation(reservation), 'typed-reservation-binding')
+        selected = a.select_assignment(reservation.boundary, assignment_expected, assignment_observed)
+        _need(selected.key == self.key, selected.reason)
+        _need(n.valid(expected_decision) and n.valid(observed_decision)
+              and expected_decision == observed_decision, 'nonpositive-selection')
+        command = self._original_command(
+            request, reservation, original_maximum_uses, assignment_expected.governance,
+        ) | {'nonpositive': asdict(observed_decision)}
+        claim = _claim(self._wire_key, command['request'], 'oad')
+        grant_key = _bytes(command['reservation']['grant']['identity'])
+        reservation_id = _bytes(command['reservation']['reservation']['identity'])
+        with self._transaction(write=True):
+            history, grants, reservations, claims = self._checked_history()
+            self._known_checkpoint(history, checkpoint)
+            if claim in claims:
+                old_command, receipt = claims[claim]
+                _need(_bytes(command) == _bytes(old_command), 'request-payload-conflict')
+                return replace(receipt, historical_retry=True)
+            _need(len(history) <= MAX_EVENTS, 'history-budget')
+            body, receipt = _nonpositive_event(
+                self._wire_key, command, history[-1], grants.get(grant_key), reservations.get(reservation_id),
+            )
+            self._persist(claim, body, receipt, None, None, history[-1])
+        self._observed_checkpoint = receipt.checkpoint
+        return receipt
+
     def _persist(self, claim, body, receipt, grant_key, reservation_id, previous):
         db = self.connection
         db.execute('INSERT INTO main.approval_events VALUES (?,?,?)',
                    (receipt.checkpoint.sequence, claim, body))
-        db.execute('''INSERT INTO main.approval_grant_current VALUES (?,?)
-            ON CONFLICT(grant_key) DO UPDATE SET event=excluded.event''', (grant_key, receipt.watermark))
-        db.execute('''INSERT INTO main.approval_reservation_current VALUES (?,?)
-            ON CONFLICT(reservation) DO UPDATE SET event=excluded.event''',
-                   (reservation_id, receipt.watermark))
+        if grant_key is not None:
+            db.execute('''INSERT INTO main.approval_grant_current VALUES (?,?)
+                ON CONFLICT(grant_key) DO UPDATE SET event=excluded.event''', (grant_key, receipt.watermark))
+            db.execute('''INSERT INTO main.approval_reservation_current VALUES (?,?)
+                ON CONFLICT(reservation) DO UPDATE SET event=excluded.event''',
+                       (reservation_id, receipt.watermark))
         db.execute("INSERT INTO main.approval_publication VALUES (?, 'pending')",
                    (receipt.publication,))
         if receipt.expected_audit is not None:
@@ -597,6 +688,12 @@ class ReservationStore:
         command = self._original_command(request, reservation, original_maximum_uses, original_governance)
         command = self._release_fields(command, decision, successor, reservation_watermark)
         return self._recover_command(command, checkpoint, 'release')
+
+    def recover_nonpositive(self, request, reservation, *, checkpoint, original_maximum_uses,
+                            original_governance, decision):
+        _need(n.valid(decision), 'nonpositive-history-inputs')
+        command = self._original_command(request, reservation, original_maximum_uses, original_governance)
+        return self._recover_command(command | {'nonpositive': asdict(decision)}, checkpoint, 'oad')
 
     def _recover_command(self, command, checkpoint, kind):
         claim = _claim(self._wire_key, command['request'], kind)

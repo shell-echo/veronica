@@ -1,5 +1,9 @@
 # C2/C3当前收口路径
 
+[CT452 非正向 OAD 本地记录](../CT452_R36_NONPOSITIVE_OAD_LOCAL_COMMIT.md)
+`in_progress`（有限 C3）。核同键非正向结果、幂等、发布和随后显式 release。
+下一步核无有限额度 OAD 的选定本地关口及其真实用源边界。
+
 [CT451 approval release 本地原子提交](../CT451_R36_APPROVAL_RELEASE_LOCAL_COMMIT.md)
 `accepted`（有限 C3）。追加显式 release、终态互斥及原回执恢复，覆盖同一
 reservation 的两连接竞争。后继补原非正向 OAD、实际来源及外部传播关系。

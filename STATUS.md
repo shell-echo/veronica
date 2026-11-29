@@ -19,6 +19,10 @@
   和消费前本地复核。后继核 BP04 实际消费边界与其余成员、ADR 的 C2 原子追溯。
   见[当前收口路径](plans/contract_foundation/C2_C3_COMPLETION_PATH.md)。
 
+[CT459 r36 C2 原文定位核对](plans/CT459_R36_C2_SOURCE_LOCATION_AUDIT.md)
+`in_progress`（有限 C2）。逐字核现有引文，登记 125 个差集行与后继。
+待独立审查。
+
 [CT458 r36 OAD 消费前置的本地复核](plans/CT458_R36_OAD_LOCAL_CONSUMER_CHECK.md)
 `accepted`（有限 C3）。在只读事务核 OAD 当前本地状态、原结果和本次
 选定输入。定向套件 91/91，双审 P1/P2 均为 0。

@@ -1,5 +1,9 @@
 # C2/C3当前收口路径
 
+[CT459 C2 原文定位核对](../CT459_R36_C2_SOURCE_LOCATION_AUDIT.md)
+`in_progress`（有限 C2）。核 15 成员、60 项有效 ADR 与 19 张来源表，
+登记 C2 原文定位差集及后继。 [定位核对](R36_C2_SOURCE_LOCATION_AUDIT.md)
+
 [CT458 OAD 消费前置的本地复核](../CT458_R36_OAD_LOCAL_CONSUMER_CHECK.md)
 `accepted`（有限 C3）。在完整本地日志的一个只读快照核原决定与每项
 适用的有界输入。BP04 实际消费还需完整可信来源和操作边界绑定。

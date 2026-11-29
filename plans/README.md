@@ -1,5 +1,8 @@
 # 实施切片计划索引
 
+[CT459 r36 C2 原文定位核对](CT459_R36_C2_SOURCE_LOCATION_AUDIT.md)
+`in_progress`（有限 C2）。核当前成员、有效 ADR、引文定位和差集路由。
+
 [CT458 r36 OAD 消费前置的本地复核](CT458_R36_OAD_LOCAL_CONSUMER_CHECK.md)
 `accepted`（有限 C3）。以同键实际日志检查一次选定消费的本地前置。
 定向套件 91/91，双审 P1/P2 均为 0。

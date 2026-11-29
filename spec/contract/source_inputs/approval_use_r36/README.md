@@ -5,7 +5,8 @@ allocation before reservation or OAD issuance. The caller supplies a selected
 lineage and operation, independently selected BP03 governance assignment, and
 the observations applicable to the same boundary. Comparison requires one
 matching current assignment. Missing, multiple, stale, or drifted assignments
-give an unresolved or blocked result.
+give an unresolved or blocked result. The governance reference has a distinct
+private role from OAD and reservation references issued by the same authority.
 
 For finite approval, the original grant's selected binding retains its exact
 authority and allocation. The reservation and the OAD separately match that

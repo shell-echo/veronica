@@ -30,7 +30,7 @@ operation、治理缺失/重叠/未知、跨 key 的 grant/reservation/OAD、无
 
 ## 候选交付
 
-本机 CPython 3.13.16 定向测试 12/12。含 exact lineage/operation、独立治理选择、
+本机 CPython 3.13.16 定向测试 13/13。含 exact lineage/operation、独立治理选择、
 双 allocation 的同 grant、reservation 与 OAD 分别错 key、旧 grant 或错误事实
 类型、终态 reservation 及无有限额度分支。比较结果无发行或授权效果。
-独立双审待完成。
+独立复审待完成。

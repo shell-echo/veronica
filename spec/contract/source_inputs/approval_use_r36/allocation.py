@@ -6,6 +6,7 @@ import re
 AUTHORIZATION = 'BP03 Authorization Authority'
 APPROVAL = 'Approval/Control Authority'
 KEY_DOMAIN = 'Operation Authorization'
+GOVERNANCE = 'allocation-assignment'
 GRANT = 'ApprovalGrant'
 RESERVATION = 'ApprovalUseReservation'
 OAD = 'OperationAuthorizationDecision'
@@ -124,7 +125,8 @@ def _key(value):
 
 def _assignment(value):
     return (type(value) is Assignment and type(value.authority) is str and value.authority == AUTHORIZATION
-            and _boundary(value.boundary) and _key(value.key) and _ref(value.governance, AUTHORIZATION)
+            and _boundary(value.boundary) and _key(value.key)
+            and _ref(value.governance, AUTHORIZATION, GOVERNANCE)
             and _text(value.disposition))
 
 

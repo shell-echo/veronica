@@ -2,7 +2,7 @@ from dataclasses import replace
 import unittest
 
 from allocation import (
-    APPROVAL, AUTHORIZATION, GRANT, KEY_DOMAIN, OAD, RESERVATION, Assignment,
+    APPROVAL, AUTHORIZATION, GOVERNANCE, GRANT, KEY_DOMAIN, OAD, RESERVATION, Assignment,
     AuthorityKey, Boundary, GrantBinding, Identity, OADBinding, Ref, ReservationBinding,
     bind_oad, bind_reservation, select_assignment,
 )
@@ -31,7 +31,7 @@ class AllocationBinding(unittest.TestCase):
         )
         self.assignment = Assignment(
             AUTHORIZATION, self.boundary, self.key,
-            ref('assignment', AUTHORIZATION, 'governance'), 'current',
+            ref(GOVERNANCE, AUTHORIZATION, 'governance'), 'current',
         )
         self.grant = GrantBinding(ref(GRANT, APPROVAL, 'grant'), self.key)
         self.reservation = ReservationBinding(
@@ -75,6 +75,14 @@ class AllocationBinding(unittest.TestCase):
             with self.subTest(observed=observed):
                 result = select_assignment(self.boundary, self.assignment, observed)
                 self.assertEqual(result.reason, reason)
+                self.assertIsNone(result.key)
+
+    def test_existing_oad_or_reservation_cannot_supply_its_own_governance(self):
+        for fact_ref in (self.oad.oad, self.reservation.reservation):
+            with self.subTest(kind=fact_ref.kind):
+                assignment = replace(self.assignment, governance=fact_ref)
+                result = select_assignment(self.boundary, assignment, (assignment,))
+                self.assertEqual(result.reason, 'typed-governance-input')
                 self.assertIsNone(result.key)
 
     def test_stale_revoked_or_unknown_assignment_cannot_be_used(self):

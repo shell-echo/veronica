@@ -1,7 +1,7 @@
 # 实施切片计划索引
 
 [CT447 r36 BP00 包选择与接受原子追溯](CT447_R36_BP00_PACKAGE_SELECTION_ATOMIC_TRACE.md)
-`in_progress`（有限 C2）。32 行关联 35 个既有工作，核精确选择、五项 ADR 替换和独立接受。
+`accepted`（有限 C2）。32 行关联 35 个既有工作，核精确选择、五项 ADR 替换和独立接受。
 
 [CT446 r36 Provider 原源披露观察校验](CT446_R36_PROVIDER_SOURCE_OBSERVED_DISCLOSURE.md)
 `accepted`（有限 C3）。核共享 source 校验及所连组合入口的观察类型。

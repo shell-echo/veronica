@@ -1,7 +1,7 @@
 # C2/C3当前收口路径
 
 [CT447 BP00 包选择与接受原子追溯](../CT447_R36_BP00_PACKAGE_SELECTION_ATOMIC_TRACE.md)
-`in_progress`（有限 C2）。32 行关联 35 个工作，区分 r36 实际声明
+`accepted`（有限 C2）。32 行关联 35 个工作，区分 r36 实际声明
 与旧 r29 义务值。适用现有包验证和独立接受证据，继续核全域分解。
 
 [CT446 Provider 原源披露观察校验](../CT446_R36_PROVIDER_SOURCE_OBSERVED_DISCLOSURE.md)

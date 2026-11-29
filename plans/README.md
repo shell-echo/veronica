@@ -1,7 +1,7 @@
 # 实施切片计划索引
 
 [CT461 r36 Credential 发行与使用原子追溯](CT461_R36_CREDENTIAL_ATOMIC_TRACE.md)
-`in_progress`（有限 C2）。核 Credential 身份、grant、解析和额度语义。
+`accepted`（有限 C2）。21 行关联 142 项工作，独立复审均为 0/0/0。
 
 [CT460 r36 有限额度与安全干预原子追溯](CT460_R36_APPROVAL_CONTROL_ATOMIC_TRACE.md)
 `accepted`（有限 C2）。20 行关联 37 个工作，复审 P1/P2 均为 0。

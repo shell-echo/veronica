@@ -1,6 +1,6 @@
 # CT434 BP00 OAD/use shape-only C3 reference model
 
-`in_progress`。本切片提交 11 父（0 encoded / 0 partial / 11 out）的矩阵入口及 3 个 shape-only fixture 测试。
+`accepted`。本切片提交 11 父（0 encoded / 0 partial / 11 out）的矩阵入口及 3 个 shape-only fixture 测试。
 所有父仍 `open` / `not_executed`。
 
 ## Scope and ownership
@@ -38,3 +38,12 @@ P1/P2 时暂停受影响工作并保留可审查差异。
 以新显式提交回滚本切片。11 父全部 `out`，父谓词和原有平台 case 留待后续阶段。
 按原表与当前矩阵父集合去重，候选前有 68 个父无矩阵行。接受本片后剩余 57 个。
 剩余范围为 BP05 scenario 55 父和 R30 Grant c3-meta 2 父。
+
+## Acceptance
+
+- 独立语义审查 P1/P2/P3 为 0/0/1。确认 11 父全部 out，fixture 只验证合成标签。
+- 独立结构审查 P1/P2/P3 为 0/0/0。核对 62 条 R36 work、14 条 R34 work 和 11 条 phase，并验证矩阵渲染。
+- P3 residual：O-00-0414 的备注只列主题。重验 current 引用、撤销只收窄和 stale/missing 拒绝以原父谓词为准。
+- 既有文档风险：CT432 的原始 Markdown 含 312 条矩阵行，其中连续表格只渲染首行。余量按源文件的父列去重计算。
+- 实测 Python 3.9.6 默认模式 3/3 通过。矩阵逐行核对 11/11，四页计数、七文件白名单和 `git diff --check` 通过。
+- Deviations：11 父为 `out`，测试仅覆盖 fixture 结构。所有父仍 `open` / `not_executed`。

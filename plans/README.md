@@ -1,7 +1,7 @@
 # 实施切片计划索引
 
 [CT434 BP00 OAD/use shape-only C3 reference model](CT434_BP00_OAD_USE_C3.md)
-`in_progress`（limited reference-model C3）。11 父（0 encoded / 0 partial / 11 out），3 个 shape-only fixture 测试。
+`accepted`（limited reference-model C3）。11 父（0 encoded / 0 partial / 11 out），3 个 shape-only fixture 测试。
 
 [CT433 BP00 package/ADR shape-only C3 reference model](CT433_BP00_PACKAGE_C3.md)
 `accepted`（limited reference-model C3）。206 父（0 encoded / 0 partial / 206 out），3 个 shape-only fixture 测试。

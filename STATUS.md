@@ -20,6 +20,9 @@
   BP03 原条款及适用案例，再继续全域逐原子反查和 BP04 实际消费边界。
   见[当前收口路径](plans/contract_foundation/C2_C3_COMPLETION_PATH.md)。
 
+[CT460 r36 有限额度与安全干预原子追溯](plans/CT460_R36_APPROVAL_CONTROL_ATOMIC_TRACE.md)
+`in_progress`（有限 C2）。核额度状态、BP01 控制命令、安全干预及原案例。
+
 [CT459 r36 C2 原文定位核对](plans/CT459_R36_C2_SOURCE_LOCATION_AUDIT.md)
 `accepted`（有限 C2）。逐字核现有引文，登记 125 个差集行与后继。
 独立双审 P1/P2 均为 0。

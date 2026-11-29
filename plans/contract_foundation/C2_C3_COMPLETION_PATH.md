@@ -1,5 +1,9 @@
 # C2/C3当前收口路径
 
+[CT460 有限额度与安全干预原子追溯](../CT460_R36_APPROVAL_CONTROL_ATOMIC_TRACE.md)
+`in_progress`（有限 C2）。核额度发行与恢复、BP01 控制和 BP03 干预的原边界，
+后继继续核 BP03 Credential/cleanup 及强制 C3 关系。
+
 [CT459 C2 原文定位核对](../CT459_R36_C2_SOURCE_LOCATION_AUDIT.md)
 `accepted`（有限 C2）。核 15 成员、60 项有效 ADR 与 19 张来源表，
 登记 C2 原文定位差集及后继。 [定位核对](R36_C2_SOURCE_LOCATION_AUDIT.md)

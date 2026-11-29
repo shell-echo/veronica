@@ -73,3 +73,44 @@ O-03C-0194–0199（BP02 CapabilityPort/Provider Binding owner）。work 的 req
 normal/single_fault/unknown 逐字沿用原父；guard 是 phase 级条件索引。因此本片只做 r36 锚点
 重定位 + phase/guard 标注，不记作重新推导的 current 语义。C-S221–C-S225 是 supplement。真实 source/current、合法 ordinary read、持久事务、物理 fencing、
 runtime/Gate 与全域 C2/C3 仍未闭；C4–C7 与生产成熟度另行治理。
+
+## CT460 有限额度、控制与干预
+
+member04 与 ADR-BP03-002-R2 共同约束下面的发行及消费关系。ADR Context
+第 1752–1756 行将 BP01 执行状态转换、Approval/Control 审批和干预、Operation
+Authorization 有限额度分到各自边界。可变计数、Audit、超时和重试都不形成额度恢复。
+共同 allocation 下的完整同提交成员与 A1–A15 继续使用原 OAD/use 处置。
+[CT460 计划](../CT460_R36_APPROVAL_CONTROL_ATOMIC_TRACE.md) ·
+[r36 member04](../../spec/blueprint/revisions/veronica-blueprint-kernel-v1-revision-0036/04_SECURITY_TENANCY_AND_DATA_GOVERNANCE.md#L708) ·
+[有效 ADR](../../spec/blueprint/revisions/veronica-blueprint-kernel-v1-revision-0036/DECISIONS.md#L1744) ·
+[OAD/use 处置](R36_OAD_USE_DISPOSITION.md)
+
+每行的工作号可在两张工作表反查直接来源，再用 [核心来源表](traceability/r36_bp03_core_sources.csv)
+或 [OAD/use 来源表](traceability/r36_oad_use_sources.csv) 回到以下及各自保留的原文。
+[核心工作表](traceability/r36_bp03_core_work.csv) · [OAD/use 工作表](traceability/r36_oad_use_work.csv)
+
+| member04 / ADR 行 | 本阶段要求及责任 | 单独拒绝或保持的结果 | 既有工作 |
+|---|---|---|---|
+| 710–715 / 1760–1763 | 各原 owner 分别发行请求、审批、grant、reservation/use 后继、控制命令与干预事实 | 从资格、请求或观察直接推出批准，或把已批准决定当成 reservation、消费或 release 时拒绝 | OU36-C-W16 |
+| 717–722 / 1762–1767 | Approval/Control 写不可变三值 ApprovalDecision。仅 granted 可发行含原约束及 expected-current 或 expected-absence 的 grant | denied、unresolved 或缺精确原 scope/current 时无新 grant | OU36-C-W17 |
+| 724–730 / 1769–1775 | Operation Authorization 比 exact grant revision、operation、actor、幂等身份、payload Digest、剩余额度水位和前驱 | 改载荷、跨操作、过期、撤销、旧水位及末额度竞争按各自条件拒绝。同请求同载荷只返回原结果 | OU36-C-W18 / OU36-K05 / OU36-K06 |
+| 732–737 / 1777–1781 | 有限批准适用时，Operation Authorization 在 authorized OAD 发行同事务消费恰一当前 reservation 并写 consumed successor | dispatch 或外部结果无从选择消费，重放保历史 | OU36-AT-W12 / OU36-K07 |
+| 739–741 / 1783–1785 | 非正向 OAD 保原 reservation。Operation Authorization 在同键比较确认没有 authorized 提交后，才可写唯一显式 release | 自动释放、重复释放、已消费释放均拒绝 | OU36-C-W19 / OU36-K09 |
+| 741–745 / 1785–1789 | 保已消费额度。BP04 只传播和对账已决定事实 | 失败、超时、取消、未知、对账、Audit、重试或手改计数均不能返还额度 | OU36-C-W19 / OU36-K10 |
+| 747–749 / 1791–1793 | BP01 实际应用检查 current ControlAuthority | 其它 authority 或历史权限不能代当界授权 | BC-W0261 |
+| 747–749 / 1791–1793 | 控制命令绑定 final operation authorization | 缺失或替换最终授权时停止应用 | BC-W0262 |
+| 747–749 / 1791–1793 | 控制命令绑定 sequence | 不匹配本次控制顺序时拒绝 | BC-W0263 |
+| 747–749 / 1791–1793 | 控制命令绑定 target execution revision | 目标版本漂移时拒绝 | BC-W0264 |
+| 747–749 / 1791–1793 | 控制命令绑定 idempotency identity | 同一身份重放不得重复应用，载荷漂移时不得重放原处置 | BC-W0265 |
+| 747–749 / 1791–1793 | BP01 Execution 独占实际状态转换 | BP03 决定不能写 execution current | BC-W0266 |
+| 751–753 / 1795–1797 | BP03 Approval/Control 独占签发安全干预。核 accepted reduction rule 与当前目标，才可评价 reduce、pause、isolate、quarantine 或 revoke | 未知规则、目标失效或其它 writer 不得签发正向干预 | BC-W0267 |
+| 753–757 / 1797–1800 | 干预消费方各按原职责限制其效果 | 分别拒绝造 ApprovalGrant、扩大 grant、scope、capability、Credential、data visibility、execution responsibility 或 business authority，以及替代普通授权、改写历史成功或给 service actor 加 Tenant authority | BC-W0268–BC-W0278 |
+| 981–982 / 1806–1807 | 末额度竞争和同载荷重试分别保存在原案例中 | 只有一份 reservation，重放不重复消费 | OU36-C-W18。OU36-A01 / OU36-A02 提供 r36 同键案例 |
+| 983–985 / 1808–1810 | 非正向后显式 release、已消费后 dispatch 失败、Audit 声称返还分别核 | 待释放和已消费的分界保持，Audit 或超时不改原链 | OU36-C-W19。OU36-A07 / OU36-A09 提供 r36 同键案例 |
+| 986 / 1811 | 对当前已授权边界收窄或暂停，由 BP03 按 accepted 规则评价 | 正例保留干预可达性，实际执行权仍由适用原 owner 判定 | BC-W0444 / BC-W0469 |
+| 987 / 1812 | 按原两张案例表核加 capability、Credential、Tenant scope、执行控制及一般 grant 或 scope 扩大 | 对每种变体单独拒绝，保原决定和历史 | BC-W0445 / BC-W0470 |
+
+最后两行保留 member04 F3 与 ADR 原案例各自的失败变体和原来源。四项
+Core 案例仍为 `not_executed`。基础额度案例仍按 OU36 的原来源和 r36
+适用条件核对。当前缺口是完整干预发行与受约束消费、其它原输入和真实跨
+owner 顺序。CT448–CT458 的本地事务与复核只证明各自有界关系。

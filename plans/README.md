@@ -1,5 +1,8 @@
 # 实施切片计划索引
 
+[CT460 r36 有限额度与安全干预原子追溯](CT460_R36_APPROVAL_CONTROL_ATOMIC_TRACE.md)
+`in_progress`（有限 C2）。核额度处置、原控制命令和 reduction-only 干预。
+
 [CT459 r36 C2 原文定位核对](CT459_R36_C2_SOURCE_LOCATION_AUDIT.md)
 `accepted`（有限 C2）。核当前成员、有效 ADR、引文定位和 125 个差集行。
 

@@ -142,6 +142,28 @@ class ProjectionSourceBinding(unittest.TestCase):
                 other = replace(self.selected, source=replace(self.selected.source, **{field: replacement}))
                 self.assertIsNone(self.verify(self.selected, other).checkpoint_digest)
 
+    def test_observed_disclosure_requires_literal_true(self):
+        for malformed in (1, 1.0):
+            with self.subTest(malformed=malformed):
+                source = replace(self.selected.source, lawful_disclosure=malformed)
+                observed = replace(self.selected, source=source)
+                result = self.verify(self.selected, observed)
+                self.assertEqual(result.reason, 'source-lawful-disclosure-missing')
+                self.assertIsNone(result.checkpoint_digest)
+
+    def test_unencodable_source_or_read_observation_returns_unresolved(self):
+        malformed = '\ud800'
+        invalid_read = replace(self.selected, read=replace(self.selected.read, destination=malformed))
+        invalid_source = replace(self.selected,
+                                 source=replace(self.selected.source, source_identity=malformed),
+                                 read=replace(self.selected.read, source_identity=malformed))
+        for observation in (invalid_read, invalid_source):
+            with self.subTest(observation=observation):
+                result = self.verify(observation, observation)
+                self.assertEqual(result.state, 'unresolved')
+                self.assertEqual(result.reason, 'unencodable-projection-observation')
+                self.assertIsNone(result.checkpoint_digest)
+
     def test_read_observation_is_bound_to_the_checkpoint(self):
         other = replace(self.selected, read=replace(self.selected.read, trust_revision='r2'))
         result = self.verify(self.selected, other)

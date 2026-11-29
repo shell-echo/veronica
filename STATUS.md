@@ -15,12 +15,13 @@
   当前登记按源码 parent 列去重。
 - **矩阵进度** 13 张原 obligations 表的 8,600 个唯一父均有 accepted 矩阵行。各行覆盖等级以其切片为准，C3 父仍开放。
 - **当前续作** CT453–CT455 已接受同键 OAD 发行及本地限制的有限关系。
-  后继核 OAD successor、实际 consumer，以及其余成员和 ADR 的 C2 原子追溯。
+  CT456 已补 BP00 初始身份和委任边界。后继核 OAD successor、实际
+  consumer，以及其余成员和 ADR 的 C2 原子追溯。
   见[当前收口路径](plans/contract_foundation/C2_C3_COMPLETION_PATH.md)。
 
 [CT456 r36 BP00 初始身份与委任边界原子追溯](plans/CT456_R36_BP00_INITIAL_IDENTITY_TRACE.md)
-`in_progress`（有限 C2）。将初始身份发行、委任、原 writer 及普通消费前置
-逐项连到 r36 原文和既有安装义务。待独立审查。
+`accepted`（有限 C2）。13 行关联 35 个既有安装义务、1 个 CT357 上下文
+工作和 42 个待执行案例。独立双审终审均为 0/0/0。
 
 [CT455 r36 OAD 同键限制与本地读取](plans/CT455_R36_OAD_LOCAL_RESTRICTION.md)
 `accepted`（有限 C3）。同键提交 exact OAD 的限制和义务，从完整本地

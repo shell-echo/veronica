@@ -7,10 +7,11 @@ from dataclasses import asdict, dataclass, field
 import hashlib
 import json
 
-from .model import DIGEST, Ref, TrustPolicy, _policy, _ref, _token
+from .model import DIGEST, OWNER, Ref, TrustPolicy, _policy, _ref, _token
 
 
 FORMAT = 'r36-evidence-trust-policy-local-fixture-v1'
+BP03_POLICY_OWNER = 'BP03 Authorization Authority'
 POLICY_REFERENCES = ('reference', 'issuer', 'key', 'verification', 'bp03_policy', 'revocation')
 MAX_EVENTS = 128
 MAX_EVENT_BYTES = 16_384
@@ -42,6 +43,10 @@ def _require(condition, reason):
         raise ValueError(reason)
 
 
+def _valid_checkpoint(value):
+    return type(value) is str and DIGEST.fullmatch(value) is not None
+
+
 def _decode(raw):
     document = json.loads(raw)
     values = document['change']
@@ -61,7 +66,8 @@ class PolicyStore:
     """Bind a dedicated connection to one policy identity and artifact class."""
 
     def __init__(self, db, *, identity, artifact_class, authority, create=False):
-        _require(_token(identity) and _token(artifact_class) and _ref(authority), 'policy-store-key')
+        _require(_token(identity) and _token(artifact_class)
+                 and _ref(authority) and authority.owner == OWNER, 'policy-store-key')
         self._db = db
         self._binding = (FORMAT, identity, artifact_class, authority.owner,
                          authority.identity, authority.revision, authority.digest)
@@ -91,6 +97,9 @@ class PolicyStore:
         _require(db.execute('PRAGMA read_uncommitted').fetchone() == (0,), 'policy-store-isolation')
         db.execute('BEGIN IMMEDIATE' if write else 'BEGIN')
         try:
+            if write:
+                mode, = db.execute('PRAGMA main.journal_mode').fetchone()
+                _require(mode in ('delete', 'truncate', 'persist', 'wal', 'memory'), 'policy-store-journal')
             yield
             db.execute('COMMIT')
         except BaseException:
@@ -103,14 +112,15 @@ class PolicyStore:
                  and type(change.action) is str and change.action in ('issue', 'replace', 'revoke')
                  and type(change.observed_at) is int and 0 <= change.observed_at < 2**63
                  and _ref(change.authority) and change.authority == self._authority
-                 and _ref(change.authorization) and _ref(change.bp03_current),
+                 and _ref(change.authorization) and _ref(change.bp03_current)
+                 and change.bp03_current.owner == BP03_POLICY_OWNER,
                  'policy-change-input')
         _require(change.policy.reference.identity == self._identity
                  and change.policy.artifact_class == self._artifact_class, 'policy-change-scope')
         if change.action == 'issue':
             _require(change.previous is None, 'policy-expected-absence')
         else:
-            _require(type(change.previous) is str and DIGEST.fullmatch(change.previous), 'policy-expected-current')
+            _require(_valid_checkpoint(change.previous), 'policy-expected-current')
         if change.action == 'revoke':
             _require(_ref(change.revocation_reason), 'policy-revocation-reason')
         else:
@@ -183,7 +193,7 @@ class PolicyStore:
 
     def recover(self, *, request, expected_checkpoint):
         """Read an exact historical receipt without extending its validity."""
-        _require(_token(request) and type(expected_checkpoint) is str and DIGEST.fullmatch(expected_checkpoint),
+        _require(_token(request) and _valid_checkpoint(expected_checkpoint),
                  'policy-recovery-input')
         with self._transaction(write=False):
             _, entries, _ = self._history()
@@ -193,7 +203,8 @@ class PolicyStore:
 
     def read_current(self, *, expected_policy, expected_checkpoint, now):
         """Read the active policy at the selected local head, at the given fixture tick."""
-        _require(_policy(expected_policy) and type(now) is int, 'policy-current-input')
+        _require(_policy(expected_policy) and _valid_checkpoint(expected_checkpoint) and type(now) is int,
+                 'policy-current-input')
         with self._transaction(write=False):
             head, _, _ = self._history()
             _require(head is not None and head.checkpoint == expected_checkpoint

@@ -101,6 +101,30 @@ class PolicyLifecycle(unittest.TestCase):
                     self.store.apply(selected=self.issue, observed=replace(self.issue, **{field: value}))
         self.assertEqual(self.db.execute('SELECT COUNT(*) FROM events').fetchone(), (0,))
 
+    def test_store_and_change_reject_another_authority_role(self):
+        with self.assertRaisesRegex(ValueError, 'policy-store-key'):
+            PolicyStore(self.db, identity='policy', artifact_class='manifest',
+                        authority=ref('Provider Lifecycle Authority', 'actor'))
+        other = ref('Provider Lifecycle Authority', 'policy')
+        issue = replace(self.issue, policy=replace(self.policy, bp03_policy=other), bp03_current=other)
+        with self.assertRaisesRegex(ValueError, 'policy-change-input'):
+            self.apply(issue)
+        self.assertEqual(self.db.execute('SELECT COUNT(*) FROM events').fetchone(), (0,))
+
+    def test_current_read_requires_exact_checkpoint_and_policy_selection(self):
+        first = self.apply(self.issue)
+
+        class MatchingCheckpoint:
+            def __eq__(self, other):
+                return True
+
+        with self.assertRaisesRegex(ValueError, 'policy-current-input'):
+            self.store.read_current(expected_policy=self.policy, expected_checkpoint=MatchingCheckpoint(), now=20)
+        with self.assertRaisesRegex(ValueError, 'policy-current-selection'):
+            self.store.read_current(expected_policy=self.policy, expected_checkpoint='sha256:' + '0' * 64, now=20)
+        with self.assertRaisesRegex(ValueError, 'policy-current-selection'):
+            self.store.read_current(expected_policy=self.revise('2'), expected_checkpoint=first.checkpoint, now=20)
+
     def test_concurrent_replacements_of_the_same_head_commit_once(self):
         first = self.apply(self.issue)
         starts = Barrier(2, timeout=5)
@@ -138,6 +162,17 @@ class PolicyLifecycle(unittest.TestCase):
         self.db.execute('DROP TRIGGER injected_failure')
         second = self.apply(successor)
         self.assertEqual(self.apply(successor), replace(second, historical=True))
+
+    def test_writer_rejects_journal_mode_without_rollback(self):
+        first = self.apply(self.issue)
+        if self.db.execute('PRAGMA journal_mode = OFF').fetchone() != ('off',):
+            self.skipTest('this SQLite build refuses to turn off its rollback journal')
+        with self.assertRaisesRegex(ValueError, 'policy-store-journal'):
+            self.apply(self.change('replace', 'second', self.revise('2'), first.checkpoint))
+        self.assertFalse(self.db.in_transaction)
+        self.assertEqual(self.db.execute('SELECT COUNT(*) FROM events').fetchone(), (1,))
+        self.assertEqual(self.store.recover(request='first', expected_checkpoint=first.checkpoint),
+                         replace(first, historical=True))
 
     def test_reopen_and_event_integrity(self):
         first = self.apply(self.issue)

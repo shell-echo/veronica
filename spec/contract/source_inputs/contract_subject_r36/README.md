@@ -72,3 +72,19 @@ python3 -B -m unittest contract_subject_r36.test_gate_inputs
 ```
 
 [CT493](../../../../plans/CT493_R36_CONTRACT_ARTIFACT_GATE_INPUTS.md)
+
+## ContractArtifactGate fixture assessment
+
+`assess` checks the selected gate inputs and binds the assessment identity to
+the definition, subject, applicability, evaluator, fixture, policy and profile.
+It checks that the evidence comes from the selected synthetic assessment and
+uses the exact six obligation areas. Every item is separately verified and read
+as canonical verdict bytes for its own predicate, evidence rule and producer.
+The fixture distinguishes conclusive violations from incomplete proof and
+preserves the individual reasons. The result covers this fixture only.
+
+```sh
+python3 -B -m unittest contract_subject_r36.test_artifact_assessment
+```
+
+[CT494](../../../../plans/CT494_R36_CONTRACT_ARTIFACT_ASSESSMENT.md)

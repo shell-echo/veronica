@@ -1,5 +1,8 @@
 # C2/C3当前收口路径
 
+[CT494 ContractArtifactGate 有界评估证据组合](../CT494_R36_CONTRACT_ARTIFACT_ASSESSMENT.md)
+`in_progress`（有限 C3）。把选定定义、内容、适用性和同一评估的六项判定接合。
+
 [CT493 ContractArtifactGate 定义与适用性输入](../CT493_R36_CONTRACT_ARTIFACT_GATE_INPUTS.md)
 `accepted`（有限 C3）。比较选定 Gate 输入、合成 Contract checkpoint 和 required 适用性。
 后继核精确执行输入、各必需判定的有据处置和证据组合。

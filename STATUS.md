@@ -31,6 +31,9 @@
   来源认证、合法读取及跨 owner 当前性。
   见[当前收口路径](plans/contract_foundation/C2_C3_COMPLETION_PATH.md)。
 
+[CT494 r36 ContractArtifactGate 有界评估证据组合](plans/CT494_R36_CONTRACT_ARTIFACT_ASSESSMENT.md)
+`in_progress`（有限 C3）。组合一次选定评估与六类可核判定，保留失败和未知。
+
 [CT493 r36 ContractArtifactGate 定义与适用性输入](plans/CT493_R36_CONTRACT_ARTIFACT_GATE_INPUTS.md)
 `accepted`（有限 C3）。核选定定义、适用性及精确合成 Contract 成员内容。
 两版 Python 各 26/26，独立审查 P1/P2 均为 0，P3 见计划。

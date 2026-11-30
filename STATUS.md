@@ -32,7 +32,8 @@
   见[当前收口路径](plans/contract_foundation/C2_C3_COMPLETION_PATH.md)。
 
 [CT482 r36 Contract 成员文件解析](plans/CT482_R36_CONTRACT_FILE_RESOLUTION.md)
-`in_progress`（有限 C3）。从选定本地合成布局读取成员并核内容及内部引用。
+`accepted`（有限 C3）。从选定本地合成布局读取成员并核内容及内部引用。
+两个 Python 版本各通过 20/20，两路独立审查 P1/P2 均为 0，P3 余项见计划。
 
 [CT481 r36 Contract 成员内部引用](plans/CT481_R36_CONTRACT_MEMBER_REFERENCES.md)
 `accepted`（有限 C3）。核选定合成成员内部的精确引用与可达性。

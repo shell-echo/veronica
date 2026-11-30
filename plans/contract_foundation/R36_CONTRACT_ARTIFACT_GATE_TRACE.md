@@ -47,7 +47,7 @@ ContractRevision 的精确 r36 输入、有序 ADR、主题选择、成员内容
 | O-05-0445 | B5-W0398 | subject-branches | 每个选定 schema 和 fixture 须能从选定 conformance 声明到达，实际全域闭包待验。 |
 | O-05-0846 | B5-W0799 | subject-branches | 复用精确分支与字节前置，再核本 profile 的内部关系，来源权威和正式 resolver 待验。 |
 
-[CT482](../CT482_R36_CONTRACT_FILE_RESOLUTION.md)（`in_progress`，有限 C3）
+[CT482](../CT482_R36_CONTRACT_FILE_RESOLUTION.md)（`accepted`，有限 C3）
 将选定的本地文件读取接到 CT481。原工作和案例仍为 `open` 和 `not_executed`。
 
 | 原父 | 工作 | 阶段 | 本片可证明范围 |

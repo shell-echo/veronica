@@ -1,7 +1,8 @@
 # C2/C3当前收口路径
 
 [CT482 Contract 成员文件解析](../CT482_R36_CONTRACT_FILE_RESOLUTION.md)
-`in_progress`（有限 C3）。从两层合成布局读取选定成员并接 CT481 内容比较。
+`accepted`（有限 C3）。从两层合成布局读取选定成员并接 CT481 内容比较。
+后继核正式来源和证据的精确权威输入，最终内容闭包及同版 Conformance 按原阶段验收。
 
 [CT481 Contract 成员内部引用](../CT481_R36_CONTRACT_MEMBER_REFERENCES.md)
 `accepted`（有限 C3）。在 CT480 比较后的同一字节中核选定成员的内部引用。

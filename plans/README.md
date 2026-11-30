@@ -1,7 +1,7 @@
 # 实施切片计划索引
 
 [CT482 r36 Contract 成员文件解析](CT482_R36_CONTRACT_FILE_RESOLUTION.md)
-`in_progress`（有限 C3）。从选定的合成布局读取精确成员，再消费 CT481 关系。
+`accepted`（有限 C3）。从选定的合成布局读取精确成员，再消费 CT481 关系。双版本各 20/20。
 
 [CT481 r36 Contract 成员内部引用](CT481_R36_CONTRACT_MEMBER_REFERENCES.md)
 `accepted`（有限 C3）。核选定合成成员的精确引用与可达性，双版本各 13/13。

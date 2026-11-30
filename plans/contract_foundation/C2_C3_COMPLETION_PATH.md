@@ -1,5 +1,8 @@
 # C2/C3当前收口路径
 
+[CT499 Gate 必需案例原子追溯](../CT499_R36_REQUIRED_GATE_CASE_TRACE.md)
+`in_progress`（有限 C2）。核 member11 的必需拒绝项、正向结果边界及当前证据。
+
 [CT498 Grant 与 OAD 架构案例追溯](../CT498_R36_GRANT_OAD_CASE_TRACE.md)
 `accepted`（有限 C2）。核原文、原案例、原父、当前工作和各行行为边界。
 

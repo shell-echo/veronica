@@ -31,6 +31,9 @@
   来源认证、合法读取及跨 owner 当前性。
   见[当前收口路径](plans/contract_foundation/C2_C3_COMPLETION_PATH.md)。
 
+[CT499 r36 Gate 必需案例原子追溯](plans/CT499_R36_REQUIRED_GATE_CASE_TRACE.md)
+`in_progress`（有限 C2）。逐项核 member11 的 20 个必需拒绝场景及精确正向边界。
+
 [CT498 r36 Grant 与 OAD 架构案例追溯](plans/CT498_R36_GRANT_OAD_CASE_TRACE.md)
 `accepted`（有限 C2）。核 member11 的 31 行原文、103 个唯一案例及 401 个原父和当前工作。
 两路独立复审 P1/P2 为 0，原案例为 `not_executed`，P3 见计划。
@@ -2095,22 +2098,22 @@ C4–C7开放。最终状态复核与真实Git同步分别核对。
 
 [唯一当前收口板](plans/contract_foundation/CONTRACT_CLOSEOUT.md)与
 [110候选资产盘点](plans/contract_foundation/CANDIDATE_SCOPE_MAP.md)提供宏观入口。
-当前C2含此前八分区与BP05的原输入分解基线；原源处置不等r36全域覆盖，已明owner分配的C2/C3迁移尚未完成。当前事实与后继优先级如下：
+端到端交付总目标当前推进全域 C2 原子追溯及 C3 强制机器关系。原分区证据按各自输入与范围保留。
 
 | 层级 | 当前已证明 | 下一退出条件 |
 |---|---|---|
 | Blueprint | r36完整15成员／60ADR已独立接受，精确信任绑定见下方当前架构专节 | 后继按精确输入消费，不把候选旧锁自动升级 |
 | Contract声明 | [声明](plans/contract_foundation/CONTRACT_DECLARATION.md)、[110项处置](plans/contract_foundation/CANDIDATE_DISPOSITION.md)、[完整源](plans/contract_foundation/BLUEPRINT_INPUT_SCOPE.md)r36输入设计改选已验证并通过独立双审 | C2原子追溯→C3规范边／C4迁移→C5闭包→C6完整Conformance→C7实际Gate |
-| C2追溯 | [各域基线及全域处置](plans/contract_foundation/ATOMIC_TRACE.md)：此前八分区保持；BP05的240单位／860行已接受（仅本片），含153未执行case要求。全2,813源处置、源pending=0；C2全域仍in_progress | r36已明Memory6／Provider3／approval-use owner/key；迁原父和新增义务，再补C3 typed source/current/phase与真实证明 |
-| C3来源接口 | [Environment边界](plans/contract_foundation/SOURCE_INPUTS.md)：声明/已声明直接闭包、Contract原生cut/原owner读取候选、显式读取上下文及独立handling/最终授权候选绑定/解析前置已接受；结果仍未认证且无正向source结论 | 真实issuer/reader/actor认证、分类/策略/registry及handling真实来源、最终授权的真实来源/当前合法读取、实际required/传递闭包及其他typed cut待证 |
+| C2 追溯 | `in_progress`。8,600 个原父均有处置记录。CT459 已核 15 个成员与 60 项有效 ADR 的引文定位，CT498 已核两组架构案例的双向路由 | 逐子句补全当前 r36 的原子分解、适用性、owner 与 consumer、反向覆盖和五项 R2 的传递影响 |
+| C3 强制机器关系 | `in_progress`。8,600 个原父均有矩阵行，原父仍为 `open`，案例为 `not_executed`。最新局部证据涵盖 CT495 的结果候选比较、CT496 的本地结果历史和 CT497 的依赖锁前置复核 | 补齐全部适用关系的机器类型、原来源/读取/当前性、拒绝/未知/重放及实际消费。按各阶段验证真实权威输入、合法读、持久事务及物理作用 |
 | Contract候选实现 | 110有限目录及原范围测试；CT56旧55目录／457文件装配保持 | 选择不是r29代码等价或最终成员发行，不累加局部pass |
-| Application | 尚无已通过的输入锁／组件基线 | 可先做Repository规划；实际锁须精确passed ContractArtifactGate，baseline／integration按顺序 |
-| 真实平台／生产 | 仍为有限reference与Fixture，未形成真实集成或生产批准 | 真实issuer／持久事务／物理执行／独立实现与各适用Gate分别兑现 |
+| C4–C7 | `planned`。有有限的合成内容、证据与消费验证 | 选择唯一当前实现并迁移，形成完整自包含 Contract，执行最终同版 Conformance，取得正式 ContractArtifactGate 结果 |
+| Application | 依赖锁、组件基线和真实平台集成均待验收 | 先获精确有效的 ContractArtifactGate 通过结果，再验依赖闭包、可复现构建和平台集成。首个业务闭环按收口板的八项交付 |
+| 部署与生产 | 适用阶段及证据要求已定义，实际环境证据与批准待完成 | 验证可靠性、安全、兼容演进及其它冻结前置，执行独立冻结决定。再按资格顺序完成适用的正式准入、部署资格、Evaluation、生产就绪与独立批准 |
 
-BP05是最后源分区，本片分解已通过精确实质双审；全源导航完成不代表全域语义退出。下一优先
-按r36迁五R2受影响C2/C3、核传递影响后恢复CT309；真实来源／类型／阶段与U2仍未闭。Q0可另立支持计划；不再
-自动沿清理细节追加有限模型。A01–A08的应用面必须有精确ClientApplication绑定和支持
-政策，内部子合同不能代替它；public-extension零target则有r29直接规范依据。
+按 [当前收口路径](plans/contract_foundation/C2_C3_COMPLETION_PATH.md) 实施五项 R2 的 C2/C3 迁移、
+传递依赖复核及各领域未闭机器关系。A01–A08 应用面仍须绑定精确 ClientApplication 和支持政策。
+空扩展目标仍需要有效的 ExtensionFreezeGate 结果及其余 Kernel 前置。
 首个Application场景仍按收口板8项实际闭环；场景收缩不豁免Kernel、独立实现、八前置
 或生产批准。C1选择完成不代表C2–C7或实现已完成，不以任务编号／目录数推算百分比。
 

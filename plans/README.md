@@ -1,5 +1,8 @@
 # 实施切片计划索引
 
+[CT499 r36 Gate 必需案例原子追溯](CT499_R36_REQUIRED_GATE_CASE_TRACE.md)
+`in_progress`（有限 C2）。核原文的必需拒绝场景、精确正向及局部证据。
+
 [CT498 r36 Grant 与 OAD 架构案例追溯](CT498_R36_GRANT_OAD_CASE_TRACE.md)
 `accepted`（有限 C2）。核两组案例原文到原案例及对应当前工作的双向关系。
 

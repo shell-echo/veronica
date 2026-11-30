@@ -24,12 +24,14 @@
   真实动作关口和 Provider binding 的发行关系。CT467 已核两级 Grant
   的发行、后继和原消费边界。CT468 与 CT469 已核 Provider Binding 的五组
   前置和本地发行，CT470 已验证单 Binding key 的只读本地当前性比较。CT471 将
-  显式 BP02 使用或撤销观察接到该切点。后继核独立来源读取、跨 owner 当前性及
-  原 BP02 决定的产生与读取。
+  显式 BP02 使用或撤销观察接到该切点。CT472 对已发行外部投影复核原源和本次
+  读观察。后继把本地投影复核接入 Binding 的精确投影前置，再核原来源认证、
+  跨 owner 当前性及原 BP02 决定的产生与读取。
   见[当前收口路径](plans/contract_foundation/C2_C3_COMPLETION_PATH.md)。
 
 [CT472 r36 外部服务投影的本地当前性与原源复核](plans/CT472_R36_PROVIDER_PROJECTION_LOCAL_CURRENT.md)
-`in_progress`（有限 C3）。核本地当前投影、原发行观察与本次来源读观察。
+`accepted`（有限 C3）。核本地当前投影、原发行观察与本次来源读观察。
+Provider 套件 165/165，两路独立审查各 0/0/0。
 
 [CT471 r36 Provider Binding 使用决定复核](plans/CT471_R36_PROVIDER_BINDING_USE_CHECK.md)
 `accepted`（有限 C3）。比较已发行的 Binding、独立 BP02 决定及本次适用前置。

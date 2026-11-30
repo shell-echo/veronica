@@ -1,5 +1,8 @@
 # C2/C3当前收口路径
 
+[CT483 Evidence Trust 原子追溯](../CT483_R36_EVIDENCE_TRUST_ATOMIC_TRACE.md)
+`in_progress`（有限 C2）。逐项核证据、政策、结果消费与数据权限的权威输入。
+
 [CT482 Contract 成员文件解析](../CT482_R36_CONTRACT_FILE_RESOLUTION.md)
 `accepted`（有限 C3）。从两层合成布局读取选定成员并接 CT481 内容比较。
 后继核正式来源和证据的精确权威输入，最终内容闭包及同版 Conformance 按原阶段验收。

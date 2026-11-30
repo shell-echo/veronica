@@ -57,3 +57,6 @@ ContractRevision 的精确 r36 输入、有序 ADR、主题选择、成员内容
 | O-05-0444 | B5-W0397 | subject-branches | 精确两层名称集合，阻断多余、错层、别名和非普通成员。 |
 | O-05-0445 | B5-W0398 | subject-branches | 必需文件缺失时停止比较，成员齐全后核字节及内部可达性。 |
 | O-05-0846 | B5-W0799 | subject-branches | 只限受控合成目录内容。原来源认证、合法读取及正式 resolver 待验。 |
+
+[CT483 证据与信任政策原子追溯](R36_EVIDENCE_TRUST_ATOMIC_TRACE.md)细分证据独立检查、
+信任政策发行、装配与精确 Result Authority 消费的现行依据。

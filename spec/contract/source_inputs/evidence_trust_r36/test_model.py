@@ -111,6 +111,14 @@ class EvidenceTrust(unittest.TestCase):
                                        'evidence-proof-unverified')
         self.assertEqual(self.verifier.call_count, 4)
 
+    def test_observed_evidence_must_match_the_independent_selection_before_verifying(self):
+        for field in ('artifact', 'subject', 'definition', 'execution'):
+            with self.subTest(field=field):
+                current = getattr(self.evidence, field)
+                drifted = replace(self.evidence, **{field: ref(current.owner, current.identity, '2')})
+                self.assert_unresolved(self.check(observed_evidence=drifted), 'evidence-issuer-or-context-mismatch')
+        self.verifier.assert_not_called()
+
     def test_absent_unverifiable_or_unavailable_verifier_does_not_grant(self):
         self.assert_unresolved(self.check(verify=None), 'evidence-proof-unavailable')
         self.assert_unresolved(self.check(tag=b'bad'), 'evidence-proof-unavailable')
@@ -118,3 +126,13 @@ class EvidenceTrust(unittest.TestCase):
         self.assert_unresolved(self.check(tag=b'\x00' * 32), 'evidence-proof-unverified')
         self.assert_unresolved(self.check(verify=lambda *args: 1), 'evidence-proof-unverified')
         self.assert_unresolved(self.check(verify=Mock(side_effect=OSError())), 'evidence-proof-unavailable')
+
+    def test_unregistered_protected_verification_reference_is_unresolved(self):
+        registry = {ref('Fixture Custodian', 'other-verification'): self.verify}
+
+        def verify_registered(method, key, verification, message, tag):
+            return registry[verification](method, key, verification, message, tag)
+
+        verifier = Mock(side_effect=verify_registered)
+        self.assert_unresolved(self.check(verify=verifier), 'evidence-proof-unavailable')
+        verifier.assert_called_once()

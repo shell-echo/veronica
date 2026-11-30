@@ -113,7 +113,11 @@ def proof_message(policy, evidence):
 
 
 def compare(expected_policy, observed_policy, expected_evidence, observed_evidence, cut, tag, *, now, verify):
-    """Bind fixture premises before calling an independently supplied verifier."""
+    """Bind fixture premises before calling an independently supplied verifier.
+
+    The verifier returns True on success. A missing lookup, I/O failure, or
+    invalid verification input can raise LookupError, OSError, or ValueError.
+    """
     if not _policy(expected_policy) or not _policy(observed_policy):
         return Result('unresolved', 'evidence-policy-unavailable')
     if expected_policy != observed_policy:
@@ -139,7 +143,7 @@ def compare(expected_policy, observed_policy, expected_evidence, observed_eviden
         return Result('unresolved', 'evidence-proof-unavailable')
     try:
         authenticated = verify(policy.method, policy.key, policy.verification, proof_message(policy, evidence), tag)
-    except (OSError, ValueError):
+    except (LookupError, OSError, ValueError):
         return Result('unresolved', 'evidence-proof-unavailable')
     if authenticated is not True:
         return Result('unresolved', 'evidence-proof-unverified')

@@ -6,7 +6,7 @@ import json
 from evidence_trust_r36.inline_closure import _valid_bundle, _valid_manifest
 from evidence_trust_r36.model import Ref, Result, _ref, _token, _window
 
-from .artifact_assessment import EvidenceInputs, GateInputs, Verdict, _assessment, assess
+from .artifact_assessment import EvidenceInputs, GateInputs, Verdict, _assess, _assessment
 from .gate_inputs import AREAS, _applicability, _definition
 from .subject import digest_bytes
 
@@ -80,6 +80,12 @@ def _issuer(value, candidate, now):
 def compare_result(selected_candidate, candidate, selected_issuer, issuer, gate, selected_assessment, assessment,
                    evidence, *, reader, lineage, now, root, verify):
     """Revalidate the fixture assessment before comparing its unissued result candidate."""
+    return _compare_result(selected_candidate, candidate, selected_issuer, issuer, gate, selected_assessment, assessment,
+                           evidence, reader=reader, lineage=lineage, evaluation_at=now, now=now, root=root, verify=verify)
+
+
+def _compare_result(selected_candidate, candidate, selected_issuer, issuer, gate, selected_assessment, assessment,
+                    evidence, *, reader, lineage, evaluation_at, now, root, verify):
     if (not _candidate(selected_candidate) or not _candidate(candidate) or selected_candidate != candidate
             or candidate.reference.digest != candidate_digest(candidate)):
         return Result('unresolved', 'artifact-result-selection')
@@ -100,8 +106,8 @@ def compare_result(selected_candidate, candidate, selected_issuer, issuer, gate,
             or not _issuer(issuer, candidate, now) or selected_issuer != issuer):
         return Result('unresolved', 'artifact-result-issuer')
 
-    verified = assess(gate, selected_assessment, assessment, evidence, reader=reader, lineage=lineage,
-                      now=now, root=root, verify=verify)
+    verified = _assess(gate, selected_assessment, assessment, evidence, reader=reader, lineage=lineage,
+                       evaluation_at=evaluation_at, proof_at=now, root=root, verify=verify)
     if not verified.verdicts:
         return Result('unresolved', verified.reason)
     outcome = 'passed' if verified.state == 'revalidated' else verified.state

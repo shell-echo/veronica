@@ -1,0 +1,102 @@
+"""Revalidate a local result and its evidence for one fixture dependency lock."""
+
+from dataclasses import dataclass
+import sqlite3
+
+from evidence_trust_r36.authenticated_inline import VerificationFrame
+from evidence_trust_r36.current_verification import AuthorizationObservation, HandlingObservation, _request
+from evidence_trust_r36.model import Ref, Result, _ref, _window
+
+from .artifact_assessment import EvidenceInputs, GateInputs
+from .artifact_result import _compare_result
+from .artifact_result_store import ResultStore, _checkpoint, _tick
+from .gate_inputs import AREAS, _applicability
+
+
+PURPOSE = 'dependency-lock-artifact-predecessor'
+
+
+@dataclass(frozen=True)
+class UseObservation:
+    lock: Ref
+    branch: str
+    contract: Ref
+    result: Ref
+    checkpoint: str
+    definition: Ref
+    applicability: Ref
+    policy: Ref
+    current_inputs: tuple
+    reader: Ref
+    lineage: Ref
+    observation: Ref
+    authorization: Ref
+    access: tuple
+    status: str
+    observed_at: int
+    expires_at: int
+
+
+def _use(value, now):
+    return (type(value) is UseObservation and all(_ref(ref) for ref in (
+            value.lock, value.contract, value.result, value.definition, value.applicability,
+            value.policy, value.reader, value.lineage, value.observation, value.authorization))
+            and type(value.branch) is str and value.branch == 'ApplicationDependencyLockRevision'
+            and _checkpoint(value.checkpoint)
+            and type(value.current_inputs) is tuple and len(value.current_inputs) == 3
+            and all(_ref(ref) for ref in value.current_inputs)
+            and type(value.access) is tuple and len(value.access) == len(AREAS) + 2
+            and all(type(row) is tuple and len(row) == 3 and all(_ref(ref) for ref in row) for row in value.access)
+            and type(value.status) is str and value.status == 'authorized-current'
+            and _window(value.observed_at, value.expires_at) and value.observed_at == now)
+
+
+def _matches_access(evidence, use):
+    if type(evidence) is not EvidenceInputs or type(evidence.frames) is not tuple:
+        return False
+    access = []
+    for frame in evidence.frames:
+        if (type(frame) is not VerificationFrame or not _request(frame.request)
+                or frame.request.purpose != PURPOSE or type(frame.handling) is not HandlingObservation
+                or type(frame.authorization) is not AuthorizationObservation):
+            return False
+        access.append((frame.request.reference, frame.handling.reference, frame.authorization.reference))
+    return tuple(access) == use.access
+
+
+def _read(store, use, now):
+    try:
+        return store.read_current(expected_result=use.result, expected_checkpoint=use.checkpoint, now=now)
+    except (OSError, ValueError, sqlite3.Error):
+        return None
+
+
+def compare_current_predecessor(store, *, selected, observed, selected_issuer, issuer, gate,
+                                selected_assessment, assessment, evidence, now, root, verify):
+    """Compare the fixture dependency lock's exact predecessor at its read tick."""
+    if (type(store) is not ResultStore or not _tick(now) or not _use(selected, now)
+            or not _use(observed, now) or selected != observed):
+        return Result('unresolved', 'artifact-predecessor-use-selection')
+    receipt = _read(store, observed, now)
+    if receipt is None:
+        return Result('unresolved', 'artifact-predecessor-local-current')
+    candidate = receipt.change.candidate
+    if candidate.outcome != 'passed':
+        return Result('unresolved', 'artifact-predecessor-outcome')
+    if (observed.contract, observed.definition, observed.applicability, observed.policy, observed.current_inputs) != (
+            candidate.subject, candidate.definition, candidate.applicability, candidate.policy, candidate.current_inputs):
+        return Result('unresolved', 'artifact-predecessor-current-composition')
+    if (type(gate) is not GateInputs or not _applicability(gate.applicability)
+            or not gate.applicability.observed_at <= now < gate.applicability.expires_at):
+        return Result('unresolved', 'artifact-predecessor-applicability-window')
+    if not _matches_access(evidence, observed):
+        return Result('unresolved', 'artifact-predecessor-evidence-access')
+
+    verified = _compare_result(candidate, candidate, selected_issuer, issuer, gate, selected_assessment, assessment,
+                               evidence, reader=observed.reader, lineage=observed.lineage,
+                               evaluation_at=receipt.change.observed_at, now=now, root=root, verify=verify)
+    if verified.state != 'revalidated':
+        return verified
+    if _read(store, observed, now) != receipt:
+        return Result('unresolved', 'artifact-predecessor-changed')
+    return Result('revalidated', 'artifact-predecessor-fixture-only')

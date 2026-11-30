@@ -127,3 +127,20 @@ python3 -B -m unittest contract_subject_r36.test_artifact_result_store
 ```
 
 [CT496](../../../../plans/CT496_R36_ARTIFACT_RESULT_HISTORY.md)
+
+## Dependency-lock predecessor comparison
+
+`compare_current_predecessor` checks one selected fixture dependency lock,
+its exact Contract reference, and a current result from the local journal.
+It checks the retained assessment at its original evaluation tick and
+revalidates evidence, access decisions, and the issuer observation at the
+consumption tick. It reads the selected journal head again after verification
+to detect observed replacement or revocation. The reads span separate local
+stores. The comparison is limited to the ContractArtifactGate predecessor of
+one fixture lock. Formal dependency lock and Gate validation remain separate.
+
+```sh
+python3 -B -m unittest contract_subject_r36.test_artifact_predecessor
+```
+
+[CT497](../../../../plans/CT497_R36_ARTIFACT_PREDECESSOR_USE.md)

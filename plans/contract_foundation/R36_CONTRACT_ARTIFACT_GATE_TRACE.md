@@ -75,3 +75,7 @@ B5-W0539、B5-W0802。原工作和案例仍为 `open` / `not_executed`。
 [CT496](../CT496_R36_ARTIFACT_RESULT_HISTORY.md)（`accepted`，有限 C3）
 核选定结果的 SQLite 日志事务及历史读取，局部对应 B5-W0481–0485、B5-W0802。
 原工作和案例仍为 `open` / `not_executed`。正式结果及其消费按原阶段验收。
+
+[CT497](../CT497_R36_ARTIFACT_PREDECESSOR_USE.md)（`in_progress`，有限 C3）
+核依赖锁声明所选的精确 Contract 结果、同一证据及消费时的本地状态。
+涉及 B5-W0485、B5-W0531、B5-W0540–0541。原工作和案例仍为 `open` / `not_executed`。

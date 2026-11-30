@@ -101,10 +101,15 @@ def _verdict(assessment, obligation, item, payload):
 
 def assess(gate, selected_assessment, assessment, evidence, *, reader, lineage, now, root, verify):
     """Compare one assessment's exact fixture inputs and all verified verdicts."""
+    return _assess(gate, selected_assessment, assessment, evidence, reader=reader, lineage=lineage,
+                   evaluation_at=now, proof_at=now, root=root, verify=verify)
+
+
+def _assess(gate, selected_assessment, assessment, evidence, *, reader, lineage, evaluation_at, proof_at, root, verify):
     if type(gate) is not GateInputs or type(evidence) is not EvidenceInputs:
         return AssessmentResult('unresolved', 'artifact-assessment-arguments')
     checked = compare_inputs(gate.selected_definition, gate.definition, gate.selected_applicability, gate.applicability,
-                             gate.selected_contract, gate.contract, gate.members, now=now, root=root)
+                             gate.selected_contract, gate.contract, gate.members, now=evaluation_at, root=root)
     if checked.state != 'revalidated':
         return AssessmentResult('unresolved', checked.reason)
     if (not _assessment(selected_assessment) or not _assessment(assessment) or selected_assessment != assessment
@@ -114,7 +119,7 @@ def assess(gate, selected_assessment, assessment, evidence, *, reader, lineage, 
     if (assessment.definition, assessment.subject, assessment.applicability, assessment.evaluator,
         assessment.fixture, assessment.policy, assessment.profile, assessment.completed_at) != (
             definition.reference, definition.contract, gate.applicability.reference, definition.evaluator,
-            definition.fixture, definition.policy, definition.profile, now):
+            definition.fixture, definition.policy, definition.profile, evaluation_at):
         return AssessmentResult('unresolved', 'artifact-assessment-binding')
 
     if not _valid_manifest(evidence.manifest):
@@ -131,7 +136,8 @@ def assess(gate, selected_assessment, assessment, evidence, *, reader, lineage, 
             return AssessmentResult('unresolved', 'artifact-assessment-item-inputs')
 
     checked = verify_inline(evidence.selected_manifest, evidence.manifest, evidence.selected_bundle, evidence.bundle,
-                            evidence.payloads, evidence.frames, reader=reader, lineage=lineage, now=now, verify=verify)
+                            evidence.payloads, evidence.frames, reader=reader, lineage=lineage, now=proof_at,
+                            verify=verify)
     if checked.state != 'revalidated':
         return AssessmentResult('unresolved', checked.reason)
     verdicts = []

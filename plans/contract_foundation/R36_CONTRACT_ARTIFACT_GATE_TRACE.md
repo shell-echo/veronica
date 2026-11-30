@@ -17,15 +17,16 @@ Evidence Trust 与 Result 各依 r36 独立验收。[member11 原文](../../spec
 | GateDefinitionRevision 固定执行、有效性与结果 owner | member11 184–188 / M11-U0077 | B5-W0456–0464 | 锁 evaluator、Fixture、policy/profile、证据要求、有效性、撤回、timeout/unknown 行为和精确 Result authority。身份不明或未定阈值的运行不能形成有效通过。 |
 | 适用性由专属 authority 对本 definition/subject 决定 | member11 193–201 / M11-U0078 | B5-W0467–0468 | 按 accepted 当前规则给 `required`、`not-applicable` 或 `unresolved`。排除须有正向排除谓词，未知字段、空查询或错误分支不产生豁免。ContractArtifactGate 为冻结所需八项之一。 |
 | Contract 正向和负向语义覆盖及声明面兼容 | member11 327 / M11-U0089 | B5-W0532–0539 | 对完整 accepted 输入、全域 owner trace、机器编码、正负 Conformance 和声明面兼容逐项评估。只对所绑定 ContractRevision 签发。Application 就绪独立验收。 |
-| GateResult 按精确执行和完整证据绑定 | member11 203–209 / M11-U0079 | B5-W0469–0480、B5-W0802 | definition 指定的 Result authority 绑定 subject、适用性、policy/current、评估执行、其适用前置、完整 Manifest/Bundle、逐义务 verdict、理由及有效边界。Assessment 执行与产品 Evaluation 独立定位。 |
+| GateResult 按精确定义、执行和完整证据绑定 | member11 203–209 / M11-U0079 | B5-W0469–0480、B5-W0802 | 指定的 Result authority 在结果中绑定精确 GateDefinitionRevision、subject、适用性、policy/current、评估执行、适用前置、完整 Manifest/Bundle、逐义务 verdict、理由及有效边界。Assessment 执行与产品 Evaluation 独立定位。 |
 | GateResult 写入、后继和结果真值 | member11 203–209 / M11-U0079 | B5-W0481–0482 | immutable `passed`、`failed`、`unresolved`，首发核缺席，替换/撤回核当前，单 owner 和幂等键。同键冲突无第二个 head。 |
-| 只有全部当前适用义务及 typed 前置通过才能签发 passed | member11 211–217 / M11-U0080 | B5-W0483–0485 | 同一 composition 核完整有效证据。确认违反记 `failed`，证明缺失、无效或含混记 `unresolved`。重评生成新结果标识，撤销和漂移使后来消费重验，保留原事实。 |
+| 只有全部当前适用义务及 typed 前置通过才能签发 passed | member11 211–217 / M11-U0080 | B5-W0483–0485 | 同一 composition 核完整有效证据。确认违反记 `failed`，证明缺失、无效或含混记 `unresolved`。结果签发和每次下游决定均重验当前 authority、validity 及 composition。重评生成新结果标识，撤销和漂移使旧结果失去消费效力，历史事实保留。 |
 | EvidenceManifest 保留逐项身份与精确来源 | member11 282–288 / M11-U0082 | B5-W0486–0504、B5-W0796、B5-W0803 | 枚举精确 artifact/revision/Digest，producer/execution、subject、义务、source/cut、collection/evaluator/Fixture、环境、依赖、分类/出口/保留、有效性和显式缺口。顺序或唯一性错误、缺项及内容变化均阻通过。 |
 | EvidenceBundle 解析全部所需精确引用 | member11 289–292 / M11-U0082 | B5-W0505、B5-W0796、B5-W0803 | 对每项依据当前 BP03 handling/export 解析和验证真实证据或受保护引用。Digest 相等仍需各自主题、lineage、权威及作用域。 |
-| 采集、验证、信任与域写权限独立 | member11 294–307 / M11-U0083 | B5-W0506–0526、B5-W0796、B5-W0802–0803 | collector 只写观察。核完整性、认证、subject、当前信任、适用性、闭包和有效性。Evidence Trust Authority 固定精确 artifact 类的 issuer、key/attestation、有效/撤回和受保护验证引用。Contract 在 Gate 前编码获准机制；无 issuer、未知 policy、撤回 key 和错上下文均 unresolved。 |
-| 证据保留、访问和失败知识 | member11 309–316 / M11-U0084 | B5-W0527–0530、B5-W0803 | 适用 BP03R2 保留/删除及 no-export。只保授权的最小证据且验证完整条件。擦除、不可读或不允许的删节使所需证明失效。失败、未知执行及禁止副作用按现行 policy 保留其处置。 |
-| 依赖锁与冻结从精确有效的上游结果消费 | member11 320–323、328 / M11-U0086、M11-U0090；member12 27–28 / M12-U0009、M12-U0010 | B5-W0531、B5-W0540–0547、B5-W0693–0694 | Application 依赖锁依据同一精确 Contract 的当前 passed ContractArtifactGate 和有效证据，并核自身精确来源、许可、供应链、安全、升级等闭包。冻结各槽分别匹配对应 Contract/Blueprint 与依赖锁/工具链/平台，旧报告或其它版本不能替换。 |
+| 采集、验证、信任与域写权限独立 | member11 294–307 / M11-U0083 | B5-W0506–0526、B5-W0796、B5-W0802–0803 | collector 只写观察。核完整性、认证、subject、当前信任、适用性、闭包和有效性。Evidence Trust Authority 固定精确 artifact 类的 issuer、key/attestation、有效/撤回和受保护验证引用，按单一当前 head、幂等及当前输入规则更新。Contract 在 Gate 前编码获准机制。issuer 缺失或不可认证、未知 policy、撤回 key 和错上下文均 unresolved。 |
+| 证据保留、访问和失败知识 | member11 309–316 / M11-U0084 | B5-W0527–0530、B5-W0803 | 按 BP03R2 处理保留、删除及 no-export。执行删除后仅可保留规则授权的最小证明。精确证据规则须允许删节投影，且全部所需证明仍可验证。擦除或不可读的必要证明阻止消费。失败、未知执行及禁止副作用按现行 policy 保留其处置。 |
+| 依赖锁与冻结从精确有效的上游结果消费 | member11 320–323、328 / M11-U0086、M11-U0090；member12 27–28 / M12-U0009、M12-U0010 | B5-W0531、B5-W0540–0547、B5-W0693–0694 | ApplicationDependencyLockGate 评估自己的精确 ApplicationDependencyLockRevision，消费所绑定 Contract 的当前 passed ContractArtifactGate 及有效证据，再核锁自身的来源、许可、供应链、安全和升级闭包。组件行为另行验收。冻结各槽分别匹配对应 Contract/Blueprint 与依赖锁/工具链/平台。 |
 
-C2–C6 需形成同一完整 ContractRevision 的实际内容和验收输入。C7 待定义
-的 authority 和获准执行取得实际 GateResult 后，Application 依赖锁才有可验证
-前置。原工作和案例为 `open` 和 `not_executed`。[收口板](CONTRACT_CLOSEOUT.md#固定剩余工作包与退出条件)
+C2–C6 需形成同一完整 ContractRevision 的实际内容和验收输入。C7 由适用
+authority 和获准执行取得当前 passed ContractArtifactGate 结果及有效证据后，
+ApplicationDependencyLockGate 才有可验证前置。原工作和案例为 `open` 和
+`not_executed`。[收口板](CONTRACT_CLOSEOUT.md#固定剩余工作包与退出条件)

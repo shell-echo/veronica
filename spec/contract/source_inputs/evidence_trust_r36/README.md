@@ -39,3 +39,21 @@ python3 -B -m unittest evidence_trust_r36.test_model evidence_trust_r36.test_pol
 ```
 
 [CT485](../../../../plans/CT485_R36_EVIDENCE_TRUST_POLICY_LIFECYCLE.md)
+
+## Current verification request
+
+`verify_current` checks the independently selected Handling and authorization
+observations for the same fixture request. Each observation binds the reader,
+lineage, action, purpose, evidence, representation, destination, environment,
+verification reference and local policy checkpoint. Authorization must also
+bind the exact Handling reference. The verifier receives both references and
+the same request. The local policy read runs before verification and again
+before returning a positive fixture result to catch observable policy changes.
+Real BP03 authorization, protected reads and cross-owner atomicity require
+separate evidence.
+
+```sh
+python3 -B -m unittest evidence_trust_r36.test_model evidence_trust_r36.test_policy_store evidence_trust_r36.test_current_verification
+```
+
+[CT486](../../../../plans/CT486_R36_EVIDENCE_TRUST_CURRENT_CONSUMPTION.md)

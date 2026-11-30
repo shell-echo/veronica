@@ -31,6 +31,9 @@
   来源认证、合法读取及跨 owner 当前性。
   见[当前收口路径](plans/contract_foundation/C2_C3_COMPLETION_PATH.md)。
 
+[CT486 r36 Evidence Trust 的当前验证消费](plans/CT486_R36_EVIDENCE_TRUST_CURRENT_CONSUMPTION.md)
+`in_progress`（有限 C3）。把当前政策、本次 Handling 与 OAD 观察接到具体验证。
+
 [CT485 r36 Evidence Trust 政策的当前版本与历史](plans/CT485_R36_EVIDENCE_TRUST_POLICY_LIFECYCLE.md)
 `accepted`（有限 C3）。核单证据类政策首发、替换、撤回和本地当前读取。
 3.13.16 通过 18/18，3.9.6 通过 17 项并跳过 1 项。两路独立复审 P1/P2 均为 0。

@@ -1,5 +1,8 @@
 # C2/C3当前收口路径
 
+[CT486 Evidence Trust 的当前验证消费](../CT486_R36_EVIDENCE_TRUST_CURRENT_CONSUMPTION.md)
+`in_progress`（有限 C3）。精确绑定两项访问观察，比较前后本地政策 head。
+
 [CT485 Evidence Trust 政策的当前版本与历史](../CT485_R36_EVIDENCE_TRUST_POLICY_LIFECYCLE.md)
 `accepted`（有限 C3）。核本地单 head、幂等历史及当前有效读取。
 后继将读取结果接到精确验证请求，并核单次读取范围和已观测撤回。

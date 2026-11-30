@@ -1,5 +1,8 @@
 # 实施切片计划索引
 
+[CT486 r36 Evidence Trust 的当前验证消费](CT486_R36_EVIDENCE_TRUST_CURRENT_CONSUMPTION.md)
+`in_progress`（有限 C3）。把政策本地当前读取及两项独立访问观察接到一次验证。
+
 [CT485 r36 Evidence Trust 政策的当前版本与历史](CT485_R36_EVIDENCE_TRUST_POLICY_LIFECYCLE.md)
 `accepted`（有限 C3）。核选定单类政策首发、替换、撤回、重放和本地当前读取。
 

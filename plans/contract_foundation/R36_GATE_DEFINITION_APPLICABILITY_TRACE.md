@@ -24,7 +24,7 @@
 | O-05-0511 | B5-W0464 | gate-definitions | M11-U0077、MD-U1367 · 11:186–187 / ADR:3779 | 固定每条定义的精确 Result Authority。定义签发、实际结果签发和证据认证分别核。 |
 | O-05-0512 | B5-W0465 | gate-definitions | M11-U0077 · 11:189–191 | 定义实例化 closed catalog 和 accepted predicates。新增分支、删 required predecessor、改领域语义或适用性须先经 Blueprint/Contract。 |
 | O-05-0513 | B5-W0466 | gate-definitions | M11-U0077 · 11:187–188 | 具体 policy 值由来源权威预发不可变版本。runner 不拥有事后选择或削弱政策的权限。 |
-| O-05-0514 | B5-W0467 | gate-definitions | M11-U0078 · 11:193–195、197–201 | Gate Applicability Authority 依据本次定义、确切主题及当前规则给 `required`、`not-applicable` 或 `unresolved`。冻结八前置始终 required。空目标仍按 ExtensionFreezeGate 验明确零成员输入。 |
+| O-05-0514 | B5-W0467 | gate-definitions | M11-U0078 · 11:193–201 | Gate Applicability Authority 依据本次定义、确切主题及当前规则给 `required`、`not-applicable` 或 `unresolved`。冻结八前置始终 required。扩展集为空时，ExtensionFreezeGate 验证精确的 accepted 空声明，并为零目标成员签发普通的 required-Gate 结果。 |
 | O-05-0515 | B5-W0468 | gate-definitions | M11-U0078 · 11:195–201 | 仅 accepted 规则的正向排除谓词可得 `not-applicable`。未知、空查询、错分支均无法排除。冻结后 Gate 按自己的主题及用途判断。 |
 | O-05-0844 | B5-W0797 | execution | M10-U0028、M10-U0032、M11-U0077 · 10:201–208、224–232 / 11:185–188 | 各原评估入口须核 evaluator/Fixture、阈值与重复次数的实际 producer、权威版本及验证前固定。按适用规则绑定种子、故障日程、随机化和不确定性，保留失败及新执行的原因链。按 Witness 与产品 Evaluation 的原范围施用。 |
 | O-05-0850 | B5-W0802 | gate-definitions | M11-U0077、M11-U0079、M11-U0083 · 11:186–188、203–209、298–307 | 定义指定的实际 Result Authority 须独立认证并证明授权。当前信任政策、key 或 attestation 及可信根分别可验证。缺一即阻断有利消费，保留证据类和 BP03 读取边界。 |

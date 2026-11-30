@@ -1,5 +1,8 @@
 # 实施切片计划索引
 
+[CT478 r36 支持承诺、正式部署与生产批准追溯](CT478_R36_KERNEL_SUPPORT_PRODUCTION_TRACE.md)
+`in_progress`（有限 C2）。核稳定面承诺、正式准入、部署资格、就绪与生产批准的独立输入。
+
 [CT477 r36 Kernel 冻结前置、决定与公共激活追溯](CT477_R36_KERNEL_FREEZE_TRACE.md)
 `accepted`（有限 C2）。23 行关联 69 项原工作，核八个前置、独立冻结决定、公共激活及失效。
 

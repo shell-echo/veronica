@@ -1,7 +1,7 @@
 # 实施切片计划索引
 
 [CT498 r36 Grant 与 OAD 架构案例追溯](CT498_R36_GRANT_OAD_CASE_TRACE.md)
-`in_progress`（有限 C2）。核两组案例原文到原案例及对应当前工作的双向关系。
+`accepted`（有限 C2）。核两组案例原文到原案例及对应当前工作的双向关系。
 
 [CT497 r36 依赖锁的 ContractArtifactGate 前置消费](CT497_R36_ARTIFACT_PREDECESSOR_USE.md)
 `accepted`（有限 C3）。按消费时点重验精确当前结果及其证据。

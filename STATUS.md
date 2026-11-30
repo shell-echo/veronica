@@ -32,7 +32,8 @@
   见[当前收口路径](plans/contract_foundation/C2_C3_COMPLETION_PATH.md)。
 
 [CT498 r36 Grant 与 OAD 架构案例追溯](plans/CT498_R36_GRANT_OAD_CASE_TRACE.md)
-`in_progress`（有限 C2）。核 member11 两组案例要求、原父及当前工作之间的关系。
+`accepted`（有限 C2）。核 member11 的 31 行原文、103 个唯一案例及 401 个原父和当前工作。
+两路独立复审 P1/P2 为 0，原案例为 `not_executed`，P3 见计划。
 
 [CT497 r36 依赖锁的 ContractArtifactGate 前置消费](plans/CT497_R36_ARTIFACT_PREDECESSOR_USE.md)
 `accepted`（有限 C3）。以本地日志和当次证据复核一个合成依赖锁所需的 Contract 结果。

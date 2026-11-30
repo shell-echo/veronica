@@ -32,7 +32,7 @@
   见[当前收口路径](plans/contract_foundation/C2_C3_COMPLETION_PATH.md)。
 
 [CT497 r36 依赖锁的 ContractArtifactGate 前置消费](plans/CT497_R36_ARTIFACT_PREDECESSOR_USE.md)
-`in_progress`（有限 C3）。以本地日志和当次证据复核一个合成依赖锁所需的 Contract 结果。
+`accepted`（有限 C3）。以本地日志和当次证据复核一个合成依赖锁所需的 Contract 结果。
 
 [CT496 r36 ContractArtifactGate 结果本地历史](plans/CT496_R36_ARTIFACT_RESULT_HISTORY.md)
 `accepted`（有限 C3）。核同一定义、主体和发行者下的首发、替换、撤回和历史恢复。

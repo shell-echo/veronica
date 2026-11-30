@@ -1,6 +1,6 @@
 # CT497 r36 依赖锁的 ContractArtifactGate 前置消费
 
-`in_progress`（有限 C3）。验证一个合成依赖锁主体消费其精确 Contract 当前结果的前置关系。
+`accepted`（有限 C3）。验证一个合成依赖锁主体消费其精确 Contract 当前结果的前置关系。
 
 ## 范围与权威
 

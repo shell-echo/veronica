@@ -1,7 +1,7 @@
 # 实施切片计划索引
 
 [CT497 r36 依赖锁的 ContractArtifactGate 前置消费](CT497_R36_ARTIFACT_PREDECESSOR_USE.md)
-`in_progress`（有限 C3）。按消费时点重验精确当前结果及其证据。
+`accepted`（有限 C3）。按消费时点重验精确当前结果及其证据。
 
 [CT496 r36 ContractArtifactGate 结果本地历史](CT496_R36_ARTIFACT_RESULT_HISTORY.md)
 `accepted`（有限 C3）。核单日志的首发、唯一当前版本、历史和撤回。

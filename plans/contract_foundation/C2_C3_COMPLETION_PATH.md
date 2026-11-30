@@ -1,7 +1,7 @@
 # C2/C3当前收口路径
 
 [CT497 依赖锁的 ContractArtifactGate 前置消费](../CT497_R36_ARTIFACT_PREDECESSOR_USE.md)
-`in_progress`（有限 C3）。核精确依赖锁主体与原结果，在消费时重验当前和原评估证据。
+`accepted`（有限 C3）。核精确依赖锁主体与原结果，在消费时重验当前和原评估证据。
 
 [CT496 ContractArtifactGate 结果本地历史](../CT496_R36_ARTIFACT_RESULT_HISTORY.md)
 `accepted`（有限 C3）。把 CT495 复核接入单日志首发与替换，验证唯一当前版本、撤回和历史恢复。

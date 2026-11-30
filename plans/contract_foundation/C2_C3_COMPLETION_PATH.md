@@ -1,7 +1,8 @@
 # C2/C3当前收口路径
 
 [CT471 Provider Binding 使用决定复核](../CT471_R36_PROVIDER_BINDING_USE_CHECK.md)
-`in_progress`（有限 C3）。在本地 Binding 切点比较独立选定的适用使用或撤销决定。
+`accepted`（有限 C3）。在本地 Binding 切点比较独立选定的适用使用或撤销决定。
+原 BP02 决定的产生与读取、原源独立认证和跨 owner 当前性待验。
 
 [CT470 Provider Binding 本地当前性复核](../CT470_R36_PROVIDER_BINDING_LOCAL_CURRENT.md)
 `accepted`（有限 C3）。对已发行的精确 Binding 核单 key 的只读当前切点。

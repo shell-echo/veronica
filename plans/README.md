@@ -1,5 +1,8 @@
 # 实施切片计划索引
 
+[CT477 r36 Kernel 冻结前置、决定与公共激活追溯](CT477_R36_KERNEL_FREEZE_TRACE.md)
+`in_progress`（有限 C2）。核八个前置、独立冻结决定、公共激活及失效。
+
 [CT476 r36 Binding 使用时的当前决定读取](CT476_R36_PROVIDER_BINDING_DECISION_CONSUMER.md)
 `accepted`（有限 C3）。从独立决定日志复核当前决定，再核 Binding 和投影。Provider 套件 178/178。
 

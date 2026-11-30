@@ -108,11 +108,14 @@ python3 -B -m unittest contract_subject_r36.test_artifact_result
 `ResultStore` binds one fixture database to an exact definition, subject and
 designated issuer. The caller supplies an independently selected command and
 its observation. `record` reruns CT495 for each new issue or replacement.
-`revoke` compares the selected fixture command with the exact current result
-and checkpoint. It appends a revocation and preserves the prior result bytes.
+`revoke` checks the designated issuer's separately selected revocation
+observation at the command tick and matches the exact current result and
+checkpoint. It appends a revocation and preserves the prior result bytes.
 An exact request replay returns its original historical receipt.
 
 The journal uses a dedicated SQLite connection with explicit transactions.
+Each append commits the event, count, and current pointer together. The local
+history reserves its last event slot and sufficient event bytes for revocation.
 `read_current` checks the chosen result and checkpoint against the active local
 head and result validity window. `recover` reads a historical receipt by request
 and checkpoint. Both are local fixture reads. Current issuer and evidence

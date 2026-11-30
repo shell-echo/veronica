@@ -5,11 +5,12 @@ import sqlite3
 from tempfile import TemporaryDirectory
 from threading import Barrier
 import unittest
+from unittest.mock import patch
 
 from evidence_trust_r36.test_model import ref
 
-from . import test_artifact_assessment, test_artifact_result
-from .artifact_result_store import Change, ResultStore
+from . import artifact_result_store, test_artifact_assessment, test_artifact_result
+from .artifact_result_store import Change, ResultStore, RevocationObservation
 from .test_subject import REPO
 
 
@@ -62,6 +63,12 @@ class ResultHistory(unittest.TestCase):
                       ref('Fixture Trust Authority', 'revoke-observation'),
                       ref('Fixture Authorization', 'revoke-permit'),
                       ref('Fixture Result Authority', 'revocation-reason'))
+
+    def revoke(self, command, **changes):
+        observation = RevocationObservation(command.candidate.issuer, command, 'authorized-revocation', 22)
+        arguments = dict(selected=command, observed=command, selected_issuer=observation, issuer=observation, now=21)
+        arguments.update(changes)
+        return self.store.revoke(**arguments)
 
     def test_issue_rechecks_evidence_and_current_read_has_no_gate_authority(self):
         issued = self.record('first')
@@ -131,9 +138,8 @@ class ResultHistory(unittest.TestCase):
         arguments = self.prepare('first')
         issued = self.store.record(**arguments)
         revoke = self.revocation(issued)
-        revoked = self.store.revoke(selected=revoke, observed=revoke, now=21)
-        self.assertEqual(self.store.revoke(selected=revoke, observed=revoke, now=23),
-                         replace(revoked, historical=True))
+        revoked = self.revoke(revoke)
+        self.assertEqual(self.revoke(revoke, now=23), replace(revoked, historical=True))
         self.case.fixture.verify.reset_mock()
         self.assertEqual(self.store.record(**dict(arguments, now=23)), replace(issued, historical=True))
         self.case.fixture.verify.assert_not_called()
@@ -141,7 +147,7 @@ class ResultHistory(unittest.TestCase):
             self.read(revoked, now=21)
         changed = replace(revoke, revocation_reason=ref('Fixture Result Authority', 'another-reason'))
         with self.assertRaisesRegex(ValueError, '^result-request-conflict$'):
-            self.store.revoke(selected=changed, observed=changed, now=21)
+            self.revoke(changed)
         self.assertEqual(self.db.execute('SELECT count(*) FROM events').fetchone(), (2,))
 
     def test_revocation_needs_exact_current_result_even_when_other_result_is_valid(self):
@@ -150,12 +156,30 @@ class ResultHistory(unittest.TestCase):
                              execution='second-execution')
         stale = replace(self.revocation(first), previous=second.checkpoint)
         with self.assertRaisesRegex(ValueError, '^result-revoke-current$'):
-            self.store.revoke(selected=stale, observed=stale, now=21)
+            self.revoke(stale)
         revoke = self.revocation(second)
         changed = replace(revoke, authorization=ref('Fixture Authorization', 'different-permit'))
         with self.assertRaisesRegex(ValueError, '^result-change-selection$'):
-            self.store.revoke(selected=revoke, observed=changed, now=21)
+            self.revoke(revoke, observed=changed)
         self.assertEqual(self.read(second), second)
+
+    def test_revocation_verifies_the_designated_issuer_and_exact_observed_command(self):
+        issued = self.record('first')
+        revoke = self.revocation(issued)
+        proof = RevocationObservation(revoke.candidate.issuer, revoke, 'authorized-revocation', 22)
+        for wrong in (
+            replace(proof, issuer=ref('Other Result Authority', 'issuer')),
+            replace(proof, expires_at=21),
+            replace(proof, status='authorized-current'),
+            replace(proof, command=replace(revoke, request='other-request')),
+        ):
+            with self.subTest(wrong=wrong), self.assertRaisesRegex(ValueError, '^result-revocation-issuer$'):
+                self.revoke(revoke, selected_issuer=wrong, issuer=wrong)
+        reused = replace(revoke, observation=issued.change.observation, authorization=issued.change.authorization)
+        with self.assertRaisesRegex(ValueError, '^result-revocation-observation$'):
+            self.revoke(reused)
+        self.assertEqual(self.read(issued, now=21), issued)
+        self.revoke(revoke)
 
     def test_current_read_checks_start_exclusive_expiry_and_exact_result_reference(self):
         issued = self.record('first')
@@ -184,6 +208,35 @@ class ResultHistory(unittest.TestCase):
         self.db.execute('UPDATE events SET checkpoint = ? WHERE sequence = 1', ('sha256:' + '1' * 64,))
         with self.assertRaisesRegex(ValueError, '^result-event-integrity$'):
             self.read(second)
+
+    def test_loss_of_the_revocation_tail_does_not_restore_current_result(self):
+        first = self.record('first')
+        self.revoke(self.revocation(first))
+        self.db.execute('DELETE FROM events WHERE sequence = 2')
+        with self.assertRaisesRegex(ValueError, '^result-store-head$'):
+            self.read(first, now=21)
+        with self.assertRaisesRegex(ValueError, '^result-store-head$'):
+            ResultStore(self.db, **self.key)
+
+    def test_history_limit_reserves_an_event_for_revocation(self):
+        with patch.object(artifact_result_store, 'MAX_EVENTS', 2):
+            first = self.record('first')
+            with self.assertRaisesRegex(ValueError, '^result-history-limit$'):
+                self.record('other', action='replace', previous=first.checkpoint,
+                            identity='other', execution='other-execution')
+            revoked = self.revoke(self.revocation(first))
+            self.assertEqual(self.db.execute('SELECT head FROM binding').fetchone(), (revoked.checkpoint,))
+            with self.assertRaisesRegex(ValueError, '^result-current-selection$'):
+                self.read(revoked, now=21)
+
+    def test_failure_updating_head_rolls_back_the_appended_event(self):
+        first = self.record('first')
+        self.db.execute('''CREATE TRIGGER fixture_head_failure BEFORE UPDATE ON binding
+            BEGIN SELECT RAISE(ABORT, 'fixture-head-write'); END''')
+        with self.assertRaisesRegex(sqlite3.IntegrityError, 'fixture-head-write'):
+            self.revoke(self.revocation(first))
+        self.assertEqual(self.read(first, now=21), first)
+        self.assertEqual(self.db.execute('SELECT count(*) FROM events').fetchone(), (1,))
 
     def test_concurrent_replacements_leave_one_current_result(self):
         first = self.record('first')

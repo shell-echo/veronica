@@ -15,6 +15,8 @@ from .subject import digest_bytes
 FORMAT = 'r36-artifact-result-history-fixture-v1'
 MAX_EVENTS = 128
 MAX_EVENT_BYTES = 16_384
+# A revocation can add three maximal serialized references, a predecessor, and a longer request.
+REVOCATION_BYTES = 4096
 CANDIDATE_REFS = (
     'reference', 'issuer', 'definition', 'subject', 'applicability', 'policy', 'assessment', 'manifest', 'bundle',
 )
@@ -30,6 +32,14 @@ class Change:
     observation: Ref
     authorization: Ref
     revocation_reason: Optional[Ref] = None
+
+
+@dataclass(frozen=True)
+class RevocationObservation:
+    issuer: Ref
+    command: Change
+    status: str
+    expires_at: int
 
 
 @dataclass(frozen=True)
@@ -83,14 +93,16 @@ class ResultStore:
             if create:
                 _require(not db.execute('SELECT 1 FROM main.sqlite_master LIMIT 1').fetchone(),
                          'result-store-not-empty')
-                db.execute('CREATE TABLE main.binding (content BLOB NOT NULL)')
+                db.execute('''CREATE TABLE main.binding (
+                    content BLOB NOT NULL, event_count INTEGER NOT NULL, head TEXT
+                )''')
                 db.execute('''CREATE TABLE main.events (
                     sequence INTEGER PRIMARY KEY,
                     request TEXT NOT NULL UNIQUE,
                     checkpoint TEXT NOT NULL UNIQUE,
                     content BLOB NOT NULL
                 )''')
-                db.execute('INSERT INTO main.binding VALUES (?)', (self._binding,))
+                db.execute('INSERT INTO main.binding VALUES (?, 0, NULL)', (self._binding,))
             self._history()
 
     @contextmanager
@@ -130,7 +142,8 @@ class ResultStore:
             _require(change.revocation_reason is None
                      and candidate.valid_from <= change.observed_at < candidate.expires_at, 'result-change-validity')
         raw = _canonical({'format': FORMAT, 'change': asdict(change)})
-        _require(len(raw) <= MAX_EVENT_BYTES, 'result-event-size')
+        limit = MAX_EVENT_BYTES if change.action == 'revoke' else MAX_EVENT_BYTES - REVOCATION_BYTES
+        _require(len(raw) <= limit, 'result-event-size')
         return raw
 
     @staticmethod
@@ -143,6 +156,7 @@ class ResultStore:
         candidate = change.candidate
         if change.action == 'revoke':
             _require(head.change.action != 'revoke' and candidate == head.change.candidate, 'result-revoke-current')
+            _require(change.observation != head.change.observation, 'result-revocation-observation')
         else:
             _require(candidate.reference.identity not in identities, 'result-identity-claimed')
             evaluation = candidate.assessment
@@ -150,8 +164,8 @@ class ResultStore:
 
     def _history(self):
         db = self._db
-        _require(db.execute('SELECT content FROM main.binding LIMIT 2').fetchall() == [(self._binding,)],
-                 'result-store-binding')
+        binding = db.execute('SELECT content, event_count, head FROM main.binding LIMIT 2').fetchall()
+        _require(len(binding) == 1 and binding[0][0] == self._binding, 'result-store-binding')
         _require(not db.execute('''SELECT 1 FROM main.events
             WHERE typeof(content) <> 'blob' OR length(content) > ? LIMIT 1''', (MAX_EVENT_BYTES,)).fetchone(),
             'result-event-size')
@@ -172,6 +186,8 @@ class ResultStore:
             identities.add(change.candidate.reference.identity)
             evaluation = change.candidate.assessment
             evaluations.add((evaluation.owner, evaluation.identity))
+        _require(binding[0][1:] == (len(rows), head.checkpoint if head is not None else None),
+                 'result-store-head')
         return head, entries, identities, evaluations
 
     def _append(self, selected, observed, now, verify_new):
@@ -184,13 +200,14 @@ class ResultStore:
                 _require(existing[0] == raw, 'result-request-conflict')
                 return replace(existing[1], historical=True)
             _require(observed.observed_at == now, 'result-change-current')
-            _require(len(entries) < MAX_EVENTS, 'result-history-limit')
+            limit = MAX_EVENTS if observed.action == 'revoke' else MAX_EVENTS - 1
+            _require(len(entries) < limit, 'result-history-limit')
             self._transition(observed, head, identities, evaluations)
-            if verify_new is not None:
-                verify_new()
+            verify_new()
             checkpoint = digest_bytes(raw)
             self._db.execute('INSERT INTO main.events VALUES (?, ?, ?, ?)',
                              (len(entries) + 1, observed.request, checkpoint, raw))
+            self._db.execute('UPDATE main.binding SET event_count = ?, head = ?', (len(entries) + 1, checkpoint))
             stored, written, _, _ = self._history()
             _require(stored.checkpoint == checkpoint and len(written) == len(entries) + 1,
                      'result-commit-checkpoint')
@@ -212,10 +229,21 @@ class ResultStore:
 
         return self._append(selected, observed, now, verify_new)
 
-    def revoke(self, *, selected, observed, now):
+    def revoke(self, *, selected, observed, selected_issuer, issuer, now):
         """Append the selected fixture revocation over the exact current head."""
         _require(type(observed) is Change and observed.action == 'revoke', 'result-revoke-action')
-        return self._append(selected, observed, now, None)
+
+        def verify_new():
+            for observation in (selected_issuer, issuer):
+                _require(type(observation) is RevocationObservation and _ref(observation.issuer)
+                         and observation.issuer == observed.candidate.issuer
+                         and type(observation.status) is str and observation.status == 'authorized-revocation'
+                         and _tick(observation.expires_at) and now < observation.expires_at
+                         and self._encode(observation.command) == self._encode(observed),
+                         'result-revocation-issuer')
+            _require(selected_issuer == issuer, 'result-revocation-issuer')
+
+        return self._append(selected, observed, now, verify_new)
 
     def recover(self, *, request, expected_checkpoint):
         """Read the original local receipt even after replacement or revocation."""

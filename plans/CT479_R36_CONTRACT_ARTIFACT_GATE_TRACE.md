@@ -1,6 +1,6 @@
 # CT479 r36 ContractArtifactGate 输入、证据与消费追溯
 
-`in_progress`（有限 C2）。沿 r36 逐项核定 ContractArtifactGate 到 Application
+`accepted`（有限 C2）。沿 r36 逐项核定 ContractArtifactGate 到 Application
 依赖锁的提交、验证和消费依据。
 
 ## 范围与权威
@@ -20,3 +20,11 @@
 核适用原文、双向直接关系、各阶段证明范围、路径、链接和 `git diff --check`。
 精确候选由独立语义和结构双审。权威漂移、阶段错配或 P1/P2 未闭时保留差异并
 停止接受。回滚使用新显式提交。偏差和 P3 余项随验收记录。
+
+## 验收
+
+核 16 行追溯、16 个逐字来源单元、124 项既有工作及 130 条双向直接关系。
+七路径、11 个链接与 `git diff --check` 通过。首审后补精确 GateDefinitionRevision
+绑定及两处重验时点、信任策略自身规则、删除后证据边界和独立依赖锁 Gate 消费。
+独立语义和结构复审各为 P1/P2/P3 0/0/0。无偏差和 P3 余项。原工作与案例为
+`open` 和 `not_executed`。

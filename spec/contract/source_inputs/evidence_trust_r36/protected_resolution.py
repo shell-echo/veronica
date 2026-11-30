@@ -92,9 +92,15 @@ def resolve_protected(expected_manifest, observed_manifest, expected_bundle, obs
     if (bundle.manifest != manifest.reference
             or tuple(entry.member for entry in bundle.entries) != tuple(item.reference for item in manifest.items)):
         return Result('unresolved', 'evidence-protected-order')
-    locators = {(_revision_key(entry.locator), entry.representation) for entry in bundle.entries}
-    if len(locators) != len(bundle.entries):
-        return Result('unresolved', 'evidence-protected-locator-conflict')
+    locator_revisions = {}
+    locator_representations = set()
+    for entry in bundle.entries:
+        revision = _revision_key(entry.locator)
+        representation = (revision, entry.representation)
+        prior_locator = locator_revisions.setdefault(revision, entry.locator)
+        if prior_locator != entry.locator or representation in locator_representations:
+            return Result('unresolved', 'evidence-protected-locator-conflict')
+        locator_representations.add(representation)
     problem = _manifest_item_problem(manifest, now)
     if problem is not None:
         return Result('unresolved', problem)

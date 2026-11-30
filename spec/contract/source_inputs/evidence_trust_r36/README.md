@@ -100,7 +100,8 @@ representation and BP03 policy. Every read request binds the protected bundle
 digest, the independently selected reader and lineage, and separate Handling
 and authorization observations for the resolution action. In this profile each
 locator revision and representation names one member. Each request, Handling
-and authorization revision binds one member read. The returned locator,
+and authorization revision binds one member read. A locator revision keeps its
+digest across representations. The returned locator,
 representation, member reference, length and SHA-256 must match the selected
 entry. The checks use fixture access observations.
 

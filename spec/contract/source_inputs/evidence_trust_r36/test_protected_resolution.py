@@ -136,6 +136,22 @@ class ProtectedResolution(unittest.TestCase):
                                'evidence-protected-locator-conflict')
         self.load.assert_not_called()
 
+    def test_locator_digest_is_shared_across_distinct_representations(self):
+        first, second = self.entries
+        second = replace(second, locator=first.locator, representation='protected-projection')
+        self.bundle = seal(replace(self.bundle, entries=(first, second)))
+        self.frames = tuple(self.frame(item, entry) for item, entry in zip(self.inline.items, self.bundle.entries))
+        result = self.check(expected_bundle=self.bundle)
+        self.assertEqual((result.state, result.reason), ('revalidated', 'evidence-protected-resolution-fixture-only'))
+        self.assertEqual(self.load.call_count, 2)
+        self.load.reset_mock()
+
+        other_digest = replace(first.locator, digest='sha256:' + 'a' * 64)
+        conflicting = seal(replace(self.bundle, entries=(first, replace(second, locator=other_digest))))
+        self.assert_unresolved(self.check(expected_bundle=conflicting, observed_bundle=conflicting),
+                               'evidence-protected-locator-conflict')
+        self.load.assert_not_called()
+
     def test_returned_identity_representation_length_and_digest_are_checked(self):
         first, second = self.inline.payloads
         result = ResolvedMember(self.entries[0].locator, self.entries[0].representation, first)

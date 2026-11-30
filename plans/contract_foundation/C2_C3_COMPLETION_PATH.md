@@ -1,7 +1,7 @@
 # C2/C3当前收口路径
 
 [CT466 Provider 外部服务投影发行关系](../CT466_R36_PROVIDER_PROJECTION_ISSUANCE.md)
-`in_progress`（有限 C3）。组合精确原来源观察和单投影 key 的本地发行。
+`accepted`（有限 C3）。组合精确原来源观察和单投影 key 的本地发行，后继继续核 binding。
 
 [CT465 BP04 派发准备消费本地 OAD](../CT465_R36_BP04_LOCAL_OAD_PREPARATION.md)
 `accepted`（有限 C3）。在本地派发知识的尝试准备入口复核精确 OAD，真实动作关口仍待验。

@@ -182,7 +182,7 @@ observation 与原 trust/read 观察绑定到同一份原源、完整 lineage �
 接续 PV-W075、PV-W076、PV-W078。共用原源验证严格核实际披露标志，阻断
 source/current 及其后继组合的错误复验。鉴权、真实 current 和合法披露证据仍由原 owner 提供。
 
-[CT466](../CT466_R36_PROVIDER_PROJECTION_ISSUANCE.md)（有限 C3）接续
+[CT466](../CT466_R36_PROVIDER_PROJECTION_ISSUANCE.md)（accepted，有限 C3）接续
 PV-W047、PV-W056–062 和 PV-W070–078。把精确源和 disclosure 观察的
 checkpoint Digest 连到单投影 key 的五成员提交，验证自身后继和原回执恢复。
 真实原源证明、合法读取、实际发布和 binding 发行仍有后继验收。

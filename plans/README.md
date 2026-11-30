@@ -1,7 +1,7 @@
 # 实施切片计划索引
 
 [CT466 r36 Provider 外部服务投影发行关系](CT466_R36_PROVIDER_PROJECTION_ISSUANCE.md)
-`in_progress`（有限 C3）。核独立投影 key、来源观察、五成员事务和历史恢复。
+`accepted`（有限 C3）。核独立投影 key、来源观察、五成员事务和历史恢复。Provider 套件 129/129。
 
 [CT465 r36 BP04 派发准备消费本地 OAD](CT465_R36_BP04_LOCAL_OAD_PREPARATION.md)
 `accepted`（有限 C3）。连接 CT350 派发准备与 CT458 本地 OAD 比较，两套测试 99/99 和 23/23。

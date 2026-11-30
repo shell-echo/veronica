@@ -20,11 +20,13 @@
   已核有限额度、控制命令和安全干预，CT461 已核 Credential 发行与使用，CT462
   已核 cleanup 执行者与授权，CT463 已核 OAD 读取和 Grant 写入权威。
   CT464 已核实际消费前置、当前性与重试条件，CT465 已接通局部派发准备。
-  后继继续全域逐原子反查、真实动作关口和 Provider 投影的发行关系。
+  CT466 已验证 Provider 投影的有限本地发行。后继继续全域逐原子反查、
+  真实动作关口和 Provider binding 的发行关系。
   见[当前收口路径](plans/contract_foundation/C2_C3_COMPLETION_PATH.md)。
 
 [CT466 r36 Provider 外部服务投影发行关系](plans/CT466_R36_PROVIDER_PROJECTION_ISSUANCE.md)
-`in_progress`（有限 C3）。核单投影 key 的来源绑定与 SQLite 五成员提交。
+`accepted`（有限 C3）。核单投影 key 的原服务来源、SQLite 五成员提交和
+只读恢复。Provider 套件 129/129，CT444 原库与回执逐字节相符，独立复审各 0/0/0。
 
 [CT465 r36 BP04 派发准备消费本地 OAD](plans/CT465_R36_BP04_LOCAL_OAD_PREPARATION.md)
 `accepted`（有限 C3）。普通 Capability 新尝试在本地登记前消费 CT458 复核。

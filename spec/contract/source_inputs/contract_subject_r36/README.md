@@ -132,6 +132,8 @@ python3 -B -m unittest contract_subject_r36.test_artifact_result_store
 
 `compare_current_predecessor` checks one selected fixture dependency lock,
 its exact Contract reference, and a current result from the local journal.
+The selected lock binding has a typed digest covering its revision, branch,
+and Contract reference. The consumption observation must match both references.
 It checks the retained assessment at its original evaluation tick and
 revalidates evidence, access decisions, and the issuer observation at the
 consumption tick. It reads the selected journal head again after verification

@@ -1,25 +1,34 @@
 """Revalidate a local result and its evidence for one fixture dependency lock."""
 
-from dataclasses import dataclass
+from dataclasses import asdict, dataclass
 import sqlite3
 
 from evidence_trust_r36.authenticated_inline import VerificationFrame
 from evidence_trust_r36.current_verification import AuthorizationObservation, HandlingObservation, _request
 from evidence_trust_r36.model import Ref, Result, _ref, _window
 
-from .artifact_assessment import EvidenceInputs, GateInputs
+from .artifact_assessment import EvidenceInputs, GateInputs, _canonical
 from .artifact_result import _compare_result
 from .artifact_result_store import ResultStore, _checkpoint, _tick
 from .gate_inputs import AREAS, _applicability
+from .subject import digest_bytes
 
 
 PURPOSE = 'dependency-lock-artifact-predecessor'
+LOCK_BRANCH = 'ApplicationDependencyLockRevision'
+LOCK_OWNER = 'Fixture Dependency Lock Authority'
+
+
+@dataclass(frozen=True)
+class LockBinding:
+    reference: Ref
+    branch: str
+    contract: Ref
 
 
 @dataclass(frozen=True)
 class UseObservation:
     lock: Ref
-    branch: str
     contract: Ref
     result: Ref
     checkpoint: str
@@ -37,11 +46,22 @@ class UseObservation:
     expires_at: int
 
 
+def lock_binding_digest(binding):
+    content = asdict(binding)
+    del content['reference']['digest']
+    return digest_bytes(_canonical({'profile': 'r36-dependency-lock-binding-fixture-v1', 'content': content}))
+
+
+def _lock(value):
+    return (type(value) is LockBinding and _ref(value.reference) and value.reference.owner == LOCK_OWNER
+            and type(value.branch) is str and value.branch == LOCK_BRANCH and _ref(value.contract)
+            and value.reference != value.contract and value.reference.digest == lock_binding_digest(value))
+
+
 def _use(value, now):
     return (type(value) is UseObservation and all(_ref(ref) for ref in (
             value.lock, value.contract, value.result, value.definition, value.applicability,
             value.policy, value.reader, value.lineage, value.observation, value.authorization))
-            and type(value.branch) is str and value.branch == 'ApplicationDependencyLockRevision'
             and _checkpoint(value.checkpoint)
             and type(value.current_inputs) is tuple and len(value.current_inputs) == 3
             and all(_ref(ref) for ref in value.current_inputs)
@@ -71,12 +91,14 @@ def _read(store, use, now):
         return None
 
 
-def compare_current_predecessor(store, *, selected, observed, selected_issuer, issuer, gate,
+def compare_current_predecessor(store, *, selected_lock, selected, observed, selected_issuer, issuer, gate,
                                 selected_assessment, assessment, evidence, now, root, verify):
     """Compare the fixture dependency lock's exact predecessor at its read tick."""
     if (type(store) is not ResultStore or not _tick(now) or not _use(selected, now)
             or not _use(observed, now) or selected != observed):
         return Result('unresolved', 'artifact-predecessor-use-selection')
+    if not _lock(selected_lock) or (observed.lock, observed.contract) != (selected_lock.reference, selected_lock.contract):
+        return Result('unresolved', 'artifact-predecessor-lock-binding')
     receipt = _read(store, observed, now)
     if receipt is None:
         return Result('unresolved', 'artifact-predecessor-local-current')

@@ -8,6 +8,7 @@
 承接 [CT495](CT495_R36_ARTIFACT_RESULT_COMPARISON.md)、[CT496](CT496_R36_ARTIFACT_RESULT_HISTORY.md)
 及 [结果追溯](contract_foundation/R36_CONTRACT_ARTIFACT_GATE_TRACE.md) 的 B5-W0485、B5-W0531、B5-W0540–0541。
 比较独立选定的依赖锁主体、Contract 引用、消费方、授权观察、精确结果及当前策略组成。
+独立合成锁声明的类型化摘要绑定精确锁身份、分支与内含 Contract，供消费观察复核。
 只接收本地日志当前且有效的 `passed` 合成记录。在原评估时点核原执行关系，
 在消费时点重验原证据字节和单项判定、指定发行者、本次访问和策略观察。
 证据检查前后读取同一条本地日志，已观察撤回或替换阻断消费。

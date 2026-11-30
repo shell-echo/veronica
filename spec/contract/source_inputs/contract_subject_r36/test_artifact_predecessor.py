@@ -5,8 +5,12 @@ from unittest.mock import Mock
 from evidence_trust_r36.test_model import ref
 
 from . import test_artifact_result_store
-from .artifact_predecessor import PURPOSE, UseObservation, compare_current_predecessor
+from .artifact_predecessor import LockBinding, PURPOSE, UseObservation, compare_current_predecessor, lock_binding_digest
 from .test_subject import REPO
+
+
+def seal_lock(binding):
+    return replace(binding, reference=replace(binding.reference, digest=lock_binding_digest(binding)))
 
 
 class ArtifactPredecessor(unittest.TestCase):
@@ -45,14 +49,16 @@ class ArtifactPredecessor(unittest.TestCase):
                          observation=ref('Fixture Trust Authority', 'lock-use-issuer'))
         access = tuple((frame.request.reference, frame.handling.reference, frame.authorization.reference)
                        for frame in frames)
-        use = UseObservation(ref('Fixture Dependency Lock Authority', 'lock-revision'),
-                             'ApplicationDependencyLockRevision', candidate.subject, candidate.reference,
+        lock = seal_lock(LockBinding(ref('Fixture Dependency Lock Authority', 'lock-revision'),
+                                     'ApplicationDependencyLockRevision', candidate.subject))
+        use = UseObservation(lock.reference, lock.contract, candidate.reference,
                              receipt.checkpoint, candidate.definition, candidate.applicability, candidate.policy,
                              candidate.current_inputs, arguments['reader'], arguments['lineage'],
                              ref('Fixture Lock Consumer', 'selected-observation'),
                              ref('Fixture Authorization', 'selected-permit'), access, 'authorized-current',
                              now, now + 1)
-        inputs = dict(store=self.history.store, selected=use, observed=use, selected_issuer=issuer, issuer=issuer,
+        inputs = dict(store=self.history.store, selected_lock=lock, selected=use, observed=use,
+                      selected_issuer=issuer, issuer=issuer,
                       gate=arguments['gate'], selected_assessment=arguments['selected_assessment'],
                       assessment=arguments['assessment'], evidence=evidence, now=now, root=REPO, verify=publisher.verify)
         return receipt, inputs
@@ -81,15 +87,35 @@ class ArtifactPredecessor(unittest.TestCase):
         for change, reason in cases:
             with self.subTest(reason=reason, change=change):
                 self.assert_state(compare_current_predecessor(**dict(inputs, **change)), 'unresolved', reason)
-        for field in ('contract', 'definition', 'applicability', 'policy', 'current_inputs'):
+        for field in ('definition', 'applicability', 'policy', 'current_inputs'):
             value = use.current_inputs[::-1] if field == 'current_inputs' else ref('Other Authority', field)
             with self.subTest(field=field):
                 wrong = replace(use, **{field: value})
                 self.assert_state(compare_current_predecessor(**dict(inputs, selected=wrong, observed=wrong)),
                                   'unresolved', 'artifact-predecessor-current-composition')
-        wrong_branch = replace(use, branch='ContractRevision')
-        self.assert_state(compare_current_predecessor(**dict(inputs, selected=wrong_branch, observed=wrong_branch)),
-                          'unresolved', 'artifact-predecessor-use-selection')
+        inputs['verify'].assert_not_called()
+
+    def test_independent_lock_bytes_pin_branch_identity_and_exact_contract(self):
+        _, inputs = self.prepare()
+        lock, use = inputs['selected_lock'], inputs['selected']
+        borrowed = replace(use, lock=lock.contract)
+        other = ref(lock.contract.owner, 'other-contract')
+        mismatched = replace(use, contract=other)
+        for binding, observation in (
+            (lock, borrowed),
+            (replace(lock, reference=lock.contract), borrowed),
+            (seal_lock(replace(lock, branch='ContractRevision')), use),
+            (lock, mismatched),
+            (replace(lock, contract=other), mismatched),
+        ):
+            with self.subTest(branch=binding.branch, lock=observation.lock, contract=observation.contract):
+                checked = compare_current_predecessor(**dict(inputs, selected_lock=binding,
+                                                              selected=observation, observed=observation))
+                self.assert_state(checked, 'unresolved', 'artifact-predecessor-lock-binding')
+        changed = seal_lock(replace(lock, contract=other))
+        mismatched = replace(mismatched, lock=changed.reference)
+        checked = compare_current_predecessor(**dict(inputs, selected_lock=changed, selected=mismatched, observed=mismatched))
+        self.assert_state(checked, 'unresolved', 'artifact-predecessor-current-composition')
         inputs['verify'].assert_not_called()
 
     def test_exact_current_read_and_reused_historical_receipt(self):

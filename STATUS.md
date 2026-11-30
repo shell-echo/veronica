@@ -18,11 +18,13 @@
   CT456 已补 BP00 初始身份和委任边界。CT457 与 CT458 已补 OAD 后继
   和消费前本地复核。CT459 登记完整 r36 的 125 个引文差集行。CT460
   已核有限额度、控制命令和安全干预，CT461 已核 Credential 发行与使用，CT462
-  已核 cleanup 执行者与授权。后继继续全域逐原子反查和 BP04 实际消费边界。
+  已核 cleanup 执行者与授权，CT463 已核 OAD 读取和 Grant 写入权威。
+  后继继续全域逐原子反查和 BP04 实际消费边界。
   见[当前收口路径](plans/contract_foundation/C2_C3_COMPLETION_PATH.md)。
 
 [CT463 r36 BP00 OAD 读取与 Grant 写入权威](plans/CT463_R36_BP00_OAD_READ_GRANT_OWNERSHIP_TRACE.md)
-`in_progress`（有限 C2）。核独立原 source、读取责任和 Grant、BP01、OAD/use 写入边界。
+`accepted`（有限 C2）。9 行关联 49 个既有工作，核独立原 source、读取责任、
+BP01 创建时提交的精确 Grant 引用及独立写入边界。独立复审 P1/P2 均为 0。
 
 [CT462 r36 cleanup 执行者与授权追溯](plans/CT462_R36_CLEANUP_AUTHORIZATION_TRACE.md)
 `accepted`（有限 C2）。14 行关联 88 项既有工作，核 cleanup 身份、两道授权、

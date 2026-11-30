@@ -1,7 +1,7 @@
 # 实施切片计划索引
 
 [CT463 r36 BP00 OAD 读取与 Grant 写入权威](CT463_R36_BP00_OAD_READ_GRANT_OWNERSHIP_TRACE.md)
-`in_progress`（有限 C2）。核读取各原 owner 及三个独立写入边界。
+`accepted`（有限 C2）。9 行关联 49 个既有工作，核读取各原 owner、Grant 引用及三个独立写入边界。
 
 [CT462 r36 cleanup 执行者与授权追溯](CT462_R36_CLEANUP_AUTHORIZATION_TRACE.md)
 `accepted`（有限 C2）。14 行关联 88 项工作，独立复审均为 0/0/0。

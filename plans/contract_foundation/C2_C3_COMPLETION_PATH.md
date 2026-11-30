@@ -1,7 +1,7 @@
 # C2/C3当前收口路径
 
 [CT463 BP00 OAD 读取与 Grant 写入权威](../CT463_R36_BP00_OAD_READ_GRANT_OWNERSHIP_TRACE.md)
-`in_progress`（有限 C2）。反查有限读取、Grant 与执行隔离、approval-use key。
+`accepted`（有限 C2）。9 行关联 49 个既有工作，反查有限读取、Grant 与执行隔离、approval-use key。
 
 [CT462 cleanup 执行者与授权追溯](../CT462_R36_CLEANUP_AUTHORIZATION_TRACE.md)
 `accepted`（有限 C2）。核身份、技术 Binding、最终授权、endpoint 与迟到读取。

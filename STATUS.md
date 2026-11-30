@@ -33,6 +33,7 @@
 
 [CT497 r36 依赖锁的 ContractArtifactGate 前置消费](plans/CT497_R36_ARTIFACT_PREDECESSOR_USE.md)
 `accepted`（有限 C3）。以本地日志和当次证据复核一个合成依赖锁所需的 Contract 结果。
+两版 Python 各 65/65，独立复审 P1/P2 均为 0，P3 见计划。
 
 [CT496 r36 ContractArtifactGate 结果本地历史](plans/CT496_R36_ARTIFACT_RESULT_HISTORY.md)
 `accepted`（有限 C3）。核同一定义、主体和发行者下的首发、替换、撤回和历史恢复。

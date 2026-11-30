@@ -209,7 +209,7 @@ Binding 和两侧选定的决定观察。使用分支重核五组所需前置，
 PV-W056、PV-W059、PV-W071–078、PV-W080。对照独立本地 head、原发行摘要和
 本次读观察，要求原源修订、内容完整性及 scope/lineage 保持关联。
 
-[CT473](../CT473_R36_PROVIDER_BINDING_PROJECTION_USE.md)（in_progress，有限 C3）关联
+[CT473](../CT473_R36_PROVIDER_BINDING_PROJECTION_USE.md)（accepted，有限 C3）关联
 PV-W070、PV-W071–078、PV-W080。将本地原源读检查点接到正向决定采用的投影前置，
 核 exact ref、scope 和 lineage。撤销分支独立阻断。
 

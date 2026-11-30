@@ -72,6 +72,6 @@ B5-W0532–0539。原工作和案例仍为 `open` / `not_executed`，正式 Gate
 比较定义指定的 issuer、内容及当次合成证据。关联 B5-W0469–0481、B5-W0483–0485、
 B5-W0539、B5-W0802。原工作和案例仍为 `open` / `not_executed`。
 
-[CT496](../CT496_R36_ARTIFACT_RESULT_HISTORY.md)（`in_progress`，有限 C3）
+[CT496](../CT496_R36_ARTIFACT_RESULT_HISTORY.md)（`accepted`，有限 C3）
 核选定结果的 SQLite 日志事务及历史读取，局部对应 B5-W0481–0485、B5-W0802。
 原工作和案例仍为 `open` / `not_executed`。正式结果及其消费按原阶段验收。

@@ -1,7 +1,7 @@
 # C2/C3当前收口路径
 
 [CT496 ContractArtifactGate 结果本地历史](../CT496_R36_ARTIFACT_RESULT_HISTORY.md)
-`in_progress`（有限 C3）。把 CT495 复核接入单日志首发与替换，验证唯一当前版本、撤回和历史恢复。
+`accepted`（有限 C3）。把 CT495 复核接入单日志首发与替换，验证唯一当前版本、撤回和历史恢复。
 后继核按精确用途消费结果时的 authority、效期及其证据组合。
 
 [CT495 ContractArtifactGate 结果候选一致性](../CT495_R36_ARTIFACT_RESULT_COMPARISON.md)

@@ -101,7 +101,7 @@ member01 第 28 行的同一 writer 与完整原子成员由 member04 的流程�
 | member04 596–606 | planned Grant 只进入对应创建协议。后续使用须复核 BP01 精确已提交绑定、target、lineage、父或根关系、当前执行适用性及自身最终授权；后继追到原创建绑定 | 只是 planned 时阻 activation/dispatch/handoff/ownership/capacity/业务效果。变 proposal 按同目标重新比较并证明收缩，界限无法保持时另行 admit 新目标 | RG-W0168–RG-W0185 |
 | member04 608–614 | 创建已失败或竞争失利时保原已提交 Grant 及 unfulfilled/orphan 适用性。BP03 各自保后继限制，BP01 持有创建和对账证据 | 结果未知不能推成成功或缺席。只有原 proposal 精确幂等重试且输入仍 current 才可完成。失败的 child Grant 不可改绑或恢复许可 | RG-W0186–RG-W0190 |
 | member04 618–631 | BP03 原历史和各 Grant 的槽位出具受保护当前性观察，绑定原 authority、精确 key/identity/revision/Digest、本地 cut、完整祖先、限制与 gaps | 不选隐式 winner。商业原状态、BP01 topology/ownership、BP02 lifecycle 和其它政策由各原 owner 验证。旧授权或本地 head 不恢复失效商业来源 | RG-W0192–RG-W0208 |
-| member04 633–642 | parent 限制与 child 派生同一 BP03 key 比较。限制先胜阻旧 parent 派生，child 先提交则保历史，后续核当前祖先链与原自有界限 | parent revision、限制、source/scope 漂移、过期、耗尽、缺 proof 或 unknown 分别阻正向消费，即使 child head 与旧 OAD 字节一致。换幂等名或续发不还权限 | RG-W0209–RG-W0220 |
+| member04 633–642 | parent 限制与 child 派生同一 BP03 key 比较。限制先胜阻旧 parent 派生，child 先提交则保历史，后续核当前祖先链。每个新 successor 同时不超过自身精确前驱的界限及全部适用的当前上游界限 | 即使当前上游允许扩大，超过自身前驱界限也拒绝 successor。parent revision、限制、source/scope 漂移、过期、耗尽、缺 proof 或 unknown 分别阻正向消费，即使 child head 与旧 OAD 字节一致。换幂等名或续发不还权限 | RG-W0078 / RG-W0209–RG-W0220 |
 | member04 644–654 | BP01 创建和每个操作执行者均在自身边界核 target、exact current Grant/祖先/原输入、原授权及适用的其它条件 | 当前性须证明适用边界的顺序。撤销先于权威复核即拒绝，先前读或收据不能解决后来竞态。未知顺序留 unresolved，读取 cut 不提供事务、Lease、单次准入或 fence | RG-W0221–RG-W0230 |
 
 原派生、实际执行、合法读取和当前证据仍各按适用阶段验收。原父和原案例

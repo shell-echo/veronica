@@ -31,6 +31,9 @@
   来源认证、合法读取及跨 owner 当前性。
   见[当前收口路径](plans/contract_foundation/C2_C3_COMPLETION_PATH.md)。
 
+[CT492 r36 Gate 定义与适用性原子追溯](plans/CT492_R36_GATE_DEFINITION_APPLICABILITY_TRACE.md)
+`in_progress`（有限 C2）。核定义、适用性、实际 evaluator 与 Result Authority 输入。
+
 [CT491 r36 删节证据与保留证明](plans/CT491_R36_REDACTED_EVIDENCE_PROOF.md)
 `accepted`（有限 C3）。核删节规则、独立策略、必需证明字节和原处置。
 3.13.16 通过 58/58，3.9.6 通过 57 项并跳过 1 项。独立终审各 0/0/0。

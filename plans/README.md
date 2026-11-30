@@ -1,5 +1,8 @@
 # 实施切片计划索引
 
+[CT492 r36 Gate 定义与适用性原子追溯](CT492_R36_GATE_DEFINITION_APPLICABILITY_TRACE.md)
+`in_progress`（有限 C2）。核定义、独立适用性及执行前 policy 的精确权威输入。
+
 [CT491 r36 删节证据与保留证明](CT491_R36_REDACTED_EVIDENCE_PROOF.md)
 `accepted`（有限 C3）。核删节规则、原处置和删除后允许的必需证明。
 

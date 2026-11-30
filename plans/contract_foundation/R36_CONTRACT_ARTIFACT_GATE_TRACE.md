@@ -60,3 +60,6 @@ ContractRevision 的精确 r36 输入、有序 ADR、主题选择、成员内容
 
 [CT483 证据与信任政策原子追溯](R36_EVIDENCE_TRUST_ATOMIC_TRACE.md)细分证据独立检查、
 信任政策发行、装配与精确 Result Authority 消费的现行依据。
+
+[CT492 Gate 定义与适用性原子追溯](R36_GATE_DEFINITION_APPLICABILITY_TRACE.md)
+逐项核精确定义、适用性、执行前政策及实际 evaluator 和 Result Authority。

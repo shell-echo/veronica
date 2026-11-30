@@ -8,6 +8,11 @@ from .subject import BRANCH, OWNER, Member, MemberBytes, Subject, accepted_bluep
 
 
 REPO = Path(__file__).resolve().parents[4]
+SELECTED_MEMBERS = (
+    Member('schema', 'definition', 'sha256:a2c799262a3ce3c19ef5cdd983bf3d12b43ab3c426227091b909dcb7054738c0', 17),
+    Member('fixture', 'case', 'sha256:bba2d36669004a3ef16764b0dfe370dfc0c22263976dfd3d896370b3fa39be0d', 16),
+    Member('conformance', 'test', 'sha256:b2a171c9bbcafad0eaf5a50d2f70b8568e50be35d7644e02fa62484b417e38cc', 13),
+)
 
 
 class SubjectComparison(unittest.TestCase):
@@ -16,6 +21,8 @@ class SubjectComparison(unittest.TestCase):
         cls.blueprint = accepted_blueprint(REPO)
 
     def setUp(self):
+        self.selected = Subject('ContractRevision', 'Contract revision authority', 'fixture-contract', '1',
+                                self.blueprint, 'fixture-compatibility-1', 'fixture-encoding-1', SELECTED_MEMBERS)
         self.payloads = (
             MemberBytes('schema', 'definition', b'{"type":"object"}'),
             MemberBytes('fixture', 'case', b'{"example":true}'),
@@ -27,7 +34,7 @@ class SubjectComparison(unittest.TestCase):
                                'fixture-compatibility-1', 'fixture-encoding-1', members)
 
     def check(self, *, expected=None, actual=None, payloads=None, root=REPO):
-        return compare(self.subject if expected is None else expected,
+        return compare(self.selected if expected is None else expected,
                        self.subject if actual is None else actual,
                        self.payloads if payloads is None else payloads, root=root)
 
@@ -84,6 +91,15 @@ class SubjectComparison(unittest.TestCase):
         duplicate = replace(self.subject, members=(*self.subject.members, self.subject.members[0]))
         for subject in (missing, duplicate):
             self.assertEqual(self.check(expected=subject, actual=subject).reason, 'contract-member-declarations')
+
+    def test_resealed_observed_artifact_cannot_replace_the_independent_selection(self):
+        changed_bytes = b'other-fixture'
+        schema, fixture, conformance = self.payloads
+        payloads = (schema, fixture, replace(conformance, data=changed_bytes))
+        first, second, selected = self.subject.members
+        observed = replace(self.subject, members=(first, second, replace(selected, digest=digest_bytes(changed_bytes))))
+        result = self.check(actual=observed, payloads=payloads)
+        self.assertEqual((result.state, result.reason, result.checkpoint), ('blocked', 'contract-subject-drift', None))
 
     def test_package_resolves_in_no_git_export_and_rejects_damaged_acceptance(self):
         with tempfile.TemporaryDirectory(prefix='veronica-contract-subject-') as directory:

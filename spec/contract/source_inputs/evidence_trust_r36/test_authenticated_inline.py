@@ -20,6 +20,8 @@ class AuthenticatedInline(unittest.TestCase):
         self.evaluation = case.evaluation
         self.authority = ref('BP05 Evidence Trust Authority', 'policy-actor')
         self.bp03 = ref('BP03 Authorization Authority', 'bp03-policy')
+        self.reader = ref('Lineage Authority', 'reader')
+        self.lineage = ref('Lineage Authority', 'lineage')
         self.store_by_class = {}
         self.secrets = {}
         self.frames = (
@@ -36,8 +38,8 @@ class AuthenticatedInline(unittest.TestCase):
         evidence = Evidence(artifact, artifact_class, issuer, self.evaluation.definition,
                             self.evaluation.subject, execution, self.evaluation.scope)
         request = ReadRequest(
-            ref('Fixture Runner', 'request-' + artifact.identity), ref('Lineage Authority', 'reader'),
-            ref('Lineage Authority', 'lineage'), 'verify-artifact-proof', 'gate-evidence', 'proof-projection',
+            ref('Fixture Runner', 'request-' + artifact.identity), self.reader, self.lineage,
+            'verify-artifact-proof', 'gate-evidence', 'proof-projection',
             'local-runner', ref('BP05 Assessment Environment Authority', 'environment'),
             evidence, policy.verification, checkpoint,
         )
@@ -82,7 +84,8 @@ class AuthenticatedInline(unittest.TestCase):
         case = self.inline
         args = dict(expected_manifest=case.selected_manifest, observed_manifest=case.manifest,
                     expected_bundle=case.selected_bundle, observed_bundle=case.bundle,
-                    payloads=case.payloads, frames=self.frames, now=20, verify=self.verifier)
+                    payloads=case.payloads, frames=self.frames, reader=self.reader, lineage=self.lineage,
+                    now=20, verify=self.verifier)
         args.update(changes)
         return verify_inline(**args)
 
@@ -136,6 +139,22 @@ class AuthenticatedInline(unittest.TestCase):
                 frames = (*self.frames[:index], replace(frame, tag=b'\x00' * 32), *self.frames[index + 1:])
                 self.assert_unresolved(self.check(frames=frames), 'evidence-proof-unverified')
                 self.assertEqual(self.verifier.call_count, index + 1)
+
+    def test_every_frame_must_belong_to_the_independently_selected_consumer(self):
+        for field in ('reader', 'lineage'):
+            with self.subTest(field=field):
+                other = ref('Lineage Authority', 'different-' + field)
+                rebound = []
+                for frame in self.frames:
+                    request = replace(frame.request, **{field: other})
+                    handling = replace(frame.handling, request=request)
+                    authorization = replace(frame.authorization, request=request)
+                    rebound.append(replace(frame, request=request, selected_handling=handling, handling=handling,
+                                           selected_authorization=authorization, authorization=authorization))
+                one_changed = (*self.frames[:-1], rebound[-1])
+                self.assert_unresolved(self.check(frames=one_changed), 'evidence-frame-consumer')
+                self.assert_unresolved(self.check(frames=tuple(rebound)), 'evidence-frame-consumer')
+        self.verifier.assert_not_called()
 
     def test_later_verification_can_invalidate_earlier_local_policy(self):
         manifest = self.frames[0]

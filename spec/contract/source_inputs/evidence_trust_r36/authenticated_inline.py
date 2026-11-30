@@ -2,9 +2,9 @@
 
 from dataclasses import dataclass
 
-from .current_verification import AuthorizationObservation, HandlingObservation, ReadRequest, _read_policy, verify_current
+from .current_verification import AuthorizationObservation, HandlingObservation, ReadRequest, _read_policy, _request, verify_current
 from .inline_closure import compare_inline
-from .model import Evidence, Result, TrustCut, TrustPolicy, _evidence
+from .model import Evidence, Result, TrustCut, TrustPolicy, _evidence, _ref
 from .policy_store import PolicyStore
 
 
@@ -34,7 +34,8 @@ def _matches(frame, evaluation, artifact_class, reference, execution, producer):
             and (evidence.issuer.owner == reference.owner if producer is None else evidence.issuer == producer))
 
 
-def verify_inline(expected_manifest, observed_manifest, expected_bundle, observed_bundle, payloads, frames, *, now, verify):
+def verify_inline(expected_manifest, observed_manifest, expected_bundle, observed_bundle, payloads, frames, *,
+                  reader, lineage, now, verify):
     """Keep closure and per-artifact verification separate until both are checked."""
     closure = compare_inline(expected_manifest, observed_manifest, expected_bundle, observed_bundle, payloads, now=now)
     if closure.state != 'revalidated':
@@ -50,6 +51,11 @@ def verify_inline(expected_manifest, observed_manifest, expected_bundle, observe
         return Result('unresolved', 'evidence-frame-identity')
     if not all(_matches(frame, evaluation, *target) for frame, target in zip(frames, targets)):
         return Result('unresolved', 'evidence-frame-context')
+    if not _ref(reader) or not _ref(lineage) or not all(
+        _request(frame.request) and (frame.request.reader, frame.request.lineage) == (reader, lineage)
+        for frame in frames
+    ):
+        return Result('unresolved', 'evidence-frame-consumer')
 
     for frame in frames:
         checked = verify_current(

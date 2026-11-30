@@ -80,7 +80,8 @@ python3 -B -m unittest evidence_trust_r36.test_inline_closure
 `verify_inline` checks the selected inline closure before verifying the
 manifest, bundle, and each member separately. Each supplied verification frame
 binds its artifact, class, issuer, subject, execution, and scope to that closure.
-Members use their own execution and producer reference. Each frame keeps its
+Members use their own execution and producer reference. Every request also binds
+the independently selected reader and lineage for this closure. Each frame keeps its
 own request, access observations, and test policy. A final pass over the local
 policy reads catches observable changes during verification. These independent
 reads provide fixture evidence at their respective times.

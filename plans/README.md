@@ -1,7 +1,7 @@
 # 实施切片计划索引
 
 [CT481 r36 Contract 成员内部引用](CT481_R36_CONTRACT_MEMBER_REFERENCES.md)
-`in_progress`（有限 C3）。在选定合成成员内核精确引用与可达性。
+`accepted`（有限 C3）。核选定合成成员的精确引用与可达性，双版本各 13/13。
 
 [CT480 r36 ContractRevision 内容闭合比较](CT480_R36_CONTRACT_SUBJECT_CONTENT.md)
 `accepted`（有限 C3）。核同一分支的 accepted r36/有序 ADR 和局部成员精确闭合。

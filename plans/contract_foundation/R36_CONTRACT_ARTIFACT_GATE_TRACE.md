@@ -35,7 +35,7 @@ ApplicationDependencyLockGate 才有可验证前置。原工作和案例为 `ope
 ContractRevision 的精确 r36 输入、有序 ADR、主题选择、成员内容闭合及版本。本片的
 成员为合成输入，实际 C4–C6 内容和 C7 结果仍按原阶段验收。
 
-[CT481](../CT481_R36_CONTRACT_MEMBER_REFERENCES.md)（`in_progress`，有限 C3）
+[CT481](../CT481_R36_CONTRACT_MEMBER_REFERENCES.md)（`accepted`，有限 C3）
 复用下列工作行，核封装通过后的合成成员内部关系。各行仍为 `open` 和 `not_executed`。
 
 | 原父 | 工作 | 阶段 | 本片可证明范围 |

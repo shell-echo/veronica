@@ -1,6 +1,6 @@
 # CT481 r36 Contract 成员内部引用
 
-`in_progress`（有限 C3）。在 CT480 已比较的选定成员内，核对 schema、fixture
+`accepted`（有限 C3）。在 CT480 已比较的选定成员内，核对 schema、fixture
 和 conformance 三类合成记录的精确引用和可达性。
 
 ## 范围与权威
@@ -30,3 +30,11 @@ Digest。从本 profile 的 conformance 声明出发核选定 schema 和 fixture
 重复字段及 CT480 原有内容拒绝。核原工作行、白名单、链接与 `git diff --check`。
 独立双审精确候选。输入漂移、范围实质变化、通过边界不清或 P1/P2 未闭时停止
 接受。回滚采用新显式提交。验收时登记偏差和 P3 余项。
+
+## 验收
+
+CPython 3.9.6 和 3.13.16 默认模式各通过 13/13，其中 7 项为本片。
+对照 6 行原父、工作与阶段，核对白名单 8 路径、8 个新增链接及
+`git diff --check`。独立语义与结构审查各为 P1/P2/P3 0/0/0，无 P3 余项。
+3.13.16 通过 mise 按命令选取已安装版本。无实施偏差。原工作与案例维持
+`open` 和 `not_executed`。

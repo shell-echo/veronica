@@ -1,7 +1,8 @@
 # C2/C3当前收口路径
 
 [CT481 Contract 成员内部引用](../CT481_R36_CONTRACT_MEMBER_REFERENCES.md)
-`in_progress`（有限 C3）。在 CT480 比较后的同一字节中核选定成员的内部引用。
+`accepted`（有限 C3）。在 CT480 比较后的同一字节中核选定成员的内部引用。
+后继验证选定内容的实际文件解析，完整 Contract 内容及同版 Conformance 按阶段验收。
 
 [CT480 ContractRevision 内容闭合比较](../CT480_R36_CONTRACT_SUBJECT_CONTENT.md)
 `accepted`（有限 C3）。用本次 accepted r36 核精确主题和有限成员的字节闭合。

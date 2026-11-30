@@ -1,5 +1,27 @@
 # Veronica 项目状态
 
+## 项目进度表
+
+**总目标进行中**。交付可复现构建、可运行、可部署、可验收的 Veronica 平台。
+当前里程碑为 accepted r36 的全域 C2 原子追溯和 C3 强制机器关系。
+状态以各切片的提交与验收为准，分支推送后可在 GitHub 查看。每次切片验收时同步本表和下方切片入口。
+
+| 状态 | 阶段或交付物 | 已有证据 | 下一验收点 |
+|---|---|---|---|
+| 已完成 | Blueprint r36 | 完整包含 15 个规范成员、60 项有效 ADR，接受记录已核定。 | 以该 [accepted 输入](plans/contract_foundation/R36_BLUEPRINT_ACCEPTANCE.md) 锁定下游组合。 |
+| 已完成 | C1 Contract 输入选择 | 声明面、r36 输入和 110 项候选处置已核定。 | 将候选按适用语义推进到实现、归并和发行。[声明面](plans/contract_foundation/CONTRACT_DECLARATION.md) · [候选处置](plans/contract_foundation/CANDIDATE_DISPOSITION.md) |
+| 已完成 | 原父登记 | 8,600/8,600 原父已有处置及 C3 矩阵行。69 个原矩阵切片已接受。原父仍为 `open`，原案例为 `not_executed`。 | 按每行实际覆盖等级推进补证和验收。[原子追溯基线](plans/contract_foundation/ATOMIC_TRACE.md) |
+| 已完成 | 最近验收切片 | CT499 已核 20 个 Gate 必需拒绝项及正向结论边界，双重复审均无发现。CT498 已核 31 行 Grant/OAD 原文至 103 个案例、401 个原父及当前工作。CT497 有限样例在两版 Python 下各通过 65/65。 | 继续原子反查及证据覆盖。[CT499](plans/CT499_R36_REQUIRED_GATE_CASE_TRACE.md) · [CT498](plans/CT498_R36_GRANT_OAD_CASE_TRACE.md) · [CT497](plans/CT497_R36_ARTIFACT_PREDECESSOR_USE.md) |
+| 正在做 | C2 全域原子追溯 | 已有原父处置、r36 原文定位及领域补充追溯。 | 对当前 15 个成员、60 项有效 ADR 完成逐子句双向核对，补适用性、owner、consumer 和五项 R2 的传递影响。[当前收口路径](plans/contract_foundation/C2_C3_COMPLETION_PATH.md) |
+| 正在做 | C3 强制机器关系 | 有限样例已验证精确结果候选、本地单结果流与撤回，以及一个合成依赖锁的前置复核。 | 按适用关系补齐机器类型、可信角色、当前性、否定、未知、重放及实际消费。[来源接口](plans/contract_foundation/SOURCE_INPUTS.md) |
+| 未完成 | 正式 Contract 与验收结果 | 已有范围受限的候选、证据验证及引用检查。 | 形成同一最终版本的完整机器可执行 Contract 和 Conformance，并获得正式 ContractArtifactGate 结果。[阶段退出条件](plans/contract_foundation/CONTRACT_CLOSEOUT.md#固定剩余工作包与退出条件) |
+| 未完成 | 目标环境的运行证据 | 本地事务及复验覆盖各自样例。 | 验证真实来源认证与当前性、合法读、跨 owner 消费、持久化、实际效果与 fencing、故障恢复。 |
+| 已规划 | C4–C7 交付顺序 | 收口板已定义范围、依赖和验收条件。 | C4 选定及迁移当前实现，C5 锁定完整成员，C6 运行同版 Conformance，C7 按授权执行实际 Gate。[收口板](plans/contract_foundation/CONTRACT_CLOSEOUT.md#固定剩余工作包与退出条件) |
+| 已规划 | Application 与首个业务闭环 | 已定义依赖锁、组件基线、平台集成和首个场景的八项验收。 | 消费有效的 ContractArtifactGate 通过结果，验依赖闭包和可复现构建，再完成真实环境中的业务、持久化及恢复闭环。[首个场景](plans/contract_foundation/CONTRACT_CLOSEOUT.md#首个可运行闭环的固定功能靶子) |
+| 已规划 | Kernel freeze 至生产就绪 | 冻结前置、正式激活、部署资格、Evaluation、生产就绪及批准已有追溯。 | 完成适用的可靠性、安全、兼容及八个冻结前置和独立决定，再完成适用的正式准入、部署资格、Evaluation、生产就绪。生产批准由授权负责人执行。[后继路线](docs/ROADMAP.md#后继交付阶段) |
+
+[完整候选资产盘点](plans/contract_foundation/CANDIDATE_SCOPE_MAP.md) · [计划索引](plans/README.md)
+
 ## 交接摘要（2026-11-30，供跨机续作）
 
 - **C2 原父处置** 8,600/8,600 原父已有逐行处置。CT355–CT367 共 13 个切片 accepted，
@@ -2094,29 +2116,6 @@ C4–C7开放。最终状态复核与真实Git同步分别核对。
 
 [CT140 Contract整体收口与Application进入条件](plans/CT140_CONTRACT_CLOSEOUT_AND_APPLICATION_ENTRY.md)
 `accepted / closeout-audit-delivered`：已交付7个固定Contract收口工作包的计划、Q0效率诊断任务、5项未决输入清单和首个Application闭环的8项验收目标，110候选目录逐项盘点；仅接受本次审计计划，C1–C7仍planned，下一优先是C1独立声明／输入选择计划。七路径文档检查、当前／独立无Git精确r29消费及工具元数据检查通过，精确候选独立双审各0/0/0；没有新组件Conformance、Gate或Application准入，实际推送另核。
-
-## 当前整体阶段视图
-
-[唯一当前收口板](plans/contract_foundation/CONTRACT_CLOSEOUT.md)与
-[110候选资产盘点](plans/contract_foundation/CANDIDATE_SCOPE_MAP.md)提供宏观入口。
-端到端交付总目标当前推进全域 C2 原子追溯及 C3 强制机器关系。原分区证据按各自输入与范围保留。
-
-| 层级 | 当前已证明 | 下一退出条件 |
-|---|---|---|
-| Blueprint | r36完整15成员／60ADR已独立接受，精确信任绑定见下方当前架构专节 | 后继按精确输入消费，不把候选旧锁自动升级 |
-| Contract声明 | [声明](plans/contract_foundation/CONTRACT_DECLARATION.md)、[110项处置](plans/contract_foundation/CANDIDATE_DISPOSITION.md)、[完整源](plans/contract_foundation/BLUEPRINT_INPUT_SCOPE.md)r36输入设计改选已验证并通过独立双审 | C2原子追溯→C3规范边／C4迁移→C5闭包→C6完整Conformance→C7实际Gate |
-| C2 追溯 | `in_progress`。8,600 个原父均有处置记录。CT459 已核 15 个成员与 60 项有效 ADR 的引文定位，CT498 已核两组架构案例的双向路由 | 逐子句补全当前 r36 的原子分解、适用性、owner 与 consumer、反向覆盖和五项 R2 的传递影响 |
-| C3 强制机器关系 | `in_progress`。8,600 个原父均有矩阵行，原父仍为 `open`，案例为 `not_executed`。最新局部证据涵盖 CT495 的结果候选比较、CT496 的本地结果历史和 CT497 的依赖锁前置复核 | 补齐全部适用关系的机器类型、原来源/读取/当前性、拒绝/未知/重放及实际消费。按各阶段验证真实权威输入、合法读、持久事务及物理作用 |
-| Contract候选实现 | 110有限目录及原范围测试；CT56旧55目录／457文件装配保持 | 选择不是r29代码等价或最终成员发行，不累加局部pass |
-| C4–C7 | `planned`。有有限的合成内容、证据与消费验证 | 选择唯一当前实现并迁移，形成完整自包含 Contract，执行最终同版 Conformance，取得正式 ContractArtifactGate 结果 |
-| Application | 依赖锁、组件基线和真实平台集成均待验收 | 先获精确有效的 ContractArtifactGate 通过结果，再验依赖闭包、可复现构建和平台集成。首个业务闭环按收口板的八项交付 |
-| 部署与生产 | 适用阶段及证据要求已定义，实际环境证据与批准待完成 | 验证可靠性、安全、兼容演进及其它冻结前置，执行独立冻结决定。再按资格顺序完成适用的正式准入、部署资格、Evaluation、生产就绪与独立批准 |
-
-按 [当前收口路径](plans/contract_foundation/C2_C3_COMPLETION_PATH.md) 实施五项 R2 的 C2/C3 迁移、
-传递依赖复核及各领域未闭机器关系。A01–A08 应用面仍须绑定精确 ClientApplication 和支持政策。
-空扩展目标仍需要有效的 ExtensionFreezeGate 结果及其余 Kernel 前置。
-首个Application场景仍按收口板8项实际闭环；场景收缩不豁免Kernel、独立实现、八前置
-或生产批准。C1选择完成不代表C2–C7或实现已完成，不以任务编号／目录数推算百分比。
 
 以下详细切片记录保留各自原输入和验证范围；早期“未推送”“下一步”等文字不表示
 当前Git现场或新的派发许可。当前代码同步以实际Git refs核对，不由状态文档授予。

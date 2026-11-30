@@ -203,7 +203,7 @@ class _LocalIssuanceStore:
         selected = json.loads(raw)
         provider.need(self._encode_fact(selected) == raw, 'definition-canonical-input')
         provider.need(_text(selected['identity']['revision']), 'definition-head')
-        provider.need(provider.canonical(provider.key(selected)) == self._key, 'key-drift')
+        provider.need(provider.canonical(provider._fact_key(selected)) == self._key, 'key-drift')
         return selected
 
     @staticmethod

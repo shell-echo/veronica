@@ -145,3 +145,23 @@ those fields. Transitive source graphs, protected setting reads and actual
 provider issuance require their own validation. A matching comparison yields
 a checkpoint, with unresolved true and usability and issuance false.
 [CT468](../../../../plans/CT468_R36_PROVIDER_BINDING_PREREQUISITES.md)
+
+## Local Binding issuance
+
+`binding_issuance.BindingStore` uses a separate assigned SQLite connection for
+one exact Binding key. It checks the selected prerequisites on issue and binds
+their checkpoint Digest to the immutable Binding bytes and request. The first
+transaction records the claim, revision, own current slot, idempotency and
+pending publication intent. A successor compares the exact previous head and
+retains lineage, scope and ordered Profiles. The definition, projection and
+basis can use new exact revisions under their previously selected logical
+identities. Two descriptions of the same known revision must have the same
+Digest.
+
+An exact historical request returns the original receipt. The read-only
+`recover` path also compares an independently selected current local head.
+Both consume the original selected observations in this fixture. Results
+remain unresolved and unusable. Actual source authentication, read authority,
+other owners' currentness and ordering, physical persistence, publication,
+and the separate lifecycle and activation decisions require their own evidence.
+[CT469](../../../../plans/CT469_R36_PROVIDER_BINDING_ISSUANCE.md)

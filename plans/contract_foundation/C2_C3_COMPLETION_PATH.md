@@ -1,5 +1,8 @@
 # C2/C3当前收口路径
 
+[CT469 Provider Binding 本地发行](../CT469_R36_PROVIDER_BINDING_ISSUANCE.md)
+`in_progress`（有限 C3）。核独立 key 的五成员事务、后继与历史恢复。
+
 [CT468 Provider Binding 发行前置](../CT468_R36_PROVIDER_BINDING_PREREQUISITES.md)
 `accepted`（有限 C3）。比较 definition、投影、profiles、scope 与 basis 的精确前置，后继接本地发行。
 

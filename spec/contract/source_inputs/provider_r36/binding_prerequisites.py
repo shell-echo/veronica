@@ -114,10 +114,9 @@ def _basis_refs(basis):
     return (basis.definition, basis.projection, *basis.profiles, basis.scope, basis.ref)
 
 
-def _check(value, expected_key):
-    provider.need(type(value) is Inputs and type(value.binding) is bytes
-                  and 0 < len(value.binding) <= 65_536, 'typed-binding-input')
-    binding = json.loads(value.binding)
+def _binding_body(raw):
+    provider.need(type(raw) is bytes and 0 < len(raw) <= 65_536, 'typed-binding-input')
+    binding = json.loads(raw)
     provider.need(type(binding) is dict and binding.get('kind') == 'ProviderBindingRef',
                   'binding-kind')
     provider.need(set(binding) == {'kind', 'issuer', 'allocation', 'identity', 'lineage',
@@ -127,9 +126,14 @@ def _check(value, expected_key):
     provider.need(set(binding['scope']) == {'purpose', 'visibility'}, 'binding-scope-fields')
     provider.need(all(identity['namespace_owner'] == 'Lineage Authority'
                       for identity in binding['lineage'].values()), 'binding-lineage-owner')
-    provider.need(provider.canonical(binding) == value.binding
-                  and provider.canonical(provider._fact_key(binding)) == expected_key,
-                  'binding-content-or-key')
+    provider.need(provider.canonical(binding) == raw, 'binding-content-or-key')
+    return binding
+
+
+def _check(value, expected_key):
+    provider.need(type(value) is Inputs, 'typed-binding-input')
+    binding = _binding_body(value.binding)
+    provider.need(provider.canonical(provider._fact_key(binding)) == expected_key, 'binding-content-or-key')
     definition, projection, *profiles, scope, basis = _basis_refs(value.basis)
     refs = (definition, projection, *profiles, scope, basis)
     logical_ids = {(ref.kind, ref.space, ref.namespace_owner, ref.local_identity) for ref in refs}

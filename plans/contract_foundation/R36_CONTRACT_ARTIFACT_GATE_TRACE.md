@@ -64,6 +64,6 @@ ContractRevision 的精确 r36 输入、有序 ADR、主题选择、成员内容
 [CT492 Gate 定义与适用性原子追溯](R36_GATE_DEFINITION_APPLICABILITY_TRACE.md)
 逐项核精确定义、适用性、执行前政策及实际 evaluator 和 Result Authority。
 
-[CT494](../CT494_R36_CONTRACT_ARTIFACT_ASSESSMENT.md)（`in_progress`，有限 C3）
+[CT494](../CT494_R36_CONTRACT_ARTIFACT_ASSESSMENT.md)（`accepted`，有限 C3）
 比较一项已选择合成评估与六类逐项验证。涉及 B5-W0469–0481、B5-W0483–0485 和
 B5-W0532–0539。原工作和案例仍为 `open` / `not_executed`，正式 Gate 单独验收。

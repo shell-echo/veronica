@@ -1,7 +1,7 @@
 # 实施切片计划索引
 
 [CT494 r36 ContractArtifactGate 有界评估证据组合](CT494_R36_CONTRACT_ARTIFACT_ASSESSMENT.md)
-`in_progress`（有限 C3）。组合选定定义、一次评估、六项证据及其判定。
+`accepted`（有限 C3）。组合选定定义、一次评估、六项证据及其判定。
 
 [CT493 r36 ContractArtifactGate 定义与适用性输入](CT493_R36_CONTRACT_ARTIFACT_GATE_INPUTS.md)
 `accepted`（有限 C3）。核选定 Gate 定义、独立适用性及精确合成 Contract 内容。

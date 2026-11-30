@@ -25,12 +25,13 @@
   的发行、后继和原消费边界。CT468 与 CT469 已核 Provider Binding 的五组
   前置和本地发行，CT470 已验证单 Binding key 的只读本地当前性比较。CT471 将
   显式 BP02 使用或撤销观察接到该切点。CT472 对已发行外部投影复核原源和本次
-  读观察。CT473 将本地投影复核接入 Binding 的精确投影前置。后继核原来源认证、
-  跨 owner 当前性及原 BP02 决定的产生与读取。
+  读观察。CT473 将本地投影复核接入 Binding 的精确投影前置。CT474 补原 BP02
+  决定的权威与实际应用的提交成员。后继核决定产生与读取、原来源认证及跨 owner 当前性。
   见[当前收口路径](plans/contract_foundation/C2_C3_COMPLETION_PATH.md)。
 
 [CT474 r36 Binding 使用或撤销决定的原子追溯](plans/CT474_R36_PROVIDER_BINDING_DECISION_TRACE.md)
-`in_progress`（有限 C2）。对照原文核独立决定、共同治理规则及下游消费边界。
+`accepted`（有限 C2）。14 行关联 50 项既有工作，核独立决定、共同治理规则及下游消费。
+独立复审 P1/P2 均为 0，P3 余项见计划。
 
 [CT473 r36 Binding 使用时的外部投影复核](plans/CT473_R36_PROVIDER_BINDING_PROJECTION_USE.md)
 `accepted`（有限 C3）。对照两个独立本地读取切点及决定选定的精确投影前置。

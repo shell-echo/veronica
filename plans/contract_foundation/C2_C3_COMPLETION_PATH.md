@@ -1,7 +1,8 @@
 # C2/C3当前收口路径
 
 [CT474 Binding 使用或撤销决定的原子追溯](../CT474_R36_PROVIDER_BINDING_DECISION_TRACE.md)
-`in_progress`（有限 C2）。核独立决定、共同治理规则、撤销和真正动作关口的适用边界。
+`accepted`（有限 C2）。核独立决定、共同治理规则、撤销和真正动作关口的适用边界。
+原决定的直接要求是生命周期决定、应用时的唯一状态 revision/current slot 和发布义务。
 
 [CT473 Binding 使用时的外部投影复核](../CT473_R36_PROVIDER_BINDING_PROJECTION_USE.md)
 `accepted`（有限 C3）。比对已发行投影及其读检查点与使用决定的精确投影观察。

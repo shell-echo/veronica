@@ -187,6 +187,11 @@ PV-W047、PV-W056–062 和 PV-W070–078。把精确源和 disclosure 观察的
 checkpoint Digest 连到单投影 key 的五成员提交，验证自身后继和原回执恢复。
 真实原源证明、合法读取、实际发布和 binding 发行仍有后继验收。
 
+[CT468](../CT468_R36_PROVIDER_BINDING_PREREQUISITES.md)（有限 C3）关联
+PV-W048、PV-W079–083、PV-W101。五组引用保持独立，inert basis 的内容绑定定义、
+投影、Profiles 和 scope。每个观察在精确引用、cut 及 lineage/scope 中比较。
+后续接发行事务、可信原源和适用读取。
+
 ## 已有子覆盖和具体 C3 后继
 
 [CT10](../../spec/contract/candidates/provider_v1/ENCODING.md)只证r27 normalized

@@ -25,6 +25,9 @@
   的发行、后继和原消费边界。
   见[当前收口路径](plans/contract_foundation/C2_C3_COMPLETION_PATH.md)。
 
+[CT468 r36 Provider Binding 发行前置](plans/CT468_R36_PROVIDER_BINDING_PREREQUISITES.md)
+`in_progress`（有限 C3）。比较五组精确引用、当前适用观察与 inert basis 内容。
+
 [CT467 r36 Grant 发行与实际消费原子追溯](plans/CT467_R36_GRANT_ISSUANCE_CONSUMPTION_TRACE.md)
 `accepted`（有限 C2）。14 行关联 186 个既有工作，核 Grant 发行、后继、
 限制竞态与 BP01 实际消费条件。独立复审 P1/P2 均为 0。

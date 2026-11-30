@@ -124,3 +124,20 @@ publication intent through one read transaction. Results remain unresolved and
 unusable. Trusted origin, live currentness, lawful reads, independent scope and
 mapping authority, delivery and physical durability require separate evidence.
 [CT466](../../../../plans/CT466_R36_PROVIDER_PROJECTION_ISSUANCE.md)
+
+## Binding prerequisites
+
+`binding_prerequisites.compare` takes independent expected and observed inputs
+for one proposed Binding key. Its five groups are one exact definition and one
+external-service projection, ordered profiles, one scope and one
+definition-bound configuration basis. The normalized Binding payload carries
+canonical reference text. Each observation binds that reference, its cut Digest
+and the exact lineage and scope context, and supplies current/applicable premises.
+
+The inert basis contains the first four groups and the Digests of immutable
+settings in this finite profile. Its own reference binds the basis content.
+The profile permits no runtime configuration role or binding reference in
+those fields. Transitive source graphs, protected setting reads and actual
+provider issuance require their own validation. A matching comparison yields
+a checkpoint, with unresolved true and usability and issuance false.
+[CT468](../../../../plans/CT468_R36_PROVIDER_BINDING_PREREQUISITES.md)

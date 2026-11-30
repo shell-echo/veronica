@@ -1,6 +1,6 @@
 # CT492 r36 Gate 定义与适用性原子追溯
 
-`in_progress`（有限 C2）。从原文逐项核 GateDefinitionRevision、独立适用性及执行前固定的权威输入。
+`accepted`（有限 C2）。从原文逐项核 GateDefinitionRevision、独立适用性及执行前固定的权威输入。
 
 ## 范围与权威
 
@@ -21,3 +21,10 @@
 核 20 个工作和对应原父、7 个逐字来源、38 条双向关系、路径、链接和 `git diff --check`。
 独立双审精确候选。遇原文漂移、权威未明或 P1/P2 未闭停止接受受影响范围。回滚采用
 新显式提交。验收记录偏差与 P3 余项。
+
+## 验收
+
+核 20 个工作及原父、7 个逐字来源单元、38 条双向关系、6 个白名单路径、链接及
+`git diff --check`。首审后补 ExtensionFreezeGate 的精确 accepted 空声明与普通
+required-Gate 结果。独立语义和结构复审各 P1/P2/P3 0/0/1。P3 为 W0466 与 W0797
+对权威版本和执行前固定时点的表述。无实施偏差。原工作与案例为 `open` 和 `not_executed`。

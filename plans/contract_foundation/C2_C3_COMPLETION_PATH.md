@@ -1,7 +1,8 @@
 # C2/C3当前收口路径
 
 [CT492 Gate 定义与适用性原子追溯](../CT492_R36_GATE_DEFINITION_APPLICABILITY_TRACE.md)
-`in_progress`（有限 C2）。核定义组件、独立适用性、预选 policy 与来源缺口。
+`accepted`（有限 C2）。核定义组件、独立适用性、预选 policy 与来源缺口。
+后继核精确选定的 ContractArtifactGate 定义、适用性及其 Contract 内容输入。
 
 [CT491 删节证据与保留证明](../CT491_R36_REDACTED_EVIDENCE_PROOF.md)
 `accepted`（有限 C3）。保留原处置，核删除后证明闭包及消费权限前置。

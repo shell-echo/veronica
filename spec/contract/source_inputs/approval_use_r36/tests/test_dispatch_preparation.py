@@ -1,0 +1,145 @@
+from dataclasses import asdict, replace
+import json
+from pathlib import Path
+import sys
+import unittest
+
+import test_consumer as fixtures
+
+sys.path.insert(0, str(Path(__file__).resolve().parents[2]))
+try:
+    from dispatch_r36.dispatch import AuthorityInputs, LINEAGE, Reconciliation, Request
+    from dispatch_preparation import LocalOADRegistry
+finally:
+    sys.path.pop(0)
+
+
+def reference(value):
+    return json.dumps(asdict(value), sort_keys=True, separators=(',', ':'))
+
+
+class DispatchPreparationTests(unittest.TestCase):
+    def setUp(self):
+        self.fixture = fixtures.ConsumerTests()
+        self.addCleanup(self.fixture.doCleanups)
+        self.fixture.setUp()
+        self.local = self.fixture.fixture
+        self.store = self.fixture.store
+        self.arguments = self.fixture.inputs()
+        self.use = self.arguments.pop('use')
+
+    def prepare(self, *, use=None, **changes):
+        use = self.use if use is None else use
+        selected = dict(
+            operation_ref=reference(use.boundary.operation), operation_kind='capability-invocation',
+            payload_digest=use.payload_digest, actor_ref=reference(use.actor),
+            scope=('tenant', 'selected-tenant'),
+            lineage=tuple((name, reference(getattr(use.boundary, name))) for name in LINEAGE),
+            purpose='approved-purpose', provider_ref='provider/1', binding_ref='binding/1',
+            configuration_ref='configuration/1', authentication_ref='auth/1', cursor_ref='cursor/1',
+            runtime_ref='runtime/1', oad_ref=reference(use.oad), grant_ref='grant/1',
+            lease_ref='lease/1', lease_generation=1, lease_token='lease-token/1',
+        )
+        selected.update(changes)
+        inputs = AuthorityInputs(**selected, runtime_status='current', oad_status='current',
+                                 grant_status='current', lease_status='current')
+        registry = LocalOADRegistry(inputs, store=self.store, selected_use=use)
+        request = Request(**selected, command='begin', request_ref='begin/1', idempotency='begin/1',
+                          expected_current=None, now=1)
+        return registry, request
+
+    def test_new_attempt_composes_two_checks_without_granting_an_effect(self):
+        registry, request = self.prepare()
+        before = self.local.snapshot()
+
+        prepared = registry.begin(request, **self.arguments)
+
+        self.assertTrue(prepared.attempt_created)
+        self.assertEqual((prepared.disposition, prepared.outcome), ('possibly_dispatched', 'unknown'))
+        self.assertFalse(prepared.physical_call or prepared.physical_effect or prepared.semantic_completion)
+        self.assertEqual(self.local.snapshot(), before)
+
+    def test_missing_or_unproved_observation_leaves_request_available(self):
+        registry, request = self.prepare()
+        observed = replace(self.arguments['observed'], ordering='unknown')
+        for arguments in ({}, self.arguments | {'observed': observed}):
+            self.assertEqual(registry.apply(request, **arguments).reason, 'use-observation')
+            self.assertEqual(registry.knowledge()['attempts'], ())
+            self.assertIsNone(registry.knowledge()['current'])
+        self.assertTrue(registry.apply(request, **self.arguments).attempt_created)
+
+    def test_matched_bp04_inputs_cannot_change_independent_oad_selection(self):
+        changed_oad = replace(self.use.oad, revision='other')
+        changed_operation = replace(self.use.boundary.operation, digest='sha256:' + 'e' * 64)
+        changed_lineage = tuple(
+            (name, reference(replace(self.use.boundary.tenant, namespace_owner='other')))
+            if name == 'tenant' else (name, reference(getattr(self.use.boundary, name)))
+            for name in LINEAGE
+        )
+        for field, value in (
+            ('oad_ref', reference(changed_oad)),
+            ('operation_ref', reference(changed_operation)),
+            ('actor_ref', reference(replace(self.use.actor, space='other'))),
+            ('lineage', changed_lineage),
+            ('payload_digest', 'sha256:' + 'f' * 64),
+            ('operation_kind', 'platform-technical-operation'),
+        ):
+            with self.subTest(field=field):
+                registry, request = self.prepare(**{field: value})
+                answer = registry.begin(request, **self.arguments)
+                self.assertEqual(answer.reason, 'dispatch-oad-binding-mismatch')
+                self.assertFalse(answer.attempt_created)
+                self.assertEqual(registry.knowledge()['attempts'], ())
+
+    def test_new_attempt_uses_original_bp04_checks(self):
+        registry, request = self.prepare()
+        request = replace(request, binding_ref='foreign-binding')
+        answer = registry.begin(request, **self.arguments)
+        self.assertEqual(answer.reason, 'malformed-dispatch-request')
+        self.assertFalse(answer.attempt_created)
+
+    def test_replay_after_restriction_returns_history_but_retry_checks_again(self):
+        registry, request = self.prepare()
+        first = registry.begin(request, **self.arguments)
+        self.assertTrue(first.attempt_created)
+        restriction = self.local.fixture.inputs()
+        disposition = self.store.read_oad_disposition(self.use.oad)
+        command = replace(restriction['request'], expected_watermark=disposition.watermark)
+        self.store.restrict_oad(**(restriction | {'request': command, 'expected_request': command}))
+
+        replay = registry.begin(request)
+        self.assertEqual((replay.current, replay.attempt_ref), (first.current, first.attempt_ref))
+        self.assertFalse(replay.attempt_created or replay.retry_permitted)
+
+        reconciliation = Reconciliation(
+            'reconciliation/1', 'BP04 Dispatch Reliability Authority', first.current, first.attempt_ref,
+            (), 'possibly_dispatched', 'unknown', 'policy/1', 'approved-retry-fixture',
+            'retry', request.operation_ref, request.payload_digest,
+        )
+        permitted = registry.reconcile(replace(
+            request, command='reconcile', request_ref='reconcile/1', idempotency='reconcile/1',
+            expected_current=first.current, attempt_ref=first.attempt_ref, reconciliation=reconciliation,
+        ))
+        self.assertTrue(permitted.reconciliation_created and permitted.retry_permitted)
+        before = registry.knowledge()
+        retry = replace(request, request_ref='begin/2', idempotency='begin/2',
+                        expected_current=permitted.current)
+        self.assertEqual(registry.begin(retry, **self.arguments).reason, 'oad-restricted')
+        self.assertEqual(registry.knowledge(), before)
+
+    def test_finite_approval_history_and_watermarks_keep_the_first_consumption(self):
+        finite = self.local.fixture.fixture.fixture.inputs(request_number=3, oad_name='finite')
+        self.store.consume(**finite)
+        arguments = self.fixture.inputs(finite['expected_authorization'])
+        registry, request = self.prepare(use=arguments.pop('use'))
+        before = self.local.snapshot()
+        self.assertTrue(registry.begin(request, **arguments).attempt_created)
+        self.assertEqual(self.local.snapshot(), before)
+
+    def test_damaged_bp03_history_cannot_create_attempt(self):
+        self.local.db.execute('DELETE FROM main.approval_publication WHERE event=?',
+                              (self.local.new_issue.publication,))
+        registry, request = self.prepare()
+        self.assertEqual(registry.begin(request, **self.arguments).reason, 'dispatch-oad-history-unavailable')
+        self.assertEqual(registry.knowledge()['attempts'], ())
+        self.assertFalse(self.local.db.in_transaction)

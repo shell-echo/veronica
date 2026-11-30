@@ -22,6 +22,9 @@
   CT464 已核实际消费前置、当前性与重试条件。后继继续全域逐原子反查和 BP04 消费机器关系。
   见[当前收口路径](plans/contract_foundation/C2_C3_COMPLETION_PATH.md)。
 
+[CT465 r36 BP04 派发准备消费本地 OAD](plans/CT465_R36_BP04_LOCAL_OAD_PREPARATION.md)
+`in_progress`（有限 C3）。普通 Capability 新尝试在本地登记前消费 CT458 复核。
+
 [CT464 r36 OAD 实际消费原子追溯](plans/CT464_R36_OAD_DISPATCH_BOUNDARY_TRACE.md)
 `accepted`（有限 C2）。9 行关联 42 个既有工作，核普通操作的实际消费、
 动作关口复核、重试及 approval-use 历史。两路独立复审 P1/P2 均为 0。

@@ -197,3 +197,31 @@ original current inputs, lawful disclosure and ordering at its accepted effect
 boundary. This profile performs no dispatch.
 
 [CT458](../../../../plans/CT458_R36_OAD_LOCAL_CONSUMER_CHECK.md)
+
+## BP04 attempt preparation
+
+`dispatch_preparation.LocalOADRegistry` composes the checked BP03 snapshot with
+the finite BP04 capability invocation journal. Select `consumer.Use` and the
+independent BP04 `AuthorityInputs` when constructing the registry. Pass the
+expected and observed current inputs to `begin` or `apply` for each new
+attempt. Its OAD, operation and actor reference strings are sorted compact JSON
+of their complete typed values. Each lineage component uses the same encoding.
+The payload Digest must also match the selected use.
+
+The journal checks its original dispatch and retry premises before consulting
+the local store. Missing observations, a changed selection, a blocked local
+OAD or damaged history stop attempt creation and leave the request available
+for later lawful processing. An exact previous request returns historical
+knowledge with `attempt_created=False`. A new attempt, including a retry
+allowed by bounded reconciliation, performs the check again.
+
+The successful preparation records `possibly_dispatched/unknown` in the BP04
+fixture. The BP03 read and the BP04 in-memory update have separate boundaries.
+All effects remain false. The complete application payload mapping and actual
+side-effect boundary require their own protected original inputs, lawful
+read, currentness and ordering evidence.
+
+Use the same test command above. When importing this composition directly,
+include both `source_inputs` and its `approval_use_r36` directory on the
+Python module path.
+[CT465](../../../../plans/CT465_R36_BP04_LOCAL_OAD_PREPARATION.md)

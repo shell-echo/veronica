@@ -311,6 +311,9 @@ class Registry:
         return self.apply(request)
 
     def apply(self, request):
+        return self._apply(request)
+
+    def _apply(self, request, *, before_begin=None):
         replay = self._replay(request)
         if replay is not None:
             return replay
@@ -329,6 +332,10 @@ class Registry:
             elif len(self._attempts) >= 4:
                 result = self._result('attempt-limit')
             else:
+                if before_begin is not None:
+                    blocked = before_begin()
+                    if blocked is not None:
+                        return blocked
                 attempt = 'attempt/' + str(len(self._attempts) + 1)
                 self._attempts[attempt] = {
                     'ref': attempt, 'operation_ref': self.inputs.operation_ref,

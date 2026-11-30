@@ -1,5 +1,8 @@
 # 实施切片计划索引
 
+[CT465 r36 BP04 派发准备消费本地 OAD](CT465_R36_BP04_LOCAL_OAD_PREPARATION.md)
+`in_progress`（有限 C3）。连接 CT350 派发准备与 CT458 本地 OAD 比较。
+
 [CT464 r36 OAD 实际消费原子追溯](CT464_R36_OAD_DISPATCH_BOUNDARY_TRACE.md)
 `accepted`（有限 C2）。9 行关联 42 个既有工作，核普通操作前置、实际动作复核与独立的 approval-use 历史。
 

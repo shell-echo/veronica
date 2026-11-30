@@ -104,3 +104,20 @@ requires its own observations.
 this conditional content relationship. Original owner authentication, lawful
 read, Lineage mapping provenance, and original fact publication and persistence
 require their independent evidence.
+
+## Local external-service projection issuance
+
+`projection_issuance.ProjectionStore` uses a separately assigned SQLite connection
+for one exact `ExternalProviderServiceRef` key. The initial transaction records
+the identity claim, projection bytes, own current slot, request disposition and
+pending publication intent. Each event binds the checkpoint Digest of the exact
+CT445 source and trust/read observations. This bounded successor profile compares
+the exact previous head and keeps the lineage, scope and projection payload fixed.
+New immutable revisions can carry a new selected set of source observations.
+
+Recovery takes the original projection and observations plus the independently
+selected current local head. It returns the matching historical receipt and
+publication intent through one read transaction. Results remain unresolved and
+unusable. Trusted origin, live currentness, lawful reads, independent scope and
+mapping authority, delivery and physical durability require separate evidence.
+[CT466](../../../../plans/CT466_R36_PROVIDER_PROJECTION_ISSUANCE.md)

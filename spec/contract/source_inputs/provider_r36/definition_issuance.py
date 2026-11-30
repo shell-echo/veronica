@@ -64,11 +64,11 @@ def _encode_definition(value):
     return raw
 
 
-def _receipt(key, fact, raw, request, context_digest, previous):
+def _receipt(profile, key, fact, raw, request, context_digest, previous):
     fact_digest = provider.digest(raw)
     revision = fact['identity']['revision']
     event = provider.digest(provider.canonical({
-        'profile': PROFILE,
+        'profile': profile,
         'key': json.loads(key),
         'revision': revision,
         'fact_digest': fact_digest,
@@ -81,15 +81,15 @@ def _receipt(key, fact, raw, request, context_digest, previous):
     return Receipt(Head(revision, event), fact_digest, request, event)
 
 
-class DefinitionStore:
-    """Use a connection assigned to exactly one independently selected definition key."""
+class _LocalIssuanceStore:
+    """Maintain one Provider fact key using the existing owner-local journal format."""
 
     def __init__(self, connection, expected_key, *, create=False):
         provider.need(type(connection) is sqlite3.Connection, 'definition-connection')
         provider.need(type(create) is bool, 'definition-create')
         provider.need(type(expected_key) is dict
                       and set(expected_key) == {'kind', 'authority', 'allocation', 'identity'}
-                      and expected_key['kind'] == KIND and expected_key['authority'] == AUTHORITY,
+                      and expected_key['kind'] == self._kind and expected_key['authority'] == AUTHORITY,
                       'definition-writer-key')
         for value in (expected_key['allocation'], expected_key['identity']):
             provider.need(provider._identity(value)
@@ -166,15 +166,13 @@ class DefinitionStore:
         for ordinal, (sequence, revision, raw, request, context_digest, previous, event) in enumerate(versions, 1):
             provider.need(sequence == ordinal and _text(request) and _digest(context_digest)
                           and request not in receipts, 'definition-history-request')
-            fact = json.loads(raw)
-            provider.need(_encode_definition(fact) == raw
-                          and provider.canonical(provider.key(fact)) == self._key
-                          and fact['identity']['revision'] == revision, 'definition-history-fact')
+            fact = self._checked_fact(raw)
+            provider.need(fact['identity']['revision'] == revision, 'definition-history-fact')
             provider.need(previous == (None if head is None else head.event_digest),
                           'definition-history-predecessor')
             if previous_fact is not None:
                 self._check_scope(previous_fact, fact)
-            receipt = _receipt(self._key, fact, raw, request, context_digest, head)
+            receipt = _receipt(self._profile, self._key, fact, raw, request, context_digest, head)
             provider.need(event == receipt.head.event_digest, 'definition-history-event')
             receipts[request] = (raw, context_digest, head, receipt)
             publications.append((event, 'pending'))
@@ -198,24 +196,11 @@ class DefinitionStore:
                       'definition-history-publication')
         return head, previous_fact, receipts
 
-    @staticmethod
-    def _check_scope(previous, actual):
-        provider.need(previous['lineage'] == actual['lineage']
-                      and previous['scope'] == actual['scope']
-                      and previous['payload']['scope'] == actual['payload']['scope'],
-                      'definition-lineage-or-scope-conflict')
-
-    def _inputs(self, request, context_digest, expected, actual, predecessor):
-        _check_head(predecessor)
-        provider.need(_text(request) and _digest(context_digest), 'definition-request')
-        expected_raw = _encode_definition(expected)
-        raw = _encode_definition(actual)
-        provider.need(expected_raw == raw, 'expected-actual-drift')
-        # Validate and bind the same immutable bytes used by issue and recover.
+    def _checked_fact(self, raw):
         selected = json.loads(raw)
-        provider.need(_encode_definition(selected) == raw, 'definition-canonical-input')
+        provider.need(self._encode_fact(selected) == raw, 'definition-canonical-input')
         provider.need(provider.canonical(provider.key(selected)) == self._key, 'key-drift')
-        return raw
+        return selected
 
     @staticmethod
     def _replay(entry, raw, context_digest, predecessor):
@@ -223,10 +208,10 @@ class DefinitionStore:
                       'definition-idempotency-conflict')
         return replace(entry[3], historical_retry=True)
 
-    def issue(self, request, context_digest, *, expected, actual, predecessor):
-        """Compare a selected predecessor and atomically record the finite issuance."""
-        raw = self._inputs(request, context_digest, expected, actual, predecessor)
-        fact = json.loads(raw)
+    def _issue(self, request, context_digest, raw, predecessor):
+        _check_head(predecessor)
+        provider.need(_text(request) and _digest(context_digest), 'definition-request')
+        fact = self._checked_fact(raw)
         db = self.connection
         with self._transaction(write=True):
             head, previous_fact, receipts = self._snapshot()
@@ -236,7 +221,7 @@ class DefinitionStore:
             provider.need(len(receipts) < MAX_REVISIONS, 'definition-history-limit')
             if head is not None:
                 self._check_scope(previous_fact, fact)
-            receipt = _receipt(self._key, fact, raw, request, context_digest, predecessor)
+            receipt = _receipt(self._profile, self._key, fact, raw, request, context_digest, predecessor)
             revision = receipt.head.revision
             provider.need(all(revision != entry[3].head.revision for entry in receipts.values()),
                           'definition-revision-already-claimed')
@@ -257,13 +242,46 @@ class DefinitionStore:
             provider.need(self._snapshot()[0] == receipt.head, 'definition-commit-head')
             return receipt
 
-    def recover(self, request, context_digest, *, expected, actual, predecessor, expected_head):
-        """Recover an original receipt and its pending intent against a selected local head."""
+    def _recover(self, request, context_digest, raw, predecessor, expected_head):
         _check_head(expected_head)
         provider.need(expected_head is not None, 'definition-recovery-head')
-        raw = self._inputs(request, context_digest, expected, actual, predecessor)
+        _check_head(predecessor)
+        provider.need(_text(request) and _digest(context_digest), 'definition-request')
+        self._checked_fact(raw)
         with self._transaction(write=False):
             head, _, receipts = self._snapshot()
             provider.need(head == expected_head, 'definition-recovery-head')
             provider.need(request in receipts, 'definition-unknown-request')
             return self._replay(receipts[request], raw, context_digest, predecessor)
+
+
+class DefinitionStore(_LocalIssuanceStore):
+    """Use a connection assigned to exactly one independently selected definition key."""
+
+    _kind = KIND
+    _profile = PROFILE
+
+    @staticmethod
+    def _encode_fact(fact):
+        return _encode_definition(fact)
+
+    @staticmethod
+    def _check_scope(previous, actual):
+        provider.need(previous['lineage'] == actual['lineage']
+                      and previous['scope'] == actual['scope']
+                      and previous['payload']['scope'] == actual['payload']['scope'],
+                      'definition-lineage-or-scope-conflict')
+
+    def issue(self, request, context_digest, *, expected, actual, predecessor):
+        """Compare a selected predecessor and atomically record the finite issuance."""
+        expected_raw = _encode_definition(expected)
+        raw = _encode_definition(actual)
+        provider.need(expected_raw == raw, 'expected-actual-drift')
+        return self._issue(request, context_digest, raw, predecessor)
+
+    def recover(self, request, context_digest, *, expected, actual, predecessor, expected_head):
+        """Recover an original receipt and its pending intent against a selected local head."""
+        expected_raw = _encode_definition(expected)
+        raw = _encode_definition(actual)
+        provider.need(expected_raw == raw, 'expected-actual-drift')
+        return self._recover(request, context_digest, raw, predecessor, expected_head)

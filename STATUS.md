@@ -23,6 +23,9 @@
   后继继续全域逐原子反查、真实动作关口和 Provider 投影的发行关系。
   见[当前收口路径](plans/contract_foundation/C2_C3_COMPLETION_PATH.md)。
 
+[CT466 r36 Provider 外部服务投影发行关系](plans/CT466_R36_PROVIDER_PROJECTION_ISSUANCE.md)
+`in_progress`（有限 C3）。核单投影 key 的来源绑定与 SQLite 五成员提交。
+
 [CT465 r36 BP04 派发准备消费本地 OAD](plans/CT465_R36_BP04_LOCAL_OAD_PREPARATION.md)
 `accepted`（有限 C3）。普通 Capability 新尝试在本地登记前消费 CT458 复核。
 approval-use 99/99、Dispatch 23/23，独立复审各 0/0/0。

@@ -1,5 +1,8 @@
 # C2/C3当前收口路径
 
+[CT498 Grant 与 OAD 架构案例追溯](../CT498_R36_GRANT_OAD_CASE_TRACE.md)
+`in_progress`（有限 C2）。核原文、原案例、原父、当前工作和各行行为边界。
+
 [CT497 依赖锁的 ContractArtifactGate 前置消费](../CT497_R36_ARTIFACT_PREDECESSOR_USE.md)
 `accepted`（有限 C3）。核精确依赖锁主体与原结果，在消费时重验当前和原评估证据。
 

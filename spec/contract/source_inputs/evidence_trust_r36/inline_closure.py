@@ -101,6 +101,29 @@ def _valid_bundle(record):
             and all(_ref(ref) for ref in record.members))
 
 
+def _manifest_item_problem(manifest, now):
+    identities = {(item.reference.owner, item.reference.identity) for item in manifest.items}
+    if len(identities) != len(manifest.items):
+        return 'evidence-duplicate-member'
+    if type(now) is not int or any(not item.valid_from <= now < item.expires_at for item in manifest.items):
+        return 'evidence-item-validity'
+    if any(item.subject != manifest.evaluation.subject for item in manifest.items):
+        return 'evidence-item-subject'
+    if any(item.gaps for item in manifest.items):
+        return 'evidence-item-gap'
+    return None
+
+
+def _payload_problem(item, payload):
+    if type(payload) is not InlineMember or not _ref(payload.reference) or type(payload.content) is not bytes:
+        return 'evidence-member-input'
+    if payload.reference != item.reference:
+        return 'evidence-member-reference'
+    if len(payload.content) != item.length or _digest(payload.content) != item.reference.digest:
+        return 'evidence-member-integrity'
+    return None
+
+
 def compare_inline(expected_manifest, observed_manifest, expected_bundle, observed_bundle, payloads, *, now):
     """Compare selected inline closure without authenticating or issuing evidence."""
     if not _valid_manifest(expected_manifest) or not _valid_manifest(observed_manifest):
@@ -114,22 +137,13 @@ def compare_inline(expected_manifest, observed_manifest, expected_bundle, observ
         return Result('unresolved', 'evidence-closure-integrity')
     if bundle.manifest != manifest.reference or bundle.members != tuple(item.reference for item in manifest.items):
         return Result('unresolved', 'evidence-bundle-member-order')
-    identities = {(item.reference.owner, item.reference.identity) for item in manifest.items}
-    if len(identities) != len(manifest.items):
-        return Result('unresolved', 'evidence-duplicate-member')
-    if type(now) is not int or any(not item.valid_from <= now < item.expires_at for item in manifest.items):
-        return Result('unresolved', 'evidence-item-validity')
-    if any(item.subject != manifest.evaluation.subject for item in manifest.items):
-        return Result('unresolved', 'evidence-item-subject')
-    if any(item.gaps for item in manifest.items):
-        return Result('unresolved', 'evidence-item-gap')
+    problem = _manifest_item_problem(manifest, now)
+    if problem is not None:
+        return Result('unresolved', problem)
     if type(payloads) is not tuple or len(payloads) != len(manifest.items):
         return Result('unresolved', 'evidence-member-closure')
     for item, payload in zip(manifest.items, payloads):
-        if type(payload) is not InlineMember or not _ref(payload.reference) or type(payload.content) is not bytes:
-            return Result('unresolved', 'evidence-member-input')
-        if payload.reference != item.reference:
-            return Result('unresolved', 'evidence-member-reference')
-        if len(payload.content) != item.length or _digest(payload.content) != item.reference.digest:
-            return Result('unresolved', 'evidence-member-integrity')
+        problem = _payload_problem(item, payload)
+        if problem is not None:
+            return Result('unresolved', problem)
     return Result('revalidated', 'evidence-inline-fixture-only')

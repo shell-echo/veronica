@@ -91,3 +91,19 @@ python3 -B -m unittest evidence_trust_r36.test_authenticated_inline
 ```
 
 [CT489](../../../../plans/CT489_R36_AUTHENTICATED_INLINE_EVIDENCE.md)
+
+## Protected member resolution
+
+`resolve_protected` compares the selected protected bundle and manifest before
+calling a fixture resolver. Each entry binds one member, immutable locator,
+representation and BP03 policy. Every read request binds the protected bundle
+digest, the independently selected reader and lineage, and separate Handling
+and authorization observations for the resolution action. The returned locator,
+representation, member reference, length and SHA-256 must match the selected
+entry. The checks use fixture access observations.
+
+```sh
+python3 -B -m unittest evidence_trust_r36.test_protected_resolution
+```
+
+[CT490](../../../../plans/CT490_R36_PROTECTED_EVIDENCE_RESOLUTION.md)

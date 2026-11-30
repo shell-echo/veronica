@@ -1,5 +1,8 @@
 # 实施切片计划索引
 
+[CT490 r36 受保护证据引用解析](CT490_R36_PROTECTED_EVIDENCE_RESOLUTION.md)
+`in_progress`（有限 C3）。核选定保护引用、独立读取前置和实际返回字节。
+
 [CT489 r36 内联证据的逐项验证](CT489_R36_AUTHENTICATED_INLINE_EVIDENCE.md)
 `accepted`（有限 C3）。接合内联字节与清单、包和各成员自身的验证。
 

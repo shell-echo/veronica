@@ -1,5 +1,8 @@
 # C2/C3当前收口路径
 
+[CT473 Binding 使用时的外部投影复核](../CT473_R36_PROVIDER_BINDING_PROJECTION_USE.md)
+`in_progress`（有限 C3）。比对已发行投影及其读检查点与使用决定的精确投影观察。
+
 [CT472 外部服务投影的本地当前性与原源复核](../CT472_R36_PROVIDER_PROJECTION_LOCAL_CURRENT.md)
 `accepted`（有限 C3）。在已发行投影的只读切点复核原源及本次读观察。
 后续比较这份投影和原源检查点与 Binding 使用时的精确投影前置。

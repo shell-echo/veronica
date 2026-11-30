@@ -196,3 +196,12 @@ A match produces an unresolved checkpoint. The decision representation is privat
 to the fixture. Source authentication, lawful disclosure, cross-owner currentness,
 decision issuance, and action-boundary revalidation require independent evidence.
 [CT471](../../../../plans/CT471_R36_PROVIDER_BINDING_USE_CHECK.md)
+
+`binding_use_check.compare_with_projection` adds the CT472 comparison to the
+use decision's projection observation. The bounded profile requires the exact
+projection revision and fact Digest, common scope and lineage, and the matching
+projection checkpoint. It rejects a superseded projection, withdrawn source,
+or observation cut outside the decision. Revocation blocks before projection
+comparison. The Binding and Projection journals are read independently and
+the result remains unresolved.
+[CT473](../../../../plans/CT473_R36_PROVIDER_BINDING_PROJECTION_USE.md)

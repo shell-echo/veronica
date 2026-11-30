@@ -1,5 +1,8 @@
 # 实施切片计划索引
 
+[CT473 r36 Binding 使用时的外部投影复核](CT473_R36_PROVIDER_BINDING_PROJECTION_USE.md)
+`in_progress`（有限 C3）。核独立投影检查点与 Binding 使用决定的精确投影前置。
+
 [CT472 r36 外部服务投影的本地当前性与原源复核](CT472_R36_PROVIDER_PROJECTION_LOCAL_CURRENT.md)
 `accepted`（有限 C3）。在只读核验中绑定当前投影、原发行观察与本次原源读取观察。Provider 套件 165/165。
 

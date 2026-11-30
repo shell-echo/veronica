@@ -7,6 +7,9 @@ import sqlite3
 
 import binding_prerequisites as prerequisites
 from binding_issuance import BINDING, BindingStore
+from definition_issuance import Head
+from projection_issuance import ProjectionStore
+from projection_source_binding import ProjectionInput, _projection
 import provider
 
 
@@ -29,6 +32,15 @@ class Result:
     checkpoint: str | None = None
     unresolved: bool = field(default=True, init=False)
     usable: bool = field(default=False, init=False)
+
+
+@dataclass(frozen=True)
+class ProjectionSelection:
+    store: ProjectionStore
+    head: Head
+    issued: ProjectionInput
+    selected: ProjectionInput
+    observed: ProjectionInput
 
 
 def compare_for_new_use(store, *, expected_head, selected_inputs, observed_inputs,
@@ -91,3 +103,41 @@ def compare_for_new_use(store, *, expected_head, selected_inputs, observed_input
         'decision_cut_digest': observed_decision.cut_digest,
     }))
     return Result('revalidated', 'binding-use-checkpoint-only', checkpoint)
+
+
+def compare_with_projection(store, *, expected_head, selected_inputs, observed_inputs,
+                            selected_decision, observed_decision, decision, projection):
+    """Require the local projection and original-source cut used by the decision."""
+    binding = compare_for_new_use(store, expected_head=expected_head, selected_inputs=selected_inputs,
+                                  observed_inputs=observed_inputs, selected_decision=selected_decision,
+                                  observed_decision=observed_decision, decision=decision)
+    if binding.state != 'revalidated':
+        return binding
+    if type(projection) is not ProjectionSelection or type(projection.store) is not ProjectionStore:
+        return Result('unresolved', 'typed-projection-selection')
+    try:
+        current = projection.store.compare_local_current(
+            expected_head=projection.head, issued=projection.issued,
+            expected=projection.selected, actual=projection.observed,
+        )
+        projection_raw = projection.selected.projection
+        projection_fact = _projection(projection_raw)
+        binding_fact = prerequisites._binding_body(selected_inputs.binding)
+    except (KeyError, RecursionError, TypeError, ValueError, sqlite3.Error):
+        return Result('unresolved', 'projection-local-current')
+
+    ref = prerequisites.Ref(prerequisites.PROJECTION, **projection_fact['identity'],
+                            digest=provider.digest(projection_raw))
+    expected_ref = selected_inputs.basis.projection
+    if ref != expected_ref or (projection_fact['lineage'], projection_fact['scope']) != (
+            binding_fact['lineage'], binding_fact['scope']):
+        return Result('blocked', 'binding-projection-drift')
+    projection_observation = next(item for item in selected_inputs.observations if item.ref == expected_ref)
+    if projection_observation.cut_digest != current.checkpoint:
+        return Result('blocked', 'binding-projection-cut-drift')
+    checkpoint = provider.digest(provider.canonical({
+        'profile': 'provider-binding-use-with-projection-v1',
+        'binding_use_checkpoint': binding.checkpoint,
+        'projection_checkpoint': current.checkpoint,
+    }))
+    return Result('revalidated', 'binding-projection-checkpoint-only', checkpoint)

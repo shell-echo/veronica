@@ -29,6 +29,9 @@
   跨 owner 当前性及原 BP02 决定的产生与读取。
   见[当前收口路径](plans/contract_foundation/C2_C3_COMPLETION_PATH.md)。
 
+[CT473 r36 Binding 使用时的外部投影复核](plans/CT473_R36_PROVIDER_BINDING_PROJECTION_USE.md)
+`in_progress`（有限 C3）。对照两个独立本地读取切点及决定选定的精确投影前置。
+
 [CT472 r36 外部服务投影的本地当前性与原源复核](plans/CT472_R36_PROVIDER_PROJECTION_LOCAL_CURRENT.md)
 `accepted`（有限 C3）。核本地当前投影、原发行观察与本次来源读观察。
 Provider 套件 165/165，两路独立审查各 0/0/0。

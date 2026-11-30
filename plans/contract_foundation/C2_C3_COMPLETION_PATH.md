@@ -1,7 +1,7 @@
 # C2/C3当前收口路径
 
 [CT467 Grant 发行与实际消费原子追溯](../CT467_R36_GRANT_ISSUANCE_CONSUMPTION_TRACE.md)
-`in_progress`（有限 C2）。核两级 Grant 发行、计划目标、限制与实际消费。
+`accepted`（有限 C2）。核两级 Grant 发行、计划目标、限制与实际消费，后继须核自身前驱与当前上游界限。
 
 [CT466 Provider 外部服务投影发行关系](../CT466_R36_PROVIDER_PROJECTION_ISSUANCE.md)
 `accepted`（有限 C3）。组合精确原来源观察和单投影 key 的本地发行，后继继续核 binding。

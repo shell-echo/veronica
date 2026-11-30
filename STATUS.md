@@ -21,11 +21,13 @@
   已核 cleanup 执行者与授权，CT463 已核 OAD 读取和 Grant 写入权威。
   CT464 已核实际消费前置、当前性与重试条件，CT465 已接通局部派发准备。
   CT466 已验证 Provider 投影的有限本地发行。后继继续全域逐原子反查、
-  真实动作关口和 Provider binding 的发行关系。
+  真实动作关口和 Provider binding 的发行关系。CT467 已核两级 Grant
+  的发行、后继和原消费边界。
   见[当前收口路径](plans/contract_foundation/C2_C3_COMPLETION_PATH.md)。
 
 [CT467 r36 Grant 发行与实际消费原子追溯](plans/CT467_R36_GRANT_ISSUANCE_CONSUMPTION_TRACE.md)
-`in_progress`（有限 C2）。按 member01 的 Grant 分配核发行、后继与 BP01 消费。
+`accepted`（有限 C2）。14 行关联 186 个既有工作，核 Grant 发行、后继、
+限制竞态与 BP01 实际消费条件。独立复审 P1/P2 均为 0。
 
 [CT466 r36 Provider 外部服务投影发行关系](plans/CT466_R36_PROVIDER_PROJECTION_ISSUANCE.md)
 `accepted`（有限 C3）。核单投影 key 的原服务来源、SQLite 五成员提交和

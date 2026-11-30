@@ -1,5 +1,8 @@
 # 实施切片计划索引
 
+[CT495 r36 ContractArtifactGate 结果候选一致性](CT495_R36_ARTIFACT_RESULT_COMPARISON.md)
+`in_progress`（有限 C3）。核独立候选、定义指定 issuer 和同一次评估证据。
+
 [CT494 r36 ContractArtifactGate 有界评估证据组合](CT494_R36_CONTRACT_ARTIFACT_ASSESSMENT.md)
 `accepted`（有限 C3）。组合选定定义、一次评估、六项证据及其判定。
 

@@ -88,3 +88,17 @@ python3 -B -m unittest contract_subject_r36.test_artifact_assessment
 ```
 
 [CT494](../../../../plans/CT494_R36_CONTRACT_ARTIFACT_ASSESSMENT.md)
+
+## Artifact result candidate comparison
+
+`compare_result` binds a selected synthetic result candidate to the same
+definition, subject, applicability, authority observation, assessment, and
+evidence. It verifies the candidate digest and validity window, reruns the
+fixture assessment, and compares each verdict and reason. Its result applies
+to the unissued fixture candidate.
+
+```sh
+python3 -B -m unittest contract_subject_r36.test_artifact_result
+```
+
+[CT495](../../../../plans/CT495_R36_ARTIFACT_RESULT_COMPARISON.md)

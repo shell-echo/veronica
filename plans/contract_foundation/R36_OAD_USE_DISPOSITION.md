@@ -290,14 +290,15 @@ OU36-AT-W09/W11、OU36-K11 与 OA-G42。以一次只读事务核有界的 exact 
 | member04 489–505 | BP03 自身的完整 committed cut 支持核该 OAD 当时的本地限制和后继。原 grant、执行、Provider、Handling、policy/time/use 等分别向原 owner 复核 | 本地 cut 之后可能有新限制。任一原输入撤销、漂移或顺序不可证时阻新消费 | OR-W0327–OR-W0329 / OU36-AT-W11 |
 | member04 500–508；member06 137–142 | 在各自实际披露或消费点验证适用事实和顺序，跨 owner 的声明凭各自原依据 | 读取 cut 无法证明跨 owner 事务、Lease、one-use admission 或物理 fence；初始 WorkOrder/root 保原 admission 路径 | OR-W0330–OR-W0333 / OR-W0354 / OR-W0355 |
 | member04 817–826、838–844、855、859；R2 1893–1899、1910、1914 | finite-use 与已授权 OAD 在 BP03 分配关口同提交。已提交后丢回复时重放原处置和义务，每次实际派发仍重验 | 发行关口无法证明原 grant/source 撤销的顺序时保 denied 或 unresolved。重放不重复 consume 或授予新的派发权限 | OU36-K07 / OU36-K08 / OU36-K11 / OU36-A06 / OU36-A10 |
-| member04 832–844、858；member08 115–141；R2 1893–1899、1913 | BP04 传播、归并实际观察并写自己的派发知识。原 approval-use 状态由 BP03 保有 | 派发失败、超时、取消、仍未知时保留已消耗用量。未知派发须按适用的未发出证明、外部幂等或显式对账规则限制重试 | OU36-K10 / OU36-K11 / OU36-A09 |
+| member04 832–844、858；member08 115–141；R2 1893–1899、1913 | BP04 传播、归并实际观察并写自己的派发知识。原 approval-use 状态由 BP03 保有 | 派发失败、超时、取消或仍未知时保留已消耗用量。普通重试须满足适用条件之一：可验证前次未发出、外部幂等契约绑定同一精确操作及 payload，或显式对账后继确定重试为安全的下一动作。新派发仍独立核当前授权 | OU36-K10 / OU36-K11 / OU36-A09 / R4W-0163–R4W-0167 |
 
 CT458 能从同一 SQLite 读取快照重验 exact OAD Ref、actor、操作边界、
 payload Digest、被绑定原输入的选择及本地限制。CT350 用各自的私有限定
 类型记录 attempt/observation/reconciliation，当前 `oad_ref` 是文本，
 `oad_status` 是受保护前置值。后续组合须证明 BP04 的独立消费选择与 BP03
 精确 Ref（issuer、identity、revision、Digest）、lineage、actor 和 payload
-的一致性，并于每次动作重新取得和检查当前原输入。成功的本地检查和 BP04
+的一致性，并于每次实际动作关口复核 OAD 处置及全部适用原输入的当前性与顺序。
+成功的本地检查和 BP04
 attempt 记录仅供各自范围内使用。B 的实际披露、跨 owner 顺序、物理 fencing
 及作用、真实 source/current 和运行 Gate 继续按各自条件验收。
 [CT350](../CT350_R36_DISPATCH_KNOWLEDGE_COMPOSITION.md) ·
@@ -305,7 +306,9 @@ attempt 记录仅供各自范围内使用。B 的实际披露、跨 owner 顺序
 [r31 OAD 工作](traceability/r36_r31_oad_work.csv) ·
 [r31 OAD 来源](traceability/r36_r31_oad_sources.csv) ·
 [r36 OAD/use 工作](traceability/r36_oad_use_work.csv) ·
-[r36 OAD/use 来源](traceability/r36_oad_use_sources.csv)
+[r36 OAD/use 来源](traceability/r36_oad_use_sources.csv) ·
+[BP04 工作](traceability/r36_bp04_work.csv) ·
+[BP04 来源](traceability/r36_bp04_sources.csv)
 
 ## A1–A15与旧证据
 

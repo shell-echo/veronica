@@ -19,12 +19,12 @@
   和消费前本地复核。CT459 登记完整 r36 的 125 个引文差集行。CT460
   已核有限额度、控制命令和安全干预，CT461 已核 Credential 发行与使用，CT462
   已核 cleanup 执行者与授权，CT463 已核 OAD 读取和 Grant 写入权威。
-  后继继续全域逐原子反查和 BP04 实际消费边界。
+  CT464 已核实际消费前置、当前性与重试条件。后继继续全域逐原子反查和 BP04 消费机器关系。
   见[当前收口路径](plans/contract_foundation/C2_C3_COMPLETION_PATH.md)。
 
 [CT464 r36 OAD 实际消费原子追溯](plans/CT464_R36_OAD_DISPATCH_BOUNDARY_TRACE.md)
-`in_progress`（有限 C2）。核普通操作从原 predicate 到实际消费的顺序、
-动作关口复核与 approval-use 历史。
+`accepted`（有限 C2）。9 行关联 42 个既有工作，核普通操作的实际消费、
+动作关口复核、重试及 approval-use 历史。两路独立复审 P1/P2 均为 0。
 
 [CT463 r36 BP00 OAD 读取与 Grant 写入权威](plans/CT463_R36_BP00_OAD_READ_GRANT_OWNERSHIP_TRACE.md)
 `accepted`（有限 C2）。9 行关联 49 个既有工作，核独立原 source、读取责任、

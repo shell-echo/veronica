@@ -15,7 +15,7 @@
 |---:|---|---|---:|---|
 | 227 | G30-S055 | G30-C001 | 21 | 所有适用输入和 planned 目标有效时，BP03 先发行两级 Grant，再由 BP01 原子创建 WorkOrder/root 并绑定精确引用。BP01 不发行 Grant。 |
 | 228 | G30-S056 | G30-C002 | 3 | 主体准备可用已规划的身份。若发行等待同一 Grant 所前置的 BP01 实例，拒绝循环。 |
-| 229 | G30-S057 | G30-C003–004 | 20 | 当前 parent 链和精确 child proposal 支持 BP03 派生，BP01 再实施 spawn。parent OAD 不得消费未来 child Grant。 |
+| 229 | G30-S057 | G30-C003–004 | 20 | 适用的 parent-scoped spawn 授权、当前 parent 链和精确 planned direct child 齐备时，BP03 先派生 child Grant。BP01 再核原 spawn 谓词、当前 parent/child 及来源后实施 spawn。parent OAD 不得消费未来 child Grant。 |
 | 230 | G30-S058 | G30-C005–007 | 10 | planned、失败和 unknown 分别验，Grant 字节与当前槽匹配仍不授 activation、handoff、dispatch 或执行存在事实。孤儿处置各归原 owner。 |
 | 231 | G30-S059 | G30-C008–009 | 4 | 同 WorkOrder 的兄弟各有独立 Run 槽，不互相替换、冒用或消费。 |
 | 232 | G30-S060 | G30-C052–068、G30-C249–250 | 26 | 发行者、命名空间、lineage/root/parent/proposal、scope/purpose/Port/time/use 和身份复用分别核负例。来源标签与摘要匹配不修复错配。 |
@@ -33,7 +33,7 @@ A 是受限控制元数据读取，B 是精确原生 OAD 表示披露。原案�
 
 | member11 行 | 来源单元 | 原案例 ID | 本行唯一原父 | 原要求的行为边界 |
 |---:|---|---|---:|---|
-| 386 | OR31-S056 | OR31-C380 | 140 | 独立信任、当前策略、真实 reader、原披露准入、OAD 专属 Handling 和本方 current 全满足时，B 只披露选择的表示。原操作仍在实际边界核本身 outcome/current。 |
+| 386 | OR31-S056 | OR31-C380 | 140 | 独立供给的当前信任与策略、精确 reader 的认证、原披露准入、完整 OAD 专属 Handling 及各适用谓词、精确本方当前性证明均具备时，B 只披露该表示。原操作仍在实际边界核本身 outcome 和当前输入。 |
 | 387 | OR31-S057 | OR31-C381 | 2 | 合法披露的 denied 或 unresolved 原生 OAD 保留原处置与历史，不增加商业权利或效果权限。 |
 | 388 | OR31-S058 | OR31-C382 | 7 | A 后 B 前的策略、reader、Handling 或本地处置变化必须在实际披露切点重验。发现限制、漂移或未知就停止释放。 |
 | 389 | OR31-S059 | OR31-C383 | 11 | 调用方及服务标签、OAD/响应载荷、摘要和 Blueprint 接受元组均不能自举信任根或读取资格。 |

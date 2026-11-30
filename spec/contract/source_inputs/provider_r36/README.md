@@ -215,3 +215,11 @@ The inherited journal checks support local recovery and replay. The fixture
 keeps real decision authority, source authentication, disclosure, publication
 and cross-owner currentness subject to their own evidence.
 [CT475](../../../../plans/CT475_R36_PROVIDER_BINDING_DECISION_STORE.md)
+
+`BindingDecisionStore.compare_current_for_new_use` reads the actual decision
+and its observation from the selected journal cut, then reuses the Binding
+and projection checks. The caller supplies the independent expected decision
+reference and cut. The three local reads have separate transaction boundaries.
+A stale or revoked decision blocks new use. A successful match remains an
+unresolved comparison checkpoint.
+[CT476](../../../../plans/CT476_R36_PROVIDER_BINDING_DECISION_CONSUMER.md)

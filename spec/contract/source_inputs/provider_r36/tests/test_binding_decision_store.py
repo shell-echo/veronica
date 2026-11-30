@@ -6,10 +6,12 @@ import unittest
 import binding_prerequisites as prerequisites
 from binding_decision_store import BindingDecisionStore
 from binding_issuance import BINDING, BindingStore
-from binding_use_check import DECISION_KIND, Decision, compare_for_new_use
+from binding_use_check import DECISION_KIND, Decision, ProjectionSelection, compare_for_new_use
+from projection_issuance import ProjectionStore
 import provider
 from test_binding_prerequisites import OTHER_CUT, selection
 from test_definition_issuance import MEMBERS
+from test_projection_source_binding import fixture as projection_fixture
 
 
 def seal(decision):
@@ -25,7 +27,10 @@ class BindingDecisionStoreTests(unittest.TestCase):
         return connection
 
     def setUp(self):
-        self.inputs, key = selection()
+        self.configure_binding(*selection())
+
+    def configure_binding(self, inputs, key):
+        self.inputs = inputs
         self.binding_db = self.connection()
         self.binding = BindingStore(self.binding_db, json.loads(key), create=True)
         self.issued = self.binding.issue('binding', expected=self.inputs, actual=self.inputs, predecessor=None)
@@ -128,3 +133,65 @@ class BindingDecisionStoreTests(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, 'definition-history-publication'):
             self.store.read_current(expected_ref=self.use.ref, expected_head=receipt.head)
         self.assertFalse(self.db.in_transaction)
+
+    def prepare_projection(self):
+        issued, projection_key = projection_fixture()
+        origin = (issued.source.issuer, issued.source.source_identity)
+        store = ProjectionStore(self.connection(), json.loads(projection_key), expected_origin=origin, create=True)
+        receipt = store.issue('projection', expected=issued, actual=issued, predecessor=None)
+        projection = ProjectionSelection(store, receipt.head, issued, issued, issued)
+        checked = store.compare_local_current(expected_head=receipt.head, issued=issued,
+                                              expected=issued, actual=issued)
+        body = json.loads(issued.projection)
+        ref = prerequisites.Ref(prerequisites.PROJECTION, **body['identity'], digest=receipt.fact_digest)
+        inputs, key = selection(basis=replace(self.inputs.basis, projection=ref))
+        observations = tuple(replace(row, cut_digest=checked.checkpoint) if row.ref == ref else row
+                             for row in inputs.observations)
+        self.configure_binding(replace(inputs, observations=observations), key)
+        return projection
+
+    def compare_from_journal(self, receipt, *, decision=None, projection=None, observation=None):
+        selected = self.use if decision is None else decision
+        expected = prerequisites.Observation(selected.ref, receipt.head.event_digest,
+                                             selected.binding_checkpoint, 'current', 'applicable')
+        return self.store.compare_current_for_new_use(
+            self.binding, expected_binding_head=self.issued.head, selected_inputs=self.inputs,
+            observed_inputs=self.inputs, selected_decision=expected if observation is None else observation,
+            decision_head=receipt.head, projection=projection,
+        )
+
+    def test_current_journal_decision_composes_with_binding_and_projection(self):
+        projection = self.prepare_projection()
+        receipt = self.apply()
+        before = self.snapshot()
+        for connection in (self.db, self.binding_db, projection.store.connection):
+            connection.execute('PRAGMA query_only=1')
+        result = self.compare_from_journal(receipt, projection=projection)
+        self.assertEqual(result.reason, 'binding-projection-checkpoint-only')
+        self.assertTrue(result.unresolved)
+        self.assertFalse(result.usable)
+        self.assertEqual(self.snapshot(), before)
+        self.assertFalse(any(connection.in_transaction for connection in (
+            self.db, self.binding_db, projection.store.connection,
+        )))
+        self.assertEqual(self.compare_from_journal(receipt).reason, 'typed-projection-selection')
+
+    def test_composition_requires_the_journals_exact_decision_cut_and_context(self):
+        projection = self.prepare_projection()
+        receipt = self.apply()
+        actual = self.store.read_current(expected_ref=self.use.ref, expected_head=receipt.head).observation
+        for field in ('cut_digest', 'context_digest'):
+            with self.subTest(field=field):
+                changed = replace(actual, **{field: OTHER_CUT})
+                result = self.compare_from_journal(receipt, projection=projection, observation=changed)
+                self.assertEqual((result.state, result.reason), ('blocked', 'binding-use-decision-drift'))
+
+    def test_revocation_blocks_from_journal_and_keeps_prior_receipt(self):
+        first = self.apply()
+        revoked = self.apply(self.revoke, request='revoke', predecessor=first.head)
+        self.assertEqual(self.compare_from_journal(first).reason, 'binding-decision-local-current')
+        self.assertEqual(self.compare_from_journal(revoked).reason, 'binding-decision-local-current')
+        result = self.compare_from_journal(revoked, decision=self.revoke)
+        self.assertEqual((result.state, result.reason, result.checkpoint), ('blocked', 'binding-use-revoked', None))
+        old = self.store.recover('first', decision=self.use, predecessor=None, expected_head=revoked.head)
+        self.assertEqual(old, replace(first, historical_retry=True))

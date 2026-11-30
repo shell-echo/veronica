@@ -30,6 +30,9 @@
   后继核决定生产者的授权输入、来源认证、合法读取及跨 owner 当前性。
   见[当前收口路径](plans/contract_foundation/C2_C3_COMPLETION_PATH.md)。
 
+[CT476 r36 Binding 使用时的当前决定读取](plans/CT476_R36_PROVIDER_BINDING_DECISION_CONSUMER.md)
+`in_progress`（有限 C3）。从决定日志读取精确当前记录，随后核 Binding 和投影。
+
 [CT475 r36 Binding 生命周期决定的本地提交与读取](plans/CT475_R36_PROVIDER_BINDING_DECISION_STORE.md)
 `accepted`（有限 C3）。核本地决定、唯一状态及待发布义务和只读当前记录。
 Provider 套件 175/175，独立审查各 0/0/0。

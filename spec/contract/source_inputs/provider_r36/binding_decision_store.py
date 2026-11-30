@@ -4,10 +4,11 @@ from __future__ import annotations
 
 from dataclasses import asdict, dataclass, field
 import json
+import sqlite3
 
 import binding_prerequisites as prerequisites
 from binding_issuance import BINDING
-from binding_use_check import DECISION_KIND, Decision, _decision_error
+from binding_use_check import DECISION_KIND, Decision, Result, _decision_error, compare_with_projection
 from definition_issuance import AUTHORITY, _LocalIssuanceStore, _check_head
 import provider
 
@@ -91,3 +92,18 @@ class BindingDecisionStore(_LocalIssuanceStore):
             observation = prerequisites.Observation(decision.ref, head.event_digest,
                                                      decision.binding_checkpoint, 'current', 'applicable')
             return LocalRead(decision, observation)
+
+    def compare_current_for_new_use(self, binding, *, expected_binding_head, selected_inputs,
+                                    observed_inputs, selected_decision, decision_head, projection):
+        """Read the selected decision from its journal before checking the use premises."""
+        if type(selected_decision) is not prerequisites.Observation:
+            return Result('unresolved', 'typed-binding-use-observation')
+        try:
+            current = self.read_current(expected_ref=selected_decision.ref, expected_head=decision_head)
+        except (KeyError, RecursionError, TypeError, ValueError, sqlite3.Error):
+            return Result('unresolved', 'binding-decision-local-current')
+        return compare_with_projection(
+            binding, expected_head=expected_binding_head, selected_inputs=selected_inputs,
+            observed_inputs=observed_inputs, selected_decision=selected_decision,
+            observed_decision=current.observation, decision=current.decision, projection=projection,
+        )

@@ -1,5 +1,8 @@
 # 实施切片计划索引
 
+[CT476 r36 Binding 使用时的当前决定读取](CT476_R36_PROVIDER_BINDING_DECISION_CONSUMER.md)
+`in_progress`（有限 C3）。从独立决定日志复核当前决定，再核 Binding 和投影。
+
 [CT475 r36 Binding 生命周期决定的本地提交与读取](CT475_R36_PROVIDER_BINDING_DECISION_STORE.md)
 `accepted`（有限 C3）。对选定的 BP02 决定提交独立状态及待发布义务，并核只读当前切点。Provider 套件 175/175。
 

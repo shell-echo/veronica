@@ -121,3 +121,16 @@ class ArtifactResult(unittest.TestCase):
         bad = replace(evidence.frames[-1], tag=b'\x00' * 32)
         rechecked = replace(evidence, frames=(*evidence.frames[:-1], bad))
         self.assert_result(self.check(candidate, rechecked), 'unresolved', 'evidence-proof-unverified')
+
+    def test_candidate_total_outcome_and_each_verdict_are_independently_checked(self):
+        evidence = self.fixture.evidence_for()
+        correct = self.candidate_for(evidence)
+        first, *remaining = correct.verdicts
+        for change in (
+            {'outcome': 'unresolved'},
+            {'verdicts': (replace(first, outcome='failed'), *remaining)},
+            {'verdicts': (replace(first, reason='different-reason'), *remaining)},
+        ):
+            with self.subTest(change=tuple(change)):
+                candidate = seal(replace(correct, **change))
+                self.assert_result(self.check(candidate, evidence), 'unresolved', 'artifact-result-verdicts')

@@ -26,11 +26,13 @@
   前置和本地发行，CT470 已验证单 Binding key 的只读本地当前性比较。CT471 将
   显式 BP02 使用或撤销观察接到该切点。CT472 对已发行外部投影复核原源和本次
   读观察。CT473 将本地投影复核接入 Binding 的精确投影前置。CT474 补原 BP02
-  决定的权威与实际应用的提交成员。后继核决定产生与读取、原来源认证及跨 owner 当前性。
+  决定的权威与实际应用的提交成员。CT475 验证预选应用决定的本地提交和当前读取。
+  后继核决定生产者的授权输入、来源认证、合法读取及跨 owner 当前性。
   见[当前收口路径](plans/contract_foundation/C2_C3_COMPLETION_PATH.md)。
 
 [CT475 r36 Binding 生命周期决定的本地提交与读取](plans/CT475_R36_PROVIDER_BINDING_DECISION_STORE.md)
-`in_progress`（有限 C3）。核本地决定、唯一状态及待发布义务和只读当前记录。
+`accepted`（有限 C3）。核本地决定、唯一状态及待发布义务和只读当前记录。
+Provider 套件 175/175，独立审查各 0/0/0。
 
 [CT474 r36 Binding 使用或撤销决定的原子追溯](plans/CT474_R36_PROVIDER_BINDING_DECISION_TRACE.md)
 `accepted`（有限 C2）。14 行关联 50 项既有工作，核独立决定、共同治理规则及下游消费。

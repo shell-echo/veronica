@@ -1,7 +1,7 @@
 # 实施切片计划索引
 
 [CT475 r36 Binding 生命周期决定的本地提交与读取](CT475_R36_PROVIDER_BINDING_DECISION_STORE.md)
-`in_progress`（有限 C3）。对选定的 BP02 决定提交独立状态及待发布义务，并核只读当前切点。
+`accepted`（有限 C3）。对选定的 BP02 决定提交独立状态及待发布义务，并核只读当前切点。Provider 套件 175/175。
 
 [CT474 r36 Binding 使用或撤销决定的原子追溯](CT474_R36_PROVIDER_BINDING_DECISION_TRACE.md)
 `accepted`（有限 C2）。14 行关联 50 项既有工作，追溯原 BP02 决定及适用下游关口。

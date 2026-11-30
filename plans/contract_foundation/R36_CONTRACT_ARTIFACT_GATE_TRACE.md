@@ -1,0 +1,31 @@
+# r36 ContractArtifactGate 输入、证据与消费追溯
+
+以下逐项关联 accepted r36 的 Contract subject、Gate 和依赖锁。来源与工作沿用
+CT367 的既有直接关系。具体阶段以项目收口板为准，Gate Definition、Applicability、
+Evidence Trust 与 Result 各依 r36 独立验收。[member11 原文](../../spec/blueprint/revisions/veronica-blueprint-kernel-v1-revision-0036/11_ARCHITECTURE_ACCEPTANCE.md) ·
+[member12 原文](../../spec/blueprint/revisions/veronica-blueprint-kernel-v1-revision-0036/12_EXTENSION_AND_KERNEL_FREEZE.md) ·
+[来源表](traceability/r36_bp05_remaining_sources.csv) · [工作表](traceability/r36_bp05_remaining_work.csv) ·
+[CT479 计划](../CT479_R36_CONTRACT_ARTIFACT_GATE_TRACE.md)
+
+| 要求 | r36 位置 / 来源单元 | 既有工作 | 适用阶段与拒绝条件 |
+|---|---|---|---|
+| 区分架构评审与机器验收 | member11 76–77 / M11-U0034 | B5-W0294 | 架构正负案例提供语义要求。Contract 以同版机器用例证明，物理效果另按实际执行证据。 |
+| 先解析 typed subject，再核 canonical integrity，再判断适用性 | member11 103–110 / M11-U0057 | B5-W0314、B5-W0388、B5-W0799 | 按 ContractRevision 分支和该分支的规范字节求值。未知类型、Git ref、目录、任意字典或其它分支的 Digest 均无法取得有效 subject。 |
+| ContractRevision 由本领域 authority 绑定完整内容 | member11 114 / M11-U0060 | B5-W0315–0321 | 解析完整 accepted Blueprint/ADR、Schema、Fixture、Conformance 成员闭包及兼容和编码版本。成员缺失、引用漂移或兼容版本错误使本主题无效。 |
+| 支持闭合分支与精确有限输入 | member11 124–130 / M11-U0069 | B5-W0389–0398、B5-W0799 | 环境仅为适用的 typed 绑定输入。拒绝未定义分支、额外身份、错误分支字段、旧引用、布局替换或不完整闭包。 |
+| GateDefinitionRevision 固定可执行范围、输入与证明规则 | member11 182–191 / M11-U0077 | B5-W0451–0455、B5-W0465–0466、B5-W0797、B5-W0802 | BP05 Gate Definition Authority 发行精确版本。绑定一项分支、Blueprint/Contract、适用义务和既定前置，按声明确定规则，runner 在看见结果后无权更改。 |
+| GateDefinitionRevision 固定执行、有效性与结果 owner | member11 184–188 / M11-U0077 | B5-W0456–0464 | 锁 evaluator、Fixture、policy/profile、证据要求、有效性、撤回、timeout/unknown 行为和精确 Result authority。身份不明或未定阈值的运行不能形成有效通过。 |
+| 适用性由专属 authority 对本 definition/subject 决定 | member11 193–201 / M11-U0078 | B5-W0467–0468 | 按 accepted 当前规则给 `required`、`not-applicable` 或 `unresolved`。排除须有正向排除谓词，未知字段、空查询或错误分支不产生豁免。ContractArtifactGate 为冻结所需八项之一。 |
+| Contract 正向和负向语义覆盖及声明面兼容 | member11 327 / M11-U0089 | B5-W0532–0539 | 对完整 accepted 输入、全域 owner trace、机器编码、正负 Conformance 和声明面兼容逐项评估。只对所绑定 ContractRevision 签发。Application 就绪独立验收。 |
+| GateResult 按精确执行和完整证据绑定 | member11 203–209 / M11-U0079 | B5-W0469–0480、B5-W0802 | definition 指定的 Result authority 绑定 subject、适用性、policy/current、评估执行、其适用前置、完整 Manifest/Bundle、逐义务 verdict、理由及有效边界。Assessment 执行与产品 Evaluation 独立定位。 |
+| GateResult 写入、后继和结果真值 | member11 203–209 / M11-U0079 | B5-W0481–0482 | immutable `passed`、`failed`、`unresolved`，首发核缺席，替换/撤回核当前，单 owner 和幂等键。同键冲突无第二个 head。 |
+| 只有全部当前适用义务及 typed 前置通过才能签发 passed | member11 211–217 / M11-U0080 | B5-W0483–0485 | 同一 composition 核完整有效证据。确认违反记 `failed`，证明缺失、无效或含混记 `unresolved`。重评生成新结果标识，撤销和漂移使后来消费重验，保留原事实。 |
+| EvidenceManifest 保留逐项身份与精确来源 | member11 282–288 / M11-U0082 | B5-W0486–0504、B5-W0796、B5-W0803 | 枚举精确 artifact/revision/Digest，producer/execution、subject、义务、source/cut、collection/evaluator/Fixture、环境、依赖、分类/出口/保留、有效性和显式缺口。顺序或唯一性错误、缺项及内容变化均阻通过。 |
+| EvidenceBundle 解析全部所需精确引用 | member11 289–292 / M11-U0082 | B5-W0505、B5-W0796、B5-W0803 | 对每项依据当前 BP03 handling/export 解析和验证真实证据或受保护引用。Digest 相等仍需各自主题、lineage、权威及作用域。 |
+| 采集、验证、信任与域写权限独立 | member11 294–307 / M11-U0083 | B5-W0506–0526、B5-W0796、B5-W0802–0803 | collector 只写观察。核完整性、认证、subject、当前信任、适用性、闭包和有效性。Evidence Trust Authority 固定精确 artifact 类的 issuer、key/attestation、有效/撤回和受保护验证引用。Contract 在 Gate 前编码获准机制；无 issuer、未知 policy、撤回 key 和错上下文均 unresolved。 |
+| 证据保留、访问和失败知识 | member11 309–316 / M11-U0084 | B5-W0527–0530、B5-W0803 | 适用 BP03R2 保留/删除及 no-export。只保授权的最小证据且验证完整条件。擦除、不可读或不允许的删节使所需证明失效。失败、未知执行及禁止副作用按现行 policy 保留其处置。 |
+| 依赖锁与冻结从精确有效的上游结果消费 | member11 320–323、328 / M11-U0086、M11-U0090；member12 27–28 / M12-U0009、M12-U0010 | B5-W0531、B5-W0540–0547、B5-W0693–0694 | Application 依赖锁依据同一精确 Contract 的当前 passed ContractArtifactGate 和有效证据，并核自身精确来源、许可、供应链、安全、升级等闭包。冻结各槽分别匹配对应 Contract/Blueprint 与依赖锁/工具链/平台，旧报告或其它版本不能替换。 |
+
+C2–C6 需形成同一完整 ContractRevision 的实际内容和验收输入。C7 待定义
+的 authority 和获准执行取得实际 GateResult 后，Application 依赖锁才有可验证
+前置。原工作和案例为 `open` 和 `not_executed`。[收口板](CONTRACT_CLOSEOUT.md#固定剩余工作包与退出条件)

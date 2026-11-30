@@ -1,5 +1,8 @@
 # 实施切片计划索引
 
+[CT479 r36 ContractArtifactGate 输入、证据与消费追溯](CT479_R36_CONTRACT_ARTIFACT_GATE_TRACE.md)
+`in_progress`（有限 C2）。核同一 ContractRevision 的语义输入、正式 Gate 证据和依赖锁消费。
+
 [CT478 r36 支持承诺、正式部署与生产批准追溯](CT478_R36_KERNEL_SUPPORT_PRODUCTION_TRACE.md)
 `accepted`（有限 C2）。12 行关联 50 项既有工作，核正式准入、部署资格、就绪和生产批准。
 

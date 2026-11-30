@@ -1,5 +1,8 @@
 # C2 原r29基线、r30 Grant与r31 OAD有限增量
 
+[CT479 r36 ContractArtifactGate 输入、证据与消费追溯](R36_CONTRACT_ARTIFACT_GATE_TRACE.md)
+`in_progress`（有限 C2）。核同版主题、定义、适用性、证据、实际结果和下游消费。
+
 [CT478 r36 支持承诺、正式部署与生产批准追溯](R36_KERNEL_FREEZE_TRACE.md#ct478-支持承诺正式部署与生产批准)
 `accepted`（有限 C2）。连接 member12 的支持承诺、正式激活、部署就绪及生产批准。
 

@@ -1002,6 +1002,9 @@ CT76 的[终态谓词](../../spec/contract/candidates/execution_terminal_trace_v
 
 ## 固定剩余工作包与退出条件
 
+[CT479 原文追溯](R36_CONTRACT_ARTIFACT_GATE_TRACE.md)连接 C2–C6 的同版输入、C7
+的独立结果、证据和 Application 依赖锁消费关系。实际裁决依下列退出条件。
+
 以下7包是收口管理边界，不是7个新平台Gate或“还剩7次切片即可上线”的承诺。
 每包都须另建独立索引计划才能写对应源码；未知项归入明确阻塞，不自动追加CT绕开退出条件。
 

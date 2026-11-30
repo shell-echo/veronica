@@ -31,6 +31,9 @@
   来源认证、合法读取及跨 owner 当前性。
   见[当前收口路径](plans/contract_foundation/C2_C3_COMPLETION_PATH.md)。
 
+[CT479 r36 ContractArtifactGate 输入、证据与消费追溯](plans/CT479_R36_CONTRACT_ARTIFACT_GATE_TRACE.md)
+`in_progress`（有限 C2）。核精确 Contract 主题、C7 证据与依赖锁的入口。
+
 [CT478 r36 支持承诺、正式部署与生产批准追溯](plans/CT478_R36_KERNEL_SUPPORT_PRODUCTION_TRACE.md)
 `accepted`（有限 C2）。12 行关联 50 项既有工作，核兼容承诺、正式激活、部署、就绪与生产批准。
 独立复审 P1/P2 均为 0。

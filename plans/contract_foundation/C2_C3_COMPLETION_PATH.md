@@ -1,5 +1,8 @@
 # C2/C3当前收口路径
 
+[CT479 ContractArtifactGate 输入、证据与消费追溯](../CT479_R36_CONTRACT_ARTIFACT_GATE_TRACE.md)
+`in_progress`（有限 C2）。沿精确 ContractRevision 连接语义输入、Gate 结果与依赖锁消费。
+
 [CT478 支持承诺、正式部署与生产批准追溯](../CT478_R36_KERNEL_SUPPORT_PRODUCTION_TRACE.md)
 `accepted`（有限 C2）。核 member12 正式激活、部署就绪、生产批准与兼容承诺。
 

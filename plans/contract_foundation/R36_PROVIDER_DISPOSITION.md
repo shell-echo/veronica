@@ -256,7 +256,7 @@ CT471–CT473 只覆盖合成决定、有限投影内容和本地读取比较。
 PV-W063、PV-W069–070、PV-W078、PV-W109–110。单个有限决定日志核适用决定、唯一
 状态 revision/current slot 和待发布义务同提交。当前切点与历史回执分别读取。
 
-[CT476](../CT476_R36_PROVIDER_BINDING_DECISION_CONSUMER.md)（in_progress，有限 C3）关联
+[CT476](../CT476_R36_PROVIDER_BINDING_DECISION_CONSUMER.md)（accepted，有限 C3）关联
 PV-W063、PV-W069–070、PV-W075–076、PV-W078、PV-W109–110。从原本地决定日志
 读取当前正文和比较切点，接 Binding 与所需投影。三个日志各读自己的快照。
 

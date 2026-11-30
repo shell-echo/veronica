@@ -1,7 +1,8 @@
 # C2/C3当前收口路径
 
 [CT476 Binding 使用时的当前决定读取](../CT476_R36_PROVIDER_BINDING_DECISION_CONSUMER.md)
-`in_progress`（有限 C3）。把决定日志读取接到 Binding 和投影使用检查。
+`accepted`（有限 C3）。把决定日志读取接到 Binding 和投影使用检查。
+决定生产者授权、受保护读取和跨 owner 当前性待验。
 
 [CT475 Binding 生命周期决定的本地提交与读取](../CT475_R36_PROVIDER_BINDING_DECISION_STORE.md)
 `accepted`（有限 C3）。接预选决定及其当前状态和待发布义务，核历史与当前读取。

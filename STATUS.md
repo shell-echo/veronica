@@ -27,11 +27,13 @@
   显式 BP02 使用或撤销观察接到该切点。CT472 对已发行外部投影复核原源和本次
   读观察。CT473 将本地投影复核接入 Binding 的精确投影前置。CT474 补原 BP02
   决定的权威与实际应用的提交成员。CT475 验证预选应用决定的本地提交和当前读取。
-  后继核决定生产者的授权输入、来源认证、合法读取及跨 owner 当前性。
+  CT476 将决定日志连接到 Binding 与投影复核。后继核决定生产者的授权输入、
+  来源认证、合法读取及跨 owner 当前性。
   见[当前收口路径](plans/contract_foundation/C2_C3_COMPLETION_PATH.md)。
 
 [CT476 r36 Binding 使用时的当前决定读取](plans/CT476_R36_PROVIDER_BINDING_DECISION_CONSUMER.md)
-`in_progress`（有限 C3）。从决定日志读取精确当前记录，随后核 Binding 和投影。
+`accepted`（有限 C3）。从决定日志读取精确当前记录，随后核 Binding 和投影。
+Provider 套件 178/178，两路审查 P1/P2 为 0，P3 余项见计划。
 
 [CT475 r36 Binding 生命周期决定的本地提交与读取](plans/CT475_R36_PROVIDER_BINDING_DECISION_STORE.md)
 `accepted`（有限 C3）。核本地决定、唯一状态及待发布义务和只读当前记录。

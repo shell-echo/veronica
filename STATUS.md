@@ -31,6 +31,9 @@
   来源认证、合法读取及跨 owner 当前性。
   见[当前收口路径](plans/contract_foundation/C2_C3_COMPLETION_PATH.md)。
 
+[CT488 r36 EvidenceManifest 与内联 Bundle 闭包](plans/CT488_R36_EVIDENCE_INLINE_CLOSURE.md)
+`in_progress`（有限 C3）。核清单和包的独立摘要、成员顺序和实际字节完整性。
+
 [CT487 r36 EvidenceManifest 与 EvidenceBundle 原子追溯](plans/CT487_R36_EVIDENCE_MANIFEST_BUNDLE_TRACE.md)
 `accepted`（有限 C2）。核 26 个原父、29 条双向来源关系，覆盖证据清单、解析、装配和删除后消费。
 两路独立审查 P1/P2 均为 0，P3 见计划。

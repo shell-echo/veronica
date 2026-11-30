@@ -1,5 +1,8 @@
 # C2/C3当前收口路径
 
+[CT488 EvidenceManifest 与内联 Bundle 闭包](../CT488_R36_EVIDENCE_INLINE_CLOSURE.md)
+`in_progress`（有限 C3）。比较有界清单、Bundle 和精确内联成员的完整性。
+
 [CT487 EvidenceManifest 与 EvidenceBundle 原子追溯](../CT487_R36_EVIDENCE_MANIFEST_BUNDLE_TRACE.md)
 `accepted`（有限 C2）。逐项核身份、成员闭包、来源、权限和删节或删除约束。
 后继比较一个有界 Manifest、Bundle 和选定成员的精确内容关系。

@@ -1,5 +1,8 @@
 # 实施切片计划索引
 
+[CT488 r36 EvidenceManifest 与内联 Bundle 闭包](CT488_R36_EVIDENCE_INLINE_CLOSURE.md)
+`in_progress`（有限 C3）。核独立选定的清单、包和成员字节及其精确关系。
+
 [CT487 r36 EvidenceManifest 与 EvidenceBundle 原子追溯](CT487_R36_EVIDENCE_MANIFEST_BUNDLE_TRACE.md)
 `accepted`（有限 C2）。26 项原工作核一个结果的证据标识、来源、内容闭包与权限。
 

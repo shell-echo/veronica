@@ -57,3 +57,20 @@ python3 -B -m unittest evidence_trust_r36.test_model evidence_trust_r36.test_pol
 ```
 
 [CT486](../../../../plans/CT486_R36_EVIDENCE_TRUST_CURRENT_CONSUMPTION.md)
+
+## Inline manifest and bundle
+
+`compare_inline` compares an independently selected manifest and bundle with
+observed records for one selected evaluation. It hashes the two envelopes in
+separate domains. The profile retains the selected manifest order, verifies
+bundle membership and each inline member's actual bytes, and rejects duplicate
+logical member identities, mismatched subjects, gaps, or invalid time windows.
+Each item retains its selected producer, execution, source, classification,
+export and retention references. Authenticating those sources, supplying lawful
+protected reads and handling redacted proof require separate verification.
+
+```sh
+python3 -B -m unittest evidence_trust_r36.test_inline_closure
+```
+
+[CT488](../../../../plans/CT488_R36_EVIDENCE_INLINE_CLOSURE.md)

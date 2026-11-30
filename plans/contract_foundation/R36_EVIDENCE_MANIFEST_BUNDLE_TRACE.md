@@ -47,3 +47,7 @@ member06 第 226–270 行补保留、hold、删除完成及删节角色。结�
 成员、当前是否仍可验证，以及可见处置；读取权限与正式证明由对应 owner 提供。后继
 先核有界的 Machine Manifest/Bundle 精确内容闭包，再接装配来源和成员实际收集关系。
 原工作与案例仍为 `open` / `not_executed`。[member06](../../spec/blueprint/revisions/veronica-blueprint-kernel-v1-revision-0036/06_DATA_CONVERSATION_MEMORY_AND_DELETION_GOVERNANCE.md)
+
+[CT488](../CT488_R36_EVIDENCE_INLINE_CLOSURE.md)（`in_progress`，有限 C3）比较
+B5-W0486–0505、B5-W0796 与 B5-W0803 的有限内联内容关系。正式来源、保护引用解析与
+合法披露仍须各自核验。工作与案例仍为 `open` 和 `not_executed`。

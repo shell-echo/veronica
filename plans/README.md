@@ -1,5 +1,8 @@
 # 实施切片计划索引
 
+[CT485 r36 Evidence Trust 政策的当前版本与历史](CT485_R36_EVIDENCE_TRUST_POLICY_LIFECYCLE.md)
+`in_progress`（有限 C3）。核选定单类政策首发、替换、撤回、重放和本地当前读取。
+
 [CT484 r36 Evidence Trust 政策和发行者绑定](CT484_R36_EVIDENCE_TRUST_BINDING.md)
 `accepted`（有限 C3）。核一个 artifact class 的独立策略、当前观察和验证上下文，双版本各 8/8。
 

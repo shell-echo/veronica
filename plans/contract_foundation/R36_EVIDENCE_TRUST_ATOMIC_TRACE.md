@@ -45,3 +45,7 @@ scope 及拒绝关系，使用独立选择和可验证输入。原 BP03 策略�
 [CT484](../CT484_R36_EVIDENCE_TRUST_BINDING.md)（`accepted`，有限 C3）
 对应 B5-W0514–0519、B5-W0521–0525 与 B5-W0802。比较合成政策、当前观察及
 精确证据上下文后才请求 fixture 验证。本片各工作和案例仍为 `open` 和 `not_executed`。
+
+[CT485](../CT485_R36_EVIDENCE_TRUST_POLICY_LIFECYCLE.md)（`in_progress`，有限 C3）
+对应 B5-W0520 与 B5-W0802。本地日志验证选定变更命令和当前 BP03 输入的匹配、
+单 head 和旧请求的精确历史恢复。工作和案例仍为 `open` 和 `not_executed`。

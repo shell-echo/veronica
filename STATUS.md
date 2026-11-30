@@ -31,6 +31,9 @@
   来源认证、合法读取及跨 owner 当前性。
   见[当前收口路径](plans/contract_foundation/C2_C3_COMPLETION_PATH.md)。
 
+[CT485 r36 Evidence Trust 政策的当前版本与历史](plans/CT485_R36_EVIDENCE_TRUST_POLICY_LIFECYCLE.md)
+`in_progress`（有限 C3）。核单证据类政策首发、替换、撤回和本地当前读取。
+
 [CT484 r36 Evidence Trust 政策和发行者绑定](plans/CT484_R36_EVIDENCE_TRUST_BINDING.md)
 `accepted`（有限 C3）。核选定 artifact class 的政策、当前观察和 verifier 输入。
 CPython 3.9.6 与 3.13.16 各 8/8。独立复审 P1/P2 均为 0，P3 见计划。

@@ -1,5 +1,8 @@
 # C2/C3当前收口路径
 
+[CT485 Evidence Trust 政策的当前版本与历史](../CT485_R36_EVIDENCE_TRUST_POLICY_LIFECYCLE.md)
+`in_progress`（有限 C3）。核本地单 head、幂等历史及当前有效读取。
+
 [CT484 Evidence Trust 政策和发行者绑定](../CT484_R36_EVIDENCE_TRUST_BINDING.md)
 `accepted`（有限 C3）。核选定证据类、issuer、方法、受保护验证引用和失败分支。
 后继核政策发行与当前读取、证据装配来源和 BP03 单次读取边界。

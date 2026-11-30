@@ -18,3 +18,22 @@ python3 -B -m unittest evidence_trust_r36.test_model
 ```
 
 [CT484](../../../../plans/CT484_R36_EVIDENCE_TRUST_BINDING.md)
+
+## Local policy history
+
+`PolicyStore` uses one dedicated SQLite fixture database for the independently
+selected identity, artifact class, and authority. It checks the full selected
+change against the observed command, including the authorization reference and
+BP03 observation. A successful append, request claim, and new head derive from
+one journal row inside one transaction. An identical retry returns its original
+receipt as history. `read_current` uses the independently selected policy and
+journal checkpoint and verifies the active policy at the selected fixture tick.
+The local read is an input for later verification. Actual authorization,
+out-of-band rollback detection, protected disclosure, and publication require
+their own services and evidence.
+
+```sh
+python3 -B -m unittest evidence_trust_r36.test_model evidence_trust_r36.test_policy_store
+```
+
+[CT485](../../../../plans/CT485_R36_EVIDENCE_TRUST_POLICY_LIFECYCLE.md)

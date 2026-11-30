@@ -56,6 +56,6 @@ B5-W0486–0505、B5-W0796 与 B5-W0803 的有限内联内容关系。正式来�
 B5-W0489–0491、B5-W0504–0513、B5-W0796 和 B5-W0803。比较每个选定帧及精确
 验证请求，保留本地政策的逐项时点。原工作与案例仍为 `open` 和 `not_executed`。
 
-[CT490](../CT490_R36_PROTECTED_EVIDENCE_RESOLUTION.md)（`in_progress`，有限 C3）对应
+[CT490](../CT490_R36_PROTECTED_EVIDENCE_RESOLUTION.md)（`accepted`，有限 C3）对应
 B5-W0505 与 B5-W0803 的保护解析关系。验证保护 Bundle 和同一消费方访问后，比较实际
 返回的精确引用、表示和字节。原工作与案例仍为 `open` 和 `not_executed`。

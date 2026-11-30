@@ -32,7 +32,8 @@
   见[当前收口路径](plans/contract_foundation/C2_C3_COMPLETION_PATH.md)。
 
 [CT490 r36 受保护证据引用解析](plans/CT490_R36_PROTECTED_EVIDENCE_RESOLUTION.md)
-`in_progress`（有限 C3）。核保护引用、同一消费方与读取前置，并比较返回字节。
+`accepted`（有限 C3）。核保护引用、同一消费方、读取前置和返回字节。
+3.13.16 通过 48/48，3.9.6 通过 47 项并跳过 1 项。独立终审各 0/0/0。
 
 [CT489 r36 内联证据的逐项验证](plans/CT489_R36_AUTHENTICATED_INLINE_EVIDENCE.md)
 `accepted`（有限 C3）。分别核 Manifest、Bundle 和各成员的验证帧、同一消费方及当前政策。

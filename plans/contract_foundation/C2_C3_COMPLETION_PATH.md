@@ -1,7 +1,8 @@
 # C2/C3当前收口路径
 
 [CT484 Evidence Trust 政策和发行者绑定](../CT484_R36_EVIDENCE_TRUST_BINDING.md)
-`in_progress`（有限 C3）。核选定证据类、issuer、方法、受保护验证引用和失败分支。
+`accepted`（有限 C3）。核选定证据类、issuer、方法、受保护验证引用和失败分支。
+后继核政策发行与当前读取、证据装配来源和 BP03 单次读取边界。
 
 [CT483 Evidence Trust 原子追溯](../CT483_R36_EVIDENCE_TRUST_ATOMIC_TRACE.md)
 `accepted`（有限 C2）。逐项核证据、政策、装配和结果消费的权威输入。

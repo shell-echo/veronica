@@ -42,6 +42,6 @@ scope 及拒绝关系，使用独立选择和可验证输入。原 BP03 策略�
 发行和后续消费时点另见 member11 第 211–217 行。每次结果发行和下游决定均重验
 当前 authority、有效性及同一 composition，撤回和漂移影响后继消费并保留历史事实。
 
-[CT484](../CT484_R36_EVIDENCE_TRUST_BINDING.md)（`in_progress`，有限 C3）
+[CT484](../CT484_R36_EVIDENCE_TRUST_BINDING.md)（`accepted`，有限 C3）
 对应 B5-W0514–0519、B5-W0521–0525 与 B5-W0802。比较合成政策、当前观察及
 精确证据上下文后才请求 fixture 验证。本片各工作和案例仍为 `open` 和 `not_executed`。

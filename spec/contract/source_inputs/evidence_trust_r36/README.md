@@ -115,11 +115,12 @@ python3 -B -m unittest evidence_trust_r36.test_protected_resolution
 
 `compare_redacted` checks one selected projection against its evidence rule,
 source and source cut, transformation reference, and retained proof. Each proof
-member must match its selected reference and bytes. The original verdict and
+member must match its selected reference and bytes. The rule and projection
+have separate content digests. The original verdict and
 reason have a required canonical proof member. A fixture with an erased source
 requires a rule that allows the minimum proof and a current retention observation
-that permits it. Export, Handling and authorization are checked separately before
-returning the original disposition. The observations and bytes belong to the
+that permits it. Export, Handling and authorization must cover the selected
+purpose before the original disposition is returned. The observations and bytes belong to the
 fixture profile.
 
 ```sh

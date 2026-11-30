@@ -189,3 +189,14 @@ class BindingPrerequisites(unittest.TestCase):
                                 observations=tuple(replace(row, context_digest=context)
                                                    for row in self.selected.observations))
                 self.assertEqual(self.compare(wrong, expected=wrong).reason, 'binding-scope-fields')
+
+    def test_shared_exact_port_revision_cannot_have_conflicting_digests(self):
+        basis = self.selected.basis
+        first, second = basis.profiles
+        common = first.port_revision
+        shared = replace(second, port_revision=common)
+        valid, _ = selection(basis=replace(basis, profiles=(first, shared)))
+        self.assertEqual(self.compare(valid, expected=valid).state, 'revalidated')
+        conflicting = replace(shared, port_revision=replace(common, digest=OTHER_CUT))
+        invalid, _ = selection(basis=replace(basis, profiles=(first, conflicting)))
+        self.assertEqual(self.compare(invalid, expected=invalid).reason, 'conflicting-port-revision')

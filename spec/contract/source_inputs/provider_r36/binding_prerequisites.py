@@ -98,6 +98,12 @@ def _basis_refs(basis):
     provider.need(type(basis.profiles) is tuple and bool(basis.profiles)
                   and all(_ref(revision, PROFILE, owner=GOVERNANCE) for revision in basis.profiles),
                   'typed-profile-set')
+    port_digests = {}
+    for profile in basis.profiles:
+        port = profile.port_revision
+        identity = (port.space, port.namespace_owner, port.local_identity, port.revision)
+        provider.need(port_digests.setdefault(identity, port.digest) == port.digest,
+                      'conflicting-port-revision')
     provider.need(type(basis.setting_digests) is tuple and bool(basis.setting_digests)
                   and all(_digest(item) for item in basis.setting_digests),
                   'typed-immutable-settings')

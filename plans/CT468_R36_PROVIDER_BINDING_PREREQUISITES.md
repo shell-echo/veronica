@@ -37,8 +37,9 @@ ADR-BP02-004-R2。接续 CT442、CT444、CT466，
 首审补核 Profile 的 PortRevision 复合身份和各原命名空间，封闭 scope
 字段，并让此结构化入口依据真实类型识别依赖。修订白名单纳入共享 Provider
 载体校验，原有入口的子串检查仍适用。
+复审补同一个精确 PortRevision 可由不同 Profile 共享，但对应 Digest 必须一致。
 
 ## 候选验证
 
-CPython 3.13.16 / SQLite 3.53.1 的 Provider 套件通过 141/141，含 12 项
+CPython 3.13.16 / SQLite 3.53.1 的 Provider 套件通过 142/142，含 13 项
 定向回归。核九路径、五链接、七个既有工作及 `git diff --check`。

@@ -174,3 +174,15 @@ checkpoint for that snapshot and leaves usability unresolved. Original-source
 authentication, lawful reads and an explicit BP02 lifecycle decision are
 separate prerequisites for new use.
 [CT470](../../../../plans/CT470_R36_PROVIDER_BINDING_LOCAL_CURRENT.md)
+
+## Binding use and revocation check
+
+`binding_use_check.compare_for_new_use` compares a selected BP02 decision
+reference and cut with its synthetic observation. It verifies the decision
+content Digest and exact Binding subject against a fresh CT470 read. An explicit
+revocation blocks new use. The use branch compares the five CT468 prerequisite
+groups at the selected cut and verifies the decision's prerequisite commitment.
+A match produces an unresolved checkpoint. The decision representation is private
+to the fixture. Source authentication, lawful disclosure, cross-owner currentness,
+decision issuance, and action-boundary revalidation require independent evidence.
+[CT471](../../../../plans/CT471_R36_PROVIDER_BINDING_USE_CHECK.md)

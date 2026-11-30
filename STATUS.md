@@ -27,6 +27,9 @@
   独立来源读取、跨 owner 当前性与显式 BP02 使用或撤销决定。
   见[当前收口路径](plans/contract_foundation/C2_C3_COMPLETION_PATH.md)。
 
+[CT471 r36 Provider Binding 使用决定复核](plans/CT471_R36_PROVIDER_BINDING_USE_CHECK.md)
+`in_progress`（有限 C3）。比较已发行的 Binding、独立 BP02 决定及本次适用前置。
+
 [CT470 r36 Provider Binding 本地当前性复核](plans/CT470_R36_PROVIDER_BINDING_LOCAL_CURRENT.md)
 `accepted`（有限 C3）。在单 Binding key 的只读快照比较精确本地 head 与不可变事实。
 Provider 套件 154/154，两路独立审查 P1/P2 为 0，P3 余项见计划。

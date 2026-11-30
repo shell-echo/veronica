@@ -1,5 +1,8 @@
 # 实施切片计划索引
 
+[CT471 r36 Provider Binding 使用决定复核](CT471_R36_PROVIDER_BINDING_USE_CHECK.md)
+`in_progress`（有限 C3）。将独立 BP02 使用或撤销观察接到已发行 Binding 和适用前置。
+
 [CT470 r36 Provider Binding 本地当前性复核](CT470_R36_PROVIDER_BINDING_LOCAL_CURRENT.md)
 `accepted`（有限 C3）。在同一个只读切点校验已发行 Binding 与独立选定的本地 head。Provider 套件 154/154。
 

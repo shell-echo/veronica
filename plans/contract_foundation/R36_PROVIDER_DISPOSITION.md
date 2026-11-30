@@ -201,6 +201,10 @@ PV-W063–070 与 PV-W079–083。把五组前置的独立选定与观察绑定�
 PV-W063、PV-W066、PV-W069–070。从单 Binding key 的完整本地日志比较独立选定的
 当前事件及不可变事实。原来源、合法读与独立使用决定分别验收。
 
+[CT471](../CT471_R36_PROVIDER_BINDING_USE_CHECK.md)（in_progress，有限 C3）关联
+PV-W063、PV-W069、PV-W070、PV-W076、PV-W078–083。对照显式 BP02 决定、精确
+Binding 和两侧选定的决定观察。使用分支重核五组所需前置，撤销阻止新用。
+
 ## 已有子覆盖和具体 C3 后继
 
 [CT10](../../spec/contract/candidates/provider_v1/ENCODING.md)只证r27 normalized

@@ -32,7 +32,8 @@
   见[当前收口路径](plans/contract_foundation/C2_C3_COMPLETION_PATH.md)。
 
 [CT485 r36 Evidence Trust 政策的当前版本与历史](plans/CT485_R36_EVIDENCE_TRUST_POLICY_LIFECYCLE.md)
-`in_progress`（有限 C3）。核单证据类政策首发、替换、撤回和本地当前读取。
+`accepted`（有限 C3）。核单证据类政策首发、替换、撤回和本地当前读取。
+3.13.16 通过 18/18，3.9.6 通过 17 项并跳过 1 项。两路独立复审 P1/P2 均为 0。
 
 [CT484 r36 Evidence Trust 政策和发行者绑定](plans/CT484_R36_EVIDENCE_TRUST_BINDING.md)
 `accepted`（有限 C3）。核选定 artifact class 的政策、当前观察和 verifier 输入。

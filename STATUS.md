@@ -31,6 +31,9 @@
   来源认证、合法读取及跨 owner 当前性。
   见[当前收口路径](plans/contract_foundation/C2_C3_COMPLETION_PATH.md)。
 
+[CT484 r36 Evidence Trust 政策和发行者绑定](plans/CT484_R36_EVIDENCE_TRUST_BINDING.md)
+`in_progress`（有限 C3）。核选定 artifact class 的政策、当前观察和 verifier 输入。
+
 [CT483 r36 Evidence Trust 原子追溯](plans/CT483_R36_EVIDENCE_TRUST_ATOMIC_TRACE.md)
 `accepted`（有限 C2）。24 行区分证据检查、信任政策、装配授权与结果消费，核 35 条双向来源关系。
 独立复审 P1/P2 均为 0，P3 余项见计划。

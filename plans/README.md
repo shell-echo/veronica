@@ -1,5 +1,8 @@
 # 实施切片计划索引
 
+[CT484 r36 Evidence Trust 政策和发行者绑定](CT484_R36_EVIDENCE_TRUST_BINDING.md)
+`in_progress`（有限 C3）。核一个 artifact class 的独立策略、当前观察和验证上下文。
+
 [CT483 r36 Evidence Trust 原子追溯](CT483_R36_EVIDENCE_TRUST_ATOMIC_TRACE.md)
 `accepted`（有限 C2）。24 行核证据检查、信任政策发行和消费及相应 proof 缺口。
 

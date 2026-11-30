@@ -46,3 +46,14 @@ ContractRevision 的精确 r36 输入、有序 ADR、主题选择、成员内容
 | O-05-0442 | B5-W0395 | subject-branches | 拒绝引用错角色、缺失目标、摘要或 schema 关系错配，外部 resolver 待验。 |
 | O-05-0445 | B5-W0398 | subject-branches | 每个选定 schema 和 fixture 须能从选定 conformance 声明到达，实际全域闭包待验。 |
 | O-05-0846 | B5-W0799 | subject-branches | 复用精确分支与字节前置，再核本 profile 的内部关系，来源权威和正式 resolver 待验。 |
+
+[CT482](../CT482_R36_CONTRACT_FILE_RESOLUTION.md)（`in_progress`，有限 C3）
+将选定的本地文件读取接到 CT481。原工作和案例仍为 `open` 和 `not_executed`。
+
+| 原父 | 工作 | 阶段 | 本片可证明范围 |
+|---|---|---|---|
+| O-05-0442 | B5-W0395 | subject-branches | 从选定名称读出的原字节仍须核内容完整性与精确成员引用。 |
+| O-05-0443 | B5-W0396 | subject-branches | 描述符逐层走选定本地布局，拒绝根、祖先、角色目录及成员符号链接。 |
+| O-05-0444 | B5-W0397 | subject-branches | 精确两层名称集合，阻断多余、错层、别名和非普通成员。 |
+| O-05-0445 | B5-W0398 | subject-branches | 必需文件缺失时停止比较，成员齐全后核字节及内部可达性。 |
+| O-05-0846 | B5-W0799 | subject-branches | 只限受控合成目录内容。原来源认证、合法读取及正式 resolver 待验。 |

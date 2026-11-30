@@ -37,3 +37,21 @@ python3 -B -m unittest contract_subject_r36.test_subject contract_subject_r36.te
 ```
 
 [CT481](../../../../plans/CT481_R36_CONTRACT_MEMBER_REFERENCES.md)
+
+## Local fixture directory
+
+`resolve_member_files` reads a selected absolute directory on POSIX with
+descriptor-relative opens. The root contains exactly `schema`, `fixture`, and
+`conformance`. Each role directory holds the selected `<name>.json` regular
+files, each with one link and at most 1024 bytes. The resolver checks the
+observed names and file metadata and passes the captured bytes to the same
+internal reference comparison. The caller supplies the local fixture path and
+the expected subject independently of the package. This check covers the
+controlled fixture layout and detected file changes. Source authority and
+a transactionally consistent filesystem snapshot require separate evidence.
+
+```sh
+python3 -B -m unittest contract_subject_r36.test_subject contract_subject_r36.test_member_references contract_subject_r36.test_file_resolution
+```
+
+[CT482](../../../../plans/CT482_R36_CONTRACT_FILE_RESOLUTION.md)

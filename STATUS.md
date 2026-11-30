@@ -29,6 +29,9 @@
   跨 owner 当前性及原 BP02 决定的产生与读取。
   见[当前收口路径](plans/contract_foundation/C2_C3_COMPLETION_PATH.md)。
 
+[CT474 r36 Binding 使用或撤销决定的原子追溯](plans/CT474_R36_PROVIDER_BINDING_DECISION_TRACE.md)
+`in_progress`（有限 C2）。对照原文核独立决定、共同治理规则及下游消费边界。
+
 [CT473 r36 Binding 使用时的外部投影复核](plans/CT473_R36_PROVIDER_BINDING_PROJECTION_USE.md)
 `accepted`（有限 C3）。对照两个独立本地读取切点及决定选定的精确投影前置。
 Provider 套件 170/170，两路审查 P1/P2 为 0，P3 余项见计划。

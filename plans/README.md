@@ -1,5 +1,8 @@
 # 实施切片计划索引
 
+[CT474 r36 Binding 使用或撤销决定的原子追溯](CT474_R36_PROVIDER_BINDING_DECISION_TRACE.md)
+`in_progress`（有限 C2）。追溯原 BP02 决定的输入、提交、当前性、重放及消费边界。
+
 [CT473 r36 Binding 使用时的外部投影复核](CT473_R36_PROVIDER_BINDING_PROJECTION_USE.md)
 `accepted`（有限 C3）。核独立投影检查点与 Binding 使用决定的精确投影前置。Provider 套件 170/170。
 

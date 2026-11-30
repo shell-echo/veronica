@@ -192,7 +192,7 @@ PV-W048、PV-W079–083、PV-W101。五组引用保持独立，inert basis 的�
 投影、Profiles 和 scope。每个观察在精确引用、cut 及 lineage/scope 中比较。
 后续接发行事务、可信原源和适用读取。
 
-[CT469](../CT469_R36_PROVIDER_BINDING_ISSUANCE.md)（有限 C3）关联 PV-W048、
+[CT469](../CT469_R36_PROVIDER_BINDING_ISSUANCE.md)（accepted，有限 C3）关联 PV-W048、
 PV-W063–070 与 PV-W079–083。把五组前置的独立选定与观察绑定单 Binding key
 事务，核精确前驱、不可变引用、原待发布义务及历史恢复。原来源、合法读、
 物理提交、实际发布和独立使用决定仍待验收。

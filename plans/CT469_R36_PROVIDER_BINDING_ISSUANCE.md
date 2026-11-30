@@ -1,6 +1,6 @@
 # CT469 r36 Provider Binding 本地发行
 
-`in_progress`（有限 C3）。将五组精确前置的比较和单个 Provider Binding key
+`accepted`（有限 C3）。将五组精确前置的比较和单个 Provider Binding key
 的五成员本地发行、后继及历史恢复接起来。
 
 ## 范围与权威
@@ -32,7 +32,12 @@ dispatch 与 Gate 各保适用 preconditions。
 reviewer 审精确候选。输入漂移、兼容或证据失效、P1/P2 未闭时保留差异，
 停止受影响接受。回滚用新显式提交。原父和案例按原表，偏差和余项随验收记录。
 
-## 候选验证
+## 验收
 
 CPython 3.13.16 / SQLite 3.53.1 的 Provider 套件 149/149，含 7 项
 Binding 发行定向测试。核十路径、五链接、14 个既有工作和 `git diff --check`。
+
+独立语义和结构审查均为 P1/P2/P3 0/0/0。只读重开 CT468 的 Definition 和
+Projection 历史时原回执逐字段相符。独立检查后继事务四个写入点的逐项回滚，
+并验证隔一代复用已知 revision 时拒绝不同 Digest。无偏差或 P3 余项。
+原父与原案例保持 `open` / `not_executed`。

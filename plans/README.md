@@ -1,7 +1,7 @@
 # 实施切片计划索引
 
 [CT469 r36 Provider Binding 本地发行](CT469_R36_PROVIDER_BINDING_ISSUANCE.md)
-`in_progress`（有限 C3）。接通已核的精确前置、单 key 事务和历史恢复。
+`accepted`（有限 C3）。接通已核的精确前置、单 key 事务和历史恢复。Provider 套件 149/149。
 
 [CT468 r36 Provider Binding 发行前置](CT468_R36_PROVIDER_BINDING_PREREQUISITES.md)
 `accepted`（有限 C3）。核五组精确前置及 definition-bound basis 绑定。Provider 套件 142/142。

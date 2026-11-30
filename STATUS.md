@@ -22,11 +22,13 @@
   CT464 已核实际消费前置、当前性与重试条件，CT465 已接通局部派发准备。
   CT466 已验证 Provider 投影的有限本地发行。后继继续全域逐原子反查、
   真实动作关口和 Provider binding 的发行关系。CT467 已核两级 Grant
-  的发行、后继和原消费边界，CT468 已核 Provider Binding 的五组精确前置。
+  的发行、后继和原消费边界。CT468 与 CT469 已核 Provider Binding 的五组
+  前置和本地发行。后继验证独立来源读取、真实当前性与使用决定。
   见[当前收口路径](plans/contract_foundation/C2_C3_COMPLETION_PATH.md)。
 
 [CT469 r36 Provider Binding 本地发行](plans/CT469_R36_PROVIDER_BINDING_ISSUANCE.md)
-`in_progress`（有限 C3）。经五组前置比较后在单 key 提交 Binding 并验证恢复。
+`accepted`（有限 C3）。经五组前置比较后在单 key 提交 Binding 并验证恢复。
+Provider 套件 149/149，独立审查各 0/0/0。
 
 [CT468 r36 Provider Binding 发行前置](plans/CT468_R36_PROVIDER_BINDING_PREREQUISITES.md)
 `accepted`（有限 C3）。比较五组精确引用、当前适用观察与 inert basis，

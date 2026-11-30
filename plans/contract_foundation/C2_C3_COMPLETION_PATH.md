@@ -1,7 +1,8 @@
 # C2/C3当前收口路径
 
 [CT489 内联证据的逐项验证](../CT489_R36_AUTHENTICATED_INLINE_EVIDENCE.md)
-`in_progress`（有限 C3）。校验内容闭包后分别核精确证据帧，结束时重读各本地政策。
+`accepted`（有限 C3）。校验内容闭包后分别核同一消费方的精确证据帧，结束时重读各本地政策。
+后继核受保护引用的精确解析及当前读取前置。
 
 [CT488 EvidenceManifest 与内联 Bundle 闭包](../CT488_R36_EVIDENCE_INLINE_CLOSURE.md)
 `accepted`（有限 C3）。比较有界清单、Bundle 和精确内联成员的完整性。

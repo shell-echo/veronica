@@ -1,5 +1,7 @@
 """Compare selected Provider Binding inputs at a bounded preparation boundary."""
 
+from __future__ import annotations
+
 from dataclasses import asdict, dataclass, field
 import json
 import re
@@ -13,6 +15,8 @@ PROJECTION = 'ExternalProviderServiceRef'
 PROFILE = 'CapabilityPortProfileRef'
 SCOPE = 'CapabilityScopeRef'
 CONFIGURATION = 'ProviderConfigurationRevision'
+PORT_REVISION = 'CapabilityPortRevision'
+GOVERNANCE = 'Capability Governance Authority'
 
 
 @dataclass(frozen=True)
@@ -23,6 +27,7 @@ class Ref:
     local_identity: str
     revision: str
     digest: str
+    port_revision: Ref | None = None
 
 
 @dataclass(frozen=True)
@@ -73,6 +78,8 @@ def _ref(value, kind, *, owner=None):
             value.space, value.namespace_owner, value.local_identity, value.revision,
         ))
         and (owner is None or owner == value.namespace_owner)
+        and (_ref(value.port_revision, PORT_REVISION, owner=GOVERNANCE)
+             if kind == PROFILE else value.port_revision is None)
     )
 
 
@@ -87,9 +94,9 @@ def _basis_refs(basis):
     provider.need(_ref(basis.ref, CONFIGURATION, owner=AUTHORITY)
                   and _ref(basis.definition, DEFINITION, owner=AUTHORITY)
                   and _ref(basis.projection, PROJECTION, owner=AUTHORITY)
-                  and _ref(basis.scope, SCOPE), 'typed-basis-reference')
+                  and _ref(basis.scope, SCOPE, owner=GOVERNANCE), 'typed-basis-reference')
     provider.need(type(basis.profiles) is tuple and bool(basis.profiles)
-                  and all(_ref(revision, PROFILE) for revision in basis.profiles),
+                  and all(_ref(revision, PROFILE, owner=GOVERNANCE) for revision in basis.profiles),
                   'typed-profile-set')
     provider.need(type(basis.setting_digests) is tuple and bool(basis.setting_digests)
                   and all(_digest(item) for item in basis.setting_digests),
@@ -110,8 +117,12 @@ def _check(value, expected_key):
     provider.need(set(binding) == {'kind', 'issuer', 'allocation', 'identity', 'lineage',
                                    'scope', 'payload', 'payload_digest'},
                   'binding-fields')
-    provider.need(provider.encode(binding) == value.binding
-                  and provider.canonical(provider.key(binding)) == expected_key,
+    provider._fact(binding, legacy_name_check=False)
+    provider.need(set(binding['scope']) == {'purpose', 'visibility'}, 'binding-scope-fields')
+    provider.need(all(identity['namespace_owner'] == 'Lineage Authority'
+                      for identity in binding['lineage'].values()), 'binding-lineage-owner')
+    provider.need(provider.canonical(binding) == value.binding
+                  and provider.canonical(provider._fact_key(binding)) == expected_key,
                   'binding-content-or-key')
     definition, projection, *profiles, scope, basis = _basis_refs(value.basis)
     refs = (definition, projection, *profiles, scope, basis)

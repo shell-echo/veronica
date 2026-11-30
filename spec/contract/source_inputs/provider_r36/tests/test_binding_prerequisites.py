@@ -13,7 +13,8 @@ OTHER_CUT = 'sha256:' + 'c' * 64
 
 
 def ref(kind, name, owner=b.AUTHORITY):
-    return b.Ref(kind, 'namespace', owner, name, 'one', MANIFEST_DIGEST)
+    port = b.Ref(b.PORT_REVISION, 'namespace', owner, name + '-port', 'one', MANIFEST_DIGEST) if kind == b.PROFILE else None
+    return b.Ref(kind, 'namespace', owner, name, 'one', MANIFEST_DIGEST, port)
 
 
 def exact_text(value):
@@ -49,7 +50,7 @@ def selection(*, basis=None):
     }))
     observations = tuple(b.Observation(reference, OBSERVED_CUT, context, 'current', 'applicable')
                          for reference in refs)
-    return b.Inputs(provider.encode(binding), observations, basis), provider.canonical(provider.key(binding))
+    return b.Inputs(provider.canonical(binding), observations, basis), provider.canonical(provider._fact_key(binding))
 
 
 class BindingPrerequisites(unittest.TestCase):
@@ -139,3 +140,52 @@ class BindingPrerequisites(unittest.TestCase):
                 changed = replace(self.selected, binding=provider.encode(fact))
                 self.assertEqual(self.compare(changed, expected=changed).reason,
                                  'prerequisite-context-mismatch')
+
+    def test_profile_scope_and_lineage_reject_private_namespace_owners(self):
+        basis = self.selected.basis
+        bad_profile = replace(basis.profiles[0], namespace_owner='External SDK')
+        bad_port = replace(basis.profiles[0], port_revision=replace(
+            basis.profiles[0].port_revision, namespace_owner='External SDK',
+        ))
+        for wrong in (bad_profile, bad_port, replace(basis.profiles[0], port_revision=None)):
+            with self.subTest(wrong=wrong):
+                pair, _ = selection(basis=replace(basis, profiles=(wrong, basis.profiles[1])))
+                self.assertEqual(self.compare(pair, expected=pair).reason, 'typed-profile-set')
+        bad_scope, _ = selection(basis=replace(basis, scope=replace(
+            basis.scope, namespace_owner='External SDK',
+        )))
+        self.assertEqual(self.compare(bad_scope, expected=bad_scope).reason, 'typed-basis-reference')
+        binding = json.loads(self.selected.binding)
+        binding['lineage']['tenant']['namespace_owner'] = 'External SDK'
+        context = provider.digest(provider.canonical({
+            'lineage': binding['lineage'], 'scope': binding['scope'], 'scope_ref': asdict(basis.scope),
+        }))
+        foreign = replace(self.selected, binding=provider.canonical(binding),
+                          observations=tuple(replace(row, context_digest=context)
+                                             for row in self.selected.observations))
+        self.assertEqual(self.compare(foreign, expected=foreign).reason, 'binding-lineage-owner')
+
+    def test_legitimate_names_are_valid_for_typed_prerequisites(self):
+        basis = self.selected.basis
+        for name in ('market-futures', 'deactivation-report'):
+            with self.subTest(name=name):
+                inputs, _ = selection(basis=replace(
+                    basis, definition=replace(basis.definition, local_identity=name),
+                ))
+                with self.assertRaisesRegex(ValueError, 'payload-future-ref'):
+                    provider.encode(json.loads(inputs.binding))
+                self.assertEqual(self.compare(inputs, expected=inputs).state, 'revalidated')
+
+    def test_scope_is_closed_even_with_matching_context(self):
+        for extra in (float('nan'), {'kind': b.CONFIGURATION, 'role': 'binding-bound-runtime'}):
+            with self.subTest(extra=extra):
+                binding = json.loads(self.selected.binding)
+                binding['scope']['runtime_configuration_ref'] = extra
+                context = provider.digest(provider.canonical({
+                    'lineage': binding['lineage'], 'scope': binding['scope'],
+                    'scope_ref': asdict(self.selected.basis.scope),
+                }))
+                wrong = replace(self.selected, binding=provider.canonical(binding),
+                                observations=tuple(replace(row, context_digest=context)
+                                                   for row in self.selected.observations))
+                self.assertEqual(self.compare(wrong, expected=wrong).reason, 'binding-scope-fields')

@@ -6,7 +6,8 @@
 ## 范围与权威
 
 采用 CT312 选定的 accepted r36，依据 member03 第 157–183、223–227 行，
-member09 第 106–133 行及 ADR-BP02-004-R2。接续 CT442、CT444、CT466，
+member01 第 22、29 行、member03 第 26–44 行、member09 第 106–133 行及
+ADR-BP02-004-R2。接续 CT442、CT444、CT466，
 关联 PV-W048、PV-W079–083、PV-W101。只覆盖一个 definition、一个
 外部服务投影、一组非空 Profile、一个 scope 和一个 definition-bound basis。
 精确引用带 kind、owner、identity、revision、canonical Digest。独立选定和
@@ -20,11 +21,11 @@ member09 第 106–133 行及 ADR-BP02-004-R2。接续 CT442、CT444、CT466，
 
 ## 所有权、验证、停止与回滚
 
-主会话唯一 writer。八路径白名单为本计划、`STATUS.md`、`plans/README.md`、
+主会话唯一 writer。九路径白名单为本计划、`STATUS.md`、`plans/README.md`、
 `plans/contract_foundation/C2_C3_COMPLETION_PATH.md`、
 `plans/contract_foundation/R36_PROVIDER_DISPOSITION.md`，以及
 `spec/contract/source_inputs/provider_r36/` 下的 `binding_prerequisites.py`、
-`tests/test_binding_prerequisites.py` 和 `README.md`。
+`tests/test_binding_prerequisites.py`、`provider.py` 和 `README.md`。
 
 实跑 Provider 套件。覆盖五组缺失、错版、不同观察、重复与顺序错误、未知或
 撤销、错 basis role/内容 Digest、binding 或 runtime 依赖、lineage/scope
@@ -33,7 +34,11 @@ member09 第 106–133 行及 ADR-BP02-004-R2。接续 CT442、CT444、CT466，
 证据不足或 P1/P2 未闭时停止受影响验收，保留差异。回滚用新提交。原工作和
 案例状态按原表，偏差和余项随验收记录。
 
+首审补核 Profile 的 PortRevision 复合身份和各原命名空间，封闭 scope
+字段，并让此结构化入口依据真实类型识别依赖。修订白名单纳入共享 Provider
+载体校验，原有入口的子串检查仍适用。
+
 ## 候选验证
 
-CPython 3.13.16 / SQLite 3.53.1 的 Provider 套件通过 138/138，含 9 项
-定向回归。核八路径、五链接、七个既有工作及 `git diff --check`。
+CPython 3.13.16 / SQLite 3.53.1 的 Provider 套件通过 141/141，含 12 项
+定向回归。核九路径、五链接、七个既有工作及 `git diff --check`。

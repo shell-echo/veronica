@@ -133,6 +133,10 @@ external-service projection, ordered profiles, one scope and one
 definition-bound configuration basis. The normalized Binding payload carries
 canonical reference text. Each observation binds that reference, its cut Digest
 and the exact lineage and scope context, and supplies current/applicable premises.
+The supported context uses Lineage Authority identities, exact PortRevision/Profile
+pairs and Capability Governance scope. Its scope fields are purpose and visibility.
+This comparison checks structural references and roles, including when an
+otherwise valid identity contains words used in the earlier payload name check.
 
 The inert basis contains the first four groups and the Digests of immutable
 settings in this finite profile. Its own reference binds the basis content.

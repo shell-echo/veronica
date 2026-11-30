@@ -310,7 +310,7 @@ attempt 记录仅供各自范围内使用。B 的实际披露、跨 owner 顺序
 [BP04 工作](traceability/r36_bp04_work.csv) ·
 [BP04 来源](traceability/r36_bp04_sources.csv)
 
-[CT465](../CT465_R36_BP04_LOCAL_OAD_PREPARATION.md)（有限 C3）接续
+[CT465](../CT465_R36_BP04_LOCAL_OAD_PREPARATION.md)（accepted，有限 C3）接续
 OU36-AT-W11、OU36-K11、OR-W0339、OR-W0353 与 R4W-0153。
 有限派发准备对同一 OAD、operation、actor、lineage 及 payload Digest
 作 exact 比较，普通 Capability 的新尝试使用 BP03 当次本地复核。

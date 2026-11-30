@@ -55,3 +55,20 @@ python3 -B -m unittest contract_subject_r36.test_subject contract_subject_r36.te
 ```
 
 [CT482](../../../../plans/CT482_R36_CONTRACT_FILE_RESOLUTION.md)
+
+## ContractArtifactGate inputs
+
+`compare_inputs` compares independently selected definition and applicability
+records and their separate digests. The fixture includes the six required
+semantic input areas, an empty predecessor list and the ContractRevision
+branch. It verifies the accepted r36 Blueprint binding and the selected member
+graph before using the exact definition, Contract checkpoint, rules and tick
+named by the required applicability observation. These are fixture records.
+Official encoding, authoritative issuance, exhaustive Conformance and Gate
+execution require their own inputs and verification.
+
+```sh
+python3 -B -m unittest contract_subject_r36.test_gate_inputs
+```
+
+[CT493](../../../../plans/CT493_R36_CONTRACT_ARTIFACT_GATE_INPUTS.md)

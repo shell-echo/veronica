@@ -30,7 +30,7 @@
 | O-05-0571 | B5-W0524 | evidence | M11-U0083 · 11:303–306 | key 撤回使该信任验证 `unresolved`，即使同一 key 能验旧字节。 |
 | O-05-0572 | B5-W0525 | evidence | M11-U0083 · 11:303–306 | 关联上下文不符使该信任验证 `unresolved`。 |
 | O-05-0573 | B5-W0526 | evidence | M11-U0083 · 11:303–307 | Contract 在任何 Gate 执行前编码获准机制。Gate runner 只消费适用定义和验证，机制选择由获准输入承担。 |
-| O-05-0843 | B5-W0796 | evidence | M11-U0082、M11-U0083 · 11:282–292、294–306 | 生产装配须绑定一个结果的有序 Manifest 及精确 Bundle。每个成员保留自身 producer、execution、source/cut、scope 与验证，collector 观察仅作各自输入。 |
+| O-05-0843 | B5-W0796 | evidence | M11-U0082、M11-U0083 · 11:282–292、294–306 | 核有序 Manifest 和精确 Bundle 各自的实际 producer、装配来源和授权。每个成员另核原 producer、execution、source/cut 与 scope，collector 自身的观察、来源与 key 也各自核验。任一必需证明不足即阻断正向消费。装配者不代签成员，缺少既有 owner 的语义回到 Blueprint 裁决。 |
 | O-05-0850 | B5-W0802 | gate-definitions | M11-U0077、M11-U0079、M11-U0083 · 11:182–191、203–209、297–307 | Gate 定义指定精确 Result Authority。由该 authority 绑定定义、政策和当前输入、执行及完整证据。证据认证沿同 class 的已选政策，实际结果发行者与政策来源各需独立证明。 |
 | O-05-0851 | B5-W0803 | evidence | M11-U0082、M11-U0083、M11-U0084 · 11:282–292、294–307、309–316 | 每个必需对象依当前 BP03 规则解析。删节需精确规则允许且证明仍完整可验；删除或不可读的必要证明阻断消费。失败与未知在当前政策允许范围留处置。 |
 

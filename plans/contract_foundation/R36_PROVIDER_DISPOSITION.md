@@ -215,35 +215,42 @@ PV-W070、PV-W071–078、PV-W080。将本地原源读检查点接到正向决�
 
 ## CT474 Binding 使用或撤销决定的原子追溯
 
-精确来源取 member03、member09 及两项有效 ADR。来源 ID 与工作 ID 保留
+精确来源取 member01、member03、member09 及两项有效 ADR。来源 ID 与工作 ID 保留
 [来源表](traceability/r36_provider_sources.csv) 和[工作表](traceability/r36_provider_work.csv)
 原关系。本表的“关联工作”定位现有义务和适用上下文。`C-common` 的直接工作是
-PV-W055、PV-W062、PV-W069。它为后继的决定记录设计提供治理规则，原事实提交
-和独立生命周期决定分别核对。`F-use` 和 `AF-retained` 提供直接原文依据，其在
-原表既有的 context 分类照录。见[切片计划](../CT474_R36_PROVIDER_BINDING_DECISION_TRACE.md)。
+PV-W055、PV-W062、PV-W069。该条款明定适用于 member09 下列治理决定，
+`AC-adopt` 明列 Provider 配置和激活。普通 Binding 决定引用这些规则之前须核定
+具体适用依据。`F-use` 和 `AF-retained` 提供直接原文依据，其在原表既有的 context
+分类照录。[切片计划](../CT474_R36_PROVIDER_BINDING_DECISION_TRACE.md)
+
+member01 第 30 行直接将 Provider binding/configuration 生命周期投影交给 BP02
+选定的 Lifecycle Authority，提交一个生命周期决定，在适用状态转换时包含其
+唯一状态 revision 和当前 slot，并提交待发布义务。第 31 行另定三个原事实各自的
+key 与事务成员。[member01 第 30 行](../../spec/blueprint/revisions/veronica-blueprint-kernel-v1-revision-0036/01_STABLE_KERNEL_AND_FACT_OWNERSHIP.md#L30)
 
 | 原子要求 | 来源与精确区间 | 关联工作 | 适用阶段与反例 |
 |---|---|---|---|
-| 只有显式 BP02 生命周期决定表达当前 Binding 使用或撤销 | `F-use` 171–178、`AF-retained` 1193–1199、`F-commit` 202–204、`AF-commit` 1233–1235 | PV-W003、PV-W070 | BP02 产生决定，消费方读取与本次精确 Binding 相符的结果。发行、成功重放或本地 head 单独存在均不足。 |
+| 只有显式 BP02 生命周期决定表达当前 Binding 使用或撤销 | member01 第 30 行、`F-use` 171–178、`AF-retained` 1193–1199、`F-commit` 202–204、`AF-commit` 1233–1235 | PV-W003、PV-W070 | BP02 产生决定，消费方读取与本次精确 Binding 相符的结果。发行、成功重放或本地 head 单独存在均不足。 |
 | 不可变 subject 保留原 revision、内容与完整语义 | `F-refs` 157–163、`F-use` 171–173、`C-common` 15–18 | PV-W003–008、PV-W063、PV-W070 | 在请求与读取决定时分别核 Binding、definition、投影、profiles、scope 和不可变配置引用。改一项引用、偷换 Digest 或缺 Scope 均阻新用。 |
 | 私有观察不能产生、刷新、恢复或扩张当前决定 | `F-use` 173–178、`AF-retained` 1195–1199、1213–1215 | PV-W003、PV-W070、PV-W107、PV-W109 | 消费时，进程、配置存在、可达性、Credential、模型、Endpoint、缓存、旧成功、回调或自报均不能替代原判断。 |
-| 适用的每个当前输入独立核定 | `F-use` 171–181、`F-independent` 215–221、`C-order` 126–129 | PV-W070、PV-W076、PV-W078–083、PV-W102、PV-W109 | 决定和实际动作分别核所需来源、撤回与作用范围。过期、撤回、冲突、错 scope/lineage 或未知停止新用。投影 owner 不接管外源、Lineage 或 BP03。 |
-| 治理请求绑定 actor、精确 subject、scope/lineage 和 purpose | `C-common` 15–21、`F-use` 171–178 | PV-W003、PV-W007、PV-W069、PV-W070 | 生产者核当次请求。缺 actor、空 scope 维度、越界 lineage 或目的移用均不能产生新的正向结果。 |
-| 治理请求固定 operation、载荷 Digest、幂等身份、适用 policy 和当前输入修订 | `C-common` 17–21、`F-use` 171–173 | PV-W069、PV-W070、PV-W078 | 创建或后继前核精确选择。重用幂等身份却换 operation、policy、输入修订或内容时冲突。 |
-| 可适用的治理记录有不可变身份、修订和 Digest，当前写入比较原先状态 | `C-common` 15–21、`AC-adopt` 3480、`F-commit` 197–204 | PV-W063、PV-W066、PV-W069、PV-W070 | 创建比较权威缺席，后继比较该决定事实适用的精确前驱。旧 Binding 的原事实水位只能证明 subject，不能作为决定自身前驱。 |
-| 适用的治理事务原子写入决定、获授权的本地后继、幂等 claim 和待发布义务 | `C-common` 23–25、`AC-adopt` 3480、`F-commit` 202–204 | PV-W067–070 | 在决定 owner 的作用域内提交。缺提交成员或用外源、BP03、BP04 的写入补事务均不可。仅在已授权的情况包含本地后继。 |
-| 同键同载荷重放保原结果，竞争和不一致保留失败 | `C-common` 26–31、`AF-retained` 1197–1199 | PV-W069、PV-W070、PV-W109 | 重放读取原 outcome，不刷新当前许可。过期前驱、改内容、Digest/lineage 错配或竞争不能产生第二个正向 head。 |
-| denied/unresolved 记录保留，适用后继另验 | `C-common` 28–31、`C-order` 126–129 | PV-W070、PV-W102、PV-W109 | 对适用的治理决定区分记录与成功转换。缺判定或同一历史结果的重现不产生正向状态。 |
+| 适用的每个当前输入独立核定 | `F-use` 171–181、`F-source` 206–213、`F-independent` 215–221、`C-order` 126–129 | PV-W070–083、PV-W102、PV-W109 | 决定和实际动作分别核所需来源、撤回与作用范围。外部 issuer 保原服务事实及当前处置，BP02 保投影及验证知识。真实性、映射、披露、撤回或当前性未知均阻新用，各独立权威保持自己的职责。 |
+| member09 治理请求绑定 actor、精确 subject、scope/lineage 和 purpose | `C-common` 15–21、`F-use` 171–178 | PV-W003、PV-W007、PV-W069、PV-W070 | 在共用规则适用的请求中核必需维度。禁止把缺席维度当通配或复用其它作用域、lineage 或目的。普通 Binding 决定的生产者请求输入仍须核定。 |
+| member09 治理请求绑定 operation、载荷 Digest、幂等身份、适用 policy 和当前输入修订 | `C-common` 17–21、`F-use` 171–173 | PV-W069、PV-W070、PV-W078 | 在共用规则覆盖的创建/后继中核精确请求。普通 Binding 决定明定核适用当前输入，其生产请求标识和 policy 选择须另核权威依据。 |
+| member09 治理记录有不可变身份、修订及 Digest，并按创建或后继比较原状态 | `C-common` 15–21、`AC-adopt` 3480、`F-commit` 197–204 | PV-W063、PV-W066、PV-W069、PV-W070 | 对共用规则覆盖的记录，创建比较权威缺席，后继比较自身精确前驱。普通 Binding 决定的现行状态提交见 member01 第 30 行，其精确比较规则须另核。Binding 原事实水位只证明自身状态。 |
+| 生命周期事务提交决定、适用时的唯一状态 revision 与当前 slot、待发布义务 | member01 第 30 行、`C-common` 23–25、`AC-adopt` 3480、`F-commit` 202–204 | PV-W067–070 | 生命周期 owner 的提交按 member01 第 30 行校验，独立于第 31 行原事实事务。member09 所列治理决定另核授权后继及幂等 claim。普通 Binding 决定的幂等成员适用性须另核。 |
+| member09 治理决定同键同载荷重放保原结果，竞争与不一致失败 | `C-common` 26–31、`AF-retained` 1197–1199 | PV-W069、PV-W070、PV-W109 | 共用规则覆盖的决定不因重放刷新许可，过期前驱、改内容、Digest/lineage 错配或竞争不产生第二个正向 head。普通 Binding 消费须保历史，其重放请求编码及比较关系须另核。 |
+| member09 治理决定的 denied/unresolved 记录保留，适用后继另验 | `C-common` 28–31、`C-order` 126–129 | PV-W070、PV-W102、PV-W109 | 在共用规则覆盖的决定中区分负向/未决记录及成功状态转换。普通 Binding 对未知或撤回输入阻新用，决定 outcome 的具体枚举须另核。 |
 | 撤销阻新用，保留历史、用量和物理不确定性 | `AF-retained` 1193–1199、`C-common` 30–31、`C-drain` 92–97 | PV-W041、PV-W070、PV-W109–110 | 消费已撤销输入时立即阻新用。撤销不撤掉在途事实，不证明无资源。BP04 独立对账，恢复原回执不恢复授权。 |
-| 跨 owner 消费沿发布、应用与对账处理 | `C-common` 23–26、`F-use` 180–185、`C-order` 129–131 | PV-W070、PV-W078、PV-W103、PV-W110 | 各 owner 保自己的结果和应用观察。仅见待发布义务或某一方已应用时，不能把另一方视为同步当前。 |
+| 跨 owner 消费沿发布、应用与对账处理 | member01 第 93、99–105、111–116 行、`C-common` 23–26、`F-use` 180–185、`C-order` 129–131 | PV-W070、PV-W078、PV-W103、PV-W110 | 各 owner 保自己的结果和应用观察。分别保留提交、待发布、消费确认所需的知识。仅见待发布义务或某一方已应用时，另一方当前性仍须验证。 |
 | 活跃配置、激活、Dispatchability 和最终授权保独立关口 | `C-decisions` 80–90、`C-order` 123–131、`AF-commit` 1233–1235 | PV-W023–027、PV-W028–040、PV-W070、PV-W100、PV-W103、PV-W110 | 只在各自实际消费点应用。激活单独核适用 admission、BP03、capacity 与 Lease/fencing，实际工作须联合当前激活、Dispatchability 及最终授权。 |
 | 审计按适用受治理动作处理 | `S-audit` 35、`F-use` 180–185 | PV-W070、PV-W078 | 适用审计时区分同上下文原子写入和跨上下文 expected-audit 义务。Audit Append Authority 不能代 BP02 变更决定。 |
 
 CT471–CT473 只覆盖合成决定、有限投影内容和本地读取比较。后继 C3 应首先确定
 适用 BP02 决定生产者的原请求、决定当前载体、历史载体及消费点。当前内容没有
-锁定 Binding 使用或撤销决定的具体编码、日志键或跨 owner 当前证据链。适用的
-共同治理规则和源输入可用于测试，不能用 Binding 发行日志或激活决定代替独立
-决定。原工作、父义务及案例为 `open` / `not_executed`。
+锁定 Binding 使用或撤销决定的请求及 outcome 枚举、治理事务的附加成员、具体
+编码、日志键或跨 owner 当前证据链。先实现有直接依据且不依赖上述待定事项的
+原决定关系，确认共同治理规则适用范围后再编码扩展字段和行为。原工作、父义务
+及案例为 `open` / `not_executed`。
 
 ## 已有子覆盖和具体 C3 后继
 

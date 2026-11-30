@@ -1,5 +1,8 @@
 # 实施切片计划索引
 
+[CT489 r36 内联证据的逐项验证](CT489_R36_AUTHENTICATED_INLINE_EVIDENCE.md)
+`in_progress`（有限 C3）。接合内联字节与清单、包和各成员自身的验证。
+
 [CT488 r36 EvidenceManifest 与内联 Bundle 闭包](CT488_R36_EVIDENCE_INLINE_CLOSURE.md)
 `accepted`（有限 C3）。核独立选定的清单、包和成员字节及其精确关系。
 

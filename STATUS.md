@@ -31,6 +31,9 @@
   来源认证、合法读取及跨 owner 当前性。
   见[当前收口路径](plans/contract_foundation/C2_C3_COMPLETION_PATH.md)。
 
+[CT489 r36 内联证据的逐项验证](plans/CT489_R36_AUTHENTICATED_INLINE_EVIDENCE.md)
+`in_progress`（有限 C3）。分别核 Manifest、Bundle 和各成员的选定验证帧与当前政策。
+
 [CT488 r36 EvidenceManifest 与内联 Bundle 闭包](plans/CT488_R36_EVIDENCE_INLINE_CLOSURE.md)
 `accepted`（有限 C3）。核清单和包的独立摘要、成员顺序和实际字节完整性。
 3.13.16 通过 32/32，3.9.6 通过 31 项并跳过 1 项。两路独立审查 P1/P2 均为 0。

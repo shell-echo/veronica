@@ -51,3 +51,7 @@ member06 第 226–270 行补保留、hold、删除完成及删节角色。结�
 [CT488](../CT488_R36_EVIDENCE_INLINE_CLOSURE.md)（`accepted`，有限 C3）比较
 B5-W0486–0505、B5-W0796 与 B5-W0803 的有限内联内容关系。正式来源、保护引用解析与
 合法披露仍须各自核验。工作与案例仍为 `open` 和 `not_executed`。
+
+[CT489](../CT489_R36_AUTHENTICATED_INLINE_EVIDENCE.md)（`in_progress`，有限 C3）对应
+B5-W0489–0491、B5-W0504–0513、B5-W0796 和 B5-W0803。比较每个选定帧及精确
+验证请求，保留本地政策的逐项时点。原工作与案例仍为 `open` 和 `not_executed`。

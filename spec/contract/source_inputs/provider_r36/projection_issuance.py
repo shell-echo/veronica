@@ -1,10 +1,11 @@
 """Bounded issuance and historical recovery of one external-service projection."""
 
 from dataclasses import replace
+import json
 
 import provider
 import projection_source_binding
-from definition_issuance import _LocalIssuanceStore
+from definition_issuance import AUTHORITY, _LocalIssuanceStore, _text
 
 
 class ProjectionStore(_LocalIssuanceStore):
@@ -12,6 +13,16 @@ class ProjectionStore(_LocalIssuanceStore):
 
     _kind = 'ExternalProviderServiceRef'
     _profile = 'provider-projection-issuance-local-v1'
+
+    def __init__(self, connection, expected_key, *, expected_origin, create=False):
+        provider.need(type(expected_origin) is tuple and len(expected_origin) == 2
+                      and all(_text(part) for part in expected_origin)
+                      and expected_origin[0] != AUTHORITY, 'projection-source-origin')
+        self._origin = expected_origin
+        super().__init__(connection, expected_key, create=create)
+
+    def _store_binding(self):
+        return provider.canonical({'key': json.loads(self._key), 'source_origin': self._origin})
 
     @staticmethod
     def _encode_fact(fact):
@@ -32,6 +43,8 @@ class ProjectionStore(_LocalIssuanceStore):
         snapshot = replace(actual, projection=raw)
         result = projection_source_binding.bind(expected, snapshot, expected_key=self._key)
         provider.need(result.state == 'revalidated', result.reason)
+        provider.need((snapshot.source.issuer, snapshot.source.source_identity) == self._origin,
+                      'projection-source-origin-mismatch')
         return raw, result.checkpoint_digest
 
     def issue(self, request, *, expected, actual, predecessor):

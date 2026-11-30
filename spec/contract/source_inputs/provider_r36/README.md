@@ -108,12 +108,15 @@ require their independent evidence.
 ## Local external-service projection issuance
 
 `projection_issuance.ProjectionStore` uses a separately assigned SQLite connection
-for one exact `ExternalProviderServiceRef` key. The initial transaction records
+for one exact `ExternalProviderServiceRef` key and a selected `expected_origin`
+pair of original issuer and service identity. The local store checks that pair
+on reopen and on each issuance or recovery. The initial transaction records
 the identity claim, projection bytes, own current slot, request disposition and
 pending publication intent. Each event binds the checkpoint Digest of the exact
 CT445 source and trust/read observations. This bounded successor profile compares
 the exact previous head and keeps the lineage, scope and projection payload fixed.
-New immutable revisions can carry a new selected set of source observations.
+It uses the same revision constraints for issuance and recovery. New immutable
+revisions can carry new selected observations for the same original service.
 
 Recovery takes the original projection and observations plus the independently
 selected current local head. It returns the matching historical receipt and

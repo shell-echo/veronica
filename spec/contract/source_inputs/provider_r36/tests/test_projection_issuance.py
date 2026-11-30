@@ -21,9 +21,10 @@ class ProjectionIssuance(unittest.TestCase):
     def setUp(self):
         self.selected, self.key_bytes = fixture()
         self.key = json.loads(self.key_bytes)
+        self.origin = (self.selected.source.issuer, self.selected.source.source_identity)
         self.db = sqlite3.connect(':memory:', isolation_level=None)
         self.addCleanup(self.db.close)
-        self.store = ProjectionStore(self.db, self.key, create=True)
+        self.store = ProjectionStore(self.db, self.key, expected_origin=self.origin, create=True)
 
     def snapshot(self):
         return tuple(self.db.execute('SELECT * FROM main.' + table + ' ORDER BY 1').fetchall()
@@ -53,7 +54,7 @@ class ProjectionIssuance(unittest.TestCase):
         first = self.issue()
         second = self.issue(revision(self.selected), request='second', predecessor=first.head)
         before = self.snapshot()
-        store = ProjectionStore(self.db, self.key)
+        store = ProjectionStore(self.db, self.key, expected_origin=self.origin)
         args = dict(expected=self.selected, actual=self.selected, predecessor=None)
         old = store.recover('first', expected_head=second.head, **args)
         self.assertEqual(old, replace(first, historical_retry=True))
@@ -111,11 +112,46 @@ class ProjectionIssuance(unittest.TestCase):
     def test_store_rejects_definition_and_other_projection_keys(self):
         definition_key = provider.key(definition())
         with self.assertRaisesRegex(ValueError, 'definition-writer-key'):
-            ProjectionStore(self.db, definition_key)
+            ProjectionStore(self.db, definition_key, expected_origin=self.origin)
         with self.assertRaisesRegex(ValueError, 'definition-writer-key'):
             DefinitionStore(self.db, self.key)
         foreign = json.loads(self.key_bytes)
         foreign['identity']['local_identity'] = 'other'
         with self.assertRaisesRegex(ValueError, 'definition-store-key'):
-            ProjectionStore(self.db, foreign)
+            ProjectionStore(self.db, foreign, expected_origin=self.origin)
         self.assertEqual(self.snapshot(), ([], [], [], [], []))
+
+    def test_origin_is_fixed_for_issuance_successors_and_reopen(self):
+        first = self.issue()
+        before = self.snapshot()
+        for field, wrong_origin in (
+            ('issuer', ('Other Original Owner', self.origin[1])),
+            ('source_identity', (self.origin[0], 'other-service')),
+        ):
+            with self.subTest(field=field):
+                wrong = revision(replace(
+                    self.selected, source=replace(self.selected.source, issuer=wrong_origin[0],
+                                                  source_identity=wrong_origin[1]),
+                    read=replace(self.selected.read, source_owner=wrong_origin[0],
+                                 source_identity=wrong_origin[1]),
+                ))
+                self.assertEqual(bind(wrong, wrong, expected_key=self.key_bytes).state, 'revalidated')
+                with self.assertRaisesRegex(ValueError, 'projection-source-origin-mismatch'):
+                    self.issue(wrong, request='second', predecessor=first.head)
+                with self.assertRaisesRegex(ValueError, 'definition-store-key'):
+                    ProjectionStore(self.db, self.key, expected_origin=wrong_origin)
+        self.assertEqual(self.snapshot(), before)
+
+    def test_head_revision_limits_apply_before_the_first_commit(self):
+        for invalid in ('a\0b', '界' * 267):
+            with self.subTest(revision=invalid[:10]):
+                with self.assertRaisesRegex(ValueError, 'definition-head'):
+                    self.issue(revision(self.selected, invalid))
+                self.assertEqual(self.snapshot(), ([], [], [], [], []))
+                self.assertFalse(self.db.in_transaction)
+        edge = revision(self.selected, '界' * 266 + 'ab')
+        receipt = self.issue(edge)
+        self.assertEqual(len(receipt.head.revision.encode('utf-8')), 800)
+        self.assertEqual(self.store.recover('first', expected=edge, actual=edge, predecessor=None,
+                                           expected_head=receipt.head),
+                         replace(receipt, historical_retry=True))

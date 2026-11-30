@@ -142,7 +142,10 @@ class _LocalIssuanceStore:
         db.execute('''CREATE TABLE main.definition_publication (
             event TEXT NOT NULL PRIMARY KEY, state TEXT NOT NULL CHECK (state = 'pending')
         )''')
-        db.execute('INSERT INTO main.definition_store VALUES (?)', (self._key,))
+        db.execute('INSERT INTO main.definition_store VALUES (?)', (self._store_binding(),))
+
+    def _store_binding(self):
+        return self._key
 
     def _snapshot(self):
         db = self.connection
@@ -151,7 +154,7 @@ class _LocalIssuanceStore:
         ))
         provider.need(table_names == STATE_TABLES, 'definition-store-tables')
         provider.need(db.execute('SELECT key FROM main.definition_store LIMIT 2').fetchall()
-                      == [(self._key,)], 'definition-store-key')
+                      == [(self._store_binding(),)], 'definition-store-key')
         provider.need(not db.execute('''SELECT 1 FROM main.definition_revisions
             WHERE typeof(fact) <> 'blob' OR length(fact) > ? LIMIT 1
         ''', (MAX_FACT_BYTES,)).fetchone(), 'definition-stored-fact-size')
@@ -199,6 +202,7 @@ class _LocalIssuanceStore:
     def _checked_fact(self, raw):
         selected = json.loads(raw)
         provider.need(self._encode_fact(selected) == raw, 'definition-canonical-input')
+        provider.need(_text(selected['identity']['revision']), 'definition-head')
         provider.need(provider.canonical(provider.key(selected)) == self._key, 'key-drift')
         return selected
 

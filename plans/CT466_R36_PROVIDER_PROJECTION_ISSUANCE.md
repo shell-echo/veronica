@@ -9,7 +9,8 @@
 189–222 行、member09 第 123–131 行和有效 ADR-BP02-004-R2 原事实条款。
 承接 CT442 的 PV-W047、PV-W056–062、PV-W070–078。复用 CT444 单 key
 SQLite 五成员事务及 CT445/446 的独立原 source、Lineage 关联和 trust/read
-比较。新 profile 按投影自身的 key 与 scope 比较，保存完整投影字节及当次
+比较。新 profile 独立选定投影 key 及固定的原 issuer/服务 identity，按原 scope
+和后继约束比较，保存完整投影字节及当次
 选定的来源观察 Digest，以历史匹配恢复原回执与待发布义务。
 
 输入为独立提供的合成观察。真实发行认证、合法原读、实际 Lineage 原事实、
@@ -25,14 +26,15 @@ SQLite 五成员事务及 CT445/446 的独立原 source、Lineage 关联和 trus
 `projection_issuance.py`、`tests/test_projection_issuance.py`、`README.md`。
 
 实跑 Provider 套件，核旧 definition 字节和回执兼容性。新投影测试核五成员
-同提交和单项失败回滚、来源选择漂移、后继前驱、独立 key 及只读历史恢复。
+同提交和单项失败回滚、来源选择漂移、原 issuer/身份互换及重开冲突、
+后继前驱和 revision 的恢复边界、独立 key 及只读历史恢复。
 检查路径、链接、原工作及 `git diff --check`，由两位独立 reviewer 审精确候选。
 源漂移、旧接口或存储兼容性失败、P1/P2 未闭时保留差异并停止接受。回滚用新
 显式提交。原父、工作和 P1–P7 的状态按原表，偏差和余项随验收记录。
 
 ## 候选验证
 
-CPython 3.13.16 / SQLite 3.53.1 的 Provider 套件通过 127/127，含 7 项
+CPython 3.13.16 / SQLite 3.53.1 的 Provider 套件通过 129/129，含 9 项
 投影定向测试。新旧 DefinitionStore 对同一初发、后继及恢复产生相同完整
 SQLite 字节与回执。以旧数据库字节在新接口重新打开，恢复原回执。
 核九路径、五链接、17 个既有工作及 `git diff --check`。

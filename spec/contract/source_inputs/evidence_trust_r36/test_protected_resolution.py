@@ -112,6 +112,30 @@ class ProtectedResolution(unittest.TestCase):
                 self.assert_unresolved(self.check(load=loader), 'evidence-protected-unavailable')
                 loader.assert_called_once()
 
+    def test_reused_request_or_decision_revision_blocks_before_loading(self):
+        first, second = self.frames
+        for kind in ('request', 'handling', 'authorization'):
+            for changed_digest in (False, True):
+                with self.subTest(kind=kind, changed_digest=changed_digest):
+                    reference = getattr(first, kind).reference
+                    if changed_digest:
+                        reference = replace(reference, digest='sha256:' + 'a' * 64)
+                    request = replace(second.request, reference=reference) if kind == 'request' else second.request
+                    handling = replace(second.handling, request=request,
+                                       reference=reference if kind == 'handling' else second.handling.reference)
+                    authorization = replace(second.authorization, request=request, handling=handling.reference,
+                                            reference=reference if kind == 'authorization' else second.authorization.reference)
+                    rebound = ResolutionFrame(request, handling, handling, authorization, authorization)
+                    self.assert_unresolved(self.check(frames=(first, rebound)), 'evidence-protected-read-reference-conflict')
+        self.load.assert_not_called()
+
+    def test_locator_and_representation_cannot_name_two_members(self):
+        first, second = self.entries
+        bundle = seal(replace(self.bundle, entries=(first, replace(second, locator=first.locator))))
+        self.assert_unresolved(self.check(expected_bundle=bundle, observed_bundle=bundle),
+                               'evidence-protected-locator-conflict')
+        self.load.assert_not_called()
+
     def test_returned_identity_representation_length_and_digest_are_checked(self):
         first, second = self.inline.payloads
         result = ResolvedMember(self.entries[0].locator, self.entries[0].representation, first)

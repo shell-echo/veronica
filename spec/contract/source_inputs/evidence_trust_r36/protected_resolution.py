@@ -73,6 +73,10 @@ def _request_matches(request, item, entry, evaluation, bundle_ref, reader, linea
             and evidence.scope == evaluation.scope)
 
 
+def _revision_key(ref):
+    return ref.owner, ref.identity, ref.revision
+
+
 def resolve_protected(expected_manifest, observed_manifest, expected_bundle, observed_bundle, frames, *,
                       reader, lineage, now, load):
     """Check the selected closure and read premises before invoking the fixture resolver."""
@@ -88,6 +92,9 @@ def resolve_protected(expected_manifest, observed_manifest, expected_bundle, obs
     if (bundle.manifest != manifest.reference
             or tuple(entry.member for entry in bundle.entries) != tuple(item.reference for item in manifest.items)):
         return Result('unresolved', 'evidence-protected-order')
+    locators = {(_revision_key(entry.locator), entry.representation) for entry in bundle.entries}
+    if len(locators) != len(bundle.entries):
+        return Result('unresolved', 'evidence-protected-locator-conflict')
     problem = _manifest_item_problem(manifest, now)
     if problem is not None:
         return Result('unresolved', problem)
@@ -102,6 +109,10 @@ def resolve_protected(expected_manifest, observed_manifest, expected_bundle, obs
                                   policy=entry.bp03_policy, now=now, action=ACTION)
         if problem is not None:
             return Result('unresolved', problem)
+    references = ((frame.request.reference, frame.handling.reference, frame.authorization.reference) for frame in frames)
+    for kind in zip(*references):
+        if len({_revision_key(ref) for ref in kind}) != len(frames):
+            return Result('unresolved', 'evidence-protected-read-reference-conflict')
 
     if not callable(load):
         return Result('unresolved', 'evidence-protected-unavailable')

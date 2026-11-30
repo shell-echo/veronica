@@ -24,6 +24,9 @@
   真实动作关口和 Provider binding 的发行关系。
   见[当前收口路径](plans/contract_foundation/C2_C3_COMPLETION_PATH.md)。
 
+[CT467 r36 Grant 发行与实际消费原子追溯](plans/CT467_R36_GRANT_ISSUANCE_CONSUMPTION_TRACE.md)
+`in_progress`（有限 C2）。按 member01 的 Grant 分配核发行、后继与 BP01 消费。
+
 [CT466 r36 Provider 外部服务投影发行关系](plans/CT466_R36_PROVIDER_PROJECTION_ISSUANCE.md)
 `accepted`（有限 C3）。核单投影 key 的原服务来源、SQLite 五成员提交和
 只读恢复。Provider 套件 129/129，CT444 原库与回执逐字节相符，独立复审各 0/0/0。

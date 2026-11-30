@@ -1,5 +1,8 @@
 # 实施切片计划索引
 
+[CT467 r36 Grant 发行与实际消费原子追溯](CT467_R36_GRANT_ISSUANCE_CONSUMPTION_TRACE.md)
+`in_progress`（有限 C2）。逐项核两级 Grant 发行、衍生、实际消费和负向知识。
+
 [CT466 r36 Provider 外部服务投影发行关系](CT466_R36_PROVIDER_PROJECTION_ISSUANCE.md)
 `accepted`（有限 C3）。核独立投影 key、来源观察、五成员事务和历史恢复。Provider 套件 129/129。
 

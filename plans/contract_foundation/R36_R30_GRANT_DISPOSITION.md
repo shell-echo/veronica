@@ -77,3 +77,33 @@ case not_executed、CSV UTF-8/LF/固定列宽/round-trip、路径与 `git diff -
 work 8 列镜像 disposition/current 字段，5 列模板；不是逐父 C3 oracle。原 phase 是 multi-value，
 current_phase 是显式优先级 family 映射，二者都保留。真实 source/current、合法 ordinary read、
 持久事务、物理 fencing、runtime/Gate 与全域 C2/C3 仍未闭；C4–C7 与生产成熟度另行治理。
+
+## CT467 发行、后继和实际消费
+
+member01 第 28 行的同一 writer 与完整原子成员由 member04 的流程细化。
+既有工作用于独立定位发行输入、权威状态、消费边界和失败结果。
+[CT467 计划](../CT467_R36_GRANT_ISSUANCE_CONSUMPTION_TRACE.md) ·
+[member01](../../spec/blueprint/revisions/veronica-blueprint-kernel-v1-revision-0036/01_STABLE_KERNEL_AND_FACT_OWNERSHIP.md#L28) ·
+[member04](../../spec/blueprint/revisions/veronica-blueprint-kernel-v1-revision-0036/04_SECURITY_TENANCY_AND_DATA_GOVERNANCE.md#L512) ·
+[Grant 工作表](traceability/r36_r30_grant_work.csv) · [Grant 来源表](traceability/r36_r30_grant_sources.csv)
+
+| 原条款 | 责任、阶段与正向条件 | 失败、未知或历史路径 | 既有工作 |
+|---|---|---|---|
+| member01 28；member04 512–526 | BP03 发行 WorkOrder 和 AgentRun Grant，维护各自的处置。精确 Ref 包含 kind、namespace owner、不可回收 identity、immutable revision、canonical payload Digest | 以 caller、Provider、codec、显示名、storage key 或 latest 代原发行者及精确 Ref，阻消费 | RG-W0001–RG-W0002 / RG-W0013–RG-W0019 |
+| member04 528–535 | BP03 在 Grant domain、完整产品 lineage 与精确 WorkOrder 的共同 key 中序列。一个 WO slot，各精确 Run 各一个 slot。identity 与 slot 同时 claim | 已占 slot 不接受第二 identity。兄弟各自保 current；不向 BP01 执行或外部源写入 | RG-W0020–RG-W0028 |
+| member04 537–541 | 首次发行比 identity 与 slot 的期望缺席。后继比精确自身前驱 identity/revision/Digest 和每个适用 parent head | 单独查出 child 缺席、自身 current 或一个 parent 都不能替其余适用比较 | RG-W0029–RG-W0034 |
+| member01 28；member04 539–541 | 一个 BP03 事务原子提交各适用比较、immutable revision、自身 current slot、request disposition/幂等及 durable publication intent | 缺任一成员则整体失败，保持已提交历史 | RG-W0035–RG-W0039 |
+| member04 541–545 | 相同幂等身份与相同 payload 返回原处置及 Ref | 异 payload、并发首发、旧前驱、分叉或竞争后继不生成第二 head。损坏或多个 current 保持 unresolved | RG-W0040–RG-W0046 |
+| member04 547–555 | BP03 绑定商业原 grant snapshot 和独立 issuer-status、完整 lineage/actor、WorkOrder/Run 与根或直接父关系、目标和 proposal、source cuts、Port/Profile、适用 lifecycle、policy、purpose/operation、time/use、幂等身份与 Digest、期望缺席或精确前驱。Run 绑定 WO grant，child 另绑 direct parent 和完整祖先链 | 每个适用维度都须在所有上游界限内。必要事实未知保 unresolved，不能以空限额或豁免补齐 | RG-W0047–RG-W0078 |
+| member04 559–570 | BP01 认证不可变 proposal，绑定精确计划身份、适用既有 parent、lineage、actor、purpose、bounds、source command 和比较。BP03 由已验证商业权威与当前派生政策评价 | proposal 不产生执行事实；Grant 不认证 proposal。生成目标 Grant 的派生不以该 Grant 派生出的 OAD 为前置，保护源读取有独立合法条件 | RG-W0113–RG-W0124 |
+| member01 24、28、81–84；member04 572–584 | 当前 admitted 绑定预定 WO。BP03 先发 WO Grant，再从其精确当前版为同 WO/root 发 root Grant。BP01 在原创建比较下提交身份/初态、Grant refs、精确 proposal/criteria/source cuts、一次 admission 消费及两项发布 | 早先 Grant 无需未来 BP01 current revision。创建处 revalidate absence、admission、两 Grant、accounting 与其它原谓词。缺输入时不消费 admission；这一分支不加第二 OAD | RG-W0125–RG-W0147 |
+| member04 586–594 | spawn 消费现有 WO/parent Grant 支持的 parent-scoped 授权。BP03 见同 proposal 与祖先 current 后先发 child Grant，BP01 再按原 spawn 比较提交 child 和 parent binding，附精确 child Grant Ref | parent Authorization 不得依赖未来 child Grant 或执行版本。handoff 核已创建直系子关系及当前 Grant | RG-W0148–RG-W0167 / RG-W0191 |
+| member04 596–606 | planned Grant 只进入对应创建协议。后续使用须复核 BP01 精确已提交绑定、target、lineage、父或根关系、当前执行适用性及自身最终授权；后继追到原创建绑定 | 只是 planned 时阻 activation/dispatch/handoff/ownership/capacity/业务效果。变 proposal 按同目标重新比较并证明收缩，界限无法保持时另行 admit 新目标 | RG-W0168–RG-W0185 |
+| member04 608–614 | 创建已失败或竞争失利时保原已提交 Grant 及 unfulfilled/orphan 适用性。BP03 各自保后继限制，BP01 持有创建和对账证据 | 结果未知不能推成成功或缺席。只有原 proposal 精确幂等重试且输入仍 current 才可完成。失败的 child Grant 不可改绑或恢复许可 | RG-W0186–RG-W0190 |
+| member04 618–631 | BP03 原历史和各 Grant 的槽位出具受保护当前性观察，绑定原 authority、精确 key/identity/revision/Digest、本地 cut、完整祖先、限制与 gaps | 不选隐式 winner。商业原状态、BP01 topology/ownership、BP02 lifecycle 和其它政策由各原 owner 验证。旧授权或本地 head 不恢复失效商业来源 | RG-W0192–RG-W0208 |
+| member04 633–642 | parent 限制与 child 派生同一 BP03 key 比较。限制先胜阻旧 parent 派生，child 先提交则保历史，后续核当前祖先链与原自有界限 | parent revision、限制、source/scope 漂移、过期、耗尽、缺 proof 或 unknown 分别阻正向消费，即使 child head 与旧 OAD 字节一致。换幂等名或续发不还权限 | RG-W0209–RG-W0220 |
+| member04 644–654 | BP01 创建和每个操作执行者均在自身边界核 target、exact current Grant/祖先/原输入、原授权及适用的其它条件 | 当前性须证明适用边界的顺序。撤销先于权威复核即拒绝，先前读或收据不能解决后来竞态。未知顺序留 unresolved，读取 cut 不提供事务、Lease、单次准入或 fence | RG-W0221–RG-W0230 |
+
+原派生、实际执行、合法读取和当前证据仍各按适用阶段验收。原父和原案例
+继续按表保持 `open` / `not_executed`。后续机器关系仍需对各 phase 的
+完整输入、失败、未知、重放与真实 consumer 独立验证。

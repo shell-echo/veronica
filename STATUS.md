@@ -1,6 +1,6 @@
 # Veronica 项目状态
 
-## 交接摘要（2026-11-29，供跨机续作）
+## 交接摘要（2026-11-30，供跨机续作）
 
 - **C2 原父处置** 8,600/8,600 原父已有逐行处置。CT355–CT367 共 13 个切片 accepted，
   当前盘点 32 张处置表。完整 C2 仍需对 accepted r36 的 15 个规范成员和 60 项有效 ADR 核对
@@ -23,11 +23,13 @@
   CT466 已验证 Provider 投影的有限本地发行。后继继续全域逐原子反查、
   真实动作关口和 Provider binding 的发行关系。CT467 已核两级 Grant
   的发行、后继和原消费边界。CT468 与 CT469 已核 Provider Binding 的五组
-  前置和本地发行。后继验证独立来源读取、真实当前性与使用决定。
+  前置和本地发行，CT470 已验证单 Binding key 的只读本地当前性比较。后继核
+  独立来源读取、跨 owner 当前性与显式 BP02 使用或撤销决定。
   见[当前收口路径](plans/contract_foundation/C2_C3_COMPLETION_PATH.md)。
 
 [CT470 r36 Provider Binding 本地当前性复核](plans/CT470_R36_PROVIDER_BINDING_LOCAL_CURRENT.md)
-`in_progress`（有限 C3）。在单 Binding key 的只读快照比较精确本地 head 与不可变事实。
+`accepted`（有限 C3）。在单 Binding key 的只读快照比较精确本地 head 与不可变事实。
+Provider 套件 154/154，两路独立审查 P1/P2 为 0，P3 余项见计划。
 
 [CT469 r36 Provider Binding 本地发行](plans/CT469_R36_PROVIDER_BINDING_ISSUANCE.md)
 `accepted`（有限 C3）。经五组前置比较后在单 key 提交 Binding 并验证恢复。

@@ -32,7 +32,8 @@
   见[当前收口路径](plans/contract_foundation/C2_C3_COMPLETION_PATH.md)。
 
 [CT483 r36 Evidence Trust 原子追溯](plans/CT483_R36_EVIDENCE_TRUST_ATOMIC_TRACE.md)
-`in_progress`（有限 C2）。逐项核证据检查、信任政策及相应签发与消费关系。
+`accepted`（有限 C2）。24 行区分证据检查、信任政策、装配授权与结果消费，核 35 条双向来源关系。
+独立复审 P1/P2 均为 0，P3 余项见计划。
 
 [CT482 r36 Contract 成员文件解析](plans/CT482_R36_CONTRACT_FILE_RESOLUTION.md)
 `accepted`（有限 C3）。从选定本地合成布局读取成员并核内容及内部引用。

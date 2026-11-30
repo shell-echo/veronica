@@ -1,7 +1,7 @@
 # 实施切片计划索引
 
 [CT483 r36 Evidence Trust 原子追溯](CT483_R36_EVIDENCE_TRUST_ATOMIC_TRACE.md)
-`in_progress`（有限 C2）。核证据检查、信任政策发行及消费和相应 proof 缺口。
+`accepted`（有限 C2）。24 行核证据检查、信任政策发行和消费及相应 proof 缺口。
 
 [CT482 r36 Contract 成员文件解析](CT482_R36_CONTRACT_FILE_RESOLUTION.md)
 `accepted`（有限 C3）。从选定的合成布局读取精确成员，再消费 CT481 关系。双版本各 20/20。

@@ -32,7 +32,8 @@
   见[当前收口路径](plans/contract_foundation/C2_C3_COMPLETION_PATH.md)。
 
 [CT495 r36 ContractArtifactGate 结果候选一致性](plans/CT495_R36_ARTIFACT_RESULT_COMPARISON.md)
-`in_progress`（有限 C3）。核候选、独立 issuer 观察、有效区间与同一次评估。
+`accepted`（有限 C3）。核候选、独立 issuer 观察、有效区间与同一次评估。
+两版 Python 各 47/47，独立复审 P1/P2 均为 0，P3 见计划。
 
 [CT494 r36 ContractArtifactGate 有界评估证据组合](plans/CT494_R36_CONTRACT_ARTIFACT_ASSESSMENT.md)
 `accepted`（有限 C3）。组合一次选定评估与六类可核判定，保留失败和未知。

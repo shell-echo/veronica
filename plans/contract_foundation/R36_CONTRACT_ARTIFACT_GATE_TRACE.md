@@ -68,6 +68,6 @@ ContractRevision 的精确 r36 输入、有序 ADR、主题选择、成员内容
 比较一项已选择合成评估与六类逐项验证。涉及 B5-W0469–0481、B5-W0483–0485 和
 B5-W0532–0539。原工作和案例仍为 `open` / `not_executed`，正式 Gate 单独验收。
 
-[CT495](../CT495_R36_ARTIFACT_RESULT_COMPARISON.md)（`in_progress`，有限 C3）
+[CT495](../CT495_R36_ARTIFACT_RESULT_COMPARISON.md)（`accepted`，有限 C3）
 比较定义指定的 issuer、内容及当次合成证据。关联 B5-W0469–0481、B5-W0483–0485、
 B5-W0539、B5-W0802。原工作和案例仍为 `open` / `not_executed`。

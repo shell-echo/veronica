@@ -1,7 +1,8 @@
 # C2/C3当前收口路径
 
 [CT495 ContractArtifactGate 结果候选一致性](../CT495_R36_ARTIFACT_RESULT_COMPARISON.md)
-`in_progress`（有限 C3）。以重新验证的证据核候选内容、逐项理由与精确 issuer。
+`accepted`（有限 C3）。以重新验证的证据核候选内容、逐项理由与精确 issuer。
+后继核结果的单一当前版本、历史与撤回。
 
 [CT494 ContractArtifactGate 有界评估证据组合](../CT494_R36_CONTRACT_ARTIFACT_ASSESSMENT.md)
 `accepted`（有限 C3）。把选定定义、内容、适用性和同一评估的六项判定接合。

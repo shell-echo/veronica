@@ -1,7 +1,7 @@
 # 实施切片计划索引
 
 [CT480 r36 ContractRevision 内容闭合比较](CT480_R36_CONTRACT_SUBJECT_CONTENT.md)
-`in_progress`（有限 C3）。核同一分支的 accepted r36/有序 ADR 和局部成员精确闭合。
+`accepted`（有限 C3）。核同一分支的 accepted r36/有序 ADR 和局部成员精确闭合。
 
 [CT479 r36 ContractArtifactGate 输入、证据与消费追溯](CT479_R36_CONTRACT_ARTIFACT_GATE_TRACE.md)
 `accepted`（有限 C2）。16 行关联 124 项既有工作，核同一 ContractRevision 的语义输入、正式 Gate 证据和依赖锁消费。

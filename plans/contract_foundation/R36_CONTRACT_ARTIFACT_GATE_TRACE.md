@@ -31,6 +31,6 @@ authority 和获准执行取得当前 passed ContractArtifactGate 结果及有�
 ApplicationDependencyLockGate 才有可验证前置。原工作和案例为 `open` 和
 `not_executed`。[收口板](CONTRACT_CLOSEOUT.md#固定剩余工作包与退出条件)
 
-[CT480](../CT480_R36_CONTRACT_SUBJECT_CONTENT.md)（`in_progress`，有限 C3）核
+[CT480](../CT480_R36_CONTRACT_SUBJECT_CONTENT.md)（`accepted`，有限 C3）核
 ContractRevision 的精确 r36 输入、有序 ADR、主题选择、成员内容闭合及版本。本片的
 成员为合成输入，实际 C4–C6 内容和 C7 结果仍按原阶段验收。

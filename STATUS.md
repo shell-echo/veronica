@@ -32,7 +32,8 @@
   见[当前收口路径](plans/contract_foundation/C2_C3_COMPLETION_PATH.md)。
 
 [CT480 r36 ContractRevision 内容闭合比较](plans/CT480_R36_CONTRACT_SUBJECT_CONTENT.md)
-`in_progress`（有限 C3）。核精确 r36/ADR、独立 Contract 选择和成员字节闭合。
+`accepted`（有限 C3）。核精确 r36/ADR、独立 Contract 选择和成员字节闭合。
+CPython 3.9.6 与 3.13.16 各通过 6/6，独立复审各 0/0/0。
 
 [CT479 r36 ContractArtifactGate 输入、证据与消费追溯](plans/CT479_R36_CONTRACT_ARTIFACT_GATE_TRACE.md)
 `accepted`（有限 C2）。16 行关联 124 项既有工作，核精确 Contract 主题、C7 证据与依赖锁入口。复审各 0/0/0。

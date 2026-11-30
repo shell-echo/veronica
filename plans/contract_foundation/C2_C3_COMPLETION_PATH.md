@@ -1,7 +1,7 @@
 # C2/C3当前收口路径
 
 [CT468 Provider Binding 发行前置](../CT468_R36_PROVIDER_BINDING_PREREQUISITES.md)
-`in_progress`（有限 C3）。比较 definition、投影、profiles、scope 与 basis 的精确前置。
+`accepted`（有限 C3）。比较 definition、投影、profiles、scope 与 basis 的精确前置，后继接本地发行。
 
 [CT467 Grant 发行与实际消费原子追溯](../CT467_R36_GRANT_ISSUANCE_CONSUMPTION_TRACE.md)
 `accepted`（有限 C2）。核两级 Grant 发行、计划目标、限制与实际消费，后继须核自身前驱与当前上游界限。

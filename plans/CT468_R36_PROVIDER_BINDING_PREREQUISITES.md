@@ -1,6 +1,6 @@
 # CT468 r36 Provider Binding 发行前置
 
-`in_progress`（有限 C3）。核同一拟发行 Binding 的五组精确前置，
+`accepted`（有限 C3）。核同一拟发行 Binding 的五组精确前置，
 以及 definition-bound basis 与其直接成员的一致性。
 
 ## 范围与权威
@@ -39,7 +39,12 @@ ADR-BP02-004-R2。接续 CT442、CT444、CT466，
 载体校验，原有入口的子串检查仍适用。
 复审补同一个精确 PortRevision 可由不同 Profile 共享，但对应 Digest 必须一致。
 
-## 候选验证
+## 验收
 
 CPython 3.13.16 / SQLite 3.53.1 的 Provider 套件通过 142/142，含 13 项
 定向回归。核九路径、五链接、七个既有工作及 `git diff --check`。
+
+两路复审 P1/P2/P3 均为 0/0/0。校验拒绝外部 namespace owner、
+scope 中后继引用、错 PortRevision/Profile 身份和相同 PortRevision 的
+冲突 Digest。合法标识可经结构化入口往返。无 P3 或实施偏差。原 C3 父与
+案例保 `open` / `not_executed`。正式发行、真实原源与实际消费仍待验。

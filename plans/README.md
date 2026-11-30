@@ -1,7 +1,7 @@
 # 实施切片计划索引
 
 [CT468 r36 Provider Binding 发行前置](CT468_R36_PROVIDER_BINDING_PREREQUISITES.md)
-`in_progress`（有限 C3）。核五组精确前置及 definition-bound basis 绑定。
+`accepted`（有限 C3）。核五组精确前置及 definition-bound basis 绑定。Provider 套件 142/142。
 
 [CT467 r36 Grant 发行与实际消费原子追溯](CT467_R36_GRANT_ISSUANCE_CONSUMPTION_TRACE.md)
 `accepted`（有限 C2）。14 行关联 186 个既有工作，核两级 Grant 发行、后继与实际消费。

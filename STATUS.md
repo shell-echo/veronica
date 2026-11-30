@@ -32,7 +32,8 @@
   见[当前收口路径](plans/contract_foundation/C2_C3_COMPLETION_PATH.md)。
 
 [CT478 r36 支持承诺、正式部署与生产批准追溯](plans/CT478_R36_KERNEL_SUPPORT_PRODUCTION_TRACE.md)
-`in_progress`（有限 C2）。核兼容承诺、正式激活、部署、就绪与生产批准的阶段和原输入。
+`accepted`（有限 C2）。12 行关联 50 项既有工作，核兼容承诺、正式激活、部署、就绪与生产批准。
+独立复审 P1/P2 均为 0。
 
 [CT477 r36 Kernel 冻结前置、决定与公共激活追溯](plans/CT477_R36_KERNEL_FREEZE_TRACE.md)
 `accepted`（有限 C2）。核八个前置、独立决定与公共激活。23 行关联 69 项原工作，独立复审 P1/P2 为 0。

@@ -1,7 +1,7 @@
 # C2 原r29基线、r30 Grant与r31 OAD有限增量
 
 [CT478 r36 支持承诺、正式部署与生产批准追溯](R36_KERNEL_FREEZE_TRACE.md#ct478-支持承诺正式部署与生产批准)
-`in_progress`（有限 C2）。连接 member12 的支持承诺、正式激活、部署就绪及生产批准。
+`accepted`（有限 C2）。连接 member12 的支持承诺、正式激活、部署就绪及生产批准。
 
 [CT477 r36 Kernel 冻结前置、决定与公共激活追溯](R36_KERNEL_FREEZE_TRACE.md)
 `accepted`（有限 C2）。按 member12 精确区分八个前置、Gate 评估、独立决定和公共激活。

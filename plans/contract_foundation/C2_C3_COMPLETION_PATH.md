@@ -1,7 +1,7 @@
 # C2/C3当前收口路径
 
 [CT478 支持承诺、正式部署与生产批准追溯](../CT478_R36_KERNEL_SUPPORT_PRODUCTION_TRACE.md)
-`in_progress`（有限 C2）。核 member12 正式激活、部署就绪、生产批准与兼容承诺。
+`accepted`（有限 C2）。核 member12 正式激活、部署就绪、生产批准与兼容承诺。
 
 [CT477 Kernel 冻结前置、决定与公共激活追溯](../CT477_R36_KERNEL_FREEZE_TRACE.md)
 `accepted`（有限 C2）。逐槽核八前置，再核独立决定、公共激活及失效要求。

@@ -1,6 +1,6 @@
 # CT478 r36 支持承诺、正式部署与生产批准追溯
 
-`in_progress`（有限 C2）。核 accepted r36 member12 后半的支持承诺、正式准入、
+`accepted`（有限 C2）。核 accepted r36 member12 后半的支持承诺、正式准入、
 部署、就绪与生产批准，接续 CT477 对冻结决定和公共激活的追溯。
 
 ## 范围与权威
@@ -20,3 +20,13 @@ result authority 与 BP05 Production Approval Authority 保各自职责。定位
 核原文区间、逐字引文、双向工作关联、路径、链接、`git diff --check` 和精确
 候选的独立语义及结构审查。权威漂移、语义歧义或 P1/P2 未闭时保留差异并停止
 接受。回滚使用新显式提交。偏差和 P3 余项随验收记录。
+
+## 验收
+
+核 12 行追溯、9 个逐字来源单元、50 项既有工作和 52 条双向直接关系。六路径、
+五链接与 `git diff --check` 通过。首审后分别明确已通过的 EvaluationGate、
+当前 satisfied EvaluationDecision，以及当前已通过的就绪结果和其有效证据。
+
+独立语义复审 P1/P2/P3 为 0/0/2，结构复审为 0/0/0。P3 余项为在正式准入
+行写明具体产品 Module 留待后续选择和内部面权利边界，以及在三个批准结果对应
+行补第 114 行定位。无偏差。原工作与案例为 `open` 和 `not_executed`。

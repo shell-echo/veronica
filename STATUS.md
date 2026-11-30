@@ -29,6 +29,9 @@
   决定的权威与实际应用的提交成员。后继核决定产生与读取、原来源认证及跨 owner 当前性。
   见[当前收口路径](plans/contract_foundation/C2_C3_COMPLETION_PATH.md)。
 
+[CT475 r36 Binding 生命周期决定的本地提交与读取](plans/CT475_R36_PROVIDER_BINDING_DECISION_STORE.md)
+`in_progress`（有限 C3）。核本地决定、唯一状态及待发布义务和只读当前记录。
+
 [CT474 r36 Binding 使用或撤销决定的原子追溯](plans/CT474_R36_PROVIDER_BINDING_DECISION_TRACE.md)
 `accepted`（有限 C2）。14 行关联 50 项既有工作，核独立决定、共同治理规则及下游消费。
 独立复审 P1/P2 均为 0，P3 余项见计划。

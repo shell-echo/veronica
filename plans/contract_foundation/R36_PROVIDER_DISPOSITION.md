@@ -252,6 +252,10 @@ CT471–CT473 只覆盖合成决定、有限投影内容和本地读取比较。
 原决定关系，确认共同治理规则适用范围后再编码扩展字段和行为。原工作、父义务
 及案例为 `open` / `not_executed`。
 
+[CT475](../CT475_R36_PROVIDER_BINDING_DECISION_STORE.md)（in_progress，有限 C3）关联
+PV-W063、PV-W069–070、PV-W078、PV-W109–110。单个有限决定日志核适用决定、唯一
+状态 revision/current slot 和待发布义务同提交。当前切点与历史回执分别读取。
+
 ## 已有子覆盖和具体 C3 后继
 
 [CT10](../../spec/contract/candidates/provider_v1/ENCODING.md)只证r27 normalized

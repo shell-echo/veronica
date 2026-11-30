@@ -1,5 +1,8 @@
 # C2/C3当前收口路径
 
+[CT475 Binding 生命周期决定的本地提交与读取](../CT475_R36_PROVIDER_BINDING_DECISION_STORE.md)
+`in_progress`（有限 C3）。接预选决定及其当前状态和待发布义务，核历史与当前读取。
+
 [CT474 Binding 使用或撤销决定的原子追溯](../CT474_R36_PROVIDER_BINDING_DECISION_TRACE.md)
 `accepted`（有限 C2）。核独立决定、共同治理规则、撤销和真正动作关口的适用边界。
 原决定的直接要求是生命周期决定、应用时的唯一状态 revision/current slot 和发布义务。

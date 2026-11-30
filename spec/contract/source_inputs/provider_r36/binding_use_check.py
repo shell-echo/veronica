@@ -43,6 +43,24 @@ class ProjectionSelection:
     observed: ProjectionInput
 
 
+def _decision_error(decision):
+    if (type(decision) is not Decision
+            or not prerequisites._ref(decision.ref, DECISION_KIND, owner=prerequisites.AUTHORITY)
+            or not prerequisites._ref(decision.binding, BINDING, owner=prerequisites.AUTHORITY)
+            or not prerequisites._digest(decision.prerequisite_checkpoint)
+            or not prerequisites._digest(decision.binding_checkpoint)
+            or type(decision.outcome) is not str
+            or decision.outcome not in {'use', 'revoked'}):
+        return 'typed-binding-use-decision'
+    try:
+        content = asdict(decision)
+        del content['ref']['digest']
+        valid_digest = decision.ref.digest == provider.digest(provider.canonical(content))
+    except (TypeError, ValueError):
+        valid_digest = False
+    return None if valid_digest else 'binding-use-decision-digest'
+
+
 def compare_for_new_use(store, *, expected_head, selected_inputs, observed_inputs,
                         selected_decision, observed_decision, decision):
     """Recheck the local Binding and independent decision and prerequisite premises."""
@@ -57,23 +75,9 @@ def compare_for_new_use(store, *, expected_head, selected_inputs, observed_input
     except (KeyError, RecursionError, TypeError, ValueError, sqlite3.Error):
         return Result('unresolved', 'binding-local-current')
 
-    if (type(decision) is not Decision
-            or not prerequisites._ref(decision.ref, DECISION_KIND, owner=prerequisites.AUTHORITY)
-            or not prerequisites._ref(decision.binding, BINDING, owner=prerequisites.AUTHORITY)
-            or not prerequisites._digest(decision.prerequisite_checkpoint)
-            or not prerequisites._digest(decision.binding_checkpoint)
-            or type(decision.outcome) is not str
-            or decision.outcome not in {'use', 'revoked'}):
-        return Result('unresolved', 'typed-binding-use-decision')
-
-    try:
-        content = asdict(decision)
-        del content['ref']['digest']
-        valid_digest = decision.ref.digest == provider.digest(provider.canonical(content))
-    except (TypeError, ValueError):
-        valid_digest = False
-    if not valid_digest:
-        return Result('unresolved', 'binding-use-decision-digest')
+    problem = _decision_error(decision)
+    if problem is not None:
+        return Result('unresolved', problem)
 
     for observation in (selected_decision, observed_decision):
         if (type(observation) is not prerequisites.Observation

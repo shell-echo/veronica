@@ -205,3 +205,13 @@ or observation cut outside the decision. Revocation blocks before projection
 comparison. The Binding and Projection journals are read independently and
 the result remains unresolved.
 [CT473](../../../../plans/CT473_R36_PROVIDER_BINDING_PROJECTION_USE.md)
+
+`binding_decision_store.BindingDecisionStore` records independently selected
+applied decisions for one immutable Binding and decision identity. Its local
+journal commits the decision revision, current slot and publication intent
+together. The local read compares an independently selected decision Ref and
+head and returns the matching decision and observation for that snapshot.
+The inherited journal checks support local recovery and replay. The fixture
+keeps real decision authority, source authentication, disclosure, publication
+and cross-owner currentness subject to their own evidence.
+[CT475](../../../../plans/CT475_R36_PROVIDER_BINDING_DECISION_STORE.md)

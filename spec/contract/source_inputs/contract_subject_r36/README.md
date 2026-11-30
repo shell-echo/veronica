@@ -102,3 +102,25 @@ python3 -B -m unittest contract_subject_r36.test_artifact_result
 ```
 
 [CT495](../../../../plans/CT495_R36_ARTIFACT_RESULT_COMPARISON.md)
+
+## Local result history
+
+`ResultStore` binds one fixture database to an exact definition, subject and
+designated issuer. The caller supplies an independently selected command and
+its observation. `record` reruns CT495 for each new issue or replacement.
+`revoke` compares the selected fixture command with the exact current result
+and checkpoint. It appends a revocation and preserves the prior result bytes.
+An exact request replay returns its original historical receipt.
+
+The journal uses a dedicated SQLite connection with explicit transactions.
+`read_current` checks the chosen result and checkpoint against the active local
+head and result validity window. `recover` reads a historical receipt by request
+and checkpoint. Both are local fixture reads. Current issuer and evidence
+verification for downstream consumption, actual authority and formal Gate
+results require separate evidence.
+
+```sh
+python3 -B -m unittest contract_subject_r36.test_artifact_result_store
+```
+
+[CT496](../../../../plans/CT496_R36_ARTIFACT_RESULT_HISTORY.md)

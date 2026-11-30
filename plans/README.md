@@ -1,5 +1,8 @@
 # 实施切片计划索引
 
+[CT496 r36 ContractArtifactGate 结果本地历史](CT496_R36_ARTIFACT_RESULT_HISTORY.md)
+`in_progress`（有限 C3）。核单日志的首发、唯一当前版本、历史和撤回。
+
 [CT495 r36 ContractArtifactGate 结果候选一致性](CT495_R36_ARTIFACT_RESULT_COMPARISON.md)
 `accepted`（有限 C3）。核独立候选、定义指定 issuer 和同一次评估证据。
 

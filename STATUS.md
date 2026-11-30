@@ -31,6 +31,9 @@
   来源认证、合法读取及跨 owner 当前性。
   见[当前收口路径](plans/contract_foundation/C2_C3_COMPLETION_PATH.md)。
 
+[CT496 r36 ContractArtifactGate 结果本地历史](plans/CT496_R36_ARTIFACT_RESULT_HISTORY.md)
+`in_progress`（有限 C3）。核同一定义、主体和发行者下的首发、替换、撤回和历史恢复。
+
 [CT495 r36 ContractArtifactGate 结果候选一致性](plans/CT495_R36_ARTIFACT_RESULT_COMPARISON.md)
 `accepted`（有限 C3）。核候选、独立 issuer 观察、有效区间与同一次评估。
 两版 Python 各 47/47，独立复审 P1/P2 均为 0，P3 见计划。

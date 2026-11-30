@@ -1,7 +1,7 @@
 # C2/C3当前收口路径
 
 [CT477 Kernel 冻结前置、决定与公共激活追溯](../CT477_R36_KERNEL_FREEZE_TRACE.md)
-`in_progress`（有限 C2）。逐槽核八前置，再核独立决定、公共激活及失效要求。
+`accepted`（有限 C2）。逐槽核八前置，再核独立决定、公共激活及失效要求。
 
 [CT476 Binding 使用时的当前决定读取](../CT476_R36_PROVIDER_BINDING_DECISION_CONSUMER.md)
 `accepted`（有限 C3）。把决定日志读取接到 Binding 和投影使用检查。

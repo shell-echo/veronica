@@ -32,7 +32,7 @@
   见[当前收口路径](plans/contract_foundation/C2_C3_COMPLETION_PATH.md)。
 
 [CT477 r36 Kernel 冻结前置、决定与公共激活追溯](plans/CT477_R36_KERNEL_FREEZE_TRACE.md)
-`in_progress`（有限 C2）。核八个前置、独立决定与公共激活的实际阶段和原工作。
+`accepted`（有限 C2）。核八个前置、独立决定与公共激活。23 行关联 69 项原工作，独立复审 P1/P2 为 0。
 
 [CT476 r36 Binding 使用时的当前决定读取](plans/CT476_R36_PROVIDER_BINDING_DECISION_CONSUMER.md)
 `accepted`（有限 C3）。从决定日志读取精确当前记录，随后核 Binding 和投影。

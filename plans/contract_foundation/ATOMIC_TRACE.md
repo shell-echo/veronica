@@ -1,7 +1,7 @@
 # C2 原r29基线、r30 Grant与r31 OAD有限增量
 
 [CT477 r36 Kernel 冻结前置、决定与公共激活追溯](R36_KERNEL_FREEZE_TRACE.md)
-`in_progress`（有限 C2）。按 member12 精确区分八个前置、Gate 评估、独立决定和公共激活。
+`accepted`（有限 C2）。按 member12 精确区分八个前置、Gate 评估、独立决定和公共激活。
 
 [CT325 BP01其余原父](R36_BP01_REMAINING.md)已接受793父/793工作/150来源和12条件guard
 有限C2，10文档拒绝/有限无Git及修正独立双审各0/0/0，两组P2闭；与CT309/Memory只组成原1105父的当前有限处置，不升全域/C3。

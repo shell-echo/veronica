@@ -54,3 +54,6 @@ scope 及拒绝关系，使用独立选择和可验证输入。原 BP03 策略�
 对应 B5-W0510、B5-W0519、B5-W0525、B5-W0802 与 B5-W0803。以前后本地政策
 读取及同一合成请求的 Handling 和 OAD 关系验证消费边界。原工作和案例仍为
 `open` 和 `not_executed`。
+
+[CT487 清单、Bundle 和数据约束追溯](R36_EVIDENCE_MANIFEST_BUNDLE_TRACE.md)
+细分实际装配、每个必需成员的封闭关系与当前保留/删节消费要求。

@@ -1,5 +1,8 @@
 # C2/C3当前收口路径
 
+[CT487 EvidenceManifest 与 EvidenceBundle 原子追溯](../CT487_R36_EVIDENCE_MANIFEST_BUNDLE_TRACE.md)
+`in_progress`（有限 C2）。逐项核身份、成员闭包、来源、权限和删节或删除约束。
+
 [CT486 Evidence Trust 的当前验证消费](../CT486_R36_EVIDENCE_TRUST_CURRENT_CONSUMPTION.md)
 `accepted`（有限 C3）。精确绑定两项访问观察，比较前后本地政策 head。
 后继核 Manifest、Bundle 和成员各自内容闭包与来源，从当前证据关系推进完整同版验收。

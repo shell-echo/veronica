@@ -22,6 +22,10 @@
   后继继续全域逐原子反查和 BP04 实际消费边界。
   见[当前收口路径](plans/contract_foundation/C2_C3_COMPLETION_PATH.md)。
 
+[CT464 r36 OAD 实际消费原子追溯](plans/CT464_R36_OAD_DISPATCH_BOUNDARY_TRACE.md)
+`in_progress`（有限 C2）。核普通操作从原 predicate 到实际消费的顺序、
+动作关口复核与 approval-use 历史。
+
 [CT463 r36 BP00 OAD 读取与 Grant 写入权威](plans/CT463_R36_BP00_OAD_READ_GRANT_OWNERSHIP_TRACE.md)
 `accepted`（有限 C2）。9 行关联 49 个既有工作，核独立原 source、读取责任、
 BP01 创建时提交的精确 Grant 引用及独立写入边界。独立复审 P1/P2 均为 0。

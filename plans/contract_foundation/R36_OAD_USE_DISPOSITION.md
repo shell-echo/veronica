@@ -269,6 +269,44 @@ OU36-AT-W09/W11、OU36-K11 与 OA-G42。以一次只读事务核有界的 exact 
 和已绑定的输入角色，拒绝已受限、被替代、非正向或不匹配的本地决定。
 真实原输入、合法读取及 BP04 实际消费继续按原条件验收。
 
+## CT464 普通操作的实际消费
+
+适用范围为需要 Handling 和最终 OAD 的普通读取或业务操作。执行方依动作
+分别为 BP01、BP02 或 BP04。下表把原阶段顺序、正向适用条件和单故障预期
+连到既有工作，供实际 BP04 consumer 的后继机器关系核对。
+[CT464 计划](../CT464_R36_OAD_DISPATCH_BOUNDARY_TRACE.md) ·
+[member04](../../spec/blueprint/revisions/veronica-blueprint-kernel-v1-revision-0036/04_SECURITY_TENANCY_AND_DATA_GOVERNANCE.md#L119) ·
+[member06](../../spec/blueprint/revisions/veronica-blueprint-kernel-v1-revision-0036/06_DATA_CONVERSATION_MEMORY_AND_DELETION_GOVERNANCE.md#L88) ·
+[member08](../../spec/blueprint/revisions/veronica-blueprint-kernel-v1-revision-0036/08_CONTROL_PLANE_RELIABILITY_AND_OPERABILITY.md#L60) ·
+[ADR-BP03-002-R2](../../spec/blueprint/revisions/veronica-blueprint-kernel-v1-revision-0036/DECISIONS.md#L1893)
+
+| 原条款 | 适用阶段和正常前置 | 单故障、未知或历史条件 | 既有工作 |
+|---|---|---|---|
+| member06 88–96 | 各适用原 predicate 的当前结果进入 Data Handling Authority 的精确 Handling | 缺适用原 predicate、顺序或绑定时保持拒绝或未决。未知适用性不能视为豁免 | OR-W0334 |
+| member06 93–99 | BP03 消费精确当前 Handling，再发行最终 OAD。该 OAD 的范围只可进一步收缩 | 单独 Handling、较旧 Handling 或扩大 scope 的 OAD 均无法形成正向授权 | OR-W0335 / OR-W0337 / OR-W0338 |
+| member06 98–103 | privacy、lifecycle、export 各自先判定。classification、consent、visibility、authorization、retention、content safety 和 export eligibility 各有原前置 | 用最终 OAD 自证原 predicate，或用一个已通过的 predicate 替代另一项或不同 purpose 时拒绝 | OR-W0340–OR-W0349 |
+| member04 469–478；member06 134–141 | B 的合法披露按它自己的 Handling 和独立读取条件验收，普通操作使用自己的 Handling 和最终 OAD | 已经合法读取的 native denied 或 unresolved 决定保持原结果。普通消费仍核原结果和每项当前输入 | OR-W0351 / OR-W0352 / OU36-AT-W11 |
+| member04 119–140；member06 94–102；member08 60–64 | 每次实际副作用派发由执行方在本次动作关口核唯一当前 authorized OAD、精确目标与操作边界、自己的 Handling 和全部适用当前原输入 | 缺失、过期、撤销、被替代、冲突、越权或错 lineage/工作/Run/操作/目标时，依原原因阻新消费 | OR-W0336 / OR-W0339 / OR-W0353 / OU36-AT-W09 |
+| member04 489–505 | BP03 自身的完整 committed cut 支持核该 OAD 当时的本地限制和后继。原 grant、执行、Provider、Handling、policy/time/use 等分别向原 owner 复核 | 本地 cut 之后可能有新限制。任一原输入撤销、漂移或顺序不可证时阻新消费 | OR-W0327–OR-W0329 / OU36-AT-W11 |
+| member04 500–508；member06 137–142 | 在各自实际披露或消费点验证适用事实和顺序，跨 owner 的声明凭各自原依据 | 读取 cut 无法证明跨 owner 事务、Lease、one-use admission 或物理 fence；初始 WorkOrder/root 保原 admission 路径 | OR-W0330–OR-W0333 / OR-W0354 / OR-W0355 |
+| member04 817–826、838–844、855、859；R2 1893–1899、1910、1914 | finite-use 与已授权 OAD 在 BP03 分配关口同提交。已提交后丢回复时重放原处置和义务，每次实际派发仍重验 | 发行关口无法证明原 grant/source 撤销的顺序时保 denied 或 unresolved。重放不重复 consume 或授予新的派发权限 | OU36-K07 / OU36-K08 / OU36-K11 / OU36-A06 / OU36-A10 |
+| member04 832–844、858；member08 115–141；R2 1893–1899、1913 | BP04 传播、归并实际观察并写自己的派发知识。原 approval-use 状态由 BP03 保有 | 派发失败、超时、取消、仍未知时保留已消耗用量。未知派发须按适用的未发出证明、外部幂等或显式对账规则限制重试 | OU36-K10 / OU36-K11 / OU36-A09 |
+
+CT458 能从同一 SQLite 读取快照重验 exact OAD Ref、actor、操作边界、
+payload Digest、被绑定原输入的选择及本地限制。CT350 用各自的私有限定
+类型记录 attempt/observation/reconciliation，当前 `oad_ref` 是文本，
+`oad_status` 是受保护前置值。后续组合须证明 BP04 的独立消费选择与 BP03
+精确 Ref（issuer、identity、revision、Digest）、lineage、actor 和 payload
+的一致性，并于每次动作重新取得和检查当前原输入。成功的本地检查和 BP04
+attempt 记录仅供各自范围内使用。B 的实际披露、跨 owner 顺序、物理 fencing
+及作用、真实 source/current 和运行 Gate 继续按各自条件验收。
+[CT350](../CT350_R36_DISPATCH_KNOWLEDGE_COMPOSITION.md) ·
+[CT458](../CT458_R36_OAD_LOCAL_CONSUMER_CHECK.md) ·
+[r31 OAD 工作](traceability/r36_r31_oad_work.csv) ·
+[r31 OAD 来源](traceability/r36_r31_oad_sources.csv) ·
+[r36 OAD/use 工作](traceability/r36_oad_use_work.csv) ·
+[r36 OAD/use 来源](traceability/r36_oad_use_sources.csv)
+
 ## A1–A15与旧证据
 
 work表逐条保留member04:850–864与BP03-002-R2:1905–1919的同一15要求，各自

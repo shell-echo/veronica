@@ -1,7 +1,8 @@
 # C2/C3当前收口路径
 
 [CT493 ContractArtifactGate 定义与适用性输入](../CT493_R36_CONTRACT_ARTIFACT_GATE_INPUTS.md)
-`in_progress`（有限 C3）。比较选定 Gate 输入、合成 Contract checkpoint 和 required 适用性。
+`accepted`（有限 C3）。比较选定 Gate 输入、合成 Contract checkpoint 和 required 适用性。
+后继核精确执行输入、各必需判定的有据处置和证据组合。
 
 [CT492 Gate 定义与适用性原子追溯](../CT492_R36_GATE_DEFINITION_APPLICABILITY_TRACE.md)
 `accepted`（有限 C2）。核定义组件、独立适用性、预选 policy 与来源缺口。

@@ -32,7 +32,8 @@
   见[当前收口路径](plans/contract_foundation/C2_C3_COMPLETION_PATH.md)。
 
 [CT493 r36 ContractArtifactGate 定义与适用性输入](plans/CT493_R36_CONTRACT_ARTIFACT_GATE_INPUTS.md)
-`in_progress`（有限 C3）。核选定定义、适用性及精确合成 Contract 成员内容。
+`accepted`（有限 C3）。核选定定义、适用性及精确合成 Contract 成员内容。
+两版 Python 各 26/26，独立审查 P1/P2 均为 0，P3 见计划。
 
 [CT492 r36 Gate 定义与适用性原子追溯](plans/CT492_R36_GATE_DEFINITION_APPLICABILITY_TRACE.md)
 `accepted`（有限 C2）。核 20 个工作及 38 条双向关系，覆盖定义、适用性、evaluator 与 Result Authority。

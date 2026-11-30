@@ -35,6 +35,6 @@
 原工作与案例仍为 `open` 和 `not_executed`。[CT479](R36_CONTRACT_ARTIFACT_GATE_TRACE.md) ·
 [证据信任追溯](R36_EVIDENCE_TRUST_ATOMIC_TRACE.md)
 
-[CT493](../CT493_R36_CONTRACT_ARTIFACT_GATE_INPUTS.md)（`in_progress`，有限 C3）
+[CT493](../CT493_R36_CONTRACT_ARTIFACT_GATE_INPUTS.md)（`accepted`，有限 C3）
 对应 B5-W0451–0468 与 B5-W0532–0538。仅核独立选定 ContractArtifactGate 的定义、
 合成内容和适用性输入。原工作与案例仍为 `open` 和 `not_executed`。

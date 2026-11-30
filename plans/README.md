@@ -1,7 +1,7 @@
 # 实施切片计划索引
 
 [CT493 r36 ContractArtifactGate 定义与适用性输入](CT493_R36_CONTRACT_ARTIFACT_GATE_INPUTS.md)
-`in_progress`（有限 C3）。核选定 Gate 定义、独立适用性及精确合成 Contract 内容。
+`accepted`（有限 C3）。核选定 Gate 定义、独立适用性及精确合成 Contract 内容。
 
 [CT492 r36 Gate 定义与适用性原子追溯](CT492_R36_GATE_DEFINITION_APPLICABILITY_TRACE.md)
 `accepted`（有限 C2）。20 项工作核定义、独立适用性及执行前 policy 的精确权威输入。

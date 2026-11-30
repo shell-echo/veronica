@@ -1,5 +1,8 @@
 # 实施切片计划索引
 
+[CT470 r36 Provider Binding 本地当前性复核](CT470_R36_PROVIDER_BINDING_LOCAL_CURRENT.md)
+`in_progress`（有限 C3）。在同一个只读切点校验已发行 Binding 与独立选定的本地 head。
+
 [CT469 r36 Provider Binding 本地发行](CT469_R36_PROVIDER_BINDING_ISSUANCE.md)
 `accepted`（有限 C3）。接通已核的精确前置、单 key 事务和历史恢复。Provider 套件 149/149。
 

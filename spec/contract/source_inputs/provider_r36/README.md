@@ -165,3 +165,12 @@ remain unresolved and unusable. Actual source authentication, read authority,
 other owners' currentness and ordering, physical persistence, publication,
 and the separate lifecycle and activation decisions require their own evidence.
 [CT469](../../../../plans/CT469_R36_PROVIDER_BINDING_ISSUANCE.md)
+
+`BindingStore.compare_local_current` compares an independently selected exact
+head (revision and event Digest) and whole-fact Digest against the validated
+current record in one read-only transaction. It rejects missing or damaged
+history, a prior revision, or conflicting content. The match yields an opaque
+checkpoint for that snapshot and leaves usability unresolved. Original-source
+authentication, lawful reads and an explicit BP02 lifecycle decision are
+separate prerequisites for new use.
+[CT470](../../../../plans/CT470_R36_PROVIDER_BINDING_LOCAL_CURRENT.md)

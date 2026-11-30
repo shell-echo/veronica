@@ -26,6 +26,9 @@
   前置和本地发行。后继验证独立来源读取、真实当前性与使用决定。
   见[当前收口路径](plans/contract_foundation/C2_C3_COMPLETION_PATH.md)。
 
+[CT470 r36 Provider Binding 本地当前性复核](plans/CT470_R36_PROVIDER_BINDING_LOCAL_CURRENT.md)
+`in_progress`（有限 C3）。在单 Binding key 的只读快照比较精确本地 head 与不可变事实。
+
 [CT469 r36 Provider Binding 本地发行](plans/CT469_R36_PROVIDER_BINDING_ISSUANCE.md)
 `accepted`（有限 C3）。经五组前置比较后在单 key 提交 Binding 并验证恢复。
 Provider 套件 149/149，独立审查各 0/0/0。

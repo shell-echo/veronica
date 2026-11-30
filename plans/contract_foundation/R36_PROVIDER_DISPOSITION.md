@@ -197,6 +197,10 @@ PV-W063–070 与 PV-W079–083。把五组前置的独立选定与观察绑定�
 事务，核精确前驱、不可变引用、原待发布义务及历史恢复。原来源、合法读、
 物理提交、实际发布和独立使用决定仍待验收。
 
+[CT470](../CT470_R36_PROVIDER_BINDING_LOCAL_CURRENT.md)（in_progress，有限 C3）关联
+PV-W063、PV-W066、PV-W069–070。从单 Binding key 的完整本地日志比较独立选定的
+当前事件及不可变事实。原来源、合法读与独立使用决定分别验收。
+
 ## 已有子覆盖和具体 C3 后继
 
 [CT10](../../spec/contract/candidates/provider_v1/ENCODING.md)只证r27 normalized

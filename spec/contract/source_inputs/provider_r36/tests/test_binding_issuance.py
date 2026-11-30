@@ -96,6 +96,86 @@ class BindingIssuanceTests(unittest.TestCase):
         self.assertEqual(recovered, replace(first, historical_retry=True))
         self.assertEqual(self.snapshot(), before)
 
+    def test_compare_local_current_on_read_only_connection(self):
+        receipt = self.issue()
+        before = self.snapshot()
+        self.db.execute('PRAGMA query_only=1')
+        store = BindingStore(self.db, self.key)
+        checked = store.compare_local_current(
+            expected_head=receipt.head, expected_fact_digest=receipt.fact_digest,
+        )
+        self.assertEqual(checked.checkpoint, provider.digest(provider.canonical({
+            'profile': 'provider-binding-local-current-v1',
+            'key': self.key,
+            'revision': 'v1',
+            'event_digest': receipt.head.event_digest,
+            'fact_digest': provider.digest(self.selected.binding),
+        })))
+        self.assertTrue(checked.unresolved)
+        self.assertFalse(checked.usable)
+        recovered = store.recover('first', expected=self.selected, actual=self.selected,
+                                  predecessor=None, expected_head=receipt.head)
+        self.assertEqual(recovered, replace(receipt, historical_retry=True))
+        self.assertEqual(self.snapshot(), before)
+
+    def test_compare_local_current_requires_exact_event_and_fact(self):
+        digest = provider.digest(self.selected.binding)
+        made_up_head = Head('v1', 'sha256:' + 'c' * 64)
+        with self.assertRaisesRegex(ValueError, 'binding-current-head-mismatch'):
+            self.store.compare_local_current(expected_head=made_up_head, expected_fact_digest=digest)
+
+        receipt = self.issue()
+        cases = (
+            (None, digest, 'binding-current-selection'),
+            (made_up_head, digest, 'binding-current-head-mismatch'),
+            (receipt.head, 'unknown', 'binding-current-fact-digest'),
+            (receipt.head, 'sha256:' + 'c' * 64, 'binding-current-fact-mismatch'),
+        )
+        for head, fact_digest, reason in cases:
+            with self.subTest(reason=reason), self.assertRaisesRegex(ValueError, reason):
+                self.store.compare_local_current(expected_head=head, expected_fact_digest=fact_digest)
+        self.assertFalse(self.db.in_transaction)
+
+    def test_compare_local_current_rejects_historical_binding_after_successor(self):
+        first = self.issue()
+        checked = self.store.compare_local_current(
+            expected_head=first.head, expected_fact_digest=first.fact_digest,
+        )
+        second = self.issue(successor(self.selected, 'two'), request='second', predecessor=first.head)
+        with self.assertRaisesRegex(ValueError, 'binding-current-head-mismatch'):
+            self.store.compare_local_current(
+                expected_head=first.head, expected_fact_digest=first.fact_digest,
+            )
+        current = self.store.compare_local_current(
+            expected_head=second.head, expected_fact_digest=second.fact_digest,
+        )
+        self.assertNotEqual(current.checkpoint, checked.checkpoint)
+        self.assertEqual(self.store.recover('first', expected=self.selected, actual=self.selected,
+                                            predecessor=None, expected_head=second.head),
+                         replace(first, historical_retry=True))
+
+    def test_compare_local_current_rejects_missing_publication(self):
+        receipt = self.issue()
+        self.db.execute('DELETE FROM main.definition_publication')
+        with self.assertRaisesRegex(ValueError, 'definition-history-publication'):
+            self.store.compare_local_current(
+                expected_head=receipt.head, expected_fact_digest=receipt.fact_digest,
+            )
+        self.assertFalse(self.db.in_transaction)
+
+    def test_compare_local_current_rejects_a_different_binding_key(self):
+        receipt = self.issue()
+        fact = json.loads(self.selected.binding)
+        fact['identity']['local_identity'] = 'other-binding'
+        key = provider.key(fact)
+        other = BindingStore(self.open(), key, create=True)
+        inputs = replace(self.selected, binding=provider.canonical(fact))
+        other.issue('first', expected=inputs, actual=inputs, predecessor=None)
+        with self.assertRaisesRegex(ValueError, 'binding-current-head-mismatch'):
+            other.compare_local_current(
+                expected_head=receipt.head, expected_fact_digest=receipt.fact_digest,
+            )
+
     def test_same_request_with_different_current_checkpoint_conflicts(self):
         first = self.issue()
         self.assertEqual(self.issue(), replace(first, historical_retry=True))

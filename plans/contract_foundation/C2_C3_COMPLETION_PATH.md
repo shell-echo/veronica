@@ -1,5 +1,8 @@
 # C2/C3当前收口路径
 
+[CT470 Provider Binding 本地当前性复核](../CT470_R36_PROVIDER_BINDING_LOCAL_CURRENT.md)
+`in_progress`（有限 C3）。对已发行的精确 Binding 核单 key 的只读当前切点。
+
 [CT469 Provider Binding 本地发行](../CT469_R36_PROVIDER_BINDING_ISSUANCE.md)
 `accepted`（有限 C3）。核独立 key 的五成员事务、后继与历史恢复。可信原当前输入与使用决定待后继。
 

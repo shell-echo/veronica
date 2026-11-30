@@ -1,14 +1,21 @@
 """Finite owner-local Provider Binding issuance using the selected prerequisites."""
 
-from dataclasses import replace
+from dataclasses import dataclass, field, replace
 import json
 
 import binding_prerequisites as prerequisites
-from definition_issuance import AUTHORITY, _LocalIssuanceStore
+from definition_issuance import AUTHORITY, _check_head, _digest, _LocalIssuanceStore
 import provider
 
 
 BINDING = 'ProviderBindingRef'
+
+
+@dataclass(frozen=True)
+class LocalCurrent:
+    checkpoint: str
+    unresolved: bool = field(default=True, init=False)
+    usable: bool = field(default=False, init=False)
 
 
 def _read_ref(text, kind, owner):
@@ -91,3 +98,22 @@ class BindingStore(_LocalIssuanceStore):
         """Return a historical receipt from the selected local journal head."""
         raw, checkpoint = self._inputs(expected, actual)
         return self._recover(request, checkpoint, raw, predecessor, expected_head)
+
+    def compare_local_current(self, *, expected_head, expected_fact_digest):
+        """Compare one exact selection against the current owner-local snapshot."""
+        _check_head(expected_head)
+        provider.need(expected_head is not None, 'binding-current-selection')
+        provider.need(_digest(expected_fact_digest), 'binding-current-fact-digest')
+        with self._transaction(write=False):
+            head, fact, _ = self._snapshot()
+            provider.need(head == expected_head, 'binding-current-head-mismatch')
+            fact_digest = provider.digest(provider.canonical(fact))
+            provider.need(fact_digest == expected_fact_digest, 'binding-current-fact-mismatch')
+            checkpoint = provider.digest(provider.canonical({
+                'profile': 'provider-binding-local-current-v1',
+                'key': json.loads(self._key),
+                'revision': head.revision,
+                'event_digest': head.event_digest,
+                'fact_digest': fact_digest,
+            }))
+            return LocalCurrent(checkpoint)

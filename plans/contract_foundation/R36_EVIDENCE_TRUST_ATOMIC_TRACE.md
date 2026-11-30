@@ -50,7 +50,7 @@ scope 及拒绝关系，使用独立选择和可验证输入。原 BP03 策略�
 对应 B5-W0520 与 B5-W0802。本地日志验证选定变更命令和当前 BP03 输入的匹配、
 单 head 和旧请求的精确历史恢复。工作和案例仍为 `open` 和 `not_executed`。
 
-[CT486](../CT486_R36_EVIDENCE_TRUST_CURRENT_CONSUMPTION.md)（`in_progress`，有限 C3）
+[CT486](../CT486_R36_EVIDENCE_TRUST_CURRENT_CONSUMPTION.md)（`accepted`，有限 C3）
 对应 B5-W0510、B5-W0519、B5-W0525、B5-W0802 与 B5-W0803。以前后本地政策
 读取及同一合成请求的 Handling 和 OAD 关系验证消费边界。原工作和案例仍为
 `open` 和 `not_executed`。

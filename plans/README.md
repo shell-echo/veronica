@@ -1,7 +1,7 @@
 # 实施切片计划索引
 
 [CT487 r36 EvidenceManifest 与 EvidenceBundle 原子追溯](CT487_R36_EVIDENCE_MANIFEST_BUNDLE_TRACE.md)
-`in_progress`（有限 C2）。核一个结果的证据标识、来源、内容闭包、权限与可用性。
+`accepted`（有限 C2）。26 项原工作核一个结果的证据标识、来源、内容闭包与权限。
 
 [CT486 r36 Evidence Trust 的当前验证消费](CT486_R36_EVIDENCE_TRUST_CURRENT_CONSUMPTION.md)
 `accepted`（有限 C3）。把政策本地当前读取及两项独立访问观察接到一次验证。

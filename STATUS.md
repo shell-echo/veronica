@@ -32,7 +32,8 @@
   见[当前收口路径](plans/contract_foundation/C2_C3_COMPLETION_PATH.md)。
 
 [CT487 r36 EvidenceManifest 与 EvidenceBundle 原子追溯](plans/CT487_R36_EVIDENCE_MANIFEST_BUNDLE_TRACE.md)
-`in_progress`（有限 C2）。核证据清单、解析、装配及删除后的消费条件。
+`accepted`（有限 C2）。核 26 个原父、29 条双向来源关系，覆盖证据清单、解析、装配和删除后消费。
+两路独立审查 P1/P2 均为 0，P3 见计划。
 
 [CT486 r36 Evidence Trust 的当前验证消费](plans/CT486_R36_EVIDENCE_TRUST_CURRENT_CONSUMPTION.md)
 `accepted`（有限 C3）。把当前政策、本次 Handling 与 OAD 观察接到具体验证。

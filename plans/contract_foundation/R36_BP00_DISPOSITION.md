@@ -139,7 +139,7 @@ Operation Authorization allocation 单独规定 OAD 和 approval-use 的共同 k
 | 70–73 | A 保留封闭控制读取，B 核原生 OAD 表示的完整 Handling 和 current。普通 operation 沿原 predicate→Handling→final OAD→executor | 同 host 不能合并 owner，正向 Handling 不能代另一原输入。该 profile 不新增 Kernel type、公开面、业务 grant 或真实 source service | OR-W0004–OR-W0007 / OR-W0152 |
 | 77–79 | BP03 grant key 包含 grant domain、适用产品 lineage 和 exact WorkOrder identity。BP01 执行用自身 key | 即便 WorkOrder identity 相同，仍拒绝跨域 key 互换 | RG-W0020–RG-W0023 |
 | 79–81 | 同一 BP03 key 下一个 WorkOrder grant 和每个 AgentRun grant 有独立 current slot | 不用一个 WorkOrder 全局头替代兄弟 Run grant 的当前状态 | RG-W0024 / RG-W0025 |
-| 81–84 | BP01 独占执行身份 claim 及 WorkOrder/root 或 child 创建。BP03 只提交 grant 事实 | 每个 owner 只写自己的事实，共享进程或存储不合并事务 | RG-W0003 / RG-W0004 |
+| 81–84 | BP01 独占执行身份 claim，创建 WorkOrder/root 或 child 时在同一事务提交对应已发行的精确 Grant revision 引用。BP03 独占 Grant 事实写入 | 缺少创建分支对应的精确 Grant 引用时不得提交创建。每个 owner 只写自己的事实，共享进程或存储不合并事务 | RG-W0003 / RG-W0004 / RG-W0138（WorkOrder/root 引用。child 依据 member01 第 82 行） |
 | 84–86 | planned-target 按 member04 的顺序与原 source 条件处理。Grant key 与 Operation Authorization allocation key 分开。后者承载本地 OAD/current 与 approval-use 串行 | 不从原 grant key 或共址推 use writer，不把未来目标或授权作为自己的前置 | RG-W0236 / OU36-K01 / OU36-K03 |
 
 OR-W0001–0008 与 OR-W0042 等从 [OAD 工作表](traceability/r36_r31_oad_work.csv)

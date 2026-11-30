@@ -1,7 +1,8 @@
 # C2/C3当前收口路径
 
 [CT491 删节证据与保留证明](../CT491_R36_REDACTED_EVIDENCE_PROOF.md)
-`in_progress`（有限 C3）。保留原处置，核删除后证明闭包及消费权限前置。
+`accepted`（有限 C3）。保留原处置，核删除后证明闭包及消费权限前置。
+后继核 Gate 定义、适用性及具体的 evaluator 和 issuer 输入。
 
 [CT490 受保护证据引用解析](../CT490_R36_PROTECTED_EVIDENCE_RESOLUTION.md)
 `accepted`（有限 C3）。比较保护引用闭包，逐项检查授权及返回字节。

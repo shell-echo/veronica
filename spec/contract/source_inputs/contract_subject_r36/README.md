@@ -18,3 +18,22 @@ python3 -B -m unittest contract_subject_r36.test_subject
 ```
 
 [CT480](../../../../plans/CT480_R36_CONTRACT_SUBJECT_CONTENT.md)
+
+## Internal member references
+
+`compare_member_references` first runs the exact subject comparison. It then
+reads references from the same selected bytes. The synthetic JSON profile uses
+ASCII, sorted object keys, compact separators, and a 1024-byte per-record limit.
+Each record includes its profile, role, and name. A fixture points to a schema.
+A conformance declaration points to a fixture and the same schema used by that
+fixture. Each target has an exact role, name, and digest. Every selected schema
+and fixture is reachable from a conformance declaration within this profile.
+The result is a fixture comparison checkpoint. Schema semantics, the actual
+member resolver, complete Contract closure, and Conformance execution require
+their own verification.
+
+```sh
+python3 -B -m unittest contract_subject_r36.test_subject contract_subject_r36.test_member_references
+```
+
+[CT481](../../../../plans/CT481_R36_CONTRACT_MEMBER_REFERENCES.md)

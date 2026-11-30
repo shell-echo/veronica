@@ -31,6 +31,9 @@
   来源认证、合法读取及跨 owner 当前性。
   见[当前收口路径](plans/contract_foundation/C2_C3_COMPLETION_PATH.md)。
 
+[CT481 r36 Contract 成员内部引用](plans/CT481_R36_CONTRACT_MEMBER_REFERENCES.md)
+`in_progress`（有限 C3）。核选定合成成员内部的精确引用与可达性。
+
 [CT480 r36 ContractRevision 内容闭合比较](plans/CT480_R36_CONTRACT_SUBJECT_CONTENT.md)
 `accepted`（有限 C3）。核精确 r36/ADR、独立 Contract 选择和成员字节闭合。
 CPython 3.9.6 与 3.13.16 各通过 6/6，独立复审各 0/0/0。

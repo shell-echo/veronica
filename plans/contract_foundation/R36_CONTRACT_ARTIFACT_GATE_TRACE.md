@@ -34,3 +34,15 @@ ApplicationDependencyLockGate 才有可验证前置。原工作和案例为 `ope
 [CT480](../CT480_R36_CONTRACT_SUBJECT_CONTENT.md)（`accepted`，有限 C3）核
 ContractRevision 的精确 r36 输入、有序 ADR、主题选择、成员内容闭合及版本。本片的
 成员为合成输入，实际 C4–C6 内容和 C7 结果仍按原阶段验收。
+
+[CT481](../CT481_R36_CONTRACT_MEMBER_REFERENCES.md)（`in_progress`，有限 C3）
+复用下列工作行，核封装通过后的合成成员内部关系。各行仍为 `open` 和 `not_executed`。
+
+| 原父 | 工作 | 阶段 | 本片可证明范围 |
+|---|---|---|---|
+| O-05-0364 | B5-W0317 | subject-branches | 合成 schema 由精确角色、名称和 Digest 关联，正式 schema 与闭包待验。 |
+| O-05-0365 | B5-W0318 | subject-branches | 选定 fixture 指向 schema 且由 conformance 引用，正式 Fixture 集待验。 |
+| O-05-0366 | B5-W0319 | subject-branches | 选定 conformance 声明指向精确 fixture 与 schema，正式套件及执行待验。 |
+| O-05-0442 | B5-W0395 | subject-branches | 拒绝引用错角色、缺失目标、摘要或 schema 关系错配，外部 resolver 待验。 |
+| O-05-0445 | B5-W0398 | subject-branches | 每个选定 schema 和 fixture 须能从选定 conformance 声明到达，实际全域闭包待验。 |
+| O-05-0846 | B5-W0799 | subject-branches | 复用精确分支与字节前置，再核本 profile 的内部关系，来源权威和正式 resolver 待验。 |

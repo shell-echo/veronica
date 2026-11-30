@@ -6,9 +6,9 @@ import unittest
 
 import test_consumer as fixtures
 
-sys.path.insert(0, str(Path(__file__).resolve().parents[2]))
+sys.path.insert(0, str(Path(__file__).resolve().parents[2] / 'dispatch_r36'))
 try:
-    from dispatch_r36.dispatch import AuthorityInputs, LINEAGE, Reconciliation, Request
+    from dispatch import AuthorityInputs, LINEAGE, Reconciliation, Registry, Request
     from dispatch_preparation import LocalOADRegistry
 finally:
     sys.path.pop(0)
@@ -50,6 +50,7 @@ class DispatchPreparationTests(unittest.TestCase):
 
     def test_new_attempt_composes_two_checks_without_granting_an_effect(self):
         registry, request = self.prepare()
+        self.assertIsInstance(registry, Registry)
         before = self.local.snapshot()
 
         prepared = registry.begin(request, **self.arguments)
@@ -143,3 +144,26 @@ class DispatchPreparationTests(unittest.TestCase):
         self.assertEqual(registry.begin(request, **self.arguments).reason, 'dispatch-oad-history-unavailable')
         self.assertEqual(registry.knowledge()['attempts'], ())
         self.assertFalse(self.local.db.in_transaction)
+
+    def test_malformed_history_payload_fails_closed_at_dispatch_preparation(self):
+        db = self.local.db
+        ordinal, raw = db.execute(
+            'SELECT ordinal, event FROM main.approval_events ORDER BY ordinal LIMIT 1',
+        ).fetchone()
+        malformed = json.loads(raw)
+        malformed['command']['reservation']['boundary'] = None
+        invalid_events = (
+            json.dumps(malformed).encode('ascii'),
+            b'1' * 5_000,
+            b'[' * 4_000 + b']' * 4_000,
+        )
+        for invalid in invalid_events:
+            with self.subTest(prefix=invalid[:16]):
+                db.execute('UPDATE main.approval_events SET event=? WHERE ordinal=?', (invalid, ordinal))
+                registry, request = self.prepare()
+                before = registry.knowledge()
+                result = registry.apply(request, **self.arguments)
+                self.assertEqual((result.state, result.reason),
+                                 ('unresolved', 'dispatch-oad-history-unavailable'))
+                self.assertEqual(registry.knowledge(), before)
+                self.assertFalse(db.in_transaction)

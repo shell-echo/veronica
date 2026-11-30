@@ -21,11 +21,11 @@ fencing/事务、transport、运行 Gate 和 C4–C7 按各自条件验收。
 
 ## 所有权、验证、停止和回滚
 
-主会话唯一 writer。九路径白名单为本计划、`STATUS.md`、`plans/README.md`、
+主会话唯一 writer。十路径白名单为本计划、`STATUS.md`、`plans/README.md`、
 `plans/contract_foundation/C2_C3_COMPLETION_PATH.md`、
 `plans/contract_foundation/R36_OAD_USE_DISPOSITION.md`，以及
 `spec/contract/source_inputs/` 下的 `dispatch_r36/dispatch.py`、
-`approval_use_r36/dispatch_preparation.py`、
+`approval_use_r36/dispatch_preparation.py`、`approval_use_r36/reservation_store.py`、
 `approval_use_r36/tests/test_dispatch_preparation.py`、`approval_use_r36/README.md`。
 
 实跑原 Dispatch launcher 和 CPython 3.13.16 / SQLite 3.53.1 的 approval-use
@@ -35,8 +35,12 @@ fencing/事务、transport、运行 Gate 和 C4–C7 按各自条件验收。
 保留差异，停止受影响验收。回滚用新显式提交。原工作和案例状态按原表，
 偏差和余项随验收记录。
 
+首审发现历史解码对部分损坏结构抛出底层异常。修订白名单加入 BP03 日志解码
+位置，仅归一损坏历史读取结果。验证增加不可恢复结构、超大整数与深层
+嵌套输入的拒绝和只读回滚检查。
+
 ## 候选验证
 
-CPython 3.13.16 / SQLite 3.53.1 的 approval-use 98/98，含 7 项组合回归。
-原 Dispatch launcher 23/23。核九路径、五个新增本地链接、五个原工作及
+CPython 3.13.16 / SQLite 3.53.1 的 approval-use 99/99，含 8 项组合回归。
+原 Dispatch launcher 在 Python 3.9.6 为 23/23。核十路径、五个新增本地链接、五个原工作及
 `git diff --check`。原 C3 父和案例状态为 `open` / `not_executed`。

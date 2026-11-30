@@ -565,7 +565,9 @@ class ReservationStore:
                           'history-reservation-command')
                     _need(reservation_id not in reservations, 'history-reservation-claim')
                     expected, receipt = _event(self._wire_key, command, history[-1], grants.get(grant_key))
-            except (KeyError, TypeError, UnicodeError, json.JSONDecodeError) as exc:
+            except ReservationRejected:
+                raise
+            except (AttributeError, KeyError, RecursionError, TypeError, ValueError) as exc:
                 raise ReservationRejected('history-event') from exc
             _need(raw == expected, 'history-event')
             history.append(receipt.checkpoint)

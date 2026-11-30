@@ -6,7 +6,7 @@ import json
 import sqlite3
 
 import consumer
-from dispatch_r36.dispatch import LINEAGE, Registry, Request
+from dispatch import LINEAGE, Registry, Request
 from reservation_store import ReservationRejected, ReservationStore
 
 

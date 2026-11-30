@@ -222,6 +222,6 @@ side-effect boundary require their own protected original inputs, lawful
 read, currentness and ordering evidence.
 
 Use the same test command above. When importing this composition directly,
-include both `source_inputs` and its `approval_use_r36` directory on the
-Python module path.
+include both `approval_use_r36` and `dispatch_r36` on the Python module path.
+Use the `dispatch` module for the existing CT350 request and authority types.
 [CT465](../../../../plans/CT465_R36_BP04_LOCAL_OAD_PREPARATION.md)

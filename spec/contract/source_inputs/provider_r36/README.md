@@ -125,6 +125,16 @@ unusable. Trusted origin, live currentness, lawful reads, independent scope and
 mapping authority, delivery and physical durability require separate evidence.
 [CT466](../../../../plans/CT466_R36_PROVIDER_PROJECTION_ISSUANCE.md)
 
+`ProjectionStore.compare_local_current` checks the selected local head and the
+original issuance inputs against the complete journal in one read transaction.
+It compares independently selected and supplied source/read observations for
+the same exact original source and immutable projection. A new observation may
+refer to a new read-policy revision while preserving the original source
+identity, revision, integrity and lineage. The match returns an unresolved
+checkpoint. Original authentication, lawful reads and cross-owner currentness
+require independent evidence.
+[CT472](../../../../plans/CT472_R36_PROVIDER_PROJECTION_LOCAL_CURRENT.md)
+
 ## Binding prerequisites
 
 `binding_prerequisites.compare` takes independent expected and observed inputs

@@ -28,6 +28,9 @@
   原 BP02 决定的产生与读取。
   见[当前收口路径](plans/contract_foundation/C2_C3_COMPLETION_PATH.md)。
 
+[CT472 r36 外部服务投影的本地当前性与原源复核](plans/CT472_R36_PROVIDER_PROJECTION_LOCAL_CURRENT.md)
+`in_progress`（有限 C3）。核本地当前投影、原发行观察与本次来源读观察。
+
 [CT471 r36 Provider Binding 使用决定复核](plans/CT471_R36_PROVIDER_BINDING_USE_CHECK.md)
 `accepted`（有限 C3）。比较已发行的 Binding、独立 BP02 决定及本次适用前置。
 Provider 套件 161/161，两路独立审查 P1/P2 为 0，P3 余项见计划。

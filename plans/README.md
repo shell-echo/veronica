@@ -1,5 +1,8 @@
 # 实施切片计划索引
 
+[CT472 r36 外部服务投影的本地当前性与原源复核](CT472_R36_PROVIDER_PROJECTION_LOCAL_CURRENT.md)
+`in_progress`（有限 C3）。在只读核验中绑定当前投影、原发行观察与本次原源读取观察。
+
 [CT471 r36 Provider Binding 使用决定复核](CT471_R36_PROVIDER_BINDING_USE_CHECK.md)
 `accepted`（有限 C3）。将独立 BP02 使用或撤销观察接到已发行 Binding 和适用前置。Provider 套件 161/161。
 

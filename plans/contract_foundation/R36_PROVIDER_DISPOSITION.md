@@ -205,6 +205,10 @@ PV-W063、PV-W066、PV-W069–070。从单 Binding key 的完整本地日志比�
 PV-W063、PV-W069、PV-W070、PV-W076、PV-W078–083。对照显式 BP02 决定、精确
 Binding 和两侧选定的决定观察。使用分支重核五组所需前置，撤销阻止新用。
 
+[CT472](../CT472_R36_PROVIDER_PROJECTION_LOCAL_CURRENT.md)（in_progress，有限 C3）关联
+PV-W056、PV-W059、PV-W071–078、PV-W080。对照独立本地 head、原发行摘要和
+本次读观察，要求原源修订、内容完整性及 scope/lineage 保持关联。
+
 ## 已有子覆盖和具体 C3 后继
 
 [CT10](../../spec/contract/candidates/provider_v1/ENCODING.md)只证r27 normalized

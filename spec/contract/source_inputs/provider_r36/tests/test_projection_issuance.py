@@ -63,6 +63,75 @@ class ProjectionIssuance(unittest.TestCase):
             store.recover('first', expected_head=first.head, **args)
         self.assertEqual(self.snapshot(), before)
 
+    def test_local_current_matches_a_new_read_cut_without_rewriting_issuance(self):
+        original = self.issue()
+        before = self.snapshot()
+        self.db.execute('PRAGMA query_only=1')
+        store = ProjectionStore(self.db, self.key, expected_origin=self.origin)
+        old = store.compare_local_current(expected_head=original.head, issued=self.selected,
+                                          expected=self.selected, actual=self.selected)
+        new = replace(self.selected, read=replace(self.selected.read, trust_revision='new',
+                                                   disclosure_revision='new'))
+        refreshed = store.compare_local_current(expected_head=original.head, issued=self.selected,
+                                                expected=new, actual=new)
+        self.assertNotEqual(refreshed.checkpoint, old.checkpoint)
+        self.assertTrue(refreshed.unresolved)
+        self.assertFalse(refreshed.usable)
+        received = store.recover('first', expected=self.selected, actual=self.selected,
+                                 predecessor=None, expected_head=original.head)
+        self.assertEqual(received, replace(original, historical_retry=True))
+        self.assertEqual(self.snapshot(), before)
+        self.assertFalse(self.db.in_transaction)
+
+    def test_local_current_cannot_rebind_original_revision_or_content(self):
+        receipt = self.issue()
+        for field, value in (('source_revision', 'r2'), ('integrity', 'sha256:' + 'b' * 64)):
+            with self.subTest(field=field):
+                read_field = 'source_integrity' if field == 'integrity' else field
+                alternative = replace(self.selected, source=replace(self.selected.source, **{field: value}),
+                                      read=replace(self.selected.read, **{read_field: value}))
+                with self.assertRaisesRegex(ValueError, 'projection-current-source-drift'):
+                    self.store.compare_local_current(expected_head=receipt.head, issued=self.selected,
+                                                     expected=alternative, actual=alternative)
+                with self.assertRaisesRegex(ValueError, 'projection-current-issuance-mismatch'):
+                    self.store.compare_local_current(expected_head=receipt.head, issued=alternative,
+                                                     expected=alternative, actual=alternative)
+
+    def test_local_current_requires_the_exact_head_and_preserves_history(self):
+        absent = Head('v1', 'sha256:' + 'b' * 64)
+        with self.assertRaisesRegex(ValueError, 'projection-current-head-mismatch'):
+            self.store.compare_local_current(expected_head=absent, issued=self.selected,
+                                             expected=self.selected, actual=self.selected)
+        first = self.issue()
+        new = revision(self.selected)
+        second = self.issue(new, request='second', predecessor=first.head)
+        with self.assertRaisesRegex(ValueError, 'projection-current-head-mismatch'):
+            self.store.compare_local_current(expected_head=first.head, issued=self.selected,
+                                             expected=self.selected, actual=self.selected)
+        with self.assertRaisesRegex(ValueError, 'projection-current-issuance-mismatch'):
+            self.store.compare_local_current(expected_head=second.head, issued=self.selected,
+                                             expected=self.selected, actual=self.selected)
+        with self.assertRaisesRegex(ValueError, 'projection-current-content-mismatch'):
+            self.store.compare_local_current(expected_head=second.head, issued=new,
+                                             expected=self.selected, actual=self.selected)
+        self.assertTrue(self.store.compare_local_current(expected_head=second.head, issued=new,
+                                                        expected=new, actual=new).unresolved)
+        self.assertEqual(self.store.recover('first', expected=self.selected, actual=self.selected,
+                                            predecessor=None, expected_head=second.head),
+                         replace(first, historical_retry=True))
+
+    def test_local_current_rejects_withdrawn_or_unselected_read_observations(self):
+        receipt = self.issue()
+        for field, value, reason in (
+            ('source_status', 'revoked', 'read-source-not-current'),
+            ('disclosure_status', 'unknown', 'read-lawful-disclosure-unknown'),
+            ('trust_revision', 'changed', 'read-trust-read-input-drift'),
+        ):
+            with self.subTest(field=field), self.assertRaisesRegex(ValueError, reason):
+                actual = replace(self.selected, read=replace(self.selected.read, **{field: value}))
+                self.store.compare_local_current(expected_head=receipt.head, issued=self.selected,
+                                                 expected=self.selected, actual=actual)
+
     def test_changed_observations_cannot_replay_the_same_request(self):
         first = self.issue()
         before = self.snapshot()

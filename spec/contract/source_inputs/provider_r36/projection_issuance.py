@@ -1,11 +1,18 @@
 """Bounded issuance and historical recovery of one external-service projection."""
 
-from dataclasses import replace
+from dataclasses import dataclass, field, replace
 import json
 
 import provider
 import projection_source_binding
-from definition_issuance import AUTHORITY, _LocalIssuanceStore, _text
+from definition_issuance import AUTHORITY, _check_head, _LocalIssuanceStore, _text
+
+
+@dataclass(frozen=True)
+class LocalCurrent:
+    checkpoint: str
+    unresolved: bool = field(default=True, init=False)
+    usable: bool = field(default=False, init=False)
 
 
 class ProjectionStore(_LocalIssuanceStore):
@@ -56,3 +63,26 @@ class ProjectionStore(_LocalIssuanceStore):
         """Check the original observations and return its historical receipt."""
         raw, checkpoint = self._projection_input(expected, actual)
         return self._recover(request, checkpoint, raw, predecessor, expected_head)
+
+    def compare_local_current(self, *, expected_head, issued, expected, actual):
+        """Recheck the issued projection and its original source at the selected cut."""
+        _check_head(expected_head)
+        provider.need(expected_head is not None, 'projection-current-selection')
+        issued_raw, issued_checkpoint = self._projection_input(issued, issued)
+        raw, source_checkpoint = self._projection_input(expected, actual)
+        provider.need(issued_raw == raw, 'projection-current-content-mismatch')
+        provider.need(issued.source == actual.source, 'projection-current-source-drift')
+
+        with self._transaction(write=False):
+            head, _, receipts = self._snapshot()
+            provider.need(head == expected_head, 'projection-current-head-mismatch')
+            current_raw, current_checkpoint, _, receipt = next(reversed(receipts.values()))
+            provider.need((issued_raw, issued_checkpoint) == (current_raw, current_checkpoint),
+                          'projection-current-issuance-mismatch')
+            checkpoint = provider.digest(provider.canonical({
+                'profile': 'provider-projection-local-current-v1',
+                'event_digest': head.event_digest,
+                'fact_digest': receipt.fact_digest,
+                'source_checkpoint': source_checkpoint,
+            }))
+            return LocalCurrent(checkpoint)

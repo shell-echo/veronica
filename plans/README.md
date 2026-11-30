@@ -1,5 +1,8 @@
 # 实施切片计划索引
 
+[CT491 r36 删节证据与保留证明](CT491_R36_REDACTED_EVIDENCE_PROOF.md)
+`in_progress`（有限 C3）。核删节规则、原处置和删除后允许的必需证明。
+
 [CT490 r36 受保护证据引用解析](CT490_R36_PROTECTED_EVIDENCE_RESOLUTION.md)
 `accepted`（有限 C3）。核选定保护引用、独立读取前置和实际返回字节。
 

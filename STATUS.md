@@ -31,6 +31,9 @@
   来源认证、合法读取及跨 owner 当前性。
   见[当前收口路径](plans/contract_foundation/C2_C3_COMPLETION_PATH.md)。
 
+[CT491 r36 删节证据与保留证明](plans/CT491_R36_REDACTED_EVIDENCE_PROOF.md)
+`in_progress`（有限 C3）。核删节规则、独立策略、必需证明字节和原处置。
+
 [CT490 r36 受保护证据引用解析](plans/CT490_R36_PROTECTED_EVIDENCE_RESOLUTION.md)
 `accepted`（有限 C3）。核保护引用、同一消费方、读取前置和返回字节。
 3.13.16 通过 48/48，3.9.6 通过 47 项并跳过 1 项。独立终审各 0/0/0。

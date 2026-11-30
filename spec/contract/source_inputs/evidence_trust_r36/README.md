@@ -110,3 +110,20 @@ python3 -B -m unittest evidence_trust_r36.test_protected_resolution
 ```
 
 [CT490](../../../../plans/CT490_R36_PROTECTED_EVIDENCE_RESOLUTION.md)
+
+## Redacted evidence proof
+
+`compare_redacted` checks one selected projection against its evidence rule,
+source and source cut, transformation reference, and retained proof. Each proof
+member must match its selected reference and bytes. The original verdict and
+reason have a required canonical proof member. A fixture with an erased source
+requires a rule that allows the minimum proof and a current retention observation
+that permits it. Export, Handling and authorization are checked separately before
+returning the original disposition. The observations and bytes belong to the
+fixture profile.
+
+```sh
+python3 -B -m unittest evidence_trust_r36.test_redacted_proof
+```
+
+[CT491](../../../../plans/CT491_R36_REDACTED_EVIDENCE_PROOF.md)

@@ -1,5 +1,8 @@
 # C2/C3当前收口路径
 
+[CT480 ContractRevision 内容闭合比较](../CT480_R36_CONTRACT_SUBJECT_CONTENT.md)
+`in_progress`（有限 C3）。用本次 accepted r36 核精确主题和有限成员的字节闭合。
+
 [CT479 ContractArtifactGate 输入、证据与消费追溯](../CT479_R36_CONTRACT_ARTIFACT_GATE_TRACE.md)
 `accepted`（有限 C2）。沿精确 ContractRevision 连接语义输入、Gate 结果与依赖锁消费。
 

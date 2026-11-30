@@ -50,8 +50,8 @@
 | 冻结后正式 Module 准入 | 93–96 / M12-U0026 | B5-W0750 | BP02 消费适用的 ModuleAdmissionGate 结果及精确冻结公共面。包存在时仍核正式准入，内部或实验面保原权限约束。正式目标由其实际声明选择。 |
 | 各正式状态共用精确当前准入决定 | 98–99 / M12-U0027 | B5-W0751–0754 | 核安装、enabled、active configuration 及 Provider activation 各自引用同一当前 FormalModuleAdmissionDecision。错 revision、过期决定或借用测试激活均阻。 |
 | 部署绑定完整正式激活集合 | 99–104 / M12-U0027 | B5-W0755–0756 | 每个所需激活须进入精确 FormalProviderActivationSetRevision。混用测试/正式权限或漏激活均拒绝。非 Module 依赖从 Application/Kernel 闭包验证。DeploymentQualificationGate 的证明限于本环境和本工作负载、资源、故障域及运维边界。 |
-| 生产就绪消费适用的当前输入 | 106–111 / M12-U0028 | B5-W0647–0653、B5-W0655、B5-W0757、B5-W0805 | 读取精确 passed 部署资格、冻结后 EvaluationGate 与当前 satisfied EvaluationDecision，核正式激活、可靠性/安全、运维与回滚。EvaluationProfile 对应本部署和激活集合。其它 prompt 或数据评估不能替换。 |
-| 独立生产批准绑定部署、就绪证据与正式激活 | 113–116 / M12-U0029 | B5-W0758–0761、B5-W0805 | BP05 下的 Production Approval Authority 发行不可变决定。核一个精确 DeploymentRevision、当前 passed readiness 证据及同一正式激活集合。只具备就绪结果时仍待批准。 |
+| 生产就绪消费适用的当前输入 | 106–111 / M12-U0028 | B5-W0647–0653、B5-W0655、B5-W0757、B5-W0805 | 核精确 passed DeploymentQualificationGate 结果、精确 passed 的冻结后 EvaluationGate 结果、当前 satisfied EvaluationDecision，另核正式激活、可靠性/安全、运维与回滚。EvaluationProfile 对应本部署和激活集合。EvaluationGate 未通过时，satisfied 决定不能代替该结果。 |
+| 独立生产批准绑定部署、就绪结果及证据与正式激活 | 113–116 / M12-U0029 | B5-W0758–0761、B5-W0805 | BP05 下的 Production Approval Authority 发行不可变决定。核一个精确 DeploymentRevision、当前 passed ProductionReadinessGate 结果、该结果对应的有效证据及同一正式激活集合。若就绪结果失效，即使证据仍可读取也阻止批准。 |
 | 批准内容和正负结果 | 116–119 / M12-U0029 | B5-W0762–0773 | 核 BusinessApplication、ClientApplication 和 Tenant 的 purpose/scope、有效期、获授权责任人、policy、流量和资源上限、回滚/事故 owner、幂等及预期缺席/当前前驱。保 `approved`、`denied`、`unresolved` 的结果区别。 |
 | 实际作用关口的独立授权与收窄 | 119–125 / M12-U0029 | B5-W0774–0775、B5-W0805 | 每次操作核精确有效的平台批准、商业权限及 BP03 最终授权和其它适用域前置。到期、撤销、漂移或就绪未知时阻新用并启动获授权的 drain/对账。保留历史和未收敛实效的状态。只有明确当前 approved 后继授予自身流量范围。 |
 | 同一部署的冻结后 Evaluation | 137 / M12-U0039 | B5-W0782 | 生产就绪核同一范围的当前 satisfied 决定和证据，缺或失效时阻该就绪。 |

@@ -31,6 +31,7 @@ owner, consumer, environment, phase, status and time window.
 The admission digest binds the original BP05 observation and all selected
 source observation references. Execution verifies that issuance history at its
 original tick and consumes its separately selected current observations.
+An observation identity and revision cannot name different payloads across phases.
 The fixture validates observations over the declared sources. Authentication,
 lawful reads, resolution of actual applicability, and runtime effects require
 separate evidence.

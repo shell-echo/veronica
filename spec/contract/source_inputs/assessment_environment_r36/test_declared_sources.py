@@ -156,6 +156,19 @@ class DeclaredSourcesTest(unittest.TestCase):
                                                       source=self.admission_sources),
                                'restricted-test-environment-source-binding')
 
+    def test_execution_rejects_a_resealed_historical_observation_identity(self):
+        self.bind(self.declaration, execution_tick=10)
+        history = self.admission_sources[-1].reference
+        conflicting = seal_source(replace(self.execution_sources[-1], reference=history))
+        self.assertNotEqual(conflicting.reference.digest, history.digest)
+        current = self.execution_sources[:-1] + (conflicting,)
+        self.assert_comparison(self.compare_execution(selected_source=current, source=current),
+                               'restricted-test-environment-source-history-conflict')
+        next_revision = seal_source(replace(conflicting, reference=replace(history, revision='2')))
+        current = self.execution_sources[:-1] + (next_revision,)
+        self.assert_comparison(self.compare_execution(selected_source=current, source=current),
+                               'restricted-test-environment-fixture-only')
+
     def test_issued_admission_locks_the_historical_observation_for_each_source(self):
         for index in (0, len(self.admission_sources) - 1):
             with self.subTest(index=index):

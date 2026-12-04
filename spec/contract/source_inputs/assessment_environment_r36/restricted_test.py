@@ -342,6 +342,10 @@ def _valid_declared_source(value, now):
             and value.reference.digest == declared_source_observation_digest(value))
 
 
+def _observation_identity(reference):
+    return reference.owner, reference.identity, reference.revision
+
+
 def _declared_sources_problem(selected, observed, declaration, consumer, phase, now):
     cuts = declaration.source_cuts
     if (type(selected) is not tuple or type(observed) is not tuple
@@ -354,8 +358,7 @@ def _declared_sources_problem(selected, observed, declaration, consumer, phase, 
         if (actual.source_cut, actual.environment, actual.consumer, actual.phase) != (
                 cut, declaration.reference, consumer, phase):
             return 'source-binding'
-        ref = actual.reference
-        identity = (ref.owner, ref.identity, ref.revision)
+        identity = _observation_identity(actual.reference)
         if identity in identities:
             return 'source-binding'
         identities.add(identity)
@@ -490,4 +493,8 @@ def compare_restricted_test(selected, execution, selected_admission, admission,
     problem = _admission_environment_problem(admission, declaration, admission_environment, admission.observed_at)
     if problem is not None:
         return Result('unresolved', problem)
+    if type(declaration) is EnvironmentRevision:
+        historical = {_observation_identity(item.reference) for item in admission_environment.source}
+        if any(_observation_identity(item.reference) in historical for item in source):
+            return Result('unresolved', 'restricted-test-environment-source-history-conflict')
     return Result('revalidated', 'restricted-test-environment-fixture-only')

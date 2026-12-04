@@ -197,3 +197,17 @@ Typed subject resolution, live sources, rule evaluation, and zero-target declara
 have separate acceptance evidence. From `spec/contract/source_inputs`, run
 `python3 -B -m unittest contract_subject_r36.test_gate_applicability`.
 [CT513](../../../../plans/CT513_R36_GATE_APPLICABILITY.md)
+
+## Gate result binding
+
+`gate_result_binding.py` compares the immutable bindings of an unissued result
+fixture. It uses the definition's result authority to reverify the selected
+applicability decision, its current rule observation, and the pre-execution and
+current policy observations. The same selected subject, scope, and execution
+must survive both checks. The comparator reads all four local trust positions
+again before returning. Full result verdicts, evidence closure, actual issuance,
+and cross-source currentness each require their own evidence.
+
+From `spec/contract/source_inputs`, run
+`python3 -B -m unittest contract_subject_r36.test_gate_result_binding`.
+[CT514](../../../../plans/CT514_R36_GATE_RESULT_BINDING.md)

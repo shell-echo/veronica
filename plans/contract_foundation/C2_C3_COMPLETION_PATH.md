@@ -1,5 +1,8 @@
 # C2/C3当前收口路径
 
+[CT514 r36 GateResult 的定义、主体与执行绑定](../CT514_R36_GATE_RESULT_BINDING.md)
+`in_progress`（有限 C3）。核同一精确定义、主体、作用域、适用性和执行政策。
+
 [CT513 r36 Gate 适用性与当前规则](../CT513_R36_GATE_APPLICABILITY.md)
 `accepted`（有限 C3）。比较精确主体、后冻结用途、适用性权威和当次规则。
 下一步从 B5-W0469 核 GateResult 的精确定义、主体和适用性绑定。

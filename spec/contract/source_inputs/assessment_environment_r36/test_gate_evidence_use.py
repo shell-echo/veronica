@@ -223,6 +223,13 @@ class GateEvidenceUseTest(unittest.TestCase):
         self.check(inputs, 'gate-evidence-origin-conflict')
         inputs['verify'].assert_not_called()
 
+    def test_selected_origin_requires_an_exact_integer_tick_even_when_values_compare_equal(self):
+        observed = self.test_source.observation
+        selected = replace(observed, observed_at=float(observed.observed_at))
+        inputs = self.inputs(selected_observations=(self.deploy_source.observation, selected))
+        self.check(inputs, 'gate-evidence-origin-selection')
+        inputs['verify'].assert_not_called()
+
     def test_same_execution_version_cannot_name_both_test_and_deployment_environments(self):
         execution = self.deploy_source.observation.execution
         for reference in (execution, replace(execution, digest=self.test_source.observation.execution.digest)):

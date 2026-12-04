@@ -92,6 +92,16 @@ def _definition(value):
             and value.reference.digest == definition_digest(value))
 
 
+def _valid_origin_fields(observation, now):
+    return (type(observation) is SourceObservation
+            and all(_ref(reference) for reference in (
+                observation.source_fact, observation.producer, observation.execution, observation.environment))
+            and _checkpoint(observation.checkpoint) and _valid_tick(observation.observed_at)
+            and observation.observed_at <= now and type(observation.purpose) is str
+            and (observation.deployment is None or _ref(observation.deployment))
+            and (observation.formal_activation is None or _ref(observation.formal_activation)))
+
+
 def _source_problem(selected, source, requirement, item, payload, deployment, now):
     if (type(selected) is not SourceObservation or type(source) is not EvidenceSource
             or type(source.observation) is not SourceObservation):
@@ -100,10 +110,7 @@ def _source_problem(selected, source, requirement, item, payload, deployment, no
     declared = compare_declarations(declaration, declaration, now=now)
     if declared.state != 'revalidated':
         return declared.reason
-    if (not all(_ref(reference) for reference in (
-            observation.source_fact, observation.producer, observation.execution, observation.environment))
-            or not _checkpoint(observation.checkpoint) or not _valid_tick(observation.observed_at)
-            or observation.observed_at > now or type(observation.purpose) is not str
+    if (not _valid_origin_fields(observation, now)
             or observation.purpose != requirement.purpose or declaration.purpose != requirement.purpose):
         return 'gate-evidence-source-purpose-or-time'
     if (requirement.environment != item.environment or item.environment != observation.environment
@@ -123,7 +130,8 @@ def _source_problem(selected, source, requirement, item, payload, deployment, no
         return 'gate-evidence-restricted-test-binding'
     if observation.source_fact.digest != observation_digest(observation):
         return 'gate-evidence-origin-integrity'
-    if selected != observation:
+    if (not _valid_origin_fields(selected, now)
+            or selected.source_fact.digest != observation_digest(selected) or selected != observation):
         return 'gate-evidence-origin-selection'
     if (type(payload) is not InlineMember or type(payload.content) is not bytes
             or payload.content != observation_bytes(observation)):

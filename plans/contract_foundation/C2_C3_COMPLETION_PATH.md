@@ -1,11 +1,11 @@
 # C2/C3当前收口路径
 
 [CT510 环境变化后的消费者重评](../CT510_R36_ENVIRONMENT_CHANGE_REASSESSMENT.md)
-`in_progress`（有限 C3）。核变更后原消费者和就绪侧精确前置。
+`accepted`（有限 C3）。核变更后原消费者和就绪侧精确前置。
+下一步从 B5-W0451 核 Gate 定义的主体与语义版本，对照 CT493 及同组字段和目录约束。
 
 [CT509 Gate 证据用途与环境绑定](../CT509_R36_GATE_EVIDENCE_ENVIRONMENT_USE.md)
 `accepted`（有限 C3）。核定义指定的证据用途、精确环境与原观察。
-下一步从 B5-W0450 核环境变化后原消费者的重评。
 
 [CT508 部署资格与评估的环境绑定](../CT508_R36_DEPLOYMENT_ENVIRONMENT_BINDING.md)
 `accepted`（有限 C3）。核同一部署的资格、评估、正式激活集合和执行覆盖。

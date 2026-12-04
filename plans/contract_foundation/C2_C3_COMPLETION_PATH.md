@@ -1,11 +1,11 @@
 # C2/C3当前收口路径
 
 [CT513 r36 Gate 适用性与当前规则](../CT513_R36_GATE_APPLICABILITY.md)
-`in_progress`（有限 C3）。比较精确主体、适用性权威和当次规则。
+`accepted`（有限 C3）。比较精确主体、后冻结用途、适用性权威和当次规则。
+下一步从 B5-W0469 核 GateResult 的精确定义、主体和适用性绑定。
 
 [CT512 r36 Gate 策略的执行前选定](../CT512_R36_GATE_POLICY_PREEXECUTION.md)
 `accepted`（有限 C3）。核原策略权威、执行前选定和消费时当前观察。
-下一步从 B5-W0467 核适用性权威、主体、当前规则和正向排除条件。
 
 [CT511 r36 Gate 定义与封闭目录](../CT511_R36_GATE_DEFINITION_CATALOG.md)
 `accepted`（有限 C3）。核 13 项目录、选定规则及精确共享输入。

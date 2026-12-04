@@ -16,6 +16,6 @@ Actual admission issuance, EnvironmentRevision authentication/current reads,
 execution isolation, BP03 authorization, qualification, deployment, and formal
 Gate results require their own evidence.
 
-Run with \`python3 -B -m unittest assessment_environment_r36.test_restricted_test\`.
+From spec/contract/source_inputs, run `python3 -B -m unittest assessment_environment_r36.test_restricted_test`.
 
 [CT500](../../../../plans/CT500_R36_RESTRICTED_TEST_ENVIRONMENT.md)

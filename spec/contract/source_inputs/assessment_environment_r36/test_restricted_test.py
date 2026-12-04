@@ -38,7 +38,7 @@ class RestrictedTest(unittest.TestCase):
             ref(AUTHORIZATION_OWNER, 'authorization'), 'prepared', 20, 25,
         ))
         self.admission_observation = AdmissionObservation(
-            self.admission.reference, self.admission.reference, self.environment, 'admitted', 20, 22)
+            ref(ADMISSION_OWNER, 'admission-read'), self.admission.reference, self.environment, 'admitted', 20, 22)
         self.environment_observation = EnvironmentObservation(self.environment, 'authorized-current', 20, 22)
         self.authorization_observation = AuthorizationObservation(
             self.execution.authorization, self.execution.reference, self.environment, self.execution.actor,
@@ -70,30 +70,24 @@ class RestrictedTest(unittest.TestCase):
             ('fixture', ref('Fixture Authority', 'other-fixture'), 'restricted-test-binding'),
             ('purpose', 'other-purpose', 'restricted-test-binding'),
             ('scope', 'other-scope', 'restricted-test-binding'),
-            ('environment', ref(ENVIRONMENT_OWNER, 'environment', '8'), 'restricted-test-environment-revision'),
+            ('environment', ref(ENVIRONMENT_OWNER, 'environment', '8'), 'restricted-test-binding'),
         )
         for field, value, reason in cases:
             with self.subTest(field=field):
-                changed_admission = self.admission
-                if field == 'environment':
-                    changed_admission = seal_admission(replace(self.admission, environment=value))
-                changed = seal_execution(replace(self.execution, **{
-                    field: value,
-                    'admission': changed_admission.reference,
-                    'environment': changed_admission.environment,
-                }))
-                if field == 'environment':
-                    self.assert_result(self.check(selected=changed, execution=changed,
-                                                  selected_admission=changed_admission,
-                                                  admission=changed_admission), 'unresolved',
-                                       'restricted-test-environment-revision')
-                else:
-                    self.assert_result(self.check(selected=changed, execution=changed), 'unresolved', reason)
+                changed = seal_execution(replace(self.execution, **{field: value}))
+                authorization = replace(self.authorization_observation, execution=changed.reference,
+                                        environment=changed.environment)
+                self.assert_result(self.check(selected=changed, execution=changed,
+                                              selected_authorization=authorization,
+                                              authorization=authorization), 'unresolved', reason)
 
     def test_environment_revision_change_is_not_a_host_label_match(self):
-        changed = replace(self.environment_observation, revision=ref(ENVIRONMENT_OWNER, 'environment', '8'))
-        self.assert_result(self.check(selected_environment=changed, environment=changed),
-                           'unresolved', 'restricted-test-environment-revision')
+        for revision in (ref(ENVIRONMENT_OWNER, 'environment', '8'),
+                         replace(self.environment, digest='sha256:' + '0' * 64)):
+            with self.subTest(revision=revision):
+                changed = replace(self.environment_observation, revision=revision)
+                self.assert_result(self.check(selected_environment=changed, environment=changed),
+                                   'unresolved', 'restricted-test-environment-revision')
 
     def test_denied_unresolved_revoked_and_expired_observations_block(self):
         cases = (
@@ -108,13 +102,14 @@ class RestrictedTest(unittest.TestCase):
                     changed = seal_admission(value)
                     changed_execution = seal_execution(replace(
                         self.execution, admission=changed.reference))
-                    changed_observation = replace(self.admission_observation,
-                                                  decision=changed.reference,
-                                                  admission=changed.reference)
+                    changed_observation = replace(self.admission_observation, admission=changed.reference)
+                    changed_authorization = replace(self.authorization_observation,
+                                                    execution=changed_execution.reference)
                     args = {'selected_admission': changed, 'admission': changed,
                             'selected': changed_execution, 'execution': changed_execution,
                             'selected_admission_observation': changed_observation,
-                            'admission_observation': changed_observation}
+                            'admission_observation': changed_observation,
+                            'selected_authorization': changed_authorization, 'authorization': changed_authorization}
                 elif name == 'environment' or name == 'expiry':
                     args = {'selected_environment': value, 'environment': value}
                 else:
@@ -122,13 +117,16 @@ class RestrictedTest(unittest.TestCase):
                 self.assert_result(self.check(**args), 'unresolved', reason)
 
     def test_observations_bind_their_current_decision_and_execution(self):
-        bad_admission = replace(self.admission_observation, decision=ref(ADMISSION_OWNER, 'other-decision'))
         bad_admission_observation = replace(
-            self.admission_observation, decision=ref(ADMISSION_OWNER, 'other-decision'))
+            self.admission_observation, admission=ref(ADMISSION_OWNER, 'other-decision'))
         self.assert_result(self.check(selected_admission_observation=bad_admission_observation,
                                       admission_observation=bad_admission_observation),
                            'unresolved', 'restricted-test-observation-binding')
         bad_authorization = replace(self.authorization_observation, execution=ref('Fixture Test Executor', 'other'))
+        self.assert_result(self.check(selected_authorization=bad_authorization, authorization=bad_authorization),
+                           'unresolved', 'restricted-test-observation-binding')
+        bad_authorization = replace(self.authorization_observation, authorization=ref(
+            AUTHORIZATION_OWNER, self.execution.authorization.identity, '2'))
         self.assert_result(self.check(selected_authorization=bad_authorization, authorization=bad_authorization),
                            'unresolved', 'restricted-test-observation-binding')
 
@@ -143,3 +141,44 @@ class RestrictedTest(unittest.TestCase):
         changed = seal_execution(replace(self.execution, expires_at=20))
         self.assert_result(self.check(selected=changed, execution=changed), 'unresolved',
                            'restricted-test-execution-selection')
+
+    def test_current_admission_outcomes_override_historical_admitted(self):
+        for status in ('denied', 'unresolved'):
+            with self.subTest(status=status):
+                read = replace(self.admission_observation, status=status)
+                self.assert_result(self.check(selected_admission_observation=read, admission_observation=read),
+                                   'unresolved', 'restricted-test-admission-outcome')
+
+    def test_future_or_expired_admission_cannot_supply_the_current_execution(self):
+        for window in ((21, 30), (10, 20)):
+            with self.subTest(window=window):
+                admission = seal_admission(replace(self.admission, observed_at=window[0], expires_at=window[1]))
+                execution = seal_execution(replace(self.execution, admission=admission.reference))
+                read = replace(self.admission_observation, admission=admission.reference)
+                authorization = replace(self.authorization_observation, execution=execution.reference)
+                self.assert_result(self.check(selected=execution, execution=execution,
+                                              selected_admission=admission, admission=admission,
+                                              selected_admission_observation=read, admission_observation=read,
+                                              selected_authorization=authorization, authorization=authorization),
+                                   'unresolved', 'restricted-test-validity')
+
+    def test_execution_state_must_be_prepared(self):
+        for status in ('failed', 'unresolved'):
+            with self.subTest(status=status):
+                execution = seal_execution(replace(self.execution, status=status))
+                authorization = replace(self.authorization_observation, execution=execution.reference)
+                self.assert_result(self.check(selected=execution, execution=execution,
+                                              selected_authorization=authorization, authorization=authorization),
+                                   'unresolved', 'restricted-test-execution-state')
+
+    def test_environment_authority_and_unknown_state_block(self):
+        wrong = replace(self.environment_observation, revision=replace(self.environment, owner=ADMISSION_OWNER))
+        self.assert_result(self.check(selected_environment=wrong, environment=wrong),
+                           'unresolved', 'restricted-test-environment-selection')
+        unknown = replace(self.environment_observation, status='unresolved')
+        self.assert_result(self.check(selected_environment=unknown, environment=unknown),
+                           'unresolved', 'restricted-test-environment-current')
+
+    def test_replay_of_all_observations_at_a_later_tick_is_rejected(self):
+        self.assert_result(self.check(now=21), 'unresolved', 'restricted-test-admission-observation-selection')
+        self.assert_result(self.check(now=20.0), 'unresolved', 'restricted-test-tick')

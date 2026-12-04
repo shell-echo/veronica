@@ -35,3 +35,6 @@
 [CT480–CT497 对应入口](R36_CONTRACT_ARTIFACT_GATE_TRACE.md) ·
 [Environment 来源接口](SOURCE_INPUTS.md#已接受的接口基础) ·
 [冻结和生产追溯](R36_KERNEL_FREEZE_TRACE.md)
+
+[CT500](../CT500_R36_RESTRICTED_TEST_ENVIRONMENT.md) 核受限测试的环境版本、准入和授权观察。
+本片覆盖合成执行前置，原案例继续按其正式验收要求执行。

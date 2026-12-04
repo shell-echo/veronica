@@ -39,5 +39,5 @@
 对应 B5-W0451–0468 与 B5-W0532–0538。仅核独立选定 ContractArtifactGate 的定义、
 合成内容和适用性输入。原工作与案例仍为 `open` 和 `not_executed`。
 
-[CT511](../CT511_R36_GATE_DEFINITION_CATALOG.md)（`in_progress`，有限 C3）
+[CT511](../CT511_R36_GATE_DEFINITION_CATALOG.md)（`accepted`，有限 C3）
 对应 B5-W0451–0465，核 13 种目录分支、前置主题关系和各自选定的定义规则。

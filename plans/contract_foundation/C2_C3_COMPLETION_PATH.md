@@ -1,11 +1,11 @@
 # C2/C3当前收口路径
 
 [CT511 r36 Gate 定义与封闭目录](../CT511_R36_GATE_DEFINITION_CATALOG.md)
-`in_progress`（有限 C3）。核 13 项目录、选定规则及精确共享输入。
+`accepted`（有限 C3）。核 13 项目录、选定规则及精确共享输入。
+下一步从 B5-W0466 核执行前固定权威策略版本，再核 Gate Applicability 的适用性和排除条件。
 
 [CT510 环境变化后的消费者重评](../CT510_R36_ENVIRONMENT_CHANGE_REASSESSMENT.md)
 `accepted`（有限 C3）。核变更后原消费者和就绪侧精确前置。
-下一步从 B5-W0451 核 Gate 定义的主体与语义版本，对照 CT493 及同组字段和目录约束。
 
 [CT509 Gate 证据用途与环境绑定](../CT509_R36_GATE_EVIDENCE_ENVIRONMENT_USE.md)
 `accepted`（有限 C3）。核定义指定的证据用途、精确环境与原观察。

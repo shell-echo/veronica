@@ -130,6 +130,18 @@ def _current(value, now):
     return _valid_window(value.observed_at, value.expires_at) and value.observed_at <= now < value.expires_at
 
 
+def _deployment_environment_problem(deployment, declaration):
+    if declaration.purpose != DEPLOYMENT_PURPOSE or deployment.environment != declaration.reference:
+        return 'deployment-environment'
+    activation = deployment.formal_activation
+    activation_source = SourceReference('FormalProviderActivationSetRevision', activation.owner,
+                                        activation.identity, activation.revision, activation.digest)
+    activation_claim = next(claim.value for claim in declaration.claims if claim.name == 'activation')
+    if activation_claim.references != (activation_source,):
+        return 'deployment-activation'
+    return None
+
+
 def _qualification_problem(store, selected, observed, now):
     if type(selected) is not QualificationInputs or type(observed) is not QualificationInputs:
         return 'qualification-inputs'
@@ -140,14 +152,9 @@ def _qualification_problem(store, selected, observed, now):
     if declared.state != 'revalidated':
         return declared.reason
     deployment, declaration = observed.deployment, observed.declaration
-    if declaration.purpose != DEPLOYMENT_PURPOSE or deployment.environment != declaration.reference:
-        return 'deployment-environment'
-    activation = deployment.formal_activation
-    activation_source = SourceReference('FormalProviderActivationSetRevision', activation.owner,
-                                        activation.identity, activation.revision, activation.digest)
-    activation_claim = next(claim.value for claim in declaration.claims if claim.name == 'activation')
-    if activation_claim.references != (activation_source,):
-        return 'deployment-activation'
+    problem = _deployment_environment_problem(deployment, declaration)
+    if problem is not None:
+        return problem
 
     result, evidence = observed.result, observed.evidence
     if not _matches(selected.result, result, QualificationResult):

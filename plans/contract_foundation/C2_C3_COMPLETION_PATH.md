@@ -1,5 +1,8 @@
 # C2/C3当前收口路径
 
+[CT509 Gate 证据用途与环境绑定](../CT509_R36_GATE_EVIDENCE_ENVIRONMENT_USE.md)
+`in_progress`（有限 C3）。核定义指定的证据用途、精确环境与原观察。
+
 [CT508 部署资格与评估的环境绑定](../CT508_R36_DEPLOYMENT_ENVIRONMENT_BINDING.md)
 `accepted`（有限 C3）。核同一部署的资格、评估、正式激活集合和执行覆盖。
 下一步从 B5-W0449 核 Gate 定义对受限测试观察的显式用途与精确环境约束。

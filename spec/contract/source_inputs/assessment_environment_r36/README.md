@@ -94,6 +94,25 @@ From spec/contract/source_inputs, run
 `python3 -B -m unittest assessment_environment_r36.test_deployment`.
 [CT508](../../../../plans/CT508_R36_DEPLOYMENT_ENVIRONMENT_BINDING.md)
 
+## Gate evidence purpose and environment
+
+`gate_evidence_use.py` verifies inline evidence for the selected environment-bound
+obligations of one DeploymentQualificationGate fixture. The definition identifies
+each selected obligation, its required purpose, exact environment, evaluator and
+fixture. Deployment evidence retains the exact deployment and formal activation
+set. An explicit restricted-test obligation can use a distinct exact environment
+with its own checkpoint. Each member keeps its original producer, execution,
+source fact and purpose in its verified bytes.
+
+The comparison checks the selected manifest and bundle, verifies each artifact
+under its fixture proof and designated reader, then checks the local heads and
+the original observation ticks. Fixture verification, real source authority,
+lawful reads and the actual Gate result have separate acceptance evidence.
+
+From spec/contract/source_inputs, run
+`python3 -B -m unittest assessment_environment_r36.test_gate_evidence_use`.
+[CT509](../../../../plans/CT509_R36_GATE_EVIDENCE_ENVIRONMENT_USE.md)
+
 ## Restricted-test fixture details
 
 For a full declaration, the admission and execution entry points verify its

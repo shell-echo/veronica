@@ -146,3 +146,19 @@ python3 -B -m unittest contract_subject_r36.test_artifact_predecessor
 ```
 
 [CT497](../../../../plans/CT497_R36_ARTIFACT_PREDECESSOR_USE.md)
+
+## Gate definition catalog
+
+`gate_definition.py` compares one selected definition against the 13 Gate types
+in the accepted r36 catalog. It verifies the subject branch and predecessor
+bindings, including all eight Kernel freeze inputs, conditional extension test
+dependencies, and applicable formal Module admissions. It also checks the
+selected obligation map and rule references, treats timeout and unknown inputs
+as unresolved, and binds the definition to the accepted Blueprint and verified
+Contract fixture checkpoint.
+
+The comparison checks definition inputs. Actual applicability, predecessor
+subjects and results, live rule sources, and formal issuance each have separate
+acceptance evidence. From `spec/contract/source_inputs`, run
+`python3 -B -m unittest contract_subject_r36.test_gate_definition`.
+[CT511](../../../../plans/CT511_R36_GATE_DEFINITION_CATALOG.md)

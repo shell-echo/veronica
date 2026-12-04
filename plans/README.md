@@ -1,5 +1,8 @@
 # 实施切片计划索引
 
+[CT511 r36 Gate 定义与封闭目录](CT511_R36_GATE_DEFINITION_CATALOG.md)
+`in_progress`（有限 C3）。核 13 项目录及精确定义输入。
+
 [CT510 r36 环境变化后的消费者重评](CT510_R36_ENVIRONMENT_CHANGE_REASSESSMENT.md)
 `accepted`（有限 C3）。核受影响环境的原消费者与当前就绪前置。
 

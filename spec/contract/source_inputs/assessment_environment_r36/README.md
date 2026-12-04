@@ -119,7 +119,7 @@ From spec/contract/source_inputs, run
 
 `reassessment.py` rechecks the selected deployment qualification and Evaluation
 inputs against the BP05 local head before comparing the readiness chain. The
-chain binds the independent readiness applicability decision, the Evaluation
+chain binds the independent applicability decision for each Gate, the Evaluation
 decision, and both Gate result projections to the exact deployment, environment,
 formal activation set, and selected predecessor references. It verifies the
 selected definitions and issuers, the fixture record validity windows, and the

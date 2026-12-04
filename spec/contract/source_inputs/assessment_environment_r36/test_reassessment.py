@@ -28,6 +28,7 @@ class ReadinessReassessmentTest(unittest.TestCase):
         self.base.setUp()
         self.definitions = SelectedDefinitions(
             ref(DEFINITION_OWNER, 'evaluation'), ref('Fixture evaluation result authority', 'issuer'),
+            ref(APPLICABILITY_OWNER, 'evaluation-rules'),
             ref(DEFINITION_OWNER, 'readiness'), ref('Fixture readiness result authority', 'issuer'),
             ref(APPLICABILITY_OWNER, 'readiness-rules'),
         )
@@ -44,6 +45,11 @@ class ReadinessReassessmentTest(unittest.TestCase):
             ref(APPLICABILITY_OWNER, label + '-applicability'), definitions.readiness, deployment.reference,
             deployment.environment, definitions.readiness_rules, 'required', applicability_at, 30,
         ))
+        evaluation_applicability = seal_projection(Applicability(
+            ref(APPLICABILITY_OWNER, label + '-evaluation-applicability'), definitions.evaluation,
+            evaluation.subject.reference, deployment.environment, definitions.evaluation_rules,
+            'required', applicability_at, 30,
+        ))
         decision = seal_projection(EvaluationDecision(
             ref('BP05 Evaluation Authority', label + '-decision'), evaluation.profile.reference,
             evaluation.subject.reference, evaluation.execution.reference, deployment.environment,
@@ -52,7 +58,8 @@ class ReadinessReassessmentTest(unittest.TestCase):
         evaluation_result = seal_projection(EvaluationResult(
             ref(definitions.evaluation_issuer.owner, label + '-evaluation-result'), definitions.evaluation,
             definitions.evaluation_issuer, evaluation.subject.reference, deployment.environment,
-            deployment.formal_activation, qualification.result.reference, decision.reference,
+            deployment.formal_activation, evaluation_applicability.reference, qualification.result.reference,
+            decision.reference,
             'passed', decision_at + 1, 30,
         ))
         readiness = seal_projection(ReadinessResult(
@@ -60,7 +67,7 @@ class ReadinessReassessmentTest(unittest.TestCase):
             definitions.readiness_issuer, *binding, applicability.reference, qualification.result.reference,
             evaluation_result.reference, decision.reference, 'passed', decision_at + 2, 30,
         ))
-        return ReadinessInputs(applicability, decision, evaluation_result, readiness)
+        return ReadinessInputs(applicability, evaluation_applicability, decision, evaluation_result, readiness)
 
     def change_environment(self, action='replace'):
         new = successor(self.base.declaration) if action == 'replace' else None
@@ -138,7 +145,9 @@ class ReadinessReassessmentTest(unittest.TestCase):
         new = self.readiness_chain(qualification, evaluation, label='second', applicability_at=22, decision_at=25)
         self.check(current=new, qualification=qualification, evaluation=evaluation, now=29)
         for role, reason in (
-            ('applicability', 'applicability-binding'), ('decision', 'evaluation-decision-binding'),
+            ('applicability', 'applicability-binding'),
+            ('evaluation_applicability', 'evaluation-applicability-binding'),
+            ('decision', 'evaluation-decision-binding'),
             ('evaluation', 'evaluation-result-binding'), ('readiness', 'result-binding'),
         ):
             with self.subTest(role=role):
@@ -168,6 +177,36 @@ class ReadinessReassessmentTest(unittest.TestCase):
                 current = changed_readiness(**{field: ref(self.inputs.readiness.issuer.owner, 'other-' + field)})
                 self.check('readiness-result-binding', current=current)
 
+    def test_evaluation_requires_its_own_applicability_and_exact_rule(self):
+        readiness_applicability = self.inputs.applicability
+        applicable = self.inputs.evaluation_applicability
+        substituted = replace(self.inputs, evaluation_applicability=readiness_applicability)
+        self.check('readiness-version-conflict', current=substituted)
+
+        for field, value in (
+            ('subject', readiness_applicability.subject), ('rules', readiness_applicability.rules),
+            ('definition', readiness_applicability.definition),
+        ):
+            with self.subTest(field=field):
+                changed = seal_projection(replace(applicable, **{field: value}))
+                self.check('readiness-evaluation-applicability-binding',
+                           current=replace(self.inputs, evaluation_applicability=changed))
+        changed_result = seal_projection(replace(self.inputs.evaluation, applicability=readiness_applicability.reference))
+        self.check('readiness-evaluation-result-binding', current=replace(self.inputs, evaluation=changed_result))
+
+    def test_same_definition_or_result_version_cannot_name_two_gates(self):
+        original = self.definitions
+        colliding_definition = replace(original.evaluation, digest=original.readiness.digest)
+        self.definitions = replace(original, readiness=colliding_definition)
+        self.check('readiness-definition-selection')
+
+        self.definitions = replace(original, readiness_issuer=original.evaluation_issuer)
+        chain = self.readiness_chain(self.qualification, self.evaluation, label='shared-issuer',
+                                     applicability_at=13, decision_at=16)
+        self.check(current=chain)
+        duplicate_result = seal_projection(replace(chain.readiness, reference=chain.evaluation.reference))
+        self.check('readiness-version-conflict', current=replace(chain, readiness=duplicate_result))
+
     def test_current_scope_keeps_nonpositive_and_out_of_order_results_unresolved(self):
         unknown = seal_projection(replace(self.inputs.readiness, outcome='unresolved'))
         self.check('readiness-stage-current', current=replace(self.inputs, readiness=unknown))
@@ -194,6 +233,10 @@ class ConsumerReassessmentTest(unittest.TestCase):
         self.assertEqual(case.compare().state, 'revalidated')
         _, left_execution = execution_fixture(left.declaration, case.actor, case.heads[0].checkpoint, label='left')
         _, right_execution = execution_fixture(right.declaration, case.actor, case.heads[1].checkpoint, label='right')
+        stale_admission, _ = execution_fixture(
+            left.declaration, case.actor, case.heads[0].checkpoint, admitted_at=20, label='left-stale',
+        )
+        self.assertEqual(compare_local_admission(left_store, **stale_admission).state, 'revalidated')
         changed = successor(left.declaration)
         command = Change('replace', 'replace', revision_scope(changed), case.heads[0], changed, case.actor, 20)
         authorization = authorization_for(command)
@@ -203,6 +246,8 @@ class ConsumerReassessmentTest(unittest.TestCase):
         self.assertEqual(compare_local_execution(left_store, **left_execution).state, 'unresolved')
         self.assertEqual(compare_local_execution(right_store, **right_execution).state, 'revalidated')
 
+        self.assertEqual(compare_local_admission(left_store, **stale_admission).reason,
+                         'admission-environment-local-current')
         admission, execution = execution_fixture(
             changed, case.actor, head.checkpoint, admitted_at=20, label='left-successor',
         )
@@ -220,16 +265,19 @@ class ConsumerReassessmentTest(unittest.TestCase):
         case.setUp()
         mixed = case.inputs()
         case.check(mixed)
+        deployment_only = test_gate_evidence_use.seal_definition(replace(
+            case.definition, reference=ref(DEFINITION_OWNER, 'independent-deployment-qualification'),
+            obligations=case.definition.obligations[:1],
+        ))
+        independent = case.inputs(definition=deployment_only, sources=(case.deploy_source,))
+        case.check(independent)
         original = case.test_source
         changed = successor(original.environment)
         previous = Head(original.environment.reference, 'current', original.observation.checkpoint)
         head = case.apply(original.store, Change('replace', 'replace', revision_scope(changed), previous,
                                                  changed, case.actor, 20))
         case.check(mixed, 'gate-evidence-environment-local-current')
-        deployment_only = test_gate_evidence_use.seal_definition(replace(
-            case.definition, obligations=case.definition.obligations[:1],
-        ))
-        case.check(case.inputs(definition=deployment_only, sources=(case.deploy_source,)))
+        case.check(independent)
 
         origin = test_gate_evidence_use.seal_origin(replace(
             original.observation, environment=changed.reference, checkpoint=head.checkpoint, observed_at=20,

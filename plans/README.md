@@ -1,7 +1,7 @@
 # 实施切片计划索引
 
 [CT509 r36 Gate 证据用途与环境绑定](CT509_R36_GATE_EVIDENCE_ENVIRONMENT_USE.md)
-`in_progress`（有限 C3）。核定义指定的受限测试和部署证据。
+`accepted`（有限 C3）。核定义指定的受限测试和部署证据及原环境。
 
 [CT508 r36 部署资格与评估的环境绑定](CT508_R36_DEPLOYMENT_ENVIRONMENT_BINDING.md)
 `accepted`（有限 C3）。核同一精确部署环境、正式激活集合和评估执行覆盖。

@@ -201,10 +201,12 @@ have separate acceptance evidence. From `spec/contract/source_inputs`, run
 ## Gate result binding
 
 `gate_result_binding.py` compares the immutable bindings of an unissued result
-fixture. It uses the definition's result authority to reverify the selected
-applicability decision, its current rule observation, and the pre-execution and
-current policy observations. The same selected subject, scope, and execution
-must survive both checks. The comparator reads all four local trust positions
+fixture. It uses the definition's result authority to reverify the applicability
+decision and the current rule observation at result comparison. The policy
+proofs cover their own execution, including the selected subject, purpose, and
+scope shared with the applicability decision. The execution digest covers the
+purpose field when present. The original policy fixture retains its encoding
+when the purpose is absent. The comparator reads all four local trust positions
 again before returning. Full result verdicts, evidence closure, actual issuance,
 and cross-source currentness each require their own evidence.
 

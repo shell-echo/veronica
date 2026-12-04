@@ -10,8 +10,9 @@ CT495 已覆盖一个 ContractArtifactGate 候选与评估证据的比较。其�
 使用现有标准库编码、Evidence Trust 和本地验证入口，无新增依赖。
 
 比较独立选定的结果绑定与当次载荷，核完整引用及候选摘要。按定义所指 Result Authority
-复验精确适用性、当次规则、执行前选定的政策及当次政策观察。结果、决定和执行绑定同一
-定义、主体及作用域，并在四份证明复验后重查各本地信任位置。
+复验结果比较时的适用性、当次规则、执行前选定的政策及当次政策观察。结果、决定和执行绑定同一
+定义、主体、用途及作用域，并在四份证明复验后重查各本地信任位置。执行夹具编码加入可选用途，
+旧 CT512 夹具用原摘要，CT514 需要两组原证明各自覆盖本次选择的同一用途。
 本片覆盖夹具中的结果绑定字段。真实原来源、完整主体内容、真实执行、其余当前输入、
 前置结果、Manifest/Bundle、逐义务判定、有效期及实际发行由对应切片验收。
 
@@ -29,7 +30,8 @@ CT495 已覆盖一个 ContractArtifactGate 候选与评估证据的比较。其�
 `plans/contract_foundation/C2_C3_COMPLETION_PATH.md`、
 `plans/contract_foundation/R36_CONTRACT_ARTIFACT_GATE_TRACE.md`，以及
 `spec/contract/source_inputs/contract_subject_r36/` 下的 `gate_result_binding.py`、
-`test_gate_result_binding.py`、`README.md`。
+`test_gate_result_binding.py`、`gate_policy.py`、`README.md`。`gate_policy.py` 仅用于为
+执行摘要和政策证明显式绑定用途，保留 CT512 缺省用途的编码。
 
 Docker daemon 不可用，使用 CPython 3.9 和 3.13 默认模式。核逐字段漂移、跨主体及
 跨执行拼接、证据复验顺序、未知及有效本地信任在组合间变化。核原表、白名单、链接与

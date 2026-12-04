@@ -85,7 +85,8 @@ def compare_result_binding(gate, subject, selected, observed, applicability, pol
         return checked
     use = policy.observed
     execution = use.execution
-    if (execution.subject, execution.branch, execution.scope) != (subject.reference, subject.branch, decision.scope):
+    if (execution.subject, execution.branch, execution.purpose, execution.scope) != (
+            subject.reference, subject.branch, subject.purpose, decision.scope):
         return Result('unresolved', 'gate-result-binding-execution-context')
     if (observed.policy, observed.policy_selection, observed.policy_current, observed.execution) != (
             use.policy.reference, use.selection.reference, use.current.reference, execution.reference):

@@ -1,6 +1,7 @@
 """Verify the pre-execution policy selection and a separate current observation."""
 
 from dataclasses import asdict, dataclass
+from typing import Optional
 
 from evidence_trust_r36.authenticated_inline import VerificationFrame
 from evidence_trust_r36.current_verification import _read_policy, _request, verify_current
@@ -49,6 +50,7 @@ class Execution:
     profile: Ref
     scope: str
     starts_at: int
+    purpose: Optional[str] = None
 
 
 @dataclass(frozen=True)
@@ -76,6 +78,8 @@ class PolicyUse:
 def content_digest(value):
     content = asdict(value)
     del content['reference']['digest']
+    if type(value) is Execution and value.purpose is None:
+        del content['purpose']  # Preserve the original fixture encoding.
     return digest_bytes(_canonical({
         'profile': 'r36-gate-policy-use-fixture-v1', 'kind': type(value).__name__, 'content': content,
     }))
@@ -97,6 +101,7 @@ def _execution(value):
     return (type(value) is Execution and all(_ref(ref) for ref in (
             value.reference, value.definition, value.subject, value.evaluator, value.fixture, value.policy, value.profile))
             and _token(value.branch) and _token(value.scope) and _tick(value.starts_at)
+            and (value.purpose is None or _token(value.purpose))
             and value.reference.digest == content_digest(value))
 
 

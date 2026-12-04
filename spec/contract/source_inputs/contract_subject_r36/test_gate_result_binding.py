@@ -1,4 +1,6 @@
-from dataclasses import replace
+from dataclasses import asdict, replace
+import hashlib
+import json
 import unittest
 from unittest.mock import Mock
 
@@ -42,7 +44,7 @@ class GateResultBindingTest(unittest.TestCase):
         use = self.with_execution(use, definition=definition.reference, subject=decision.subject.reference,
                                   branch=definition.branch, evaluator=definition.rules.evaluator,
                                   fixture=definition.rules.fixture, policy=policy.reference,
-                                  profile=definition.rules.profile, scope=decision.scope)
+                                  profile=definition.rules.profile, scope=decision.scope, purpose=decision.subject.purpose)
         return gate, decision, cut, use
 
     def with_execution(self, use, **changes):
@@ -128,14 +130,38 @@ class GateResultBindingTest(unittest.TestCase):
         self.check('gate-applicability-consumer', binding=seal(replace(self.binding, issuer=other_issuer)),
                    reader=other_issuer).assert_not_called()
 
-    def test_independently_valid_execution_proofs_cannot_move_subject_or_scope(self):
+    def test_independently_valid_execution_proofs_cannot_move_subject_purpose_or_scope(self):
         another_subject = ref(self.use.execution.subject.owner, 'another-subject')
-        for changes in ({'subject': another_subject}, {'scope': 'other-scope'}):
+        for changes in ({'subject': another_subject}, {'scope': 'other-scope'},
+                        {'purpose': 'another-purpose'}, {'purpose': None}):
             with self.subTest(changes=changes):
                 use = self.with_execution(self.use, **changes)
                 verifier = self.check('gate-result-binding-execution-context',
                                       fixture=(self.gate, self.decision, self.cut, use))
                 self.assertEqual(verifier.call_count, 4)
+
+    def test_contract_applicability_proofs_with_another_purpose_cannot_reuse_policy_proofs(self):
+        gate, decision, cut, use = self.fixture('ContractArtifactGate')
+        proofs = self.proofs(gate, decision, cut, use)
+        subject = replace(decision.subject, purpose='other-purpose')
+        decision = test_gate_applicability.seal(replace(decision, subject=subject))
+        applicability, _, verifier = self.proofs(gate, decision, cut, use)
+        self.assertEqual(applicability.frames[0].selected_evidence.subject, use.execution.subject)
+        self.check('gate-result-binding-execution-context', fixture=(gate, decision, cut, use),
+                   proofs=(applicability, proofs[1], verifier))
+        self.assertEqual(verifier.call_count, 4)
+
+    def test_execution_purpose_changes_the_digest_and_legacy_execution_keeps_its_encoding(self):
+        execution = self.policy_case.execution
+        content = asdict(execution)
+        del content['purpose']
+        del content['reference']['digest']
+        payload = json.dumps({'profile': 'r36-gate-policy-use-fixture-v1', 'kind': 'Execution', 'content': content},
+                             sort_keys=True, separators=(',', ':')).encode('ascii')
+        self.assertEqual(execution.reference.digest, 'sha256:' + hashlib.sha256(payload).hexdigest())
+        changed_without_resealing = replace(self.use.execution, purpose='other-purpose')
+        self.check('gate-policy-record', fixture=(self.gate, self.decision, self.cut,
+                                                  replace(self.use, execution=changed_without_resealing)))
 
     def test_unknown_applicability_and_revoked_policy_cut_stop_result_binding(self):
         unknown = test_gate_applicability.seal(replace(self.decision, outcome='unresolved'))

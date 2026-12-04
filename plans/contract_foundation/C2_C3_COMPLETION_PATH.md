@@ -1,11 +1,11 @@
 # C2/C3当前收口路径
 
 [CT506 受限测试环境当前读](../CT506_R36_RESTRICTED_TEST_ENVIRONMENT_CURRENT.md)
-`in_progress`（有限 C3）。连接精确本地 BP05 当前头、原准入和执行比较。
+`accepted`（有限 C3）。连接精确本地 BP05 当前头、原准入和执行比较。
+下一步核资格认证中每个实现的准确准入环境与观察绑定，以及共同条件和差异（B5-W0443）。
 
 [CT505 环境修订本地生命周期](../CT505_R36_ASSESSMENT_ENVIRONMENT_LIFECYCLE.md)
 `accepted`（有限 C3）。核一个 BP05 作用域的首发、替换、撤回和本地原子提交。
-下一步将 BP05 精确当前头接入 CT504 准入及执行比较，核替换、撤回及读故障导致的拒绝。
 
 [CT504 受限测试已声明来源复核](../CT504_R36_RESTRICTED_TEST_DECLARED_SOURCES.md)
 `accepted`（有限 C3）。准入与执行分别核同一声明所列各来源及完整原切点。

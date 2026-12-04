@@ -1,7 +1,7 @@
 # 实施切片计划索引
 
 [CT507 r36 资格认证实现对的环境绑定](CT507_R36_QUALIFICATION_ENVIRONMENT_PAIR.md)
-`in_progress`（有限 C3）。核实现对各自的精确环境、共同条件和覆盖。
+`accepted`（有限 C3）。核实现对各自的精确环境、共同条件和覆盖。
 
 [CT506 r36 受限测试环境当前读](CT506_R36_RESTRICTED_TEST_ENVIRONMENT_CURRENT.md)
 `accepted`（有限 C3）。在准入和执行比较中消费精确 BP05 本地当前头。

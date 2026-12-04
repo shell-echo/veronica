@@ -19,6 +19,59 @@ from .test_lifecycle import authorization_for
 from .test_restricted_test import ref, seal_admission, seal_admission_environment, seal_execution
 
 
+def execution_fixture(declaration, actor, checkpoint, *, execution_checkpoint=None, label='fixture'):
+    environment = declaration.reference
+    scope = EnvironmentScope(declaration.tenant, declaration.principal, declaration.lineage)
+    contract = next(entry.source for entry in declaration.source_cuts if entry.source.kind == 'ContractRevision')
+    package = Ref(contract.owner, contract.identity, contract.revision, contract.digest)
+    admission = Admission(
+        ref(ADMISSION_OWNER, label + '-admission'), package, environment,
+        ref('Fixture profile', 'profile'), ref('Fixture test', 'test'),
+        declaration.purpose, 'scope', 'admitted', 10, 30, environment_scope=scope,
+    )
+    subject = admission_subject_ref(admission)
+    admission_environment = seal_admission_environment(AdmissionEnvironmentObservation(
+        ref(ENVIRONMENT_OWNER, label + '-environment-at-admission'), subject, environment,
+        'authorized-current', 10, 12, checkpoint,
+    ))
+    admission_sources = sources_for(declaration, label, 'admission', subject, 10)
+    inputs = AdmissionEnvironmentInputs(admission_environment, admission_environment, admission_sources,
+                                        admission_sources)
+    admission = seal_admission(replace(admission, environment_observations=(
+        admission_environment.reference, *(item.reference for item in admission_sources))))
+    execution = seal_execution(Execution(
+        ref('Fixture executor', label + '-execution'), admission.reference, package, environment,
+        admission.profile, admission.fixture, admission.purpose, admission.scope, actor,
+        ref(AUTHORIZATION_OWNER, label + '-execute'), 'prepared', 20, 24, environment_scope=scope,
+    ))
+    admission_observation = AdmissionObservation(ref(ADMISSION_OWNER, label + '-admission-current'),
+                                                 admission.reference, environment, 'admitted', 20, 22)
+    current_environment = EnvironmentObservation(
+        environment, 'authorized-current', 20, 22,
+        checkpoint if execution_checkpoint is None else execution_checkpoint,
+    )
+    authorization = AuthorizationObservation(execution.authorization, execution.reference,
+                                             environment, actor, 'authorized-current', 20, 22)
+    sources = sources_for(declaration, label, 'execution', execution.reference, 20)
+    admission_args = dict(selected=admission, admission=admission, declaration=declaration,
+                               inputs=inputs, now=10)
+    execution_args = dict(selected=execution, execution=execution, selected_admission=admission,
+                               admission=admission, selected_admission_observation=admission_observation,
+                               admission_observation=admission_observation,
+                               selected_environment=current_environment, environment=current_environment,
+                               selected_authorization=authorization, authorization=authorization,
+                               now=20, declaration=declaration, selected_source=sources, source=sources,
+                               admission_environment=inputs)
+    return admission_args, execution_args
+
+
+def sources_for(declaration, label, phase, consumer, now):
+    return tuple(seal_source(DeclaredSourceObservation(
+        ref(entry.source.owner, f'{label}-{phase}-source-{index}'), declaration.reference, consumer,
+        phase, entry, 'authorized-current', now, now + 2,
+    )) for index, entry in enumerate(declaration.source_cuts))
+
+
 class CurrentUseTest(unittest.TestCase):
     def setUp(self):
         self.db = sqlite3.connect(':memory:', isolation_level=None)
@@ -35,55 +88,8 @@ class CurrentUseTest(unittest.TestCase):
                                 authorization=authorization, now=now).head
 
     def prepare(self, checkpoint, *, execution_checkpoint=None):
-        declaration = self.declaration
-        environment = declaration.reference
-        scope = EnvironmentScope(declaration.tenant, declaration.principal, declaration.lineage)
-        contract = next(entry.source for entry in declaration.source_cuts if entry.source.kind == 'ContractRevision')
-        package = Ref(contract.owner, contract.identity, contract.revision, contract.digest)
-        admission = Admission(
-            ref(ADMISSION_OWNER, 'admission'), package, environment,
-            ref('Fixture profile', 'profile'), ref('Fixture test', 'test'),
-            declaration.purpose, 'scope', 'admitted', 10, 30, environment_scope=scope,
-        )
-        subject = admission_subject_ref(admission)
-        admission_environment = seal_admission_environment(AdmissionEnvironmentObservation(
-            ref(ENVIRONMENT_OWNER, 'environment-at-admission'), subject, environment,
-            'authorized-current', 10, 12, checkpoint,
-        ))
-        admission_sources = self.sources('admission', subject, 10)
-        inputs = AdmissionEnvironmentInputs(admission_environment, admission_environment, admission_sources,
-                                            admission_sources)
-        admission = seal_admission(replace(admission, environment_observations=(
-            admission_environment.reference, *(item.reference for item in admission_sources))))
-        execution = seal_execution(Execution(
-            ref('Fixture executor', 'execution'), admission.reference, package, environment,
-            admission.profile, admission.fixture, admission.purpose, admission.scope, self.actor,
-            ref(AUTHORIZATION_OWNER, 'execute'), 'prepared', 20, 24, environment_scope=scope,
-        ))
-        admission_observation = AdmissionObservation(ref(ADMISSION_OWNER, 'admission-current'),
-                                                     admission.reference, environment, 'admitted', 20, 22)
-        current_environment = EnvironmentObservation(
-            environment, 'authorized-current', 20, 22,
-            checkpoint if execution_checkpoint is None else execution_checkpoint,
-        )
-        authorization = AuthorizationObservation(execution.authorization, execution.reference,
-                                                 environment, self.actor, 'authorized-current', 20, 22)
-        sources = self.sources('execution', execution.reference, 20)
-        self.admission_args = dict(selected=admission, admission=admission, declaration=declaration,
-                                   inputs=inputs, now=10)
-        self.execution_args = dict(selected=execution, execution=execution, selected_admission=admission,
-                                   admission=admission, selected_admission_observation=admission_observation,
-                                   admission_observation=admission_observation,
-                                   selected_environment=current_environment, environment=current_environment,
-                                   selected_authorization=authorization, authorization=authorization,
-                                   now=20, declaration=declaration, selected_source=sources, source=sources,
-                                   admission_environment=inputs)
-
-    def sources(self, phase, consumer, now):
-        return tuple(seal_source(DeclaredSourceObservation(
-            ref(entry.source.owner, f'{phase}-source-{index}'), self.declaration.reference, consumer,
-            phase, entry, 'authorized-current', now, now + 2,
-        )) for index, entry in enumerate(self.declaration.source_cuts))
+        self.admission_args, self.execution_args = execution_fixture(
+            self.declaration, self.actor, checkpoint, execution_checkpoint=execution_checkpoint)
 
     def assert_comparison(self, result, reason):
         self.assertEqual(result.reason, reason)

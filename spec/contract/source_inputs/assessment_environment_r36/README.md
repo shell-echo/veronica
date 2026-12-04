@@ -53,6 +53,25 @@ From spec/contract/source_inputs, run
 `python3 -B -m unittest assessment_environment_r36.test_current_use`.
 [CT506](../../../../plans/CT506_R36_RESTRICTED_TEST_ENVIRONMENT_CURRENT.md)
 
+## Qualification environment comparison
+
+`qualification.py` uses the two independently selected implementation runs
+and the applicable fixture requirements for one Profile and Witness. Each
+run uses the store-backed execution check with its own admission and
+environment references. The Witness observation binds that run, its own
+checkpoint, and its selected coverage. The comparison checks the required
+common declaration values and the list of differences between the two exact
+declarations. It also checks the selected engine and state references and
+reported case outcomes. The local snapshots and observations cover a bounded
+fixture. Real independence, failure behavior and qualification require their
+own evidence.
+
+From spec/contract/source_inputs, run
+`python3 -B -m unittest assessment_environment_r36.test_qualification`.
+[CT507](../../../../plans/CT507_R36_QUALIFICATION_ENVIRONMENT_PAIR.md)
+
+## Restricted-test fixture details
+
 For a full declaration, the admission and execution entry points verify its
 exact reference, purpose, tenant, principal, lineage, validity and Contract
 package. Each phase independently matches all of the declaration's direct

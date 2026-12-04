@@ -1,5 +1,8 @@
 # C2/C3当前收口路径
 
+[CT507 资格认证实现对的环境绑定](../CT507_R36_QUALIFICATION_ENVIRONMENT_PAIR.md)
+`in_progress`（有限 C3）。核两个实现各自的准入环境及共同条件、差异和覆盖。
+
 [CT506 受限测试环境当前读](../CT506_R36_RESTRICTED_TEST_ENVIRONMENT_CURRENT.md)
 `accepted`（有限 C3）。连接精确本地 BP05 当前头、原准入和执行比较。
 下一步核资格认证中每个实现的准确准入环境与观察绑定，以及共同条件和差异（B5-W0443）。

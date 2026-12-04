@@ -92,6 +92,16 @@ class EnvironmentLifecycleTest(unittest.TestCase):
             self.apply(replace(self.first, revision=self.revision('2')))
         self.assertEqual(self.counts(), (2, 2, (2, retired.head.checkpoint)))
 
+    def test_same_command_with_a_different_valid_authorization_returns_original_history(self):
+        first = self.apply()
+        authorization = authorization_for(self.first)
+        alternate = seal_authorization(replace(authorization, reference=ref(AUTHORIZATION_OWNER, 'alternate')))
+        receipt = self.apply(selected_authorization=alternate, authorization=alternate)
+        self.assertEqual(receipt, replace(first, historical=True))
+        self.assertEqual(self.counts(), (1, 1, (1, first.head.checkpoint)))
+        raw, = self.db.execute('SELECT content FROM environment_events').fetchone()
+        self.assertEqual(json.loads(raw)['authorization']['reference']['digest'], authorization.reference.digest)
+
     def test_stale_shape_or_previous_and_reused_revision_cannot_win(self):
         first = self.apply()
         for previous in (replace(first.head, disposition='revoked'),

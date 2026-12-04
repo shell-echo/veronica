@@ -286,7 +286,7 @@ class EnvironmentStore:
             self._transition(change, current, revisions)
             current = self._receipt(change, authorization)
             _require(checkpoint == current.head.checkpoint, 'environment-event-checkpoint')
-            entries[request] = (raw, current)
+            entries[request] = current
             revisions.add(current.head.reference.revision)
             expected_pending[checkpoint] = _pending(current, authorization, raw)
         _require(binding[0][2:] == (len(rows), current.head.checkpoint if current else None), 'environment-store-head')
@@ -309,8 +309,8 @@ class EnvironmentStore:
             current, entries, revisions = self._history()
             existing = entries.get(observed.request)
             if existing is not None:
-                _require(existing[0] == raw, 'environment-request-conflict')
-                return replace(existing[1], historical=True)
+                _require(existing.change == observed, 'environment-request-conflict')
+                return replace(existing, historical=True)
             _require(observed.observed_at == now, 'environment-change-current')
             limit = MAX_EVENTS if observed.action == 'revoke' else MAX_EVENTS - 1
             _require(len(entries) < limit, 'environment-history-limit')
@@ -335,8 +335,8 @@ class EnvironmentStore:
         with self._transaction(write=False):
             _, entries, _ = self._history()
             existing = entries.get(request)
-            _require(existing is not None and existing[1].head == expected, 'environment-recovery-selection')
-            return replace(existing[1], historical=True)
+            _require(existing is not None and existing.head == expected, 'environment-recovery-selection')
+            return replace(existing, historical=True)
 
     def read_current(self, *, expected, now):
         _require(_valid_head(expected) and _valid_tick(now), 'environment-current-input')

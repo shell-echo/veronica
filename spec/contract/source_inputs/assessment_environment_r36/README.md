@@ -29,7 +29,8 @@ and revoke check the exact predecessor reference, disposition and checkpoint.
 A separately selected fixture authorization binds the actor, purpose and
 command digest at the write tick. Each successful transaction stores the
 immutable change, its current disposition and a pending publication record.
-Identical retries recover their original history. A read checks the exact local
+Retries with the same command payload recover their original history and its
+original authorization reference. A read checks the exact local
 current head and the declaration window. It requires separate evidence of
 source freshness and lawful disclosure before runtime consumption.
 

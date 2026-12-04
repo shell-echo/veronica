@@ -159,3 +159,17 @@ class QualificationTest(unittest.TestCase):
         self.assert_comparison(self.compare(selected=pair, observed=pair, stores=(self.stores[0], store),
                                             differences=('lineage', 'platform', 'reference', 'tenant')),
                                'qualification-common-condition')
+
+    def test_consistent_business_purpose_does_not_supply_a_restricted_test(self):
+        for index, label in enumerate(('left', 'right')):
+            with self.subTest(side=label):
+                original = self.pair[index]
+                declaration = seal(replace(original.declaration, purpose='production-business-traffic'))
+                store, head = self.issue(declaration)
+                fixture = execution_fixture(declaration, self.actor, head.checkpoint, label=label)[1]
+                run = self.run_for(label, original.implementation, fixture)
+                pair = self.pair[:index] + (run,) + self.pair[index + 1:]
+                stores = self.stores[:index] + (store,) + self.stores[index + 1:]
+                self.assert_comparison(self.compare(selected=pair, observed=pair, stores=stores,
+                                                    differences=('lineage', 'purpose', 'reference', 'tenant')),
+                                       'qualification-test-purpose')

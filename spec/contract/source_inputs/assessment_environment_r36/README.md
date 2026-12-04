@@ -58,7 +58,8 @@ From spec/contract/source_inputs, run
 `qualification.py` uses the two independently selected implementation runs
 and the applicable fixture requirements for one Profile and Witness. Each
 run uses the store-backed execution check with its own admission and
-environment references. The Witness observation binds that run, its own
+environment references under the fixture's `restricted-test` purpose.
+The Witness observation binds that run, its own
 checkpoint, and its selected coverage. The comparison checks the required
 common declaration values and the list of differences between the two exact
 declarations. It also checks the selected engine and state references and

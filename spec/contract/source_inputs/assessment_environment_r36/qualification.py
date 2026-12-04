@@ -14,6 +14,8 @@ from .restricted_test import (
     DeclaredSourceObservation, EnvironmentObservation, Execution, _digest, _valid_observation, _valid_tick,
 )
 
+RESTRICTED_TEST_PURPOSE = 'restricted-test'
+
 
 @dataclass(frozen=True)
 class Requirements:
@@ -161,6 +163,8 @@ def _pair_problem(selected, observed, stores, requirements, now):
         )
         if result.state != 'revalidated':
             return result.reason
+        if actual.admission.purpose != RESTRICTED_TEST_PURPOSE:
+            return 'qualification-test-purpose'
         if (actual.admission.profile != requirements.profile or actual.admission.package != requirements.contract
                 or actual.admission_environment != expected.admission_environment):
             return 'qualification-profile-binding'

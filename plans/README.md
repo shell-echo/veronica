@@ -1,7 +1,7 @@
 # 实施切片计划索引
 
 [CT505 r36 环境修订本地生命周期](CT505_R36_ASSESSMENT_ENVIRONMENT_LIFECYCLE.md)
-`in_progress`（有限 C3）。核同一作用域的首发、替换、撤回与本地原子提交。
+`accepted`（有限 C3）。核同一作用域的首发、替换、撤回与本地原子提交。
 
 [CT504 r36 受限测试已声明来源复核](CT504_R36_RESTRICTED_TEST_DECLARED_SOURCES.md)
 `accepted`（有限 C3）。将完整声明和逐项来源观察接入准入及执行。

@@ -1,11 +1,11 @@
 # C2/C3当前收口路径
 
 [CT505 环境修订本地生命周期](../CT505_R36_ASSESSMENT_ENVIRONMENT_LIFECYCLE.md)
-`in_progress`（有限 C3）。核一个 BP05 作用域的首发、替换、撤回和本地原子提交。
+`accepted`（有限 C3）。核一个 BP05 作用域的首发、替换、撤回和本地原子提交。
+下一步将 BP05 精确当前头接入 CT504 准入及执行比较，核替换、撤回及读故障导致的拒绝。
 
 [CT504 受限测试已声明来源复核](../CT504_R36_RESTRICTED_TEST_DECLARED_SOURCES.md)
 `accepted`（有限 C3）。准入与执行分别核同一声明所列各来源及完整原切点。
-下一步核 BP05 环境修订的首发空状态、替换与撤回的精确前版及本地原子提交约束（B5-W0430 至 B5-W0436）。
 
 [CT503 环境声明字段与已声明来源闭包](../CT503_R36_ASSESSMENT_ENVIRONMENT_DECLARATION.md)
 `accepted`（有限 C3）。核类型化环境声明的精确内容与已声明直接来源闭包。

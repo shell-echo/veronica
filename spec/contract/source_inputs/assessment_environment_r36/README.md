@@ -9,7 +9,8 @@ The comparison derives the exact direct source set from claims and requires a
 cut entry for each source. Known Contract, Application and Deployment source
 references retain their original owners and version identities. Other
 candidate sources preserve either their version or immutable append identity.
-Missing required details and unknown cut contents remain explicit gaps.
+Missing required details remain explicit gaps. Each cut preserves its encoding
+and reference independently so known evidence and gaps can coexist under one source.
 
 The declaration comparison establishes shape, digest, and closure over the
 sources cited in the declaration. Actual scope-specific applicability, required

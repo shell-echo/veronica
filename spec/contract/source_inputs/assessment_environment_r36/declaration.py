@@ -83,9 +83,15 @@ class Claim:
 
 
 @dataclass(frozen=True)
+class CutDescription:
+    encoding: Union[str, Gap]
+    reference: Union[SourceReference, Gap]
+
+
+@dataclass(frozen=True)
 class SourceCuts:
     source: SourceReference
-    cuts: Union[tuple[SourceReference, ...], Gap]
+    cuts: tuple[CutDescription, ...]
 
 
 @dataclass(frozen=True)
@@ -223,15 +229,36 @@ def _has_valid_source_cuts(entries, sources):
     for entry, source in zip(entries, sources):
         if type(entry) is not SourceCuts or not _source_reference(entry.source) or entry.source != source:
             return False
-        if type(entry.cuts) is Gap:
-            if not _text(entry.cuts.reason, 256):
-                return False
-        elif not _source_sequence(entry.cuts):
+        if type(entry.cuts) is not tuple or not 0 < len(entry.cuts) <= 16:
             return False
-        else:
-            for cut in entry.cuts:
-                if seen.setdefault(_source_key(cut), cut) != cut:
+        keys = []
+        for cut in entry.cuts:
+            if type(cut) is not CutDescription:
+                return False
+            encoding = cut.encoding
+            if type(encoding) is Gap:
+                if not _text(encoding.reason, 256):
                     return False
+                encoding_key = (1, encoding.reason)
+            else:
+                if not _token(encoding):
+                    return False
+                encoding_key = (0, encoding)
+            reference = cut.reference
+            if type(reference) is Gap:
+                if not _text(reference.reason, 256):
+                    return False
+                reference_key = (1, reference.reason)
+            else:
+                if not _source_reference(reference):
+                    return False
+                key = _source_key(reference)
+                if seen.setdefault(key, reference) != reference:
+                    return False
+                reference_key = (0, *key)
+            keys.append((encoding_key, reference_key))
+        if keys != sorted(keys) or len(keys) != len(set(keys)):
+            return False
     return True
 
 
@@ -263,7 +290,8 @@ def compare_declarations(selected, observed, *, now):
         return Result('unresolved', 'environment-declaration-selection')
     if any(type(claim.value) is Gap for claim in selected.claims):
         return Result('unresolved', 'environment-declaration-claim-gap')
-    if any(type(entry.cuts) is Gap for entry in selected.source_cuts):
+    if any(type(cut.encoding) is Gap or type(cut.reference) is Gap
+           for entry in selected.source_cuts for cut in entry.cuts):
         return Result('unresolved', 'environment-declaration-cut-gap')
     validity = next(claim.value for claim in selected.claims if claim.name == 'validity')
     if not validity.not_before <= now < validity.not_after:

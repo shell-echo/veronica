@@ -2,7 +2,7 @@ from dataclasses import replace
 import unittest
 
 from .declaration import (
-    Claim, DescriptionClaim, EnvironmentRevision, Gap, IdentityClaim,
+    Claim, CutDescription, DescriptionClaim, EnvironmentRevision, Gap, IdentityClaim,
     OperationalOwnerClaim, ReferenceClaim, SourceCuts, SourceReference,
     ValidityClaim, VersionIdentity, compare_declarations, declaration_digest,
 )
@@ -50,7 +50,8 @@ class DeclarationTest(unittest.TestCase):
             Claim('operational_owner', OperationalOwnerClaim('Fixture principal authority', 'operator', (baseline,))),
             Claim('validity', ValidityClaim(2, 12, (deployment,))),
         )
-        cuts = tuple(SourceCuts(item, (source('FixtureCut', item.owner, item.identity + '-cut', None),))
+        cuts = tuple(SourceCuts(item, (CutDescription(
+            'fixture-cut', source('FixtureCut', item.owner, item.identity + '-cut', None)),))
                      for item in (baseline, lock, contract, deployment, lifecycle, policy, self.resource, integration))
         self.declaration = seal(EnvironmentRevision(
             ref('BP05 Assessment Environment Authority', 'environment'), 'assessment',
@@ -107,15 +108,27 @@ class DeclarationTest(unittest.TestCase):
 
     def test_cut_gap_and_cut_identity_drift_are_distinct(self):
         cuts = self.declaration.source_cuts
-        missing_cut = replace(cuts[-1], cuts=Gap('cut unavailable'))
+        missing_cut = replace(cuts[-1], cuts=(CutDescription(Gap('encoding unavailable'), Gap('cut unavailable')),))
         self.check(seal(replace(self.declaration, source_cuts=cuts[:-1] + (missing_cut,))), 'cut-gap')
         cut = cuts[-1].cuts[0]
         self.check(seal(replace(self.declaration, source_cuts=cuts[:-1] + (replace(cuts[-1], cuts=(cut, cut)),))),
                    'source-closure')
-        changed_cut = replace(cuts[-1], cuts=(replace(cut, identity='different-cut'),))
+        changed_cut = replace(cuts[-1], cuts=(replace(cut, reference=replace(cut.reference, identity='different-cut')),))
         changed = replace(self.declaration, source_cuts=cuts[:-1] + (changed_cut,))
         self.check(changed, 'digest')
         self.check(self.declaration, 'selection', observed=seal(changed))
+
+    def test_missing_cut_details_can_coexist_with_a_known_cut_of_the_same_source(self):
+        cuts = self.declaration.source_cuts
+        known = cuts[-1].cuts[0]
+        for unknown in (CutDescription('fixture-cut', Gap('reference unavailable')),
+                        CutDescription(Gap('encoding unavailable'), known.reference)):
+            with self.subTest(unknown=unknown):
+                mixed = replace(cuts[-1], cuts=(known, unknown))
+                changed = replace(self.declaration, source_cuts=cuts[:-1] + (mixed,))
+                self.check(changed, 'digest')
+                self.check(seal(changed), 'cut-gap')
+                self.check(self.declaration, 'selection', observed=seal(changed))
 
     def test_known_source_cannot_drop_its_original_owner_or_version(self):
         deployment = self.declaration.source_cuts[3].source
@@ -131,7 +144,8 @@ class DeclarationTest(unittest.TestCase):
     def test_same_cut_identity_cannot_have_conflicting_digests_across_sources(self):
         cuts = self.declaration.source_cuts
         shared = cuts[0].cuts
-        changed = replace(cuts[-1], cuts=(replace(shared[0], digest='sha256:' + 'e' * 64),))
+        conflicting = replace(shared[0], reference=replace(shared[0].reference, digest='sha256:' + 'e' * 64))
+        changed = replace(cuts[-1], cuts=(conflicting,))
         self.check(seal(replace(self.declaration, source_cuts=cuts[:-1] + (changed,))), 'source-closure')
         self.check(seal(replace(self.declaration, source_cuts=cuts[:-1] + (replace(changed, cuts=shared),))),
                    'fixture-only')

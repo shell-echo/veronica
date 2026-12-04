@@ -115,6 +115,26 @@ From spec/contract/source_inputs, run
 `python3 -B -m unittest assessment_environment_r36.test_gate_evidence_use`.
 [CT509](../../../../plans/CT509_R36_GATE_EVIDENCE_ENVIRONMENT_USE.md)
 
+## Reassessment after an environment revision changes
+
+`reassessment.py` rechecks the selected deployment qualification and Evaluation
+inputs against the BP05 local head before comparing the readiness chain. The
+chain binds the independent readiness applicability decision, the Evaluation
+decision, and both Gate result projections to the exact deployment, environment,
+formal activation set, and selected predecessor references. It verifies the
+selected definitions and issuers, the fixture record validity windows, and the
+order in which the results can consume those inputs.
+
+The integration tests replace a test or deployment environment and verify the
+affected existing consumers. Old retained records are historical, while newly
+selected records for the new head can be revalidated. The unchanged scope still
+supports its independently selected consumer. The code compares local snapshots
+and owner projections. The original owners issue the actual decisions and results.
+
+From spec/contract/source_inputs, run
+`python3 -B -m unittest assessment_environment_r36.test_reassessment`.
+[CT510](../../../../plans/CT510_R36_ENVIRONMENT_CHANGE_REASSESSMENT.md)
+
 ## Restricted-test fixture details
 
 For a full declaration, the admission and execution entry points verify its

@@ -1,5 +1,8 @@
 # 实施切片计划索引
 
+[CT510 r36 环境变化后的消费者重评](CT510_R36_ENVIRONMENT_CHANGE_REASSESSMENT.md)
+`in_progress`（有限 C3）。核受影响环境的原消费者与当前就绪前置。
+
 [CT509 r36 Gate 证据用途与环境绑定](CT509_R36_GATE_EVIDENCE_ENVIRONMENT_USE.md)
 `accepted`（有限 C3）。核定义指定的受限测试和部署证据及原环境。
 

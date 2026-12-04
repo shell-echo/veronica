@@ -19,7 +19,8 @@ from .test_lifecycle import authorization_for
 from .test_restricted_test import ref, seal_admission, seal_admission_environment, seal_execution
 
 
-def execution_fixture(declaration, actor, checkpoint, *, execution_checkpoint=None, label='fixture'):
+def execution_fixture(declaration, actor, checkpoint, *, execution_checkpoint=None, label='fixture',
+                      admitted_at=10, executed_at=20):
     environment = declaration.reference
     scope = EnvironmentScope(declaration.tenant, declaration.principal, declaration.lineage)
     contract = next(entry.source for entry in declaration.source_cuts if entry.source.kind == 'ContractRevision')
@@ -27,14 +28,15 @@ def execution_fixture(declaration, actor, checkpoint, *, execution_checkpoint=No
     admission = Admission(
         ref(ADMISSION_OWNER, label + '-admission'), package, environment,
         ref('Fixture profile', 'profile'), ref('Fixture test', 'test'),
-        declaration.purpose, 'scope', 'admitted', 10, 30, environment_scope=scope,
+        declaration.purpose, 'scope', 'admitted', admitted_at,
+        max(admitted_at + 20, executed_at + 1), environment_scope=scope,
     )
     subject = admission_subject_ref(admission)
     admission_environment = seal_admission_environment(AdmissionEnvironmentObservation(
         ref(ENVIRONMENT_OWNER, label + '-environment-at-admission'), subject, environment,
-        'authorized-current', 10, 12, checkpoint,
+        'authorized-current', admitted_at, admitted_at + 2, checkpoint,
     ))
-    admission_sources = sources_for(declaration, label, 'admission', subject, 10)
+    admission_sources = sources_for(declaration, label, 'admission', subject, admitted_at)
     inputs = AdmissionEnvironmentInputs(admission_environment, admission_environment, admission_sources,
                                         admission_sources)
     admission = seal_admission(replace(admission, environment_observations=(
@@ -42,25 +44,25 @@ def execution_fixture(declaration, actor, checkpoint, *, execution_checkpoint=No
     execution = seal_execution(Execution(
         ref('Fixture executor', label + '-execution'), admission.reference, package, environment,
         admission.profile, admission.fixture, admission.purpose, admission.scope, actor,
-        ref(AUTHORIZATION_OWNER, label + '-execute'), 'prepared', 20, 24, environment_scope=scope,
+        ref(AUTHORIZATION_OWNER, label + '-execute'), 'prepared', executed_at, executed_at + 4, environment_scope=scope,
     ))
     admission_observation = AdmissionObservation(ref(ADMISSION_OWNER, label + '-admission-current'),
-                                                 admission.reference, environment, 'admitted', 20, 22)
+                                                 admission.reference, environment, 'admitted', executed_at, executed_at + 2)
     current_environment = EnvironmentObservation(
-        environment, 'authorized-current', 20, 22,
+        environment, 'authorized-current', executed_at, executed_at + 2,
         checkpoint if execution_checkpoint is None else execution_checkpoint,
     )
     authorization = AuthorizationObservation(execution.authorization, execution.reference,
-                                             environment, actor, 'authorized-current', 20, 22)
-    sources = sources_for(declaration, label, 'execution', execution.reference, 20)
+                                             environment, actor, 'authorized-current', executed_at, executed_at + 2)
+    sources = sources_for(declaration, label, 'execution', execution.reference, executed_at)
     admission_args = dict(selected=admission, admission=admission, declaration=declaration,
-                               inputs=inputs, now=10)
+                          inputs=inputs, now=admitted_at)
     execution_args = dict(selected=execution, execution=execution, selected_admission=admission,
                                admission=admission, selected_admission_observation=admission_observation,
                                admission_observation=admission_observation,
                                selected_environment=current_environment, environment=current_environment,
                                selected_authorization=authorization, authorization=authorization,
-                               now=20, declaration=declaration, selected_source=sources, source=sources,
+                               now=executed_at, declaration=declaration, selected_source=sources, source=sources,
                                admission_environment=inputs)
     return admission_args, execution_args
 

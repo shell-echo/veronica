@@ -1,5 +1,8 @@
 # C2/C3当前收口路径
 
+[CT510 环境变化后的消费者重评](../CT510_R36_ENVIRONMENT_CHANGE_REASSESSMENT.md)
+`in_progress`（有限 C3）。核变更后原消费者和就绪侧精确前置。
+
 [CT509 Gate 证据用途与环境绑定](../CT509_R36_GATE_EVIDENCE_ENVIRONMENT_USE.md)
 `accepted`（有限 C3）。核定义指定的证据用途、精确环境与原观察。
 下一步从 B5-W0450 核环境变化后原消费者的重评。

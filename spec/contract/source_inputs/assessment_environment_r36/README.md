@@ -21,6 +21,22 @@ From spec/contract/source_inputs, run
 `python3 -B -m unittest assessment_environment_r36.test_declaration`.
 [CT503](../../../../plans/CT503_R36_ASSESSMENT_ENVIRONMENT_DECLARATION.md)
 
+## Local environment lifecycle
+
+`EnvironmentStore` uses a dedicated SQLite connection and an exact environment
+identity, purpose, tenant, principal and lineage. Issue checks absence. Replace
+and revoke check the exact predecessor reference, disposition and checkpoint.
+A separately selected fixture authorization binds the actor, purpose and
+command digest at the write tick. Each successful transaction stores the
+immutable change, its current disposition and a pending publication record.
+Identical retries recover their original history. A read checks the exact local
+current head and the declaration window. It requires separate evidence of
+source freshness and lawful disclosure before runtime consumption.
+
+From spec/contract/source_inputs, run
+`python3 -B -m unittest assessment_environment_r36.test_lifecycle`.
+[CT505](../../../../plans/CT505_R36_ASSESSMENT_ENVIRONMENT_LIFECYCLE.md)
+
 ## Restricted-test comparison
 
 For a full declaration, the admission and execution entry points verify its

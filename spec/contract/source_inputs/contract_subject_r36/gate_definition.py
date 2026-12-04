@@ -24,6 +24,7 @@ class Obligation:
     area: str
     predicate: Ref
     evidence_rule: Ref
+    exclusion: str = 'none'
 
 
 @dataclass(frozen=True)
@@ -154,7 +155,8 @@ def _rules(value):
             or type(value.timeout_outcome) is not str or type(value.unknown_outcome) is not str):
         return False
     return all(type(row) is Obligation and _token(row.identity) and _token(row.area)
-               and _ref(row.predicate) and _ref(row.evidence_rule) for row in value.obligations)
+               and _ref(row.predicate) and _ref(row.evidence_rule) and type(row.exclusion) is str
+               for row in value.obligations)
 
 
 def _definition(value):
@@ -187,6 +189,10 @@ def compare_definition(selected_definition, definition, selected_rules, expected
     if ({row.area for row in obligations} != set(areas)
             or len({row.identity for row in obligations}) != len(obligations)):
         return Result('unresolved', 'gate-definition-obligations')
+    for row in obligations:
+        migration = definition.gate == 'CompatibilityEvolutionGate' and row.area == 'predecessor-migration'
+        if row.exclusion != ('first-baseline' if migration else 'none'):
+            return Result('unresolved', 'gate-definition-obligation-exclusion')
     if (definition.rules.timeout_outcome, definition.rules.unknown_outcome) != ('unresolved', 'unresolved'):
         return Result('unresolved', 'gate-definition-unknown-policy')
 

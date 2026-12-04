@@ -153,8 +153,9 @@ python3 -B -m unittest contract_subject_r36.test_artifact_predecessor
 in the accepted r36 catalog. It verifies the subject branch and predecessor
 bindings, including all eight Kernel freeze inputs, conditional extension test
 dependencies, and applicable formal Module admissions. It also checks the
-selected obligation map and rule references, treats timeout and unknown inputs
-as unresolved, and binds the definition to the accepted Blueprint and verified
+selected obligation map and rule references. The explicit first-baseline
+exclusion applies only to predecessor migration. The definition treats timeout
+and unknown inputs as unresolved and binds the accepted Blueprint and verified
 Contract fixture checkpoint.
 
 The comparison checks definition inputs. Actual applicability, predecessor

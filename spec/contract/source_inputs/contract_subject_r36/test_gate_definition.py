@@ -103,6 +103,7 @@ class GateDefinitionTest(unittest.TestCase):
         branch, predecessors, areas = EXPECTED[gate]
         rows = tuple(Obligation(
             area, area, ref('Fixture predicate authority', area), ref('Fixture evidence-rule authority', area),
+            'first-baseline' if area == 'predecessor-migration' else 'none',
         ) for area in areas.split())
         rules = Rules(
             obligations=rows,
@@ -181,6 +182,20 @@ class GateDefinitionTest(unittest.TestCase):
         self.check(changed)
         self.check(changed, 'gate-definition-rules-selection',
                    rules=SelectedRules(old.gate, old.contract, old.rules))
+
+    def test_first_baseline_exclusion_applies_only_to_predecessor_migration(self):
+        old = self.definition('CompatibilityEvolutionGate')
+        rows = old.rules.obligations
+        for index, exclusion in ((0, 'first-baseline'), (1, 'first-baseline'), (3, 'none'), (3, 'other')):
+            with self.subTest(index=index, exclusion=exclusion):
+                changed = (*rows[:index], replace(rows[index], exclusion=exclusion), *rows[index + 1:])
+                self.check(seal(replace(old, rules=replace(old.rules, obligations=changed))),
+                           'gate-definition-obligation-exclusion')
+        ordinary = self.definition('SecurityGate')
+        first, *rest = ordinary.rules.obligations
+        self.check(seal(replace(ordinary, rules=replace(
+            ordinary.rules, obligations=(replace(first, exclusion='first-baseline'), *rest),
+        ))), 'gate-definition-obligation-exclusion')
 
     def test_each_selected_rule_reference_and_predicate_is_exact(self):
         old = self.definition('SecurityGate')

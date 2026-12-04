@@ -44,3 +44,7 @@
 
 [CT512](../CT512_R36_GATE_POLICY_PREEXECUTION.md)（`accepted`，有限 C3）
 对应 B5-W0466 与 B5-W0797，核具体策略载荷、执行前选定和消费时的原权威观察。
+
+[CT513](../CT513_R36_GATE_APPLICABILITY.md)（`in_progress`，有限 C3）
+对应 B5-W0467 与 B5-W0468，核适用性决定和规则来源。八个冻结前置要求各自的 Gate，
+无已选 Gate 级正向谓词的排除请求保持 unresolved。

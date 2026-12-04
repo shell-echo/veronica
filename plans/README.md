@@ -1,5 +1,8 @@
 # 实施切片计划索引
 
+[CT513 r36 Gate 适用性与当前规则](CT513_R36_GATE_APPLICABILITY.md)
+`in_progress`（有限 C3）。核精确主体、当前规则和原适用性权威。
+
 [CT512 r36 Gate 策略的执行前选定](CT512_R36_GATE_POLICY_PREEXECUTION.md)
 `accepted`（有限 C3）。核精确策略、原权威及执行前选定。
 

@@ -10,11 +10,32 @@ from .artifact_assessment import _canonical
 from .gate_definition import _FREEZE_INPUTS, compare_definition
 from .gate_inputs import APPLICABILITY_OWNER
 from .gate_policy import DefinitionInputs, TICK_LIMIT, _tick, _version
-from .subject import digest_bytes
+from .subject import OWNER as CONTRACT_OWNER, digest_bytes
 
 
 READ_PURPOSE = 'gate-applicability-use'
 FREEZE_PREDECESSORS = frozenset(predecessor.gate for predecessor in _FREEZE_INPUTS)
+
+# Subject owners from the branch table in r36 member11, using fixture Ref spellings.
+_SUBJECT_OWNER = {
+    'ContractRevision': CONTRACT_OWNER,
+    'ApplicationDependencyLockRevision': 'Application dependency-lock authority',
+    'ApplicationBaselineRevision': 'Application baseline authority',
+    'PlatformIntegrationRevision': 'Application integration authority',
+    'ExtensionQualificationSubjectRevision': 'BP02 qualification authority',
+    'KernelBaselineRevision': 'BP05 Kernel baseline authority',
+    'ModulePackageRevision': 'BP02 Module authority',
+    'DeploymentRevision': 'Deployment configuration authority',
+    'EvaluationSubjectRevision': 'BP05 Evaluation Authority',
+}
+
+# Fixture labels for the post-freeze purposes specified in r36 member11.
+_POST_FREEZE_PURPOSE = {
+    'ModuleAdmissionGate': 'formal-module-admission',
+    'DeploymentQualificationGate': 'deployment-qualification',
+    'EvaluationGate': 'production-readiness',
+    'ProductionReadinessGate': 'production-readiness',
+}
 
 
 @dataclass(frozen=True)
@@ -90,9 +111,12 @@ def _input_problem(definition, subject, selected, observed, rule_cut, issuer, ru
     if (observed.issuer, observed.definition, observed.subject, observed.rules) != (
             issuer, definition.reference, subject, definition.rules.applicability):
         return 'gate-applicability-binding'
-    if (subject.branch != definition.branch
+    if (subject.branch != definition.branch or subject.reference.owner != _SUBJECT_OWNER[definition.branch]
             or definition.branch == 'ContractRevision' and subject.reference != definition.contract):
         return 'gate-applicability-subject'
+    purpose = _POST_FREEZE_PURPOSE.get(definition.gate)
+    if purpose is not None and subject.purpose != purpose:
+        return 'gate-applicability-purpose'
     if (not _rule_cut(rule_cut) or (rule_cut.issuer, rule_cut.definition, rule_cut.rules) != (
             rule_issuer, definition.reference, observed.rules)):
         return 'gate-applicability-rule-binding'

@@ -14,6 +14,19 @@ from .gate_policy import DefinitionInputs
 from .test_subject import REPO
 
 
+# Independent expected projection of the subject owner table in member11.
+SUBJECT_OWNERS = {
+    'ApplicationDependencyLockRevision': 'Application dependency-lock authority',
+    'ApplicationBaselineRevision': 'Application baseline authority',
+    'PlatformIntegrationRevision': 'Application integration authority',
+    'ExtensionQualificationSubjectRevision': 'BP02 qualification authority',
+    'KernelBaselineRevision': 'BP05 Kernel baseline authority',
+    'ModulePackageRevision': 'BP02 Module authority',
+    'DeploymentRevision': 'Deployment configuration authority',
+    'EvaluationSubjectRevision': 'BP05 Evaluation Authority',
+}
+
+
 def seal(value):
     return replace(value, reference=replace(value.reference, digest=content_digest(value)))
 
@@ -28,15 +41,24 @@ class GateApplicabilityTest(unittest.TestCase):
         self.lineage = ref('Lineage Authority', 'lineage')
         self.gate, self.decision, self.cut = self.fixture('EvaluationGate')
 
-    def fixture(self, gate_name, outcome='required'):
+    def fixture(self, gate_name, outcome='required', *, purpose=None):
         fixture = test_gate_definition.GateDefinitionTest()
         definition = fixture.definition(gate_name)
         rules = definition.rules
         gate = DefinitionInputs(definition, definition, SelectedRules(gate_name, definition.contract, rules),
                                 fixture.contract, fixture.contract, fixture.payloads)
-        subject_ref = (definition.contract if definition.branch == 'ContractRevision' else
-                       ref('Fixture subject authority', 'empty-target' if gate_name == 'ExtensionFreezeGate' else 'subject'))
-        subject = Subject(subject_ref, definition.branch, 'exact-purpose')
+        subject_ref = definition.contract
+        if definition.branch != 'ContractRevision':
+            identity = 'empty-target' if gate_name == 'ExtensionFreezeGate' else 'subject'
+            subject_ref = ref(SUBJECT_OWNERS[definition.branch], identity)
+        if purpose is None:
+            purpose = {
+                'ModuleAdmissionGate': 'formal-module-admission',
+                'DeploymentQualificationGate': 'deployment-qualification',
+                'EvaluationGate': 'production-readiness',
+                'ProductionReadinessGate': 'production-readiness',
+            }.get(gate_name, 'exact-purpose')
+        subject = Subject(subject_ref, definition.branch, purpose)
         decision = seal(Applicability(ref(self.issuer.owner, 'decision'), self.issuer, definition.reference,
                                       subject, rules.applicability, 'scope', 20, 30, outcome))
         issuer = ref(rules.applicability.owner, 'rule-issuer')
@@ -91,6 +113,9 @@ class GateApplicabilityTest(unittest.TestCase):
                 self.check('gate-applicability-binding', subject=replace(subject, **{field: value})).assert_not_called()
         decision = seal(replace(self.decision, subject=replace(subject, branch='DeploymentRevision')))
         self.check('gate-applicability-subject', fixture=(self.gate, decision, self.cut)).assert_not_called()
+        wrong_owner = ref('Deployment configuration authority', 'deployment-revision')
+        decision = seal(replace(self.decision, subject=replace(subject, reference=wrong_owner)))
+        self.check('gate-applicability-subject', fixture=(self.gate, decision, self.cut)).assert_not_called()
         decision = seal(replace(self.decision, definition=ref(self.decision.definition.owner, 'other-definition')))
         self.check('gate-applicability-binding', fixture=(self.gate, decision, self.cut)).assert_not_called()
 
@@ -100,6 +125,17 @@ class GateApplicabilityTest(unittest.TestCase):
         subject = replace(decision.subject, reference=ref(decision.subject.reference.owner, 'other-contract'))
         decision = seal(replace(decision, subject=subject))
         self.check('gate-applicability-subject', fixture=(gate, decision, cut)).assert_not_called()
+
+    def test_post_freeze_purpose_is_limited_to_the_named_gate_use(self):
+        for name, other_use in (
+            ('ModuleAdmissionGate', 'module-activation'),
+            ('DeploymentQualificationGate', 'traffic-permission'),
+            ('EvaluationGate', 'kernel-freeze'),
+            ('ProductionReadinessGate', 'production-approval'),
+        ):
+            with self.subTest(gate=name):
+                self.check(fixture=self.fixture(name))
+                self.check('gate-applicability-purpose', fixture=self.fixture(name, purpose=other_use)).assert_not_called()
 
     def test_both_exact_source_identities_and_rule_revision(self):
         other_issuer = ref(self.issuer.owner, 'other-issuer')

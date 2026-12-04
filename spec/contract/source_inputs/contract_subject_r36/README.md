@@ -183,15 +183,17 @@ determination have separate acceptance evidence. From `spec/contract/source_inpu
 ## Gate applicability and current rules
 
 `gate_applicability.py` compares the selected BP05 applicability record for one
-definition, subject, and purpose. It compares the exact rule revision against a
-separate observation from the rule source. The designated result authority
+definition, subject, and purpose. Each subject branch pins its expected owner.
+The four post-freeze Gates use fixture labels for the specific purposes defined
+in r36. The comparison checks the exact rule revision against a separate
+observation from the rule source. The designated result authority
 verifies both fixture proofs and rechecks local trust before consuming a
 `required` decision. A stale source, unresolved decision, or unproved Gate-level
 exclusion stops consumption. All eight Kernel freeze predecessors still require
 their Gate, including ExtensionFreezeGate for zero targets. The first-baseline
 predicate for predecessor migration applies inside CompatibilityEvolutionGate.
 
-Live sources, rule evaluation, and the contents of a zero-target declaration
+Typed subject resolution, live sources, rule evaluation, and zero-target declaration contents
 have separate acceptance evidence. From `spec/contract/source_inputs`, run
 `python3 -B -m unittest contract_subject_r36.test_gate_applicability`.
 [CT513](../../../../plans/CT513_R36_GATE_APPLICABILITY.md)

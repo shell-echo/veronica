@@ -63,8 +63,9 @@ The Witness observation binds that run, its own
 checkpoint, and its selected coverage. The comparison checks the required
 common declaration values and the list of differences between the two exact
 declarations. It also checks the selected engine and state references and
-reported case outcomes. The local snapshots and observations cover a bounded
-fixture. Real independence, failure behavior and qualification require their
+reported case outcomes. The pair rejects conflicting observation and environment
+revisions and conflicting current heads for one BP05 scope. The local snapshots
+and observations cover a bounded fixture. Real independence, failure behavior and qualification require their
 own evidence.
 
 From spec/contract/source_inputs, run

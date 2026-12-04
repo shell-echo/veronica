@@ -9,9 +9,11 @@ from .declaration import (
     CLAIM_TYPES, CONTRACT_OWNER, DescriptionClaim, EnvironmentRevision, IdentityClaim,
     OperationalOwnerClaim, ValidityClaim,
 )
+from .lifecycle import revision_scope
 from .restricted_test import (
     Admission, AdmissionEnvironmentInputs, AdmissionObservation, AuthorizationObservation,
-    DeclaredSourceObservation, EnvironmentObservation, Execution, _digest, _valid_observation, _valid_tick,
+    DeclaredSourceObservation, EnvironmentObservation, Execution, _digest, _observation_identity,
+    _valid_observation, _valid_tick,
 )
 
 RESTRICTED_TEST_PURPOSE = 'restricted-test'
@@ -177,6 +179,15 @@ def _pair_problem(selected, observed, stores, requirements, now):
     return None
 
 
+def _observation_references(run):
+    yield run.current_admission.reference
+    yield run.admission_environment.environment.reference
+    yield run.authorization.authorization
+    yield run.witness.reference
+    yield from (item.reference for item in run.admission_environment.source)
+    yield from (item.reference for item in run.current_sources)
+
+
 def compare_qualification(requirements, *, selected, observed, stores, differences, now):
     """Check an independently selected fixture pair without issuing a qualification result."""
     if not _valid_tick(now) or not _valid_requirements(requirements):
@@ -193,6 +204,16 @@ def compare_qualification(requirements, *, selected, observed, stores, differenc
                  (left.witness.failure_evidence, right.witness.failure_evidence)):
         if _identity(a) == _identity(b):
             return Result('unresolved', 'qualification-shared-authority')
+    observations = [_observation_identity(ref) for run in observed for ref in _observation_references(run)]
+    if len(set(observations)) != len(observations):
+        return Result('unresolved', 'qualification-observation-conflict')
+    if (_observation_identity(left.declaration.reference) == _observation_identity(right.declaration.reference)
+            and left.declaration != right.declaration):
+        return Result('unresolved', 'qualification-environment-conflict')
+    if (revision_scope(left.declaration) == revision_scope(right.declaration)
+            and (left.declaration, left.current_environment.checkpoint) != (
+                right.declaration, right.current_environment.checkpoint)):
+        return Result('unresolved', 'qualification-environment-conflict')
     if (type(differences) is not tuple or not all(_token(name) for name in differences)
             or differences != environment_differences(left.declaration, right.declaration)):
         return Result('unresolved', 'qualification-differences')

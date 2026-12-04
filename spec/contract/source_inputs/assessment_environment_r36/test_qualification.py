@@ -39,12 +39,12 @@ class QualificationTest(unittest.TestCase):
                           for label, implementation, fixture in zip(('left', 'right'), implementations, fixtures))
         self.differences = ('lineage', 'reference', 'tenant')
 
-    def issue(self, declaration):
+    def issue(self, declaration, *, request='first'):
         connection = sqlite3.connect(':memory:', isolation_level=None)
         self.addCleanup(connection.close)
         scope = revision_scope(declaration)
         store = EnvironmentStore(connection, scope=scope, create=True)
-        change = Change('first', 'issue', scope, None, declaration, self.actor, 5)
+        change = Change(request, 'issue', scope, None, declaration, self.actor, 5)
         auth = authorization_for(change)
         head = store.apply(selected=change, observed=change, selected_authorization=auth, authorization=auth, now=5).head
         return store, head
@@ -173,3 +173,30 @@ class QualificationTest(unittest.TestCase):
                 self.assert_comparison(self.compare(selected=pair, observed=pair, stores=stores,
                                                     differences=('lineage', 'purpose', 'reference', 'tenant')),
                                        'qualification-test-purpose')
+
+    def test_one_observation_revision_cannot_claim_two_implementation_bindings(self):
+        left, right = self.pair
+        reference = left.current_admission.reference
+        overlapping = replace(right.current_admission, reference=reference)
+        pair = left, replace(right, current_admission=overlapping)
+        self.assert_comparison(self.compare(selected=pair, observed=pair), 'qualification-observation-conflict')
+        next_revision = replace(reference, revision='2')
+        pair = left, replace(right, current_admission=replace(overlapping, reference=next_revision))
+        self.assert_comparison(self.compare(selected=pair, observed=pair), 'qualification-environment-fixture-only')
+
+    def test_supplied_environment_heads_cannot_conflict_with_each_other(self):
+        left, right = self.pair
+        topology = tuple(Claim(claim.name, replace(claim.value, description='another topology'))
+                         if claim.name == 'topology' else claim for claim in left.declaration.claims)
+        for declaration, request, differences in (
+            (seal(replace(left.declaration, claims=topology)), 'first', ('reference', 'topology')),
+            (left.declaration, 'alternative-issuance', ()),
+            (seal(replace(left.declaration, tenant='different-tenant')), 'first', ('reference', 'tenant')),
+        ):
+            with self.subTest(request=request, differences=differences):
+                store, head = self.issue(declaration, request=request)
+                fixture = execution_fixture(declaration, self.actor, head.checkpoint, label='right')[1]
+                pair = left, self.run_for('right', right.implementation, fixture)
+                self.assert_comparison(self.compare(selected=pair, observed=pair, stores=(self.stores[0], store),
+                                                    differences=differences),
+                                       'qualification-environment-conflict')

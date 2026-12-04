@@ -1,5 +1,8 @@
 # 实施切片计划索引
 
+[CT515 r36 GateResult 的前置结果与内联证据](CT515_R36_GATE_RESULT_CLOSURE.md)
+`in_progress`（有限 C3）。核依赖锁候选、实际读取的本地前置及内联证据。
+
 [CT514 r36 GateResult 的定义、主体与执行绑定](CT514_R36_GATE_RESULT_BINDING.md)
 `accepted`（有限 C3）。连接精确适用性与执行政策的原证明。
 

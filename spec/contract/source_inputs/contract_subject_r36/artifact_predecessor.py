@@ -10,6 +10,7 @@ from evidence_trust_r36.model import Ref, Result, _ref, _window
 from .artifact_assessment import EvidenceInputs, GateInputs, _canonical
 from .artifact_result import _compare_result
 from .artifact_result_store import ResultStore, _checkpoint, _tick
+from .gate_applicability import _SUBJECT_OWNER
 from .gate_inputs import AREAS, _applicability
 from .subject import digest_bytes
 
@@ -53,7 +54,8 @@ def lock_binding_digest(binding):
 
 
 def _lock(value):
-    return (type(value) is LockBinding and _ref(value.reference) and value.reference.owner == LOCK_OWNER
+    return (type(value) is LockBinding and _ref(value.reference)
+            and value.reference.owner in (LOCK_OWNER, _SUBJECT_OWNER[LOCK_BRANCH])
             and type(value.branch) is str and value.branch == LOCK_BRANCH and _ref(value.contract)
             and value.reference != value.contract and value.reference.digest == lock_binding_digest(value))
 

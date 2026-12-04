@@ -213,3 +213,19 @@ and cross-source currentness each require their own evidence.
 From `spec/contract/source_inputs`, run
 `python3 -B -m unittest contract_subject_r36.test_gate_result_binding`.
 [CT514](../../../../plans/CT514_R36_GATE_RESULT_BINDING.md)
+
+## Gate result predecessor and inline evidence
+
+`gate_result_closure.py` compares one dependency-lock result fixture with its
+selected result binding, the exact current ContractArtifactGate predecessor,
+and its own inline manifest and bundle. The predecessor check reads the local
+result store and reverifies the original assessment for the same lock, Contract,
+reader, and lineage. The successor's inline evidence covers one member per
+selected obligation and binds the exact execution, evaluator, and fixture.
+The comparison reads the local predecessor and trust positions again before
+returning. Other predecessor compositions, protected references, verdicts, and
+formal issuance require separate evidence.
+
+From `spec/contract/source_inputs`, run
+`python3 -B -m unittest contract_subject_r36.test_gate_result_closure`.
+[CT515](../../../../plans/CT515_R36_GATE_RESULT_CLOSURE.md)

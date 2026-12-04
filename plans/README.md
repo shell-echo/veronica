@@ -1,7 +1,7 @@
 # 实施切片计划索引
 
 [CT512 r36 Gate 策略的执行前选定](CT512_R36_GATE_POLICY_PREEXECUTION.md)
-`in_progress`（有限 C3）。核精确策略、原权威及执行前选定。
+`accepted`（有限 C3）。核精确策略、原权威及执行前选定。
 
 [CT511 r36 Gate 定义与封闭目录](CT511_R36_GATE_DEFINITION_CATALOG.md)
 `accepted`（有限 C3）。核 13 项目录及精确定义输入。

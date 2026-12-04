@@ -42,5 +42,5 @@
 [CT511](../CT511_R36_GATE_DEFINITION_CATALOG.md)（`accepted`，有限 C3）
 对应 B5-W0451–0465，核 13 种目录分支、前置主题关系和各自选定的定义规则。
 
-[CT512](../CT512_R36_GATE_POLICY_PREEXECUTION.md)（`in_progress`，有限 C3）
+[CT512](../CT512_R36_GATE_POLICY_PREEXECUTION.md)（`accepted`，有限 C3）
 对应 B5-W0466 与 B5-W0797，核具体策略载荷、执行前选定和消费时的原权威观察。

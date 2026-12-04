@@ -18,7 +18,10 @@ EnvironmentRevision and its Digest are unchanged.
 The issuance comparison requires separately selected BP05 environment and
 Contract source observations for the exact BP02 candidate. Each observation's
 Digest binds its candidate, environment, status and time window. The package
-source observation also binds the original cut. Execution checks those historical
+source observation also binds the original cut. The admission's final Digest
+commits to both exact observation references. Observations bind a candidate
+subject Digest computed before the observation references are added.
+Execution checks those historical
 inputs at the candidate's issuance tick alongside its own current observations.
 The two phases use independent inputs even when a fixture uses the same tick.
 

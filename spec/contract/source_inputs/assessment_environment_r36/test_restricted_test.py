@@ -9,8 +9,8 @@ from .restricted_test import (ADMISSION_OWNER, AUTHORIZATION_OWNER, CONTRACT_OWN
                                AdmissionObservation, AdmissionSourceObservation, AuthorizationObservation,
                                EnvironmentDeclaration, EnvironmentObservation, EnvironmentSourceObservation,
                                Execution, admission_digest, admission_environment_digest, admission_source_digest,
-                               compare_admission_environment, compare_restricted_test, environment_digest,
-                               execution_digest, source_observation_digest)
+                               admission_subject_ref, compare_admission_environment, compare_restricted_test,
+                               environment_digest, execution_digest, source_observation_digest)
 
 
 def ref(owner, identity, revision='1'):
@@ -45,11 +45,20 @@ class RestrictedTest(unittest.TestCase):
                                           'restricted-test', 'scope-one')
         self.environment = replace(template.revision, digest=environment_digest(template))
         self.declaration = replace(template, revision=self.environment)
-        self.admission = seal_admission(Admission(
+        admission = Admission(
             ref(ADMISSION_OWNER, 'admission'), self.declaration.package, self.environment,
             ref('BP02 Compatibility Qualification Authority', 'profile'), ref('Fixture Authority', 'fixture'),
             'restricted-test', 'scope-one', 'admitted', 10, 30,
-        ))
+        )
+        subject = admission_subject_ref(admission)
+        self.admission_environment = seal_admission_environment(AdmissionEnvironmentObservation(
+            ref(ENVIRONMENT_OWNER, 'admission-environment-read'), subject, self.environment,
+            'authorized-current', 10, 12))
+        self.admission_source = seal_admission_source(AdmissionSourceObservation(
+            ref(CONTRACT_OWNER, 'admission-package-read'), subject, self.environment,
+            self.declaration.package, self.declaration.package_cut, 'authorized-current', 10, 12))
+        self.admission = seal_admission(replace(admission, environment_observations=(
+            self.admission_environment.reference, self.admission_source.reference)))
         self.execution = seal_execution(Execution(
             ref('Fixture Test Executor', 'execution'), self.admission.reference, self.admission.package,
             self.environment, self.admission.profile, self.admission.fixture, self.admission.purpose,
@@ -65,12 +74,6 @@ class RestrictedTest(unittest.TestCase):
         self.source_observation = seal_source(EnvironmentSourceObservation(
             ref(CONTRACT_OWNER, 'package-read'), self.environment, self.execution.reference,
             self.declaration.package, self.declaration.package_cut, 'authorized-current', 20, 22))
-        self.admission_environment = seal_admission_environment(AdmissionEnvironmentObservation(
-            ref(ENVIRONMENT_OWNER, 'admission-environment-read'), self.admission.reference, self.environment,
-            'authorized-current', 10, 12))
-        self.admission_source = seal_admission_source(AdmissionSourceObservation(
-            ref(CONTRACT_OWNER, 'admission-package-read'), self.admission.reference, self.environment,
-            self.declaration.package, self.declaration.package_cut, 'authorized-current', 10, 12))
 
     def issuance_inputs(self, *, environment, source):
         return AdmissionEnvironmentInputs(environment, environment, source, source)
@@ -360,13 +363,16 @@ class RestrictedTest(unittest.TestCase):
                            'admission-environment-source-selection')
 
     def test_old_issuance_observation_references_cannot_be_rebound(self):
-        admission = seal_admission(replace(self.admission, observed_at=11))
-        environment = replace(self.admission_environment, admission=admission.reference, observed_at=11)
-        source = replace(self.admission_source, admission=admission.reference, observed_at=11)
+        admission = replace(self.admission, observed_at=11)
+        subject = admission_subject_ref(admission)
+        environment = replace(self.admission_environment, admission=subject, observed_at=11)
+        source = replace(self.admission_source, admission=subject, observed_at=11)
         fresh_environment = seal_admission_environment(replace(
             environment, reference=ref(ENVIRONMENT_OWNER, 'fresh-admission-environment')))
         fresh_source = seal_admission_source(replace(
             source, reference=ref(CONTRACT_OWNER, 'fresh-admission-source')))
+        admission = seal_admission(replace(admission, environment_observations=(
+            fresh_environment.reference, fresh_source.reference)))
         for env_input, source_input, state, reason in (
             (environment, fresh_source, 'unresolved', 'admission-environment-selection'),
             (fresh_environment, source, 'unresolved', 'admission-environment-source-selection'),
@@ -376,3 +382,22 @@ class RestrictedTest(unittest.TestCase):
                 inputs = self.issuance_inputs(environment=env_input, source=source_input)
                 self.assert_result(self.check_issuance(
                     selected=admission, admission=admission, inputs=inputs, now=11), state, reason)
+
+    def test_issued_admission_binds_the_original_exact_observation_pair(self):
+        alternate_environment = seal_admission_environment(replace(
+            self.admission_environment, reference=ref(ENVIRONMENT_OWNER, 'alternate-environment')))
+        alternate_source = seal_admission_source(replace(
+            self.admission_source, reference=ref(CONTRACT_OWNER, 'alternate-source')))
+        for environment, source in (
+            (alternate_environment, self.admission_source),
+            (self.admission_environment, alternate_source),
+        ):
+            with self.subTest(environment=environment.reference, source=source.reference):
+                inputs = self.issuance_inputs(environment=environment, source=source)
+                self.assert_result(self.check_issuance(inputs=inputs), 'unresolved',
+                                   'admission-environment-observation-references')
+                self.assert_result(self.check(admission_environment=inputs), 'unresolved',
+                                   'admission-environment-observation-references')
+        unbound = seal_admission(replace(self.admission, environment_observations=None))
+        self.assert_result(self.check_issuance(selected=unbound, admission=unbound), 'unresolved',
+                           'admission-environment-observation-references')

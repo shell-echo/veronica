@@ -1,8 +1,9 @@
 """Compare one restricted-test admission, environment and execution fixture."""
 
-from dataclasses import asdict, dataclass
+from dataclasses import asdict, dataclass, replace
 import hashlib
 import json
+from typing import Optional
 
 from evidence_trust_r36.model import Ref, Result, _ref, _token, _window
 
@@ -28,6 +29,7 @@ class Admission:
     status: str
     observed_at: int
     expires_at: int
+    environment_observations: Optional[tuple[Ref, Ref]] = None
 
 
 @dataclass(frozen=True)
@@ -135,14 +137,23 @@ def _digest(document):
     return 'sha256:' + hashlib.sha256(_canonical(document)).hexdigest()
 
 
-def _record_digest(value, kind, ref_field='reference'):
+def _record_digest(value, kind, ref_field='reference', *, omit=()):
     content = asdict(value)
     del content[ref_field]['digest']
+    for field in omit:
+        del content[field]
     return _digest({'profile': PROFILE + '-' + kind, 'content': content})
 
 
 def admission_digest(value):
-    return _record_digest(value, 'admission')
+    omit = ('environment_observations',) if value.environment_observations is None else ()
+    return _record_digest(value, 'admission', omit=omit)
+
+
+def admission_subject_ref(value):
+    """Bind the admission subject before selecting its two observation references."""
+    digest = _record_digest(value, 'admission-environment-subject', omit=('environment_observations',))
+    return replace(value.reference, digest=digest)
 
 
 def execution_digest(value):
@@ -182,8 +193,15 @@ def _valid_tick(now):
 
 
 def _valid_admission(value):
-    return (type(value) is Admission and _owned_ref(value.reference, ADMISSION_OWNER)
+    if type(value) is not Admission:
+        return False
+    observations = value.environment_observations
+    return (_owned_ref(value.reference, ADMISSION_OWNER)
             and all(_ref(ref) for ref in (value.package, value.environment, value.profile, value.fixture))
+            and (observations is None or (
+                type(observations) is tuple and len(observations) == 2
+                and _owned_ref(observations[0], ENVIRONMENT_OWNER)
+                and _owned_ref(observations[1], CONTRACT_OWNER)))
             and all(_token(text) for text in (value.purpose, value.scope))
             and type(value.status) is str and value.status in STATUSES
             and _valid_window(value.observed_at, value.expires_at)
@@ -268,7 +286,8 @@ def _admission_environment_problem(admission, declaration, inputs, now):
             or not _valid_admission_environment(environment, now)
             or inputs.selected_environment != environment):
         return 'admission-environment-selection'
-    if (environment.admission, environment.environment) != (admission.reference, declaration.revision):
+    subject = admission_subject_ref(admission)
+    if (environment.admission, environment.environment) != (subject, declaration.revision):
         return 'admission-environment-binding'
     if environment.status != 'authorized-current':
         return 'admission-environment-current'
@@ -277,10 +296,12 @@ def _admission_environment_problem(admission, declaration, inputs, now):
             or inputs.selected_source != source):
         return 'admission-environment-source-selection'
     if (source.admission, source.environment, source.package, source.package_cut) != (
-            admission.reference, declaration.revision, declaration.package, declaration.package_cut):
+            subject, declaration.revision, declaration.package, declaration.package_cut):
         return 'admission-environment-source-binding'
     if source.status != 'authorized-current':
         return 'admission-environment-source-current'
+    if admission.environment_observations != (environment.reference, source.reference):
+        return 'admission-environment-observation-references'
     return None
 
 

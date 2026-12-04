@@ -10,8 +10,8 @@ cannot pass through a host or display label.
 The selected EnvironmentRevision binds a bounded declaration with one Contract
 package and its original supporting cut. The execution comparison also requires
 an independently selected source observation and a matching observation from the
-fixture. They bind the package, cut, environment and execution at the current
-fixture tick. A drifted cut, missing or revoked source, unknown status, or
+fixture. The source observation's Digest binds its package, cut, environment,
+execution and time window. A drifted cut, missing or revoked source, unknown status, or
 historical observation leaves the comparison unresolved even when the
 EnvironmentRevision and its Digest are unchanged.
 

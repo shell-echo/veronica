@@ -123,6 +123,12 @@ def environment_digest(value):
     return _digest({'profile': PROFILE + '-declaration', 'content': content})
 
 
+def source_observation_digest(value):
+    content = asdict(value)
+    del content['reference']['digest']
+    return _digest({'profile': PROFILE + '-source-observation', 'content': content})
+
+
 def _owned_ref(value, owner):
     return _ref(value) and value.owner == owner
 
@@ -180,7 +186,8 @@ def _valid_source_observation(value, now):
             and all(_ref(ref) for ref in (value.environment, value.execution, value.package, value.package_cut))
             and value.reference not in (value.package, value.package_cut)
             and type(value.status) is str and value.status in ('authorized-current', 'revoked', 'missing', 'unresolved')
-            and _valid_observation(value.observed_at, value.expires_at, now))
+            and _valid_observation(value.observed_at, value.expires_at, now)
+            and value.reference.digest == source_observation_digest(value))
 
 
 def _valid_authorization_observation(value, now):

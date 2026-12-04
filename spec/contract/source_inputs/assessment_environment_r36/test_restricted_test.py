@@ -8,7 +8,7 @@ from .restricted_test import (ADMISSION_OWNER, AUTHORIZATION_OWNER, CONTRACT_OWN
                                Admission, AdmissionObservation, AuthorizationObservation,
                                EnvironmentDeclaration, EnvironmentObservation, EnvironmentSourceObservation,
                                Execution, admission_digest, compare_restricted_test, environment_digest,
-                               execution_digest)
+                               execution_digest, source_observation_digest)
 
 
 def ref(owner, identity, revision='1'):
@@ -22,6 +22,10 @@ def seal_admission(value):
 
 def seal_execution(value):
     return replace(value, reference=replace(value.reference, digest=execution_digest(value)))
+
+
+def seal_source(value):
+    return replace(value, reference=replace(value.reference, digest=source_observation_digest(value)))
 
 
 class RestrictedTest(unittest.TestCase):
@@ -48,9 +52,9 @@ class RestrictedTest(unittest.TestCase):
         self.authorization_observation = AuthorizationObservation(
             self.execution.authorization, self.execution.reference, self.environment, self.execution.actor,
             'authorized-current', 20, 22)
-        self.source_observation = EnvironmentSourceObservation(
+        self.source_observation = seal_source(EnvironmentSourceObservation(
             ref(CONTRACT_OWNER, 'package-read'), self.environment, self.execution.reference,
-            self.declaration.package, self.declaration.package_cut, 'authorized-current', 20, 22)
+            self.declaration.package, self.declaration.package_cut, 'authorized-current', 20, 22))
 
     def check(self, **changes):
         values = dict(selected=self.execution, execution=self.execution,
@@ -217,27 +221,43 @@ class RestrictedTest(unittest.TestCase):
             ('execution', ref(self.execution.reference.owner, 'other-execution')),
         ):
             with self.subTest(field=field, value=value):
-                observation = replace(self.source_observation, **{field: value})
+                observation = seal_source(replace(self.source_observation, **{field: value}))
                 self.assert_result(self.check(selected_source=observation, source=observation), 'unresolved',
                                    'restricted-test-environment-source-binding')
 
     def test_revoked_missing_or_unknown_source_blocks_unchanged_environment(self):
         for status in ('revoked', 'missing', 'unresolved'):
             with self.subTest(status=status):
-                observation = replace(self.source_observation, status=status)
+                observation = seal_source(replace(self.source_observation, status=status))
                 self.assert_result(self.check(selected_source=observation, source=observation), 'unresolved',
                                    'restricted-test-environment-source-current')
 
     def test_source_observation_requires_current_independent_selection(self):
         wrong_owner = replace(self.source_observation.reference, owner=ENVIRONMENT_OWNER)
-        changed_selection = replace(self.source_observation, reference=ref(CONTRACT_OWNER, 'other-read'))
+        changed_selection = seal_source(replace(self.source_observation, reference=ref(CONTRACT_OWNER, 'other-read')))
         self.assert_result(self.check(source=changed_selection), 'unresolved',
                            'restricted-test-environment-source-selection')
-        for observation in (None, replace(self.source_observation, reference=wrong_owner),
+        for observation in (None, seal_source(replace(self.source_observation, reference=wrong_owner)),
                             replace(self.source_observation, reference=self.declaration.package),
-                            replace(self.source_observation, observed_at=19),
-                            replace(self.source_observation, observed_at=21),
-                            replace(self.source_observation, expires_at=20)):
+                            seal_source(replace(self.source_observation, observed_at=19)),
+                            seal_source(replace(self.source_observation, observed_at=21)),
+                            seal_source(replace(self.source_observation, expires_at=20))):
             with self.subTest(observation=observation):
                 self.assert_result(self.check(selected_source=observation, source=observation), 'unresolved',
                                    'restricted-test-environment-source-selection')
+
+    def test_historical_source_reference_cannot_be_rebound_to_a_fresh_execution(self):
+        execution = seal_execution(replace(self.execution, observed_at=21))
+        admission = replace(self.admission_observation, observed_at=21)
+        environment = replace(self.environment_observation, observed_at=21)
+        authorization = replace(self.authorization_observation, execution=execution.reference, observed_at=21)
+        current = dict(selected=execution, execution=execution, now=21,
+                       selected_admission_observation=admission, admission_observation=admission,
+                       selected_environment=environment, environment=environment,
+                       selected_authorization=authorization, authorization=authorization)
+        relabeled = replace(self.source_observation, execution=execution.reference, observed_at=21, expires_at=24)
+        self.assert_result(self.check(selected_source=relabeled, source=relabeled, **current), 'unresolved',
+                           'restricted-test-environment-source-selection')
+        fresh = seal_source(replace(relabeled, reference=ref(CONTRACT_OWNER, 'fresh-package-read')))
+        self.assert_result(self.check(selected_source=fresh, source=fresh, **current), 'revalidated',
+                           'restricted-test-environment-fixture-only')

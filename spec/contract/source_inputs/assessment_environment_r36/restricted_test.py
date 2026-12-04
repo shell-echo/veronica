@@ -1,0 +1,188 @@
+"""Compare one restricted-test admission, environment and execution fixture."""
+
+from dataclasses import asdict, dataclass
+import hashlib
+import json
+
+from evidence_trust_r36.model import Ref, Result, _ref, _token, _window
+
+
+ADMISSION_OWNER = 'BP02 Test Admission Authority'
+ENVIRONMENT_OWNER = 'BP05 Assessment Environment Authority'
+AUTHORIZATION_OWNER = 'BP03 Authorization Authority'
+PROFILE = 'r36-restricted-test-environment-fixture-v1'
+STATUSES = ('admitted', 'denied', 'unresolved')
+
+
+@dataclass(frozen=True)
+class Admission:
+    reference: Ref
+    package: Ref
+    environment: Ref
+    profile: Ref
+    fixture: Ref
+    purpose: str
+    scope: str
+    status: str
+    observed_at: int
+    expires_at: int
+
+
+@dataclass(frozen=True)
+class Execution:
+    reference: Ref
+    admission: Ref
+    package: Ref
+    environment: Ref
+    profile: Ref
+    fixture: Ref
+    purpose: str
+    scope: str
+    actor: Ref
+    authorization: Ref
+    status: str
+    observed_at: int
+    expires_at: int
+
+
+@dataclass(frozen=True)
+class AdmissionObservation:
+    decision: Ref
+    admission: Ref
+    environment: Ref
+    status: str
+    observed_at: int
+    expires_at: int
+
+
+@dataclass(frozen=True)
+class EnvironmentObservation:
+    revision: Ref
+    status: str
+    observed_at: int
+    expires_at: int
+
+
+@dataclass(frozen=True)
+class AuthorizationObservation:
+    authorization: Ref
+    execution: Ref
+    environment: Ref
+    actor: Ref
+    status: str
+    observed_at: int
+    expires_at: int
+
+
+def _canonical(value):
+    return json.dumps(value, sort_keys=True, separators=(',', ':')).encode('ascii')
+
+
+def _digest(document):
+    return 'sha256:' + hashlib.sha256(_canonical(document)).hexdigest()
+
+
+def admission_digest(value):
+    content = asdict(value)
+    del content['reference']['digest']
+    return _digest({'profile': PROFILE + '-admission', 'content': content})
+
+
+def execution_digest(value):
+    content = asdict(value)
+    del content['reference']['digest']
+    return _digest({'profile': PROFILE + '-execution', 'content': content})
+
+
+def _owned_ref(value, owner):
+    return _ref(value) and value.owner == owner
+
+
+def _valid_observation(observed_at, expires_at, now):
+    return _window(observed_at, expires_at) and observed_at == now < expires_at
+
+
+def _valid_admission(value):
+    return (type(value) is Admission and _owned_ref(value.reference, ADMISSION_OWNER)
+            and all(_ref(ref) for ref in (value.package, value.environment, value.profile, value.fixture))
+            and all(_token(text) for text in (value.purpose, value.scope))
+            and value.status in STATUSES and _window(value.observed_at, value.expires_at)
+            and value.reference.digest == admission_digest(value))
+
+
+def _valid_execution(value):
+    return (type(value) is Execution and _ref(value.reference)
+            and all(_ref(ref) for ref in (value.admission, value.package, value.environment, value.profile,
+                                          value.fixture, value.actor, value.authorization))
+            and all(_token(text) for text in (value.purpose, value.scope, value.status))
+            and value.status in ('prepared', 'failed', 'unresolved')
+            and _window(value.observed_at, value.expires_at)
+            and value.reference.digest == execution_digest(value))
+
+
+def _valid_admission_observation(value, now):
+    return (type(value) is AdmissionObservation and _owned_ref(value.decision, ADMISSION_OWNER)
+            and _ref(value.admission) and _ref(value.environment)
+            and value.status in STATUSES and _valid_observation(value.observed_at, value.expires_at, now))
+
+
+def _valid_environment_observation(value, now):
+    return (type(value) is EnvironmentObservation and _owned_ref(value.revision, ENVIRONMENT_OWNER)
+            and value.status in ('authorized-current', 'revoked', 'unresolved')
+            and _valid_observation(value.observed_at, value.expires_at, now))
+
+
+def _valid_authorization_observation(value, now):
+    return (type(value) is AuthorizationObservation and _owned_ref(value.authorization, AUTHORIZATION_OWNER)
+            and all(_ref(ref) for ref in (value.execution, value.environment, value.actor))
+            and value.status in ('authorized-current', 'denied', 'unresolved')
+            and _valid_observation(value.observed_at, value.expires_at, now))
+
+
+def compare_restricted_test(selected, execution, selected_admission, admission,
+                            selected_admission_observation, admission_observation,
+                            selected_environment, environment,
+                            selected_authorization, authorization, *, now):
+    """Compare a fixture execution at its current admission and environment cut."""
+    if not _valid_execution(selected) or not _valid_execution(execution) or selected != execution:
+        return Result('unresolved', 'restricted-test-execution-selection')
+    if not _valid_admission(selected_admission) or not _valid_admission(admission) or selected_admission != admission:
+        return Result('unresolved', 'restricted-test-admission-selection')
+    if (not _valid_admission_observation(selected_admission_observation, now)
+            or not _valid_admission_observation(admission_observation, now)
+            or selected_admission_observation != admission_observation):
+        return Result('unresolved', 'restricted-test-admission-observation-selection')
+    if (not _valid_environment_observation(selected_environment, now)
+            or not _valid_environment_observation(environment, now)
+            or selected_environment != environment):
+        return Result('unresolved', 'restricted-test-environment-selection')
+    if (not _valid_authorization_observation(selected_authorization, now)
+            or not _valid_authorization_observation(authorization, now)
+            or selected_authorization != authorization):
+        return Result('unresolved', 'restricted-test-authorization-selection')
+    if (selected_admission.reference, selected_admission.environment, selected_admission.package,
+        selected_admission.profile, selected_admission.fixture, selected_admission.purpose,
+        selected_admission.scope) != (
+            execution.admission, execution.environment, execution.package, execution.profile,
+            execution.fixture, execution.purpose, execution.scope):
+        return Result('unresolved', 'restricted-test-binding')
+    if (selected_environment.revision, selected_admission.environment, execution.environment) != (
+            selected_environment.revision,) * 3:
+        return Result('unresolved', 'restricted-test-environment-revision')
+    if selected_admission.status != 'admitted':
+        return Result('unresolved', 'restricted-test-admission-outcome')
+    if selected_environment.status != 'authorized-current':
+        return Result('unresolved', 'restricted-test-environment-current')
+    if selected_authorization.status != 'authorized-current':
+        return Result('unresolved', 'restricted-test-authorization-outcome')
+    if (selected_admission_observation.decision != selected_admission.reference
+            or selected_admission_observation.admission != selected_admission.reference
+            or selected_admission_observation.environment != selected_environment.revision
+            or selected_authorization.execution != execution.reference
+            or selected_authorization.environment != execution.environment
+            or selected_authorization.actor != execution.actor):
+        return Result('unresolved', 'restricted-test-observation-binding')
+    if (selected_admission.expires_at <= now or execution.observed_at != now
+            or execution.expires_at <= now):
+        return Result('unresolved', 'restricted-test-validity')
+    return Result('revalidated', 'restricted-test-environment-fixture-only')

@@ -57,6 +57,9 @@
 `accepted`（有限 C2）。逐项核 member11 的 20 个必需拒绝场景及精确正向边界。
 两路独立复审 P1/P2/P3 均为 0，原案例为 `not_executed`。
 
+[CT500 r36 受限测试执行环境复核](plans/CT500_R36_RESTRICTED_TEST_ENVIRONMENT.md)
+`in_progress`（有限 C3）。核同一准入、EnvironmentRevision 及执行时的分别观察。
+
 [CT498 r36 Grant 与 OAD 架构案例追溯](plans/CT498_R36_GRANT_OAD_CASE_TRACE.md)
 `accepted`（有限 C2）。核 member11 的 31 行原文、103 个唯一案例及 401 个原父和当前工作。
 两路独立复审 P1/P2 为 0，原案例为 `not_executed`，P3 见计划。

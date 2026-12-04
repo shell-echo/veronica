@@ -1,5 +1,8 @@
 # C2/C3当前收口路径
 
+[CT500 受限测试执行环境复核](../CT500_R36_RESTRICTED_TEST_ENVIRONMENT.md)
+`in_progress`（有限 C3）。核同一准入、EnvironmentRevision 与执行时的独立观察。
+
 [CT499 Gate 必需案例原子追溯](../CT499_R36_REQUIRED_GATE_CASE_TRACE.md)
 `accepted`（有限 C2）。核 member11 的必需拒绝项、正向结果边界及当前证据。
 

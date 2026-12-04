@@ -338,14 +338,16 @@ class EnvironmentStore:
             _require(existing is not None and existing.head == expected, 'environment-recovery-selection')
             return replace(existing, historical=True)
 
-    def read_current(self, *, expected, now):
+    def read_current(self, *, expected, now, required_since=None):
         _require(_valid_head(expected) and _valid_tick(now), 'environment-current-input')
+        since = now if required_since is None else required_since
+        _require(_valid_tick(since) and since <= now, 'environment-current-input')
         with self._transaction(write=False):
             current, _, _ = self._history()
             _require(current is not None and current.head == expected and current.head.disposition == 'current',
                      'environment-current-selection')
             revision = current.change.revision
-            _require(current.change.observed_at <= now
+            _require(current.change.observed_at <= since
                      and compare_declarations(revision, revision, now=now).state == 'revalidated',
                      'environment-current-validity')
             return revision

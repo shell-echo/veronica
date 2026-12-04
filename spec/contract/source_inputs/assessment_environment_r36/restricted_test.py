@@ -5,7 +5,7 @@ import hashlib
 import json
 from typing import Optional, Union
 
-from evidence_trust_r36.model import Ref, Result, _ref, _token, _window
+from evidence_trust_r36.model import DIGEST, Ref, Result, _ref, _token, _window
 
 from .declaration import (
     CONTRACT_OWNER, ENVIRONMENT_OWNER, MAX_DECLARED_SOURCES, TICK_LIMIT, EnvironmentRevision,
@@ -77,6 +77,7 @@ class EnvironmentObservation:
     status: str
     observed_at: int
     expires_at: int
+    checkpoint: Optional[str] = None
 
 
 @dataclass(frozen=True)
@@ -108,6 +109,7 @@ class AdmissionEnvironmentObservation:
     status: str
     observed_at: int
     expires_at: int
+    checkpoint: Optional[str] = None
 
 
 @dataclass(frozen=True)
@@ -198,7 +200,8 @@ def source_observation_digest(value):
 
 
 def admission_environment_digest(value):
-    return _record_digest(value, 'admission-environment-observation')
+    omit = ('checkpoint',) if value.checkpoint is None else ()
+    return _record_digest(value, 'admission-environment-observation', omit=omit)
 
 
 def admission_source_digest(value):
@@ -219,6 +222,10 @@ def _valid_window(observed_at, expires_at):
 
 def _valid_observation(observed_at, expires_at, now):
     return _valid_window(observed_at, expires_at) and observed_at == now
+
+
+def _optional_checkpoint(value):
+    return value is None or (type(value) is str and DIGEST.fullmatch(value) is not None)
 
 
 def _valid_tick(now):
@@ -278,6 +285,7 @@ def _valid_admission_observation(value, now):
 def _valid_environment_observation(value, now):
     return (type(value) is EnvironmentObservation and _owned_ref(value.revision, ENVIRONMENT_OWNER)
             and type(value.status) is str and value.status in ('authorized-current', 'revoked', 'unresolved')
+            and _optional_checkpoint(value.checkpoint)
             and _valid_observation(value.observed_at, value.expires_at, now))
 
 
@@ -322,6 +330,7 @@ def _valid_admission_environment(value, now):
             and _owned_ref(value.environment, ENVIRONMENT_OWNER) and value.reference != value.environment
             and _owned_ref(value.admission, ADMISSION_OWNER)
             and type(value.status) is str and value.status in ('authorized-current', 'revoked', 'unresolved')
+            and _optional_checkpoint(value.checkpoint)
             and _valid_observation(value.observed_at, value.expires_at, now)
             and value.reference.digest == admission_environment_digest(value))
 

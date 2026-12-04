@@ -1,5 +1,8 @@
 # 实施切片计划索引
 
+[CT506 r36 受限测试环境当前读](CT506_R36_RESTRICTED_TEST_ENVIRONMENT_CURRENT.md)
+`in_progress`（有限 C3）。在准入和执行比较中消费精确 BP05 本地当前头。
+
 [CT505 r36 环境修订本地生命周期](CT505_R36_ASSESSMENT_ENVIRONMENT_LIFECYCLE.md)
 `accepted`（有限 C3）。核同一作用域的首发、替换、撤回与本地原子提交。
 

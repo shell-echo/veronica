@@ -40,6 +40,19 @@ From spec/contract/source_inputs, run
 
 ## Restricted-test comparison
 
+The store-backed fixture entry points in `current_use.py` verify the selected
+BP05 checkpoint with a read of the local environment store. The admission
+observation digest binds its checkpoint, and the admission binds that observation.
+Execution requires the same checkpoint and checks the recorded head issuance
+time against the admission time in the same SQLite snapshot as the current
+read. Substitution, expiration, revocation and read errors block the comparison.
+The result describes the local snapshot and fixture inputs. Runtime disclosure
+and effect commit require their own evidence.
+
+From spec/contract/source_inputs, run
+`python3 -B -m unittest assessment_environment_r36.test_current_use`.
+[CT506](../../../../plans/CT506_R36_RESTRICTED_TEST_ENVIRONMENT_CURRENT.md)
+
 For a full declaration, the admission and execution entry points verify its
 exact reference, purpose, tenant, principal, lineage, validity and Contract
 package. Each phase independently matches all of the declaration's direct

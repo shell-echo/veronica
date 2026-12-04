@@ -182,3 +182,10 @@ class RestrictedTest(unittest.TestCase):
     def test_replay_of_all_observations_at_a_later_tick_is_rejected(self):
         self.assert_result(self.check(now=21), 'unresolved', 'restricted-test-admission-observation-selection')
         self.assert_result(self.check(now=20.0), 'unresolved', 'restricted-test-tick')
+
+    def test_out_of_range_candidate_windows_are_rejected_before_serialization(self):
+        for expires_at in (2**63, 10**5000):
+            self.assert_result(self.check(execution=replace(self.execution, expires_at=expires_at)),
+                               'unresolved', 'restricted-test-execution-selection')
+            self.assert_result(self.check(admission=replace(self.admission, expires_at=expires_at)),
+                               'unresolved', 'restricted-test-admission-selection')

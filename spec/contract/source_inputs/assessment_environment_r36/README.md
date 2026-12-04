@@ -12,6 +12,8 @@ admission status, environment currentness, authorization and each observation's
 authority and subject. It returns an unresolved fixture result and never grants
 a test, a business operation or a Gate.
 
+Fixture time values are nonnegative integers below 2**63.
+
 Actual admission issuance, EnvironmentRevision authentication/current reads,
 execution isolation, BP03 authorization, qualification, deployment, and formal
 Gate results require their own evidence.

@@ -12,6 +12,7 @@ ENVIRONMENT_OWNER = 'BP05 Assessment Environment Authority'
 AUTHORIZATION_OWNER = 'BP03 Authorization Authority'
 PROFILE = 'r36-restricted-test-environment-fixture-v1'
 STATUSES = ('admitted', 'denied', 'unresolved')
+TICK_LIMIT = 2**63
 
 
 @dataclass(frozen=True)
@@ -98,8 +99,12 @@ def _owned_ref(value, owner):
     return _ref(value) and value.owner == owner
 
 
+def _valid_window(observed_at, expires_at):
+    return _window(observed_at, expires_at) and expires_at < TICK_LIMIT
+
+
 def _valid_observation(observed_at, expires_at, now):
-    return _window(observed_at, expires_at) and observed_at == now < expires_at
+    return _valid_window(observed_at, expires_at) and observed_at == now
 
 
 def _valid_admission(value):
@@ -107,7 +112,7 @@ def _valid_admission(value):
             and all(_ref(ref) for ref in (value.package, value.environment, value.profile, value.fixture))
             and all(_token(text) for text in (value.purpose, value.scope))
             and type(value.status) is str and value.status in STATUSES
-            and _window(value.observed_at, value.expires_at)
+            and _valid_window(value.observed_at, value.expires_at)
             and value.reference.digest == admission_digest(value))
 
 
@@ -118,7 +123,7 @@ def _valid_execution(value):
             and _owned_ref(value.authorization, AUTHORIZATION_OWNER)
             and all(_token(text) for text in (value.purpose, value.scope, value.status))
             and value.status in ('prepared', 'failed', 'unresolved')
-            and _window(value.observed_at, value.expires_at)
+            and _valid_window(value.observed_at, value.expires_at)
             and value.reference.digest == execution_digest(value))
 
 
@@ -147,7 +152,7 @@ def compare_restricted_test(selected, execution, selected_admission, admission,
                             selected_environment, environment,
                             selected_authorization, authorization, *, now):
     """Compare a fixture execution at its current admission and environment cut."""
-    if type(now) is not int or now < 0:
+    if type(now) is not int or not 0 <= now < TICK_LIMIT:
         return Result('unresolved', 'restricted-test-tick')
     if not _valid_execution(selected) or not _valid_execution(execution) or selected != execution:
         return Result('unresolved', 'restricted-test-execution-selection')

@@ -207,6 +207,24 @@ class ReadinessReassessmentTest(unittest.TestCase):
         duplicate_result = seal_projection(replace(chain.readiness, reference=chain.evaluation.reference))
         self.check('readiness-version-conflict', current=replace(chain, readiness=duplicate_result))
 
+    def test_qualification_definition_version_cannot_also_name_evaluation_or_readiness(self):
+        original = self.qualification
+        for reference in (self.definitions.evaluation, self.definitions.readiness):
+            matching_version = replace(reference, digest=original.result.gate_definition.digest)
+            for definition in (reference, matching_version):
+                with self.subTest(definition=definition):
+                    evidence = seal_projection(replace(original.evidence, gate_definition=definition))
+                    result = seal_projection(replace(
+                        original.result, gate_definition=definition, evidence=evidence.reference,
+                    ))
+                    qualification = replace(
+                        original, result=result, evidence=evidence,
+                        sources=observations(original.declaration, result.reference, 'deployment-qualification'),
+                    )
+                    chain = self.readiness_chain(qualification, self.evaluation, label='same-definition',
+                                                 applicability_at=13, decision_at=16)
+                    self.check('readiness-definition-selection', current=chain, qualification=qualification)
+
     def test_current_scope_keeps_nonpositive_and_out_of_order_results_unresolved(self):
         unknown = seal_projection(replace(self.inputs.readiness, outcome='unresolved'))
         self.check('readiness-stage-current', current=replace(self.inputs, readiness=unknown))

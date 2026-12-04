@@ -103,8 +103,10 @@ def compare_readiness_environment(store, selected, observed, *, definitions, sel
             or not all(_ref(reference) for reference in (
                 definitions.evaluation, definitions.evaluation_issuer, definitions.evaluation_rules, definitions.readiness,
                 definitions.readiness_issuer, definitions.readiness_rules))
-            or definitions.evaluation.owner != DEFINITION_OWNER or definitions.readiness.owner != DEFINITION_OWNER
-            or _observation_identity(definitions.evaluation) == _observation_identity(definitions.readiness)):
+            or definitions.evaluation.owner != DEFINITION_OWNER or definitions.readiness.owner != DEFINITION_OWNER):
+        return Result('unresolved', 'readiness-definition-selection')
+    gate_versions = qualification.result.gate_definition, definitions.evaluation, definitions.readiness
+    if len({_observation_identity(reference) for reference in gate_versions}) != len(gate_versions):
         return Result('unresolved', 'readiness-definition-selection')
     if type(selected) is not ReadinessInputs or type(observed) is not ReadinessInputs:
         return Result('unresolved', 'readiness-inputs')

@@ -1,11 +1,11 @@
 # C2/C3当前收口路径
 
 [CT504 受限测试已声明来源复核](../CT504_R36_RESTRICTED_TEST_DECLARED_SOURCES.md)
-`in_progress`（有限 C3）。准入与执行分别核同一声明所列各来源及完整原切点。
+`accepted`（有限 C3）。准入与执行分别核同一声明所列各来源及完整原切点。
+下一步核 BP05 环境修订的首发空状态、替换与撤回的精确前版及本地原子提交约束（B5-W0430 至 B5-W0436）。
 
 [CT503 环境声明字段与已声明来源闭包](../CT503_R36_ASSESSMENT_ENVIRONMENT_DECLARATION.md)
 `accepted`（有限 C3）。核类型化环境声明的精确内容与已声明直接来源闭包。
-下一步在准入和执行入口独立核声明的精确来源集合及逐项观察，保留不同来源 owner、签发和执行两个时点。
 
 [CT502 受限测试准入环境复核](../CT502_R36_RESTRICTED_TEST_ADMISSION_ENVIRONMENT.md)
 `accepted`（有限 C3）。合成准入和执行分别核各自的环境与同一原来源切点。

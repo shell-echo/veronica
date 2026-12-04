@@ -1,7 +1,7 @@
 # 实施切片计划索引
 
 [CT504 r36 受限测试已声明来源复核](CT504_R36_RESTRICTED_TEST_DECLARED_SOURCES.md)
-`in_progress`（有限 C3）。将完整声明和逐项来源观察接入准入及执行。
+`accepted`（有限 C3）。将完整声明和逐项来源观察接入准入及执行。
 
 [CT503 r36 环境声明字段与已声明来源闭包](CT503_R36_ASSESSMENT_ENVIRONMENT_DECLARATION.md)
 `accepted`（有限 C3）。核完整声明候选与精确已声明直接来源。

@@ -99,10 +99,12 @@ From spec/contract/source_inputs, run
 `gate_evidence_use.py` verifies inline evidence for the selected environment-bound
 obligations of one DeploymentQualificationGate fixture. The definition identifies
 each selected obligation, its required purpose, exact environment, evaluator and
-fixture. Deployment evidence retains the exact deployment and formal activation
-set. An explicit restricted-test obligation can use a distinct exact environment
-with its own checkpoint. Each member keeps its original producer, execution,
-source fact and purpose in its verified bytes.
+fixture. The projection includes the required deployment capacity row and permits
+deployment backup and restricted restoration test rows. Deployment evidence retains
+the exact deployment and formal activation set. An explicit restricted-test obligation can use a distinct exact environment
+with its own checkpoint. The independently selected original observation keeps its
+producer, execution, source fact and purpose in its own committed bytes. One
+execution revision retains one purpose and environment across its observations.
 
 The comparison checks the selected manifest and bundle, verifies each artifact
 under its fixture proof and designated reader, then checks the local heads and

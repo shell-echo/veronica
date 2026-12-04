@@ -10,7 +10,7 @@ from evidence_trust_r36.inline_closure import Bundle, Evaluation, InlineMember, 
 from .deployment import Deployment
 from .gate_evidence_use import (
     DEFINITION_OWNER, Definition, EvidenceSource, Obligation, SourceObservation, compare_gate_evidence_use,
-    definition_digest, observation_bytes,
+    definition_digest, observation_bytes, observation_digest,
 )
 from .lifecycle import Change, EnvironmentStore, Head, revision_scope
 from .test_declaration import seal
@@ -25,6 +25,10 @@ def seal_definition(definition):
 
 def seal_envelope(envelope):
     return replace(envelope, reference=replace(envelope.reference, digest=content_digest(envelope)))
+
+
+def seal_origin(origin):
+    return replace(origin, source_fact=replace(origin.source_fact, digest=observation_digest(origin)))
 
 
 class GateEvidenceUseTest(unittest.TestCase):
@@ -68,13 +72,15 @@ class GateEvidenceUseTest(unittest.TestCase):
             purpose, self.deployment.reference if purpose == 'deployment' else None,
             self.deployment.formal_activation if purpose == 'deployment' else None,
         )
-        return EvidenceSource(origin, declaration, store)
+        return EvidenceSource(seal_origin(origin), declaration, store)
 
-    def inputs(self, *, definition=None, sources=None, alter_item=None):
+    def inputs(self, *, definition=None, sources=None, alter_item=None, selected_observations=None):
         if definition is None:
             definition = self.definition
         if sources is None:
             sources = self.sources
+        if selected_observations is None:
+            selected_observations = tuple(source.observation for source in sources)
         trust = test_authenticated_inline.AuthenticatedInline()
         self.addCleanup(trust.doCleanups)
         trust.reader = self.reader
@@ -113,7 +119,8 @@ class GateEvidenceUseTest(unittest.TestCase):
         return dict(selected_definition=definition, definition=definition,
                     selected_deployment=self.deployment, deployment=self.deployment,
                     selected_manifest=manifest, manifest=manifest, selected_bundle=bundle, bundle=bundle,
-                    payloads=tuple(payloads), frames=frames, sources=sources, verify=verifier,
+                    payloads=tuple(payloads), frames=frames, selected_observations=selected_observations,
+                    sources=sources, verify=verifier,
                     reader=self.reader, lineage=self.lineage, now=20)
 
     def check(self, inputs, reason='gate-evidence-environment-fixture-only'):
@@ -135,6 +142,18 @@ class GateEvidenceUseTest(unittest.TestCase):
         self.check(inputs)
         self.assertEqual(inputs['verify'].call_count, 3)
 
+    def test_another_deployment_row_does_not_let_capacity_become_a_test(self):
+        capacity = self.definition.obligations[0]
+        backup = replace(capacity, identity='backup')
+        good = seal_definition(replace(self.definition, obligations=(capacity, backup)))
+        self.check(self.inputs(definition=good, sources=(self.deploy_source, self.deploy_source)))
+
+        test_capacity = replace(capacity, purpose='restricted-test', environment=self.test_source.environment.reference)
+        wrong = seal_definition(replace(self.definition, obligations=(test_capacity, backup)))
+        inputs = self.inputs(definition=wrong, sources=(self.test_source, self.deploy_source))
+        self.check(inputs, 'gate-evidence-definition-selection')
+        inputs['verify'].assert_not_called()
+
     def test_test_evidence_cannot_satisfy_deployment_obligation_even_with_own_proof(self):
         inputs = self.inputs(sources=(self.test_source, self.test_source))
         self.check(inputs, 'gate-evidence-source-purpose-or-time')
@@ -145,6 +164,27 @@ class GateEvidenceUseTest(unittest.TestCase):
                        formal_activation=self.deployment.formal_activation)
         inputs = self.inputs(sources=(replace(self.test_source, observation=fake), self.test_source))
         self.check(inputs, 'gate-evidence-source-purpose-or-time')
+        inputs['verify'].assert_not_called()
+
+    def test_repackaging_original_test_fact_in_a_deployment_environment_cannot_relabel_it(self):
+        original = self.test_source.observation
+        another_test = seal_origin(replace(original, source_fact=ref(original.source_fact.owner, 'another-test-fact')))
+        test = replace(self.test_source, observation=another_test)
+        relabel = replace(
+            original, purpose='deployment', environment=self.deployment.environment,
+            checkpoint=self.deploy_source.observation.checkpoint, deployment=self.deployment.reference,
+            formal_activation=self.deployment.formal_activation,
+        )
+        fake_deployment = replace(self.deploy_source, observation=relabel)
+        sources = fake_deployment, test
+        selected = self.deploy_source.observation, another_test
+        inputs = self.inputs(sources=sources, selected_observations=selected)
+        self.check(inputs, 'gate-evidence-origin-integrity')
+        inputs['verify'].assert_not_called()
+
+        replaced = replace(fake_deployment, observation=seal_origin(relabel))
+        inputs = self.inputs(sources=(replaced, test), selected_observations=selected)
+        self.check(inputs, 'gate-evidence-origin-selection')
         inputs['verify'].assert_not_called()
 
     def test_wrong_current_test_environment_cannot_fill_explicit_definition_row(self):
@@ -176,12 +216,23 @@ class GateEvidenceUseTest(unittest.TestCase):
         omitted['verify'].assert_not_called()
 
     def test_same_original_fact_version_cannot_carry_both_purposes(self):
-        duplicate = replace(self.test_source, observation=replace(
+        duplicate = replace(self.test_source, observation=seal_origin(replace(
             self.test_source.observation, source_fact=self.deploy_source.observation.source_fact,
-        ))
+        )))
         inputs = self.inputs(sources=(self.deploy_source, duplicate))
         self.check(inputs, 'gate-evidence-origin-conflict')
         inputs['verify'].assert_not_called()
+
+    def test_same_execution_version_cannot_name_both_test_and_deployment_environments(self):
+        execution = self.deploy_source.observation.execution
+        for reference in (execution, replace(execution, digest=self.test_source.observation.execution.digest)):
+            with self.subTest(reference=reference):
+                duplicate = replace(self.test_source, observation=seal_origin(replace(
+                    self.test_source.observation, execution=reference,
+                )))
+                inputs = self.inputs(sources=(self.deploy_source, duplicate))
+                self.check(inputs, 'gate-evidence-execution-conflict')
+                inputs['verify'].assert_not_called()
 
     def test_observation_origin_must_match_the_manifest(self):
         for field in ('execution', 'source_fact', 'evaluator', 'fixture'):
@@ -231,5 +282,5 @@ class GateEvidenceUseTest(unittest.TestCase):
 
     def test_environment_head_must_already_exist_at_original_observation(self):
         test = self.test_source
-        source = replace(test, observation=replace(test.observation, observed_at=5))
+        source = replace(test, observation=seal_origin(replace(test.observation, observed_at=5)))
         self.check(self.inputs(sources=(self.deploy_source, source)), 'gate-evidence-environment-local-current')

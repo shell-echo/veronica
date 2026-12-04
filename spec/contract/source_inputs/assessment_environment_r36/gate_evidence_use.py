@@ -16,6 +16,12 @@ from .restricted_test import _canonical, _digest, _observation_identity, _valid_
 
 DEFINITION_OWNER = 'BP05 Gate Definition Authority'
 RESTRICTED_TEST = 'restricted-test'
+# This bounded projection includes the capacity requirement and two selectable rows.
+OBLIGATION_PURPOSES = {
+    'capacity': DEPLOYMENT_PURPOSE,
+    'backup': DEPLOYMENT_PURPOSE,
+    'restoration-test': RESTRICTED_TEST,
+}
 
 
 @dataclass(frozen=True)
@@ -64,24 +70,31 @@ def observation_bytes(value):
     return _canonical({'encoding': 'r36-environment-evidence-observation-fixture-v1', 'content': asdict(value)})
 
 
+def observation_digest(value):
+    content = asdict(value)
+    del content['source_fact']['digest']
+    return _digest({'encoding': 'r36-original-environment-observation-fixture-v1', 'content': content})
+
+
 def _definition(value):
     if (type(value) is not Definition or not _ref(value.reference) or value.reference.owner != DEFINITION_OWNER
             or not _ref(value.result_issuer) or type(value.obligations) is not tuple
             or not 0 < len(value.obligations) <= MAX_MEMBERS):
         return False
     obligations = value.obligations
-    if not all(type(row) is Obligation and _token(row.identity)
-               and type(row.purpose) is str and row.purpose in (DEPLOYMENT_PURPOSE, RESTRICTED_TEST)
+    if not all(type(row) is Obligation and _token(row.identity) and type(row.purpose) is str
+               and row.purpose == OBLIGATION_PURPOSES.get(row.identity)
                and all(_ref(reference) for reference in (row.environment, row.evaluator, row.fixture))
                and row.environment.owner == ENVIRONMENT_OWNER for row in obligations):
         return False
-    return (len({row.identity for row in obligations}) == len(obligations)
-            and any(row.purpose == DEPLOYMENT_PURPOSE for row in obligations)
+    identities = {row.identity for row in obligations}
+    return (len(identities) == len(obligations) and 'capacity' in identities
             and value.reference.digest == definition_digest(value))
 
 
-def _source_problem(source, requirement, item, payload, deployment, now):
-    if type(source) is not EvidenceSource or type(source.observation) is not SourceObservation:
+def _source_problem(selected, source, requirement, item, payload, deployment, now):
+    if (type(selected) is not SourceObservation or type(source) is not EvidenceSource
+            or type(source.observation) is not SourceObservation):
         return 'gate-evidence-source-input'
     declaration, observation = source.environment, source.observation
     declared = compare_declarations(declaration, declaration, now=now)
@@ -108,6 +121,10 @@ def _source_problem(source, requirement, item, payload, deployment, now):
             return problem
     elif observation.deployment is not None or observation.formal_activation is not None:
         return 'gate-evidence-restricted-test-binding'
+    if observation.source_fact.digest != observation_digest(observation):
+        return 'gate-evidence-origin-integrity'
+    if selected != observation:
+        return 'gate-evidence-origin-selection'
     if (type(payload) is not InlineMember or type(payload.content) is not bytes
             or payload.content != observation_bytes(observation)):
         return 'gate-evidence-origin-bytes'
@@ -115,8 +132,8 @@ def _source_problem(source, requirement, item, payload, deployment, now):
 
 
 def compare_gate_evidence_use(selected_definition, definition, selected_deployment, deployment, *,
-                              selected_manifest, manifest, selected_bundle, bundle, payloads, frames, sources,
-                              reader, lineage, now, verify):
+                              selected_manifest, manifest, selected_bundle, bundle, payloads, frames,
+                              selected_observations, sources, reader, lineage, now, verify):
     """Check exact selected rows and authenticated fixture bytes before local environment use."""
     if not _definition(selected_definition) or not _definition(definition) or selected_definition != definition:
         return Result('unresolved', 'gate-evidence-definition-selection')
@@ -130,15 +147,18 @@ def compare_gate_evidence_use(selected_definition, definition, selected_deployme
     requirements = definition.obligations
     if (tuple(item.obligation for item in manifest.items) != tuple(row.identity for row in requirements)
             or type(sources) is not tuple or len(sources) != len(requirements)
+            or type(selected_observations) is not tuple or len(selected_observations) != len(requirements)
             or type(payloads) is not tuple or len(payloads) != len(requirements)):
         return Result('unresolved', 'gate-evidence-obligation-coverage')
 
     local_heads = {}
     origins = {}
-    for requirement, item, source, payload in zip(requirements, manifest.items, sources, payloads):
+    executions = {}
+    for requirement, item, expected, source, payload in zip(
+            requirements, manifest.items, selected_observations, sources, payloads):
         if (requirement.evaluator, requirement.fixture) != (item.evaluator, item.fixture):
             return Result('unresolved', 'gate-evidence-obligation-binding')
-        problem = _source_problem(source, requirement, item, payload, deployment, now)
+        problem = _source_problem(expected, source, requirement, item, payload, deployment, now)
         if problem is not None:
             return Result('unresolved', problem)
         scope = revision_scope(source.environment)
@@ -148,6 +168,9 @@ def compare_gate_evidence_use(selected_definition, definition, selected_deployme
         origin = source.observation
         if origins.setdefault(_observation_identity(origin.source_fact), origin) != origin:
             return Result('unresolved', 'gate-evidence-origin-conflict')
+        execution_binding = origin.execution, origin.purpose, origin.environment
+        if executions.setdefault(_observation_identity(origin.execution), execution_binding) != execution_binding:
+            return Result('unresolved', 'gate-evidence-execution-conflict')
 
     checked = verify_inline(selected_manifest, manifest, selected_bundle, bundle, payloads, frames,
                             reader=reader, lineage=lineage, now=now, verify=verify)

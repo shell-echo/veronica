@@ -6,8 +6,10 @@
 
 依据 accepted r36 member11 第 121、133–158、162–191、207–211、337 行和
 B5-W0449。选定一个 DeploymentQualificationGate 夹具，定义投影锁定具体义务、
-证据用途、环境、evaluator、fixture 和结果权威。保留部署专属义务，定义可另列
-受限测试义务。每份证据保原 producer、原执行、原事实、用途与环境引用。
+证据用途、环境、evaluator、fixture 和结果权威。本夹具固定部署专属 capacity，
+允许定义另列部署 backup 或受限 restoration-test。每份证据保独立选定的原观察，
+其原事实 Digest 绑定 producer、原执行、用途与环境。同一执行版本的多份观察
+共用其精确执行引用、用途与环境。
 
 复用旧 `gate_v1` 的逐义务用途规则、CT508 部署环境谓词、r36 的 inline Manifest/Bundle
 与逐份 fixture 证据验证，以及 BP05 本地环境头。旧候选的 subject 和 proof 编码

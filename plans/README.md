@@ -1,7 +1,7 @@
 # 实施切片计划索引
 
 [CT514 r36 GateResult 的定义、主体与执行绑定](CT514_R36_GATE_RESULT_BINDING.md)
-`in_progress`（有限 C3）。连接精确适用性与执行政策的原证明。
+`accepted`（有限 C3）。连接精确适用性与执行政策的原证明。
 
 [CT513 r36 Gate 适用性与当前规则](CT513_R36_GATE_APPLICABILITY.md)
 `accepted`（有限 C3）。核精确主体、后冻结用途、当前规则和原适用性权威。

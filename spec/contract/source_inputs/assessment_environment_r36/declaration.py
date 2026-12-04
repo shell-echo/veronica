@@ -8,9 +8,10 @@ import unicodedata
 
 from evidence_trust_r36.model import Ref, Result, _ref, _token, _window
 
-from .restricted_test import CONTRACT_OWNER, ENVIRONMENT_OWNER, TICK_LIMIT
-
-
+CONTRACT_OWNER = 'Contract revision authority'
+ENVIRONMENT_OWNER = 'BP05 Assessment Environment Authority'
+TICK_LIMIT = 2**63
+MAX_DECLARED_SOURCES = 64
 SOURCE_OWNERS = {
     'ContractRevision': CONTRACT_OWNER,
     'ApplicationDependencyLockRevision': 'Application dependency-lock authority',
@@ -217,7 +218,7 @@ def _declared_sources(claims):
             key = _source_key(source)
             if found.setdefault(key, source) != source:
                 return None
-    if len(found) > 64:
+    if len(found) > MAX_DECLARED_SOURCES:
         return None
     return tuple(found[key] for key in sorted(found))
 
@@ -262,6 +263,11 @@ def _has_valid_source_cuts(entries, sources):
     return True
 
 
+def _valid_source_cut(value):
+    return (type(value) is SourceCuts and _source_reference(value.source)
+            and _has_valid_source_cuts((value,), (value.source,)))
+
+
 def _problem(value):
     if (type(value) is not EnvironmentRevision or not _ref(value.reference) or value.reference.owner != ENVIRONMENT_OWNER
             or not all(_identity(part) for part in (value.tenant, value.principal))
@@ -282,7 +288,8 @@ def compare_declarations(selected, observed, *, now):
     """Validate the selected declaration and all internally referenced source cuts."""
     if type(now) is not int or not 0 <= now < TICK_LIMIT:
         return Result('unresolved', 'environment-declaration-tick')
-    for value in (selected, observed):
+    candidates = (selected,) if selected is observed else (selected, observed)
+    for value in candidates:
         problem = _problem(value)
         if problem is not None:
             return Result('unresolved', problem)

@@ -17,45 +17,50 @@ def seal(value):
     return replace(value, reference=replace(value.reference, digest=declaration_digest(value)))
 
 
+def complete_declaration(*, purpose='assessment', validity=(2, 12)):
+    contract = source('ContractRevision', 'Contract revision authority', 'contract')
+    lock = source('ApplicationDependencyLockRevision', 'Application dependency-lock authority', 'lock')
+    baseline = source('ApplicationBaselineRevision', 'Application baseline authority', 'baseline')
+    integration = source('PlatformIntegrationRevision', 'Application integration authority', 'integration')
+    deployment = source('DeploymentRevision', 'Deployment configuration authority', 'deployment')
+    lifecycle = source('FixtureLifecycle', 'BP02 fixture lifecycle authority', 'activation')
+    policy = source('FixturePolicy', 'BP03 fixture policy authority', 'policy')
+    resource = source('FixtureResourceObservation', 'BP04 fixture resource authority', 'resource', None)
+    claims = (
+        Claim('platform', IdentityClaim((VersionIdentity('Fixture platform', 'platform', '1'),), (lock,))),
+        Claim('toolchain', IdentityClaim((VersionIdentity('Fixture toolchain', 'toolchain', '1'),), (lock,))),
+        Claim('build', IdentityClaim((VersionIdentity('Fixture build', 'build', '1'),), (baseline,))),
+        Claim('dependencies', IdentityClaim((VersionIdentity('Fixture dependencies', 'dependencies', '1'),),
+                                            (lock, contract))),
+        Claim('components', IdentityClaim((VersionIdentity('Fixture component', 'component', '1'),),
+                                          (baseline, integration))),
+        Claim('configuration', ReferenceClaim((deployment,))),
+        Claim('activation', ReferenceClaim((lifecycle,))),
+        Claim('isolation_policy', ReferenceClaim((policy,))),
+        Claim('network_policy', ReferenceClaim((policy,))),
+        Claim('file_policy', ReferenceClaim((policy,))),
+        Claim('data_policy', ReferenceClaim((policy,))),
+        Claim('resource_limits', ReferenceClaim((resource,))),
+        Claim('resource_classes', ReferenceClaim((resource,))),
+        Claim('clock_interfaces', ReferenceClaim((integration,))),
+        Claim('observation_interfaces', ReferenceClaim((integration,))),
+        Claim('topology', DescriptionClaim('one local fixture node', (resource,))),
+        Claim('failure_domains', DescriptionClaim('one fixture fault domain', (resource,))),
+        Claim('operational_owner', OperationalOwnerClaim('Fixture principal authority', 'operator', (baseline,))),
+        Claim('validity', ValidityClaim(*validity, (deployment,))),
+    )
+    cuts = tuple(SourceCuts(item, (CutDescription(
+        'fixture-cut', source('FixtureCut', item.owner, item.identity + '-cut', None)),))
+                 for item in (baseline, lock, contract, deployment, lifecycle, policy, resource, integration))
+    return seal(EnvironmentRevision(
+        ref('BP05 Assessment Environment Authority', 'environment'), purpose,
+        'tenant', 'principal', ('lineage',), claims, cuts))
+
+
 class DeclarationTest(unittest.TestCase):
     def setUp(self):
-        contract = source('ContractRevision', 'Contract revision authority', 'contract')
-        lock = source('ApplicationDependencyLockRevision', 'Application dependency-lock authority', 'lock')
-        baseline = source('ApplicationBaselineRevision', 'Application baseline authority', 'baseline')
-        integration = source('PlatformIntegrationRevision', 'Application integration authority', 'integration')
-        deployment = source('DeploymentRevision', 'Deployment configuration authority', 'deployment')
-        lifecycle = source('FixtureLifecycle', 'BP02 fixture lifecycle authority', 'activation')
-        policy = source('FixturePolicy', 'BP03 fixture policy authority', 'policy')
-        self.resource = source('FixtureResourceObservation', 'BP04 fixture resource authority', 'resource', None)
-        claims = (
-            Claim('platform', IdentityClaim((VersionIdentity('Fixture platform', 'platform', '1'),), (lock,))),
-            Claim('toolchain', IdentityClaim((VersionIdentity('Fixture toolchain', 'toolchain', '1'),), (lock,))),
-            Claim('build', IdentityClaim((VersionIdentity('Fixture build', 'build', '1'),), (baseline,))),
-            Claim('dependencies', IdentityClaim((VersionIdentity('Fixture dependencies', 'dependencies', '1'),),
-                                                (lock, contract))),
-            Claim('components', IdentityClaim((VersionIdentity('Fixture component', 'component', '1'),),
-                                              (baseline, integration))),
-            Claim('configuration', ReferenceClaim((deployment,))),
-            Claim('activation', ReferenceClaim((lifecycle,))),
-            Claim('isolation_policy', ReferenceClaim((policy,))),
-            Claim('network_policy', ReferenceClaim((policy,))),
-            Claim('file_policy', ReferenceClaim((policy,))),
-            Claim('data_policy', ReferenceClaim((policy,))),
-            Claim('resource_limits', ReferenceClaim((self.resource,))),
-            Claim('resource_classes', ReferenceClaim((self.resource,))),
-            Claim('clock_interfaces', ReferenceClaim((integration,))),
-            Claim('observation_interfaces', ReferenceClaim((integration,))),
-            Claim('topology', DescriptionClaim('one local fixture node', (self.resource,))),
-            Claim('failure_domains', DescriptionClaim('one fixture fault domain', (self.resource,))),
-            Claim('operational_owner', OperationalOwnerClaim('Fixture principal authority', 'operator', (baseline,))),
-            Claim('validity', ValidityClaim(2, 12, (deployment,))),
-        )
-        cuts = tuple(SourceCuts(item, (CutDescription(
-            'fixture-cut', source('FixtureCut', item.owner, item.identity + '-cut', None)),))
-                     for item in (baseline, lock, contract, deployment, lifecycle, policy, self.resource, integration))
-        self.declaration = seal(EnvironmentRevision(
-            ref('BP05 Assessment Environment Authority', 'environment'), 'assessment',
-            'tenant', 'principal', ('lineage',), claims, cuts))
+        self.declaration = complete_declaration()
+        self.resource = self.declaration.source_cuts[-2].source
 
     def change_claim(self, name, value):
         claims = tuple(Claim(claim.name, value) if claim.name == name else claim

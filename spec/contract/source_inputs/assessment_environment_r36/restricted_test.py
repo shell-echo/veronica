@@ -3,18 +3,28 @@
 from dataclasses import asdict, dataclass, replace
 import hashlib
 import json
-from typing import Optional
+from typing import Optional, Union
 
 from evidence_trust_r36.model import Ref, Result, _ref, _token, _window
 
+from .declaration import (
+    CONTRACT_OWNER, ENVIRONMENT_OWNER, MAX_DECLARED_SOURCES, TICK_LIMIT, EnvironmentRevision,
+    SourceCuts, SourceReference, _identity, _valid_source_cut, compare_declarations,
+)
+
 
 ADMISSION_OWNER = 'BP02 Test Admission Authority'
-ENVIRONMENT_OWNER = 'BP05 Assessment Environment Authority'
 AUTHORIZATION_OWNER = 'BP03 Authorization Authority'
-CONTRACT_OWNER = 'Contract revision authority'
 PROFILE = 'r36-restricted-test-environment-fixture-v1'
 STATUSES = ('admitted', 'denied', 'unresolved')
-TICK_LIMIT = 2**63
+SOURCE_STATUSES = ('authorized-current', 'revoked', 'missing', 'unresolved')
+
+
+@dataclass(frozen=True)
+class EnvironmentScope:
+    tenant: str
+    principal: str
+    lineage: tuple[str, ...]
 
 
 @dataclass(frozen=True)
@@ -29,7 +39,8 @@ class Admission:
     status: str
     observed_at: int
     expires_at: int
-    environment_observations: Optional[tuple[Ref, Ref]] = None
+    environment_observations: Optional[tuple[Ref, ...]] = None
+    environment_scope: Optional[EnvironmentScope] = None
 
 
 @dataclass(frozen=True)
@@ -47,6 +58,7 @@ class Execution:
     status: str
     observed_at: int
     expires_at: int
+    environment_scope: Optional[EnvironmentScope] = None
 
 
 @dataclass(frozen=True)
@@ -111,11 +123,23 @@ class AdmissionSourceObservation:
 
 
 @dataclass(frozen=True)
+class DeclaredSourceObservation:
+    reference: Ref
+    environment: Ref
+    consumer: Ref
+    phase: str
+    source_cut: SourceCuts
+    status: str
+    observed_at: int
+    expires_at: int
+
+
+@dataclass(frozen=True)
 class AdmissionEnvironmentInputs:
     selected_environment: AdmissionEnvironmentObservation
     environment: AdmissionEnvironmentObservation
-    selected_source: AdmissionSourceObservation
-    source: AdmissionSourceObservation
+    selected_source: Union[AdmissionSourceObservation, tuple[DeclaredSourceObservation, ...]]
+    source: Union[AdmissionSourceObservation, tuple[DeclaredSourceObservation, ...]]
 
 
 @dataclass(frozen=True)
@@ -146,18 +170,23 @@ def _record_digest(value, kind, ref_field='reference', *, omit=()):
 
 
 def admission_digest(value):
-    omit = ('environment_observations',) if value.environment_observations is None else ()
+    omit = tuple(name for name in ('environment_observations', 'environment_scope')
+                 if getattr(value, name) is None)
     return _record_digest(value, 'admission', omit=omit)
 
 
 def admission_subject_ref(value):
-    """Bind the admission subject before selecting its two observation references."""
-    digest = _record_digest(value, 'admission-environment-subject', omit=('environment_observations',))
+    """Bind the admission subject before selecting its observation references."""
+    omit = ('environment_observations',)
+    if value.environment_scope is None:
+        omit += ('environment_scope',)
+    digest = _record_digest(value, 'admission-environment-subject', omit=omit)
     return replace(value.reference, digest=digest)
 
 
 def execution_digest(value):
-    return _record_digest(value, 'execution')
+    omit = ('environment_scope',) if value.environment_scope is None else ()
+    return _record_digest(value, 'execution', omit=omit)
 
 
 def environment_digest(value):
@@ -176,6 +205,10 @@ def admission_source_digest(value):
     return _record_digest(value, 'admission-source-observation')
 
 
+def declared_source_observation_digest(value):
+    return _record_digest(value, 'declared-source-observation')
+
+
 def _owned_ref(value, owner):
     return _ref(value) and value.owner == owner
 
@@ -192,16 +225,31 @@ def _valid_tick(now):
     return type(now) is int and 0 <= now < TICK_LIMIT
 
 
+def _valid_scope(scope):
+    return (scope is None or (type(scope) is EnvironmentScope
+            and _identity(scope.tenant) and _identity(scope.principal)
+            and type(scope.lineage) is tuple and 0 < len(scope.lineage) <= 16
+            and all(_identity(part) for part in scope.lineage)))
+
+
+def _valid_observation_refs(observations, scope):
+    if observations is None:
+        return True
+    if (type(observations) is not tuple or not 2 <= len(observations) <= 1 + MAX_DECLARED_SOURCES
+            or not _owned_ref(observations[0], ENVIRONMENT_OWNER)):
+        return False
+    if scope is None:
+        return len(observations) == 2 and _owned_ref(observations[1], CONTRACT_OWNER)
+    return all(_ref(ref) for ref in observations[1:])
+
+
 def _valid_admission(value):
     if type(value) is not Admission:
         return False
-    observations = value.environment_observations
     return (_owned_ref(value.reference, ADMISSION_OWNER)
             and all(_ref(ref) for ref in (value.package, value.environment, value.profile, value.fixture))
-            and (observations is None or (
-                type(observations) is tuple and len(observations) == 2
-                and _owned_ref(observations[0], ENVIRONMENT_OWNER)
-                and _owned_ref(observations[1], CONTRACT_OWNER)))
+            and _valid_scope(value.environment_scope)
+            and _valid_observation_refs(value.environment_observations, value.environment_scope)
             and all(_token(text) for text in (value.purpose, value.scope))
             and type(value.status) is str and value.status in STATUSES
             and _valid_window(value.observed_at, value.expires_at)
@@ -213,6 +261,7 @@ def _valid_execution(value):
             and all(_ref(ref) for ref in (value.admission, value.package, value.environment, value.profile,
                                           value.fixture, value.actor))
             and _owned_ref(value.authorization, AUTHORIZATION_OWNER)
+            and _valid_scope(value.environment_scope)
             and all(_token(text) for text in (value.purpose, value.scope, value.status))
             and value.status in ('prepared', 'failed', 'unresolved')
             and _valid_window(value.observed_at, value.expires_at)
@@ -239,8 +288,17 @@ def _valid_declaration(value):
             and value.revision.digest == environment_digest(value))
 
 
-def _matches_declaration(declaration, consumer):
-    return (_valid_declaration(declaration)
+def _matches_declaration(declaration, consumer, now):
+    if type(declaration) is EnvironmentRevision:
+        package = consumer.package
+        package_source = SourceReference('ContractRevision', package.owner, package.identity,
+                                         package.revision, package.digest)
+        return (compare_declarations(declaration, declaration, now=now).state == 'revalidated'
+                and (declaration.reference, declaration.purpose) == (consumer.environment, consumer.purpose)
+                and consumer.environment_scope == EnvironmentScope(
+                    declaration.tenant, declaration.principal, declaration.lineage)
+                and any(entry.source == package_source for entry in declaration.source_cuts))
+    return (consumer.environment_scope is None and _valid_declaration(declaration)
             and (declaration.revision, declaration.package, declaration.purpose, declaration.scope) == (
                 consumer.environment, consumer.package, consumer.purpose, consumer.scope))
 
@@ -249,7 +307,7 @@ def _valid_source_fields(value, now):
     return (_owned_ref(value.reference, CONTRACT_OWNER)
             and all(_ref(ref) for ref in (value.environment, value.package, value.package_cut))
             and value.reference not in (value.package, value.package_cut)
-            and type(value.status) is str and value.status in ('authorized-current', 'revoked', 'missing', 'unresolved')
+            and type(value.status) is str and value.status in SOURCE_STATUSES
             and _valid_observation(value.observed_at, value.expires_at, now))
 
 
@@ -274,10 +332,42 @@ def _valid_admission_source(value, now):
             and value.reference.digest == admission_source_digest(value))
 
 
+def _valid_declared_source(value, now):
+    return (type(value) is DeclaredSourceObservation and _valid_source_cut(value.source_cut)
+            and _owned_ref(value.reference, value.source_cut.source.owner)
+            and _owned_ref(value.environment, ENVIRONMENT_OWNER) and _ref(value.consumer)
+            and type(value.phase) is str and value.phase in ('admission', 'execution')
+            and type(value.status) is str and value.status in SOURCE_STATUSES
+            and _valid_observation(value.observed_at, value.expires_at, now)
+            and value.reference.digest == declared_source_observation_digest(value))
+
+
+def _declared_sources_problem(selected, observed, declaration, consumer, phase, now):
+    cuts = declaration.source_cuts
+    if (type(selected) is not tuple or type(observed) is not tuple
+            or len(selected) != len(cuts) or len(observed) != len(cuts)):
+        return 'source-coverage'
+    identities = set()
+    for expected, actual, cut in zip(selected, observed, cuts):
+        if not _valid_declared_source(expected, now) or not _valid_declared_source(actual, now) or expected != actual:
+            return 'source-selection'
+        if (actual.source_cut, actual.environment, actual.consumer, actual.phase) != (
+                cut, declaration.reference, consumer, phase):
+            return 'source-binding'
+        ref = actual.reference
+        identity = (ref.owner, ref.identity, ref.revision)
+        if identity in identities:
+            return 'source-binding'
+        identities.add(identity)
+        if actual.status != 'authorized-current':
+            return 'source-current'
+    return None
+
+
 def _admission_environment_problem(admission, declaration, inputs, now):
     if admission.observed_at != now or admission.status != 'admitted':
         return 'admission-environment-phase'
-    if not _matches_declaration(declaration, admission):
+    if not _matches_declaration(declaration, admission, now):
         return 'admission-environment-declaration'
     if type(inputs) is not AdmissionEnvironmentInputs:
         return 'admission-environment-inputs'
@@ -287,20 +377,27 @@ def _admission_environment_problem(admission, declaration, inputs, now):
             or inputs.selected_environment != environment):
         return 'admission-environment-selection'
     subject = admission_subject_ref(admission)
-    if (environment.admission, environment.environment) != (subject, declaration.revision):
+    if (environment.admission, environment.environment) != (subject, admission.environment):
         return 'admission-environment-binding'
     if environment.status != 'authorized-current':
         return 'admission-environment-current'
     source = inputs.source
-    if (not _valid_admission_source(inputs.selected_source, now) or not _valid_admission_source(source, now)
-            or inputs.selected_source != source):
-        return 'admission-environment-source-selection'
-    if (source.admission, source.environment, source.package, source.package_cut) != (
-            subject, declaration.revision, declaration.package, declaration.package_cut):
-        return 'admission-environment-source-binding'
-    if source.status != 'authorized-current':
-        return 'admission-environment-source-current'
-    if admission.environment_observations != (environment.reference, source.reference):
+    if type(declaration) is EnvironmentRevision:
+        problem = _declared_sources_problem(inputs.selected_source, source, declaration, subject, 'admission', now)
+        if problem is not None:
+            return 'admission-environment-' + problem
+        references = (environment.reference, *(item.reference for item in source))
+    else:
+        if (not _valid_admission_source(inputs.selected_source, now) or not _valid_admission_source(source, now)
+                or inputs.selected_source != source):
+            return 'admission-environment-source-selection'
+        if (source.admission, source.environment, source.package, source.package_cut) != (
+                subject, declaration.revision, declaration.package, declaration.package_cut):
+            return 'admission-environment-source-binding'
+        if source.status != 'authorized-current':
+            return 'admission-environment-source-current'
+        references = (environment.reference, source.reference)
+    if admission.environment_observations != references:
         return 'admission-environment-observation-references'
     return None
 
@@ -374,16 +471,22 @@ def compare_restricted_test(selected, execution, selected_admission, admission,
         return Result('unresolved', 'restricted-test-observation-binding')
     if not selected_admission.observed_at <= now < selected_admission.expires_at or execution.observed_at != now:
         return Result('unresolved', 'restricted-test-validity')
-    if not _matches_declaration(declaration, execution):
+    if not _matches_declaration(declaration, execution, now):
         return Result('unresolved', 'restricted-test-environment-declaration')
-    if (not _valid_source_observation(selected_source, now) or not _valid_source_observation(source, now)
-            or selected_source != source):
-        return Result('unresolved', 'restricted-test-environment-source-selection')
-    if (source.environment, source.execution, source.package, source.package_cut) != (
-            declaration.revision, execution.reference, declaration.package, declaration.package_cut):
-        return Result('unresolved', 'restricted-test-environment-source-binding')
-    if source.status != 'authorized-current':
-        return Result('unresolved', 'restricted-test-environment-source-current')
+    if type(declaration) is EnvironmentRevision:
+        problem = _declared_sources_problem(
+            selected_source, source, declaration, execution.reference, 'execution', now)
+        if problem is not None:
+            return Result('unresolved', 'restricted-test-environment-' + problem)
+    else:
+        if (not _valid_source_observation(selected_source, now) or not _valid_source_observation(source, now)
+                or selected_source != source):
+            return Result('unresolved', 'restricted-test-environment-source-selection')
+        if (source.environment, source.execution, source.package, source.package_cut) != (
+                declaration.revision, execution.reference, declaration.package, declaration.package_cut):
+            return Result('unresolved', 'restricted-test-environment-source-binding')
+        if source.status != 'authorized-current':
+            return Result('unresolved', 'restricted-test-environment-source-current')
     problem = _admission_environment_problem(admission, declaration, admission_environment, admission.observed_at)
     if problem is not None:
         return Result('unresolved', problem)

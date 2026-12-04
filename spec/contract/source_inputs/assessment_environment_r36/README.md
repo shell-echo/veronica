@@ -15,14 +15,28 @@ and reference independently so known evidence and gaps can coexist under one sou
 The declaration comparison establishes shape, digest, and closure over the
 sources cited in the declaration. Actual scope-specific applicability, required
 and transitive sources, source authentication and currentness remain separate
-requirements for each consumer. The restricted-test comparison below uses its
-bounded declaration while multi-source consumption remains open.
+requirements for each consumer.
 
 From spec/contract/source_inputs, run
 `python3 -B -m unittest assessment_environment_r36.test_declaration`.
 [CT503](../../../../plans/CT503_R36_ASSESSMENT_ENVIRONMENT_DECLARATION.md)
 
 ## Restricted-test comparison
+
+For a full declaration, the admission and execution entry points verify its
+exact reference, purpose, tenant, principal, lineage, validity and Contract
+package. Each phase independently matches all of the declaration's direct
+sources and their exact cut sequences. Each source observation binds its own
+owner, consumer, environment, phase, status and time window.
+The admission digest binds the original BP05 observation and all selected
+source observation references. Execution verifies that issuance history at its
+original tick and consumes its separately selected current observations.
+The fixture validates observations over the declared sources. Authentication,
+lawful reads, resolution of actual applicability, and runtime effects require
+separate evidence.
+
+The single-source fixture scope below remains available with its own declaration
+encoding and observation types.
 
 This finite fixture compares one restricted test execution with an independently
 selected BP02 admission, BP05 EnvironmentRevision and BP03 authorization
@@ -62,7 +76,10 @@ isolation, actual BP03 authorization, qualification, deployment, and formal
 Gate results require their own evidence.
 
 From spec/contract/source_inputs, run `python3 -B -m unittest assessment_environment_r36.test_restricted_test`.
+For the full declaration in both phases, run
+`python3 -B -m unittest assessment_environment_r36.test_declared_sources`.
 
 [CT500](../../../../plans/CT500_R36_RESTRICTED_TEST_ENVIRONMENT.md) ·
 [CT501](../../../../plans/CT501_R36_RESTRICTED_TEST_ENVIRONMENT_SOURCE.md) ·
-[CT502](../../../../plans/CT502_R36_RESTRICTED_TEST_ADMISSION_ENVIRONMENT.md)
+[CT502](../../../../plans/CT502_R36_RESTRICTED_TEST_ADMISSION_ENVIRONMENT.md) ·
+[CT504](../../../../plans/CT504_R36_RESTRICTED_TEST_DECLARED_SOURCES.md)

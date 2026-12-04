@@ -10,6 +10,7 @@ from evidence_trust_r36.model import Ref, Result, _ref, _token, _window
 ADMISSION_OWNER = 'BP02 Test Admission Authority'
 ENVIRONMENT_OWNER = 'BP05 Assessment Environment Authority'
 AUTHORIZATION_OWNER = 'BP03 Authorization Authority'
+CONTRACT_OWNER = 'Contract revision authority'
 PROFILE = 'r36-restricted-test-environment-fixture-v1'
 STATUSES = ('admitted', 'denied', 'unresolved')
 TICK_LIMIT = 2**63
@@ -65,6 +66,27 @@ class EnvironmentObservation:
 
 
 @dataclass(frozen=True)
+class EnvironmentDeclaration:
+    revision: Ref
+    package: Ref
+    package_cut: Ref
+    purpose: str
+    scope: str
+
+
+@dataclass(frozen=True)
+class EnvironmentSourceObservation:
+    reference: Ref
+    environment: Ref
+    execution: Ref
+    package: Ref
+    package_cut: Ref
+    status: str
+    observed_at: int
+    expires_at: int
+
+
+@dataclass(frozen=True)
 class AuthorizationObservation:
     authorization: Ref
     execution: Ref
@@ -93,6 +115,12 @@ def execution_digest(value):
     content = asdict(value)
     del content['reference']['digest']
     return _digest({'profile': PROFILE + '-execution', 'content': content})
+
+
+def environment_digest(value):
+    content = asdict(value)
+    del content['revision']['digest']
+    return _digest({'profile': PROFILE + '-declaration', 'content': content})
 
 
 def _owned_ref(value, owner):
@@ -140,6 +168,21 @@ def _valid_environment_observation(value, now):
             and _valid_observation(value.observed_at, value.expires_at, now))
 
 
+def _valid_declaration(value):
+    return (type(value) is EnvironmentDeclaration and _owned_ref(value.revision, ENVIRONMENT_OWNER)
+            and _owned_ref(value.package, CONTRACT_OWNER) and _owned_ref(value.package_cut, CONTRACT_OWNER)
+            and value.package != value.package_cut and _token(value.purpose) and _token(value.scope)
+            and value.revision.digest == environment_digest(value))
+
+
+def _valid_source_observation(value, now):
+    return (type(value) is EnvironmentSourceObservation and _owned_ref(value.reference, CONTRACT_OWNER)
+            and all(_ref(ref) for ref in (value.environment, value.execution, value.package, value.package_cut))
+            and value.reference not in (value.package, value.package_cut)
+            and type(value.status) is str and value.status in ('authorized-current', 'revoked', 'missing', 'unresolved')
+            and _valid_observation(value.observed_at, value.expires_at, now))
+
+
 def _valid_authorization_observation(value, now):
     return (type(value) is AuthorizationObservation and _owned_ref(value.authorization, AUTHORIZATION_OWNER)
             and all(_ref(ref) for ref in (value.execution, value.environment, value.actor))
@@ -150,7 +193,8 @@ def _valid_authorization_observation(value, now):
 def compare_restricted_test(selected, execution, selected_admission, admission,
                             selected_admission_observation, admission_observation,
                             selected_environment, environment,
-                            selected_authorization, authorization, *, now):
+                            selected_authorization, authorization, *, now,
+                            declaration=None, selected_source=None, source=None):
     """Compare a fixture execution at its current admission and environment cut."""
     if type(now) is not int or not 0 <= now < TICK_LIMIT:
         return Result('unresolved', 'restricted-test-tick')
@@ -196,4 +240,16 @@ def compare_restricted_test(selected, execution, selected_admission, admission,
         return Result('unresolved', 'restricted-test-observation-binding')
     if not selected_admission.observed_at <= now < selected_admission.expires_at or execution.observed_at != now:
         return Result('unresolved', 'restricted-test-validity')
+    if (not _valid_declaration(declaration)
+            or (declaration.revision, declaration.package, declaration.purpose, declaration.scope) != (
+                execution.environment, execution.package, execution.purpose, execution.scope)):
+        return Result('unresolved', 'restricted-test-environment-declaration')
+    if (not _valid_source_observation(selected_source, now) or not _valid_source_observation(source, now)
+            or selected_source != source):
+        return Result('unresolved', 'restricted-test-environment-source-selection')
+    if (source.environment, source.execution, source.package, source.package_cut) != (
+            declaration.revision, execution.reference, declaration.package, declaration.package_cut):
+        return Result('unresolved', 'restricted-test-environment-source-binding')
+    if source.status != 'authorized-current':
+        return Result('unresolved', 'restricted-test-environment-source-current')
     return Result('revalidated', 'restricted-test-environment-fixture-only')

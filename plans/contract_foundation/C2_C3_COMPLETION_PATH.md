@@ -1,5 +1,8 @@
 # C2/C3当前收口路径
 
+[CT501 受限测试环境支撑来源复核](../CT501_R36_RESTRICTED_TEST_ENVIRONMENT_SOURCE.md)
+`in_progress`（有限 C3）。核一组精确声明下的支撑来源漂移、撤回、缺失、未知和历史重放。
+
 [CT500 受限测试执行环境复核](../CT500_R36_RESTRICTED_TEST_ENVIRONMENT.md)
 `accepted`（有限 C3）。核同一准入、EnvironmentRevision 与执行时的独立观察。
 

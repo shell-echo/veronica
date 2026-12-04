@@ -38,3 +38,6 @@
 
 [CT500](../CT500_R36_RESTRICTED_TEST_ENVIRONMENT.md) 核受限测试的环境版本、准入和授权观察。
 本片覆盖合成执行前置，原案例继续按其正式验收要求执行。
+
+[CT501](../CT501_R36_RESTRICTED_TEST_ENVIRONMENT_SOURCE.md) 在该执行入口继续核一组环境声明
+的原 Contract 包来源切点及当次观察。范围映射至 B5-W0437 与 B5-W0442，原义务与案例状态以工作表为准。

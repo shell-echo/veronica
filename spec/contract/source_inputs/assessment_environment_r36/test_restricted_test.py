@@ -4,10 +4,11 @@ import unittest
 
 from evidence_trust_r36.model import Ref
 
-from .restricted_test import (ADMISSION_OWNER, AUTHORIZATION_OWNER, ENVIRONMENT_OWNER,
+from .restricted_test import (ADMISSION_OWNER, AUTHORIZATION_OWNER, CONTRACT_OWNER, ENVIRONMENT_OWNER,
                                Admission, AdmissionObservation, AuthorizationObservation,
-                               EnvironmentObservation, Execution, admission_digest,
-                               compare_restricted_test, execution_digest)
+                               EnvironmentDeclaration, EnvironmentObservation, EnvironmentSourceObservation,
+                               Execution, admission_digest, compare_restricted_test, environment_digest,
+                               execution_digest)
 
 
 def ref(owner, identity, revision='1'):
@@ -25,9 +26,13 @@ def seal_execution(value):
 
 class RestrictedTest(unittest.TestCase):
     def setUp(self):
-        self.environment = ref(ENVIRONMENT_OWNER, 'environment', '7')
+        template = EnvironmentDeclaration(ref(ENVIRONMENT_OWNER, 'environment', '7'),
+                                          ref(CONTRACT_OWNER, 'package'), ref(CONTRACT_OWNER, 'package-cut'),
+                                          'restricted-test', 'scope-one')
+        self.environment = replace(template.revision, digest=environment_digest(template))
+        self.declaration = replace(template, revision=self.environment)
         self.admission = seal_admission(Admission(
-            ref(ADMISSION_OWNER, 'admission'), ref('Contract revision authority', 'package'), self.environment,
+            ref(ADMISSION_OWNER, 'admission'), self.declaration.package, self.environment,
             ref('BP02 Compatibility Qualification Authority', 'profile'), ref('Fixture Authority', 'fixture'),
             'restricted-test', 'scope-one', 'admitted', 10, 30,
         ))
@@ -43,6 +48,9 @@ class RestrictedTest(unittest.TestCase):
         self.authorization_observation = AuthorizationObservation(
             self.execution.authorization, self.execution.reference, self.environment, self.execution.actor,
             'authorized-current', 20, 22)
+        self.source_observation = EnvironmentSourceObservation(
+            ref(CONTRACT_OWNER, 'package-read'), self.environment, self.execution.reference,
+            self.declaration.package, self.declaration.package_cut, 'authorized-current', 20, 22)
 
     def check(self, **changes):
         values = dict(selected=self.execution, execution=self.execution,
@@ -51,7 +59,9 @@ class RestrictedTest(unittest.TestCase):
                       admission_observation=self.admission_observation,
                       selected_environment=self.environment_observation, environment=self.environment_observation,
                       selected_authorization=self.authorization_observation,
-                      authorization=self.authorization_observation, now=20)
+                      authorization=self.authorization_observation, now=20,
+                      declaration=self.declaration, selected_source=self.source_observation,
+                      source=self.source_observation)
         values.update(changes)
         return compare_restricted_test(**values)
 
@@ -65,7 +75,7 @@ class RestrictedTest(unittest.TestCase):
 
     def test_binding_and_revision_mismatches_stop_before_positive_result(self):
         cases = (
-            ('package', ref('Contract revision authority', 'other-package'), 'restricted-test-binding'),
+            ('package', ref(CONTRACT_OWNER, 'other-package'), 'restricted-test-binding'),
             ('profile', ref('BP02 Compatibility Qualification Authority', 'other-profile'), 'restricted-test-binding'),
             ('fixture', ref('Fixture Authority', 'other-fixture'), 'restricted-test-binding'),
             ('purpose', 'other-purpose', 'restricted-test-binding'),
@@ -189,3 +199,45 @@ class RestrictedTest(unittest.TestCase):
                                'unresolved', 'restricted-test-execution-selection')
             self.assert_result(self.check(admission=replace(self.admission, expires_at=expires_at)),
                                'unresolved', 'restricted-test-admission-selection')
+
+    def test_missing_or_rewritten_declaration_cannot_supply_source_cut(self):
+        for declaration in (None, replace(self.declaration, package_cut=None),
+                            replace(self.declaration, package_cut=ref(CONTRACT_OWNER, 'other-cut')),
+                            replace(self.declaration, scope='other-scope')):
+            with self.subTest(declaration=declaration):
+                self.assert_result(self.check(declaration=declaration), 'unresolved',
+                                   'restricted-test-environment-declaration')
+
+    def test_current_source_must_keep_declared_cut_under_same_environment_digest(self):
+        for field, value in (
+            ('package', ref(CONTRACT_OWNER, 'package', '2')),
+            ('package_cut', ref(CONTRACT_OWNER, 'package-cut', '2')),
+            ('package_cut', replace(self.declaration.package_cut, digest='sha256:' + '0' * 64)),
+            ('environment', ref(ENVIRONMENT_OWNER, 'environment', '8')),
+            ('execution', ref(self.execution.reference.owner, 'other-execution')),
+        ):
+            with self.subTest(field=field, value=value):
+                observation = replace(self.source_observation, **{field: value})
+                self.assert_result(self.check(selected_source=observation, source=observation), 'unresolved',
+                                   'restricted-test-environment-source-binding')
+
+    def test_revoked_missing_or_unknown_source_blocks_unchanged_environment(self):
+        for status in ('revoked', 'missing', 'unresolved'):
+            with self.subTest(status=status):
+                observation = replace(self.source_observation, status=status)
+                self.assert_result(self.check(selected_source=observation, source=observation), 'unresolved',
+                                   'restricted-test-environment-source-current')
+
+    def test_source_observation_requires_current_independent_selection(self):
+        wrong_owner = replace(self.source_observation.reference, owner=ENVIRONMENT_OWNER)
+        changed_selection = replace(self.source_observation, reference=ref(CONTRACT_OWNER, 'other-read'))
+        self.assert_result(self.check(source=changed_selection), 'unresolved',
+                           'restricted-test-environment-source-selection')
+        for observation in (None, replace(self.source_observation, reference=wrong_owner),
+                            replace(self.source_observation, reference=self.declaration.package),
+                            replace(self.source_observation, observed_at=19),
+                            replace(self.source_observation, observed_at=21),
+                            replace(self.source_observation, expires_at=20)):
+            with self.subTest(observation=observation):
+                self.assert_result(self.check(selected_source=observation, source=observation), 'unresolved',
+                                   'restricted-test-environment-source-selection')

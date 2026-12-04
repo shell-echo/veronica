@@ -1,5 +1,8 @@
 # 实施切片计划索引
 
+[CT501 r36 受限测试环境支撑来源复核](CT501_R36_RESTRICTED_TEST_ENVIRONMENT_SOURCE.md)
+`in_progress`（有限 C3）。核同一环境声明的原支撑切点和执行时来源观察。
+
 [CT500 r36 受限测试执行环境复核](CT500_R36_RESTRICTED_TEST_ENVIRONMENT.md)
 `accepted`（有限 C3）。核同一准入、环境版本及执行时的分别观察。
 

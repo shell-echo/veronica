@@ -79,8 +79,9 @@ result and its deployment evidence against one BP05 environment and the exact
 formal activation set named in the declaration. Qualification can be checked
 before any Evaluation records are available. The Evaluation comparison rechecks
 its independently selected qualification and binds Profile, Subject and execution
-to the same deployment, environment and activation set. The execution also
-retains the exact Profile, Subject and declared coverage.
+to the same deployment, environment and activation set. The observation retains
+the exact Profile, Subject and original execution reference. This fixture's Subject
+names the single covered execution explicitly.
 
 Both checks require their own selected observations over the declared direct
 sources and verify the BP05 local checkpoint. Prior observations and a reused

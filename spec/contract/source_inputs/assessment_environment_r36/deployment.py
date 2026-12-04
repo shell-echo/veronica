@@ -63,7 +63,7 @@ class EvaluationSubject:
     environment: Ref
     formal_activation: Ref
     profile: Ref
-    coverage: Ref
+    covered_execution: Ref
 
 
 @dataclass(frozen=True)
@@ -74,7 +74,7 @@ class EvaluationExecution:
     formal_activation: Ref
     profile: Ref
     subject: Ref
-    coverage: Ref
+    execution: Ref
     purpose: str
     observed_at: int
     expires_at: int
@@ -201,8 +201,8 @@ def compare_deployment_evaluation(store, selected, observed, *,
     binding = deployment.reference, deployment.environment, deployment.formal_activation
     if any(_deployment_binding(record) != binding for record in (profile, subject, execution)):
         return Result('unresolved', 'evaluation-deployment-binding')
-    if ((subject.profile, execution.profile, execution.subject, execution.coverage) !=
-            (profile.reference, profile.reference, subject.reference, subject.coverage)):
+    if ((subject.profile, execution.profile, execution.subject, execution.execution) !=
+            (profile.reference, profile.reference, subject.reference, subject.covered_execution)):
         return Result('unresolved', 'evaluation-execution-binding')
     if execution.purpose != DEPLOYMENT_PURPOSE or not _current(execution, now):
         return Result('unresolved', 'evaluation-execution-current')

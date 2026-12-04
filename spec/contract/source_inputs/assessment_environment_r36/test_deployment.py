@@ -77,13 +77,13 @@ class DeploymentEnvironmentTest(unittest.TestCase):
                                                  evidence, observations(self.declaration, result.reference,
                                                                         'deployment-qualification'))
         profile = seal_projection(EvaluationProfile(ref('BP05 Evaluation Authority', 'profile'), *binding))
-        coverage = ref('Fixture coverage authority', 'coverage')
+        run = ref('Fixture evaluation executor', 'covered-run')
         subject = seal_projection(EvaluationSubject(
-            ref('BP05 Evaluation Authority', 'subject'), *binding, profile.reference, coverage,
+            ref('BP05 Evaluation Authority', 'subject'), *binding, profile.reference, run,
         ))
         execution = seal_projection(EvaluationExecution(
             ref('Fixture evaluation executor', 'execution'), *binding,
-            profile.reference, subject.reference, coverage, 'deployment', 15, 30,
+            profile.reference, subject.reference, run, 'deployment', 15, 30,
         ))
         self.evaluation = EvaluationInputs(profile, subject, execution, observations(
             self.declaration, execution.reference, 'deployment-evaluation',
@@ -185,17 +185,26 @@ class DeploymentEnvironmentTest(unittest.TestCase):
                     self.expect(self.evaluate(replace(self.evaluation, **{carrier: changed})),
                                 'evaluation-deployment-binding')
 
-    def test_execution_requires_exact_subject_profile_coverage_and_deployment_purpose(self):
+    def test_execution_requires_exact_subject_profile_and_deployment_purpose(self):
         for field, other in (
             ('subject', ref('BP05 Evaluation Authority', 'other-subject')),
             ('profile', ref('BP05 Evaluation Authority', 'other-profile')),
-            ('coverage', ref('Fixture coverage authority', 'other-coverage')),
             ('purpose', 'restricted-test'),
         ):
             with self.subTest(field=field):
                 changed = seal_projection(replace(self.evaluation.execution, **{field: other}))
                 reason = 'evaluation-execution-current' if field == 'purpose' else 'evaluation-execution-binding'
                 self.expect(self.evaluate(replace(self.evaluation, execution=changed)), reason)
+
+    def test_new_observation_and_sources_cannot_cover_an_unlisted_execution(self):
+        execution = self.evaluation.execution
+        substitute = seal_projection(replace(
+            execution, reference=ref(execution.reference.owner, 'other-observation'),
+            execution=ref(execution.execution.owner, 'other-run'),
+        ))
+        sources = observations(self.declaration, substitute.reference, 'deployment-evaluation')
+        self.expect(self.evaluate(replace(self.evaluation, execution=substitute, sources=sources)),
+                    'evaluation-execution-binding')
 
     def test_exact_source_coverage_currentness_and_phase(self):
         q_sources = self.qualification.sources

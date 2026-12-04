@@ -72,6 +72,27 @@ From spec/contract/source_inputs, run
 `python3 -B -m unittest assessment_environment_r36.test_qualification`.
 [CT507](../../../../plans/CT507_R36_QUALIFICATION_ENVIRONMENT_PAIR.md)
 
+## Deployment qualification and Evaluation
+
+`deployment.py` compares a selected DeploymentRevision projection, qualification
+result and its deployment evidence against one BP05 environment and the exact
+formal activation set named in the declaration. Qualification can be checked
+before any Evaluation records are available. The Evaluation comparison rechecks
+its independently selected qualification and binds Profile, Subject and execution
+to the same deployment, environment and activation set. The execution also
+retains the exact Profile, Subject and declared coverage.
+
+Both checks require their own selected observations over the declared direct
+sources and verify the BP05 local checkpoint. Prior observations and a reused
+observation identity cannot supply current inputs for another phase. A replaced
+environment and restricted-test evidence block these deployment-specific checks.
+The fixture covers record projections and local snapshots. Actual qualification,
+formal activations, deployment, Evaluation and Gate issuance require their own evidence.
+
+From spec/contract/source_inputs, run
+`python3 -B -m unittest assessment_environment_r36.test_deployment`.
+[CT508](../../../../plans/CT508_R36_DEPLOYMENT_ENVIRONMENT_BINDING.md)
+
 ## Restricted-test fixture details
 
 For a full declaration, the admission and execution entry points verify its

@@ -1,5 +1,8 @@
 # C2/C3当前收口路径
 
+[CT508 部署资格与评估的环境绑定](../CT508_R36_DEPLOYMENT_ENVIRONMENT_BINDING.md)
+`in_progress`（有限 C3）。核同一部署的资格、评估及正式激活集合。
+
 [CT507 资格认证实现对的环境绑定](../CT507_R36_QUALIFICATION_ENVIRONMENT_PAIR.md)
 `accepted`（有限 C3）。核两个实现各自的准入环境及共同条件、差异和覆盖。
 下一步核 DeploymentRevision、部署资格结果与评估对部署环境的精确绑定（B5-W0444 起）。

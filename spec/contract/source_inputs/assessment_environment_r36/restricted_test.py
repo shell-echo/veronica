@@ -345,7 +345,8 @@ def _valid_declared_source(value, now):
     return (type(value) is DeclaredSourceObservation and _valid_source_cut(value.source_cut)
             and _owned_ref(value.reference, value.source_cut.source.owner)
             and _owned_ref(value.environment, ENVIRONMENT_OWNER) and _ref(value.consumer)
-            and type(value.phase) is str and value.phase in ('admission', 'execution')
+            and type(value.phase) is str
+            and value.phase in ('admission', 'execution', 'deployment-qualification', 'deployment-evaluation')
             and type(value.status) is str and value.status in SOURCE_STATUSES
             and _valid_observation(value.observed_at, value.expires_at, now)
             and value.reference.digest == declared_source_observation_digest(value))

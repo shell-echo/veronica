@@ -163,3 +163,19 @@ subjects and results, live rule sources, and formal issuance each have separate
 acceptance evidence. From `spec/contract/source_inputs`, run
 `python3 -B -m unittest contract_subject_r36.test_gate_definition`.
 [CT511](../../../../plans/CT511_R36_GATE_DEFINITION_CATALOG.md)
+
+## Gate policy selection before execution
+
+`gate_policy.py` compares the version named in the selected Gate definition
+with the independent policy authority's fixture threshold and repetition count.
+It checks the same execution, subject and policy in the pre-execution selection
+and the current observation. The selection must precede execution and remain
+valid at its start. The original source signs both observations separately.
+The definition-designated result authority verifies them using the existing
+local Evidence Trust checks.
+
+The comparison covers fixture policy bytes, observation timestamps, and proof
+verification. Actual policy issuance, legal reads, execution, metrics, and Gate
+determination have separate acceptance evidence. From `spec/contract/source_inputs`, run
+`python3 -B -m unittest contract_subject_r36.test_gate_policy`.
+[CT512](../../../../plans/CT512_R36_GATE_POLICY_PREEXECUTION.md)

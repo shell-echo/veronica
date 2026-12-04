@@ -1,5 +1,8 @@
 # C2/C3当前收口路径
 
+[CT512 r36 Gate 策略的执行前选定](../CT512_R36_GATE_POLICY_PREEXECUTION.md)
+`in_progress`（有限 C3）。核原策略权威、执行前选定和消费时当前观察。
+
 [CT511 r36 Gate 定义与封闭目录](../CT511_R36_GATE_DEFINITION_CATALOG.md)
 `accepted`（有限 C3）。核 13 项目录、选定规则及精确共享输入。
 下一步从 B5-W0466 核执行前固定权威策略版本，再核 Gate Applicability 的适用性和排除条件。

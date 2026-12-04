@@ -41,3 +41,6 @@
 
 [CT501](../CT501_R36_RESTRICTED_TEST_ENVIRONMENT_SOURCE.md) 在该执行入口继续核一组环境声明
 的原 Contract 包来源切点及当次观察。范围映射至 B5-W0437 与 B5-W0442，原义务与案例状态以工作表为准。
+
+[CT502](../CT502_R36_RESTRICTED_TEST_ADMISSION_ENVIRONMENT.md) 核精确 BP02 候选的签发前环境和来源输入。
+合成执行同时要求同一准入的历史前置和当次观察，两阶段各自核绑定与时点。原案例待正式同版验收。

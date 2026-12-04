@@ -87,6 +87,36 @@ class EnvironmentSourceObservation:
 
 
 @dataclass(frozen=True)
+class AdmissionEnvironmentObservation:
+    reference: Ref
+    admission: Ref
+    environment: Ref
+    status: str
+    observed_at: int
+    expires_at: int
+
+
+@dataclass(frozen=True)
+class AdmissionSourceObservation:
+    reference: Ref
+    admission: Ref
+    environment: Ref
+    package: Ref
+    package_cut: Ref
+    status: str
+    observed_at: int
+    expires_at: int
+
+
+@dataclass(frozen=True)
+class AdmissionEnvironmentInputs:
+    selected_environment: AdmissionEnvironmentObservation
+    environment: AdmissionEnvironmentObservation
+    selected_source: AdmissionSourceObservation
+    source: AdmissionSourceObservation
+
+
+@dataclass(frozen=True)
 class AuthorizationObservation:
     authorization: Ref
     execution: Ref
@@ -105,28 +135,34 @@ def _digest(document):
     return 'sha256:' + hashlib.sha256(_canonical(document)).hexdigest()
 
 
-def admission_digest(value):
+def _record_digest(value, kind, ref_field='reference'):
     content = asdict(value)
-    del content['reference']['digest']
-    return _digest({'profile': PROFILE + '-admission', 'content': content})
+    del content[ref_field]['digest']
+    return _digest({'profile': PROFILE + '-' + kind, 'content': content})
+
+
+def admission_digest(value):
+    return _record_digest(value, 'admission')
 
 
 def execution_digest(value):
-    content = asdict(value)
-    del content['reference']['digest']
-    return _digest({'profile': PROFILE + '-execution', 'content': content})
+    return _record_digest(value, 'execution')
 
 
 def environment_digest(value):
-    content = asdict(value)
-    del content['revision']['digest']
-    return _digest({'profile': PROFILE + '-declaration', 'content': content})
+    return _record_digest(value, 'declaration', ref_field='revision')
 
 
 def source_observation_digest(value):
-    content = asdict(value)
-    del content['reference']['digest']
-    return _digest({'profile': PROFILE + '-source-observation', 'content': content})
+    return _record_digest(value, 'source-observation')
+
+
+def admission_environment_digest(value):
+    return _record_digest(value, 'admission-environment-observation')
+
+
+def admission_source_digest(value):
+    return _record_digest(value, 'admission-source-observation')
 
 
 def _owned_ref(value, owner):
@@ -139,6 +175,10 @@ def _valid_window(observed_at, expires_at):
 
 def _valid_observation(observed_at, expires_at, now):
     return _valid_window(observed_at, expires_at) and observed_at == now
+
+
+def _valid_tick(now):
+    return type(now) is int and 0 <= now < TICK_LIMIT
 
 
 def _valid_admission(value):
@@ -181,13 +221,79 @@ def _valid_declaration(value):
             and value.revision.digest == environment_digest(value))
 
 
-def _valid_source_observation(value, now):
-    return (type(value) is EnvironmentSourceObservation and _owned_ref(value.reference, CONTRACT_OWNER)
-            and all(_ref(ref) for ref in (value.environment, value.execution, value.package, value.package_cut))
+def _matches_declaration(declaration, consumer):
+    return (_valid_declaration(declaration)
+            and (declaration.revision, declaration.package, declaration.purpose, declaration.scope) == (
+                consumer.environment, consumer.package, consumer.purpose, consumer.scope))
+
+
+def _valid_source_fields(value, now):
+    return (_owned_ref(value.reference, CONTRACT_OWNER)
+            and all(_ref(ref) for ref in (value.environment, value.package, value.package_cut))
             and value.reference not in (value.package, value.package_cut)
             and type(value.status) is str and value.status in ('authorized-current', 'revoked', 'missing', 'unresolved')
-            and _valid_observation(value.observed_at, value.expires_at, now)
+            and _valid_observation(value.observed_at, value.expires_at, now))
+
+
+def _valid_source_observation(value, now):
+    return (type(value) is EnvironmentSourceObservation and _valid_source_fields(value, now)
+            and _ref(value.execution)
             and value.reference.digest == source_observation_digest(value))
+
+
+def _valid_admission_environment(value, now):
+    return (type(value) is AdmissionEnvironmentObservation and _owned_ref(value.reference, ENVIRONMENT_OWNER)
+            and _owned_ref(value.environment, ENVIRONMENT_OWNER) and value.reference != value.environment
+            and _owned_ref(value.admission, ADMISSION_OWNER)
+            and type(value.status) is str and value.status in ('authorized-current', 'revoked', 'unresolved')
+            and _valid_observation(value.observed_at, value.expires_at, now)
+            and value.reference.digest == admission_environment_digest(value))
+
+
+def _valid_admission_source(value, now):
+    return (type(value) is AdmissionSourceObservation and _valid_source_fields(value, now)
+            and _owned_ref(value.admission, ADMISSION_OWNER)
+            and value.reference.digest == admission_source_digest(value))
+
+
+def _admission_environment_problem(admission, declaration, inputs, now):
+    if admission.observed_at != now or admission.status != 'admitted':
+        return 'admission-environment-phase'
+    if not _matches_declaration(declaration, admission):
+        return 'admission-environment-declaration'
+    if type(inputs) is not AdmissionEnvironmentInputs:
+        return 'admission-environment-inputs'
+    environment = inputs.environment
+    if (not _valid_admission_environment(inputs.selected_environment, now)
+            or not _valid_admission_environment(environment, now)
+            or inputs.selected_environment != environment):
+        return 'admission-environment-selection'
+    if (environment.admission, environment.environment) != (admission.reference, declaration.revision):
+        return 'admission-environment-binding'
+    if environment.status != 'authorized-current':
+        return 'admission-environment-current'
+    source = inputs.source
+    if (not _valid_admission_source(inputs.selected_source, now) or not _valid_admission_source(source, now)
+            or inputs.selected_source != source):
+        return 'admission-environment-source-selection'
+    if (source.admission, source.environment, source.package, source.package_cut) != (
+            admission.reference, declaration.revision, declaration.package, declaration.package_cut):
+        return 'admission-environment-source-binding'
+    if source.status != 'authorized-current':
+        return 'admission-environment-source-current'
+    return None
+
+
+def compare_admission_environment(selected, admission, *, declaration, inputs, now):
+    """Compare the selected BP02 candidate's environment inputs at issuance."""
+    if not _valid_tick(now):
+        return Result('unresolved', 'admission-environment-tick')
+    if not _valid_admission(selected) or not _valid_admission(admission) or selected != admission:
+        return Result('unresolved', 'admission-environment-candidate')
+    problem = _admission_environment_problem(admission, declaration, inputs, now)
+    if problem is not None:
+        return Result('unresolved', problem)
+    return Result('revalidated', 'admission-environment-fixture-only')
 
 
 def _valid_authorization_observation(value, now):
@@ -201,9 +307,9 @@ def compare_restricted_test(selected, execution, selected_admission, admission,
                             selected_admission_observation, admission_observation,
                             selected_environment, environment,
                             selected_authorization, authorization, *, now,
-                            declaration=None, selected_source=None, source=None):
+                            declaration=None, selected_source=None, source=None, admission_environment=None):
     """Compare a fixture execution at its current admission and environment cut."""
-    if type(now) is not int or not 0 <= now < TICK_LIMIT:
+    if not _valid_tick(now):
         return Result('unresolved', 'restricted-test-tick')
     if not _valid_execution(selected) or not _valid_execution(execution) or selected != execution:
         return Result('unresolved', 'restricted-test-execution-selection')
@@ -247,9 +353,7 @@ def compare_restricted_test(selected, execution, selected_admission, admission,
         return Result('unresolved', 'restricted-test-observation-binding')
     if not selected_admission.observed_at <= now < selected_admission.expires_at or execution.observed_at != now:
         return Result('unresolved', 'restricted-test-validity')
-    if (not _valid_declaration(declaration)
-            or (declaration.revision, declaration.package, declaration.purpose, declaration.scope) != (
-                execution.environment, execution.package, execution.purpose, execution.scope)):
+    if not _matches_declaration(declaration, execution):
         return Result('unresolved', 'restricted-test-environment-declaration')
     if (not _valid_source_observation(selected_source, now) or not _valid_source_observation(source, now)
             or selected_source != source):
@@ -259,4 +363,7 @@ def compare_restricted_test(selected, execution, selected_admission, admission,
         return Result('unresolved', 'restricted-test-environment-source-binding')
     if source.status != 'authorized-current':
         return Result('unresolved', 'restricted-test-environment-source-current')
+    problem = _admission_environment_problem(admission, declaration, admission_environment, admission.observed_at)
+    if problem is not None:
+        return Result('unresolved', problem)
     return Result('revalidated', 'restricted-test-environment-fixture-only')

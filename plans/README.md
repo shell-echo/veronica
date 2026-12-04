@@ -1,5 +1,8 @@
 # 实施切片计划索引
 
+[CT502 r36 受限测试准入环境复核](CT502_R36_RESTRICTED_TEST_ADMISSION_ENVIRONMENT.md)
+`in_progress`（有限 C3）。核 BP02 签发前的环境与来源，并接入同一准入的合成执行比较。
+
 [CT501 r36 受限测试环境支撑来源复核](CT501_R36_RESTRICTED_TEST_ENVIRONMENT_SOURCE.md)
 `accepted`（有限 C3）。核同一环境声明的原支撑切点和执行时来源观察。
 

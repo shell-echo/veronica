@@ -5,9 +5,11 @@ import unittest
 from evidence_trust_r36.model import Ref
 
 from .restricted_test import (ADMISSION_OWNER, AUTHORIZATION_OWNER, CONTRACT_OWNER, ENVIRONMENT_OWNER,
-                               Admission, AdmissionObservation, AuthorizationObservation,
+                               Admission, AdmissionEnvironmentInputs, AdmissionEnvironmentObservation,
+                               AdmissionObservation, AdmissionSourceObservation, AuthorizationObservation,
                                EnvironmentDeclaration, EnvironmentObservation, EnvironmentSourceObservation,
-                               Execution, admission_digest, compare_restricted_test, environment_digest,
+                               Execution, admission_digest, admission_environment_digest, admission_source_digest,
+                               compare_admission_environment, compare_restricted_test, environment_digest,
                                execution_digest, source_observation_digest)
 
 
@@ -26,6 +28,14 @@ def seal_execution(value):
 
 def seal_source(value):
     return replace(value, reference=replace(value.reference, digest=source_observation_digest(value)))
+
+
+def seal_admission_environment(value):
+    return replace(value, reference=replace(value.reference, digest=admission_environment_digest(value)))
+
+
+def seal_admission_source(value):
+    return replace(value, reference=replace(value.reference, digest=admission_source_digest(value)))
 
 
 class RestrictedTest(unittest.TestCase):
@@ -55,6 +65,21 @@ class RestrictedTest(unittest.TestCase):
         self.source_observation = seal_source(EnvironmentSourceObservation(
             ref(CONTRACT_OWNER, 'package-read'), self.environment, self.execution.reference,
             self.declaration.package, self.declaration.package_cut, 'authorized-current', 20, 22))
+        self.admission_environment = seal_admission_environment(AdmissionEnvironmentObservation(
+            ref(ENVIRONMENT_OWNER, 'admission-environment-read'), self.admission.reference, self.environment,
+            'authorized-current', 10, 12))
+        self.admission_source = seal_admission_source(AdmissionSourceObservation(
+            ref(CONTRACT_OWNER, 'admission-package-read'), self.admission.reference, self.environment,
+            self.declaration.package, self.declaration.package_cut, 'authorized-current', 10, 12))
+
+    def issuance_inputs(self, *, environment, source):
+        return AdmissionEnvironmentInputs(environment, environment, source, source)
+
+    def check_issuance(self, **changes):
+        values = dict(selected=self.admission, admission=self.admission, declaration=self.declaration, now=10,
+                      inputs=self.issuance_inputs(environment=self.admission_environment, source=self.admission_source))
+        values.update(changes)
+        return compare_admission_environment(**values)
 
     def check(self, **changes):
         values = dict(selected=self.execution, execution=self.execution,
@@ -65,7 +90,9 @@ class RestrictedTest(unittest.TestCase):
                       selected_authorization=self.authorization_observation,
                       authorization=self.authorization_observation, now=20,
                       declaration=self.declaration, selected_source=self.source_observation,
-                      source=self.source_observation)
+                      source=self.source_observation,
+                      admission_environment=self.issuance_inputs(
+                          environment=self.admission_environment, source=self.admission_source))
         values.update(changes)
         return compare_restricted_test(**values)
 
@@ -261,3 +288,91 @@ class RestrictedTest(unittest.TestCase):
         fresh = seal_source(replace(relabeled, reference=ref(CONTRACT_OWNER, 'fresh-package-read')))
         self.assert_result(self.check(selected_source=fresh, source=fresh, **current), 'revalidated',
                            'restricted-test-environment-fixture-only')
+
+    def test_current_issuance_and_fresh_execution_use_their_own_observations(self):
+        self.assert_result(self.check_issuance(), 'revalidated', 'admission-environment-fixture-only')
+        self.assert_result(self.check(), 'revalidated', 'restricted-test-environment-fixture-only')
+        self.assert_result(self.check(admission_environment=None), 'unresolved', 'admission-environment-inputs')
+        wrong_phase = self.issuance_inputs(environment=self.admission_environment, source=self.source_observation)
+        self.assert_result(self.check(admission_environment=wrong_phase), 'unresolved',
+                           'admission-environment-source-selection')
+        self.assert_result(self.check(selected_source=self.admission_source, source=self.admission_source),
+                           'unresolved', 'restricted-test-environment-source-selection')
+
+    def test_issuance_requires_exact_positive_candidate_at_its_issuance_tick(self):
+        changed = seal_admission(replace(self.admission, fixture=ref('Fixture Authority', 'other-fixture')))
+        self.assert_result(self.check_issuance(admission=changed), 'unresolved', 'admission-environment-candidate')
+        for status in ('denied', 'unresolved'):
+            changed = seal_admission(replace(self.admission, status=status))
+            self.assert_result(self.check_issuance(selected=changed, admission=changed), 'unresolved',
+                               'admission-environment-phase')
+        self.assert_result(self.check_issuance(now=20), 'unresolved', 'admission-environment-phase')
+        self.assert_result(self.check_issuance(now=True), 'unresolved', 'admission-environment-tick')
+
+    def test_issuance_uses_the_declared_environment_for_that_purpose_and_scope(self):
+        for field, value in (
+            ('purpose', 'other-purpose'),
+            ('scope', 'other-scope'),
+            ('package', ref(CONTRACT_OWNER, 'other-package')),
+            ('environment', ref(ENVIRONMENT_OWNER, 'environment', '8')),
+        ):
+            with self.subTest(field=field):
+                changed = seal_admission(replace(self.admission, **{field: value}))
+                self.assert_result(self.check_issuance(selected=changed, admission=changed), 'unresolved',
+                                   'admission-environment-declaration')
+
+    def test_issuance_environment_observation_must_be_exact_current_and_independent(self):
+        wrong_owner = replace(self.admission_environment.reference, owner=CONTRACT_OWNER)
+        for change, reason in (
+            ({'reference': wrong_owner}, 'admission-environment-selection'),
+            ({'observed_at': 11}, 'admission-environment-selection'),
+            ({'expires_at': 10}, 'admission-environment-selection'),
+            ({'admission': ref(ADMISSION_OWNER, 'other-admission')}, 'admission-environment-binding'),
+            ({'environment': ref(ENVIRONMENT_OWNER, 'environment', '8')}, 'admission-environment-binding'),
+            ({'status': 'revoked'}, 'admission-environment-current'),
+            ({'status': 'unresolved'}, 'admission-environment-current'),
+        ):
+            with self.subTest(change=change):
+                environment = seal_admission_environment(replace(self.admission_environment, **change))
+                inputs = self.issuance_inputs(environment=environment, source=self.admission_source)
+                self.assert_result(self.check_issuance(inputs=inputs), 'unresolved', reason)
+        inputs = self.issuance_inputs(environment=self.admission_environment, source=self.admission_source)
+        alternate = seal_admission_environment(replace(
+            self.admission_environment, reference=ref(ENVIRONMENT_OWNER, 'alternate-read')))
+        self.assert_result(self.check_issuance(inputs=replace(inputs, environment=alternate)), 'unresolved',
+                           'admission-environment-selection')
+
+    def test_issuance_source_revocation_or_drift_blocks_an_unchanged_environment(self):
+        for change, reason in (
+            ({'package_cut': ref(CONTRACT_OWNER, 'package-cut', '2')}, 'admission-environment-source-binding'),
+            ({'admission': ref(ADMISSION_OWNER, 'other-admission')}, 'admission-environment-source-binding'),
+            ({'status': 'revoked'}, 'admission-environment-source-current'),
+            ({'status': 'missing'}, 'admission-environment-source-current'),
+            ({'status': 'unresolved'}, 'admission-environment-source-current'),
+        ):
+            with self.subTest(change=change):
+                source = seal_admission_source(replace(self.admission_source, **change))
+                inputs = self.issuance_inputs(environment=self.admission_environment, source=source)
+                self.assert_result(self.check_issuance(inputs=inputs), 'unresolved', reason)
+                self.assert_result(self.check(admission_environment=inputs), 'unresolved', reason)
+        inputs = self.issuance_inputs(environment=self.admission_environment, source=self.admission_source)
+        self.assert_result(self.check_issuance(inputs=replace(inputs, source=None)), 'unresolved',
+                           'admission-environment-source-selection')
+
+    def test_old_issuance_observation_references_cannot_be_rebound(self):
+        admission = seal_admission(replace(self.admission, observed_at=11))
+        environment = replace(self.admission_environment, admission=admission.reference, observed_at=11)
+        source = replace(self.admission_source, admission=admission.reference, observed_at=11)
+        fresh_environment = seal_admission_environment(replace(
+            environment, reference=ref(ENVIRONMENT_OWNER, 'fresh-admission-environment')))
+        fresh_source = seal_admission_source(replace(
+            source, reference=ref(CONTRACT_OWNER, 'fresh-admission-source')))
+        for env_input, source_input, state, reason in (
+            (environment, fresh_source, 'unresolved', 'admission-environment-selection'),
+            (fresh_environment, source, 'unresolved', 'admission-environment-source-selection'),
+            (fresh_environment, fresh_source, 'revalidated', 'admission-environment-fixture-only'),
+        ):
+            with self.subTest(reason=reason):
+                inputs = self.issuance_inputs(environment=env_input, source=source_input)
+                self.assert_result(self.check_issuance(
+                    selected=admission, admission=admission, inputs=inputs, now=11), state, reason)

@@ -1,5 +1,8 @@
 # C2/C3当前收口路径
 
+[CT502 受限测试准入环境复核](../CT502_R36_RESTRICTED_TEST_ADMISSION_ENVIRONMENT.md)
+`in_progress`（有限 C3）。合成准入和执行分别核各自的环境与同一原来源切点。
+
 [CT501 受限测试环境支撑来源复核](../CT501_R36_RESTRICTED_TEST_ENVIRONMENT_SOURCE.md)
 `accepted`（有限 C3）。核一组精确声明下的支撑来源漂移、撤回、缺失、未知和历史重放。
 下一步接 BP02 准入发行时的精确环境与来源复核（B5-W0441），再核声明来源闭包及其它消费方。

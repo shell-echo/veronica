@@ -15,6 +15,13 @@ execution and time window. A drifted cut, missing or revoked source, unknown sta
 historical observation leaves the comparison unresolved even when the
 EnvironmentRevision and its Digest are unchanged.
 
+The issuance comparison requires separately selected BP05 environment and
+Contract source observations for the exact BP02 candidate. Each observation's
+Digest binds its candidate, environment, status and time window. The package
+source observation also binds the original cut. Execution checks those historical
+inputs at the candidate's issuance tick alongside its own current observations.
+The two phases use independent inputs even when a fixture uses the same tick.
+
 The comparison checks selected and observed records separately, current windows,
 admission status, environment currentness, authorization and each observation's
 authority and subject. It returns an unresolved fixture result and never grants
@@ -22,12 +29,13 @@ a test, a business operation or a Gate.
 
 Fixture time values are nonnegative integers below 2**63.
 
-Admission issuance and its source checks, full EnvironmentRevision declarations,
-source authentication and lawful current reads, execution isolation, actual BP03
-authorization, qualification, deployment, and formal Gate results require their
-own evidence.
+Actual admission issuance and its other predicates, full EnvironmentRevision
+declarations, source authentication and lawful current reads, execution
+isolation, actual BP03 authorization, qualification, deployment, and formal
+Gate results require their own evidence.
 
 From spec/contract/source_inputs, run `python3 -B -m unittest assessment_environment_r36.test_restricted_test`.
 
 [CT500](../../../../plans/CT500_R36_RESTRICTED_TEST_ENVIRONMENT.md) ·
-[CT501](../../../../plans/CT501_R36_RESTRICTED_TEST_ENVIRONMENT_SOURCE.md)
+[CT501](../../../../plans/CT501_R36_RESTRICTED_TEST_ENVIRONMENT_SOURCE.md) ·
+[CT502](../../../../plans/CT502_R36_RESTRICTED_TEST_ADMISSION_ENVIRONMENT.md)

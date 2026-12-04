@@ -1,7 +1,7 @@
 # 实施切片计划索引
 
 [CT508 r36 部署资格与评估的环境绑定](CT508_R36_DEPLOYMENT_ENVIRONMENT_BINDING.md)
-`in_progress`（有限 C3）。核部署、部署资格与评估的精确环境绑定。
+`accepted`（有限 C3）。核同一精确部署环境、正式激活集合和评估执行覆盖。
 
 [CT507 r36 资格认证实现对的环境绑定](CT507_R36_QUALIFICATION_ENVIRONMENT_PAIR.md)
 `accepted`（有限 C3）。核实现对各自的精确环境、共同条件和覆盖。

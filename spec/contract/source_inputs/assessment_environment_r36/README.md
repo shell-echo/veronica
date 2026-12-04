@@ -1,4 +1,27 @@
-# r36 restricted-test environment comparison
+# r36 assessment environment comparisons
+
+## Environment declaration
+
+`declaration.py` compares an independently selected declaration with an
+observed candidate. Its digest binds the revision identity, purpose, tenant,
+principal, lineage, all nineteen claim groups and the declared source cuts.
+The comparison derives the exact direct source set from claims and requires a
+cut entry for each source. Known Contract, Application and Deployment source
+references retain their original owners and version identities. Other
+candidate sources preserve either their version or immutable append identity.
+Missing required details and unknown cut contents remain explicit gaps.
+
+The declaration comparison establishes shape, digest, and closure over the
+sources cited in the declaration. Actual scope-specific applicability, required
+and transitive sources, source authentication and currentness remain separate
+requirements for each consumer. The restricted-test comparison below uses its
+bounded declaration while multi-source consumption remains open.
+
+From spec/contract/source_inputs, run
+`python3 -B -m unittest assessment_environment_r36.test_declaration`.
+[CT503](../../../../plans/CT503_R36_ASSESSMENT_ENVIRONMENT_DECLARATION.md)
+
+## Restricted-test comparison
 
 This finite fixture compares one restricted test execution with an independently
 selected BP02 admission, BP05 EnvironmentRevision and BP03 authorization

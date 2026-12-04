@@ -1,5 +1,8 @@
 # C2/C3当前收口路径
 
+[CT503 环境声明字段与已声明来源闭包](../CT503_R36_ASSESSMENT_ENVIRONMENT_DECLARATION.md)
+`in_progress`（有限 C3）。核类型化环境声明的精确内容与直接来源闭包。
+
 [CT502 受限测试准入环境复核](../CT502_R36_RESTRICTED_TEST_ADMISSION_ENVIRONMENT.md)
 `accepted`（有限 C3）。合成准入和执行分别核各自的环境与同一原来源切点。
 下一步按 r36 member11 的声明字段和来源权属核 CT152 的 r29 候选，将可复用的字段与来源闭包校验接入当前环境声明。

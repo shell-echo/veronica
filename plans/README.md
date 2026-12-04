@@ -1,5 +1,8 @@
 # 实施切片计划索引
 
+[CT503 r36 环境声明字段与已声明来源闭包](CT503_R36_ASSESSMENT_ENVIRONMENT_DECLARATION.md)
+`in_progress`（有限 C3）。核完整声明候选与精确已声明直接来源。
+
 [CT502 r36 受限测试准入环境复核](CT502_R36_RESTRICTED_TEST_ADMISSION_ENVIRONMENT.md)
 `accepted`（有限 C3）。核 BP02 签发前的环境与来源，并接入同一准入的合成执行比较。
 

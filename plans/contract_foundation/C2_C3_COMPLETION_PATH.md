@@ -1,11 +1,11 @@
 # C2/C3当前收口路径
 
 [CT502 受限测试准入环境复核](../CT502_R36_RESTRICTED_TEST_ADMISSION_ENVIRONMENT.md)
-`in_progress`（有限 C3）。合成准入和执行分别核各自的环境与同一原来源切点。
+`accepted`（有限 C3）。合成准入和执行分别核各自的环境与同一原来源切点。
+下一步按 r36 member11 的声明字段和来源权属核 CT152 的 r29 候选，将可复用的字段与来源闭包校验接入当前环境声明。
 
 [CT501 受限测试环境支撑来源复核](../CT501_R36_RESTRICTED_TEST_ENVIRONMENT_SOURCE.md)
 `accepted`（有限 C3）。核一组精确声明下的支撑来源漂移、撤回、缺失、未知和历史重放。
-下一步接 BP02 准入发行时的精确环境与来源复核（B5-W0441），再核声明来源闭包及其它消费方。
 
 [CT500 受限测试执行环境复核](../CT500_R36_RESTRICTED_TEST_ENVIRONMENT.md)
 `accepted`（有限 C3）。核同一准入、EnvironmentRevision 与执行时的独立观察。

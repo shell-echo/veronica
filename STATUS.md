@@ -11,8 +11,7 @@
 | 已完成 | Blueprint r36 | 完整包含 15 个规范成员、60 项有效 ADR，接受记录已核定。 | 以该 [accepted 输入](plans/contract_foundation/R36_BLUEPRINT_ACCEPTANCE.md) 锁定下游组合。 |
 | 已完成 | C1 Contract 输入选择 | 声明面、r36 输入和 110 项候选处置已核定。 | 将候选按适用语义推进到实现、归并和发行。[声明面](plans/contract_foundation/CONTRACT_DECLARATION.md) · [候选处置](plans/contract_foundation/CANDIDATE_DISPOSITION.md) |
 | 已完成 | 原父登记 | 8,600/8,600 原父已有处置及 C3 矩阵行。69 个原矩阵切片已接受。原父仍为 `open`，原案例为 `not_executed`。 | 按每行实际覆盖等级推进补证和验收。[原子追溯基线](plans/contract_foundation/ATOMIC_TRACE.md) |
-| 已完成 | 最近验收切片 | CT501 核受限测试执行时的原 Contract 包来源切点及同摘要下的来源漂移，两版 Python 各通过 33 项。CT500 核同一环境版本及当次准入和授权观察。CT499 核 20 个必需拒绝项和正向边界。 | 继续核 BP02 准入发行时的环境与来源复核，以及其它环境消费关系。[CT501](plans/CT501_R36_RESTRICTED_TEST_ENVIRONMENT_SOURCE.md) · [CT500](plans/CT500_R36_RESTRICTED_TEST_ENVIRONMENT.md) · [CT499](plans/CT499_R36_REQUIRED_GATE_CASE_TRACE.md) |
-| 正在做 | CT502 受限测试准入环境复核 | 候选分别核签发前的 BP05 环境观察与 Contract 来源，及执行时的当前观察。 | 独立审查候选的阶段、绑定和原表映射。[CT502](plans/CT502_R36_RESTRICTED_TEST_ADMISSION_ENVIRONMENT.md) |
+| 已完成 | 最近验收切片 | CT502 核 BP02 签发前所选环境与来源观察，执行复核同一准入，两版 Python 各通过 40 项定向测试。CT501 核执行时原切点及同摘要来源漂移。CT500 核执行时的准入与授权观察。 | 核 r36 环境声明的完整字段、适用性和来源闭包。[CT502](plans/CT502_R36_RESTRICTED_TEST_ADMISSION_ENVIRONMENT.md) · [CT501](plans/CT501_R36_RESTRICTED_TEST_ENVIRONMENT_SOURCE.md) · [CT500](plans/CT500_R36_RESTRICTED_TEST_ENVIRONMENT.md) |
 | 正在做 | C2 全域原子追溯 | 已有原父处置、r36 原文定位及领域补充追溯。 | 对当前 15 个成员、60 项有效 ADR 完成逐子句双向核对，补适用性、owner、consumer 和五项 R2 的传递影响。[当前收口路径](plans/contract_foundation/C2_C3_COMPLETION_PATH.md) |
 | 正在做 | C3 强制机器关系 | 有限样例已验证精确结果候选、本地单结果流与撤回，以及一个合成依赖锁的前置复核。 | 按适用关系补齐机器类型、可信角色、当前性、否定、未知、重放及实际消费。[来源接口](plans/contract_foundation/SOURCE_INPUTS.md) |
 | 未完成 | 正式 Contract 与验收结果 | 已有范围受限的候选、证据验证及引用检查。 | 形成同一最终版本的完整机器可执行 Contract 和 Conformance，并获得正式 ContractArtifactGate 结果。[阶段退出条件](plans/contract_foundation/CONTRACT_CLOSEOUT.md#固定剩余工作包与退出条件) |
@@ -55,7 +54,8 @@
   见[当前收口路径](plans/contract_foundation/C2_C3_COMPLETION_PATH.md)。
 
 [CT502 r36 受限测试准入环境复核](plans/CT502_R36_RESTRICTED_TEST_ADMISSION_ENVIRONMENT.md)
-`in_progress`（有限 C3）。核同一准入的签发前环境和原来源，并在执行入口复核其历史前置。
+`accepted`（有限 C3）。核同一准入的签发前环境和原来源，并在执行入口复核其历史前置。
+两版 Python 定向各 40/40，独立终审 P1/P2 为 0。
 
 [CT501 r36 受限测试环境支撑来源复核](plans/CT501_R36_RESTRICTED_TEST_ENVIRONMENT_SOURCE.md)
 `accepted`（有限 C3）。核一组合成环境的原 Contract 包来源切点和执行时观察。

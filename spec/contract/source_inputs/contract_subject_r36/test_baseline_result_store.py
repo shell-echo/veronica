@@ -58,7 +58,7 @@ class BaselineResultHistory(unittest.TestCase):
         candidate = BaselineResult(fixture.binding, closure, verdict)
         command = BaselineChange(request, action, candidate, previous, 21,
                                  ref(fixture.reader.owner, 'issuance-' + request),
-                                 ref('Fixture Authorization', 'permit-' + request))
+                                 ref('Fixture Authorization', 'baseline-permit-' + request))
         command, issuer, frame = self.issuance(fixture, command)
 
         def verify(*args):
@@ -112,6 +112,16 @@ class BaselineResultHistory(unittest.TestCase):
             self.store.record(**dict(args, evidence=invalid))
         self.assertEqual(self.db.execute('SELECT count(*) FROM events').fetchone(), (0,))
         self.store.record(**args)
+
+    def test_issuance_cannot_reassign_ancestor_receipt_version(self):
+        inputs = self.prepare('first')
+        binding = self.fixture.case.candidate.binding.reference
+        command = replace(inputs['observed'], authorization=binding)
+        command, issuer, frame = self.issuance(self.fixture, command)
+        with self.assertRaisesRegex(ValueError, '^baseline-issuance-version-conflict$'):
+            self.store.record(**dict(inputs, selected=command, observed=command,
+                                     selected_issuer=issuer, issuer=issuer, issuer_frame=frame))
+        self.assertEqual(self.db.execute('SELECT count(*) FROM events').fetchone(), (0,))
 
     def test_replacement_and_historical_recovery(self):
         original = self.prepare('first')

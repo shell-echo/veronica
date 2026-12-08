@@ -203,6 +203,14 @@ class BaselineResultUseTest(unittest.TestCase):
         self.check('evidence-proof-unverified', issuer_frame=replace(self.issuer_frame, tag=bytes(32)))
         self.check('baseline-assessment-measurement-content', measurements=self.fixture.measured(0, 'failed'))
 
+    def test_integration_ref_version_cannot_conflict_with_ancestor_receipt(self):
+        original = self.case.candidate.binding.reference
+        conflicting = replace(original, digest='sha256:' + 'f' * 64)
+        integration = seal(replace(self.integration, state_compatibility=conflicting))
+        use = seal(replace(self.use, integration=integration.reference))
+        self.check('integration-baseline-version-conflict', integration=integration,
+                   selected_integration=integration, selected=use, observed=use, issuer_frame=self.proof(use))
+
     def test_revocation_and_historical_recovery(self):
         self.history.revoke(self.receipt)
         self.check('integration-baseline-local-current').assert_not_called()

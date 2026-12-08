@@ -218,6 +218,15 @@ def _measurement_outcome(predicate, measurement, baseline, component, use, compl
                             for expected, observed in zip(predicate.expected, measurement.values)))
 
 
+def _predecessor_receipts(previous, now):
+    lock_receipt = _read_lock(previous.store, previous.observed, now)
+    contract_receipt = _read_artifact(previous.predecessor.store, previous.predecessor.observed, now)
+    direct_receipt = _read_artifact(previous.direct.predecessor.store, previous.direct.observed.use, now)
+    if lock_receipt is None or contract_receipt is None or direct_receipt != contract_receipt:
+        return None
+    return lock_receipt, contract_receipt
+
+
 def compare_baseline_assessment(gate, selected_baseline, baseline, selected, observed, closure, binding,
                                 applicability, policy, predicates, measurements, evidence, predecessors, *,
                                 producer, reader, lineage, now, root, verify):
@@ -324,11 +333,10 @@ def _compare_baseline_assessment(gate, selected_baseline, baseline, selected, ob
             previous.direct.observed.use.result, previous.observed.result, previous.observed.reader,
             previous.observed.lineage)):
         return Result('unresolved', 'baseline-assessment-predecessor-binding')
-    lock_receipt = _read_lock(previous.store, previous.observed, now)
-    contract_receipt = _read_artifact(previous.predecessor.store, previous.predecessor.observed, now)
-    direct_receipt = _read_artifact(previous.direct.predecessor.store, previous.direct.observed.use, now)
-    if lock_receipt is None or contract_receipt is None or direct_receipt != contract_receipt:
+    receipts = _predecessor_receipts(previous, now)
+    if receipts is None:
         return Result('unresolved', 'baseline-assessment-predecessor-changed')
+    lock_receipt, contract_receipt = receipts
     own_frames = applicability.frames + policy.frames + evidence.frames
     new_records = (
         binding.reference, closure.reference, observed.reference, applicability.observed.reference,

@@ -8,7 +8,7 @@ from evidence_trust_r36.model import Evidence, Ref, Result, _ref, _window
 
 from .artifact_assessment import _canonical
 from .artifact_result_store import _checkpoint
-from .baseline_assessment import _compare_baseline_assessment, _distinct_refs
+from .baseline_assessment import _compare_baseline_assessment, _distinct_refs, _predecessor_receipts
 from .baseline_predecessors import _access_refs, _references, _reference_versions
 from .baseline_result_store import BaselineResultStore
 from .dependency_lock_predecessor import BaselineRevision, _baseline, _consistent_versions, _read
@@ -166,8 +166,11 @@ def compare_current_baseline(store, integration_gate, selected_integration, inte
                                                        policy.observed.selection)):
         return Result('unresolved', 'integration-baseline-source-drift')
     own_frames = current_applicability.frames + current_policy.frames + (frame,)
+    receipts = _predecessor_receipts(predecessors, now)
+    if receipts is None:
+        return Result('unresolved', 'integration-baseline-predecessor-changed')
     prior = (baseline, gate.definition, receipt.change, applicability, policy, predicates, measurements, evidence, predecessors,
-             integration, definition)
+             integration, definition, *(item.change for item in receipts))
     new_refs = (observed.reference, current_applicability.observed.reference, current_applicability.rule_cut.reference,
                 current_policy.observed.current.reference, *_access_refs(own_frames))
     versions = {_version(ref) for ref in new_refs}

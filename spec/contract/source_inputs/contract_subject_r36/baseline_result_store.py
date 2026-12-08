@@ -8,7 +8,7 @@ from evidence_trust_r36.model import Evidence, Ref, _ref, _window
 
 from .artifact_assessment import _canonical
 from .artifact_result_store import Change, ResultStore, _require
-from .baseline_assessment import BaselineClosure, _closure, compare_baseline_assessment
+from .baseline_assessment import BaselineClosure, _closure, _predecessor_receipts, compare_baseline_assessment
 from .baseline_predecessors import _access_refs, _references, _reference_versions
 from .dependency_lock_result_store import _decode_bound_result
 from .gate_applicability import _SUBJECT_OWNER
@@ -150,7 +150,10 @@ class BaselineResultStore(ResultStore):
             )
             _require(checked.state == 'revalidated', checked.reason)
             _require(proof.scope == policy.observed.execution.scope, 'baseline-issuance-proof')
-            prior = (baseline, gate, candidate, applicability, policy, predicates, measurements, evidence, predecessors)
+            receipts = _predecessor_receipts(predecessors, now)
+            _require(receipts is not None, 'baseline-issuance-predecessor-changed')
+            prior = (baseline, gate, candidate, applicability, policy, predicates, measurements, evidence, predecessors,
+                     *(receipt.change for receipt in receipts))
             new_refs = (observed.observation, observed.authorization, *_access_refs((issuer_frame,)))
             versions = {_version(ref) for ref in new_refs}
             _require(len(versions) == len(new_refs) and not versions.intersection(_reference_versions(prior))

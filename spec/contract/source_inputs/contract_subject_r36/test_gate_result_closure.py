@@ -56,13 +56,14 @@ class GateResultClosureTest(unittest.TestCase):
         self.evaluation = Evaluation(self.binding.definition, self.subject.reference,
                                      self.binding.execution, self.execution.scope)
 
-    def evidence_for(self, *, evaluation=None, omit_last=False, item_change=None, reverse_members=False):
+    def evidence_for(self, *, evaluation=None, omit_last=False, item_change=None, reverse_members=False, contents=None):
         evaluation = self.evaluation if evaluation is None else evaluation
         self.inline.evaluation = evaluation
         obligations = self.gate.definition.rules.obligations
         if omit_last:
             obligations = obligations[:-1]
-        payloads = tuple(self.inline.payload(row.identity, row.identity.encode('ascii')) for row in obligations)
+        payloads = tuple(self.inline.payload(row.identity, row.identity.encode('ascii') if contents is None
+                                             else contents[row.identity]) for row in obligations)
         items = tuple(replace(self.inline.item(payload, row.identity), execution=self.execution.reference,
                               fixture=self.execution.fixture, evaluator=self.execution.evaluator)
                       for payload, row in zip(payloads, obligations))

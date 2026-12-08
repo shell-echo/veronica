@@ -229,3 +229,19 @@ formal issuance require separate evidence.
 From `spec/contract/source_inputs`, run
 `python3 -B -m unittest contract_subject_r36.test_gate_result_closure`.
 [CT515](../../../../plans/CT515_R36_GATE_RESULT_CLOSURE.md)
+
+## Gate result verdicts and validity
+
+`gate_result_verdicts.py` extends the dependency-lock closure comparison with
+an ordered fixture verdict for each selected obligation. Each authenticated
+member encodes its obligation, predicate, evidence rule, producer, execution,
+completion time, outcome, and reason. The result candidate must match those
+exact bytes and the aggregate outcome. A conclusive violation takes precedence
+over an explicitly unresolved obligation, while incomplete or invalid evidence
+prevents candidate revalidation. The result window must be current and follow
+the completion time. Actual predicate measurements, issued validity rules,
+and formal result issuance have separate acceptance requirements.
+
+From `spec/contract/source_inputs`, run
+`python3 -B -m unittest contract_subject_r36.test_gate_result_verdicts`.
+[CT516](../../../../plans/CT516_R36_GATE_RESULT_VERDICTS.md)

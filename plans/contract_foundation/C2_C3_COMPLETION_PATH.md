@@ -1,5 +1,8 @@
 # C2/C3当前收口路径
 
+[CT516 r36 GateResult 的逐义务判定与有效边界](../CT516_R36_GATE_RESULT_VERDICTS.md)
+`in_progress`（有限 C3）。核同一依赖锁候选的逐项判定与有效区间。
+
 [CT515 r36 GateResult 的前置结果与内联证据](../CT515_R36_GATE_RESULT_CLOSURE.md)
 `accepted`（有限 C3）。核一个依赖锁候选的本地前置、Manifest 和 Bundle。
 下一步从 B5-W0477 核逐义务 verdict、结果理由与有效边界。

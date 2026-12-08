@@ -80,6 +80,9 @@ B5-W0539、B5-W0802。原工作和案例仍为 `open` / `not_executed`。
 对应 B5-W0474–0476，按同一依赖锁、Contract、执行证据核精确本地前置及内联闭包。
 三项原工作与案例仍分别为 `open`、`not_executed`。
 
+[CT516](../CT516_R36_GATE_RESULT_VERDICTS.md)（`in_progress`，有限 C3）
+对应 B5-W0477–0481、B5-W0483–0484，核已选依赖锁义务的判定内容、整体理由及时间边界。
+
 [CT496](../CT496_R36_ARTIFACT_RESULT_HISTORY.md)（`accepted`，有限 C3）
 核选定结果的 SQLite 日志事务及历史读取，局部对应 B5-W0481–0485、B5-W0802。
 原工作和案例仍为 `open` / `not_executed`。正式结果及其消费按原阶段验收。

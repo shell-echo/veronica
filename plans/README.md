@@ -1,5 +1,8 @@
 # 实施切片计划索引
 
+[CT524 r36 Witness 混合判定回归](CT524_R36_WITNESS_VERDICT_REGRESSION.md)
+`in_progress`（有限 C3）。核多个合成分支的失败、未知与当前聚合判定。
+
 [CT523 r36 Witness 执行证据完整性追溯](CT523_R36_WITNESS_EXECUTION_INTEGRITY_TRACE.md)
 `accepted`（有限 C2）。核原文与 32 条直接工作关系的证据完整性边界。
 

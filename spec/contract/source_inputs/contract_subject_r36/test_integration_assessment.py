@@ -309,6 +309,19 @@ class IntegrationAssessmentTest(unittest.TestCase):
         self.check('integration-assessment-verdict', inputs=self.assessment(witness=unavailable))
         self.check(inputs=self.assessment(witness=unavailable, outcomes=('unresolved', 'passed')))
 
+    def test_mixed_branch_failures_and_unknowns_cannot_be_overridden(self):
+        witness = self.witness_measurement()
+        for failed_index, unknown_index in ((1, -1), (-1, 1)):
+            branches = list(witness.branches)
+            branches[failed_index] = seal(replace(branches[failed_index], unauthorized_effect=True))
+            branches[unknown_index] = seal(replace(branches[unknown_index], cleanup_complete=False))
+            measurement = replace(witness, branches=tuple(branches))
+            with self.subTest(failed_index=failed_index):
+                self.check(inputs=self.assessment(witness=measurement, outcomes=('failed', 'passed')))
+                self.check('integration-assessment-verdict', inputs=self.assessment(
+                    witness=measurement, outcomes=('unresolved', 'passed')))
+                self.check('integration-assessment-verdict', inputs=self.assessment(witness=measurement))
+
     def test_execution_identity_and_measurement_content_are_independently_bound(self):
         witness = self.witness_measurement()
         duplicate = seal(replace(witness.branches[1], execution=witness.branches[0].execution))

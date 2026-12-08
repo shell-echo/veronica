@@ -1,5 +1,8 @@
 # C2/C3当前收口路径
 
+[CT524 r36 Witness 混合判定回归](../CT524_R36_WITNESS_VERDICT_REGRESSION.md)
+`in_progress`（有限 C3）。核 CT522 合成聚合在失败与未知同时存在时的拒绝关系。
+
 [CT523 r36 Witness 执行证据完整性追溯](../CT523_R36_WITNESS_EXECUTION_INTEGRITY_TRACE.md)
 `accepted`（有限 C2）。核逐分支判定、历史完整性、执行前政策和权限边界的 32 项直接工作。
 

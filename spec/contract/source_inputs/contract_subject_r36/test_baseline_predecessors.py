@@ -116,6 +116,25 @@ class BaselinePredecessorsTest(unittest.TestCase):
         self.check('evidence-proof-unverified', direct=replace(self.direct,
                    issuer_frame=replace(self.direct.issuer_frame, tag=bytes(32))))
 
+    def test_use_record_version_cannot_conflict_with_result(self):
+        record = seal(replace(self.direct.observed, reference=self.artifact_candidate.reference))
+        self.assertNotEqual(record.reference.digest, self.artifact_candidate.reference.digest)
+        self.check('baseline-artifact-use-version-conflict', direct=replace(
+            self.direct, selected=record, observed=record, issuer_frame=self.proof(record)))
+
+    def test_independent_access_cannot_reassign_original_use_version(self):
+        source = self.direct.predecessor
+        frames = self.case.frames(tuple((frame.selected_evidence, PURPOSE) for frame in source.evidence.frames),
+                                   'contract-evidence')
+        use = replace(source.observed, access=tuple(
+            (frame.request.reference, frame.handling.reference, frame.authorization.reference) for frame in frames))
+        self.assertEqual(use.access, self.case.predecessor.observed.access)
+        record = seal(replace(self.direct.observed, use=use))
+        direct = replace(self.direct, selected=record, observed=record, issuer_frame=self.proof(record),
+                         predecessor=replace(source, selected=use, observed=use,
+                                             evidence=replace(source.evidence, frames=frames)))
+        self.check('baseline-artifact-use-version-conflict', direct=direct)
+
     def test_stale_direct_observation_stops_even_with_current_lock(self):
         self.check('baseline-artifact-selection', direct=self.with_use(observed_at=20))
         source = self.direct.predecessor

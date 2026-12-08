@@ -9,6 +9,7 @@ from evidence_trust_r36.model import Evidence, Ref, Result, _ref
 from .artifact_assessment import _canonical
 from .artifact_predecessor import UseObservation, _compare_current_artifact, _read as _read_artifact, _use as _artifact_use
 from .dependency_lock_predecessor import _read as _read_lock, compare_current_lock
+from .gate_policy import _version
 from .gate_result_closure import ArtifactPredecessorInputs
 from .subject import digest_bytes
 
@@ -46,6 +47,11 @@ def _valid_use(record, now):
             and record.reference.owner == record.issuer.owner
             and _artifact_use(record.use, now)
             and record.reference.digest == content_digest(record))
+
+
+def _access_refs(frames):
+    return tuple(reference for frame in frames for reference in (
+        frame.request.reference, frame.handling.reference, frame.authorization.reference))
 
 
 def compare_baseline_predecessors(store, baseline_gate, selected_baseline, baseline, selected, observed, *, gate,
@@ -115,9 +121,29 @@ def compare_baseline_predecessors(store, baseline_gate, selected_baseline, basel
             or _read_artifact(predecessor.store, original, now) != original_receipt
             or _read_lock(store, observed, now) != lock_receipt):
         return Result('unresolved', 'baseline-predecessor-changed')
-    frames = (applicability.frames + policy.frames + predecessor.evidence.frames + evidence.frames
-              + current_applicability.frames + current_policy.frames + (issuer_frame,)
-              + source.evidence.frames + (frame,))
-    if any(_read_policy(item.store, item.policy, item.request, now) is None for item in frames):
+    lock_frames = (applicability.frames + policy.frames + predecessor.evidence.frames + evidence.frames
+                   + current_applicability.frames + current_policy.frames + (issuer_frame,))
+    direct_frames = source.evidence.frames + (frame,)
+    lock_candidate = lock_receipt.change.candidate
+    prior_refs = (
+        baseline.reference, baseline.contract, baseline.lock, baseline_gate.definition.reference,
+        observed.reference, observed.reader, observed.lineage, observed.issuer,
+        lock_candidate.reference, lock_candidate.definition, lock_candidate.assessment,
+        lock_candidate.binding.reference, lock_candidate.closure.reference,
+        candidate.reference, candidate.definition, candidate.assessment, candidate.issuer,
+        candidate.applicability, candidate.policy, candidate.manifest, candidate.bundle,
+        *candidate.current_inputs, original.observation, original.authorization,
+        predecessor.issuer.observation, predecessor.issuer.authorization,
+        source.issuer.observation, source.issuer.authorization,
+        receipt.change.observation, receipt.change.authorization,
+        lock_receipt.change.observation, lock_receipt.change.authorization,
+        *_access_refs(lock_frames),
+    )
+    # Different use records cannot assign new content or purposes to an existing version.
+    direct_refs = (record.reference, use.observation, use.authorization, *_access_refs(direct_frames))
+    direct_versions = {_version(ref) for ref in direct_refs}
+    if len(direct_versions) != len(direct_refs) or direct_versions.intersection(map(_version, prior_refs)):
+        return Result('unresolved', 'baseline-artifact-use-version-conflict')
+    if any(_read_policy(item.store, item.policy, item.request, now) is None for item in lock_frames + direct_frames):
         return Result('unresolved', 'baseline-predecessor-trust-changed')
     return Result('revalidated', 'baseline-predecessors-fixture-only')

@@ -122,6 +122,14 @@ class IntegrationPredecessorTest(unittest.TestCase):
             self.check('evidence-proof-unverified', **{source_name: replace(
                 source, issuer_frame=replace(source.issuer_frame, tag=bytes(32)))})
 
+    def test_each_direct_use_observation_expires(self):
+        for source_name in ('lock_input', 'contract_input'):
+            with self.subTest(source=source_name):
+                source = getattr(self, source_name)
+                expired = test_baseline_result_use.seal(replace(source.observed, observed_at=21, expires_at=22))
+                self.check('integration-predecessor-binding', **{
+                    source_name: replace(source, selected=expired, observed=expired)})
+
     def test_version_conflict_across_independent_accesses(self):
         source = self.contract_input.source
         previous = self.baseline_input.predecessors.direct.predecessor

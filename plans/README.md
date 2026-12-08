@@ -1,7 +1,7 @@
 # 实施切片计划索引
 
 [CT516 r36 GateResult 的逐义务判定与有效边界](CT516_R36_GATE_RESULT_VERDICTS.md)
-`in_progress`（有限 C3）。核依赖锁候选的判定内容、理由与有效区间。
+`accepted`（有限 C3）。核依赖锁候选的判定内容、理由与有效区间。
 
 [CT515 r36 GateResult 的前置结果与内联证据](CT515_R36_GATE_RESULT_CLOSURE.md)
 `accepted`（有限 C3）。核依赖锁候选、实际读取的本地前置及内联证据。

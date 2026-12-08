@@ -1,5 +1,8 @@
 # 实施切片计划索引
 
+[CT517 r36 依赖锁结果的本地历史](CT517_R36_DEPENDENCY_LOCK_RESULT_HISTORY.md)
+`in_progress`（有限 C3）。核 CT516 候选的本地首发、替换、撤回及当前读取。
+
 [CT516 r36 GateResult 的逐义务判定与有效边界](CT516_R36_GATE_RESULT_VERDICTS.md)
 `accepted`（有限 C3）。核依赖锁候选的判定内容、理由与有效区间。
 

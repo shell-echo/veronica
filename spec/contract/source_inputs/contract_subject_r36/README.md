@@ -245,3 +245,19 @@ and formal result issuance have separate acceptance requirements.
 From `spec/contract/source_inputs`, run
 `python3 -B -m unittest contract_subject_r36.test_gate_result_verdicts`.
 [CT516](../../../../plans/CT516_R36_GATE_RESULT_VERDICTS.md)
+
+## Dependency-lock result history
+
+`dependency_lock_result_store.py` reuses the local SQLite result history with
+a separate fixture encoding for the full CT516 candidate. The journal binds
+the exact definition, lock subject, and issuing authority. First issuance and
+replacement revalidate all candidate proofs within the local write transaction.
+The journal checks expected absence or current checkpoint, distinct result and
+execution identity, exact command replay, and authorized fixture revocation.
+The current read checks the local head and candidate validity. Historical
+receipts remain recoverable. Actual downstream source revalidation and formal
+issuance require further acceptance evidence.
+
+From `spec/contract/source_inputs`, run
+`python3 -B -m unittest contract_subject_r36.test_dependency_lock_result_store`.
+[CT517](../../../../plans/CT517_R36_DEPENDENCY_LOCK_RESULT_HISTORY.md)

@@ -1,5 +1,8 @@
 # C2/C3当前收口路径
 
+[CT517 r36 依赖锁结果的本地历史](../CT517_R36_DEPENDENCY_LOCK_RESULT_HISTORY.md)
+`in_progress`（有限 C3）。核完整 CT516 候选、本地日志的头和历史。
+
 [CT516 r36 GateResult 的逐义务判定与有效边界](../CT516_R36_GATE_RESULT_VERDICTS.md)
 `accepted`（有限 C3）。核同一依赖锁候选的逐项判定与有效区间。
 下一步从 B5-W0482 核依赖锁结果的首发、替换、撤回及当前消费。

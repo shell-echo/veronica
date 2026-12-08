@@ -83,11 +83,19 @@ def _decode(raw):
 class ResultStore:
     """Use a dedicated SQLite connection for one exact definition and subject."""
 
+    _format = FORMAT
+    _change_type = Change
+    _decode_change = staticmethod(_decode)
+
+    @staticmethod
+    def _candidate_valid(candidate):
+        return _candidate(candidate) and candidate.reference.digest == candidate_digest(candidate)
+
     def __init__(self, db, *, definition, subject, issuer, create=False):
         _require(all(_ref(ref) for ref in (definition, subject, issuer)), 'result-store-key')
         self._db = db
         self._key = definition, subject, issuer
-        self._binding = _canonical({'format': FORMAT, 'definition': asdict(definition),
+        self._binding = _canonical({'format': self._format, 'definition': asdict(definition),
                                     'subject': asdict(subject), 'issuer': asdict(issuer)})
         with self._transaction(write=create):
             if create:
@@ -123,12 +131,12 @@ class ResultStore:
             raise
 
     def _encode(self, change):
-        _require(type(change) is Change and _token(change.request) and _tick(change.observed_at)
+        _require(type(change) is self._change_type and _token(change.request) and _tick(change.observed_at)
                  and _ref(change.observation) and _ref(change.authorization)
                  and type(change.action) is str and change.action in ('issue', 'replace', 'revoke'),
                  'result-change-input')
         candidate = change.candidate
-        _require(_candidate(candidate) and candidate.reference.digest == candidate_digest(candidate),
+        _require(self._candidate_valid(candidate),
                  'result-change-candidate')
         _require((candidate.definition, candidate.subject, candidate.issuer) == self._key
                  and candidate.reference.owner == candidate.issuer.owner, 'result-change-scope')
@@ -141,7 +149,7 @@ class ResultStore:
         else:
             _require(change.revocation_reason is None
                      and candidate.valid_from <= change.observed_at < candidate.expires_at, 'result-change-validity')
-        raw = _canonical({'format': FORMAT, 'change': asdict(change)})
+        raw = _canonical({'format': self._format, 'change': asdict(change)})
         limit = MAX_EVENT_BYTES if change.action == 'revoke' else MAX_EVENT_BYTES - REVOCATION_BYTES
         _require(len(raw) <= limit, 'result-event-size')
         return raw
@@ -175,7 +183,7 @@ class ResultStore:
         head, entries, identities, evaluations = None, {}, set(), set()
         for ordinal, (sequence, request, checkpoint, raw) in enumerate(rows, 1):
             try:
-                change = _decode(raw)
+                change = self._decode_change(raw)
             except (KeyError, TypeError, ValueError, RecursionError) as error:
                 raise ValueError('result-event-content') from error
             _require(self._encode(change) == raw and sequence == ordinal and request == change.request
@@ -231,7 +239,7 @@ class ResultStore:
 
     def revoke(self, *, selected, observed, selected_issuer, issuer, now):
         """Append the selected fixture revocation over the exact current head."""
-        _require(type(observed) is Change and observed.action == 'revoke', 'result-revoke-action')
+        _require(type(observed) is self._change_type and observed.action == 'revoke', 'result-revoke-action')
 
         def verify_new():
             for observation in (selected_issuer, issuer):

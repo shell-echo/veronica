@@ -9,7 +9,9 @@ from evidence_trust_r36.policy_store import Change
 from evidence_trust_r36.test_model import ref
 
 from . import test_dependency_lock_result_store, test_gate_applicability, test_gate_definition, test_gate_policy
-from .dependency_lock_predecessor import BaselineBinding, UseObservation, PURPOSE, compare_current_lock, content_digest
+from .dependency_lock_predecessor import (
+    BaselineBinding, UseObservation, PURPOSE, _consistent_versions, compare_current_lock, content_digest,
+)
 from .gate_definition import SelectedRules
 from .test_subject import REPO
 
@@ -166,6 +168,14 @@ class LockPredecessorTest(unittest.TestCase):
     def test_source_same_version_conflict_and_scope_drift_are_rejected(self):
         self.check('lock-predecessor-version-conflict', current_applicability=self.applicability_at(same_version=True))
         self.check('lock-predecessor-applicability-drift', current_applicability=self.applicability_at(changes={'scope': 'other'}))
+
+    def test_definition_revisions_are_immutable_across_the_composition(self):
+        references = (self.baseline_gate.definition.reference, self.candidate.definition,
+                      self.predecessor.observed.definition)
+        self.assertTrue(_consistent_versions(references))
+        self.assertTrue(_consistent_versions((*references, references[0])))
+        for reference in references:
+            self.assertFalse(_consistent_versions((*references, replace(reference, digest='sha256:' + 'f' * 64))))
 
     def test_issuer_proof_binds_current_observation_and_exact_read(self):
         use = seal(replace(self.use, expires_at=23))

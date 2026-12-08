@@ -146,7 +146,8 @@ def compare_current_lock(store, baseline_gate, selected_baseline, baseline, sele
     if (current_policy.issuer, current.policy, current.execution, current.selection) != (
             policy.issuer, original.policy, original.execution, original.selection):
         return Result('unresolved', 'lock-predecessor-policy-drift')
-    references = (applicability.observed.reference, applicability.rule_cut.reference, original.selection.reference,
+    references = (definition.reference, candidate.definition, predecessor.observed.definition,
+                  applicability.observed.reference, applicability.rule_cut.reference, original.selection.reference,
                   original.current.reference, current_applicability.observed.reference,
                   current_applicability.rule_cut.reference, current.current.reference)
     if not _consistent_versions(references):

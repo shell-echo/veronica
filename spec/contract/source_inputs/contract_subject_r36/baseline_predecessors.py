@@ -9,7 +9,7 @@ from evidence_trust_r36.model import Evidence, Ref, Result, _ref
 from .artifact_assessment import _canonical
 from .artifact_predecessor import UseObservation, _compare_current_artifact, _read as _read_artifact, _use as _artifact_use
 from .dependency_lock_predecessor import _read as _read_lock, compare_current_lock
-from .gate_policy import _version
+from .gate_policy import TICK_LIMIT, _version
 from .gate_result_closure import ArtifactPredecessorInputs
 from .subject import digest_bytes
 
@@ -45,7 +45,7 @@ def _valid_use(record, now):
     return (type(record) is ArtifactUse
             and all(_ref(ref) for ref in (record.reference, record.issuer, record.baseline_definition, record.baseline))
             and record.reference.owner == record.issuer.owner
-            and _artifact_use(record.use, now)
+            and _artifact_use(record.use, now) and record.use.expires_at < TICK_LIMIT
             and record.reference.digest == content_digest(record))
 
 
@@ -54,16 +54,20 @@ def _access_refs(frames):
         frame.request.reference, frame.handling.reference, frame.authorization.reference))
 
 
-def _reference_versions(value):
-    """Collect Ref version identities from already validated fixture records."""
+def _references(value):
+    """Collect Refs from already validated fixture records."""
     if type(value) is Ref:
-        yield _version(value)
+        yield value
     elif type(value) is tuple:
         for item in value:
-            yield from _reference_versions(item)
+            yield from _references(item)
     elif is_dataclass(value):
         for field in fields(value):
-            yield from _reference_versions(getattr(value, field.name))
+            yield from _references(getattr(value, field.name))
+
+
+def _reference_versions(value):
+    return (_version(reference) for reference in _references(value))
 
 
 def compare_baseline_predecessors(store, baseline_gate, selected_baseline, baseline, selected, observed, *, gate,

@@ -30,6 +30,24 @@ class BaselineBinding:
 
 
 @dataclass(frozen=True)
+class ComponentBinding:
+    reference: Ref
+    implementation: Ref
+    build_output: Ref
+
+
+@dataclass(frozen=True)
+class BaselineRevision:
+    reference: Ref
+    contract: Ref
+    lock: Ref
+    implementation: Ref
+    build_output: Ref
+    operating_profile: Ref
+    components: tuple
+
+
+@dataclass(frozen=True)
 class UseObservation:
     reference: Ref
     issuer: Ref
@@ -53,10 +71,22 @@ def content_digest(record):
 
 
 def _baseline(value):
-    return (type(value) is BaselineBinding and all(_ref(ref) for ref in (value.reference, value.contract, value.lock))
-            and value.reference.owner == _SUBJECT_OWNER['ApplicationBaselineRevision']
-            and value.lock.owner == _SUBJECT_OWNER['ApplicationDependencyLockRevision']
-            and value.reference.digest == content_digest(value))
+    if (type(value) not in (BaselineBinding, BaselineRevision)
+            or not all(_ref(ref) for ref in (value.reference, value.contract, value.lock))
+            or value.reference.owner != _SUBJECT_OWNER['ApplicationBaselineRevision']
+            or value.lock.owner != _SUBJECT_OWNER['ApplicationDependencyLockRevision']):
+        return False
+    if type(value) is BaselineRevision:
+        if (value.contract.owner != _SUBJECT_OWNER['ContractRevision']
+                or not all(_ref(ref) for ref in (value.implementation, value.build_output, value.operating_profile))
+                or type(value.components) is not tuple or not 0 < len(value.components) <= 6
+                or not all(type(component) is ComponentBinding and all(_ref(ref) for ref in (
+                    component.reference, component.implementation, component.build_output))
+                           for component in value.components)
+                or len({(component.reference.owner, component.reference.identity)
+                        for component in value.components}) != len(value.components)):
+            return False
+    return value.reference.digest == content_digest(value)
 
 
 def _use(value, now):

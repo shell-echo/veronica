@@ -53,6 +53,9 @@
   来源认证、合法读取及跨 owner 当前性。
   见[当前收口路径](plans/contract_foundation/C2_C3_COMPLETION_PATH.md)。
 
+[CT520 r36 baseline 组件验收组合](plans/CT520_R36_BASELINE_ASSESSMENT.md)
+`in_progress`（有限 C3）。核组件闭包、五类测量判据、双前置及限定候选。
+
 [CT519 r36 baseline 的双前置消费](plans/CT519_R36_BASELINE_PREDECESSORS.md)
 `accepted`（有限 C3）。核同一 baseline 的独立 Contract 和依赖锁前置、当次证明及版本冲突。
 两版 Python 最终定向各 12/12，独立语义与结构终审 P1/P2 均为 0，超大时间戳异常接口 P3 待处理。

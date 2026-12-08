@@ -293,3 +293,23 @@ separate acceptance requirements.
 From `spec/contract/source_inputs`, run
 `python3 -B -m unittest contract_subject_r36.test_baseline_predecessors`.
 [CT519](../../../../plans/CT519_R36_BASELINE_PREDECESSORS.md)
+
+## Baseline component assessment
+
+`baseline_assessment.py` compares an independently selected typed baseline
+with its immutable implementation, build, Contract, lock, operating profile,
+and component references. Its bounded profile selects one predicate per
+component for each of conformance, resource limits, error classification,
+cleanup, and dependency consumption. Authenticated fixture measurements cover
+the exact selected targets, and repeated build observations bind distinct
+runs, the exact lock, consumed dependencies, and output. The candidate binds
+both predecessor results and its own evidence closure, derives each verdict
+from the measured values, and checks time and version identities. Limits of
+this fixture are six components, 32 targets per non-build predicate, 64
+dependencies per component, and 2–32 build repetitions. Actual component
+measurements, lock closure sources, formal result issuance, and integration
+require separate evidence.
+
+From `spec/contract/source_inputs`, run
+`python3 -B -m unittest contract_subject_r36.test_baseline_assessment`.
+[CT520](../../../../plans/CT520_R36_BASELINE_ASSESSMENT.md)

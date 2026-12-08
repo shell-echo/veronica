@@ -74,6 +74,40 @@ normal/single_fault/unknown 逐字沿用原父；guard 是 phase 级条件索引
 重定位 + phase/guard 标注，不记作重新推导的 current 语义。C-S221–C-S225 是 supplement。真实 source/current、合法 ordinary read、持久事务、物理 fencing、
 runtime/Gate 与全域 C2/C3 仍未闭；C4–C7 与生产成熟度另行治理。
 
+## CT526 职责分派与 F5 跨阶段授权
+
+member04 第 927–950、1002–1010 行。以下原父均为 `open`，案例均为
+`not_executed`。职责行沿用 `ownership` 阶段。F5 案例由 C6 按同版
+Contract 和各自的消费边界验证。第 1007 行由 OAD/use 表承接，其余使用 core 表。
+
+[CT526 计划](../CT526_R36_BP03_AUTHORITY_BOUNDARY_TRACE.md) ·
+[r36 member04](../../spec/blueprint/revisions/veronica-blueprint-kernel-v1-revision-0036/04_SECURITY_TENANCY_AND_DATA_GOVERNANCE.md#ownership-and-deferred-surface) ·
+[OAD/use 来源](traceability/r36_oad_use_sources.csv) ·
+[OAD/use 工作](traceability/r36_oad_use_work.csv) ·
+[OAD/use 处置](traceability/r36_oad_use_disposition.csv)
+
+| 原文行 | 直接来源 | 原父 | 直接工作 | 职责及消费边界 |
+|---|---|---|---|---|
+| 929–933 | R8S-M04-U0066 | O-03C-0388 | BC-W0388 | BP03 管 admission、authorization、approval/control 和 Credential 语义。商业原事实由 BusinessApplication 提供，BP01 负责执行与 Context 应用，BP02 负责 capability、Provider、Artifact、transformation 及 Skill 内容生命周期，BP04 负责容量、派发、可靠应用、重试、fencing、对账。消费者按事实种类取各自权威的输入。 |
+| 937–938 | R8S-M04-U0068 | O-03C-0389 | BC-W0389 | BP03R1 定义技术用量、预算账本、调整、结算、关闭、重开、最终化及无用量。用量与预算消费者据其原语义验收。[BP03R1](R36_BP03R1_DISPOSITION.md) |
+| 939–940 | R8S-M04-U0069 | O-03C-0390 | BC-W0390 | BP03R2 定义数据分类、Conversation/Memory 共享、同意、保留、删除、审计访问、删节和 no-export。读取、披露和清理消费者核适用的数据判定。[BP03R2](R36_BP03R2_DISPOSITION.md) |
+| 941–943 | R8S-M04-U0070 | O-03C-0391 | BC-W0391 | BP03R3 定义间接提示注入、多媒体与主动内容处理、opaque pass-through、含可执行内容的 Skill、转换安全及 ArtifactScanDecision。各内容消费者核其适用输入。[BP03R3](R36_BP03R3_DISPOSITION.md) |
+| 944–946 | R8S-M04-U0071 | O-03C-0392 | BC-W0392 | 持久化事务拓扑、Lease、容量、派发不确定性、对账、secret store/KMS 机制及运维清理，按事项交由 BP04 或后继 Contract/Application 的适用 owner。[BP04](R36_BP04_DISPOSITION.md) |
+| 948–950 | R8S-M04-U0072 | O-03C-0393 | BC-W0393 | IAM、policy engine、KMS、secret store、数据库、workflow engine、Gateway、Provider SDK、线格式与部署拓扑均留待后继选定，保持原契约及选型前置。 |
+| 1006 | R8S-M04-U0117 | O-03C-0454 | BC-W0454 | `admitted` 只提供准入结论。分别核容量、派发、执行结果、用量、数据访问和成熟度的独立前置。 |
+| 1007 | OU36-S041 | O-03C-0455 | OU36-C-W16 | `granted` 属于 Approval/Control 的批准结论。操作授权、Credential 使用和 BP01 执行转换各由原消费者核本阶段条件。原处置还关联 OU36-K01 的 OAD/use 分配关系，只有操作确需有限批准时该链才适用。 |
+| 1008 | R8S-M04-U0119 | O-03C-0456 | BC-W0456 | 当前 CredentialGrant 限于其作用域，能力资格、操作成功和内容安全分别取原权威证据。 |
+| 1009 | R8S-M04-U0120 | O-03C-0457 | BC-W0457 | BP04 的 reservation 或 Credential 交付对账只提供可靠性输入。历史 BP03 决定保留原内容，后继决定仍由原 writer 按其条件发行。 |
+| 1010 | R8S-M04-U0121 | O-03C-0458 | BC-W0458 | 适用的 BP03R1/R2/R3 predicate 缺失或未知时，依赖它的操作须失败闭合。实际适用性及输入由对应 owner 提供。 |
+
+第 927、935、1002、1004–1005 行分别引入职责段、后继职责清单和 F5 表格。
+原子义务定位使用上表正文。F5 验收逐项替换被误当成授权的输入，
+并分别验证必需输入缺失、未知时的结果。已接受的有限模型及追溯可按
+各自范围复用。真实跨阶段消费与完整案例执行仍待验收。
+[Credential 关系](../CT349_R36_CREDENTIAL_GRANT_USE_COMPOSITION.md) ·
+[容量关系](../CT352_R36_CAPACITY_ADMISSION_COMPOSITION.md) ·
+[OAD 消费](../CT464_R36_OAD_DISPATCH_BOUNDARY_TRACE.md)
+
 ## CT460 有限额度、控制与干预
 
 member04 与 ADR-BP03-002-R2 共同约束下面的发行及消费关系。ADR Context

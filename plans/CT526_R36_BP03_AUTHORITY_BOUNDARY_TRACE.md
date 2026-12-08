@@ -1,0 +1,28 @@
+# CT526 r36 BP03 职责分派与跨阶段授权追溯
+
+`in_progress`（有限 C2）。
+
+## 范围与权威
+
+按 CT312 选定的 accepted r36，核 member04 第 927–950、1002–1010 行。
+将六项职责分派及五个 F5 案例逐项连接到原父、直接来源与当前工作，
+包括 CT363 与 CT315 分表中的同一 F5 案例组。明确后继消费者的独立判断和
+缺失、未知输入的处理。交付范围限追溯与同版 Conformance 的验收要求。
+正式执行、真实来源与跨 owner 当前性沿原阶段验收。
+
+## 所有权、验证、停止与回滚
+
+主会话唯一 writer。白名单为本计划、`plans/README.md`、`STATUS.md`、
+`plans/contract_foundation/C2_C3_COMPLETION_PATH.md`、
+`plans/contract_foundation/R36_C2_SOURCE_LOCATION_AUDIT.md`、
+`plans/contract_foundation/R36_BP03_CORE_DISPOSITION.md`。
+核 accepted 原文、原父表、core 与 OAD/use 来源及工作表的双向关系，
+逐项检查职责、消费条件及案例状态。核实际路径、链接和 `git diff --check`。
+两个独立 reviewer 只读核对精确候选。输入漂移或 P1/P2 未关闭时留存差异，
+暂停本片验收。已提交内容用新提交回滚。
+
+## 验收
+
+11 段引文与 accepted r36 逐字一致，11 组来源、原父及直接工作双向核对通过。
+六条白名单路径、13 个新增本地链接及 `git diff --check` 通过。
+待独立审查。P3 余量与实施偏差随验收记录。

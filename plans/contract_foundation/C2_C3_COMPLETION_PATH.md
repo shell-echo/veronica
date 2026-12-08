@@ -1,5 +1,8 @@
 # C2/C3当前收口路径
 
+[CT526 r36 BP03 职责分派与跨阶段授权追溯](../CT526_R36_BP03_AUTHORITY_BOUNDARY_TRACE.md)
+`in_progress`（有限 C2）。核 member04 六项职责分派和五个 F5 案例，关联 core 与 OAD/use 原表。
+
 [CT525 r36 直接前置观察有效期回归](../CT525_R36_PREDECESSOR_EXPIRY_REGRESSION.md)
 `accepted`（有限 C3）。核两个直接前置的过期且过时使用观察拒绝，两版定向各 7/7。
 

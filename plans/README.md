@@ -1,5 +1,8 @@
 # 实施切片计划索引
 
+[CT526 r36 BP03 职责分派与跨阶段授权追溯](CT526_R36_BP03_AUTHORITY_BOUNDARY_TRACE.md)
+`in_progress`（有限 C2）。核 member04 职责分派和 F5 的直接工作及独立消费条件。
+
 [CT525 r36 直接前置观察有效期回归](CT525_R36_PREDECESSOR_EXPIRY_REGRESSION.md)
 `accepted`（有限 C3）。核两个直接前置的过期且过时使用观察拒绝。
 

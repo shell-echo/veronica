@@ -1,7 +1,7 @@
 # 实施切片计划索引
 
 [CT521 r36 baseline 结果历史与集成前置](CT521_R36_BASELINE_RESULT_USE.md)
-`in_progress`（有限 C3）。核 baseline 结果本地生命周期及 integration 的精确 baseline 前置。
+`accepted`（有限 C3）。核 baseline 结果本地生命周期及 integration 的精确 baseline 前置。
 
 [CT520 r36 baseline 组件验收组合](CT520_R36_BASELINE_ASSESSMENT.md)
 `accepted`（有限 C3）。聚合组件、资源、错误、清理及重复构建的判据与双前置结果。

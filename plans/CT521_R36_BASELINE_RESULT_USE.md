@@ -1,6 +1,6 @@
 # CT521 r36 baseline 结果历史与集成前置
 
-`in_progress`（有限 C3）。
+`accepted`（有限 C3）。
 
 ## 范围与权威
 
@@ -49,4 +49,18 @@ integration 自身独立 lock/Contract 前置、Witness、跨 owner 组合和正
 
 ## 验收
 
-待实现、测试和独立审查。原工作为 `open`，原案例为 `not_executed`。
+初始候选在 CPython 3.9.6 和 3.13.16 默认模式各运行 236 项
+contract_subject_r36 与 evidence_trust_r36 组合回归，3.9 通过 235 项并跳过 1 项
+既有 SQLite 用例，3.13 全部通过。最终候选两版各通过 29 项受影响回归，
+包括 16 项 CT521 测试，其余 209 项复用未受影响证据。实际使用本机解释器。
+五项原表映射、18 条白名单路径、文档链接及 `git diff --check` 通过。
+
+初审 P2 为外层发行及 integration 版本检查遗漏实际嵌套 receipt。修复后两个新负例
+分别拒祖先 binding 作为发行授权及其同版本异摘要作为 integration 输入，独立终审
+语义 P1/P2/P3 为 0/0/0，结构为 0/0/3。P3 为新日志容量及撤回余量边界、
+baseline 同键异载荷和 unresolved 结果历史与消费的独立测试余量。
+偏差为多层测试 helper 的 Contract 适用性窗口扩展至 23、分离独立发行授权引用，
+CT520 错 lock 单变量负例已补重封，既有非对象日志异常归一化已补。
+实际来源、公认权威及合法读、跨 owner 原子性和真实 Gate 仍待验。
+五项原工作保持 `open`，原案例保持 `not_executed`，全域 C2/C3 仍 `in_progress`。
+后继聚合 B5-W0559–0563 的独立 lock/Contract 前置、Kernel Witness、跨 owner 组合及结果边界。

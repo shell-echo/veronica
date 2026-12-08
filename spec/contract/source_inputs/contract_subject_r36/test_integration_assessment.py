@@ -342,6 +342,13 @@ class IntegrationAssessmentTest(unittest.TestCase):
             self.check(inputs=self.assessment(composition=changed, outcomes=('passed', outcome)))
             self.check('integration-assessment-verdict', inputs=self.assessment(composition=changed))
 
+    def test_cross_owner_requires_distinct_logical_owners(self):
+        inputs = self.assessment()
+        link = self.composition.links[0]
+        alias = ref(link.source_owner.owner, link.source_owner.identity, '2')
+        conflicting = seal(replace(self.composition, links=(seal(replace(link, consumer_owner=alias)),)))
+        self.check('integration-assessment-input', inputs=inputs, composition=conflicting)
+
     def test_independent_owner_proofs_and_three_exact_result_refs_are_required(self):
         inputs = self.assessment()
         frames = inputs['source_frames']

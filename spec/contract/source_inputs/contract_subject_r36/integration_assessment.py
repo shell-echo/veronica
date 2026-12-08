@@ -298,7 +298,8 @@ def _composition_predicate(value, integration):
         if (type(link) is not OwnerLink or not all(_ref(ref) for ref in (
                 link.reference, link.source_component, link.consumer_component, link.source_owner,
                 link.consumer_owner, link.interface, link.configuration))
-                or link.source_component == link.consumer_component or link.source_owner == link.consumer_owner
+                or link.source_component == link.consumer_component
+                or _identity(link.source_owner) == _identity(link.consumer_owner)
                 or link.source_component not in components or link.consumer_component not in components
                 or link.interface not in components[link.source_component] or link.interface not in components[link.consumer_component]
                 or link.configuration not in integration.configurations or not _sealed(link)):

@@ -3,9 +3,8 @@
 from dataclasses import dataclass
 import json
 
-from evidence_trust_r36.model import Ref
+from evidence_trust_r36.model import Ref, _ref, _window
 
-from .artifact_result import _issuer
 from .artifact_result_store import Change, ResultStore, _require
 from .gate_applicability import Subject, _SUBJECT_OWNER
 from .gate_result_binding import ResultBinding, _binding
@@ -53,6 +52,15 @@ class LockChange(Change):
     candidate: LockResult
 
 
+@dataclass(frozen=True)
+class IssuanceObservation:
+    issuer: Ref
+    command: LockChange
+    status: str
+    observed_at: int
+    expires_at: int
+
+
 def _decode(raw):
     change = json.loads(raw)['change']
     candidate = change['candidate']
@@ -96,10 +104,15 @@ class LockResultStore(ResultStore):
 
         def verify_new():
             candidate = observed.candidate
-            _require(_issuer(issuer, candidate, now) and _issuer(selected_issuer, candidate, now)
-                     and selected_issuer == issuer
-                     and (issuer.observation, issuer.authorization) == (observed.observation, observed.authorization),
-                     'result-change-issuer')
+            for observation in (selected_issuer, issuer):
+                _require(type(observation) is IssuanceObservation and _ref(observation.issuer)
+                         and observation.issuer == candidate.issuer
+                         and type(observation.status) is str and observation.status == 'authorized-current'
+                         and _window(observation.observed_at, observation.expires_at)
+                         and observation.observed_at == now
+                         and self._encode(observation.command) == self._encode(observed),
+                         'result-change-issuer')
+            _require(selected_issuer == issuer, 'result-change-issuer')
             checked = compare_verdict_candidate(
                 gate, subject, selected.candidate.verdict, candidate.verdict, candidate.closure, candidate.binding,
                 applicability, policy, predecessor, evidence, producer=producer, reader=reader,

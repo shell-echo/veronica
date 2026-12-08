@@ -10,9 +10,8 @@ from unittest.mock import Mock
 from evidence_trust_r36.test_model import ref
 
 from . import test_gate_result_binding, test_gate_result_verdicts
-from .artifact_result import IssuerObservation
 from .artifact_result_store import ResultStore, RevocationObservation
-from .dependency_lock_result_store import LockChange, LockResult, LockResultStore
+from .dependency_lock_result_store import IssuanceObservation, LockChange, LockResult, LockResultStore
 from .test_subject import REPO
 
 
@@ -53,10 +52,10 @@ class LockResultHistory(unittest.TestCase):
         if identity is not None:
             verdict = test_gate_result_verdicts.seal(replace(verdict, reference=ref(verdict.reference.owner, identity)))
         candidate = LockResult(case.binding, closure, verdict)
-        issuer = IssuerObservation(case.reader, candidate.definition, candidate.reference, candidate.assessment,
-                                   ref('Fixture Trust Authority', 'observation-' + request),
-                                   ref('Fixture Authorization', 'permit-' + request), 'authorized-current', 20, 22)
-        change = LockChange(request, action, candidate, previous, 20, issuer.observation, issuer.authorization)
+        change = LockChange(request, action, candidate, previous, 20,
+                            ref('Fixture Trust Authority', 'observation-' + request),
+                            ref('Fixture Authorization', 'permit-' + request))
+        issuer = IssuanceObservation(case.reader, change, 'authorized-current', 20, 22)
         own = {frame.request for frame in evidence.frames}
         previous_requests = {frame.request for frame in case.predecessor.evidence.frames}
 
@@ -131,11 +130,27 @@ class LockResultHistory(unittest.TestCase):
     def test_issue_requires_exact_designated_issuer_and_current_authorization(self):
         options = self.prepare('first')
         for changes in ({'issuer': ref(options['issuer'].issuer.owner, 'other-issuer')}, {'status': 'revoked'},
-                        {'observed_at': 19}, {'authorization': ref('Fixture Authorization', 'other-permit')}):
+                        {'observed_at': 19}, {'command': replace(options['observed'],
+                                                               authorization=ref('Fixture Authorization', 'other-permit'))}):
             wrong = replace(options['issuer'], **changes)
             with self.subTest(changes=changes), self.assertRaisesRegex(ValueError, '^result-change-issuer$'):
                 self.store.record(**dict(options, selected_issuer=wrong, issuer=wrong))
         options['verify'].assert_not_called()
+        self.store.record(**options)
+
+    def test_issuer_observation_covers_exact_request_action_and_predecessor(self):
+        first = self.store.record(**self.prepare('first'))
+        options = self.prepare('second', action='replace', previous=first.checkpoint, identity='second',
+                               execution='second-execution')
+        command = options['observed']
+        for changes in ({'request': 'another-request'}, {'action': 'issue', 'previous': None},
+                        {'previous': 'sha256:' + 'f' * 64}):
+            with self.subTest(changes=changes):
+                proof = replace(options['issuer'], command=replace(command, **changes))
+                with self.assertRaisesRegex(ValueError, '^result-change-issuer$'):
+                    self.store.record(**dict(options, selected_issuer=proof, issuer=proof))
+        options['verify'].assert_not_called()
+        self.assertEqual(self.read(first), first)
         self.store.record(**options)
 
     def test_failed_evidence_and_head_write_roll_back(self):

@@ -64,7 +64,7 @@ class LockPredecessorTest(unittest.TestCase):
         self.current_policy = self.policy_at()
         self.issuer_frame = self.issuer_proof(self.use)
 
-    def frames(self, records, label):
+    def frames(self, records, label, *, now=21):
         trust = test_authenticated_inline.AuthenticatedInline()
         self.addCleanup(trust.doCleanups)
         trust.reader, trust.lineage = self.reader, self.lineage
@@ -77,11 +77,11 @@ class LockPredecessorTest(unittest.TestCase):
             frame = trust.frame(evidence.artifact_class, evidence.artifact, evidence.execution, evidence.issuer)
             identity = f'{label}-{index}'
             request = replace(frame.request, reference=ref('Fixture Runner', identity), purpose=purpose)
-            handling = replace(frame.handling, request=request, observed_at=21, expires_at=22,
+            handling = replace(frame.handling, request=request, observed_at=now, expires_at=now + 1,
                                reference=ref('Data Handling Authority', identity))
             authorization = replace(frame.authorization, request=request, handling=handling.reference,
-                                    observed_at=21, expires_at=22, reference=ref('BP03 Authorization Authority', identity))
-            frame = replace(frame, request=request, cut=replace(frame.cut, observed_at=21, expires_at=22),
+                                    observed_at=now, expires_at=now + 1, reference=ref('BP03 Authorization Authority', identity))
+            frame = replace(frame, request=request, cut=replace(frame.cut, observed_at=now, expires_at=now + 1),
                             handling=handling, selected_handling=handling, authorization=authorization,
                             selected_authorization=authorization)
             frames.append(frame)

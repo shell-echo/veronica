@@ -86,6 +86,8 @@ class ResultStore:
     _format = FORMAT
     _change_type = Change
     _decode_change = staticmethod(_decode)
+    _max_event_bytes = MAX_EVENT_BYTES
+    _revocation_bytes = REVOCATION_BYTES
 
     @staticmethod
     def _candidate_valid(candidate):
@@ -150,7 +152,7 @@ class ResultStore:
             _require(change.revocation_reason is None
                      and candidate.valid_from <= change.observed_at < candidate.expires_at, 'result-change-validity')
         raw = _canonical({'format': self._format, 'change': asdict(change)})
-        limit = MAX_EVENT_BYTES if change.action == 'revoke' else MAX_EVENT_BYTES - REVOCATION_BYTES
+        limit = self._max_event_bytes if change.action == 'revoke' else self._max_event_bytes - self._revocation_bytes
         _require(len(raw) <= limit, 'result-event-size')
         return raw
 
@@ -175,7 +177,7 @@ class ResultStore:
         binding = db.execute('SELECT content, event_count, head FROM main.binding LIMIT 2').fetchall()
         _require(len(binding) == 1 and binding[0][0] == self._binding, 'result-store-binding')
         _require(not db.execute('''SELECT 1 FROM main.events
-            WHERE typeof(content) <> 'blob' OR length(content) > ? LIMIT 1''', (MAX_EVENT_BYTES,)).fetchone(),
+            WHERE typeof(content) <> 'blob' OR length(content) > ? LIMIT 1''', (self._max_event_bytes,)).fetchone(),
             'result-event-size')
         rows = db.execute('SELECT sequence, request, checkpoint, content FROM main.events ORDER BY sequence LIMIT ?',
                           (MAX_EVENTS + 1,)).fetchall()
@@ -184,7 +186,7 @@ class ResultStore:
         for ordinal, (sequence, request, checkpoint, raw) in enumerate(rows, 1):
             try:
                 change = self._decode_change(raw)
-            except (KeyError, TypeError, ValueError, RecursionError) as error:
+            except (AttributeError, KeyError, TypeError, ValueError, RecursionError) as error:
                 raise ValueError('result-event-content') from error
             _require(self._encode(change) == raw and sequence == ordinal and request == change.request
                      and request not in entries and checkpoint == digest_bytes(raw), 'result-event-integrity')

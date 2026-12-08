@@ -1,5 +1,8 @@
 # C2/C3当前收口路径
 
+[CT521 r36 baseline 结果历史与集成前置](../CT521_R36_BASELINE_RESULT_USE.md)
+`in_progress`（有限 C3）。核本地历史与精确 integration baseline 前置。
+
 [CT520 r36 baseline 组件验收组合](../CT520_R36_BASELINE_ASSESSMENT.md)
 `accepted`（有限 C3）。聚合 B5-W0551–0556，核组件闭包、五类判据与双前置。
 后继核 baseline 候选的本地历史及 integration 消费。

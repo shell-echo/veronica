@@ -10,7 +10,7 @@ from evidence_trust_r36.model import Ref, Result, _ref
 
 from .artifact_assessment import EvidenceInputs, _canonical
 from .baseline_predecessors import (
-    BaselineArtifactInputs, _access_refs, _references, _reference_versions, compare_baseline_predecessors,
+    BaselineArtifactInputs, _access_refs, _references, _reference_versions, _compare_baseline_predecessors,
 )
 from .artifact_predecessor import _read as _read_artifact
 from .dependency_lock_predecessor import (
@@ -19,7 +19,7 @@ from .dependency_lock_predecessor import (
 from .dependency_lock_result_store import LockResultStore
 from .gate_policy import DefinitionInputs, _tick, _version
 from .gate_result_binding import (
-    ApplicabilityInputs, PolicyInputs, ResultBinding, compare_result_binding,
+    ApplicabilityInputs, PolicyInputs, ResultBinding, _compare_result_binding,
 )
 from .gate_result_closure import ArtifactPredecessorInputs
 from .gate_result_verdicts import ObligationVerdict, _candidate
@@ -222,6 +222,16 @@ def compare_baseline_assessment(gate, selected_baseline, baseline, selected, obs
                                 applicability, policy, predicates, measurements, evidence, predecessors, *,
                                 producer, reader, lineage, now, root, verify):
     """Verify a bounded, unissued baseline result candidate and all its required inputs."""
+    return _compare_baseline_assessment(
+        gate, selected_baseline, baseline, selected, observed, closure, binding, applicability, policy,
+        predicates, measurements, evidence, predecessors, producer=producer, result_issuer=reader,
+        reader=reader, lineage=lineage, evaluation_at=now, now=now, root=root, verify=verify,
+    )
+
+
+def _compare_baseline_assessment(gate, selected_baseline, baseline, selected, observed, closure, binding,
+                                 applicability, policy, predicates, measurements, evidence, predecessors, *,
+                                 producer, result_issuer, reader, lineage, evaluation_at, now, root, verify):
     if (type(baseline) is not BaselineRevision or not _baseline(baseline)
             or type(selected_baseline) is not BaselineRevision or selected_baseline != baseline
             or type(gate) is not DefinitionInputs or type(predecessors) is not BaselinePredecessorInputs
@@ -232,18 +242,19 @@ def compare_baseline_assessment(gate, selected_baseline, baseline, selected, obs
             or not _ref(producer) or observed.producer != producer):
         return Result('unresolved', 'baseline-assessment-selection')
 
-    checked = compare_result_binding(gate, binding.subject, binding, binding, applicability, policy,
-                                     reader=reader, lineage=lineage, now=now, root=root, verify=verify)
+    checked = _compare_result_binding(gate, binding.subject, binding, binding, applicability, policy,
+                                      result_issuer=result_issuer, reader=reader, lineage=lineage,
+                                      evaluation_at=evaluation_at, now=now, root=root, verify=verify)
     if checked.state != 'revalidated':
         return checked
     definition = gate.definition
     if (definition.gate != 'ApplicationBaselineGate' or definition.contract != baseline.contract
             or binding.subject.reference != baseline.reference or observed.closure != closure.reference
-            or closure.binding != binding.reference or observed.reference.owner != reader.owner):
+            or closure.binding != binding.reference or observed.reference.owner != result_issuer.owner):
         return Result('unresolved', 'baseline-assessment-binding')
 
     use = policy.observed
-    if not use.execution.starts_at <= observed.completed_at <= observed.valid_from <= now < observed.expires_at:
+    if not use.execution.starts_at <= observed.completed_at <= observed.valid_from <= evaluation_at <= now < observed.expires_at:
         return Result('unresolved', 'baseline-assessment-validity')
     obligations = definition.rules.obligations
     components = {component.reference: component for component in baseline.components}
@@ -300,12 +311,12 @@ def compare_baseline_assessment(gate, selected_baseline, baseline, selected, obs
         return Result('unresolved', 'baseline-assessment-verdict')
 
     previous = predecessors
-    checked = compare_baseline_predecessors(
+    checked = _compare_baseline_predecessors(
         previous.store, gate, selected_baseline, baseline, previous.selected, previous.observed, gate=previous.gate,
         applicability=previous.applicability, policy=previous.policy, predecessor=previous.predecessor,
         evidence=previous.evidence, current_applicability=previous.current_applicability,
         current_policy=previous.current_policy, issuer_frame=previous.issuer_frame, producer=previous.producer,
-        direct=previous.direct, now=now, root=root, verify=verify,
+        direct=previous.direct, now=now, root=root, verify=verify, proof_reader=reader,
     )
     if checked.state != 'revalidated':
         return checked

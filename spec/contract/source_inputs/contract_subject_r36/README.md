@@ -316,3 +316,27 @@ require separate evidence.
 From `spec/contract/source_inputs`, run
 `python3 -B -m unittest contract_subject_r36.test_baseline_assessment`.
 [CT520](../../../../plans/CT520_R36_BASELINE_ASSESSMENT.md)
+
+## Baseline result history and integration predecessor
+
+`baseline_result_store.py` reuses the local result journal with a separate
+baseline fixture format. The issuance observation uses a signed commitment
+to the exact request, action, candidate, expected checkpoint and authorization.
+The journal checks the selected issuer and candidate inputs inside the local
+append transaction, preserves historical receipts and rejects conflicting
+result versions. Its event size is bounded separately from the earlier
+Contract and dependency-lock history formats.
+
+`baseline_result_use.py` compares a typed selected integration revision and
+its complete fixture component composition with the exact baseline. The
+current integration reader revalidates the immutable baseline result at
+its original issuance tick, separately checks fresh applicability, policy
+and issuer observations, and revalidates the original measurement evidence
+and both nested predecessors with current proof accesses. Local result and
+trust positions are checked after verification. The other independent
+integration predecessors and actual Witness and cross-owner composition
+require further acceptance evidence.
+
+From `spec/contract/source_inputs`, run
+`python3 -B -m unittest contract_subject_r36.test_baseline_result_store contract_subject_r36.test_baseline_result_use`.
+[CT521](../../../../plans/CT521_R36_BASELINE_RESULT_USE.md)

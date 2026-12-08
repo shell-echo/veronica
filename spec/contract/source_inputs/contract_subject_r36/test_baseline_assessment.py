@@ -102,18 +102,19 @@ class BaselineAssessmentTest(unittest.TestCase):
         return seal(Predicate(ref('Fixture Predicate Authority', identity), self.baseline.reference,
                               component.reference, kind, expectations[kind]))
 
-    def own_inputs(self):
+    def own_inputs(self, suffix=""):
+        self.suffix = suffix
         case = self.case
         definition = self.gate.definition
         subject = Subject(self.baseline.reference, definition.branch, 'baseline')
         scope = case.policy.observed.execution.scope
         decision = test_gate_applicability.seal(replace(
             case.current_applicability.observed,
-            reference=ref(case.applicability.issuer.owner, 'baseline-decision'),
+            reference=ref(case.applicability.issuer.owner, 'baseline-decision' + self.suffix),
             definition=definition.reference, subject=subject, rules=definition.rules.applicability,
         ))
         cut = test_gate_applicability.seal(replace(
-            case.current_applicability.rule_cut, reference=ref(case.applicability.rule_issuer.owner, 'baseline-rule-cut'),
+            case.current_applicability.rule_cut, reference=ref(case.applicability.rule_issuer.owner, 'baseline-rule-cut' + self.suffix),
             definition=definition.reference, rules=definition.rules.applicability,
         ))
         app_records = tuple((Evidence(record.reference, kind, record.issuer, definition.reference,
@@ -122,18 +123,18 @@ class BaselineAssessmentTest(unittest.TestCase):
         self.applicability = ApplicabilityInputs(decision, decision, cut, decision.issuer, cut.issuer,
                                                  case.frames(app_records, 'baseline-applicability'))
         execution = test_gate_policy.seal(replace(
-            case.policy.observed.execution, reference=ref('Fixture runner', 'baseline-execution'),
+            case.policy.observed.execution, reference=ref('Fixture runner', 'baseline-execution' + self.suffix),
             definition=definition.reference, subject=subject.reference, branch=subject.branch,
             policy=self.policy_revision.reference, purpose=subject.purpose, profile=definition.rules.profile,
             evaluator=definition.rules.evaluator, fixture=definition.rules.fixture,
         ))
         selection = test_gate_policy.seal(replace(
-            case.policy.observed.selection, reference=ref(case.policy.issuer.owner, 'baseline-pre-execution'),
+            case.policy.observed.selection, reference=ref(case.policy.issuer.owner, 'baseline-pre-execution' + self.suffix),
             policy=self.policy_revision.reference, definition=definition.reference, subject=subject.reference,
             execution=execution.reference,
         ))
         current = test_gate_policy.seal(replace(
-            case.current_policy.observed.current, reference=ref(case.policy.issuer.owner, 'baseline-current'),
+            case.current_policy.observed.current, reference=ref(case.policy.issuer.owner, 'baseline-current' + self.suffix),
             policy=self.policy_revision.reference, definition=definition.reference, subject=subject.reference,
             execution=execution.reference,
         ))
@@ -144,7 +145,7 @@ class BaselineAssessmentTest(unittest.TestCase):
         self.policy = PolicyInputs(use, use, self.policy_revision.issuer,
                                    case.frames(policy_records, 'baseline-policy'))
         self.binding = test_gate_result_binding.seal(ResultBinding(
-            ref(self.reader.owner, 'baseline-result-binding'), self.reader, definition.reference, subject,
+            ref(self.reader.owner, 'baseline-result-binding' + self.suffix), self.reader, definition.reference, subject,
             decision.reference, cut.reference, self.policy_revision.reference, selection.reference,
             current.reference, execution.reference,
         ))
@@ -156,7 +157,7 @@ class BaselineAssessmentTest(unittest.TestCase):
             if predicate.kind == 'dependency':
                 component = components[predicate.component]
                 values = tuple(seal(BuildRun(
-                    ref('Fixture Build Runner', f'{component.reference.identity}-run-{index}'),
+                    ref('Fixture Build Runner', f'{component.reference.identity}-run-{index}' + self.suffix),
                     self.baseline.reference, component.reference, self.baseline.contract, self.baseline.lock,
                     16 + index % 3, predicate.expected.dependencies, component.build_output,
                 )) for index in range(self.policy_revision.repetitions))
@@ -177,7 +178,7 @@ class BaselineAssessmentTest(unittest.TestCase):
             raw = measurement_bytes(execution, obligation, predicate, measurement, self.producer, 20)
             if alter_payload is not None and index == 0:
                 raw = alter_payload(raw)
-            payload = inline.payload('baseline-' + obligation.identity, raw)
+            payload = inline.payload('baseline-' + obligation.identity + self.suffix, raw)
             item = replace(inline.item(payload, obligation.identity), producer=self.producer,
                            execution=execution.reference, evaluator=execution.evaluator, fixture=execution.fixture,
                            dependency=self.baseline.lock)
@@ -185,8 +186,8 @@ class BaselineAssessmentTest(unittest.TestCase):
                 item = replace(item, **item_changes)
             payloads.append(payload)
             items.append(item)
-        manifest = test_inline_closure.sealed(Manifest(ref('Fixture Assembler', 'baseline-manifest'), inline.evaluation, tuple(items)))
-        bundle = test_inline_closure.sealed(Bundle(ref('Fixture Packager', 'baseline-bundle'), manifest.reference,
+        manifest = test_inline_closure.sealed(Manifest(ref('Fixture Assembler', 'baseline-manifest' + self.suffix), inline.evaluation, tuple(items)))
+        bundle = test_inline_closure.sealed(Bundle(ref('Fixture Packager', 'baseline-bundle' + self.suffix), manifest.reference,
                                tuple(item.reference for item in items)))
         records = tuple((Evidence(reference, kind, issuer, execution.definition, execution.subject,
                                   execution.reference, execution.scope), READ_PURPOSE)
@@ -197,7 +198,7 @@ class BaselineAssessmentTest(unittest.TestCase):
                         ))
         frames = self.case.frames(records, 'baseline-measurement')
         evidence = EvidenceInputs(manifest, manifest, bundle, bundle, tuple(payloads), frames)
-        closure = seal(BaselineClosure(ref(self.reader.owner, 'baseline-closure'), self.binding.reference,
+        closure = seal(BaselineClosure(ref(self.reader.owner, 'baseline-closure' + self.suffix), self.binding.reference,
                                        self.previous.direct.observed.use.result, self.previous.observed.result,
                                        manifest.reference, bundle.reference))
         outcomes = {} if outcomes is None else outcomes
@@ -206,7 +207,7 @@ class BaselineAssessmentTest(unittest.TestCase):
                          for index, (row, predicate) in enumerate(zip(obligations, self.predicates)))
         overall = 'failed' if 'failed' in outcomes.values() else 'unresolved' if 'unresolved' in outcomes.values() else 'passed'
         candidate = test_gate_result_verdicts.seal(VerdictCandidate(
-            ref(self.reader.owner, 'baseline-candidate'), closure.reference, self.producer, 20, verdicts,
+            ref(self.reader.owner, 'baseline-candidate' + self.suffix), closure.reference, self.producer, 20, verdicts,
             overall, f'baseline-{overall}', 21, 24,
         ))
         return measurements, evidence, closure, candidate
@@ -268,7 +269,7 @@ class BaselineAssessmentTest(unittest.TestCase):
         measurements = self.measurements()
         index = 4
         runs = measurements[index].values
-        for changed in (runs[:-1], (runs[0], runs[0], runs[2]), (replace(runs[0], lock=ref(self.baseline.lock.owner, 'other')), *runs[1:])):
+        for changed in (runs[:-1], (runs[0], runs[0], runs[2]), (seal(replace(runs[0], lock=ref(self.baseline.lock.owner, 'other'))), *runs[1:])):
             altered = (*measurements[:index], replace(measurements[index], values=changed), *measurements[index+1:])
             self.check('baseline-assessment-measurement', fixture=self.fixture(measurements=altered))
         wrong = seal(replace(runs[0], output=ref('Fixture Build', 'other-output')))

@@ -61,7 +61,7 @@ class IssuanceObservation:
     expires_at: int
 
 
-def _decode(raw):
+def _decode_bound_result(raw, result_type, closure_type, change_type):
     change = json.loads(raw)['change']
     candidate = change['candidate']
     binding, closure, verdict = (candidate[name] for name in ('binding', 'closure', 'verdict'))
@@ -69,16 +69,20 @@ def _decode(raw):
     subject['reference'] = Ref(**subject['reference'])
     binding = ResultBinding(
         subject=Subject(**subject), **{name: Ref(**value) for name, value in binding.items()})
-    closure = ResultClosure(**{name: Ref(**value) for name, value in closure.items()})
+    closure = closure_type(**{name: Ref(**value) for name, value in closure.items()})
     for name in ('reference', 'closure', 'producer'):
         verdict[name] = Ref(**verdict[name])
     verdict['verdicts'] = tuple(ObligationVerdict(**row) for row in verdict['verdicts'])
-    change['candidate'] = LockResult(binding, closure, VerdictCandidate(**verdict))
+    change['candidate'] = result_type(binding, closure, VerdictCandidate(**verdict))
     for name in ('observation', 'authorization'):
         change[name] = Ref(**change[name])
     if change['revocation_reason'] is not None:
         change['revocation_reason'] = Ref(**change['revocation_reason'])
-    return LockChange(**change)
+    return change_type(**change)
+
+
+def _decode(raw):
+    return _decode_bound_result(raw, LockResult, ResultClosure, LockChange)
 
 
 class LockResultStore(ResultStore):

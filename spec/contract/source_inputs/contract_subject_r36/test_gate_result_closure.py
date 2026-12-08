@@ -7,7 +7,10 @@ from evidence_trust_r36.inline_closure import Evaluation
 from evidence_trust_r36.policy_store import Change
 from evidence_trust_r36.test_model import ref
 
-from . import test_artifact_predecessor, test_gate_applicability, test_gate_result_binding
+from . import (
+    test_artifact_assessment, test_artifact_predecessor, test_gate_applicability, test_gate_inputs,
+    test_gate_result_binding,
+)
 from .artifact_assessment import EvidenceInputs
 from .gate_result_closure import ArtifactPredecessorInputs, ResultClosure, closure_digest, compare_result_closure
 from .test_subject import REPO
@@ -35,7 +38,14 @@ class GateResultClosureTest(unittest.TestCase):
         self.gate = gate
         self.reader = gate.definition.rules.result_issuer
         self.lineage = binding_case.policy_case.lineage
-        self.history.case.fixture.auth.reader = self.reader
+        artifact_fixture = self.history.case.fixture
+        artifact_fixture.auth.reader = self.reader
+        # The multi-hop fixture covers a later baseline consumer at tick 22.
+        decision_at_artifact = test_gate_inputs.sealed(replace(artifact_fixture.gate.applicability, expires_at=23))
+        artifact_fixture.gate = replace(artifact_fixture.gate, selected_applicability=decision_at_artifact,
+                                        applicability=decision_at_artifact)
+        artifact_fixture.assessment = test_artifact_assessment.seal_assessment(replace(
+            artifact_fixture.assessment, applicability=decision_at_artifact.reference))
         self.receipt, previous = predecessor_case.prepare(now=20)
         self.predecessor_verify = previous['verify']
         lock = previous['selected_lock']

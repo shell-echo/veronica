@@ -119,6 +119,17 @@ def compare_current_lock(store, baseline_gate, selected_baseline, baseline, sele
                          applicability, policy, predecessor, evidence, current_applicability, current_policy,
                          issuer_frame, producer, now, root, verify):
     """Compare the original result and the independent current source observations."""
+    return _compare_current_lock(
+        store, baseline_gate, selected_baseline, baseline, selected, observed, gate=gate,
+        applicability=applicability, policy=policy, predecessor=predecessor, evidence=evidence,
+        current_applicability=current_applicability, current_policy=current_policy, issuer_frame=issuer_frame,
+        producer=producer, now=now, root=root, verify=verify, proof_reader=None,
+    )
+
+
+def _compare_current_lock(store, baseline_gate, selected_baseline, baseline, selected, observed, *, gate,
+                          applicability, policy, predecessor, evidence, current_applicability, current_policy,
+                          issuer_frame, producer, now, root, verify, proof_reader):
     if (type(store) is not LockResultStore or not _tick(now) or not _use(selected, now) or not _use(observed, now)
             or selected != observed or not _baseline(selected_baseline) or not _baseline(baseline)
             or selected_baseline != baseline or type(baseline_gate) is not DefinitionInputs
@@ -131,7 +142,8 @@ def compare_current_lock(store, baseline_gate, selected_baseline, baseline, sele
         return checked
     if (definition.gate != 'ApplicationBaselineGate' or definition.contract != baseline.contract
             or (observed.definition, observed.baseline, observed.lock, observed.reader) != (
-                definition.reference, baseline.reference, baseline.lock, definition.rules.result_issuer)):
+                definition.reference, baseline.reference, baseline.lock,
+                definition.rules.result_issuer if proof_reader is None else proof_reader)):
         return Result('unresolved', 'lock-predecessor-baseline-binding')
     receipt = _read(store, observed, now)
     if receipt is None:

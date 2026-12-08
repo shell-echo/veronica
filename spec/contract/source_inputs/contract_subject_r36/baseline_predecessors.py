@@ -8,7 +8,7 @@ from evidence_trust_r36.model import Evidence, Ref, Result, _ref
 
 from .artifact_assessment import _canonical
 from .artifact_predecessor import UseObservation, _compare_current_artifact, _read as _read_artifact, _use as _artifact_use
-from .dependency_lock_predecessor import _read as _read_lock, compare_current_lock
+from .dependency_lock_predecessor import _read as _read_lock, _compare_current_lock
 from .gate_policy import TICK_LIMIT, _version
 from .gate_result_closure import ArtifactPredecessorInputs
 from .subject import digest_bytes
@@ -74,11 +74,22 @@ def compare_baseline_predecessors(store, baseline_gate, selected_baseline, basel
                                   applicability, policy, predecessor, evidence, current_applicability, current_policy,
                                   issuer_frame, producer, direct, now, root, verify):
     """Revalidate the baseline's lock and independent Contract uses, then reread both."""
-    checked = compare_current_lock(
+    return _compare_baseline_predecessors(
         store, baseline_gate, selected_baseline, baseline, selected, observed, gate=gate,
         applicability=applicability, policy=policy, predecessor=predecessor, evidence=evidence,
         current_applicability=current_applicability, current_policy=current_policy, issuer_frame=issuer_frame,
-        producer=producer, now=now, root=root, verify=verify,
+        producer=producer, direct=direct, now=now, root=root, verify=verify, proof_reader=None,
+    )
+
+
+def _compare_baseline_predecessors(store, baseline_gate, selected_baseline, baseline, selected, observed, *, gate,
+                                   applicability, policy, predecessor, evidence, current_applicability, current_policy,
+                                   issuer_frame, producer, direct, now, root, verify, proof_reader):
+    checked = _compare_current_lock(
+        store, baseline_gate, selected_baseline, baseline, selected, observed, gate=gate,
+        applicability=applicability, policy=policy, predecessor=predecessor, evidence=evidence,
+        current_applicability=current_applicability, current_policy=current_policy, issuer_frame=issuer_frame,
+        producer=producer, now=now, root=root, verify=verify, proof_reader=proof_reader,
     )
     if checked.state != 'revalidated':
         return checked

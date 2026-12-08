@@ -53,6 +53,9 @@
   来源认证、合法读取及跨 owner 当前性。
   见[当前收口路径](plans/contract_foundation/C2_C3_COMPLETION_PATH.md)。
 
+[CT521 r36 baseline 结果历史与集成前置](plans/CT521_R36_BASELINE_RESULT_USE.md)
+`in_progress`（有限 C3）。核本地结果历史及 integration 消费时的原证据复核。
+
 [CT520 r36 baseline 组件验收组合](plans/CT520_R36_BASELINE_ASSESSMENT.md)
 `accepted`（有限 C3）。核组件闭包、五类判据、双前置、同版与限定候选。
 两版 Python 组合各运行 222 项，3.9 跳过 1 项既有 SQLite 用例，独立终审 P1/P2 均为 0。

@@ -1,6 +1,6 @@
 # CT524 r36 Witness 混合判定回归
 
-`in_progress`（有限 C3）。
+`accepted`（有限 C3）。
 
 ## 范围与权威
 
@@ -30,4 +30,6 @@ accepted r36 member10 第 193–199 行及 CT523 对 B5-W0176–0179 的追溯�
 
 本机 CPython 3.9.6 和 3.13.16 默认模式的 `test_integration_assessment`
 各通过 9/9，含新增混合判定测试的两种分支顺序。四项原表映射、六条白名单路径、
-本片链接及 `git diff --check` 通过。待独立审查。原工作保持 `open`，案例保持 `not_executed`。
+本片链接及 `git diff --check` 通过。独立语义审查 P1/P2/P3 为 0/0/0，结构为 0/0/1。
+P3 为候选 STATUS 未同步已完成的回归，随验收关闭。无实施偏差。
+原工作保持 `open`，案例保持 `not_executed`，全域 C2/C3 仍 `in_progress`。

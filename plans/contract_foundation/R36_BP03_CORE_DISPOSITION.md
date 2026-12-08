@@ -95,7 +95,7 @@ Contract 和各自的消费边界验证。第 1007 行由 OAD/use 表承接，�
 | 944–946 | R8S-M04-U0071 | O-03C-0392 | BC-W0392 | 持久化事务拓扑、Lease、容量、派发不确定性、对账、secret store/KMS 机制及运维清理，按事项交由 BP04 或后继 Contract/Application 的适用 owner。[BP04](R36_BP04_DISPOSITION.md) |
 | 948–950 | R8S-M04-U0072 | O-03C-0393 | BC-W0393 | IAM、policy engine、KMS、secret store、数据库、workflow engine、Gateway、Provider SDK、线格式与部署拓扑均留待后继选定，保持原契约及选型前置。 |
 | 1006 | R8S-M04-U0117 | O-03C-0454 | BC-W0454 | `admitted` 只提供准入结论。分别核容量、派发、执行结果、用量、数据访问和成熟度的独立前置。 |
-| 1007 | OU36-S041 | O-03C-0455 | OU36-C-W16 | `granted` 属于 Approval/Control 的批准结论。操作授权、Credential 使用和 BP01 执行转换各由原消费者核本阶段条件。原处置还关联 OU36-K01 的 OAD/use 分配关系，只有操作确需有限批准时该链才适用。 |
+| 1007 | OU36-S041 | O-03C-0455 | OU36-C-W16 | `granted` 由 Approval/Control 发行。操作授权、Credential 使用和 BP01 执行转换各由原消费者核本阶段条件。OU36-K01 将批准决定、Grant 和安全干预的发行交给 Approval/Control，将 reservation、后继、额度状态、水位和当前槽的唯一写入交给 BP03 Authorization Authority 的 Operation Authorization 上下文。仅在操作规则要求有限批准时，独立认证 Grant 及其当前处置，核 reservation 与 use 链。必需来源或撤回顺序未知时阻止授权与消费提交。全部 OAD 均遵守共同分配 key、幂等性及当前输入规则。无有限批准依赖时，OAD 可按本身前置验收。 |
 | 1008 | R8S-M04-U0119 | O-03C-0456 | BC-W0456 | 当前 CredentialGrant 限于其作用域，能力资格、操作成功和内容安全分别取原权威证据。 |
 | 1009 | R8S-M04-U0120 | O-03C-0457 | BC-W0457 | BP04 的 reservation 或 Credential 交付对账只提供可靠性输入。历史 BP03 决定保留原内容，后继决定仍由原 writer 按其条件发行。 |
 | 1010 | R8S-M04-U0121 | O-03C-0458 | BC-W0458 | 适用的 BP03R1/R2/R3 predicate 缺失或未知时，依赖它的操作须失败闭合。实际适用性及输入由对应 owner 提供。 |

@@ -316,6 +316,22 @@ class IntegrationAssessmentTest(unittest.TestCase):
             witness, branches=(witness.branches[0], duplicate, *witness.branches[2:])))
         self.check('integration-assessment-measurement-content', inputs=self.assessment(alter_payload=lambda _: b'opaque'))
 
+    def test_witness_roles_require_distinct_logical_identities(self):
+        inputs = self.assessment()
+        first, last = self.witness.rows[0], self.witness.rows[-1]
+        fixture_alias = ref(last.scenario.owner, last.scenario.identity, '2')
+        conflicting_predicate = seal(replace(self.witness, rows=(replace(first, fixture=fixture_alias),
+                                                                *self.witness.rows[1:])))
+        self.check('integration-assessment-input', inputs=inputs, witness=conflicting_predicate)
+
+        measurement = inputs['witness_measurement']
+        for other in (first.scenario, last.scenario, last.fixture, measurement.branches[-1].execution):
+            with self.subTest(other=other):
+                alias = ref(other.owner, other.identity, '2')
+                branch = seal(replace(measurement.branches[0], execution=alias))
+                conflicting = replace(measurement, branches=(branch, *measurement.branches[1:]))
+                self.check('integration-assessment-observation', inputs=inputs, witness_measurement=conflicting)
+
     def test_cross_owner_exact_fact_cut_and_unknown(self):
         composition = self.composition_measurement()
         consumer = composition.consumers[0]

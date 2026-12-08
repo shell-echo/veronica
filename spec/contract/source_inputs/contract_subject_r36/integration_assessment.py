@@ -165,6 +165,10 @@ def _sealed(record):
     return record.reference.digest == content_digest(record)
 
 
+def _identity(reference):
+    return reference.owner, reference.identity
+
+
 def _branch_requirement(value):
     return (type(value) is BranchRequirement and _ref(value.reference) and _ref(value.owner)
             and type(value.kind) is str and value.kind in BRANCH_KINDS
@@ -191,6 +195,8 @@ def _witness_predicate(value, integration, baseline):
                 for row in value.rows)
             and tuple(row.coverage for row in value.rows) == KERNEL_ROWS
             and _distinct_refs(tuple(branch.reference for row in value.rows for branch in row.branches))
+            and {_identity(row.scenario) for row in value.rows}.isdisjoint(
+                _identity(row.fixture) for row in value.rows)
             and _sealed(value))
 
 
@@ -218,7 +224,7 @@ def _branch(value, row, expected, integration, execution, completed_at):
             value.reference, value.issuer, value.integration, value.scenario, value.branch, value.execution,
             value.fixture, value.evaluator, value.implementation, value.environment))
             and value.reference.owner == value.issuer.owner
-            and _version(value.execution) not in {_version(reference) for reference in (
+            and _identity(value.execution) not in {_identity(reference) for reference in (
                 row.scenario, row.fixture, expected.reference, value.reference)}
             and _distinct_refs(value.inputs) and _tick(value.completed_at)
             and execution.starts_at <= value.completed_at <= completed_at
@@ -275,7 +281,9 @@ def _witness_records(predicate, measurement, integration, execution, completed_a
                 return None
             records.append((actual, 'integration-witness-branch'))
             outcomes.append(_branch_outcome(actual, expected))
-    if not _distinct_refs(tuple(branch.execution for branch in measurement.branches)):
+    executions = tuple(branch.execution for branch in measurement.branches)
+    fixture_identities = {_identity(reference) for row in predicate.rows for reference in (row.scenario, row.fixture)}
+    if not _distinct_refs(executions) or not fixture_identities.isdisjoint(_identity(ref) for ref in executions):
         return None
     return tuple(records), _aggregate(outcomes)
 

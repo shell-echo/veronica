@@ -1,7 +1,7 @@
 # 实施切片计划索引
 
 [CT523 r36 Witness 执行证据完整性追溯](CT523_R36_WITNESS_EXECUTION_INTEGRITY_TRACE.md)
-`in_progress`（有限 C2）。核原文与 32 条直接工作关系的证据完整性边界。
+`accepted`（有限 C2）。核原文与 32 条直接工作关系的证据完整性边界。
 
 [CT522 r36 integration 前置与 Witness 组合](CT522_R36_INTEGRATION_ASSESSMENT.md)
 `accepted`（有限 C3）。核三个独立前置、选定 Kernel Witness 与跨 owner 组合。

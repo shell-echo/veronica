@@ -1,7 +1,7 @@
 # C2/C3当前收口路径
 
 [CT523 r36 Witness 执行证据完整性追溯](../CT523_R36_WITNESS_EXECUTION_INTEGRITY_TRACE.md)
-`in_progress`（有限 C2）。核逐分支判定、历史完整性、执行前政策和权限边界的 32 项直接工作。
+`accepted`（有限 C2）。核逐分支判定、历史完整性、执行前政策和权限边界的 32 项直接工作。
 
 [CT522 r36 integration 前置与 Witness 组合](../CT522_R36_INTEGRATION_ASSESSMENT.md)
 `accepted`（有限 C3）。聚合 B5-W0559–0563，核三个独立前置和选定 Kernel Witness、跨 owner 观察及候选。

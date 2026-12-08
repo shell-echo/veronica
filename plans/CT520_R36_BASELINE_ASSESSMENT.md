@@ -17,6 +17,9 @@ member12 27–31 行。聚合 B5-W0551–0556，并复用 CT514、CT516、CT519�
 保留既有三字段 baseline 夹具入口及原编码。完整新候选要求全字段精确内容。此夹具支持 1–6 个组件，每组件五项判据，
 每非构建判据覆盖 1–32 项选定目标，夹具依赖集合上限 64，构建重复次数 2–32。
 复用同一版本引用核验新增记录及证据用途，补 CT519 的时间戳上界 P3。
+测量认证成员使用预选 predicate Ref 及完整类型化测量的 canonical Digest，调用方提供原测量并重算核对，
+保持最大有界组合在既有单成员字节上限内。旧测试 helper 的 lock manifest/bundle 使用独立身份，
+修正前置与 lock 证据的合成同版本冲突。
 本片判据和测量是有限合成数据，正式组件测试、实际度量、完整 lock 数据来源、真实
 authority/current、合法读取、跨 owner 原子性、正式发行及 integration 仍待验收。
 无新增依赖。
@@ -37,7 +40,7 @@ authority/current、合法读取、跨 owner 原子性、正式发行及 integra
 `plans/contract_foundation/R36_CONTRACT_ARTIFACT_GATE_TRACE.md`，及
 `spec/contract/source_inputs/contract_subject_r36/` 下的
 `dependency_lock_predecessor.py`、`baseline_predecessors.py`、
-`baseline_assessment.py`、`test_baseline_assessment.py`、`README.md`。
+`baseline_assessment.py`、`test_baseline_assessment.py`、`test_gate_result_closure.py`、`README.md`。
 
 核单故障与未知、闭包、选定 predicate、认证证据精确字节、结果聚合、效期、
 前置撤回、来源证明篡改、旧调用兼容。采用本机 CPython 3.9.6 与 3.13.16 默认模式，

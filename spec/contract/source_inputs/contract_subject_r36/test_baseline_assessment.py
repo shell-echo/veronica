@@ -2,10 +2,10 @@ from dataclasses import replace
 import unittest
 from unittest.mock import Mock
 
-from evidence_trust_r36.inline_closure import Bundle, Evaluation, Manifest
+from evidence_trust_r36 import test_inline_closure
+from evidence_trust_r36.inline_closure import Bundle, Evaluation, Manifest, MAX_MEMBER_BYTES
 from evidence_trust_r36.model import Evidence
 from evidence_trust_r36.policy_store import Change
-from evidence_trust_r36.test_inline_closure import InlineClosure, sealed
 from evidence_trust_r36.test_model import ref
 
 from . import (
@@ -36,6 +36,11 @@ class BaselineAssessmentTest(unittest.TestCase):
         test_baseline_predecessors.BaselinePredecessorsTest.setUpClass()
 
     def setUp(self):
+        self.prepare()
+
+    def prepare(self, *, repetitions=3, dependency_count=2):
+        self.dependencies = tuple(ref('Fixture Locked Package', f'package-{chr(65+index)}'
+                                      if index < 2 else f'package-{index}') for index in range(dependency_count))
         fixture = test_baseline_predecessors.BaselinePredecessorsTest()
         fixture.setUp()
         self.addCleanup(fixture.doCleanups)
@@ -62,7 +67,7 @@ class BaselineAssessmentTest(unittest.TestCase):
         original_gate = case.baseline_gate
         self.policy_revision = test_gate_policy.seal(replace(
             case.policy.observed.policy, reference=ref(case.policy.issuer.owner, 'baseline-policy'),
-            gate='ApplicationBaselineGate', repetitions=3))
+            gate='ApplicationBaselineGate', repetitions=repetitions))
         definition = test_gate_definition.seal(replace(
             original_gate.definition, rules=replace(original_gate.definition.rules, obligations=obligations,
                                                     policy=self.policy_revision.reference)))
@@ -92,8 +97,7 @@ class BaselineAssessmentTest(unittest.TestCase):
             'resource': (CheckValue(target, 70),),
             'error': (CheckValue(target, ref('Fixture Error Class', 'expected')),),
             'cleanup': (CheckValue(target, 'released'),),
-            'dependency': DependencyExpectation((ref('Fixture Locked Package', 'package-A'),
-                                                 ref('Fixture Locked Package', 'package-B'))),
+            'dependency': DependencyExpectation(self.dependencies),
         }
         return seal(Predicate(ref('Fixture Predicate Authority', identity), self.baseline.reference,
                               component.reference, kind, expectations[kind]))
@@ -154,8 +158,8 @@ class BaselineAssessmentTest(unittest.TestCase):
                 values = tuple(seal(BuildRun(
                     ref('Fixture Build Runner', f'{component.reference.identity}-run-{index}'),
                     self.baseline.reference, component.reference, self.baseline.contract, self.baseline.lock,
-                    16 + index, predicate.expected.dependencies, component.build_output,
-                )) for index in range(3))
+                    16 + index % 3, predicate.expected.dependencies, component.build_output,
+                )) for index in range(self.policy_revision.repetitions))
             else:
                 values = predicate.expected
             rows.append(Measurement(predicate.reference, values))
@@ -165,7 +169,7 @@ class BaselineAssessmentTest(unittest.TestCase):
         measurements = self.measurements() if measurements is None else measurements
         execution = self.policy.observed.execution
         obligations = self.gate.definition.rules.obligations
-        inline = InlineClosure()
+        inline = test_inline_closure.InlineClosure()
         inline.evaluation = Evaluation(execution.definition, execution.subject, execution.reference, execution.scope)
         payloads = []
         items = []
@@ -181,8 +185,8 @@ class BaselineAssessmentTest(unittest.TestCase):
                 item = replace(item, **item_changes)
             payloads.append(payload)
             items.append(item)
-        manifest = sealed(Manifest(ref('Fixture Assembler', 'baseline-manifest'), inline.evaluation, tuple(items)))
-        bundle = sealed(Bundle(ref('Fixture Packager', 'baseline-bundle'), manifest.reference,
+        manifest = test_inline_closure.sealed(Manifest(ref('Fixture Assembler', 'baseline-manifest'), inline.evaluation, tuple(items)))
+        bundle = test_inline_closure.sealed(Bundle(ref('Fixture Packager', 'baseline-bundle'), manifest.reference,
                                tuple(item.reference for item in items)))
         records = tuple((Evidence(reference, kind, issuer, execution.definition, execution.subject,
                                   execution.reference, execution.scope), READ_PURPOSE)
@@ -303,6 +307,24 @@ class BaselineAssessmentTest(unittest.TestCase):
         self.assertEqual(frames[0].request.reference, earlier[0].request.reference)
         self.check('baseline-assessment-version-conflict',
                    fixture=(rows, replace(evidence, frames=frames), closure, candidate))
+
+    def test_supporting_reference_version_conflict_across_current_and_predecessors(self):
+        original = self.previous.gate.definition.rules.obligations[0].predicate
+        changed = replace(original, digest='sha256:' + 'f' * 64)
+        self.check('baseline-assessment-version-conflict',
+                   fixture=self.fixture(item_changes={'source_fact': changed}))
+
+    def test_maximum_repeated_dependency_closure_is_authenticated_within_member_limit(self):
+        self.prepare(repetitions=32, dependency_count=64)
+        fixture = self.fixture()
+        rows, evidence, _, _ = fixture
+        for index in (4, 9):
+            self.assertEqual(len(rows[index].values), 32)
+            self.assertTrue(all(len(run.consumed) == 64 for run in rows[index].values))
+            self.assertLessEqual(len(evidence.payloads[index].content), MAX_MEMBER_BYTES)
+        self.check(fixture=fixture)
+        changed = self.measured(4, (self.dependencies[0],))
+        self.check('baseline-assessment-measurement-content', fixture=fixture, measurements=changed)
 
     def test_measurement_proofs_require_the_selected_assessment_use(self):
         rows, evidence, closure, candidate = self.fixture()

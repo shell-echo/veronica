@@ -159,11 +159,11 @@ def measurement_bytes(execution, obligation, predicate, measurement, producer, c
         'profile': 'r36-baseline-measurement-fixture-v1',
         'execution': asdict(execution.reference),
         'obligation': obligation.identity,
-        'predicate': asdict(predicate),
+        'predicate': asdict(predicate.reference),
         'evidence_rule': asdict(obligation.evidence_rule),
         'producer': asdict(producer),
         'completed_at': completed_at,
-        'measurement': asdict(measurement),
+        'measurement_digest': digest_bytes(_canonical(asdict(measurement))),
     })
 
 
@@ -331,11 +331,12 @@ def compare_baseline_assessment(gate, selected_baseline, baseline, selected, obs
     # The measurement, result and proof access records belong to this assessment.
     # They cannot reassign a selected predecessor's or baseline component's version.
     versions = {_version(reference) for reference in new_records}
-    prior_versions = set(_reference_versions((baseline, previous, lock_receipt.change, contract_receipt.change)))
+    prior_records = (baseline, previous, lock_receipt.change, contract_receipt.change)
+    prior_versions = set(_reference_versions(prior_records))
     own_records = (baseline, definition, binding, observed, closure, applicability.observed,
                    applicability.rule_cut, use, predicates, measurements, manifest, bundle, own_frames)
     if (len(versions) != len(new_records) or versions.intersection(prior_versions)
-            or not _consistent_versions(_references(own_records))):
+            or not _consistent_versions(_references((prior_records, own_records)))):
         return Result('unresolved', 'baseline-assessment-version-conflict')
     if any(_read_policy(frame.store, frame.policy, frame.request, now) is None for frame in own_frames):
         return Result('unresolved', 'baseline-assessment-trust-changed')

@@ -70,6 +70,11 @@ class GateResultClosureTest(unittest.TestCase):
         if item_change is not None:
             items = (replace(items[0], **item_change), *items[1:])
         manifest, bundle = self.inline.wrap(items)
+        # These are the dependency-lock evidence envelopes, independent of the Contract predecessor.
+        manifest = test_inline_closure.sealed(replace(
+            manifest, reference=ref('Fixture Assembler', 'lock-manifest')))
+        bundle = test_inline_closure.sealed(replace(
+            bundle, reference=ref('Fixture Packager', 'lock-bundle'), manifest=manifest.reference))
         if reverse_members:
             bundle = test_inline_closure.sealed(replace(bundle, members=bundle.members[::-1]))
         trust = test_authenticated_inline.AuthenticatedInline()

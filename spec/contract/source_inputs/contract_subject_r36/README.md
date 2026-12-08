@@ -302,7 +302,10 @@ and component references. Its bounded profile selects one predicate per
 component for each of conformance, resource limits, error classification,
 cleanup, and dependency consumption. Authenticated fixture measurements cover
 the exact selected targets, and repeated build observations bind distinct
-runs, the exact lock, consumed dependencies, and output. The candidate binds
+runs, the exact lock, consumed dependencies, and output. Each authenticated
+member commits the selected predicate reference and a canonical Digest of
+the full typed measurement supplied to comparison. Recomputing that Digest
+keeps the combined maximum-size measurement within the member-byte limit. The candidate binds
 both predecessor results and its own evidence closure, derives each verdict
 from the measured values, and checks time and version identities. Limits of
 this fixture are six components, 32 targets per non-build predicate, 64

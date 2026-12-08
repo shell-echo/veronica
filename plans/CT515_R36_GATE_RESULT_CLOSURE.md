@@ -1,6 +1,6 @@
 # CT515 r36 GateResult 的前置结果与内联证据
 
-`in_progress`（有限 C3）。在一个 ApplicationDependencyLockGate 结果候选中，组合 CT514
+`accepted`（有限 C3）。在一个 ApplicationDependencyLockGate 结果候选中，组合 CT514
 的结果绑定、CT497 的本地 ContractArtifactGate 前置复核和当前结果的内联证据闭包。
 
 ## 范围与权威
@@ -38,4 +38,13 @@ Docker daemon 不可用，使用 CPython 3.9 和 3.13 默认模式。验证同�
 
 ## 验收
 
-验证、偏差、独立审查及剩余风险待记录。全域 C2/C3 仍 `in_progress`。
+CPython 3.9.6 和 3.13.16 默认模式各运行 293 项扩展回归，含 9 项本片测试。
+3.13.16 全过，3.9.6 通过 292 项并跳过 1 项既有 SQLite 日志模式用例。此前 Docker daemon
+不可用，按计划采用本机解释器。三项原表映射、九条白名单路径和文档链接及 `git diff --check` 通过。
+
+独立语义和结构终审 P1/P2/P3 各为 0/0/0。补验确认 evaluator、Fixture 的单项换绑、未知前置
+状态和撤回后的消费均被拒绝。原 CT497 夹具 owner 与摘要兼容，任意第三 owner 被拒绝。
+
+剩余风险涉及其他前置组合、真实来源、保护引用实际读取、逐义务谓词、正式结果签发及跨 owner
+原子当前性。三项原工作仍为 `open`，原案例仍为 `not_executed`。全域 C2/C3 仍 `in_progress`。
+后继从 B5-W0477 核逐义务 verdict、结果理由与有效边界。

@@ -1,11 +1,11 @@
 # C2/C3当前收口路径
 
 [CT515 r36 GateResult 的前置结果与内联证据](../CT515_R36_GATE_RESULT_CLOSURE.md)
-`in_progress`（有限 C3）。核一个依赖锁候选的本地前置、Manifest 和 Bundle。
+`accepted`（有限 C3）。核一个依赖锁候选的本地前置、Manifest 和 Bundle。
+下一步从 B5-W0477 核逐义务 verdict、结果理由与有效边界。
 
 [CT514 r36 GateResult 的定义、主体与执行绑定](../CT514_R36_GATE_RESULT_BINDING.md)
 `accepted`（有限 C3）。核同一精确定义、主体、用途、作用域、适用性和执行政策。
-下一步从 B5-W0474 核 GateResult 的精确适用前置和证据闭包。
 
 [CT513 r36 Gate 适用性与当前规则](../CT513_R36_GATE_APPLICABILITY.md)
 `accepted`（有限 C3）。比较精确主体、后冻结用途、适用性权威和当次规则。

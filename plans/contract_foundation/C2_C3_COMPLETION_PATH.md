@@ -1,11 +1,11 @@
 # C2/C3当前收口路径
 
 [CT518 r36 依赖锁结果的后继消费复核](../CT518_R36_DEPENDENCY_LOCK_RESULT_USE.md)
-`in_progress`（有限 C3）。核 baseline 的精确 lock 前置、原结果及当次来源。
+`accepted`（有限 C3）。核 baseline 的精确 lock 前置、原结果及当次来源。
+下一步核 B5-W0550 的 baseline 精确 Contract 前置和两个前置的组合。
 
 [CT517 r36 依赖锁结果的本地历史](../CT517_R36_DEPENDENCY_LOCK_RESULT_HISTORY.md)
 `accepted`（有限 C3）。核完整 CT516 候选、本地日志的头和历史。
-下一步核 B5-W0485 的后继消费时原权威、适用性和政策当前观察及证据复验。
 
 [CT516 r36 GateResult 的逐义务判定与有效边界](../CT516_R36_GATE_RESULT_VERDICTS.md)
 `accepted`（有限 C3）。核同一依赖锁候选的逐项判定与有效区间。

@@ -1,7 +1,7 @@
 # 实施切片计划索引
 
 [CT518 r36 依赖锁结果的后继消费复核](CT518_R36_DEPENDENCY_LOCK_RESULT_USE.md)
-`in_progress`（有限 C3）。核 baseline 的精确依赖锁前置和当次来源复验。
+`accepted`（有限 C3）。核 baseline 的精确依赖锁前置和当次来源复验。
 
 [CT517 r36 依赖锁结果的本地历史](CT517_R36_DEPENDENCY_LOCK_RESULT_HISTORY.md)
 `accepted`（有限 C3）。核 CT516 候选的本地首发、替换、撤回及当前读取。

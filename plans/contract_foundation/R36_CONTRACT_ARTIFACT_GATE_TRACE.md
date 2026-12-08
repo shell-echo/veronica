@@ -96,7 +96,7 @@ B5-W0539、B5-W0802。原工作和案例仍为 `open` / `not_executed`。
 对应 B5-W0485、B5-W0549、B5-W0550。组合 baseline 的独立 Contract 与 lock 结果前置，
 核同一精确内容、消费方及当次证明。原工作和案例仍分别为 `open`、`not_executed`。
 
-[CT520](../CT520_R36_BASELINE_ASSESSMENT.md)（`in_progress`，有限 C3）
+[CT520](../CT520_R36_BASELINE_ASSESSMENT.md)（`accepted`，有限 C3）
 聚合 B5-W0551–0556，核 baseline 的完整有界组件、五类选定判据及测量。
 原工作和案例保持 `open`、`not_executed`。
 

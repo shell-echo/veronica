@@ -1,7 +1,7 @@
 # 实施切片计划索引
 
 [CT520 r36 baseline 组件验收组合](CT520_R36_BASELINE_ASSESSMENT.md)
-`in_progress`（有限 C3）。聚合组件、资源、错误、清理及重复构建的判据与双前置结果。
+`accepted`（有限 C3）。聚合组件、资源、错误、清理及重复构建的判据与双前置结果。
 
 [CT519 r36 baseline 的双前置消费](CT519_R36_BASELINE_PREDECESSORS.md)
 `accepted`（有限 C3）。核独立 Contract 与精确依赖锁前置及版本冲突。

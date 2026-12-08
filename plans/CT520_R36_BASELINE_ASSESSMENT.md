@@ -1,6 +1,6 @@
 # CT520 r36 baseline 组件验收组合
 
-`in_progress`（有限 C3）。
+`accepted`（有限 C3）。
 
 ## Scope 与权威输入
 
@@ -50,4 +50,18 @@ authority/current、合法读取、跨 owner 原子性、正式发行及 integra
 
 ## 验收
 
-待实现、测试及独立审查。原工作仍 `open`，原案例仍 `not_executed`。
+最终候选在 CPython 3.9.6 和 3.13.16 默认模式各运行 222 项
+contract_subject_r36 与 evidence_trust_r36 组合回归。3.9.6 通过 221 项并跳过
+1 项既有 SQLite 用例，3.13.16 全部通过。含 13 项本片测试，覆盖单故障、未知、
+两组件的 32×64 重复构建、双前置、独立签名、摘要和版本冲突。
+使用本机解释器，未引入未锁定镜像。六项原表映射、11 路径白名单及
+`git diff --check` 核对通过。
+
+初审两项 P2 为跨组合版本摘要冲突和最大重复构建的证据成员超界。修复后，
+独立语义终审 P1/P2/P3 为 0/0/0，结构终审为 0/0/1。
+P3 为错 lock 的 BuildRun 负例同时存在未重封摘要，后继补单一变量回归。
+偏差为修正旧 lock 测试 helper 的 manifest/bundle 同版本身份复用并更新白名单，
+测量认证改作完整类型化测量的 canonical Digest 承诺。CT519 超大 expires_at
+异常 P3 已补时间上界及定向断言。实际度量、真实 authority、合法读取、
+跨 owner 原子性及正式发行仍待验。六项原工作仍 `open`，原案例仍 `not_executed`。
+全域 C2/C3 仍 `in_progress`。后继核 baseline 候选的本地历史及 integration 消费。

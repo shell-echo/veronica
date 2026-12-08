@@ -1,11 +1,12 @@
 # C2/C3当前收口路径
 
 [CT520 r36 baseline 组件验收组合](../CT520_R36_BASELINE_ASSESSMENT.md)
-`in_progress`（有限 C3）。聚合 B5-W0551–0556，核组件闭包、五类判据与双前置。
+`accepted`（有限 C3）。聚合 B5-W0551–0556，核组件闭包、五类判据与双前置。
+后继核 baseline 候选的本地历史及 integration 消费。
 
 [CT519 r36 baseline 的双前置消费](../CT519_R36_BASELINE_PREDECESSORS.md)
 `accepted`（有限 C3）。核 baseline 的独立 Contract 与精确 lock 前置、同版及各自证明。
-后继聚合 B5-W0551–0556 的组件、资源、错误、清理、可复现依赖消费及 baseline 结果边界。
+CT520 已聚合 B5-W0551–0556 的五项判据及 baseline 结果边界。
 
 [CT518 r36 依赖锁结果的后继消费复核](../CT518_R36_DEPENDENCY_LOCK_RESULT_USE.md)
 `accepted`（有限 C3）。核 baseline 的精确 lock 前置、原结果及当次来源。

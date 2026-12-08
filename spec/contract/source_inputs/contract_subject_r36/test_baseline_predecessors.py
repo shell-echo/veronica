@@ -135,6 +135,17 @@ class BaselinePredecessorsTest(unittest.TestCase):
                                              evidence=replace(source.evidence, frames=frames)))
         self.check('baseline-artifact-use-version-conflict', direct=direct)
 
+    def test_direct_observation_cannot_reassign_selected_evidence_or_binding_version(self):
+        case = self.case
+        for reference in (case.evidence.manifest.reference, case.evidence.bundle.reference,
+                          case.evidence.manifest.items[0].reference, case.candidate.binding.applicability,
+                          case.candidate.binding.policy_current):
+            with self.subTest(reference=reference):
+                changed_ref = replace(reference, digest='sha256:' + 'f' * 64)
+                direct = self.with_use(observation=changed_ref)
+                self.check('baseline-artifact-use-version-conflict',
+                           direct=replace(direct, issuer_frame=self.proof(direct.observed)))
+
     def test_stale_direct_observation_stops_even_with_current_lock(self):
         self.check('baseline-artifact-selection', direct=self.with_use(observed_at=20))
         source = self.direct.predecessor

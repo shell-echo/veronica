@@ -154,6 +154,44 @@ def _compare_current_lock(store, baseline_gate, selected_baseline, baseline, sel
     if (candidate.subject, candidate.issuer) != (baseline.lock, observed.issuer):
         return Result('unresolved', 'lock-predecessor-result-binding')
     reader, lineage = observed.reader, observed.lineage
+    checked = _revalidate_lock_receipt(
+        receipt, baseline, definition.reference, gate, applicability, policy, predecessor, evidence,
+        current_applicability, current_policy, producer=producer, reader=reader, lineage=lineage,
+        now=now, root=root, verify=verify,
+    )
+    if checked.state != 'revalidated':
+        return checked
+    current = current_policy.observed
+
+    issuer_evidence = Evidence(observed.reference, 'lock-result-use', candidate.issuer, definition.reference,
+                               baseline.reference, candidate.assessment, current.execution.scope)
+    if (type(issuer_frame) is not VerificationFrame or not _request(issuer_frame.request)
+            or issuer_frame.selected_evidence != issuer_evidence or issuer_frame.observed_evidence != issuer_evidence
+            or (issuer_frame.request.reader, issuer_frame.request.lineage, issuer_frame.request.purpose) != (
+                reader, lineage, PURPOSE)):
+        return Result('unresolved', 'lock-predecessor-issuer-proof')
+    checked = verify_current(
+        issuer_frame.store, issuer_frame.policy, issuer_frame.selected_evidence, issuer_frame.observed_evidence,
+        issuer_frame.cut, issuer_frame.tag, request=issuer_frame.request, expected_handling=issuer_frame.selected_handling,
+        handling=issuer_frame.handling, expected_authorization=issuer_frame.selected_authorization,
+        authorization=issuer_frame.authorization, now=now, verify=verify,
+    )
+    if checked.state != 'revalidated':
+        return checked
+
+    if _read(store, observed, now) != receipt or _read_artifact(predecessor.store, predecessor.observed, now) is None:
+        return Result('unresolved', 'lock-predecessor-local-changed')
+    frames = (applicability.frames + policy.frames + predecessor.evidence.frames + evidence.frames
+              + current_applicability.frames + current_policy.frames + (issuer_frame,))
+    if any(_read_policy(frame.store, frame.policy, frame.request, now) is None for frame in frames):
+        return Result('unresolved', 'lock-predecessor-trust-changed')
+    return Result('revalidated', 'lock-predecessor-fixture-only')
+
+
+def _revalidate_lock_receipt(receipt, baseline, consumer_definition, gate, applicability, policy, predecessor, evidence,
+                             current_applicability, current_policy, *, producer, reader, lineage, now, root, verify):
+    """Revalidate the exact original lock result and newly observed source inputs."""
+    candidate = receipt.change.candidate
     subject = candidate.binding.subject
 
     checked = _compare_verdict_candidate(
@@ -188,33 +226,11 @@ def _compare_current_lock(store, baseline_gate, selected_baseline, baseline, sel
     if (current_policy.issuer, current.policy, current.execution, current.selection) != (
             policy.issuer, original.policy, original.execution, original.selection):
         return Result('unresolved', 'lock-predecessor-policy-drift')
-    references = (definition.reference, candidate.definition, predecessor.observed.definition,
+    references = (consumer_definition, candidate.definition, predecessor.observed.definition,
                   applicability.observed.reference, applicability.rule_cut.reference, original.selection.reference,
                   original.current.reference, current_applicability.observed.reference,
                   current_applicability.rule_cut.reference, current.current.reference)
     if not _consistent_versions(references):
         return Result('unresolved', 'lock-predecessor-version-conflict')
 
-    issuer_evidence = Evidence(observed.reference, 'lock-result-use', candidate.issuer, definition.reference,
-                               baseline.reference, candidate.assessment, current.execution.scope)
-    if (type(issuer_frame) is not VerificationFrame or not _request(issuer_frame.request)
-            or issuer_frame.selected_evidence != issuer_evidence or issuer_frame.observed_evidence != issuer_evidence
-            or (issuer_frame.request.reader, issuer_frame.request.lineage, issuer_frame.request.purpose) != (
-                reader, lineage, PURPOSE)):
-        return Result('unresolved', 'lock-predecessor-issuer-proof')
-    checked = verify_current(
-        issuer_frame.store, issuer_frame.policy, issuer_frame.selected_evidence, issuer_frame.observed_evidence,
-        issuer_frame.cut, issuer_frame.tag, request=issuer_frame.request, expected_handling=issuer_frame.selected_handling,
-        handling=issuer_frame.handling, expected_authorization=issuer_frame.selected_authorization,
-        authorization=issuer_frame.authorization, now=now, verify=verify,
-    )
-    if checked.state != 'revalidated':
-        return checked
-
-    if _read(store, observed, now) != receipt or _read_artifact(predecessor.store, predecessor.observed, now) is None:
-        return Result('unresolved', 'lock-predecessor-local-changed')
-    frames = (applicability.frames + policy.frames + predecessor.evidence.frames + evidence.frames
-              + current_applicability.frames + current_policy.frames + (issuer_frame,))
-    if any(_read_policy(frame.store, frame.policy, frame.request, now) is None for frame in frames):
-        return Result('unresolved', 'lock-predecessor-trust-changed')
-    return Result('revalidated', 'lock-predecessor-fixture-only')
+    return Result('revalidated', 'lock-predecessor-evidence-fixture-only')

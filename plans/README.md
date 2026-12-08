@@ -1,5 +1,8 @@
 # 实施切片计划索引
 
+[CT522 r36 integration 前置与 Witness 组合](CT522_R36_INTEGRATION_ASSESSMENT.md)
+`in_progress`（有限 C3）。核三个独立前置、选定 Kernel Witness 与跨 owner 组合。
+
 [CT521 r36 baseline 结果历史与集成前置](CT521_R36_BASELINE_RESULT_USE.md)
 `accepted`（有限 C3）。核 baseline 结果本地生命周期及 integration 的精确 baseline 前置。
 

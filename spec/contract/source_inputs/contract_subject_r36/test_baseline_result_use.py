@@ -100,8 +100,11 @@ class BaselineResultUseTest(unittest.TestCase):
                          'gate-policy-use') for record in (use.selection, current))
         return replace(original, selected=use, observed=use, frames=self.frames(records, label + '-policy'))
 
-    def artifact_at(self, source, label):
-        frames = self.refresh(source.evidence.frames, label)
+    def artifact_at(self, source, label, *, purpose=None):
+        if purpose is None:
+            frames = self.refresh(source.evidence.frames, label)
+        else:
+            frames = self.frames(tuple((frame.selected_evidence, purpose) for frame in source.evidence.frames), label)
         use = replace(source.observed, reader=self.reader, observed_at=22, expires_at=23,
                       observation=ref('Fixture Consumer', label + '-observation'),
                       authorization=ref('Fixture Authorization', label + '-permit'),

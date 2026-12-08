@@ -340,3 +340,28 @@ require further acceptance evidence.
 From `spec/contract/source_inputs`, run
 `python3 -B -m unittest contract_subject_r36.test_baseline_result_store contract_subject_r36.test_baseline_result_use`.
 [CT521](../../../../plans/CT521_R36_BASELINE_RESULT_USE.md)
+
+## Integration predecessor and assessment composition
+
+`integration_predecessors.py` independently compares the baseline, dependency
+lock and Contract results. Each direct use binds the integration reference and
+its separate proof purpose. The direct lock comparison reuses the original
+lock assessment revalidation and checks its current policy and applicability.
+The direct results must identify the same ancestors as the baseline result.
+After verification the comparison rereads the local result heads and trust
+positions and checks cross-composition reference versions.
+
+`integration_assessment.py` compares a selected fixture candidate with 14
+required Kernel coverage rows. For each row the profile selects three distinct
+branches and verifies their separately authenticated source observations. The
+cross-owner fixture covers the selected component links and independently
+verifies each endpoint's observation of the same fact and source cut. The
+candidate binds the three predecessor results, the evaluation and the evidence
+closure and derives the verdicts from the observed measurements. Actual
+Witness branches and executions, authoritative source observations, legal
+reads, cross-owner atomicity, and formal Gate issuance require separate
+acceptance evidence.
+
+From `spec/contract/source_inputs`, run
+`python3 -B -m unittest contract_subject_r36.test_integration_predecessors contract_subject_r36.test_integration_assessment`.
+[CT522](../../../../plans/CT522_R36_INTEGRATION_ASSESSMENT.md)

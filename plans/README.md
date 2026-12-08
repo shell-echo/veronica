@@ -1,5 +1,8 @@
 # 实施切片计划索引
 
+[CT519 r36 baseline 的双前置消费](CT519_R36_BASELINE_PREDECESSORS.md)
+`in_progress`（有限 C3）。核独立 Contract 前置和精确依赖锁前置的组合。
+
 [CT518 r36 依赖锁结果的后继消费复核](CT518_R36_DEPENDENCY_LOCK_RESULT_USE.md)
 `accepted`（有限 C3）。核 baseline 的精确依赖锁前置和当次来源复验。
 

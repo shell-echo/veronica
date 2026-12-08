@@ -277,3 +277,19 @@ live source authority and cross-owner atomicity require separate evidence.
 From `spec/contract/source_inputs`, run
 `python3 -B -m unittest contract_subject_r36.test_dependency_lock_predecessor`.
 [CT518](../../../../plans/CT518_R36_DEPENDENCY_LOCK_RESULT_USE.md)
+
+## Baseline predecessor composition
+
+`baseline_predecessors.py` combines the CT518 dependency-lock consumption
+with an independently selected direct ContractArtifactGate use. The direct
+use has its own evidence-read purpose and issuer-proof observation, sealed
+over the exact baseline, lock, Contract, result, reader, lineage and access
+references. It must match the original Contract result bound to the lock.
+Both local result streams and all proof trust positions are checked again
+after the separate direct verification. Actual source authority, legal read,
+cross-owner atomicity, component behavior and formal Gate evidence remain
+separate acceptance requirements.
+
+From `spec/contract/source_inputs`, run
+`python3 -B -m unittest contract_subject_r36.test_baseline_predecessors`.
+[CT519](../../../../plans/CT519_R36_BASELINE_PREDECESSORS.md)

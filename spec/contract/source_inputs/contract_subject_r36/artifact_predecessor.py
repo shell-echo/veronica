@@ -73,13 +73,13 @@ def _use(value, now):
             and _window(value.observed_at, value.expires_at) and value.observed_at == now)
 
 
-def _matches_access(evidence, use):
+def _matches_access(evidence, use, purpose):
     if type(evidence) is not EvidenceInputs or type(evidence.frames) is not tuple:
         return False
     access = []
     for frame in evidence.frames:
         if (type(frame) is not VerificationFrame or not _request(frame.request)
-                or frame.request.purpose != PURPOSE or type(frame.handling) is not HandlingObservation
+                or frame.request.purpose != purpose or type(frame.handling) is not HandlingObservation
                 or type(frame.authorization) is not AuthorizationObservation):
             return False
         access.append((frame.request.reference, frame.handling.reference, frame.authorization.reference))
@@ -96,6 +96,16 @@ def _read(store, use, now):
 def compare_current_predecessor(store, *, selected_lock, selected, observed, selected_issuer, issuer, gate,
                                 selected_assessment, assessment, evidence, now, root, verify):
     """Compare the fixture dependency lock's exact predecessor at its read tick."""
+    return _compare_current_artifact(
+        store, selected_lock=selected_lock, selected=selected, observed=observed,
+        selected_issuer=selected_issuer, issuer=issuer, gate=gate,
+        selected_assessment=selected_assessment, assessment=assessment, evidence=evidence,
+        now=now, root=root, verify=verify, purpose=PURPOSE,
+    )
+
+
+def _compare_current_artifact(store, *, selected_lock, selected, observed, selected_issuer, issuer, gate,
+                              selected_assessment, assessment, evidence, now, root, verify, purpose):
     if (type(store) is not ResultStore or not _tick(now) or not _use(selected, now)
             or not _use(observed, now) or selected != observed):
         return Result('unresolved', 'artifact-predecessor-use-selection')
@@ -113,7 +123,7 @@ def compare_current_predecessor(store, *, selected_lock, selected, observed, sel
     if (type(gate) is not GateInputs or not _applicability(gate.applicability)
             or not gate.applicability.observed_at <= now < gate.applicability.expires_at):
         return Result('unresolved', 'artifact-predecessor-applicability-window')
-    if not _matches_access(evidence, observed):
+    if not _matches_access(evidence, observed, purpose):
         return Result('unresolved', 'artifact-predecessor-evidence-access')
 
     verified = _compare_result(candidate, candidate, selected_issuer, issuer, gate, selected_assessment, assessment,

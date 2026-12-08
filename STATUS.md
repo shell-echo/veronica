@@ -53,6 +53,9 @@
   来源认证、合法读取及跨 owner 当前性。
   见[当前收口路径](plans/contract_foundation/C2_C3_COMPLETION_PATH.md)。
 
+[CT519 r36 baseline 的双前置消费](plans/CT519_R36_BASELINE_PREDECESSORS.md)
+`in_progress`（有限 C3）。核同一 baseline 的独立 Contract 和依赖锁前置。
+
 [CT518 r36 依赖锁结果的后继消费复核](plans/CT518_R36_DEPENDENCY_LOCK_RESULT_USE.md)
 `accepted`（有限 C3）。核精确 baseline/lock、历史与当次证据，两版最终定向各 10/10，
 独立终审均无 P1/P2/P3。

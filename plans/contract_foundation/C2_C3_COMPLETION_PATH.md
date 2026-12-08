@@ -1,5 +1,8 @@
 # C2/C3当前收口路径
 
+[CT519 r36 baseline 的双前置消费](../CT519_R36_BASELINE_PREDECESSORS.md)
+`in_progress`（有限 C3）。核 baseline 的独立 Contract 前置和精确 lock 前置。
+
 [CT518 r36 依赖锁结果的后继消费复核](../CT518_R36_DEPENDENCY_LOCK_RESULT_USE.md)
 `accepted`（有限 C3）。核 baseline 的精确 lock 前置、原结果及当次来源。
 下一步核 B5-W0550 的 baseline 精确 Contract 前置和两个前置的组合。

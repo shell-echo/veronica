@@ -158,16 +158,24 @@ def _use_problem(selected, observed, definition, issuer, now):
 
 def compare_policy_use(gate, selected, observed, *, policy_issuer, frames, reader, lineage, now, root, verify):
     """Compare exact policy versions and pre-execution and current source proofs."""
+    return _compare_policy_use(gate, selected, observed, policy_issuer=policy_issuer, frames=frames,
+                               result_issuer=reader, reader=reader, lineage=lineage, evaluation_at=now,
+                               now=now, root=root, verify=verify)
+
+
+def _compare_policy_use(gate, selected, observed, *, policy_issuer, frames, result_issuer, reader, lineage,
+                        evaluation_at, now, root, verify):
     if type(gate) is not DefinitionInputs:
         return Result('unresolved', 'gate-policy-definition-input')
     checked = compare_definition(gate.selected, gate.definition, gate.rules, gate.selected_contract,
                                  gate.contract, gate.members, root=root)
     if checked.state != 'revalidated':
         return checked
-    problem = _use_problem(selected, observed, gate.definition, policy_issuer, now)
+    problem = _use_problem(selected, observed, gate.definition, policy_issuer, evaluation_at)
     if problem is not None:
         return Result('unresolved', problem)
-    if not _ref(reader) or reader != gate.definition.rules.result_issuer or not _ref(lineage):
+    if (not _ref(reader) or result_issuer != gate.definition.rules.result_issuer or not _ref(lineage)
+            or not _tick(now) or evaluation_at > now):
         return Result('unresolved', 'gate-policy-consumer')
     if type(frames) is not tuple or len(frames) != 2:
         return Result('unresolved', 'gate-policy-proof-coverage')

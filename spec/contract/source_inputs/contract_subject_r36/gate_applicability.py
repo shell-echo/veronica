@@ -130,6 +130,13 @@ def _input_problem(definition, subject, selected, observed, rule_cut, issuer, ru
 def compare_applicability(gate, subject, selected, observed, rule_cut, *, issuer, rule_issuer,
                           frames, reader, lineage, now, root, verify):
     """Compare a current fixture decision and the rule authority's independent observation."""
+    return _compare_applicability(gate, subject, selected, observed, rule_cut, issuer=issuer, rule_issuer=rule_issuer,
+                                  frames=frames, result_issuer=reader, reader=reader, lineage=lineage,
+                                  evaluation_at=now, now=now, root=root, verify=verify)
+
+
+def _compare_applicability(gate, subject, selected, observed, rule_cut, *, issuer, rule_issuer,
+                           frames, result_issuer, reader, lineage, evaluation_at, now, root, verify):
     if type(gate) is not DefinitionInputs:
         return Result('unresolved', 'gate-applicability-definition-input')
     definition = gate.definition
@@ -137,10 +144,11 @@ def compare_applicability(gate, subject, selected, observed, rule_cut, *, issuer
                                  gate.contract, gate.members, root=root)
     if checked.state != 'revalidated':
         return checked
-    problem = _input_problem(definition, subject, selected, observed, rule_cut, issuer, rule_issuer, now)
+    problem = _input_problem(definition, subject, selected, observed, rule_cut, issuer, rule_issuer, evaluation_at)
     if problem is not None:
         return Result('unresolved', problem)
-    if not _ref(reader) or reader != definition.rules.result_issuer or not _ref(lineage):
+    if (not _ref(reader) or result_issuer != definition.rules.result_issuer or not _ref(lineage)
+            or not _tick(now) or evaluation_at > now):
         return Result('unresolved', 'gate-applicability-consumer')
     if type(frames) is not tuple or len(frames) != 2:
         return Result('unresolved', 'gate-applicability-proof-coverage')

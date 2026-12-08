@@ -261,3 +261,19 @@ issuance require further acceptance evidence.
 From `spec/contract/source_inputs`, run
 `python3 -B -m unittest contract_subject_r36.test_dependency_lock_result_store`.
 [CT517](../../../../plans/CT517_R36_DEPENDENCY_LOCK_RESULT_HISTORY.md)
+
+## Dependency-lock predecessor consumption
+
+`dependency_lock_predecessor.py` compares a selected baseline binding and its
+exact current local dependency-lock result. The original verdict and source
+references are checked at the issuance tick, with proofs and authorization
+observations verified for the baseline result authority at consumption. Fresh
+applicability and policy observations must agree with the original composition.
+The result authority's signed use observation binds the baseline, lock, result,
+checkpoint, consumer, and lineage. Both predecessor journals and the local
+trust locations are reread after proof verification. Full baseline acceptance,
+live source authority and cross-owner atomicity require separate evidence.
+
+From `spec/contract/source_inputs`, run
+`python3 -B -m unittest contract_subject_r36.test_dependency_lock_predecessor`.
+[CT518](../../../../plans/CT518_R36_DEPENDENCY_LOCK_RESULT_USE.md)

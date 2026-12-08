@@ -12,7 +12,7 @@ from .artifact_predecessor import LockBinding, UseObservation, _read, compare_cu
 from .artifact_result import IssuerObservation
 from .artifact_result_store import ResultStore
 from .gate_policy import DefinitionInputs, _tick
-from .gate_result_binding import compare_result_binding
+from .gate_result_binding import _compare_result_binding
 from .subject import digest_bytes
 
 
@@ -54,14 +54,22 @@ def _closure(value):
 def compare_result_closure(gate, subject, selected, observed, binding, applicability, policy, predecessor, evidence, *,
                            reader, lineage, now, root, verify):
     """Resolve the exact local predecessor and one inline item per selected obligation."""
+    return _compare_result_closure(gate, subject, selected, observed, binding, applicability, policy, predecessor,
+                                    evidence, result_issuer=reader, reader=reader, lineage=lineage,
+                                    evaluation_at=now, now=now, root=root, verify=verify)
+
+
+def _compare_result_closure(gate, subject, selected, observed, binding, applicability, policy, predecessor, evidence, *,
+                             result_issuer, reader, lineage, evaluation_at, now, root, verify):
     if (type(gate) is not DefinitionInputs or type(predecessor) is not ArtifactPredecessorInputs
             or type(evidence) is not EvidenceInputs or not _tick(now)):
         return Result('unresolved', 'gate-result-closure-inputs')
     if not _closure(selected) or not _closure(observed) or selected != observed:
         return Result('unresolved', 'gate-result-closure-selection')
 
-    checked = compare_result_binding(gate, subject, binding, binding, applicability, policy,
-                                     reader=reader, lineage=lineage, now=now, root=root, verify=verify)
+    checked = _compare_result_binding(gate, subject, binding, binding, applicability, policy,
+                                      result_issuer=result_issuer, reader=reader, lineage=lineage,
+                                      evaluation_at=evaluation_at, now=now, root=root, verify=verify)
     if checked.state != 'revalidated':
         return checked
     definition = gate.definition

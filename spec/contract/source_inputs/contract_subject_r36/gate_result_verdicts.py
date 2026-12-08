@@ -7,7 +7,7 @@ from evidence_trust_r36.model import Ref, Result, _ref, _token, _window
 from .artifact_assessment import _canonical
 from .artifact_result import OUTCOMES
 from .gate_policy import TICK_LIMIT, _tick
-from .gate_result_closure import compare_result_closure
+from .gate_result_closure import _compare_result_closure
 from .subject import digest_bytes
 
 
@@ -64,20 +64,28 @@ def _candidate(value):
 def compare_verdict_candidate(gate, subject, selected, observed, closure, binding, applicability, policy, predecessor,
                               evidence, *, producer, reader, lineage, now, root, verify):
     """Verify a selected result's verdict assertions without issuing a GateResult."""
+    return _compare_verdict_candidate(gate, subject, selected, observed, closure, binding, applicability, policy,
+                                      predecessor, evidence, producer=producer, result_issuer=reader, reader=reader,
+                                      lineage=lineage, evaluation_at=now, now=now, root=root, verify=verify)
+
+
+def _compare_verdict_candidate(gate, subject, selected, observed, closure, binding, applicability, policy, predecessor,
+                               evidence, *, producer, result_issuer, reader, lineage, evaluation_at, now, root, verify):
     if not _candidate(selected) or not _candidate(observed) or selected != observed:
         return Result('unresolved', 'gate-result-verdict-selection')
     if not _ref(producer) or observed.producer != producer or not _tick(now):
         return Result('unresolved', 'gate-result-verdict-inputs')
 
-    checked = compare_result_closure(gate, subject, closure, closure, binding, applicability, policy, predecessor,
-                                     evidence, reader=reader, lineage=lineage, now=now, root=root, verify=verify)
+    checked = _compare_result_closure(gate, subject, closure, closure, binding, applicability, policy, predecessor,
+                                      evidence, result_issuer=result_issuer, reader=reader, lineage=lineage,
+                                      evaluation_at=evaluation_at, now=now, root=root, verify=verify)
     if checked.state != 'revalidated':
         return checked
-    if observed.closure != closure.reference or observed.reference.owner != reader.owner:
+    if observed.closure != closure.reference or observed.reference.owner != result_issuer.owner:
         return Result('unresolved', 'gate-result-verdict-binding')
 
     execution = policy.observed.execution
-    if not execution.starts_at <= observed.completed_at <= observed.valid_from <= now < observed.expires_at:
+    if not execution.starts_at <= observed.completed_at <= observed.valid_from <= evaluation_at <= now < observed.expires_at:
         return Result('unresolved', 'gate-result-verdict-validity')
     obligations = gate.definition.rules.obligations
     if tuple(verdict.identity for verdict in observed.verdicts) != tuple(row.identity for row in obligations):

@@ -6,8 +6,8 @@ from evidence_trust_r36.current_verification import _read_policy
 from evidence_trust_r36.model import Ref, Result, _ref
 
 from .artifact_assessment import _canonical
-from .gate_applicability import Applicability, RuleObservation, Subject, _subject, compare_applicability
-from .gate_policy import PolicyUse, _tick, compare_policy_use
+from .gate_applicability import Applicability, RuleObservation, Subject, _subject, _compare_applicability
+from .gate_policy import PolicyUse, _tick, _compare_policy_use
 from .subject import digest_bytes
 
 
@@ -60,17 +60,24 @@ def _binding(value):
 def compare_result_binding(gate, subject, selected, observed, applicability, policy, *, reader, lineage, now, root,
                            verify):
     """Revalidate both groups of fixture inputs against one selected result binding."""
+    return _compare_result_binding(gate, subject, selected, observed, applicability, policy, result_issuer=reader,
+                                    reader=reader, lineage=lineage, evaluation_at=now, now=now, root=root, verify=verify)
+
+
+def _compare_result_binding(gate, subject, selected, observed, applicability, policy, *, result_issuer, reader,
+                            lineage, evaluation_at, now, root, verify):
     if type(applicability) is not ApplicabilityInputs or type(policy) is not PolicyInputs or not _tick(now):
         return Result('unresolved', 'gate-result-binding-inputs')
     if not _binding(selected) or not _binding(observed) or selected != observed:
         return Result('unresolved', 'gate-result-binding-selection')
-    if observed.issuer != reader or observed.subject != subject:
+    if observed.issuer != result_issuer or observed.subject != subject:
         return Result('unresolved', 'gate-result-binding-context')
 
-    checked = compare_applicability(
+    checked = _compare_applicability(
         gate, subject, applicability.selected, applicability.observed, applicability.rule_cut,
         issuer=applicability.issuer, rule_issuer=applicability.rule_issuer, frames=applicability.frames,
-        reader=reader, lineage=lineage, now=now, root=root, verify=verify,
+        result_issuer=result_issuer, reader=reader, lineage=lineage, evaluation_at=evaluation_at,
+        now=now, root=root, verify=verify,
     )
     if checked.state != 'revalidated':
         return checked
@@ -79,8 +86,9 @@ def compare_result_binding(gate, subject, selected, observed, applicability, pol
             decision.definition, decision.reference, applicability.rule_cut.reference):
         return Result('unresolved', 'gate-result-binding-applicability')
 
-    checked = compare_policy_use(gate, policy.selected, policy.observed, policy_issuer=policy.issuer,
-                                 frames=policy.frames, reader=reader, lineage=lineage, now=now, root=root, verify=verify)
+    checked = _compare_policy_use(gate, policy.selected, policy.observed, policy_issuer=policy.issuer,
+                                  frames=policy.frames, result_issuer=result_issuer, reader=reader, lineage=lineage,
+                                  evaluation_at=evaluation_at, now=now, root=root, verify=verify)
     if checked.state != 'revalidated':
         return checked
     use = policy.observed

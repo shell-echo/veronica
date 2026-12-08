@@ -1,7 +1,7 @@
 # C2/C3当前收口路径
 
 [CT525 r36 直接前置观察有效期回归](../CT525_R36_PREDECESSOR_EXPIRY_REGRESSION.md)
-`in_progress`（有限 C3）。核两个直接前置的过期使用观察拒绝，两版定向各 7/7。
+`accepted`（有限 C3）。核两个直接前置的过期且过时使用观察拒绝，两版定向各 7/7。
 
 [CT524 r36 Witness 混合判定回归](../CT524_R36_WITNESS_VERDICT_REGRESSION.md)
 `accepted`（有限 C3）。核 CT522 合成聚合在失败与未知同时存在时的拒绝关系。

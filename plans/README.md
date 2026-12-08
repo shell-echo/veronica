@@ -1,7 +1,7 @@
 # 实施切片计划索引
 
 [CT525 r36 直接前置观察有效期回归](CT525_R36_PREDECESSOR_EXPIRY_REGRESSION.md)
-`in_progress`（有限 C3）。核两个直接前置的过期使用观察拒绝。
+`accepted`（有限 C3）。核两个直接前置的过期且过时使用观察拒绝。
 
 [CT524 r36 Witness 混合判定回归](CT524_R36_WITNESS_VERDICT_REGRESSION.md)
 `accepted`（有限 C3）。核多个合成分支的失败、未知与当前聚合判定。

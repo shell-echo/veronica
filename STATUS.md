@@ -22,6 +22,33 @@
 
 [完整候选资产盘点](plans/contract_foundation/CANDIDATE_SCOPE_MAP.md) · [计划索引](plans/README.md)
 
+### 原 C3 矩阵登记明细
+
+按 13 张原 obligations 表的 `obligation_id` 和 CT368–CT436 的 69 张矩阵
+实际 `parent` 列核对。8,616 条矩阵记录对应 8,600 个唯一父，16 个重复父的
+登记等级一致，缺失与额外父均为 0。
+
+| 原 obligations 表 | 唯一父 | encoded | partial | out |
+|---|---:|---:|---:|---:|
+| BP00 | 1,093 | 0 | 592 | 501 |
+| BP01 | 1,105 | 0 | 319 | 786 |
+| BP02 | 996 | 20 | 112 | 864 |
+| BP03 Core | 528 | 0 | 4 | 524 |
+| BP03 R1 | 579 | 0 | 1 | 578 |
+| BP03 R2 | 680 | 0 | 0 | 680 |
+| BP03 R3 | 890 | 0 | 1 | 889 |
+| BP04 | 818 | 0 | 0 | 818 |
+| BP05 | 860 | 0 | 5 | 855 |
+| r30 Grant | 268 | 36 | 55 | 177 |
+| r31 OAD | 379 | 0 | 0 | 379 |
+| r33 Provisioning | 190 | 61 | 43 | 86 |
+| r34 Installation | 214 | 47 | 118 | 49 |
+| **合计** | **8,600** | **164** | **1,250** | **7,186** |
+
+数据口径为原 reference-model 矩阵的登记等级。CT437 起的后续原子追溯、局部实现
+及验证另见各切片，原 C3 父全部仍为 `open`，案例为 `not_executed`。
+原表索引见[父处置盘点](plans/contract_foundation/traceability/r36_parent_disposition_inventory.csv)。
+
 ## 交接摘要（2026-11-30，供跨机续作）
 
 - **C2 原父处置** 8,600/8,600 原父已有逐行处置。CT355–CT367 共 13 个切片 accepted，

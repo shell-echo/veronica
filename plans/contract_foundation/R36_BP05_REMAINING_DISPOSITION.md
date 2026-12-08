@@ -52,6 +52,9 @@ O-05-0842 归 runtime 的理由：其 subject 是 C3 producer source pending bra
 [CT499 的 Gate 必需案例追溯](R36_BP05_REQUIRED_GATE_CASE_TRACE.md) 逐项细化
 member11 第 408–418 行的拒绝和正向边界，关联 20 个既有原父与工作及后继验收输入。
 
+[CT523 Witness 执行证据完整性追溯](R36_WITNESS_EXECUTION_INTEGRITY_TRACE.md) 核 member10
+第 193–212 行、32 项直接工作及已有局部证据范围。
+
 ## Guard catalog
 
 17 个 guard 与 17 phase 一一对应（applicability 141、gate-catalog 128、subject-branches 86、

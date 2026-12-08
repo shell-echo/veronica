@@ -1,7 +1,7 @@
 # C2/C3当前收口路径
 
 [CT522 r36 integration 前置与 Witness 组合](../CT522_R36_INTEGRATION_ASSESSMENT.md)
-`in_progress`（有限 C3）。聚合 B5-W0559–0563，核三个独立前置和选定 Kernel Witness、跨 owner 观察及候选。
+`accepted`（有限 C3）。聚合 B5-W0559–0563，核三个独立前置和选定 Kernel Witness、跨 owner 观察及候选。
 实际 Witness 全部分支、真实 owner 关系和正式结果仍待相应验收。
 
 [CT521 r36 baseline 结果历史与集成前置](../CT521_R36_BASELINE_RESULT_USE.md)

@@ -104,7 +104,7 @@ B5-W0539、B5-W0802。原工作和案例仍为 `open` / `not_executed`。
 对应 B5-W0482、0485、0802、0557–0558。核 baseline 的本地历史及 integration 复验当次证据。
 各原工作和案例保持 `open`、`not_executed`。
 
-[CT522](../CT522_R36_INTEGRATION_ASSESSMENT.md)（`in_progress`，有限 C3）
+[CT522](../CT522_R36_INTEGRATION_ASSESSMENT.md)（`accepted`，有限 C3）
 对应 B5-W0559–0563。比较独立 Contract、lock 和 baseline 前置、14 组 Kernel 选定分支、
 跨 owner 双侧事实引用及精确候选。各原工作和案例为 `open`、`not_executed`。
 

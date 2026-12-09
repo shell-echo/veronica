@@ -94,9 +94,15 @@ interpreting a denial. A complete, current, consistent denial blocks the
 comparison. Incomplete or conflicting evidence yields an unresolved result.
 Class registry lookup, classification evidence, original rule evaluation,
 issuer authentication and protected reads require their corresponding sources.
-Each predicate uses a normalized fixture reference and outcome. Native
-`ContentSafetyDecision` fields, including `satisfied` and the applicable
-privacy, lifecycle and export predecessor references, require separate checks.
+The applicable content-safety observation uses an exact `ContentSafetyDecision`
+reference and its native outcome. `satisfied` is positive. The decision digest
+binds its identity, revision, selected scope and classification coverage, and
+the exact privacy, lifecycle, and export decision references and their cuts.
+For this fixture those three references are a `PrivacyBasisDecision`, a
+`DataRetentionDecision`, and an `ExportEligibilityDecision`. Their observed
+outcomes are normalized inputs. Complete native payloads, BP01 role and
+precedence, expiry, and verification of the unique current head require the
+corresponding sources.
 
 Run the finite tests from the repository root using the existing CPython 3.13
 environment and default assertion mode.
@@ -116,4 +122,4 @@ raise SystemExit(not unittest.TextTestRunner(verbosity=2).run(suite).wasSuccessf
 '
 ```
 
-[CT536](../../../../plans/CT536_R36_WORKSPACE_MERGE_ADMISSIONS.md) · [CT537](../../../../plans/CT537_R36_WORKSPACE_ENDPOINT_ORDER.md) · [CT538](../../../../plans/CT538_R36_WORKSPACE_MERGE_PRECONDITIONS.md) · [CT539](../../../../plans/CT539_R36_WORKSPACE_HANDLING_COVERAGE.md) · [CT540](../../../../plans/CT540_R36_WORKSPACE_HANDLING_PREDICATES.md)
+[CT536](../../../../plans/CT536_R36_WORKSPACE_MERGE_ADMISSIONS.md) · [CT537](../../../../plans/CT537_R36_WORKSPACE_ENDPOINT_ORDER.md) · [CT538](../../../../plans/CT538_R36_WORKSPACE_MERGE_PRECONDITIONS.md) · [CT539](../../../../plans/CT539_R36_WORKSPACE_HANDLING_COVERAGE.md) · [CT540](../../../../plans/CT540_R36_WORKSPACE_HANDLING_PREDICATES.md) · [CT541](../../../../plans/CT541_R36_WORKSPACE_CONTENT_SAFETY.md)

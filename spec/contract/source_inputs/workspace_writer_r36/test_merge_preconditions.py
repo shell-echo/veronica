@@ -43,27 +43,38 @@ class MergePreconditionsTests(unittest.TestCase):
             fixtures.ref(merge.HANDLING, 'DataHandlingPolicyRevision', 'merge-handling-policy'), coverage, (),
         )
         selected, observations = [], []
-        owners = (
-            ('privacy', 'Privacy Access Authority'), ('lifecycle', 'Data Lifecycle Authority'),
-            ('export', 'Export Governance Authority'), ('content-safety', 'Content Safety Authority'),
+        roles = (
+            ('privacy', 'Privacy Access Authority', 'PrivacyBasisDecision'),
+            ('lifecycle', 'Data Lifecycle Authority', 'DataRetentionDecision'),
+            ('export', 'Export Governance Authority', 'ExportEligibilityDecision'),
+            ('content-safety', 'Content Safety Authority', 'ContentSafetyDecision'),
         )
-        for role, owner in owners:
+        for role, owner, kind in roles:
             rule = fixtures.ref(owner, 'HandlingPredicateRule', role + '-rule')
-            if role == 'content-safety' and not content_safety:
+            safety = role == 'content-safety'
+            if safety and not content_safety:
                 selected.append(handling.PredicateSelection(role, rule, None))
                 observations.append(None)
                 continue
-            outcome = (outcomes or {}).get(role, 'allowed')
-            source = fixtures.source(owner, 'HandlingPredicateDecision', role + '-decision')
-            source = replace(source, subject=replace(source.subject, digest=handling.predicate_digest(
-                self.handling_selection, role, rule, outcome,
-            )))
+            outcome = (outcomes or {}).get(role, 'satisfied' if safety else 'allowed')
+            source = fixtures.source(owner, kind, role + '-decision')
+            if safety:
+                upstream = tuple(choice.source for choice in selected)
+                digest = handling.content_safety_digest(
+                    self.handling_selection, handling.PredicateSelection(role, rule, source), outcome, upstream,
+                )
+            else:
+                digest = handling.predicate_digest(self.handling_selection, role, rule, outcome)
+            source = replace(source, subject=replace(source.subject, digest=digest))
             choice = handling.PredicateSelection(role, rule, source)
             selected.append(choice)
-            observations.append(handling.PredicateObservation(
+            fields = (
                 choice, self.action, self.handling_selection.representation, self.handling_selection.destination,
                 self.handling_selection.environment, coverage, 'current', outcome,
-            ))
+            )
+            observation = (handling.ContentSafetyObservation(*fields, upstream) if safety
+                           else handling.PredicateObservation(*fields))
+            observations.append(observation)
         self.handling_selection = replace(self.handling_selection, predicates=tuple(selected))
         self.handling_predicates = tuple(observations)
         self.classifications = tuple(handling.ClassificationObservation(
@@ -149,6 +160,20 @@ class MergePreconditionsTests(unittest.TestCase):
             self.predicates[position + 1:]
         )
         return self.compare(predicates=observed, **changes)
+
+    def compare_reselected_handling(self, content, observations):
+        position = self.positions['handling']
+        original = self.predicates[position]
+        digest = handling.handling_digest(content, original.outcome)
+        source = replace(original.source, subject=replace(original.source.subject, digest=digest))
+        observed = replace(original, request=content, source=source)
+        sources = (*self.sources[:position], source, *self.sources[position + 1:])
+        return self.compare(
+            handling_selection=content, handling_predicates=observations,
+            predicates=(*self.predicates[:position], observed, *self.predicates[position + 1:]),
+            authorization=replace(self.authorization, predicates=sources),
+            decision=replace(self.decision, predicates=self.without_credential(sources)),
+        )
 
     def test_handling_must_match_independently_selected_scope_and_immutable_body(self):
         selected = self.handling_selection
@@ -250,32 +275,81 @@ class MergePreconditionsTests(unittest.TestCase):
 
     def test_each_predicate_requires_its_own_upstream_decision_owner(self):
         selected = self.handling_selection
-        handling_index = self.positions['handling']
-        observed_handling = self.predicates[handling_index]
         for index, original in enumerate(selected.predicates):
             for issuer in (merge.AUTHORIZATION, merge.HANDLING, selected.predicates[index - 1].source.subject.issuer):
                 with self.subTest(role=original.role, issuer=issuer):
-                    wrong_source = fixtures.source(issuer, 'HandlingPredicateDecision', 'other-issuer')
-                    wrong_source = replace(wrong_source, subject=replace(wrong_source.subject, digest=
-                        handling.predicate_digest(selected, original.role, original.rule, 'allowed'),
-                    ))
+                    wrong_source = fixtures.source(issuer, original.source.subject.kind, 'other-issuer')
                     wrong_choice = replace(original, source=wrong_source)
+                    observation = self.handling_predicates[index]
+                    if original.role == 'content-safety':
+                        digest = handling.content_safety_digest(selected, wrong_choice, observation.outcome,
+                                                                observation.upstream)
+                    else:
+                        digest = handling.predicate_digest(selected, original.role, original.rule, observation.outcome)
+                    wrong_choice = replace(wrong_choice, source=replace(
+                        wrong_source, subject=replace(wrong_source.subject, digest=digest),
+                    ))
                     choices = (*selected.predicates[:index], wrong_choice, *selected.predicates[index + 1:])
                     changed = replace(selected, predicates=choices)
-                    source = replace(observed_handling.source, subject=replace(observed_handling.source.subject, digest=
-                        handling.handling_digest(changed, 'allowed'),
-                    ))
-                    observed = replace(observed_handling, request=changed, source=source)
-                    sources = (*self.sources[:handling_index], source, *self.sources[handling_index + 1:])
                     observations = list(self.handling_predicates)
-                    observations[index] = replace(observations[index], selection=wrong_choice)
-                    result = self.compare(
-                        handling_selection=changed, handling_predicates=tuple(observations),
-                        predicates=(*self.predicates[:handling_index], observed, *self.predicates[handling_index + 1:]),
-                        authorization=replace(self.authorization, predicates=sources),
-                        decision=replace(self.decision, predicates=self.without_credential(sources)),
-                    )
+                    observations[index] = replace(observation, selection=wrong_choice)
+                    result = self.compare_reselected_handling(changed, tuple(observations))
                     self.assertEqual((result.state, result.reason), ('unresolved', 'workspace-handling-selection'))
+
+    def compare_content_safety(self, observation, *, rebind=False):
+        if not rebind:
+            return self.compare(handling_predicates=(*self.handling_predicates[:-1], observation))
+        content = replace(self.handling_selection, predicates=(*self.handling_selection.predicates[:-1],
+                                                               observation.selection))
+        return self.compare_reselected_handling(content, (*self.handling_predicates[:-1], observation))
+
+    def rehash_content_safety(self, observation):
+        digest = handling.content_safety_digest(self.handling_selection, observation.selection, observation.outcome,
+                                                observation.upstream)
+        source = observation.selection.source
+        source = replace(source, subject=replace(source.subject, digest=digest))
+        return replace(observation, selection=replace(observation.selection, source=source))
+
+    def test_content_safety_requires_its_native_outcome_and_observation_type(self):
+        original = self.handling_predicates[-1]
+        self.assertEqual(original.selection.source.subject.kind, 'ContentSafetyDecision')
+        self.assertEqual(original.outcome, 'satisfied')
+        self.assertEqual(self.compare().state, 'revalidated')
+        for outcome in ('allowed', 'unresolved'):
+            with self.subTest(outcome=outcome):
+                changed = self.rehash_content_safety(replace(original, outcome=outcome))
+                result = self.compare_content_safety(changed, rebind=True)
+                self.assertEqual((result.state, result.reason), ('unresolved', 'workspace-handling-content-safety'))
+        generic = handling.PredicateObservation(original.selection, self.action, original.representation,
+                                                 original.destination, original.environment, original.coverage,
+                                                 'current', 'satisfied')
+        self.assertEqual(self.compare_content_safety(generic).state, 'unresolved')
+
+    def test_content_safety_must_bind_each_exact_upstream_even_after_rehashing(self):
+        original = self.handling_predicates[-1]
+        inputs = original.upstream
+        for index, source in enumerate(inputs):
+            for changed in (replace(source, subject=replace(source.subject, revision='old')),
+                            replace(source, cut=replace(source.cut, revision='old')),
+                            self.authorization.decision, self.sources[self.positions['handling']],
+                            original.selection.source):
+                with self.subTest(index=index, changed=changed):
+                    upstream = (*inputs[:index], changed, *inputs[index + 1:])
+                    observation = self.rehash_content_safety(replace(original, upstream=upstream))
+                    result = self.compare_content_safety(observation, rebind=True)
+                    self.assertEqual((result.state, result.reason), ('unresolved', 'workspace-handling-content-safety'))
+        for upstream in (inputs[::-1], inputs[:-1], (*inputs, inputs[0])):
+            with self.subTest(upstream=upstream):
+                observation = self.rehash_content_safety(replace(original, upstream=upstream))
+                self.assertEqual(self.compare_content_safety(observation, rebind=True).state, 'unresolved')
+
+    def test_content_safety_cannot_replay_the_digest_under_another_revision(self):
+        original = self.handling_predicates[-1]
+        source = original.selection.source
+        newer = replace(source, subject=replace(source.subject, revision='new'))
+        changed = replace(original, selection=replace(original.selection, source=newer))
+        result = self.compare_content_safety(changed, rebind=True)
+        self.assertEqual((result.state, result.reason), ('unresolved', 'workspace-handling-content-safety'))
 
     def test_confirmed_handling_denial_requires_exact_body_and_current_evidence(self):
         for role in ('privacy', 'lifecycle', 'export', 'content-safety'):

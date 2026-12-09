@@ -9,13 +9,14 @@ from . import merge_admissions as merge
 
 
 CLASSIFIER = 'Data Classification Authority'
-PREDICATE_OWNERS = {
-    'privacy': 'Privacy Access Authority',
-    'lifecycle': 'Data Lifecycle Authority',
-    'export': 'Export Governance Authority',
-    'content-safety': 'Content Safety Authority',
+PREDICATE_SOURCES = {
+    'privacy': ('Privacy Access Authority', 'PrivacyBasisDecision'),
+    'lifecycle': ('Data Lifecycle Authority', 'DataRetentionDecision'),
+    'export': ('Export Governance Authority', 'ExportEligibilityDecision'),
+    'content-safety': ('Content Safety Authority', 'ContentSafetyDecision'),
 }
 OUTCOMES = ('allowed', 'denied', 'unresolved')
+CONTENT_SAFETY_OUTCOMES = ('satisfied', 'denied', 'unresolved')
 
 
 @dataclass(frozen=True)
@@ -70,6 +71,11 @@ class PredicateObservation:
     outcome: str
 
 
+@dataclass(frozen=True)
+class ContentSafetyObservation(PredicateObservation):
+    upstream: tuple
+
+
 def _classification(value):
     return (
         type(value) is ClassifiedSource
@@ -95,12 +101,12 @@ def _predicate(value, role):
         return False
     if value.source is None:
         return role == 'content-safety'
-    return merge._source(value.source, PREDICATE_OWNERS[role], 'HandlingPredicateDecision')
+    return merge._source(value.source, *PREDICATE_SOURCES[role])
 
 
 def _predicate_selections(values):
-    if (type(values) is not tuple or len(values) != len(PREDICATE_OWNERS)
-            or not all(_predicate(value, role) for value, role in zip(values, PREDICATE_OWNERS))):
+    if (type(values) is not tuple or len(values) != len(PREDICATE_SOURCES)
+            or not all(_predicate(value, role) for value, role in zip(values, PREDICATE_SOURCES))):
         return False
     identities = tuple(value.source.subject.identity for value in values if value.source is not None)
     return len(set(identities)) == len(identities)
@@ -131,13 +137,26 @@ def handling_digest(request, outcome):
     return _digest(dict(request=asdict(request), outcome=outcome))
 
 
-def predicate_digest(request, role, rule, outcome):
-    """Bind an upstream predicate's own scope and coverage without downstream references."""
-    return _digest(dict(
+def _predicate_content(request, role, rule, outcome):
+    return dict(
         role=role, rule=asdict(rule), outcome=outcome, merge_request=asdict(request.merge_request),
         representation=request.representation, destination=asdict(request.destination),
         environment=asdict(request.environment), coverage=[asdict(item) for item in request.coverage],
-    ))
+    )
+
+
+def predicate_digest(request, role, rule, outcome):
+    """Bind an upstream predicate's own scope and coverage."""
+    return _digest(_predicate_content(request, role, rule, outcome))
+
+
+def content_safety_digest(request, selected, outcome, upstream):
+    """Bind the selected fields of the original content safety decision."""
+    subject = selected.source.subject
+    content = _predicate_content(request, 'content-safety', selected.rule, outcome)
+    content.update(kind=subject.kind, issuer=subject.issuer, identity=asdict(subject.identity),
+                   revision=subject.revision, upstream=[asdict(source) for source in upstream])
+    return _digest(content)
 
 
 def _at_action(observed, action):
@@ -161,17 +180,29 @@ def _compare_classifications(action, request, observations):
 
 
 def _observes_predicate(value, selected, action, request):
-    return (
-        type(value) is PredicateObservation and _predicate(value.selection, selected.role)
+    expected_type = ContentSafetyObservation if selected.role == 'content-safety' else PredicateObservation
+    if not (
+        type(value) is expected_type and _predicate(value.selection, selected.role)
         and value.selection == selected and _at_action(value.action, action)
         and merge._canonical_text(value.representation) and value.representation == request.representation
         and merge._ref(value.destination, merge.CONTEXT, 'Workspace') and value.destination == request.destination
         and merge._ref(value.environment, kind='EnvironmentRevision') and value.environment == request.environment
         and type(value.coverage) is tuple and all(_coverage(item) for item in value.coverage)
         and value.coverage == request.coverage and type(value.state) is str and value.state == 'current'
-        and type(value.outcome) is str and value.outcome in OUTCOMES
-        and selected.source.subject.digest == predicate_digest(request, selected.role, selected.rule, value.outcome)
-    )
+        and type(value.outcome) is str
+    ):
+        return False
+    if expected_type is ContentSafetyObservation:
+        upstream = request.predicates[:-1]
+        return (
+            value.outcome in CONTENT_SAFETY_OUTCOMES
+            and type(value.upstream) is tuple and len(value.upstream) == len(upstream)
+            and all(merge._source(source, *PREDICATE_SOURCES[choice.role]) and source == choice.source
+                    for source, choice in zip(value.upstream, upstream))
+            and selected.source.subject.digest == content_safety_digest(request, selected, value.outcome, value.upstream)
+        )
+    return (value.outcome in OUTCOMES
+            and selected.source.subject.digest == predicate_digest(request, selected.role, selected.rule, value.outcome))
 
 
 def compare_handling(action, *, selection, handling, content, outcome, classifications, predicates):

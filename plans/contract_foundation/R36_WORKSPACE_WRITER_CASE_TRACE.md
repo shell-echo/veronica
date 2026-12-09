@@ -98,3 +98,6 @@ fence acknowledgement 和明确的未知效果保持独立验收。正式场景�
 
 [CT540](../CT540_R36_WORKSPACE_HANDLING_PREDICATES.md) 对同两项原父补适用原谓词、同一
 分类覆盖及有据拒绝与未知的比较。原规则选择、来源证明和真实动作证据仍待各 owner 验收。
+
+[CT541](../CT541_R36_WORKSPACE_CONTENT_SAFETY.md) 对同两项原父核适用 `ContentSafetyDecision`
+的 `satisfied` 结果、同一分类覆盖，以及三项原决定和各自切点的精确绑定。

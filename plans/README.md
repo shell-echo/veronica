@@ -1,5 +1,8 @@
 # 实施切片计划索引
 
+[CT558 r36 Workspace 传输和收件的受保护观察](CT558_R36_WORKSPACE_DELIVERY_OBSERVATIONS.md)
+`in_progress`（有限 C3）。核精确证据约束和本机跨进程持久收件。
+
 [CT557 r36 同一次 Workspace 合并的双路发布](CT557_R36_WORKSPACE_OUTBOX_DESTINATIONS.md)
 `accepted`（有限 C3）。核两条精确路由同源提交和独立收敛。
 

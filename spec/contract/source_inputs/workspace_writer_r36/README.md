@@ -349,6 +349,19 @@ against its own journal. A missing route stays outstanding while the other
 can settle. The owner's separate history admission can recover its committed
 receipt when the source or delivery journal is unavailable.
 
+### Delivery observation comparison
+
+`DeliveryObservationVerifier.verify` can supply the transport, acknowledgement,
+and delivery callbacks. Configure the three independently selected source cuts
+and a reader for the protected observation. The comparison checks the exact
+reference, cut, action digest, and payload bytes. A local test passes each
+route's payload through a child process into a separate SQLite file. One child
+exits after committing and before returning its response. The fixture recovers
+the bytes through a separate read and verifies acknowledgement and Inbox
+observations for the original attempt. The source cuts and action metadata are
+fixture inputs. Target-environment authentication, transport, and recovery
+authorization remain open.
+
 Run the finite tests from the repository root using the existing CPython 3.13
 environment and default assertion mode.
 
@@ -374,6 +387,7 @@ suite = unittest.defaultTestLoader.loadTestsFromNames((
     "workspace_writer_r36.test_delivery_checkpoint",
     "workspace_writer_r36.test_context_outbox",
     "workspace_writer_r36.test_outbox_destinations",
+    "workspace_writer_r36.test_delivery_observations",
 ))
 raise SystemExit(not unittest.TextTestRunner(verbosity=2).run(suite).wasSuccessful())
 '
@@ -406,3 +420,5 @@ raise SystemExit(not unittest.TextTestRunner(verbosity=2).run(suite).wasSuccessf
 [CT556](../../../../plans/CT556_R36_WORKSPACE_CONTEXT_OUTBOX.md)
 
 [CT557](../../../../plans/CT557_R36_WORKSPACE_OUTBOX_DESTINATIONS.md)
+
+[CT558](../../../../plans/CT558_R36_WORKSPACE_DELIVERY_OBSERVATIONS.md)

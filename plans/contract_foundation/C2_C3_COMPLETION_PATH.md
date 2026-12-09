@@ -1,5 +1,8 @@
 # C2/C3当前收口路径
 
+[CT558 r36 Workspace 传输和收件的受保护观察](../CT558_R36_WORKSPACE_DELIVERY_OBSERVATIONS.md)
+`in_progress`（有限 C3）。核传输、确认和收件的精确观察，以及本机丢响应恢复。
+
 [CT557 r36 同一次 Workspace 合并的双路发布](../CT557_R36_WORKSPACE_OUTBOX_DESTINATIONS.md)
 `accepted`（有限 C3）。核两路随同一次合并持久提交及一路离线时的独立结算。
 后继核目标环境传输、恢复和原 owner 生命周期。

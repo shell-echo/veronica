@@ -17,6 +17,7 @@ class Use:
     actor: a.Identity
     payload_digest: str
     required_current_subjects: tuple[a.Ref, ...] = ()
+    handling_purpose: str | None = None
 
 
 def valid_use(value):
@@ -28,6 +29,7 @@ def valid_use(value):
         and all(a._ref(subject) for subject in value.required_current_subjects)
         and len({(subject.kind, subject.issuer, subject.identity)
                  for subject in value.required_current_subjects}) == len(value.required_current_subjects)
+        and (value.handling_purpose is None or a._text(value.handling_purpose))
     )
 
 
@@ -37,6 +39,7 @@ class HandlingObservation:
     boundary: a.Boundary
     actor: a.Identity
     payload_digest: str
+    purpose: str
     outcome: str
 
 
@@ -57,6 +60,7 @@ def _valid_handling(value, observation, use):
         and a._boundary(value.boundary) and value.boundary == use.boundary
         and a._identity(value.actor) and value.actor == use.actor
         and c._digest(value.payload_digest) and value.payload_digest == use.payload_digest
+        and a._text(value.purpose) and value.purpose == use.handling_purpose
         and type(value.outcome) is str and value.outcome in {'allowed', 'denied', 'unresolved'}
     )
 

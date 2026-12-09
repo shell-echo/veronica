@@ -201,8 +201,10 @@ DataHandlingDecision reference. This check covers the local composition.
 
 If the selected or committed inputs include a `DataHandlingDecision`, this
 profile requires exactly one matching, independently selected Handling reference.
-Supply `HandlingObservation` with the same current input observation, operation
-boundary, actor, and payload Digest. The expected and observed values must agree
+Set `Use.handling_purpose` and supply `HandlingObservation` with the same current
+input observation, operation boundary, actor, purpose, and payload Digest.
+BP04 preparation compares the request purpose to the selected Handling purpose.
+The expected and observed values must agree
 and carry `allowed`. Missing selection, missing or conflicting observation, and
 unknown outcomes leave the comparison unresolved. `denied` blocks local use.
 The fixture caller selects the applicable original decision. The comparison uses

@@ -42,7 +42,8 @@ class LocalOADRegistry(Registry):
                 or request.oad_ref != _reference_text(selected.oad)
                 or request.actor_ref != _reference_text(selected.actor)
                 or request.lineage != lineage
-                or request.payload_digest != selected.payload_digest):
+                or request.payload_digest != selected.payload_digest
+                or (selected.handling_purpose is not None and request.purpose != selected.handling_purpose)):
             return self._result('dispatch-oad-binding-mismatch')
         try:
             check = self._store.check_oad_use(

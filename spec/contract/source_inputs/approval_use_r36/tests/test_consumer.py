@@ -17,10 +17,10 @@ class ConsumerTests(unittest.TestCase):
         self.store = self.fixture.store
         self.authorization = self.fixture.fixture.issuance['expected_decision'].authorization
 
-    def inputs(self, authorization=None, *, required_current_subjects=()):
+    def inputs(self, authorization=None, *, required_current_subjects=(), handling_purpose=None):
         content = authorization or self.authorization
         use = consumer.Use(content.oad.oad, content.oad.boundary, content.actor, content.payload_digest,
-                           required_current_subjects=required_current_subjects)
+                           required_current_subjects=required_current_subjects, handling_purpose=handling_purpose)
         current = tuple(replace(item, observation=replace(item.observation, revision='at-use'))
                         for item in content.current_inputs)
         observation = consumer.Observation(
@@ -38,11 +38,12 @@ class ConsumerTests(unittest.TestCase):
         decision = issuance_fixture.seal(replace(decision, authorization=authorization))
         self.store.record_standalone(**(issuance | {'expected_decision': decision, 'observed_decision': decision}))
 
-        args = self.inputs(decision.authorization, required_current_subjects=(handling,))
+        args = self.inputs(decision.authorization, required_current_subjects=(handling,),
+                           handling_purpose='approved-purpose')
         observation = args['observed']
         proof = consumer.HandlingObservation(
             observation.current[-1], observation.use.boundary, observation.use.actor,
-            observation.use.payload_digest, 'allowed',
+            observation.use.payload_digest, 'approved-purpose', 'allowed',
         )
         observation = replace(observation, handling=proof)
         return decision.authorization, dict(use=args['use'], expected_observation=observation, observed=observation)
@@ -158,6 +159,7 @@ class ConsumerTests(unittest.TestCase):
             ('boundary', replace(proof.boundary, operation=replace(proof.boundary.operation, revision='other'))),
             ('actor', replace(proof.actor, local_identity='other')),
             ('payload_digest', 'sha256:' + 'a' * 64),
+            ('purpose', 'different-purpose'),
             ('current', replace(proof.current, observation=replace(proof.current.observation, revision='other'))),
         ):
             with self.subTest(field=field):

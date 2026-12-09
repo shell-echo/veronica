@@ -934,7 +934,7 @@ class ReservationStore:
                 return consumer.Result('unresolved', 'oad-current-input-selection', cut)
             committed_handling = tuple(ref for ref in committed_subjects if ref.kind == consumer.HANDLING)
             selected_handling = tuple(ref for ref in use.required_current_subjects if ref.kind == consumer.HANDLING)
-            if committed_handling or selected_handling:
+            if committed_handling or selected_handling or use.handling_purpose is not None:
                 if len(selected_handling) != 1 or selected_handling != committed_handling:
                     return consumer.Result('unresolved', 'oad-handling-selection', cut)
                 handling = observed.handling

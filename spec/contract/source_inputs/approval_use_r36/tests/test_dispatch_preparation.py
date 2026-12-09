@@ -102,6 +102,17 @@ class DispatchPreparationTests(unittest.TestCase):
         self.assertTrue(registry.begin(request, **args).attempt_created)
         self.assertEqual(self.local.snapshot(), before[1])
 
+    def test_matching_bp04_inputs_cannot_change_the_selected_handling_purpose(self):
+        _, args = self.fixture.issue_with_handling()
+        registry, request = self.prepare(use=args.pop('use'), purpose='different-purpose')
+        before = registry.knowledge(), self.local.snapshot()
+
+        result = registry.begin(request, **args)
+
+        self.assertEqual(result.reason, 'dispatch-oad-binding-mismatch')
+        self.assertFalse(result.attempt_created or result.physical_effect)
+        self.assertEqual((registry.knowledge(), self.local.snapshot()), before)
+
     def test_matched_bp04_inputs_cannot_change_independent_oad_selection(self):
         changed_oad = replace(self.use.oad, revision='other')
         changed_operation = replace(self.use.boundary.operation, digest='sha256:' + 'e' * 64)

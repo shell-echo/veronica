@@ -53,7 +53,8 @@ class CurrentAdmission:
 
 @dataclass(frozen=True)
 class ReadResponse:
-    disclosure: merge.Ref
+    disclosure: merge.Source
+    admission_checkpoint: merge.Ref
     trust_checkpoint: merge.Ref
     payload: bytes
     proof: bytes
@@ -113,6 +114,7 @@ def current_message(request, current, trust):
 def source_message(request, response, trust):
     return _encode('workspace-protected-source-response', {
         'request': asdict(request), 'disclosure': asdict(response.disclosure),
+        'admission_checkpoint': asdict(response.admission_checkpoint),
         'payload': response.payload.hex(), 'trust': asdict(trust),
     })
 
@@ -199,13 +201,16 @@ def compare_reads(action, request, safety, evidence, access, *, operation_handli
         for index, (query, payload) in enumerate(zip(requests, expected_payloads(evidence))):
             if _snapshot(requests, access, forbidden) != snapshot:
                 return False
-            records, cuts, _ = snapshot[index]
-            disclosure = records[-1].source.subject
+            records, cuts, current = snapshot[index]
+            disclosure = records[-1].source
+            admission_checkpoint = current[-1].checkpoint
             trust = cuts[-1]
-            response = access.read_source(query, disclosure, trust.checkpoint)
+            response = access.read_source(query, disclosure, admission_checkpoint, trust.checkpoint)
             if (type(response) is not ReadResponse
-                    or not merge._ref(response.disclosure, disclosure.issuer, disclosure.kind)
+                    or not merge._source(response.disclosure, disclosure.subject.issuer, disclosure.subject.kind)
                     or response.disclosure != disclosure
+                    or not merge._ref(response.admission_checkpoint, admission_checkpoint.issuer, admission_checkpoint.kind)
+                    or response.admission_checkpoint != admission_checkpoint
                     or not merge._ref(response.trust_checkpoint, trust.checkpoint.issuer, trust.checkpoint.kind)
                     or response.trust_checkpoint != trust.checkpoint
                     or type(response.payload) is not bytes or response.payload != payload

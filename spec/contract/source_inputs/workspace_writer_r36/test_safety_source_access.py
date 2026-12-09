@@ -64,10 +64,10 @@ class SafetySourceReadTests(unittest.TestCase):
         return replace(current, proof=self.sign(self.read_trust(issuer, request).material,
                                                 reads.current_message(request, current, self.read_trust(issuer, request))))
 
-    def read_source(self, request, disclosure, checkpoint):
+    def read_source(self, request, disclosure, admission_checkpoint, checkpoint):
         owner = request.targets[0].subject.issuer
         self.calls.append(owner)
-        response = reads.ReadResponse(disclosure, checkpoint, self.evidence_payloads[owner], b'')
+        response = reads.ReadResponse(disclosure, admission_checkpoint, checkpoint, self.evidence_payloads[owner], b'')
         trust = self.read_trust(owner, request)
         return replace(response, proof=self.sign(trust.material, reads.source_message(request, response, trust)))
 
@@ -140,25 +140,30 @@ class SafetySourceReadTests(unittest.TestCase):
         self.assertEqual(self.calls, [])
 
     def test_read_callback_cannot_reenter_the_protected_boundary(self):
-        def read_source(query, disclosure, checkpoint):
+        def read_source(query, disclosure, admission_checkpoint, checkpoint):
             before = len(self.calls)
             self.assert_read_unresolved(access)
             self.assertEqual(len(self.calls), before)
-            return self.read_source(query, disclosure, checkpoint)
+            return self.read_source(query, disclosure, admission_checkpoint, checkpoint)
 
         access = replace(self.access, read_source=read_source)
         self.assertEqual(self.fixture.compare(safety_reads=access).state, 'revalidated')
         self.assertEqual(self.calls, [merge.CONTEXT, 'Content Safety Authority'])
 
     def test_response_requires_exact_payload_disclosure_cut_and_signature(self):
-        for field in ('payload', 'disclosure', 'trust_checkpoint', 'proof'):
+        for field in ('payload', 'disclosure', 'admission_checkpoint', 'trust_checkpoint', 'proof'):
             with self.subTest(field=field):
                 self.calls.clear()
 
-                def read_source(query, disclosure, checkpoint):
-                    response = self.read_source(query, disclosure, checkpoint)
+                def read_source(query, disclosure, admission_checkpoint, checkpoint):
+                    response = self.read_source(query, disclosure, admission_checkpoint, checkpoint)
                     value = getattr(response, field)
-                    changed = b'wrong bytes' if type(value) is bytes else replace(value, revision='old')
+                    if type(value) is bytes:
+                        changed = b'wrong bytes'
+                    elif type(value) is merge.Source:
+                        changed = replace(value, cut=replace(value.cut, revision='old'))
+                    else:
+                        changed = replace(value, revision='old')
                     return replace(response, **{field: changed})
 
                 self.assert_read_unresolved(replace(self.access, read_source=read_source))
@@ -167,8 +172,8 @@ class SafetySourceReadTests(unittest.TestCase):
     def test_old_source_signature_cannot_authorize_another_action_time(self):
         responses = []
 
-        def record_response(query, disclosure, checkpoint):
-            response = self.read_source(query, disclosure, checkpoint)
+        def record_response(*args):
+            response = self.read_source(*args)
             responses.append(response)
             return response
 
@@ -176,3 +181,40 @@ class SafetySourceReadTests(unittest.TestCase):
                          'revalidated')
         self.fixture.safety_evidence = replace(self.fixture.safety_evidence, observed_at=16)
         self.assert_read_unresolved(replace(self.access, read_source=lambda *_: responses[0]))
+
+    def test_response_signature_binds_exact_disclosure_cut_and_current_checkpoint(self):
+        recorded = []
+
+        def capture(*args):
+            response = self.read_source(*args)
+            recorded.append(response)
+            return response
+
+        self.assertEqual(self.fixture.compare(safety_reads=replace(self.access, read_source=capture)).state,
+                         'revalidated')
+        old = recorded[0]
+
+        def stale_signature(_, disclosure, admission_checkpoint, checkpoint):
+            return replace(old, disclosure=disclosure, admission_checkpoint=admission_checkpoint,
+                           trust_checkpoint=checkpoint)
+
+        def new_admission(query):
+            *predecessors, disclosure = self.admission(query)
+            source = replace(disclosure.source, cut=replace(disclosure.source.cut, revision='r2'))
+            changed = replace(disclosure, source=source)
+            trust = self.read_trust(source.subject.issuer, query)
+            proof = self.sign(trust.material, reads.admission_message(query, 'disclosure', changed, trust))
+            return (*predecessors, replace(changed, proof=proof))
+
+        def new_current(query, source):
+            current = self.read_current(query, source)
+            if source.subject.kind != 'SourceDisclosureDecision':
+                return current
+            changed = replace(current, checkpoint=replace(current.checkpoint, revision='r2'))
+            trust = self.read_trust(source.subject.issuer, query)
+            return replace(changed, proof=self.sign(trust.material, reads.current_message(query, changed, trust)))
+
+        for access in (replace(self.access, read_admission=new_admission),
+                       replace(self.access, read_current=new_current)):
+            self.assertEqual(self.fixture.compare(safety_reads=access).state, 'revalidated')
+            self.assert_read_unresolved(replace(access, read_source=stale_signature))

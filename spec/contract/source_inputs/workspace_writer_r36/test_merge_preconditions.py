@@ -170,6 +170,17 @@ class MergePreconditionsTests(unittest.TestCase):
         )
         self.assertEqual(self.compare(predicates=predicates).reason, 'workspace-credential-authorization')
 
+    def test_credential_requires_the_original_bp03_issuer(self):
+        position = self.positions['credential']
+        self.assertEqual(self.sources[position].subject.issuer, 'BP03 Credential Authority')
+        self.assertEqual(self.compare().state, 'revalidated')
+        borrowed = fixtures.source('Credential Authority', 'CredentialGrant', 'credential')
+        sources = self.sources[:position] + (borrowed,) + self.sources[position + 1:]
+        predicates = self.predicates[:position] + (replace(self.predicates[position], source=borrowed),
+                                                 ) + self.predicates[position + 1:]
+        result = self.compare(authorization=replace(self.authorization, predicates=sources), predicates=predicates)
+        self.assertEqual(result.reason, 'workspace-authorization-selection')
+
     def test_upstream_predicates_cannot_consume_the_downstream_oad(self):
         for role in ('work-order-grant', 'run-grant', 'handling'):
             with self.subTest(role=role):

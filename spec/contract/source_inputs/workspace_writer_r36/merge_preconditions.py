@@ -4,7 +4,8 @@ from dataclasses import asdict, dataclass
 import hashlib
 import json
 
-from approval_use_r36.allocation import Identity
+from approval_use_r36.allocation import APPROVAL, Identity
+from credential_r36.credential import CREDENTIAL_AUTHORITY
 
 from . import endpoint_order as endpoint
 from . import merge_admissions as merge
@@ -16,8 +17,8 @@ PREDICATES = (
     ('run-grant', merge.AUTHORIZATION, 'AgentRunCapabilityGrant', 'current', False),
     ('policy', merge.AUTHORIZATION, 'operation-authorization-policy', 'current', False),
     ('purpose', None, 'WorkspacePurposePredicate', 'allowed', False),
-    ('approval', 'Approval/Control Authority', 'ApprovalGrant', 'granted', True),
-    ('credential', 'Credential Authority', 'CredentialGrant', 'granted', True),
+    ('approval', APPROVAL, 'ApprovalGrant', 'granted', True),
+    ('credential', CREDENTIAL_AUTHORITY, 'CredentialGrant', 'granted', True),
     ('sharing', None, 'WorkspaceSharingPredicate', 'allowed', True),
     ('handling', merge.HANDLING, 'DataHandlingDecision', 'allowed', False),
 )
@@ -181,9 +182,7 @@ def _authorization(action, selected, decision, applicability, observed):
             approval = _predicate_source(selected, 'approval')
             if (not _source(value.authorization, merge.AUTHORIZATION, 'OperationAuthorizationDecision')
                     or value.authorization != selected.decision
-                    or (value.approval is not None and not _source(
-                        value.approval, 'Approval/Control Authority', 'ApprovalGrant',
-                    ))
+                    or (value.approval is not None and not _source(value.approval, APPROVAL, 'ApprovalGrant'))
                     or value.approval != approval):
                 return merge.Result('blocked', 'workspace-credential-authorization')
     return None

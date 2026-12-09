@@ -11,8 +11,7 @@
 | 已完成 | Blueprint r36 | 完整包含 15 个规范成员、60 项有效 ADR，接受记录已核定。 | 以该 [accepted 输入](plans/contract_foundation/R36_BLUEPRINT_ACCEPTANCE.md) 锁定下游组合。 |
 | 已完成 | C1 Contract 输入选择 | 声明面、r36 输入和 110 项候选处置已核定。 | 将候选按适用语义推进到实现、归并和发行。[声明面](plans/contract_foundation/CONTRACT_DECLARATION.md) · [候选处置](plans/contract_foundation/CANDIDATE_DISPOSITION.md) |
 | 已完成 | 原父登记 | 8,600/8,600 原父已有处置及 C3 矩阵行。69 个原矩阵切片已接受。原父仍为 `open`，原案例为 `not_executed`。 | 按每行实际覆盖等级推进补证和验收。[原子追溯基线](plans/contract_foundation/ATOMIC_TRACE.md) |
-| 已完成 | 最近验收切片 | CT556 核 Context 合并与选定 Outbox 的原子写入、精确发布和接收。CT555 核旧快照拒绝和精确恢复。 | 验同源双路发布规则、目标环境传输、恢复及接收方原生命周期。[CT556](plans/CT556_R36_WORKSPACE_CONTEXT_OUTBOX.md) · [CT555](plans/CT555_R36_WORKSPACE_DELIVERY_CHECKPOINT.md) |
-| 正在做 | CT557 同源双路发布 | r36 要求两位原 owner 各自收敛。 | 验一条 Outbox 与双路独立拒绝、结算和恢复。[CT557](plans/CT557_R36_WORKSPACE_OUTBOX_DESTINATIONS.md) |
+| 已完成 | 最近验收切片 | CT557 核一次合并提交两条精确发布路由、一路离线时的独立结算及恢复。CT556 核选定单路的 Outbox 与发布消费。 | 验目标环境传输、恢复及接收方原生命周期。[CT557](plans/CT557_R36_WORKSPACE_OUTBOX_DESTINATIONS.md) · [CT556](plans/CT556_R36_WORKSPACE_CONTEXT_OUTBOX.md) |
 | 正在做 | C2 全域原子追溯 | 已有原父处置、r36 原文定位及领域补充追溯。 | 对当前 15 个成员、60 项有效 ADR 完成逐子句双向核对，补适用性、owner、consumer 和五项 R2 的传递影响。[当前收口路径](plans/contract_foundation/C2_C3_COMPLETION_PATH.md) |
 | 正在做 | C3 强制机器关系 | 有限样例已验证精确结果候选、本地单结果流与撤回，以及合成 baseline 的五类测量、本地结果流与后继当前消费复核。 | 按适用关系补齐机器类型、可信角色、当前性、否定、未知、重放及实际消费。[来源接口](plans/contract_foundation/SOURCE_INPUTS.md) |
 | 未完成 | 正式 Contract 与验收结果 | 已有范围受限的候选、证据验证及引用检查。 | 形成同一最终版本的完整机器可执行 Contract 和 Conformance，并获得正式 ContractArtifactGate 结果。[阶段退出条件](plans/contract_foundation/CONTRACT_CLOSEOUT.md#固定剩余工作包与退出条件) |
@@ -80,6 +79,10 @@
   CT476 将决定日志连接到 Binding 与投影复核。后继核决定生产者的授权输入、
   来源认证、合法读取及跨 owner 当前性。
   见[当前收口路径](plans/contract_foundation/C2_C3_COMPLETION_PATH.md)。
+
+[CT557 r36 同一次 Workspace 合并的双路发布](plans/CT557_R36_WORKSPACE_OUTBOX_DESTINATIONS.md)
+`accepted`（有限 C3）。定向 6/6、Workspace 176/176、组合 302/302。两路终审
+P1/P2 均为 0，P3 见计划。10 组原工项为 `open`，原案例为 `not_executed`。
 
 [CT556 r36 Workspace Context 的事务 Outbox](plans/CT556_R36_WORKSPACE_CONTEXT_OUTBOX.md)
 `accepted`（有限 C3）。定向 8/8、Workspace 170/170、组合 296/296。两路终审

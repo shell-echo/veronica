@@ -1,7 +1,7 @@
 # 实施切片计划索引
 
 [CT555 r36 Workspace 发布日志的独立恢复检查点](CT555_R36_WORKSPACE_DELIVERY_CHECKPOINT.md)
-`in_progress`（有限 C3）。核独立持久检查点、旧快照拒绝和精确恢复。
+`accepted`（有限 C3）。核独立持久检查点、旧快照拒绝和精确恢复。
 
 [CT554 r36 Workspace 发布确认与响应丢失恢复](CT554_R36_WORKSPACE_PUBLICATION_RECEIPTS.md)
 `accepted`（有限 C3）。核独立发布确认与响应丢失后的持久恢复。

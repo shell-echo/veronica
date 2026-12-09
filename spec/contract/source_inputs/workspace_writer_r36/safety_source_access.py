@@ -1,0 +1,180 @@
+"""Protected reads of the two selected Workspace content-safety observations."""
+
+from dataclasses import asdict, dataclass
+import hashlib
+import json
+from typing import Callable
+
+from . import endpoint_order as endpoint
+from . import merge_admissions as merge
+
+
+@dataclass(frozen=True)
+class ReadRequest:
+    action: endpoint.ActionObservation
+    environment: merge.Ref
+    targets: tuple[merge.Source, ...]
+    observed_at: int
+    purpose: str = 'verify workspace content safety'
+    representation: str = 'workspace-source-observation'
+
+
+@dataclass(frozen=True)
+class Trust:
+    material: merge.Ref
+    checkpoint: merge.Ref
+    observed_at: int
+    state: str
+
+
+@dataclass(frozen=True)
+class Attestation:
+    source: merge.Source
+    predecessor: merge.Ref | None
+    outcome: str
+    proof: bytes
+
+
+@dataclass(frozen=True)
+class ReadResponse:
+    disclosure: merge.Ref
+    trust_checkpoint: merge.Ref
+    payload: bytes
+    proof: bytes
+
+
+@dataclass(frozen=True)
+class ReadAccess:
+    read_trust: Callable
+    read_admission: Callable
+    read_source: Callable
+    verify: Callable
+
+
+def _encode(kind, body):
+    return json.dumps({'kind': kind, **body}, ensure_ascii=False, sort_keys=True,
+                      separators=(',', ':')).encode('utf-8')
+
+
+def expected_payloads(evidence):
+    return (
+        _encode('workspace-bp01-context-observation', {
+            'context': asdict(evidence.context), 'state': evidence.context_state,
+        }),
+        _encode('workspace-content-safety-head-observation', {
+            'cut': asdict(evidence.head_cut), 'heads': [asdict(head) for head in evidence.current_heads],
+        }),
+    )
+
+
+def admission_message(request, role, record, trust):
+    return _encode('workspace-read-attestation', {
+        'request': asdict(request), 'role': role, 'source': asdict(record.source),
+        'predecessor': asdict(record.predecessor) if record.predecessor is not None else None,
+        'outcome': record.outcome, 'trust': asdict(trust),
+    })
+
+
+def decision_digest(request, role, subject, predecessor, outcome):
+    reference = asdict(subject)
+    del reference['digest']
+    encoded = _encode('workspace-read-decision', {
+        'request': asdict(request), 'role': role, 'subject': reference,
+        'predecessor': asdict(predecessor), 'outcome': outcome,
+    })
+    return 'sha256:' + hashlib.sha256(encoded).hexdigest()
+
+
+def source_message(request, response, trust):
+    return _encode('workspace-protected-source-response', {
+        'request': asdict(request), 'disclosure': asdict(response.disclosure),
+        'payload': response.payload.hex(), 'trust': asdict(trust),
+    })
+
+
+def _trust(value, owner, now):
+    return (
+        type(value) is Trust and merge._ref(value.material, owner, 'SourceVerificationMaterial')
+        and merge._ref(value.checkpoint, merge.AUTHORIZATION, 'SourceTrustCheckpoint')
+        and type(value.observed_at) is int and value.observed_at == now
+        and type(value.state) is str and value.state == 'current'
+    )
+
+
+def _admission(request, owner, access, forbidden):
+    roles = (
+        ('reader', 'Lineage Authority', 'OperationActorRef', 'authenticated'),
+        ('handling', merge.HANDLING, 'DataHandlingDecision', 'allowed'),
+        ('authorization', merge.AUTHORIZATION, 'OperationAuthorizationDecision', 'authorized'),
+        ('disclosure', owner, 'SourceDisclosureDecision', 'allowed'),
+    )
+    records = access.read_admission(request)
+    if type(records) is not tuple or len(records) != len(roles):
+        return None
+    predecessor = None
+    cuts = []
+    for (role, issuer, kind, outcome), record in zip(roles, records):
+        if (type(record) is not Attestation or not merge._source(record.source, issuer, kind)
+                or type(record.outcome) is not str or record.outcome != outcome
+                or type(record.proof) is not bytes or not record.proof):
+            return None
+        if predecessor is None:
+            if record.predecessor is not None or record.source.subject != request.action.merge.request.actor:
+                return None
+        elif (not merge._ref(record.predecessor, predecessor.issuer, predecessor.kind)
+              or record.predecessor != predecessor or record.source.subject.identity in forbidden
+              or record.source.subject.digest != decision_digest(request, role, record.source.subject,
+                                                                predecessor, outcome)):
+            return None
+        trust = access.read_trust(issuer, request)
+        if (not _trust(trust, issuer, request.observed_at)
+                or access.verify(trust.material, admission_message(request, role, record, trust), record.proof) is not True):
+            return None
+        predecessor = record.source.subject
+        cuts.append(trust)
+    return records, tuple(cuts)
+
+
+def _snapshot(requests, access, forbidden):
+    admissions = tuple(_admission(request, request.targets[0].subject.issuer, access, forbidden)
+                       for request in requests)
+    if any(item is None for item in admissions):
+        return None
+    first, second = admissions
+    if any(first[0][index].source.subject.identity == second[0][index].source.subject.identity
+           for index in (1, 2)):
+        return None
+    return admissions
+
+
+def compare_reads(action, request, safety, evidence, access, *, operation_handling, operation_authorization):
+    if type(access) is not ReadAccess:
+        return False
+    requests = tuple(ReadRequest(action, request.environment, targets, evidence.observed_at) for targets in (
+        (evidence.context.precedence, *(role.source for role in evidence.context.roles)),
+        (safety.selection.source,),
+    ))
+    forbidden = {operation_handling.identity, operation_authorization.identity}
+    try:
+        snapshot = _snapshot(requests, access, forbidden)
+        if snapshot is None:
+            return False
+        for index, (query, payload) in enumerate(zip(requests, expected_payloads(evidence))):
+            if _snapshot(requests, access, forbidden) != snapshot:
+                return False
+            records, cuts = snapshot[index]
+            disclosure = records[-1].source.subject
+            trust = cuts[-1]
+            response = access.read_source(query, disclosure, trust.checkpoint)
+            if (type(response) is not ReadResponse
+                    or not merge._ref(response.disclosure, disclosure.issuer, disclosure.kind)
+                    or response.disclosure != disclosure
+                    or not merge._ref(response.trust_checkpoint, trust.checkpoint.issuer, trust.checkpoint.kind)
+                    or response.trust_checkpoint != trust.checkpoint
+                    or type(response.payload) is not bytes or response.payload != payload
+                    or type(response.proof) is not bytes or not response.proof
+                    or access.verify(trust.material, source_message(query, response, trust), response.proof) is not True):
+                return False
+        return _snapshot(requests, access, forbidden) == snapshot
+    except (LookupError, OSError, ValueError, TypeError):
+        return False

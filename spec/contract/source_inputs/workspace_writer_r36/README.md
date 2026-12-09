@@ -108,6 +108,14 @@ fixture checks the pending action observation at or after issuance and before
 expiry. Source authentication, actual clock and head resolution, lawful reads,
 and the complete native payload require their corresponding implementations.
 
+Supply `safety_reads` to exercise the protected source path. The pending
+merge selects separate Context and Content Safety reads. Both chains must
+pass reader, Handling, final authorization, and disclosure checks before any
+adapter call. Each signed response binds its query, disclosure, payload, and
+trust checkpoint. Admission and trust are read again before each disclosure
+and before a positive result. Time ticks are nonnegative integers through
+`2**63-1`. The test adapter and verifier exercise the protocol locally.
+
 Run the finite tests from the repository root using the existing CPython 3.13
 environment and default assertion mode.
 
@@ -121,9 +129,12 @@ suite = unittest.defaultTestLoader.loadTestsFromNames((
     "workspace_writer_r36.test_merge_admissions",
     "workspace_writer_r36.test_endpoint_order",
     "workspace_writer_r36.test_merge_preconditions",
+    "workspace_writer_r36.test_safety_source_access",
 ))
 raise SystemExit(not unittest.TextTestRunner(verbosity=2).run(suite).wasSuccessful())
 '
 ```
 
 [CT536](../../../../plans/CT536_R36_WORKSPACE_MERGE_ADMISSIONS.md) · [CT537](../../../../plans/CT537_R36_WORKSPACE_ENDPOINT_ORDER.md) · [CT538](../../../../plans/CT538_R36_WORKSPACE_MERGE_PRECONDITIONS.md) · [CT539](../../../../plans/CT539_R36_WORKSPACE_HANDLING_COVERAGE.md) · [CT540](../../../../plans/CT540_R36_WORKSPACE_HANDLING_PREDICATES.md) · [CT541](../../../../plans/CT541_R36_WORKSPACE_CONTENT_SAFETY.md) · [CT542](../../../../plans/CT542_R36_WORKSPACE_CONTENT_SAFETY_CURRENT.md)
+
+[CT543](../../../../plans/CT543_R36_WORKSPACE_SAFETY_SOURCE_READS.md)

@@ -6,6 +6,7 @@ import json
 
 from . import endpoint_order as endpoint
 from . import merge_admissions as merge
+from . import safety_source_access
 
 
 CLASSIFIER = 'Data Classification Authority'
@@ -266,7 +267,7 @@ def _observes_predicate(value, selected, action, request, safety_evidence):
             and all(merge._source(source, *PREDICATE_SOURCES[choice.role]) and source == choice.source
                     for source, choice in zip(value.upstream, upstream))
             and type(value.issued_at) is int and type(value.expires_at) is int
-            and 0 <= value.issued_at < value.expires_at
+            and 0 <= value.issued_at < value.expires_at < 2**63
             and _content_context(value.context, request.merge_request.contribution_cuts)
             and selected.source.subject.digest == content_safety_digest(request, value)
             and _current_content_safety(value, safety_evidence, action, request.merge_request.contribution_cuts)
@@ -276,7 +277,7 @@ def _observes_predicate(value, selected, action, request, safety_evidence):
 
 
 def compare_handling(action, *, selection, handling, content, outcome, classifications, predicates,
-                     safety_evidence):
+                     safety_evidence, safety_reads, operation_authorization):
     request = action.merge.request
     if not _request(selection, request):
         return merge.Result('unresolved', 'workspace-handling-selection')
@@ -293,12 +294,17 @@ def compare_handling(action, *, selection, handling, content, outcome, classific
     denied = False
     for selected, observed in zip(selection.predicates, predicates):
         if selected.source is None and observed is None:
-            if safety_evidence is not None:
+            if safety_evidence is not None or safety_reads is not None:
                 return merge.Result('unresolved', 'workspace-handling-content-safety')
             continue
         if (selected.source is None or not _observes_predicate(observed, selected, action, selection, safety_evidence)
                 or observed.outcome == 'unresolved'):
             return merge.Result('unresolved', 'workspace-handling-' + selected.role)
+        if selected.role == 'content-safety' and safety_reads is not None and not safety_source_access.compare_reads(
+            action, selection, observed, safety_evidence, safety_reads,
+            operation_handling=handling.subject, operation_authorization=operation_authorization,
+        ):
+            return merge.Result('unresolved', 'workspace-safety-source-reads')
         denied |= observed.outcome == 'denied'
     if denied != (outcome == 'denied'):
         return merge.Result('unresolved', 'workspace-handling-outcome-conflict')

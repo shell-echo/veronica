@@ -104,3 +104,6 @@ fence acknowledgement 和明确的未知效果保持独立验收。正式场景�
 
 [CT542](../CT542_R36_WORKSPACE_CONTENT_SAFETY_CURRENT.md) 对同两项原父核 BP01 原角色、
 指令优先级、动作时间和 Content Safety 决定头的独立观察。
+
+[CT543](../CT543_R36_WORKSPACE_SAFETY_SOURCE_READS.md) 对同两项原父加两条独立受保护
+读取及返回证据的比较。实际来源服务和动作事务仍待验。

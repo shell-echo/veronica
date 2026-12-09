@@ -1,5 +1,8 @@
 # 实施切片计划索引
 
+[CT543 r36 Workspace 内容安全观察的受保护读取](CT543_R36_WORKSPACE_SAFETY_SOURCE_READS.md)
+`in_progress`（有限 C3）。分别核原读取准入、披露和返回的证据字节。
+
 [CT542 r36 Workspace 内容安全的内容角色与当次有效性](CT542_R36_WORKSPACE_CONTENT_SAFETY_CURRENT.md)
 `accepted`（有限 C3）。核 BP01 内容角色、指令优先级及决定当次有效性。
 

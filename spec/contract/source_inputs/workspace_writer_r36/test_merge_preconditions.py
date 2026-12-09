@@ -423,6 +423,12 @@ class MergePreconditionsTests(unittest.TestCase):
         evidence = replace(evidence, current_heads=(refreshed.selection.source.subject,))
         self.assertEqual(self.compare_content_safety(refreshed, rebind=True, safety_evidence=evidence).state, 'revalidated')
 
+    def test_oversized_content_safety_expiry_is_rejected_before_serialization(self):
+        decision = self.handling_predicates[-1]
+        for expiry in (2**63, 10**5000):
+            with self.subTest(expiry_bits=expiry.bit_length()):
+                self.assert_content_safety_unresolved(self.compare_content_safety(replace(decision, expires_at=expiry)))
+
     def test_confirmed_handling_denial_requires_exact_body_and_current_evidence(self):
         for role in ('privacy', 'lifecycle', 'export', 'content-safety'):
             with self.subTest(role=role):

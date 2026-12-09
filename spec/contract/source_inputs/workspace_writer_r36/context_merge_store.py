@@ -240,7 +240,8 @@ class ContextMergeStore:
                 if self.requires_outbox and (
                         type(outbox_admission) is not outbox.OutboxAdmission
                         or type(outbox_admission.state) is not str or outbox_admission.state != 'authorized'
-                        or not self._selected_outbox(outbox_admission.entry)):
+                        or not self._selected_outbox(outbox_admission.entry)
+                        or self._outbox.route.authorization == decision.source.subject):
                     return merge.Result('unresolved', 'workspace-context-outbox-admission')
                 db.execute(
                     'INSERT INTO main.context_merge VALUES (1, ?, ?, ?)',

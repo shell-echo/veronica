@@ -509,6 +509,7 @@ class CompletionDeliveryStore:
         return (
             merge._ref(original, merge.AUTHORIZATION, 'OperationAuthorizationDecision')
             and decision not in (self._read.authorization, original)
+            and (self._outbox is None or decision != self._outbox.route.authorization)
         )
 
     def _stored_decision_reused(self, db, decision, *, acknowledgement_id=None):

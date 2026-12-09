@@ -12,15 +12,17 @@ from . import test_merge_admissions as refs
 
 
 class ContextOutboxTests(unittest.TestCase):
-    def prepare(self, name):
+    def prepare(self, name, *, use_merge_authorization=False):
         fixture = fixtures.CompletionDeliveryTests()
         fixture.setUp()
         self.addCleanup(fixture.doCleanups)
         context = fixture.fixture.context
         path, options, destination, receiver = fixture.routes[name]
+        authorization = (context.authority.fixture.decision.source.subject if use_merge_authorization else
+                         refs.ref(merge.AUTHORIZATION, 'OperationAuthorizationDecision', name + '-emit'))
         route = outbox.OutboxRoute(
             options['destination'], 'converge Workspace completion',
-            refs.ref(merge.AUTHORIZATION, 'OperationAuthorizationDecision', name + '-emit'),
+            authorization,
             refs.ref(merge.HANDLING, 'DataHandlingDecision', name + '-emit'),
         )
         entry = outbox.outbox_entry(context.receipt, route)
@@ -167,3 +169,37 @@ class ContextOutboxTests(unittest.TestCase):
                 self.assertEqual(denied.reason, 'workspace-publication-authority')
         self.assertEqual(journal.record_publication(publication, merge.HistoryAdmission(read, 'allowed'), write).state,
                          'recorded')
+
+    def test_outbox_emission_cannot_reuse_merge_authorization(self):
+        _, context, entry = self.prepare('execution', use_merge_authorization=True)
+        initial = context.rows()
+        result = context.consume(outbox_admission=outbox.OutboxAdmission(entry, 'authorized'))
+        self.assertEqual(result.reason, 'workspace-context-outbox-admission')
+        self.assertEqual(context.rows(), initial)
+
+    def test_acknowledgement_and_knowledge_use_separate_decisions_from_outbox_emission(self):
+        name = 'execution'
+        fixture, context, entry = self.prepare(name)
+        self.assertEqual(context.consume(outbox_admission=outbox.OutboxAdmission(entry, 'authorized')).state,
+                         'committed')
+        publication = fixture.publish_attempt(name)
+        self.assertEqual(fixture.record_publication(name, publication).state, 'recorded')
+        receipt = delivery.PublicationAcknowledgement(
+            'ack', publication, refs.ref('Transport Observation Authority', 'ProtectedPublicationAcknowledgement', 'ack'),
+            16, 'succeeded',
+        )
+        journal = fixture.journal(name, verify_acknowledgement=lambda value: value == receipt,
+                                  verify_knowledge_read=lambda value: True)
+        write = fixture.authorization(name, 'publication', receipt)
+        reused = replace(write, decision=entry.route.authorization)
+        fixture.authorizations.add(reused)
+        self.assertEqual(journal.record_acknowledgement(receipt, reused).reason,
+                         'workspace-publication-acknowledgement-authority')
+        self.assertEqual(journal.record_acknowledgement(receipt, write).state, 'recorded')
+        query = delivery.PublicationKnowledgeRead(
+            publication, fixture.routes[name][1]['read'].reader, 'read Workspace publication knowledge',
+            refs.ref(merge.HANDLING, 'DataHandlingDecision', 'read-ack'), entry.route.authorization, 'allowed',
+        )
+        self.assertIsNone(journal.publication_knowledge(query))
+        decision = refs.ref(merge.AUTHORIZATION, 'OperationAuthorizationDecision', 'read-ack')
+        self.assertEqual(journal.publication_knowledge(replace(query, authorization=decision)).outcome, 'succeeded')

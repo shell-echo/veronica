@@ -103,6 +103,21 @@ class ContextMergeStore:
             raise ValueError('workspace-merge-store-incomplete')
         return assignment, head
 
+    def _valid_local_installation(self, installation):
+        action = self._action
+        return (
+            type(installation) is endpoint_order.Installation
+            and merge._ref(installation.endpoint, kind='ProtectedMutationEndpoint')
+            and installation.endpoint == action.endpoint
+            and endpoint_order._scope(installation.scope) and installation.scope == action.scope
+            and merge._source(installation.source, action.endpoint.issuer, 'ScopedFenceInstallation')
+            and installation.source.cut == action.source.cut
+            and endpoint_order._sequence(installation.generation)
+            and endpoint_order._sequence(installation.sequence)
+            and merge._canonical_text(installation.token)
+            and type(installation.state) is str and installation.state == 'installed'
+        )
+
     def _watermark(self, db):
         row = db.execute('SELECT installation, digest FROM main.context_fence WHERE singleton = 1').fetchone()
         if row is None:
@@ -116,11 +131,7 @@ class ContextMergeStore:
                 _decode_source(value['source']), self._action.endpoint, self._action.scope,
                 value['generation'], value['token'], value['sequence'], 'installed',
             )
-            if (not merge._source(installation.source, self._action.endpoint.issuer, 'ScopedFenceInstallation')
-                    or installation.source.cut != self._action.source.cut
-                    or not endpoint_order._sequence(installation.generation)
-                    or not endpoint_order._sequence(installation.sequence)
-                    or not merge._canonical_text(installation.token)
+            if (not self._valid_local_installation(installation)
                     or raw != _encode(asdict(installation)) or digest != _digest(value)):
                 raise ValueError('workspace-local-fence-integrity')
         except (AttributeError, KeyError, RecursionError, TypeError, ValueError) as error:
@@ -141,7 +152,7 @@ class ContextMergeStore:
             with self._transaction(write=True) as db:
                 status, _ = self._state(db)
                 current = self._watermark(db)
-                if ((predecessor is not None and type(predecessor) is not endpoint_order.Installation)
+                if ((predecessor is not None and not self._valid_local_installation(predecessor))
                         or predecessor != current):
                     return merge.Result('blocked', 'workspace-local-fence-predecessor')
                 if current is not None and (

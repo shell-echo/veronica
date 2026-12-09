@@ -249,8 +249,16 @@ class ContextMergeStoreTests(unittest.TestCase):
         later = self.later_installation()
         self.assertEqual(self.install(store).state, 'installed')
         self.assertEqual(self.install(store, **later).reason, 'workspace-local-fence-predecessor')
-        stale = replace(first, token='foreign-predecessor')
-        self.assertEqual(self.install(store, previous=stale, **later).reason, 'workspace-local-fence-predecessor')
+        for fields in (
+            {'token': 'foreign-predecessor'},
+            {'generation': float(first.generation)},
+            {'generation': True},
+            {'sequence': float(first.sequence)},
+        ):
+            with self.subTest(predecessor=fields):
+                stale = replace(first, **fields)
+                self.assertEqual(self.install(store, previous=stale, **later).reason,
+                                 'workspace-local-fence-predecessor')
         for changes in (
             {'generation': first.generation},
             {'sequence': first.sequence},

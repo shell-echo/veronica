@@ -523,14 +523,14 @@ class FreezeDecisionStore:
         observation = proofs.policy_observation
         _selected_policy(command, proofs.policy, proofs.selected_policy_observation, observation, now)
         with self._transaction(write=True) as db:
-            head, _, _, _ = self._history(db)
-            _require(type(head) is FreezeReceipt and (head.command, head.reference) == (command, expected),
-                     'freeze-current-head')
             _verify_proof(proofs.receipt_frame, expected, 'freeze-decision-current', command.authority, command,
                           reader=reader, lineage=lineage, now=now, purpose=USE_PURPOSE, verify=verify)
             _verify_proof(proofs.policy_observation_frame, observation.reference, 'freeze-decision-policy-current',
                           command.authority, command, reader=reader, lineage=lineage, now=now,
                           purpose=USE_PURPOSE, verify=verify)
+            head, _, _, _ = self._history(db)
+            _require(type(head) is FreezeReceipt and (head.command, head.reference) == (command, expected),
+                     'freeze-current-head')
             checked = compare_freeze_decision_inputs(
                 gate, selected_kernel, kernel, inputs, freeze_result, command.binding, command.binding,
                 reader=command.authority, lineage=lineage, now=now, root=root, verify=verify,
@@ -539,7 +539,8 @@ class FreezeDecisionStore:
             gate_frames = tuple(frame for source in (*inputs, freeze_result) for frame in _source_frames(source))
             problem = _frame_consistency_problem(
                 (proofs.receipt_frame, proofs.policy_observation_frame, *gate_frames),
-                (command, expected, proofs.policy, observation, kernel, gate, inputs, freeze_result),
+                (command, expected, head.policy_observation, head.authorization, proofs.policy, observation,
+                 kernel, gate, inputs, freeze_result),
                 now=now, prefix='freeze-current',
             )
             _require(problem is None, problem)

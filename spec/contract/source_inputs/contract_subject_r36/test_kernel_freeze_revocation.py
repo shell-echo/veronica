@@ -50,14 +50,15 @@ class FreezeRevocationTest(unittest.TestCase):
         return dict(selected=command, observed=command, proofs=proofs, lineage=self.case.case.lineage,
                     now=now, verify=self.case.verify)
 
-    def current_options(self, *, now=21, receipt_purpose=freeze.USE_PURPOSE, state='current'):
+    def current_options(self, *, now=21, receipt_purpose=freeze.USE_PURPOSE, state='current', observation=None):
         receipt = self.receipt
         command = receipt.command
         policy = self.initial['proofs'].policy
         reader = ref('Fixture Consumer', 'kernel-reader')
-        observation = fixture.seal(freeze.FreezePolicyObservation(
-            ref(fixture.OWNER, 'current-use-policy-head'), policy.reference, command.reference, now, now + 2, state,
-        ))
+        if observation is None:
+            observation = fixture.seal(freeze.FreezePolicyObservation(
+                ref(fixture.OWNER, 'current-use-policy-head'), policy.reference, command.reference, now, now + 2, state,
+            ))
         policy_frame = self.case.frame(command, observation.reference, 'freeze-decision-policy-current',
                                       policy.authority, purpose=freeze.USE_PURPOSE, now=now, reader=reader)
         receipt_frame = self.case.frame(command, receipt.reference, 'freeze-decision-current', command.authority,
@@ -102,6 +103,22 @@ class FreezeRevocationTest(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, 'freeze-predecessor-current-passed'):
             self.case.store.read_current(**args)
         self.assertEqual(self.case.journal()[1], 1)
+
+    def test_current_read_proof_required_before_exposing_head_status(self):
+        args = self.current_options(receipt_purpose=freeze.HISTORY_PURPOSE)
+        with self.assertRaisesRegex(ValueError, 'freeze-decision-proof-context'):
+            self.case.store.read_current(**args)
+        self.case.store.revoke(**self.revoke_options())
+        with self.assertRaisesRegex(ValueError, 'freeze-decision-proof-context'):
+            self.case.open_store().read_current(**args)
+
+    def test_current_policy_observation_cannot_reuse_committed_version_with_changed_digest(self):
+        original = self.initial['proofs'].policy_observation
+        changed = fixture.seal(replace(original, expires_at=original.expires_at + 1))
+        with self.assertRaisesRegex(ValueError, 'freeze-current-version-conflict'):
+            self.case.store.read_current(**self.current_options(observation=changed))
+        new_version = fixture.seal(replace(changed, reference=replace(changed.reference, revision='2')))
+        self.assertEqual(self.case.store.read_current(**self.current_options(observation=new_version)), self.receipt)
 
     def test_revocation_requires_exact_current_head_and_separate_action_permit(self):
         for args, reason in (

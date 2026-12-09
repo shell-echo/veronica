@@ -1,7 +1,7 @@
 # 实施切片计划索引
 
 [CT561 r36 独立冻结决定的 Gate 输入](CT561_R36_KERNEL_FREEZE_DECISION_GATE_INPUTS.md)
-`in_progress`（有限 C3）。核八项前置及独立 KernelFreezeGate 结果的决定消费。
+`accepted`（有限 C3）。核八项前置及独立 KernelFreezeGate 结果的决定消费。
 
 [CT560 r36 首个 Kernel 基线的迁移适用性](CT560_R36_FIRST_KERNEL_BASELINE.md)
 `accepted`（有限 C3）。核首版的精确排除证明和八项前置。

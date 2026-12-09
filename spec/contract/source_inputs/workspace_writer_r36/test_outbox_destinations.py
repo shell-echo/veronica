@@ -8,6 +8,7 @@ from . import context_outbox as outbox
 from . import merge_admissions as merge
 from .delivery_checkpoint import DeliveryCheckpointStore
 from . import test_completion_delivery as fixtures
+from . import test_context_outbox as single_route_fixtures
 from . import test_merge_admissions as refs
 
 
@@ -27,8 +28,9 @@ class OutboxDestinationTests(unittest.TestCase):
         )
         self.outbox = outbox.completion_outbox(self.context.receipt, self.routes)
         self.admissions = tuple(outbox.OutboxAdmission(entry, 'authorized') for entry in self.outbox.routes)
+        self.approved_reads = set()
         self.context.path = self.context.path.with_name('two-destination-context.sqlite')
-        self.context.store = self.context.open_store(create=True, require_local_fence=True, outbox_routes=self.routes)
+        self.context.store = self.open_context(create=True)
         self.assertEqual(self.context.install(self.context.store).state, 'installed')
         checkpoints = DeliveryCheckpointStore(self.context.path.with_name('checkpoints.sqlite'), create=True)
         for name, entry in zip(('execution', 'resource'), self.outbox.routes, strict=True):
@@ -46,6 +48,12 @@ class OutboxDestinationTests(unittest.TestCase):
                 selection.obligation, selection.admission,
             ))
             self.fixture.routes[name] = path, options, destination, receiver
+            self.approved_reads.add(self.read_admission(name))
+
+    def open_context(self, *, routes=None, **kwargs):
+        return self.context.open_store(require_local_fence=True,
+                                       outbox_routes=self.routes if routes is None else routes,
+                                       verify_outbox_read=self.approved_reads.__contains__, **kwargs)
 
     def read_admission(self, name):
         read = self.fixture.routes[name][1]['read']
@@ -80,7 +88,7 @@ class OutboxDestinationTests(unittest.TestCase):
         self.assertEqual(self.fixture.record_inbox('resource', received).state, 'unresolved')
         self.assertEqual(self.fixture.settle('execution', executed).state, 'settled')
         self.assertEqual(self.fixture.rows('resource', query='SELECT state FROM completion_slot'), [('outstanding',)])
-        reopened = self.context.open_store(require_local_fence=True, outbox_routes=self.routes[::-1])
+        reopened = self.open_context(routes=self.routes[::-1])
         source = self.fixture.routes['resource'][1]['read']
         proof = self.read_admission('resource')
         self.assertEqual(reopened.outbox_history(source, proof, self.outbox.routes[1]).state, 'historical')
@@ -117,6 +125,11 @@ class OutboxDestinationTests(unittest.TestCase):
             with self.subTest(proof=unsupported):
                 self.assertEqual(self.publish('execution', publication, admission=unsupported).reason,
                                  'workspace-context-outbox-read')
+        # Both routes may use one publisher. Its approved Execution read must stay on that route.
+        resource_entry = self.outbox.routes[1]
+        rebound = replace(proof, message_identity=self.read_admission('resource').message_identity)
+        self.assertEqual(self.context.store.outbox_history(proof.history.request, rebound, resource_entry).reason,
+                         'workspace-context-outbox-read')
         write = self.fixture.authorization('execution', 'publication', publication)
         reused = replace(write, decision=replace(second.authorization, revision='other'))
         self.fixture.authorizations.add(reused)
@@ -127,11 +140,43 @@ class OutboxDestinationTests(unittest.TestCase):
         other = outbox.completion_outbox(self.context.receipt, (first, changed))
         self.assertEqual(other.routes[0], self.outbox.routes[0])
         self.assertNotEqual(other.message_identity(other.routes[0]), publication.message.identity)
-        changed_context = self.context.open_store(require_local_fence=True, outbox_routes=(first, changed))
+        self.assertEqual(self.fixture.journal('execution').message, publication.message)
+        changed_context = self.open_context(routes=(first, changed))
         self.assertEqual(changed_context.outbox_history(proof.history.request, proof, self.outbox.routes[0]).state,
                          'unresolved')
         with self.assertRaisesRegex(ValueError, 'workspace-delivery-store-binding'):
-            self.fixture.journal('execution', context=changed_context, checkpoint_store=None)
+            self.fixture.journal('execution', context=changed_context)
+
+    def test_recovery_of_one_journal_does_not_block_the_other_receiving_owner(self):
+        self.assertEqual(self.context.consume(outbox_admission=self.admissions).state, 'committed')
+        inbox = {}
+        for name in ('execution', 'resource'):
+            publication = self.fixture.publish_attempt(name, name + '-pub')
+            self.assertEqual(self.publish(name, publication).state, 'recorded')
+            inbox[name] = self.fixture.inbox_attempt(name, publication, name + '-delivery')
+            self.assertEqual(self.fixture.record_inbox(name, inbox[name]).state, 'recorded')
+        path = self.fixture.routes['resource'][0]
+        offline = path.with_name('offline-resource.sqlite')
+        path.rename(offline)
+        self.assertEqual(self.fixture.settle('resource', inbox['resource']).state, 'unresolved')
+        self.assertEqual(self.fixture.settle('execution', inbox['execution']).state, 'settled')
+        self.assertEqual(self.fixture.rows('resource', query='SELECT state FROM completion_slot'), [('outstanding',)])
+        offline.rename(path)
+        self.assertEqual(self.fixture.settle('resource', inbox['resource']).state, 'settled')
+
+    def test_single_route_historical_inbox_replay_preserves_prior_behavior(self):
+        single = single_route_fixtures.ContextOutboxTests()
+        self.addCleanup(single.doCleanups)
+        name = 'execution'
+        fixture, context, entry = single.prepare(name)
+        self.assertEqual(context.consume(outbox_admission=outbox.OutboxAdmission(entry, 'authorized')).state, 'committed')
+        publication = fixture.publish_attempt(name)
+        self.assertEqual(fixture.record_publication(name, publication).state, 'recorded')
+        inbox = fixture.inbox_attempt(name, publication)
+        previous = replace(fixture.authorization(name, 'inbox', inbox), decision=entry.route.authorization)
+        fixture.authorizations.add(previous)
+        self.assertEqual(fixture.journal(name).record_inbox(inbox, previous).state, 'recorded')
+        self.assertEqual(fixture.journal(name).record_inbox(inbox, previous).state, 'historical')
 
     def test_final_receipt_cold_read_survives_missing_context_and_delivery_file(self):
         name = 'execution'

@@ -339,12 +339,12 @@ environment enforcement remains open.
 ### Two destinations for one Context commit
 
 Initialize Context with `outbox_routes` containing one Execution route and one
-Resource route. `completion_outbox` orders the routes and derives one entry
+Resource route, and a `verify_outbox_read` callback. `completion_outbox` orders the routes and derives one entry
 with two destination-specific payloads. Supply their two `OutboxAdmission`
 records in Execution, Resource order at consumption. Each delivery journal
 selects its route's `OutboxEntry` and binds the complete committed entry in its
-message identity. For `record_publication`, wrap the current `HistoryAdmission`
-in `OutboxReadAdmission` with that message identity. Each receiver settles
+message identity. For `record_publication`, pass the exact `OutboxReadAdmission`
+issued for that message identity by the configured read premise. Each receiver settles
 against its own journal. A missing route stays outstanding while the other
 can settle. The owner's separate history admission can recover its committed
 receipt when the source or delivery journal is unavailable.

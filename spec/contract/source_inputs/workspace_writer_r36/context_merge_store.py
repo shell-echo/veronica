@@ -35,7 +35,7 @@ class ContextMergeStore:
     """Serialize consumption and revocation of one initialized assignment."""
 
     def __init__(self, path, *, action, receipt, create=False, require_local_fence=False, outbox_route=None,
-                 outbox_routes=None):
+                 outbox_routes=None, verify_outbox_read=None):
         if (type(create) is not bool or type(require_local_fence) is not bool
                 or not endpoint_order._action(action, 'pending') or action.receipt is not None
                 or type(receipt) is not merge.MergeReceipt or not merge._outcome(receipt.outcome)
@@ -69,8 +69,11 @@ class ContextMergeStore:
         }
         if outbox_route is not None and outbox_routes is not None:
             raise ValueError('workspace-context-outbox-selection')
+        if outbox_routes is not None and not callable(verify_outbox_read):
+            raise ValueError('workspace-context-outbox-read-verifier')
         self._outboxes = ()
         self._completion_outbox = None
+        self._verify_outbox_read = verify_outbox_read
         if outbox_route is not None:
             entry = outbox.outbox_entry(receipt, outbox_route)
             self._outboxes = (entry,)
@@ -93,6 +96,10 @@ class ContextMergeStore:
     @property
     def requires_outbox(self):
         return bool(self._outboxes)
+
+    @property
+    def requires_route_read(self):
+        return self._completion_outbox is not None
 
     def _outbox_for(self, destination):
         return next((entry for entry in self._outboxes if entry.route.destination == destination), None)
@@ -314,13 +321,17 @@ class ContextMergeStore:
                     or request.authorization.identity in self._outbox_authorizations()
                     or any(request.handling.identity == item.route.handling.identity for item in self._outboxes)):
                 return merge.Result('unresolved', 'workspace-context-outbox-read')
-            if self._completion_outbox is not None:
+            if self.requires_route_read:
                 if (type(admission) is not outbox.OutboxReadAdmission
-                        or admission.message_identity != self._outbox_message_identity(entry)):
+                        or type(admission.message_identity) is not str
+                        or admission.message_identity != self._outbox_message_identity(entry)
+                        or type(admission.history) is not merge.HistoryAdmission
+                        or admission.history.request != request
+                        or self._verify_outbox_read(admission) is not True):
                     return merge.Result('unresolved', 'workspace-context-outbox-read')
                 admission = admission.history
             return self.history(request, admission)
-        except (AttributeError, RecursionError, TypeError, ValueError):
+        except (AttributeError, LookupError, OSError, RecursionError, TypeError, ValueError):
             return merge.Result('unresolved', 'workspace-context-outbox-read')
 
     def _read_receipt(self, request):

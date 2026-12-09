@@ -428,7 +428,7 @@ class CompletionDeliveryStore:
             with _sqlite_transaction(self._uri, write=True) as db:
                 self._selected(db)
                 if (not self._authorized(authorization, self._inbox_writer, attempt)
-                        or (self._outbox is not None and self._source_decision_reused(authorization.decision))):
+                        or (self._context.requires_route_read and self._source_decision_reused(authorization.decision))):
                     return merge.Result('unresolved', 'workspace-inbox-authority')
                 publication = self._attempt_row(db, 'publication', attempt.publication.identity)
                 if not self._matches(publication, self._publication_writer, attempt.publication):

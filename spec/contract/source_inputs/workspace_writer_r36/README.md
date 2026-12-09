@@ -52,11 +52,37 @@ These comparisons use synthetic observations of each authority's evidence.
 Physical enforcement, actual current evidence and recovery require the
 corresponding implementations and tests.
 
+## Merge action prerequisites
+
+`compare_merge_action` starts with the admission and endpoint-order comparison.
+It checks the separately selected final OAD and policy applicability observation
+for that exact action. The fixtures carry each required predicate's subject and
+source cut. A conditional slot can be empty when the current policy observation
+and OAD both bind that selection. A cross-Workspace contribution requires a
+sharing predicate.
+
+The Context inputs separately compare the expected head, complete ordered
+contribution coverage and merge policy. Source ClientApplication and Tenant
+must match the target lineage. The return value describes the comparison of
+synthetic observations. Actual original-source verification, policy evaluation,
+read admission and mutation remain separate.
+
 Run the finite tests from the repository root using the existing CPython 3.13
 environment and default assertion mode.
 
 ```sh
-mise exec python@3.13.16 -- python3.13 -I -S -B -c 'import sys, unittest; sys.path.insert(0,"spec/contract/source_inputs"); suite=unittest.defaultTestLoader.loadTestsFromNames(("workspace_writer_r36.test_merge_admissions", "workspace_writer_r36.test_endpoint_order")); raise SystemExit(not unittest.TextTestRunner(verbosity=2).run(suite).wasSuccessful())'
+mise exec python@3.13.16 -- python3.13 -I -S -B -c '
+import sys
+import unittest
+
+sys.path.insert(0, "spec/contract/source_inputs")
+suite = unittest.defaultTestLoader.loadTestsFromNames((
+    "workspace_writer_r36.test_merge_admissions",
+    "workspace_writer_r36.test_endpoint_order",
+    "workspace_writer_r36.test_merge_preconditions",
+))
+raise SystemExit(not unittest.TextTestRunner(verbosity=2).run(suite).wasSuccessful())
+'
 ```
 
-[CT536](../../../../plans/CT536_R36_WORKSPACE_MERGE_ADMISSIONS.md) · [CT537](../../../../plans/CT537_R36_WORKSPACE_ENDPOINT_ORDER.md)
+[CT536](../../../../plans/CT536_R36_WORKSPACE_MERGE_ADMISSIONS.md) · [CT537](../../../../plans/CT537_R36_WORKSPACE_ENDPOINT_ORDER.md) · [CT538](../../../../plans/CT538_R36_WORKSPACE_MERGE_PRECONDITIONS.md)

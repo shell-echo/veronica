@@ -88,3 +88,7 @@ fence acknowledgement 和明确的未知效果保持独立验收。正式场景�
 
 [CT537](../CT537_R36_WORKSPACE_ENDPOINT_ORDER.md) 对 O-05-0327 及 O-05-0328 核
 选定范围内各端点的合成安装确认、当前动作顺序，以及单端点较早提交的历史回执。
+
+[CT538](../CT538_R36_WORKSPACE_MERGE_PRECONDITIONS.md) 对 O-05-0322 及 O-05-0328
+比较同一次合并的最终 OAD、独立谓词、Context head/coverage/merge policy
+及端点顺序。合成校验范围及实际来源缺口见计划。

@@ -31,8 +31,8 @@ caller supplies the observation of current lawful read eligibility for each call
 `compare_fence_coverage` compares the independently selected set of writable
 endpoints for one Workspace and resource key with one installation per endpoint.
 The selection lists acknowledgement sources in the same order as the endpoint
-set. Each installation must match its own selected subject and cut and the
-selected generation and token. The returned comparison is unresolved if a
+set. Each installation must match its own selected subject, cut, and position,
+as well as the selected generation and token. The returned comparison is unresolved if a
 required acknowledgement is missing, malformed, or duplicated.
 
 `compare_action` reuses the three admission checks. The observed pending action
@@ -42,8 +42,9 @@ The pending action must follow that installation and use its exact generation
 and token. An equal position or an incomparable cut leaves the order unresolved.
 
 `compare_prior_commit` compares a committed action with a later installation
-inside the same endpoint cut. It then uses `compare_history` to check the exact
-original Context receipt and its three causal sources. Other endpoint
+inside the same endpoint cut. It checks the independent original admission
+observations at their historical cuts and uses `compare_history` to check the
+exact original Context receipt and its three causal sources. Other endpoint
 acknowledgements are required to compare complete coverage. The earlier local
 commit remains historical knowledge when another endpoint lacks an acknowledgement.
 

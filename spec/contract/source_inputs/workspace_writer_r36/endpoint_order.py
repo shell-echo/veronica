@@ -22,6 +22,12 @@ class FenceSelection:
 
 
 @dataclass(frozen=True)
+class Acknowledgement:
+    source: admissions.Source
+    sequence: int
+
+
+@dataclass(frozen=True)
 class Installation:
     source: admissions.Source
     endpoint: admissions.Ref
@@ -47,7 +53,7 @@ class ActionObservation:
 def _scope(value):
     return (
         type(value) is EndpointScope
-        and admissions._ref(value.reference, kind='WorkspaceEndpointSet')
+        and admissions._ref(value.reference, admissions.RESOURCE, 'WorkspaceEndpointSet')
         and admissions._ref(value.workspace, admissions.CONTEXT, 'Workspace')
         and admissions._ref(value.resource_key, admissions.RESOURCE, 'ResourceUseKey')
         and type(value.endpoints) is tuple and bool(value.endpoints)
@@ -62,9 +68,6 @@ def _fence(value):
         and type(value.generation) is int and value.generation > 0
         and admissions._canonical_text(value.token)
         and type(value.acknowledgements) is tuple and len(value.acknowledgements) == len(value.scope.endpoints)
-        and all(admissions._source(source, endpoint.issuer, 'ScopedFenceInstallation')
-                for endpoint, source in zip(value.scope.endpoints, value.acknowledgements))
-        and len({source.subject.identity for source in value.acknowledgements}) == len(value.acknowledgements)
     )
 
 
@@ -72,16 +75,25 @@ def _sequence(value):
     return type(value) is int and value > 0
 
 
-def _installation(value, fence, expected):
+def _acknowledgement(value, endpoint):
+    return (
+        type(value) is Acknowledgement
+        and admissions._source(value.source, endpoint.issuer, 'ScopedFenceInstallation')
+        and _sequence(value.sequence)
+    )
+
+
+def _installation(value, fence, selected):
     return (
         type(value) is Installation
         and admissions._ref(value.endpoint, kind='ProtectedMutationEndpoint')
         and admissions._source(value.source, value.endpoint.issuer, 'ScopedFenceInstallation')
-        and value.source == expected.get(value.endpoint)
+        and _acknowledgement(selected, value.endpoint)
+        and value.source == selected.source
+        and _sequence(value.sequence) and value.sequence == selected.sequence
         and _scope(value.scope) and value.scope == fence.scope
         and type(value.generation) is int and value.generation == fence.generation
         and admissions._canonical_text(value.token) and value.token == fence.token
-        and _sequence(value.sequence)
         and type(value.state) is str and value.state == 'installed'
     )
 
@@ -90,8 +102,15 @@ def _installations(fence, observed):
     if not _fence(fence) or type(observed) is not tuple or len(observed) != len(fence.scope.endpoints):
         return None
     expected = dict(zip(fence.scope.endpoints, fence.acknowledgements))
-    if not all(_installation(value, fence, expected) for value in observed):
+    if not all(_acknowledgement(ack, endpoint) for endpoint, ack in expected.items()):
         return None
+    if len({ack.source.subject.identity for ack in expected.values()}) != len(expected):
+        return None
+    for value in observed:
+        if type(value) is not Installation or not admissions._ref(value.endpoint, kind='ProtectedMutationEndpoint'):
+            return None
+        if not _installation(value, fence, expected.get(value.endpoint)):
+            return None
     by_endpoint = {value.endpoint: value for value in observed}
     if len(by_endpoint) != len(fence.scope.endpoints):
         return None
@@ -145,7 +164,8 @@ def compare_action(selected, observed, assignment, work, lease_use, *, fence, in
     return admissions.Result('revalidated', 'workspace-action-order')
 
 
-def compare_prior_commit(selected, observed, *, fence, installation, request, admission, read_receipt):
+def compare_prior_commit(selected, observed, assignment, work, lease_use, *,
+                         fence, installation, request, admission, read_receipt):
     """Compare one earlier commit with a later fence at the same endpoint."""
     if (not _action(selected, 'committed') or not _action(observed, 'committed')
             or not admissions._source(selected.receipt, admissions.CONTEXT, admissions.RECEIPT)
@@ -155,11 +175,15 @@ def compare_prior_commit(selected, observed, *, fence, installation, request, ad
     if not _fence(fence):
         return admissions.Result('unresolved', 'workspace-fence-order')
     expected = dict(zip(fence.scope.endpoints, fence.acknowledgements))
-    if not _installation(installation, fence, expected) or not _same_order_basis(observed, installation):
+    if (not _installation(installation, fence, expected.get(observed.endpoint))
+            or not _same_order_basis(observed, installation)):
         return admissions.Result('unresolved', 'workspace-fence-order')
     merge = observed.merge
-    if observed.sequence >= installation.sequence or merge.lease.generation >= fence.generation:
+    if observed.sequence >= installation.sequence:
         return admissions.Result('blocked', 'workspace-commit-order')
+    original = admissions.compare_admissions(merge, assignment, work, lease_use)
+    if original.state != 'revalidated':
+        return original
     if (not admissions._history_request(request) or request.source != observed.receipt
             or request.merge != merge.request):
         return admissions.Result('blocked', 'workspace-commit-receipt')

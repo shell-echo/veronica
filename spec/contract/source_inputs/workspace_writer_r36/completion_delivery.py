@@ -72,7 +72,7 @@ class CompletionInboxReader:
             raise ValueError('workspace-inbox-journal')
         self._journal = journal
         with _sqlite_transaction(journal._uri) as db:
-            self._identity = journal._bound(db)
+            self._identity = journal._selected(db)
 
     @property
     def message(self):
@@ -123,7 +123,7 @@ class CompletionDeliveryStore:
     """Keep Publication and Inbox attempts separate from the consumer transaction."""
 
     def __init__(self, path, *, context, read, destination, admission, consumer,
-                 read_current_lease, publication_writer, inbox_writer, verify_authorization,
+                 read_journal_binding, read_current_lease, publication_writer, inbox_writer, verify_authorization,
                  verify_transport, verify_delivery, idempotent, create=False, journal_identity=None):
         if (type(context) is not ContextMergeStore or not merge._history_request(read)
                 or not merge._ref(read.reader, PUBLICATION, 'OperationActorRef')
@@ -136,7 +136,8 @@ class CompletionDeliveryStore:
                 or not merge._ref(publication_writer, PUBLICATION, 'OperationActorRef')
                 or not merge._ref(inbox_writer, INBOX, 'OperationActorRef')
                 or not callable(verify_authorization)
-                or not callable(read_current_lease) or not callable(verify_transport) or not callable(verify_delivery)
+                or not callable(read_journal_binding) or not callable(read_current_lease)
+                or not callable(verify_transport) or not callable(verify_delivery)
                 or type(idempotent) is not bool or type(create) is not bool
                 or (create and journal_identity is not None)
                 or (not create and (type(journal_identity) is not str
@@ -146,6 +147,7 @@ class CompletionDeliveryStore:
         self._context = context
         self._read = read
         self._consumer = consumer
+        self._read_journal_binding = read_journal_binding
         self._read_current_lease = read_current_lease
         self._identity = secrets.token_hex(32) if create else journal_identity
         self._publication_writer = publication_writer
@@ -178,13 +180,20 @@ class CompletionDeliveryStore:
                 self._bound(db)
         else:
             with _sqlite_transaction(self._uri) as db:
-                self._bound(db)
+                self._selected(db)
 
     def _bound(self, db):
         rows = db.execute('SELECT binding, identity FROM main.delivery_binding LIMIT 2').fetchall()
         if rows != [(self._binding, self._identity)]:
             raise ValueError('workspace-delivery-store-binding')
         return self._identity
+
+    def _selected(self, db):
+        identity = self._bound(db)
+        selected = self._read_journal_binding(self.message)
+        if selected != (self._uri, identity):
+            raise ValueError('workspace-delivery-journal-selection')
+        return identity
 
     @property
     def message(self):
@@ -285,7 +294,7 @@ class CompletionDeliveryStore:
             return merge.Result('unresolved', 'workspace-publication-attempt')
         try:
             with _sqlite_transaction(self._uri, write=True) as db:
-                self._bound(db)
+                self._selected(db)
                 if not self._authorized(authorization, self._publication_writer, attempt):
                     return merge.Result('unresolved', 'workspace-publication-authority')
                 source = self._context.history(self._read, admission)
@@ -303,6 +312,7 @@ class CompletionDeliveryStore:
                     return merge.Result('unresolved', 'workspace-publication-lease')
                 if not self._idempotent and self._possibly_dispatched(db):
                     return merge.Result('blocked', 'workspace-publication-unsafe-retry')
+                self._selected(db)
                 self._append(db, 'publication', attempt, authorization)
             return merge.Result('recorded', 'workspace-publication-attempt')
         except (LookupError, OSError, RecursionError, sqlite3.Error, TypeError, ValueError):
@@ -313,7 +323,7 @@ class CompletionDeliveryStore:
             return merge.Result('unresolved', 'workspace-inbox-attempt')
         try:
             with _sqlite_transaction(self._uri, write=True) as db:
-                self._bound(db)
+                self._selected(db)
                 if not self._authorized(authorization, self._inbox_writer, attempt):
                     return merge.Result('unresolved', 'workspace-inbox-authority')
                 publication = self._attempt_row(db, 'publication', attempt.publication.identity)
@@ -324,6 +334,7 @@ class CompletionDeliveryStore:
                 prior = self._duplicate(db, 'inbox', self._inbox_writer, attempt)
                 if prior is not None:
                     return prior
+                self._selected(db)
                 self._append(db, 'inbox', attempt, authorization)
             return merge.Result('recorded', 'workspace-inbox-attempt')
         except (LookupError, OSError, RecursionError, sqlite3.Error, TypeError, ValueError):
@@ -335,14 +346,14 @@ class CompletionDeliveryStore:
             return None
         try:
             with _sqlite_transaction(self._uri) as db:
-                if self._bound(db) != identity:
+                if self._selected(db) != identity:
                     return None
                 inbox = self._attempt_row(db, 'inbox', attempt.identity)
                 publication = self._attempt_row(db, 'publication', attempt.publication.identity)
                 if (self._matches(inbox, self._inbox_writer, attempt)
                         and self._matches(publication, self._publication_writer, attempt.publication)):
                     return inbox[1]
-        except (OSError, RecursionError, sqlite3.Error, TypeError, ValueError):
+        except (LookupError, OSError, RecursionError, sqlite3.Error, TypeError, ValueError):
             return None
         return None
 

@@ -20,6 +20,7 @@ class CompletionDeliveryTests(unittest.TestCase):
         self.delivery_observations = set()
         self.authorizations = set()
         self.leases = {}
+        self.journal_bindings = {}
         self.routes = {}
         for name, (_, selection, history) in self.fixture.routes.items():
             owner = selection.obligation.subject.issuer
@@ -38,6 +39,7 @@ class CompletionDeliveryTests(unittest.TestCase):
                 'admission': selection.admission,
                 'consumer': selection.context_read.reader,
                 'read_current_lease': lambda message, name=name: self.leases[name],
+                'read_journal_binding': lambda message: self.journal_bindings.get(message.identity),
                 'publication_writer': refs.ref(delivery.PUBLICATION, 'OperationActorRef', name + '-publication-writer'),
                 'inbox_writer': refs.ref(delivery.INBOX, 'OperationActorRef', name + '-inbox-writer'),
                 'verify_authorization': self.authorizations.__contains__,
@@ -48,6 +50,7 @@ class CompletionDeliveryTests(unittest.TestCase):
             path = self.fixture.context.path.with_name(name + '-delivery.sqlite')
             journal = delivery.CompletionDeliveryStore(path, **options, create=True)
             options['journal_identity'] = journal.journal_identity
+            self.journal_bindings[journal.message.identity] = (path.resolve().as_uri(), journal.journal_identity)
             destination = self.fixture.context.path.with_name(name + '-protected.sqlite')
             receiver = {
                 'context': self.fixture.source, 'selection': selection, 'history': history, 'delivery': journal.inbox_reader(),
@@ -258,10 +261,23 @@ class CompletionDeliveryTests(unittest.TestCase):
         self.assertEqual(other.message, self.journal(name).message)
         read = merge.HistoryAdmission(options['read'], 'allowed')
         auth = self.authorization(name, 'publication', second)
-        self.assertEqual(other.record_publication(second, read, auth).state, 'recorded')
+        self.assertEqual(other.record_publication(second, read, auth).state, 'unresolved')
         inbox = self.inbox_attempt(name, second)
-        self.assertEqual(other.record_inbox(inbox, self.authorization(name, 'inbox', inbox)).state, 'recorded')
-        self.assertEqual(self.settle(name, inbox, delivery=other.inbox_reader()).state, 'unresolved')
+        self.assertEqual(other.record_inbox(inbox, self.authorization(name, 'inbox', inbox)).state, 'unresolved')
+        with self.assertRaisesRegex(ValueError, 'workspace-delivery-journal-selection'):
+            other.inbox_reader()
+        fresh_configuration = path.with_name('isolated.sqlite')
+
+        def isolated_selection(message):
+            return fresh_configuration.resolve().as_uri(), isolated.journal_identity
+
+        isolated = delivery.CompletionDeliveryStore(
+            fresh_configuration,
+            **(options | {'create': True, 'journal_identity': None, 'read_journal_binding': isolated_selection}),
+        )
+        self.assertEqual(isolated.record_publication(second, read, auth).state, 'recorded')
+        self.assertEqual(isolated.record_inbox(inbox, self.authorization(name, 'inbox', inbox)).state, 'recorded')
+        self.assertEqual(self.settle(name, inbox, delivery=isolated.inbox_reader()).state, 'unresolved')
         self.assertEqual(self.rows(name, query='SELECT state FROM completion_slot'), [('outstanding',)])
         self.assertEqual(self.rows(name, query='SELECT receipt FROM completion_inbox'), [])
 

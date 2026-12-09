@@ -264,8 +264,9 @@ the committed Context receipt and intent, checks the selected technical Lease
 and protected transport observation, and appends an immutable attempt with its
 Publication Reliability authorization.
 Retain the selected journal identity in the fixture configuration and pass it
-when reopening the writer. Each new publication reads the currently selected
-Lease through the configured source callback.
+when reopening the writer. The route configuration independently selects the
+journal location and identity. Each new publication reads the currently
+selected Lease through the configured source callback.
 After a possible dispatch, a new attempt requires an explicitly idempotent
 route. The exact attempt remains replayable after a Lease change under its
 applicable authorization and observation checks.
@@ -282,8 +283,10 @@ and the original stable read scope. Existing CT552 fixtures retain their
 original profile and encoding.
 
 Verifier callbacks consume fixture observations. Transport execution,
-acknowledgement receipts, and target-environment authentication remain later
-verification boundaries.
+acknowledgement receipts, target-environment authentication, and backup
+restoration remain later verification boundaries. Journal identity detects
+replacement by an independently initialized file. An older snapshot of the
+same journal requires an authoritative restore checkpoint.
 
 Run the finite tests from the repository root using the existing CPython 3.13
 environment and default assertion mode.

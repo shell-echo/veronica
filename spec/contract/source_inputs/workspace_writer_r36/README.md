@@ -137,7 +137,8 @@ read and trust configuration, and action-time evidence.
 
 `ContextSourceStore.read_payload` implements the local BP01 lookup inside an
 already admitted CT546 read adapter. Construct the reader with the independently
-selected merge scope, environment, endpoint, and SQLite connection. An owner
+selected merge scope, environment, endpoint, and SQLite file. Each read opens
+a new read-only connection so an earlier cursor cannot supply a stale snapshot. An owner
 fixture populates `bp01_context_current(binding, cut)` and
 `bp01_context_records(binding, cut, payload)` in the same database. All three
 fields are UTF-8 canonical JSON blobs using the existing compact sorted encoding.

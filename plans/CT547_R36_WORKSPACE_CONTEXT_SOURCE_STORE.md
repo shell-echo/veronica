@@ -10,6 +10,7 @@
 从一个预置的 BP01 持久来源读取当次披露。在同一个 SQLite 查询快照中，按独立配置的
 合并命令、环境和消费端点取得唯一当前披露切点及其记录。核已准入披露的精确原切点、
 载荷摘要、记录顺序、源治理头、角色和优先级后交给 CT546 的读证据签名与消费。
+每次请求从独立配置的本地数据库文件重开只读连接，避免继承其他 SQLite 游标的旧快照。
 [原文与工作](CT545_R36_WORKSPACE_CONTEXT_SOURCE_TRACE.md#原文与工作)
 
 CT60 的 r27 查询限定于 Conversation 或 Memory。CT544 以 SQLite 管 Content Safety
@@ -36,7 +37,7 @@ CT60 的 r27 查询限定于 Conversation 或 Memory。CT544 以 SQLite 管 Cont
 `context_source_store.py`、`test_context_source_store.py` 和 `README.md`。
 
 CPython 3.13.16 默认断言模式执行 Workspace 定向及 approval-use 组合。核只读重开、
-独立连接更换当前源、撤销及历史回放、错误范围、重复或损坏记录、SQLite 失败闭合。
+独立连接更换当前源、WAL 旧游标、撤销及历史回放、错误范围、重复或损坏记录、SQLite 失败闭合。
 通过 CT546 合并入口验证当前来源成功、旧来源不可复用，并核原父、工作、矩阵、白名单、
 相对链接及 `git diff --check`。两个独立只读 reviewer 审精确候选。权威输入漂移或 P1/P2
 开放时暂停接受。回滚采用新显式提交，偏差和余项随验收记录。

@@ -1,3 +1,4 @@
+from contextlib import closing
 from dataclasses import asdict, replace
 import hashlib
 import sqlite3
@@ -42,15 +43,20 @@ class ContextSourceStoreTests(unittest.TestCase):
     def cut_bytes(cut):
         return reads._encode('workspace-context-source-cut', asdict(cut))
 
-    def reader(self, db):
-        return store.ContextSourceStore(db, scope=self.scope, environment=self.query.environment,
+    def reader(self, path):
+        return store.ContextSourceStore(path, scope=self.scope, environment=self.query.environment,
                                         endpoint=self.query.destination)
 
-    def open_memory(self):
-        db = sqlite3.connect(':memory:', isolation_level=None)
+    def open_store(self, *, wal=False):
+        directory = tempfile.TemporaryDirectory()
+        self.addCleanup(directory.cleanup)
+        path = Path(directory.name, 'bp01.db')
+        db = sqlite3.connect(path, isolation_level=None)
         self.addCleanup(db.close)
+        if wal:
+            self.assertEqual(db.execute('PRAGMA journal_mode=wal').fetchone(), ('wal',))
         cut = self.populate(db)
-        return db, self.reader(db), cut
+        return path, db, self.reader(path), cut
 
     @staticmethod
     def disclosure(cut):
@@ -61,34 +67,25 @@ class ContextSourceStoreTests(unittest.TestCase):
                    (self.cut_bytes(cut), self.binding))
 
     def test_file_reopens_read_only_and_rejects_replaced_or_revoked_cut(self):
-        with tempfile.TemporaryDirectory() as directory:
-            path = Path(directory, 'bp01.db')
-            with sqlite3.connect(path, isolation_level=None) as writer:
-                first = self.populate(writer)
-            writer.close()
-            writer = sqlite3.connect(path, isolation_level=None)
-            reader = sqlite3.connect(path.as_uri() + '?mode=ro', uri=True, isolation_level=None)
-            try:
-                source = self.reader(reader)
-                self.assertEqual(source.read_payload(self.query, self.disclosure(first)), self.payload)
-                writer.execute('BEGIN IMMEDIATE')
-                second = self.record(writer, 'r2', self.payload)
-                self.replace_current(writer, second)
-                self.assertEqual(source.read_payload(self.query, self.disclosure(first)), self.payload)
-                writer.execute('COMMIT')
-                with self.assertRaisesRegex(ValueError, 'source-current'):
-                    source.read_payload(self.query, self.disclosure(first))
-                self.assertEqual(source.read_payload(self.query, self.disclosure(second)), self.payload)
-                writer.execute('DELETE FROM bp01_context_current')
-                self.assertEqual(writer.execute('SELECT count(*) FROM bp01_context_records').fetchone(), (2,))
-                with self.assertRaisesRegex(ValueError, 'source-current'):
-                    source.read_payload(self.query, self.disclosure(second))
-            finally:
-                reader.close()
-                writer.close()
+        path, original, source, first = self.open_store()
+        original.close()
+        self.assertEqual(source.read_payload(self.query, self.disclosure(first)), self.payload)
+        with closing(sqlite3.connect(path, isolation_level=None)) as writer:
+            writer.execute('BEGIN IMMEDIATE')
+            second = self.record(writer, 'r2', self.payload)
+            self.replace_current(writer, second)
+            self.assertEqual(source.read_payload(self.query, self.disclosure(first)), self.payload)
+            writer.execute('COMMIT')
+            with self.assertRaisesRegex(ValueError, 'source-current'):
+                source.read_payload(self.query, self.disclosure(first))
+            self.assertEqual(source.read_payload(self.query, self.disclosure(second)), self.payload)
+            writer.execute('DELETE FROM bp01_context_current')
+            self.assertEqual(writer.execute('SELECT count(*) FROM bp01_context_records').fetchone(), (2,))
+            with self.assertRaisesRegex(ValueError, 'source-current'):
+                source.read_payload(self.query, self.disclosure(second))
 
     def test_exact_source_scope_and_ordered_references(self):
-        _, source, cut = self.open_memory()
+        _, _, source, cut = self.open_store()
         other = replace(self.query.action.merge.request, idempotency='other-merge')
         changed_action = replace(self.query.action, merge=replace(self.query.action.merge, request=other))
         variants = (
@@ -106,7 +103,7 @@ class ContextSourceStoreTests(unittest.TestCase):
         self.assertEqual(source.read_payload(self.query, self.disclosure(cut)), self.payload)
 
     def test_duplicate_current_or_observation_rows_fail_closed(self):
-        db, source, cut = self.open_memory()
+        _, db, source, cut = self.open_store()
         db.execute('INSERT INTO bp01_context_current SELECT * FROM bp01_context_current')
         with self.assertRaisesRegex(ValueError, 'source-current'):
             source.read_payload(self.query, self.disclosure(cut))
@@ -116,7 +113,7 @@ class ContextSourceStoreTests(unittest.TestCase):
             source.read_payload(self.query, self.disclosure(cut))
 
     def test_bytes_are_bounded_and_bound_to_the_exact_source_cut(self):
-        db, source, cut = self.open_memory()
+        _, db, source, cut = self.open_store()
         for payload in (b'{}', 'text instead of a blob', b'x' * (store.MAX_PAYLOAD_BYTES + 1)):
             with self.subTest(length=len(payload)):
                 db.execute('UPDATE bp01_context_records SET payload = ?', (payload,))
@@ -127,7 +124,7 @@ class ContextSourceStoreTests(unittest.TestCase):
             source.read_payload(self.query, self.disclosure(cut))
 
     def test_valid_outer_digest_does_not_replace_record_validation(self):
-        db, source, _ = self.open_memory()
+        _, db, source, _ = self.open_store()
         context, state, contributions = self.case.bp01[self.query]
         first, *rest = contributions
         wrong_head = replace(first, head=replace(first.head, revision='wrong-head'))
@@ -143,19 +140,30 @@ class ContextSourceStoreTests(unittest.TestCase):
             with self.subTest(index=index), self.assertRaisesRegex(ValueError, 'source-payload'):
                 source.read_payload(self.query, self.disclosure(cut))
 
-    def test_inherited_transaction_or_dirty_read_does_not_attest_currentness(self):
-        db, source, cut = self.open_memory()
-        db.execute('BEGIN')
-        with self.assertRaisesRegex(ValueError, 'source-isolation'):
-            source.read_payload(self.query, self.disclosure(cut))
-        self.assertTrue(db.in_transaction)
-        db.execute('ROLLBACK')
-        db.execute('PRAGMA read_uncommitted=1')
-        with self.assertRaisesRegex(ValueError, 'source-isolation'):
-            source.read_payload(self.query, self.disclosure(cut))
+    def test_wal_cursor_on_another_connection_cannot_pin_the_sources_read(self):
+        path, writer, source, first = self.open_store(wal=True)
+        self.record(writer, 'retained', self.payload)
+        with closing(sqlite3.connect(path, isolation_level=None)) as other:
+            with closing(other.execute('SELECT cut FROM bp01_context_records')) as held:
+                self.assertEqual(held.fetchone(), (self.cut_bytes(first),))
+                self.assertFalse(other.in_transaction)
+                second = self.record(writer, 'r2', self.payload)
+                self.replace_current(writer, second)
+                pinned = other.execute('SELECT cut FROM bp01_context_current').fetchone()
+                self.assertEqual(pinned, (self.cut_bytes(first),))
+                with self.assertRaisesRegex(ValueError, 'source-current'):
+                    source.read_payload(self.query, self.disclosure(first))
+                self.assertEqual(source.read_payload(self.query, self.disclosure(second)), self.payload)
+
+    def test_missing_file_is_never_created_by_the_reader(self):
+        path, _, _, cut = self.open_store()
+        missing = path.with_name('missing.db')
+        with self.assertRaisesRegex(OSError, 'source-unavailable'):
+            self.reader(missing).read_payload(self.query, self.disclosure(cut))
+        self.assertFalse(missing.exists())
 
     def test_protected_merge_reads_the_database_and_rejects_the_old_cut_or_unavailable_store(self):
-        db, source, admitted_cut = self.open_memory()
+        _, db, source, admitted_cut = self.open_store()
         authority = self.case.sources
 
         def admission(query):
@@ -184,5 +192,5 @@ class ContextSourceStoreTests(unittest.TestCase):
         self.case.assert_read_unresolved(safety_reads=access)
         admitted_cut = second
         self.assertEqual(self.case.compare(safety_reads=access).state, 'revalidated')
-        db.close()
+        db.execute('DROP TABLE bp01_context_current')
         self.case.assert_read_unresolved(safety_reads=access)

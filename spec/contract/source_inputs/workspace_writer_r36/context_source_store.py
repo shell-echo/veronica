@@ -1,8 +1,10 @@
 """Read the current BP01 contribution disclosure from one SQLite snapshot."""
 
+from contextlib import closing
 from dataclasses import asdict
 import hashlib
 import json
+from pathlib import Path
 import sqlite3
 
 from approval_use_r36.allocation import Identity
@@ -54,12 +56,12 @@ def _validate_payload(payload, query):
 class ContextSourceStore:
     """Resolve an admitted BP01 query using an independently selected database."""
 
-    def __init__(self, connection, *, scope, environment, endpoint):
-        if (type(connection) is not sqlite3.Connection or not merge._request(scope)
+    def __init__(self, database_path, *, scope, environment, endpoint):
+        if (not merge._request(scope)
                 or not merge._ref(environment, kind='EnvironmentRevision')
                 or not merge._ref(endpoint, kind='ProtectedMutationEndpoint')):
             raise ValueError('workspace-context-source-binding')
-        self._db = connection
+        self._database_uri = Path(database_path).absolute().as_uri() + '?mode=ro'
         self._scope = scope
         self._environment = environment
         self._endpoint = endpoint
@@ -85,19 +87,18 @@ class ContextSourceStore:
             raise ValueError('workspace-context-source-query')
         cut = reads._encode('workspace-context-source-cut', asdict(disclosure.cut))
         try:
-            if self._db.in_transaction or self._db.execute('PRAGMA read_uncommitted').fetchone() != (0,):
-                raise ValueError('workspace-context-source-isolation')
-            # A single statement reads the current slot and its exact observation in one snapshot.
-            rows = self._db.execute('''
-                SELECT typeof(current.cut), current.cut = ?,
-                       CASE WHEN typeof(records.payload) = 'blob' AND length(records.payload) <= ?
-                            THEN records.payload END
-                FROM main.bp01_context_current AS current
-                LEFT JOIN main.bp01_context_records AS records
-                    ON records.binding = current.binding AND records.cut = current.cut
-                WHERE current.binding = ?
-                LIMIT 2
-            ''', (cut, MAX_PAYLOAD_BYTES, self._binding)).fetchall()
+            # A new connection cannot inherit an implicit snapshot from another cursor.
+            with closing(sqlite3.connect(self._database_uri, uri=True, isolation_level=None)) as db:
+                rows = db.execute('''
+                    SELECT typeof(current.cut), current.cut = ?,
+                           CASE WHEN typeof(records.payload) = 'blob' AND length(records.payload) <= ?
+                                THEN records.payload END
+                    FROM main.bp01_context_current AS current
+                    LEFT JOIN main.bp01_context_records AS records
+                        ON records.binding = current.binding AND records.cut = current.cut
+                    WHERE current.binding = ?
+                    LIMIT 2
+                ''', (cut, MAX_PAYLOAD_BYTES, self._binding)).fetchall()
         except sqlite3.Error as error:
             raise OSError('workspace-context-source-unavailable') from error
         if len(rows) != 1 or rows[0][:2] != ('blob', 1):

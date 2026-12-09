@@ -78,9 +78,10 @@ class FreezeDecisionStoreTest(unittest.TestCase):
         return self.case.verify(request, handling, authorization, method, key, verification, message, tag)
 
     def fixture(self, kernel=None, *, request='first', expected=None, expires=23, command_updates=None,
-                authorization_updates=None, policy_updates=None, observation_updates=None):
+                authorization_updates=None, policy_updates=None, observation_updates=None, result_request=None):
         kernel = self.case.first_kernel() if kernel is None else kernel
-        sources, final, binding = self.case.decision_case(kernel)
+        result_request = request if result_request is None else result_request
+        sources, final, binding = self.case.decision_case(kernel, result_suffix='-' + result_request)
         binding = predecessors.seal(replace(binding, reference=ref(OWNER, 'binding-' + request)))
         policy = seal(FreezePolicy(
             ref(OWNER, 'support-policy'), self.authority, self.scope, self.actor, self.issuer,
@@ -171,6 +172,8 @@ class FreezeDecisionStoreTest(unittest.TestCase):
             (dict(kernel=kernel, request='reused-command', expected=first.reference,
                   command_updates={'reference': first.command.reference}),
              'freeze-decision-identity-claimed'),
+            (dict(kernel=kernel, request='different-results', expected=first.reference, result_request='first'),
+             'freeze-decision-history-reference-conflict'),
         ):
             with self.subTest(reason=reason):
                 with self.assertRaisesRegex(ValueError, reason):
@@ -230,6 +233,22 @@ class FreezeDecisionStoreTest(unittest.TestCase):
         self.assertNotEqual(case['proofs'].policy.reference.digest,
                             case['proofs'].policy_observation.reference.digest)
         with self.assertRaisesRegex(ValueError, 'freeze-decision-reference-conflict'):
+            self.store.commit(**case)
+        kernel = self.case.first_kernel()
+        actor = replace(kernel.environment_classes, digest='sha256:' + 'a' * 64)
+        self.assertNotEqual(actor.digest, kernel.environment_classes.digest)
+        case = self.fixture(kernel, command_updates={'actor': actor}, policy_updates={'actor': actor})
+        with self.assertRaisesRegex(ValueError, 'freeze-decision-reference-conflict'):
+            self.store.commit(**case)
+        case = self.fixture()
+        frame = case['proofs'].policy_frame
+        request = replace(frame.request, reference=used_identity)
+        handling = replace(frame.handling, request=request)
+        authorization = replace(frame.authorization, request=request)
+        frame = replace(frame, request=request, handling=handling, selected_handling=handling,
+                        authorization=authorization, selected_authorization=authorization)
+        case['proofs'] = replace(case['proofs'], policy_frame=frame)
+        with self.assertRaisesRegex(ValueError, 'freeze-decision-output-identity-conflict'):
             self.store.commit(**case)
         self.assertEqual(self.journal(), ((0, None), 0, []))
 

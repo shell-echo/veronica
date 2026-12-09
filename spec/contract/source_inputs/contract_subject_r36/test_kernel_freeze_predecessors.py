@@ -71,7 +71,8 @@ class FreezePredecessorTest(unittest.TestCase):
         return DefinitionInputs(definition, definition, SelectedRules(name, definition.contract, definition.rules),
                                 self.case.contract, self.case.contract, self.case.payloads)
 
-    def compose(self, kernel, *, now=20, change_slot=None, read_purpose='kernel-freeze-predecessor-use', **changes):
+    def compose(self, kernel, *, now=20, change_slot=None, read_purpose='kernel-freeze-predecessor-use',
+                result_suffix='', **changes):
         subjects = (kernel.contract, kernel.lock, kernel.baseline, kernel.integration, kernel.qualification.reference,
                     kernel.reference, kernel.reference, kernel.reference)
         scopes = (kernel.contract, kernel.lock_scope, kernel.baseline_scope, kernel.integration_scope,
@@ -79,7 +80,7 @@ class FreezePredecessorTest(unittest.TestCase):
         sources = []
         for index, (name, subject, scope, requirements) in enumerate(zip(GATES, subjects, scopes, REQUIRES)):
             options = dict(subject=subject, scope=scope, starts_at=STARTS_AT[index],
-                           observed_at=now, read_at=now, read_purpose=read_purpose,
+                           observed_at=now, read_at=now, read_purpose=read_purpose, result_suffix=result_suffix,
                            predecessors=tuple(sources[i].result.reference for i in requirements))
             if name == 'CompatibilityEvolutionGate' and type(kernel.supported_predecessor) is FirstBaseline:
                 options['first_baseline'] = True
@@ -92,7 +93,7 @@ class FreezePredecessorTest(unittest.TestCase):
              expires_at=24, wrong_issuer=False, wrong_verdict=False, omit_evidence=False, evidence_override=None,
              changed_evidence_field=None, policy_conflict=None, first_baseline=False, include_exclusion=True,
              exclusion_changes=None, omitted=(), exclusion_signer=None, exclusion_current_changes=None,
-             read_at=20, read_purpose='kernel-freeze-predecessor-use'):
+             read_at=20, read_purpose='kernel-freeze-predecessor-use', result_suffix=''):
         gate = self.definition(name)
         d = gate.definition
         context = EvidenceContext(ref('Fixture Environment', f'{name}-environment'),
@@ -144,7 +145,8 @@ class FreezePredecessorTest(unittest.TestCase):
             bound_manifest, bound_bundle = evidence_override.manifest, evidence_override.bundle
         issuer = d.rules.result_issuer
         result = seal(ResultObservation(
-            ref(issuer.owner, f'{name}-result'), execution, scope, predecessors, bound_manifest.reference, bound_bundle.reference,
+            ref(issuer.owner, f'{name}-result{result_suffix}'), execution, scope, predecessors,
+            bound_manifest.reference, bound_bundle.reference,
             verdicts, outcome, starts_at, starts_at + 1, expires_at, exclusion.reference if exclusion else None,
         ))
         current = seal(CurrentObservation(ref(issuer.owner, f'{name}-head'), result.reference, observed_at, 22, state))
@@ -245,12 +247,12 @@ class FreezePredecessorTest(unittest.TestCase):
         rule = self.definition('CompatibilityEvolutionGate').definition.rules.applicability
         return seal(replace(self.kernel, supported_predecessor=FirstBaseline(rule)))
 
-    def decision_case(self, kernel, *, read_purpose='kernel-freeze-decision-use', **overrides):
+    def decision_case(self, kernel, *, read_purpose='kernel-freeze-decision-use', result_suffix='', **overrides):
         self.reader = ref(DECISION_OWNER, 'decision-reader')
-        sources = self.compose(kernel, now=21, read_purpose=read_purpose)
+        sources = self.compose(kernel, now=21, read_purpose=read_purpose, result_suffix=result_suffix)
         predecessors = tuple(source.result.reference for source in sources)
         options = dict(subject=kernel.reference, scope=kernel.support_policy, predecessors=predecessors,
-                       starts_at=20, observed_at=21, read_at=21, read_purpose=read_purpose)
+                       starts_at=20, observed_at=21, read_at=21, read_purpose=read_purpose, result_suffix=result_suffix)
         options.update(overrides)
         freeze_result = self.slot('KernelFreezeGate', **options)
         binding = seal(FreezeDecisionGateBinding(

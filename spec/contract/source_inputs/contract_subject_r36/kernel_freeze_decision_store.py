@@ -254,7 +254,7 @@ class FreezeDecisionStore:
                             (MAX_EVENTS + 1,)).fetchall()
         _require(len(events) == len(outbox) <= MAX_EVENTS, 'freeze-decision-history-count')
         receipts, identities, kernel_versions = {}, set(), set()
-        history_inputs, history_refs = set(), []
+        history_inputs, history_refs, gate_results = set(), [], {}
         head = None
         for ordinal, ((sequence, request, payload), (message_sequence, message)) in enumerate(zip(events, outbox), 1):
             try:
@@ -269,9 +269,13 @@ class FreezeDecisionStore:
             self._transition(command, head, identities, kernel_versions)
             head = _receipt(command, policy_observation, authorization, payload, historical=False)
             input_refs = (command.scope, command.authority, command.actor, command.policy, command.support,
-                          policy_observation, authorization)
+                          command.binding.kernel, *command.binding.predecessors, command.binding.freeze_result,
+                          command.binding.qualification, policy_observation, authorization)
+            for result in (*command.binding.predecessors, command.binding.freeze_result):
+                _require(gate_results.setdefault((result.owner, result.identity), result) == result,
+                         'freeze-decision-history-reference-conflict')
             history_inputs.update(ref.identity for ref in input_refs if ref.owner == command.authority.owner)
-            history_refs.extend((*input_refs, command.reference, command.binding.reference, head.reference))
+            history_refs.extend((*input_refs, *_references(command), head.reference))
             _require(message == head.publication, 'freeze-decision-publication-integrity')
             receipts[request] = head
             identities.update(self._output_identities(command))
@@ -350,17 +354,24 @@ class FreezeDecisionStore:
             outputs = self._output_identities(command)
             _require(not any(ref.owner == command.authority.owner and ref.identity in outputs
                              for ref in _references(kernel)), 'freeze-decision-output-cycle')
+            issuance_frames = (proofs.policy_frame, proofs.policy_observation_frame, proofs.authorization_frame)
+            # Each proof's execution intentionally points back to the exact command.
+            access_records = tuple((
+                frame.policy, frame.cut, frame.request.reference, frame.request.reader, frame.request.lineage,
+                frame.request.environment, frame.request.verification, frame.handling.reference,
+                frame.authorization.reference, frame.authorization.policy,
+            ) for frame in issuance_frames)
             existing_refs = tuple(_references((
-                gate, inputs, freeze_result, command.scope, command.authority, command.actor, command.policy,
+                kernel, gate, inputs, freeze_result, command.scope, command.authority, command.actor, command.policy,
                 command.support, command.expected_previous, policy, observation.reference, observation.policy,
-                authorization.reference, authorization.issuer,
+                authorization.reference, authorization.issuer, access_records,
             )))
             _require(not any(ref.owner == command.authority.owner and ref.identity in outputs for ref in existing_refs),
                      'freeze-decision-output-identity-conflict')
             _require(_consistent_versions((*existing_refs, *_references((command, proofs)))),
                      'freeze-decision-reference-conflict')
             _require(all(_read_policy(frame.store, frame.policy, frame.request, now) is not None
-                         for frame in (proofs.policy_frame, proofs.policy_observation_frame, proofs.authorization_frame)),
+                         for frame in issuance_frames),
                      'freeze-decision-trust-changed')
 
             payload = _encoded_decision(command, observation.reference, authorization.reference)

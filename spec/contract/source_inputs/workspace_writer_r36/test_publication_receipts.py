@@ -298,3 +298,27 @@ class PublicationReceiptTests(unittest.TestCase):
         inbox = self.fixture.inbox_attempt(name, publication)
         self.assertEqual(self.fixture.record_inbox(name, inbox).state, 'recorded')
         self.assertEqual(self.fixture.settle(name, inbox).state, 'settled')
+
+    def test_decisions_bound_to_other_journal_actions_cannot_be_reused(self):
+        name = 'resource'
+        self.assertEqual(self.fixture.fixture.context.consume().state, 'committed')
+        original = self.fixture.publish_attempt(name)
+        later = self.fixture.publish_attempt(name, 'second-attempt')
+        self.assertEqual(self.fixture.record_publication(name, original).state, 'recorded')
+        self.assertEqual(self.fixture.record_publication(name, later).state, 'recorded')
+        receipt = self.receipt(original)
+        self.assertEqual(self.append(name, receipt).state, 'recorded')
+        other = self.receipt(original, identity='another-confirmation')
+        journal = self.journal(name)
+        query = self.knowledge_read(name, original)
+        for used in (self.fixture.authorization(name, 'publication', later).decision,
+                     self.fixture.authorization(name, 'publication', receipt).decision):
+            authorization = replace(self.fixture.authorization(name, 'publication', other), decision=used)
+            self.fixture.authorizations.add(authorization)
+            self.assertEqual(journal.record_acknowledgement(other, authorization).reason,
+                             'workspace-publication-acknowledgement-authority')
+            changed = replace(query, authorization=used)
+            self.reads.add(changed)
+            self.assertIsNone(journal.publication_knowledge(changed))
+        self.assertEqual(journal.publication_knowledge(query),
+                         delivery.PublicationKnowledge('succeeded', (receipt.identity,)))

@@ -411,6 +411,10 @@ class CompletionDeliveryStore:
                     return merge.Result('unresolved', 'workspace-publication-acknowledgement-observation')
                 self._selected(db)
                 prior = self._duplicate(db, 'acknowledgement', self._publication_writer, receipt)
+                if prior is not None and prior.state == 'blocked':
+                    return prior
+                if self._stored_decision_reused(db, authorization.decision, acknowledgement_id=receipt.identity):
+                    return merge.Result('unresolved', 'workspace-publication-acknowledgement-authority')
                 if prior is not None:
                     return prior
                 self._append(db, 'acknowledgement', receipt, authorization)
@@ -437,7 +441,8 @@ class CompletionDeliveryStore:
                 publication = self._attempt_row(db, 'publication', read.publication.identity)
                 if not self._matches(publication, self._publication_writer, read.publication):
                     return None
-                if not self._independent_decision(publication, read.authorization):
+                if (not self._independent_decision(publication, read.authorization)
+                        or self._stored_decision_reused(db, read.authorization)):
                     return None
                 result = self._acknowledgement_knowledge(db, read)
                 self._selected(db)
@@ -456,8 +461,19 @@ class CompletionDeliveryStore:
         return (
             merge._ref(original, merge.AUTHORIZATION, 'OperationAuthorizationDecision')
             and decision not in (self._read.authorization, original)
-            and stored['authorization']['decision'] != asdict(decision)
         )
+
+    def _stored_decision_reused(self, db, decision, *, acknowledgement_id=None):
+        expected = asdict(decision)
+        records = db.execute('SELECT kind, identity, payload, digest FROM main.delivery_attempt')
+        for kind, identity, raw, digest in records:
+            record = self._record((raw, digest))
+            if record.get('context_read') == expected:
+                return True
+            if ((kind, identity) != ('acknowledgement', acknowledgement_id)
+                    and record['authorization']['decision'] == expected):
+                return True
+        return False
 
     def _acknowledgement_knowledge(self, db, read):
         source = _encode(asdict(read.publication))
@@ -474,8 +490,7 @@ class CompletionDeliveryStore:
                 **value, 'publication': read.publication, 'observation': _decode_ref(value['observation']),
             })
             if (receipt.identity != identity or not self._acknowledgement(receipt)
-                    or not self._matches((raw, digest), self._publication_writer, receipt)
-                    or record['authorization']['decision'] == asdict(read.authorization)):
+                    or not self._matches((raw, digest), self._publication_writer, receipt)):
                 return None
             acknowledgements.append(identity)
             if receipt.outcome != 'unknown':

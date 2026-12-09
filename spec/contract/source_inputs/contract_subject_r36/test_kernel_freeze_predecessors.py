@@ -13,8 +13,9 @@ from .gate_definition import SelectedRules
 from .gate_policy import DefinitionInputs, Execution, content_digest
 from .gate_result_verdicts import ObligationVerdict, verdict_bytes
 from .kernel_freeze_predecessors import (
-    CurrentObservation, EmptyQualification, KernelProjection, PredecessorInput, ResultObservation,
-    compare_freeze_predecessors, observation_digest,
+    CurrentObservation, EmptyQualification, EvidenceContext, KernelProjection, PredecessorInput, ResultObservation,
+    TargetDeclaration,
+    compare_freeze_predecessors, execution_scope, observation_digest,
 )
 from .test_subject import REPO
 
@@ -26,6 +27,7 @@ GATES = (
 )
 # Independent projection of member11's selected zero-target predecessor relations.
 REQUIRES = ((), (0,), (0, 1), (0, 1, 2), (), (3,), (3,), (3,))
+STARTS_AT = (10, 12, 14, 16, 10, 18, 18, 18)
 
 
 def seal(record, digest=observation_digest):
@@ -42,10 +44,8 @@ class FreezePredecessorTest(unittest.TestCase):
         self.reader = ref('Freeze fixture', 'reader')
         self.lineage = ref('Freeze fixture', 'lineage')
         self.keys = {}
-        qualification = seal(EmptyQualification(
-            ref('BP02 qualification authority', 'empty-qualification'),
-            ref('BP02 target declaration authority', 'zero-target-declaration'), (),
-        ))
+        declaration = seal(TargetDeclaration(ref('BP02 Target Declaration Authority', 'zero-target-declaration'), ()))
+        qualification = seal(EmptyQualification(ref('BP02 qualification authority', 'empty-qualification'), declaration))
         self.kernel = seal(KernelProjection(
             ref(KERNEL_OWNER, 'kernel'), self.case.contract_ref,
             ref('Application dependency-lock authority', 'dependency-lock'),
@@ -75,23 +75,26 @@ class FreezePredecessorTest(unittest.TestCase):
                   kernel.qualification.reference, kernel.reliability_scope, kernel.security_scope, kernel.compatibility_scope)
         sources = []
         for index, (name, subject, scope, requirements) in enumerate(zip(GATES, subjects, scopes, REQUIRES)):
-            options = dict(subject=subject, scope=scope, predecessors=tuple(sources[i].result.reference for i in requirements))
+            options = dict(subject=subject, scope=scope, starts_at=STARTS_AT[index],
+                           predecessors=tuple(sources[i].result.reference for i in requirements))
             if index == change_slot:
                 options.update(changes)
             sources.append(self.slot(name, **options))
         return tuple(sources)
 
-    def slot(self, name, subject, scope, predecessors, *, state='current', outcome='passed', observed_at=20,
-             expires_at=24, wrong_issuer=False, wrong_verdict=False, omit_evidence=False):
+    def slot(self, name, subject, scope, predecessors, *, starts_at, state='current', outcome='passed', observed_at=20,
+             expires_at=24, wrong_issuer=False, wrong_verdict=False, omit_evidence=False, evidence_override=None, changed_evidence_field=None):
         gate = self.definition(name)
         d = gate.definition
+        context = EvidenceContext(ref('Fixture Environment', f'{name}-environment'),
+                                  ref('Fixture Dependency', f'{name}-dependency'))
         execution = seal(Execution(
             ref('Fixture runner', f'{name}-execution'), d.reference, subject, d.branch, d.rules.evaluator,
-            d.rules.fixture, d.rules.policy, d.rules.profile, name, 12, 'fixture-gate-assessment',
+            d.rules.fixture, d.rules.policy, d.rules.profile, execution_scope(name, scope, context), starts_at, 'fixture-gate-assessment',
         ), content_digest)
 
         inline = test_inline_closure.InlineClosure()
-        inline.evaluation = Evaluation(d.reference, subject, execution.reference, name)
+        inline.evaluation = Evaluation(d.reference, subject, execution.reference, execution.scope)
         verdicts = tuple(ObligationVerdict(row.identity, 'passed', 'fixture-obligation-passed')
                          for row in d.rules.obligations)
         producer = ref('Fixture Producer', 'producer')
@@ -100,19 +103,27 @@ class FreezePredecessorTest(unittest.TestCase):
             if omit_evidence and index == 0:
                 continue
             content_verdict = replace(verdict, outcome='failed') if wrong_verdict and index == 0 else verdict
-            content = verdict_bytes(execution, row, producer, 18, content_verdict)
+            content = verdict_bytes(execution, row, producer, starts_at, content_verdict)
             payload = inline.payload(f'{name}-{index}', content)
             payloads.append(payload)
-            items.append(replace(inline.item(payload, row.identity), execution=execution.reference,
-                                 evaluator=execution.evaluator, fixture=execution.fixture))
+            item = replace(inline.item(payload, row.identity), execution=execution.reference,
+                           evaluator=execution.evaluator, fixture=execution.fixture,
+                           environment=context.environment, dependency=context.dependency)
+            if index == 0 and changed_evidence_field is not None:
+                value = replace(getattr(item, changed_evidence_field), revision='2')
+                item = replace(item, **{changed_evidence_field: value})
+            items.append(item)
         manifest = test_inline_closure.sealed(Manifest(ref('Fixture Assembler', name), inline.evaluation, tuple(items)))
         bundle = test_inline_closure.sealed(Bundle(ref('Fixture Packager', name), manifest.reference,
                                                   tuple(item.reference for item in items)))
 
+        bound_manifest, bound_bundle = manifest, bundle
+        if evidence_override is not None:
+            bound_manifest, bound_bundle = evidence_override.manifest, evidence_override.bundle
         issuer = d.rules.result_issuer
         result = seal(ResultObservation(
-            ref(issuer.owner, f'{name}-result'), execution, scope, predecessors, manifest.reference, bundle.reference,
-            verdicts, outcome, 18, 19, expires_at,
+            ref(issuer.owner, f'{name}-result'), execution, scope, predecessors, bound_manifest.reference, bound_bundle.reference,
+            verdicts, outcome, starts_at, starts_at + 1, expires_at,
         ))
         current = seal(CurrentObservation(ref(issuer.owner, f'{name}-head'), result.reference, observed_at, 22, state))
 
@@ -140,7 +151,8 @@ class FreezePredecessorTest(unittest.TestCase):
                   frame('bundle', bundle.reference, ref('Fixture Packager', 'packager')),
                   *(frame('member', item.reference, producer) for item in items))
         evidence = EvidenceInputs(manifest, manifest, bundle, bundle, tuple(payloads), frames)
-        return PredecessorInput(gate, result.reference, result, current.reference, current, result_frame, current_frame, evidence)
+        return PredecessorInput(gate, result.reference, result, current.reference, current, result_frame,
+                                current_frame, context, evidence if evidence_override is None else evidence_override)
 
     def verify(self, request, _handling, _authorization, _method, key, _verification, message, tag):
         self.assertEqual(request.purpose, 'kernel-freeze-predecessor-use')
@@ -180,6 +192,21 @@ class FreezePredecessorTest(unittest.TestCase):
         self.check(inputs=self.compose(self.kernel, change_slot=2, predecessors=(self.inputs[0].result.reference,)),
                    reason='freeze-predecessor-result-composition')
 
+    def test_signed_evidence_from_the_old_scope_cannot_support_reselected_results(self):
+        # The original evidence retains its authenticated execution and scope.
+        old = self.inputs[1].evidence
+        kernel = seal(replace(self.kernel, lock_scope=replace(self.kernel.lock_scope, revision='2')))
+        sources = self.compose(kernel)
+        self.check(kernel=kernel, inputs=sources)
+        # Rebind exact old envelopes in the otherwise valid new result composition.
+        with_old_envelopes = self.compose(kernel, change_slot=1, evidence_override=old)
+        self.check(kernel=kernel, inputs=with_old_envelopes, reason='freeze-predecessor-evidence-binding')
+
+    def test_required_results_must_be_valid_before_dependent_execution(self):
+        self.check(inputs=self.compose(self.kernel, change_slot=1, starts_at=10),
+                   reason='freeze-predecessor-result-order')
+        self.check(inputs=self.compose(self.kernel, change_slot=1, starts_at=11))
+
     def test_current_passed_validity_and_issuer(self):
         for changes, reason in (
             ({'state': 'revoked'}, 'freeze-predecessor-current-passed'),
@@ -205,11 +232,24 @@ class FreezePredecessorTest(unittest.TestCase):
         bad_evidence = replace(source.evidence, frames=source.evidence.frames[:-1] + (bad_frame,))
         self.check(inputs=self.inputs[:-1] + (replace(source, evidence=bad_evidence),), reason='evidence-proof-unverified')
 
+    def test_signed_member_must_match_the_selected_environment_and_dependency(self):
+        for field in ('environment', 'dependency'):
+            with self.subTest(field=field):
+                self.check(inputs=self.compose(self.kernel, change_slot=1, changed_evidence_field=field),
+                           reason='freeze-predecessor-verdict-evidence')
+
     def test_zero_target_declaration_must_be_explicit(self):
-        for value in (None, ('extra-target',)):
-            qualification = seal(replace(self.kernel.qualification, targets=value))
-            kernel = seal(replace(self.kernel, qualification=qualification))
-            self.check(kernel=kernel, reason='freeze-kernel-input')
+        declaration = self.kernel.qualification.declaration
+        for bad in (
+            None,
+            seal(replace(declaration, targets=('extra-target',))),
+            seal(replace(declaration, reference=ref('Application integration authority', 'unrelated-fact'))),
+            replace(declaration, reference=ref('BP02 Target Declaration Authority', 'unsealed-zero-target')),
+        ):
+            with self.subTest(declaration=bad):
+                qualification = seal(replace(self.kernel.qualification, declaration=bad))
+                kernel = seal(replace(self.kernel, qualification=qualification))
+                self.check(kernel=kernel, reason='freeze-kernel-input')
 
     def test_kernel_content_cannot_embed_its_known_predecessor_result_identity(self):
         kernel = seal(replace(self.kernel, environment_classes=self.inputs[6].result.reference))

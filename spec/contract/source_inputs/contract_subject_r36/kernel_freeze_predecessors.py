@@ -19,13 +19,19 @@ from .subject import digest_bytes
 
 READ_PURPOSE = 'kernel-freeze-predecessor-use'
 ASSESSMENT_PURPOSE = 'fixture-gate-assessment'
+DECLARATION_OWNER = 'BP02 Target Declaration Authority'
+
+
+@dataclass(frozen=True)
+class TargetDeclaration:
+    reference: Ref
+    targets: tuple
 
 
 @dataclass(frozen=True)
 class EmptyQualification:
     reference: Ref
-    declaration: Ref
-    targets: tuple
+    declaration: TargetDeclaration
 
 
 @dataclass(frozen=True)
@@ -72,6 +78,12 @@ class CurrentObservation:
 
 
 @dataclass(frozen=True)
+class EvidenceContext:
+    environment: Ref
+    dependency: Ref
+
+
+@dataclass(frozen=True)
 class PredecessorInput:
     gate: DefinitionInputs
     selected_result: Ref
@@ -80,11 +92,13 @@ class PredecessorInput:
     current: CurrentObservation
     result_frame: VerificationFrame
     current_frame: VerificationFrame
+    context: EvidenceContext
     evidence: EvidenceInputs
 
 
 def observation_digest(record):
     profiles = {
+        TargetDeclaration: 'target-declaration',
         EmptyQualification: 'empty-qualification',
         KernelProjection: 'kernel-projection',
         ResultObservation: 'result-observation',
@@ -93,6 +107,11 @@ def observation_digest(record):
     content = asdict(record)
     del content['reference']['digest']
     return digest_bytes(_canonical({'profile': f'r36-freeze-{profiles[type(record)]}-fixture-v1', 'content': content}))
+
+
+def execution_scope(gate, scope, context):
+    digest = digest_bytes(_canonical({'gate': gate, 'scope': asdict(scope), 'evidence': asdict(context)}))
+    return 'freeze-scope-' + digest.removeprefix('sha256:')
 
 
 def _bound_digest(record):
@@ -107,6 +126,7 @@ def _kernel(value):
     if type(value) is not KernelProjection or type(value.qualification) is not EmptyQualification:
         return False
     qualification = value.qualification
+    declaration = qualification.declaration
     subjects = (value.contract, value.lock, value.baseline, value.integration, qualification.reference)
     return (
         _owned(value.reference, 'KernelBaselineRevision')
@@ -116,10 +136,11 @@ def _kernel(value):
             value.reference.identity, value.reference.revision)
         and all(_ref(ref) for ref in (
             value.lock_scope, value.baseline_scope, value.integration_scope, value.reliability_scope,
-            value.security_scope, value.compatibility_scope, value.support_policy, value.environment_classes,
-            qualification.declaration))
-        and type(qualification.targets) is tuple and qualification.targets == ()
-        and _bound_digest(qualification) and _bound_digest(value)
+            value.security_scope, value.compatibility_scope, value.support_policy, value.environment_classes))
+        and type(declaration) is TargetDeclaration and _ref(declaration.reference)
+        and declaration.reference.owner == DECLARATION_OWNER
+        and type(declaration.targets) is tuple and declaration.targets == ()
+        and _bound_digest(declaration) and _bound_digest(qualification) and _bound_digest(value)
     )
 
 
@@ -144,11 +165,15 @@ def _observation_problem(source, definition, subject, scope, now):
         return 'freeze-predecessor-observation-selection'
 
     execution = result.execution
+    context = source.context
+    if type(context) is not EvidenceContext or not all(_ref(ref) for ref in (context.environment, context.dependency)):
+        return 'freeze-predecessor-evidence-context'
     if (result.scope != scope
             or (execution.definition, execution.subject, execution.branch, execution.evaluator,
                 execution.fixture, execution.policy, execution.profile, execution.scope, execution.purpose) != (
                 definition.reference, subject, definition.branch, definition.rules.evaluator,
-                definition.rules.fixture, definition.rules.policy, definition.rules.profile, definition.gate, ASSESSMENT_PURPOSE)
+                definition.rules.fixture, definition.rules.policy, definition.rules.profile,
+                execution_scope(definition.gate, scope, context), ASSESSMENT_PURPOSE)
             or execution.reference.digest != content_digest(execution)):
         return 'freeze-predecessor-subject'
     if (current.result, current.state, result.outcome) != (result.reference, 'current', 'passed'):
@@ -204,6 +229,7 @@ def _proofs(source, definition, *, reader, lineage, now, verify):
         return Result('unresolved', 'freeze-predecessor-evidence-coverage')
     for row, verdict, item, payload in zip(definition.rules.obligations, result.verdicts, manifest.items, evidence.payloads):
         if ((item.execution, item.evaluator, item.fixture) != (execution.reference, execution.evaluator, execution.fixture)
+                or (item.environment, item.dependency) != (source.context.environment, source.context.dependency)
                 or not item.valid_from <= result.valid_from < item.expires_at
                 or payload.content != verdict_bytes(execution, row, item.producer, result.completed_at, verdict)):
             return Result('unresolved', 'freeze-predecessor-verdict-evidence')
@@ -254,16 +280,19 @@ def compare_freeze_predecessors(gate, selected, observed, inputs, *, reader, lin
             if identity in output_identities:
                 return Result('unresolved', 'freeze-predecessor-duplicate-identity')
             output_identities.add(identity)
-        results[rule.gate] = source.result.reference
+        results[rule.gate] = source.result
 
     if any((ref.owner, ref.identity) in output_identities for ref in _references(kernel)):
         return Result('unresolved', 'freeze-kernel-output-cycle')
     for source, rule in zip(inputs, _FREEZE_INPUTS):
         definition = definitions[rule.gate]
         # The explicit empty qualification has no test depending on a baseline or integration.
-        expected = tuple(results[row.gate] for row in definition.predecessors if row.condition == 'required')
-        if source.result.predecessors != expected:
+        required = tuple(results[row.gate] for row in definition.predecessors if row.condition == 'required')
+        if source.result.predecessors != tuple(result.reference for result in required):
             return Result('unresolved', 'freeze-predecessor-result-composition')
+        if any(not prior.valid_from <= source.result.execution.starts_at <= source.result.valid_from < prior.expires_at
+               for prior in required):
+            return Result('unresolved', 'freeze-predecessor-result-order')
 
     frames = []
     records = [kernel, tuple(definitions.values())]
@@ -272,7 +301,7 @@ def compare_freeze_predecessors(gate, selected, observed, inputs, *, reader, lin
         if checked.state != 'revalidated':
             return checked
         frames.extend((source.result_frame, source.current_frame, *source.evidence.frames))
-        records.extend((source.result, source.current, source.evidence.manifest, source.evidence.bundle))
+        records.extend((source.result, source.current, source.context, source.evidence.manifest, source.evidence.bundle))
 
     records.extend((frame.policy, frame.request, frame.cut, frame.handling, frame.authorization) for frame in frames)
     if not _consistent_versions(_references(tuple(records))):

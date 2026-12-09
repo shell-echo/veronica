@@ -371,8 +371,10 @@ From `spec/contract/source_inputs`, run
 `compare_freeze_predecessors` checks a bounded successor Kernel projection with
 an explicit zero-target declaration. It compares eight ordered result observations
 and their separate observed heads from the definition-designated issuer. Earlier
-result references must match required links in the selected set. Each evidence
-manifest, bundle and verdict is checked in the scoped fixture verification path.
+results must cover the dependent execution and issuance window. The execution
+digest binds the exact scope and the separately selected fixture environment
+and dependency. Every evidence member matches those same inputs and its
+verdict.
 Projected obligations all require passing verdicts. The output is a comparison
 checkpoint. Full subject resolution, live authority reads, actual Gate execution,
 and the separate freeze decision and activation require their own verification.

@@ -1,7 +1,8 @@
 # C2/C3当前收口路径
 
 [CT554 r36 Workspace 发布确认与响应丢失恢复](../CT554_R36_WORKSPACE_PUBLICATION_RECEIPTS.md)
-`in_progress`（有限 C3）。核独立发布确认、冲突及本地交付和恢复。
+`accepted`（有限 C3）。核独立发布确认、冲突及本地交付和恢复。
+后继核真实传输、备份恢复和原 owner 生命周期。
 
 [CT553 r36 Workspace 完成消息的发布与接收证据](../CT553_R36_WORKSPACE_DELIVERY_EVIDENCE.md)
 `accepted`（有限 C3）。核消息、发布和接收尝试以及最终结算的绑定。

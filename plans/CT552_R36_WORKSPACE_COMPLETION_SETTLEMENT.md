@@ -1,6 +1,6 @@
 # CT552 r36 Workspace 合并发布与两方本地结算
 
-`in_progress`（有限 C3）。Execution 与 Resource Lifecycle 各通过自己的读取
+`accepted`（有限 C3）。Execution 与 Resource Lifecycle 各通过自己的读取
 准入取得 Context 已持久化的合并完成意图，只结算自己的一项在途义务。
 [CT551](CT551_R36_WORKSPACE_LOCAL_FENCE_ORDER.md)
 
@@ -39,3 +39,20 @@ Context 继续在合并事务内写入提交事实和发布意图。两个消费
 执行 Workspace 与 approval-use 组合，核两组原映射、白名单、相对链接和 Git 空白。
 两位独立只读 reviewer 审精确候选，上游漂移或 P1/P2 开放时暂停接受。
 回滚使用新显式提交，验收时记录偏差和余项。
+
+## 验收
+
+CPython 3.13.16 默认断言模式定向 9/9，Workspace 135/135，含 approval-use
+的组合 261/261。两组原父与工作、九条白名单路径、十处相对链接及 Git 空白检查
+通过。语义终审 P1/P2/P3 为 0/0/1，结构终审为 0/0/0。
+
+独立持久的原义务和原准入约束结算，两方分别绑定读取主体。持久作用域允许重新
+选定 Context 读和结算决定，并保留实际入账所用决定。最终回执通过另一次独立读准入
+恢复。重复投递也核 Context 读准入，已结算的一方无第二次写入。
+
+P3 余项为仓内用例在 Resource 同时更新三份证明，两方分别单换每项已由终审用
+六个独立 SQLite 场景复核。范围段的 member08 引文应连读第 27 行以覆盖来源水位
+和后继 Outbox。无实施偏差。
+
+两组原父与工作为 `open`，原矩阵为 `out`，原案例为 `not_executed`。
+后继核实际发布尝试和受保护接收证据，并以原 owner 当前生命周期验证结算。

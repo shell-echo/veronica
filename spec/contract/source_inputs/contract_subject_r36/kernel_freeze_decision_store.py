@@ -14,6 +14,7 @@ from evidence_trust_r36.model import Evidence, Ref, _ref, _token, _window
 from .artifact_assessment import _canonical
 from .artifact_result_store import _require
 from .baseline_predecessors import _references
+from .dependency_lock_predecessor import _consistent_versions
 from .gate_policy import _tick
 from .kernel_freeze_predecessors import (
     FREEZE_DECISION_OWNER, FreezeDecisionGateBinding, _decision_binding, compare_freeze_decision_inputs,
@@ -253,6 +254,7 @@ class FreezeDecisionStore:
                             (MAX_EVENTS + 1,)).fetchall()
         _require(len(events) == len(outbox) <= MAX_EVENTS, 'freeze-decision-history-count')
         receipts, identities, kernel_versions = {}, set(), set()
+        history_inputs, history_refs = set(), []
         head = None
         for ordinal, ((sequence, request, payload), (message_sequence, message)) in enumerate(zip(events, outbox), 1):
             try:
@@ -266,10 +268,16 @@ class FreezeDecisionStore:
                      'freeze-decision-record-integrity')
             self._transition(command, head, identities, kernel_versions)
             head = _receipt(command, policy_observation, authorization, payload, historical=False)
+            input_refs = (command.scope, command.authority, command.actor, command.policy, command.support,
+                          policy_observation, authorization)
+            history_inputs.update(ref.identity for ref in input_refs if ref.owner == command.authority.owner)
+            history_refs.extend((*input_refs, command.reference, command.binding.reference, head.reference))
             _require(message == head.publication, 'freeze-decision-publication-integrity')
             receipts[request] = head
             identities.update(self._output_identities(command))
             kernel_versions.add(self._kernel_version(command))
+        _require(not identities.intersection(history_inputs) and _consistent_versions(history_refs),
+                 'freeze-decision-history-reference-conflict')
         _require(stored[0][1:] == (len(events), head.reference.digest if head else None), 'freeze-decision-store-head')
         return head, receipts, identities, kernel_versions
 
@@ -339,8 +347,18 @@ class FreezeDecisionStore:
                      'freeze-decision-predecessor-kernel')
             _require(all(command.expires_at <= source.result.expires_at for source in (*inputs, freeze_result)),
                      'freeze-decision-result-expiry')
-            _require(not any(ref.owner == command.authority.owner and ref.identity in self._output_identities(command)
+            outputs = self._output_identities(command)
+            _require(not any(ref.owner == command.authority.owner and ref.identity in outputs
                              for ref in _references(kernel)), 'freeze-decision-output-cycle')
+            existing_refs = tuple(_references((
+                gate, inputs, freeze_result, command.scope, command.authority, command.actor, command.policy,
+                command.support, command.expected_previous, policy, observation.reference, observation.policy,
+                authorization.reference, authorization.issuer,
+            )))
+            _require(not any(ref.owner == command.authority.owner and ref.identity in outputs for ref in existing_refs),
+                     'freeze-decision-output-identity-conflict')
+            _require(_consistent_versions((*existing_refs, *_references((command, proofs)))),
+                     'freeze-decision-reference-conflict')
             _require(all(_read_policy(frame.store, frame.policy, frame.request, now) is not None
                          for frame in (proofs.policy_frame, proofs.policy_observation_frame, proofs.authorization_frame)),
                      'freeze-decision-trust-changed')

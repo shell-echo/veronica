@@ -218,6 +218,21 @@ class FreezeDecisionStoreTest(unittest.TestCase):
                         db.execute('DROP TRIGGER inject_failure')
         self.assertEqual(self.store.commit(**case).outcome, 'frozen')
 
+    def test_decision_and_proofs_need_distinct_consistent_references(self):
+        used_identity = ref(OWNER, 'decision-first')
+        case = self.fixture(policy_updates={'reference': used_identity})
+        with self.assertRaisesRegex(ValueError, 'freeze-decision-output-identity-conflict'):
+            self.store.commit(**case)
+
+        case = self.fixture(observation_updates={'reference': ref(OWNER, 'support-policy')})
+        self.assertEqual(case['proofs'].policy.reference.identity,
+                         case['proofs'].policy_observation.reference.identity)
+        self.assertNotEqual(case['proofs'].policy.reference.digest,
+                            case['proofs'].policy_observation.reference.digest)
+        with self.assertRaisesRegex(ValueError, 'freeze-decision-reference-conflict'):
+            self.store.commit(**case)
+        self.assertEqual(self.journal(), ((0, None), 0, []))
+
     def test_independent_connections_compete_for_expected_absence(self):
         barrier = Barrier(2)
 

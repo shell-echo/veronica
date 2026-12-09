@@ -299,7 +299,7 @@ class FreezePredecessorTest(unittest.TestCase):
             ({'state': 'revoked'}, 'freeze-predecessor-current-passed'),
             ({'outcome': 'unresolved'}, 'freeze-predecessor-current-passed'),
             ({'observed_at': 20}, 'freeze-predecessor-currentness'),
-            ({'expires_at': 21}, 'freeze-predecessor-validity'),
+            ({'starts_at': 19, 'expires_at': 21}, 'freeze-predecessor-validity'),
             ({'wrong_issuer': True}, 'freeze-predecessor-issuer'),
             ({'wrong_verdict': True}, 'freeze-predecessor-verdict-evidence'),
             ({'omit_evidence': True}, 'freeze-predecessor-evidence-coverage'),

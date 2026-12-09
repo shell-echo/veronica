@@ -498,9 +498,9 @@ def _compare_sources(gate, selected, observed, inputs, freeze_result, binding, *
         return Result('unresolved', 'freeze-predecessor-version-conflict')
     for frame in frames:
         policy = frame.policy
-        binding = (policy.reference.owner, policy.reference.identity, policy.artifact_class)
+        policy_binding = (policy.reference.owner, policy.reference.identity, policy.artifact_class)
         head = (policy.reference, frame.request.checkpoint)
-        if observed_heads.setdefault(binding, head) != head:
+        if observed_heads.setdefault(policy_binding, head) != head:
             return Result('unresolved', 'freeze-predecessor-trust-head-conflict')
     if any(_read_policy(frame.store, frame.policy, frame.request, now) is None for frame in frames):
         return Result('unresolved', 'freeze-predecessor-trust-changed')

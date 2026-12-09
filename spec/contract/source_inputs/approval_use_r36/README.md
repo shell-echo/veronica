@@ -243,10 +243,11 @@ authentication remain downstream validation work.
 Construct the registry with an independent `verify_source(owner, message,
 proof)` and supply `SourceProofs` for each new `begin`. The two fixture messages
 commit the exact request, selected use, source ordering reference, and the
-respective policy or Handling assertion. The verifier uses the BP03 owner for
+respective policy or Handling assertion in strict UTF-8. The verifier uses the BP03 owner for
 applicability and the Data Handling Authority for Handling. Both results must be
 `True`, and the local OAD cut must match after verification. Each coordinated
 retry needs its own proofs. Exact history replay still returns the prior attempt.
+The same registry rejects nested requests while the verifier runs.
 The fixture verifier uses independent HMAC keys in tests. Deployment requires
 original issuer trust, current policy and key state, lawful input acquisition,
 and verification at the actual action boundary.

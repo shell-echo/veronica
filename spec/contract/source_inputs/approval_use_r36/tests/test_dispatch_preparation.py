@@ -122,6 +122,38 @@ class DispatchPreparationTests(unittest.TestCase):
         self.assertFalse(result.attempt_created)
         self.assertEqual((registry.knowledge(), self.local.snapshot()), before)
 
+    def test_source_proof_requires_well_formed_unicode_in_the_request(self):
+        registry, request = self.prepare()
+        request = replace(request, request_ref='begin/\U0001f4c4')
+        valid = self.proved(request)
+        invalid = replace(request, request_ref='begin/\ud800')
+        before = registry.knowledge()
+
+        result = registry.begin(invalid, **valid)
+
+        self.assertEqual(result.reason, 'dispatch-source-proof-unavailable')
+        self.assertEqual(registry.knowledge(), before)
+        self.assertTrue(registry.begin(request, **valid).attempt_created)
+
+    def test_same_registry_rejects_a_nested_request_while_verifying(self):
+        nested_results = []
+        verify_nested = True
+
+        def verify(owner, message, proof):
+            nonlocal verify_nested
+            if owner == 'BP03 Authorization Authority' and verify_nested:
+                verify_nested = False
+                nested = replace(request, request_ref='begin/nested', idempotency='begin/nested')
+                nested_results.append(registry.begin(nested, **self.proved(nested)))
+            return self.verify_source(owner, message, proof)
+
+        registry, request = self.prepare(verify_source=verify)
+        result = registry.begin(request, **self.proved(request))
+
+        self.assertEqual([nested.reason for nested in nested_results], ['dispatch-source-verification-in-progress'])
+        self.assertTrue(result.attempt_created)
+        self.assertEqual(len(registry.knowledge()['attempts']), 1)
+
     def test_oad_restriction_observed_during_verification_blocks_new_attempt(self):
         restriction = self.local.fixture.inputs()
         disposition = self.store.read_oad_disposition(self.use.oad)
@@ -129,12 +161,13 @@ class DispatchPreparationTests(unittest.TestCase):
         selected = replace(restriction['expected_restriction'], oad=self.use.oad)
 
         def verify(owner, message, proof):
-            if owner == 'Data Handling Authority' and self.verify_source(owner, message, proof):
+            verified = self.verify_source(owner, message, proof)
+            if owner == 'Data Handling Authority' and verified:
                 self.store.restrict_oad(**(restriction | dict(
                     request=command, expected_request=command, expected_restriction=selected,
                     observed_restriction=selected,
                 )))
-            return self.verify_source(owner, message, proof)
+            return verified
 
         registry, request = self.prepare(verify_source=verify)
         before = registry.knowledge()

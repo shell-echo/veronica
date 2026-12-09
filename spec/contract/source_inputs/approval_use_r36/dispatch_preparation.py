@@ -16,6 +16,10 @@ def _reference_text(value):
     return json.dumps(asdict(value), sort_keys=True, separators=(',', ':'))
 
 
+def _proof_bytes(value):
+    return json.dumps(value, ensure_ascii=False, sort_keys=True, separators=(',', ':')).encode('utf-8')
+
+
 @dataclass(frozen=True)
 class SourceProofs:
     applicability: bytes
@@ -33,12 +37,12 @@ def source_proof_message(request, observation, role):
     data = {
         'profile': 'r36-dispatch-source-proof-fixture-v1',
         'role': role,
-        'request_digest': hashlib.sha256(_reference_text(request).encode('ascii')).hexdigest(),
+        'request_digest': hashlib.sha256(_proof_bytes(asdict(request))).hexdigest(),
         'use': asdict(observation.use),
         'source_order': asdict(observation.source_order),
         'assertion': asdict(assertion),
     }
-    return json.dumps(data, sort_keys=True, separators=(',', ':')).encode('ascii')
+    return _proof_bytes(data)
 
 
 class LocalOADRegistry(Registry):
@@ -51,12 +55,15 @@ class LocalOADRegistry(Registry):
         self._store = store
         self._selected_use = selected_use
         self._verify_source = verify_source
+        self._checking_sources = False
 
     def begin(self, request, *, expected_observation=None, observed=None, source_proofs=None):
         return self.apply(request, expected_observation=expected_observation, observed=observed,
                           source_proofs=source_proofs)
 
     def apply(self, request, *, expected_observation=None, observed=None, source_proofs=None):
+        if self._checking_sources:
+            return self._result('dispatch-source-verification-in-progress')
         if type(request) is not Request:
             return self._result('malformed-dispatch-request')
         return self._apply(request, before_begin=partial(
@@ -85,20 +92,13 @@ class LocalOADRegistry(Registry):
         if selected.handling_policy is None:
             return self._result('oad-handling-applicability')
 
-        if type(source_proofs) is not SourceProofs or not callable(self._verify_source):
-            return self._result('dispatch-source-proof-unavailable')
-        for role, owner, proof in (
-            ('applicability', AUTHORIZATION, source_proofs.applicability),
-            ('handling', consumer.HANDLING_AUTHORITY, source_proofs.handling),
-        ):
-            if type(proof) is not bytes or not proof:
-                return self._result('dispatch-source-proof-unavailable')
-            try:
-                verified = self._verify_source(owner, source_proof_message(request, observed, role), proof)
-            except (LookupError, OSError, ValueError):
-                return self._result('dispatch-source-proof-unavailable')
-            if verified is not True:
-                return self._result('dispatch-source-proof-unverified')
+        self._checking_sources = True
+        try:
+            problem = self._source_proof_problem(request, observed, source_proofs)
+        finally:
+            self._checking_sources = False
+        if problem is not None:
+            return self._result(problem)
 
         try:
             after = self._store.check_oad_use(
@@ -108,4 +108,21 @@ class LocalOADRegistry(Registry):
             return self._result('dispatch-oad-history-unavailable')
         if after.state != 'revalidated' or after.cut_digest != check.cut_digest:
             return self._result('dispatch-oad-cut-changed')
+        return None
+
+    def _source_proof_problem(self, request, observed, source_proofs):
+        if type(source_proofs) is not SourceProofs or not callable(self._verify_source):
+            return 'dispatch-source-proof-unavailable'
+        for role, owner, proof in (
+            ('applicability', AUTHORIZATION, source_proofs.applicability),
+            ('handling', consumer.HANDLING_AUTHORITY, source_proofs.handling),
+        ):
+            if type(proof) is not bytes or not proof:
+                return 'dispatch-source-proof-unavailable'
+            try:
+                verified = self._verify_source(owner, source_proof_message(request, observed, role), proof)
+            except (LookupError, OSError, ValueError):
+                return 'dispatch-source-proof-unavailable'
+            if verified is not True:
+                return 'dispatch-source-proof-unverified'
         return None

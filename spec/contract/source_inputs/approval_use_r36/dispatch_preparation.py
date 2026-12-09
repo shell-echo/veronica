@@ -1,6 +1,6 @@
 """Compose an exact local OAD check with the bounded BP04 attempt journal."""
 
-from dataclasses import asdict, dataclass
+from dataclasses import asdict
 from functools import partial
 import hashlib
 import json
@@ -33,13 +33,6 @@ def source_read_requests(request, observation, scope):
     ))
 
 
-@dataclass(frozen=True)
-class SourceProofs:
-    applicability: bytes
-    handling: bytes
-    admissions: tuple[dispatch_source_access.AdmissionProofs, ...] = ()
-
-
 def source_proof_message(request, observation, role, trust_cut, admission):
     """Encode a fixture assertion for one original owner and one exact begin request."""
     if role == 'applicability':
@@ -65,7 +58,8 @@ class LocalOADRegistry(Registry):
     """Check the selected OAD before recording each fresh capability attempt."""
 
     def __init__(self, inputs, *, store, selected_use, source_trust=None, read_trust=None,
-                 read_scope=None, read_admission=None, admission_trust=None, verify_source=None):
+                 read_scope=None, read_admission=None, admission_trust=None,
+                 read_source=None, verify_source=None):
         super().__init__(inputs)
         if type(store) is not ReservationStore or not consumer.valid_use(selected_use):
             raise ValueError('typed-local-oad-selection')
@@ -76,23 +70,24 @@ class LocalOADRegistry(Registry):
         self._read_scope = read_scope
         self._read_admission = read_admission
         self._admission_trust = admission_trust
+        self._read_source = read_source
         self._verify_source = verify_source
         self._checking_sources = False
 
-    def begin(self, request, *, expected_observation=None, observed=None, source_proofs=None):
+    def begin(self, request, *, expected_observation=None, observed=None, admission_proofs=None):
         return self.apply(request, expected_observation=expected_observation, observed=observed,
-                          source_proofs=source_proofs)
+                          admission_proofs=admission_proofs)
 
-    def apply(self, request, *, expected_observation=None, observed=None, source_proofs=None):
+    def apply(self, request, *, expected_observation=None, observed=None, admission_proofs=None):
         if self._checking_sources:
             return self._result('dispatch-source-verification-in-progress')
         if type(request) is not Request:
             return self._result('malformed-dispatch-request')
         return self._apply(request, before_begin=partial(
-            self._check_oad, request, expected_observation, observed, source_proofs,
+            self._check_oad, request, expected_observation, observed, admission_proofs,
         ))
 
-    def _check_oad(self, request, expected_observation, observed, source_proofs):
+    def _check_oad(self, request, expected_observation, observed, admission_proofs):
         selected = self._selected_use
         lineage = tuple((name, _reference_text(getattr(selected.boundary, name))) for name in LINEAGE)
         if (request.operation_kind != 'capability-invocation'
@@ -116,7 +111,7 @@ class LocalOADRegistry(Registry):
 
         self._checking_sources = True
         try:
-            problem = self._source_proof_problem(request, observed, source_proofs)
+            problem = self._source_proof_problem(request, observed, admission_proofs)
         finally:
             self._checking_sources = False
         if problem is not None:
@@ -132,10 +127,8 @@ class LocalOADRegistry(Registry):
             return self._result('dispatch-oad-cut-changed')
         return None
 
-    def _source_proof_problem(self, request, observed, source_proofs):
-        if type(source_proofs) is not SourceProofs or not callable(self._verify_source):
-            return 'dispatch-source-proof-unavailable'
-        if not all(type(tag) is bytes and tag for tag in (source_proofs.applicability, source_proofs.handling)):
+    def _source_proof_problem(self, request, observed, admission_proofs):
+        if not callable(self._verify_source) or not callable(self._read_source):
             return 'dispatch-source-proof-unavailable'
         if (not callable(self._read_trust)
                 or not dispatch_trust.valid_selection(self._source_trust, observed.use.boundary)):
@@ -155,7 +148,7 @@ class LocalOADRegistry(Registry):
             return 'dispatch-source-read-unavailable'
         if not dispatch_source_access.distinct_admissions(admissions):
             return 'dispatch-source-read-unavailable'
-        if not dispatch_source_access.valid_proofs(source_proofs.admissions):
+        if not dispatch_source_access.valid_proofs(admission_proofs):
             return 'dispatch-read-proof-unavailable'
         if not dispatch_trust.valid_bindings(self._admission_trust, observed.use.boundary,
                                             dispatch_source_access.ADMISSION_OWNERS):
@@ -163,25 +156,36 @@ class LocalOADRegistry(Registry):
         admission_cuts = self._trust_cuts(self._admission_trust, request.now)
         if admission_cuts is None:
             return 'dispatch-read-trust-unavailable'
-        problem = self._admission_proof_problem(admissions, source_proofs.admissions, admission_cuts, cuts)
+        problem = self._admission_proof_problem(admissions, admission_proofs, admission_cuts, cuts)
         if problem is not None:
             return problem
-        try:
-            for (role, owner), cut, admission in zip(dispatch_trust.SOURCE_ROLES, cuts, admissions):
+        for (role, owner), cut, admission in zip(dispatch_trust.SOURCE_ROLES, cuts, admissions):
+            problem = self._source_drift(reads, request.now, observed, admissions, admission_cuts, cuts)
+            if problem is not None:
+                return problem
+            try:
                 message = source_proof_message(request, observed, role, cut, admission)
-                if self._verify_source(owner, cut.binding.material, message, getattr(source_proofs, role)) is not True:
+                response = self._read_source(admission.request, admission.disclosure.subject, cut.checkpoint)
+                if response is None:
+                    return 'dispatch-source-proof-unavailable'
+                if not dispatch_source_access.valid_response(response, admission, cut.checkpoint, message):
+                    return 'dispatch-source-response-mismatch'
+                if self._verify_source(owner, cut.binding.material, response.payload, response.proof) is not True:
                     return 'dispatch-source-proof-unverified'
-        except (LookupError, OSError, ValueError):
-            return 'dispatch-source-proof-unavailable'
+            except (LookupError, OSError, ValueError):
+                return 'dispatch-source-proof-unavailable'
+        return self._source_drift(reads, request.now, observed, admissions, admission_cuts, cuts)
+
+    def _source_drift(self, reads, now, observed, admissions, admission_cuts, cuts):
         try:
-            reads_stable = self._read_admissions(reads, request.now, observed) == admissions
+            reads_stable = self._read_admissions(reads, now, observed) == admissions
         except (LookupError, OSError, ValueError):
             reads_stable = False
         if not reads_stable:
             return 'dispatch-source-read-changed'
-        if self._trust_cuts(self._admission_trust, request.now) != admission_cuts:
+        if self._trust_cuts(self._admission_trust, now) != admission_cuts:
             return 'dispatch-read-trust-changed'
-        if self._trust_cuts(self._source_trust, request.now) != cuts:
+        if self._trust_cuts(self._source_trust, now) != cuts:
             return 'dispatch-source-trust-changed'
         return None
 

@@ -1,5 +1,8 @@
 # C2/C3当前收口路径
 
+[CT534 r36 派发证据的受保护读取](../CT534_R36_DISPATCH_SOURCE_DISCLOSURE.md)
+`in_progress`（有限 C3）。准入认证后逐次核对两个来源的返回字节。
+
 [CT533 r36 派发读取准入的独立认证](../CT533_R36_DISPATCH_READ_ATTESTATIONS.md)
 `accepted`（有限 C3）。分别核两条读取准入各四项的合成证明。
 后继核实际披露及动作边界所需的选择、来源与证据。

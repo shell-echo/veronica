@@ -131,6 +131,9 @@ Handling 的普通读取前置，分别核读方、读取决策和原 owner 披�
 [CT533](../CT533_R36_DISPATCH_READ_ATTESTATIONS.md) 对同一原父分别认证两条
 读取链的四项合成观察，使用独立选择的材料和当前信任 cut。
 
+[CT534](../CT534_R36_DISPATCH_SOURCE_DISCLOSURE.md) 对同一原父接入两个合成
+读取适配器调用，核读取前置、返回上下文及证据字节。
+
 ## CT460 有限额度、控制与干预
 
 member04 与 ADR-BP03-002-R2 共同约束下面的发行及消费关系。ADR Context

@@ -56,6 +56,23 @@ class AdmissionProofs:
     disclosure: bytes
 
 
+@dataclass(frozen=True)
+class SourceResponse:
+    request: ReadRequest
+    disclosure: a.Ref
+    trust_checkpoint: a.Ref
+    payload: bytes
+    proof: bytes
+
+
+def valid_response(response, admission, checkpoint, payload):
+    return (type(response) is SourceResponse and _matches_request(response.request, admission.request)
+            and a._ref(response.disclosure) and response.disclosure == admission.disclosure.subject
+            and a._ref(response.trust_checkpoint) and response.trust_checkpoint == checkpoint
+            and type(response.payload) is bytes and response.payload == payload
+            and type(response.proof) is bytes and bool(response.proof))
+
+
 def valid_proofs(proofs):
     return (type(proofs) is tuple and len(proofs) == 2
             and all(type(bundle) is AdmissionProofs and all(type(getattr(bundle, role)) is bytes

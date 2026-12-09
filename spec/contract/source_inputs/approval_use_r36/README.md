@@ -241,7 +241,7 @@ authentication remain downstream validation work.
 [CT529](../../../../plans/CT529_R36_OAD_HANDLING_APPLICABILITY.md)
 
 Construct the registry with an independent `verify_source(owner, material,
-message, proof)` and supply `SourceProofs` for each new `begin`. The two fixture messages
+message, proof)` and supply the read admission proofs for each new `begin`. The two fixture messages
 commit the exact request, selected use, source ordering reference, and the
 respective policy or Handling assertion in strict UTF-8. The verifier uses the BP03 owner for
 applicability and the Data Handling Authority for Handling. Both results must be
@@ -279,8 +279,8 @@ admission evidence and enforce protected disclosure at the source.
 [CT532](../../../../plans/CT532_R36_DISPATCH_SOURCE_READ_ADMISSION.md)
 
 Select `admission_trust` independently for Lineage, the Data Handling
-Authority and BP03, in that order. Pass two `AdmissionProofs` bundles with
-`SourceProofs`, one for each read. Each bundle covers the reader, read Handling,
+Authority and BP03, in that order. Pass two `AdmissionProofs` bundles in
+`admission_proofs`, one for each read. Each bundle covers the reader, read Handling,
 read OAD, and original owner's disclosure separately. The disclosure uses the
 trust binding for that original owner. The registry verifies all eight proofs
 using the selected current trust cuts before verifying the two source proofs.
@@ -288,6 +288,17 @@ It rereads the admission and source trust cuts before recording an attempt.
 The tests use separate fixture HMAC keys and the same verification adapter.
 
 [CT533](../../../../plans/CT533_R36_DISPATCH_READ_ATTESTATIONS.md)
+
+Supply `read_source(request, disclosure, checkpoint)` to resolve each proof.
+The registry checks both read admissions and current trust before each call.
+The source adapter returns a `SourceResponse` containing the exact read request,
+disclosure, trust checkpoint, payload bytes, and signature. The registry compares
+the returned context and bytes against the selected current observation before
+verification. Each retry performs fresh reads. History replay returns the original
+attempt directly. The fixture uses local in-memory responses. The application
+must enforce disclosure at each original source and revalidate the actual action.
+
+[CT534](../../../../plans/CT534_R36_DISPATCH_SOURCE_DISCLOSURE.md)
 
 The journal checks its original dispatch and retry premises before consulting
 the local store. Missing observations, a changed selection, a blocked local

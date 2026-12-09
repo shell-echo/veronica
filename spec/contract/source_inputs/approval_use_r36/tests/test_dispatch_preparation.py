@@ -12,9 +12,9 @@ from test_allocation import ref
 sys.path.insert(0, str(Path(__file__).resolve().parents[2] / 'dispatch_r36'))
 try:
     from dispatch import AuthorityInputs, LINEAGE, Reconciliation, Registry, Request
-    from dispatch_preparation import LocalOADRegistry, SourceProofs, source_proof_message, source_read_requests
+    from dispatch_preparation import LocalOADRegistry, source_proof_message, source_read_requests
     from dispatch_source_access import (
-        ADMISSION_ROLES, DISCLOSURE, READER, AdmissionProofs, ReadAdmission, ReadScope,
+        ADMISSION_ROLES, DISCLOSURE, READER, AdmissionProofs, ReadAdmission, ReadScope, SourceResponse,
         admission_proof_message, decision_digest, observation_digest,
     )
     from dispatch_trust import TRUST_BINDING, TRUST_CHECKPOINT, VERIFICATION_MATERIAL, TrustBinding, TrustCut
@@ -44,6 +44,10 @@ class DispatchPreparationTests(unittest.TestCase):
         self.store = self.fixture.store
         _, self.arguments = self.fixture.issue_with_handling()
         self.use = self.arguments.pop('use')
+        self.responses = {}
+
+    def read_source(self, request, disclosure, checkpoint):
+        return self.responses.get((request, disclosure, checkpoint))
 
     @staticmethod
     def trust_bindings(use):
@@ -89,7 +93,8 @@ class DispatchPreparationTests(unittest.TestCase):
                              handling.subject, authorization.subject, now, 'allowed', 'authorized', 'allowed')
 
     def prepare(self, *, use=None, verify_source=True, read_trust=True, source_trust=True,
-                read_admission=True, read_scope=True, admission_trust=True, verify_admission=True, **changes):
+                read_admission=True, read_scope=True, admission_trust=True, verify_admission=True,
+                read_source=True, **changes):
         use = self.use if use is None else use
         selected = dict(
             operation_ref=reference(use.boundary.operation), operation_kind='capability-invocation',
@@ -120,6 +125,7 @@ class DispatchPreparationTests(unittest.TestCase):
         registry = LocalOADRegistry(inputs, store=self.store, selected_use=use, source_trust=trust,
                                     read_trust=read, read_scope=scope, read_admission=admission,
                                     admission_trust=read_trust_selection,
+                                    read_source=self.read_source if read_source is True else read_source,
                                     verify_source=verify if verify_observation is not None else None)
         request = Request(**selected, command='begin', request_ref='begin/1', idempotency='begin/1',
                           expected_current=None, now=1)
@@ -134,7 +140,7 @@ class DispatchPreparationTests(unittest.TestCase):
             return False
         return hmac.compare_digest(hmac.digest(cls.keys[owner], message, 'sha256'), proof)
 
-    def proved(self, request, arguments=None, *, cuts=None, admissions=None, admission_cuts=None):
+    def proved(self, request, arguments=None, *, cuts=None, admissions=None, admission_cuts=None, source_tags=None):
         if arguments is None:
             arguments = self.arguments
         observation = arguments['observed']
@@ -152,14 +158,15 @@ class DispatchPreparationTests(unittest.TestCase):
                     for role, cut, key in zip(ADMISSION_ROLES, (*admission_cuts, source_cut),
                                               (*self.admission_keys.values(), self.keys[owner]))]
             read_proofs.append(AdmissionProofs(*tags))
-        proofs = SourceProofs(
-            hmac.digest(self.keys['BP03 Authorization Authority'],
-                        source_proof_message(request, observation, 'applicability', cuts[0], admissions[0]), 'sha256'),
-            hmac.digest(self.keys['Data Handling Authority'],
-                        source_proof_message(request, observation, 'handling', cuts[1], admissions[1]), 'sha256'),
-            tuple(read_proofs),
-        )
-        return arguments | {'source_proofs': proofs}
+        responses = []
+        for role, key, admission, cut in zip(('applicability', 'handling'), self.keys.values(), admissions, cuts):
+            payload = source_proof_message(request, observation, role, cut, admission)
+            proof = hmac.digest(key, payload, 'sha256') if source_tags is None else source_tags[len(responses)]
+            slot = admission.request, admission.disclosure.subject, cut.checkpoint
+            self.responses[slot] = SourceResponse(*slot, payload, proof)
+            responses.append(self.responses[slot])
+        self.last_responses = tuple(responses)
+        return arguments | {'admission_proofs': tuple(read_proofs)}
 
     def test_new_attempt_composes_two_checks_without_granting_an_effect(self):
         registry, request = self.prepare()
@@ -174,27 +181,35 @@ class DispatchPreparationTests(unittest.TestCase):
         self.assertEqual(self.local.snapshot(), before)
 
     def test_each_source_proof_must_verify_under_its_original_owner(self):
-        registry, request = self.prepare()
+        alter = lambda response: response
+
+        def read(request, disclosure, checkpoint):
+            return alter(self.read_source(request, disclosure, checkpoint))
+
+        registry, request = self.prepare(read_source=read)
         valid = self.proved(request)
-        proofs = valid['source_proofs']
+        policy, handling = self.last_responses
         before = registry.knowledge(), self.local.snapshot()
 
-        for evidence, reason in (
-            (None, 'dispatch-source-proof-unavailable'),
-            (replace(proofs, handling=b''), 'dispatch-source-proof-unavailable'),
-            (replace(proofs, applicability=b'wrong'), 'dispatch-source-proof-unverified'),
-            (replace(proofs, handling=b'wrong'), 'dispatch-source-proof-unverified'),
-            (replace(proofs, applicability=proofs.handling, handling=proofs.applicability),
+        for alter, reason in (
+            (lambda _: None, 'dispatch-source-proof-unavailable'),
+            (lambda response: replace(response, proof=b''), 'dispatch-source-response-mismatch'),
+            (lambda response: replace(response, proof=b'wrong') if response == policy else response,
+             'dispatch-source-proof-unverified'),
+            (lambda response: replace(response, proof=b'wrong') if response == handling else response,
+             'dispatch-source-proof-unverified'),
+            (lambda response: replace(response, proof=handling.proof) if response == policy else response,
              'dispatch-source-proof-unverified'),
         ):
-            with self.subTest(reason=reason, evidence=evidence):
-                result = registry.begin(request, **(valid | {'source_proofs': evidence}))
+            with self.subTest(reason=reason, alter=alter):
+                result = registry.begin(request, **valid)
                 self.assertEqual(result.reason, reason)
                 self.assertFalse(result.attempt_created)
                 self.assertEqual((registry.knowledge(), self.local.snapshot()), before)
 
         unavailable, _ = self.prepare(verify_source=None)
         self.assertEqual(unavailable.begin(request, **valid).reason, 'dispatch-source-proof-unavailable')
+        alter = lambda response: response
         self.assertTrue(registry.begin(request, **valid).attempt_created)
 
     def test_source_proofs_need_both_independent_current_trust_cuts(self):
@@ -249,6 +264,7 @@ class DispatchPreparationTests(unittest.TestCase):
 
                 registry, request = self.prepare(read_trust=read, verify_source=verify)
                 original = self.proved(request)
+                old_tags = tuple(response.proof for response in self.last_responses)
                 before = registry.knowledge(), self.local.snapshot()
                 rotate_during_verification = True
                 self.assertEqual(registry.begin(request, **original).reason, 'dispatch-source-trust-changed')
@@ -257,12 +273,12 @@ class DispatchPreparationTests(unittest.TestCase):
                 rotate_during_verification = False
                 self.assertEqual(registry.begin(request, **original).reason, 'dispatch-read-proof-unverified')
                 self.assertEqual((registry.knowledge(), self.local.snapshot()), before)
-                refreshed = self.proved(request, cuts=tuple(read(binding, request.now) for binding in selected))
-                stale_source = replace(original['source_proofs'], admissions=refreshed['source_proofs'].admissions)
-                self.assertEqual(registry.begin(request, **(refreshed | {'source_proofs': stale_source})).reason,
+                current_cuts = tuple(read(binding, request.now) for binding in selected)
+                stale_source = self.proved(request, cuts=current_cuts, source_tags=old_tags)
+                self.assertEqual(registry.begin(request, **stale_source).reason,
                                  'dispatch-source-proof-unverified')
                 self.assertEqual((registry.knowledge(), self.local.snapshot()), before)
-                self.assertTrue(registry.begin(request, **refreshed).attempt_created)
+                self.assertTrue(registry.begin(request, **self.proved(request, cuts=current_cuts)).attempt_created)
 
     def test_trust_reread_requires_a_typed_validity_interval(self):
         calls = 0
@@ -323,32 +339,95 @@ class DispatchPreparationTests(unittest.TestCase):
 
     def test_each_read_authority_must_attest_before_source_verification(self):
         source_calls = []
+        reads = []
 
         def verify_observation(*values):
             source_calls.append(values[0])
             return self.verify_source(*values)
 
-        registry, request = self.prepare(verify_source=verify_observation)
+        def read(request, disclosure, checkpoint):
+            reads.append(request.target.issuer)
+            return self.read_source(request, disclosure, checkpoint)
+
+        registry, request = self.prepare(verify_source=verify_observation, read_source=read)
         valid = self.proved(request)
-        proofs = valid['source_proofs']
+        proofs = valid['admission_proofs']
         before = registry.knowledge(), self.local.snapshot()
-        for index, bundle in enumerate(proofs.admissions):
-            other_bundle = proofs.admissions[1 - index]
+        for index, bundle in enumerate(proofs):
+            other_bundle = proofs[1 - index]
             for role in ADMISSION_ROLES:
                 for tag, reason in ((b'', 'dispatch-read-proof-unavailable'),
                                     (getattr(other_bundle, role), 'dispatch-read-proof-unverified')):
                     with self.subTest(index=index, role=role, reason=reason):
-                        admissions = list(proofs.admissions)
+                        admissions = list(proofs)
                         admissions[index] = replace(bundle, **{role: tag})
-                        altered = replace(proofs, admissions=tuple(admissions))
-                        result = registry.begin(request, **(valid | {'source_proofs': altered}))
+                        result = registry.begin(request, **(valid | {'admission_proofs': tuple(admissions)}))
                         self.assertEqual(result.reason, reason)
                         self.assertFalse(result.attempt_created)
                         self.assertEqual((registry.knowledge(), self.local.snapshot()), before)
                         self.assertEqual(source_calls, [])
+                        self.assertEqual(reads, [])
 
         self.assertTrue(registry.begin(request, **valid).attempt_created)
         self.assertEqual(source_calls, list(self.keys))
+        self.assertEqual(reads, list(self.keys))
+
+    def test_source_response_must_match_its_read_and_exact_bytes(self):
+        alter = lambda response: response
+
+        def read(request, disclosure, checkpoint):
+            response = self.read_source(request, disclosure, checkpoint)
+            return response if request.target.issuer == 'BP03 Authorization Authority' else alter(response)
+
+        registry, request = self.prepare(read_source=read)
+        arguments = self.proved(request)
+        policy, _ = self.last_responses
+        before = registry.knowledge(), self.local.snapshot()
+        for alter in (
+            lambda response: replace(response, request=policy.request),
+            lambda response: replace(response, disclosure=policy.disclosure),
+            lambda response: replace(response, trust_checkpoint=replace(response.trust_checkpoint, revision='other')),
+            lambda response: replace(response, payload=response.payload + b' '),
+        ):
+            with self.subTest(alter=alter):
+                result = registry.begin(request, **arguments)
+                self.assertEqual(result.reason, 'dispatch-source-response-mismatch')
+                self.assertEqual((registry.knowledge(), self.local.snapshot()), before)
+
+        alter = lambda response: response
+        self.assertTrue(registry.begin(request, **arguments).attempt_created)
+
+    def test_disclosure_drift_between_reads_stops_the_second_source(self):
+        reads = []
+        revoke = True
+
+        def read_admission(request, now):
+            admission = self.read_admission(request, now)
+            if reads and revoke and request.target.issuer == 'Data Handling Authority':
+                return replace(admission, disclosure_outcome='denied')
+            return admission
+
+        def read_source(request, disclosure, checkpoint):
+            reads.append(request.target.issuer)
+            return self.read_source(request, disclosure, checkpoint)
+
+        registry, request = self.prepare(read_admission=read_admission, read_source=read_source)
+        arguments = self.proved(request)
+        before = registry.knowledge(), self.local.snapshot()
+        self.assertEqual(registry.begin(request, **arguments).reason, 'dispatch-source-read-changed')
+        self.assertEqual(reads, ['BP03 Authorization Authority'])
+        self.assertEqual((registry.knowledge(), self.local.snapshot()), before)
+
+        revoke = False
+        reads.clear()
+        accepted = registry.begin(request, **arguments)
+        self.assertTrue(accepted.attempt_created)
+        self.assertEqual(reads, list(self.keys))
+        reads.clear()
+        replay = registry.begin(request)
+        self.assertEqual(replay.attempt_ref, accepted.attempt_ref)
+        self.assertFalse(replay.attempt_created)
+        self.assertEqual(reads, [])
 
     def test_read_attestation_requires_independent_current_trust_on_both_reads(self):
         selected = self.admission_bindings(self.use)
@@ -444,6 +523,7 @@ class DispatchPreparationTests(unittest.TestCase):
 
         registry, request = self.prepare(read_admission=read, verify_source=verify)
         valid = self.proved(request)
+        old_tags = tuple(response.proof for response in self.last_responses)
         before = registry.knowledge(), self.local.snapshot()
         self.assertEqual(registry.begin(request, **valid).reason, 'dispatch-source-read-changed')
         during_verification = False
@@ -451,16 +531,16 @@ class DispatchPreparationTests(unittest.TestCase):
         self.assertEqual((registry.knowledge(), self.local.snapshot()), before)
         reads = source_read_requests(request, self.arguments['observed'], self.read_scope)
         admitted = tuple(read(item, request.now) for item in reads)
-        refreshed = self.proved(request, admissions=admitted)
-        stale_source = replace(valid['source_proofs'], admissions=refreshed['source_proofs'].admissions)
-        self.assertEqual(registry.begin(request, **(refreshed | {'source_proofs': stale_source})).reason,
+        stale_source = self.proved(request, admissions=admitted, source_tags=old_tags)
+        self.assertEqual(registry.begin(request, **stale_source).reason,
                          'dispatch-source-proof-unverified')
         self.assertEqual((registry.knowledge(), self.local.snapshot()), before)
-        self.assertTrue(registry.begin(request, **refreshed).attempt_created)
+        self.assertTrue(registry.begin(request, **self.proved(request, admissions=admitted)).attempt_created)
 
     def test_matching_handling_observations_cannot_reuse_proof_after_ref_drift(self):
         registry, request = self.prepare()
         valid = self.proved(request)
+        old_tags = tuple(response.proof for response in self.last_responses)
         old = valid['observed']
         current = old.handling.current
         changed = replace(current, observation=replace(current.observation, revision='different-observation'))
@@ -473,9 +553,8 @@ class DispatchPreparationTests(unittest.TestCase):
         self.assertEqual(result.reason, 'dispatch-read-proof-unverified')
         self.assertFalse(result.attempt_created)
         self.assertEqual((registry.knowledge(), self.local.snapshot()), before)
-        refreshed = self.proved(request, {'expected_observation': drifted, 'observed': drifted})
-        stale_source = replace(valid['source_proofs'], admissions=refreshed['source_proofs'].admissions)
-        self.assertEqual(registry.begin(request, **(refreshed | {'source_proofs': stale_source})).reason,
+        stale_source = self.proved(request, {'expected_observation': drifted, 'observed': drifted}, source_tags=old_tags)
+        self.assertEqual(registry.begin(request, **stale_source).reason,
                          'dispatch-source-proof-unverified')
         self.assertEqual((registry.knowledge(), self.local.snapshot()), before)
 
@@ -705,14 +784,14 @@ class DispatchPreparationTests(unittest.TestCase):
         self.assertFalse(rejected.attempt_created)
         self.assertEqual((registry.knowledge(), self.local.snapshot()), before)
         first_proofs = self.proved(request)
+        old_tags = tuple(response.proof for response in self.last_responses)
         self.assertEqual(registry.begin(retry, **first_proofs).reason, 'dispatch-read-proof-unverified')
         self.assertEqual((registry.knowledge(), self.local.snapshot()), before)
-        refreshed = self.proved(retry)
-        stale_source = replace(first_proofs['source_proofs'], admissions=refreshed['source_proofs'].admissions)
-        self.assertEqual(registry.begin(retry, **(refreshed | {'source_proofs': stale_source})).reason,
+        stale_source = self.proved(retry, source_tags=old_tags)
+        self.assertEqual(registry.begin(retry, **stale_source).reason,
                          'dispatch-source-proof-unverified')
         self.assertEqual((registry.knowledge(), self.local.snapshot()), before)
-        self.assertTrue(registry.begin(retry, **refreshed).attempt_created)
+        self.assertTrue(registry.begin(retry, **self.proved(retry)).attempt_created)
 
     def test_finite_approval_history_and_watermarks_keep_the_first_consumption(self):
         issuer = self.local.fixture.fixture.fixture

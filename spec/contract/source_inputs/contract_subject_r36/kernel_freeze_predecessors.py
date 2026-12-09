@@ -304,6 +304,7 @@ def compare_freeze_predecessors(gate, selected, observed, inputs, *, reader, lin
         records.extend((source.result, source.current, source.context, source.evidence.manifest, source.evidence.bundle))
 
     observed_records = {}
+    observed_heads = {}
     for frame in frames:
         referenced = (frame.policy, frame.request, frame.handling, frame.authorization)
         for record in referenced:
@@ -313,6 +314,12 @@ def compare_freeze_predecessors(gate, selected, observed, inputs, *, reader, lin
         records.append((*referenced, frame.cut))
     if not _consistent_versions(_references(tuple(records))):
         return Result('unresolved', 'freeze-predecessor-version-conflict')
+    for frame in frames:
+        policy = frame.policy
+        binding = (policy.reference.owner, policy.reference.identity, policy.artifact_class)
+        head = (policy.reference, frame.request.checkpoint)
+        if observed_heads.setdefault(binding, head) != head:
+            return Result('unresolved', 'freeze-predecessor-trust-head-conflict')
     if any(_read_policy(frame.store, frame.policy, frame.request, now) is None for frame in frames):
         return Result('unresolved', 'freeze-predecessor-trust-changed')
     return Result('revalidated', 'freeze-predecessors-fixture-only')

@@ -86,7 +86,7 @@ class FreezePredecessorTest(unittest.TestCase):
 
     def slot(self, name, subject, scope, predecessors, *, starts_at, state='current', outcome='passed', observed_at=20,
              expires_at=24, wrong_issuer=False, wrong_verdict=False, omit_evidence=False, evidence_override=None,
-             changed_evidence_field=None, conflicting_policy=False):
+             changed_evidence_field=None, policy_conflict=None):
         gate = self.definition(name)
         d = gate.definition
         context = EvidenceContext(ref('Fixture Environment', f'{name}-environment'),
@@ -139,7 +139,7 @@ class FreezePredecessorTest(unittest.TestCase):
         proof.reader, proof.lineage = self.reader, self.lineage
         proof.secrets, proof.store_by_class = {}, {}
         proof.policy_for = lambda artifact_class, signer: self.policy_for(
-            proof, name, artifact_class, signer, conflicting_policy
+            proof, name, artifact_class, signer, policy_conflict
         )
 
         def frame(artifact_class, reference, signer):
@@ -161,16 +161,19 @@ class FreezePredecessorTest(unittest.TestCase):
         return PredecessorInput(gate, result.reference, result, current.reference, current, result_frame,
                                 current_frame, context, evidence if evidence_override is None else evidence_override)
 
-    def policy_for(self, proof, gate, artifact_class, signer, conflicting_policy):
+    def policy_for(self, proof, gate, artifact_class, signer, policy_conflict):
         if artifact_class not in proof.store_by_class:
             namespace = f'{gate}-{artifact_class}'
             identity = namespace
-            if conflicting_policy and artifact_class == 'freeze-result':
+            if policy_conflict is not None and artifact_class == 'freeze-result':
                 identity = 'ContractArtifactGate-freeze-result'
+            reference = ref(proof.authority.owner, identity)
+            if identity != namespace and policy_conflict == 'different-head':
+                reference = replace(reference, revision='2')
             key = ref('Fixture Key Custodian', namespace + '-key')
             proof.secrets[key] = bytes([len(proof.secrets) + 1]) * 32
             policy = TrustPolicy(
-                ref(proof.authority.owner, identity), artifact_class, proof.evaluation.scope, signer,
+                reference, artifact_class, proof.evaluation.scope, signer,
                 'fixture-hmac-sha256', key, ref(key.owner, namespace + '-verify'), proof.bp03,
                 ref(proof.authority.owner, 'revocation-rule'), 10, 80,
             )
@@ -269,12 +272,20 @@ class FreezePredecessorTest(unittest.TestCase):
                            reason='freeze-predecessor-verdict-evidence')
 
     def test_same_policy_identity_cannot_resolve_to_two_current_payloads(self):
-        inputs = self.compose(self.kernel, change_slot=1, conflicting_policy=True)
+        inputs = self.compose(self.kernel, change_slot=1, policy_conflict='same-reference')
         contract_policy = inputs[0].result_frame.policy
         lock_policy = inputs[1].result_frame.policy
         self.assertEqual(contract_policy.reference, lock_policy.reference)
         self.assertNotEqual(contract_policy.scope, lock_policy.scope)
         self.check(inputs=inputs, reason='freeze-predecessor-record-conflict')
+
+    def test_independent_current_snapshots_cannot_claim_two_heads_for_one_policy(self):
+        inputs = self.compose(self.kernel, change_slot=1, policy_conflict='different-head')
+        contract_ref = inputs[0].result_frame.policy.reference
+        lock_ref = inputs[1].result_frame.policy.reference
+        self.assertEqual((contract_ref.owner, contract_ref.identity), (lock_ref.owner, lock_ref.identity))
+        self.assertNotEqual(contract_ref.revision, lock_ref.revision)
+        self.check(inputs=inputs, reason='freeze-predecessor-trust-head-conflict')
 
     def test_zero_target_declaration_must_be_explicit(self):
         declaration = self.kernel.qualification.declaration

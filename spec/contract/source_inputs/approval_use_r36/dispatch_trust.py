@@ -29,17 +29,21 @@ class TrustCut:
     disposition: str
 
 
+def _valid_binding(binding, boundary, owner):
+    return (
+        type(binding) is TrustBinding and a._ref(binding.reference, a.AUTHORIZATION, TRUST_BINDING)
+        and a._ref(binding.material, owner, VERIFICATION_MATERIAL)
+        and a._boundary(binding.boundary) and binding.boundary == boundary
+        and type(binding.valid_from) is int and type(binding.expires_at) is int
+        and 0 <= binding.valid_from < binding.expires_at
+    )
+
+
 def valid_selection(bindings, boundary):
     if type(bindings) is not tuple or len(bindings) != len(SOURCE_ROLES):
         return False
     for binding, (_, owner) in zip(bindings, SOURCE_ROLES):
-        if not (
-            type(binding) is TrustBinding and a._ref(binding.reference, a.AUTHORIZATION, TRUST_BINDING)
-            and a._ref(binding.material, owner, VERIFICATION_MATERIAL)
-            and a._boundary(binding.boundary) and binding.boundary == boundary
-            and type(binding.valid_from) is int and type(binding.expires_at) is int
-            and 0 <= binding.valid_from < binding.expires_at
-        ):
+        if not _valid_binding(binding, boundary, owner):
             return False
     return bindings[0].reference.identity != bindings[1].reference.identity
 
@@ -48,7 +52,9 @@ def read_current(binding, now, read_trust):
     if not binding.valid_from <= now < binding.expires_at:
         return None
     cut = read_trust(binding, now)
-    if (type(cut) is not TrustCut or type(cut.binding) is not TrustBinding or cut.binding != binding
+    if (type(cut) is not TrustCut
+            or not _valid_binding(cut.binding, binding.boundary, binding.material.issuer)
+            or cut.binding != binding
             or not a._ref(cut.checkpoint, a.AUTHORIZATION, TRUST_CHECKPOINT)
             or type(cut.observed_at) is not int or cut.observed_at != now
             or type(cut.disposition) is not str or cut.disposition != 'current'):

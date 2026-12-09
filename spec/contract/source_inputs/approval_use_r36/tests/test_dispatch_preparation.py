@@ -191,6 +191,26 @@ class DispatchPreparationTests(unittest.TestCase):
                 refreshed = self.proved(request, cuts=tuple(read(binding, request.now) for binding in selected))
                 self.assertTrue(registry.begin(request, **refreshed).attempt_created)
 
+    def test_trust_reread_requires_a_typed_validity_interval(self):
+        calls = 0
+
+        def read(binding, now):
+            nonlocal calls
+            calls += 1
+            cut = self.read_trust(binding, now)
+            if calls == 4:
+                return replace(cut, binding=replace(binding, valid_from=True))
+            return cut
+
+        registry, request = self.prepare(read_trust=read)
+        before = registry.knowledge(), self.local.snapshot()
+
+        result = registry.begin(request, **self.proved(request))
+
+        self.assertEqual(result.reason, 'dispatch-source-trust-changed')
+        self.assertEqual((registry.knowledge(), self.local.snapshot()), before)
+        self.assertTrue(registry.begin(request, **self.proved(request)).attempt_created)
+
     def test_matching_handling_observations_cannot_reuse_proof_after_ref_drift(self):
         registry, request = self.prepare()
         valid = self.proved(request)

@@ -129,6 +129,10 @@ fixture uses this database read behind the CT543 admission and verification
 callbacks. The source owner, trusted database selection, and deployment trust
 configuration still require their corresponding verification.
 
+The local fixture admits up to 128 events per key and 131,072 bytes per event.
+At the event limit, the store can still read the valid current head and replay
+an exact historical request. Subsequent revisions require capacity to be available.
+
 Run the finite tests from the repository root using the existing CPython 3.13
 environment and default assertion mode.
 

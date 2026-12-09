@@ -1,7 +1,7 @@
 # C2/C3当前收口路径
 
 [CT544 r36 Workspace 内容安全决定的持久当前头](../CT544_R36_WORKSPACE_SAFETY_DECISION_HISTORY.md)
-`in_progress`（有限 C3）。核内容安全决定的本地提交、历史回放和受保护当前读取。
+`accepted`（有限 C3）。核内容安全决定的本地提交、历史回放和受保护当前读取。
 后继核 Context 来源实际查询、目标环境中原服务和信任配置及实际动作边界。
 
 [CT543 r36 Workspace 内容安全观察的受保护读取](../CT543_R36_WORKSPACE_SAFETY_SOURCE_READS.md)

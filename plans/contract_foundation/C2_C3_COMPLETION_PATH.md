@@ -1,7 +1,8 @@
 # C2/C3当前收口路径
 
 [CT532 r36 派发证据的普通读取准入](../CT532_R36_DISPATCH_SOURCE_READ_ADMISSION.md)
-`in_progress`（有限 C3）。两份原观察分别绑定读取前置和同一次派发请求。
+`accepted`（有限 C3）。两份合成观察分别绑定读取前置和同一次派发请求。
+下一步核独立认证的准入证据、原 owner 实际披露及动作边界。
 
 [CT531 r36 派发证明的当前签发信任](../CT531_R36_DISPATCH_SOURCE_TRUST.md)
 `accepted`（有限 C3）。分别绑定和复读政策与 Handling 的当前签发信任。

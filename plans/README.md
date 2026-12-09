@@ -1,7 +1,7 @@
 # 实施切片计划索引
 
 [CT532 r36 派发证据的普通读取准入](CT532_R36_DISPATCH_SOURCE_READ_ADMISSION.md)
-`in_progress`（有限 C3）。核政策及 Handling 观察各自的读取前置。
+`accepted`（有限 C3）。核政策及 Handling 观察各自的读取前置。
 
 [CT531 r36 派发证明的当前签发信任](CT531_R36_DISPATCH_SOURCE_TRUST.md)
 `accepted`（有限 C3）。分别选定和复读两条派发证明的当前信任。

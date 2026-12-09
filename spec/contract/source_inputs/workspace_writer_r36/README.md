@@ -111,7 +111,9 @@ and the complete native payload require their corresponding implementations.
 Supply `safety_reads` to exercise the protected source path. The pending
 merge selects separate Context and Content Safety reads. Both chains must
 pass reader, Handling, final authorization, and disclosure checks before any
-adapter call. Each signed response binds its query, disclosure, payload, and
+source adapter call. Each authority signs its current admission checkpoint
+and each successor binds the exact predecessor and its cut. Each signed
+response binds its query, disclosure, payload, and
 trust checkpoint. Admission and trust are read again before each disclosure
 and before a positive result. Time ticks are nonnegative integers through
 `2**63-1`. The test adapter and verifier exercise the protocol locally.

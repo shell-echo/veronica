@@ -16,7 +16,7 @@ class SafetySourceReadTests(unittest.TestCase):
         self.evidence_payloads = dict(zip(
             (merge.CONTEXT, 'Content Safety Authority'), reads.expected_payloads(self.fixture.safety_evidence),
         ))
-        self.access = reads.ReadAccess(self.read_trust, self.admission, self.read_source, self.verify)
+        self.access = reads.ReadAccess(self.read_trust, self.admission, self.read_current, self.read_source, self.verify)
 
     @staticmethod
     def sign(material, message):
@@ -54,8 +54,15 @@ class SafetySourceReadTests(unittest.TestCase):
             trust = self.read_trust(issuer, request)
             proof = self.sign(trust.material, reads.admission_message(request, role, record, trust))
             records.append(replace(record, proof=proof))
-            predecessor = subject
+            predecessor = record.source
         return tuple(records)
+
+    def read_current(self, request, admission):
+        issuer = admission.subject.issuer
+        checkpoint = refs.ref(issuer, 'ReadAdmissionCurrent', f'current-{admission.subject.identity.local_identity}')
+        current = reads.CurrentAdmission(admission, checkpoint, request.observed_at, 'current', b'')
+        return replace(current, proof=self.sign(self.read_trust(issuer, request).material,
+                                                reads.current_message(request, current, self.read_trust(issuer, request))))
 
     def read_source(self, request, disclosure, checkpoint):
         owner = request.targets[0].subject.issuer
@@ -109,6 +116,39 @@ class SafetySourceReadTests(unittest.TestCase):
 
         self.assert_read_unresolved(replace(self.access, read_trust=trust))
         self.assertEqual(self.calls, [merge.CONTEXT])
+
+    def test_revoked_disclosure_blocks_second_read_even_when_its_admission_proof_is_valid(self):
+        def current(query, admission):
+            original = self.read_current(query, admission)
+            if self.calls and admission.subject.issuer == 'Content Safety Authority':
+                return replace(original, state='revoked')
+            return original
+
+        self.assert_read_unresolved(replace(self.access, read_current=current))
+        self.assertEqual(self.calls, [merge.CONTEXT])
+
+    def test_reader_source_cut_is_a_required_predecessor_of_read_handling(self):
+        def admission(query):
+            reader, *decisions = self.admission(query)
+            cut = replace(reader.source.cut, revision='different-reader-cut')
+            changed = replace(reader, source=replace(reader.source, cut=cut))
+            trust = self.read_trust(changed.source.subject.issuer, query)
+            proof = self.sign(trust.material, reads.admission_message(query, 'reader', changed, trust))
+            return (replace(changed, proof=proof), *decisions)
+
+        self.assert_read_unresolved(replace(self.access, read_admission=admission))
+        self.assertEqual(self.calls, [])
+
+    def test_read_callback_cannot_reenter_the_protected_boundary(self):
+        def read_source(query, disclosure, checkpoint):
+            before = len(self.calls)
+            self.assert_read_unresolved(access)
+            self.assertEqual(len(self.calls), before)
+            return self.read_source(query, disclosure, checkpoint)
+
+        access = replace(self.access, read_source=read_source)
+        self.assertEqual(self.fixture.compare(safety_reads=access).state, 'revalidated')
+        self.assertEqual(self.calls, [merge.CONTEXT, 'Content Safety Authority'])
 
     def test_response_requires_exact_payload_disclosure_cut_and_signature(self):
         for field in ('payload', 'disclosure', 'trust_checkpoint', 'proof'):

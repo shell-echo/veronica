@@ -10,7 +10,8 @@
 签名顺序为仓内参照，接入选择了受保护来源的 Workspace 合并比较。两次普通读取分别绑定
 当次动作、读方、用途、表示、目的端点、环境、原目标引用与 cut。各自验 Lineage 读方、
 读取 Handling、读取 OAD 和原 owner 披露。读取链分别绑定其上游，不借用合并 Handling 或
-合并 OAD。两条准入通过后才取得 Context 及 Content Safety Authority 的归一化观察字节，
+合并 OAD。每项原发行者再签该准入的当次当前处置及 checkpoint，整个链绑定精确前驱及其 cut。
+两条准入通过后才取得 Context 及 Content Safety Authority 的归一化观察字节，
 逐字节核对预期观察、披露和原 owner 证明。读取前与验收前复查准入和信任。
 
 本片采用注入式本地适配器及验证材料，保留 CT542 纯观察比较入口。目标环境的信任配置、

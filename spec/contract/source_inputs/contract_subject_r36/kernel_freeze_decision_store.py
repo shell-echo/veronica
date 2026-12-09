@@ -26,6 +26,8 @@ from .subject import digest_bytes
 FORMAT = 'r36-kernel-freeze-decision-fixture-v1'
 ISSUE_PURPOSE = 'kernel-freeze-decision-issuance'
 HISTORY_PURPOSE = 'kernel-freeze-decision-history'
+REVOKE_PURPOSE = 'kernel-freeze-revocation'
+USE_PURPOSE = 'kernel-freeze-current-use'
 MAX_EVENTS = 128
 MAX_RECORD = 32_768
 
@@ -68,6 +70,26 @@ class FreezeCommand:
     issued_at: int
     expires_at: int
 
+    @property
+    def kernel(self):
+        return self.binding.kernel
+
+
+@dataclass(frozen=True)
+class RevokeCommand:
+    reference: Ref
+    kernel: Ref
+    scope: Ref
+    authority: Ref
+    actor: Ref
+    policy: Ref
+    support: Ref
+    revocation_identity: str
+    request: str
+    reason: str
+    expected_previous: Ref
+    issued_at: int
+
 
 @dataclass(frozen=True)
 class FreezeAuthorization:
@@ -103,6 +125,22 @@ class FreezeReceipt:
     outcome: str = field(default='frozen', init=False)
     activations: tuple = field(default=(), init=False)
     domain_operation_granted: bool = field(default=False, init=False)
+
+
+@dataclass(frozen=True)
+class RevocationReceipt:
+    reference: Ref
+    command: RevokeCommand
+    publication: bytes
+
+
+@dataclass(frozen=True)
+class CurrentUseProofs:
+    policy: FreezePolicy
+    selected_policy_observation: Ref
+    policy_observation: FreezePolicyObservation
+    policy_observation_frame: VerificationFrame
+    receipt_frame: VerificationFrame
 
 
 def content_digest(record):
@@ -152,7 +190,23 @@ def _command(command):
             and command.reference.digest == content_digest(command))
 
 
+def _revoke_command(command):
+    return (type(command) is RevokeCommand
+            and all(_owned(ref) for ref in (command.reference, command.authority, command.policy,
+                                            command.expected_previous))
+            and all(_ref(ref) for ref in (command.kernel, command.scope, command.actor, command.support))
+            and all(_token(value) for value in (command.revocation_identity, command.request, command.reason))
+            and _owned(Ref(command.authority.owner, command.revocation_identity, '1', command.reference.digest))
+            and command.revocation_identity != command.reference.identity and _tick(command.issued_at)
+            and command.reference.digest == content_digest(command))
+
+
 def _encoded_decision(command, policy_observation, authorization):
+    if type(command) is RevokeCommand:
+        return _canonical({
+            'format': FORMAT, 'outcome': 'revoked', 'command': asdict(command),
+            'policy_observation': asdict(policy_observation), 'authorization': asdict(authorization),
+        })
     return _canonical({
         'format': FORMAT, 'outcome': 'frozen', 'command': asdict(command),
         'policy_observation': asdict(policy_observation), 'authorization': asdict(authorization), 'activations': [],
@@ -160,6 +214,13 @@ def _encoded_decision(command, policy_observation, authorization):
 
 
 def _receipt(command, policy_observation, authorization, payload, *, historical):
+    if type(command) is RevokeCommand:
+        reference = Ref(command.authority.owner, command.revocation_identity, '1', digest_bytes(payload))
+        publication = _canonical({
+            'format': FORMAT, 'kind': 'kernel-freeze-decision-revoked', 'revocation': asdict(reference),
+            'decision': asdict(command.expected_previous), 'kernel': asdict(command.kernel), 'activations': [],
+        })
+        return RevocationReceipt(reference, command, publication)
     reference = Ref(command.authority.owner, command.decision_identity, '1', digest_bytes(payload))
     publication = _canonical({
         'format': FORMAT, 'kind': 'kernel-freeze-decision-recorded', 'decision': asdict(reference),
@@ -172,20 +233,25 @@ def _receipt(command, policy_observation, authorization, payload, *, historical)
 def _decode(payload):
     data = json.loads(payload)
     document = data['command']
-    binding = document.pop('binding')
-    document['binding'] = FreezeDecisionGateBinding(
-        Ref(**binding['reference']), Ref(**binding['kernel']), tuple(Ref(**ref) for ref in binding['predecessors']),
-        Ref(**binding['freeze_result']), Ref(**binding['qualification']),
-    )
+    if data['outcome'] == 'revoked':
+        document['kernel'] = Ref(**document['kernel'])
+        command_type = RevokeCommand
+    else:
+        binding = document.pop('binding')
+        document['binding'] = FreezeDecisionGateBinding(
+            Ref(**binding['reference']), Ref(**binding['kernel']), tuple(Ref(**ref) for ref in binding['predecessors']),
+            Ref(**binding['freeze_result']), Ref(**binding['qualification']),
+        )
+        command_type = FreezeCommand
     for name in ('reference', 'scope', 'authority', 'actor', 'policy', 'support'):
         document[name] = Ref(**document[name])
     if document['expected_previous'] is not None:
         document['expected_previous'] = Ref(**document['expected_previous'])
-    return FreezeCommand(**document), Ref(**data['policy_observation']), Ref(**data['authorization'])
+    return command_type(**document), Ref(**data['policy_observation']), Ref(**data['authorization'])
 
 
 def _verify_proof(frame, artifact, artifact_class, issuer, command, *, reader, lineage, now, purpose, verify):
-    evidence = Evidence(artifact, artifact_class, issuer, command.policy, command.binding.kernel,
+    evidence = Evidence(artifact, artifact_class, issuer, command.policy, command.kernel,
                         command.reference, purpose)
     _require(type(frame) is VerificationFrame and _request(frame.request)
              and frame.selected_evidence == frame.observed_evidence == evidence
@@ -198,6 +264,44 @@ def _verify_proof(frame, artifact, artifact_class, issuer, command, *, reader, l
         now=now, verify=verify,
     )
     _require(checked.state == 'revalidated', checked.reason)
+
+
+def _selected_policy(command, policy, selected_observation, observation, now):
+    _require(_policy(policy) and (policy.reference, policy.authority, policy.scope, policy.actor, policy.support) == (
+        command.policy, command.authority, command.scope, command.actor, command.support
+    ) and policy.valid_from <= now < policy.expires_at, 'freeze-decision-policy-context')
+    _require(_policy_observation(observation) and observation.reference == selected_observation
+             and (observation.policy, observation.command, observation.observed_at) == (
+                 policy.reference, command.reference, now), 'freeze-decision-policy-current')
+
+
+def _verify_write_authority(command, proofs, *, lineage, now, purpose, verify):
+    policy, observation, authorization = proofs.policy, proofs.policy_observation, proofs.authorization
+    for frame, artifact, kind, issuer in (
+        (proofs.policy_frame, policy.reference, 'freeze-decision-policy', policy.authority),
+        (proofs.policy_observation_frame, observation.reference, 'freeze-decision-policy-current', command.authority),
+        (proofs.authorization_frame, authorization.reference, 'freeze-decision-authorization', authorization.issuer),
+    ):
+        _verify_proof(frame, artifact, kind, issuer, command, reader=command.authority, lineage=lineage,
+                      now=now, purpose=purpose, verify=verify)
+
+
+def _write_authorization(command, proofs, now):
+    authorization = proofs.authorization
+    _require(_authorization(authorization) and authorization == proofs.selected_authorization
+             and authorization.issuer == proofs.policy.authorization_issuer
+             and authorization.command == command.reference and authorization.observed_at == now,
+             'freeze-decision-authorization-selection')
+    return authorization
+
+
+def _access_records(frames):
+    # The proof execution is an intentional back-reference to the checked command.
+    return tuple((
+        frame.policy, frame.cut, frame.request.reference, frame.request.reader, frame.request.lineage,
+        frame.request.environment, frame.request.verification, frame.handling.reference,
+        frame.authorization.reference, frame.authorization.policy,
+    ) for frame in frames)
 
 
 class FreezeDecisionStore:
@@ -241,6 +345,10 @@ class FreezeDecisionStore:
         _require(_command(command) and (command.scope, command.authority) == (self._scope, self._authority),
                  'freeze-decision-command-selection')
 
+    def _revoke_scope(self, command):
+        _require(_revoke_command(command) and (command.scope, command.authority) == (self._scope, self._authority),
+                 'freeze-revocation-command-selection')
+
     def _history(self, db):
         stored = db.execute('SELECT content, event_count, head FROM main.binding LIMIT 2').fetchall()
         _require(len(stored) == 1 and stored[0][0] == self._binding, 'freeze-decision-store-binding')
@@ -250,10 +358,10 @@ class FreezeDecisionStore:
                                       OR length(message) > ? LIMIT 1''', (MAX_RECORD,)).fetchone(),
                  'freeze-decision-record-size')
         events = db.execute('SELECT sequence, request, content FROM main.events ORDER BY sequence LIMIT ?',
-                            (MAX_EVENTS + 1,)).fetchall()
+                            (MAX_EVENTS + 2,)).fetchall()
         outbox = db.execute('SELECT sequence, message FROM main.outbox ORDER BY sequence LIMIT ?',
-                            (MAX_EVENTS + 1,)).fetchall()
-        _require(len(events) == len(outbox) <= MAX_EVENTS, 'freeze-decision-history-count')
+                            (MAX_EVENTS + 2,)).fetchall()
+        _require(len(events) == len(outbox) <= MAX_EVENTS + 1, 'freeze-decision-history-count')
         receipts, identities, kernel_versions = {}, set(), set()
         history_inputs, history_refs, gate_results = set(), [], {}
         head = None
@@ -262,7 +370,12 @@ class FreezeDecisionStore:
                 command, policy_observation, authorization = _decode(payload)
             except (AttributeError, KeyError, TypeError, ValueError, RecursionError) as error:
                 raise ValueError('freeze-decision-record-content') from error
-            self._command_scope(command)
+            revoked = type(command) is RevokeCommand
+            if revoked:
+                self._revoke_scope(command)
+            else:
+                self._command_scope(command)
+                _require(ordinal <= MAX_EVENTS, 'freeze-decision-history-count')
             _require(_owned(policy_observation) and _ref(authorization) and authorization.owner == BP03_POLICY_OWNER
                      and payload == _encoded_decision(command, policy_observation, authorization)
                      and sequence == message_sequence == ordinal and request == command.request and request not in receipts,
@@ -270,17 +383,19 @@ class FreezeDecisionStore:
             self._transition(command, head, identities, kernel_versions)
             head = _receipt(command, policy_observation, authorization, payload, historical=False)
             input_refs = (command.scope, command.authority, command.actor, command.policy, command.support,
-                          command.binding.kernel, *command.binding.predecessors, command.binding.freeze_result,
-                          command.binding.qualification, policy_observation, authorization)
-            for result in (*command.binding.predecessors, command.binding.freeze_result):
-                _require(gate_results.setdefault((result.owner, result.identity), result) == result,
-                         'freeze-decision-history-reference-conflict')
+                          command.kernel, policy_observation, authorization)
+            if not revoked:
+                results = (*command.binding.predecessors, command.binding.freeze_result)
+                input_refs += (*results, command.binding.qualification)
+                for result in results:
+                    _require(gate_results.setdefault((result.owner, result.identity), result) == result,
+                             'freeze-decision-history-reference-conflict')
+                kernel_versions.add(self._kernel_version(command))
             history_inputs.update(ref.identity for ref in input_refs if ref.owner == command.authority.owner)
             history_refs.extend((*input_refs, *_references(command), head.reference))
             _require(message == head.publication, 'freeze-decision-publication-integrity')
             receipts[request] = head
             identities.update(self._output_identities(command))
-            kernel_versions.add(self._kernel_version(command))
         _require(not identities.intersection(history_inputs) and _consistent_versions(history_refs),
                  'freeze-decision-history-reference-conflict')
         _require(stored[0][1:] == (len(events), head.reference.digest if head else None), 'freeze-decision-store-head')
@@ -288,20 +403,26 @@ class FreezeDecisionStore:
 
     @staticmethod
     def _kernel_version(command):
-        kernel = command.binding.kernel
+        kernel = command.kernel
         return kernel.owner, kernel.identity, kernel.revision
 
     @staticmethod
     def _output_identities(command):
+        if type(command) is RevokeCommand:
+            return {command.reference.identity, command.revocation_identity}
         return {command.reference.identity, command.binding.reference.identity, command.decision_identity}
 
     @classmethod
     def _transition(cls, command, head, identities, kernel_versions):
         _require(command.expected_previous == (head.reference if head else None), 'freeze-decision-expected-head')
         _require(head is None or head.command.issued_at <= command.issued_at, 'freeze-decision-time-regression')
-        _require(not cls._output_identities(command).intersection(identities)
-                 and cls._kernel_version(command) not in kernel_versions,
+        _require(not cls._output_identities(command).intersection(identities),
                  'freeze-decision-identity-claimed')
+        if type(command) is RevokeCommand:
+            _require(type(head) is FreezeReceipt and (command.kernel, command.support) == (
+                head.command.kernel, head.command.support), 'freeze-revocation-current-decision')
+        else:
+            _require(cls._kernel_version(command) not in kernel_versions, 'freeze-decision-identity-claimed')
 
     def commit(self, *, selected, observed, proofs, gate, selected_kernel, kernel, inputs, freeze_result,
                lineage, now, root, verify):
@@ -313,28 +434,13 @@ class FreezeDecisionStore:
         _require(type(proofs) is DecisionProofs and _policy(proofs.selected_policy) and _policy(proofs.policy)
                  and proofs.policy == proofs.selected_policy, 'freeze-decision-policy-selection')
         policy = proofs.policy
-        _require((policy.reference, policy.authority, policy.scope, policy.actor, policy.support) == (
-                     command.policy, command.authority, command.scope, command.actor, command.support)
-                 and policy.valid_from <= now < command.expires_at <= policy.expires_at,
-                 'freeze-decision-policy-context')
         observation = proofs.policy_observation
-        _require(_policy_observation(observation) and observation.reference == proofs.selected_policy_observation
-                 and (observation.policy, observation.command, observation.observed_at) == (
-                     policy.reference, command.reference, now), 'freeze-decision-policy-current')
-        authorization = proofs.authorization
-        _require(_authorization(authorization) and authorization == proofs.selected_authorization
-                 and authorization.issuer == policy.authorization_issuer and authorization.command == command.reference
-                 and authorization.observed_at == now, 'freeze-decision-authorization-selection')
+        _selected_policy(command, policy, proofs.selected_policy_observation, observation, now)
+        _require(now < command.expires_at <= policy.expires_at, 'freeze-decision-policy-context')
+        authorization = _write_authorization(command, proofs, now)
 
         with self._transaction(write=True) as db:
-            _verify_proof(proofs.policy_frame, policy.reference, 'freeze-decision-policy', policy.authority, command,
-                          reader=command.authority, lineage=lineage, now=now, purpose=ISSUE_PURPOSE, verify=verify)
-            _verify_proof(proofs.policy_observation_frame, observation.reference, 'freeze-decision-policy-current',
-                          command.authority, command, reader=command.authority, lineage=lineage, now=now,
-                          purpose=ISSUE_PURPOSE, verify=verify)
-            _verify_proof(proofs.authorization_frame, authorization.reference, 'freeze-decision-authorization',
-                          authorization.issuer, command, reader=command.authority, lineage=lineage, now=now,
-                          purpose=ISSUE_PURPOSE, verify=verify)
+            _verify_write_authority(command, proofs, lineage=lineage, now=now, purpose=ISSUE_PURPOSE, verify=verify)
             head, receipts, identities, kernel_versions = self._history(db)
             if command.request in receipts:
                 _require(receipts[command.request].command == command, 'freeze-decision-request-conflict')
@@ -348,7 +454,7 @@ class FreezeDecisionStore:
             )
             _require(checked.state == 'revalidated', checked.reason)
             _require(command.support == kernel.support_policy, 'freeze-decision-support-binding')
-            _require(head is None or kernel.supported_predecessor == head.command.binding.kernel,
+            _require(head is None or kernel.supported_predecessor == head.command.kernel,
                      'freeze-decision-predecessor-kernel')
             _require(all(command.expires_at <= source.result.expires_at for source in (*inputs, freeze_result)),
                      'freeze-decision-result-expiry')
@@ -356,16 +462,10 @@ class FreezeDecisionStore:
             _require(not any(ref.owner == command.authority.owner and ref.identity in outputs
                              for ref in _references(kernel)), 'freeze-decision-output-cycle')
             issuance_frames = (proofs.policy_frame, proofs.policy_observation_frame, proofs.authorization_frame)
-            # Each proof's execution intentionally points back to the exact command.
-            access_records = tuple((
-                frame.policy, frame.cut, frame.request.reference, frame.request.reader, frame.request.lineage,
-                frame.request.environment, frame.request.verification, frame.handling.reference,
-                frame.authorization.reference, frame.authorization.policy,
-            ) for frame in issuance_frames)
             existing_refs = tuple(_references((
                 kernel, gate, inputs, freeze_result, command.scope, command.authority, command.actor, command.policy,
                 command.support, command.expected_previous, policy, observation.reference, observation.policy,
-                authorization.reference, authorization.issuer, access_records,
+                authorization.reference, authorization.issuer, _access_records(issuance_frames),
             )))
             _require(not any(ref.owner == command.authority.owner and ref.identity in outputs for ref in existing_refs),
                      'freeze-decision-output-identity-conflict')
@@ -376,16 +476,85 @@ class FreezeDecisionStore:
             )
             _require(problem is None, problem)
 
-            payload = _encoded_decision(command, observation.reference, authorization.reference)
-            _require(len(payload) <= MAX_RECORD, 'freeze-decision-record-size')
-            receipt = _receipt(command, observation.reference, authorization.reference, payload, historical=False)
-            sequence = len(receipts) + 1
-            db.execute('INSERT INTO main.events VALUES (?, ?, ?)', (sequence, command.request, payload))
-            db.execute('UPDATE main.binding SET event_count = ?, head = ?', (sequence, receipt.reference.digest))
-            db.execute('INSERT INTO main.outbox VALUES (?, ?)', (sequence, receipt.publication))
-            stored, written, _, _ = self._history(db)
-            _require(stored == receipt and len(written) == sequence, 'freeze-decision-commit-integrity')
-            return receipt
+            return self._append(db, command, observation.reference, authorization.reference, len(receipts) + 1)
+
+    def revoke(self, *, selected, observed, proofs, lineage, now, verify):
+        """Append the selected revocation and its publication intent."""
+        self._revoke_scope(selected)
+        self._revoke_scope(observed)
+        command = observed
+        _require(selected == observed and _tick(now) and command.issued_at == now and _ref(lineage),
+                 'freeze-revocation-command-selection')
+        _require(type(proofs) is DecisionProofs and _policy(proofs.selected_policy)
+                 and proofs.policy == proofs.selected_policy, 'freeze-decision-policy-selection')
+        observation = proofs.policy_observation
+        _selected_policy(command, proofs.policy, proofs.selected_policy_observation, observation, now)
+        authorization = _write_authorization(command, proofs, now)
+        with self._transaction(write=True) as db:
+            _verify_write_authority(command, proofs, lineage=lineage, now=now, purpose=REVOKE_PURPOSE, verify=verify)
+            head, receipts, identities, kernel_versions = self._history(db)
+            if command.request in receipts:
+                _require(receipts[command.request].command == command, 'freeze-decision-request-conflict')
+                raise ValueError('freeze-revocation-already-recorded')
+            _require(len(receipts) <= MAX_EVENTS, 'freeze-decision-history-count')
+            self._transition(command, head, identities, kernel_versions)
+            frames = (proofs.policy_frame, proofs.policy_observation_frame, proofs.authorization_frame)
+            known = (
+                command.kernel, command.scope, command.authority, command.actor, command.policy, command.support,
+                command.expected_previous, proofs.policy, observation.reference, authorization.reference,
+                authorization.issuer, _access_records(frames),
+            )
+            outputs = self._output_identities(command)
+            _require(not any(ref.owner == command.authority.owner and ref.identity in outputs
+                             for ref in _references(known)), 'freeze-decision-output-identity-conflict')
+            problem = _frame_consistency_problem(frames, (*known, command, observation, authorization),
+                                                 now=now, prefix='freeze-revocation')
+            _require(problem is None, problem)
+            return self._append(db, command, observation.reference, authorization.reference, len(receipts) + 1)
+
+    def read_current(self, *, command, expected, proofs, gate, selected_kernel, kernel, inputs, freeze_result,
+                     reader, lineage, now, root, verify):
+        """Revalidate a selected local decision at the new-use read boundary."""
+        self._command_scope(command)
+        _require(_owned(expected) and expected.identity == command.decision_identity
+                 and _ref(reader) and _ref(lineage) and _tick(now), 'freeze-current-selection')
+        _require(command.issued_at <= now < command.expires_at, 'freeze-current-validity')
+        _require(type(proofs) is CurrentUseProofs, 'freeze-current-proofs')
+        observation = proofs.policy_observation
+        _selected_policy(command, proofs.policy, proofs.selected_policy_observation, observation, now)
+        with self._transaction(write=True) as db:
+            head, _, _, _ = self._history(db)
+            _require(type(head) is FreezeReceipt and (head.command, head.reference) == (command, expected),
+                     'freeze-current-head')
+            _verify_proof(proofs.receipt_frame, expected, 'freeze-decision-current', command.authority, command,
+                          reader=reader, lineage=lineage, now=now, purpose=USE_PURPOSE, verify=verify)
+            _verify_proof(proofs.policy_observation_frame, observation.reference, 'freeze-decision-policy-current',
+                          command.authority, command, reader=reader, lineage=lineage, now=now,
+                          purpose=USE_PURPOSE, verify=verify)
+            checked = compare_freeze_decision_inputs(
+                gate, selected_kernel, kernel, inputs, freeze_result, command.binding, command.binding,
+                reader=command.authority, lineage=lineage, now=now, root=root, verify=verify,
+            )
+            _require(checked.state == 'revalidated', checked.reason)
+            gate_frames = tuple(frame for source in (*inputs, freeze_result) for frame in _source_frames(source))
+            problem = _frame_consistency_problem(
+                (proofs.receipt_frame, proofs.policy_observation_frame, *gate_frames),
+                (command, expected, proofs.policy, observation, kernel, gate, inputs, freeze_result),
+                now=now, prefix='freeze-current',
+            )
+            _require(problem is None, problem)
+            return head
+
+    def _append(self, db, command, observation, authorization, sequence):
+        payload = _encoded_decision(command, observation, authorization)
+        _require(len(payload) <= MAX_RECORD, 'freeze-decision-record-size')
+        receipt = _receipt(command, observation, authorization, payload, historical=False)
+        db.execute('INSERT INTO main.events VALUES (?, ?, ?)', (sequence, command.request, payload))
+        db.execute('UPDATE main.binding SET event_count = ?, head = ?', (sequence, receipt.reference.digest))
+        db.execute('INSERT INTO main.outbox VALUES (?, ?)', (sequence, receipt.publication))
+        stored, written, _, _ = self._history(db)
+        _require(stored == receipt and len(written) == sequence, 'freeze-decision-commit-integrity')
+        return receipt
 
     def recover(self, *, command, expected, frame, reader, lineage, now, verify):
         """Read one exact historical receipt under its own protected proof."""

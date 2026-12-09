@@ -1,5 +1,9 @@
 # C2/C3当前收口路径
 
+[CT563 r36 冻结决定的撤回与当前消费](../CT563_R36_KERNEL_FREEZE_REVOCATION.md)
+`in_progress`（有限 C3）。核冻结决定当次使用、撤回、同事务通知和历史保持。
+后继核 BP04 的受保护发布与 BP02 消费。
+
 [CT562 r36 独立冻结决定的本地提交](../CT562_R36_KERNEL_FREEZE_DECISION_COMMIT.md)
 `accepted`（有限 C3）。核授权提交、原子发布意图和历史读取。
 后继核撤回后续消费及 BP04 投递。

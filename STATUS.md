@@ -80,6 +80,9 @@
   来源认证、合法读取及跨 owner 当前性。
   见[当前收口路径](plans/contract_foundation/C2_C3_COMPLETION_PATH.md)。
 
+[CT563 r36 冻结决定的撤回与当前消费](plans/CT563_R36_KERNEL_FREEZE_REVOCATION.md)
+`in_progress`（有限 C3）。核本地当前消费、撤回和受保护历史。
+
 [CT562 r36 独立冻结决定的本地提交](plans/CT562_R36_KERNEL_FREEZE_DECISION_COMMIT.md)
 `accepted`（有限 C3）。两版相关测试各 39/39，独立终审 P1/P2 均为 0。
 10 条原工项为 `open`，原案例为 `not_executed`。

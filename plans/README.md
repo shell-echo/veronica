@@ -1,5 +1,8 @@
 # 实施切片计划索引
 
+[CT563 r36 冻结决定的撤回与当前消费](CT563_R36_KERNEL_FREEZE_REVOCATION.md)
+`in_progress`（有限 C3）。核同流撤回、新消费和历史。
+
 [CT562 r36 独立冻结决定的本地提交](CT562_R36_KERNEL_FREEZE_DECISION_COMMIT.md)
 `accepted`（有限 C3）。核本地授权提交、出站意图及历史恢复。
 

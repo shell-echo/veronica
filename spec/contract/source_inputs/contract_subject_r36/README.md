@@ -410,3 +410,11 @@ its current head and publication intent, including the exact empty activation
 set. Historical recovery requires its own current proof. Actual publication,
 revocation handling and downstream use require their own verification.
 [CT562](../../../../plans/CT562_R36_KERNEL_FREEZE_DECISION_COMMIT.md)
+
+`read_current` serializes its local check with revocation and revalidates the
+exact selected decision, current policy and nine Gate results. `revoke` commits
+its exact decision predecessor and local invalidation intent in one SQLite
+transaction. The frozen receipt stays available through its independent
+historical read. A later freeze needs the current revocation reference and a
+new Kernel based on the prior decision's Kernel.
+[CT563](../../../../plans/CT563_R36_KERNEL_FREEZE_REVOCATION.md)

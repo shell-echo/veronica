@@ -16,7 +16,7 @@ from evidence_trust_r36.test_model import ref
 from . import test_kernel_freeze_predecessors as predecessors
 from .kernel_freeze_decision_store import (
     DecisionProofs, FreezeAuthorization, FreezeCommand, FreezeDecisionStore, FreezePolicy, FreezePolicyObservation,
-    content_digest,
+    REVOKE_PURPOSE, USE_PURPOSE, content_digest,
 )
 from .test_subject import REPO
 
@@ -62,7 +62,7 @@ class FreezeDecisionStoreTest(unittest.TestCase):
     def frame(self, command, artifact, artifact_class, issuer, *, purpose=ISSUE, now=21, reader=None):
         proof = test_authenticated_inline.AuthenticatedInline()
         self.addCleanup(proof.doCleanups)
-        proof.evaluation = Evaluation(command.policy, command.binding.kernel, command.reference, purpose)
+        proof.evaluation = Evaluation(command.policy, command.kernel, command.reference, purpose)
         proof.authority = ref('BP05 Evidence Trust Authority', 'policy-actor')
         proof.bp03 = ref('BP03 Authorization Authority', 'bp03-policy')
         proof.reader = self.authority if reader is None else reader
@@ -83,7 +83,7 @@ class FreezeDecisionStoreTest(unittest.TestCase):
                        authorization=authorization, selected_authorization=authorization)
 
     def verify(self, request, handling, authorization, method, key, verification, message, tag):
-        if request.purpose in (ISSUE, HISTORY):
+        if request.purpose in (ISSUE, HISTORY, REVOKE_PURPOSE, USE_PURPOSE):
             # The synthetic proof uses the same selected policy/verifier as CT561.
             secret = self.case.keys[(request.evidence.scope, key)]
             return hmac.compare_digest(hmac.digest(secret, message, 'sha256'), tag)

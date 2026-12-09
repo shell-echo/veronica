@@ -1,6 +1,8 @@
 """Check the current prerequisites for one selected Workspace merge action."""
 
-from dataclasses import dataclass
+from dataclasses import asdict, dataclass
+import hashlib
+import json
 
 from approval_use_r36.allocation import Identity
 
@@ -43,7 +45,7 @@ class ApplicabilityObservation:
     source: merge.Source
     action: endpoint.ActionObservation
     policy: merge.Source
-    predicates: tuple
+    required: tuple
     state: str
 
 
@@ -53,14 +55,21 @@ class PredicateObservation:
     action: endpoint.ActionObservation
     state: str
     outcome: str
+    authorization: merge.Source | None = None
+    approval: merge.Source | None = None
 
 
 @dataclass(frozen=True)
 class Contribution:
     cut: merge.Ref
     workspace: merge.Ref
+    head: merge.Ref
+    business_application: Identity
     client_application: Identity
     tenant: Identity
+    principal: Identity
+    visibility: merge.Ref
+    provenance: merge.Ref
 
 
 @dataclass(frozen=True)
@@ -80,6 +89,7 @@ class ContextObservation:
     coverage_outcome: str
     policy_state: str
     policy_outcome: str
+    compatibility: str
 
 
 def _source(value, owner, kind):
@@ -98,6 +108,10 @@ def _selections(values):
 
 def _predicate_source(selection, name):
     return next(source for (role, *_), source in zip(PREDICATES, selection.predicates) if role == name)
+
+
+def _oad_sources(predicates):
+    return tuple(source for (role, *_), source in zip(PREDICATES, predicates) if role != 'credential')
 
 
 def _at_action(value, action):
@@ -125,7 +139,9 @@ def _authorization(action, selected, decision, applicability, observed):
             or not _source(applicability.source, merge.AUTHORIZATION, 'WorkspacePredicateApplicability')
             or not _at_action(applicability.action, action) or not _current(applicability.state)
             or applicability.source != selected.applicability
-            or not _selections(applicability.predicates) or applicability.predicates != selected.predicates
+            or type(applicability.required) is not tuple
+            or not all(type(required) is bool for required in applicability.required)
+            or applicability.required != tuple(source is not None for source in selected.predicates)
             or not _source(applicability.policy, merge.AUTHORIZATION, 'operation-authorization-policy')
             or applicability.policy != _predicate_source(selected, 'policy')):
         return merge.Result('unresolved', 'workspace-predicate-applicability')
@@ -135,7 +151,9 @@ def _authorization(action, selected, decision, applicability, observed):
             or decision.source != selected.decision
             or not _source(decision.applicability, merge.AUTHORIZATION, 'WorkspacePredicateApplicability')
             or decision.applicability != selected.applicability
-            or not _selections(decision.predicates) or decision.predicates != selected.predicates):
+            or type(decision.predicates) is not tuple
+            or not all(source is None or type(source) is merge.Source for source in decision.predicates)
+            or decision.predicates != _oad_sources(selected.predicates)):
         return merge.Result('unresolved', 'workspace-authorization-observation')
     denied = _decision(decision.outcome, 'authorized', 'denied', 'workspace-authorization-outcome')
     if denied is not None:
@@ -152,7 +170,24 @@ def _authorization(action, selected, decision, applicability, observed):
         denied = _decision(value.outcome, positive, 'denied', reason)
         if denied is not None:
             return denied
+        if role == 'credential':
+            approval = _predicate_source(selected, 'approval')
+            if (not _source(value.authorization, merge.AUTHORIZATION, 'OperationAuthorizationDecision')
+                    or value.authorization != selected.decision
+                    or (value.approval is not None and not _source(
+                        value.approval, 'Approval/Control Authority', 'ApprovalGrant',
+                    ))
+                    or value.approval != approval):
+                return merge.Result('blocked', 'workspace-credential-authorization')
     return None
+
+
+def contribution_digest(value):
+    """Digest the fixture's immutable contribution content."""
+    fields = asdict(value)
+    del fields['cut']['digest']
+    raw = json.dumps(fields, ensure_ascii=False, sort_keys=True, separators=(',', ':')).encode('utf-8')
+    return 'sha256:' + hashlib.sha256(raw).hexdigest()
 
 
 def _contribution(value):
@@ -160,8 +195,14 @@ def _contribution(value):
         type(value) is Contribution
         and merge._ref(value.cut, merge.CONTEXT, 'WorkspaceSourceCut')
         and merge._ref(value.workspace, merge.CONTEXT, 'Workspace')
+        and merge._ref(value.head, merge.CONTEXT, 'WorkspaceRevision')
+        and merge._canonical_identity(value.business_application, 'BusinessApplication')
         and merge._canonical_identity(value.client_application, 'ClientApplication')
         and merge._canonical_identity(value.tenant, 'Tenant')
+        and merge._canonical_identity(value.principal, 'Principal')
+        and merge._ref(value.visibility, kind='WorkspaceVisibility')
+        and merge._ref(value.provenance, kind='WorkspaceContributionProvenance')
+        and contribution_digest(value) == value.cut.digest
     )
 
 
@@ -173,6 +214,7 @@ def _context_inputs(value, request):
         and _source(value.policy, None, 'WorkspaceMergePolicy') and value.policy.subject == request.policy
         and type(value.contributions) is tuple and all(_contribution(item) for item in value.contributions)
         and tuple(item.cut for item in value.contributions) == request.contribution_cuts
+        and len({(item.cut.identity, item.cut.revision) for item in value.contributions}) == len(value.contributions)
     )
 
 
@@ -198,6 +240,8 @@ def _context(action, selected, observed):
         problem = _decision(outcome, positive, 'denied', reason)
         if problem is not None:
             return problem
+    if any(item.workspace.identity != request.workspace.identity for item in selected.contributions):
+        return _decision(observed.compatibility, 'compatible', 'incompatible', 'workspace-contribution-compatibility')
     return None
 
 

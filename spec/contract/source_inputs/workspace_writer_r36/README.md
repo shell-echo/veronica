@@ -57,15 +57,19 @@ corresponding implementations and tests.
 `compare_merge_action` starts with the admission and endpoint-order comparison.
 It checks the separately selected final OAD and policy applicability observation
 for that exact action. The fixtures carry each required predicate's subject and
-source cut. A conditional slot can be empty when the current policy observation
-and OAD both bind that selection. A cross-Workspace contribution requires a
-sharing predicate.
+source cut. The current policy applicability observation identifies the required
+roles. The final OAD binds its original inputs, including the selected Handling
+decision. An applicable CredentialGrant consumes that exact OAD and selected
+Approval when required.
 
 The Context inputs separately compare the expected head, complete ordered
-contribution coverage and merge policy. Source ClientApplication and Tenant
-must match the target lineage. The return value describes the comparison of
-synthetic observations. Actual original-source verification, policy evaluation,
-read admission and mutation remain separate.
+contribution coverage and merge policy. The fixture digest of each cut binds
+its source Workspace, governed head, lineage, visibility and provenance. Source
+ClientApplication and Tenant must match the target lineage. A cross-Workspace
+contribution requires lineage compatibility and sharing. The synthesized
+Handling observation compares the exact selected reference, action, and allowed
+state. Its full representation, environment and classification coverage remain
+for later validation with the original sources.
 
 Run the finite tests from the repository root using the existing CPython 3.13
 environment and default assertion mode.

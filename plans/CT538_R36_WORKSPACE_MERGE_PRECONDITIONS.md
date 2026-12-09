@@ -5,13 +5,18 @@
 ## 范围与权威
 
 按 CT312 选定的 accepted r36，采用 member02 第 176–181、278–305 行、member04
-第 104–138 行、member06 第 69–103 行，以及 member11 第 36、42 行。通过 CT537
+第 104–138、882–903 行、member06 第 69–103 行、member11 第 36、42 行及
+ADR-BP01-006-R1。通过 CT537
 比较三条准入、holder 和端点顺序后，在同一个精确动作绑定独立选定的最终 OAD、
 当前授权政策的适用性和各原谓词。WorkOrder/Run grant、政策、用途及普通
 Handling 必需。Approval、Credential、sharing 由当次政策显式选择，跨 Workspace
-合并须有 sharing 及兼容 lineage。允许的 Handling 和最终 OAD 各自核验。
+合并须有 sharing 及兼容 lineage。当次适用性绑定各角色是否必需。Credential 为
+最终 OAD 的后继输入，动作消费检查其精确上游 OAD 及适用 Approval。Handling
+观察核精确所选引用、动作、当前状态和允许结果，原始 representation、environment
+和 classification coverage 的完整验证仍待后继。
 
-独立复核 Context 的目标 head、贡献覆盖和合并策略。贡献 cut 按请求顺序完整绑定。
+独立复核 Context 的目标 head、贡献覆盖、lineage 兼容观察和合并策略。贡献 cut 按
+请求顺序完整绑定来源 Workspace、治理 head、lineage、可见性和 provenance。
 跨 ClientApplication 或 Tenant 直接拒绝。缺失、未知、拒绝、过时及错配均阻止正向比较。
 观察采用作为前置提供的归一化原来源，实际授权评估、认证、合法读取与真实时点复验
 按对应阶段验收。旧 W28 候选的独立否定断言用于选取回归场景，复用 CT536/537 的

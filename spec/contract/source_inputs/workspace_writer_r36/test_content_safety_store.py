@@ -128,8 +128,8 @@ class ContentSafetyStoreTests(unittest.TestCase):
             compete(admitted, ('second-a', 'second-b'))
             self.assertEqual(db.execute('SELECT count(*) FROM events').fetchone(), (2,))
 
-    def test_protected_source_adapter_reads_database_and_rejects_replaced_head(self):
-        _, store = self.open_store()
+    def test_protected_source_adapter_reads_database_and_rejects_replaced_or_unavailable_head(self):
+        connection, store = self.open_store()
         first = store.apply('initial', **self.command(), predecessor=None)
         authority = source_fixtures.SafetySourceReadTests()
         authority.setUp()
@@ -149,5 +149,8 @@ class ContentSafetyStoreTests(unittest.TestCase):
         result = self.merge.compare_content_safety(observed, rebind=True, safety_reads=access)
         self.assertEqual(result.state, 'revalidated')
         store.apply('next', **self.command('r2', outcome='denied'), predecessor=first.source.subject)
+        result = self.merge.compare_content_safety(observed, rebind=True, safety_reads=access)
+        self.assertEqual((result.state, result.reason), ('unresolved', 'workspace-safety-source-reads'))
+        connection.close()
         result = self.merge.compare_content_safety(observed, rebind=True, safety_reads=access)
         self.assertEqual((result.state, result.reason), ('unresolved', 'workspace-safety-source-reads'))

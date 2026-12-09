@@ -189,10 +189,13 @@ class ContentSafetyStore:
                  and type(query.representation) is str and query.representation == 'workspace-source-observation'
                  and type(query.targets) is tuple and len(query.targets) == 1
                  and merge._source(query.targets[0], OWNER, KIND), 'content-safety-read-request')
-        with self._transaction(write=False):
-            head, events, _, _ = self._state()
-            _require(head is not None and query.targets[0] == head, 'content-safety-head-current')
-            _, _, issued_at, expires_at, environment = next(reversed(events.values()))
-            _require(query.environment == environment, 'content-safety-head-environment')
-            _require(issued_at <= query.observed_at < expires_at, 'content-safety-head-validity')
-            return safety_source_access.head_payload(head.cut, (head.subject,))
+        try:
+            with self._transaction(write=False):
+                head, events, _, _ = self._state()
+                _require(head is not None and query.targets[0] == head, 'content-safety-head-current')
+                _, _, issued_at, expires_at, environment = next(reversed(events.values()))
+                _require(query.environment == environment, 'content-safety-head-environment')
+                _require(issued_at <= query.observed_at < expires_at, 'content-safety-head-validity')
+                return safety_source_access.head_payload(head.cut, (head.subject,))
+        except sqlite3.Error as error:
+            raise OSError('content-safety-source-unavailable') from error

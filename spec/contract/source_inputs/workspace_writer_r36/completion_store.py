@@ -103,7 +103,8 @@ class CompletionStore:
         owner = _owner(selection)
         if (type(context) is not ContextMergeStore or type(create) is not bool or owner is None
                 or not _history_request(history) or history.selection != selection
-                or (not create and original is not None)):
+                or (not create and original is not None)
+                or (create and context.requires_outbox and delivery is None)):
             raise ValueError('workspace-completion-selection')
         if delivery is not None and (
                 type(delivery) is not CompletionInboxReader
@@ -181,6 +182,8 @@ class CompletionStore:
 
     def _message_identity(self, raw_binding, *, history):
         if raw_binding == self._binding:
+            if self._context.requires_outbox and self._delivery is None:
+                raise ValueError('workspace-completion-history-outbox')
             return self._delivery.message.identity if self._delivery is not None else None
         if not history or self._delivery is not None:
             raise ValueError('workspace-completion-store-binding')

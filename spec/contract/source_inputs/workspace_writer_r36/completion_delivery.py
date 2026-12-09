@@ -10,7 +10,9 @@ import sqlite3
 
 from . import merge_admissions as merge
 from .context_merge_store import ContextMergeStore, _sqlite_transaction
-from .context_outbox import PUBLICATION, PUBLICATION_READ_PURPOSE, completion_payload, completion_projection
+from .context_outbox import (
+    PUBLICATION, PUBLICATION_READ_PURPOSE, completion_payload, completion_projection, source_transaction,
+)
 from .context_source_store import _reference as _decode_ref
 from .delivery_checkpoint import DeliveryCheckpointStore, JournalCheckpoint
 from .handling_coverage import _digest, _encode
@@ -141,7 +143,8 @@ def _lease(value):
 def completion_message(read, destination, admission, *, outbox_entry=None):
     if outbox_entry is not None:
         if (outbox_entry.source, outbox_entry.route.destination, outbox_entry.admission) != (
-                read.source, destination, admission):
+                read.source, destination, admission) or outbox_entry.source_transaction != source_transaction(
+                    read.source, read.merge):
             raise ValueError('workspace-delivery-outbox-message')
         return CompletionMessage(outbox_entry.identity, outbox_entry.source, outbox_entry.route.destination,
                                  outbox_entry.admission, outbox_entry.payload_digest, outbox_entry.byte_length)
@@ -391,6 +394,8 @@ class CompletionDeliveryStore:
                 if self._outbox is None:
                     source = self._context.history(self._read, admission)
                 else:
+                    if authorization.decision in (self._read.authorization, self._outbox.route.authorization):
+                        return merge.Result('unresolved', 'workspace-publication-authority')
                     source = self._context.outbox_history(self._read, admission, self._outbox)
                 if source.state != 'historical':
                     return source

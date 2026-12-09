@@ -106,6 +106,10 @@ class ContextOutboxTests(unittest.TestCase):
         fixture, context, entry = self.prepare('execution')
         with self.assertRaisesRegex(ValueError, 'workspace-delivery-outbox-selection'):
             fixture.journal('execution', outbox_entry=None)
+        read = fixture.routes['execution'][1]['read']
+        other_merge = replace(read.merge, idempotency='other-original-command')
+        with self.assertRaisesRegex(ValueError, 'workspace-delivery-outbox-message'):
+            fixture.journal('execution', read=replace(read, merge=other_merge))
         changes = {
             'source_transaction': 'different-transaction', 'ordering_key': 'different-stream',
             'payload_digest': 'sha256:' + '0' * 64, 'byte_length': entry.byte_length + 1,
@@ -122,6 +126,22 @@ class ContextOutboxTests(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, 'workspace-completion-delivery-route'):
             fixture.receiver('execution', delivery=fixture.routes['resource'][3]['delivery'])
 
+    def test_new_profile_requires_inbox_while_legacy_cold_receipt_remains_readable(self):
+        fixture, context, _ = self.prepare('execution')
+        legacy = fixture.fixture
+        self.assertEqual(context.consume(legacy.source).state, 'committed')
+        self.assertEqual(legacy.apply('execution').state, 'settled')
+        path, selection, request = legacy.routes['execution']
+        admission = completion.SettlementHistoryAdmission(request, 'allowed')
+        with self.assertRaisesRegex(ValueError, 'workspace-completion-selection'):
+            completion.CompletionStore(path.with_name('no-inbox.sqlite'), context=context.store,
+                                       selection=selection, history=request, create=True,
+                                       original=completion.OutstandingObligation(selection.obligation, selection.admission))
+        self.assertIsNone(legacy.open_store('execution', context=context.store).history(request, admission))
+        original = legacy.read('execution')
+        self.assertIsNotNone(original)
+        self.assertIsNone(original.inbox_attempt)
+
     def test_publication_requires_an_independent_exact_context_read(self):
         fixture, context, entry = self.prepare('execution')
         self.assertEqual(context.consume(outbox_admission=outbox.OutboxAdmission(entry, 'authorized')).state,
@@ -135,3 +155,15 @@ class ContextOutboxTests(unittest.TestCase):
                          'unresolved')
         self.assertEqual(context.store.outbox_history(read, merge.HistoryAdmission(read, 'allowed'), entry).state,
                          'historical')
+
+        publication = fixture.publish_attempt('execution')
+        write = fixture.authorization('execution', 'publication', publication)
+        journal = fixture.journal('execution')
+        for decision in (read.authorization, entry.route.authorization):
+            with self.subTest(decision=decision):
+                reused = replace(write, decision=decision)
+                fixture.authorizations.add(reused)
+                denied = journal.record_publication(publication, merge.HistoryAdmission(read, 'allowed'), reused)
+                self.assertEqual(denied.reason, 'workspace-publication-authority')
+        self.assertEqual(journal.record_publication(publication, merge.HistoryAdmission(read, 'allowed'), write).state,
+                         'recorded')

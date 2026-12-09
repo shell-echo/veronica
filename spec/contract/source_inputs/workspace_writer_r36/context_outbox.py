@@ -54,6 +54,11 @@ def completion_payload(source, destination, admission):
     return _encode(completion_projection(source, destination, admission))
 
 
+def source_transaction(source, command):
+    return _digest({'kind': 'workspace-context-merge-transaction', 'source': asdict(source),
+                    'merge': asdict(command)})
+
+
 def outbox_entry(receipt, route):
     if (type(route) is not OutboxRoute
             or not merge._ref(route.destination, kind='WorkspaceCompletionEndpoint')
@@ -66,8 +71,7 @@ def outbox_entry(receipt, route):
     scope = outcome.merge.boundary
     admission = outcome.work if route.destination.issuer == merge.EXECUTION else outcome.lease_use
     payload = completion_payload(receipt.source, route.destination, admission)
-    transaction = _digest({'kind': 'workspace-context-merge-transaction', 'source': asdict(receipt.source),
-                           'merge': asdict(outcome.merge)})
+    transaction = source_transaction(receipt.source, outcome.merge)
     ordering = _digest({'kind': 'workspace-context-completion-stream',
                         'workspace': asdict(outcome.merge.workspace.identity),
                         'tenant': asdict(scope.tenant), 'principal': asdict(scope.principal),

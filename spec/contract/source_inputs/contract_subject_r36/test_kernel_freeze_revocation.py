@@ -120,6 +120,21 @@ class FreezeRevocationTest(unittest.TestCase):
         new_version = fixture.seal(replace(changed, reference=replace(changed.reference, revision='2')))
         self.assertEqual(self.case.store.read_current(**self.current_options(observation=new_version)), self.receipt)
 
+    def test_refrozen_current_use_checks_policy_observation_versions_from_older_events(self):
+        first_observation = self.initial['proofs'].policy_observation.reference
+        original = self.initial['kernel']
+        revoked = self.case.store.revoke(**self.revoke_options())
+        successor = predecessors.seal(replace(original, reference=replace(original.reference, revision='2'),
+                                              supported_predecessor=original.reference))
+        self.initial = self.case.fixture(successor, request='new-freeze', expected=revoked.reference)
+        self.receipt = self.case.store.commit(**self.initial)
+        current = self.current_options()['proofs'].policy_observation
+        conflicting = fixture.seal(replace(current, reference=first_observation))
+        with self.assertRaisesRegex(ValueError, 'freeze-current-version-conflict'):
+            self.case.store.read_current(**self.current_options(observation=conflicting))
+        new_version = fixture.seal(replace(current, reference=replace(first_observation, revision='2')))
+        self.assertEqual(self.case.store.read_current(**self.current_options(observation=new_version)), self.receipt)
+
     def test_revocation_requires_exact_current_head_and_separate_action_permit(self):
         for args, reason in (
             (self.revoke_options(expected=ref(fixture.OWNER, 'other-decision')), 'freeze-decision-expected-head'),

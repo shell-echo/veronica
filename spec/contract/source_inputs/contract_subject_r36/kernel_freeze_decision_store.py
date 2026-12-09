@@ -399,7 +399,7 @@ class FreezeDecisionStore:
         _require(not identities.intersection(history_inputs) and _consistent_versions(history_refs),
                  'freeze-decision-history-reference-conflict')
         _require(stored[0][1:] == (len(events), head.reference.digest if head else None), 'freeze-decision-store-head')
-        return head, receipts, identities, kernel_versions
+        return head, receipts, identities, kernel_versions, history_refs
 
     @staticmethod
     def _kernel_version(command):
@@ -441,7 +441,7 @@ class FreezeDecisionStore:
 
         with self._transaction(write=True) as db:
             _verify_write_authority(command, proofs, lineage=lineage, now=now, purpose=ISSUE_PURPOSE, verify=verify)
-            head, receipts, identities, kernel_versions = self._history(db)
+            head, receipts, identities, kernel_versions, _ = self._history(db)
             if command.request in receipts:
                 _require(receipts[command.request].command == command, 'freeze-decision-request-conflict')
                 raise ValueError('freeze-decision-use-history-read')
@@ -492,7 +492,7 @@ class FreezeDecisionStore:
         authorization = _write_authorization(command, proofs, now)
         with self._transaction(write=True) as db:
             _verify_write_authority(command, proofs, lineage=lineage, now=now, purpose=REVOKE_PURPOSE, verify=verify)
-            head, receipts, identities, kernel_versions = self._history(db)
+            head, receipts, identities, kernel_versions, _ = self._history(db)
             if command.request in receipts:
                 _require(receipts[command.request].command == command, 'freeze-decision-request-conflict')
                 raise ValueError('freeze-revocation-already-recorded')
@@ -528,7 +528,7 @@ class FreezeDecisionStore:
             _verify_proof(proofs.policy_observation_frame, observation.reference, 'freeze-decision-policy-current',
                           command.authority, command, reader=reader, lineage=lineage, now=now,
                           purpose=USE_PURPOSE, verify=verify)
-            head, _, _, _ = self._history(db)
+            head, _, _, _, history_refs = self._history(db)
             _require(type(head) is FreezeReceipt and (head.command, head.reference) == (command, expected),
                      'freeze-current-head')
             checked = compare_freeze_decision_inputs(
@@ -539,8 +539,7 @@ class FreezeDecisionStore:
             gate_frames = tuple(frame for source in (*inputs, freeze_result) for frame in _source_frames(source))
             problem = _frame_consistency_problem(
                 (proofs.receipt_frame, proofs.policy_observation_frame, *gate_frames),
-                (command, expected, head.policy_observation, head.authorization, proofs.policy, observation,
-                 kernel, gate, inputs, freeze_result),
+                (*history_refs, proofs.policy, observation, kernel, gate, inputs, freeze_result),
                 now=now, prefix='freeze-current',
             )
             _require(problem is None, problem)
@@ -553,7 +552,7 @@ class FreezeDecisionStore:
         db.execute('INSERT INTO main.events VALUES (?, ?, ?)', (sequence, command.request, payload))
         db.execute('UPDATE main.binding SET event_count = ?, head = ?', (sequence, receipt.reference.digest))
         db.execute('INSERT INTO main.outbox VALUES (?, ?)', (sequence, receipt.publication))
-        stored, written, _, _ = self._history(db)
+        stored, written, _, _, _ = self._history(db)
         _require(stored == receipt and len(written) == sequence, 'freeze-decision-commit-integrity')
         return receipt
 
@@ -566,7 +565,7 @@ class FreezeDecisionStore:
         _verify_proof(frame, expected, 'freeze-decision-history', command.authority, command,
                       reader=reader, lineage=lineage, now=now, purpose=HISTORY_PURPOSE, verify=verify)
         with self._transaction() as db:
-            _, receipts, _, _ = self._history(db)
+            _, receipts, _, _, _ = self._history(db)
             receipt = receipts.get(command.request)
             _require(receipt is not None and receipt.command == command and receipt.reference == expected,
                      'freeze-decision-recovery-selection')

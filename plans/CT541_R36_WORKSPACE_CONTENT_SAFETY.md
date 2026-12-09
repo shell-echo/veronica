@@ -1,6 +1,6 @@
 # CT541 r36 Workspace 合并的 ContentSafetyDecision
 
-`in_progress`（有限 C3）。承接 [CT540](CT540_R36_WORKSPACE_HANDLING_PREDICATES.md)。
+`accepted`（有限 C3）。承接 [CT540](CT540_R36_WORKSPACE_HANDLING_PREDICATES.md)。
 
 ## 范围与权威
 
@@ -32,3 +32,15 @@ CPython 3.13.16 默认断言模式验证 Workspace 定向和 approval-use 组合
 错误类型及发行者、上游遗漏、重排、旧版本、当次观察和下游引用替代。核两组来源、原父、
 工作与原矩阵、白名单、链接和 `git diff --check`。两位独立只读 reviewer 审精确候选。
 权威漂移或 P1/P2 开放时暂停接受。用新显式提交回滚，偏差与余项随验收记录。
+
+## 验收
+
+CPython 3.13.16 默认断言模式下 Workspace 定向 53/53，含 approval-use 的组合
+179/179。两位独立 reviewer 各通过定向 53/53，并分别通过 52 项和 98 项独立合成断言。
+八条白名单路径、两组来源与工作映射、13 处相对链接和 Git 空白检查通过。
+
+两路审查各为 P1/P2/P3 0/0/1。语义 P3 为仓内尚缺同签发者错误决定类型、Safety 原 cut
+漂移和不同端点动作的直接回归。结构 P3 为仓内尚缺同步更新选定前驱、Handling 与 OAD
+却沿用旧 Safety 摘要的回归。独立断言已验证这些情况均返回 `unresolved`。
+
+无实施偏差。两组原父与工作仍为 `open`，原案例为 `not_executed`，原矩阵为 `out`。

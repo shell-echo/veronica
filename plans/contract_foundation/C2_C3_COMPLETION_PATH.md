@@ -1,7 +1,7 @@
 # C2/C3当前收口路径
 
 [CT541 r36 Workspace 合并的 ContentSafetyDecision](../CT541_R36_WORKSPACE_CONTENT_SAFETY.md)
-`in_progress`（有限 C3）。核同一次 Workspace 合并的原生内容安全决定和三项独立前驱。
+`accepted`（有限 C3）。核同一次 Workspace 合并的原生内容安全决定和三项独立前驱。
 后继核该决定的原内容角色、优先级及当次有效性、可信来源和合法读取。
 
 [CT540 r36 Workspace 合并的 Handling 谓词](../CT540_R36_WORKSPACE_HANDLING_PREDICATES.md)

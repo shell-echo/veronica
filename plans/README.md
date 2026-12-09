@@ -1,7 +1,7 @@
 # 实施切片计划索引
 
 [CT541 r36 Workspace 合并的 ContentSafetyDecision](CT541_R36_WORKSPACE_CONTENT_SAFETY.md)
-`in_progress`（有限 C3）。核适用内容安全决定的原生结果与精确前驱。
+`accepted`（有限 C3）。核适用内容安全决定的原生结果与精确前驱。
 
 [CT540 r36 Workspace 合并的 Handling 谓词](CT540_R36_WORKSPACE_HANDLING_PREDICATES.md)
 `accepted`（有限 C3）。核适用原谓词与相同分类覆盖，以及拒绝与未知结果。

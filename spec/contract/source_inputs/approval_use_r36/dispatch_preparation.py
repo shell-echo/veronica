@@ -7,6 +7,7 @@ import json
 import sqlite3
 
 import consumer
+import dispatch_source_access
 import dispatch_trust
 from dispatch import LINEAGE, Registry, Request
 from reservation_store import ReservationRejected, ReservationStore
@@ -20,13 +21,25 @@ def _proof_bytes(value):
     return json.dumps(value, ensure_ascii=False, sort_keys=True, separators=(',', ':')).encode('utf-8')
 
 
+def _request_digest(request):
+    return 'sha256:' + hashlib.sha256(_proof_bytes(asdict(request))).hexdigest()
+
+
+def source_read_requests(request, observation, scope):
+    """Bind the two reads to the actual independent inputs of this attempt."""
+    digest = _request_digest(request)
+    return tuple(dispatch_source_access.ReadRequest(scope, observation.use.boundary, target, digest) for target in (
+        observation.handling_applicability.policy.observation, observation.handling.current.observation,
+    ))
+
+
 @dataclass(frozen=True)
 class SourceProofs:
     applicability: bytes
     handling: bytes
 
 
-def source_proof_message(request, observation, role, trust_cut):
+def source_proof_message(request, observation, role, trust_cut, admission):
     """Encode a fixture assertion for one original owner and one exact begin request."""
     if role == 'applicability':
         assertion = observation.handling_applicability
@@ -35,13 +48,14 @@ def source_proof_message(request, observation, role, trust_cut):
     else:
         raise ValueError('dispatch-source-proof-role')
     data = {
-        'profile': 'r36-dispatch-source-proof-fixture-v2',
+        'profile': 'r36-dispatch-source-proof-fixture-v3',
         'role': role,
-        'request_digest': hashlib.sha256(_proof_bytes(asdict(request))).hexdigest(),
+        'request_digest': _request_digest(request),
         'use': asdict(observation.use),
         'source_order': asdict(observation.source_order),
         'assertion': asdict(assertion),
         'trust_cut': asdict(trust_cut),
+        'read_admission': asdict(admission),
     }
     return _proof_bytes(data)
 
@@ -49,7 +63,8 @@ def source_proof_message(request, observation, role, trust_cut):
 class LocalOADRegistry(Registry):
     """Check the selected OAD before recording each fresh capability attempt."""
 
-    def __init__(self, inputs, *, store, selected_use, source_trust=None, read_trust=None, verify_source=None):
+    def __init__(self, inputs, *, store, selected_use, source_trust=None, read_trust=None,
+                 read_scope=None, read_admission=None, verify_source=None):
         super().__init__(inputs)
         if type(store) is not ReservationStore or not consumer.valid_use(selected_use):
             raise ValueError('typed-local-oad-selection')
@@ -57,6 +72,8 @@ class LocalOADRegistry(Registry):
         self._selected_use = selected_use
         self._source_trust = source_trust
         self._read_trust = read_trust
+        self._read_scope = read_scope
+        self._read_admission = read_admission
         self._verify_source = verify_source
         self._checking_sources = False
 
@@ -127,13 +144,31 @@ class LocalOADRegistry(Registry):
             return 'dispatch-source-trust-unavailable'
         if None in cuts:
             return 'dispatch-source-trust-unavailable'
+        if not callable(self._read_admission) or not dispatch_source_access.valid_scope(self._read_scope):
+            return 'dispatch-source-read-unavailable'
         try:
-            for (role, owner), cut in zip(dispatch_trust.SOURCE_ROLES, cuts):
-                message = source_proof_message(request, observed, role, cut)
+            reads = source_read_requests(request, observed, self._read_scope)
+        except ValueError:
+            return 'dispatch-source-proof-unavailable'
+        try:
+            admissions = self._read_admissions(reads, request.now, observed)
+        except (LookupError, OSError, ValueError):
+            return 'dispatch-source-read-unavailable'
+        if not dispatch_source_access.distinct_admissions(admissions):
+            return 'dispatch-source-read-unavailable'
+        try:
+            for (role, owner), cut, admission in zip(dispatch_trust.SOURCE_ROLES, cuts, admissions):
+                message = source_proof_message(request, observed, role, cut, admission)
                 if self._verify_source(owner, cut.binding.material, message, getattr(source_proofs, role)) is not True:
                     return 'dispatch-source-proof-unverified'
         except (LookupError, OSError, ValueError):
             return 'dispatch-source-proof-unavailable'
+        try:
+            reads_stable = self._read_admissions(reads, request.now, observed) == admissions
+        except (LookupError, OSError, ValueError):
+            reads_stable = False
+        if not reads_stable:
+            return 'dispatch-source-read-changed'
         try:
             stable = self._trust_cuts(request.now) == cuts
         except (LookupError, OSError, ValueError):
@@ -144,3 +179,8 @@ class LocalOADRegistry(Registry):
 
     def _trust_cuts(self, now):
         return tuple(dispatch_trust.read_current(binding, now, self._read_trust) for binding in self._source_trust)
+
+    def _read_admissions(self, reads, now, observed):
+        return tuple(dispatch_source_access.read_current(
+            request, now, observed.use, observed.handling.current.subject, self._read_admission,
+        ) for request in reads)

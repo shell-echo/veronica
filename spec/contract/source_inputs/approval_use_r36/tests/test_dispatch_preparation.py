@@ -12,7 +12,8 @@ from test_allocation import ref
 sys.path.insert(0, str(Path(__file__).resolve().parents[2] / 'dispatch_r36'))
 try:
     from dispatch import AuthorityInputs, LINEAGE, Reconciliation, Registry, Request
-    from dispatch_preparation import LocalOADRegistry, SourceProofs, source_proof_message
+    from dispatch_preparation import LocalOADRegistry, SourceProofs, source_proof_message, source_read_requests
+    from dispatch_source_access import DISCLOSURE, READER, ReadAdmission, ReadScope
     from dispatch_trust import TRUST_BINDING, TRUST_CHECKPOINT, VERIFICATION_MATERIAL, TrustBinding, TrustCut
 finally:
     sys.path.pop(0)
@@ -25,6 +26,9 @@ def reference(value):
 class DispatchPreparationTests(unittest.TestCase):
     keys = {'BP03 Authorization Authority': b'fixture-policy-key',
             'Data Handling Authority': b'fixture-handling-key'}
+    read_scope = ReadScope(ref(READER, 'Lineage Authority', 'dispatch-reader'), 'dispatch-evidence',
+                           'source-proof', 'dispatch-preparation',
+                           ref('environment', 'Fixture Environment Owner', 'evaluation'))
 
     def setUp(self):
         self.fixture = fixtures.ConsumerTests()
@@ -48,7 +52,24 @@ class DispatchPreparationTests(unittest.TestCase):
         return TrustCut(binding, ref(TRUST_CHECKPOINT, 'BP03 Authorization Authority',
                                     binding.reference.identity.local_identity), now, 'current')
 
-    def prepare(self, *, use=None, verify_source=True, read_trust=True, source_trust=True, **changes):
+    @staticmethod
+    def read_admission(request, now):
+        source = request.target.issuer
+        label = 'policy' if source == 'BP03 Authorization Authority' else 'handling'
+
+        def current(kind, owner, name):
+            return c.CurrentInput(ref(kind, owner, name), ref(c.CURRENT_INPUT, owner, name + '-at-read'), 'current')
+
+        handling = current('DataHandlingDecision', 'Data Handling Authority', 'read-handling-' + label)
+        authorization = current('OperationAuthorizationDecision', 'BP03 Authorization Authority', 'read-oad-' + label)
+        disclosure = current(DISCLOSURE, source, 'disclosure-' + label)
+        reader = request.scope.reader
+        authenticated_reader = c.CurrentInput(reader, ref(c.CURRENT_INPUT, reader.issuer, 'reader-at-read'), 'current')
+        return ReadAdmission(request, authenticated_reader, handling, authorization, disclosure,
+                             handling.subject, authorization.subject, now, 'allowed', 'authorized', 'allowed')
+
+    def prepare(self, *, use=None, verify_source=True, read_trust=True, source_trust=True,
+                read_admission=True, read_scope=True, **changes):
         use = self.use if use is None else use
         selected = dict(
             operation_ref=reference(use.boundary.operation), operation_kind='capability-invocation',
@@ -66,8 +87,10 @@ class DispatchPreparationTests(unittest.TestCase):
         verify = self.verify_source if verify_source is True else verify_source
         read = self.read_trust if read_trust is True else read_trust
         trust = self.trust_bindings(use) if source_trust is True else source_trust
+        scope = self.read_scope if read_scope is True else read_scope
+        admission = self.read_admission if read_admission is True else read_admission
         registry = LocalOADRegistry(inputs, store=self.store, selected_use=use, source_trust=trust,
-                                    read_trust=read, verify_source=verify)
+                                    read_trust=read, read_scope=scope, read_admission=admission, verify_source=verify)
         request = Request(**selected, command='begin', request_ref='begin/1', idempotency='begin/1',
                           expected_current=None, now=1)
         return registry, request
@@ -79,17 +102,20 @@ class DispatchPreparationTests(unittest.TestCase):
             return False
         return hmac.compare_digest(hmac.digest(cls.keys[owner], message, 'sha256'), proof)
 
-    def proved(self, request, arguments=None, *, cuts=None):
+    def proved(self, request, arguments=None, *, cuts=None, admissions=None):
         if arguments is None:
             arguments = self.arguments
         observation = arguments['observed']
         if cuts is None:
             cuts = tuple(self.read_trust(binding, request.now) for binding in self.trust_bindings(observation.use))
+        if admissions is None:
+            reads = source_read_requests(request, observation, self.read_scope)
+            admissions = tuple(self.read_admission(read, request.now) for read in reads)
         proofs = SourceProofs(
             hmac.digest(self.keys['BP03 Authorization Authority'],
-                        source_proof_message(request, observation, 'applicability', cuts[0]), 'sha256'),
+                        source_proof_message(request, observation, 'applicability', cuts[0], admissions[0]), 'sha256'),
             hmac.digest(self.keys['Data Handling Authority'],
-                        source_proof_message(request, observation, 'handling', cuts[1]), 'sha256'),
+                        source_proof_message(request, observation, 'handling', cuts[1], admissions[1]), 'sha256'),
         )
         return arguments | {'source_proofs': proofs}
 
@@ -210,6 +236,101 @@ class DispatchPreparationTests(unittest.TestCase):
         self.assertEqual(result.reason, 'dispatch-source-trust-changed')
         self.assertEqual((registry.knowledge(), self.local.snapshot()), before)
         self.assertTrue(registry.begin(request, **self.proved(request)).attempt_created)
+
+    def test_both_exact_read_admissions_precede_any_proof_verification(self):
+        verification_calls = []
+
+        def verify(*values):
+            verification_calls.append(values[0])
+            return self.verify_source(*values)
+
+        alterations = (
+            lambda admission: None,
+            lambda admission: replace(admission, handling_outcome='denied'),
+            lambda admission: replace(admission, authorization_outcome='unresolved'),
+            lambda admission: replace(admission, disclosure_outcome='denied'),
+            lambda admission: replace(admission, reader=replace(admission.reader, disposition='revoked')),
+            lambda admission: replace(admission, observed_at=0),
+            lambda admission: replace(admission, request=replace(
+                admission.request, scope=replace(admission.request.scope, destination='other-destination'),
+            )),
+            lambda admission: replace(admission, authorized_handling=replace(
+                admission.authorized_handling, revision='other',
+            )),
+            lambda admission: replace(admission, disclosed_authorization=self.use.oad),
+        )
+        for source in self.keys:
+            for alter in alterations:
+                with self.subTest(source=source, alter=alter):
+                    def read(request, now):
+                        admitted = self.read_admission(request, now)
+                        return alter(admitted) if request.target.issuer == source else admitted
+
+                    registry, request = self.prepare(read_admission=read, verify_source=verify)
+                    before = registry.knowledge(), self.local.snapshot()
+                    result = registry.begin(request, **self.proved(request))
+                    self.assertEqual(result.reason, 'dispatch-source-read-unavailable')
+                    self.assertEqual((registry.knowledge(), self.local.snapshot()), before)
+                    self.assertEqual(verification_calls, [])
+
+    def test_read_admission_cannot_reuse_operation_or_other_read_decisions(self):
+        observed = self.arguments['observed']
+        reused = []
+
+        def read(request, now):
+            admitted = self.read_admission(request, now)
+            if request.target.issuer == 'BP03 Authorization Authority':
+                reused.append(admitted)
+                return admitted
+            return replace(admitted, handling=reused[0].handling,
+                           authorized_handling=reused[0].handling.subject)
+
+        registry, request = self.prepare(read_admission=read)
+        self.assertEqual(registry.begin(request, **self.proved(request)).reason,
+                         'dispatch-source-read-unavailable')
+
+        def use_operation_decisions(request, now):
+            admitted = self.read_admission(request, now)
+            return replace(admitted, handling=observed.handling.current,
+                           authorized_handling=observed.handling.current.subject,
+                           authorization=replace(admitted.authorization, subject=self.use.oad),
+                           disclosed_authorization=self.use.oad)
+
+        registry, request = self.prepare(read_admission=use_operation_decisions)
+        self.assertEqual(registry.begin(request, **self.proved(request)).reason,
+                         'dispatch-source-read-unavailable')
+        self.assertEqual(registry.knowledge()['attempts'], ())
+
+    def test_read_disclosure_revision_is_bound_and_reread_before_attempt(self):
+        change = False
+        during_verification = True
+
+        def read(request, now):
+            admission = self.read_admission(request, now)
+            if not change or request.target.issuer == 'Data Handling Authority':
+                return admission
+            disclosure = admission.disclosure
+            return replace(admission, disclosure=replace(disclosure, subject=replace(
+                disclosure.subject, revision='later',
+            )))
+
+        def verify(owner, material, message, proof):
+            nonlocal change
+            verified = self.verify_source(owner, material, message, proof)
+            if during_verification and owner == 'Data Handling Authority':
+                change = True
+            return verified
+
+        registry, request = self.prepare(read_admission=read, verify_source=verify)
+        valid = self.proved(request)
+        before = registry.knowledge(), self.local.snapshot()
+        self.assertEqual(registry.begin(request, **valid).reason, 'dispatch-source-read-changed')
+        during_verification = False
+        self.assertEqual(registry.begin(request, **valid).reason, 'dispatch-source-proof-unverified')
+        self.assertEqual((registry.knowledge(), self.local.snapshot()), before)
+        reads = source_read_requests(request, self.arguments['observed'], self.read_scope)
+        admitted = tuple(read(item, request.now) for item in reads)
+        self.assertTrue(registry.begin(request, **self.proved(request, admissions=admitted)).attempt_created)
 
     def test_matching_handling_observations_cannot_reuse_proof_after_ref_drift(self):
         registry, request = self.prepare()

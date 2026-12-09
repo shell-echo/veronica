@@ -256,13 +256,25 @@ Pass `source_trust=(policy_binding, handling_binding)` at construction and
 supply `read_trust(binding, now)` through a separate trusted adapter. Each
 binding identifies the fixture governance record, original owner's verification
 material, exact operation boundary and half-open validity interval. The adapter
-supplies a current `TrustCut` for that binding at the request tick. Each v2 proof
+supplies a current `TrustCut` for that binding at the request tick. Each proof
 includes the corresponding cut and the verifier receives that binding's material.
 The registry compares both trust observations after verification and then checks
 the local OAD again. A rotated or revoked selection stops the new attempt. Actual
 source admission, trusted clock and lawful read remain separate obligations.
 
 [CT531](../../../../plans/CT531_R36_DISPATCH_SOURCE_TRUST.md)
+
+Select a `ReadScope` independently and supply a `read_admission(request, now)`
+adapter. Each request binds the selected reader, purpose, representation,
+destination and environment to the exact observation target, operation boundary
+and dispatch request digest. Each admission carries a current Lineage reader
+observation, its own read Handling and final OAD, and the original owner's
+disclosure observation. Both admissions must pass before a v3 source proof is
+verified. The proof binds its corresponding admission, and the registry rereads
+both admissions before recording the attempt. The app must provide authentic
+admission evidence and enforce protected disclosure at the source.
+
+[CT532](../../../../plans/CT532_R36_DISPATCH_SOURCE_READ_ADMISSION.md)
 
 The journal checks its original dispatch and retry premises before consulting
 the local store. Missing observations, a changed selection, a blocked local

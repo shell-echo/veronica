@@ -125,6 +125,9 @@ Handling 观察分别验证合成证明，绑定一次派发请求，并复读�
 [CT531](../CT531_R36_DISPATCH_SOURCE_TRUST.md) 为同一原父核两条独立选定的
 签发者信任绑定、有效期、验证材料和当次 cut，并在登记前分别复读。
 
+[CT532](../CT532_R36_DISPATCH_SOURCE_READ_ADMISSION.md) 对同一原父补政策及
+Handling 的普通读取前置，分别核读方、读取决策和原 owner 披露观察。
+
 ## CT460 有限额度、控制与干预
 
 member04 与 ADR-BP03-002-R2 共同约束下面的发行及消费关系。ADR Context

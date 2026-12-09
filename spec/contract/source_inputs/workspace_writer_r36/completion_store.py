@@ -7,7 +7,7 @@ import re
 import sqlite3
 
 from . import merge_admissions as merge
-from .completion_delivery import CompletionDeliveryStore
+from .completion_delivery import CompletionInboxReader
 from .context_merge_store import ContextMergeStore, _sqlite_transaction
 from .context_source_store import _reference as _decode_ref
 from .handling_coverage import _digest, _encode
@@ -106,7 +106,7 @@ class CompletionStore:
                 or (not create and original is not None)):
             raise ValueError('workspace-completion-selection')
         if delivery is not None and (
-                type(delivery) is not CompletionDeliveryStore
+                type(delivery) is not CompletionInboxReader
                 or delivery.message.destination.issuer != owner
                 or not delivery.matches_consumer(selection.context_read, selection.admission)):
             raise ValueError('workspace-completion-delivery-route')
@@ -134,7 +134,10 @@ class CompletionStore:
             'history_purpose': history.purpose,
         }
         if delivery is not None:
-            binding.update(format='r36-workspace-completion-v2', message=asdict(delivery.message))
+            binding.update(
+                format='r36-workspace-completion-v2', message=asdict(delivery.message),
+                delivery_journal=delivery.journal_binding,
+            )
         self._binding = _encode(binding)
         if create:
             with _sqlite_transaction(self._uri, write=True, create=True) as db:

@@ -261,14 +261,18 @@ convergence require their corresponding producers and evidence.
 admission, destination, and consumer. It derives the expected message identity,
 payload digest, and length from that exact scope. Its publication path resolves
 the committed Context receipt and intent, checks the selected technical Lease
-and protected transport observation, and appends an immutable attempt.
+and protected transport observation, and appends an immutable attempt with its
+Publication Reliability authorization.
 After a possible dispatch, a new attempt requires an explicitly idempotent
-route. The exact attempt remains replayable under its applicable checks.
+route. The exact attempt remains replayable after a Lease change under its
+applicable authorization and observation checks.
 
-The Inbox path checks the recorded publication attempt and independently
-verified delivery evidence. A known non-dispatch cannot supply that delivery.
-Pass the delivery store at settlement initialization and the exact Inbox attempt
-to `settle`. The receiver persists the Inbox attempt digest and message identity
+The Inbox path checks the recorded publication attempt, independently
+verified delivery evidence, and Inbox Reliability write authorization.
+A known non-dispatch cannot supply that delivery. Pass the selected journal's
+read-only `inbox_reader()` at settlement initialization and the exact Inbox
+attempt to `settle`. The receiver binds to that file and journal identity.
+It persists the Inbox attempt digest and message identity
 with the settlement. Its separately admitted final receipt remains available
 independently of the delivery journal. Existing CT552 fixtures retain their
 original profile and encoding.

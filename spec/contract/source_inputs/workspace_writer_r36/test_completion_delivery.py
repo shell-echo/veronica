@@ -18,6 +18,7 @@ class CompletionDeliveryTests(unittest.TestCase):
         self.addCleanup(self.fixture.doCleanups)
         self.transport_observations = set()
         self.delivery_observations = set()
+        self.authorizations = set()
         self.routes = {}
         for name, (_, selection, history) in self.fixture.routes.items():
             owner = selection.obligation.subject.issuer
@@ -35,6 +36,9 @@ class CompletionDeliveryTests(unittest.TestCase):
                 'admission': selection.admission,
                 'consumer': selection.context_read.reader,
                 'lease': delivery.TransportLease(refs.source(merge.RESOURCE, 'Lease', name + '-transport'), 1, name),
+                'publication_writer': refs.ref(delivery.PUBLICATION, 'OperationActorRef', name + '-publication-writer'),
+                'inbox_writer': refs.ref(delivery.INBOX, 'OperationActorRef', name + '-inbox-writer'),
+                'verify_authorization': self.authorizations.__contains__,
                 'verify_transport': self.transport_observations.__contains__,
                 'verify_delivery': self.delivery_observations.__contains__,
                 'idempotent': name == 'resource',
@@ -43,7 +47,7 @@ class CompletionDeliveryTests(unittest.TestCase):
             journal = delivery.CompletionDeliveryStore(path, **options, create=True)
             destination = self.fixture.context.path.with_name(name + '-protected.sqlite')
             receiver = {
-                'context': self.fixture.source, 'selection': selection, 'history': history, 'delivery': journal,
+                'context': self.fixture.source, 'selection': selection, 'history': history, 'delivery': journal.inbox_reader(),
             }
             completion.CompletionStore(
                 destination, **receiver, create=True,
@@ -78,9 +82,23 @@ class CompletionDeliveryTests(unittest.TestCase):
         self.delivery_observations.add(attempt)
         return attempt
 
+    def authorization(self, name, kind, attempt):
+        writer = self.routes[name][1][kind + '_writer']
+        authorization = delivery.AttemptAuthorization(
+            writer, refs.ref(merge.AUTHORIZATION, 'OperationAuthorizationDecision', kind + '-' + attempt.identity),
+            delivery.attempt_digest(attempt), 'authorized',
+        )
+        self.authorizations.add(authorization)
+        return authorization
+
+    def record_inbox(self, name, attempt):
+        return self.journal(name).record_inbox(attempt, self.authorization(name, 'inbox', attempt))
+
     def record_publication(self, name, attempt):
         read = self.routes[name][1]['read']
-        return self.journal(name).record_publication(attempt, merge.HistoryAdmission(read, 'allowed'))
+        return self.journal(name).record_publication(
+            attempt, merge.HistoryAdmission(read, 'allowed'), self.authorization(name, 'publication', attempt),
+        )
 
     def settle(self, name, attempt=None, **receiver_changes):
         selected = self.routes[name][3]['selection']
@@ -100,19 +118,19 @@ class CompletionDeliveryTests(unittest.TestCase):
         attempt = self.publish_attempt(name)
         delivered = self.inbox_attempt(name, attempt)
         self.assertEqual(self.record_publication(name, attempt).state, 'unresolved')
-        self.assertEqual(self.journal(name).record_inbox(delivered).state, 'unresolved')
+        self.assertEqual(self.record_inbox(name, delivered).state, 'unresolved')
         self.assertEqual(self.fixture.context.consume().state, 'committed')
         source_rows = self.fixture.context.rows()
         self.assertEqual(self.settle(name, delivered).reason, 'workspace-completion-inbox')
         self.assertEqual(self.record_publication(name, attempt).state, 'recorded')
         self.assertEqual(self.settle(name, delivered).reason, 'workspace-completion-inbox')
-        self.assertEqual(self.journal(name).record_inbox(delivered).state, 'recorded')
+        self.assertEqual(self.record_inbox(name, delivered).state, 'recorded')
         self.assertEqual(self.settle(name, delivered, delivery=None).state, 'unresolved')
         self.assertEqual(self.settle(name, delivered).state, 'settled')
         self.assertEqual(self.settle('resource').reason, 'workspace-completion-inbox')
         self.assertEqual(self.rows('resource', query='SELECT state FROM completion_slot'), [('outstanding',)])
         [(raw, watermark)] = self.rows(name, query='SELECT receipt, watermark FROM completion_inbox')
-        self.assertEqual(json.loads(raw)['inbox_attempt'], self.journal(name).inbox_digest(delivered))
+        self.assertEqual(json.loads(raw)['inbox_attempt'], self.journal(name).inbox_reader().inbox_digest(delivered))
         self.assertEqual(json.loads(watermark)['message'], attempt.message.identity)
         self.assertEqual(self.fixture.context.rows(), source_rows)
 
@@ -135,10 +153,10 @@ class CompletionDeliveryTests(unittest.TestCase):
         name = 'execution'
         first = self.publish_attempt(name, disposition='not_dispatched')
         self.assertEqual(self.record_publication(name, first).state, 'recorded')
-        self.assertEqual(self.journal(name).record_inbox(self.inbox_attempt(name, first)).state, 'unresolved')
+        self.assertEqual(self.record_inbox(name, self.inbox_attempt(name, first)).state, 'unresolved')
         other = self.publish_attempt(name, 'different-attempt', 'dispatched')
         self.assertEqual(self.record_publication(name, other).state, 'recorded')
-        self.assertEqual(self.journal(name).record_inbox(self.inbox_attempt(name, other)).state, 'recorded')
+        self.assertEqual(self.record_inbox(name, self.inbox_attempt(name, other)).state, 'recorded')
 
     def test_wrong_route_and_unverified_transport_or_delivery_stop_new_records(self):
         self.assertEqual(self.fixture.context.consume().state, 'committed')
@@ -152,13 +170,13 @@ class CompletionDeliveryTests(unittest.TestCase):
             self.assertEqual(self.record_publication('execution', altered).state, 'unresolved')
         self.assertEqual(self.record_publication('execution', attempt).state, 'recorded')
         observed = self.inbox_attempt('execution', attempt)
-        self.assertEqual(self.journal('resource').record_inbox(observed).state, 'unresolved')
+        self.assertEqual(self.record_inbox('resource', observed).state, 'unresolved')
         drifted = replace(observed, observed_at=observed.observed_at + 1)
-        self.assertEqual(self.journal('execution').record_inbox(drifted).reason, 'workspace-inbox-observation')
-        self.assertEqual(self.journal('execution').record_inbox(observed).state, 'recorded')
-        self.assertEqual(self.journal('execution').record_inbox(observed).state, 'historical')
+        self.assertEqual(self.record_inbox('execution', drifted).reason, 'workspace-inbox-observation')
+        self.assertEqual(self.record_inbox('execution', observed).state, 'recorded')
+        self.assertEqual(self.record_inbox('execution', observed).state, 'historical')
         self.delivery_observations.add(drifted)
-        self.assertEqual(self.journal('execution').record_inbox(drifted).reason, 'workspace-delivery-attempt-conflict')
+        self.assertEqual(self.record_inbox('execution', drifted).reason, 'workspace-delivery-attempt-conflict')
         self.assertEqual(self.settle('execution', drifted).state, 'unresolved')
         self.assertEqual(self.settle('execution', observed).state, 'settled')
 
@@ -168,14 +186,14 @@ class CompletionDeliveryTests(unittest.TestCase):
         attempt = self.publish_attempt(name)
         received = self.inbox_attempt(name, attempt)
         self.assertEqual(self.record_publication(name, attempt).state, 'recorded')
-        self.assertEqual(self.journal(name).record_inbox(received).state, 'recorded')
+        self.assertEqual(self.record_inbox(name, received).state, 'recorded')
         _, _, path, _ = self.routes[name]
         with closing(sqlite3.connect(path, isolation_level=None)) as db:
             db.execute("""CREATE TRIGGER fail_completion BEFORE UPDATE OF state ON completion_slot
                 BEGIN SELECT RAISE(ABORT, 'local test fault'); END""")
         self.assertEqual(self.settle(name, received).state, 'unresolved')
         self.assertEqual(self.rows(name, query='SELECT receipt FROM completion_inbox'), [])
-        expected_digest = self.journal(name).inbox_digest(received)
+        expected_digest = self.journal(name).inbox_reader().inbox_digest(received)
         self.assertIsNotNone(expected_digest)
         with closing(sqlite3.connect(path, isolation_level=None)) as db:
             db.execute('DROP TRIGGER fail_completion')
@@ -191,10 +209,63 @@ class CompletionDeliveryTests(unittest.TestCase):
         attempt = self.publish_attempt('execution')
         received = self.inbox_attempt('execution', attempt)
         self.assertEqual(self.record_publication('execution', attempt).state, 'recorded')
-        self.assertEqual(self.journal('execution').record_inbox(received).state, 'recorded')
+        self.assertEqual(self.record_inbox('execution', received).state, 'recorded')
         path = self.routes['execution'][0]
         with closing(sqlite3.connect(path, isolation_level=None)) as db:
             db.execute("UPDATE delivery_attempt SET payload = x'01' WHERE kind = 'publication'")
-        self.assertIsNone(self.journal('execution').inbox_digest(received))
+        self.assertIsNone(self.journal('execution').inbox_reader().inbox_digest(received))
         self.assertEqual(self.settle('execution', received).state, 'unresolved')
         self.assertEqual(self.rows('execution', query='SELECT state FROM completion_slot'), [('outstanding',)])
+
+    def test_protected_observations_do_not_grant_either_writer_authority(self):
+        self.assertEqual(self.fixture.context.consume().state, 'committed')
+        name = 'execution'
+        read = merge.HistoryAdmission(self.routes[name][1]['read'], 'allowed')
+        publication = self.publish_attempt(name)
+        journal = self.journal(name)
+        self.assertEqual(journal.record_publication(publication, read).reason, 'workspace-publication-authority')
+        wrong = self.authorization(name, 'inbox', publication)
+        self.assertEqual(journal.record_publication(publication, read, wrong).reason, 'workspace-publication-authority')
+        self.assertEqual(self.record_publication(name, publication).state, 'recorded')
+        inbox = self.inbox_attempt(name, publication)
+        self.assertEqual(journal.record_inbox(inbox).reason, 'workspace-inbox-authority')
+        wrong = self.authorization(name, 'publication', inbox)
+        self.assertEqual(journal.record_inbox(inbox, wrong).reason, 'workspace-inbox-authority')
+        current = self.authorization(name, 'inbox', inbox)
+        self.assertEqual(journal.record_inbox(inbox, replace(current, state='denied')).state, 'unresolved')
+        self.assertEqual(journal.record_inbox(inbox, current).state, 'recorded')
+        self.assertEqual(self.settle(name, inbox).state, 'settled')
+
+    def test_pending_receiver_rejects_another_journal_for_the_same_message(self):
+        self.assertEqual(self.fixture.context.consume().state, 'committed')
+        name = 'execution'
+        path, options, _, _ = self.routes[name]
+        first = self.publish_attempt(name)
+        self.assertEqual(self.record_publication(name, first).state, 'recorded')
+        second = self.publish_attempt(name, 'second')
+        self.assertEqual(self.record_publication(name, second).reason, 'workspace-publication-unsafe-retry')
+
+        other = delivery.CompletionDeliveryStore(path.with_name('other.sqlite'), **options, create=True)
+        self.assertEqual(other.message, self.journal(name).message)
+        read = merge.HistoryAdmission(options['read'], 'allowed')
+        auth = self.authorization(name, 'publication', second)
+        self.assertEqual(other.record_publication(second, read, auth).state, 'recorded')
+        inbox = self.inbox_attempt(name, second)
+        self.assertEqual(other.record_inbox(inbox, self.authorization(name, 'inbox', inbox)).state, 'recorded')
+        self.assertEqual(self.settle(name, inbox, delivery=other.inbox_reader()).state, 'unresolved')
+        self.assertEqual(self.rows(name, query='SELECT state FROM completion_slot'), [('outstanding',)])
+        self.assertEqual(self.rows(name, query='SELECT receipt FROM completion_inbox'), [])
+
+    def test_lease_change_preserves_historical_attempt_without_reauthorizing_old_lease(self):
+        self.assertEqual(self.fixture.context.consume().state, 'committed')
+        name = 'resource'
+        first = self.publish_attempt(name)
+        self.assertEqual(self.record_publication(name, first).state, 'recorded')
+        new_lease = replace(first.lease, generation=2, token='next-resource-token')
+        journal = self.journal(name, lease=new_lease)
+        read = merge.HistoryAdmission(self.routes[name][1]['read'], 'allowed')
+        self.assertEqual(journal.record_publication(first, read, self.authorization(name, 'publication', first)).state,
+                         'historical')
+        delayed = self.publish_attempt(name, 'delayed')
+        self.assertEqual(journal.record_publication(delayed, read, self.authorization(name, 'publication', delayed)).reason,
+                         'workspace-publication-lease')

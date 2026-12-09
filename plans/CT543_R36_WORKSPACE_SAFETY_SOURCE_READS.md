@@ -1,6 +1,6 @@
 # CT543 r36 Workspace 内容安全观察的受保护读取
 
-`in_progress`（有限 C3）。承接 [CT542](CT542_R36_WORKSPACE_CONTENT_SAFETY_CURRENT.md)。
+`accepted`（有限 C3）。承接 [CT542](CT542_R36_WORKSPACE_CONTENT_SAFETY_CURRENT.md)。
 
 ## 范围与权威
 
@@ -36,3 +36,15 @@ CPython 3.13.16 默认断言模式执行 Workspace 定向与 approval-use 组合
 读取、两次读取间漂移、返回字节和证明错配、重放、读取循环与时间越界。核原父、工作、
 原矩阵、白名单、链接及 `git diff --check`。两位独立只读 reviewer 审精确候选。权威漂移或
 P1/P2 开放暂停接受。回滚使用新显式提交，偏差及余项随验收记录。
+
+## 验收
+
+CPython 3.13.16 默认断言模式下 Workspace 定向 68/68，含 approval-use 的组合 194/194。
+语义和结构终审各复核定向 68/68，均为 P1/P2/P3 0/0/0。11 条路径、两组来源与工作映射、
+9 处相对链接和 Git 空白检查通过。
+
+审查后补齐独立当前准入证明、前驱原切点与回调重入防护。披露切点或当次 checkpoint 改变后，
+须提供与新观察匹配的签名。两路终审已复核旧签名拒绝。CT542 的时间整数越界 P3 已关闭。
+
+无实施偏差和本片 P3 余项。两组原父与工作仍为 `open`，原案例为 `not_executed`，原矩阵为 `out`。
+目标环境的原服务、信任配置及真实动作边界继续按原阶段验收。

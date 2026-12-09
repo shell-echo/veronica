@@ -1,7 +1,8 @@
 # C2/C3当前收口路径
 
 [CT537 r36 Workspace 端点顺序与 fencing 覆盖](../CT537_R36_WORKSPACE_ENDPOINT_ORDER.md)
-`in_progress`（有限 C3）。核逐端点确认、单端点动作顺序和较早提交回执。
+`accepted`（有限 C3）。核逐端点确认、单端点动作顺序和较早提交回执。
+后继核实际动作处的原当前授权与 Workspace 前置，以及各端点的可信顺序来源。
 
 [CT536 r36 Workspace 单次合并的准入引用](../CT536_R36_WORKSPACE_MERGE_ADMISSIONS.md)
 `accepted`（有限 C3）。比较三个原 owner 的合并引用及精确历史回放。

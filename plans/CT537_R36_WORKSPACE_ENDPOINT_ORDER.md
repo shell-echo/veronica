@@ -1,6 +1,6 @@
 # CT537 r36 Workspace 端点顺序与 fencing 覆盖
 
-`in_progress`（有限 C3）。承接 [CT536](CT536_R36_WORKSPACE_MERGE_ADMISSIONS.md)。
+`accepted`（有限 C3）。承接 [CT536](CT536_R36_WORKSPACE_MERGE_ADMISSIONS.md)。
 
 ## 范围与权威
 
@@ -34,3 +34,19 @@ member11 第 41–42 行及 ADR-BP04-010-R1 约束作用域、端点覆盖和实
 错配和历史读取拒绝。核两组原父与工作、路径、链接和 `git diff --check`。
 两位独立只读 reviewer 审精确候选。输入漂移、P1/P2 未关闭时暂停接受并保留差异。
 回滚采用新显式提交。偏差、P3 与剩余风险随验收记录。
+
+## 验收
+
+CPython 3.13.16 默认断言模式下 Workspace 定向 25/25，含 approval-use 的组合
+151/151。两路终审从精确候选复验定向 25/25。8 条白名单路径、两组原父与工作映射、
+本地链接、`git diff --check` 与候选提交空白检查通过。
+
+审查后补齐 Resource 作用域签发者、逐端点安装位置、原准入载荷复验和本地历史读取。
+后装 fence 的 generation 小于原提交时，顺序比较保留未知。相同 generation、
+递增 generation 和独立历史读取按各自证据保留。语义和结构终审 P1/P2/P3 分别为
+0/0/0、0/0/1。
+
+余项为 README 中 ACK 缺席位置用 `None` 的说明，以及仓内回归对 generation 倒退的
+状态和无回执直接断言。独立终审已复验倒退为 `unresolved`、无回执且零读取。
+本机继续使用现有 CPython 3.13.16。两组原父、工作和案例按原表为 `open` /
+`not_executed`，原矩阵为 `out`。实际端点身份、来源认证、物理安装和持久化仍待验收。

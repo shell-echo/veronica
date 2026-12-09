@@ -1,7 +1,8 @@
 # C2/C3当前收口路径
 
 [CT531 r36 派发证明的当前签发信任](../CT531_R36_DISPATCH_SOURCE_TRUST.md)
-`in_progress`（有限 C3）。分别绑定和复读政策与 Handling 的当前签发信任。
+`accepted`（有限 C3）。分别绑定和复读政策与 Handling 的当前签发信任。
+后继核原来源的合法读取和实际动作前置。
 
 [CT530 r36 派发准备的原观察证明](../CT530_R36_DISPATCH_SOURCE_PROOFS.md)
 `accepted`（有限 C3）。两份合成观察分别验证并绑定一次派发请求，随后复读本地 OAD cut。

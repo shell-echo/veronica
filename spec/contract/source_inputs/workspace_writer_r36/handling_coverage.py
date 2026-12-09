@@ -283,7 +283,7 @@ def _observes_predicate(value, selected, action, request):
 
 
 def compare_handling(action, *, selection, handling, content, outcome, classifications, predicates,
-                     safety_evidence, safety_reads, operation_authorization):
+                     safety_evidence, safety_reads, operation_authorization, context_contributions=None):
     request = action.merge.request
     if not _request(selection, request):
         return merge.Result('unresolved', 'workspace-handling-selection')
@@ -300,7 +300,7 @@ def compare_handling(action, *, selection, handling, content, outcome, classific
     denied = False
     for selected, observed in zip(selection.predicates, predicates):
         if selected.source is None and observed is None:
-            if safety_evidence is not None or safety_reads is not None:
+            if safety_evidence is not None or safety_reads is not None or context_contributions is not None:
                 return merge.Result('unresolved', 'workspace-handling-content-safety')
             continue
         if (selected.source is None or not _observes_predicate(observed, selected, action, selection)
@@ -309,9 +309,10 @@ def compare_handling(action, *, selection, handling, content, outcome, classific
         if selected.role == 'content-safety':
             if not _current_content_safety(observed, safety_evidence, action, request.contribution_cuts):
                 return merge.Result('unresolved', 'workspace-handling-content-safety')
-            if safety_reads is not None and not safety_source_access.compare_reads(
+            if (safety_reads is not None or context_contributions is not None) and not safety_source_access.compare_reads(
                 action, selection, observed, safety_evidence, safety_reads,
                 operation_handling=handling.subject, operation_authorization=operation_authorization,
+                context_contributions=context_contributions,
             ):
                 return merge.Result('unresolved', 'workspace-safety-source-reads')
         denied |= observed.outcome == 'denied'

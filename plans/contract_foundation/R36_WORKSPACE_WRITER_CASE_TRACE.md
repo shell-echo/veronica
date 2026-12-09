@@ -114,3 +114,6 @@ fence acknowledgement 和明确的未知效果保持独立验收。正式场景�
 [CT545](../CT545_R36_WORKSPACE_CONTEXT_SOURCE_TRACE.md) 核对 BP01 贡献切点、治理头、
 角色及优先级与本组验收的原文及工作关系。后继需把 BP01 查询取得的原事实接入受保护读取，
 并在已选环境与实际动作关口验证。
+
+[CT546](../CT546_R36_WORKSPACE_CONTEXT_DISCLOSURE.md) 在限定配置核同一次 BP01 受保护响应
+提供的有序贡献、源治理头、角色及优先级。组合入口仍独立核目标治理头、各项合并前置和端点观察。

@@ -153,7 +153,7 @@ def _decision(outcome, allowed, denied, reason):
 
 
 def _authorization(action, selected, decision, applicability, observed, handling_selection, classifications,
-                   handling_predicates, safety_evidence, safety_reads):
+                   handling_predicates, safety_evidence, safety_reads, context_contributions):
     if (type(selected) is not AuthorizationSelection
             or not _source(selected.decision, merge.AUTHORIZATION, 'OperationAuthorizationDecision')
             or not _source(selected.applicability, merge.AUTHORIZATION, 'WorkspacePredicateApplicability')
@@ -195,6 +195,7 @@ def _authorization(action, selected, decision, applicability, observed, handling
                 action, selection=handling_selection, handling=value.source, content=value.request,
                 outcome=value.outcome, classifications=classifications, predicates=handling_predicates,
                 safety_evidence=safety_evidence, safety_reads=safety_reads, operation_authorization=decision.source.subject,
+                context_contributions=context_contributions,
             )
             if problem is not None:
                 return problem
@@ -283,14 +284,22 @@ def _context(action, selected, observed):
 def compare_merge_action(selected, observed, assignment, work, lease_use, *, fence, installations,
                          authorization, decision, applicability, predicates, context, context_observation,
                          handling_selection=None, classifications=None, handling_predicates=None, safety_evidence=None,
-                         safety_reads=None):
+                         safety_reads=None, require_context_disclosure=False):
     """Compare the prerequisites of one action without applying a Workspace change."""
     order = endpoint.compare_action(selected, observed, assignment, work, lease_use,
                                     fence=fence, installations=installations)
     if order.state != 'revalidated':
         return order
+    if type(require_context_disclosure) is not bool:
+        return merge.Result('unresolved', 'workspace-context-disclosure-selection')
+    context_contributions = None
+    if require_context_disclosure:
+        if not _context_inputs(context, selected.merge.request):
+            return merge.Result('unresolved', 'workspace-context-inputs')
+        context_contributions = context.contributions
     problem = _authorization(selected, authorization, decision, applicability, predicates,
-                             handling_selection, classifications, handling_predicates, safety_evidence, safety_reads)
+                             handling_selection, classifications, handling_predicates, safety_evidence, safety_reads,
+                             context_contributions)
     if problem is not None:
         return problem
     problem = _context(selected, context, context_observation)

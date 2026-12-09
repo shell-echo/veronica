@@ -27,6 +27,11 @@ class ReadRequest:
 
 
 @dataclass(frozen=True)
+class ContextReadRequest(ReadRequest):
+    representation: str = field(default='workspace-context-contributions', init=False)
+
+
+@dataclass(frozen=True)
 class Trust:
     material: merge.Ref
     checkpoint: merge.Ref
@@ -74,11 +79,23 @@ def _encode(kind, body):
                       separators=(',', ':')).encode('utf-8')
 
 
-def expected_payloads(evidence):
-    return (
-        _encode('workspace-bp01-context-observation', {
+def context_contribution_payload(context, state, contributions):
+    """Encode the role inputs and the source records from one BP01 disclosure."""
+    return _encode('workspace-bp01-context-contributions', {
+        'context': asdict(context), 'state': state,
+        'contributions': [asdict(item) for item in contributions],
+    })
+
+
+def expected_payloads(evidence, context_contributions=None):
+    if context_contributions is None:
+        context = _encode('workspace-bp01-context-observation', {
             'context': asdict(evidence.context), 'state': evidence.context_state,
-        }),
+        })
+    else:
+        context = context_contribution_payload(evidence.context, evidence.context_state, context_contributions)
+    return (
+        context,
         head_payload(evidence.head_cut, evidence.current_heads),
     )
 
@@ -188,13 +205,17 @@ def _snapshot(requests, access, forbidden):
     return admissions
 
 
-def compare_reads(action, request, safety, evidence, access, *, operation_handling, operation_authorization):
+def compare_reads(action, request, safety, evidence, access, *, operation_handling, operation_authorization,
+                  context_contributions=None):
     if type(access) is not ReadAccess or _reading_sources.get():
         return False
-    requests = tuple(
-        ReadRequest(action, request.environment, targets, evidence.observed_at, request.merge_request.actor, action.endpoint)
-        for targets in ((evidence.context.precedence, *(role.source for role in evidence.context.roles)),
-                        (safety.selection.source,))
+    context_request = ReadRequest if context_contributions is None else ContextReadRequest
+    context_targets = (evidence.context.precedence, *(role.source for role in evidence.context.roles))
+    requests = (
+        context_request(action, request.environment, context_targets, evidence.observed_at,
+                        request.merge_request.actor, action.endpoint),
+        ReadRequest(action, request.environment, (safety.selection.source,), evidence.observed_at,
+                    request.merge_request.actor, action.endpoint),
     )
     forbidden = {operation_handling.identity, operation_authorization.identity}
     reading = _reading_sources.set(True)
@@ -202,7 +223,7 @@ def compare_reads(action, request, safety, evidence, access, *, operation_handli
         snapshot = _snapshot(requests, access, forbidden)
         if snapshot is None:
             return False
-        for index, (query, payload) in enumerate(zip(requests, expected_payloads(evidence))):
+        for index, (query, payload) in enumerate(zip(requests, expected_payloads(evidence, context_contributions))):
             if _snapshot(requests, access, forbidden) != snapshot:
                 return False
             records, cuts, current = snapshot[index]

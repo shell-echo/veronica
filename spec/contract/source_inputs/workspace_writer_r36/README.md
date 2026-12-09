@@ -118,6 +118,23 @@ payload, and trust checkpoint. Admission and trust are read again before each di
 and before a positive result. Time ticks are nonnegative integers through
 `2**63-1`. The test adapter and verifier exercise the protocol locally.
 
+Set `require_context_disclosure=True` on `compare_merge_action` to require the
+expanded BP01 representation for the profile with applicable Content Safety.
+The Context read adapter receives a `ContextReadRequest`. Its merge command
+names the ordered contribution cuts, and its target references name each role
+and the instruction precedence. The adapter marshals the records resolved from
+one BP01 query with `context_contribution_payload`. The signed envelope binds
+the single disclosure cut and all returned records. The merge input checks the
+selected contribution digests, including each source governed head, and the
+response must match the canonical bytes of those same typed records and the
+role and precedence observations. The existing Context comparison reuses
+these typed records through exact equality with its observation. It separately
+checks the current target head, coverage, policy, and applicable compatibility.
+The Content Safety decision read retains its separately authorized query. Local
+tests use separately supplied BP01 records and also compose with the SQLite
+decision store. The target environment still requires its BP01 adapter, actual
+read and trust configuration, and action-time evidence.
+
 The Content Safety source adapter can resolve an exact committed head with
 `ContentSafetyStore.read_head_payload`. The dedicated SQLite store binds one
 decision identity and merge request. An atomic write checks absence or the
@@ -148,6 +165,7 @@ suite = unittest.defaultTestLoader.loadTestsFromNames((
     "workspace_writer_r36.test_merge_preconditions",
     "workspace_writer_r36.test_safety_source_access",
     "workspace_writer_r36.test_content_safety_store",
+    "workspace_writer_r36.test_context_disclosure",
 ))
 raise SystemExit(not unittest.TextTestRunner(verbosity=2).run(suite).wasSuccessful())
 '
@@ -156,3 +174,5 @@ raise SystemExit(not unittest.TextTestRunner(verbosity=2).run(suite).wasSuccessf
 [CT536](../../../../plans/CT536_R36_WORKSPACE_MERGE_ADMISSIONS.md) · [CT537](../../../../plans/CT537_R36_WORKSPACE_ENDPOINT_ORDER.md) · [CT538](../../../../plans/CT538_R36_WORKSPACE_MERGE_PRECONDITIONS.md) · [CT539](../../../../plans/CT539_R36_WORKSPACE_HANDLING_COVERAGE.md) · [CT540](../../../../plans/CT540_R36_WORKSPACE_HANDLING_PREDICATES.md) · [CT541](../../../../plans/CT541_R36_WORKSPACE_CONTENT_SAFETY.md) · [CT542](../../../../plans/CT542_R36_WORKSPACE_CONTENT_SAFETY_CURRENT.md)
 
 [CT543](../../../../plans/CT543_R36_WORKSPACE_SAFETY_SOURCE_READS.md) · [CT544](../../../../plans/CT544_R36_WORKSPACE_SAFETY_DECISION_HISTORY.md)
+
+[CT546](../../../../plans/CT546_R36_WORKSPACE_CONTEXT_DISCLOSURE.md)

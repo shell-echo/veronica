@@ -1,5 +1,8 @@
 # 实施切片计划索引
 
+[CT546 r36 Workspace 合并的 Context 贡献披露](CT546_R36_WORKSPACE_CONTEXT_DISCLOSURE.md)
+`in_progress`（有限 C3）。从同一次受保护 BP01 查询核贡献治理头、声明角色及优先级。
+
 [CT545 r36 Workspace 合并的 Context 来源追溯](CT545_R36_WORKSPACE_CONTEXT_SOURCE_TRACE.md)
 `accepted`（有限 C2）。核 BP01 原贡献、声明角色和优先级在内容安全与单次合并中的消费要求。
 

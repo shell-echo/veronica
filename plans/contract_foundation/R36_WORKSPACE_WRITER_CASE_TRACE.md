@@ -81,3 +81,7 @@ merge 的精确引用与失败关系，再编码端点可消费的顺序输入�
 fence acknowledgement 和明确的未知效果保持独立验收。正式场景按完整同版 Conformance 的
 输入推进。 [CT535](../CT535_R36_WORKSPACE_WRITER_CASE_TRACE.md) ·
 [全域退出条件](CONTRACT_CLOSEOUT.md#固定剩余工作包与退出条件)
+
+[CT536](../CT536_R36_WORKSPACE_MERGE_ADMISSIONS.md) 对 O-05-0317、O-05-0321
+及 O-05-0329 增加有限机器校验。比较三条独立选定的原引用、合并和 Lease 精确边界，
+以及受当前读取准入约束的历史回放。

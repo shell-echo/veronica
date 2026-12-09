@@ -107,3 +107,6 @@ fence acknowledgement 和明确的未知效果保持独立验收。正式场景�
 
 [CT543](../CT543_R36_WORKSPACE_SAFETY_SOURCE_READS.md) 对同两项原父加两条独立受保护
 读取及返回证据的比较。实际来源服务和动作事务仍待验。
+
+[CT544](../CT544_R36_WORKSPACE_SAFETY_DECISION_HISTORY.md) 对同两项原父核 Content Safety
+当前头的持久提交、精确替换及合并端受保护读取，另交叉追溯六项 BP03R3 决定纪律工作。

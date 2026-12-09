@@ -118,6 +118,17 @@ payload, and trust checkpoint. Admission and trust are read again before each di
 and before a positive result. Time ticks are nonnegative integers through
 `2**63-1`. The test adapter and verifier exercise the protocol locally.
 
+The Content Safety source adapter can resolve an exact committed head with
+`ContentSafetyStore.read_head_payload`. The dedicated SQLite store binds one
+decision identity and merge request. An atomic write checks absence or the
+exact predecessor and commits the immutable event, request identity, and
+current head. An exact retry returns the original historical receipt. The
+read path checks the selected reference and source cut in one snapshot, along
+with the selected environment and decision validity interval. The end-to-end
+fixture uses this database read behind the CT543 admission and verification
+callbacks. The source owner, trusted database selection, and deployment trust
+configuration still require their corresponding verification.
+
 Run the finite tests from the repository root using the existing CPython 3.13
 environment and default assertion mode.
 
@@ -132,6 +143,7 @@ suite = unittest.defaultTestLoader.loadTestsFromNames((
     "workspace_writer_r36.test_endpoint_order",
     "workspace_writer_r36.test_merge_preconditions",
     "workspace_writer_r36.test_safety_source_access",
+    "workspace_writer_r36.test_content_safety_store",
 ))
 raise SystemExit(not unittest.TextTestRunner(verbosity=2).run(suite).wasSuccessful())
 '
@@ -139,4 +151,4 @@ raise SystemExit(not unittest.TextTestRunner(verbosity=2).run(suite).wasSuccessf
 
 [CT536](../../../../plans/CT536_R36_WORKSPACE_MERGE_ADMISSIONS.md) · [CT537](../../../../plans/CT537_R36_WORKSPACE_ENDPOINT_ORDER.md) · [CT538](../../../../plans/CT538_R36_WORKSPACE_MERGE_PRECONDITIONS.md) · [CT539](../../../../plans/CT539_R36_WORKSPACE_HANDLING_COVERAGE.md) · [CT540](../../../../plans/CT540_R36_WORKSPACE_HANDLING_PREDICATES.md) · [CT541](../../../../plans/CT541_R36_WORKSPACE_CONTENT_SAFETY.md) · [CT542](../../../../plans/CT542_R36_WORKSPACE_CONTENT_SAFETY_CURRENT.md)
 
-[CT543](../../../../plans/CT543_R36_WORKSPACE_SAFETY_SOURCE_READS.md)
+[CT543](../../../../plans/CT543_R36_WORKSPACE_SAFETY_SOURCE_READS.md) · [CT544](../../../../plans/CT544_R36_WORKSPACE_SAFETY_DECISION_HISTORY.md)

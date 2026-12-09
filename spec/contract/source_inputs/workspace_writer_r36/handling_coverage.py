@@ -154,9 +154,12 @@ def _request(value, request):
             and len(set(decisions)) == len(decisions))
 
 
+def _encode(content):
+    return json.dumps(content, ensure_ascii=False, sort_keys=True, separators=(',', ':')).encode('utf-8')
+
+
 def _digest(content):
-    raw = json.dumps(content, ensure_ascii=False, sort_keys=True, separators=(',', ':')).encode('utf-8')
-    return 'sha256:' + hashlib.sha256(raw).hexdigest()
+    return 'sha256:' + hashlib.sha256(_encode(content)).hexdigest()
 
 
 def handling_digest(request, outcome):
@@ -181,14 +184,18 @@ def content_role_digest(contribution, role):
     return _digest(dict(contribution=asdict(contribution), role=role))
 
 
-def content_safety_digest(request, value):
+def content_safety_payload(request, value):
     """Bind the selected fields of the original content safety decision."""
     subject = value.selection.source.subject
     content = _predicate_content(request, 'content-safety', value.selection.rule, value.outcome)
     content.update(kind=subject.kind, issuer=subject.issuer, identity=asdict(subject.identity),
                    revision=subject.revision, upstream=[asdict(source) for source in value.upstream],
                    context=asdict(value.context), issued_at=value.issued_at, expires_at=value.expires_at)
-    return _digest(content)
+    return _encode(content)
+
+
+def content_safety_digest(request, value):
+    return 'sha256:' + hashlib.sha256(content_safety_payload(request, value)).hexdigest()
 
 
 def _at_action(observed, action):
@@ -246,7 +253,7 @@ def _compare_classifications(action, request, observations):
     return None
 
 
-def _observes_predicate(value, selected, action, request, safety_evidence):
+def _observes_predicate(value, selected, action, request):
     expected_type = ContentSafetyObservation if selected.role == 'content-safety' else PredicateObservation
     if not (
         type(value) is expected_type and _predicate(value.selection, selected.role)
@@ -270,7 +277,6 @@ def _observes_predicate(value, selected, action, request, safety_evidence):
             and 0 <= value.issued_at < value.expires_at < 2**63
             and _content_context(value.context, request.merge_request.contribution_cuts)
             and selected.source.subject.digest == content_safety_digest(request, value)
-            and _current_content_safety(value, safety_evidence, action, request.merge_request.contribution_cuts)
         )
     return (value.outcome in OUTCOMES
             and selected.source.subject.digest == predicate_digest(request, selected.role, selected.rule, value.outcome))
@@ -297,14 +303,17 @@ def compare_handling(action, *, selection, handling, content, outcome, classific
             if safety_evidence is not None or safety_reads is not None:
                 return merge.Result('unresolved', 'workspace-handling-content-safety')
             continue
-        if (selected.source is None or not _observes_predicate(observed, selected, action, selection, safety_evidence)
+        if (selected.source is None or not _observes_predicate(observed, selected, action, selection)
                 or observed.outcome == 'unresolved'):
             return merge.Result('unresolved', 'workspace-handling-' + selected.role)
-        if selected.role == 'content-safety' and safety_reads is not None and not safety_source_access.compare_reads(
-            action, selection, observed, safety_evidence, safety_reads,
-            operation_handling=handling.subject, operation_authorization=operation_authorization,
-        ):
-            return merge.Result('unresolved', 'workspace-safety-source-reads')
+        if selected.role == 'content-safety':
+            if not _current_content_safety(observed, safety_evidence, action, request.contribution_cuts):
+                return merge.Result('unresolved', 'workspace-handling-content-safety')
+            if safety_reads is not None and not safety_source_access.compare_reads(
+                action, selection, observed, safety_evidence, safety_reads,
+                operation_handling=handling.subject, operation_authorization=operation_authorization,
+            ):
+                return merge.Result('unresolved', 'workspace-safety-source-reads')
         denied |= observed.outcome == 'denied'
     if denied != (outcome == 'denied'):
         return merge.Result('unresolved', 'workspace-handling-outcome-conflict')

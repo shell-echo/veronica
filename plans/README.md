@@ -1,5 +1,8 @@
 # 实施切片计划索引
 
+[CT544 r36 Workspace 内容安全决定的持久当前头](CT544_R36_WORKSPACE_SAFETY_DECISION_HISTORY.md)
+`in_progress`（有限 C3）。核 SQLite 决定提交、替换、回放和受保护当前读取。
+
 [CT543 r36 Workspace 内容安全观察的受保护读取](CT543_R36_WORKSPACE_SAFETY_SOURCE_READS.md)
 `accepted`（有限 C3）。分别核原读取准入、披露和返回的证据字节。
 

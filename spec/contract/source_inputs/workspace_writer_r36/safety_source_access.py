@@ -79,10 +79,14 @@ def expected_payloads(evidence):
         _encode('workspace-bp01-context-observation', {
             'context': asdict(evidence.context), 'state': evidence.context_state,
         }),
-        _encode('workspace-content-safety-head-observation', {
-            'cut': asdict(evidence.head_cut), 'heads': [asdict(head) for head in evidence.current_heads],
-        }),
+        head_payload(evidence.head_cut, evidence.current_heads),
     )
+
+
+def head_payload(cut, heads):
+    return _encode('workspace-content-safety-head-observation', {
+        'cut': asdict(cut), 'heads': [asdict(head) for head in heads],
+    })
 
 
 def admission_message(request, role, record, trust):

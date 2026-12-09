@@ -240,6 +240,19 @@ authentication remain downstream validation work.
 
 [CT529](../../../../plans/CT529_R36_OAD_HANDLING_APPLICABILITY.md)
 
+Construct the registry with an independent `verify_source(owner, message,
+proof)` and supply `SourceProofs` for each new `begin`. The two fixture messages
+commit the exact request, selected use, source ordering reference, and the
+respective policy or Handling assertion. The verifier uses the BP03 owner for
+applicability and the Data Handling Authority for Handling. Both results must be
+`True`, and the local OAD cut must match after verification. Each coordinated
+retry needs its own proofs. Exact history replay still returns the prior attempt.
+The fixture verifier uses independent HMAC keys in tests. Deployment requires
+original issuer trust, current policy and key state, lawful input acquisition,
+and verification at the actual action boundary.
+
+[CT530](../../../../plans/CT530_R36_DISPATCH_SOURCE_PROOFS.md)
+
 The journal checks its original dispatch and retry premises before consulting
 the local store. Missing observations, a changed selection, a blocked local
 OAD or damaged history stop attempt creation and leave the request available

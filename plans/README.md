@@ -1,5 +1,8 @@
 # 实施切片计划索引
 
+[CT530 r36 派发准备的原观察证明](CT530_R36_DISPATCH_SOURCE_PROOFS.md)
+`in_progress`（有限 C3）。分别核政策适用性和 Handling 的派发请求证明。
+
 [CT529 r36 派发准备的 Handling 适用性](CT529_R36_OAD_HANDLING_APPLICABILITY.md)
 `accepted`（有限 C3）。比较普通派发的选定政策及 Handling 适用性。
 

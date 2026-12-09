@@ -1,4 +1,5 @@
 from dataclasses import asdict, replace
+import hmac
 import json
 from pathlib import Path
 import sys
@@ -11,7 +12,7 @@ from test_allocation import ref
 sys.path.insert(0, str(Path(__file__).resolve().parents[2] / 'dispatch_r36'))
 try:
     from dispatch import AuthorityInputs, LINEAGE, Reconciliation, Registry, Request
-    from dispatch_preparation import LocalOADRegistry
+    from dispatch_preparation import LocalOADRegistry, SourceProofs, source_proof_message
 finally:
     sys.path.pop(0)
 
@@ -21,6 +22,9 @@ def reference(value):
 
 
 class DispatchPreparationTests(unittest.TestCase):
+    keys = {'BP03 Authorization Authority': b'fixture-policy-key',
+            'Data Handling Authority': b'fixture-handling-key'}
+
     def setUp(self):
         self.fixture = fixtures.ConsumerTests()
         self.addCleanup(self.fixture.doCleanups)
@@ -30,7 +34,7 @@ class DispatchPreparationTests(unittest.TestCase):
         _, self.arguments = self.fixture.issue_with_handling()
         self.use = self.arguments.pop('use')
 
-    def prepare(self, *, use=None, **changes):
+    def prepare(self, *, use=None, verify_source=True, **changes):
         use = self.use if use is None else use
         selected = dict(
             operation_ref=reference(use.boundary.operation), operation_kind='capability-invocation',
@@ -45,22 +49,101 @@ class DispatchPreparationTests(unittest.TestCase):
         selected.update(changes)
         inputs = AuthorityInputs(**selected, runtime_status='current', oad_status='current',
                                  grant_status='current', lease_status='current')
-        registry = LocalOADRegistry(inputs, store=self.store, selected_use=use)
+        verify = self.verify_source if verify_source is True else verify_source
+        registry = LocalOADRegistry(inputs, store=self.store, selected_use=use, verify_source=verify)
         request = Request(**selected, command='begin', request_ref='begin/1', idempotency='begin/1',
                           expected_current=None, now=1)
         return registry, request
+
+    @classmethod
+    def verify_source(cls, owner, message, proof):
+        return hmac.compare_digest(hmac.digest(cls.keys[owner], message, 'sha256'), proof)
+
+    def proved(self, request, arguments=None):
+        if arguments is None:
+            arguments = self.arguments
+        observation = arguments['observed']
+        proofs = SourceProofs(
+            hmac.digest(self.keys['BP03 Authorization Authority'],
+                        source_proof_message(request, observation, 'applicability'), 'sha256'),
+            hmac.digest(self.keys['Data Handling Authority'],
+                        source_proof_message(request, observation, 'handling'), 'sha256'),
+        )
+        return arguments | {'source_proofs': proofs}
 
     def test_new_attempt_composes_two_checks_without_granting_an_effect(self):
         registry, request = self.prepare()
         self.assertIsInstance(registry, Registry)
         before = self.local.snapshot()
 
-        prepared = registry.begin(request, **self.arguments)
+        prepared = registry.begin(request, **self.proved(request))
 
         self.assertTrue(prepared.attempt_created)
         self.assertEqual((prepared.disposition, prepared.outcome), ('possibly_dispatched', 'unknown'))
         self.assertFalse(prepared.physical_call or prepared.physical_effect or prepared.semantic_completion)
         self.assertEqual(self.local.snapshot(), before)
+
+    def test_each_source_proof_must_verify_under_its_original_owner(self):
+        registry, request = self.prepare()
+        valid = self.proved(request)
+        proofs = valid['source_proofs']
+        before = registry.knowledge(), self.local.snapshot()
+
+        for evidence, reason in (
+            (None, 'dispatch-source-proof-unavailable'),
+            (replace(proofs, handling=b''), 'dispatch-source-proof-unavailable'),
+            (replace(proofs, applicability=b'wrong'), 'dispatch-source-proof-unverified'),
+            (replace(proofs, handling=b'wrong'), 'dispatch-source-proof-unverified'),
+            (SourceProofs(proofs.handling, proofs.applicability), 'dispatch-source-proof-unverified'),
+        ):
+            with self.subTest(reason=reason, evidence=evidence):
+                result = registry.begin(request, **(valid | {'source_proofs': evidence}))
+                self.assertEqual(result.reason, reason)
+                self.assertFalse(result.attempt_created)
+                self.assertEqual((registry.knowledge(), self.local.snapshot()), before)
+
+        unavailable, _ = self.prepare(verify_source=None)
+        self.assertEqual(unavailable.begin(request, **valid).reason, 'dispatch-source-proof-unavailable')
+        self.assertTrue(registry.begin(request, **valid).attempt_created)
+
+    def test_matching_handling_observations_cannot_reuse_proof_after_ref_drift(self):
+        registry, request = self.prepare()
+        valid = self.proved(request)
+        old = valid['observed']
+        current = old.handling.current
+        changed = replace(current, observation=replace(current.observation, revision='different-observation'))
+        drifted = replace(old, current=tuple(changed if item == current else item for item in old.current),
+                          handling=replace(old.handling, current=changed))
+        before = registry.knowledge(), self.local.snapshot()
+
+        result = registry.begin(request, **(valid | {'expected_observation': drifted, 'observed': drifted}))
+
+        self.assertEqual(result.reason, 'dispatch-source-proof-unverified')
+        self.assertFalse(result.attempt_created)
+        self.assertEqual((registry.knowledge(), self.local.snapshot()), before)
+
+    def test_oad_restriction_observed_during_verification_blocks_new_attempt(self):
+        restriction = self.local.fixture.inputs()
+        disposition = self.store.read_oad_disposition(self.use.oad)
+        command = replace(restriction['request'], expected_watermark=disposition.watermark)
+        selected = replace(restriction['expected_restriction'], oad=self.use.oad)
+
+        def verify(owner, message, proof):
+            if owner == 'Data Handling Authority' and self.verify_source(owner, message, proof):
+                self.store.restrict_oad(**(restriction | dict(
+                    request=command, expected_request=command, expected_restriction=selected,
+                    observed_restriction=selected,
+                )))
+            return self.verify_source(owner, message, proof)
+
+        registry, request = self.prepare(verify_source=verify)
+        before = registry.knowledge()
+        result = registry.begin(request, **self.proved(request))
+
+        self.assertEqual(result.reason, 'dispatch-oad-cut-changed')
+        self.assertFalse(result.attempt_created)
+        self.assertEqual(registry.knowledge(), before)
+        self.assertEqual(self.store.read_oad_disposition(self.use.oad).state, 'restricted')
 
     def test_missing_or_unproved_observation_leaves_request_available(self):
         registry, request = self.prepare()
@@ -69,7 +152,7 @@ class DispatchPreparationTests(unittest.TestCase):
             self.assertEqual(registry.apply(request, **arguments).reason, 'use-observation')
             self.assertEqual(registry.knowledge()['attempts'], ())
             self.assertIsNone(registry.knowledge()['current'])
-        self.assertTrue(registry.apply(request, **self.arguments).attempt_created)
+        self.assertTrue(registry.apply(request, **self.proved(request)).attempt_created)
 
     def test_missing_required_input_stops_attempt_with_a_consistent_local_oad(self):
         handling = ref('DataHandlingDecision', 'Data Handling Authority', 'required-handling')
@@ -99,7 +182,7 @@ class DispatchPreparationTests(unittest.TestCase):
                 self.assertFalse(result.attempt_created or result.physical_effect)
                 self.assertEqual((registry.knowledge(), self.local.snapshot()), before)
 
-        self.assertTrue(registry.begin(request, **self.arguments).attempt_created)
+        self.assertTrue(registry.begin(request, **self.proved(request)).attempt_created)
         self.assertEqual(self.local.snapshot(), before[1])
 
     def test_dispatch_cannot_infer_inapplicability_from_a_legacy_oad(self):
@@ -137,7 +220,7 @@ class DispatchPreparationTests(unittest.TestCase):
                 self.assertFalse(result.attempt_created)
                 self.assertEqual((registry.knowledge(), self.local.snapshot()), before)
 
-        self.assertTrue(registry.begin(request, **self.arguments).attempt_created)
+        self.assertTrue(registry.begin(request, **self.proved(request)).attempt_created)
 
     def test_matching_bp04_inputs_cannot_change_the_selected_handling_purpose(self):
         registry, request = self.prepare(purpose='different-purpose')
@@ -181,7 +264,7 @@ class DispatchPreparationTests(unittest.TestCase):
 
     def test_replay_after_restriction_returns_history_but_retry_checks_again(self):
         registry, request = self.prepare()
-        first = registry.begin(request, **self.arguments)
+        first = registry.begin(request, **self.proved(request))
         self.assertTrue(first.attempt_created)
         restriction = self.local.fixture.inputs()
         disposition = self.store.read_oad_disposition(self.use.oad)
@@ -216,7 +299,7 @@ class DispatchPreparationTests(unittest.TestCase):
 
     def test_reconciled_retry_rechecks_applicability_and_preserves_historical_replay(self):
         registry, request = self.prepare()
-        first = registry.begin(request, **self.arguments)
+        first = registry.begin(request, **self.proved(request))
         self.assertTrue(first.attempt_created)
         retry = self.reconciled_retry(registry, request, first)
         before = registry.knowledge(), self.local.snapshot()
@@ -231,7 +314,10 @@ class DispatchPreparationTests(unittest.TestCase):
         self.assertEqual(rejected.reason, 'oad-handling-applicability')
         self.assertFalse(rejected.attempt_created)
         self.assertEqual((registry.knowledge(), self.local.snapshot()), before)
-        self.assertTrue(registry.begin(retry, **self.arguments).attempt_created)
+        first_proofs = self.proved(request)
+        self.assertEqual(registry.begin(retry, **first_proofs).reason, 'dispatch-source-proof-unverified')
+        self.assertEqual((registry.knowledge(), self.local.snapshot()), before)
+        self.assertTrue(registry.begin(retry, **self.proved(retry)).attempt_created)
 
     def test_finite_approval_history_and_watermarks_keep_the_first_consumption(self):
         issuer = self.local.fixture.fixture.fixture
@@ -247,7 +333,7 @@ class DispatchPreparationTests(unittest.TestCase):
         arguments = self.fixture.handling_inputs(authorization, source.subject)
         registry, request = self.prepare(use=arguments.pop('use'))
         before = self.local.snapshot()
-        self.assertTrue(registry.begin(request, **arguments).attempt_created)
+        self.assertTrue(registry.begin(request, **self.proved(request, arguments)).attempt_created)
         self.assertEqual(self.local.snapshot(), before)
 
     def test_damaged_bp03_history_cannot_create_attempt(self):

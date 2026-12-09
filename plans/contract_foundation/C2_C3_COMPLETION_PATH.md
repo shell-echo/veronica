@@ -1,5 +1,8 @@
 # C2/C3当前收口路径
 
+[CT530 r36 派发准备的原观察证明](../CT530_R36_DISPATCH_SOURCE_PROOFS.md)
+`in_progress`（有限 C3）。两份原观察分别验证并绑定一次派发请求。
+
 [CT529 r36 派发准备的 Handling 适用性](../CT529_R36_OAD_HANDLING_APPLICABILITY.md)
 `accepted`（有限 C3）。核普通派发的选定政策、当次适用性及 Handling 引用。
 后继核政策和 Handling 的原来源证据，以及消费边界的当次核验。

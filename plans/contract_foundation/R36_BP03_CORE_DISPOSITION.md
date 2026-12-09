@@ -119,6 +119,9 @@ Handling 前置关系接入本地 OAD 复核和派发准备。检查调用方独
 [CT529](../CT529_R36_OAD_HANDLING_APPLICABILITY.md) 为同一原父补普通派发的
 适用性前置，核独立选定的当前授权政策及该政策要求的 Handling 引用。
 
+[CT530](../CT530_R36_DISPATCH_SOURCE_PROOFS.md) 对同一原父的政策适用性与
+Handling 观察分别验证合成证明，绑定一次派发请求，并复读本地 OAD cut。
+
 ## CT460 有限额度、控制与干预
 
 member04 与 ADR-BP03-002-R2 共同约束下面的发行及消费关系。ADR Context

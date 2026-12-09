@@ -1,5 +1,8 @@
 # C2/C3当前收口路径
 
+[CT555 r36 Workspace 发布日志的独立恢复检查点](../CT555_R36_WORKSPACE_DELIVERY_CHECKPOINT.md)
+`in_progress`（有限 C3）。核已记录派发的日志不能被同身份旧快照重置。
+
 [CT554 r36 Workspace 发布确认与响应丢失恢复](../CT554_R36_WORKSPACE_PUBLICATION_RECEIPTS.md)
 `accepted`（有限 C3）。核独立发布确认、冲突及本地交付和恢复。
 后继核真实传输、备份恢复和原 owner 生命周期。

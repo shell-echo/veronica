@@ -11,6 +11,7 @@ import sqlite3
 from . import merge_admissions as merge
 from .context_merge_store import ContextMergeStore, _sqlite_transaction
 from .context_source_store import _reference as _decode_ref
+from .delivery_checkpoint import DeliveryCheckpointStore, JournalCheckpoint
 from .handling_coverage import _digest, _encode
 
 
@@ -159,7 +160,7 @@ class CompletionDeliveryStore:
     def __init__(self, path, *, context, read, destination, admission, consumer,
                  read_journal_binding, read_current_lease, publication_writer, inbox_writer, verify_authorization,
                  verify_transport, verify_delivery, idempotent, create=False, journal_identity=None,
-                 verify_acknowledgement=None, verify_knowledge_read=None):
+                 verify_acknowledgement=None, verify_knowledge_read=None, checkpoint_store=None):
         if (type(context) is not ContextMergeStore or not merge._history_request(read)
                 or not merge._ref(read.reader, PUBLICATION, 'OperationActorRef')
                 or read.purpose != 'publish Workspace completion'
@@ -175,12 +176,16 @@ class CompletionDeliveryStore:
                 or not callable(verify_transport) or not callable(verify_delivery)
                 or (verify_acknowledgement is not None and not callable(verify_acknowledgement))
                 or (verify_knowledge_read is not None and not callable(verify_knowledge_read))
+                or (checkpoint_store is not None and type(checkpoint_store) is not DeliveryCheckpointStore)
                 or type(idempotent) is not bool or type(create) is not bool
                 or (create and journal_identity is not None)
                 or (not create and (type(journal_identity) is not str
                                     or re.fullmatch(r'[a-f0-9]{64}', journal_identity) is None))):
             raise ValueError('workspace-delivery-selection')
         self._uri = Path(path).resolve().as_uri()
+        if checkpoint_store is not None and checkpoint_store.binding[0] == self._uri:
+            raise ValueError('workspace-delivery-checkpoint-location')
+        self._checkpoint_store = checkpoint_store
         self._context = context
         self._read = read
         self._consumer = consumer
@@ -197,7 +202,7 @@ class CompletionDeliveryStore:
         self._idempotent = idempotent
         self._admission_field = 'work' if destination.issuer == merge.EXECUTION else 'lease_use'
         self._message = completion_message(read, destination, admission)
-        self._binding = _encode({
+        binding = {
             'format': 'r36-workspace-completion-delivery-v1',
             'message': asdict(self.message),
             'publisher': asdict(read.reader),
@@ -205,7 +210,10 @@ class CompletionDeliveryStore:
             'inbox_writer': asdict(inbox_writer),
             'consumer': asdict(consumer),
             'idempotent': idempotent,
-        })
+        }
+        if checkpoint_store is not None:
+            binding['checkpoint_store'] = checkpoint_store.binding
+        self._binding = _encode(binding)
         if create:
             with _sqlite_transaction(self._uri, write=True, create=True) as db:
                 if db.execute('SELECT 1 FROM main.sqlite_master LIMIT 1').fetchone():
@@ -217,6 +225,10 @@ class CompletionDeliveryStore:
                 )''')
                 db.execute('INSERT INTO main.delivery_binding VALUES (?, ?)', (self._binding, self._identity))
                 self._bound(db)
+                if self._checkpoint_store is not None:
+                    self._checkpoint_store._enroll(
+                        self.message.identity, (self._uri, self._identity), self._checkpoint(db),
+                    )
         else:
             with _sqlite_transaction(self._uri) as db:
                 self._selected(db)
@@ -232,7 +244,22 @@ class CompletionDeliveryStore:
         selected = self._read_journal_binding(self.message)
         if selected != (self._uri, identity):
             raise ValueError('workspace-delivery-journal-selection')
+        if self._checkpoint_store is not None:
+            self._checkpoint_store._require_current(
+                self.message.identity, selected, self._checkpoint(db),
+            )
         return identity
+
+    def _checkpoint(self, db):
+        digest = hashlib.sha256(b'r36-workspace-delivery-checkpoint-v1\n')
+        revision = 0
+        for kind, identity, raw, expected in db.execute(
+                'SELECT kind, identity, payload, digest FROM main.delivery_attempt ORDER BY kind, identity'):
+            if type(raw) is not bytes or _hash(raw) != expected:
+                raise ValueError('workspace-delivery-checkpoint-record')
+            digest.update(_encode((kind, identity, expected)) + b'\n')
+            revision += 1
+        return JournalCheckpoint(revision, 'sha256:' + digest.hexdigest())
 
     @property
     def message(self):
@@ -325,6 +352,7 @@ class CompletionDeliveryStore:
         return merge.Result('blocked', 'workspace-delivery-attempt-conflict')
 
     def _append(self, db, kind, attempt, authorization, *, context_read=None):
+        predecessor = self._checkpoint(db) if self._checkpoint_store is not None else None
         record = {'attempt': asdict(attempt), 'authorization': asdict(authorization)}
         if context_read is not None:
             record['context_read'] = asdict(context_read)
@@ -333,6 +361,10 @@ class CompletionDeliveryStore:
         db.execute('INSERT INTO main.delivery_attempt VALUES (?, ?, ?, ?)', (kind, attempt.identity, raw, digest))
         if self._attempt_row(db, kind, attempt.identity) != (raw, digest):
             raise ValueError('workspace-delivery-attempt-write')
+        if predecessor is not None:
+            self._checkpoint_store._advance(
+                self.message.identity, (self._uri, self._identity), predecessor, self._checkpoint(db),
+            )
 
     def _possibly_dispatched(self, db):
         for row in db.execute("SELECT payload, digest FROM main.delivery_attempt WHERE kind = 'publication'"):
@@ -510,6 +542,8 @@ class CompletionDeliveryStore:
                 publication = self._attempt_row(db, 'publication', attempt.publication.identity)
                 if (self._matches(inbox, self._inbox_writer, attempt)
                         and self._matches(publication, self._publication_writer, attempt.publication)):
+                    if self._checkpoint_store is not None:
+                        self._selected(db)
                     return inbox[1]
         except (LookupError, OSError, RecursionError, sqlite3.Error, TypeError, ValueError):
             return None

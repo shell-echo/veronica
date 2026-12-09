@@ -303,6 +303,23 @@ continue to support exact publication replay and Inbox settlement. The
 acknowledgement and publication-knowledge entries require the original
 Context-read provenance.
 
+### Delivery journal recovery checkpoint
+
+For a newly initialized journal, pass a `DeliveryCheckpointStore` backed by
+a separate SQLite file as `checkpoint_store`. Retain its location and
+initialization identity alongside the selected journal configuration for
+reopening. The checkpoint binds the route and journal to the count and
+digest of its sorted attempt records. Reuse requires an exact match. Each
+append advances the checkpoint before the journal commits. If the journal
+commit fails after that advance, subsequent operations report unresolved
+until the journal and checkpoint match again. A receiver's already committed
+final receipt remains available through its own history admission.
+
+The local tests cover restoration of only the journal and failures at the two
+commit boundaries. Recovery authorization, operation records, and simultaneous
+restoration of both files remain open. Entries initialized without a checkpoint
+continue to use the CT553/CT554 format.
+
 Run the finite tests from the repository root using the existing CPython 3.13
 environment and default assertion mode.
 
@@ -325,6 +342,7 @@ suite = unittest.defaultTestLoader.loadTestsFromNames((
     "workspace_writer_r36.test_completion_store",
     "workspace_writer_r36.test_completion_delivery",
     "workspace_writer_r36.test_publication_receipts",
+    "workspace_writer_r36.test_delivery_checkpoint",
 ))
 raise SystemExit(not unittest.TextTestRunner(verbosity=2).run(suite).wasSuccessful())
 '
@@ -351,3 +369,5 @@ raise SystemExit(not unittest.TextTestRunner(verbosity=2).run(suite).wasSuccessf
 [CT553](../../../../plans/CT553_R36_WORKSPACE_DELIVERY_EVIDENCE.md)
 
 [CT554](../../../../plans/CT554_R36_WORKSPACE_PUBLICATION_RECEIPTS.md)
+
+[CT555](../../../../plans/CT555_R36_WORKSPACE_DELIVERY_CHECKPOINT.md)

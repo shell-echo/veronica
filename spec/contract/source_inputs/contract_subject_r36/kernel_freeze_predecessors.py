@@ -303,7 +303,14 @@ def compare_freeze_predecessors(gate, selected, observed, inputs, *, reader, lin
         frames.extend((source.result_frame, source.current_frame, *source.evidence.frames))
         records.extend((source.result, source.current, source.context, source.evidence.manifest, source.evidence.bundle))
 
-    records.extend((frame.policy, frame.request, frame.cut, frame.handling, frame.authorization) for frame in frames)
+    observed_records = {}
+    for frame in frames:
+        referenced = (frame.policy, frame.request, frame.handling, frame.authorization)
+        for record in referenced:
+            previous = observed_records.setdefault(record.reference, record)
+            if previous != record:
+                return Result('unresolved', 'freeze-predecessor-record-conflict')
+        records.append((*referenced, frame.cut))
     if not _consistent_versions(_references(tuple(records))):
         return Result('unresolved', 'freeze-predecessor-version-conflict')
     if any(_read_policy(frame.store, frame.policy, frame.request, now) is None for frame in frames):

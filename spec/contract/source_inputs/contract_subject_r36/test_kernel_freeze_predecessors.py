@@ -1,10 +1,12 @@
 from dataclasses import replace
 import hmac
+import sqlite3
 import unittest
 
 from evidence_trust_r36 import test_authenticated_inline, test_inline_closure
 from evidence_trust_r36.inline_closure import Bundle, Evaluation, Manifest
-from evidence_trust_r36.model import proof_message
+from evidence_trust_r36.model import TrustPolicy, proof_message
+from evidence_trust_r36.policy_store import Change, PolicyStore
 from evidence_trust_r36.test_model import ref
 
 from . import test_gate_definition
@@ -83,7 +85,8 @@ class FreezePredecessorTest(unittest.TestCase):
         return tuple(sources)
 
     def slot(self, name, subject, scope, predecessors, *, starts_at, state='current', outcome='passed', observed_at=20,
-             expires_at=24, wrong_issuer=False, wrong_verdict=False, omit_evidence=False, evidence_override=None, changed_evidence_field=None):
+             expires_at=24, wrong_issuer=False, wrong_verdict=False, omit_evidence=False, evidence_override=None,
+             changed_evidence_field=None, conflicting_policy=False):
         gate = self.definition(name)
         d = gate.definition
         context = EvidenceContext(ref('Fixture Environment', f'{name}-environment'),
@@ -113,8 +116,9 @@ class FreezePredecessorTest(unittest.TestCase):
                 value = replace(getattr(item, changed_evidence_field), revision='2')
                 item = replace(item, **{changed_evidence_field: value})
             items.append(item)
-        manifest = test_inline_closure.sealed(Manifest(ref('Fixture Assembler', name), inline.evaluation, tuple(items)))
-        bundle = test_inline_closure.sealed(Bundle(ref('Fixture Packager', name), manifest.reference,
+        manifest = test_inline_closure.sealed(Manifest(ref('Fixture Assembler', name + '-manifest'), inline.evaluation,
+                                                       tuple(items)))
+        bundle = test_inline_closure.sealed(Bundle(ref('Fixture Packager', name + '-bundle'), manifest.reference,
                                                   tuple(item.reference for item in items)))
 
         bound_manifest, bound_bundle = manifest, bundle
@@ -134,6 +138,9 @@ class FreezePredecessorTest(unittest.TestCase):
         proof.bp03 = ref('BP03 Authorization Authority', 'bp03-policy')
         proof.reader, proof.lineage = self.reader, self.lineage
         proof.secrets, proof.store_by_class = {}, {}
+        proof.policy_for = lambda artifact_class, signer: self.policy_for(
+            proof, name, artifact_class, signer, conflicting_policy
+        )
 
         def frame(artifact_class, reference, signer):
             original = proof.frame(artifact_class, reference, execution.reference, signer)
@@ -153,6 +160,29 @@ class FreezePredecessorTest(unittest.TestCase):
         evidence = EvidenceInputs(manifest, manifest, bundle, bundle, tuple(payloads), frames)
         return PredecessorInput(gate, result.reference, result, current.reference, current, result_frame,
                                 current_frame, context, evidence if evidence_override is None else evidence_override)
+
+    def policy_for(self, proof, gate, artifact_class, signer, conflicting_policy):
+        if artifact_class not in proof.store_by_class:
+            namespace = f'{gate}-{artifact_class}'
+            identity = namespace
+            if conflicting_policy and artifact_class == 'freeze-result':
+                identity = 'ContractArtifactGate-freeze-result'
+            key = ref('Fixture Key Custodian', namespace + '-key')
+            proof.secrets[key] = bytes([len(proof.secrets) + 1]) * 32
+            policy = TrustPolicy(
+                ref(proof.authority.owner, identity), artifact_class, proof.evaluation.scope, signer,
+                'fixture-hmac-sha256', key, ref(key.owner, namespace + '-verify'), proof.bp03,
+                ref(proof.authority.owner, 'revocation-rule'), 10, 80,
+            )
+            db = sqlite3.connect(':memory:', isolation_level=None)
+            proof.addCleanup(db.close)
+            store = PolicyStore(db, identity=identity, artifact_class=artifact_class,
+                                authority=proof.authority, create=True)
+            change = Change('issue-' + namespace, 'issue', policy, None, 20, proof.authority,
+                            ref('Fixture Authorization', 'issue-' + namespace), proof.bp03)
+            checkpoint = store.apply(selected=change, observed=change).checkpoint
+            proof.store_by_class[artifact_class] = (policy, store, checkpoint)
+        return proof.store_by_class[artifact_class]
 
     def verify(self, request, _handling, _authorization, _method, key, _verification, message, tag):
         self.assertEqual(request.purpose, 'kernel-freeze-predecessor-use')
@@ -237,6 +267,14 @@ class FreezePredecessorTest(unittest.TestCase):
             with self.subTest(field=field):
                 self.check(inputs=self.compose(self.kernel, change_slot=1, changed_evidence_field=field),
                            reason='freeze-predecessor-verdict-evidence')
+
+    def test_same_policy_identity_cannot_resolve_to_two_current_payloads(self):
+        inputs = self.compose(self.kernel, change_slot=1, conflicting_policy=True)
+        contract_policy = inputs[0].result_frame.policy
+        lock_policy = inputs[1].result_frame.policy
+        self.assertEqual(contract_policy.reference, lock_policy.reference)
+        self.assertNotEqual(contract_policy.scope, lock_policy.scope)
+        self.check(inputs=inputs, reason='freeze-predecessor-record-conflict')
 
     def test_zero_target_declaration_must_be_explicit(self):
         declaration = self.kernel.qualification.declaration

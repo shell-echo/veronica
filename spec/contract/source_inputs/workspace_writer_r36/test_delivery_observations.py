@@ -71,8 +71,8 @@ class DeliveryObservationTests(unittest.TestCase):
             action = delivery.InboxAttempt('inbox-' + receipt, publication, consumer, reference, observed_at)
         else:
             action = publication
-        return evidence.ProtectedObservation(merge.Source(reference, cut), evidence.observation_action_digest(action),
-                                             payload)
+        subject, digest = self.observation_subject(cut, action, payload)
+        return evidence.ProtectedObservation(merge.Source(subject, cut), digest, payload)
 
     def received(self, publication):
         with closing(sqlite3.connect(self.path.resolve().as_uri() + '?mode=ro', uri=True)) as db:
@@ -80,12 +80,16 @@ class DeliveryObservationTests(unittest.TestCase):
                                  WHERE message = ? AND attempt = ?''',
                               (publication.message.identity, publication.identity)).fetchone()
 
-    def observation(self, name, action, payload):
-        cut = self.cuts[name]
+    def observation_subject(self, cut, action, payload):
         kind = evidence.KINDS[type(action)]
         digest = evidence.observation_action_digest(action)
         reference = refs.ref(cut.issuer, kind, action.identity,
                              digest=evidence.observation_digest(cut, digest, payload))
+        return reference, digest
+
+    def observation(self, name, action, payload):
+        cut = self.cuts[name]
+        reference, _ = self.observation_subject(cut, action, payload)
         publication = action if type(action) is delivery.PublicationAttempt else action.publication
         self.reads[reference] = (name, publication, cut)
         return replace(action, observation=reference)
@@ -149,6 +153,13 @@ class DeliveryObservationTests(unittest.TestCase):
                 receipt = self.observation('acknowledgement', delivery.PublicationAcknowledgement(
                     receipt_id, publication, publication.observation, observed_at, outcome,
                 ), received)
+                origin = receipt.observation
+                alias = replace(origin, revision='different-revision')
+                self.reads[alias] = self.reads[origin]
+                substituted = replace(receipt, observation=alias)
+                self.assertEqual(reopened.record_acknowledgement(
+                    substituted, fixture.authorization(name, 'publication', substituted),
+                ).reason, 'workspace-publication-acknowledgement-observation')
                 for changed in (replace(receipt, observed_at=observed_at + 1), replace(receipt, outcome='failed')):
                     changed = self.observation('acknowledgement', changed, received)
                     self.assertEqual(reopened.record_acknowledgement(

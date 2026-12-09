@@ -1,4 +1,5 @@
 from dataclasses import replace
+import hashlib
 import unittest
 
 from . import merge_admissions as merge
@@ -25,7 +26,20 @@ class ContextDisclosureTests(unittest.TestCase):
             15, scope.actor, self.fixture.action.endpoint,
         )
         self.bp01 = {self.query: (context, 'current', contributions)}
-        self.access = replace(self.sources.access, read_source=self.read_source)
+        self.confirmations = []
+        self.access = replace(self.sources.access, read_source=self.read_source,
+                              confirm_source=self.confirm_source)
+
+    def confirm_source(self, check, payload=None):
+        self.confirmations.append(check)
+        if payload is None:
+            if type(check.request) is reads.ContextReadRequest:
+                payload = reads.context_contribution_payload(*self.bp01[check.request])
+            else:
+                payload = self.sources.evidence_payloads[check.disclosure.subject.issuer]
+        digest = 'sha256:' + hashlib.sha256(payload).hexdigest()
+        proof = self.sources.sign(check.trust.material, reads.source_confirmation_message(check, digest))
+        return reads.SourceConfirmation(digest, proof)
 
     def read_source(self, query, disclosure, admission_checkpoint, trust_checkpoint):
         if type(query) is not reads.ContextReadRequest:
@@ -49,6 +63,8 @@ class ContextDisclosureTests(unittest.TestCase):
         result = self.compare()
         self.assertEqual(result.reason, 'workspace-merge-preconditions')
         self.assertEqual(self.sources.calls, [merge.CONTEXT, 'Content Safety Authority'])
+        self.assertEqual([check.disclosure.subject.issuer for check in self.confirmations], self.sources.calls)
+        self.assertNotEqual(self.confirmations[0].challenge, self.confirmations[1].challenge)
 
     def test_expanded_context_read_composes_with_the_committed_safety_head(self):
         authority = store_fixtures.ContentSafetyStoreTests()
@@ -70,7 +86,12 @@ class ContextDisclosureTests(unittest.TestCase):
             response = reads.ReadResponse(disclosure, admission_checkpoint, trust_checkpoint, payload, b'')
             return replace(response, proof=self.sources.sign(trust.material, reads.source_message(query, response, trust)))
 
-        access = replace(self.access, read_source=read_source)
+        def confirm_source(check):
+            if type(check.request) is reads.ContextReadRequest:
+                return self.confirm_source(check)
+            return self.confirm_source(check, store.read_head_payload(check.request))
+
+        access = replace(self.access, read_source=read_source, confirm_source=confirm_source)
         result = self.fixture.compare_content_safety(
             selected, rebind=True, require_context_disclosure=True, safety_reads=access,
         )
@@ -150,8 +171,57 @@ class ContextDisclosureTests(unittest.TestCase):
         self.assertEqual(self.sources.calls, [merge.CONTEXT])
 
     def test_legacy_context_response_cannot_satisfy_expanded_disclosure(self):
-        self.assert_read_unresolved(safety_reads=self.sources.access)
+        self.assert_read_unresolved(safety_reads=replace(self.access, read_source=self.sources.read_source))
         self.assertEqual(self.sources.calls, [merge.CONTEXT])
+
+    def test_expanded_read_requires_source_confirmation_before_disclosing(self):
+        self.assert_read_unresolved(safety_reads=replace(self.access, confirm_source=None))
+        self.assertEqual(self.sources.calls, [])
+
+    def test_confirmation_from_an_earlier_comparison_cannot_be_replayed(self):
+        saved = []
+
+        def capture(check):
+            result = self.confirm_source(check)
+            saved.append(result)
+            return result
+
+        self.assertEqual(self.compare(safety_reads=replace(self.access, confirm_source=capture)).state, 'revalidated')
+        self.assert_read_unresolved(safety_reads=replace(self.access, confirm_source=lambda _: saved[0]))
+        self.assertEqual(len(self.sources.calls), 4)
+
+    def test_one_authoritys_confirmation_cannot_answer_for_the_other(self):
+        earlier = None
+
+        def substitute(check):
+            nonlocal earlier
+            if earlier is None:
+                earlier = self.confirm_source(check)
+                return earlier
+            digest = self.confirm_source(check).payload_digest
+            return replace(earlier, payload_digest=digest)
+
+        self.assert_read_unresolved(safety_reads=replace(self.access, confirm_source=substitute))
+        self.assertEqual(len(self.confirmations), 2)
+
+    def test_confirmation_does_not_accept_a_signed_different_payload(self):
+        def wrong_payload(check):
+            if type(check.request) is reads.ContextReadRequest:
+                return self.confirm_source(check, b'different native payload')
+            return self.confirm_source(check)
+
+        self.assert_read_unresolved(safety_reads=replace(self.access, confirm_source=wrong_payload))
+        self.assertEqual(len(self.confirmations), 1)
+
+    def test_trust_is_rechecked_after_both_confirmations(self):
+        def trust(owner, query):
+            value = self.sources.read_trust(owner, query)
+            if len(self.confirmations) == 2:
+                return replace(value, state='unknown')
+            return value
+
+        self.assert_read_unresolved(safety_reads=replace(self.access, read_trust=trust))
+        self.assertEqual(len(self.confirmations), 2)
 
     def test_old_bp01_response_cannot_verify_at_a_later_observation(self):
         saved = []

@@ -1,5 +1,8 @@
 # C2/C3当前收口路径
 
+[CT548 r36 Workspace 合并的双来源当前性复验](../CT548_R36_WORKSPACE_SOURCE_CURRENT_RECHECK.md)
+`in_progress`（有限 C3）。扩展披露比较在两次读后分别核原来源当前记录及新签名。
+
 [CT547 r36 Workspace 合并的 BP01 持久来源读取](../CT547_R36_WORKSPACE_CONTEXT_SOURCE_STORE.md)
 `accepted`（有限 C3）。使用 SQLite 一次读当前披露切点与其贡献记录。
 后继在合并消费边界独立复验原输入及实际端点证据。

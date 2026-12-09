@@ -6,10 +6,12 @@ import tempfile
 import unittest
 from pathlib import Path
 
+from . import content_safety_store as safety
 from . import context_source_store as store
 from . import merge_admissions as merge
 from . import safety_source_access as reads
 from . import test_context_disclosure as disclosure_fixtures
+from . import test_content_safety_store as safety_fixtures
 from . import test_merge_admissions as refs
 
 
@@ -162,8 +164,7 @@ class ContextSourceStoreTests(unittest.TestCase):
             self.reader(missing).read_payload(self.query, self.disclosure(cut))
         self.assertFalse(missing.exists())
 
-    def test_protected_merge_reads_the_database_and_rejects_the_old_cut_or_unavailable_store(self):
-        _, db, source, admitted_cut = self.open_store()
+    def durable_access(self, source, current_cut, *, read_safety=None, after_read=None):
         authority = self.case.sources
 
         def admission(query):
@@ -171,22 +172,39 @@ class ContextSourceStoreTests(unittest.TestCase):
             if type(query) is not reads.ContextReadRequest:
                 return records
             record = records[-1]
-            changed = replace(record, source=replace(record.source, cut=admitted_cut))
+            changed = replace(record, source=replace(record.source, cut=current_cut()))
             trust = authority.read_trust(merge.CONTEXT, query)
             proof = authority.sign(trust.material, reads.admission_message(query, 'disclosure', changed, trust))
             return (*records[:-1], replace(changed, proof=proof))
 
+        def resolve(query, disclosure):
+            if type(query) is reads.ContextReadRequest:
+                return source.read_payload(query, disclosure)
+            if read_safety is not None:
+                return read_safety(query)
+            return authority.evidence_payloads[disclosure.subject.issuer]
+
         def read_source(query, disclosure, current, checkpoint):
-            if type(query) is not reads.ContextReadRequest:
-                return authority.read_source(query, disclosure, current, checkpoint)
-            payload = source.read_payload(query, disclosure)
+            payload = resolve(query, disclosure)
             response = reads.ReadResponse(disclosure, current, checkpoint, payload, b'')
-            trust = authority.read_trust(merge.CONTEXT, query)
+            trust = authority.read_trust(disclosure.subject.issuer, query)
             proof = authority.sign(trust.material, reads.source_message(query, response, trust))
+            if after_read is not None:
+                after_read(query)
             return replace(response, proof=proof)
 
-        access = replace(authority.access, read_admission=admission, read_source=read_source)
+        def confirm(check):
+            return self.case.confirm_source(check, resolve(check.request, check.disclosure))
+
+        return replace(authority.access, read_admission=admission, read_source=read_source, confirm_source=confirm)
+
+    def test_protected_merge_reads_the_database_and_rejects_the_old_cut_or_unavailable_store(self):
+        _, db, source, admitted_cut = self.open_store()
+        access = self.durable_access(source, lambda: admitted_cut)
         self.assertEqual(self.case.compare(safety_reads=access).state, 'revalidated')
+        db.execute('UPDATE bp01_context_records SET payload = ?', (b'{}',))
+        self.case.assert_read_unresolved(safety_reads=access)
+        db.execute('UPDATE bp01_context_records SET payload = ?', (self.payload,))
         second = self.record(db, 'r2', self.payload)
         self.replace_current(db, second)
         self.case.assert_read_unresolved(safety_reads=access)
@@ -194,3 +212,45 @@ class ContextSourceStoreTests(unittest.TestCase):
         self.assertEqual(self.case.compare(safety_reads=access).state, 'revalidated')
         db.execute('DROP TABLE bp01_context_current')
         self.case.assert_read_unresolved(safety_reads=access)
+
+    def test_each_durable_source_can_drift_after_successful_initial_reads(self):
+        for changed_owner in (merge.CONTEXT, safety.OWNER):
+            with self.subTest(owner=changed_owner):
+                path, db, source, cut = self.open_store()
+                authority = safety_fixtures.ContentSafetyStoreTests()
+                authority.setUp()
+                self.addCleanup(authority.doCleanups)
+                safety_path = path.with_name('safety.db')
+                _, writer = authority.open_store(safety_path)
+                first = writer.apply('initial', **authority.command(), predecessor=None)
+                prior = self.case.fixture.handling_predicates[-1]
+                selected = replace(prior, selection=replace(prior.selection, source=first.source))
+
+                def read_safety(query):
+                    uri = safety_path.as_uri() + '?mode=ro'
+                    with closing(sqlite3.connect(uri, uri=True, isolation_level=None)) as connection:
+                        store = safety.ContentSafetyStore(connection, scope=authority.scope, identity=authority.identity)
+                        return store.read_head_payload(query)
+
+                def compare(access):
+                    return self.case.fixture.compare_content_safety(
+                        selected, rebind=True, require_context_disclosure=True, safety_reads=access,
+                    )
+
+                def change_after_second_read(query):
+                    if type(query) is reads.ContextReadRequest:
+                        return
+                    if changed_owner == merge.CONTEXT:
+                        self.replace_current(db, self.record(db, 'r2', self.payload))
+                    else:
+                        writer.apply('deny', **authority.command('r2', outcome='denied'), predecessor=first.source.subject)
+
+                steady = self.durable_access(source, lambda: cut, read_safety=read_safety)
+                self.assertEqual(compare(steady).state, 'revalidated')
+                self.case.confirmations.clear()
+                during = self.durable_access(source, lambda: cut, read_safety=read_safety,
+                                             after_read=change_after_second_read)
+                result = compare(during)
+                self.assertEqual((result.state, result.reason), ('unresolved', 'workspace-safety-source-reads'))
+                confirmed = [check.disclosure.subject.issuer for check in self.case.confirmations]
+                self.assertEqual(confirmed, [] if changed_owner == merge.CONTEXT else [merge.CONTEXT])

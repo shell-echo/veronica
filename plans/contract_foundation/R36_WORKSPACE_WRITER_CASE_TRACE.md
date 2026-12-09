@@ -121,3 +121,6 @@ fence acknowledgement 和明确的未知效果保持独立验收。正式场景�
 [CT547](../CT547_R36_WORKSPACE_CONTEXT_SOURCE_STORE.md) 将扩展披露接到可重开的本地来源。
 已准入披露的切点须等于持久快照中的唯一当前切点，载荷须通过摘要和逐记录检查。
 目标环境原服务和实际动作关口继续单独验收。
+
+[CT548](../CT548_R36_WORKSPACE_SOURCE_CURRENT_RECHECK.md) 在扩展披露路径分别复读 BP01 和
+Content Safety 原库。合并前置的正向比较要求两份当次签名和原读准入仍有效。

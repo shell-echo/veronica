@@ -4,6 +4,7 @@ from contextvars import ContextVar
 from dataclasses import asdict, dataclass, field
 import hashlib
 import json
+import secrets
 from typing import Callable
 
 from . import endpoint_order as endpoint
@@ -66,12 +67,28 @@ class ReadResponse:
 
 
 @dataclass(frozen=True)
+class SourceCheck:
+    request: ReadRequest
+    disclosure: merge.Source
+    admission_checkpoint: merge.Ref
+    trust: Trust
+    challenge: str
+
+
+@dataclass(frozen=True)
+class SourceConfirmation:
+    payload_digest: str
+    proof: bytes
+
+
+@dataclass(frozen=True)
 class ReadAccess:
     read_trust: Callable
     read_admission: Callable
     read_current: Callable
     read_source: Callable
     verify: Callable
+    confirm_source: Callable[[SourceCheck], SourceConfirmation] | None = None
 
 
 def _encode(kind, body):
@@ -137,6 +154,12 @@ def source_message(request, response, trust):
         'request': asdict(request), 'disclosure': asdict(response.disclosure),
         'admission_checkpoint': asdict(response.admission_checkpoint),
         'payload': response.payload.hex(), 'trust': asdict(trust),
+    })
+
+
+def source_confirmation_message(check, payload_digest):
+    return _encode('workspace-source-current-confirmation', {
+        'check': asdict(check), 'payload_digest': payload_digest,
     })
 
 
@@ -209,6 +232,8 @@ def compare_reads(action, request, safety, evidence, access, *, operation_handli
                   context_contributions=None):
     if type(access) is not ReadAccess or _reading_sources.get():
         return False
+    if context_contributions is not None and not callable(access.confirm_source):
+        return False
     context_request = ReadRequest if context_contributions is None else ContextReadRequest
     context_targets = (evidence.context.precedence, *(role.source for role in evidence.context.roles))
     requests = (
@@ -223,10 +248,10 @@ def compare_reads(action, request, safety, evidence, access, *, operation_handli
         snapshot = _snapshot(requests, access, forbidden)
         if snapshot is None:
             return False
-        for index, (query, payload) in enumerate(zip(requests, expected_payloads(evidence, context_contributions))):
+        payloads = expected_payloads(evidence, context_contributions)
+        for query, payload, (records, cuts, current) in zip(requests, payloads, snapshot):
             if _snapshot(requests, access, forbidden) != snapshot:
                 return False
-            records, cuts, current = snapshot[index]
             disclosure = records[-1].source
             admission_checkpoint = current[-1].checkpoint
             trust = cuts[-1]
@@ -242,6 +267,20 @@ def compare_reads(action, request, safety, evidence, access, *, operation_handli
                     or type(response.proof) is not bytes or not response.proof
                     or access.verify(trust.material, source_message(query, response, trust), response.proof) is not True):
                 return False
+        if context_contributions is not None:
+            for query, payload, (records, cuts, current) in zip(requests, payloads, snapshot):
+                if _snapshot(requests, access, forbidden) != snapshot:
+                    return False
+                check = SourceCheck(query, records[-1].source, current[-1].checkpoint, cuts[-1], secrets.token_hex(32))
+                confirmation = access.confirm_source(check)
+                expected_digest = 'sha256:' + hashlib.sha256(payload).hexdigest()
+                if (type(confirmation) is not SourceConfirmation
+                        or type(confirmation.payload_digest) is not str
+                        or confirmation.payload_digest != expected_digest
+                        or type(confirmation.proof) is not bytes or not confirmation.proof
+                        or access.verify(check.trust.material,
+                                         source_confirmation_message(check, expected_digest), confirmation.proof) is not True):
+                    return False
         return _snapshot(requests, access, forbidden) == snapshot
     except (LookupError, OSError, ValueError, TypeError):
         return False

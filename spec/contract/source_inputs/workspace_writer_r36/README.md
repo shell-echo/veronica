@@ -135,6 +135,16 @@ tests use separately supplied BP01 records and also compose with the SQLite
 decision store. The target environment still requires its BP01 adapter, actual
 read and trust configuration, and action-time evidence.
 
+The expanded profile also requires the `ReadAccess.confirm_source` callback.
+After both disclosures, each owner receives its own `SourceCheck` with a fresh
+random challenge, the exact query and disclosure, the current admission
+checkpoint, and the verified trust observation. It queries its current local
+records and returns their payload digest and a proof over
+`source_confirmation_message`. The comparison checks both proofs and
+rechecks admission and trust around the confirmations. Each owner supplies
+evidence for its own query snapshot. The actual mutation endpoint still
+requires its action-time checks and fencing.
+
 `ContextSourceStore.read_payload` implements the local BP01 lookup inside an
 already admitted CT546 read adapter. Construct the reader with the independently
 selected merge scope, environment, endpoint, and SQLite file. Each read opens
@@ -151,8 +161,8 @@ The current slot and its matching observation are read together in one statement
 The adapter receives bytes only after matching the admitted cut, verifying
 payload integrity and the query's ordered contribution and role references,
 and checking the existing contribution digests and precedence. Each payload is
-bounded to 131,072 bytes. The caller supplies the independently trusted
-connection, read admission and signing. The local snapshot is evidence for
+bounded to 131,072 bytes. The caller supplies the independently trusted database
+path, read admission and signing. The local snapshot is evidence for
 that read. The target environment still needs its BP01 source lifecycle and
 the actual merge-boundary checks.
 
@@ -200,3 +210,5 @@ raise SystemExit(not unittest.TextTestRunner(verbosity=2).run(suite).wasSuccessf
 [CT546](../../../../plans/CT546_R36_WORKSPACE_CONTEXT_DISCLOSURE.md)
 
 [CT547](../../../../plans/CT547_R36_WORKSPACE_CONTEXT_SOURCE_STORE.md)
+
+[CT548](../../../../plans/CT548_R36_WORKSPACE_SOURCE_CURRENT_RECHECK.md)

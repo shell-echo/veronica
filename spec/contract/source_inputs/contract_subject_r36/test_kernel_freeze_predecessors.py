@@ -15,8 +15,8 @@ from .gate_definition import SelectedRules
 from .gate_policy import DefinitionInputs, Execution, content_digest
 from .gate_result_verdicts import ObligationVerdict, verdict_bytes
 from .kernel_freeze_predecessors import (
-    CurrentObservation, EmptyQualification, EvidenceContext, KernelProjection, PredecessorInput, ResultObservation,
-    TargetDeclaration,
+    CurrentObservation, EmptyQualification, EvidenceContext, ExclusionInput, FirstBaseline, KernelProjection,
+    MigrationExclusion, PredecessorInput, ResultObservation, TargetDeclaration,
     compare_freeze_predecessors, execution_scope, observation_digest,
 )
 from .test_subject import REPO
@@ -79,6 +79,8 @@ class FreezePredecessorTest(unittest.TestCase):
         for index, (name, subject, scope, requirements) in enumerate(zip(GATES, subjects, scopes, REQUIRES)):
             options = dict(subject=subject, scope=scope, starts_at=STARTS_AT[index],
                            predecessors=tuple(sources[i].result.reference for i in requirements))
+            if name == 'CompatibilityEvolutionGate' and type(kernel.supported_predecessor) is FirstBaseline:
+                options['first_baseline'] = True
             if index == change_slot:
                 options.update(changes)
             sources.append(self.slot(name, **options))
@@ -86,7 +88,8 @@ class FreezePredecessorTest(unittest.TestCase):
 
     def slot(self, name, subject, scope, predecessors, *, starts_at, state='current', outcome='passed', observed_at=20,
              expires_at=24, wrong_issuer=False, wrong_verdict=False, omit_evidence=False, evidence_override=None,
-             changed_evidence_field=None, policy_conflict=None):
+             changed_evidence_field=None, policy_conflict=None, first_baseline=False, include_exclusion=True,
+             exclusion_changes=None, omitted=(), exclusion_signer=None):
         gate = self.definition(name)
         d = gate.definition
         context = EvidenceContext(ref('Fixture Environment', f'{name}-environment'),
@@ -98,11 +101,23 @@ class FreezePredecessorTest(unittest.TestCase):
 
         inline = test_inline_closure.InlineClosure()
         inline.evaluation = Evaluation(d.reference, subject, execution.reference, execution.scope)
+        exclusion = None
+        if first_baseline:
+            omitted = ('predecessor-migration', *omitted)
+            if include_exclusion:
+                issuer = ref('BP05 Gate Applicability Authority', 'applicability-issuer')
+                exclusion = MigrationExclusion(
+                    ref(issuer.owner, f'{name}-migration-exclusion'), issuer, d.rules.applicability,
+                    d.reference, subject, execution.reference, ('predecessor-migration',),
+                    starts_at - 1, 20, 22, 'current', 'not-applicable',
+                )
+                exclusion = seal(replace(exclusion, **(exclusion_changes or {})))
+        obligation_rows = tuple(row for row in d.rules.obligations if row.identity not in omitted)
         verdicts = tuple(ObligationVerdict(row.identity, 'passed', 'fixture-obligation-passed')
-                         for row in d.rules.obligations)
+                         for row in obligation_rows)
         producer = ref('Fixture Producer', 'producer')
         items, payloads = [], []
-        for index, (row, verdict) in enumerate(zip(d.rules.obligations, verdicts)):
+        for index, (row, verdict) in enumerate(zip(obligation_rows, verdicts)):
             if omit_evidence and index == 0:
                 continue
             content_verdict = replace(verdict, outcome='failed') if wrong_verdict and index == 0 else verdict
@@ -127,7 +142,7 @@ class FreezePredecessorTest(unittest.TestCase):
         issuer = d.rules.result_issuer
         result = seal(ResultObservation(
             ref(issuer.owner, f'{name}-result'), execution, scope, predecessors, bound_manifest.reference, bound_bundle.reference,
-            verdicts, outcome, starts_at, starts_at + 1, expires_at,
+            verdicts, outcome, starts_at, starts_at + 1, expires_at, exclusion.reference if exclusion else None,
         ))
         current = seal(CurrentObservation(ref(issuer.owner, f'{name}-head'), result.reference, observed_at, 22, state))
 
@@ -158,8 +173,15 @@ class FreezePredecessorTest(unittest.TestCase):
                   frame('bundle', bundle.reference, ref('Fixture Packager', 'packager')),
                   *(frame('member', item.reference, producer) for item in items))
         evidence = EvidenceInputs(manifest, manifest, bundle, bundle, tuple(payloads), frames)
+        exclusion_input = None
+        if exclusion is not None:
+            exclusion_input = ExclusionInput(
+                exclusion.reference, exclusion.issuer, exclusion,
+                frame('freeze-first-baseline-exclusion', exclusion.reference, exclusion_signer or exclusion.issuer),
+            )
         return PredecessorInput(gate, result.reference, result, current.reference, current, result_frame,
-                                current_frame, context, evidence if evidence_override is None else evidence_override)
+                                current_frame, context, evidence if evidence_override is None else evidence_override,
+                                exclusion_input)
 
     def policy_for(self, proof, gate, artifact_class, signer, policy_conflict):
         if artifact_class not in proof.store_by_class:
@@ -203,7 +225,65 @@ class FreezePredecessorTest(unittest.TestCase):
         self.assertFalse(result.gate_passed or result.domain_operation_granted)
 
     def test_eight_valid_predecessors_with_explicit_zero_targets(self):
+        # Successor records from CT559 retain the same canonical identities.
+        self.assertEqual(self.kernel.reference.digest,
+                         'sha256:78c5b97e507660af5609823b7b5cbc91bdd0f67e6058565ac00fda5149c43d64')
+        self.assertEqual(self.inputs[-1].result.reference.digest,
+                         'sha256:f777918fdb84b8485a4f28e855097063e1978be32f5e5c7891739ab0d506b7ab')
         self.check()
+
+    def first_kernel(self):
+        rule = self.definition('CompatibilityEvolutionGate').definition.rules.applicability
+        return seal(replace(self.kernel, supported_predecessor=FirstBaseline(rule)))
+
+    def test_first_baseline_excludes_only_predecessor_migration_with_all_eight_results(self):
+        kernel = self.first_kernel()
+        sources = self.compose(kernel)
+        self.assertEqual(tuple(verdict.identity for verdict in sources[-1].result.verdicts),
+                         ('identity-encoding', 'negative-evolution', 'support-rollback'))
+        self.check(kernel=kernel, inputs=sources)
+        self.check(kernel=kernel, inputs=sources[:-1], reason='freeze-predecessor-count')
+
+    def test_empty_or_plain_absent_predecessor_cannot_establish_an_exclusion(self):
+        kernel = self.first_kernel()
+        self.check(kernel=seal(replace(kernel, supported_predecessor=None)), reason='freeze-kernel-input')
+        sources = self.compose(kernel, change_slot=7, include_exclusion=False)
+        self.check(kernel=kernel, inputs=sources, reason='freeze-first-baseline-exclusion-required')
+        sources = self.compose(self.kernel, change_slot=7, first_baseline=True)
+        self.check(inputs=sources, reason='freeze-predecessor-unexpected-exclusion')
+
+    def test_first_baseline_keeps_all_other_required_verdicts(self):
+        kernel = self.first_kernel()
+        for area in ('identity-encoding', 'negative-evolution', 'support-rollback'):
+            with self.subTest(area=area):
+                omitted = self.compose(kernel, change_slot=7, omitted=(area,))
+                self.check(kernel=kernel, inputs=omitted, reason='freeze-predecessor-verdicts')
+        overbroad = self.compose(kernel, change_slot=7, omitted=('negative-evolution',),
+                                 exclusion_changes={'obligations': ('negative-evolution', 'predecessor-migration')})
+        self.check(kernel=kernel, inputs=overbroad, reason='freeze-first-baseline-exclusion-coverage')
+
+    def test_first_baseline_requires_current_authorized_evidence_for_exact_rule_and_kernel(self):
+        kernel = self.first_kernel()
+        for changes, reason in (
+            ({'rule': ref('Fixture applicability-rule authority', 'other-rule')}, 'freeze-first-baseline-exclusion-binding'),
+            ({'subject': self.kernel.reference}, 'freeze-first-baseline-exclusion-binding'),
+            ({'execution': ref('Fixture runner', 'other-execution')}, 'freeze-first-baseline-exclusion-binding'),
+            ({'current_state': 'revoked'}, 'freeze-first-baseline-exclusion-current'),
+            ({'outcome': 'unresolved'}, 'freeze-first-baseline-exclusion-current'),
+            ({'decision_at': 18}, 'freeze-first-baseline-exclusion-current'),
+            ({'observed_at': 19}, 'freeze-first-baseline-exclusion-current'),
+            ({'expires_at': 20}, 'freeze-first-baseline-exclusion-current'),
+        ):
+            with self.subTest(changes=changes):
+                self.check(kernel=kernel, inputs=self.compose(kernel, change_slot=7, exclusion_changes=changes), reason=reason)
+        wrong_signer = ref('BP05 Gate Applicability Authority', 'different-actor')
+        self.check(kernel=kernel, inputs=self.compose(kernel, change_slot=7, exclusion_signer=wrong_signer),
+                   reason='freeze-predecessor-issuer')
+        sources = self.compose(kernel)
+        source = sources[-1]
+        invalid_frame = replace(source.exclusion.frame, tag=b'\x00' * 32)
+        invalid = replace(source, exclusion=replace(source.exclusion, frame=invalid_frame))
+        self.check(kernel=kernel, inputs=(*sources[:-1], invalid), reason='evidence-proof-unverified')
 
     def test_all_eight_are_required_and_in_catalog_order(self):
         for index, gate_name in enumerate(GATES):

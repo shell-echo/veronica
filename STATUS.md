@@ -80,6 +80,9 @@
   来源认证、合法读取及跨 owner 当前性。
   见[当前收口路径](plans/contract_foundation/C2_C3_COMPLETION_PATH.md)。
 
+[CT560 r36 首个 Kernel 基线的迁移适用性](plans/CT560_R36_FIRST_KERNEL_BASELINE.md)
+`in_progress`（有限 C3）。核独立首版规则、仅迁移排除和八项前置。
+
 [CT559 r36 KernelFreezeGate 的八项前置结果](plans/CT559_R36_KERNEL_FREEZE_PREDECESSORS.md)
 `accepted`（有限 C3）。两版定向各 13/13，独立终审 P1/P2 均为 0。
 22 条原工项为 `open`，原案例为 `not_executed`。

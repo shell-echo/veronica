@@ -1,6 +1,7 @@
 """Compare eight selected r36 freeze predecessors in a bounded inline fixture."""
 
 from dataclasses import asdict, dataclass
+from typing import Optional, Union
 
 from evidence_trust_r36.authenticated_inline import VerificationFrame, _matches, verify_inline
 from evidence_trust_r36.current_verification import _read_policy, _request, verify_current
@@ -12,6 +13,7 @@ from .baseline_predecessors import _references
 from .dependency_lock_predecessor import _consistent_versions
 from .gate_applicability import _SUBJECT_OWNER
 from .gate_definition import _FREEZE_INPUTS, compare_definition
+from .gate_inputs import APPLICABILITY_OWNER
 from .gate_policy import DefinitionInputs, Execution, _execution, _tick, content_digest
 from .gate_result_verdicts import _verdict, verdict_bytes
 from .subject import digest_bytes
@@ -35,6 +37,11 @@ class EmptyQualification:
 
 
 @dataclass(frozen=True)
+class FirstBaseline:
+    rule: Ref
+
+
+@dataclass(frozen=True)
 class KernelProjection:
     reference: Ref
     contract: Ref
@@ -48,7 +55,7 @@ class KernelProjection:
     reliability_scope: Ref
     security_scope: Ref
     compatibility_scope: Ref
-    supported_predecessor: Ref
+    supported_predecessor: Union[Ref, FirstBaseline]
     support_policy: Ref
     environment_classes: Ref
 
@@ -66,6 +73,7 @@ class ResultObservation:
     completed_at: int
     valid_from: int
     expires_at: int
+    exclusion: Optional[Ref] = None
 
 
 @dataclass(frozen=True)
@@ -84,6 +92,30 @@ class EvidenceContext:
 
 
 @dataclass(frozen=True)
+class MigrationExclusion:
+    reference: Ref
+    issuer: Ref
+    rule: Ref
+    definition: Ref
+    subject: Ref
+    execution: Ref
+    obligations: tuple
+    decision_at: int
+    observed_at: int
+    expires_at: int
+    current_state: str
+    outcome: str
+
+
+@dataclass(frozen=True)
+class ExclusionInput:
+    selected: Ref
+    issuer: Ref
+    observed: MigrationExclusion
+    frame: VerificationFrame
+
+
+@dataclass(frozen=True)
 class PredecessorInput:
     gate: DefinitionInputs
     selected_result: Ref
@@ -94,6 +126,7 @@ class PredecessorInput:
     current_frame: VerificationFrame
     context: EvidenceContext
     evidence: EvidenceInputs
+    exclusion: Optional[ExclusionInput] = None
 
 
 def observation_digest(record):
@@ -103,9 +136,12 @@ def observation_digest(record):
         KernelProjection: 'kernel-projection',
         ResultObservation: 'result-observation',
         CurrentObservation: 'current-observation',
+        MigrationExclusion: 'first-baseline-exclusion',
     }
     content = asdict(record)
     del content['reference']['digest']
+    if type(record) is ResultObservation and record.exclusion is None:
+        del content['exclusion']
     return digest_bytes(_canonical({'profile': f'r36-freeze-{profiles[type(record)]}-fixture-v1', 'content': content}))
 
 
@@ -122,6 +158,13 @@ def _owned(ref, branch):
     return _ref(ref) and ref.owner == _SUBJECT_OWNER[branch]
 
 
+def _predecessor_relation(relation, kernel):
+    if type(relation) is FirstBaseline:
+        return _ref(relation.rule)
+    return (_owned(relation, 'KernelBaselineRevision')
+            and (relation.identity, relation.revision) != (kernel.identity, kernel.revision))
+
+
 def _kernel(value):
     if type(value) is not KernelProjection or type(value.qualification) is not EmptyQualification:
         return False
@@ -131,9 +174,7 @@ def _kernel(value):
     return (
         _owned(value.reference, 'KernelBaselineRevision')
         and all(_owned(ref, rule.branch) for ref, rule in zip(subjects, _FREEZE_INPUTS[:5]))
-        and _owned(value.supported_predecessor, 'KernelBaselineRevision')
-        and (value.supported_predecessor.identity, value.supported_predecessor.revision) != (
-            value.reference.identity, value.reference.revision)
+        and _predecessor_relation(value.supported_predecessor, value.reference)
         and all(_ref(ref) for ref in (
             value.lock_scope, value.baseline_scope, value.integration_scope, value.reliability_scope,
             value.security_scope, value.compatibility_scope, value.support_policy, value.environment_classes))
@@ -144,13 +185,60 @@ def _kernel(value):
     )
 
 
-def _observation_problem(source, definition, subject, scope, now):
+def _required_obligations(definition, first_baseline):
+    return tuple(row for row in definition.rules.obligations if not first_baseline or row.exclusion != 'first-baseline')
+
+
+def _exclusion_problem(source, definition, first_baseline, now):
+    result = source.result
+    evidence = source.exclusion
+    if first_baseline is None:
+        if evidence is not None or result.exclusion is not None:
+            return 'freeze-predecessor-unexpected-exclusion'
+        return None
+
+    if type(evidence) is not ExclusionInput or type(evidence.observed) is not MigrationExclusion:
+        return 'freeze-first-baseline-exclusion-required'
+    record = evidence.observed
+    if not all(_ref(ref) for ref in (
+        evidence.issuer, evidence.selected, record.reference, record.issuer, record.rule,
+        record.definition, record.subject, record.execution,
+    )):
+        return 'freeze-first-baseline-exclusion-input'
+    if (type(record.obligations) is not tuple
+            or not all(type(identity) is str for identity in record.obligations)
+            or not all(_tick(tick) for tick in (record.decision_at, record.observed_at, record.expires_at))
+            or type(record.current_state) is not str or type(record.outcome) is not str):
+        return 'freeze-first-baseline-exclusion-input'
+    if (evidence.issuer.owner != APPLICABILITY_OWNER or record.issuer != evidence.issuer
+            or record.reference.owner != evidence.issuer.owner or record.reference != evidence.selected
+            or result.exclusion != record.reference or not _bound_digest(record)):
+        return 'freeze-first-baseline-exclusion-selection'
+
+    execution = result.execution
+    if ((record.rule, record.definition, record.subject, record.execution) != (
+            definition.rules.applicability, definition.reference, execution.subject, execution.reference)
+            or record.rule != first_baseline.rule
+            or (record.rule.owner, record.rule.identity) == (record.reference.owner, record.reference.identity)):
+        return 'freeze-first-baseline-exclusion-binding'
+    if (record.current_state, record.outcome) != ('current', 'not-applicable') or not (
+        record.decision_at < execution.starts_at <= now == record.observed_at < record.expires_at
+    ):
+        return 'freeze-first-baseline-exclusion-current'
+    excluded = tuple(row.identity for row in definition.rules.obligations if row.exclusion == 'first-baseline')
+    if not excluded or record.obligations != excluded:
+        return 'freeze-first-baseline-exclusion-coverage'
+    return None
+
+
+def _observation_problem(source, definition, subject, scope, first_baseline, now):
     result, current = source.result, source.current
     if type(result) is not ResultObservation or type(current) is not CurrentObservation:
         return 'freeze-predecessor-observation-input'
     issuer = definition.rules.result_issuer
     if (not all(_ref(ref) for ref in (result.reference, current.reference, current.result, result.scope,
                                      result.manifest, result.bundle))
+            or result.exclusion is not None and not _ref(result.exclusion)
             or type(result.predecessors) is not tuple or not all(_ref(ref) for ref in result.predecessors)
             or type(result.verdicts) is not tuple or not all(_verdict(verdict) for verdict in result.verdicts)
             or not _execution(result.execution) or not _tick(result.completed_at)
@@ -182,9 +270,12 @@ def _observation_problem(source, definition, subject, scope, now):
         return 'freeze-predecessor-validity'
     if not current.observed_at == now < current.expires_at:
         return 'freeze-predecessor-currentness'
-    if tuple(verdict.identity for verdict in result.verdicts) != tuple(
-        row.identity for row in definition.rules.obligations
-    ) or any(verdict.outcome != 'passed' for verdict in result.verdicts):
+    problem = _exclusion_problem(source, definition, first_baseline, now)
+    if problem is not None:
+        return problem
+    required = _required_obligations(definition, first_baseline is not None)
+    if (tuple(verdict.identity for verdict in result.verdicts) != tuple(row.identity for row in required)
+            or any(verdict.outcome != 'passed' for verdict in result.verdicts)):
         return 'freeze-predecessor-verdicts'
     return None
 
@@ -195,19 +286,24 @@ def _proofs(source, definition, *, reader, lineage, now, verify):
     evaluation = Evaluation(definition.reference, execution.subject, execution.reference, execution.scope)
     if type(evidence) is not EvidenceInputs or type(evidence.frames) is not tuple:
         return Result('unresolved', 'freeze-predecessor-evidence-input')
-    observations = ((source.result_frame, 'freeze-result', result.reference),
-                    (source.current_frame, 'freeze-current', current.reference))
-    for frame, artifact_class, reference in observations:
-        if not _matches(frame, evaluation, artifact_class, reference, execution.reference, definition.rules.result_issuer):
+    issuer = definition.rules.result_issuer
+    observations = [(source.result_frame, 'freeze-result', result.reference, issuer),
+                    (source.current_frame, 'freeze-current', current.reference, issuer)]
+    if source.exclusion is not None:
+        exclusion = source.exclusion
+        observations.append((exclusion.frame, 'freeze-first-baseline-exclusion', exclusion.observed.reference,
+                             exclusion.issuer))
+    for frame, artifact_class, reference, producer in observations:
+        if not _matches(frame, evaluation, artifact_class, reference, execution.reference, producer):
             return Result('unresolved', 'freeze-predecessor-issuer')
 
-    frames = (source.result_frame, source.current_frame) + evidence.frames
+    frames = tuple(frame for frame, _, _, _ in observations) + evidence.frames
     for frame in frames:
         request = getattr(frame, 'request', None)
         if not _request(request) or (request.reader, request.lineage, request.purpose) != (reader, lineage, READ_PURPOSE):
             return Result('unresolved', 'freeze-predecessor-read-context')
 
-    for frame, _, _ in observations:
+    for frame, _, _, _ in observations:
         checked = verify_current(
             frame.store, frame.policy, frame.selected_evidence, frame.observed_evidence, frame.cut, frame.tag,
             request=frame.request, expected_handling=frame.selected_handling, handling=frame.handling,
@@ -227,7 +323,8 @@ def _proofs(source, definition, *, reader, lineage, now, verify):
         return Result('unresolved', 'freeze-predecessor-evidence-binding')
     if tuple(item.obligation for item in manifest.items) != tuple(verdict.identity for verdict in result.verdicts):
         return Result('unresolved', 'freeze-predecessor-evidence-coverage')
-    for row, verdict, item, payload in zip(definition.rules.obligations, result.verdicts, manifest.items, evidence.payloads):
+    required = _required_obligations(definition, source.exclusion is not None)
+    for row, verdict, item, payload in zip(required, result.verdicts, manifest.items, evidence.payloads):
         if ((item.execution, item.evaluator, item.fixture) != (execution.reference, execution.evaluator, execution.fixture)
                 or (item.environment, item.dependency) != (source.context.environment, source.context.dependency)
                 or not item.valid_from <= result.valid_from < item.expires_at
@@ -238,7 +335,7 @@ def _proofs(source, definition, *, reader, lineage, now, verify):
 
 
 def compare_freeze_predecessors(gate, selected, observed, inputs, *, reader, lineage, now, root, verify):
-    """Verify a successor Kernel's exact zero-target predecessor comparison."""
+    """Verify a Kernel's exact zero-target predecessor comparison."""
     if not _tick(now) or not _ref(reader) or not _ref(lineage) or not all(_kernel(k) for k in (selected, observed)):
         return Result('unresolved', 'freeze-kernel-input')
     if selected != observed:
@@ -272,7 +369,9 @@ def compare_freeze_predecessors(gate, selected, observed, inputs, *, reader, lin
     output_identities = set()
     for source, rule, subject, scope in zip(inputs, _FREEZE_INPUTS, subjects, scopes):
         definition = definitions[rule.gate]
-        problem = _observation_problem(source, definition, subject, scope, now)
+        first_baseline = (kernel.supported_predecessor if rule.gate == 'CompatibilityEvolutionGate'
+                          and type(kernel.supported_predecessor) is FirstBaseline else None)
+        problem = _observation_problem(source, definition, subject, scope, first_baseline, now)
         if problem is not None:
             return Result('unresolved', problem)
         for ref in (source.result.reference, source.current.reference, source.result.execution.reference):
@@ -302,6 +401,9 @@ def compare_freeze_predecessors(gate, selected, observed, inputs, *, reader, lin
             return checked
         frames.extend((source.result_frame, source.current_frame, *source.evidence.frames))
         records.extend((source.result, source.current, source.context, source.evidence.manifest, source.evidence.bundle))
+        if source.exclusion is not None:
+            frames.append(source.exclusion.frame)
+            records.append(source.exclusion.observed)
 
     observed_records = {}
     observed_heads = {}

@@ -43,6 +43,9 @@ head 和有效证据。各槽只接受选定的当前结果和同一组合的证
 原件、首版排除、非空资格与独立决定。
 [CT559](../CT559_R36_KERNEL_FREEZE_PREDECESSORS.md)
 
+
+CT560 比较首版规则、当前合成排除证明及剩余义务。显式无前版时，CompatibilityEvolutionGate
+继续占用相同的八项前置槽之一。 [CT560](../CT560_R36_FIRST_KERNEL_BASELINE.md)
 ## CT478 支持承诺、正式部署与生产批准
 
 以下要求继续使用同一 accepted r36 member12 和 CT367 的原关联。

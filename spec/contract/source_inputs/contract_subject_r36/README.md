@@ -368,7 +368,7 @@ From `spec/contract/source_inputs`, run
 
 ## Kernel freeze predecessors
 
-`compare_freeze_predecessors` checks a bounded successor Kernel projection with
+`compare_freeze_predecessors` checks a bounded Kernel projection with
 an explicit zero-target declaration. It compares eight ordered result observations
 and their separate observed heads from the definition-designated issuer. Earlier
 results must cover the dependent execution and issuance window. The execution
@@ -384,3 +384,11 @@ python3 -B -m unittest contract_subject_r36.test_kernel_freeze_predecessors
 ```
 
 [CT559](../../../../plans/CT559_R36_KERNEL_FREEZE_PREDECESSORS.md)
+
+For a first Kernel baseline, `FirstBaseline` binds the selected compatibility
+applicability rule in the immutable subject. The CompatibilityEvolutionGate
+result binds the separately signed BP05 exclusion observation and the verdicts
+for all remaining obligations. The observation covers only predecessor migration
+and must refer to a decision made before execution. Its current fixture proof
+is checked with the same read context as the other predecessor evidence.
+[CT560](../../../../plans/CT560_R36_FIRST_KERNEL_BASELINE.md)

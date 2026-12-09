@@ -1,5 +1,9 @@
 # C2/C3当前收口路径
 
+[CT560 r36 首个 Kernel 基线的迁移适用性](../CT560_R36_FIRST_KERNEL_BASELINE.md)
+`in_progress`（有限 C3）。核首版排除证明、剩余义务与八项前置。
+后继核完整主体内容和独立冻结决定的精确消费。
+
 [CT559 r36 KernelFreezeGate 的八项前置结果](../CT559_R36_KERNEL_FREEZE_PREDECESSORS.md)
 `accepted`（有限 C3）。核同一 Kernel 的八项前置、当次 head 与逐义务证据。
 后继核完整主体内容、非空资格与独立冻结决定的精确消费。

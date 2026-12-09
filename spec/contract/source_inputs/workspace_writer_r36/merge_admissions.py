@@ -107,9 +107,9 @@ class HistoryAdmission:
 @dataclass(frozen=True)
 class MergeOutcome:
     merge: MergeRequest
-    assignment: Ref
-    work: Ref
-    lease_use: Ref
+    assignment: Source
+    work: Source
+    lease_use: Source
     merged: Ref
 
 
@@ -239,9 +239,10 @@ def _history_request(value):
 def _outcome(value):
     return (
         type(value) is MergeOutcome and _request(value.merge)
-        and _ref(value.assignment, CONTEXT, ASSIGNMENT) and _ref(value.work, EXECUTION, WORK)
-        and _ref(value.lease_use, RESOURCE, USE) and _ref(value.merged, CONTEXT, 'WorkspaceRevision')
-        and value.merged != value.merge.expected_head
+        and _source(value.assignment, CONTEXT, ASSIGNMENT) and _source(value.work, EXECUTION, WORK)
+        and _source(value.lease_use, RESOURCE, USE) and _ref(value.merged, CONTEXT, 'WorkspaceRevision')
+        and (value.merged.identity, value.merged.revision)
+        != (value.merge.expected_head.identity, value.merge.expected_head.revision)
     )
 
 

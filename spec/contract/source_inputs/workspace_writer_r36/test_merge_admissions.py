@@ -47,7 +47,7 @@ class MergeAdmissionsTests(unittest.TestCase):
         )
         self.observed = (self.assignment, self.work, self.use)
         outcome = model.MergeOutcome(
-            self.merge, selected.assignment.subject, selected.work.subject, selected.lease_use.subject,
+            self.merge, selected.assignment, selected.work, selected.lease_use,
             ref(context, 'WorkspaceRevision', 'merged'),
         )
         history_source = source(context, model.RECEIPT, 'receipt')
@@ -219,9 +219,14 @@ class MergeAdmissionsTests(unittest.TestCase):
         receipt, outcome = self.receipt, self.receipt.outcome
         body_changes = (replace(outcome, merge=replace(self.merge, idempotency='another')),
                         replace(outcome, merged=replace(outcome.merged, revision='r2')),
-                        replace(outcome, work=replace(outcome.work, revision='other')))
+                        replace(outcome, work=replace(outcome.work, subject=replace(
+                            outcome.work.subject, revision='other',
+                        ))))
         wrong_source = replace(receipt, source=replace(receipt.source, cut=replace(receipt.source.cut, revision='r2')))
-        for other in (wrong_source, *(replace(receipt, outcome=body) for body in body_changes)):
+        causal_changes = tuple(replace(outcome, **{name: replace(source, cut=replace(source.cut, revision='other'))})
+                               for name, source in (('assignment', outcome.assignment), ('work', outcome.work),
+                                                    ('lease_use', outcome.lease_use)))
+        for other in (wrong_source, *(replace(receipt, outcome=body) for body in body_changes + causal_changes)):
             with self.subTest(returned=other):
                 result = model.compare_history(self.read_request, self.read_admission, read_receipt=lambda _: other)
                 self.assertEqual(result.state, 'blocked')
@@ -236,7 +241,9 @@ class MergeAdmissionsTests(unittest.TestCase):
 
     def test_history_rejects_surrogates_and_preserves_unicode_receipts(self):
         outcome = self.receipt.outcome
-        valid = replace(outcome, work=replace(outcome.work, revision=chr(0x10000)))
+        valid = replace(outcome, work=replace(outcome.work, subject=replace(
+            outcome.work.subject, revision=chr(0x10000),
+        )))
         subject = replace(self.receipt.source.subject, digest=model.outcome_digest(valid))
         source = replace(self.receipt.source, subject=subject)
         request = replace(self.read_request, source=source)
@@ -245,7 +252,9 @@ class MergeAdmissionsTests(unittest.TestCase):
         result = model.compare_history(request, admission, read_receipt=lambda _: receipt)
         self.assertEqual(result.historical_receipt, receipt)
 
-        malformed = replace(valid, work=replace(valid.work, revision=chr(0xD800) + chr(0xDC00)))
+        malformed = replace(valid, work=replace(valid.work, subject=replace(
+            valid.work.subject, revision=chr(0xD800) + chr(0xDC00),
+        )))
         altered = replace(receipt, outcome=malformed)
         result = model.compare_history(request, admission, read_receipt=lambda _: altered)
         self.assertEqual(result.state, 'blocked')
@@ -259,3 +268,19 @@ class MergeAdmissionsTests(unittest.TestCase):
         result = model.compare_history(request, admission, read_receipt=lambda _: receipt)
         self.assertEqual(result.reason, 'workspace-history-binding')
         self.assertIsNone(result.historical_receipt)
+
+    def test_history_requires_a_distinct_successor_revision(self):
+        previous = self.merge.expected_head
+        for revision, expected in ((previous.revision, 'blocked'), ('r2', 'historical')):
+            with self.subTest(revision=revision):
+                outcome = replace(self.receipt.outcome, merged=replace(
+                    previous, revision=revision, digest='sha256:' + 'b' * 64,
+                ))
+                subject = replace(self.receipt.source.subject, digest=model.outcome_digest(outcome))
+                source = replace(self.receipt.source, subject=subject)
+                request = replace(self.read_request, source=source)
+                receipt = model.MergeReceipt(source, outcome)
+                result = model.compare_history(request, model.HistoryAdmission(request, 'allowed'),
+                                               read_receipt=lambda _: receipt)
+                self.assertEqual(result.state, expected)
+                self.assertEqual(result.historical_receipt, receipt if expected == 'historical' else None)

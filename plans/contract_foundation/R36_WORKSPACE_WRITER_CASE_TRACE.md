@@ -110,3 +110,7 @@ fence acknowledgement 和明确的未知效果保持独立验收。正式场景�
 
 [CT544](../CT544_R36_WORKSPACE_SAFETY_DECISION_HISTORY.md) 对同两项原父核 Content Safety
 当前头的持久提交、精确替换及合并端受保护读取，另交叉追溯六项 BP03R3 决定纪律工作。
+
+[CT545](../CT545_R36_WORKSPACE_CONTEXT_SOURCE_TRACE.md) 核对 BP01 贡献切点、治理头、
+角色及优先级与本组验收的原文及工作关系。后继需把 BP01 查询取得的原事实接入受保护读取，
+并在已选环境与实际动作关口验证。

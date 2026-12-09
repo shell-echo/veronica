@@ -1,5 +1,8 @@
 # 实施切片计划索引
 
+[CT545 r36 Workspace 合并的 Context 来源追溯](CT545_R36_WORKSPACE_CONTEXT_SOURCE_TRACE.md)
+`in_progress`（有限 C2）。核 BP01 原贡献、声明角色和优先级在内容安全与单次合并中的消费要求。
+
 [CT544 r36 Workspace 内容安全决定的持久当前头](CT544_R36_WORKSPACE_SAFETY_DECISION_HISTORY.md)
 `accepted`（有限 C3）。核 SQLite 决定提交、替换、回放和受保护当前读取。
 

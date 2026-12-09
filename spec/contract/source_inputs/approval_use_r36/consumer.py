@@ -18,6 +18,7 @@ class Use:
     payload_digest: str
     required_current_subjects: tuple[a.Ref, ...] = ()
     handling_purpose: str | None = None
+    handling_policy: a.Ref | None = None
 
 
 def valid_use(value):
@@ -30,6 +31,7 @@ def valid_use(value):
         and len({(subject.kind, subject.issuer, subject.identity)
                  for subject in value.required_current_subjects}) == len(value.required_current_subjects)
         and (value.handling_purpose is None or a._text(value.handling_purpose))
+        and (value.handling_policy is None or a._ref(value.handling_policy, a.AUTHORIZATION, c.POLICY))
     )
 
 
@@ -44,12 +46,21 @@ class HandlingObservation:
 
 
 @dataclass(frozen=True)
+class HandlingApplicability:
+    use: Use
+    policy: c.CurrentInput
+    outcome: str
+    handling: a.Ref | None
+
+
+@dataclass(frozen=True)
 class Observation:
     use: Use
     current: tuple[c.CurrentInput, ...]
     source_order: a.Ref
     ordering: str
     handling: HandlingObservation | None = None
+    handling_applicability: HandlingApplicability | None = None
 
 
 def _valid_handling(value, observation, use):
@@ -65,6 +76,17 @@ def _valid_handling(value, observation, use):
     )
 
 
+def _valid_handling_applicability(value, observation, use):
+    return (
+        type(value) is HandlingApplicability and valid_use(value.use) and value.use == use
+        and c._current(value.policy)
+        and value.policy.subject == use.handling_policy and value.policy in observation.current
+        and type(value.outcome) is str
+        and ((value.outcome == 'required' and a._ref(value.handling, HANDLING_AUTHORITY, HANDLING))
+             or (value.outcome == 'unresolved' and value.handling is None))
+    )
+
+
 def valid_observation(value, use):
     return (
         type(value) is Observation and valid_use(value.use) and value.use == use
@@ -72,6 +94,8 @@ def valid_observation(value, use):
         and a._ref(value.source_order, a.AUTHORIZATION, c.SOURCE_ORDER)
         and type(value.ordering) is str and value.ordering == 'established'
         and (value.handling is None or _valid_handling(value.handling, value, use))
+        and (value.handling_applicability is None
+             or _valid_handling_applicability(value.handling_applicability, value, use))
     )
 
 

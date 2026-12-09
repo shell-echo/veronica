@@ -927,6 +927,8 @@ class ReservationStore:
                 return consumer.Result('blocked', 'oad-outcome-not-authorized', cut)
             if authorization.actor != use.actor or authorization.payload_digest != use.payload_digest:
                 return consumer.Result('blocked', 'oad-use-mismatch', cut)
+            if use.handling_policy is not None and use.handling_policy != authorization.policy:
+                return consumer.Result('unresolved', 'oad-handling-policy-mismatch', cut)
             committed_subjects = tuple(item.subject for item in authorization.current_inputs)
             if not set(use.required_current_subjects).issubset(committed_subjects):
                 return consumer.Result('unresolved', 'oad-required-current-input', cut)
@@ -934,6 +936,12 @@ class ReservationStore:
                 return consumer.Result('unresolved', 'oad-current-input-selection', cut)
             committed_handling = tuple(ref for ref in committed_subjects if ref.kind == consumer.HANDLING)
             selected_handling = tuple(ref for ref in use.required_current_subjects if ref.kind == consumer.HANDLING)
+            if use.handling_policy is not None:
+                applicability = observed.handling_applicability
+                if applicability is None or applicability.outcome != 'required':
+                    return consumer.Result('unresolved', 'oad-handling-applicability', cut)
+                if selected_handling != (applicability.handling,):
+                    return consumer.Result('unresolved', 'oad-handling-applicability-selection', cut)
             if committed_handling or selected_handling or use.handling_purpose is not None:
                 if len(selected_handling) != 1 or selected_handling != committed_handling:
                     return consumer.Result('unresolved', 'oad-handling-selection', cut)

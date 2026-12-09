@@ -4,6 +4,7 @@ from pathlib import Path
 import sys
 import unittest
 
+import consumption as c
 import test_consumer as fixtures
 from test_allocation import ref
 
@@ -26,7 +27,7 @@ class DispatchPreparationTests(unittest.TestCase):
         self.fixture.setUp()
         self.local = self.fixture.fixture
         self.store = self.fixture.store
-        self.arguments = self.fixture.inputs()
+        _, self.arguments = self.fixture.issue_with_handling()
         self.use = self.arguments.pop('use')
 
     def prepare(self, *, use=None, **changes):
@@ -83,10 +84,9 @@ class DispatchPreparationTests(unittest.TestCase):
         self.assertEqual((registry.knowledge(), self.local.snapshot()), before)
 
     def test_dispatch_requires_the_current_allowed_handling_outcome(self):
-        _, args = self.fixture.issue_with_handling()
-        registry, request = self.prepare(use=args.pop('use'))
+        registry, request = self.prepare()
         before = registry.knowledge(), self.local.snapshot()
-        original = args['observed']
+        original = self.arguments['observed']
         for handling, reason in (
             (None, 'oad-handling-observation'),
             (replace(original.handling, outcome='denied'), 'oad-handling-denied'),
@@ -99,15 +99,51 @@ class DispatchPreparationTests(unittest.TestCase):
                 self.assertFalse(result.attempt_created or result.physical_effect)
                 self.assertEqual((registry.knowledge(), self.local.snapshot()), before)
 
-        self.assertTrue(registry.begin(request, **args).attempt_created)
+        self.assertTrue(registry.begin(request, **self.arguments).attempt_created)
         self.assertEqual(self.local.snapshot(), before[1])
 
-    def test_matching_bp04_inputs_cannot_change_the_selected_handling_purpose(self):
-        _, args = self.fixture.issue_with_handling()
-        registry, request = self.prepare(use=args.pop('use'), purpose='different-purpose')
+    def test_dispatch_cannot_infer_inapplicability_from_a_legacy_oad(self):
+        args = self.fixture.inputs()
+        use = args.pop('use')
+        self.assertEqual(self.store.check_oad_use(use, **args).state, 'revalidated')
+        registry, request = self.prepare(use=use)
         before = registry.knowledge(), self.local.snapshot()
 
         result = registry.begin(request, **args)
+
+        self.assertEqual((result.state, result.reason), ('unresolved', 'oad-handling-applicability'))
+        self.assertFalse(result.attempt_created)
+        self.assertEqual((registry.knowledge(), self.local.snapshot()), before)
+
+    def test_applicability_must_name_the_selected_handling_under_the_current_policy(self):
+        registry, request = self.prepare()
+        before = registry.knowledge(), self.local.snapshot()
+        original = self.arguments['observed']
+        applicable = original.handling_applicability
+        for evidence, reason in (
+            (None, 'oad-handling-applicability'),
+            (replace(applicable, outcome='unresolved', handling=None), 'oad-handling-applicability'),
+            (replace(applicable, outcome='inapplicable', handling=None), 'use-observation'),
+            (replace(applicable, handling=replace(applicable.handling, revision='other')),
+             'oad-handling-applicability-selection'),
+            (replace(applicable, use=replace(applicable.use, handling_purpose='different-purpose')),
+             'use-observation'),
+            (replace(applicable, policy=replace(applicable.policy, disposition='revoked')), 'use-observation'),
+        ):
+            with self.subTest(reason=reason):
+                observation = replace(original, handling_applicability=evidence)
+                result = registry.begin(request, expected_observation=observation, observed=observation)
+                self.assertEqual((result.state, result.reason), ('unresolved', reason))
+                self.assertFalse(result.attempt_created)
+                self.assertEqual((registry.knowledge(), self.local.snapshot()), before)
+
+        self.assertTrue(registry.begin(request, **self.arguments).attempt_created)
+
+    def test_matching_bp04_inputs_cannot_change_the_selected_handling_purpose(self):
+        registry, request = self.prepare(purpose='different-purpose')
+        before = registry.knowledge(), self.local.snapshot()
+
+        result = registry.begin(request, **self.arguments)
 
         self.assertEqual(result.reason, 'dispatch-oad-binding-mismatch')
         self.assertFalse(result.attempt_created or result.physical_effect)
@@ -150,12 +186,21 @@ class DispatchPreparationTests(unittest.TestCase):
         restriction = self.local.fixture.inputs()
         disposition = self.store.read_oad_disposition(self.use.oad)
         command = replace(restriction['request'], expected_watermark=disposition.watermark)
-        self.store.restrict_oad(**(restriction | {'request': command, 'expected_request': command}))
+        selected = replace(restriction['expected_restriction'], oad=self.use.oad)
+        self.store.restrict_oad(**(restriction | dict(
+            request=command, expected_request=command, expected_restriction=selected, observed_restriction=selected,
+        )))
 
         replay = registry.begin(request)
         self.assertEqual((replay.current, replay.attempt_ref), (first.current, first.attempt_ref))
         self.assertFalse(replay.attempt_created or replay.retry_permitted)
 
+        retry = self.reconciled_retry(registry, request, first)
+        before = registry.knowledge()
+        self.assertEqual(registry.begin(retry, **self.arguments).reason, 'oad-restricted')
+        self.assertEqual(registry.knowledge(), before)
+
+    def reconciled_retry(self, registry, request, first):
         reconciliation = Reconciliation(
             'reconciliation/1', 'BP04 Dispatch Reliability Authority', first.current, first.attempt_ref,
             (), 'possibly_dispatched', 'unknown', 'policy/1', 'approved-retry-fixture',
@@ -166,16 +211,40 @@ class DispatchPreparationTests(unittest.TestCase):
             expected_current=first.current, attempt_ref=first.attempt_ref, reconciliation=reconciliation,
         ))
         self.assertTrue(permitted.reconciliation_created and permitted.retry_permitted)
-        before = registry.knowledge()
-        retry = replace(request, request_ref='begin/2', idempotency='begin/2',
-                        expected_current=permitted.current)
-        self.assertEqual(registry.begin(retry, **self.arguments).reason, 'oad-restricted')
-        self.assertEqual(registry.knowledge(), before)
+        return replace(request, request_ref='begin/2', idempotency='begin/2',
+                       expected_current=permitted.current)
+
+    def test_reconciled_retry_rechecks_applicability_and_preserves_historical_replay(self):
+        registry, request = self.prepare()
+        first = registry.begin(request, **self.arguments)
+        self.assertTrue(first.attempt_created)
+        retry = self.reconciled_retry(registry, request, first)
+        before = registry.knowledge(), self.local.snapshot()
+        original = self.arguments['observed']
+        unknown = replace(original.handling_applicability, outcome='unresolved', handling=None)
+        observation = replace(original, handling_applicability=unknown)
+
+        historical = registry.begin(request, expected_observation=observation, observed=observation)
+        self.assertEqual(historical.attempt_ref, first.attempt_ref)
+        self.assertFalse(historical.attempt_created)
+        rejected = registry.begin(retry, expected_observation=observation, observed=observation)
+        self.assertEqual(rejected.reason, 'oad-handling-applicability')
+        self.assertFalse(rejected.attempt_created)
+        self.assertEqual((registry.knowledge(), self.local.snapshot()), before)
+        self.assertTrue(registry.begin(retry, **self.arguments).attempt_created)
 
     def test_finite_approval_history_and_watermarks_keep_the_first_consumption(self):
-        finite = self.local.fixture.fixture.fixture.inputs(request_number=3, oad_name='finite')
+        issuer = self.local.fixture.fixture.fixture
+        finite = issuer.inputs(request_number=4, oad_name='finite')
+        source = self.fixture.original_handling()
+        original = finite['expected_authorization']
+        authorization = issuer.seal(replace(original, current_inputs=(*original.current_inputs, source)))
+        successor = replace(finite['successor'], digest=c.successor_digest(
+            finite['successor'], finite['reservation'].reservation, authorization.oad.oad,
+        ))
+        finite.update(expected_authorization=authorization, observed_authorization=authorization, successor=successor)
         self.store.consume(**finite)
-        arguments = self.fixture.inputs(finite['expected_authorization'])
+        arguments = self.fixture.handling_inputs(authorization, source.subject)
         registry, request = self.prepare(use=arguments.pop('use'))
         before = self.local.snapshot()
         self.assertTrue(registry.begin(request, **arguments).attempt_created)

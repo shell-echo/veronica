@@ -17,10 +17,12 @@ class ConsumerTests(unittest.TestCase):
         self.store = self.fixture.store
         self.authorization = self.fixture.fixture.issuance['expected_decision'].authorization
 
-    def inputs(self, authorization=None, *, required_current_subjects=(), handling_purpose=None):
+    def inputs(self, authorization=None, *, required_current_subjects=(), handling_purpose=None,
+               handling_policy=None):
         content = authorization or self.authorization
         use = consumer.Use(content.oad.oad, content.oad.boundary, content.actor, content.payload_digest,
-                           required_current_subjects=required_current_subjects, handling_purpose=handling_purpose)
+                           required_current_subjects=required_current_subjects, handling_purpose=handling_purpose,
+                           handling_policy=handling_policy)
         current = tuple(replace(item, observation=replace(item.observation, revision='at-use'))
                         for item in content.current_inputs)
         observation = consumer.Observation(
@@ -28,9 +30,13 @@ class ConsumerTests(unittest.TestCase):
         )
         return dict(use=use, expected_observation=observation, observed=observation)
 
-    def issue_with_handling(self):
+    @staticmethod
+    def original_handling():
         handling = ref('DataHandlingDecision', 'Data Handling Authority', 'required-handling')
-        source = c.CurrentInput(handling, ref(c.CURRENT_INPUT, handling.issuer, 'handling-at-issue'), 'current')
+        return c.CurrentInput(handling, ref(c.CURRENT_INPUT, handling.issuer, 'handling-at-issue'), 'current')
+
+    def issue_with_handling(self):
+        source = self.original_handling()
         issuance_fixture = self.fixture.fixture.fixture
         issuance = issuance_fixture.inputs(number=3, oad_name='with-handling')
         decision = issuance['expected_decision']
@@ -38,15 +44,20 @@ class ConsumerTests(unittest.TestCase):
         decision = issuance_fixture.seal(replace(decision, authorization=authorization))
         self.store.record_standalone(**(issuance | {'expected_decision': decision, 'observed_decision': decision}))
 
-        args = self.inputs(decision.authorization, required_current_subjects=(handling,),
-                           handling_purpose='approved-purpose')
+        return decision.authorization, self.handling_inputs(decision.authorization, source.subject)
+
+    def handling_inputs(self, authorization, handling):
+        args = self.inputs(authorization, required_current_subjects=(handling,),
+                           handling_purpose='approved-purpose', handling_policy=authorization.policy)
         observation = args['observed']
+        current = {item.subject: item for item in observation.current}
         proof = consumer.HandlingObservation(
-            observation.current[-1], observation.use.boundary, observation.use.actor,
+            current[handling], observation.use.boundary, observation.use.actor,
             observation.use.payload_digest, 'approved-purpose', 'allowed',
         )
-        observation = replace(observation, handling=proof)
-        return decision.authorization, dict(use=args['use'], expected_observation=observation, observed=observation)
+        applicability = consumer.HandlingApplicability(args['use'], current[authorization.policy], 'required', handling)
+        observation = replace(observation, handling=proof, handling_applicability=applicability)
+        return dict(use=args['use'], expected_observation=observation, observed=observation)
 
     def test_exact_positive_use_compares_the_new_observation_without_writing(self):
         before = self.fixture.snapshot()
@@ -170,6 +181,24 @@ class ConsumerTests(unittest.TestCase):
         drift = replace(original, handling=replace(proof, outcome='denied'))
         self.assertTrue(consumer.valid_observation(drift, args['use']))
         self.assertEqual(self.store.check_oad_use(**(args | {'observed': drift})).reason, 'use-observation')
+
+    def test_selected_policy_must_match_the_oad_policy_even_with_matching_observations(self):
+        _, args = self.issue_with_handling()
+        before = self.fixture.snapshot()
+        original = args['observed']
+        lookup = original.handling_applicability
+        for replacement in (replace(lookup.policy.subject, revision='other-policy'),
+                            replace(lookup.policy.subject, digest='sha256:' + 'f' * 64)):
+            with self.subTest(replacement=replacement):
+                selected = replace(args['use'], handling_policy=replacement)
+                policy = replace(lookup.policy, subject=replacement)
+                current = tuple(policy if item == lookup.policy else item for item in original.current)
+                observed = replace(original, use=selected, current=current,
+                                   handling_applicability=replace(lookup, use=selected, policy=policy))
+                self.assertTrue(consumer.valid_observation(observed, selected))
+                result = self.store.check_oad_use(selected, expected_observation=observed, observed=observed)
+                self.assertEqual((result.state, result.reason), ('unresolved', 'oad-handling-policy-mismatch'))
+        self.assertEqual(self.fixture.snapshot(), before)
 
     def test_unknown_and_negative_oads_never_revalidate(self):
         args = self.inputs()

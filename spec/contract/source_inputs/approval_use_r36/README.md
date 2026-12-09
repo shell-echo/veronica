@@ -228,6 +228,18 @@ attempt. Its OAD, operation and actor reference strings are sorted compact JSON
 of their complete typed values. Each lineage component uses the same encoding.
 The payload Digest must also match the selected use.
 
+For each new ordinary capability attempt, independently select the exact BP03
+authorization policy in `Use.handling_policy`. The expected and observed
+`HandlingApplicability` must bind the same use and current policy observation.
+The selected policy must match the one committed by the OAD. A `required`
+observation must name the same Handling reference independently selected for
+the use. An `unresolved` observation, a missing selection, and an observation
+that claims inapplicability all stop preparation. The fixture consumes supplied
+observations and performs local comparisons. Real policy evaluation and source
+authentication remain downstream validation work.
+
+[CT529](../../../../plans/CT529_R36_OAD_HANDLING_APPLICABILITY.md)
+
 The journal checks its original dispatch and retry premises before consulting
 the local store. Missing observations, a changed selection, a blocked local
 OAD or damaged history stop attempt creation and leave the request available

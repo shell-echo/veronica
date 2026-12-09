@@ -53,4 +53,6 @@ class LocalOADRegistry(Registry):
             return self._result('dispatch-oad-history-unavailable')
         if check.state != 'revalidated':
             return self._result(check.reason)
+        if selected.handling_policy is None:
+            return self._result('oad-handling-applicability')
         return None

@@ -5,10 +5,12 @@
 ## 范围与权威
 
 按 [CT312](CT312_R36_CONTRACT_INPUT_SELECTION.md) 选定的 accepted r36，采用 member02
-第 278–286 行、member04 第 104–138 行、member06 第 69–104 行和 member11 第 36、42 行。
+第 278–286 行、member04 第 104–138、444–449 行、member06 第 11–27、69–104 行、
+member07 第 92–108 行和 member11 第 36、42 行。
 在 CT539 的同一普通 Workspace 合并中，分别比较预选的 privacy、lifecycle、export 和
 适用的 content-safety 原谓词。有限场景采用分类依赖分支。每项比较绑定原规则、原决定
-及 cut、当次动作、表示、目的地、环境和有序分类覆盖。content-safety 的不适用项须由
+及 cut、当次动作、表示、目的地、环境和有序分类覆盖。分别核原决定的发行者角色。
+content-safety 的不适用项须由
 独立选择以精确规则明确占位。普通 Handling 仍是最终 OAD 的上游输入。
 
 先核 Handling 正文、结果及其 SHA-256，再核当前分类和谓词。当前且相符的完整谓词组

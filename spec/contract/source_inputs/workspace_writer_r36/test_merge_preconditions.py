@@ -43,8 +43,11 @@ class MergePreconditionsTests(unittest.TestCase):
             fixtures.ref(merge.HANDLING, 'DataHandlingPolicyRevision', 'merge-handling-policy'), coverage, (),
         )
         selected, observations = [], []
-        for role in ('privacy', 'lifecycle', 'export', 'content-safety'):
-            owner = f'{role} authority fixture'
+        owners = (
+            ('privacy', 'Privacy Access Authority'), ('lifecycle', 'Data Lifecycle Authority'),
+            ('export', 'Export Governance Authority'), ('content-safety', 'Content Safety Authority'),
+        )
+        for role, owner in owners:
             rule = fixtures.ref(owner, 'HandlingPredicateRule', role + '-rule')
             if role == 'content-safety' and not content_safety:
                 selected.append(handling.PredicateSelection(role, rule, None))
@@ -244,6 +247,35 @@ class MergePreconditionsTests(unittest.TestCase):
         incomplete = replace(selected, predicates=selected.predicates[:-1])
         self.assertEqual(self.compare_handling(incomplete, handling_selection=incomplete).reason,
                          'workspace-handling-selection')
+
+    def test_each_predicate_requires_its_own_upstream_decision_owner(self):
+        selected = self.handling_selection
+        handling_index = self.positions['handling']
+        observed_handling = self.predicates[handling_index]
+        for index, original in enumerate(selected.predicates):
+            for issuer in (merge.AUTHORIZATION, merge.HANDLING, selected.predicates[index - 1].source.subject.issuer):
+                with self.subTest(role=original.role, issuer=issuer):
+                    wrong_source = fixtures.source(issuer, 'HandlingPredicateDecision', 'other-issuer')
+                    wrong_source = replace(wrong_source, subject=replace(wrong_source.subject, digest=
+                        handling.predicate_digest(selected, original.role, original.rule, 'allowed'),
+                    ))
+                    wrong_choice = replace(original, source=wrong_source)
+                    choices = (*selected.predicates[:index], wrong_choice, *selected.predicates[index + 1:])
+                    changed = replace(selected, predicates=choices)
+                    source = replace(observed_handling.source, subject=replace(observed_handling.source.subject, digest=
+                        handling.handling_digest(changed, 'allowed'),
+                    ))
+                    observed = replace(observed_handling, request=changed, source=source)
+                    sources = (*self.sources[:handling_index], source, *self.sources[handling_index + 1:])
+                    observations = list(self.handling_predicates)
+                    observations[index] = replace(observations[index], selection=wrong_choice)
+                    result = self.compare(
+                        handling_selection=changed, handling_predicates=tuple(observations),
+                        predicates=(*self.predicates[:handling_index], observed, *self.predicates[handling_index + 1:]),
+                        authorization=replace(self.authorization, predicates=sources),
+                        decision=replace(self.decision, predicates=self.without_credential(sources)),
+                    )
+                    self.assertEqual((result.state, result.reason), ('unresolved', 'workspace-handling-selection'))
 
     def test_confirmed_handling_denial_requires_exact_body_and_current_evidence(self):
         for role in ('privacy', 'lifecycle', 'export', 'content-safety'):

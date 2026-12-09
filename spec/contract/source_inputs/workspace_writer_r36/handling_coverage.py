@@ -9,7 +9,12 @@ from . import merge_admissions as merge
 
 
 CLASSIFIER = 'Data Classification Authority'
-PREDICATE_ROLES = ('privacy', 'lifecycle', 'export', 'content-safety')
+PREDICATE_OWNERS = {
+    'privacy': 'Privacy Access Authority',
+    'lifecycle': 'Data Lifecycle Authority',
+    'export': 'Export Governance Authority',
+    'content-safety': 'Content Safety Authority',
+}
 OUTCOMES = ('allowed', 'denied', 'unresolved')
 
 
@@ -90,14 +95,12 @@ def _predicate(value, role):
         return False
     if value.source is None:
         return role == 'content-safety'
-    if type(value.source) is not merge.Source or not merge._ref(value.source.subject, kind='HandlingPredicateDecision'):
-        return False
-    return merge._source(value.source, value.source.subject.issuer, 'HandlingPredicateDecision')
+    return merge._source(value.source, PREDICATE_OWNERS[role], 'HandlingPredicateDecision')
 
 
 def _predicate_selections(values):
-    if (type(values) is not tuple or len(values) != len(PREDICATE_ROLES)
-            or not all(_predicate(value, role) for value, role in zip(values, PREDICATE_ROLES))):
+    if (type(values) is not tuple or len(values) != len(PREDICATE_OWNERS)
+            or not all(_predicate(value, role) for value, role in zip(values, PREDICATE_OWNERS))):
         return False
     identities = tuple(value.source.subject.identity for value in values if value.source is not None)
     return len(set(identities)) == len(identities)

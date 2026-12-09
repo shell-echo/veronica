@@ -7,6 +7,7 @@ import json
 from approval_use_r36.allocation import APPROVAL, Identity
 from credential_r36.credential import CREDENTIAL_AUTHORITY
 
+from . import endpoint_authority
 from . import endpoint_order as endpoint
 from . import handling_coverage as handling
 from . import merge_admissions as merge
@@ -284,7 +285,7 @@ def _context(action, selected, observed):
 def compare_merge_action(selected, observed, assignment, work, lease_use, *, fence, installations,
                          authorization, decision, applicability, predicates, context, context_observation,
                          handling_selection=None, classifications=None, handling_predicates=None, safety_evidence=None,
-                         safety_reads=None, require_context_disclosure=False):
+                         safety_reads=None, require_context_disclosure=False, endpoint_access=None):
     """Compare the prerequisites of one action without applying a Workspace change."""
     order = endpoint.compare_action(selected, observed, assignment, work, lease_use,
                                     fence=fence, installations=installations)
@@ -308,4 +309,9 @@ def compare_merge_action(selected, observed, assignment, work, lease_use, *, fen
     if (_predicate_source(authorization, 'sharing') is None and
             any(item.workspace.identity != selected.merge.request.workspace.identity for item in context.contributions)):
         return merge.Result('unresolved', 'workspace-predicate-sharing')
+    if endpoint_access is not None:
+        installation = next(item for item in installations if item.endpoint == selected.endpoint)
+        if not endpoint_authority.compare_authorities(selected, assignment, work, lease_use, installation,
+                                                      endpoint_access):
+            return merge.Result('unresolved', 'workspace-endpoint-authority')
     return merge.Result('revalidated', 'workspace-merge-preconditions')

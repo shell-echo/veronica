@@ -1,0 +1,40 @@
+# CT549 r36 Workspace 合并端点的权威输入复验
+
+`in_progress`（有限 C3）。接续 CT548，在一个 AgentRun 单次合并的前置比较末段，
+核原提交者、holder Binding、当前 assignment、两类准入和目标端点顺序。
+[CT548](CT548_R36_WORKSPACE_SOURCE_CURRENT_RECHECK.md)
+
+## 范围与权威
+
+采用 accepted r36 member02 第 246–290 行、member08 第 201–228 行、
+member11 第 34、36、42 行与 ADR-BP01-010-R1、ADR-BP04-010-R1。
+保持 Context、Execution、Resource Lifecycle 和选定端点各自提供其观察。
+在端点验证配置中独立选定精确 BP04 Binding 来源与 BP03 holder 认证政策，比较 BP04
+记录的 holder、Run ownership、Lease、作用域和政策。端点分别证明其当次认证的身份、
+所用 Binding 及同一端点的安装水位和动作观察。各签名绑定原选定动作、当次挑战、独立
+可信材料和各自记录的摘要。技术观察继续叠加已有授权、Context、CT548 来源和历史读取的条件。
+[Workspace 验收追溯](contract_foundation/R36_WORKSPACE_WRITER_CASE_TRACE.md)
+
+复用 CT536 准入形状、CT537 端点水位、CT548 签名挑战和信任校验。旧 Workspace
+boundary 候选的本地事务继承较早发行锁，作参考。此片以注入式原来源观察限制证据范围。
+BP04 原 pending 到 Binding 的实际发行、端点凭据与 Runtime 认证、物理安装与变更事务
+及目标环境端到端验证归后继。此片比较流程不调用写入。
+
+| 原父 | 工作 | 阶段 | 覆盖 |
+|---|---|---|---|
+| O-05-0320 | B5-W0273 | workspace | partial，核端点认证提交者证据与独立 BP04 Binding。 |
+| O-05-0322 | B5-W0275 | workspace | partial，前置及签名输入均需满足，保留独立的拒绝。 |
+| O-05-0328 | B5-W0281 | workspace | partial，配置该比较时拒绝缺失、过期或不匹配的原准入及端点证据。 |
+
+## 所有权、验证、停止和回滚
+
+主会话唯一 writer。白名单为本计划、`STATUS.md`、`plans/README.md`、
+`plans/contract_foundation/{C2_C3_COMPLETION_PATH,R36_WORKSPACE_WRITER_CASE_TRACE}.md`，
+及 `spec/contract/source_inputs/workspace_writer_r36/` 下的
+`endpoint_authority.py`、`merge_preconditions.py`、`test_endpoint_authority.py` 与 `README.md`。
+
+CPython 3.13.16 默认断言模式执行 Workspace 定向及 approval-use 组合。
+核目标端点和当次身份、错误签发者、旧证明重放、保持技术观察时权威状态漂移、
+独立授权拒绝、缺失来源和历史读取兼容性。核三组原父和工作、白名单、引用及
+`git diff --check`。两位独立只读 reviewer 审精确候选。上游漂移或 P1/P2 开放时暂停接受。
+回滚用新显式提交，验收记录偏差和余项。

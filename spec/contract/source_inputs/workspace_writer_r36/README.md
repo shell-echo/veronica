@@ -145,6 +145,19 @@ rechecks admission and trust around the confirmations. Each owner supplies
 evidence for its own query snapshot. The actual mutation endpoint still
 requires its action-time checks and fencing.
 
+Supply `endpoint_access` to additionally check five original observations
+after the merge prerequisites. `EndpointAccess` selects the exact Resource
+holder Binding source and the BP03 holder authentication policy. The Context
+owner, Execution owner, and Resource owner confirm the assignment and both
+admissions. Resource also confirms the holder Binding for the exact Lease,
+Run ownership, and endpoint scope. The selected endpoint confirms its own
+installation and pending action, authenticated submitting holder, and applied
+authentication policy. Each digest is signed against the selected action,
+source, trust observation, and a distinct challenge. The tests supply
+normalized source records and fixture verification materials. The original
+credential and Binding lifecycle, native endpoint authentication, and physical
+ordering remain requirements for actual execution.
+
 `ContextSourceStore.read_payload` implements the local BP01 lookup inside an
 already admitted CT546 read adapter. Construct the reader with the independently
 selected merge scope, environment, endpoint, and SQLite file. Each read opens
@@ -198,6 +211,7 @@ suite = unittest.defaultTestLoader.loadTestsFromNames((
     "workspace_writer_r36.test_content_safety_store",
     "workspace_writer_r36.test_context_disclosure",
     "workspace_writer_r36.test_context_source_store",
+    "workspace_writer_r36.test_endpoint_authority",
 ))
 raise SystemExit(not unittest.TextTestRunner(verbosity=2).run(suite).wasSuccessful())
 '
@@ -212,3 +226,5 @@ raise SystemExit(not unittest.TextTestRunner(verbosity=2).run(suite).wasSuccessf
 [CT547](../../../../plans/CT547_R36_WORKSPACE_CONTEXT_SOURCE_STORE.md)
 
 [CT548](../../../../plans/CT548_R36_WORKSPACE_SOURCE_CURRENT_RECHECK.md)
+
+[CT549](../../../../plans/CT549_R36_WORKSPACE_ENDPOINT_AUTHORITY_CHECKS.md)

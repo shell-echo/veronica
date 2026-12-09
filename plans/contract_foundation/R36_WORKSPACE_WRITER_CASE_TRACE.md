@@ -124,3 +124,6 @@ fence acknowledgement 和明确的未知效果保持独立验收。正式场景�
 
 [CT548](../CT548_R36_WORKSPACE_SOURCE_CURRENT_RECHECK.md) 在扩展披露路径分别复读 BP01 和
 Content Safety 原库。合并前置的正向比较要求两份当次签名和原读准入仍有效。
+
+[CT549](../CT549_R36_WORKSPACE_ENDPOINT_AUTHORITY_CHECKS.md) 在该组合入口核原 holder Binding、
+三份准入及端点的认证与顺序。当次证明各自绑定该动作。实际端点读取和写入按对应阶段验收。

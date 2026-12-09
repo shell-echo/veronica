@@ -1,5 +1,8 @@
 # 实施切片计划索引
 
+[CT549 r36 Workspace 合并端点的权威输入复验](CT549_R36_WORKSPACE_ENDPOINT_AUTHORITY_CHECKS.md)
+`in_progress`（有限 C3）。核原提交者、Binding、三组原准入及目标端点顺序的当次证明。
+
 [CT548 r36 Workspace 合并的双来源当前性复验](CT548_R36_WORKSPACE_SOURCE_CURRENT_RECHECK.md)
 `accepted`（有限 C3）。核 BP01 与 Content Safety 对当次新挑战的独立复读和签名。
 

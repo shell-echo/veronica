@@ -1,5 +1,8 @@
 # C2/C3当前收口路径
 
+[CT549 r36 Workspace 合并端点的权威输入复验](../CT549_R36_WORKSPACE_ENDPOINT_AUTHORITY_CHECKS.md)
+`in_progress`（有限 C3）。在合并前置后核各准入、holder Binding 和端点的原观察签名。
+
 [CT548 r36 Workspace 合并的双来源当前性复验](../CT548_R36_WORKSPACE_SOURCE_CURRENT_RECHECK.md)
 `accepted`（有限 C3）。扩展披露比较在两次读后分别核原来源当前记录及新签名。
 后继核端点的原当前 assignment、两类准入和端点顺序。

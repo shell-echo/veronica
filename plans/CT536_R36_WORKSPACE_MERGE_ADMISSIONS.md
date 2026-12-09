@@ -1,6 +1,6 @@
 # CT536 r36 Workspace 单次合并的准入引用
 
-`in_progress`（有限 C3）。承接 [CT535](CT535_R36_WORKSPACE_WRITER_CASE_TRACE.md)。
+`accepted`（有限 C3）。承接 [CT535](CT535_R36_WORKSPACE_WRITER_CASE_TRACE.md)。
 
 ## 范围与权威
 
@@ -37,3 +37,18 @@ Resource 使用准入引用该次 Execution 准入及相同 assignment、合并�
 父/work/phase 及 `git diff --check`。独立语义、结构 reviewer 审精确候选。
 输入漂移、P1/P2 未关闭时暂停接受并保留差异。用新显式提交回滚。
 偏差、P3 和剩余风险随验收记录。
+
+## 验收
+
+CPython 3.13.16 默认断言模式下定向 14/14，含 approval-use 的组合 140/140。
+终审分别从精确候选复验上述 14 项。三组原父、工作、阶段及原矩阵等级、
+8 条白名单路径、本地链接与 `git diff --check` 通过。
+
+审查后补齐上游 subject/cut 的因果绑定、UTF-8 NFC 和身份空间检查、回执编码错误的
+拒绝、历史回执的三条完整来源及合并后继的独立版本。语义和结构终审分别为
+P1/P2/P3 0/0/0 和 0/0/1。P3 为仓内历史路径测试尚缺 assignment 与 Lease-use
+subject 各自单独变更的断言，独立终审已定向复验两种错配均拒绝。
+
+本机使用现有 CPython 3.13.16，沿用所复用载体的 Python 版本要求。原父与工作
+为 `open`，架构案例为 `not_executed`，原矩阵为 `out`。后继继续核实际读与来源、
+端点动作排序及原 owner 事务。

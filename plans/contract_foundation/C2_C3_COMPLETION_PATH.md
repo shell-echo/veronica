@@ -1,7 +1,8 @@
 # C2/C3当前收口路径
 
 [CT536 r36 Workspace 单次合并的准入引用](../CT536_R36_WORKSPACE_MERGE_ADMISSIONS.md)
-`in_progress`（有限 C3）。比较三个原 owner 的合并引用及精确历史回放。
+`accepted`（有限 C3）。比较三个原 owner 的合并引用及精确历史回放。
+后继核合并动作所需的原当前输入、精确端点的顺序证据及其失败路径。
 
 [CT535 r36 Workspace 单次合并验收追溯](../CT535_R36_WORKSPACE_WRITER_CASE_TRACE.md)
 `accepted`（有限 C2）。核 18 项架构案例、共同前置、owner 提交和旧候选迁移。

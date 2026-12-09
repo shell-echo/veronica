@@ -13,7 +13,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[2] / 'dispatch_r36'))
 try:
     from dispatch import AuthorityInputs, LINEAGE, Reconciliation, Registry, Request
     from dispatch_preparation import LocalOADRegistry, SourceProofs, source_proof_message, source_read_requests
-    from dispatch_source_access import DISCLOSURE, READER, ReadAdmission, ReadScope
+    from dispatch_source_access import DISCLOSURE, READER, ReadAdmission, ReadScope, decision_digest, observation_digest
     from dispatch_trust import TRUST_BINDING, TRUST_CHECKPOINT, VERIFICATION_MATERIAL, TrustBinding, TrustCut
 finally:
     sys.path.pop(0)
@@ -57,14 +57,20 @@ class DispatchPreparationTests(unittest.TestCase):
         source = request.target.issuer
         label = 'policy' if source == 'BP03 Authorization Authority' else 'handling'
 
-        def current(kind, owner, name):
-            return c.CurrentInput(ref(kind, owner, name), ref(c.CURRENT_INPUT, owner, name + '-at-read'), 'current')
+        def current(kind, owner, name, predecessor, outcome):
+            name += '-' + request.dispatch_digest.removeprefix('sha256:')
+            subject = ref(kind, owner, name)
+            subject = replace(subject, digest=decision_digest(request, subject, predecessor, outcome))
+            observed = c.CurrentInput(subject, ref(c.CURRENT_INPUT, owner, name + '-at-read'), 'current')
+            return replace(observed, observation=replace(observed.observation, digest=observation_digest(observed, now)))
 
-        handling = current('DataHandlingDecision', 'Data Handling Authority', 'read-handling-' + label)
-        authorization = current('OperationAuthorizationDecision', 'BP03 Authorization Authority', 'read-oad-' + label)
-        disclosure = current(DISCLOSURE, source, 'disclosure-' + label)
         reader = request.scope.reader
         authenticated_reader = c.CurrentInput(reader, ref(c.CURRENT_INPUT, reader.issuer, 'reader-at-read'), 'current')
+        handling = current('DataHandlingDecision', 'Data Handling Authority', 'read-handling-' + label,
+                           authenticated_reader.observation, 'allowed')
+        authorization = current('OperationAuthorizationDecision', 'BP03 Authorization Authority',
+                                'read-oad-' + label, handling.subject, 'authorized')
+        disclosure = current(DISCLOSURE, source, 'disclosure-' + label, authorization.subject, 'allowed')
         return ReadAdmission(request, authenticated_reader, handling, authorization, disclosure,
                              handling.subject, authorization.subject, now, 'allowed', 'authorized', 'allowed')
 
@@ -301,6 +307,26 @@ class DispatchPreparationTests(unittest.TestCase):
                          'dispatch-source-read-unavailable')
         self.assertEqual(registry.knowledge()['attempts'], ())
 
+    def test_read_decisions_each_cover_the_exact_read_request(self):
+        other_scope = replace(self.read_scope, destination='other-destination')
+        observed = self.arguments['observed']
+        for role in range(2):
+            with self.subTest(role=role):
+                def read(request, now):
+                    index = 0 if request.target.issuer == 'BP03 Authorization Authority' else 1
+                    if index != role:
+                        return self.read_admission(request, now)
+                    old = self.read_admission(replace(request, scope=other_scope), now)
+                    return replace(old, request=request)
+
+                registry, request = self.prepare(read_admission=read)
+                reads = source_read_requests(request, observed, self.read_scope)
+                rebound = tuple(read(item, request.now) for item in reads)
+                before = registry.knowledge(), self.local.snapshot()
+                result = registry.begin(request, **self.proved(request, admissions=rebound))
+                self.assertEqual(result.reason, 'dispatch-source-read-unavailable')
+                self.assertEqual((registry.knowledge(), self.local.snapshot()), before)
+
     def test_read_disclosure_revision_is_bound_and_reread_before_attempt(self):
         change = False
         during_verification = True
@@ -310,9 +336,9 @@ class DispatchPreparationTests(unittest.TestCase):
             if not change or request.target.issuer == 'Data Handling Authority':
                 return admission
             disclosure = admission.disclosure
-            return replace(admission, disclosure=replace(disclosure, subject=replace(
-                disclosure.subject, revision='later',
-            )))
+            updated = replace(disclosure, observation=replace(disclosure.observation, revision='later'))
+            updated = replace(updated, observation=replace(updated.observation, digest=observation_digest(updated, now)))
+            return replace(admission, disclosure=updated)
 
         def verify(owner, material, message, proof):
             nonlocal change

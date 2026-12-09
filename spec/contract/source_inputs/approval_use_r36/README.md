@@ -269,7 +269,9 @@ adapter. Each request binds the selected reader, purpose, representation,
 destination and environment to the exact observation target, operation boundary
 and dispatch request digest. Each admission carries a current Lineage reader
 observation, its own read Handling and final OAD, and the original owner's
-disclosure observation. Both admissions must pass before a v3 source proof is
+disclosure observation. Each decision digest covers the exact read request,
+outcome, and predecessor, and each current observation covers its decision and
+the request tick. Both admissions must pass before a v3 source proof is
 verified. The proof binds its corresponding admission, and the registry rereads
 both admissions before recording the attempt. The app must provide authentic
 admission evidence and enforce protected disclosure at the source.

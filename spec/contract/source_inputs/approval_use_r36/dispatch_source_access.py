@@ -1,6 +1,8 @@
 """Ordinary read premises for one selected dispatch source observation."""
 
-from dataclasses import dataclass, field
+from dataclasses import asdict, dataclass, field
+import hashlib
+import json
 
 import allocation as a
 import consumption as c
@@ -61,6 +63,32 @@ def _matches_request(observed, request):
     )
 
 
+def _digest(profile, content):
+    raw = json.dumps({'profile': profile, **content}, ensure_ascii=False, sort_keys=True,
+                     separators=(',', ':')).encode('utf-8')
+    return 'sha256:' + hashlib.sha256(raw).hexdigest()
+
+
+def _reference_content(reference):
+    content = asdict(reference)
+    del content['digest']
+    return content
+
+
+def decision_digest(request, subject, predecessor, outcome):
+    return _digest('r36-dispatch-read-decision-fixture-v1', {
+        'request': asdict(request), 'subject': _reference_content(subject),
+        'predecessor': asdict(predecessor), 'outcome': outcome,
+    })
+
+
+def observation_digest(observation, now):
+    return _digest('r36-dispatch-read-current-fixture-v1', {
+        'subject': asdict(observation.subject), 'observation': _reference_content(observation.observation),
+        'disposition': observation.disposition, 'observed_at': now,
+    })
+
+
 def read_current(request, now, use, operation_handling, read_admission):
     """Compare trusted fixture observations before using an obtained proof."""
     admission = read_admission(request, now)
@@ -87,6 +115,14 @@ def read_current(request, now, use, operation_handling, read_admission):
         and authorization.subject.identity != use.oad.identity
     ):
         return None
+    for observation, predecessor, outcome in (
+        (handling, admission.reader.observation, admission.handling_outcome),
+        (authorization, handling.subject, admission.authorization_outcome),
+        (disclosure, authorization.subject, admission.disclosure_outcome),
+    ):
+        if (observation.subject.digest != decision_digest(request, observation.subject, predecessor, outcome)
+                or observation.observation.digest != observation_digest(observation, now)):
+            return None
     return admission
 
 

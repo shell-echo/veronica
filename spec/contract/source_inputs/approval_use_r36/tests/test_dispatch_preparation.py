@@ -258,6 +258,10 @@ class DispatchPreparationTests(unittest.TestCase):
                 self.assertEqual(registry.begin(request, **original).reason, 'dispatch-read-proof-unverified')
                 self.assertEqual((registry.knowledge(), self.local.snapshot()), before)
                 refreshed = self.proved(request, cuts=tuple(read(binding, request.now) for binding in selected))
+                stale_source = replace(original['source_proofs'], admissions=refreshed['source_proofs'].admissions)
+                self.assertEqual(registry.begin(request, **(refreshed | {'source_proofs': stale_source})).reason,
+                                 'dispatch-source-proof-unverified')
+                self.assertEqual((registry.knowledge(), self.local.snapshot()), before)
                 self.assertTrue(registry.begin(request, **refreshed).attempt_created)
 
     def test_trust_reread_requires_a_typed_validity_interval(self):
@@ -447,7 +451,12 @@ class DispatchPreparationTests(unittest.TestCase):
         self.assertEqual((registry.knowledge(), self.local.snapshot()), before)
         reads = source_read_requests(request, self.arguments['observed'], self.read_scope)
         admitted = tuple(read(item, request.now) for item in reads)
-        self.assertTrue(registry.begin(request, **self.proved(request, admissions=admitted)).attempt_created)
+        refreshed = self.proved(request, admissions=admitted)
+        stale_source = replace(valid['source_proofs'], admissions=refreshed['source_proofs'].admissions)
+        self.assertEqual(registry.begin(request, **(refreshed | {'source_proofs': stale_source})).reason,
+                         'dispatch-source-proof-unverified')
+        self.assertEqual((registry.knowledge(), self.local.snapshot()), before)
+        self.assertTrue(registry.begin(request, **refreshed).attempt_created)
 
     def test_matching_handling_observations_cannot_reuse_proof_after_ref_drift(self):
         registry, request = self.prepare()
@@ -463,6 +472,11 @@ class DispatchPreparationTests(unittest.TestCase):
 
         self.assertEqual(result.reason, 'dispatch-read-proof-unverified')
         self.assertFalse(result.attempt_created)
+        self.assertEqual((registry.knowledge(), self.local.snapshot()), before)
+        refreshed = self.proved(request, {'expected_observation': drifted, 'observed': drifted})
+        stale_source = replace(valid['source_proofs'], admissions=refreshed['source_proofs'].admissions)
+        self.assertEqual(registry.begin(request, **(refreshed | {'source_proofs': stale_source})).reason,
+                         'dispatch-source-proof-unverified')
         self.assertEqual((registry.knowledge(), self.local.snapshot()), before)
 
     def test_source_proof_requires_well_formed_unicode_in_the_request(self):
@@ -693,7 +707,12 @@ class DispatchPreparationTests(unittest.TestCase):
         first_proofs = self.proved(request)
         self.assertEqual(registry.begin(retry, **first_proofs).reason, 'dispatch-read-proof-unverified')
         self.assertEqual((registry.knowledge(), self.local.snapshot()), before)
-        self.assertTrue(registry.begin(retry, **self.proved(retry)).attempt_created)
+        refreshed = self.proved(retry)
+        stale_source = replace(first_proofs['source_proofs'], admissions=refreshed['source_proofs'].admissions)
+        self.assertEqual(registry.begin(retry, **(refreshed | {'source_proofs': stale_source})).reason,
+                         'dispatch-source-proof-unverified')
+        self.assertEqual((registry.knowledge(), self.local.snapshot()), before)
+        self.assertTrue(registry.begin(retry, **refreshed).attempt_created)
 
     def test_finite_approval_history_and_watermarks_keep_the_first_consumption(self):
         issuer = self.local.fixture.fixture.fixture

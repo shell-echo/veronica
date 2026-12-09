@@ -70,9 +70,13 @@ class FreezeDecisionStoreTest(unittest.TestCase):
         proof.secrets, proof.store_by_class = {}, {}
         proof.policy_for = lambda kind, signer: self.case.policy_for(proof, purpose, kind, signer, None)
         frame = proof.frame(artifact_class, artifact, command.reference, issuer)
-        request = replace(frame.request, purpose=purpose)
-        handling = replace(frame.handling, request=request, observed_at=now, expires_at=now + 2)
-        authorization = replace(frame.authorization, request=request, observed_at=now, expires_at=now + 2)
+        request = replace(frame.request, purpose=purpose,
+                          reference=ref(frame.request.reference.owner, f'{artifact_class}-read'))
+        handling = replace(frame.handling, request=request, observed_at=now, expires_at=now + 2,
+                           reference=ref(frame.handling.reference.owner, f'{artifact_class}-handling'))
+        authorization = replace(frame.authorization, request=request, handling=handling.reference,
+                                observed_at=now, expires_at=now + 2,
+                                reference=ref(frame.authorization.reference.owner, f'{artifact_class}-authorization'))
         cut = replace(frame.cut, observed_at=now, expires_at=now + 2)
         self.case.keys[(frame.policy.scope, frame.policy.key)] = proof.secrets[frame.policy.key]
         return replace(frame, request=request, cut=cut, handling=handling, selected_handling=handling,

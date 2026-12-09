@@ -52,7 +52,7 @@ class ContextMergeStoreTests(unittest.TestCase):
         with closing(sqlite3.connect(self.path, isolation_level=None)) as db:
             db.execute(sql, arguments)
 
-    def consume(self, store=None, **changes):
+    def consume(self, store=None, *, omit=None, **changes):
         fixture = self.authority.fixture
         options = dict(
             fence=fixture.endpoint.fence, installations=fixture.endpoint.installations,
@@ -62,6 +62,8 @@ class ContextMergeStoreTests(unittest.TestCase):
             handling_predicates=fixture.handling_predicates, safety_evidence=fixture.safety_evidence,
             safety_reads=self.authority.context.access, endpoint_access=self.authority.access,
         )
+        if omit is not None:
+            del options[omit]
         return (store or self.store).consume(self.action, *fixture.records, **(options | changes))
 
     def test_commit_members_and_lost_response_recover_after_reopen(self):
@@ -116,6 +118,16 @@ class ContextMergeStoreTests(unittest.TestCase):
             with self.subTest(fields=fields):
                 self.assertIn(self.consume(**fields).state, ('blocked', 'unresolved'))
                 self.assertEqual(self.rows(), (self.original_slot, []))
+
+    def test_missing_keyword_evidence_stays_unresolved(self):
+        for field, reason in (('fence', 'workspace-fence-coverage'),
+                              ('context_observation', 'workspace-context-inputs'),
+                              ('endpoint_access', 'workspace-merge-store-endpoint')):
+            with self.subTest(field=field):
+                result = self.consume(omit=field)
+                self.assertEqual((result.state, result.reason), ('unresolved', reason))
+                self.assertEqual(self.rows(), (self.original_slot, []))
+        self.assertEqual(self.consume().state, 'committed')
 
     def test_fault_after_commit_members_rolls_back_and_reopens(self):
         self.alter("""CREATE TRIGGER fail_head BEFORE UPDATE OF head ON context_slot

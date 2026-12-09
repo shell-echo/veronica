@@ -92,7 +92,10 @@ class ContextMergeStore:
             raise ValueError('workspace-merge-store-incomplete')
         return assignment, head
 
-    def consume(self, observed, assignment, work, lease_use, *, endpoint_access, **preconditions):
+    def consume(self, observed, assignment, work, lease_use, *, endpoint_access=None, fence=None,
+                installations=None, authorization=None, decision=None, applicability=None,
+                predicates=None, context=None, context_observation=None, handling_selection=None,
+                classifications=None, handling_predicates=None, safety_evidence=None, safety_reads=None):
         """Recheck the selected sources while holding the local Context write order."""
         if type(endpoint_access) is not endpoint_authority.EndpointAccess:
             return merge.Result('unresolved', 'workspace-merge-store-endpoint')
@@ -105,7 +108,12 @@ class ContextMergeStore:
                     return merge.Result('blocked', 'workspace-merge-head')
                 checked = merge_preconditions.compare_merge_action(
                     self._action, observed, assignment, work, lease_use,
-                    endpoint_access=endpoint_access, require_context_disclosure=True, **preconditions,
+                    fence=fence, installations=installations, authorization=authorization,
+                    decision=decision, applicability=applicability, predicates=predicates, context=context,
+                    context_observation=context_observation, handling_selection=handling_selection,
+                    classifications=classifications, handling_predicates=handling_predicates,
+                    safety_evidence=safety_evidence, safety_reads=safety_reads,
+                    endpoint_access=endpoint_access, require_context_disclosure=True,
                 )
                 if checked.state != 'revalidated':
                     return checked

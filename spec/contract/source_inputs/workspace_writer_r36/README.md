@@ -297,6 +297,11 @@ unknown for an unacknowledged attempt, or conflicting for incompatible
 confirmed outcomes. Receipt knowledge and Inbox evidence have separate
 verification paths. The local test writes exact message bytes to an
 independent mailbox file and recovers a missing response from its saved bytes.
+New publication rows retain the original Context read authorization for
+independence checks after authority rotation. CT553 rows without that provenance
+continue to support exact publication replay and Inbox settlement. The
+acknowledgement and publication-knowledge entries require the original
+Context-read provenance.
 
 Run the finite tests from the repository root using the existing CPython 3.13
 environment and default assertion mode.

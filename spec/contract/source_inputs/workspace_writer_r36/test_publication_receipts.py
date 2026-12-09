@@ -1,6 +1,7 @@
 from contextlib import closing
 from dataclasses import replace
 import hashlib
+import json
 import sqlite3
 import unittest
 
@@ -253,3 +254,47 @@ class PublicationReceiptTests(unittest.TestCase):
                     self.fixture.journal_bindings[identity] = selected
                 self.assertEqual(self.knowledge(name, publication),
                                  delivery.PublicationKnowledge('succeeded', (receipt.identity,)))
+
+    def test_context_read_rotation_does_not_reauthorize_original_decision(self):
+        self.assertEqual(self.fixture.fixture.context.consume().state, 'committed')
+        for name, (_, options, _, _) in self.fixture.routes.items():
+            with self.subTest(route=name):
+                publication = self.fixture.publish_attempt(name)
+                self.assertEqual(self.fixture.record_publication(name, publication).state, 'recorded')
+                source_read = options['read']
+                next_read = replace(source_read, authorization=replace(source_read.authorization, revision='r2'))
+                reopened = self.journal(name, read=next_read)
+                query = self.knowledge_read(name, publication)
+                receipt = self.receipt(publication)
+                authorization = self.fixture.authorization(name, 'publication', receipt)
+                for used in (source_read.authorization, next_read.authorization):
+                    changed = replace(authorization, decision=used)
+                    self.fixture.authorizations.add(changed)
+                    self.assertEqual(reopened.record_acknowledgement(receipt, changed).reason,
+                                     'workspace-publication-acknowledgement-authority')
+                    changed_read = replace(query, authorization=used)
+                    self.reads.add(changed_read)
+                    self.assertIsNone(reopened.publication_knowledge(changed_read))
+                self.assertEqual(reopened.record_acknowledgement(receipt, authorization).state, 'recorded')
+                self.assertEqual(reopened.publication_knowledge(query).outcome, 'succeeded')
+
+    def test_legacy_publication_without_original_read_provenance_remains_usable_for_inbox(self):
+        name = 'execution'
+        self.assertEqual(self.fixture.fixture.context.consume().state, 'committed')
+        publication = self.fixture.publish_attempt(name)
+        self.assertEqual(self.fixture.record_publication(name, publication).state, 'recorded')
+        path = self.fixture.routes[name][0]
+        with closing(sqlite3.connect(path, isolation_level=None)) as db:
+            raw, = db.execute("SELECT payload FROM delivery_attempt WHERE kind = 'publication'").fetchone()
+            body = json.loads(raw)
+            del body['context_read']
+            older = json.dumps(body, ensure_ascii=False, sort_keys=True, separators=(',', ':')).encode('utf-8')
+            db.execute("UPDATE delivery_attempt SET payload = ?, digest = ? WHERE kind = 'publication'",
+                       (older, 'sha256:' + hashlib.sha256(older).hexdigest()))
+        self.assertEqual(self.fixture.record_publication(name, publication).state, 'historical')
+        self.assertIsNone(self.knowledge(name, publication))
+        self.assertEqual(self.append(name, self.receipt(publication)).reason,
+                         'workspace-publication-acknowledgement-authority')
+        inbox = self.fixture.inbox_attempt(name, publication)
+        self.assertEqual(self.fixture.record_inbox(name, inbox).state, 'recorded')
+        self.assertEqual(self.fixture.settle(name, inbox).state, 'settled')

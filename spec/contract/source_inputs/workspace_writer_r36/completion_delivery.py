@@ -295,7 +295,9 @@ class CompletionDeliveryStore:
         if type(raw) is not bytes or _hash(raw) != digest:
             raise ValueError('workspace-delivery-attempt-integrity')
         record = json.loads(raw)
-        if type(record) is not dict or set(record) != {'attempt', 'authorization'} or _encode(record) != raw:
+        if (type(record) is not dict
+                or set(record) not in ({'attempt', 'authorization'}, {'attempt', 'authorization', 'context_read'})
+                or _encode(record) != raw):
             raise ValueError('workspace-delivery-attempt-record')
         return record
 
@@ -322,8 +324,11 @@ class CompletionDeliveryStore:
             return merge.Result('historical', 'workspace-delivery-attempt-replay')
         return merge.Result('blocked', 'workspace-delivery-attempt-conflict')
 
-    def _append(self, db, kind, attempt, authorization):
-        raw = _encode({'attempt': asdict(attempt), 'authorization': asdict(authorization)})
+    def _append(self, db, kind, attempt, authorization, *, context_read=None):
+        record = {'attempt': asdict(attempt), 'authorization': asdict(authorization)}
+        if context_read is not None:
+            record['context_read'] = asdict(context_read)
+        raw = _encode(record)
         digest = _hash(raw)
         db.execute('INSERT INTO main.delivery_attempt VALUES (?, ?, ?, ?)', (kind, attempt.identity, raw, digest))
         if self._attempt_row(db, kind, attempt.identity) != (raw, digest):
@@ -362,7 +367,7 @@ class CompletionDeliveryStore:
                 if not self._idempotent and self._possibly_dispatched(db):
                     return merge.Result('blocked', 'workspace-publication-unsafe-retry')
                 self._selected(db)
-                self._append(db, 'publication', attempt, authorization)
+                self._append(db, 'publication', attempt, authorization, context_read=self._read.authorization)
             return merge.Result('recorded', 'workspace-publication-attempt')
         except (LookupError, OSError, RecursionError, sqlite3.Error, TypeError, ValueError):
             return merge.Result('unresolved', 'workspace-publication-unavailable')
@@ -400,8 +405,7 @@ class CompletionDeliveryStore:
                 publication = self._attempt_row(db, 'publication', receipt.publication.identity)
                 if not self._matches(publication, self._publication_writer, receipt.publication):
                     return merge.Result('unresolved', 'workspace-publication-acknowledgement-attempt')
-                if (authorization.decision == self._read.authorization
-                        or self._record(publication)['authorization']['decision'] == asdict(authorization.decision)):
+                if not self._independent_decision(publication, authorization.decision):
                     return merge.Result('unresolved', 'workspace-publication-acknowledgement-authority')
                 if self._verify_acknowledgement(receipt) is not True:
                     return merge.Result('unresolved', 'workspace-publication-acknowledgement-observation')
@@ -433,13 +437,27 @@ class CompletionDeliveryStore:
                 publication = self._attempt_row(db, 'publication', read.publication.identity)
                 if not self._matches(publication, self._publication_writer, read.publication):
                     return None
-                if self._record(publication)['authorization']['decision'] == asdict(read.authorization):
+                if not self._independent_decision(publication, read.authorization):
                     return None
                 result = self._acknowledgement_knowledge(db, read)
                 self._selected(db)
                 return result
         except (LookupError, OSError, RecursionError, sqlite3.Error, TypeError, ValueError):
             return None
+
+    def _independent_decision(self, publication, decision):
+        stored = self._record(publication)
+        if 'context_read' not in stored:
+            return False
+        try:
+            original = _decode_ref(stored['context_read'])
+        except (AttributeError, KeyError, TypeError) as error:
+            raise ValueError('workspace-publication-context-read') from error
+        return (
+            merge._ref(original, merge.AUTHORIZATION, 'OperationAuthorizationDecision')
+            and decision not in (self._read.authorization, original)
+            and stored['authorization']['decision'] != asdict(decision)
+        )
 
     def _acknowledgement_knowledge(self, db, read):
         source = _encode(asdict(read.publication))

@@ -78,6 +78,7 @@ class ContextSelection:
     coverage: merge.Source
     policy: merge.Source
     contributions: tuple
+    compatibility: merge.Source | None = None
 
 
 @dataclass(frozen=True)
@@ -89,6 +90,7 @@ class ContextObservation:
     coverage_outcome: str
     policy_state: str
     policy_outcome: str
+    compatibility_state: str
     compatibility: str
 
 
@@ -215,6 +217,9 @@ def _context_inputs(value, request):
         and type(value.contributions) is tuple and all(_contribution(item) for item in value.contributions)
         and tuple(item.cut for item in value.contributions) == request.contribution_cuts
         and len({(item.cut.identity, item.cut.revision) for item in value.contributions}) == len(value.contributions)
+        and (value.compatibility is None or _source(
+            value.compatibility, merge.CONTEXT, 'WorkspaceLineageCompatibility',
+        ))
     )
 
 
@@ -241,6 +246,8 @@ def _context(action, selected, observed):
         if problem is not None:
             return problem
     if any(item.workspace.identity != request.workspace.identity for item in selected.contributions):
+        if selected.compatibility is None or not _current(observed.compatibility_state):
+            return merge.Result('unresolved', 'workspace-contribution-compatibility')
         return _decision(observed.compatibility, 'compatible', 'incompatible', 'workspace-contribution-compatibility')
     return None
 

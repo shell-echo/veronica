@@ -44,7 +44,7 @@ class MergePreconditionsTests(unittest.TestCase):
             approval=self.sources[self.positions['approval']],
         ),) + self.predicates[credential + 1:]
         self.context_observation = model.ContextObservation(
-            self.action, self.context, 'current', 'current', 'complete', 'current', 'allowed', 'compatible',
+            self.action, self.context, 'current', 'current', 'complete', 'current', 'allowed', 'current', 'compatible',
         )
 
     def without_credential(self, sources):
@@ -58,8 +58,10 @@ class MergePreconditionsTests(unittest.TestCase):
         contributions = []
         for index, cut in enumerate(request.contribution_cuts):
             workspace = peer if index == 0 and cross_workspace else request.workspace
+            head = (fixtures.ref(merge.CONTEXT, 'WorkspaceRevision', 'peer-head') if workspace == peer
+                    else request.expected_head)
             item = model.Contribution(
-                cut, workspace, request.expected_head, lineage.business_application,
+                cut, workspace, head, lineage.business_application,
                 lineage.client_application, lineage.tenant, lineage.principal,
                 fixtures.ref(merge.CONTEXT, 'WorkspaceVisibility', 'visibility'),
                 fixtures.ref(merge.CONTEXT, 'WorkspaceContributionProvenance', 'provenance'),
@@ -70,6 +72,7 @@ class MergePreconditionsTests(unittest.TestCase):
             fixtures.source(merge.CONTEXT, 'WorkspaceMergeCoverage', 'coverage'),
             merge.Source(request.policy, fixtures.ref(request.policy.issuer, 'SourceCut', 'policy-cut')),
             tuple(contributions),
+            fixtures.source(merge.CONTEXT, 'WorkspaceLineageCompatibility', 'compatibility') if cross_workspace else None,
         )
 
     def compare(self, *, admission_records=None, **changes):
@@ -144,6 +147,15 @@ class MergePreconditionsTests(unittest.TestCase):
                 evidence = replace(self.context_observation, compatibility=outcome)
                 result = self.compare(context_observation=evidence)
                 self.assertEqual((result.state, result.reason), (state, 'workspace-contribution-compatibility'))
+        stale = replace(self.context_observation, compatibility_state='stale')
+        self.assertEqual(self.compare(context_observation=stale).reason, 'workspace-contribution-compatibility')
+        missing = replace(self.context, compatibility=None)
+        self.assertEqual(self.compare(context=missing, context_observation=replace(
+            self.context_observation, inputs=missing,
+        )).reason, 'workspace-contribution-compatibility')
+        drifted_source = replace(self.context.compatibility, cut=replace(self.context.compatibility.cut, revision='other'))
+        drifted = replace(self.context_observation, inputs=replace(self.context, compatibility=drifted_source))
+        self.assertEqual(self.compare(context_observation=drifted).reason, 'workspace-context-inputs')
 
     def test_credential_consumes_exact_upstream_oad_and_approval(self):
         other = replace(self.authorization.decision, subject=replace(

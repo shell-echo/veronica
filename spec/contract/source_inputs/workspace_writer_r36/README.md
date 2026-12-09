@@ -66,7 +66,8 @@ The Context inputs separately compare the expected head, complete ordered
 contribution coverage and merge policy. The fixture digest of each cut binds
 its source Workspace, governed head, lineage, visibility and provenance. Source
 ClientApplication and Tenant must match the target lineage. A cross-Workspace
-contribution requires lineage compatibility and sharing. The synthesized
+contribution requires a separate current Context compatibility source and
+sharing. The synthetic
 Handling observation compares the exact selected reference, action, and allowed
 state. Its full representation, environment and classification coverage remain
 for later validation with the original sources.

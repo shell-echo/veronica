@@ -230,6 +230,24 @@ still requires each selected endpoint. The fixture tests a single local
 transaction boundary. Actual independent endpoint order, authenticated
 installation commands and effect enforcement require target-environment evidence.
 
+## Completion settlement
+
+`CompletionStore` consumes the committed Context completion through a protected
+local snapshot. Bind each receiving owner to its selected obligation, admission,
+and Context read request. The two routes use distinct read purposes. The Context
+reader checks the persisted merge and publication intent together before the
+recipient compares the corresponding original admission.
+
+Execution and Resource Lifecycle each hold their own SQLite transaction. A
+successful settlement records the obligation state, final Inbox receipt, source
+watermark, and new publication intent together. An unavailable or mismatched
+source leaves the obligation outstanding. An exact duplicate makes no second
+write. A separate current fixture admission enables historical receipt reads.
+
+This slice uses a local pull of the original Context snapshot. Target-environment
+authorization, protected publication and delivery, and actual domain lifecycle
+convergence require their corresponding producers and evidence.
+
 Run the finite tests from the repository root using the existing CPython 3.13
 environment and default assertion mode.
 
@@ -249,6 +267,7 @@ suite = unittest.defaultTestLoader.loadTestsFromNames((
     "workspace_writer_r36.test_context_source_store",
     "workspace_writer_r36.test_endpoint_authority",
     "workspace_writer_r36.test_context_merge_store",
+    "workspace_writer_r36.test_completion_store",
 ))
 raise SystemExit(not unittest.TextTestRunner(verbosity=2).run(suite).wasSuccessful())
 '
@@ -269,3 +288,5 @@ raise SystemExit(not unittest.TextTestRunner(verbosity=2).run(suite).wasSuccessf
 [CT550](../../../../plans/CT550_R36_WORKSPACE_CONTEXT_MERGE_COMMIT.md)
 
 [CT551](../../../../plans/CT551_R36_WORKSPACE_LOCAL_FENCE_ORDER.md)
+
+[CT552](../../../../plans/CT552_R36_WORKSPACE_COMPLETION_SETTLEMENT.md)

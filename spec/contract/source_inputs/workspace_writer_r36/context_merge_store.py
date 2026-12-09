@@ -14,6 +14,22 @@ from . import merge_preconditions
 from .handling_coverage import _digest, _encode
 
 
+@contextmanager
+def _sqlite_transaction(uri, *, write=False, create=False):
+    mode = 'rwc' if create else ('rw' if write else 'ro')
+    db = sqlite3.connect(f'{uri}?mode={mode}', uri=True, isolation_level=None)
+    try:
+        db.execute('BEGIN IMMEDIATE' if write else 'BEGIN')
+        if write and (db.execute('PRAGMA main.journal_mode').fetchone()[0] not in
+                      ('delete', 'truncate', 'persist', 'wal')
+                      or db.execute('PRAGMA main.synchronous').fetchone()[0] not in (2, 3)):
+            raise ValueError('workspace-merge-store-durability')
+        yield db
+        db.execute('COMMIT')
+    finally:
+        db.close()
+
+
 class ContextMergeStore:
     """Serialize consumption and revocation of one initialized assignment."""
 
@@ -53,20 +69,8 @@ class ContextMergeStore:
             with self._transaction(write=True, create=True) as db:
                 self._initialize(db)
 
-    @contextmanager
     def _transaction(self, *, write=False, create=False):
-        mode = 'rwc' if create else ('rw' if write else 'ro')
-        db = sqlite3.connect(f'{self._uri}?mode={mode}', uri=True, isolation_level=None)
-        try:
-            db.execute('BEGIN IMMEDIATE' if write else 'BEGIN')
-            if write and (db.execute('PRAGMA main.journal_mode').fetchone()[0] not in
-                          ('delete', 'truncate', 'persist', 'wal')
-                          or db.execute('PRAGMA main.synchronous').fetchone()[0] not in (2, 3)):
-                raise ValueError('workspace-merge-store-durability')
-            yield db
-            db.execute('COMMIT')
-        finally:
-            db.close()
+        return _sqlite_transaction(self._uri, write=write, create=create)
 
     def _initialize(self, db):
         if db.execute('SELECT 1 FROM main.sqlite_master LIMIT 1').fetchone():

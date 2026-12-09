@@ -135,3 +135,8 @@ Content Safety 原库。合并前置的正向比较要求两份当次签名和�
 [CT551](../CT551_R36_WORKSPACE_LOCAL_FENCE_ORDER.md) 对 O-05-0327 和 O-05-0328
 在同一 SQLite 写边界核一个端点的安装和待提交动作。持久较新水位阻止延迟动作，
 较早提交可继续通过原历史读取准入恢复。全作用域物理安装和跨端点约束待实证。
+
+[CT552](../CT552_R36_WORKSPACE_COMPLETION_SETTLEMENT.md) 对 O-05-0329 和 O-05-0330
+用各自授权的 Context 持久读取核 Execution 与 Resource 的精确原准入。各方分别
+提交结算、最终回执、来源水位和后继发布意图。Context 提交依据缺失或不匹配时，
+原对应义务保留。真实发布、投递与原 owner 生命周期归后继验收。

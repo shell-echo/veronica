@@ -1,5 +1,8 @@
 # C2/C3当前收口路径
 
+[CT552 r36 Workspace 合并发布与两方本地结算](../CT552_R36_WORKSPACE_COMPLETION_SETTLEMENT.md)
+`in_progress`（有限 C3）。核 Context 持久完成信息分别被两个独立 owner 接收与结算。
+
 [CT551 r36 Workspace 端点安装与本地写入顺序](../CT551_R36_WORKSPACE_LOCAL_FENCE_ORDER.md)
 `accepted`（有限 C3）。核一个端点的持久水位与 Context 写入在同一事务序列生效。
 后继核 Context 提交意图与 Execution、Resource 的独立收件及结算。

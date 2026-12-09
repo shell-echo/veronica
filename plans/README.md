@@ -1,5 +1,8 @@
 # 实施切片计划索引
 
+[CT552 r36 Workspace 合并发布与两方本地结算](CT552_R36_WORKSPACE_COMPLETION_SETTLEMENT.md)
+`in_progress`（有限 C3）。两方各自消费 Context 持久完成信息并结算原准入义务。
+
 [CT551 r36 Workspace 端点安装与本地写入顺序](CT551_R36_WORKSPACE_LOCAL_FENCE_ORDER.md)
 `accepted`（有限 C3）。在单端点 SQLite 事务核持久水位及合并的先后关系。
 

@@ -1,7 +1,8 @@
 # C2/C3当前收口路径
 
 [CT546 r36 Workspace 合并的 Context 贡献披露](../CT546_R36_WORKSPACE_CONTEXT_DISCLOSURE.md)
-`in_progress`（有限 C3）。核同一次受保护 BP01 查询的贡献治理头、声明角色和优先级。
+`accepted`（有限 C3）。核同一次受保护 BP01 查询的贡献治理头、声明角色和优先级。
+后继核 BP01 原服务的原来源、当前状态与合并动作前的真实复核。
 
 [CT545 r36 Workspace 合并的 Context 来源追溯](../CT545_R36_WORKSPACE_CONTEXT_SOURCE_TRACE.md)
 `accepted`（有限 C2）。核 BP01 原切点、治理头、声明角色及优先级。

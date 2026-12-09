@@ -11,8 +11,7 @@
 | 已完成 | Blueprint r36 | 完整包含 15 个规范成员、60 项有效 ADR，接受记录已核定。 | 以该 [accepted 输入](plans/contract_foundation/R36_BLUEPRINT_ACCEPTANCE.md) 锁定下游组合。 |
 | 已完成 | C1 Contract 输入选择 | 声明面、r36 输入和 110 项候选处置已核定。 | 将候选按适用语义推进到实现、归并和发行。[声明面](plans/contract_foundation/CONTRACT_DECLARATION.md) · [候选处置](plans/contract_foundation/CANDIDATE_DISPOSITION.md) |
 | 已完成 | 原父登记 | 8,600/8,600 原父已有处置及 C3 矩阵行。69 个原矩阵切片已接受。原父仍为 `open`，原案例为 `not_executed`。 | 按每行实际覆盖等级推进补证和验收。[原子追溯基线](plans/contract_foundation/ATOMIC_TRACE.md) |
-| 已完成 | 最近验收切片 | CT545 核 19 组 Workspace Context 原父与工作，CT544 核内容安全决定持久当前头。 | 将同一次 BP01 披露接入贡献治理头和角色／优先级比较。[CT545](plans/CT545_R36_WORKSPACE_CONTEXT_SOURCE_TRACE.md) · [CT544](plans/CT544_R36_WORKSPACE_SAFETY_DECISION_HISTORY.md) |
-| 正在做 | Workspace 合并的 Context 贡献披露 | CT546 在合并入口核同一次受保护 BP01 响应的贡献、角色、优先级。 | 复核组合拒绝和既有读取兼容性。[CT546](plans/CT546_R36_WORKSPACE_CONTEXT_DISCLOSURE.md) |
+| 已完成 | 最近验收切片 | CT546 核同一次受保护 BP01 响应的贡献治理头、角色和优先级，CT545 提供原文追溯。 | 验 BP01 原来源当前查询与实际动作前复核。[CT546](plans/CT546_R36_WORKSPACE_CONTEXT_DISCLOSURE.md) · [CT545](plans/CT545_R36_WORKSPACE_CONTEXT_SOURCE_TRACE.md) |
 | 正在做 | C2 全域原子追溯 | 已有原父处置、r36 原文定位及领域补充追溯。 | 对当前 15 个成员、60 项有效 ADR 完成逐子句双向核对，补适用性、owner、consumer 和五项 R2 的传递影响。[当前收口路径](plans/contract_foundation/C2_C3_COMPLETION_PATH.md) |
 | 正在做 | C3 强制机器关系 | 有限样例已验证精确结果候选、本地单结果流与撤回，以及合成 baseline 的五类测量、本地结果流与后继当前消费复核。 | 按适用关系补齐机器类型、可信角色、当前性、否定、未知、重放及实际消费。[来源接口](plans/contract_foundation/SOURCE_INPUTS.md) |
 | 未完成 | 正式 Contract 与验收结果 | 已有范围受限的候选、证据验证及引用检查。 | 形成同一最终版本的完整机器可执行 Contract 和 Conformance，并获得正式 ContractArtifactGate 结果。[阶段退出条件](plans/contract_foundation/CONTRACT_CLOSEOUT.md#固定剩余工作包与退出条件) |
@@ -80,6 +79,10 @@
   CT476 将决定日志连接到 Binding 与投影复核。后继核决定生产者的授权输入、
   来源认证、合法读取及跨 owner 当前性。
   见[当前收口路径](plans/contract_foundation/C2_C3_COMPLETION_PATH.md)。
+
+[CT546 r36 Workspace 合并的 Context 贡献披露](plans/CT546_R36_WORKSPACE_CONTEXT_DISCLOSURE.md)
+`accepted`（有限 C3）。定向 85/85、组合 211/211，核同一 BP01 响应、治理头单故障和
+独立的 SQLite 决定读取。两路独立审查 P1/P2 均为 0，P3 见计划，原案例为 `not_executed`。
 
 [CT545 r36 Workspace 合并的 Context 来源追溯](plans/CT545_R36_WORKSPACE_CONTEXT_SOURCE_TRACE.md)
 `accepted`（有限 C2）。19 组原父与工作、9 段原文和 23 条双向直接关系通过核对。

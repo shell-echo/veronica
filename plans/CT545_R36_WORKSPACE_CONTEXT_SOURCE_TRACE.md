@@ -72,20 +72,30 @@ member02 第 278–286 行要求在真实动作处核各原来源和独立当前
 
 ## Context 查询的验收输入
 
-先从 BP01 原 owner 选定当次合并的贡献关系及消费范围，再独立查询并核对精确切点、
-治理头、其原声明角色及优先级引用。历史切点可以保留。当前选择、适用的读取与分享、
+以独立选定的当次 merge／assignment 的贡献切点、目标 Workspace 和预期目标头为比较
+基线。受保护查询须从 BP01 原来源取得每个贡献的不可变切点与该切点绑定的源治理头，
+以及适用的原声明角色与优先级引用。历史切点可以保留。当前选择、适用的读取与分享、
 授权、分类和目标在实际边界仍分别核验。按普通读取使用属于该读的 Handling、最终
-OAD 和原 owner 当次披露。披露证据绑定原权威、精确 Ref／revision／Digest、查询和
-消费者、表示、当次 trust/policy、来源自己的切点、限制及显式缺口。
-[普通读与当次披露](../spec/blueprint/revisions/veronica-blueprint-kernel-v1-revision-0036/06_DATA_CONVERSATION_MEMORY_AND_DELETION_GOVERNANCE.md#L134) ·
-[认证参考](../spec/blueprint/revisions/veronica-blueprint-kernel-v1-revision-0036/04_SECURITY_TENANCY_AND_DATA_GOVERNANCE.md#L469) ·
+OAD 和原 owner 当次披露。查询证据需覆盖原权威、精确 Ref／revision／Digest、查询和
+消费者、表示、当次 trust/policy、来源自己的切点、限制及显式缺口。member04 的受限
+OAD 来源读取提供认证参考，普通 Context 读取沿 member06 的授权顺序。
+[普通读取](../spec/blueprint/revisions/veronica-blueprint-kernel-v1-revision-0036/06_DATA_CONVERSATION_MEMORY_AND_DELETION_GOVERNANCE.md#L88) ·
+[消费复核](../spec/blueprint/revisions/veronica-blueprint-kernel-v1-revision-0036/06_DATA_CONVERSATION_MEMORY_AND_DELETION_GOVERNANCE.md#L134) ·
+[认证参考](../spec/blueprint/revisions/veronica-blueprint-kernel-v1-revision-0036/04_SECURITY_TENANCY_AND_DATA_GOVERNANCE.md#L480) ·
 [受保护读比较](CT543_R36_WORKSPACE_SAFETY_SOURCE_READS.md)
 
-下一片需要实际 BP01 查询入口或独立供给的测试数据，先证明从该来源取得的原记录可
-归一化后进入 CT543 的 Context 读取支路。用一次完整查询做正向对照，逐项替换贡献切点、
-治理头、角色或优先级，分别覆盖披露拒绝、来源缺失、已知漂移、当次信任未知及历史回放。
-证据冲突或当前性不明时无法继续正向比较。测试数据只能证明对应查询和比较行为。目标
-环境需另行核服务配置和实际动作。CT543 目前按独立回调接入证据，CT544 的 SQLite 仓
+下一片接入 BP01 查询入口，有限验证可使用独立供给的本地数据。先核原披露的贡献切点、
+治理头及其摘要绑定，对照独立选定的 `ContextSelection` 和 assignment，再归一到
+`ContextObservation`。同一受保护 BP01 查询的声明角色与优先级进入 CT543 Context
+读取支路。组合入口核两处观察回指同一原 BP01 披露切点及同一组精确贡献切点。
+CT543 响应当前覆盖声明角色、优先级和状态。治理头及其原披露由后继补齐。
+[贡献和治理头比较](../spec/contract/source_inputs/workspace_writer_r36/merge_preconditions.py#L215) ·
+[CT543 响应编码](../spec/contract/source_inputs/workspace_writer_r36/safety_source_access.py#L77)
+
+在组合入口用完整查询做正向对照，保持 CT543 原角色及优先级比较有效时单独替换源治理头，
+验证正向结果停止。分别覆盖贡献切点、角色或优先级错配、披露拒绝、来源缺失、已知漂移、
+当次信任未知及历史回放。测试数据提供有限查询和比较证据。目标环境需另行核服务配置和
+实际动作。CT543 目前按独立回调接入证据，CT544 的 SQLite 仓
 仅持有 Content Safety 决定。CT94 与 CT60 的 r27 候选分别提供 History 支撑的 Context
 提案和本地消费检查。CT60 接入 CT59 的受保护查询，适用单个 Conversation 或 Memory 来源。
 迁移前需按 r36 重验来源与用途。

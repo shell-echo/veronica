@@ -6,6 +6,10 @@ import allocation as a
 import consumption as c
 
 
+HANDLING = 'DataHandlingDecision'
+HANDLING_AUTHORITY = 'Data Handling Authority'
+
+
 @dataclass(frozen=True)
 class Use:
     oad: a.Ref
@@ -28,11 +32,33 @@ def valid_use(value):
 
 
 @dataclass(frozen=True)
+class HandlingObservation:
+    current: c.CurrentInput
+    boundary: a.Boundary
+    actor: a.Identity
+    payload_digest: str
+    outcome: str
+
+
+@dataclass(frozen=True)
 class Observation:
     use: Use
     current: tuple[c.CurrentInput, ...]
     source_order: a.Ref
     ordering: str
+    handling: HandlingObservation | None = None
+
+
+def _valid_handling(value, observation, use):
+    return (
+        type(value) is HandlingObservation and c._current(value.current)
+        and a._ref(value.current.subject, HANDLING_AUTHORITY, HANDLING)
+        and value.current in observation.current
+        and a._boundary(value.boundary) and value.boundary == use.boundary
+        and a._identity(value.actor) and value.actor == use.actor
+        and c._digest(value.payload_digest) and value.payload_digest == use.payload_digest
+        and type(value.outcome) is str and value.outcome in {'allowed', 'denied', 'unresolved'}
+    )
 
 
 def valid_observation(value, use):
@@ -41,6 +67,7 @@ def valid_observation(value, use):
         and type(value.current) is tuple and all(c._current(item) for item in value.current)
         and a._ref(value.source_order, a.AUTHORIZATION, c.SOURCE_ORDER)
         and type(value.ordering) is str and value.ordering == 'established'
+        and (value.handling is None or _valid_handling(value.handling, value, use))
     )
 
 

@@ -199,12 +199,22 @@ bounded profiles that check only their committed inputs. The caller supplies
 the applicable input selection, and fixture coverage includes a
 DataHandlingDecision reference. This check covers the local composition.
 
+If the selected or committed inputs include a `DataHandlingDecision`, this
+profile requires exactly one matching, independently selected Handling reference.
+Supply `HandlingObservation` with the same current input observation, operation
+boundary, actor, and payload Digest. The expected and observed values must agree
+and carry `allowed`. Missing selection, missing or conflicting observation, and
+unknown outcomes leave the comparison unresolved. `denied` blocks local use.
+The fixture caller selects the applicable original decision. The comparison uses
+that selection and the inputs committed by the OAD.
+
 The returned cut identifies the local snapshot. Results carry no effect
 permission. A dispatch consumer still requires independently authenticated
 original current inputs, lawful disclosure and ordering at its accepted effect
 boundary. This profile performs no dispatch.
 
 [CT458](../../../../plans/CT458_R36_OAD_LOCAL_CONSUMER_CHECK.md)
+[CT528](../../../../plans/CT528_R36_OAD_HANDLING_OUTCOME.md)
 
 ## BP04 attempt preparation
 

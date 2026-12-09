@@ -932,6 +932,18 @@ class ReservationStore:
                 return consumer.Result('unresolved', 'oad-required-current-input', cut)
             if tuple(item.subject for item in observed.current) != committed_subjects:
                 return consumer.Result('unresolved', 'oad-current-input-selection', cut)
+            committed_handling = tuple(ref for ref in committed_subjects if ref.kind == consumer.HANDLING)
+            selected_handling = tuple(ref for ref in use.required_current_subjects if ref.kind == consumer.HANDLING)
+            if committed_handling or selected_handling:
+                if len(selected_handling) != 1 or selected_handling != committed_handling:
+                    return consumer.Result('unresolved', 'oad-handling-selection', cut)
+                handling = observed.handling
+                if handling is None or handling.current.subject != selected_handling[0]:
+                    return consumer.Result('unresolved', 'oad-handling-observation', cut)
+                if handling.outcome == 'denied':
+                    return consumer.Result('blocked', 'oad-handling-denied', cut)
+                if handling.outcome != 'allowed':
+                    return consumer.Result('unresolved', 'oad-handling-unresolved', cut)
             return consumer.Result('revalidated', 'oad-local-use-check-only', cut)
 
     def _persist(self, claim, body, receipt, grant_key, reservation_id, previous):

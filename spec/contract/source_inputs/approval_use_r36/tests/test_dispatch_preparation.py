@@ -82,6 +82,26 @@ class DispatchPreparationTests(unittest.TestCase):
         self.assertFalse(answer.attempt_created or answer.physical_effect)
         self.assertEqual((registry.knowledge(), self.local.snapshot()), before)
 
+    def test_dispatch_requires_the_current_allowed_handling_outcome(self):
+        _, args = self.fixture.issue_with_handling()
+        registry, request = self.prepare(use=args.pop('use'))
+        before = registry.knowledge(), self.local.snapshot()
+        original = args['observed']
+        for handling, reason in (
+            (None, 'oad-handling-observation'),
+            (replace(original.handling, outcome='denied'), 'oad-handling-denied'),
+            (replace(original.handling, outcome='unresolved'), 'oad-handling-unresolved'),
+        ):
+            with self.subTest(reason=reason):
+                observation = replace(original, handling=handling)
+                result = registry.begin(request, expected_observation=observation, observed=observation)
+                self.assertEqual(result.reason, reason)
+                self.assertFalse(result.attempt_created or result.physical_effect)
+                self.assertEqual((registry.knowledge(), self.local.snapshot()), before)
+
+        self.assertTrue(registry.begin(request, **args).attempt_created)
+        self.assertEqual(self.local.snapshot(), before[1])
+
     def test_matched_bp04_inputs_cannot_change_independent_oad_selection(self):
         changed_oad = replace(self.use.oad, revision='other')
         changed_operation = replace(self.use.boundary.operation, digest='sha256:' + 'e' * 64)

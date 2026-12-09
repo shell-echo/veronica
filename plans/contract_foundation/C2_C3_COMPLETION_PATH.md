@@ -1,5 +1,8 @@
 # C2/C3当前收口路径
 
+[CT528 r36 OAD 消费的 Handling 判定](../CT528_R36_OAD_HANDLING_OUTCOME.md)
+`in_progress`（有限 C3）。核独立选定的 Handling 及当次 `allowed` 判定。
+
 [CT527 r36 OAD 必需当前输入复核](../CT527_R36_OAD_REQUIRED_CURRENT_INPUTS.md)
 `accepted`（有限 C3）。本地 OAD 比较及派发准备核独立选定的必需原输入。
 

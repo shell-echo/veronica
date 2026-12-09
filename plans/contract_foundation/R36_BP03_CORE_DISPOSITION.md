@@ -112,6 +112,10 @@ Contract 和各自的消费边界验证。第 1007 行由 OAD/use 表承接，�
 Handling 前置关系接入本地 OAD 复核和派发准备。检查调用方独立选择的完整 Ref
 及当次已绑定的观察。其余适用 predicate 和原 F5 案例沿同版 Conformance 验收。
 
+[CT528](../CT528_R36_OAD_HANDLING_OUTCOME.md) 为同一原父补当次 Handling 判定。
+本地 OAD 消费与 BP04 派发准备核对同一操作的完整引用、当前观察和 `allowed` 判定。
+原案例仍为 `not_executed`。
+
 ## CT460 有限额度、控制与干预
 
 member04 与 ADR-BP03-002-R2 共同约束下面的发行及消费关系。ADR Context

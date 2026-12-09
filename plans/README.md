@@ -1,5 +1,8 @@
 # 实施切片计划索引
 
+[CT531 r36 派发证明的当前签发信任](CT531_R36_DISPATCH_SOURCE_TRUST.md)
+`in_progress`（有限 C3）。分别选定和复读两条派发证明的当前信任。
+
 [CT530 r36 派发准备的原观察证明](CT530_R36_DISPATCH_SOURCE_PROOFS.md)
 `accepted`（有限 C3）。分别核政策适用性和 Handling 的派发请求证明。
 

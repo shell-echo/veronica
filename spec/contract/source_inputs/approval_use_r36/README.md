@@ -240,19 +240,29 @@ authentication remain downstream validation work.
 
 [CT529](../../../../plans/CT529_R36_OAD_HANDLING_APPLICABILITY.md)
 
-Construct the registry with an independent `verify_source(owner, message,
-proof)` and supply `SourceProofs` for each new `begin`. The two fixture messages
+Construct the registry with an independent `verify_source(owner, material,
+message, proof)` and supply `SourceProofs` for each new `begin`. The two fixture messages
 commit the exact request, selected use, source ordering reference, and the
 respective policy or Handling assertion in strict UTF-8. The verifier uses the BP03 owner for
 applicability and the Data Handling Authority for Handling. Both results must be
 `True`, and the local OAD cut must match after verification. Each coordinated
 retry needs its own proofs. Exact history replay still returns the prior attempt.
 The same registry rejects nested requests while the verifier runs.
-The fixture verifier uses independent HMAC keys in tests. Deployment requires
-original issuer trust, current policy and key state, lawful input acquisition,
-and verification at the actual action boundary.
+The fixture verifier uses independently selected HMAC keys in tests.
 
 [CT530](../../../../plans/CT530_R36_DISPATCH_SOURCE_PROOFS.md)
+
+Pass `source_trust=(policy_binding, handling_binding)` at construction and
+supply `read_trust(binding, now)` through a separate trusted adapter. Each
+binding identifies the fixture governance record, original owner's verification
+material, exact operation boundary and half-open validity interval. The adapter
+supplies a current `TrustCut` for that binding at the request tick. Each v2 proof
+includes the corresponding cut and the verifier receives that binding's material.
+The registry compares both trust observations after verification and then checks
+the local OAD again. A rotated or revoked selection stops the new attempt. Actual
+source admission, trusted clock and lawful read remain separate obligations.
+
+[CT531](../../../../plans/CT531_R36_DISPATCH_SOURCE_TRUST.md)
 
 The journal checks its original dispatch and retry premises before consulting
 the local store. Missing observations, a changed selection, a blocked local

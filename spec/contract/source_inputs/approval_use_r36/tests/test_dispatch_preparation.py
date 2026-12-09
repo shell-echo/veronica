@@ -13,6 +13,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[2] / 'dispatch_r36'))
 try:
     from dispatch import AuthorityInputs, LINEAGE, Reconciliation, Registry, Request
     from dispatch_preparation import LocalOADRegistry, SourceProofs, source_proof_message
+    from dispatch_trust import TRUST_BINDING, TRUST_CHECKPOINT, VERIFICATION_MATERIAL, TrustBinding, TrustCut
 finally:
     sys.path.pop(0)
 
@@ -34,7 +35,20 @@ class DispatchPreparationTests(unittest.TestCase):
         _, self.arguments = self.fixture.issue_with_handling()
         self.use = self.arguments.pop('use')
 
-    def prepare(self, *, use=None, verify_source=True, **changes):
+    @staticmethod
+    def trust_bindings(use):
+        return tuple(TrustBinding(
+            ref(TRUST_BINDING, 'BP03 Authorization Authority', 'trust-' + label),
+            ref(VERIFICATION_MATERIAL, owner, 'key-' + label),
+            use.boundary, 1, 10,
+        ) for label, owner in (('policy', 'BP03 Authorization Authority'), ('handling', 'Data Handling Authority')))
+
+    @staticmethod
+    def read_trust(binding, now):
+        return TrustCut(binding, ref(TRUST_CHECKPOINT, 'BP03 Authorization Authority',
+                                    binding.reference.identity.local_identity), now, 'current')
+
+    def prepare(self, *, use=None, verify_source=True, read_trust=True, source_trust=True, **changes):
         use = self.use if use is None else use
         selected = dict(
             operation_ref=reference(use.boundary.operation), operation_kind='capability-invocation',
@@ -50,24 +64,32 @@ class DispatchPreparationTests(unittest.TestCase):
         inputs = AuthorityInputs(**selected, runtime_status='current', oad_status='current',
                                  grant_status='current', lease_status='current')
         verify = self.verify_source if verify_source is True else verify_source
-        registry = LocalOADRegistry(inputs, store=self.store, selected_use=use, verify_source=verify)
+        read = self.read_trust if read_trust is True else read_trust
+        trust = self.trust_bindings(use) if source_trust is True else source_trust
+        registry = LocalOADRegistry(inputs, store=self.store, selected_use=use, source_trust=trust,
+                                    read_trust=read, verify_source=verify)
         request = Request(**selected, command='begin', request_ref='begin/1', idempotency='begin/1',
                           expected_current=None, now=1)
         return registry, request
 
     @classmethod
-    def verify_source(cls, owner, message, proof):
+    def verify_source(cls, owner, material, message, proof):
+        label = 'policy' if owner == 'BP03 Authorization Authority' else 'handling'
+        if material != ref(VERIFICATION_MATERIAL, owner, 'key-' + label):
+            return False
         return hmac.compare_digest(hmac.digest(cls.keys[owner], message, 'sha256'), proof)
 
-    def proved(self, request, arguments=None):
+    def proved(self, request, arguments=None, *, cuts=None):
         if arguments is None:
             arguments = self.arguments
         observation = arguments['observed']
+        if cuts is None:
+            cuts = tuple(self.read_trust(binding, request.now) for binding in self.trust_bindings(observation.use))
         proofs = SourceProofs(
             hmac.digest(self.keys['BP03 Authorization Authority'],
-                        source_proof_message(request, observation, 'applicability'), 'sha256'),
+                        source_proof_message(request, observation, 'applicability', cuts[0]), 'sha256'),
             hmac.digest(self.keys['Data Handling Authority'],
-                        source_proof_message(request, observation, 'handling'), 'sha256'),
+                        source_proof_message(request, observation, 'handling', cuts[1]), 'sha256'),
         )
         return arguments | {'source_proofs': proofs}
 
@@ -106,6 +128,69 @@ class DispatchPreparationTests(unittest.TestCase):
         self.assertEqual(unavailable.begin(request, **valid).reason, 'dispatch-source-proof-unavailable')
         self.assertTrue(registry.begin(request, **valid).attempt_created)
 
+    def test_source_proofs_need_both_independent_current_trust_cuts(self):
+        selected = self.trust_bindings(self.use)
+        for role, binding in enumerate(selected):
+            def read(binding_to_read, now):
+                cut = self.read_trust(binding_to_read, now)
+                return alteration(cut) if binding_to_read == binding else cut
+
+            for alteration in (
+                lambda cut: None,
+                lambda cut: replace(cut, disposition='revoked'),
+                lambda cut: replace(cut, observed_at=cut.observed_at - 1),
+                lambda cut: replace(cut, binding=replace(cut.binding, material=replace(
+                    cut.binding.material, revision='rotated'))),
+            ):
+                with self.subTest(role=role, alteration=alteration):
+                    registry, request = self.prepare(read_trust=read)
+                    before = registry.knowledge(), self.local.snapshot()
+                    result = registry.begin(request, **self.proved(request))
+                    self.assertEqual(result.reason, 'dispatch-source-trust-unavailable')
+                    self.assertEqual((registry.knowledge(), self.local.snapshot()), before)
+
+        registry, request = self.prepare(source_trust=tuple(reversed(selected)))
+        self.assertEqual(registry.begin(request, **self.proved(request)).reason,
+                         'dispatch-source-trust-unavailable')
+        registry, request = self.prepare()
+        expired = replace(request, now=10)
+        self.assertEqual(registry.begin(expired, **self.proved(expired)).reason,
+                         'dispatch-source-trust-unavailable')
+        self.assertTrue(registry.begin(request, **self.proved(request)).attempt_created)
+
+    def test_current_trust_cut_is_part_of_the_proof_and_rechecked_after_verification(self):
+        selected = self.trust_bindings(self.use)
+        for affected in selected:
+            with self.subTest(affected=affected):
+                rotate = False
+                rotate_during_verification = False
+
+                def read(binding, now):
+                    cut = self.read_trust(binding, now)
+                    if rotate and binding == affected:
+                        return replace(cut, checkpoint=replace(cut.checkpoint, revision='later'))
+                    return cut
+
+                def verify(owner, material, message, proof):
+                    nonlocal rotate
+                    verified = self.verify_source(owner, material, message, proof)
+                    if rotate_during_verification and owner == 'Data Handling Authority':
+                        rotate = True
+                    return verified
+
+                registry, request = self.prepare(read_trust=read, verify_source=verify)
+                original = self.proved(request)
+                before = registry.knowledge(), self.local.snapshot()
+                rotate_during_verification = True
+                self.assertEqual(registry.begin(request, **original).reason, 'dispatch-source-trust-changed')
+                self.assertEqual((registry.knowledge(), self.local.snapshot()), before)
+
+                rotate_during_verification = False
+                self.assertEqual(registry.begin(request, **original).reason, 'dispatch-source-proof-unverified')
+                self.assertEqual((registry.knowledge(), self.local.snapshot()), before)
+                refreshed = self.proved(request, cuts=tuple(read(binding, request.now) for binding in selected))
+                self.assertTrue(registry.begin(request, **refreshed).attempt_created)
+
     def test_matching_handling_observations_cannot_reuse_proof_after_ref_drift(self):
         registry, request = self.prepare()
         valid = self.proved(request)
@@ -139,13 +224,13 @@ class DispatchPreparationTests(unittest.TestCase):
         nested_results = []
         verify_nested = True
 
-        def verify(owner, message, proof):
+        def verify(owner, material, message, proof):
             nonlocal verify_nested
             if owner == 'BP03 Authorization Authority' and verify_nested:
                 verify_nested = False
                 nested = replace(request, request_ref='begin/nested', idempotency='begin/nested')
                 nested_results.append(registry.begin(nested, **self.proved(nested)))
-            return self.verify_source(owner, message, proof)
+            return self.verify_source(owner, material, message, proof)
 
         registry, request = self.prepare(verify_source=verify)
         result = registry.begin(request, **self.proved(request))
@@ -160,8 +245,8 @@ class DispatchPreparationTests(unittest.TestCase):
         command = replace(restriction['request'], expected_watermark=disposition.watermark)
         selected = replace(restriction['expected_restriction'], oad=self.use.oad)
 
-        def verify(owner, message, proof):
-            verified = self.verify_source(owner, message, proof)
+        def verify(owner, material, message, proof):
+            verified = self.verify_source(owner, material, message, proof)
             if owner == 'Data Handling Authority' and verified:
                 self.store.restrict_oad(**(restriction | dict(
                     request=command, expected_request=command, expected_restriction=selected,

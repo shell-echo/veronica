@@ -7,7 +7,7 @@ import json
 import sqlite3
 
 import consumer
-from allocation import AUTHORIZATION
+import dispatch_trust
 from dispatch import LINEAGE, Registry, Request
 from reservation_store import ReservationRejected, ReservationStore
 
@@ -26,7 +26,7 @@ class SourceProofs:
     handling: bytes
 
 
-def source_proof_message(request, observation, role):
+def source_proof_message(request, observation, role, trust_cut):
     """Encode a fixture assertion for one original owner and one exact begin request."""
     if role == 'applicability':
         assertion = observation.handling_applicability
@@ -35,12 +35,13 @@ def source_proof_message(request, observation, role):
     else:
         raise ValueError('dispatch-source-proof-role')
     data = {
-        'profile': 'r36-dispatch-source-proof-fixture-v1',
+        'profile': 'r36-dispatch-source-proof-fixture-v2',
         'role': role,
         'request_digest': hashlib.sha256(_proof_bytes(asdict(request))).hexdigest(),
         'use': asdict(observation.use),
         'source_order': asdict(observation.source_order),
         'assertion': asdict(assertion),
+        'trust_cut': asdict(trust_cut),
     }
     return _proof_bytes(data)
 
@@ -48,12 +49,14 @@ def source_proof_message(request, observation, role):
 class LocalOADRegistry(Registry):
     """Check the selected OAD before recording each fresh capability attempt."""
 
-    def __init__(self, inputs, *, store, selected_use, verify_source=None):
+    def __init__(self, inputs, *, store, selected_use, source_trust=None, read_trust=None, verify_source=None):
         super().__init__(inputs)
         if type(store) is not ReservationStore or not consumer.valid_use(selected_use):
             raise ValueError('typed-local-oad-selection')
         self._store = store
         self._selected_use = selected_use
+        self._source_trust = source_trust
+        self._read_trust = read_trust
         self._verify_source = verify_source
         self._checking_sources = False
 
@@ -113,16 +116,31 @@ class LocalOADRegistry(Registry):
     def _source_proof_problem(self, request, observed, source_proofs):
         if type(source_proofs) is not SourceProofs or not callable(self._verify_source):
             return 'dispatch-source-proof-unavailable'
-        for role, owner, proof in (
-            ('applicability', AUTHORIZATION, source_proofs.applicability),
-            ('handling', consumer.HANDLING_AUTHORITY, source_proofs.handling),
-        ):
-            if type(proof) is not bytes or not proof:
-                return 'dispatch-source-proof-unavailable'
-            try:
-                verified = self._verify_source(owner, source_proof_message(request, observed, role), proof)
-            except (LookupError, OSError, ValueError):
-                return 'dispatch-source-proof-unavailable'
-            if verified is not True:
-                return 'dispatch-source-proof-unverified'
+        if not all(type(tag) is bytes and tag for tag in (source_proofs.applicability, source_proofs.handling)):
+            return 'dispatch-source-proof-unavailable'
+        if (not callable(self._read_trust)
+                or not dispatch_trust.valid_selection(self._source_trust, observed.use.boundary)):
+            return 'dispatch-source-trust-unavailable'
+        try:
+            cuts = self._trust_cuts(request.now)
+        except (LookupError, OSError, ValueError):
+            return 'dispatch-source-trust-unavailable'
+        if None in cuts:
+            return 'dispatch-source-trust-unavailable'
+        try:
+            for (role, owner), cut in zip(dispatch_trust.SOURCE_ROLES, cuts):
+                message = source_proof_message(request, observed, role, cut)
+                if self._verify_source(owner, cut.binding.material, message, getattr(source_proofs, role)) is not True:
+                    return 'dispatch-source-proof-unverified'
+        except (LookupError, OSError, ValueError):
+            return 'dispatch-source-proof-unavailable'
+        try:
+            stable = self._trust_cuts(request.now) == cuts
+        except (LookupError, OSError, ValueError):
+            stable = False
+        if not stable:
+            return 'dispatch-source-trust-changed'
         return None
+
+    def _trust_cuts(self, now):
+        return tuple(dispatch_trust.read_current(binding, now, self._read_trust) for binding in self._source_trust)

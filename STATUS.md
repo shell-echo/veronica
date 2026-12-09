@@ -12,6 +12,7 @@
 | 已完成 | C1 Contract 输入选择 | 声明面、r36 输入和 110 项候选处置已核定。 | 将候选按适用语义推进到实现、归并和发行。[声明面](plans/contract_foundation/CONTRACT_DECLARATION.md) · [候选处置](plans/contract_foundation/CANDIDATE_DISPOSITION.md) |
 | 已完成 | 原父登记 | 8,600/8,600 原父已有处置及 C3 矩阵行。69 个原矩阵切片已接受。原父仍为 `open`，原案例为 `not_executed`。 | 按每行实际覆盖等级推进补证和验收。[原子追溯基线](plans/contract_foundation/ATOMIC_TRACE.md) |
 | 已完成 | 最近验收切片 | CT530 核政策和 Handling 的派发请求证明及本地 OAD 复读，CT529 核当次适用性。 | 核原 owner 的当前信任和合法读取，准备同版案例。[CT530](plans/CT530_R36_DISPATCH_SOURCE_PROOFS.md) · [CT529](plans/CT529_R36_OAD_HANDLING_APPLICABILITY.md) |
+| 正在做 | CT531 签发者信任 | 两条独立信任绑定各自复读，approval-use 通过 117/117。 | 独立审查精确候选。[CT531](plans/CT531_R36_DISPATCH_SOURCE_TRUST.md) |
 | 正在做 | C2 全域原子追溯 | 已有原父处置、r36 原文定位及领域补充追溯。 | 对当前 15 个成员、60 项有效 ADR 完成逐子句双向核对，补适用性、owner、consumer 和五项 R2 的传递影响。[当前收口路径](plans/contract_foundation/C2_C3_COMPLETION_PATH.md) |
 | 正在做 | C3 强制机器关系 | 有限样例已验证精确结果候选、本地单结果流与撤回，以及合成 baseline 的五类测量、本地结果流与后继当前消费复核。 | 按适用关系补齐机器类型、可信角色、当前性、否定、未知、重放及实际消费。[来源接口](plans/contract_foundation/SOURCE_INPUTS.md) |
 | 未完成 | 正式 Contract 与验收结果 | 已有范围受限的候选、证据验证及引用检查。 | 形成同一最终版本的完整机器可执行 Contract 和 Conformance，并获得正式 ContractArtifactGate 结果。[阶段退出条件](plans/contract_foundation/CONTRACT_CLOSEOUT.md#固定剩余工作包与退出条件) |
@@ -79,6 +80,9 @@
   CT476 将决定日志连接到 Binding 与投影复核。后继核决定生产者的授权输入、
   来源认证、合法读取及跨 owner 当前性。
   见[当前收口路径](plans/contract_foundation/C2_C3_COMPLETION_PATH.md)。
+
+[CT531 r36 派发证明的当前签发信任](plans/CT531_R36_DISPATCH_SOURCE_TRUST.md)
+`in_progress`（有限 C3）。分别核政策与 Handling 的当次信任观察并复读，待独立审查。
 
 [CT530 r36 派发准备的原观察证明](plans/CT530_R36_DISPATCH_SOURCE_PROOFS.md)
 `accepted`（有限 C3）。两份合成观察分别验证，绑定同一派发请求，复读本地 OAD cut。

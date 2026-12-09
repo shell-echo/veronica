@@ -8,6 +8,7 @@ from tempfile import TemporaryDirectory
 from threading import Barrier, Event
 import unittest
 
+from . import endpoint_order as order
 from . import merge_admissions as merge
 from .context_merge_store import ContextMergeStore
 from . import test_endpoint_authority as authority_fixtures
@@ -191,3 +192,139 @@ class ContextMergeStoreTests(unittest.TestCase):
         self.assertEqual(reader.history(changed, merge.HistoryAdmission(changed, 'allowed')).state, 'unresolved')
         self.alter('UPDATE context_merge SET publication = ?', (b'incomplete',))
         self.assertEqual(reader.history(self.request, self.history_admission).state, 'unresolved')
+
+    def fenced_store(self):
+        self.path = self.path.with_name('fenced.sqlite')
+        self.store = self.open_store(create=True, require_local_fence=True)
+        return self.store
+
+    def install(self, store, *, previous=None, **changes):
+        target = self.authority.fixture.endpoint
+        current = replace(target.installations[0], **changes)
+        fence = replace(target.fence, generation=current.generation, token=current.token,
+                        acknowledgements=(order.Acknowledgement(current.source, current.sequence), None))
+        return store.install_fence(current, fence=fence, predecessor=previous)
+
+    def later_installation(self):
+        first = self.authority.fixture.endpoint.installations[0]
+        return dict(
+            generation=first.generation + 1,
+            token='successor-fence',
+            source=replace(first.source, subject=replace(first.source.subject, revision='fence-revision-2')),
+            sequence=self.action.sequence + 1,
+        )
+
+    def test_current_local_installation_required_in_addition_to_all_endpoint_proofs(self):
+        store = self.fenced_store()
+        self.assertEqual(self.consume().reason, 'workspace-local-fence-missing')
+        self.assertEqual(self.authority.checks, [])
+        self.assertEqual(self.install(store).state, 'installed')
+        fixture = self.authority.fixture.endpoint
+        first, second = fixture.installations
+        forged = replace(first, sequence=first.sequence - 1)
+        fence = replace(fixture.fence, acknowledgements=(
+            order.Acknowledgement(forged.source, forged.sequence), fixture.fence.acknowledgements[1],
+        ))
+        self.assertEqual(self.consume(fence=fence, installations=(forged, second)).reason,
+                         'workspace-local-fence-observation')
+        self.assertEqual(self.consume(installations=(first,)).reason, 'workspace-fence-coverage')
+        self.assertEqual(self.rows(), (self.original_slot, []))
+        self.assertEqual(self.consume().state, 'committed')
+
+    def test_installed_successor_blocks_delayed_command_even_with_old_proofs(self):
+        store = self.fenced_store()
+        first = self.authority.fixture.endpoint.installations[0]
+        self.assertEqual(self.install(store).state, 'installed')
+        self.assertEqual(self.install(store, previous=first, **self.later_installation()).state, 'installed')
+        reopened = self.open_store(require_local_fence=True)
+        result = self.consume(reopened)
+        self.assertEqual((result.state, result.reason), ('blocked', 'workspace-local-fenced-action'))
+        self.assertEqual(self.authority.checks, [])
+        self.assertEqual(self.consume(self.open_store()).reason, 'workspace-merge-store-unavailable')
+        self.assertEqual(self.rows(), (self.original_slot, []))
+
+    def test_installation_requires_exact_predecessor_and_monotonic_successor(self):
+        store = self.fenced_store()
+        first = self.authority.fixture.endpoint.installations[0]
+        later = self.later_installation()
+        self.assertEqual(self.install(store).state, 'installed')
+        self.assertEqual(self.install(store, **later).reason, 'workspace-local-fence-predecessor')
+        stale = replace(first, token='foreign-predecessor')
+        self.assertEqual(self.install(store, previous=stale, **later).reason, 'workspace-local-fence-predecessor')
+        for changes in (
+            {'generation': first.generation},
+            {'sequence': first.sequence},
+            {'token': first.token},
+            {'source': first.source},
+        ):
+            with self.subTest(changes=changes):
+                candidate = self.install(store, previous=first, **(later | changes))
+                self.assertEqual(candidate.reason, 'workspace-local-fence-successor')
+        self.assertEqual(self.install(store, previous=first,
+                                      **(later | {'source': replace(later['source'], cut=first.source.subject)})).state,
+                         'unresolved')
+        self.assertEqual(self.consume().state, 'committed')
+        self.assertEqual(self.install(store, previous=first,
+                                      **(later | {'sequence': self.action.sequence})).reason,
+                         'workspace-local-fence-commit-order')
+        self.assertEqual(self.install(store, previous=first, **later).state, 'installed')
+
+    def test_failed_fence_installation_leaves_prior_watermark(self):
+        store = self.fenced_store()
+        first = self.authority.fixture.endpoint.installations[0]
+        self.assertEqual(self.install(store).state, 'installed')
+        self.alter("""CREATE TRIGGER fail_fence AFTER UPDATE ON context_fence
+            BEGIN SELECT RAISE(ABORT, 'fixture failure'); END""")
+        result = self.install(store, previous=first, **self.later_installation())
+        self.assertEqual((result.state, result.reason), ('unresolved', 'workspace-local-fence-unavailable'))
+        self.assertEqual(self.consume(self.open_store(require_local_fence=True)).state, 'committed')
+
+    def test_damaged_watermark_blocks_new_installation_and_action(self):
+        store = self.fenced_store()
+        first = self.authority.fixture.endpoint.installations[0]
+        self.assertEqual(self.install(store).state, 'installed')
+        self.alter("UPDATE context_fence SET digest = 'not-the-installation-digest'")
+        self.assertEqual(self.install(store, previous=first, **self.later_installation()).state, 'unresolved')
+        self.assertEqual(self.consume().state, 'unresolved')
+        self.alter('DELETE FROM context_fence')
+        self.assertEqual(self.install(store).state, 'unresolved')
+        self.assertEqual(self.consume().state, 'unresolved')
+        self.assertEqual(self.rows(), (self.original_slot, []))
+
+    def test_merge_first_serializes_installation_and_preserves_history(self):
+        store = self.fenced_store()
+        first = self.authority.fixture.endpoint.installations[0]
+        self.assertEqual(self.install(store).state, 'installed')
+        entered, release, attempting = Event(), Event(), Event()
+
+        def pause_verification(check):
+            entered.set()
+            if not release.wait(5):
+                raise TimeoutError('merge test did not release verifier')
+            return self.authority.observe(check)
+
+        def install_later():
+            attempting.set()
+            return self.install(store, previous=first, **self.later_installation())
+
+        with ThreadPoolExecutor(max_workers=2) as pool:
+            access = replace(self.authority.access, observe=pause_verification)
+            merging = pool.submit(self.consume, endpoint_access=access)
+            try:
+                self.assertTrue(entered.wait(5))
+                with closing(sqlite3.connect(self.path, timeout=0)) as db:
+                    with self.assertRaisesRegex(sqlite3.OperationalError, 'database is locked'):
+                        db.execute('BEGIN IMMEDIATE')
+                installing = pool.submit(install_later)
+                self.assertTrue(attempting.wait(5))
+            finally:
+                release.set()
+            self.assertEqual(merging.result().state, 'committed')
+            self.assertEqual(installing.result().state, 'installed')
+
+        reopened = self.open_store(require_local_fence=True)
+        self.assertEqual(self.consume(reopened).reason, 'workspace-assignment-consumed')
+        history = reopened.history(self.request, self.history_admission)
+        self.assertEqual((history.state, history.historical_receipt), ('historical', self.receipt))
+        self.assertFalse(history.mutation_granted)
+        self.assertEqual(len(self.rows()[1]), 1)

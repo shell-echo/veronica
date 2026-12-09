@@ -131,3 +131,7 @@ Content Safety 原库。合并前置的正向比较要求两份当次签名和�
 [CT550](../CT550_R36_WORKSPACE_CONTEXT_MERGE_COMMIT.md) 对 O-05-0326 和 O-05-0329
 限定一个 Context 本地提交。写事务内核当前 head 和 assignment 及 CT549 前置，
 序列化同键撤回，保留提交成员和发布意图。历史回放走独立读取准入。
+
+[CT551](../CT551_R36_WORKSPACE_LOCAL_FENCE_ORDER.md) 对 O-05-0327 和 O-05-0328
+在同一 SQLite 写边界核一个端点的安装和待提交动作。持久较新水位阻止延迟动作，
+较早提交可继续通过原历史读取准入恢复。全作用域物理安装和跨端点约束待实证。

@@ -2,21 +2,24 @@
 
 from contextlib import contextmanager
 from dataclasses import asdict
+import json
 from pathlib import Path
 import sqlite3
 
+from .context_source_store import _source as _decode_source
 from . import endpoint_authority
 from . import endpoint_order
 from . import merge_admissions as merge
 from . import merge_preconditions
-from .handling_coverage import _encode
+from .handling_coverage import _digest, _encode
 
 
 class ContextMergeStore:
     """Serialize consumption and revocation of one initialized assignment."""
 
-    def __init__(self, path, *, action, receipt, create=False):
-        if (type(create) is not bool or not endpoint_order._action(action, 'pending') or action.receipt is not None
+    def __init__(self, path, *, action, receipt, create=False, require_local_fence=False):
+        if (type(create) is not bool or type(require_local_fence) is not bool
+                or not endpoint_order._action(action, 'pending') or action.receipt is not None
                 or type(receipt) is not merge.MergeReceipt or not merge._outcome(receipt.outcome)
                 or not merge._source(receipt.source, merge.CONTEXT, merge.RECEIPT)):
             raise ValueError('workspace-merge-store-selection')
@@ -30,10 +33,11 @@ class ContextMergeStore:
         self._uri = Path(path).resolve().as_uri()
         self._action = action
         self._receipt = receipt
+        self._require_local_fence = require_local_fence
         self._head = _encode(asdict(selected.request.expected_head))
         self._merged_head = _encode(asdict(outcome.merged))
         self._binding = _encode({
-            'format': 'r36-workspace-context-merge-v1',
+            'format': 'r36-workspace-context-merge-v2' if require_local_fence else 'r36-workspace-context-merge-v1',
             'action': asdict(action),
             'receipt': asdict(receipt.source),
         })
@@ -75,6 +79,13 @@ class ContextMergeStore:
             singleton INTEGER PRIMARY KEY CHECK (singleton = 1),
             claim TEXT NOT NULL, receipt BLOB NOT NULL, publication BLOB NOT NULL
         )''')
+        if self._require_local_fence:
+            db.execute('''CREATE TABLE context_fence (
+                singleton INTEGER PRIMARY KEY CHECK (singleton = 1),
+                installation BLOB, digest TEXT,
+                CHECK ((installation IS NULL) = (digest IS NULL))
+            )''')
+            db.execute('INSERT INTO main.context_fence VALUES (1, NULL, NULL)')
         db.execute("INSERT INTO main.context_slot VALUES (1, ?, ?, 'active')", (self._binding, self._head))
 
     def _state(self, db):
@@ -92,6 +103,64 @@ class ContextMergeStore:
             raise ValueError('workspace-merge-store-incomplete')
         return assignment, head
 
+    def _watermark(self, db):
+        row = db.execute('SELECT installation, digest FROM main.context_fence WHERE singleton = 1').fetchone()
+        if row is None:
+            raise ValueError('workspace-local-fence-slot')
+        if row == (None, None):
+            return None
+        raw, digest = row
+        try:
+            value = json.loads(raw)
+            installation = endpoint_order.Installation(
+                _decode_source(value['source']), self._action.endpoint, self._action.scope,
+                value['generation'], value['token'], value['sequence'], 'installed',
+            )
+            if (not merge._source(installation.source, self._action.endpoint.issuer, 'ScopedFenceInstallation')
+                    or installation.source.cut != self._action.source.cut
+                    or not endpoint_order._sequence(installation.generation)
+                    or not endpoint_order._sequence(installation.sequence)
+                    or not merge._canonical_text(installation.token)
+                    or raw != _encode(asdict(installation)) or digest != _digest(value)):
+                raise ValueError('workspace-local-fence-integrity')
+        except (AttributeError, KeyError, RecursionError, TypeError, ValueError) as error:
+            raise ValueError('workspace-local-fence-record') from error
+        return installation
+
+    def install_fence(self, installation, *, fence, predecessor):
+        """Install a fixture-selected watermark under the same write lock as consumption."""
+        action = self._action
+        if (not self._require_local_fence or not endpoint_order._fence(fence) or fence.scope != action.scope
+                or type(installation) is not endpoint_order.Installation or installation.endpoint != action.endpoint):
+            return merge.Result('unresolved', 'workspace-local-fence-selection')
+        acknowledgement = fence.acknowledgements[action.scope.endpoints.index(action.endpoint)]
+        if (not endpoint_order._installation(installation, fence, acknowledgement)
+                or installation.source.cut != action.source.cut):
+            return merge.Result('unresolved', 'workspace-local-fence-installation')
+        try:
+            with self._transaction(write=True) as db:
+                status, _ = self._state(db)
+                current = self._watermark(db)
+                if ((predecessor is not None and type(predecessor) is not endpoint_order.Installation)
+                        or predecessor != current):
+                    return merge.Result('blocked', 'workspace-local-fence-predecessor')
+                if current is not None and (
+                        installation.generation <= current.generation or installation.sequence <= current.sequence
+                        or installation.token == current.token
+                        or (installation.source.subject.identity, installation.source.subject.revision) ==
+                        (current.source.subject.identity, current.source.subject.revision)):
+                    return merge.Result('blocked', 'workspace-local-fence-successor')
+                if status == 'consumed' and installation.sequence <= action.sequence:
+                    return merge.Result('blocked', 'workspace-local-fence-commit-order')
+                value = asdict(installation)
+                db.execute('UPDATE main.context_fence SET installation = ?, digest = ? WHERE singleton = 1',
+                           (_encode(value), _digest(value)))
+                if self._watermark(db) != installation:
+                    raise ValueError('workspace-local-fence-write')
+            return merge.Result('installed', 'workspace-local-fence')
+        except (sqlite3.Error, ValueError):
+            return merge.Result('unresolved', 'workspace-local-fence-unavailable')
+
     def consume(self, observed, assignment, work, lease_use, *, endpoint_access=None, fence=None,
                 installations=None, authorization=None, decision=None, applicability=None,
                 predicates=None, context=None, context_observation=None, handling_selection=None,
@@ -106,6 +175,16 @@ class ContextMergeStore:
                     return merge.Result('blocked', 'workspace-assignment-' + status)
                 if head != self._head:
                     return merge.Result('blocked', 'workspace-merge-head')
+                if self._require_local_fence:
+                    current = self._watermark(db)
+                    if current is None:
+                        return merge.Result('unresolved', 'workspace-local-fence-missing')
+                    if (self._action.merge.lease.generation < current.generation
+                            or self._action.sequence < current.sequence):
+                        return merge.Result('blocked', 'workspace-local-fenced-action')
+                    if (type(installations) is not tuple or not any(
+                            type(item) is endpoint_order.Installation and item == current for item in installations)):
+                        return merge.Result('unresolved', 'workspace-local-fence-observation')
                 checked = merge_preconditions.compare_merge_action(
                     self._action, observed, assignment, work, lease_use,
                     fence=fence, installations=installations, authorization=authorization,

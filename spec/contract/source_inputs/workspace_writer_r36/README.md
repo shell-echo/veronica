@@ -214,6 +214,22 @@ state. The native reducer, live source resolution, physical endpoint
 fencing, and actual delivery of the publication intent require their
 corresponding implementation and evidence.
 
+Set `require_local_fence=True` when creating a Context merge fixture to bind
+the file to the endpoint watermark profile. Reopen it with the same profile.
+`install_fence` compares the selected local acknowledgement, exact persisted
+predecessor, and increasing generation and order for the fixed scope, endpoint,
+and cut. Missing acknowledgements from other endpoints do not prevent a local
+installation. The constructor and installation premises come from fixture
+configuration.
+
+The installation and merge use the same SQLite write order. The merge requires
+the exact local watermark before running the CT537, CT548, and CT549 checks.
+A later local installation blocks a delayed older action, and an earlier
+committed merge retains its original protected history. Scope-wide comparison
+still requires each selected endpoint. The fixture tests a single local
+transaction boundary. Actual independent endpoint order, authenticated
+installation commands and effect enforcement require target-environment evidence.
+
 Run the finite tests from the repository root using the existing CPython 3.13
 environment and default assertion mode.
 
@@ -251,3 +267,5 @@ raise SystemExit(not unittest.TextTestRunner(verbosity=2).run(suite).wasSuccessf
 [CT549](../../../../plans/CT549_R36_WORKSPACE_ENDPOINT_AUTHORITY_CHECKS.md)
 
 [CT550](../../../../plans/CT550_R36_WORKSPACE_CONTEXT_MERGE_COMMIT.md)
+
+[CT551](../../../../plans/CT551_R36_WORKSPACE_LOCAL_FENCE_ORDER.md)

@@ -122,6 +122,57 @@ class DeliveryCheckpointTests(unittest.TestCase):
         prior.replace(self.checkpoint_path)
         self.assertEqual(self.record_publication(name, publication, journal).state, 'historical')
 
+    def test_replays_recheck_checkpoint_after_observation_verification(self):
+        name = 'execution'
+        journal = self.fixture.journal(name)
+        publication = self.fixture.publish_attempt(name)
+        inbox = self.fixture.inbox_attempt(name, publication)
+        inbox_authorization = self.fixture.authorization(name, 'inbox', inbox)
+        self.assertEqual(self.record_publication(name, publication, journal).state, 'recorded')
+        self.assertEqual(journal.record_inbox(inbox, inbox_authorization).state, 'recorded')
+        offline = self.checkpoint_path.with_name('offline-checkpoints.sqlite')
+
+        def lose_checkpoint(attempt):
+            self.checkpoint_path.rename(offline)
+            return True
+
+        for verifier, record in (
+            ('_verify_transport', lambda: self.record_publication(name, publication, journal)),
+            ('_verify_delivery', lambda: journal.record_inbox(inbox, inbox_authorization)),
+        ):
+            with self.subTest(verifier=verifier):
+                self.assertEqual(record().state, 'historical')
+                try:
+                    with patch.object(journal, verifier, side_effect=lose_checkpoint) as verify:
+                        self.assertEqual(record().state, 'unresolved')
+                        verify.assert_called_once()
+                finally:
+                    if offline.exists():
+                        offline.replace(self.checkpoint_path)
+
+    def test_append_rolls_back_when_an_existing_record_changes(self):
+        name = 'execution'
+        journal = self.fixture.journal(name)
+        publication = self.fixture.publish_attempt(name)
+        self.assertEqual(self.record_publication(name, publication, journal).state, 'recorded')
+        path = self.fixture.routes[name][0]
+        with closing(sqlite3.connect(path, isolation_level=None)) as db:
+            original, = db.execute('SELECT payload, digest FROM delivery_attempt').fetchall()
+            record = json.loads(original[0])
+            record['attempt']['disposition'] = 'not_dispatched'
+            raw = json.dumps(record, ensure_ascii=False, sort_keys=True, separators=(',', ':')).encode()
+            digest = 'sha256:' + hashlib.sha256(raw).hexdigest()
+            db.execute(f'''CREATE TRIGGER rewrite_predecessor AFTER INSERT ON delivery_attempt
+                WHEN NEW.kind = 'inbox'
+                BEGIN UPDATE delivery_attempt SET payload = X'{raw.hex()}', digest = '{digest}'
+                    WHERE kind = 'publication'; END''')
+            inbox = self.fixture.inbox_attempt(name, publication)
+            self.assertEqual(self.fixture.record_inbox(name, inbox).state, 'unresolved')
+            self.assertEqual(db.execute('SELECT payload, digest FROM delivery_attempt').fetchall(), [original])
+        self.assertEqual(self.checkpoint_revision(publication.message), 1)
+        retry = self.fixture.publish_attempt(name, 'retry')
+        self.assertEqual(self.record_publication(name, retry, journal).reason, 'workspace-publication-unsafe-retry')
+
     def test_checkpoint_failure_rolls_back_the_journal_append(self):
         name = 'resource'
         publication = self.fixture.publish_attempt(name)

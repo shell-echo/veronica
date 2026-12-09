@@ -250,11 +250,13 @@ class CompletionDeliveryStore:
             )
         return identity
 
-    def _checkpoint(self, db):
+    def _checkpoint(self, db, *, exclude=None):
         digest = hashlib.sha256(b'r36-workspace-delivery-checkpoint-v1\n')
         revision = 0
         for kind, identity, raw, expected in db.execute(
                 'SELECT kind, identity, payload, digest FROM main.delivery_attempt ORDER BY kind, identity'):
+            if (kind, identity) == exclude:
+                continue
             if type(raw) is not bytes or _hash(raw) != expected:
                 raise ValueError('workspace-delivery-checkpoint-record')
             digest.update(_encode((kind, identity, expected)) + b'\n')
@@ -362,6 +364,8 @@ class CompletionDeliveryStore:
         if self._attempt_row(db, kind, attempt.identity) != (raw, digest):
             raise ValueError('workspace-delivery-attempt-write')
         if predecessor is not None:
+            if self._checkpoint(db, exclude=(kind, attempt.identity)) != predecessor:
+                raise ValueError('workspace-delivery-checkpoint-append-only')
             self._checkpoint_store._advance(
                 self.message.identity, (self._uri, self._identity), predecessor, self._checkpoint(db),
             )
@@ -392,6 +396,8 @@ class CompletionDeliveryStore:
                     return merge.Result('unresolved', 'workspace-publication-observation')
                 prior = self._duplicate(db, 'publication', self._publication_writer, attempt)
                 if prior is not None:
+                    if self._checkpoint_store is not None:
+                        self._selected(db)
                     return prior
                 current_lease = self._read_current_lease(self.message)
                 if not _lease(current_lease) or attempt.lease != current_lease:
@@ -419,6 +425,8 @@ class CompletionDeliveryStore:
                     return merge.Result('unresolved', 'workspace-inbox-observation')
                 prior = self._duplicate(db, 'inbox', self._inbox_writer, attempt)
                 if prior is not None:
+                    if self._checkpoint_store is not None:
+                        self._selected(db)
                     return prior
                 self._selected(db)
                 self._append(db, 'inbox', attempt, authorization)

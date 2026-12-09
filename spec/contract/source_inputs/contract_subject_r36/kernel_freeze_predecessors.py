@@ -101,10 +101,17 @@ class MigrationExclusion:
     execution: Ref
     obligations: tuple
     decision_at: int
+    expires_at: int
+    outcome: str
+
+
+@dataclass(frozen=True)
+class ExclusionCurrent:
+    reference: Ref
+    decision: Ref
     observed_at: int
     expires_at: int
-    current_state: str
-    outcome: str
+    state: str
 
 
 @dataclass(frozen=True)
@@ -113,6 +120,9 @@ class ExclusionInput:
     issuer: Ref
     observed: MigrationExclusion
     frame: VerificationFrame
+    selected_current: Ref
+    current: ExclusionCurrent
+    current_frame: VerificationFrame
 
 
 @dataclass(frozen=True)
@@ -137,6 +147,7 @@ def observation_digest(record):
         ResultObservation: 'result-observation',
         CurrentObservation: 'current-observation',
         MigrationExclusion: 'first-baseline-exclusion',
+        ExclusionCurrent: 'first-baseline-exclusion-current',
     }
     content = asdict(record)
     del content['reference']['digest']
@@ -199,30 +210,38 @@ def _exclusion_problem(source, definition, first_baseline, now):
 
     if type(evidence) is not ExclusionInput or type(evidence.observed) is not MigrationExclusion:
         return 'freeze-first-baseline-exclusion-required'
-    record = evidence.observed
+    record, current = evidence.observed, evidence.current
+    if type(current) is not ExclusionCurrent:
+        return 'freeze-first-baseline-exclusion-current-input'
     if not all(_ref(ref) for ref in (
         evidence.issuer, evidence.selected, record.reference, record.issuer, record.rule,
-        record.definition, record.subject, record.execution,
+        record.definition, record.subject, record.execution, evidence.selected_current, current.reference, current.decision,
     )):
         return 'freeze-first-baseline-exclusion-input'
     if (type(record.obligations) is not tuple
             or not all(type(identity) is str for identity in record.obligations)
-            or not all(_tick(tick) for tick in (record.decision_at, record.observed_at, record.expires_at))
-            or type(record.current_state) is not str or type(record.outcome) is not str):
+            or not all(_tick(tick) for tick in (record.decision_at, record.expires_at,
+                                               current.observed_at, current.expires_at))
+            or type(current.state) is not str or type(record.outcome) is not str):
         return 'freeze-first-baseline-exclusion-input'
     if (evidence.issuer.owner != APPLICABILITY_OWNER or record.issuer != evidence.issuer
             or record.reference.owner != evidence.issuer.owner or record.reference != evidence.selected
-            or result.exclusion != record.reference or not _bound_digest(record)):
+            or result.exclusion != record.reference or not _bound_digest(record)
+            or current.reference.owner != evidence.issuer.owner or current.reference != evidence.selected_current
+            or not _bound_digest(current)):
         return 'freeze-first-baseline-exclusion-selection'
 
     execution = result.execution
     if ((record.rule, record.definition, record.subject, record.execution) != (
             definition.rules.applicability, definition.reference, execution.subject, execution.reference)
             or record.rule != first_baseline.rule
-            or (record.rule.owner, record.rule.identity) == (record.reference.owner, record.reference.identity)):
+            or current.decision != record.reference or len({(ref.owner, ref.identity) for ref in (
+                record.rule, record.reference, current.reference
+            )}) != 3):
         return 'freeze-first-baseline-exclusion-binding'
-    if (record.current_state, record.outcome) != ('current', 'not-applicable') or not (
-        record.decision_at < execution.starts_at <= now == record.observed_at < record.expires_at
+    if (current.state, record.outcome) != ('current', 'not-applicable') or not (
+        record.decision_at < execution.starts_at <= now == current.observed_at
+        < min(current.expires_at, record.expires_at)
     ):
         return 'freeze-first-baseline-exclusion-current'
     excluded = tuple(row.identity for row in definition.rules.obligations if row.exclusion == 'first-baseline')
@@ -293,6 +312,8 @@ def _proofs(source, definition, *, reader, lineage, now, verify):
         exclusion = source.exclusion
         observations.append((exclusion.frame, 'freeze-first-baseline-exclusion', exclusion.observed.reference,
                              exclusion.issuer))
+        observations.append((exclusion.current_frame, 'freeze-first-baseline-exclusion-current',
+                             exclusion.current.reference, exclusion.issuer))
     for frame, artifact_class, reference, producer in observations:
         if not _matches(frame, evaluation, artifact_class, reference, execution.reference, producer):
             return Result('unresolved', 'freeze-predecessor-issuer')
@@ -402,8 +423,8 @@ def compare_freeze_predecessors(gate, selected, observed, inputs, *, reader, lin
         frames.extend((source.result_frame, source.current_frame, *source.evidence.frames))
         records.extend((source.result, source.current, source.context, source.evidence.manifest, source.evidence.bundle))
         if source.exclusion is not None:
-            frames.append(source.exclusion.frame)
-            records.append(source.exclusion.observed)
+            frames.extend((source.exclusion.frame, source.exclusion.current_frame))
+            records.extend((source.exclusion.observed, source.exclusion.current))
 
     observed_records = {}
     observed_heads = {}

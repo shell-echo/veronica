@@ -387,8 +387,9 @@ python3 -B -m unittest contract_subject_r36.test_kernel_freeze_predecessors
 
 For a first Kernel baseline, `FirstBaseline` binds the selected compatibility
 applicability rule in the immutable subject. The CompatibilityEvolutionGate
-result binds the separately signed BP05 exclusion observation and the verdicts
+result binds the separately signed BP05 exclusion decision and the verdicts
 for all remaining obligations. The observation covers only predecessor migration
-and must refer to a decision made before execution. Its current fixture proof
-is checked with the same read context as the other predecessor evidence.
+from a decision made before execution. A separate signed observation verifies
+currentness at the time of consumption and can be refreshed for the same decision.
+Both records use the same fixture read context as the other predecessor evidence.
 [CT560](../../../../plans/CT560_R36_FIRST_KERNEL_BASELINE.md)

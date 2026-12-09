@@ -1,7 +1,8 @@
 # C2/C3当前收口路径
 
 [CT529 r36 派发准备的 Handling 适用性](../CT529_R36_OAD_HANDLING_APPLICABILITY.md)
-`in_progress`（有限 C3）。核普通派发的选定政策、当次适用性及 Handling 引用。
+`accepted`（有限 C3）。核普通派发的选定政策、当次适用性及 Handling 引用。
+后继核政策和 Handling 的原来源证据，以及消费边界的当次核验。
 
 [CT528 r36 OAD 消费的 Handling 判定](../CT528_R36_OAD_HANDLING_OUTCOME.md)
 `accepted`（有限 C3）。核独立选定的 Handling、同一用途及当次 `allowed` 判定。

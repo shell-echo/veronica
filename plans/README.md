@@ -1,7 +1,7 @@
 # 实施切片计划索引
 
 [CT529 r36 派发准备的 Handling 适用性](CT529_R36_OAD_HANDLING_APPLICABILITY.md)
-`in_progress`（有限 C3）。比较普通派发的选定政策及 Handling 适用性。
+`accepted`（有限 C3）。比较普通派发的选定政策及 Handling 适用性。
 
 [CT528 r36 OAD 消费的 Handling 判定](CT528_R36_OAD_HANDLING_OUTCOME.md)
 `accepted`（有限 C3）。核普通操作已选 Handling 的当次判定、用途和派发边界。

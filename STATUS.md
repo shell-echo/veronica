@@ -80,6 +80,9 @@
   来源认证、合法读取及跨 owner 当前性。
   见[当前收口路径](plans/contract_foundation/C2_C3_COMPLETION_PATH.md)。
 
+[CT559 r36 KernelFreezeGate 的八项前置结果](plans/CT559_R36_KERNEL_FREEZE_PREDECESSORS.md)
+`in_progress`（有限 C3）。核显式零目标的八个精确前置结果和合成证据。
+
 [CT558 r36 Workspace 传输和收件的受保护观察](plans/CT558_R36_WORKSPACE_DELIVERY_OBSERVATIONS.md)
 `accepted`（有限 C3）。定向 3/3、Workspace 179/179、组合 305/305。两路终审
 P1/P2/P3 均为 0。五组原工项为 `open`，原案例为 `not_executed`。

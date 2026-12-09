@@ -1,5 +1,9 @@
 # C2/C3当前收口路径
 
+[CT559 r36 KernelFreezeGate 的八项前置结果](../CT559_R36_KERNEL_FREEZE_PREDECESSORS.md)
+`in_progress`（有限 C3）。核同一 Kernel 的八项前置、当次 head 与逐义务证据。
+后继核完整主体内容、非空资格与独立冻结决定的精确消费。
+
 [CT558 r36 Workspace 传输和收件的受保护观察](../CT558_R36_WORKSPACE_DELIVERY_OBSERVATIONS.md)
 `accepted`（有限 C3）。核传输、确认和收件的精确观察，以及本机丢响应恢复。
 后继核选定目标环境的发行方、传输、合法读取和恢复证据。

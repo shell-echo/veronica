@@ -365,3 +365,20 @@ acceptance evidence.
 From `spec/contract/source_inputs`, run
 `python3 -B -m unittest contract_subject_r36.test_integration_predecessors contract_subject_r36.test_integration_assessment`.
 [CT522](../../../../plans/CT522_R36_INTEGRATION_ASSESSMENT.md)
+
+## Kernel freeze predecessors
+
+`compare_freeze_predecessors` checks a bounded successor Kernel projection with
+an explicit zero-target declaration. It compares eight ordered result observations
+and their separate observed heads from the definition-designated issuer. Earlier
+result references must match required links in the selected set. Each evidence
+manifest, bundle and verdict is checked in the scoped fixture verification path.
+Projected obligations all require passing verdicts. The output is a comparison
+checkpoint. Full subject resolution, live authority reads, actual Gate execution,
+and the separate freeze decision and activation require their own verification.
+
+```sh
+python3 -B -m unittest contract_subject_r36.test_kernel_freeze_predecessors
+```
+
+[CT559](../../../../plans/CT559_R36_KERNEL_FREEZE_PREDECESSORS.md)

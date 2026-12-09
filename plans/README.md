@@ -1,5 +1,8 @@
 # 实施切片计划索引
 
+[CT559 r36 KernelFreezeGate 的八项前置结果](CT559_R36_KERNEL_FREEZE_PREDECESSORS.md)
+`in_progress`（有限 C3）。核显式零目标的八个精确前置结果。
+
 [CT558 r36 Workspace 传输和收件的受保护观察](CT558_R36_WORKSPACE_DELIVERY_OBSERVATIONS.md)
 `accepted`（有限 C3）。核精确证据约束和本机跨进程持久收件。
 

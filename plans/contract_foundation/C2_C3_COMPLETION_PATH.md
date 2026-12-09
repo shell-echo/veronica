@@ -1,7 +1,8 @@
 # C2/C3当前收口路径
 
 [CT538 r36 Workspace 合并动作前置](../CT538_R36_WORKSPACE_MERGE_PRECONDITIONS.md)
-`in_progress`（有限 C3）。组合当次授权、Context 前置和端点顺序。
+`accepted`（有限 C3）。组合当次授权、Context 前置和端点顺序。
+后继核原 Handling 表示、环境及分类覆盖，并核各观察的可信来源与合法读取。
 
 [CT537 r36 Workspace 端点顺序与 fencing 覆盖](../CT537_R36_WORKSPACE_ENDPOINT_ORDER.md)
 `accepted`（有限 C3）。核逐端点确认、单端点动作顺序和较早提交回执。

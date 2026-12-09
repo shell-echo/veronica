@@ -1,7 +1,7 @@
 # 实施切片计划索引
 
 [CT538 r36 Workspace 合并动作前置](CT538_R36_WORKSPACE_MERGE_PRECONDITIONS.md)
-`in_progress`（有限 C3）。组合当前授权、Context 前置及端点次序。
+`accepted`（有限 C3）。组合当前授权、Context 前置及端点次序。
 
 [CT537 r36 Workspace 端点顺序与 fencing 覆盖](CT537_R36_WORKSPACE_ENDPOINT_ORDER.md)
 `accepted`（有限 C3）。核端点确认覆盖、新动作与安装顺序和较早提交的历史回执。

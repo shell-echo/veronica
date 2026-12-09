@@ -1,6 +1,6 @@
 # CT538 r36 Workspace 合并动作前置
 
-`in_progress`（有限 C3）。承接 [CT537](CT537_R36_WORKSPACE_ENDPOINT_ORDER.md)。
+`accepted`（有限 C3）。承接 [CT537](CT537_R36_WORKSPACE_ENDPOINT_ORDER.md)。
 
 ## 范围与权威
 
@@ -40,3 +40,20 @@ Handling 必需。Approval、Credential、sharing 由当次政策显式选择，
 head 漂移、贡献遗漏/重排、跨 lineage 和合并策略拒绝。核原表、路径、链接与
 `git diff --check`。两位独立只读 reviewer 核精确候选。若来源漂移或 P1/P2 未关闭，
 保留差异并暂停接受。回滚使用新显式提交，偏差和余项随验收记录。
+
+## 验收
+
+本机 CPython 3.13.16 默认断言模式下 Workspace 定向 38/38，含 approval-use 的
+组合 164/164。两路独立终审从精确候选复验定向 38/38。8 条白名单路径、
+两组原父与工作映射、本地链接及 `git diff --check` 通过。
+
+审查后补齐 Credential 的原签发者、精确上游 OAD 与适用 Approval。上游 grant
+及 Handling 用各自的观察形状，拒绝反向引用。贡献 cut 固定原 Workspace、治理
+head、lineage、可见性与 provenance。跨 Workspace 增加独立当前兼容观察。
+两路终审 P1/P2/P3 均为 0/0/1。
+
+P3 包括兼容观察缺失、过时及 cut 错配的仓内状态断言，以及 approval-use 和
+Credential 来源接口的 Approval 签发者字面映射。终审已独立确认三种兼容问题
+均返回 `unresolved`。本机使用现有 CPython 3.13.16。原父与工作为 `open`，
+案例为 `not_executed`，原矩阵为 `out`。Handling 的完整表示、环境及分类覆盖，
+以及实际原来源、受保护读取和动作事务仍待验收。

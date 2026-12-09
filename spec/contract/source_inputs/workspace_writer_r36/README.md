@@ -196,6 +196,24 @@ The local fixture admits up to 128 events per key and 131,072 bytes per event.
 At the event limit, the store can still read the valid current head and replay
 an exact historical request. Subsequent revisions require capacity to be available.
 
+## Context merge transaction
+
+`ContextMergeStore` binds a dedicated SQLite file to one selected action and
+one selected merge receipt. Initialization seeds the expected Workspace head
+and the active assignment. `consume` locks the local write transaction before
+checking the head, assignment, and full CT548/CT549 comparison. A successful
+transaction stores the receipt, idempotency claim and publication intent and
+updates the current head and assignment together. `revoke` serializes the
+exact assignment predecessor against consumption. The `history` path opens
+a read-only snapshot under the independent CT536 admission fixture and checks
+the complete stored result before returning the selected receipt.
+
+The caller supplies the trusted database path, preselected merge revision,
+and the fixture observations. The transaction orders only the local Context
+state. The native reducer, live source resolution, physical endpoint
+fencing, and actual delivery of the publication intent require their
+corresponding implementation and evidence.
+
 Run the finite tests from the repository root using the existing CPython 3.13
 environment and default assertion mode.
 
@@ -214,6 +232,7 @@ suite = unittest.defaultTestLoader.loadTestsFromNames((
     "workspace_writer_r36.test_context_disclosure",
     "workspace_writer_r36.test_context_source_store",
     "workspace_writer_r36.test_endpoint_authority",
+    "workspace_writer_r36.test_context_merge_store",
 ))
 raise SystemExit(not unittest.TextTestRunner(verbosity=2).run(suite).wasSuccessful())
 '
@@ -230,3 +249,5 @@ raise SystemExit(not unittest.TextTestRunner(verbosity=2).run(suite).wasSuccessf
 [CT548](../../../../plans/CT548_R36_WORKSPACE_SOURCE_CURRENT_RECHECK.md)
 
 [CT549](../../../../plans/CT549_R36_WORKSPACE_ENDPOINT_AUTHORITY_CHECKS.md)
+
+[CT550](../../../../plans/CT550_R36_WORKSPACE_CONTEXT_MERGE_COMMIT.md)

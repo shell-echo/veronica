@@ -1,5 +1,8 @@
 # C2/C3当前收口路径
 
+[CT550 r36 Workspace 合并的 Context 本地提交](../CT550_R36_WORKSPACE_CONTEXT_MERGE_COMMIT.md)
+`in_progress`（有限 C3）。核一个合并的 Context 自有事务、撤回次序、故障回滚和历史恢复。
+
 [CT549 r36 Workspace 合并端点的权威输入复验](../CT549_R36_WORKSPACE_ENDPOINT_AUTHORITY_CHECKS.md)
 `accepted`（有限 C3）。在合并前置后核当前 assignment、两类准入、holder Binding 和端点的原观察签名。
 后继核受保护提交边界的当前输入、同键撤销、端点水位、写入与恢复次序。

@@ -127,3 +127,7 @@ Content Safety 原库。合并前置的正向比较要求两份当次签名和�
 
 [CT549](../CT549_R36_WORKSPACE_ENDPOINT_AUTHORITY_CHECKS.md) 在该组合入口核原 holder Binding、
 三份准入及端点的认证与顺序。当次证明各自绑定该动作。实际端点读取和写入按对应阶段验收。
+
+[CT550](../CT550_R36_WORKSPACE_CONTEXT_MERGE_COMMIT.md) 对 O-05-0326 和 O-05-0329
+限定一个 Context 本地提交。写事务内核当前 head 和 assignment 及 CT549 前置，
+序列化同键撤回，保留提交成员和发布意图。历史回放走独立读取准入。

@@ -1,5 +1,8 @@
 # 实施切片计划索引
 
+[CT550 r36 Workspace 合并的 Context 本地提交](CT550_R36_WORKSPACE_CONTEXT_MERGE_COMMIT.md)
+`in_progress`（有限 C3）。核一个合并的 Context 事务、同键撤回和受保护的历史恢复。
+
 [CT549 r36 Workspace 合并端点的权威输入复验](CT549_R36_WORKSPACE_ENDPOINT_AUTHORITY_CHECKS.md)
 `accepted`（有限 C3）。核原提交者、Binding、当前 assignment、两类准入及目标端点顺序的当次证明。
 

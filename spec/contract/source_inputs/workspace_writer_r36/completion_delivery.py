@@ -17,6 +17,7 @@ from .handling_coverage import _digest, _encode
 PUBLICATION = 'Publication Reliability Authority'
 INBOX = 'Inbox Reliability Authority'
 DISPOSITIONS = ('not_dispatched', 'possibly_dispatched', 'dispatched')
+ACKNOWLEDGEMENT_OUTCOMES = ('succeeded', 'failed', 'cancelled', 'unknown')
 
 
 @dataclass(frozen=True)
@@ -45,6 +46,31 @@ class PublicationAttempt:
     started: int
     ended: int
     disposition: str
+
+
+@dataclass(frozen=True)
+class PublicationAcknowledgement:
+    identity: str
+    publication: PublicationAttempt
+    observation: merge.Ref
+    observed_at: int
+    outcome: str
+
+
+@dataclass(frozen=True)
+class PublicationKnowledgeRead:
+    publication: PublicationAttempt
+    reader: merge.Ref
+    purpose: str
+    handling: merge.Ref
+    authorization: merge.Ref
+    state: str
+
+
+@dataclass(frozen=True)
+class PublicationKnowledge:
+    outcome: str
+    acknowledgement_ids: tuple[str, ...]
 
 
 @dataclass(frozen=True)
@@ -107,13 +133,21 @@ def _lease(value):
     )
 
 
-def completion_message(read, destination, admission):
-    projection = {
+def _completion_projection(source, destination, admission):
+    return {
         'kind': 'workspace-merge-completed',
-        'source': asdict(read.source),
+        'source': asdict(source),
         'destination': asdict(destination),
         'admission': asdict(admission),
     }
+
+
+def completion_payload(source, destination, admission):
+    return _encode(_completion_projection(source, destination, admission))
+
+
+def completion_message(read, destination, admission):
+    projection = _completion_projection(read.source, destination, admission)
     payload = _encode(projection)
     identity = _digest({'scope': projection, 'source_command': asdict(read.merge)})
     return CompletionMessage(identity, read.source, destination, admission, _hash(payload), len(payload))
@@ -124,7 +158,8 @@ class CompletionDeliveryStore:
 
     def __init__(self, path, *, context, read, destination, admission, consumer,
                  read_journal_binding, read_current_lease, publication_writer, inbox_writer, verify_authorization,
-                 verify_transport, verify_delivery, idempotent, create=False, journal_identity=None):
+                 verify_transport, verify_delivery, idempotent, create=False, journal_identity=None,
+                 verify_acknowledgement=None, verify_knowledge_read=None):
         if (type(context) is not ContextMergeStore or not merge._history_request(read)
                 or not merge._ref(read.reader, PUBLICATION, 'OperationActorRef')
                 or read.purpose != 'publish Workspace completion'
@@ -138,6 +173,8 @@ class CompletionDeliveryStore:
                 or not callable(verify_authorization)
                 or not callable(read_journal_binding) or not callable(read_current_lease)
                 or not callable(verify_transport) or not callable(verify_delivery)
+                or (verify_acknowledgement is not None and not callable(verify_acknowledgement))
+                or (verify_knowledge_read is not None and not callable(verify_knowledge_read))
                 or type(idempotent) is not bool or type(create) is not bool
                 or (create and journal_identity is not None)
                 or (not create and (type(journal_identity) is not str
@@ -155,6 +192,8 @@ class CompletionDeliveryStore:
         self._verify_authorization = verify_authorization
         self._verify_transport = verify_transport
         self._verify_delivery = verify_delivery
+        self._verify_acknowledgement = verify_acknowledgement
+        self._verify_knowledge_read = verify_knowledge_read
         self._idempotent = idempotent
         self._admission_field = 'work' if destination.issuer == merge.EXECUTION else 'lease_use'
         self._message = completion_message(read, destination, admission)
@@ -235,6 +274,16 @@ class CompletionDeliveryStore:
             and merge._ref(attempt.consumer, kind='OperationActorRef') and attempt.consumer == self._consumer
             and merge._ref(attempt.observation, kind='ProtectedDeliveryObservation')
             and _tick(attempt.observed_at) and attempt.observed_at >= attempt.publication.started
+        )
+
+    def _acknowledgement(self, receipt):
+        return (
+            type(receipt) is PublicationAcknowledgement and merge._canonical_text(receipt.identity)
+            and self._publication(receipt.publication)
+            and merge._ref(receipt.observation, kind='ProtectedPublicationAcknowledgement')
+            and _tick(receipt.observed_at) and receipt.observed_at >= receipt.publication.started
+            and type(receipt.outcome) is str and receipt.outcome in ACKNOWLEDGEMENT_OUTCOMES
+            and (receipt.outcome != 'succeeded' or receipt.publication.disposition != 'not_dispatched')
         )
 
     def _attempt_row(self, db, kind, identity):
@@ -339,6 +388,78 @@ class CompletionDeliveryStore:
             return merge.Result('recorded', 'workspace-inbox-attempt')
         except (LookupError, OSError, RecursionError, sqlite3.Error, TypeError, ValueError):
             return merge.Result('unresolved', 'workspace-inbox-unavailable')
+
+    def record_acknowledgement(self, receipt, authorization=None):
+        if not self._acknowledgement(receipt) or self._verify_acknowledgement is None:
+            return merge.Result('unresolved', 'workspace-publication-acknowledgement')
+        try:
+            with _sqlite_transaction(self._uri, write=True) as db:
+                self._selected(db)
+                if not self._authorized(authorization, self._publication_writer, receipt):
+                    return merge.Result('unresolved', 'workspace-publication-acknowledgement-authority')
+                publication = self._attempt_row(db, 'publication', receipt.publication.identity)
+                if not self._matches(publication, self._publication_writer, receipt.publication):
+                    return merge.Result('unresolved', 'workspace-publication-acknowledgement-attempt')
+                if self._verify_acknowledgement(receipt) is not True:
+                    return merge.Result('unresolved', 'workspace-publication-acknowledgement-observation')
+                prior = self._duplicate(db, 'acknowledgement', self._publication_writer, receipt)
+                if prior is not None:
+                    return prior
+                self._selected(db)
+                self._append(db, 'acknowledgement', receipt, authorization)
+            return merge.Result('recorded', 'workspace-publication-acknowledgement')
+        except (LookupError, OSError, RecursionError, sqlite3.Error, TypeError, ValueError):
+            return merge.Result('unresolved', 'workspace-publication-acknowledgement-unavailable')
+
+    def publication_knowledge(self, read):
+        """Read protected acknowledgement knowledge for one original attempt."""
+        if (self._verify_knowledge_read is None or type(read) is not PublicationKnowledgeRead
+                or not self._publication(read.publication)
+                or not merge._ref(read.reader, PUBLICATION, 'OperationActorRef') or read.reader != self._read.reader
+                or type(read.purpose) is not str or read.purpose != 'read Workspace publication knowledge'
+                or not merge._ref(read.handling, merge.HANDLING, 'DataHandlingDecision')
+                or not merge._ref(read.authorization, merge.AUTHORIZATION, 'OperationAuthorizationDecision')
+                or read.authorization == self._read.authorization
+                or type(read.state) is not str or read.state != 'allowed'):
+            return None
+        try:
+            with _sqlite_transaction(self._uri) as db:
+                self._selected(db)
+                if self._verify_knowledge_read(read) is not True:
+                    return None
+                publication = self._attempt_row(db, 'publication', read.publication.identity)
+                if not self._matches(publication, self._publication_writer, read.publication):
+                    return None
+                if self._record(publication)['authorization']['decision'] == asdict(read.authorization):
+                    return None
+                return self._acknowledgement_knowledge(db, read)
+        except (LookupError, OSError, RecursionError, sqlite3.Error, TypeError, ValueError):
+            return None
+
+    def _acknowledgement_knowledge(self, db, read):
+        source = _encode(asdict(read.publication))
+        outcomes = set()
+        acknowledgements = []
+        records = db.execute('''SELECT identity, payload, digest FROM main.delivery_attempt
+                              WHERE kind = 'acknowledgement' ORDER BY identity''')
+        for identity, raw, digest in records:
+            record = self._record((raw, digest))
+            value = record['attempt']
+            if _encode(value['publication']) != source:
+                continue
+            receipt = PublicationAcknowledgement(**{
+                **value, 'publication': read.publication, 'observation': _decode_ref(value['observation']),
+            })
+            if (receipt.identity != identity or not self._acknowledgement(receipt)
+                    or not self._matches((raw, digest), self._publication_writer, receipt)
+                    or record['authorization']['decision'] == asdict(read.authorization)):
+                return None
+            acknowledgements.append(identity)
+            if receipt.outcome != 'unknown':
+                outcomes.add(receipt.outcome)
+        if len(outcomes) > 1:
+            return PublicationKnowledge('conflicting', tuple(acknowledgements))
+        return PublicationKnowledge(next(iter(outcomes), 'unknown'), tuple(acknowledgements))
 
     def _inbox_digest(self, attempt, identity):
         """Obtain the exact persisted Inbox evidence for the consumer's own transaction."""

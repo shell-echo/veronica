@@ -1,5 +1,8 @@
 # 实施切片计划索引
 
+[CT554 r36 Workspace 发布确认与响应丢失恢复](CT554_R36_WORKSPACE_PUBLICATION_RECEIPTS.md)
+`in_progress`（有限 C3）。核独立发布确认与响应丢失后的持久恢复。
+
 [CT553 r36 Workspace 完成消息的发布与接收证据](CT553_R36_WORKSPACE_DELIVERY_EVIDENCE.md)
 `accepted`（有限 C3）。核 Context 发布尝试、收件证据和原 owner 结算的持久绑定。
 

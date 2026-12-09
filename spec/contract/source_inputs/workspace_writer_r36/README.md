@@ -282,11 +282,21 @@ from the consumer store after a cold restart using `delivery=None` for history
 and the original stable read scope. Existing CT552 fixtures retain their
 original profile and encoding.
 
-Verifier callbacks consume fixture observations. Transport execution,
-acknowledgement receipts, target-environment authentication, and backup
-restoration remain later verification boundaries. Journal identity detects
+Verifier callbacks consume fixture observations. Target-environment transport,
+authentication, and backup restoration remain later verification boundaries. Journal identity detects
 replacement by an independently initialized file. An older snapshot of the
 same journal requires an authoritative restore checkpoint.
+
+### Publication acknowledgement
+
+`record_acknowledgement` appends a confirmed observation under the selected
+Publication Reliability writer, exact original publication attempt, and the
+configured verifier. Same-identity replay compares the stored observation.
+`publication_knowledge` uses a distinct current read admission and reports
+unknown for an unacknowledged attempt, or conflicting for incompatible
+confirmed outcomes. Receipt knowledge and Inbox evidence have separate
+verification paths. The local test writes exact message bytes to an
+independent mailbox file and recovers a missing response from its saved bytes.
 
 Run the finite tests from the repository root using the existing CPython 3.13
 environment and default assertion mode.
@@ -309,6 +319,7 @@ suite = unittest.defaultTestLoader.loadTestsFromNames((
     "workspace_writer_r36.test_context_merge_store",
     "workspace_writer_r36.test_completion_store",
     "workspace_writer_r36.test_completion_delivery",
+    "workspace_writer_r36.test_publication_receipts",
 ))
 raise SystemExit(not unittest.TextTestRunner(verbosity=2).run(suite).wasSuccessful())
 '
@@ -333,3 +344,5 @@ raise SystemExit(not unittest.TextTestRunner(verbosity=2).run(suite).wasSuccessf
 [CT552](../../../../plans/CT552_R36_WORKSPACE_COMPLETION_SETTLEMENT.md)
 
 [CT553](../../../../plans/CT553_R36_WORKSPACE_DELIVERY_EVIDENCE.md)
+
+[CT554](../../../../plans/CT554_R36_WORKSPACE_PUBLICATION_RECEIPTS.md)

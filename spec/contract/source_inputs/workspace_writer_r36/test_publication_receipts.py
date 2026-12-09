@@ -1,0 +1,198 @@
+from contextlib import closing
+from dataclasses import replace
+import hashlib
+import sqlite3
+import unittest
+
+from . import completion_delivery as delivery
+from . import merge_admissions as merge
+from . import test_completion_delivery as fixtures
+from . import test_merge_admissions as refs
+
+
+class PublicationReceiptTests(unittest.TestCase):
+    def setUp(self):
+        self.fixture = fixtures.CompletionDeliveryTests()
+        self.fixture.setUp()
+        self.addCleanup(self.fixture.doCleanups)
+        self.path = self.fixture.fixture.context.path.with_name('mailbox.sqlite')
+        with closing(sqlite3.connect(self.path)) as db, db:
+            db.execute('''CREATE TABLE received (
+                message TEXT NOT NULL, attempt TEXT NOT NULL, payload BLOB NOT NULL,
+                PRIMARY KEY (message, attempt)
+            )''')
+        self.observations = set()
+        self.reads = set()
+
+    def journal(self, name, **changes):
+        checks = {
+            'verify_acknowledgement': self.observations.__contains__,
+            'verify_knowledge_read': self.reads.__contains__,
+        }
+        return self.fixture.journal(name, **(checks | changes))
+
+    def receipt(self, publication, *, identity='publication-receipt', outcome='succeeded'):
+        receipt = delivery.PublicationAcknowledgement(
+            identity, publication,
+            refs.ref('Transport Observation Authority', 'ProtectedPublicationAcknowledgement', identity), 16, outcome,
+        )
+        self.observations.add(receipt)
+        return receipt
+
+    def append(self, name, receipt):
+        authorization = self.fixture.authorization(name, 'publication', receipt)
+        return self.journal(name).record_acknowledgement(receipt, authorization)
+
+    def knowledge_read(self, name, publication):
+        _, options, _, _ = self.fixture.routes[name]
+        query = delivery.PublicationKnowledgeRead(
+            publication, options['read'].reader, 'read Workspace publication knowledge',
+            refs.ref(merge.HANDLING, 'DataHandlingDecision', name + '-publication-history'),
+            refs.ref(merge.AUTHORIZATION, 'OperationAuthorizationDecision', name + '-publication-history'),
+            'allowed',
+        )
+        self.reads.add(query)
+        return query
+
+    def knowledge(self, name, publication):
+        return self.journal(name).publication_knowledge(self.knowledge_read(name, publication))
+
+    def deliver_bytes(self, publication, payload):
+        message = publication.message
+        if len(payload) != message.byte_length or 'sha256:' + hashlib.sha256(payload).hexdigest() != message.payload_digest:
+            raise ValueError('transport bytes do not match the selected message')
+        with closing(sqlite3.connect(self.path)) as mailbox, mailbox:
+            mailbox.execute('INSERT INTO received VALUES (?, ?, ?)', (message.identity, publication.identity, payload))
+
+    def verify_mailbox(self, acknowledgement):
+        attempt = acknowledgement.publication
+        message = attempt.message
+        with closing(sqlite3.connect(self.path.resolve().as_uri() + '?mode=ro', uri=True)) as mailbox:
+            row = mailbox.execute('SELECT payload FROM received WHERE message = ? AND attempt = ?',
+                                  (message.identity, attempt.identity)).fetchone()
+        return (
+            acknowledgement.outcome == 'succeeded'
+            and acknowledgement.observation == refs.ref(
+                'Transport Observation Authority', 'ProtectedPublicationAcknowledgement', acknowledgement.identity,
+                digest=message.payload_digest,
+            )
+            and row is not None and len(row[0]) == message.byte_length
+            and 'sha256:' + hashlib.sha256(row[0]).hexdigest() == message.payload_digest
+        )
+
+    def test_lost_local_transport_response_recovers_exact_ack_without_settling(self):
+        self.assertEqual(self.fixture.fixture.context.consume().state, 'committed')
+        source_rows = self.fixture.fixture.context.rows()
+        for name in self.fixture.routes:
+            with self.subTest(name=name):
+                publishing = self.fixture.publish_attempt(name)
+                self.assertEqual(self.fixture.record_publication(name, publishing).state, 'recorded')
+                message = publishing.message
+                payload = delivery.completion_payload(message.source, message.destination, message.admission)
+                receipt = self.receipt(publishing)
+                receipt = replace(receipt, observation=replace(receipt.observation, digest=message.payload_digest))
+                authorization = self.fixture.authorization(name, 'publication', receipt)
+                journal = self.journal(name, verify_acknowledgement=self.verify_mailbox)
+                self.assertEqual(journal.record_acknowledgement(receipt, authorization).state, 'unresolved')
+                with self.assertRaises(ValueError):
+                    self.deliver_bytes(publishing, payload + b'x')
+                self.deliver_bytes(publishing, payload)
+                self.assertEqual(self.knowledge(name, publishing), delivery.PublicationKnowledge('unknown', ()))
+
+                reopened = self.journal(name, verify_acknowledgement=self.verify_mailbox)
+                self.assertEqual(reopened.record_acknowledgement(receipt, authorization).state, 'recorded')
+                self.assertEqual(reopened.record_acknowledgement(receipt, authorization).state, 'historical')
+                self.assertEqual(self.knowledge(name, publishing),
+                                 delivery.PublicationKnowledge('succeeded', (receipt.identity,)))
+                self.assertEqual(self.fixture.settle(name).reason, 'workspace-completion-inbox')
+                self.assertEqual(self.fixture.rows(name, query='SELECT state FROM completion_slot'), [('outstanding',)])
+                inbox = self.fixture.inbox_attempt(name, publishing)
+                self.assertEqual(self.fixture.record_inbox(name, inbox).state, 'recorded')
+                self.assertEqual(self.fixture.settle(name, inbox).state, 'settled')
+        self.assertEqual(self.fixture.fixture.context.rows(), source_rows)
+        with closing(sqlite3.connect(self.path)) as db:
+            self.assertEqual(db.execute('SELECT COUNT(*) FROM received').fetchone(), (2,))
+
+    def test_acknowledgement_needs_original_attempt_route_and_authority(self):
+        name = 'execution'
+        publication = self.fixture.publish_attempt(name)
+        receipt = self.receipt(publication)
+        self.assertEqual(self.append(name, receipt).state, 'unresolved')
+        self.assertEqual(self.fixture.fixture.context.consume().state, 'committed')
+        self.assertEqual(self.fixture.record_publication(name, publication).state, 'recorded')
+        variants = (
+            replace(receipt, observed_at=publication.started - 1),
+            replace(receipt, publication=replace(publication, identity='another-attempt')),
+            replace(receipt, publication=replace(publication, message=replace(publication.message, byte_length=1))),
+        )
+        for altered in variants:
+            self.observations.add(altered)
+            self.assertEqual(self.append(name, altered).state, 'unresolved')
+        self.assertEqual(self.append('resource', receipt).state, 'unresolved')
+        journal = self.journal(name)
+        foreign = self.fixture.authorization(name, 'inbox', receipt)
+        self.assertEqual(journal.record_acknowledgement(receipt, foreign).state, 'unresolved')
+        self.assertEqual(journal.record_acknowledgement(receipt).state, 'unresolved')
+        self.assertEqual(self.knowledge(name, publication), delivery.PublicationKnowledge('unknown', ()))
+        self.assertEqual(self.append(name, receipt).state, 'recorded')
+
+    def test_same_ack_identity_cannot_rewrite_outcome_and_conflicts_remain_visible(self):
+        name = 'resource'
+        self.assertEqual(self.fixture.fixture.context.consume().state, 'committed')
+        publication = self.fixture.publish_attempt(name)
+        self.assertEqual(self.fixture.record_publication(name, publication).state, 'recorded')
+        unknown = self.receipt(publication, identity='uncertain', outcome='unknown')
+        success = self.receipt(publication, identity='accepted')
+        failure = self.receipt(publication, identity='rejected', outcome='failed')
+        self.assertEqual(self.append(name, unknown).state, 'recorded')
+        self.assertEqual(self.knowledge(name, publication).outcome, 'unknown')
+        self.assertEqual(self.append(name, success).state, 'recorded')
+        self.assertEqual(self.knowledge(name, publication).outcome, 'succeeded')
+        altered = replace(success, outcome='failed')
+        self.observations.add(altered)
+        self.assertEqual(self.append(name, altered).state, 'blocked')
+        self.assertEqual(self.knowledge(name, publication).outcome, 'succeeded')
+        self.assertEqual(self.append(name, failure).state, 'recorded')
+        self.assertEqual(self.knowledge(name, publication),
+                         delivery.PublicationKnowledge('conflicting', ('accepted', 'rejected', 'uncertain')))
+        next_publication = self.fixture.publish_attempt(name, 'second-attempt')
+        self.assertEqual(self.fixture.record_publication(name, next_publication).state, 'recorded')
+        self.assertEqual(self.knowledge(name, next_publication), delivery.PublicationKnowledge('unknown', ()))
+
+    def test_read_requires_separate_authorization_and_not_dispatched_cannot_succeed(self):
+        name = 'execution'
+        self.assertEqual(self.fixture.fixture.context.consume().state, 'committed')
+        publication = self.fixture.publish_attempt(name, disposition='not_dispatched')
+        self.assertEqual(self.fixture.record_publication(name, publication).state, 'recorded')
+        self.assertEqual(self.append(name, self.receipt(publication)).state, 'unresolved')
+        failed = self.receipt(publication, identity='failed-before-dispatch', outcome='failed')
+        self.assertEqual(self.append(name, failed).state, 'recorded')
+        query = self.knowledge_read(name, publication)
+        journal = self.journal(name)
+        for altered in (
+            replace(query, state='denied'),
+            replace(query, reader=replace(query.reader, revision='other')),
+            replace(query, authorization=self.fixture.authorization(name, 'publication', publication).decision),
+            replace(query, authorization=self.fixture.authorization(name, 'publication', failed).decision),
+        ):
+            self.reads.add(altered)
+            self.assertIsNone(journal.publication_knowledge(altered))
+        self.assertEqual(journal.publication_knowledge(query).outcome, 'failed')
+
+    def test_acknowledgement_failure_leaves_original_attempt_and_recovers_after_reopen(self):
+        name = 'execution'
+        self.assertEqual(self.fixture.fixture.context.consume().state, 'committed')
+        publication = self.fixture.publish_attempt(name)
+        self.assertEqual(self.fixture.record_publication(name, publication).state, 'recorded')
+        receipt = self.receipt(publication)
+        path = self.fixture.routes[name][0]
+        with closing(sqlite3.connect(path, isolation_level=None)) as db:
+            db.execute("""CREATE TRIGGER fail_ack BEFORE INSERT ON delivery_attempt
+                WHEN NEW.kind = 'acknowledgement' BEGIN SELECT RAISE(ABORT, 'local test fault'); END""")
+            self.assertEqual(self.append(name, receipt).state, 'unresolved')
+            self.assertEqual(self.knowledge(name, publication), delivery.PublicationKnowledge('unknown', ()))
+            db.execute('DROP TRIGGER fail_ack')
+        self.assertEqual(self.append(name, receipt).state, 'recorded')
+        with closing(sqlite3.connect(path, isolation_level=None)) as db:
+            db.execute("UPDATE delivery_attempt SET payload = x'01' WHERE kind = 'acknowledgement'")
+        self.assertIsNone(self.knowledge(name, publication))

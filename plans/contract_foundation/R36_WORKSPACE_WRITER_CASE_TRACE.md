@@ -144,3 +144,7 @@ Content Safety 原库。合并前置的正向比较要求两份当次签名和�
 [CT553](../CT553_R36_WORKSPACE_DELIVERY_EVIDENCE.md) 对 O-05-0329 和 O-05-0330
 核两条路由上的原 Context 消息、独立发布观察和接收观察。入账前故障保留接收尝试，
 入账后仅恢复原回执。实际传输和原 owner 生命周期继续取证。
+
+[CT554](../CT554_R36_WORKSPACE_PUBLICATION_RECEIPTS.md) 对 O-05-0329 和 O-05-0330
+核发布确认的独立 append、未知及冲突知识、丢响应后从本地收件文件恢复，以及
+Inbox 和业务结算各自消费其原证据。

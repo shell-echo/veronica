@@ -19,6 +19,7 @@ import json
 import os
 import sqlite3
 import sys
+import time
 
 path, selected, lose_response = sys.argv[1:]
 expected = json.loads(selected)
@@ -28,8 +29,11 @@ if (len(payload) > 65536 or len(payload) != expected['length']
     raise SystemExit(3)
 with sqlite3.connect(path) as db:
     db.execute('CREATE TABLE IF NOT EXISTS received (message TEXT, attempt TEXT, payload BLOB, '
+               'transport_digest TEXT, observed_at INTEGER, receipt TEXT, outcome TEXT, '
                'PRIMARY KEY (message, attempt))')
-    db.execute('INSERT INTO received VALUES (?, ?, ?)', (expected['message'], expected['attempt'], payload))
+    db.execute('INSERT INTO received VALUES (?, ?, ?, ?, ?, ?, ?)',
+               (expected['message'], expected['attempt'], payload, expected['transport_digest'],
+                time.monotonic_ns(), 'receipt-' + expected['attempt'], 'succeeded'))
 db.close()
 if lose_response == 'yes':
     os._exit(17)
@@ -52,13 +56,29 @@ class DeliveryObservationTests(unittest.TestCase):
         )
 
     def read_observation(self, reference):
-        message, publication, cut, action = self.reads[reference]
-        with closing(sqlite3.connect(self.path.resolve().as_uri() + '?mode=ro', uri=True)) as db:
-            row = db.execute('SELECT payload FROM received WHERE message = ? AND attempt = ?',
-                             (message, publication)).fetchone()
+        name, publication, cut = self.reads[reference]
+        row = self.received(publication)
         if row is None:
             return None
-        return evidence.ProtectedObservation(merge.Source(reference, cut), action, row[0])
+        payload, transport_digest, observed_at, receipt, outcome = row
+        if transport_digest != evidence.observation_action_digest(publication):
+            return None
+        if name == 'acknowledgement':
+            action = delivery.PublicationAcknowledgement(receipt, publication, reference, observed_at, outcome)
+        elif name == 'delivery':
+            consumer = next(options['consumer'] for _, options, _, _ in self.case.fixture.routes.values()
+                            if options['destination'] == publication.message.destination)
+            action = delivery.InboxAttempt('inbox-' + receipt, publication, consumer, reference, observed_at)
+        else:
+            action = publication
+        return evidence.ProtectedObservation(merge.Source(reference, cut), evidence.observation_action_digest(action),
+                                             payload)
+
+    def received(self, publication):
+        with closing(sqlite3.connect(self.path.resolve().as_uri() + '?mode=ro', uri=True)) as db:
+            return db.execute('''SELECT payload, transport_digest, observed_at, receipt, outcome FROM received
+                                 WHERE message = ? AND attempt = ?''',
+                              (publication.message.identity, publication.identity)).fetchone()
 
     def observation(self, name, action, payload):
         cut = self.cuts[name]
@@ -67,7 +87,7 @@ class DeliveryObservationTests(unittest.TestCase):
         reference = refs.ref(cut.issuer, kind, action.identity,
                              digest=evidence.observation_digest(cut, digest, payload))
         publication = action if type(action) is delivery.PublicationAttempt else action.publication
-        self.reads[reference] = (publication.message.identity, publication.identity, cut, digest)
+        self.reads[reference] = (name, publication, cut)
         return replace(action, observation=reference)
 
     def payload(self, message):
@@ -75,7 +95,8 @@ class DeliveryObservationTests(unittest.TestCase):
 
     def transmit(self, publication, payload, *, lose_response=False):
         selected = {'message': publication.message.identity, 'attempt': publication.identity,
-                    'digest': publication.message.payload_digest, 'length': publication.message.byte_length}
+                    'digest': publication.message.payload_digest, 'length': publication.message.byte_length,
+                    'transport_digest': evidence.observation_action_digest(publication)}
         return subprocess.run(
             [sys.executable, '-I', '-S', '-B', '-c', RECEIVER, str(self.path), json.dumps(selected),
              'yes' if lose_response else 'no'],
@@ -122,10 +143,14 @@ class DeliveryObservationTests(unittest.TestCase):
                                            verify_knowledge_read=lambda value: value == query,
                                            verify_delivery=self.verifier.verify)
                 self.assertEqual(reopened.publication_knowledge(query).outcome, 'unknown')
+                received, _, observed_at, receipt_id, outcome = self.received(publication)
+                self.assertEqual(received, payload)
+                self.assertEqual(outcome, 'succeeded')
                 receipt = self.observation('acknowledgement', delivery.PublicationAcknowledgement(
-                    name + '-ack', publication, publication.observation, 18, 'succeeded',
-                ), payload)
-                for changed in (replace(receipt, observed_at=19), replace(receipt, outcome='failed')):
+                    receipt_id, publication, publication.observation, observed_at, outcome,
+                ), received)
+                for changed in (replace(receipt, observed_at=observed_at + 1), replace(receipt, outcome='failed')):
+                    changed = self.observation('acknowledgement', changed, received)
                     self.assertEqual(reopened.record_acknowledgement(
                         changed, fixture.authorization(name, 'publication', changed),
                     ).reason, 'workspace-publication-acknowledgement-observation')
@@ -134,7 +159,12 @@ class DeliveryObservationTests(unittest.TestCase):
                 self.assertEqual(reopened.record_acknowledgement(receipt, write).state, 'historical')
                 self.assertEqual(reopened.publication_knowledge(query).outcome, 'succeeded')
                 self.assertEqual(fixture.settle(name).reason, 'workspace-completion-inbox')
-                inbox = self.observation('delivery', fixture.inbox_attempt(name, publication, name + '-inbox'), payload)
+                inbox = delivery.InboxAttempt('inbox-' + receipt_id, publication, route['consumer'],
+                                              publication.observation, observed_at)
+                inbox = self.observation('delivery', inbox, received)
+                reissued = self.observation('delivery', replace(inbox, observed_at=observed_at + 1), received)
+                self.assertEqual(reopened.record_inbox(reissued, fixture.authorization(name, 'inbox', reissued)).reason,
+                                 'workspace-inbox-observation')
                 self.assertEqual(reopened.record_inbox(inbox, fixture.authorization(name, 'inbox', inbox)).state,
                                  'recorded')
                 self.assertEqual(fixture.settle(name, inbox).state, 'settled')
@@ -156,10 +186,30 @@ class DeliveryObservationTests(unittest.TestCase):
                         replace(foreign, observation=publication.observation)):
             with self.subTest(altered=altered):
                 self.assertFalse(self.verifier.verify(altered))
-        message, attempt, cut, action = self.reads[publication.observation]
-        self.reads[publication.observation] = message, attempt, replace(cut, revision='stale'), action
+        rebuilt = self.observation('transport', replace(publication, ended=19), payload)
+        self.assertFalse(self.verifier.verify(rebuilt))
+        name, attempt, cut = self.reads[publication.observation]
+        self.reads[publication.observation] = name, attempt, replace(cut, revision='stale')
         self.assertFalse(self.verifier.verify(publication))
-        self.reads[publication.observation] = message, attempt, cut, action
+        self.reads[publication.observation] = name, attempt, cut
         with closing(sqlite3.connect(self.path)) as db, db:
             db.execute('UPDATE received SET payload = ?', (payload[:-1] + b'?',))
         self.assertFalse(self.verifier.verify(publication))
+
+    def test_observation_reader_cannot_return_untyped_references(self):
+        publication, payload = self.publication('execution')
+        self.assertEqual(self.transmit(publication, payload).returncode, 0)
+        good = self.read_observation(publication.observation)
+
+        class AlwaysEqual:
+            def __eq__(self, other):
+                return True
+
+        for field in ('subject', 'cut'):
+            with self.subTest(field=field):
+                malformed = replace(good, source=replace(good.source, **{field: AlwaysEqual()}))
+                verifier = evidence.DeliveryObservationVerifier(
+                    transport_cut=self.cuts['transport'], acknowledgement_cut=self.cuts['acknowledgement'],
+                    delivery_cut=self.cuts['delivery'], read_observation=lambda ref: malformed,
+                )
+                self.assertFalse(verifier.verify(publication))

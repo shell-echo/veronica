@@ -356,11 +356,11 @@ and delivery callbacks. Configure the three independently selected source cuts
 and a reader for the protected observation. The comparison checks the exact
 reference, cut, action digest, and payload bytes. A local test passes each
 route's payload through a child process into a separate SQLite file. One child
-exits after committing and before returning its response. The fixture recovers
-the bytes through a separate read and verifies acknowledgement and Inbox
-observations for the original attempt. The source cuts and action metadata are
-fixture inputs. Target-environment authentication, transport, and recovery
-authorization remain open.
+exits after committing the bytes, transport action digest, receipt identity,
+observation time, and outcome. A separate read recovers those facts and verifies
+acknowledgement and Inbox observations for the original attempt. The selected
+source cuts are fixture inputs. Target-environment authentication, transport,
+and recovery authorization remain open.
 
 Run the finite tests from the repository root using the existing CPython 3.13
 environment and default assertion mode.

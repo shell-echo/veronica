@@ -57,7 +57,7 @@ class DeliveryObservationVerifier:
                 return False
             message = publication.message
             observed = self._read(attempt.observation)
-            if (type(observed) is not ProtectedObservation or type(observed.source) is not merge.Source
+            if (type(observed) is not ProtectedObservation or not merge._source(observed.source, cut.issuer, kind)
                     or observed.source.subject != attempt.observation or observed.source.cut != cut
                     or type(observed.payload) is not bytes or type(message.byte_length) is not int
                     or len(observed.payload) != message.byte_length

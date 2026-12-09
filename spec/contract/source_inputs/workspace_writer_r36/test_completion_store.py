@@ -32,8 +32,9 @@ class CompletionStoreTests(unittest.TestCase):
                 handling=refs.ref(merge.HANDLING, 'DataHandlingDecision', name + '-context-read'),
                 authorization=refs.ref(merge.AUTHORIZATION, 'OperationAuthorizationDecision', name + '-context-read'),
             )
+            original = completion.OutstandingObligation(refs.source(owner, kind, name + '-outstanding'), source)
             selection = completion.SettlementSelection(
-                query, source, refs.source(owner, kind, name + '-outstanding'),
+                query, source, original.source,
                 refs.ref(merge.AUTHORIZATION, 'OperationAuthorizationDecision', name + '-apply-completion'),
             )
             read = completion.SettlementHistoryRequest(
@@ -43,7 +44,7 @@ class CompletionStoreTests(unittest.TestCase):
             )
             path = self.context.path.with_name(name + '.sqlite')
             self.routes[name] = (path, selection, read)
-            self.open_store(name, create=True)
+            self.open_store(name, create=True, original=original)
 
     def open_store(self, name, **changes):
         path, selection, history = self.routes[name]
@@ -123,6 +124,14 @@ class CompletionStoreTests(unittest.TestCase):
         wrong = replace(resource, context_read=resource_read)
         with self.assertRaisesRegex(ValueError, 'workspace-completion-selection'):
             self.open_store('resource', selection=wrong)
+        for name, selected, rival in (('execution', work, resource), ('resource', resource, work)):
+            changed = replace(selected, context_read=replace(selected.context_read, reader=rival.context_read.reader))
+            _, _, history = self.routes[name]
+            with self.subTest(destination=name):
+                with self.assertRaisesRegex(ValueError, 'workspace-completion-selection'):
+                    self.open_store(name, selection=changed, history=replace(history, selection=changed))
+                with self.assertRaisesRegex(ValueError, 'workspace-completion-selection'):
+                    self.open_store(name, history=replace(history, reader=rival.context_read.reader))
         self.assertEqual(self.apply('execution').state, 'settled')
         self.assertEqual(self.rows('resource'), ('outstanding', []))
 
@@ -145,10 +154,31 @@ class CompletionStoreTests(unittest.TestCase):
         other = completion.CompletionStore(
             self.context.path.with_name('foreign.sqlite'), context=self.source,
             selection=selected, history=replace(history, selection=selected), create=True,
+            original=completion.OutstandingObligation(work.obligation, foreign),
         )
         blocked = other.settle(source_read, completion.SettlementAuthorization(selected, 'authorized'))
         self.assertEqual((blocked.state, blocked.reason), ('blocked', 'workspace-completion-admission'))
         self.assertEqual(self.rows('execution'), ('outstanding', []))
+
+    def test_selected_obligation_cannot_override_the_local_original(self):
+        self.assertEqual(self.context.consume().state, 'committed')
+        for name, (_, selection, history) in self.routes.items():
+            old = selection.obligation
+            independent = completion.OutstandingObligation(old, selection.admission)
+            other_obligation = refs.source(old.subject.issuer, old.subject.kind, name + '-unrelated')
+            changed = replace(selection, obligation=other_obligation)
+            path = self.context.path.with_name(name + '-wrong-obligation.sqlite')
+            store = completion.CompletionStore(
+                path, context=self.source, selection=changed, history=replace(history, selection=changed),
+                create=True, original=independent,
+            )
+            outcome = store.settle(merge.HistoryAdmission(changed.context_read, 'allowed'),
+                                   completion.SettlementAuthorization(changed, 'authorized'))
+            self.assertEqual(outcome.state, 'unresolved')
+            with closing(sqlite3.connect(path)) as db:
+                self.assertEqual(db.execute('SELECT state FROM completion_slot').fetchone(), ('outstanding',))
+                self.assertEqual(db.execute('SELECT COUNT(*) FROM completion_inbox').fetchone(), (0,))
+            self.assertEqual(self.apply(name).state, 'settled')
 
     def test_lost_second_route_rolls_back_and_can_recover_after_reopen(self):
         self.assertEqual(self.context.consume().state, 'committed')
@@ -189,6 +219,19 @@ class CompletionStoreTests(unittest.TestCase):
         self.assertIsNone(store.history(changed, completion.SettlementHistoryAdmission(changed, 'allowed')))
         receipt = self.read('execution')
         self.assertEqual(receipt.predecessor, request.selection.obligation)
+        refreshed = replace(
+            request,
+            handling=refs.ref(merge.HANDLING, 'DataHandlingDecision', 'refreshed-history-handling'),
+            authorization=refs.ref(merge.AUTHORIZATION, 'OperationAuthorizationDecision', 'refreshed-history-oad'),
+        )
+        reopened = self.open_store('execution', history=refreshed)
+        self.assertEqual(
+            reopened.history(refreshed, completion.SettlementHistoryAdmission(refreshed, 'allowed')),
+            receipt,
+        )
+        self.assertIsNone(reopened.history(refreshed, completion.SettlementHistoryAdmission(request, 'allowed')))
+        self.assertEqual(store.settle(None, completion.SettlementAuthorization(request.selection, 'authorized')).reason,
+                         'workspace-history-read-admission')
         self.alter('execution', "UPDATE completion_inbox SET watermark = x'01'")
         self.assertIsNone(self.read('execution'))
         self.assertEqual(self.apply('execution').state, 'unresolved')

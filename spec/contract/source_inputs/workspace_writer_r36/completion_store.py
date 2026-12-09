@@ -24,6 +24,12 @@ class SettlementSelection:
 
 
 @dataclass(frozen=True)
+class OutstandingObligation:
+    source: merge.Source
+    admission: merge.Source
+
+
+@dataclass(frozen=True)
 class SettlementAuthorization:
     selection: SettlementSelection
     state: str
@@ -65,6 +71,7 @@ def _owner(selection):
         return None
     obligation_kind, admission_kind, _, read_purpose = OWNERS[owner]
     if not (selection.context_read.purpose == read_purpose
+            and merge._ref(selection.context_read.reader, owner, 'OperationActorRef')
             and merge._source(selection.admission, owner, admission_kind)
             and merge._source(selection.obligation, owner, obligation_kind)):
         return None
@@ -74,7 +81,8 @@ def _owner(selection):
 def _history_request(request):
     return (
         type(request) is SettlementHistoryRequest and _owner(request.selection) is not None
-        and merge._ref(request.reader, kind='OperationActorRef') and merge._canonical_text(request.purpose)
+        and merge._ref(request.reader, request.selection.obligation.subject.issuer, 'OperationActorRef')
+        and merge._canonical_text(request.purpose)
         and merge._ref(request.handling, merge.HANDLING, 'DataHandlingDecision')
         and merge._ref(request.authorization, merge.AUTHORIZATION, 'OperationAuthorizationDecision')
         and request.authorization not in (request.selection.authorization, request.selection.context_read.authorization)
@@ -84,20 +92,27 @@ def _history_request(request):
 class CompletionStore:
     """Pull a committed Context publication and settle one configured obligation."""
 
-    def __init__(self, path, *, context, selection, history, create=False):
+    def __init__(self, path, *, context, selection, history, create=False, original=None):
         owner = _owner(selection)
         if (type(context) is not ContextMergeStore or type(create) is not bool or owner is None
-                or not _history_request(history) or history.selection != selection):
+                or not _history_request(history) or history.selection != selection
+                or (not create and original is not None)):
             raise ValueError('workspace-completion-selection')
+        obligation_kind, admission_kind, self._admission_field, _ = OWNERS[owner]
+        if create and (type(original) is not OutstandingObligation
+                       or not merge._source(original.source, owner, obligation_kind)
+                       or not merge._source(original.admission, owner, admission_kind)):
+            raise ValueError('workspace-completion-original-obligation')
         self._uri = Path(path).resolve().as_uri()
         self._context = context
         self._selection = selection
         self._history = history
-        self._admission_field = OWNERS[owner][2]
+        self._predecessor = _encode(asdict(OutstandingObligation(selection.obligation, selection.admission)))
         self._binding = _encode({
             'format': 'r36-workspace-completion-v1',
             'selection': asdict(selection),
-            'history': asdict(history),
+            'history_reader': asdict(history.reader),
+            'history_purpose': history.purpose,
         })
         watermark = {'route': owner, 'completion': asdict(selection.context_read.source), 'sequence': 1}
         receipt_body = {
@@ -120,29 +135,30 @@ class CompletionStore:
         )
         if create:
             with _sqlite_transaction(self._uri, write=True, create=True) as db:
-                self._initialize(db)
+                self._initialize(db, original)
 
-    def _initialize(self, db):
+    def _initialize(self, db, original):
         if db.execute('SELECT 1 FROM main.sqlite_master LIMIT 1').fetchone():
             raise ValueError('workspace-completion-store-not-empty')
         db.execute('''CREATE TABLE completion_slot (
             singleton INTEGER PRIMARY KEY CHECK (singleton = 1),
-            binding BLOB NOT NULL, state TEXT NOT NULL
+            binding BLOB NOT NULL, original BLOB NOT NULL, state TEXT NOT NULL
         )''')
         db.execute('''CREATE TABLE completion_inbox (
             singleton INTEGER PRIMARY KEY CHECK (singleton = 1),
             receipt BLOB NOT NULL, watermark BLOB NOT NULL, publication BLOB NOT NULL
         )''')
-        db.execute("INSERT INTO main.completion_slot VALUES (1, ?, 'outstanding')", (self._binding,))
+        db.execute("INSERT INTO main.completion_slot VALUES (1, ?, ?, 'outstanding')",
+                   (self._binding, _encode(asdict(original))))
 
     def _state(self, db):
-        slot = db.execute('SELECT binding, state FROM main.completion_slot WHERE singleton = 1').fetchone()
+        slot = db.execute('SELECT binding, original, state FROM main.completion_slot WHERE singleton = 1').fetchone()
         inbox = db.execute(
             'SELECT receipt, watermark, publication FROM main.completion_inbox WHERE singleton = 1',
         ).fetchone()
-        if slot == (self._binding, 'outstanding') and inbox is None:
+        if slot == (self._binding, self._predecessor, 'outstanding') and inbox is None:
             return 'outstanding'
-        if slot == (self._binding, 'settled') and inbox == self._commit:
+        if slot == (self._binding, self._predecessor, 'settled') and inbox == self._commit:
             return 'settled'
         raise ValueError('workspace-completion-store-integrity')
 
@@ -155,13 +171,14 @@ class CompletionStore:
             return merge.Result('unresolved', 'workspace-completion-authorization')
         try:
             with _sqlite_transaction(self._uri, write=True) as db:
-                if self._state(db) == 'settled':
-                    return merge.Result('blocked', 'workspace-completion-already-settled')
+                status = self._state(db)
                 source = self._context.history(selected.context_read, context_admission)
                 if source.state != 'historical':
                     return source
                 if getattr(source.historical_receipt.outcome, self._admission_field) != selected.admission:
                     return merge.Result('blocked', 'workspace-completion-admission')
+                if status == 'settled':
+                    return merge.Result('blocked', 'workspace-completion-already-settled')
                 db.execute('INSERT INTO main.completion_inbox VALUES (1, ?, ?, ?)', self._commit)
                 db.execute("UPDATE main.completion_slot SET state = 'settled' WHERE singleton = 1")
                 if self._state(db) != 'settled':

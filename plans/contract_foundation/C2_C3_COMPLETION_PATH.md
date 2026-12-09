@@ -1,7 +1,8 @@
 # C2/C3当前收口路径
 
 [CT545 r36 Workspace 合并的 Context 来源追溯](../CT545_R36_WORKSPACE_CONTEXT_SOURCE_TRACE.md)
-`in_progress`（有限 C2）。核 BP01 原切点、治理头、声明角色及优先级，并记录实际查询验收输入。
+`accepted`（有限 C2）。核 BP01 原切点、治理头、声明角色及优先级。
+后继把同一次 BP01 受保护披露接入治理头比较和 CT543 角色／优先级比较。
 
 [CT544 r36 Workspace 内容安全决定的持久当前头](../CT544_R36_WORKSPACE_SAFETY_DECISION_HISTORY.md)
 `accepted`（有限 C3）。核内容安全决定的本地提交、历史回放和受保护当前读取。

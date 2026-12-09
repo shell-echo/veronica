@@ -13,7 +13,10 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[2] / 'dispatch_r36'))
 try:
     from dispatch import AuthorityInputs, LINEAGE, Reconciliation, Registry, Request
     from dispatch_preparation import LocalOADRegistry, SourceProofs, source_proof_message, source_read_requests
-    from dispatch_source_access import DISCLOSURE, READER, ReadAdmission, ReadScope, decision_digest, observation_digest
+    from dispatch_source_access import (
+        ADMISSION_ROLES, DISCLOSURE, READER, AdmissionProofs, ReadAdmission, ReadScope,
+        admission_proof_message, decision_digest, observation_digest,
+    )
     from dispatch_trust import TRUST_BINDING, TRUST_CHECKPOINT, VERIFICATION_MATERIAL, TrustBinding, TrustCut
 finally:
     sys.path.pop(0)
@@ -26,6 +29,9 @@ def reference(value):
 class DispatchPreparationTests(unittest.TestCase):
     keys = {'BP03 Authorization Authority': b'fixture-policy-key',
             'Data Handling Authority': b'fixture-handling-key'}
+    admission_keys = {'Lineage Authority': b'fixture-reader-admission-key',
+                      'Data Handling Authority': b'fixture-handling-admission-key',
+                      'BP03 Authorization Authority': b'fixture-oad-admission-key'}
     read_scope = ReadScope(ref(READER, 'Lineage Authority', 'dispatch-reader'), 'dispatch-evidence',
                            'source-proof', 'dispatch-preparation',
                            ref('environment', 'Fixture Environment Owner', 'evaluation'))
@@ -46,6 +52,14 @@ class DispatchPreparationTests(unittest.TestCase):
             ref(VERIFICATION_MATERIAL, owner, 'key-' + label),
             use.boundary, 1, 10,
         ) for label, owner in (('policy', 'BP03 Authorization Authority'), ('handling', 'Data Handling Authority')))
+
+    @classmethod
+    def admission_bindings(cls, use):
+        return tuple(TrustBinding(
+            ref(TRUST_BINDING, 'BP03 Authorization Authority', 'admission-trust-' + owner),
+            ref(VERIFICATION_MATERIAL, owner, 'admission-key-' + owner),
+            use.boundary, 1, 10,
+        ) for owner in cls.admission_keys)
 
     @staticmethod
     def read_trust(binding, now):
@@ -75,7 +89,7 @@ class DispatchPreparationTests(unittest.TestCase):
                              handling.subject, authorization.subject, now, 'allowed', 'authorized', 'allowed')
 
     def prepare(self, *, use=None, verify_source=True, read_trust=True, source_trust=True,
-                read_admission=True, read_scope=True, **changes):
+                read_admission=True, read_scope=True, admission_trust=True, verify_admission=True, **changes):
         use = self.use if use is None else use
         selected = dict(
             operation_ref=reference(use.boundary.operation), operation_kind='capability-invocation',
@@ -90,25 +104,37 @@ class DispatchPreparationTests(unittest.TestCase):
         selected.update(changes)
         inputs = AuthorityInputs(**selected, runtime_status='current', oad_status='current',
                                  grant_status='current', lease_status='current')
-        verify = self.verify_source if verify_source is True else verify_source
+        verify_observation = self.verify_source if verify_source is True else verify_source
+        verify_read = self.verify_source if verify_admission is True else verify_admission
+
+        def verify(owner, material, message, proof):
+            if json.loads(message)['profile'] == 'r36-dispatch-read-attestation-fixture-v1':
+                return verify_read(owner, material, message, proof)
+            return verify_observation(owner, material, message, proof)
+
         read = self.read_trust if read_trust is True else read_trust
         trust = self.trust_bindings(use) if source_trust is True else source_trust
+        read_trust_selection = self.admission_bindings(use) if admission_trust is True else admission_trust
         scope = self.read_scope if read_scope is True else read_scope
         admission = self.read_admission if read_admission is True else read_admission
         registry = LocalOADRegistry(inputs, store=self.store, selected_use=use, source_trust=trust,
-                                    read_trust=read, read_scope=scope, read_admission=admission, verify_source=verify)
+                                    read_trust=read, read_scope=scope, read_admission=admission,
+                                    admission_trust=read_trust_selection,
+                                    verify_source=verify if verify_observation is not None else None)
         request = Request(**selected, command='begin', request_ref='begin/1', idempotency='begin/1',
                           expected_current=None, now=1)
         return registry, request
 
     @classmethod
     def verify_source(cls, owner, material, message, proof):
+        if material == ref(VERIFICATION_MATERIAL, owner, 'admission-key-' + owner):
+            return hmac.compare_digest(hmac.digest(cls.admission_keys[owner], message, 'sha256'), proof)
         label = 'policy' if owner == 'BP03 Authorization Authority' else 'handling'
         if material != ref(VERIFICATION_MATERIAL, owner, 'key-' + label):
             return False
         return hmac.compare_digest(hmac.digest(cls.keys[owner], message, 'sha256'), proof)
 
-    def proved(self, request, arguments=None, *, cuts=None, admissions=None):
+    def proved(self, request, arguments=None, *, cuts=None, admissions=None, admission_cuts=None):
         if arguments is None:
             arguments = self.arguments
         observation = arguments['observed']
@@ -117,11 +143,21 @@ class DispatchPreparationTests(unittest.TestCase):
         if admissions is None:
             reads = source_read_requests(request, observation, self.read_scope)
             admissions = tuple(self.read_admission(read, request.now) for read in reads)
+        if admission_cuts is None:
+            admission_cuts = tuple(self.read_trust(binding, request.now)
+                                   for binding in self.admission_bindings(observation.use))
+        read_proofs = []
+        for admission, owner, source_cut in zip(admissions, self.keys, cuts):
+            tags = [hmac.digest(key, admission_proof_message(admission, role, cut), 'sha256')
+                    for role, cut, key in zip(ADMISSION_ROLES, (*admission_cuts, source_cut),
+                                              (*self.admission_keys.values(), self.keys[owner]))]
+            read_proofs.append(AdmissionProofs(*tags))
         proofs = SourceProofs(
             hmac.digest(self.keys['BP03 Authorization Authority'],
                         source_proof_message(request, observation, 'applicability', cuts[0], admissions[0]), 'sha256'),
             hmac.digest(self.keys['Data Handling Authority'],
                         source_proof_message(request, observation, 'handling', cuts[1], admissions[1]), 'sha256'),
+            tuple(read_proofs),
         )
         return arguments | {'source_proofs': proofs}
 
@@ -148,7 +184,8 @@ class DispatchPreparationTests(unittest.TestCase):
             (replace(proofs, handling=b''), 'dispatch-source-proof-unavailable'),
             (replace(proofs, applicability=b'wrong'), 'dispatch-source-proof-unverified'),
             (replace(proofs, handling=b'wrong'), 'dispatch-source-proof-unverified'),
-            (SourceProofs(proofs.handling, proofs.applicability), 'dispatch-source-proof-unverified'),
+            (replace(proofs, applicability=proofs.handling, handling=proofs.applicability),
+             'dispatch-source-proof-unverified'),
         ):
             with self.subTest(reason=reason, evidence=evidence):
                 result = registry.begin(request, **(valid | {'source_proofs': evidence}))
@@ -218,7 +255,7 @@ class DispatchPreparationTests(unittest.TestCase):
                 self.assertEqual((registry.knowledge(), self.local.snapshot()), before)
 
                 rotate_during_verification = False
-                self.assertEqual(registry.begin(request, **original).reason, 'dispatch-source-proof-unverified')
+                self.assertEqual(registry.begin(request, **original).reason, 'dispatch-read-proof-unverified')
                 self.assertEqual((registry.knowledge(), self.local.snapshot()), before)
                 refreshed = self.proved(request, cuts=tuple(read(binding, request.now) for binding in selected))
                 self.assertTrue(registry.begin(request, **refreshed).attempt_created)
@@ -228,7 +265,8 @@ class DispatchPreparationTests(unittest.TestCase):
 
         def read(binding, now):
             nonlocal calls
-            calls += 1
+            if binding.reference.identity.local_identity.startswith('trust-'):
+                calls += 1
             cut = self.read_trust(binding, now)
             if calls == 4:
                 return replace(cut, binding=replace(binding, valid_from=True))
@@ -278,6 +316,59 @@ class DispatchPreparationTests(unittest.TestCase):
                     self.assertEqual(result.reason, 'dispatch-source-read-unavailable')
                     self.assertEqual((registry.knowledge(), self.local.snapshot()), before)
                     self.assertEqual(verification_calls, [])
+
+    def test_each_read_authority_must_attest_before_source_verification(self):
+        source_calls = []
+
+        def verify_observation(*values):
+            source_calls.append(values[0])
+            return self.verify_source(*values)
+
+        registry, request = self.prepare(verify_source=verify_observation)
+        valid = self.proved(request)
+        proofs = valid['source_proofs']
+        before = registry.knowledge(), self.local.snapshot()
+        for index, bundle in enumerate(proofs.admissions):
+            other_bundle = proofs.admissions[1 - index]
+            for role in ADMISSION_ROLES:
+                for tag, reason in ((b'', 'dispatch-read-proof-unavailable'),
+                                    (getattr(other_bundle, role), 'dispatch-read-proof-unverified')):
+                    with self.subTest(index=index, role=role, reason=reason):
+                        admissions = list(proofs.admissions)
+                        admissions[index] = replace(bundle, **{role: tag})
+                        altered = replace(proofs, admissions=tuple(admissions))
+                        result = registry.begin(request, **(valid | {'source_proofs': altered}))
+                        self.assertEqual(result.reason, reason)
+                        self.assertFalse(result.attempt_created)
+                        self.assertEqual((registry.knowledge(), self.local.snapshot()), before)
+                        self.assertEqual(source_calls, [])
+
+        self.assertTrue(registry.begin(request, **valid).attempt_created)
+        self.assertEqual(source_calls, list(self.keys))
+
+    def test_read_attestation_requires_independent_current_trust_on_both_reads(self):
+        selected = self.admission_bindings(self.use)
+        for binding in selected:
+            with self.subTest(owner=binding.material.issuer):
+                changed = False
+
+                def read(lookup, now):
+                    cut = self.read_trust(lookup, now)
+                    return replace(cut, disposition='revoked') if lookup == binding and changed else cut
+
+                def verify_read(owner, material, message, proof):
+                    nonlocal changed
+                    verified = self.verify_source(owner, material, message, proof)
+                    if material == binding.material:
+                        changed = True
+                    return verified
+
+                registry, request = self.prepare(read_trust=read, verify_admission=verify_read)
+                valid = self.proved(request)
+                before = registry.knowledge(), self.local.snapshot()
+                self.assertEqual(registry.begin(request, **valid).reason, 'dispatch-read-trust-changed')
+                self.assertEqual(registry.begin(request, **valid).reason, 'dispatch-read-trust-unavailable')
+                self.assertEqual((registry.knowledge(), self.local.snapshot()), before)
 
     def test_read_admission_cannot_reuse_operation_or_other_read_decisions(self):
         observed = self.arguments['observed']
@@ -352,7 +443,7 @@ class DispatchPreparationTests(unittest.TestCase):
         before = registry.knowledge(), self.local.snapshot()
         self.assertEqual(registry.begin(request, **valid).reason, 'dispatch-source-read-changed')
         during_verification = False
-        self.assertEqual(registry.begin(request, **valid).reason, 'dispatch-source-proof-unverified')
+        self.assertEqual(registry.begin(request, **valid).reason, 'dispatch-read-proof-unverified')
         self.assertEqual((registry.knowledge(), self.local.snapshot()), before)
         reads = source_read_requests(request, self.arguments['observed'], self.read_scope)
         admitted = tuple(read(item, request.now) for item in reads)
@@ -370,7 +461,7 @@ class DispatchPreparationTests(unittest.TestCase):
 
         result = registry.begin(request, **(valid | {'expected_observation': drifted, 'observed': drifted}))
 
-        self.assertEqual(result.reason, 'dispatch-source-proof-unverified')
+        self.assertEqual(result.reason, 'dispatch-read-proof-unverified')
         self.assertFalse(result.attempt_created)
         self.assertEqual((registry.knowledge(), self.local.snapshot()), before)
 
@@ -600,7 +691,7 @@ class DispatchPreparationTests(unittest.TestCase):
         self.assertFalse(rejected.attempt_created)
         self.assertEqual((registry.knowledge(), self.local.snapshot()), before)
         first_proofs = self.proved(request)
-        self.assertEqual(registry.begin(retry, **first_proofs).reason, 'dispatch-source-proof-unverified')
+        self.assertEqual(registry.begin(retry, **first_proofs).reason, 'dispatch-read-proof-unverified')
         self.assertEqual((registry.knowledge(), self.local.snapshot()), before)
         self.assertTrue(registry.begin(retry, **self.proved(retry)).attempt_created)
 

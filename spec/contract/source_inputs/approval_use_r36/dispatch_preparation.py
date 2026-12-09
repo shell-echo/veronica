@@ -37,6 +37,7 @@ def source_read_requests(request, observation, scope):
 class SourceProofs:
     applicability: bytes
     handling: bytes
+    admissions: tuple[dispatch_source_access.AdmissionProofs, ...] = ()
 
 
 def source_proof_message(request, observation, role, trust_cut, admission):
@@ -48,7 +49,7 @@ def source_proof_message(request, observation, role, trust_cut, admission):
     else:
         raise ValueError('dispatch-source-proof-role')
     data = {
-        'profile': 'r36-dispatch-source-proof-fixture-v3',
+        'profile': 'r36-dispatch-source-proof-fixture-v4',
         'role': role,
         'request_digest': _request_digest(request),
         'use': asdict(observation.use),
@@ -64,7 +65,7 @@ class LocalOADRegistry(Registry):
     """Check the selected OAD before recording each fresh capability attempt."""
 
     def __init__(self, inputs, *, store, selected_use, source_trust=None, read_trust=None,
-                 read_scope=None, read_admission=None, verify_source=None):
+                 read_scope=None, read_admission=None, admission_trust=None, verify_source=None):
         super().__init__(inputs)
         if type(store) is not ReservationStore or not consumer.valid_use(selected_use):
             raise ValueError('typed-local-oad-selection')
@@ -74,6 +75,7 @@ class LocalOADRegistry(Registry):
         self._read_trust = read_trust
         self._read_scope = read_scope
         self._read_admission = read_admission
+        self._admission_trust = admission_trust
         self._verify_source = verify_source
         self._checking_sources = False
 
@@ -138,11 +140,8 @@ class LocalOADRegistry(Registry):
         if (not callable(self._read_trust)
                 or not dispatch_trust.valid_selection(self._source_trust, observed.use.boundary)):
             return 'dispatch-source-trust-unavailable'
-        try:
-            cuts = self._trust_cuts(request.now)
-        except (LookupError, OSError, ValueError):
-            return 'dispatch-source-trust-unavailable'
-        if None in cuts:
+        cuts = self._trust_cuts(self._source_trust, request.now)
+        if cuts is None:
             return 'dispatch-source-trust-unavailable'
         if not callable(self._read_admission) or not dispatch_source_access.valid_scope(self._read_scope):
             return 'dispatch-source-read-unavailable'
@@ -156,6 +155,17 @@ class LocalOADRegistry(Registry):
             return 'dispatch-source-read-unavailable'
         if not dispatch_source_access.distinct_admissions(admissions):
             return 'dispatch-source-read-unavailable'
+        if not dispatch_source_access.valid_proofs(source_proofs.admissions):
+            return 'dispatch-read-proof-unavailable'
+        if not dispatch_trust.valid_bindings(self._admission_trust, observed.use.boundary,
+                                            dispatch_source_access.ADMISSION_OWNERS):
+            return 'dispatch-read-trust-unavailable'
+        admission_cuts = self._trust_cuts(self._admission_trust, request.now)
+        if admission_cuts is None:
+            return 'dispatch-read-trust-unavailable'
+        problem = self._admission_proof_problem(admissions, source_proofs.admissions, admission_cuts, cuts)
+        if problem is not None:
+            return problem
         try:
             for (role, owner), cut, admission in zip(dispatch_trust.SOURCE_ROLES, cuts, admissions):
                 message = source_proof_message(request, observed, role, cut, admission)
@@ -169,16 +179,31 @@ class LocalOADRegistry(Registry):
             reads_stable = False
         if not reads_stable:
             return 'dispatch-source-read-changed'
-        try:
-            stable = self._trust_cuts(request.now) == cuts
-        except (LookupError, OSError, ValueError):
-            stable = False
-        if not stable:
+        if self._trust_cuts(self._admission_trust, request.now) != admission_cuts:
+            return 'dispatch-read-trust-changed'
+        if self._trust_cuts(self._source_trust, request.now) != cuts:
             return 'dispatch-source-trust-changed'
         return None
 
-    def _trust_cuts(self, now):
-        return tuple(dispatch_trust.read_current(binding, now, self._read_trust) for binding in self._source_trust)
+    def _admission_proof_problem(self, admissions, proofs, admission_cuts, source_cuts):
+        for admission, tags, source_cut in zip(admissions, proofs, source_cuts):
+            for role, cut in zip(dispatch_source_access.ADMISSION_ROLES, (*admission_cuts, source_cut)):
+                material = cut.binding.material
+                try:
+                    message = dispatch_source_access.admission_proof_message(admission, role, cut)
+                    verified = self._verify_source(material.issuer, material, message, getattr(tags, role))
+                except (LookupError, OSError, ValueError):
+                    return 'dispatch-read-proof-unavailable'
+                if verified is not True:
+                    return 'dispatch-read-proof-unverified'
+        return None
+
+    def _trust_cuts(self, bindings, now):
+        try:
+            cuts = tuple(dispatch_trust.read_current(binding, now, self._read_trust) for binding in bindings)
+        except (LookupError, OSError, ValueError):
+            return None
+        return cuts if None not in cuts else None
 
     def _read_admissions(self, reads, now, observed):
         return tuple(dispatch_source_access.read_current(

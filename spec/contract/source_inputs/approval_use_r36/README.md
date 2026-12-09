@@ -271,12 +271,23 @@ and dispatch request digest. Each admission carries a current Lineage reader
 observation, its own read Handling and final OAD, and the original owner's
 disclosure observation. Each decision digest covers the exact read request,
 outcome, and predecessor, and each current observation covers its decision and
-the request tick. Both admissions must pass before a v3 source proof is
+the request tick. Both admissions must pass before a v4 source proof is
 verified. The proof binds its corresponding admission, and the registry rereads
 both admissions before recording the attempt. The app must provide authentic
 admission evidence and enforce protected disclosure at the source.
 
 [CT532](../../../../plans/CT532_R36_DISPATCH_SOURCE_READ_ADMISSION.md)
+
+Select `admission_trust` independently for Lineage, the Data Handling
+Authority and BP03, in that order. Pass two `AdmissionProofs` bundles with
+`SourceProofs`, one for each read. Each bundle covers the reader, read Handling,
+read OAD, and original owner's disclosure separately. The disclosure uses the
+trust binding for that original owner. The registry verifies all eight proofs
+using the selected current trust cuts before verifying the two source proofs.
+It rereads the admission and source trust cuts before recording an attempt.
+The tests use separate fixture HMAC keys and the same verification adapter.
+
+[CT533](../../../../plans/CT533_R36_DISPATCH_READ_ATTESTATIONS.md)
 
 The journal checks its original dispatch and retry premises before consulting
 the local store. Missing observations, a changed selection, a blocked local

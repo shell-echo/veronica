@@ -40,12 +40,14 @@ def _valid_binding(binding, boundary, owner):
 
 
 def valid_selection(bindings, boundary):
-    if type(bindings) is not tuple or len(bindings) != len(SOURCE_ROLES):
+    return valid_bindings(bindings, boundary, tuple(owner for _, owner in SOURCE_ROLES))
+
+
+def valid_bindings(bindings, boundary, owners):
+    if type(bindings) is not tuple or len(bindings) != len(owners):
         return False
-    for binding, (_, owner) in zip(bindings, SOURCE_ROLES):
-        if not _valid_binding(binding, boundary, owner):
-            return False
-    return bindings[0].reference.identity != bindings[1].reference.identity
+    return (all(_valid_binding(binding, boundary, owner) for binding, owner in zip(bindings, owners))
+            and len({binding.reference.identity for binding in bindings}) == len(bindings))
 
 
 def read_current(binding, now, read_trust):

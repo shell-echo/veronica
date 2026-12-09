@@ -11,6 +11,8 @@ from consumer import HANDLING, HANDLING_AUTHORITY
 
 READER = 'dispatch-fixture-reader'
 DISCLOSURE = 'dispatch-fixture-source-disclosure'
+ADMISSION_OWNERS = ('Lineage Authority', HANDLING_AUTHORITY, a.AUTHORIZATION)
+ADMISSION_ROLES = ('reader', 'handling', 'authorization', 'disclosure')
 
 
 @dataclass(frozen=True)
@@ -46,6 +48,42 @@ class ReadAdmission:
     disclosure_outcome: str
 
 
+@dataclass(frozen=True)
+class AdmissionProofs:
+    reader: bytes
+    handling: bytes
+    authorization: bytes
+    disclosure: bytes
+
+
+def valid_proofs(proofs):
+    return (type(proofs) is tuple and len(proofs) == 2
+            and all(type(bundle) is AdmissionProofs and all(type(getattr(bundle, role)) is bytes
+                    and getattr(bundle, role) for role in ADMISSION_ROLES) for bundle in proofs))
+
+
+def admission_proof_message(admission, role, trust_cut):
+    """Encode only the selected authority's assertion and its read context."""
+    if role not in ADMISSION_ROLES:
+        raise ValueError('dispatch-read-proof-role')
+    predecessors = {
+        'reader': None,
+        'handling': admission.reader.observation,
+        'authorization': admission.authorized_handling,
+        'disclosure': admission.disclosed_authorization,
+    }
+    predecessor = predecessors[role]
+    return _encode('r36-dispatch-read-attestation-fixture-v1', {
+        'role': role,
+        'request': asdict(admission.request),
+        'observation': asdict(getattr(admission, role)),
+        'observed_at': admission.observed_at,
+        'outcome': getattr(admission, role + '_outcome', None),
+        'predecessor': asdict(predecessor) if predecessor is not None else None,
+        'trust_cut': asdict(trust_cut),
+    })
+
+
 def valid_scope(scope):
     return (
         type(scope) is ReadScope and a._ref(scope.reader, 'Lineage Authority', READER)
@@ -63,10 +101,13 @@ def _matches_request(observed, request):
     )
 
 
+def _encode(profile, content):
+    return json.dumps({'profile': profile, **content}, ensure_ascii=False, sort_keys=True,
+                      separators=(',', ':')).encode('utf-8')
+
+
 def _digest(profile, content):
-    raw = json.dumps({'profile': profile, **content}, ensure_ascii=False, sort_keys=True,
-                     separators=(',', ':')).encode('utf-8')
-    return 'sha256:' + hashlib.sha256(raw).hexdigest()
+    return 'sha256:' + hashlib.sha256(_encode(profile, content)).hexdigest()
 
 
 def _reference_content(reference):

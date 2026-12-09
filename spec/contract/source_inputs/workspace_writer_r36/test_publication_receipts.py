@@ -176,7 +176,10 @@ class PublicationReceiptTests(unittest.TestCase):
         self.assertEqual(self.knowledge(name, publication).outcome, 'succeeded')
         altered = replace(success, outcome='failed')
         self.observations.add(altered)
-        self.assertEqual(self.append(name, altered).state, 'blocked')
+        authorization = self.fixture.authorization(name, 'publication', altered)
+        changed_authorization = replace(authorization, decision=replace(authorization.decision, revision='r2'))
+        self.fixture.authorizations.add(changed_authorization)
+        self.assertEqual(self.journal(name).record_acknowledgement(altered, changed_authorization).state, 'blocked')
         self.assertEqual(self.knowledge(name, publication).outcome, 'succeeded')
         self.assertEqual(self.append(name, failure).state, 'recorded')
         self.assertEqual(self.knowledge(name, publication),
@@ -309,14 +312,17 @@ class PublicationReceiptTests(unittest.TestCase):
         receipt = self.receipt(original)
         self.assertEqual(self.append(name, receipt).state, 'recorded')
         other = self.receipt(original, identity='another-confirmation')
+        conflict = replace(receipt, outcome='failed')
+        self.observations.add(conflict)
         journal = self.journal(name)
         query = self.knowledge_read(name, original)
         for used in (self.fixture.authorization(name, 'publication', later).decision,
                      self.fixture.authorization(name, 'publication', receipt).decision):
-            authorization = replace(self.fixture.authorization(name, 'publication', other), decision=used)
-            self.fixture.authorizations.add(authorization)
-            self.assertEqual(journal.record_acknowledgement(other, authorization).reason,
-                             'workspace-publication-acknowledgement-authority')
+            for candidate in (other, conflict):
+                authorization = replace(self.fixture.authorization(name, 'publication', candidate), decision=used)
+                self.fixture.authorizations.add(authorization)
+                self.assertEqual(journal.record_acknowledgement(candidate, authorization).reason,
+                                 'workspace-publication-acknowledgement-authority')
             changed = replace(query, authorization=used)
             self.reads.add(changed)
             self.assertIsNone(journal.publication_knowledge(changed))

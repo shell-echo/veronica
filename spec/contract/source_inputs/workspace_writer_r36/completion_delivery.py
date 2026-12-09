@@ -411,9 +411,8 @@ class CompletionDeliveryStore:
                     return merge.Result('unresolved', 'workspace-publication-acknowledgement-observation')
                 self._selected(db)
                 prior = self._duplicate(db, 'acknowledgement', self._publication_writer, receipt)
-                if prior is not None and prior.state == 'blocked':
-                    return prior
-                if self._stored_decision_reused(db, authorization.decision, acknowledgement_id=receipt.identity):
+                replay_identity = receipt.identity if prior is not None and prior.state == 'historical' else None
+                if self._stored_decision_reused(db, authorization.decision, acknowledgement_id=replay_identity):
                     return merge.Result('unresolved', 'workspace-publication-acknowledgement-authority')
                 if prior is not None:
                     return prior

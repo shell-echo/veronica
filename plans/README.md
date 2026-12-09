@@ -1,5 +1,8 @@
 # 实施切片计划索引
 
+[CT540 r36 Workspace 合并的 Handling 谓词](CT540_R36_WORKSPACE_HANDLING_PREDICATES.md)
+`in_progress`（有限 C3）。核适用原谓词与相同分类覆盖，以及拒绝与未知结果。
+
 [CT539 r36 Workspace 合并的 Handling 分类覆盖](CT539_R36_WORKSPACE_HANDLING_COVERAGE.md)
 `accepted`（有限 C3）。核同一次合并的当次表示、环境和逐贡献分类覆盖。
 

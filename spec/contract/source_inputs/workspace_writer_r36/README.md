@@ -83,9 +83,17 @@ pending endpoint action. Missing, stale and mismatched observations stop the
 positive comparison.
 
 The fixture takes the classification requirement and policy order from the
-selection. Class registry lookup, classification evidence, other applicable
-Handling predicates, issuer authentication and protected reads require their
-original sources and validation.
+selection. Privacy, lifecycle, export, and applicable content-safety each
+bind their selected rule, exact original decision and source cut. Each current
+observation covers the same ordered classifications, representation,
+destination, environment and action. The optional content-safety slot retains
+its selected rule when it is explicitly inapplicable in the fixture.
+
+The comparison checks the Handling body and outcome against its digest before
+interpreting a denial. A complete, current, consistent denial blocks the
+comparison. Incomplete or conflicting evidence yields an unresolved result.
+Class registry lookup, classification evidence, original rule evaluation,
+issuer authentication and protected reads require their corresponding sources.
 
 Run the finite tests from the repository root using the existing CPython 3.13
 environment and default assertion mode.
@@ -105,4 +113,4 @@ raise SystemExit(not unittest.TextTestRunner(verbosity=2).run(suite).wasSuccessf
 '
 ```
 
-[CT536](../../../../plans/CT536_R36_WORKSPACE_MERGE_ADMISSIONS.md) · [CT537](../../../../plans/CT537_R36_WORKSPACE_ENDPOINT_ORDER.md) · [CT538](../../../../plans/CT538_R36_WORKSPACE_MERGE_PRECONDITIONS.md) · [CT539](../../../../plans/CT539_R36_WORKSPACE_HANDLING_COVERAGE.md)
+[CT536](../../../../plans/CT536_R36_WORKSPACE_MERGE_ADMISSIONS.md) · [CT537](../../../../plans/CT537_R36_WORKSPACE_ENDPOINT_ORDER.md) · [CT538](../../../../plans/CT538_R36_WORKSPACE_MERGE_PRECONDITIONS.md) · [CT539](../../../../plans/CT539_R36_WORKSPACE_HANDLING_COVERAGE.md) · [CT540](../../../../plans/CT540_R36_WORKSPACE_HANDLING_PREDICATES.md)

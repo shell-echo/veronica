@@ -31,7 +31,7 @@ class MergePreconditionsTests(unittest.TestCase):
             self.action, self.context, 'current', 'current', 'complete', 'current', 'allowed', 'current', 'compatible',
         )
 
-    def prepare_handling(self, request):
+    def prepare_handling(self, request, *, content_safety=True, handling_outcome='allowed', outcomes=None):
         classes = tuple(Identity('DataClassRef', 'Data Class Registry', identity)
                         for identity in ('restricted', 'retained'))
         coverage = tuple(handling.Coverage(cut, tuple(handling.ClassifiedSource(
@@ -40,15 +40,36 @@ class MergePreconditionsTests(unittest.TestCase):
         self.handling_selection = handling.HandlingRequest(
             request, 'merge-content', request.workspace,
             fixtures.ref('Environment Authority', 'EnvironmentRevision', 'merge-environment'),
-            fixtures.ref(merge.HANDLING, 'DataHandlingPolicyRevision', 'merge-handling-policy'), coverage,
+            fixtures.ref(merge.HANDLING, 'DataHandlingPolicyRevision', 'merge-handling-policy'), coverage, (),
         )
+        selected, observations = [], []
+        for role in ('privacy', 'lifecycle', 'export', 'content-safety'):
+            owner = f'{role} authority fixture'
+            rule = fixtures.ref(owner, 'HandlingPredicateRule', role + '-rule')
+            if role == 'content-safety' and not content_safety:
+                selected.append(handling.PredicateSelection(role, rule, None))
+                observations.append(None)
+                continue
+            outcome = (outcomes or {}).get(role, 'allowed')
+            source = fixtures.source(owner, 'HandlingPredicateDecision', role + '-decision')
+            source = replace(source, subject=replace(source.subject, digest=handling.predicate_digest(
+                self.handling_selection, role, rule, outcome,
+            )))
+            choice = handling.PredicateSelection(role, rule, source)
+            selected.append(choice)
+            observations.append(handling.PredicateObservation(
+                choice, self.action, self.handling_selection.representation, self.handling_selection.destination,
+                self.handling_selection.environment, coverage, 'current', outcome,
+            ))
+        self.handling_selection = replace(self.handling_selection, predicates=tuple(selected))
+        self.handling_predicates = tuple(observations)
         self.classifications = tuple(handling.ClassificationObservation(
             item, entry.source, self.handling_selection.representation, self.action, 'current', 'classified',
         ) for entry in coverage for item in entry.classifications)
         position = self.positions['handling']
         source = self.sources[position]
         source = replace(source, subject=replace(source.subject, digest=handling.handling_digest(
-            self.handling_selection, 'allowed',
+            self.handling_selection, handling_outcome,
         )))
         self.sources = self.sources[:position] + (source,) + self.sources[position + 1:]
         self.authorization = model.AuthorizationSelection(
@@ -72,7 +93,7 @@ class MergePreconditionsTests(unittest.TestCase):
             self.sources[self.positions['approval']],
         ),) + self.predicates[credential + 1:]
         self.predicates = self.predicates[:position] + (model.HandlingObservation(
-            source, self.action, 'current', 'allowed', self.handling_selection,
+            source, self.action, 'current', handling_outcome, self.handling_selection,
         ),) + self.predicates[position + 1:]
 
     def without_credential(self, sources):
@@ -107,7 +128,8 @@ class MergePreconditionsTests(unittest.TestCase):
         options = dict(fence=self.endpoint.fence, installations=self.endpoint.installations,
                        authorization=self.authorization, decision=self.decision, applicability=self.applicability,
                        predicates=self.predicates, context=self.context, context_observation=self.context_observation,
-                       handling_selection=self.handling_selection, classifications=self.classifications)
+                       handling_selection=self.handling_selection, classifications=self.classifications,
+                       handling_predicates=self.handling_predicates)
         options.update(changes)
         records = self.records if admission_records is None else admission_records
         result = model.compare_merge_action(self.action, self.action, *records, **options)
@@ -183,11 +205,77 @@ class MergePreconditionsTests(unittest.TestCase):
                 result = self.compare(classifications=(replace(first, **change), *rest))
                 self.assertEqual((result.state, result.reason), ('unresolved', 'workspace-classification-observation'))
 
+    def test_each_applicable_predicate_requires_the_same_ordered_classification_coverage(self):
+        for index, role in enumerate(('privacy', 'lifecycle', 'export', 'content-safety')):
+            observation = self.handling_predicates[index]
+            first, second = observation.coverage
+            classification, *rest = first.classifications
+            altered = replace(classification, outputs=classification.outputs[::-1])
+            for changed in (None, replace(observation, coverage=(first,)),
+                            replace(observation, coverage=(second, first)),
+                            replace(observation, coverage=(replace(first, classifications=(altered, *rest)), second))):
+                with self.subTest(role=role, changed=changed):
+                    inputs = (*self.handling_predicates[:index], changed, *self.handling_predicates[index + 1:])
+                    result = self.compare(handling_predicates=inputs)
+                    self.assertEqual((result.state, result.reason), ('unresolved', f'workspace-handling-{role}'))
+
+    def test_predicate_must_match_its_original_rule_cut_action_and_scope(self):
+        first, *rest = self.handling_predicates
+        selected = first.selection
+        for change in (
+            dict(selection=replace(selected, rule=replace(selected.rule, revision='old'))),
+            dict(selection=replace(selected, source=replace(selected.source, cut=replace(selected.source.cut, revision='old')))),
+            dict(action=replace(self.action, sequence=self.action.sequence - 1)),
+            dict(destination=replace(first.destination, revision='past')),
+            dict(environment=replace(first.environment, revision='past')),
+            dict(representation='another'), dict(state='stale'), dict(outcome='denied'),
+        ):
+            with self.subTest(change=change):
+                result = self.compare(handling_predicates=(replace(first, **change), *rest))
+                self.assertEqual((result.state, result.reason), ('unresolved', 'workspace-handling-privacy'))
+
+    def test_content_safety_exclusion_requires_its_explicit_selected_rule(self):
+        included = self.handling_predicates[-1]
+        self.prepare_handling(self.action.merge.request, content_safety=False)
+        self.assertEqual(self.compare().state, 'revalidated')
+        self.assertEqual(self.compare(handling_predicates=(*self.handling_predicates[:-1], included)).reason,
+                         'workspace-handling-content-safety')
+        selected = self.handling_selection
+        incomplete = replace(selected, predicates=selected.predicates[:-1])
+        self.assertEqual(self.compare_handling(incomplete, handling_selection=incomplete).reason,
+                         'workspace-handling-selection')
+
+    def test_confirmed_handling_denial_requires_exact_body_and_current_evidence(self):
+        for role in ('privacy', 'lifecycle', 'export', 'content-safety'):
+            with self.subTest(role=role):
+                self.prepare_handling(self.action.merge.request, handling_outcome='denied', outcomes={role: 'denied'})
+                result = self.compare()
+                self.assertEqual((result.state, result.reason), ('blocked', 'workspace-predicate-handling'))
+                conflicting = replace(self.handling_selection, environment=replace(self.handling_selection.environment,
+                                                                                  revision='other'))
+                result = self.compare_handling(conflicting)
+                self.assertEqual((result.state, result.reason), ('unresolved', 'workspace-handling-content'))
+                self.assertEqual(self.compare(handling_predicates=None).state, 'unresolved')
+                self.assertEqual(self.compare(classifications=None).state, 'unresolved')
+
+    def test_disagreement_or_unknown_in_predicates_cannot_confirm_a_handling_outcome(self):
+        for outcome, predicates, reason in (
+            ('denied', {}, 'workspace-handling-outcome-conflict'),
+            ('allowed', {'privacy': 'denied'}, 'workspace-handling-outcome-conflict'),
+            ('denied', {'privacy': 'denied', 'export': 'unresolved'}, 'workspace-handling-export'),
+            ('allowed', {'export': 'unresolved'}, 'workspace-handling-export'),
+            ('unresolved', {}, 'workspace-predicate-handling'),
+        ):
+            with self.subTest(outcome=outcome, predicates=predicates):
+                self.prepare_handling(self.action.merge.request, handling_outcome=outcome, outcomes=predicates)
+                result = self.compare()
+                self.assertEqual((result.state, result.reason), ('unresolved', reason))
+
     def test_missing_denied_or_stale_predicates_independently_stop_the_same_action(self):
         for role, index in self.positions.items():
             valid = self.predicates[index]
             for changed, state in (
-                (None, 'unresolved'), (replace(valid, outcome='denied'), 'blocked'),
+                (None, 'unresolved'), (replace(valid, outcome='denied'), 'unresolved' if role == 'handling' else 'blocked'),
                 (replace(valid, outcome='unresolved'), 'unresolved'), (replace(valid, state='stale'), 'unresolved'),
                 (replace(valid, source=replace(valid.source, cut=replace(valid.source.cut, revision='old'))),
                  'unresolved'),
@@ -196,7 +284,9 @@ class MergePreconditionsTests(unittest.TestCase):
                 with self.subTest(role=role, changed=changed):
                     observed = self.predicates[:index] + (changed,) + self.predicates[index + 1:]
                     result = self.compare(predicates=observed)
-                    self.assertEqual((result.state, result.reason), (state, 'workspace-predicate-' + role))
+                    reason = ('workspace-handling-content' if role == 'handling' and changed is not None
+                              and changed.outcome != valid.outcome else 'workspace-predicate-' + role)
+                    self.assertEqual((result.state, result.reason), (state, reason))
 
     def test_final_oad_requires_current_original_decision_for_the_exact_action(self):
         for decision, reason in (

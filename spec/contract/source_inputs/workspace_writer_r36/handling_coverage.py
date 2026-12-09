@@ -1,4 +1,4 @@
-"""Compare selected classification coverage for one Workspace merge fixture."""
+"""Compare the selected Handling inputs for one Workspace merge fixture."""
 
 from dataclasses import asdict, dataclass
 import hashlib
@@ -9,6 +9,8 @@ from . import merge_admissions as merge
 
 
 CLASSIFIER = 'Data Classification Authority'
+PREDICATE_ROLES = ('privacy', 'lifecycle', 'export', 'content-safety')
+OUTCOMES = ('allowed', 'denied', 'unresolved')
 
 
 @dataclass(frozen=True)
@@ -24,6 +26,13 @@ class Coverage:
 
 
 @dataclass(frozen=True)
+class PredicateSelection:
+    role: str
+    rule: merge.Ref
+    source: merge.Source | None
+
+
+@dataclass(frozen=True)
 class HandlingRequest:
     merge_request: merge.MergeRequest
     representation: str
@@ -31,6 +40,7 @@ class HandlingRequest:
     environment: merge.Ref
     policy: merge.Ref
     coverage: tuple
+    predicates: tuple
 
 
 @dataclass(frozen=True)
@@ -39,6 +49,18 @@ class ClassificationObservation:
     source: merge.Ref
     representation: str
     action: endpoint.ActionObservation
+    state: str
+    outcome: str
+
+
+@dataclass(frozen=True)
+class PredicateObservation:
+    selection: PredicateSelection
+    action: endpoint.ActionObservation
+    representation: str
+    destination: merge.Ref
+    environment: merge.Ref
+    coverage: tuple
     state: str
     outcome: str
 
@@ -62,13 +84,33 @@ def _coverage(value):
     )
 
 
+def _predicate(value, role):
+    if (type(value) is not PredicateSelection or type(value.role) is not str or value.role != role
+            or not merge._ref(value.rule, kind='HandlingPredicateRule')):
+        return False
+    if value.source is None:
+        return role == 'content-safety'
+    if type(value.source) is not merge.Source or not merge._ref(value.source.subject, kind='HandlingPredicateDecision'):
+        return False
+    return merge._source(value.source, value.source.subject.issuer, 'HandlingPredicateDecision')
+
+
+def _predicate_selections(values):
+    if (type(values) is not tuple or len(values) != len(PREDICATE_ROLES)
+            or not all(_predicate(value, role) for value, role in zip(values, PREDICATE_ROLES))):
+        return False
+    identities = tuple(value.source.subject.identity for value in values if value.source is not None)
+    return len(set(identities)) == len(identities)
+
+
 def _request(value, request):
     if (type(value) is not HandlingRequest or not merge._request(value.merge_request)
             or value.merge_request != request or not merge._canonical_text(value.representation)
             or not merge._ref(value.destination, merge.CONTEXT, 'Workspace')
             or value.destination != request.workspace or not merge._ref(value.environment, kind='EnvironmentRevision')
             or not merge._ref(value.policy, kind='DataHandlingPolicyRevision')
-            or type(value.coverage) is not tuple or not all(_coverage(item) for item in value.coverage)):
+            or type(value.coverage) is not tuple or not all(_coverage(item) for item in value.coverage)
+            or not _predicate_selections(value.predicates)):
         return False
     sources = tuple(item.source for item in value.coverage)
     decisions = tuple(binding.decision.subject.identity for item in value.coverage for binding in item.classifications)
@@ -76,21 +118,31 @@ def _request(value, request):
             and len(set(decisions)) == len(decisions))
 
 
-def handling_digest(request, outcome):
-    """Digest the immutable fixture body independently of any consuming endpoint observation."""
-    content = dict(request=asdict(request), outcome=outcome)
+def _digest(content):
     raw = json.dumps(content, ensure_ascii=False, sort_keys=True, separators=(',', ':')).encode('utf-8')
     return 'sha256:' + hashlib.sha256(raw).hexdigest()
 
 
-def compare_coverage(action, *, selection, handling, content, outcome, observations):
-    request = action.merge.request
-    if not _request(selection, request):
-        return merge.Result('unresolved', 'workspace-handling-selection')
-    if (not _request(content, request) or content != selection
-            or handling.subject.digest != handling_digest(content, outcome)):
-        return merge.Result('unresolved', 'workspace-handling-content')
-    expected = tuple((item.source, classification) for item in selection.coverage
+def handling_digest(request, outcome):
+    """Digest the immutable fixture body independently of any consuming endpoint observation."""
+    return _digest(dict(request=asdict(request), outcome=outcome))
+
+
+def predicate_digest(request, role, rule, outcome):
+    """Bind an upstream predicate's own scope and coverage without downstream references."""
+    return _digest(dict(
+        role=role, rule=asdict(rule), outcome=outcome, merge_request=asdict(request.merge_request),
+        representation=request.representation, destination=asdict(request.destination),
+        environment=asdict(request.environment), coverage=[asdict(item) for item in request.coverage],
+    ))
+
+
+def _at_action(observed, action):
+    return endpoint._action(observed, 'pending') and observed.receipt is None and observed == action
+
+
+def _compare_classifications(action, request, observations):
+    expected = tuple((item.source, classification) for item in request.coverage
                      for classification in item.classifications)
     if type(observations) is not tuple or len(observations) != len(expected):
         return merge.Result('unresolved', 'workspace-classification-coverage')
@@ -98,10 +150,51 @@ def compare_coverage(action, *, selection, handling, content, outcome, observati
         if (type(observed) is not ClassificationObservation or not _classification(observed.classification)
                 or observed.classification != classification or not merge._ref(observed.source, merge.CONTEXT, 'WorkspaceSourceCut')
                 or observed.source != source or not merge._canonical_text(observed.representation)
-                or observed.representation != selection.representation
-                or not endpoint._action(observed.action, 'pending') or observed.action.receipt is not None
-                or observed.action != action
+                or observed.representation != request.representation or not _at_action(observed.action, action)
                 or type(observed.state) is not str or observed.state != 'current'
                 or type(observed.outcome) is not str or observed.outcome != 'classified'):
             return merge.Result('unresolved', 'workspace-classification-observation')
+    return None
+
+
+def _observes_predicate(value, selected, action, request):
+    return (
+        type(value) is PredicateObservation and _predicate(value.selection, selected.role)
+        and value.selection == selected and _at_action(value.action, action)
+        and merge._canonical_text(value.representation) and value.representation == request.representation
+        and merge._ref(value.destination, merge.CONTEXT, 'Workspace') and value.destination == request.destination
+        and merge._ref(value.environment, kind='EnvironmentRevision') and value.environment == request.environment
+        and type(value.coverage) is tuple and all(_coverage(item) for item in value.coverage)
+        and value.coverage == request.coverage and type(value.state) is str and value.state == 'current'
+        and type(value.outcome) is str and value.outcome in OUTCOMES
+        and selected.source.subject.digest == predicate_digest(request, selected.role, selected.rule, value.outcome)
+    )
+
+
+def compare_handling(action, *, selection, handling, content, outcome, classifications, predicates):
+    request = action.merge.request
+    if not _request(selection, request):
+        return merge.Result('unresolved', 'workspace-handling-selection')
+    if (not _request(content, request) or content != selection or type(outcome) is not str
+            or outcome not in OUTCOMES or handling.subject.digest != handling_digest(content, outcome)):
+        return merge.Result('unresolved', 'workspace-handling-content')
+    if outcome == 'unresolved':
+        return merge.Result('unresolved', 'workspace-predicate-handling')
+    problem = _compare_classifications(action, selection, classifications)
+    if problem is not None:
+        return problem
+    if type(predicates) is not tuple or len(predicates) != len(selection.predicates):
+        return merge.Result('unresolved', 'workspace-handling-predicate-coverage')
+    denied = False
+    for selected, observed in zip(selection.predicates, predicates):
+        if selected.source is None and observed is None:
+            continue
+        if (selected.source is None or not _observes_predicate(observed, selected, action, selection)
+                or observed.outcome == 'unresolved'):
+            return merge.Result('unresolved', 'workspace-handling-' + selected.role)
+        denied |= observed.outcome == 'denied'
+    if denied != (outcome == 'denied'):
+        return merge.Result('unresolved', 'workspace-handling-outcome-conflict')
+    if denied:
+        return merge.Result('blocked', 'workspace-predicate-handling')
     return None

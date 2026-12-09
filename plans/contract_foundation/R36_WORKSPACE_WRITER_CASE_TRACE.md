@@ -95,3 +95,6 @@ fence acknowledgement 和明确的未知效果保持独立验收。正式场景�
 
 [CT539](../CT539_R36_WORKSPACE_HANDLING_COVERAGE.md) 对 O-05-0322 及 O-05-0328 增加
 选定表示、目的地、环境及每个贡献 cut 的有序分类覆盖比较。实际来源及分类原证据待验。
+
+[CT540](../CT540_R36_WORKSPACE_HANDLING_PREDICATES.md) 对同两项原父补适用原谓词、同一
+分类覆盖及有据拒绝与未知的比较。原规则选择、来源证明和真实动作证据仍待各 owner 验收。

@@ -152,7 +152,8 @@ def _decision(outcome, allowed, denied, reason):
     return None
 
 
-def _authorization(action, selected, decision, applicability, observed, handling_selection, classifications):
+def _authorization(action, selected, decision, applicability, observed, handling_selection, classifications,
+                   handling_predicates):
     if (type(selected) is not AuthorizationSelection
             or not _source(selected.decision, merge.AUTHORIZATION, 'OperationAuthorizationDecision')
             or not _source(selected.applicability, merge.AUTHORIZATION, 'WorkspacePredicateApplicability')
@@ -189,6 +190,14 @@ def _authorization(action, selected, decision, applicability, observed, handling
         if (type(value) is not record_type or not _source(value.source, owner, kind)
                 or value.source != expected or not _at_action(value.action, action) or not _current(value.state)):
             return merge.Result('unresolved', reason)
+        if role == 'handling':
+            problem = handling.compare_handling(
+                action, selection=handling_selection, handling=value.source, content=value.request,
+                outcome=value.outcome, classifications=classifications, predicates=handling_predicates,
+            )
+            if problem is not None:
+                return problem
+            continue
         denied = _decision(value.outcome, positive, 'denied', reason)
         if denied is not None:
             return denied
@@ -199,13 +208,6 @@ def _authorization(action, selected, decision, applicability, observed, handling
                     or (value.approval is not None and not _source(value.approval, APPROVAL, 'ApprovalGrant'))
                     or value.approval != approval):
                 return merge.Result('blocked', 'workspace-credential-authorization')
-        if role == 'handling':
-            problem = handling.compare_coverage(
-                action, selection=handling_selection, handling=value.source,
-                content=value.request, outcome=value.outcome, observations=classifications,
-            )
-            if problem is not None:
-                return problem
     return None
 
 
@@ -279,14 +281,14 @@ def _context(action, selected, observed):
 
 def compare_merge_action(selected, observed, assignment, work, lease_use, *, fence, installations,
                          authorization, decision, applicability, predicates, context, context_observation,
-                         handling_selection=None, classifications=None):
+                         handling_selection=None, classifications=None, handling_predicates=None):
     """Compare the prerequisites of one action without applying a Workspace change."""
     order = endpoint.compare_action(selected, observed, assignment, work, lease_use,
                                     fence=fence, installations=installations)
     if order.state != 'revalidated':
         return order
     problem = _authorization(selected, authorization, decision, applicability, predicates,
-                             handling_selection, classifications)
+                             handling_selection, classifications, handling_predicates)
     if problem is not None:
         return problem
     problem = _context(selected, context, context_observation)

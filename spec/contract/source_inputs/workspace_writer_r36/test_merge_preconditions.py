@@ -39,9 +39,9 @@ class MergePreconditionsTests(unittest.TestCase):
         self.predicates = tuple(model.PredicateObservation(source, self.action, 'current', positive)
                                 for source, (_, _, _, positive, _) in zip(self.sources, model.PREDICATES))
         credential = self.positions['credential']
-        self.predicates = self.predicates[:credential] + (replace(
-            self.predicates[credential], authorization=self.authorization.decision,
-            approval=self.sources[self.positions['approval']],
+        self.predicates = self.predicates[:credential] + (model.CredentialObservation(
+            self.sources[credential], self.action, 'current', 'granted', self.authorization.decision,
+            self.sources[self.positions['approval']],
         ),) + self.predicates[credential + 1:]
         self.context_observation = model.ContextObservation(
             self.action, self.context, 'current', 'current', 'complete', 'current', 'allowed', 'current', 'compatible',
@@ -169,6 +169,16 @@ class MergePreconditionsTests(unittest.TestCase):
             self.predicates[position + 1:]
         )
         self.assertEqual(self.compare(predicates=predicates).reason, 'workspace-credential-authorization')
+
+    def test_upstream_predicates_cannot_consume_the_downstream_oad(self):
+        for role in ('work-order-grant', 'run-grant', 'handling'):
+            with self.subTest(role=role):
+                position = self.positions[role]
+                original = self.predicates[position]
+                cyclic = model.CredentialObservation(original.source, original.action, original.state,
+                                                     original.outcome, self.authorization.decision, None)
+                observed = self.predicates[:position] + (cyclic,) + self.predicates[position + 1:]
+                self.assertEqual(self.compare(predicates=observed).reason, 'workspace-predicate-' + role)
 
     def test_context_reads_target_head_full_contribution_set_and_merge_policy(self):
         for context in (

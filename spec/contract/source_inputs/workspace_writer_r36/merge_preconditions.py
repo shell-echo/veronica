@@ -55,8 +55,12 @@ class PredicateObservation:
     action: endpoint.ActionObservation
     state: str
     outcome: str
-    authorization: merge.Source | None = None
-    approval: merge.Source | None = None
+
+
+@dataclass(frozen=True)
+class CredentialObservation(PredicateObservation):
+    authorization: merge.Source
+    approval: merge.Source | None
 
 
 @dataclass(frozen=True)
@@ -166,7 +170,8 @@ def _authorization(action, selected, decision, applicability, observed):
         if expected is None and value is None:
             continue
         reason = 'workspace-predicate-' + role
-        if (type(value) is not PredicateObservation or not _source(value.source, owner, kind)
+        record_type = CredentialObservation if role == 'credential' else PredicateObservation
+        if (type(value) is not record_type or not _source(value.source, owner, kind)
                 or value.source != expected or not _at_action(value.action, action) or not _current(value.state)):
             return merge.Result('unresolved', reason)
         denied = _decision(value.outcome, positive, 'denied', reason)

@@ -1,6 +1,6 @@
 # CT549 r36 Workspace 合并端点的权威输入复验
 
-`in_progress`（有限 C3）。接续 CT548，在一个 AgentRun 单次合并的前置比较末段，
+`accepted`（有限 C3）。接续 CT548，在一个 AgentRun 单次合并的前置比较末段，
 核原提交者、holder Binding、当前 assignment、两类准入和目标端点顺序。
 [CT548](CT548_R36_WORKSPACE_SOURCE_CURRENT_RECHECK.md)
 
@@ -42,3 +42,19 @@ CPython 3.13.16 默认断言模式执行 Workspace 定向及 approval-use 组合
 独立授权拒绝、缺失来源、扩展披露未启用和历史读取兼容性。核三组原父和工作、白名单、引用及
 `git diff --check`。两位独立只读 reviewer 审精确候选。上游漂移或 P1/P2 开放时暂停接受。
 回滚用新显式提交，验收记录偏差和余项。
+
+## 验收
+
+CPython 3.13.16 默认断言模式下，端点定向 12/12、Workspace 111/111，含 approval-use
+的组合 237/237。三组原父和工作、九条白名单路径、九处相对链接和 Git 空白检查通过。
+语义及结构终审分别为 P1/P2/P3 0/0/0 和 0/0/1。
+
+首轮的三项 P2 已关闭。Context 签名的 assignment 绑定精确 holder 认证政策。
+受信配置选择目标端点及其验签材料，同 issuer 的另一端点不能替换。启用本片入口须先
+通过 CT548 的双来源复验。独立内存探针核对了仅改政策摘要、第二路复验失败和水位序号
+单项错配。单换安装序号尚缺固定回归用例。追溯摘要的“三份准入”宜改称
+“当前 assignment 与两类准入”，这是结构终审记录的措辞余项。
+
+无实施偏差。三组原父和工作为 `open`，原矩阵为 `out`，原案例为 `not_executed`。
+后继需在真正提交边界消费当前 assignment、执行工作准入、Lease-use 和端点状态，
+验证同键撤销、安装水位、实际写入及恢复的顺序。

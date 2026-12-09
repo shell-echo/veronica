@@ -19,6 +19,7 @@ class PublicationReceiptTests(unittest.TestCase):
         with closing(sqlite3.connect(self.path)) as db, db:
             db.execute('''CREATE TABLE received (
                 message TEXT NOT NULL, attempt TEXT NOT NULL, payload BLOB NOT NULL,
+                attempt_digest TEXT NOT NULL, receipt TEXT NOT NULL, observed_at INTEGER NOT NULL,
                 PRIMARY KEY (message, attempt)
             )''')
         self.observations = set()
@@ -62,23 +63,32 @@ class PublicationReceiptTests(unittest.TestCase):
         if len(payload) != message.byte_length or 'sha256:' + hashlib.sha256(payload).hexdigest() != message.payload_digest:
             raise ValueError('transport bytes do not match the selected message')
         with closing(sqlite3.connect(self.path)) as mailbox, mailbox:
-            mailbox.execute('INSERT INTO received VALUES (?, ?, ?)', (message.identity, publication.identity, payload))
+            mailbox.execute('INSERT INTO received VALUES (?, ?, ?, ?, ?, ?)', (
+                message.identity, publication.identity, payload, delivery.attempt_digest(publication),
+                'receipt-' + publication.identity, 16,
+            ))
 
-    def verify_mailbox(self, acknowledgement):
-        attempt = acknowledgement.publication
+    def read_mailbox_receipt(self, attempt):
         message = attempt.message
         with closing(sqlite3.connect(self.path.resolve().as_uri() + '?mode=ro', uri=True)) as mailbox:
-            row = mailbox.execute('SELECT payload FROM received WHERE message = ? AND attempt = ?',
+            row = mailbox.execute('''SELECT payload, attempt_digest, receipt, observed_at
+                FROM received WHERE message = ? AND attempt = ?''',
                                   (message.identity, attempt.identity)).fetchone()
-        return (
-            acknowledgement.outcome == 'succeeded'
-            and acknowledgement.observation == refs.ref(
-                'Transport Observation Authority', 'ProtectedPublicationAcknowledgement', acknowledgement.identity,
+        if row is None:
+            return None
+        payload, original_attempt, identity, observed_at = row
+        if (len(payload) != message.byte_length or original_attempt != delivery.attempt_digest(attempt)
+                or 'sha256:' + hashlib.sha256(payload).hexdigest() != message.payload_digest):
+            return None
+        return delivery.PublicationAcknowledgement(
+            identity, attempt, refs.ref(
+                'Transport Observation Authority', 'ProtectedPublicationAcknowledgement', 'observation-' + identity,
                 digest=message.payload_digest,
-            )
-            and row is not None and len(row[0]) == message.byte_length
-            and 'sha256:' + hashlib.sha256(row[0]).hexdigest() == message.payload_digest
+            ), observed_at, 'succeeded',
         )
+
+    def verify_mailbox(self, acknowledgement):
+        return self.read_mailbox_receipt(acknowledgement.publication) == acknowledgement
 
     def test_lost_local_transport_response_recovers_exact_ack_without_settling(self):
         self.assertEqual(self.fixture.fixture.context.consume().state, 'committed')
@@ -89,17 +99,24 @@ class PublicationReceiptTests(unittest.TestCase):
                 self.assertEqual(self.fixture.record_publication(name, publishing).state, 'recorded')
                 message = publishing.message
                 payload = delivery.completion_payload(message.source, message.destination, message.admission)
-                receipt = self.receipt(publishing)
-                receipt = replace(receipt, observation=replace(receipt.observation, digest=message.payload_digest))
-                authorization = self.fixture.authorization(name, 'publication', receipt)
+                unverified = self.receipt(publishing)
                 journal = self.journal(name, verify_acknowledgement=self.verify_mailbox)
-                self.assertEqual(journal.record_acknowledgement(receipt, authorization).state, 'unresolved')
+                self.assertEqual(journal.record_acknowledgement(
+                    unverified, self.fixture.authorization(name, 'publication', unverified),
+                ).state, 'unresolved')
                 with self.assertRaises(ValueError):
                     self.deliver_bytes(publishing, payload + b'x')
                 self.deliver_bytes(publishing, payload)
                 self.assertEqual(self.knowledge(name, publishing), delivery.PublicationKnowledge('unknown', ()))
 
                 reopened = self.journal(name, verify_acknowledgement=self.verify_mailbox)
+                receipt = self.read_mailbox_receipt(publishing)
+                self.assertIsNotNone(receipt)
+                for changed in (replace(receipt, identity='substitute'), replace(receipt, observed_at=17)):
+                    self.assertEqual(reopened.record_acknowledgement(
+                        changed, self.fixture.authorization(name, 'publication', changed),
+                    ).reason, 'workspace-publication-acknowledgement-observation')
+                authorization = self.fixture.authorization(name, 'publication', receipt)
                 self.assertEqual(reopened.record_acknowledgement(receipt, authorization).state, 'recorded')
                 self.assertEqual(reopened.record_acknowledgement(receipt, authorization).state, 'historical')
                 self.assertEqual(self.knowledge(name, publishing),
@@ -133,6 +150,14 @@ class PublicationReceiptTests(unittest.TestCase):
         foreign = self.fixture.authorization(name, 'inbox', receipt)
         self.assertEqual(journal.record_acknowledgement(receipt, foreign).state, 'unresolved')
         self.assertEqual(journal.record_acknowledgement(receipt).state, 'unresolved')
+        _, options, _, _ = self.fixture.routes[name]
+        receipt_authorization = self.fixture.authorization(name, 'publication', receipt)
+        for decision in (self.fixture.authorization(name, 'publication', publication).decision,
+                         options['read'].authorization):
+            reused = replace(receipt_authorization, decision=decision)
+            self.fixture.authorizations.add(reused)
+            self.assertEqual(journal.record_acknowledgement(receipt, reused).reason,
+                             'workspace-publication-acknowledgement-authority')
         self.assertEqual(self.knowledge(name, publication), delivery.PublicationKnowledge('unknown', ()))
         self.assertEqual(self.append(name, receipt).state, 'recorded')
 
@@ -196,3 +221,35 @@ class PublicationReceiptTests(unittest.TestCase):
         with closing(sqlite3.connect(path, isolation_level=None)) as db:
             db.execute("UPDATE delivery_attempt SET payload = x'01' WHERE kind = 'acknowledgement'")
         self.assertIsNone(self.knowledge(name, publication))
+
+    def test_journal_selection_is_current_at_replay_and_read_return(self):
+        self.assertEqual(self.fixture.fixture.context.consume().state, 'committed')
+        for name in self.fixture.routes:
+            publication = self.fixture.publish_attempt(name)
+            self.assertEqual(self.fixture.record_publication(name, publication).state, 'recorded')
+            receipt = self.receipt(publication)
+            self.assertEqual(self.append(name, receipt).state, 'recorded')
+            query = self.knowledge_read(name, publication)
+            identity = publication.message.identity
+            selected = self.fixture.journal_bindings[identity]
+
+            def revoke_selection(_):
+                del self.fixture.journal_bindings[identity]
+                return True
+
+            with self.subTest(route=name):
+                journal = self.journal(name, verify_acknowledgement=revoke_selection,
+                                       verify_knowledge_read=revoke_selection)
+                try:
+                    replay = journal.record_acknowledgement(
+                        receipt, self.fixture.authorization(name, 'publication', receipt),
+                    )
+                    self.assertEqual(replay.state, 'unresolved')
+                finally:
+                    self.fixture.journal_bindings[identity] = selected
+                try:
+                    self.assertIsNone(journal.publication_knowledge(query))
+                finally:
+                    self.fixture.journal_bindings[identity] = selected
+                self.assertEqual(self.knowledge(name, publication),
+                                 delivery.PublicationKnowledge('succeeded', (receipt.identity,)))

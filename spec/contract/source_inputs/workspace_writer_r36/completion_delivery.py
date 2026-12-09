@@ -400,12 +400,15 @@ class CompletionDeliveryStore:
                 publication = self._attempt_row(db, 'publication', receipt.publication.identity)
                 if not self._matches(publication, self._publication_writer, receipt.publication):
                     return merge.Result('unresolved', 'workspace-publication-acknowledgement-attempt')
+                if (authorization.decision == self._read.authorization
+                        or self._record(publication)['authorization']['decision'] == asdict(authorization.decision)):
+                    return merge.Result('unresolved', 'workspace-publication-acknowledgement-authority')
                 if self._verify_acknowledgement(receipt) is not True:
                     return merge.Result('unresolved', 'workspace-publication-acknowledgement-observation')
+                self._selected(db)
                 prior = self._duplicate(db, 'acknowledgement', self._publication_writer, receipt)
                 if prior is not None:
                     return prior
-                self._selected(db)
                 self._append(db, 'acknowledgement', receipt, authorization)
             return merge.Result('recorded', 'workspace-publication-acknowledgement')
         except (LookupError, OSError, RecursionError, sqlite3.Error, TypeError, ValueError):
@@ -432,7 +435,9 @@ class CompletionDeliveryStore:
                     return None
                 if self._record(publication)['authorization']['decision'] == asdict(read.authorization):
                     return None
-                return self._acknowledgement_knowledge(db, read)
+                result = self._acknowledgement_knowledge(db, read)
+                self._selected(db)
+                return result
         except (LookupError, OSError, RecursionError, sqlite3.Error, TypeError, ValueError):
             return None
 

@@ -181,6 +181,8 @@ def compare_prior_commit(selected, observed, assignment, work, lease_use, *,
     merge = observed.merge
     if observed.sequence >= installation.sequence:
         return admissions.Result('blocked', 'workspace-commit-order')
+    if merge.lease.generation > fence.generation:
+        return admissions.Result('unresolved', 'workspace-fence-generation-regression')
     original = admissions.compare_admissions(merge, assignment, work, lease_use)
     if original.state != 'revalidated':
         return original

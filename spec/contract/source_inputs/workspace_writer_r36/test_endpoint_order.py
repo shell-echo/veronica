@@ -112,7 +112,7 @@ class EndpointOrderTests(unittest.TestCase):
         self.assertEqual(self.compare(fence=same_generation, installations=installed).reason, 'workspace-fence-lease')
 
     def prior_commit(self, *, selected=None, observed=None, receipt=None, admission=None, reader=None,
-                     installed_fence=None):
+                     installed_fence=None, original_admissions=None):
         fence, (first, _) = self.later_fence() if installed_fence is None else installed_fence
         action = replace(self.action, state='committed', sequence=9, receipt=self.merge.receipt.source)
         selected = action if selected is None else selected
@@ -120,7 +120,8 @@ class EndpointOrderTests(unittest.TestCase):
         receipt = self.merge.receipt if receipt is None else receipt
         request = replace(self.merge.read_request, source=receipt.source)
         admission = model.HistoryAdmission(request, 'allowed') if admission is None else admission
-        return order.compare_prior_commit(selected, observed, *self.merge.observed, fence=fence, installation=first,
+        original = self.merge.observed if original_admissions is None else original_admissions
+        return order.compare_prior_commit(selected, observed, *original, fence=fence, installation=first,
                                           request=request, admission=admission,
                                           read_receipt=(lambda _: receipt) if reader is None else reader)
 
@@ -146,6 +147,21 @@ class EndpointOrderTests(unittest.TestCase):
         self.assertEqual(self.prior_commit(admission=denied, reader=reader).reason,
                          'workspace-history-read-admission')
         reader.assert_not_called()
+
+    def test_later_fence_cannot_regress_the_known_generation(self):
+        lease = replace(self.merge.selection.lease, generation=3, fencing_token='fence-3')
+        selection = replace(self.merge.selection, lease=lease)
+        original = (replace(self.merge.assignment, lease=lease), self.merge.work,
+                    replace(self.merge.use, lease=lease))
+        self.assertEqual(model.compare_admissions(selection, *original).state, 'revalidated')
+        action = replace(self.action, merge=selection, sequence=9, state='committed',
+                         receipt=self.merge.receipt.source)
+        reader = Mock(return_value=self.merge.receipt)
+        result = self.prior_commit(selected=action, original_admissions=original, reader=reader)
+        self.assertEqual(result.reason, 'workspace-fence-generation-regression')
+        reader.assert_not_called()
+        receipt = model.compare_history(self.merge.read_request, self.merge.read_admission, read_receipt=reader)
+        self.assertEqual(receipt.historical_receipt, self.merge.receipt)
 
     def test_known_commit_receipt_must_match_all_original_admissions(self):
         outcome = self.merge.receipt.outcome

@@ -101,3 +101,6 @@ fence acknowledgement 和明确的未知效果保持独立验收。正式场景�
 
 [CT541](../CT541_R36_WORKSPACE_CONTENT_SAFETY.md) 对同两项原父核适用 `ContentSafetyDecision`
 的 `satisfied` 结果、同一分类覆盖，以及三项原决定和各自切点的精确绑定。
+
+[CT542](../CT542_R36_WORKSPACE_CONTENT_SAFETY_CURRENT.md) 对同两项原父核 BP01 原角色、
+指令优先级、动作时间和 Content Safety 决定头的独立观察。

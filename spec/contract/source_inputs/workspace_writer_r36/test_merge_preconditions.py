@@ -43,6 +43,7 @@ class MergePreconditionsTests(unittest.TestCase):
             fixtures.ref(merge.HANDLING, 'DataHandlingPolicyRevision', 'merge-handling-policy'), coverage, (),
         )
         selected, observations = [], []
+        self.safety_evidence = None
         roles = (
             ('privacy', 'Privacy Access Authority', 'PrivacyBasisDecision'),
             ('lifecycle', 'Data Lifecycle Authority', 'DataRetentionDecision'),
@@ -58,22 +59,27 @@ class MergePreconditionsTests(unittest.TestCase):
                 continue
             outcome = (outcomes or {}).get(role, 'satisfied' if safety else 'allowed')
             source = fixtures.source(owner, kind, role + '-decision')
-            if safety:
-                upstream = tuple(choice.source for choice in selected)
-                digest = handling.content_safety_digest(
-                    self.handling_selection, handling.PredicateSelection(role, rule, source), outcome, upstream,
-                )
-            else:
-                digest = handling.predicate_digest(self.handling_selection, role, rule, outcome)
-            source = replace(source, subject=replace(source.subject, digest=digest))
             choice = handling.PredicateSelection(role, rule, source)
-            selected.append(choice)
             fields = (
                 choice, self.action, self.handling_selection.representation, self.handling_selection.destination,
                 self.handling_selection.environment, coverage, 'current', outcome,
             )
-            observation = (handling.ContentSafetyObservation(*fields, upstream) if safety
-                           else handling.PredicateObservation(*fields))
+            if safety:
+                context = self.make_safety_context(request)
+                observation = handling.ContentSafetyObservation(
+                    *fields, tuple(choice.source for choice in selected), context, 10, 20,
+                )
+                observation = self.rehash_content_safety(observation)
+                source = observation.selection.source
+                self.safety_evidence = handling.ContentSafetyEvidence(
+                    self.action, context, 'current', 15, source.cut, (source.subject,),
+                )
+            else:
+                digest = handling.predicate_digest(self.handling_selection, role, rule, outcome)
+                source = replace(source, subject=replace(source.subject, digest=digest))
+                observation = handling.PredicateObservation(*fields)
+                observation = replace(observation, selection=replace(choice, source=source))
+            selected.append(observation.selection)
             observations.append(observation)
         self.handling_selection = replace(self.handling_selection, predicates=tuple(selected))
         self.handling_predicates = tuple(observations)
@@ -115,6 +121,17 @@ class MergePreconditionsTests(unittest.TestCase):
         return sources[:index] + sources[index + 1:]
 
     @staticmethod
+    def make_safety_context(request):
+        roles = []
+        for index, cut in enumerate(request.contribution_cuts):
+            source = fixtures.source(merge.CONTEXT, 'ContextContentRole', f'role-{index}')
+            source = replace(source, subject=replace(source.subject, digest=handling.content_role_digest(cut, 'data')))
+            roles.append(handling.DeclaredContentRole(source, cut, 'data'))
+        return handling.ContentSafetyContext(
+            tuple(roles), fixtures.source(merge.CONTEXT, 'InstructionPrecedence', 'merge-precedence'),
+        )
+
+    @staticmethod
     def make_context(request, *, cross_workspace):
         lineage = request.boundary
         peer = replace(request.workspace, identity=replace(request.workspace.identity, local_identity='peer'))
@@ -143,7 +160,7 @@ class MergePreconditionsTests(unittest.TestCase):
                        authorization=self.authorization, decision=self.decision, applicability=self.applicability,
                        predicates=self.predicates, context=self.context, context_observation=self.context_observation,
                        handling_selection=self.handling_selection, classifications=self.classifications,
-                       handling_predicates=self.handling_predicates)
+                       handling_predicates=self.handling_predicates, safety_evidence=self.safety_evidence)
         options.update(changes)
         records = self.records if admission_records is None else admission_records
         result = model.compare_merge_action(self.action, self.action, *records, **options)
@@ -161,7 +178,7 @@ class MergePreconditionsTests(unittest.TestCase):
         )
         return self.compare(predicates=observed, **changes)
 
-    def compare_reselected_handling(self, content, observations):
+    def compare_reselected_handling(self, content, observations, **changes):
         position = self.positions['handling']
         original = self.predicates[position]
         digest = handling.handling_digest(content, original.outcome)
@@ -173,6 +190,7 @@ class MergePreconditionsTests(unittest.TestCase):
             predicates=(*self.predicates[:position], observed, *self.predicates[position + 1:]),
             authorization=replace(self.authorization, predicates=sources),
             decision=replace(self.decision, predicates=self.without_credential(sources)),
+            **changes,
         )
 
     def test_handling_must_match_independently_selected_scope_and_immutable_body(self):
@@ -282,8 +300,7 @@ class MergePreconditionsTests(unittest.TestCase):
                     wrong_choice = replace(original, source=wrong_source)
                     observation = self.handling_predicates[index]
                     if original.role == 'content-safety':
-                        digest = handling.content_safety_digest(selected, wrong_choice, observation.outcome,
-                                                                observation.upstream)
+                        digest = handling.content_safety_digest(selected, replace(observation, selection=wrong_choice))
                     else:
                         digest = handling.predicate_digest(selected, original.role, original.rule, observation.outcome)
                     wrong_choice = replace(wrong_choice, source=replace(
@@ -296,16 +313,18 @@ class MergePreconditionsTests(unittest.TestCase):
                     result = self.compare_reselected_handling(changed, tuple(observations))
                     self.assertEqual((result.state, result.reason), ('unresolved', 'workspace-handling-selection'))
 
-    def compare_content_safety(self, observation, *, rebind=False):
+    def compare_content_safety(self, observation, *, rebind=False, **changes):
         if not rebind:
-            return self.compare(handling_predicates=(*self.handling_predicates[:-1], observation))
+            return self.compare(handling_predicates=(*self.handling_predicates[:-1], observation), **changes)
+        source = observation.selection.source
+        changes.setdefault('safety_evidence', replace(self.safety_evidence, head_cut=source.cut,
+                                                      current_heads=(source.subject,)))
         content = replace(self.handling_selection, predicates=(*self.handling_selection.predicates[:-1],
                                                                observation.selection))
-        return self.compare_reselected_handling(content, (*self.handling_predicates[:-1], observation))
+        return self.compare_reselected_handling(content, (*self.handling_predicates[:-1], observation), **changes)
 
     def rehash_content_safety(self, observation):
-        digest = handling.content_safety_digest(self.handling_selection, observation.selection, observation.outcome,
-                                                observation.upstream)
+        digest = handling.content_safety_digest(self.handling_selection, observation)
         source = observation.selection.source
         source = replace(source, subject=replace(source.subject, digest=digest))
         return replace(observation, selection=replace(observation.selection, source=source))
@@ -350,6 +369,59 @@ class MergePreconditionsTests(unittest.TestCase):
         changed = replace(original, selection=replace(original.selection, source=newer))
         result = self.compare_content_safety(changed, rebind=True)
         self.assertEqual((result.state, result.reason), ('unresolved', 'workspace-handling-content-safety'))
+
+    def assert_content_safety_unresolved(self, result):
+        self.assertEqual((result.state, result.reason), ('unresolved', 'workspace-handling-content-safety'))
+
+    def test_content_safety_requires_exact_bp01_roles_and_precedence_for_the_action(self):
+        original = self.handling_predicates[-1]
+        evidence = self.safety_evidence
+        context = evidence.context
+        first, second = context.roles
+        claimed_role = replace(first, role='instruction')
+        revised = replace(context.precedence.subject, revision='new')
+        changed_precedence = replace(context, precedence=replace(context.precedence, subject=revised))
+        for observed in (None, replace(evidence, context_state='stale'),
+                         replace(evidence, action=replace(self.action, sequence=self.action.sequence + 1)),
+                         replace(evidence, context=changed_precedence),
+                         replace(evidence, context=replace(context, roles=(claimed_role, second))),
+                         replace(evidence, context=replace(context, roles=(second, first))),
+                         replace(evidence, context=replace(context, roles=(first,)))):
+            with self.subTest(evidence=observed):
+                self.assert_content_safety_unresolved(self.compare(safety_evidence=observed))
+        changed = self.rehash_content_safety(replace(original, context=changed_precedence))
+        self.assert_content_safety_unresolved(self.compare_content_safety(changed, rebind=True))
+
+    def test_content_safety_cannot_infer_role_from_rehashed_safety_decision(self):
+        original = self.handling_predicates[-1]
+        first, second = original.context.roles
+        changed_context = replace(original.context, roles=(replace(first, role='instruction'), second))
+        changed = self.rehash_content_safety(replace(original, context=changed_context))
+        source = changed.selection.source
+        evidence = replace(self.safety_evidence, context=changed_context, current_heads=(source.subject,))
+        self.assert_content_safety_unresolved(self.compare_content_safety(changed, rebind=True, safety_evidence=evidence))
+
+    def test_content_safety_uses_the_action_time_and_exact_unique_current_head(self):
+        evidence = self.safety_evidence
+        head, = evidence.current_heads
+        self.assertEqual(self.compare(safety_evidence=replace(evidence, observed_at=10)).state, 'revalidated')
+        self.assertEqual(self.compare(safety_evidence=replace(evidence, observed_at=19)).state, 'revalidated')
+        for observed in (replace(evidence, observed_at=9), replace(evidence, observed_at=20),
+                         replace(evidence, observed_at=True), replace(evidence, current_heads=()),
+                         replace(evidence, current_heads=(head, head)),
+                         replace(evidence, current_heads=(replace(head, revision='new'),)),
+                         replace(evidence, head_cut=replace(evidence.head_cut, revision='old'))):
+            with self.subTest(evidence=observed):
+                self.assert_content_safety_unresolved(self.compare(safety_evidence=observed))
+
+    def test_content_safety_validity_is_part_of_the_decision_digest(self):
+        original = self.handling_predicates[-1]
+        changed = replace(original, expires_at=30)
+        evidence = replace(self.safety_evidence, observed_at=25)
+        self.assert_content_safety_unresolved(self.compare_content_safety(changed, safety_evidence=evidence))
+        refreshed = self.rehash_content_safety(changed)
+        evidence = replace(evidence, current_heads=(refreshed.selection.source.subject,))
+        self.assertEqual(self.compare_content_safety(refreshed, rebind=True, safety_evidence=evidence).state, 'revalidated')
 
     def test_confirmed_handling_denial_requires_exact_body_and_current_evidence(self):
         for role in ('privacy', 'lifecycle', 'export', 'content-safety'):

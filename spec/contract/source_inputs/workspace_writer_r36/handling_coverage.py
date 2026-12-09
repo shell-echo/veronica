@@ -72,8 +72,34 @@ class PredicateObservation:
 
 
 @dataclass(frozen=True)
+class DeclaredContentRole:
+    source: merge.Source
+    contribution: merge.Ref
+    role: str
+
+
+@dataclass(frozen=True)
+class ContentSafetyContext:
+    roles: tuple
+    precedence: merge.Source
+
+
+@dataclass(frozen=True)
 class ContentSafetyObservation(PredicateObservation):
     upstream: tuple
+    context: ContentSafetyContext
+    issued_at: int
+    expires_at: int
+
+
+@dataclass(frozen=True)
+class ContentSafetyEvidence:
+    action: endpoint.ActionObservation
+    context: ContentSafetyContext
+    context_state: str
+    observed_at: int
+    head_cut: merge.Ref
+    current_heads: tuple
 
 
 def _classification(value):
@@ -150,17 +176,57 @@ def predicate_digest(request, role, rule, outcome):
     return _digest(_predicate_content(request, role, rule, outcome))
 
 
-def content_safety_digest(request, selected, outcome, upstream):
+def content_role_digest(contribution, role):
+    return _digest(dict(contribution=asdict(contribution), role=role))
+
+
+def content_safety_digest(request, value):
     """Bind the selected fields of the original content safety decision."""
-    subject = selected.source.subject
-    content = _predicate_content(request, 'content-safety', selected.rule, outcome)
+    subject = value.selection.source.subject
+    content = _predicate_content(request, 'content-safety', value.selection.rule, value.outcome)
     content.update(kind=subject.kind, issuer=subject.issuer, identity=asdict(subject.identity),
-                   revision=subject.revision, upstream=[asdict(source) for source in upstream])
+                   revision=subject.revision, upstream=[asdict(source) for source in value.upstream],
+                   context=asdict(value.context), issued_at=value.issued_at, expires_at=value.expires_at)
     return _digest(content)
 
 
 def _at_action(observed, action):
     return endpoint._action(observed, 'pending') and observed.receipt is None and observed == action
+
+
+def _content_role(value, contribution):
+    return (
+        type(value) is DeclaredContentRole and merge._source(value.source, merge.CONTEXT, 'ContextContentRole')
+        and merge._ref(value.contribution, merge.CONTEXT, 'WorkspaceSourceCut')
+        and value.contribution == contribution and merge._canonical_text(value.role)
+        and value.source.subject.digest == content_role_digest(value.contribution, value.role)
+    )
+
+
+def _content_context(value, cuts):
+    return (
+        type(value) is ContentSafetyContext
+        and merge._source(value.precedence, merge.CONTEXT, 'InstructionPrecedence')
+        and type(value.roles) is tuple and len(value.roles) == len(cuts)
+        and all(_content_role(role, cut) for role, cut in zip(value.roles, cuts))
+        and len({role.source.subject.identity for role in value.roles}) == len(cuts)
+    )
+
+
+def _current_content_safety(value, evidence, action, cuts):
+    if (type(evidence) is not ContentSafetyEvidence or not _at_action(evidence.action, action)
+            or type(evidence.context_state) is not str or evidence.context_state != 'current'
+            or not _content_context(evidence.context, cuts) or evidence.context != value.context):
+        return False
+    selected = value.selection.source
+    return (
+        type(evidence.observed_at) is int and value.issued_at <= evidence.observed_at < value.expires_at
+        and merge._ref(evidence.head_cut, selected.subject.issuer, 'SourceCut')
+        and evidence.head_cut == selected.cut
+        and type(evidence.current_heads) is tuple and len(evidence.current_heads) == 1
+        and merge._ref(evidence.current_heads[0], selected.subject.issuer, 'ContentSafetyDecision')
+        and evidence.current_heads[0] == selected.subject
+    )
 
 
 def _compare_classifications(action, request, observations):
@@ -179,7 +245,7 @@ def _compare_classifications(action, request, observations):
     return None
 
 
-def _observes_predicate(value, selected, action, request):
+def _observes_predicate(value, selected, action, request, safety_evidence):
     expected_type = ContentSafetyObservation if selected.role == 'content-safety' else PredicateObservation
     if not (
         type(value) is expected_type and _predicate(value.selection, selected.role)
@@ -199,13 +265,18 @@ def _observes_predicate(value, selected, action, request):
             and type(value.upstream) is tuple and len(value.upstream) == len(upstream)
             and all(merge._source(source, *PREDICATE_SOURCES[choice.role]) and source == choice.source
                     for source, choice in zip(value.upstream, upstream))
-            and selected.source.subject.digest == content_safety_digest(request, selected, value.outcome, value.upstream)
+            and type(value.issued_at) is int and type(value.expires_at) is int
+            and 0 <= value.issued_at < value.expires_at
+            and _content_context(value.context, request.merge_request.contribution_cuts)
+            and selected.source.subject.digest == content_safety_digest(request, value)
+            and _current_content_safety(value, safety_evidence, action, request.merge_request.contribution_cuts)
         )
     return (value.outcome in OUTCOMES
             and selected.source.subject.digest == predicate_digest(request, selected.role, selected.rule, value.outcome))
 
 
-def compare_handling(action, *, selection, handling, content, outcome, classifications, predicates):
+def compare_handling(action, *, selection, handling, content, outcome, classifications, predicates,
+                     safety_evidence):
     request = action.merge.request
     if not _request(selection, request):
         return merge.Result('unresolved', 'workspace-handling-selection')
@@ -222,8 +293,10 @@ def compare_handling(action, *, selection, handling, content, outcome, classific
     denied = False
     for selected, observed in zip(selection.predicates, predicates):
         if selected.source is None and observed is None:
+            if safety_evidence is not None:
+                return merge.Result('unresolved', 'workspace-handling-content-safety')
             continue
-        if (selected.source is None or not _observes_predicate(observed, selected, action, selection)
+        if (selected.source is None or not _observes_predicate(observed, selected, action, selection, safety_evidence)
                 or observed.outcome == 'unresolved'):
             return merge.Result('unresolved', 'workspace-handling-' + selected.role)
         denied |= observed.outcome == 'denied'

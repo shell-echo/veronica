@@ -1,7 +1,8 @@
 # C2/C3当前收口路径
 
 [CT551 r36 Workspace 端点安装与本地写入顺序](../CT551_R36_WORKSPACE_LOCAL_FENCE_ORDER.md)
-`in_progress`（有限 C3）。核一个端点的持久水位与 Context 写入在同一事务序列生效。
+`accepted`（有限 C3）。核一个端点的持久水位与 Context 写入在同一事务序列生效。
+后继核 Context 提交意图与 Execution、Resource 的独立收件及结算。
 
 [CT550 r36 Workspace 合并的 Context 本地提交](../CT550_R36_WORKSPACE_CONTEXT_MERGE_COMMIT.md)
 `accepted`（有限 C3）。核一个合并的 Context 自有事务、撤回次序、故障回滚和历史恢复。

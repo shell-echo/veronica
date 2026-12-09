@@ -1,7 +1,7 @@
 # 实施切片计划索引
 
 [CT551 r36 Workspace 端点安装与本地写入顺序](CT551_R36_WORKSPACE_LOCAL_FENCE_ORDER.md)
-`in_progress`（有限 C3）。在单端点 SQLite 事务核持久水位及合并的先后关系。
+`accepted`（有限 C3）。在单端点 SQLite 事务核持久水位及合并的先后关系。
 
 [CT550 r36 Workspace 合并的 Context 本地提交](CT550_R36_WORKSPACE_CONTEXT_MERGE_COMMIT.md)
 `accepted`（有限 C3）。核一个合并的 Context 事务、同键撤回和受保护的历史恢复。

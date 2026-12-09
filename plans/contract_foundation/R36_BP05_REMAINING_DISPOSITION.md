@@ -55,6 +55,9 @@ member11 第 408–418 行的拒绝和正向边界，关联 20 个既有原父�
 [CT523 Witness 执行证据完整性追溯](R36_WITNESS_EXECUTION_INTEGRITY_TRACE.md) 核 member10
 第 193–212 行、32 项直接工作及已有局部证据范围。
 
+[CT535 Workspace 单次合并验收追溯](R36_WORKSPACE_WRITER_CASE_TRACE.md) 核 member11
+第 22–27、31–48 行、19 项直接工作，以及旧版候选断言和 r36 迁移与实际验收所缺证据。
+
 ## Guard catalog
 
 17 个 guard 与 17 phase 一一对应（applicability 141、gate-catalog 128、subject-branches 86、

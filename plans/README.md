@@ -1,5 +1,8 @@
 # 实施切片计划索引
 
+[CT535 r36 Workspace 单次合并验收追溯](CT535_R36_WORKSPACE_WRITER_CASE_TRACE.md)
+`in_progress`（有限 C2）。核共同前置和 18 项验收案例的原父、工作和后继证据。
+
 [CT534 r36 派发证据的受保护读取](CT534_R36_DISPATCH_SOURCE_DISCLOSURE.md)
 `accepted`（有限 C3）。准入认证后读取并核对两个合成来源的返回字节。
 

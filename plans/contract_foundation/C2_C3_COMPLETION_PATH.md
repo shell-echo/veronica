@@ -1,5 +1,8 @@
 # C2/C3当前收口路径
 
+[CT535 r36 Workspace 单次合并验收追溯](../CT535_R36_WORKSPACE_WRITER_CASE_TRACE.md)
+`in_progress`（有限 C2）。核 18 项架构案例和共同前置，定位旧候选和当前机器关系缺口。
+
 [CT534 r36 派发证据的受保护读取](../CT534_R36_DISPATCH_SOURCE_DISCLOSURE.md)
 `accepted`（有限 C3）。准入认证后逐次核对两个合成来源的返回字节。
 后继沿原签发与派发边界核实际披露和动作前置。精确来源授信、实际动作和执行证据按相应阶段验收。

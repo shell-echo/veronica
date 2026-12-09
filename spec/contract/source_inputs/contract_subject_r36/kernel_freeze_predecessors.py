@@ -19,7 +19,7 @@ from .subject import digest_bytes
 
 READ_PURPOSE = 'kernel-freeze-predecessor-use'
 ASSESSMENT_PURPOSE = 'fixture-gate-assessment'
-DECLARATION_OWNER = 'BP02 Target Declaration Authority'
+DECLARATION_OWNER = 'Capability Governance Authority'
 
 
 @dataclass(frozen=True)

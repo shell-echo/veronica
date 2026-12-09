@@ -4,7 +4,8 @@
 
 ## 范围与权威
 
-采用 accepted r36 member11 的主体闭集、发行权威和 Gate 前置规则，member12 第
+采用 accepted r36 member09 第 329–334 行的 BP02 Capability Governance Authority 零目标声明，
+member11 的主体闭集、发行权威和 Gate 前置规则，member12 第
 11–42、131–136、141 行。复用 CT511 的定义目录、现有 inline 证据验证及
 CT516 的结论载荷。CT53 的 r27 方案供比较。目录和 Schema 校验只能解决形状，
 本片额外核各发行方签名的当次合成 head、有效期和受保护 fixture 证据。本片无新增依赖。

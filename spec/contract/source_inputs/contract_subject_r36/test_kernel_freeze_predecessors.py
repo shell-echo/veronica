@@ -44,7 +44,7 @@ class FreezePredecessorTest(unittest.TestCase):
         self.reader = ref('Freeze fixture', 'reader')
         self.lineage = ref('Freeze fixture', 'lineage')
         self.keys = {}
-        declaration = seal(TargetDeclaration(ref('BP02 Target Declaration Authority', 'zero-target-declaration'), ()))
+        declaration = seal(TargetDeclaration(ref('Capability Governance Authority', 'zero-target-declaration'), ()))
         qualification = seal(EmptyQualification(ref('BP02 qualification authority', 'empty-qualification'), declaration))
         self.kernel = seal(KernelProjection(
             ref(KERNEL_OWNER, 'kernel'), self.case.contract_ref,
@@ -244,7 +244,8 @@ class FreezePredecessorTest(unittest.TestCase):
             None,
             seal(replace(declaration, targets=('extra-target',))),
             seal(replace(declaration, reference=ref('Application integration authority', 'unrelated-fact'))),
-            replace(declaration, reference=ref('BP02 Target Declaration Authority', 'unsealed-zero-target')),
+            seal(replace(declaration, reference=ref('BP02 Target Declaration Authority', 'fixture-alias'))),
+            replace(declaration, reference=ref('Capability Governance Authority', 'unsealed-zero-target')),
         ):
             with self.subTest(declaration=bad):
                 qualification = seal(replace(self.kernel.qualification, declaration=bad))

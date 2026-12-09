@@ -41,6 +41,24 @@ class OutboxAdmission:
     state: str
 
 
+@dataclass(frozen=True)
+class CompletionOutbox:
+    routes: tuple[OutboxEntry, OutboxEntry]
+
+    @property
+    def identity(self):
+        return _digest({'kind': 'workspace-context-completion-outbox-v1', 'routes': asdict(self)['routes']})
+
+    def message_identity(self, entry):
+        return _digest({'outbox': self.identity, 'route': entry.identity})
+
+
+@dataclass(frozen=True)
+class OutboxReadAdmission:
+    message_identity: str
+    history: merge.HistoryAdmission
+
+
 def completion_projection(source, destination, admission):
     return {
         'kind': 'workspace-merge-completed',
@@ -80,3 +98,17 @@ def outbox_entry(receipt, route):
                            'ordering': ordering})
     return OutboxEntry(route, receipt.source, admission, transaction, ordering, idempotency,
                        'sha256:' + hashlib.sha256(payload).hexdigest(), len(payload))
+
+
+def completion_outbox(receipt, routes):
+    if type(routes) is not tuple or len(routes) != 2:
+        raise ValueError('workspace-context-outbox-destinations')
+    entries = tuple(outbox_entry(receipt, route) for route in routes)
+    owners = {entry.route.destination.issuer: entry for entry in entries}
+    if set(owners) != {merge.EXECUTION, merge.RESOURCE}:
+        raise ValueError('workspace-context-outbox-destinations')
+    execution, resource = owners[merge.EXECUTION], owners[merge.RESOURCE]
+    if (execution.route.authorization.identity == resource.route.authorization.identity
+            or execution.route.handling.identity == resource.route.handling.identity):
+        raise ValueError('workspace-context-outbox-route-admissions')
+    return CompletionOutbox((execution, resource))

@@ -196,7 +196,9 @@ class CompletionStore:
             entry = self._context._outbox_for(destination)
             if self._context.requires_outbox and entry is None:
                 raise ValueError('workspace-completion-history-outbox')
-            expected = completion_message(selected.context_read, destination, selected.admission, outbox_entry=entry)
+            outbox_identity = self._context._outbox_message_identity(entry) if entry is not None else None
+            expected = completion_message(selected.context_read, destination, selected.admission, outbox_entry=entry,
+                                          outbox_identity=outbox_identity)
             if (binding.pop('format') != 'r36-workspace-completion-v2'
                     or _encode({**binding, 'format': 'r36-workspace-completion-v1'}) != self._binding
                     or not merge._ref(destination, self._owner, 'WorkspaceCompletionEndpoint')

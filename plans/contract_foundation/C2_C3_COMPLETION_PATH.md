@@ -1,5 +1,8 @@
 # C2/C3当前收口路径
 
+[CT557 r36 同一次 Workspace 合并的双路发布](../CT557_R36_WORKSPACE_OUTBOX_DESTINATIONS.md)
+`in_progress`（有限 C3）。核两路随同一次合并持久提交及丢失一路后的独立结算。
+
 [CT556 r36 Workspace Context 的事务 Outbox](../CT556_R36_WORKSPACE_CONTEXT_OUTBOX.md)
 `accepted`（有限 C3）。核选定 Outbox 随 Context 合并提交及发布方精确消费。
 后继核同源双路发布规则、实际传输及接收方原生命周期。

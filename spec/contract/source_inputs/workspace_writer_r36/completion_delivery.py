@@ -119,7 +119,7 @@ class CompletionInboxReader:
 
     def matches_outbox(self, context):
         expected = context._outbox_for(self.message.destination)
-        return expected is not None and self.message.identity == expected.identity
+        return expected is not None and self.message.identity == context._outbox_message_identity(expected)
 
     def inbox_digest(self, attempt):
         return self._journal._inbox_digest(attempt, self._identity)
@@ -140,13 +140,13 @@ def _lease(value):
     )
 
 
-def completion_message(read, destination, admission, *, outbox_entry=None):
+def completion_message(read, destination, admission, *, outbox_entry=None, outbox_identity=None):
     if outbox_entry is not None:
         if (outbox_entry.source, outbox_entry.route.destination, outbox_entry.admission) != (
                 read.source, destination, admission) or outbox_entry.source_transaction != source_transaction(
                     read.source, read.merge):
             raise ValueError('workspace-delivery-outbox-message')
-        return CompletionMessage(outbox_entry.identity, outbox_entry.source, outbox_entry.route.destination,
+        return CompletionMessage(outbox_identity or outbox_entry.identity, outbox_entry.source, outbox_entry.route.destination,
                                  outbox_entry.admission, outbox_entry.payload_digest, outbox_entry.byte_length)
     projection = completion_projection(read.source, destination, admission)
     payload = _encode(projection)
@@ -205,7 +205,9 @@ class CompletionDeliveryStore:
         self._verify_knowledge_read = verify_knowledge_read
         self._idempotent = idempotent
         self._admission_field = 'work' if destination.issuer == merge.EXECUTION else 'lease_use'
-        self._message = completion_message(read, destination, admission, outbox_entry=outbox_entry)
+        outbox_identity = context._outbox_message_identity(outbox_entry) if outbox_entry is not None else None
+        self._message = completion_message(read, destination, admission, outbox_entry=outbox_entry,
+                                           outbox_identity=outbox_identity)
         binding = {
             'format': 'r36-workspace-completion-delivery-v1',
             'message': asdict(self.message),
@@ -394,8 +396,7 @@ class CompletionDeliveryStore:
                 if self._outbox is None:
                     source = self._context.history(self._read, admission)
                 else:
-                    if authorization.decision.identity in (
-                            self._read.authorization.identity, self._outbox.route.authorization.identity):
+                    if self._source_decision_reused(authorization.decision):
                         return merge.Result('unresolved', 'workspace-publication-authority')
                     source = self._context.outbox_history(self._read, admission, self._outbox)
                 if source.state != 'historical':
@@ -426,7 +427,8 @@ class CompletionDeliveryStore:
         try:
             with _sqlite_transaction(self._uri, write=True) as db:
                 self._selected(db)
-                if not self._authorized(authorization, self._inbox_writer, attempt):
+                if (not self._authorized(authorization, self._inbox_writer, attempt)
+                        or (self._outbox is not None and self._source_decision_reused(authorization.decision))):
                     return merge.Result('unresolved', 'workspace-inbox-authority')
                 publication = self._attempt_row(db, 'publication', attempt.publication.identity)
                 if not self._matches(publication, self._publication_writer, attempt.publication):
@@ -499,6 +501,10 @@ class CompletionDeliveryStore:
         except (LookupError, OSError, RecursionError, sqlite3.Error, TypeError, ValueError):
             return None
 
+    def _source_decision_reused(self, decision):
+        return (decision.identity == self._read.authorization.identity
+                or decision.identity in self._context._outbox_authorizations())
+
     def _independent_decision(self, publication, decision):
         stored = self._record(publication)
         if 'context_read' not in stored:
@@ -511,8 +517,7 @@ class CompletionDeliveryStore:
             return False
         if self._outbox is None:
             return decision not in (self._read.authorization, original)
-        return decision.identity not in (self._read.authorization.identity, original.identity,
-                                         self._outbox.route.authorization.identity)
+        return decision.identity != original.identity and not self._source_decision_reused(decision)
 
     def _stored_decision_reused(self, db, decision, *, acknowledgement_id=None):
         expected = asdict(decision)

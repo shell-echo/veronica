@@ -34,7 +34,8 @@ def _sqlite_transaction(uri, *, write=False, create=False):
 class ContextMergeStore:
     """Serialize consumption and revocation of one initialized assignment."""
 
-    def __init__(self, path, *, action, receipt, create=False, require_local_fence=False, outbox_route=None):
+    def __init__(self, path, *, action, receipt, create=False, require_local_fence=False, outbox_route=None,
+                 outbox_routes=None):
         if (type(create) is not bool or type(require_local_fence) is not bool
                 or not endpoint_order._action(action, 'pending') or action.receipt is not None
                 or type(receipt) is not merge.MergeReceipt or not merge._outcome(receipt.outcome)
@@ -66,11 +67,20 @@ class ContextMergeStore:
             'execution': asdict(selected.work),
             'resource': asdict(selected.lease_use),
         }
-        self._outbox = None
+        if outbox_route is not None and outbox_routes is not None:
+            raise ValueError('workspace-context-outbox-selection')
+        self._outboxes = ()
+        self._completion_outbox = None
         if outbox_route is not None:
-            self._outbox = outbox.outbox_entry(receipt, outbox_route)
+            entry = outbox.outbox_entry(receipt, outbox_route)
+            self._outboxes = (entry,)
             binding['outbox_route'] = asdict(outbox_route)
-            publication['outbox'] = asdict(self._outbox)
+            publication['outbox'] = asdict(entry)
+        elif outbox_routes is not None:
+            self._completion_outbox = outbox.completion_outbox(receipt, outbox_routes)
+            self._outboxes = self._completion_outbox.routes
+            binding['outbox_routes'] = [asdict(entry.route) for entry in self._outboxes]
+            publication['outbox'] = asdict(self._completion_outbox)
         self._binding = _encode(binding)
         self._publication = _encode(publication)
         if create:
@@ -82,20 +92,41 @@ class ContextMergeStore:
 
     @property
     def requires_outbox(self):
-        return self._outbox is not None
+        return bool(self._outboxes)
 
     def _outbox_for(self, destination):
-        if self._outbox is not None and self._outbox.route.destination == destination:
-            return self._outbox
-        return None
+        return next((entry for entry in self._outboxes if entry.route.destination == destination), None)
+
+    def _outbox_message_identity(self, entry):
+        if self._completion_outbox is None:
+            return entry.identity
+        return self._completion_outbox.message_identity(entry)
+
+    def _outbox_authorizations(self):
+        return tuple(entry.route.authorization.identity for entry in self._outboxes)
 
     def _selected_outbox(self, entry):
-        if self._outbox is None or type(entry) is not outbox.OutboxEntry:
+        if type(entry) is not outbox.OutboxEntry:
             return False
         try:
-            return entry == self._outbox and _encode(asdict(entry)) == _encode(asdict(self._outbox))
+            selected = self._outbox_for(entry.route.destination)
+            return entry == selected and _encode(asdict(entry)) == _encode(asdict(selected))
         except (AttributeError, RecursionError, TypeError, ValueError):
             return False
+
+    def _admitted_outbox(self, admission, merge_authorization):
+        if self._completion_outbox is None:
+            admissions = (admission,)
+        elif type(admission) is tuple and len(admission) == len(self._outboxes):
+            admissions = admission
+        else:
+            return False
+        return all(
+            type(proof) is outbox.OutboxAdmission and type(proof.state) is str and proof.state == 'authorized'
+            and self._selected_outbox(proof.entry) and proof.entry == expected
+            and expected.route.authorization.identity != merge_authorization
+            for proof, expected in zip(admissions, self._outboxes, strict=True)
+        )
 
     def _initialize(self, db):
         if db.execute('SELECT 1 FROM main.sqlite_master LIMIT 1').fetchone():
@@ -237,11 +268,7 @@ class ContextMergeStore:
                 )
                 if checked.state != 'revalidated':
                     return checked
-                if self.requires_outbox and (
-                        type(outbox_admission) is not outbox.OutboxAdmission
-                        or type(outbox_admission.state) is not str or outbox_admission.state != 'authorized'
-                        or not self._selected_outbox(outbox_admission.entry)
-                        or self._outbox.route.authorization.identity == decision.source.subject.identity):
+                if self.requires_outbox and not self._admitted_outbox(outbox_admission, decision.source.subject.identity):
                     return merge.Result('unresolved', 'workspace-context-outbox-admission')
                 db.execute(
                     'INSERT INTO main.context_merge VALUES (1, ?, ?, ?)',
@@ -284,9 +311,14 @@ class ContextMergeStore:
             if (not merge._history_request(request) or request.purpose != outbox.PUBLICATION_READ_PURPOSE
                     or not merge._ref(request.reader, outbox.PUBLICATION, 'OperationActorRef')
                     or not self._selected_outbox(entry) or request.source != entry.source
-                    or request.authorization.identity == entry.route.authorization.identity
-                    or request.handling.identity == entry.route.handling.identity):
+                    or request.authorization.identity in self._outbox_authorizations()
+                    or any(request.handling.identity == item.route.handling.identity for item in self._outboxes)):
                 return merge.Result('unresolved', 'workspace-context-outbox-read')
+            if self._completion_outbox is not None:
+                if (type(admission) is not outbox.OutboxReadAdmission
+                        or admission.message_identity != self._outbox_message_identity(entry)):
+                    return merge.Result('unresolved', 'workspace-context-outbox-read')
+                admission = admission.history
             return self.history(request, admission)
         except (AttributeError, RecursionError, TypeError, ValueError):
             return merge.Result('unresolved', 'workspace-context-outbox-read')

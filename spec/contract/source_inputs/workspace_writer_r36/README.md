@@ -334,7 +334,20 @@ attempt requires a separate Context read admission and the committed entry.
 Settlement requires the matching Inbox evidence. The receiver retains a separate
 admission for cold recovery of its committed final receipt. Both destination owners
 have an isolated test. A complete two-destination publication plan and target
-environment enforcement remain open.
+environment enforcement remains open.
+
+### Two destinations for one Context commit
+
+Initialize Context with `outbox_routes` containing one Execution route and one
+Resource route. `completion_outbox` orders the routes and derives one entry
+with two destination-specific payloads. Supply their two `OutboxAdmission`
+records in Execution, Resource order at consumption. Each delivery journal
+selects its route's `OutboxEntry` and binds the complete committed entry in its
+message identity. For `record_publication`, wrap the current `HistoryAdmission`
+in `OutboxReadAdmission` with that message identity. Each receiver settles
+against its own journal. A missing route stays outstanding while the other
+can settle. The owner's separate history admission can recover its committed
+receipt when the source or delivery journal is unavailable.
 
 Run the finite tests from the repository root using the existing CPython 3.13
 environment and default assertion mode.
@@ -360,6 +373,7 @@ suite = unittest.defaultTestLoader.loadTestsFromNames((
     "workspace_writer_r36.test_publication_receipts",
     "workspace_writer_r36.test_delivery_checkpoint",
     "workspace_writer_r36.test_context_outbox",
+    "workspace_writer_r36.test_outbox_destinations",
 ))
 raise SystemExit(not unittest.TextTestRunner(verbosity=2).run(suite).wasSuccessful())
 '
@@ -390,3 +404,5 @@ raise SystemExit(not unittest.TextTestRunner(verbosity=2).run(suite).wasSuccessf
 [CT555](../../../../plans/CT555_R36_WORKSPACE_DELIVERY_CHECKPOINT.md)
 
 [CT556](../../../../plans/CT556_R36_WORKSPACE_CONTEXT_OUTBOX.md)
+
+[CT557](../../../../plans/CT557_R36_WORKSPACE_OUTBOX_DESTINATIONS.md)

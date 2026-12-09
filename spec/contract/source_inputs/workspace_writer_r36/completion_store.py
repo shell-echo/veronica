@@ -3,9 +3,11 @@
 from dataclasses import asdict, dataclass, replace
 import json
 from pathlib import Path
+import re
 import sqlite3
 
 from . import merge_admissions as merge
+from .completion_delivery import CompletionDeliveryStore
 from .context_merge_store import ContextMergeStore, _sqlite_transaction
 from .context_source_store import _reference as _decode_ref
 from .handling_coverage import _digest, _encode
@@ -63,6 +65,7 @@ class SettlementReceipt:
     context_authorization: merge.Ref
     source_watermark: str
     digest: str
+    inbox_attempt: str | None = None
 
 
 def _owner(selection):
@@ -96,12 +99,17 @@ def _history_request(request):
 class CompletionStore:
     """Pull a committed Context publication and settle one configured obligation."""
 
-    def __init__(self, path, *, context, selection, history, create=False, original=None):
+    def __init__(self, path, *, context, selection, history, create=False, original=None, delivery=None):
         owner = _owner(selection)
         if (type(context) is not ContextMergeStore or type(create) is not bool or owner is None
                 or not _history_request(history) or history.selection != selection
                 or (not create and original is not None)):
             raise ValueError('workspace-completion-selection')
+        if delivery is not None and (
+                type(delivery) is not CompletionDeliveryStore
+                or delivery.message.destination.issuer != owner
+                or not delivery.matches_consumer(selection.context_read, selection.admission)):
+            raise ValueError('workspace-completion-delivery-route')
         obligation_kind, admission_kind, self._admission_field, _ = OWNERS[owner]
         if create and (type(original) is not OutstandingObligation
                        or not merge._source(original.source, owner, obligation_kind)
@@ -112,8 +120,9 @@ class CompletionStore:
         self._owner = owner
         self._selection = selection
         self._history = history
+        self._delivery = delivery
         self._predecessor = _encode(asdict(OutstandingObligation(selection.obligation, selection.admission)))
-        self._binding = _encode({
+        binding = {
             'format': 'r36-workspace-completion-v1',
             'source': asdict(selection.context_read.source),
             'merge': asdict(selection.context_read.merge),
@@ -123,23 +132,30 @@ class CompletionStore:
             'obligation': asdict(selection.obligation),
             'history_reader': asdict(history.reader),
             'history_purpose': history.purpose,
-        })
+        }
+        if delivery is not None:
+            binding.update(format='r36-workspace-completion-v2', message=asdict(delivery.message))
+        self._binding = _encode(binding)
         if create:
             with _sqlite_transaction(self._uri, write=True, create=True) as db:
                 self._initialize(db, original)
 
-    def _completion(self, authorization, context_handling, context_authorization):
+    def _completion(self, authorization, context_handling, context_authorization, inbox_attempt):
         selection = self._selection
         watermark = {'route': self._owner, 'completion': asdict(selection.context_read.source), 'sequence': 1}
+        if self._delivery is not None:
+            watermark['message'] = self._delivery.message.identity
         receipt = SettlementReceipt(
             self._owner, selection.context_read.source, selection.admission, selection.obligation,
-            authorization, context_handling, context_authorization, _digest(watermark), '',
+            authorization, context_handling, context_authorization, _digest(watermark), '', inbox_attempt,
         )
         body = asdict(receipt)
         del body['digest']
+        if inbox_attempt is None:
+            del body['inbox_attempt']
         receipt = replace(receipt, digest=_digest({'profile': 'r36-workspace-inbox-receipt-v1', 'receipt': body}))
         rows = (
-            _encode(asdict(receipt)),
+            _encode({**body, 'digest': receipt.digest}),
             _encode(watermark),
             _encode({'owner': self._owner, 'state': 'pending', 'receipt': receipt.digest}),
         )
@@ -173,19 +189,24 @@ class CompletionStore:
             authorization = _decode_ref(record['authorization'])
             handling = _decode_ref(record['context_handling'])
             read_authorization = _decode_ref(record['context_authorization'])
+            inbox_attempt = record.get('inbox_attempt')
             if (not merge._ref(authorization, merge.AUTHORIZATION, 'OperationAuthorizationDecision')
                     or not merge._ref(read_authorization, merge.AUTHORIZATION, 'OperationAuthorizationDecision')
                     or authorization == read_authorization
                     or not merge._ref(handling, merge.HANDLING, 'DataHandlingDecision')):
                 raise ValueError('workspace-completion-receipt-proofs')
-            receipt, expected = self._completion(authorization, handling, read_authorization)
+            if ((self._delivery is None and inbox_attempt is not None)
+                    or (self._delivery is not None and (
+                        type(inbox_attempt) is not str or re.fullmatch(r'sha256:[a-f0-9]{64}', inbox_attempt) is None))):
+                raise ValueError('workspace-completion-receipt-inbox')
+            receipt, expected = self._completion(authorization, handling, read_authorization, inbox_attempt)
             if inbox != expected:
                 raise ValueError('workspace-completion-receipt-integrity')
         except (AttributeError, KeyError, RecursionError, TypeError, ValueError) as error:
             raise ValueError('workspace-completion-receipt-record') from error
         return receipt
 
-    def settle(self, context_admission, authorization):
+    def settle(self, context_admission, authorization, *, inbox_attempt=None):
         """Commit the exact route locally under independent BP03 fixture authorization."""
         selected = self._selection
         if (type(authorization) is not SettlementAuthorization
@@ -200,10 +221,16 @@ class CompletionStore:
                     return source
                 if getattr(source.historical_receipt.outcome, self._admission_field) != selected.admission:
                     return merge.Result('blocked', 'workspace-completion-admission')
+                inbox_digest = None
+                if self._delivery is not None:
+                    inbox_digest = self._delivery.inbox_digest(inbox_attempt)
+                    if inbox_digest is None:
+                        return merge.Result('unresolved', 'workspace-completion-inbox')
                 if previous is not None:
                     return merge.Result('blocked', 'workspace-completion-already-settled')
                 receipt, rows = self._completion(
                     selected.authorization, selected.context_read.handling, selected.context_read.authorization,
+                    inbox_digest,
                 )
                 db.execute('INSERT INTO main.completion_inbox VALUES (1, ?, ?, ?)', rows)
                 db.execute("UPDATE main.completion_slot SET state = 'settled' WHERE singleton = 1")

@@ -1,5 +1,8 @@
 # 实施切片计划索引
 
+[CT553 r36 Workspace 完成消息的发布与接收证据](CT553_R36_WORKSPACE_DELIVERY_EVIDENCE.md)
+`in_progress`（有限 C3）。核 Context 发布尝试、收件证据和原 owner 结算的持久绑定。
+
 [CT552 r36 Workspace 合并发布与两方本地结算](CT552_R36_WORKSPACE_COMPLETION_SETTLEMENT.md)
 `accepted`（有限 C3）。两方各自消费 Context 持久完成信息并结算原准入义务。
 

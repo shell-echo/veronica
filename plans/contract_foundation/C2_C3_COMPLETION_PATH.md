@@ -1,5 +1,8 @@
 # C2/C3当前收口路径
 
+[CT553 r36 Workspace 完成消息的发布与接收证据](../CT553_R36_WORKSPACE_DELIVERY_EVIDENCE.md)
+`in_progress`（有限 C3）。核消息、发布和接收尝试以及最终结算的绑定。
+
 [CT552 r36 Workspace 合并发布与两方本地结算](../CT552_R36_WORKSPACE_COMPLETION_SETTLEMENT.md)
 `accepted`（有限 C3）。核 Context 持久完成信息分别被两个独立 owner 拉取与结算。
 后继核原生发布尝试、受保护接收和两方原生命周期。

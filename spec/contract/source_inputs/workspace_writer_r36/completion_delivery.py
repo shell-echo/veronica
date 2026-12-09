@@ -1,0 +1,247 @@
+"""Publication and Inbox attempts for one protected Workspace completion route."""
+
+from dataclasses import asdict, dataclass
+import hashlib
+import json
+from pathlib import Path
+import sqlite3
+
+from . import merge_admissions as merge
+from .context_merge_store import ContextMergeStore, _sqlite_transaction
+from .handling_coverage import _digest, _encode
+
+
+PUBLICATION = 'Publication Reliability Authority'
+DISPOSITIONS = ('not_dispatched', 'possibly_dispatched', 'dispatched')
+
+
+@dataclass(frozen=True)
+class CompletionMessage:
+    identity: str
+    source: merge.Source
+    destination: merge.Ref
+    admission: merge.Source
+    payload_digest: str
+    byte_length: int
+
+
+@dataclass(frozen=True)
+class TransportLease:
+    source: merge.Source
+    generation: int
+    token: str
+
+
+@dataclass(frozen=True)
+class PublicationAttempt:
+    identity: str
+    message: CompletionMessage
+    lease: TransportLease
+    observation: merge.Ref
+    started: int
+    ended: int
+    disposition: str
+
+
+@dataclass(frozen=True)
+class InboxAttempt:
+    identity: str
+    publication: PublicationAttempt
+    consumer: merge.Ref
+    observation: merge.Ref
+    observed_at: int
+
+
+def _tick(value):
+    return type(value) is int and 0 <= value < 2**63
+
+
+def _hash(raw):
+    return 'sha256:' + hashlib.sha256(raw).hexdigest()
+
+
+def _lease(value):
+    return (
+        type(value) is TransportLease and merge._source(value.source, merge.RESOURCE, 'Lease')
+        and _tick(value.generation) and value.generation > 0 and merge._canonical_text(value.token)
+    )
+
+
+class CompletionDeliveryStore:
+    """Keep Publication and Inbox attempts separate from the consumer transaction."""
+
+    def __init__(self, path, *, context, read, destination, admission, consumer,
+                 lease, verify_transport, verify_delivery, idempotent, create=False):
+        if (type(context) is not ContextMergeStore or not merge._history_request(read)
+                or not merge._ref(read.reader, PUBLICATION, 'OperationActorRef')
+                or read.purpose != 'publish Workspace completion'
+                or not merge._ref(destination, kind='WorkspaceCompletionEndpoint')
+                or destination.issuer not in (merge.EXECUTION, merge.RESOURCE)
+                or not merge._ref(consumer, destination.issuer, 'OperationActorRef')
+                or not merge._source(admission, destination.issuer,
+                                     merge.WORK if destination.issuer == merge.EXECUTION else merge.USE)
+                or not _lease(lease) or not callable(verify_transport) or not callable(verify_delivery)
+                or type(idempotent) is not bool or type(create) is not bool):
+            raise ValueError('workspace-delivery-selection')
+        self._uri = Path(path).resolve().as_uri()
+        self._context = context
+        self._read = read
+        self._consumer = consumer
+        self._lease = lease
+        self._verify_transport = verify_transport
+        self._verify_delivery = verify_delivery
+        self._idempotent = idempotent
+        self._admission_field = 'work' if destination.issuer == merge.EXECUTION else 'lease_use'
+        projection = {
+            'kind': 'workspace-merge-completed',
+            'source': asdict(read.source),
+            'destination': asdict(destination),
+            'admission': asdict(admission),
+        }
+        payload = _encode(projection)
+        identity = _digest({
+            'scope': projection,
+            'source_command': asdict(read.merge),
+        })
+        self._message = CompletionMessage(identity, read.source, destination, admission, _hash(payload), len(payload))
+        self._binding = _encode({
+            'format': 'r36-workspace-completion-delivery-v1',
+            'message': asdict(self.message),
+            'publisher': asdict(read.reader),
+            'consumer': asdict(consumer),
+            'idempotent': idempotent,
+        })
+        if create:
+            with _sqlite_transaction(self._uri, write=True, create=True) as db:
+                if db.execute('SELECT 1 FROM main.sqlite_master LIMIT 1').fetchone():
+                    raise ValueError('workspace-delivery-store-not-empty')
+                db.execute('CREATE TABLE delivery_binding (binding BLOB NOT NULL)')
+                db.execute('''CREATE TABLE delivery_attempt (
+                    kind TEXT NOT NULL, identity TEXT NOT NULL, payload BLOB NOT NULL, digest TEXT NOT NULL,
+                    PRIMARY KEY (kind, identity)
+                )''')
+                db.execute('INSERT INTO main.delivery_binding VALUES (?)', (self._binding,))
+
+    def _bound(self, db):
+        rows = db.execute('SELECT binding FROM main.delivery_binding LIMIT 2').fetchall()
+        if rows != [(self._binding,)]:
+            raise ValueError('workspace-delivery-store-binding')
+
+    @property
+    def message(self):
+        return self._message
+
+    def matches_consumer(self, request, admission):
+        return (
+            request.source == self.message.source and request.merge == self._read.merge
+            and request.reader == self._consumer and admission == self.message.admission
+        )
+
+    def _publication(self, attempt):
+        return (
+            type(attempt) is PublicationAttempt and merge._canonical_text(attempt.identity)
+            and type(attempt.message) is CompletionMessage and type(attempt.message.byte_length) is int
+            and attempt.message == self.message and _lease(attempt.lease)
+            and merge._ref(attempt.observation, kind='ProtectedTransportObservation')
+            and _tick(attempt.started) and _tick(attempt.ended) and attempt.started <= attempt.ended
+            and type(attempt.disposition) is str and attempt.disposition in DISPOSITIONS
+        )
+
+    def _inbox(self, attempt):
+        return (
+            type(attempt) is InboxAttempt and merge._canonical_text(attempt.identity)
+            and self._publication(attempt.publication) and attempt.publication.disposition != 'not_dispatched'
+            and merge._ref(attempt.consumer, kind='OperationActorRef') and attempt.consumer == self._consumer
+            and merge._ref(attempt.observation, kind='ProtectedDeliveryObservation')
+            and _tick(attempt.observed_at) and attempt.observed_at >= attempt.publication.started
+        )
+
+    def _attempt_row(self, db, kind, identity):
+        return db.execute('SELECT payload, digest FROM main.delivery_attempt WHERE kind = ? AND identity = ?',
+                          (kind, identity)).fetchone()
+
+    def _payload(self, attempt):
+        raw = _encode(asdict(attempt))
+        return raw, _hash(raw)
+
+    def _duplicate(self, db, kind, attempt):
+        previous = self._attempt_row(db, kind, attempt.identity)
+        if previous is None:
+            return None
+        if previous == self._payload(attempt):
+            return merge.Result('historical', 'workspace-delivery-attempt-replay')
+        return merge.Result('blocked', 'workspace-delivery-attempt-conflict')
+
+    def _append(self, db, kind, attempt):
+        raw, digest = self._payload(attempt)
+        db.execute('INSERT INTO main.delivery_attempt VALUES (?, ?, ?, ?)', (kind, attempt.identity, raw, digest))
+        if self._attempt_row(db, kind, attempt.identity) != (raw, digest):
+            raise ValueError('workspace-delivery-attempt-write')
+
+    def _possibly_dispatched(self, db):
+        for raw, digest in db.execute("SELECT payload, digest FROM main.delivery_attempt WHERE kind = 'publication'"):
+            if type(raw) is not bytes or _hash(raw) != digest:
+                raise ValueError('workspace-publication-attempt-integrity')
+            value = json.loads(raw)
+            if type(value) is not dict or value.get('disposition') not in DISPOSITIONS:
+                raise ValueError('workspace-publication-attempt-disposition')
+            if value['disposition'] != 'not_dispatched':
+                return True
+        return False
+
+    def record_publication(self, attempt, admission):
+        if not self._publication(attempt) or attempt.lease != self._lease:
+            return merge.Result('unresolved', 'workspace-publication-attempt')
+        try:
+            with _sqlite_transaction(self._uri, write=True) as db:
+                self._bound(db)
+                source = self._context.history(self._read, admission)
+                if source.state != 'historical':
+                    return source
+                if getattr(source.historical_receipt.outcome, self._admission_field) != self.message.admission:
+                    return merge.Result('blocked', 'workspace-publication-admission')
+                if self._verify_transport(attempt) is not True:
+                    return merge.Result('unresolved', 'workspace-publication-observation')
+                prior = self._duplicate(db, 'publication', attempt)
+                if prior is not None:
+                    return prior
+                if not self._idempotent and self._possibly_dispatched(db):
+                    return merge.Result('blocked', 'workspace-publication-unsafe-retry')
+                self._append(db, 'publication', attempt)
+            return merge.Result('recorded', 'workspace-publication-attempt')
+        except (LookupError, OSError, RecursionError, sqlite3.Error, TypeError, ValueError):
+            return merge.Result('unresolved', 'workspace-publication-unavailable')
+
+    def record_inbox(self, attempt):
+        if not self._inbox(attempt):
+            return merge.Result('unresolved', 'workspace-inbox-attempt')
+        try:
+            with _sqlite_transaction(self._uri, write=True) as db:
+                self._bound(db)
+                if self._attempt_row(db, 'publication', attempt.publication.identity) != self._payload(attempt.publication):
+                    return merge.Result('unresolved', 'workspace-inbox-publication')
+                if self._verify_delivery(attempt) is not True:
+                    return merge.Result('unresolved', 'workspace-inbox-observation')
+                prior = self._duplicate(db, 'inbox', attempt)
+                if prior is not None:
+                    return prior
+                self._append(db, 'inbox', attempt)
+            return merge.Result('recorded', 'workspace-inbox-attempt')
+        except (LookupError, OSError, RecursionError, sqlite3.Error, TypeError, ValueError):
+            return merge.Result('unresolved', 'workspace-inbox-unavailable')
+
+    def inbox_digest(self, attempt):
+        """Obtain the exact persisted Inbox evidence for the consumer's own transaction."""
+        if not self._inbox(attempt):
+            return None
+        try:
+            with _sqlite_transaction(self._uri) as db:
+                self._bound(db)
+                raw, digest = self._payload(attempt)
+                if (self._attempt_row(db, 'inbox', attempt.identity) == (raw, digest)
+                        and self._attempt_row(db, 'publication', attempt.publication.identity)
+                        == self._payload(attempt.publication)):
+                    return digest
+        except (OSError, RecursionError, sqlite3.Error, TypeError, ValueError):
+            return None
+        return None

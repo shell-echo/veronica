@@ -255,6 +255,28 @@ This slice uses a local pull of the original Context snapshot. Target-environmen
 authorization, protected publication and delivery, and actual domain lifecycle
 convergence require their corresponding producers and evidence.
 
+### Publication and Inbox attempts
+
+`CompletionDeliveryStore` selects one authorized Context read, original
+admission, destination, and consumer. It derives the expected message identity,
+payload digest, and length from that exact scope. Its publication path resolves
+the committed Context receipt and intent, checks the selected technical Lease
+and protected transport observation, and appends an immutable attempt.
+After a possible dispatch, a new attempt requires an explicitly idempotent
+route. The exact attempt remains replayable under its applicable checks.
+
+The Inbox path checks the recorded publication attempt and independently
+verified delivery evidence. A known non-dispatch cannot supply that delivery.
+Pass the delivery store at settlement initialization and the exact Inbox attempt
+to `settle`. The receiver persists the Inbox attempt digest and message identity
+with the settlement. Its separately admitted final receipt remains available
+independently of the delivery journal. Existing CT552 fixtures retain their
+original profile and encoding.
+
+Verifier callbacks consume fixture observations. Transport execution,
+acknowledgement receipts, and target-environment authentication remain later
+verification boundaries.
+
 Run the finite tests from the repository root using the existing CPython 3.13
 environment and default assertion mode.
 
@@ -275,6 +297,7 @@ suite = unittest.defaultTestLoader.loadTestsFromNames((
     "workspace_writer_r36.test_endpoint_authority",
     "workspace_writer_r36.test_context_merge_store",
     "workspace_writer_r36.test_completion_store",
+    "workspace_writer_r36.test_completion_delivery",
 ))
 raise SystemExit(not unittest.TextTestRunner(verbosity=2).run(suite).wasSuccessful())
 '
@@ -297,3 +320,5 @@ raise SystemExit(not unittest.TextTestRunner(verbosity=2).run(suite).wasSuccessf
 [CT551](../../../../plans/CT551_R36_WORKSPACE_LOCAL_FENCE_ORDER.md)
 
 [CT552](../../../../plans/CT552_R36_WORKSPACE_COMPLETION_SETTLEMENT.md)
+
+[CT553](../../../../plans/CT553_R36_WORKSPACE_DELIVERY_EVIDENCE.md)

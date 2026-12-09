@@ -1,7 +1,8 @@
 # C2/C3当前收口路径
 
 [CT530 r36 派发准备的原观察证明](../CT530_R36_DISPATCH_SOURCE_PROOFS.md)
-`in_progress`（有限 C3）。两份原观察分别验证并绑定一次派发请求。
+`accepted`（有限 C3）。两份合成观察分别验证并绑定一次派发请求，随后复读本地 OAD cut。
+后继沿原 owner 核当前 trust、合法读取及实际动作前置。
 
 [CT529 r36 派发准备的 Handling 适用性](../CT529_R36_OAD_HANDLING_APPLICABILITY.md)
 `accepted`（有限 C3）。核普通派发的选定政策、当次适用性及 Handling 引用。

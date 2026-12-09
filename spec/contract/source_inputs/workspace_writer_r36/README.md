@@ -135,6 +135,26 @@ tests use separately supplied BP01 records and also compose with the SQLite
 decision store. The target environment still requires its BP01 adapter, actual
 read and trust configuration, and action-time evidence.
 
+`ContextSourceStore.read_payload` implements the local BP01 lookup inside an
+already admitted CT546 read adapter. Construct the reader with the independently
+selected merge scope, environment, endpoint, and SQLite connection. An owner
+fixture populates `bp01_context_current(binding, cut)` and
+`bp01_context_records(binding, cut, payload)` in the same database. All three
+fields are UTF-8 canonical JSON blobs using the existing compact sorted encoding.
+The binding object has kind `workspace-context-source-v1` and fields `scope`,
+`environment`, and `endpoint`. The cut object carries the SourceCut reference
+fields and its envelope has kind `workspace-context-source-cut`. The cut's
+digest is SHA-256 of the exact CT546 contribution payload.
+
+The current slot and its matching observation are read together in one statement.
+The adapter receives bytes only after matching the admitted cut, verifying
+payload integrity and the query's ordered contribution and role references,
+and checking the existing contribution digests and precedence. Each payload is
+bounded to 131,072 bytes. The caller supplies the independently trusted
+connection, read admission and signing. The local snapshot is evidence for
+that read. The target environment still needs its BP01 source lifecycle and
+the actual merge-boundary checks.
+
 The Content Safety source adapter can resolve an exact committed head with
 `ContentSafetyStore.read_head_payload`. The dedicated SQLite store binds one
 decision identity and merge request. An atomic write checks absence or the
@@ -166,6 +186,7 @@ suite = unittest.defaultTestLoader.loadTestsFromNames((
     "workspace_writer_r36.test_safety_source_access",
     "workspace_writer_r36.test_content_safety_store",
     "workspace_writer_r36.test_context_disclosure",
+    "workspace_writer_r36.test_context_source_store",
 ))
 raise SystemExit(not unittest.TextTestRunner(verbosity=2).run(suite).wasSuccessful())
 '
@@ -176,3 +197,5 @@ raise SystemExit(not unittest.TextTestRunner(verbosity=2).run(suite).wasSuccessf
 [CT543](../../../../plans/CT543_R36_WORKSPACE_SAFETY_SOURCE_READS.md) · [CT544](../../../../plans/CT544_R36_WORKSPACE_SAFETY_DECISION_HISTORY.md)
 
 [CT546](../../../../plans/CT546_R36_WORKSPACE_CONTEXT_DISCLOSURE.md)
+
+[CT547](../../../../plans/CT547_R36_WORKSPACE_CONTEXT_SOURCE_STORE.md)

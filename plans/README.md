@@ -1,5 +1,8 @@
 # 实施切片计划索引
 
+[CT537 r36 Workspace 端点顺序与 fencing 覆盖](CT537_R36_WORKSPACE_ENDPOINT_ORDER.md)
+`in_progress`（有限 C3）。核端点确认覆盖、新动作与安装顺序和较早提交的历史回执。
+
 [CT536 r36 Workspace 单次合并的准入引用](CT536_R36_WORKSPACE_MERGE_ADMISSIONS.md)
 `accepted`（有限 C3）。核同一合并的三个原引用及精确历史回放。
 

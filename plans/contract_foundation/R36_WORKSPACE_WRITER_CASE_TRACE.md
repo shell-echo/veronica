@@ -85,3 +85,6 @@ fence acknowledgement 和明确的未知效果保持独立验收。正式场景�
 [CT536](../CT536_R36_WORKSPACE_MERGE_ADMISSIONS.md) 对 O-05-0317、O-05-0321
 及 O-05-0329 增加有限机器校验。比较三条独立选定的原引用、合并和 Lease 精确边界，
 以及受当前读取准入约束的历史回放。
+
+[CT537](../CT537_R36_WORKSPACE_ENDPOINT_ORDER.md) 对 O-05-0327 及 O-05-0328 核
+选定范围内各端点的合成安装确认、当前动作顺序，以及单端点较早提交的历史回执。

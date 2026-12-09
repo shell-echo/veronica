@@ -26,11 +26,36 @@ identity, and the fixture digest of the result and its three causal references.
 Replay returns the original committed receipt as historical knowledge. The
 caller supplies the observation of current lawful read eligibility for each call.
 
+## Scoped endpoint order
+
+`compare_fence_coverage` compares the independently selected set of writable
+endpoints for one Workspace and resource key with one installation per endpoint.
+The selection lists acknowledgement sources in the same order as the endpoint
+set. Each installation must match its own selected subject and cut and the
+selected generation and token. The returned comparison is unresolved if a
+required acknowledgement is missing, malformed, or duplicated.
+
+`compare_action` reuses the three admission checks. The observed pending action
+must match the selected endpoint, merge, and holder. Its position is compared
+with that endpoint's installation under the same local observation cut.
+The pending action must follow that installation and use its exact generation
+and token. An equal position or an incomparable cut leaves the order unresolved.
+
+`compare_prior_commit` compares a committed action with a later installation
+inside the same endpoint cut. It then uses `compare_history` to check the exact
+original Context receipt and its three causal sources. Other endpoint
+acknowledgements are required to compare complete coverage. The earlier local
+commit remains historical knowledge when another endpoint lacks an acknowledgement.
+
+These comparisons use synthetic observations of each authority's evidence.
+Physical enforcement, actual current evidence and recovery require the
+corresponding implementations and tests.
+
 Run the finite tests from the repository root using the existing CPython 3.13
 environment and default assertion mode.
 
 ```sh
-mise exec python@3.13.16 -- python3.13 -I -S -B -c 'import sys, unittest; sys.path.insert(0,"spec/contract/source_inputs"); suite=unittest.defaultTestLoader.loadTestsFromName("workspace_writer_r36.test_merge_admissions"); raise SystemExit(not unittest.TextTestRunner(verbosity=2).run(suite).wasSuccessful())'
+mise exec python@3.13.16 -- python3.13 -I -S -B -c 'import sys, unittest; sys.path.insert(0,"spec/contract/source_inputs"); suite=unittest.defaultTestLoader.loadTestsFromNames(("workspace_writer_r36.test_merge_admissions", "workspace_writer_r36.test_endpoint_order")); raise SystemExit(not unittest.TextTestRunner(verbosity=2).run(suite).wasSuccessful())'
 ```
 
-[CT536](../../../../plans/CT536_R36_WORKSPACE_MERGE_ADMISSIONS.md)
+[CT536](../../../../plans/CT536_R36_WORKSPACE_MERGE_ADMISSIONS.md) · [CT537](../../../../plans/CT537_R36_WORKSPACE_ENDPOINT_ORDER.md)

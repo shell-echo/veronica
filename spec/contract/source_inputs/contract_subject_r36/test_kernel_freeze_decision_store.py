@@ -1,4 +1,5 @@
 from concurrent.futures import ThreadPoolExecutor
+from contextlib import closing
 from dataclasses import replace
 import hmac
 import json
@@ -14,7 +15,8 @@ from evidence_trust_r36.test_model import ref
 
 from . import test_kernel_freeze_predecessors as predecessors
 from .kernel_freeze_decision_store import (
-    DecisionProofs, FreezeAuthorization, FreezeCommand, FreezeDecisionStore, FreezePolicy, content_digest,
+    DecisionProofs, FreezeAuthorization, FreezeCommand, FreezeDecisionStore, FreezePolicy, FreezePolicyObservation,
+    content_digest,
 )
 from .test_subject import REPO
 
@@ -76,9 +78,10 @@ class FreezeDecisionStoreTest(unittest.TestCase):
         return self.case.verify(request, handling, authorization, method, key, verification, message, tag)
 
     def fixture(self, kernel=None, *, request='first', expected=None, expires=23, command_updates=None,
-                authorization_updates=None, policy_updates=None):
+                authorization_updates=None, policy_updates=None, observation_updates=None):
         kernel = self.case.first_kernel() if kernel is None else kernel
         sources, final, binding = self.case.decision_case(kernel)
+        binding = predecessors.seal(replace(binding, reference=ref(OWNER, 'binding-' + request)))
         policy = seal(FreezePolicy(
             ref(OWNER, 'support-policy'), self.authority, self.scope, self.actor, self.issuer,
             kernel.support_policy, 20, 30,
@@ -91,15 +94,21 @@ class FreezeDecisionStoreTest(unittest.TestCase):
         authorization = FreezeAuthorization(ref(self.issuer.owner, 'permit-' + request),
                                             self.issuer, command.reference, 21, 22, 'allowed')
         authorization = seal(replace(authorization, **(authorization_updates or {})))
+        observation = FreezePolicyObservation(
+            ref(OWNER, 'policy-head-' + request), policy.reference, command.reference, 21, 22, 'current',
+        )
+        observation = seal(replace(observation, **(observation_updates or {})))
         policy_frame = self.frame(command, policy.reference, 'freeze-decision-policy', policy.authority)
+        observation_frame = self.frame(command, observation.reference, 'freeze-decision-policy-current', policy.authority)
         auth_frame = self.frame(command, authorization.reference, 'freeze-decision-authorization', authorization.issuer)
-        proofs = DecisionProofs(policy, policy, policy_frame, authorization, authorization, auth_frame)
+        proofs = DecisionProofs(policy, policy, policy_frame, observation.reference, observation, observation_frame,
+                                authorization, authorization, auth_frame)
         return dict(selected=command, observed=command, proofs=proofs, gate=self.case.freeze, selected_kernel=kernel,
                     kernel=kernel, inputs=sources, freeze_result=final, lineage=self.case.lineage, now=21,
                     root=REPO, verify=self.verify)
 
     def journal(self):
-        with sqlite3.connect(self.path) as db:
+        with closing(sqlite3.connect(self.path)) as db:
             return (
                 db.execute('SELECT event_count, head FROM binding').fetchone(),
                 db.execute('SELECT count(*) FROM events').fetchone()[0],
@@ -128,6 +137,9 @@ class FreezeDecisionStoreTest(unittest.TestCase):
             self.store.commit(**case)
         recovered = self.open_store().recover(**self.recovery_options(receipt))
         self.assertEqual(recovered, replace(receipt, historical=True))
+        self.assertEqual(receipt.policy_observation, case['proofs'].policy_observation.reference)
+        with self.assertRaisesRegex(ValueError, 'freeze-decision-recovery-time'):
+            self.open_store().recover(**self.recovery_options(receipt, now=20))
         self.assertEqual(self.journal(), (head, count, publication))
 
     def test_changed_request_payload_and_missing_history_proof(self):
@@ -156,6 +168,9 @@ class FreezeDecisionStoreTest(unittest.TestCase):
             (dict(request='same-kernel', expected=first.reference), 'freeze-decision-identity-claimed'),
             (dict(kernel=other_chain, request='other-chain', expected=first.reference),
              'freeze-decision-predecessor-kernel'),
+            (dict(kernel=kernel, request='reused-command', expected=first.reference,
+                  command_updates={'reference': first.command.reference}),
+             'freeze-decision-identity-claimed'),
         ):
             with self.subTest(reason=reason):
                 with self.assertRaisesRegex(ValueError, reason):
@@ -172,6 +187,11 @@ class FreezeDecisionStoreTest(unittest.TestCase):
             ({'policy_updates': {'expires_at': 22}}, 'freeze-decision-policy-context'),
             ({'command_updates': {'actor': ref('Actor Authority', 'other-actor')}}, 'freeze-decision-policy-context'),
             ({'expires': 25}, 'freeze-decision-result-expiry'),
+            ({'command_updates': {'decision_identity': 'current'}}, 'freeze-decision-command-selection'),
+            ({'command_updates': {'decision_identity': 'latest'}}, 'freeze-decision-command-selection'),
+            ({'observation_updates': {'state': 'revoked'}}, 'freeze-decision-policy-current'),
+            ({'observation_updates': {'state': 'unknown'}}, 'freeze-decision-policy-current'),
+            ({'observation_updates': {'observed_at': 20}}, 'freeze-decision-policy-current'),
         ):
             with self.subTest(reason=reason):
                 with self.assertRaisesRegex(ValueError, reason):
@@ -186,7 +206,7 @@ class FreezeDecisionStoreTest(unittest.TestCase):
         case = self.fixture()
         for table, action in (('events', 'INSERT'), ('binding', 'UPDATE'), ('outbox', 'INSERT')):
             with self.subTest(table=table):
-                with sqlite3.connect(self.path) as db:
+                with closing(sqlite3.connect(self.path)) as db, db:
                     db.execute(f'''CREATE TRIGGER inject_failure AFTER {action} ON {table}
                                    BEGIN SELECT RAISE(ABORT, 'injected-failure'); END''')
                 try:
@@ -194,7 +214,7 @@ class FreezeDecisionStoreTest(unittest.TestCase):
                         self.store.commit(**case)
                     self.assertEqual(self.journal(), ((0, None), 0, []))
                 finally:
-                    with sqlite3.connect(self.path) as db:
+                    with closing(sqlite3.connect(self.path)) as db, db:
                         db.execute('DROP TRIGGER inject_failure')
         self.assertEqual(self.store.commit(**case).outcome, 'frozen')
 

@@ -1,5 +1,8 @@
 # 实施切片计划索引
 
+[CT556 r36 Workspace Context 的事务 Outbox](CT556_R36_WORKSPACE_CONTEXT_OUTBOX.md)
+`in_progress`（有限 C3）。核选定 Outbox 随 Context 合并提交及发布方精确消费。
+
 [CT555 r36 Workspace 发布日志的独立恢复检查点](CT555_R36_WORKSPACE_DELIVERY_CHECKPOINT.md)
 `accepted`（有限 C3）。核独立持久检查点、旧快照拒绝和精确恢复。
 

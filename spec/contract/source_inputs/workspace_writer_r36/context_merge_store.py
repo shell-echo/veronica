@@ -7,6 +7,7 @@ from pathlib import Path
 import sqlite3
 
 from .context_source_store import _source as _decode_source
+from . import context_outbox as outbox
 from . import endpoint_authority
 from . import endpoint_order
 from . import merge_admissions as merge
@@ -33,7 +34,7 @@ def _sqlite_transaction(uri, *, write=False, create=False):
 class ContextMergeStore:
     """Serialize consumption and revocation of one initialized assignment."""
 
-    def __init__(self, path, *, action, receipt, create=False, require_local_fence=False):
+    def __init__(self, path, *, action, receipt, create=False, require_local_fence=False, outbox_route=None):
         if (type(create) is not bool or type(require_local_fence) is not bool
                 or not endpoint_order._action(action, 'pending') or action.receipt is not None
                 or type(receipt) is not merge.MergeReceipt or not merge._outcome(receipt.outcome)
@@ -52,25 +53,49 @@ class ContextMergeStore:
         self._require_local_fence = require_local_fence
         self._head = _encode(asdict(selected.request.expected_head))
         self._merged_head = _encode(asdict(outcome.merged))
-        self._binding = _encode({
+        binding = {
             'format': 'r36-workspace-context-merge-v2' if require_local_fence else 'r36-workspace-context-merge-v1',
             'action': asdict(action),
             'receipt': asdict(receipt.source),
-        })
+        }
         self._claim = selected.request.idempotency
         self._result = _encode(asdict(receipt))
-        self._publication = _encode({
+        publication = {
             'kind': 'workspace-merge-completed',
             'receipt': asdict(receipt.source),
             'execution': asdict(selected.work),
             'resource': asdict(selected.lease_use),
-        })
+        }
+        self._outbox = None
+        if outbox_route is not None:
+            self._outbox = outbox.outbox_entry(receipt, outbox_route)
+            binding['outbox_route'] = asdict(outbox_route)
+            publication['outbox'] = asdict(self._outbox)
+        self._binding = _encode(binding)
+        self._publication = _encode(publication)
         if create:
             with self._transaction(write=True, create=True) as db:
                 self._initialize(db)
 
     def _transaction(self, *, write=False, create=False):
         return _sqlite_transaction(self._uri, write=write, create=create)
+
+    @property
+    def requires_outbox(self):
+        return self._outbox is not None
+
+    def _outbox_for(self, destination):
+        if self._outbox is not None and self._outbox.route.destination == destination:
+            return self._outbox
+        return None
+
+    def _selected_outbox(self, entry):
+        if self._outbox is None or type(entry) is not outbox.OutboxEntry:
+            return False
+        try:
+            return entry == self._outbox and _encode(asdict(entry)) == _encode(asdict(self._outbox))
+        except (AttributeError, RecursionError, TypeError, ValueError):
+            return False
 
     def _initialize(self, db):
         if db.execute('SELECT 1 FROM main.sqlite_master LIMIT 1').fetchone():
@@ -179,7 +204,8 @@ class ContextMergeStore:
     def consume(self, observed, assignment, work, lease_use, *, endpoint_access=None, fence=None,
                 installations=None, authorization=None, decision=None, applicability=None,
                 predicates=None, context=None, context_observation=None, handling_selection=None,
-                classifications=None, handling_predicates=None, safety_evidence=None, safety_reads=None):
+                classifications=None, handling_predicates=None, safety_evidence=None, safety_reads=None,
+                outbox_admission=None):
         """Recheck the selected sources while holding the local Context write order."""
         if type(endpoint_access) is not endpoint_authority.EndpointAccess:
             return merge.Result('unresolved', 'workspace-merge-store-endpoint')
@@ -211,6 +237,11 @@ class ContextMergeStore:
                 )
                 if checked.state != 'revalidated':
                     return checked
+                if self.requires_outbox and (
+                        type(outbox_admission) is not outbox.OutboxAdmission
+                        or type(outbox_admission.state) is not str or outbox_admission.state != 'authorized'
+                        or not self._selected_outbox(outbox_admission.entry)):
+                    return merge.Result('unresolved', 'workspace-context-outbox-admission')
                 db.execute(
                     'INSERT INTO main.context_merge VALUES (1, ?, ?, ?)',
                     (self._claim, self._result, self._publication),
@@ -245,6 +276,18 @@ class ContextMergeStore:
     def history(self, request, admission):
         """Return the exact committed receipt under the separate CT536 read premise."""
         return merge.compare_history(request, admission, read_receipt=self._read_receipt)
+
+    def outbox_history(self, request, admission, entry):
+        """Require the exact Context Outbox entry at the protected publication read."""
+        try:
+            if (not merge._history_request(request) or request.purpose != outbox.PUBLICATION_READ_PURPOSE
+                    or not merge._ref(request.reader, outbox.PUBLICATION, 'OperationActorRef')
+                    or not self._selected_outbox(entry) or request.source != entry.source
+                    or request.authorization == entry.route.authorization or request.handling == entry.route.handling):
+                return merge.Result('unresolved', 'workspace-context-outbox-read')
+            return self.history(request, admission)
+        except (AttributeError, RecursionError, TypeError, ValueError):
+            return merge.Result('unresolved', 'workspace-context-outbox-read')
 
     def _read_receipt(self, request):
         if (request.source != self._receipt.source or request.merge != self._receipt.outcome.merge):

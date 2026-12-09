@@ -320,6 +320,22 @@ commit boundaries. Recovery authorization, operation records, and simultaneous
 restoration of both files remain open. Entries initialized without a checkpoint
 continue to use the CT553/CT554 format.
 
+### Committed Context Outbox entry
+
+Initialize the Context store with an `OutboxRoute` for one exact Execution or
+Resource endpoint. The `outbox_entry` helper derives the selected entry from
+the merge receipt and route. Context consumption requires an exact, separately
+supplied `OutboxAdmission`. The Context write commits the entry, receipt,
+idempotency claim, consumed assignment, and Workspace head together.
+
+Pass that entry as `outbox_entry` when initializing or reopening the delivery
+journal. The publication message binds the entire entry. Recording a publication
+attempt requires a separate Context read admission and the committed entry.
+Settlement requires the matching Inbox evidence. The receiver retains a separate
+admission for cold recovery of its committed final receipt. Both destination owners
+have an isolated test. A complete two-destination publication plan and target
+environment enforcement remain open.
+
 Run the finite tests from the repository root using the existing CPython 3.13
 environment and default assertion mode.
 
@@ -343,6 +359,7 @@ suite = unittest.defaultTestLoader.loadTestsFromNames((
     "workspace_writer_r36.test_completion_delivery",
     "workspace_writer_r36.test_publication_receipts",
     "workspace_writer_r36.test_delivery_checkpoint",
+    "workspace_writer_r36.test_context_outbox",
 ))
 raise SystemExit(not unittest.TextTestRunner(verbosity=2).run(suite).wasSuccessful())
 '
@@ -371,3 +388,5 @@ raise SystemExit(not unittest.TextTestRunner(verbosity=2).run(suite).wasSuccessf
 [CT554](../../../../plans/CT554_R36_WORKSPACE_PUBLICATION_RECEIPTS.md)
 
 [CT555](../../../../plans/CT555_R36_WORKSPACE_DELIVERY_CHECKPOINT.md)
+
+[CT556](../../../../plans/CT556_R36_WORKSPACE_CONTEXT_OUTBOX.md)

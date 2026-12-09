@@ -108,7 +108,8 @@ class CompletionStore:
         if delivery is not None and (
                 type(delivery) is not CompletionInboxReader
                 or delivery.message.destination.issuer != owner
-                or not delivery.matches_consumer(selection.context_read, selection.admission)):
+                or not delivery.matches_consumer(selection.context_read, selection.admission)
+                or (context.requires_outbox and not delivery.matches_outbox(context))):
             raise ValueError('workspace-completion-delivery-route')
         obligation_kind, admission_kind, self._admission_field, _ = OWNERS[owner]
         if create and (type(original) is not OutstandingObligation
@@ -189,7 +190,10 @@ class CompletionStore:
             uri, identity = binding.pop('delivery_journal')
             destination = _decode_ref(message['destination'])
             selected = self._selection
-            expected = completion_message(selected.context_read, destination, selected.admission)
+            entry = self._context._outbox_for(destination)
+            if self._context.requires_outbox and entry is None:
+                raise ValueError('workspace-completion-history-outbox')
+            expected = completion_message(selected.context_read, destination, selected.admission, outbox_entry=entry)
             if (binding.pop('format') != 'r36-workspace-completion-v2'
                     or _encode({**binding, 'format': 'r36-workspace-completion-v1'}) != self._binding
                     or not merge._ref(destination, self._owner, 'WorkspaceCompletionEndpoint')
@@ -242,6 +246,8 @@ class CompletionStore:
                 or _owner(authorization.selection) is None or authorization.selection != selected
                 or type(authorization.state) is not str or authorization.state != 'authorized'):
             return merge.Result('unresolved', 'workspace-completion-authorization')
+        if self._context.requires_outbox and self._delivery is None:
+            return merge.Result('unresolved', 'workspace-completion-inbox')
         try:
             with _sqlite_transaction(self._uri, write=True) as db:
                 previous = self._state(db)

@@ -10,12 +10,12 @@ import sqlite3
 
 from . import merge_admissions as merge
 from .context_merge_store import ContextMergeStore, _sqlite_transaction
+from .context_outbox import PUBLICATION, PUBLICATION_READ_PURPOSE, completion_payload, completion_projection
 from .context_source_store import _reference as _decode_ref
 from .delivery_checkpoint import DeliveryCheckpointStore, JournalCheckpoint
 from .handling_coverage import _digest, _encode
 
 
-PUBLICATION = 'Publication Reliability Authority'
 INBOX = 'Inbox Reliability Authority'
 DISPOSITIONS = ('not_dispatched', 'possibly_dispatched', 'dispatched')
 ACKNOWLEDGEMENT_OUTCOMES = ('succeeded', 'failed', 'cancelled', 'unknown')
@@ -115,6 +115,10 @@ class CompletionInboxReader:
             and request.reader == self._journal._consumer and admission == self.message.admission
         )
 
+    def matches_outbox(self, context):
+        expected = context._outbox_for(self.message.destination)
+        return expected is not None and self.message.identity == expected.identity
+
     def inbox_digest(self, attempt):
         return self._journal._inbox_digest(attempt, self._identity)
 
@@ -134,21 +138,14 @@ def _lease(value):
     )
 
 
-def _completion_projection(source, destination, admission):
-    return {
-        'kind': 'workspace-merge-completed',
-        'source': asdict(source),
-        'destination': asdict(destination),
-        'admission': asdict(admission),
-    }
-
-
-def completion_payload(source, destination, admission):
-    return _encode(_completion_projection(source, destination, admission))
-
-
-def completion_message(read, destination, admission):
-    projection = _completion_projection(read.source, destination, admission)
+def completion_message(read, destination, admission, *, outbox_entry=None):
+    if outbox_entry is not None:
+        if (outbox_entry.source, outbox_entry.route.destination, outbox_entry.admission) != (
+                read.source, destination, admission):
+            raise ValueError('workspace-delivery-outbox-message')
+        return CompletionMessage(outbox_entry.identity, outbox_entry.source, outbox_entry.route.destination,
+                                 outbox_entry.admission, outbox_entry.payload_digest, outbox_entry.byte_length)
+    projection = completion_projection(read.source, destination, admission)
     payload = _encode(projection)
     identity = _digest({'scope': projection, 'source_command': asdict(read.merge)})
     return CompletionMessage(identity, read.source, destination, admission, _hash(payload), len(payload))
@@ -160,10 +157,10 @@ class CompletionDeliveryStore:
     def __init__(self, path, *, context, read, destination, admission, consumer,
                  read_journal_binding, read_current_lease, publication_writer, inbox_writer, verify_authorization,
                  verify_transport, verify_delivery, idempotent, create=False, journal_identity=None,
-                 verify_acknowledgement=None, verify_knowledge_read=None, checkpoint_store=None):
+                 verify_acknowledgement=None, verify_knowledge_read=None, checkpoint_store=None, outbox_entry=None):
         if (type(context) is not ContextMergeStore or not merge._history_request(read)
                 or not merge._ref(read.reader, PUBLICATION, 'OperationActorRef')
-                or read.purpose != 'publish Workspace completion'
+                or read.purpose != PUBLICATION_READ_PURPOSE
                 or not merge._ref(destination, kind='WorkspaceCompletionEndpoint')
                 or destination.issuer not in (merge.EXECUTION, merge.RESOURCE)
                 or not merge._ref(consumer, destination.issuer, 'OperationActorRef')
@@ -182,11 +179,15 @@ class CompletionDeliveryStore:
                 or (not create and (type(journal_identity) is not str
                                     or re.fullmatch(r'[a-f0-9]{64}', journal_identity) is None))):
             raise ValueError('workspace-delivery-selection')
+        if (context.requires_outbox or outbox_entry is not None) and (
+                not context._selected_outbox(outbox_entry)):
+            raise ValueError('workspace-delivery-outbox-selection')
         self._uri = Path(path).resolve().as_uri()
         if checkpoint_store is not None and checkpoint_store.binding[0] == self._uri:
             raise ValueError('workspace-delivery-checkpoint-location')
         self._checkpoint_store = checkpoint_store
         self._context = context
+        self._outbox = outbox_entry
         self._read = read
         self._consumer = consumer
         self._read_journal_binding = read_journal_binding
@@ -201,7 +202,7 @@ class CompletionDeliveryStore:
         self._verify_knowledge_read = verify_knowledge_read
         self._idempotent = idempotent
         self._admission_field = 'work' if destination.issuer == merge.EXECUTION else 'lease_use'
-        self._message = completion_message(read, destination, admission)
+        self._message = completion_message(read, destination, admission, outbox_entry=outbox_entry)
         binding = {
             'format': 'r36-workspace-completion-delivery-v1',
             'message': asdict(self.message),
@@ -387,7 +388,10 @@ class CompletionDeliveryStore:
                 self._selected(db)
                 if not self._authorized(authorization, self._publication_writer, attempt):
                     return merge.Result('unresolved', 'workspace-publication-authority')
-                source = self._context.history(self._read, admission)
+                if self._outbox is None:
+                    source = self._context.history(self._read, admission)
+                else:
+                    source = self._context.outbox_history(self._read, admission, self._outbox)
                 if source.state != 'historical':
                     return source
                 if getattr(source.historical_receipt.outcome, self._admission_field) != self.message.admission:

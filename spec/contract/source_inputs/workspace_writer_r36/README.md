@@ -6,8 +6,11 @@ Context supplies the active assignment and selected Lease binding. Execution
 supplies an admitted work record for that assignment, merge and execution cut.
 Resource Lifecycle supplies the admitted use for that work record, the original
 assignment and the exact resource key, allocation, Lease and holder binding.
+Each causal reference includes the selected subject and its original source cut.
 Each observation binds the same merge, full lineage, actor, purpose, ownership,
 current head expectation, contribution cuts, policy and request identity.
+The fixture's identity spaces match the typed reference and lineage slots and
+require canonical UTF-8 NFC text.
 
 A failed comparison returns blocked or unresolved. Each owner's historical
 admission and outstanding obligation are available to that owner's reconciliation.

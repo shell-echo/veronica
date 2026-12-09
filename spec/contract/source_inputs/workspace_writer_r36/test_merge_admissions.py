@@ -40,10 +40,10 @@ class MergeAdmissionsTests(unittest.TestCase):
         selected = self.selection
         self.assignment = model.AssignmentObservation(selected.assignment, self.merge, lease, 'active')
         self.work = model.WorkObservation(
-            selected.work, self.merge, selected.assignment.subject, selected.execution_source, 'admitted',
+            selected.work, self.merge, selected.assignment, selected.execution_source, 'admitted',
         )
         self.use = model.LeaseUseObservation(
-            selected.lease_use, self.merge, selected.assignment.subject, selected.work.subject, lease, 'admitted',
+            selected.lease_use, self.merge, selected.assignment, selected.work, lease, 'admitted',
         )
         self.observed = (self.assignment, self.work, self.use)
         outcome = model.MergeOutcome(
@@ -119,16 +119,31 @@ class MergeAdmissionsTests(unittest.TestCase):
                     self.assertEqual(self.check_altered(index, changed).state, 'blocked')
 
     def test_extent_of_each_causal_edge_is_checked(self):
-        previous_assignment = replace(self.work.assignment, revision='previous')
-        self.assertEqual(self.check_altered(1, replace(self.work, assignment=previous_assignment)).reason,
-                         'workspace-work-binding')
         previous_execution = replace(self.work.execution_source, revision='previous')
         self.assertEqual(self.check_altered(1, replace(self.work, execution_source=previous_execution)).reason,
                          'workspace-work-binding')
-        for field in ('assignment', 'work'):
-            stale = replace(getattr(self.use, field), revision='previous')
-            self.assertEqual(self.check_altered(2, replace(self.use, **{field: stale})).reason,
-                             'workspace-lease-use-binding')
+        for index, observation, field, reason in (
+            (1, self.work, 'assignment', 'workspace-work-binding'),
+            (2, self.use, 'assignment', 'workspace-lease-use-binding'),
+            (2, self.use, 'work', 'workspace-lease-use-binding'),
+        ):
+            original = getattr(observation, field)
+            for part in ('subject', 'cut'):
+                with self.subTest(index=index, field=field, part=part):
+                    stale_ref = replace(getattr(original, part), revision='previous')
+                    stale = replace(original, **{part: stale_ref})
+                    self.assertEqual(self.check_altered(index, replace(observation, **{field: stale})).reason,
+                                     reason)
+        for field, index, reason in (
+            ('assignment', 0, 'workspace-work-binding'), ('work', 1, 'workspace-lease-use-binding'),
+        ):
+            with self.subTest(field=field):
+                original = getattr(self.selection, field)
+                changed = replace(original, cut=replace(original.cut, revision='other'))
+                selected = replace(self.selection, **{field: changed})
+                observed = list(self.observed)
+                observed[index] = replace(observed[index], source=changed)
+                self.assertEqual(model.compare_admissions(selected, *observed).reason, reason)
         lease = self.selection.lease
         for field, value in (
             ('key', replace(lease.key, revision='other')), ('allocation', replace(lease.allocation, revision='other')),
@@ -147,6 +162,26 @@ class MergeAdmissionsTests(unittest.TestCase):
         self.assertEqual(self.check_altered(0, replace(self.assignment, request=malformed)).state, 'blocked')
         malformed_lease = replace(self.use.lease, generation=True)
         self.assertEqual(self.check_altered(2, replace(self.use, lease=malformed_lease)).state, 'blocked')
+
+    def test_matching_noncanonical_lineage_is_not_accepted(self):
+        tenant = self.merge.boundary.tenant
+        for identity in (
+            replace(tenant, local_identity='Cafe\u0301'), replace(tenant, local_identity=chr(0xD800)),
+            replace(tenant, space='UnregisteredSpace'), self.merge.boundary.principal,
+        ):
+            with self.subTest(identity=identity):
+                lineage = replace(self.merge.boundary, tenant=identity)
+                request = replace(self.merge, boundary=lineage)
+                observed = tuple(replace(value, request=request) for value in self.observed)
+                result = model.compare_admissions(replace(self.selection, request=request), *observed)
+                self.assertEqual(result.reason, 'workspace-selection')
+
+        operation = self.merge.boundary.operation
+        wrong = replace(operation, identity=replace(operation.identity, space='UnregisteredSpace'))
+        request = replace(self.merge, boundary=replace(self.merge.boundary, operation=wrong))
+        observed = tuple(replace(value, request=request) for value in self.observed)
+        self.assertEqual(model.compare_admissions(replace(self.selection, request=request), *observed).reason,
+                         'workspace-selection')
 
     def test_history_requires_current_independent_admission_before_access(self):
         reader = Mock(return_value=self.receipt)
@@ -198,3 +233,29 @@ class MergeAdmissionsTests(unittest.TestCase):
             self.assertEqual(result.reason, 'workspace-history-unavailable')
             self.assertIsNone(result.historical_receipt)
             reader.assert_called_once_with(self.read_request)
+
+    def test_history_rejects_surrogates_and_preserves_unicode_receipts(self):
+        outcome = self.receipt.outcome
+        valid = replace(outcome, work=replace(outcome.work, revision=chr(0x10000)))
+        subject = replace(self.receipt.source.subject, digest=model.outcome_digest(valid))
+        source = replace(self.receipt.source, subject=subject)
+        request = replace(self.read_request, source=source)
+        admission = model.HistoryAdmission(request, 'allowed')
+        receipt = model.MergeReceipt(source, valid)
+        result = model.compare_history(request, admission, read_receipt=lambda _: receipt)
+        self.assertEqual(result.historical_receipt, receipt)
+
+        malformed = replace(valid, work=replace(valid.work, revision=chr(0xD800) + chr(0xDC00)))
+        altered = replace(receipt, outcome=malformed)
+        result = model.compare_history(request, admission, read_receipt=lambda _: altered)
+        self.assertEqual(result.state, 'blocked')
+        self.assertIsNone(result.historical_receipt)
+
+    def test_history_rejects_unencodable_fixture_payload(self):
+        merge = replace(self.merge, ownership_generation=10 ** 5000)
+        request = replace(self.read_request, merge=merge)
+        admission = model.HistoryAdmission(request, 'allowed')
+        receipt = replace(self.receipt, outcome=replace(self.receipt.outcome, merge=merge))
+        result = model.compare_history(request, admission, read_receipt=lambda _: receipt)
+        self.assertEqual(result.reason, 'workspace-history-binding')
+        self.assertIsNone(result.historical_receipt)

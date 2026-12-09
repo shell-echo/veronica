@@ -3,8 +3,9 @@
 from dataclasses import asdict, dataclass, field
 import hashlib
 import json
+from unicodedata import is_normalized
 
-from approval_use_r36.allocation import Boundary, Ref, _boundary, _ref, _text
+from approval_use_r36.allocation import Boundary, Ref, _boundary, _identity, _ref as _base_ref, _text
 
 
 CONTEXT = 'Context Authority'
@@ -72,7 +73,7 @@ class AssignmentObservation:
 class WorkObservation:
     source: Source
     request: MergeRequest
-    assignment: Ref
+    assignment: Source
     execution_source: Ref
     state: str
 
@@ -81,8 +82,8 @@ class WorkObservation:
 class LeaseUseObservation:
     source: Source
     request: MergeRequest
-    assignment: Ref
-    work: Ref
+    assignment: Source
+    work: Source
     lease: LeaseBinding
     state: str
 
@@ -126,11 +127,33 @@ class Result:
     mutation_granted: bool = field(default=False, init=False)
 
 
+def _canonical_text(value):
+    return (_text(value) and is_normalized('NFC', value)
+            and not any(0xD800 <= ord(char) <= 0xDFFF for char in value))
+
+
+def _canonical_identity(value, space):
+    return _identity(value) and value.space == space and all(_canonical_text(part) for part in (
+        value.space, value.namespace_owner, value.local_identity,
+    ))
+
+
+def _ref(value, issuer=None, kind=None):
+    return (_base_ref(value, issuer, kind) and _canonical_identity(value.identity, value.kind)
+            and _canonical_text(value.kind) and _canonical_text(value.revision))
+
+
 def _request(value):
     return (
         type(value) is MergeRequest and _boundary(value.boundary)
         and _ref(value.boundary.operation, kind='WorkspaceMergeCommand')
-        and _ref(value.actor, kind='OperationActorRef') and _text(value.purpose)
+        and all(_canonical_identity(identity, space) for identity, space in (
+            (value.boundary.business_application, 'BusinessApplication'),
+            (value.boundary.client_application, 'ClientApplication'),
+            (value.boundary.tenant, 'Tenant'),
+            (value.boundary.principal, 'Principal'),
+        ))
+        and _ref(value.actor, kind='OperationActorRef') and _canonical_text(value.purpose)
         and _ref(value.work_order, EXECUTION, 'WorkOrder')
         and _ref(value.originating_run, EXECUTION, 'AgentRun')
         and type(value.ownership_generation) is int and value.ownership_generation > 0
@@ -138,7 +161,7 @@ def _request(value):
         and _ref(value.expected_head, CONTEXT, 'WorkspaceRevision')
         and type(value.contribution_cuts) is tuple and bool(value.contribution_cuts)
         and all(_ref(cut, CONTEXT, 'WorkspaceSourceCut') for cut in value.contribution_cuts)
-        and _ref(value.policy, kind='WorkspaceMergePolicy') and _text(value.idempotency)
+        and _ref(value.policy, kind='WorkspaceMergePolicy') and _canonical_text(value.idempotency)
     )
 
 
@@ -151,7 +174,7 @@ def _lease(value):
         and _ref(value.holder_binding, RESOURCE, 'ResourceHolderBinding')
         and _ref(value.holder, kind='OperationActorRef')
         and type(value.generation) is int and value.generation > 0
-        and _text(value.fencing_token)
+        and _canonical_text(value.fencing_token)
     )
 
 
@@ -191,15 +214,14 @@ def compare_admissions(selected, assignment, work, lease_use):
         if not _request(observation.request) or observation.request != selected.request:
             return Result('blocked', reason + '-merge')
 
-    active = selected.assignment.subject
     if not _lease(assignment.lease) or assignment.lease != selected.lease:
         return Result('blocked', 'workspace-assignment-lease')
-    if (not _ref(work.assignment, CONTEXT, ASSIGNMENT) or work.assignment != active
+    if (not _source(work.assignment, CONTEXT, ASSIGNMENT) or work.assignment != selected.assignment
             or not _ref(work.execution_source, EXECUTION, 'ExecutionSourceCut')
             or work.execution_source != selected.execution_source):
         return Result('blocked', 'workspace-work-binding')
-    if (not _ref(lease_use.assignment, CONTEXT, ASSIGNMENT) or lease_use.assignment != active
-            or not _ref(lease_use.work, EXECUTION, WORK) or lease_use.work != selected.work.subject
+    if (not _source(lease_use.assignment, CONTEXT, ASSIGNMENT) or lease_use.assignment != selected.assignment
+            or not _source(lease_use.work, EXECUTION, WORK) or lease_use.work != selected.work
             or not _lease(lease_use.lease) or lease_use.lease != selected.lease):
         return Result('blocked', 'workspace-lease-use-binding')
     return Result('revalidated', 'workspace-admission-references')
@@ -209,7 +231,7 @@ def _history_request(value):
     return (
         type(value) is HistoryRequest and _source(value.source, CONTEXT, RECEIPT)
         and _request(value.merge) and _ref(value.reader, kind='OperationActorRef')
-        and _text(value.purpose) and _ref(value.handling, HANDLING, 'DataHandlingDecision')
+        and _canonical_text(value.purpose) and _ref(value.handling, HANDLING, 'DataHandlingDecision')
         and _ref(value.authorization, AUTHORIZATION, 'OperationAuthorizationDecision')
     )
 
@@ -226,7 +248,7 @@ def _outcome(value):
 def outcome_digest(outcome):
     """Digest the normalized fixture receipt payload."""
     payload = {'profile': 'r36-workspace-merge-receipt-fixture-v1', 'outcome': asdict(outcome)}
-    encoded = json.dumps(payload, sort_keys=True, separators=(',', ':')).encode('ascii')
+    encoded = json.dumps(payload, ensure_ascii=False, sort_keys=True, separators=(',', ':')).encode('utf-8')
     return 'sha256:' + hashlib.sha256(encoded).hexdigest()
 
 
@@ -245,7 +267,12 @@ def compare_history(request, admission, *, read_receipt):
         return Result('unresolved', 'workspace-history-unavailable')
     if (type(receipt) is not MergeReceipt or not _source(receipt.source, CONTEXT, RECEIPT)
             or receipt.source != request.source or not _outcome(receipt.outcome)
-            or receipt.outcome.merge != request.merge
-            or outcome_digest(receipt.outcome) != request.source.subject.digest):
+            or receipt.outcome.merge != request.merge):
+        return Result('blocked', 'workspace-history-binding')
+    try:
+        digest = outcome_digest(receipt.outcome)
+    except ValueError:
+        return Result('blocked', 'workspace-history-binding')
+    if digest != request.source.subject.digest:
         return Result('blocked', 'workspace-history-binding')
     return Result('historical', 'workspace-committed-merge', receipt)

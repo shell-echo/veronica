@@ -6,6 +6,7 @@
 
 采用 CT312 选定的 accepted r36，按 member02 第 203–235、248–313 行、
 member08 第 181–237 行及 ADR-BP01-010-R1、ADR-BP04-010-R1 核同一合并的三个输入。
+跨边界身份按 member00 第 127–129 行核 UTF-8 NFC。
 Context 选择精确 active assignment，Execution 准入引用原 assignment 和精确合并，
 Resource 使用准入引用该次 Execution 准入及相同 assignment、合并和 Lease。
 选定的三个原引用及各自 cut 逐项比较。独立输入缺失、不可用、失效、外域或错配时

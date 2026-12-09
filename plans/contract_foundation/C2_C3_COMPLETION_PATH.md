@@ -1,7 +1,7 @@
 # C2/C3当前收口路径
 
 [CT542 r36 Workspace 内容安全的内容角色与当次有效性](../CT542_R36_WORKSPACE_CONTENT_SAFETY_CURRENT.md)
-`in_progress`（有限 C3）。核原角色、优先级、动作时间与唯一当前头。
+`accepted`（有限 C3）。核原角色、优先级、动作时间与唯一当前头。
 后继核 BP01 原观察和 Content Safety 当前头的可信来源与合法读取。
 
 [CT541 r36 Workspace 合并的 ContentSafetyDecision](../CT541_R36_WORKSPACE_CONTENT_SAFETY.md)

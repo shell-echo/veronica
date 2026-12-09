@@ -1,7 +1,7 @@
 # 实施切片计划索引
 
 [CT542 r36 Workspace 内容安全的内容角色与当次有效性](CT542_R36_WORKSPACE_CONTENT_SAFETY_CURRENT.md)
-`in_progress`（有限 C3）。核 BP01 内容角色、指令优先级及决定当次有效性。
+`accepted`（有限 C3）。核 BP01 内容角色、指令优先级及决定当次有效性。
 
 [CT541 r36 Workspace 合并的 ContentSafetyDecision](CT541_R36_WORKSPACE_CONTENT_SAFETY.md)
 `accepted`（有限 C3）。核适用内容安全决定的原生结果与精确前驱。

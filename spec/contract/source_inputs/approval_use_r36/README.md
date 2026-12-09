@@ -191,6 +191,14 @@ supersession. It compares independently supplied expected and observed current
 inputs and a source-order observation. The current input subjects must match the
 exact revisions and order selected by the issued OAD.
 
+Supply independently selected required input references through
+`Use.required_current_subjects`. Each required reference must match a member of
+the committed OAD's input sequence in full. The ordinary current observation
+check still verifies that entire sequence. An empty tuple supports the earlier
+bounded profiles that check only their committed inputs. The caller supplies
+the applicable input selection, and fixture coverage includes a
+DataHandlingDecision reference. This check covers the local composition.
+
 The returned cut identifies the local snapshot. Results carry no effect
 permission. A dispatch consumer still requires independently authenticated
 original current inputs, lawful disclosure and ordering at its accepted effect
@@ -225,3 +233,4 @@ Use the same test command above. When importing this composition directly,
 include both `approval_use_r36` and `dispatch_r36` on the Python module path.
 Use the `dispatch` module for the existing CT350 request and authority types.
 [CT465](../../../../plans/CT465_R36_BP04_LOCAL_OAD_PREPARATION.md)
+[CT527](../../../../plans/CT527_R36_OAD_REQUIRED_CURRENT_INPUTS.md)

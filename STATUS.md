@@ -12,6 +12,7 @@
 | 已完成 | C1 Contract 输入选择 | 声明面、r36 输入和 110 项候选处置已核定。 | 将候选按适用语义推进到实现、归并和发行。[声明面](plans/contract_foundation/CONTRACT_DECLARATION.md) · [候选处置](plans/contract_foundation/CANDIDATE_DISPOSITION.md) |
 | 已完成 | 原父登记 | 8,600/8,600 原父已有处置及 C3 矩阵行。69 个原矩阵切片已接受。原父仍为 `open`，原案例为 `not_executed`。 | 按每行实际覆盖等级推进补证和验收。[原子追溯基线](plans/contract_foundation/ATOMIC_TRACE.md) |
 | 已完成 | 最近验收切片 | CT526 核 member04 六项职责分派与五个 F5 案例，CT525 核两个直接前置过期且过时观察的拒绝。 | 按各自消费条件推进机器关系和同版案例验收。[CT526](plans/CT526_R36_BP03_AUTHORITY_BOUNDARY_TRACE.md) · [CT525](plans/CT525_R36_PREDECESSOR_EXPIRY_REGRESSION.md) |
+| 正在做 | CT527 OAD 必需当前输入复核 | 本地 OAD 复核及派发准备已接入必需输入检查。approval-use 套件通过 102/102。 | 独立审查并验收。[CT527](plans/CT527_R36_OAD_REQUIRED_CURRENT_INPUTS.md) |
 | 正在做 | C2 全域原子追溯 | 已有原父处置、r36 原文定位及领域补充追溯。 | 对当前 15 个成员、60 项有效 ADR 完成逐子句双向核对，补适用性、owner、consumer 和五项 R2 的传递影响。[当前收口路径](plans/contract_foundation/C2_C3_COMPLETION_PATH.md) |
 | 正在做 | C3 强制机器关系 | 有限样例已验证精确结果候选、本地单结果流与撤回，以及合成 baseline 的五类测量、本地结果流与后继当前消费复核。 | 按适用关系补齐机器类型、可信角色、当前性、否定、未知、重放及实际消费。[来源接口](plans/contract_foundation/SOURCE_INPUTS.md) |
 | 未完成 | 正式 Contract 与验收结果 | 已有范围受限的候选、证据验证及引用检查。 | 形成同一最终版本的完整机器可执行 Contract 和 Conformance，并获得正式 ContractArtifactGate 结果。[阶段退出条件](plans/contract_foundation/CONTRACT_CLOSEOUT.md#固定剩余工作包与退出条件) |

@@ -108,6 +108,10 @@ Contract 和各自的消费边界验证。第 1007 行由 OAD/use 表承接，�
 [容量关系](../CT352_R36_CAPACITY_ADMISSION_COMPOSITION.md) ·
 [OAD 消费](../CT464_R36_OAD_DISPATCH_BOUNDARY_TRACE.md)
 
+[CT527](../CT527_R36_OAD_REQUIRED_CURRENT_INPUTS.md) 将 O-03C-0458 的一条
+Handling 前置关系接入本地 OAD 复核和派发准备。检查调用方独立选择的完整 Ref
+及当次已绑定的观察。其余适用 predicate 和原 F5 案例沿同版 Conformance 验收。
+
 ## CT460 有限额度、控制与干预
 
 member04 与 ADR-BP03-002-R2 共同约束下面的发行及消费关系。ADR Context

@@ -12,6 +12,7 @@ class Use:
     boundary: a.Boundary
     actor: a.Identity
     payload_digest: str
+    required_current_subjects: tuple[a.Ref, ...] = ()
 
 
 def valid_use(value):
@@ -19,6 +20,10 @@ def valid_use(value):
         type(value) is Use and a._ref(value.oad, a.AUTHORIZATION, a.OAD)
         and a._boundary(value.boundary) and a._identity(value.actor)
         and c._digest(value.payload_digest)
+        and type(value.required_current_subjects) is tuple
+        and all(a._ref(subject) for subject in value.required_current_subjects)
+        and len({(subject.kind, subject.issuer, subject.identity)
+                 for subject in value.required_current_subjects}) == len(value.required_current_subjects)
     )
 
 

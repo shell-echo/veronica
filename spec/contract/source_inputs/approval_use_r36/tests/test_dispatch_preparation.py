@@ -5,6 +5,7 @@ import sys
 import unittest
 
 import test_consumer as fixtures
+from test_allocation import ref
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[2] / 'dispatch_r36'))
 try:
@@ -68,6 +69,18 @@ class DispatchPreparationTests(unittest.TestCase):
             self.assertEqual(registry.knowledge()['attempts'], ())
             self.assertIsNone(registry.knowledge()['current'])
         self.assertTrue(registry.apply(request, **self.arguments).attempt_created)
+
+    def test_missing_required_input_stops_attempt_with_a_consistent_local_oad(self):
+        handling = ref('DataHandlingDecision', 'Data Handling Authority', 'required-handling')
+        args = self.fixture.inputs(required_current_subjects=(handling,))
+        registry, request = self.prepare(use=args.pop('use'))
+        before = registry.knowledge(), self.local.snapshot()
+
+        answer = registry.begin(request, **args)
+
+        self.assertEqual((answer.state, answer.reason), ('unresolved', 'oad-required-current-input'))
+        self.assertFalse(answer.attempt_created or answer.physical_effect)
+        self.assertEqual((registry.knowledge(), self.local.snapshot()), before)
 
     def test_matched_bp04_inputs_cannot_change_independent_oad_selection(self):
         changed_oad = replace(self.use.oad, revision='other')

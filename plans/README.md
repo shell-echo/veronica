@@ -1,5 +1,8 @@
 # 实施切片计划索引
 
+[CT527 r36 OAD 必需当前输入复核](CT527_R36_OAD_REQUIRED_CURRENT_INPUTS.md)
+`in_progress`（有限 C3）。在本地 OAD 消费与派发准备核独立选定的必需输入。
+
 [CT526 r36 BP03 职责分派与跨阶段授权追溯](CT526_R36_BP03_AUTHORITY_BOUNDARY_TRACE.md)
 `accepted`（有限 C2）。核 member04 职责分派和 F5 的直接工作及独立消费条件。
 

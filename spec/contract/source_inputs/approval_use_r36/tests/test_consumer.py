@@ -17,9 +17,10 @@ class ConsumerTests(unittest.TestCase):
         self.store = self.fixture.store
         self.authorization = self.fixture.fixture.issuance['expected_decision'].authorization
 
-    def inputs(self, authorization=None):
+    def inputs(self, authorization=None, *, required_current_subjects=()):
         content = authorization or self.authorization
-        use = consumer.Use(content.oad.oad, content.oad.boundary, content.actor, content.payload_digest)
+        use = consumer.Use(content.oad.oad, content.oad.boundary, content.actor, content.payload_digest,
+                           required_current_subjects=required_current_subjects)
         current = tuple(replace(item, observation=replace(item.observation, revision='at-use'))
                         for item in content.current_inputs)
         observation = consumer.Observation(
@@ -85,6 +86,40 @@ class ConsumerTests(unittest.TestCase):
         valid_drift = replace(observation, source_order=replace(observation.source_order, revision='different'))
         self.assertTrue(consumer.valid_observation(valid_drift, args['use']))
         self.assertEqual(self.store.check_oad_use(**(args | {'observed': valid_drift})).reason, 'use-observation')
+
+    def test_incomplete_oad_and_matching_observation_lack_an_independently_required_input(self):
+        handling = ref('DataHandlingDecision', 'Data Handling Authority', 'required-handling')
+        before = self.fixture.snapshot()
+        args = self.inputs(required_current_subjects=(handling,))
+        result = self.store.check_oad_use(**args)
+        self.assertEqual((result.state, result.reason), ('unresolved', 'oad-required-current-input'))
+        self.assertEqual(self.fixture.snapshot(), before)
+
+    def test_required_handling_must_match_its_committed_ref_and_current_observation(self):
+        handling = ref('DataHandlingDecision', 'Data Handling Authority', 'required-handling')
+        source = c.CurrentInput(handling, ref(c.CURRENT_INPUT, handling.issuer, 'handling-at-issue'), 'current')
+        issuance_fixture = self.fixture.fixture.fixture
+        issuance = issuance_fixture.inputs(number=3, oad_name='with-handling')
+        decision = issuance['expected_decision']
+        authorization = replace(decision.authorization, current_inputs=(*decision.authorization.current_inputs, source))
+        decision = issuance_fixture.seal(replace(decision, authorization=authorization))
+        self.store.record_standalone(**(issuance | {'expected_decision': decision, 'observed_decision': decision}))
+        before = self.fixture.snapshot()
+
+        args = self.inputs(decision.authorization, required_current_subjects=(handling,))
+        self.assertEqual(self.store.check_oad_use(**args).state, 'revalidated')
+        for wrong in (replace(handling, revision='other'), replace(handling, digest='sha256:' + 'f' * 64)):
+            with self.subTest(wrong=wrong):
+                changed = self.inputs(decision.authorization, required_current_subjects=(wrong,))
+                self.assertEqual(self.store.check_oad_use(**changed).reason, 'oad-required-current-input')
+        current = args['observed'].current
+        for altered, reason in ((current[:-1], 'oad-current-input-selection'),
+                                (current[:-1] + (replace(current[-1], disposition='unknown'),), 'use-observation')):
+            with self.subTest(reason=reason):
+                observed = replace(args['observed'], current=altered)
+                result = self.store.check_oad_use(args['use'], expected_observation=observed, observed=observed)
+                self.assertEqual((result.state, result.reason), ('unresolved', reason))
+        self.assertEqual(self.fixture.snapshot(), before)
 
     def test_unknown_and_negative_oads_never_revalidate(self):
         args = self.inputs()

@@ -927,8 +927,10 @@ class ReservationStore:
                 return consumer.Result('blocked', 'oad-outcome-not-authorized', cut)
             if authorization.actor != use.actor or authorization.payload_digest != use.payload_digest:
                 return consumer.Result('blocked', 'oad-use-mismatch', cut)
-            if tuple(item.subject for item in observed.current) != tuple(
-                    item.subject for item in authorization.current_inputs):
+            committed_subjects = tuple(item.subject for item in authorization.current_inputs)
+            if not set(use.required_current_subjects).issubset(committed_subjects):
+                return consumer.Result('unresolved', 'oad-required-current-input', cut)
+            if tuple(item.subject for item in observed.current) != committed_subjects:
                 return consumer.Result('unresolved', 'oad-current-input-selection', cut)
             return consumer.Result('revalidated', 'oad-local-use-check-only', cut)
 

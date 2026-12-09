@@ -99,7 +99,8 @@ def compare_coverage(action, *, selection, handling, content, outcome, observati
                 or observed.classification != classification or not merge._ref(observed.source, merge.CONTEXT, 'WorkspaceSourceCut')
                 or observed.source != source or not merge._canonical_text(observed.representation)
                 or observed.representation != selection.representation
-                or not endpoint._action(observed.action, 'pending') or observed.action != action
+                or not endpoint._action(observed.action, 'pending') or observed.action.receipt is not None
+                or observed.action != action
                 or type(observed.state) is not str or observed.state != 'current'
                 or type(observed.outcome) is not str or observed.outcome != 'classified'):
             return merge.Result('unresolved', 'workspace-classification-observation')

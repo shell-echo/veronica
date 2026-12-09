@@ -212,6 +212,28 @@ class MergePreconditionsTests(unittest.TestCase):
             with self.subTest(decision=decision):
                 self.assertEqual(self.compare(decision=decision).reason, reason)
 
+    def test_matching_oad_handling_reference_must_have_canonical_nested_fields(self):
+        class NonCanonicalRevision(str):
+            pass
+
+        source = self.decision.predicates[-1]
+        malformed = replace(source, cut=replace(source.cut, revision=NonCanonicalRevision(source.cut.revision)))
+        self.assertEqual(malformed, source)
+        decision = replace(self.decision, predicates=(*self.decision.predicates[:-1], malformed))
+        result = self.compare(decision=decision)
+        self.assertEqual((result.state, result.reason), ('unresolved', 'workspace-authorization-observation'))
+
+    def test_pending_classification_action_cannot_carry_a_receipt(self):
+        class PlaceholderReceipt:
+            def __eq__(self, other):
+                return other is None
+
+        first, *rest = self.classifications
+        action = replace(self.action, receipt=PlaceholderReceipt())
+        self.assertEqual(action, self.action)
+        result = self.compare(classifications=(replace(first, action=action), *rest))
+        self.assertEqual((result.state, result.reason), ('unresolved', 'workspace-classification-observation'))
+
     def without_conditional_predicates(self):
         excluded = {self.positions[role] for role in ('approval', 'credential', 'sharing')}
         sources = tuple(None if index in excluded else source for index, source in enumerate(self.sources))

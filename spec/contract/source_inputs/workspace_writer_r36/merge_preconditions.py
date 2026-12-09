@@ -127,6 +127,16 @@ def _oad_sources(predicates):
     return tuple(source for (role, *_), source in zip(PREDICATES, predicates) if role != 'credential')
 
 
+def _match_oad_sources(observed, selected):
+    expected = _oad_sources(selected)
+    return (
+        type(observed) is tuple and len(observed) == len(expected)
+        and all(actual is None if source is None else
+                _source(actual, source.subject.issuer, source.subject.kind) and actual == source
+                for actual, source in zip(observed, expected))
+    )
+
+
 def _at_action(value, action):
     return endpoint._action(value, 'pending') and value.receipt is None and value == action
 
@@ -164,9 +174,7 @@ def _authorization(action, selected, decision, applicability, observed, handling
             or decision.source != selected.decision
             or not _source(decision.applicability, merge.AUTHORIZATION, 'WorkspacePredicateApplicability')
             or decision.applicability != selected.applicability
-            or type(decision.predicates) is not tuple
-            or not all(source is None or type(source) is merge.Source for source in decision.predicates)
-            or decision.predicates != _oad_sources(selected.predicates)):
+            or not _match_oad_sources(decision.predicates, selected.predicates)):
         return merge.Result('unresolved', 'workspace-authorization-observation')
     denied = _decision(decision.outcome, 'authorized', 'denied', 'workspace-authorization-outcome')
     if denied is not None:

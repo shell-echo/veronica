@@ -1,4 +1,5 @@
 from dataclasses import replace
+import hmac
 import unittest
 
 from . import endpoint_authority as authority
@@ -19,6 +20,9 @@ class EndpointAuthorityTests(unittest.TestCase):
         self.observations = dict(zip(
             ('assignment', 'work-admission', 'lease-use'), self.fixture.records,
         ))
+        self.observations['assignment'] = authority.AssignmentAuthorityObservation(
+            self.fixture.records[0], self.policy,
+        )
         self.observations['holder-binding'] = authority.HolderBindingObservation(
             self.binding, lease, action.scope, request.originating_run, request.ownership_generation,
             self.policy, 'current',
@@ -28,19 +32,35 @@ class EndpointAuthorityTests(unittest.TestCase):
         )
         self.sources = self.context.sources
         self.checks = []
+        self.endpoint_material = self.material_for(action.endpoint)
         self.access = authority.EndpointAccess(
-            self.binding, self.policy, 15, self.read_trust, self.observe, self.sources.verify,
+            self.binding, self.policy, action.endpoint, self.endpoint_material, 15,
+            self.read_trust, self.observe, self.verify,
         )
+
+    @staticmethod
+    def material_for(endpoint):
+        return refs.ref(endpoint.issuer, 'SourceVerificationMaterial',
+                        'signature-key-' + endpoint.identity.local_identity)
+
+    @staticmethod
+    def sign(material, message):
+        key = repr(material).encode('utf-8')
+        return hmac.digest(key, message, 'sha256')
+
+    def verify(self, material, message, proof):
+        return hmac.compare_digest(self.sign(material, message), proof)
 
     def read_trust(self, owner, action):
         self.assertEqual(action, self.fixture.action)
-        return self.sources.read_trust(owner, self.context.query)
+        trust = self.sources.read_trust(owner, self.context.query)
+        return replace(trust, material=self.endpoint_material) if owner == action.endpoint.issuer else trust
 
     def observe(self, check):
         self.checks.append(check)
         digest = authority.observation_digest(self.observations[check.role])
         message = authority.authority_message(check, digest)
-        return authority.AuthorityProof(digest, self.sources.sign(check.trust.material, message))
+        return authority.AuthorityProof(digest, self.sign(check.trust.material, message))
 
     def compare(self, **changes):
         return self.context.compare(**{'endpoint_access': self.access, **changes})
@@ -69,7 +89,10 @@ class EndpointAuthorityTests(unittest.TestCase):
         for role, fields in changes:
             with self.subTest(role=role):
                 original = self.observations[role]
-                self.observations[role] = replace(original, **fields)
+                if role == 'assignment':
+                    self.observations[role] = replace(original, assignment=replace(original.assignment, **fields))
+                else:
+                    self.observations[role] = replace(original, **fields)
                 self.assert_unresolved()
                 self.assertEqual(self.checks[-1].role, role)
                 self.observations[role] = original
@@ -106,12 +129,43 @@ class EndpointAuthorityTests(unittest.TestCase):
                 self.assert_unresolved()
                 self.assertEqual(self.checks[-1].role, 'endpoint')
 
+    def test_bp04_and_endpoint_cannot_replace_the_assignment_policy(self):
+        new_policy = replace(self.policy, revision='r2')
+        for role in ('holder-binding', 'endpoint'):
+            self.observations[role] = replace(self.observations[role], authentication_policy=new_policy)
+        self.assert_unresolved(endpoint_access=replace(self.access, authentication_policy=new_policy))
+        self.assertEqual([check.role for check in self.checks], ['assignment'])
+
+    def test_other_endpoint_of_same_owner_cannot_supply_the_material(self):
+        second = self.fixture.endpoint.second
+        self.assertEqual(second.issuer, self.fixture.action.endpoint.issuer)
+        other_material = self.material_for(second)
+
+        def read_trust(owner, action):
+            trust = self.read_trust(owner, action)
+            return replace(trust, material=other_material) if owner == second.issuer else trust
+
+        self.assert_unresolved(endpoint_access=replace(self.access, read_trust=read_trust))
+        self.assertEqual(self.checks, [])
+        self.assert_unresolved(endpoint_access=replace(self.access, endpoint=second, endpoint_material=other_material))
+        self.assertEqual(self.checks, [])
+
+        def observe(check):
+            result = self.observe(check)
+            if check.role != 'endpoint':
+                return result
+            message = authority.authority_message(check, result.payload_digest)
+            return replace(result, proof=self.sign(other_material, message))
+
+        self.assert_unresolved(endpoint_access=replace(self.access, observe=observe))
+        self.assertEqual(self.checks[-1].role, 'endpoint')
+
     def test_wrong_owner_signature_and_earlier_challenge_are_rejected(self):
         def wrong_owner(check):
             expected = self.observe(check)
             foreign = replace(check.trust.material, issuer='Unrelated Authority')
             message = authority.authority_message(check, expected.payload_digest)
-            return replace(expected, proof=self.sources.sign(foreign, message))
+            return replace(expected, proof=self.sign(foreign, message))
 
         self.assert_unresolved(endpoint_access=replace(self.access, observe=wrong_owner))
         earlier = []
@@ -154,4 +208,9 @@ class EndpointAuthorityTests(unittest.TestCase):
         missing_source = replace(self.context.access, confirm_source=lambda _: None)
         self.assertEqual(self.compare(endpoint_access=access, safety_reads=missing_source).reason,
                          'workspace-safety-source-reads')
+        self.assertEqual(self.checks, [])
+
+    def test_endpoint_authority_profile_requires_expanded_disclosure(self):
+        result = self.compare(require_context_disclosure=False, safety_reads=None)
+        self.assertEqual((result.state, result.reason), ('unresolved', 'workspace-endpoint-source-profile'))
         self.assertEqual(self.checks, [])

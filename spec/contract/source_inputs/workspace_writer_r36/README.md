@@ -145,10 +145,12 @@ rechecks admission and trust around the confirmations. Each owner supplies
 evidence for its own query snapshot. The actual mutation endpoint still
 requires its action-time checks and fencing.
 
-Supply `endpoint_access` to additionally check five original observations
-after the merge prerequisites. `EndpointAccess` selects the exact Resource
-holder Binding source and the BP03 holder authentication policy. The Context
-owner, Execution owner, and Resource owner confirm the assignment and both
+Supply `endpoint_access` with `require_context_disclosure=True` to check five
+original observations after the merge prerequisites and expanded source checks.
+`EndpointAccess` independently selects the exact Resource holder Binding source,
+BP03 holder authentication policy, and endpoint with its verification material.
+The Context owner confirms the assignment and its exact authentication policy.
+The Execution and Resource owners confirm both
 admissions. Resource also confirms the holder Binding for the exact Lease,
 Run ownership, and endpoint scope. The selected endpoint confirms its own
 installation and pending action, authenticated submitting holder, and applied

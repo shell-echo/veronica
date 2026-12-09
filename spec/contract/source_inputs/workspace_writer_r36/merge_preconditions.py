@@ -293,6 +293,8 @@ def compare_merge_action(selected, observed, assignment, work, lease_use, *, fen
         return order
     if type(require_context_disclosure) is not bool:
         return merge.Result('unresolved', 'workspace-context-disclosure-selection')
+    if endpoint_access is not None and not require_context_disclosure:
+        return merge.Result('unresolved', 'workspace-endpoint-source-profile')
     context_contributions = None
     if require_context_disclosure:
         if not _context_inputs(context, selected.merge.request):

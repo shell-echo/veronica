@@ -6,19 +6,22 @@
 
 ## 范围与权威
 
-采用 accepted r36 member02 第 246–290 行、member08 第 201–228 行、
+采用 accepted r36 member02 第 211–218、246–290 行、member08 第 201–228 行、
 member11 第 34、36、42 行与 ADR-BP01-010-R1、ADR-BP04-010-R1。
 保持 Context、Execution、Resource Lifecycle 和选定端点各自提供其观察。
-在端点验证配置中独立选定精确 BP04 Binding 来源与 BP03 holder 认证政策，比较 BP04
+在端点验证配置中独立选定精确 BP04 Binding 来源与 BP03 holder 认证政策，要求 Context
+Authority 的 assignment 观察绑定同一认证政策，比较 BP04
 记录的 holder、Run ownership、Lease、作用域和政策。端点分别证明其当次认证的身份、
-所用 Binding 及同一端点的安装水位和动作观察。各签名绑定原选定动作、当次挑战、独立
-可信材料和各自记录的摘要。技术观察继续叠加已有授权、Context、CT548 来源和历史读取的条件。
+所用 Binding 及同一端点的安装水位和动作观察。目标端点与其验签材料由受信配置成对选择。
+各签名绑定原选定动作、当次挑战、独立可信材料和各自记录的摘要。启用端点复验时必须同时
+启用 CT548 扩展披露和复验。历史读取沿既有独立条件。
 [Workspace 验收追溯](contract_foundation/R36_WORKSPACE_WRITER_CASE_TRACE.md)
 
 复用 CT536 准入形状、CT537 端点水位、CT548 签名挑战和信任校验。旧 Workspace
 boundary 候选的本地事务继承较早发行锁，作参考。此片以注入式原来源观察限制证据范围。
 BP04 原 pending 到 Binding 的实际发行、端点凭据与 Runtime 认证、物理安装与变更事务
-及目标环境端到端验证归后继。此片比较流程不调用写入。
+及目标环境端到端验证归后继。各签名反映各个原来源的读取时点。实际端点需要在提交边界
+复核仍适用的输入与顺序。
 
 | 原父 | 工作 | 阶段 | 覆盖 |
 |---|---|---|---|
@@ -34,7 +37,8 @@ BP04 原 pending 到 Binding 的实际发行、端点凭据与 Runtime 认证、
 `endpoint_authority.py`、`merge_preconditions.py`、`test_endpoint_authority.py` 与 `README.md`。
 
 CPython 3.13.16 默认断言模式执行 Workspace 定向及 approval-use 组合。
-核目标端点和当次身份、错误签发者、旧证明重放、保持技术观察时权威状态漂移、
-独立授权拒绝、缺失来源和历史读取兼容性。核三组原父和工作、白名单、引用及
+核目标端点和当次身份、同 issuer 另一端点的材料、assignment 政策替换、错误签发者、
+旧证明重放、保持技术观察时权威状态漂移、
+独立授权拒绝、缺失来源、扩展披露未启用和历史读取兼容性。核三组原父和工作、白名单、引用及
 `git diff --check`。两位独立只读 reviewer 审精确候选。上游漂移或 P1/P2 开放时暂停接受。
 回滚用新显式提交，验收记录偏差和余项。

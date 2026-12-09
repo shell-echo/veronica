@@ -15,6 +15,12 @@ _checking_endpoint = ContextVar('workspace_checking_endpoint', default=False)
 
 
 @dataclass(frozen=True)
+class AssignmentAuthorityObservation:
+    assignment: merge.AssignmentObservation
+    authentication_policy: merge.Ref
+
+
+@dataclass(frozen=True)
 class HolderBindingObservation:
     source: merge.Source
     lease: merge.LeaseBinding
@@ -54,6 +60,8 @@ class AuthorityProof:
 class EndpointAccess:
     binding: merge.Source
     authentication_policy: merge.Ref
+    endpoint: merge.Ref
+    endpoint_material: merge.Ref
     observed_at: int
     read_trust: Callable
     observe: Callable[[AuthorityCheck], AuthorityProof]
@@ -74,7 +82,8 @@ def authority_message(check, digest):
 def _trust_snapshot(entries, action, access):
     observations = tuple(access.read_trust(source.subject.issuer, action) for _, source, _ in entries)
     if not all(reads._trust(trust, source.subject.issuer, access.observed_at)
-               for (_, source, _), trust in zip(entries, observations)):
+               and (role != 'endpoint' or trust.material == access.endpoint_material)
+               for (role, source, _), trust in zip(entries, observations)):
         return None
     return observations
 
@@ -86,6 +95,8 @@ def compare_authorities(action, assignment, work, lease_use, installation, acces
             or not merge._source(access.binding, merge.RESOURCE, 'ResourceHolderBinding')
             or access.binding.subject != lease.holder_binding
             or not merge._ref(access.authentication_policy, merge.AUTHORIZATION, 'HolderAuthenticationPolicy')
+            or not merge._ref(access.endpoint, kind='ProtectedMutationEndpoint') or access.endpoint != action.endpoint
+            or not merge._ref(access.endpoint_material, action.endpoint.issuer, 'SourceVerificationMaterial')
             or type(access.observed_at) is not int or not 0 <= access.observed_at < 2**63):
         return False
 
@@ -94,7 +105,7 @@ def compare_authorities(action, assignment, work, lease_use, installation, acces
     authenticated = EndpointObservation(action, installation, lease.holder, access.binding,
                                          access.authentication_policy, 'authenticated')
     entries = (
-        ('assignment', action.merge.assignment, assignment),
+        ('assignment', action.merge.assignment, AssignmentAuthorityObservation(assignment, access.authentication_policy)),
         ('work-admission', action.merge.work, work),
         ('lease-use', action.merge.lease_use, lease_use),
         ('holder-binding', access.binding, binding),

@@ -402,3 +402,11 @@ The comparison returns a fixture checkpoint for the Gate inputs. Decision
 authorization, issuance, durable publication, and activation have their own
 acceptance requirements.
 [CT561](../../../../plans/CT561_R36_KERNEL_FREEZE_DECISION_GATE_INPUTS.md)
+
+`FreezeDecisionStore` uses a separate SQLite transaction for one selected
+BP05 scope. The frozen decision includes the reason, actor, exact nine-result
+binding, support window and expected predecessor. The same transaction stores
+its current head and publication intent, including the exact empty activation
+set. Historical recovery requires its own current proof. Actual publication,
+revocation handling and downstream use require their own verification.
+[CT562](../../../../plans/CT562_R36_KERNEL_FREEZE_DECISION_COMMIT.md)

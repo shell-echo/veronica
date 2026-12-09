@@ -80,6 +80,9 @@
   来源认证、合法读取及跨 owner 当前性。
   见[当前收口路径](plans/contract_foundation/C2_C3_COMPLETION_PATH.md)。
 
+[CT562 r36 独立冻结决定的本地提交](plans/CT562_R36_KERNEL_FREEZE_DECISION_COMMIT.md)
+`in_progress`（有限 C3）。核本地决定、当前头、发布意图和受保护历史。
+
 [CT561 r36 独立冻结决定的 Gate 输入](plans/CT561_R36_KERNEL_FREEZE_DECISION_GATE_INPUTS.md)
 `accepted`（有限 C3）。两版相关测试各 52/52，独立终审 P1/P2 均为 0。
 8 条原工项为 `open`，原案例为 `not_executed`。

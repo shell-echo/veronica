@@ -1,5 +1,9 @@
 # C2/C3当前收口路径
 
+[CT562 r36 独立冻结决定的本地提交](../CT562_R36_KERNEL_FREEZE_DECISION_COMMIT.md)
+`in_progress`（有限 C3）。核授权提交、原子发布意图和历史读取。
+后继核撤回后续消费及 BP04 投递。
+
 [CT561 r36 独立冻结决定的 Gate 输入](../CT561_R36_KERNEL_FREEZE_DECISION_GATE_INPUTS.md)
 `accepted`（有限 C3）。以独立决定读取目的核八项前置、KernelFreezeGate 结果和证据。
 后继核独立决定授权、提交与重放。

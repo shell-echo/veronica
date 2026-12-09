@@ -49,6 +49,9 @@ CT560 比较首版规则、当前合成排除证明及剩余义务。显式无�
 
 CT561 独立比较冻结决定的合成 Gate 输入。KernelFreezeGate 的当前通过结果与原八项
 前置都经决定消费目的复核，并绑定同一 Kernel 和空资格。 [CT561](../CT561_R36_KERNEL_FREEZE_DECISION_GATE_INPUTS.md)
+
+CT562 核显式零目标的独立本地决定提交、同事务发布意图及受保护历史恢复。
+[CT562](../CT562_R36_KERNEL_FREEZE_DECISION_COMMIT.md)
 ## CT478 支持承诺、正式部署与生产批准
 
 以下要求继续使用同一 accepted r36 member12 和 CT367 的原关联。

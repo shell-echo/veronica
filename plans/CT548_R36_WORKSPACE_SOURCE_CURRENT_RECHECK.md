@@ -1,6 +1,6 @@
 # CT548 r36 Workspace 合并的双来源当前性复验
 
-`in_progress`（有限 C3）。承接本地 BP01 来源读取与 Content Safety 决定当前头。
+`accepted`（有限 C3）。承接本地 BP01 来源读取与 Content Safety 决定当前头。
 [CT547](CT547_R36_WORKSPACE_CONTEXT_SOURCE_STORE.md) ·
 [CT544](CT544_R36_WORKSPACE_SAFETY_DECISION_HISTORY.md)
 
@@ -36,3 +36,19 @@ CPython 3.13.16 默认断言模式运行 Workspace 定向与 approval-use 组合
 双来源正向复验、来源独立漂移、载荷损坏、挑战重放、信任或准入漂移与兼容场景。
 核四组原父和工作、白名单、相对链接及 `git diff --check`。两位独立只读 reviewer 审精确候选。
 权威漂移或 P1/P2 开放时暂停验收。用新显式提交回滚，验收时记录偏差和余项。
+
+## 验收
+
+CPython 3.13.16 默认断言模式下 Workspace 99/99、含 approval-use 的组合 225/225。
+原实现复现 BP01 在第二路披露期间已换切点而组合仍通过。修订后，两种独立变化均
+阻止正向结果。场景覆盖等字节 BP01 切点替换、Content Safety 拒绝后继、旧签名重放和
+信任漂移。CT547 的组合载荷损坏回归与 README 数据库路径措辞余项已关闭。
+
+语义与结构独立审查分别为 P1/P2/P3 0/0/1 和 0/0/0。语义 P3 为仓库回归同时改变
+跨 owner 的挑战与引用，仍缺只替换验签材料 owner 的固定用例。独立内存单故障探针
+已确认仅替换 owner 就会拒绝。四组原父和工作、九条白名单路径、八处相对链接及 Git
+空白检查通过。无实施偏差。
+
+四组原父和工作均为 `open`，原矩阵为 `out`，原案例为 `not_executed`。
+各复验只证明本地原来源的相应读取时点。Workspace 端点还需核实际提交者、当前 assignment、
+两类准入和端点顺序，目标环境需提供实际效果、fencing 及正式验收证据。

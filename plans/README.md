@@ -1,7 +1,7 @@
 # 实施切片计划索引
 
 [CT548 r36 Workspace 合并的双来源当前性复验](CT548_R36_WORKSPACE_SOURCE_CURRENT_RECHECK.md)
-`in_progress`（有限 C3）。核 BP01 与 Content Safety 对当次新挑战的独立复读和签名。
+`accepted`（有限 C3）。核 BP01 与 Content Safety 对当次新挑战的独立复读和签名。
 
 [CT547 r36 Workspace 合并的 BP01 持久来源读取](CT547_R36_WORKSPACE_CONTEXT_SOURCE_STORE.md)
 `accepted`（有限 C3）。从同一持久快照核 BP01 当前披露及原贡献记录。

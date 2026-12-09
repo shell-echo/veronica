@@ -1,8 +1,9 @@
 # C2/C3当前收口路径
 
 [CT539 r36 Workspace 合并的 Handling 分类覆盖](../CT539_R36_WORKSPACE_HANDLING_COVERAGE.md)
-`in_progress`（有限 C3）。核同一次合并的 Handling 内容、范围和逐贡献当前分类观察。
-后继核各适用原谓词、分类原证据、来源认证和合法读取。
+`accepted`（有限 C3）。核同一次合并的 Handling 内容、范围和逐贡献当前分类观察。
+后继把适用的 privacy、lifecycle、export 及 content-safety 谓词核到相同分类覆盖，
+并验证内容不一致的拒绝和未知分支。分类原证据、来源认证和合法读取按原 owner 验收。
 
 [CT538 r36 Workspace 合并动作前置](../CT538_R36_WORKSPACE_MERGE_PRECONDITIONS.md)
 `accepted`（有限 C3）。组合当次授权、Context 前置和端点顺序。

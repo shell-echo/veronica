@@ -1,6 +1,6 @@
 # CT539 r36 Workspace 合并的 Handling 分类覆盖
 
-`in_progress`（有限 C3）。承接 [CT538](CT538_R36_WORKSPACE_MERGE_PRECONDITIONS.md)。
+`accepted`（有限 C3）。承接 [CT538](CT538_R36_WORKSPACE_MERGE_PRECONDITIONS.md)。
 
 ## 范围与权威
 
@@ -31,3 +31,17 @@ Conformance 和 Gate 由各自后继验收。
 核两组原父、处置、工作及原矩阵、链接、白名单和 `git diff --check`。两位独立只读
 reviewer 核精确候选。输入漂移或 P1/P2 开放时暂停接受，用新显式提交回滚。
 偏差、P3 和余量随验收记录。
+
+## 验收
+
+本机 CPython 3.13.16 默认断言模式下 Workspace 定向 44/44，含 approval-use 的
+组合 170/170。语义与结构终审各自确认定向 44/44，并分别通过 21 项和 18 项
+独立合成检查。九条白名单路径、两组原父与工作关系、11 处相对链接及 Git 空白检查通过。
+
+首审的两项 P2 已关闭。最终 OAD 对每项输入核完整引用形状，分类观察的待执行动作
+要求回执槽为空。两路终审均为 P1/P2/P3 0/0/1。共同 P3 为 Handling 的 `denied`
+观察在正文或摘要失配时仍可能被归类为 `blocked`，仍会阻止正向比较与任何写入授权。
+后继覆盖内容一致的拒绝，以及证据缺失或冲突时的 `unresolved`。
+
+无实施偏差。两组原父和工作仍为 `open`，原案例为 `not_executed`，原矩阵为
+`out`。后继核各适用原谓词、分类原证据、可信来源及合法读取。

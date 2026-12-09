@@ -247,6 +247,9 @@ source leaves the obligation outstanding. An exact duplicate makes no second
 write. A separate current fixture admission enables historical receipt reads.
 Reopen with revised Handling and authorization references for the same local
 reader and purpose to recover the same receipt under a new read admission.
+An outstanding route also accepts newly selected Context read and settlement
+decisions for the same persisted scope. Its final receipt retains the decisions
+that actually authorized the successful settlement.
 
 This slice uses a local pull of the original Context snapshot. Target-environment
 authorization, protected publication and delivery, and actual domain lifecycle

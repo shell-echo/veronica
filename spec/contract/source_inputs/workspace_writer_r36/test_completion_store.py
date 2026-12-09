@@ -207,6 +207,43 @@ class CompletionStoreTests(unittest.TestCase):
         self.assertEqual(len(self.rows('execution')[1]), 1)
         self.assertEqual(self.rows('resource'), ('outstanding', []))
 
+    def test_second_owner_reopens_with_current_proofs_and_recovers_original_receipt(self):
+        self.assertEqual(self.context.consume().state, 'committed')
+        self.assertEqual(self.apply('execution').state, 'settled')
+        execution = self.read('execution')
+        _, selected, history = self.routes['resource']
+        original = self.open_store('resource')
+        denied = merge.HistoryAdmission(selected.context_read, 'denied')
+        self.assertEqual(original.settle(denied, completion.SettlementAuthorization(selected, 'authorized')).state,
+                         'unresolved')
+        self.assertEqual(self.rows('resource'), ('outstanding', []))
+        current_read = replace(
+            selected.context_read,
+            handling=refs.ref(merge.HANDLING, 'DataHandlingDecision', 'current-resource-handling'),
+            authorization=refs.ref(merge.AUTHORIZATION, 'OperationAuthorizationDecision', 'current-resource-read'),
+        )
+        current = replace(
+            selected, context_read=current_read,
+            authorization=refs.ref(merge.AUTHORIZATION, 'OperationAuthorizationDecision', 'current-resource-settle'),
+        )
+        current_history = replace(history, selection=current)
+        refreshed = self.open_store('resource', selection=current, history=current_history)
+        allowed = merge.HistoryAdmission(current_read, 'allowed')
+        self.assertEqual(refreshed.settle(allowed, completion.SettlementAuthorization(selected, 'authorized')).state,
+                         'unresolved')
+        self.assertEqual(refreshed.settle(allowed, completion.SettlementAuthorization(current, 'authorized')).state,
+                         'settled')
+        receipt = refreshed.history(current_history, completion.SettlementHistoryAdmission(current_history, 'allowed'))
+        self.assertEqual(receipt.authorization, current.authorization)
+        self.assertEqual(receipt.context_handling, current_read.handling)
+        self.assertEqual(receipt.context_authorization, current_read.authorization)
+        self.assertEqual(self.read('resource'), receipt)
+        for original_authorization in (receipt.authorization, receipt.context_authorization):
+            reused = replace(history, authorization=original_authorization)
+            reopened = self.open_store('resource', history=reused)
+            self.assertIsNone(reopened.history(reused, completion.SettlementHistoryAdmission(reused, 'allowed')))
+        self.assertEqual(self.read('execution'), execution)
+
     def test_history_requires_separate_current_admission_and_intact_commit(self):
         self.assertEqual(self.context.consume().state, 'committed')
         self.assertEqual(self.apply('execution').state, 'settled')

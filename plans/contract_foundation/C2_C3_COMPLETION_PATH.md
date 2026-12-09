@@ -1,7 +1,8 @@
 # C2/C3当前收口路径
 
 [CT547 r36 Workspace 合并的 BP01 持久来源读取](../CT547_R36_WORKSPACE_CONTEXT_SOURCE_STORE.md)
-`in_progress`（有限 C3）。使用 SQLite 一次读当前披露切点与其贡献记录。
+`accepted`（有限 C3）。使用 SQLite 一次读当前披露切点与其贡献记录。
+后继在合并消费边界独立复验原输入及实际端点证据。
 
 [CT546 r36 Workspace 合并的 Context 贡献披露](../CT546_R36_WORKSPACE_CONTEXT_DISCLOSURE.md)
 `accepted`（有限 C3）。核同一次受保护 BP01 查询的贡献治理头、声明角色和优先级。

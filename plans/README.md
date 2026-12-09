@@ -1,7 +1,7 @@
 # 实施切片计划索引
 
 [CT547 r36 Workspace 合并的 BP01 持久来源读取](CT547_R36_WORKSPACE_CONTEXT_SOURCE_STORE.md)
-`in_progress`（有限 C3）。从同一持久快照核 BP01 当前披露及原贡献记录。
+`accepted`（有限 C3）。从同一持久快照核 BP01 当前披露及原贡献记录。
 
 [CT546 r36 Workspace 合并的 Context 贡献披露](CT546_R36_WORKSPACE_CONTEXT_DISCLOSURE.md)
 `accepted`（有限 C3）。从同一次受保护 BP01 查询核贡献治理头、声明角色及优先级。

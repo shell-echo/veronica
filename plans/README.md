@@ -1,7 +1,7 @@
 # 实施切片计划索引
 
 [CT562 r36 独立冻结决定的本地提交](CT562_R36_KERNEL_FREEZE_DECISION_COMMIT.md)
-`in_progress`（有限 C3）。核本地授权提交、出站意图及历史恢复。
+`accepted`（有限 C3）。核本地授权提交、出站意图及历史恢复。
 
 [CT561 r36 独立冻结决定的 Gate 输入](CT561_R36_KERNEL_FREEZE_DECISION_GATE_INPUTS.md)
 `accepted`（有限 C3）。核八项前置及独立 KernelFreezeGate 结果的决定消费。

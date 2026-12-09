@@ -1,7 +1,8 @@
 # C2/C3当前收口路径
 
 [CT533 r36 派发读取准入的独立认证](../CT533_R36_DISPATCH_READ_ATTESTATIONS.md)
-`in_progress`（有限 C3）。分别核两条读取准入各四项的合成证明。
+`accepted`（有限 C3）。分别核两条读取准入各四项的合成证明。
+后继核实际披露及动作边界所需的选择、来源与证据。
 
 [CT532 r36 派发证据的普通读取准入](../CT532_R36_DISPATCH_SOURCE_READ_ADMISSION.md)
 `accepted`（有限 C3）。两份合成观察分别绑定读取前置和同一次派发请求。

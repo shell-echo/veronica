@@ -11,8 +11,7 @@
 | 已完成 | Blueprint r36 | 完整包含 15 个规范成员、60 项有效 ADR，接受记录已核定。 | 以该 [accepted 输入](plans/contract_foundation/R36_BLUEPRINT_ACCEPTANCE.md) 锁定下游组合。 |
 | 已完成 | C1 Contract 输入选择 | 声明面、r36 输入和 110 项候选处置已核定。 | 将候选按适用语义推进到实现、归并和发行。[声明面](plans/contract_foundation/CONTRACT_DECLARATION.md) · [候选处置](plans/contract_foundation/CANDIDATE_DISPOSITION.md) |
 | 已完成 | 原父登记 | 8,600/8,600 原父已有处置及 C3 矩阵行。69 个原矩阵切片已接受。原父仍为 `open`，原案例为 `not_executed`。 | 按每行实际覆盖等级推进补证和验收。[原子追溯基线](plans/contract_foundation/ATOMIC_TRACE.md) |
-| 已完成 | 最近验收切片 | CT532 核两份证据的读取准入和原决定绑定，CT531 核签发信任。 | 核准入证据的独立认证、实际披露及动作边界。[CT532](plans/CT532_R36_DISPATCH_SOURCE_READ_ADMISSION.md) · [CT531](plans/CT531_R36_DISPATCH_SOURCE_TRUST.md) |
-| 正在做 | CT533 读取准入的独立认证 | 两条读取链分别认证读方、Handling、OAD 和披露，approval-use 通过 124/124。 | 独立审查精确候选。[CT533](plans/CT533_R36_DISPATCH_READ_ATTESTATIONS.md) |
+| 已完成 | 最近验收切片 | CT533 核两条读取准入各自四项证明，CT532 核原决定及前置绑定。 | 核实际披露及动作边界所需的选择、来源与证据。[CT533](plans/CT533_R36_DISPATCH_READ_ATTESTATIONS.md) · [CT532](plans/CT532_R36_DISPATCH_SOURCE_READ_ADMISSION.md) |
 | 正在做 | C2 全域原子追溯 | 已有原父处置、r36 原文定位及领域补充追溯。 | 对当前 15 个成员、60 项有效 ADR 完成逐子句双向核对，补适用性、owner、consumer 和五项 R2 的传递影响。[当前收口路径](plans/contract_foundation/C2_C3_COMPLETION_PATH.md) |
 | 正在做 | C3 强制机器关系 | 有限样例已验证精确结果候选、本地单结果流与撤回，以及合成 baseline 的五类测量、本地结果流与后继当前消费复核。 | 按适用关系补齐机器类型、可信角色、当前性、否定、未知、重放及实际消费。[来源接口](plans/contract_foundation/SOURCE_INPUTS.md) |
 | 未完成 | 正式 Contract 与验收结果 | 已有范围受限的候选、证据验证及引用检查。 | 形成同一最终版本的完整机器可执行 Contract 和 Conformance，并获得正式 ContractArtifactGate 结果。[阶段退出条件](plans/contract_foundation/CONTRACT_CLOSEOUT.md#固定剩余工作包与退出条件) |
@@ -82,7 +81,8 @@
   见[当前收口路径](plans/contract_foundation/C2_C3_COMPLETION_PATH.md)。
 
 [CT533 r36 派发读取准入的独立认证](plans/CT533_R36_DISPATCH_READ_ATTESTATIONS.md)
-`in_progress`（有限 C3）。两条读取准入分别认证四项观察，待独立审查。
+`accepted`（有限 C3）。两条读取准入分别认证四项合成观察。
+approval-use 通过 124/124，两路独立终审无 P1/P2/P3。原 F5 案例仍为 `not_executed`。
 
 [CT532 r36 派发证据的普通读取准入](plans/CT532_R36_DISPATCH_SOURCE_READ_ADMISSION.md)
 `accepted`（有限 C3）。两份合成证据分别核读取前置、精确决定及当次观察。

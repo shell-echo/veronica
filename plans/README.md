@@ -1,7 +1,7 @@
 # 实施切片计划索引
 
 [CT533 r36 派发读取准入的独立认证](CT533_R36_DISPATCH_READ_ATTESTATIONS.md)
-`in_progress`（有限 C3）。核两份读取准入各自的四项证明。
+`accepted`（有限 C3）。核两份读取准入各自的四项证明。
 
 [CT532 r36 派发证据的普通读取准入](CT532_R36_DISPATCH_SOURCE_READ_ADMISSION.md)
 `accepted`（有限 C3）。核政策及 Handling 观察各自的读取前置。

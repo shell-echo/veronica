@@ -395,6 +395,37 @@ def compare_freeze_decision_inputs(gate, selected_kernel, kernel, inputs, freeze
                             lineage=lineage, now=now, root=root, read_purpose=DECISION_READ_PURPOSE, verify=verify)
 
 
+def _source_frames(source):
+    frames = (source.result_frame, source.current_frame, *source.evidence.frames)
+    if source.exclusion is not None:
+        frames += (source.exclusion.frame, source.exclusion.current_frame)
+    return frames
+
+
+def _frame_consistency_problem(frames, records, *, now, prefix):
+    observed_records = {}
+    observed_heads = {}
+    referenced_records = []
+    for frame in frames:
+        referenced = (frame.policy, frame.request, frame.handling, frame.authorization)
+        for record in referenced:
+            previous = observed_records.setdefault(record.reference, record)
+            if previous != record:
+                return prefix + '-record-conflict'
+        referenced_records.extend((*referenced, frame.cut))
+    if not _consistent_versions(_references((*records, *referenced_records))):
+        return prefix + '-version-conflict'
+    for frame in frames:
+        policy = frame.policy
+        policy_binding = (policy.reference.owner, policy.reference.identity, policy.artifact_class)
+        head = (policy.reference, frame.request.checkpoint)
+        if observed_heads.setdefault(policy_binding, head) != head:
+            return prefix + '-trust-head-conflict'
+    if any(_read_policy(frame.store, frame.policy, frame.request, now) is None for frame in frames):
+        return prefix + '-trust-changed'
+    return None
+
+
 def _compare_sources(gate, selected, observed, inputs, freeze_result, binding, *, reader, lineage, now, root,
                      read_purpose, verify):
     if not _tick(now) or not _ref(reader) or not _ref(lineage) or not all(_kernel(k) for k in (selected, observed)):
@@ -479,31 +510,13 @@ def _compare_sources(gate, selected, observed, inputs, freeze_result, binding, *
                           read_purpose=read_purpose, verify=verify)
         if checked.state != 'revalidated':
             return checked
-        frames.extend((source.result_frame, source.current_frame, *source.evidence.frames))
+        frames.extend(_source_frames(source))
         records.extend((source.result, source.current, source.context, source.evidence.manifest, source.evidence.bundle))
         if source.exclusion is not None:
-            frames.extend((source.exclusion.frame, source.exclusion.current_frame))
             records.extend((source.exclusion.observed, source.exclusion.current))
-
-    observed_records = {}
-    observed_heads = {}
-    for frame in frames:
-        referenced = (frame.policy, frame.request, frame.handling, frame.authorization)
-        for record in referenced:
-            previous = observed_records.setdefault(record.reference, record)
-            if previous != record:
-                return Result('unresolved', 'freeze-predecessor-record-conflict')
-        records.append((*referenced, frame.cut))
-    if not _consistent_versions(_references(tuple(records))):
-        return Result('unresolved', 'freeze-predecessor-version-conflict')
-    for frame in frames:
-        policy = frame.policy
-        policy_binding = (policy.reference.owner, policy.reference.identity, policy.artifact_class)
-        head = (policy.reference, frame.request.checkpoint)
-        if observed_heads.setdefault(policy_binding, head) != head:
-            return Result('unresolved', 'freeze-predecessor-trust-head-conflict')
-    if any(_read_policy(frame.store, frame.policy, frame.request, now) is None for frame in frames):
-        return Result('unresolved', 'freeze-predecessor-trust-changed')
+    problem = _frame_consistency_problem(frames, records, now=now, prefix='freeze-predecessor')
+    if problem is not None:
+        return Result('unresolved', problem)
     if binding is not None:
         return Result('revalidated', 'freeze-decision-gate-inputs-fixture-only')
     return Result('revalidated', 'freeze-predecessors-fixture-only')

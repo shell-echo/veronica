@@ -17,7 +17,8 @@ from .baseline_predecessors import _references
 from .dependency_lock_predecessor import _consistent_versions
 from .gate_policy import _tick
 from .kernel_freeze_predecessors import (
-    FREEZE_DECISION_OWNER, FreezeDecisionGateBinding, _decision_binding, compare_freeze_decision_inputs,
+    FREEZE_DECISION_OWNER, FreezeDecisionGateBinding, _decision_binding, _frame_consistency_problem,
+    _source_frames, compare_freeze_decision_inputs,
 )
 from .subject import digest_bytes
 
@@ -368,11 +369,12 @@ class FreezeDecisionStore:
             )))
             _require(not any(ref.owner == command.authority.owner and ref.identity in outputs for ref in existing_refs),
                      'freeze-decision-output-identity-conflict')
-            _require(_consistent_versions((*existing_refs, *_references((command, proofs)))),
-                     'freeze-decision-reference-conflict')
-            _require(all(_read_policy(frame.store, frame.policy, frame.request, now) is not None
-                         for frame in issuance_frames),
-                     'freeze-decision-trust-changed')
+            gate_frames = tuple(frame for source in (*inputs, freeze_result) for frame in _source_frames(source))
+            problem = _frame_consistency_problem(
+                (*issuance_frames, *gate_frames), (*existing_refs, command, policy, observation, authorization),
+                now=now, prefix='freeze-decision',
+            )
+            _require(problem is None, problem)
 
             payload = _encoded_decision(command, observation.reference, authorization.reference)
             _require(len(payload) <= MAX_RECORD, 'freeze-decision-record-size')

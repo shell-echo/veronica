@@ -30,6 +30,14 @@ def seal(record):
     return predecessors.seal(record, content_digest)
 
 
+def with_request_ref(frame, reference):
+    request = replace(frame.request, reference=reference)
+    handling = replace(frame.handling, request=request)
+    authorization = replace(frame.authorization, request=request)
+    return replace(frame, request=request, handling=handling, selected_handling=handling,
+                   authorization=authorization, selected_authorization=authorization)
+
+
 class FreezeDecisionStoreTest(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
@@ -232,24 +240,30 @@ class FreezeDecisionStoreTest(unittest.TestCase):
                          case['proofs'].policy_observation.reference.identity)
         self.assertNotEqual(case['proofs'].policy.reference.digest,
                             case['proofs'].policy_observation.reference.digest)
-        with self.assertRaisesRegex(ValueError, 'freeze-decision-reference-conflict'):
+        with self.assertRaisesRegex(ValueError, 'freeze-decision-version-conflict'):
             self.store.commit(**case)
         kernel = self.case.first_kernel()
         actor = replace(kernel.environment_classes, digest='sha256:' + 'a' * 64)
         self.assertNotEqual(actor.digest, kernel.environment_classes.digest)
         case = self.fixture(kernel, command_updates={'actor': actor}, policy_updates={'actor': actor})
-        with self.assertRaisesRegex(ValueError, 'freeze-decision-reference-conflict'):
+        with self.assertRaisesRegex(ValueError, 'freeze-decision-version-conflict'):
             self.store.commit(**case)
         case = self.fixture()
-        frame = case['proofs'].policy_frame
-        request = replace(frame.request, reference=used_identity)
-        handling = replace(frame.handling, request=request)
-        authorization = replace(frame.authorization, request=request)
-        frame = replace(frame, request=request, handling=handling, selected_handling=handling,
-                        authorization=authorization, selected_authorization=authorization)
+        frame = with_request_ref(case['proofs'].policy_frame, used_identity)
         case['proofs'] = replace(case['proofs'], policy_frame=frame)
         with self.assertRaisesRegex(ValueError, 'freeze-decision-output-identity-conflict'):
             self.store.commit(**case)
+        self.assertEqual(self.journal(), ((0, None), 0, []))
+
+    def test_shared_request_ref_requires_the_same_read_in_both_proof_groups(self):
+        case = self.fixture()
+        proofs = case['proofs']
+        frame = proofs.policy_observation_frame
+        for reference in (proofs.policy_frame.request.reference, case['inputs'][0].result_frame.request.reference):
+            with self.subTest(reference=reference):
+                case['proofs'] = replace(proofs, policy_observation_frame=with_request_ref(frame, reference))
+                with self.assertRaisesRegex(ValueError, 'freeze-decision-record-conflict'):
+                    self.store.commit(**case)
         self.assertEqual(self.journal(), ((0, None), 0, []))
 
     def test_independent_connections_compete_for_expected_absence(self):

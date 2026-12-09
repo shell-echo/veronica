@@ -23,8 +23,8 @@ BP04 投递、目标环境及正式 Gate 证据留后继验收。
 
 主会话唯一 writer。白名单为本计划、`STATUS.md`、`plans/README.md`、
 `plans/contract_foundation/{C2_C3_COMPLETION_PATH,R36_KERNEL_FREEZE_TRACE}.md` 和
-`spec/contract/source_inputs/contract_subject_r36/{README.md,kernel_freeze_decision_store.py,test_kernel_freeze_decision_store.py,test_kernel_freeze_predecessors.py}`。
-测试共用的 CT561 构造器允许新评估使用新结果身份。
+`spec/contract/source_inputs/contract_subject_r36/{README.md,kernel_freeze_decision_store.py,kernel_freeze_predecessors.py,test_kernel_freeze_decision_store.py,test_kernel_freeze_predecessors.py}`。
+与 CT561 共用保护读取的一致性检查。测试共用的构造器允许新评估使用新结果身份。
 
 本机 CPython 3.9 和 3.13 默认断言模式核首次提交、期望头替换、竞争提交、各成员
 故障回滚、受保护历史重读、复用请求冲突及授权/证据/期限的隔离负例。验证原表、

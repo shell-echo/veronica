@@ -241,7 +241,7 @@ class ContextMergeStore:
                         type(outbox_admission) is not outbox.OutboxAdmission
                         or type(outbox_admission.state) is not str or outbox_admission.state != 'authorized'
                         or not self._selected_outbox(outbox_admission.entry)
-                        or self._outbox.route.authorization == decision.source.subject):
+                        or self._outbox.route.authorization.identity == decision.source.subject.identity):
                     return merge.Result('unresolved', 'workspace-context-outbox-admission')
                 db.execute(
                     'INSERT INTO main.context_merge VALUES (1, ?, ?, ?)',
@@ -284,7 +284,8 @@ class ContextMergeStore:
             if (not merge._history_request(request) or request.purpose != outbox.PUBLICATION_READ_PURPOSE
                     or not merge._ref(request.reader, outbox.PUBLICATION, 'OperationActorRef')
                     or not self._selected_outbox(entry) or request.source != entry.source
-                    or request.authorization == entry.route.authorization or request.handling == entry.route.handling):
+                    or request.authorization.identity == entry.route.authorization.identity
+                    or request.handling.identity == entry.route.handling.identity):
                 return merge.Result('unresolved', 'workspace-context-outbox-read')
             return self.history(request, admission)
         except (AttributeError, RecursionError, TypeError, ValueError):

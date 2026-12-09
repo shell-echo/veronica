@@ -5,8 +5,8 @@
 
 ## 范围与权威
 
-采用 accepted r36 member02 第 294–313 行、member08 第 17–28、43–48、65–81 行，
-member11 第 43 行及 ADR-BP01-010-R1、ADR-BP04-001-R1。关联 `O-04-0055` 至
+采用 accepted r36 member02 第 294–313 行、member04 第 119–130 行、member08 第 17–28、
+43–48、65–81 行，member11 第 43 行及 ADR-BP01-010-R1、ADR-BP04-001-R1。关联 `O-04-0055` 至
 `O-04-0071` 的 Outbox 字段、同事务及精确发布尝试关系，以及 `O-05-0329` 的
 丢响应与回放案例。双路同一来源的完整发布计划仍需明确可验证的记录和路由关系。
 [原发布矩阵](contract_foundation/R36_BP04_PUBLICATION_C3.md) · [Workspace 追溯](contract_foundation/R36_WORKSPACE_WRITER_CASE_TRACE.md)

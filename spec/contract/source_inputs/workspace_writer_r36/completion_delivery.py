@@ -394,7 +394,8 @@ class CompletionDeliveryStore:
                 if self._outbox is None:
                     source = self._context.history(self._read, admission)
                 else:
-                    if authorization.decision in (self._read.authorization, self._outbox.route.authorization):
+                    if authorization.decision.identity in (
+                            self._read.authorization.identity, self._outbox.route.authorization.identity):
                         return merge.Result('unresolved', 'workspace-publication-authority')
                     source = self._context.outbox_history(self._read, admission, self._outbox)
                 if source.state != 'historical':
@@ -506,21 +507,29 @@ class CompletionDeliveryStore:
             original = _decode_ref(stored['context_read'])
         except (AttributeError, KeyError, TypeError) as error:
             raise ValueError('workspace-publication-context-read') from error
-        return (
-            merge._ref(original, merge.AUTHORIZATION, 'OperationAuthorizationDecision')
-            and decision not in (self._read.authorization, original)
-            and (self._outbox is None or decision != self._outbox.route.authorization)
-        )
+        if not merge._ref(original, merge.AUTHORIZATION, 'OperationAuthorizationDecision'):
+            return False
+        if self._outbox is None:
+            return decision not in (self._read.authorization, original)
+        return decision.identity not in (self._read.authorization.identity, original.identity,
+                                         self._outbox.route.authorization.identity)
 
     def _stored_decision_reused(self, db, decision, *, acknowledgement_id=None):
         expected = asdict(decision)
+        if self._outbox is not None:
+            expected = expected['identity']
         records = db.execute('SELECT kind, identity, payload, digest FROM main.delivery_attempt')
         for kind, identity, raw, digest in records:
             record = self._record((raw, digest))
-            if record.get('context_read') == expected:
+            original = record.get('context_read')
+            written = record['authorization']['decision']
+            if self._outbox is not None:
+                original = original['identity'] if original is not None else None
+                written = written['identity']
+            if original == expected:
                 return True
             if ((kind, identity) != ('acknowledgement', acknowledgement_id)
-                    and record['authorization']['decision'] == expected):
+                    and written == expected):
                 return True
         return False
 

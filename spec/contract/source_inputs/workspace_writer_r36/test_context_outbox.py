@@ -12,14 +12,15 @@ from . import test_merge_admissions as refs
 
 
 class ContextOutboxTests(unittest.TestCase):
-    def prepare(self, name, *, use_merge_authorization=False):
+    def prepare(self, name, *, merge_authorization_changes=None):
         fixture = fixtures.CompletionDeliveryTests()
         fixture.setUp()
         self.addCleanup(fixture.doCleanups)
         context = fixture.fixture.context
         path, options, destination, receiver = fixture.routes[name]
-        authorization = (context.authority.fixture.decision.source.subject if use_merge_authorization else
-                         refs.ref(merge.AUTHORIZATION, 'OperationAuthorizationDecision', name + '-emit'))
+        authorization = refs.ref(merge.AUTHORIZATION, 'OperationAuthorizationDecision', name + '-emit')
+        if merge_authorization_changes is not None:
+            authorization = replace(context.authority.fixture.decision.source.subject, **merge_authorization_changes)
         route = outbox.OutboxRoute(
             options['destination'], 'converge Workspace completion',
             authorization,
@@ -161,7 +162,8 @@ class ContextOutboxTests(unittest.TestCase):
         publication = fixture.publish_attempt('execution')
         write = fixture.authorization('execution', 'publication', publication)
         journal = fixture.journal('execution')
-        for decision in (read.authorization, entry.route.authorization):
+        for decision in (read.authorization, entry.route.authorization,
+                         replace(entry.route.authorization, revision='changed-revision')):
             with self.subTest(decision=decision):
                 reused = replace(write, decision=decision)
                 fixture.authorizations.add(reused)
@@ -171,11 +173,13 @@ class ContextOutboxTests(unittest.TestCase):
                          'recorded')
 
     def test_outbox_emission_cannot_reuse_merge_authorization(self):
-        _, context, entry = self.prepare('execution', use_merge_authorization=True)
-        initial = context.rows()
-        result = context.consume(outbox_admission=outbox.OutboxAdmission(entry, 'authorized'))
-        self.assertEqual(result.reason, 'workspace-context-outbox-admission')
-        self.assertEqual(context.rows(), initial)
+        for changes in ({}, {'revision': 'changed-revision'}, {'digest': 'sha256:' + 'f' * 64}):
+            with self.subTest(changes=changes):
+                _, context, entry = self.prepare('execution', merge_authorization_changes=changes)
+                initial = context.rows()
+                result = context.consume(outbox_admission=outbox.OutboxAdmission(entry, 'authorized'))
+                self.assertEqual(result.reason, 'workspace-context-outbox-admission')
+                self.assertEqual(context.rows(), initial)
 
     def test_acknowledgement_and_knowledge_use_separate_decisions_from_outbox_emission(self):
         name = 'execution'
@@ -191,15 +195,20 @@ class ContextOutboxTests(unittest.TestCase):
         journal = fixture.journal(name, verify_acknowledgement=lambda value: value == receipt,
                                   verify_knowledge_read=lambda value: True)
         write = fixture.authorization(name, 'publication', receipt)
-        reused = replace(write, decision=entry.route.authorization)
-        fixture.authorizations.add(reused)
-        self.assertEqual(journal.record_acknowledgement(receipt, reused).reason,
-                         'workspace-publication-acknowledgement-authority')
+        for decision in (entry.route.authorization, replace(entry.route.authorization, revision='changed-revision'),
+                         replace(entry.route.authorization, digest='sha256:' + 'f' * 64)):
+            with self.subTest(decision=decision):
+                reused = replace(write, decision=decision)
+                fixture.authorizations.add(reused)
+                self.assertEqual(journal.record_acknowledgement(receipt, reused).reason,
+                                 'workspace-publication-acknowledgement-authority')
         self.assertEqual(journal.record_acknowledgement(receipt, write).state, 'recorded')
         query = delivery.PublicationKnowledgeRead(
             publication, fixture.routes[name][1]['read'].reader, 'read Workspace publication knowledge',
             refs.ref(merge.HANDLING, 'DataHandlingDecision', 'read-ack'), entry.route.authorization, 'allowed',
         )
         self.assertIsNone(journal.publication_knowledge(query))
+        updated = replace(query, authorization=replace(query.authorization, revision='changed-revision'))
+        self.assertIsNone(journal.publication_knowledge(updated))
         decision = refs.ref(merge.AUTHORIZATION, 'OperationAuthorizationDecision', 'read-ack')
         self.assertEqual(journal.publication_knowledge(replace(query, authorization=decision)).outcome, 'succeeded')

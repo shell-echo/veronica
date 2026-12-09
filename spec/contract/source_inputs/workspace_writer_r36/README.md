@@ -94,6 +94,9 @@ interpreting a denial. A complete, current, consistent denial blocks the
 comparison. Incomplete or conflicting evidence yields an unresolved result.
 Class registry lookup, classification evidence, original rule evaluation,
 issuer authentication and protected reads require their corresponding sources.
+Each predicate uses a normalized fixture reference and outcome. Native
+`ContentSafetyDecision` fields, including `satisfied` and the applicable
+privacy, lifecycle and export predecessor references, require separate checks.
 
 Run the finite tests from the repository root using the existing CPython 3.13
 environment and default assertion mode.

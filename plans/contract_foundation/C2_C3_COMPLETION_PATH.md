@@ -1,8 +1,9 @@
 # C2/C3当前收口路径
 
 [CT540 r36 Workspace 合并的 Handling 谓词](../CT540_R36_WORKSPACE_HANDLING_PREDICATES.md)
-`in_progress`（有限 C3）。核各适用原谓词、同一分类覆盖及拒绝与未知分支。
-后继核原规则与谓词证据的可信来源、实际适用性及合法读取。
+`accepted`（有限 C3）。核各适用原谓词、同一分类覆盖及拒绝与未知分支。
+后继核原生 ContentSafetyDecision 的 `satisfied` 与适用 privacy、lifecycle、export 原引用，
+并核原规则和谓词证据的可信来源、实际适用性及合法读取。
 
 [CT539 r36 Workspace 合并的 Handling 分类覆盖](../CT539_R36_WORKSPACE_HANDLING_COVERAGE.md)
 `accepted`（有限 C3）。核同一次合并的 Handling 内容、范围和逐贡献当前分类观察。

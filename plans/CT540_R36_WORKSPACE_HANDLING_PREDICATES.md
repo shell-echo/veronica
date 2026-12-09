@@ -1,6 +1,6 @@
 # CT540 r36 Workspace 合并的 Handling 谓词
 
-`in_progress`（有限 C3）。承接 [CT539](CT539_R36_WORKSPACE_HANDLING_COVERAGE.md)。
+`accepted`（有限 C3）。承接 [CT539](CT539_R36_WORKSPACE_HANDLING_COVERAGE.md)。
 
 ## 范围与权威
 
@@ -34,3 +34,20 @@ content-safety 的不适用项须由
 作用域、独立结果、旧观察、错引用、覆盖漂移、缺失以及 content-safety 的适用与不适用。
 核两组原父、处置、工作和矩阵、白名单、链接及 `git diff --check`。两位独立只读 reviewer 审
 精确候选。权威漂移或 P1/P2 开放时暂停接受。用新显式提交回滚，验收记录偏差与余项。
+
+## 验收
+
+本机 CPython 3.13.16 默认断言模式下 Workspace 定向 50/50，含 approval-use 的组合
+176/176。独立语义与结构终审均复核定向 50/50，语义另通过 61 项独立合成断言。九条
+白名单路径、两组源与工作映射、12 处相对链接及 Git 空白检查通过。
+
+首审 P2 已关闭。四个角色核原决定和原 cut 的各自发行者，即使 Handling 与最终 OAD
+同步引用错误发行者仍返回 `unresolved`。两路终审各为 P1/P2/P3 0/0/1。
+CT539 的过早 `blocked` 余项已关闭。相符的当前完整拒绝返回 `blocked`，失配或缺证为
+`unresolved`。
+
+语义 P3 为原谓词类型、结果映射及其适用前驱的说明，README 已补边界，原生载荷仍待验。
+结构 P3 为仓内尚缺重算 Handling 摘要、同步 OAD 且沿用旧原谓词摘要的独立作用域回归。
+终审另以环境、表示、分类顺序三个变体验证均返回 `unresolved`。
+
+无实施偏差。两组原父和工作仍为 `open`，原案例为 `not_executed`，原矩阵为 `out`。

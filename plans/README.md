@@ -1,7 +1,7 @@
 # 实施切片计划索引
 
 [CT528 r36 OAD 消费的 Handling 判定](CT528_R36_OAD_HANDLING_OUTCOME.md)
-`in_progress`（有限 C3）。核普通操作已选 Handling 的当次判定和派发边界。
+`accepted`（有限 C3）。核普通操作已选 Handling 的当次判定、用途和派发边界。
 
 [CT527 r36 OAD 必需当前输入复核](CT527_R36_OAD_REQUIRED_CURRENT_INPUTS.md)
 `accepted`（有限 C3）。在本地 OAD 消费与派发准备核独立选定的必需输入。

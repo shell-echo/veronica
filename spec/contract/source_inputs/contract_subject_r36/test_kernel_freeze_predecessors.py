@@ -15,14 +15,15 @@ from .gate_definition import SelectedRules
 from .gate_policy import DefinitionInputs, Execution, content_digest
 from .gate_result_verdicts import ObligationVerdict, verdict_bytes
 from .kernel_freeze_predecessors import (
-    CurrentObservation, EmptyQualification, EvidenceContext, ExclusionCurrent, ExclusionInput, FirstBaseline, KernelProjection,
-    MigrationExclusion, PredecessorInput, ResultObservation, TargetDeclaration,
-    compare_freeze_predecessors, execution_scope, observation_digest,
+    CurrentObservation, EmptyQualification, EvidenceContext, ExclusionCurrent, ExclusionInput, FirstBaseline,
+    FreezeDecisionGateBinding, KernelProjection, MigrationExclusion, PredecessorInput, ResultObservation, TargetDeclaration,
+    compare_freeze_decision_inputs, compare_freeze_predecessors, execution_scope, observation_digest,
 )
 from .test_subject import REPO
 
 
 KERNEL_OWNER = 'BP05 Kernel baseline authority'
+DECISION_OWNER = 'BP05 Kernel Freeze Authority'
 GATES = (
     'ContractArtifactGate', 'ApplicationDependencyLockGate', 'ApplicationBaselineGate', 'PlatformIntegrationGate',
     'ExtensionFreezeGate', 'ReliabilityGate', 'SecurityGate', 'CompatibilityEvolutionGate',
@@ -70,7 +71,7 @@ class FreezePredecessorTest(unittest.TestCase):
         return DefinitionInputs(definition, definition, SelectedRules(name, definition.contract, definition.rules),
                                 self.case.contract, self.case.contract, self.case.payloads)
 
-    def compose(self, kernel, *, now=20, change_slot=None, **changes):
+    def compose(self, kernel, *, now=20, change_slot=None, read_purpose='kernel-freeze-predecessor-use', **changes):
         subjects = (kernel.contract, kernel.lock, kernel.baseline, kernel.integration, kernel.qualification.reference,
                     kernel.reference, kernel.reference, kernel.reference)
         scopes = (kernel.contract, kernel.lock_scope, kernel.baseline_scope, kernel.integration_scope,
@@ -78,7 +79,7 @@ class FreezePredecessorTest(unittest.TestCase):
         sources = []
         for index, (name, subject, scope, requirements) in enumerate(zip(GATES, subjects, scopes, REQUIRES)):
             options = dict(subject=subject, scope=scope, starts_at=STARTS_AT[index],
-                           observed_at=now, read_at=now,
+                           observed_at=now, read_at=now, read_purpose=read_purpose,
                            predecessors=tuple(sources[i].result.reference for i in requirements))
             if name == 'CompatibilityEvolutionGate' and type(kernel.supported_predecessor) is FirstBaseline:
                 options['first_baseline'] = True
@@ -91,7 +92,7 @@ class FreezePredecessorTest(unittest.TestCase):
              expires_at=24, wrong_issuer=False, wrong_verdict=False, omit_evidence=False, evidence_override=None,
              changed_evidence_field=None, policy_conflict=None, first_baseline=False, include_exclusion=True,
              exclusion_changes=None, omitted=(), exclusion_signer=None, exclusion_current_changes=None,
-             read_at=20):
+             read_at=20, read_purpose='kernel-freeze-predecessor-use'):
         gate = self.definition(name)
         d = gate.definition
         context = EvidenceContext(ref('Fixture Environment', f'{name}-environment'),
@@ -161,7 +162,7 @@ class FreezePredecessorTest(unittest.TestCase):
 
         def frame(artifact_class, reference, signer):
             original = proof.frame(artifact_class, reference, execution.reference, signer)
-            request = replace(original.request, purpose='kernel-freeze-predecessor-use')
+            request = replace(original.request, purpose=read_purpose)
             handling = replace(original.handling, request=request, observed_at=read_at)
             authorization = replace(original.authorization, request=request, observed_at=read_at)
             cut = replace(original.cut, observed_at=read_at)
@@ -218,7 +219,7 @@ class FreezePredecessorTest(unittest.TestCase):
         return proof.store_by_class[artifact_class]
 
     def verify(self, request, _handling, _authorization, _method, key, _verification, message, tag):
-        self.assertEqual(request.purpose, 'kernel-freeze-predecessor-use')
+        self.assertIn(request.purpose, ('kernel-freeze-predecessor-use', 'kernel-freeze-decision-use'))
         return hmac.compare_digest(hmac.digest(self.keys[(request.evidence.scope, key)], message, 'sha256'), tag)
 
     def check(self, *, kernel=None, inputs=None, gate=None, now=20, reason='freeze-predecessors-fixture-only'):
@@ -243,6 +244,98 @@ class FreezePredecessorTest(unittest.TestCase):
     def first_kernel(self):
         rule = self.definition('CompatibilityEvolutionGate').definition.rules.applicability
         return seal(replace(self.kernel, supported_predecessor=FirstBaseline(rule)))
+
+    def decision_case(self, kernel, *, read_purpose='kernel-freeze-decision-use', **overrides):
+        self.reader = ref(DECISION_OWNER, 'decision-reader')
+        sources = self.compose(kernel, now=21, read_purpose=read_purpose)
+        predecessors = tuple(source.result.reference for source in sources)
+        options = dict(subject=kernel.reference, scope=kernel.support_policy, predecessors=predecessors,
+                       starts_at=20, observed_at=21, read_at=21, read_purpose=read_purpose)
+        options.update(overrides)
+        freeze_result = self.slot('KernelFreezeGate', **options)
+        binding = seal(FreezeDecisionGateBinding(
+            ref(DECISION_OWNER, 'candidate-binding'), kernel.reference, predecessors,
+            freeze_result.result.reference, kernel.qualification.reference,
+        ))
+        return sources, freeze_result, binding
+
+    def check_decision(self, kernel, sources, freeze_result, binding, *,
+                       observed=None, reader=None, reason='freeze-decision-gate-inputs-fixture-only'):
+        result = compare_freeze_decision_inputs(
+            self.freeze, kernel, kernel, sources, freeze_result, binding, binding if observed is None else observed,
+            reader=self.reader if reader is None else reader, lineage=self.lineage, now=21, root=REPO, verify=self.verify,
+        )
+        self.assertEqual(result.reason, reason)
+        self.assertEqual(result.state, 'revalidated' if reason == 'freeze-decision-gate-inputs-fixture-only' else 'unresolved')
+        self.assertTrue(result.unresolved)
+        self.assertFalse(result.gate_passed or result.domain_operation_granted)
+
+    def test_first_and_successor_baselines_supply_nine_exact_results_to_decision(self):
+        for kernel in (self.kernel, self.first_kernel()):
+            with self.subTest(relation=type(kernel.supported_predecessor)):
+                sources, freeze_result, binding = self.decision_case(kernel)
+                self.check_decision(kernel, sources, freeze_result, binding)
+                self.check_decision(kernel, sources[:-1], freeze_result, binding, reason='freeze-predecessor-count')
+                self.check_decision(kernel, sources, sources[4], binding, reason='freeze-decision-result-input')
+
+    def test_freeze_result_requires_same_kernel_and_eight_predecessors_in_order(self):
+        kernel = self.kernel
+        sources, _, _ = self.decision_case(kernel)
+        predecessors = tuple(source.result.reference for source in sources)
+        for changes, reason in (
+            ({'predecessors': predecessors[:-1]}, 'freeze-predecessor-result-composition'),
+            ({'predecessors': tuple(reversed(predecessors))}, 'freeze-predecessor-result-composition'),
+            ({'predecessors': (sources[4].result.reference, *predecessors[1:])}, 'freeze-predecessor-result-composition'),
+            ({'subject': self.first_kernel().reference}, 'freeze-predecessor-subject'),
+            ({'scope': kernel.reliability_scope}, 'freeze-predecessor-subject'),
+            ({'starts_at': 18}, 'freeze-predecessor-result-order'),
+        ):
+            with self.subTest(changes=changes):
+                self.check_decision(kernel, *self.decision_case(kernel, **changes), reason=reason)
+
+    def test_freeze_result_needs_current_pass_and_valid_evidence(self):
+        kernel = self.kernel
+        for changes, reason in (
+            ({'state': 'revoked'}, 'freeze-predecessor-current-passed'),
+            ({'outcome': 'unresolved'}, 'freeze-predecessor-current-passed'),
+            ({'observed_at': 20}, 'freeze-predecessor-currentness'),
+            ({'expires_at': 21}, 'freeze-predecessor-validity'),
+            ({'wrong_issuer': True}, 'freeze-predecessor-issuer'),
+            ({'wrong_verdict': True}, 'freeze-predecessor-verdict-evidence'),
+            ({'omit_evidence': True}, 'freeze-predecessor-evidence-coverage'),
+        ):
+            with self.subTest(changes=changes):
+                self.check_decision(kernel, *self.decision_case(kernel, **changes), reason=reason)
+
+    def test_decision_input_requires_exact_authority_result_and_empty_qualification(self):
+        kernel = self.kernel
+        sources, freeze_result, binding = self.decision_case(kernel)
+        self.check_decision(kernel, sources, freeze_result, binding, reader=ref('Fixture runner', 'reader'),
+                            reason='freeze-decision-reader')
+        changed = seal(replace(binding, reference=replace(binding.reference, revision='2')))
+        self.check_decision(kernel, sources, freeze_result, binding, observed=changed,
+                            reason='freeze-decision-binding-selection')
+        for changes in (
+            {'kernel': self.first_kernel().reference},
+            {'predecessors': tuple(reversed(binding.predecessors))},
+            {'freeze_result': sources[4].result.reference},
+            {'qualification': replace(binding.qualification, revision='2')},
+        ):
+            with self.subTest(changes=changes):
+                changed = seal(replace(binding, **changes))
+                self.check_decision(kernel, sources, freeze_result, changed, reason='freeze-decision-binding-composition')
+
+    def test_decision_reads_are_independent_of_gate_assessment_reads(self):
+        kernel = self.kernel
+        self.check_decision(kernel, *self.decision_case(kernel, read_purpose='kernel-freeze-predecessor-use'),
+                            reason='freeze-predecessor-read-context')
+
+    def test_kernel_cannot_embed_future_freeze_result_or_decision_identity(self):
+        _, result, binding = self.decision_case(self.kernel)
+        for future in (result.result.reference, binding.reference):
+            with self.subTest(future=future):
+                kernel = seal(replace(self.kernel, environment_classes=future))
+                self.check_decision(kernel, *self.decision_case(kernel), reason='freeze-kernel-output-cycle')
 
     def test_first_baseline_excludes_only_predecessor_migration_with_all_eight_results(self):
         kernel = self.first_kernel()

@@ -80,6 +80,9 @@
   来源认证、合法读取及跨 owner 当前性。
   见[当前收口路径](plans/contract_foundation/C2_C3_COMPLETION_PATH.md)。
 
+[CT561 r36 独立冻结决定的 Gate 输入](plans/CT561_R36_KERNEL_FREEZE_DECISION_GATE_INPUTS.md)
+`in_progress`（有限 C3）。核九项合成结果及独立决定输入绑定。
+
 [CT560 r36 首个 Kernel 基线的迁移适用性](plans/CT560_R36_FIRST_KERNEL_BASELINE.md)
 `accepted`（有限 C3）。两版最终定向各 18/18，独立终审 P1/P2 均为 0。
 4 条原工项为 `open`，原案例为 `not_executed`。

@@ -1,5 +1,9 @@
 # C2/C3当前收口路径
 
+[CT561 r36 独立冻结决定的 Gate 输入](../CT561_R36_KERNEL_FREEZE_DECISION_GATE_INPUTS.md)
+`in_progress`（有限 C3）。以独立决定读取目的核八项前置、KernelFreezeGate 结果和证据。
+后继核独立决定授权、提交与重放。
+
 [CT560 r36 首个 Kernel 基线的迁移适用性](../CT560_R36_FIRST_KERNEL_BASELINE.md)
 `accepted`（有限 C3）。核首版排除证明、剩余义务与八项前置。
 后继核完整主体内容和独立冻结决定的精确消费。

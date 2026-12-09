@@ -20,8 +20,10 @@ from .subject import digest_bytes
 
 
 READ_PURPOSE = 'kernel-freeze-predecessor-use'
+DECISION_READ_PURPOSE = 'kernel-freeze-decision-use'
 ASSESSMENT_PURPOSE = 'fixture-gate-assessment'
 DECLARATION_OWNER = 'Capability Governance Authority'
+FREEZE_DECISION_OWNER = 'BP05 Kernel Freeze Authority'
 
 
 @dataclass(frozen=True)
@@ -139,6 +141,15 @@ class PredecessorInput:
     exclusion: Optional[ExclusionInput] = None
 
 
+@dataclass(frozen=True)
+class FreezeDecisionGateBinding:
+    reference: Ref
+    kernel: Ref
+    predecessors: tuple
+    freeze_result: Ref
+    qualification: Ref
+
+
 def observation_digest(record):
     profiles = {
         TargetDeclaration: 'target-declaration',
@@ -148,6 +159,7 @@ def observation_digest(record):
         CurrentObservation: 'current-observation',
         MigrationExclusion: 'first-baseline-exclusion',
         ExclusionCurrent: 'first-baseline-exclusion-current',
+        FreezeDecisionGateBinding: 'decision-gate-binding',
     }
     content = asdict(record)
     del content['reference']['digest']
@@ -299,7 +311,7 @@ def _observation_problem(source, definition, subject, scope, first_baseline, now
     return None
 
 
-def _proofs(source, definition, *, reader, lineage, now, verify):
+def _proofs(source, definition, *, reader, lineage, now, read_purpose, verify):
     result, current, evidence = source.result, source.current, source.evidence
     execution = result.execution
     evaluation = Evaluation(definition.reference, execution.subject, execution.reference, execution.scope)
@@ -321,7 +333,7 @@ def _proofs(source, definition, *, reader, lineage, now, verify):
     frames = tuple(frame for frame, _, _, _ in observations) + evidence.frames
     for frame in frames:
         request = getattr(frame, 'request', None)
-        if not _request(request) or (request.reader, request.lineage, request.purpose) != (reader, lineage, READ_PURPOSE):
+        if not _request(request) or (request.reader, request.lineage, request.purpose) != (reader, lineage, read_purpose):
             return Result('unresolved', 'freeze-predecessor-read-context')
 
     for frame, _, _, _ in observations:
@@ -357,6 +369,34 @@ def _proofs(source, definition, *, reader, lineage, now, verify):
 
 def compare_freeze_predecessors(gate, selected, observed, inputs, *, reader, lineage, now, root, verify):
     """Verify a Kernel's exact zero-target predecessor comparison."""
+    return _compare_sources(gate, selected, observed, inputs, None, None, reader=reader, lineage=lineage,
+                            now=now, root=root, read_purpose=READ_PURPOSE, verify=verify)
+
+
+def _decision_binding(value):
+    return (type(value) is FreezeDecisionGateBinding
+            and all(_ref(ref) for ref in (value.reference, value.kernel, value.freeze_result, value.qualification))
+            and value.reference.owner == FREEZE_DECISION_OWNER
+            and type(value.predecessors) is tuple and len(value.predecessors) == len(_FREEZE_INPUTS)
+            and all(_ref(ref) for ref in value.predecessors)
+            and _bound_digest(value))
+
+
+def compare_freeze_decision_inputs(gate, selected_kernel, kernel, inputs, freeze_result, selected, observed, *,
+                                   reader, lineage, now, root, verify):
+    """Revalidate the independently selected Gate inputs for a freeze decision fixture."""
+    if not _ref(reader) or reader.owner != FREEZE_DECISION_OWNER:
+        return Result('unresolved', 'freeze-decision-reader')
+    if not _decision_binding(selected) or not _decision_binding(observed) or observed != selected:
+        return Result('unresolved', 'freeze-decision-binding-selection')
+    if type(freeze_result) is not PredecessorInput or freeze_result.gate != gate:
+        return Result('unresolved', 'freeze-decision-result-input')
+    return _compare_sources(gate, selected_kernel, kernel, inputs, freeze_result, observed, reader=reader,
+                            lineage=lineage, now=now, root=root, read_purpose=DECISION_READ_PURPOSE, verify=verify)
+
+
+def _compare_sources(gate, selected, observed, inputs, freeze_result, binding, *, reader, lineage, now, root,
+                     read_purpose, verify):
     if not _tick(now) or not _ref(reader) or not _ref(lineage) or not all(_kernel(k) for k in (selected, observed)):
         return Result('unresolved', 'freeze-kernel-input')
     if selected != observed:
@@ -371,6 +411,7 @@ def compare_freeze_predecessors(gate, selected, observed, inputs, *, reader, lin
                 kernel.reference, kernel.reference, kernel.reference)
     scopes = (kernel.contract, kernel.lock_scope, kernel.baseline_scope, kernel.integration_scope,
               kernel.qualification.reference, kernel.reliability_scope, kernel.security_scope, kernel.compatibility_scope)
+    gate_names = tuple(rule.gate for rule in _FREEZE_INPUTS)
     definitions = {}
     for selection, gate_name in ((gate, 'KernelFreezeGate'), *(
         (source.gate, rule.gate) for source, rule in zip(inputs, _FREEZE_INPUTS)
@@ -386,11 +427,19 @@ def compare_freeze_predecessors(gate, selected, observed, inputs, *, reader, lin
             return Result('unresolved', 'freeze-predecessor-definition')
         definitions[gate_name] = definition
 
+    if freeze_result is not None:
+        inputs = (*inputs, freeze_result)
+        gate_names = (*gate_names, 'KernelFreezeGate')
+        subjects = (*subjects, kernel.reference)
+        scopes = (*scopes, kernel.support_policy)
+
     results = {}
     output_identities = set()
-    for source, rule, subject, scope in zip(inputs, _FREEZE_INPUTS, subjects, scopes):
-        definition = definitions[rule.gate]
-        first_baseline = (kernel.supported_predecessor if rule.gate == 'CompatibilityEvolutionGate'
+    if binding is not None:
+        output_identities.add((binding.reference.owner, binding.reference.identity))
+    for source, gate_name, subject, scope in zip(inputs, gate_names, subjects, scopes):
+        definition = definitions[gate_name]
+        first_baseline = (kernel.supported_predecessor if gate_name == 'CompatibilityEvolutionGate'
                           and type(kernel.supported_predecessor) is FirstBaseline else None)
         problem = _observation_problem(source, definition, subject, scope, first_baseline, now)
         if problem is not None:
@@ -400,12 +449,12 @@ def compare_freeze_predecessors(gate, selected, observed, inputs, *, reader, lin
             if identity in output_identities:
                 return Result('unresolved', 'freeze-predecessor-duplicate-identity')
             output_identities.add(identity)
-        results[rule.gate] = source.result
+        results[gate_name] = source.result
 
     if any((ref.owner, ref.identity) in output_identities for ref in _references(kernel)):
         return Result('unresolved', 'freeze-kernel-output-cycle')
-    for source, rule in zip(inputs, _FREEZE_INPUTS):
-        definition = definitions[rule.gate]
+    for source, gate_name in zip(inputs, gate_names):
+        definition = definitions[gate_name]
         # The explicit empty qualification has no test depending on a baseline or integration.
         required = tuple(results[row.gate] for row in definition.predecessors if row.condition == 'required')
         if source.result.predecessors != tuple(result.reference for result in required):
@@ -414,10 +463,20 @@ def compare_freeze_predecessors(gate, selected, observed, inputs, *, reader, lin
                for prior in required):
             return Result('unresolved', 'freeze-predecessor-result-order')
 
+    if binding is not None:
+        predecessors = tuple(results[rule.gate].reference for rule in _FREEZE_INPUTS)
+        if (binding.kernel, binding.predecessors, binding.freeze_result, binding.qualification) != (
+            kernel.reference, predecessors, results['KernelFreezeGate'].reference, kernel.qualification.reference
+        ):
+            return Result('unresolved', 'freeze-decision-binding-composition')
+
     frames = []
     records = [kernel, tuple(definitions.values())]
-    for source, rule in zip(inputs, _FREEZE_INPUTS):
-        checked = _proofs(source, definitions[rule.gate], reader=reader, lineage=lineage, now=now, verify=verify)
+    if binding is not None:
+        records.append(binding)
+    for source, gate_name in zip(inputs, gate_names):
+        checked = _proofs(source, definitions[gate_name], reader=reader, lineage=lineage, now=now,
+                          read_purpose=read_purpose, verify=verify)
         if checked.state != 'revalidated':
             return checked
         frames.extend((source.result_frame, source.current_frame, *source.evidence.frames))
@@ -445,4 +504,6 @@ def compare_freeze_predecessors(gate, selected, observed, inputs, *, reader, lin
             return Result('unresolved', 'freeze-predecessor-trust-head-conflict')
     if any(_read_policy(frame.store, frame.policy, frame.request, now) is None for frame in frames):
         return Result('unresolved', 'freeze-predecessor-trust-changed')
+    if binding is not None:
+        return Result('revalidated', 'freeze-decision-gate-inputs-fixture-only')
     return Result('revalidated', 'freeze-predecessors-fixture-only')

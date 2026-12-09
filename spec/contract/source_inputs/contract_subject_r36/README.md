@@ -393,3 +393,12 @@ from a decision made before execution. A separate signed observation verifies
 currentness at the time of consumption and can be refreshed for the same decision.
 Both records use the same fixture read context as the other predecessor evidence.
 [CT560](../../../../plans/CT560_R36_FIRST_KERNEL_BASELINE.md)
+
+`compare_freeze_decision_inputs` compares the independently selected decision
+input with one Kernel, its ordered eight predecessor results, the
+KernelFreezeGate result that consumed them, and the exact empty qualification.
+All nine use a separate read purpose for the BP05 Kernel Freeze Authority.
+The comparison returns a fixture checkpoint for the Gate inputs. Decision
+authorization, issuance, durable publication, and activation have their own
+acceptance requirements.
+[CT561](../../../../plans/CT561_R36_KERNEL_FREEZE_DECISION_GATE_INPUTS.md)

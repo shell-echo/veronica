@@ -107,12 +107,24 @@ def _lease(value):
     )
 
 
+def completion_message(read, destination, admission):
+    projection = {
+        'kind': 'workspace-merge-completed',
+        'source': asdict(read.source),
+        'destination': asdict(destination),
+        'admission': asdict(admission),
+    }
+    payload = _encode(projection)
+    identity = _digest({'scope': projection, 'source_command': asdict(read.merge)})
+    return CompletionMessage(identity, read.source, destination, admission, _hash(payload), len(payload))
+
+
 class CompletionDeliveryStore:
     """Keep Publication and Inbox attempts separate from the consumer transaction."""
 
     def __init__(self, path, *, context, read, destination, admission, consumer,
-                 lease, publication_writer, inbox_writer, verify_authorization,
-                 verify_transport, verify_delivery, idempotent, create=False):
+                 read_current_lease, publication_writer, inbox_writer, verify_authorization,
+                 verify_transport, verify_delivery, idempotent, create=False, journal_identity=None):
         if (type(context) is not ContextMergeStore or not merge._history_request(read)
                 or not merge._ref(read.reader, PUBLICATION, 'OperationActorRef')
                 or read.purpose != 'publish Workspace completion'
@@ -124,14 +136,18 @@ class CompletionDeliveryStore:
                 or not merge._ref(publication_writer, PUBLICATION, 'OperationActorRef')
                 or not merge._ref(inbox_writer, INBOX, 'OperationActorRef')
                 or not callable(verify_authorization)
-                or not _lease(lease) or not callable(verify_transport) or not callable(verify_delivery)
-                or type(idempotent) is not bool or type(create) is not bool):
+                or not callable(read_current_lease) or not callable(verify_transport) or not callable(verify_delivery)
+                or type(idempotent) is not bool or type(create) is not bool
+                or (create and journal_identity is not None)
+                or (not create and (type(journal_identity) is not str
+                                    or re.fullmatch(r'[a-f0-9]{64}', journal_identity) is None))):
             raise ValueError('workspace-delivery-selection')
         self._uri = Path(path).resolve().as_uri()
         self._context = context
         self._read = read
         self._consumer = consumer
-        self._lease = lease
+        self._read_current_lease = read_current_lease
+        self._identity = secrets.token_hex(32) if create else journal_identity
         self._publication_writer = publication_writer
         self._inbox_writer = inbox_writer
         self._verify_authorization = verify_authorization
@@ -139,18 +155,7 @@ class CompletionDeliveryStore:
         self._verify_delivery = verify_delivery
         self._idempotent = idempotent
         self._admission_field = 'work' if destination.issuer == merge.EXECUTION else 'lease_use'
-        projection = {
-            'kind': 'workspace-merge-completed',
-            'source': asdict(read.source),
-            'destination': asdict(destination),
-            'admission': asdict(admission),
-        }
-        payload = _encode(projection)
-        identity = _digest({
-            'scope': projection,
-            'source_command': asdict(read.merge),
-        })
-        self._message = CompletionMessage(identity, read.source, destination, admission, _hash(payload), len(payload))
+        self._message = completion_message(read, destination, admission)
         self._binding = _encode({
             'format': 'r36-workspace-completion-delivery-v1',
             'message': asdict(self.message),
@@ -169,18 +174,25 @@ class CompletionDeliveryStore:
                     kind TEXT NOT NULL, identity TEXT NOT NULL, payload BLOB NOT NULL, digest TEXT NOT NULL,
                     PRIMARY KEY (kind, identity)
                 )''')
-                db.execute('INSERT INTO main.delivery_binding VALUES (?, ?)', (self._binding, secrets.token_hex(32)))
+                db.execute('INSERT INTO main.delivery_binding VALUES (?, ?)', (self._binding, self._identity))
+                self._bound(db)
+        else:
+            with _sqlite_transaction(self._uri) as db:
+                self._bound(db)
 
     def _bound(self, db):
         rows = db.execute('SELECT binding, identity FROM main.delivery_binding LIMIT 2').fetchall()
-        if (len(rows) != 1 or rows[0][0] != self._binding
-                or type(rows[0][1]) is not str or re.fullmatch(r'[a-f0-9]{64}', rows[0][1]) is None):
+        if rows != [(self._binding, self._identity)]:
             raise ValueError('workspace-delivery-store-binding')
-        return rows[0][1]
+        return self._identity
 
     @property
     def message(self):
         return self._message
+
+    @property
+    def journal_identity(self):
+        return self._identity
 
     def inbox_reader(self):
         return CompletionInboxReader(self)
@@ -286,7 +298,8 @@ class CompletionDeliveryStore:
                 prior = self._duplicate(db, 'publication', self._publication_writer, attempt)
                 if prior is not None:
                     return prior
-                if attempt.lease != self._lease:
+                current_lease = self._read_current_lease(self.message)
+                if not _lease(current_lease) or attempt.lease != current_lease:
                     return merge.Result('unresolved', 'workspace-publication-lease')
                 if not self._idempotent and self._possibly_dispatched(db):
                     return merge.Result('blocked', 'workspace-publication-unsafe-retry')

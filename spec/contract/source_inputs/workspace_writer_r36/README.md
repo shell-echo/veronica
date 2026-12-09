@@ -263,6 +263,9 @@ payload digest, and length from that exact scope. Its publication path resolves
 the committed Context receipt and intent, checks the selected technical Lease
 and protected transport observation, and appends an immutable attempt with its
 Publication Reliability authorization.
+Retain the selected journal identity in the fixture configuration and pass it
+when reopening the writer. Each new publication reads the currently selected
+Lease through the configured source callback.
 After a possible dispatch, a new attempt requires an explicitly idempotent
 route. The exact attempt remains replayable after a Lease change under its
 applicable authorization and observation checks.
@@ -274,7 +277,8 @@ read-only `inbox_reader()` at settlement initialization and the exact Inbox
 attempt to `settle`. The receiver binds to that file and journal identity.
 It persists the Inbox attempt digest and message identity
 with the settlement. Its separately admitted final receipt remains available
-independently of the delivery journal. Existing CT552 fixtures retain their
+from the consumer store after a cold restart using `delivery=None` for history
+and the original stable read scope. Existing CT552 fixtures retain their
 original profile and encoding.
 
 Verifier callbacks consume fixture observations. Transport execution,

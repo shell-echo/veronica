@@ -7,7 +7,7 @@ import re
 import sqlite3
 
 from . import merge_admissions as merge
-from .completion_delivery import CompletionInboxReader
+from .completion_delivery import CompletionInboxReader, completion_message
 from .context_merge_store import ContextMergeStore, _sqlite_transaction
 from .context_source_store import _reference as _decode_ref
 from .handling_coverage import _digest, _encode
@@ -143,11 +143,11 @@ class CompletionStore:
             with _sqlite_transaction(self._uri, write=True, create=True) as db:
                 self._initialize(db, original)
 
-    def _completion(self, authorization, context_handling, context_authorization, inbox_attempt):
+    def _completion(self, authorization, context_handling, context_authorization, inbox_attempt, message):
         selection = self._selection
         watermark = {'route': self._owner, 'completion': asdict(selection.context_read.source), 'sequence': 1}
-        if self._delivery is not None:
-            watermark['message'] = self._delivery.message.identity
+        if message is not None:
+            watermark['message'] = message
         receipt = SettlementReceipt(
             self._owner, selection.context_read.source, selection.admission, selection.obligation,
             authorization, context_handling, context_authorization, _digest(watermark), '', inbox_attempt,
@@ -178,14 +178,40 @@ class CompletionStore:
         db.execute("INSERT INTO main.completion_slot VALUES (1, ?, ?, 'outstanding')",
                    (self._binding, _encode(asdict(original))))
 
-    def _state(self, db):
+    def _message_identity(self, raw_binding, *, history):
+        if raw_binding == self._binding:
+            return self._delivery.message.identity if self._delivery is not None else None
+        if not history or self._delivery is not None:
+            raise ValueError('workspace-completion-store-binding')
+        try:
+            binding = json.loads(raw_binding)
+            message = binding.pop('message')
+            uri, identity = binding.pop('delivery_journal')
+            destination = _decode_ref(message['destination'])
+            selected = self._selection
+            expected = completion_message(selected.context_read, destination, selected.admission)
+            if (binding.pop('format') != 'r36-workspace-completion-v2'
+                    or _encode({**binding, 'format': 'r36-workspace-completion-v1'}) != self._binding
+                    or not merge._ref(destination, self._owner, 'WorkspaceCompletionEndpoint')
+                    or type(uri) is not str or not uri.startswith('file:')
+                    or type(identity) is not str or re.fullmatch(r'[a-f0-9]{64}', identity) is None
+                    or _encode(message) != _encode(asdict(expected))):
+                raise ValueError('workspace-completion-history-binding')
+        except (AttributeError, KeyError, RecursionError, TypeError, ValueError) as error:
+            raise ValueError('workspace-completion-history-record') from error
+        return expected.identity
+
+    def _state(self, db, *, history=False):
         slot = db.execute('SELECT binding, original, state FROM main.completion_slot WHERE singleton = 1').fetchone()
         inbox = db.execute(
             'SELECT receipt, watermark, publication FROM main.completion_inbox WHERE singleton = 1',
         ).fetchone()
-        if slot == (self._binding, self._predecessor, 'outstanding') and inbox is None:
+        if slot is None or slot[1] != self._predecessor:
+            raise ValueError('workspace-completion-store-integrity')
+        message = self._message_identity(slot[0], history=history)
+        if slot[2] == 'outstanding' and inbox is None:
             return None
-        if slot != (self._binding, self._predecessor, 'settled') or inbox is None:
+        if slot[2] != 'settled' or inbox is None:
             raise ValueError('workspace-completion-store-integrity')
         try:
             record = json.loads(inbox[0])
@@ -198,11 +224,11 @@ class CompletionStore:
                     or authorization == read_authorization
                     or not merge._ref(handling, merge.HANDLING, 'DataHandlingDecision')):
                 raise ValueError('workspace-completion-receipt-proofs')
-            if ((self._delivery is None and inbox_attempt is not None)
-                    or (self._delivery is not None and (
+            if ((message is None and inbox_attempt is not None)
+                    or (message is not None and (
                         type(inbox_attempt) is not str or re.fullmatch(r'sha256:[a-f0-9]{64}', inbox_attempt) is None))):
                 raise ValueError('workspace-completion-receipt-inbox')
-            receipt, expected = self._completion(authorization, handling, read_authorization, inbox_attempt)
+            receipt, expected = self._completion(authorization, handling, read_authorization, inbox_attempt, message)
             if inbox != expected:
                 raise ValueError('workspace-completion-receipt-integrity')
         except (AttributeError, KeyError, RecursionError, TypeError, ValueError) as error:
@@ -234,6 +260,7 @@ class CompletionStore:
                 receipt, rows = self._completion(
                     selected.authorization, selected.context_read.handling, selected.context_read.authorization,
                     inbox_digest,
+                    self._delivery.message.identity if self._delivery is not None else None,
                 )
                 db.execute('INSERT INTO main.completion_inbox VALUES (1, ?, ?, ?)', rows)
                 db.execute("UPDATE main.completion_slot SET state = 'settled' WHERE singleton = 1")
@@ -251,7 +278,7 @@ class CompletionStore:
             return None
         try:
             with _sqlite_transaction(self._uri) as db:
-                receipt = self._state(db)
+                receipt = self._state(db, history=True)
                 if receipt is not None and request.authorization not in (
                         receipt.authorization, receipt.context_authorization):
                     return receipt

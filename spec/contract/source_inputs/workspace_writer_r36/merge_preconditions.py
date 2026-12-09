@@ -8,6 +8,7 @@ from approval_use_r36.allocation import APPROVAL, Identity
 from credential_r36.credential import CREDENTIAL_AUTHORITY
 
 from . import endpoint_order as endpoint
+from . import handling_coverage as handling
 from . import merge_admissions as merge
 
 
@@ -62,6 +63,11 @@ class PredicateObservation:
 class CredentialObservation(PredicateObservation):
     authorization: merge.Source
     approval: merge.Source | None
+
+
+@dataclass(frozen=True)
+class HandlingObservation(PredicateObservation):
+    request: handling.HandlingRequest
 
 
 @dataclass(frozen=True)
@@ -136,7 +142,7 @@ def _decision(outcome, allowed, denied, reason):
     return None
 
 
-def _authorization(action, selected, decision, applicability, observed):
+def _authorization(action, selected, decision, applicability, observed, handling_selection, classifications):
     if (type(selected) is not AuthorizationSelection
             or not _source(selected.decision, merge.AUTHORIZATION, 'OperationAuthorizationDecision')
             or not _source(selected.applicability, merge.AUTHORIZATION, 'WorkspacePredicateApplicability')
@@ -171,7 +177,7 @@ def _authorization(action, selected, decision, applicability, observed):
         if expected is None and value is None:
             continue
         reason = 'workspace-predicate-' + role
-        record_type = CredentialObservation if role == 'credential' else PredicateObservation
+        record_type = {'credential': CredentialObservation, 'handling': HandlingObservation}.get(role, PredicateObservation)
         if (type(value) is not record_type or not _source(value.source, owner, kind)
                 or value.source != expected or not _at_action(value.action, action) or not _current(value.state)):
             return merge.Result('unresolved', reason)
@@ -185,6 +191,13 @@ def _authorization(action, selected, decision, applicability, observed):
                     or (value.approval is not None and not _source(value.approval, APPROVAL, 'ApprovalGrant'))
                     or value.approval != approval):
                 return merge.Result('blocked', 'workspace-credential-authorization')
+        if role == 'handling':
+            problem = handling.compare_coverage(
+                action, selection=handling_selection, handling=value.source,
+                content=value.request, outcome=value.outcome, observations=classifications,
+            )
+            if problem is not None:
+                return problem
     return None
 
 
@@ -257,13 +270,15 @@ def _context(action, selected, observed):
 
 
 def compare_merge_action(selected, observed, assignment, work, lease_use, *, fence, installations,
-                         authorization, decision, applicability, predicates, context, context_observation):
+                         authorization, decision, applicability, predicates, context, context_observation,
+                         handling_selection=None, classifications=None):
     """Compare the prerequisites of one action without applying a Workspace change."""
     order = endpoint.compare_action(selected, observed, assignment, work, lease_use,
                                     fence=fence, installations=installations)
     if order.state != 'revalidated':
         return order
-    problem = _authorization(selected, authorization, decision, applicability, predicates)
+    problem = _authorization(selected, authorization, decision, applicability, predicates,
+                             handling_selection, classifications)
     if problem is not None:
         return problem
     problem = _context(selected, context, context_observation)

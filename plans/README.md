@@ -1,5 +1,8 @@
 # 实施切片计划索引
 
+[CT539 r36 Workspace 合并的 Handling 分类覆盖](CT539_R36_WORKSPACE_HANDLING_COVERAGE.md)
+`in_progress`（有限 C3）。核同一次合并的当次表示、环境和逐贡献分类覆盖。
+
 [CT538 r36 Workspace 合并动作前置](CT538_R36_WORKSPACE_MERGE_PRECONDITIONS.md)
 `accepted`（有限 C3）。组合当前授权、Context 前置及端点次序。
 

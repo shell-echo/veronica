@@ -1,6 +1,9 @@
 from dataclasses import replace
 import unittest
 
+from approval_use_r36.allocation import Identity
+
+from . import handling_coverage as handling
 from . import merge_admissions as merge
 from . import merge_preconditions as model
 from . import test_endpoint_order as endpoint_fixtures
@@ -23,6 +26,31 @@ class MergePreconditionsTests(unittest.TestCase):
         self.sources = tuple(fixtures.source(owner or 'Workspace Policy Issuer', kind, role)
                              for role, owner, kind, _, _ in model.PREDICATES)
         self.positions = {role: index for index, (role, *_) in enumerate(model.PREDICATES)}
+        self.prepare_handling(request)
+        self.context_observation = model.ContextObservation(
+            self.action, self.context, 'current', 'current', 'complete', 'current', 'allowed', 'current', 'compatible',
+        )
+
+    def prepare_handling(self, request):
+        classes = tuple(Identity('DataClassRef', 'Data Class Registry', identity)
+                        for identity in ('restricted', 'retained'))
+        coverage = tuple(handling.Coverage(cut, tuple(handling.ClassifiedSource(
+            fixtures.source(handling.CLASSIFIER, 'DataClassificationDecision', f'data-{index}-{classifier}'), classes,
+        ) for classifier in ('policy', 'provenance'))) for index, cut in enumerate(request.contribution_cuts))
+        self.handling_selection = handling.HandlingRequest(
+            request, 'merge-content', request.workspace,
+            fixtures.ref('Environment Authority', 'EnvironmentRevision', 'merge-environment'),
+            fixtures.ref(merge.HANDLING, 'DataHandlingPolicyRevision', 'merge-handling-policy'), coverage,
+        )
+        self.classifications = tuple(handling.ClassificationObservation(
+            item, entry.source, self.handling_selection.representation, self.action, 'current', 'classified',
+        ) for entry in coverage for item in entry.classifications)
+        position = self.positions['handling']
+        source = self.sources[position]
+        source = replace(source, subject=replace(source.subject, digest=handling.handling_digest(
+            self.handling_selection, 'allowed',
+        )))
+        self.sources = self.sources[:position] + (source,) + self.sources[position + 1:]
         self.authorization = model.AuthorizationSelection(
             fixtures.source(merge.AUTHORIZATION, 'OperationAuthorizationDecision', 'merge-oad'),
             fixtures.source(merge.AUTHORIZATION, 'WorkspacePredicateApplicability', 'applicability'),
@@ -43,9 +71,9 @@ class MergePreconditionsTests(unittest.TestCase):
             self.sources[credential], self.action, 'current', 'granted', self.authorization.decision,
             self.sources[self.positions['approval']],
         ),) + self.predicates[credential + 1:]
-        self.context_observation = model.ContextObservation(
-            self.action, self.context, 'current', 'current', 'complete', 'current', 'allowed', 'current', 'compatible',
-        )
+        self.predicates = self.predicates[:position] + (model.HandlingObservation(
+            source, self.action, 'current', 'allowed', self.handling_selection,
+        ),) + self.predicates[position + 1:]
 
     def without_credential(self, sources):
         index = self.positions['credential']
@@ -78,7 +106,8 @@ class MergePreconditionsTests(unittest.TestCase):
     def compare(self, *, admission_records=None, **changes):
         options = dict(fence=self.endpoint.fence, installations=self.endpoint.installations,
                        authorization=self.authorization, decision=self.decision, applicability=self.applicability,
-                       predicates=self.predicates, context=self.context, context_observation=self.context_observation)
+                       predicates=self.predicates, context=self.context, context_observation=self.context_observation,
+                       handling_selection=self.handling_selection, classifications=self.classifications)
         options.update(changes)
         records = self.records if admission_records is None else admission_records
         result = model.compare_merge_action(self.action, self.action, *records, **options)
@@ -88,6 +117,71 @@ class MergePreconditionsTests(unittest.TestCase):
 
     def test_all_applicable_current_predicates_and_workspace_preconditions_match(self):
         self.assertEqual(self.compare().reason, 'workspace-merge-preconditions')
+
+    def compare_handling(self, content, **changes):
+        position = self.positions['handling']
+        observed = self.predicates[:position] + (replace(self.predicates[position], request=content),) + (
+            self.predicates[position + 1:]
+        )
+        return self.compare(predicates=observed, **changes)
+
+    def test_handling_must_match_independently_selected_scope_and_immutable_body(self):
+        selected = self.handling_selection
+        self.assertEqual(self.compare(handling_selection=None).reason, 'workspace-handling-selection')
+        for change in (
+            dict(representation='unselected-representation'),
+            dict(destination=replace(selected.destination, revision='other')),
+            dict(environment=replace(selected.environment, revision='other')),
+            dict(policy=replace(selected.policy, revision='other')),
+            dict(merge_request=replace(selected.merge_request, purpose='different purpose')),
+        ):
+            with self.subTest(change=change):
+                changed = replace(selected, **change)
+                result = self.compare_handling(changed)
+                self.assertEqual((result.state, result.reason), ('unresolved', 'workspace-handling-content'))
+        changed = replace(selected, representation='altered-in-both-inputs')
+        self.assertEqual(self.compare_handling(changed, handling_selection=changed).reason,
+                         'workspace-handling-content')
+
+    def test_contribution_coverage_must_be_complete_ordered_and_unique(self):
+        selected = self.handling_selection
+        first, second = selected.coverage
+        for coverage in ((first,), (second, first), (first, first),
+                         (replace(first, classifications=()), second),
+                         (replace(first, classifications=first.classifications[:1] * 2), second),
+                         (first, replace(second, classifications=first.classifications))):
+            with self.subTest(coverage=coverage):
+                changed = replace(selected, coverage=coverage)
+                result = self.compare_handling(changed, handling_selection=changed)
+                self.assertEqual((result.state, result.reason), ('unresolved', 'workspace-handling-selection'))
+
+    def test_handling_content_binds_classification_decision_and_output_order(self):
+        selected = self.handling_selection
+        first, second = selected.coverage
+        original = first.classifications[0]
+        for classifications in (first.classifications[::-1],
+                                (replace(original, outputs=original.outputs[::-1]), first.classifications[1])):
+            with self.subTest(classifications=classifications):
+                changed = replace(selected, coverage=(replace(first, classifications=classifications), second))
+                result = self.compare_handling(changed, handling_selection=changed)
+                self.assertEqual((result.state, result.reason), ('unresolved', 'workspace-handling-content'))
+
+    def test_current_classifications_must_match_each_original_cut_and_action(self):
+        first, *rest = self.classifications
+        self.assertEqual(self.compare(classifications=tuple(rest)).reason, 'workspace-classification-coverage')
+        decision = first.classification.decision
+        for change in (
+            dict(action=replace(self.action, sequence=self.action.sequence - 1)),
+            dict(outcome='unresolved'), dict(state='stale'),
+            dict(source=rest[-1].source), dict(representation='other'),
+            dict(classification=replace(first.classification, decision=replace(
+                decision, cut=replace(decision.cut, revision='old'),
+            ))),
+            dict(classification=replace(first.classification, outputs=first.classification.outputs[::-1])),
+        ):
+            with self.subTest(change=change):
+                result = self.compare(classifications=(replace(first, **change), *rest))
+                self.assertEqual((result.state, result.reason), ('unresolved', 'workspace-classification-observation'))
 
     def test_missing_denied_or_stale_predicates_independently_stop_the_same_action(self):
         for role, index in self.positions.items():
@@ -233,9 +327,7 @@ class MergePreconditionsTests(unittest.TestCase):
                 ))
                 self.action = replace(self.action, merge=replace(self.action.merge, request=request))
                 self.records = tuple(replace(item, request=request) for item in self.records)
-                self.decision = replace(self.decision, action=self.action)
-                self.applicability = replace(self.applicability, action=self.action)
-                self.predicates = tuple(replace(item, action=self.action) for item in self.predicates)
+                self.prepare_handling(request)
                 observed = replace(self.context_observation, inputs=context, action=self.action)
                 self.assertEqual(self.compare(context=context, context_observation=observed).state, 'blocked')
 

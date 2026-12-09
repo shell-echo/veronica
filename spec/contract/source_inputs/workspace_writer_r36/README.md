@@ -67,10 +67,25 @@ contribution coverage and merge policy. The fixture digest of each cut binds
 its source Workspace, governed head, lineage, visibility and provenance. Source
 ClientApplication and Tenant must match the target lineage. A cross-Workspace
 contribution requires a separate current Context compatibility source and
-sharing. The synthetic
-Handling observation compares the exact selected reference, action, and allowed
-state. Its full representation, environment and classification coverage remain
-for later validation with the original sources.
+sharing.
+
+## Handling coverage
+
+The action comparison checks an independent Handling selection for the exact
+merge request, destination Workspace, one representation, environment and
+Handling policy. The selected contribution cuts define the coverage order in
+this fixture. Each cut requires an ordered, nonempty sequence of classification
+decisions with their original source cuts and selected class outputs. The
+Handling request must match the selection and its digest must match the exact
+Handling reference named by the final OAD. Each classification observation
+must match the selected decision, source cut, outputs, representation and
+pending endpoint action. Missing, stale and mismatched observations stop the
+positive comparison.
+
+The fixture takes the classification requirement and policy order from the
+selection. Class registry lookup, classification evidence, other applicable
+Handling predicates, issuer authentication and protected reads require their
+original sources and validation.
 
 Run the finite tests from the repository root using the existing CPython 3.13
 environment and default assertion mode.
@@ -90,4 +105,4 @@ raise SystemExit(not unittest.TextTestRunner(verbosity=2).run(suite).wasSuccessf
 '
 ```
 
-[CT536](../../../../plans/CT536_R36_WORKSPACE_MERGE_ADMISSIONS.md) · [CT537](../../../../plans/CT537_R36_WORKSPACE_ENDPOINT_ORDER.md) · [CT538](../../../../plans/CT538_R36_WORKSPACE_MERGE_PRECONDITIONS.md)
+[CT536](../../../../plans/CT536_R36_WORKSPACE_MERGE_ADMISSIONS.md) · [CT537](../../../../plans/CT537_R36_WORKSPACE_ENDPOINT_ORDER.md) · [CT538](../../../../plans/CT538_R36_WORKSPACE_MERGE_PRECONDITIONS.md) · [CT539](../../../../plans/CT539_R36_WORKSPACE_HANDLING_COVERAGE.md)

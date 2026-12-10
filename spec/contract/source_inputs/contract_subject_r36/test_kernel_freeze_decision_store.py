@@ -194,6 +194,30 @@ class FreezeDecisionStoreTest(unittest.TestCase):
         self.assertEqual(self.journal()[0], (2, second.reference.digest))
         self.assertEqual(self.open_store().recover(**self.recovery_options(first)), replace(first, historical=True))
 
+    def test_replacement_and_recovery_reject_frame_version_conflicts_with_history(self):
+        initial = self.fixture()
+        first = self.store.commit(**initial)
+        committed_ref = initial['proofs'].policy_observation.reference
+        conflicting_ref = replace(committed_ref, digest='sha256:' + 'e' * 64)
+        successor = predecessors.seal(replace(
+            initial['kernel'], reference=replace(initial['kernel'].reference, revision='2'),
+            supported_predecessor=initial['kernel'].reference,
+        ))
+        replacement = self.fixture(successor, request='second', expected=first.reference)
+        bad_commit_frame = with_request_ref(replacement['proofs'].policy_observation_frame, conflicting_ref)
+        replacement['proofs'] = replace(replacement['proofs'], policy_observation_frame=bad_commit_frame)
+        with self.assertRaisesRegex(ValueError, 'freeze-decision-version-conflict'):
+            self.store.commit(**replacement)
+
+        recovery = self.recovery_options(first)
+        recovery['frame'] = with_request_ref(recovery['frame'], conflicting_ref)
+        with self.assertRaisesRegex(ValueError, 'freeze-decision-version-conflict'):
+            self.open_store().recover(**recovery)
+        valid_ref = replace(conflicting_ref, revision='2')
+        recovery['frame'] = with_request_ref(recovery['frame'], valid_ref)
+        self.assertEqual(self.open_store().recover(**recovery), replace(first, historical=True))
+        self.assertEqual(self.journal()[1], 1)
+
     def test_unverified_action_policy_or_gate_leaves_store_empty(self):
         for overrides, reason in (
             ({'authorization_updates': {'outcome': 'denied'}}, 'freeze-decision-authorization-selection'),

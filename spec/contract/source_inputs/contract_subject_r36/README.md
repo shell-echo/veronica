@@ -415,6 +415,9 @@ revocation handling and downstream use require their own verification.
 exact selected decision, current policy and nine Gate results. `revoke` commits
 its exact decision predecessor and local invalidation intent in one SQLite
 transaction. The frozen receipt stays available through its independent
-historical read. A later freeze needs the current revocation reference and a
-new Kernel based on the prior decision's Kernel.
-[CT563](../../../../plans/CT563_R36_KERNEL_FREEZE_REVOCATION.md)
+historical read. A later freeze after revocation needs the current revocation
+reference and a new Kernel based on the prior decision's Kernel, while an
+active freeze decision can still be directly succeeded with its exact current
+reference and current authorization.
+[CT563](../../../../plans/CT563_R36_KERNEL_FREEZE_REVOCATION.md) ·
+[CT564](../../../../plans/CT564_R36_KERNEL_FREEZE_HISTORY_CONSISTENCY.md)

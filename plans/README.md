@@ -1,5 +1,8 @@
 # 实施切片计划索引
 
+[CT564 r36 冻结决定存储的历史引用一致性与事务回滚修复](CT564_R36_KERNEL_FREEZE_HISTORY_CONSISTENCY.md)
+`in_progress`（有限 C3 缺陷修复）。修复 `commit`/`revoke`/`recover` 历史引用版本冲突漏检、补齐显式回滚并关闭 CT563 README P3。
+
 [CT563 r36 冻结决定的撤回与当前消费](CT563_R36_KERNEL_FREEZE_REVOCATION.md)
 `accepted`（有限 C3）。核同流撤回、新消费和历史。后继核受保护发布和下游消费。
 

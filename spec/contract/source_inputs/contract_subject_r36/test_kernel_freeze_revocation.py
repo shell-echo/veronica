@@ -206,3 +206,17 @@ class FreezeRevocationTest(unittest.TestCase):
             revoked = self.case.store.revoke(**self.revoke_options())
             self.assertEqual(self.case.journal()[0], (2, revoked.reference.digest))
             self.case.open_store()
+
+    def test_revocation_rejects_frame_version_conflict_with_history(self):
+        committed_ref = self.initial['proofs'].policy_observation.reference
+        conflicting_ref = replace(committed_ref, digest='sha256:' + 'f' * 64)
+        revoke = self.revoke_options()
+        bad_frame = fixture.with_request_ref(revoke['proofs'].policy_observation_frame, conflicting_ref)
+        revoke['proofs'] = replace(revoke['proofs'], policy_observation_frame=bad_frame)
+        with self.assertRaisesRegex(ValueError, 'freeze-revocation-version-conflict'):
+            self.case.store.revoke(**revoke)
+        valid_frame = fixture.with_request_ref(revoke['proofs'].policy_observation_frame,
+                                               replace(conflicting_ref, revision='2'))
+        revoke['proofs'] = replace(revoke['proofs'], policy_observation_frame=valid_frame)
+        revoked = self.case.store.revoke(**revoke)
+        self.assertEqual(self.case.journal()[0], (2, revoked.reference.digest))

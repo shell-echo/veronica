@@ -8,7 +8,7 @@ import sqlite3
 from typing import Optional
 
 from evidence_trust_r36.authenticated_inline import VerificationFrame
-from evidence_trust_r36.current_verification import BP03_POLICY_OWNER, _read_policy, _request, verify_current
+from evidence_trust_r36.current_verification import BP03_POLICY_OWNER, _request, verify_current
 from evidence_trust_r36.model import Evidence, Ref, _ref, _token, _window
 
 from .artifact_assessment import _canonical
@@ -329,6 +329,7 @@ class FreezeDecisionStore:
         mode = 'rwc' if create else ('rw' if write else 'ro')
         db = sqlite3.connect(f'{self._uri}?mode={mode}', uri=True, isolation_level=None)
         try:
+            _require(db.execute('PRAGMA read_uncommitted').fetchone() == (0,), 'freeze-decision-store-isolation')
             if write:
                 db.execute('PRAGMA main.synchronous=FULL')
             db.execute('BEGIN IMMEDIATE' if write else 'BEGIN')
@@ -338,6 +339,13 @@ class FreezeDecisionStore:
                          'freeze-decision-store-durability')
             yield db
             db.execute('COMMIT')
+        except BaseException:
+            if db.in_transaction:
+                try:
+                    db.execute('ROLLBACK')
+                except sqlite3.Error:
+                    pass
+            raise
         finally:
             db.close()
 
@@ -399,7 +407,7 @@ class FreezeDecisionStore:
         _require(not identities.intersection(history_inputs) and _consistent_versions(history_refs),
                  'freeze-decision-history-reference-conflict')
         _require(stored[0][1:] == (len(events), head.reference.digest if head else None), 'freeze-decision-store-head')
-        return head, receipts, identities, kernel_versions, history_refs
+        return head, receipts, identities, kernel_versions, history_refs, gate_results
 
     @staticmethod
     def _kernel_version(command):
@@ -441,12 +449,15 @@ class FreezeDecisionStore:
 
         with self._transaction(write=True) as db:
             _verify_write_authority(command, proofs, lineage=lineage, now=now, purpose=ISSUE_PURPOSE, verify=verify)
-            head, receipts, identities, kernel_versions, _ = self._history(db)
+            head, receipts, identities, kernel_versions, history_refs, gate_results = self._history(db)
             if command.request in receipts:
                 _require(receipts[command.request].command == command, 'freeze-decision-request-conflict')
                 raise ValueError('freeze-decision-use-history-read')
             _require(len(receipts) < MAX_EVENTS, 'freeze-decision-history-count')
             self._transition(command, head, identities, kernel_versions)
+            for result in (*command.binding.predecessors, command.binding.freeze_result):
+                _require(gate_results.get((result.owner, result.identity), result) == result,
+                         'freeze-decision-history-reference-conflict')
 
             checked = compare_freeze_decision_inputs(
                 gate, selected_kernel, kernel, inputs, freeze_result, command.binding, command.binding,
@@ -471,7 +482,8 @@ class FreezeDecisionStore:
                      'freeze-decision-output-identity-conflict')
             gate_frames = tuple(frame for source in (*inputs, freeze_result) for frame in _source_frames(source))
             problem = _frame_consistency_problem(
-                (*issuance_frames, *gate_frames), (*existing_refs, command, policy, observation, authorization),
+                (*issuance_frames, *gate_frames),
+                (*history_refs, *existing_refs, command, policy, observation, authorization),
                 now=now, prefix='freeze-decision',
             )
             _require(problem is None, problem)
@@ -492,7 +504,7 @@ class FreezeDecisionStore:
         authorization = _write_authorization(command, proofs, now)
         with self._transaction(write=True) as db:
             _verify_write_authority(command, proofs, lineage=lineage, now=now, purpose=REVOKE_PURPOSE, verify=verify)
-            head, receipts, identities, kernel_versions, _ = self._history(db)
+            head, receipts, identities, kernel_versions, history_refs, _ = self._history(db)
             if command.request in receipts:
                 _require(receipts[command.request].command == command, 'freeze-decision-request-conflict')
                 raise ValueError('freeze-revocation-already-recorded')
@@ -507,7 +519,7 @@ class FreezeDecisionStore:
             outputs = self._output_identities(command)
             _require(not any(ref.owner == command.authority.owner and ref.identity in outputs
                              for ref in _references(known)), 'freeze-decision-output-identity-conflict')
-            problem = _frame_consistency_problem(frames, (*known, command, observation, authorization),
+            problem = _frame_consistency_problem(frames, (*history_refs, *known, command, observation, authorization),
                                                  now=now, prefix='freeze-revocation')
             _require(problem is None, problem)
             return self._append(db, command, observation.reference, authorization.reference, len(receipts) + 1)
@@ -528,7 +540,7 @@ class FreezeDecisionStore:
             _verify_proof(proofs.policy_observation_frame, observation.reference, 'freeze-decision-policy-current',
                           command.authority, command, reader=reader, lineage=lineage, now=now,
                           purpose=USE_PURPOSE, verify=verify)
-            head, _, _, _, history_refs = self._history(db)
+            head, _, _, _, history_refs, _ = self._history(db)
             _require(type(head) is FreezeReceipt and (head.command, head.reference) == (command, expected),
                      'freeze-current-head')
             checked = compare_freeze_decision_inputs(
@@ -552,7 +564,7 @@ class FreezeDecisionStore:
         db.execute('INSERT INTO main.events VALUES (?, ?, ?)', (sequence, command.request, payload))
         db.execute('UPDATE main.binding SET event_count = ?, head = ?', (sequence, receipt.reference.digest))
         db.execute('INSERT INTO main.outbox VALUES (?, ?)', (sequence, receipt.publication))
-        stored, written, _, _, _ = self._history(db)
+        stored, written, _, _, _, _ = self._history(db)
         _require(stored == receipt and len(written) == sequence, 'freeze-decision-commit-integrity')
         return receipt
 
@@ -565,11 +577,11 @@ class FreezeDecisionStore:
         _verify_proof(frame, expected, 'freeze-decision-history', command.authority, command,
                       reader=reader, lineage=lineage, now=now, purpose=HISTORY_PURPOSE, verify=verify)
         with self._transaction() as db:
-            _, receipts, _, _, _ = self._history(db)
+            _, receipts, _, _, history_refs, _ = self._history(db)
             receipt = receipts.get(command.request)
             _require(receipt is not None and receipt.command == command and receipt.reference == expected,
                      'freeze-decision-recovery-selection')
-            _require(_read_policy(frame.store, frame.policy, frame.request, now) is not None,
-                     'freeze-decision-trust-changed')
+            problem = _frame_consistency_problem((frame,), history_refs, now=now, prefix='freeze-decision')
+            _require(problem is None, problem)
             return FreezeReceipt(receipt.reference, command, receipt.policy_observation, receipt.authorization,
                                  receipt.publication, True)

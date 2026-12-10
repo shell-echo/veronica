@@ -128,15 +128,19 @@ class C4SelectionIntegrityTest(unittest.TestCase):
                 for node in ast.walk(tree):
                     if isinstance(node, ast.Import):
                         for alias in node.names:
-                            top = alias.name.split('.')[0]
-                            self.assertNotEqual(top, 'candidates', f'{py_file} imports candidates')
+                            parts = alias.name.split('.')
+                            self.assertNotIn('candidates', parts, f'{py_file} imports candidates')
+                            top = parts[0]
                             if top in pkg_set and top != pkg:
                                 actual_deps.add(top)
-                    elif isinstance(node, ast.ImportFrom) and node.level == 0 and node.module:
-                        top = node.module.split('.')[0]
-                        self.assertNotEqual(top, 'candidates', f'{py_file} imports candidates')
-                        if top in pkg_set and top != pkg:
-                            actual_deps.add(top)
+                    elif isinstance(node, ast.ImportFrom):
+                        self.assertLessEqual(node.level, 1, f'{py_file} uses cross-package relative import')
+                        if node.level == 0 and node.module:
+                            parts = node.module.split('.')
+                            self.assertNotIn('candidates', parts, f'{py_file} imports candidates')
+                            top = parts[0]
+                            if top in pkg_set and top != pkg:
+                                actual_deps.add(top)
 
             expected_deps = {d for d in row['internal_deps'].split(';') if d}
             self.assertEqual(actual_deps, expected_deps, pkg)
@@ -161,9 +165,6 @@ class C4SelectionIntegrityTest(unittest.TestCase):
                     if isinstance(node, ast.Call) and isinstance(node.func, ast.Name) and node.func.id == 'zip':
                         if any(kw.arg == 'strict' for kw in node.keywords):
                             issues.append(f'{py_file}: zip(..., strict=...)')
-                    if isinstance(node, ast.BinOp) and isinstance(node.op, ast.BitOr) and not has_future_annotations:
-                        # Check only annotation contexts when future annotations are absent.
-                        pass
                 if not has_future_annotations:
                     for node in ast.walk(tree):
                         anns = []

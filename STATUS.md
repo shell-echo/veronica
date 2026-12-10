@@ -4,7 +4,7 @@
 
 **总目标进行中**。交付可复现构建、可运行、可部署、可验收的 Veronica 平台。
 当前里程碑为 accepted r36 的全域 C2 原子追溯和 C3 强制机器关系。
-最近更新：2026-12-10 16:15 Asia/Shanghai。已完成 [CT578](plans/CT578_R36_C4_SHARED_SQLITE_TRANSACTION_LAYER.md) 验收（阶段 C / C4 结构收债：新建 `shared_store_r36/sqlite_tx.py` 共享事务与规范 JSON/摘要层并迁移 7 个核心 r36 SQLite 存储模块，补齐 WAL 测试耐久设置，受影响套件双版 Python 3.9.6/3.13.16 各 250/250 全绿，含 `workspace_writer_r36` 双版 182/182，独立审查 P1/P2=0/0）。下一步按 [CT570 收口总账](plans/contract_foundation/R36_C2_C3_CLOSEOUT_GAP_LEDGER.md) 阶段 C 推进 110 个旧候选归并与剩余 C4 选定，随后转入阶段 D（C5 内容闭包、C6 同版 Conformance、C7 正式 Gate）。
+最近更新：2026-12-10 16:25 Asia/Shanghai。已完成 [CT579](plans/CT579_R36_C4_CANDIDATE_CONSOLIDATION_AND_SELECTION.md) 验收（阶段 C / C4 唯一现行实现选定：建立 110 候选选定总账 `28 core / 28 partial / 45 pending / 7 reference / 2 excluded` 与 27 `source_inputs/` 分层清单 `18 r36_canonical / 9 legacy`，双版 Python AST/隔离自检 8/8 OK，独立审查 P1/P2=0/0）。下一步进入阶段 C 收尾或直接按 [C4 选定报告](plans/contract_foundation/R36_C4_IMPLEMENTATION_SELECTION.md) 推进首个业务闭环缺失域（`B00/B01/B02/B13/B18`）与阶段 D（C5 内容闭包 → C6 同版 Conformance → C7 正式 Gate）。
 状态以各切片的提交与验收为准，分支推送后可在 GitHub 查看。每次切片验收时同步本表和下方切片入口。
 
 | 状态 | 阶段或交付物 | 已有证据 | 下一验收点 |
@@ -12,7 +12,7 @@
 | 已完成 | Blueprint r36 | 完整包含 15 个规范成员、60 项有效 ADR，接受记录已核定。 | 以该 [accepted 输入](plans/contract_foundation/R36_BLUEPRINT_ACCEPTANCE.md) 锁定下游组合。 |
 | 已完成 | C1 Contract 输入选择 | 声明面、r36 输入和 110 项候选处置已核定。 | 将候选按适用语义推进到实现、归并和发行。[声明面](plans/contract_foundation/CONTRACT_DECLARATION.md) · [候选处置](plans/contract_foundation/CANDIDATE_DISPOSITION.md) |
 | 已完成 | 原父登记 | 8,600/8,600 原父已有处置及 C3 矩阵行。69 个原矩阵切片已接受。原父仍为 `open`，原案例为 `not_executed`。 | 按每行实际覆盖等级推进补证和验收。[原子追溯基线](plans/contract_foundation/ATOMIC_TRACE.md) |
-| 已完成 | 最近验收切片 | CT578 新建 `shared_store_r36` 共享 SQLite 事务与规范 JSON/摘要层并迁移 7 个核心 r36 模块（联动 CT572–CT575），补齐 WAL 测试耐久设置，双版 Python 3.9.6/3.13.16 各 250/250 全绿（含 `workspace_writer_r36` 182/182），独立审查 P1/P2=0/0。 | 继续阶段 C（110 个旧候选归并与剩余 C4 结构收债），随后转入阶段 D（C5–C7）。[CT578](plans/CT578_R36_C4_SHARED_SQLITE_TRANSACTION_LAYER.md) · [收口缺口总账](plans/contract_foundation/R36_C2_C3_CLOSEOUT_GAP_LEDGER.md) |
+| 已完成 | 最近验收切片 | CT579 完成 110 候选与 27 `source_inputs/` 的 C4 唯一现行实现选定总账与双版 Python AST/隔离机器自检（8/8 OK，18 个 `r36_canonical` 零反向依赖旧目录与零导入 `candidates`，独立审查 P1/P2=0/0）。 | 按 [C4 选定报告](plans/contract_foundation/R36_C4_IMPLEMENTATION_SELECTION.md) 收尾阶段 C 剩余结构收债（其余 6 个 SQLite 模块 / `B00/B01/B02/B13/B18`）并转入阶段 D（C5–C7）。[CT579](plans/CT579_R36_C4_CANDIDATE_CONSOLIDATION_AND_SELECTION.md) · [C4 选定报告](plans/contract_foundation/R36_C4_IMPLEMENTATION_SELECTION.md) |
 | 已完成 | 独立审查问题修复（P1/P2 归零） | CT564–CT568 全部验收并推送（关闭 F-03、F-04、F-05 全量、F-06、F-08、F-09、F-10、F-11；原 F-01/F-02/F-07 实证为刻意契约；F-12 结构重构债记入 C4 归并跟踪）。 | 保持回归基线稳定，正式推进新切片 CT569（BP04 受保护发布与 BP02 消费）。 |
 | 正在做 | C2 全域原子追溯 | CT576 已完成 15 成员 8,113 非空行 / 60 ADR 全量机器双向复算、125 条差集清零（0 未路由）与 5 项 R1→R2 传递影响核验。 | 保留 8,600 原父 `open` 口径，待 G7/G8 剩余边与 C4/C5 契约闭包收敛后共同关闭 U2。[C2 全域收口报告](plans/contract_foundation/R36_C2_FULL_DOMAIN_CLOSEOUT_AUDIT.md) |
 | 正在做 | C3 强制机器关系 | 已完成 CT569（BP04 发布与 BP02 消费）及阶段 A 全部 5 片：CT571（F01 执行生命周期）、CT572（F04 技术用量/Budget/Settlement）、CT573（F07 资源清理）、CT574（BP03 两级 Grant）、CT575（Artifact 扫描与资格）；首个业务闭环 4 项高危 C3 空白（G1/G3/G5/G6）已全部关闭。 | 进入阶段 B（C2 全域双向收口、G7/G8 剩余边）与阶段 C（C4 统一 Python 基线、共享 SQLite 层与 110 候选归并）。[来源接口](plans/contract_foundation/SOURCE_INPUTS.md) |

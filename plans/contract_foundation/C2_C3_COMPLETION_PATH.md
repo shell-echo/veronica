@@ -1,5 +1,8 @@
 # C2/C3当前收口路径
 
+[CT579 C4 110 个旧候选与 27 个 `source_inputs/` 唯一现行实现选定与机器自检](../CT579_R36_C4_CANDIDATE_CONSOLIDATION_AND_SELECTION.md)
+`accepted`（阶段 C / C4 唯一现行实现选定）。建立 [110 候选选定总账](traceability/r36_c4_candidate_selection.csv)（`28 core / 28 partial / 45 pending / 7 reference / 2 excluded`）、[27 目录分层清单](traceability/r36_c4_source_inputs_inventory.csv)（`18 r36_canonical / 1 r36_superseded / 3 r34_superseded / 5 r34_pending`）与 [C4 选定报告](R36_C4_IMPLEMENTATION_SELECTION.md)；双版 Python 自检 8/8 OK（验证零反向导入旧目录、零导入 `candidates` 与零 Python 3.10+ 语法不兼容），独立审查 P1/P2=0/0（2 项 P3 已吸收复测）。下一步收尾剩余 6 个 SQLite 模块迁入 `shared_store_r36` 或按首个业务闭环优先推进剩余 C4/C5 闭包。
+
 [CT578 C4 抽取全仓共享受控 SQLite 事务与规范 JSON/摘要层（收债 F-12）](../CT578_R36_C4_SHARED_SQLITE_TRANSACTION_LAYER.md)
 `accepted`（阶段 C / C4 结构收债）。新建 `spec/contract/source_inputs/shared_store_r36/sqlite_tx.py` 并迁移 7 个核心 r36 SQLite 存储模块（联动 CT572–CT575 全部 4 个包），同时补齐 `test_content_safety_store.py` WAL 显式 `PRAGMA main.synchronous = FULL`；受影响套件双版 Python（3.9.6 / 3.13.16）各 250/250 全绿（核心 10 套件 68/68 + `workspace_writer_r36` 182/182），独立审查 P1/P2=0/0（4 项 P3 建议已吸收并复测）。下一步继续阶段 C 剩余结构收债与 110 候选归并，随后推进 C5–C7 收口。
 

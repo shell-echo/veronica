@@ -362,7 +362,7 @@ class ResourceCleanupStoreTest(unittest.TestCase):
         # Reconcile as unknown -> retains orphan obligation and strictly blocks scope reuse!
         reopened = self.open_lc()
         with cl.open_sqlite_tx(reopened._uri, reason_prefix='cleanup') as db:
-            _, state, _, admissions, _, _, _, _, _ = reopened._history(db)
+            _, state, _, _, admissions, _, _, _, _, _ = reopened._history(db)
         won_adm = next(iter(admissions.values()))
         rec_unk = seal_lc(cl.ReconcileCleanupCommand(
             ref(cl.LIFECYCLE_OWNER, 'cmd-rec-u'), self.scope, self.lc_auth, 'rkey-ws-1', self.lineage,
@@ -424,6 +424,31 @@ class ResourceCleanupStoreTest(unittest.TestCase):
                 artifact_class='cleanup-authorization', stage='negative_lifecycle',
                 purpose=cl.NEGATIVE_PURPOSE, now=20, lineage=other_lin,
             ))
+        bad_dp_lin = seal_dp(cl.CommitDispatchAttemptCommand(
+            ref(cl.DISPATCH_OWNER, 'cmd-dp-xlin'), self.scope, self.dp_auth, other_lin,
+            'att-x', ref(cl.LIFECYCLE_OWNER, 'adm-x'), ref(cl.LIFECYCLE_OWNER, 'bind-x'),
+            self.cleanup_actor, self.route, 'cmd-dx', 'req-dp-xlin', 20,
+        ))
+        with self.assertRaisesRegex(ValueError, 'dispatch-lineage-mismatch'):
+            self.dp_store.commit_dispatch_attempt(**self.auth_args(
+                bad_dp_lin, format_tag=cl.DISPATCH_FORMAT, authority=self.dp_auth,
+                artifact_class='dispatch-authorization', stage='dispatch_commit',
+                purpose=cl.DISPATCH_COMMIT_PURPOSE, now=20, lineage=other_lin,
+            ))
+
+        # P2-3: reserved 'lifecycle-head' identity cannot be claimed by a command.
+        reserved_cmd = seal_lc(cl.NegativeCleanupLifecycleCommand(
+            replace(ref(cl.LIFECYCLE_OWNER, 'lifecycle-head'), revision='2'),
+            self.scope, self.lc_auth, 'rkey-ws-1', self.lineage,
+            ref('BP04 Allocation', 'alloc-res'), self.former_holder, 1, 'fence-res', None,
+            'hijack', 'req-hijack', 20,
+        ))
+        with self.assertRaisesRegex(ValueError, 'cleanup-identity-claimed'):
+            self.lc_store.record_negative_lifecycle(**self.auth_args(
+                reserved_cmd, format_tag=cl.LIFECYCLE_FORMAT, authority=self.lc_auth,
+                artifact_class='cleanup-authorization', stage='negative_lifecycle',
+                purpose=cl.NEGATIVE_PURPOSE, now=20,
+            ))
 
         # Setup negative lifecycle + binding + admission.
         neg = seal_lc(cl.NegativeCleanupLifecycleCommand(
@@ -446,6 +471,27 @@ class ResourceCleanupStoreTest(unittest.TestCase):
             artifact_class='cleanup-authorization', stage='binding_creation',
             purpose=cl.BINDING_PURPOSE, now=21,
         ))
+        # P3-5: duplicate binding for same cleanup_attempt_identity and former holder with new revision fail closed.
+        with self.assertRaisesRegex(ValueError, 'cleanup-attempt-already-bound'):
+            self.lc_store.issue_executor_binding(**self.auth_args(
+                seal_lc(cl.IssueCleanupBindingCommand(
+                    ref(cl.LIFECYCLE_OWNER, 'cmd-b3-dup'), self.scope, self.lc_auth, 'rkey-ws-1', self.lineage,
+                    'att-3', 'bind-3-dup', self.cleanup_actor, self.route, 'cmd-d3',
+                    r_neg.state.head, 'dup-bind', 'req-b3-dup', 21,
+                )), format_tag=cl.LIFECYCLE_FORMAT, authority=self.lc_auth,
+                artifact_class='cleanup-authorization', stage='binding_creation',
+                purpose=cl.BINDING_PURPOSE, now=21,
+            ))
+        with self.assertRaisesRegex(ValueError, 'cleanup-former-holder-forbidden'):
+            self.lc_store.issue_executor_binding(**self.auth_args(
+                seal_lc(cl.IssueCleanupBindingCommand(
+                    ref(cl.LIFECYCLE_OWNER, 'cmd-b3-fh'), self.scope, self.lc_auth, 'rkey-ws-1', self.lineage,
+                    'att-3-fh', 'bind-3-fh', replace(self.former_holder, revision='9'), self.route, 'cmd-d3',
+                    r_neg.state.head, 'fh-rev', 'req-b3-fh', 21,
+                )), format_tag=cl.LIFECYCLE_FORMAT, authority=self.lc_auth,
+                artifact_class='cleanup-authorization', stage='binding_creation',
+                purpose=cl.BINDING_PURPOSE, now=21,
+            ))
 
         # Admission with wrong BP03 stage (binding_creation instead of cleanup_effect) fails closed.
         adm = seal_lc(cl.IssueCleanupAdmissionCommand(
@@ -489,6 +535,18 @@ class ResourceCleanupStoreTest(unittest.TestCase):
                     artifact_class='cleanup-authorization', stage='reconciliation',
                     purpose=cl.RECONCILE_PURPOSE, now=23,
                 ))
+
+        # P3-4: outcome='failed' requires physical_outcome=='failed' and no conflicting effects.
+        with self.assertRaisesRegex(ValueError, 'cleanup-reconcile-outcome-mismatch'):
+            self.lc_store.reconcile_cleanup(**self.auth_args(
+                seal_lc(cl.ReconcileCleanupCommand(
+                    ref(cl.LIFECYCLE_OWNER, 'cmd-rec-fbad'), self.scope, self.lc_auth, 'rkey-ws-1', self.lineage,
+                    'adm-3', r_adm.admission.reference, ref(cl.DISPATCH_OWNER, 'event-obs-3'), r_adm.state.head,
+                    'unknown', False, False, True, 'failed', 'mismatch', 'req-rec-fbad', 23,
+                )), format_tag=cl.LIFECYCLE_FORMAT, authority=self.lc_auth,
+                artifact_class='cleanup-authorization', stage='reconciliation',
+                purpose=cl.RECONCILE_PURPOSE, now=23,
+            ))
 
         rec_fail = seal_lc(cl.ReconcileCleanupCommand(
             ref(cl.LIFECYCLE_OWNER, 'cmd-rec-f'), self.scope, self.lc_auth, 'rkey-ws-1', self.lineage,
@@ -542,6 +600,26 @@ class ResourceCleanupStoreTest(unittest.TestCase):
                 artifact_class='dispatch-authorization', stage='dispatch_commit',
                 purpose=cl.DISPATCH_COMMIT_PURPOSE, now=22,
             ))
+        # P2-1: changing cleanup_attempt_identity cannot bypass single dispatch claim for same admission_ref.
+        dp_same_adm = seal_dp(replace(
+            dp1, reference=ref(cl.DISPATCH_OWNER, 'cmd-dp3-same-adm'),
+            cleanup_attempt_identity='att-3-other', request='req-dp3-same-adm',
+        ))
+        with self.assertRaisesRegex(ValueError, 'dispatch-admission-claimed'):
+            self.dp_store.commit_dispatch_attempt(**self.auth_args(
+                dp_same_adm, format_tag=cl.DISPATCH_FORMAT, authority=self.dp_auth,
+                artifact_class='dispatch-authorization', stage='dispatch_commit',
+                purpose=cl.DISPATCH_COMMIT_PURPOSE, now=22,
+            ))
+        # Dispatch replay with conflicting payload fails closed.
+        dp_conf = seal_dp(replace(dp1, reference=ref(cl.DISPATCH_OWNER, 'cmd-dp3-conf'), command_digest='other-dg'))
+        with self.assertRaisesRegex(ValueError, 'dispatch-request-conflict'):
+            self.dp_store.commit_dispatch_attempt(**self.auth_args(
+                dp_conf, format_tag=cl.DISPATCH_FORMAT, authority=self.dp_auth,
+                artifact_class='dispatch-authorization', stage='dispatch_commit',
+                purpose=cl.DISPATCH_COMMIT_PURPOSE, now=22,
+            ))
+
         r_ep = self.dp_store.record_dispatch_observation(**self.auth_args(
             seal_dp(cl.RecordDispatchObservationCommand(
                 ref(cl.DISPATCH_OWNER, 'cmd-ep3'), self.scope, self.dp_auth, self.lineage,
@@ -553,9 +631,61 @@ class ResourceCleanupStoreTest(unittest.TestCase):
         ))
         self.assertEqual((r_ep.attempt.endpoint_accepted, r_ep.attempt.physical_outcome, r_ep.attempt.disposition),
                          (True, 'unknown', 'possibly_dispatched'))
+        r_rl = self.dp_store.record_dispatch_observation(**self.auth_args(
+            seal_dp(cl.RecordDispatchObservationCommand(
+                ref(cl.DISPATCH_OWNER, 'cmd-rl3'), self.scope, self.dp_auth, self.lineage,
+                'att-3', r_ep.attempt.reference, 'response_lost', ref('Transport', 'tx-1'),
+                ref('Evidence Store', 'raw-rl'), 'req-rl3', 23,
+            )), format_tag=cl.DISPATCH_FORMAT, authority=self.dp_auth,
+            artifact_class='dispatch-authorization', stage='dispatch_observation',
+            purpose=cl.DISPATCH_OBS_PURPOSE, now=23,
+        ))
+        self.assertEqual((r_rl.attempt.disposition, r_rl.attempt.physical_outcome), ('possibly_dispatched', 'unknown'))
 
+        # P2-2: conflicting physical_failed then physical_succeeded preserves conflict/unknown explicitly.
+        r_pf = self.dp_store.record_dispatch_observation(**self.auth_args(
+            seal_dp(cl.RecordDispatchObservationCommand(
+                ref(cl.DISPATCH_OWNER, 'cmd-pf3'), self.scope, self.dp_auth, self.lineage,
+                'att-3', r_rl.attempt.reference, 'physical_failed', ref('Protected Endpoint', 'ep-1'),
+                ref('Evidence Store', 'raw-pf'), 'req-pf3', 23,
+            )), format_tag=cl.DISPATCH_FORMAT, authority=self.dp_auth,
+            artifact_class='dispatch-authorization', stage='dispatch_observation',
+            purpose=cl.DISPATCH_OBS_PURPOSE, now=23,
+        ))
+        r_ps = self.dp_store.record_dispatch_observation(**self.auth_args(
+            seal_dp(cl.RecordDispatchObservationCommand(
+                ref(cl.DISPATCH_OWNER, 'cmd-ps3'), self.scope, self.dp_auth, self.lineage,
+                'att-3', r_pf.attempt.reference, 'physical_succeeded', ref('Protected Endpoint', 'ep-1'),
+                ref('Evidence Store', 'raw-ps'), 'req-ps3', 24,
+            )), format_tag=cl.DISPATCH_FORMAT, authority=self.dp_auth,
+            artifact_class='dispatch-authorization', stage='dispatch_observation',
+            purpose=cl.DISPATCH_OBS_PURPOSE, now=24,
+        ))
+        self.assertEqual(
+            (r_ps.attempt.conflicting_observations, r_ps.attempt.physical_outcome, r_ps.attempt.disposition),
+            (True, 'unknown', 'conflicting'),
+        )
+
+        # Protected recover positive & negative on BOTH Lifecycle and Dispatch stores.
         reader = ref('Fixture Reader', 'rec-reader')
         other_reader = ref('Fixture Reader', 'other-reader')
+        lc_rec_frame = self.frame(
+            authority=self.lc_auth, execution=neg.reference, artifact=r_neg.reference,
+            artifact_class='cleanup-lifecycle-receipt', issuer=self.lc_auth,
+            purpose=cl.LIFECYCLE_RECOVER_PURPOSE, reader=reader, now=24,
+        )
+        self.assertEqual(
+            self.open_lc().recover(command=neg, expected=r_neg.reference, frame=lc_rec_frame,
+                                   reader=reader, lineage_ref=self.lineage_ref, now=24, verify=self.verify),
+            replace(r_neg, historical=True),
+        )
+        with self.assertRaisesRegex(ValueError, 'cleanup-recovery-proof'):
+            self.open_lc().recover(command=neg, expected=r_neg.reference, frame=lc_rec_frame,
+                                   reader=other_reader, lineage_ref=self.lineage_ref, now=24, verify=self.verify)
+        with self.assertRaisesRegex(ValueError, 'cleanup-recovery-time'):
+            self.open_lc().recover(command=neg, expected=r_neg.reference, frame=lc_rec_frame,
+                                   reader=reader, lineage_ref=self.lineage_ref, now=19, verify=self.verify)
+
         dp_rec_frame = self.frame(
             authority=self.dp_auth, execution=dp1.reference, artifact=r_dp1.reference,
             artifact_class='cleanup-dispatch-receipt', issuer=self.dp_auth,
@@ -572,6 +702,27 @@ class ResourceCleanupStoreTest(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, 'dispatch-recovery-time'):
             self.open_dp().recover(command=dp1, expected=r_dp1.reference, frame=dp_rec_frame,
                                    reader=reader, lineage_ref=self.lineage_ref, now=21, verify=self.verify)
+
+        # Dispatch store outbox trigger rollback + extra table fail-closed.
+        with closing(sqlite3.connect(self.dp_path)) as db, db:
+            db.execute("""CREATE TRIGGER fail_dp_outbox AFTER INSERT ON outbox
+                          WHEN NEW.sequence = 6 BEGIN SELECT RAISE(ABORT, 'dp-outbox-fault'); END""")
+        with self.assertRaisesRegex(sqlite3.IntegrityError, 'dp-outbox-fault'):
+            self.dp_store.record_dispatch_observation(**self.auth_args(
+                seal_dp(cl.RecordDispatchObservationCommand(
+                    ref(cl.DISPATCH_OWNER, 'cmd-ta3'), self.scope, self.dp_auth, self.lineage,
+                    'att-3', r_ps.attempt.reference, 'transport_ack', ref('Transport', 'tx-1'),
+                    ref('Evidence Store', 'raw-ta'), 'req-ta3', 25,
+                )), format_tag=cl.DISPATCH_FORMAT, authority=self.dp_auth,
+                artifact_class='dispatch-authorization', stage='dispatch_observation',
+                purpose=cl.DISPATCH_OBS_PURPOSE, now=25,
+            ))
+        with closing(sqlite3.connect(self.dp_path)) as db, db:
+            self.assertEqual(db.execute('SELECT count(*) FROM events').fetchone(), (5,))
+            db.execute('DROP TRIGGER fail_dp_outbox')
+            db.execute('CREATE TABLE rogue_dp (id INTEGER PRIMARY KEY)')
+        with self.assertRaisesRegex(ValueError, 'dispatch-store-tables'):
+            self.open_dp()
 
 
 if __name__ == '__main__':

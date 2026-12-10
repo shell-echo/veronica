@@ -398,7 +398,7 @@ class ResourceLifecycleCleanupStore:
         )
 
     @staticmethod
-    def _apply_step(cmd, auth, raw, state, bindings, admissions, admitted_attempts,
+    def _apply_step(cmd, auth, raw, state, bindings, bound_attempts, admissions, admitted_attempts,
                     claimed_identities, last_issued_at):
         _require(last_issued_at is None or last_issued_at <= cmd.issued_at, 'cleanup-time-regression')
         _require(cmd.reference.identity not in claimed_identities, 'cleanup-identity-claimed')
@@ -426,7 +426,16 @@ class ResourceLifecycleCleanupStore:
             _require(cmd.expected_lifecycle_head == state.head, 'cleanup-stale-head')
             _require(cmd.binding_identity not in bindings and cmd.binding_identity not in claimed_identities,
                      'cleanup-identity-claimed')
-            _require(cmd.cleanup_actor != state.former_holder_binding, 'cleanup-former-holder-forbidden')
+            _require(
+                cmd.cleanup_attempt_identity not in bound_attempts
+                and cmd.cleanup_attempt_identity not in admitted_attempts,
+                'cleanup-attempt-already-bound',
+            )
+            _require(
+                (cmd.cleanup_actor.owner, cmd.cleanup_actor.identity)
+                != (state.former_holder_binding.owner, state.former_holder_binding.identity),
+                'cleanup-former-holder-forbidden',
+            )
             b_ref = state_ref(LIFECYCLE_OWNER, cmd.binding_identity, 1, {
                 'entity': 'CleanupExecutorBinding', 'identity': cmd.binding_identity,
                 'attempt': cmd.cleanup_attempt_identity, 'lifecycle_head': asdict(state.head),
@@ -440,6 +449,7 @@ class ResourceLifecycleCleanupStore:
                 state.generation, state.fencing_token,
             )
             bindings[binding_out.identity] = binding_out
+            bound_attempts.add(cmd.cleanup_attempt_identity)
             claimed_identities.update((cmd.reference.identity, binding_out.identity))
             kind = 'cleanup-executor-binding-issued'
         elif type(cmd) is IssueCleanupAdmissionCommand:
@@ -491,6 +501,8 @@ class ResourceLifecycleCleanupStore:
                 )
                 new_phase, orphan_open, reuse_blocked = 'released_reusable', False, False
             elif cmd.outcome == 'failed':
+                _require(cmd.physical_outcome == 'failed' and not cmd.has_conflicting_effects,
+                         'cleanup-reconcile-outcome-mismatch')
                 new_phase, orphan_open, reuse_blocked = 'cleanup_failed', True, True
             else:
                 new_phase, orphan_open, reuse_blocked = 'cleanup_unknown', True, True
@@ -544,8 +556,8 @@ class ResourceLifecycleCleanupStore:
     def _history(self, db):
         binding_row, events, outbox = load_store_rows(db, self._binding, reason_prefix='cleanup')
         state = LifecycleCleanupState('absent', None, 0, None, None, False, False)
-        bindings, admissions, admitted_attempts = {}, {}, set()
-        receipts, claimed_identities, history_refs = {}, set(), []
+        bindings, bound_attempts, admissions, admitted_attempts = {}, set(), {}, set()
+        receipts, claimed_identities, history_refs = {}, {'lifecycle-head'}, []
         head, last_issued_at = None, None
         for ordinal, ((sequence, request, raw), (msg_seq, message)) in enumerate(zip(events, outbox), 1):
             try:
@@ -560,7 +572,8 @@ class ResourceLifecycleCleanupStore:
                 'cleanup-record-integrity',
             )
             head, state = self._apply_step(
-                cmd, auth, raw, state, bindings, admissions, admitted_attempts, claimed_identities, last_issued_at,
+                cmd, auth, raw, state, bindings, bound_attempts, admissions, admitted_attempts,
+                claimed_identities, last_issued_at,
             )
             _require(message == head.publication, 'cleanup-publication-integrity')
             receipts[request] = head
@@ -574,7 +587,7 @@ class ResourceLifecycleCleanupStore:
                 history_refs.append(head.admission.reference)
         _require(_consistent_versions(history_refs), 'cleanup-history-version-conflict')
         _require(binding_row[1:] == (len(events), head.reference.digest if head else None), 'cleanup-store-head')
-        return (head, state, bindings, admissions, admitted_attempts, receipts,
+        return (head, state, bindings, bound_attempts, admissions, admitted_attempts, receipts,
                 claimed_identities, history_refs, last_issued_at)
 
     def _commit(self, *, selected, observed, authorization, auth_frame, stage, purpose, lineage_ref, now, verify):
@@ -597,7 +610,7 @@ class ResourceLifecycleCleanupStore:
         )
         frames = (auth_frame,)
         with open_sqlite_tx(self._uri, write=True, reason_prefix='cleanup') as db:
-            (_, state, bindings, admissions, admitted_attempts, receipts,
+            (_, state, bindings, bound_attempts, admissions, admitted_attempts, receipts,
              claimed_identities, history_refs, last_issued_at) = self._history(db)
             if cmd.request in receipts:
                 existing = receipts[cmd.request]
@@ -620,10 +633,10 @@ class ResourceLifecycleCleanupStore:
             raw = _encode_lifecycle(cmd, authorization.reference)
             _require(len(raw) <= MAX_RECORD, 'cleanup-record-size')
             receipt, new_state = self._apply_step(
-                cmd, authorization.reference, raw, state, bindings, admissions, admitted_attempts,
+                cmd, authorization.reference, raw, state, bindings, bound_attempts, admissions, admitted_attempts,
                 claimed_identities, last_issued_at,
             )
-            outputs = {cmd.reference.identity, receipt.reference.identity}
+            outputs = {'lifecycle-head', cmd.reference.identity, receipt.reference.identity}
             if receipt.binding is not None:
                 outputs.add(receipt.binding.identity)
             if receipt.admission is not None:
@@ -648,7 +661,7 @@ class ResourceLifecycleCleanupStore:
             db.execute('INSERT INTO main.events VALUES (?, ?, ?)', (sequence, cmd.request, raw))
             db.execute('UPDATE main.binding SET event_count = ?, head = ?', (sequence, receipt.reference.digest))
             db.execute('INSERT INTO main.outbox VALUES (?, ?)', (sequence, receipt.publication))
-            stored, _, _, _, _, written, _, _, _ = self._history(db)
+            stored, _, _, _, _, _, written, _, _, _ = self._history(db)
             _require(stored == receipt and len(written) == sequence, 'cleanup-commit-integrity')
             return receipt
 
@@ -687,7 +700,7 @@ class ResourceLifecycleCleanupStore:
             verify=verify, reason='cleanup-read-proof',
         )
         with open_sqlite_tx(self._uri, reason_prefix='cleanup') as db:
-            _, state, _, _, _, _, _, history_refs, _ = self._history(db)
+            _, state, _, _, _, _, _, _, history_refs, _ = self._history(db)
             _require(state.head is not None and state.head == expected, 'cleanup-read-current')
             problem = _frame_consistency_problem((frame,), history_refs, now=now, prefix='cleanup-read')
             _require(problem is None, problem)
@@ -708,7 +721,7 @@ class ResourceLifecycleCleanupStore:
             verify=verify, reason='cleanup-recovery-proof',
         )
         with open_sqlite_tx(self._uri, reason_prefix='cleanup') as db:
-            _, _, _, _, _, receipts, _, history_refs, _ = self._history(db)
+            _, _, _, _, _, _, receipts, _, history_refs, _ = self._history(db)
             receipt = receipts.get(command.request)
             _require(receipt is not None and receipt.command == command and receipt.reference == expected,
                      'cleanup-recovery-selection')
@@ -760,6 +773,7 @@ class CleanupDispatchAttemptState:
     disposition: str
     endpoint_accepted: bool
     physical_outcome: str
+    conflicting_observations: bool
 
 
 @dataclass(frozen=True)
@@ -864,7 +878,7 @@ class CleanupDispatchStore:
         _require((cmd.scope, cmd.authority) == (self._scope, self._authority), 'dispatch-scope-mismatch')
 
     @staticmethod
-    def _apply_step(cmd, auth, raw, attempts, claimed_identities, last_issued_at):
+    def _apply_step(cmd, auth, raw, attempts, claimed_admissions, claimed_identities, last_issued_at):
         _require(last_issued_at is None or last_issued_at <= cmd.issued_at, 'dispatch-time-regression')
         _require(cmd.reference.identity not in claimed_identities, 'dispatch-identity-claimed')
         if type(cmd) is CommitDispatchAttemptCommand:
@@ -873,17 +887,20 @@ class CleanupDispatchStore:
                 and cmd.cleanup_attempt_identity not in claimed_identities,
                 'dispatch-attempt-claimed',
             )
+            _require(cmd.admission_ref not in claimed_admissions, 'dispatch-admission-claimed')
             a_ref = state_ref(DISPATCH_OWNER, cmd.cleanup_attempt_identity, 1, {
                 'entity': 'CleanupDispatchAttempt', 'attempt': cmd.cleanup_attempt_identity,
                 'admission': asdict(cmd.admission_ref), 'binding': asdict(cmd.binding_ref),
                 'disposition': 'possibly_dispatched', 'endpoint_accepted': False,
-                'physical_outcome': 'unknown', 'command': asdict(cmd.reference),
+                'physical_outcome': 'unknown', 'conflicting_observations': False,
+                'command': asdict(cmd.reference),
             })
             attempt = CleanupDispatchAttemptState(
                 a_ref, cmd.cleanup_attempt_identity, cmd.admission_ref, cmd.binding_ref,
-                'possibly_dispatched', False, 'unknown',
+                'possibly_dispatched', False, 'unknown', False,
             )
             attempts[attempt.cleanup_attempt_identity] = attempt
+            claimed_admissions.add(cmd.admission_ref)
             claimed_identities.update((cmd.reference.identity, attempt.cleanup_attempt_identity))
             kind = 'cleanup-dispatch-attempt-committed'
         else:
@@ -894,24 +911,33 @@ class CleanupDispatchStore:
             endpoint_accepted = attempt.endpoint_accepted
             physical_outcome = attempt.physical_outcome
             disposition = attempt.disposition
+            conflicting = attempt.conflicting_observations
             if cmd.observation_kind == 'endpoint_accepted':
                 endpoint_accepted = True
-            elif cmd.observation_kind == 'physical_succeeded':
-                endpoint_accepted = True
-                physical_outcome = 'succeeded'
-                disposition = 'observed_terminal'
-            elif cmd.observation_kind == 'physical_failed':
-                physical_outcome = 'failed'
-                disposition = 'observed_terminal'
+            elif cmd.observation_kind in ('physical_succeeded', 'physical_failed'):
+                reported = 'succeeded' if cmd.observation_kind == 'physical_succeeded' else 'failed'
+                if conflicting or (physical_outcome in ('succeeded', 'failed') and physical_outcome != reported):
+                    conflicting = True
+                    physical_outcome = 'unknown'
+                    disposition = 'conflicting'
+                elif reported == 'succeeded':
+                    endpoint_accepted = True
+                    physical_outcome = 'succeeded'
+                    disposition = 'observed_terminal'
+                else:
+                    physical_outcome = 'failed'
+                    disposition = 'observed_terminal'
             new_ref = state_ref(DISPATCH_OWNER, attempt.cleanup_attempt_identity, next_rev(attempt.reference), {
                 'entity': 'CleanupDispatchAttempt', 'attempt': attempt.cleanup_attempt_identity,
                 'previous': asdict(attempt.reference), 'observation_kind': cmd.observation_kind,
                 'disposition': disposition, 'endpoint_accepted': endpoint_accepted,
-                'physical_outcome': physical_outcome, 'command': asdict(cmd.reference),
+                'physical_outcome': physical_outcome, 'conflicting_observations': conflicting,
+                'command': asdict(cmd.reference),
             })
             attempt = replace(
                 attempt, reference=new_ref, disposition=disposition,
                 endpoint_accepted=endpoint_accepted, physical_outcome=physical_outcome,
+                conflicting_observations=conflicting,
             )
             attempts[attempt.cleanup_attempt_identity] = attempt
             claimed_identities.add(cmd.reference.identity)
@@ -925,6 +951,7 @@ class CleanupDispatchStore:
             'format': DISPATCH_FORMAT, 'kind': kind, 'event': asdict(event_ref),
             'attempt': asdict(attempt.reference), 'disposition': attempt.disposition,
             'endpoint_accepted': attempt.endpoint_accepted, 'physical_outcome': attempt.physical_outcome,
+            'conflicting_observations': attempt.conflicting_observations,
             'workspace_content_mutated': False, 'positive_lease_created': False,
             'business_work_created': False, 'former_holder_authority_granted': False,
             'expected_absence_fabricated': False,
@@ -933,7 +960,7 @@ class CleanupDispatchStore:
 
     def _history(self, db):
         binding_row, events, outbox = load_store_rows(db, self._binding, reason_prefix='dispatch')
-        attempts, receipts, claimed_identities, history_refs = {}, {}, set(), []
+        attempts, claimed_admissions, receipts, claimed_identities, history_refs = {}, set(), {}, set(), []
         head, last_issued_at = None, None
         for ordinal, ((sequence, request, raw), (msg_seq, message)) in enumerate(zip(events, outbox), 1):
             try:
@@ -947,14 +974,14 @@ class CleanupDispatchStore:
                 and sequence == msg_seq == ordinal and request == cmd.request and request not in receipts,
                 'dispatch-record-integrity',
             )
-            head = self._apply_step(cmd, auth, raw, attempts, claimed_identities, last_issued_at)
+            head = self._apply_step(cmd, auth, raw, attempts, claimed_admissions, claimed_identities, last_issued_at)
             _require(message == head.publication, 'dispatch-publication-integrity')
             receipts[request] = head
             last_issued_at = cmd.issued_at
             history_refs.extend((*_references(cmd), auth, head.reference, head.attempt.reference))
         _require(_consistent_versions(history_refs), 'dispatch-history-version-conflict')
         _require(binding_row[1:] == (len(events), head.reference.digest if head else None), 'dispatch-store-head')
-        return head, attempts, receipts, claimed_identities, history_refs, last_issued_at
+        return head, attempts, claimed_admissions, receipts, claimed_identities, history_refs, last_issued_at
 
     def _commit(self, *, selected, observed, authorization, auth_frame, stage, purpose, lineage_ref, now, verify):
         self._check_scope(selected)
@@ -976,7 +1003,7 @@ class CleanupDispatchStore:
         )
         frames = (auth_frame,)
         with open_sqlite_tx(self._uri, write=True, reason_prefix='dispatch') as db:
-            _, attempts, receipts, claimed_identities, history_refs, last_issued_at = self._history(db)
+            _, attempts, claimed_admissions, receipts, claimed_identities, history_refs, last_issued_at = self._history(db)
             if cmd.request in receipts:
                 existing = receipts[cmd.request]
                 _require(
@@ -998,7 +1025,7 @@ class CleanupDispatchStore:
             raw = _encode_dispatch(cmd, authorization.reference)
             _require(len(raw) <= MAX_RECORD, 'dispatch-record-size')
             receipt = self._apply_step(
-                cmd, authorization.reference, raw, attempts, claimed_identities, last_issued_at,
+                cmd, authorization.reference, raw, attempts, claimed_admissions, claimed_identities, last_issued_at,
             )
             outputs = {cmd.reference.identity, receipt.reference.identity}
             if type(cmd) is CommitDispatchAttemptCommand:
@@ -1018,7 +1045,7 @@ class CleanupDispatchStore:
             db.execute('INSERT INTO main.events VALUES (?, ?, ?)', (sequence, cmd.request, raw))
             db.execute('UPDATE main.binding SET event_count = ?, head = ?', (sequence, receipt.reference.digest))
             db.execute('INSERT INTO main.outbox VALUES (?, ?)', (sequence, receipt.publication))
-            stored, _, written, _, _, _ = self._history(db)
+            stored, _, _, written, _, _, _ = self._history(db)
             _require(stored == receipt and len(written) == sequence, 'dispatch-commit-integrity')
             return receipt
 
@@ -1042,7 +1069,7 @@ class CleanupDispatchStore:
             verify=verify, reason='dispatch-read-proof',
         )
         with open_sqlite_tx(self._uri, reason_prefix='dispatch') as db:
-            _, attempts, _, _, history_refs, _ = self._history(db)
+            _, attempts, _, _, _, history_refs, _ = self._history(db)
             attempt = attempts.get(expected.identity)
             _require(attempt is not None and attempt.reference == expected, 'dispatch-read-current')
             problem = _frame_consistency_problem((frame,), history_refs, now=now, prefix='dispatch-read')
@@ -1064,7 +1091,7 @@ class CleanupDispatchStore:
             verify=verify, reason='dispatch-recovery-proof',
         )
         with open_sqlite_tx(self._uri, reason_prefix='dispatch') as db:
-            _, _, receipts, _, history_refs, _ = self._history(db)
+            _, _, _, receipts, _, history_refs, _ = self._history(db)
             receipt = receipts.get(command.request)
             _require(receipt is not None and receipt.command == command and receipt.reference == expected,
                      'dispatch-recovery-selection')

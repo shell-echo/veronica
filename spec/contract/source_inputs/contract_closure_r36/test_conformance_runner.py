@@ -109,6 +109,7 @@ class ConformanceRunnerTest(unittest.TestCase):
         bad_blk = copy.deepcopy(bundle)
         bad_blk['results'][0]['status'] = 'blocked_host_dependency'
         bad_blk['results'][0]['returncode'] = 1
+        bad_blk['results'][0]['errors'] = 1
         bad_blk['passed_packages'] = 0
         bad_blk['blocked_packages'] = 1
         bad_blk['overall_status'] = 'incomplete_host_environment'
@@ -121,6 +122,43 @@ class ConformanceRunnerTest(unittest.TestCase):
         verified_blk = cr.verify_conformance_bundle(REPO_ROOT, _rehash_bundle(valid_blk))
         self.assertEqual(verified_blk.overall_status, 'incomplete_host_environment')
 
+        # 9b. Blocked or failed package cannot forge overall_status='passed'
+        forged_blk_pass = copy.deepcopy(valid_blk)
+        forged_blk_pass['overall_status'] = 'passed'
+        with self.assertRaisesRegex(ValueError, 'conformance-overall-status-mismatch'):
+            cr.verify_conformance_bundle(REPO_ROOT, _rehash_bundle(forged_blk_pass))
+
+        forged_fail_pass = copy.deepcopy(bundle)
+        forged_fail_pass['results'][0]['status'] = 'failed'
+        forged_fail_pass['results'][0]['returncode'] = 1
+        forged_fail_pass['results'][0]['failures'] = 1
+        forged_fail_pass['passed_packages'] = 0
+        forged_fail_pass['failed_packages'] = 1
+        forged_fail_pass['overall_status'] = 'passed'
+        with self.assertRaisesRegex(ValueError, 'conformance-overall-status-mismatch'):
+            cr.verify_conformance_bundle(REPO_ROOT, _rehash_bundle(forged_fail_pass))
+
+        # 9c. Forged full_closure=True on subset, package_digest tamper, all-skipped passed, skipped > tests_run
+        bad_full = copy.deepcopy(bundle)
+        bad_full['full_closure'] = True
+        with self.assertRaisesRegex(ValueError, 'conformance-closure-flag-mismatch'):
+            cr.verify_conformance_bundle(REPO_ROOT, _rehash_bundle(bad_full))
+
+        bad_pkg_dig = copy.deepcopy(bundle)
+        bad_pkg_dig['results'][0]['package_digest'] = 'sha256:' + ('a' * 64)
+        with self.assertRaisesRegex(ValueError, 'conformance-package-digest-mismatch'):
+            cr.verify_conformance_bundle(REPO_ROOT, _rehash_bundle(bad_pkg_dig))
+
+        all_skipped = copy.deepcopy(bundle)
+        all_skipped['results'][0]['skipped'] = all_skipped['results'][0]['tests_run']
+        with self.assertRaisesRegex(ValueError, 'conformance-passed-inconsistent'):
+            cr.verify_conformance_bundle(REPO_ROOT, _rehash_bundle(all_skipped))
+
+        over_skipped = copy.deepcopy(bundle)
+        over_skipped['results'][0]['skipped'] = over_skipped['results'][0]['tests_run'] + 1
+        with self.assertRaisesRegex(ValueError, 'conformance-result-count-type'):
+            cr.verify_conformance_bundle(REPO_ROOT, _rehash_bundle(over_skipped))
+
         # 10. Invalid run_conformance inputs
         with self.assertRaisesRegex(ValueError, 'conformance-timeout-invalid'):
             cr.run_conformance(REPO_ROOT, packages=('capability_grant_r36',), timeout_seconds=True)
@@ -128,6 +166,64 @@ class ConformanceRunnerTest(unittest.TestCase):
             cr.run_conformance(REPO_ROOT, packages=('nonexistent_pkg',))
         with self.assertRaisesRegex(ValueError, 'conformance-package-duplicate'):
             cr.run_conformance(REPO_ROOT, packages=('capability_grant_r36', 'capability_grant_r36'))
+
+    def test_classify_unittest_output_boundaries(self):
+        internal = frozenset(('shared_store_r36', 'admission_r36'))
+        sep = '=' * 70 + '\n'
+
+        # 1. Zero tests -> failed
+        self.assertEqual(
+            cr._classify_unittest_output('Ran 0 tests in 0.000s\n\nOK\n', 0, internal)[0],
+            'failed',
+        )
+
+        # 2. All skipped -> failed
+        self.assertEqual(
+            cr._classify_unittest_output('Ran 3 tests in 0.001s\n\nOK (skipped=3)\n', 0, internal)[0],
+            'failed',
+        )
+
+        # 3. Pure external ModuleNotFoundError -> blocked_host_dependency
+        ext_err = (
+            sep + "ERROR: test_x\nModuleNotFoundError: No module named 'cbor2'\n"
+            'Ran 1 test in 0.001s\n\nFAILED (errors=1)\n'
+        )
+        self.assertEqual(
+            cr._classify_unittest_output(ext_err, 1, internal),
+            ('blocked_host_dependency', 1, 0, 1, 0, ['cbor2']),
+        )
+
+        # 4. Mixed assertion failure + external ModuleNotFoundError -> failed (never downgraded)
+        mixed = (
+            sep + "ERROR: test_x\nModuleNotFoundError: No module named 'cbor2'\n"
+            + sep + 'FAIL: test_y\nAssertionError: boom\n'
+            'Ran 2 tests in 0.001s\n\nFAILED (failures=1, errors=1)\n'
+        )
+        self.assertEqual(
+            cr._classify_unittest_output(mixed, 1, internal)[0],
+            'failed',
+        )
+
+        # 5. Internal package ModuleNotFoundError -> failed (never masked as host dependency)
+        internal_err = (
+            sep + "ERROR: test_x\nModuleNotFoundError: No module named 'shared_store_r36.missing'\n"
+            'Ran 1 test in 0.001s\n\nFAILED (errors=1)\n'
+        )
+        self.assertEqual(
+            cr._classify_unittest_output(internal_err, 1, internal)[0],
+            'failed',
+        )
+
+        # 6. Passed run with noisy text before tail summary -> passed with empty missing_modules
+        noisy_ok = (
+            "ModuleNotFoundError: No module named 'fake'\n"
+            'Ran 1 test in 0.000s\nOK (skipped=1)\n'
+            'Ran 5 tests in 0.020s\n\nOK (skipped=1)\n'
+        )
+        self.assertEqual(
+            cr._classify_unittest_output(noisy_ok, 0, internal),
+            ('passed', 5, 0, 0, 1, []),
+        )
 
 
 if __name__ == '__main__':

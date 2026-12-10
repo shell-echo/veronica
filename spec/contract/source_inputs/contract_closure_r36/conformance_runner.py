@@ -57,14 +57,17 @@ PKG_RESULT_KEYS = frozenset((
     'status',
     'returncode',
     'tests_run',
+    'failures',
+    'errors',
     'skipped',
     'missing_modules',
 ))
 VALID_LAYOUTS = frozenset(('top_level', 'tests_subdir'))
 
-RAN_RE = re.compile(r'Ran\s+(\d+)\s+tests?\s+in\s+')
-SKIPPED_RE = re.compile(r'skipped=(\d+)')
+RAN_LINE_RE = re.compile(r'^Ran\s+(\d+)\s+tests?\s+in\s+[\d.]+s$', re.MULTILINE)
+SUMMARY_LINE_RE = re.compile(r'^(OK|FAILED)(?:\s+\(([^)]+)\))?$', re.MULTILINE)
 MISSING_MOD_RE = re.compile(r"ModuleNotFoundError:\s+No module named '([^']+)'")
+BLOCK_SPLIT_RE = re.compile(r'^={70}\n', re.MULTILINE)
 
 
 @dataclass(frozen=True)
@@ -104,6 +107,8 @@ def _discover_package_command(source_root: Path, pkg_name: str, *, exclude_self_
     )
     sub_dir = pkg_dir / 'tests'
     sub_tests = sorted(p.stem for p in sub_dir.glob('test_*.py')) if sub_dir.is_dir() else []
+    if top_tests and sub_tests:
+        raise ValueError(f'conformance-mixed-layout:{pkg_name}')
     if top_tests:
         cmd = [sys.executable, '-B', '-m', 'unittest', *[f'{pkg_name}.{m}' for m in top_tests]]
         return 'top_level', cmd, source_root
@@ -113,8 +118,49 @@ def _discover_package_command(source_root: Path, pkg_name: str, *, exclude_self_
     raise ValueError(f'conformance-no-tests:{pkg_name}')
 
 
+def _classify_unittest_output(stderr_text: str, rc: int, internal_packages):
+    """Parse unittest stderr tail summary and classify passed / blocked_host_dependency / failed."""
+    ran_matches = list(RAN_LINE_RE.finditer(stderr_text))
+    tests_run = int(ran_matches[-1].group(1)) if ran_matches else 0
+    tail = stderr_text[ran_matches[-1].end():] if ran_matches else stderr_text
+    summary_matches = list(SUMMARY_LINE_RE.finditer(tail))
+    failures = 0
+    errors = 0
+    skipped = 0
+    if summary_matches:
+        detail = summary_matches[-1].group(2) or ''
+        for part in detail.split(','):
+            part = part.strip()
+            if part.startswith('failures='):
+                failures = int(part.split('=', 1)[1])
+            elif part.startswith('errors='):
+                errors = int(part.split('=', 1)[1])
+            elif part.startswith('skipped='):
+                skipped = int(part.split('=', 1)[1])
+
+    if rc == 0 and tests_run > 0 and skipped < tests_run and failures == 0 and errors == 0:
+        return 'passed', tests_run, failures, errors, skipped, []
+
+    if rc != 0 and failures == 0 and errors > 0:
+        blocks = BLOCK_SPLIT_RE.split(stderr_text)[1:]
+        error_blocks = [b for b in blocks if b.startswith('ERROR:')]
+        external_missing = set()
+        external_missing_blocks = 0
+        for blk in error_blocks:
+            found = MISSING_MOD_RE.findall(blk)
+            if found:
+                top_mods = [m.split('.')[0] for m in found]
+                if all(top not in internal_packages for top in top_mods):
+                    external_missing.update(found)
+                    external_missing_blocks += 1
+        if len(error_blocks) == errors and external_missing_blocks == errors and external_missing:
+            return 'blocked_host_dependency', tests_run, failures, errors, skipped, sorted(external_missing)
+
+    return 'failed', tests_run, failures, errors, skipped, []
+
+
 def _run_one_package(source_root: Path, pkg_name: str, pkg_digest: str, *, timeout_seconds: int,
-                     exclude_self_runner: bool) -> dict:
+                     exclude_self_runner: bool, internal_packages) -> dict:
     layout, cmd, cwd = _discover_package_command(source_root, pkg_name, exclude_self_runner=exclude_self_runner)
     env = dict(os.environ)
     existing_py = env.get('PYTHONPATH', '')
@@ -132,7 +178,7 @@ def _run_one_package(source_root: Path, pkg_name: str, pkg_digest: str, *, timeo
             timeout=timeout_seconds,
             check=False,
         )
-        combined = (proc.stdout or '') + '\n' + (proc.stderr or '')
+        stderr_text = proc.stderr or ''
         rc = proc.returncode
     except subprocess.TimeoutExpired:
         return {
@@ -142,23 +188,15 @@ def _run_one_package(source_root: Path, pkg_name: str, pkg_digest: str, *, timeo
             'status': 'failed',
             'returncode': -1,
             'tests_run': 0,
+            'failures': 0,
+            'errors': 0,
             'skipped': 0,
             'missing_modules': [],
         }
 
-    ran_match = RAN_RE.search(combined)
-    tests_run = int(ran_match.group(1)) if ran_match else 0
-    skip_match = SKIPPED_RE.search(combined)
-    skipped = int(skip_match.group(1)) if skip_match else 0
-    missing_mods = sorted(set(MISSING_MOD_RE.findall(combined)))
-
-    if rc == 0 and tests_run > 0:
-        status = 'passed'
-    elif rc != 0 and missing_mods:
-        status = 'blocked_host_dependency'
-    else:
-        status = 'failed'
-
+    status, tests_run, failures, errors, skipped, missing_mods = _classify_unittest_output(
+        stderr_text, rc, internal_packages,
+    )
     return {
         'package': pkg_name,
         'package_digest': pkg_digest,
@@ -166,6 +204,8 @@ def _run_one_package(source_root: Path, pkg_name: str, pkg_digest: str, *, timeo
         'status': status,
         'returncode': int(rc),
         'tests_run': tests_run,
+        'failures': failures,
+        'errors': errors,
         'skipped': skipped,
         'missing_modules': missing_mods,
     }
@@ -198,6 +238,7 @@ def run_conformance(root, *, packages=None, timeout_seconds=120, exclude_self_ru
 
     full_closure = (selected == all_pkgs)
     source_root = (root_path / SOURCE_INPUTS_REL).resolve()
+    internal_packages = frozenset(p.name for p in source_root.iterdir() if p.is_dir())
 
     results = [
         _run_one_package(
@@ -206,6 +247,7 @@ def run_conformance(root, *, packages=None, timeout_seconds=120, exclude_self_ru
             pkg_digest_map[pkg_name],
             timeout_seconds=timeout_seconds,
             exclude_self_runner=exclude_self_runner,
+            internal_packages=internal_packages,
         )
         for pkg_name in selected
     ]
@@ -305,7 +347,9 @@ def verify_conformance_bundle(root, bundle: dict) -> ConformanceVerificationResu
         _require(
             type(item['returncode']) is int
             and type(item['tests_run']) is int and item['tests_run'] >= 0
-            and type(item['skipped']) is int and item['skipped'] >= 0,
+            and type(item['failures']) is int and item['failures'] >= 0
+            and type(item['errors']) is int and item['errors'] >= 0
+            and type(item['skipped']) is int and 0 <= item['skipped'] <= item['tests_run'],
             'conformance-result-count-type',
         )
         _require(
@@ -315,11 +359,22 @@ def verify_conformance_bundle(root, bundle: dict) -> ConformanceVerificationResu
             'conformance-missing-modules-shape',
         )
         if item['status'] == 'passed':
-            _require(item['returncode'] == 0 and item['tests_run'] > 0 and item['missing_modules'] == [],
-                     'conformance-passed-inconsistent')
+            _require(
+                item['returncode'] == 0
+                and item['tests_run'] > item['skipped']
+                and item['failures'] == 0
+                and item['errors'] == 0
+                and item['missing_modules'] == [],
+                'conformance-passed-inconsistent',
+            )
         elif item['status'] == 'blocked_host_dependency':
-            _require(item['returncode'] != 0 and len(item['missing_modules']) > 0,
-                     'conformance-blocked-inconsistent')
+            _require(
+                item['returncode'] != 0
+                and item['failures'] == 0
+                and item['errors'] > 0
+                and len(item['missing_modules']) > 0,
+                'conformance-blocked-inconsistent',
+            )
         seen_pkgs.append(pkg)
 
     _require(seen_pkgs == selected, 'conformance-results-order')

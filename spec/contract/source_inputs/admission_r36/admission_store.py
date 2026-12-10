@@ -363,8 +363,8 @@ def _derive_outcome(request, intent_snapshot, grant_snapshot, grant_status, poli
         and _contracts(request.requested_bounds, policy.allowed_bounds)
     ):
         return 'rejected', 'requested-bounds-exceed-upstream', decision_expires_at
-    if not (now < decision_expires_at):
-        return 'rejected', 'admission-window-expired', decision_expires_at
+    if not (request.requested_bounds.valid_from <= now < decision_expires_at):
+        return 'rejected', 'admission-window-not-active', decision_expires_at
     return 'admitted', 'all-prerequisites-satisfied', decision_expires_at
 
 
@@ -548,7 +548,7 @@ class WorkOrderAdmissionStore:
             stored[1:] == (len(events), head.reference.digest if head else None),
             'admission-store-head',
         )
-        return decisions, admitted_work_orders, receipts, claimed_identities, history_refs, head, last_issued_at
+        return decisions, admitted_work_orders, receipts, claimed_identities, history_inputs, history_refs, head, last_issued_at
 
     def evaluate_admission(
         self,
@@ -659,9 +659,10 @@ class WorkOrderAdmissionStore:
                 'admission-frame-consistency',
             )
 
-            decisions, admitted_work_orders, receipts, claimed_identities, history_refs, _, last_issued_at = (
-                self._history(db)
-            )
+            (
+                decisions, admitted_work_orders, receipts, claimed_identities,
+                history_inputs, history_refs, _, last_issued_at,
+            ) = self._history(db)
             outcome, reason, decision_expires_at = _derive_outcome(
                 observed, intent_snapshot, grant_snapshot, grant_status, policy, now,
             )
@@ -689,8 +690,18 @@ class WorkOrderAdmissionStore:
                 claimed_identities=claimed_identities, last_issued_at=last_issued_at,
             )
             _require(len(receipt.publication) <= MAX_RECORD, 'admission-record-size')
+            new_inputs = {
+                ref.identity for ref in (
+                    observed.scope, observed.authority, observed.actor, authorization.reference,
+                    observed.lineage.business_application, observed.lineage.client_application,
+                    observed.lineage.tenant, observed.lineage.principal,
+                    observed.intent_snapshot, observed.grant_snapshot,
+                    observed.grant_status_snapshot, observed.policy,
+                ) if ref.owner == ADMISSION_OWNER
+            }
             _require(
-                _consistent_versions((
+                not claimed_identities.intersection(history_inputs | new_inputs)
+                and _consistent_versions((
                     *history_refs, *_references(observed), authorization.reference,
                     *_references(_access_records(frames)), receipt.reference, receipt.decision.reference,
                 )),
@@ -706,6 +717,7 @@ class WorkOrderAdmissionStore:
                 'UPDATE main.binding SET event_count = ?, head = ?',
                 (sequence, receipt.reference.digest),
             )
+            self._history(db)
             return receipt
 
     def revoke_admission(self, *, selected, observed, authorization, authorization_frame, now, verify):
@@ -728,9 +740,10 @@ class WorkOrderAdmissionStore:
                 lineage=self._lineage.principal, now=now, purpose=REVOKE_PURPOSE,
                 verify=verify, reason='admission-authorization-frame',
             )
-            decisions, admitted_work_orders, receipts, claimed_identities, history_refs, _, last_issued_at = (
-                self._history(db)
-            )
+            (
+                decisions, admitted_work_orders, receipts, claimed_identities,
+                history_inputs, history_refs, _, last_issued_at,
+            ) = self._history(db)
             if observed.idempotency_key in receipts:
                 existing = receipts[observed.idempotency_key]
                 _require(existing.command == observed, 'admission-request-conflict')
@@ -746,8 +759,16 @@ class WorkOrderAdmissionStore:
                 claimed_identities=claimed_identities, last_issued_at=last_issued_at,
             )
             _require(len(receipt.publication) <= MAX_RECORD, 'admission-record-size')
+            new_inputs = {
+                ref.identity for ref in (
+                    observed.scope, observed.authority, observed.actor, authorization.reference,
+                    observed.lineage.business_application, observed.lineage.client_application,
+                    observed.lineage.tenant, observed.lineage.principal,
+                ) if ref.owner == ADMISSION_OWNER
+            }
             _require(
-                _consistent_versions((
+                not claimed_identities.intersection(history_inputs | new_inputs)
+                and _consistent_versions((
                     *history_refs, *_references(observed), authorization.reference,
                     *_references(_access_records((authorization_frame,))),
                     receipt.reference, receipt.decision.reference,
@@ -764,12 +785,13 @@ class WorkOrderAdmissionStore:
                 'UPDATE main.binding SET event_count = ?, head = ?',
                 (sequence, receipt.reference.digest),
             )
+            self._history(db)
             return receipt
 
     def read_current_admitted(self, decision_identity, *, reader, now, read_frame, verify):
         _require(_token(decision_identity) and _ref(reader) and _tick(now), 'admission-read-input')
         with open_sqlite_tx(self._uri, write=False, reason_prefix='admission') as db:
-            decisions, _, _, _, _, head, _ = self._history(db)
+            decisions, _, _, _, _, history_refs, head, _ = self._history(db)
             _require(head is not None, 'admission-empty-store')
             verify_protected_frame(
                 read_frame, head.reference, 'WorkOrderAdmissionReadProof',
@@ -778,17 +800,23 @@ class WorkOrderAdmissionStore:
                 lineage=self._lineage.principal, now=now, purpose=READ_CURRENT_PURPOSE,
                 verify=verify, reason='admission-read-frame',
             )
+            _require(
+                _frame_consistency_problem(
+                    (read_frame,), history_refs, now=now, prefix='admission-read',
+                ) is None,
+                'admission-read-frame-consistency',
+            )
             record = decisions.get(decision_identity)
             _require(record is not None, 'admission-unknown-decision')
             _require(record.outcome == 'admitted', 'admission-not-admitted')
             _require(not record.revoked, 'admission-revoked')
-            _require(now < record.expires_at, 'admission-expired')
+            _require(record.requested_bounds.valid_from <= now < record.expires_at, 'admission-expired')
             return record
 
     def read_history(self, *, reader, now, read_frame, verify):
         _require(_ref(reader) and _tick(now), 'admission-read-input')
         with open_sqlite_tx(self._uri, write=False, reason_prefix='admission') as db:
-            _, _, receipts, _, _, head, _ = self._history(db)
+            _, _, receipts, _, _, history_refs, head, _ = self._history(db)
             _require(head is not None, 'admission-empty-store')
             verify_protected_frame(
                 read_frame, head.reference, 'WorkOrderAdmissionHistoryProof',
@@ -796,6 +824,12 @@ class WorkOrderAdmissionStore:
                 execution=self._authority, reader=reader,
                 lineage=self._lineage.principal, now=now, purpose=READ_HISTORY_PURPOSE,
                 verify=verify, reason='admission-read-frame',
+            )
+            _require(
+                _frame_consistency_problem(
+                    (read_frame,), history_refs, now=now, prefix='admission-read',
+                ) is None,
+                'admission-read-frame-consistency',
             )
             return tuple(replace(item, historical=True) for item in receipts.values())
 

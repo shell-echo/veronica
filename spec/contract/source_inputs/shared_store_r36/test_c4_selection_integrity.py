@@ -1,4 +1,4 @@
-"""Machine-verifiable C4 integrity checks for the 110 legacy candidates and 27 source_inputs."""
+"""Machine-verifiable C4 integrity checks for the 110 legacy candidates and source_inputs inventory."""
 
 from __future__ import annotations
 
@@ -96,7 +96,7 @@ class C4SelectionIntegrityTest(unittest.TestCase):
 
         self.assertEqual(disp_counts, {'选用改编': 55, '归并': 46, '验证参考': 7, '排除': 2})
 
-    def test_27_source_inputs_inventory_and_dependency_isolation(self):
+    def test_source_inputs_inventory_and_dependency_isolation(self):
         actual_srcs = sorted(p.name for p in SOURCE_INPUTS_DIR.iterdir() if p.is_dir())
         rows = _load_csv(SOURCE_INVENTORY_CSV)
         csv_names = [row['module'] for row in rows]

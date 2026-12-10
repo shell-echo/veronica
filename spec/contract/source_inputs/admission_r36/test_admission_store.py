@@ -586,6 +586,120 @@ class WorkOrderAdmissionStoreTest(unittest.TestCase):
         self.assertEqual(create_receipt.target_run.identity, 'run-root-1')
         self.assertEqual(create_receipt.target_run.phase, 'created')
 
+    def test_identity_collision_with_input_ref_does_not_brick_store_and_future_window_rejected(self):
+        # P1-1 regression: command.reference colliding with self.authority identity at another revision
+        # must fail closed and leave the store healthy.
+        inputs = self.make_inputs(suffix='collide', planned_wo='wo-col', decision_id='adm-col', idem='req-col')
+        bad_req = seal_adm(replace(
+            inputs['observed'],
+            reference=ref(adm.ADMISSION_OWNER, self.authority.identity, revision='2'),
+        ))
+        bad_auth = seal_adm(replace(inputs['authorization'], command=bad_req.reference))
+        common_frame = dict(
+            scope=self.scope, subject=bad_req.reference, execution=self.authority,
+            purpose=adm.EVALUATE_PURPOSE, reader=self.authority, lineage=self.lineage.principal, now=20,
+        )
+        with self.assertRaisesRegex(ValueError, 'admission-history-reference-conflict'):
+            self.store.evaluate_admission(
+                selected=bad_req,
+                observed=bad_req,
+                authorization=bad_auth,
+                authorization_frame=self.frame(
+                    artifact=bad_auth.reference, artifact_class='AdmissionEvaluationAuthorization',
+                    issuer=bad_auth.issuer, **common_frame,
+                ),
+                intent_snapshot=inputs['intent_snapshot'],
+                intent_frame=self.frame(
+                    artifact=inputs['intent_snapshot'].reference, artifact_class='CommercialIntentSnapshot',
+                    issuer=inputs['intent_snapshot'].projection_authority, **common_frame,
+                ),
+                grant_snapshot=inputs['grant_snapshot'],
+                grant_frame=self.frame(
+                    artifact=inputs['grant_snapshot'].reference, artifact_class='CommercialGrantSnapshot',
+                    issuer=inputs['grant_snapshot'].projection_authority, **common_frame,
+                ),
+                grant_status=inputs['grant_status'],
+                grant_status_frame=self.frame(
+                    artifact=inputs['grant_status'].reference, artifact_class='CommercialGrantStatusSnapshot',
+                    issuer=inputs['grant_status'].projection_authority, **common_frame,
+                ),
+                policy=inputs['policy'],
+                policy_frame=self.frame(
+                    artifact=inputs['policy'].reference, artifact_class='AdmissionPolicyRecord',
+                    issuer=inputs['policy'].authority, **common_frame,
+                ),
+                now=20,
+                verify=self.verify,
+            )
+
+        # Store must remain healthy and unbricked after rollback.
+        reopened = self.open_store(create=False)
+
+        # P2-1 regression: future requested_bounds.valid_from > now must not be admitted or readable.
+        future_bounds = gs.GrantBounds(('cap-a',), ('op-read',), ('tgt-1',), 4, 50, 70)
+        fut = reopened.evaluate_admission(**self.make_inputs(
+            suffix='fut', planned_wo='wo-fut', decision_id='adm-fut', idem='req-fut',
+            now=20, req_bounds=future_bounds,
+        ))
+        self.assertEqual((fut.decision.outcome, fut.decision.reason), ('rejected', 'admission-window-not-active'))
+        with self.assertRaisesRegex(ValueError, 'admission-not-admitted'):
+            reopened.read_current_admitted(
+                'adm-fut',
+                reader=self.actor,
+                now=20,
+                read_frame=self.read_frame(
+                    fut.reference, purpose=adm.READ_CURRENT_PURPOSE,
+                    artifact_class='WorkOrderAdmissionReadProof', now=20,
+                ),
+                verify=self.verify,
+            )
+
+    def test_revoked_admitted_blocks_planned_wo_reuse_and_revoke_replay_and_extra_table(self):
+        first = self.store.evaluate_admission(**self.make_inputs(
+            suffix='rev-wo', planned_wo='wo-once', decision_id='adm-once', idem='req-once',
+        ))
+        rev_cmd = seal_adm(adm.RevokeAdmissionCommand(
+            ref(adm.ADMISSION_OWNER, 'cmd-rev-once'),
+            self.scope, self.authority, self.lineage, self.actor,
+            'adm-once', first.decision.reference, 'revoke-once', 'req-rev-once', 22,
+        ))
+        rev_auth = seal_adm(adm.AdmissionEvaluationAuthorization(
+            ref(adm.ADMISSION_OWNER, 'auth-rev-once'),
+            self.authority, rev_cmd.reference, self.lineage, 22, 27, 'allowed',
+        ))
+        rev_frame = self.frame(
+            scope=self.scope, subject=rev_cmd.reference, execution=self.authority,
+            artifact=rev_auth.reference, artifact_class='AdmissionEvaluationAuthorization',
+            issuer=rev_auth.issuer, purpose=adm.REVOKE_PURPOSE, reader=self.authority,
+            lineage=self.lineage.principal, now=22,
+        )
+        rev1 = self.store.revoke_admission(
+            selected=rev_cmd, observed=rev_cmd, authorization=rev_auth,
+            authorization_frame=rev_frame, now=22, verify=self.verify,
+        )
+        # Idempotent revoke replay
+        rev_replay = self.store.revoke_admission(
+            selected=rev_cmd, observed=rev_cmd, authorization=rev_auth,
+            authorization_frame=rev_frame, now=22, verify=self.verify,
+        )
+        self.assertTrue(rev_replay.historical)
+        self.assertEqual(rev_replay.reference, rev1.reference)
+
+        # Even after revocation, planned_work_order_identity 'wo-once' cannot be re-admitted.
+        with self.assertRaisesRegex(ValueError, 'admission-planned-identity-claimed'):
+            self.store.evaluate_admission(**self.make_inputs(
+                suffix='reuse-wo', planned_wo='wo-once', decision_id='adm-once-2', idem='req-once-2', now=23,
+            ))
+
+        # Extra unexpected table fails closed.
+        conn = sqlite3.connect(str(self.path), isolation_level=None)
+        try:
+            conn.execute('CREATE TABLE main.rogue (id INTEGER PRIMARY KEY)')
+        finally:
+            conn.close()
+        with self.assertRaisesRegex(ValueError, 'admission-store-tables'):
+            self.open_store(create=False)
+
 
 if __name__ == '__main__':
     unittest.main()

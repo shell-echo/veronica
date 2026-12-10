@@ -57,7 +57,7 @@ def _no_wildcard_token(value) -> bool:
 def _owner_label(value) -> bool:
     return (
         type(value) is str
-        and len(value) > 0
+        and 0 < len(value) <= 128
         and value == value.strip()
         and all(32 <= ord(ch) < 127 for ch in value)
         and not any(mark in value for mark in WILDCARD_MARKERS)
@@ -68,6 +68,7 @@ def _owner_label(value) -> bool:
 def validate_typed_ref(value, *, expected_owner: Optional[str] = None, reason: str = 'foundation-invalid-ref') -> Ref:
     """Validate a typed Ref without transferring owner authority."""
     _require(_ref(value), reason)
+    _require(_owner_label(value.owner), reason)
     _require(_no_wildcard_token(value.identity), reason)
     if expected_owner is not None:
         _require(type(expected_owner) is str and value.owner == expected_owner, reason)
@@ -113,7 +114,10 @@ class IdentityScope:
 
 
 def build_identity_scope(*, authority_owner: str, scope_ref: Ref, entity_kind: str, entity_ref: Ref) -> IdentityScope:
-    _require(_owner_label(authority_owner), 'foundation-identity-owner')
+    _require(
+        _owner_label(authority_owner) and 'adapter_private' not in authority_owner.lower(),
+        'foundation-identity-owner',
+    )
     validate_typed_ref(scope_ref, reason='foundation-identity-scope-ref')
     _require(_no_wildcard_token(entity_kind), 'foundation-identity-kind')
     validate_typed_ref(entity_ref, expected_owner=authority_owner, reason='foundation-identity-entity-ref')
@@ -127,7 +131,10 @@ def build_identity_scope(*, authority_owner: str, scope_ref: Ref, entity_kind: s
 
 def verify_identity_scope(scope: IdentityScope) -> bool:
     _require(type(scope) is IdentityScope, 'foundation-identity-type')
-    _require(_owner_label(scope.authority_owner), 'foundation-identity-owner')
+    _require(
+        _owner_label(scope.authority_owner) and 'adapter_private' not in scope.authority_owner.lower(),
+        'foundation-identity-owner',
+    )
     validate_typed_ref(scope.scope_ref, reason='foundation-identity-scope-ref')
     _require(_no_wildcard_token(scope.entity_kind), 'foundation-identity-kind')
     validate_typed_ref(scope.entity_ref, expected_owner=scope.authority_owner, reason='foundation-identity-entity-ref')
@@ -247,13 +254,19 @@ def verify_lineage_isolation(binding_a: ClientConsumerBinding, binding_b: Client
     """Verify two consumer bindings form strictly disjoint Client/Tenant/Principal isolation boundaries."""
     verify_consumer_binding(binding_a)
     verify_consumer_binding(binding_b)
-    _require(binding_a.reference != binding_b.reference, 'foundation-isolation-same-binding')
+    _require(binding_a.reference.identity != binding_b.reference.identity, 'foundation-isolation-same-binding')
     _require(
-        binding_a.lineage.client_application != binding_b.lineage.client_application,
+        binding_a.lineage.client_application.identity != binding_b.lineage.client_application.identity,
         'foundation-isolation-shared-client',
     )
-    _require(binding_a.lineage.tenant != binding_b.lineage.tenant, 'foundation-isolation-shared-tenant')
-    _require(binding_a.lineage.principal != binding_b.lineage.principal, 'foundation-isolation-shared-principal')
+    _require(
+        binding_a.lineage.tenant.identity != binding_b.lineage.tenant.identity,
+        'foundation-isolation-shared-tenant',
+    )
+    _require(
+        binding_a.lineage.principal.identity != binding_b.lineage.principal.identity,
+        'foundation-isolation-shared-principal',
+    )
     return True
 
 
@@ -314,7 +327,13 @@ def validate_surface_declaration(decl: SurfaceDeclaration) -> bool:
     )
     # r36 C1 policy rules
     if decl.classification == 'public_extension_stable':
+        _require(decl.surface_id not in APPLICATION_FACING_SURFACE_SET, 'foundation-surface-reserved-a-surface')
         _require(len(decl.public_extension_targets) == 0, 'foundation-surface-nonzero-public-extension')
+        _require(
+            _strict_int(decl.deprecation_window_days) and decl.deprecation_window_days >= 0
+            and type(decl.require_all_consumers_migrated) is bool,
+            'foundation-surface-public-extension-policy',
+        )
     elif decl.classification == 'experimental':
         raise ValueError('foundation-surface-experimental-not-selected')
     elif decl.classification == 'adapter_private':
@@ -329,6 +348,7 @@ def validate_surface_declaration(decl: SurfaceDeclaration) -> bool:
         _require(decl.require_all_consumers_migrated is True, 'foundation-surface-consumer-migration-required')
         _require(len(decl.public_extension_targets) == 0, 'foundation-surface-unexpected-public-targets')
     else:
+        _require(decl.surface_id not in APPLICATION_FACING_SURFACE_SET, 'foundation-surface-reserved-a-surface')
         _require(
             _strict_int(decl.deprecation_window_days) and decl.deprecation_window_days >= 0
             and type(decl.require_all_consumers_migrated) is bool
@@ -434,6 +454,15 @@ def evaluate_applicability(
             binding_ref=None,
         )
     verify_consumer_binding(binding)
+    if envelope.surface.classification != 'application_facing_stable':
+        return ApplicabilityResult(
+            state='not_applicable',
+            reason='surface-not-application-facing-stable',
+            surface_id=envelope.surface.surface_id,
+            evaluated_at=now,
+            envelope_digest=envelope.content_digest,
+            binding_ref=binding.reference,
+        )
     if binding.contract_revision_ref != envelope.contract_revision_ref:
         return ApplicabilityResult(
             state='not_applicable',
@@ -527,6 +556,7 @@ def compose_boundary_packet(
     _require(type(proof_refs) is tuple and len(proof_refs) >= 1, 'foundation-compose-proof-refs')
     for pr in proof_refs:
         validate_typed_ref(pr, reason='foundation-compose-proof-ref')
+        _require('adapter_private' not in pr.owner.lower(), 'foundation-compose-adapter-private')
     _require(len(set(proof_refs)) == len(proof_refs), 'foundation-compose-duplicate-proof')
     return seal_foundation_record(ComposedBoundaryPacket(
         packet_identity=packet_identity,
@@ -546,7 +576,10 @@ def verify_boundary_packet(packet: ComposedBoundaryPacket, *, expected_target_ow
              'foundation-compose-owner')
     _require(packet.source_owner != packet.target_owner, 'foundation-compose-same-owner')
     if expected_target_owner is not None:
-        _require(packet.target_owner == expected_target_owner, 'foundation-compose-target-mismatch')
+        _require(
+            type(expected_target_owner) is str and packet.target_owner == expected_target_owner,
+            'foundation-compose-target-mismatch',
+        )
     _require(
         'adapter_private' not in packet.source_owner.lower()
         and 'adapter_private' not in packet.target_owner.lower(),
@@ -561,6 +594,7 @@ def verify_boundary_packet(packet: ComposedBoundaryPacket, *, expected_target_ow
     _require(type(packet.proof_refs) is tuple and len(packet.proof_refs) >= 1, 'foundation-compose-proof-refs')
     for pr in packet.proof_refs:
         validate_typed_ref(pr, reason='foundation-compose-proof-ref')
+        _require('adapter_private' not in pr.owner.lower(), 'foundation-compose-adapter-private')
     _require(len(set(packet.proof_refs)) == len(packet.proof_refs), 'foundation-compose-duplicate-proof')
     _require(
         packet.fact_writer_created is False

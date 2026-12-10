@@ -1,6 +1,6 @@
 # CT589 C4 B05 Context 修订、History Cut 发行与父子联合源绑定存储（`context_r36`）
 
-`in_progress`（阶段 C/D / B05 补齐）。承接 [CT588 B00 `foundation_r36`](CT588_R36_C4_B00_FOUNDATION_PRIMITIVES_AND_SURFACES.md)，依据 accepted r36 `member02`（`BP01` 含 `010`）与 [CONTRACT_DECLARATION.md](contract_foundation/CONTRACT_DECLARATION.md)（`A03` / `B05`），新建第 24 个 `r36_canonical` 包 `spec/contract/source_inputs/context_r36/`，在 `BP01 Context Authority` 唯一事实写入边界下实现 `ContextHistoryStore` 本地 SQLite 存储，一次性迁移 B05 剩余全部 7 项旧候选（`context_v1`、`context_guard_v1`、`context_revision_issuance_v1`、`history_cut_issuance_v1`、`parent_context_binding_v1`、`parent_joint_source_binding_v1`、`parent_workspace_binding_v1`，将全仓 `pending_c4_r36_migration` 从 25 降至 18）。
+`accepted`（阶段 C/D / B05 补齐）。承接 [CT588 B00 `foundation_r36`](CT588_R36_C4_B00_FOUNDATION_PRIMITIVES_AND_SURFACES.md)，依据 accepted r36 `member02`（`BP01` 含 `010`）与 [CONTRACT_DECLARATION.md](contract_foundation/CONTRACT_DECLARATION.md)（`A03` / `B05`），新建第 24 个 `r36_canonical` 包 `spec/contract/source_inputs/context_r36/`，在 `BP01 Context Authority` 唯一事实写入边界下实现 `ContextHistoryStore` 本地 SQLite 存储，一次性迁移 B05 剩余全部 7 项旧候选（`context_v1`、`context_guard_v1`、`context_revision_issuance_v1`、`history_cut_issuance_v1`、`parent_context_binding_v1`、`parent_joint_source_binding_v1`、`parent_workspace_binding_v1`，将全仓 `pending_c4_r36_migration` 从 25 降至 18）。
 
 ## 范围与权威
 
@@ -51,4 +51,11 @@
 
 ## 偏差与剩余风险
 
-- 待实施与验收后记录。
+- **验证结果**：
+  - 双版本 Python（Apple Xcode CPython 3.9.6 与 `mise` CPython 3.13.16，`-B`）实跑 7 个受影响套件（`context_r36.test_context_store`、`shared_store_r36` 2 套件、`contract_closure_r36` 3 套件、`data_handling_r36.test_data_handling_stores`），均 **27/27 OK**；
+  - `git diff --check` 0 告警，全部改动严格落入白名单；
+  - 独立只读审查首轮检出 `0 P1 / 1 P2 / 2 P3`（`IssueContextRevisionCommand` 与 `BindParentJointSourceCommand` 写路径引用 `HistoryCut` 时补齐 `window_active(..., command.issued_at)`、`IssueHistoryCutCommand` 禁止在签发时刻签发已过期切面、独立验真函数补齐 `revision`/`previous_ref` 约束）；全部修复并补齐回归用例后，独立复审确认 **P1=0, P2=0, P3=0**。
+- **偏差**：无范围偏差；`R36_C6_C7_PREFLIGHT_BASELINE.md` 仍保留 CT585 全 20 包基线，待后续集中刷新全 24+ 包基线。
+- **剩余风险**：
+  - 全仓剩余 `pending_c4_r36_migration` 已压减至 **18 项**（集中在 B07 Capability/Skill 6 项、B08 Module/Skill 3 项、B20 后置规则 3 项、B14 安全 2 项、B17 运维 2 项、B15 交接 1 项、B16 可靠性 1 项）；
+  - 8,600 原父仍为 `open`，原案例仍为 `not_executed`，正式 C7 `ContractArtifactGate` 尚未执行。

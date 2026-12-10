@@ -1,5 +1,8 @@
 # C2/C3当前收口路径
 
+[CT589 C4 B05 Context 修订、History Cut 发行与父子联合源绑定存储（`context_r36`）](../CT589_R36_C4_B05_CONTEXT_AND_HISTORY_CUT_STORE.md)
+`accepted`（阶段 C/D / B05 补齐）。新建第 24 个 `r36_canonical` 包 `spec/contract/source_inputs/context_r36/`，在 `BP01 Context Authority` 唯一事实写入边界下实现 `ContextHistoryStore` 本地 SQLite 存储（复用 `shared_store_r36.sqlite_tx`、消费 B13 `DataHandlingDecision` 受保护当前决策、强校验 `HistoryCut` 写路径有效期窗与 `ParentJointBinding` 同工单联合绑定），一次性迁移 B05 剩余全部 7 项旧候选（`pending_c4_r36_migration` 25→18，总账 `50 core / 33 partial / 18 pending / 7 reference / 2 excluded`，B05 零 `pending`）；双版 Python 27/27 OK，独立终审 0/0/0。下一步可推进 **CT590（B07 Capability/Offering/Selection/Skill/Transformation 6 项 `pending`）** 或刷新全 24 包 C6/C7 基线。
+
 [CT588 C4 B00 规范身份、Lineage、表面声明、适用性与跨边界组合原语（`foundation_r36`）](../CT588_R36_C4_B00_FOUNDATION_PRIMITIVES_AND_SURFACES.md)
 `accepted`（阶段 C/D / B00 补齐）。新建第 23 个 `r36_canonical` 零事实 writer 共享原语包 `spec/contract/source_inputs/foundation_r36/`，一次性迁移 B00 全部 5 项旧候选（`identity_v1`、`lineage_v1`、`surface_v1`、`applicability_v1`、`composition_v1`，`pending_c4_r36_migration` 30→25，总账 `43 core / 33 partial / 25 pending / 7 reference / 2 excluded`），固化无通配符 `Ref`、双边界按 `.identity` 隔离、`A01–A08` 90 天弃用窗口与零 `public_extension_stable` 目标、三值适用性与显式跨 owner 边界包自包含摘要校验；双版 Python 25/25 OK，独立终审 0/0/0。下一步继续按首个业务闭环推进剩余 C4 缺失域（优先 `B05` Context/History cut 7 项或刷新全 23 包 C6/C7 基线）。
 

@@ -1,5 +1,8 @@
 # 实施切片计划索引
 
+[CT570 r36 C2/C3 全域收口缺口总账与后续切片路线](CT570_R36_C2_C3_CLOSEOUT_GAP_LEDGER.md)
+`in_progress`（Repository 收口规划）。盘点 15 成员/60 ADR、21 模块、8 项首个业务闭环靶子缺口与阶段 A–D 收口路线。
+
 [CT569 r36 冻结决定的 BP04 受保护发布与 BP02 消费](CT569_R36_KERNEL_FREEZE_PUBLICATION_AND_CONSUMPTION.md)
 `accepted`（有限 C3）。核 BP05 受保护发布意图读取、BP04 独立发布流与 BP02 精确空目标消费、幂等、撤回及回滚恢复。
 

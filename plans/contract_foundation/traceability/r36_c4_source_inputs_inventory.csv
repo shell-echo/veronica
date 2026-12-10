@@ -8,6 +8,7 @@ capability_grant,r34_superseded_reference,B03,15,17,,r34 exact-reference Grant r
 capability_grant_r36,r36_canonical,B03,1,1,contract_subject_r36;evidence_trust_r36;technical_accounting_r36,r36 BP03 TwoTierGrantStore (WorkOrder -> AgentRun contraction & revocation)
 capacity_r36,r36_canonical,B12,3,1,,r36 BP04 Capacity admission & reservation composition
 commissioning_mandate,r34_unique_pending_r36_upgrade,B01,4,3,,r34 commissioning mandate codec; pending r36 upgrade in C4
+context_r36,r36_canonical,B05,1,1,contract_subject_r36;data_handling_r36;evidence_trust_r36;shared_store_r36,"r36 BP01 ContextHistoryStore (HistoryCut, ContextRevision & ParentJointBinding) (CT589)"
 contract_closure_r36,r36_canonical,B19,3,3,contract_subject_r36;shared_store_r36,"r36 C5/C6/C7 Git-free ContractManifest, Conformance & Gate preflight (CT582-CT584)"
 contract_subject_r36,r36_canonical,B08;B16;B19;B20,25,26,evidence_trust_r36;shared_store_r36;witness_scenario_r36,"r36 ContractSubject, ArtifactResult, KernelFreeze decision/revocation/publication"
 credential_r36,r36_canonical,B03,2,1,,r36 Credential grant/use composition

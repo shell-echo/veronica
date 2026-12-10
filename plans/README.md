@@ -1,5 +1,8 @@
 # 实施切片计划索引
 
+[CT589 C4 B05 Context 修订、History Cut 发行与父子联合源绑定存储（`context_r36`）](CT589_R36_C4_B05_CONTEXT_AND_HISTORY_CUT_STORE.md)
+`in_progress`（阶段 C/D / B05 补齐）。建第 24 个 `r36_canonical` 包 `context_r36`，在 `BP01 Context Authority` 边界下实现 HistoryCut/ContextRevision/ParentJointBinding 本地 SQLite 存储（迁移 B05 剩余 7 项旧候选，`pending_c4_r36_migration` 25→18）。
+
 [CT588 C4 B00 规范身份、Lineage、表面声明、适用性与跨边界组合原语（`foundation_r36`）](CT588_R36_C4_B00_FOUNDATION_PRIMITIVES_AND_SURFACES.md)
 `accepted`（阶段 C/D / B00 补齐）。建第 23 个 `r36_canonical` 零事实 writer 共享原语包 `foundation_r36`，迁移 B00 全部 5 项旧候选（`pending_c4_r36_migration` 30→25）；双版 Python 25/25 OK，独立终审 0/0/0。
 

@@ -1,5 +1,8 @@
 # 实施切片计划索引
 
+[CT573 r36 F07 资源清理、受授权执行、独立释放证据与未知清理阻复用](CT573_R36_RESOURCE_CLEANUP_AND_RELEASE_PROOF.md)
+`in_progress`（有限 C3）。建 BP04 Resource Lifecycle 与 Dispatch Reliability 双独立存储，覆盖两阶段 BP03 授权、Binding/Admission 分离事务、单次派发认领、充分释放证据对账与未知清理阻复用。
+
 [CT572 r36 F04 技术用量、冲正、Budget 与 Settlement 独立存储](CT572_R36_TECHNICAL_USAGE_BUDGET_AND_SETTLEMENT.md)
 `accepted`（有限 C3）。建 BP03R1 Usage/Budget/Settlement 三独立存储与 BP04 原子应用边界，覆盖用量确认/冲正/晚到原始、Budget 预留/消耗/释放与 Settlement 闭合/重开/终结/无用量证明。
 

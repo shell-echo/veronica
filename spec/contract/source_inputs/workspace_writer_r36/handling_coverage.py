@@ -1,5 +1,7 @@
 """Compare the selected Handling inputs for one Workspace merge fixture."""
 
+from __future__ import annotations
+
 from dataclasses import asdict, dataclass
 import hashlib
 import json

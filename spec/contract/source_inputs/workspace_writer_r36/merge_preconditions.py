@@ -1,5 +1,7 @@
 """Check the current prerequisites for one selected Workspace merge action."""
 
+from __future__ import annotations
+
 from dataclasses import asdict, dataclass
 import hashlib
 import json

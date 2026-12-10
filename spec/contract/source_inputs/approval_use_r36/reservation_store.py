@@ -1,5 +1,7 @@
 """Owner-local approval-use transactions for one Operation Authorization key."""
 
+from __future__ import annotations
+
 from contextlib import contextmanager
 from dataclasses import asdict, dataclass, field, replace
 import hashlib

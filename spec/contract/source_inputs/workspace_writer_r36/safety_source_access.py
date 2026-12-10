@@ -1,5 +1,7 @@
 """Protected reads of the two selected Workspace content-safety observations."""
 
+from __future__ import annotations
+
 from contextvars import ContextVar
 from dataclasses import asdict, dataclass, field
 import hashlib

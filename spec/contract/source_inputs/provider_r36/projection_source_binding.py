@@ -1,5 +1,7 @@
 """Bind one finite external-service projection to selected source and read observations."""
 
+from __future__ import annotations
+
 from dataclasses import asdict, dataclass, field
 import json
 

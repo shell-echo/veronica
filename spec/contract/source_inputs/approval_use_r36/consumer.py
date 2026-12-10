@@ -1,5 +1,7 @@
 """Bounded inputs for rechecking one committed OAD at a local read boundary."""
 
+from __future__ import annotations
+
 from dataclasses import dataclass, field
 
 import allocation as a

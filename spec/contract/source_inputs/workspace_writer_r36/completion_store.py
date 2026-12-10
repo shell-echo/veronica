@@ -1,5 +1,7 @@
 """Local application of one committed Workspace completion per owner."""
 
+from __future__ import annotations
+
 from dataclasses import asdict, dataclass, replace
 import json
 from pathlib import Path

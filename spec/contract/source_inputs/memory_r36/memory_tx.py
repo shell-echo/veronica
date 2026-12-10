@@ -1,4 +1,6 @@
 """Synthetic atomic Memory registry; bounded process durability profile only."""
+
+from __future__ import annotations
 import hashlib,json,sqlite3
 from dataclasses import dataclass
 class TxError(ValueError): pass

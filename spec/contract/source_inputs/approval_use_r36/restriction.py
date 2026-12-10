@@ -1,5 +1,7 @@
 """Private premises and receipts for an owner-local OAD restriction."""
 
+from __future__ import annotations
+
 from dataclasses import dataclass, field
 
 import allocation as a

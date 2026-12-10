@@ -137,11 +137,11 @@ class ContextMergeStore:
             admissions = admission
         else:
             return False
-        return all(
+        return len(admissions) == len(self._outboxes) and all(
             type(proof) is outbox.OutboxAdmission and type(proof.state) is str and proof.state == 'authorized'
             and self._selected_outbox(proof.entry) and proof.entry == expected
             and expected.route.authorization.identity != merge_authorization
-            for proof, expected in zip(admissions, self._outboxes, strict=True)
+            for proof, expected in zip(admissions, self._outboxes)
         )
 
     def _initialize(self, db):

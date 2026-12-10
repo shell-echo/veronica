@@ -1,5 +1,7 @@
 """Compare the endpoint observations for one scoped Workspace mutation."""
 
+from __future__ import annotations
+
 from dataclasses import dataclass
 
 from . import merge_admissions as admissions

@@ -1,5 +1,7 @@
 """Compare protected input premises for one r36 Workspace merge."""
 
+from __future__ import annotations
+
 from dataclasses import asdict, dataclass, field
 import hashlib
 import json

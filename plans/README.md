@@ -1,5 +1,8 @@
 # 实施切片计划索引
 
+[CT577 C4 全仓 `source_inputs/` Python 3.9 与 3.13 双版本运行基线统一](CT577_R36_C4_PYTHON_BASELINE_UNIFICATION.md)
+`in_progress`（阶段 C / C4 运行时基线统一）。消除 4 个目录的 Python 3.10+ 专属注解与 `zip(strict=True)` 依赖，实现全仓 26 目录双版 Python 实跑通过。
+
 [CT576 r36 全域 15 成员 / 60 ADR 双向 C2 收口核验与 125 条引文差集清零](CT576_R36_C2_FULL_DOMAIN_BIDIRECTIONAL_AUDIT.md)
 `accepted`（Repository C2 收口核验）。全量复算 15 成员 8,113 非空行、60 有效 ADR 与 19 张来源表，逐行清零 125 条差集并核验 5 项 R1→R2 传递影响。
 

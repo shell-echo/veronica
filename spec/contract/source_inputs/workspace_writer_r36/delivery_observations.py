@@ -39,9 +39,10 @@ class DeliveryObservationVerifier:
 
     def __init__(self, *, transport_cut, acknowledgement_cut, delivery_cut, read_observation):
         cuts = (transport_cut, acknowledgement_cut, delivery_cut)
-        if (not callable(read_observation) or any(not merge._ref(item, kind='SourceCut') for item in cuts)):
+        if (not callable(read_observation) or len(KINDS) != len(cuts)
+                or any(not merge._ref(item, kind='SourceCut') for item in cuts)):
             raise ValueError('workspace-delivery-observation-selection')
-        self._cuts = dict(zip(KINDS, cuts, strict=True))
+        self._cuts = dict(zip(KINDS, cuts))
         self._read = read_observation
 
     def verify(self, attempt):

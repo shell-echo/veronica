@@ -33,7 +33,8 @@ class OutboxDestinationTests(unittest.TestCase):
         self.context.store = self.open_context(create=True)
         self.assertEqual(self.context.install(self.context.store).state, 'installed')
         checkpoints = DeliveryCheckpointStore(self.context.path.with_name('checkpoints.sqlite'), create=True)
-        for name, entry in zip(('execution', 'resource'), self.outbox.routes, strict=True):
+        self.assertEqual(len(self.outbox.routes), 2)
+        for name, entry in zip(('execution', 'resource'), self.outbox.routes):
             path, options, destination, receiver = self.fixture.routes[name]
             path = path.with_name(name + '-two-destination-journal.sqlite')
             options = {**options, 'context': self.context.store, 'outbox_entry': entry, 'journal_identity': None,

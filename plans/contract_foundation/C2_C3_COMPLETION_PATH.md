@@ -1,5 +1,8 @@
 # C2/C3当前收口路径
 
+[CT587 C4 B13 数据处理、隐私访问、数据生命周期与导出治理规范实现（`data_handling_r36`）](../CT587_R36_C4_B13_DATA_HANDLING_PRIVACY_LIFECYCLE_EXPORT.md)
+`accepted`（阶段 C/D / B13 补齐）。新建第 22 个 `r36_canonical` 包 `spec/contract/source_inputs/data_handling_r36/`，严格按原 owner 分离建立 `DataHandlingStore`、`PrivacyAccessStore`、`DataLifecycleStore`、`ExportGovernanceStore` 四个独立 SQLite 权威存储（全部复用 `shared_store_r36.sqlite_tx`、自包含摘要封存验真与 `lineage_ref` 强绑定），迁移 B13 全部 4 项旧候选（`pending_c4_r36_migration` 34→30，总账 `38 core / 33 partial / 30 pending / 7 reference / 2 excluded`），并实证四权威协作及与 `observation_r36` 脱敏字段合流；双版 Python 28/28 OK，独立终审 0/0/0。下一步继续按首个业务闭环推进剩余 C4 缺失域（优先 `B00` 基础原语 / `B01` Lineage 升级 / `B05` Context）。
+
 [CT586 C4 B18 客户端执行观察与恢复派生视图（`observation_r36`）与四阶段首个业务闭环贯通](../CT586_R36_C4_B18_CLIENT_OBSERVATION_PROJECTOR.md)
 `accepted`（阶段 C/D / B18 补齐与四阶段闭环贯通）。新建第 21 个 `r36_canonical` 包 `spec/contract/source_inputs/observation_r36/`（只派生、零 SQLite 写入），将 B18 全部 10 项旧候选迁入规范 `r36`（`pending_c4_r36_migration` 44→34，总账 `34 core / 33 partial / 34 pending / 7 reference / 2 excluded`），基于 BP01 `_apply_step` 只读确定性重放实现整树观察、cut 重连、保护意图投影、可见性过滤与非结算 `ClientAckRecord`，端到端串联 `Admission → TwoTierGrant → ExecutionLifecycle → ClientObservation`；双版 Python 40/40 OK，独立终审 0/0/0。下一步继续按首个业务闭环推进剩余 C4 缺失域（优先 `B13` DataHandling / `B00` 基础原语 / `B05` Context）。
 

@@ -1,6 +1,6 @@
 # CT587 C4 B13 数据处理、隐私访问、数据生命周期与导出治理规范实现（`data_handling_r36`）
 
-`in_progress`（阶段 C/D / B13 补齐）。承接 [CT586 B18 `observation_r36`](CT586_R36_C4_B18_CLIENT_OBSERVATION_PROJECTOR.md)，依据 accepted r36 `member04`/`member06`（`BP03R2-001-R2`）与 [CONTRACT_DECLARATION.md](contract_foundation/CONTRACT_DECLARATION.md)（`A06` / `B13`），新建第 22 个 `r36_canonical` 包 `spec/contract/source_inputs/data_handling_r36/`，严格按原 owner 分离建立四个独立 SQLite 本地权威存储，迁移 B13 全部 4 项旧候选（`data_handling_v1`、`privacy_v1`、`lifecycle_v1`、`export_v1`，将全仓 `pending_c4_r36_migration` 从 34 降至 30）。
+`accepted`（阶段 C/D / B13 补齐）。承接 [CT586 B18 `observation_r36`](CT586_R36_C4_B18_CLIENT_OBSERVATION_PROJECTOR.md)，依据 accepted r36 `member04`/`member06`（`BP03R2-001-R2`）与 [CONTRACT_DECLARATION.md](contract_foundation/CONTRACT_DECLARATION.md)（`A06` / `B13`），新建第 22 个 `r36_canonical` 包 `spec/contract/source_inputs/data_handling_r36/`，严格按原 owner 分离建立四个独立 SQLite 本地权威存储，迁移 B13 全部 4 项旧候选（`data_handling_v1`、`privacy_v1`、`lifecycle_v1`、`export_v1`，将全仓 `pending_c4_r36_migration` 从 34 降至 30）。
 
 ## 范围与权威
 
@@ -54,4 +54,11 @@
 
 ## 偏差与剩余风险
 
-- 待实施与验收后记录。
+- **验证结果**：
+  - 双版本 Python（Apple Xcode CPython 3.9.6 与 `mise` CPython 3.13.16，`-B`）实跑 7 个受影响套件（`data_handling_r36.test_data_handling_stores`、`shared_store_r36` 2 套件、`contract_closure_r36` 3 套件、`observation_r36.test_observation_projector`），均 **28/28 OK**；
+  - `git diff --check` 0 告警，全部改动严格落入白名单；
+  - 独立只读审查首轮检出 `1 P1 / 2 P2 / 1 P3`（上游状态对象需自包含摘要封存并在消费端验真、四个存储 12 处入口强绑定 `lineage_ref == self._lineage.principal`、补齐关键负向回归测试、`ExportGovernanceStore._commit` `destination_ref` 冲突前置拦截）；全部修复后经独立复审确认 **P1=0, P2=0, P3=0**。
+- **偏差**：无范围偏差；`R36_C6_C7_PREFLIGHT_BASELINE.md` 仍保留 CT585 全 20 包基线，待后续集中刷新全 22+ 包基线。
+- **剩余风险**：
+  - `r34` 旧目录 `operation_payload_binding` 与 `projection_classification_binding` 仍保留 `r34_unique_pending_r36_upgrade`，待专门 OAD payload/projection 分类绑定切片升级收口；
+  - 全仓剩余 `pending_c4_r36_migration` 为 30 项；8,600 原父仍为 `open`，原案例仍为 `not_executed`，正式 C7 `ContractArtifactGate` 尚未执行。

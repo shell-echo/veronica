@@ -1,5 +1,8 @@
 # C2/C3当前收口路径
 
+[CT578 C4 抽取全仓共享受控 SQLite 事务与规范 JSON/摘要层（收债 F-12）](../CT578_R36_C4_SHARED_SQLITE_TRANSACTION_LAYER.md)
+`accepted`（阶段 C / C4 结构收债）。新建 `spec/contract/source_inputs/shared_store_r36/sqlite_tx.py` 并迁移 7 个核心 r36 SQLite 存储模块（联动 CT572–CT575 全部 4 个包），同时补齐 `test_content_safety_store.py` WAL 显式 `PRAGMA main.synchronous = FULL`；受影响套件双版 Python（3.9.6 / 3.13.16）各 250/250 全绿（核心 10 套件 68/68 + `workspace_writer_r36` 182/182），独立审查 P1/P2=0/0（4 项 P3 建议已吸收并复测）。下一步继续阶段 C 剩余结构收债与 110 候选归并，随后推进 C5–C7 收口。
+
 [CT577 C4 全仓 `source_inputs/` Python 3.9 与 3.13 双版本运行基线统一](../CT577_R36_C4_PYTHON_BASELINE_UNIFICATION.md)
 `accepted`（阶段 C / C4 运行时基线统一）。为 12 个模块补齐 `from __future__ import annotations` 并改造 3 处 `zip(strict=True)`，全仓 26 目录 310 个 `.py` 文件 Python 3.10+ AST 不兼容清零；`approval_use_r36`（128/128）与 `provider_r36`（178/178）双版全绿，`workspace_writer_r36`（Py3.13 182/182）全绿，独立终审 P1/P2=0/0（3 项宿主环境/旧 libsqlite3 差异已记录）。下一步推进 CT578（抽取共享 SQLite/规范 JSON 层，关闭 F-12）。
 

@@ -359,11 +359,10 @@ class FreezeDecisionStore:
             db,
             self._binding,
             max_record=MAX_RECORD,
-            max_events=MAX_EVENTS,
+            max_events=MAX_EVENTS + 1,
             binding_reason='freeze-decision-store-binding',
             record_size_reason='freeze-decision-record-size',
             history_count_reason='freeze-decision-history-count',
-            event_limit=MAX_EVENTS + 2,
             check_tables=False,
         )
         stored = [binding_row]

@@ -57,22 +57,25 @@ class SharedSqliteTxTest(unittest.TestCase):
             self.assertEqual(events, [(1, 'req-1', b'ev-1')])
             self.assertEqual(outbox, [(1, b'msg-1')])
 
-    def test_open_uri_transaction_open_reason_and_journal_rejection(self):
+    def test_open_uri_transaction_open_reason_and_durability_guards(self):
         with tempfile.TemporaryDirectory() as folder:
             missing_uri = (Path(folder) / 'does-not-exist.sqlite').resolve().as_uri()
             with self.assertRaisesRegex(ValueError, 'custom-open'):
                 with open_uri_transaction(missing_uri, write=False, open_reason='custom-open'):
                     pass
 
-            db_path = Path(folder) / 'off-journal.sqlite'
-            conn = sqlite3.connect(str(db_path), isolation_level=None)
-            try:
-                conn.execute('CREATE TABLE t (id INTEGER)')
-            finally:
-                conn.close()
+            with self.assertRaisesRegex(ValueError, 'sqlite-store-mode'):
+                with open_uri_transaction(missing_uri, write=False, create=True):
+                    pass
 
-            uri = db_path.resolve().as_uri()
-            # Setting set_synchronous=False on a WAL database under macOS default NORMAL should fail durability
+            with self.assertRaisesRegex(ValueError, 'sqlite-store-read-statement'):
+                with open_uri_transaction(missing_uri, write=False, read_statement='BEGIN EXCLUSIVE'):
+                    pass
+
+            with self.assertRaisesRegex(ValueError, 'sqlite-store-busy-timeout'):
+                with open_uri_transaction(missing_uri, write=False, busy_timeout_ms=True):
+                    pass
+
             wal_path = Path(folder) / 'wal-default.sqlite'
             wconn = sqlite3.connect(str(wal_path), isolation_level=None)
             try:
@@ -100,6 +103,10 @@ class SharedSqliteTxTest(unittest.TestCase):
             check_synchronous=True,
         ):
             conn.execute('CREATE TABLE t (id INTEGER)')
+
+        with self.assertRaisesRegex(ValueError, 'sqlite-store-memory-journal-policy'):
+            with existing_conn_transaction(conn, write=False, allow_memory_journal='invalid-policy'):
+                pass
 
         with self.assertRaisesRegex(ValueError, 'journal-err'):
             with existing_conn_transaction(
@@ -136,7 +143,7 @@ class SharedSqliteTxTest(unittest.TestCase):
         finally:
             conn.execute('ROLLBACK')
 
-    def test_load_event_outbox_rows_rejects_extra_table_and_oversize(self):
+    def test_load_event_outbox_rows_rejects_extra_table_oversize_and_count(self):
         with tempfile.TemporaryDirectory() as folder:
             uri = (Path(folder) / 'tables.sqlite').resolve().as_uri()
             binding = canonical_json({'scope': 'tables'})
@@ -151,6 +158,42 @@ class SharedSqliteTxTest(unittest.TestCase):
                         binding,
                         max_record=64,
                         max_events=4,
+                        tables_reason='extra-tables',
+                        binding_reason='bad-binding',
+                        record_size_reason='bad-size',
+                        history_count_reason='bad-count',
+                    )
+
+            with open_uri_transaction(uri, write=True) as db:
+                db.execute('DROP TABLE main.unexpected')
+                db.execute('INSERT INTO main.events VALUES (1, ?, ?)', ('r1', b'x' * 65))
+                db.execute('INSERT INTO main.outbox VALUES (1, ?)', (b'm1',))
+
+            with open_uri_transaction(uri, write=False) as db:
+                with self.assertRaisesRegex(ValueError, 'bad-size'):
+                    load_event_outbox_rows(
+                        db,
+                        binding,
+                        max_record=64,
+                        max_events=4,
+                        tables_reason='extra-tables',
+                        binding_reason='bad-binding',
+                        record_size_reason='bad-size',
+                        history_count_reason='bad-count',
+                    )
+
+            with open_uri_transaction(uri, write=True) as db:
+                db.execute('UPDATE main.events SET content = ? WHERE sequence = 1', (b'ok',))
+                db.execute('INSERT INTO main.events VALUES (2, ?, ?)', ('r2', b'ok2'))
+                db.execute('INSERT INTO main.outbox VALUES (2, ?)', (b'm2',))
+
+            with open_uri_transaction(uri, write=False) as db:
+                with self.assertRaisesRegex(ValueError, 'bad-count'):
+                    load_event_outbox_rows(
+                        db,
+                        binding,
+                        max_record=64,
+                        max_events=1,
                         tables_reason='extra-tables',
                         binding_reason='bad-binding',
                         record_size_reason='bad-size',

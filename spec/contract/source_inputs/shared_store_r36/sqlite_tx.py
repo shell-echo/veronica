@@ -48,6 +48,10 @@ def open_uri_transaction(
     timeout=None,
 ):
     """Open a URI-backed SQLite connection with isolation, durability, and rollback guards."""
+    _require(not (create and not write), 'sqlite-store-mode')
+    _require(read_statement in ('BEGIN', 'BEGIN DEFERRED'), 'sqlite-store-read-statement')
+    if busy_timeout_ms is not None:
+        _require(type(busy_timeout_ms) is int and busy_timeout_ms >= 0, 'sqlite-store-busy-timeout')
     mode = 'rwc' if create else ('rw' if write else 'ro')
     connect_kwargs = {'uri': True, 'isolation_level': None}
     if timeout is not None:
@@ -109,6 +113,7 @@ def existing_conn_transaction(
     check_synchronous=True,
 ):
     """Run a guarded transaction on an existing autocommit SQLite connection."""
+    _require(allow_memory_journal in ('never', 'memory_only', 'always'), 'sqlite-store-memory-journal-policy')
     _require(db.isolation_level is None and not db.in_transaction, tx_reason)
     _require(db.execute('PRAGMA read_uncommitted').fetchone() == (0,), isolation_reason)
     db.execute('BEGIN IMMEDIATE' if write else 'BEGIN')
@@ -161,7 +166,6 @@ def load_event_outbox_rows(
     record_size_reason,
     history_count_reason,
     tables_reason=None,
-    event_limit=None,
     check_tables=True,
 ):
     """Verify table set, binding row, record blob sizes, and return bounded (binding, events, outbox)."""
@@ -184,15 +188,13 @@ def load_event_outbox_rows(
         ).fetchone(),
         record_size_reason,
     )
-    fetch_limit = (max_events + 1) if event_limit is None else event_limit
-    max_allowed = max_events if event_limit is None else (event_limit - 1)
     events = db.execute(
         'SELECT sequence, request, content FROM main.events ORDER BY sequence LIMIT ?',
-        (fetch_limit,),
+        (max_events + 1,),
     ).fetchall()
     outbox = db.execute(
         'SELECT sequence, message FROM main.outbox ORDER BY sequence LIMIT ?',
-        (fetch_limit,),
+        (max_events + 1,),
     ).fetchall()
-    _require(len(events) == len(outbox) <= max_allowed, history_count_reason)
+    _require(len(events) == len(outbox) <= max_events, history_count_reason)
     return stored[0], events, outbox

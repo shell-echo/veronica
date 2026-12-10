@@ -26,6 +26,7 @@ from .subject import digest_bytes
 FORMAT = 'r36-kernel-freeze-decision-fixture-v1'
 ISSUE_PURPOSE = 'kernel-freeze-decision-issuance'
 HISTORY_PURPOSE = 'kernel-freeze-decision-history'
+PUBLICATION_READ_PURPOSE = 'kernel-freeze-publication-read'
 REVOKE_PURPOSE = 'kernel-freeze-revocation'
 USE_PURPOSE = 'kernel-freeze-current-use'
 MAX_EVENTS = 128
@@ -132,6 +133,17 @@ class RevocationReceipt:
     reference: Ref
     command: RevokeCommand
     publication: bytes
+
+
+@dataclass(frozen=True)
+class PublicationIntent:
+    reference: Ref
+    kind: str
+    kernel: Ref
+    decision: Ref
+    payload: bytes
+    activations: tuple = field(default=(), init=False)
+    domain_operation_granted: bool = field(default=False, init=False)
 
 
 @dataclass(frozen=True)
@@ -585,3 +597,28 @@ class FreezeDecisionStore:
             _require(problem is None, problem)
             return FreezeReceipt(receipt.reference, command, receipt.policy_observation, receipt.authorization,
                                  receipt.publication, True)
+
+    def read_publication(self, *, command, expected, frame, reader, lineage, now, verify):
+        """Read one committed publication or invalidation intent under protected proof."""
+        revoked = type(command) is RevokeCommand
+        if revoked:
+            self._revoke_scope(command)
+            expected_identity = command.revocation_identity
+        else:
+            self._command_scope(command)
+            expected_identity = command.decision_identity
+        _require(_owned(expected) and expected.identity == expected_identity
+                 and _ref(reader) and _ref(lineage) and _tick(now), 'freeze-publication-read-selection')
+        _require(now >= command.issued_at, 'freeze-publication-read-time')
+        _verify_proof(frame, expected, 'freeze-decision-publication', command.authority, command,
+                      reader=reader, lineage=lineage, now=now, purpose=PUBLICATION_READ_PURPOSE, verify=verify)
+        with self._transaction() as db:
+            _, receipts, _, _, history_refs, _ = self._history(db)
+            receipt = receipts.get(command.request)
+            _require(receipt is not None and receipt.command == command and receipt.reference == expected,
+                     'freeze-publication-read-selection')
+            problem = _frame_consistency_problem((frame,), history_refs, now=now, prefix='freeze-publication')
+            _require(problem is None, problem)
+            kind = 'kernel-freeze-decision-revoked' if revoked else 'kernel-freeze-decision-recorded'
+            decision = command.expected_previous if revoked else receipt.reference
+            return PublicationIntent(receipt.reference, kind, command.kernel, decision, receipt.publication)

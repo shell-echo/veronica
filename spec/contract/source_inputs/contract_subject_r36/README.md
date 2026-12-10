@@ -421,3 +421,18 @@ active freeze decision can still be directly succeeded with its exact current
 reference and current authorization.
 [CT563](../../../../plans/CT563_R36_KERNEL_FREEZE_REVOCATION.md) ·
 [CT564](../../../../plans/CT564_R36_KERNEL_FREEZE_HISTORY_CONSISTENCY.md)
+
+`kernel_freeze_publication.py` connects the committed BP05 outbox intent to an
+independent BP04 `FreezePublicationStore` and an independent BP02
+`FreezeActivationConsumerStore`. `FreezeDecisionStore.read_publication` serves
+persisted freeze and revocation intents under protected proof without mutating
+BP05 state. BP04 publishes with its own SQLite journal and keeps `bp02_applied`
+false. BP02 consumes only from BP04 protected delivery reads, enforces empty
+targets, exact expected head, idempotent replay, revocation invalidation, and
+never creates operation authorization, Module admission, or production grants.
+
+```sh
+python3 -B -m unittest contract_subject_r36.test_kernel_freeze_publication
+```
+
+[CT569](../../../../plans/CT569_R36_KERNEL_FREEZE_PUBLICATION_AND_CONSUMPTION.md)

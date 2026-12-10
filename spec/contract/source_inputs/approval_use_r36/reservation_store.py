@@ -2,12 +2,18 @@
 
 from __future__ import annotations
 
-from contextlib import contextmanager
 from dataclasses import asdict, dataclass, field, replace
 import hashlib
 import json
+from pathlib import Path
 import re
 import sqlite3
+import sys
+
+_SOURCE_INPUTS = str(Path(__file__).resolve().parents[1])
+if _SOURCE_INPUTS not in sys.path:
+    sys.path.insert(0, _SOURCE_INPUTS)
+from shared_store_r36.sqlite_tx import existing_conn_transaction
 
 import allocation as a
 import consumption as c
@@ -443,27 +449,19 @@ class ReservationStore:
             _need(history[-1] == checkpoint, 'independent-recovery-checkpoint')
         self._observed_checkpoint = checkpoint
 
-    @contextmanager
     def _transaction(self, *, write):
-        db = self.connection
-        _need(db.isolation_level is None and not db.in_transaction, 'connection-transaction')
-        _need(db.execute('PRAGMA read_uncommitted').fetchone() == (0,), 'unsafe-isolation')
-        db.execute('BEGIN IMMEDIATE' if write else 'BEGIN')
-        try:
-            _need(db.execute('PRAGMA main.synchronous').fetchone()[0] in (2, 3), 'unsafe-synchronous')
-            mode = db.execute('PRAGMA main.journal_mode').fetchone()[0]
-            path = next(row[2] for row in db.execute('PRAGMA database_list') if row[1] == 'main')
-            _need(mode in ('delete', 'truncate', 'persist', 'wal')
-                  or (mode == 'memory' and not path), 'unsafe-journal')
-            yield
-            db.execute('COMMIT')
-        except BaseException:
-            if db.in_transaction:
-                try:
-                    db.execute('ROLLBACK')
-                except sqlite3.Error:
-                    pass
-            raise
+        return existing_conn_transaction(
+            self.connection,
+            write=write,
+            tx_reason='connection-transaction',
+            isolation_reason='unsafe-isolation',
+            journal_reason='unsafe-journal',
+            synchronous_reason='unsafe-synchronous',
+            allow_memory_journal='memory_only',
+            check_synchronous=True,
+            check_durability_on_read=True,
+            synchronous_first=True,
+        )
 
     def _initialize(self):
         db = self.connection

@@ -3,10 +3,16 @@
 SQLite state is private implementation data. Independent checkpoint authenticity,
 actual writer exclusion, authority and operation admission remain external inputs.
 """
-from contextlib import contextmanager
 from dataclasses import dataclass, field
+from pathlib import Path
 import re
 import sqlite3
+import sys
+
+_SOURCE_INPUTS = str(Path(__file__).resolve().parents[1])
+if _SOURCE_INPUTS not in sys.path:
+    sys.path.insert(0, _SOURCE_INPUTS)
+from shared_store_r36.sqlite_tx import existing_conn_transaction
 
 import native as n
 
@@ -120,23 +126,19 @@ class LocalStore:
             checkpoint, _ = self._snapshot()
             need(checkpoint == expected_checkpoint, 'independent-recovery-checkpoint')
 
-    @contextmanager
     def transaction(self, *, write=False):
-        db = self.connection
-        need(db.isolation_level is None and not db.in_transaction, 'connection-transaction')
-        need(db.execute('PRAGMA read_uncommitted').fetchone() == (0,), 'unsafe-isolation')
-        need(db.execute('PRAGMA main.synchronous').fetchone()[0] in (2, 3), 'unsafe-synchronous')
-        mode = db.execute('PRAGMA main.journal_mode').fetchone()[0]
-        main = next(row for row in db.execute('PRAGMA database_list') if row[1] == 'main')
-        need(mode in ('delete', 'truncate', 'persist', 'wal') or (mode == 'memory' and main[2] == ''), 'unsafe-journal')
-        db.execute('BEGIN IMMEDIATE' if write else 'BEGIN')
-        try:
-            yield
-            db.execute('COMMIT')
-        except BaseException:
-            if db.in_transaction:
-                db.execute('ROLLBACK')
-            raise
+        return existing_conn_transaction(
+            self.connection,
+            write=write,
+            tx_reason='connection-transaction',
+            isolation_reason='unsafe-isolation',
+            journal_reason='unsafe-journal',
+            synchronous_reason='unsafe-synchronous',
+            allow_memory_journal='memory_only',
+            check_synchronous=True,
+            check_durability_on_read=True,
+            synchronous_first=True,
+        )
 
     def _snapshot(self):
         db = self.connection

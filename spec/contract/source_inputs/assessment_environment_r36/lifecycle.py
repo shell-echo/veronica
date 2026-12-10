@@ -1,12 +1,12 @@
 """Owner-local SQLite fixture for a BP05 environment lifecycle."""
 
-from contextlib import contextmanager
 from dataclasses import asdict, dataclass, replace
 import json
 import sqlite3
 from typing import Optional
 
 from evidence_trust_r36.model import DIGEST, Ref, _ref
+from shared_store_r36.sqlite_tx import existing_conn_transaction
 
 from .declaration import (
     CLAIM_TYPES, ENVIRONMENT_OWNER, Claim, CutDescription, EnvironmentRevision, Gap,
@@ -192,25 +192,19 @@ class EnvironmentStore:
         )''')
         db.execute('INSERT INTO main.environment_binding VALUES (1, ?, 0, NULL)', (self._binding,))
 
-    @contextmanager
     def _transaction(self, *, write):
-        db = self._db
-        _require(db.isolation_level is None and not db.in_transaction, 'environment-store-transaction')
-        _require(db.execute('PRAGMA read_uncommitted').fetchone() == (0,), 'environment-store-isolation')
-        if write:
-            _require(db.execute('PRAGMA main.synchronous').fetchone()[0] in (2, 3), 'environment-store-synchronous')
-            mode, = db.execute('PRAGMA main.journal_mode').fetchone()
-            file = next(row[2] for row in db.execute('PRAGMA database_list') if row[1] == 'main')
-            _require(mode in ('delete', 'truncate', 'persist', 'wal') or (mode == 'memory' and not file),
-                     'environment-store-journal')
-        db.execute('BEGIN IMMEDIATE' if write else 'BEGIN')
-        try:
-            yield
-            db.execute('COMMIT')
-        except BaseException:
-            if db.in_transaction:
-                db.execute('ROLLBACK')
-            raise
+        return existing_conn_transaction(
+            self._db,
+            write=write,
+            tx_reason='environment-store-transaction',
+            isolation_reason='environment-store-isolation',
+            journal_reason='environment-store-journal',
+            synchronous_reason='environment-store-synchronous',
+            allow_memory_journal='memory_only',
+            check_synchronous=True,
+            check_durability_on_read=False,
+            synchronous_first=True,
+        )
 
     def _encode(self, change, authorization):
         _require(type(change) is Change and _identity(change.request) and _valid_tick(change.observed_at)

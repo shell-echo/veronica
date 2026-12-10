@@ -1,5 +1,8 @@
 # 实施切片计划索引
 
+[CT580 C4 全仓 18 个规范 `*_r36` 包 SQLite 事务层 100% 统一与裸事务禁止护栏（收尾 F-12）](CT580_R36_C4_COMPLETE_SQLITE_TX_UNIFICATION.md)
+`in_progress`（阶段 C / C4 结构收债收尾）。迁移剩余 6 个 `r36_canonical` SQLite 模块至 `shared_store_r36.sqlite_tx`，并固化全仓 18 个规范 `*_r36` 包零裸写 `BEGIN` 事务的机器护栏。
+
 [CT579 C4 110 个旧候选与 27 个 `source_inputs/` 唯一现行实现选定与机器自检](CT579_R36_C4_CANDIDATE_CONSOLIDATION_AND_SELECTION.md)
 `accepted`（阶段 C / C4 唯一现行实现选定）。建立 110 候选选定总账（`28 core / 28 partial / 45 pending / 7 reference / 2 excluded`）与 27 `source_inputs/` 分层清单（`18 r36_canonical / 1 r36_superseded / 3 r34_superseded / 5 r34_pending`），双版 Python AST/隔离自检 8/8 OK，独立审查 P1/P2=0/0。
 

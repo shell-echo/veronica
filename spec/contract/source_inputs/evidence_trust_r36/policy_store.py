@@ -2,12 +2,12 @@
 
 from __future__ import annotations
 
-from contextlib import contextmanager
 from dataclasses import asdict, dataclass, field
 import hashlib
 import json
 import sqlite3
 
+from shared_store_r36.sqlite_tx import existing_conn_transaction
 from .model import DIGEST, OWNER, Ref, TrustPolicy, _policy, _ref, _token
 
 
@@ -93,29 +93,20 @@ class PolicyStore:
                 db.execute('INSERT INTO main.binding VALUES (?, ?, ?, ?, ?, ?, ?)', self._binding)
             self._history()
 
-    @contextmanager
     def _transaction(self, *, write):
-        db = self._db
-        _require(db.isolation_level is None and not db.in_transaction, 'policy-store-transaction')
-        _require(db.execute('PRAGMA read_uncommitted').fetchone() == (0,), 'policy-store-isolation')
-        db.execute('BEGIN IMMEDIATE' if write else 'BEGIN')
-        try:
-            if write:
-                mode, = db.execute('PRAGMA main.journal_mode').fetchone()
-                path = next(row[2] for row in db.execute('PRAGMA database_list') if row[1] == 'main')
-                _require(mode in ('delete', 'truncate', 'persist', 'wal') or (mode == 'memory' and not path),
-                         'policy-store-journal')
-                _require(not path or db.execute('PRAGMA main.synchronous').fetchone()[0] in (2, 3),
-                         'policy-store-durability')
-            yield
-            db.execute('COMMIT')
-        except BaseException:
-            if db.in_transaction:
-                try:
-                    db.execute('ROLLBACK')
-                except sqlite3.Error:
-                    pass
-            raise
+        return existing_conn_transaction(
+            self._db,
+            write=write,
+            tx_reason='policy-store-transaction',
+            isolation_reason='policy-store-isolation',
+            journal_reason='policy-store-journal',
+            synchronous_reason='policy-store-durability',
+            allow_memory_journal='memory_only',
+            check_synchronous=True,
+            check_durability_on_read=False,
+            synchronous_first=False,
+            check_synchronous_on_memory=False,
+        )
 
     def _encode(self, change):
         _require(type(change) is Change and _token(change.request) and _policy(change.policy)

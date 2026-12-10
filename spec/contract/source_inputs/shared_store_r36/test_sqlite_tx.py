@@ -128,6 +128,28 @@ class SharedSqliteTxTest(unittest.TestCase):
             ):
                 pass
 
+        with self.assertRaisesRegex(ValueError, 'sync-err'):
+            with existing_conn_transaction(
+                conn,
+                write=False,
+                synchronous_reason='sync-err',
+                journal_reason='journal-err',
+                allow_memory_journal='never',
+                check_durability_on_read=True,
+                synchronous_first=True,
+            ):
+                pass
+
+        with existing_conn_transaction(
+            conn,
+            write=True,
+            synchronous_reason='sync-err',
+            allow_memory_journal='memory_only',
+            check_synchronous=True,
+            check_synchronous_on_memory=False,
+        ):
+            pass
+
         conn.execute('PRAGMA main.synchronous = FULL')
         conn.execute('PRAGMA read_uncommitted = 1')
         with self.assertRaisesRegex(ValueError, 'iso-err'):

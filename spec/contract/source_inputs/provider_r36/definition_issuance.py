@@ -1,10 +1,16 @@
 """Finite owner-local issuance and recovery for one Provider definition key."""
 
-from contextlib import contextmanager
 from dataclasses import dataclass, field, replace
 import json
+from pathlib import Path
 import re
 import sqlite3
+import sys
+
+_SOURCE_INPUTS = str(Path(__file__).resolve().parents[1])
+if _SOURCE_INPUTS not in sys.path:
+    sys.path.insert(0, _SOURCE_INPUTS)
+from shared_store_r36.sqlite_tx import existing_conn_transaction
 
 import provider
 
@@ -102,25 +108,19 @@ class _LocalIssuanceStore:
                 self._initialize()
             self._snapshot()
 
-    @contextmanager
     def _transaction(self, *, write):
-        db = self.connection
-        provider.need(db.isolation_level is None and not db.in_transaction, 'definition-transaction')
-        provider.need(db.execute('PRAGMA read_uncommitted').fetchone() == (0,), 'definition-isolation')
-        provider.need(db.execute('PRAGMA main.synchronous').fetchone()[0] in (2, 3),
-                      'definition-synchronous')
-        mode = db.execute('PRAGMA main.journal_mode').fetchone()[0]
-        main_file = next(row[2] for row in db.execute('PRAGMA database_list') if row[1] == 'main')
-        provider.need(mode in ('delete', 'truncate', 'persist', 'wal')
-                      or (mode == 'memory' and not main_file), 'definition-journal')
-        db.execute('BEGIN IMMEDIATE' if write else 'BEGIN')
-        try:
-            yield
-            db.execute('COMMIT')
-        except BaseException:
-            if db.in_transaction:
-                db.execute('ROLLBACK')
-            raise
+        return existing_conn_transaction(
+            self.connection,
+            write=write,
+            tx_reason='definition-transaction',
+            isolation_reason='definition-isolation',
+            journal_reason='definition-journal',
+            synchronous_reason='definition-synchronous',
+            allow_memory_journal='memory_only',
+            check_synchronous=True,
+            check_durability_on_read=True,
+            synchronous_first=True,
+        )
 
     def _initialize(self):
         db = self.connection

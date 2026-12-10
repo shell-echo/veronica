@@ -111,6 +111,9 @@ def existing_conn_transaction(
     synchronous_reason='sqlite-store-synchronous',
     allow_memory_journal='never',
     check_synchronous=True,
+    check_durability_on_read=False,
+    synchronous_first=False,
+    check_synchronous_on_memory=True,
 ):
     """Run a guarded transaction on an existing autocommit SQLite connection."""
     _require(allow_memory_journal in ('never', 'memory_only', 'always'), 'sqlite-store-memory-journal-policy')
@@ -118,22 +121,36 @@ def existing_conn_transaction(
     _require(db.execute('PRAGMA read_uncommitted').fetchone() == (0,), isolation_reason)
     db.execute('BEGIN IMMEDIATE' if write else 'BEGIN')
     try:
-        if write:
-            mode_row = db.execute('PRAGMA main.journal_mode').fetchone()
-            mode = '' if mode_row is None else str(mode_row[0]).lower()
-            if mode in DURABLE_JOURNAL_MODES:
-                journal_ok = True
-            elif mode == 'memory' and allow_memory_journal == 'always':
-                journal_ok = True
-            elif mode == 'memory' and allow_memory_journal == 'memory_only':
-                filename = next(r[2] for r in db.execute('PRAGMA database_list') if r[1] == 'main')
-                journal_ok = not filename
-            else:
-                journal_ok = False
-            _require(journal_ok, journal_reason)
-            if check_synchronous:
+        if write or check_durability_on_read:
+            filename = next(r[2] for r in db.execute('PRAGMA database_list') if r[1] == 'main')
+
+            def _check_journal():
+                mode_row = db.execute('PRAGMA main.journal_mode').fetchone()
+                mode = '' if mode_row is None else str(mode_row[0]).lower()
+                if mode in DURABLE_JOURNAL_MODES:
+                    journal_ok = True
+                elif mode == 'memory' and allow_memory_journal == 'always':
+                    journal_ok = True
+                elif mode == 'memory' and allow_memory_journal == 'memory_only':
+                    journal_ok = not filename
+                else:
+                    journal_ok = False
+                _require(journal_ok, journal_reason)
+
+            def _check_sync():
+                if not check_synchronous:
+                    return
+                if not check_synchronous_on_memory and not filename:
+                    return
                 sync_row = db.execute('PRAGMA main.synchronous').fetchone()
                 _require(sync_row is not None and sync_row[0] in (2, 3), synchronous_reason)
+
+            if synchronous_first:
+                _check_sync()
+                _check_journal()
+            else:
+                _check_journal()
+                _check_sync()
         yield db
         db.execute('COMMIT')
     except BaseException:

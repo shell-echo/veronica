@@ -180,6 +180,30 @@ class C4SelectionIntegrityTest(unittest.TestCase):
                                     issues.append(f'{py_file}: PEP604 union annotation without future annotations')
         self.assertEqual(issues, [])
 
+    def test_canonical_r36_packages_have_no_raw_sqlite_begin(self):
+        rows = _load_csv(SOURCE_INVENTORY_CSV)
+        canonical_r36 = [row['module'] for row in rows if row['tier'] == 'r36_canonical']
+        allowed = (SOURCE_INPUTS_DIR / 'shared_store_r36/sqlite_tx.py').resolve()
+        violations = []
+        for pkg in canonical_r36:
+            for py_file in (SOURCE_INPUTS_DIR / pkg).rglob('*.py'):
+                if py_file.name.startswith('test_') or py_file.resolve() == allowed:
+                    continue
+                tree = ast.parse(py_file.read_text(encoding='utf-8'), filename=str(py_file))
+                for node in ast.walk(tree):
+                    if (
+                        isinstance(node, ast.Call)
+                        and isinstance(node.func, ast.Attribute)
+                        and node.func.attr == 'execute'
+                        and node.args
+                    ):
+                        for sub in ast.walk(node.args[0]):
+                            if isinstance(sub, ast.Constant) and type(sub.value) is str:
+                                sql = sub.value.strip().upper()
+                                if sql == 'BEGIN' or sql.startswith('BEGIN '):
+                                    violations.append(f'{py_file}:L{node.lineno}: {sub.value!r}')
+        self.assertEqual(violations, [])
+
 
 if __name__ == '__main__':
     unittest.main()

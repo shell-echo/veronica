@@ -1,5 +1,8 @@
 # C2/C3当前收口路径
 
+[CT570 r36 C2/C3 全域收口缺口总账与后续切片路线](../CT570_R36_C2_C3_CLOSEOUT_GAP_LEDGER.md)
+`accepted`（Repository 收口规划）。核 15 成员/60 ADR、21 模块（148 生产/26,798 行/150 测试/13 写事务/4 个 Py3.10+ 目录）与首个业务闭环 8 项靶子缺口；按阶段 A 优先推进 CT571（F01 WorkOrder/AgentRun）、CT572（F04 用量账务）与 CT573（F07 资源清理）。 [收口缺口总账](R36_C2_C3_CLOSEOUT_GAP_LEDGER.md)
+
 [CT569 r36 冻结决定的 BP04 受保护发布与 BP02 消费](../CT569_R36_KERNEL_FREEZE_PUBLICATION_AND_CONSUMPTION.md)
 `accepted`（有限 C3）。核 BP05 受保护发布意图读取、BP04 独立发布流与 BP02 精确空目标消费、幂等、撤回及回滚恢复。后继核冻结后正式 Module 准入、部署资格与生产批准链。
 

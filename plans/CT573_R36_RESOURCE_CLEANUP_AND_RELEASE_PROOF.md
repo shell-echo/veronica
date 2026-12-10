@@ -1,6 +1,6 @@
 # CT573 r36 F07 资源清理、受授权执行、独立释放证据与未知清理阻复用
 
-`in_progress`（有限 C3）。承接 [CT570 收口缺口总账](contract_foundation/R36_C2_C3_CLOSEOUT_GAP_LEDGER.md) 阶段 A 第三项空白（G6，`member08` 资源清理执行与结算在 `spec/contract/source_inputs/` 当前为 0 文件空白），在 `spec/contract/source_inputs/resource_cleanup_r36/` 建立 BP04 `Resource Lifecycle Authority` 与 `Dispatch Reliability Authority` 两个独立本地 SQLite 存储，覆盖负向清理生命周期、独立 `CleanupExecutorBinding` 发行、两阶段 BP03 授权分隔、唯一 `CleanupExecutionAdmission`、单次派发意图与观察记录、独立充分释放证据对账、义务结算及未知清理阻断作用域复用。
+`accepted`（有限 C3）。承接 [CT570 收口缺口总账](contract_foundation/R36_C2_C3_CLOSEOUT_GAP_LEDGER.md) 阶段 A 第三项空白（G6，`member08` 资源清理执行与结算在 `spec/contract/source_inputs/` 当前为 0 文件空白），在 `spec/contract/source_inputs/resource_cleanup_r36/` 建立 BP04 `Resource Lifecycle Authority` 与 `Dispatch Reliability Authority` 两个独立本地 SQLite 存储，覆盖负向清理生命周期、独立 `CleanupExecutorBinding` 发行、两阶段 BP03 授权分隔、唯一 `CleanupExecutionAdmission`、单次派发意图与观察记录、独立充分释放证据对账、义务结算及未知清理阻断作用域复用。
 
 ## 范围与权威
 
@@ -52,6 +52,17 @@
 
 原父为 `open`，原案例为 `not_executed`。
 
+## 验证与独立审查记录
+
+- **双版 Python 实跑（2026-12-10）**：
+  - CPython 3.9.6：`python3 -B -m unittest -v resource_cleanup_r36.test_cleanup_store evidence_trust_r36.test_authenticated_inline` -> `12/12 OK`（3 组 CT573 测试 + 9 项共享内联证据回归）。
+  - CPython 3.13.16：`mise exec python@3.13.16 -- python3 -B -m unittest -v resource_cleanup_r36.test_cleanup_store evidence_trust_r36.test_authenticated_inline` -> `12/12 OK`。
+- **Git 检查**：`git diff --check` 无空白/换行问题；全部修改严格落入白名单；新增相对链接已核验。
+- **独立只读审查**：未参与实现的 `CT573 Independent Reviewer` 首轮发现 `P1=0, P2=3, P3=3`（`CleanupDispatchStore` 未对 `admission_ref` 去重、相反物理观察静默覆盖、未预保留 `'lifecycle-head'` 身份及 3 项语义收紧/对称测试盲区）；逐项修复并补测后复审结果 `P1=0, P2=0, P3=0`，满足验收条件。
+
 ## 偏差与剩余风险
 
-- 待实施与验收后记录。
+- **偏差**：无超出范围的偏差；在独立审查建议下新增 `conflicting_observations` 粘性标记、`claimed_admissions` 与 `bound_attempts` 去重集合并预保留 `'lifecycle-head'` 身份，均在白名单与 r36 `member08` 规范范围内。
+- **剩余风险**：
+  1. 阶段 A 主体三项（CT571 F01、CT572 F04、CT573 F07）均已落地；阶段 A 剩余两项专项子片为 r36 BP03 两级 Grant 发行/收缩事务（G1 BP03 侧）与 Artifact 资格消费（G3 产物侧）。
+  2. 本地 SQLite 与 HMAC 合成证据不替代正式 ContractArtifactGate、目标环境物理端点 fence/清理实证或原父关闭；原父仍为 `open`，原案例仍为 `not_executed`。

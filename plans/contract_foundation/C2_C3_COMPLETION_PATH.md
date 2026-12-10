@@ -1,5 +1,8 @@
 # C2/C3当前收口路径
 
+[CT573 r36 F07 资源清理、受授权执行、独立释放证据与未知清理阻复用](../CT573_R36_RESOURCE_CLEANUP_AND_RELEASE_PROOF.md)
+`accepted`（有限 C3）。建 BP04 Resource Lifecycle 与 Dispatch Reliability 双独立 SQLite 存储，关闭 `member08` 清理执行空白；覆盖两阶段 BP03 授权、Binding/Admission 分离事务、单次派发与 `admission_ref` 唯一认领、冲突物理观察粘性保留、充分释放证据对账与未知清理阻复用；双版 Python 12/12 OK，独立终审 0/0/0。后继补齐阶段 A 剩余两项专项子片（r36 BP03 两级 Grant 发行/收缩与 Artifact 资格消费）后转入阶段 B/C。
+
 [CT572 r36 F04 技术用量、冲正、Budget 与 Settlement 独立存储](../CT572_R36_TECHNICAL_USAGE_BUDGET_AND_SETTLEMENT.md)
 `accepted`（有限 C3）。建 BP03R1 Usage/Budget/Settlement 三个独立 SQLite 存储与 BP04 原子应用边界，覆盖 `member05` 全部 15 项必测失败义务、未知派发阻断释放、等待窗到期不将未知转零及非商业写边界；双版 Python 14/14 OK，独立终审 0/0/0。后继按阶段 A 推进 CT573（F07 资源清理与释放证据）。
 

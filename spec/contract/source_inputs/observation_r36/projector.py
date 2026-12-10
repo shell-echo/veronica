@@ -2,19 +2,23 @@
 
 from __future__ import annotations
 
-from dataclasses import asdict, dataclass, field
-import json
+from dataclasses import asdict, dataclass, field, replace
 from typing import Optional
 
 from evidence_trust_r36.model import Ref, _ref, _token
 from execution_lifecycle_r36.execution_store import (
     BP01_OWNER,
-    FORMAT as EXECUTION_FORMAT,
+    BP03_POLICY_OWNER,
+    TERMINAL_PHASES,
     AgentRunState,
+    ControlCommand,
+    ExecutionLifecycleStore,
     ExecutionLineage,
     ExecutionReceipt,
     WorkOrderState,
     _bp01_ref,
+    _command_valid,
+    _encode_event,
     _lineage_valid,
 )
 from shared_store_r36.sqlite_tx import canonical_json, sha256_digest
@@ -140,32 +144,106 @@ def _validate_visibility(policy: VisibilityPolicy, lineage: ExecutionLineage):
     )
 
 
-def _verify_publication_payload(receipt: ExecutionReceipt):
+def _strict_receipt_types(receipt: ExecutionReceipt):
+    _require(type(receipt) is ExecutionReceipt, 'observation-receipt-type')
+    _require(_bp01_ref(receipt.reference), 'observation-receipt-ref')
+    _require(type(receipt.kind) is str and _token(receipt.kind), 'observation-receipt-kind')
+    _require(_ref(receipt.authorization) and receipt.authorization.owner == BP03_POLICY_OWNER,
+             'observation-receipt-authorization')
+    _require(type(receipt.work_order) is WorkOrderState, 'observation-work-order-type')
+    _require(type(receipt.work_order.cancellation_requested) is bool, 'observation-work-order-cancel-type')
+    _require(type(receipt.affected_runs) is tuple, 'observation-affected-runs-type')
+    for run in receipt.affected_runs:
+        _require(type(run) is AgentRunState, 'observation-run-type')
+        _require(type(run.cancellation_requested) is bool, 'observation-run-cancel-type')
     _require(type(receipt.publication) is bytes and len(receipt.publication) > 0, 'observation-publication-shape')
-    try:
-        doc = json.loads(receipt.publication.decode('ascii'))
-    except (UnicodeDecodeError, ValueError, TypeError) as error:
-        raise ValueError('observation-publication-content') from error
-    _require(type(doc) is dict, 'observation-publication-content')
+    _require(type(receipt.historical) is bool, 'observation-receipt-historical-type')
     _require(
-        doc.get('format') == EXECUTION_FORMAT
-        and doc.get('kind') == receipt.kind
-        and doc.get('event') == asdict(receipt.reference)
-        and doc.get('work_order') == asdict(receipt.work_order.reference)
-        and doc.get('work_order_phase') == receipt.work_order.phase
-        and doc.get('work_order_cancellation_requested') is receipt.work_order.cancellation_requested
-        and doc.get('billing_settled') is False
-        and doc.get('artifact_delivered') is False
-        and doc.get('cleanup_completed') is False
-        and doc.get('operation_authorization_created') is False,
-        'observation-publication-integrity',
+        receipt.billing_settled is False
+        and receipt.artifact_delivered is False
+        and receipt.cleanup_completed is False
+        and receipt.operation_authorization_created is False,
+        'observation-receipt-maturity',
     )
-    expected_runs = [{
-        'reference': asdict(item.reference),
-        'phase': item.phase,
-        'cancellation_requested': item.cancellation_requested,
-    } for item in receipt.affected_runs]
-    _require(doc.get('affected_runs') == expected_runs, 'observation-publication-integrity')
+
+
+def _snapshot_digest_body(
+    *,
+    scope: Ref,
+    authority: Ref,
+    lineage: ExecutionLineage,
+    client_application: Ref,
+    work_order_identity: str,
+    work_order_ref: Ref,
+    work_order_phase: str,
+    work_order_cancellation_requested: bool,
+    root_run_identity: str,
+    admission_ref: Optional[Ref],
+    work_order_grant_ref: Optional[Ref],
+    runs: tuple,
+    unresolved_runs: tuple,
+    protective_intents: tuple,
+    as_of_sequence: int,
+    latest_sequence: int,
+    after_sequence: int,
+    delta_events: tuple,
+    source_head_ref: Ref,
+    cut_event_ref: Ref,
+    is_current_cut: bool,
+    historical: bool,
+):
+    return {
+        'format': OBSERVATION_FORMAT,
+        'scope': asdict(scope),
+        'authority': asdict(authority),
+        'lineage': asdict(lineage),
+        'client_application': asdict(client_application),
+        'work_order_identity': work_order_identity,
+        'work_order_ref': asdict(work_order_ref),
+        'work_order_phase': work_order_phase,
+        'work_order_cancellation_requested': work_order_cancellation_requested,
+        'root_run_identity': root_run_identity,
+        'admission_ref': asdict(admission_ref) if admission_ref is not None else None,
+        'work_order_grant_ref': asdict(work_order_grant_ref) if work_order_grant_ref is not None else None,
+        'runs': [asdict(node) for node in runs],
+        'unresolved_runs': list(unresolved_runs),
+        'protective_intents': [asdict(item) for item in protective_intents],
+        'as_of_sequence': as_of_sequence,
+        'latest_sequence': latest_sequence,
+        'after_sequence': after_sequence,
+        'delta_events': [asdict(ev) for ev in delta_events],
+        'source_head_ref': asdict(source_head_ref),
+        'cut_event_ref': asdict(cut_event_ref),
+        'is_current_cut': is_current_cut,
+        'historical': historical,
+    }
+
+
+def _snapshot_digest(snapshot: ClientObservationSnapshot) -> str:
+    return sha256_digest(canonical_json(_snapshot_digest_body(
+        scope=snapshot.scope,
+        authority=snapshot.authority,
+        lineage=snapshot.lineage,
+        client_application=snapshot.client_application,
+        work_order_identity=snapshot.work_order_identity,
+        work_order_ref=snapshot.work_order_ref,
+        work_order_phase=snapshot.work_order_phase,
+        work_order_cancellation_requested=snapshot.work_order_cancellation_requested,
+        root_run_identity=snapshot.root_run_identity,
+        admission_ref=snapshot.admission_ref,
+        work_order_grant_ref=snapshot.work_order_grant_ref,
+        runs=snapshot.runs,
+        unresolved_runs=snapshot.unresolved_runs,
+        protective_intents=snapshot.protective_intents,
+        as_of_sequence=snapshot.as_of_sequence,
+        latest_sequence=snapshot.latest_sequence,
+        after_sequence=snapshot.after_sequence,
+        delta_events=snapshot.delta_events,
+        source_head_ref=snapshot.source_head_ref,
+        cut_event_ref=snapshot.cut_event_ref,
+        is_current_cut=snapshot.is_current_cut,
+        historical=snapshot.historical,
+    )))
 
 
 def project_execution_observation(
@@ -199,6 +277,10 @@ def project_execution_observation(
     _require(after_sequence <= cut_sequence, 'observation-after-out-of-range')
 
     seen_event_refs = set()
+    seen_requests = set()
+    replayed_work_orders = {}
+    replayed_runs = {}
+    claimed_identities = set()
     last_issued_at = None
     wo_state: Optional[WorkOrderState] = None
     runs_by_id = {}
@@ -208,35 +290,44 @@ def project_execution_observation(
     latest_event_ref = None
 
     for seq, receipt in enumerate(receipts, 1):
-        _require(type(receipt) is ExecutionReceipt, 'observation-receipt-type')
-        _require(_bp01_ref(receipt.reference), 'observation-receipt-ref')
+        _strict_receipt_types(receipt)
         _require(receipt.reference.identity not in seen_event_refs, 'observation-duplicate-event')
         seen_event_refs.add(receipt.reference.identity)
-        _require(
-            receipt.billing_settled is False
-            and receipt.artifact_delivered is False
-            and receipt.cleanup_completed is False
-            and receipt.operation_authorization_created is False,
-            'observation-receipt-maturity',
-        )
+
         cmd = receipt.command
+        _require(_command_valid(cmd), 'observation-receipt-command-invalid')
         _require(
-            getattr(cmd, 'scope', None) == scope
-            and getattr(cmd, 'authority', None) == authority
-            and getattr(cmd, 'lineage', None) == lineage,
+            cmd.scope == scope and cmd.authority == authority and cmd.lineage == lineage,
             'observation-receipt-scope-mismatch',
         )
-        issued_at = getattr(cmd, 'issued_at', None)
-        _require(type(issued_at) is int and issued_at >= 0, 'observation-receipt-time')
-        _require(last_issued_at is None or last_issued_at <= issued_at, 'observation-time-regression')
-        last_issued_at = issued_at
+        _require(cmd.request not in seen_requests, 'observation-duplicate-request')
+        seen_requests.add(cmd.request)
 
-        _require(type(receipt.work_order) is WorkOrderState, 'observation-work-order-type')
-        _require(receipt.work_order.lineage == lineage, 'observation-lineage-mismatch')
-        _require(type(receipt.affected_runs) is tuple, 'observation-affected-runs-type')
+        raw = _encode_event(cmd, receipt.authorization)
+        try:
+            expected_receipt = ExecutionLifecycleStore._apply_step(
+                cmd,
+                receipt.authorization,
+                raw,
+                replayed_work_orders,
+                replayed_runs,
+                claimed_identities,
+                last_issued_at,
+            )
+        except ValueError as error:
+            raise ValueError('observation-history-replay:' + str(error)) from error
+        last_issued_at = cmd.issued_at
+
+        _require(
+            replace(receipt, historical=False) == expected_receipt
+            and receipt.publication == expected_receipt.publication,
+            'observation-receipt-integrity',
+        )
         for run in receipt.affected_runs:
-            _require(type(run) is AgentRunState and run.lineage == lineage, 'observation-run-lineage-mismatch')
-        _verify_publication_payload(receipt)
+            _require(
+                run.lineage == lineage and run.work_order_identity == receipt.work_order.identity,
+                'observation-run-work-order-mismatch',
+            )
         latest_event_ref = receipt.reference
 
         if seq > cut_sequence:
@@ -248,19 +339,19 @@ def project_execution_observation(
 
         wo_state = receipt.work_order
         for run in receipt.affected_runs:
-            _require(run.work_order_identity == work_order_identity, 'observation-run-work-order-mismatch')
             runs_by_id[run.identity] = run
 
         if receipt.kind in PROTECTIVE_KINDS:
+            _require(type(cmd) is ControlCommand, 'observation-protective-command')
             protective_intents.append(ProtectiveIntentObservation(
                 sequence=seq,
                 event_ref=receipt.reference,
                 kind=receipt.kind,
-                target_kind=getattr(cmd, 'target_kind', 'work_order'),
-                target_identity=getattr(cmd, 'target_identity', work_order_identity),
-                action=getattr(cmd, 'action', ''),
-                reason=getattr(cmd, 'reason', None) if 'reason' in exposed else None,
-                issued_at=issued_at,
+                target_kind=cmd.target_kind,
+                target_identity=cmd.target_identity,
+                action=cmd.action,
+                reason=cmd.reason if 'reason' in exposed else None,
+                issued_at=cmd.issued_at,
             ))
 
         if seq > after_sequence:
@@ -268,7 +359,7 @@ def project_execution_observation(
                 sequence=seq,
                 event_ref=receipt.reference,
                 kind=receipt.kind,
-                issued_at=issued_at,
+                issued_at=cmd.issued_at,
                 work_order_ref=receipt.work_order.reference,
                 work_order_phase=receipt.work_order.phase,
                 affected_run_identities=tuple(r.identity for r in receipt.affected_runs),
@@ -277,6 +368,10 @@ def project_execution_observation(
 
     _require(wo_state is not None and cut_event_ref is not None and latest_event_ref is not None,
              'observation-work-order-not-found')
+    _require(wo_state.root_run_identity in runs_by_id, 'observation-missing-root-run')
+    for run in runs_by_id.values():
+        if run.role == 'child':
+            _require(run.parent_identity in runs_by_id, 'observation-missing-parent-run')
 
     observed_runs = tuple(
         ObservedRunNode(
@@ -292,6 +387,11 @@ def project_execution_observation(
         for _, run in sorted(runs_by_id.items(), key=lambda pair: pair[0])
     )
     unresolved_runs = tuple(node.identity for node in observed_runs if node.phase == 'unresolved')
+    if wo_state.phase in TERMINAL_PHASES:
+        _require(
+            not unresolved_runs and all(node.phase in TERMINAL_PHASES for node in observed_runs),
+            'observation-terminal-consistency',
+        )
     is_current_cut = (
         cut_sequence == latest_sequence
         and current_head_ref is not None
@@ -299,32 +399,34 @@ def project_execution_observation(
     )
     historical = not is_current_cut
 
-    digest_body = {
-        'format': OBSERVATION_FORMAT,
-        'scope': asdict(scope),
-        'authority': asdict(authority),
-        'lineage': asdict(lineage),
-        'client_application': asdict(visibility.client_application),
-        'work_order_identity': wo_state.identity,
-        'work_order_ref': asdict(wo_state.reference),
-        'work_order_phase': wo_state.phase,
-        'work_order_cancellation_requested': wo_state.cancellation_requested,
-        'root_run_identity': wo_state.root_run_identity,
-        'admission_ref': asdict(wo_state.admission) if 'admission_ref' in exposed else None,
-        'work_order_grant_ref': asdict(wo_state.grant) if 'grant_ref' in exposed else None,
-        'runs': [asdict(node) for node in observed_runs],
-        'unresolved_runs': list(unresolved_runs),
-        'protective_intents': [asdict(item) for item in protective_intents],
-        'as_of_sequence': cut_sequence,
-        'latest_sequence': latest_sequence,
-        'after_sequence': after_sequence,
-        'delta_events': [asdict(ev) for ev in delta_events],
-        'source_head_ref': asdict(latest_event_ref),
-        'cut_event_ref': asdict(cut_event_ref),
-        'is_current_cut': is_current_cut,
-        'historical': historical,
-    }
-    obs_digest = sha256_digest(canonical_json(digest_body))
+    admission_ref = wo_state.admission if 'admission_ref' in exposed else None
+    work_order_grant_ref = wo_state.grant if 'grant_ref' in exposed else None
+    protective_tuple = tuple(protective_intents)
+    delta_tuple = tuple(delta_events)
+    obs_digest = sha256_digest(canonical_json(_snapshot_digest_body(
+        scope=scope,
+        authority=authority,
+        lineage=lineage,
+        client_application=visibility.client_application,
+        work_order_identity=wo_state.identity,
+        work_order_ref=wo_state.reference,
+        work_order_phase=wo_state.phase,
+        work_order_cancellation_requested=wo_state.cancellation_requested,
+        root_run_identity=wo_state.root_run_identity,
+        admission_ref=admission_ref,
+        work_order_grant_ref=work_order_grant_ref,
+        runs=observed_runs,
+        unresolved_runs=unresolved_runs,
+        protective_intents=protective_tuple,
+        as_of_sequence=cut_sequence,
+        latest_sequence=latest_sequence,
+        after_sequence=after_sequence,
+        delta_events=delta_tuple,
+        source_head_ref=latest_event_ref,
+        cut_event_ref=cut_event_ref,
+        is_current_cut=is_current_cut,
+        historical=historical,
+    )))
     return ClientObservationSnapshot(
         format=OBSERVATION_FORMAT,
         scope=scope,
@@ -336,15 +438,15 @@ def project_execution_observation(
         work_order_phase=wo_state.phase,
         work_order_cancellation_requested=wo_state.cancellation_requested,
         root_run_identity=wo_state.root_run_identity,
-        admission_ref=wo_state.admission if 'admission_ref' in exposed else None,
-        work_order_grant_ref=wo_state.grant if 'grant_ref' in exposed else None,
+        admission_ref=admission_ref,
+        work_order_grant_ref=work_order_grant_ref,
         runs=observed_runs,
         unresolved_runs=unresolved_runs,
-        protective_intents=tuple(protective_intents),
+        protective_intents=protective_tuple,
         as_of_sequence=cut_sequence,
         latest_sequence=latest_sequence,
         after_sequence=after_sequence,
-        delta_events=tuple(delta_events),
+        delta_events=delta_tuple,
         source_head_ref=latest_event_ref,
         cut_event_ref=cut_event_ref,
         is_current_cut=is_current_cut,
@@ -362,7 +464,46 @@ def record_client_ack(
     """Create an immutable non-settling client acknowledgement for an observed cut."""
     _require(type(snapshot) is ClientObservationSnapshot, 'observation-ack-snapshot')
     _require(_token(ack_identity) and _ref(client_application), 'observation-ack-input')
-    _require(client_application == snapshot.client_application, 'observation-ack-client-mismatch')
+    _require(snapshot.format == OBSERVATION_FORMAT, 'observation-ack-format')
+    _require(
+        _ref(snapshot.scope) and _bp01_ref(snapshot.authority) and _lineage_valid(snapshot.lineage),
+        'observation-ack-scope',
+    )
+    _require(
+        _ref(snapshot.client_application)
+        and snapshot.client_application == snapshot.lineage.client_application
+        and client_application == snapshot.client_application,
+        'observation-ack-client-mismatch',
+    )
+    _require(
+        _token(snapshot.work_order_identity)
+        and _bp01_ref(snapshot.work_order_ref)
+        and _bp01_ref(snapshot.cut_event_ref)
+        and _bp01_ref(snapshot.source_head_ref),
+        'observation-ack-refs',
+    )
+    _require(
+        type(snapshot.as_of_sequence) is int and snapshot.as_of_sequence >= 1
+        and type(snapshot.latest_sequence) is int and snapshot.as_of_sequence <= snapshot.latest_sequence
+        and type(snapshot.after_sequence) is int and 0 <= snapshot.after_sequence <= snapshot.as_of_sequence
+        and type(snapshot.work_order_cancellation_requested) is bool
+        and type(snapshot.is_current_cut) is bool
+        and type(snapshot.historical) is bool
+        and snapshot.historical == (not snapshot.is_current_cut),
+        'observation-ack-sequence',
+    )
+    _require(
+        snapshot.authoritative_writer_created is False
+        and snapshot.execution_mutated is False
+        and snapshot.cleanup_settled is False
+        and snapshot.billing_settled is False
+        and snapshot.operation_authorization_created is False,
+        'observation-ack-maturity',
+    )
+    _require(
+        type(snapshot.observation_digest) is str and snapshot.observation_digest == _snapshot_digest(snapshot),
+        'observation-ack-digest',
+    )
     body = {
         'format': OBSERVATION_FORMAT,
         'kind': 'ClientAckRecord',

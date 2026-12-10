@@ -548,7 +548,7 @@ class ClientObservationProjectorTest(unittest.TestCase):
         bad_pub_doc = json.loads(receipts[0].publication.decode('ascii'))
         bad_pub_doc['billing_settled'] = True
         tampered = replace(receipts[0], publication=json.dumps(bad_pub_doc).encode('ascii'))
-        with self.assertRaisesRegex(ValueError, 'observation-publication-integrity'):
+        with self.assertRaisesRegex(ValueError, 'observation-receipt-integrity'):
             obs.project_execution_observation(
                 (tampered,), scope=self.exec_scope, authority=self.exec_authority,
                 lineage=self.exec_lineage, work_order_identity='wo-1', visibility=self.default_visibility,
@@ -569,6 +569,127 @@ class ClientObservationProjectorTest(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, 'observation-ack-client-mismatch'):
             obs.record_client_ack(
                 snap, ack_identity='ack-bad', client_application=self.other_lineage.client_application,
+            )
+
+    def test_review_regressions_p1_p2_p3_fail_closed(self):
+        _, receipts = self._build_four_stage_history()
+
+        # P1-1: Truncated history (only trailing CloseWorkOrder receipt) rejected
+        with self.assertRaisesRegex(ValueError, 'observation-history-replay:execution-unknown-target'):
+            obs.project_execution_observation(
+                (receipts[-1],), scope=self.exec_scope, authority=self.exec_authority,
+                lineage=self.exec_lineage, work_order_identity='wo-1',
+                visibility=self.default_visibility, current_head_ref=receipts[-1].reference,
+            )
+
+        # P1-1: Skipped intermediate receipt (gap in expected_previous) rejected
+        with self.assertRaisesRegex(ValueError, 'observation-history-replay:'):
+            obs.project_execution_observation(
+                (receipts[0], receipts[2]), scope=self.exec_scope, authority=self.exec_authority,
+                lineage=self.exec_lineage, work_order_identity='wo-1',
+                visibility=self.default_visibility,
+            )
+
+        # P1-1: Out-of-order receipts rejected
+        with self.assertRaisesRegex(ValueError, 'observation-history-replay:execution-unknown-target'):
+            obs.project_execution_observation(
+                (receipts[1], receipts[0]), scope=self.exec_scope, authority=self.exec_authority,
+                lineage=self.exec_lineage, work_order_identity='wo-1',
+                visibility=self.default_visibility,
+            )
+
+        # P2-1: Tampered command field without recomputing command digest rejected
+        tampered_cmd_receipt = replace(
+            receipts[1],
+            command=replace(receipts[1].command, issued_at=receipts[0].command.issued_at),
+        )
+        with self.assertRaisesRegex(ValueError, 'observation-receipt-command-invalid'):
+            obs.project_execution_observation(
+                (receipts[0], tampered_cmd_receipt), scope=self.exec_scope, authority=self.exec_authority,
+                lineage=self.exec_lineage, work_order_identity='wo-1',
+                visibility=self.default_visibility,
+            )
+
+        # P2-1: Forged authorization owner rejected
+        bad_auth_receipt = replace(
+            receipts[0],
+            authorization=ref(es.BP01_OWNER, 'forged-auth'),
+        )
+        with self.assertRaisesRegex(ValueError, 'observation-receipt-authorization'):
+            obs.project_execution_observation(
+                (bad_auth_receipt,), scope=self.exec_scope, authority=self.exec_authority,
+                lineage=self.exec_lineage, work_order_identity='wo-1',
+                visibility=self.default_visibility,
+            )
+
+        # P2-1: Tampered WorkOrderState phase rejected
+        tampered_wo_receipt = replace(
+            receipts[0],
+            work_order=replace(receipts[0].work_order, phase='succeeded'),
+        )
+        with self.assertRaisesRegex(ValueError, 'observation-receipt-integrity'):
+            obs.project_execution_observation(
+                (tampered_wo_receipt,), scope=self.exec_scope, authority=self.exec_authority,
+                lineage=self.exec_lineage, work_order_identity='wo-1',
+                visibility=self.default_visibility,
+            )
+
+        # P2-2: Unknown key injection and bool/int confusion in publication rejected
+        injected_pub = json.loads(receipts[0].publication.decode('ascii'))
+        injected_pub['injected_evil'] = {'production_ready': True}
+        injected_pub['affected_runs'][0]['cancellation_requested'] = 0
+        injected_receipt = replace(
+            receipts[0],
+            publication=json.dumps(injected_pub).encode('ascii'),
+        )
+        with self.assertRaisesRegex(ValueError, 'observation-receipt-integrity'):
+            obs.project_execution_observation(
+                (injected_receipt,), scope=self.exec_scope, authority=self.exec_authority,
+                lineage=self.exec_lineage, work_order_identity='wo-1',
+                visibility=self.default_visibility,
+            )
+
+        # P2-3: record_client_ack rejects tampered snapshot and bool as_of_sequence
+        valid_snap = obs.project_execution_observation(
+            receipts, scope=self.exec_scope, authority=self.exec_authority,
+            lineage=self.exec_lineage, work_order_identity='wo-1',
+            visibility=self.default_visibility, current_head_ref=receipts[-1].reference,
+        )
+        with self.assertRaisesRegex(ValueError, 'observation-ack-sequence'):
+            obs.record_client_ack(
+                replace(valid_snap, as_of_sequence=True),
+                ack_identity='ack-bool',
+                client_application=self.exec_lineage.client_application,
+            )
+        with self.assertRaisesRegex(ValueError, 'observation-ack-digest'):
+            obs.record_client_ack(
+                replace(valid_snap, work_order_phase='failed'),
+                ack_identity='ack-tamper-phase',
+                client_application=self.exec_lineage.client_application,
+            )
+        with self.assertRaisesRegex(ValueError, 'observation-ack-digest'):
+            obs.record_client_ack(
+                replace(valid_snap, observation_digest='bogus'),
+                ack_identity='ack-tamper-digest',
+                client_application=self.exec_lineage.client_application,
+            )
+
+        # P3-1: Duplicate request rejected even with distinct event reference
+        dup_req_cmd = seal_exec(replace(
+            receipts[1].command,
+            reference=ref(es.BP01_OWNER, 'cmd-dup-req'),
+            request=receipts[0].command.request,
+        ))
+        dup_req_receipt = replace(
+            receipts[1],
+            reference=ref(es.BP01_OWNER, 'event-cmd-dup-req'),
+            command=dup_req_cmd,
+        )
+        with self.assertRaisesRegex(ValueError, 'observation-duplicate-request'):
+            obs.project_execution_observation(
+                (receipts[0], dup_req_receipt), scope=self.exec_scope, authority=self.exec_authority,
+                lineage=self.exec_lineage, work_order_identity='wo-1',
+                visibility=self.default_visibility,
             )
 
 

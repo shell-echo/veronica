@@ -1,5 +1,8 @@
 # C2/C3当前收口路径
 
+[CT584 C7 `ContractArtifactGate` 预检评估器与全 20 包 C6 实跑基线报告](../CT584_R36_C7_GATE_PREFLIGHT_AND_FULL_C6_BASELINE.md)
+`accepted`（阶段 D / C7 预检桥接与 C6 全量基线）。在 `contract_closure_r36/` 新增 `gate_preflight.py` 与 `test_gate_preflight.py`，实现 fail-closed 的 C7 `ContractArtifactGate` 预检评估器，并在 CPython 3.13.16 下完成全 20 个 `r36_canonical` 包同版本 C6 实跑，沉淀 [R36_C6_C7_PREFLIGHT_BASELINE.md](R36_C6_C7_PREFLIGHT_BASELINE.md)（17 `passed` / 2 `blocked_host_dependency` / 1 `failed` 超时，共 878 测试，6 项显式 C7 阻断，`ready_for_formal_gate=false`）；双版 Python 18/18 OK，独立首审 P1/P2=0/0（7 组红队绕过零穿透）。下一步推进 **CT585（优化 `conformance_runner.py` 支持按模块分片执行以清零 `contract_subject_r36` 单进程超时，并同步推进首个业务闭环缺失 C4 域 `B00/B01/B13/B18`）**。
+
 [CT583 C6 同版本 Conformance 运行器与结构化证据汇总（`contract_closure_r36`）](../CT583_R36_C6_CONFORMANCE_RUNNER_AND_EVIDENCE.md)
 `accepted`（阶段 D / C6 同版本 Conformance 引擎）。在 `contract_closure_r36/` 新增 `conformance_runner.py` 与 `test_conformance_runner.py`，执行前后双重锁验同一 `manifest_digest`，从 `stderr` 末尾精确解析 `tests_run`/`failures`/`errors`/`skipped`，仅在零断言失败且全部错误均为外部第三方 `ModuleNotFoundError` 时归类 `blocked_host_dependency`，强制拒绝全跳过伪报 `passed` 与子集伪造 `overall_status='passed'`；双版 Python 16/16 OK，独立终审 0/0/0。下一步可推进 **CT584（C7 `ContractArtifactGate` 评估输入桥接与全 20 包双版 C6 实跑基线报告）** 或继续按首个业务闭环补齐剩余 C4 缺失域（`B00/B01/B13/B18`）。
 

@@ -1,7 +1,7 @@
 # 实施切片计划索引
 
 [CT584 C7 `ContractArtifactGate` 预检评估器与全 20 包 C6 实跑基线报告](CT584_R36_C7_GATE_PREFLIGHT_AND_FULL_C6_BASELINE.md)
-`in_progress`（阶段 D / C7 预检桥接与 C6 全量基线）。将 C5 `ContractManifest` 与 C6 `ConformanceBundle` 接入 fail-closed C7 预检评估器，实跑全 20 包 C6 基线并精确量化剩余阻断项。
+`accepted`（阶段 D / C7 预检桥接与 C6 全量基线）。新增 `gate_preflight.py` 桥接 C5/C6 证据并生成全 20 包 C6 基线（`17 passed / 2 blocked / 1 timeout`，878 测试，6 项显式 C7 阻断）；双版 Python 18/18 OK，独立首审 P1/P2=0/0。
 
 [CT583 C6 同版本 Conformance 运行器与结构化证据汇总（`contract_closure_r36`）](CT583_R36_C6_CONFORMANCE_RUNNER_AND_EVIDENCE.md)
 `accepted`（阶段 D / C6 同版本 Conformance 引擎）。将 20 个 `r36_canonical` 包的 Conformance 执行绑定至同一 `manifest_digest`（前后双重闭包校验），严格区分 `passed` / `failed` / `blocked_host_dependency` 与全量 fail-closed 证据核验；双版 Python 16/16 OK，独立终审 0/0/0。

@@ -1,6 +1,6 @@
 # CT584 C7 `ContractArtifactGate` 预检评估器与全 20 包 C6 实跑基线报告
 
-`in_progress`（阶段 D / C7 预检桥接与 C6 全量基线）。承接 [CT582 C5 `ContractManifest`](CT582_R36_C5_SELF_CONTAINED_CLOSURE_MANIFEST.md) 与 [CT583 C6 同版本 Conformance 运行器](CT583_R36_C6_CONFORMANCE_RUNNER_AND_EVIDENCE.md)，在 `spec/contract/source_inputs/contract_closure_r36/` 下新增 `gate_preflight.py` 与 `test_gate_preflight.py`，将 C5 内容闭包与 C6 同版本 Conformance 证据桥接为 fail-closed 的 C7 `ContractArtifactGate` 预检评估器，并实跑全部 20 个 `r36_canonical` 包在 CPython 3.13.16 下的完整 C6 同版本基线，形成精确的阻断项清零仪表盘。
+`accepted`（阶段 D / C7 预检桥接与 C6 全量基线）。承接 [CT582 C5 `ContractManifest`](CT582_R36_C5_SELF_CONTAINED_CLOSURE_MANIFEST.md) 与 [CT583 C6 同版本 Conformance 运行器](CT583_R36_C6_CONFORMANCE_RUNNER_AND_EVIDENCE.md)，在 `spec/contract/source_inputs/contract_closure_r36/` 下新增 `gate_preflight.py` 与 `test_gate_preflight.py`，将 C5 内容闭包与 C6 同版本 Conformance 证据桥接为 fail-closed 的 C7 `ContractArtifactGate` 预检评估器，并实跑全部 20 个 `r36_canonical` 包在 CPython 3.13.16 下的完整 C6 同版本基线，形成精确的阻断项清零仪表盘。
 
 ## 范围与权威
 
@@ -48,6 +48,16 @@
 - **停止条件**：出现非白名单改动、允许伪造 `ready_for_formal_gate=True` 或 `formal_gate_passed=True`、基线报告与实跑数据不一致、任一受影响套件双版本回归失败或独立审查存在未关闭 P1/P2 时停止接受。
 - **Rollback**：已提交更改使用新的显式回滚提交，不重写共享历史。
 
+## 验证与审查结果
+
+- **双版本 Python 全量实跑**：`contract_closure_r36`（`test_closure_manifest` + `test_conformance_runner` + `test_gate_preflight`）+ `shared_store_r36`（`test_sqlite_tx` + `test_c4_selection_integrity`）在 CPython 3.9.6 与 3.13.16 下均 **18/18 OK**。
+- **全 20 包 C6 同版本实跑基线（CPython 3.13.16）**：精确生成 [R36_C6_C7_PREFLIGHT_BASELINE.md](contract_foundation/R36_C6_C7_PREFLIGHT_BASELINE.md)（`17 passed / 2 blocked_host_dependency / 1 failed（contract_subject_r36 单进程串行超时）`，已运行 878 项测试，`ready_for_formal_gate = false`，6 项显式 C7 阻断）。
+- **Git 与白名单检查**：`git diff --check` 退出码 0，全部变更严格落入 CT584 白名单。
+- **独立只读审查**：未参与实现的独立审查者审查精确候选提交 `cc27fd39` 并执行 7 组额外红队绕过测试，首轮即通过，结论：**PASS（P1=0、P2=0、P3=2）**。
+
 ## 偏差与剩余风险
 
-- 待实施与验收后记录。
+- **无范围偏差**。
+- **非阻断 P3 留待后续维护切片吸收**：(1) `test_gate_preflight.py` 补充 `bool` 计数混淆、`manifest_digest` 篡改及跨不同 `bundle` 拼接的显式负例断言；(2) `verify_preflight_report` 在 `canonical_json(body)` 前增加 `blockers` 列表元素类型校验以统一抛 `ValueError`（本次为保持基线报告中 `manifest_digest` 与代码逐字节一致，未改写源码）。
+- **C7 正式 Gate 6 项阻断清零路线**：详见 [R36_C6_C7_PREFLIGHT_BASELINE.md](contract_foundation/R36_C6_C7_PREFLIGHT_BASELINE.md#3-正式-c7-contractartifactgate-剩余-6-项阻断清零清单)，其中最快可清零项为 `contract_subject_r36` 按模块并发/分片执行以消除单进程超时。
+- **成熟度边界不变**：`ready_for_formal_gate=False`、`formal_gate_passed=False`、`contract_issued=False`，不改变 8,600 原父 `open`、原案例 `not_executed` 或 49 项新增架构要求未执行状态。

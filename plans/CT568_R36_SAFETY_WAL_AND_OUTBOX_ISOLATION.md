@@ -1,6 +1,6 @@
 # CT568 r36 内容安全 WAL 快照隔离与 Outbox 读取结算隔离修复
 
-`in_progress`（有限 C3 缺陷修复）。关闭独立审查表剩余最后 2 项 P2：`ContentSafetyStore` 文件库读取在 WAL 模式下复用外部连接导致的旧快照钉死与表集合校验缺口（F-06），以及 `ContextMergeStore.history` 绕过 `outbox_history` 和 `CompletionStore.settle` 未阻断复用 outbox 授权决策的缺口（F-05 剩余子项）。
+`accepted`（有限 C3 缺陷修复）。关闭独立审查表剩余最后 2 项 P2：`ContentSafetyStore` 文件库读取在 WAL 模式下复用外部连接导致的旧快照钉死与表集合校验缺口（F-06），以及 `ContextMergeStore.history` 绕过 `outbox_history` 和 `CompletionStore.settle` 未阻断复用 outbox 授权决策的缺口（F-05 剩余子项）。
 
 ## 范围与权威
 
@@ -39,6 +39,9 @@
 - **停止条件**：权威输入漂移、修改越出白名单、回归失败或独立审查存在未关闭 P1/P2 时停止接受。
 - **Rollback**：已提交更改使用新的显式回滚提交，不重写共享历史。
 
-## 偏差与剩余风险
+## 验收、偏差与剩余风险
 
-- 待实施与验收后记录。
+- **验证**：本机 CPython 3.13.16 默认断言模式实跑 `workspace_writer_r36` 全部 16 个测试模块，182/182 项全部通过（含 WAL 未关闭游标读取、额外表注入拦截、直接发布历史读取拦截及结算复用 outbox 授权拦截）。`git diff --check`、白名单路径和引用链接检查通过。
+- **独立复审**：未参与实现的独立只读 reviewer 审查精确候选提交 `38fc2500`，结论 `P1/P2/P3 = 0/0/2`（无 P1/P2 阻断项）。
+- **偏差**：无实施偏差。
+- **剩余风险**：独立审查记录 2 项非阻塞 P3 建议（`settle()` `context_read.authorization` 与变体测试补充，以及 `CompletionStore.history`/`ContextMergeStore.history` 的对称性后续统一评估）。至此本轮独立审查全部确凿 P1/P2 真正归零；原父仍为 `open`，原案例仍为 `not_executed`。

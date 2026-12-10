@@ -1,5 +1,8 @@
 # C2/C3当前收口路径
 
+[CT568 r36 内容安全 WAL 快照隔离与 Outbox 读取结算隔离修复](../CT568_R36_SAFETY_WAL_AND_OUTBOX_ISOLATION.md)
+`accepted`（有限 C3 缺陷修复）。修复 `ContentSafetyStore` 文件库 WAL 旧快照钉死与表集合校验，阻断 `history()` 绕过 `outbox_history` 与 `settle()` 复用 outbox 授权。
+
 [CT567 r36 内联证据验证的准入前置与跨帧引用唯一性修复](../CT567_R36_INLINE_EVIDENCE_FRAME_ISOLATION.md)
 `accepted`（有限 C3 缺陷修复）。收紧 `verify_inline` 目标身份去重、跨帧读取引用唯一性与全帧准入前置校验。
 

@@ -165,6 +165,63 @@ class SharedSqliteTxTest(unittest.TestCase):
         finally:
             conn.execute('ROLLBACK')
 
+        class CustomReject(ValueError):
+            def __init__(self, code):
+                super().__init__('prefixed:' + code)
+                self.code = code
+
+        with self.assertRaises(CustomReject) as ctx:
+            with existing_conn_transaction(
+                conn,
+                write=True,
+                journal_reason='unsafe-journal',
+                allow_memory_journal='never',
+                error_factory=CustomReject,
+            ):
+                pass
+        self.assertEqual(ctx.exception.code, 'unsafe-journal')
+
+        conn.execute('PRAGMA main.synchronous = NORMAL')
+        with self.assertRaises(CustomReject) as ctx:
+            with existing_conn_transaction(
+                conn,
+                write=False,
+                synchronous_reason='unsafe-synchronous',
+                allow_memory_journal='memory_only',
+                check_durability_on_read=True,
+                synchronous_first=True,
+                error_factory=CustomReject,
+            ):
+                pass
+        self.assertEqual(ctx.exception.code, 'unsafe-synchronous')
+        conn.execute('PRAGMA main.synchronous = FULL')
+
+        conn.execute('PRAGMA read_uncommitted = 1')
+        with self.assertRaises(CustomReject) as ctx:
+            with existing_conn_transaction(
+                conn,
+                write=False,
+                isolation_reason='unsafe-isolation',
+                error_factory=CustomReject,
+            ):
+                pass
+        self.assertEqual(ctx.exception.code, 'unsafe-isolation')
+        conn.execute('PRAGMA read_uncommitted = 0')
+
+        conn.execute('BEGIN')
+        try:
+            with self.assertRaises(CustomReject) as ctx:
+                with existing_conn_transaction(
+                    conn,
+                    write=False,
+                    tx_reason='connection-transaction',
+                    error_factory=CustomReject,
+                ):
+                    pass
+            self.assertEqual(ctx.exception.code, 'connection-transaction')
+        finally:
+            conn.execute('ROLLBACK')
+
     def test_load_event_outbox_rows_rejects_extra_table_oversize_and_count(self):
         with tempfile.TemporaryDirectory() as folder:
             uri = (Path(folder) / 'tables.sqlite').resolve().as_uri()

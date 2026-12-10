@@ -12,9 +12,9 @@ DURABLE_JOURNAL_MODES = frozenset(('delete', 'truncate', 'persist', 'wal'))
 EVENT_OUTBOX_TABLES = frozenset(('binding', 'events', 'outbox'))
 
 
-def _require(condition, reason):
+def _require(condition, reason, error_factory=ValueError):
     if not condition:
-        raise ValueError(reason)
+        raise error_factory(reason)
 
 
 def canonical_json(value) -> bytes:
@@ -114,11 +114,12 @@ def existing_conn_transaction(
     check_durability_on_read=False,
     synchronous_first=False,
     check_synchronous_on_memory=True,
+    error_factory=ValueError,
 ):
     """Run a guarded transaction on an existing autocommit SQLite connection."""
     _require(allow_memory_journal in ('never', 'memory_only', 'always'), 'sqlite-store-memory-journal-policy')
-    _require(db.isolation_level is None and not db.in_transaction, tx_reason)
-    _require(db.execute('PRAGMA read_uncommitted').fetchone() == (0,), isolation_reason)
+    _require(db.isolation_level is None and not db.in_transaction, tx_reason, error_factory)
+    _require(db.execute('PRAGMA read_uncommitted').fetchone() == (0,), isolation_reason, error_factory)
     db.execute('BEGIN IMMEDIATE' if write else 'BEGIN')
     try:
         if write or check_durability_on_read:
@@ -135,7 +136,7 @@ def existing_conn_transaction(
                     journal_ok = not filename
                 else:
                     journal_ok = False
-                _require(journal_ok, journal_reason)
+                _require(journal_ok, journal_reason, error_factory)
 
             def _check_sync():
                 if not check_synchronous:
@@ -143,7 +144,7 @@ def existing_conn_transaction(
                 if not check_synchronous_on_memory and not filename:
                     return
                 sync_row = db.execute('PRAGMA main.synchronous').fetchone()
-                _require(sync_row is not None and sync_row[0] in (2, 3), synchronous_reason)
+                _require(sync_row is not None and sync_row[0] in (2, 3), synchronous_reason, error_factory)
 
             if synchronous_first:
                 _check_sync()

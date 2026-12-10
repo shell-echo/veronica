@@ -194,13 +194,16 @@ class C4SelectionIntegrityTest(unittest.TestCase):
                     if (
                         isinstance(node, ast.Call)
                         and isinstance(node.func, ast.Attribute)
-                        and node.func.attr == 'execute'
+                        and node.func.attr in ('execute', 'executescript')
                         and node.args
                     ):
                         for sub in ast.walk(node.args[0]):
                             if isinstance(sub, ast.Constant) and type(sub.value) is str:
                                 sql = sub.value.strip().upper()
-                                if sql == 'BEGIN' or sql.startswith('BEGIN '):
+                                if node.func.attr == 'executescript':
+                                    if re.search(r'\bBEGIN\b', sql):
+                                        violations.append(f'{py_file}:L{node.lineno}: {sub.value!r}')
+                                elif re.match(r'^BEGIN(?:\s|;|$)', sql):
                                     violations.append(f'{py_file}:L{node.lineno}: {sub.value!r}')
         self.assertEqual(violations, [])
 

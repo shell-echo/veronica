@@ -461,6 +461,7 @@ class ReservationStore:
             check_synchronous=True,
             check_durability_on_read=True,
             synchronous_first=True,
+            error_factory=ReservationRejected,
         )
 
     def _initialize(self):

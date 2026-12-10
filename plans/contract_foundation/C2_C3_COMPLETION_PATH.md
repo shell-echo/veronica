@@ -1,5 +1,8 @@
 # C2/C3当前收口路径
 
+[CT577 C4 全仓 `source_inputs/` Python 3.9 与 3.13 双版本运行基线统一](../CT577_R36_C4_PYTHON_BASELINE_UNIFICATION.md)
+`accepted`（阶段 C / C4 运行时基线统一）。为 12 个模块补齐 `from __future__ import annotations` 并改造 3 处 `zip(strict=True)`，全仓 26 目录 310 个 `.py` 文件 Python 3.10+ AST 不兼容清零；`approval_use_r36`（128/128）与 `provider_r36`（178/178）双版全绿，`workspace_writer_r36`（Py3.13 182/182）全绿，独立终审 P1/P2=0/0（3 项宿主环境/旧 libsqlite3 差异已记录）。下一步推进 CT578（抽取共享 SQLite/规范 JSON 层，关闭 F-12）。
+
 [CT576 r36 全域 15 成员 / 60 ADR 双向 C2 收口核验与 125 条引文差集清零](../CT576_R36_C2_FULL_DOMAIN_BIDIRECTIONAL_AUDIT.md)
 `accepted`（Repository C2 收口核验）。独立机器复算 15 成员 8,113 非空行与 19 张 `r36*_sources.csv` 精确分区，清零 CT459 125 条引文差集（95 结构 + 30 已路由，0 未路由），确认 60/60 有效 ADR 全覆盖与 5 项 R1→R2 传递影响闭环，独立终审 P1/P2=0/0。下一步转入阶段 C（C4 实现归并与结构收债）。 [C2 全域收口核验报告](R36_C2_FULL_DOMAIN_CLOSEOUT_AUDIT.md)
 

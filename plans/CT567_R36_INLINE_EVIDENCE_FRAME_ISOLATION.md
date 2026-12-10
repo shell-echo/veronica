@@ -1,6 +1,6 @@
 # CT567 r36 内联证据验证的准入前置与跨帧引用唯一性修复
 
-`in_progress`（有限 C3 缺陷修复）。修复 `evidence_trust_r36/authenticated_inline.py` 中 `verify_inline` 目标身份去重过松、缺少跨帧读取引用唯一性检查以及任一帧准入失败时仍提前触发外部 `verify` 回调的 P2 缺陷（审查表 F-08）。
+`accepted`（有限 C3 缺陷修复）。修复 `evidence_trust_r36/authenticated_inline.py` 中 `verify_inline` 目标身份去重过松、缺少跨帧读取引用唯一性检查以及任一帧准入失败时仍提前触发外部 `verify` 回调的 P2 缺陷（审查表 F-08）。
 
 ## 范围与权威
 
@@ -30,6 +30,9 @@
 - **停止条件**：权威输入漂移、修改越出白名单、任一回归失败或独立审查存在未关闭 P1/P2 时停止接受。
 - **Rollback**：已提交更改使用新的显式回滚提交，不重写共享历史。
 
-## 偏差与剩余风险
+## 验收、偏差与剩余风险
 
-- 待实施与验收后记录。
+- **验证**：本机 CPython 3.9.6 与 3.13.16 各通过 77 项相关回归（3.9 含 1 项既有 SQLite `journal_mode=OFF` 跳过），CPython 3.13.16 通过 `test_kernel_freeze_predecessors` 24/24 交叉回归。`git diff --check`、白名单路径和引用链接检查通过。
+- **独立复审**：未参与实现的独立只读 reviewer 审查精确候选提交 `5c4c3d95` 并实跑全部下游消费方 79 项回归，结论 `P1/P2/P3 = 0/0/1`（无 P1/P2 阻断项）。
+- **偏差**：无实施偏差。保持 `compare_inline` 先于外部验证器调用的既有 CT489 契约。
+- **剩余风险**：独立审查记录 1 项非阻塞 P3 建议（测试局部 import 整理及 `handling`/`authorization` 跨帧冲突 subTest 补充）。原父仍为 `open`，原案例仍为 `not_executed`。

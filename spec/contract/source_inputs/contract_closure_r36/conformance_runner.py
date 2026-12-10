@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+from concurrent.futures import ThreadPoolExecutor
 from dataclasses import dataclass, field
 import json
 import os
@@ -99,7 +100,7 @@ def _derive_overall_status(results, *, full_closure: bool) -> str:
     return 'partial_subset_passed'
 
 
-def _discover_package_command(source_root: Path, pkg_name: str, *, exclude_self_runner: bool):
+def _discover_package_commands(source_root: Path, pkg_name: str, *, exclude_self_runner: bool):
     pkg_dir = source_root / pkg_name
     top_tests = sorted(
         p.stem for p in pkg_dir.glob('test_*.py')
@@ -110,11 +111,11 @@ def _discover_package_command(source_root: Path, pkg_name: str, *, exclude_self_
     if top_tests and sub_tests:
         raise ValueError(f'conformance-mixed-layout:{pkg_name}')
     if top_tests:
-        cmd = [sys.executable, '-B', '-m', 'unittest', *[f'{pkg_name}.{m}' for m in top_tests]]
-        return 'top_level', cmd, source_root
+        cmds = [[sys.executable, '-B', '-m', 'unittest', f'{pkg_name}.{m}'] for m in top_tests]
+        return 'top_level', cmds, source_root
     if sub_tests:
         cmd = [sys.executable, '-B', '-m', 'unittest', 'discover', '-s', 'tests', '-p', 'test_*.py']
-        return 'tests_subdir', cmd, pkg_dir
+        return 'tests_subdir', [cmd], pkg_dir
     raise ValueError(f'conformance-no-tests:{pkg_name}')
 
 
@@ -159,15 +160,24 @@ def _classify_unittest_output(stderr_text: str, rc: int, internal_packages):
     return 'failed', tests_run, failures, errors, skipped, []
 
 
-def _run_one_package(source_root: Path, pkg_name: str, pkg_digest: str, *, timeout_seconds: int,
-                     exclude_self_runner: bool, internal_packages) -> dict:
-    layout, cmd, cwd = _discover_package_command(source_root, pkg_name, exclude_self_runner=exclude_self_runner)
-    env = dict(os.environ)
-    existing_py = env.get('PYTHONPATH', '')
-    src_str = str(source_root)
-    env['PYTHONPATH'] = src_str if not existing_py else (src_str + os.pathsep + existing_py)
-    env['PYTHONDONTWRITEBYTECODE'] = '1'
+def _aggregate_shard_results(shards):
+    """Deterministically aggregate per-module shard tuples under fail-closed rules."""
+    total_tests = sum(s[2] for s in shards)
+    total_failures = sum(s[3] for s in shards)
+    total_errors = sum(s[4] for s in shards)
+    total_skipped = sum(s[5] for s in shards)
 
+    if any(s[0] == 'failed' for s in shards):
+        rc = next((s[1] for s in shards if s[0] == 'failed' and s[1] != 0), 1)
+        return 'failed', rc, total_tests, total_failures, total_errors, total_skipped, []
+    if any(s[0] == 'blocked_host_dependency' for s in shards):
+        rc = next((s[1] for s in shards if s[0] == 'blocked_host_dependency' and s[1] != 0), 1)
+        missing = sorted({m for s in shards if s[0] == 'blocked_host_dependency' for m in s[6]})
+        return 'blocked_host_dependency', rc, total_tests, total_failures, total_errors, total_skipped, missing
+    return 'passed', 0, total_tests, total_failures, total_errors, total_skipped, []
+
+
+def _run_one_command(cmd, cwd: Path, env: dict, *, timeout_seconds: int, internal_packages):
     try:
         proc = subprocess.run(
             cmd,
@@ -178,31 +188,49 @@ def _run_one_package(source_root: Path, pkg_name: str, pkg_digest: str, *, timeo
             timeout=timeout_seconds,
             check=False,
         )
-        stderr_text = proc.stderr or ''
-        rc = proc.returncode
     except subprocess.TimeoutExpired:
-        return {
-            'package': pkg_name,
-            'package_digest': pkg_digest,
-            'layout': layout,
-            'status': 'failed',
-            'returncode': -1,
-            'tests_run': 0,
-            'failures': 0,
-            'errors': 0,
-            'skipped': 0,
-            'missing_modules': [],
-        }
-
+        return 'failed', -1, 0, 0, 0, 0, []
     status, tests_run, failures, errors, skipped, missing_mods = _classify_unittest_output(
-        stderr_text, rc, internal_packages,
+        proc.stderr or '', proc.returncode, internal_packages,
     )
+    return status, int(proc.returncode), tests_run, failures, errors, skipped, missing_mods
+
+
+def _run_one_package(source_root: Path, pkg_name: str, pkg_digest: str, *, timeout_seconds: int,
+                     exclude_self_runner: bool, internal_packages, max_workers: int) -> dict:
+    layout, cmds, cwd = _discover_package_commands(
+        source_root, pkg_name, exclude_self_runner=exclude_self_runner,
+    )
+    env = dict(os.environ)
+    existing_py = env.get('PYTHONPATH', '')
+    src_str = str(source_root)
+    env['PYTHONPATH'] = src_str if not existing_py else (src_str + os.pathsep + existing_py)
+    env['PYTHONDONTWRITEBYTECODE'] = '1'
+
+    if len(cmds) == 1 or max_workers == 1:
+        shards = [
+            _run_one_command(cmd, cwd, env, timeout_seconds=timeout_seconds, internal_packages=internal_packages)
+            for cmd in cmds
+        ]
+    else:
+        workers = min(max_workers, len(cmds))
+        with ThreadPoolExecutor(max_workers=workers) as pool:
+            futures = [
+                pool.submit(
+                    _run_one_command, cmd, cwd, env,
+                    timeout_seconds=timeout_seconds, internal_packages=internal_packages,
+                )
+                for cmd in cmds
+            ]
+            shards = [f.result() for f in futures]
+
+    status, rc, tests_run, failures, errors, skipped, missing_mods = _aggregate_shard_results(shards)
     return {
         'package': pkg_name,
         'package_digest': pkg_digest,
         'layout': layout,
         'status': status,
-        'returncode': int(rc),
+        'returncode': rc,
         'tests_run': tests_run,
         'failures': failures,
         'errors': errors,
@@ -211,10 +239,16 @@ def _run_one_package(source_root: Path, pkg_name: str, pkg_digest: str, *, timeo
     }
 
 
-def run_conformance(root, *, packages=None, timeout_seconds=120, exclude_self_runner=True) -> dict:
+def run_conformance(root, *, packages=None, timeout_seconds=120, exclude_self_runner=True,
+                    max_workers=None) -> dict:
     """Execute same-version C6 Conformance bound to one verified C5 manifest_digest."""
     _require(type(timeout_seconds) is int and timeout_seconds > 0, 'conformance-timeout-invalid')
     _require(type(exclude_self_runner) is bool, 'conformance-flag-invalid')
+    if max_workers is None:
+        workers = min(os.cpu_count() or 4, 6)
+    else:
+        _require(type(max_workers) is int and max_workers > 0, 'conformance-workers-invalid')
+        workers = max_workers
 
     root_path = Path(root).resolve(strict=True)
     manifest = build_closure_manifest(root_path)
@@ -248,6 +282,7 @@ def run_conformance(root, *, packages=None, timeout_seconds=120, exclude_self_ru
             timeout_seconds=timeout_seconds,
             exclude_self_runner=exclude_self_runner,
             internal_packages=internal_packages,
+            max_workers=workers,
         )
         for pkg_name in selected
     ]

@@ -79,11 +79,35 @@ class GatePreflightTest(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, 'preflight-report-digest'):
             gp.verify_preflight_report(REPO_ROOT, manifest, bundle, bad_dig)
 
-        # 6. Mismatched bundle_digest
+        # 6. Mismatched bundle_digest, manifest_digest, cross-bundle splice, bool count, and non-JSON blockers
         bad_bundle_ref = copy.deepcopy(report)
         bad_bundle_ref['conformance_bundle_digest'] = 'sha256:' + ('f' * 64)
         with self.assertRaisesRegex(ValueError, 'preflight-bundle-mismatch'):
             gp.verify_preflight_report(REPO_ROOT, manifest, bundle, _rehash_report(bad_bundle_ref))
+
+        bad_man_ref = copy.deepcopy(report)
+        bad_man_ref['manifest_digest'] = 'sha256:' + ('e' * 64)
+        with self.assertRaisesRegex(ValueError, 'preflight-manifest-mismatch'):
+            gp.verify_preflight_report(REPO_ROOT, manifest, bundle, _rehash_report(bad_man_ref))
+
+        forged_ready_only = copy.deepcopy(report)
+        forged_ready_only['ready_for_formal_gate'] = True
+        with self.assertRaisesRegex(ValueError, 'preflight-blockers-mismatch'):
+            gp.verify_preflight_report(REPO_ROOT, manifest, bundle, _rehash_report(forged_ready_only))
+
+        bool_cnt = copy.deepcopy(report)
+        bool_cnt['failed_packages'] = False
+        with self.assertRaisesRegex(ValueError, 'preflight-count-type'):
+            gp.verify_preflight_report(REPO_ROOT, manifest, bundle, _rehash_report(bool_cnt))
+
+        bad_blockers_type = copy.deepcopy(report)
+        bad_blockers_type['blockers'] = [object()]
+        with self.assertRaisesRegex(ValueError, 'preflight-report-shape'):
+            gp.verify_preflight_report(REPO_ROOT, manifest, bundle, bad_blockers_type)
+
+        other_bundle = cr.run_conformance(REPO_ROOT, packages=('shared_store_r36',), timeout_seconds=60)
+        with self.assertRaisesRegex(ValueError, 'preflight-bundle-mismatch'):
+            gp.verify_preflight_report(REPO_ROOT, manifest, other_bundle, report)
 
 
 if __name__ == '__main__':

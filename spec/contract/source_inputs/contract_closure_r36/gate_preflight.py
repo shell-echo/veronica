@@ -134,6 +134,18 @@ def verify_preflight_report(
         'preflight-maturity-violation',
     )
     _require(type(body['ready_for_formal_gate']) is bool, 'preflight-ready-type')
+    for str_field in (
+        'manifest_digest',
+        'conformance_bundle_digest',
+        'blueprint_revision',
+        'blueprint_digest',
+        'conformance_overall_status',
+    ):
+        _require(type(body[str_field]) is str and bool(body[str_field]), 'preflight-report-shape')
+    _require(
+        type(body['blockers']) is list and all(type(item) is str and bool(item) for item in body['blockers']),
+        'preflight-report-shape',
+    )
     for int_field in (
         'package_count',
         'passed_packages',

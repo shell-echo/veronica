@@ -225,6 +225,36 @@ class ConformanceRunnerTest(unittest.TestCase):
             ('passed', 5, 0, 0, 1, []),
         )
 
+    def test_shard_aggregation_and_workers_validation(self):
+        # All passed -> passed
+        self.assertEqual(
+            cr._aggregate_shard_results([
+                ('passed', 0, 5, 0, 0, 0, []),
+                ('passed', 0, 7, 0, 0, 1, []),
+            ]),
+            ('passed', 0, 12, 0, 0, 1, []),
+        )
+        # Blocked + passed -> blocked_host_dependency (deduplicated sorted missing modules)
+        self.assertEqual(
+            cr._aggregate_shard_results([
+                ('passed', 0, 5, 0, 0, 0, []),
+                ('blocked_host_dependency', 1, 2, 0, 1, 0, ['rfc8785', 'cbor2']),
+            ]),
+            ('blocked_host_dependency', 1, 7, 0, 1, 0, ['cbor2', 'rfc8785']),
+        )
+        # Failed + blocked -> failed (never downgraded)
+        self.assertEqual(
+            cr._aggregate_shard_results([
+                ('blocked_host_dependency', 1, 2, 0, 1, 0, ['cbor2']),
+                ('failed', -1, 0, 0, 0, 0, []),
+            ]),
+            ('failed', -1, 2, 0, 1, 0, []),
+        )
+        with self.assertRaisesRegex(ValueError, 'conformance-workers-invalid'):
+            cr.run_conformance(REPO_ROOT, packages=('capability_grant_r36',), max_workers=True)
+        with self.assertRaisesRegex(ValueError, 'conformance-workers-invalid'):
+            cr.run_conformance(REPO_ROOT, packages=('capability_grant_r36',), max_workers=0)
+
 
 if __name__ == '__main__':
     unittest.main()

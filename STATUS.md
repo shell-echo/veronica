@@ -4,7 +4,7 @@
 
 **总目标进行中**。交付可复现构建、可运行、可部署、可验收的 Veronica 平台。
 当前里程碑为 accepted r36 的全域 C2 原子追溯和 C3 强制机器关系。
-最近更新：2026-12-10 11:37 Asia/Shanghai。本轮独立审查定位的全部确凿 P1/P2 缺陷及 CT563 README P3 已全部闭环归零：[CT564](plans/CT564_R36_KERNEL_FREEZE_HISTORY_CONSISTENCY.md)（51/51 双版通过，复审 0/0/0）、[CT565](plans/CT565_R36_WORKSPACE_TX_AND_DECISION_ISOLATION.md)（180/180 通过，复审 0/0/1）、[CT566](plans/CT566_R36_SHARED_LAYER_P2_FIXES.md)（128/128、双版 59 项与 180/180 通过，复审 0/0/2）、[CT567](plans/CT567_R36_INLINE_EVIDENCE_FRAME_ISOLATION.md)（双版 77 项与 24/24 通过，复审 0/0/1）、[CT568](plans/CT568_R36_SAFETY_WAL_AND_OUTBOX_ISOLATION.md)（182/182 通过，复审 0/0/2）均已验收并推送远端。下一步正式进入 CT563 后继新切片（CT569：r36 冻结决定的 BP04 受保护发布与 BP02 消费）。
+最近更新：2026-12-10 11:54 Asia/Shanghai。已完成独立审查全部 P1/P2 归零（CT564–CT568）并验收推进新切片 [CT569](plans/CT569_R36_KERNEL_FREEZE_PUBLICATION_AND_CONSUMPTION.md)（r36 冻结决定的 BP04 受保护发布与 BP02 消费：双版 Python 各 58/58 通过，独立终审 P1/P2/P3=0/0/0）。下一步按 r36 member12 继续推进冻结后正式 Module 准入、部署资格与生产批准链或推进 C2 全域原子追溯收口。
 状态以各切片的提交与验收为准，分支推送后可在 GitHub 查看。每次切片验收时同步本表和下方切片入口。
 
 | 状态 | 阶段或交付物 | 已有证据 | 下一验收点 |
@@ -12,7 +12,7 @@
 | 已完成 | Blueprint r36 | 完整包含 15 个规范成员、60 项有效 ADR，接受记录已核定。 | 以该 [accepted 输入](plans/contract_foundation/R36_BLUEPRINT_ACCEPTANCE.md) 锁定下游组合。 |
 | 已完成 | C1 Contract 输入选择 | 声明面、r36 输入和 110 项候选处置已核定。 | 将候选按适用语义推进到实现、归并和发行。[声明面](plans/contract_foundation/CONTRACT_DECLARATION.md) · [候选处置](plans/contract_foundation/CANDIDATE_DISPOSITION.md) |
 | 已完成 | 原父登记 | 8,600/8,600 原父已有处置及 C3 矩阵行。69 个原矩阵切片已接受。原父仍为 `open`，原案例为 `not_executed`。 | 按每行实际覆盖等级推进补证和验收。[原子追溯基线](plans/contract_foundation/ATOMIC_TRACE.md) |
-| 已完成 | 最近验收切片 | CT568 关闭最后 2 项 P2（F-06 `ContentSafetyStore` WAL 独立只读快照与表集合校验、F-05 剩余子项 outbox 读取/结算授权隔离；182/182 通过，独立复审 0/0/2）。 | 推进 CT569（r36 冻结决定的 BP04 受保护发布与 BP02 消费）。[CT568](plans/CT568_R36_SAFETY_WAL_AND_OUTBOX_ISOLATION.md) · [CT567](plans/CT567_R36_INLINE_EVIDENCE_FRAME_ISOLATION.md) |
+| 已完成 | 最近验收切片 | CT569 核 BP05 冻结/撤回意图受保护读取、BP04 独立发布流与 BP02 精确空目标消费、幂等、撤回及回滚恢复（双版 Python 各 58/58 通过，独立终审 0/0/0）。 | 按 r36 member12 推进冻结后正式 Module 准入、部署资格与生产批准链或 C2 全域原子追溯收口。[CT569](plans/CT569_R36_KERNEL_FREEZE_PUBLICATION_AND_CONSUMPTION.md) · [冻结追溯](plans/contract_foundation/R36_KERNEL_FREEZE_TRACE.md) |
 | 已完成 | 独立审查问题修复（P1/P2 归零） | CT564–CT568 全部验收并推送（关闭 F-03、F-04、F-05 全量、F-06、F-08、F-09、F-10、F-11；原 F-01/F-02/F-07 实证为刻意契约；F-12 结构重构债记入 C4 归并跟踪）。 | 保持回归基线稳定，正式推进新切片 CT569（BP04 受保护发布与 BP02 消费）。 |
 | 正在做 | C2 全域原子追溯 | 已有原父处置、r36 原文定位及领域补充追溯。 | 对当前 15 个成员、60 项有效 ADR 完成逐子句双向核对，补适用性、owner、consumer 和五项 R2 的传递影响。[当前收口路径](plans/contract_foundation/C2_C3_COMPLETION_PATH.md) |
 | 正在做 | C3 强制机器关系 | 有限样例已验证精确结果候选、本地单结果流与撤回，以及合成 baseline 的五类测量、本地结果流与后继当前消费复核。 | P1/P2 归零后，推进 BP04 受保护发布与 BP02 消费，并按适用关系补齐机器类型、可信角色、当前性、否定、未知、重放及实际消费。[来源接口](plans/contract_foundation/SOURCE_INPUTS.md) |
@@ -81,6 +81,10 @@
   CT476 将决定日志连接到 Binding 与投影复核。后继核决定生产者的授权输入、
   来源认证、合法读取及跨 owner 当前性。
   见[当前收口路径](plans/contract_foundation/C2_C3_COMPLETION_PATH.md)。
+
+[CT569 r36 冻结决定的 BP04 受保护发布与 BP02 消费](plans/CT569_R36_KERNEL_FREEZE_PUBLICATION_AND_CONSUMPTION.md)
+`accepted`（有限 C3）。两版 Python 相关测试各 58/58，独立终审 P1/P2/P3 均为 0/0/0。
+五条原父（`O-05-0777`–`O-05-0781`）仍为 `open`，原案例为 `not_executed`。
 
 [CT568 r36 内容安全 WAL 快照隔离与 Outbox 读取结算隔离修复](plans/CT568_R36_SAFETY_WAL_AND_OUTBOX_ISOLATION.md)
 `accepted`（有限 C3 缺陷修复）。`workspace_writer_r36` 182/182 通过，独立终审 P1/P2/P3 为 0/0/2（P3 见计划）。

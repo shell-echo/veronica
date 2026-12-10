@@ -1,7 +1,7 @@
 # 实施切片计划索引
 
 [CT569 r36 冻结决定的 BP04 受保护发布与 BP02 消费](CT569_R36_KERNEL_FREEZE_PUBLICATION_AND_CONSUMPTION.md)
-`in_progress`（有限 C3）。核 BP05 受保护发布意图读取、BP04 独立发布流与 BP02 精确空目标消费、幂等、撤回及回滚恢复。
+`accepted`（有限 C3）。核 BP05 受保护发布意图读取、BP04 独立发布流与 BP02 精确空目标消费、幂等、撤回及回滚恢复。
 
 [CT568 r36 内容安全 WAL 快照隔离与 Outbox 读取结算隔离修复](CT568_R36_SAFETY_WAL_AND_OUTBOX_ISOLATION.md)
 `accepted`（有限 C3 缺陷修复）。修复 `ContentSafetyStore` 文件库 WAL 旧快照钉死与表集合校验，阻断 `history()` 绕过 `outbox_history` 与 `settle()` 复用 outbox 授权。

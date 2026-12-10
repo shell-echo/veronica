@@ -28,6 +28,7 @@ from .common import (
     content_digest,
     decode_dimension_unit,
     decode_lineage,
+    dimension_unit_valid,
     init_store_tables,
     is_int,
     lineage_valid,
@@ -172,8 +173,7 @@ def _decision_valid(decision):
             and owner_ref(decision.authority, USAGE_OWNER) and lineage_valid(decision.lineage)
             and _token(decision.operation_identity) and _token(decision.source_identity)
             and _token(decision.source_class) and _ref(decision.collector) and _ref(decision.raw_evidence)
-            and _ref(decision.dimension_unit.dimension) and _ref(decision.dimension_unit.unit)
-            and (decision.dimension_unit.normalization_rule is None or _ref(decision.dimension_unit.normalization_rule))
+            and dimension_unit_valid(decision.dimension_unit)
             and is_int(decision.quantity_candidate) and decision.quantity_candidate >= 0
             and _token(decision.request) and _tick(decision.issued_at)
         )
@@ -183,9 +183,7 @@ def _decision_valid(decision):
             and owner_ref(decision.authority, USAGE_OWNER) and lineage_valid(decision.lineage)
             and _token(decision.operation_identity) and validate_token_list(decision.observation_identities)
             and _token(decision.occurrence_key) and _token(decision.entry_identity)
-            and type(decision.dimension_unit) is DimensionUnit
-            and _ref(decision.dimension_unit.dimension) and _ref(decision.dimension_unit.unit)
-            and (decision.dimension_unit.normalization_rule is None or _ref(decision.dimension_unit.normalization_rule))
+            and dimension_unit_valid(decision.dimension_unit)
             and is_int(decision.quantity) and decision.quantity >= 0
             and decision.outcome in DECISION_OUTCOMES
             and type(decision.late_original) is bool
@@ -200,9 +198,7 @@ def _decision_valid(decision):
             owner_ref(decision.reference, USAGE_OWNER) and _ref(decision.scope)
             and owner_ref(decision.authority, USAGE_OWNER) and lineage_valid(decision.lineage)
             and _token(decision.target_entry_identity) and owner_ref(decision.expected_target_head, USAGE_OWNER)
-            and _token(decision.entry_identity) and type(decision.dimension_unit) is DimensionUnit
-            and _ref(decision.dimension_unit.dimension) and _ref(decision.dimension_unit.unit)
-            and (decision.dimension_unit.normalization_rule is None or _ref(decision.dimension_unit.normalization_rule))
+            and _token(decision.entry_identity) and dimension_unit_valid(decision.dimension_unit)
             and decision.adjustment_kind in ADJUSTMENT_KINDS
             and is_int(decision.delta_quantity) and decision.delta_quantity != 0
             and decision.outcome in DECISION_OUTCOMES and _ref(decision.source_evidence)

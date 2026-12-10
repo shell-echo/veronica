@@ -658,6 +658,207 @@ class TechnicalAccountingR36Test(unittest.TestCase):
             'closed',
         )
 
+    def test_review_edge_cases_across_usage_budget_and_settlement(self):
+        # P2-2: invalid dimension_unit fails closed with ValueError (not AttributeError).
+        op = seal_usage(us.PlatformTechnicalOperation(
+            ref(acc.USAGE_OWNER, 'op-e1'), self.scope, self.usage_auth, self.lineage,
+            ref('BP01 Execution Authority', 'wo-e'), ref('BP01 Execution Authority', 'run-e'),
+            ref('BP03 Authorization Authority', 'op-auth-e'), ref('Capability Registry', 'cap-e'),
+            'op-e', 'req-op-e', 20,
+        ))
+        self.usage_store.register_operation(**self.app_args(
+            op, format_tag=us.USAGE_FORMAT, authority=self.usage_auth,
+            artifact_class='usage-application', purpose=us.REGISTER_OP_PURPOSE, now=20,
+        ))
+        bad_obs = us.TechnicalUsageSourceObservation(
+            ref(acc.USAGE_OWNER, 'obs-bad-dim'), self.scope, self.usage_auth, self.lineage,
+            'op-e', 'src-bad', 'runtime-meter', ref('Runtime Collector', 'col-r'),
+            ref('Evidence Store', 'raw-bad'), None, 10, 'req-obs-bad', 21,
+        )
+        with self.assertRaisesRegex(ValueError, 'usage-decision-selection'):
+            self.usage_store.register_observation(**self.app_args(
+                bad_obs, format_tag=us.USAGE_FORMAT, authority=self.usage_auth,
+                artifact_class='usage-application', purpose=us.REGISTER_OBS_PURPOSE, now=21,
+            ))
+
+        # P3-3 Usage: missing predecessor, stale head, correction path, same-request payload conflict,
+        # and late_original without reopen_decision.
+        obs = seal_usage(us.TechnicalUsageSourceObservation(
+            ref(acc.USAGE_OWNER, 'obs-e1'), self.scope, self.usage_auth, self.lineage,
+            'op-e', 'src-e1', 'runtime-meter', ref('Runtime Collector', 'col-r'),
+            ref('Evidence Store', 'raw-e1'), self.dim_unit, 30, 'req-obs-e1', 21,
+        ))
+        self.usage_store.register_observation(**self.app_args(
+            obs, format_tag=us.USAGE_FORMAT, authority=self.usage_auth,
+            artifact_class='usage-application', purpose=us.REGISTER_OBS_PURPOSE, now=21,
+        ))
+        bad_late = seal_usage(us.TechnicalUsageRecognitionDecision(
+            ref(acc.USAGE_OWNER, 'rec-bad-late'), self.scope, self.usage_auth, self.lineage,
+            'op-e', ('src-e1',), 'occ-e1', 'entry-e1', self.dim_unit, 30, 'allowed',
+            True, None, 'missing-reopen', 'req-bad-late', 22,
+        ))
+        with self.assertRaisesRegex(ValueError, 'usage-decision-selection'):
+            self.usage_store.apply_recognition(**self.app_args(
+                bad_late, format_tag=us.USAGE_FORMAT, authority=self.usage_auth,
+                artifact_class='usage-application', purpose=us.RECOGNIZE_PURPOSE, now=22,
+            ))
+        rec = seal_usage(us.TechnicalUsageRecognitionDecision(
+            ref(acc.USAGE_OWNER, 'rec-e1'), self.scope, self.usage_auth, self.lineage,
+            'op-e', ('src-e1',), 'occ-e1', 'entry-e1', self.dim_unit, 30, 'allowed',
+            False, None, 'ok', 'req-rec-e1', 22,
+        ))
+        r_rec = self.usage_store.apply_recognition(**self.app_args(
+            rec, format_tag=us.USAGE_FORMAT, authority=self.usage_auth,
+            artifact_class='usage-application', purpose=us.RECOGNIZE_PURPOSE, now=22,
+        ))
+        # Same request with different payload fails closed.
+        conf_rec = seal_usage(replace(rec, reference=ref(acc.USAGE_OWNER, 'rec-e1-conf'), quantity=31))
+        with self.assertRaisesRegex(ValueError, 'usage-request-conflict'):
+            self.usage_store.apply_recognition(**self.app_args(
+                conf_rec, format_tag=us.USAGE_FORMAT, authority=self.usage_auth,
+                artifact_class='usage-application', purpose=us.RECOGNIZE_PURPOSE, now=22,
+            ))
+        # Missing predecessor fails closed.
+        missing_pred = seal_usage(us.TechnicalUsageAdjustmentDecision(
+            ref(acc.USAGE_OWNER, 'adj-miss'), self.scope, self.usage_auth, self.lineage,
+            'entry-nonexistent', r_rec.entry.reference, 'entry-miss', self.dim_unit, 'correction', 5,
+            'allowed', ref('Evidence Store', 'ev-m'), 'miss', 'req-adj-miss', 23,
+        ))
+        with self.assertRaisesRegex(ValueError, 'usage-unknown-predecessor'):
+            self.usage_store.apply_adjustment(**self.app_args(
+                missing_pred, format_tag=us.USAGE_FORMAT, authority=self.usage_auth,
+                artifact_class='usage-application', purpose=us.ADJUST_PURPOSE, now=23,
+            ))
+        # Valid correction advances chain head; stale head against original then fails closed.
+        corr = seal_usage(us.TechnicalUsageAdjustmentDecision(
+            ref(acc.USAGE_OWNER, 'adj-corr'), self.scope, self.usage_auth, self.lineage,
+            'entry-e1', r_rec.entry.reference, 'entry-corr', self.dim_unit, 'correction', 5,
+            'allowed', ref('Evidence Store', 'ev-c'), 'corr', 'req-adj-corr', 23,
+        ))
+        r_corr = self.usage_store.apply_adjustment(**self.app_args(
+            corr, format_tag=us.USAGE_FORMAT, authority=self.usage_auth,
+            artifact_class='usage-application', purpose=us.ADJUST_PURPOSE, now=23,
+        ))
+        self.assertEqual(r_corr.entry.entry_kind, 'correction')
+        stale_adj = seal_usage(us.TechnicalUsageAdjustmentDecision(
+            ref(acc.USAGE_OWNER, 'adj-stale'), self.scope, self.usage_auth, self.lineage,
+            'entry-e1', r_rec.entry.reference, 'entry-stale', self.dim_unit, 'reversal', -5,
+            'allowed', ref('Evidence Store', 'ev-s'), 'stale', 'req-adj-stale', 24,
+        ))
+        with self.assertRaisesRegex(ValueError, 'usage-stale-head'):
+            self.usage_store.apply_adjustment(**self.app_args(
+                stale_adj, format_tag=us.USAGE_FORMAT, authority=self.usage_auth,
+                artifact_class='usage-application', purpose=us.ADJUST_PURPOSE, now=24,
+            ))
+
+        # P3-3 Budget: denied auth blocks reserve, over-auth reserve, reused auth, unknown_dispatch blocks consume.
+        denied_ba = seal_budget(bs.BudgetAuthorizationDecision(
+            ref(acc.BUDGET_OWNER, 'ba-den'), self.scope, self.budget_auth, self.lineage,
+            self.account, self.policy_rev, ref('BP03 Authorization Authority', 'op-d'),
+            self.dim_unit, 'ba-denied', 20, 'denied', None, 'denied', 'req-ba-den', 20,
+        ))
+        self.budget_store.record_authorization(**self.app_args(
+            denied_ba, format_tag=bs.BUDGET_FORMAT, authority=self.budget_auth,
+            artifact_class='budget-application', purpose=bs.BUDGET_AUTH_PURPOSE, now=20,
+        ))
+        res_den = seal_budget(bs.BudgetTransitionDecision(
+            ref(acc.BUDGET_OWNER, 'res-den'), self.scope, self.budget_auth, self.lineage,
+            self.account, self.dim_unit, 'reserve', 'r-den', 'ba-denied',
+            None, None, None, 10, 'not_dispatched', None, 'allowed', 'try', 'req-r-den', 21,
+        ))
+        with self.assertRaisesRegex(ValueError, 'budget-authorization-required'):
+            self.budget_store.apply_transition(**self.app_args(
+                res_den, format_tag=bs.BUDGET_FORMAT, authority=self.budget_auth,
+                artifact_class='budget-application', purpose=bs.BUDGET_TRANSITION_PURPOSE, now=21,
+            ))
+        ok_ba = seal_budget(bs.BudgetAuthorizationDecision(
+            ref(acc.BUDGET_OWNER, 'ba-ok-e'), self.scope, self.budget_auth, self.lineage,
+            self.account, self.policy_rev, ref('BP03 Authorization Authority', 'op-ok'),
+            self.dim_unit, 'ba-ok-id', 20, 'authorized', None, 'ok', 'req-ba-ok', 21,
+        ))
+        self.budget_store.record_authorization(**self.app_args(
+            ok_ba, format_tag=bs.BUDGET_FORMAT, authority=self.budget_auth,
+            artifact_class='budget-application', purpose=bs.BUDGET_AUTH_PURPOSE, now=21,
+        ))
+        over_res = seal_budget(bs.BudgetTransitionDecision(
+            ref(acc.BUDGET_OWNER, 'res-over'), self.scope, self.budget_auth, self.lineage,
+            self.account, self.dim_unit, 'reserve', 'r-over', 'ba-ok-id',
+            None, None, None, 25, 'not_dispatched', None, 'allowed', 'over', 'req-r-over', 22,
+        ))
+        with self.assertRaisesRegex(ValueError, 'budget-authorization-exceeded'):
+            self.budget_store.apply_transition(**self.app_args(
+                over_res, format_tag=bs.BUDGET_FORMAT, authority=self.budget_auth,
+                artifact_class='budget-application', purpose=bs.BUDGET_TRANSITION_PURPOSE, now=22,
+            ))
+        r1 = self.budget_store.apply_transition(**self.app_args(
+            seal_budget(bs.BudgetTransitionDecision(
+                ref(acc.BUDGET_OWNER, 'res-ok1'), self.scope, self.budget_auth, self.lineage,
+                self.account, self.dim_unit, 'reserve', 'r-ok1', 'ba-ok-id',
+                None, None, None, 15, 'not_dispatched', None, 'allowed', 'ok', 'req-r-ok1', 22,
+            )), format_tag=bs.BUDGET_FORMAT, authority=self.budget_auth,
+            artifact_class='budget-application', purpose=bs.BUDGET_TRANSITION_PURPOSE, now=22,
+        ))
+        with self.assertRaisesRegex(ValueError, 'budget-authorization-reused'):
+            self.budget_store.apply_transition(**self.app_args(
+                seal_budget(bs.BudgetTransitionDecision(
+                    ref(acc.BUDGET_OWNER, 'res-reuse'), self.scope, self.budget_auth, self.lineage,
+                    self.account, self.dim_unit, 'reserve', 'r-reuse', 'ba-ok-id',
+                    None, None, r1.watermark, 5, 'not_dispatched', None, 'allowed', 'reuse', 'req-r-reuse', 23,
+                )), format_tag=bs.BUDGET_FORMAT, authority=self.budget_auth,
+                artifact_class='budget-application', purpose=bs.BUDGET_TRANSITION_PURPOSE, now=23,
+            ))
+        with self.assertRaisesRegex(ValueError, 'budget-unknown-blocks-consume'):
+            self.budget_store.apply_transition(**self.app_args(
+                seal_budget(bs.BudgetTransitionDecision(
+                    ref(acc.BUDGET_OWNER, 'cons-unk'), self.scope, self.budget_auth, self.lineage,
+                    self.account, self.dim_unit, 'consume', 'c-unk', None,
+                    'r-ok1', r1.entry.reference, r1.watermark, 10, 'unknown_dispatch', None,
+                    'allowed', 'unk', 'req-c-unk', 23,
+                )), format_tag=bs.BUDGET_FORMAT, authority=self.budget_auth,
+                artifact_class='budget-application', purpose=bs.BUDGET_TRANSITION_PURPOSE, now=23,
+            ))
+
+        # P2-1 & P3-3 Settlement: non-empty closed_usage_watermark blocks no-usage attestation;
+        # finalization rejects watermark mismatch and reconciliation gap.
+        cl = seal_settlement(bs.SettlementClosureDecision(
+            ref(acc.SETTLEMENT_OWNER, 'cl-nz'), self.scope, self.settlement_auth, self.lineage,
+            self.scope_rev, None, r_corr.watermark, r1.watermark,
+            ref('BP01 Execution Authority', 'op-nz'), ref(acc.USAGE_OWNER, 'src-nz'),
+            ref(acc.BP04_EXECUTOR_OWNER, 'rec-nz'),
+            False, False, False, False, False, 0, False, False, 'closed', 'nz', 'req-cl-nz', 24,
+        ))
+        r_cl = self.settlement_store.apply_closure(**self.app_args(
+            cl, format_tag=bs.SETTLEMENT_FORMAT, authority=self.settlement_auth,
+            artifact_class='settlement-application', purpose=bs.CLOSURE_PURPOSE, now=24,
+        ))
+        with self.assertRaisesRegex(ValueError, 'settlement-invalid-no-usage-basis'):
+            self.settlement_store.apply_no_usage_attestation(**self.app_args(
+                seal_settlement(bs.NoUsageAttestationDecision(
+                    ref(acc.SETTLEMENT_OWNER, 'nu-nz'), self.scope, self.settlement_auth, self.lineage,
+                    self.scope_rev, r_cl.state.closure_head, 0, 0, False, False, True, 'closed_cut_policy',
+                    'attested', 'fake-zero', 'req-nu-nz', 25,
+                )), format_tag=bs.SETTLEMENT_FORMAT, authority=self.settlement_auth,
+                artifact_class='settlement-application', purpose=bs.NO_USAGE_PURPOSE, now=25,
+            ))
+        with self.assertRaisesRegex(ValueError, 'settlement-watermark-mismatch'):
+            self.settlement_store.apply_finalization(**self.app_args(
+                seal_settlement(bs.UsageFinalizationDecision(
+                    ref(acc.SETTLEMENT_OWNER, 'fin-wm'), self.scope, self.settlement_auth, self.lineage,
+                    self.scope_rev, r_cl.state.closure_head, None, r1.watermark, False, 'finalized',
+                    'bad-wm', 'req-fin-wm', 25,
+                )), format_tag=bs.SETTLEMENT_FORMAT, authority=self.settlement_auth,
+                artifact_class='settlement-application', purpose=bs.FINALIZE_PURPOSE, now=25,
+            ))
+        with self.assertRaisesRegex(ValueError, 'settlement-reconciliation-gap'):
+            self.settlement_store.apply_finalization(**self.app_args(
+                seal_settlement(bs.UsageFinalizationDecision(
+                    ref(acc.SETTLEMENT_OWNER, 'fin-gap'), self.scope, self.settlement_auth, self.lineage,
+                    self.scope_rev, r_cl.state.closure_head, r_corr.watermark, r1.watermark, True, 'finalized',
+                    'gap', 'req-fin-gap', 25,
+                )), format_tag=bs.SETTLEMENT_FORMAT, authority=self.settlement_auth,
+                artifact_class='settlement-application', purpose=bs.FINALIZE_PURPOSE, now=25,
+            ))
+
 
 if __name__ == '__main__':
     unittest.main()

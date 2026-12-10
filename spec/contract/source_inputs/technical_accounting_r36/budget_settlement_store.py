@@ -22,6 +22,7 @@ from .common import (
     MAX_EVENTS,
     MAX_RECORD,
     SETTLEMENT_OWNER,
+    USAGE_OWNER,
     AccountingLineage,
     DimensionUnit,
     application_auth_valid,
@@ -185,19 +186,38 @@ def _budget_decision_valid(decision):
             and _token(decision.reason) and _token(decision.request) and _tick(decision.issued_at)
         )
     elif type(decision) is BudgetTransitionDecision:
+        if decision.transition_kind == 'reserve':
+            kind_fields_ok = (
+                _token(decision.authorization_identity)
+                and decision.reservation_identity is None
+                and decision.expected_reservation_head is None
+                and decision.release_proof_kind is None
+            )
+        elif decision.transition_kind == 'consume':
+            kind_fields_ok = (
+                decision.authorization_identity is None
+                and _token(decision.reservation_identity)
+                and owner_ref(decision.expected_reservation_head, BUDGET_OWNER)
+                and decision.release_proof_kind is None
+            )
+        elif decision.transition_kind == 'release':
+            kind_fields_ok = (
+                decision.authorization_identity is None
+                and _token(decision.reservation_identity)
+                and owner_ref(decision.expected_reservation_head, BUDGET_OWNER)
+                and (decision.release_proof_kind is None or _token(decision.release_proof_kind))
+            )
+        else:
+            kind_fields_ok = False
         ok = (
             owner_ref(decision.reference, BUDGET_OWNER) and _ref(decision.scope)
             and owner_ref(decision.authority, BUDGET_OWNER) and lineage_valid(decision.lineage)
             and _ref(decision.account) and dimension_unit_valid(decision.dimension_unit)
             and decision.transition_kind in BUDGET_TRANSITIONS and _token(decision.entry_identity)
-            and (decision.authorization_identity is None or _token(decision.authorization_identity))
-            and (decision.reservation_identity is None or _token(decision.reservation_identity))
-            and (decision.expected_reservation_head is None
-                 or owner_ref(decision.expected_reservation_head, BUDGET_OWNER))
+            and kind_fields_ok
             and (decision.expected_head is None or owner_ref(decision.expected_head, BUDGET_OWNER))
             and is_int(decision.amount) and decision.amount > 0
             and _token(decision.dispatch_status)
-            and (decision.release_proof_kind is None or _token(decision.release_proof_kind))
             and decision.outcome in DECISION_OUTCOMES
             and _token(decision.reason) and _token(decision.request) and _tick(decision.issued_at)
         )
@@ -758,8 +778,8 @@ def _settlement_decision_valid(decision):
             and owner_ref(decision.authority, SETTLEMENT_OWNER) and lineage_valid(decision.lineage)
             and _ref(decision.scope_revision)
             and (decision.expected_previous is None or owner_ref(decision.expected_previous, SETTLEMENT_OWNER))
-            and (decision.usage_watermark is None or _ref(decision.usage_watermark))
-            and (decision.budget_watermark is None or _ref(decision.budget_watermark))
+            and (decision.usage_watermark is None or owner_ref(decision.usage_watermark, USAGE_OWNER))
+            and (decision.budget_watermark is None or owner_ref(decision.budget_watermark, BUDGET_OWNER))
             and _ref(decision.operation_cut) and _ref(decision.source_cut) and _ref(decision.reconciliation_cut)
             and all(type(flag) is bool for flag in (
                 decision.has_pending_or_unknown_operations, decision.has_missing_required_sources,
@@ -784,8 +804,8 @@ def _settlement_decision_valid(decision):
             owner_ref(decision.reference, SETTLEMENT_OWNER) and _ref(decision.scope)
             and owner_ref(decision.authority, SETTLEMENT_OWNER) and lineage_valid(decision.lineage)
             and _ref(decision.scope_revision) and owner_ref(decision.expected_closed_head, SETTLEMENT_OWNER)
-            and (decision.usage_watermark is None or _ref(decision.usage_watermark))
-            and (decision.budget_watermark is None or _ref(decision.budget_watermark))
+            and (decision.usage_watermark is None or owner_ref(decision.usage_watermark, USAGE_OWNER))
+            and (decision.budget_watermark is None or owner_ref(decision.budget_watermark, BUDGET_OWNER))
             and type(decision.has_reconciliation_gap) is bool
             and decision.outcome in FINALIZE_OUTCOMES
             and _token(decision.reason) and _token(decision.request) and _tick(decision.issued_at)
@@ -952,7 +972,8 @@ class SettlementStore:
             if decision.outcome == 'attested':
                 _require(state.no_usage_attestation is None, 'settlement-already-attested')
                 _require(
-                    decision.evidence_basis == 'closed_cut_policy'
+                    state.closed_usage_watermark is None
+                    and decision.evidence_basis == 'closed_cut_policy'
                     and decision.evidence_basis not in FORBIDDEN_NO_USAGE_BASES
                     and decision.absence_proven_by_closed_cut is True
                     and decision.usage_entry_count == 0 and decision.budget_consumed_amount == 0

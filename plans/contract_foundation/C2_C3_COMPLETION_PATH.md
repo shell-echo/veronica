@@ -1,5 +1,8 @@
 # C2/C3当前收口路径
 
+[CT576 r36 全域 15 成员 / 60 ADR 双向 C2 收口核验与 125 条引文差集清零](../CT576_R36_C2_FULL_DOMAIN_BIDIRECTIONAL_AUDIT.md)
+`accepted`（Repository C2 收口核验）。独立机器复算 15 成员 8,113 非空行与 19 张 `r36*_sources.csv` 精确分区，清零 CT459 125 条引文差集（95 结构 + 30 已路由，0 未路由），确认 60/60 有效 ADR 全覆盖与 5 项 R1→R2 传递影响闭环，独立终审 P1/P2=0/0。下一步转入阶段 C（C4 实现归并与结构收债）。 [C2 全域收口核验报告](R36_C2_FULL_DOMAIN_CLOSEOUT_AUDIT.md)
+
 [CT575 r36 Artifact 安全扫描谓词与资格消费门控](../CT575_R36_ARTIFACT_SCAN_AND_ELIGIBILITY.md)
 `accepted`（有限 C3）。建 BP03R3 `ArtifactScanStore` 与 BP02 `ArtifactEligibilityStore` 双独立 SQLite 存储，关闭 G3 产物侧；覆盖 F5–F8 自验证扫描摘要、完整 `ArtifactRevision` 槽位键、受保护 BP03R2 DataHandling 帧验签、输出/策略漂移阻断与跨主体隔离；双版 Python 12/12 OK，独立终审 0/0/0。至此阶段 A 全部 5 片（CT571–CT575）完成，下一步转入阶段 B（C2 全域双向收口）与阶段 C（C4 实现归并）。
 

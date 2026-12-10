@@ -44,8 +44,8 @@
 ## 三、60 项有效 ADR 与 5 项 R1→R2 传递影响核验
 
 1. **60 项有效 ADR 全量覆盖**：
-   - `DECISIONS.md` 中 `ADR-CANONICAL-START`/`END` 精确匹配 **60 项有效 ADR**（顺序与 `README.md` 及 `ACCEPTANCE_RECORD` 一致）。
-   - **59/60** 在 19 张 `r36*_sources.csv` 中具备 `direct_work_ids`；唯一 0 `direct_work_ids` 的 **`ADR-BP01-010-R1`**（`DECISIONS.md:L3952–3996`，Single-use Workspace writer assignment and execution admission，37/37 非空行已覆盖）在 `r36_bp01_remaining_sources.csv` 中全部规范段落均已映射至 `O-01-0224..O-01-1103`，且其有限 C3 机器关系已落于 `workspace_writer_r36`。
+   - `DECISIONS.md` 中 `ADR-CANONICAL-START`/`END` 精确匹配 **60 项有效 ADR**（顺序与 `DECISIONS.md` 顶部有效表及 `ACCEPTANCE_RECORD` 100% 一致）。
+   - **59/60** 在 19 张 `r36*_sources.csv` 中具备 `direct_work_ids`；唯一 0 `direct_work_ids` 的 **`ADR-BP01-010-R1`**（`DECISIONS.md:L3952–3996`，Single-use Workspace writer assignment and execution admission，37/37 非空行已覆盖）在 `r36_bp01_remaining_sources.csv` 中全部规范段落均已映射至 `O-01-0086..O-01-1103`（且 `L3977–3984` 同时在 `r36_execution_sources.csv` 具 `context_work_ids` 覆盖），其有限 C3 机器关系已落于 `workspace_writer_r36`。
 2. **5 项 R1→R2 替换传递影响闭环**：
    - `ADR-BP01-004-R2`（Memory records/cuts，M1–M7）→ `member01/02` + `memory_r36`；
    - `ADR-BP02-004-R2` 与 `ADR-BP02R3-001-R2`（Provider 三原事实与无环配置角色，P1–P7）→ `member01/03/09` + `provider_r36`；

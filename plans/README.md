@@ -1,7 +1,7 @@
 # 实施切片计划索引
 
 [CT572 r36 F04 技术用量、冲正、Budget 与 Settlement 独立存储](CT572_R36_TECHNICAL_USAGE_BUDGET_AND_SETTLEMENT.md)
-`in_progress`（有限 C3）。建 BP03R1 Usage/Budget/Settlement 三独立存储与 BP04 原子应用边界，覆盖用量确认/冲正/晚到原始、Budget 预留/消耗/释放与 Settlement 闭合/重开/终结/无用量证明。
+`accepted`（有限 C3）。建 BP03R1 Usage/Budget/Settlement 三独立存储与 BP04 原子应用边界，覆盖用量确认/冲正/晚到原始、Budget 预留/消耗/释放与 Settlement 闭合/重开/终结/无用量证明。
 
 [CT571 r36 F01 WorkOrder 与 AgentRun 创建、终态及取消控制收敛](CT571_R36_EXECUTION_LIFECYCLE_AND_CONTROL.md)
 `accepted`（有限 C3）。建 BP01 执行生命周期存储，覆盖同主体创建、独立边界、子树派生、单调取消与暂停/恢复控制及终态/未决收敛。

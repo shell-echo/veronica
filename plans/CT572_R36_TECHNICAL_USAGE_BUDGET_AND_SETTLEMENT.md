@@ -1,6 +1,6 @@
 # CT572 r36 F04 技术用量、冲正、Budget 与 Settlement 独立存储
 
-`in_progress`（有限 C3）。承接 [CT570 收口缺口总账](contract_foundation/R36_C2_C3_CLOSEOUT_GAP_LEDGER.md) 阶段 A 第二项空白（G3 账务侧，`member05` 在 `spec/contract/source_inputs/` 当前为 0 文件空白），在 `spec/contract/source_inputs/technical_accounting_r36/` 建立 BP03R1 三个独立逻辑权威（Usage、Budget、Settlement）与 BP04 可靠应用边界的本地 SQLite 存储，覆盖技术操作投影、来源观察登记、用量确认/更正/冲正/晚到原始项、Budget 授权/预留/消耗/释放/调整、Settlement 闭合/重开/终结/无用量证明及全部 15 项必测失败义务。
+`accepted`（有限 C3）。承接 [CT570 收口缺口总账](contract_foundation/R36_C2_C3_CLOSEOUT_GAP_LEDGER.md) 阶段 A 第二项空白（G3 账务侧，`member05` 在 `spec/contract/source_inputs/` 当前为 0 文件空白），在 `spec/contract/source_inputs/technical_accounting_r36/` 建立 BP03R1 三个独立逻辑权威（Usage、Budget、Settlement）与 BP04 可靠应用边界的本地 SQLite 存储，覆盖技术操作投影、来源观察登记、用量确认/更正/冲正/晚到原始项、Budget 授权/预留/消耗/释放/调整、Settlement 闭合/重开/终结/无用量证明及全部 15 项必测失败义务。
 
 ## 范围与权威
 
@@ -53,6 +53,17 @@
 
 原父为 `open`，原案例为 `not_executed`。
 
+## 验证与独立审查记录
+
+- **双版 Python 实跑（2026-12-10）**：
+  - CPython 3.9.6：`python3 -B -m unittest -v technical_accounting_r36.test_technical_accounting evidence_trust_r36.test_authenticated_inline` -> `14/14 OK`（5 组 CT572 测试 + 9 项共享内联证据回归）。
+  - CPython 3.13.16：`mise exec python@3.13.16 -- python3 -B -m unittest -v technical_accounting_r36.test_technical_accounting evidence_trust_r36.test_authenticated_inline` -> `14/14 OK`。
+- **Git 检查**：`git diff --check` 无空白/换行问题；全部修改严格落入白名单；新增相对链接已核验。
+- **独立只读审查**：未参与实现的 `CT572 Independent Reviewer` 首轮发现 `P1=0, P2=2, P3=3`（`NoUsageAttestationDecision` 未校验 `closed_usage_watermark is None`、`TechnicalUsageSourceObservation` 遗漏 `DimensionUnit` 类型校验以及 3 项字段收紧与测试盲区）；逐项修复并补测后复审结果 `P1=0, P2=0, P3=0`，满足验收条件。
+
 ## 偏差与剩余风险
 
-- 待实施与验收后记录。
+- **偏差**：无超出范围的偏差；在独立审查建议下进一步收紧了 `BudgetTransitionDecision` 互斥字段与 `Settlement` 水位 `owner_ref` 校验。
+- **剩余风险**：
+  1. 本切片仅覆盖 BP03R1 F04 技术用量/Budget/Settlement 本地 SQLite fixture，不含 Artifact 资格消费（单列后继子片）、F07 资源清理（CT573）或 BP03 两级 Grant 发行/收缩事务。
+  2. 本地 SQLite 与 HMAC 合成证据不替代正式 ContractArtifactGate、目标环境认证/持久化证据或原父关闭；原父仍为 `open`，原案例仍为 `not_executed`。

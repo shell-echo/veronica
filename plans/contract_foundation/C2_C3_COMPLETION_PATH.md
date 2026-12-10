@@ -1,5 +1,8 @@
 # C2/C3当前收口路径
 
+[CT572 r36 F04 技术用量、冲正、Budget 与 Settlement 独立存储](../CT572_R36_TECHNICAL_USAGE_BUDGET_AND_SETTLEMENT.md)
+`accepted`（有限 C3）。建 BP03R1 Usage/Budget/Settlement 三个独立 SQLite 存储与 BP04 原子应用边界，覆盖 `member05` 全部 15 项必测失败义务、未知派发阻断释放、等待窗到期不将未知转零及非商业写边界；双版 Python 14/14 OK，独立终审 0/0/0。后继按阶段 A 推进 CT573（F07 资源清理与释放证据）。
+
 [CT571 r36 F01 WorkOrder 与 AgentRun 创建、终态及取消控制收敛](../CT571_R36_EXECUTION_LIFECYCLE_AND_CONTROL.md)
 `accepted`（有限 C3）。建 BP01 本地 SQLite `ExecutionLifecycleStore`，覆盖 `WorkOrder`/`AgentRun` 独立边界、单归属隔离、子树派生、持久单调取消标记与 `root -> WorkOrder` 同步、暂停/恢复受控跃迁、显式 `unresolved` 阻断伪终态与受保护恢复；双版 Python 17/17 OK，独立终审 0/0/0。后继按阶段 A 推进 CT572（F04 用量/预算/结算）与 CT573（F07 资源清理）。
 

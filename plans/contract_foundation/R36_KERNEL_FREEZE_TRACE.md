@@ -53,7 +53,9 @@ CT561 独立比较冻结决定的合成 Gate 输入。KernelFreezeGate 的当前
 CT562 核显式零目标的独立本地决定提交、同事务发布意图及受保护历史恢复。
 [CT562](../CT562_R36_KERNEL_FREEZE_DECISION_COMMIT.md)
 
-CT563 核本地当前决定消费与撤回的事务次序、历史保持及新基线接续。 [CT563](../CT563_R36_KERNEL_FREEZE_REVOCATION.md)
+CT563（accepted，有限 C3）核本地当前决定消费与撤回的事务次序、历史版本一致性及新基线接续。
+四条原父及工作仍为 `open`，原案例为 `not_executed`。 [CT563](../CT563_R36_KERNEL_FREEZE_REVOCATION.md)
+
 ## CT478 支持承诺、正式部署与生产批准
 
 以下要求继续使用同一 accepted r36 member12 和 CT367 的原关联。

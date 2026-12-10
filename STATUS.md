@@ -4,7 +4,7 @@
 
 **总目标进行中**。交付可复现构建、可运行、可部署、可验收的 Veronica 平台。
 当前里程碑为 accepted r36 的全域 C2 原子追溯和 C3 强制机器关系。
-最近更新：2026-12-10 14:17 Asia/Shanghai。已完成 [CT570](plans/CT570_R36_C2_C3_CLOSEOUT_GAP_LEDGER.md) 验收（r36 C2/C3 全域收口缺口总账与后续切片路线，独立终审 P1/P2/P3=0/0/0）。总账定位首个业务闭环 4 项高危 C3 空白（G1/G3/G5/G6），下一步按阶段 A 依次推进 CT571（r36 F01 WorkOrder/AgentRun 创建、终态与取消/控制收敛）、CT572（F04 技术用量/预算/结算）与 CT573（F07 资源清理与释放证据）。
+最近更新：2026-12-10 14:30 Asia/Shanghai。已完成 [CT571](plans/CT571_R36_EXECUTION_LIFECYCLE_AND_CONTROL.md) 验收（r36 F01 WorkOrder/AgentRun 创建、终态与单调取消/暂停/恢复控制收敛，双版 Python 17/17 OK，独立复审 P1/P2/P3=0/0/0）。下一步按 [CT570 收口总账](plans/contract_foundation/R36_C2_C3_CLOSEOUT_GAP_LEDGER.md) 阶段 A 推进 CT572（r36 F04 技术用量、冲正、预算与结算）与 CT573（r36 F07 资源清理与释放证据）。
 状态以各切片的提交与验收为准，分支推送后可在 GitHub 查看。每次切片验收时同步本表和下方切片入口。
 
 | 状态 | 阶段或交付物 | 已有证据 | 下一验收点 |
@@ -12,10 +12,10 @@
 | 已完成 | Blueprint r36 | 完整包含 15 个规范成员、60 项有效 ADR，接受记录已核定。 | 以该 [accepted 输入](plans/contract_foundation/R36_BLUEPRINT_ACCEPTANCE.md) 锁定下游组合。 |
 | 已完成 | C1 Contract 输入选择 | 声明面、r36 输入和 110 项候选处置已核定。 | 将候选按适用语义推进到实现、归并和发行。[声明面](plans/contract_foundation/CONTRACT_DECLARATION.md) · [候选处置](plans/contract_foundation/CANDIDATE_DISPOSITION.md) |
 | 已完成 | 原父登记 | 8,600/8,600 原父已有处置及 C3 矩阵行。69 个原矩阵切片已接受。原父仍为 `open`，原案例为 `not_executed`。 | 按每行实际覆盖等级推进补证和验收。[原子追溯基线](plans/contract_foundation/ATOMIC_TRACE.md) |
-| 已完成 | 最近验收切片 | CT570 交付机器可核的 r36 C2/C3 全域收口缺口总账与阶段 A–D 收口路线（全量实查核验通过，独立终审 0/0/0）。 | 按阶段 A 推进 CT571（r36 F01 WorkOrder/AgentRun 创建、终态与取消/控制收敛）。[CT570](plans/CT570_R36_C2_C3_CLOSEOUT_GAP_LEDGER.md) · [收口缺口总账](plans/contract_foundation/R36_C2_C3_CLOSEOUT_GAP_LEDGER.md) |
+| 已完成 | 最近验收切片 | CT571 交付 BP01 `ExecutionLifecycleStore`（r36 F01 WorkOrder/AgentRun 创建、子树派生、持久单调取消、暂停/恢复控制、显式未决与受保护恢复；CPython 3.9.6 & 3.13.16 各 17/17 OK，独立终审 0/0/0）。 | 按阶段 A 推进 CT572（r36 F04 技术用量、冲正、预算与结算）。[CT571](plans/CT571_R36_EXECUTION_LIFECYCLE_AND_CONTROL.md) · [收口缺口总账](plans/contract_foundation/R36_C2_C3_CLOSEOUT_GAP_LEDGER.md) |
 | 已完成 | 独立审查问题修复（P1/P2 归零） | CT564–CT568 全部验收并推送（关闭 F-03、F-04、F-05 全量、F-06、F-08、F-09、F-10、F-11；原 F-01/F-02/F-07 实证为刻意契约；F-12 结构重构债记入 C4 归并跟踪）。 | 保持回归基线稳定，正式推进新切片 CT569（BP04 受保护发布与 BP02 消费）。 |
 | 正在做 | C2 全域原子追溯 | 已有原父处置、r36 原文定位及领域补充追溯。 | 对当前 15 个成员、60 项有效 ADR 完成逐子句双向核对，补适用性、owner、consumer 和五项 R2 的传递影响。[当前收口路径](plans/contract_foundation/C2_C3_COMPLETION_PATH.md) |
-| 正在做 | C3 强制机器关系 | 有限样例已验证精确结果候选、本地单结果流与撤回，以及合成 baseline 的五类测量、本地结果流与后继当前消费复核。 | P1/P2 归零后，推进 BP04 受保护发布与 BP02 消费，并按适用关系补齐机器类型、可信角色、当前性、否定、未知、重放及实际消费。[来源接口](plans/contract_foundation/SOURCE_INPUTS.md) |
+| 正在做 | C3 强制机器关系 | 已完成 CT569（BP04 发布与 BP02 消费）与 CT571（F01 WorkOrder/AgentRun 执行生命周期与单调控制）；首个业务闭环 4 项高危 C3 空白已关闭 1 项。 | 按阶段 A 推进 CT572（F04 技术用量/预算/结算）、CT573（F07 资源清理）及 BP03 两级 Grant / Artifact 资格消费子片。[来源接口](plans/contract_foundation/SOURCE_INPUTS.md) |
 | 未完成 | 正式 Contract 与验收结果 | 已有范围受限的候选、证据验证及引用检查。 | 形成同一最终版本的完整机器可执行 Contract 和 Conformance，并获得正式 ContractArtifactGate 结果。[阶段退出条件](plans/contract_foundation/CONTRACT_CLOSEOUT.md#固定剩余工作包与退出条件) |
 | 未完成 | 目标环境的运行证据 | 本地事务及复验覆盖各自样例。 | 验证真实来源认证与当前性、合法读、跨 owner 消费、持久化、实际效果与 fencing、故障恢复。 |
 | 已规划 | C4–C7 交付顺序 | 收口板已定义范围、依赖和验收条件。 | C4 选定及迁移当前实现，C5 锁定完整成员，C6 运行同版 Conformance，C7 按授权执行实际 Gate。[收口板](plans/contract_foundation/CONTRACT_CLOSEOUT.md#固定剩余工作包与退出条件) |
@@ -81,6 +81,10 @@
   CT476 将决定日志连接到 Binding 与投影复核。后继核决定生产者的授权输入、
   来源认证、合法读取及跨 owner 当前性。
   见[当前收口路径](plans/contract_foundation/C2_C3_COMPLETION_PATH.md)。
+
+[CT571 r36 F01 WorkOrder 与 AgentRun 创建、终态及取消控制收敛](plans/CT571_R36_EXECUTION_LIFECYCLE_AND_CONTROL.md)
+`accepted`（有限 C3）。建 BP01 本地 SQLite 执行生命周期存储，覆盖单归属创建、子树派生、持久单调取消、暂停/恢复控制与显式未决收敛；两版 Python 相关测试各 17/17 OK，独立终审 P1/P2/P3=0/0/0。
+原父仍为 `open`，原案例为 `not_executed`。
 
 [CT570 r36 C2/C3 全域收口缺口总账与后续切片路线](plans/CT570_R36_C2_C3_CLOSEOUT_GAP_LEDGER.md)
 `accepted`（Repository 收口规划）。核 15 成员/60 ADR、21 模块与 8 项首个业务闭环靶子缺口，定阶段 A–D 路线，独立终审 P1/P2/P3=0/0/0。

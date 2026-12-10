@@ -1,6 +1,6 @@
 # CT571 r36 F01 WorkOrder 与 AgentRun 创建、终态及取消控制收敛
 
-`in_progress`（有限 C3）。承接 [CT570 收口缺口总账](contract_foundation/R36_C2_C3_CLOSEOUT_GAP_LEDGER.md) 阶段 A 首位空白（G1 BP01 侧与 G5），建立 BP01 `Execution Authority` 独立的本地 SQLite 执行生命周期存储 `execution_lifecycle_r36/execution_store.py`，覆盖 `WorkOrder` / `AgentRun` 独立事实边界、同主体创建与跨主体拒绝、expected-absent/expected-current CAS、子树派生、单调取消控制传播、终态/显式未决收敛、同事务发布意图与受保护恢复。
+`accepted`（有限 C3）。承接 [CT570 收口缺口总账](contract_foundation/R36_C2_C3_CLOSEOUT_GAP_LEDGER.md) 阶段 A 首位空白（G1 BP01 侧与 G5），建立 BP01 `Execution Authority` 独立的本地 SQLite 执行生命周期存储 `execution_lifecycle_r36/execution_store.py`，覆盖 `WorkOrder` / `AgentRun` 独立事实边界、同主体创建与跨主体拒绝、expected-absent/expected-current CAS、子树派生、单调取消控制传播、终态/显式未决收敛、同事务发布意图与受保护恢复。
 
 ## 范围与权威
 
@@ -53,6 +53,17 @@
 
 原父为 `open`，原案例为 `not_executed`。
 
+## 验证与独立审查记录
+
+- **双版 Python 实跑（2026-12-10）**：
+  - CPython 3.9.6：`python3 -B -m unittest -v execution_lifecycle_r36.test_execution_store evidence_trust_r36.test_authenticated_inline` -> `17/17 OK`（8 项 CT571 测试 + 9 项共享内联证据回归）。
+  - CPython 3.13.16：`mise exec python@3.13.16 -- python3 -B -m unittest -v execution_lifecycle_r36.test_execution_store evidence_trust_r36.test_authenticated_inline` -> `17/17 OK`。
+- **Git 检查**：`git diff --check` 无空白/换行问题；全部修改严格落入白名单；新增相对链接已核验。
+- **独立只读审查**：未参与实现的 `CT571 Independent Reviewer` 首轮发现 `P1=4, P2=3, P3=1`（取消标记被 `unresolved` 覆写、取消 `root` 未同步 `WorkOrder` 且 `close_work_order` 未绑定 `root` 终态、子孙/祖先链校验缺口、`created`/`suspended` 非法跃迁及 `resume` 缺失、重放授权与访问帧冲突、测试覆盖盲区与文档行号说明）；逐项修复并补测后复审结果 `P1=0, P2=0, P3=0`，满足验收条件。
+
 ## 偏差与剩余风险
 
-- 待实施与验收后记录。
+- **偏差**：在独立审查建议下，将 `ControlCommand` 动作集由 `('cancel', 'suspend')` 扩充为 `('cancel', 'suspend', 'resume')` 以闭环 `suspended` 状态机，并增加持久 `cancellation_requested` 标记，均在白名单与 r36 第 353–636 行语义范围内。
+- **剩余风险**：
+  1. 本切片仅覆盖 BP01 本地 SQLite 执行生命周期 fixture，不含 BP03 两级 Grant 发行/收缩事务（单列后继子片）、F04 技术用量/账务（CT572）或 F07 资源清理（CT573）。
+  2. 本地 SQLite 与 HMAC 合成证据不替代正式 ContractArtifactGate、目标环境认证/持久化证据或原父关闭；原父仍为 `open`，原案例仍为 `not_executed`。

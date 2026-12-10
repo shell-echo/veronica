@@ -1,5 +1,8 @@
 # C2/C3当前收口路径
 
+[CT571 r36 F01 WorkOrder 与 AgentRun 创建、终态及取消控制收敛](../CT571_R36_EXECUTION_LIFECYCLE_AND_CONTROL.md)
+`accepted`（有限 C3）。建 BP01 本地 SQLite `ExecutionLifecycleStore`，覆盖 `WorkOrder`/`AgentRun` 独立边界、单归属隔离、子树派生、持久单调取消标记与 `root -> WorkOrder` 同步、暂停/恢复受控跃迁、显式 `unresolved` 阻断伪终态与受保护恢复；双版 Python 17/17 OK，独立终审 0/0/0。后继按阶段 A 推进 CT572（F04 用量/预算/结算）与 CT573（F07 资源清理）。
+
 [CT570 r36 C2/C3 全域收口缺口总账与后续切片路线](../CT570_R36_C2_C3_CLOSEOUT_GAP_LEDGER.md)
 `accepted`（Repository 收口规划）。核 15 成员/60 ADR、21 模块（148 生产/26,798 行/150 测试/13 写事务/4 个 Py3.10+ 目录）与首个业务闭环 8 项靶子缺口；按阶段 A 优先推进 CT571（F01 WorkOrder/AgentRun）、CT572（F04 用量账务）与 CT573（F07 资源清理）。 [收口缺口总账](R36_C2_C3_CLOSEOUT_GAP_LEDGER.md)
 

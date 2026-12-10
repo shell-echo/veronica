@@ -1,6 +1,6 @@
 # CT565 r36 Workspace 事务回滚与交付授权决策隔离修复
 
-`in_progress`（有限 C3 缺陷修复）。补齐 `workspace_writer_r36` 共享 SQLite 事务封装的显式 `ROLLBACK` 与 `PRAGMA read_uncommitted` 隔离校验，并在 `CompletionDeliveryStore` 的发布与收件写入边界禁止跨尝试/跨阶段复用同一 `OperationAuthorizationDecision`。
+`accepted`（有限 C3 缺陷修复）。补齐 `workspace_writer_r36` 共享 SQLite 事务封装的显式 `ROLLBACK` 与 `PRAGMA read_uncommitted` 隔离校验，并在 `CompletionDeliveryStore` 的发布与收件写入边界禁止跨尝试/跨阶段复用同一 `OperationAuthorizationDecision`。
 
 ## 范围与权威
 
@@ -32,6 +32,9 @@
 - **停止条件**：权威输入漂移、修改越出白名单、回归失败或独立审查存在未关闭 P1/P2 时停止接受。
 - **Rollback**：已提交更改使用新的显式回滚提交，不重写共享历史。
 
-## 偏差与剩余风险
+## 验收、偏差与剩余风险
 
-- 待实施与验收后记录。
+- **验证**：本机 CPython 3.13.16 默认断言模式实跑 `workspace_writer_r36` 全部 16 个测试模块，180/180 项全部通过（含新增发布/收件授权决策隔离测试）。`git diff --check`、白名单路径和新增链接检查通过。
+- **独立复审**：未参与实现的独立只读 reviewer 审查精确候选提交 `97aec43d`，结论 `P1/P2/P3 = 0/0/1`（无 P1/P2 阻断项）。
+- **偏差**：无实施偏差。同 `attempt.identity` 载荷冲突（`prior.state == 'blocked'`）在 `_stored_decision_reused` 之前优先返回 `workspace-delivery-attempt-conflict`，保留既有语义。
+- **剩余风险**：独立审查记录 1 项 P3 测试补充建议（`_sqlite_transaction` 的 `read_uncommitted` 与 `ROLLBACK` 异常分支、跨收件尝试复用决策的定向断言，留后续测试切片按需补充）。原父仍为 `open`，原案例仍为 `not_executed`。

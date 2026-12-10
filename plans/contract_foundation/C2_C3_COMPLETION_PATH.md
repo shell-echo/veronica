@@ -1,5 +1,8 @@
 # C2/C3当前收口路径
 
+[CT575 r36 Artifact 安全扫描谓词与资格消费门控](../CT575_R36_ARTIFACT_SCAN_AND_ELIGIBILITY.md)
+`accepted`（有限 C3）。建 BP03R3 `ArtifactScanStore` 与 BP02 `ArtifactEligibilityStore` 双独立 SQLite 存储，关闭 G3 产物侧；覆盖 F5–F8 自验证扫描摘要、完整 `ArtifactRevision` 槽位键、受保护 BP03R2 DataHandling 帧验签、输出/策略漂移阻断与跨主体隔离；双版 Python 12/12 OK，独立终审 0/0/0。至此阶段 A 全部 5 片（CT571–CT575）完成，下一步转入阶段 B（C2 全域双向收口）与阶段 C（C4 实现归并）。
+
 [CT574 r36 BP03 两级 Grant（WorkOrder → AgentRun）发行、单调收缩与撤销](../CT574_R36_TWO_TIER_CAPABILITY_GRANT.md)
 `accepted`（有限 C3）。建 BP03 `TwoTierGrantStore`，关闭 G1 的 BP03 侧；覆盖全维度严格单调收缩、同键槽位原子认领、整条祖先链逐层无漂移校验与商业来源逻辑身份绑定、父撤销阻断子消费及受保护历史恢复；双版 Python 13/13 OK，独立终审 0/0/0。后继推进阶段 A 最后一项子片 CT575（Artifact 资格消费与安全门控）。
 

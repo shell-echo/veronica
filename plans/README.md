@@ -1,7 +1,7 @@
 # 实施切片计划索引
 
 [CT575 r36 Artifact 安全扫描谓词与资格消费门控](CT575_R36_ARTIFACT_SCAN_AND_ELIGIBILITY.md)
-`in_progress`（有限 C3）。建 BP03R3 `ArtifactScanStore` 与 BP02 `ArtifactEligibilityStore` 双独立存储，覆盖 F5–F8 完整覆盖扫描、输出漂移重扫、定向授权门控与跨主体隔离。
+`accepted`（有限 C3）。建 BP03R3 `ArtifactScanStore` 与 BP02 `ArtifactEligibilityStore` 双独立存储，覆盖 F5–F8 完整覆盖扫描、自验证摘要、受保护 DataHandling 帧、输出漂移重扫与跨主体隔离。
 
 [CT574 r36 BP03 两级 Grant（WorkOrder → AgentRun）发行、单调收缩与撤销](CT574_R36_TWO_TIER_CAPABILITY_GRANT.md)
 `accepted`（有限 C3）。建 BP03 两级 Grant 本地 SQLite 存储，覆盖严格单调收缩、槽位原子认领、父撤销/中间祖先漂移阻断子消费及受保护祖先切面读取。

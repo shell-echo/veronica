@@ -1,6 +1,6 @@
 # CT575 r36 Artifact 安全扫描谓词与资格消费门控
 
-`in_progress`（有限 C3）。承接 [CT570 收口缺口总账](contract_foundation/R36_C2_C3_CLOSEOUT_GAP_LEDGER.md) 阶段 A 最后一项专项子片（关闭 G3 产物侧），在 `spec/contract/source_inputs/artifact_eligibility_r36/` 建立 BP03R3 `Artifact Scan Authority` 与 BP02 `Artifact Eligibility Authority` 两个独立本地 SQLite 存储，覆盖 `ArtifactScanDecision`（完整闭包覆盖、禁止部分/超时/未决/缺证明伪造 `passed`）、输出漂移重扫（禁止将源 `passed` 复制到变换/脱敏/重打包输出）、BP03R3 → BP03R2 DataHandling → BP03 OperationAuthorization → BP02 资格定向消费顺序、同键并发头竞争及受保护历史恢复。
+`accepted`（有限 C3）。承接 [CT570 收口缺口总账](contract_foundation/R36_C2_C3_CLOSEOUT_GAP_LEDGER.md) 阶段 A 最后一项专项子片（关闭 G3 产物侧），在 `spec/contract/source_inputs/artifact_eligibility_r36/` 建立 BP03R3 `Artifact Scan Authority` 与 BP02 `Artifact Eligibility Authority` 两个独立本地 SQLite 存储，覆盖 `ArtifactScanDecision`（完整闭包覆盖、禁止部分/超时/未决/缺证明伪造 `passed`）、输出漂移重扫（禁止将源 `passed` 复制到变换/脱敏/重打包输出）、BP03R3 → BP03R2 DataHandling → BP03 OperationAuthorization → BP02 资格定向消费顺序、同键并发头竞争及受保护历史恢复。
 
 ## 范围与权威
 
@@ -48,6 +48,17 @@
 
 原父为 `open`，原案例为 `not_executed`。
 
+## 验证与独立审查记录
+
+- **双版 Python 实跑（2026-12-10）**：
+  - CPython 3.9.6：`python3 -B -m unittest -v artifact_eligibility_r36.test_eligibility_store evidence_trust_r36.test_authenticated_inline` -> `12/12 OK`（3 组 CT575 测试 + 9 项共享内联证据回归）。
+  - CPython 3.13.16：`mise exec python@3.13.16 -- python3 -B -m unittest -v artifact_eligibility_r36.test_eligibility_store evidence_trust_r36.test_authenticated_inline` -> `12/12 OK`。
+- **Git 检查**：`git diff --check` 无空白/换行问题；全部修改严格落入白名单；新增相对链接已核验。
+- **独立只读审查**：未参与实现的 `CT575 Independent Reviewer` 首轮发现 `P1=1, P2=3, P3=3`（`ArtifactScanRecord` 缺自验证摘要与 `lineage` 绑定、仅按 `artifact_revision.identity` 建槽导致同 Artifact 新修订死锁、`DataHandlingDecision` 缺受保护帧验签与绑定、测试顺序及盲区）；逐项修复并补测后复审结果 `P1=0, P2=0, P3=0`，满足验收条件。
+
 ## 偏差与剩余风险
 
-- 待实施与验收后记录。
+- **偏差**：无超出范围的偏差；在独立审查建议下引入了受保护 `DataHandlingDecisionRecord` 与 `data_handling_frame` 验签，并将槽位键升级为完整 `ArtifactRevision` `Ref`，均在白名单与 r36 `member07` 第 220–384 行规范范围内。
+- **剩余风险**：
+  1. 阶段 A 全部 5 片（CT571–CT575）已验收推送，首个可运行业务闭环的全部 4 项高危 C3 空白（G1/G3/G5/G6）已关闭；下一步进入阶段 B（C2 全域双向收口，清零 U2）与阶段 C（C4 实现归并与结构收债，含 Python 基线统一、共享 SQLite/规范 JSON 层抽取及 110 个旧候选处置）。
+  2. 本地 SQLite 与 HMAC 合成证据不替代正式 ContractArtifactGate、目标环境运行证据或原父关闭；原父仍为 `open`，原案例仍为 `not_executed`。

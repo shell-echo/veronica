@@ -1,7 +1,7 @@
 # 实施切片计划索引
 
 [CT582 C5 自包含内容闭包与无 Git `ContractManifest` 生成/校验器（`contract_closure_r36`）](CT582_R36_C5_SELF_CONTAINED_CLOSURE_MANIFEST.md)
-`in_progress`（阶段 D / C5 自包含内容闭包引擎）。基于 accepted r36 与 20 个 `r36_canonical` 包构建无 Git 确定性 `ContractManifest` 生成/校验器并验证无 `.git` 隔离解析。
+`accepted`（阶段 D / C5 自包含内容闭包引擎）。新建第 20 个 `r36_canonical` 包 `contract_closure_r36`，实证无 `.git` / 无 `candidates/` 隔离副本逐字节同摘要解析与全量 fail-closed 负例；双版 Python 13/13 OK，独立终审 0/0/0。
 
 [CT581 C4 B02 BP03 `WorkOrderAdmissionStore`（`admission_r36`）与首个业务闭环前置链贯通](CT581_R36_C4_BP03_WORKORDER_ADMISSION_STORE.md)
 `accepted`（阶段 C→D / C4 B02 补齐）。建 BP03 `WorkOrderAdmissionStore`（迁移 `admission_v1`，第 19 个 `r36_canonical` 包），端到端串联 `Admission → TwoTierGrant → ExecutionLifecycle` 3 独立 SQLite 存储；双版 Python 30/30 OK，独立终审 0/0/0。

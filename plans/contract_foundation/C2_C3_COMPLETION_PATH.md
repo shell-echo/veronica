@@ -1,5 +1,8 @@
 # C2/C3当前收口路径
 
+[CT582 C5 自包含内容闭包与无 Git `ContractManifest` 生成/校验器（`contract_closure_r36`）](../CT582_R36_C5_SELF_CONTAINED_CLOSURE_MANIFEST.md)
+`accepted`（阶段 D / C5 自包含内容闭包引擎）。新建第 20 个 `r36_canonical` 包 `spec/contract/source_inputs/contract_closure_r36/`，基于 `contract_subject_r36.subject.accepted_blueprint` 与 20 个规范包构建无 Git 确定性 `ContractManifest` 候选生成/校验器（强制精确键集、规范升序、严格 `int` 类型、逐级祖先符号链接防逃逸、C4 台账强校验及不可变负向成熟度标志）；实证在无 `.git` 且无 `candidates/` 的隔离副本中解析出与主仓逐字节一致的 `manifest_digest`，双版 Python 13/13 OK，独立终审 0/0/0。下一步推进 **CT583（C6 同版本 Conformance 运行器与结构化证据汇总）**，并持续推进剩余 C4 缺口与 C7 正式 Gate 前置。
+
 [CT581 C4 B02 BP03 `WorkOrderAdmissionStore`（`admission_r36`）与首个业务闭环前置链贯通](../CT581_R36_C4_BP03_WORKORDER_ADMISSION_STORE.md)
 `accepted`（阶段 C→D / C4 B02 补齐）。新建第 19 个规范 `r36_canonical` 包 `spec/contract/source_inputs/admission_r36/`（迁移旧 `admission_v1`，B02 闭合，总账更新为 `29 core / 28 partial / 44 pending / 7 reference / 2 excluded`），基于 `shared_store_r36.sqlite_tx` 实现 BP03 `WorkOrderAdmissionStore`（`admitted/rejected/unresolved` 三值封闭、三方边界收缩、激活窗校验、幂等/预期缺失/撤回与提交前 `_history` 复验），端到端贯通 `WorkOrderAdmissionStore → TwoTierGrantStore → ExecutionLifecycleStore` 3 独立 SQLite 存储；双版 Python 30/30 OK，独立终审 0/0/0。下一步转入阶段 D（C5 自包含内容闭包与无 Git `ContractManifest` → C6 同版 Conformance → C7 正式 Gate）。
 

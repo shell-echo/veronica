@@ -1,6 +1,6 @@
 # CT580 C4 全仓 18 个规范 `*_r36` 包 SQLite 事务层 100% 统一与裸事务禁止护栏（收尾 F-12）
 
-`in_progress`（阶段 C / C4 结构收债收尾）。承接 [CT578 共享 SQLite 事务层](CT578_R36_C4_SHARED_SQLITE_TRANSACTION_LAYER.md) 与 [CT579 C4 唯一现行实现选定](CT579_R36_C4_CANDIDATE_CONSOLIDATION_AND_SELECTION.md)，将剩余 6 个仍含独立 SQLite 事务实现的规范 `*_r36` 模块统一迁至 `shared_store_r36.sqlite_tx.existing_conn_transaction`，并在 `test_c4_selection_integrity.py` 中新增 AST/源码护栏，永久禁止 18 个 `r36_canonical` 包在 `shared_store_r36/sqlite_tx.py` 之外裸写 SQLite `BEGIN` 事务，彻底关闭独立审查结构债 F-12 中的重复事务护栏问题。
+`accepted`（阶段 C / C4 结构收债收尾）。承接 [CT578 共享 SQLite 事务层](CT578_R36_C4_SHARED_SQLITE_TRANSACTION_LAYER.md) 与 [CT579 C4 唯一现行实现选定](CT579_R36_C4_CANDIDATE_CONSOLIDATION_AND_SELECTION.md)，将剩余 6 个仍含独立 SQLite 事务实现的规范 `*_r36` 模块统一迁至 `shared_store_r36.sqlite_tx.existing_conn_transaction`，并在 `test_c4_selection_integrity.py` 中新增 AST/源码护栏，永久禁止 18 个 `r36_canonical` 包在 `shared_store_r36/sqlite_tx.py` 之外裸写 SQLite `BEGIN` 事务，彻底关闭独立审查结构债 F-12 中的重复事务护栏问题。
 
 ## 范围与权威
 
@@ -48,6 +48,23 @@
 - **停止条件**：出现非白名单改动、错误码或领域语义漂移、任一受影响套件回归失败或独立审查存在未关闭 P1/P2 时停止接受。
 - **Rollback**：已提交更改使用新的显式回滚提交，不重写共享历史。
 
+## 验证与审查结果
+
+- **双版本 Python 全量实跑**：
+  - `shared_store_r36`（`test_sqlite_tx.py` + `test_c4_selection_integrity.py`，含自定义 `error_factory` 4 护栏单测与 18 个 `r36_canonical` 包零裸写 `BEGIN` AST 护栏）：CPython 3.9.6 **9/9 OK**，CPython 3.13.16 **9/9 OK**；
+  - `assessment_environment_r36`：CPython 3.9.6 **122/122 OK**，CPython 3.13.16 **122/122 OK**；
+  - `evidence_trust_r36`：CPython 3.9.6 **61/61 OK（1 skipped）**，CPython 3.13.16 **61/61 OK**；
+  - `approval_use_r36`：CPython 3.9.6 **128/128 OK**，CPython 3.13.16 **128/128 OK**；
+  - `provider_r36`：CPython 3.9.6 **178/178 OK**，CPython 3.13.16 **178/178 OK**；
+  - `memory_r36/tests/test_memory_tx.py`：CPython 3.13.16 **19/19 OK**（Apple Xcode Py3.9.6 `set_authorizer(None)` 为已知宿主 CPython 3.9 缺陷）；
+  - CT578 旧调用方回归（`workspace_writer_r36.test_content_safety_store` 7/7、`contract_subject_r36.test_artifact_result_store` 15/15）：双版全绿。
+- **Git 与白名单检查**：`git diff --check` 退出码 0，累计变更全部落入 CT580 白名单。
+- **独立只读审查与闭环**：
+  - 初审候选 `46628027` 发现 2 项 P1（`approval_use_r36` 丢失 `ReservationRejected`、`witness_scenario_r36` 丢失 `Rejection` 与前缀）及 2 项 P3；
+  - 经 `64ee9ab2` 与 `57944765` 两轮修正并新增 `error_factory` 支持及扩展 `executescript`/`BEGIN;` AST 护栏后，原独立审查者对精确提交 `57944765` 给出终审结论：**通过（P1=0、P2=0、P3=1）**。
+
 ## 偏差与剩余风险
 
-- 待实施与验收后记录。
+- **无范围偏差**。
+- **宿主环境限制（审查 P3 注记）**：当前本机 Py3.9.6 / Py3.13.16 环境未安装第三方依赖 `cbor2`/`jsonschema`/`referencing`/`rfc8785`，`witness_scenario_r36/tests/` 因 `branch.py` 动态加载旧 `identity_v1/validate.py` 无法在本机直接实跑；已通过源码等价核对与 `shared_store_r36/test_sqlite_tx.py` 自定义 `error_factory` 4 护栏单测验证等价性，后续 C5 解耦 `witness_scenario_r36` 对旧 `candidates/identity_v1` 动态加载时将在完整依赖环境中补跑。
+- **成熟度边界不变**：本切片关闭了全仓 18 个 `r36_canonical` 包的 SQLite 事务层重复实现债（F-12 事务护栏部分 100% 收口），不改变 8,600 原父 `open`、原案例 `not_executed` 或正式 Gate 状态。

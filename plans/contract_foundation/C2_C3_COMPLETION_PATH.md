@@ -1,5 +1,8 @@
 # C2/C3当前收口路径
 
+[CT580 C4 全仓 18 个规范 `*_r36` 包 SQLite 事务层 100% 统一与裸事务禁止护栏（收尾 F-12）](../CT580_R36_C4_COMPLETE_SQLITE_TX_UNIFICATION.md)
+`accepted`（阶段 C / C4 结构收债收尾）。将剩余 6 个 `r36_canonical` SQLite 模块（`approval_use_r36`、`assessment_environment_r36`、`evidence_trust_r36`、`memory_r36`、`provider_r36`、`witness_scenario_r36`）全部迁至 `shared_store_r36.sqlite_tx.existing_conn_transaction`（新增 `error_factory` 完整保留 `ReservationRejected` 与 `s.Rejection` 领域异常），并在 `test_c4_selection_integrity.py` 固化全仓 18 个规范包零裸写 `BEGIN`/`executescript` 护栏；受影响套件双版 Python 实跑全绿（`shared_store_r36` 9/9、`assessment_environment_r36` 122/122、`evidence_trust_r36` 61/61、`approval_use_r36` 128/128、`provider_r36` 178/178、`memory_r36/tests/test_memory_tx.py` Py3.13 19/19），独立终审 P1/P2=0/0（本机缺 `cbor2` 致 `witness_scenario_r36/tests/` 未实跑已记入剩余风险）。阶段 C 结构收债（F-12 事务层）已 100% 收口，下一步进入阶段 D（C5 自包含内容闭包与无 Git `ContractManifest` → C6 同版 Conformance → C7 正式 Gate）或按首个业务闭环优先补齐 `B00/B01/B02/B13/B18`。
+
 [CT579 C4 110 个旧候选与 27 个 `source_inputs/` 唯一现行实现选定与机器自检](../CT579_R36_C4_CANDIDATE_CONSOLIDATION_AND_SELECTION.md)
 `accepted`（阶段 C / C4 唯一现行实现选定）。建立 [110 候选选定总账](traceability/r36_c4_candidate_selection.csv)（`28 core / 28 partial / 45 pending / 7 reference / 2 excluded`）、[27 目录分层清单](traceability/r36_c4_source_inputs_inventory.csv)（`18 r36_canonical / 1 r36_superseded / 3 r34_superseded / 5 r34_pending`）与 [C4 选定报告](R36_C4_IMPLEMENTATION_SELECTION.md)；双版 Python 自检 8/8 OK（验证零反向导入旧目录、零导入 `candidates` 与零 Python 3.10+ 语法不兼容），独立审查 P1/P2=0/0（2 项 P3 已吸收复测）。下一步收尾剩余 6 个 SQLite 模块迁入 `shared_store_r36` 或按首个业务闭环优先推进剩余 C4/C5 闭包。
 

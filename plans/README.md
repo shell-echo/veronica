@@ -1,5 +1,8 @@
 # 实施切片计划索引
 
+[CT587 C4 B13 数据处理、隐私访问、数据生命周期与导出治理规范实现（`data_handling_r36`）](CT587_R36_C4_B13_DATA_HANDLING_PRIVACY_LIFECYCLE_EXPORT.md)
+`in_progress`（阶段 C/D / B13 补齐）。建第 22 个 `r36_canonical` 包 `data_handling_r36`，按原 owner 分离实现 DataHandling/PrivacyAccess/DataLifecycle/ExportGovernance 四个独立 SQLite 存储（迁移 B13 全部 4 项旧候选，`pending_c4_r36_migration` 34→30）。
+
 [CT586 C4 B18 客户端执行观察与恢复派生视图（`observation_r36`）与四阶段首个业务闭环贯通](CT586_R36_C4_B18_CLIENT_OBSERVATION_PROJECTOR.md)
 `accepted`（阶段 C/D / B18 补齐）。建第 21 个 `r36_canonical` 只派生包 `observation_r36`（迁移全部 10 项 B18 旧候选，`pending_c4_r36_migration` 44→34），通过确定性重放 BP01 历史与摘要校验贯通 `Admission → TwoTierGrant → ExecutionLifecycle → ClientObservation` 四阶段闭环；双版 Python 40/40 OK，独立终审 0/0/0。
 

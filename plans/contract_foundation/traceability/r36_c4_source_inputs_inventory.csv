@@ -11,6 +11,7 @@ commissioning_mandate,r34_unique_pending_r36_upgrade,B01,4,3,,r34 commissioning 
 contract_closure_r36,r36_canonical,B19,3,3,contract_subject_r36;shared_store_r36,"r36 C5/C6/C7 Git-free ContractManifest, Conformance & Gate preflight (CT582-CT584)"
 contract_subject_r36,r36_canonical,B08;B16;B19;B20,25,26,evidence_trust_r36;shared_store_r36;witness_scenario_r36,"r36 ContractSubject, ArtifactResult, KernelFreeze decision/revocation/publication"
 credential_r36,r36_canonical,B03,2,1,,r36 Credential grant/use composition
+data_handling_r36,r36_canonical,B13,3,1,contract_subject_r36;evidence_trust_r36;observation_r36;shared_store_r36,"r36 B13 DataHandling, PrivacyAccess, DataLifecycle & ExportGovernance SQLite stores (CT587)"
 dispatch_r36,r36_canonical,B09,3,1,,r36 BP04 Dispatch Reliability knowledge composition
 evidence_trust_r36,r36_canonical,B19,7,7,shared_store_r36,"r36 Evidence Trust policy, inline & current verification"
 execution_lifecycle_r36,r36_canonical,B04,1,1,contract_subject_r36;evidence_trust_r36;shared_store_r36,r36 BP01 ExecutionLifecycleStore (WorkOrder/AgentRun lifecycle & control)

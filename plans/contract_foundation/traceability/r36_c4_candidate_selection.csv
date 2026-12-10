@@ -24,7 +24,7 @@ contract_composition_v1,排除,B19,L27,excluded,,Excluded packaging/private carr
 conversation_governance_v1,归并,B06,L27,migrated_r36_partial,memory_r36,r36 memory governance references; B13 privacy consumer pending C4
 conversation_v1,选用改编,B06,P27,migrated_r36_partial,memory_r36,r36 MemoryRecordRevision/MemorySourceCut; Conversation projection pending C4
 credential_v1,选用改编,B03,P27,migrated_r36_partial,credential_r36,r36 credential grant/use composition; persistent store pending C4
-data_handling_v1,选用改编,B13,P27,pending_c4_r36_migration,,No canonical r36 source_inputs module yet; pending C4 migration before C5
+data_handling_v1,选用改编,B13,P27,migrated_r36_core,data_handling_r36,r36 BP03R2 DataHandlingStore SQLite authority store (CT587)
 dispatch_v1,选用改编,B09,P27,migrated_r36_partial,dispatch_r36,r36 BP04 Dispatch Reliability knowledge composition; persistent store pending
 environment_v1,选用改编,B19,P27,migrated_r36_core,assessment_environment_r36,r36 assessment environment declaration & source-read comparisons
 evaluation_v1,选用改编,B20,P27,pending_c4_r36_migration,,No canonical r36 source_inputs module yet; pending C4 migration before C5
@@ -37,7 +37,7 @@ execution_recovery_v1,归并,B04,L27,migrated_r36_partial,execution_lifecycle_r3
 execution_result_consumption_v1,归并,B04,L27,migrated_r36_partial,execution_lifecycle_r36,r36 terminal outcome recording; cross-owner result payload pending C4
 execution_terminal_trace_v1,验证参考,B04,L27,reference_only,,Verification/negative-case reference only; not a normative producer
 execution_v1,选用改编,B04,P27,migrated_r36_core,execution_lifecycle_r36,r36 BP01 WorkOrder/AgentRun SQLite lifecycle store
-export_v1,选用改编,B13,P27,pending_c4_r36_migration,,No canonical r36 source_inputs module yet; pending C4 migration before C5
+export_v1,选用改编,B13,P27,migrated_r36_core,data_handling_r36,r36 BP03R2 ExportGovernanceStore SQLite authority store (CT587)
 formal_activation_graph_v1,验证参考,B08,L27,reference_only,,Verification/negative-case reference only; not a normative producer
 formal_activation_set_consumption_v1,归并,B08,L27,migrated_r36_partial,contract_subject_r36,r36 zero-target BP02 activation consumption; post-freeze non-empty pending
 formal_admission_consumption_v1,归并,B08,L27,migrated_r36_partial,contract_subject_r36,r36 BP05 Gate input consumption; post-freeze formal admission pending
@@ -51,7 +51,7 @@ history_cut_issuance_v1,归并,B05,L27,pending_c4_r36_migration,,No canonical r3
 identity_v1,选用改编,B00,P26,pending_c4_r36_migration,,No canonical r36 source_inputs module yet; pending C4 migration before C5
 interpretation_safety_v1,选用改编,B14,P27,pending_c4_r36_migration,,No canonical r36 source_inputs module yet; pending C4 migration before C5
 joint_tree_result_observation_v1,归并,B18,L27,migrated_r36_partial,observation_r36,r36 B18 tree/workorder result summary projection; full cross-owner payload redaction pending C4 (CT586)
-lifecycle_v1,选用改编,B13,P27,pending_c4_r36_migration,,No canonical r36 source_inputs module yet; pending C4 migration before C5
+lifecycle_v1,选用改编,B13,P27,migrated_r36_core,data_handling_r36,r36 BP03R2 DataLifecycleStore SQLite authority store (CT587)
 lineage_v1,选用改编,B00,P26,pending_c4_r36_migration,,No canonical r36 source_inputs module yet; pending C4 migration before C5
 module_lifecycle_v1,选用改编,B08,P27,pending_c4_r36_migration,,No canonical r36 source_inputs module yet; pending C4 migration before C5
 observability_v1,选用改编,B17,P27,pending_c4_r36_migration,,No canonical r36 source_inputs module yet; pending C4 migration before C5
@@ -65,7 +65,7 @@ parent_result_continuation_v1,归并,B04,L27,migrated_r36_partial,execution_life
 parent_revocation_suspension_v1,归并,B04,L27,migrated_r36_partial,execution_lifecycle_r36,r36 suspend/resume & monotonic cancel; revocation bridge pending C4
 parent_terminal_continuation_v1,归并,B04,L27,migrated_r36_partial,execution_lifecycle_r36,r36 failed/cancelled child gating; continuation matrix pending C4
 parent_workspace_binding_v1,归并,B05,L27,pending_c4_r36_migration,,No canonical r36 source_inputs module yet; pending C4 migration before C5
-privacy_v1,选用改编,B13,P27,pending_c4_r36_migration,,No canonical r36 source_inputs module yet; pending C4 migration before C5
+privacy_v1,选用改编,B13,P27,migrated_r36_core,data_handling_r36,r36 BP03R2 PrivacyAccessStore SQLite authority store (CT587)
 production_activation_consumption_v1,验证参考,B20,L27,reference_only,,Verification/negative-case reference only; not a normative producer
 production_dependency_consumption_v1,验证参考,B20,L27,reference_only,,Verification/negative-case reference only; not a normative producer
 production_v1,选用改编,B20,P27,pending_c4_r36_migration,,No canonical r36 source_inputs module yet; pending C4 migration before C5

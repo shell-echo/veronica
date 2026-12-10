@@ -131,6 +131,7 @@ class NarrowGrantCommand:
     target_kind: str
     target_identity: str
     expected_previous: Ref
+    expected_ancestor_chain: tuple
     commercial_snapshot: Ref
     new_bounds: GrantBounds
     reason: str
@@ -269,12 +270,20 @@ def _cmd_valid(cmd):
             and _token(cmd.reason) and _token(cmd.request) and _tick(cmd.issued_at)
         )
     elif type(cmd) is NarrowGrantCommand:
+        anc_ok = (
+            type(cmd.expected_ancestor_chain) is tuple
+            and all(owner_ref(item, GRANT_OWNER) for item in cmd.expected_ancestor_chain)
+            and (
+                (cmd.target_kind == 'work_order' and len(cmd.expected_ancestor_chain) == 0)
+                or (cmd.target_kind == 'agent_run' and len(cmd.expected_ancestor_chain) > 0)
+            )
+        )
         ok = (
             owner_ref(cmd.reference, GRANT_OWNER) and _ref(cmd.scope)
             and owner_ref(cmd.authority, GRANT_OWNER) and lineage_valid(cmd.lineage)
             and _token(cmd.work_order_identity) and cmd.target_kind in TARGET_KINDS
             and _token(cmd.target_identity) and owner_ref(cmd.expected_previous, GRANT_OWNER)
-            and owner_ref(cmd.commercial_snapshot, COMMERCIAL_PROJECTION_OWNER)
+            and anc_ok and owner_ref(cmd.commercial_snapshot, COMMERCIAL_PROJECTION_OWNER)
             and _bounds_valid(cmd.new_bounds)
             and _token(cmd.reason) and _token(cmd.request) and _tick(cmd.issued_at)
             and (cmd.target_kind != 'work_order' or cmd.target_identity == cmd.work_order_identity)
@@ -326,6 +335,7 @@ def _decode_event(raw):
         cmd = IssueRunGrantCommand(**rec)
     elif kind == 'NarrowGrantCommand':
         rec['expected_previous'] = Ref(**rec['expected_previous'])
+        rec['expected_ancestor_chain'] = tuple(Ref(**item) for item in rec['expected_ancestor_chain'])
         rec['commercial_snapshot'] = Ref(**rec['commercial_snapshot'])
         rec['new_bounds'] = _decode_bounds(rec['new_bounds'])
         cmd = NarrowGrantCommand(**rec)
@@ -348,6 +358,13 @@ def _current_ancestors(wo_slot, run_slots, run_grant):
         parent_id = parent.parent_run_identity
     chain.append(wo_slot)
     return tuple(chain)
+
+
+def _ancestor_chain_intact(ancestors):
+    return all(
+        ancestors[idx].ancestor_chain == tuple(item.reference for item in ancestors[idx + 1:])
+        for idx in range(len(ancestors))
+    )
 
 
 class TwoTierGrantStore:
@@ -388,7 +405,9 @@ class TwoTierGrantStore:
         _require(cmd.reference.identity not in claimed_identities, 'grant-identity-claimed')
         if type(cmd) is IssueWorkOrderGrantCommand:
             _require(wo_holder['grant'] is None, 'grant-slot-occupied')
-            _require(cmd.grant_identity not in claimed_identities, 'grant-identity-claimed')
+            _require(cmd.grant_identity != cmd.reference.identity
+                     and cmd.grant_identity not in claimed_identities, 'grant-identity-claimed')
+            _require(cmd.issued_at < cmd.bounds.valid_until, 'grant-expired')
             g_ref = state_ref(GRANT_OWNER, cmd.grant_identity, 1, {
                 'entity': 'WorkOrderCapabilityGrant', 'identity': cmd.grant_identity,
                 'work_order': cmd.work_order_identity, 'status': 'active',
@@ -407,9 +426,13 @@ class TwoTierGrantStore:
             _require(wo_grant is not None and wo_grant.reference == cmd.expected_work_order_grant,
                      'grant-parent-stale-or-missing')
             _require(wo_grant.status == 'active', 'grant-ancestor-revoked')
-            _require(cmd.issued_at < wo_grant.bounds.valid_until, 'grant-expired')
+            _require(cmd.commercial_snapshot.identity == wo_grant.commercial_snapshot.identity,
+                     'grant-commercial-source-mismatch')
+            _require(cmd.issued_at < wo_grant.bounds.valid_until and cmd.issued_at < cmd.bounds.valid_until,
+                     'grant-expired')
             _require(cmd.agent_run_identity not in run_slots, 'grant-slot-occupied')
-            _require(cmd.grant_identity not in claimed_identities, 'grant-identity-claimed')
+            _require(cmd.grant_identity != cmd.reference.identity
+                     and cmd.grant_identity not in claimed_identities, 'grant-identity-claimed')
             if cmd.role == 'root':
                 _require(not any(item.role == 'root' for item in run_slots.values()), 'grant-root-slot-occupied')
                 _require(_contracts(cmd.bounds, wo_grant.bounds), 'grant-widening-forbidden')
@@ -421,6 +444,7 @@ class TwoTierGrantStore:
                 ancestors = (parent, *_current_ancestors(wo_grant, run_slots, parent))
                 _require(all(item.status == 'active' for item in ancestors), 'grant-ancestor-revoked')
                 _require(all(cmd.issued_at < item.bounds.valid_until for item in ancestors), 'grant-expired')
+                _require(_ancestor_chain_intact(ancestors), 'grant-ancestor-drifted')
                 _require(all(_contracts(cmd.bounds, item.bounds) for item in ancestors), 'grant-widening-forbidden')
                 ancestor_chain = tuple(item.reference for item in ancestors)
             g_ref = state_ref(GRANT_OWNER, cmd.grant_identity, 1, {
@@ -439,18 +463,33 @@ class TwoTierGrantStore:
             claimed_identities.update((cmd.reference.identity, grant.grant_identity))
             kind = 'agent-run-grant-issued'
         elif type(cmd) is NarrowGrantCommand:
+            wo_grant = wo_holder['grant']
             if cmd.target_kind == 'work_order':
-                current = wo_holder['grant']
+                current = wo_grant
                 _require(current is not None and current.reference == cmd.expected_previous, 'grant-stale-head')
                 _require(current.status == 'active', 'grant-revoked-immutable')
+                _require(cmd.commercial_snapshot.identity == current.commercial_snapshot.identity,
+                         'grant-commercial-source-mismatch')
+                _require(cmd.issued_at < current.bounds.valid_until and cmd.issued_at < cmd.new_bounds.valid_until,
+                         'grant-expired')
                 _require(_contracts(cmd.new_bounds, current.bounds), 'grant-widening-forbidden')
                 new_ancestors = ()
             else:
                 current = run_slots.get(cmd.target_identity)
                 _require(current is not None and current.reference == cmd.expected_previous, 'grant-stale-head')
                 _require(current.status == 'active', 'grant-revoked-immutable')
-                ancestors = _current_ancestors(wo_holder['grant'], run_slots, current)
+                _require(cmd.commercial_snapshot.identity == wo_grant.commercial_snapshot.identity,
+                         'grant-commercial-source-mismatch')
+                ancestors = _current_ancestors(wo_grant, run_slots, current)
+                _require(tuple(item.reference for item in ancestors) == cmd.expected_ancestor_chain,
+                         'grant-parent-stale-or-missing')
                 _require(all(item.status == 'active' for item in ancestors), 'grant-ancestor-revoked')
+                _require(
+                    cmd.issued_at < current.bounds.valid_until and cmd.issued_at < cmd.new_bounds.valid_until
+                    and all(cmd.issued_at < item.bounds.valid_until for item in ancestors),
+                    'grant-expired',
+                )
+                _require(_ancestor_chain_intact(ancestors), 'grant-ancestor-drifted')
                 _require(_contracts(cmd.new_bounds, current.bounds)
                          and all(_contracts(cmd.new_bounds, item.bounds) for item in ancestors),
                          'grant-widening-forbidden')
@@ -530,10 +569,11 @@ class TwoTierGrantStore:
         _require(binding_row[1:] == (len(events), head.reference.digest if head else None), 'grant-store-head')
         return head, wo_holder, run_slots, receipts, claimed_identities, history_refs, last_issued_at
 
-    def _check_commercial(self, snapshot, expected_ref, bounds, now):
+    def _check_commercial(self, snapshot, expected_ref, bounds, now, *, expected_identity=None):
         _require(
             _snapshot_valid(snapshot)
             and (expected_ref is None or snapshot.reference == expected_ref)
+            and (expected_identity is None or snapshot.reference.identity == expected_identity)
             and snapshot.lineage == self._lineage
             and snapshot.issuer_status == 'active'
             and snapshot.observed_at <= now < snapshot.expires_at,
@@ -654,6 +694,7 @@ class TwoTierGrantStore:
         """Read current consumable grant and verify full active ancestor chain & commercial source."""
         _require(
             target_kind in TARGET_KINDS and _token(target_identity) and owner_ref(expected, GRANT_OWNER)
+            and (target_kind != 'work_order' or target_identity == self._work_order_identity)
             and _ref(reader) and _ref(lineage_ref) and _tick(now),
             'grant-read-selection',
         )
@@ -673,9 +714,15 @@ class TwoTierGrantStore:
             _require(all(item.status == 'active' for item in ancestors), 'grant-ancestor-revoked')
             _require(all(item.bounds.valid_from <= now < item.bounds.valid_until for item in ancestors),
                      'grant-expired')
-            _require(tuple(item.reference for item in ancestors) == current.ancestor_chain,
-                     'grant-ancestor-drifted')
-            self._check_commercial(commercial_snapshot, None, current.bounds, now)
+            _require(
+                tuple(item.reference for item in ancestors) == current.ancestor_chain
+                and _ancestor_chain_intact(ancestors),
+                'grant-ancestor-drifted',
+            )
+            self._check_commercial(
+                commercial_snapshot, None, current.bounds, now,
+                expected_identity=current.commercial_snapshot.identity,
+            )
             problem = _frame_consistency_problem(
                 (frame,), (*history_refs, commercial_snapshot), now=now, prefix='grant-read',
             )

@@ -1,5 +1,8 @@
 # 实施切片计划索引
 
+[CT578 C4 抽取全仓共享受控 SQLite 事务与规范 JSON/摘要层（收债 F-12）](CT578_R36_C4_SHARED_SQLITE_TRANSACTION_LAYER.md)
+`in_progress`（阶段 C / C4 结构收债）。建 `shared_store_r36` 共享底层并迁移 7 个核心 r36 SQLite 模块，同时使 `workspace_writer_r36` 双版 Python 182/182 全绿。
+
 [CT577 C4 全仓 `source_inputs/` Python 3.9 与 3.13 双版本运行基线统一](CT577_R36_C4_PYTHON_BASELINE_UNIFICATION.md)
 `accepted`（阶段 C / C4 运行时基线统一）。清零全仓 26 目录 310 个 `.py` 文件的 Python 3.10+ 专属注解与 `zip(strict=True)` 依赖，独立审查 P1/P2=0/0。
 

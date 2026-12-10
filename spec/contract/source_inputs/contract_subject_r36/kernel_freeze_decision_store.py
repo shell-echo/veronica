@@ -1,15 +1,18 @@
 """Commit one zero-target freeze decision and its local publication intent."""
 
-from contextlib import contextmanager
 from dataclasses import asdict, dataclass, field
 import json
 from pathlib import Path
-import sqlite3
 from typing import Optional
 
 from evidence_trust_r36.authenticated_inline import VerificationFrame
 from evidence_trust_r36.current_verification import BP03_POLICY_OWNER, _request, verify_current
 from evidence_trust_r36.model import Evidence, Ref, _ref, _token, _window
+from shared_store_r36.sqlite_tx import (
+    init_event_outbox_tables,
+    load_event_outbox_rows,
+    open_uri_transaction,
+)
 
 from .artifact_assessment import _canonical
 from .artifact_result_store import _require
@@ -329,39 +332,19 @@ class FreezeDecisionStore:
         self._binding = _canonical({'format': FORMAT, 'scope': asdict(scope), 'authority': asdict(authority)})
         with self._transaction(write=create, create=create) as db:
             if create:
-                _require(not db.execute('SELECT 1 FROM main.sqlite_master LIMIT 1').fetchone(),
-                         'freeze-decision-store-not-empty')
-                db.execute('CREATE TABLE main.binding (content BLOB NOT NULL, event_count INTEGER NOT NULL, head TEXT)')
-                db.execute('''CREATE TABLE main.events (sequence INTEGER PRIMARY KEY, request TEXT NOT NULL UNIQUE,
-                                                        content BLOB NOT NULL)''')
-                db.execute('CREATE TABLE main.outbox (sequence INTEGER PRIMARY KEY, message BLOB NOT NULL)')
-                db.execute('INSERT INTO main.binding VALUES (?, 0, NULL)', (self._binding,))
+                init_event_outbox_tables(db, self._binding, not_empty_reason='freeze-decision-store-not-empty')
             self._history(db)
 
-    @contextmanager
     def _transaction(self, *, write=False, create=False):
-        mode = 'rwc' if create else ('rw' if write else 'ro')
-        db = sqlite3.connect(f'{self._uri}?mode={mode}', uri=True, isolation_level=None)
-        try:
-            _require(db.execute('PRAGMA read_uncommitted').fetchone() == (0,), 'freeze-decision-store-isolation')
-            if write:
-                db.execute('PRAGMA main.synchronous=FULL')
-            db.execute('BEGIN IMMEDIATE' if write else 'BEGIN')
-            if write:
-                _require(db.execute('PRAGMA main.journal_mode').fetchone()[0] in ('delete', 'truncate', 'persist', 'wal')
-                         and db.execute('PRAGMA main.synchronous').fetchone()[0] in (2, 3),
-                         'freeze-decision-store-durability')
-            yield db
-            db.execute('COMMIT')
-        except BaseException:
-            if db.in_transaction:
-                try:
-                    db.execute('ROLLBACK')
-                except sqlite3.Error:
-                    pass
-            raise
-        finally:
-            db.close()
+        return open_uri_transaction(
+            self._uri,
+            write=write,
+            create=create,
+            isolation_reason='freeze-decision-store-isolation',
+            durability_reason='freeze-decision-store-durability',
+            set_synchronous=True,
+            read_commit=True,
+        )
 
     def _command_scope(self, command):
         _require(_command(command) and (command.scope, command.authority) == (self._scope, self._authority),
@@ -372,18 +355,18 @@ class FreezeDecisionStore:
                  'freeze-revocation-command-selection')
 
     def _history(self, db):
-        stored = db.execute('SELECT content, event_count, head FROM main.binding LIMIT 2').fetchall()
-        _require(len(stored) == 1 and stored[0][0] == self._binding, 'freeze-decision-store-binding')
-        _require(not db.execute('''SELECT 1 FROM main.events WHERE typeof(content) <> 'blob'
-                                  OR length(content) > ? LIMIT 1''', (MAX_RECORD,)).fetchone()
-                 and not db.execute('''SELECT 1 FROM main.outbox WHERE typeof(message) <> 'blob'
-                                      OR length(message) > ? LIMIT 1''', (MAX_RECORD,)).fetchone(),
-                 'freeze-decision-record-size')
-        events = db.execute('SELECT sequence, request, content FROM main.events ORDER BY sequence LIMIT ?',
-                            (MAX_EVENTS + 2,)).fetchall()
-        outbox = db.execute('SELECT sequence, message FROM main.outbox ORDER BY sequence LIMIT ?',
-                            (MAX_EVENTS + 2,)).fetchall()
-        _require(len(events) == len(outbox) <= MAX_EVENTS + 1, 'freeze-decision-history-count')
+        binding_row, events, outbox = load_event_outbox_rows(
+            db,
+            self._binding,
+            max_record=MAX_RECORD,
+            max_events=MAX_EVENTS,
+            binding_reason='freeze-decision-store-binding',
+            record_size_reason='freeze-decision-record-size',
+            history_count_reason='freeze-decision-history-count',
+            event_limit=MAX_EVENTS + 2,
+            check_tables=False,
+        )
+        stored = [binding_row]
         receipts, identities, kernel_versions = {}, set(), set()
         history_inputs, history_refs, gate_results = set(), [], {}
         head = None

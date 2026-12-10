@@ -1,11 +1,11 @@
 """Keep one selected ContractArtifactGate result history in a local fixture."""
 
-from contextlib import contextmanager
 from dataclasses import asdict, dataclass, field, replace
 import json
 from typing import Optional
 
 from evidence_trust_r36.model import DIGEST, Ref, _ref, _token
+from shared_store_r36.sqlite_tx import existing_conn_transaction
 
 from .artifact_assessment import Verdict, _canonical
 from .artifact_result import Candidate, _candidate, _issuer, candidate_digest, compare_result
@@ -115,22 +115,16 @@ class ResultStore:
                 db.execute('INSERT INTO main.binding VALUES (?, 0, NULL)', (self._binding,))
             self._history()
 
-    @contextmanager
     def _transaction(self, *, write):
-        db = self._db
-        _require(db.isolation_level is None and not db.in_transaction, 'result-store-transaction')
-        _require(db.execute('PRAGMA read_uncommitted').fetchone() == (0,), 'result-store-isolation')
-        db.execute('BEGIN IMMEDIATE' if write else 'BEGIN')
-        try:
-            if write:
-                mode, = db.execute('PRAGMA main.journal_mode').fetchone()
-                _require(mode in ('delete', 'truncate', 'persist', 'wal', 'memory'), 'result-store-journal')
-            yield
-            db.execute('COMMIT')
-        except BaseException:
-            if db.in_transaction:
-                db.execute('ROLLBACK')
-            raise
+        return existing_conn_transaction(
+            self._db,
+            write=write,
+            tx_reason='result-store-transaction',
+            isolation_reason='result-store-isolation',
+            journal_reason='result-store-journal',
+            allow_memory_journal='always',
+            check_synchronous=False,
+        )
 
     def _encode(self, change):
         _require(type(change) is self._change_type and _token(change.request) and _tick(change.observed_at)

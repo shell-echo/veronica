@@ -1,10 +1,11 @@
 """Local transaction fixture for one selected Context Workspace merge."""
 
-from contextlib import contextmanager
 from dataclasses import asdict
 import json
 from pathlib import Path
 import sqlite3
+
+from shared_store_r36.sqlite_tx import open_uri_transaction
 
 from .context_source_store import _source as _decode_source
 from . import context_outbox as outbox
@@ -15,29 +16,16 @@ from . import merge_preconditions
 from .handling_coverage import _digest, _encode
 
 
-@contextmanager
 def _sqlite_transaction(uri, *, write=False, create=False):
-    mode = 'rwc' if create else ('rw' if write else 'ro')
-    db = sqlite3.connect(f'{uri}?mode={mode}', uri=True, isolation_level=None)
-    try:
-        if db.execute('PRAGMA read_uncommitted').fetchone() != (0,):
-            raise ValueError('workspace-merge-store-isolation')
-        db.execute('BEGIN IMMEDIATE' if write else 'BEGIN')
-        if write and (db.execute('PRAGMA main.journal_mode').fetchone()[0] not in
-                      ('delete', 'truncate', 'persist', 'wal')
-                      or db.execute('PRAGMA main.synchronous').fetchone()[0] not in (2, 3)):
-            raise ValueError('workspace-merge-store-durability')
-        yield db
-        db.execute('COMMIT')
-    except BaseException:
-        if db.in_transaction:
-            try:
-                db.execute('ROLLBACK')
-            except sqlite3.Error:
-                pass
-        raise
-    finally:
-        db.close()
+    return open_uri_transaction(
+        uri,
+        write=write,
+        create=create,
+        isolation_reason='workspace-merge-store-isolation',
+        durability_reason='workspace-merge-store-durability',
+        set_synchronous=False,
+        read_commit=True,
+    )
 
 
 class ContextMergeStore:

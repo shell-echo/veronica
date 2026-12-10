@@ -1,8 +1,6 @@
 """Owner-local history for one Workspace content safety decision key."""
 
-from contextlib import contextmanager
 from dataclasses import asdict, dataclass
-import hashlib
 import json
 from pathlib import Path
 import sqlite3
@@ -11,6 +9,11 @@ from . import handling_coverage as handling
 from . import merge_admissions as merge
 from . import safety_source_access
 from approval_use_r36.allocation import Identity
+from shared_store_r36.sqlite_tx import (
+    existing_conn_transaction,
+    open_uri_transaction,
+    sha256_digest as _hash,
+)
 
 
 OWNER, KIND = handling.PREDICATE_SOURCES['content-safety']
@@ -35,10 +38,6 @@ def _tick(value):
     return type(value) is int and 0 <= value < 2**63
 
 
-def _hash(raw):
-    return 'sha256:' + hashlib.sha256(raw).hexdigest()
-
-
 def _decode_ref(value):
     return merge.Ref(value['kind'], value['issuer'], Identity(**value['identity']), value['revision'], value['digest'])
 
@@ -60,28 +59,17 @@ class ContentSafetyStore:
                 self._initialize()
             self._state()
 
-    @contextmanager
     def _transaction(self, *, write):
-        db = self._db
-        _require(db.isolation_level is None and not db.in_transaction, 'content-safety-transaction')
-        _require(db.execute('PRAGMA read_uncommitted').fetchone() == (0,), 'content-safety-isolation')
-        db.execute('BEGIN IMMEDIATE' if write else 'BEGIN')
-        try:
-            if write:
-                mode, = db.execute('PRAGMA main.journal_mode').fetchone()
-                filename = next(r[2] for r in db.execute('PRAGMA database_list') if r[1] == 'main')
-                _require(mode in ('delete', 'truncate', 'persist', 'wal') or (mode == 'memory' and not filename),
-                         'content-safety-journal-mode')
-                _require(db.execute('PRAGMA main.synchronous').fetchone()[0] in (2, 3), 'content-safety-synchronous')
-            yield
-            db.execute('COMMIT')
-        except BaseException:
-            if db.in_transaction:
-                try:
-                    db.execute('ROLLBACK')
-                except sqlite3.Error:
-                    pass
-            raise
+        return existing_conn_transaction(
+            self._db,
+            write=write,
+            tx_reason='content-safety-transaction',
+            isolation_reason='content-safety-isolation',
+            journal_reason='content-safety-journal-mode',
+            synchronous_reason='content-safety-synchronous',
+            allow_memory_journal='memory_only',
+            check_synchronous=True,
+        )
 
     def _initialize(self):
         db = self._db
@@ -200,21 +188,14 @@ class ContentSafetyStore:
             filename = next(r[2] for r in self._db.execute('PRAGMA database_list') if r[1] == 'main')
             if filename:
                 uri = Path(filename).resolve().as_uri()
-                reader = sqlite3.connect(f'{uri}?mode=ro', uri=True, isolation_level=None)
-                try:
-                    _require(reader.execute('PRAGMA read_uncommitted').fetchone() == (0,), 'content-safety-isolation')
-                    reader.execute('BEGIN')
+                with open_uri_transaction(
+                    uri,
+                    write=False,
+                    create=False,
+                    isolation_reason='content-safety-isolation',
+                    read_commit=True,
+                ) as reader:
                     head, events, _, _ = self._state(reader)
-                    reader.execute('COMMIT')
-                except BaseException:
-                    if reader.in_transaction:
-                        try:
-                            reader.execute('ROLLBACK')
-                        except sqlite3.Error:
-                            pass
-                    raise
-                finally:
-                    reader.close()
             else:
                 with self._transaction(write=False):
                     head, events, _, _ = self._state()

@@ -1,17 +1,20 @@
 """Shared types, SQLite transaction guards, and proof helpers for r36 BP03R1 accounting."""
 
-from contextlib import contextmanager
 from dataclasses import asdict, dataclass
-from pathlib import Path
-import sqlite3
 from typing import Optional
 
-from contract_subject_r36.artifact_assessment import _canonical
 from contract_subject_r36.artifact_result_store import _require
-from contract_subject_r36.subject import digest_bytes
 from evidence_trust_r36.authenticated_inline import VerificationFrame
 from evidence_trust_r36.current_verification import _request, verify_current
 from evidence_trust_r36.model import Evidence, Ref, _ref, _token, _window
+from shared_store_r36.sqlite_tx import (
+    EVENT_OUTBOX_TABLES as TABLES,
+    canonical_json as _canonical,
+    init_event_outbox_tables,
+    load_event_outbox_rows,
+    open_uri_transaction,
+    sha256_digest as digest_bytes,
+)
 
 
 USAGE_OWNER = 'BP03R1 Usage Accounting Authority'
@@ -23,7 +26,6 @@ LINEAGE_OWNER = 'Lineage Authority'
 DECISION_OUTCOMES = frozenset(('allowed', 'denied', 'unresolved'))
 MAX_EVENTS = 128
 MAX_RECORD = 32_768
-TABLES = frozenset(('binding', 'events', 'outbox'))
 
 
 @dataclass(frozen=True)
@@ -136,68 +138,37 @@ def verify_protected_frame(frame, artifact, artifact_class, issuer, *, policy, s
 
 
 def init_store_tables(db, binding_bytes, *, reason_prefix):
-    _require(not db.execute('SELECT 1 FROM main.sqlite_master LIMIT 1').fetchone(),
-             reason_prefix + '-store-not-empty')
-    db.execute('CREATE TABLE main.binding (content BLOB NOT NULL, event_count INTEGER NOT NULL, head TEXT)')
-    db.execute('''CREATE TABLE main.events (
-        sequence INTEGER PRIMARY KEY, request TEXT NOT NULL UNIQUE, content BLOB NOT NULL
-    )''')
-    db.execute('CREATE TABLE main.outbox (sequence INTEGER PRIMARY KEY, message BLOB NOT NULL)')
-    db.execute('INSERT INTO main.binding VALUES (?, 0, NULL)', (binding_bytes,))
+    init_event_outbox_tables(db, binding_bytes, not_empty_reason=reason_prefix + '-store-not-empty')
 
 
 def load_store_rows(db, expected_binding, *, reason_prefix):
-    _require({row[0] for row in db.execute("SELECT name FROM main.sqlite_master WHERE type='table'")}
-             == TABLES, reason_prefix + '-store-tables')
-    stored = db.execute('SELECT content, event_count, head FROM main.binding LIMIT 2').fetchall()
-    _require(len(stored) == 1 and stored[0][0] == expected_binding, reason_prefix + '-store-binding')
-    _require(not db.execute('''SELECT 1 FROM main.events WHERE typeof(content) <> 'blob'
-                              OR length(content) > ? LIMIT 1''', (MAX_RECORD,)).fetchone()
-             and not db.execute('''SELECT 1 FROM main.outbox WHERE typeof(message) <> 'blob'
-                                  OR length(message) > ? LIMIT 1''', (MAX_RECORD,)).fetchone(),
-             reason_prefix + '-record-size')
-    events = db.execute('SELECT sequence, request, content FROM main.events ORDER BY sequence LIMIT ?',
-                        (MAX_EVENTS + 1,)).fetchall()
-    outbox = db.execute('SELECT sequence, message FROM main.outbox ORDER BY sequence LIMIT ?',
-                        (MAX_EVENTS + 1,)).fetchall()
-    _require(len(events) == len(outbox) <= MAX_EVENTS, reason_prefix + '-history-count')
-    return stored[0], events, outbox
+    return load_event_outbox_rows(
+        db,
+        expected_binding,
+        max_record=MAX_RECORD,
+        max_events=MAX_EVENTS,
+        tables_reason=reason_prefix + '-store-tables',
+        binding_reason=reason_prefix + '-store-binding',
+        record_size_reason=reason_prefix + '-record-size',
+        history_count_reason=reason_prefix + '-history-count',
+    )
 
 
-@contextmanager
 def open_sqlite_tx(uri, *, write=False, create=False, reason_prefix='accounting'):
-    mode = 'rwc' if create else ('rw' if write else 'ro')
-    try:
-        db = sqlite3.connect(f'{uri}?mode={mode}', uri=True, isolation_level=None, timeout=5.0)
-    except sqlite3.Error as error:
-        raise ValueError(reason_prefix + '-store-open') from error
-    in_tx = False
-    try:
-        db.execute('PRAGMA busy_timeout = 5000')
-        _require(db.execute('PRAGMA read_uncommitted').fetchone() == (0,), reason_prefix + '-store-isolation')
-        if write:
-            db.execute('PRAGMA synchronous = FULL')
-            _require(db.execute('PRAGMA synchronous').fetchone() == (2,), reason_prefix + '-store-durability')
-            mode_row = db.execute('PRAGMA journal_mode').fetchone()
-            _require(mode_row is not None and str(mode_row[0]).lower() not in ('memory', 'off'),
-                     reason_prefix + '-store-journal')
-            db.execute('BEGIN IMMEDIATE')
-        else:
-            db.execute('BEGIN DEFERRED')
-        in_tx = True
-        yield db
-        if in_tx:
-            db.execute('COMMIT' if write else 'ROLLBACK')
-            in_tx = False
-    except BaseException:
-        if in_tx:
-            try:
-                db.execute('ROLLBACK')
-            except sqlite3.Error:
-                pass
-        raise
-    finally:
-        db.close()
+    return open_uri_transaction(
+        uri,
+        write=write,
+        create=create,
+        isolation_reason=reason_prefix + '-store-isolation',
+        durability_reason=reason_prefix + '-store-durability',
+        journal_reason=reason_prefix + '-store-journal',
+        open_reason=reason_prefix + '-store-open',
+        set_synchronous=True,
+        busy_timeout_ms=5000,
+        read_commit=False,
+        read_statement='BEGIN DEFERRED',
+        timeout=5.0,
+    )
 
 
 def validate_token_list(items):

@@ -1,15 +1,14 @@
 """BP04 governed publication and BP02 consumption for zero-target r36 freeze decisions."""
 
-from contextlib import contextmanager
 from dataclasses import asdict, dataclass, field, replace
 import json
 from pathlib import Path
-import sqlite3
 from typing import Optional
 
 from evidence_trust_r36.authenticated_inline import VerificationFrame
 from evidence_trust_r36.current_verification import BP03_POLICY_OWNER, _request, verify_current
 from evidence_trust_r36.model import DIGEST, Evidence, Ref, _ref, _token
+from shared_store_r36.sqlite_tx import open_uri_transaction
 
 from .artifact_assessment import _canonical
 from .artifact_result_store import _require
@@ -181,32 +180,16 @@ def _verify_frame(frame, artifact, artifact_class, issuer, *, policy, subject, e
     _require(checked.state == 'revalidated', checked.reason)
 
 
-@contextmanager
 def _open_transaction(uri, *, write=False, create=False, prefix):
-    mode = 'rwc' if create else ('rw' if write else 'ro')
-    db = sqlite3.connect(f'{uri}?mode={mode}', uri=True, isolation_level=None)
-    try:
-        _require(db.execute('PRAGMA read_uncommitted').fetchone() == (0,), prefix + '-isolation')
-        if write:
-            db.execute('PRAGMA main.synchronous=FULL')
-        db.execute('BEGIN IMMEDIATE' if write else 'BEGIN')
-        if write:
-            _require(
-                db.execute('PRAGMA main.journal_mode').fetchone()[0] in ('delete', 'truncate', 'persist', 'wal')
-                and db.execute('PRAGMA main.synchronous').fetchone()[0] in (2, 3),
-                prefix + '-durability',
-            )
-        yield db
-        db.execute('COMMIT')
-    except BaseException:
-        if db.in_transaction:
-            try:
-                db.execute('ROLLBACK')
-            except sqlite3.Error:
-                pass
-        raise
-    finally:
-        db.close()
+    return open_uri_transaction(
+        uri,
+        write=write,
+        create=create,
+        isolation_reason=prefix + '-isolation',
+        durability_reason=prefix + '-durability',
+        set_synchronous=True,
+        read_commit=True,
+    )
 
 
 def _parse_intent_payload(payload, command=None):

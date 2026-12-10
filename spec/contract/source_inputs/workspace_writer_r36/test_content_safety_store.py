@@ -160,6 +160,7 @@ class ContentSafetyStoreTests(unittest.TestCase):
             path = Path(folder) / 'safety-wal.sqlite'
             writer_conn, writer_store = self.open_store(path, create=True)
             writer_conn.execute('PRAGMA journal_mode = WAL')
+            writer_conn.execute('PRAGMA main.synchronous = FULL')
             first = writer_store.apply('first', **self.command('r1', outcome='satisfied'), predecessor=None)
 
             reader_conn, reader_store = self.open_store(path, create=False)

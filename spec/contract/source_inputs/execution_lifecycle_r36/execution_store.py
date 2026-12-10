@@ -1,23 +1,27 @@
 """BP01 Execution Authority local SQLite lifecycle for r36 WorkOrder and AgentRun."""
 
-from contextlib import contextmanager
 from dataclasses import asdict, dataclass, field, replace
 import json
 from pathlib import Path
-import sqlite3
 from typing import Optional
 
-from contract_subject_r36.artifact_assessment import _canonical
 from contract_subject_r36.artifact_result_store import _require
 from contract_subject_r36.baseline_predecessors import _references
 from contract_subject_r36.dependency_lock_predecessor import _consistent_versions
 from contract_subject_r36.gate_policy import _tick
 from contract_subject_r36.kernel_freeze_decision_store import _access_records
 from contract_subject_r36.kernel_freeze_predecessors import _frame_consistency_problem
-from contract_subject_r36.subject import digest_bytes
 from evidence_trust_r36.authenticated_inline import VerificationFrame
 from evidence_trust_r36.current_verification import BP03_POLICY_OWNER, _request, verify_current
 from evidence_trust_r36.model import Evidence, Ref, _ref, _token, _window
+from shared_store_r36.sqlite_tx import (
+    EVENT_OUTBOX_TABLES as TABLES,
+    canonical_json as _canonical,
+    init_event_outbox_tables,
+    load_event_outbox_rows,
+    open_uri_transaction,
+    sha256_digest as digest_bytes,
+)
 
 
 FORMAT = 'r36-bp01-execution-lifecycle-fixture-v1'
@@ -37,7 +41,6 @@ OUTCOME_PHASES = frozenset(('succeeded', 'failed', 'cancelled', 'unresolved'))
 CONTROL_ACTIONS = frozenset(('cancel', 'suspend', 'resume'))
 MAX_EVENTS = 128
 MAX_RECORD = 32_768
-TABLES = frozenset(('binding', 'events', 'outbox'))
 
 
 @dataclass(frozen=True)
@@ -339,32 +342,16 @@ def _verify_frame(frame, artifact, artifact_class, issuer, *, policy, subject, e
     _require(checked.state == 'revalidated', checked.reason)
 
 
-@contextmanager
 def _open_transaction(uri, *, write=False, create=False):
-    mode = 'rwc' if create else ('rw' if write else 'ro')
-    db = sqlite3.connect(f'{uri}?mode={mode}', uri=True, isolation_level=None)
-    try:
-        _require(db.execute('PRAGMA read_uncommitted').fetchone() == (0,), 'execution-store-isolation')
-        if write:
-            db.execute('PRAGMA main.synchronous=FULL')
-        db.execute('BEGIN IMMEDIATE' if write else 'BEGIN')
-        if write:
-            _require(
-                db.execute('PRAGMA main.journal_mode').fetchone()[0] in ('delete', 'truncate', 'persist', 'wal')
-                and db.execute('PRAGMA main.synchronous').fetchone()[0] in (2, 3),
-                'execution-store-durability',
-            )
-        yield db
-        db.execute('COMMIT')
-    except BaseException:
-        if db.in_transaction:
-            try:
-                db.execute('ROLLBACK')
-            except sqlite3.Error:
-                pass
-        raise
-    finally:
-        db.close()
+    return open_uri_transaction(
+        uri,
+        write=write,
+        create=create,
+        isolation_reason='execution-store-isolation',
+        durability_reason='execution-store-durability',
+        set_synchronous=True,
+        read_commit=True,
+    )
 
 
 def _state_ref(identity, revision_num, payload):
@@ -464,14 +451,7 @@ class ExecutionLifecycleStore:
         })
         with _open_transaction(self._uri, write=create, create=create) as db:
             if create:
-                _require(not db.execute('SELECT 1 FROM main.sqlite_master LIMIT 1').fetchone(),
-                         'execution-store-not-empty')
-                db.execute('CREATE TABLE main.binding (content BLOB NOT NULL, event_count INTEGER NOT NULL, head TEXT)')
-                db.execute('''CREATE TABLE main.events (
-                    sequence INTEGER PRIMARY KEY, request TEXT NOT NULL UNIQUE, content BLOB NOT NULL
-                )''')
-                db.execute('CREATE TABLE main.outbox (sequence INTEGER PRIMARY KEY, message BLOB NOT NULL)')
-                db.execute('INSERT INTO main.binding VALUES (?, 0, NULL)', (self._binding,))
+                init_event_outbox_tables(db, self._binding, not_empty_reason='execution-store-not-empty')
             self._history(db)
 
     def _check_command_scope(self, command):
@@ -783,20 +763,17 @@ class ExecutionLifecycleStore:
         )
 
     def _history(self, db):
-        _require({row[0] for row in db.execute("SELECT name FROM main.sqlite_master WHERE type='table'")}
-                 == TABLES, 'execution-store-tables')
-        stored = db.execute('SELECT content, event_count, head FROM main.binding LIMIT 2').fetchall()
-        _require(len(stored) == 1 and stored[0][0] == self._binding, 'execution-store-binding')
-        _require(not db.execute('''SELECT 1 FROM main.events WHERE typeof(content) <> 'blob'
-                                  OR length(content) > ? LIMIT 1''', (MAX_RECORD,)).fetchone()
-                 and not db.execute('''SELECT 1 FROM main.outbox WHERE typeof(message) <> 'blob'
-                                      OR length(message) > ? LIMIT 1''', (MAX_RECORD,)).fetchone(),
-                 'execution-record-size')
-        events = db.execute('SELECT sequence, request, content FROM main.events ORDER BY sequence LIMIT ?',
-                            (MAX_EVENTS + 1,)).fetchall()
-        outbox = db.execute('SELECT sequence, message FROM main.outbox ORDER BY sequence LIMIT ?',
-                            (MAX_EVENTS + 1,)).fetchall()
-        _require(len(events) == len(outbox) <= MAX_EVENTS, 'execution-history-count')
+        binding_row, events, outbox = load_event_outbox_rows(
+            db,
+            self._binding,
+            max_record=MAX_RECORD,
+            max_events=MAX_EVENTS,
+            tables_reason='execution-store-tables',
+            binding_reason='execution-store-binding',
+            record_size_reason='execution-record-size',
+            history_count_reason='execution-history-count',
+        )
+        stored = [binding_row]
         work_orders, runs, receipts, claimed_identities = {}, {}, {}, set()
         history_inputs, history_refs = set(), []
         head, last_issued_at = None, None

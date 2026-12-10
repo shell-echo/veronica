@@ -1,7 +1,7 @@
 candidate,c1_disposition,target_bucket,legacy_input_code,c4_status,selected_r36_module,notes
 accounting_application_v1,选用改编,B12,P27,migrated_r36_core,technical_accounting_r36,r36 BP04 atomic accounting application authorization boundary
 admission_v1,选用改编,B02,P27,migrated_r36_core,admission_r36,r36 BP03 WorkOrderAdmissionStore SQLite store (CT581)
-applicability_v1,选用改编,B00,P26,pending_c4_r36_migration,,No canonical r36 source_inputs module yet; pending C4 migration before C5
+applicability_v1,选用改编,B00,P26,migrated_r36_core,foundation_r36,r36 B00 ApplicabilityEnvelope three-state evaluation (CT588)
 approval_v1,选用改编,B03,P27,migrated_r36_core,approval_use_r36,r36 approval-use allocation & reservation store
 artifact_scan_v1,选用改编,B14,P27,migrated_r36_core,artifact_eligibility_r36,r36 BP03R3 ArtifactScanStore SQLite store
 artifact_v1,选用改编,B10,P27,migrated_r36_core,artifact_eligibility_r36,r36 BP02 ArtifactEligibilityStore SQLite store
@@ -15,7 +15,7 @@ cleanup_dispatch_v1,归并,B09,C29,migrated_r36_core,resource_cleanup_r36,r36 BP
 cleanup_endpoint_v1,归并,B09,C29,migrated_r36_core,resource_cleanup_r36,r36 full-endpoint fence & release proof reconciliation
 compatibility_v1,选用改编,B20,P27,pending_c4_r36_migration,,No canonical r36 source_inputs module yet; pending C4 migration before C5
 completion_publication_v1,归并,B16,W28,migrated_r36_partial,workspace_writer_r36,r36 workspace completion outbox & dual-route publication
-composition_v1,选用改编,B00,P26,pending_c4_r36_migration,,No canonical r36 source_inputs module yet; pending C4 migration before C5
+composition_v1,选用改编,B00,P26,migrated_r36_core,foundation_r36,r36 B00 explicit cross-owner boundary packet composition (CT588)
 content_safety_v1,选用改编,B14,P27,migrated_r36_core,workspace_writer_r36,r36 ContentSafetyStore SQLite store
 context_guard_v1,归并,B05,L27,pending_c4_r36_migration,,No canonical r36 source_inputs module yet; pending C4 migration before C5
 context_revision_issuance_v1,归并,B05,L27,pending_c4_r36_migration,,No canonical r36 source_inputs module yet; pending C4 migration before C5
@@ -48,11 +48,11 @@ freeze_v1,选用改编,B20,P27,migrated_r36_core,contract_subject_r36,"r36 Kerne
 full_run_observation_v1,归并,B18,L27,migrated_r36_core,observation_r36,r36 B18 derived-only AgentRun observation & non-settling ack (CT586)
 gate_v1,选用改编,B19,P27,migrated_r36_core,contract_subject_r36,r36 ContractArtifactGate & KernelFreezeGate policy/result stores
 history_cut_issuance_v1,归并,B05,L27,pending_c4_r36_migration,,No canonical r36 source_inputs module yet; pending C4 migration before C5
-identity_v1,选用改编,B00,P26,pending_c4_r36_migration,,No canonical r36 source_inputs module yet; pending C4 migration before C5
+identity_v1,选用改编,B00,P26,migrated_r36_core,foundation_r36,r36 B00 zero-writer typed Ref & IdentityScope validation (CT588)
 interpretation_safety_v1,选用改编,B14,P27,pending_c4_r36_migration,,No canonical r36 source_inputs module yet; pending C4 migration before C5
 joint_tree_result_observation_v1,归并,B18,L27,migrated_r36_partial,observation_r36,r36 B18 tree/workorder result summary projection; full cross-owner payload redaction pending C4 (CT586)
 lifecycle_v1,选用改编,B13,P27,migrated_r36_core,data_handling_r36,r36 BP03R2 DataLifecycleStore SQLite authority store (CT587)
-lineage_v1,选用改编,B00,P26,pending_c4_r36_migration,,No canonical r36 source_inputs module yet; pending C4 migration before C5
+lineage_v1,选用改编,B00,P26,migrated_r36_core,foundation_r36,r36 B00 CanonicalLineage & two-boundary consumer isolation (CT588)
 module_lifecycle_v1,选用改编,B08,P27,pending_c4_r36_migration,,No canonical r36 source_inputs module yet; pending C4 migration before C5
 observability_v1,选用改编,B17,P27,pending_c4_r36_migration,,No canonical r36 source_inputs module yet; pending C4 migration before C5
 offering_selection_v1,选用改编,B07,P27,pending_c4_r36_migration,,No canonical r36 source_inputs module yet; pending C4 migration before C5
@@ -90,7 +90,7 @@ skill_lifecycle_v1,选用改编,B08,P27,pending_c4_r36_migration,,No canonical r
 skill_safety_v1,选用改编,B14,P27,pending_c4_r36_migration,,No canonical r36 source_inputs module yet; pending C4 migration before C5
 skill_v1,选用改编,B07,P27,pending_c4_r36_migration,,No canonical r36 source_inputs module yet; pending C4 migration before C5
 subject_v1,选用改编,B19,P27,migrated_r36_core,contract_subject_r36,r36 ContractRevision subject & predecessor comparisons
-surface_v1,选用改编,B00,P26,pending_c4_r36_migration,,No canonical r36 source_inputs module yet; pending C4 migration before C5
+surface_v1,选用改编,B00,P26,migrated_r36_core,foundation_r36,r36 B00 A01-A08 surface declaration & zero public extension rules (CT588)
 test_qualification_v1,选用改编,B08,P27,pending_c4_r36_migration,,No canonical r36 source_inputs module yet; pending C4 migration before C5
 transformation_v1,选用改编,B07,P27,pending_c4_r36_migration,,No canonical r36 source_inputs module yet; pending C4 migration before C5
 tree_observation_v1,归并,B18,L27,migrated_r36_core,observation_r36,r36 B18 parent/child execution tree projection & visibility redaction (CT586)

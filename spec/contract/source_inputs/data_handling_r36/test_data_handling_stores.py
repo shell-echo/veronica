@@ -708,6 +708,255 @@ class B13DataGovernanceStoresTest(unittest.TestCase):
         )
         self.assertEqual(allowed_obs_fields, ('authorization_ref',))
 
+    def test_review_regressions_p1_p2_p3_fail_closed(self):
+        # Setup real denied handling, active handling, active privacy, and held lifecycle
+        h_denied_cmd = dc.seal_record(hs.IssueHandlingDecisionCommand(
+            ref(dc.HANDLING_OWNER, 'cmd-r-hden'), self.scope, self.handling_auth, self.lineage,
+            'dh-r-den', self.subject_ref, 'restricted', (), ('pii_email',),
+            'denied', 10, 90, 'req-r-hden', 10,
+        ), hs.HANDLING_FORMAT)
+        a_hd, f_hd = self._auth_and_frame(
+            'handling', hs.HANDLING_FORMAT, 'data-handling-authorization',
+            self.handling_auth, h_denied_cmd, hs.HANDLING_ISSUE_PURPOSE, 10,
+        )
+        h_denied = self.handling_store.issue_decision(
+            selected=h_denied_cmd, observed=h_denied_cmd, authorization=a_hd, auth_frame=f_hd,
+            lineage_ref=self.lineage.principal, now=10, verify=self.verify,
+        ).decision
+
+        h_ok_cmd = dc.seal_record(hs.IssueHandlingDecisionCommand(
+            ref(dc.HANDLING_OWNER, 'cmd-r-hok'), self.scope, self.handling_auth, self.lineage,
+            'dh-r-ok', self.subject_ref, 'confidential', ('export',), ('pii_email',),
+            'permitted', 10, 90, 'req-r-hok', 10,
+        ), hs.HANDLING_FORMAT)
+        a_ho, f_ho = self._auth_and_frame(
+            'handling', hs.HANDLING_FORMAT, 'data-handling-authorization',
+            self.handling_auth, h_ok_cmd, hs.HANDLING_ISSUE_PURPOSE, 10,
+        )
+        h_ok = self.handling_store.issue_decision(
+            selected=h_ok_cmd, observed=h_ok_cmd, authorization=a_ho, auth_frame=f_ho,
+            lineage_ref=self.lineage.principal, now=10, verify=self.verify,
+        ).decision
+
+        consent_ok = dc.seal_record(dc.ConsentProjection(
+            ref(dc.CONSENT_OWNER, 'consent-r-ok'), self.consent_auth, self.subject_ref,
+            self.lineage, 'granted', ('export',), 10, 90,
+        ), hs.PRIVACY_FORMAT)
+
+        # P1-1: Forged in-memory DataHandlingDecision keeping original reference rejected by PrivacyAccessStore
+        forged_handling = replace(
+            h_denied,
+            outcome='permitted',
+            allowed_purposes=('export',),
+            redaction_fields=(),
+            valid_from=0,
+            expires_at=999,
+        )
+        p_forge = dc.seal_record(hs.IssuePrivacyDecisionCommand(
+            ref(dc.PRIVACY_OWNER, 'cmd-r-pforge'), self.scope, self.privacy_auth, self.lineage,
+            'pr-r-forge', self.subject_ref, 'export', consent_ok.reference, h_denied.reference,
+            'permitted', 12, 80, 'req-r-pforge', 12,
+        ), hs.PRIVACY_FORMAT)
+        pa_f, pf_f = self._auth_and_frame(
+            'privacy', hs.PRIVACY_FORMAT, 'privacy-access-authorization',
+            self.privacy_auth, p_forge, hs.PRIVACY_ISSUE_PURPOSE, 12,
+        )
+        cf_f = self._make_frame(
+            consent_ok.reference, 'consent-projection-current', self.consent_auth,
+            policy_ref=self.privacy_auth, subject=self.scope, execution=p_forge.reference,
+            reader=self.privacy_auth, lineage=self.lineage.principal, purpose=hs.PRIVACY_ISSUE_PURPOSE, now=12,
+        )
+        hf_f = self._make_frame(
+            h_denied.reference, 'data-handling-decision-current', self.handling_auth,
+            policy_ref=self.privacy_auth, subject=self.scope, execution=p_forge.reference,
+            reader=self.privacy_auth, lineage=self.lineage.principal, purpose=hs.PRIVACY_ISSUE_PURPOSE, now=12,
+        )
+        with self.assertRaisesRegex(ValueError, 'privacy-handling-input'):
+            self.privacy_store.issue_decision(
+                selected=p_forge, observed=p_forge, consent=consent_ok, consent_frame=cf_f,
+                handling=forged_handling, handling_authority=self.handling_auth, handling_frame=hf_f,
+                authorization=pa_f, auth_frame=pf_f, lineage_ref=self.lineage.principal, now=12, verify=self.verify,
+            )
+
+        # Issue valid privacy decision & held lifecycle state
+        p_ok_cmd = dc.seal_record(hs.IssuePrivacyDecisionCommand(
+            ref(dc.PRIVACY_OWNER, 'cmd-r-pok'), self.scope, self.privacy_auth, self.lineage,
+            'pr-r-ok', self.subject_ref, 'export', consent_ok.reference, h_ok.reference,
+            'permitted', 12, 80, 'req-r-pok', 12,
+        ), hs.PRIVACY_FORMAT)
+        pa_o, pf_o = self._auth_and_frame(
+            'privacy', hs.PRIVACY_FORMAT, 'privacy-access-authorization',
+            self.privacy_auth, p_ok_cmd, hs.PRIVACY_ISSUE_PURPOSE, 12,
+        )
+        cf_o = self._make_frame(
+            consent_ok.reference, 'consent-projection-current', self.consent_auth,
+            policy_ref=self.privacy_auth, subject=self.scope, execution=p_ok_cmd.reference,
+            reader=self.privacy_auth, lineage=self.lineage.principal, purpose=hs.PRIVACY_ISSUE_PURPOSE, now=12,
+        )
+        hf_o = self._make_frame(
+            h_ok.reference, 'data-handling-decision-current', self.handling_auth,
+            policy_ref=self.privacy_auth, subject=self.scope, execution=p_ok_cmd.reference,
+            reader=self.privacy_auth, lineage=self.lineage.principal, purpose=hs.PRIVACY_ISSUE_PURPOSE, now=12,
+        )
+        p_ok = self.privacy_store.issue_decision(
+            selected=p_ok_cmd, observed=p_ok_cmd, consent=consent_ok, consent_frame=cf_o,
+            handling=h_ok, handling_authority=self.handling_auth, handling_frame=hf_o,
+            authorization=pa_o, auth_frame=pf_o, lineage_ref=self.lineage.principal, now=12, verify=self.verify,
+        ).decision
+
+        l_reg = dc.seal_record(le.RegisterRetentionCommand(
+            ref(dc.LIFECYCLE_OWNER, 'cmd-r-lreg'), self.scope, self.lifecycle_auth, self.lineage,
+            'lc-r-1', self.subject_ref, 500, 'req-r-lreg', 12,
+        ), le.LIFECYCLE_FORMAT)
+        la_r, lf_r = self._auth_and_frame(
+            'lifecycle', le.LIFECYCLE_FORMAT, 'data-lifecycle-authorization',
+            self.lifecycle_auth, l_reg, le.LIFECYCLE_REGISTER_PURPOSE, 12,
+        )
+        l_active = self.lifecycle_store.register_retention(
+            selected=l_reg, observed=l_reg, authorization=la_r, auth_frame=lf_r,
+            lineage_ref=self.lineage.principal, now=12, verify=self.verify,
+        ).lifecycle
+
+        l_hold_cmd = dc.seal_record(le.PlaceLegalHoldCommand(
+            ref(dc.LIFECYCLE_OWNER, 'cmd-r-lhold'), self.scope, self.lifecycle_auth, self.lineage,
+            'lc-r-1', 'hold-r-1', 'audit', 'req-r-lhold', l_active.reference, 13,
+        ), le.LIFECYCLE_FORMAT)
+        la_h, lf_h = self._auth_and_frame(
+            'lifecycle', le.LIFECYCLE_FORMAT, 'data-lifecycle-authorization',
+            self.lifecycle_auth, l_hold_cmd, le.LIFECYCLE_HOLD_PLACE_PURPOSE, 13,
+        )
+        l_held = self.lifecycle_store.place_legal_hold(
+            selected=l_hold_cmd, observed=l_hold_cmd, authorization=la_h, auth_frame=lf_h,
+            lineage_ref=self.lineage.principal, now=13, verify=self.verify,
+        ).lifecycle
+
+        # P1-1 + P2-2: Forged lifecycle (clearing legal_holds in memory) and real held lifecycle both rejected by Export
+        e_cmd = dc.seal_record(le.IssueExportDecisionCommand(
+            ref(dc.EXPORT_OWNER, 'cmd-r-ex1'), self.scope, self.export_auth, self.lineage,
+            'ex-r-1', self.subject_ref, 'export', self.destination_ref,
+            h_ok.reference, p_ok.reference, l_held.reference,
+            ('pii_email',), 'permitted', 15, 75, 'req-r-ex1', 15,
+        ), le.EXPORT_FORMAT)
+        ea, ef = self._auth_and_frame(
+            'export', le.EXPORT_FORMAT, 'export-governance-authorization',
+            self.export_auth, e_cmd, le.EXPORT_ISSUE_PURPOSE, 15,
+        )
+        hfe = self._make_frame(
+            h_ok.reference, 'data-handling-decision-current', self.handling_auth,
+            policy_ref=self.export_auth, subject=self.scope, execution=e_cmd.reference,
+            reader=self.export_auth, lineage=self.lineage.principal, purpose=le.EXPORT_ISSUE_PURPOSE, now=15,
+        )
+        pfe = self._make_frame(
+            p_ok.reference, 'privacy-access-decision-current', self.privacy_auth,
+            policy_ref=self.export_auth, subject=self.scope, execution=e_cmd.reference,
+            reader=self.export_auth, lineage=self.lineage.principal, purpose=le.EXPORT_ISSUE_PURPOSE, now=15,
+        )
+        lfe = self._make_frame(
+            l_held.reference, 'data-lifecycle-current', self.lifecycle_auth,
+            policy_ref=self.export_auth, subject=self.scope, execution=e_cmd.reference,
+            reader=self.export_auth, lineage=self.lineage.principal, purpose=le.EXPORT_ISSUE_PURPOSE, now=15,
+        )
+        with self.assertRaisesRegex(ValueError, 'export-lifecycle-input'):
+            self.export_store.issue_decision(
+                selected=e_cmd, observed=e_cmd,
+                handling=h_ok, handling_authority=self.handling_auth, handling_frame=hfe,
+                privacy=p_ok, privacy_authority=self.privacy_auth, privacy_frame=pfe,
+                lifecycle=replace(l_held, legal_holds=()), lifecycle_authority=self.lifecycle_auth, lifecycle_frame=lfe,
+                authorization=ea, auth_frame=ef, lineage_ref=self.lineage.principal, now=15, verify=self.verify,
+            )
+        with self.assertRaisesRegex(ValueError, 'export-lifecycle-blocks-permit'):
+            self.export_store.issue_decision(
+                selected=e_cmd, observed=e_cmd,
+                handling=h_ok, handling_authority=self.handling_auth, handling_frame=hfe,
+                privacy=p_ok, privacy_authority=self.privacy_auth, privacy_frame=pfe,
+                lifecycle=l_held, lifecycle_authority=self.lifecycle_auth, lifecycle_frame=lfe,
+                authorization=ea, auth_frame=ef, lineage_ref=self.lineage.principal, now=15, verify=self.verify,
+            )
+
+        # P2-1: Cross-lineage read_current rejected on all stores
+        xlin_frame = self._make_frame(
+            p_ok.reference, 'privacy-access-decision-current', self.privacy_auth,
+            policy_ref=self.privacy_auth, subject=self.scope, execution=p_ok.reference,
+            reader=self.reader, lineage=self.other_lineage.principal, purpose=hs.PRIVACY_READ_PURPOSE, now=15,
+        )
+        with self.assertRaisesRegex(ValueError, 'privacy-read-selection'):
+            self.privacy_store.read_current(
+                expected=p_ok.reference, frame=xlin_frame, reader=self.reader,
+                lineage_ref=self.other_lineage.principal, now=15, verify=self.verify,
+            )
+        xlin_h_frame = self._make_frame(
+            h_ok.reference, 'data-handling-decision-current', self.handling_auth,
+            policy_ref=self.handling_auth, subject=self.scope, execution=h_ok.reference,
+            reader=self.reader, lineage=self.other_lineage.principal, purpose=hs.HANDLING_READ_PURPOSE, now=15,
+        )
+        with self.assertRaisesRegex(ValueError, 'handling-read-selection'):
+            self.handling_store.read_current(
+                expected=h_ok.reference, frame=xlin_h_frame, reader=self.reader,
+                lineage_ref=self.other_lineage.principal, now=15, verify=self.verify,
+            )
+
+        # P2-2: Self-issued export proof or unverified redaction cannot claim completed
+        bad_comp = dc.seal_record(le.RecordExportCompletionCommand(
+            ref(dc.EXPORT_OWNER, 'cmd-r-badcomp'), self.scope, self.export_auth, self.lineage,
+            'ex-r-1', ref(dc.EXPORT_OWNER, 'self-proof'), True, True, 'completed',
+            'req-r-badcomp', ref(dc.EXPORT_OWNER, 'ex-r-1'), 16,
+        ), le.EXPORT_FORMAT)
+        self.assertFalse(le._export_command_valid(bad_comp))
+
+        # P2-2: Corrupt / unknown-key JSON rejected by event decoders
+        with self.assertRaisesRegex(ValueError, 'handling-record-content'):
+            hs._decode_handling_event(b'{"format":"bad","kind":"x","command":{},"authorization":{},"extra":1}')
+        with self.assertRaisesRegex(ValueError, 'export-record-content'):
+            le._decode_export_event(b'{"format":"bad","kind":"x","command":{},"authorization":{},"extra":1}')
+
+        # P3-1: Export destination_ref colliding with decision_identity under EXPORT_OWNER caught before write
+        l_rel_cmd = dc.seal_record(le.ReleaseLegalHoldCommand(
+            ref(dc.LIFECYCLE_OWNER, 'cmd-r-lrel'), self.scope, self.lifecycle_auth, self.lineage,
+            'lc-r-1', 'hold-r-1', 'done', 'req-r-lrel', l_held.reference, 14,
+        ), le.LIFECYCLE_FORMAT)
+        la_rel, lf_rel = self._auth_and_frame(
+            'lifecycle', le.LIFECYCLE_FORMAT, 'data-lifecycle-authorization',
+            self.lifecycle_auth, l_rel_cmd, le.LIFECYCLE_HOLD_RELEASE_PURPOSE, 14,
+        )
+        l_clean = self.lifecycle_store.release_legal_hold(
+            selected=l_rel_cmd, observed=l_rel_cmd, authorization=la_rel, auth_frame=lf_rel,
+            lineage_ref=self.lineage.principal, now=14, verify=self.verify,
+        ).lifecycle
+
+        e_col = dc.seal_record(le.IssueExportDecisionCommand(
+            ref(dc.EXPORT_OWNER, 'cmd-r-ecol'), self.scope, self.export_auth, self.lineage,
+            'ex-r-col', self.subject_ref, 'export', ref(dc.EXPORT_OWNER, 'ex-r-col'),
+            h_ok.reference, p_ok.reference, l_clean.reference,
+            ('pii_email',), 'permitted', 15, 75, 'req-r-ecol', 15,
+        ), le.EXPORT_FORMAT)
+        ea_c, ef_c = self._auth_and_frame(
+            'export', le.EXPORT_FORMAT, 'export-governance-authorization',
+            self.export_auth, e_col, le.EXPORT_ISSUE_PURPOSE, 15,
+        )
+        hfe_c = self._make_frame(
+            h_ok.reference, 'data-handling-decision-current', self.handling_auth,
+            policy_ref=self.export_auth, subject=self.scope, execution=e_col.reference,
+            reader=self.export_auth, lineage=self.lineage.principal, purpose=le.EXPORT_ISSUE_PURPOSE, now=15,
+        )
+        pfe_c = self._make_frame(
+            p_ok.reference, 'privacy-access-decision-current', self.privacy_auth,
+            policy_ref=self.export_auth, subject=self.scope, execution=e_col.reference,
+            reader=self.export_auth, lineage=self.lineage.principal, purpose=le.EXPORT_ISSUE_PURPOSE, now=15,
+        )
+        lfe_c = self._make_frame(
+            l_clean.reference, 'data-lifecycle-current', self.lifecycle_auth,
+            policy_ref=self.export_auth, subject=self.scope, execution=e_col.reference,
+            reader=self.export_auth, lineage=self.lineage.principal, purpose=le.EXPORT_ISSUE_PURPOSE, now=15,
+        )
+        with self.assertRaisesRegex(ValueError, 'export-output-identity-conflict'):
+            self.export_store.issue_decision(
+                selected=e_col, observed=e_col,
+                handling=h_ok, handling_authority=self.handling_auth, handling_frame=hfe_c,
+                privacy=p_ok, privacy_authority=self.privacy_auth, privacy_frame=pfe_c,
+                lifecycle=l_clean, lifecycle_authority=self.lifecycle_auth, lifecycle_frame=lfe_c,
+                authorization=ea_c, auth_frame=ef_c, lineage_ref=self.lineage.principal, now=15, verify=self.verify,
+            )
+
 
 if __name__ == '__main__':
     unittest.main()

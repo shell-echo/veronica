@@ -36,12 +36,17 @@ from data_handling_r36.common import (
     next_rev,
     open_b13_tx,
     owner_ref,
-    state_ref,
+    seal_record,
     token_tuple_valid,
     verify_frame,
     window_active,
 )
-from data_handling_r36.handling_store import DataHandlingDecision, PrivacyAccessDecision
+from data_handling_r36.handling_store import (
+    DataHandlingDecision,
+    PrivacyAccessDecision,
+    handling_decision_valid,
+    privacy_decision_valid,
+)
 
 
 LIFECYCLE_FORMAT = 'r36-bp03r2-data-lifecycle-store-v1'
@@ -134,6 +139,9 @@ class RecordDeletionOutcomeCommand:
     issued_at: int
 
 
+LIFECYCLE_STATES = frozenset(('active', 'deletion_pending', 'unresolved', 'deleted'))
+
+
 @dataclass(frozen=True)
 class DataLifecycleState:
     reference: Ref
@@ -144,6 +152,31 @@ class DataLifecycleState:
     state: str
     legal_holds: tuple
     deletion_proof_ref: Optional[Ref]
+    previous_ref: Optional[Ref]
+    source_command_ref: Ref
+
+
+def lifecycle_state_valid(record) -> bool:
+    return (
+        type(record) is DataLifecycleState
+        and owner_ref(record.reference, LIFECYCLE_OWNER)
+        and _token(record.record_identity)
+        and record.reference.identity == record.record_identity
+        and _ref(record.subject_ref)
+        and lineage_valid(record.lineage)
+        and _tick(record.retention_until)
+        and type(record.state) is str
+        and record.state in LIFECYCLE_STATES
+        and token_tuple_valid(record.legal_holds, allow_empty=True)
+        and (
+            (record.state == 'deleted' and _ref(record.deletion_proof_ref)
+             and record.deletion_proof_ref.owner != LIFECYCLE_OWNER and len(record.legal_holds) == 0)
+            or (record.state != 'deleted' and record.deletion_proof_ref is None)
+        )
+        and (record.previous_ref is None or owner_ref(record.previous_ref, LIFECYCLE_OWNER))
+        and owner_ref(record.source_command_ref, LIFECYCLE_OWNER)
+        and record.reference.digest == content_digest(record, LIFECYCLE_FORMAT)
+    )
 
 
 @dataclass(frozen=True)
@@ -295,17 +328,8 @@ class DataLifecycleStore:
                 command.record_identity not in records and command.record_identity not in claimed_identities,
                 'lifecycle-identity-claimed',
             )
-            rec_ref = state_ref(LIFECYCLE_OWNER, command.record_identity, 1, {
-                'entity': 'DataLifecycleState',
-                'identity': command.record_identity,
-                'subject_ref': asdict(command.subject_ref),
-                'retention_until': command.retention_until,
-                'state': 'active',
-                'legal_holds': [],
-                'command': asdict(command.reference),
-            })
-            lifecycle = DataLifecycleState(
-                reference=rec_ref,
+            lifecycle = seal_record(DataLifecycleState(
+                reference=Ref(LIFECYCLE_OWNER, command.record_identity, '1', 'sha256:' + ('0' * 64)),
                 record_identity=command.record_identity,
                 subject_ref=command.subject_ref,
                 lineage=command.lineage,
@@ -313,7 +337,9 @@ class DataLifecycleStore:
                 state='active',
                 legal_holds=(),
                 deletion_proof_ref=None,
-            )
+                previous_ref=None,
+                source_command_ref=command.reference,
+            ), LIFECYCLE_FORMAT)
             records[lifecycle.record_identity] = lifecycle
             claimed_identities.update((command.reference.identity, lifecycle.record_identity))
             kind = 'data-lifecycle-retention-registered'
@@ -348,22 +374,20 @@ class DataLifecycleStore:
                 new_state = command.outcome
                 proof_ref = command.proof_ref if command.outcome == 'deleted' else None
                 kind = 'data-lifecycle-deletion-outcome'
-            new_ref = state_ref(LIFECYCLE_OWNER, existing.record_identity, next_rev(existing.reference), {
-                'entity': 'DataLifecycleState',
-                'identity': existing.record_identity,
-                'previous': asdict(existing.reference),
-                'state': new_state,
-                'legal_holds': list(holds),
-                'deletion_proof_ref': asdict(proof_ref) if proof_ref is not None else None,
-                'command': asdict(command.reference),
-            })
-            lifecycle = replace(
+            lifecycle = seal_record(replace(
                 existing,
-                reference=new_ref,
+                reference=Ref(
+                    LIFECYCLE_OWNER,
+                    existing.record_identity,
+                    str(next_rev(existing.reference)),
+                    'sha256:' + ('0' * 64),
+                ),
                 state=new_state,
                 legal_holds=holds,
                 deletion_proof_ref=proof_ref,
-            )
+                previous_ref=existing.reference,
+                source_command_ref=command.reference,
+            ), LIFECYCLE_FORMAT)
             records[lifecycle.record_identity] = lifecycle
             claimed_identities.add(command.reference.identity)
 
@@ -427,8 +451,11 @@ class DataLifecycleStore:
         self._check_scope(selected)
         self._check_scope(observed)
         command = observed
-        _require(selected == observed and _tick(now) and command.issued_at == now and _ref(lineage_ref),
-                 'lifecycle-command-selection')
+        _require(
+            selected == observed and _tick(now) and command.issued_at == now
+            and lineage_ref == self._lineage.principal,
+            'lifecycle-command-selection',
+        )
         _require(
             action_auth_valid(authorization, LIFECYCLE_FORMAT)
             and authorization.command == command.reference
@@ -528,8 +555,11 @@ class DataLifecycleStore:
         )
 
     def read_current(self, *, expected: Ref, frame, reader: Ref, lineage_ref: Ref, now: int, verify) -> DataLifecycleState:
-        _require(owner_ref(expected, LIFECYCLE_OWNER) and _ref(reader) and _ref(lineage_ref) and _tick(now),
-                 'lifecycle-read-selection')
+        _require(
+            owner_ref(expected, LIFECYCLE_OWNER) and _ref(reader)
+            and lineage_ref == self._lineage.principal and _tick(now),
+            'lifecycle-read-selection',
+        )
         verify_frame(
             frame, expected, 'data-lifecycle-current', self._authority,
             policy=self._authority, subject=self._scope, execution=expected,
@@ -548,7 +578,7 @@ class DataLifecycleStore:
         self._check_scope(command)
         _require(
             owner_ref(expected, LIFECYCLE_OWNER) and expected.identity == 'event-' + command.reference.identity
-            and _ref(reader) and _ref(lineage_ref) and _tick(now) and now >= command.issued_at,
+            and _ref(reader) and lineage_ref == self._lineage.principal and _tick(now) and now >= command.issued_at,
             'lifecycle-recovery-selection',
         )
         verify_frame(
@@ -642,6 +672,44 @@ class ExportGovernanceDecision:
     export_completed: bool
     completion_outcome: Optional[str]
     completion_proof_ref: Optional[Ref]
+    previous_ref: Optional[Ref]
+    source_command_ref: Ref
+
+
+def export_decision_valid(record) -> bool:
+    return (
+        type(record) is ExportGovernanceDecision
+        and owner_ref(record.reference, EXPORT_OWNER)
+        and _token(record.decision_identity)
+        and record.reference.identity == record.decision_identity
+        and _ref(record.subject_ref)
+        and _token(record.purpose)
+        and _ref(record.destination_ref)
+        and owner_ref(record.handling_ref, HANDLING_OWNER)
+        and owner_ref(record.privacy_ref, PRIVACY_OWNER)
+        and owner_ref(record.lifecycle_ref, LIFECYCLE_OWNER)
+        and token_tuple_valid(record.redaction_fields, allow_empty=True)
+        and lineage_valid(record.lineage)
+        and type(record.outcome) is str
+        and record.outcome in DECISION_OUTCOMES
+        and _window(record.valid_from, record.expires_at)
+        and type(record.revoked) is bool
+        and (
+            (record.revoked is False and record.revocation_reason is None)
+            or (record.revoked is True and _token(record.revocation_reason))
+        )
+        and type(record.export_completed) is bool
+        and (
+            (record.export_completed is True and record.completion_outcome == 'completed'
+             and _ref(record.completion_proof_ref) and record.completion_proof_ref.owner != EXPORT_OWNER)
+            or (record.export_completed is False
+                and record.completion_outcome in (None, 'unresolved')
+                and record.completion_proof_ref is None)
+        )
+        and (record.previous_ref is None or owner_ref(record.previous_ref, EXPORT_OWNER))
+        and owner_ref(record.source_command_ref, EXPORT_OWNER)
+        and record.reference.digest == content_digest(record, EXPORT_FORMAT)
+    )
 
 
 @dataclass(frozen=True)
@@ -795,25 +863,8 @@ class ExportGovernanceStore:
                 command.decision_identity not in decisions and command.decision_identity not in claimed_identities,
                 'export-identity-claimed',
             )
-            dec_ref = state_ref(EXPORT_OWNER, command.decision_identity, 1, {
-                'entity': 'ExportGovernanceDecision',
-                'identity': command.decision_identity,
-                'subject_ref': asdict(command.subject_ref),
-                'purpose': command.purpose,
-                'destination_ref': asdict(command.destination_ref),
-                'handling_ref': asdict(command.handling_ref),
-                'privacy_ref': asdict(command.privacy_ref),
-                'lifecycle_ref': asdict(command.lifecycle_ref),
-                'redaction_fields': list(command.redaction_fields),
-                'outcome': command.outcome,
-                'valid_from': command.valid_from,
-                'expires_at': command.expires_at,
-                'revoked': False,
-                'export_completed': False,
-                'command': asdict(command.reference),
-            })
-            decision = ExportGovernanceDecision(
-                reference=dec_ref,
+            decision = seal_record(ExportGovernanceDecision(
+                reference=Ref(EXPORT_OWNER, command.decision_identity, '1', 'sha256:' + ('0' * 64)),
                 decision_identity=command.decision_identity,
                 subject_ref=command.subject_ref,
                 purpose=command.purpose,
@@ -831,7 +882,9 @@ class ExportGovernanceStore:
                 export_completed=False,
                 completion_outcome=None,
                 completion_proof_ref=None,
-            )
+                previous_ref=None,
+                source_command_ref=command.reference,
+            ), EXPORT_FORMAT)
             decisions[decision.decision_identity] = decision
             claimed_identities.update((command.reference.identity, decision.decision_identity))
             kind = 'export-governance-decision-issued'
@@ -841,15 +894,19 @@ class ExportGovernanceStore:
             _require(existing.reference == command.expected_previous, 'export-stale-head')
             _require(not existing.revoked, 'export-already-revoked')
             _require(not existing.export_completed, 'export-already-completed')
-            new_ref = state_ref(EXPORT_OWNER, existing.decision_identity, next_rev(existing.reference), {
-                'entity': 'ExportGovernanceDecision',
-                'identity': existing.decision_identity,
-                'previous': asdict(existing.reference),
-                'revoked': True,
-                'revocation_reason': command.reason,
-                'command': asdict(command.reference),
-            })
-            decision = replace(existing, reference=new_ref, revoked=True, revocation_reason=command.reason)
+            decision = seal_record(replace(
+                existing,
+                reference=Ref(
+                    EXPORT_OWNER,
+                    existing.decision_identity,
+                    str(next_rev(existing.reference)),
+                    'sha256:' + ('0' * 64),
+                ),
+                revoked=True,
+                revocation_reason=command.reason,
+                previous_ref=existing.reference,
+                source_command_ref=command.reference,
+            ), EXPORT_FORMAT)
             decisions[decision.decision_identity] = decision
             claimed_identities.add(command.reference.identity)
             kind = 'export-governance-decision-revoked'
@@ -866,22 +923,20 @@ class ExportGovernanceStore:
             )
             completed = command.outcome == 'completed'
             proof_ref = command.proof_ref if completed else None
-            new_ref = state_ref(EXPORT_OWNER, existing.decision_identity, next_rev(existing.reference), {
-                'entity': 'ExportGovernanceDecision',
-                'identity': existing.decision_identity,
-                'previous': asdict(existing.reference),
-                'export_completed': completed,
-                'completion_outcome': command.outcome,
-                'completion_proof_ref': asdict(proof_ref) if proof_ref is not None else None,
-                'command': asdict(command.reference),
-            })
-            decision = replace(
+            decision = seal_record(replace(
                 existing,
-                reference=new_ref,
+                reference=Ref(
+                    EXPORT_OWNER,
+                    existing.decision_identity,
+                    str(next_rev(existing.reference)),
+                    'sha256:' + ('0' * 64),
+                ),
                 export_completed=completed,
                 completion_outcome=command.outcome,
                 completion_proof_ref=proof_ref,
-            )
+                previous_ref=existing.reference,
+                source_command_ref=command.reference,
+            ), EXPORT_FORMAT)
             decisions[decision.decision_identity] = decision
             claimed_identities.add(command.reference.identity)
             kind = 'export-governance-completion-recorded'
@@ -955,8 +1010,11 @@ class ExportGovernanceStore:
         self._check_scope(selected)
         self._check_scope(observed)
         command = observed
-        _require(selected == observed and _tick(now) and command.issued_at == now and _ref(lineage_ref),
-                 'export-command-selection')
+        _require(
+            selected == observed and _tick(now) and command.issued_at == now
+            and lineage_ref == self._lineage.principal,
+            'export-command-selection',
+        )
         _require(
             action_auth_valid(authorization, EXPORT_FORMAT)
             and authorization.command == command.reference
@@ -997,6 +1055,10 @@ class ExportGovernanceStore:
                 lineage_ref, _access_records(frames), *extra_records,
             )))
             new_inputs = {r.identity for r in existing_refs if r.owner == EXPORT_OWNER}
+            if type(command) is IssueExportDecisionCommand:
+                for extra_ref in (command.subject_ref, command.destination_ref):
+                    if extra_ref.owner == EXPORT_OWNER:
+                        new_inputs.add(extra_ref.identity)
             _require(
                 not outputs.intersection(new_inputs) and not claimed_identities.intersection(history_inputs | new_inputs),
                 'export-output-identity-conflict',
@@ -1037,8 +1099,7 @@ class ExportGovernanceStore:
         _require(type(observed) is IssueExportDecisionCommand and type(selected) is IssueExportDecisionCommand,
                  'export-command-selection')
         _require(
-            type(handling) is DataHandlingDecision
-            and owner_ref(handling.reference, HANDLING_OWNER)
+            handling_decision_valid(handling)
             and owner_ref(handling_authority, HANDLING_OWNER)
             and handling.reference == observed.handling_ref
             and handling.subject_ref == observed.subject_ref
@@ -1046,8 +1107,7 @@ class ExportGovernanceStore:
             'export-handling-input',
         )
         _require(
-            type(privacy) is PrivacyAccessDecision
-            and owner_ref(privacy.reference, PRIVACY_OWNER)
+            privacy_decision_valid(privacy)
             and owner_ref(privacy_authority, PRIVACY_OWNER)
             and privacy.reference == observed.privacy_ref
             and privacy.subject_ref == observed.subject_ref
@@ -1057,8 +1117,7 @@ class ExportGovernanceStore:
             'export-privacy-input',
         )
         _require(
-            type(lifecycle) is DataLifecycleState
-            and owner_ref(lifecycle.reference, LIFECYCLE_OWNER)
+            lifecycle_state_valid(lifecycle)
             and owner_ref(lifecycle_authority, LIFECYCLE_OWNER)
             and lifecycle.reference == observed.lifecycle_ref
             and lifecycle.subject_ref == observed.subject_ref
@@ -1135,8 +1194,11 @@ class ExportGovernanceStore:
         )
 
     def read_current(self, *, expected: Ref, frame, reader: Ref, lineage_ref: Ref, now: int, verify) -> ExportGovernanceDecision:
-        _require(owner_ref(expected, EXPORT_OWNER) and _ref(reader) and _ref(lineage_ref) and _tick(now),
-                 'export-read-selection')
+        _require(
+            owner_ref(expected, EXPORT_OWNER) and _ref(reader)
+            and lineage_ref == self._lineage.principal and _tick(now),
+            'export-read-selection',
+        )
         verify_frame(
             frame, expected, 'export-governance-decision-current', self._authority,
             policy=self._authority, subject=self._scope, execution=expected,
@@ -1158,7 +1220,7 @@ class ExportGovernanceStore:
         self._check_scope(command)
         _require(
             owner_ref(expected, EXPORT_OWNER) and expected.identity == 'event-' + command.reference.identity
-            and _ref(reader) and _ref(lineage_ref) and _tick(now) and now >= command.issued_at,
+            and _ref(reader) and lineage_ref == self._lineage.principal and _tick(now) and now >= command.issued_at,
             'export-recovery-selection',
         )
         verify_frame(

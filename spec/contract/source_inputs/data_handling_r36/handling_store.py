@@ -38,7 +38,7 @@ from data_handling_r36.common import (
     next_rev,
     open_b13_tx,
     owner_ref,
-    state_ref,
+    seal_record,
     token_tuple_valid,
     verify_frame,
     window_active,
@@ -104,6 +104,39 @@ class DataHandlingDecision:
     expires_at: int
     revoked: bool
     revocation_reason: Optional[str]
+    previous_ref: Optional[Ref]
+    source_command_ref: Ref
+
+
+def handling_decision_valid(record) -> bool:
+    return (
+        type(record) is DataHandlingDecision
+        and owner_ref(record.reference, HANDLING_OWNER)
+        and _token(record.decision_identity)
+        and record.reference.identity == record.decision_identity
+        and _ref(record.subject_ref)
+        and type(record.classification_tier) is str
+        and record.classification_tier in CLASSIFICATION_TIERS
+        and type(record.outcome) is str
+        and record.outcome in DECISION_OUTCOMES
+        and token_tuple_valid(record.allowed_purposes, allow_empty=(record.outcome != 'permitted'))
+        and token_tuple_valid(record.redaction_fields, allow_empty=True)
+        and (
+            record.classification_tier != 'restricted'
+            or record.outcome != 'permitted'
+            or len(record.redaction_fields) > 0
+        )
+        and lineage_valid(record.lineage)
+        and _window(record.valid_from, record.expires_at)
+        and type(record.revoked) is bool
+        and (
+            (record.revoked is False and record.revocation_reason is None)
+            or (record.revoked is True and _token(record.revocation_reason))
+        )
+        and (record.previous_ref is None or owner_ref(record.previous_ref, HANDLING_OWNER))
+        and owner_ref(record.source_command_ref, HANDLING_OWNER)
+        and record.reference.digest == content_digest(record, HANDLING_FORMAT)
+    )
 
 
 @dataclass(frozen=True)
@@ -237,21 +270,8 @@ class DataHandlingStore:
                 and command.decision_identity not in claimed_identities,
                 'handling-identity-claimed',
             )
-            dec_ref = state_ref(HANDLING_OWNER, command.decision_identity, 1, {
-                'entity': 'DataHandlingDecision',
-                'identity': command.decision_identity,
-                'subject_ref': asdict(command.subject_ref),
-                'classification_tier': command.classification_tier,
-                'allowed_purposes': list(command.allowed_purposes),
-                'redaction_fields': list(command.redaction_fields),
-                'outcome': command.outcome,
-                'valid_from': command.valid_from,
-                'expires_at': command.expires_at,
-                'revoked': False,
-                'command': asdict(command.reference),
-            })
-            decision = DataHandlingDecision(
-                reference=dec_ref,
+            decision = seal_record(DataHandlingDecision(
+                reference=Ref(HANDLING_OWNER, command.decision_identity, '1', 'sha256:' + ('0' * 64)),
                 decision_identity=command.decision_identity,
                 subject_ref=command.subject_ref,
                 classification_tier=command.classification_tier,
@@ -263,7 +283,9 @@ class DataHandlingStore:
                 expires_at=command.expires_at,
                 revoked=False,
                 revocation_reason=None,
-            )
+                previous_ref=None,
+                source_command_ref=command.reference,
+            ), HANDLING_FORMAT)
             decisions[decision.decision_identity] = decision
             claimed_identities.update((command.reference.identity, decision.decision_identity))
             kind = 'data-handling-decision-issued'
@@ -272,15 +294,19 @@ class DataHandlingStore:
             _require(existing is not None, 'handling-unknown-decision')
             _require(existing.reference == command.expected_previous, 'handling-stale-head')
             _require(not existing.revoked, 'handling-already-revoked')
-            new_ref = state_ref(HANDLING_OWNER, existing.decision_identity, next_rev(existing.reference), {
-                'entity': 'DataHandlingDecision',
-                'identity': existing.decision_identity,
-                'previous': asdict(existing.reference),
-                'revoked': True,
-                'revocation_reason': command.reason,
-                'command': asdict(command.reference),
-            })
-            decision = replace(existing, reference=new_ref, revoked=True, revocation_reason=command.reason)
+            decision = seal_record(replace(
+                existing,
+                reference=Ref(
+                    HANDLING_OWNER,
+                    existing.decision_identity,
+                    str(next_rev(existing.reference)),
+                    'sha256:' + ('0' * 64),
+                ),
+                revoked=True,
+                revocation_reason=command.reason,
+                previous_ref=existing.reference,
+                source_command_ref=command.reference,
+            ), HANDLING_FORMAT)
             decisions[decision.decision_identity] = decision
             claimed_identities.add(command.reference.identity)
             kind = 'data-handling-decision-revoked'
@@ -343,8 +369,11 @@ class DataHandlingStore:
         self._check_scope(selected)
         self._check_scope(observed)
         command = observed
-        _require(selected == observed and _tick(now) and command.issued_at == now and _ref(lineage_ref),
-                 'handling-command-selection')
+        _require(
+            selected == observed and _tick(now) and command.issued_at == now
+            and lineage_ref == self._lineage.principal,
+            'handling-command-selection',
+        )
         _require(
             action_auth_valid(authorization, HANDLING_FORMAT)
             and authorization.command == command.reference
@@ -420,8 +449,11 @@ class DataHandlingStore:
         )
 
     def read_current(self, *, expected: Ref, frame, reader: Ref, lineage_ref: Ref, now: int, verify) -> DataHandlingDecision:
-        _require(owner_ref(expected, HANDLING_OWNER) and _ref(reader) and _ref(lineage_ref) and _tick(now),
-                 'handling-read-selection')
+        _require(
+            owner_ref(expected, HANDLING_OWNER) and _ref(reader)
+            and lineage_ref == self._lineage.principal and _tick(now),
+            'handling-read-selection',
+        )
         verify_frame(
             frame, expected, 'data-handling-decision-current', self._authority,
             policy=self._authority, subject=self._scope, execution=expected,
@@ -443,7 +475,7 @@ class DataHandlingStore:
         self._check_scope(command)
         _require(
             owner_ref(expected, HANDLING_OWNER) and expected.identity == 'event-' + command.reference.identity
-            and _ref(reader) and _ref(lineage_ref) and _tick(now) and now >= command.issued_at,
+            and _ref(reader) and lineage_ref == self._lineage.principal and _tick(now) and now >= command.issued_at,
             'handling-recovery-selection',
         )
         verify_frame(
@@ -512,6 +544,33 @@ class PrivacyAccessDecision:
     expires_at: int
     revoked: bool
     revocation_reason: Optional[str]
+    previous_ref: Optional[Ref]
+    source_command_ref: Ref
+
+
+def privacy_decision_valid(record) -> bool:
+    return (
+        type(record) is PrivacyAccessDecision
+        and owner_ref(record.reference, PRIVACY_OWNER)
+        and _token(record.decision_identity)
+        and record.reference.identity == record.decision_identity
+        and _ref(record.subject_ref)
+        and _token(record.purpose)
+        and owner_ref(record.consent_ref, CONSENT_OWNER)
+        and owner_ref(record.handling_ref, HANDLING_OWNER)
+        and lineage_valid(record.lineage)
+        and type(record.outcome) is str
+        and record.outcome in DECISION_OUTCOMES
+        and _window(record.valid_from, record.expires_at)
+        and type(record.revoked) is bool
+        and (
+            (record.revoked is False and record.revocation_reason is None)
+            or (record.revoked is True and _token(record.revocation_reason))
+        )
+        and (record.previous_ref is None or owner_ref(record.previous_ref, PRIVACY_OWNER))
+        and owner_ref(record.source_command_ref, PRIVACY_OWNER)
+        and record.reference.digest == content_digest(record, PRIVACY_FORMAT)
+    )
 
 
 @dataclass(frozen=True)
@@ -640,21 +699,8 @@ class PrivacyAccessStore:
                 and command.decision_identity not in claimed_identities,
                 'privacy-identity-claimed',
             )
-            dec_ref = state_ref(PRIVACY_OWNER, command.decision_identity, 1, {
-                'entity': 'PrivacyAccessDecision',
-                'identity': command.decision_identity,
-                'subject_ref': asdict(command.subject_ref),
-                'purpose': command.purpose,
-                'consent_ref': asdict(command.consent_ref),
-                'handling_ref': asdict(command.handling_ref),
-                'outcome': command.outcome,
-                'valid_from': command.valid_from,
-                'expires_at': command.expires_at,
-                'revoked': False,
-                'command': asdict(command.reference),
-            })
-            decision = PrivacyAccessDecision(
-                reference=dec_ref,
+            decision = seal_record(PrivacyAccessDecision(
+                reference=Ref(PRIVACY_OWNER, command.decision_identity, '1', 'sha256:' + ('0' * 64)),
                 decision_identity=command.decision_identity,
                 subject_ref=command.subject_ref,
                 purpose=command.purpose,
@@ -666,7 +712,9 @@ class PrivacyAccessStore:
                 expires_at=command.expires_at,
                 revoked=False,
                 revocation_reason=None,
-            )
+                previous_ref=None,
+                source_command_ref=command.reference,
+            ), PRIVACY_FORMAT)
             decisions[decision.decision_identity] = decision
             claimed_identities.update((command.reference.identity, decision.decision_identity))
             kind = 'privacy-access-decision-issued'
@@ -675,15 +723,19 @@ class PrivacyAccessStore:
             _require(existing is not None, 'privacy-unknown-decision')
             _require(existing.reference == command.expected_previous, 'privacy-stale-head')
             _require(not existing.revoked, 'privacy-already-revoked')
-            new_ref = state_ref(PRIVACY_OWNER, existing.decision_identity, next_rev(existing.reference), {
-                'entity': 'PrivacyAccessDecision',
-                'identity': existing.decision_identity,
-                'previous': asdict(existing.reference),
-                'revoked': True,
-                'revocation_reason': command.reason,
-                'command': asdict(command.reference),
-            })
-            decision = replace(existing, reference=new_ref, revoked=True, revocation_reason=command.reason)
+            decision = seal_record(replace(
+                existing,
+                reference=Ref(
+                    PRIVACY_OWNER,
+                    existing.decision_identity,
+                    str(next_rev(existing.reference)),
+                    'sha256:' + ('0' * 64),
+                ),
+                revoked=True,
+                revocation_reason=command.reason,
+                previous_ref=existing.reference,
+                source_command_ref=command.reference,
+            ), PRIVACY_FORMAT)
             decisions[decision.decision_identity] = decision
             claimed_identities.add(command.reference.identity)
             kind = 'privacy-access-decision-revoked'
@@ -748,8 +800,11 @@ class PrivacyAccessStore:
         self._check_scope(selected)
         self._check_scope(observed)
         command = observed
-        _require(selected == observed and _tick(now) and command.issued_at == now and _ref(lineage_ref),
-                 'privacy-command-selection')
+        _require(
+            selected == observed and _tick(now) and command.issued_at == now
+            and lineage_ref == self._lineage.principal,
+            'privacy-command-selection',
+        )
         _require(
             action_auth_valid(authorization, PRIVACY_FORMAT)
             and authorization.command == command.reference
@@ -833,8 +888,7 @@ class PrivacyAccessStore:
             'privacy-consent-input',
         )
         _require(
-            type(handling) is DataHandlingDecision
-            and owner_ref(handling.reference, HANDLING_OWNER)
+            handling_decision_valid(handling)
             and owner_ref(handling_authority, HANDLING_OWNER)
             and handling.reference == observed.handling_ref
             and handling.subject_ref == observed.subject_ref
@@ -888,8 +942,11 @@ class PrivacyAccessStore:
         )
 
     def read_current(self, *, expected: Ref, frame, reader: Ref, lineage_ref: Ref, now: int, verify) -> PrivacyAccessDecision:
-        _require(owner_ref(expected, PRIVACY_OWNER) and _ref(reader) and _ref(lineage_ref) and _tick(now),
-                 'privacy-read-selection')
+        _require(
+            owner_ref(expected, PRIVACY_OWNER) and _ref(reader)
+            and lineage_ref == self._lineage.principal and _tick(now),
+            'privacy-read-selection',
+        )
         verify_frame(
             frame, expected, 'privacy-access-decision-current', self._authority,
             policy=self._authority, subject=self._scope, execution=expected,
@@ -911,7 +968,7 @@ class PrivacyAccessStore:
         self._check_scope(command)
         _require(
             owner_ref(expected, PRIVACY_OWNER) and expected.identity == 'event-' + command.reference.identity
-            and _ref(reader) and _ref(lineage_ref) and _tick(now) and now >= command.issued_at,
+            and _ref(reader) and lineage_ref == self._lineage.principal and _tick(now) and now >= command.issued_at,
             'privacy-recovery-selection',
         )
         verify_frame(

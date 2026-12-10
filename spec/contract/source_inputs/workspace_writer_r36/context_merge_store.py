@@ -317,9 +317,17 @@ class ContextMergeStore:
         except (sqlite3.Error, ValueError):
             return merge.Result('unresolved', 'workspace-merge-store-unavailable')
 
+    def _history(self, request, admission):
+        return merge.compare_history(request, admission, read_receipt=self._read_receipt)
+
     def history(self, request, admission):
         """Return the exact committed receipt under the separate CT536 read premise."""
-        return merge.compare_history(request, admission, read_receipt=self._read_receipt)
+        if (self.requires_outbox and merge._history_request(request)
+                and (request.reader.issuer == outbox.PUBLICATION
+                     or request.purpose == outbox.PUBLICATION_READ_PURPOSE
+                     or request.authorization.identity in self._outbox_authorizations())):
+            return merge.Result('unresolved', 'workspace-context-outbox-read')
+        return self._history(request, admission)
 
     def outbox_history(self, request, admission, entry):
         """Require the exact Context Outbox entry at the protected publication read."""
@@ -339,7 +347,7 @@ class ContextMergeStore:
                         or self._verify_outbox_read(admission) is not True):
                     return merge.Result('unresolved', 'workspace-context-outbox-read')
                 admission = admission.history
-            return self.history(request, admission)
+            return self._history(request, admission)
         except (AttributeError, LookupError, OSError, RecursionError, TypeError, ValueError):
             return merge.Result('unresolved', 'workspace-context-outbox-read')
 

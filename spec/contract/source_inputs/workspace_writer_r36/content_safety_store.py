@@ -4,6 +4,7 @@ from contextlib import contextmanager
 from dataclasses import asdict, dataclass
 import hashlib
 import json
+from pathlib import Path
 import sqlite3
 
 from . import handling_coverage as handling
@@ -14,6 +15,7 @@ from approval_use_r36.allocation import Identity
 
 OWNER, KIND = handling.PREDICATE_SOURCES['content-safety']
 FORMAT = 'workspace-content-safety-sqlite-v1'
+TABLES = frozenset(('binding', 'events'))
 MAX_EVENTS = 128
 MAX_EVENT_BYTES = 131_072
 
@@ -75,7 +77,10 @@ class ContentSafetyStore:
             db.execute('COMMIT')
         except BaseException:
             if db.in_transaction:
-                db.execute('ROLLBACK')
+                try:
+                    db.execute('ROLLBACK')
+                except sqlite3.Error:
+                    pass
             raise
 
     def _initialize(self):
@@ -129,8 +134,10 @@ class ContentSafetyStore:
             raise ValueError('content-safety-event-content') from error
         return event['request'], reference, previous, issued_at, expires_at, environment
 
-    def _state(self):
-        db = self._db
+    def _state(self, db=None):
+        db = self._db if db is None else db
+        _require({row[0] for row in db.execute("SELECT name FROM main.sqlite_master WHERE type='table'")} == TABLES,
+                 'content-safety-store-tables')
         bindings = db.execute('SELECT content, event_count, head FROM main.binding LIMIT 2').fetchall()
         _require(len(bindings) == 1 and bindings[0][0] == self._binding, 'content-safety-store-binding')
         _require(not db.execute('''SELECT 1 FROM main.events
@@ -190,12 +197,31 @@ class ContentSafetyStore:
                  and type(query.targets) is tuple and len(query.targets) == 1
                  and merge._source(query.targets[0], OWNER, KIND), 'content-safety-read-request')
         try:
-            with self._transaction(write=False):
-                head, events, _, _ = self._state()
-                _require(head is not None and query.targets[0] == head, 'content-safety-head-current')
-                _, _, issued_at, expires_at, environment = next(reversed(events.values()))
-                _require(query.environment == environment, 'content-safety-head-environment')
-                _require(issued_at <= query.observed_at < expires_at, 'content-safety-head-validity')
-                return safety_source_access.head_payload(head.cut, (head.subject,))
+            filename = next(r[2] for r in self._db.execute('PRAGMA database_list') if r[1] == 'main')
+            if filename:
+                uri = Path(filename).resolve().as_uri()
+                reader = sqlite3.connect(f'{uri}?mode=ro', uri=True, isolation_level=None)
+                try:
+                    _require(reader.execute('PRAGMA read_uncommitted').fetchone() == (0,), 'content-safety-isolation')
+                    reader.execute('BEGIN')
+                    head, events, _, _ = self._state(reader)
+                    reader.execute('COMMIT')
+                except BaseException:
+                    if reader.in_transaction:
+                        try:
+                            reader.execute('ROLLBACK')
+                        except sqlite3.Error:
+                            pass
+                    raise
+                finally:
+                    reader.close()
+            else:
+                with self._transaction(write=False):
+                    head, events, _, _ = self._state()
+            _require(head is not None and query.targets[0] == head, 'content-safety-head-current')
+            _, _, issued_at, expires_at, environment = next(reversed(events.values()))
+            _require(query.environment == environment, 'content-safety-head-environment')
+            _require(issued_at <= query.observed_at < expires_at, 'content-safety-head-validity')
+            return safety_source_access.head_payload(head.cut, (head.subject,))
         except sqlite3.Error as error:
             raise OSError('content-safety-source-unavailable') from error

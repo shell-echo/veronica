@@ -154,3 +154,24 @@ class ContentSafetyStoreTests(unittest.TestCase):
         connection.close()
         result = self.merge.compare_content_safety(observed, rebind=True, safety_reads=access)
         self.assertEqual((result.state, result.reason), ('unresolved', 'workspace-safety-source-reads'))
+
+    def test_wal_pinned_cursor_sees_latest_head_and_rejects_extra_tables(self):
+        with tempfile.TemporaryDirectory() as folder:
+            path = Path(folder) / 'safety-wal.sqlite'
+            writer_conn, writer_store = self.open_store(path, create=True)
+            writer_conn.execute('PRAGMA journal_mode = WAL')
+            first = writer_store.apply('first', **self.command('r1', outcome='satisfied'), predecessor=None)
+
+            reader_conn, reader_store = self.open_store(path, create=False)
+            pinned_cursor = reader_conn.execute('SELECT sequence FROM main.events')
+            self.assertEqual(pinned_cursor.fetchone(), (1,))
+            self.addCleanup(pinned_cursor.close)
+
+            second = writer_store.apply('second', **self.command('r2', outcome='denied'), predecessor=first.source.subject)
+            with self.assertRaisesRegex(ValueError, 'content-safety-head-current'):
+                reader_store.read_head_payload(self.query(first.source))
+            self.assertIsInstance(reader_store.read_head_payload(self.query(second.source)), bytes)
+
+            writer_conn.execute('CREATE TABLE main.unexpected (id INTEGER PRIMARY KEY)')
+            with self.assertRaisesRegex(ValueError, 'content-safety-store-tables'):
+                reader_store.read_head_payload(self.query(second.source))

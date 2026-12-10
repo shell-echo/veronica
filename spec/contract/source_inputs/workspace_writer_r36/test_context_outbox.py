@@ -212,3 +212,27 @@ class ContextOutboxTests(unittest.TestCase):
         self.assertIsNone(journal.publication_knowledge(updated))
         decision = refs.ref(merge.AUTHORIZATION, 'OperationAuthorizationDecision', 'read-ack')
         self.assertEqual(journal.publication_knowledge(replace(query, authorization=decision)).outcome, 'succeeded')
+
+    def test_outbox_store_blocks_direct_publication_history_and_reused_settlement_auth(self):
+        fixture, context, entry = self.prepare('execution')
+        self.assertEqual(context.consume(outbox_admission=outbox.OutboxAdmission(entry, 'authorized')).state,
+                         'committed')
+        options = fixture.routes['execution'][1]
+        pub_read = options['read']
+        direct = context.store.history(pub_read, merge.HistoryAdmission(pub_read, 'allowed'))
+        self.assertEqual((direct.state, direct.reason), ('unresolved', 'workspace-context-outbox-read'))
+
+        reused_ctx_read = replace(context.request, authorization=entry.route.authorization)
+        reused = context.store.history(reused_ctx_read, merge.HistoryAdmission(reused_ctx_read, 'allowed'))
+        self.assertEqual((reused.state, reused.reason), ('unresolved', 'workspace-context-outbox-read'))
+
+        _, _, destination, receiver = fixture.routes['execution']
+        reused_selection = replace(receiver['selection'], authorization=entry.route.authorization)
+        reused_receiver = completion.CompletionStore(
+            destination, **{**receiver, 'selection': reused_selection,
+                            'history': replace(receiver['history'], selection=reused_selection)},
+        )
+        admission = merge.HistoryAdmission(reused_selection.context_read, 'allowed')
+        auth = completion.SettlementAuthorization(reused_selection, 'authorized')
+        settled = reused_receiver.settle(admission, auth, inbox_attempt=None)
+        self.assertEqual((settled.state, settled.reason), ('unresolved', 'workspace-completion-authorization'))

@@ -253,6 +253,10 @@ class CompletionStore:
             return merge.Result('unresolved', 'workspace-completion-authorization')
         if self._context.requires_outbox and self._delivery is None:
             return merge.Result('unresolved', 'workspace-completion-inbox')
+        if (self._context.requires_outbox
+                and {selected.authorization.identity, selected.context_read.authorization.identity}
+                .intersection(self._context._outbox_authorizations())):
+            return merge.Result('unresolved', 'workspace-completion-authorization')
         try:
             with _sqlite_transaction(self._uri, write=True) as db:
                 previous = self._state(db)

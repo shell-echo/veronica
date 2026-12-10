@@ -1,6 +1,6 @@
 # CT581 C4 B02 BP03 `WorkOrderAdmissionStore`（`admission_r36`）与首个业务闭环前置链贯通
 
-`in_progress`（阶段 C→D / C4 首个业务闭环缺失域补齐）。承接 [CT580 共享 SQLite 事务层收口](CT580_R36_C4_COMPLETE_SQLITE_TX_UNIFICATION.md) 与 [C4 选定报告](contract_foundation/R36_C4_IMPLEMENTATION_SELECTION.md)，依据 accepted r36 `04_SECURITY_TENANCY_AND_DATA_GOVERNANCE.md`（WorkOrder admission）与 `ADR-BP00-009-R1`（Admission to execution sole-writer interface），建立 B02 规范 `spec/contract/source_inputs/admission_r36/` 独立 SQLite 存储，完成 `admission_v1` 向 r36 的正式迁移，并端到端串联 `WorkOrderAdmissionStore (BP03 B02) → TwoTierGrantStore (BP03 B03) → ExecutionLifecycleStore (BP01 B04)` 首个业务闭环前置链。
+`accepted`（阶段 C→D / C4 首个业务闭环缺失域补齐）。承接 [CT580 共享 SQLite 事务层收口](CT580_R36_C4_COMPLETE_SQLITE_TX_UNIFICATION.md) 与 [C4 选定报告](contract_foundation/R36_C4_IMPLEMENTATION_SELECTION.md)，依据 accepted r36 `04_SECURITY_TENANCY_AND_DATA_GOVERNANCE.md`（WorkOrder admission）与 `ADR-BP00-009-R1`（Admission to execution sole-writer interface），建立 B02 规范 `spec/contract/source_inputs/admission_r36/` 独立 SQLite 存储，完成 `admission_v1` 向 r36 的正式迁移，并端到端串联 `WorkOrderAdmissionStore (BP03 B02) → TwoTierGrantStore (BP03 B03) → ExecutionLifecycleStore (BP01 B04)` 首个业务闭环前置链。
 
 ## 范围与权威
 
@@ -47,6 +47,16 @@
 - **停止条件**：出现非白名单改动、越界写入 BP01 执行状态、绕过 `shared_store_r36` 裸写 `BEGIN`、任一受影响套件双版本回归失败或独立审查存在未关闭 P1/P2 时停止接受。
 - **Rollback**：已提交更改使用新的显式回滚提交，不重写共享历史。
 
+## 验证与审查结果
+
+- **双版本 Python 全量实跑**：`admission_r36.test_admission_store`（9 项，含 3 独立 SQLite 存储端到端闭环 `WorkOrderAdmissionStore → TwoTierGrantStore → ExecutionLifecycleStore` 与 P1/P2/P3 回归测试）、`shared_store_r36.test_sqlite_tx` + `test_c4_selection_integrity`（9 项，含 19 个 `r36_canonical` 包零裸写 `BEGIN` 护栏）、`capability_grant_r36.test_grant_store`（4 项）、`execution_lifecycle_r36.test_execution_store`（8 项），在 CPython 3.9.6 与 3.13.16 下均 **30/30 OK**。
+- **Git 与白名单检查**：`git diff --check` 退出码 0，累计变更严格落入 CT581 白名单。
+- **独立只读审查与闭环**：
+  - 初审候选 `28807ae7` 发现 1 项 P1（写入路径缺少 `claimed_identities ∩ history_inputs` 与提交前 `_history(db)` 复验）、1 项 P2（未校验 `requested_bounds.valid_from <= now`）及 3 项 P3；
+  - 经修正提交 `7d956240` 全部修复并补齐回归用例后，原独立审查者复审结论：**通过（P1=0、P2=0、P3=0）**。
+
 ## 偏差与剩余风险
 
-- 待实施与验收后记录。
+- **无范围偏差**。
+- **剩余 C4 缺口**：110 个旧候选中现为 `29 migrated_r36_core / 28 migrated_r36_partial / 44 pending_c4_r36_migration / 7 reference_only / 2 excluded`（B02 已闭合，`B00/B01/B13/B18` 等留待后续切片或 C5 闭包统筹）。
+- **成熟度边界不变**：本切片属于受限 C4 规范实现与本地 3 存储端到端验证，不替代真实外部商业系统、时钟或正式 Gate，不改变 8,600 原父 `open` 或原案例 `not_executed` 状态。

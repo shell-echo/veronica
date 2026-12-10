@@ -1,5 +1,8 @@
 # C2/C3当前收口路径
 
+[CT581 C4 B02 BP03 `WorkOrderAdmissionStore`（`admission_r36`）与首个业务闭环前置链贯通](../CT581_R36_C4_BP03_WORKORDER_ADMISSION_STORE.md)
+`accepted`（阶段 C→D / C4 B02 补齐）。新建第 19 个规范 `r36_canonical` 包 `spec/contract/source_inputs/admission_r36/`（迁移旧 `admission_v1`，B02 闭合，总账更新为 `29 core / 28 partial / 44 pending / 7 reference / 2 excluded`），基于 `shared_store_r36.sqlite_tx` 实现 BP03 `WorkOrderAdmissionStore`（`admitted/rejected/unresolved` 三值封闭、三方边界收缩、激活窗校验、幂等/预期缺失/撤回与提交前 `_history` 复验），端到端贯通 `WorkOrderAdmissionStore → TwoTierGrantStore → ExecutionLifecycleStore` 3 独立 SQLite 存储；双版 Python 30/30 OK，独立终审 0/0/0。下一步转入阶段 D（C5 自包含内容闭包与无 Git `ContractManifest` → C6 同版 Conformance → C7 正式 Gate）。
+
 [CT580 C4 全仓 18 个规范 `*_r36` 包 SQLite 事务层 100% 统一与裸事务禁止护栏（收尾 F-12）](../CT580_R36_C4_COMPLETE_SQLITE_TX_UNIFICATION.md)
 `accepted`（阶段 C / C4 结构收债收尾）。将剩余 6 个 `r36_canonical` SQLite 模块（`approval_use_r36`、`assessment_environment_r36`、`evidence_trust_r36`、`memory_r36`、`provider_r36`、`witness_scenario_r36`）全部迁至 `shared_store_r36.sqlite_tx.existing_conn_transaction`（新增 `error_factory` 完整保留 `ReservationRejected` 与 `s.Rejection` 领域异常），并在 `test_c4_selection_integrity.py` 固化全仓 18 个规范包零裸写 `BEGIN`/`executescript` 护栏；受影响套件双版 Python 实跑全绿（`shared_store_r36` 9/9、`assessment_environment_r36` 122/122、`evidence_trust_r36` 61/61、`approval_use_r36` 128/128、`provider_r36` 178/178、`memory_r36/tests/test_memory_tx.py` Py3.13 19/19），独立终审 P1/P2=0/0（本机缺 `cbor2` 致 `witness_scenario_r36/tests/` 未实跑已记入剩余风险）。阶段 C 结构收债（F-12 事务层）已 100% 收口，下一步进入阶段 D（C5 自包含内容闭包与无 Git `ContractManifest` → C6 同版 Conformance → C7 正式 Gate）或按首个业务闭环优先补齐 `B00/B01/B02/B13/B18`。
 

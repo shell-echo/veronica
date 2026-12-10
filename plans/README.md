@@ -1,5 +1,8 @@
 # 实施切片计划索引
 
+[CT571 r36 F01 WorkOrder 与 AgentRun 创建、终态及取消控制收敛](CT571_R36_EXECUTION_LIFECYCLE_AND_CONTROL.md)
+`in_progress`（有限 C3）。建 BP01 执行生命周期存储，覆盖同主体创建、独立边界、子树派生、单调取消与终态/未决收敛。
+
 [CT570 r36 C2/C3 全域收口缺口总账与后续切片路线](CT570_R36_C2_C3_CLOSEOUT_GAP_LEDGER.md)
 `accepted`（Repository 收口规划）。盘点 15 成员/60 ADR、21 模块、8 项首个业务闭环靶子缺口与阶段 A–D 收口路线。
 

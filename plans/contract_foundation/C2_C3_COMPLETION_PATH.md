@@ -1,5 +1,8 @@
 # C2/C3当前收口路径
 
+[CT588 C4 B00 规范身份、Lineage、表面声明、适用性与跨边界组合原语（`foundation_r36`）](../CT588_R36_C4_B00_FOUNDATION_PRIMITIVES_AND_SURFACES.md)
+`accepted`（阶段 C/D / B00 补齐）。新建第 23 个 `r36_canonical` 零事实 writer 共享原语包 `spec/contract/source_inputs/foundation_r36/`，一次性迁移 B00 全部 5 项旧候选（`identity_v1`、`lineage_v1`、`surface_v1`、`applicability_v1`、`composition_v1`，`pending_c4_r36_migration` 30→25，总账 `43 core / 33 partial / 25 pending / 7 reference / 2 excluded`），固化无通配符 `Ref`、双边界按 `.identity` 隔离、`A01–A08` 90 天弃用窗口与零 `public_extension_stable` 目标、三值适用性与显式跨 owner 边界包自包含摘要校验；双版 Python 25/25 OK，独立终审 0/0/0。下一步继续按首个业务闭环推进剩余 C4 缺失域（优先 `B05` Context/History cut 7 项或刷新全 23 包 C6/C7 基线）。
+
 [CT587 C4 B13 数据处理、隐私访问、数据生命周期与导出治理规范实现（`data_handling_r36`）](../CT587_R36_C4_B13_DATA_HANDLING_PRIVACY_LIFECYCLE_EXPORT.md)
 `accepted`（阶段 C/D / B13 补齐）。新建第 22 个 `r36_canonical` 包 `spec/contract/source_inputs/data_handling_r36/`，严格按原 owner 分离建立 `DataHandlingStore`、`PrivacyAccessStore`、`DataLifecycleStore`、`ExportGovernanceStore` 四个独立 SQLite 权威存储（全部复用 `shared_store_r36.sqlite_tx`、自包含摘要封存验真与 `lineage_ref` 强绑定），迁移 B13 全部 4 项旧候选（`pending_c4_r36_migration` 34→30，总账 `38 core / 33 partial / 30 pending / 7 reference / 2 excluded`），并实证四权威协作及与 `observation_r36` 脱敏字段合流；双版 Python 28/28 OK，独立终审 0/0/0。下一步继续按首个业务闭环推进剩余 C4 缺失域（优先 `B00` 基础原语 / `B01` Lineage 升级 / `B05` Context）。
 

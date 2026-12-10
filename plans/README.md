@@ -1,7 +1,7 @@
 # 实施切片计划索引
 
 [CT588 C4 B00 规范身份、Lineage、表面声明、适用性与跨边界组合原语（`foundation_r36`）](CT588_R36_C4_B00_FOUNDATION_PRIMITIVES_AND_SURFACES.md)
-`in_progress`（阶段 C/D / B00 补齐）。建第 23 个 `r36_canonical` 零事实 writer 共享原语包 `foundation_r36`，迁移 B00 全部 5 项旧候选（`pending_c4_r36_migration` 30→25）。
+`accepted`（阶段 C/D / B00 补齐）。建第 23 个 `r36_canonical` 零事实 writer 共享原语包 `foundation_r36`，迁移 B00 全部 5 项旧候选（`pending_c4_r36_migration` 30→25）；双版 Python 25/25 OK，独立终审 0/0/0。
 
 [CT587 C4 B13 数据处理、隐私访问、数据生命周期与导出治理规范实现（`data_handling_r36`）](CT587_R36_C4_B13_DATA_HANDLING_PRIVACY_LIFECYCLE_EXPORT.md)
 `accepted`（阶段 C/D / B13 补齐）。建第 22 个 `r36_canonical` 包 `data_handling_r36`，按原 owner 分离实现 DataHandling/PrivacyAccess/DataLifecycle/ExportGovernance 四个独立 SQLite 存储与自包含摘要验真（迁移 B13 全部 4 项旧候选，`pending_c4_r36_migration` 34→30）；双版 Python 28/28 OK，独立终审 0/0/0。

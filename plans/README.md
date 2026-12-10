@@ -1,5 +1,8 @@
 # 实施切片计划索引
 
+[CT565 r36 Workspace 事务回滚与交付授权决策隔离修复](CT565_R36_WORKSPACE_TX_AND_DECISION_ISOLATION.md)
+`in_progress`（有限 C3 缺陷修复）。补齐 `_sqlite_transaction` 显式回滚与隔离校验，阻断发布/收件跨尝试复用授权决策。
+
 [CT564 r36 冻结决定存储的历史引用一致性与事务回滚修复](CT564_R36_KERNEL_FREEZE_HISTORY_CONSISTENCY.md)
 `accepted`（有限 C3 缺陷修复）。修复 `commit`/`revoke`/`recover` 历史引用版本冲突漏检、补齐显式回滚与隔离校验并关闭 CT563 README P3。
 

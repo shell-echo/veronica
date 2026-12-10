@@ -20,6 +20,8 @@ def _sqlite_transaction(uri, *, write=False, create=False):
     mode = 'rwc' if create else ('rw' if write else 'ro')
     db = sqlite3.connect(f'{uri}?mode={mode}', uri=True, isolation_level=None)
     try:
+        if db.execute('PRAGMA read_uncommitted').fetchone() != (0,):
+            raise ValueError('workspace-merge-store-isolation')
         db.execute('BEGIN IMMEDIATE' if write else 'BEGIN')
         if write and (db.execute('PRAGMA main.journal_mode').fetchone()[0] not in
                       ('delete', 'truncate', 'persist', 'wal')
@@ -27,6 +29,13 @@ def _sqlite_transaction(uri, *, write=False, create=False):
             raise ValueError('workspace-merge-store-durability')
         yield db
         db.execute('COMMIT')
+    except BaseException:
+        if db.in_transaction:
+            try:
+                db.execute('ROLLBACK')
+            except sqlite3.Error:
+                pass
+        raise
     finally:
         db.close()
 

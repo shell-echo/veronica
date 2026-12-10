@@ -315,3 +315,37 @@ class CompletionDeliveryTests(unittest.TestCase):
         read = merge.HistoryAdmission(options['read'], 'allowed')
         result = old.record_publication(second, read, self.authorization(name, 'publication', second))
         self.assertEqual((result.state, result.reason), ('unresolved', 'workspace-publication-unavailable'))
+
+    def test_publication_and_inbox_reject_reused_authorization_decisions(self):
+        self.assertEqual(self.fixture.context.consume().state, 'committed')
+        name = 'execution'
+        options = self.routes[name][1]
+        read = merge.HistoryAdmission(options['read'], 'allowed')
+        journal = self.journal(name)
+        first = self.publish_attempt(name, 'first', disposition='not_dispatched')
+        first_auth = self.authorization(name, 'publication', first)
+
+        # Non-outbox publication cannot reuse the context read authorization decision.
+        reused_read = replace(first_auth, decision=options['read'].authorization)
+        self.authorizations.add(reused_read)
+        self.assertEqual(journal.record_publication(first, read, reused_read).reason,
+                         'workspace-publication-authority')
+
+        self.assertEqual(journal.record_publication(first, read, first_auth).state, 'recorded')
+        # Exact replay of the same publication attempt remains historical.
+        self.assertEqual(journal.record_publication(first, read, first_auth).state, 'historical')
+
+        # A second publication attempt cannot reuse the first attempt's authorization decision.
+        second = self.publish_attempt(name, 'second')
+        reused_pub = replace(self.authorization(name, 'publication', second), decision=first_auth.decision)
+        self.authorizations.add(reused_pub)
+        self.assertEqual(journal.record_publication(second, read, reused_pub).reason,
+                         'workspace-publication-authority')
+        self.assertEqual(self.record_publication(name, second).state, 'recorded')
+
+        # An inbox attempt cannot reuse a stored publication authorization decision.
+        inbox = self.inbox_attempt(name, second)
+        reused_for_inbox = replace(self.authorization(name, 'inbox', inbox), decision=first_auth.decision)
+        self.authorizations.add(reused_for_inbox)
+        self.assertEqual(journal.record_inbox(inbox, reused_for_inbox).reason, 'workspace-inbox-authority')
+        self.assertEqual(self.record_inbox(name, inbox).state, 'recorded')

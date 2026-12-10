@@ -394,6 +394,8 @@ class CompletionDeliveryStore:
                 if not self._authorized(authorization, self._publication_writer, attempt):
                     return merge.Result('unresolved', 'workspace-publication-authority')
                 if self._outbox is None:
+                    if authorization.decision == self._read.authorization:
+                        return merge.Result('unresolved', 'workspace-publication-authority')
                     source = self._context.history(self._read, admission)
                 else:
                     if self._source_decision_reused(authorization.decision):
@@ -406,6 +408,11 @@ class CompletionDeliveryStore:
                 if self._verify_transport(attempt) is not True:
                     return merge.Result('unresolved', 'workspace-publication-observation')
                 prior = self._duplicate(db, 'publication', self._publication_writer, attempt)
+                if prior is not None and prior.state != 'historical':
+                    return prior
+                replay_entry = ('publication', attempt.identity) if prior is not None else None
+                if self._stored_decision_reused(db, authorization.decision, replay_entry=replay_entry):
+                    return merge.Result('unresolved', 'workspace-publication-authority')
                 if prior is not None:
                     if self._checkpoint_store is not None:
                         self._selected(db)
@@ -436,6 +443,11 @@ class CompletionDeliveryStore:
                 if self._verify_delivery(attempt) is not True:
                     return merge.Result('unresolved', 'workspace-inbox-observation')
                 prior = self._duplicate(db, 'inbox', self._inbox_writer, attempt)
+                if prior is not None and prior.state != 'historical':
+                    return prior
+                replay_entry = ('inbox', attempt.identity) if prior is not None else None
+                if self._stored_decision_reused(db, authorization.decision, replay_entry=replay_entry):
+                    return merge.Result('unresolved', 'workspace-inbox-authority')
                 if prior is not None:
                     if self._checkpoint_store is not None:
                         self._selected(db)
@@ -463,8 +475,8 @@ class CompletionDeliveryStore:
                     return merge.Result('unresolved', 'workspace-publication-acknowledgement-observation')
                 self._selected(db)
                 prior = self._duplicate(db, 'acknowledgement', self._publication_writer, receipt)
-                replay_identity = receipt.identity if prior is not None and prior.state == 'historical' else None
-                if self._stored_decision_reused(db, authorization.decision, acknowledgement_id=replay_identity):
+                replay_entry = ('acknowledgement', receipt.identity) if prior is not None and prior.state == 'historical' else None
+                if self._stored_decision_reused(db, authorization.decision, replay_entry=replay_entry):
                     return merge.Result('unresolved', 'workspace-publication-acknowledgement-authority')
                 if prior is not None:
                     return prior
@@ -519,7 +531,7 @@ class CompletionDeliveryStore:
             return decision not in (self._read.authorization, original)
         return decision.identity != original.identity and not self._source_decision_reused(decision)
 
-    def _stored_decision_reused(self, db, decision, *, acknowledgement_id=None):
+    def _stored_decision_reused(self, db, decision, *, replay_entry=None):
         expected = asdict(decision)
         if self._outbox is not None:
             expected = expected['identity']
@@ -533,8 +545,7 @@ class CompletionDeliveryStore:
                 written = written['identity']
             if original == expected:
                 return True
-            if ((kind, identity) != ('acknowledgement', acknowledgement_id)
-                    and written == expected):
+            if (kind, identity) != replay_entry and written == expected:
                 return True
         return False
 

@@ -1,7 +1,7 @@
 # 实施切片计划索引
 
 [CT574 r36 BP03 两级 Grant（WorkOrder → AgentRun）发行、单调收缩与撤销](CT574_R36_TWO_TIER_CAPABILITY_GRANT.md)
-`in_progress`（有限 C3）。建 BP03 两级 Grant 本地 SQLite 存储，覆盖严格单调收缩、槽位原子认领、父撤销阻断子消费及受保护祖先切面读取。
+`accepted`（有限 C3）。建 BP03 两级 Grant 本地 SQLite 存储，覆盖严格单调收缩、槽位原子认领、父撤销/中间祖先漂移阻断子消费及受保护祖先切面读取。
 
 [CT573 r36 F07 资源清理、受授权执行、独立释放证据与未知清理阻复用](CT573_R36_RESOURCE_CLEANUP_AND_RELEASE_PROOF.md)
 `accepted`（有限 C3）。建 BP04 Resource Lifecycle 与 Dispatch Reliability 双独立存储，覆盖两阶段 BP03 授权、Binding/Admission 分离事务、单次派发认领、充分释放证据对账与未知清理阻复用。

@@ -1,5 +1,8 @@
 # C2/C3当前收口路径
 
+[CT574 r36 BP03 两级 Grant（WorkOrder → AgentRun）发行、单调收缩与撤销](../CT574_R36_TWO_TIER_CAPABILITY_GRANT.md)
+`accepted`（有限 C3）。建 BP03 `TwoTierGrantStore`，关闭 G1 的 BP03 侧；覆盖全维度严格单调收缩、同键槽位原子认领、整条祖先链逐层无漂移校验与商业来源逻辑身份绑定、父撤销阻断子消费及受保护历史恢复；双版 Python 13/13 OK，独立终审 0/0/0。后继推进阶段 A 最后一项子片 CT575（Artifact 资格消费与安全门控）。
+
 [CT573 r36 F07 资源清理、受授权执行、独立释放证据与未知清理阻复用](../CT573_R36_RESOURCE_CLEANUP_AND_RELEASE_PROOF.md)
 `accepted`（有限 C3）。建 BP04 Resource Lifecycle 与 Dispatch Reliability 双独立 SQLite 存储，关闭 `member08` 清理执行空白；覆盖两阶段 BP03 授权、Binding/Admission 分离事务、单次派发与 `admission_ref` 唯一认领、冲突物理观察粘性保留、充分释放证据对账与未知清理阻复用；双版 Python 12/12 OK，独立终审 0/0/0。后继补齐阶段 A 剩余两项专项子片（r36 BP03 两级 Grant 发行/收缩与 Artifact 资格消费）后转入阶段 B/C。
 

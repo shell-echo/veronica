@@ -4,7 +4,7 @@
 
 **总目标进行中**。交付可复现构建、可运行、可部署、可验收的 Veronica 平台。
 当前里程碑为 accepted r36 的全域 C2 原子追溯和 C3 强制机器关系。
-最近更新：2026-12-10 15:05 Asia/Shanghai。已完成 [CT573](plans/CT573_R36_RESOURCE_CLEANUP_AND_RELEASE_PROOF.md) 验收（r36 F07 资源清理、两阶段 BP03 授权、单次派发认领、充分释放证据对账与未知清理阻复用，关闭 `member08` 清理执行空白，双版 Python 12/12 OK，独立复审 P1/P2/P3=0/0/0）。阶段 A 主体三项（CT571/CT572/CT573）已全部完成，下一步补齐阶段 A 剩余两项专项子片：CT574（r36 BP03 两级 Grant 发行/收缩事务，关闭 G1 BP03 侧）与 CT575（r36 Artifact 资格消费，关闭 G3 产物侧），随后转入阶段 B（C2 全域双向收口）与阶段 C（C4 实现归并）。
+最近更新：2026-12-10 15:19 Asia/Shanghai。已完成 [CT574](plans/CT574_R36_TWO_TIER_CAPABILITY_GRANT.md) 验收（r36 BP03 两级 Grant 发行、严格单调收缩、逐层祖先链无漂移校验与撤销消费阻断，关闭 G1 的 BP03 侧，双版 Python 13/13 OK，独立复审 P1/P2/P3=0/0/0）。下一步推进阶段 A 最后一项专项子片 CT575（r36 Artifact 资格消费与安全门控，关闭 G3 产物侧），完成后转入阶段 B（C2 全域双向收口）与阶段 C（C4 实现归并）。
 状态以各切片的提交与验收为准，分支推送后可在 GitHub 查看。每次切片验收时同步本表和下方切片入口。
 
 | 状态 | 阶段或交付物 | 已有证据 | 下一验收点 |
@@ -12,10 +12,10 @@
 | 已完成 | Blueprint r36 | 完整包含 15 个规范成员、60 项有效 ADR，接受记录已核定。 | 以该 [accepted 输入](plans/contract_foundation/R36_BLUEPRINT_ACCEPTANCE.md) 锁定下游组合。 |
 | 已完成 | C1 Contract 输入选择 | 声明面、r36 输入和 110 项候选处置已核定。 | 将候选按适用语义推进到实现、归并和发行。[声明面](plans/contract_foundation/CONTRACT_DECLARATION.md) · [候选处置](plans/contract_foundation/CANDIDATE_DISPOSITION.md) |
 | 已完成 | 原父登记 | 8,600/8,600 原父已有处置及 C3 矩阵行。69 个原矩阵切片已接受。原父仍为 `open`，原案例为 `not_executed`。 | 按每行实际覆盖等级推进补证和验收。[原子追溯基线](plans/contract_foundation/ATOMIC_TRACE.md) |
-| 已完成 | 最近验收切片 | CT573 交付 BP04 Resource Lifecycle 与 Dispatch Reliability 双独立存储（关闭 `member08` 清理执行空白，覆盖两阶段 BP03 授权、单次派发与 `admission_ref` 去重、冲突观察粘性保留及未知清理阻复用；CPython 3.9.6 & 3.13.16 各 12/12 OK，独立终审 0/0/0）。 | 补齐阶段 A 剩余专项子片 CT574（r36 BP03 两级 Grant 发行/收缩）与 CT575（Artifact 资格消费）。[CT573](plans/CT573_R36_RESOURCE_CLEANUP_AND_RELEASE_PROOF.md) · [收口缺口总账](plans/contract_foundation/R36_C2_C3_CLOSEOUT_GAP_LEDGER.md) |
+| 已完成 | 最近验收切片 | CT574 交付 BP03 `TwoTierGrantStore`（关闭 G1 的 BP03 侧，覆盖全维度严格单调收缩、整条祖先链无漂移校验、商业来源身份绑定与父撤销阻断消费；CPython 3.9.6 & 3.13.16 各 13/13 OK，独立终审 0/0/0）。 | 推进阶段 A 最后一项子片 CT575（r36 Artifact 资格消费与安全门控，关闭 G3 产物侧）。[CT574](plans/CT574_R36_TWO_TIER_CAPABILITY_GRANT.md) · [收口缺口总账](plans/contract_foundation/R36_C2_C3_CLOSEOUT_GAP_LEDGER.md) |
 | 已完成 | 独立审查问题修复（P1/P2 归零） | CT564–CT568 全部验收并推送（关闭 F-03、F-04、F-05 全量、F-06、F-08、F-09、F-10、F-11；原 F-01/F-02/F-07 实证为刻意契约；F-12 结构重构债记入 C4 归并跟踪）。 | 保持回归基线稳定，正式推进新切片 CT569（BP04 受保护发布与 BP02 消费）。 |
 | 正在做 | C2 全域原子追溯 | 已有原父处置、r36 原文定位及领域补充追溯。 | 对当前 15 个成员、60 项有效 ADR 完成逐子句双向核对，补适用性、owner、consumer 和五项 R2 的传递影响。[当前收口路径](plans/contract_foundation/C2_C3_COMPLETION_PATH.md) |
-| 正在做 | C3 强制机器关系 | 已完成 CT569（BP04 发布与 BP02 消费）及阶段 A 主体三项：CT571（F01 执行生命周期）、CT572（F04 技术用量/Budget/Settlement）、CT573（F07 资源清理与释放证据）；首个业务闭环 4 项高危 C3 空白（G1/G3/G5/G6）已关闭 G5/G6 及 G1/G3 主体。 | 补齐阶段 A 剩余两项子片 CT574（r36 BP03 两级 Grant 发行/收缩）与 CT575（Artifact 资格消费），随后进入阶段 B/C 收口。[来源接口](plans/contract_foundation/SOURCE_INPUTS.md) |
+| 正在做 | C3 强制机器关系 | 已完成 CT569（BP04 发布与 BP02 消费）及阶段 A 四项：CT571（F01 执行生命周期）、CT572（F04 技术用量/Budget/Settlement）、CT573（F07 资源清理与释放证据）、CT574（BP03 两级 Grant）；首个业务闭环 4 项高危 C3 空白（G1/G3/G5/G6）已关闭 G1/G5/G6 及 G3 账务侧。 | 完成阶段 A 最后一项子片 CT575（r36 Artifact 资格消费与安全门控），随后进入阶段 B/C 收口。[来源接口](plans/contract_foundation/SOURCE_INPUTS.md) |
 | 未完成 | 正式 Contract 与验收结果 | 已有范围受限的候选、证据验证及引用检查。 | 形成同一最终版本的完整机器可执行 Contract 和 Conformance，并获得正式 ContractArtifactGate 结果。[阶段退出条件](plans/contract_foundation/CONTRACT_CLOSEOUT.md#固定剩余工作包与退出条件) |
 | 未完成 | 目标环境的运行证据 | 本地事务及复验覆盖各自样例。 | 验证真实来源认证与当前性、合法读、跨 owner 消费、持久化、实际效果与 fencing、故障恢复。 |
 | 已规划 | C4–C7 交付顺序 | 收口板已定义范围、依赖和验收条件。 | C4 选定及迁移当前实现，C5 锁定完整成员，C6 运行同版 Conformance，C7 按授权执行实际 Gate。[收口板](plans/contract_foundation/CONTRACT_CLOSEOUT.md#固定剩余工作包与退出条件) |
@@ -81,6 +81,10 @@
   CT476 将决定日志连接到 Binding 与投影复核。后继核决定生产者的授权输入、
   来源认证、合法读取及跨 owner 当前性。
   见[当前收口路径](plans/contract_foundation/C2_C3_COMPLETION_PATH.md)。
+
+[CT574 r36 BP03 两级 Grant（WorkOrder → AgentRun）发行、单调收缩与撤销](plans/CT574_R36_TWO_TIER_CAPABILITY_GRANT.md)
+`accepted`（有限 C3）。建 BP03 `TwoTierGrantStore`，关闭 G1 的 BP03 侧；两版 Python 相关测试各 13/13 OK，独立终审 P1/P2/P3=0/0/0。
+原父仍为 `open`，原案例为 `not_executed`。
 
 [CT573 r36 F07 资源清理、受授权执行、独立释放证据与未知清理阻复用](plans/CT573_R36_RESOURCE_CLEANUP_AND_RELEASE_PROOF.md)
 `accepted`（有限 C3）。建 BP04 Resource Lifecycle 与 Dispatch Reliability 双独立存储，关闭 `member08` 清理执行空白；两版 Python 相关测试各 12/12 OK，独立终审 P1/P2/P3=0/0/0。

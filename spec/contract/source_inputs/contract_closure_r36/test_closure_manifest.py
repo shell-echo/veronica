@@ -49,12 +49,12 @@ class ClosureManifestTest(unittest.TestCase):
         self.assertEqual(m1['application_facing_surfaces'], list(cm.APPLICATION_FACING_SURFACES))
         self.assertEqual(len(m1['blueprint']['members']), 15)
         self.assertEqual(len(m1['blueprint']['adrs']), 60)
-        self.assertEqual(m1['package_count'], 20)
+        self.assertEqual(m1['package_count'], 21)
 
         res = cm.verify_closure_manifest(REPO_ROOT, m1)
         self.assertEqual(res.state, 'verified')
         self.assertEqual(res.manifest_digest, m1['manifest_digest'])
-        self.assertEqual(res.package_count, 20)
+        self.assertEqual(res.package_count, 21)
         self.assertFalse(res.contract_issued)
         self.assertFalse(res.gate_passed)
 

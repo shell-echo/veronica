@@ -16,6 +16,7 @@ evidence_trust_r36,r36_canonical,B19,7,7,shared_store_r36,"r36 Evidence Trust po
 execution_lifecycle_r36,r36_canonical,B04,1,1,contract_subject_r36;evidence_trust_r36;shared_store_r36,r36 BP01 ExecutionLifecycleStore (WorkOrder/AgentRun lifecycle & control)
 memory_r36,r36_canonical,B06,10,9,shared_store_r36,r36 MemoryRecordRevision & MemorySourceCut declarations/store
 oad_local_disposition,r34_unique_pending_r36_upgrade,B03,3,3,,r34 BP03-local OAD disposition cut; pending r36 consolidation with approval_use_r36
+observation_r36,r36_canonical,B18,1,1,admission_r36;capability_grant_r36;contract_subject_r36;evidence_trust_r36;execution_lifecycle_r36;shared_store_r36;technical_accounting_r36,"r36 B18 derived-only client execution observation & cut recovery (CT586)"
 operation_payload_binding,r34_unique_pending_r36_upgrade,B03;B13,2,2,,r34 operation payload & OAD/Handling binding; pending r36 upgrade in C4
 projection_classification_binding,r34_unique_pending_r36_upgrade,B13,3,2,,r34 DCD & projection Handling binding; pending r36 upgrade in C4
 provider_convergence_r36,r36_canonical,B15,3,1,,r36 BP04 Provider callback/poll convergence composition

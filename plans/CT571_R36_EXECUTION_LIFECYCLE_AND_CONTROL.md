@@ -4,14 +4,16 @@
 
 ## 范围与权威
 
-依据 accepted r36 `02_AGENT_EXECUTION_CONTEXT_WORKSPACE_AND_MULTI_AGENT.md` 第 16–65 行及 [r36 执行处置表](contract_foundation/traceability/r36_execution_disposition.csv)。
+依据 accepted r36 `02_AGENT_EXECUTION_CONTEXT_WORKSPACE_AND_MULTI_AGENT.md` 第 16–65 行与第 353–636 行（WorkOrder/AgentRun 状态矩阵、暂停/恢复/取消、树形收敛与终态规则）及 [r36 执行处置表](contract_foundation/traceability/r36_execution_disposition.csv)。
+
+> **相位映射边界（有限 C3 fixture）**：本切片为 `WorkOrder` 与 `AgentRun` 提供统一的有限相位集合（`created`/`active`/`suspended`/`cancelling`/`unresolved`/`succeeded`/`failed`/`cancelled`）外加不可逆单调 `cancellation_requested` 标记；其中 `WorkOrder` 的 `created`/`active`/`suspended` 对应 r36 规范 `open` 子态、`cancelling`/`unresolved` 对应 `closing`/未决收敛态、终态对应 `closed`，`AgentRun` 的 `active` 对应规范 `running`。完整协议枚举与外部状态机映射由后继 C4/C5 契约收敛锁定。
 
 - **Scope**：
   1. 新建 `spec/contract/source_inputs/execution_lifecycle_r36/execution_store.py`（兼容 CPython 3.9 与 3.13），实现 `ExecutionLifecycleStore`：
      - 独立 SQLite 表（`binding`、`events`、`outbox`）与受控事务（`PRAGMA read_uncommitted == (0,)`、`synchronous=FULL`、`BEGIN IMMEDIATE`、`journal_mode` 校验、容错 `ROLLBACK`、`sqlite_master` 表集合校验）；
      - `create_work_order`：仅消费 `admitted` 决定、同 `ExecutionLineage`（`business_application`/`client_application`/`tenant`/`principal`）、expected-absent 原子创建独立的 `WorkOrder` 与 `root AgentRun` 及发布意图，拒绝跨主体输入；
      - `activate_run` 与 `spawn_child`：expected-current CAS 推进、唯一树 topology（拒绝自引用、跨 WorkOrder、重复 identity、已取消/终态节点下新工作）；
-     - `apply_control`（`cancel`/`suspend`）：绑定 `ControlAuthority`、BP03 final 授权、完整 `lineage`、幂等身份与精确前驱；取消单调收窄并向子树传播，阻断新工作且不抹除历史、不复活终态；
+     - `apply_control`（`cancel`/`suspend`/`resume`）：绑定 `ControlAuthority`、BP03 final 授权、完整 `lineage`、幂等身份与精确前驱；取消单调收窄（以持久 `cancellation_requested` 标记保留，不可被 `unresolved` 覆写清除）并向子树及 `root -> WorkOrder` 传播，阻断新工作与 `resume`/`succeeded`、不抹除历史、不复活终态；`suspend`/`resume` 受祖先链与取消标记约束；
      - `settle_run` 与 `close_work_order`：显式区分确定终态与 `unresolved`（存在未知副作用/未决子项时阻断伪造 `succeeded` 终态），回执显式保持 `billing_settled=False`、`artifact_delivered=False`、`cleanup_completed=False`、`operation_authorization_created=False`；
      - `read_current` 与 `recover`：先验受保护 `VerificationFrame` 再读库，并核 `history_refs` 版本一致性。
   2. 新建 `spec/contract/source_inputs/execution_lifecycle_r36/test_execution_store.py` 与 `README.md`，覆盖正常创建/激活/派生/终态闭环、跨主体拒绝、单调取消与树传播、显式未决阻断伪终态、同载荷幂等重放与冲突拒绝、SQLite 故障回滚、冷重启恢复及并发竞争。

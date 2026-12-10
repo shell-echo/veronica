@@ -59,7 +59,7 @@ class ExecutionLifecycleStoreTest(unittest.TestCase):
         def policy_for(kind, signer):
             db = sqlite3.connect(':memory:', isolation_level=None)
             self.addCleanup(db.close)
-            tag_id = execution.digest.split(':')[1][:12]
+            tag_id = f"{execution.digest.split(':')[1][:10]}-{artifact.digest.split(':')[1][:10]}"
             identity = f'{kind}-{execution.identity}-{tag_id}-policy'
             key = ref('Fixture Key Custodian', f'{kind}-{execution.identity}-{tag_id}-key')
             proof.secrets[key] = bytes([(len(self.keys) % 200) + 1]) * 32
@@ -234,13 +234,41 @@ class ExecutionLifecycleStoreTest(unittest.TestCase):
         )
 
     def test_cross_lineage_and_non_admitted_inputs_are_rejected(self):
+        other_bus = replace(self.lineage, business_application=ref(ex.LINEAGE_OWNER, 'business-other'))
+        other_client = replace(self.lineage, client_application=ref(ex.LINEAGE_OWNER, 'client-other'))
         other_tenant = replace(self.lineage, tenant=ref(ex.LINEAGE_OWNER, 'tenant-other'))
         other_principal = replace(self.lineage, principal=ref(ex.LINEAGE_OWNER, 'principal-other'))
-        for bad_lineage in (other_tenant, other_principal):
-            with self.assertRaisesRegex(ValueError, 'execution-admission|execution-lineage-mismatch'):
+        for bad_lineage in (other_bus, other_client, other_tenant, other_principal):
+            with self.assertRaisesRegex(ValueError, 'execution-admission'):
                 self.store.create_work_order(**self.create_args(lineage=bad_lineage))
         with self.assertRaisesRegex(ValueError, 'execution-admission'):
             self.store.create_work_order(**self.create_args(admission_outcome='denied'))
+
+        # Direct _check_command_scope lineage mismatch on activate_run.
+        created = self.store.create_work_order(**self.create_args(request='lin-ok', wo_id='wo-lin', root_id='r-lin'))
+        bad_cmd = seal(ex.ActivateRunCommand(
+            ref(ex.BP01_OWNER, 'cmd-bad-lin'), self.scope, self.authority, other_tenant,
+            'wo-lin', created.target_run.identity, 'act-bad-lin', created.target_run.reference, 21,
+        ))
+        bad_auth, bad_frame = self.auth_for(bad_cmd, purpose=ex.ACTIVATE_PURPOSE, now=21, lineage=other_tenant)
+        with self.assertRaisesRegex(ValueError, 'execution-lineage-mismatch'):
+            self.store.activate_run(selected=bad_cmd, observed=bad_cmd, authorization=bad_auth,
+                                    auth_frame=bad_frame, lineage_ref=self.lineage_ref, now=21, verify=self.verify)
+
+        # ExecutionAuthorization negative cases (denied outcome, wrong command, wrong lineage).
+        good_args = self.activate_args('wo-lin', created.target_run, request='act-auth-neg', now=21)
+        denied_auth, denied_frame = self.auth_for(good_args['observed'], purpose=ex.ACTIVATE_PURPOSE,
+                                                  now=21, outcome='denied')
+        with self.assertRaisesRegex(ValueError, 'execution-authorization'):
+            self.store.activate_run(**{**good_args, 'authorization': denied_auth, 'auth_frame': denied_frame})
+        wrong_lin_auth, wrong_lin_frame = self.auth_for(good_args['observed'], purpose=ex.ACTIVATE_PURPOSE,
+                                                        now=21, lineage=other_principal)
+        with self.assertRaisesRegex(ValueError, 'execution-authorization'):
+            self.store.activate_run(**{**good_args, 'authorization': wrong_lin_auth, 'auth_frame': wrong_lin_frame})
+        other_cmd = seal(replace(good_args['observed'], reference=ref(ex.BP01_OWNER, 'cmd-other-ref')))
+        wrong_cmd_auth, wrong_cmd_frame = self.auth_for(other_cmd, purpose=ex.ACTIVATE_PURPOSE, now=21)
+        with self.assertRaisesRegex(ValueError, 'execution-authorization'):
+            self.store.activate_run(**{**good_args, 'authorization': wrong_cmd_auth, 'auth_frame': wrong_cmd_frame})
 
     def test_monotonic_cancellation_propagates_to_subtree_and_blocks_new_work_and_success(self):
         created = self.store.create_work_order(**self.create_args())
@@ -304,9 +332,30 @@ class ExecutionLifecycleStoreTest(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, 'execution-request-conflict'):
             self.store.create_work_order(**conflict)
 
+        # Replay with conflicting authorization reference fails.
+        diff_auth = seal(replace(create1_args['authorization'], reference=ref(self.issuer.owner, 'auth-different')))
+        diff_auth_frame = self.frame(
+            execution=create1_args['observed'].reference, artifact=diff_auth.reference,
+            artifact_class='execution-authorization', issuer=diff_auth.issuer, purpose=ex.CREATE_PURPOSE, now=20,
+        )
+        with self.assertRaisesRegex(ValueError, 'execution-request-conflict'):
+            self.store.create_work_order(**{**create1_args, 'authorization': diff_auth, 'auth_frame': diff_auth_frame})
+
+        # Replay with BP01 access ref colliding with claimed_identities fails.
+        bad_access_replay = dict(create1_args)
+        bad_access_replay['auth_frame'] = decision_fixture.with_request_ref(
+            create1_args['auth_frame'], ref(ex.BP01_OWNER, 'wo-1', revision='9'),
+        )
+        with self.assertRaisesRegex(ValueError, 'execution-output-identity-conflict'):
+            self.store.create_work_order(**bad_access_replay)
+
+        # Sequential duplicate work_order_identity fails closed.
+        with self.assertRaisesRegex(ValueError, 'execution-identity-claimed'):
+            self.store.create_work_order(**self.create_args(request='req-dup-wo', wo_id='wo-1', root_id='run-new', now=20))
+
         # Replay with conflicting frame reference against persisted history fails.
         bad_replay = dict(create1_args)
-        conflict_ref = replace(first.work_order.reference, digest='sha256:' + 'd' * 64)
+        conflict_ref = replace(first.command.work_order_grant, digest='sha256:' + 'd' * 64)
         bad_replay['auth_frame'] = decision_fixture.with_request_ref(create1_args['auth_frame'], conflict_ref)
         with self.assertRaisesRegex(ValueError, 'execution-version-conflict'):
             self.store.create_work_order(**bad_replay)
@@ -373,11 +422,15 @@ class ExecutionLifecycleStoreTest(unittest.TestCase):
             self.store.apply_control(selected=wrong_cmd, observed=wrong_cmd, authorization=bad_auth,
                                      auth_frame=bad_frame, lineage_ref=self.lineage_ref, now=23, verify=self.verify)
 
-        # Valid suspend transition works; closing while run is non-terminal fails closed.
+        # Valid suspend transition works; closing suspended WorkOrder fails with invalid-transition,
+        # and closing active WorkOrder while run is non-terminal fails with runs-not-terminal.
+        with self.assertRaisesRegex(ValueError, 'execution-runs-not-terminal'):
+            self.store.close_work_order(**self.close_args(act1.work_order, outcome='succeeded',
+                                                          request='early-close-active', now=23))
         susp = self.store.apply_control(**self.control_args('work_order', 'wo-1', act1.work_order,
                                                             action='suspend', request='susp-wo1', now=23))
         self.assertEqual(susp.work_order.phase, 'suspended')
-        with self.assertRaisesRegex(ValueError, 'execution-runs-not-terminal'):
+        with self.assertRaisesRegex(ValueError, 'execution-invalid-transition'):
             self.store.close_work_order(**self.close_args(susp.work_order, outcome='succeeded',
                                                           request='early-close', now=24))
 
@@ -393,6 +446,129 @@ class ExecutionLifecycleStoreTest(unittest.TestCase):
             self.store.read_current(target_kind='work_order', expected=susp.work_order.reference,
                                     frame=read_frame, reader=other_reader, lineage_ref=self.lineage_ref,
                                     now=24, verify=self.verify)
+
+        # Recover negative cases: wrong reader, time regression, history version conflict.
+        rec_frame = self.frame(
+            execution=wo1.command.reference, artifact=wo1.reference,
+            artifact_class='execution-history-receipt', issuer=self.authority,
+            purpose=ex.READ_HISTORY_PURPOSE, reader=reader, now=24,
+        )
+        with self.assertRaisesRegex(ValueError, 'execution-recovery-proof'):
+            self.store.recover(command=wo1.command, expected=wo1.reference, frame=rec_frame,
+                               reader=other_reader, lineage_ref=self.lineage_ref, now=24, verify=self.verify)
+        with self.assertRaisesRegex(ValueError, 'execution-recovery-time'):
+            self.store.recover(command=wo1.command, expected=wo1.reference, frame=rec_frame,
+                               reader=reader, lineage_ref=self.lineage_ref, now=19, verify=self.verify)
+        conflict_rec_frame = decision_fixture.with_request_ref(
+            rec_frame, replace(wo1.work_order.reference, digest='sha256:' + 'e' * 64),
+        )
+        with self.assertRaisesRegex(ValueError, 'execution-recovery-version-conflict'):
+            self.store.recover(command=wo1.command, expected=wo1.reference, frame=conflict_rec_frame,
+                               reader=reader, lineage_ref=self.lineage_ref, now=24, verify=self.verify)
+
+    def test_cancellation_survives_unresolved_and_root_cancel_syncs_work_order(self):
+        # P1-1: cancelling -> unresolved cannot erase cancellation and later succeed.
+        wo = self.store.create_work_order(**self.create_args(request='c1', wo_id='wo-c1', root_id='r-c1', now=20))
+        act = self.store.activate_run(**self.activate_args('wo-c1', wo.target_run, request='a1', now=21))
+        canc = self.store.apply_control(**self.control_args('work_order', 'wo-c1', act.work_order,
+                                                            action='cancel', request='k1', now=22))
+        canc_run = canc.affected_runs[0]
+        unres_run = self.store.settle_run(**self.settle_args('wo-c1', canc_run, outcome='unresolved',
+                                                             has_unknown_effects=True, request='u-r1', now=23))
+        unres_wo = self.store.close_work_order(**self.close_args(canc.work_order, outcome='unresolved',
+                                                                 request='u-w1', now=23))
+        self.assertTrue(unres_run.target_run.cancellation_requested and unres_wo.work_order.cancellation_requested)
+        with self.assertRaisesRegex(ValueError, 'execution-cancelled-cannot-succeed'):
+            self.store.settle_run(**self.settle_args('wo-c1', unres_run.target_run, outcome='succeeded',
+                                                     has_unknown_effects=False, request='bad-s-r1', now=24))
+        fin_run = self.store.settle_run(**self.settle_args('wo-c1', unres_run.target_run, outcome='cancelled',
+                                                           has_unknown_effects=False, request='fin-r1', now=24))
+        with self.assertRaisesRegex(ValueError, 'execution-cancelled-cannot-succeed'):
+            self.store.close_work_order(**self.close_args(unres_wo.work_order, outcome='succeeded',
+                                                          request='bad-s-w1', now=25))
+        fin_wo = self.store.close_work_order(**self.close_args(unres_wo.work_order, outcome='cancelled',
+                                                               request='fin-w1', now=25))
+        self.assertEqual((fin_run.target_run.phase, fin_wo.work_order.phase), ('cancelled', 'cancelled'))
+
+        # P1-2: agent_run cancel on root syncs WorkOrder to cancelling and propagates to child/grandchild.
+        wo2 = self.store.create_work_order(**self.create_args(request='c2', wo_id='wo-c2', root_id='r-c2', now=26))
+        act2 = self.store.activate_run(**self.activate_args('wo-c2', wo2.target_run, request='a2', now=27))
+        ch = self.store.spawn_child(**self.spawn_args('wo-c2', act2.target_run, child_id='ch-c2', request='sp2', now=28))
+        act_ch = self.store.activate_run(**self.activate_args('wo-c2', ch.target_run, request='ach2', now=29))
+        gc = self.store.spawn_child(**self.spawn_args('wo-c2', act_ch.target_run, child_id='gc-c2', request='sp3', now=30))
+        root_canc = self.store.apply_control(**self.control_args('agent_run', 'wo-c2', act2.target_run,
+                                                                 action='cancel', request='k-root', now=31))
+        self.assertEqual(root_canc.work_order.phase, 'cancelling')
+        self.assertTrue(root_canc.work_order.cancellation_requested)
+        self.assertEqual({item.identity: item.phase for item in root_canc.affected_runs},
+                         {'r-c2': 'cancelling', 'ch-c2': 'cancelling', 'gc-c2': 'cancelling'})
+        by_id = {item.identity: item for item in root_canc.affected_runs}
+        # P1-3: failed/cancelled settle requires all descendants terminal.
+        with self.assertRaisesRegex(ValueError, 'execution-children-not-terminal'):
+            self.store.settle_run(**self.settle_args('wo-c2', by_id['r-c2'], outcome='cancelled',
+                                                     request='early-r-canc', now=32))
+        self.store.settle_run(**self.settle_args('wo-c2', by_id['gc-c2'], outcome='cancelled', request='s-gc', now=32))
+        self.store.settle_run(**self.settle_args('wo-c2', by_id['ch-c2'], outcome='cancelled', request='s-ch', now=33))
+        self.store.settle_run(**self.settle_args('wo-c2', by_id['r-c2'], outcome='cancelled', request='s-r2', now=34))
+        with self.assertRaisesRegex(ValueError, 'execution-cancelled-cannot-succeed'):
+            self.store.close_work_order(**self.close_args(root_canc.work_order, outcome='succeeded',
+                                                          request='bad-close-c2', now=35))
+
+        # P1-2: failed root cannot close WorkOrder as succeeded.
+        wo3 = self.store.create_work_order(**self.create_args(request='c3', wo_id='wo-c3', root_id='r-c3', now=36))
+        act3 = self.store.activate_run(**self.activate_args('wo-c3', wo3.target_run, request='a3', now=37))
+        self.store.settle_run(**self.settle_args('wo-c3', act3.target_run, outcome='failed', request='fail-r3', now=38))
+        with self.assertRaisesRegex(ValueError, 'execution-work-order-outcome-mismatch'):
+            self.store.close_work_order(**self.close_args(act3.work_order, outcome='succeeded',
+                                                          request='fake-ok-wo3', now=39))
+        closed3 = self.store.close_work_order(**self.close_args(act3.work_order, outcome='failed',
+                                                                request='fail-wo3', now=39))
+        self.assertEqual(closed3.work_order.phase, 'failed')
+
+    def test_phase_transitions_suspend_resume_and_ancestor_guards(self):
+        # P1-4: created cannot directly settle/close as succeeded.
+        wo = self.store.create_work_order(**self.create_args(request='p1', wo_id='wo-p1', root_id='r-p1', now=20))
+        with self.assertRaisesRegex(ValueError, 'execution-invalid-transition'):
+            self.store.settle_run(**self.settle_args('wo-p1', wo.target_run, outcome='succeeded',
+                                                     request='created-ok', now=21))
+
+        act = self.store.activate_run(**self.activate_args('wo-p1', wo.target_run, request='p-act', now=21))
+        ch = self.store.spawn_child(**self.spawn_args('wo-p1', act.target_run, child_id='ch-p1', request='p-sp', now=22))
+
+        # P1-3 & P1-4: suspending root blocks activating child under it; suspending leaf blocks succeeding.
+        susp_root = self.store.apply_control(**self.control_args('agent_run', 'wo-p1', act.target_run,
+                                                                 action='suspend', request='p-sr', now=23))
+        self.assertEqual(susp_root.target_run.phase, 'suspended')
+        with self.assertRaisesRegex(ValueError, 'execution-invalid-transition'):
+            self.store.activate_run(**self.activate_args('wo-p1', ch.target_run, request='act-under-susp', now=24))
+
+        # P2-1: controlled resume restores active and allows child activation, suspend/resume, settle, and close.
+        res_root = self.store.apply_control(**self.control_args('agent_run', 'wo-p1', susp_root.target_run,
+                                                                action='resume', request='p-rr', now=24))
+        self.assertEqual(res_root.target_run.phase, 'active')
+        act_ch = self.store.activate_run(**self.activate_args('wo-p1', ch.target_run, request='p-ach', now=25))
+        susp_ch = self.store.apply_control(**self.control_args('agent_run', 'wo-p1', act_ch.target_run,
+                                                               action='suspend', request='p-sch', now=25))
+        with self.assertRaisesRegex(ValueError, 'execution-invalid-transition'):
+            self.store.settle_run(**self.settle_args('wo-p1', susp_ch.target_run, outcome='succeeded',
+                                                     request='susp-ok', now=25))
+        res_ch = self.store.apply_control(**self.control_args('agent_run', 'wo-p1', susp_ch.target_run,
+                                                              action='resume', request='p-rch', now=25))
+        act_ch = res_ch
+
+        # Suspending WorkOrder blocks child spawn and WorkOrder succeeded close until resumed.
+        susp_wo = self.store.apply_control(**self.control_args('work_order', 'wo-p1', act_ch.work_order,
+                                                               action='suspend', request='p-swo', now=26))
+        with self.assertRaisesRegex(ValueError, 'execution-invalid-transition'):
+            self.store.spawn_child(**self.spawn_args('wo-p1', act_ch.target_run, child_id='gc-p1',
+                                                     request='sp-under-susp-wo', now=27))
+        res_wo = self.store.apply_control(**self.control_args('work_order', 'wo-p1', susp_wo.work_order,
+                                                              action='resume', request='p-rwo', now=27))
+        self.store.settle_run(**self.settle_args('wo-p1', act_ch.target_run, outcome='succeeded', request='s-ch', now=28))
+        self.store.settle_run(**self.settle_args('wo-p1', res_root.target_run, outcome='succeeded', request='s-rt', now=29))
+        done = self.store.close_work_order(**self.close_args(res_wo.work_order, outcome='succeeded',
+                                                             request='cl-p1', now=30))
+        self.assertEqual(done.work_order.phase, 'succeeded')
 
 
 if __name__ == '__main__':

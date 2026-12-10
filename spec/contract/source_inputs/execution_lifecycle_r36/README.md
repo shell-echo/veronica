@@ -9,10 +9,17 @@ a single `scope`, `authority`, `control_authority`, and `ExecutionLineage`
   transaction.
 - `create_work_order` requires an `admitted` decision and `expected_previous=None`
   (expected-absent), and rejects cross-lineage inputs.
-- `activate_run`, `spawn_child`, `apply_control` (`cancel`/`suspend`),
+- `activate_run`, `spawn_child`, `apply_control` (`cancel`/`suspend`/`resume`),
   `settle_run`, and `close_work_order` enforce expected-current CAS, tree
-  topology uniqueness, monotonic cancellation propagation, and explicit
-  `unresolved` handling when unknown effects exist.
+  topology uniqueness, monotonic cancellation propagation (via durable
+  `cancellation_requested` flags that survive `unresolved`, including
+  `root -> WorkOrder` sync), ancestor-chain checks, and explicit `unresolved`
+  handling when unknown effects exist.
+- Bounded C3 phase mapping (against r36 `02_AGENT_EXECUTION_CONTEXT_WORKSPACE_AND_MULTI_AGENT.md`
+  lines 16–65 and 353–636): fixture `WorkOrder` phases `created`/`active`/`suspended`
+  map to normative `open` sub-states, `cancelling`/`unresolved` to `closing`/unresolved
+  convergence, and terminal phases to `closed`; fixture `AgentRun` `active` maps to
+  normative `running`.
 - Receipts keep `billing_settled`, `artifact_delivered`, `cleanup_completed`,
   and `operation_authorization_created` false.
 

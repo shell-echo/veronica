@@ -34,7 +34,7 @@ READ_CURRENT_PURPOSE = 'execution-current-read'
 READ_HISTORY_PURPOSE = 'execution-history-read'
 TERMINAL_PHASES = frozenset(('succeeded', 'failed', 'cancelled'))
 OUTCOME_PHASES = frozenset(('succeeded', 'failed', 'cancelled', 'unresolved'))
-CONTROL_ACTIONS = frozenset(('cancel', 'suspend'))
+CONTROL_ACTIONS = frozenset(('cancel', 'suspend', 'resume'))
 MAX_EVENTS = 128
 MAX_RECORD = 32_768
 TABLES = frozenset(('binding', 'events', 'outbox'))
@@ -173,6 +173,7 @@ class WorkOrderState:
     lineage: ExecutionLineage
     admission: Ref
     grant: Ref
+    cancellation_requested: bool
 
 
 @dataclass(frozen=True)
@@ -185,6 +186,7 @@ class AgentRunState:
     phase: str
     lineage: ExecutionLineage
     grant: Ref
+    cancellation_requested: bool
 
 
 @dataclass(frozen=True)
@@ -431,6 +433,17 @@ def _descendants(runs, root_identity):
     return tuple(order)
 
 
+def _ancestors(runs, run_identity):
+    chain, seen = [], {run_identity}
+    parent_id = runs[run_identity].parent_identity
+    while parent_id is not None and parent_id not in seen:
+        seen.add(parent_id)
+        parent = runs[parent_id]
+        chain.append(parent)
+        parent_id = parent.parent_identity
+    return tuple(chain)
+
+
 class ExecutionLifecycleStore:
     """Owner-local SQLite store for one BP01 scope and single ExecutionLineage."""
 
@@ -484,20 +497,21 @@ class ExecutionLifecycleStore:
             )
             wo_ref = _state_ref(command.work_order_identity, 1, {
                 'entity': 'WorkOrder', 'identity': command.work_order_identity, 'phase': 'created',
-                'root': command.root_run_identity, 'command': asdict(command.reference),
+                'cancellation_requested': False, 'root': command.root_run_identity,
+                'command': asdict(command.reference),
             })
             wo = WorkOrderState(
                 wo_ref, command.work_order_identity, 'created', command.root_run_identity,
-                command.lineage, command.admission, command.work_order_grant,
+                command.lineage, command.admission, command.work_order_grant, False,
             )
             run_ref = _state_ref(command.root_run_identity, 1, {
                 'entity': 'AgentRun', 'identity': command.root_run_identity,
                 'work_order': command.work_order_identity, 'role': 'root', 'parent': None,
-                'phase': 'created', 'command': asdict(command.reference),
+                'phase': 'created', 'cancellation_requested': False, 'command': asdict(command.reference),
             })
             root = AgentRunState(
                 run_ref, command.root_run_identity, command.work_order_identity, 'root', None,
-                'created', command.lineage, command.root_run_grant,
+                'created', command.lineage, command.root_run_grant, False,
             )
             work_orders[wo.identity] = wo
             runs[root.identity] = root
@@ -511,18 +525,27 @@ class ExecutionLifecycleStore:
             _require(wo is not None and run is not None and run.work_order_identity == wo.identity,
                      'execution-unknown-target')
             _require(run.reference == command.expected_previous, 'execution-stale-head')
-            _require(wo.phase in ('created', 'active'), 'execution-cancelled-blocks-new-work')
-            _require(run.phase == 'created', 'execution-invalid-transition')
+            ancestors = _ancestors(runs, run.identity)
+            _require(
+                not wo.cancellation_requested and not run.cancellation_requested
+                and not any(item.cancellation_requested for item in ancestors),
+                'execution-cancelled-blocks-new-work',
+            )
+            _require(
+                wo.phase in ('created', 'active') and run.phase == 'created'
+                and all(item.phase == 'active' for item in ancestors),
+                'execution-invalid-transition',
+            )
             new_run_ref = _state_ref(run.identity, _next_rev(run.reference), {
                 'entity': 'AgentRun', 'identity': run.identity, 'previous': asdict(run.reference),
-                'phase': 'active', 'command': asdict(command.reference),
+                'phase': 'active', 'cancellation_requested': False, 'command': asdict(command.reference),
             })
             run = replace(run, reference=new_run_ref, phase='active')
             runs[run.identity] = run
             if wo.phase == 'created':
                 new_wo_ref = _state_ref(wo.identity, _next_rev(wo.reference), {
                     'entity': 'WorkOrder', 'identity': wo.identity, 'previous': asdict(wo.reference),
-                    'phase': 'active', 'command': asdict(command.reference),
+                    'phase': 'active', 'cancellation_requested': False, 'command': asdict(command.reference),
                 })
                 wo = replace(wo, reference=new_wo_ref, phase='active')
                 work_orders[wo.identity] = wo
@@ -536,17 +559,27 @@ class ExecutionLifecycleStore:
             _require(wo is not None and parent is not None and parent.work_order_identity == wo.identity,
                      'execution-unknown-target')
             _require(parent.reference == command.expected_parent, 'execution-stale-head')
-            _require(wo.phase == 'active' and parent.phase == 'active', 'execution-cancelled-blocks-new-work')
+            ancestors = _ancestors(runs, parent.identity)
+            _require(
+                not wo.cancellation_requested and not parent.cancellation_requested
+                and not any(item.cancellation_requested for item in ancestors),
+                'execution-cancelled-blocks-new-work',
+            )
+            _require(
+                wo.phase == 'active' and parent.phase == 'active'
+                and all(item.phase == 'active' for item in ancestors),
+                'execution-invalid-transition',
+            )
             _require(command.child_identity not in runs and command.child_identity not in claimed_identities,
                      'execution-identity-claimed')
             child_ref = _state_ref(command.child_identity, 1, {
                 'entity': 'AgentRun', 'identity': command.child_identity, 'work_order': wo.identity,
                 'role': 'child', 'parent': parent.identity, 'phase': 'created',
-                'command': asdict(command.reference),
+                'cancellation_requested': False, 'command': asdict(command.reference),
             })
             child = AgentRunState(
                 child_ref, command.child_identity, wo.identity, 'child', parent.identity,
-                'created', command.lineage, command.child_grant,
+                'created', command.lineage, command.child_grant, False,
             )
             runs[child.identity] = child
             target_run = child
@@ -561,29 +594,36 @@ class ExecutionLifecycleStore:
                 _require(wo.phase not in TERMINAL_PHASES, 'execution-terminal-immutable')
                 if command.action == 'cancel':
                     _require(wo.phase != 'cancelling', 'execution-already-cancelling')
-                    new_phase = 'cancelling'
+                    new_phase, new_cancelled = 'cancelling', True
                     propagate_ids = sorted(
                         ident for ident, item in runs.items()
                         if item.work_order_identity == wo.identity
-                        and item.phase not in TERMINAL_PHASES and item.phase != 'cancelling'
+                        and item.phase not in TERMINAL_PHASES
+                        and (item.phase != 'cancelling' or not item.cancellation_requested)
                     )
-                else:
+                elif command.action == 'suspend':
+                    _require(not wo.cancellation_requested, 'execution-cancelled-blocks-new-work')
                     _require(wo.phase == 'active', 'execution-invalid-transition')
-                    new_phase = 'suspended'
-                    propagate_ids = []
+                    new_phase, new_cancelled, propagate_ids = 'suspended', False, []
+                else:
+                    _require(not wo.cancellation_requested, 'execution-cancelled-blocks-new-work')
+                    _require(wo.phase == 'suspended', 'execution-invalid-transition')
+                    new_phase, new_cancelled, propagate_ids = 'active', False, []
                 new_wo_ref = _state_ref(wo.identity, _next_rev(wo.reference), {
                     'entity': 'WorkOrder', 'identity': wo.identity, 'previous': asdict(wo.reference),
-                    'phase': new_phase, 'command': asdict(command.reference),
+                    'phase': new_phase, 'cancellation_requested': new_cancelled,
+                    'command': asdict(command.reference),
                 })
-                wo = replace(wo, reference=new_wo_ref, phase=new_phase)
+                wo = replace(wo, reference=new_wo_ref, phase=new_phase, cancellation_requested=new_cancelled)
                 work_orders[wo.identity] = wo
                 for ident in propagate_ids:
                     item = runs[ident]
                     ref = _state_ref(ident, _next_rev(item.reference), {
                         'entity': 'AgentRun', 'identity': ident, 'previous': asdict(item.reference),
-                        'phase': 'cancelling', 'command': asdict(command.reference),
+                        'phase': 'cancelling', 'cancellation_requested': True,
+                        'command': asdict(command.reference),
                     })
-                    updated = replace(item, reference=ref, phase='cancelling')
+                    updated = replace(item, reference=ref, phase='cancelling', cancellation_requested=True)
                     runs[ident] = updated
                     affected_runs.append(updated)
             else:
@@ -591,22 +631,45 @@ class ExecutionLifecycleStore:
                 _require(run is not None and run.work_order_identity == wo.identity, 'execution-unknown-target')
                 _require(run.reference == command.expected_previous, 'execution-stale-head')
                 _require(run.phase not in TERMINAL_PHASES, 'execution-terminal-immutable')
+                ancestors = _ancestors(runs, run.identity)
                 if command.action == 'cancel':
                     _require(run.phase != 'cancelling', 'execution-already-cancelling')
-                    new_phase = 'cancelling'
+                    new_phase, new_cancelled = 'cancelling', True
                     descendants = [
                         ident for ident in _descendants(runs, run.identity)
-                        if runs[ident].phase not in TERMINAL_PHASES and runs[ident].phase != 'cancelling'
+                        if runs[ident].phase not in TERMINAL_PHASES
+                        and (runs[ident].phase != 'cancelling' or not runs[ident].cancellation_requested)
                     ]
+                elif command.action == 'suspend':
+                    _require(
+                        not wo.cancellation_requested and not run.cancellation_requested
+                        and not any(item.cancellation_requested for item in ancestors),
+                        'execution-cancelled-blocks-new-work',
+                    )
+                    _require(
+                        wo.phase == 'active' and run.phase == 'active'
+                        and all(item.phase == 'active' for item in ancestors),
+                        'execution-invalid-transition',
+                    )
+                    new_phase, new_cancelled, descendants = 'suspended', False, []
                 else:
-                    _require(run.phase == 'active', 'execution-invalid-transition')
-                    new_phase = 'suspended'
-                    descendants = []
+                    _require(
+                        not wo.cancellation_requested and not run.cancellation_requested
+                        and not any(item.cancellation_requested for item in ancestors),
+                        'execution-cancelled-blocks-new-work',
+                    )
+                    _require(
+                        wo.phase == 'active' and run.phase == 'suspended'
+                        and all(item.phase == 'active' for item in ancestors),
+                        'execution-invalid-transition',
+                    )
+                    new_phase, new_cancelled, descendants = 'active', False, []
                 ref = _state_ref(run.identity, _next_rev(run.reference), {
                     'entity': 'AgentRun', 'identity': run.identity, 'previous': asdict(run.reference),
-                    'phase': new_phase, 'command': asdict(command.reference),
+                    'phase': new_phase, 'cancellation_requested': new_cancelled,
+                    'command': asdict(command.reference),
                 })
-                run = replace(run, reference=ref, phase=new_phase)
+                run = replace(run, reference=ref, phase=new_phase, cancellation_requested=new_cancelled)
                 runs[run.identity] = run
                 target_run = run
                 affected_runs.append(run)
@@ -614,11 +677,24 @@ class ExecutionLifecycleStore:
                     item = runs[ident]
                     d_ref = _state_ref(ident, _next_rev(item.reference), {
                         'entity': 'AgentRun', 'identity': ident, 'previous': asdict(item.reference),
-                        'phase': 'cancelling', 'command': asdict(command.reference),
+                        'phase': 'cancelling', 'cancellation_requested': True,
+                        'command': asdict(command.reference),
                     })
-                    updated = replace(item, reference=d_ref, phase='cancelling')
+                    updated = replace(item, reference=d_ref, phase='cancelling', cancellation_requested=True)
                     runs[ident] = updated
                     affected_runs.append(updated)
+                if (
+                    command.action == 'cancel' and run.identity == wo.root_run_identity
+                    and wo.phase not in TERMINAL_PHASES
+                    and (wo.phase != 'cancelling' or not wo.cancellation_requested)
+                ):
+                    new_wo_ref = _state_ref(wo.identity, _next_rev(wo.reference), {
+                        'entity': 'WorkOrder', 'identity': wo.identity, 'previous': asdict(wo.reference),
+                        'phase': 'cancelling', 'cancellation_requested': True,
+                        'command': asdict(command.reference),
+                    })
+                    wo = replace(wo, reference=new_wo_ref, phase='cancelling', cancellation_requested=True)
+                    work_orders[wo.identity] = wo
             claimed_identities.add(command.reference.identity)
             kind = 'execution-control-' + command.action
         elif type(command) is SettleRunCommand:
@@ -628,18 +704,33 @@ class ExecutionLifecycleStore:
                      'execution-unknown-target')
             _require(run.reference == command.expected_previous, 'execution-stale-head')
             _require(run.phase not in TERMINAL_PHASES, 'execution-terminal-immutable')
-            if command.outcome == 'succeeded':
-                _require(run.phase != 'cancelling' and wo.phase != 'cancelling', 'execution-cancelled-cannot-succeed')
+            ancestors = _ancestors(runs, run.identity)
+            if command.outcome in TERMINAL_PHASES:
                 _require(not command.has_unknown_effects, 'execution-unknown-effect-blocks-terminal')
                 child_ids = _descendants(runs, run.identity)
                 _require(all(runs[cid].phase in TERMINAL_PHASES for cid in child_ids),
                          'execution-children-not-terminal')
-            elif command.outcome in ('failed', 'cancelled'):
-                _require(not command.has_unknown_effects, 'execution-unknown-effect-blocks-terminal')
+                if command.outcome == 'succeeded':
+                    _require(
+                        not wo.cancellation_requested and not run.cancellation_requested
+                        and not any(item.cancellation_requested for item in ancestors),
+                        'execution-cancelled-cannot-succeed',
+                    )
+                    _require(
+                        wo.phase in ('active', 'unresolved') and run.phase in ('active', 'unresolved')
+                        and all(item.phase == 'active' for item in ancestors),
+                        'execution-invalid-transition',
+                    )
+                elif command.outcome == 'cancelled':
+                    _require(
+                        wo.cancellation_requested or run.cancellation_requested
+                        or any(item.cancellation_requested for item in ancestors),
+                        'execution-invalid-transition',
+                    )
             new_run_ref = _state_ref(run.identity, _next_rev(run.reference), {
                 'entity': 'AgentRun', 'identity': run.identity, 'previous': asdict(run.reference),
-                'phase': command.outcome, 'unknown_effects': command.has_unknown_effects,
-                'command': asdict(command.reference),
+                'phase': command.outcome, 'cancellation_requested': run.cancellation_requested,
+                'unknown_effects': command.has_unknown_effects, 'command': asdict(command.reference),
             })
             run = replace(run, reference=new_run_ref, phase=command.outcome)
             runs[run.identity] = run
@@ -655,12 +746,17 @@ class ExecutionLifecycleStore:
             wo_runs = [item for item in runs.values() if item.work_order_identity == wo.identity]
             if command.outcome in TERMINAL_PHASES:
                 if command.outcome == 'succeeded':
-                    _require(wo.phase != 'cancelling', 'execution-cancelled-cannot-succeed')
+                    _require(not wo.cancellation_requested, 'execution-cancelled-cannot-succeed')
+                    _require(wo.phase in ('active', 'unresolved'), 'execution-invalid-transition')
+                elif command.outcome == 'cancelled':
+                    _require(wo.cancellation_requested, 'execution-invalid-transition')
                 _require(not any(item.phase == 'unresolved' for item in wo_runs), 'execution-unresolved-run')
                 _require(all(item.phase in TERMINAL_PHASES for item in wo_runs), 'execution-runs-not-terminal')
+                _require(runs[wo.root_run_identity].phase == command.outcome, 'execution-work-order-outcome-mismatch')
             new_wo_ref = _state_ref(wo.identity, _next_rev(wo.reference), {
                 'entity': 'WorkOrder', 'identity': wo.identity, 'previous': asdict(wo.reference),
-                'phase': command.outcome, 'command': asdict(command.reference),
+                'phase': command.outcome, 'cancellation_requested': wo.cancellation_requested,
+                'command': asdict(command.reference),
             })
             wo = replace(wo, reference=new_wo_ref, phase=command.outcome)
             work_orders[wo.identity] = wo
@@ -674,7 +770,11 @@ class ExecutionLifecycleStore:
         publication = _canonical({
             'format': FORMAT, 'kind': kind, 'event': asdict(event_ref),
             'work_order': asdict(wo.reference), 'work_order_phase': wo.phase,
-            'affected_runs': [{'reference': asdict(item.reference), 'phase': item.phase} for item in affected_runs],
+            'work_order_cancellation_requested': wo.cancellation_requested,
+            'affected_runs': [{
+                'reference': asdict(item.reference), 'phase': item.phase,
+                'cancellation_requested': item.cancellation_requested,
+            } for item in affected_runs],
             'billing_settled': False, 'artifact_delivered': False,
             'cleanup_completed': False, 'operation_authorization_created': False,
         })
@@ -754,7 +854,16 @@ class ExecutionLifecycleStore:
             _, work_orders, runs, receipts, claimed_identities, history_refs, last_issued_at = self._history(db)
             if command.request in receipts:
                 existing = receipts[command.request]
-                _require(existing.command == command, 'execution-request-conflict')
+                _require(
+                    existing.command == command and existing.authorization == authorization.reference,
+                    'execution-request-conflict',
+                )
+                replay_access_refs = tuple(_references(_access_records(frames)))
+                _require(
+                    not any(ref.owner == BP01_OWNER and ref.identity in claimed_identities
+                            for ref in replay_access_refs),
+                    'execution-output-identity-conflict',
+                )
                 problem = _frame_consistency_problem(
                     frames, (*history_refs, command, authorization, lineage_ref, *extra_records),
                     now=now, prefix='execution',

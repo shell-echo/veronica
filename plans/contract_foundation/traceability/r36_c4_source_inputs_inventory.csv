@@ -1,4 +1,5 @@
 module,tier,route_buckets,prod_py_count,test_py_count,internal_deps,summary
+admission_r36,r36_canonical,B02,1,1,capability_grant_r36;contract_subject_r36;evidence_trust_r36;execution_lifecycle_r36;shared_store_r36;technical_accounting_r36,r36 BP03 WorkOrderAdmissionStore (WorkOrder admission & revocation)
 approval_use_r36,r36_canonical,B03,11,10,shared_store_r36,BP03 Operation Authorization allocation & approval-use reservation store
 artifact_eligibility_r36,r36_canonical,B10;B14,1,1,contract_subject_r36;evidence_trust_r36;technical_accounting_r36,BP03R3 ArtifactScanStore & BP02 ArtifactEligibilityStore
 assessment_environment,r34_superseded_reference,B19,4,7,,Superseded by assessment_environment_r36; retained read-only

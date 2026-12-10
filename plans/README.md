@@ -1,5 +1,8 @@
 # 实施切片计划索引
 
+[CT581 C4 B02 BP03 `WorkOrderAdmissionStore`（`admission_r36`）与首个业务闭环前置链贯通](CT581_R36_C4_BP03_WORKORDER_ADMISSION_STORE.md)
+`in_progress`（阶段 C→D / C4 B02 补齐）。建 BP03 `WorkOrderAdmissionStore`（迁移 `admission_v1`），端到端串联 `Admission → TwoTierGrant → ExecutionLifecycle` 首个业务闭环前置链。
+
 [CT580 C4 全仓 18 个规范 `*_r36` 包 SQLite 事务层 100% 统一与裸事务禁止护栏（收尾 F-12）](CT580_R36_C4_COMPLETE_SQLITE_TX_UNIFICATION.md)
 `accepted`（阶段 C / C4 结构收债收尾）。迁移剩余 6 个 `r36_canonical` SQLite 模块至 `shared_store_r36.sqlite_tx`（支持自定义 `error_factory` 保留 `ReservationRejected`/`s.Rejection`），固化全仓 18 个规范 `*_r36` 包零裸写 `BEGIN` AST 护栏；双版 Python 实跑全绿，独立终审 P1/P2=0/0。
 

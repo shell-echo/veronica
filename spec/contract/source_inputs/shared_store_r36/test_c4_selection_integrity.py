@@ -110,7 +110,7 @@ class C4SelectionIntegrityTest(unittest.TestCase):
 
         canonical_r36 = {name for name, tier in tiers.items() if tier == 'r36_canonical'}
         non_canonical = set(actual_srcs) - canonical_r36
-        self.assertEqual(len(canonical_r36), 18)
+        self.assertEqual(len(canonical_r36), 19)
 
         pkg_set = set(actual_srcs)
         for row in rows:

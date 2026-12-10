@@ -11,23 +11,23 @@
 
 | C4 状态 | 数量 | 口径说明 |
 |---|---:|---|
-| `migrated_r36_core` | 28 | 已在 `spec/contract/source_inputs/*_r36` 中具备独立 r36 核心实现或本地 SQLite 权威存储 |
+| `migrated_r36_core` | 29 | 已在 `spec/contract/source_inputs/*_r36` 中具备独立 r36 核心实现或本地 SQLite 权威存储 |
 | `migrated_r36_partial` | 28 | 已由现行 `*_r36` 模块覆盖基础/核心子集，仍有特定跨 owner 边或后继能力待补齐 |
-| `pending_c4_r36_migration` | 45 | 尚未建立对应的规范 `*_r36` 模块，须在 C4/C5 前按原 owner 显式完成 r36 迁移（禁止别名重标旧通过） |
+| `pending_c4_r36_migration` | 44 | 尚未建立对应的规范 `*_r36` 模块，须在 C4/C5 前按原 owner 显式完成 r36 迁移（禁止别名重标旧通过） |
 | `reference_only` | 7 | C1 核定为 `验证参考`，不作为规范 producer，`selected_r36_module` 强制为空 |
 | `excluded` | 2 | C1 核定为 `排除`（`contract_composition_v1`、`proof_history_capacity_v1`），原目录保留只读，`selected_r36_module` 强制为空 |
 | **合计** | **110** | 与 `CANDIDATE_DISPOSITION.md`（`选用改编 55 / 归并 46 / 验证参考 7 / 排除 2`）双向 100% 一致 |
 
-### 1.2 `spec/contract/source_inputs/` 27 个目录分层清单
+### 1.2 `spec/contract/source_inputs/` 28 个目录分层清单
 完整逐行清单见 [r36_c4_source_inputs_inventory.csv](traceability/r36_c4_source_inputs_inventory.csv)：
 
 | 分层 (`tier`) | 数量 | 目录列表 |
 |---|---:|---|
-| `r36_canonical` | 18 | `approval_use_r36`, `artifact_eligibility_r36`, `assessment_environment_r36`, `capability_grant_r36`, `capacity_r36`, `contract_subject_r36`, `credential_r36`, `dispatch_r36`, `evidence_trust_r36`, `execution_lifecycle_r36`, `memory_r36`, `provider_convergence_r36`, `provider_r36`, `resource_cleanup_r36`, `shared_store_r36`, `technical_accounting_r36`, `witness_scenario_r36`, `workspace_writer_r36` |
+| `r36_canonical` | 19 | `admission_r36`, `approval_use_r36`, `artifact_eligibility_r36`, `assessment_environment_r36`, `capability_grant_r36`, `capacity_r36`, `contract_subject_r36`, `credential_r36`, `dispatch_r36`, `evidence_trust_r36`, `execution_lifecycle_r36`, `memory_r36`, `provider_convergence_r36`, `provider_r36`, `resource_cleanup_r36`, `shared_store_r36`, `technical_accounting_r36`, `witness_scenario_r36`, `workspace_writer_r36` |
 | `r36_superseded_reference` | 1 | `scenario_exact_selection`（早期 CT317 r36 子集，已被 `witness_scenario_r36` 承接，只读保留） |
 | `r34_superseded_reference` | 3 | `assessment_environment`、`capability_grant`、`witness_branch_design`（分别已被 `assessment_environment_r36`、`capability_grant_r36`、`witness_scenario_r36` 取代，只读保留） |
 | `r34_unique_pending_r36_upgrade` | 5 | `commissioning_mandate`（B01）、`oad_local_disposition`（B03）、`operation_payload_binding`（B03/B13）、`projection_classification_binding`（B13）、`service_account_mapping`（B01）——尚无替代 `*_r36` 模块，待后续 C4 切片显式升级至 r36 |
-| **合计** | **27** | AST 校验确认：全部 18 个 `r36_canonical` 包对旧目录零反向导入，全仓 `source_inputs/` 对 `candidates/` 零导入，且 18 个 `r36_canonical` 包零 Python 3.10+ 语法不兼容 |
+| **合计** | **28** | AST 校验确认：全部 19 个 `r36_canonical` 包对旧目录零反向导入、零裸写 `BEGIN` 事务，全仓 `source_inputs/` 对 `candidates/` 零导入，且 19 个 `r36_canonical` 包零 Python 3.10+ 语法不兼容 |
 
 ## 2. `B00–B20` 唯一现行实现覆盖矩阵与剩余 C4 缺口
 
@@ -35,7 +35,7 @@
 |---|---:|---|---|
 | `B00` | 6（5 选 + 1 验） | `shared_store_r36`（基础设施） | 缺独立 B00 r36 规范身份/lineage/surface/applicability/composition 包（5 项 `pending`） |
 | `B01` | 0 | 无（旧 r34：`commissioning_mandate`, `service_account_mapping`） | 需将 2 个 r34 B01 模块升级/迁移至 r36 规范边界 |
-| `B02` | 1（1 选） | 无 | 缺 BP03 Admission Authority r36 独立存储（`admission_v1` `pending`） |
+| `B02` | 1（1 选） | `admission_r36` | BP03 `WorkOrderAdmissionStore` 已覆盖（CT581），并已与 `capability_grant_r36` / `execution_lifecycle_r36` 端到端贯通 |
 | `B03` | 3（3 选） | `capability_grant_r36`, `approval_use_r36`, `credential_r36` | 核心已覆盖；`credential_r36` 耐久存储与 `oad_local_disposition` 归并待收口 |
 | `B04` | 15（1 选 + 12 归 + 2 验） | `execution_lifecycle_r36`, `workspace_writer_r36` | 核心生命周期/取消/终态已覆盖；父子结果 continuation 与 B15 fence 证据衔接待补齐 |
 | `B05` | 10（1 选 + 9 归） | `workspace_writer_r36` | Workspace 3 项已覆盖；通用 Context/History cut 发行 7 项 `pending` |

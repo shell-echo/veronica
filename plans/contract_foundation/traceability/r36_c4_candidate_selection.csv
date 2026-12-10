@@ -1,6 +1,6 @@
 candidate,c1_disposition,target_bucket,legacy_input_code,c4_status,selected_r36_module,notes
 accounting_application_v1,选用改编,B12,P27,migrated_r36_core,technical_accounting_r36,r36 BP04 atomic accounting application authorization boundary
-admission_v1,选用改编,B02,P27,pending_c4_r36_migration,,No canonical r36 source_inputs module yet; pending C4 migration before C5
+admission_v1,选用改编,B02,P27,migrated_r36_core,admission_r36,r36 BP03 WorkOrderAdmissionStore SQLite store (CT581)
 applicability_v1,选用改编,B00,P26,pending_c4_r36_migration,,No canonical r36 source_inputs module yet; pending C4 migration before C5
 approval_v1,选用改编,B03,P27,migrated_r36_core,approval_use_r36,r36 approval-use allocation & reservation store
 artifact_scan_v1,选用改编,B14,P27,migrated_r36_core,artifact_eligibility_r36,r36 BP03R3 ArtifactScanStore SQLite store

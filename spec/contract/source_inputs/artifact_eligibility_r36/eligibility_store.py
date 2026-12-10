@@ -63,6 +63,19 @@ class ActionAuthorization:
     outcome: str
 
 
+@dataclass(frozen=True)
+class DataHandlingDecisionRecord:
+    reference: Ref
+    authority: Ref
+    artifact_revision: Ref
+    action_purpose: str
+    scan_decision: Ref
+    lineage: AccountingLineage
+    outcome: str
+    observed_at: int
+    expires_at: int
+
+
 def _action_auth_valid(auth, format_tag, allowed_outcomes=('allowed',)):
     return (
         type(auth) is ActionAuthorization
@@ -72,6 +85,20 @@ def _action_auth_valid(auth, format_tag, allowed_outcomes=('allowed',)):
         and _window(auth.observed_at, auth.expires_at)
         and auth.outcome in allowed_outcomes
         and auth.reference.digest == content_digest(auth, format_tag)
+    )
+
+
+def _data_handling_valid(record):
+    return (
+        type(record) is DataHandlingDecisionRecord
+        and owner_ref(record.reference, BP03R2_OWNER)
+        and owner_ref(record.authority, BP03R2_OWNER)
+        and _ref(record.artifact_revision) and _token(record.action_purpose)
+        and owner_ref(record.scan_decision, SCAN_OWNER)
+        and lineage_valid(record.lineage)
+        and record.outcome in ('allowed', 'denied', 'unresolved')
+        and _window(record.observed_at, record.expires_at)
+        and record.reference.digest == content_digest(record, ELIGIBILITY_FORMAT)
     )
 
 
@@ -115,6 +142,8 @@ class ArtifactScanCommand:
 class ArtifactScanRecord:
     reference: Ref
     decision_identity: str
+    previous: Optional[Ref]
+    command: Ref
     artifact_revision: Ref
     content_digest: str
     byte_length: int
@@ -150,6 +179,20 @@ def scan_digest(record):
     return content_digest(record, SCAN_FORMAT)
 
 
+def _scan_record_payload(record):
+    return {
+        'entity': 'ArtifactScanDecision', 'identity': record.decision_identity,
+        'previous': None if record.previous is None else asdict(record.previous),
+        'artifact_revision': asdict(record.artifact_revision), 'content_digest': record.content_digest,
+        'byte_length': record.byte_length, 'representation': record.representation,
+        'closure_digest': record.closure_digest, 'scan_purpose': record.scan_purpose,
+        'policy_revision': asdict(record.policy_revision), 'rule_set_revision': asdict(record.rule_set_revision),
+        'profile_revision': asdict(record.profile_revision), 'outcome': record.outcome,
+        'valid_from': record.valid_from, 'valid_until': record.valid_until,
+        'lineage': asdict(record.lineage), 'command': asdict(record.command),
+    }
+
+
 def _scan_cmd_valid(cmd):
     if type(cmd) is not ArtifactScanCommand:
         return False
@@ -173,10 +216,13 @@ def _scan_cmd_valid(cmd):
 
 
 def _scan_record_valid(record):
-    return (
-        type(record) is ArtifactScanRecord
-        and owner_ref(record.reference, SCAN_OWNER)
+    if type(record) is not ArtifactScanRecord:
+        return False
+    ok = (
+        owner_ref(record.reference, SCAN_OWNER)
         and _token(record.decision_identity) and record.reference.identity == record.decision_identity
+        and (record.previous is None or owner_ref(record.previous, SCAN_OWNER))
+        and owner_ref(record.command, SCAN_OWNER)
         and _ref(record.artifact_revision) and _token(record.content_digest)
         and is_int(record.byte_length) and record.byte_length >= 0
         and _token(record.representation) and _token(record.closure_digest) and _token(record.scan_purpose)
@@ -184,6 +230,7 @@ def _scan_record_valid(record):
         and record.outcome in SCAN_OUTCOMES and _window(record.valid_from, record.valid_until)
         and lineage_valid(record.lineage)
     )
+    return ok and record.reference.digest == digest_bytes(_canonical(_scan_record_payload(record)))
 
 
 def _encode_scan(cmd, auth):
@@ -240,7 +287,7 @@ class ArtifactScanStore:
     def _apply_step(cmd, auth, raw, current_by_artifact, claimed_identities, last_issued_at):
         _require(last_issued_at is None or last_issued_at <= cmd.issued_at, 'scan-time-regression')
         _require(cmd.reference.identity not in claimed_identities, 'scan-identity-claimed')
-        art_key = cmd.artifact_revision.identity
+        art_key = cmd.artifact_revision
         prev = current_by_artifact.get(art_key)
         if cmd.expected_previous is None:
             _require(prev is None, 'scan-slot-occupied')
@@ -257,26 +304,20 @@ class ArtifactScanStore:
             _require(
                 cmd.coverage_complete is True and not cmd.has_unresolved_region
                 and not cmd.has_attestation_mismatch and not cmd.timed_out
-                and cmd.issued_at < cmd.valid_until,
+                and cmd.valid_from <= cmd.issued_at < cmd.valid_until,
                 'scan-insufficient-evidence-for-pass',
             )
 
-        rec_ref = state_ref(SCAN_OWNER, cmd.decision_identity, rev, {
-            'entity': 'ArtifactScanDecision', 'identity': cmd.decision_identity,
-            'previous': None if prev is None else asdict(prev.reference),
-            'artifact_revision': asdict(cmd.artifact_revision), 'content_digest': cmd.content_digest,
-            'byte_length': cmd.byte_length, 'representation': cmd.representation,
-            'closure_digest': cmd.closure_digest, 'scan_purpose': cmd.scan_purpose,
-            'policy_revision': asdict(cmd.policy_revision), 'rule_set_revision': asdict(cmd.rule_set_revision),
-            'profile_revision': asdict(cmd.profile_revision), 'outcome': cmd.outcome,
-            'valid_from': cmd.valid_from, 'valid_until': cmd.valid_until, 'command': asdict(cmd.reference),
-        })
-        record = ArtifactScanRecord(
-            rec_ref, cmd.decision_identity, cmd.artifact_revision, cmd.content_digest,
+        prev_ref = None if prev is None else prev.reference
+        draft = ArtifactScanRecord(
+            Ref(SCAN_OWNER, cmd.decision_identity, str(rev), 'sha256:' + '0' * 64),
+            cmd.decision_identity, prev_ref, cmd.reference, cmd.artifact_revision, cmd.content_digest,
             cmd.byte_length, cmd.representation, cmd.closure_digest, cmd.scan_purpose,
             cmd.policy_revision, cmd.rule_set_revision, cmd.profile_revision,
             cmd.outcome, cmd.valid_from, cmd.valid_until, cmd.lineage,
         )
+        rec_ref = state_ref(SCAN_OWNER, cmd.decision_identity, rev, _scan_record_payload(draft))
+        record = replace(draft, reference=rec_ref)
         current_by_artifact[art_key] = record
         claimed_identities.add(cmd.reference.identity)
         if prev is None:
@@ -368,7 +409,10 @@ class ArtifactScanStore:
             if cmd.expected_previous is None:
                 outputs.add(cmd.decision_identity)
             existing_refs = tuple(_references((
-                cmd.scope, cmd.authority, cmd.lineage, authorization.reference,
+                cmd.scope, cmd.authority, cmd.lineage, cmd.artifact_revision, cmd.policy_revision,
+                cmd.rule_set_revision, cmd.profile_revision, cmd.scanner_attestation,
+                cmd.upstream_content_safety, cmd.upstream_interpretation_safety,
+                cmd.upstream_bp03r2_predicates, authorization.reference,
                 authorization.issuer, lineage_ref, _access_records(frames),
             )))
             _require(not any(ref.owner == SCAN_OWNER and ref.identity in outputs for ref in existing_refs),
@@ -386,9 +430,9 @@ class ArtifactScanStore:
             _require(stored == receipt and len(written) == sequence, 'scan-commit-integrity')
             return receipt
 
-    def read_current(self, *, artifact_identity, expected, frame, reader, lineage_ref, now, verify):
+    def read_current(self, *, artifact_revision, expected, frame, reader, lineage_ref, now, verify):
         _require(
-            _token(artifact_identity) and owner_ref(expected, SCAN_OWNER)
+            _ref(artifact_revision) and owner_ref(expected, SCAN_OWNER)
             and _ref(reader) and _ref(lineage_ref) and _tick(now),
             'scan-read-selection',
         )
@@ -400,7 +444,7 @@ class ArtifactScanStore:
         )
         with open_sqlite_tx(self._uri, reason_prefix='scan') as db:
             _, current_by_artifact, _, _, history_refs, _ = self._history(db)
-            record = current_by_artifact.get(artifact_identity)
+            record = current_by_artifact.get(artifact_revision)
             _require(record is not None and record.reference == expected, 'scan-read-current')
             problem = _frame_consistency_problem((frame,), history_refs, now=now, prefix='scan-read')
             _require(problem is None, problem)
@@ -451,7 +495,6 @@ class EvaluateArtifactEligibilityCommand:
     required_profile_revision: Ref
     scan_decision: Ref
     data_handling_decision: Ref
-    data_handling_outcome: str
     outcome: str
     expected_previous: Optional[Ref]
     reason: str
@@ -503,7 +546,6 @@ def _elig_cmd_valid(cmd):
         and _ref(cmd.required_policy_revision) and _ref(cmd.required_rule_set_revision)
         and _ref(cmd.required_profile_revision) and owner_ref(cmd.scan_decision, SCAN_OWNER)
         and owner_ref(cmd.data_handling_decision, BP03R2_OWNER)
-        and cmd.data_handling_outcome in ('allowed', 'denied', 'unresolved')
         and cmd.outcome in ELIGIBILITY_OUTCOMES
         and (cmd.expected_previous is None or owner_ref(cmd.expected_previous, ELIGIBILITY_OWNER))
         and _token(cmd.reason) and _token(cmd.request) and _tick(cmd.issued_at)
@@ -540,10 +582,11 @@ def _decode_elig(raw):
 class ArtifactEligibilityStore:
     """BP02 Artifact Eligibility Authority independent local SQLite store."""
 
-    def __init__(self, path, *, scope, authority, scan_authority, lineage, create=False):
+    def __init__(self, path, *, scope, authority, scan_authority, data_handling_authority, lineage, create=False):
         _require(
             _ref(scope) and owner_ref(authority, ELIGIBILITY_OWNER)
             and owner_ref(scan_authority, SCAN_OWNER)
+            and owner_ref(data_handling_authority, BP03R2_OWNER)
             and lineage_valid(lineage) and type(create) is bool,
             'eligibility-store-input',
         )
@@ -551,10 +594,12 @@ class ArtifactEligibilityStore:
         self._scope = scope
         self._authority = authority
         self._scan_authority = scan_authority
+        self._data_handling_authority = data_handling_authority
         self._lineage = lineage
         self._binding = _canonical({
             'format': ELIGIBILITY_FORMAT, 'scope': asdict(scope), 'authority': asdict(authority),
-            'scan_authority': asdict(scan_authority), 'lineage': asdict(lineage),
+            'scan_authority': asdict(scan_authority),
+            'data_handling_authority': asdict(data_handling_authority), 'lineage': asdict(lineage),
         })
         with open_sqlite_tx(self._uri, write=create, create=create, reason_prefix='eligibility') as db:
             if create:
@@ -570,7 +615,7 @@ class ArtifactEligibilityStore:
     def _apply_step(cmd, auth, raw, current_by_artifact, claimed_identities, last_issued_at):
         _require(last_issued_at is None or last_issued_at <= cmd.issued_at, 'eligibility-time-regression')
         _require(cmd.reference.identity not in claimed_identities, 'eligibility-identity-claimed')
-        art_key = cmd.artifact_revision.identity
+        art_key = cmd.artifact_revision
         prev = current_by_artifact.get(art_key)
         if cmd.expected_previous is None:
             _require(prev is None, 'eligibility-slot-occupied')
@@ -583,9 +628,6 @@ class ArtifactEligibilityStore:
             _require(prev.eligibility_identity == cmd.eligibility_identity, 'eligibility-identity-mismatch')
             rev = next_rev(prev.reference)
 
-        if cmd.outcome == 'eligible':
-            _require(cmd.data_handling_outcome == 'allowed', 'eligibility-data-handling-denied')
-
         rec_ref = state_ref(ELIGIBILITY_OWNER, cmd.eligibility_identity, rev, {
             'entity': 'ArtifactEligibilityDecision', 'identity': cmd.eligibility_identity,
             'previous': None if prev is None else asdict(prev.reference),
@@ -593,7 +635,7 @@ class ArtifactEligibilityStore:
             'scan_decision': asdict(cmd.scan_decision),
             'data_handling_decision': asdict(cmd.data_handling_decision),
             'operation_authorization': asdict(auth),
-            'outcome': cmd.outcome, 'command': asdict(cmd.reference),
+            'outcome': cmd.outcome, 'lineage': asdict(cmd.lineage), 'command': asdict(cmd.reference),
         })
         record = ArtifactEligibilityRecord(
             rec_ref, cmd.eligibility_identity, cmd.artifact_revision, cmd.action_purpose,
@@ -642,7 +684,8 @@ class ArtifactEligibilityStore:
         _require(binding_row[1:] == (len(events), head.reference.digest if head else None), 'eligibility-store-head')
         return head, current_by_artifact, receipts, claimed_identities, history_refs, last_issued_at
 
-    def _verify_scan_for_eligibility(self, cmd, scan_record, scan_frame, lineage_ref, now, verify):
+    def _verify_upstream_predicates(self, cmd, scan_record, scan_frame, data_handling_record,
+                                    data_handling_frame, lineage_ref, now, verify):
         _require(
             _scan_record_valid(scan_record) and scan_record.reference == cmd.scan_decision,
             'eligibility-scan-selection',
@@ -652,6 +695,18 @@ class ArtifactEligibilityStore:
             policy=self._authority, subject=self._scope, execution=cmd.reference,
             reader=self._authority, lineage=lineage_ref, now=now, purpose=ELIGIBILITY_EVAL_PURPOSE,
             verify=verify, reason='eligibility-scan-proof',
+        )
+        _require(
+            _data_handling_valid(data_handling_record)
+            and data_handling_record.reference == cmd.data_handling_decision
+            and data_handling_record.authority == self._data_handling_authority,
+            'eligibility-data-handling-selection',
+        )
+        verify_protected_frame(
+            data_handling_frame, data_handling_record.reference, 'data-handling-decision',
+            self._data_handling_authority, policy=self._authority, subject=self._scope,
+            execution=cmd.reference, reader=self._authority, lineage=lineage_ref, now=now,
+            purpose=ELIGIBILITY_EVAL_PURPOSE, verify=verify, reason='eligibility-data-handling-proof',
         )
         if cmd.outcome == 'eligible':
             _require(scan_record.lineage == self._lineage, 'eligibility-lineage-mismatch')
@@ -670,9 +725,20 @@ class ArtifactEligibilityStore:
                 'eligibility-policy-drift',
             )
             _require(scan_record.valid_from <= now < scan_record.valid_until, 'eligibility-scan-expired')
+            _require(data_handling_record.lineage == self._lineage, 'eligibility-lineage-mismatch')
+            _require(
+                data_handling_record.artifact_revision == cmd.artifact_revision
+                and data_handling_record.action_purpose == cmd.action_purpose
+                and data_handling_record.scan_decision == cmd.scan_decision,
+                'eligibility-data-handling-mismatch',
+            )
+            _require(data_handling_record.observed_at <= now < data_handling_record.expires_at,
+                     'eligibility-data-handling-expired')
+            _require(data_handling_record.outcome == 'allowed', 'eligibility-data-handling-denied')
 
-    def evaluate_eligibility(self, *, selected, observed, scan_record, scan_frame, authorization, auth_frame,
-                             lineage_ref, now, verify):
+    def evaluate_eligibility(self, *, selected, observed, scan_record, scan_frame,
+                             data_handling_record, data_handling_frame,
+                             authorization, auth_frame, lineage_ref, now, verify):
         self._check_scope(selected)
         self._check_scope(observed)
         cmd = observed
@@ -692,8 +758,10 @@ class ArtifactEligibilityStore:
             reader=self._authority, lineage=lineage_ref, now=now, purpose=ELIGIBILITY_EVAL_PURPOSE,
             verify=verify, reason='eligibility-auth-proof',
         )
-        self._verify_scan_for_eligibility(cmd, scan_record, scan_frame, lineage_ref, now, verify)
-        frames = (auth_frame, scan_frame)
+        self._verify_upstream_predicates(
+            cmd, scan_record, scan_frame, data_handling_record, data_handling_frame, lineage_ref, now, verify,
+        )
+        frames = (auth_frame, scan_frame, data_handling_frame)
         with open_sqlite_tx(self._uri, write=True, reason_prefix='eligibility') as db:
             _, current_by_artifact, receipts, claimed_identities, history_refs, last_issued_at = self._history(db)
             if cmd.request in receipts:
@@ -709,7 +777,7 @@ class ArtifactEligibilityStore:
                     'eligibility-output-identity-conflict',
                 )
                 problem = _frame_consistency_problem(
-                    frames, (*history_refs, cmd, authorization, scan_record, lineage_ref),
+                    frames, (*history_refs, cmd, authorization, scan_record, data_handling_record, lineage_ref),
                     now=now, prefix='eligibility',
                 )
                 _require(problem is None, problem)
@@ -724,8 +792,10 @@ class ArtifactEligibilityStore:
             if cmd.expected_previous is None:
                 outputs.add(cmd.eligibility_identity)
             existing_refs = tuple(_references((
-                cmd.scope, cmd.authority, cmd.lineage, authorization.reference,
-                authorization.issuer, scan_record, lineage_ref, _access_records(frames),
+                cmd.scope, cmd.authority, cmd.lineage, cmd.artifact_revision,
+                cmd.required_policy_revision, cmd.required_rule_set_revision, cmd.required_profile_revision,
+                cmd.scan_decision, cmd.data_handling_decision, authorization.reference,
+                authorization.issuer, scan_record, data_handling_record, lineage_ref, _access_records(frames),
             )))
             _require(not any(ref.owner == ELIGIBILITY_OWNER and ref.identity in outputs for ref in existing_refs),
                      'eligibility-output-identity-conflict')
@@ -742,9 +812,9 @@ class ArtifactEligibilityStore:
             _require(stored == receipt and len(written) == sequence, 'eligibility-commit-integrity')
             return receipt
 
-    def read_current(self, *, artifact_identity, expected, frame, reader, lineage_ref, now, verify):
+    def read_current(self, *, artifact_revision, expected, frame, reader, lineage_ref, now, verify):
         _require(
-            _token(artifact_identity) and owner_ref(expected, ELIGIBILITY_OWNER)
+            _ref(artifact_revision) and owner_ref(expected, ELIGIBILITY_OWNER)
             and _ref(reader) and _ref(lineage_ref) and _tick(now),
             'eligibility-read-selection',
         )
@@ -756,7 +826,7 @@ class ArtifactEligibilityStore:
         )
         with open_sqlite_tx(self._uri, reason_prefix='eligibility') as db:
             _, current_by_artifact, _, _, history_refs, _ = self._history(db)
-            record = current_by_artifact.get(artifact_identity)
+            record = current_by_artifact.get(artifact_revision)
             _require(record is not None and record.reference == expected, 'eligibility-read-current')
             problem = _frame_consistency_problem((frame,), history_refs, now=now, prefix='eligibility-read')
             _require(problem is None, problem)

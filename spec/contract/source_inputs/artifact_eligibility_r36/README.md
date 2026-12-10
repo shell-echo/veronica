@@ -5,17 +5,18 @@ This package models the two separate authorities defined in accepted r36
 
 - `ArtifactScanStore` (`BP03R3 Artifact Scan Authority`): records immutable
   `ArtifactScanDecision` (`passed`/`failed`/`unresolved`) under expected-absence
-  / expected-current CAS per `ArtifactRevision`. `passed` requires complete
+  / expected-current CAS per exact `ArtifactRevision` (`Ref` including
+  `owner`/`identity`/`revision`/`digest`; this bounded C3 fixture maintains one
+  active purpose head per `ArtifactRevision`). `passed` requires complete
   closure coverage, no unresolved region, no attestation mismatch, no timeout,
-  and non-expiry (F5). Receipts keep `artifact_identity_created`,
-  `promotion_created`, `eligibility_granted`, `physical_delivery_performed`,
-  and `operation_authorized` false.
+  and `valid_from <= issued_at < valid_until` (F5). `ArtifactScanRecord` carries
+  a self-verifying digest binding `lineage`, `previous`, and `command`.
 - `ArtifactEligibilityStore` (`BP02 Artifact Eligibility Authority`): consumes
-  protected `ArtifactScanRecord` proofs together with BP03R2
-  `DataHandlingDecision` and BP03 `OperationAuthorizationDecision`. `eligible`
-  enforces exact subject, content digest, byte length, representation, closure,
-  purpose, policy/rule/profile, expiry, and lineage matching (F6/F8) so a source
-  pass cannot be reused for transformed outputs or another Principal/purpose.
+  protected `ArtifactScanRecord` and BP03R2 `DataHandlingDecisionRecord` proofs
+  together with BP03 `OperationAuthorizationDecision`. `eligible` enforces exact
+  subject, content digest, byte length, representation, closure, purpose,
+  policy/rule/profile, expiry, and lineage matching (F6/F8) so a source pass
+  cannot be reused for transformed outputs or another Principal/Tenant/purpose.
 
 From `spec/contract/source_inputs`, run the tests with default optimization:
 

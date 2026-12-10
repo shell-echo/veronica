@@ -176,6 +176,7 @@ def history_cut_valid(record) -> bool:
     return (
         type(record) is HistoryCut
         and owner_ref(record.reference, CONTEXT_OWNER)
+        and record.reference.revision == '1'
         and _token(record.cut_identity)
         and record.reference.identity == record.cut_identity
         and _token(record.work_order_identity)
@@ -189,6 +190,14 @@ def history_cut_valid(record) -> bool:
 
 
 def context_revision_valid(record) -> bool:
+    rev_ok = (
+        (record.reference.revision == '1' and record.previous_ref is None)
+        or (
+            record.reference.revision != '1'
+            and owner_ref(record.previous_ref, CONTEXT_OWNER)
+            and record.previous_ref.identity == record.context_identity
+        )
+    ) if type(record) is ContextRevision and owner_ref(record.reference, CONTEXT_OWNER) else False
     return (
         type(record) is ContextRevision
         and owner_ref(record.reference, CONTEXT_OWNER)
@@ -200,7 +209,7 @@ def context_revision_valid(record) -> bool:
         and owner_ref(record.handling_ref, HANDLING_OWNER)
         and _token(record.purpose)
         and (record.history_cut_ref is None or owner_ref(record.history_cut_ref, CONTEXT_OWNER))
-        and (record.previous_ref is None or owner_ref(record.previous_ref, CONTEXT_OWNER))
+        and rev_ok
         and owner_ref(record.source_command_ref, CONTEXT_OWNER)
         and record.reference.digest == content_digest(record, CONTEXT_FORMAT)
     )
@@ -210,6 +219,7 @@ def parent_joint_binding_valid(record) -> bool:
     return (
         type(record) is ParentJointBinding
         and owner_ref(record.reference, CONTEXT_OWNER)
+        and record.reference.revision == '1'
         and _token(record.binding_identity)
         and record.reference.identity == record.binding_identity
         and _token(record.work_order_identity)
@@ -250,7 +260,7 @@ def _context_command_valid(command) -> bool:
             and command.reference.identity != command.cut_identity
             and _canonical_ref_tuple(command.source_refs)
             and type(command.watermark_sequence) is int and command.watermark_sequence >= 1
-            and _window(command.valid_from, command.expires_at)
+            and window_active(command.valid_from, command.expires_at, command.issued_at)
         )
     elif type(command) is IssueContextRevisionCommand:
         ok = (
@@ -396,6 +406,7 @@ class ContextHistoryStore:
                     and cut.work_order_identity == command.work_order_identity,
                     'context-cut-not-found-or-cross-work-order',
                 )
+                _require(window_active(cut.valid_from, cut.expires_at, command.issued_at), 'context-cut-window-inactive')
             existing = contexts.get(command.context_identity)
             if command.expected_previous is None:
                 _require(
@@ -444,6 +455,7 @@ class ContextHistoryStore:
                 and cut.work_order_identity == command.work_order_identity,
                 'context-parent-cut-invalid',
             )
+            _require(window_active(cut.valid_from, cut.expires_at, command.issued_at), 'context-cut-window-inactive')
             entity = seal_record(ParentJointBinding(
                 reference=Ref(CONTEXT_OWNER, command.binding_identity, '1', 'sha256:' + ('0' * 64)),
                 binding_identity=command.binding_identity,

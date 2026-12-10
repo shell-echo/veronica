@@ -357,6 +357,98 @@ class ContextHistoryStoreTest(unittest.TestCase):
                 scope=self.scope, authority=self.ctx_auth, lineage=self.lineage, create=False,
             )
 
+    def test_review_regressions_p2_p3_expired_cut_and_validator_guards(self):
+        # P3-1: Cannot issue an already-expired HistoryCut at issued_at
+        expired_at_issue = dc.seal_record(cs.IssueHistoryCutCommand(
+            ref(cs.CONTEXT_OWNER, 'cmd-cut-already-exp'), self.scope, self.ctx_auth, self.lineage,
+            'wo-1', 'cut-already-exp', (ref('BP01 Execution Authority', 'ev-1'),), 1, 10, 50,
+            'req-cut-already-exp', 60,
+        ), cs.CONTEXT_FORMAT)
+        self.assertFalse(cs._context_command_valid(expired_at_issue))
+
+        # Issue valid cut [10, 50) at now=12, and valid context at now=14
+        c_cut = dc.seal_record(cs.IssueHistoryCutCommand(
+            ref(cs.CONTEXT_OWNER, 'cmd-cut-exp'), self.scope, self.ctx_auth, self.lineage,
+            'wo-1', 'cut-exp', (ref('BP01 Execution Authority', 'ev-exp'),), 1, 10, 50, 'req-cut-exp', 12,
+        ), cs.CONTEXT_FORMAT)
+        a_c, f_c = self._auth(
+            cs.CONTEXT_FORMAT, 'context-authority-authorization',
+            self.ctx_auth, c_cut, cs.CUT_ISSUE_PURPOSE, 12,
+        )
+        r_cut = self.ctx_store.issue_history_cut(
+            selected=c_cut, observed=c_cut, authorization=a_c, auth_frame=f_c,
+            lineage_ref=self.lineage.principal, now=12, verify=self.verify,
+        )
+        h_ok = self._issue_handling('dh-exp-1', self.content_ref_1, now=12)
+        c_ctx_ok = dc.seal_record(cs.IssueContextRevisionCommand(
+            ref(cs.CONTEXT_OWNER, 'cmd-ctx-valid'), self.scope, self.ctx_auth, self.lineage,
+            'wo-1', 'ctx-valid', self.content_ref_1, h_ok.reference, 'context_bind',
+            r_cut.entity.reference, None, 'req-ctx-valid', 14,
+        ), cs.CONTEXT_FORMAT)
+        a_co, f_co = self._auth(
+            cs.CONTEXT_FORMAT, 'context-authority-authorization',
+            self.ctx_auth, c_ctx_ok, cs.CONTEXT_ISSUE_PURPOSE, 14,
+        )
+        hf_co = self._frame(
+            h_ok.reference, 'data-handling-decision-current', self.handling_auth,
+            policy_ref=self.ctx_auth, execution=c_ctx_ok.reference,
+            reader=self.ctx_auth, lineage=self.lineage.principal, purpose=cs.CONTEXT_ISSUE_PURPOSE, now=14,
+        )
+        r_ctx = self.ctx_store.issue_context_revision(
+            selected=c_ctx_ok, observed=c_ctx_ok, handling=h_ok, handling_authority=self.handling_auth,
+            handling_frame=hf_co, authorization=a_co, auth_frame=f_co,
+            lineage_ref=self.lineage.principal, now=14, verify=self.verify,
+        )
+
+        # P2-1: Referencing expired HistoryCut [10, 50) at now=60 in IssueContextRevisionCommand rejected
+        c_ctx_exp = dc.seal_record(cs.IssueContextRevisionCommand(
+            ref(cs.CONTEXT_OWNER, 'cmd-ctx-expcut'), self.scope, self.ctx_auth, self.lineage,
+            'wo-1', 'ctx-expcut', self.content_ref_1, h_ok.reference, 'context_bind',
+            r_cut.entity.reference, None, 'req-ctx-expcut', 60,
+        ), cs.CONTEXT_FORMAT)
+        a_ce, f_ce = self._auth(
+            cs.CONTEXT_FORMAT, 'context-authority-authorization',
+            self.ctx_auth, c_ctx_exp, cs.CONTEXT_ISSUE_PURPOSE, 60,
+        )
+        hf_ce = self._frame(
+            h_ok.reference, 'data-handling-decision-current', self.handling_auth,
+            policy_ref=self.ctx_auth, execution=c_ctx_exp.reference,
+            reader=self.ctx_auth, lineage=self.lineage.principal, purpose=cs.CONTEXT_ISSUE_PURPOSE, now=60,
+        )
+        with self.assertRaisesRegex(ValueError, 'context-cut-window-inactive'):
+            self.ctx_store.issue_context_revision(
+                selected=c_ctx_exp, observed=c_ctx_exp, handling=h_ok, handling_authority=self.handling_auth,
+                handling_frame=hf_ce, authorization=a_ce, auth_frame=f_ce,
+                lineage_ref=self.lineage.principal, now=60, verify=self.verify,
+            )
+
+        # P2-1: Referencing expired HistoryCut [10, 50) at now=61 in BindParentJointSourceCommand rejected
+        c_bind_exp = dc.seal_record(cs.BindParentJointSourceCommand(
+            ref(cs.CONTEXT_OWNER, 'cmd-bind-expcut'), self.scope, self.ctx_auth, self.lineage,
+            'wo-1', 'pjb-expcut', self.parent_run, self.child_run,
+            r_ctx.entity.reference, r_cut.entity.reference, self.ws_assign_ref,
+            'req-bind-expcut', 61,
+        ), cs.CONTEXT_FORMAT)
+        a_be, f_be = self._auth(
+            cs.CONTEXT_FORMAT, 'context-authority-authorization',
+            self.ctx_auth, c_bind_exp, cs.PARENT_BIND_PURPOSE, 61,
+        )
+        with self.assertRaisesRegex(ValueError, 'context-cut-window-inactive'):
+            self.ctx_store.bind_parent_joint_source(
+                selected=c_bind_exp, observed=c_bind_exp, authorization=a_be, auth_frame=f_be,
+                lineage_ref=self.lineage.principal, now=61, verify=self.verify,
+            )
+
+        # P3-2: Standalone validators reject mismatched revision / previous_ref
+        bad_cut = dc.seal_record(replace(
+            r_cut.entity, reference=replace(r_cut.entity.reference, revision='2'),
+        ), cs.CONTEXT_FORMAT)
+        self.assertFalse(cs.history_cut_valid(bad_cut))
+        bad_ctx = dc.seal_record(replace(
+            r_ctx.entity, reference=replace(r_ctx.entity.reference, revision='2'), previous_ref=None,
+        ), cs.CONTEXT_FORMAT)
+        self.assertFalse(cs.context_revision_valid(bad_ctx))
+
 
 if __name__ == '__main__':
     unittest.main()

@@ -1,7 +1,7 @@
 # 实施切片计划索引
 
 [CT585 C6 大包按模块并发分片执行与清零 `conformance_failed_packages:1`](CT585_R36_C6_SHARDED_CONFORMANCE_AND_ZERO_FAIL.md)
-`in_progress`（阶段 D / C6 性能收口与阻断 #1 清零）。支持顶层多模块并发分片执行以消除 `contract_subject_r36` 超时，吸收 CT584 两项 P3 并刷新全 20 包基线。
+`accepted`（阶段 D / C6 性能收口与阻断 #1 清零）。支持顶层多模块并发分片，实跑全 20 包达成 **18 `passed`（1,046 测试）/ 0 `failed` / 2 `blocked`（77 测试，总计 1,123）**，C7 阻断由 6 降至 5；双版 Python 19/19 OK，独立首审 P1/P2=0/0。
 
 [CT584 C7 `ContractArtifactGate` 预检评估器与全 20 包 C6 实跑基线报告](CT584_R36_C7_GATE_PREFLIGHT_AND_FULL_C6_BASELINE.md)
 `accepted`（阶段 D / C7 预检桥接与 C6 全量基线）。新增 `gate_preflight.py` 桥接 C5/C6 证据并生成全 20 包 C6 基线（`17 passed / 2 blocked / 1 timeout`，878 测试，6 项显式 C7 阻断）；双版 Python 18/18 OK，独立首审 P1/P2=0/0。

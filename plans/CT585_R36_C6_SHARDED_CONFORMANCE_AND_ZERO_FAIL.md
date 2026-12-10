@@ -1,6 +1,6 @@
 # CT585 C6 大包按模块并发分片执行与清零 `conformance_failed_packages:1`
 
-`in_progress`（阶段 D / C6 性能收口与阻断 #1 清零）。承接 [CT584 C7 预检与全 20 包基线](CT584_R36_C7_GATE_PREFLIGHT_AND_FULL_C6_BASELINE.md)，为 `conformance_runner.py` 增加 `top_level` 多测试模块并发分片执行能力（每模块独立 `-B` 子进程，确定性归并计数与状态），解决 `contract_subject_r36`（26 个测试模块）单进程串行超时问题；同步吸收 CT584 审查留存的 2 项非阻断 P3，重新实跑全 20 包 C6 Conformance 与 C7 Gate 预检并刷新 [R36_C6_C7_PREFLIGHT_BASELINE.md](contract_foundation/R36_C6_C7_PREFLIGHT_BASELINE.md)，清零阻断项 #1（`conformance_failed_packages:1`）。
+`accepted`（阶段 D / C6 性能收口与阻断 #1 清零）。承接 [CT584 C7 预检与全 20 包基线](CT584_R36_C7_GATE_PREFLIGHT_AND_FULL_C6_BASELINE.md)，为 `conformance_runner.py` 增加 `top_level` 多测试模块并发分片执行能力（每模块独立 `-B` 子进程，确定性归并计数与状态），解决 `contract_subject_r36`（26 个测试模块）单进程串行超时问题；同步吸收 CT584 审查留存的 2 项非阻断 P3，重新实跑全 20 包 C6 Conformance 与 C7 Gate 预检并刷新 [R36_C6_C7_PREFLIGHT_BASELINE.md](contract_foundation/R36_C6_C7_PREFLIGHT_BASELINE.md)，清零阻断项 #1（`conformance_failed_packages:1`）。
 
 ## 范围与权威
 
@@ -40,6 +40,19 @@
 - **停止条件**：出现非白名单改动、`contract_subject_r36` 仍有超时或真实失败、任一受影响套件双版本回归失败或独立审查存在未关闭 P1/P2 时停止接受。
 - **Rollback**：已提交更改使用新的显式回滚提交，不重写共享历史。
 
+## 验证与审查结果
+
+- **全 20 包并发分片实跑（CPython 3.13.16，`max_workers=6`，总耗时 `2m46s`）**：
+  - `contract_subject_r36` 全部 26 个测试模块 **245/245 全绿**（彻底清零超时）；
+  - 全仓达成 **18/20 `passed`（1,046 项全绿）/ 0 `failed` / 2 `blocked_host_dependency`（77 项，总计 1,123 项测试）**；
+  - C7 `ContractArtifactGate` 显式阻断由 6 项降至 **5 项**（`conformance_failed_packages:1` 清零），实时 `manifest_digest` 与 [R36_C6_C7_PREFLIGHT_BASELINE.md](contract_foundation/R36_C6_C7_PREFLIGHT_BASELINE.md) 逐字节一致。
+- **双版本 Python 全量单测**：`contract_closure_r36`（全部 3 套件）+ `shared_store_r36`（全部 2 套件）在 CPython 3.9.6 与 3.13.16 下均 **19/19 OK**（含 CT584 留存 2 项 P3 回归负例与分片归并单测）。
+- **Git 与白名单检查**：`git diff --check` 退出码 0，全部变更严格落入 CT585 白名单。
+- **独立只读审查**：未参与实现的独立审查者审查精确候选提交 `655da027`（含独立抽检 `contract_subject_r36` 245/245 全绿），首轮即通过，结论：**PASS（P1=0、P2=0、P3=1）**。
+
 ## 偏差与剩余风险
 
-- 待实施与验收后记录。
+- **无范围偏差**。
+- **非阻断 P3 留待后续维护切片吸收**：私有辅助函数 `_aggregate_shard_results` 可在入口补充空分片/未知状态守卫（主调用路径已由 `_discover_package_commands` 与 `_classify_unittest_output` 保证不变式，本次为保持基线报告中 `manifest_digest` 与代码逐字节一致未改写源码）。
+- **C7 正式 Gate 剩余 5 项阻断**：详见 [R36_C6_C7_PREFLIGHT_BASELINE.md](contract_foundation/R36_C6_C7_PREFLIGHT_BASELINE.md#3-正式-c7-contractartifactgate-剩余-5-项阻断清零清单)。
+- **成熟度边界不变**：`ready_for_formal_gate=False`、`formal_gate_passed=False`、`contract_issued=False`，不改变 8,600 原父 `open`、原案例 `not_executed` 或 49 项新增架构要求未执行状态。

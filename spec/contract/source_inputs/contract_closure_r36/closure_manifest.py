@@ -20,7 +20,31 @@ PUBLIC_EXTENSION_STABLE_TARGETS = ()
 
 ALLOWED_EXTENSIONS = frozenset(('.py', '.json', '.md'))
 VALID_ROLES = frozenset(('implementation', 'conformance', 'schema', 'doc'))
+VALID_C4_STATUSES = frozenset((
+    'migrated_r36_core',
+    'migrated_r36_partial',
+    'pending_c4_r36_migration',
+    'reference_only',
+    'excluded',
+))
+TOP_KEYS = frozenset((
+    'format',
+    'compatibility_version',
+    'encoding_version',
+    'blueprint',
+    'application_facing_surfaces',
+    'public_extension_stable_targets',
+    'c4_migration_summary',
+    'package_count',
+    'file_count',
+    'packages',
+    'contract_issued',
+    'gate_passed',
+))
+PKG_KEYS = frozenset(('package', 'route_buckets', 'file_count', 'package_digest', 'files'))
+FILE_KEYS = frozenset(('path', 'role', 'sha256', 'length'))
 DIGEST_RE = re.compile(r'^sha256:[a-f0-9]{64}$')
+PKG_NAME_RE = re.compile(r'^[A-Za-z0-9_]+$')
 
 SOURCE_INVENTORY_REL = Path('plans/contract_foundation/traceability/r36_c4_source_inputs_inventory.csv')
 CANDIDATE_SELECTION_REL = Path('plans/contract_foundation/traceability/r36_c4_candidate_selection.csv')
@@ -53,21 +77,40 @@ def _role_for(path: Path) -> str:
     return 'implementation'
 
 
-def _load_csv_rows(path: Path, *, reason: str):
+def _ensure_safe_subpath(root: Path, rel_path: Path, *, missing_reason: str):
+    current = root
+    for part in rel_path.parts:
+        _require(part not in ('', '.', '..'), 'closure-unsafe-path')
+        current = current / part
+        if current.is_symlink():
+            raise ValueError('closure-unsafe-path')
+        _require(current.exists(), missing_reason)
+    resolved = current.resolve()
+    try:
+        resolved.relative_to(root)
+    except ValueError as error:
+        raise ValueError('closure-unsafe-path') from error
+    return current
+
+
+def _load_csv_rows(root: Path, rel_path: Path, *, reason: str):
+    path = _ensure_safe_subpath(root, rel_path, missing_reason=reason)
     _require(path.is_file() and not path.is_symlink(), reason)
     with path.open('r', encoding='utf-8', newline='') as handle:
         return list(csv.DictReader(handle))
 
 
 def _load_canonical_packages(root: Path):
-    inv_path = root / SOURCE_INVENTORY_REL
-    rows = _load_csv_rows(inv_path, reason='closure-inventory-missing')
+    rows = _load_csv_rows(root, SOURCE_INVENTORY_REL, reason='closure-inventory-missing')
     packages = []
     seen = set()
     for row in rows:
         name = row.get('module', '')
         tier = row.get('tier', '')
-        _require(bool(name) and name not in seen, 'closure-inventory-duplicate')
+        _require(
+            type(name) is str and PKG_NAME_RE.fullmatch(name) is not None and name not in seen,
+            'closure-inventory-duplicate',
+        )
         seen.add(name)
         if tier == 'r36_canonical':
             packages.append((name, row.get('route_buckets', '')))
@@ -77,10 +120,18 @@ def _load_canonical_packages(root: Path):
 
 
 def _load_c4_migration_summary(root: Path):
-    cand_path = root / CANDIDATE_SELECTION_REL
-    rows = _load_csv_rows(cand_path, reason='closure-candidate-ledger-missing')
-    counts = collections.Counter(row.get('c4_status', '') for row in rows)
-    return {
+    rows = _load_csv_rows(root, CANDIDATE_SELECTION_REL, reason='closure-candidate-ledger-missing')
+    _require(len(rows) > 0, 'closure-candidate-ledger-empty')
+    seen = set()
+    counts = collections.Counter()
+    for row in rows:
+        cand = row.get('candidate', '')
+        status = row.get('c4_status', '')
+        _require(type(cand) is str and bool(cand) and cand not in seen, 'closure-candidate-ledger-duplicate')
+        _require(status in VALID_C4_STATUSES, 'closure-candidate-ledger-status')
+        seen.add(cand)
+        counts[status] += 1
+    summary = {
         'total_legacy_candidates': len(rows),
         'migrated_r36_core': counts['migrated_r36_core'],
         'migrated_r36_partial': counts['migrated_r36_partial'],
@@ -88,17 +139,20 @@ def _load_c4_migration_summary(root: Path):
         'reference_only': counts['reference_only'],
         'excluded': counts['excluded'],
     }
+    _require(
+        sum(summary[k] for k in VALID_C4_STATUSES) == summary['total_legacy_candidates'],
+        'closure-candidate-ledger-status',
+    )
+    return summary
 
 
 def _scan_package_files(root: Path, pkg_name: str):
-    source_root = (root / SOURCE_INPUTS_REL).resolve()
-    pkg_dir = root / SOURCE_INPUTS_REL / pkg_name
+    _require(type(pkg_name) is str and PKG_NAME_RE.fullmatch(pkg_name) is not None, 'closure-unsafe-path')
+    source_root = _ensure_safe_subpath(root, SOURCE_INPUTS_REL, missing_reason='closure-package-missing').resolve()
+    pkg_dir = _ensure_safe_subpath(root, SOURCE_INPUTS_REL / pkg_name, missing_reason='closure-package-missing')
     _require(pkg_dir.is_dir() and not pkg_dir.is_symlink(), 'closure-package-missing')
     resolved_pkg = pkg_dir.resolve()
-    try:
-        resolved_pkg.relative_to(source_root)
-    except ValueError as error:
-        raise ValueError('closure-unsafe-path') from error
+    _require(resolved_pkg.parent == source_root, 'closure-unsafe-path')
 
     entries = []
     for item in sorted(pkg_dir.rglob('*')):
@@ -182,6 +236,7 @@ def verify_closure_manifest(root, manifest: dict) -> ClosureVerificationResult:
              'closure-manifest-digest')
 
     body = {k: v for k, v in manifest.items() if k != 'manifest_digest'}
+    _require(set(body.keys()) == TOP_KEYS, 'closure-manifest-shape')
     _require(body.get('format') == CLOSURE_FORMAT, 'closure-manifest-format')
     _require(body.get('compatibility_version') == COMPATIBILITY_VERSION, 'closure-compat-version')
     _require(body.get('encoding_version') == ENCODING_VERSION, 'closure-encoding-version')
@@ -200,34 +255,52 @@ def verify_closure_manifest(root, manifest: dict) -> ClosureVerificationResult:
     _require(body.get('blueprint') == expected_blueprint, 'closure-blueprint-mismatch')
 
     expected_c4 = _load_c4_migration_summary(root_path)
-    _require(body.get('c4_migration_summary') == expected_c4, 'closure-c4-summary-mismatch')
+    declared_c4 = body.get('c4_migration_summary')
+    _require(
+        type(declared_c4) is dict
+        and all(type(v) is int for v in declared_c4.values())
+        and declared_c4 == expected_c4,
+        'closure-c4-summary-mismatch',
+    )
 
     expected_packages = _load_canonical_packages(root_path)
     expected_pkg_map = {name: [b for b in buckets.split(';') if b] for name, buckets in expected_packages}
 
     declared_packages = body.get('packages')
-    _require(type(declared_packages) is list and len(declared_packages) == body.get('package_count'),
-             'closure-package-set-mismatch')
+    _require(
+        type(body.get('package_count')) is int
+        and type(body.get('file_count')) is int
+        and type(declared_packages) is list
+        and len(declared_packages) == body['package_count'],
+        'closure-package-set-mismatch',
+    )
     declared_pkg_names = [entry.get('package') for entry in declared_packages if type(entry) is dict]
     _require(
         len(declared_pkg_names) == len(declared_packages)
         and len(set(declared_pkg_names)) == len(declared_pkg_names)
-        and sorted(declared_pkg_names) == sorted(expected_pkg_map.keys()),
+        and declared_pkg_names == sorted(expected_pkg_map.keys()),
         'closure-package-set-mismatch',
     )
 
     total_files = 0
     for entry in declared_packages:
+        _require(set(entry.keys()) == PKG_KEYS, 'closure-package-entry-shape')
         pkg_name = entry['package']
         _require(entry.get('route_buckets') == expected_pkg_map[pkg_name], 'closure-route-buckets-mismatch')
         declared_files = entry.get('files')
-        _require(type(declared_files) is list and len(declared_files) == entry.get('file_count'),
-                 'closure-file-count-mismatch')
+        _require(
+            type(entry.get('file_count')) is int
+            and type(declared_files) is list
+            and len(declared_files) == entry['file_count'],
+            'closure-file-count-mismatch',
+        )
         actual_files = _scan_package_files(root_path, pkg_name)
         declared_by_path = {}
+        declared_paths = []
         for fentry in declared_files:
             _require(
                 type(fentry) is dict
+                and set(fentry.keys()) == FILE_KEYS
                 and type(fentry.get('path')) is str
                 and fentry.get('role') in VALID_ROLES
                 and type(fentry.get('sha256')) is str
@@ -237,12 +310,14 @@ def verify_closure_manifest(root, manifest: dict) -> ClosureVerificationResult:
             )
             _require(fentry['path'] not in declared_by_path, 'closure-duplicate-file')
             declared_by_path[fentry['path']] = fentry
+            declared_paths.append(fentry['path'])
 
         actual_by_path = {fentry['path']: fentry for fentry in actual_files}
         missing = set(declared_by_path.keys()) - set(actual_by_path.keys())
         extra = set(actual_by_path.keys()) - set(declared_by_path.keys())
         _require(not missing, 'closure-missing-files')
         _require(not extra, 'closure-extra-files')
+        _require(declared_paths == [fentry['path'] for fentry in actual_files], 'closure-file-order-mismatch')
         for rel_path, expected_file in declared_by_path.items():
             actual_file = actual_by_path[rel_path]
             _require(
@@ -251,11 +326,15 @@ def verify_closure_manifest(root, manifest: dict) -> ClosureVerificationResult:
                 and actual_file['role'] == expected_file['role'],
                 'closure-file-digest-mismatch',
             )
-        _require(entry.get('package_digest') == sha256_digest(canonical_json(actual_files)),
-                 'closure-package-digest-mismatch')
+        expected_pkg_digest = sha256_digest(canonical_json(actual_files))
+        _require(
+            entry.get('package_digest') == expected_pkg_digest
+            and sha256_digest(canonical_json(declared_files)) == expected_pkg_digest,
+            'closure-package-digest-mismatch',
+        )
         total_files += len(actual_files)
 
-    _require(total_files == body.get('file_count'), 'closure-file-count-mismatch')
+    _require(total_files == body['file_count'], 'closure-file-count-mismatch')
     return ClosureVerificationResult(
         state='verified',
         reason='closure-verified',

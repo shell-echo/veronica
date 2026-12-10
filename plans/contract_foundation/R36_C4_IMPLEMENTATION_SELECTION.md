@@ -1,6 +1,6 @@
 # r36 C4 唯一现行实现选定与 110 候选归并收口报告
 
-本报告由 [CT579](../CT579_R36_C4_CANDIDATE_CONSOLIDATION_AND_SELECTION.md) 生成，依据 [CONTRACT_DECLARATION.md](CONTRACT_DECLARATION.md)（`A01–A08` / `B00–B20`）、[CANDIDATE_DISPOSITION.md](CANDIDATE_DISPOSITION.md)（110 项 `55/46/7/2` 处置）与 [CONTRACT_CLOSEOUT.md](CONTRACT_CLOSEOUT.md) C4 退出条件，将 `spec/contract/candidates/` 下全部 **110 个旧候选目录** 与 `spec/contract/source_inputs/` 下全部 **27 个实现目录** 固化为机器可核验的唯一现行实现选定关系，并由 [test_c4_selection_integrity.py](../../spec/contract/source_inputs/shared_store_r36/test_c4_selection_integrity.py) 在 CPython 3.9 与 3.13 下持续机器校验。
+本报告由 [CT579](../CT579_R36_C4_CANDIDATE_CONSOLIDATION_AND_SELECTION.md) 生成，依据 [CONTRACT_DECLARATION.md](CONTRACT_DECLARATION.md)（`A01–A08` / `B00–B20`）、[CANDIDATE_DISPOSITION.md](CANDIDATE_DISPOSITION.md)（110 项 `55/46/7/2` 处置）与 [CONTRACT_CLOSEOUT.md](CONTRACT_CLOSEOUT.md) C4 退出条件，将 `spec/contract/candidates/` 下全部 **110 个旧候选目录** 与 `spec/contract/source_inputs/` 下全部 **29 个实现目录** 固化为机器可核验的唯一现行实现选定关系，并由 [test_c4_selection_integrity.py](../../spec/contract/source_inputs/shared_store_r36/test_c4_selection_integrity.py) 在 CPython 3.9 与 3.13 下持续机器校验。
 
 > **成熟度声明**：本报告属于阶段 C（C4 唯一现行实现选定与旧候选归并盘点），不声明 C4 或 C5 已退出，不删改 `spec/contract/candidates/` 原目录或锁文件，不改变 8,600 原父 `open`、原案例 `not_executed` 或正式 Gate 尚未执行的事实。
 
@@ -52,7 +52,7 @@
 | `B16` | 3（2 选 + 1 归） | `contract_subject_r36`, `workspace_writer_r36` | 冻结发布流与 Workspace outbox 已覆盖；`reliability_v1`（ReliabilityProfile）`pending` |
 | `B17` | 2（2 选） | 无 | Observability/Operability 2 项 `pending` |
 | `B18` | 10（10 归） | 无 | 客户端执行观察/恢复派生视图 10 项 `pending`（只派生、不新增 state writer） |
-| `B19` | 9（6 选 + 1 验 + 2 排） | `assessment_environment_r36`, `evidence_trust_r36`, `contract_subject_r36`, `witness_scenario_r36` | 核心 6 项均已映射到规范 `*_r36` 包；2 项排除、1 项参考已严格隔离 |
+| `B19` | 9（6 选 + 1 验 + 2 排） | `assessment_environment_r36`, `evidence_trust_r36`, `contract_subject_r36`, `contract_closure_r36`, `witness_scenario_r36` | 核心 6 项均已映射到规范 `*_r36` 包（含 CT582 C5 无 Git 闭包引擎 `contract_closure_r36`）；2 项排除、1 项参考已严格隔离 |
 | `B20` | 6（4 选 + 2 验） | `contract_subject_r36` | `freeze_v1` 已覆盖；`compatibility_v1`/`evaluation_v1`/`production_v1` 3 项 `pending`（后置阶段规则） |
 
 ## 3. 进入 C5 之前的后继收口路径

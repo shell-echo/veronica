@@ -4,7 +4,7 @@
 
 **总目标进行中**。交付可复现构建、可运行、可部署、可验收的 Veronica 平台。
 当前里程碑为 accepted r36 的全域 C2 原子追溯和 C3 强制机器关系。
-最近更新：2026-12-10 09:55 Asia/Shanghai。已完成交接核对（`HEAD=bbbb81b3`，CPython 3.9.6/3.13.16 均通过 CT563 的 49/49 测试）与关键路径独立只读审查，定位 2 项 P1、8 项 P2、4 项 P3 缺陷及结构复杂度债；现按风险与依赖逐项修复（优先 CT564→CT565→CT566），待阻断后继的 P1/P2 归零并复审通过后再推进 BP04 受保护发布与 BP02 消费。
+最近更新：2026-12-10 10:03 Asia/Shanghai。已完成交接核对（`HEAD=bbbb81b3`）、关键路径独立只读审查及 [CT564](plans/CT564_R36_KERNEL_FREEZE_HISTORY_CONSISTENCY.md) 验收（双版 Python 各 51/51 通过，独立复审 P1/P2/P3=0/0/0，已关闭 F-03、冻结存储 F-04 与 CT563 README P3）。现进入 CT565（修复 `workspace_writer_r36` 2 项 P1 + 3 项 P2），随后 CT566（归零 `evidence_trust_r36`/`approval_use_r36` 剩余 P2），全部 P1/P2 归零后再推进 BP04 受保护发布与 BP02 消费。
 状态以各切片的提交与验收为准，分支推送后可在 GitHub 查看。每次切片验收时同步本表和下方切片入口。
 
 | 状态 | 阶段或交付物 | 已有证据 | 下一验收点 |
@@ -12,8 +12,8 @@
 | 已完成 | Blueprint r36 | 完整包含 15 个规范成员、60 项有效 ADR，接受记录已核定。 | 以该 [accepted 输入](plans/contract_foundation/R36_BLUEPRINT_ACCEPTANCE.md) 锁定下游组合。 |
 | 已完成 | C1 Contract 输入选择 | 声明面、r36 输入和 110 项候选处置已核定。 | 将候选按适用语义推进到实现、归并和发行。[声明面](plans/contract_foundation/CONTRACT_DECLARATION.md) · [候选处置](plans/contract_foundation/CANDIDATE_DISPOSITION.md) |
 | 已完成 | 原父登记 | 8,600/8,600 原父已有处置及 C3 矩阵行。69 个原矩阵切片已接受。原父仍为 `open`，原案例为 `not_executed`。 | 按每行实际覆盖等级推进补证和验收。[原子追溯基线](plans/contract_foundation/ATOMIC_TRACE.md) |
-| 已完成 | 最近验收切片 | CT563 核零目标决定的本地当前读取、撤回、原子发布意图和受保护历史（两版 Python 实跑各 49/49 通过）。 | 关闭独立审查发现的阻断 P1/P2 后，核 BP04 受保护发布与 BP02 消费。[CT563](plans/CT563_R36_KERNEL_FREEZE_REVOCATION.md) |
-| 正在做 | 独立审查问题修复（P1/P2 归零） | 已完成 `contract_subject_r36`、`workspace_writer_r36`、`approval_use_r36`、`evidence_trust_r36` 只读审查并复现 `FreezeDecisionStore` 三处历史引用版本冲突缺陷。 | 实施 [CT564](plans/CT564_R36_KERNEL_FREEZE_HISTORY_CONSISTENCY.md)（冻结存储历史一致性、显式回滚与 README P3），随后修复 `workspace_writer_r36`（2 项 P1 + 2 项 P2）与共享底层 `evidence_trust_r36`/`approval_use_r36`（5 项 P2），全部回归与独立复审通过。 |
+| 已完成 | 最近验收切片 | CT564 修复冻结存储 `commit`/`revoke`/`recover` 历史引用版本冲突漏检、显式回滚与 CT563 README P3（两版 Python 各 51/51 通过，独立复审 0/0/0）。 | 归零独立审查剩余 2 项 P1 与 7 项 P2（CT565→CT566），随后核 BP04 受保护发布与 BP02 消费。[CT564](plans/CT564_R36_KERNEL_FREEZE_HISTORY_CONSISTENCY.md) · [CT563](plans/CT563_R36_KERNEL_FREEZE_REVOCATION.md) |
+| 正在做 | 独立审查问题修复（P1/P2 归零） | CT564 已验收（关闭 F-03、F-04 冻结存储部分与 F-11）。剩余 2 项 P1（`workspace_writer_r36`）与 7 项 P2 待修复。 | 推进 CT565 修复 `workspace_writer_r36`（跨库检查点崩溃锁死、认证前状态泄露、事务回滚/隔离与授权复用），随后 CT566 修复共享底层 `evidence_trust_r36`/`approval_use_r36`。 |
 | 正在做 | C2 全域原子追溯 | 已有原父处置、r36 原文定位及领域补充追溯。 | 对当前 15 个成员、60 项有效 ADR 完成逐子句双向核对，补适用性、owner、consumer 和五项 R2 的传递影响。[当前收口路径](plans/contract_foundation/C2_C3_COMPLETION_PATH.md) |
 | 正在做 | C3 强制机器关系 | 有限样例已验证精确结果候选、本地单结果流与撤回，以及合成 baseline 的五类测量、本地结果流与后继当前消费复核。 | P1/P2 归零后，推进 BP04 受保护发布与 BP02 消费，并按适用关系补齐机器类型、可信角色、当前性、否定、未知、重放及实际消费。[来源接口](plans/contract_foundation/SOURCE_INPUTS.md) |
 | 未完成 | 正式 Contract 与验收结果 | 已有范围受限的候选、证据验证及引用检查。 | 形成同一最终版本的完整机器可执行 Contract 和 Conformance，并获得正式 ContractArtifactGate 结果。[阶段退出条件](plans/contract_foundation/CONTRACT_CLOSEOUT.md#固定剩余工作包与退出条件) |
@@ -81,6 +81,10 @@
   CT476 将决定日志连接到 Binding 与投影复核。后继核决定生产者的授权输入、
   来源认证、合法读取及跨 owner 当前性。
   见[当前收口路径](plans/contract_foundation/C2_C3_COMPLETION_PATH.md)。
+
+[CT564 r36 冻结决定存储的历史引用一致性与事务回滚修复](plans/CT564_R36_KERNEL_FREEZE_HISTORY_CONSISTENCY.md)
+`accepted`（有限 C3 缺陷修复）。两版 Python 相关测试各 51/51，独立终审 P1/P2/P3 均为 0。
+原父仍为 `open`，原案例为 `not_executed`。
 
 [CT563 r36 冻结决定的撤回与当前消费](plans/CT563_R36_KERNEL_FREEZE_REVOCATION.md)
 `accepted`（有限 C3）。两版相关测试各 49/49，独立终审 P1/P2 均为 0。

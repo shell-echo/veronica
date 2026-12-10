@@ -1,6 +1,6 @@
 # CT564 r36 冻结决定存储的历史引用一致性与事务回滚修复
 
-`in_progress`（有限 C3 缺陷修复）。修复 `FreezeDecisionStore` 在 `commit`、`revoke` 与 `recover` 入口丢弃历史引用集合导致同版本异摘要引用冲突漏检的问题，补齐 SQLite 事务显式 `ROLLBACK` 异常安全，并同步修正 CT563 遗留的 README 措辞 P3。
+`accepted`（有限 C3 缺陷修复）。修复 `FreezeDecisionStore` 在 `commit`、`revoke` 与 `recover` 入口丢弃历史引用集合导致同版本异摘要引用冲突漏检的问题，补齐 SQLite 事务显式 `ROLLBACK` 异常安全，并同步修正 CT563 遗留的 README 措辞 P3。
 
 ## 范围与权威
 
@@ -34,6 +34,9 @@
 - **停止条件**：权威输入漂移、修改越出白名单、任一 Python 版本回归失败或独立审查存在未关闭 P1/P2 时停止接受。
 - **Rollback**：已提交更改使用新的显式回滚提交，不重写共享历史。
 
-## 偏差与剩余风险
+## 验收、偏差与剩余风险
 
-- 待实施与验收后记录。
+- **验证**：本机 CPython 3.9.6 和 3.13.16 默认断言模式各通过 51/51 项相关测试（含冻结撤回 11 项、冻结决定存储 9 项、冻结前置与决定输入 24 项、受保护内联证据 7 项）。`git diff --check`、白名单路径和新增相对链接检查全部通过。
+- **独立复审**：未参与实现的独立只读 reviewer 审查精确候选提交 `c3011bda`，结论 `P1/P2/P3 = 0/0/0`（无未关闭 finding）。
+- **偏差**：无实施偏差。`commit` 预检历史 Gate 结果冲突保持既有 `freeze-decision-history-reference-conflict` 错误码语义并提前短路。
+- **剩余风险**：8,600 原父仍为 `open`，原案例仍为 `not_executed`；跨 owner 的 BP04 受保护发布、BP02 消费、在途收窄和对账以及正式 Gate 仍待后继切片与目标环境验收。独立审查发现的 `workspace_writer_r36`（2 项 P1 + 3 项 P2）和 `evidence_trust_r36`/`approval_use_r36`（4 项 P2）转由 CT565/CT566 逐项关闭。

@@ -1,5 +1,8 @@
 # C2/C3当前收口路径
 
+[CT583 C6 同版本 Conformance 运行器与结构化证据汇总（`contract_closure_r36`）](../CT583_R36_C6_CONFORMANCE_RUNNER_AND_EVIDENCE.md)
+`accepted`（阶段 D / C6 同版本 Conformance 引擎）。在 `contract_closure_r36/` 新增 `conformance_runner.py` 与 `test_conformance_runner.py`，执行前后双重锁验同一 `manifest_digest`，从 `stderr` 末尾精确解析 `tests_run`/`failures`/`errors`/`skipped`，仅在零断言失败且全部错误均为外部第三方 `ModuleNotFoundError` 时归类 `blocked_host_dependency`，强制拒绝全跳过伪报 `passed` 与子集伪造 `overall_status='passed'`；双版 Python 16/16 OK，独立终审 0/0/0。下一步可推进 **CT584（C7 `ContractArtifactGate` 评估输入桥接与全 20 包双版 C6 实跑基线报告）** 或继续按首个业务闭环补齐剩余 C4 缺失域（`B00/B01/B13/B18`）。
+
 [CT582 C5 自包含内容闭包与无 Git `ContractManifest` 生成/校验器（`contract_closure_r36`）](../CT582_R36_C5_SELF_CONTAINED_CLOSURE_MANIFEST.md)
 `accepted`（阶段 D / C5 自包含内容闭包引擎）。新建第 20 个 `r36_canonical` 包 `spec/contract/source_inputs/contract_closure_r36/`，基于 `contract_subject_r36.subject.accepted_blueprint` 与 20 个规范包构建无 Git 确定性 `ContractManifest` 候选生成/校验器（强制精确键集、规范升序、严格 `int` 类型、逐级祖先符号链接防逃逸、C4 台账强校验及不可变负向成熟度标志）；实证在无 `.git` 且无 `candidates/` 的隔离副本中解析出与主仓逐字节一致的 `manifest_digest`，双版 Python 13/13 OK，独立终审 0/0/0。下一步推进 **CT583（C6 同版本 Conformance 运行器与结构化证据汇总）**，并持续推进剩余 C4 缺口与 C7 正式 Gate 前置。
 

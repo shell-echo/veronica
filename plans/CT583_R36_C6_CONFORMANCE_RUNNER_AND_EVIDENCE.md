@@ -1,6 +1,6 @@
 # CT583 C6 同版本 Conformance 运行器与结构化证据汇总（`contract_closure_r36`）
 
-`in_progress`（阶段 D / C6 同版本 Conformance 引擎）。承接 [CT582 C5 无 Git `ContractManifest`](CT582_R36_C5_SELF_CONTAINED_CLOSURE_MANIFEST.md)，在 `spec/contract/source_inputs/contract_closure_r36/` 下新增 `conformance_runner.py` 与 `test_conformance_runner.py`，将全部 20 个 `r36_canonical` 包的 Conformance 执行结果精确绑定到同一个 `manifest_digest`、解释器版本与执行前后双重闭包校验，产出可独立核验的结构化 C6 证据对象，并严格区分 `passed` / `failed` / `blocked_host_dependency` / `partial_subset_passed`，为 C7 正式 `ContractArtifactGate` 提供诚实、不可伪造的输入边界。
+`accepted`（阶段 D / C6 同版本 Conformance 引擎）。承接 [CT582 C5 无 Git `ContractManifest`](CT582_R36_C5_SELF_CONTAINED_CLOSURE_MANIFEST.md)，在 `spec/contract/source_inputs/contract_closure_r36/` 下新增 `conformance_runner.py` 与 `test_conformance_runner.py`，将全部 20 个 `r36_canonical` 包的 Conformance 执行结果精确绑定到同一个 `manifest_digest`、解释器版本与执行前后双重闭包校验，产出可独立核验的结构化 C6 证据对象，并严格区分 `passed` / `failed` / `blocked_host_dependency` / `partial_subset_passed`，为 C7 正式 `ContractArtifactGate` 提供诚实、不可伪造的输入边界。
 
 ## 范围与权威
 
@@ -41,6 +41,16 @@
 - **停止条件**：出现非白名单改动、允许伪造 `overall_status='passed'` 或 `gate_passed=True`、任一受影响套件双版本回归失败或独立审查存在未关闭 P1/P2 时停止接受。
 - **Rollback**：已提交更改使用新的显式回滚提交，不重写共享历史。
 
+## 验证与审查结果
+
+- **双版本 Python 全量实跑**：`contract_closure_r36.test_closure_manifest` + `contract_closure_r36.test_conformance_runner` + `shared_store_r36.test_sqlite_tx` + `shared_store_r36.test_c4_selection_integrity` 在 CPython 3.9.6 与 3.13.16 下均 **16/16 OK**。
+- **Git 与白名单检查**：`git diff --check` 退出码 0，累计变更严格落入 CT583 白名单。
+- **独立只读审查与闭环**：
+  - 初审候选 `07edf679` 发现 2 项 P2（混合失败/内部导入损坏误归类为 `blocked_host_dependency`、全跳过 `skipped == tests_run` 误报 `passed`）与 3 项 P3；
+  - 经修正提交 `8cd3d613` 全部关闭（`stderr` 末尾精确解析 `failures`/`errors`/`skipped`、排除仓内包、强制 `0 <= skipped < tests_run`、禁止混合布局、补齐 6 类分类边界与全量负例单测）后，原独立审查者复审结论：**通过（P1=0、P2=0、P3=0）**。
+
 ## 偏差与剩余风险
 
-- 待实施与验收后记录。
+- **无范围偏差**。
+- **C6 完整退出与 C7 正式 Gate 前置**：本切片交付了同版本 Conformance 运行器与不可伪造的证据核验底座；全 20 包在完整宿主环境（含 `cbor2`/`jsonschema`/`referencing`/`rfc8785`）下的全量运行、剩余 44 项 `pending_c4_r36_migration` 收口与 C7 正式 `ContractArtifactGate` 仍按阶段退出条件推进。
+- **成熟度边界不变**：`contract_issued=False`、`gate_passed=False`、`formal_conformance_closed=False` 强制写死，不改变 8,600 原父 `open` 或原案例 `not_executed` 状态。

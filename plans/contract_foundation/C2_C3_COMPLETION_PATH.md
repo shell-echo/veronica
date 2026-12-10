@@ -1,5 +1,8 @@
 # C2/C3当前收口路径
 
+[CT566 r36 共享底层授权与证据信任存储 P2 缺陷修复](../CT566_R36_SHARED_LAYER_P2_FIXES.md)
+`accepted`（有限 C3 缺陷修复）。修复 SQLite 异常穿透、跨 allocation 错配错误码与 `PolicyStore` 持久化/表集合校验。
+
 [CT565 r36 Workspace 事务回滚与交付授权决策隔离修复](../CT565_R36_WORKSPACE_TX_AND_DECISION_ISOLATION.md)
 `accepted`（有限 C3 缺陷修复）。补齐 `_sqlite_transaction` 显式回滚与隔离校验，阻断发布/收件跨尝试复用授权决策。
 

@@ -1,6 +1,6 @@
 # CT566 r36 共享底层授权与证据信任存储 P2 缺陷修复
 
-`in_progress`（有限 C3 缺陷修复）。统一归零独立审查在 `approval_use_r36` 与 `evidence_trust_r36` 共享底层定位的剩余 P2 缺陷：SQLite 异常穿透 fail-closed 边界、`ReservationStore` 跨 `AuthorityKey` 错配误报成功态原因码，以及 `PolicyStore` 文件库持久化与表集合校验缺口。
+`accepted`（有限 C3 缺陷修复）。统一归零独立审查在 `approval_use_r36` 与 `evidence_trust_r36` 共享底层定位的剩余 P2 缺陷：SQLite 异常穿透 fail-closed 边界、`ReservationStore` 跨 `AuthorityKey` 错配误报成功态原因码，以及 `PolicyStore` 文件库持久化与表集合校验缺口。
 
 ## 范围与权威
 
@@ -35,6 +35,9 @@
 - **停止条件**：权威输入漂移、修改越出白名单、任一回归失败或独立审查存在未关闭 P1/P2 时停止接受。
 - **Rollback**：已提交更改使用新的显式回滚提交，不重写共享历史。
 
-## 偏差与剩余风险
+## 验收、偏差与剩余风险
 
-- 待实施与验收后记录。
+- **验证**：本机 CPython 3.13.16 通过 `approval_use_r36` 128/128、`evidence_trust_r36` 59/59、`workspace_writer_r36` 180/180 交叉回归；CPython 3.9.6 通过 `evidence_trust_r36` 59 项（含 1 项既有 SQLite `journal_mode=OFF` 跳过）。`git diff --check`、白名单路径和引用链接检查通过。
+- **独立复审**：未参与实现的独立只读 reviewer 审查精确候选提交 `529a9c6a`，结论 `P1/P2/P3 = 0/0/2`（无 P1/P2 阻断项）。
+- **偏差**：初稿曾拟在 `dispatch_source_access.py` 为 `admission.reader` 增补 `observation_digest` 校验，经实跑 126 项既有测试核验 `admission.reader` 属外部 Lineage Authority 观察、由 `admission_proof_message` 签名覆盖而非内部 `observation_digest`，已按真实契约还原并从白名单移除。
+- **剩余风险**：独立审查记录 2 项非阻塞 P3 测试补充建议（`record_nonpositive`/`record_standalone`/`restrict_oad` 跨 key 错配回归、`PolicyStore` 内存库正例与 `_source_drift` 二次读 SQLite 异常断言，留后续按需补齐）。原父仍为 `open`，原案例仍为 `not_executed`。

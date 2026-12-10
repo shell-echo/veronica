@@ -18,16 +18,16 @@
 | `excluded` | 2 | C1 核定为 `排除`（`contract_composition_v1`、`proof_history_capacity_v1`），原目录保留只读，`selected_r36_module` 强制为空 |
 | **合计** | **110** | 与 `CANDIDATE_DISPOSITION.md`（`选用改编 55 / 归并 46 / 验证参考 7 / 排除 2`）双向 100% 一致 |
 
-### 1.2 `spec/contract/source_inputs/` 28 个目录分层清单
+### 1.2 `spec/contract/source_inputs/` 29 个目录分层清单
 完整逐行清单见 [r36_c4_source_inputs_inventory.csv](traceability/r36_c4_source_inputs_inventory.csv)：
 
 | 分层 (`tier`) | 数量 | 目录列表 |
 |---|---:|---|
-| `r36_canonical` | 19 | `admission_r36`, `approval_use_r36`, `artifact_eligibility_r36`, `assessment_environment_r36`, `capability_grant_r36`, `capacity_r36`, `contract_subject_r36`, `credential_r36`, `dispatch_r36`, `evidence_trust_r36`, `execution_lifecycle_r36`, `memory_r36`, `provider_convergence_r36`, `provider_r36`, `resource_cleanup_r36`, `shared_store_r36`, `technical_accounting_r36`, `witness_scenario_r36`, `workspace_writer_r36` |
+| `r36_canonical` | 20 | `admission_r36`, `approval_use_r36`, `artifact_eligibility_r36`, `assessment_environment_r36`, `capability_grant_r36`, `capacity_r36`, `contract_closure_r36`, `contract_subject_r36`, `credential_r36`, `dispatch_r36`, `evidence_trust_r36`, `execution_lifecycle_r36`, `memory_r36`, `provider_convergence_r36`, `provider_r36`, `resource_cleanup_r36`, `shared_store_r36`, `technical_accounting_r36`, `witness_scenario_r36`, `workspace_writer_r36` |
 | `r36_superseded_reference` | 1 | `scenario_exact_selection`（早期 CT317 r36 子集，已被 `witness_scenario_r36` 承接，只读保留） |
 | `r34_superseded_reference` | 3 | `assessment_environment`、`capability_grant`、`witness_branch_design`（分别已被 `assessment_environment_r36`、`capability_grant_r36`、`witness_scenario_r36` 取代，只读保留） |
 | `r34_unique_pending_r36_upgrade` | 5 | `commissioning_mandate`（B01）、`oad_local_disposition`（B03）、`operation_payload_binding`（B03/B13）、`projection_classification_binding`（B13）、`service_account_mapping`（B01）——尚无替代 `*_r36` 模块，待后续 C4 切片显式升级至 r36 |
-| **合计** | **28** | AST 校验确认：全部 19 个 `r36_canonical` 包对旧目录零反向导入、零裸写 `BEGIN` 事务，全仓 `source_inputs/` 对 `candidates/` 零导入，且 19 个 `r36_canonical` 包零 Python 3.10+ 语法不兼容 |
+| **合计** | **29** | AST 校验确认：全部 20 个 `r36_canonical` 包对旧目录零反向导入、零裸写 `BEGIN` 事务，全仓 `source_inputs/` 对 `candidates/` 零导入，且 20 个 `r36_canonical` 包零 Python 3.10+ 语法不兼容 |
 
 ## 2. `B00–B20` 唯一现行实现覆盖矩阵与剩余 C4 缺口
 

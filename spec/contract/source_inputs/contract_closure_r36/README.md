@@ -1,0 +1,12 @@
+# `contract_closure_r36` — C5 无 Git 自包含内容闭包与 `ContractManifest` 生成/校验器
+
+本目录承载 CT582 实现的 C5 自包含内容闭包引擎（第 20 个 `r36_canonical` 包），用于在不依赖 `.git` 或旧 `spec/contract/candidates/` 目录的前提下，独立验证 accepted r36 Blueprint（15 成员 / 60 有效 ADR / `ACCEPTANCE_RECORD`）并构建/核验全部 `r36_canonical` 包的逐文件 SHA256 `ContractManifest` 候选。
+
+## 核心能力
+
+- `build_closure_manifest(root)`：确定性生成包含 Blueprint 信任元组、`A01–A08` 表面、零 `public_extension_stable` 目标、C4 迁移统计与全部 `r36_canonical` 包逐文件 SHA256/长度的 `ContractManifest` 字典及其 `manifest_digest`。
+- `verify_closure_manifest(root, manifest)`：fail-closed 核验自摘要、负向成熟度标志、Blueprint 一致性、精确包集合与逐文件完整性（拒绝篡改、缺件、多余文件与符号链接逃逸）。
+
+## 成熟度边界
+
+- 本模块固定 `contract_issued=False` 与 `gate_passed=False`，不替代 C6 同版本 Conformance 执行或 C7 正式 `ContractArtifactGate` 验收，并在 manifest 中如实记录 C4 剩余 `pending_c4_r36_migration` 计数。

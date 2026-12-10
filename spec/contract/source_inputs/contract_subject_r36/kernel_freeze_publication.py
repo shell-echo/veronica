@@ -17,7 +17,7 @@ from .baseline_predecessors import _references
 from .dependency_lock_predecessor import _consistent_versions
 from .gate_policy import _tick
 from .kernel_freeze_decision_store import (
-    FreezeAuthorization, FreezeDecisionStore, PublicationIntent, _authorization,
+    FreezeAuthorization, FreezeDecisionStore, PublicationIntent, _access_records, _authorization,
 )
 from .kernel_freeze_predecessors import (
     DECLARATION_OWNER, FREEZE_DECISION_OWNER, _frame_consistency_problem,
@@ -209,7 +209,7 @@ def _open_transaction(uri, *, write=False, create=False, prefix):
         db.close()
 
 
-def _parse_intent_payload(payload):
+def _parse_intent_payload(payload, command=None):
     _require(type(payload) is bytes and 0 < len(payload) <= MAX_RECORD, 'freeze-publication-payload-size')
     try:
         document = json.loads(payload)
@@ -217,6 +217,15 @@ def _parse_intent_payload(payload):
         raise ValueError('freeze-publication-payload-content') from error
     _require(type(document) is dict and document.get('kind') in VALID_KINDS, 'freeze-publication-payload-kind')
     _require(document.get('activations') == [], 'bp02-activation-target-conflict')
+    if command is not None:
+        _require(
+            document.get('kind') == command.kind
+            and document.get('kernel') == asdict(command.kernel)
+            and document.get('decision') == asdict(command.decision)
+            and (command.kind != 'kernel-freeze-decision-revoked'
+                 or document.get('revocation') == asdict(command.source_reference)),
+            'freeze-publication-payload-mismatch',
+        )
     return document
 
 
@@ -314,7 +323,7 @@ class FreezePublicationStore:
         rows = db.execute('SELECT sequence, request, content FROM main.deliveries ORDER BY sequence LIMIT ?',
                           (MAX_EVENTS + 1,)).fetchall()
         _require(len(rows) <= MAX_EVENTS, 'freeze-publication-history-count')
-        receipts, identities, sources, history_refs = {}, set(), set(), []
+        receipts, identities, sources, history_inputs, history_refs = {}, set(), set(), set(), []
         head = None
         for ordinal, (sequence, request, raw) in enumerate(rows, 1):
             try:
@@ -322,7 +331,7 @@ class FreezePublicationStore:
             except (AttributeError, KeyError, TypeError, ValueError, RecursionError, UnicodeDecodeError) as error:
                 raise ValueError('freeze-publication-record-content') from error
             self._command_scope(command)
-            _parse_intent_payload(payload)
+            _parse_intent_payload(payload, command)
             _require(
                 _ref(authorization) and authorization.owner == BP03_POLICY_OWNER
                 and digest_bytes(payload) == command.payload_digest
@@ -337,9 +346,13 @@ class FreezePublicationStore:
             head = _delivery_receipt(command, authorization, payload, raw, historical=False)
             receipts[request] = head
             sources.add(command.source_reference)
+            input_refs = (command.scope, command.freeze_authority, command.publication_authority, command.consumer,
+                          command.source_reference, command.kernel, command.decision, authorization)
+            history_inputs.update(ref.identity for ref in input_refs if ref.owner == BP04_OWNER)
             identities.update((command.reference.identity, command.delivery_identity))
             history_refs.extend((*_references(command), authorization, head.reference))
-        _require(_consistent_versions(history_refs), 'freeze-publication-history-version-conflict')
+        _require(not identities.intersection(history_inputs) and _consistent_versions(history_refs),
+                 'freeze-publication-history-version-conflict')
         _require(stored[0][1:] == (len(rows), head.reference.digest if head else None), 'freeze-publication-store-head')
         return head, receipts, identities, sources, history_refs
 
@@ -366,36 +379,50 @@ class FreezePublicationStore:
         )
         _require(
             type(intent) is PublicationIntent
-            and (intent.reference, intent.kind, intent.kernel, intent.decision) == (
-                command.source_reference, command.kind, command.kernel, command.decision
+            and (intent.scope, intent.authority, intent.reference, intent.kind, intent.kernel, intent.decision) == (
+                command.scope, command.freeze_authority, command.source_reference,
+                command.kind, command.kernel, command.decision,
             )
             and digest_bytes(intent.payload) == command.payload_digest,
             'freeze-publication-intent-mismatch',
         )
-        _parse_intent_payload(intent.payload)
+        _parse_intent_payload(intent.payload, command)
+        frames = (auth_frame, source_frame)
         with _open_transaction(self._uri, write=True, prefix='freeze-publication-store') as db:
             head, receipts, identities, sources, history_refs = self._history(db)
             if command.request in receipts:
                 existing = receipts[command.request]
                 _require(existing.command == command and existing.payload == intent.payload,
                          'freeze-publication-request-conflict')
+                problem = _frame_consistency_problem(
+                    frames, (*history_refs, command, authorization, intent.reference, lineage),
+                    now=now, prefix='freeze-publication',
+                )
+                _require(problem is None, problem)
                 return replace(existing, historical=True)
             _require(len(receipts) < MAX_EVENTS, 'freeze-publication-history-count')
             _require(command.expected_previous == (head.reference if head else None),
                      'freeze-publication-expected-head')
             _require(head is None or head.command.issued_at <= command.issued_at,
                      'freeze-publication-time-regression')
-            _require(command.source_reference not in sources
-                     and not {command.reference.identity, command.delivery_identity}.intersection(identities),
+            outputs = {command.reference.identity, command.delivery_identity}
+            _require(command.source_reference not in sources and not outputs.intersection(identities),
                      'freeze-publication-identity-claimed')
-            problem = _frame_consistency_problem(
-                (auth_frame, source_frame), (*history_refs, command, authorization, intent.reference),
-                now=now, prefix='freeze-publication',
-            )
-            _require(problem is None, problem)
+            existing_refs = tuple(_references((
+                command.scope, command.freeze_authority, command.publication_authority, command.consumer,
+                command.source_reference, command.kernel, command.decision, command.expected_previous,
+                authorization.reference, authorization.issuer, intent.reference, lineage, _access_records(frames),
+            )))
+            _require(not any(ref.owner == BP04_OWNER and ref.identity in outputs for ref in existing_refs),
+                     'freeze-publication-output-identity-conflict')
             raw = _encode_delivery(command, authorization.reference, intent.payload)
             _require(len(raw) <= MAX_RECORD, 'freeze-publication-record-size')
             receipt = _delivery_receipt(command, authorization.reference, intent.payload, raw, historical=False)
+            problem = _frame_consistency_problem(
+                frames, (*history_refs, *existing_refs, command, receipt.reference),
+                now=now, prefix='freeze-publication',
+            )
+            _require(problem is None, problem)
             sequence = len(receipts) + 1
             db.execute('INSERT INTO main.deliveries VALUES (?, ?, ?)', (sequence, command.request, raw))
             db.execute('UPDATE main.binding SET event_count = ?, head = ?', (sequence, receipt.reference.digest))
@@ -492,7 +519,7 @@ class FreezeActivationConsumerStore:
         rows = db.execute('SELECT sequence, request, content FROM main.activations ORDER BY sequence LIMIT ?',
                           (MAX_EVENTS + 1,)).fetchall()
         _require(len(rows) <= MAX_EVENTS, 'bp02-activation-history-count')
-        receipts, identities, deliveries, sources, history_refs = {}, set(), set(), set(), []
+        receipts, identities, deliveries, sources, history_inputs, history_refs = {}, set(), set(), set(), set(), []
         head = None
         for ordinal, (sequence, request, raw) in enumerate(rows, 1):
             try:
@@ -511,9 +538,14 @@ class FreezeActivationConsumerStore:
             receipts[request] = head
             deliveries.add(command.delivery_reference)
             sources.add(command.source_reference)
+            input_refs = (command.scope, command.freeze_authority, command.publication_authority, command.consumer,
+                          command.delivery_reference, command.source_reference, command.kernel, command.decision,
+                          authorization)
+            history_inputs.update(ref.identity for ref in input_refs if ref.owner == BP02_OWNER)
             identities.update((command.reference.identity, command.application_identity))
             history_refs.extend((*_references(command), authorization, head.reference))
-        _require(_consistent_versions(history_refs), 'bp02-activation-history-version-conflict')
+        _require(not identities.intersection(history_inputs) and _consistent_versions(history_refs),
+                 'bp02-activation-history-version-conflict')
         _require(stored[0][1:] == (len(rows), head.reference.digest if head else None), 'bp02-activation-store-head')
         return head, receipts, identities, deliveries, sources, history_refs
 
@@ -541,31 +573,49 @@ class FreezeActivationConsumerStore:
         )
         _require(
             type(delivery) is DeliveryReceipt and (
+                delivery.command.scope, delivery.command.freeze_authority,
+                delivery.command.publication_authority, delivery.command.consumer,
                 delivery.reference, delivery.command.source_reference, delivery.command.kind,
                 delivery.command.kernel, delivery.command.decision, delivery.command.payload_digest,
             ) == (
+                command.scope, command.freeze_authority, command.publication_authority, command.consumer,
                 command.delivery_reference, command.source_reference, command.kind,
                 command.kernel, command.decision, command.payload_digest,
             ),
             'bp02-activation-delivery-mismatch',
         )
-        _parse_intent_payload(delivery.payload)
+        _parse_intent_payload(delivery.payload, command)
+        frames = (auth_frame, delivery_frame)
         with _open_transaction(self._uri, write=True, prefix='bp02-activation-store') as db:
             head, receipts, identities, deliveries, sources, history_refs = self._history(db)
             if command.request in receipts:
                 existing = receipts[command.request]
                 _require(existing.command == command, 'bp02-activation-request-conflict')
+                problem = _frame_consistency_problem(
+                    frames, (*history_refs, command, authorization, delivery.reference, lineage),
+                    now=now, prefix='bp02-activation',
+                )
+                _require(problem is None, problem)
                 return replace(existing, historical=True)
             _require(len(receipts) < MAX_EVENTS, 'bp02-activation-history-count')
             self._transition(command, head, identities, deliveries, sources)
-            problem = _frame_consistency_problem(
-                (auth_frame, delivery_frame), (*history_refs, command, authorization, delivery.reference),
-                now=now, prefix='bp02-activation',
-            )
-            _require(problem is None, problem)
+            outputs = {command.reference.identity, command.application_identity}
+            existing_refs = tuple(_references((
+                command.scope, command.freeze_authority, command.publication_authority, command.consumer,
+                command.delivery_reference, command.source_reference, command.kernel, command.decision,
+                command.expected_previous, authorization.reference, authorization.issuer, delivery.reference,
+                lineage, _access_records(frames),
+            )))
+            _require(not any(ref.owner == BP02_OWNER and ref.identity in outputs for ref in existing_refs),
+                     'bp02-activation-output-identity-conflict')
             raw = _encode_application(command, authorization.reference)
             _require(len(raw) <= MAX_RECORD, 'bp02-activation-record-size')
             receipt = _application_receipt(command, authorization.reference, raw, historical=False)
+            problem = _frame_consistency_problem(
+                frames, (*history_refs, *existing_refs, command, receipt.reference),
+                now=now, prefix='bp02-activation',
+            )
+            _require(problem is None, problem)
             sequence = len(receipts) + 1
             db.execute('INSERT INTO main.activations VALUES (?, ?, ?)', (sequence, command.request, raw))
             db.execute('UPDATE main.binding SET event_count = ?, head = ?', (sequence, receipt.reference.digest))

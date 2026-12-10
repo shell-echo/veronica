@@ -328,6 +328,78 @@ class FreezePublicationAndConsumptionTest(unittest.TestCase):
             results = tuple(pool.map(contend, ('a', 'b')))
         self.assertCountEqual(results, ('active', 'bp02-activation-stale-head'))
 
+    def test_rejects_cross_scope_upstream_output_identity_collision_and_replay_frame_conflict(self):
+        # P1-1: BP04 rejects intent from a FreezeDecisionStore bound to a different scope.
+        other_scope = ref(decision_fixture.OWNER, 'other-freeze-scope')
+        other_pub_path = self.case.path.with_name('other-scope-bp04.sqlite3')
+        other_pub = pub.FreezePublicationStore(
+            other_pub_path, scope=other_scope, freeze_authority=self.case.authority,
+            publication_authority=self.pub_authority, consumer=self.consumer, create=True,
+        )
+        cross_pub_args = self.publish_args(self.rev.receipt)
+        cross_cmd = seal(replace(cross_pub_args['observed'], scope=other_scope))
+        cross_auth = decision_fixture.seal(replace(cross_pub_args['authorization'], command=cross_cmd.reference))
+        cross_auth_frame = self.frame(
+            policy=self.pub_authority, subject=cross_cmd.kernel, execution=cross_cmd.reference,
+            artifact=cross_auth.reference, artifact_class='freeze-publication-authorization',
+            issuer=cross_auth.issuer, purpose=pub.BP04_PUBLISH_PURPOSE, reader=self.pub_authority,
+        )
+        cross_pub_args.update(selected=cross_cmd, observed=cross_cmd, authorization=cross_auth,
+                              auth_frame=cross_auth_frame)
+        with self.assertRaisesRegex(ValueError, 'freeze-publication-intent-mismatch'):
+            other_pub.publish(**cross_pub_args)
+
+        # P2-1: BP04 rejects output identity colliding with publication_authority.
+        collision_pub = self.publish_args(self.rev.receipt, delivery_id=self.pub_authority.identity)
+        with self.assertRaisesRegex(ValueError, 'freeze-publication-output-identity-conflict'):
+            self.pub_store.publish(**collision_pub)
+
+        pub1_args = self.publish_args(self.rev.receipt)
+        delivery1 = self.pub_store.publish(**pub1_args)
+
+        # P2-2: BP04 idempotent replay rejects conflicting frame reference against persisted history.
+        bad_pub_replay = dict(pub1_args)
+        conflict_pub_ref = replace(delivery1.authorization, digest='sha256:' + 'a' * 64)
+        bad_pub_replay['auth_frame'] = decision_fixture.with_request_ref(pub1_args['auth_frame'], conflict_pub_ref)
+        with self.assertRaisesRegex(ValueError, 'freeze-publication-version-conflict'):
+            self.pub_store.publish(**bad_pub_replay)
+
+        # P1-1: BP02 rejects delivery from a FreezePublicationStore bound to a different scope.
+        other_bp02_path = self.case.path.with_name('other-scope-bp02.sqlite3')
+        other_bp02 = pub.FreezeActivationConsumerStore(
+            other_bp02_path, scope=other_scope, freeze_authority=self.case.authority,
+            publication_authority=self.pub_authority, consumer=self.consumer, create=True,
+        )
+        cross_apply_args = self.apply_args(delivery1)
+        cross_apply_cmd = seal(replace(cross_apply_args['observed'], scope=other_scope))
+        cross_apply_auth = decision_fixture.seal(
+            replace(cross_apply_args['authorization'], command=cross_apply_cmd.reference)
+        )
+        cross_apply_frame = self.frame(
+            policy=self.consumer, subject=cross_apply_cmd.kernel, execution=cross_apply_cmd.reference,
+            artifact=cross_apply_auth.reference, artifact_class='bp02-activation-authorization',
+            issuer=cross_apply_auth.issuer, purpose=pub.BP02_APPLY_PURPOSE, reader=self.consumer,
+        )
+        cross_apply_args.update(selected=cross_apply_cmd, observed=cross_apply_cmd, authorization=cross_apply_auth,
+                                auth_frame=cross_apply_frame)
+        with self.assertRaisesRegex(ValueError, 'bp02-activation-delivery-mismatch'):
+            other_bp02.apply(**cross_apply_args)
+
+        # P2-1: BP02 rejects output identity colliding with consumer.
+        collision_apply = self.apply_args(delivery1, app_id=self.consumer.identity)
+        with self.assertRaisesRegex(ValueError, 'bp02-activation-output-identity-conflict'):
+            self.bp02_store.apply(**collision_apply)
+
+        apply1_args = self.apply_args(delivery1)
+        app1 = self.bp02_store.apply(**apply1_args)
+
+        # P2-2: BP02 idempotent replay rejects conflicting frame reference against persisted history.
+        bad_apply_replay = dict(apply1_args)
+        conflict_app_ref = replace(app1.authorization, digest='sha256:' + 'b' * 64)
+        bad_apply_replay['auth_frame'] = decision_fixture.with_request_ref(apply1_args['auth_frame'], conflict_app_ref)
+        with self.assertRaisesRegex(ValueError, 'bp02-activation-version-conflict'):
+            self.bp02_store.apply(**bad_apply_replay)
+
 
 if __name__ == '__main__':
     unittest.main()

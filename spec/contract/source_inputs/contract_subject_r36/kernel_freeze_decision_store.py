@@ -138,6 +138,8 @@ class RevocationReceipt:
 @dataclass(frozen=True)
 class PublicationIntent:
     reference: Ref
+    scope: Ref
+    authority: Ref
     kind: str
     kernel: Ref
     decision: Ref
@@ -621,4 +623,5 @@ class FreezeDecisionStore:
             _require(problem is None, problem)
             kind = 'kernel-freeze-decision-revoked' if revoked else 'kernel-freeze-decision-recorded'
             decision = command.expected_previous if revoked else receipt.reference
-            return PublicationIntent(receipt.reference, kind, command.kernel, decision, receipt.publication)
+            return PublicationIntent(receipt.reference, command.scope, command.authority,
+                                     kind, command.kernel, decision, receipt.publication)

@@ -1,5 +1,8 @@
 # 实施切片计划索引
 
+[CT579 C4 110 个旧候选与 27 个 `source_inputs/` 唯一现行实现选定与机器自检](CT579_R36_C4_CANDIDATE_CONSOLIDATION_AND_SELECTION.md)
+`in_progress`（阶段 C / C4 唯一现行实现选定）。建立 110 候选与 27 `source_inputs/` 机器可读总账、C4 选定报告与双版 Python AST/隔离完整性自检。
+
 [CT578 C4 抽取全仓共享受控 SQLite 事务与规范 JSON/摘要层（收债 F-12）](CT578_R36_C4_SHARED_SQLITE_TRANSACTION_LAYER.md)
 `accepted`（阶段 C / C4 结构收债）。建 `shared_store_r36` 共享底层并迁移 7 个核心 r36 SQLite 模块（联动 CT572–CT575），受影响套件双版 Python 各 250/250 全绿（含 `workspace_writer_r36` 双版 182/182），独立审查 P1/P2=0/0。
 

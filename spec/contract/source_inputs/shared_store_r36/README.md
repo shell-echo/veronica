@@ -10,6 +10,7 @@
   - `existing_conn_transaction(...)`：面向调用方传入的已有连接（如 `ContentSafetyStore`、`ArtifactResultStore`）的事务封装；
   - `init_event_outbox_tables(...)` / `load_event_outbox_rows(...)`：标准 `main.binding` / `main.events` / `main.outbox` 三表创建与完整性预检。
 - `test_sqlite_tx.py`：覆盖 CPython 3.9 与 3.13 的共享层直接单测。
+- `test_c4_selection_integrity.py`：CT579 机器自检套件，双向核验 110 个旧候选目录、27 个 `source_inputs/` 分层清单、跨包依赖隔离与 18 个规范 `*_r36` 包的双版本 Python 语法基线。
 
 ## 边界说明
 

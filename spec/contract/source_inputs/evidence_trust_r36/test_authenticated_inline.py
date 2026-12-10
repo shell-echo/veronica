@@ -171,3 +171,37 @@ class AuthenticatedInline(unittest.TestCase):
         verifier = Mock(side_effect=verify_and_revoke)
         self.assert_unresolved(self.check(verify=verifier), 'evidence-frame-policy-changed')
         self.assertEqual(verifier.call_count, 4)
+
+    def test_later_frame_admission_failure_and_read_ref_conflict_stop_before_verifier(self):
+        last = self.frames[-1]
+        denied_auth = replace(last.authorization, outcome='denied')
+        bad_auth_frame = replace(last, selected_authorization=denied_auth, authorization=denied_auth)
+        self.assert_unresolved(self.check(frames=(*self.frames[:-1], bad_auth_frame)),
+                               'verification-read-authorization')
+        self.verifier.assert_not_called()
+
+        first = self.frames[0]
+        shared_req = replace(last.request, reference=first.request.reference)
+        shared_handling = replace(last.handling, request=shared_req)
+        shared_auth = replace(last.authorization, request=shared_req)
+        conflict_frame = replace(
+            last, request=shared_req, selected_handling=shared_handling, handling=shared_handling,
+            selected_authorization=shared_auth, authorization=shared_auth,
+        )
+        self.assert_unresolved(self.check(frames=(*self.frames[:-1], conflict_frame)),
+                               'evidence-frame-read-reference-conflict')
+        self.verifier.assert_not_called()
+
+    def test_manifest_and_bundle_cannot_share_owner_and_identity(self):
+        case = self.inline
+        same_identity = replace(case.bundle.reference, owner=case.manifest.reference.owner,
+                                identity=case.manifest.reference.identity)
+        rebound_bundle = replace(case.bundle, reference=same_identity)
+        from .inline_closure import content_digest
+        rebound_bundle = replace(rebound_bundle, reference=replace(same_identity, digest=content_digest(rebound_bundle)))
+        bundle_frame = self.frame('bundle', rebound_bundle.reference, self.evaluation.execution,
+                                  ref(same_identity.owner, 'bundle-issuer'))
+        frames = (self.frames[0], bundle_frame, *self.frames[2:])
+        self.assert_unresolved(self.check(expected_bundle=rebound_bundle, observed_bundle=rebound_bundle,
+                                          frames=frames), 'evidence-frame-identity')
+        self.verifier.assert_not_called()

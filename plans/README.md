@@ -1,5 +1,8 @@
 # 实施切片计划索引
 
+[CT567 r36 内联证据验证的准入前置与跨帧引用唯一性修复](CT567_R36_INLINE_EVIDENCE_FRAME_ISOLATION.md)
+`in_progress`（有限 C3 缺陷修复）。收紧 `verify_inline` 目标身份去重、跨帧读取引用唯一性与全帧准入前置校验。
+
 [CT566 r36 共享底层授权与证据信任存储 P2 缺陷修复](CT566_R36_SHARED_LAYER_P2_FIXES.md)
 `accepted`（有限 C3 缺陷修复）。修复 SQLite 异常穿透、跨 allocation 错配错误码与 `PolicyStore` 持久化/表集合校验。
 

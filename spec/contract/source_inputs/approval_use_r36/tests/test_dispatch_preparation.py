@@ -840,3 +840,24 @@ class DispatchPreparationTests(unittest.TestCase):
                                  ('unresolved', 'dispatch-oad-history-unavailable'))
                 self.assertEqual(registry.knowledge(), before)
                 self.assertFalse(db.in_transaction)
+
+    def test_sqlite_errors_in_trust_admission_and_source_callbacks_fail_closed(self):
+        import sqlite3
+
+        def fail(*_args, **_kwargs):
+            raise sqlite3.OperationalError('database is locked')
+
+        for field, expected_reason in (
+            ('read_trust', 'dispatch-source-trust-unavailable'),
+            ('read_admission', 'dispatch-source-read-unavailable'),
+            ('read_source', 'dispatch-source-proof-unavailable'),
+            ('verify_source', 'dispatch-read-proof-unavailable'),
+        ):
+            with self.subTest(callback=field):
+                registry, request = self.prepare()
+                arguments = self.proved(request)
+                setattr(registry, '_' + field, fail)
+                before = registry.knowledge()
+                result = registry.apply(request, **arguments)
+                self.assertEqual((result.state, result.reason), ('unresolved', expected_reason))
+                self.assertEqual(registry.knowledge(), before)

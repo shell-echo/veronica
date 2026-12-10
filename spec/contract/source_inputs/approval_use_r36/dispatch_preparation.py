@@ -144,7 +144,7 @@ class LocalOADRegistry(Registry):
             return 'dispatch-source-proof-unavailable'
         try:
             admissions = self._read_admissions(reads, request.now, observed)
-        except (LookupError, OSError, ValueError):
+        except (LookupError, OSError, ValueError, sqlite3.Error):
             return 'dispatch-source-read-unavailable'
         if not dispatch_source_access.distinct_admissions(admissions):
             return 'dispatch-source-read-unavailable'
@@ -172,14 +172,14 @@ class LocalOADRegistry(Registry):
                     return 'dispatch-source-response-mismatch'
                 if self._verify_source(owner, cut.binding.material, response.payload, response.proof) is not True:
                     return 'dispatch-source-proof-unverified'
-            except (LookupError, OSError, ValueError):
+            except (LookupError, OSError, ValueError, sqlite3.Error):
                 return 'dispatch-source-proof-unavailable'
         return self._source_drift(reads, request.now, observed, admissions, admission_cuts, cuts)
 
     def _source_drift(self, reads, now, observed, admissions, admission_cuts, cuts):
         try:
             reads_stable = self._read_admissions(reads, now, observed) == admissions
-        except (LookupError, OSError, ValueError):
+        except (LookupError, OSError, ValueError, sqlite3.Error):
             reads_stable = False
         if not reads_stable:
             return 'dispatch-source-read-changed'
@@ -196,7 +196,7 @@ class LocalOADRegistry(Registry):
                 try:
                     message = dispatch_source_access.admission_proof_message(admission, role, cut)
                     verified = self._verify_source(material.issuer, material, message, getattr(tags, role))
-                except (LookupError, OSError, ValueError):
+                except (LookupError, OSError, ValueError, sqlite3.Error):
                     return 'dispatch-read-proof-unavailable'
                 if verified is not True:
                     return 'dispatch-read-proof-unverified'
@@ -205,7 +205,7 @@ class LocalOADRegistry(Registry):
     def _trust_cuts(self, bindings, now):
         try:
             cuts = tuple(dispatch_trust.read_current(binding, now, self._read_trust) for binding in bindings)
-        except (LookupError, OSError, ValueError):
+        except (LookupError, OSError, ValueError, sqlite3.Error):
             return None
         return cuts if None not in cuts else None
 

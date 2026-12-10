@@ -6,11 +6,13 @@ from contextlib import contextmanager
 from dataclasses import asdict, dataclass, field
 import hashlib
 import json
+import sqlite3
 
 from .model import DIGEST, OWNER, Ref, TrustPolicy, _policy, _ref, _token
 
 
 FORMAT = 'r36-evidence-trust-policy-local-fixture-v1'
+TABLES = frozenset(('binding', 'events'))
 BP03_POLICY_OWNER = 'BP03 Authorization Authority'
 POLICY_REFERENCES = ('reference', 'issuer', 'key', 'verification', 'bp03_policy', 'revocation')
 MAX_EVENTS = 128
@@ -66,7 +68,8 @@ class PolicyStore:
     """Bind a dedicated connection to one policy identity and artifact class."""
 
     def __init__(self, db, *, identity, artifact_class, authority, create=False):
-        _require(_token(identity) and _token(artifact_class)
+        _require(isinstance(db, sqlite3.Connection) and type(create) is bool
+                 and _token(identity) and _token(artifact_class)
                  and _ref(authority) and authority.owner == OWNER, 'policy-store-key')
         self._db = db
         self._binding = (FORMAT, identity, artifact_class, authority.owner,
@@ -99,12 +102,19 @@ class PolicyStore:
         try:
             if write:
                 mode, = db.execute('PRAGMA main.journal_mode').fetchone()
-                _require(mode in ('delete', 'truncate', 'persist', 'wal', 'memory'), 'policy-store-journal')
+                path = next(row[2] for row in db.execute('PRAGMA database_list') if row[1] == 'main')
+                _require(mode in ('delete', 'truncate', 'persist', 'wal') or (mode == 'memory' and not path),
+                         'policy-store-journal')
+                _require(not path or db.execute('PRAGMA main.synchronous').fetchone()[0] in (2, 3),
+                         'policy-store-durability')
             yield
             db.execute('COMMIT')
         except BaseException:
             if db.in_transaction:
-                db.execute('ROLLBACK')
+                try:
+                    db.execute('ROLLBACK')
+                except sqlite3.Error:
+                    pass
             raise
 
     def _encode(self, change):
@@ -147,6 +157,8 @@ class PolicyStore:
 
     def _history(self):
         db = self._db
+        _require({row[0] for row in db.execute("SELECT name FROM main.sqlite_master WHERE type='table'")} == TABLES,
+                 'policy-store-tables')
         _require(db.execute('SELECT * FROM main.binding LIMIT 2').fetchall() == [self._binding], 'policy-store-binding')
         _require(not db.execute('''SELECT 1 FROM main.events
             WHERE typeof(content) <> 'blob' OR length(content) > ? LIMIT 1''', (MAX_EVENT_BYTES,)).fetchone(),

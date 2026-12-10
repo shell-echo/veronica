@@ -185,3 +185,21 @@ class PolicyLifecycle(unittest.TestCase):
         self.db.execute('UPDATE events SET checkpoint = ? WHERE sequence = 1', ('sha256:' + '0' * 64,))
         with self.assertRaisesRegex(ValueError, 'policy-event-integrity'):
             store.read_current(expected_policy=self.policy, expected_checkpoint=first.checkpoint, now=20)
+
+    def test_file_backed_store_enforces_durability_journal_tables_and_types(self):
+        with self.assertRaisesRegex(ValueError, 'policy-store-key'):
+            PolicyStore('not-a-db', identity='policy', artifact_class='manifest', authority=self.authority)
+        with self.assertRaisesRegex(ValueError, 'policy-store-key'):
+            PolicyStore(self.db, identity='policy', artifact_class='manifest', authority=self.authority, create=1)
+        first = self.apply(self.issue)
+        self.db.execute('PRAGMA main.synchronous = NORMAL')
+        with self.assertRaisesRegex(ValueError, 'policy-store-durability'):
+            self.apply(self.change('replace', 'second', self.revise('2'), first.checkpoint))
+        self.db.execute('PRAGMA main.synchronous = FULL')
+        if self.db.execute('PRAGMA main.journal_mode = MEMORY').fetchone() == ('memory',):
+            with self.assertRaisesRegex(ValueError, 'policy-store-journal'):
+                self.apply(self.change('replace', 'second', self.revise('2'), first.checkpoint))
+            self.db.execute('PRAGMA main.journal_mode = DELETE')
+        self.db.execute('CREATE TABLE main.unexpected (id INTEGER PRIMARY KEY)')
+        with self.assertRaisesRegex(ValueError, 'policy-store-tables'):
+            self.store.read_current(expected_policy=self.policy, expected_checkpoint=first.checkpoint, now=20)

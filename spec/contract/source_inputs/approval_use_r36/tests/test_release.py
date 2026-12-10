@@ -164,5 +164,16 @@ class ReleaseTransactions(unittest.TestCase):
                 self.assertIn('reservation-already-' + lost, results)
                 self.assertIn((winner.publication, 'pending'), pending)
 
+    def test_release_reports_allocation_mismatch_for_other_key(self):
+        other_key = replace(self.fixture.fixture.key, allocation=replace(
+            self.fixture.fixture.key.allocation, local_identity='other-allocation',
+        ))
+        other_db = sqlite3.connect(':memory:', isolation_level=None)
+        self.addCleanup(other_db.close)
+        from reservation_store import empty_checkpoint
+        other_store = ReservationStore(other_db, other_key, empty_checkpoint(other_key), create=True)
+        with self.assertRaisesRegex(ReservationRejected, '^store-allocation-mismatch$'):
+            other_store.release(**self.inputs())
+
 if __name__ == '__main__':
     unittest.main()

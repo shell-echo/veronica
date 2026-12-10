@@ -446,18 +446,21 @@ class ReservationStore:
         db = self.connection
         _need(db.isolation_level is None and not db.in_transaction, 'connection-transaction')
         _need(db.execute('PRAGMA read_uncommitted').fetchone() == (0,), 'unsafe-isolation')
-        _need(db.execute('PRAGMA main.synchronous').fetchone()[0] in (2, 3), 'unsafe-synchronous')
-        mode = db.execute('PRAGMA main.journal_mode').fetchone()[0]
-        path = next(row[2] for row in db.execute('PRAGMA database_list') if row[1] == 'main')
-        _need(mode in ('delete', 'truncate', 'persist', 'wal')
-              or (mode == 'memory' and not path), 'unsafe-journal')
         db.execute('BEGIN IMMEDIATE' if write else 'BEGIN')
         try:
+            _need(db.execute('PRAGMA main.synchronous').fetchone()[0] in (2, 3), 'unsafe-synchronous')
+            mode = db.execute('PRAGMA main.journal_mode').fetchone()[0]
+            path = next(row[2] for row in db.execute('PRAGMA database_list') if row[1] == 'main')
+            _need(mode in ('delete', 'truncate', 'persist', 'wal')
+                  or (mode == 'memory' and not path), 'unsafe-journal')
             yield
             db.execute('COMMIT')
         except BaseException:
             if db.in_transaction:
-                db.execute('ROLLBACK')
+                try:
+                    db.execute('ROLLBACK')
+                except sqlite3.Error:
+                    pass
             raise
 
     def _initialize(self):
@@ -712,7 +715,8 @@ class ReservationStore:
         _need(_request(expected_request) and expected_request == request, 'request-observation-drift')
         _need(a._reservation(reservation), 'typed-reservation-binding')
         selected = a.select_assignment(reservation.boundary, assignment_expected, assignment_observed)
-        _need(selected.key == self.key, selected.reason)
+        _need(selected.key is not None, selected.reason)
+        _need(selected.key == self.key, 'store-allocation-mismatch')
         _need(r.valid(expected_decision) and r.valid(observed_decision)
               and expected_decision == observed_decision, 'release-selection')
         command = self._original_command(
@@ -752,7 +756,8 @@ class ReservationStore:
         _need(_request(expected_request) and expected_request == request, 'request-observation-drift')
         _need(a._reservation(reservation), 'typed-reservation-binding')
         selected = a.select_assignment(reservation.boundary, assignment_expected, assignment_observed)
-        _need(selected.key == self.key, selected.reason)
+        _need(selected.key is not None, selected.reason)
+        _need(selected.key == self.key, 'store-allocation-mismatch')
         _need(n.valid(expected_decision) and n.valid(observed_decision)
               and expected_decision == observed_decision, 'nonpositive-selection')
         command = self._original_command(
@@ -787,7 +792,8 @@ class ReservationStore:
             expected_finite=expected_decision.finite_approval_required,
             observed_finite=observed_decision.finite_approval_required,
         )
-        _need(result.key == self.key, result.reason)
+        _need(result.key is not None, result.reason)
+        _need(result.key == self.key, 'store-allocation-mismatch')
         command = self._standalone_command(request, assignment_expected.governance, observed_decision)
         claim = _claim(self._wire_key, command['request'], 'oad')
         with self._transaction(write=True):
@@ -824,7 +830,8 @@ class ReservationStore:
         _need(restriction.valid(expected_restriction) and restriction.valid(observed_restriction)
               and expected_restriction == observed_restriction, 'restriction-selection')
         assignment = a.select_assignment(expected_restriction.boundary, assignment_expected, assignment_observed)
-        _need(assignment.key == self.key, assignment.reason)
+        _need(assignment.key is not None, assignment.reason)
+        _need(assignment.key == self.key, 'store-allocation-mismatch')
         command = self._restriction_command(request, assignment_expected.governance, expected_restriction)
         claim = _claim(self._wire_key, command['request'], 'oad-restriction')
         with self._transaction(write=True):

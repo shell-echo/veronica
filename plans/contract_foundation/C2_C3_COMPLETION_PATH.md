@@ -1,5 +1,8 @@
 # C2/C3当前收口路径
 
+[CT586 C4 B18 客户端执行观察与恢复派生视图（`observation_r36`）与四阶段首个业务闭环贯通](../CT586_R36_C4_B18_CLIENT_OBSERVATION_PROJECTOR.md)
+`accepted`（阶段 C/D / B18 补齐与四阶段闭环贯通）。新建第 21 个 `r36_canonical` 包 `spec/contract/source_inputs/observation_r36/`（只派生、零 SQLite 写入），将 B18 全部 10 项旧候选迁入规范 `r36`（`pending_c4_r36_migration` 44→34，总账 `34 core / 33 partial / 34 pending / 7 reference / 2 excluded`），基于 BP01 `_apply_step` 只读确定性重放实现整树观察、cut 重连、保护意图投影、可见性过滤与非结算 `ClientAckRecord`，端到端串联 `Admission → TwoTierGrant → ExecutionLifecycle → ClientObservation`；双版 Python 40/40 OK，独立终审 0/0/0。下一步继续按首个业务闭环推进剩余 C4 缺失域（优先 `B13` DataHandling / `B00` 基础原语 / `B05` Context）。
+
 [CT585 C6 大包按模块并发分片执行与清零 `conformance_failed_packages:1`](../CT585_R36_C6_SHARDED_CONFORMANCE_AND_ZERO_FAIL.md)
 `accepted`（阶段 D / C6 性能收口与阻断 #1 清零）。为 `conformance_runner.py` 增加顶层多模块并发分片执行并吸收 CT584 两项 P3，实跑全 20 包 CPython 3.13.16 同版本基线（总耗时 `2m46s`）：`contract_subject_r36` 245/245 全绿，全仓达成 **18/20 `passed`（1,046 项全绿）/ 0 `failed` / 2 `blocked_host_dependency`（77 项，总计 1,123 项）**，C7 显式阻断由 6 项降至 **5 项**；双版 Python 19/19 OK，独立首审 P1/P2=0/0。下一步按剩余 5 项阻断推进首个业务闭环缺失 C4 域（`B00/B01/B13/B18`）与 AP00 工作区/依赖锁预备。
 

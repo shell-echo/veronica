@@ -1,6 +1,6 @@
 # CT586 C4 B18 客户端执行观察与恢复派生视图（`observation_r36`）与四阶段首个业务闭环贯通
 
-`in_progress`（阶段 C/D / B18 补齐与首个业务闭环四阶段贯通）。承接 [CT581 B02 `admission_r36`](CT581_R36_C4_BP03_WORKORDER_ADMISSION_STORE.md) 与 [CT585 C6 并发基线](CT585_R36_C6_SHARDED_CONFORMANCE_AND_ZERO_FAIL.md)，依据 accepted r36 `member02`/`member08` 与 [CONTRACT_DECLARATION.md](contract_foundation/CONTRACT_DECLARATION.md)（`A08` / `B18`），新建第 21 个 `r36_canonical` 包 `spec/contract/source_inputs/observation_r36/`，实现严格只派生、绝不新增 state writer 的客户端执行/整树/结果/保护性暂停观察与按 cut 重连恢复投影器，同步推进 B18 全部 10 项旧候选迁至规范 `r36`（`pending_c4_r36_migration` 从 44 降至 34），并端到端串联 `WorkOrderAdmissionStore (B02) → TwoTierGrantStore (B03) → ExecutionLifecycleStore (B04) → ClientObservationProjector (B18)`。
+`accepted`（阶段 C/D / B18 补齐与首个业务闭环四阶段贯通）。承接 [CT581 B02 `admission_r36`](CT581_R36_C4_BP03_WORKORDER_ADMISSION_STORE.md) 与 [CT585 C6 并发基线](CT585_R36_C6_SHARDED_CONFORMANCE_AND_ZERO_FAIL.md)，依据 accepted r36 `member02`/`member08` 与 [CONTRACT_DECLARATION.md](contract_foundation/CONTRACT_DECLARATION.md)（`A08` / `B18`），新建第 21 个 `r36_canonical` 包 `spec/contract/source_inputs/observation_r36/`，实现严格只派生、绝不新增 state writer 的客户端执行/整树/结果/保护性暂停观察与按 cut 重连恢复投影器，同步推进 B18 全部 10 项旧候选迁至规范 `r36`（`pending_c4_r36_migration` 从 44 降至 34），并端到端串联 `WorkOrderAdmissionStore (B02) → TwoTierGrantStore (B03) → ExecutionLifecycleStore (B04) → ClientObservationProjector (B18)`。
 
 ## 范围与权威
 
@@ -49,4 +49,11 @@
 
 ## 偏差与剩余风险
 
-- 待实施与验收后记录。
+- **验证结果**：
+  - 双版本 Python（Apple Xcode CPython 3.9.6 与 `mise` CPython 3.13.16，`-B`）实跑 8 个受影响套件（`observation_r36.test_observation_projector`、`shared_store_r36` 2 套件、`contract_closure_r36` 3 套件、`admission_r36`、`execution_lifecycle_r36`），均 **40/40 OK**；
+  - `git diff --check` 0 告警，全部改动严格落入白名单；
+  - 独立只读审查首轮发现 1 项 P1（receipt 历史连续性/乱序/截断/终态与 `unresolved` 互斥未重放校验）、3 项 P2（命令/事件摘要、publication 未知键注入与 `bool`/`int` 混淆、`record_client_ack` 未验 `observation_digest` 及切面字段）与 1 项 P3（`cmd.request` 去重与越 cut 事件 `work_order_identity` 校验）；修复后经独立复审确认 **P1=0, P2=0, P3=0**。
+- **偏差**：无范围偏差；`R36_C6_C7_PREFLIGHT_BASELINE.md` 仍保留 CT585 全 20 包实跑基线，待后续增量刷新全 21+ 包基线。
+- **剩余风险**：
+  - B18 的 5 项结果侧候选（`result_observation_v1`、`result_cut_resolution_v1`、`tree_result_observation_v1`、`joint_tree_result_observation_v1`、`tree_workorder_result_v1`）当前为 `migrated_r36_partial`（完整跨 owner 结果载荷与 B13 数据脱敏待 B13 DataHandling 迁入后合流）；
+  - 全仓剩余 `pending_c4_r36_migration` 为 34 项；8,600 原父仍为 `open`，原案例仍为 `not_executed`，正式 C7 `ContractArtifactGate` 尚未执行。

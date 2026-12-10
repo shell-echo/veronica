@@ -1,7 +1,7 @@
 # 实施切片计划索引
 
 [CT586 C4 B18 客户端执行观察与恢复派生视图（`observation_r36`）与四阶段首个业务闭环贯通](CT586_R36_C4_B18_CLIENT_OBSERVATION_PROJECTOR.md)
-`in_progress`（阶段 C/D / B18 补齐）。建只派生 B18 `observation_r36`（推进 10 项 B18 旧候选），贯通 `Admission → TwoTierGrant → ExecutionLifecycle → ClientObservation` 四阶段闭环。
+`accepted`（阶段 C/D / B18 补齐）。建第 21 个 `r36_canonical` 只派生包 `observation_r36`（迁移全部 10 项 B18 旧候选，`pending_c4_r36_migration` 44→34），通过确定性重放 BP01 历史与摘要校验贯通 `Admission → TwoTierGrant → ExecutionLifecycle → ClientObservation` 四阶段闭环；双版 Python 40/40 OK，独立终审 0/0/0。
 
 [CT585 C6 大包按模块并发分片执行与清零 `conformance_failed_packages:1`](CT585_R36_C6_SHARDED_CONFORMANCE_AND_ZERO_FAIL.md)
 `accepted`（阶段 D / C6 性能收口与阻断 #1 清零）。支持顶层多模块并发分片，实跑全 20 包达成 **18 `passed`（1,046 测试）/ 0 `failed` / 2 `blocked`（77 测试，总计 1,123）**，C7 阻断由 6 降至 5；双版 Python 19/19 OK，独立首审 P1/P2=0/0。

@@ -739,6 +739,7 @@ class OfferingStore(_BaseB07Store):
             capability_definition_valid(capability)
             and owner_ref(capability_authority, CAPABILITY_GOV_OWNER)
             and capability.reference == observed.capability_ref
+            and capability.scope_ref == self._scope
             and capability.lineage == self._lineage,
             'offering-capability-input',
         )
@@ -796,7 +797,7 @@ class SelectionStore(_BaseB07Store):
                 and canonical_ref_tuple(command.candidate_offering_refs, expected_owner=OFFERING_OWNER, allow_empty=True)
                 and type(command.outcome) is str and command.outcome in SELECTION_OUTCOMES
                 and sel_ok
-                and _window(command.valid_from, command.expires_at)
+                and window_active(command.valid_from, command.expires_at, command.issued_at)
             )
         else:
             ok = (
@@ -915,6 +916,7 @@ class SelectionStore(_BaseB07Store):
             capability_definition_valid(capability)
             and owner_ref(capability_authority, CAPABILITY_GOV_OWNER)
             and capability.reference == observed.capability_ref
+            and capability.scope_ref == self._scope
             and capability.lineage == self._lineage,
             'selection-capability-input',
         )
@@ -932,6 +934,10 @@ class SelectionStore(_BaseB07Store):
         )
         for off, oframe in zip(offerings, offering_frames):
             _require(offering_declaration_valid(off), 'selection-offering-invalid')
+            _require(
+                off.lineage == self._lineage and off.capability_ref == capability.reference,
+                'selection-offering-scope-mismatch',
+            )
             verify_frame(
                 oframe, off.reference, 'offering-current-offering', offering_authority,
                 policy=self._authority, subject=self._scope, execution=observed.reference,
@@ -950,6 +956,8 @@ class SelectionStore(_BaseB07Store):
                 and window_active(observed.valid_from, observed.expires_at, now),
                 'selection-window-widened',
             )
+        else:
+            _require(winner is None, 'selection-unexpected-denial')
         return self._commit(
             selected=selected, observed=observed, authorization=authorization, auth_frame=auth_frame,
             purpose='selection-issue', lineage_ref=lineage_ref, now=now, verify=verify,
@@ -1056,6 +1064,9 @@ class CapabilityOperationStore(_BaseB07Store):
         *,
         selected,
         observed,
+        capability: CapabilityDefinition,
+        capability_authority: Ref,
+        capability_frame,
         selection: SelectionDecision,
         selection_authority: Ref,
         selection_frame,
@@ -1067,6 +1078,21 @@ class CapabilityOperationStore(_BaseB07Store):
     ):
         _require(type(observed) is RecordCompletionCommand and type(selected) is RecordCompletionCommand,
                  'capop-command-selection')
+        _require(
+            capability_definition_valid(capability)
+            and owner_ref(capability_authority, CAPABILITY_GOV_OWNER)
+            and capability.reference == observed.capability_ref
+            and capability.scope_ref == self._scope
+            and capability.lineage == self._lineage,
+            'capop-capability-input',
+        )
+        _require(observed.operation in capability.operations, 'capop-operation-not-declared')
+        verify_frame(
+            capability_frame, capability.reference, 'capgov-current-capability', capability_authority,
+            policy=self._authority, subject=self._scope, execution=observed.reference,
+            reader=self._authority, lineage=lineage_ref, now=now, purpose='capability-completion-record',
+            verify=verify, reason='capop-capability-proof',
+        )
         _require(owner_ref(selection_authority, SELECTION_OWNER), 'capop-selection-authority')
         verify_selection_consumption(
             selection,
@@ -1085,5 +1111,5 @@ class CapabilityOperationStore(_BaseB07Store):
         return self._commit(
             selected=selected, observed=observed, authorization=authorization, auth_frame=auth_frame,
             purpose='capability-completion-record', lineage_ref=lineage_ref, now=now, verify=verify,
-            extra_frames=(selection_frame,), extra_records=(selection,),
+            extra_frames=(selection_frame, capability_frame), extra_records=(selection, capability),
         )

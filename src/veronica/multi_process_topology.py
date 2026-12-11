@@ -61,6 +61,7 @@ SECRET_ENV_VAR = 'VERONICA_INTERSERVICE_SECRET'
 ALLOWED_ROLES = frozenset(('bp01', 'bp02', 'bp03', 'bp04', 'gateway'))
 EXPECTED_STORE_COUNTS = {'bp03': 8, 'bp01': 2, 'bp02': 1, 'bp04': 6, 'gateway': 0}
 MAX_CLOCK_SKEW_SECONDS = 60
+MAX_NONCE_CACHE = 4096
 
 
 def _validate_secret(secret: str) -> bytes:
@@ -121,6 +122,8 @@ class InterserviceAuthVerifier:
                 del self._seen_nonces[k]
             if nonce in self._seen_nonces:
                 raise PermissionError('auth-nonce-replayed')
+            if len(self._seen_nonces) >= MAX_NONCE_CACHE:
+                raise PermissionError('auth-nonce-cache-full')
             self._seen_nonces[nonce] = ts
 
 
@@ -132,6 +135,67 @@ def _decode_ref(data: dict) -> Ref:
         identity=data['identity'],
         revision=data['revision'],
         digest=data['digest'],
+    )
+
+
+def _decode_opt_ref(data) -> Optional[Ref]:
+    return None if data is None else _decode_ref(data)
+
+
+def _decode_data_handling_decision(data: dict) -> dhs.DataHandlingDecision:
+    if not isinstance(data, dict):
+        raise ValueError('invalid-dh-decision-payload')
+    lin = data['lineage']
+    return dhs.DataHandlingDecision(
+        reference=_decode_ref(data['reference']),
+        decision_identity=data['decision_identity'],
+        subject_ref=_decode_ref(data['subject_ref']),
+        classification_tier=data['classification_tier'],
+        allowed_purposes=tuple(data['allowed_purposes']),
+        redaction_fields=tuple(data['redaction_fields']),
+        lineage=dhc.DataLineage(
+            _decode_ref(lin['business_application']),
+            _decode_ref(lin['client_application']),
+            _decode_ref(lin['tenant']),
+            _decode_ref(lin['principal']),
+        ),
+        outcome=data['outcome'],
+        valid_from=data['valid_from'],
+        expires_at=data['expires_at'],
+        revoked=data['revoked'],
+        revocation_reason=data['revocation_reason'],
+        previous_ref=_decode_opt_ref(data['previous_ref']),
+        source_command_ref=_decode_ref(data['source_command_ref']),
+    )
+
+
+def _decode_artifact_scan_record(data: dict) -> art.ArtifactScanRecord:
+    if not isinstance(data, dict):
+        raise ValueError('invalid-scan-record-payload')
+    lin = data['lineage']
+    return art.ArtifactScanRecord(
+        reference=_decode_ref(data['reference']),
+        decision_identity=data['decision_identity'],
+        previous=_decode_opt_ref(data['previous']),
+        command=_decode_ref(data['command']),
+        artifact_revision=_decode_ref(data['artifact_revision']),
+        content_digest=data['content_digest'],
+        byte_length=data['byte_length'],
+        representation=data['representation'],
+        closure_digest=data['closure_digest'],
+        scan_purpose=data['scan_purpose'],
+        policy_revision=_decode_ref(data['policy_revision']),
+        rule_set_revision=_decode_ref(data['rule_set_revision']),
+        profile_revision=_decode_ref(data['profile_revision']),
+        outcome=data['outcome'],
+        valid_from=data['valid_from'],
+        valid_until=data['valid_until'],
+        lineage=acc.AccountingLineage(
+            _decode_ref(lin['business_application']),
+            _decode_ref(lin['client_application']),
+            _decode_ref(lin['tenant']),
+            _decode_ref(lin['principal']),
+        ),
     )
 
 
@@ -200,6 +264,12 @@ class _SharedIdentityFixtures:
             self.acc_lineage.tenant,
             self.acc_lineage.principal,
         )
+        self.other_data_lineage = dhc.DataLineage(
+            ref(acc.LINEAGE_OWNER, 'biz-app-2'),
+            ref(acc.LINEAGE_OWNER, 'client-app-2'),
+            ref(acc.LINEAGE_OWNER, 'tenant-2'),
+            ref(acc.LINEAGE_OWNER, 'principal-2'),
+        )
         self.actor = ref('Operation Actor Authority', 'actor-mp-1')
         self.bp03_issuer = ref(dhc.BP03_AUTH_OWNER, 'bp03-issuer-mp')
 
@@ -226,6 +296,10 @@ class _SharedIdentityFixtures:
         self.scan_auth = ref(art.SCAN_OWNER, 'bp03r3-scan-auth-mp')
         self.elig_auth = ref(art.ELIGIBILITY_OWNER, 'bp02-elig-auth-mp')
         self.art_dh_auth = ref(art.BP03R2_OWNER, 'bp03r2-art-dh-auth-mp')
+        self.art_rev = ref('BP02 Artifact Authority', 'art-rev-mp-1')
+        self.scan_pol_rev = ref('BP03R3 Policy Authority', 'scan-pol-v1')
+        self.scan_rule_rev = ref('BP03R3 Policy Authority', 'scan-rules-v1')
+        self.scan_prof_rev = ref('BP03R3 Policy Authority', 'scan-prof-v1')
 
         self.acct_scope = ref('Accounting Scope Authority', 'scope-acct-mp')
         self.usage_auth = ref(acc.USAGE_OWNER, 'bp03-usage-auth-mp')
@@ -252,6 +326,14 @@ class _SharedIdentityFixtures:
         self.cleanup_scope = ref('Workspace Scope Authority', 'ws-cleanup-scope-mp')
         self.cleanup_lc_auth = ref(cln.LIFECYCLE_OWNER, 'bp04-cleanup-lc-auth-mp')
         self.cleanup_dp_auth = ref(cln.DISPATCH_OWNER, 'bp04-cleanup-dp-auth-mp')
+        self.cleanup_route = cln.CleanupRoute(
+            ref('BP02 Capability Registry', 'cap-cleanup-v1'),
+            ref('BP02 Provider Registry', 'prov-binding-v1'),
+            ref('BP02 Provider Registry', 'prov-config-v1'),
+            ref('Protected Endpoint Registry', 'endpoint-sandbox-1'),
+        )
+        self.former_holder = ref('BP04 Holder Binding', 'holder-binding-old')
+        self.cleanup_actor = ref('Cleanup Actor Registry', 'cleanup-actor-mp')
 
 
 class OwnerRoleService:
@@ -385,6 +467,63 @@ class OwnerRoleService:
             if self.trust is not None:
                 self.trust.close()
 
+    def _b13_auth(self, store, cmd, purpose: str, now: int, lineage=None, *, fmt: str = None, auth_class: str = None):
+        lin = self.ids.data_lineage if lineage is None else lineage
+        record_fmt = store.FORMAT if fmt is None else fmt
+        record_auth_class = store.AUTH_CLASS if auth_class is None else auth_class
+        auth = dhc.seal_record(
+            dhc.ActionAuthorization(
+                ref(dhc.BP03_AUTH_OWNER, 'auth-' + cmd.reference.identity),
+                self.ids.bp03_issuer, cmd.reference, lin, now, now + 50, 'allowed',
+            ),
+            record_fmt,
+        )
+        frame = self.trust.make_frame(
+            policy_ref=store._authority, scope=store._scope, execution=cmd.reference,
+            artifact=auth.reference, artifact_class=record_auth_class,
+            issuer=self.ids.bp03_issuer, purpose=purpose,
+            reader=store._authority, lineage_principal=lin.principal, now=now,
+        )
+        return auth, frame
+
+    def _acct_app_args(self, decision, *, format_tag: str, authority, artifact_class: str, purpose: str, now: int) -> dict:
+        app = seal_with(
+            acc.ApplicationAuthorization(
+                ref(acc.BP04_EXECUTOR_OWNER, 'app-' + decision.request),
+                self.ids.bp04_exec, decision.reference, self.ids.acc_lineage, now, now + 50, 'allowed',
+            ),
+            lambda r: acc.content_digest(r, format_tag),
+        )
+        app_frame = self.trust.make_frame(
+            policy_ref=authority, scope=self.ids.acct_scope, execution=decision.reference,
+            artifact=app.reference, artifact_class=artifact_class,
+            issuer=app.executor, purpose=purpose, reader=authority,
+            lineage_principal=self.ids.acc_lineage.principal, now=now,
+        )
+        return dict(
+            selected=decision, observed=decision, application=app, app_frame=app_frame,
+            lineage_ref=self.ids.acc_lineage.principal, now=now, verify=self.trust.verify,
+        )
+
+    def _cleanup_auth_args(self, cmd, *, format_tag: str, authority, artifact_class: str, stage: str, purpose: str, now: int) -> dict:
+        auth = seal_with(
+            cln.CleanupAuthorization(
+                ref(cln.BP03_AUTH_OWNER, 'cauth-' + cmd.request),
+                self.ids.bp03_issuer, stage, cmd.reference, self.ids.acc_lineage, now, now + 50, 'allowed',
+            ),
+            lambda r: acc.content_digest(r, format_tag),
+        )
+        auth_frame = self.trust.make_frame(
+            policy_ref=authority, scope=self.ids.cleanup_scope, execution=cmd.reference,
+            artifact=auth.reference, artifact_class=artifact_class,
+            issuer=auth.issuer, purpose=purpose, reader=authority,
+            lineage_principal=self.ids.acc_lineage.principal, now=now,
+        )
+        return dict(
+            selected=cmd, observed=cmd, authorization=auth, auth_frame=auth_frame,
+            lineage_ref=self.ids.acc_lineage.principal, now=now, verify=self.trust.verify,
+        )
+
     def health(self) -> dict:
         count = 0 if self.role_dir is None else len(list(self.role_dir.glob('*.sqlite')))
         return {
@@ -505,13 +644,247 @@ class OwnerRoleService:
                 'historical': bool(adm_rec.historical and wo_grec.historical and root_grec.historical),
             }
 
-    def bp02_evaluate(self) -> dict:
-        with self._lock:
+    def bp03_issue_credential(self, *, now: int = 25, cross_tenant: bool = False) -> dict:
+        with self._lock, self.trust.frame_scope():
+            lin = self.ids.other_data_lineage if cross_tenant else self.ids.data_lineage
+            cred_cmd = creds.IssueCredentialGrantCommand(
+                reference=ref('Caller', 'cmd-mp-cred-1'),
+                request='req-mp-cred-1',
+                scope=self.ids.cred_scope,
+                authority=self.ids.cred_auth,
+                lineage=lin,
+                grant_identity='cgrant-mp-1',
+                credential_ref=ref('Credential Vault Owner', 'vault-cred-1'),
+                work_order_ref=ref(es.BP01_OWNER, self.ids.work_order_identity),
+                agent_run_ref=ref(es.BP01_OWNER, 'run-root-1'),
+                provider_binding_ref=ref('BP02 Provider Lifecycle Authority', 'pb-mp-1'),
+                purpose='provider-call',
+                action='invoke',
+                protocol='https-mtls',
+                direction='outbound',
+                one_use=True,
+                remaining_uses=1,
+                valid_from=10,
+                expires_at=500,
+                issued_at=now,
+            )
+            ca, cf = self._b13_auth(self.cred_store, cred_cmd, 'bp03-credential-grant-issue', now, lineage=lin)
+            rcpt = self.cred_store.issue_grant(
+                selected=cred_cmd, observed=cred_cmd, authorization=ca, auth_frame=cf,
+                lineage_ref=lin.principal, now=now, verify=self.trust.verify,
+            )
+            return {'role': 'bp03', 'credential_state': rcpt.entity.state, 'historical': rcpt.historical}
+
+    def bp03_issue_data_handling(self, *, now: int = 30) -> dict:
+        with self._lock, self.trust.frame_scope():
+            subj = ref('Subject Owner', 'context-doc-1')
+            dh_cmd = dhc.seal_record(
+                dhs.IssueHandlingDecisionCommand(
+                    reference=ref(dhs.HANDLING_OWNER, 'cmd-mp-dh-1'),
+                    request='req-mp-dh-1',
+                    scope=self.ids.handling_scope,
+                    authority=self.ids.handling_auth,
+                    lineage=self.ids.data_lineage,
+                    decision_identity='dh-mp-1',
+                    subject_ref=subj,
+                    classification_tier='internal',
+                    allowed_purposes=('context-read',),
+                    redaction_fields=('secret-note',),
+                    outcome='permitted',
+                    valid_from=10,
+                    expires_at=500,
+                    issued_at=now,
+                ),
+                dhs.HANDLING_FORMAT,
+            )
+            dha, dhf = self._b13_auth(
+                self.handling_store, dh_cmd, dhs.HANDLING_ISSUE_PURPOSE, now,
+                fmt=dhs.HANDLING_FORMAT, auth_class='data-handling-authorization',
+            )
+            dh_rcpt = self.handling_store.issue_decision(
+                selected=dh_cmd, observed=dh_cmd, authorization=dha, auth_frame=dhf,
+                lineage_ref=self.ids.data_lineage.principal, now=now, verify=self.trust.verify,
+            )
             return {
-                'role': 'bp02',
-                'store_count': len(list(self.role_dir.glob('*.sqlite'))),
-                'eligibility_ready': True,
+                'role': 'bp03',
+                'handling_decision': asdict(dh_rcpt.decision),
+                'outcome': dh_rcpt.decision.outcome,
+                'historical': dh_rcpt.historical,
             }
+
+    def bp03_scan_and_accounting(self, *, now: int = 32) -> dict:
+        with self._lock, self.trust.frame_scope():
+            scan_cmd = seal_with(art.ArtifactScanCommand(
+                ref(art.SCAN_OWNER, 'cmd-mp-scan-1'), self.ids.art_scope, self.ids.scan_auth, self.ids.acc_lineage,
+                'scan-mp-1', self.ids.art_rev, 'dg-bytes-mp-1', 1024, 'application-pdf', 'cls-mp-1',
+                'deliver-artifact', self.ids.scan_pol_rev, self.ids.scan_rule_rev, self.ids.scan_prof_rev,
+                ref('Scanner Attestation', 'att-mp-1'), ref('BP03R3 ContentSafety', 'cs-mp-1'),
+                ref('BP03R3 InterpretationSafety', 'is-mp-1'), ref(art.BP03R2_OWNER, 'pred-mp-1'),
+                True, False, False, False, 'passed', 10, 500, None, 'scan-clean', 'req-mp-scan-1', now,
+            ), art.scan_digest)
+            scan_auth = seal_with(
+                art.ActionAuthorization(
+                    ref(art.BP03_AUTH_OWNER, 'sauth-mp-scan-1'), self.ids.bp03_issuer,
+                    scan_cmd.reference, self.ids.acc_lineage, now, now + 50, 'allowed',
+                ),
+                lambda r: acc.content_digest(r, art.SCAN_FORMAT),
+            )
+            scan_rcpt = self.scan_store.record_scan_decision(
+                selected=scan_cmd, observed=scan_cmd, authorization=scan_auth,
+                auth_frame=self.trust.make_frame(
+                    policy_ref=self.ids.scan_auth, scope=self.ids.art_scope, execution=scan_cmd.reference,
+                    artifact=scan_auth.reference, artifact_class='scan-authorization',
+                    issuer=scan_auth.issuer, purpose=art.SCAN_RECORD_PURPOSE, reader=self.ids.scan_auth,
+                    lineage_principal=self.ids.acc_lineage.principal, now=now,
+                ),
+                lineage_ref=self.ids.acc_lineage.principal, now=now, verify=self.trust.verify,
+            )
+
+            op_dec = seal_with(usg.PlatformTechnicalOperation(
+                ref(acc.USAGE_OWNER, 'op-mp-1'), self.ids.acct_scope, self.ids.usage_auth, self.ids.acc_lineage,
+                ref(es.BP01_OWNER, self.ids.work_order_identity), ref(es.BP01_OWNER, 'run-root-1'),
+                ref(dhc.BP03_AUTH_OWNER, 'op-auth-mp-1'), ref('Capability Registry', 'cap-prof-1'),
+                'op-1', 'req-mp-uop-1', now,
+            ), usg.usage_digest)
+            self.usage_store.register_operation(**self._acct_app_args(
+                op_dec, format_tag=usg.USAGE_FORMAT, authority=self.ids.usage_auth,
+                artifact_class='usage-application', purpose=usg.REGISTER_OP_PURPOSE, now=now,
+            ))
+            obs_dec = seal_with(usg.TechnicalUsageSourceObservation(
+                ref(acc.USAGE_OWNER, 'uobs-mp-1'), self.ids.acct_scope, self.ids.usage_auth, self.ids.acc_lineage,
+                'op-1', 'src-runtime-1', 'runtime-meter', ref('Runtime Collector', 'col-r'),
+                ref('Evidence Store', 'raw-u-1'), self.ids.dim_unit, 40, 'req-mp-uobs-1', now + 1,
+            ), usg.usage_digest)
+            self.usage_store.register_observation(**self._acct_app_args(
+                obs_dec, format_tag=usg.USAGE_FORMAT, authority=self.ids.usage_auth,
+                artifact_class='usage-application', purpose=usg.REGISTER_OBS_PURPOSE, now=now + 1,
+            ))
+            rec_dec = seal_with(usg.TechnicalUsageRecognitionDecision(
+                ref(acc.USAGE_OWNER, 'urec-mp-1'), self.ids.acct_scope, self.ids.usage_auth, self.ids.acc_lineage,
+                'op-1', ('src-runtime-1',), 'occ-mp-1', 'entry-mp-1',
+                self.ids.dim_unit, 40, 'allowed', False, None, 'reconciled-usage', 'req-mp-urec-1', now + 2,
+            ), usg.usage_digest)
+            u_rcpt = self.usage_store.apply_recognition(**self._acct_app_args(
+                rec_dec, format_tag=usg.USAGE_FORMAT, authority=self.ids.usage_auth,
+                artifact_class='usage-application', purpose=usg.RECOGNIZE_PURPOSE, now=now + 2,
+            ))
+
+            b_auth = seal_with(bdg.BudgetAuthorizationDecision(
+                ref(acc.BUDGET_OWNER, 'bauth-mp-1'), self.ids.acct_scope, self.ids.budget_auth, self.ids.acc_lineage,
+                self.ids.budget_account, self.ids.budget_policy_rev, ref(dhc.BP03_AUTH_OWNER, 'op-auth-mp-1'),
+                self.ids.dim_unit, 'bauth-1', 60, 'authorized', None, 'budget-ok', 'req-mp-bauth-1', now,
+            ), bdg.budget_digest)
+            self.budget_store.record_authorization(**self._acct_app_args(
+                b_auth, format_tag=bdg.BUDGET_FORMAT, authority=self.ids.budget_auth,
+                artifact_class='budget-application', purpose=bdg.BUDGET_AUTH_PURPOSE, now=now,
+            ))
+            b_res = seal_with(bdg.BudgetTransitionDecision(
+                ref(acc.BUDGET_OWNER, 'bres-mp-1'), self.ids.acct_scope, self.ids.budget_auth, self.ids.acc_lineage,
+                self.ids.budget_account, self.ids.dim_unit, 'reserve', 'res-mp-1', 'bauth-1',
+                None, None, None, 60, 'not_dispatched', None, 'allowed', 'reserve-mp', 'req-mp-bres-1', now + 1,
+            ), bdg.budget_digest)
+            r_res = self.budget_store.apply_transition(**self._acct_app_args(
+                b_res, format_tag=bdg.BUDGET_FORMAT, authority=self.ids.budget_auth,
+                artifact_class='budget-application', purpose=bdg.BUDGET_TRANSITION_PURPOSE, now=now + 1,
+            ))
+            b_cons = seal_with(bdg.BudgetTransitionDecision(
+                ref(acc.BUDGET_OWNER, 'bcons-mp-1'), self.ids.acct_scope, self.ids.budget_auth, self.ids.acc_lineage,
+                self.ids.budget_account, self.ids.dim_unit, 'consume', 'cons-mp-1', None, 'res-mp-1',
+                r_res.entry.reference, r_res.watermark, 40, 'known_committed', None, 'allowed',
+                'consume-actual', 'req-mp-bcons-1', now + 2,
+            ), bdg.budget_digest)
+            r_cons = self.budget_store.apply_transition(**self._acct_app_args(
+                b_cons, format_tag=bdg.BUDGET_FORMAT, authority=self.ids.budget_auth,
+                artifact_class='budget-application', purpose=bdg.BUDGET_TRANSITION_PURPOSE, now=now + 2,
+            ))
+            b_rel = seal_with(bdg.BudgetTransitionDecision(
+                ref(acc.BUDGET_OWNER, 'brel-mp-1'), self.ids.acct_scope, self.ids.budget_auth, self.ids.acc_lineage,
+                self.ids.budget_account, self.ids.dim_unit, 'release', 'rel-mp-1', None, 'res-mp-1',
+                r_cons.entry.reference, r_cons.watermark, 20, 'known_not_committed', 'reconciled',
+                'allowed', 'release-unused', 'req-mp-brel-1', now + 3,
+            ), bdg.budget_digest)
+            r_rel = self.budget_store.apply_transition(**self._acct_app_args(
+                b_rel, format_tag=bdg.BUDGET_FORMAT, authority=self.ids.budget_auth,
+                artifact_class='budget-application', purpose=bdg.BUDGET_TRANSITION_PURPOSE, now=now + 3,
+            ))
+
+            cl_dec = seal_with(bdg.SettlementClosureDecision(
+                ref(acc.SETTLEMENT_OWNER, 'close-mp-1'), self.ids.acct_scope, self.ids.settlement_auth, self.ids.acc_lineage,
+                self.ids.settlement_scope_rev, None, u_rcpt.watermark, r_rel.watermark,
+                ref(es.BP01_OWNER, 'op-cut-mp-1'), ref(acc.USAGE_OWNER, 'src-cut-mp-1'),
+                ref(acc.BP04_EXECUTOR_OWNER, 'rec-cut-mp-1'),
+                False, False, False, False, False, 0, False, False, 'closed', 'all-clear', 'req-mp-close-1', now + 4,
+            ), bdg.settlement_digest)
+            s_rcpt = self.settlement_store.apply_closure(**self._acct_app_args(
+                cl_dec, format_tag=bdg.SETTLEMENT_FORMAT, authority=self.ids.settlement_auth,
+                artifact_class='settlement-application', purpose=bdg.CLOSURE_PURPOSE, now=now + 4,
+            ))
+            return {
+                'role': 'bp03',
+                'scan_record': asdict(scan_rcpt.record),
+                'scan_outcome': scan_rcpt.record.outcome,
+                'usage_quantity': u_rcpt.entry.quantity,
+                'budget_consumed': r_rel.consumed_total,
+                'settlement_phase': s_rcpt.state.phase,
+                'historical': s_rcpt.historical,
+            }
+
+    def bp02_evaluate(self, scan_record: Optional[art.ArtifactScanRecord] = None, *, now: int = 33) -> dict:
+        with self._lock:
+            if scan_record is None:
+                return {
+                    'role': 'bp02',
+                    'store_count': len(list(self.role_dir.glob('*.sqlite'))),
+                    'eligibility_ready': True,
+                }
+            with self.trust.frame_scope():
+                dh_rec = seal_with(art.DataHandlingDecisionRecord(
+                    ref(art.BP03R2_OWNER, 'dh-mp-elig-1'), self.ids.art_dh_auth, self.ids.art_rev,
+                    'deliver-artifact', scan_record.reference, self.ids.acc_lineage, 'allowed', 10, 500,
+                ), art.eligibility_digest)
+                elig_cmd = seal_with(art.EvaluateArtifactEligibilityCommand(
+                    ref(art.ELIGIBILITY_OWNER, 'cmd-mp-elig-1'), self.ids.art_scope, self.ids.elig_auth, self.ids.acc_lineage,
+                    'elig-mp-1', self.ids.art_rev, 'dg-bytes-mp-1', 1024, 'application-pdf', 'cls-mp-1',
+                    'deliver-artifact', self.ids.scan_pol_rev, self.ids.scan_rule_rev, self.ids.scan_prof_rev,
+                    scan_record.reference, dh_rec.reference, 'eligible', None, 'elig-clean', 'req-mp-elig-1', now,
+                ), art.eligibility_digest)
+                elig_auth = seal_with(
+                    art.ActionAuthorization(
+                        ref(art.BP03_AUTH_OWNER, 'eauth-mp-elig-1'), self.ids.bp03_issuer,
+                        elig_cmd.reference, self.ids.acc_lineage, now, now + 50, 'authorized',
+                    ),
+                    lambda r: acc.content_digest(r, art.ELIGIBILITY_FORMAT),
+                )
+                elig_rcpt = self.elig_store.evaluate_eligibility(
+                    selected=elig_cmd, observed=elig_cmd,
+                    scan_record=scan_record,
+                    scan_frame=self.trust.make_frame(
+                        policy_ref=self.ids.elig_auth, scope=self.ids.art_scope, execution=elig_cmd.reference,
+                        artifact=scan_record.reference, artifact_class='artifact-scan-decision',
+                        issuer=self.ids.scan_auth, purpose=art.ELIGIBILITY_EVAL_PURPOSE, reader=self.ids.elig_auth,
+                        lineage_principal=self.ids.acc_lineage.principal, now=now,
+                    ),
+                    data_handling_record=dh_rec,
+                    data_handling_frame=self.trust.make_frame(
+                        policy_ref=self.ids.elig_auth, scope=self.ids.art_scope, execution=elig_cmd.reference,
+                        artifact=dh_rec.reference, artifact_class='data-handling-decision',
+                        issuer=self.ids.art_dh_auth, purpose=art.ELIGIBILITY_EVAL_PURPOSE, reader=self.ids.elig_auth,
+                        lineage_principal=self.ids.acc_lineage.principal, now=now,
+                    ),
+                    authorization=elig_auth,
+                    auth_frame=self.trust.make_frame(
+                        policy_ref=self.ids.elig_auth, scope=self.ids.art_scope, execution=elig_cmd.reference,
+                        artifact=elig_auth.reference, artifact_class='eligibility-authorization',
+                        issuer=elig_auth.issuer, purpose=art.ELIGIBILITY_EVAL_PURPOSE, reader=self.ids.elig_auth,
+                        lineage_principal=self.ids.acc_lineage.principal, now=now,
+                    ),
+                    lineage_ref=self.ids.acc_lineage.principal, now=now, verify=self.trust.verify,
+                )
+                return {
+                    'role': 'bp02',
+                    'eligibility_outcome': elig_rcpt.record.outcome,
+                    'historical': elig_rcpt.historical,
+                }
 
     def bp01_create_work_order(self, admission_ref: Ref, wo_grant_ref: Ref, root_grant_ref: Ref, now: int = 20) -> dict:
         with self._lock, self.trust.frame_scope():
@@ -552,6 +925,75 @@ class OwnerRoleService:
                 'historical': rcpt.historical,
             }
 
+    def bp01_issue_context_revision(self, handling_decision: dhs.DataHandlingDecision, *, now: int = 30) -> dict:
+        with self._lock, self.trust.frame_scope():
+            subj = handling_decision.subject_ref
+            cut_cmd = dhc.seal_record(
+                ctxs.IssueHistoryCutCommand(
+                    reference=ref(ctxs.CONTEXT_OWNER, 'cmd-mp-cut-1'),
+                    request='req-mp-cut-1',
+                    scope=self.ids.ctx_scope,
+                    authority=self.ids.ctx_auth,
+                    lineage=self.ids.data_lineage,
+                    work_order_identity=self.ids.work_order_identity,
+                    cut_identity='hcut-mp-1',
+                    source_refs=(subj,),
+                    watermark_sequence=1,
+                    valid_from=10,
+                    expires_at=500,
+                    issued_at=now,
+                ),
+                ctxs.CONTEXT_FORMAT,
+            )
+            ca, cf = self._b13_auth(
+                self.ctx_store, cut_cmd, ctxs.CUT_ISSUE_PURPOSE, now,
+                fmt=ctxs.CONTEXT_FORMAT, auth_class='context-authority-authorization',
+            )
+            cut_rcpt = self.ctx_store.issue_history_cut(
+                selected=cut_cmd, observed=cut_cmd, authorization=ca, auth_frame=cf,
+                lineage_ref=self.ids.data_lineage.principal, now=now, verify=self.trust.verify,
+            )
+            rev_cmd = dhc.seal_record(
+                ctxs.IssueContextRevisionCommand(
+                    reference=ref(ctxs.CONTEXT_OWNER, 'cmd-mp-ctx-1'),
+                    request='req-mp-ctx-1',
+                    scope=self.ids.ctx_scope,
+                    authority=self.ids.ctx_auth,
+                    lineage=self.ids.data_lineage,
+                    work_order_identity=self.ids.work_order_identity,
+                    context_identity='ctx-mp-1',
+                    content_ref=subj,
+                    handling_ref=handling_decision.reference,
+                    purpose='context-read',
+                    history_cut_ref=cut_rcpt.entity.reference,
+                    expected_previous=None,
+                    issued_at=now,
+                ),
+                ctxs.CONTEXT_FORMAT,
+            )
+            ra, rf = self._b13_auth(
+                self.ctx_store, rev_cmd, ctxs.CONTEXT_ISSUE_PURPOSE, now,
+                fmt=ctxs.CONTEXT_FORMAT, auth_class='context-authority-authorization',
+            )
+            hf = self.trust.make_frame(
+                policy_ref=self.ids.ctx_auth, scope=self.ids.ctx_scope, execution=rev_cmd.reference,
+                artifact=handling_decision.reference, artifact_class='data-handling-decision-current',
+                issuer=self.ids.handling_auth, purpose=ctxs.CONTEXT_ISSUE_PURPOSE,
+                reader=self.ids.ctx_auth, lineage_principal=self.ids.data_lineage.principal, now=now,
+            )
+            rev_rcpt = self.ctx_store.issue_context_revision(
+                selected=rev_cmd, observed=rev_cmd,
+                handling=handling_decision, handling_authority=self.ids.handling_auth,
+                handling_frame=hf, authorization=ra, auth_frame=rf,
+                lineage_ref=self.ids.data_lineage.principal, now=now, verify=self.trust.verify,
+            )
+            return {
+                'role': 'bp01',
+                'history_cut_ref': cut_rcpt.entity.reference.identity,
+                'context_revision_ref': rev_rcpt.entity.reference.identity,
+                'historical': rev_rcpt.historical,
+            }
+
     def bp01_observation(self, now: int = 25) -> dict:
         with self._lock:
             uri = (self.role_dir / 'bp01_execution.sqlite').resolve().as_uri()
@@ -562,6 +1004,8 @@ class OwnerRoleService:
             ) as db:
                 _, _, _, receipts_map, _, _, _ = self.exec_store._history(db)
                 receipts = tuple(receipts_map.values())
+            if not receipts:
+                raise LookupError('bp01-no-execution-history')
             vis = obs.VisibilityPolicy(
                 client_application=self.ids.exec_lineage.client_application,
                 lineage=self.ids.exec_lineage,
@@ -576,11 +1020,15 @@ class OwnerRoleService:
                 visibility=vis,
                 current_head_ref=receipts[-1].reference,
             )
+            ack = obs.record_client_ack(
+                snap, ack_identity='ack-mp-1', client_application=self.ids.exec_lineage.client_application,
+            )
             return {
                 'role': 'bp01',
                 'work_order_identity': snap.work_order_identity,
                 'latest_sequence': snap.latest_sequence,
                 'observation_digest': snap.observation_digest,
+                'ack_digest': ack.ack_digest,
                 'is_current_cut': snap.is_current_cut,
             }
 
@@ -626,6 +1074,255 @@ class OwnerRoleService:
                 'historical': rcpt.historical,
             }
 
+    def bp04_dispatch_and_converge(self, *, now: int = 35) -> dict:
+        with self._lock, self.trust.frame_scope():
+            beg = disps.BeginDispatchAttemptCommand(
+                reference=ref('Caller', 'cmd-mp-disp-1'),
+                request='req-mp-disp-1',
+                scope=self.ids.disp_scope,
+                authority=self.ids.disp_auth,
+                lineage=self.ids.data_lineage,
+                attempt_identity='disp-att-mp-1',
+                attempt_number=1,
+                invocation_ref=ref('Dispatch Authority', 'inv-mp-1'),
+                oad_ref=ref(dhc.BP03_AUTH_OWNER, 'oad-mp-1'),
+                credential_ref=ref(creds.CREDENTIAL_OWNER, 'cgrant-mp-1'),
+                lease_ref=ref('BP04 Resource Lifecycle Authority', 'lease-mp-1'),
+                valid_from=10,
+                expires_at=500,
+                issued_at=now,
+            )
+            ba, bf = self._b13_auth(self.disp_store, beg, 'bp04-dispatch-begin', now)
+            b_rcpt = self.disp_store.begin_attempt(
+                selected=beg, observed=beg, authorization=ba, auth_frame=bf,
+                lineage_ref=self.ids.data_lineage.principal, now=now, verify=self.trust.verify,
+            )
+            op = convs.OpenConvergenceCommand(
+                reference=ref('Caller', 'cmd-mp-conv-open'),
+                request='req-mp-conv-open',
+                scope=self.ids.conv_scope,
+                authority=self.ids.conv_auth,
+                lineage=self.ids.data_lineage,
+                convergence_identity='conv-mp-1',
+                operation_ref=ref('Operation Authority', 'op-mp-1'),
+                attempt_ref=b_rcpt.entity.reference,
+                provider_binding_ref=ref('BP02 Provider Lifecycle Authority', 'pb-mp-1'),
+                lease_fence_token=1,
+                valid_from=10,
+                expires_at=500,
+                issued_at=now,
+            )
+            oa, of = self._b13_auth(self.conv_store, op, 'bp04-provider-convergence-open', now)
+            o_rcpt = self.conv_store.open_convergence(
+                selected=op, observed=op, authorization=oa, auth_frame=of,
+                lineage_ref=self.ids.data_lineage.principal, now=now, verify=self.trust.verify,
+            )
+            ctrl = convs.ApplyConvergenceControlCommand(
+                reference=ref('Caller', 'cmd-mp-conv-ctrl'),
+                request='req-mp-conv-ctrl',
+                scope=self.ids.conv_scope,
+                authority=self.ids.conv_auth,
+                lineage=self.ids.data_lineage,
+                convergence_identity='conv-mp-1',
+                expected_previous=o_rcpt.entity.reference,
+                control_ref=ref(es.CONTROL_OWNER, 'ctrl-cancel-mp-1'),
+                control_kind='cancel',
+                reason='operator-cancelled',
+                issued_at=now + 1,
+            )
+            ca, cf = self._b13_auth(self.conv_store, ctrl, 'bp04-provider-convergence-control', now + 1)
+            c_rcpt = self.conv_store.apply_control(
+                selected=ctrl, observed=ctrl, authorization=ca, auth_frame=cf,
+                lineage_ref=self.ids.data_lineage.principal, now=now + 1, verify=self.trust.verify,
+            )
+            late_ok = convs.RecordConvergenceObservationCommand(
+                reference=ref('Caller', 'cmd-mp-conv-late'),
+                request='req-mp-conv-late',
+                scope=self.ids.conv_scope,
+                authority=self.ids.conv_auth,
+                lineage=self.ids.data_lineage,
+                convergence_identity='conv-mp-1',
+                expected_previous=c_rcpt.entity.reference,
+                channel='callback',
+                source_ref=ref('Provider Callback Endpoint', 'cb-1'),
+                source_sequence=1,
+                payload_digest='sha256:' + ('a' * 64),
+                reported_outcome='succeeded',
+                observed_at=now + 2,
+                issued_at=now + 2,
+            )
+            la, lf = self._b13_auth(self.conv_store, late_ok, 'bp04-provider-convergence-observe', now + 2)
+            l_rcpt = self.conv_store.record_observation(
+                selected=late_ok, observed=late_ok, authorization=la, auth_frame=lf,
+                lineage_ref=self.ids.data_lineage.principal, now=now + 2, verify=self.trust.verify,
+            )
+            return {
+                'role': 'bp04',
+                'dispatch_knowledge': b_rcpt.entity.knowledge,
+                'convergence_state': l_rcpt.entity.state,
+                'control_applied': l_rcpt.entity.control_applied,
+                'permission_restored': l_rcpt.permission_restored,
+                'historical': l_rcpt.historical,
+            }
+
+    def bp04_handoff_and_cleanup(self, *, now: int = 45, attempt_reuse_while_unknown: bool = False) -> dict:
+        with self._lock, self.trust.frame_scope():
+            prop = dhc.seal_record(
+                ops.ProposeHandoffCommand(
+                    reference=ref(ops.HANDOFF_OWNER, 'cmd-mp-ho-prop'),
+                    request='req-mp-ho-prop',
+                    scope=self.ids.handoff_scope,
+                    authority=self.ids.handoff_auth,
+                    lineage=self.ids.data_lineage,
+                    handoff_identity='handoff-mp-1',
+                    resource_ref=ref('Resource Owner', 'res-mp-1'),
+                    lease_ref=ref(ops.HANDOFF_OWNER, 'lease-mp-1'),
+                    from_holder_ref=ref('Holder Owner', 'holder-a'),
+                    to_holder_ref=ref('Holder Owner', 'holder-b'),
+                    fence_token=1,
+                    reason='planned-transfer',
+                    issued_at=now,
+                ),
+                ops.HANDOFF_FORMAT,
+            )
+            pa, pf = self._b13_auth(self.handoff_store, prop, 'resource-handoff-propose', now)
+            p_rcpt = self.handoff_store.propose_handoff(
+                selected=prop, observed=prop, authorization=pa, auth_frame=pf,
+                lineage_ref=self.ids.data_lineage.principal, now=now, verify=self.trust.verify,
+            )
+            acc_cmd = dhc.seal_record(
+                ops.ResolveHandoffCommand(
+                    reference=ref(ops.HANDOFF_OWNER, 'cmd-mp-ho-acc'),
+                    request='req-mp-ho-acc',
+                    scope=self.ids.handoff_scope,
+                    authority=self.ids.handoff_auth,
+                    lineage=self.ids.data_lineage,
+                    handoff_identity='handoff-mp-1',
+                    expected_previous=p_rcpt.entity.reference,
+                    target_state='accepted',
+                    reason='holder-confirmed',
+                    issued_at=now + 1,
+                ),
+                ops.HANDOFF_FORMAT,
+            )
+            aa, af = self._b13_auth(self.handoff_store, acc_cmd, 'resource-handoff-resolve', now + 1)
+            a_rcpt = self.handoff_store.resolve_handoff(
+                selected=acc_cmd, observed=acc_cmd, authorization=aa, auth_frame=af,
+                lineage_ref=self.ids.data_lineage.principal, now=now + 1, verify=self.trust.verify,
+            )
+            neg = seal_with(cln.NegativeCleanupLifecycleCommand(
+                ref(cln.LIFECYCLE_OWNER, 'cmd-mp-cneg-1'), self.ids.cleanup_scope, self.ids.cleanup_lc_auth,
+                'rkey-ws-mp-1', self.ids.acc_lineage, ref('BP04 Allocation', 'alloc-mp-1'),
+                self.ids.former_holder, 1, 'fence-tok-mp-1', None, 'orphan-cleanup', 'req-mp-cneg-1', now,
+            ), cln.lifecycle_digest)
+            r_neg = self.cleanup_lc_store.record_negative_lifecycle(**self._cleanup_auth_args(
+                neg, format_tag=cln.LIFECYCLE_FORMAT, authority=self.ids.cleanup_lc_auth,
+                artifact_class='cleanup-authorization', stage='negative_lifecycle',
+                purpose=cln.NEGATIVE_PURPOSE, now=now,
+            ))
+            bind = seal_with(cln.IssueCleanupBindingCommand(
+                ref(cln.LIFECYCLE_OWNER, 'cmd-mp-cbind-1'), self.ids.cleanup_scope, self.ids.cleanup_lc_auth,
+                'rkey-ws-mp-1', self.ids.acc_lineage, 'catt-mp-1', 'cbind-mp-1',
+                self.ids.cleanup_actor, self.ids.cleanup_route, 'cmd-digest-mp-1',
+                r_neg.state.head, 'bind-executor', 'req-mp-cbind-1', now + 1,
+            ), cln.lifecycle_digest)
+            r_bind = self.cleanup_lc_store.issue_executor_binding(**self._cleanup_auth_args(
+                bind, format_tag=cln.LIFECYCLE_FORMAT, authority=self.ids.cleanup_lc_auth,
+                artifact_class='cleanup-authorization', stage='binding_creation',
+                purpose=cln.BINDING_PURPOSE, now=now + 1,
+            ))
+            cadm = seal_with(cln.IssueCleanupAdmissionCommand(
+                ref(cln.LIFECYCLE_OWNER, 'cmd-mp-cadm-1'), self.ids.cleanup_scope, self.ids.cleanup_lc_auth,
+                'rkey-ws-mp-1', self.ids.acc_lineage, 'catt-mp-1', 'cadm-mp-1', 'cbind-mp-1',
+                r_bind.binding.reference, r_bind.state.head, 'cmd-digest-mp-1',
+                'admit-cleanup', 'req-mp-cadm-1', now + 2,
+            ), cln.lifecycle_digest)
+            r_cadm = self.cleanup_lc_store.issue_cleanup_admission(**self._cleanup_auth_args(
+                cadm, format_tag=cln.LIFECYCLE_FORMAT, authority=self.ids.cleanup_lc_auth,
+                artifact_class='cleanup-authorization', stage='cleanup_effect',
+                purpose=cln.ADMISSION_PURPOSE, now=now + 2,
+            ))
+            dp_cmd = seal_with(cln.CommitDispatchAttemptCommand(
+                ref(cln.DISPATCH_OWNER, 'cmd-mp-cdp-1'), self.ids.cleanup_scope, self.ids.cleanup_dp_auth,
+                self.ids.acc_lineage, 'catt-mp-1', r_cadm.admission.reference, r_bind.binding.reference,
+                self.ids.cleanup_actor, self.ids.cleanup_route, 'cmd-digest-mp-1', 'req-mp-cdp-1', now + 3,
+            ), cln.dispatch_digest)
+            r_dp = self.cleanup_dp_store.commit_dispatch_attempt(**self._cleanup_auth_args(
+                dp_cmd, format_tag=cln.DISPATCH_FORMAT, authority=self.ids.cleanup_dp_auth,
+                artifact_class='dispatch-authorization', stage='dispatch_commit',
+                purpose=cln.DISPATCH_COMMIT_PURPOSE, now=now + 3,
+            ))
+            obs_to = seal_with(cln.RecordDispatchObservationCommand(
+                ref(cln.DISPATCH_OWNER, 'cmd-mp-cobs-to'), self.ids.cleanup_scope, self.ids.cleanup_dp_auth,
+                self.ids.acc_lineage, 'catt-mp-1', r_dp.attempt.reference, 'timeout',
+                ref('Transport', 'tx-mp-1'), ref('Evidence Store', 'raw-cto-1'), 'req-mp-cobs-to', now + 4,
+            ), cln.dispatch_digest)
+            r_to = self.cleanup_dp_store.record_dispatch_observation(**self._cleanup_auth_args(
+                obs_to, format_tag=cln.DISPATCH_FORMAT, authority=self.ids.cleanup_dp_auth,
+                artifact_class='dispatch-authorization', stage='dispatch_observation',
+                purpose=cln.DISPATCH_OBS_PURPOSE, now=now + 4,
+            ))
+            rec_unk = seal_with(cln.ReconcileCleanupCommand(
+                ref(cln.LIFECYCLE_OWNER, 'cmd-mp-crec-unk'), self.ids.cleanup_scope, self.ids.cleanup_lc_auth,
+                'rkey-ws-mp-1', self.ids.acc_lineage, 'cadm-mp-1', r_cadm.admission.reference,
+                r_to.reference, r_cadm.state.head, 'unknown', False, False, False, 'unknown',
+                'timeout-unknown', 'req-mp-crec-unk', now + 5,
+            ), cln.lifecycle_digest)
+            r_rec_unk = self.cleanup_lc_store.reconcile_cleanup(**self._cleanup_auth_args(
+                rec_unk, format_tag=cln.LIFECYCLE_FORMAT, authority=self.ids.cleanup_lc_auth,
+                artifact_class='cleanup-authorization', stage='reconciliation',
+                purpose=cln.RECONCILE_PURPOSE, now=now + 5,
+            ))
+            if attempt_reuse_while_unknown:
+                bad_reuse = seal_with(cln.AuthorizeScopeReuseCommand(
+                    ref(cln.LIFECYCLE_OWNER, 'cmd-mp-reuse-bad'), self.ids.cleanup_scope, self.ids.cleanup_lc_auth,
+                    'rkey-ws-mp-1', self.ids.acc_lineage, ref('BP04 Allocation', 'alloc-mp-premature'),
+                    r_rec_unk.state.head, 'premature-reuse', 'req-mp-reuse-bad', now + 6,
+                ), cln.lifecycle_digest)
+                self.cleanup_lc_store.authorize_scope_reuse(**self._cleanup_auth_args(
+                    bad_reuse, format_tag=cln.LIFECYCLE_FORMAT, authority=self.ids.cleanup_lc_auth,
+                    artifact_class='cleanup-authorization', stage='reuse_authorization',
+                    purpose=cln.REUSE_PURPOSE, now=now + 6,
+                ))
+            obs_ok = seal_with(cln.RecordDispatchObservationCommand(
+                ref(cln.DISPATCH_OWNER, 'cmd-mp-cobs-ok'), self.ids.cleanup_scope, self.ids.cleanup_dp_auth,
+                self.ids.acc_lineage, 'catt-mp-1', r_to.attempt.reference, 'physical_succeeded',
+                ref('Protected Endpoint', 'ep-mp-1'), ref('Evidence Store', 'raw-cok-1'), 'req-mp-cobs-ok', now + 6,
+            ), cln.dispatch_digest)
+            r_obs_ok = self.cleanup_dp_store.record_dispatch_observation(**self._cleanup_auth_args(
+                obs_ok, format_tag=cln.DISPATCH_FORMAT, authority=self.ids.cleanup_dp_auth,
+                artifact_class='dispatch-authorization', stage='dispatch_observation',
+                purpose=cln.DISPATCH_OBS_PURPOSE, now=now + 6,
+            ))
+            rec_ok = seal_with(cln.ReconcileCleanupCommand(
+                ref(cln.LIFECYCLE_OWNER, 'cmd-mp-crec-ok'), self.ids.cleanup_scope, self.ids.cleanup_lc_auth,
+                'rkey-ws-mp-1', self.ids.acc_lineage, 'cadm-mp-1', r_cadm.admission.reference,
+                r_obs_ok.reference, r_rec_unk.state.head, 'succeeded', True, True, False, 'succeeded',
+                'full-release-proof', 'req-mp-crec-ok', now + 7,
+            ), cln.lifecycle_digest)
+            r_rec = self.cleanup_lc_store.reconcile_cleanup(**self._cleanup_auth_args(
+                rec_ok, format_tag=cln.LIFECYCLE_FORMAT, authority=self.ids.cleanup_lc_auth,
+                artifact_class='cleanup-authorization', stage='reconciliation',
+                purpose=cln.RECONCILE_PURPOSE, now=now + 7,
+            ))
+            reuse = seal_with(cln.AuthorizeScopeReuseCommand(
+                ref(cln.LIFECYCLE_OWNER, 'cmd-mp-reuse-ok'), self.ids.cleanup_scope, self.ids.cleanup_lc_auth,
+                'rkey-ws-mp-1', self.ids.acc_lineage, ref('BP04 Allocation', 'alloc-mp-2'),
+                r_rec.state.head, 'reuse-after-release', 'req-mp-reuse-ok', now + 8,
+            ), cln.lifecycle_digest)
+            r_reuse = self.cleanup_lc_store.authorize_scope_reuse(**self._cleanup_auth_args(
+                reuse, format_tag=cln.LIFECYCLE_FORMAT, authority=self.ids.cleanup_lc_auth,
+                artifact_class='cleanup-authorization', stage='reuse_authorization',
+                purpose=cln.REUSE_PURPOSE, now=now + 8,
+            ))
+            return {
+                'role': 'bp04',
+                'handoff_state': a_rcpt.entity.state,
+                'cleanup_phase': r_reuse.state.phase,
+                'cleanup_reuse_blocked': r_reuse.state.reuse_blocked,
+                'historical': a_rcpt.historical,
+            }
+
     def gateway_health(self) -> dict:
         peer_health = {}
         for role in ('bp03', 'bp02', 'bp01', 'bp04'):
@@ -638,13 +1335,11 @@ class OwnerRoleService:
             peer_health[role] = body
         return {'status': 'ok', 'role': 'gateway', 'sqlite_store_count': 0, 'peers': peer_health}
 
-    def gateway_run_topology(self) -> dict:
+    def gateway_run_topology(self, *, verify_negative_guards: bool = True) -> dict:
+        # Target 1: bp03 admit/grant -> bp01 create work order
         st3, r3 = _signed_http_json(self.secret, 'POST', self.peers['bp03'], '/v1/bp03/admit-and-grant', {})
         if st3 != 200:
             raise RuntimeError(f'bp03-failed:{st3}:{r3}')
-        st2, r2 = _signed_http_json(self.secret, 'POST', self.peers['bp02'], '/v1/bp02/evaluate', {})
-        if st2 != 200:
-            raise RuntimeError(f'bp02-failed:{st2}:{r2}')
         st1, r1 = _signed_http_json(self.secret, 'POST', self.peers['bp01'], '/v1/bp01/create-work-order', {
             'admission_ref': r3['admission_ref'],
             'wo_grant_ref': r3['wo_grant_ref'],
@@ -652,18 +1347,90 @@ class OwnerRoleService:
         })
         if st1 != 200:
             raise RuntimeError(f'bp01-failed:{st1}:{r1}')
+
+        # Target 2: bp03 credential (+ cross-tenant negative guard) + bp04 capacity
+        cross_tenant_rejected = False
+        if verify_negative_guards:
+            st_ct, r_ct = _signed_http_json(
+                self.secret, 'POST', self.peers['bp03'], '/v1/bp03/credential', {'cross_tenant': True},
+            )
+            if st_ct != 400:
+                raise RuntimeError(f'expected-400-cross-tenant:{st_ct}:{r_ct}')
+            cross_tenant_rejected = True
+        st_cred, r_cred = _signed_http_json(
+            self.secret, 'POST', self.peers['bp03'], '/v1/bp03/credential', {'cross_tenant': False},
+        )
+        if st_cred != 200:
+            raise RuntimeError(f'bp03-cred-failed:{st_cred}:{r_cred}')
         st4, r4 = _signed_http_json(self.secret, 'POST', self.peers['bp04'], '/v1/bp04/reserve-capacity', {})
         if st4 != 200:
-            raise RuntimeError(f'bp04-failed:{st4}:{r4}')
+            raise RuntimeError(f'bp04-cap-failed:{st4}:{r4}')
+
+        # Target 3: bp03 data-handling -> bp01 context-revision
+        st_dh, r_dh = _signed_http_json(self.secret, 'POST', self.peers['bp03'], '/v1/bp03/data-handling', {})
+        if st_dh != 200:
+            raise RuntimeError(f'bp03-dh-failed:{st_dh}:{r_dh}')
+        st_ctx, r_ctx = _signed_http_json(
+            self.secret, 'POST', self.peers['bp01'], '/v1/bp01/context-revision',
+            {'handling_decision': r_dh['handling_decision']},
+        )
+        if st_ctx != 200:
+            raise RuntimeError(f'bp01-ctx-failed:{st_ctx}:{r_ctx}')
+
+        # Target 4: bp03 scan + accounting -> bp02 artifact eligibility
+        st_sa, r_sa = _signed_http_json(self.secret, 'POST', self.peers['bp03'], '/v1/bp03/scan-and-accounting', {})
+        if st_sa != 200:
+            raise RuntimeError(f'bp03-scan-acct-failed:{st_sa}:{r_sa}')
+        st2, r2 = _signed_http_json(
+            self.secret, 'POST', self.peers['bp02'], '/v1/bp02/evaluate',
+            {'scan_record': r_sa['scan_record']},
+        )
+        if st2 != 200:
+            raise RuntimeError(f'bp02-elig-failed:{st2}:{r2}')
+
+        # Target 5: bp01 derived-only B18 observation + ack
         sto, obs_body = _signed_http_json(self.secret, 'GET', self.peers['bp01'], '/v1/bp01/observation', None)
         if sto != 200:
             raise RuntimeError(f'bp01-obs-failed:{sto}:{obs_body}')
+
+        # Target 6 & 7: bp04 dispatch + cancel/control + late-success guard
+        st67, r67 = _signed_http_json(self.secret, 'POST', self.peers['bp04'], '/v1/bp04/dispatch-and-converge', {})
+        if st67 != 200:
+            raise RuntimeError(f'bp04-disp-conv-failed:{st67}:{r67}')
+
+        # Target 8: bp04 handoff + cleanup unknown-blocks-reuse negative guard + release
+        unknown_cleanup_blocked = False
+        if verify_negative_guards:
+            st8_bad, r8_bad = _signed_http_json(
+                self.secret, 'POST', self.peers['bp04'], '/v1/bp04/handoff-and-cleanup',
+                {'attempt_reuse_while_unknown': True},
+            )
+            if st8_bad != 400 or 'cleanup-unknown-blocks-reuse' not in str(r8_bad.get('error', '')):
+                raise RuntimeError(f'expected-400-cleanup-unknown:{st8_bad}:{r8_bad}')
+            unknown_cleanup_blocked = True
+        st8, r8 = _signed_http_json(
+            self.secret, 'POST', self.peers['bp04'], '/v1/bp04/handoff-and-cleanup',
+            {'attempt_reuse_while_unknown': False},
+        )
+        if st8 != 200:
+            raise RuntimeError(f'bp04-handoff-cleanup-failed:{st8}:{r8}')
+
         return {
             'format': TOPOLOGY_FORMAT,
+            'targets_verified': [1, 2, 3, 4, 5, 6, 7, 8],
+            'negative_guards_verified': {
+                'cross_tenant_rejected_400': cross_tenant_rejected,
+                'unknown_cleanup_reuse_blocked_400': unknown_cleanup_blocked,
+            },
             'bp03': r3,
+            'bp03_credential': r_cred,
+            'bp03_scan_accounting': {k: v for k, v in r_sa.items() if k != 'scan_record'},
             'bp02': r2,
             'bp01': r1,
-            'bp04': r4,
+            'bp01_context': r_ctx,
+            'bp04_capacity': r4,
+            'bp04_dispatch_convergence': r67,
+            'bp04_handoff_cleanup': r8,
             'observation': obs_body,
             'maturity': {
                 'formal_contract_gate_passed': FORMAL_CONTRACT_GATE_PASSED,
@@ -703,6 +1470,8 @@ def _make_role_handler(service: OwnerRoleService, verifier: InterserviceAuthVeri
                 self._send_json(404, {'error': 'not-found', 'role': service.role, 'path': self.path})
             except PermissionError as exc:
                 self._send_json(401, {'error': str(exc)})
+            except LookupError as exc:
+                self._send_json(404, {'error': str(exc)})
             except ValueError as exc:
                 self._send_json(400, {'error': str(exc)})
             except Exception as exc:
@@ -737,8 +1506,23 @@ def _make_role_handler(service: OwnerRoleService, verifier: InterserviceAuthVeri
                 if service.role == 'bp03' and self.path == '/v1/bp03/admit-and-grant':
                     self._send_json(200, service.bp03_admit_and_grant())
                     return
+                if service.role == 'bp03' and self.path == '/v1/bp03/credential':
+                    raw_ct = payload.get('cross_tenant', False)
+                    if type(raw_ct) is not bool:
+                        self._send_json(400, {'error': 'invalid-cross-tenant-flag'})
+                        return
+                    self._send_json(200, service.bp03_issue_credential(cross_tenant=raw_ct))
+                    return
+                if service.role == 'bp03' and self.path == '/v1/bp03/data-handling':
+                    self._send_json(200, service.bp03_issue_data_handling())
+                    return
+                if service.role == 'bp03' and self.path == '/v1/bp03/scan-and-accounting':
+                    self._send_json(200, service.bp03_scan_and_accounting())
+                    return
                 if service.role == 'bp02' and self.path == '/v1/bp02/evaluate':
-                    self._send_json(200, service.bp02_evaluate())
+                    scan_raw = payload.get('scan_record')
+                    scan_rec = None if scan_raw is None else _decode_artifact_scan_record(scan_raw)
+                    self._send_json(200, service.bp02_evaluate(scan_record=scan_rec))
                     return
                 if service.role == 'bp01' and self.path == '/v1/bp01/create-work-order':
                     self._send_json(200, service.bp01_create_work_order(
@@ -747,11 +1531,30 @@ def _make_role_handler(service: OwnerRoleService, verifier: InterserviceAuthVeri
                         _decode_ref(payload.get('root_grant_ref')),
                     ))
                     return
+                if service.role == 'bp01' and self.path == '/v1/bp01/context-revision':
+                    self._send_json(200, service.bp01_issue_context_revision(
+                        _decode_data_handling_decision(payload.get('handling_decision')),
+                    ))
+                    return
                 if service.role == 'bp04' and self.path == '/v1/bp04/reserve-capacity':
                     self._send_json(200, service.bp04_reserve_capacity())
                     return
+                if service.role == 'bp04' and self.path == '/v1/bp04/dispatch-and-converge':
+                    self._send_json(200, service.bp04_dispatch_and_converge())
+                    return
+                if service.role == 'bp04' and self.path == '/v1/bp04/handoff-and-cleanup':
+                    raw_unk = payload.get('attempt_reuse_while_unknown', False)
+                    if type(raw_unk) is not bool:
+                        self._send_json(400, {'error': 'invalid-attempt-reuse-flag'})
+                        return
+                    self._send_json(200, service.bp04_handoff_and_cleanup(attempt_reuse_while_unknown=raw_unk))
+                    return
                 if service.role == 'gateway' and self.path == '/v1/topology/run':
-                    self._send_json(200, service.gateway_run_topology())
+                    raw_neg = payload.get('verify_negative_guards', True)
+                    if type(raw_neg) is not bool:
+                        self._send_json(400, {'error': 'invalid-verify-negative-guards-flag'})
+                        return
+                    self._send_json(200, service.gateway_run_topology(verify_negative_guards=raw_neg))
                     return
                 self._send_json(404, {'error': 'not-found', 'role': service.role, 'path': self.path})
             except ValueError as exc:
@@ -905,7 +1708,12 @@ def verify_multiprocess_topology(
             if err.code != 401:
                 raise RuntimeError(f'expected-401-nonce-replay:{err.code}')
 
-        # 4. Execute full 5-process cross-owner flow via gateway
+        # 3b. Empty-store bp01 observation returns explicit 404 (CT617 P3-2)
+        st_empty_obs, _ = _signed_http_json(secret, 'GET', urls['bp01'], '/v1/bp01/observation', None)
+        if st_empty_obs != 404:
+            raise RuntimeError(f'expected-404-empty-observation:{st_empty_obs}')
+
+        # 4. Execute full 5-process all-8-targets flow via gateway
         st_run1, run1 = _signed_http_json(secret, 'POST', urls['gateway'], '/v1/topology/run', {})
         if st_run1 != 200:
             raise RuntimeError(f'topology-run1-failed:{st_run1}:{run1}')
@@ -915,11 +1723,16 @@ def verify_multiprocess_topology(
 
         # 5. Hard-kill ONLY bp01 with SIGKILL (-9) while bp02/bp03/bp04/gateway stay alive, then restart ONLY bp01
         _stop_proc(procs['bp01'], sig=signal.SIGKILL)
+        for peer_role in ('bp03', 'bp02', 'bp04', 'gateway'):
+            if procs[peer_role].poll() is not None:
+                raise RuntimeError(f'peer-died-during-bp01-sigkill:{peer_role}')
         procs['bp01'] = _spawn('bp01')
         _wait_role_health(urls['bp01'], procs['bp01'], 'bp01')
 
-        # 6. Re-run full flow via gateway -> bp01 recovers from disk idempotently with identical observation_digest
-        st_run2, run2 = _signed_http_json(secret, 'POST', urls['gateway'], '/v1/topology/run', {})
+        # 6. Re-run full 8-target flow via gateway -> bp01 recovers from disk idempotently with identical observation_digest
+        st_run2, run2 = _signed_http_json(
+            secret, 'POST', urls['gateway'], '/v1/topology/run', {'verify_negative_guards': False},
+        )
         if st_run2 != 200:
             raise RuntimeError(f'topology-run2-failed:{st_run2}:{run2}')
         if run2['bp01'].get('historical') is not True:
@@ -951,6 +1764,9 @@ def verify_multiprocess_topology(
         'format': TOPOLOGY_FORMAT,
         'verified': True,
         'processes_verified': 5,
+        'targets_verified': run1['targets_verified'],
+        'empty_observation_404_verified': True,
+        'negative_guards_verified': run1['negative_guards_verified'],
         'auth_guards_verified': {
             'unsigned_rejected_401': True,
             'tampered_rejected_401': True,

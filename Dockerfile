@@ -18,7 +18,7 @@ COPY plans/contract_foundation/R36_49_REQUIREMENTS_COVERAGE_MAP.md /app/plans/co
 
 RUN useradd --create-home --uid 10001 veronica \
     && mkdir -p /var/lib/veronica \
-    && chown -R veronica:veronica /app /var/lib/veronica
+    && chown -R veronica:veronica /var/lib/veronica
 
 USER veronica
 

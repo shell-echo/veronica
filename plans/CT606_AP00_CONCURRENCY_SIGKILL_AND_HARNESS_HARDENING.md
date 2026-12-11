@@ -1,6 +1,6 @@
 # CT606 证据采集器 P3 闭环硬化与跨进程并发/`SIGKILL` 崩溃恢复压测套件
 
-`in_progress`（阶段 AP00→可靠性/故障注入实证与工具链硬化，非正式 Gate 声明）。承接 [CT605](CT605_AP00_EVIDENCE_HARNESS_AND_49_REQ_RUNNER.md)，一方面彻底关闭 CT605 独立审查遗留的全部 3 项 P3 建议（规范化路径去重与 `.py` 提前校验、非空 `data_dir` 防污染 fail-closed、CLI `--python` 参数透传）；另一方面新建 `tests/integration/test_concurrency_and_fault_injection.py`，对 `src/veronica/` 17 个独立 SQLite 权威库与真实 HTTP 子进程执行**多线程并发争抢**、**真实 `SIGKILL` 硬杀崩溃恢复**与**落盘历史篡改 fail-closed 检测**，强化目标环境前序可靠性证据。
+`accepted`（阶段 AP00→可靠性/故障注入实证与工具链硬化，非正式 Gate 声明）。承接 [CT605](CT605_AP00_EVIDENCE_HARNESS_AND_49_REQ_RUNNER.md)，一方面彻底关闭 CT605 独立审查遗留的全部 3 项 P3 建议（规范化路径去重与 `.py` 提前校验、非空 `data_dir` 防污染 fail-closed、CLI `--python` 参数透传）；另一方面新建 `tests/integration/test_concurrency_and_fault_injection.py`，对 `src/veronica/` 17 个独立 SQLite 权威库与真实 HTTP 子进程执行**多线程并发争抢**、**真实 `SIGKILL` 硬杀崩溃恢复**与**落盘历史篡改 fail-closed 检测**，强化目标环境前序可靠性证据。
 
 ## 范围与权威
 
@@ -38,6 +38,19 @@
 - **停止条件**：出现非白名单改动、残留 `test_*`/`unittest` 运行时导入、并发测试不稳定或越权成熟度声明、任一双版测试失败或独立审查存在未关闭 P1/P2 时停止接受。
 - **Rollback**：已提交更改使用新的显式回滚提交，不重写共享历史。
 
+## 验证结果与独立审查
+
+- **双版本 Python 全套 12 项集成与故障注入测试**（`PYTHONPATH=src:spec/contract/source_inputs ... -m unittest discover -s tests/integration -v`）：
+  - Apple CPython `3.9.6`：`Ran 12 tests — OK`；
+  - CPython `3.13.16`：`Ran 12 tests — OK`；
+  - 实证 8 线程并发 HTTP 写爆发（`step1`/`step2`/`step4`/`step8`）精确收敛 `(1 fresh, 7 replays)`、零 500、零 `SQLITE_BUSY` 泄露；实证真实子进程 `SIGKILL` 硬杀（`returncode == -9`）后重启 17 库 WAL 完整重放、B18 摘要一致与全步骤幂等续跑；实证落盘 `bp01_execution.sqlite` 历史篡改冷启 fail-closed 抛 `execution-record-content`；实证 CT605 全部 3 项 P3 闭环。
+- **独立只读审查**（未参与修改的独立 reviewer，精确候选提交 `818aa1e8`）：一次过审 **`P1 = 0, P2 = 0, P3 = 3`**（独立双版本 12/12 全绿，`git diff --check` 零告警）。
+
 ## 偏差与剩余风险
 
-- 待实施与验收后记录。
+- **偏差**：无。
+- **剩余风险与后继（记入独立审查 P3）**：
+  1. P3-1：`_close_pipes` 与 `wait(timeout=10)` 后续可补 `not closed` 保护与超时 `kill()` 兜底；
+  2. P3-2：`test_evidence_harness.py` 后续可补 CLI 层失败退出码 `1` 传播、额外 ID 与 `./` 去重计数断言；
+  3. P3-3：`evidence_harness.py` 可复用已解析 `data_root`；
+  4. 本套件仍属本机多进程/多线程可靠性实证，不构成正式 `ContractArtifactGate`、`ApplicationDependencyLockGate`、`PlatformIntegrationGate`、目标环境验收或生产批准；8,600 原父仍为 `open`，49 项 r36 新要求仍为 `not_executed`。

@@ -1,7 +1,7 @@
 # 实施切片计划索引
 
 [CT606 证据采集器 P3 闭环硬化与跨进程并发/`SIGKILL` 崩溃恢复压测套件](CT606_AP00_CONCURRENCY_SIGKILL_AND_HARNESS_HARDENING.md)
-`in_progress`（阶段 AP00→可靠性/故障注入实证与工具链硬化）。关闭 CT605 全部 3 项 P3（规范路径去重、非空 `data_dir` fail-closed、CLI `--python` 参数），新增多线程并发 HTTP 争抢、真实子进程 `SIGKILL` 硬杀恢复与落盘篡改 fail-closed 压测套件。
+`accepted`（阶段 AP00→可靠性/故障注入实证与工具链硬化，非正式 Gate 声明）。关闭 CT605 全部 3 项 P3（规范路径去重、非空 `data_dir` fail-closed、CLI `--python` 参数），新增 8 线程并发 HTTP 争抢、真实子进程 `SIGKILL` 硬杀崩溃恢复与落盘 SQLite 篡改 fail-closed 压测套件；双版 Python 12/12 OK，独立首审 **P1=0, P2=0, P3=3**。
 
 [CT605 49 项 r36 新要求与全 8 靶机器可执行证据采集器（`evidence_harness.py` + `veronica verify-evidence`）](CT605_AP00_EVIDENCE_HARNESS_AND_49_REQ_RUNNER.md)
 `accepted`（阶段 AP00→C7/目标环境证据采集准备，非正式 Gate 声明）。新增 `src/veronica/evidence_harness.py` 与 `veronica verify-evidence` CLI，机器核验全部 49 项 r36 新要求（97 处路径 / **48/48 唯一测试模块在核准工具链下全绿**）与全 8 靶 17 库实时闭环，输出确定性 `bundle_digest` 并固化全部诚实负向成熟度标志；双版 Python 9/9 OK，独立首审 **P1=0, P2=0, P3=3**。

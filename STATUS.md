@@ -4,7 +4,7 @@
 
 **总目标进行中**。交付可复现构建、可运行、可部署、可验收的 Veronica 平台。
 当前里程碑为 accepted r36 的全域 C2 原子追溯和 C3 强制机器关系。
-最近更新：2026-12-11 14:21 Asia/Shanghai。已完成 [CT605](plans/CT605_AP00_EVIDENCE_HARNESS_AND_49_REQ_RUNNER.md) 验收（阶段 AP00→**49 项 r36 新要求与全 8 靶机器可执行证据采集器落地**，非正式 Gate 声明：新增 `src/veronica/evidence_harness.py` 与 `veronica verify-evidence` CLI，零未锁第三方依赖、零 `test_*` 导入，机器核验 49/49 r36 新要求（97 处路径 / **48/48 唯一测试模块在核准工具链下全绿**）与全 8 靶 17 独立 SQLite 库实时闭环，生成确定性 `bundle_digest` 并固化 7 项诚实负向成熟度标志；双版 Python 9/9 全绿，独立首审 **P1=0, P2=0, P3=3**）。至此 C7/AP00 本地技术、8 靶原型、31 包 C6（1,333/1,333）与 49 项证据采集工具链均已收口；剩余正式 Gate（C7 `ContractArtifactGate`、`ApplicationDependencyLockGate`）及目标环境实证待对应授权与环境就绪后执行。
+最近更新：2026-12-11 14:29 Asia/Shanghai。已完成 [CT606](plans/CT606_AP00_CONCURRENCY_SIGKILL_AND_HARNESS_HARDENING.md) 验收（阶段 AP00→**证据采集器硬化 + 跨进程并发/`SIGKILL` 崩溃恢复与篡改检测压测落地**，非正式 Gate 声明：关闭 CT605 全部 3 项 P3，新增 8 线程并发 HTTP 争抢、真实子进程 `SIGKILL` 硬杀 17 库 WAL 恢复与落盘 SQLite 篡改 fail-closed 压测；双版 Python 12/12 全绿，独立首审 **P1=0, P2=0, P3=3**）。至此本机工程侧（31 包 C6 1,333/1,333 全绿、49 项新要求 48/48 唯一模块全绿、全 8 靶 17 独立 SQLite 库原型 + 并发/`SIGKILL`/篡改实证）均已收口；剩余正式 Gate（C7 `ContractArtifactGate`、`ApplicationDependencyLockGate`）及目标环境实证待对应授权与环境就绪后执行。
 状态以各切片的提交与验收为准，分支推送后可在 GitHub 查看。每次切片验收时同步本表和下方切片入口。
 
 | 状态 | 阶段或交付物 | 已有证据 | 下一验收点 |
@@ -12,7 +12,7 @@
 | 已完成 | Blueprint r36 | 完整包含 15 个规范成员、60 项有效 ADR，接受记录已核定。 | 以该 [accepted 输入](plans/contract_foundation/R36_BLUEPRINT_ACCEPTANCE.md) 锁定下游组合。 |
 | 已完成 | C1 Contract 输入选择 | 声明面、r36 输入和 110 项候选处置已核定。 | 将候选按适用语义推进到实现、归并和发行。[声明面](plans/contract_foundation/CONTRACT_DECLARATION.md) · [候选处置](plans/contract_foundation/CANDIDATE_DISPOSITION.md) |
 | 已完成 | 原父登记 | 8,600/8,600 原父已有处置及 C3 矩阵行。69 个原矩阵切片已接受。原父仍为 `open`，原案例为 `not_executed`。 | 按每行实际覆盖等级推进补证和验收。[原子追溯基线](plans/contract_foundation/ATOMIC_TRACE.md) |
-| 已完成 | 最近验收切片 | CT605 交付 `src/veronica/evidence_harness.py` 与 `veronica verify-evidence` CLI，机器核验全部 49 项 r36 新要求（97 处路径 / 核准工具链实跑 **48/48 唯一测试模块全绿**）与全 8 靶 17 库实时闭环，生成确定性 `bundle_digest` 并固化诚实负向成熟度标志；双版 Python 9/9 OK，独立首审 **P1=0, P2=0, P3=3**。 | 持续推进关键路径硬化或等待仓库所有者确认正式 C7 `ContractArtifactGate`、`ApplicationDependencyLockGate` 与目标环境实证授权路径。[CT605](plans/CT605_AP00_EVIDENCE_HARNESS_AND_49_REQ_RUNNER.md) · [49 项映射总账](plans/contract_foundation/R36_49_REQUIREMENTS_COVERAGE_MAP.md) |
+| 已完成 | 最近验收切片 | CT606 关闭 CT605 全部 3 项 P3（规范路径去重、非空 `data_dir` fail-closed、CLI `--python` 参数），并新增 8 线程并发 HTTP 争抢、真实子进程 `SIGKILL` 硬杀 17 库 WAL 恢复与落盘 SQLite 篡改 fail-closed 压测套件；双版 Python 12/12 全绿，独立首审 **P1=0, P2=0, P3=3**。 | 推进下一项关键工程切片或等待仓库所有者确认正式 C7 `ContractArtifactGate`、`ApplicationDependencyLockGate` 与目标环境实证授权路径。[CT606](plans/CT606_AP00_CONCURRENCY_SIGKILL_AND_HARNESS_HARDENING.md) · [AP00 规划](plans/contract_foundation/AP00_APPLICATION_PLANNING.md) |
 | 已完成 | 独立审查问题修复（P1/P2 归零） | CT564–CT568 全部验收并推送（关闭 F-03、F-04、F-05 全量、F-06、F-08、F-09、F-10、F-11；原 F-01/F-02/F-07 实证为刻意契约；F-12 结构重构债记入 C4 归并跟踪）。 | 保持回归基线稳定，正式推进新切片 CT569（BP04 受保护发布与 BP02 消费）。 |
 | 正在做 | C2 全域原子追溯 | CT576 已完成 15 成员 8,113 非空行 / 60 ADR 全量机器双向复算、125 条差集清零（0 未路由）与 5 项 R1→R2 传递影响核验。 | 保留 8,600 原父 `open` 口径，待 G7/G8 剩余边与 C4/C5 契约闭包收敛后共同关闭 U2。[C2 全域收口报告](plans/contract_foundation/R36_C2_FULL_DOMAIN_CLOSEOUT_AUDIT.md) |
 | 正在做 | C3 强制机器关系 | 已完成 CT569（BP04 发布与 BP02 消费）及阶段 A 全部 5 片：CT571（F01 执行生命周期）、CT572（F04 技术用量/Budget/Settlement）、CT573（F07 资源清理）、CT574（BP03 两级 Grant）、CT575（Artifact 扫描与资格）；首个业务闭环 4 项高危 C3 空白（G1/G3/G5/G6）已全部关闭。 | 进入阶段 B（C2 全域双向收口、G7/G8 剩余边）与阶段 C（C4 统一 Python 基线、共享 SQLite 层与 110 候选归并）。[来源接口](plans/contract_foundation/SOURCE_INPUTS.md) |

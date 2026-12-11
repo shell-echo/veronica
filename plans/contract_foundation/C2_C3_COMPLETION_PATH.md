@@ -1,5 +1,8 @@
 # C2/C3当前收口路径
 
+[CT606 证据采集器 P3 闭环硬化与跨进程并发/`SIGKILL` 崩溃恢复压测套件](../CT606_AP00_CONCURRENCY_SIGKILL_AND_HARNESS_HARDENING.md)
+`accepted`（阶段 AP00→可靠性/故障注入实证与工具链硬化，非正式 Gate 声明）。关闭 CT605 全部 3 项 P3（`evidence_harness.py` 规范化 `norm_rel` 去重与 `.py` 提前校验、非空 `data_dir` fail-closed 抛 `evidence-data-dir-not-empty`、`cli.py` 增加 `--python` 透传），新增 `tests/integration/test_concurrency_and_fault_injection.py` 实证 8 线程 HTTP 并发写爆发精确收敛 `(1 fresh, 7 replays)`、真实子进程 `SIGKILL` 硬杀（`-9`）后 17 独立 SQLite WAL 权威库完整重放恢复与 B18 摘要一致、以及落盘 `bp01_execution.sqlite` 篡改冷启 fail-closed 抛 `execution-record-content`；双版 Python（3.9.6 / 3.13.16）全部 12/12 集成测试全绿，独立首审 **P1=0, P2=0, P3=3**。
+
 [CT605 49 项 r36 新要求与全 8 靶机器可执行证据采集器（`evidence_harness.py` + `veronica verify-evidence`）](../CT605_AP00_EVIDENCE_HARNESS_AND_49_REQ_RUNNER.md)
 `accepted`（阶段 AP00→C7/目标环境证据采集准备，非正式 Gate 声明）。交付零未锁第三方依赖、零 `test_*`/`unittest` 导入的 `src/veronica/evidence_harness.py` 与 `veronica verify-evidence` CLI 子命令：机器解析并校验 `R36_49_REQUIREMENTS_COVERAGE_MAP.md` 全部 **49 项 r36 新增架构要求**（`M1–M7`/`P1–P7`/`A1–A15`/`S1–S20`，97 处路径 / 48 个唯一测试模块，防路径穿越/符号链接逃逸），端到端执行 `FirstLoopPlatformRuntime` 全 8 靶（17 独立 SQLite 库 + 跨租户拒绝 + `cleanup-unknown-blocks-reuse` + `frame_scope` 零泄漏），产出确定性 `bundle_digest` 并固化 7 项诚实负向成熟度标志；双版 Python（3.9.6 / 3.13.16）9/9 集成测试全绿（含升级为 `rglob('*.py')` 的 AST 守卫），核准工具链 `tools/contract/.venv` 实跑全量 `verify-evidence --run-contract-tests` 达成 **48/48 唯一测试模块全绿（0 失败）**；独立首审 **P1=0, P2=0, P3=3**。
 

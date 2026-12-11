@@ -1,6 +1,6 @@
 # CT590 C4 B07 Capability/Offering/Selection/Skill/Transformation 规范治理存储（`capability_governance_r36`）
 
-`in_progress`（阶段 C/D / B07 补齐）。承接 [CT589 B05 `context_r36`](CT589_R36_C4_B05_CONTEXT_AND_HISTORY_CUT_STORE.md)，依据 accepted r36 `member03`/`member09`（`BP02`：Interop、Offerings and deterministic selection、Generic capability semantic completion、独立 Transformation 语义权威）与 [CONTRACT_DECLARATION.md](contract_foundation/CONTRACT_DECLARATION.md)（`A04`/`A05` / `B07`），新建第 25 个 `r36_canonical` 包 `spec/contract/source_inputs/capability_governance_r36/`，严格按原 owner 分离建立五个独立 SQLite 权威存储，一次性迁移 B07 剩余全部 6 项旧候选（`capability_v1`、`capability_completion_v1`、`offering_selection_v1`、`selection_consumption_v1`、`skill_v1`、`transformation_v1`，将全仓 `pending_c4_r36_migration` 从 18 降至 12，B07 零 `pending`）。
+`accepted`（阶段 C/D / B07 补齐）。承接 [CT589 B05 `context_r36`](CT589_R36_C4_B05_CONTEXT_AND_HISTORY_CUT_STORE.md)，依据 accepted r36 `member03`/`member09`（`BP02`：Interop、Offerings and deterministic selection、Generic capability semantic completion、独立 Transformation 语义权威）与 [CONTRACT_DECLARATION.md](contract_foundation/CONTRACT_DECLARATION.md)（`A04`/`A05` / `B07`），新建第 25 个 `r36_canonical` 包 `spec/contract/source_inputs/capability_governance_r36/`，严格按原 owner 分离建立五个独立 SQLite 权威存储，一次性迁移 B07 剩余全部 6 项旧候选（`capability_v1`、`capability_completion_v1`、`offering_selection_v1`、`selection_consumption_v1`、`skill_v1`、`transformation_v1`，将全仓 `pending_c4_r36_migration` 从 18 降至 12，B07 零 `pending`）。
 
 ## 范围与权威
 
@@ -53,4 +53,11 @@
 
 ## 偏差与剩余风险
 
-- 待实施与验收后记录。
+- **验证结果**：
+  - 双版本 Python（Apple Xcode CPython 3.9.6 与 `mise` CPython 3.13.16，`-B`）实跑 6 个受影响套件（`capability_governance_r36.test_capability_governance`、`shared_store_r36` 2 套件、`contract_closure_r36` 3 套件），均 **22/22 OK**；
+  - `git diff --check` 0 告警，全部改动严格落入白名单；
+  - 独立只读审查首轮检出 `0 P1 / 2 P2 / 2 P3`（`SelectionStore.issue_selection` 存在确定性 winner 时禁止 `denied`/`unresolved`、统一激活窗与候选 `lineage`/`capability` 校验、`CapabilityOperationStore.record_completion` 消费受保护 `CapabilityDefinition` 并校验 `operation in capability.operations`、`capability.scope_ref == self._scope` 显式比对及补齐负向单测）；全部修复并补齐回归用例后，独立复审确认 **P1=0, P2=0, P3=0**。
+- **偏差**：无范围偏差；`R36_C6_C7_PREFLIGHT_BASELINE.md` 仍保留 CT585 全 20 包基线，待剩余 C4 缺口清零或阶段收口时统一刷新全量基线。
+- **剩余风险**：
+  - 全仓剩余 `pending_c4_r36_migration` 仅剩 **12 项**（B08 Module/Skill/Test 3 项、B20 后置规则 3 项、B14 Interpretation/Skill 安全 2 项、B17 Observability/Operability 2 项、B15 `resource_handoff_v1` 1 项、B16 `reliability_v1` 1 项）；
+  - 8,600 原父仍为 `open`，原案例仍为 `not_executed`，正式 C7 `ContractArtifactGate` 尚未执行。

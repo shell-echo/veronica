@@ -1,5 +1,8 @@
 # C2/C3当前收口路径
 
+[CT590 C4 B07 Capability/Offering/Selection/Skill/Transformation 规范治理存储（`capability_governance_r36`）](../CT590_R36_C4_B07_CAPABILITY_OFFERING_SELECTION_SKILL_TRANSFORMATION.md)
+`accepted`（阶段 C/D / B07 补齐）。新建第 25 个 `r36_canonical` 包 `spec/contract/source_inputs/capability_governance_r36/`，严格按原 owner 分离建立 `CapabilityRegistryStore`、`TransformationAuthorityStore`、`OfferingStore`、`SelectionStore`、`CapabilityOperationStore` 五个独立 SQLite 存储（复用 `shared_store_r36.sqlite_tx`、自包含摘要验真、确定性 `(priority, offering_identity)` 选择、消费端 `verify_selection_consumption` 与声明操作校验），一次性迁移 B07 剩余全部 6 项旧候选（`pending_c4_r36_migration` 18→12，总账 `56 core / 33 partial / 12 pending / 7 reference / 2 excluded`，B07 清零）；双版 Python 22/22 OK，独立终审 0/0/0。下一步继续清零最后 12 项 `pending`（优先 B08 3 项 + B14 2 项 + B15/B16/B17 4 项 + B20 3 项）。
+
 [CT589 C4 B05 Context 修订、History Cut 发行与父子联合源绑定存储（`context_r36`）](../CT589_R36_C4_B05_CONTEXT_AND_HISTORY_CUT_STORE.md)
 `accepted`（阶段 C/D / B05 补齐）。新建第 24 个 `r36_canonical` 包 `spec/contract/source_inputs/context_r36/`，在 `BP01 Context Authority` 唯一事实写入边界下实现 `ContextHistoryStore` 本地 SQLite 存储（复用 `shared_store_r36.sqlite_tx`、消费 B13 `DataHandlingDecision` 受保护当前决策、强校验 `HistoryCut` 写路径有效期窗与 `ParentJointBinding` 同工单联合绑定），一次性迁移 B05 剩余全部 7 项旧候选（`pending_c4_r36_migration` 25→18，总账 `50 core / 33 partial / 18 pending / 7 reference / 2 excluded`，B05 零 `pending`）；双版 Python 27/27 OK，独立终审 0/0/0。下一步可推进 **CT590（B07 Capability/Offering/Selection/Skill/Transformation 6 项 `pending`）** 或刷新全 24 包 C6/C7 基线。
 

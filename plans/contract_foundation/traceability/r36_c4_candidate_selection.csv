@@ -9,7 +9,7 @@ authorization_v1,选用改编,B03,P27,migrated_r36_core,capability_grant_r36;app
 budget_v1,选用改编,B11,P27,migrated_r36_core,technical_accounting_r36,r36 BP03R1 BudgetAccountingStore SQLite store
 capability_completion_v1,选用改编,B07,P27,migrated_r36_core,capability_governance_r36,r36 BP02 CapabilityOperationStore semantic completion SQLite store (CT590)
 capability_v1,选用改编,B07,P27,migrated_r36_core,capability_governance_r36,r36 BP02 CapabilityRegistryStore identity/discoverability/resolution SQLite store (CT590)
-capacity_v1,选用改编,B12,P27,migrated_r36_partial,capacity_r36,r36 BP04 Capacity admission/reservation model; persistent store pending
+capacity_v1,选用改编,B12,P27,migrated_r36_core,capacity_r36,r36 BP04 CapacityReservationStore SQLite store & admission/reservation model (CT600)
 child_result_consumption_v1,归并,B04,L27,migrated_r36_partial,execution_lifecycle_r36,r36 child subtree lifecycle; full result payload consumption pending C4
 cleanup_dispatch_v1,归并,B09,C29,migrated_r36_core,resource_cleanup_r36,r36 BP04 CleanupDispatchStore SQLite store
 cleanup_endpoint_v1,归并,B09,C29,migrated_r36_core,resource_cleanup_r36,r36 full-endpoint fence & release proof reconciliation
@@ -23,7 +23,7 @@ context_v1,选用改编,B05,P27,migrated_r36_core,context_r36,r36 BP01 ContextHi
 contract_composition_v1,排除,B19,L27,excluded,,Excluded packaging/private carriage per C1; legacy directory retained read-only
 conversation_governance_v1,归并,B06,L27,migrated_r36_partial,memory_r36,r36 memory governance references; B13 privacy consumer pending C4
 conversation_v1,选用改编,B06,P27,migrated_r36_partial,memory_r36,r36 MemoryRecordRevision/MemorySourceCut; Conversation projection pending C4
-credential_v1,选用改编,B03,P27,migrated_r36_partial,credential_r36,r36 credential grant/use composition; persistent store pending C4
+credential_v1,选用改编,B03,P27,migrated_r36_core,credential_r36,r36 BP03 CredentialGrantStore SQLite store & grant/use composition (CT600)
 data_handling_v1,选用改编,B13,P27,migrated_r36_core,data_handling_r36,r36 BP03R2 DataHandlingStore SQLite authority store (CT587)
 dispatch_v1,选用改编,B09,P27,migrated_r36_partial,dispatch_r36,r36 BP04 Dispatch Reliability knowledge composition; persistent store pending
 environment_v1,选用改编,B19,P27,migrated_r36_core,assessment_environment_r36,r36 assessment environment declaration & source-read comparisons

@@ -1,5 +1,8 @@
 # 实施切片计划索引
 
+[CT602 AP00 方案 A 首个可运行业务闭环原型（`src/veronica/` 8 项靶子真实持久化与多进程重启恢复）](CT602_AP00_FIRST_RUNNABLE_LOOP_PROTOTYPE.md)
+`in_progress`（阶段 AP00→首个可运行闭环原型）。按已获批 AP00 方案 A 建立 `src/veronica/`（零未锁第三方依赖），集成各原 owner 独立 SQLite 存储、CLI 与标准库 HTTP Adapter，实证 8 项固定功能靶子与真实子进程 `SIGTERM` 重启恢复。
+
 [CT601 C4 B09 `dispatch_r36` 与 B15 `provider_convergence_r36` 独立 SQLite 权威存储补齐](CT601_R36_C4_DISPATCH_AND_CONVERGENCE_STORES.md)
 `accepted`（阶段 C/D / 首个闭环直连持久化存储补齐 2/2）。为 `dispatch_r36` 与 `provider_convergence_r36` 补齐独立 SQLite 权威存储，推进 `dispatch_v1`、`provider_convergence_v1` 至 `migrated_r36_core`（`72 core / 29 partial`）；双版 Python 60/60 OK，独立终审 **0/0/0**。
 

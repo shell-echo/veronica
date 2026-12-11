@@ -129,10 +129,10 @@ class ConversationReceipt:
     entity: ConversationState
     publication: bytes
     historical: bool
-    memory_record_mutated: bool = field(default=False)
-    privacy_policy_issued: bool = field(default=False)
-    execution_mutated: bool = field(default=False)
-    billing_settled: bool = field(default=False)
+    memory_record_mutated: bool = field(default=False, init=False)
+    privacy_policy_issued: bool = field(default=False, init=False)
+    execution_mutated: bool = field(default=False, init=False)
+    billing_settled: bool = field(default=False, init=False)
 
 
 def _command_valid(command) -> bool:
@@ -433,11 +433,13 @@ class ConversationStore:
         return head, states, receipts, claimed_identities, history_refs, last_issued_at
 
     def _commit(self, *, selected, observed, authorization, auth_frame, purpose: str, lineage_ref: Ref,
-                now: int, verify, extra_frames=(), extra_records=()) -> ConversationReceipt:
+                now: int, verify, extra_frames=(), extra_records=(),
+                expected_subject_ref: Optional[Ref] = None) -> ConversationReceipt:
         self._check_scope(selected)
         self._check_scope(observed)
         command = observed
         _require(selected == command, 'conversation-command-selection')
+        _require(lineage_ref == self._lineage.principal, 'conversation-lineage-mismatch')
         _require(
             action_auth_valid(authorization, CONVERSATION_FORMAT)
             and authorization.command == command.reference
@@ -460,7 +462,18 @@ class ConversationStore:
                     existing.command == command and existing.authorization == authorization.reference,
                     'conversation-request-conflict',
                 )
+                _require(
+                    _frame_consistency_problem(
+                        frames, (*history_refs, command, authorization, lineage_ref, *extra_records),
+                        now=now, prefix='conversation',
+                    ) is None,
+                    'conversation-version-conflict',
+                )
                 return replace(existing, historical=True)
+            if expected_subject_ref is not None:
+                prev_state = states.get(command.conversation_identity)
+                _require(prev_state is not None, 'conversation-stale-previous')
+                _require(prev_state.subject_ref == expected_subject_ref, 'conversation-privacy-subject-mismatch')
             _require(len(receipts) < MAX_EVENTS, 'conversation-history-count')
             _require(
                 _frame_consistency_problem(
@@ -524,6 +537,7 @@ class ConversationStore:
             type(selected) is GovernConversationReadCommand and type(observed) is GovernConversationReadCommand,
             'conversation-command-selection',
         )
+        _require(lineage_ref == self._lineage.principal, 'conversation-lineage-mismatch')
         _require(
             privacy_decision_valid(privacy_decision)
             and owner_ref(privacy_authority, PRIVACY_OWNER)
@@ -548,11 +562,13 @@ class ConversationStore:
             selected=selected, observed=observed, authorization=authorization, auth_frame=auth_frame,
             purpose=GOVERN_READ_PURPOSE, lineage_ref=lineage_ref, now=now, verify=verify,
             extra_frames=(privacy_frame,), extra_records=(privacy_decision,),
+            expected_subject_ref=privacy_decision.subject_ref,
         )
 
     def read_current(self, *, expected: Ref, frame, reader: Ref, lineage_ref: Ref,
                      now: int, verify) -> ConversationState:
         _require(owner_ref(expected, CONVERSATION_OWNER) and _ref(reader), 'conversation-read-input')
+        _require(lineage_ref == self._lineage.principal, 'conversation-lineage-mismatch')
         verify_frame(
             frame, expected, 'conversation-state-current', self._authority,
             policy=self._authority, subject=self._scope, execution=expected,
@@ -576,6 +592,7 @@ class ConversationStore:
                 now: int, verify) -> ConversationReceipt:
         self._check_scope(command)
         _require(owner_ref(expected, CONVERSATION_OWNER) and _ref(reader), 'conversation-recover-input')
+        _require(lineage_ref == self._lineage.principal, 'conversation-lineage-mismatch')
         verify_frame(
             frame, expected, 'conversation-history-event', self._authority,
             policy=self._authority, subject=self._scope, execution=command.reference,

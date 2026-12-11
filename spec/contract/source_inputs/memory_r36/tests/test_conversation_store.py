@@ -122,13 +122,14 @@ class ConversationStoreTest(unittest.TestCase):
         return auth, frame
 
     def make_privacy_decision(self, *, outcome='permitted', revoked=False, valid_from=10, expires_at=100,
-                              purpose='conversation-read', lineage=None, identity='priv-dec-1'):
+                              purpose='conversation-read', lineage=None, identity='priv-dec-1',
+                              subject_ref=None):
         lin = self.lineage if lineage is None else lineage
         return dhc.seal_record(
             dhs.PrivacyAccessDecision(
                 reference=_ref(dhs.PRIVACY_OWNER, identity),
                 decision_identity=identity,
-                subject_ref=_ref('Subject Owner', 'conv-subj-1'),
+                subject_ref=_ref('Subject Owner', 'conv-subj-1') if subject_ref is None else subject_ref,
                 purpose=purpose,
                 consent_ref=_ref(dhs.CONSENT_OWNER, 'consent-1'),
                 handling_ref=_ref(dhc.HANDLING_OWNER, 'dh-1'),
@@ -173,24 +174,84 @@ class ConversationStoreTest(unittest.TestCase):
         )
         self.assertEqual(r_open_replay, replace(r_open, historical=True))
 
-        # Vector Store / Search Index cannot substitute MemorySourceCut
-        bad_turn = dhc.seal_record(
-            cs.AppendConversationTurnCommand(
-                reference=_ref(cs.CONVERSATION_OWNER, 'cmd-turn-bad'),
+        # Negative boundary flags are init=False (cannot be overridden via replace)
+        with self.assertRaises((ValueError, TypeError)):
+            replace(r_open, memory_record_mutated=True)
+
+        # Conflicting request payload fails closed
+        c_open_conflict = dhc.seal_record(
+            cs.OpenConversationCommand(
+                reference=_ref(cs.CONVERSATION_OWNER, 'cmd-open-conflict'),
                 scope=self.scope, authority=self.authority, lineage=self.lineage,
-                conversation_identity='conv-1', expected_previous=r_open.entity.reference,
-                turn_identity='turn-bad', role='user',
-                content_ref=_ref('Content Store', 'msg-1'),
-                source_cut_ref=_ref('Vector Store', 'vec-hit-1'),
-                request='req-turn-bad', issued_at=21,
+                conversation_identity='conv-other',
+                work_order_ref=_ref('BP01 Execution Authority', 'wo-1'),
+                subject_ref=_ref('Subject Owner', 'conv-subj-1'),
+                request='req-open-1', issued_at=20,
             ),
             cs.CONVERSATION_FORMAT,
         )
-        ab, fb = self.auth_pair(bad_turn, cs.APPEND_TURN_PURPOSE, now=21)
-        with self.assertRaisesRegex(ValueError, 'conversation-command-scope'):
+        ac_c, fc_c = self.auth_pair(c_open_conflict, cs.OPEN_CONVERSATION_PURPOSE, now=20)
+        with self.assertRaisesRegex(ValueError, 'conversation-request-conflict'):
+            self.store.open_conversation(
+                selected=c_open_conflict, observed=c_open_conflict, authorization=ac_c, auth_frame=fc_c,
+                lineage_ref=self.lineage.principal, now=20, verify=self.verify,
+            )
+
+        # Cross-lineage lineage_ref fails closed on write
+        with self.assertRaisesRegex(ValueError, 'conversation-lineage-mismatch'):
+            self.store.open_conversation(
+                selected=c_open, observed=c_open, authorization=a_open, auth_frame=f_open,
+                lineage_ref=self.other_lineage.principal, now=20, verify=self.verify,
+            )
+
+        # Tampered auth_frame tag fails closed
+        bad_tag = bytes([f_open.tag[0] ^ 0xFF]) + f_open.tag[1:]
+        with self.assertRaisesRegex(ValueError, 'evidence-proof-unverified'):
+            self.store.open_conversation(
+                selected=c_open, observed=c_open, authorization=a_open,
+                auth_frame=replace(f_open, tag=bad_tag),
+                lineage_ref=self.lineage.principal, now=20, verify=self.verify,
+            )
+
+        # Vector Store / Search Index / Search Projection cannot substitute MemorySourceCut
+        for bad_owner in ('Vector Store', 'Search Index', 'Search Projection'):
+            bad_turn = dhc.seal_record(
+                cs.AppendConversationTurnCommand(
+                    reference=_ref(cs.CONVERSATION_OWNER, f'cmd-turn-bad-{bad_owner.split()[0].lower()}'),
+                    scope=self.scope, authority=self.authority, lineage=self.lineage,
+                    conversation_identity='conv-1', expected_previous=r_open.entity.reference,
+                    turn_identity=f'turn-bad-{bad_owner.split()[0].lower()}', role='user',
+                    content_ref=_ref('Content Store', 'msg-1'),
+                    source_cut_ref=_ref(bad_owner, 'vec-hit-1'),
+                    request=f'req-turn-bad-{bad_owner.split()[0].lower()}', issued_at=21,
+                ),
+                cs.CONVERSATION_FORMAT,
+            )
+            ab, fb = self.auth_pair(bad_turn, cs.APPEND_TURN_PURPOSE, now=21)
+            with self.assertRaisesRegex(ValueError, 'conversation-command-scope'):
+                self.store.append_turn(
+                    selected=bad_turn, observed=bad_turn, authorization=ab, auth_frame=fb,
+                    lineage_ref=self.lineage.principal, now=21, verify=self.verify,
+                )
+
+        # Time regression fails closed
+        c_turn_past = dhc.seal_record(
+            cs.AppendConversationTurnCommand(
+                reference=_ref(cs.CONVERSATION_OWNER, 'cmd-turn-past'),
+                scope=self.scope, authority=self.authority, lineage=self.lineage,
+                conversation_identity='conv-1', expected_previous=r_open.entity.reference,
+                turn_identity='turn-past', role='user',
+                content_ref=_ref('Content Store', 'msg-1'),
+                source_cut_ref=_ref('BP01 Context Authority', 'cut-1'),
+                request='req-turn-past', issued_at=19,
+            ),
+            cs.CONVERSATION_FORMAT,
+        )
+        ap, fp = self.auth_pair(c_turn_past, cs.APPEND_TURN_PURPOSE, now=20)
+        with self.assertRaisesRegex(ValueError, 'conversation-time-regression'):
             self.store.append_turn(
-                selected=bad_turn, observed=bad_turn, authorization=ab, auth_frame=fb,
-                lineage_ref=self.lineage.principal, now=21, verify=self.verify,
+                selected=c_turn_past, observed=c_turn_past, authorization=ap, auth_frame=fp,
+                lineage_ref=self.lineage.principal, now=20, verify=self.verify,
             )
 
         # 2. Valid turn append with exact MemorySourceCut
@@ -222,6 +283,7 @@ class ConversationStoreTest(unittest.TestCase):
             ('expired', dict(outcome='permitted', valid_from=5, expires_at=20, identity='priv-exp'), 'conversation-privacy-blocks-read'),
             ('wrong-purpose', dict(outcome='permitted', purpose='other-purpose', identity='priv-purp'), 'conversation-privacy-blocks-read'),
             ('cross-lineage', dict(outcome='permitted', lineage=self.other_lineage, identity='priv-lin'), 'conversation-privacy-input'),
+            ('cross-subject', dict(outcome='permitted', subject_ref=_ref('Subject Owner', 'other-subj'), identity='priv-subj'), 'conversation-privacy-subject-mismatch'),
         ):
             priv = self.make_privacy_decision(**priv_kwargs)
             g_cmd = dhc.seal_record(
@@ -291,6 +353,14 @@ class ConversationStoreTest(unittest.TestCase):
             issuer=self.authority, execution=g_ok.reference,
             purpose=cs.RECOVER_PURPOSE, reader=reader, now=23,
         )
+        # Cross-lineage_ref fails closed on read_current & recover
+        with self.assertRaisesRegex(ValueError, 'conversation-lineage-mismatch'):
+            reopened.read_current(expected=r_gov.entity.reference, frame=rf, reader=reader,
+                                  lineage_ref=self.other_lineage.principal, now=23, verify=self.verify)
+        with self.assertRaisesRegex(ValueError, 'conversation-lineage-mismatch'):
+            reopened.recover(command=g_ok, expected=r_gov.reference, frame=recf, reader=reader,
+                             lineage_ref=self.other_lineage.principal, now=23, verify=self.verify)
+
         self.assertEqual(
             reopened.recover(command=g_ok, expected=r_gov.reference, frame=recf, reader=reader,
                              lineage_ref=self.lineage.principal, now=23, verify=self.verify),

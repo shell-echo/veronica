@@ -1,7 +1,7 @@
 # 实施切片计划索引
 
 [CT593 C4 B15/B16/B17 资源交接、可靠性 Profile、观测策略与平台可运维存储（`operability_reliability_r36`）](CT593_R36_C4_B15_B16_B17_OPERABILITY_AND_RELIABILITY.md)
-`in_progress`（阶段 C/D / B15–B17 补齐）。建第 28 个 `r36_canonical` 包 `operability_reliability_r36`，按原 owner 分离实现 4 个独立 SQLite 存储（迁移 B15/B16/B17 剩余全部 4 项旧候选，`pending_c4_r36_migration` 7→3）。
+`accepted`（阶段 C/D / B15–B17 补齐）。建第 28 个 `r36_canonical` 包 `operability_reliability_r36`，按原 owner 分离实现 ResourceHandoff/ReliabilityProfile/ObservabilityPolicy/PlatformOperability 4 个独立 SQLite 存储（迁移 B15/B16/B17 剩余全部 4 项旧候选，`pending_c4_r36_migration` 7→3，B15/B16/B17 全部清零）；双版 Python 22/22 OK，独立首审 P1/P2=0/0。
 
 [CT592 C4 B14 内容解释安全与 Skill 安全独立存储（`safety_guards_r36`）](CT592_R36_C4_B14_INTERPRETATION_AND_SKILL_SAFETY.md)
 `accepted`（阶段 C/D / B14 补齐）。建第 27 个 `r36_canonical` 包 `safety_guards_r36`，按原 owner 分离实现 ContentInterpretationSafety 与 SkillSafety 2 个独立 SQLite 存储（迁移 B14 剩余全部 2 项旧候选，`pending_c4_r36_migration` 9→7，B14 清零）；双版 Python 21/21 OK，独立首审 P1/P2=0/0。

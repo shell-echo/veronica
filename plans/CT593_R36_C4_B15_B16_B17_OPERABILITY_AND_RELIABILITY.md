@@ -1,6 +1,6 @@
 # CT593 C4 B15/B16/B17 资源交接、可靠性 Profile、观测策略与平台可运维存储（`operability_reliability_r36`）
 
-`in_progress`（阶段 C/D / B15–B17 补齐）。承接 [CT592 B14 `safety_guards_r36`](CT592_R36_C4_B14_INTERPRETATION_AND_SKILL_SAFETY.md)，依据 accepted r36 `member01`/`member08`（`BP04`：Resource handoff、ReliabilityProfile、Observability policy、Platform events and operability）与 [CONTRACT_DECLARATION.md](contract_foundation/CONTRACT_DECLARATION.md)（`B15`/`B16`/`B17`），新建第 28 个 `r36_canonical` 包 `spec/contract/source_inputs/operability_reliability_r36/`，按原 owner 分离建立四个独立 SQLite 权威存储，一次性迁移 B15/B16/B17 剩余全部 4 项旧候选（`resource_handoff_v1`、`reliability_v1`、`observability_v1`、`operability_v1`，将全仓 `pending_c4_r36_migration` 从 7 降至 3，B15/B16/B17 全部清零）。
+`accepted`（阶段 C/D / B15–B17 补齐）。承接 [CT592 B14 `safety_guards_r36`](CT592_R36_C4_B14_INTERPRETATION_AND_SKILL_SAFETY.md)，依据 accepted r36 `member01`/`member08`（`BP04`：Resource handoff、ReliabilityProfile、Observability policy、Platform events and operability）与 [CONTRACT_DECLARATION.md](contract_foundation/CONTRACT_DECLARATION.md)（`B15`/`B16`/`B17`），新建第 28 个 `r36_canonical` 包 `spec/contract/source_inputs/operability_reliability_r36/`，按原 owner 分离建立四个独立 SQLite 权威存储，一次性迁移 B15/B16/B17 剩余全部 4 项旧候选（`resource_handoff_v1`、`reliability_v1`、`observability_v1`、`operability_v1`，将全仓 `pending_c4_r36_migration` 从 7 降至 3，B15/B16/B17 全部清零）。
 
 ## 范围与权威
 
@@ -48,6 +48,13 @@
 - **停止条件**：出现非白名单改动、裸写 SQLite `BEGIN`、合并跨权威写入、任一受影响套件双版本回归失败或独立审查存在未关闭 P1/P2 时停止接受。
 - **Rollback**：已提交更改使用新的显式回滚提交，不重写共享历史。
 
-## 偏差与剩余风险
+## 验收结果、偏差与剩余风险
 
-- 待实施与验收后记录。
+- **验证结果**（精确候选提交 `06ee72f8`）：
+  - 本机 CPython 3.9.6 与 `mise exec python@3.13.16` 双版本实跑 `operability_reliability_r36.test_ops_stores`、`shared_store_r36`（2 套件）、`contract_closure_r36`（3 套件），双版各 **22/22 OK**；
+  - `git diff --check` 通过，变更严格落入白名单，零裸写 SQLite `BEGIN`，零 `candidates/` 导入；
+  - 独立只读审查员审查精确候选提交 `06ee72f8`，结论 **P1=0, P2=0, P3=2**（满足零 P1/P2 验收条件）。
+- **偏差与非阻塞 P3 备忘**：
+  1. `test_ops_stores.py:257-279` 注释含 revoke，但测试体仅覆盖 `ObservabilityPolicyStore.issue_policy` 与正向 `read_current`，未显式覆盖 `revoke_policy`、撤销后读阻断与过期读阻断（实现本身完整）；
+  2. `test_ops_stores.py:127-358` 未显式覆盖正常持久化库 `create=False` 重开、`bool` 冒充 `int` 边界值及 `propose -> aborted` 终态不可逆分支（实现本身完整，留待后续补齐）。
+- **剩余风险**：本切片仅完成 B15/B16/B17 剩余 4 项旧候选的规范 r36 本地权威存储迁移（`pending_c4_r36_migration` 降至 3，仅剩 B20 后置阶段规则 3 项）；不声明 C4/C5/C6/C7 退出，8,600 原父仍为 `open`，原案例为 `not_executed`，正式 `ContractArtifactGate` 尚未执行。

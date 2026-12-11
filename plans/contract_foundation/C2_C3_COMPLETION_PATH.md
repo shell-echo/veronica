@@ -1,5 +1,8 @@
 # C2/C3当前收口路径
 
+[CT593 C4 B15/B16/B17 资源交接、可靠性 Profile、观测策略与平台可运维存储（`operability_reliability_r36`）](../CT593_R36_C4_B15_B16_B17_OPERABILITY_AND_RELIABILITY.md)
+`accepted`（阶段 C/D / B15–B17 补齐）。新建第 28 个 `r36_canonical` 包 `spec/contract/source_inputs/operability_reliability_r36/`，严格按原 owner 分离建立 `ResourceHandoffStore`、`ReliabilityProfileStore`、`ObservabilityPolicyStore`、`PlatformOperabilityStore` 四个独立 SQLite 存储（复用 `shared_store_r36.sqlite_tx`、自包含摘要验真、全入口强绑定 `lineage_ref`、终态不可逆、单调序号与不可变负向标志），一次性迁移 B15/B16/B17 剩余全部 4 项旧候选（`pending_c4_r36_migration` 7→3，总账 `65 core / 33 partial / 3 pending / 7 reference / 2 excluded`，B15/B16/B17 全部清零）；双版 Python 22/22 OK，独立首审 P1/P2=0/0。下一步推进 **CT594（B20 后置阶段规则 3 项，实现全仓 C4 `pending` 归零）**，随后执行 **CT595（全 29 包 C6/C7 基线刷新）**。
+
 [CT592 C4 B14 内容解释安全与 Skill 安全独立存储（`safety_guards_r36`）](../CT592_R36_C4_B14_INTERPRETATION_AND_SKILL_SAFETY.md)
 `accepted`（阶段 C/D / B14 补齐）。新建第 27 个 `r36_canonical` 包 `spec/contract/source_inputs/safety_guards_r36/`，严格按原 owner 分离建立 `ContentInterpretationSafetyStore` 与 `SkillSafetyStore` 两个独立 SQLite 存储（复用 `shared_store_r36.sqlite_tx`、自包含摘要验真、`risk_flags` 非空禁止 `safe`、禁止自发扫描证据、消费受保护 B07 `SkillDefinition` 且不替代 B03/B13），一次性迁移 B14 剩余全部 2 项旧候选（`pending_c4_r36_migration` 9→7，总账 `61 core / 33 partial / 7 pending / 7 reference / 2 excluded`，B14 清零）；双版 Python 21/21 OK，独立首审 P1/P2=0/0。下一步推进 **CT593（B15/B16/B17 运维与可靠性 4 项）** 与 **CT594（B20 后置阶段规则 3 项，将 `pending` 清零）**。
 

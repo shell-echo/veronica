@@ -98,8 +98,8 @@ tree_result_observation_v1,归并,B18,L27,migrated_r36_partial,observation_r36,r
 tree_workorder_result_v1,归并,B18,L27,migrated_r36_partial,observation_r36,r36 B18 workorder/tree convergence summary projection; rich result artifacts pending C4 (CT586)
 usage_adjustment_v1,选用改编,B11,P27,migrated_r36_core,technical_accounting_r36,r36 BP03R1 TechnicalUsageStore adjustments & late-arriving originals
 usage_v1,选用改编,B11,P27,migrated_r36_core,technical_accounting_r36,r36 BP03R1 TechnicalUsageStore SQLite store
-witness_applicability_v1,选用改编,B19,P27,migrated_r36_partial,witness_scenario_r36,r36 native Scenario applicability content relations
-witness_execution_v1,选用改编,B19,P27,migrated_r36_partial,witness_scenario_r36,r36 native Scenario branch/execution content relations
+witness_applicability_v1,选用改编,B19,P27,migrated_r36_core,witness_scenario_r36,CT610 BP05 WitnessExecutionStore three-valued applicability & window/alias guards
+witness_execution_v1,选用改编,B19,P27,migrated_r36_core,witness_scenario_r36,CT610 BP05 WitnessExecutionStore branch execution, cycle guard & terminal settlement
 workorder_observation_v1,归并,B18,L27,migrated_r36_core,observation_r36,r36 B18 derived-only WorkOrder observation & non-settling ack (CT586)
 workorder_result_consumption_v1,归并,B04,L27,migrated_r36_core,execution_lifecycle_r36,r36 root-run to WorkOrder close/cancel convergence
 workspace_active_v1,归并,B05,W28,migrated_r36_core,workspace_writer_r36,r36 workspace active assignment consumption

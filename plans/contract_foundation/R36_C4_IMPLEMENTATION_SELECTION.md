@@ -11,8 +11,8 @@
 
 | C4 状态 | 数量 | 口径说明 |
 |---|---:|---|
-| `migrated_r36_core` | 76 | 已在 `spec/contract/source_inputs/*_r36` 中具备独立 r36 核心实现或本地 SQLite 权威存储 |
-| `migrated_r36_partial` | 25 | 已由现行 `*_r36` 模块覆盖基础/核心子集，仍有特定跨 owner 边或后继能力待补齐 |
+| `migrated_r36_core` | 78 | 已在 `spec/contract/source_inputs/*_r36` 中具备独立 r36 核心实现或本地 SQLite 权威存储 |
+| `migrated_r36_partial` | 23 | 已由现行 `*_r36` 模块覆盖基础/核心子集，仍有特定跨 owner 边或后继能力待补齐 |
 | `pending_c4_r36_migration` | 0 | 全部 101 项应迁移/归并候选均已映射到规范 `*_r36` 模块，且全仓旧 r34 待升级目录已清零（`0 r34_unique_pending_r36_upgrade`；仍待收口部分 `partial` 跨 owner 边） |
 | `reference_only` | 7 | C1 核定为 `验证参考`，不作为规范 producer，`selected_r36_module` 强制为空 |
 | `excluded` | 2 | C1 核定为 `排除`（`contract_composition_v1`、`proof_history_capacity_v1`），原目录保留只读，`selected_r36_module` 强制为空 |
@@ -52,7 +52,7 @@
 | `B16` | 3（2 选 + 1 归） | `contract_subject_r36`, `operability_reliability_r36`, `workspace_writer_r36` | 冻结发布流、Workspace outbox、ReliabilityProfile 与 BP04 PublicationStore 通用/完成发布已全覆盖（CT593/CT609，B16 零 `partial`） |
 | `B17` | 2（2 选） | `operability_reliability_r36` | ObservabilityPolicy 与 PlatformOperability 2 项已全部覆盖（CT593，B17 零 `pending`） |
 | `B18` | 10（10 归） | `observation_r36` | 只派生客户端执行/整树/保护性意图观察与按 cut 恢复已覆盖（CT586，5 core + 5 partial）；跨 owner 富结果负载 cut 待后继 |
-| `B19` | 9（6 选 + 1 验 + 2 排） | `assessment_environment_r36`, `evidence_trust_r36`, `contract_subject_r36`, `contract_closure_r36`, `witness_scenario_r36` | 核心 6 项均已映射到规范 `*_r36` 包（含 CT582 C5 无 Git 闭包引擎 `contract_closure_r36`）；2 项排除、1 项参考已严格隔离 |
+| `B19` | 9（6 选 + 1 验 + 2 排） | `assessment_environment_r36`, `evidence_trust_r36`, `contract_subject_r36`, `contract_closure_r36`, `witness_scenario_r36` | 核心 6 项已全覆盖（含 CT582 C5 无 Git 闭包引擎 `contract_closure_r36` 与 CT610 BP05 `WitnessExecutionStore`，B19 零 `partial`）；2 项排除、1 项参考已严格隔离 |
 | `B20` | 6（4 选 + 2 验） | `contract_subject_r36`, `post_freeze_governance_r36` | `freeze_v1` 与 `compatibility_v1`/`evaluation_v1`/`production_v1` 全 4 项已覆盖（CT594，B20 零 `pending`，不代表正式冻结/批准） |
 
 ## 3. 进入 C5 之前的后继收口路径

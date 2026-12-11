@@ -187,18 +187,50 @@ class PublicationStoreTest(unittest.TestCase):
                 lineage_ref=self.lineage.principal, now=20, verify=self.verify,
             )
 
-        # Forbidden derived source owner & malformed digest fail closed
+        # Forbidden derived source owner, malformed digest & route/field mismatches fail closed
         for bad_kwargs in (
-            dict(source_fact_ref=_ref('Observation View', 'view-1'), payload_digest='sha256:' + ('b' * 64), request='req-bad-src'),
-            dict(source_fact_ref=_ref('BP01 Execution Authority', 'wo-ev-2'), payload_digest='md5:1234', request='req-bad-dg'),
+            dict(
+                publication_kind='domain_event', delivery_route='primary_outbox',
+                source_fact_ref=_ref('Observation View', 'view-1'), completion_fact_ref=None,
+                payload_digest='sha256:' + ('b' * 64), request='req-bad-src',
+            ),
+            dict(
+                publication_kind='domain_event', delivery_route='primary_outbox',
+                source_fact_ref=_ref('BP01 Execution Authority', 'wo-ev-2'), completion_fact_ref=None,
+                payload_digest='md5:1234', request='req-bad-dg',
+            ),
+            dict(
+                publication_kind='domain_event', delivery_route='dual_route_completion',
+                source_fact_ref=_ref('BP01 Execution Authority', 'wo-ev-3'), completion_fact_ref=None,
+                payload_digest='sha256:' + ('b' * 64), request='req-bad-route-dom',
+            ),
+            dict(
+                publication_kind='completion_publication', delivery_route='primary_outbox',
+                source_fact_ref=_ref('BP01 Workspace Authority', 'ws-1'),
+                completion_fact_ref=_ref('BP01 Execution Authority', 'wo-c-1'),
+                payload_digest='sha256:' + ('b' * 64), request='req-bad-route-comp',
+            ),
+            dict(
+                publication_kind='completion_publication', delivery_route='dual_route_completion',
+                source_fact_ref=_ref('BP01 Workspace Authority', 'ws-1'), completion_fact_ref=None,
+                payload_digest='sha256:' + ('b' * 64), request='req-bad-comp-none',
+            ),
+            dict(
+                publication_kind='completion_publication', delivery_route='dual_route_completion',
+                source_fact_ref=_ref('BP01 Workspace Authority', 'ws-1'),
+                completion_fact_ref=_ref('Cache', 'cache-c-1'),
+                payload_digest='sha256:' + ('b' * 64), request='req-bad-comp-owner',
+            ),
         ):
             bad_cmd = dhc.seal_record(
                 ps.PublishEventCommand(
                     reference=_ref(ps.PUBLICATION_OWNER, 'cmd-' + bad_kwargs['request']),
                     scope=self.scope, authority=self.authority, lineage=self.lineage,
-                    publication_identity='pub-bad', publication_kind='domain_event',
-                    delivery_route='primary_outbox', channel='wo-events',
-                    source_fact_ref=bad_kwargs['source_fact_ref'], completion_fact_ref=None,
+                    publication_identity='pub-bad',
+                    publication_kind=bad_kwargs['publication_kind'],
+                    delivery_route=bad_kwargs['delivery_route'], channel='wo-events',
+                    source_fact_ref=bad_kwargs['source_fact_ref'],
+                    completion_fact_ref=bad_kwargs['completion_fact_ref'],
                     payload_digest=bad_kwargs['payload_digest'],
                     request=bad_kwargs['request'], issued_at=20,
                 ),
@@ -314,6 +346,23 @@ class PublicationStoreTest(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, 'publication-invalid-transition'):
             self.store.republish_after_dead_letter(
                 selected=c_rep_bad, observed=c_rep_bad, authorization=arb, auth_frame=frb,
+                lineage_ref=self.lineage.principal, now=25, verify=self.verify,
+            )
+
+        c_ack_bad = dhc.seal_record(
+            ps.RecordDeliveryAckCommand(
+                reference=_ref(ps.PUBLICATION_OWNER, 'cmd-ack-bad'),
+                scope=self.scope, authority=self.authority, lineage=self.lineage,
+                publication_identity='comp-pub-1', expected_previous=r_ack.entity.reference,
+                consumer_ref=_ref('Consumer', 'sub-2'), outcome='dead_lettered',
+                reason='late-dl', request='req-ack-bad', issued_at=25,
+            ),
+            ps.PUBLICATION_FORMAT,
+        )
+        aab, fab = self.auth_pair(c_ack_bad, ps.DELIVERY_ACK_PURPOSE, now=25)
+        with self.assertRaisesRegex(ValueError, 'publication-invalid-transition'):
+            self.store.record_delivery_ack(
+                selected=c_ack_bad, observed=c_ack_bad, authorization=aab, auth_frame=fab,
                 lineage_ref=self.lineage.principal, now=25, verify=self.verify,
             )
 

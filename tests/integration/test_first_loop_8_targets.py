@@ -341,8 +341,8 @@ class FirstLoopEightTargetsIntegrationTest(unittest.TestCase):
             self.assertEqual(p2.returncode, 0, f'p2 non-zero exit ({p2.returncode}): {p2_stderr}')
 
     def test_runtime_zero_test_module_imports_and_pyproject_stdlib_only(self):
-        runtime_files = sorted((SRC_DIR / 'veronica').glob('*.py'))
-        self.assertGreaterEqual(len(runtime_files), 5)
+        runtime_files = sorted((SRC_DIR / 'veronica').rglob('*.py'))
+        self.assertGreaterEqual(len(runtime_files), 6)
         for py_file in runtime_files:
             tree = ast.parse(py_file.read_text(encoding='utf-8'), filename=str(py_file))
             for node in ast.walk(tree):

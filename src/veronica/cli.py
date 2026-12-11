@@ -7,6 +7,7 @@ import json
 from pathlib import Path
 import sys
 
+from veronica.evidence_harness import collect_local_evidence_bundle
 from veronica.first_loop_runtime import FirstLoopPlatformRuntime
 from veronica.http_server import serve_http
 
@@ -23,6 +24,29 @@ def main(argv=None) -> int:
     p_serve.add_argument('--host', default='127.0.0.1')
     p_serve.add_argument('--port', type=int, default=8080)
 
+    p_ev = sub.add_parser(
+        'verify-evidence',
+        help='Verify 49 r36 requirement mappings and execute all 8 first-loop targets into a deterministic evidence bundle',
+    )
+    p_ev.add_argument('--data-dir', type=Path, required=True, help='Directory for per-owner SQLite stores')
+    p_ev.add_argument(
+        '--repo-root',
+        type=Path,
+        default=Path(__file__).resolve().parents[2],
+        help='Veronica repository root containing plans/ and spec/contract/source_inputs/',
+    )
+    p_ev.add_argument(
+        '--run-contract-tests',
+        action='store_true',
+        help='Also execute mapped r36 contract test modules via subprocess unittest',
+    )
+    p_ev.add_argument(
+        '--output',
+        type=Path,
+        default=None,
+        help='Optional file path to write the JSON evidence bundle',
+    )
+
     args = parser.parse_args(argv)
     if args.command == 'demo-first-loop':
         runtime = FirstLoopPlatformRuntime(args.data_dir)
@@ -36,6 +60,19 @@ def main(argv=None) -> int:
     if args.command == 'serve':
         serve_http(args.data_dir, host=args.host, port=args.port)
         return 0
+
+    if args.command == 'verify-evidence':
+        bundle = collect_local_evidence_bundle(
+            args.repo_root,
+            args.data_dir,
+            run_contract_tests=bool(args.run_contract_tests),
+        )
+        encoded = json.dumps(bundle, indent=2, sort_keys=True, ensure_ascii=False)
+        if args.output is not None:
+            args.output.parent.mkdir(parents=True, exist_ok=True)
+            args.output.write_text(encoded + '\n', encoding='utf-8')
+        print(encoded)
+        return 0 if bundle['contract_tests']['modules_failed'] == 0 else 1
 
     return 2
 

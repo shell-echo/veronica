@@ -1,5 +1,8 @@
 # 实施切片计划索引
 
+[CT612 B18 `observation_r36` 跨 owner 结果投影与按 Cut 恢复（5 项剩余 `partial` → `core`）](CT612_B18_RESULT_OBSERVATION_AND_CUT_RESOLUTION_CORE.md)
+`in_progress`（阶段 C/D `partial → core` 收敛，非正式 Gate/冻结声明）。在 `observation_r36` 新增只派生、零写入、零循环依赖的 `result_projector.py` 与双版测试，推进 B18 剩余全部 5 项 `partial` 至 `migrated_r36_core`（总账 `87 core / 14 partial / 0 pending`，B18 零 `partial`）。
+
 [CT611 B08 `module_lifecycle_r36` 独立 `FormalAdmissionStore` 与三消费校验器（4 项 `formal_*` → `core`）及 CT610 P3 关闭](CT611_B08_FORMAL_ADMISSION_AND_CONSUMPTION_CORE.md)
 `accepted`（阶段 C/D `partial → core` 收敛，非正式 Gate/冻结声明）。关闭 CT610 P3-1，并在 `module_lifecycle_r36` 新增 `BP02 Formal Admission Authority` 独立 SQLite 存储与三项零 writer 消费校验器（含 `outcome <-> state` 耦合不变量与激活集 3-color DFS 环检测），推进 B08 全部 4 项 `formal_*` 至 `migrated_r36_core`（总账 `82 core / 19 partial / 0 pending`，B08 零 `partial`）；双版 Python 全绿，独立终审 **0/0/0**。
 

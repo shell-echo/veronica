@@ -1,6 +1,6 @@
 # CT601 C4 B09 `dispatch_r36` 与 B15 `provider_convergence_r36` 独立 SQLite 权威存储补齐
 
-`in_progress`（阶段 C/D / 首个闭环直连持久化存储补齐 2/2）。承接 [CT600 `credential_r36` 与 `capacity_r36`](CT600_R36_C4_CREDENTIAL_AND_CAPACITY_STORES.md)，依据 accepted r36 `member08`（BP04 Dispatch Reliability & Provider Convergence）与 [CONTRACT_DECLARATION.md](contract_foundation/CONTRACT_DECLARATION.md)（`B09` 与 `B15`），为 `dispatch_r36` 与 `provider_convergence_r36` 补齐各自独立的本地 SQLite 权威存储（100% 复用 `shared_store_r36.sqlite_tx`，零裸写 `BEGIN`，零破坏原有 23/14 项组合模型测试），并将 `dispatch_v1` 与 `provider_convergence_v1` 在 C4 总账中从 `migrated_r36_partial` 推进至 `migrated_r36_core`（`72 core / 29 partial / 0 pending`）。完成后，首个可运行闭环 8 项靶子直连的全部核心 owner 持久化存储即 100% 就绪。
+`accepted`（阶段 C/D / 首个闭环直连持久化存储补齐 2/2）。承接 [CT600 `credential_r36` 与 `capacity_r36`](CT600_R36_C4_CREDENTIAL_AND_CAPACITY_STORES.md)，依据 accepted r36 `member08`（BP04 Dispatch Reliability & Provider Convergence）与 [CONTRACT_DECLARATION.md](contract_foundation/CONTRACT_DECLARATION.md)（`B09` 与 `B15`），为 `dispatch_r36` 与 `provider_convergence_r36` 补齐各自独立的本地 SQLite 权威存储（100% 复用 `shared_store_r36.sqlite_tx`，零裸写 `BEGIN`，零破坏原有 23/14 项组合模型测试），并将 `dispatch_v1` 与 `provider_convergence_v1` 在 C4 总账中从 `migrated_r36_partial` 推进至 `migrated_r36_core`（`72 core / 29 partial / 0 pending`）。完成后，首个可运行闭环 8 项靶子直连的全部核心 owner 持久化存储即 100% 就绪。
 
 ## 范围与权威
 
@@ -40,6 +40,10 @@
 - **停止条件**：出现非白名单改动、裸写 SQLite `BEGIN`、破坏原有 `dispatch_r36`/`provider_convergence_r36` 套件、双版测试失败或独立审查存在未关闭 P1/P2 时停止接受。
 - **Rollback**：已提交更改使用新的显式回滚提交，不重写共享历史。
 
-## 偏差与剩余风险
+## 验收结果、偏差与剩余风险
 
-- 待实施与验收后记录。
+- **验证结果**（最终候选提交 `822e013f`，承接初审提交 `461b104d`）：
+  - 本机 CPython 3.9.6 与 `mise exec python@3.13.16` 双版本实跑 `dispatch_r36/tests`（25/25）、`provider_convergence_r36/tests`（16/16）、`shared_store_r36`（9/9）、`contract_closure_r36`（10/10），双版各 **60/60 OK**；
+  - `git diff --check` 通过，全部 9 个变更文件严格落入白名单，原有 `dispatch.py`/`test_dispatch.py`/`convergence.py`/`test_convergence.py` 未修改，零裸写 SQLite `BEGIN`，零 `candidates/` 导入；
+  - 独立只读审查员初审 `461b104d` 发现 `0 P1 / 1 P2 / 1 P3`（连续两条迟到同向观察未继承 `prev.pending_evidence`、部分负向/幂等/损坏 JSON 测试补强），全部于 `822e013f` 修复并经独立复审确认 **`P1=0, P2=0, P3=0`**。
+- **偏差与剩余风险**：无偏差。至此首个可运行闭环 8 项靶子直连的全部 4 个核心持久化存储（`credential_r36`、`capacity_r36`、`dispatch_r36`、`provider_convergence_r36`）均已升级为 `migrated_r36_core`（总账 `72 core / 29 partial / 0 pending`）。下一步按仓库所有者已批准的 **AP00 方案 A** 进入 **CT602（`src/veronica/` 首个可运行业务闭环原型与 8 项靶子端到端验证）**。不声明 C4/C5/C6/C7 或正式 Application Gate 退出。

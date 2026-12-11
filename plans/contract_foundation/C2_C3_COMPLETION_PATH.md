@@ -1,5 +1,8 @@
 # C2/C3当前收口路径
 
+[CT601 C4 B09 `dispatch_r36` 与 B15 `provider_convergence_r36` 独立 SQLite 权威存储补齐](../CT601_R36_C4_DISPATCH_AND_CONVERGENCE_STORES.md)
+`accepted`（阶段 C/D / 首个闭环直连持久化存储补齐 2/2）。为 `dispatch_r36`（`DispatchKnowledgeStore`，BP04 Dispatch Reliability Authority，迟到观察粘性 `pending_evidence` 使未消费 `retry` 失效、仅明确 `not_dispatched` 允许多重对账 `retry`）与 `provider_convergence_r36`（`ProviderConvergenceStore`，BP04 Provider Convergence Authority，同 `(source, seq)` 冲突拒收、终态分歧保持 `unknown`、控制施加后迟到 `succeeded` 绝不恢复权限）补齐独立 SQLite 权威存储，推进 `dispatch_v1`、`provider_convergence_v1` 至 `migrated_r36_core`（总账 `72 core / 29 partial / 0 pending`）；双版 Python 60/60 OK，独立终审 **0/0/0**。至此首个可运行闭环直连的全部核心 owner 持久化存储 100% 就绪，下一步按已获批 **AP00 方案 A** 进入 **CT602（`src/veronica/` 首个可运行业务闭环 8 项靶子真实持久化与多进程重启恢复原型）**。
+
 [CT600 C4 B03 `credential_r36` 与 B12 `capacity_r36` 独立 SQLite 权威存储补齐](../CT600_R36_C4_CREDENTIAL_AND_CAPACITY_STORES.md)
 `accepted`（阶段 C/D / 首个闭环直连持久化存储补齐 1/2）。为 `credential_r36`（`CredentialGrantStore`，BP03 Credential Authority，支持 `issue`/`reserve`/`resolve`/`reconcile_unknown`/`revoke`、隔离态防再预留、零密钥明文）与 `capacity_r36`（`CapacityReservationStore`，BP04 Capacity Authority，支持原子扣减与持久 `denied`、撤销/过期保留额度直至受保护 `release` 归还）补齐独立 SQLite 权威存储，推进 `credential_v1`、`capacity_v1` 至 `migrated_r36_core`（总账 `70 core / 31 partial / 0 pending`）；双版 Python 69/69 OK，独立首审 P1/P2=0/0。下一步推进 **CT601（为 `dispatch_r36` 与 `provider_convergence_r36` 补齐独立 SQLite 权威存储）**，随后按已获批 AP00 方案 A 进入首个真实多进程可运行业务闭环实施。
 

@@ -1,5 +1,8 @@
 # 实施切片计划索引
 
+[CT603 AP00 方案 A 补全全部 8 项固定功能靶子（17 独立 SQLite 库）与全 31 包 C6 基线刷新](CT603_AP00_COMPLETE_8_TARGETS_AND_C6_REFRESH.md)
+`in_progress`（阶段 AP00→首个可运行闭环原型全 8 靶补齐 + C6 基线刷新）。在 `src/veronica/` 按原 owner 分库补齐 Target 4（`artifact_eligibility_r36`、`technical_accounting_r36`）与 Target 8 未知清理阻复用（`resource_cleanup_r36`，合计 17 独立 SQLite 库），实证全部 8 项固定功能靶子与真实子进程重启恢复，并刷新全 31 包 C6 Conformance 基线。
+
 [CT602 AP00 方案 A 首个可运行业务闭环原型（`src/veronica/` 10 库骨架真实持久化与多进程重启恢复）](CT602_AP00_FIRST_RUNNABLE_LOOP_PROTOTYPE.md)
 `accepted`（阶段 AP00→首个可运行闭环原型，非正式 Gate 声明）。按已获批 AP00 方案 A 建立 `src/veronica/`（零未锁第三方依赖），集成 10 个原 owner 独立 SQLite 权威存储、真实 HMAC-SHA256 `frame_scope` 验签、CLI 与标准库 HTTP Adapter，实证 Target 1/2/3/5/6/7 + Target 8 Handoff 与真实子进程 `SIGTERM` 重启恢复（双版 Python 3/3 OK，独立终审 **P1=0, P2=0, P3=2**；Target 4 与 Target 8 未知清理阻复用留待 CT603）。
 

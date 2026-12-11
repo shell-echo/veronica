@@ -14,6 +14,7 @@ from veronica import (
 from veronica.trust_runtime import LocalHmacTrustRuntime
 
 from admission_r36 import admission_store as adm
+from artifact_eligibility_r36 import eligibility_store as art
 from capability_grant_r36 import grant_store as gs
 from capacity_r36 import capacity_store as caps
 from context_r36 import context_store as ctxs
@@ -27,8 +28,11 @@ from execution_lifecycle_r36 import execution_store as es
 from observation_r36 import projector as obs
 from operability_reliability_r36 import ops_stores as ops
 from provider_convergence_r36 import convergence_store as convs
+from resource_cleanup_r36 import cleanup_store as cln
 from shared_store_r36.sqlite_tx import open_uri_transaction
+from technical_accounting_r36 import budget_settlement_store as bdg
 from technical_accounting_r36 import common as acc
+from technical_accounting_r36 import usage_store as usg
 
 
 def _seal_adm(record):
@@ -43,11 +47,40 @@ def _seal_exec(record):
     return pred_fixture.seal(record, es.content_digest)
 
 
-class FirstLoopPlatformRuntime:
-    """Orchestrates 10 independent per-owner SQLite stores + derived-only B18 observation.
+def _seal_scan(record):
+    return pred_fixture.seal(record, art.scan_digest)
 
-    Each authority owns its own dedicated SQLite file (zero shared write DB, zero cross-owner
-    joint transactions). Reopening an existing data_dir verifies every store via full history replay.
+
+def _seal_elig(record):
+    return pred_fixture.seal(record, art.eligibility_digest)
+
+
+def _seal_usage(record):
+    return pred_fixture.seal(record, usg.usage_digest)
+
+
+def _seal_budget(record):
+    return pred_fixture.seal(record, bdg.budget_digest)
+
+
+def _seal_settlement(record):
+    return pred_fixture.seal(record, bdg.settlement_digest)
+
+
+def _seal_cln_lc(record):
+    return pred_fixture.seal(record, cln.lifecycle_digest)
+
+
+def _seal_cln_dp(record):
+    return pred_fixture.seal(record, cln.dispatch_digest)
+
+
+class FirstLoopPlatformRuntime:
+    """Orchestrates 17 independent per-owner SQLite stores + derived-only B18 observation.
+
+    Covers all 8 fixed functional targets of CONTRACT_CLOSEOUT.md. Each authority owns its
+    dedicated SQLite file (zero shared write DB, zero cross-owner joint transactions).
+    Reopening an existing data_dir verifies every store via full history replay.
     """
 
     STORE_FILES = (
@@ -57,10 +90,17 @@ class FirstLoopPlatformRuntime:
         'bp03_credential.sqlite',
         'bp03r2_handling.sqlite',
         'bp01_context.sqlite',
+        'bp02_artifact_scan.sqlite',
+        'bp02_artifact_eligibility.sqlite',
+        'bp03_technical_usage.sqlite',
+        'bp03_budget_ledger.sqlite',
+        'bp03_settlement.sqlite',
         'bp04_capacity.sqlite',
         'bp04_dispatch.sqlite',
         'bp04_convergence.sqlite',
         'bp04_handoff.sqlite',
+        'bp04_resource_cleanup.sqlite',
+        'bp04_cleanup_dispatch.sqlite',
     )
 
     def __init__(self, data_dir: Path, *, work_order_identity: str = 'wo-loop-1') -> None:
@@ -134,6 +174,43 @@ class FirstLoopPlatformRuntime:
         self.handoff_scope = ref('BP04 Handoff Scope', 'handoff-scope-loop')
         self.handoff_auth = ref(ops.HANDOFF_OWNER, 'bp04-handoff-auth-loop')
 
+        # Target 4: Artifact scan/eligibility & technical accounting scopes/authorities
+        self.art_scope = ref('Artifact Governance Scope', 'art-scope-loop')
+        self.scan_auth = ref(art.SCAN_OWNER, 'bp03r3-scan-auth-loop')
+        self.elig_auth = ref(art.ELIGIBILITY_OWNER, 'bp02-elig-auth-loop')
+        self.art_dh_auth = ref(art.BP03R2_OWNER, 'bp03r2-art-dh-auth-loop')
+        self.art_rev = ref('BP02 Artifact Authority', 'art-rev-loop-1')
+        self.scan_pol_rev = ref('BP03R3 Policy Authority', 'scan-pol-v1')
+        self.scan_rule_rev = ref('BP03R3 Policy Authority', 'scan-rules-v1')
+        self.scan_prof_rev = ref('BP03R3 Policy Authority', 'scan-prof-v1')
+
+        self.acct_scope = ref('Accounting Scope Authority', 'scope-acct-loop')
+        self.usage_auth = ref(acc.USAGE_OWNER, 'bp03-usage-auth-loop')
+        self.budget_auth = ref(acc.BUDGET_OWNER, 'bp03-budget-auth-loop')
+        self.settlement_auth = ref(acc.SETTLEMENT_OWNER, 'bp03-settlement-auth-loop')
+        self.bp04_exec = ref(acc.BP04_EXECUTOR_OWNER, 'bp04-executor-loop')
+        self.dim_unit = acc.DimensionUnit(
+            ref('Dimension Registry', 'dim-compute-units'),
+            ref('Unit Registry', 'unit-millicpu-sec'),
+            ref('Normalization Registry', 'norm-rule-v1'),
+        )
+        self.budget_account = ref(acc.BUDGET_OWNER, 'budget-account-loop')
+        self.budget_policy_rev = ref(acc.BUDGET_OWNER, 'budget-policy-v1')
+        self.settlement_scope_rev = ref(acc.SETTLEMENT_OWNER, 'settlement-scope-v1')
+
+        # Target 8: Resource cleanup lifecycle & cleanup dispatch scopes/authorities
+        self.cleanup_scope = ref('Workspace Scope Authority', 'ws-cleanup-scope-loop')
+        self.cleanup_lc_auth = ref(cln.LIFECYCLE_OWNER, 'bp04-cleanup-lc-auth-loop')
+        self.cleanup_dp_auth = ref(cln.DISPATCH_OWNER, 'bp04-cleanup-dp-auth-loop')
+        self.cleanup_route = cln.CleanupRoute(
+            ref('BP02 Capability Registry', 'cap-cleanup-v1'),
+            ref('BP02 Provider Registry', 'prov-binding-v1'),
+            ref('BP02 Provider Registry', 'prov-config-v1'),
+            ref('Protected Endpoint Registry', 'endpoint-sandbox-1'),
+        )
+        self.former_holder = ref('BP04 Holder Binding', 'holder-binding-old')
+        self.cleanup_actor = ref('Cleanup Actor Registry', 'cleanup-actor-loop')
+
         # Initialize or reopen each independent SQLite authority store
         self.adm_store = adm.WorkOrderAdmissionStore(
             self.data_dir / 'bp03_admission.sqlite',
@@ -186,6 +263,51 @@ class FirstLoopPlatformRuntime:
             self.data_dir / 'bp04_handoff.sqlite',
             scope=self.handoff_scope, authority=self.handoff_auth, lineage=self.data_lineage,
             create=not (self.data_dir / 'bp04_handoff.sqlite').exists(),
+        )
+        self.scan_store = art.ArtifactScanStore(
+            self.data_dir / 'bp02_artifact_scan.sqlite',
+            scope=self.art_scope, authority=self.scan_auth, lineage=self.acc_lineage,
+            create=not (self.data_dir / 'bp02_artifact_scan.sqlite').exists(),
+        )
+        self.elig_store = art.ArtifactEligibilityStore(
+            self.data_dir / 'bp02_artifact_eligibility.sqlite',
+            scope=self.art_scope, authority=self.elig_auth,
+            scan_authority=self.scan_auth, data_handling_authority=self.art_dh_auth,
+            lineage=self.acc_lineage,
+            create=not (self.data_dir / 'bp02_artifact_eligibility.sqlite').exists(),
+        )
+        self.usage_store = usg.UsageLedgerStore(
+            self.data_dir / 'bp03_technical_usage.sqlite',
+            scope=self.acct_scope, authority=self.usage_auth,
+            bp04_executor=self.bp04_exec, lineage=self.acc_lineage,
+            create=not (self.data_dir / 'bp03_technical_usage.sqlite').exists(),
+        )
+        self.budget_store = bdg.BudgetLedgerStore(
+            self.data_dir / 'bp03_budget_ledger.sqlite',
+            scope=self.acct_scope, authority=self.budget_auth,
+            bp04_executor=self.bp04_exec, account=self.budget_account,
+            policy_revision=self.budget_policy_rev, dimension_unit=self.dim_unit,
+            limit_amount=100, lineage=self.acc_lineage,
+            create=not (self.data_dir / 'bp03_budget_ledger.sqlite').exists(),
+        )
+        self.settlement_store = bdg.SettlementStore(
+            self.data_dir / 'bp03_settlement.sqlite',
+            scope=self.acct_scope, authority=self.settlement_auth,
+            bp04_executor=self.bp04_exec, scope_revision=self.settlement_scope_rev,
+            lineage=self.acc_lineage,
+            create=not (self.data_dir / 'bp03_settlement.sqlite').exists(),
+        )
+        self.cleanup_lc_store = cln.ResourceLifecycleCleanupStore(
+            self.data_dir / 'bp04_resource_cleanup.sqlite',
+            scope=self.cleanup_scope, authority=self.cleanup_lc_auth,
+            resource_key='rkey-ws-loop-1', lineage=self.acc_lineage,
+            create=not (self.data_dir / 'bp04_resource_cleanup.sqlite').exists(),
+        )
+        self.cleanup_dp_store = cln.CleanupDispatchStore(
+            self.data_dir / 'bp04_cleanup_dispatch.sqlite',
+            scope=self.cleanup_scope, authority=self.cleanup_dp_auth,
+            lineage=self.acc_lineage,
+            create=not (self.data_dir / 'bp04_cleanup_dispatch.sqlite').exists(),
         )
 
     def close(self) -> None:
@@ -560,6 +682,247 @@ class FirstLoopPlatformRuntime:
                 'historical': rev_rcpt.historical,
             }
 
+    def _acct_app_args(self, decision, *, format_tag: str, authority, artifact_class: str, purpose: str, now: int) -> dict:
+        app = pred_fixture.seal(
+            acc.ApplicationAuthorization(
+                ref(acc.BP04_EXECUTOR_OWNER, 'app-' + decision.request),
+                self.bp04_exec,
+                decision.reference,
+                self.acc_lineage,
+                now,
+                now + 50,
+                'allowed',
+            ),
+            lambda r: acc.content_digest(r, format_tag),
+        )
+        app_frame = self.trust.make_frame(
+            policy_ref=authority,
+            scope=self.acct_scope,
+            execution=decision.reference,
+            artifact=app.reference,
+            artifact_class=artifact_class,
+            issuer=app.executor,
+            purpose=purpose,
+            reader=authority,
+            lineage_principal=self.acc_lineage.principal,
+            now=now,
+        )
+        return dict(
+            selected=decision,
+            observed=decision,
+            application=app,
+            app_frame=app_frame,
+            lineage_ref=self.acc_lineage.principal,
+            now=now,
+            verify=self.trust.verify,
+        )
+
+    def _cleanup_auth_args(self, cmd, *, format_tag: str, authority, artifact_class: str, stage: str, purpose: str, now: int) -> dict:
+        auth = pred_fixture.seal(
+            cln.CleanupAuthorization(
+                ref(cln.BP03_AUTH_OWNER, 'cauth-' + cmd.request),
+                self.bp03_issuer,
+                stage,
+                cmd.reference,
+                self.acc_lineage,
+                now,
+                now + 50,
+                'allowed',
+            ),
+            lambda r: acc.content_digest(r, format_tag),
+        )
+        auth_frame = self.trust.make_frame(
+            policy_ref=authority,
+            scope=self.cleanup_scope,
+            execution=cmd.reference,
+            artifact=auth.reference,
+            artifact_class=artifact_class,
+            issuer=auth.issuer,
+            purpose=purpose,
+            reader=authority,
+            lineage_principal=self.acc_lineage.principal,
+            now=now,
+        )
+        return dict(
+            selected=cmd,
+            observed=cmd,
+            authorization=auth,
+            auth_frame=auth_frame,
+            lineage_ref=self.acc_lineage.principal,
+            now=now,
+            verify=self.trust.verify,
+        )
+
+    # ------------------------------------------------------------------
+    # Target 4: Artifact Scan/Eligibility & Technical Accounting (Usage/Budget/Settlement)
+    # ------------------------------------------------------------------
+    def step4_artifact_eligibility_and_accounting(self, *, now: int = 32) -> dict:
+        with self._lock, self.trust.frame_scope():
+            # 1. ArtifactScanStore -> passed
+            scan_cmd = _seal_scan(art.ArtifactScanCommand(
+                ref(art.SCAN_OWNER, 'cmd-loop-scan-1'), self.art_scope, self.scan_auth, self.acc_lineage,
+                'scan-loop-1', self.art_rev, 'dg-bytes-loop-1', 1024, 'application-pdf', 'cls-loop-1',
+                'deliver-artifact', self.scan_pol_rev, self.scan_rule_rev, self.scan_prof_rev,
+                ref('Scanner Attestation', 'att-loop-1'), ref('BP03R3 ContentSafety', 'cs-loop-1'),
+                ref('BP03R3 InterpretationSafety', 'is-loop-1'), ref(art.BP03R2_OWNER, 'pred-loop-1'),
+                True, False, False, False, 'passed', 10, 500, None, 'scan-clean', 'req-loop-scan-1', now,
+            ))
+            scan_auth = pred_fixture.seal(
+                art.ActionAuthorization(
+                    ref(art.BP03_AUTH_OWNER, 'sauth-loop-scan-1'), self.bp03_issuer,
+                    scan_cmd.reference, self.acc_lineage, now, now + 50, 'allowed',
+                ),
+                lambda r: acc.content_digest(r, art.SCAN_FORMAT),
+            )
+            scan_rcpt = self.scan_store.record_scan_decision(
+                selected=scan_cmd, observed=scan_cmd, authorization=scan_auth,
+                auth_frame=self.trust.make_frame(
+                    policy_ref=self.scan_auth, scope=self.art_scope, execution=scan_cmd.reference,
+                    artifact=scan_auth.reference, artifact_class='scan-authorization',
+                    issuer=scan_auth.issuer, purpose=art.SCAN_RECORD_PURPOSE, reader=self.scan_auth,
+                    lineage_principal=self.acc_lineage.principal, now=now,
+                ),
+                lineage_ref=self.acc_lineage.principal, now=now, verify=self.trust.verify,
+            )
+
+            # 2. ArtifactEligibilityStore -> eligible (consuming scan_record + data_handling_record)
+            dh_rec = _seal_elig(art.DataHandlingDecisionRecord(
+                ref(art.BP03R2_OWNER, 'dh-loop-elig-1'), self.art_dh_auth, self.art_rev,
+                'deliver-artifact', scan_rcpt.record.reference, self.acc_lineage, 'allowed', 10, 500,
+            ))
+            elig_cmd = _seal_elig(art.EvaluateArtifactEligibilityCommand(
+                ref(art.ELIGIBILITY_OWNER, 'cmd-loop-elig-1'), self.art_scope, self.elig_auth, self.acc_lineage,
+                'elig-loop-1', self.art_rev, 'dg-bytes-loop-1', 1024, 'application-pdf', 'cls-loop-1',
+                'deliver-artifact', self.scan_pol_rev, self.scan_rule_rev, self.scan_prof_rev,
+                scan_rcpt.record.reference, dh_rec.reference, 'eligible', None, 'elig-clean', 'req-loop-elig-1', now + 1,
+            ))
+            elig_auth = pred_fixture.seal(
+                art.ActionAuthorization(
+                    ref(art.BP03_AUTH_OWNER, 'eauth-loop-elig-1'), self.bp03_issuer,
+                    elig_cmd.reference, self.acc_lineage, now + 1, now + 51, 'authorized',
+                ),
+                lambda r: acc.content_digest(r, art.ELIGIBILITY_FORMAT),
+            )
+            elig_rcpt = self.elig_store.evaluate_eligibility(
+                selected=elig_cmd, observed=elig_cmd,
+                scan_record=scan_rcpt.record,
+                scan_frame=self.trust.make_frame(
+                    policy_ref=self.elig_auth, scope=self.art_scope, execution=elig_cmd.reference,
+                    artifact=scan_rcpt.record.reference, artifact_class='artifact-scan-decision',
+                    issuer=self.scan_auth, purpose=art.ELIGIBILITY_EVAL_PURPOSE, reader=self.elig_auth,
+                    lineage_principal=self.acc_lineage.principal, now=now + 1,
+                ),
+                data_handling_record=dh_rec,
+                data_handling_frame=self.trust.make_frame(
+                    policy_ref=self.elig_auth, scope=self.art_scope, execution=elig_cmd.reference,
+                    artifact=dh_rec.reference, artifact_class='data-handling-decision',
+                    issuer=self.art_dh_auth, purpose=art.ELIGIBILITY_EVAL_PURPOSE, reader=self.elig_auth,
+                    lineage_principal=self.acc_lineage.principal, now=now + 1,
+                ),
+                authorization=elig_auth,
+                auth_frame=self.trust.make_frame(
+                    policy_ref=self.elig_auth, scope=self.art_scope, execution=elig_cmd.reference,
+                    artifact=elig_auth.reference, artifact_class='eligibility-authorization',
+                    issuer=elig_auth.issuer, purpose=art.ELIGIBILITY_EVAL_PURPOSE, reader=self.elig_auth,
+                    lineage_principal=self.acc_lineage.principal, now=now + 1,
+                ),
+                lineage_ref=self.acc_lineage.principal, now=now + 1, verify=self.trust.verify,
+            )
+
+            # 3. TechnicalUsageStore -> register op + observation + allowed recognition
+            op_dec = _seal_usage(usg.PlatformTechnicalOperation(
+                ref(acc.USAGE_OWNER, 'op-loop-1'), self.acct_scope, self.usage_auth, self.acc_lineage,
+                ref(es.BP01_OWNER, self.work_order_identity), ref(es.BP01_OWNER, 'run-root-1'),
+                ref(dhc.BP03_AUTH_OWNER, 'op-auth-loop-1'), ref('Capability Registry', 'cap-prof-1'),
+                'op-1', 'req-loop-uop-1', now,
+            ))
+            self.usage_store.register_operation(**self._acct_app_args(
+                op_dec, format_tag=usg.USAGE_FORMAT, authority=self.usage_auth,
+                artifact_class='usage-application', purpose=usg.REGISTER_OP_PURPOSE, now=now,
+            ))
+            obs_dec = _seal_usage(usg.TechnicalUsageSourceObservation(
+                ref(acc.USAGE_OWNER, 'uobs-loop-1'), self.acct_scope, self.usage_auth, self.acc_lineage,
+                'op-1', 'src-runtime-1', 'runtime-meter', ref('Runtime Collector', 'col-r'),
+                ref('Evidence Store', 'raw-u-1'), self.dim_unit, 40, 'req-loop-uobs-1', now + 1,
+            ))
+            self.usage_store.register_observation(**self._acct_app_args(
+                obs_dec, format_tag=usg.USAGE_FORMAT, authority=self.usage_auth,
+                artifact_class='usage-application', purpose=usg.REGISTER_OBS_PURPOSE, now=now + 1,
+            ))
+            rec_dec = _seal_usage(usg.TechnicalUsageRecognitionDecision(
+                ref(acc.USAGE_OWNER, 'urec-loop-1'), self.acct_scope, self.usage_auth, self.acc_lineage,
+                'op-1', ('src-runtime-1',), 'occ-loop-1', 'entry-loop-1',
+                self.dim_unit, 40, 'allowed', False, None, 'reconciled-usage', 'req-loop-urec-1', now + 2,
+            ))
+            u_rcpt = self.usage_store.apply_recognition(**self._acct_app_args(
+                rec_dec, format_tag=usg.USAGE_FORMAT, authority=self.usage_auth,
+                artifact_class='usage-application', purpose=usg.RECOGNIZE_PURPOSE, now=now + 2,
+            ))
+
+            # 4. BudgetLedgerStore -> authorize(60) -> reserve(60) -> consume(40) -> release(20)
+            b_auth = _seal_budget(bdg.BudgetAuthorizationDecision(
+                ref(acc.BUDGET_OWNER, 'bauth-loop-1'), self.acct_scope, self.budget_auth, self.acc_lineage,
+                self.budget_account, self.budget_policy_rev, ref(dhc.BP03_AUTH_OWNER, 'op-auth-loop-1'),
+                self.dim_unit, 'bauth-1', 60, 'authorized', None, 'budget-ok', 'req-loop-bauth-1', now,
+            ))
+            self.budget_store.record_authorization(**self._acct_app_args(
+                b_auth, format_tag=bdg.BUDGET_FORMAT, authority=self.budget_auth,
+                artifact_class='budget-application', purpose=bdg.BUDGET_AUTH_PURPOSE, now=now,
+            ))
+            b_res = _seal_budget(bdg.BudgetTransitionDecision(
+                ref(acc.BUDGET_OWNER, 'bres-loop-1'), self.acct_scope, self.budget_auth, self.acc_lineage,
+                self.budget_account, self.dim_unit, 'reserve', 'res-loop-1', 'bauth-1',
+                None, None, None, 60, 'not_dispatched', None, 'allowed', 'reserve-loop', 'req-loop-bres-1', now + 1,
+            ))
+            r_res = self.budget_store.apply_transition(**self._acct_app_args(
+                b_res, format_tag=bdg.BUDGET_FORMAT, authority=self.budget_auth,
+                artifact_class='budget-application', purpose=bdg.BUDGET_TRANSITION_PURPOSE, now=now + 1,
+            ))
+            b_cons = _seal_budget(bdg.BudgetTransitionDecision(
+                ref(acc.BUDGET_OWNER, 'bcons-loop-1'), self.acct_scope, self.budget_auth, self.acc_lineage,
+                self.budget_account, self.dim_unit, 'consume', 'cons-loop-1', None, 'res-loop-1',
+                r_res.entry.reference, r_res.watermark, 40, 'known_committed', None, 'allowed',
+                'consume-actual', 'req-loop-bcons-1', now + 2,
+            ))
+            r_cons = self.budget_store.apply_transition(**self._acct_app_args(
+                b_cons, format_tag=bdg.BUDGET_FORMAT, authority=self.budget_auth,
+                artifact_class='budget-application', purpose=bdg.BUDGET_TRANSITION_PURPOSE, now=now + 2,
+            ))
+            b_rel = _seal_budget(bdg.BudgetTransitionDecision(
+                ref(acc.BUDGET_OWNER, 'brel-loop-1'), self.acct_scope, self.budget_auth, self.acc_lineage,
+                self.budget_account, self.dim_unit, 'release', 'rel-loop-1', None, 'res-loop-1',
+                r_cons.entry.reference, r_cons.watermark, 20, 'known_not_committed', 'reconciled',
+                'allowed', 'release-unused', 'req-loop-brel-1', now + 3,
+            ))
+            r_rel = self.budget_store.apply_transition(**self._acct_app_args(
+                b_rel, format_tag=bdg.BUDGET_FORMAT, authority=self.budget_auth,
+                artifact_class='budget-application', purpose=bdg.BUDGET_TRANSITION_PURPOSE, now=now + 3,
+            ))
+
+            # 5. SettlementStore -> closure consuming usage_watermark & budget_watermark
+            cl_dec = _seal_settlement(bdg.SettlementClosureDecision(
+                ref(acc.SETTLEMENT_OWNER, 'close-loop-1'), self.acct_scope, self.settlement_auth, self.acc_lineage,
+                self.settlement_scope_rev, None, u_rcpt.watermark, r_rel.watermark,
+                ref(es.BP01_OWNER, 'op-cut-loop-1'), ref(acc.USAGE_OWNER, 'src-cut-loop-1'),
+                ref(acc.BP04_EXECUTOR_OWNER, 'rec-cut-loop-1'),
+                False, False, False, False, False, 0, False, False, 'closed', 'all-clear', 'req-loop-close-1', now + 4,
+            ))
+            s_rcpt = self.settlement_store.apply_closure(**self._acct_app_args(
+                cl_dec, format_tag=bdg.SETTLEMENT_FORMAT, authority=self.settlement_auth,
+                artifact_class='settlement-application', purpose=bdg.CLOSURE_PURPOSE, now=now + 4,
+            ))
+            return {
+                'target': 4,
+                'scan_outcome': scan_rcpt.record.outcome,
+                'eligibility_outcome': elig_rcpt.record.outcome,
+                'usage_recognized_quantity': u_rcpt.entry.quantity,
+                'budget_reserved_total': r_rel.reserved_total,
+                'budget_consumed_total': r_rel.consumed_total,
+                'settlement_phase': s_rcpt.state.phase,
+                'eligibility_historical': elig_rcpt.historical,
+                'settlement_historical': s_rcpt.historical,
+            }
+
     # ------------------------------------------------------------------
     # Target 5: Derived-Only B18 Observation from Persistent BP01 History
     # ------------------------------------------------------------------
@@ -707,12 +1070,13 @@ class FirstLoopPlatformRuntime:
             }
 
     # ------------------------------------------------------------------
-    # Target 8 (Handoff Slice): Governed Resource Handoff
-    # (Note: Target 4 artifact/accounting & Target 8 unknown-cleanup reuse
-    #  blocking are explicitly deferred to follow-up slice CT603.)
+    # Target 8: Governed Resource Handoff, Protected Cleanup & Unknown-Blocks-Reuse
     # ------------------------------------------------------------------
-    def step8_handoff_and_protected_release(self, *, now: int = 45) -> dict:
+    def step8_handoff_and_protected_release(
+        self, *, now: int = 45, attempt_reuse_while_unknown: bool = False,
+    ) -> dict:
         with self._lock, self.trust.frame_scope():
+            # 1. Governed Resource Handoff (propose -> accepted)
             prop = dhc.seal_record(
                 ops.ProposeHandoffCommand(
                     reference=ref(ops.HANDOFF_OWNER, 'cmd-loop-ho-prop'),
@@ -757,11 +1121,119 @@ class FirstLoopPlatformRuntime:
                 selected=acc_cmd, observed=acc_cmd, authorization=aa, auth_frame=af,
                 lineage_ref=self.data_lineage.principal, now=now + 1, verify=self.trust.verify,
             )
+
+            # 2. Protected Cleanup Lifecycle + Cleanup Dispatch (timeout stays unknown -> blocks reuse!)
+            neg = _seal_cln_lc(cln.NegativeCleanupLifecycleCommand(
+                ref(cln.LIFECYCLE_OWNER, 'cmd-loop-cneg-1'), self.cleanup_scope, self.cleanup_lc_auth,
+                'rkey-ws-loop-1', self.acc_lineage, ref('BP04 Allocation', 'alloc-loop-1'),
+                self.former_holder, 1, 'fence-tok-loop-1', None, 'orphan-cleanup', 'req-loop-cneg-1', now,
+            ))
+            r_neg = self.cleanup_lc_store.record_negative_lifecycle(**self._cleanup_auth_args(
+                neg, format_tag=cln.LIFECYCLE_FORMAT, authority=self.cleanup_lc_auth,
+                artifact_class='cleanup-authorization', stage='negative_lifecycle',
+                purpose=cln.NEGATIVE_PURPOSE, now=now,
+            ))
+
+            bind = _seal_cln_lc(cln.IssueCleanupBindingCommand(
+                ref(cln.LIFECYCLE_OWNER, 'cmd-loop-cbind-1'), self.cleanup_scope, self.cleanup_lc_auth,
+                'rkey-ws-loop-1', self.acc_lineage, 'catt-loop-1', 'cbind-loop-1',
+                self.cleanup_actor, self.cleanup_route, 'cmd-digest-loop-1',
+                r_neg.state.head, 'bind-executor', 'req-loop-cbind-1', now + 1,
+            ))
+            r_bind = self.cleanup_lc_store.issue_executor_binding(**self._cleanup_auth_args(
+                bind, format_tag=cln.LIFECYCLE_FORMAT, authority=self.cleanup_lc_auth,
+                artifact_class='cleanup-authorization', stage='binding_creation',
+                purpose=cln.BINDING_PURPOSE, now=now + 1,
+            ))
+
+            cadm = _seal_cln_lc(cln.IssueCleanupAdmissionCommand(
+                ref(cln.LIFECYCLE_OWNER, 'cmd-loop-cadm-1'), self.cleanup_scope, self.cleanup_lc_auth,
+                'rkey-ws-loop-1', self.acc_lineage, 'catt-loop-1', 'cadm-loop-1', 'cbind-loop-1',
+                r_bind.binding.reference, r_bind.state.head, 'cmd-digest-loop-1',
+                'admit-cleanup', 'req-loop-cadm-1', now + 2,
+            ))
+            r_cadm = self.cleanup_lc_store.issue_cleanup_admission(**self._cleanup_auth_args(
+                cadm, format_tag=cln.LIFECYCLE_FORMAT, authority=self.cleanup_lc_auth,
+                artifact_class='cleanup-authorization', stage='cleanup_effect',
+                purpose=cln.ADMISSION_PURPOSE, now=now + 2,
+            ))
+
+            dp_cmd = _seal_cln_dp(cln.CommitDispatchAttemptCommand(
+                ref(cln.DISPATCH_OWNER, 'cmd-loop-cdp-1'), self.cleanup_scope, self.cleanup_dp_auth,
+                self.acc_lineage, 'catt-loop-1', r_cadm.admission.reference, r_bind.binding.reference,
+                self.cleanup_actor, self.cleanup_route, 'cmd-digest-loop-1', 'req-loop-cdp-1', now + 3,
+            ))
+            r_dp = self.cleanup_dp_store.commit_dispatch_attempt(**self._cleanup_auth_args(
+                dp_cmd, format_tag=cln.DISPATCH_FORMAT, authority=self.cleanup_dp_auth,
+                artifact_class='dispatch-authorization', stage='dispatch_commit',
+                purpose=cln.DISPATCH_COMMIT_PURPOSE, now=now + 3,
+            ))
+
+            obs_to = _seal_cln_dp(cln.RecordDispatchObservationCommand(
+                ref(cln.DISPATCH_OWNER, 'cmd-loop-cobs-to'), self.cleanup_scope, self.cleanup_dp_auth,
+                self.acc_lineage, 'catt-loop-1', r_dp.attempt.reference, 'timeout',
+                ref('Transport', 'tx-loop-1'), ref('Evidence Store', 'raw-cto-1'), 'req-loop-cobs-to', now + 4,
+            ))
+            r_to = self.cleanup_dp_store.record_dispatch_observation(**self._cleanup_auth_args(
+                obs_to, format_tag=cln.DISPATCH_FORMAT, authority=self.cleanup_dp_auth,
+                artifact_class='dispatch-authorization', stage='dispatch_observation',
+                purpose=cln.DISPATCH_OBS_PURPOSE, now=now + 4,
+            ))
+
+            if attempt_reuse_while_unknown:
+                # Fail-closed guard: unknown physical cleanup MUST block scope reuse!
+                bad_reuse = _seal_cln_lc(cln.AuthorizeScopeReuseCommand(
+                    ref(cln.LIFECYCLE_OWNER, 'cmd-loop-reuse-bad'), self.cleanup_scope, self.cleanup_lc_auth,
+                    'rkey-ws-loop-1', self.acc_lineage, ref('BP04 Allocation', 'alloc-loop-premature'),
+                    r_cadm.state.head, 'premature-reuse', 'req-loop-reuse-bad', now + 5,
+                ))
+                self.cleanup_lc_store.authorize_scope_reuse(**self._cleanup_auth_args(
+                    bad_reuse, format_tag=cln.LIFECYCLE_FORMAT, authority=self.cleanup_lc_auth,
+                    artifact_class='cleanup-authorization', stage='reuse_authorization',
+                    purpose=cln.REUSE_PURPOSE, now=now + 5,
+                ))
+
+            obs_ok = _seal_cln_dp(cln.RecordDispatchObservationCommand(
+                ref(cln.DISPATCH_OWNER, 'cmd-loop-cobs-ok'), self.cleanup_scope, self.cleanup_dp_auth,
+                self.acc_lineage, 'catt-loop-1', r_to.attempt.reference, 'physical_succeeded',
+                ref('Protected Endpoint', 'ep-loop-1'), ref('Evidence Store', 'raw-cok-1'), 'req-loop-cobs-ok', now + 5,
+            ))
+            r_obs_ok = self.cleanup_dp_store.record_dispatch_observation(**self._cleanup_auth_args(
+                obs_ok, format_tag=cln.DISPATCH_FORMAT, authority=self.cleanup_dp_auth,
+                artifact_class='dispatch-authorization', stage='dispatch_observation',
+                purpose=cln.DISPATCH_OBS_PURPOSE, now=now + 5,
+            ))
+
+            rec_ok = _seal_cln_lc(cln.ReconcileCleanupCommand(
+                ref(cln.LIFECYCLE_OWNER, 'cmd-loop-crec-ok'), self.cleanup_scope, self.cleanup_lc_auth,
+                'rkey-ws-loop-1', self.acc_lineage, 'cadm-loop-1', r_cadm.admission.reference,
+                r_obs_ok.reference, r_cadm.state.head, 'succeeded', True, True, False, 'succeeded',
+                'full-release-proof', 'req-loop-crec-ok', now + 6,
+            ))
+            r_rec = self.cleanup_lc_store.reconcile_cleanup(**self._cleanup_auth_args(
+                rec_ok, format_tag=cln.LIFECYCLE_FORMAT, authority=self.cleanup_lc_auth,
+                artifact_class='cleanup-authorization', stage='reconciliation',
+                purpose=cln.RECONCILE_PURPOSE, now=now + 6,
+            ))
+
+            reuse = _seal_cln_lc(cln.AuthorizeScopeReuseCommand(
+                ref(cln.LIFECYCLE_OWNER, 'cmd-loop-reuse-ok'), self.cleanup_scope, self.cleanup_lc_auth,
+                'rkey-ws-loop-1', self.acc_lineage, ref('BP04 Allocation', 'alloc-loop-2'),
+                r_rec.state.head, 'reuse-after-release', 'req-loop-reuse-ok', now + 7,
+            ))
+            r_reuse = self.cleanup_lc_store.authorize_scope_reuse(**self._cleanup_auth_args(
+                reuse, format_tag=cln.LIFECYCLE_FORMAT, authority=self.cleanup_lc_auth,
+                artifact_class='cleanup-authorization', stage='reuse_authorization',
+                purpose=cln.REUSE_PURPOSE, now=now + 7,
+            ))
             return {
                 'target': 8,
                 'handoff_state': a_rcpt.entity.state,
                 'handoff_fence_token': a_rcpt.entity.fence_token,
+                'cleanup_phase': r_reuse.state.phase,
+                'cleanup_reuse_blocked': r_reuse.state.reuse_blocked,
                 'historical': a_rcpt.historical,
+                'cleanup_historical': r_reuse.historical,
             }
 
     def run_full_demo(self) -> dict:
@@ -770,6 +1242,7 @@ class FirstLoopPlatformRuntime:
             'step1': self.step1_admit_grant_and_create_work_order(),
             'step2': self.step2_governed_credential_and_capacity(),
             'step3': self.step3_governed_context_and_handling(),
+            'step4': self.step4_artifact_eligibility_and_accounting(),
             'step5_observation': self.derive_work_order_observation(),
             'step6_and_7': self.step6_and_7_dispatch_cancel_and_convergence(),
             'step8': self.step8_handoff_and_protected_release(),

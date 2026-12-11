@@ -76,11 +76,21 @@ def _make_handler(runtime: FirstLoopPlatformRuntime):
                 if self.path == '/v1/first-loop/step3':
                     self._send_json(200, runtime.step3_governed_context_and_handling())
                     return
+                if self.path == '/v1/first-loop/step4':
+                    self._send_json(200, runtime.step4_artifact_eligibility_and_accounting())
+                    return
                 if self.path == '/v1/first-loop/step6-7':
                     self._send_json(200, runtime.step6_and_7_dispatch_cancel_and_convergence())
                     return
                 if self.path == '/v1/first-loop/step8':
-                    self._send_json(200, runtime.step8_handoff_and_protected_release())
+                    raw_unk = payload.get('attempt_reuse_while_unknown', False)
+                    if type(raw_unk) is not bool:
+                        self._send_json(400, {'error': 'invalid-attempt-reuse-flag'})
+                        return
+                    self._send_json(
+                        200,
+                        runtime.step8_handoff_and_protected_release(attempt_reuse_while_unknown=raw_unk),
+                    )
                     return
                 self._send_json(404, {'error': 'not-found', 'path': self.path})
             except ValueError as exc:

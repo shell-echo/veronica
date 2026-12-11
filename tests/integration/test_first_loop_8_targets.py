@@ -1,10 +1,9 @@
 """Integration tests for AP00 Option A first runnable business-loop prototype.
 
-Covers the 10-store prototype slice (Targets 1/2/3/5/6/7 + Target 8 Handoff),
-real HMAC fail-closed verification, frame_scope zero-leak checks, HTTP input
-validation, and real subprocess SIGTERM restart recovery + idempotency.
-(Target 4 artifact/accounting & Target 8 unknown-cleanup reuse blocking are
-explicitly deferred to follow-up slice CT603.)
+Covers all 8 fixed functional targets of CONTRACT_CLOSEOUT.md across 17 independent
+per-owner SQLite stores, real HMAC fail-closed verification, frame_scope zero-leak
+checks, HTTP input validation, Target 8 unknown-cleanup-blocks-reuse guard, and real
+subprocess SIGTERM restart recovery + full-step idempotency.
 """
 
 from __future__ import annotations
@@ -79,7 +78,7 @@ class FirstLoopEightTargetsIntegrationTest(unittest.TestCase):
             rt = FirstLoopPlatformRuntime(data_dir)
             try:
                 health = rt.health()
-                self.assertEqual(health['independent_store_count'], 10)
+                self.assertEqual(health['independent_store_count'], 17)
                 self.assertFalse(health['formal_contract_gate_passed'])
                 self.assertFalse(health['application_dependency_lock_passed'])
                 self.assertFalse(health['platform_integration_gate_passed'])
@@ -89,19 +88,31 @@ class FirstLoopEightTargetsIntegrationTest(unittest.TestCase):
                 with self.assertRaisesRegex(ValueError, 'credential-grant-command-scope'):
                     rt.step2_governed_credential_and_capacity(cross_tenant=True)
 
+                # Unknown cleanup result MUST block resource reuse (fail-closed)
+                with self.assertRaisesRegex(ValueError, 'cleanup-obligation-open'):
+                    rt.step8_handoff_and_protected_release(attempt_reuse_while_unknown=True)
+
                 demo = rt.run_full_demo()
                 self.assertEqual(demo['step1']['work_order_identity'], 'wo-loop-1')
                 self.assertFalse(demo['step1']['historical'])
                 self.assertEqual(demo['step2']['credential_state'], 'granted')
                 self.assertEqual(demo['step2']['capacity_held_units'], 4)
                 self.assertEqual(demo['step3']['handling_outcome'], 'permitted')
+                self.assertEqual(demo['step4']['scan_outcome'], 'passed')
+                self.assertEqual(demo['step4']['eligibility_outcome'], 'eligible')
+                self.assertEqual(demo['step4']['usage_recognized_quantity'], 40)
+                self.assertEqual(demo['step4']['budget_reserved_total'], 0)
+                self.assertEqual(demo['step4']['budget_consumed_total'], 40)
+                self.assertEqual(demo['step4']['settlement_phase'], 'closed')
                 self.assertTrue(demo['step5_observation']['derived_only_no_writer'])
                 self.assertFalse(demo['step5_observation']['ack_fact_settled'])
                 self.assertEqual(demo['step6_and_7']['convergence_state_after_late_success'], 'control_stopped')
                 self.assertFalse(demo['step6_and_7']['permission_restored'])
                 self.assertEqual(demo['step8']['handoff_state'], 'accepted')
+                self.assertEqual(demo['step8']['cleanup_phase'], 'reused')
+                self.assertFalse(demo['step8']['cleanup_reuse_blocked'])
 
-                # Verify all 10 independent SQLite files exist on disk
+                # Verify all 17 independent SQLite files exist on disk
                 for filename in FirstLoopPlatformRuntime.STORE_FILES:
                     self.assertTrue((data_dir / filename).is_file(), filename)
 
@@ -186,7 +197,7 @@ class FirstLoopEightTargetsIntegrationTest(unittest.TestCase):
             )
             try:
                 h1 = _wait_health(base1, p1)
-                self.assertEqual(h1['independent_store_count'], 10)
+                self.assertEqual(h1['independent_store_count'], 17)
 
                 s1_code, s1_body = _http_json(f'{base1}/v1/first-loop/step1', method='POST', body={})
                 self.assertEqual(s1_code, 200, s1_body)
@@ -198,6 +209,12 @@ class FirstLoopEightTargetsIntegrationTest(unittest.TestCase):
 
                 s3_code, s3_body = _http_json(f'{base1}/v1/first-loop/step3', method='POST', body={})
                 self.assertEqual(s3_code, 200, s3_body)
+
+                s4_code, s4_body = _http_json(f'{base1}/v1/first-loop/step4', method='POST', body={})
+                self.assertEqual(s4_code, 200, s4_body)
+                self.assertEqual(s4_body['eligibility_outcome'], 'eligible')
+                self.assertEqual(s4_body['settlement_phase'], 'closed')
+                self.assertFalse(s4_body['settlement_historical'])
 
                 obs1_code, obs1_body = _http_json(f'{base1}/v1/observations/workorders/wo-loop-1')
                 self.assertEqual(obs1_code, 200, obs1_body)
@@ -244,6 +261,11 @@ class FirstLoopEightTargetsIntegrationTest(unittest.TestCase):
                 self.assertEqual(r3_code, 200, r3_body)
                 self.assertTrue(r3_body['historical'])
 
+                r4_code, r4_body = _http_json(f'{base2}/v1/first-loop/step4', method='POST', body={})
+                self.assertEqual(r4_code, 200, r4_body)
+                self.assertTrue(r4_body['eligibility_historical'])
+                self.assertTrue(r4_body['settlement_historical'])
+
                 # Cross-tenant negative request rejected with HTTP 400
                 bad_code, bad_body = _http_json(
                     f'{base2}/v1/first-loop/step2', method='POST', body={'cross_tenant': True}
@@ -283,14 +305,30 @@ class FirstLoopEightTargetsIntegrationTest(unittest.TestCase):
                 self.assertTrue(r67_body['dispatch_historical'])
                 self.assertTrue(r67_body['convergence_historical'])
 
+                # Target 8 negative: unknown cleanup blocks reuse (HTTP 400) + strict bool validation
+                unk_code, unk_body = _http_json(
+                    f'{base2}/v1/first-loop/step8', method='POST', body={'attempt_reuse_while_unknown': True}
+                )
+                self.assertEqual(unk_code, 400, unk_body)
+                self.assertIn('cleanup-obligation-open', unk_body['error'])
+
+                bad_flag_code, bad_flag_body = _http_json(
+                    f'{base2}/v1/first-loop/step8', method='POST', body={'attempt_reuse_while_unknown': 'true'}
+                )
+                self.assertEqual(bad_flag_code, 400, bad_flag_body)
+                self.assertEqual(bad_flag_body['error'], 'invalid-attempt-reuse-flag')
+
                 s8_code, s8_body = _http_json(f'{base2}/v1/first-loop/step8', method='POST', body={})
                 self.assertEqual(s8_code, 200, s8_body)
                 self.assertEqual(s8_body['handoff_state'], 'accepted')
-                self.assertFalse(s8_body['historical'])
+                self.assertEqual(s8_body['cleanup_phase'], 'reused')
+                self.assertFalse(s8_body['cleanup_reuse_blocked'])
+                self.assertFalse(s8_body['cleanup_historical'])
 
                 r8_code, r8_body = _http_json(f'{base2}/v1/first-loop/step8', method='POST', body={})
                 self.assertEqual(r8_code, 200, r8_body)
                 self.assertTrue(r8_body['historical'])
+                self.assertTrue(r8_body['cleanup_historical'])
             finally:
                 p2.send_signal(signal.SIGTERM)
                 p2.wait(timeout=10)

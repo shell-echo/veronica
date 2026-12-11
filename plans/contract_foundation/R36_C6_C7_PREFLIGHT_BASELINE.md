@@ -1,6 +1,6 @@
 # r36 C6 全 31 包实跑基线与 C7 `ContractArtifactGate` 预检仪表盘
 
-本报告由 [CT598](../CT598_R36_C6_C7_31_PACKAGE_FULL_PASS_BASELINE.md) 实测刷新（承接 [CT595](../CT595_R36_C6_C7_29_PACKAGE_BASELINE_REFRESH.md)、[CT596](../CT596_R36_C4_B01_LINEAGE_COMMISSIONING_AND_MAPPING.md) 与 [CT597](../CT597_R36_C4_B03_B13_OAD_HANDLING_BINDING.md)），在仓库核准且全量 SHA256 锁定的本地工具链 `tools/contract/.venv`（Darwin arm64，CPython `3.13.16`，OpenSSL `3.5.9`，SQLite `3.53.1`，Expat `2.8.5`，含 8 个核准 wheel，`max_workers=6`，单分片超时 `180s`，总耗时 `5m35s` / `334.87s`）下基于 [closure_manifest.py](../../spec/contract/source_inputs/contract_closure_r36/closure_manifest.py)、[conformance_runner.py](../../spec/contract/source_inputs/contract_closure_r36/conformance_runner.py) 与 [gate_preflight.py](../../spec/contract/source_inputs/contract_closure_r36/gate_preflight.py) 对全部 **31 个 `r36_canonical` 包** 的同版本实跑结果。
+本报告由 [CT603](../CT603_AP00_COMPLETE_8_TARGETS_AND_C6_REFRESH.md) 实测刷新（承接 [CT598](../CT598_R36_C6_C7_31_PACKAGE_FULL_PASS_BASELINE.md)、[CT600](../CT600_R36_C4_CREDENTIAL_AND_CAPACITY_STORES.md) 与 [CT601](../CT601_R36_C4_DISPATCH_AND_CONVERGENCE_STORES.md)），在仓库核准且全量 SHA256 锁定的本地工具链 `tools/contract/.venv`（Darwin arm64，CPython `3.13.16`，含 8 个核准 wheel，`max_workers=6`，单分片超时 `180s`，总耗时 `4m17s` / `256.60s`）下基于 [closure_manifest.py](../../spec/contract/source_inputs/contract_closure_r36/closure_manifest.py)、[conformance_runner.py](../../spec/contract/source_inputs/contract_closure_r36/conformance_runner.py) 与 [gate_preflight.py](../../spec/contract/source_inputs/contract_closure_r36/gate_preflight.py) 对全部 **31 个 `r36_canonical` 包** 的同版本实跑结果。
 
 > **成熟度声明**：本报告为阶段 D 预检基线，固定 `ready_for_formal_gate = false`、`formal_gate_passed = false`、`contract_issued = false`，不替代正式 C7 `ContractArtifactGate` 验收，不改变 8,600 原父 `open`、原案例 `not_executed` 或 49 项 r36 新增架构要求未执行状态。
 
@@ -10,14 +10,14 @@
 |---|---|
 | `blueprint_revision` | `veronica-blueprint-kernel-v1-revision-0036` |
 | `blueprint_digest` | `sha256:b5124a9739a55a8a3ed8ee3afd640078c51943e1061f8b1fd2967cd4ca3097a0` |
-| `manifest_digest` | `sha256:eee8c7e847aece3c375304fd2a9edb7bb0f5889a398eee7268b6b1bc19450f8c` |
-| `conformance_bundle_digest` | `sha256:708b806c941dfe5c2f90917a3737a5a7e308109b1f96abafa6fee6d0f10dfc81` |
-| `preflight_digest` | `sha256:e45c4d63331d5dffea1028f0e3e84017ed21be96d5d4fb78e99a2084c63b1626` |
+| `manifest_digest` | `sha256:7fedcd380857fe61ba87d2644d7136f3e1cfcee39c7c6e9232f745ac5f8462d5` |
+| `conformance_bundle_digest` | `sha256:ec225c793af7525bc734ece4a97b314196d86cf28dc095284a8aa69091486582` |
+| `preflight_digest` | `sha256:915dfa368c586fe1b483e6be84b89cfc9313e3472cbdb6f74059c834015877dd` |
 | 覆盖范围 | `full_closure = true`（31/31 `r36_canonical` 包） |
 | 包级结论分布 | **31 `passed`** / **0 `failed`** / **0 `blocked_host_dependency`** |
 | `conformance_overall_status` | **`passed`**（0 失败，0 阻塞） |
-| 本次已执行测试总数 | **1,325**（全部 31 个规范包合计 **1,325/1,325 全绿**，0 失败，0 错误，0 跳过） |
-| `pending_c4_migrations` | **0**（110 项旧候选 `pending_c4_r36_migration = 0`，且 40 目录 `r34_unique_pending_r36_upgrade = 0`） |
+| 本次已执行测试总数 | **1,333**（全部 31 个规范包合计 **1,333/1,333 全绿**，含 CT600/CT601 新增 4 独立 SQLite 存储测试；0 失败，0 错误，0 跳过） |
+| `pending_c4_migrations` | **0**（110 项旧候选 `72 core / 29 partial / 0 pending / 7 reference_only / 2 excluded`，且 40 目录 `r34_unique_pending_r36_upgrade = 0`） |
 | `ready_for_formal_gate` | `false`（C7 显式阻断由 4 项降至 **3 项**，`conformance_blocked_host_dependencies:2` 已清零） |
 
 ## 2. 全 31 个 `r36_canonical` 包逐包实测明细
@@ -30,13 +30,13 @@
 | 4 | `assessment_environment_r36` | `top_level` | `passed` | 122 | 0 / 0 / 0 | 全绿 |
 | 5 | `capability_governance_r36` | `top_level` | `passed` | 3 | 0 / 0 / 0 | 全绿（CT590 B07 5 独立权威存储） |
 | 6 | `capability_grant_r36` | `top_level` | `passed` | 4 | 0 / 0 / 0 | 全绿 |
-| 7 | `capacity_r36` | `tests_subdir` | `passed` | 26 | 0 / 0 / 0 | 全绿 |
+| 7 | `capacity_r36` | `tests_subdir` | `passed` | 28 | 0 / 0 / 0 | 全绿（含 CT600 `CapacityReservationStore` 独立 SQLite 存储测试） |
 | 8 | `context_r36` | `top_level` | `passed` | 3 | 0 / 0 / 0 | 全绿（CT589 B05 ContextHistoryStore） |
 | 9 | `contract_closure_r36` | `top_level` | `passed` | 6 | 0 / 0 / 0 | 全绿（`test_closure_manifest` + `test_gate_preflight`） |
 | 10 | `contract_subject_r36` | `top_level` | `passed` | 245 | 0 / 0 / 0 | 全绿（26 个测试模块并发分片执行） |
-| 11 | `credential_r36` | `tests_subdir` | `passed` | 20 | 0 / 0 / 0 | 全绿 |
+| 11 | `credential_r36` | `tests_subdir` | `passed` | 22 | 0 / 0 / 0 | 全绿（含 CT600 `CredentialGrantStore` 独立 SQLite 存储测试） |
 | 12 | `data_handling_r36` | `top_level` | `passed` | 5 | 0 / 0 / 0 | 全绿（CT587 B13 4 独立权威存储） |
-| 13 | `dispatch_r36` | `tests_subdir` | `passed` | 23 | 0 / 0 / 0 | 全绿 |
+| 13 | `dispatch_r36` | `tests_subdir` | `passed` | 25 | 0 / 0 / 0 | 全绿（含 CT601 `DispatchKnowledgeStore` 独立 SQLite 存储测试） |
 | 14 | `evidence_trust_r36` | `top_level` | `passed` | 61 | 0 / 0 / 0 | 全绿 |
 | 15 | `execution_lifecycle_r36` | `top_level` | `passed` | 8 | 0 / 0 / 0 | 全绿 |
 | 16 | `foundation_r36` | `top_level` | `passed` | 6 | 0 / 0 / 0 | 全绿（CT588 B00 零 writer 基础原语） |
@@ -47,7 +47,7 @@
 | 21 | `observation_r36` | `top_level` | `passed` | 4 | 0 / 0 / 0 | 全绿（CT586 B18 只派生观察与四阶段闭环） |
 | 22 | `operability_reliability_r36` | `top_level` | `passed` | 3 | 0 / 0 / 0 | 全绿（CT593 B15–B17 4 独立权威存储） |
 | 23 | `post_freeze_governance_r36` | `top_level` | `passed` | 2 | 0 / 0 / 0 | 全绿（CT594 B20 3 独立权威存储） |
-| 24 | `provider_convergence_r36` | `tests_subdir` | `passed` | 14 | 0 / 0 / 0 | 全绿 |
+| 24 | `provider_convergence_r36` | `tests_subdir` | `passed` | 16 | 0 / 0 / 0 | 全绿（含 CT601 `ProviderConvergenceStore` 独立 SQLite 存储测试） |
 | 25 | `provider_r36` | `tests_subdir` | `passed` | 178 | 0 / 0 / 0 | 全绿 |
 | 26 | `resource_cleanup_r36` | `top_level` | `passed` | 3 | 0 / 0 / 0 | 全绿 |
 | 27 | `safety_guards_r36` | `top_level` | `passed` | 2 | 0 / 0 / 0 | 全绿（CT592 B14 2 独立权威存储） |

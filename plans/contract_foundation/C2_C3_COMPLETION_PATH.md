@@ -1,5 +1,8 @@
 # C2/C3当前收口路径
 
+[CT617 多进程按 Owner 拆分服务拓扑（BP01/BP02/BP03/BP04 + B18 只读 Gateway）、跨进程 HMAC 鉴权与 `Dockerfile`](../CT617_MULTIPROCESS_OWNER_TOPOLOGY_AND_DOCKERFILE.md)
+`accepted`（阶段 AP00→多进程按 owner 边界隔离拓扑与容器化部署准备，非正式 Gate 声明）。在已合入 `main`（`8d4339cf`）的 CT615+CT616 基础上切出 `codex/ct617-multiprocess-owner-topology`：新增 `src/veronica/multi_process_topology.py` 与 `veronica serve-role`/`verify-multiprocess` CLI，将原型拆分为 5 个可独立启停的 OS 进程（`bp03` 8 库、`bp01` 2 库、`bp02` 1 库、`bp04` 6 库、无状态 `gateway` 0 库，合计 17 库物理目录完全隔离），实现跨进程 HTTP HMAC-SHA256 签名+时间窗+nonce 防重放（未签名/篡改/重放全部 `401`），实证 `bp01` 单进程 `SIGKILL` 硬杀后独立重启恢复且跨版本 `observation_digest` 一致，配套零 `pip install` 非 root `Dockerfile` 并接入 GitHub Actions 双版 CI；双版 Python 16/16 全绿，独立首审 **P1=0, P2=0, P3=3**。
+
 [CT616 HTTP 服务并发队列硬化（`request_queue_size=64`）与 `context_source_store.py` 共享 SQLite 事务迁移](../CT616_HTTP_CONCURRENCY_AND_SHARED_SQLITE_MIGRATION.md)
 `accepted`（阶段 AP00 可靠性硬化 + F-12 结构收债，非正式 Gate 声明）。在 `src/veronica/http_server.py` 定义 `_VeronicaThreadingHTTPServer(ThreadingHTTPServer)`（`request_queue_size=64`、`daemon_threads=True`、`allow_reuse_address=True`），在 `tests/integration/test_concurrency_and_fault_injection.py` 实证 16 线程并发写爆发精确收敛 `(1 fresh, 15 replays)` 且零 `ConnectionResetError`；并将 `workspace_writer_r36/context_source_store.py` 迁移至 `shared_store_r36.sqlite_tx.open_uri_transaction(write=False, create=False)`；双版 Python（3.9.6 / 3.13.16）39/39 + `workspace_writer_r36` 185/185 全绿，独立首审 **P1=0, P2=0, P3=1**。
 

@@ -1,5 +1,8 @@
 # 实施切片计划索引
 
+[CT617 多进程按 Owner 拆分服务拓扑（BP01/BP02/BP03/BP04 + B18 只读 Gateway）、跨进程 HMAC 鉴权与 `Dockerfile`](CT617_MULTIPROCESS_OWNER_TOPOLOGY_AND_DOCKERFILE.md)
+`accepted`（阶段 AP00→多进程按 owner 边界隔离拓扑与容器化部署准备，非正式 Gate 声明）。新增 `src/veronica/multi_process_topology.py`、`veronica serve-role`/`verify-multiprocess` CLI（5 个独立 OS 进程物理分库 `{bp03:8, bp01:2, bp02:1, bp04:6, gateway:0}`、跨进程 HMAC-SHA256 防篡改/防重放 `401`、`bp01` 单进程 `SIGKILL` 独立重启恢复）、零外部依赖 `Dockerfile` 及双版 CI；双版 Python 16/16 全绿，独立首审 **P1=0, P2=0, P3=3**。
+
 [CT616 HTTP 服务并发队列硬化（`request_queue_size=64`）与 `context_source_store.py` 共享 SQLite 事务迁移](CT616_HTTP_CONCURRENCY_AND_SHARED_SQLITE_MIGRATION.md)
 `accepted`（阶段 AP00 可靠性硬化 + F-12 结构收债，非正式 Gate 声明）。硬化 `src/veronica/http_server.py` 并发队列上限至 `64` 并实证 16 线程并发写爆发 `(1 fresh, 15 replays)` 零连接重置，同时将 `workspace_writer_r36/context_source_store.py` 迁移至 `shared_store_r36.sqlite_tx.open_uri_transaction`；双版 Python 39/39 + `workspace_writer_r36` 185/185 全绿，独立首审 **P1=0, P2=0, P3=1**。
 

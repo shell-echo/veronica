@@ -11,6 +11,7 @@ from veronica.deployment_bundle import stage_deployment_bundle, verify_deploymen
 from veronica.evidence_harness import collect_local_evidence_bundle
 from veronica.first_loop_runtime import FirstLoopPlatformRuntime
 from veronica.http_server import serve_http
+from veronica.multi_process_topology import serve_role, verify_multiprocess_topology
 from veronica.reproducible_check import verify_reproducible_without_git
 
 
@@ -107,6 +108,24 @@ def main(argv=None) -> int:
         help='Optional file path to write the JSON verification report',
     )
 
+    p_role = sub.add_parser(
+        'serve-role',
+        help='Run a single process-isolated owner service (bp01, bp02, bp03, bp04, or stateless gateway)',
+    )
+    p_role.add_argument('--role', choices=('bp01', 'bp02', 'bp03', 'bp04', 'gateway'), required=True)
+    p_role.add_argument('--data-dir', type=Path, default=None, help='Root data directory (unused for gateway)')
+    p_role.add_argument('--host', default='127.0.0.1')
+    p_role.add_argument('--port', type=int, default=8080)
+    p_role.add_argument('--peers-json', default=None, help='JSON map of peer base URLs for gateway role')
+
+    p_mp = sub.add_parser(
+        'verify-multiprocess',
+        help='Launch all 5 owner processes, verify HMAC auth, isolation, and bp01 SIGKILL recovery',
+    )
+    p_mp.add_argument('--data-dir', type=Path, required=True, help='Empty directory for per-role SQLite stores')
+    p_mp.add_argument('--python', dest='python_executable', default=None, help='Optional Python interpreter')
+    p_mp.add_argument('--output', type=Path, default=None, help='Optional JSON report output path')
+
     args = parser.parse_args(argv)
     if args.command == 'demo-first-loop':
         runtime = FirstLoopPlatformRuntime(args.data_dir)
@@ -154,6 +173,20 @@ def main(argv=None) -> int:
             python_executable=args.python_executable,
             run_http_smoke=not bool(args.skip_http_smoke),
         )
+        encoded = json.dumps(report, indent=2, sort_keys=True, ensure_ascii=False)
+        if args.output is not None:
+            args.output.parent.mkdir(parents=True, exist_ok=True)
+            args.output.write_text(encoded + '\n', encoding='utf-8')
+        print(encoded)
+        return 0
+
+    if args.command == 'serve-role':
+        peers = json.loads(args.peers_json) if args.peers_json else None
+        serve_role(args.role, data_dir=args.data_dir, host=args.host, port=args.port, peers=peers)
+        return 0
+
+    if args.command == 'verify-multiprocess':
+        report = verify_multiprocess_topology(args.data_dir, python_executable=args.python_executable)
         encoded = json.dumps(report, indent=2, sort_keys=True, ensure_ascii=False)
         if args.output is not None:
             args.output.parent.mkdir(parents=True, exist_ok=True)

@@ -8,6 +8,7 @@ subprocess SIGTERM restart recovery + full-step idempotency.
 
 from __future__ import annotations
 
+import ast
 from dataclasses import replace
 import http.client
 import json
@@ -33,9 +34,9 @@ if str(SPEC_SRC_DIR) not in sys.path:
     sys.path.insert(0, str(SPEC_SRC_DIR))
 
 from credential_r36 import credential_store as creds
-from evidence_trust_r36.test_model import ref
 from execution_lifecycle_r36 import execution_store as es
 from veronica.first_loop_runtime import FirstLoopPlatformRuntime
+from veronica.trust_runtime import make_ref as ref
 
 
 def _free_port() -> int:
@@ -88,8 +89,8 @@ class FirstLoopEightTargetsIntegrationTest(unittest.TestCase):
                 with self.assertRaisesRegex(ValueError, 'credential-grant-command-scope'):
                     rt.step2_governed_credential_and_capacity(cross_tenant=True)
 
-                # Unknown cleanup result MUST block resource reuse (fail-closed)
-                with self.assertRaisesRegex(ValueError, 'cleanup-obligation-open'):
+                # Unknown cleanup result MUST hit dedicated cleanup-unknown-blocks-reuse guard!
+                with self.assertRaisesRegex(ValueError, 'cleanup-unknown-blocks-reuse'):
                     rt.step8_handoff_and_protected_release(attempt_reuse_while_unknown=True)
 
                 demo = rt.run_full_demo()
@@ -305,12 +306,12 @@ class FirstLoopEightTargetsIntegrationTest(unittest.TestCase):
                 self.assertTrue(r67_body['dispatch_historical'])
                 self.assertTrue(r67_body['convergence_historical'])
 
-                # Target 8 negative: unknown cleanup blocks reuse (HTTP 400) + strict bool validation
+                # Target 8 negative: cleanup_unknown blocks reuse with dedicated error (HTTP 400)
                 unk_code, unk_body = _http_json(
                     f'{base2}/v1/first-loop/step8', method='POST', body={'attempt_reuse_while_unknown': True}
                 )
                 self.assertEqual(unk_code, 400, unk_body)
-                self.assertIn('cleanup-obligation-open', unk_body['error'])
+                self.assertIn('cleanup-unknown-blocks-reuse', unk_body['error'])
 
                 bad_flag_code, bad_flag_body = _http_json(
                     f'{base2}/v1/first-loop/step8', method='POST', body={'attempt_reuse_while_unknown': 'true'}
@@ -338,6 +339,38 @@ class FirstLoopEightTargetsIntegrationTest(unittest.TestCase):
                 if p2.stderr is not None:
                     p2.stderr.close()
             self.assertEqual(p2.returncode, 0, f'p2 non-zero exit ({p2.returncode}): {p2_stderr}')
+
+    def test_runtime_zero_test_module_imports_and_pyproject_stdlib_only(self):
+        runtime_files = sorted((SRC_DIR / 'veronica').glob('*.py'))
+        self.assertGreaterEqual(len(runtime_files), 5)
+        for py_file in runtime_files:
+            tree = ast.parse(py_file.read_text(encoding='utf-8'), filename=str(py_file))
+            for node in ast.walk(tree):
+                if isinstance(node, ast.Import):
+                    for alias in node.names:
+                        parts = alias.name.split('.')
+                        self.assertNotIn('unittest', parts, f'{py_file}: imports unittest')
+                        self.assertFalse(
+                            any(part.startswith('test_') for part in parts),
+                            f'{py_file}: imports test module {alias.name}',
+                        )
+                elif isinstance(node, ast.ImportFrom):
+                    mod = node.module or ''
+                    parts = mod.split('.')
+                    self.assertNotIn('unittest', parts, f'{py_file}: imports from unittest')
+                    self.assertFalse(
+                        any(part.startswith('test_') for part in parts),
+                        f'{py_file}: imports from test module {mod}',
+                    )
+                    for alias in node.names:
+                        self.assertFalse(
+                            alias.name.startswith('test_'),
+                            f'{py_file}: imports test symbol {alias.name} from {mod}',
+                        )
+
+        pyproject = (REPO_ROOT / 'pyproject.toml').read_text(encoding='utf-8')
+        self.assertIn('dependencies = []', pyproject)
+        self.assertIn('veronica = "veronica.cli:main"', pyproject)
 
 
 if __name__ == '__main__':

@@ -11,19 +11,17 @@ from veronica import (
     PLATFORM_INTEGRATION_GATE_PASSED,
     PRODUCTION_APPROVED,
 )
-from veronica.trust_runtime import LocalHmacTrustRuntime
+from veronica.trust_runtime import LocalHmacTrustRuntime, make_ref as ref, seal_with
 
 from admission_r36 import admission_store as adm
 from artifact_eligibility_r36 import eligibility_store as art
 from capability_grant_r36 import grant_store as gs
 from capacity_r36 import capacity_store as caps
 from context_r36 import context_store as ctxs
-from contract_subject_r36 import test_kernel_freeze_predecessors as pred_fixture
 from credential_r36 import credential_store as creds
 from data_handling_r36 import common as dhc
 from data_handling_r36 import handling_store as dhs
 from dispatch_r36 import dispatch_store as disps
-from evidence_trust_r36.test_model import ref
 from execution_lifecycle_r36 import execution_store as es
 from observation_r36 import projector as obs
 from operability_reliability_r36 import ops_stores as ops
@@ -36,43 +34,43 @@ from technical_accounting_r36 import usage_store as usg
 
 
 def _seal_adm(record):
-    return pred_fixture.seal(record, adm.admission_digest)
+    return seal_with(record, adm.admission_digest)
 
 
 def _seal_grant(record):
-    return pred_fixture.seal(record, gs.grant_digest)
+    return seal_with(record, gs.grant_digest)
 
 
 def _seal_exec(record):
-    return pred_fixture.seal(record, es.content_digest)
+    return seal_with(record, es.content_digest)
 
 
 def _seal_scan(record):
-    return pred_fixture.seal(record, art.scan_digest)
+    return seal_with(record, art.scan_digest)
 
 
 def _seal_elig(record):
-    return pred_fixture.seal(record, art.eligibility_digest)
+    return seal_with(record, art.eligibility_digest)
 
 
 def _seal_usage(record):
-    return pred_fixture.seal(record, usg.usage_digest)
+    return seal_with(record, usg.usage_digest)
 
 
 def _seal_budget(record):
-    return pred_fixture.seal(record, bdg.budget_digest)
+    return seal_with(record, bdg.budget_digest)
 
 
 def _seal_settlement(record):
-    return pred_fixture.seal(record, bdg.settlement_digest)
+    return seal_with(record, bdg.settlement_digest)
 
 
 def _seal_cln_lc(record):
-    return pred_fixture.seal(record, cln.lifecycle_digest)
+    return seal_with(record, cln.lifecycle_digest)
 
 
 def _seal_cln_dp(record):
-    return pred_fixture.seal(record, cln.dispatch_digest)
+    return seal_with(record, cln.dispatch_digest)
 
 
 class FirstLoopPlatformRuntime:
@@ -90,7 +88,7 @@ class FirstLoopPlatformRuntime:
         'bp03_credential.sqlite',
         'bp03r2_handling.sqlite',
         'bp01_context.sqlite',
-        'bp02_artifact_scan.sqlite',
+        'bp03r3_artifact_scan.sqlite',
         'bp02_artifact_eligibility.sqlite',
         'bp03_technical_usage.sqlite',
         'bp03_budget_ledger.sqlite',
@@ -265,9 +263,9 @@ class FirstLoopPlatformRuntime:
             create=not (self.data_dir / 'bp04_handoff.sqlite').exists(),
         )
         self.scan_store = art.ArtifactScanStore(
-            self.data_dir / 'bp02_artifact_scan.sqlite',
+            self.data_dir / 'bp03r3_artifact_scan.sqlite',
             scope=self.art_scope, authority=self.scan_auth, lineage=self.acc_lineage,
-            create=not (self.data_dir / 'bp02_artifact_scan.sqlite').exists(),
+            create=not (self.data_dir / 'bp03r3_artifact_scan.sqlite').exists(),
         )
         self.elig_store = art.ArtifactEligibilityStore(
             self.data_dir / 'bp02_artifact_eligibility.sqlite',
@@ -683,7 +681,7 @@ class FirstLoopPlatformRuntime:
             }
 
     def _acct_app_args(self, decision, *, format_tag: str, authority, artifact_class: str, purpose: str, now: int) -> dict:
-        app = pred_fixture.seal(
+        app = seal_with(
             acc.ApplicationAuthorization(
                 ref(acc.BP04_EXECUTOR_OWNER, 'app-' + decision.request),
                 self.bp04_exec,
@@ -718,7 +716,7 @@ class FirstLoopPlatformRuntime:
         )
 
     def _cleanup_auth_args(self, cmd, *, format_tag: str, authority, artifact_class: str, stage: str, purpose: str, now: int) -> dict:
-        auth = pred_fixture.seal(
+        auth = seal_with(
             cln.CleanupAuthorization(
                 ref(cln.BP03_AUTH_OWNER, 'cauth-' + cmd.request),
                 self.bp03_issuer,
@@ -767,7 +765,7 @@ class FirstLoopPlatformRuntime:
                 ref('BP03R3 InterpretationSafety', 'is-loop-1'), ref(art.BP03R2_OWNER, 'pred-loop-1'),
                 True, False, False, False, 'passed', 10, 500, None, 'scan-clean', 'req-loop-scan-1', now,
             ))
-            scan_auth = pred_fixture.seal(
+            scan_auth = seal_with(
                 art.ActionAuthorization(
                     ref(art.BP03_AUTH_OWNER, 'sauth-loop-scan-1'), self.bp03_issuer,
                     scan_cmd.reference, self.acc_lineage, now, now + 50, 'allowed',
@@ -796,7 +794,7 @@ class FirstLoopPlatformRuntime:
                 'deliver-artifact', self.scan_pol_rev, self.scan_rule_rev, self.scan_prof_rev,
                 scan_rcpt.record.reference, dh_rec.reference, 'eligible', None, 'elig-clean', 'req-loop-elig-1', now + 1,
             ))
-            elig_auth = pred_fixture.seal(
+            elig_auth = seal_with(
                 art.ActionAuthorization(
                     ref(art.BP03_AUTH_OWNER, 'eauth-loop-elig-1'), self.bp03_issuer,
                     elig_cmd.reference, self.acc_lineage, now + 1, now + 51, 'authorized',
@@ -1180,51 +1178,63 @@ class FirstLoopPlatformRuntime:
                 purpose=cln.DISPATCH_OBS_PURPOSE, now=now + 4,
             ))
 
+            rec_unk = _seal_cln_lc(cln.ReconcileCleanupCommand(
+                ref(cln.LIFECYCLE_OWNER, 'cmd-loop-crec-unk'), self.cleanup_scope, self.cleanup_lc_auth,
+                'rkey-ws-loop-1', self.acc_lineage, 'cadm-loop-1', r_cadm.admission.reference,
+                r_to.reference, r_cadm.state.head, 'unknown', False, False, False, 'unknown',
+                'timeout-unknown', 'req-loop-crec-unk', now + 5,
+            ))
+            r_rec_unk = self.cleanup_lc_store.reconcile_cleanup(**self._cleanup_auth_args(
+                rec_unk, format_tag=cln.LIFECYCLE_FORMAT, authority=self.cleanup_lc_auth,
+                artifact_class='cleanup-authorization', stage='reconciliation',
+                purpose=cln.RECONCILE_PURPOSE, now=now + 5,
+            ))
+
             if attempt_reuse_while_unknown:
-                # Fail-closed guard: unknown physical cleanup MUST block scope reuse!
+                # Fail-closed guard: cleanup_unknown MUST trigger cleanup-unknown-blocks-reuse!
                 bad_reuse = _seal_cln_lc(cln.AuthorizeScopeReuseCommand(
                     ref(cln.LIFECYCLE_OWNER, 'cmd-loop-reuse-bad'), self.cleanup_scope, self.cleanup_lc_auth,
                     'rkey-ws-loop-1', self.acc_lineage, ref('BP04 Allocation', 'alloc-loop-premature'),
-                    r_cadm.state.head, 'premature-reuse', 'req-loop-reuse-bad', now + 5,
+                    r_rec_unk.state.head, 'premature-reuse', 'req-loop-reuse-bad', now + 6,
                 ))
                 self.cleanup_lc_store.authorize_scope_reuse(**self._cleanup_auth_args(
                     bad_reuse, format_tag=cln.LIFECYCLE_FORMAT, authority=self.cleanup_lc_auth,
                     artifact_class='cleanup-authorization', stage='reuse_authorization',
-                    purpose=cln.REUSE_PURPOSE, now=now + 5,
+                    purpose=cln.REUSE_PURPOSE, now=now + 6,
                 ))
 
             obs_ok = _seal_cln_dp(cln.RecordDispatchObservationCommand(
                 ref(cln.DISPATCH_OWNER, 'cmd-loop-cobs-ok'), self.cleanup_scope, self.cleanup_dp_auth,
                 self.acc_lineage, 'catt-loop-1', r_to.attempt.reference, 'physical_succeeded',
-                ref('Protected Endpoint', 'ep-loop-1'), ref('Evidence Store', 'raw-cok-1'), 'req-loop-cobs-ok', now + 5,
+                ref('Protected Endpoint', 'ep-loop-1'), ref('Evidence Store', 'raw-cok-1'), 'req-loop-cobs-ok', now + 6,
             ))
             r_obs_ok = self.cleanup_dp_store.record_dispatch_observation(**self._cleanup_auth_args(
                 obs_ok, format_tag=cln.DISPATCH_FORMAT, authority=self.cleanup_dp_auth,
                 artifact_class='dispatch-authorization', stage='dispatch_observation',
-                purpose=cln.DISPATCH_OBS_PURPOSE, now=now + 5,
+                purpose=cln.DISPATCH_OBS_PURPOSE, now=now + 6,
             ))
 
             rec_ok = _seal_cln_lc(cln.ReconcileCleanupCommand(
                 ref(cln.LIFECYCLE_OWNER, 'cmd-loop-crec-ok'), self.cleanup_scope, self.cleanup_lc_auth,
                 'rkey-ws-loop-1', self.acc_lineage, 'cadm-loop-1', r_cadm.admission.reference,
-                r_obs_ok.reference, r_cadm.state.head, 'succeeded', True, True, False, 'succeeded',
-                'full-release-proof', 'req-loop-crec-ok', now + 6,
+                r_obs_ok.reference, r_rec_unk.state.head, 'succeeded', True, True, False, 'succeeded',
+                'full-release-proof', 'req-loop-crec-ok', now + 7,
             ))
             r_rec = self.cleanup_lc_store.reconcile_cleanup(**self._cleanup_auth_args(
                 rec_ok, format_tag=cln.LIFECYCLE_FORMAT, authority=self.cleanup_lc_auth,
                 artifact_class='cleanup-authorization', stage='reconciliation',
-                purpose=cln.RECONCILE_PURPOSE, now=now + 6,
+                purpose=cln.RECONCILE_PURPOSE, now=now + 7,
             ))
 
             reuse = _seal_cln_lc(cln.AuthorizeScopeReuseCommand(
                 ref(cln.LIFECYCLE_OWNER, 'cmd-loop-reuse-ok'), self.cleanup_scope, self.cleanup_lc_auth,
                 'rkey-ws-loop-1', self.acc_lineage, ref('BP04 Allocation', 'alloc-loop-2'),
-                r_rec.state.head, 'reuse-after-release', 'req-loop-reuse-ok', now + 7,
+                r_rec.state.head, 'reuse-after-release', 'req-loop-reuse-ok', now + 8,
             ))
             r_reuse = self.cleanup_lc_store.authorize_scope_reuse(**self._cleanup_auth_args(
                 reuse, format_tag=cln.LIFECYCLE_FORMAT, authority=self.cleanup_lc_auth,
                 artifact_class='cleanup-authorization', stage='reuse_authorization',
-                purpose=cln.REUSE_PURPOSE, now=now + 7,
+                purpose=cln.REUSE_PURPOSE, now=now + 8,
             ))
             return {
                 'target': 8,

@@ -1,0 +1,23 @@
+# Veronica AP00 Option A runnable business-loop prototype packaging metadata.
+# Honesty boundary: formal ContractArtifactGate, ApplicationDependencyLockGate,
+# ApplicationBaselineGate, PlatformIntegrationGate, and ProductionApproval have
+# NOT been executed or passed. Zero unlocked third-party runtime dependencies.
+
+[build-system]
+requires = ["setuptools>=68"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "veronica-runtime-prototype"
+version = "0.1.0a0"
+description = "Veronica AP00 Option A first runnable business-loop prototype over 17 independent per-owner r36 SQLite stores"
+readme = "README.md"
+requires-python = ">=3.9"
+dependencies = []
+
+[project.scripts]
+veronica = "veronica.cli:main"
+
+[tool.setuptools.packages.find]
+where = ["src"]
+include = ["veronica*"]

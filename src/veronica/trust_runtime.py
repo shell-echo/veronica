@@ -1,18 +1,38 @@
-"""Controlled HMAC-SHA256 verification and frame helper for the first runnable loop prototype."""
+"""Controlled HMAC-SHA256 verification and frame helper for the first runnable loop prototype.
+
+Zero test-module coupling: constructs canonical VerificationFrame objects directly over
+the non-test evidence_trust_r36 runtime modules and reclaims temporary :memory: PolicyStore
+connections and HMAC keys deterministically via frame_scope().
+"""
 
 from __future__ import annotations
 
 from contextlib import contextmanager
 from dataclasses import replace
+import hashlib
 import hmac
 import secrets
 import sqlite3
 
-from evidence_trust_r36 import test_authenticated_inline
-from evidence_trust_r36.inline_closure import Evaluation
-from evidence_trust_r36.model import Ref, TrustPolicy
+from evidence_trust_r36.authenticated_inline import VerificationFrame
+from evidence_trust_r36.current_verification import (
+    AuthorizationObservation,
+    HandlingObservation,
+    ReadRequest,
+)
+from evidence_trust_r36.model import Evidence, Ref, TrustCut, TrustPolicy, proof_message
 from evidence_trust_r36.policy_store import Change, PolicyStore
-from evidence_trust_r36.test_model import ref
+
+
+def make_ref(owner: str, identity: str, revision: str = '1') -> Ref:
+    """Construct a deterministic canonical Ref without importing any test fixture modules."""
+    raw = f'{owner}|{identity}|{revision}'.encode('utf-8')
+    return Ref(owner, identity, revision, 'sha256:' + hashlib.sha256(raw).hexdigest())
+
+
+def seal_with(record, digest_fn):
+    """Seal a dataclass record by binding its reference.digest to digest_fn(record)."""
+    return replace(record, reference=replace(record.reference, digest=digest_fn(record)))
 
 
 class LocalHmacTrustRuntime:
@@ -91,81 +111,99 @@ class LocalHmacTrustRuntime:
         reader: Ref,
         lineage_principal: Ref,
         now: int,
-    ):
+    ) -> VerificationFrame:
         self._seq += 1
         uid = f'vrt{self._seq}'
-        proof = test_authenticated_inline.AuthenticatedInline()
-        self._register_cleanup(proof.doCleanups)
-        proof.evaluation = Evaluation(policy_ref, scope, execution, purpose)
-        proof.authority = ref('BP05 Evidence Trust Authority', f'policy-actor-{uid}')
-        proof.bp03 = ref(self._bp03_owner, f'bp03-policy-{uid}')
-        proof.reader = reader
-        proof.lineage = lineage_principal
-        proof.secrets, proof.store_by_class = {}, {}
+        policy_actor = make_ref('BP05 Evidence Trust Authority', f'policy-actor-{uid}')
+        bp03_policy = make_ref(self._bp03_owner, f'bp03-policy-{uid}')
 
-        def policy_for(kind, signer):
-            db = sqlite3.connect(':memory:', isolation_level=None)
-            self._register_cleanup(db.close)
-            identity = f'{kind}-{uid}-policy'
-            key = ref('Fixture Key Custodian', f'{kind}-{uid}-key')
-            proof.secrets[key] = secrets.token_bytes(32)
-            policy = TrustPolicy(
-                ref('BP05 Evidence Trust Authority', identity),
-                kind,
-                purpose,
-                signer,
-                'fixture-hmac-sha256',
-                key,
-                ref('Fixture Key Custodian', f'{kind}-{uid}-ver'),
-                proof.bp03,
-                ref('BP05 Evidence Trust Authority', 'revocation-rule'),
-                0,
-                100_000,
-            )
-            store = PolicyStore(db, identity=identity, artifact_class=kind, authority=proof.authority, create=True)
-            change = Change(
-                'issue',
-                'issue',
-                policy,
-                None,
-                0,
-                proof.authority,
-                ref('Fixture Authorization', f'issue-{uid}'),
-                proof.bp03,
-            )
-            checkpoint = store.apply(selected=change, observed=change).checkpoint
-            return policy, store, checkpoint
+        db = sqlite3.connect(':memory:', isolation_level=None)
+        self._register_cleanup(db.close)
 
-        proof.policy_for = policy_for
-        frame = proof.frame(artifact_class, artifact, execution, issuer)
-        request = replace(
-            frame.request,
-            purpose=purpose,
-            reference=ref(frame.request.reference.owner, f'{artifact_class}-{uid}-read'),
+        identity = f'{artifact_class}-{uid}-policy'
+        key = make_ref('Fixture Key Custodian', f'{artifact_class}-{uid}-key')
+        secret = secrets.token_bytes(32)
+        policy = TrustPolicy(
+            make_ref('BP05 Evidence Trust Authority', identity),
+            artifact_class,
+            purpose,
+            issuer,
+            'fixture-hmac-sha256',
+            key,
+            make_ref('Fixture Key Custodian', f'{artifact_class}-{uid}-ver'),
+            bp03_policy,
+            make_ref('BP05 Evidence Trust Authority', 'revocation-rule'),
+            0,
+            100_000,
         )
-        handling = replace(
-            frame.handling,
-            request=request,
-            observed_at=now,
-            expires_at=now + 5,
-            reference=ref(frame.handling.reference.owner, f'{artifact_class}-{uid}-h'),
+        store = PolicyStore(db, identity=identity, artifact_class=artifact_class, authority=policy_actor, create=True)
+        change = Change(
+            'issue',
+            'issue',
+            policy,
+            None,
+            0,
+            policy_actor,
+            make_ref('Fixture Authorization', f'issue-{uid}'),
+            bp03_policy,
         )
-        authorization = replace(
-            frame.authorization,
-            request=request,
-            handling=handling.reference,
-            observed_at=now,
-            expires_at=now + 5,
-            reference=ref(frame.authorization.reference.owner, f'{artifact_class}-{uid}-a'),
+        checkpoint = store.apply(selected=change, observed=change).checkpoint
+
+        evidence = Evidence(artifact, artifact_class, issuer, policy_ref, scope, execution, purpose)
+        request = ReadRequest(
+            make_ref('Fixture Runner', f'{artifact_class}-{uid}-read'),
+            reader,
+            lineage_principal,
+            'verify-artifact-proof',
+            purpose,
+            'proof-projection',
+            'local-runner',
+            make_ref('BP05 Assessment Environment Authority', 'environment'),
+            evidence,
+            policy.verification,
+            checkpoint,
         )
-        cut = replace(frame.cut, observed_at=now, expires_at=now + 5)
-        self._register_key((frame.policy.scope, frame.policy.key), proof.secrets[frame.policy.key])
-        return replace(
-            frame,
-            request=request,
-            cut=cut,
-            handling=handling,
-            selected_handling=handling,
-            authorization=authorization,
-            selected_authorization=authorization,
+        handling = HandlingObservation(
+            make_ref('Data Handling Authority', f'{artifact_class}-{uid}-h'),
+            request,
+            now,
+            now + 5,
+            'allowed',
+        )
+        authorization = AuthorizationObservation(
+            make_ref(self._bp03_owner, f'{artifact_class}-{uid}-a'),
+            request,
+            handling.reference,
+            bp03_policy,
+            now,
+            now + 5,
+            'allowed',
+        )
+        cut = TrustCut(
+            policy.reference,
+            policy.issuer,
+            policy.key,
+            policy.verification,
+            bp03_policy,
+            policy.revocation,
+            now,
+            now + 5,
+            'current',
+            'current',
+            'allowed',
+        )
+        tag = hmac.digest(secret, proof_message(policy, evidence), 'sha256')
+        self._register_key((policy.scope, policy.key), secret)
+        return VerificationFrame(
+            store,
+            policy,
+            evidence,
+            evidence,
+            cut,
+            tag,
+            request,
+            handling,
+            handling,
+            authorization,
+            authorization,
         )

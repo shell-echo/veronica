@@ -1,5 +1,8 @@
 # 实施切片计划索引
 
+[CT604 运行时去测试耦合硬化、专用 `cleanup-unknown-blocks-reuse` 分支与标准库 `pyproject.toml` 打包准备](CT604_AP00_RUNTIME_HARDENING_AND_PACKAGING.md)
+`in_progress`（阶段 AP00→首个可运行闭环原型工程硬化）。彻底解耦 `src/veronica/` 对 `test_*` 模块依赖，补齐 Target 8 专用 `cleanup-unknown-blocks-reuse` 分支与 `bp03r3_artifact_scan.sqlite` 命名对齐，建立零未锁第三方依赖的 `pyproject.toml`。
+
 [CT603 AP00 方案 A 补全全部 8 项固定功能靶子（17 独立 SQLite 库）与全 31 包 C6 基线刷新](CT603_AP00_COMPLETE_8_TARGETS_AND_C6_REFRESH.md)
 `accepted`（阶段 AP00→首个可运行闭环原型全 8 靶补齐 + C6 基线刷新，非正式 Gate 声明）。在 `src/veronica/` 按原 owner 分库补齐 Target 4（`artifact_eligibility_r36`、`technical_accounting_r36`）与 Target 8 未知清理阻复用（`resource_cleanup_r36`，合计 **17 独立 SQLite 库**），双版 Python 实证全部 8 项固定功能靶子与真实子进程 `SIGTERM` 重启全步骤幂等（3/3 OK），并刷新全 31 包 C6 Conformance 基线至 **31/31 `passed`（1,333/1,333 全绿）**；独立首审 **P1=0, P2=0, P3=2**。
 

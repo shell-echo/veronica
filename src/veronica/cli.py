@@ -38,7 +38,13 @@ def main(argv=None) -> int:
     p_ev.add_argument(
         '--run-contract-tests',
         action='store_true',
-        help='Also execute mapped r36 contract test modules via subprocess unittest',
+        help='Also execute mapped r36 contract test modules via subprocess unittest (full 48 modules require tools/contract/.venv/bin/python)',
+    )
+    p_ev.add_argument(
+        '--python',
+        dest='python_executable',
+        default=None,
+        help='Optional Python interpreter for --run-contract-tests (e.g. tools/contract/.venv/bin/python)',
     )
     p_ev.add_argument(
         '--output',
@@ -66,6 +72,7 @@ def main(argv=None) -> int:
             args.repo_root,
             args.data_dir,
             run_contract_tests=bool(args.run_contract_tests),
+            python_executable=args.python_executable,
         )
         encoded = json.dumps(bundle, indent=2, sort_keys=True, ensure_ascii=False)
         if args.output is not None:

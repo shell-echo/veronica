@@ -42,18 +42,20 @@ def _canonical_digest(payload: dict) -> str:
     return 'sha256:' + hashlib.sha256(raw).hexdigest()
 
 
-def _resolve_safe_source_path(source_root: Path, rel_path: str) -> Path:
+def _resolve_safe_source_path(source_root: Path, rel_path: str) -> Tuple[Path, str]:
     if not rel_path or rel_path.startswith('/') or '..' in Path(rel_path).parts:
         raise ValueError(f'unsafe-mapped-path:{rel_path}')
     candidate = (source_root / rel_path).resolve()
     root_resolved = source_root.resolve()
     try:
-        candidate.relative_to(root_resolved)
+        norm_rel = candidate.relative_to(root_resolved).as_posix()
     except ValueError as exc:
         raise ValueError(f'escaped-mapped-path:{rel_path}') from exc
     if not candidate.is_file():
         raise ValueError(f'missing-mapped-path:{rel_path}')
-    return candidate
+    if not norm_rel.endswith('.py'):
+        raise ValueError(f'non-python-test-path:{norm_rel}')
+    return candidate, norm_rel
 
 
 def parse_r36_49_requirements_map(repo_root: Path) -> dict:
@@ -93,12 +95,12 @@ def parse_r36_49_requirements_map(repo_root: Path) -> dict:
                 if current_dir is None:
                     raise ValueError(f'unresolved-relative-test-path:{req_id}:{span}')
                 rel = f'{current_dir}/{span}'
-            _resolve_safe_source_path(source_root, rel)
-            resolved_rel_paths.append(rel)
+            _, norm_rel = _resolve_safe_source_path(source_root, rel)
+            resolved_rel_paths.append(norm_rel)
             total_path_refs += 1
-            if rel not in seen_files:
-                seen_files.add(rel)
-                unique_test_files.append(rel)
+            if norm_rel not in seen_files:
+                seen_files.add(norm_rel)
+                unique_test_files.append(norm_rel)
 
         item = {
             'id': req_id,
@@ -207,8 +209,12 @@ def collect_local_evidence_bundle(
     root = Path(repo_root).resolve()
     req_map = parse_r36_49_requirements_map(root)
 
-    # Execute all 8 fixed functional targets + negative guards in an isolated data_dir
-    rt = FirstLoopPlatformRuntime(data_dir)
+    data_root = Path(data_dir).resolve()
+    if any((data_root / name).exists() for name in FirstLoopPlatformRuntime.STORE_FILES):
+        raise ValueError('evidence-data-dir-not-empty')
+
+    # Execute all 8 fixed functional targets + negative guards in an isolated fresh data_dir
+    rt = FirstLoopPlatformRuntime(data_root)
     try:
         cross_tenant_rejected = False
         try:

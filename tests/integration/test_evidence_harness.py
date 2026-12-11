@@ -21,6 +21,7 @@ if str(SPEC_SRC_DIR) not in sys.path:
 
 from veronica.evidence_harness import (
     EXPECTED_R36_49_IDS,
+    _run_contract_test_modules,
     collect_local_evidence_bundle,
     parse_r36_49_requirements_map,
 )
@@ -66,6 +67,10 @@ class EvidenceHarnessIntegrationTest(unittest.TestCase):
             self.assertEqual(fl['demo']['step4']['settlement_phase'], 'closed')
             self.assertEqual(fl['demo']['step8']['cleanup_phase'], 'reused')
 
+            # Reusing an existing populated data_dir MUST fail closed
+            with self.assertRaisesRegex(ValueError, 'evidence-data-dir-not-empty'):
+                collect_local_evidence_bundle(REPO_ROOT, d1, run_contract_tests=False)
+
     def test_collect_local_evidence_bundle_with_subprocess_contract_test_sample(self):
         with tempfile.TemporaryDirectory() as folder:
             d = Path(folder) / 'sample_run'
@@ -81,6 +86,30 @@ class EvidenceHarnessIntegrationTest(unittest.TestCase):
             self.assertEqual(ct['modules_passed'], 2)
             self.assertEqual(ct['modules_failed'], 0)
 
+        # Direct runner check for top_level layout + failing module exit code propagation
+        top_res = _run_contract_test_modules(
+            SPEC_SRC_DIR,
+            ['shared_store_r36/test_sqlite_tx.py'],
+            python_executable=sys.executable,
+        )
+        self.assertEqual((top_res['modules_run'], top_res['modules_passed'], top_res['modules_failed']), (1, 1, 0))
+
+        with tempfile.TemporaryDirectory() as fake_src:
+            bad_pkg = Path(fake_src) / 'bad_pkg'
+            bad_pkg.mkdir()
+            (bad_pkg / '__init__.py').write_text('', encoding='utf-8')
+            (bad_pkg / 'test_boom.py').write_text(
+                'import unittest\nclass T(unittest.TestCase):\n    def test_x(self): self.fail("boom")\n',
+                encoding='utf-8',
+            )
+            fail_res = _run_contract_test_modules(
+                Path(fake_src),
+                ['bad_pkg/test_boom.py'],
+                python_executable=sys.executable,
+            )
+            self.assertEqual((fail_res['modules_run'], fail_res['modules_passed'], fail_res['modules_failed']), (1, 0, 1))
+            self.assertNotEqual(fail_res['results'][0]['returncode'], 0)
+
     def test_cli_verify_evidence_and_output_file(self):
         with tempfile.TemporaryDirectory() as folder:
             data_dir = Path(folder) / 'cli_data'
@@ -92,6 +121,7 @@ class EvidenceHarnessIntegrationTest(unittest.TestCase):
                     sys.executable, '-B', '-m', 'veronica.cli', 'verify-evidence',
                     '--data-dir', str(data_dir),
                     '--repo-root', str(REPO_ROOT),
+                    '--python', sys.executable,
                     '--output', str(out_file),
                 ],
                 env=env,
@@ -123,12 +153,52 @@ class EvidenceHarnessIntegrationTest(unittest.TestCase):
             with self.assertRaisesRegex(ValueError, 'unsafe-mapped-path'):
                 parse_r36_49_requirements_map(fake_root)
 
-            # Missing requirement IDs must fail closed
+            # Absolute path must fail closed
+            (map_dir / 'R36_49_REQUIREMENTS_COVERAGE_MAP.md').write_text(
+                '| `M1` | desc | `/etc/passwd` | `not_executed` | gap |\n',
+                encoding='utf-8',
+            )
+            with self.assertRaisesRegex(ValueError, 'unsafe-mapped-path'):
+                parse_r36_49_requirements_map(fake_root)
+
+            # Symlink escaping source_inputs must fail closed
+            outside = Path(folder) / 'outside_secret.py'
+            outside.write_text('# outside\n', encoding='utf-8')
+            esc_link = fake_root / 'spec' / 'contract' / 'source_inputs' / 'pkg_link' / 'test_esc.py'
+            esc_link.parent.mkdir(parents=True)
+            esc_link.symlink_to(outside)
+            (map_dir / 'R36_49_REQUIREMENTS_COVERAGE_MAP.md').write_text(
+                '| `M1` | desc | `pkg_link/test_esc.py` | `not_executed` | gap |\n',
+                encoding='utf-8',
+            )
+            with self.assertRaisesRegex(ValueError, 'escaped-mapped-path'):
+                parse_r36_49_requirements_map(fake_root)
+
+            # Non-.py file must fail closed
+            txt_file = fake_root / 'spec' / 'contract' / 'source_inputs' / 'pkg' / 'readme.txt'
+            txt_file.parent.mkdir(parents=True)
+            txt_file.write_text('not python\n', encoding='utf-8')
+            (map_dir / 'R36_49_REQUIREMENTS_COVERAGE_MAP.md').write_text(
+                '| `M1` | desc | `pkg/readme.txt` | `not_executed` | gap |\n',
+                encoding='utf-8',
+            )
+            with self.assertRaisesRegex(ValueError, 'non-python-test-path'):
+                parse_r36_49_requirements_map(fake_root)
+
+            # Duplicate ID must fail closed
             dummy_test = fake_root / 'spec' / 'contract' / 'source_inputs' / 'pkg' / 'test_ok.py'
-            dummy_test.parent.mkdir(parents=True)
             dummy_test.write_text('# ok\n', encoding='utf-8')
             (map_dir / 'R36_49_REQUIREMENTS_COVERAGE_MAP.md').write_text(
-                '| `M1` | desc | `pkg/test_ok.py` | `not_executed` | gap |\n',
+                '| `M1` | desc | `pkg/test_ok.py` | `not_executed` | gap |\n'
+                '| `M1` | desc2 | `pkg/test_ok.py` | `not_executed` | gap |\n',
+                encoding='utf-8',
+            )
+            with self.assertRaisesRegex(ValueError, 'duplicate-requirement-id'):
+                parse_r36_49_requirements_map(fake_root)
+
+            # Missing requirement IDs must fail closed
+            (map_dir / 'R36_49_REQUIREMENTS_COVERAGE_MAP.md').write_text(
+                '| `M1` | desc | `pkg/./test_ok.py` | `not_executed` | gap |\n',
                 encoding='utf-8',
             )
             with self.assertRaisesRegex(ValueError, 'r36-49-id-mismatch'):

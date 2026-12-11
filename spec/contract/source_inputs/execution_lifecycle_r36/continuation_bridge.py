@@ -370,6 +370,17 @@ def consume_run_result(
         _sha256_token(envelope.envelope_digest) and envelope.envelope_digest == _envelope_digest(envelope),
         'b04-envelope-digest-mismatch',
     )
+    _require(type(envelope.result_identity) is str and _token(envelope.result_identity), 'b04-result-id')
+    _require(_sha256_token(envelope.payload_digest), 'b04-payload-digest')
+    _require(
+        envelope.artifact_eligibility_ref is None or _ref(envelope.artifact_eligibility_ref),
+        'b04-artifact-ref',
+    )
+    _require(
+        type(envelope.data_handling_outcome) is str
+        and envelope.data_handling_outcome in DATA_HANDLING_OUTCOMES,
+        'b04-data-handling-outcome',
+    )
     _require(run_state.phase in TERMINAL_PHASES, 'b04-run-not-terminal')
     _require(envelope.lineage == run_state.lineage, 'b04-result-lineage-mismatch')
     _require(envelope.work_order_identity == run_state.work_order_identity, 'b04-result-wo-mismatch')
@@ -385,9 +396,11 @@ def consume_run_result(
     elif envelope.data_handling_outcome == 'unresolved':
         status = 'blocked_by_unresolved'
         consumable = False
-    else:
+    elif envelope.data_handling_outcome in ('allowed', 'redacted'):
         status = 'consumed'
         consumable = True
+    else:
+        raise ValueError('b04-data-handling-outcome')
 
     draft = ConsumedRunResult(
         format=CONTINUATION_FORMAT,
@@ -446,6 +459,7 @@ def evaluate_parent_continuation(
 ) -> ParentContinuationDecision:
     """Evaluate parent continuation & terminal gating matrix over direct children and their consumed results."""
     _validate_run_state(parent_state)
+    _require(parent_state.phase not in ('succeeded', 'failed'), 'b04-parent-already-terminal')
     _require(type(child_failure_policy) is str and child_failure_policy in FAILURE_POLICIES, 'b04-failure-policy')
     _require(type(child_states) in (tuple, list), 'b04-children-type')
     _require(type(consumed_results) in (tuple, list), 'b04-consumed-type')
@@ -471,6 +485,10 @@ def evaluate_parent_continuation(
         _require(item.run_identity in children_by_id, 'b04-consumed-unknown-child')
         _require(item.run_identity not in consumed_by_id, 'b04-consumed-duplicate-child')
         child = children_by_id[item.run_identity]
+        _require(
+            item.terminal_phase in TERMINAL_PHASES and child.phase in TERMINAL_PHASES,
+            'b04-consumed-non-terminal',
+        )
         _require(
             item.lineage == parent_state.lineage
             and item.work_order_identity == parent_state.work_order_identity
@@ -499,7 +517,7 @@ def evaluate_parent_continuation(
         if consumed_by_id[cid].consumable
     )
 
-    if unresolved:
+    if unresolved or parent_state.phase == 'unresolved':
         action = 'block_unresolved'
     elif denied:
         action = 'block_denied'
@@ -612,6 +630,7 @@ def evaluate_parent_revocation_suspension(
 ) -> ParentControlBridgeDecision:
     """Evaluate monotonic parent revocation/cancellation vs reversible suspension."""
     _validate_run_state(parent_state)
+    _require(parent_state.phase not in ('succeeded', 'failed', 'unresolved'), 'b04-parent-not-controllable')
     _require(type(premise) is RevocationSuspensionPremise, 'b04-control-premise-type')
     _require(
         type(premise.grant_revoked) is bool
@@ -728,6 +747,10 @@ def verify_parent_resource_fencing(
             _sha256_token(ev.evidence_digest) and ev.evidence_digest == _fence_evidence_digest(ev),
             'b04-fence-evidence-digest-mismatch',
         )
+        _require(_ref(ev.resource_key_ref), 'b04-fence-resource-ref')
+        _require(type(ev.fence_token) is int and ev.fence_token >= 1, 'b04-fence-token')
+        _require(type(ev.cleanup_state) is str and ev.cleanup_state in CLEANUP_STATES, 'b04-fence-cleanup-state')
+        _require(type(ev.has_unknown_effects) is bool, 'b04-fence-unknown-flag')
         _require(ev.lineage == parent_state.lineage, 'b04-fence-lineage-mismatch')
         key = (ev.resource_key_ref.owner, ev.resource_key_ref.identity)
         _require(key not in seen_keys, 'b04-fence-duplicate-resource')

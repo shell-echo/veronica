@@ -108,12 +108,22 @@ class WorkspaceExecutionBridgeTest(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, 'completion-use-not-settled'):
             eb.verify_execution_completion_settlement(c_prem, self.use_admitted)
 
-        # Settle lease use -> committed succeeds; revoked outcome mismatched with settled use rejected
+        # Settle lease use -> committed & aborted succeed; revoked outcome mismatched with settled use rejected
         use_settled = self.store.settle_lease_use(
             request_id='req-s1', use_ref=self.use_ref, outcome='settled', now=30,
         ).entity
         c_dec = eb.verify_execution_completion_settlement(c_prem, use_settled)
         self.assertEqual(c_dec.bp01_settlement_action, 'record_workspace_committed')
+
+        c_prem_abort = eb.seal_completion_premise(
+            work_order=self.wo, originating_run=self.run, assignment_ref=self.assign,
+            use_ref=self.use_ref, merge_receipt_ref=self.receipt,
+            workspace_outcome='aborted', boundary=self.boundary,
+        )
+        self.assertEqual(
+            eb.verify_execution_completion_settlement(c_prem_abort, use_settled).bp01_settlement_action,
+            'record_workspace_aborted',
+        )
 
         c_prem_rev = eb.seal_completion_premise(
             work_order=self.wo, originating_run=self.run, assignment_ref=self.assign,
@@ -123,7 +133,51 @@ class WorkspaceExecutionBridgeTest(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, 'completion-outcome-use-mismatch'):
             eb.verify_execution_completion_settlement(c_prem_rev, use_settled)
 
-        # Tampered digest & init=False checks
+        # Revoked lease use -> record_workspace_revoked succeeds (P3-3)
+        self.store.release_allocation(
+            request_id='req-rel-1', allocation_ref=self.binding.allocation, reason='done', now=35,
+        )
+        b2 = merge.LeaseBinding(
+            key=self.binding.key,
+            allocation=_r(merge.RESOURCE, 'WorkspaceAllocation', 'alloc-2'),
+            lease=_r(merge.RESOURCE, 'WorkspaceLease', 'lease-2'),
+            holder_binding=_r(merge.RESOURCE, 'HolderBinding', 'hb-2'),
+            holder=self.run,
+            generation=2,
+            fencing_token='fence-2',
+        )
+        self.store.allocate_workspace_lease(
+            request_id='req-a2', workspace=self.workspace, lease_binding=b2,
+            boundary=self.boundary, allowed_scope_prefixes=('src',), valid_from=40, expires_at=200, now=40,
+        )
+        use2_ref = _r(merge.RESOURCE, merge.USE, 'use-2')
+        self.store.admit_single_lease_use(
+            request_id='req-u2', use_ref=use2_ref, allocation_ref=b2.allocation,
+            lease_binding=b2, boundary=self.boundary, work_order=self.wo,
+            originating_run=self.run, assignment_ref=self.assign, claimed_resource_paths=('src/a.py',), now=45,
+        )
+        use2_revoked = self.store.settle_lease_use(
+            request_id='req-s2', use_ref=use2_ref, outcome='revoked', now=50,
+        ).entity
+        c_prem_rev2 = eb.seal_completion_premise(
+            work_order=self.wo, originating_run=self.run, assignment_ref=self.assign,
+            use_ref=use2_ref, merge_receipt_ref=self.receipt,
+            workspace_outcome='revoked', boundary=self.boundary,
+        )
+        self.assertEqual(
+            eb.verify_execution_completion_settlement(c_prem_rev2, use2_revoked).bp01_settlement_action,
+            'record_workspace_revoked',
+        )
+
+        # Tampered allocation / use / premise digests rejected (P3-3)
+        with self.assertRaisesRegex(ValueError, 'work-allocation-digest-mismatch'):
+            eb.verify_workspace_work_admission(
+                prem, replace(self.alloc, record_digest='sha256:' + '0' * 64), self.use_admitted, now=25,
+            )
+        with self.assertRaisesRegex(ValueError, 'work-use-digest-mismatch'):
+            eb.verify_execution_completion_settlement(
+                c_prem, replace(use_settled, record_digest='sha256:' + '0' * 64),
+            )
         with self.assertRaisesRegex(ValueError, 'completion-premise-digest-mismatch'):
             eb.verify_execution_completion_settlement(replace(c_prem, premise_digest='sha256:' + '0' * 64), use_settled)
 

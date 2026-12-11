@@ -108,6 +108,23 @@ class ContinuationBridgeTest(unittest.TestCase):
         self.assertFalse(cons_den.consumable)
         self.assertEqual(cons_den.consumption_status, 'blocked_by_denied')
 
+        env_unres = cb.seal_result_envelope(
+            result_identity='res-unres', work_order_identity='wo-1', run_identity='child-2',
+            parent_identity='root-1', terminal_phase='succeeded', payload_digest=self.payload_ok,
+            data_handling_outcome='unresolved', lineage=self.lineage,
+        )
+        cons_unres = cb.consume_run_result(c2, env_unres)
+        self.assertFalse(cons_unres.consumable)
+        self.assertEqual(cons_unres.consumption_status, 'blocked_by_unresolved')
+
+        # P2-1: Forged unknown data_handling_outcome & tampered envelope digest fail closed
+        forged_env = replace(env1, data_handling_outcome='quarantined')
+        forged_env = replace(forged_env, envelope_digest=cb._envelope_digest(forged_env))
+        with self.assertRaisesRegex(ValueError, 'b04-data-handling-outcome'):
+            cb.consume_run_result(c1, forged_env)
+        with self.assertRaisesRegex(ValueError, 'b04-envelope-digest-mismatch'):
+            cb.consume_run_result(c1, replace(env1, envelope_digest='sha256:' + '0' * 64))
+
         # Non-terminal run rejected
         with self.assertRaisesRegex(ValueError, 'b04-run-not-terminal'):
             cb.consume_run_result(parent_running, env1)
@@ -174,6 +191,25 @@ class ContinuationBridgeTest(unittest.TestCase):
         dec_unres = cb.evaluate_parent_continuation(parent_running, (c1, c3_unres), (cons1,))
         self.assertEqual(dec_unres.continuation_action, 'block_unresolved')
 
+        # P2-2 & P3-3: halt_cancelled, unresolved parent, terminal parent rejection, non-terminal consumed result rejection
+        parent_cancel = self._run('root-1', role='root', phase='running', cancel=True)
+        self.assertEqual(
+            cb.evaluate_parent_continuation(parent_cancel, (c1, c2), (cons1, cons2)).continuation_action,
+            'halt_cancelled',
+        )
+        parent_unres = self._run('root-1', role='root', phase='unresolved')
+        self.assertEqual(
+            cb.evaluate_parent_continuation(parent_unres, (c1,), (cons1,)).continuation_action,
+            'block_unresolved',
+        )
+        with self.assertRaisesRegex(ValueError, 'b04-parent-already-terminal'):
+            cb.evaluate_parent_continuation(parent_done, (c1,), (cons1,))
+
+        forged_cons = replace(cons1, run_identity='child-3', terminal_phase='running')
+        forged_cons = replace(forged_cons, consumption_digest=cb._consumed_digest(forged_cons))
+        with self.assertRaisesRegex(ValueError, 'b04-consumed-non-terminal'):
+            cb.evaluate_parent_continuation(parent_running, (c3_run,), (forged_cons,))
+
     def test_revocation_suspension_and_b15_resource_fencing(self):
         parent = self._run('root-1', role='root', phase='running')
         d_susp = cb.evaluate_parent_revocation_suspension(
@@ -199,6 +235,43 @@ class ContinuationBridgeTest(unittest.TestCase):
         )
         self.assertEqual(d_rev.control_action, 'force_cancel_irreversible')
         self.assertFalse(d_rev.resume_allowed)
+
+        # P2-3 & P3-3: continue_active, admission_revoked, and terminal/unresolved parent rejected
+        d_active = cb.evaluate_parent_revocation_suspension(
+            parent,
+            cb.RevocationSuspensionPremise(
+                work_order_identity='wo-1', parent_identity='root-1',
+                grant_revoked=False, admission_revoked=False,
+                suspend_requested=False, cancel_requested=False,
+                fence_epoch=1, lineage=self.lineage,
+            ),
+        )
+        self.assertEqual(d_active.control_action, 'continue_active')
+        self.assertTrue(d_active.resume_allowed)
+
+        d_adm_rev = cb.evaluate_parent_revocation_suspension(
+            parent,
+            cb.RevocationSuspensionPremise(
+                work_order_identity='wo-1', parent_identity='root-1',
+                grant_revoked=False, admission_revoked=True,
+                suspend_requested=False, cancel_requested=False,
+                fence_epoch=2, lineage=self.lineage,
+            ),
+        )
+        self.assertEqual(d_adm_rev.control_action, 'force_cancel_irreversible')
+        self.assertFalse(d_adm_rev.resume_allowed)
+
+        for bad_phase in ('succeeded', 'failed', 'unresolved'):
+            with self.assertRaisesRegex(ValueError, 'b04-parent-not-controllable'):
+                cb.evaluate_parent_revocation_suspension(
+                    self._run('root-1', role='root', phase=bad_phase),
+                    cb.RevocationSuspensionPremise(
+                        work_order_identity='wo-1', parent_identity='root-1',
+                        grant_revoked=False, admission_revoked=False,
+                        suspend_requested=False, cancel_requested=False,
+                        fence_epoch=1, lineage=self.lineage,
+                    ),
+                )
 
         ev_clean = cb.seal_b15_fence_evidence(
             resource_key_ref=ref('BP04 Resource Authority', 'rk-1'),
@@ -226,6 +299,17 @@ class ContinuationBridgeTest(unittest.TestCase):
                     has_unknown_effects=False, lineage=self.other_lineage,
                 ),),
             )
+
+        # P2-4: Forged fence_token=0 or non-bool has_unknown_effects fail closed even with valid digest
+        forged_token = replace(ev_clean, fence_token=0)
+        forged_token = replace(forged_token, evidence_digest=cb._fence_evidence_digest(forged_token))
+        with self.assertRaisesRegex(ValueError, 'b04-fence-token'):
+            cb.verify_parent_resource_fencing(parent, (forged_token,))
+
+        forged_flag = replace(ev_clean, has_unknown_effects=None)
+        forged_flag = replace(forged_flag, evidence_digest=cb._fence_evidence_digest(forged_flag))
+        with self.assertRaisesRegex(ValueError, 'b04-fence-unknown-flag'):
+            cb.verify_parent_resource_fencing(parent, (forged_flag,))
 
     def test_execution_recovery_checkpoint_replay_and_init_false(self):
         r1 = self._receipt('ev-1', 'running', (self._run('root-1', role='root', phase='running'),))

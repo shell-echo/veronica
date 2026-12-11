@@ -224,6 +224,7 @@ def verify_workspace_work_admission(
         _sha256_token(premise.premise_digest) and premise.premise_digest == _work_premise_digest(premise),
         'work-premise-digest-mismatch',
     )
+    _require(merge._ref(premise.execution_cut_ref, merge.EXECUTION), 'work-bp01-cut-ref')
     _require(wls._valid_tick(now), 'work-window-inactive')
     _verify_allocation_record(allocation)
     _verify_use_record(lease_use)
@@ -234,6 +235,7 @@ def verify_workspace_work_admission(
     _require(
         lease_use.allocation_ref == allocation.lease_binding.allocation
         and lease_use.lease_ref == allocation.lease_binding.lease
+        and lease_use.holder_ref == allocation.lease_binding.holder
         and lease_use.generation == allocation.lease_binding.generation
         and lease_use.fencing_token == allocation.lease_binding.fencing_token
         and lease_use.workspace == allocation.workspace,
@@ -358,6 +360,7 @@ def verify_execution_completion_settlement(
         and premise.premise_digest == _completion_premise_digest(premise),
         'completion-premise-digest-mismatch',
     )
+    _require(merge._ref(premise.merge_receipt_ref, merge.CONTEXT), 'completion-receipt-ref')
     _verify_use_record(lease_use)
     _require(lease_use.state in ('settled', 'revoked'), 'completion-use-not-settled')
     _require(premise.boundary == lease_use.boundary, 'completion-boundary-mismatch')

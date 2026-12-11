@@ -1,5 +1,8 @@
 # C2/C3当前收口路径
 
+[CT592 C4 B14 内容解释安全与 Skill 安全独立存储（`safety_guards_r36`）](../CT592_R36_C4_B14_INTERPRETATION_AND_SKILL_SAFETY.md)
+`accepted`（阶段 C/D / B14 补齐）。新建第 27 个 `r36_canonical` 包 `spec/contract/source_inputs/safety_guards_r36/`，严格按原 owner 分离建立 `ContentInterpretationSafetyStore` 与 `SkillSafetyStore` 两个独立 SQLite 存储（复用 `shared_store_r36.sqlite_tx`、自包含摘要验真、`risk_flags` 非空禁止 `safe`、禁止自发扫描证据、消费受保护 B07 `SkillDefinition` 且不替代 B03/B13），一次性迁移 B14 剩余全部 2 项旧候选（`pending_c4_r36_migration` 9→7，总账 `61 core / 33 partial / 7 pending / 7 reference / 2 excluded`，B14 清零）；双版 Python 21/21 OK，独立首审 P1/P2=0/0。下一步推进 **CT593（B15/B16/B17 运维与可靠性 4 项）** 与 **CT594（B20 后置阶段规则 3 项，将 `pending` 清零）**。
+
 [CT591 C4 B08 Module/Skill 生命周期与受限测试准入资格存储（`module_lifecycle_r36`）](../CT591_R36_C4_B08_MODULE_SKILL_LIFECYCLE_AND_TEST_QUALIFICATION.md)
 `accepted`（阶段 C/D / B08 补齐）。新建第 26 个 `r36_canonical` 包 `spec/contract/source_inputs/module_lifecycle_r36/`，严格按原 owner 分离建立 `ModuleLifecycleStore`、`SkillLifecycleStore`、`TestAdmissionQualificationStore` 三个独立 SQLite 存储（复用 `shared_store_r36.sqlite_tx`、自包含摘要验真、零公开扩展目标基线、无提前正式激活），一次性迁移 B08 剩余全部 3 项旧候选（`pending_c4_r36_migration` 12→9，总账 `59 core / 33 partial / 9 pending / 7 reference / 2 excluded`，B08 清零）；双版 Python 21/21 OK，独立首审 P1/P2=0/0。下一步继续清零最后 9 项 `pending`（B14 2 项、B15/B16/B17 4 项、B20 3 项），随后刷新全量 C6/C7 基线。
 

@@ -1,6 +1,6 @@
 # CT592 C4 B14 内容解释安全与 Skill 安全独立存储（`safety_guards_r36`）
 
-`in_progress`（阶段 C/D / B14 补齐）。承接 [CT591 B08 `module_lifecycle_r36`](CT591_R36_C4_B08_MODULE_SKILL_LIFECYCLE_AND_TEST_QUALIFICATION.md)，依据 accepted r36 `member07`（`BP03R3`）与 [CONTRACT_DECLARATION.md](contract_foundation/CONTRACT_DECLARATION.md)（`B14`），新建第 27 个 `r36_canonical` 包 `spec/contract/source_inputs/safety_guards_r36/`，按原 owner 分离建立两个独立 SQLite 权威存储，一次性迁移 B14 剩余全部 2 项旧候选（`interpretation_safety_v1`、`skill_safety_v1`，将全仓 `pending_c4_r36_migration` 从 9 降至 7，B14 零 `pending`）。
+`accepted`（阶段 C/D / B14 补齐）。承接 [CT591 B08 `module_lifecycle_r36`](CT591_R36_C4_B08_MODULE_SKILL_LIFECYCLE_AND_TEST_QUALIFICATION.md)，依据 accepted r36 `member07`（`BP03R3`）与 [CONTRACT_DECLARATION.md](contract_foundation/CONTRACT_DECLARATION.md)（`B14`），新建第 27 个 `r36_canonical` 包 `spec/contract/source_inputs/safety_guards_r36/`，按原 owner 分离建立两个独立 SQLite 权威存储，一次性迁移 B14 剩余全部 2 项旧候选（`interpretation_safety_v1`、`skill_safety_v1`，将全仓 `pending_c4_r36_migration` 从 9 降至 7，B14 零 `pending`）。
 
 ## 范围与权威
 
@@ -48,4 +48,11 @@
 
 ## 偏差与剩余风险
 
-- 待实施与验收后记录。
+- **验证结果**：
+  - 双版本 Python（Apple Xcode CPython 3.9.6 与 `mise` CPython 3.13.16，`-B`）实跑 6 个受影响套件（`safety_guards_r36.test_safety_stores`、`shared_store_r36` 2 套件、`contract_closure_r36` 3 套件），均 **21/21 OK**；
+  - `git diff --check` 0 告警，全部改动严格落入白名单；
+  - 独立只读审查首轮直接通过：**P1=0, P2=0**（2 项非阻塞 P3 建议已记录：`SkillSafetyStore.issue_decision` 可前置 `_check_scope` 将畸形 `allowed_operations` 收敛为 `ValueError`；单测可补充有效 `safe` 决定的正向 `read_current` 断言）。
+- **偏差**：无范围偏差；`R36_C6_C7_PREFLIGHT_BASELINE.md` 仍保留 CT585 全 20 包基线，待剩余 C4 缺口清零时统一刷新全量基线。
+- **剩余风险**：
+  - 全仓剩余 `pending_c4_r36_migration` 仅剩 **7 项**（B15 `resource_handoff_v1` 1 项、B16 `reliability_v1` 1 项、B17 `observability_v1`/`operability_v1` 2 项、B20 `compatibility_v1`/`evaluation_v1`/`production_v1` 3 项）；
+  - 8,600 原父仍为 `open`，原案例仍为 `not_executed`，正式 C7 `ContractArtifactGate` 尚未执行。

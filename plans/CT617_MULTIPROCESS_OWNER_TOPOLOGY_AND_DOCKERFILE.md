@@ -1,6 +1,6 @@
 # CT617 多进程按 Owner 拆分服务拓扑（BP01/BP02/BP03/BP04 + B18 只读 Gateway）、跨进程 HMAC 鉴权与 `Dockerfile`
 
-`in_progress`（阶段 AP00→多进程按 owner 边界隔离拓扑与容器化部署准备，非正式 Gate/部署资格/生产批准声明）。承接已合入 `main`（`8d4339cf`）的 [CT616](CT616_HTTP_CONCURRENCY_AND_SHARED_SQLITE_MIGRATION.md)，将原型从单进程 HTTP 服务演进为 5 个可独立启停的 OS 进程角色（`bp03` 8 库、`bp01` 2 库、`bp02` 1 库、`bp04` 6 库、`gateway` 0 库），实现物理级分目录 SQLite 隔离、跨进程 HTTP HMAC-SHA256 签名/防重放鉴权、单进程 `SIGKILL` 独立崩溃重启恢复、零外部依赖 `Dockerfile` 及双版 Python 集成验证。
+`accepted`（阶段 AP00→多进程按 owner 边界隔离拓扑与容器化部署准备，非正式 Gate/部署资格/生产批准声明）。承接已合入 `main`（`8d4339cf`）的 [CT616](CT616_HTTP_CONCURRENCY_AND_SHARED_SQLITE_MIGRATION.md)，将原型从单进程 HTTP 服务演进为 5 个可独立启停的 OS 进程角色（`bp03` 8 库、`bp01` 2 库、`bp02` 1 库、`bp04` 6 库、`gateway` 0 库），实现物理级分目录 SQLite 隔离、跨进程 HTTP HMAC-SHA256 签名/防重放鉴权、单进程 `SIGKILL` 独立崩溃重启恢复、零外部依赖 `Dockerfile` 及双版 Python 集成验证。
 
 ## 范围与权威
 
@@ -38,7 +38,11 @@
 
 ## 验证结果与独立审查
 
-- 待执行。
+- **双版本 Python 测试**：
+  - 全套集成与 C4 完整性回归（`test_multiprocess_topology`、`test_first_loop_8_targets` 含 AST 零测试导入守卫、`test_deployment_bundle`、`test_concurrency_and_fault_injection`、`shared_store_r36.test_c4_selection_integrity`）：CPython `3.9.6`（16/16 OK）与 `3.13.16`（16/16 OK）双绿，`git diff --check` 零告警；
+  - 实证 5 进程物理分库精确为 `{bp03: 8, bp01: 2, bp02: 1, bp04: 6, gateway: 0}`（合计 17 库，`gateway` 零目录）、未签名/篡改/nonce 重放全部 HTTP `401` 拦截、`bp01` 单进程 `SIGKILL` 独立重启后 `historical=True` 且跨版本 `observation_digest` 一致（`sha256:8839bd607a46ec59b20aefc058cd0011a9d06faace5aef34f71bc9595e82efa4`）。
+- **独立只读审查**（未参与修改的独立 reviewer）：
+  - 审查精确候选提交 `620466d3` 结论：**`P1 = 0, P2 = 0, P3 = 3`**（一次通过；3 项 P3 为非阻断硬化建议：显式断言其余 4 进程存活、nonce 缓存容量上限与空库观察状态码、`/app` 只读权限，均留作后续可选硬化项）。
 
 ## 偏差与剩余风险
 

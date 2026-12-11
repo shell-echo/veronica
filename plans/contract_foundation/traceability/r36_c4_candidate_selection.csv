@@ -49,7 +49,7 @@ full_run_observation_v1,归并,B18,L27,migrated_r36_core,observation_r36,r36 B18
 gate_v1,选用改编,B19,P27,migrated_r36_core,contract_subject_r36,r36 ContractArtifactGate & KernelFreezeGate policy/result stores
 history_cut_issuance_v1,归并,B05,L27,migrated_r36_core,context_r36,r36 BP01 ContextHistoryStore immutable HistoryCut issuance (CT589)
 identity_v1,选用改编,B00,P26,migrated_r36_core,foundation_r36,r36 B00 zero-writer typed Ref & IdentityScope validation (CT588)
-interpretation_safety_v1,选用改编,B14,P27,pending_c4_r36_migration,,No canonical r36 source_inputs module yet; pending C4 migration before C5
+interpretation_safety_v1,选用改编,B14,P27,migrated_r36_core,safety_guards_r36,r36 BP03R3 ContentInterpretationSafetyStore SQLite store (CT592)
 joint_tree_result_observation_v1,归并,B18,L27,migrated_r36_partial,observation_r36,r36 B18 tree/workorder result summary projection; full cross-owner payload redaction pending C4 (CT586)
 lifecycle_v1,选用改编,B13,P27,migrated_r36_core,data_handling_r36,r36 BP03R2 DataLifecycleStore SQLite authority store (CT587)
 lineage_v1,选用改编,B00,P26,migrated_r36_core,foundation_r36,r36 B00 CanonicalLineage & two-boundary consumer isolation (CT588)
@@ -87,7 +87,7 @@ semantic_usage_consumption_v1,归并,B11,L27,migrated_r36_core,technical_account
 settlement_v1,选用改编,B11,P27,migrated_r36_core,technical_accounting_r36,r36 BP03R1 SettlementAccountingStore SQLite store
 shared_evidence_group_v1,验证参考,B19,L27,reference_only,,Verification/negative-case reference only; not a normative producer
 skill_lifecycle_v1,选用改编,B08,P27,migrated_r36_core,module_lifecycle_r36,r36 BP02 SkillLifecycleStore SQLite store (CT591)
-skill_safety_v1,选用改编,B14,P27,pending_c4_r36_migration,,No canonical r36 source_inputs module yet; pending C4 migration before C5
+skill_safety_v1,选用改编,B14,P27,migrated_r36_core,safety_guards_r36,r36 BP03R3 SkillSafetyStore SQLite store (CT592)
 skill_v1,选用改编,B07,P27,migrated_r36_core,capability_governance_r36,r36 BP02 SkillDefinition in CapabilityRegistryStore (CT590)
 subject_v1,选用改编,B19,P27,migrated_r36_core,contract_subject_r36,r36 ContractRevision subject & predecessor comparisons
 surface_v1,选用改编,B00,P26,migrated_r36_core,foundation_r36,r36 B00 A01-A08 surface declaration & zero public extension rules (CT588)

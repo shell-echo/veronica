@@ -27,6 +27,7 @@ projection_classification_binding,r34_unique_pending_r36_upgrade,B13,3,2,,r34 DC
 provider_convergence_r36,r36_canonical,B15,3,1,,r36 BP04 Provider callback/poll convergence composition
 provider_r36,r36_canonical,B07;B08,20,19,shared_store_r36,r36 Provider Definition/Binding/Configuration & lifecycle relations
 resource_cleanup_r36,r36_canonical,B09;B15,1,1,contract_subject_r36;evidence_trust_r36;technical_accounting_r36,r36 BP04 ResourceLifecycleCleanupStore & CleanupDispatchStore
+safety_guards_r36,r36_canonical,B14,1,1,capability_governance_r36;contract_subject_r36;data_handling_r36;evidence_trust_r36;shared_store_r36,"r36 B14 ContentInterpretationSafetyStore & SkillSafetyStore SQLite stores (CT592)"
 scenario_exact_selection,r36_superseded_reference,B19,2,2,,Early r36 CT317 Scenario exact selection; superseded by witness_scenario_r36
 service_account_mapping,r34_unique_pending_r36_upgrade,B01,2,1,,r31/r34 owner-local service-account mapping; pending r36 upgrade in C4
 shared_store_r36,r36_canonical,B00,1,2,,"Shared r36 SQLite transaction, canonical JSON/digest & C4 integrity layer (CT578/CT579)"

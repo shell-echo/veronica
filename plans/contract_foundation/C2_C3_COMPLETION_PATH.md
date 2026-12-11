@@ -1,5 +1,8 @@
 # C2/C3当前收口路径
 
+[CT608 B06 `memory_r36` 独立 `ConversationStore`（`conversation_v1`/`conversation_governance_v1` → `core`）与 CT607 P3 关闭](../CT608_B06_CONVERSATION_STORE_AND_CT607_P3_CLOSURE.md)
+`accepted`（阶段 C/D `partial → core` 收敛 + AP00 P3 硬化，非正式 Gate 声明）。关闭 CT607 全部 2 项 P3（`reproducible_check.py` 相对路径 `__pycache__` 过滤、`test_reproducible_no_git.py` 缓存忽略与缺失文件/目录 fail-closed 单测），并在 `memory_r36/` 新增 `BP01 Conversation Authority` 独立 SQLite 存储 `conversation_store.py`（零裸写 `BEGIN`、拒绝 `Vector Store`/`Search Index`/`Search Projection` 替代 `source_cut_ref`、消费受保护 B13 `PrivacyAccessDecision` 且强制校验跨主体 `subject_ref` 与全入口 `lineage_ref`、`init=False` 固化 4 项负向边界标志），将 B06 全部 2 项 `partial`（`conversation_v1`/`conversation_governance_v1`）推进至 `migrated_r36_core`（110 项旧候选总账更新为 **`74 core / 27 partial / 0 pending`**，B06 清零 `partial`）；核准工具链 `memory_r36` 107/107、核心回归 19/19、双版 Python 集成测试 15/15 全绿，独立终审 **`0/0/0`**。
+
 [CT607 无 `.git` 隔离副本可复现运行验证（`verify-reproducible`）与 CT606 P3 全量关闭](../CT607_AP00_REPRODUCIBLE_NO_GIT_AND_P3_CLOSURE.md)
 `accepted`（阶段 AP00→可复现构建与无 Git 自包含运行验证，非正式 Gate/部署声明）。关闭 CT606 全部 3 项 P3（`evidence_harness.py` 复用 `data_root`、`_close_pipes`/`_stop_gracefully` 安全兜底、`test_evidence_harness.py` 补齐额外 ID / `./` 规范去重计数 / CLI 失败退出码 `1` 传播），并新增 `src/veronica/reproducible_check.py` 与 `veronica verify-reproducible` CLI：在完全剥离 `.git` 的隔离副本中独立子进程运行 `veronica.cli verify-evidence`，实证 `source_tree_digest` 与全 8 靶/49 项 `bundle_digest` 跨目录 byte-for-byte 一致，固化诚实负向成熟度标志（`deployment_qualified=False`）；双版 Python（3.9.6 / 3.13.16）全套 14/14 集成测试全绿，独立首审 **P1=0, P2=0, P3=2**。
 

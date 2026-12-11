@@ -1,5 +1,8 @@
 # C2/C3当前收口路径
 
+[CT611 B08 `module_lifecycle_r36` 独立 `FormalAdmissionStore` 与三消费校验器（4 项 `formal_*` → `core`）及 CT610 P3 关闭](../CT611_B08_FORMAL_ADMISSION_AND_CONSUMPTION_CORE.md)
+`accepted`（阶段 C/D `partial → core` 收敛，非正式 Gate/冻结声明）。关闭 CT610 P3-1（`execution_store.py` `_tick(now)` 防御校验与 `test_execution_store.py` 负向断言），并在 `module_lifecycle_r36/` 新增 `BP02 Formal Admission Authority` 独立 SQLite 存储 `formal_admission_store.py`（零裸写 `BEGIN`、`outcome <-> state` 强耦合不变量、单调不可逆正式生命周期、全入口 `lineage_ref` 与 `_tick(now)` 校验及 4 项 `init=False` 负向标志）与三项零 writer 消费校验器（准入消费、生命周期消费、激活集非空/单冻结/闭合无环 3-color DFS 环检测），一次性将 B08 全部 4 项 `partial`（`formal_admission_v1`/`formal_admission_consumption_v1`/`formal_lifecycle_consumption_v1`/`formal_activation_set_consumption_v1`）推进至 `migrated_r36_core`（110 项旧候选总账更新为 **`82 core / 19 partial / 0 pending`**，B08 清零 `partial`）；双版 Python 4/4 + 2/2 + 19/19 全绿，独立终审 **`0/0/0`**。
+
 [CT610 B19 `witness_scenario_r36` 独立 `WitnessExecutionStore`（`witness_applicability_v1`/`witness_execution_v1` → `core`）与 CT609 P3 关闭](../CT610_B19_WITNESS_EXECUTION_STORE_CORE.md)
 `accepted`（阶段 C/D `partial → core` 收敛，非正式 Gate 声明）。关闭 CT609 P3 负向单测缺口（`acknowledged` 终态再次 ack 被拒、路由/字段错配与 `completion_fact_ref` 非法 owner 断言），并在 `witness_scenario_r36/` 新增零循环依赖（仅依赖标准库、`shared_store_r36` 与 `evidence_trust_r36`）、零裸写 `BEGIN` 的 `BP05 Witness Execution Authority` 独立 SQLite 存储 `execution_store.py`（三值适用性、`latest`/`head`/`current`/`*` 别名拒收、过期与阶段环阻断执行、不可逆终态、全入口 `lineage_ref` 强绑定与 4 项 `init=False` 负向标志），将 B19 全部 2 项 `partial`（`witness_applicability_v1`/`witness_execution_v1`）推进至 `migrated_r36_core`（110 项旧候选总账更新为 **`78 core / 23 partial / 0 pending`**，B19 清零 `partial`）；核准工具链 `witness_scenario_r36` 142/142、双版核心回归 19/19 全绿，独立首审 **P1=0, P2=0, P3=1**。
 

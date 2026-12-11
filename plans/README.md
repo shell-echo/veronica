@@ -1,7 +1,7 @@
 # 实施切片计划索引
 
 [CT611 B08 `module_lifecycle_r36` 独立 `FormalAdmissionStore` 与三消费校验器（4 项 `formal_*` → `core`）及 CT610 P3 关闭](CT611_B08_FORMAL_ADMISSION_AND_CONSUMPTION_CORE.md)
-`in_progress`（阶段 C/D `partial → core` 收敛）。关闭 CT610 P3-1，并在 `module_lifecycle_r36` 新增 `BP02 Formal Admission Authority` 独立 SQLite 存储与三项零 writer 消费校验器，推进 B08 全部 4 项 `formal_*` 至 `migrated_r36_core`（总账 `82 core / 19 partial / 0 pending`，B08 零 `partial`）。
+`accepted`（阶段 C/D `partial → core` 收敛，非正式 Gate/冻结声明）。关闭 CT610 P3-1，并在 `module_lifecycle_r36` 新增 `BP02 Formal Admission Authority` 独立 SQLite 存储与三项零 writer 消费校验器（含 `outcome <-> state` 耦合不变量与激活集 3-color DFS 环检测），推进 B08 全部 4 项 `formal_*` 至 `migrated_r36_core`（总账 `82 core / 19 partial / 0 pending`，B08 零 `partial`）；双版 Python 全绿，独立终审 **0/0/0**。
 
 [CT610 B19 `witness_scenario_r36` 独立 `WitnessExecutionStore`（`witness_applicability_v1`/`witness_execution_v1` → `core`）与 CT609 P3 关闭](CT610_B19_WITNESS_EXECUTION_STORE_CORE.md)
 `accepted`（阶段 C/D `partial → core` 收敛，非正式 Gate 声明）。关闭 CT609 P3 负向单测缺口，并在 `witness_scenario_r36` 新增零循环依赖的 `BP05 Witness Execution Authority` 独立 SQLite 存储 `WitnessExecutionStore`，推进 `witness_applicability_v1`/`witness_execution_v1` 至 `migrated_r36_core`（总账 `78 core / 23 partial / 0 pending`，B19 零 `partial`）；`witness_scenario_r36` 142/142、双版回归 19/19 全绿，独立首审 **P1=0, P2=0, P3=1**。

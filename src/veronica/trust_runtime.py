@@ -2,8 +2,10 @@
 
 from __future__ import annotations
 
+from contextlib import contextmanager
 from dataclasses import replace
 import hmac
+import secrets
 import sqlite3
 
 from evidence_trust_r36 import test_authenticated_inline
@@ -25,8 +27,40 @@ class LocalHmacTrustRuntime:
         self._keys: dict = {}
         self._seq: int = 0
         self._cleanups: list = []
+        self._scope_stack: list = []
+
+    @contextmanager
+    def frame_scope(self):
+        """Reclaim all temporary :memory: PolicyStore connections and HMAC keys on scope exit."""
+        scope_cleanups: list = []
+        scope_keys: list = []
+        self._scope_stack.append((scope_cleanups, scope_keys))
+        try:
+            yield
+        finally:
+            self._scope_stack.pop()
+            for key_id in scope_keys:
+                self._keys.pop(key_id, None)
+            while scope_cleanups:
+                fn = scope_cleanups.pop()
+                try:
+                    fn()
+                except Exception:
+                    pass
+
+    def _register_cleanup(self, fn) -> None:
+        if self._scope_stack:
+            self._scope_stack[-1][0].append(fn)
+        else:
+            self._cleanups.append(fn)
+
+    def _register_key(self, key_id, secret: bytes) -> None:
+        self._keys[key_id] = secret
+        if self._scope_stack:
+            self._scope_stack[-1][1].append(key_id)
 
     def close(self) -> None:
+        self._keys.clear()
         while self._cleanups:
             fn = self._cleanups.pop()
             try:
@@ -35,6 +69,10 @@ class LocalHmacTrustRuntime:
                 pass
 
     def verify(self, request, handling, authorization, method, key, verification, message, tag) -> bool:
+        if method != 'fixture-hmac-sha256':
+            return False
+        if not isinstance(message, (bytes, bytearray)) or not isinstance(tag, (bytes, bytearray)):
+            return False
         secret = self._keys.get((request.evidence.scope, key))
         if secret is None:
             return False
@@ -57,7 +95,7 @@ class LocalHmacTrustRuntime:
         self._seq += 1
         uid = f'vrt{self._seq}'
         proof = test_authenticated_inline.AuthenticatedInline()
-        self._cleanups.append(proof.doCleanups)
+        self._register_cleanup(proof.doCleanups)
         proof.evaluation = Evaluation(policy_ref, scope, execution, purpose)
         proof.authority = ref('BP05 Evidence Trust Authority', f'policy-actor-{uid}')
         proof.bp03 = ref(self._bp03_owner, f'bp03-policy-{uid}')
@@ -67,10 +105,10 @@ class LocalHmacTrustRuntime:
 
         def policy_for(kind, signer):
             db = sqlite3.connect(':memory:', isolation_level=None)
-            self._cleanups.append(db.close)
+            self._register_cleanup(db.close)
             identity = f'{kind}-{uid}-policy'
             key = ref('Fixture Key Custodian', f'{kind}-{uid}-key')
-            proof.secrets[key] = bytes([(self._seq % 200) + 1]) * 32
+            proof.secrets[key] = secrets.token_bytes(32)
             policy = TrustPolicy(
                 ref('BP05 Evidence Trust Authority', identity),
                 kind,
@@ -121,7 +159,7 @@ class LocalHmacTrustRuntime:
             reference=ref(frame.authorization.reference.owner, f'{artifact_class}-{uid}-a'),
         )
         cut = replace(frame.cut, observed_at=now, expires_at=now + 5)
-        self._keys[(frame.policy.scope, frame.policy.key)] = proof.secrets[frame.policy.key]
+        self._register_key((frame.policy.scope, frame.policy.key), proof.secrets[frame.policy.key])
         return replace(
             frame,
             request=request,

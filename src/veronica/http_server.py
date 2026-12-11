@@ -6,9 +6,10 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 import json
 from pathlib import Path
 import signal
-from typing import Optional
 
 from veronica.first_loop_runtime import FirstLoopPlatformRuntime
+
+MAX_BODY_BYTES = 65536
 
 
 def _make_handler(runtime: FirstLoopPlatformRuntime):
@@ -40,11 +41,22 @@ def _make_handler(runtime: FirstLoopPlatformRuntime):
                 self._send_json(500, {'error': f'internal-error:{type(exc).__name__}'})
 
         def do_POST(self) -> None:
+            raw_len = self.headers.get('Content-Length', '0')
             try:
-                length = int(self.headers.get('Content-Length', '0'))
+                length = int(raw_len)
+            except (TypeError, ValueError):
+                self._send_json(400, {'error': 'invalid-content-length'})
+                return
+            if length < 0 or length > MAX_BODY_BYTES:
+                self._send_json(400, {'error': 'invalid-content-length'})
+                return
+            try:
                 payload = json.loads(self.rfile.read(length).decode('utf-8')) if length > 0 else {}
             except Exception:
                 self._send_json(400, {'error': 'invalid-json-body'})
+                return
+            if not isinstance(payload, dict):
+                self._send_json(400, {'error': 'json-body-must-be-object'})
                 return
 
             try:
@@ -52,11 +64,13 @@ def _make_handler(runtime: FirstLoopPlatformRuntime):
                     self._send_json(200, runtime.step1_admit_grant_and_create_work_order())
                     return
                 if self.path == '/v1/first-loop/step2':
+                    raw_ct = payload.get('cross_tenant', False)
+                    if type(raw_ct) is not bool:
+                        self._send_json(400, {'error': 'invalid-cross-tenant-flag'})
+                        return
                     self._send_json(
                         200,
-                        runtime.step2_governed_credential_and_capacity(
-                            cross_tenant=bool(payload.get('cross_tenant', False)),
-                        ),
+                        runtime.step2_governed_credential_and_capacity(cross_tenant=raw_ct),
                     )
                     return
                 if self.path == '/v1/first-loop/step3':
@@ -79,17 +93,20 @@ def _make_handler(runtime: FirstLoopPlatformRuntime):
 
 def serve_http(data_dir: Path, *, host: str = '127.0.0.1', port: int = 8080) -> None:
     runtime = FirstLoopPlatformRuntime(data_dir)
-    server = ThreadingHTTPServer((host, port), _make_handler(runtime))
-
-    def _handle_stop(signum, frame):
-        raise SystemExit(0)
-
-    signal.signal(signal.SIGTERM, _handle_stop)
-    signal.signal(signal.SIGINT, _handle_stop)
+    server = None
     try:
-        server.serve_forever(poll_interval=0.1)
-    except (KeyboardInterrupt, SystemExit):
-        pass
+        server = ThreadingHTTPServer((host, port), _make_handler(runtime))
+
+        def _handle_stop(signum, frame):
+            raise SystemExit(0)
+
+        signal.signal(signal.SIGTERM, _handle_stop)
+        signal.signal(signal.SIGINT, _handle_stop)
+        try:
+            server.serve_forever(poll_interval=0.1)
+        except (KeyboardInterrupt, SystemExit):
+            pass
     finally:
-        server.server_close()
+        if server is not None:
+            server.server_close()
         runtime.close()

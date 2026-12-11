@@ -1,7 +1,16 @@
-"""Integration tests for AP00 Option A first runnable business-loop prototype (8 targets + SIGTERM restart)."""
+"""Integration tests for AP00 Option A first runnable business-loop prototype.
+
+Covers the 10-store prototype slice (Targets 1/2/3/5/6/7 + Target 8 Handoff),
+real HMAC fail-closed verification, frame_scope zero-leak checks, HTTP input
+validation, and real subprocess SIGTERM restart recovery + idempotency.
+(Target 4 artifact/accounting & Target 8 unknown-cleanup reuse blocking are
+explicitly deferred to follow-up slice CT603.)
+"""
 
 from __future__ import annotations
 
+from dataclasses import replace
+import http.client
 import json
 import os
 from pathlib import Path
@@ -20,7 +29,13 @@ REPO_ROOT = Path(__file__).resolve().parents[2]
 SRC_DIR = REPO_ROOT / 'src'
 if str(SRC_DIR) not in sys.path:
     sys.path.insert(0, str(SRC_DIR))
+SPEC_SRC_DIR = REPO_ROOT / 'spec' / 'contract' / 'source_inputs'
+if str(SPEC_SRC_DIR) not in sys.path:
+    sys.path.insert(0, str(SPEC_SRC_DIR))
 
+from credential_r36 import credential_store as creds
+from evidence_trust_r36.test_model import ref
+from execution_lifecycle_r36 import execution_store as es
 from veronica.first_loop_runtime import FirstLoopPlatformRuntime
 
 
@@ -89,6 +104,67 @@ class FirstLoopEightTargetsIntegrationTest(unittest.TestCase):
                 # Verify all 10 independent SQLite files exist on disk
                 for filename in FirstLoopPlatformRuntime.STORE_FILES:
                     self.assertTrue((data_dir / filename).is_file(), filename)
+
+                # Verify frame_scope reclaimed all temporary :memory: connections & HMAC keys (zero leak)
+                self.assertEqual(len(rt.trust._keys), 0)
+                self.assertEqual(len(rt.trust._cleanups), 0)
+            finally:
+                rt.close()
+
+    def test_hmac_tamper_wrong_key_and_wrong_scope_fail_closed(self):
+        with tempfile.TemporaryDirectory() as folder:
+            data_dir = Path(folder) / 'tamper_data'
+            rt = FirstLoopPlatformRuntime(data_dir)
+            try:
+                cred_cmd = creds.IssueCredentialGrantCommand(
+                    reference=ref('Caller', 'cmd-tamper-cred-1'),
+                    request='req-tamper-cred-1',
+                    scope=rt.cred_scope,
+                    authority=rt.cred_auth,
+                    lineage=rt.data_lineage,
+                    grant_identity='cgrant-tamper-1',
+                    credential_ref=ref('Credential Vault Owner', 'vault-cred-1'),
+                    work_order_ref=ref(es.BP01_OWNER, rt.work_order_identity),
+                    agent_run_ref=ref(es.BP01_OWNER, 'run-root-1'),
+                    provider_binding_ref=ref('BP02 Provider Lifecycle Authority', 'pb-loop-1'),
+                    purpose='provider-call',
+                    action='invoke',
+                    protocol='https-mtls',
+                    direction='outbound',
+                    one_use=True,
+                    remaining_uses=1,
+                    valid_from=10,
+                    expires_at=500,
+                    issued_at=25,
+                )
+                with rt.trust.frame_scope():
+                    ca, cf = rt._b13_auth(rt.cred_store, cred_cmd, 'bp03-credential-grant-issue', 25)
+                    # Direct verify checks: wrong method, wrong key, wrong scope, tampered tag -> all False
+                    self.assertFalse(rt.trust.verify(
+                        cf.request, cf.handling, cf.authorization, 'wrong-method',
+                        cf.policy.key, cf.policy.verification, b'msg', b'tag',
+                    ))
+                    self.assertFalse(rt.trust.verify(
+                        cf.request, cf.handling, cf.authorization, 'fixture-hmac-sha256',
+                        ref('Fixture Key Custodian', 'unknown-key'), cf.policy.verification, b'msg', b'tag',
+                    ))
+                    other_req = replace(cf.request, evidence=replace(cf.request.evidence, scope=ref('Other', 's')))
+                    self.assertFalse(rt.trust.verify(
+                        other_req, cf.handling, cf.authorization, 'fixture-hmac-sha256',
+                        cf.policy.key, cf.policy.verification, b'msg', b'tag',
+                    ))
+
+                    # Tamper frame signature tag and assert store fails closed
+                    bad_tag = bytes([cf.tag[0] ^ 0xFF]) + cf.tag[1:]
+                    tampered_frame = replace(cf, tag=bad_tag)
+                    with self.assertRaisesRegex(ValueError, 'evidence-proof-unverified'):
+                        rt.cred_store.issue_grant(
+                            selected=cred_cmd, observed=cred_cmd, authorization=ca,
+                            auth_frame=tampered_frame, lineage_ref=rt.data_lineage.principal,
+                            now=25, verify=rt.trust.verify,
+                        )
+                self.assertEqual(len(rt.trust._keys), 0)
+                self.assertEqual(len(rt.trust._cleanups), 0)
             finally:
                 rt.close()
 
@@ -129,10 +205,12 @@ class FirstLoopEightTargetsIntegrationTest(unittest.TestCase):
             finally:
                 p1.send_signal(signal.SIGTERM)
                 p1.wait(timeout=10)
+                p1_stderr = p1.stderr.read() if p1.stderr is not None else ''
                 if p1.stdout is not None:
                     p1.stdout.close()
                 if p1.stderr is not None:
                     p1.stderr.close()
+            self.assertEqual(p1.returncode, 0, f'p1 non-zero exit ({p1.returncode}): {p1_stderr}')
 
             # 2. Start brand new subprocess pointing at the SAME data_dir (proves durable reopen & recovery)
             port2 = _free_port()
@@ -162,6 +240,10 @@ class FirstLoopEightTargetsIntegrationTest(unittest.TestCase):
                 self.assertTrue(r2_body['credential_historical'])
                 self.assertTrue(r2_body['capacity_historical'])
 
+                r3_code, r3_body = _http_json(f'{base2}/v1/first-loop/step3', method='POST', body={})
+                self.assertEqual(r3_code, 200, r3_body)
+                self.assertTrue(r3_body['historical'])
+
                 # Cross-tenant negative request rejected with HTTP 400
                 bad_code, bad_body = _http_json(
                     f'{base2}/v1/first-loop/step2', method='POST', body={'cross_tenant': True}
@@ -169,21 +251,55 @@ class FirstLoopEightTargetsIntegrationTest(unittest.TestCase):
                 self.assertEqual(bad_code, 400, bad_body)
                 self.assertIn('credential-grant-command-scope', bad_body['error'])
 
-                # Continue remaining steps (6+7 & 8) on restarted process
+                # Malformed HTTP inputs return 400 (never 500)
+                arr_code, arr_body = _http_json(f'{base2}/v1/first-loop/step2', method='POST', body=[])
+                self.assertEqual(arr_code, 400, arr_body)
+                self.assertEqual(arr_body['error'], 'json-body-must-be-object')
+
+                str_ct_code, str_ct_body = _http_json(
+                    f'{base2}/v1/first-loop/step2', method='POST', body={'cross_tenant': 'false'}
+                )
+                self.assertEqual(str_ct_code, 400, str_ct_body)
+                self.assertEqual(str_ct_body['error'], 'invalid-cross-tenant-flag')
+
+                conn = http.client.HTTPConnection('127.0.0.1', port2, timeout=5)
+                try:
+                    conn.request('POST', '/v1/first-loop/step1', body=b'', headers={'Content-Length': '-5'})
+                    neg_resp = conn.getresponse()
+                    self.assertEqual(neg_resp.status, 400)
+                    neg_resp.read()
+                finally:
+                    conn.close()
+
+                # Continue remaining steps (6+7 & 8) on restarted process + idempotent replay
                 s67_code, s67_body = _http_json(f'{base2}/v1/first-loop/step6-7', method='POST', body={})
                 self.assertEqual(s67_code, 200, s67_body)
                 self.assertEqual(s67_body['convergence_state_after_late_success'], 'control_stopped')
+                self.assertFalse(s67_body['dispatch_historical'])
+                self.assertFalse(s67_body['convergence_historical'])
+
+                r67_code, r67_body = _http_json(f'{base2}/v1/first-loop/step6-7', method='POST', body={})
+                self.assertEqual(r67_code, 200, r67_body)
+                self.assertTrue(r67_body['dispatch_historical'])
+                self.assertTrue(r67_body['convergence_historical'])
 
                 s8_code, s8_body = _http_json(f'{base2}/v1/first-loop/step8', method='POST', body={})
                 self.assertEqual(s8_code, 200, s8_body)
                 self.assertEqual(s8_body['handoff_state'], 'accepted')
+                self.assertFalse(s8_body['historical'])
+
+                r8_code, r8_body = _http_json(f'{base2}/v1/first-loop/step8', method='POST', body={})
+                self.assertEqual(r8_code, 200, r8_body)
+                self.assertTrue(r8_body['historical'])
             finally:
                 p2.send_signal(signal.SIGTERM)
                 p2.wait(timeout=10)
+                p2_stderr = p2.stderr.read() if p2.stderr is not None else ''
                 if p2.stdout is not None:
                     p2.stdout.close()
                 if p2.stderr is not None:
                     p2.stderr.close()
+            self.assertEqual(p2.returncode, 0, f'p2 non-zero exit ({p2.returncode}): {p2_stderr}')
 
 
 if __name__ == '__main__':

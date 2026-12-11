@@ -2,8 +2,6 @@
 
 from __future__ import annotations
 
-from dataclasses import asdict
-import json
 from pathlib import Path
 import threading
 
@@ -24,7 +22,6 @@ from credential_r36 import credential_store as creds
 from data_handling_r36 import common as dhc
 from data_handling_r36 import handling_store as dhs
 from dispatch_r36 import dispatch_store as disps
-from evidence_trust_r36.model import Ref
 from evidence_trust_r36.test_model import ref
 from execution_lifecycle_r36 import execution_store as es
 from observation_r36 import projector as obs
@@ -192,7 +189,8 @@ class FirstLoopPlatformRuntime:
         )
 
     def close(self) -> None:
-        self.trust.close()
+        with self._lock:
+            self.trust.close()
 
     def _b13_auth(self, store, cmd, purpose: str, now: int, lineage=None, *, fmt: str = None, auth_class: str = None):
         lin = self.data_lineage if lineage is None else lineage
@@ -242,7 +240,7 @@ class FirstLoopPlatformRuntime:
     # Target 1: Admission -> TwoTierGrant -> WorkOrder & root AgentRun
     # ------------------------------------------------------------------
     def step1_admit_grant_and_create_work_order(self, *, now: int = 20) -> dict:
-        with self._lock:
+        with self._lock, self.trust.frame_scope():
             comm_bounds = gs.GrantBounds(('cap-a', 'cap-b'), ('op-read', 'op-write'), ('tgt-1',), 10, 10, 200)
             req_bounds = gs.GrantBounds(('cap-a',), ('op-read',), ('tgt-1',), 8, 15, 180)
             intent = _seal_adm(adm.CommercialIntentSnapshot(
@@ -395,7 +393,7 @@ class FirstLoopPlatformRuntime:
     # Target 2: Governed Credential & Capacity Allocation
     # ------------------------------------------------------------------
     def step2_governed_credential_and_capacity(self, *, now: int = 25, cross_tenant: bool = False) -> dict:
-        with self._lock:
+        with self._lock, self.trust.frame_scope():
             lin = self.other_data_lineage if cross_tenant else self.data_lineage
             cred_cmd = creds.IssueCredentialGrantCommand(
                 reference=ref('Caller', 'cmd-loop-cred-1'),
@@ -456,7 +454,7 @@ class FirstLoopPlatformRuntime:
     # Target 3: B13 DataHandling Guard -> BP01 ContextHistory Cut & Revision
     # ------------------------------------------------------------------
     def step3_governed_context_and_handling(self, *, now: int = 30) -> dict:
-        with self._lock:
+        with self._lock, self.trust.frame_scope():
             subj = ref('Subject Owner', 'context-doc-1')
             dh_cmd = dhc.seal_record(
                 dhs.IssueHandlingDecisionCommand(
@@ -609,11 +607,11 @@ class FirstLoopPlatformRuntime:
             }
 
     # ------------------------------------------------------------------
-    # Target 6 & 7: Dispatch Knowledge, Cancel/Control & Late Success Guard
+    # Target 6 & 7: Dispatch Attempt, Cancel/Control & Late Success Guard
     # ------------------------------------------------------------------
     def step6_and_7_dispatch_cancel_and_convergence(self, *, now: int = 35) -> dict:
-        with self._lock:
-            # Dispatch attempt -> not_dispatched -> retry -> late conflict invalidates retry!
+        with self._lock, self.trust.frame_scope():
+            # Open a governed dispatch attempt (starts in fail-closed possibly_dispatched knowledge)
             beg = disps.BeginDispatchAttemptCommand(
                 reference=ref('Caller', 'cmd-loop-disp-1'),
                 request='req-loop-disp-1',
@@ -701,16 +699,20 @@ class FirstLoopPlatformRuntime:
             return {
                 'target': '6+7',
                 'dispatch_knowledge': b_rcpt.entity.knowledge,
+                'dispatch_historical': b_rcpt.historical,
                 'convergence_state_after_late_success': l_rcpt.entity.state,
+                'convergence_historical': l_rcpt.historical,
                 'control_applied': l_rcpt.entity.control_applied,
                 'permission_restored': l_rcpt.permission_restored,
             }
 
     # ------------------------------------------------------------------
-    # Target 8: Resource Handoff & Protected Capacity Release
+    # Target 8 (Handoff Slice): Governed Resource Handoff
+    # (Note: Target 4 artifact/accounting & Target 8 unknown-cleanup reuse
+    #  blocking are explicitly deferred to follow-up slice CT603.)
     # ------------------------------------------------------------------
     def step8_handoff_and_protected_release(self, *, now: int = 45) -> dict:
-        with self._lock:
+        with self._lock, self.trust.frame_scope():
             prop = dhc.seal_record(
                 ops.ProposeHandoffCommand(
                     reference=ref(ops.HANDOFF_OWNER, 'cmd-loop-ho-prop'),

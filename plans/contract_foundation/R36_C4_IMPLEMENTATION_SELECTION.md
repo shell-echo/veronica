@@ -11,8 +11,8 @@
 
 | C4 状态 | 数量 | 口径说明 |
 |---|---:|---|
-| `migrated_r36_core` | 91 | 已在 `spec/contract/source_inputs/*_r36` 中具备独立 r36 核心实现或本地 SQLite 权威存储 |
-| `migrated_r36_partial` | 10 | 已由现行 `*_r36` 模块覆盖基础/核心子集，仍有特定跨 owner 边或后继能力待补齐 |
+| `migrated_r36_core` | 101 | 全部 101 项应迁移/归并候选均已在 `spec/contract/source_inputs/*_r36` 中具备独立 r36 核心实现或本地 SQLite 权威存储 |
+| `migrated_r36_partial` | 0 | **已清零**（全仓 B00–B20 无剩余 `partial` 候选） |
 | `pending_c4_r36_migration` | 0 | 全部 101 项应迁移/归并候选均已映射到规范 `*_r36` 模块，且全仓旧 r34 待升级目录已清零（`0 r34_unique_pending_r36_upgrade`；仍待收口部分 `partial` 跨 owner 边） |
 | `reference_only` | 7 | C1 核定为 `验证参考`，不作为规范 producer，`selected_r36_module` 强制为空 |
 | `excluded` | 2 | C1 核定为 `排除`（`contract_composition_v1`、`proof_history_capacity_v1`），原目录保留只读，`selected_r36_module` 强制为空 |
@@ -37,7 +37,7 @@
 | `B01` | 0 | `lineage_commissioning_r36` | 有限首次安装委任（Lineage/BP03 分库子步）与 Owner-Local 服务账号映射已升级至 r36 规范包（CT596，B01 零旧 r34 待升级） |
 | `B02` | 1（1 选） | `admission_r36` | BP03 `WorkOrderAdmissionStore` 已覆盖（CT581），并已与 `capability_grant_r36` / `execution_lifecycle_r36` 端到端贯通 |
 | `B03` | 3（3 选） | `capability_grant_r36`, `approval_use_r36`, `credential_r36`, `oad_handling_binding_r36` | 核心、OAD 本地处置/payload 绑定与 Credential SQLite 存储已全覆盖（CT597/CT600，B03 零 `partial`/旧 r34） |
-| `B04` | 15（1 选 + 12 归 + 2 验） | `execution_lifecycle_r36`, `workspace_writer_r36` | 核心生命周期/取消/终态已覆盖；父子结果 continuation 与 B15 fence 证据衔接待补齐 |
+| `B04` | 15（1 选 + 12 归 + 2 验） | `execution_lifecycle_r36`, `workspace_writer_r36` | 核心生命周期/取消/终态、父子结果消费与继续矩阵、撤销/暂停、B15 资源围栏、检查点回放与 BP01↔Workspace 桥接已全覆盖（CT614，B04 零 `partial`） |
 | `B05` | 10（1 选 + 9 归） | `context_r36`, `workspace_writer_r36` | Workspace 3 项 + Context/HistoryCut/ParentJointBinding 7 项已全部覆盖（CT589，B05 零 `pending`） |
 | `B06` | 2（1 选 + 1 归） | `memory_r36` | Memory 原事实/source-cut、BP01 ConversationStore 独立 SQLite 存储与 B13 PrivacyAccessDecision 消费已全覆盖（CT608，B06 零 `partial`） |
 | `B07` | 7（6 选 + 1 归） | `capability_governance_r36`, `provider_r36` | `provider_v1` + 5 独立权威存储覆盖 Capability/Offering/Selection/Skill/Transformation/Completion 全部 6 项（CT590，B07 零 `pending`） |

@@ -16,7 +16,7 @@ credential_r36,r36_canonical,B03,3,2,contract_subject_r36;data_handling_r36;evid
 data_handling_r36,r36_canonical,B13,3,1,contract_subject_r36;evidence_trust_r36;observation_r36;shared_store_r36,"r36 B13 DataHandling, PrivacyAccess, DataLifecycle & ExportGovernance SQLite stores (CT587)"
 dispatch_r36,r36_canonical,B09,4,2,contract_subject_r36;data_handling_r36;evidence_trust_r36;shared_store_r36,r36 BP04 Dispatch Reliability knowledge composition & SQLite store (CT601)
 evidence_trust_r36,r36_canonical,B19,7,7,shared_store_r36,"r36 Evidence Trust policy, inline & current verification"
-execution_lifecycle_r36,r36_canonical,B04,1,1,contract_subject_r36;evidence_trust_r36;shared_store_r36,r36 BP01 ExecutionLifecycleStore (WorkOrder/AgentRun lifecycle & control)
+execution_lifecycle_r36,r36_canonical,B04,2,2,contract_subject_r36;evidence_trust_r36;shared_store_r36,"r36 BP01 ExecutionLifecycleStore & continuation/fencing/recovery bridge (CT614)"
 foundation_r36,r36_canonical,B00,1,1,evidence_trust_r36;shared_store_r36,"r36 B00 zero-writer identity, lineage, surface, applicability & composition primitives (CT588)"
 lineage_commissioning_r36,r36_canonical,B01,1,1,contract_subject_r36;data_handling_r36;evidence_trust_r36;shared_store_r36,"r36 B01 LineageCommissioning, Bp03CommissioningSeed & ServiceAccountMapping stores (CT596)"
 memory_r36,r36_canonical,B06,11,10,contract_subject_r36;data_handling_r36;evidence_trust_r36;shared_store_r36,r36 MemoryRecordRevision/MemorySourceCut & BP01 ConversationStore (B13 privacy consumer)
@@ -38,4 +38,4 @@ shared_store_r36,r36_canonical,B00,1,2,,"Shared r36 SQLite transaction, canonica
 technical_accounting_r36,r36_canonical,B11;B12,3,1,contract_subject_r36;evidence_trust_r36;shared_store_r36,r36 BP03R1 Usage/Budget/Settlement stores & BP04 atomic application boundary
 witness_branch_design,r34_superseded_reference,B19,3,2,,r34 Witness branch design relation; superseded by witness_scenario_r36
 witness_scenario_r36,r36_canonical,B19,9,8,evidence_trust_r36;shared_store_r36,r36 native Witness Scenario content/branch relations & BP05 WitnessExecutionStore (CT610)
-workspace_writer_r36,r36_canonical,B04;B05;B14;B15;B16,15,17,approval_use_r36;credential_r36;shared_store_r36,"r36 Workspace merge, ContentSafetyStore, outbox/completion & WorkspaceLeaseStore (CT613)"
+workspace_writer_r36,r36_canonical,B04;B05;B14;B15;B16,16,18,approval_use_r36;credential_r36;shared_store_r36,"r36 Workspace merge, ContentSafetyStore, outbox/completion, WorkspaceLeaseStore & BP01 bridge (CT613/CT614)"

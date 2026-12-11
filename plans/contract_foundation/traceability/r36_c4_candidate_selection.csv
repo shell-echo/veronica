@@ -14,7 +14,7 @@ child_result_consumption_v1,归并,B04,L27,migrated_r36_partial,execution_lifecy
 cleanup_dispatch_v1,归并,B09,C29,migrated_r36_core,resource_cleanup_r36,r36 BP04 CleanupDispatchStore SQLite store
 cleanup_endpoint_v1,归并,B09,C29,migrated_r36_core,resource_cleanup_r36,r36 full-endpoint fence & release proof reconciliation
 compatibility_v1,选用改编,B20,P27,migrated_r36_core,post_freeze_governance_r36,r36 B20 CompatibilityEvolutionStore SQLite store (CT594)
-completion_publication_v1,归并,B16,W28,migrated_r36_partial,workspace_writer_r36,r36 workspace completion outbox & dual-route publication
+completion_publication_v1,归并,B16,W28,migrated_r36_core,operability_reliability_r36;workspace_writer_r36,CT609 BP04 PublicationStore dual-route completion publication & workspace outbox
 composition_v1,选用改编,B00,P26,migrated_r36_core,foundation_r36,r36 B00 explicit cross-owner boundary packet composition (CT588)
 content_safety_v1,选用改编,B14,P27,migrated_r36_core,workspace_writer_r36,r36 ContentSafetyStore SQLite store
 context_guard_v1,归并,B05,L27,migrated_r36_core,context_r36,r36 BP01 ContextHistoryStore B13 DataHandling & lineage guard (CT589)
@@ -74,7 +74,7 @@ protective_intent_v1,归并,B18,L27,migrated_r36_core,observation_r36,r36 B18 pr
 provider_convergence_v1,选用改编,B15,P27,migrated_r36_core,provider_convergence_r36,r36 BP04 ProviderConvergenceStore SQLite store & callback/poll composition (CT601)
 provider_lifecycle_v1,选用改编,B08,P27,migrated_r36_core,provider_r36,r36 Provider lifecycle/activation relations
 provider_v1,选用改编,B07,P27,migrated_r36_core,provider_r36,r36 Provider content/binding/configuration relations
-publication_v1,选用改编,B16,P27,migrated_r36_partial,contract_subject_r36;workspace_writer_r36,r36 BP04 FreezePublicationStore + workspace outbox; generic B16 pending
+publication_v1,选用改编,B16,P27,migrated_r36_core,operability_reliability_r36;contract_subject_r36;workspace_writer_r36,CT609 BP04 PublicationStore generic protected publication + dead-letter/republish + FreezePublicationStore
 recovery_bridge_v1,归并,B15,L27,migrated_r36_partial,provider_convergence_r36,r36 migration convergence observation; full BP01/BP04 bridge pending
 reliability_v1,选用改编,B16,P27,migrated_r36_core,operability_reliability_r36,r36 B16 ReliabilityProfileStore SQLite store (CT593)
 resource_completion_v1,归并,B15,C29,migrated_r36_core,resource_cleanup_r36,r36 BP04 cleanup binding/admission & release reconciliation

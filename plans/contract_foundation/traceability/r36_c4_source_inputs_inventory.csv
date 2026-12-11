@@ -24,7 +24,7 @@ module_lifecycle_r36,r36_canonical,B08,1,1,capability_governance_r36;contract_su
 oad_handling_binding_r36,r36_canonical,B03;B13,2,1,contract_subject_r36;data_handling_r36;evidence_trust_r36;shared_store_r36,"r36 B03/B13 OadLocalDispositionStore & zero-writer payload/OAD/DHD/DCD content binding (CT597)"
 oad_local_disposition,r34_superseded_reference,B03,3,3,,Superseded by oad_handling_binding_r36 (CT597); retained read-only
 observation_r36,r36_canonical,B18,1,1,admission_r36;capability_grant_r36;contract_subject_r36;evidence_trust_r36;execution_lifecycle_r36;shared_store_r36;technical_accounting_r36,"r36 B18 derived-only client execution observation & cut recovery (CT586)"
-operability_reliability_r36,r36_canonical,B15;B16;B17,1,1,contract_subject_r36;data_handling_r36;evidence_trust_r36;shared_store_r36,"r36 B15/B16/B17 ResourceHandoff, ReliabilityProfile, ObservabilityPolicy & PlatformOperability stores (CT593)"
+operability_reliability_r36,r36_canonical,B15;B16;B17,2,2,contract_subject_r36;data_handling_r36;evidence_trust_r36;shared_store_r36,"r36 B15/B16/B17 ResourceHandoff, ReliabilityProfile, ObservabilityPolicy, PlatformOperability & PublicationStore (CT593/CT609)"
 operation_payload_binding,r34_superseded_reference,B03;B13,2,2,,Superseded by oad_handling_binding_r36 (CT597); retained read-only
 post_freeze_governance_r36,r36_canonical,B20,1,1,contract_subject_r36;data_handling_r36;evidence_trust_r36;shared_store_r36,"r36 B20 CompatibilityEvolution, ScenarioEvaluation & ProductionGovernance stores (CT594)"
 projection_classification_binding,r34_superseded_reference,B13,3,2,,Superseded by oad_handling_binding_r36 (CT597); retained read-only

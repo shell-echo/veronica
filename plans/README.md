@@ -1,5 +1,8 @@
 # 实施切片计划索引
 
+[CT594 C4 B20 兼容演进、场景评估与生产治理独立存储（`post_freeze_governance_r36`）](CT594_R36_C4_B20_POST_FREEZE_GOVERNANCE.md)
+`in_progress`（阶段 C/D / B20 补齐，清零全仓 C4 `pending`）。建第 29 个 `r36_canonical` 包 `post_freeze_governance_r36`，按原 owner 分离实现 CompatibilityEvolution/ScenarioEvaluation/ProductionGovernance 3 个独立 SQLite 存储（迁移 B20 最后 3 项旧候选，`pending_c4_r36_migration` 3→0）。
+
 [CT593 C4 B15/B16/B17 资源交接、可靠性 Profile、观测策略与平台可运维存储（`operability_reliability_r36`）](CT593_R36_C4_B15_B16_B17_OPERABILITY_AND_RELIABILITY.md)
 `accepted`（阶段 C/D / B15–B17 补齐）。建第 28 个 `r36_canonical` 包 `operability_reliability_r36`，按原 owner 分离实现 ResourceHandoff/ReliabilityProfile/ObservabilityPolicy/PlatformOperability 4 个独立 SQLite 存储（迁移 B15/B16/B17 剩余全部 4 项旧候选，`pending_c4_r36_migration` 7→3，B15/B16/B17 全部清零）；双版 Python 22/22 OK，独立首审 P1/P2=0/0。
 

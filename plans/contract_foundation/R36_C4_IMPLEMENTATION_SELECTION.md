@@ -11,8 +11,8 @@
 
 | C4 状态 | 数量 | 口径说明 |
 |---|---:|---|
-| `migrated_r36_core` | 70 | 已在 `spec/contract/source_inputs/*_r36` 中具备独立 r36 核心实现或本地 SQLite 权威存储 |
-| `migrated_r36_partial` | 31 | 已由现行 `*_r36` 模块覆盖基础/核心子集，仍有特定跨 owner 边或后继能力待补齐 |
+| `migrated_r36_core` | 72 | 已在 `spec/contract/source_inputs/*_r36` 中具备独立 r36 核心实现或本地 SQLite 权威存储 |
+| `migrated_r36_partial` | 29 | 已由现行 `*_r36` 模块覆盖基础/核心子集，仍有特定跨 owner 边或后继能力待补齐 |
 | `pending_c4_r36_migration` | 0 | 全部 101 项应迁移/归并候选均已映射到规范 `*_r36` 模块，且全仓旧 r34 待升级目录已清零（`0 r34_unique_pending_r36_upgrade`；仍待收口部分 `partial` 跨 owner 边） |
 | `reference_only` | 7 | C1 核定为 `验证参考`，不作为规范 producer，`selected_r36_module` 强制为空 |
 | `excluded` | 2 | C1 核定为 `排除`（`contract_composition_v1`、`proof_history_capacity_v1`），原目录保留只读，`selected_r36_module` 强制为空 |
@@ -42,13 +42,13 @@
 | `B06` | 2（1 选 + 1 归） | `memory_r36` | Memory 原事实/source-cut 已覆盖；Conversation 投影与 B13 隐私消费待补齐 |
 | `B07` | 7（6 选 + 1 归） | `capability_governance_r36`, `provider_r36` | `provider_v1` + 5 独立权威存储覆盖 Capability/Offering/Selection/Skill/Transformation/Completion 全部 6 项（CT590，B07 零 `pending`） |
 | `B08` | 9（5 选 + 3 归 + 1 验） | `module_lifecycle_r36`, `provider_r36`, `contract_subject_r36` | Provider/Module/Skill 生命周期、受限测试准入与零目标冻结消费已全部覆盖（CT591，B08 零 `pending`） |
-| `B09` | 3（1 选 + 2 归） | `resource_cleanup_r36`, `dispatch_r36` | Cleanup 派发与端点已覆盖；`dispatch_r36` 持久化与通用调用尝试待补齐 |
+| `B09` | 3（1 选 + 2 归） | `resource_cleanup_r36`, `dispatch_r36` | Cleanup 派发/端点与 DispatchKnowledgeStore SQLite 存储已全覆盖（CT601，B09 零 `partial`） |
 | `B10` | 1（1 选） | `artifact_eligibility_r36` | BP02 Artifact 资格消费门控已覆盖 |
 | `B11` | 5（4 选 + 1 归） | `technical_accounting_r36` | BP03R1 Usage/Adjustment/Budget/Settlement 全 5 项已覆盖 |
 | `B12` | 2（2 选） | `technical_accounting_r36`, `capacity_r36` | 账本应用边界与 Capacity SQLite 存储已全覆盖（CT600，B12 零 `partial`） |
 | `B13` | 4（4 选） | `data_handling_r36`, `oad_handling_binding_r36` | DataHandling/Privacy/Lifecycle/Export 4 独立 SQLite 存储与 OAD/DHD/DCD 绑定已全覆盖（CT587/CT597，B13 零旧 r34 待升级） |
 | `B14` | 4（4 选） | `artifact_eligibility_r36`, `safety_guards_r36`, `workspace_writer_r36` | Artifact 扫描、Content Safety、Interpretation Safety 与 Skill Safety 全 4 项已覆盖（CT592，B14 零 `pending`） |
-| `B15` | 8（2 选 + 6 归） | `operability_reliability_r36`, `resource_cleanup_r36`, `provider_convergence_r36`, `workspace_writer_r36` | 核心资源清理/释放、Workspace 分配与 ResourceHandoff 已覆盖（CT593，B15 零 `pending`） |
+| `B15` | 8（2 选 + 6 归） | `operability_reliability_r36`, `resource_cleanup_r36`, `provider_convergence_r36`, `workspace_writer_r36` | 核心资源清理/释放、Workspace 分配、ResourceHandoff 与 ProviderConvergenceStore SQLite 存储已覆盖（CT593/CT601，B15 零 `pending`） |
 | `B16` | 3（2 选 + 1 归） | `contract_subject_r36`, `operability_reliability_r36`, `workspace_writer_r36` | 冻结发布流、Workspace outbox 与 ReliabilityProfile 已覆盖（CT593，B16 零 `pending`） |
 | `B17` | 2（2 选） | `operability_reliability_r36` | ObservabilityPolicy 与 PlatformOperability 2 项已全部覆盖（CT593，B17 零 `pending`） |
 | `B18` | 10（10 归） | `observation_r36` | 只派生客户端执行/整树/保护性意图观察与按 cut 恢复已覆盖（CT586，5 core + 5 partial）；跨 owner 富结果负载 cut 待后继 |

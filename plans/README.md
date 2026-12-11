@@ -1,5 +1,8 @@
 # 实施切片计划索引
 
+[CT601 C4 B09 `dispatch_r36` 与 B15 `provider_convergence_r36` 独立 SQLite 权威存储补齐](CT601_R36_C4_DISPATCH_AND_CONVERGENCE_STORES.md)
+`in_progress`（阶段 C/D / 首个闭环直连持久化存储补齐 2/2）。为 `dispatch_r36` 与 `provider_convergence_r36` 补齐独立 SQLite 权威存储与双版回归测试，推进 `dispatch_v1`、`provider_convergence_v1` 至 `migrated_r36_core`（`72 core / 29 partial`）。
+
 [CT600 C4 B03 `credential_r36` 与 B12 `capacity_r36` 独立 SQLite 权威存储补齐](CT600_R36_C4_CREDENTIAL_AND_CAPACITY_STORES.md)
 `accepted`（阶段 C/D / 首个闭环直连持久化存储补齐 1/2）。为 `credential_r36` 与 `capacity_r36` 补齐独立 SQLite 权威存储，推进 `credential_v1`、`capacity_v1` 至 `migrated_r36_core`（`70 core / 31 partial`）；双版 Python 69/69 OK，独立首审 **P1/P2=0/0**。
 

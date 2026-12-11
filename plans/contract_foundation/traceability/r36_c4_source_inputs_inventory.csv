@@ -14,7 +14,7 @@ contract_closure_r36,r36_canonical,B19,3,3,contract_subject_r36;shared_store_r36
 contract_subject_r36,r36_canonical,B08;B16;B19;B20,25,26,evidence_trust_r36;shared_store_r36;witness_scenario_r36,"r36 ContractSubject, ArtifactResult, KernelFreeze decision/revocation/publication"
 credential_r36,r36_canonical,B03,3,2,contract_subject_r36;data_handling_r36;evidence_trust_r36;shared_store_r36,r36 BP03 Credential grant/use composition & SQLite store (CT600)
 data_handling_r36,r36_canonical,B13,3,1,contract_subject_r36;evidence_trust_r36;observation_r36;shared_store_r36,"r36 B13 DataHandling, PrivacyAccess, DataLifecycle & ExportGovernance SQLite stores (CT587)"
-dispatch_r36,r36_canonical,B09,3,1,,r36 BP04 Dispatch Reliability knowledge composition
+dispatch_r36,r36_canonical,B09,4,2,contract_subject_r36;data_handling_r36;evidence_trust_r36;shared_store_r36,r36 BP04 Dispatch Reliability knowledge composition & SQLite store (CT601)
 evidence_trust_r36,r36_canonical,B19,7,7,shared_store_r36,"r36 Evidence Trust policy, inline & current verification"
 execution_lifecycle_r36,r36_canonical,B04,1,1,contract_subject_r36;evidence_trust_r36;shared_store_r36,r36 BP01 ExecutionLifecycleStore (WorkOrder/AgentRun lifecycle & control)
 foundation_r36,r36_canonical,B00,1,1,evidence_trust_r36;shared_store_r36,"r36 B00 zero-writer identity, lineage, surface, applicability & composition primitives (CT588)"
@@ -28,7 +28,7 @@ operability_reliability_r36,r36_canonical,B15;B16;B17,1,1,contract_subject_r36;d
 operation_payload_binding,r34_superseded_reference,B03;B13,2,2,,Superseded by oad_handling_binding_r36 (CT597); retained read-only
 post_freeze_governance_r36,r36_canonical,B20,1,1,contract_subject_r36;data_handling_r36;evidence_trust_r36;shared_store_r36,"r36 B20 CompatibilityEvolution, ScenarioEvaluation & ProductionGovernance stores (CT594)"
 projection_classification_binding,r34_superseded_reference,B13,3,2,,Superseded by oad_handling_binding_r36 (CT597); retained read-only
-provider_convergence_r36,r36_canonical,B15,3,1,,r36 BP04 Provider callback/poll convergence composition
+provider_convergence_r36,r36_canonical,B15,4,2,contract_subject_r36;data_handling_r36;evidence_trust_r36;shared_store_r36,r36 BP04 Provider callback/poll convergence composition & SQLite store (CT601)
 provider_r36,r36_canonical,B07;B08,20,19,shared_store_r36,r36 Provider Definition/Binding/Configuration & lifecycle relations
 resource_cleanup_r36,r36_canonical,B09;B15,1,1,contract_subject_r36;evidence_trust_r36;technical_accounting_r36,r36 BP04 ResourceLifecycleCleanupStore & CleanupDispatchStore
 safety_guards_r36,r36_canonical,B14,1,1,capability_governance_r36;contract_subject_r36;data_handling_r36;evidence_trust_r36;shared_store_r36,"r36 B14 ContentInterpretationSafetyStore & SkillSafetyStore SQLite stores (CT592)"

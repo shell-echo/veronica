@@ -1,6 +1,6 @@
 # CT615 GitHub Actions 双版 Python CI、无 `.git` 部署包生成/验真 CLI（`verify-deploy-bundle`）与原型部署手册
 
-`in_progress`（阶段 AP00→持续集成与可部署原型打包验证，非正式 Gate/部署资格/生产批准声明）。承接已合入 `main`（`8f731988`）的 [CT614](CT614_B04_EXECUTION_CONTINUATION_AND_WORKSPACE_BRIDGE_CORE.md)，补齐三项关键工程交付能力：① 仓库根 `.github/workflows/veronica-ci.yml`（CPython 3.9 & 3.13 矩阵自动执行 `git diff --check`、C4 完整性、集成测试与无 `.git` 可复现验证）；② 零未锁第三方依赖的 `src/veronica/deployment_bundle.py` 与 CLI `veronica verify-deploy-bundle`（生成自包含无 `.git` 部署包与防篡改 `deployment_manifest.json`，并在隔离目录内启动真实子进程 HTTP 服务验证 `/health`、全 8 靶 17 SQLite 库及 `SIGTERM` 重启幂等）；③ `docs/DEPLOYMENT_PROTOTYPE.md` 运维部署与验收边界说明。
+`accepted`（阶段 AP00→持续集成与可部署原型打包验证，非正式 Gate/部署资格/生产批准声明）。承接已合入 `main`（`8f731988`）的 [CT614](CT614_B04_EXECUTION_CONTINUATION_AND_WORKSPACE_BRIDGE_CORE.md)，补齐三项关键工程交付能力：① 仓库根 `.github/workflows/veronica-ci.yml`（CPython 3.9 & 3.13 矩阵自动执行 `git diff --check`、C4 完整性、集成测试与无 `.git` 可复现验证）；② 零未锁第三方依赖的 `src/veronica/deployment_bundle.py` 与 CLI `veronica verify-deploy-bundle`（生成自包含无 `.git` 部署包与防篡改 `deployment_manifest.json`，并在隔离目录内启动真实子进程 HTTP 服务验证 `/health`、全 8 靶 17 SQLite 库及 `SIGTERM` 重启幂等）；③ `docs/DEPLOYMENT_PROTOTYPE.md` 运维部署与验收边界说明。
 
 ## 范围与权威
 
@@ -37,7 +37,12 @@
 
 ## 验证结果与独立审查
 
-- 待执行。
+- **双版本 Python 测试**：
+  - 全套集成与 C4 完整性回归（`test_deployment_bundle`、`test_first_loop_8_targets`、`test_evidence_harness`、`test_concurrency_and_fault_injection`、`test_reproducible_no_git`、`shared_store_r36.test_c4_selection_integrity`）：CPython `3.9.6`（22/22 OK）与 `3.13.16`（22/22 OK）双绿；
+  - 复审修复后重跑（`test_deployment_bundle` + `test_first_loop_8_targets` 含 AST 零测试导入守卫）：CPython `3.9.6`（7/7 OK）与 `3.13.16`（7/7 OK）双绿，且跨 Python 版本/跨目录 `source_tree_digest` 与 `manifest_digest` 逐字节一致，`git diff --check` 零告警。
+- **独立只读审查**（未参与修改的独立 reviewer）：
+  - 初审精确候选提交 `fa6c8cff` 发现 `0 P1 / 3 P2 / 2 P3`（P2-1：`output_dir` 嵌套在 `repo_root` 内防呆拒收；P2-2：全树等集比对拦截额外未受管文件与嵌套 `.git`；P2-3：`_run_http_smoke` 对 17 库、`SIGTERM` 退出码 `0` 与非空 `observation_digest` fail-closed 校验；P3-1/P3-2：健康轮询防忙等与负向安全用例补齐）；
+  - 全部修复提交至精确候选 `8191c17a` 后复审结论：**`P1 = 0, P2 = 0, P3 = 0`（0/0/0 通过）**。
 
 ## 偏差与剩余风险
 

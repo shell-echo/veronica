@@ -1,7 +1,7 @@
 # 实施切片计划索引
 
 [CT615 GitHub Actions 双版 Python CI、无 `.git` 部署包生成/验真 CLI（`verify-deploy-bundle`）与原型部署手册](CT615_CI_PACKAGING_AND_DEPLOY_BUNDLE.md)
-`in_progress`（阶段 AP00→持续集成与可部署原型打包验证，非正式 Gate/部署资格/生产批准声明）。新增 `.github/workflows/veronica-ci.yml`、`src/veronica/deployment_bundle.py`、`veronica verify-deploy-bundle` CLI、双版集成测试与 `docs/DEPLOYMENT_PROTOTYPE.md`。
+`accepted`（阶段 AP00→持续集成与可部署原型打包验证，非正式 Gate/部署资格/生产批准声明）。新增 `.github/workflows/veronica-ci.yml`（Python 3.9/3.13 双版零 `pip install` 矩阵）、`src/veronica/deployment_bundle.py`、`veronica verify-deploy-bundle` CLI（全树等集防篡改、防 `PYTHONPATH` 劫持、真实子进程 HTTP + 17 SQLite 库 + `SIGTERM` 重启验证）、双版集成测试与 `docs/DEPLOYMENT_PROTOTYPE.md`；双版 Python 全绿，独立终审 **0/0/0**。
 
 [CT614 B04 最后 10 项 `partial` → `core` 收口（达成 101/101 全仓 C4 零 `partial`）与全 31 包 C6 基线刷新](CT614_B04_EXECUTION_CONTINUATION_AND_WORKSPACE_BRIDGE_CORE.md)
 `accepted`（阶段 C/D `partial → core` 全仓收口与 C6 基线刷新，非正式 Gate/冻结声明）。在 `execution_lifecycle_r36` 新增 `continuation_bridge.py`、在 `workspace_writer_r36` 新增 `execution_bridge.py`，将全仓最后 10 项 B04 `partial` 推进至 `migrated_r36_core`（达成全仓 C4 **`101 core / 0 partial / 0 pending`** 零 `partial` 里程碑）；双版 Python 全绿，独立终审 **0/0/0**，并刷新全 31 包 C6 基线至 **31/31 `passed`（1,355/1,355 全绿）**。

@@ -1,7 +1,7 @@
 # 实施切片计划索引
 
 [CT605 49 项 r36 新要求与全 8 靶机器可执行证据采集器（`evidence_harness.py` + `veronica verify-evidence`）](CT605_AP00_EVIDENCE_HARNESS_AND_49_REQ_RUNNER.md)
-`in_progress`（阶段 AP00→C7/目标环境证据采集准备）。新增 `src/veronica/evidence_harness.py` 与 `veronica verify-evidence` CLI，机器解析并核验全部 49 项 r36 新要求（97 处映射测试路径）与全 8 靶 17 库实时闭环，生成确定性证据包并严守诚实负向成熟度边界。
+`accepted`（阶段 AP00→C7/目标环境证据采集准备，非正式 Gate 声明）。新增 `src/veronica/evidence_harness.py` 与 `veronica verify-evidence` CLI，机器核验全部 49 项 r36 新要求（97 处路径 / **48/48 唯一测试模块在核准工具链下全绿**）与全 8 靶 17 库实时闭环，输出确定性 `bundle_digest` 并固化全部诚实负向成熟度标志；双版 Python 9/9 OK，独立首审 **P1=0, P2=0, P3=3**。
 
 [CT604 运行时去测试耦合硬化、专用 `cleanup-unknown-blocks-reuse` 分支与标准库 `pyproject.toml` 打包准备](CT604_AP00_RUNTIME_HARDENING_AND_PACKAGING.md)
 `accepted`（阶段 AP00→首个可运行闭环原型工程硬化，非正式 Gate 声明）。彻底解耦 `src/veronica/` 对 `test_*`/`unittest` 模块依赖（AST 守卫验证），补齐 Target 8 `cleanup_unknown` 专用 `cleanup-unknown-blocks-reuse` 分支与 `bp03r3_artifact_scan.sqlite` 命名对齐，建立零未锁第三方依赖 `pyproject.toml`；双版 Python 4/4 + 19/19 回归 OK，独立首审 **P1=0, P2=0, P3=2**。

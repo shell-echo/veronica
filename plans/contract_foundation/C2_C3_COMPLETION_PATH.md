@@ -1,5 +1,8 @@
 # C2/C3当前收口路径
 
+[CT605 49 项 r36 新要求与全 8 靶机器可执行证据采集器（`evidence_harness.py` + `veronica verify-evidence`）](../CT605_AP00_EVIDENCE_HARNESS_AND_49_REQ_RUNNER.md)
+`accepted`（阶段 AP00→C7/目标环境证据采集准备，非正式 Gate 声明）。交付零未锁第三方依赖、零 `test_*`/`unittest` 导入的 `src/veronica/evidence_harness.py` 与 `veronica verify-evidence` CLI 子命令：机器解析并校验 `R36_49_REQUIREMENTS_COVERAGE_MAP.md` 全部 **49 项 r36 新增架构要求**（`M1–M7`/`P1–P7`/`A1–A15`/`S1–S20`，97 处路径 / 48 个唯一测试模块，防路径穿越/符号链接逃逸），端到端执行 `FirstLoopPlatformRuntime` 全 8 靶（17 独立 SQLite 库 + 跨租户拒绝 + `cleanup-unknown-blocks-reuse` + `frame_scope` 零泄漏），产出确定性 `bundle_digest` 并固化 7 项诚实负向成熟度标志；双版 Python（3.9.6 / 3.13.16）9/9 集成测试全绿（含升级为 `rglob('*.py')` 的 AST 守卫），核准工具链 `tools/contract/.venv` 实跑全量 `verify-evidence --run-contract-tests` 达成 **48/48 唯一测试模块全绿（0 失败）**；独立首审 **P1=0, P2=0, P3=3**。
+
 [CT604 运行时去测试耦合硬化、专用 `cleanup-unknown-blocks-reuse` 分支与标准库 `pyproject.toml` 打包准备](../CT604_AP00_RUNTIME_HARDENING_AND_PACKAGING.md)
 `accepted`（阶段 AP00→首个可运行闭环原型工程硬化，非正式 Gate 声明）。在 `src/veronica/trust_runtime.py` 与 `src/veronica/first_loop_runtime.py` 彻底移除全部 `test_*` 与 `unittest` 导入（直接基于 `evidence_trust_r36` 正式非测试模块构造真实 HMAC-SHA256 `VerificationFrame` 并经 `frame_scope()` 零泄漏回收，新增 AST 静态守卫断言零测试导入）；Target 8 在 `timeout` 观测后显式 `reconcile_cleanup(outcome='unknown')` 推进至 `cleanup_unknown` 态，精准触发 `cleanup-unknown-blocks-reuse` 专用守卫并支持 `physical_succeeded` 后恢复放行至 `reused`；扫描存储对齐为 `bp03r3_artifact_scan.sqlite`；仓库根新增零未锁第三方依赖的 PEP 621 `pyproject.toml`（`dependencies = []`、`veronica = "veronica.cli:main"`）；双版 Python 4/4 集成测试 + 19/19 核心回归全绿，独立首审 **P1=0, P2=0, P3=2**。至此 AP00 本地可运行原型工程面全部闭环，后续进入待仓库所有者审定/授权的正式 C7 `ContractArtifactGate`、`ApplicationDependencyLockGate` 与目标环境实证路径（见 [AP00_APPLICATION_PLANNING.md](AP00_APPLICATION_PLANNING.md)）。
 

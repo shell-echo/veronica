@@ -1,5 +1,8 @@
 # C2/C3当前收口路径
 
+[CT600 C4 B03 `credential_r36` 与 B12 `capacity_r36` 独立 SQLite 权威存储补齐](../CT600_R36_C4_CREDENTIAL_AND_CAPACITY_STORES.md)
+`accepted`（阶段 C/D / 首个闭环直连持久化存储补齐 1/2）。为 `credential_r36`（`CredentialGrantStore`，BP03 Credential Authority，支持 `issue`/`reserve`/`resolve`/`reconcile_unknown`/`revoke`、隔离态防再预留、零密钥明文）与 `capacity_r36`（`CapacityReservationStore`，BP04 Capacity Authority，支持原子扣减与持久 `denied`、撤销/过期保留额度直至受保护 `release` 归还）补齐独立 SQLite 权威存储，推进 `credential_v1`、`capacity_v1` 至 `migrated_r36_core`（总账 `70 core / 31 partial / 0 pending`）；双版 Python 69/69 OK，独立首审 P1/P2=0/0。下一步推进 **CT601（为 `dispatch_r36` 与 `provider_convergence_r36` 补齐独立 SQLite 权威存储）**，随后按已获批 AP00 方案 A 进入首个真实多进程可运行业务闭环实施。
+
 [CT599 r36 49 项新增架构要求映射总账与 AP00 Application Repository 规划](../CT599_R36_49_REQUIREMENTS_MAP_AND_AP00_PLANNING.md)
 `accepted`（阶段 D→AP00 规划衔接）。产出 [R36_49_REQUIREMENTS_COVERAGE_MAP.md](R36_49_REQUIREMENTS_COVERAGE_MAP.md)（逐条映射 `M1–M7`/`P1–P7`/`A1–A15`/`S1–S20` 共 49 项至 31 个规范包的 97 处已全绿本地单测，并逐条列明目标环境执行缺口，严守 `not_executed` 口径）与 [AP00_APPLICATION_PLANNING.md](AP00_APPLICATION_PLANNING.md)（按 `AGENTS.md` 与 `CONTRACT_CLOSEOUT.md` 完成三技术栈对比、拟议 `src/veronica/` 独立 owner 分库布局、首个可运行闭环 8 项靶子真实服务拓扑、最小候选依赖预审表与 3 项待仓库所有者决策/授权清单，不伪造 passed lock）。下一步等待仓库所有者审定 AP00 规划与正式 C7 `ContractArtifactGate` 签发/目标环境路径，或按授权进入正式依赖锁与首个业务闭环实施。
 

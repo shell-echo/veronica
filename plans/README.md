@@ -1,5 +1,8 @@
 # 实施切片计划索引
 
+[CT599 r36 49 项新增架构要求映射总账与 AP00 Application Repository 规划](CT599_R36_49_REQUIREMENTS_MAP_AND_AP00_PLANNING.md)
+`accepted`（阶段 D→AP00 规划衔接）。产出 49 项 r36 新增架构要求逐条契约覆盖映射（49/49 ID、97 处测试路径实查存在，全部保持 `not_executed`）与 `AP00_APPLICATION_PLANNING.md`（技术栈对比、首个闭环 8 项靶子真实服务拓扑、候选依赖预审与待决授权清单，不伪造 passed lock）。
+
 [CT598 恢复核准本地工具链并达成全 31 个 `r36_canonical` 包 C6 零失败零阻塞基线](CT598_R36_C6_C7_31_PACKAGE_FULL_PASS_BASELINE.md)
 `accepted`（阶段 D / C6 全绿收口里程碑）。在 Darwin arm64 恢复仓库核准的 `tools/contract/.venv` 并实跑全部 31 包同版本 C6/C7 基线：达成 **31/31 `passed`（1,325/1,325 项全绿）/ 0 `failed` / 0 `blocked`**，`conformance_overall_status='passed'`，C7 显式阻断降至 **3 项**（本地技术阻断 100% 清零）。
 

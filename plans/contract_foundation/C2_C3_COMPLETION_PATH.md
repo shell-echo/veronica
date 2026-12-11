@@ -1,5 +1,8 @@
 # C2/C3当前收口路径
 
+[CT599 r36 49 项新增架构要求映射总账与 AP00 Application Repository 规划](../CT599_R36_49_REQUIREMENTS_MAP_AND_AP00_PLANNING.md)
+`accepted`（阶段 D→AP00 规划衔接）。产出 [R36_49_REQUIREMENTS_COVERAGE_MAP.md](R36_49_REQUIREMENTS_COVERAGE_MAP.md)（逐条映射 `M1–M7`/`P1–P7`/`A1–A15`/`S1–S20` 共 49 项至 31 个规范包的 97 处已全绿本地单测，并逐条列明目标环境执行缺口，严守 `not_executed` 口径）与 [AP00_APPLICATION_PLANNING.md](AP00_APPLICATION_PLANNING.md)（按 `AGENTS.md` 与 `CONTRACT_CLOSEOUT.md` 完成三技术栈对比、拟议 `src/veronica/` 独立 owner 分库布局、首个可运行闭环 8 项靶子真实服务拓扑、最小候选依赖预审表与 3 项待仓库所有者决策/授权清单，不伪造 passed lock）。下一步等待仓库所有者审定 AP00 规划与正式 C7 `ContractArtifactGate` 签发/目标环境路径，或按授权进入正式依赖锁与首个业务闭环实施。
+
 [CT598 恢复核准本地工具链并达成全 31 个 `r36_canonical` 包 C6 零失败零阻塞基线](../CT598_R36_C6_C7_31_PACKAGE_FULL_PASS_BASELINE.md)
 `accepted`（阶段 D / C6 全绿收口里程碑）。按 `tools/contract/README.md` 在 Darwin arm64 恢复仓库核准且全量 SHA256 锁定的 `tools/contract/.venv`（CPython `3.13.16` + 8 个核准 wheel），实跑全部 **31 个 `r36_canonical` 包** 同版本 C6 并发分片 Conformance 与 C7 预检（耗时 `334.87s`）：达成 **31/31 `passed`（1,325/1,325 项全绿）/ 0 `failed` / 0 `blocked_host_dependency`**，`conformance_overall_status = 'passed'`（`memory_r36` 105/105、`witness_scenario_r36` 140/140 全绿），C7 显式阻断由 4 项降至 **3 项**（本地技术与代码阻断 100% 清零），刷新 [R36_C6_C7_PREFLIGHT_BASELINE.md](R36_C6_C7_PREFLIGHT_BASELINE.md)。下一步进入 **CT599（49 项 r36 新增架构要求执行矩阵与首个真实业务闭环 / Application AP00 预备）**。
 

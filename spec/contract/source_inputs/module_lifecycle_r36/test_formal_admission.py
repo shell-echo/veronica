@@ -156,24 +156,25 @@ class FormalAdmissionStoreTest(unittest.TestCase):
         mod_base = _ref('BP02 Module Registry', 'mod-base')
         mod_app = _ref('BP02 Module Registry', 'mod-app')
 
-        # Self-dependency rejected fail-closed
-        bad_self = dhc.seal_record(
-            fa.IssueFormalAdmissionCommand(
-                reference=_ref(fa.FORMAL_ADMISSION_OWNER, 'cmd-self-dep'),
-                scope=self.scope, authority=self.authority, lineage=self.lineage,
-                admission_identity='adm-self', module_ref=mod_base,
-                kernel_freeze_ref=self.freeze_ref, gate_decision_ref=self.gate_ref,
-                dependency_refs=(mod_base,), outcome='admitted',
-                valid_from=10, expires_at=100, reason='self', request='req-self', issued_at=20,
-            ),
-            fa.FORMAL_ADMISSION_FORMAT,
-        )
-        as_, fs_ = self.auth_pair(bad_self, fa.ISSUE_ADMISSION_PURPOSE, now=20)
-        with self.assertRaisesRegex(ValueError, 'formal-admission-command-scope'):
-            self.store.issue_formal_admission(
-                selected=bad_self, observed=bad_self, authorization=as_, auth_frame=fs_,
-                lineage_ref=self.lineage.principal, now=20, verify=self.verify,
+        # Self-dependency & duplicate dependency rejected fail-closed
+        for bad_deps, req_tag in (((mod_base,), 'self'), ((mod_app, mod_app), 'dup')):
+            bad_cmd = dhc.seal_record(
+                fa.IssueFormalAdmissionCommand(
+                    reference=_ref(fa.FORMAL_ADMISSION_OWNER, f'cmd-{req_tag}-dep'),
+                    scope=self.scope, authority=self.authority, lineage=self.lineage,
+                    admission_identity=f'adm-{req_tag}', module_ref=mod_base,
+                    kernel_freeze_ref=self.freeze_ref, gate_decision_ref=self.gate_ref,
+                    dependency_refs=bad_deps, outcome='admitted',
+                    valid_from=10, expires_at=100, reason=req_tag, request=f'req-{req_tag}', issued_at=20,
+                ),
+                fa.FORMAL_ADMISSION_FORMAT,
             )
+            as_, fs_ = self.auth_pair(bad_cmd, fa.ISSUE_ADMISSION_PURPOSE, now=20)
+            with self.assertRaisesRegex(ValueError, 'formal-admission-command-scope'):
+                self.store.issue_formal_admission(
+                    selected=bad_cmd, observed=bad_cmd, authorization=as_, auth_frame=fs_,
+                    lineage_ref=self.lineage.principal, now=20, verify=self.verify,
+                )
 
         # Rejected / unresolved outcomes cannot transition to active
         for bad_out in ('rejected', 'unresolved'):
@@ -220,13 +221,27 @@ class FormalAdmissionStoreTest(unittest.TestCase):
                 lineage=self.lineage, now=25,
             )
 
-        # 2. verify_formal_lifecycle_consumption
+        # Malformed outcome/state combination (outcome='admitted', state='rejected') rejected fail-closed
+        malformed_rec = dhc.seal_record(replace(r_app.entity, state='rejected'), fa.FORMAL_ADMISSION_FORMAT)
+        with self.assertRaisesRegex(ValueError, 'formal-admission-record-invalid'):
+            fa.verify_formal_admission_consumption(
+                malformed_rec, expected_module_ref=mod_app, expected_freeze_ref=self.freeze_ref,
+                lineage=self.lineage, now=25,
+            )
+
+        # 2. verify_formal_lifecycle_consumption (including invalid required_states element check)
         c2 = fa.verify_formal_lifecycle_consumption(r_app.entity, lineage=self.lineage, now=25)
         self.assertTrue(c2['consumable'])
         with self.assertRaisesRegex(ValueError, 'formal-lifecycle-window-inactive'):
             fa.verify_formal_lifecycle_consumption(r_app.entity, lineage=self.lineage, now=100)
+        with self.assertRaisesRegex(ValueError, 'formal-lifecycle-consume-input'):
+            fa.verify_formal_lifecycle_consumption(r_app.entity, required_states=('bogus',), lineage=self.lineage, now=25)
 
-        # 3. verify_formal_activation_set_consumption: closed acyclic set succeeds
+        # 3. verify_formal_activation_set_consumption: empty / duplicate module fail closed; closed acyclic set succeeds
+        with self.assertRaisesRegex(ValueError, 'formal-activation-set-empty'):
+            fa.verify_formal_activation_set_consumption((), lineage=self.lineage, now=25)
+        with self.assertRaisesRegex(ValueError, 'formal-activation-set-duplicate-module'):
+            fa.verify_formal_activation_set_consumption((r_base.entity, r_base.entity), lineage=self.lineage, now=25)
         aset = fa.verify_formal_activation_set_consumption((r_base.entity, r_app.entity), lineage=self.lineage, now=25)
         self.assertTrue(aset['activation_set_valid'])
         self.assertEqual(aset['module_identities'], ('mod-app', 'mod-base'))
@@ -289,7 +304,24 @@ class FormalAdmissionStoreTest(unittest.TestCase):
                 lineage=self.lineage, now=25,
             )
 
-        # Replay returns historical=True; conflict & cross-lineage_ref fail closed
+        # Terminal revoked cannot reactivate
+        c_react = dhc.seal_record(
+            fa.TransitionFormalLifecycleCommand(
+                reference=_ref(fa.FORMAL_ADMISSION_OWNER, 'cmd-react-app'),
+                scope=self.scope, authority=self.authority, lineage=self.lineage,
+                admission_identity='adm-app', expected_previous=r_rev.entity.reference,
+                target_state='active', reason='try-reactivate', request='req-react-app', issued_at=24,
+            ),
+            fa.FORMAL_ADMISSION_FORMAT,
+        )
+        areact, freact = self.auth_pair(c_react, fa.TRANSITION_LIFECYCLE_PURPOSE, now=24)
+        with self.assertRaisesRegex(ValueError, 'formal-admission-invalid-transition'):
+            self.store.transition_formal_lifecycle(
+                selected=c_react, observed=c_react, authorization=areact, auth_frame=freact,
+                lineage_ref=self.lineage.principal, now=24, verify=self.verify,
+            )
+
+        # Replay returns historical=True; conflict, time regression, tampered frame & cross-lineage_ref fail closed
         self.assertEqual(
             self.store.transition_formal_lifecycle(
                 selected=c_rev, observed=c_rev, authorization=ar, auth_frame=fr,
@@ -297,6 +329,42 @@ class FormalAdmissionStoreTest(unittest.TestCase):
             ),
             replace(r_rev, historical=True),
         )
+        c_conf = dhc.seal_record(
+            fa.TransitionFormalLifecycleCommand(
+                reference=_ref(fa.FORMAL_ADMISSION_OWNER, 'cmd-rev-conf'),
+                scope=self.scope, authority=self.authority, lineage=self.lineage,
+                admission_identity='adm-app', expected_previous=r_dep.entity.reference,
+                target_state='revoked', reason='other-reason', request='req-rev-app', issued_at=24,
+            ),
+            fa.FORMAL_ADMISSION_FORMAT,
+        )
+        aconf, fconf = self.auth_pair(c_conf, fa.TRANSITION_LIFECYCLE_PURPOSE, now=24)
+        with self.assertRaisesRegex(ValueError, 'formal-admission-request-conflict'):
+            self.store.transition_formal_lifecycle(
+                selected=c_conf, observed=c_conf, authorization=aconf, auth_frame=fconf,
+                lineage_ref=self.lineage.principal, now=24, verify=self.verify,
+            )
+        c_past = dhc.seal_record(
+            fa.TransitionFormalLifecycleCommand(
+                reference=_ref(fa.FORMAL_ADMISSION_OWNER, 'cmd-rev-past'),
+                scope=self.scope, authority=self.authority, lineage=self.lineage,
+                admission_identity='adm-base', expected_previous=r_base.entity.reference,
+                target_state='deprecated', reason='past', request='req-rev-past', issued_at=23,
+            ),
+            fa.FORMAL_ADMISSION_FORMAT,
+        )
+        apast, fpast = self.auth_pair(c_past, fa.TRANSITION_LIFECYCLE_PURPOSE, now=24)
+        with self.assertRaisesRegex(ValueError, 'formal-admission-time-regression'):
+            self.store.transition_formal_lifecycle(
+                selected=c_past, observed=c_past, authorization=apast, auth_frame=fpast,
+                lineage_ref=self.lineage.principal, now=24, verify=self.verify,
+            )
+        bad_tag = bytes([fr.tag[0] ^ 0xFF]) + fr.tag[1:]
+        with self.assertRaisesRegex(ValueError, 'evidence-proof-unverified'):
+            self.store.transition_formal_lifecycle(
+                selected=c_rev, observed=c_rev, authorization=ar, auth_frame=replace(fr, tag=bad_tag),
+                lineage_ref=self.lineage.principal, now=24, verify=self.verify,
+            )
         with self.assertRaisesRegex(ValueError, 'formal-admission-lineage-mismatch'):
             self.store.transition_formal_lifecycle(
                 selected=c_rev, observed=c_rev, authorization=ar, auth_frame=fr,

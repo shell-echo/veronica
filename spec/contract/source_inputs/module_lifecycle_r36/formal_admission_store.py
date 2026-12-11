@@ -157,6 +157,10 @@ def formal_admission_record_valid(record) -> bool:
         and record.outcome in ADMISSION_OUTCOMES
         and type(record.state) is str
         and record.state in ALL_STATES
+        and (
+            (record.outcome == 'admitted' and record.state in ('admitted', 'active', 'deprecated', 'revoked'))
+            or (record.outcome in ('rejected', 'unresolved') and record.state == record.outcome and record.previous_ref is None)
+        )
         and _window(record.valid_from, record.expires_at)
         and _token(record.last_reason)
         and (record.previous_ref is None or owner_ref(record.previous_ref, FORMAL_ADMISSION_OWNER))
@@ -284,7 +288,7 @@ def verify_formal_admission_consumption(
     _require(record.module_ref == expected_module_ref, 'formal-admission-module-mismatch')
     _require(record.kernel_freeze_ref == expected_freeze_ref, 'formal-admission-freeze-mismatch')
     _require(record.outcome == 'admitted', 'formal-admission-not-admitted')
-    _require(record.state != 'revoked', 'formal-admission-revoked')
+    _require(record.state in ('admitted', 'active', 'deprecated'), 'formal-admission-revoked')
     _require(window_active(record.valid_from, record.expires_at, now), 'formal-admission-window-inactive')
     return {
         'admitted': True,
@@ -304,8 +308,12 @@ def verify_formal_lifecycle_consumption(
     now: int,
 ) -> dict:
     """Zero-writer guard for `formal_lifecycle_consumption_v1`."""
-    _require(_tick(now) and lineage_valid(lineage) and type(required_states) is tuple and len(required_states) > 0,
-             'formal-lifecycle-consume-input')
+    _require(
+        _tick(now) and lineage_valid(lineage)
+        and type(required_states) is tuple and len(required_states) > 0
+        and all(type(s) is str and s in ALL_STATES for s in required_states),
+        'formal-lifecycle-consume-input',
+    )
     _require(formal_admission_record_valid(record), 'formal-lifecycle-record-invalid')
     _require(record.lineage == lineage, 'formal-lifecycle-lineage-mismatch')
     _require(record.outcome == 'admitted', 'formal-lifecycle-not-admitted')

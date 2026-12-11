@@ -4,6 +4,7 @@ approval_use_r36,r36_canonical,B03,11,10,shared_store_r36,BP03 Operation Authori
 artifact_eligibility_r36,r36_canonical,B10;B14,1,1,contract_subject_r36;evidence_trust_r36;technical_accounting_r36,BP03R3 ArtifactScanStore & BP02 ArtifactEligibilityStore
 assessment_environment,r34_superseded_reference,B19,4,7,,Superseded by assessment_environment_r36; retained read-only
 assessment_environment_r36,r36_canonical,B19,8,9,evidence_trust_r36;shared_store_r36,r36 assessment environment declaration & current read comparisons
+capability_governance_r36,r36_canonical,B07,2,1,contract_subject_r36;data_handling_r36;evidence_trust_r36;shared_store_r36,"r36 B07 Capability, Transformation, Offering, Selection & Completion stores (CT590)"
 capability_grant,r34_superseded_reference,B03,15,17,,r34 exact-reference Grant reader; superseded by capability_grant_r36
 capability_grant_r36,r36_canonical,B03,1,1,contract_subject_r36;evidence_trust_r36;technical_accounting_r36,r36 BP03 TwoTierGrantStore (WorkOrder -> AgentRun contraction & revocation)
 capacity_r36,r36_canonical,B12,3,1,,r36 BP04 Capacity admission & reservation composition

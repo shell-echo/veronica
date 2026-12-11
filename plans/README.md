@@ -1,5 +1,8 @@
 # 实施切片计划索引
 
+[CT590 C4 B07 Capability/Offering/Selection/Skill/Transformation 规范治理存储（`capability_governance_r36`）](CT590_R36_C4_B07_CAPABILITY_OFFERING_SELECTION_SKILL_TRANSFORMATION.md)
+`in_progress`（阶段 C/D / B07 补齐）。建第 25 个 `r36_canonical` 包 `capability_governance_r36`，按原 owner 分离实现 5 个独立 SQLite 存储（迁移 B07 剩余全部 6 项旧候选，`pending_c4_r36_migration` 18→12）。
+
 [CT589 C4 B05 Context 修订、History Cut 发行与父子联合源绑定存储（`context_r36`）](CT589_R36_C4_B05_CONTEXT_AND_HISTORY_CUT_STORE.md)
 `accepted`（阶段 C/D / B05 补齐）。建第 24 个 `r36_canonical` 包 `context_r36`，在 `BP01 Context Authority` 边界下实现 HistoryCut/ContextRevision/ParentJointBinding 本地 SQLite 存储与 B13 DataHandling 门控（迁移 B05 剩余 7 项旧候选，`pending_c4_r36_migration` 25→18，B05 清零）；双版 Python 27/27 OK，独立终审 0/0/0。
 

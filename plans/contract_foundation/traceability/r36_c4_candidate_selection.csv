@@ -7,8 +7,8 @@ artifact_scan_v1,选用改编,B14,P27,migrated_r36_core,artifact_eligibility_r36
 artifact_v1,选用改编,B10,P27,migrated_r36_core,artifact_eligibility_r36,r36 BP02 ArtifactEligibilityStore SQLite store
 authorization_v1,选用改编,B03,P27,migrated_r36_core,capability_grant_r36;approval_use_r36,r36 two-tier CapabilityGrant + OAD/approval-use allocation
 budget_v1,选用改编,B11,P27,migrated_r36_core,technical_accounting_r36,r36 BP03R1 BudgetAccountingStore SQLite store
-capability_completion_v1,选用改编,B07,P27,pending_c4_r36_migration,,No canonical r36 source_inputs module yet; pending C4 migration before C5
-capability_v1,选用改编,B07,P27,pending_c4_r36_migration,,No canonical r36 source_inputs module yet; pending C4 migration before C5
+capability_completion_v1,选用改编,B07,P27,migrated_r36_core,capability_governance_r36,r36 BP02 CapabilityOperationStore semantic completion SQLite store (CT590)
+capability_v1,选用改编,B07,P27,migrated_r36_core,capability_governance_r36,r36 BP02 CapabilityRegistryStore identity/discoverability/resolution SQLite store (CT590)
 capacity_v1,选用改编,B12,P27,migrated_r36_partial,capacity_r36,r36 BP04 Capacity admission/reservation model; persistent store pending
 child_result_consumption_v1,归并,B04,L27,migrated_r36_partial,execution_lifecycle_r36,r36 child subtree lifecycle; full result payload consumption pending C4
 cleanup_dispatch_v1,归并,B09,C29,migrated_r36_core,resource_cleanup_r36,r36 BP04 CleanupDispatchStore SQLite store
@@ -55,7 +55,7 @@ lifecycle_v1,选用改编,B13,P27,migrated_r36_core,data_handling_r36,r36 BP03R2
 lineage_v1,选用改编,B00,P26,migrated_r36_core,foundation_r36,r36 B00 CanonicalLineage & two-boundary consumer isolation (CT588)
 module_lifecycle_v1,选用改编,B08,P27,pending_c4_r36_migration,,No canonical r36 source_inputs module yet; pending C4 migration before C5
 observability_v1,选用改编,B17,P27,pending_c4_r36_migration,,No canonical r36 source_inputs module yet; pending C4 migration before C5
-offering_selection_v1,选用改编,B07,P27,pending_c4_r36_migration,,No canonical r36 source_inputs module yet; pending C4 migration before C5
+offering_selection_v1,选用改编,B07,P27,migrated_r36_core,capability_governance_r36,r36 BP02 OfferingStore & deterministic SelectionStore SQLite stores (CT590)
 operability_v1,选用改编,B17,P27,pending_c4_r36_migration,,No canonical r36 source_inputs module yet; pending C4 migration before C5
 parent_context_binding_v1,归并,B05,L27,migrated_r36_core,context_r36,r36 BP01 ContextHistoryStore parent ContextRevision binding (CT589)
 parent_joint_source_binding_v1,归并,B05,L27,migrated_r36_core,context_r36,r36 BP01 ContextHistoryStore ParentJointBinding atomic issuance (CT589)
@@ -82,17 +82,17 @@ resource_handoff_v1,归并,B15,L27,pending_c4_r36_migration,,No canonical r36 so
 resource_lifecycle_v1,选用改编,B15,P27,migrated_r36_core,resource_cleanup_r36,r36 BP04 ResourceLifecycleCleanupStore SQLite store
 result_cut_resolution_v1,归并,B18,L27,migrated_r36_partial,observation_r36,r36 B18 cut-based reconnect & gap/reset detection; full cross-owner result stream pending C4 (CT586)
 result_observation_v1,归并,B18,L27,migrated_r36_partial,observation_r36,r36 B18 terminal outcome summary projection; rich B13 data handling payload pending C4 (CT586)
-selection_consumption_v1,归并,B07,L27,pending_c4_r36_migration,,No canonical r36 source_inputs module yet; pending C4 migration before C5
+selection_consumption_v1,归并,B07,L27,migrated_r36_core,capability_governance_r36,r36 BP02 SelectionDecision fail-closed verify_selection_consumption guard (CT590)
 semantic_usage_consumption_v1,归并,B11,L27,migrated_r36_core,technical_accounting_r36,r36 BP03R1 semantic usage source observation rules
 settlement_v1,选用改编,B11,P27,migrated_r36_core,technical_accounting_r36,r36 BP03R1 SettlementAccountingStore SQLite store
 shared_evidence_group_v1,验证参考,B19,L27,reference_only,,Verification/negative-case reference only; not a normative producer
 skill_lifecycle_v1,选用改编,B08,P27,pending_c4_r36_migration,,No canonical r36 source_inputs module yet; pending C4 migration before C5
 skill_safety_v1,选用改编,B14,P27,pending_c4_r36_migration,,No canonical r36 source_inputs module yet; pending C4 migration before C5
-skill_v1,选用改编,B07,P27,pending_c4_r36_migration,,No canonical r36 source_inputs module yet; pending C4 migration before C5
+skill_v1,选用改编,B07,P27,migrated_r36_core,capability_governance_r36,r36 BP02 SkillDefinition in CapabilityRegistryStore (CT590)
 subject_v1,选用改编,B19,P27,migrated_r36_core,contract_subject_r36,r36 ContractRevision subject & predecessor comparisons
 surface_v1,选用改编,B00,P26,migrated_r36_core,foundation_r36,r36 B00 A01-A08 surface declaration & zero public extension rules (CT588)
 test_qualification_v1,选用改编,B08,P27,pending_c4_r36_migration,,No canonical r36 source_inputs module yet; pending C4 migration before C5
-transformation_v1,选用改编,B07,P27,pending_c4_r36_migration,,No canonical r36 source_inputs module yet; pending C4 migration before C5
+transformation_v1,选用改编,B07,P27,migrated_r36_core,capability_governance_r36,r36 member03 independent TransformationAuthorityStore SQLite store (CT590)
 tree_observation_v1,归并,B18,L27,migrated_r36_core,observation_r36,r36 B18 parent/child execution tree projection & visibility redaction (CT586)
 tree_result_observation_v1,归并,B18,L27,migrated_r36_partial,observation_r36,r36 B18 subtree terminal summary projection; full child result payload pending C4 (CT586)
 tree_workorder_result_v1,归并,B18,L27,migrated_r36_partial,observation_r36,r36 B18 workorder/tree convergence summary projection; rich result artifacts pending C4 (CT586)

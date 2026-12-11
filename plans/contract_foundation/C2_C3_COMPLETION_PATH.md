@@ -1,5 +1,8 @@
 # C2/C3当前收口路径
 
+[CT618 5 进程拓扑全 8 靶完整拉通、`compose.yaml` 5 服务编排与 CT617 P3 全量硬化](../CT618_MULTIPROCESS_FULL_8_TARGETS_AND_COMPOSE.md)
+`accepted`（阶段 AP00→多进程全 8 靶闭环与容器编排准备，非正式 Gate 声明）。在已合入 `main`（`7826883d`）的 CT617 基础上关闭全部 3 项 P3（`Dockerfile` `/app` 只读、`InterserviceAuthVerifier` `MAX_NONCE_CACHE=4096`、`bp01_observation` 空历史显式 `404` 及 `SIGKILL` 期间 4 进程存活显式断言），并将 5 进程物理分库拓扑扩展至全部 **8 项固定功能靶子**（跨进程签名 HTTP 贯通 Target 1–8，含 Target 2 跨租户 `400` 与 Target 8 `cleanup-unknown-blocks-reuse` `400`，`bp01` `SIGKILL` 独立重启后全 8 靶幂等重放），新增 5 服务 `read_only: true` 分卷编排 `compose.yaml` 并更新部署手册；双版 Python 16/16 全绿，独立首审 **P1=0, P2=0, P3=3**。
+
 [CT617 多进程按 Owner 拆分服务拓扑（BP01/BP02/BP03/BP04 + B18 只读 Gateway）、跨进程 HMAC 鉴权与 `Dockerfile`](../CT617_MULTIPROCESS_OWNER_TOPOLOGY_AND_DOCKERFILE.md)
 `accepted`（阶段 AP00→多进程按 owner 边界隔离拓扑与容器化部署准备，非正式 Gate 声明）。在已合入 `main`（`8d4339cf`）的 CT615+CT616 基础上切出 `codex/ct617-multiprocess-owner-topology`：新增 `src/veronica/multi_process_topology.py` 与 `veronica serve-role`/`verify-multiprocess` CLI，将原型拆分为 5 个可独立启停的 OS 进程（`bp03` 8 库、`bp01` 2 库、`bp02` 1 库、`bp04` 6 库、无状态 `gateway` 0 库，合计 17 库物理目录完全隔离），实现跨进程 HTTP HMAC-SHA256 签名+时间窗+nonce 防重放（未签名/篡改/重放全部 `401`），实证 `bp01` 单进程 `SIGKILL` 硬杀后独立重启恢复且跨版本 `observation_digest` 一致，配套零 `pip install` 非 root `Dockerfile` 并接入 GitHub Actions 双版 CI；双版 Python 16/16 全绿，独立首审 **P1=0, P2=0, P3=3**。
 

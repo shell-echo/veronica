@@ -1,6 +1,6 @@
 # CT618 5 进程拓扑全 8 靶完整拉通、`compose.yaml` 5 服务编排与 CT617 P3 全量硬化
 
-`in_progress`（阶段 AP00→多进程全 8 靶闭环与容器编排准备，非正式 Gate/部署资格/生产批准声明）。承接已合入 `main`（`7826883d`）的 [CT617](CT617_MULTIPROCESS_OWNER_TOPOLOGY_AND_DOCKERFILE.md)，完成三项交付：① 关闭 CT617 全部 3 项 P3（显式断言 `SIGKILL` 期间其余 4 进程存活、nonce 缓存上界与空库观察显式 `404`、`Dockerfile` 中 `/app` 保持非 root 只读权限）；② 将 5 进程按 owner 边界隔离拓扑扩展至**全部 8 项固定功能靶子**（跨进程 HMAC-SHA256 签名 HTTP 贯通 Target 1–8，含 Target 2 跨租户拒绝 `400` 与 Target 8 未知清理阻复用 `400`）；③ 新增 5 服务容器编排 `compose.yaml` 并同步更新 `docs/DEPLOYMENT_PROTOTYPE.md` 与双版集成测试。
+`accepted`（阶段 AP00→多进程全 8 靶闭环与容器编排准备，非正式 Gate/部署资格/生产批准声明）。承接已合入 `main`（`7826883d`）的 [CT617](CT617_MULTIPROCESS_OWNER_TOPOLOGY_AND_DOCKERFILE.md)，完成三项交付：① 关闭 CT617 全部 3 项 P3（显式断言 `SIGKILL` 期间其余 4 进程存活、nonce 缓存上界与空库观察显式 `404`、`Dockerfile` 中 `/app` 保持非 root 只读权限）；② 将 5 进程按 owner 边界隔离拓扑扩展至**全部 8 项固定功能靶子**（跨进程 HMAC-SHA256 签名 HTTP 贯通 Target 1–8，含 Target 2 跨租户拒绝 `400` 与 Target 8 未知清理阻复用 `400`）；③ 新增 5 服务容器编排 `compose.yaml` 并同步更新 `docs/DEPLOYMENT_PROTOTYPE.md` 与双版集成测试。
 
 ## 范围与权威
 
@@ -43,7 +43,11 @@
 
 ## 验证结果与独立审查
 
-- 待执行。
+- **双版本 Python 测试**：
+  - 全套集成与 C4 完整性回归（`test_multiprocess_topology`、`test_first_loop_8_targets` 含 AST 零测试导入守卫、`test_deployment_bundle`、`test_concurrency_and_fault_injection`、`shared_store_r36.test_c4_selection_integrity`）：CPython `3.9.6`（16/16 OK）与 `3.13.16`（16/16 OK）双绿，`git diff --check` 零告警；
+  - 实证 5 进程物理分库 `{bp03: 8, bp01: 2, bp02: 1, bp04: 6, gateway: 0}`（合计 17 库）完整贯通全部 **8 项固定功能靶子**（`targets_verified == [1, 2, 3, 4, 5, 6, 7, 8]`）、空历史观察 `404`、Target 2 跨租户 `400`、Target 8 `cleanup-unknown-blocks-reuse` `400`、`bp01` 单进程 `SIGKILL` 期间其余 4 进程存活校验及独立重启后全 8 靶幂等重放（跨版本 `observation_digest` 一致）。
+- **独立只读审查**（未参与修改的独立 reviewer）：
+  - 审查精确候选提交 `78cc8da4` 结论：**`P1 = 0, P2 = 0, P3 = 3`**（一次通过；3 项 P3 均为低风险硬化建议，不阻断验收）。
 
 ## 偏差与剩余风险
 

@@ -1,5 +1,8 @@
 # C2/C3当前收口路径
 
+[CT616 HTTP 服务并发队列硬化（`request_queue_size=64`）与 `context_source_store.py` 共享 SQLite 事务迁移](../CT616_HTTP_CONCURRENCY_AND_SHARED_SQLITE_MIGRATION.md)
+`accepted`（阶段 AP00 可靠性硬化 + F-12 结构收债，非正式 Gate 声明）。在 `src/veronica/http_server.py` 定义 `_VeronicaThreadingHTTPServer(ThreadingHTTPServer)`（`request_queue_size=64`、`daemon_threads=True`、`allow_reuse_address=True`），在 `tests/integration/test_concurrency_and_fault_injection.py` 实证 16 线程并发写爆发精确收敛 `(1 fresh, 15 replays)` 且零 `ConnectionResetError`；并将 `workspace_writer_r36/context_source_store.py` 迁移至 `shared_store_r36.sqlite_tx.open_uri_transaction(write=False, create=False)`；双版 Python（3.9.6 / 3.13.16）39/39 + `workspace_writer_r36` 185/185 全绿，独立首审 **P1=0, P2=0, P3=1**。
+
 [CT615 GitHub Actions 双版 Python CI、无 `.git` 部署包生成/验真 CLI（`verify-deploy-bundle`）与原型部署手册](../CT615_CI_PACKAGING_AND_DEPLOY_BUNDLE.md)
 `accepted`（阶段 AP00→持续集成与可部署原型打包验证，非正式 Gate/部署资格/生产批准声明）。在 PR #123 合入 `main`（`8f731988`）基础上切出 `codex/ct615-ci-packaging-and-deploy-readiness`：新增 `.github/workflows/veronica-ci.yml`（最小 `contents: read` 权限、Python 3.9/3.13 双版矩阵、零 `pip install`），新增 `src/veronica/deployment_bundle.py` 与 `veronica verify-deploy-bundle` CLI（无 `.git`/无 `__pycache__` 自包含打包、防嵌套仓库目录、全树严格等集防额外文件劫持、5 项诚实负向成熟度标志强校验、真实子进程 HTTP 全 8 靶 17 SQLite 库 + `SIGTERM` 退出码 `0` 重启幂等实证）及 [DEPLOYMENT_PROTOTYPE.md](../../docs/DEPLOYMENT_PROTOTYPE.md)；双版 Python 22/22 + 7/7 全绿（跨版本 `manifest_digest` 逐字节一致），独立终审 **`0/0/0`**。
 

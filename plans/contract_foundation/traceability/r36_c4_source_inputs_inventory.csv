@@ -20,7 +20,7 @@ execution_lifecycle_r36,r36_canonical,B04,1,1,contract_subject_r36;evidence_trus
 foundation_r36,r36_canonical,B00,1,1,evidence_trust_r36;shared_store_r36,"r36 B00 zero-writer identity, lineage, surface, applicability & composition primitives (CT588)"
 lineage_commissioning_r36,r36_canonical,B01,1,1,contract_subject_r36;data_handling_r36;evidence_trust_r36;shared_store_r36,"r36 B01 LineageCommissioning, Bp03CommissioningSeed & ServiceAccountMapping stores (CT596)"
 memory_r36,r36_canonical,B06,11,10,contract_subject_r36;data_handling_r36;evidence_trust_r36;shared_store_r36,r36 MemoryRecordRevision/MemorySourceCut & BP01 ConversationStore (B13 privacy consumer)
-module_lifecycle_r36,r36_canonical,B08,1,1,capability_governance_r36;contract_subject_r36;data_handling_r36;evidence_trust_r36;shared_store_r36,"r36 B08 Module/Skill Lifecycle & Test Admission SQLite stores (CT591)"
+module_lifecycle_r36,r36_canonical,B08,2,2,capability_governance_r36;contract_subject_r36;data_handling_r36;evidence_trust_r36;shared_store_r36,"r36 B08 Module/Skill Lifecycle, Test Admission & FormalAdmissionStore + consumption guards (CT591/CT611)"
 oad_handling_binding_r36,r36_canonical,B03;B13,2,1,contract_subject_r36;data_handling_r36;evidence_trust_r36;shared_store_r36,"r36 B03/B13 OadLocalDispositionStore & zero-writer payload/OAD/DHD/DCD content binding (CT597)"
 oad_local_disposition,r34_superseded_reference,B03,3,3,,Superseded by oad_handling_binding_r36 (CT597); retained read-only
 observation_r36,r36_canonical,B18,1,1,admission_r36;capability_grant_r36;contract_subject_r36;evidence_trust_r36;execution_lifecycle_r36;shared_store_r36;technical_accounting_r36,"r36 B18 derived-only client execution observation & cut recovery (CT586)"

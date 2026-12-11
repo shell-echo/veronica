@@ -39,10 +39,10 @@ execution_terminal_trace_v1,验证参考,B04,L27,reference_only,,Verification/ne
 execution_v1,选用改编,B04,P27,migrated_r36_core,execution_lifecycle_r36,r36 BP01 WorkOrder/AgentRun SQLite lifecycle store
 export_v1,选用改编,B13,P27,migrated_r36_core,data_handling_r36,r36 BP03R2 ExportGovernanceStore SQLite authority store (CT587)
 formal_activation_graph_v1,验证参考,B08,L27,reference_only,,Verification/negative-case reference only; not a normative producer
-formal_activation_set_consumption_v1,归并,B08,L27,migrated_r36_partial,contract_subject_r36,r36 zero-target BP02 activation consumption; post-freeze non-empty pending
-formal_admission_consumption_v1,归并,B08,L27,migrated_r36_partial,contract_subject_r36,r36 BP05 Gate input consumption; post-freeze formal admission pending
-formal_admission_v1,选用改编,B08,P27,migrated_r36_partial,contract_subject_r36,r36 zero-target freeze boundary; post-freeze BP02 formal admission pending
-formal_lifecycle_consumption_v1,归并,B08,L27,migrated_r36_partial,contract_subject_r36,r36 zero-target lifecycle guard; post-freeze formal lifecycle pending
+formal_activation_set_consumption_v1,归并,B08,L27,migrated_r36_core,module_lifecycle_r36;contract_subject_r36,CT611 BP02 verify_formal_activation_set_consumption closed single-freeze acyclic active set
+formal_admission_consumption_v1,归并,B08,L27,migrated_r36_core,module_lifecycle_r36;contract_subject_r36,CT611 BP02 verify_formal_admission_consumption zero-writer protected consumption guard
+formal_admission_v1,选用改编,B08,P27,migrated_r36_core,module_lifecycle_r36;contract_subject_r36,CT611 BP02 FormalAdmissionStore independent SQLite admission & monotonic lifecycle store
+formal_lifecycle_consumption_v1,归并,B08,L27,migrated_r36_core,module_lifecycle_r36;contract_subject_r36,CT611 BP02 verify_formal_lifecycle_consumption active/window state guard
 foundation_bridge_v1,验证参考,B00,BR27,reference_only,,Verification/negative-case reference only; not a normative producer
 freeze_v1,选用改编,B20,P27,migrated_r36_core,contract_subject_r36,"r36 KernelFreezeDecisionStore, revocation & BP04/BP02 publication"
 full_run_observation_v1,归并,B18,L27,migrated_r36_core,observation_r36,r36 B18 derived-only AgentRun observation & non-settling ack (CT586)

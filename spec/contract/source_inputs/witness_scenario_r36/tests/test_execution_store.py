@@ -198,6 +198,62 @@ class WitnessExecutionStoreTest(unittest.TestCase):
             replace(r_ok, historical=True),
         )
 
+        # Conflict request payload, non-int now, time regression, and scenario mismatch all fail closed
+        c_conf = ws._seal(
+            ws.RecordWitnessApplicabilityCommand(
+                reference=_ref(ws.WITNESS_EXECUTION_OWNER, 'cmd-app-conf'),
+                scope=self.scope, authority=self.authority, lineage=self.lineage,
+                execution_identity='wexec-conf', scenario_ref=self.scenario,
+                target_ref=self.target, decision='applicable',
+                valid_from=10, expires_at=30, reason='conflict', request='req-app-ok', issued_at=20,
+            ),
+        )
+        aconf, fconf = self.auth_pair(c_conf, ws.APPLICABILITY_PURPOSE, now=20)
+        with self.assertRaisesRegex(ValueError, 'witness-request-conflict'):
+            self.store.record_applicability(
+                selected=c_conf, observed=c_conf, authorization=aconf, auth_frame=fconf,
+                lineage_ref=self.lineage.principal, now=20, verify=self.verify,
+            )
+
+        with self.assertRaisesRegex(ValueError, 'witness-authorization'):
+            self.store.record_applicability(
+                selected=c_ok, observed=c_ok, authorization=a_ok, auth_frame=f_ok,
+                lineage_ref=self.lineage.principal, now='20', verify=self.verify,
+            )
+
+        c_past = ws._seal(
+            ws.OpenWitnessExecutionCommand(
+                reference=_ref(ws.WITNESS_EXECUTION_OWNER, 'cmd-open-past'),
+                scope=self.scope, authority=self.authority, lineage=self.lineage,
+                execution_identity='wexec-1', expected_previous=r_ok.entity.reference,
+                scenario_ref=self.scenario, branch_ref=_ref('BP05 Witness Branch', 'br-1'),
+                phase_cycle_detected=False, request='req-open-past', issued_at=19,
+            ),
+        )
+        apast, fpast = self.auth_pair(c_past, ws.OPEN_EXECUTION_PURPOSE, now=20)
+        with self.assertRaisesRegex(ValueError, 'witness-time-regression'):
+            self.store.open_execution(
+                selected=c_past, observed=c_past, authorization=apast, auth_frame=fpast,
+                lineage_ref=self.lineage.principal, now=20, verify=self.verify,
+            )
+
+        c_scen_bad = ws._seal(
+            ws.OpenWitnessExecutionCommand(
+                reference=_ref(ws.WITNESS_EXECUTION_OWNER, 'cmd-open-scen-bad'),
+                scope=self.scope, authority=self.authority, lineage=self.lineage,
+                execution_identity='wexec-1', expected_previous=r_ok.entity.reference,
+                scenario_ref=_ref('BP05 Witness Scenario Authority', 'scen-other', '1'),
+                branch_ref=_ref('BP05 Witness Branch', 'br-1'),
+                phase_cycle_detected=False, request='req-open-scen-bad', issued_at=22,
+            ),
+        )
+        asb, fsb = self.auth_pair(c_scen_bad, ws.OPEN_EXECUTION_PURPOSE, now=22)
+        with self.assertRaisesRegex(ValueError, 'witness-scenario-mismatch'):
+            self.store.open_execution(
+                selected=c_scen_bad, observed=c_scen_bad, authorization=asb, auth_frame=fsb,
+                lineage_ref=self.lineage.principal, now=22, verify=self.verify,
+            )
+
         # Phase cycle detected blocks execution
         c_cyc = ws._seal(
             ws.OpenWitnessExecutionCommand(

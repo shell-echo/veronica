@@ -580,7 +580,8 @@ class WitnessExecutionStore:
         _require(selected == command, 'witness-command-selection')
         _require(lineage_ref == self._lineage.principal, 'witness-lineage-mismatch')
         _require(
-            _auth_valid(authorization)
+            _tick(now)
+            and _auth_valid(authorization)
             and authorization.command == command.reference
             and authorization.lineage == self._lineage
             and authorization.observed_at <= now < authorization.expires_at,

@@ -11,8 +11,8 @@
 
 | C4 状态 | 数量 | 口径说明 |
 |---|---:|---|
-| `migrated_r36_core` | 78 | 已在 `spec/contract/source_inputs/*_r36` 中具备独立 r36 核心实现或本地 SQLite 权威存储 |
-| `migrated_r36_partial` | 23 | 已由现行 `*_r36` 模块覆盖基础/核心子集，仍有特定跨 owner 边或后继能力待补齐 |
+| `migrated_r36_core` | 82 | 已在 `spec/contract/source_inputs/*_r36` 中具备独立 r36 核心实现或本地 SQLite 权威存储 |
+| `migrated_r36_partial` | 19 | 已由现行 `*_r36` 模块覆盖基础/核心子集，仍有特定跨 owner 边或后继能力待补齐 |
 | `pending_c4_r36_migration` | 0 | 全部 101 项应迁移/归并候选均已映射到规范 `*_r36` 模块，且全仓旧 r34 待升级目录已清零（`0 r34_unique_pending_r36_upgrade`；仍待收口部分 `partial` 跨 owner 边） |
 | `reference_only` | 7 | C1 核定为 `验证参考`，不作为规范 producer，`selected_r36_module` 强制为空 |
 | `excluded` | 2 | C1 核定为 `排除`（`contract_composition_v1`、`proof_history_capacity_v1`），原目录保留只读，`selected_r36_module` 强制为空 |
@@ -41,7 +41,7 @@
 | `B05` | 10（1 选 + 9 归） | `context_r36`, `workspace_writer_r36` | Workspace 3 项 + Context/HistoryCut/ParentJointBinding 7 项已全部覆盖（CT589，B05 零 `pending`） |
 | `B06` | 2（1 选 + 1 归） | `memory_r36` | Memory 原事实/source-cut、BP01 ConversationStore 独立 SQLite 存储与 B13 PrivacyAccessDecision 消费已全覆盖（CT608，B06 零 `partial`） |
 | `B07` | 7（6 选 + 1 归） | `capability_governance_r36`, `provider_r36` | `provider_v1` + 5 独立权威存储覆盖 Capability/Offering/Selection/Skill/Transformation/Completion 全部 6 项（CT590，B07 零 `pending`） |
-| `B08` | 9（5 选 + 3 归 + 1 验） | `module_lifecycle_r36`, `provider_r36`, `contract_subject_r36` | Provider/Module/Skill 生命周期、受限测试准入与零目标冻结消费已全部覆盖（CT591，B08 零 `pending`） |
+| `B08` | 9（5 选 + 3 归 + 1 验） | `module_lifecycle_r36`, `provider_r36`, `contract_subject_r36` | Provider/Module/Skill 生命周期、受限测试准入与 BP02 FormalAdmissionStore/三消费校验器已全覆盖（CT591/CT611，B08 零 `partial`） |
 | `B09` | 3（1 选 + 2 归） | `resource_cleanup_r36`, `dispatch_r36` | Cleanup 派发/端点与 DispatchKnowledgeStore SQLite 存储已全覆盖（CT601，B09 零 `partial`） |
 | `B10` | 1（1 选） | `artifact_eligibility_r36` | BP02 Artifact 资格消费门控已覆盖 |
 | `B11` | 5（4 选 + 1 归） | `technical_accounting_r36` | BP03R1 Usage/Adjustment/Budget/Settlement 全 5 项已覆盖 |

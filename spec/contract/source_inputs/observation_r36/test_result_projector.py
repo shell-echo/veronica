@@ -352,7 +352,7 @@ class ResultObservationProjectorTest(unittest.TestCase):
         self.assertEqual(tree_denied.denied_runs, ('child-2',))
         self.assertEqual(tree_denied.work_order_convergence_status, 'blocked_by_denied')
 
-        # 6. Unresolved (via data handling outcome OR unresolved run phase) -> blocked_by_unresolved
+        # 6. Unresolved (via data handling outcome, ObservedRunNode.phase, or work_order_phase) -> blocked_by_unresolved
         r_c2_unres = self._seal(
             result_identity='res-c2-unres', run_identity='child-2', sequence=4, outcome='unresolved',
         )
@@ -363,6 +363,75 @@ class ResultObservationProjectorTest(unittest.TestCase):
         )
         self.assertEqual(tree_unres.unresolved_runs, ('child-2',))
         self.assertEqual(tree_unres.work_order_convergence_status, 'blocked_by_unresolved')
+
+        snap_node_unres = _build_snapshot(
+            scope=self.scope,
+            authority=self.authority,
+            lineage=self.lineage,
+            work_order_phase='running',
+            runs=(
+                _node('child-1', parent='root-1', phase='unresolved'),
+                _node('root-1', parent=None, phase='running'),
+            ),
+            as_of_sequence=3,
+            latest_sequence=3,
+            cut_event_id='ev-cut-3',
+            head_event_id='ev-cut-3',
+        )
+        tree_node_unres = rp.project_tree_result_observation(
+            snap_node_unres, (), visibility=self.visibility,
+        )
+        self.assertEqual(tree_node_unres.unresolved_runs, ('child-1',))
+        self.assertEqual(tree_node_unres.work_order_convergence_status, 'blocked_by_unresolved')
+
+        snap_wo_unres = _build_snapshot(
+            scope=self.scope,
+            authority=self.authority,
+            lineage=self.lineage,
+            work_order_phase='unresolved',
+            runs=(_node('root-1', parent=None, phase='running'),),
+            as_of_sequence=2,
+            latest_sequence=2,
+            cut_event_id='ev-cut-2',
+            head_event_id='ev-cut-2',
+        )
+        tree_wo_unres = rp.project_tree_result_observation(
+            snap_wo_unres, (), visibility=self.visibility,
+        )
+        self.assertEqual(tree_wo_unres.unresolved_runs, ())
+        self.assertEqual(tree_wo_unres.work_order_convergence_status, 'blocked_by_unresolved')
+
+        # 6b. Forged is_current_cut on historical cut & disconnected cycle in snapshot fail closed
+        forged_current = _build_snapshot(
+            scope=self.scope,
+            authority=self.authority,
+            lineage=self.lineage,
+            runs=(_node('root-1', parent=None, phase='succeeded'),),
+            as_of_sequence=2,
+            latest_sequence=5,
+            cut_event_id='ev-cut-2',
+            head_event_id='ev-cut-5',
+            is_current_cut=True,
+        )
+        with self.assertRaisesRegex(ValueError, 'result-snapshot-current-cut-mismatch'):
+            rp.project_tree_result_observation(forged_current, (), visibility=self.visibility)
+
+        forged_cycle = _build_snapshot(
+            scope=self.scope,
+            authority=self.authority,
+            lineage=self.lineage,
+            runs=(
+                _node('root-1', parent=None, phase='succeeded'),
+                _node('loop-a', parent='loop-b', phase='succeeded'),
+                _node('loop-b', parent='loop-a', phase='succeeded'),
+            ),
+            as_of_sequence=3,
+            latest_sequence=3,
+            cut_event_id='ev-cut-3',
+            head_event_id='ev-cut-3',
+        )
+        with self.assertRaisesRegex(ValueError, 'result-snapshot-disconnected-runs'):
+            rp.project_tree_result_observation(forged_cycle, (), visibility=self.visibility)
 
         # 7. Duplicate run / duplicate result_identity / unknown subtree root
         with self.assertRaisesRegex(ValueError, 'result-duplicate-run'):
@@ -416,9 +485,22 @@ class ResultObservationProjectorTest(unittest.TestCase):
         self.assertTrue(res1.historical)
         self.assertEqual(tuple(r.run_identity for r in res1.delta_results), ('grandchild-1', 'child-1'))
 
+        # Late-arriving cross-owner result at sequence <= prior_checkpoint.as_of_sequence MUST appear in delta_results
+        res1_pending = rp.resolve_result_cut_reconnect(
+            snap_cut_3, (r_gc,), visibility=self.visibility, prior_checkpoint=None,
+        )
+        self.assertEqual(res1_pending.tree_result.pending_runs, ('child-1', 'child-2', 'root-1'))
+        self.assertEqual(tuple(r.run_identity for r in res1_pending.delta_results), ('grandchild-1',))
+
+        res1_late = rp.resolve_result_cut_reconnect(
+            snap_cut_3, (r_gc, r_c1), visibility=self.visibility, prior_checkpoint=res1_pending.checkpoint,
+        )
+        self.assertEqual(res1_late.resumed_from_sequence, 3)
+        self.assertEqual(tuple(r.run_identity for r in res1_late.delta_results), ('child-1',))
+
         # Idempotent reconnect at exact same cut -> empty delta
         res1_same = rp.resolve_result_cut_reconnect(
-            snap_cut_3, (r_gc, r_c1), visibility=self.visibility, prior_checkpoint=res1.checkpoint,
+            snap_cut_3, (r_gc, r_c1), visibility=self.visibility, prior_checkpoint=res1_late.checkpoint,
         )
         self.assertEqual(res1_same.delta_results, ())
         self.assertEqual(res1_same.resumed_from_sequence, 3)

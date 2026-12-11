@@ -348,6 +348,12 @@ def _validate_snapshot(snapshot: ClientObservationSnapshot):
         and snapshot.historical == (not snapshot.is_current_cut),
         'result-snapshot-sequence',
     )
+    if snapshot.is_current_cut:
+        _require(
+            snapshot.as_of_sequence == snapshot.latest_sequence
+            and snapshot.cut_event_ref == snapshot.source_head_ref,
+            'result-snapshot-current-cut-mismatch',
+        )
     _require(
         snapshot.authoritative_writer_created is False
         and snapshot.execution_mutated is False
@@ -376,6 +382,8 @@ def _validate_snapshot(snapshot: ClientObservationSnapshot):
                 node.parent_identity is not None and node.parent_identity in runs_by_id,
                 'result-snapshot-orphan-run',
             )
+    reachable = _collect_subtree(runs_by_id, snapshot.root_run_identity)
+    _require(len(reachable) == len(runs_by_id), 'result-snapshot-disconnected-runs')
     return runs_by_id
 
 
@@ -571,7 +579,7 @@ def project_tree_result_observation(
 
     if target_root != snapshot.root_run_identity:
         convergence = 'subtree_only'
-    elif unresolved_runs:
+    elif unresolved_runs or snapshot.work_order_phase == 'unresolved':
         convergence = 'blocked_by_unresolved'
     elif denied_runs:
         convergence = 'blocked_by_denied'
@@ -768,12 +776,14 @@ def resolve_result_cut_reconnect(
             if cur_item is None or cur_item.source_result_digest != prev_digest:
                 raise ValueError('result-cut-reset-detected')
         resumed_from = prior_checkpoint.as_of_sequence
+        prior_seen_runs = frozenset(run_id for run_id, _ in prior_checkpoint.seen_result_digests)
     else:
         resumed_from = 0
+        prior_seen_runs = frozenset()
 
     delta_results = tuple(
         sorted(
-            (item for item in tree_result.observed_results if item.sequence > resumed_from),
+            (item for item in tree_result.observed_results if item.run_identity not in prior_seen_runs),
             key=lambda item: (item.sequence, item.run_identity),
         )
     )

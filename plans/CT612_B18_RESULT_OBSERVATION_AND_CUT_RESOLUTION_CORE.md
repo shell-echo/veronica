@@ -1,6 +1,6 @@
 # CT612 B18 `observation_r36` 跨 owner 结果投影与按 Cut 恢复（5 项剩余 `partial` → `core`）
 
-`in_progress`（阶段 C/D `partial → core` 收敛，非正式 Gate/冻结声明）。承接 [CT611](CT611_B08_FORMAL_ADMISSION_AND_CONSUMPTION_CORE.md)，在 `spec/contract/source_inputs/observation_r36/` 新增严格只派生、零 SQLite 写入且零循环依赖的结果投影与按 Cut 重连模块 `result_projector.py` 及双版测试 `test_result_projector.py`，将 B18 剩余全部 5 项 `partial`（`result_observation_v1`、`tree_result_observation_v1`、`tree_workorder_result_v1`、`joint_tree_result_observation_v1`、`result_cut_resolution_v1`）推进至 `migrated_r36_core`（110 项旧候选总账更新为 **`87 core / 14 partial / 0 pending / 7 reference_only / 2 excluded`**，B18 清零 `partial`）。
+`accepted`（阶段 C/D `partial → core` 收敛，非正式 Gate/冻结声明）。承接 [CT611](CT611_B08_FORMAL_ADMISSION_AND_CONSUMPTION_CORE.md)，在 `spec/contract/source_inputs/observation_r36/` 新增严格只派生、零 SQLite 写入且零循环依赖的结果投影与按 Cut 重连模块 `result_projector.py` 及双版测试 `test_result_projector.py`，将 B18 剩余全部 5 项 `partial`（`result_observation_v1`、`tree_result_observation_v1`、`tree_workorder_result_v1`、`joint_tree_result_observation_v1`、`result_cut_resolution_v1`）推进至 `migrated_r36_core`（110 项旧候选总账更新为 **`87 core / 14 partial / 0 pending / 7 reference_only / 2 excluded`**，B18 清零 `partial`）。
 
 ## 范围与权威
 
@@ -38,7 +38,13 @@
 
 ## 验证结果与独立审查
 
-- 待执行。
+- **双版本 Python 测试**：
+  - 全量关联回归（`observation_r36`、`data_handling_r36`、`shared_store_r36`、`contract_closure_r36`）：CPython `3.9.6`（33/33 OK）与 `3.13.16`（33/33 OK）双绿；
+  - 复审修复后重跑（`observation_r36` + `shared_store_r36.test_c4_selection_integrity`）：CPython `3.9.6`（13/13 OK）与 `3.13.16`（13/13 OK）双绿，`git diff --check` 零告警；
+  - AST 守卫确认 `result_projector.py` 零 `sqlite3` 导入、零 `data_handling_r36` 导入（无循环依赖）。
+- **独立只读审查**（未参与修改的独立 reviewer）：
+  - 初审精确候选提交 `1aff9b9b` 发现 `0 P1 / 1 P2 / 2 P3`（P2-1：晚到跨 owner 结果按 `prior_seen_runs` 过滤避免从 `delta_results` 漏收；P3-1：`_validate_snapshot` 增加 `is_current_cut` 一致性与全树连通性守卫；P3-2：`work_order_phase == 'unresolved'` 与 `ObservedRunNode.phase == 'unresolved'` 覆盖）；
+  - 全部修复提交至精确候选 `c7f41292` 后复审结论：**`P1 = 0, P2 = 0, P3 = 0`（0/0/0 通过）**。
 
 ## 偏差与剩余风险
 

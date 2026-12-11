@@ -1,6 +1,6 @@
 # CT597 C4 B03/B13 OAD 本地处置与操作 Payload/Handling/DCD 绑定升级（`oad_handling_binding_r36`）
 
-`in_progress`（阶段 C/D / 清零全仓旧 r34 待升级里程碑）。承接 [CT596 B01 `lineage_commissioning_r36`](CT596_R36_C4_B01_LINEAGE_COMMISSIONING_AND_MAPPING.md)，依据 accepted r36 `member01`/`member04`/`member06`、`BP03-001-R3`/`BP03-001-R6`/`BP03R2-001-R2` 与 [CONTRACT_DECLARATION.md](contract_foundation/CONTRACT_DECLARATION.md)（`B03` 与 `B13`），新建第 31 个 `r36_canonical` 包 `spec/contract/source_inputs/oad_handling_binding_r36/`，将全仓最后 3 个 `r34_unique_pending_r36_upgrade` 目录（`oad_local_disposition`、`operation_payload_binding`、`projection_classification_binding`）升级至规范 r36 实现，原旧目录保留只读并转为 `r34_superseded_reference`，实现全仓 **`r34_unique_pending_r36_upgrade` 归零（3 → 0）**。
+`accepted`（阶段 C/D / 清零全仓旧 r34 待升级里程碑）。承接 [CT596 B01 `lineage_commissioning_r36`](CT596_R36_C4_B01_LINEAGE_COMMISSIONING_AND_MAPPING.md)，依据 accepted r36 `member01`/`member04`/`member06`、`BP03-001-R3`/`BP03-001-R6`/`BP03R2-001-R2` 与 [CONTRACT_DECLARATION.md](contract_foundation/CONTRACT_DECLARATION.md)（`B03` 与 `B13`），新建第 31 个 `r36_canonical` 包 `spec/contract/source_inputs/oad_handling_binding_r36/`，将全仓最后 3 个 `r34_unique_pending_r36_upgrade` 目录（`oad_local_disposition`、`operation_payload_binding`、`projection_classification_binding`）升级至规范 r36 实现，原旧目录保留只读并转为 `r34_superseded_reference`，实现全仓 **`r34_unique_pending_r36_upgrade` 归零（3 → 0）**。
 
 ## 范围与权威
 
@@ -45,6 +45,10 @@
 - **停止条件**：出现非白名单改动、裸写 SQLite `BEGIN`、导入旧 r34 目录、合并跨权威写入、任一受影响套件双版本回归失败或独立审查存在未关闭 P1/P2 时停止接受。
 - **Rollback**：已提交更改使用新的显式回滚提交，不重写共享历史。
 
-## 偏差与剩余风险
+## 验收结果、偏差与剩余风险
 
-- 待实施与验收后记录。
+- **验证结果**（最终候选提交 `0ac0efbb`，承接初审提交 `ac23761b`）：
+  - 本机 CPython 3.9.6 与 `mise exec python@3.13.16` 双版本实跑 `oad_handling_binding_r36.test_oad_handling_binding`、`shared_store_r36`（2 套件）、`contract_closure_r36`（3 套件），双版各 **21/21 OK**；
+  - `git diff --check` 通过，全部 10 个变更文件严格落入白名单，原 3 个旧 r34 目录未删改，零裸写 SQLite `BEGIN`，零 `candidates/` 或旧 r34 目录导入；
+  - 独立只读审查员初审 `ac23761b` 发现 `0 P1 / 2 P2 / 3 P3`（allowed DHD 绑 unresolved DCD、`coverage_refs`/`classification_refs` 唯一性与 `dcd.source_ref` 覆盖、`payload_digest` 71 字符 hex、`supersede` 已注册后继精确 ref/窗口校验与负向回归补强），全部于 `0ac0efbb` 修复并经独立终审确认 **`P1=0, P2=0, P3=0`**。
+- **偏差与剩余风险**：无偏差。至此全仓达成双清零（110 项旧候选 `pending_c4_r36_migration = 0`，40 个 `source_inputs/` 目录 `r34_unique_pending_r36_upgrade = 0`，共 31 个 `r36_canonical` 包）；本切片不声明 C4/C5/C6/C7 退出，8,600 原父仍为 `open`，原案例为 `not_executed`，正式 `ContractArtifactGate` 尚未执行，2 个宿主第三方依赖阻断与 49 项 r36 新增架构要求仍待后继收口。

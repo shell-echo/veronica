@@ -1,7 +1,7 @@
 # 实施切片计划索引
 
 [CT610 B19 `witness_scenario_r36` 独立 `WitnessExecutionStore`（`witness_applicability_v1`/`witness_execution_v1` → `core`）与 CT609 P3 关闭](CT610_B19_WITNESS_EXECUTION_STORE_CORE.md)
-`in_progress`（阶段 C/D `partial → core` 收敛）。关闭 CT609 P3 负向单测缺口，并在 `witness_scenario_r36` 新增零循环依赖的 `BP05 Witness Execution Authority` 独立 SQLite 存储 `WitnessExecutionStore`，推进 `witness_applicability_v1`/`witness_execution_v1` 至 `migrated_r36_core`（总账 `78 core / 23 partial / 0 pending`，B19 零 `partial`）。
+`accepted`（阶段 C/D `partial → core` 收敛，非正式 Gate 声明）。关闭 CT609 P3 负向单测缺口，并在 `witness_scenario_r36` 新增零循环依赖的 `BP05 Witness Execution Authority` 独立 SQLite 存储 `WitnessExecutionStore`，推进 `witness_applicability_v1`/`witness_execution_v1` 至 `migrated_r36_core`（总账 `78 core / 23 partial / 0 pending`，B19 零 `partial`）；`witness_scenario_r36` 142/142、双版回归 19/19 全绿，独立首审 **P1=0, P2=0, P3=1**。
 
 [CT609 B16 `operability_reliability_r36` 独立 `PublicationStore`（`publication_v1`/`completion_publication_v1` → `core`）](CT609_B16_PUBLICATION_STORE_CORE.md)
 `accepted`（阶段 C/D `partial → core` 收敛，非正式 Gate 声明）。在 `operability_reliability_r36` 新增 `BP04 Publication Authority` 独立 SQLite 存储 `PublicationStore`（通用受保护事件发布与完成发布双路交付/确认/死信重投，全入口强绑定 `lineage_ref` 与 `init=False` 负向标志），推进 `publication_v1`/`completion_publication_v1` 至 `migrated_r36_core`（总账 `76 core / 25 partial / 0 pending`，B16 零 `partial`）；双版 Python 5/5 + 19/19 回归全绿，独立首审 **P1=0, P2=0, P3=1**。

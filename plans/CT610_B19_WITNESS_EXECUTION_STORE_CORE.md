@@ -1,6 +1,6 @@
 # CT610 B19 `witness_scenario_r36` 独立 `WitnessExecutionStore`（`witness_applicability_v1`/`witness_execution_v1` → `core`）与 CT609 P3 关闭
 
-`in_progress`（阶段 C/D `partial → core` 收敛，非正式 Gate 声明）。承接 [CT609](CT609_B16_PUBLICATION_STORE_CORE.md)，关闭 CT609 遗留的 1 项 P3 负向单测缺口，并在 `spec/contract/source_inputs/witness_scenario_r36/` 新增零循环依赖（仅依赖标准库、`shared_store_r36` 与 `evidence_trust_r36`）、零裸写 `BEGIN` 的 `BP05 Witness Execution Authority` 独立 SQLite 权威存储 `execution_store.py` 及双版测试 `tests/test_execution_store.py`，实现精确不可变 Scenario 适用性三值评估与受保护分支执行终态收敛，将 B19 全部 2 项 `partial`（`witness_applicability_v1`、`witness_execution_v1`）推进至 `migrated_r36_core`（110 项旧候选总账更新为 **`78 core / 23 partial / 0 pending / 7 reference_only / 2 excluded`**，B19 清零 `partial`）。
+`accepted`（阶段 C/D `partial → core` 收敛，非正式 Gate 声明）。承接 [CT609](CT609_B16_PUBLICATION_STORE_CORE.md)，关闭 CT609 遗留的 1 项 P3 负向单测缺口，并在 `spec/contract/source_inputs/witness_scenario_r36/` 新增零循环依赖（仅依赖标准库、`shared_store_r36` 与 `evidence_trust_r36`）、零裸写 `BEGIN` 的 `BP05 Witness Execution Authority` 独立 SQLite 权威存储 `execution_store.py` 及双版测试 `tests/test_execution_store.py`，实现精确不可变 Scenario 适用性三值评估与受保护分支执行终态收敛，将 B19 全部 2 项 `partial`（`witness_applicability_v1`、`witness_execution_v1`）推进至 `migrated_r36_core`（110 项旧候选总账更新为 **`78 core / 23 partial / 0 pending / 7 reference_only / 2 excluded`**，B19 清零 `partial`）。
 
 ## 范围与权威
 
@@ -36,6 +36,18 @@
 - **停止条件**：出现非白名单改动、循环依赖、裸写 SQLite `BEGIN`、任一双版测试失败或独立审查存在未关闭 P1/P2 时停止接受。
 - **Rollback**：已提交更改使用新的显式回滚提交，不重写共享历史。
 
+## 验证结果与独立审查
+
+- **双版本 Python 测试**：
+  - `witness_scenario_r36/tests/test_execution_store.py`：CPython `3.9.6`（2/2 OK）与 `3.13.16`（2/2 OK）双绿；
+  - 核准工具链 `tools/contract/.venv` 下 `witness_scenario_r36` 全量测试：**142/142 OK**；
+  - `operability_reliability_r36.test_publication_store`（含 CT609 P3 闭环断言）：双版 2/2 OK；
+  - `shared_store_r36` + `contract_closure_r36`：双版 **19/19 OK**（验证 C4 110 候选与 40 目录完整性、零循环依赖、零裸写 `BEGIN` 与无 Git 闭包）。
+- **独立只读审查**（未参与修改的独立 reviewer，精确候选提交 `4e10977d`）：一次过审 **`P1 = 0, P2 = 0, P3 = 1`**（独立双版全绿 + 142/142 全绿，复算总账 `78 core / 23 partial / 0 pending` 精确一致）。
+
 ## 偏差与剩余风险
 
-- 待实施与验收后记录。
+- **偏差**：无。
+- **剩余风险与后继（记入独立审查 P3）**：
+  1. P3-1：后续切片可在 `test_execution_store.py` 补齐 `witness-request-conflict`、`witness-time-regression` 与 `witness-scenario-mismatch` 三条直接负向断言，并在 `execution_store.py` `_commit` 中增加 `_tick(now)` 防御校验；
+  2. 本切片推进本地规范实现至 `78 core / 23 partial / 0 pending`（B19 零 `partial`），不构成正式 `ContractArtifactGate`、`KernelFreezeGate` 或生产批准；8,600 原父仍为 `open`，49 项 r36 新要求仍为 `not_executed`。

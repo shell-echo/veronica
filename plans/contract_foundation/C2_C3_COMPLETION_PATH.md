@@ -1,5 +1,8 @@
 # C2/C3当前收口路径
 
+[CT610 B19 `witness_scenario_r36` 独立 `WitnessExecutionStore`（`witness_applicability_v1`/`witness_execution_v1` → `core`）与 CT609 P3 关闭](../CT610_B19_WITNESS_EXECUTION_STORE_CORE.md)
+`accepted`（阶段 C/D `partial → core` 收敛，非正式 Gate 声明）。关闭 CT609 P3 负向单测缺口（`acknowledged` 终态再次 ack 被拒、路由/字段错配与 `completion_fact_ref` 非法 owner 断言），并在 `witness_scenario_r36/` 新增零循环依赖（仅依赖标准库、`shared_store_r36` 与 `evidence_trust_r36`）、零裸写 `BEGIN` 的 `BP05 Witness Execution Authority` 独立 SQLite 存储 `execution_store.py`（三值适用性、`latest`/`head`/`current`/`*` 别名拒收、过期与阶段环阻断执行、不可逆终态、全入口 `lineage_ref` 强绑定与 4 项 `init=False` 负向标志），将 B19 全部 2 项 `partial`（`witness_applicability_v1`/`witness_execution_v1`）推进至 `migrated_r36_core`（110 项旧候选总账更新为 **`78 core / 23 partial / 0 pending`**，B19 清零 `partial`）；核准工具链 `witness_scenario_r36` 142/142、双版核心回归 19/19 全绿，独立首审 **P1=0, P2=0, P3=1**。
+
 [CT609 B16 `operability_reliability_r36` 独立 `PublicationStore`（`publication_v1`/`completion_publication_v1` → `core`）](../CT609_B16_PUBLICATION_STORE_CORE.md)
 `accepted`（阶段 C/D `partial → core` 收敛，非正式 Gate 声明）。在 `operability_reliability_r36/` 新增 `BP04 Publication Authority` 独立 SQLite 存储 `publication_store.py`（零裸写 `BEGIN`、强校验 `sha256:` 64 hex 摘要、拒绝派生视图/缓存/索引充当源事实、`domain_event`/`completion_publication` 路由强约束、`published -> dead_lettered -> published -> acknowledged` 单调不可逆状态机、全入口 `lineage_ref` 强绑定、回放帧一致性校验及 4 项 `init=False` 负向标志），将 B16 全部 2 项 `partial`（`publication_v1`/`completion_publication_v1`）推进至 `migrated_r36_core`（110 项旧候选总账更新为 **`76 core / 25 partial / 0 pending`**，B16 清零 `partial`）；双版 Python 5/5 + 19/19 回归全绿，独立首审 **P1=0, P2=0, P3=1**。
 

@@ -66,6 +66,34 @@ MM-W44–50保M1–M7原case：合法首次bounded record、原结果/发布重�
 stale/竞争冲突、target-only merge、拒投影替代、撤销/未知阻新use、合法import。
 拒绝case的正常预期就是拒绝；它不是正向发行成功。未执行并非豁免要求。
 
+## BP00 Memory 事实与事务的逐项追溯
+
+[CT440](../CT440_R36_BP00_MEMORY_ATOMIC_TRACE.md) 分解 [member01 第 26 行](../../spec/blueprint/revisions/veronica-blueprint-kernel-v1-revision-0036/01_STABLE_KERNEL_AND_FACT_OWNERSHIP.md)。
+来源表中的 `S-fact` 是现有 Memory 工作的上下文。下表按该行的条款定位工作，
+通过工作表的直接来源反查 member02 第 87–132 行和有效 ADR-BP01-004-R2。
+
+| 条款 | 适用条件与责任 | 原阶段与消费关系 | 工作与 C3 缺口 |
+|---|---|---|---|
+| MemoryRecordRevision | 发行 record revision 时，唯一 writer 为既有 BP01 Context Authority。拒绝另立存储或检索组件为事实 writer。 | Context 发行，record 消费者核原 issuer 与 governing lineage。 | MM-W01、MM-W02、MM-W30。CT326 核私有内容，真实 issuer 及受治理 lineage 待验。 |
+| immutable MemorySourceCut | 发行 cut 时，唯一 writer 为既有 BP01 Context Authority。拒绝让新 cut 覆盖原有 ordered manifest。 | Context 注册，attempt、Context 或合法 reuse 请求消费精确 cut。 | MM-W07、MM-W08、MM-W10、MM-W24–MM-W26。CT326 核内容与闭包，真实发行、完整持久性和合法取得待验。 |
+| 新建 identity claim | 首次创建 record 时，在精确 allocation 和不回收 identity 下比较权威 absence，并与原提交成员一并写入 claim。拒绝已有 identity 再建。 | Context 创建，successor 与恢复消费者沿原 claim。 | MM-W13、MM-W14、MM-W17。局部 SQLite 关系已测，真实 absence 与 writer 排他待验。 |
+| 新建 cut claim | 首次登记 cut 时，以其独立 allocation/cut identity 写入初始 claim。拒绝借 record slot 或另建同名 cut。 | Context 登记，后继按 immutable cut identity 读取。 | MM-W24、MM-W25。局部 SQLite 关系已测，独立权威分配与持久性待验。 |
+| 精确不可变 revision | 创建、successor 或 merge 时提交该 record 的不可变 revision。拒绝旧 revision 被原位覆写。 | Context 写入，内容消费者绑定原 revision 和受保护内容。 | MM-W15、MM-W18、MM-W22。CT326、CT327 分别提供有限内容和本地事务关系，组合与真实来源待验。 |
+| 精确不可变 cut | cut 登记时同提交明确有序的 record revisions、引用及相关表示。拒绝偏离本次明确选定的成员、顺序或表示。 | Context 登记，原消费边界核 cut 与表示。 | MM-W09、MM-W11、MM-W26。CT326 有精确内容闭包，真实 source、受限表示与读取待验。 |
+| 适用时写 current slot | record 创建时建立自身 slot，successor 和 merge 比较精确当前目标后才推进 slot。拒绝用 stale predecessor 覆盖新 revision。 | Context 在目标事务写 slot，消费方按原规则选择 revision。 | MM-W14、MM-W15、MM-W19、MM-W22。局部 SQLite CAS 已测，权威 current 与物理写入边界待验。 |
+| cut 适用性边界 | cut 有独立不可变 identity，其选择不依赖可变 cut head。拒绝把某次登记解释为 cut 自身的 latest 指针。 | Context 登记，后继按精确 cut 读取和重验。 | MM-W24、MM-W29。内容与 SQLite 组件仅验证有限模型，实际消费者验证待验。 |
+| record 请求处置 | 每次 record 变更随事务记录原 request 和 payload 的幂等处置。拒绝同请求改 payload。 | Context 写入与恢复，精确重放返回历史结果。 | MM-W20、MM-W23。有限重放关系已测，未知提交的权威恢复与完整证据待验。 |
+| cut 请求处置 | cut 的原请求处置与有序 manifest 等成员一并提交。拒绝用不同 manifest 复用请求身份。 | Context 写入与恢复，后继重放消费原 cut。 | MM-W26、MM-W27。局部 SQLite 已有绑定，实际恢复连续性待验。 |
+| record 耐久发布 | record 变更随自身事实提交耐久发布意图。拒绝先写事实、后尝试补未记录的发布。 | Context 保留意图，发布消费者使用原已提交义务。 | MM-W21。进程级 SQLite 保留有限记录，完整 Outbox、实际投递和物理持久性待验。 |
+| cut 耐久发布 | cut 初始 claim、manifest、请求处置与发布意图同成同败。拒绝 cut 登记只留下部分原子成员。 | Context 登记及恢复，发布消费者按原 cut 推进。 | MM-W25–MM-W28。CT441 在本地 SQLite 核对 cut 自身的意图、重开重放及写入失败后的整体回滚。完整 Outbox 恢复及实际投递仍待验。 |
+| merge 只提交目标 | merge 在目标 key 内比较 target head，同提交目标 revision 及不可变 merge disposition。拒绝覆盖原 source cut 或 BP03 事实。 | Context 写目标，合并及后继消费者读精确来源引用。 | MM-W15、MM-W16、MM-W22。有限 SQLite 可保 target-only 关系，实际跨源获取、连续性和隔离待验。 |
+| 保留两种概念及六维 | record 和 cut 分别遵守各自的 scope、provenance、execution/Context role、source-cut use、跨 session reuse 与 fact authority。拒绝用 cut 的作用域或历史权限代 record 判据。 | Context 发行，实际每类读、选择、merge、表示或复用按原阶段验证。 | MM-W01–MM-W12、MM-W33。局部内容和重验已有组件，真实源、适用性与合法读组合待验。 |
+| 保留各自精确 key | record 按 Context allocation/Memory identity，cut 按 Context allocation/cut identity。拒绝由 revision、Digest 或宿主重新选择 writer key。 | Context 分别登记与恢复，内容消费者核相应原 key。 | MM-W13、MM-W24。有限 key 结构已编码，治理分配的真实性和排他性待验。 |
+| 原来源独立 | record/cut 引用原事实时保留原 source owner 与 provenance。拒绝从 record、索引或恢复的 cut 推断原事实当前仍有效。 | 原事实 owner 提供各自受保护来源，Context 与实际消费方重验。 | MM-W03、MM-W09、MM-W29、MM-W30、MM-W33。候选验证有限绑定，真实来源、完整性和 current 待验。 |
+| BP03 谓词独立 | 发生新 read、selection、merge、representation 或跨 session 消费时，按实际适用条件重验原 BP03 谓词与原来源。拒绝以 Context 写入或历史读取恢复已经撤销的权限。 | BP03 各原 owner 发行自身谓词，Context 和实际 consumer 只消费对应结果。 | MM-W33、MM-W35–MM-W43。CT343 核有限绑定，真实认证、各谓词适用性、合法读取与实际执行待验。 |
+
+此表保持原 15 父及 M1–M7 的处置状态。各行的未决输入与验证责任仍由既有工作项承接。
+
 ## 已有子覆盖与仍需完成的 C3
 
 [CT07 Context候选](../../spec/contract/candidates/context_v1/README.md)消费r27，

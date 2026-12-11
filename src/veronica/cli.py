@@ -1,0 +1,124 @@
+"""CLI entry point for the Veronica AP00 Option A first runnable business-loop prototype."""
+
+from __future__ import annotations
+
+import argparse
+import json
+from pathlib import Path
+import sys
+
+from veronica.evidence_harness import collect_local_evidence_bundle
+from veronica.first_loop_runtime import FirstLoopPlatformRuntime
+from veronica.http_server import serve_http
+from veronica.reproducible_check import verify_reproducible_without_git
+
+
+def main(argv=None) -> int:
+    parser = argparse.ArgumentParser(prog='veronica', description='Veronica first runnable business-loop prototype')
+    sub = parser.add_subparsers(dest='command', required=True)
+
+    p_demo = sub.add_parser('demo-first-loop', help='Execute full first-loop demo over independent SQLite stores')
+    p_demo.add_argument('--data-dir', type=Path, required=True, help='Directory for per-owner SQLite stores')
+
+    p_serve = sub.add_parser('serve', help='Run local HTTP JSON server over per-owner SQLite stores')
+    p_serve.add_argument('--data-dir', type=Path, required=True, help='Directory for per-owner SQLite stores')
+    p_serve.add_argument('--host', default='127.0.0.1')
+    p_serve.add_argument('--port', type=int, default=8080)
+
+    p_ev = sub.add_parser(
+        'verify-evidence',
+        help='Verify 49 r36 requirement mappings and execute all 8 first-loop targets into a deterministic evidence bundle',
+    )
+    p_ev.add_argument('--data-dir', type=Path, required=True, help='Directory for per-owner SQLite stores')
+    p_ev.add_argument(
+        '--repo-root',
+        type=Path,
+        default=Path(__file__).resolve().parents[2],
+        help='Veronica repository root containing plans/ and spec/contract/source_inputs/',
+    )
+    p_ev.add_argument(
+        '--run-contract-tests',
+        action='store_true',
+        help='Also execute mapped r36 contract test modules via subprocess unittest (full 48 modules require tools/contract/.venv/bin/python)',
+    )
+    p_ev.add_argument(
+        '--python',
+        dest='python_executable',
+        default=None,
+        help='Optional Python interpreter for --run-contract-tests (e.g. tools/contract/.venv/bin/python)',
+    )
+    p_ev.add_argument(
+        '--output',
+        type=Path,
+        default=None,
+        help='Optional file path to write the JSON evidence bundle',
+    )
+
+    p_rep = sub.add_parser(
+        'verify-reproducible',
+        help='Stage a .git-free isolated copy and verify byte-for-byte reproducible tree & evidence digests',
+    )
+    p_rep.add_argument(
+        '--repo-root',
+        type=Path,
+        default=Path(__file__).resolve().parents[2],
+        help='Veronica repository root',
+    )
+    p_rep.add_argument(
+        '--python',
+        dest='python_executable',
+        default=None,
+        help='Optional Python interpreter for isolated subprocess execution',
+    )
+    p_rep.add_argument(
+        '--output',
+        type=Path,
+        default=None,
+        help='Optional file path to write the JSON reproducibility report',
+    )
+
+    args = parser.parse_args(argv)
+    if args.command == 'demo-first-loop':
+        runtime = FirstLoopPlatformRuntime(args.data_dir)
+        try:
+            result = runtime.run_full_demo()
+            print(json.dumps(result, indent=2, sort_keys=True, ensure_ascii=False))
+            return 0
+        finally:
+            runtime.close()
+
+    if args.command == 'serve':
+        serve_http(args.data_dir, host=args.host, port=args.port)
+        return 0
+
+    if args.command == 'verify-evidence':
+        bundle = collect_local_evidence_bundle(
+            args.repo_root,
+            args.data_dir,
+            run_contract_tests=bool(args.run_contract_tests),
+            python_executable=args.python_executable,
+        )
+        encoded = json.dumps(bundle, indent=2, sort_keys=True, ensure_ascii=False)
+        if args.output is not None:
+            args.output.parent.mkdir(parents=True, exist_ok=True)
+            args.output.write_text(encoded + '\n', encoding='utf-8')
+        print(encoded)
+        return 0 if bundle['contract_tests']['modules_failed'] == 0 else 1
+
+    if args.command == 'verify-reproducible':
+        report = verify_reproducible_without_git(
+            args.repo_root,
+            python_executable=args.python_executable,
+        )
+        encoded = json.dumps(report, indent=2, sort_keys=True, ensure_ascii=False)
+        if args.output is not None:
+            args.output.parent.mkdir(parents=True, exist_ok=True)
+            args.output.write_text(encoded + '\n', encoding='utf-8')
+        print(encoded)
+        return 0
+
+    return 2
+
+
+if __name__ == '__main__':
+    sys.exit(main())

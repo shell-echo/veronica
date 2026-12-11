@@ -1,0 +1,690 @@
+source_id,blueprint_revision,member,start_line,end_line,adr_id,source_kind,disposition,obligation_ids,case_ids,note,current_revision,current_adr_id,current_member,current_start,current_end,current_text,original_text,current_relation,direct_work_ids,context_work_ids,remaining
+OP33-S001,veronica-blueprint-kernel-v1-revision-0033,01_STABLE_KERNEL_AND_FACT_OWNERSHIP.md,22,22,,support,interface_support,OP33-O004|OP33-O005|OP33-O006|OP33-O007|OP33-O008|OP33-O009|OP33-O010,OP33-C004|OP33-C005|OP33-C006|OP33-C007|OP33-C008|OP33-C009|OP33-C010|OP33-N01,逐leaf或完整原fixture反查；接口只在其原profile/阶段适用，不要求future事实。,veronica-blueprint-kernel-v1-revision-0036,,01_STABLE_KERNEL_AND_FACT_OWNERSHIP.md,22,22,"| Lineage and Identity | `ClientApplication`, `ClientApplicationServicePrincipal`, `Tenant`, `Principal`, canonical local identity mappings | Lineage Authority | new projection or revision, uniqueness claim, lineage link, current slot if versioned, and durable publication intent | Local transaction plus Outbox/Inbox; conflicting identity or lineage never merges automatically and requires an explicit migration decision |","| Lineage and Identity | `ClientApplication`, `ClientApplicationServicePrincipal`, `Tenant`, `Principal`, canonical local identity mappings | Lineage Authority | new projection or revision, uniqueness claim, lineage link, current slot if versioned, and durable publication intent | Local transaction plus Outbox/Inbox; conflicting identity or lineage never merges automatically and requires an explicit migration decision |",literal_equal,RP-W0004|RP-W0005|RP-W0006|RP-W0007|RP-W0008|RP-W0009|RP-W0010,,Current source定位不证明真实 issuer/current/合法读取或C3完成。
+OP33-S002,veronica-blueprint-kernel-v1-revision-0033,01_STABLE_KERNEL_AND_FACT_OWNERSHIP.md,26,26,,support,interface_support,OP33-O001|OP33-O002|OP33-O003|OP33-O021|OP33-O022|OP33-O023|OP33-O024|OP33-O091|OP33-O092|OP33-O093|OP33-O117|OP33-O118|OP33-O119|OP33-O120|OP33-O121|OP33-O122|OP33-O123|OP33-O124|OP33-O125|OP33-O126|OP33-O127|OP33-O128,OP33-C001|OP33-C002|OP33-C003|OP33-C021|OP33-C022|OP33-C023|OP33-C024|OP33-C091|OP33-C092|OP33-C093|OP33-C117|OP33-C118|OP33-C119|OP33-C120|OP33-C121|OP33-C122|OP33-C123|OP33-C124|OP33-C125|OP33-C126|OP33-C127|OP33-C128|OP33-N01|OP33-N02|OP33-N04,逐leaf或完整原fixture反查；接口只在其原profile/阶段适用，不要求future事实。,veronica-blueprint-kernel-v1-revision-0036,,01_STABLE_KERNEL_AND_FACT_OWNERSHIP.md,27,27,"| Operation Authorization | policy evaluation, approval input, OAD, source-trust/read policy, own OAD currentness knowledge and approval-use state/reservations/successors | BP03 Authorization Authority in its Operation Authorization context | OAD/use changes serialize under the exact authority-allocation key with own idempotency/publication; an authorized finite-use OAD also atomically consumes the current reservation and commits its consumed successor and use-state/current slots plus expected-audit obligation; source-trust/read policy retains its existing governance boundary | Member04 fixes the common OAD/use key and complete local transaction; Approval/Control grant facts and all original-source inputs remain independently owned and current-validated |","| Operation Authorization | policy evaluation, approval input, current-grant evaluation, OAD, versioned source-trust/read policy and own local OAD restriction/currentness knowledge | BP03 Authorization Authority | immutable decision and own ordered restriction/successor updates, local comparisons/idempotency and durable publication/audit obligations; no other owner or target state is written | Member04 defines independent original provisioning, lawful source reads and own-cut proofs; consumers revalidate all original current inputs at the action boundary; revocation only narrows |",blueprint_revision_or_current_edit,RP-W0001|RP-W0002|RP-W0003|RP-W0021|RP-W0022|RP-W0023|RP-W0024|RP-W0091|RP-W0092|RP-W0093|RP-W0117|RP-W0118|RP-W0119|RP-W0120|RP-W0121|RP-W0122|RP-W0123|RP-W0124|RP-W0125|RP-W0126|RP-W0127|RP-W0128,,Current source定位不证明真实 issuer/current/合法读取或C3完成。
+OP33-S003,veronica-blueprint-kernel-v1-revision-0033,01_STABLE_KERNEL_AND_FACT_OWNERSHIP.md,33,33,,support,interface_support,OP33-O129|OP33-O130,OP33-C129|OP33-C130|OP33-N05,逐leaf或完整原fixture反查；接口只在其原profile/阶段适用，不要求future事实。,veronica-blueprint-kernel-v1-revision-0036,,01_STABLE_KERNEL_AND_FACT_OWNERSHIP.md,35,35,| Audit | `AuditRecord` for governed security/management actions | Audit Append Authority | audited action/decision reference and AuditRecord commit together when within one context; otherwise a durable expected-audit obligation is recorded | Missing expected audit record is reconciled and alerts; audit never performs or reverses the domain change itself |,| Audit | `AuditRecord` for governed security/management actions | Audit Append Authority | audited action/decision reference and AuditRecord commit together when within one context; otherwise a durable expected-audit obligation is recorded | Missing expected audit record is reconciled and alerts; audit never performs or reverses the domain change itself |,literal_equal,RP-W0129|RP-W0130,,Current source定位不证明真实 issuer/current/合法读取或C3完成。
+OP33-S004,veronica-blueprint-kernel-v1-revision-0033,04_SECURITY_TENANCY_AND_DATA_GOVERNANCE.md,144,151,,support,dependency_open,,,既有owner/trust/独立current原规则保留；本片不重做全部旧source-read叶，不作已分解或通过声明。,veronica-blueprint-kernel-v1-revision-0036,,04_SECURITY_TENANCY_AND_DATA_GOVERNANCE.md,144,151,"This finite governance profile concerns reading one exact
+OperationAuthorizationDecision (OAD), not authorizing the operation described by
+it. BP03 Authorization Authority governs versioned source-trust bindings and
+source-read policy within its existing policy responsibility. Each original
+source owner authenticates its own facts/proofs and enforces its own disclosure
+constraints; BP03 cannot write Lineage, classification, Handling or other source
+facts. These are governance details, not new Kernel types, actor branches,
+public Ports, wire protocols or a universal service privilege.","This finite governance profile concerns reading one exact
+OperationAuthorizationDecision (OAD), not authorizing the operation described by
+it. BP03 Authorization Authority governs versioned source-trust bindings and
+source-read policy within its existing policy responsibility. Each original
+source owner authenticates its own facts/proofs and enforces its own disclosure
+constraints; BP03 cannot write Lineage, classification, Handling or other source
+facts. These are governance details, not new Kernel types, actor branches,
+public Ports, wire protocols or a universal service privilege.",literal_equal,,,Current source定位不证明真实 issuer/current/合法读取或C3完成。
+OP33-S005,veronica-blueprint-kernel-v1-revision-0033,04_SECURITY_TENANCY_AND_DATA_GOVERNANCE.md,153,153,,metadata,metadata_only,,,标题/表头/ADR标记或身份metadata，不单独声明领域实现。,veronica-blueprint-kernel-v1-revision-0036,,04_SECURITY_TENANCY_AND_DATA_GOVERNANCE.md,153,153,### Independent trust and reader admission,### Independent trust and reader admission,literal_equal,,,Current source定位不证明真实 issuer/current/合法读取或C3完成。
+OP33-S006,veronica-blueprint-kernel-v1-revision-0033,04_SECURITY_TENANCY_AND_DATA_GOVERNANCE.md,155,161,,support,dependency_open,,,既有owner/trust/独立current原规则保留；本片不重做全部旧source-read叶，不作已分解或通过声明。,veronica-blueprint-kernel-v1-revision-0036,,04_SECURITY_TENANCY_AND_DATA_GOVERNANCE.md,155,161,"First trust, source mappings, read policy and every rotation/revocation require
+independently trusted governance provisioning authorized by an existing,
+independently authenticated OperationActorRef at the original authority boundary.
+The provisioning binds that authority, exact scope/lineage, verification material,
+policy revision/epoch and current disposition. It is a prerequisite to these
+reads, not an output of them. The Lineage Authority authenticates the reader
+before either profile below; identity never supplies read permission.","First trust, source mappings, read policy and every rotation/revocation require
+independently trusted governance provisioning authorized by an existing,
+independently authenticated OperationActorRef at the original authority boundary.
+The provisioning binds that authority, exact scope/lineage, verification material,
+policy revision/epoch and current disposition. It is a prerequisite to these
+reads, not an output of them. The Lineage Authority authenticates the reader
+before either profile below; identity never supplies read permission.",literal_equal,,,Current source定位不证明真实 issuer/current/合法读取或C3完成。
+OP33-S007,veronica-blueprint-kernel-v1-revision-0033,04_SECURITY_TENANCY_AND_DATA_GOVERNANCE.md,163,171,,support,dependency_open,,,既有owner/trust/独立current原规则保留；本片不重做全部旧source-read叶，不作已分解或通过声明。,veronica-blueprint-kernel-v1-revision-0036,,04_SECURITY_TENANCY_AND_DATA_GOVERNANCE.md,163,171,"The requested OAD, its response, a caller claim, service name, Digest, Blueprint
+AcceptanceRecord/trusted tuple, or policy obtained by the same unadmitted request
+cannot establish this trust or the request's initial admission. Previously
+provisioned material may authenticate historical bytes but cannot prove its own
+current nonrevocation. Independent current governance evidence is required for
+trust and policy; a new root cannot self-authorize its rotation. A successful
+read cannot authorize provisioning, policy change or recovery. Unknown, expired,
+revoked, conflicting or unavailable governance inputs remain unresolved; cache
+age, a clock claim or re-signing cannot restore them.","The requested OAD, its response, a caller claim, service name, Digest, Blueprint
+AcceptanceRecord/trusted tuple, or policy obtained by the same unadmitted request
+cannot establish this trust or the request's initial admission. Previously
+provisioned material may authenticate historical bytes but cannot prove its own
+current nonrevocation. Independent current governance evidence is required for
+trust and policy; a new root cannot self-authorize its rotation. A successful
+read cannot authorize provisioning, policy change or recovery. Unknown, expired,
+revoked, conflicting or unavailable governance inputs remain unresolved; cache
+age, a clock claim or re-signing cannot restore them.",literal_equal,,,Current source定位不证明真实 issuer/current/合法读取或C3完成。
+OP33-S008,veronica-blueprint-kernel-v1-revision-0033,04_SECURITY_TENANCY_AND_DATA_GOVERNANCE.md,173,177,,support,interface_support,OP33-O062|OP33-O063|OP33-O064|OP33-O065|OP33-O066|OP33-O067|OP33-O068|OP33-O069|OP33-O070|OP33-O071|OP33-O072|OP33-O073|OP33-O074|OP33-O075|OP33-O076|OP33-O077|OP33-O078|OP33-O079,OP33-C062|OP33-C063|OP33-C064|OP33-C065|OP33-C066|OP33-C067|OP33-C068|OP33-C069|OP33-C070|OP33-C071|OP33-C072|OP33-C073|OP33-C074|OP33-C075|OP33-C076|OP33-C077|OP33-C078|OP33-C079|OP33-N06|OP33-N07,逐leaf或完整原fixture反查；接口只在其原profile/阶段适用，不要求future事实。,veronica-blueprint-kernel-v1-revision-0036,,04_SECURITY_TENANCY_AND_DATA_GOVERNANCE.md,173,177,"Both the independent current BP03 read policy and the original owner's current
+source mapping/disclosure constraints must permit the exact authenticated reader,
+product lineage, one target Ref, action, purpose, representation, destination,
+environment and request. No absent dimension is a wildcard. Unauthorized replies
+must not disclose existence, classifications, subjects, purposes or policy facts.","Both the independent current BP03 read policy and the original owner's current
+source mapping/disclosure constraints must permit the exact authenticated reader,
+product lineage, one target Ref, action, purpose, representation, destination,
+environment and request. No absent dimension is a wildcard. Unauthorized replies
+must not disclose existence, classifications, subjects, purposes or policy facts.",literal_equal,RP-W0062|RP-W0063|RP-W0064|RP-W0065|RP-W0066|RP-W0067|RP-W0068|RP-W0069|RP-W0070|RP-W0071|RP-W0072|RP-W0073|RP-W0074|RP-W0075|RP-W0076|RP-W0077|RP-W0078|RP-W0079,,Current source定位不证明真实 issuer/current/合法读取或C3完成。
+OP33-S009,veronica-blueprint-kernel-v1-revision-0033,04_SECURITY_TENANCY_AND_DATA_GOVERNANCE.md,179,179,,metadata,metadata_only,,,标题/表头/ADR标记或身份metadata，不单独声明领域实现。,veronica-blueprint-kernel-v1-revision-0036,,04_SECURITY_TENANCY_AND_DATA_GOVERNANCE.md,329,329,### Original provisioning producers and bounded first-trust ordering,### Original provisioning producers and bounded first-trust ordering,literal_equal,,,Current source定位不证明真实 issuer/current/合法读取或C3完成。
+OP33-S010,veronica-blueprint-kernel-v1-revision-0033,04_SECURITY_TENANCY_AND_DATA_GOVERNANCE.md,181,184,,new,mapped,OP33-O001|OP33-O002|OP33-O003,OP33-C001|OP33-C002|OP33-C003|OP33-N02,逐leaf或完整原fixture反查；接口只在其原profile/阶段适用，不要求future事实。,veronica-blueprint-kernel-v1-revision-0036,,04_SECURITY_TENANCY_AND_DATA_GOVERNANCE.md,331,334,"The first trust of one OAD source is a governed provisioning operation in BP03's
+existing authorization context. It has prerequisites that precede the target
+source-trust/read-policy bindings. The following producer boundary does not
+establish the first identity or first governance authority of a new installation.","The first trust of one OAD source is a governed provisioning operation in BP03's
+existing authorization context. It has prerequisites that precede the target
+source-trust/read-policy bindings. The following producer boundary does not
+establish the first identity or first governance authority of a new installation.",literal_equal,RP-W0001|RP-W0002|RP-W0003,,Current source定位不证明真实 issuer/current/合法读取或C3完成。
+OP33-S011,veronica-blueprint-kernel-v1-revision-0033,04_SECURITY_TENANCY_AND_DATA_GOVERNANCE.md,186,186,,metadata,metadata_only,,,标题/表头/ADR标记或身份metadata，不单独声明领域实现。,veronica-blueprint-kernel-v1-revision-0036,,04_SECURITY_TENANCY_AND_DATA_GOVERNANCE.md,336,336,| Producer | Own original inputs | Authority limit |,| Producer | Own original inputs | Authority limit |,literal_equal,,,Current source定位不证明真实 issuer/current/合法读取或C3完成。
+OP33-S012,veronica-blueprint-kernel-v1-revision-0033,04_SECURITY_TENANCY_AND_DATA_GOVERNANCE.md,187,187,,metadata,metadata_only,,,标题/表头/ADR标记或身份metadata，不单独声明领域实现。,veronica-blueprint-kernel-v1-revision-0036,,04_SECURITY_TENANCY_AND_DATA_GOVERNANCE.md,337,337,|---|---|---|,|---|---|---|,literal_equal,,,Current source定位不证明真实 issuer/current/合法读取或C3完成。
+OP33-S013,veronica-blueprint-kernel-v1-revision-0033,04_SECURITY_TENANCY_AND_DATA_GOVERNANCE.md,188,188,,new,mapped,OP33-O004|OP33-O005|OP33-O006|OP33-O007|OP33-O008|OP33-O009|OP33-O010,OP33-C004|OP33-C005|OP33-C006|OP33-C007|OP33-C008|OP33-C009|OP33-C010|OP33-N01,逐leaf或完整原fixture反查；接口只在其原profile/阶段适用，不要求future事实。,veronica-blueprint-kernel-v1-revision-0036,,04_SECURITY_TENANCY_AND_DATA_GOVERNANCE.md,338,338,"| Lineage Authority | Already issued canonical actor identity, namespace/parent/product lineage, applicable identity mappings, and their current validity | It does not issue BP03 trust/read policy or grant provisioning permission merely by authenticating an actor. |","| Lineage Authority | Already issued canonical actor identity, namespace/parent/product lineage, applicable identity mappings, and their current validity | It does not issue BP03 trust/read policy or grant provisioning permission merely by authenticating an actor. |",literal_equal,RP-W0004|RP-W0005|RP-W0006|RP-W0007|RP-W0008|RP-W0009|RP-W0010,,Current source定位不证明真实 issuer/current/合法读取或C3完成。
+OP33-S014,veronica-blueprint-kernel-v1-revision-0033,04_SECURITY_TENANCY_AND_DATA_GOVERNANCE.md,189,189,,new,mapped,OP33-O011|OP33-O012|OP33-O013|OP33-O014|OP33-O015|OP33-O016|OP33-O017|OP33-O018|OP33-O019|OP33-O020|OP33-O188|OP33-O189,OP33-C011|OP33-C012|OP33-C013|OP33-C014|OP33-C015|OP33-C016|OP33-C017|OP33-C018|OP33-C019|OP33-C020|OP33-C188|OP33-C189|OP33-N01|OP33-N03,逐leaf或完整原fixture反查；接口只在其原profile/阶段适用，不要求future事实。,veronica-blueprint-kernel-v1-revision-0036,,04_SECURITY_TENANCY_AND_DATA_GOVERNANCE.md,339,339,"| The original owner of each source | Its source identity and exact fact/representation scope, ownership of its verification material, current source/material disposition, and original disclosure/lifecycle restrictions | Its statement does not authorize BP03 policy changes or another owner's facts; possession of a key alone is insufficient. |","| The original owner of each source | Its source identity and exact fact/representation scope, ownership of its verification material, current source/material disposition, and original disclosure/lifecycle restrictions | Its statement does not authorize BP03 policy changes or another owner's facts; possession of a key alone is insufficient. |",literal_equal,RP-W0011|RP-W0012|RP-W0013|RP-W0014|RP-W0015|RP-W0016|RP-W0017|RP-W0018|RP-W0019|RP-W0020|RP-W0188|RP-W0189,,Current source定位不证明真实 issuer/current/合法读取或C3完成。
+OP33-S015,veronica-blueprint-kernel-v1-revision-0033,04_SECURITY_TENANCY_AND_DATA_GOVERNANCE.md,190,190,,new,mapped,OP33-O021|OP33-O022|OP33-O023|OP33-O024|OP33-O190,OP33-C021|OP33-C022|OP33-C023|OP33-C024|OP33-C190|OP33-N01|OP33-N03,逐leaf或完整原fixture反查；接口只在其原profile/阶段适用，不要求future事实。,veronica-blueprint-kernel-v1-revision-0036,,04_SECURITY_TENANCY_AND_DATA_GOVERNANCE.md,340,340,"| BP03 Authorization Authority | Existing current authorization/policy for the provisioning operation, and its own committed source-trust/read-policy revisions and current dispositions | It consumes independently authenticated original inputs; it does not create Lineage identity, source ownership or another owner's currentness. |","| BP03 Authorization Authority | Existing current authorization/policy for the provisioning operation, and its own committed source-trust/read-policy revisions and current dispositions | It consumes independently authenticated original inputs; it does not create Lineage identity, source ownership or another owner's currentness. |",literal_equal,RP-W0021|RP-W0022|RP-W0023|RP-W0024|RP-W0190,,Current source定位不证明真实 issuer/current/合法读取或C3完成。
+OP33-S016,veronica-blueprint-kernel-v1-revision-0033,04_SECURITY_TENANCY_AND_DATA_GOVERNANCE.md,191,191,,new,mapped,OP33-O025|OP33-O026|OP33-O027|OP33-O028,OP33-C025|OP33-C026|OP33-C027|OP33-C028|OP33-N09,逐leaf或完整原fixture反查；接口只在其原profile/阶段适用，不要求future事实。,veronica-blueprint-kernel-v1-revision-0036,,04_SECURITY_TENANCY_AND_DATA_GOVERNANCE.md,341,341,"| Application transport/deployment roles | Delivery and protected storage of selected original inputs, private endpoint/connection configuration and process lifecycle | Transport, local storage, installation access or an operator label confers no domain authority. |","| Application transport/deployment roles | Delivery and protected storage of selected original inputs, private endpoint/connection configuration and process lifecycle | Transport, local storage, installation access or an operator label confers no domain authority. |",literal_equal,RP-W0025|RP-W0026|RP-W0027|RP-W0028,,Current source定位不证明真实 issuer/current/合法读取或C3完成。
+OP33-S017,veronica-blueprint-kernel-v1-revision-0033,04_SECURITY_TENANCY_AND_DATA_GOVERNANCE.md,193,194,,new,mapped,OP33-O029|OP33-O030|OP33-O031|OP33-O032|OP33-O033|OP33-O034|OP33-O035|OP33-O036|OP33-O037|OP33-O038|OP33-O039|OP33-O040|OP33-O041|OP33-O042|OP33-O043|OP33-O044|OP33-O045|OP33-O046|OP33-O047|OP33-O048|OP33-O049|OP33-O050|OP33-O051|OP33-O052|OP33-O053|OP33-O054|OP33-O055|OP33-O056|OP33-O057|OP33-O058|OP33-O059|OP33-O060|OP33-O061,OP33-C029|OP33-C030|OP33-C031|OP33-C032|OP33-C033|OP33-C034|OP33-C035|OP33-C036|OP33-C037|OP33-C038|OP33-C039|OP33-C040|OP33-C041|OP33-C042|OP33-C043|OP33-C044|OP33-C045|OP33-C046|OP33-C047|OP33-C048|OP33-C049|OP33-C050|OP33-C051|OP33-C052|OP33-C053|OP33-C054|OP33-C055|OP33-C056|OP33-C057|OP33-C058|OP33-C059|OP33-C060|OP33-C061|OP33-N01|OP33-N02,逐leaf或完整原fixture反查；接口只在其原profile/阶段适用，不要求future事实。,veronica-blueprint-kernel-v1-revision-0036,,04_SECURITY_TENANCY_AND_DATA_GOVERNANCE.md,343,344,"Before preparing a first target binding, the provisioning consumer must possess
+all of the following independently established inputs:","Before preparing a first target binding, the provisioning consumer must possess
+all of the following independently established inputs:",literal_equal,RP-W0029|RP-W0030|RP-W0031|RP-W0032|RP-W0033|RP-W0034|RP-W0035|RP-W0036|RP-W0037|RP-W0038|RP-W0039|RP-W0040|RP-W0041|RP-W0042|RP-W0043|RP-W0044|RP-W0045|RP-W0046|RP-W0047|RP-W0048|RP-W0049|RP-W0050|RP-W0051|RP-W0052|RP-W0053|RP-W0054|RP-W0055|RP-W0056|RP-W0057|RP-W0058|RP-W0059|RP-W0060|RP-W0061,,Current source定位不证明真实 issuer/current/合法读取或C3完成。
+OP33-S018,veronica-blueprint-kernel-v1-revision-0033,04_SECURITY_TENANCY_AND_DATA_GOVERNANCE.md,196,200,,new,mapped,OP33-O029|OP33-O030|OP33-O031|OP33-O032|OP33-O033|OP33-O034|OP33-O035|OP33-O036|OP33-O037|OP33-O038,OP33-C029|OP33-C030|OP33-C031|OP33-C032|OP33-C033|OP33-C034|OP33-C035|OP33-C036|OP33-C037|OP33-C038|OP33-N01,逐leaf或完整原fixture反查；接口只在其原profile/阶段适用，不要求future事实。,veronica-blueprint-kernel-v1-revision-0036,,04_SECURITY_TENANCY_AND_DATA_GOVERNANCE.md,346,350,"1. An existing OperationActorRef in one of the already admitted alternatives,
+   authenticated by Lineage under identity/authentication inputs whose validity
+   does not depend on the target binding being created. Its exact canonical
+   identity and product lineage are explicit; a provider subject, certificate
+   name, process identity or service label is not a substitute.","1. An existing OperationActorRef in one of the already admitted alternatives,
+   authenticated by Lineage under identity/authentication inputs whose validity
+   does not depend on the target binding being created. Its exact canonical
+   identity and product lineage are explicit; a provider subject, certificate
+   name, process identity or service label is not a substitute.",literal_equal,RP-W0029|RP-W0030|RP-W0031|RP-W0032|RP-W0033|RP-W0034|RP-W0035|RP-W0036|RP-W0037|RP-W0038,,Current source定位不证明真实 issuer/current/合法读取或C3完成。
+OP33-S019,veronica-blueprint-kernel-v1-revision-0033,04_SECURITY_TENANCY_AND_DATA_GOVERNANCE.md,201,204,,new,mapped,OP33-O039|OP33-O040|OP33-O041|OP33-O042|OP33-O043|OP33-O044|OP33-O190,OP33-C039|OP33-C040|OP33-C041|OP33-C042|OP33-C043|OP33-C044|OP33-C190|OP33-N02|OP33-N03,逐leaf或完整原fixture反查；接口只在其原profile/阶段适用，不要求future事实。,veronica-blueprint-kernel-v1-revision-0036,,04_SECURITY_TENANCY_AND_DATA_GOVERNANCE.md,351,354,"2. Current authorization for that actor and that exact provisioning operation at
+   the original BP03 governance boundary. The authority and applicable policy
+   authorizing this write are already established independently of the new
+   source-trust/read policy. Authentication alone does not grant the write.","2. Current authorization for that actor and that exact provisioning operation at
+   the original BP03 governance boundary. The authority and applicable policy
+   authorizing this write are already established independently of the new
+   source-trust/read policy. Authentication alone does not grant the write.",literal_equal,RP-W0039|RP-W0040|RP-W0041|RP-W0042|RP-W0043|RP-W0044|RP-W0190,,Current source定位不证明真实 issuer/current/合法读取或C3完成。
+OP33-S020,veronica-blueprint-kernel-v1-revision-0033,04_SECURITY_TENANCY_AND_DATA_GOVERNANCE.md,205,208,,new,mapped,OP33-O045|OP33-O046|OP33-O047|OP33-O048|OP33-O049|OP33-O050|OP33-O051|OP33-O052|OP33-O053|OP33-O054|OP33-O188|OP33-O189,OP33-C045|OP33-C046|OP33-C047|OP33-C048|OP33-C049|OP33-C050|OP33-C051|OP33-C052|OP33-C053|OP33-C054|OP33-C188|OP33-C189|OP33-N01|OP33-N03,逐leaf或完整原fixture反查；接口只在其原profile/阶段适用，不要求future事实。,veronica-blueprint-kernel-v1-revision-0036,,04_SECURITY_TENANCY_AND_DATA_GOVERNANCE.md,355,358,"3. Independently authenticated original-owner inputs binding the intended source
+   authority, exact applicable lineage/object scope and verification material,
+   together with independently current validity, revocation and disclosure inputs.
+   Required input reads remain subject to their original owners' lawful admission.","3. Independently authenticated original-owner inputs binding the intended source
+   authority, exact applicable lineage/object scope and verification material,
+   together with independently current validity, revocation and disclosure inputs.
+   Required input reads remain subject to their original owners' lawful admission.",literal_equal,RP-W0045|RP-W0046|RP-W0047|RP-W0048|RP-W0049|RP-W0050|RP-W0051|RP-W0052|RP-W0053|RP-W0054|RP-W0188|RP-W0189,,Current source定位不证明真实 issuer/current/合法读取或C3完成。
+OP33-S021,veronica-blueprint-kernel-v1-revision-0033,04_SECURITY_TENANCY_AND_DATA_GOVERNANCE.md,209,211,,new,mapped,OP33-O055|OP33-O056|OP33-O057|OP33-O058|OP33-O059|OP33-O060|OP33-O061,OP33-C055|OP33-C056|OP33-C057|OP33-C058|OP33-C059|OP33-C060|OP33-C061|OP33-N02,逐leaf或完整原fixture反查；接口只在其原profile/阶段适用，不要求future事实。,veronica-blueprint-kernel-v1-revision-0036,,04_SECURITY_TENANCY_AND_DATA_GOVERNANCE.md,359,361,"4. An exact proposal, idempotency binding and expected absence for first issuance
+   or expected current predecessor for a successor. A missing dimension is not a
+   wildcard; the proposal cannot choose its own authority or currentness.","4. An exact proposal, idempotency binding and expected absence for first issuance
+   or expected current predecessor for a successor. A missing dimension is not a
+   wildcard; the proposal cannot choose its own authority or currentness.",literal_equal,RP-W0055|RP-W0056|RP-W0057|RP-W0058|RP-W0059|RP-W0060|RP-W0061,,Current source定位不证明真实 issuer/current/合法读取或C3完成。
+OP33-S022,veronica-blueprint-kernel-v1-revision-0033,04_SECURITY_TENANCY_AND_DATA_GOVERNANCE.md,213,219,,new,mapped,OP33-O080|OP33-O081|OP33-O082|OP33-O083|OP33-O084|OP33-O085|OP33-O086|OP33-O087|OP33-O088|OP33-O089|OP33-O090,OP33-C080|OP33-C081|OP33-C082|OP33-C083|OP33-C084|OP33-C085|OP33-C086|OP33-C087|OP33-C088|OP33-C089|OP33-C090|OP33-N01,逐leaf或完整原fixture反查；接口只在其原profile/阶段适用，不要求future事实。,veronica-blueprint-kernel-v1-revision-0036,,04_SECURITY_TENANCY_AND_DATA_GOVERNANCE.md,363,369,"The original issuance/admission of these prior identity/authentication and
+governance roots is outside this bounded profile and remains with their original
+authorities. Their provenance must terminate in independently established inputs,
+not recurse into the target OAD, the target binding or a policy fetched by the
+same unadmitted read. When any prior root is missing, this route is unresolved.
+There is no first-user, installer, repository-owner or service-account exception,
+and no implicit permission to initialize a root from an empty authority set.","The original issuance/admission of these prior identity/authentication and
+governance roots is outside this bounded profile and remains with their original
+authorities. Their provenance must terminate in independently established inputs,
+not recurse into the target OAD, the target binding or a policy fetched by the
+same unadmitted read. When any prior root is missing, this route is unresolved.
+There is no first-user, installer, repository-owner or service-account exception,
+and no implicit permission to initialize a root from an empty authority set.",literal_equal,RP-W0080|RP-W0081|RP-W0082|RP-W0083|RP-W0084|RP-W0085|RP-W0086|RP-W0087|RP-W0088|RP-W0089|RP-W0090,,Current source定位不证明真实 issuer/current/合法读取或C3完成。
+OP33-S023,veronica-blueprint-kernel-v1-revision-0033,04_SECURITY_TENANCY_AND_DATA_GOVERNANCE.md,221,221,,new,context_only,,,次序引导，具体五步逐项另追；不作独立原子义务或实现通过声明。,veronica-blueprint-kernel-v1-revision-0036,,04_SECURITY_TENANCY_AND_DATA_GOVERNANCE.md,371,371,The provisioning order is explicit:,The provisioning order is explicit:,literal_equal,,,Current source定位不证明真实 issuer/current/合法读取或C3完成。
+OP33-S024,veronica-blueprint-kernel-v1-revision-0033,04_SECURITY_TENANCY_AND_DATA_GOVERNANCE.md,223,223,,new,mapped,OP33-O091|OP33-O092|OP33-O093,OP33-C091|OP33-C092|OP33-C093|OP33-N02,逐leaf或完整原fixture反查；接口只在其原profile/阶段适用，不要求future事实。,veronica-blueprint-kernel-v1-revision-0036,,04_SECURITY_TENANCY_AND_DATA_GOVERNANCE.md,373,373,"1. Preparing a target proposal creates no trusted source, identity or read right.","1. Preparing a target proposal creates no trusted source, identity or read right.",literal_equal,RP-W0091|RP-W0092|RP-W0093,,Current source定位不证明真实 issuer/current/合法读取或C3完成。
+OP33-S025,veronica-blueprint-kernel-v1-revision-0033,04_SECURITY_TENANCY_AND_DATA_GOVERNANCE.md,224,234,,new,mapped,OP33-O094|OP33-O095|OP33-O096|OP33-O097|OP33-O098|OP33-O099|OP33-O100|OP33-O101|OP33-O102|OP33-O103|OP33-O104|OP33-O105|OP33-O106|OP33-O107|OP33-O108|OP33-O109|OP33-O188|OP33-O189|OP33-O190,OP33-C094|OP33-C095|OP33-C096|OP33-C097|OP33-C098|OP33-C099|OP33-C100|OP33-C101|OP33-C102|OP33-C103|OP33-C104|OP33-C105|OP33-C106|OP33-C107|OP33-C108|OP33-C109|OP33-C188|OP33-C189|OP33-C190|OP33-N03,逐leaf或完整原fixture反查；接口只在其原profile/阶段适用，不要求future事实。,veronica-blueprint-kernel-v1-revision-0036,,04_SECURITY_TENANCY_AND_DATA_GOVERNANCE.md,374,384,"2. Authenticate the actor and original producers under the prior roots, establish
+   exact scope/applicability and lawful original disclosure, and evaluate the
+   provisioning operation using the existing original governance path. If an OAD
+   is required by that path, BP03 validates its own original committed decision
+   and current disposition locally under the prior inputs; it does not first
+   fetch that decision through the target A/B source binding being created.
+   This allocates no automatic OAD and waives no applicable grant, approval,
+   Handling, disclosure or other operation prerequisite. An unavailable lawful
+   path is unresolved, not an internal-service exemption. An inapplicable
+   predecessor requires an existing explicit applicability rule; an unknown input
+   is never an exclusion.","2. Authenticate the actor and original producers under the prior roots, establish
+   exact scope/applicability and lawful original disclosure, and evaluate the
+   provisioning operation using the existing original governance path. If an OAD
+   is required by that path, BP03 validates its own original committed decision
+   and current disposition locally under the prior inputs; it does not first
+   fetch that decision through the target A/B source binding being created.
+   This allocates no automatic OAD and waives no applicable grant, approval,
+   Handling, disclosure or other operation prerequisite. An unavailable lawful
+   path is unresolved, not an internal-service exemption. An inapplicable
+   predecessor requires an existing explicit applicability rule; an unknown input
+   is never an exclusion.",literal_equal,RP-W0094|RP-W0095|RP-W0096|RP-W0097|RP-W0098|RP-W0099|RP-W0100|RP-W0101|RP-W0102|RP-W0103|RP-W0104|RP-W0105|RP-W0106|RP-W0107|RP-W0108|RP-W0109|RP-W0188|RP-W0189|RP-W0190,,Current source定位不证明真实 issuer/current/合法读取或C3完成。
+OP33-S026,veronica-blueprint-kernel-v1-revision-0033,04_SECURITY_TENANCY_AND_DATA_GOVERNANCE.md,235,237,,new,mapped,OP33-O110|OP33-O111|OP33-O112|OP33-O113|OP33-O114|OP33-O115|OP33-O116,OP33-C110|OP33-C111|OP33-C112|OP33-C113|OP33-C114|OP33-C115|OP33-C116|OP33-N04,逐leaf或完整原fixture反查；接口只在其原profile/阶段适用，不要求future事实。,veronica-blueprint-kernel-v1-revision-0036,,04_SECURITY_TENANCY_AND_DATA_GOVERNANCE.md,385,387,"3. Immediately before committing, revalidate actor eligibility, original source
+   and material validity, authorization/policy revisions and all current-input
+   comparisons. A proposal-time observation or signature alone is insufficient.","3. Immediately before committing, revalidate actor eligibility, original source
+   and material validity, authorization/policy revisions and all current-input
+   comparisons. A proposal-time observation or signature alone is insufficient.",literal_equal,RP-W0110|RP-W0111|RP-W0112|RP-W0113|RP-W0114|RP-W0115|RP-W0116,,Current source定位不证明真实 issuer/current/合法读取或C3完成。
+OP33-S027,veronica-blueprint-kernel-v1-revision-0033,04_SECURITY_TENANCY_AND_DATA_GOVERNANCE.md,238,243,,new,mapped,OP33-O117|OP33-O118|OP33-O119|OP33-O120|OP33-O121|OP33-O122|OP33-O123|OP33-O124|OP33-O125|OP33-O126|OP33-O127|OP33-O128|OP33-O129|OP33-O130,OP33-C117|OP33-C118|OP33-C119|OP33-C120|OP33-C121|OP33-C122|OP33-C123|OP33-C124|OP33-C125|OP33-C126|OP33-C127|OP33-C128|OP33-C129|OP33-C130|OP33-N04|OP33-N05,逐leaf或完整原fixture反查；接口只在其原profile/阶段适用，不要求future事实。,veronica-blueprint-kernel-v1-revision-0036,,04_SECURITY_TENANCY_AND_DATA_GOVERNANCE.md,388,393,"4. Only BP03 commits its own immutable source-trust/read-policy revision, exact
+   idempotency and absence/current comparison, current disposition and durable
+   publication/audit obligations in its local authority transaction. This does
+   not join a Lineage/source-owner transaction or create their missing facts.
+   Cross-owner partial work keeps explicit unresolved obligations with its
+   owners; it cannot advertise a completed trusted binding by copying bytes.","4. Only BP03 commits its own immutable source-trust/read-policy revision, exact
+   idempotency and absence/current comparison, current disposition and durable
+   publication/audit obligations in its local authority transaction. This does
+   not join a Lineage/source-owner transaction or create their missing facts.
+   Cross-owner partial work keeps explicit unresolved obligations with its
+   owners; it cannot advertise a completed trusted binding by copying bytes.",literal_equal,RP-W0117|RP-W0118|RP-W0119|RP-W0120|RP-W0121|RP-W0122|RP-W0123|RP-W0124|RP-W0125|RP-W0126|RP-W0127|RP-W0128|RP-W0129|RP-W0130,,Current source定位不证明真实 issuer/current/合法读取或C3完成。
+OP33-S028,veronica-blueprint-kernel-v1-revision-0033,04_SECURITY_TENANCY_AND_DATA_GOVERNANCE.md,244,248,,new,mapped,OP33-O062|OP33-O063|OP33-O064|OP33-O065|OP33-O066|OP33-O067|OP33-O068|OP33-O069|OP33-O070|OP33-O071|OP33-O072|OP33-O073|OP33-O074|OP33-O075|OP33-O076|OP33-O077|OP33-O078|OP33-O079|OP33-O131|OP33-O132|OP33-O133|OP33-O134|OP33-O135|OP33-O136|OP33-O137|OP33-O138|OP33-O139|OP33-O140|OP33-O141,OP33-C062|OP33-C063|OP33-C064|OP33-C065|OP33-C066|OP33-C067|OP33-C068|OP33-C069|OP33-C070|OP33-C071|OP33-C072|OP33-C073|OP33-C074|OP33-C075|OP33-C076|OP33-C077|OP33-C078|OP33-C079|OP33-C131|OP33-C132|OP33-C133|OP33-C134|OP33-C135|OP33-C136|OP33-C137|OP33-C138|OP33-C139|OP33-C140|OP33-C141|OP33-N06|OP33-N07,逐leaf或完整原fixture反查；接口只在其原profile/阶段适用，不要求future事实。,veronica-blueprint-kernel-v1-revision-0036,,04_SECURITY_TENANCY_AND_DATA_GOVERNANCE.md,394,398,"5. Ordinary A/B reads may consume only the committed binding while every
+   independently current trust/read policy, authenticated-reader, original-owner
+   disclosure, Handling and content/current-cut condition for that read holds.
+   Publication, an Inbox receipt or a historical provisioning success does not
+   itself establish current trust or permission at disclosure.","5. Ordinary A/B reads may consume only the committed binding while every
+   independently current trust/read policy, authenticated-reader, original-owner
+   disclosure, Handling and content/current-cut condition for that read holds.
+   Publication, an Inbox receipt or a historical provisioning success does not
+   itself establish current trust or permission at disclosure.",literal_equal,RP-W0062|RP-W0063|RP-W0064|RP-W0065|RP-W0066|RP-W0067|RP-W0068|RP-W0069|RP-W0070|RP-W0071|RP-W0072|RP-W0073|RP-W0074|RP-W0075|RP-W0076|RP-W0077|RP-W0078|RP-W0079|RP-W0131|RP-W0132|RP-W0133|RP-W0134|RP-W0135|RP-W0136|RP-W0137|RP-W0138|RP-W0139|RP-W0140|RP-W0141,,Current source定位不证明真实 issuer/current/合法读取或C3完成。
+OP33-S029,veronica-blueprint-kernel-v1-revision-0033,04_SECURITY_TENANCY_AND_DATA_GOVERNANCE.md,250,255,,new,mapped,OP33-O149|OP33-O150|OP33-O151|OP33-O152|OP33-O153|OP33-O154|OP33-O155|OP33-O156|OP33-O157,OP33-C149|OP33-C150|OP33-C151|OP33-C152|OP33-C153|OP33-C154|OP33-C155|OP33-C156|OP33-C157|OP33-N08,逐leaf或完整原fixture反查；接口只在其原profile/阶段适用，不要求future事实。,veronica-blueprint-kernel-v1-revision-0036,,04_SECURITY_TENANCY_AND_DATA_GOVERNANCE.md,400,405,"Same-payload idempotent retry returns only the original provisioning result;
+changed payload conflicts. Competing first claims cannot create two current
+bindings. Rotation/recovery is authorized by an independently current original
+governance path, never by the replacement root's own assertion. Revocation or
+policy drift blocks new consumption without rewriting history, and historical
+replay cannot restore a restricted or revoked binding.","Same-payload idempotent retry returns only the original provisioning result;
+changed payload conflicts. Competing first claims cannot create two current
+bindings. Rotation/recovery is authorized by an independently current original
+governance path, never by the replacement root's own assertion. Revocation or
+policy drift blocks new consumption without rewriting history, and historical
+replay cannot restore a restricted or revoked binding.",literal_equal,RP-W0149|RP-W0150|RP-W0151|RP-W0152|RP-W0153|RP-W0154|RP-W0155|RP-W0156|RP-W0157,,Current source定位不证明真实 issuer/current/合法读取或C3完成。
+OP33-S030,veronica-blueprint-kernel-v1-revision-0033,04_SECURITY_TENANCY_AND_DATA_GOVERNANCE.md,257,262,,new,mapped,OP33-O158|OP33-O159|OP33-O160|OP33-O161|OP33-O162|OP33-O163|OP33-O164|OP33-O165|OP33-O166,OP33-C158|OP33-C159|OP33-C160|OP33-C161|OP33-C162|OP33-C163|OP33-C164|OP33-C165|OP33-C166|OP33-N10,逐leaf或完整原fixture反查；接口只在其原profile/阶段适用，不要求future事实。,veronica-blueprint-kernel-v1-revision-0036,,04_SECURITY_TENANCY_AND_DATA_GOVERNANCE.md,407,412,"These are producer/consumer obligations, not a proof encoding, signature suite,
+certificate hierarchy, root-configuration schema, public Port or deployment
+topology. A framework-private root or provisioning request gains no Kernel
+admission. Original identities, actual trust material, service/read admission,
+formal Blueprint acceptance and later Contract/Application qualification remain
+separate required inputs and stages.","These are producer/consumer obligations, not a proof encoding, signature suite,
+certificate hierarchy, root-configuration schema, public Port or deployment
+topology. A framework-private root or provisioning request gains no Kernel
+admission. Original identities, actual trust material, service/read admission,
+formal Blueprint acceptance and later Contract/Application qualification remain
+separate required inputs and stages.",literal_equal,RP-W0158|RP-W0159|RP-W0160|RP-W0161|RP-W0162|RP-W0163|RP-W0164|RP-W0165|RP-W0166,,Current source定位不证明真实 issuer/current/合法读取或C3完成。
+OP33-S031,veronica-blueprint-kernel-v1-revision-0033,04_SECURITY_TENANCY_AND_DATA_GOVERNANCE.md,264,264,,metadata,metadata_only,OP33-O142|OP33-O143|OP33-O144,OP33-C142|OP33-C143|OP33-C144|OP33-N06,标题/表头/ADR标记或身份metadata，不单独声明领域实现。,veronica-blueprint-kernel-v1-revision-0036,,04_SECURITY_TENANCY_AND_DATA_GOVERNANCE.md,414,414,### A: bounded control-source verification,### A: bounded control-source verification,literal_equal,RP-W0142|RP-W0143|RP-W0144,,Current source定位不证明真实 issuer/current/合法读取或C3完成。
+OP33-S032,veronica-blueprint-kernel-v1-revision-0033,04_SECURITY_TENANCY_AND_DATA_GOVERNANCE.md,266,266,,support,interface_support,OP33-O142|OP33-O143|OP33-O144,OP33-C142|OP33-C143|OP33-C144|OP33-N06,逐leaf或完整原fixture反查；接口只在其原profile/阶段适用，不要求future事实。,veronica-blueprint-kernel-v1-revision-0036,,04_SECURITY_TENANCY_AND_DATA_GOVERNANCE.md,416,416,"For that one OAD read, this profile has a closed owner/object boundary:","For that one OAD read, this profile has a closed owner/object boundary:",literal_equal,RP-W0142|RP-W0143|RP-W0144,,Current source定位不证明真实 issuer/current/合法读取或C3完成。
+OP33-S033,veronica-blueprint-kernel-v1-revision-0033,04_SECURITY_TENANCY_AND_DATA_GOVERNANCE.md,268,269,,support,interface_support,OP33-O142|OP33-O143|OP33-O144,OP33-C142|OP33-C143|OP33-C144|OP33-N06,逐leaf或完整原fixture反查；接口只在其原profile/阶段适用，不要求future事实。,veronica-blueprint-kernel-v1-revision-0036,,04_SECURITY_TENANCY_AND_DATA_GOVERNANCE.md,418,419,"- BP03: the exact OAD's commitment binding/local restriction disposition, and
+  current bindings of source-trust/read policy already independently trusted.","- BP03: the exact OAD's commitment binding/local restriction disposition, and
+  current bindings of source-trust/read policy already independently trusted.",literal_equal,RP-W0142|RP-W0143|RP-W0144,,Current source定位不证明真实 issuer/current/合法读取或C3完成。
+OP33-S034,veronica-blueprint-kernel-v1-revision-0033,04_SECURITY_TENANCY_AND_DATA_GOVERNANCE.md,270,271,,support,interface_support,OP33-O142|OP33-O143|OP33-O144,OP33-C142|OP33-C143|OP33-C144|OP33-N06,逐leaf或完整原fixture反查；接口只在其原profile/阶段适用，不要求future事实。,veronica-blueprint-kernel-v1-revision-0036,,04_SECURITY_TENANCY_AND_DATA_GOVERNANCE.md,420,421,"- Lineage Authority: only the already independently authenticated reader's exact
+  identity, lineage and current identity validity; no identity discovery/directory.","- Lineage Authority: only the already independently authenticated reader's exact
+  identity, lineage and current identity validity; no identity discovery/directory.",literal_equal,RP-W0142|RP-W0143|RP-W0144,,Current source定位不证明真实 issuer/current/合法读取或C3完成。
+OP33-S035,veronica-blueprint-kernel-v1-revision-0033,04_SECURITY_TENANCY_AND_DATA_GOVERNANCE.md,272,273,,support,interface_support,OP33-O142|OP33-O143|OP33-O144,OP33-C142|OP33-C143|OP33-C144|OP33-N06,逐leaf或完整原fixture反查；接口只在其原profile/阶段适用，不要求future事实。,veronica-blueprint-kernel-v1-revision-0036,,04_SECURITY_TENANCY_AND_DATA_GOVERNANCE.md,422,423,"- Data Handling Authority: the exact OAD source/representation's Handling binding
+  and its own current disposition.","- Data Handling Authority: the exact OAD source/representation's Handling binding
+  and its own current disposition.",literal_equal,RP-W0142|RP-W0143|RP-W0144,,Current source定位不证明真实 issuer/current/合法读取或C3完成。
+OP33-S036,veronica-blueprint-kernel-v1-revision-0033,04_SECURITY_TENANCY_AND_DATA_GOVERNANCE.md,274,276,,support,interface_support,OP33-O142|OP33-O143|OP33-O144,OP33-C142|OP33-C143|OP33-C144|OP33-N06,逐leaf或完整原fixture反查；接口只在其原profile/阶段适用，不要求future事实。,veronica-blueprint-kernel-v1-revision-0036,,04_SECURITY_TENANCY_AND_DATA_GOVERNANCE.md,424,426,"- Data Classification Authority: only that Handling's exact referenced decisions,
+  complete canonical evidence/coverage and output sequences and own currentness;
+  no unrelated source or class queries.","- Data Classification Authority: only that Handling's exact referenced decisions,
+  complete canonical evidence/coverage and output sequences and own currentness;
+  no unrelated source or class queries.",literal_equal,RP-W0142|RP-W0143|RP-W0144,,Current source定位不证明真实 issuer/current/合法读取或C3完成。
+OP33-S037,veronica-blueprint-kernel-v1-revision-0033,04_SECURITY_TENANCY_AND_DATA_GOVERNANCE.md,278,286,,support,interface_support,OP33-O142|OP33-O143|OP33-O144,OP33-C142|OP33-C143|OP33-C144|OP33-N06,逐leaf或完整原fixture反查；接口只在其原profile/阶段适用，不要求future事实。,veronica-blueprint-kernel-v1-revision-0036,,04_SECURITY_TENANCY_AND_DATA_GOVERNANCE.md,428,436,"A explicitly requires neither another DataHandlingDecision nor another OAD for
+its own bounded control verification. Its authority comes from the independent
+current read policy and each original owner's current disclosure/privacy,
+lifecycle, export and other applicable restrictions. This is an explicit finite
+governance rule, not an inference from being read-only. Control facts/proofs may
+be sensitive: they are not automatically public, unclassified or decryptable.
+Only the minimum necessary verifiable representation may be disclosed. If full
+required bindings cannot lawfully be disclosed, the read stays unresolved; no
+field deletion, opaque aggregate or self-reported current flag fills the gap.","A explicitly requires neither another DataHandlingDecision nor another OAD for
+its own bounded control verification. Its authority comes from the independent
+current read policy and each original owner's current disclosure/privacy,
+lifecycle, export and other applicable restrictions. This is an explicit finite
+governance rule, not an inference from being read-only. Control facts/proofs may
+be sensitive: they are not automatically public, unclassified or decryptable.
+Only the minimum necessary verifiable representation may be disclosed. If full
+required bindings cannot lawfully be disclosed, the read stays unresolved; no
+field deletion, opaque aggregate or self-reported current flag fills the gap.",literal_equal,RP-W0142|RP-W0143|RP-W0144,,Current source定位不证明真实 issuer/current/合法读取或C3完成。
+OP33-S038,veronica-blueprint-kernel-v1-revision-0033,04_SECURITY_TENANCY_AND_DATA_GOVERNANCE.md,288,292,,support,interface_support,OP33-O142|OP33-O143|OP33-O144,OP33-C142|OP33-C143|OP33-C144|OP33-N06,逐leaf或完整原fixture反查；接口只在其原profile/阶段适用，不要求future事实。,veronica-blueprint-kernel-v1-revision-0036,,04_SECURITY_TENANCY_AND_DATA_GOVERNANCE.md,438,442,"A does not release native OAD payloads, business/commercial/grant/WorkOrder/Run
+content, secrets, arbitrary policy/Handling/identity directories, enumeration or
+wildcard targets. It cannot mint a grant, perform a business effect, change a fact
+or authorize arbitrary Tool/file/network/process calls. Applicable BP02/BP04
+capability/endpoint routing predicates still govern any such actual transport.","A does not release native OAD payloads, business/commercial/grant/WorkOrder/Run
+content, secrets, arbitrary policy/Handling/identity directories, enumeration or
+wildcard targets. It cannot mint a grant, perform a business effect, change a fact
+or authorize arbitrary Tool/file/network/process calls. Applicable BP02/BP04
+capability/endpoint routing predicates still govern any such actual transport.",literal_equal,RP-W0142|RP-W0143|RP-W0144,,Current source定位不证明真实 issuer/current/合法读取或C3完成。
+OP33-S039,veronica-blueprint-kernel-v1-revision-0033,04_SECURITY_TENANCY_AND_DATA_GOVERNANCE.md,294,299,,support,interface_support,OP33-O142|OP33-O143|OP33-O144,OP33-C142|OP33-C143|OP33-C144|OP33-N06,逐leaf或完整原fixture反查；接口只在其原profile/阶段适用，不要求future事实。,veronica-blueprint-kernel-v1-revision-0036,,04_SECURITY_TENANCY_AND_DATA_GOVERNANCE.md,444,449,"Privacy Access, Data Lifecycle, Export Governance, content-safety, registry and
+other original-source proofs remain separately and lawfully obtained under their
+own authority. A does not add those owners to its closed read set. A current DHA
+or DCA proof cannot vouch for another owner's predicate, current registry or
+classifier policy. Any missing lawful path or direct/indirect dependency on the
+not-yet-admitted read leaves the affected read unresolved.","Privacy Access, Data Lifecycle, Export Governance, content-safety, registry and
+other original-source proofs remain separately and lawfully obtained under their
+own authority. A does not add those owners to its closed read set. A current DHA
+or DCA proof cannot vouch for another owner's predicate, current registry or
+classifier policy. Any missing lawful path or direct/indirect dependency on the
+not-yet-admitted read leaves the affected read unresolved.",literal_equal,RP-W0142|RP-W0143|RP-W0144,,Current source定位不证明真实 issuer/current/合法读取或C3完成。
+OP33-S040,veronica-blueprint-kernel-v1-revision-0033,04_SECURITY_TENANCY_AND_DATA_GOVERNANCE.md,301,301,,metadata,metadata_only,OP33-O142|OP33-O143|OP33-O144,OP33-C142|OP33-C143|OP33-C144|OP33-N06,标题/表头/ADR标记或身份metadata，不单独声明领域实现。,veronica-blueprint-kernel-v1-revision-0036,,04_SECURITY_TENANCY_AND_DATA_GOVERNANCE.md,451,451,### B: controlled native OAD representation,### B: controlled native OAD representation,literal_equal,RP-W0142|RP-W0143|RP-W0144,,Current source定位不证明真实 issuer/current/合法读取或C3完成。
+OP33-S041,veronica-blueprint-kernel-v1-revision-0033,04_SECURITY_TENANCY_AND_DATA_GOVERNANCE.md,303,317,,support,interface_support,OP33-O142|OP33-O143|OP33-O144|OP33-O145|OP33-O146|OP33-O147|OP33-O148,OP33-C142|OP33-C143|OP33-C144|OP33-C145|OP33-C146|OP33-C147|OP33-C148|OP33-N06|OP33-N07,逐leaf或完整原fixture反查；接口只在其原profile/阶段适用，不要求future事实。,veronica-blueprint-kernel-v1-revision-0036,,04_SECURITY_TENANCY_AND_DATA_GOVERNANCE.md,453,467,"Disclosure of native OAD bytes requires all of: independent current trust/read
+policy; the already authenticated reader and original owner disclosure admission;
+exact current allowed Handling for this OAD source, action, purpose, representation,
+destination and environment, with its complete classification/original-predicate
+closure; and BP03's own current consumability-disposition proof for the exact OAD
+at its source cut. A projection's Handling is not this OAD's Handling. A positive
+DHD flag does not replace its complete canonical classification sequence/outputs,
+registry/classifier-policy bindings, privacy/lifecycle/export or applicable
+accepted content-safety predicates and their original owners' current proofs.
+Missing, reordered, partial, conflicting, restricted or unknown required inputs
+permit no disclosure; two internally consistent inputs cannot substitute for all
+the others. The read owner revalidates these predicates at actual disclosure;
+trust/policy, reader, Handling or local-disposition drift between A and B stops
+payload release. This check is no cross-owner transaction or guarantee for a
+later business effect.","Disclosure of native OAD bytes requires all of: independent current trust/read
+policy; the already authenticated reader and original owner disclosure admission;
+exact current allowed Handling for this OAD source, action, purpose, representation,
+destination and environment, with its complete classification/original-predicate
+closure; and BP03's own current consumability-disposition proof for the exact OAD
+at its source cut. A projection's Handling is not this OAD's Handling. A positive
+DHD flag does not replace its complete canonical classification sequence/outputs,
+registry/classifier-policy bindings, privacy/lifecycle/export or applicable
+accepted content-safety predicates and their original owners' current proofs.
+Missing, reordered, partial, conflicting, restricted or unknown required inputs
+permit no disclosure; two internally consistent inputs cannot substitute for all
+the others. The read owner revalidates these predicates at actual disclosure;
+trust/policy, reader, Handling or local-disposition drift between A and B stops
+payload release. This check is no cross-owner transaction or guarantee for a
+later business effect.",literal_equal,RP-W0142|RP-W0143|RP-W0144|RP-W0145|RP-W0146|RP-W0147|RP-W0148,,Current source定位不证明真实 issuer/current/合法读取或C3完成。
+OP33-S042,veronica-blueprint-kernel-v1-revision-0033,04_SECURITY_TENANCY_AND_DATA_GOVERNANCE.md,319,328,,support,interface_support,OP33-O145|OP33-O146|OP33-O147|OP33-O148,OP33-C145|OP33-C146|OP33-C147|OP33-C148|OP33-N07,逐leaf或完整原fixture反查；接口只在其原profile/阶段适用，不要求future事实。,veronica-blueprint-kernel-v1-revision-0036,,04_SECURITY_TENANCY_AND_DATA_GOVERNANCE.md,469,478,"B explicitly requires no other OAD for this bounded source read. A and B are the
+only read rules introduced by this profile. Ordinary data/projection reads and
+business/capability operations retain the predicates -> Handling -> final OAD ->
+executor direction in member06. Native operation outcome and local source
+restriction/currentness knowledge are separate checks; neither widens the other.
+Lawful disclosure/authentication does not convert a native denied or unresolved
+OAD into authorized; the operation consumer still
+checks the exact native outcome and every applicable current input. Neither the
+requested OAD, B's output, a future child grant nor an unadmitted response can
+supply the governance root, A's admission or B's missing Handling/proof closure.","B explicitly requires no other OAD for this bounded source read. A and B are the
+only read rules introduced by this profile. Ordinary data/projection reads and
+business/capability operations retain the predicates -> Handling -> final OAD ->
+executor direction in member06. Native operation outcome and local source
+restriction/currentness knowledge are separate checks; neither widens the other.
+Lawful disclosure/authentication does not convert a native denied or unresolved
+OAD into authorized; the operation consumer still
+checks the exact native outcome and every applicable current input. Neither the
+requested OAD, B's output, a future child grant nor an unadmitted response can
+supply the governance root, A's admission or B's missing Handling/proof closure.",literal_equal,RP-W0145|RP-W0146|RP-W0147|RP-W0148,,Current source定位不证明真实 issuer/current/合法读取或C3完成。
+OP33-S043,veronica-blueprint-kernel-v1-revision-0033,04_SECURITY_TENANCY_AND_DATA_GOVERNANCE.md,755,755,,metadata,metadata_only,,,标题/表头/ADR标记或身份metadata，不单独声明领域实现。,veronica-blueprint-kernel-v1-revision-0036,,04_SECURITY_TENANCY_AND_DATA_GOVERNANCE.md,1012,1012,### F6: original provisioning and first target trust,### F6: original provisioning and first target trust,literal_equal,,,Current source定位不证明真实 issuer/current/合法读取或C3完成。
+OP33-S044,veronica-blueprint-kernel-v1-revision-0033,04_SECURITY_TENANCY_AND_DATA_GOVERNANCE.md,757,757,,metadata,metadata_only,,,标题/表头/ADR标记或身份metadata，不单独声明领域实现。,veronica-blueprint-kernel-v1-revision-0036,,04_SECURITY_TENANCY_AND_DATA_GOVERNANCE.md,1014,1014,| Original provisioning scenario | Required boundary result |,| Original provisioning scenario | Required boundary result |,literal_equal,,,Current source定位不证明真实 issuer/current/合法读取或C3完成。
+OP33-S045,veronica-blueprint-kernel-v1-revision-0033,04_SECURITY_TENANCY_AND_DATA_GOVERNANCE.md,758,758,,metadata,metadata_only,,,标题/表头/ADR标记或身份metadata，不单独声明领域实现。,veronica-blueprint-kernel-v1-revision-0036,,04_SECURITY_TENANCY_AND_DATA_GOVERNANCE.md,1015,1015,|---|---|,|---|---|,literal_equal,,,Current source定位不证明真实 issuer/current/合法读取或C3完成。
+OP33-S046,veronica-blueprint-kernel-v1-revision-0033,04_SECURITY_TENANCY_AND_DATA_GOVERNANCE.md,759,759,,fixture,mapped,OP33-O029|OP33-O030|OP33-O031|OP33-O032|OP33-O033|OP33-O034|OP33-O039|OP33-O040|OP33-O041|OP33-O042|OP33-O043|OP33-O044|OP33-O045|OP33-O046|OP33-O047|OP33-O048|OP33-O049|OP33-O050|OP33-O051|OP33-O052|OP33-O053|OP33-O055|OP33-O056|OP33-O057|OP33-O058|OP33-O059|OP33-O060|OP33-O061|OP33-O110|OP33-O111|OP33-O112|OP33-O113|OP33-O114|OP33-O115|OP33-O116|OP33-O117|OP33-O118|OP33-O119|OP33-O120|OP33-O121|OP33-O122|OP33-O123|OP33-O124|OP33-O125|OP33-O126|OP33-O127|OP33-O128|OP33-O131|OP33-O132|OP33-O133|OP33-O134|OP33-O135|OP33-O136|OP33-O137|OP33-O138,OP33-C029|OP33-C030|OP33-C031|OP33-C032|OP33-C033|OP33-C034|OP33-C039|OP33-C040|OP33-C041|OP33-C042|OP33-C043|OP33-C044|OP33-C045|OP33-C046|OP33-C047|OP33-C048|OP33-C049|OP33-C050|OP33-C051|OP33-C052|OP33-C053|OP33-C055|OP33-C056|OP33-C057|OP33-C058|OP33-C059|OP33-C060|OP33-C061|OP33-C110|OP33-C111|OP33-C112|OP33-C113|OP33-C114|OP33-C115|OP33-C116|OP33-C117|OP33-C118|OP33-C119|OP33-C120|OP33-C121|OP33-C122|OP33-C123|OP33-C124|OP33-C125|OP33-C126|OP33-C127|OP33-C128|OP33-C131|OP33-C132|OP33-C133|OP33-C134|OP33-C135|OP33-C136|OP33-C137|OP33-C138|OP33-N01|OP33-N02|OP33-N04|OP33-N06|OP33-N07|OP33-F01,逐leaf或完整原fixture反查；接口只在其原profile/阶段适用，不要求future事实。,veronica-blueprint-kernel-v1-revision-0036,,04_SECURITY_TENANCY_AND_DATA_GOVERNANCE.md,1016,1016,| Existing canonical service-principal actor and independent current identity/governance roots; exact authorized first proposal and lawful source inputs; absence comparison succeeds | BP03 may commit only its own target trust/read policy and obligations; later A/B reads still meet all original predicates. |,| Existing canonical service-principal actor and independent current identity/governance roots; exact authorized first proposal and lawful source inputs; absence comparison succeeds | BP03 may commit only its own target trust/read policy and obligations; later A/B reads still meet all original predicates. |,literal_equal,RP-W0029|RP-W0030|RP-W0031|RP-W0032|RP-W0033|RP-W0034|RP-W0039|RP-W0040|RP-W0041|RP-W0042|RP-W0043|RP-W0044|RP-W0045|RP-W0046|RP-W0047|RP-W0048|RP-W0049|RP-W0050|RP-W0051|RP-W0052|RP-W0053|RP-W0055|RP-W0056|RP-W0057|RP-W0058|RP-W0059|RP-W0060|RP-W0061|RP-W0110|RP-W0111|RP-W0112|RP-W0113|RP-W0114|RP-W0115|RP-W0116|RP-W0117|RP-W0118|RP-W0119|RP-W0120|RP-W0121|RP-W0122|RP-W0123|RP-W0124|RP-W0125|RP-W0126|RP-W0127|RP-W0128|RP-W0131|RP-W0132|RP-W0133|RP-W0134|RP-W0135|RP-W0136|RP-W0137|RP-W0138,,Current source定位不证明真实 issuer/current/合法读取或C3完成。
+OP33-S047,veronica-blueprint-kernel-v1-revision-0033,04_SECURITY_TENANCY_AND_DATA_GOVERNANCE.md,760,760,,fixture,mapped,OP33-O055|OP33-O056|OP33-O057|OP33-O058|OP33-O059|OP33-O060|OP33-O061|OP33-O149|OP33-O150|OP33-O151|OP33-O152|OP33-O153|OP33-O154|OP33-O155|OP33-O156|OP33-O157,OP33-C055|OP33-C056|OP33-C057|OP33-C058|OP33-C059|OP33-C060|OP33-C061|OP33-C149|OP33-C150|OP33-C151|OP33-C152|OP33-C153|OP33-C154|OP33-C155|OP33-C156|OP33-C157|OP33-N02|OP33-N08|OP33-F02,逐leaf或完整原fixture反查；接口只在其原profile/阶段适用，不要求future事实。,veronica-blueprint-kernel-v1-revision-0036,,04_SECURITY_TENANCY_AND_DATA_GOVERNANCE.md,1017,1017,"| Exact successor proposal authorized through independently current prior governance, with matching predecessor | One successor may commit; the replacement root does not authorize its own rotation. |","| Exact successor proposal authorized through independently current prior governance, with matching predecessor | One successor may commit; the replacement root does not authorize its own rotation. |",literal_equal,RP-W0055|RP-W0056|RP-W0057|RP-W0058|RP-W0059|RP-W0060|RP-W0061|RP-W0149|RP-W0150|RP-W0151|RP-W0152|RP-W0153|RP-W0154|RP-W0155|RP-W0156|RP-W0157,,Current source定位不证明真实 issuer/current/合法读取或C3完成。
+OP33-S048,veronica-blueprint-kernel-v1-revision-0033,04_SECURITY_TENANCY_AND_DATA_GOVERNANCE.md,761,761,,fixture,mapped,OP33-O035|OP33-O036|OP33-O037|OP33-O038,OP33-C035|OP33-C036|OP33-C037|OP33-C038|OP33-N01|OP33-F03,逐leaf或完整原fixture反查；接口只在其原profile/阶段适用，不要求future事实。,veronica-blueprint-kernel-v1-revision-0036,,04_SECURITY_TENANCY_AND_DATA_GOVERNANCE.md,1018,1018,"| Only a provider credential, certificate subject or service label supplies the actor | No canonical actor or provisioning right follows; missing authentication remains unresolved. |","| Only a provider credential, certificate subject or service label supplies the actor | No canonical actor or provisioning right follows; missing authentication remains unresolved. |",literal_equal,RP-W0035|RP-W0036|RP-W0037|RP-W0038,,Current source定位不证明真实 issuer/current/合法读取或C3完成。
+OP33-S049,veronica-blueprint-kernel-v1-revision-0033,04_SECURITY_TENANCY_AND_DATA_GOVERNANCE.md,762,762,,fixture,mapped,OP33-O004|OP33-O005|OP33-O006|OP33-O007|OP33-O008|OP33-O009|OP33-O010|OP33-O011|OP33-O012|OP33-O013|OP33-O014|OP33-O015|OP33-O016|OP33-O017|OP33-O018|OP33-O019|OP33-O020|OP33-O188,OP33-C004|OP33-C005|OP33-C006|OP33-C007|OP33-C008|OP33-C009|OP33-C010|OP33-C011|OP33-C012|OP33-C013|OP33-C014|OP33-C015|OP33-C016|OP33-C017|OP33-C018|OP33-C019|OP33-C020|OP33-C188|OP33-N01|OP33-N03|OP33-F04,逐leaf或完整原fixture反查；接口只在其原profile/阶段适用，不要求future事实。,veronica-blueprint-kernel-v1-revision-0036,,04_SECURITY_TENANCY_AND_DATA_GOVERNANCE.md,1019,1019,"| Same external selector but another ClientApplication, parent or source-owner scope | Reject cross-lineage/source substitution; equal labels or Digests do not merge authority. |","| Same external selector but another ClientApplication, parent or source-owner scope | Reject cross-lineage/source substitution; equal labels or Digests do not merge authority. |",literal_equal,RP-W0004|RP-W0005|RP-W0006|RP-W0007|RP-W0008|RP-W0009|RP-W0010|RP-W0011|RP-W0012|RP-W0013|RP-W0014|RP-W0015|RP-W0016|RP-W0017|RP-W0018|RP-W0019|RP-W0020|RP-W0188,,Current source定位不证明真实 issuer/current/合法读取或C3完成。
+OP33-S050,veronica-blueprint-kernel-v1-revision-0033,04_SECURITY_TENANCY_AND_DATA_GOVERNANCE.md,763,763,,fixture,mapped,OP33-O039|OP33-O040|OP33-O041|OP33-O042|OP33-O043|OP33-O044|OP33-O190,OP33-C039|OP33-C040|OP33-C041|OP33-C042|OP33-C043|OP33-C044|OP33-C190|OP33-N02|OP33-N03|OP33-F05,逐leaf或完整原fixture反查；接口只在其原profile/阶段适用，不要求future事实。,veronica-blueprint-kernel-v1-revision-0036,,04_SECURITY_TENANCY_AND_DATA_GOVERNANCE.md,1020,1020,| Actor authenticates but lacks current provisioning permission | Deny under complete policy or remain unresolved if policy is unavailable; never create trust from identity alone. |,| Actor authenticates but lacks current provisioning permission | Deny under complete policy or remain unresolved if policy is unavailable; never create trust from identity alone. |,literal_equal,RP-W0039|RP-W0040|RP-W0041|RP-W0042|RP-W0043|RP-W0044|RP-W0190,,Current source定位不证明真实 issuer/current/合法读取或C3完成。
+OP33-S051,veronica-blueprint-kernel-v1-revision-0033,04_SECURITY_TENANCY_AND_DATA_GOVERNANCE.md,764,764,,fixture,mapped,OP33-O094|OP33-O095|OP33-O096|OP33-O097|OP33-O098|OP33-O099|OP33-O100|OP33-O101,OP33-C094|OP33-C095|OP33-C096|OP33-C097|OP33-C098|OP33-C099|OP33-C100|OP33-C101|OP33-N03|OP33-F06,逐leaf或完整原fixture反查；接口只在其原profile/阶段适用，不要求future事实。,veronica-blueprint-kernel-v1-revision-0036,,04_SECURITY_TENANCY_AND_DATA_GOVERNANCE.md,1021,1021,| Provisioning must first read its OAD through the target binding it is creating | Reject the circular route; a lawful prior original governance path is required. |,| Provisioning must first read its OAD through the target binding it is creating | Reject the circular route; a lawful prior original governance path is required. |,literal_equal,RP-W0094|RP-W0095|RP-W0096|RP-W0097|RP-W0098|RP-W0099|RP-W0100|RP-W0101,,Current source定位不证明真实 issuer/current/合法读取或C3完成。
+OP33-S052,veronica-blueprint-kernel-v1-revision-0033,04_SECURITY_TENANCY_AND_DATA_GOVERNANCE.md,765,765,,fixture,mapped,OP33-O080|OP33-O081|OP33-O082|OP33-O083|OP33-O084|OP33-O085|OP33-O086,OP33-C080|OP33-C081|OP33-C082|OP33-C083|OP33-C084|OP33-C085|OP33-C086|OP33-N01|OP33-F07,逐leaf或完整原fixture反查；接口只在其原profile/阶段适用，不要求future事实。,veronica-blueprint-kernel-v1-revision-0036,,04_SECURITY_TENANCY_AND_DATA_GOVERNANCE.md,1022,1022,"| No independently established prior Lineage/authentication or governance root exists | Unresolved; no first-user, installer or empty-root exception is implied. |","| No independently established prior Lineage/authentication or governance root exists | Unresolved; no first-user, installer or empty-root exception is implied. |",literal_equal,RP-W0080|RP-W0081|RP-W0082|RP-W0083|RP-W0084|RP-W0085|RP-W0086,,Current source定位不证明真实 issuer/current/合法读取或C3完成。
+OP33-S053,veronica-blueprint-kernel-v1-revision-0033,04_SECURITY_TENANCY_AND_DATA_GOVERNANCE.md,766,766,,fixture,mapped,OP33-O025|OP33-O026|OP33-O027|OP33-O028|OP33-O087|OP33-O088|OP33-O089|OP33-O090,OP33-C025|OP33-C026|OP33-C027|OP33-C028|OP33-C087|OP33-C088|OP33-C089|OP33-C090|OP33-N01|OP33-N09|OP33-F08,逐leaf或完整原fixture反查；接口只在其原profile/阶段适用，不要求future事实。,veronica-blueprint-kernel-v1-revision-0036,,04_SECURITY_TENANCY_AND_DATA_GOVERNANCE.md,1023,1023,"| Repository ownership, a self-signed root, PID, local path or Blueprint acceptance is offered as provisioning authorization | Reject the authority substitution. |","| Repository ownership, a self-signed root, PID, local path or Blueprint acceptance is offered as provisioning authorization | Reject the authority substitution. |",literal_equal,RP-W0025|RP-W0026|RP-W0027|RP-W0028|RP-W0087|RP-W0088|RP-W0089|RP-W0090,,Current source定位不证明真实 issuer/current/合法读取或C3完成。
+OP33-S054,veronica-blueprint-kernel-v1-revision-0033,04_SECURITY_TENANCY_AND_DATA_GOVERNANCE.md,767,767,,fixture,mapped,OP33-O049|OP33-O050|OP33-O051|OP33-O052|OP33-O053,OP33-C049|OP33-C050|OP33-C051|OP33-C052|OP33-C053|OP33-N01|OP33-F09,逐leaf或完整原fixture反查；接口只在其原profile/阶段适用，不要求future事实。,veronica-blueprint-kernel-v1-revision-0036,,04_SECURITY_TENANCY_AND_DATA_GOVERNANCE.md,1024,1024,| Governance inputs are valid but original source/material currentness is missing or self-reported | No positive provisioning or current read; the source owner retains that proof. |,| Governance inputs are valid but original source/material currentness is missing or self-reported | No positive provisioning or current read; the source owner retains that proof. |,literal_equal,RP-W0049|RP-W0050|RP-W0051|RP-W0052|RP-W0053,,Current source定位不证明真实 issuer/current/合法读取或C3完成。
+OP33-S055,veronica-blueprint-kernel-v1-revision-0033,04_SECURITY_TENANCY_AND_DATA_GOVERNANCE.md,768,768,,fixture,mapped,OP33-O004|OP33-O005|OP33-O006|OP33-O007|OP33-O008|OP33-O009|OP33-O010|OP33-O011|OP33-O012|OP33-O013|OP33-O014|OP33-O015|OP33-O016|OP33-O017|OP33-O018|OP33-O019|OP33-O020|OP33-O117|OP33-O118|OP33-O119|OP33-O120|OP33-O121|OP33-O122|OP33-O123|OP33-O124|OP33-O125|OP33-O126|OP33-O127|OP33-O128,OP33-C004|OP33-C005|OP33-C006|OP33-C007|OP33-C008|OP33-C009|OP33-C010|OP33-C011|OP33-C012|OP33-C013|OP33-C014|OP33-C015|OP33-C016|OP33-C017|OP33-C018|OP33-C019|OP33-C020|OP33-C117|OP33-C118|OP33-C119|OP33-C120|OP33-C121|OP33-C122|OP33-C123|OP33-C124|OP33-C125|OP33-C126|OP33-C127|OP33-C128|OP33-N01|OP33-N04|OP33-F10,逐leaf或完整原fixture反查；接口只在其原profile/阶段适用，不要求future事实。,veronica-blueprint-kernel-v1-revision-0036,,04_SECURITY_TENANCY_AND_DATA_GOVERNANCE.md,1025,1025,| BP03 changes a Lineage mapping or another owner's fact while installing trust | Reject the wrong writer/hidden cross-owner transaction. |,| BP03 changes a Lineage mapping or another owner's fact while installing trust | Reject the wrong writer/hidden cross-owner transaction. |,literal_equal,RP-W0004|RP-W0005|RP-W0006|RP-W0007|RP-W0008|RP-W0009|RP-W0010|RP-W0011|RP-W0012|RP-W0013|RP-W0014|RP-W0015|RP-W0016|RP-W0017|RP-W0018|RP-W0019|RP-W0020|RP-W0117|RP-W0118|RP-W0119|RP-W0120|RP-W0121|RP-W0122|RP-W0123|RP-W0124|RP-W0125|RP-W0126|RP-W0127|RP-W0128,,Current source定位不证明真实 issuer/current/合法读取或C3完成。
+OP33-S056,veronica-blueprint-kernel-v1-revision-0033,04_SECURITY_TENANCY_AND_DATA_GOVERNANCE.md,769,769,,fixture,mapped,OP33-O054|OP33-O062|OP33-O063|OP33-O064|OP33-O065|OP33-O066|OP33-O067|OP33-O068|OP33-O069|OP33-O070|OP33-O071|OP33-O072|OP33-O073|OP33-O074|OP33-O075|OP33-O076|OP33-O077|OP33-O078|OP33-O079|OP33-O189,OP33-C054|OP33-C062|OP33-C063|OP33-C064|OP33-C065|OP33-C066|OP33-C067|OP33-C068|OP33-C069|OP33-C070|OP33-C071|OP33-C072|OP33-C073|OP33-C074|OP33-C075|OP33-C076|OP33-C077|OP33-C078|OP33-C079|OP33-C189|OP33-N01|OP33-N03|OP33-N06|OP33-N07|OP33-F11,逐leaf或完整原fixture反查；接口只在其原profile/阶段适用，不要求future事实。,veronica-blueprint-kernel-v1-revision-0036,,04_SECURITY_TENANCY_AND_DATA_GOVERNANCE.md,1026,1026,"| Purpose, representation, destination, environment, request or original disclosure is missing/widened | No wildcard or implicit applicability; no positive provisioning/disclosure. |","| Purpose, representation, destination, environment, request or original disclosure is missing/widened | No wildcard or implicit applicability; no positive provisioning/disclosure. |",literal_equal,RP-W0054|RP-W0062|RP-W0063|RP-W0064|RP-W0065|RP-W0066|RP-W0067|RP-W0068|RP-W0069|RP-W0070|RP-W0071|RP-W0072|RP-W0073|RP-W0074|RP-W0075|RP-W0076|RP-W0077|RP-W0078|RP-W0079|RP-W0189,,Current source定位不证明真实 issuer/current/合法读取或C3完成。
+OP33-S057,veronica-blueprint-kernel-v1-revision-0033,04_SECURITY_TENANCY_AND_DATA_GOVERNANCE.md,770,770,,fixture,mapped,OP33-O149|OP33-O150|OP33-O151|OP33-O152|OP33-O153|OP33-O154|OP33-O155|OP33-O156|OP33-O157,OP33-C149|OP33-C150|OP33-C151|OP33-C152|OP33-C153|OP33-C154|OP33-C155|OP33-C156|OP33-C157|OP33-N08|OP33-F12,逐leaf或完整原fixture反查；接口只在其原profile/阶段适用，不要求future事实。,veronica-blueprint-kernel-v1-revision-0036,,04_SECURITY_TENANCY_AND_DATA_GOVERNANCE.md,1027,1027,| Same idempotency identity carries a different provisioning payload | Conflict; no second result or current binding. |,| Same idempotency identity carries a different provisioning payload | Conflict; no second result or current binding. |,literal_equal,RP-W0149|RP-W0150|RP-W0151|RP-W0152|RP-W0153|RP-W0154|RP-W0155|RP-W0156|RP-W0157,,Current source定位不证明真实 issuer/current/合法读取或C3完成。
+OP33-S058,veronica-blueprint-kernel-v1-revision-0033,04_SECURITY_TENANCY_AND_DATA_GOVERNANCE.md,771,771,,fixture,mapped,OP33-O055|OP33-O056|OP33-O057|OP33-O058|OP33-O059|OP33-O060|OP33-O061|OP33-O149|OP33-O150|OP33-O151|OP33-O152|OP33-O153|OP33-O154|OP33-O155|OP33-O156|OP33-O157,OP33-C055|OP33-C056|OP33-C057|OP33-C058|OP33-C059|OP33-C060|OP33-C061|OP33-C149|OP33-C150|OP33-C151|OP33-C152|OP33-C153|OP33-C154|OP33-C155|OP33-C156|OP33-C157|OP33-N02|OP33-N08|OP33-F13,逐leaf或完整原fixture反查；接口只在其原profile/阶段适用，不要求future事实。,veronica-blueprint-kernel-v1-revision-0036,,04_SECURITY_TENANCY_AND_DATA_GOVERNANCE.md,1028,1028,| Two first proposals compete for the same authority key under expected absence | At most one current claim; the losing proposal cannot retarget or self-authorize. |,| Two first proposals compete for the same authority key under expected absence | At most one current claim; the losing proposal cannot retarget or self-authorize. |,literal_equal,RP-W0055|RP-W0056|RP-W0057|RP-W0058|RP-W0059|RP-W0060|RP-W0061|RP-W0149|RP-W0150|RP-W0151|RP-W0152|RP-W0153|RP-W0154|RP-W0155|RP-W0156|RP-W0157,,Current source定位不证明真实 issuer/current/合法读取或C3完成。
+OP33-S059,veronica-blueprint-kernel-v1-revision-0033,04_SECURITY_TENANCY_AND_DATA_GOVERNANCE.md,772,772,,fixture,mapped,OP33-O110|OP33-O111|OP33-O112|OP33-O113|OP33-O114|OP33-O115|OP33-O116,OP33-C110|OP33-C111|OP33-C112|OP33-C113|OP33-C114|OP33-C115|OP33-C116|OP33-N04|OP33-F14,逐leaf或完整原fixture反查；接口只在其原profile/阶段适用，不要求future事实。,veronica-blueprint-kernel-v1-revision-0036,,04_SECURITY_TENANCY_AND_DATA_GOVERNANCE.md,1029,1029,"| Actor, source, material or policy is revoked/changed after preparation and before commit | Commit-time revalidation stops positive application; historical preparation remains only history. |","| Actor, source, material or policy is revoked/changed after preparation and before commit | Commit-time revalidation stops positive application; historical preparation remains only history. |",literal_equal,RP-W0110|RP-W0111|RP-W0112|RP-W0113|RP-W0114|RP-W0115|RP-W0116,,Current source定位不证明真实 issuer/current/合法读取或C3完成。
+OP33-S060,veronica-blueprint-kernel-v1-revision-0033,04_SECURITY_TENANCY_AND_DATA_GOVERNANCE.md,773,773,,fixture,mapped,OP33-O149|OP33-O150|OP33-O151|OP33-O152|OP33-O153|OP33-O154|OP33-O155|OP33-O156|OP33-O157,OP33-C149|OP33-C150|OP33-C151|OP33-C152|OP33-C153|OP33-C154|OP33-C155|OP33-C156|OP33-C157|OP33-N08|OP33-F15,逐leaf或完整原fixture反查；接口只在其原profile/阶段适用，不要求future事实。,veronica-blueprint-kernel-v1-revision-0036,,04_SECURITY_TENANCY_AND_DATA_GOVERNANCE.md,1030,1030,| An exact old provisioning retry follows a later restriction or revocation | Historical result only; no restoration of current trust/read permission. |,| An exact old provisioning retry follows a later restriction or revocation | Historical result only; no restoration of current trust/read permission. |,literal_equal,RP-W0149|RP-W0150|RP-W0151|RP-W0152|RP-W0153|RP-W0154|RP-W0155|RP-W0156|RP-W0157,,Current source定位不证明真实 issuer/current/合法读取或C3完成。
+OP33-S061,veronica-blueprint-kernel-v1-revision-0033,04_SECURITY_TENANCY_AND_DATA_GOVERNANCE.md,774,774,,fixture,mapped,OP33-O131|OP33-O132|OP33-O133|OP33-O134|OP33-O135|OP33-O136|OP33-O137|OP33-O138|OP33-O142|OP33-O143|OP33-O144|OP33-O145|OP33-O146|OP33-O147|OP33-O148,OP33-C131|OP33-C132|OP33-C133|OP33-C134|OP33-C135|OP33-C136|OP33-C137|OP33-C138|OP33-C142|OP33-C143|OP33-C144|OP33-C145|OP33-C146|OP33-C147|OP33-C148|OP33-N06|OP33-N07|OP33-F16,逐leaf或完整原fixture反查；接口只在其原profile/阶段适用，不要求future事实。,veronica-blueprint-kernel-v1-revision-0036,,04_SECURITY_TENANCY_AND_DATA_GOVERNANCE.md,1031,1031,| Provisioning committed earlier but an A/B disclosure prerequisite is now invalid | No new disclosure; a receipt or historical binding cannot replace current predicates. |,| Provisioning committed earlier but an A/B disclosure prerequisite is now invalid | No new disclosure; a receipt or historical binding cannot replace current predicates. |,literal_equal,RP-W0131|RP-W0132|RP-W0133|RP-W0134|RP-W0135|RP-W0136|RP-W0137|RP-W0138|RP-W0142|RP-W0143|RP-W0144|RP-W0145|RP-W0146|RP-W0147|RP-W0148,,Current source定位不证明真实 issuer/current/合法读取或C3完成。
+OP33-S062,veronica-blueprint-kernel-v1-revision-0033,04_SECURITY_TENANCY_AND_DATA_GOVERNANCE.md,775,775,,fixture,mapped,OP33-O164|OP33-O165|OP33-O166,OP33-C164|OP33-C165|OP33-C166|OP33-N10|OP33-F17,逐leaf或完整原fixture反查；接口只在其原profile/阶段适用，不要求future事实。,veronica-blueprint-kernel-v1-revision-0036,,04_SECURITY_TENANCY_AND_DATA_GOVERNANCE.md,1032,1032,"| A certificate, storage root or provisioning request claims a new Kernel type/actor branch | No admission; the existing actor alternatives and admission categories remain unchanged. |","| A certificate, storage root or provisioning request claims a new Kernel type/actor branch | No admission; the existing actor alternatives and admission categories remain unchanged. |",literal_equal,RP-W0164|RP-W0165|RP-W0166,,Current source定位不证明真实 issuer/current/合法读取或C3完成。
+OP33-S063,veronica-blueprint-kernel-v1-revision-0033,04_SECURITY_TENANCY_AND_DATA_GOVERNANCE.md,776,776,,fixture,mapped,OP33-O181|OP33-O182|OP33-O183|OP33-O184|OP33-O185|OP33-O186|OP33-O187,OP33-C181|OP33-C182|OP33-C183|OP33-C184|OP33-C185|OP33-C186|OP33-C187|OP33-N10|OP33-F18,逐leaf或完整原fixture反查；接口只在其原profile/阶段适用，不要求future事实。,veronica-blueprint-kernel-v1-revision-0036,,04_SECURITY_TENANCY_AND_DATA_GOVERNANCE.md,1033,1033,"| Candidate Digest validation or Repository/PR review is offered as acceptance, real source authentication or C3 completion | Reject the maturity substitution; missing original inputs remain missing. |","| Candidate Digest validation or Repository/PR review is offered as acceptance, real source authentication or C3 completion | Reject the maturity substitution; missing original inputs remain missing. |",literal_equal,RP-W0181|RP-W0182|RP-W0183|RP-W0184|RP-W0185|RP-W0186|RP-W0187,,Current source定位不证明真实 issuer/current/合法读取或C3完成。
+OP33-S064,veronica-blueprint-kernel-v1-revision-0033,11_ARCHITECTURE_ACCEPTANCE.md,244,244,,metadata,metadata_only,,,标题/表头/ADR标记或身份metadata，不单独声明领域实现。,veronica-blueprint-kernel-v1-revision-0036,,11_ARCHITECTURE_ACCEPTANCE.md,262,262,## Original provisioning boundary acceptance obligations,## Original provisioning boundary acceptance obligations,literal_equal,,,Current source定位不证明真实 issuer/current/合法读取或C3完成。
+OP33-S065,veronica-blueprint-kernel-v1-revision-0033,11_ARCHITECTURE_ACCEPTANCE.md,246,252,,new,mapped,OP33-O167|OP33-O168|OP33-O169|OP33-O170|OP33-O171|OP33-O172|OP33-O173|OP33-O174|OP33-O175|OP33-O176|OP33-O177|OP33-O178|OP33-O179|OP33-O180,OP33-C004|OP33-C005|OP33-C006|OP33-C007|OP33-C008|OP33-C009|OP33-C010|OP33-C011|OP33-C012|OP33-C013|OP33-C014|OP33-C015|OP33-C016|OP33-C017|OP33-C018|OP33-C019|OP33-C020|OP33-C021|OP33-C022|OP33-C023|OP33-C024|OP33-C025|OP33-C026|OP33-C027|OP33-C028|OP33-C029|OP33-C030|OP33-C031|OP33-C032|OP33-C033|OP33-C034|OP33-C035|OP33-C036|OP33-C037|OP33-C038|OP33-C039|OP33-C040|OP33-C041|OP33-C042|OP33-C043|OP33-C044|OP33-C045|OP33-C046|OP33-C047|OP33-C048|OP33-C049|OP33-C050|OP33-C051|OP33-C052|OP33-C053|OP33-C054|OP33-C055|OP33-C056|OP33-C057|OP33-C058|OP33-C059|OP33-C060|OP33-C061|OP33-C062|OP33-C063|OP33-C064|OP33-C065|OP33-C066|OP33-C067|OP33-C068|OP33-C069|OP33-C070|OP33-C071|OP33-C072|OP33-C073|OP33-C074|OP33-C075|OP33-C076|OP33-C077|OP33-C078|OP33-C079|OP33-C094|OP33-C095|OP33-C096|OP33-C097|OP33-C098|OP33-C099|OP33-C100|OP33-C101|OP33-C102|OP33-C103|OP33-C104|OP33-C105|OP33-C106|OP33-C107|OP33-C108|OP33-C109|OP33-C110|OP33-C111|OP33-C112|OP33-C113|OP33-C114|OP33-C115|OP33-C116|OP33-C117|OP33-C118|OP33-C119|OP33-C120|OP33-C121|OP33-C122|OP33-C123|OP33-C124|OP33-C125|OP33-C126|OP33-C127|OP33-C128|OP33-C129|OP33-C130|OP33-C131|OP33-C132|OP33-C133|OP33-C134|OP33-C135|OP33-C136|OP33-C137|OP33-C138|OP33-C139|OP33-C140|OP33-C141|OP33-C149|OP33-C150|OP33-C151|OP33-C152|OP33-C153|OP33-C154|OP33-C155|OP33-C156|OP33-C157|OP33-C158|OP33-C159|OP33-C160|OP33-C161|OP33-C162|OP33-C163|OP33-C164|OP33-C165|OP33-C166|OP33-C167|OP33-C168|OP33-C169|OP33-C170|OP33-C171|OP33-C172|OP33-C173|OP33-C174|OP33-C175|OP33-C176|OP33-C177|OP33-C178|OP33-C179|OP33-C180|OP33-C181|OP33-C182|OP33-C183|OP33-C184|OP33-C185|OP33-C186|OP33-C187|OP33-C188|OP33-C189|OP33-C190|OP33-N01|OP33-N02|OP33-N03|OP33-N04|OP33-N05|OP33-N06|OP33-N07|OP33-N08|OP33-N09|OP33-N10,逐leaf或完整原fixture反查；接口只在其原profile/阶段适用，不要求future事实。,veronica-blueprint-kernel-v1-revision-0036,,11_ARCHITECTURE_ACCEPTANCE.md,264,270,"Member04's original-provisioning scenarios require named positive and
+single-fault negative coverage for actor identity, producer authority, operation
+eligibility, exact applicability, current-input ordering, single-writer commit,
+Kernel non-admission and maturity separation. An absent prior root is unresolved,
+not not-applicable. Review must distinguish an independently established prior
+authorization path from a recursive target-source lookup, and retain every
+applicable grant, approval, Handling and original disclosure prerequisite.","Member04's original-provisioning scenarios require named positive and
+single-fault negative coverage for actor identity, producer authority, operation
+eligibility, exact applicability, current-input ordering, single-writer commit,
+Kernel non-admission and maturity separation. An absent prior root is unresolved,
+not not-applicable. Review must distinguish an independently established prior
+authorization path from a recursive target-source lookup, and retain every
+applicable grant, approval, Handling and original disclosure prerequisite.",literal_equal,RP-W0167|RP-W0168|RP-W0169|RP-W0170|RP-W0171|RP-W0172|RP-W0173|RP-W0174|RP-W0175|RP-W0176|RP-W0177|RP-W0178|RP-W0179|RP-W0180,,Current source定位不证明真实 issuer/current/合法读取或C3完成。
+OP33-S066,veronica-blueprint-kernel-v1-revision-0033,11_ARCHITECTURE_ACCEPTANCE.md,254,260,,new,mapped,OP33-O181|OP33-O182|OP33-O183|OP33-O184|OP33-O185|OP33-O186|OP33-O187,OP33-C181|OP33-C182|OP33-C183|OP33-C184|OP33-C185|OP33-C186|OP33-C187|OP33-N10,逐leaf或完整原fixture反查；接口只在其原profile/阶段适用，不要求future事实。,veronica-blueprint-kernel-v1-revision-0036,,11_ARCHITECTURE_ACCEPTANCE.md,272,278,"A valid fixture may assume explicitly supplied prior roots to examine this
+bounded route; that assumption is not evidence that any real installation has
+those roots. Content/Digest tests do not execute provisioning, authenticate a
+source or issue a GateResult. Candidate issuance, formal acceptance, Contract
+encoding, real input/service admission and Application qualification remain
+separate. No generic genesis privilege or new actor/Kernel type is admitted by
+these requirements.","A valid fixture may assume explicitly supplied prior roots to examine this
+bounded route; that assumption is not evidence that any real installation has
+those roots. Content/Digest tests do not execute provisioning, authenticate a
+source or issue a GateResult. Candidate issuance, formal acceptance, Contract
+encoding, real input/service admission and Application qualification remain
+separate. No generic genesis privilege or new actor/Kernel type is admitted by
+these requirements.",literal_equal,RP-W0181|RP-W0182|RP-W0183|RP-W0184|RP-W0185|RP-W0186|RP-W0187,,Current source定位不证明真实 issuer/current/合法读取或C3完成。
+OP33-S067,veronica-blueprint-kernel-v1-revision-0033,DECISIONS.md,1358,1358,ADR-BP03-001-R5,metadata,metadata_only,,,标题/表头/ADR标记或身份metadata，不单独声明领域实现。,veronica-blueprint-kernel-v1-revision-0036,ADR-BP03-001-R6,DECISIONS.md,1477,1477,<!-- ADR-CANONICAL-START:ADR-BP03-001-R6 -->,<!-- ADR-CANONICAL-START:ADR-BP03-001-R5 -->,blueprint_revision_or_current_edit,,,Current source定位不证明真实 issuer/current/合法读取或C3完成。
+OP33-S068,veronica-blueprint-kernel-v1-revision-0033,DECISIONS.md,1359,1359,ADR-BP03-001-R5,metadata,metadata_only,,,标题/表头/ADR标记或身份metadata，不单独声明领域实现。,veronica-blueprint-kernel-v1-revision-0036,ADR-BP03-001-R6,DECISIONS.md,1478,1478,## Commercial projection admission and authoritative grant contraction,## Commercial projection admission and authoritative grant contraction,literal_equal,,,Current source定位不证明真实 issuer/current/合法读取或C3完成。
+OP33-S069,veronica-blueprint-kernel-v1-revision-0033,DECISIONS.md,1361,1361,ADR-BP03-001-R5,metadata,metadata_only,,,标题/表头/ADR标记或身份metadata，不单独声明领域实现。,veronica-blueprint-kernel-v1-revision-0036,ADR-BP03-001-R6,DECISIONS.md,1480,1480,- Decision Revision identity: `ADR-BP03-001-R6`,- Decision Revision identity: `ADR-BP03-001-R5`,blueprint_revision_or_current_edit,,,Current source定位不证明真实 issuer/current/合法读取或C3完成。
+OP33-S070,veronica-blueprint-kernel-v1-revision-0033,DECISIONS.md,1362,1362,ADR-BP03-001-R5,metadata,metadata_only,,,标题/表头/ADR标记或身份metadata，不单独声明领域实现。,veronica-blueprint-kernel-v1-revision-0036,ADR-BP03-001-R6,DECISIONS.md,1481,1481,- Owner: BP03 Authorization Authority,- Owner: BP03 Authorization Authority,literal_equal,,,Current source定位不证明真实 issuer/current/合法读取或C3完成。
+OP33-S071,veronica-blueprint-kernel-v1-revision-0033,DECISIONS.md,1364,1364,ADR-BP03-001-R5,metadata,metadata_only,,,标题/表头/ADR标记或身份metadata，不单独声明领域实现。,veronica-blueprint-kernel-v1-revision-0036,ADR-BP03-001-R6,DECISIONS.md,1483,1483,### Context,### Context,literal_equal,,,Current source定位不证明真实 issuer/current/合法读取或C3完成。
+OP33-S072,veronica-blueprint-kernel-v1-revision-0033,DECISIONS.md,1366,1372,ADR-BP03-001-R5,retained,dependency_open,,,完整有效R5的保留原规则；不在本片重做Grant/A/B全部叶，所有适用原义务保持，不能按本行宣称C2退出。,veronica-blueprint-kernel-v1-revision-0036,ADR-BP03-001-R6,DECISIONS.md,1485,1491,"BP00 separates BusinessApplication commercial authority from Veronica decisions
+and fixes product-scoped lineage, actor identity, scope non-grant, and fail-closed
+unknown inputs. BP01 creates a WorkOrder only after accepted admission and
+requires current final authorization for side effects. BP02 supplies exact
+capability and lifecycle references. The missing boundary is the immutable
+projection, admission, and reduction-only authorization chain that connects
+those facts without transferring their authority.","BP00 separates BusinessApplication commercial authority from Veronica decisions
+and fixes product-scoped lineage, actor identity, scope non-grant, and fail-closed
+unknown inputs. BP01 creates a WorkOrder only after accepted admission and
+requires current final authorization for side effects. BP02 supplies exact
+capability and lifecycle references. The missing boundary is the immutable
+projection, admission, and reduction-only authorization chain that connects
+those facts without transferring their authority.",literal_equal,,,Current source定位不证明真实 issuer/current/合法读取或C3完成。
+OP33-S073,veronica-blueprint-kernel-v1-revision-0033,DECISIONS.md,1374,1374,ADR-BP03-001-R5,metadata,metadata_only,,,标题/表头/ADR标记或身份metadata，不单独声明领域实现。,veronica-blueprint-kernel-v1-revision-0036,ADR-BP03-001-R6,DECISIONS.md,1493,1493,### Decision,### Decision,literal_equal,,,Current source定位不证明真实 issuer/current/合法读取或C3完成。
+OP33-S074,veronica-blueprint-kernel-v1-revision-0033,DECISIONS.md,1376,1383,ADR-BP03-001-R5,retained,dependency_open,,,完整有效R5的保留原规则；不在本片重做Grant/A/B全部叶，所有适用原义务保持，不能按本行宣称C2退出。,veronica-blueprint-kernel-v1-revision-0036,ADR-BP03-001-R6,DECISIONS.md,1495,1502,"`ExecutionIntent` and `ExecutionGrant`, including issuer-current status, remain
+facts of exactly one BusinessApplication. Veronica-owned
+`ExecutionIntentSnapshot`, `ExecutionGrantSnapshot`, and
+`ExecutionGrantStatusSnapshot` are immutable verified projections of exact source
+identities and revisions. They bind issuer, product-scoped lineage, source
+Digest or protected integrity reference, verification reason, and applicable
+freshness, supersession, expiry, and revocation inputs. A projection never
+extends, restores, widens, merges, or replaces the commercial source fact.","`ExecutionIntent` and `ExecutionGrant`, including issuer-current status, remain
+facts of exactly one BusinessApplication. Veronica-owned
+`ExecutionIntentSnapshot`, `ExecutionGrantSnapshot`, and
+`ExecutionGrantStatusSnapshot` are immutable verified projections of exact source
+identities and revisions. They bind issuer, product-scoped lineage, source
+Digest or protected integrity reference, verification reason, and applicable
+freshness, supersession, expiry, and revocation inputs. A projection never
+extends, restores, widens, merges, or replaces the commercial source fact.",literal_equal,,,Current source定位不证明真实 issuer/current/合法读取或C3完成。
+OP33-S075,veronica-blueprint-kernel-v1-revision-0033,DECISIONS.md,1385,1392,ADR-BP03-001-R5,retained,dependency_open,,,完整有效R5的保留原规则；不在本片重做Grant/A/B全部叶，所有适用原义务保持，不能按本行宣称C2退出。,veronica-blueprint-kernel-v1-revision-0036,ADR-BP03-001-R6,DECISIONS.md,1504,1511,"A `WorkOrderAdmissionRequest` binds one planned WorkOrder under expected-absence,
+the exact projections, actor, lineage, purpose, requested capability boundary,
+current policy inputs, idempotency identity, and payload Digest. Only BP03
+Authorization Authority issues `WorkOrderAdmissionDecision` with exact outcome
+`admitted`, `rejected`, or `unresolved`. The decision binds all current inputs,
+reason, authority, idempotency, payload Digest, and expected-absence. Only BP01
+may consume one current `admitted` decision to create the WorkOrder. Rejected or
+unresolved decisions, and BP04 capacity admission, create no execution fact.","A `WorkOrderAdmissionRequest` binds one planned WorkOrder under expected-absence,
+the exact projections, actor, lineage, purpose, requested capability boundary,
+current policy inputs, idempotency identity, and payload Digest. Only BP03
+Authorization Authority issues `WorkOrderAdmissionDecision` with exact outcome
+`admitted`, `rejected`, or `unresolved`. The decision binds all current inputs,
+reason, authority, idempotency, payload Digest, and expected-absence. Only BP01
+may consume one current `admitted` decision to create the WorkOrder. Rejected or
+unresolved decisions, and BP04 capacity admission, create no execution fact.",literal_equal,,,Current source定位不证明真实 issuer/current/合法读取或C3完成。
+OP33-S076,veronica-blueprint-kernel-v1-revision-0033,DECISIONS.md,1394,1400,ADR-BP03-001-R5,retained,dependency_open,,,完整有效R5的保留原规则；不在本片重做Grant/A/B全部叶，所有适用原义务保持，不能按本行宣称C2退出。,veronica-blueprint-kernel-v1-revision-0036,ADR-BP03-001-R6,DECISIONS.md,1513,1519,"The minimum reduction-only chain is `ExecutionGrantSnapshot ->
+WorkOrderCapabilityGrant -> AgentRunCapabilityGrant ->
+OperationAuthorizationDecision -> CredentialGrant when required`. Every
+successor binds its exact upstream revision, lineage, WorkOrder/AgentRun, actor,
+capability and lifecycle references, operation/target, purpose, source cut,
+current policy inputs, time/use boundary, idempotency, payload Digest, and
+expected-current predecessor. An absent dimension is not a wildcard.","The minimum reduction-only chain is `ExecutionGrantSnapshot ->
+WorkOrderCapabilityGrant -> AgentRunCapabilityGrant ->
+OperationAuthorizationDecision -> CredentialGrant when required`. Every
+successor binds its exact upstream revision, lineage, WorkOrder/AgentRun, actor,
+capability and lifecycle references, operation/target, purpose, source cut,
+current policy inputs, time/use boundary, idempotency, payload Digest, and
+expected-current predecessor. An absent dimension is not a wildcard.",literal_equal,,,Current source定位不证明真实 issuer/current/合法读取或C3完成。
+OP33-S077,veronica-blueprint-kernel-v1-revision-0033,DECISIONS.md,1402,1408,ADR-BP03-001-R5,retained,dependency_open,,,完整有效R5的保留原规则；不在本片重做Grant/A/B全部叶，所有适用原义务保持，不能按本行宣称C2退出。,veronica-blueprint-kernel-v1-revision-0036,ADR-BP03-001-R6,DECISIONS.md,1521,1527,"Only BP03 Authorization Authority issues `OperationAuthorizationDecision` with
+exact outcome `authorized`, `denied`, or `unresolved`. Every side-effecting
+dispatch consumes one exact current authorized decision and revalidates its
+bound revisions. The decision does not dispatch, transition, complete,
+reconcile, deliver, or account for work. Historical authorization, model intent,
+Context content, Provider/Tool output, callback, Audit, recording, or telemetry
+cannot authorize a current operation.","Only BP03 Authorization Authority issues `OperationAuthorizationDecision` with
+exact outcome `authorized`, `denied`, or `unresolved`. Every side-effecting
+dispatch consumes one exact current authorized decision and revalidates its
+bound revisions. The decision does not dispatch, transition, complete,
+reconcile, deliver, or account for work. Historical authorization, model intent,
+Context content, Provider/Tool output, callback, Audit, recording, or telemetry
+cannot authorize a current operation.",literal_equal,,,Current source定位不证明真实 issuer/current/合法读取或C3完成。
+OP33-S078,veronica-blueprint-kernel-v1-revision-0033,DECISIONS.md,1410,1414,ADR-BP03-001-R5,retained,dependency_open,,,完整有效R5的保留原规则；不在本片重做Grant/A/B全部叶，所有适用原义务保持，不能按本行宣称C2退出。,veronica-blueprint-kernel-v1-revision-0036,ADR-BP03-001-R6,DECISIONS.md,1529,1533,"Missing, stale, revoked, expired, superseded, conflicting, widened,
+cross-issuer, cross-lineage, cross-WorkOrder, cross-AgentRun, cross-operation,
+cross-target, or unresolvable input fails closed. Same-idempotency same-payload
+replay resolves to the same request/decision; different payload is a conflict.
+Revocation blocks new consumption without rewriting history.","Missing, stale, revoked, expired, superseded, conflicting, widened,
+cross-issuer, cross-lineage, cross-WorkOrder, cross-AgentRun, cross-operation,
+cross-target, or unresolvable input fails closed. Same-idempotency same-payload
+replay resolves to the same request/decision; different payload is a conflict.
+Revocation blocks new consumption without rewriting history.",literal_equal,,,Current source定位不证明真实 issuer/current/合法读取或C3完成。
+OP33-S079,veronica-blueprint-kernel-v1-revision-0033,DECISIONS.md,1416,1416,ADR-BP03-001-R5,metadata,metadata_only,,,标题/表头/ADR标记或身份metadata，不单独声明领域实现。,veronica-blueprint-kernel-v1-revision-0036,ADR-BP03-001-R6,DECISIONS.md,1535,1535,"### Grant producer, planned target and current source","### Grant producer, planned target and current source",literal_equal,,,Current source定位不证明真实 issuer/current/合法读取或C3完成。
+OP33-S080,veronica-blueprint-kernel-v1-revision-0033,DECISIONS.md,1418,1428,ADR-BP03-001-R5,retained,dependency_open,,,完整有效R5的保留原规则；不在本片重做Grant/A/B全部叶，所有适用原义务保持，不能按本行宣称C2退出。,veronica-blueprint-kernel-v1-revision-0036,ADR-BP03-001-R6,DECISIONS.md,1537,1547,"The existing BP03 Authorization Authority is the sole issuer of
+WorkOrderCapabilityGrant and AgentRunCapabilityGrant immutable versioned facts
+and their own current dispositions. This is an explicit allocation. BP01 owns
+only execution identity claims, topology and application; no consumer, Contract
+codec, read model or service host may mint a grant or infer its issuer from a
+chain name. The grant-authority key is BP03's grant domain plus the exact full
+applicable product lineage and WorkOrder identity, distinct from BP01's key.
+One logical WorkOrder-grant slot and a separate slot for each Run serialize their
+identity claims, absence/predecessor and parent comparisons, immutable revisions,
+current slots, idempotency dispositions and durable publication intents locally.
+Sibling grants cannot replace one another. Conflicting/multiple heads fail closed.","The existing BP03 Authorization Authority is the sole issuer of
+WorkOrderCapabilityGrant and AgentRunCapabilityGrant immutable versioned facts
+and their own current dispositions. This is an explicit allocation. BP01 owns
+only execution identity claims, topology and application; no consumer, Contract
+codec, read model or service host may mint a grant or infer its issuer from a
+chain name. The grant-authority key is BP03's grant domain plus the exact full
+applicable product lineage and WorkOrder identity, distinct from BP01's key.
+One logical WorkOrder-grant slot and a separate slot for each Run serialize their
+identity claims, absence/predecessor and parent comparisons, immutable revisions,
+current slots, idempotency dispositions and durable publication intents locally.
+Sibling grants cannot replace one another. Conflicting/multiple heads fail closed.",literal_equal,,,Current source定位不证明真实 issuer/current/合法读取或C3完成。
+OP33-S081,veronica-blueprint-kernel-v1-revision-0033,DECISIONS.md,1430,1438,ADR-BP03-001-R5,retained,dependency_open,,,完整有效R5的保留原规则；不在本片重做Grant/A/B全部叶，所有适用原义务保持，不能按本行宣称C2退出。,veronica-blueprint-kernel-v1-revision-0036,ADR-BP03-001-R6,DECISIONS.md,1549,1557,"Initial grants bind an authenticated immutable BP01 creation proposal with the
+exact planned identities, lineage, actor, admitted purpose, bounds and source
+command/comparisons. Preparation is no execution fact. The current admitted
+WorkOrder and original commercial inputs precede BP03's WorkOrder grant, then
+the root Run grant, then BP01's atomic WorkOrder/root create with both grant refs.
+For spawn the existing parent grant chain supports the parent-scoped OAD and
+planned child proposal; the child grant precedes BP01's child creation, never
+the other way around. A future child grant/instance is not an upstream input to
+its own spawn authorization. BP01 creates no BP03 fact, no capacity or grant.","Initial grants bind an authenticated immutable BP01 creation proposal with the
+exact planned identities, lineage, actor, admitted purpose, bounds and source
+command/comparisons. Preparation is no execution fact. The current admitted
+WorkOrder and original commercial inputs precede BP03's WorkOrder grant, then
+the root Run grant, then BP01's atomic WorkOrder/root create with both grant refs.
+For spawn the existing parent grant chain supports the parent-scoped OAD and
+planned child proposal; the child grant precedes BP01's child creation, never
+the other way around. A future child grant/instance is not an upstream input to
+its own spawn authorization. BP01 creates no BP03 fact, no capacity or grant.",literal_equal,,,Current source定位不证明真实 issuer/current/合法读取或C3完成。
+OP33-S082,veronica-blueprint-kernel-v1-revision-0033,DECISIONS.md,1440,1447,ADR-BP03-001-R5,retained,dependency_open,,,完整有效R5的保留原规则；不在本片重做Grant/A/B全部叶，所有适用原义务保持，不能按本行宣称C2退出。,veronica-blueprint-kernel-v1-revision-0036,ADR-BP03-001-R6,DECISIONS.md,1559,1566,"Grant references bind the BP03 namespace owner, non-recycled identity, immutable
+revision and payload Digest; every member04 dimension and source is explicit.
+First issuance compares exact expected absence, successors compare the current
+grant predecessor and all required parent heads. Same-payload idempotent replay
+is historical only. New bounds cannot exceed either their prior grant or any
+current upstream bound. Changed proposal/target, competing initial claim,
+reordered lineage, stale parent or changed idempotency payload cannot borrow a
+positive grant. Existing-target successors prove their creation-bound lineage.","Grant references bind the BP03 namespace owner, non-recycled identity, immutable
+revision and payload Digest; every member04 dimension and source is explicit.
+First issuance compares exact expected absence, successors compare the current
+grant predecessor and all required parent heads. Same-payload idempotent replay
+is historical only. New bounds cannot exceed either their prior grant or any
+current upstream bound. Changed proposal/target, competing initial claim,
+reordered lineage, stale parent or changed idempotency payload cannot borrow a
+positive grant. Existing-target successors prove their creation-bound lineage.",literal_equal,,,Current source定位不证明真实 issuer/current/合法读取或C3完成。
+OP33-S083,veronica-blueprint-kernel-v1-revision-0033,DECISIONS.md,1449,1454,ADR-BP03-001-R5,retained,dependency_open,,,完整有效R5的保留原规则；不在本片重做Grant/A/B全部叶，所有适用原义务保持，不能按本行宣称C2退出。,veronica-blueprint-kernel-v1-revision-0036,ADR-BP03-001-R6,DECISIONS.md,1568,1573,"A planned grant proves no current WorkOrder/Run, ownership or business right.
+BP01 creation/spawn failure leaves an unfulfilled/orphan grant, never an active
+child or rollback of BP03 history. Only an exact retry meeting all original
+current predicates may apply. Activation/handoff/dispatch require the committed
+BP01 creation binding and independently current eligibility and authorization.
+Handoff never creates or widens a grant.","A planned grant proves no current WorkOrder/Run, ownership or business right.
+BP01 creation/spawn failure leaves an unfulfilled/orphan grant, never an active
+child or rollback of BP03 history. Only an exact retry meeting all original
+current predicates may apply. Activation/handoff/dispatch require the committed
+BP01 creation binding and independently current eligibility and authorization.
+Handoff never creates or widens a grant.",literal_equal,,,Current source定位不证明真实 issuer/current/合法读取或C3完成。
+OP33-S084,veronica-blueprint-kernel-v1-revision-0033,DECISIONS.md,1456,1463,ADR-BP03-001-R5,retained,dependency_open,,,完整有效R5的保留原规则；不在本片重做Grant/A/B全部叶，所有适用原义务保持，不能按本行宣称C2退出。,veronica-blueprint-kernel-v1-revision-0036,ADR-BP03-001-R6,DECISIONS.md,1575,1582,"The grant source is BP03's own committed history/per-grant current slots, read
+under its grant key with an exact committed cut, requested identities, ancestor
+heads and explicit restrictions/gaps. BusinessApplication issuer-current,
+projection/status, BP01 execution and other owners' sources remain independent.
+Parent/issuer revocation, supersession, expiry/exhaustion or unknown required
+input blocks new descendant/old-OAD consumption even if local child bytes stay
+unchanged. Parent reduction and child derivation serialize under the BP03 key;
+an earlier child commitment remains history, not a later exemption.","The grant source is BP03's own committed history/per-grant current slots, read
+under its grant key with an exact committed cut, requested identities, ancestor
+heads and explicit restrictions/gaps. BusinessApplication issuer-current,
+projection/status, BP01 execution and other owners' sources remain independent.
+Parent/issuer revocation, supersession, expiry/exhaustion or unknown required
+input blocks new descendant/old-OAD consumption even if local child bytes stay
+unchanged. Parent reduction and child derivation serialize under the BP03 key;
+an earlier child commitment remains history, not a later exemption.",literal_equal,,,Current source定位不证明真实 issuer/current/合法读取或C3完成。
+OP33-S085,veronica-blueprint-kernel-v1-revision-0033,DECISIONS.md,1465,1471,ADR-BP03-001-R5,retained,dependency_open,,,完整有效R5的保留原规则；不在本片重做Grant/A/B全部叶，所有适用原义务保持，不能按本行宣称C2退出。,veronica-blueprint-kernel-v1-revision-0036,ADR-BP03-001-R6,DECISIONS.md,1584,1590,"A source read is knowledge at its cut, not a cross-owner transaction, one-use
+admission or physical fence. Consumers must prove current applicability at their
+actual accepted boundary; a read preceding a later revocation/creation/effect
+race cannot prove that ordering on its own. Unknown ordering stops new use.
+Grant derivation does not consume approval reservations, issue Credential grants,
+perform accounting or move execution state. The separate approval-use writer/key
+and atomic OAD use boundary remain unresolved by this allocation.","A source read is knowledge at its cut, not a cross-owner transaction, one-use
+admission or physical fence. Consumers must prove current applicability at their
+actual accepted boundary; a read preceding a later revocation/creation/effect
+race cannot prove that ordering on its own. Unknown ordering stops new use.
+Grant derivation does not consume approval reservations, issue Credential grants,
+perform accounting or move execution state. The separate approval-use writer/key
+and atomic OAD use boundary remain unresolved by this allocation.",literal_equal,,,Current source定位不证明真实 issuer/current/合法读取或C3完成。
+OP33-S086,veronica-blueprint-kernel-v1-revision-0033,DECISIONS.md,1473,1473,ADR-BP03-001-R5,metadata,metadata_only,,,标题/表头/ADR标记或身份metadata，不单独声明领域实现。,veronica-blueprint-kernel-v1-revision-0036,ADR-BP03-001-R6,DECISIONS.md,1626,1626,### Independent source-read governance and own currentness,### Independent source-read governance and own currentness,literal_equal,,,Current source定位不证明真实 issuer/current/合法读取或C3完成。
+OP33-S087,veronica-blueprint-kernel-v1-revision-0033,DECISIONS.md,1475,1486,ADR-BP03-001-R5,retained,dependency_open,,,完整有效R5的保留原规则；不在本片重做Grant/A/B全部叶，所有适用原义务保持，不能按本行宣称C2退出。,veronica-blueprint-kernel-v1-revision-0036,ADR-BP03-001-R6,DECISIONS.md,1628,1639,"BP03 governs versioned source-trust/read policy in its existing authorization
+context; original Lineage and source owners keep their own facts/proofs and
+lawful disclosure constraints. Independently trusted original-authority governance
+provisioning by an existing authenticated OperationActorRef supplies first trust,
+exact scope/material, current policy/trust epochs and authorized rotation/
+revocation before either read. Reader identity is independently authenticated
+before admission. Identity, administration or a service label grants no read.
+A requested OAD/response, caller, Digest, Blueprint acceptance tuple or policy
+from the same unadmitted read cannot supply that root. Old material authenticating
+bytes does not prove its current nonrevocation; missing independent current
+governance evidence is unresolved. This read cannot authorize changing its root,
+policy or recovery.","BP03 governs versioned source-trust/read policy in its existing authorization
+context; original Lineage and source owners keep their own facts/proofs and
+lawful disclosure constraints. Independently trusted original-authority governance
+provisioning by an existing authenticated OperationActorRef supplies first trust,
+exact scope/material, current policy/trust epochs and authorized rotation/
+revocation before either read. Reader identity is independently authenticated
+before admission. Identity, administration or a service label grants no read.
+A requested OAD/response, caller, Digest, Blueprint acceptance tuple or policy
+from the same unadmitted read cannot supply that root. Old material authenticating
+bytes does not prove its current nonrevocation; missing independent current
+governance evidence is unresolved. This read cannot authorize changing its root,
+policy or recovery.",literal_equal,,,Current source定位不证明真实 issuer/current/合法读取或C3完成。
+OP33-S088,veronica-blueprint-kernel-v1-revision-0033,DECISIONS.md,1488,1496,ADR-BP03-001-R5,new,mapped,OP33-O029|OP33-O030|OP33-O031|OP33-O032|OP33-O033|OP33-O034|OP33-O039|OP33-O040|OP33-O041|OP33-O042|OP33-O043|OP33-O044|OP33-O080|OP33-O081|OP33-O082|OP33-O083|OP33-O084|OP33-O085|OP33-O086,OP33-C029|OP33-C030|OP33-C031|OP33-C032|OP33-C033|OP33-C034|OP33-C039|OP33-C040|OP33-C041|OP33-C042|OP33-C043|OP33-C044|OP33-C080|OP33-C081|OP33-C082|OP33-C083|OP33-C084|OP33-C085|OP33-C086|OP33-N01|OP33-N02,逐leaf或完整原fixture反查；接口只在其原profile/阶段适用，不要求future事实。,veronica-blueprint-kernel-v1-revision-0036,ADR-BP03-001-R6,DECISIONS.md,1641,1651,"Original provisioning has a closed producer boundary: Lineage owns existing
+canonical actor identity/lineage and its current validity; each source owner owns
+its source/material/current/disclosure facts; BP03 alone writes its own governed
+trust/read-policy state. Deployment and transport roles deliver protected inputs
+without acquiring their authority. Member04 requires prior independently
+established identity/authentication and governance roots and current permission
+for the exact provisioning operation before the target binding exists. No
+installer, first-user, repository-owner or extra OperationActorRef branch is
+introduced by this original-provisioning route; its empty prior-authority set
+remains unresolved. The separate bounded commissioning profile above establishes
+initial inputs only under independent external delegation, not from zero trust.","Original provisioning has a closed producer boundary: Lineage owns existing
+canonical actor identity/lineage and its current validity; each source owner owns
+its source/material/current/disclosure facts; BP03 alone writes its own governed
+trust/read-policy state. Deployment and transport roles deliver protected inputs
+without acquiring their authority. Member04 requires prior independently
+established identity/authentication and governance roots and current permission
+for the exact provisioning operation before the target binding exists. No
+installer, first-user, repository-owner or extra OperationActorRef branch is
+introduced; an empty prior-authority set remains unresolved.",blueprint_revision_or_current_edit,RP-W0029|RP-W0030|RP-W0031|RP-W0032|RP-W0033|RP-W0034|RP-W0039|RP-W0040|RP-W0041|RP-W0042|RP-W0043|RP-W0044|RP-W0080|RP-W0081|RP-W0082|RP-W0083|RP-W0084|RP-W0085|RP-W0086,,Current source定位不证明真实 issuer/current/合法读取或C3完成。
+OP33-S089,veronica-blueprint-kernel-v1-revision-0033,DECISIONS.md,1498,1507,ADR-BP03-001-R5,new,mapped,OP33-O055|OP33-O056|OP33-O057|OP33-O058|OP33-O059|OP33-O060|OP33-O061|OP33-O094|OP33-O095|OP33-O096|OP33-O097|OP33-O098|OP33-O099|OP33-O100|OP33-O101|OP33-O102|OP33-O103|OP33-O104|OP33-O105|OP33-O106|OP33-O110|OP33-O111|OP33-O112|OP33-O113|OP33-O114|OP33-O115|OP33-O116|OP33-O117|OP33-O118|OP33-O119|OP33-O120|OP33-O121|OP33-O122|OP33-O123|OP33-O124|OP33-O125|OP33-O126|OP33-O127|OP33-O128|OP33-O131|OP33-O132|OP33-O133|OP33-O134|OP33-O135|OP33-O136|OP33-O137|OP33-O138|OP33-O139|OP33-O140|OP33-O141|OP33-O149|OP33-O150|OP33-O151|OP33-O152|OP33-O153|OP33-O154|OP33-O155|OP33-O156|OP33-O157|OP33-O158|OP33-O159|OP33-O160|OP33-O161|OP33-O162|OP33-O163|OP33-O164|OP33-O165|OP33-O166|OP33-O188|OP33-O189|OP33-O190,OP33-C055|OP33-C056|OP33-C057|OP33-C058|OP33-C059|OP33-C060|OP33-C061|OP33-C094|OP33-C095|OP33-C096|OP33-C097|OP33-C098|OP33-C099|OP33-C100|OP33-C101|OP33-C102|OP33-C103|OP33-C104|OP33-C105|OP33-C106|OP33-C110|OP33-C111|OP33-C112|OP33-C113|OP33-C114|OP33-C115|OP33-C116|OP33-C117|OP33-C118|OP33-C119|OP33-C120|OP33-C121|OP33-C122|OP33-C123|OP33-C124|OP33-C125|OP33-C126|OP33-C127|OP33-C128|OP33-C131|OP33-C132|OP33-C133|OP33-C134|OP33-C135|OP33-C136|OP33-C137|OP33-C138|OP33-C139|OP33-C140|OP33-C141|OP33-C149|OP33-C150|OP33-C151|OP33-C152|OP33-C153|OP33-C154|OP33-C155|OP33-C156|OP33-C157|OP33-C158|OP33-C159|OP33-C160|OP33-C161|OP33-C162|OP33-C163|OP33-C164|OP33-C165|OP33-C166|OP33-C188|OP33-C189|OP33-C190|OP33-N02|OP33-N03|OP33-N04|OP33-N06|OP33-N07|OP33-N08|OP33-N10,逐leaf或完整原fixture反查；接口只在其原profile/阶段适用，不要求future事实。,veronica-blueprint-kernel-v1-revision-0036,ADR-BP03-001-R6,DECISIONS.md,1653,1662,"The original governance boundary validates any required own OAD/currentness
+locally under those prior inputs instead of fetching it through the target A/B
+binding being created. This waives no applicable grant, approval, Handling or
+original disclosure. BP03 revalidates all current inputs at commit and applies
+only its own immutable revision/current comparison, idempotency and durable
+publication/audit obligations. Other owners' writes are not joined or inferred.
+Historical retry cannot restore later-restricted trust; replacement material
+cannot authorize its own rotation. Later A/B disclosure retains every original
+current input. This bounded order neither establishes universal identity/trust
+genesis nor selects a wire/crypto/store/service, Root type or Kernel admission.","The original governance boundary validates any required own OAD/currentness
+locally under those prior inputs instead of fetching it through the target A/B
+binding being created. This waives no applicable grant, approval, Handling or
+original disclosure. BP03 revalidates all current inputs at commit and applies
+only its own immutable revision/current comparison, idempotency and durable
+publication/audit obligations. Other owners' writes are not joined or inferred.
+Historical retry cannot restore later-restricted trust; replacement material
+cannot authorize its own rotation. Later A/B disclosure retains every original
+current input. This bounded order neither establishes universal identity/trust
+genesis nor selects a wire/crypto/store/service, Root type or Kernel admission.",literal_equal,RP-W0055|RP-W0056|RP-W0057|RP-W0058|RP-W0059|RP-W0060|RP-W0061|RP-W0094|RP-W0095|RP-W0096|RP-W0097|RP-W0098|RP-W0099|RP-W0100|RP-W0101|RP-W0102|RP-W0103|RP-W0104|RP-W0105|RP-W0106|RP-W0110|RP-W0111|RP-W0112|RP-W0113|RP-W0114|RP-W0115|RP-W0116|RP-W0117|RP-W0118|RP-W0119|RP-W0120|RP-W0121|RP-W0122|RP-W0123|RP-W0124|RP-W0125|RP-W0126|RP-W0127|RP-W0128|RP-W0131|RP-W0132|RP-W0133|RP-W0134|RP-W0135|RP-W0136|RP-W0137|RP-W0138|RP-W0139|RP-W0140|RP-W0141|RP-W0149|RP-W0150|RP-W0151|RP-W0152|RP-W0153|RP-W0154|RP-W0155|RP-W0156|RP-W0157|RP-W0158|RP-W0159|RP-W0160|RP-W0161|RP-W0162|RP-W0163|RP-W0164|RP-W0165|RP-W0166|RP-W0188|RP-W0189|RP-W0190,,Current source定位不证明真实 issuer/current/合法读取或C3完成。
+OP33-S090,veronica-blueprint-kernel-v1-revision-0033,DECISIONS.md,1509,1521,ADR-BP03-001-R5,retained,dependency_open,,,完整有效R5的保留原规则；不在本片重做Grant/A/B全部叶，所有适用原义务保持，不能按本行宣称C2退出。,veronica-blueprint-kernel-v1-revision-0036,ADR-BP03-001-R6,DECISIONS.md,1664,1676,"Member04's A is a closed control-source verification rule for one exact OAD read:
+BP03's commitment/local disposition and already-trusted policy bindings; the
+already-authenticated reader's exact Lineage validity; the OAD source-specific
+DHA Handling/current binding; and its referenced DCA complete evidence/coverage/
+output/current bindings. A explicitly requires neither another Handling nor
+another OAD. Both independent current BP03 policy and each original owner's
+current privacy/disclosure/lifecycle/export and applicable restrictions must
+permit the exact actor, source, lineage, purpose, action, representation,
+destination/environment and request. Only minimum necessary verifiable control
+representation is allowed. Sensitive control/existence facts are not public;
+forbidden or incomplete disclosure is unresolved. A releases no native OAD
+payload, business/grant/WorkOrder/Run/secret content, directory or enumeration,
+and gives no arbitrary Tool/endpoint privilege; applicable BP02/BP04 routes remain.","Member04's A is a closed control-source verification rule for one exact OAD read:
+BP03's commitment/local disposition and already-trusted policy bindings; the
+already-authenticated reader's exact Lineage validity; the OAD source-specific
+DHA Handling/current binding; and its referenced DCA complete evidence/coverage/
+output/current bindings. A explicitly requires neither another Handling nor
+another OAD. Both independent current BP03 policy and each original owner's
+current privacy/disclosure/lifecycle/export and applicable restrictions must
+permit the exact actor, source, lineage, purpose, action, representation,
+destination/environment and request. Only minimum necessary verifiable control
+representation is allowed. Sensitive control/existence facts are not public;
+forbidden or incomplete disclosure is unresolved. A releases no native OAD
+payload, business/grant/WorkOrder/Run/secret content, directory or enumeration,
+and gives no arbitrary Tool/endpoint privilege; applicable BP02/BP04 routes remain.",literal_equal,,,Current source定位不证明真实 issuer/current/合法读取或C3完成。
+OP33-S091,veronica-blueprint-kernel-v1-revision-0033,DECISIONS.md,1523,1535,ADR-BP03-001-R5,retained,dependency_open,,,完整有效R5的保留原规则；不在本片重做Grant/A/B全部叶，所有适用原义务保持，不能按本行宣称C2退出。,veronica-blueprint-kernel-v1-revision-0036,ADR-BP03-001-R6,DECISIONS.md,1678,1690,"B requires independent current trust/read policy, authenticated reader and
+original disclosure admission, the OAD source's own exact current allowed
+Handling with its full classification/original-predicate closure, and BP03's own
+exact OAD current-consumability proof at its source cut. B explicitly requires no
+other OAD. A/B output, the requested OAD or a future child grant cannot fill a
+missing root, Handling or independent proof. A positive DHA/DCA flag cannot supply
+registry/classifier-policy or another original owner's current predicate; other
+required proofs need separately lawful independent paths outside A's closed set.
+Cycles, absent paths or unknown inputs yield no disclosure. The read owner
+revalidates the applicable independent read predicates at actual disclosure;
+A-to-B drift stops payload release without inventing another OAD prerequisite.
+Ordinary reads and business effects retain Handling -> final OAD -> executor; authentic disclosure
+cannot turn a native denied/unresolved OAD into authorized.","B requires independent current trust/read policy, authenticated reader and
+original disclosure admission, the OAD source's own exact current allowed
+Handling with its full classification/original-predicate closure, and BP03's own
+exact OAD current-consumability proof at its source cut. B explicitly requires no
+other OAD. A/B output, the requested OAD or a future child grant cannot fill a
+missing root, Handling or independent proof. A positive DHA/DCA flag cannot supply
+registry/classifier-policy or another original owner's current predicate; other
+required proofs need separately lawful independent paths outside A's closed set.
+Cycles, absent paths or unknown inputs yield no disclosure. The read owner
+revalidates the applicable independent read predicates at actual disclosure;
+A-to-B drift stops payload release without inventing another OAD prerequisite.
+Ordinary reads and business effects retain Handling -> final OAD -> executor; authentic disclosure
+cannot turn a native denied/unresolved OAD into authorized.",literal_equal,,,Current source定位不证明真实 issuer/current/合法读取或C3完成。
+OP33-S092,veronica-blueprint-kernel-v1-revision-0033,DECISIONS.md,1537,1546,ADR-BP03-001-R5,retained,dependency_open,,,完整有效R5的保留原规则；不在本片重做Grant/A/B全部叶，所有适用原义务保持，不能按本行宣称C2退出。,veronica-blueprint-kernel-v1-revision-0036,ADR-BP03-001-R6,DECISIONS.md,1692,1701,"Responses bind original authority, exact Ref/immutable revision/Digest, query/
+consumer context and representation, current trust/policy epochs, own cut and
+complete restrictions/gaps. Transport, signatures alone, Audit/publication or an
+Inbox receipt is not the independent source/current proof. Replay cannot borrow
+a new query/epoch. BP03 alone maintains ordered committed local OAD restriction/
+successor knowledge, local comparisons/idempotency and durable publication/audit
+obligations. Its own-current proof covers all such committed knowledge through
+its cut; signing old authorized bytes while omitting an in-cut restriction fails.
+No Grant key/per-Run head or approval-use writer/key is selected here; the separate
+atomic OAD-use boundary is not closed by this read profile.","Responses bind original authority, exact Ref/immutable revision/Digest, query/
+consumer context and representation, current trust/policy epochs, own cut and
+complete restrictions/gaps. Transport, signatures alone, Audit/publication or an
+Inbox receipt is not the independent source/current proof. Replay cannot borrow
+a new query/epoch. BP03 alone maintains ordered committed local OAD restriction/
+successor knowledge, local comparisons/idempotency and durable publication/audit
+obligations. Its own-current proof covers all such committed knowledge through
+its cut; signing old authorized bytes while omitting an in-cut restriction fails.
+No Grant key/per-Run head or approval-use writer/key is selected here; the separate
+atomic OAD-use boundary is not closed by this read profile.",literal_equal,,,Current source定位不证明真实 issuer/current/合法读取或C3完成。
+OP33-S093,veronica-blueprint-kernel-v1-revision-0033,DECISIONS.md,1548,1555,ADR-BP03-001-R5,retained,dependency_open,,,完整有效R5的保留原规则；不在本片重做Grant/A/B全部叶，所有适用原义务保持，不能按本行宣称C2退出。,veronica-blueprint-kernel-v1-revision-0036,ADR-BP03-001-R6,DECISIONS.md,1703,1710,"Local OAD disposition proves neither future nonrevocation nor currentness of any
+bound external input. Original owners retain those proofs. The real consumer
+revalidates disposition and every applicable original source at its accepted
+action boundary; restriction/drift/unknown ordering stops new consumption. This
+is no cross-owner transaction, lease, single-use admission or physical fence.
+Initial WorkOrder/root creation still needs no second OAD or future instance.
+Actual proof/wire/crypto/service implementation and formal acceptance remain
+separate from this Candidate's architecture content.","Local OAD disposition proves neither future nonrevocation nor currentness of any
+bound external input. Original owners retain those proofs. The real consumer
+revalidates disposition and every applicable original source at its accepted
+action boundary; restriction/drift/unknown ordering stops new consumption. This
+is no cross-owner transaction, lease, single-use admission or physical fence.
+Initial WorkOrder/root creation still needs no second OAD or future instance.
+Actual proof/wire/crypto/service implementation and formal acceptance remain
+separate from this Candidate's architecture content.",literal_equal,,,Current source定位不证明真实 issuer/current/合法读取或C3完成。
+OP33-S094,veronica-blueprint-kernel-v1-revision-0033,DECISIONS.md,1557,1557,ADR-BP03-001-R5,metadata,metadata_only,,,标题/表头/ADR标记或身份metadata，不单独声明领域实现。,veronica-blueprint-kernel-v1-revision-0036,ADR-BP03-001-R6,DECISIONS.md,1712,1712,### Required fixtures,### Required fixtures,literal_equal,,,Current source定位不证明真实 issuer/current/合法读取或C3完成。
+OP33-S095,veronica-blueprint-kernel-v1-revision-0033,DECISIONS.md,1559,1559,ADR-BP03-001-R5,metadata,metadata_only,,,标题/表头/ADR标记或身份metadata，不单独声明领域实现。,veronica-blueprint-kernel-v1-revision-0036,ADR-BP03-001-R6,DECISIONS.md,1714,1714,| Case | Required result |,| Case | Required result |,literal_equal,,,Current source定位不证明真实 issuer/current/合法读取或C3完成。
+OP33-S096,veronica-blueprint-kernel-v1-revision-0033,DECISIONS.md,1560,1560,ADR-BP03-001-R5,metadata,metadata_only,,,标题/表头/ADR标记或身份metadata，不单独声明领域实现。,veronica-blueprint-kernel-v1-revision-0036,ADR-BP03-001-R6,DECISIONS.md,1715,1715,|---|---|,|---|---|,literal_equal,,,Current source定位不证明真实 issuer/current/合法读取或C3完成。
+OP33-S097,veronica-blueprint-kernel-v1-revision-0033,DECISIONS.md,1561,1561,ADR-BP03-001-R5,retained,dependency_open,,,完整有效R5的保留原规则；不在本片重做Grant/A/B全部叶，所有适用原义务保持，不能按本行宣称C2退出。,veronica-blueprint-kernel-v1-revision-0036,ADR-BP03-001-R6,DECISIONS.md,1716,1716,"| Intent and Grant bind the same issuer, lineage, and current status | May yield one admission decision; only BP01 creates a WorkOrder after `admitted`. |","| Intent and Grant bind the same issuer, lineage, and current status | May yield one admission decision; only BP01 creates a WorkOrder after `admitted`. |",literal_equal,,,Current source定位不证明真实 issuer/current/合法读取或C3完成。
+OP33-S098,veronica-blueprint-kernel-v1-revision-0033,DECISIONS.md,1562,1562,ADR-BP03-001-R5,retained,dependency_open,,,完整有效R5的保留原规则；不在本片重做Grant/A/B全部叶，所有适用原义务保持，不能按本行宣称C2退出。,veronica-blueprint-kernel-v1-revision-0036,ADR-BP03-001-R6,DECISIONS.md,1717,1717,"| Intent issuer, ClientApplication, Tenant, or Principal conflicts with the Grant | Reject as cross-authority or cross-lineage. |","| Intent issuer, ClientApplication, Tenant, or Principal conflicts with the Grant | Reject as cross-authority or cross-lineage. |",literal_equal,,,Current source定位不证明真实 issuer/current/合法读取或C3完成。
+OP33-S099,veronica-blueprint-kernel-v1-revision-0033,DECISIONS.md,1563,1563,ADR-BP03-001-R5,retained,dependency_open,,,完整有效R5的保留原规则；不在本片重做Grant/A/B全部叶，所有适用原义务保持，不能按本行宣称C2退出。,veronica-blueprint-kernel-v1-revision-0036,ADR-BP03-001-R6,DECISIONS.md,1718,1718,"| Grant status is stale, revoked, superseded, missing, or unknown | Reject or remain unresolved; never admit or authorize. |","| Grant status is stale, revoked, superseded, missing, or unknown | Reject or remain unresolved; never admit or authorize. |",literal_equal,,,Current source定位不证明真实 issuer/current/合法读取或C3完成。
+OP33-S100,veronica-blueprint-kernel-v1-revision-0033,DECISIONS.md,1564,1564,ADR-BP03-001-R5,retained,dependency_open,,,完整有效R5的保留原规则；不在本片重做Grant/A/B全部叶，所有适用原义务保持，不能按本行宣称C2退出。,veronica-blueprint-kernel-v1-revision-0036,ADR-BP03-001-R6,DECISIONS.md,1719,1719,"| Child grant or operation widens scope, capability, target, purpose, source cut, time, or use count | Reject. |","| Child grant or operation widens scope, capability, target, purpose, source cut, time, or use count | Reject. |",literal_equal,,,Current source定位不证明真实 issuer/current/合法读取或C3完成。
+OP33-S101,veronica-blueprint-kernel-v1-revision-0033,DECISIONS.md,1565,1565,ADR-BP03-001-R5,retained,dependency_open,,,完整有效R5的保留原规则；不在本片重做Grant/A/B全部叶，所有适用原义务保持，不能按本行宣称C2退出。,veronica-blueprint-kernel-v1-revision-0036,ADR-BP03-001-R6,DECISIONS.md,1720,1720,| Historical authorization or content/observation asks for a privileged side effect | It supplies no current authority. |,| Historical authorization or content/observation asks for a privileged side effect | It supplies no current authority. |,literal_equal,,,Current source定位不证明真实 issuer/current/合法读取或C3完成。
+OP33-S102,veronica-blueprint-kernel-v1-revision-0033,DECISIONS.md,1566,1566,ADR-BP03-001-R5,retained,dependency_open,,,完整有效R5的保留原规则；不在本片重做Grant/A/B全部叶，所有适用原义务保持，不能按本行宣称C2退出。,veronica-blueprint-kernel-v1-revision-0036,ADR-BP03-001-R6,DECISIONS.md,1721,1721,| Same idempotency identity carries a different payload | Reject as conflict. |,| Same idempotency identity carries a different payload | Reject as conflict. |,literal_equal,,,Current source定位不证明真实 issuer/current/合法读取或C3完成。
+OP33-S103,veronica-blueprint-kernel-v1-revision-0033,DECISIONS.md,1567,1567,ADR-BP03-001-R5,retained,dependency_open,,,完整有效R5的保留原规则；不在本片重做Grant/A/B全部叶，所有适用原义务保持，不能按本行宣称C2退出。,veronica-blueprint-kernel-v1-revision-0036,ADR-BP03-001-R6,DECISIONS.md,1722,1722,| Planned root grants are issued before BP01 create without a future-instance dependency | BP03 owns the grants; only BP01 creates WorkOrder/root with the exact references. |,| Planned root grants are issued before BP01 create without a future-instance dependency | BP03 owns the grants; only BP01 creates WorkOrder/root with the exact references. |,literal_equal,,,Current source定位不证明真实 issuer/current/合法读取或C3完成。
+OP33-S104,veronica-blueprint-kernel-v1-revision-0033,DECISIONS.md,1568,1568,ADR-BP03-001-R5,retained,dependency_open,,,完整有效R5的保留原规则；不在本片重做Grant/A/B全部叶，所有适用原义务保持，不能按本行宣称C2退出。,veronica-blueprint-kernel-v1-revision-0036,ADR-BP03-001-R6,DECISIONS.md,1723,1723,| Parent-scoped spawn plus contracted planned-child grant | No dependence on a future child grant/instance for the parent OAD; BP01 alone creates the child. |,| Parent-scoped spawn plus contracted planned-child grant | No dependence on a future child grant/instance for the parent OAD; BP01 alone creates the child. |,literal_equal,,,Current source定位不证明真实 issuer/current/合法读取或C3完成。
+OP33-S105,veronica-blueprint-kernel-v1-revision-0033,DECISIONS.md,1569,1569,ADR-BP03-001-R5,retained,dependency_open,,,完整有效R5的保留原规则；不在本片重做Grant/A/B全部叶，所有适用原义务保持，不能按本行宣称C2退出。,veronica-blueprint-kernel-v1-revision-0036,ADR-BP03-001-R6,DECISIONS.md,1724,1724,"| Failed/unknown creation or mismatched proposal with matching grant bytes | No instance, activation, handoff, dispatch or retargeted use. |","| Failed/unknown creation or mismatched proposal with matching grant bytes | No instance, activation, handoff, dispatch or retargeted use. |",literal_equal,,,Current source定位不证明真实 issuer/current/合法读取或C3完成。
+OP33-S106,veronica-blueprint-kernel-v1-revision-0033,DECISIONS.md,1570,1570,ADR-BP03-001-R5,retained,dependency_open,,,完整有效R5的保留原规则；不在本片重做Grant/A/B全部叶，所有适用原义务保持，不能按本行宣称C2退出。,veronica-blueprint-kernel-v1-revision-0036,ADR-BP03-001-R6,DECISIONS.md,1725,1725,"| Concurrent sibling derivation, parent restriction or competing current claims | Separate per-grant slots; stale parent/current fails, no second head or restored rights. |","| Concurrent sibling derivation, parent restriction or competing current claims | Separate per-grant slots; stale parent/current fails, no second head or restored rights. |",literal_equal,,,Current source定位不证明真实 issuer/current/合法读取或C3完成。
+OP33-S107,veronica-blueprint-kernel-v1-revision-0033,DECISIONS.md,1571,1571,ADR-BP03-001-R5,retained,dependency_open,,,完整有效R5的保留原规则；不在本片重做Grant/A/B全部叶，所有适用原义务保持，不能按本行宣称C2退出。,veronica-blueprint-kernel-v1-revision-0036,ADR-BP03-001-R6,DECISIONS.md,1726,1726,| Child/old-OAD unchanged but any current ancestor or commercial source is invalid | New consumption stops; historical facts remain unchanged. |,| Child/old-OAD unchanged but any current ancestor or commercial source is invalid | New consumption stops; historical facts remain unchanged. |,literal_equal,,,Current source定位不证明真实 issuer/current/合法读取或C3完成。
+OP33-S108,veronica-blueprint-kernel-v1-revision-0033,DECISIONS.md,1572,1572,ADR-BP03-001-R5,retained,dependency_open,,,完整有效R5的保留原规则；不在本片重做Grant/A/B全部叶，所有适用原义务保持，不能按本行宣称C2退出。,veronica-blueprint-kernel-v1-revision-0036,ADR-BP03-001-R6,DECISIONS.md,1727,1727,"| Current-read cut alone is used as cross-owner boundary proof, physical fence or formal acceptance | Reject the proof or maturity substitution; missing ordering stays unresolved. |","| Current-read cut alone is used as cross-owner boundary proof, physical fence or formal acceptance | Reject the proof or maturity substitution; missing ordering stays unresolved. |",literal_equal,,,Current source定位不证明真实 issuer/current/合法读取或C3完成。
+OP33-S109,veronica-blueprint-kernel-v1-revision-0033,DECISIONS.md,1574,1574,ADR-BP03-001-R5,retained,dependency_open,,,完整有效R5的保留原规则；不在本片重做Grant/A/B全部叶，所有适用原义务保持，不能按本行宣称C2退出。,veronica-blueprint-kernel-v1-revision-0036,ADR-BP03-001-R6,DECISIONS.md,1729,1729,| Independently trusted current source governance and exact lawful reader/Handling/own-current closure | May read only that OAD representation; no operation right follows from disclosure. |,| Independently trusted current source governance and exact lawful reader/Handling/own-current closure | May read only that OAD representation; no operation right follows from disclosure. |,literal_equal,,,Current source定位不证明真实 issuer/current/合法读取或C3完成。
+OP33-S110,veronica-blueprint-kernel-v1-revision-0033,DECISIONS.md,1575,1575,ADR-BP03-001-R5,retained,dependency_open,,,完整有效R5的保留原规则；不在本片重做Grant/A/B全部叶，所有适用原义务保持，不能按本行宣称C2退出。,veronica-blueprint-kernel-v1-revision-0036,ADR-BP03-001-R6,DECISIONS.md,1730,1730,"| Self-signed/fetched root, old/unknown trust epoch or mismatched request/lineage | No admission or replayed current proof. |","| Self-signed/fetched root, old/unknown trust epoch or mismatched request/lineage | No admission or replayed current proof. |",literal_equal,,,Current source定位不证明真实 issuer/current/合法读取或C3完成。
+OP33-S111,veronica-blueprint-kernel-v1-revision-0033,DECISIONS.md,1576,1576,ADR-BP03-001-R5,retained,dependency_open,,,完整有效R5的保留原规则；不在本片重做Grant/A/B全部叶，所有适用原义务保持，不能按本行宣称C2退出。,veronica-blueprint-kernel-v1-revision-0036,ADR-BP03-001-R6,DECISIONS.md,1731,1731,| A query exceeds its closed owners/objects or leaks sensitive/existence facts | No disclosure; no universal internal read privilege. |,| A query exceeds its closed owners/objects or leaks sensitive/existence facts | No disclosure; no universal internal read privilege. |,literal_equal,,,Current source定位不证明真实 issuer/current/合法读取或C3完成。
+OP33-S112,veronica-blueprint-kernel-v1-revision-0033,DECISIONS.md,1577,1577,ADR-BP03-001-R5,retained,dependency_open,,,完整有效R5的保留原规则；不在本片重做Grant/A/B全部叶，所有适用原义务保持，不能按本行宣称C2退出。,veronica-blueprint-kernel-v1-revision-0036,ADR-BP03-001-R6,DECISIONS.md,1732,1732,"| B lacks its own complete exact Handling, original predicates or own-current cut | No disclosure; neither projection Handling nor another positive flag fills the gap. |","| B lacks its own complete exact Handling, original predicates or own-current cut | No disclosure; neither projection Handling nor another positive flag fills the gap. |",literal_equal,,,Current source定位不证明真实 issuer/current/合法读取或C3完成。
+OP33-S113,veronica-blueprint-kernel-v1-revision-0033,DECISIONS.md,1578,1578,ADR-BP03-001-R5,retained,dependency_open,,,完整有效R5的保留原规则；不在本片重做Grant/A/B全部叶，所有适用原义务保持，不能按本行宣称C2退出。,veronica-blueprint-kernel-v1-revision-0036,ADR-BP03-001-R6,DECISIONS.md,1733,1733,| Recursive A Handling/OAD or B second OAD is introduced | Reject that implementation; no requested output can bootstrap itself. |,| Recursive A Handling/OAD or B second OAD is introduced | Reject that implementation; no requested output can bootstrap itself. |,literal_equal,,,Current source定位不证明真实 issuer/current/合法读取或C3完成。
+OP33-S114,veronica-blueprint-kernel-v1-revision-0033,DECISIONS.md,1579,1579,ADR-BP03-001-R5,retained,dependency_open,,,完整有效R5的保留原规则；不在本片重做Grant/A/B全部叶，所有适用原义务保持，不能按本行宣称C2退出。,veronica-blueprint-kernel-v1-revision-0036,ADR-BP03-001-R6,DECISIONS.md,1734,1734,| Historical OAD bytes omit a local restriction through the stated cut | Reject the incomplete own-current proof. |,| Historical OAD bytes omit a local restriction through the stated cut | Reject the incomplete own-current proof. |,literal_equal,,,Current source定位不证明真实 issuer/current/合法读取或C3完成。
+OP33-S115,veronica-blueprint-kernel-v1-revision-0033,DECISIONS.md,1580,1580,ADR-BP03-001-R5,retained,dependency_open,,,完整有效R5的保留原规则；不在本片重做Grant/A/B全部叶，所有适用原义务保持，不能按本行宣称C2退出。,veronica-blueprint-kernel-v1-revision-0036,ADR-BP03-001-R6,DECISIONS.md,1735,1735,| Source read precedes later revocation or cannot prove the actual consumption order | Revalidate and stop new use on restriction/drift/unknown; no lease/use/fence inferred. |,| Source read precedes later revocation or cannot prove the actual consumption order | Revalidate and stop new use on restriction/drift/unknown; no lease/use/fence inferred. |,literal_equal,,,Current source定位不证明真实 issuer/current/合法读取或C3完成。
+OP33-S116,veronica-blueprint-kernel-v1-revision-0033,DECISIONS.md,1582,1582,ADR-BP03-001-R5,metadata,metadata_only,,,标题/表头/ADR标记或身份metadata，不单独声明领域实现。,veronica-blueprint-kernel-v1-revision-0036,ADR-BP03-001-R6,DECISIONS.md,1737,1737,### Consequences,### Consequences,literal_equal,,,Current source定位不证明真实 issuer/current/合法读取或C3完成。
+OP33-S117,veronica-blueprint-kernel-v1-revision-0033,DECISIONS.md,1584,1585,ADR-BP03-001-R5,retained,dependency_open,,,完整有效R5的保留原规则；不在本片重做Grant/A/B全部叶，所有适用原义务保持，不能按本行宣称C2退出。,veronica-blueprint-kernel-v1-revision-0036,ADR-BP03-001-R6,DECISIONS.md,1739,1740,"- Commercial authority, admission, execution transition, operation authorization,
+  capacity, dispatch, and accounting remain separate.","- Commercial authority, admission, execution transition, operation authorization,
+  capacity, dispatch, and accounting remain separate.",literal_equal,,,Current source定位不证明真实 issuer/current/合法读取或C3完成。
+OP33-S118,veronica-blueprint-kernel-v1-revision-0033,DECISIONS.md,1586,1587,ADR-BP03-001-R5,retained,dependency_open,,,完整有效R5的保留原规则；不在本片重做Grant/A/B全部叶，所有适用原义务保持，不能按本行宣称C2退出。,veronica-blueprint-kernel-v1-revision-0036,ADR-BP03-001-R6,DECISIONS.md,1741,1742,"- Later BP03 slices may supply additional exact predicates without becoming
+  admission or execution writers.","- Later BP03 slices may supply additional exact predicates without becoming
+  admission or execution writers.",literal_equal,,,Current source定位不证明真实 issuer/current/合法读取或C3完成。
+OP33-S119,veronica-blueprint-kernel-v1-revision-0033,DECISIONS.md,1588,1588,ADR-BP03-001-R5,metadata,metadata_only,,,标题/表头/ADR标记或身份metadata，不单独声明领域实现。,veronica-blueprint-kernel-v1-revision-0036,ADR-BP03-001-R6,DECISIONS.md,1743,1743,<!-- ADR-CANONICAL-END:ADR-BP03-001-R6 -->,<!-- ADR-CANONICAL-END:ADR-BP03-001-R5 -->,blueprint_revision_or_current_edit,,,Current source定位不证明真实 issuer/current/合法读取或C3完成。

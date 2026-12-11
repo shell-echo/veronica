@@ -1,0 +1,111 @@
+candidate,c1_disposition,target_bucket,legacy_input_code,c4_status,selected_r36_module,notes
+accounting_application_v1,选用改编,B12,P27,migrated_r36_core,technical_accounting_r36,r36 BP04 atomic accounting application authorization boundary
+admission_v1,选用改编,B02,P27,migrated_r36_core,admission_r36,r36 BP03 WorkOrderAdmissionStore SQLite store (CT581)
+applicability_v1,选用改编,B00,P26,migrated_r36_core,foundation_r36,r36 B00 ApplicabilityEnvelope three-state evaluation (CT588)
+approval_v1,选用改编,B03,P27,migrated_r36_core,approval_use_r36,r36 approval-use allocation & reservation store
+artifact_scan_v1,选用改编,B14,P27,migrated_r36_core,artifact_eligibility_r36,r36 BP03R3 ArtifactScanStore SQLite store
+artifact_v1,选用改编,B10,P27,migrated_r36_core,artifact_eligibility_r36,r36 BP02 ArtifactEligibilityStore SQLite store
+authorization_v1,选用改编,B03,P27,migrated_r36_core,capability_grant_r36;approval_use_r36,r36 two-tier CapabilityGrant + OAD/approval-use allocation
+budget_v1,选用改编,B11,P27,migrated_r36_core,technical_accounting_r36,r36 BP03R1 BudgetAccountingStore SQLite store
+capability_completion_v1,选用改编,B07,P27,migrated_r36_core,capability_governance_r36,r36 BP02 CapabilityOperationStore semantic completion SQLite store (CT590)
+capability_v1,选用改编,B07,P27,migrated_r36_core,capability_governance_r36,r36 BP02 CapabilityRegistryStore identity/discoverability/resolution SQLite store (CT590)
+capacity_v1,选用改编,B12,P27,migrated_r36_core,capacity_r36,r36 BP04 CapacityReservationStore SQLite store & admission/reservation model (CT600)
+child_result_consumption_v1,归并,B04,L27,migrated_r36_core,execution_lifecycle_r36,CT614 B04 consume_run_result child subtree result envelope consumption with B13 outcome gating
+cleanup_dispatch_v1,归并,B09,C29,migrated_r36_core,resource_cleanup_r36,r36 BP04 CleanupDispatchStore SQLite store
+cleanup_endpoint_v1,归并,B09,C29,migrated_r36_core,resource_cleanup_r36,r36 full-endpoint fence & release proof reconciliation
+compatibility_v1,选用改编,B20,P27,migrated_r36_core,post_freeze_governance_r36,r36 B20 CompatibilityEvolutionStore SQLite store (CT594)
+completion_publication_v1,归并,B16,W28,migrated_r36_core,operability_reliability_r36;workspace_writer_r36,CT609 BP04 PublicationStore dual-route completion publication & workspace outbox
+composition_v1,选用改编,B00,P26,migrated_r36_core,foundation_r36,r36 B00 explicit cross-owner boundary packet composition (CT588)
+content_safety_v1,选用改编,B14,P27,migrated_r36_core,workspace_writer_r36,r36 ContentSafetyStore SQLite store
+context_guard_v1,归并,B05,L27,migrated_r36_core,context_r36,r36 BP01 ContextHistoryStore B13 DataHandling & lineage guard (CT589)
+context_revision_issuance_v1,归并,B05,L27,migrated_r36_core,context_r36,r36 BP01 ContextHistoryStore monotonic ContextRevision issuance (CT589)
+context_v1,选用改编,B05,P27,migrated_r36_core,context_r36,r36 BP01 ContextHistoryStore SQLite store (CT589)
+contract_composition_v1,排除,B19,L27,excluded,,Excluded packaging/private carriage per C1; legacy directory retained read-only
+conversation_governance_v1,归并,B06,L27,migrated_r36_core,memory_r36,CT608 BP01 ConversationStore protected B13 PrivacyAccessDecision consumer
+conversation_v1,选用改编,B06,P27,migrated_r36_core,memory_r36,CT608 BP01 ConversationStore independent SQLite thread & immutable turn store
+credential_v1,选用改编,B03,P27,migrated_r36_core,credential_r36,r36 BP03 CredentialGrantStore SQLite store & grant/use composition (CT600)
+data_handling_v1,选用改编,B13,P27,migrated_r36_core,data_handling_r36,r36 BP03R2 DataHandlingStore SQLite authority store (CT587)
+dispatch_v1,选用改编,B09,P27,migrated_r36_core,dispatch_r36,r36 BP04 DispatchKnowledgeStore SQLite store & reliability composition (CT601)
+environment_v1,选用改编,B19,P27,migrated_r36_core,assessment_environment_r36,r36 assessment environment declaration & source-read comparisons
+evaluation_v1,选用改编,B20,P27,migrated_r36_core,post_freeze_governance_r36,r36 B20 ScenarioEvaluationStore SQLite store (CT594)
+evidence_v1,选用改编,B19,P27,migrated_r36_core,evidence_trust_r36,"r36 Evidence Trust policy, inline & current verification"
+execution_authority_v1,归并,B04,L27,migrated_r36_core,execution_lifecycle_r36,r36 BP01 non-create authorization & control authority checks
+execution_completion_v1,归并,B04,W28,migrated_r36_core,workspace_writer_r36,CT614 B04 verify_execution_completion_settlement BP01<->Workspace completion settlement bridge
+execution_matrix_trace_v1,验证参考,B04,L27,reference_only,,Verification/negative-case reference only; not a normative producer
+execution_publication_v1,归并,B18,L27,migrated_r36_core,observation_r36,r36 B18 derived-only execution observation publication & cut reconnect (CT586)
+execution_recovery_v1,归并,B04,L27,migrated_r36_core,execution_lifecycle_r36,CT614 B04 build_execution_recovery_checkpoint & verify_execution_recovery_replay history replay
+execution_result_consumption_v1,归并,B04,L27,migrated_r36_core,execution_lifecycle_r36,CT614 B04 RunResultEnvelope & consume_run_result terminal cross-owner result payload consumption
+execution_terminal_trace_v1,验证参考,B04,L27,reference_only,,Verification/negative-case reference only; not a normative producer
+execution_v1,选用改编,B04,P27,migrated_r36_core,execution_lifecycle_r36,r36 BP01 WorkOrder/AgentRun SQLite lifecycle store
+export_v1,选用改编,B13,P27,migrated_r36_core,data_handling_r36,r36 BP03R2 ExportGovernanceStore SQLite authority store (CT587)
+formal_activation_graph_v1,验证参考,B08,L27,reference_only,,Verification/negative-case reference only; not a normative producer
+formal_activation_set_consumption_v1,归并,B08,L27,migrated_r36_core,module_lifecycle_r36;contract_subject_r36,CT611 BP02 verify_formal_activation_set_consumption closed single-freeze acyclic active set
+formal_admission_consumption_v1,归并,B08,L27,migrated_r36_core,module_lifecycle_r36;contract_subject_r36,CT611 BP02 verify_formal_admission_consumption zero-writer protected consumption guard
+formal_admission_v1,选用改编,B08,P27,migrated_r36_core,module_lifecycle_r36;contract_subject_r36,CT611 BP02 FormalAdmissionStore independent SQLite admission & monotonic lifecycle store
+formal_lifecycle_consumption_v1,归并,B08,L27,migrated_r36_core,module_lifecycle_r36;contract_subject_r36,CT611 BP02 verify_formal_lifecycle_consumption active/window state guard
+foundation_bridge_v1,验证参考,B00,BR27,reference_only,,Verification/negative-case reference only; not a normative producer
+freeze_v1,选用改编,B20,P27,migrated_r36_core,contract_subject_r36,"r36 KernelFreezeDecisionStore, revocation & BP04/BP02 publication"
+full_run_observation_v1,归并,B18,L27,migrated_r36_core,observation_r36,r36 B18 derived-only AgentRun observation & non-settling ack (CT586)
+gate_v1,选用改编,B19,P27,migrated_r36_core,contract_subject_r36,r36 ContractArtifactGate & KernelFreezeGate policy/result stores
+history_cut_issuance_v1,归并,B05,L27,migrated_r36_core,context_r36,r36 BP01 ContextHistoryStore immutable HistoryCut issuance (CT589)
+identity_v1,选用改编,B00,P26,migrated_r36_core,foundation_r36,r36 B00 zero-writer typed Ref & IdentityScope validation (CT588)
+interpretation_safety_v1,选用改编,B14,P27,migrated_r36_core,safety_guards_r36,r36 BP03R3 ContentInterpretationSafetyStore SQLite store (CT592)
+joint_tree_result_observation_v1,归并,B18,L27,migrated_r36_core,observation_r36,CT612 B18 derived-only joint tree/workorder result projection with B13 redaction/denied/unresolved enforcement
+lifecycle_v1,选用改编,B13,P27,migrated_r36_core,data_handling_r36,r36 BP03R2 DataLifecycleStore SQLite authority store (CT587)
+lineage_v1,选用改编,B00,P26,migrated_r36_core,foundation_r36,r36 B00 CanonicalLineage & two-boundary consumer isolation (CT588)
+module_lifecycle_v1,选用改编,B08,P27,migrated_r36_core,module_lifecycle_r36,r36 BP02 ModuleLifecycleStore pre-freeze SQLite store (CT591)
+observability_v1,选用改编,B17,P27,migrated_r36_core,operability_reliability_r36,r36 B17 ObservabilityPolicyStore SQLite store (CT593)
+offering_selection_v1,选用改编,B07,P27,migrated_r36_core,capability_governance_r36,r36 BP02 OfferingStore & deterministic SelectionStore SQLite stores (CT590)
+operability_v1,选用改编,B17,P27,migrated_r36_core,operability_reliability_r36,r36 B17 PlatformOperabilityStore SQLite store (CT593)
+parent_context_binding_v1,归并,B05,L27,migrated_r36_core,context_r36,r36 BP01 ContextHistoryStore parent ContextRevision binding (CT589)
+parent_joint_source_binding_v1,归并,B05,L27,migrated_r36_core,context_r36,r36 BP01 ContextHistoryStore ParentJointBinding atomic issuance (CT589)
+parent_own_result_v1,归并,B04,L27,migrated_r36_core,execution_lifecycle_r36,CT614 B04 build_parent_own_result sealed parent own-result bound to resumed continuation & handling
+parent_resource_fencing_v1,归并,B04,L27,migrated_r36_core,execution_lifecycle_r36,CT614 B04 verify_parent_resource_fencing B15 fence/cleanup evidence & unknown-effects blocking
+parent_result_continuation_v1,归并,B04,L27,migrated_r36_core,execution_lifecycle_r36,CT614 B04 evaluate_parent_continuation child terminal & result consumption continuation matrix
+parent_revocation_suspension_v1,归并,B04,L27,migrated_r36_core,execution_lifecycle_r36,CT614 B04 evaluate_parent_revocation_suspension monotonic revocation/cancel vs reversible suspend bridge
+parent_terminal_continuation_v1,归并,B04,L27,migrated_r36_core,execution_lifecycle_r36,CT614 B04 evaluate_parent_continuation fail_fast vs collect_all failed/cancelled child gating matrix
+parent_workspace_binding_v1,归并,B05,L27,migrated_r36_core,context_r36,r36 BP01 ContextHistoryStore parent workspace assignment binding (CT589)
+privacy_v1,选用改编,B13,P27,migrated_r36_core,data_handling_r36,r36 BP03R2 PrivacyAccessStore SQLite authority store (CT587)
+production_activation_consumption_v1,验证参考,B20,L27,reference_only,,Verification/negative-case reference only; not a normative producer
+production_dependency_consumption_v1,验证参考,B20,L27,reference_only,,Verification/negative-case reference only; not a normative producer
+production_v1,选用改编,B20,P27,migrated_r36_core,post_freeze_governance_r36,r36 B20 ProductionGovernanceStore SQLite store (CT594)
+proof_history_capacity_v1,排除,B19,L27,excluded,,Excluded packaging/private carriage per C1; legacy directory retained read-only
+protective_intent_v1,归并,B18,L27,migrated_r36_core,observation_r36,r36 B18 protective intent projection for cancel/suspend/revoke/unknown_effects (CT586)
+provider_convergence_v1,选用改编,B15,P27,migrated_r36_core,provider_convergence_r36,r36 BP04 ProviderConvergenceStore SQLite store & callback/poll composition (CT601)
+provider_lifecycle_v1,选用改编,B08,P27,migrated_r36_core,provider_r36,r36 Provider lifecycle/activation relations
+provider_v1,选用改编,B07,P27,migrated_r36_core,provider_r36,r36 Provider content/binding/configuration relations
+publication_v1,选用改编,B16,P27,migrated_r36_core,operability_reliability_r36;contract_subject_r36;workspace_writer_r36,CT609 BP04 PublicationStore generic protected publication + dead-letter/republish + FreezePublicationStore
+recovery_bridge_v1,归并,B15,L27,migrated_r36_core,provider_convergence_r36,CT613 B15 zero-writer BP01<->BP04 recovery_bridge evaluator with fence monotonicity & control-prevails guards
+reliability_v1,选用改编,B16,P27,migrated_r36_core,operability_reliability_r36,r36 B16 ReliabilityProfileStore SQLite store (CT593)
+resource_completion_v1,归并,B15,C29,migrated_r36_core,resource_cleanup_r36,r36 BP04 cleanup binding/admission & release reconciliation
+resource_handoff_v1,归并,B15,L27,migrated_r36_core,operability_reliability_r36,r36 B15 ResourceHandoffStore SQLite store (CT593)
+resource_lifecycle_v1,选用改编,B15,P27,migrated_r36_core,resource_cleanup_r36,r36 BP04 ResourceLifecycleCleanupStore SQLite store
+result_cut_resolution_v1,归并,B18,L27,migrated_r36_core,observation_r36,CT612 B18 resolve_result_cut_reconnect incremental delta with gap/reset/digest-mismatch fail-closed detection
+result_observation_v1,归并,B18,L27,migrated_r36_core,observation_r36,CT612 B18 project_result_observation cross-owner result projection & B13 outcome redaction/blocking
+selection_consumption_v1,归并,B07,L27,migrated_r36_core,capability_governance_r36,r36 BP02 SelectionDecision fail-closed verify_selection_consumption guard (CT590)
+semantic_usage_consumption_v1,归并,B11,L27,migrated_r36_core,technical_accounting_r36,r36 BP03R1 semantic usage source observation rules
+settlement_v1,选用改编,B11,P27,migrated_r36_core,technical_accounting_r36,r36 BP03R1 SettlementAccountingStore SQLite store
+shared_evidence_group_v1,验证参考,B19,L27,reference_only,,Verification/negative-case reference only; not a normative producer
+skill_lifecycle_v1,选用改编,B08,P27,migrated_r36_core,module_lifecycle_r36,r36 BP02 SkillLifecycleStore SQLite store (CT591)
+skill_safety_v1,选用改编,B14,P27,migrated_r36_core,safety_guards_r36,r36 BP03R3 SkillSafetyStore SQLite store (CT592)
+skill_v1,选用改编,B07,P27,migrated_r36_core,capability_governance_r36,r36 BP02 SkillDefinition in CapabilityRegistryStore (CT590)
+subject_v1,选用改编,B19,P27,migrated_r36_core,contract_subject_r36,r36 ContractRevision subject & predecessor comparisons
+surface_v1,选用改编,B00,P26,migrated_r36_core,foundation_r36,r36 B00 A01-A08 surface declaration & zero public extension rules (CT588)
+test_qualification_v1,选用改编,B08,P27,migrated_r36_core,module_lifecycle_r36,r36 BP02 TestAdmissionQualificationStore zero public-target SQLite store (CT591)
+transformation_v1,选用改编,B07,P27,migrated_r36_core,capability_governance_r36,r36 member03 independent TransformationAuthorityStore SQLite store (CT590)
+tree_observation_v1,归并,B18,L27,migrated_r36_core,observation_r36,r36 B18 parent/child execution tree projection & visibility redaction (CT586)
+tree_result_observation_v1,归并,B18,L27,migrated_r36_core,observation_r36,CT612 B18 project_tree_result_observation arbitrary subtree & descendant terminal result projection
+tree_workorder_result_v1,归并,B18,L27,migrated_r36_core,observation_r36,CT612 B18 whole-tree work_order_convergence_status projection (converged/redacted/blocked/in_progress)
+usage_adjustment_v1,选用改编,B11,P27,migrated_r36_core,technical_accounting_r36,r36 BP03R1 TechnicalUsageStore adjustments & late-arriving originals
+usage_v1,选用改编,B11,P27,migrated_r36_core,technical_accounting_r36,r36 BP03R1 TechnicalUsageStore SQLite store
+witness_applicability_v1,选用改编,B19,P27,migrated_r36_core,witness_scenario_r36,CT610 BP05 WitnessExecutionStore three-valued applicability & window/alias guards
+witness_execution_v1,选用改编,B19,P27,migrated_r36_core,witness_scenario_r36,CT610 BP05 WitnessExecutionStore branch execution, cycle guard & terminal settlement
+workorder_observation_v1,归并,B18,L27,migrated_r36_core,observation_r36,r36 B18 derived-only WorkOrder observation & non-settling ack (CT586)
+workorder_result_consumption_v1,归并,B04,L27,migrated_r36_core,execution_lifecycle_r36,r36 root-run to WorkOrder close/cancel convergence
+workspace_active_v1,归并,B05,W28,migrated_r36_core,workspace_writer_r36,r36 workspace active assignment consumption
+workspace_allocation_v1,归并,B15,W28,migrated_r36_core,workspace_writer_r36,CT613 B15 WorkspaceLeaseStore independent SQLite monotonic generation & single active holder allocation
+workspace_boundary_v1,归并,B05,W28,migrated_r36_core,workspace_writer_r36,r36 ContextMergeStore local SQLite transaction boundary
+workspace_pending_v1,归并,B05,W28,migrated_r36_core,workspace_writer_r36,r36 workspace pending assignment preconditions
+workspace_resource_scope_v1,归并,B15,W28,migrated_r36_core,workspace_writer_r36,CT613 B15 WorkspaceLeaseStore zero-writer segment-safe resource scope claim & window verification
+workspace_use_v1,归并,B15,W28,migrated_r36_core,workspace_writer_r36,CT613 B15 WorkspaceLeaseStore single lease-use admission, irreversible settlement & open-use release guard
+workspace_work_v1,归并,B04,W28,migrated_r36_core,workspace_writer_r36,CT614 B04 verify_workspace_work_admission BP01<->Workspace work admission & active lease-use bridge

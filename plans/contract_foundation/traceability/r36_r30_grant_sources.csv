@@ -1,0 +1,645 @@
+source_id,blueprint_revision,member,start_line,end_line,adr_id,source_kind,disposition,obligation_ids,case_ids,note,current_revision,current_adr_id,current_member,current_start,current_end,current_text,original_text,current_relation,direct_work_ids,context_work_ids,remaining
+G30-S001,veronica-blueprint-kernel-v1-revision-0030,01_STABLE_KERNEL_AND_FACT_OWNERSHIP.md,21,21,,interface_support,mapped,G30-O005,G30-C106|G30-C107|G30-C108|G30-C109|G30-C110,仅选该原owner与Grant的接口责任；不声称完整重基线该行所有非Grant事务,veronica-blueprint-kernel-v1-revision-0036,,01_STABLE_KERNEL_AND_FACT_OWNERSHIP.md,21,21,"| Business Authority, outside Veronica | original `ExecutionIntent`, original `ExecutionGrant`, commercial entitlement and settlement | the originating `BusinessApplication` | Determined by the Business Application; Veronica does not join this transaction | Signed/versioned source plus verified projection; unavailable or unverifiable current authority blocks the affected admission/operation |","| Business Authority, outside Veronica | original `ExecutionIntent`, original `ExecutionGrant`, commercial entitlement and settlement | the originating `BusinessApplication` | Determined by the Business Application; Veronica does not join this transaction | Signed/versioned source plus verified projection; unavailable or unverifiable current authority blocks the affected admission/operation |",literal_equal,RG-W0005,,Current source定位不证明真实 issuer/current/合法读取或C3完成。
+G30-S002,veronica-blueprint-kernel-v1-revision-0030,01_STABLE_KERNEL_AND_FACT_OWNERSHIP.md,22,22,,interface_support,mapped,G30-O241,G30-C120,仅选该原owner与Grant的接口责任；不声称完整重基线该行所有非Grant事务,veronica-blueprint-kernel-v1-revision-0036,,01_STABLE_KERNEL_AND_FACT_OWNERSHIP.md,22,22,"| Lineage and Identity | `ClientApplication`, `ClientApplicationServicePrincipal`, `Tenant`, `Principal`, canonical local identity mappings | Lineage Authority | new projection or revision, uniqueness claim, lineage link, current slot if versioned, and durable publication intent | Local transaction plus Outbox/Inbox; conflicting identity or lineage never merges automatically and requires an explicit migration decision |","| Lineage and Identity | `ClientApplication`, `ClientApplicationServicePrincipal`, `Tenant`, `Principal`, canonical local identity mappings | Lineage Authority | new projection or revision, uniqueness claim, lineage link, current slot if versioned, and durable publication intent | Local transaction plus Outbox/Inbox; conflicting identity or lineage never merges automatically and requires an explicit migration decision |",literal_equal,RG-W0241,,Current source定位不证明真实 issuer/current/合法读取或C3完成。
+G30-S003,veronica-blueprint-kernel-v1-revision-0030,01_STABLE_KERNEL_AND_FACT_OWNERSHIP.md,23,23,,interface_support,mapped,G30-O006|G30-O091|G30-O098|G30-O252|G30-O253,G30-C106|G30-C166|G30-C254|G30-C255|G30-C256,仅选该原owner与Grant的接口责任；不声称完整重基线该行所有非Grant事务,veronica-blueprint-kernel-v1-revision-0036,,01_STABLE_KERNEL_AND_FACT_OWNERSHIP.md,23,23,"| Admission | verified intent/grant projections and immutable WorkOrder admission decision bound to its planned identity | BP03 Authorization Authority (admission role) | request idempotency claim, decision and durable publication intent; no WorkOrder or AgentRun state write | Same request resolves to one decision; BP01 alone atomically consumes a current admitted decision once for execution creation; ambiguous external validation is never guessed as accepted |","| Admission | verified intent/grant projections and immutable WorkOrder admission decision bound to its planned identity | BP03 Authorization Authority (admission role) | request idempotency claim, decision and durable publication intent; no WorkOrder or AgentRun state write | Same request resolves to one decision; BP01 alone atomically consumes a current admitted decision once for execution creation; ambiguous external validation is never guessed as accepted |",literal_equal,RG-W0006|RG-W0091|RG-W0098|RG-W0252|RG-W0253,,Current source定位不证明真实 issuer/current/合法读取或C3完成。
+G30-S004,veronica-blueprint-kernel-v1-revision-0030,01_STABLE_KERNEL_AND_FACT_OWNERSHIP.md,24,24,,interface_support,mapped,G30-O004|G30-O134|G30-O135|G30-O136|G30-O137|G30-O138|G30-O139|G30-O140|G30-O141|G30-O142|G30-O143|G30-O144,G30-C001|G30-C180|G30-C181|G30-C182|G30-C183|G30-C184|G30-C185|G30-C186|G30-C187|G30-C188|G30-C189|G30-C190|G30-C237|G30-C238,仅选该原owner与Grant的接口责任；不声称完整重基线该行所有非Grant事务,veronica-blueprint-kernel-v1-revision-0036,,01_STABLE_KERNEL_AND_FACT_OWNERSHIP.md,24,24,"| Execution | WorkOrder and AgentRun topology, authoritative execution-state revisions/current slots, control outcomes and execution source cuts | BP01 Execution Authority | applied transition, declared immutable revisions/current slots, idempotency/causal bindings and durable publication intents; creation also atomically consumes admission and claims the WorkOrder plus root identities | One WorkOrder authority key serializes its execution tree; member 02 defines the exact matrices, atomic root/child boundaries and governed propagation; other owners remain referenced inputs |","| Execution | WorkOrder and AgentRun topology, authoritative execution-state revisions/current slots, control outcomes and execution source cuts | BP01 Execution Authority | applied transition, declared immutable revisions/current slots, idempotency/causal bindings and durable publication intents; creation also atomically consumes admission and claims the WorkOrder plus root identities | One WorkOrder authority key serializes its execution tree; member 02 defines the exact matrices, atomic root/child boundaries and governed propagation; other owners remain referenced inputs |",literal_equal,RG-W0004|RG-W0134|RG-W0135|RG-W0136|RG-W0137|RG-W0138|RG-W0139|RG-W0140|RG-W0141|RG-W0142|RG-W0143|RG-W0144,,Current source定位不证明真实 issuer/current/合法读取或C3完成。
+G30-S005,veronica-blueprint-kernel-v1-revision-0030,01_STABLE_KERNEL_AND_FACT_OWNERSHIP.md,26,26,,interface_support,mapped,G30-O099,G30-C148|G30-C149|G30-C150,仅选该原owner与Grant的接口责任；不声称完整重基线该行所有非Grant事务,veronica-blueprint-kernel-v1-revision-0036,,01_STABLE_KERNEL_AND_FACT_OWNERSHIP.md,27,27,"| Operation Authorization | policy evaluation, approval input, OAD, source-trust/read policy, own OAD currentness knowledge and approval-use state/reservations/successors | BP03 Authorization Authority in its Operation Authorization context | OAD/use changes serialize under the exact authority-allocation key with own idempotency/publication; an authorized finite-use OAD also atomically consumes the current reservation and commits its consumed successor and use-state/current slots plus expected-audit obligation; source-trust/read policy retains its existing governance boundary | Member04 fixes the common OAD/use key and complete local transaction; Approval/Control grant facts and all original-source inputs remain independently owned and current-validated |","| Operation Authorization | policy evaluation, approval input, current-grant evaluation, operation authorization decision | Authorization Authority | immutable decision bound to actor, target, payload, current inputs, and idempotency key; no target state mutation is implied | Consumers revalidate current referenced inputs at the operation boundary; revocation only narrows and stale/missing input rejects |",blueprint_revision_or_current_edit,RG-W0099,,Current source定位不证明真实 issuer/current/合法读取或C3完成。
+G30-S006,veronica-blueprint-kernel-v1-revision-0030,01_STABLE_KERNEL_AND_FACT_OWNERSHIP.md,27,27,,normative,mapped,G30-O001|G30-O002|G30-O035|G30-O036|G30-O037|G30-O038|G30-O039,G30-C001|G30-C057|G30-C069|G30-C126|G30-C127|G30-C128|G30-C129|G30-C130|G30-C233,原文为准；本地追溯标签非平台identity,veronica-blueprint-kernel-v1-revision-0036,,01_STABLE_KERNEL_AND_FACT_OWNERSHIP.md,28,28,"| WorkOrder and AgentRun capability grants | immutable WorkOrderCapabilityGrant and AgentRunCapabilityGrant revisions, their per-grant current dispositions and derivation idempotency | BP03 Authorization Authority | under its grant-authority WorkOrder key: grant identity/absence or predecessor comparison, immutable revision, that grant's current slot, request disposition and durable publication intent | Planned-target grants precede BP01 creation but prove no execution instance; consumers verify the exact creation binding, current ancestor grants and independent original sources as member04 requires |","| WorkOrder and AgentRun capability grants | immutable WorkOrderCapabilityGrant and AgentRunCapabilityGrant revisions, their per-grant current dispositions and derivation idempotency | BP03 Authorization Authority | under its grant-authority WorkOrder key: grant identity/absence or predecessor comparison, immutable revision, that grant's current slot, request disposition and durable publication intent | Planned-target grants precede BP01 creation but prove no execution instance; consumers verify the exact creation binding, current ancestor grants and independent original sources as member04 requires |",literal_equal,RG-W0001|RG-W0002|RG-W0035|RG-W0036|RG-W0037|RG-W0038|RG-W0039,,Current source定位不证明真实 issuer/current/合法读取或C3完成。
+G30-S007,veronica-blueprint-kernel-v1-revision-0030,01_STABLE_KERNEL_AND_FACT_OWNERSHIP.md,64,64,,metadata,metadata,,,结构/上下文定位，不新增运行fact,veronica-blueprint-kernel-v1-revision-0036,,01_STABLE_KERNEL_AND_FACT_OWNERSHIP.md,75,75,### Writer exclusion rules,### Writer exclusion rules,literal_equal,,,Current source定位不证明真实 issuer/current/合法读取或C3完成。
+G30-S008,veronica-blueprint-kernel-v1-revision-0030,01_STABLE_KERNEL_AND_FACT_OWNERSHIP.md,66,75,,normative,mapped,G30-O003|G30-O004|G30-O023|G30-O025|G30-O236,G30-C001|G30-C008|G30-C009|G30-C057|G30-C103|G30-C117|G30-C118|G30-C119,原文为准；本地追溯标签非平台identity,veronica-blueprint-kernel-v1-revision-0036,,01_STABLE_KERNEL_AND_FACT_OWNERSHIP.md,77,86,"The grant-authority key is owned by BP03, even when it includes the same exact
+WorkOrder identity as BP01's execution key. The keys are in distinct authority
+domains. A WorkOrder grant and each individual Run grant have separate current
+slots within the BP03 key; a single WorkOrder-wide head cannot supersede sibling
+grants. BP01 alone claims the proposed execution identities and commits the
+WorkOrder/root or child creation and its grant references. BP03 alone commits
+grant facts. Neither transaction writes the other authority's facts, and a shared
+process or storage engine does not join them. Member04 defines planned-target
+ordering, source proof, races and orphan applicability. This allocation gives no
+writer or atomic key to the separate approval-use chain.","The grant-authority key is owned by BP03, even when it includes the same exact
+WorkOrder identity as BP01's execution key. The keys are in distinct authority
+domains. A WorkOrder grant and each individual Run grant have separate current
+slots within the BP03 key; a single WorkOrder-wide head cannot supersede sibling
+grants. BP01 alone claims the proposed execution identities and commits the
+WorkOrder/root or child creation and its grant references. BP03 alone commits
+grant facts. Neither transaction writes the other authority's facts, and a shared
+process or storage engine does not join them. Member04 defines planned-target
+ordering, source proof, races and orphan applicability. This allocation gives no
+writer or atomic key to the separate approval-use chain.",literal_equal,RG-W0003|RG-W0004|RG-W0023|RG-W0025|RG-W0236,,Current source定位不证明真实 issuer/current/合法读取或C3完成。
+G30-S009,veronica-blueprint-kernel-v1-revision-0030,02_AGENT_EXECUTION_CONTEXT_WORKSPACE_AND_MULTI_AGENT.md,359,359,,normative,mapped,G30-O098|G30-O147|G30-O252|G30-O253,G30-C001|G30-C002|G30-C106|G30-C166|G30-C254|G30-C255|G30-C256,原文为准；本地追溯标签非平台identity,veronica-blueprint-kernel-v1-revision-0036,,02_AGENT_EXECUTION_CONTEXT_WORKSPACE_AND_MULTI_AGENT.md,420,420,"| WorkOrder create / create-root | One current BP03 admitted decision bound to the exact planned WorkOrder/request and its still-valid inputs. No additional OperationAuthorizationDecision is invented for consuming admission. The planned root is the BP01 creation request's unique root for that admitted WorkOrder, not an extra BP03 admission output. |","| WorkOrder create / create-root | One current BP03 admitted decision bound to the exact planned WorkOrder/request and its still-valid inputs. No additional OperationAuthorizationDecision is invented for consuming admission. The planned root is the BP01 creation request's unique root for that admitted WorkOrder, not an extra BP03 admission output. |",literal_equal,RG-W0098|RG-W0147|RG-W0252|RG-W0253,,Current source定位不证明真实 issuer/current/合法读取或C3完成。
+G30-S010,veronica-blueprint-kernel-v1-revision-0030,02_AGENT_EXECUTION_CONTEXT_WORKSPACE_AND_MULTI_AGENT.md,360,360,,normative,mapped,G30-O104|G30-O148|G30-O256|G30-O257|G30-O258,G30-C003|G30-C116|G30-C257|G30-C258|G30-C259|G30-C260|G30-C261|G30-C262|G30-C263|G30-C264|G30-C265|G30-C266|G30-C267|G30-C268|G30-C269|G30-C270|G30-C271|G30-C272|G30-C273|G30-C274|G30-C275|G30-C276,原文为准；本地追溯标签非平台identity,veronica-blueprint-kernel-v1-revision-0036,,02_AGENT_EXECUTION_CONTEXT_WORKSPACE_AND_MULTI_AGENT.md,421,421,"| Spawn, activate, continue-wait, record-progress, Handoff, resume | A current BP03 authorized decision for that exact continuation/control operation and its applicable grant, scope, accounting and Capability inputs. Control commands also bind current ControlAuthority and sequence. State consistency alone grants no continuation. |","| Spawn, activate, continue-wait, record-progress, Handoff, resume | A current BP03 authorized decision for that exact continuation/control operation and its applicable grant, scope, accounting and Capability inputs. Control commands also bind current ControlAuthority and sequence. State consistency alone grants no continuation. |",literal_equal,RG-W0104|RG-W0148|RG-W0256|RG-W0257|RG-W0258,,Current source定位不证明真实 issuer/current/合法读取或C3完成。
+G30-S011,veronica-blueprint-kernel-v1-revision-0030,02_AGENT_EXECUTION_CONTEXT_WORKSPACE_AND_MULTI_AGENT.md,401,401,,normative,mapped,G30-O098|G30-O129|G30-O130|G30-O131|G30-O132|G30-O133|G30-O134|G30-O135|G30-O136|G30-O137|G30-O138|G30-O139|G30-O140|G30-O141|G30-O142|G30-O143|G30-O144|G30-O252|G30-O253|G30-O254|G30-O255,G30-C001|G30-C106|G30-C165|G30-C166|G30-C167|G30-C168|G30-C169|G30-C180|G30-C181|G30-C182|G30-C183|G30-C184|G30-C185|G30-C186|G30-C187|G30-C188|G30-C189|G30-C190|G30-C237|G30-C238|G30-C254|G30-C255|G30-C256,原文为准；本地追溯标签非平台identity,veronica-blueprint-kernel-v1-revision-0036,,02_AGENT_EXECUTION_CONTEXT_WORKSPACE_AND_MULTI_AGENT.md,462,462,"| create | absent | open | One current BP03 `admitted` decision for the exact planned WorkOrder, unconsumed under this key; claim WorkOrder and planned root AgentRun together, root ready, exact initial non-expanding grant/accounting refs, criteria and initial cuts, admission consumption and both publication intents. No capacity reservation or grant is created by this row. |","| create | absent | open | One current BP03 `admitted` decision for the exact planned WorkOrder, unconsumed under this key; claim WorkOrder and planned root AgentRun together, root ready, exact initial non-expanding grant/accounting refs, criteria and initial cuts, admission consumption and both publication intents. No capacity reservation or grant is created by this row. |",literal_equal,RG-W0098|RG-W0129|RG-W0130|RG-W0131|RG-W0132|RG-W0133|RG-W0134|RG-W0135|RG-W0136|RG-W0137|RG-W0138|RG-W0139|RG-W0140|RG-W0141|RG-W0142|RG-W0143|RG-W0144|RG-W0252|RG-W0253|RG-W0254|RG-W0255,,Current source定位不证明真实 issuer/current/合法读取或C3完成。
+G30-S012,veronica-blueprint-kernel-v1-revision-0030,02_AGENT_EXECUTION_CONTEXT_WORKSPACE_AND_MULTI_AGENT.md,407,410,,normative,mapped,G30-O129|G30-O130|G30-O131|G30-O132|G30-O133|G30-O145|G30-O146|G30-O254|G30-O255,G30-C001|G30-C165|G30-C166|G30-C167|G30-C168|G30-C169|G30-C170|G30-C254|G30-C255|G30-C256,原文为准；本地追溯标签非平台identity,veronica-blueprint-kernel-v1-revision-0036,,02_AGENT_EXECUTION_CONTEXT_WORKSPACE_AND_MULTI_AGENT.md,468,471,"Only one root identity is ever bound. Admission replay returns it, never a second
+root. Missing/stale/unresolved admission creates neither WorkOrder nor root. An
+unavailable grant/accounting input leaves the admitted decision unconsumed until a
+new valid application; creation does not manufacture those upstream references.","Only one root identity is ever bound. Admission replay returns it, never a second
+root. Missing/stale/unresolved admission creates neither WorkOrder nor root. An
+unavailable grant/accounting input leaves the admitted decision unconsumed until a
+new valid application; creation does not manufacture those upstream references.",literal_equal,RG-W0129|RG-W0130|RG-W0131|RG-W0132|RG-W0133|RG-W0145|RG-W0146|RG-W0254|RG-W0255,,Current source定位不证明真实 issuer/current/合法读取或C3完成。
+G30-S013,veronica-blueprint-kernel-v1-revision-0030,02_AGENT_EXECUTION_CONTEXT_WORKSPACE_AND_MULTI_AGENT.md,417,425,,normative,mapped,G30-O004|G30-O121|G30-O128,G30-C001|G30-C002|G30-C004|G30-C161|G30-C163,原文为准；本地追溯标签非平台identity,veronica-blueprint-kernel-v1-revision-0036,,02_AGENT_EXECUTION_CONTEXT_WORKSPACE_AND_MULTI_AGENT.md,478,486,"The initial grant inputs in create/create-root and the child grant input in
+spawn are the BP03-owned WorkOrderCapabilityGrant/AgentRunCapabilityGrant
+references described by member04. They are derived for exact planned identities
+before BP01 creates those instances. BP01 may prepare the immutable proposed
+target/parent/root binding; preparation neither creates an execution instance
+nor makes a grant. The admitted WorkOrder and exact proposal permit BP03 to
+derive the initial WorkOrder and root grants without first requiring the future
+BP01 execution revisions. Other create predicates, including accounting, remain
+independent; a grant never repairs their absence.","The initial grant inputs in create/create-root and the child grant input in
+spawn are the BP03-owned WorkOrderCapabilityGrant/AgentRunCapabilityGrant
+references described by member04. They are derived for exact planned identities
+before BP01 creates those instances. BP01 may prepare the immutable proposed
+target/parent/root binding; preparation neither creates an execution instance
+nor makes a grant. The admitted WorkOrder and exact proposal permit BP03 to
+derive the initial WorkOrder and root grants without first requiring the future
+BP01 execution revisions. Other create predicates, including accounting, remain
+independent; a grant never repairs their absence.",literal_equal,RG-W0004|RG-W0121|RG-W0128,,Current source定位不证明真实 issuer/current/合法读取或C3完成。
+G30-S014,veronica-blueprint-kernel-v1-revision-0030,02_AGENT_EXECUTION_CONTEXT_WORKSPACE_AND_MULTI_AGENT.md,427,434,,normative,mapped,G30-O148|G30-O149|G30-O150|G30-O151|G30-O152|G30-O153|G30-O154|G30-O155|G30-O156|G30-O157|G30-O158|G30-O159|G30-O160|G30-O161|G30-O162|G30-O163|G30-O164|G30-O165|G30-O166|G30-O221,G30-C003|G30-C004|G30-C078|G30-C079|G30-C080|G30-C081|G30-C082|G30-C083|G30-C084|G30-C085|G30-C086|G30-C087|G30-C088|G30-C090|G30-C171|G30-C172|G30-C173|G30-C174|G30-C175|G30-C176|G30-C177|G30-C178|G30-C179|G30-C191|G30-C192|G30-C193|G30-C194|G30-C195|G30-C196|G30-C197|G30-C207,原文为准；本地追溯标签非平台identity,veronica-blueprint-kernel-v1-revision-0036,,02_AGENT_EXECUTION_CONTEXT_WORKSPACE_AND_MULTI_AGENT.md,488,495,"The parent-scoped current spawn authorization is supported by the existing
+parent grant chain and exact proposed child bounds. It does not depend on the
+future child's grant. A preparation request is not the committed SpawnDecision:
+BP03 derives the child grant from the immutable proposal and current ancestors;
+BP01 then binds that exact grant when it decides and applies spawn under its
+original expected-current parent/expected-absent child comparisons. No step
+requires a hash of a future fact, an already created child or a transaction that
+writes both authorities.","The parent-scoped current spawn authorization is supported by the existing
+parent grant chain and exact proposed child bounds. It does not depend on the
+future child's grant. A preparation request is not the committed SpawnDecision:
+BP03 derives the child grant from the immutable proposal and current ancestors;
+BP01 then binds that exact grant when it decides and applies spawn under its
+original expected-current parent/expected-absent child comparisons. No step
+requires a hash of a future fact, an already created child or a transaction that
+writes both authorities.",literal_equal,RG-W0148|RG-W0149|RG-W0150|RG-W0151|RG-W0152|RG-W0153|RG-W0154|RG-W0155|RG-W0156|RG-W0157|RG-W0158|RG-W0159|RG-W0160|RG-W0161|RG-W0162|RG-W0163|RG-W0164|RG-W0165|RG-W0166|RG-W0221,,Current source定位不证明真实 issuer/current/合法读取或C3完成。
+G30-S015,veronica-blueprint-kernel-v1-revision-0030,02_AGENT_EXECUTION_CONTEXT_WORKSPACE_AND_MULTI_AGENT.md,436,446,,normative,mapped,G30-O168|G30-O175|G30-O176|G30-O177|G30-O178|G30-O179|G30-O191|G30-O221|G30-O259,G30-C005|G30-C006|G30-C007|G30-C078|G30-C079|G30-C080|G30-C081|G30-C082|G30-C083|G30-C084|G30-C085|G30-C086|G30-C087|G30-C088|G30-C090|G30-C198|G30-C199|G30-C200|G30-C201|G30-C202|G30-C207|G30-C208|G30-C237|G30-C238|G30-C291,原文为准；本地追溯标签非平台identity,veronica-blueprint-kernel-v1-revision-0036,,02_AGENT_EXECUTION_CONTEXT_WORKSPACE_AND_MULTI_AGENT.md,497,507,"BP01 records the creation proposal and exact grant references with the original
+atomic members; BP03's grant current slots remain BP03 facts. The planned
+references prove no WorkOrder/Run existence or active ownership. After creation,
+activation/handoff/other consumers require the exact committed target/root/parent
+binding and all current eligibility/authorization inputs. CAS failure, unknown
+creation or a losing proposal cannot turn an unfulfilled grant into an active
+child or permit retargeting. Grant or source restriction before applicable
+current validation blocks new application; an old read observation alone does
+not prove ordering against a later cross-owner commit. Unknown ordering remains
+unresolved under member04. Historical replay and execution convergence retain
+their existing rules and never acquire new work rights from the planned grant.","BP01 records the creation proposal and exact grant references with the original
+atomic members; BP03's grant current slots remain BP03 facts. The planned
+references prove no WorkOrder/Run existence or active ownership. After creation,
+activation/handoff/other consumers require the exact committed target/root/parent
+binding and all current eligibility/authorization inputs. CAS failure, unknown
+creation or a losing proposal cannot turn an unfulfilled grant into an active
+child or permit retargeting. Grant or source restriction before applicable
+current validation blocks new application; an old read observation alone does
+not prove ordering against a later cross-owner commit. Unknown ordering remains
+unresolved under member04. Historical replay and execution convergence retain
+their existing rules and never acquire new work rights from the planned grant.",literal_equal,RG-W0168|RG-W0175|RG-W0176|RG-W0177|RG-W0178|RG-W0179|RG-W0191|RG-W0221|RG-W0259,,Current source定位不证明真实 issuer/current/合法读取或C3完成。
+G30-S016,veronica-blueprint-kernel-v1-revision-0030,02_AGENT_EXECUTION_CONTEXT_WORKSPACE_AND_MULTI_AGENT.md,450,452,,normative,mapped,G30-O167,G30-C171|G30-C172|G30-C173|G30-C174|G30-C175|G30-C176|G30-C177|G30-C178|G30-C179,原文为准；本地追溯标签非平台identity,veronica-blueprint-kernel-v1-revision-0036,,02_AGENT_EXECUTION_CONTEXT_WORKSPACE_AND_MULTI_AGENT.md,511,513,"In this table `active` means only ready/running/waiting. A set in a cell is an
+explicit finite expansion, not a new phase. All operations bind current WorkOrder,
+target and ancestor states under the WorkOrder key.","In this table `active` means only ready/running/waiting. A set in a cell is an
+explicit finite expansion, not a new phase. All operations bind current WorkOrder,
+target and ancestor states under the WorkOrder key.",literal_equal,RG-W0167,,Current source定位不证明真实 issuer/current/合法读取或C3完成。
+G30-S017,veronica-blueprint-kernel-v1-revision-0030,02_AGENT_EXECUTION_CONTEXT_WORKSPACE_AND_MULTI_AGENT.md,456,456,,normative,mapped,G30-O145,G30-C170,原文为准；本地追溯标签非平台identity,veronica-blueprint-kernel-v1-revision-0036,,02_AGENT_EXECUTION_CONTEXT_WORKSPACE_AND_MULTI_AGENT.md,517,517,| create-root | absent | ready | Only inside the WorkOrder create transaction; no independent root creation. |,| create-root | absent | ready | Only inside the WorkOrder create transaction; no independent root creation. |,literal_equal,RG-W0145,,Current source定位不证明真实 issuer/current/合法读取或C3完成。
+G30-S018,veronica-blueprint-kernel-v1-revision-0030,02_AGENT_EXECUTION_CONTEXT_WORKSPACE_AND_MULTI_AGENT.md,457,457,,normative,mapped,G30-O151|G30-O152|G30-O153|G30-O154|G30-O155|G30-O156|G30-O157|G30-O158|G30-O159|G30-O160|G30-O161|G30-O162|G30-O163|G30-O164|G30-O165|G30-O166,G30-C003|G30-C079|G30-C080|G30-C171|G30-C172|G30-C173|G30-C174|G30-C175|G30-C176|G30-C177|G30-C178|G30-C179|G30-C191|G30-C192|G30-C193|G30-C194|G30-C195|G30-C196|G30-C197,原文为准；本地追溯标签非平台identity,veronica-blueprint-kernel-v1-revision-0036,,02_AGENT_EXECUTION_CONTEXT_WORKSPACE_AND_MULTI_AGENT.md,518,518,"| spawn | absent | ready | Parent running, WorkOrder open, all ancestors permit new work; exact authorized SpawnDecision and expected-current parent plus expected-absent child; contract child grant/accounting refs and required-result role within parent criteria; atomically parent successor with child binding, child initial revision/current slot, identity claim and both publication intents. |","| spawn | absent | ready | Parent running, WorkOrder open, all ancestors permit new work; exact authorized SpawnDecision and expected-current parent plus expected-absent child; contract child grant/accounting refs and required-result role within parent criteria; atomically parent successor with child binding, child initial revision/current slot, identity claim and both publication intents. |",literal_equal,RG-W0151|RG-W0152|RG-W0153|RG-W0154|RG-W0155|RG-W0156|RG-W0157|RG-W0158|RG-W0159|RG-W0160|RG-W0161|RG-W0162|RG-W0163|RG-W0164|RG-W0165|RG-W0166,,Current source定位不证明真实 issuer/current/合法读取或C3完成。
+G30-S019,veronica-blueprint-kernel-v1-revision-0030,02_AGENT_EXECUTION_CONTEXT_WORKSPACE_AND_MULTI_AGENT.md,415,415,,metadata,metadata,,,结构/上下文定位，不新增运行fact,veronica-blueprint-kernel-v1-revision-0036,,02_AGENT_EXECUTION_CONTEXT_WORKSPACE_AND_MULTI_AGENT.md,476,476,### Initial grant references and planned execution identities,### Initial grant references and planned execution identities,literal_equal,,,Current source定位不证明真实 issuer/current/合法读取或C3完成。
+G30-S020,veronica-blueprint-kernel-v1-revision-0030,04_SECURITY_TENANCY_AND_DATA_GOVERNANCE.md,92,92,,metadata,metadata,,,结构/上下文定位，不新增运行fact,veronica-blueprint-kernel-v1-revision-0036,,04_SECURITY_TENANCY_AND_DATA_GOVERNANCE.md,92,92,## Authorization lineage and contraction,## Authorization lineage and contraction,literal_equal,,,Current source定位不证明真实 issuer/current/合法读取或C3完成。
+G30-S021,veronica-blueprint-kernel-v1-revision-0030,04_SECURITY_TENANCY_AND_DATA_GOVERNANCE.md,94,102,,normative,mapped,G30-O106,G30-C151,原文为准；本地追溯标签非平台identity,veronica-blueprint-kernel-v1-revision-0036,,04_SECURITY_TENANCY_AND_DATA_GOVERNANCE.md,94,102,"The minimum authorization chain is:
+
+```text
+ExecutionGrantSnapshot
+  -> WorkOrderCapabilityGrant
+     -> AgentRunCapabilityGrant
+        -> OperationAuthorizationDecision
+           -> CredentialGrant when required
+```","The minimum authorization chain is:
+
+```text
+ExecutionGrantSnapshot
+  -> WorkOrderCapabilityGrant
+     -> AgentRunCapabilityGrant
+        -> OperationAuthorizationDecision
+           -> CredentialGrant when required
+```",literal_equal,RG-W0106,,Current source定位不证明真实 issuer/current/合法读取或C3完成。
+G30-S022,veronica-blueprint-kernel-v1-revision-0030,04_SECURITY_TENANCY_AND_DATA_GOVERNANCE.md,104,110,,normative,mapped,G30-O047|G30-O048|G30-O049|G30-O050|G30-O051|G30-O052|G30-O053|G30-O054|G30-O055|G30-O056|G30-O057|G30-O058|G30-O059|G30-O060|G30-O061|G30-O062|G30-O063|G30-O064|G30-O065|G30-O066|G30-O067,G30-C010|G30-C011|G30-C012|G30-C013|G30-C014|G30-C015|G30-C016|G30-C017|G30-C018|G30-C019|G30-C020|G30-C021|G30-C022|G30-C023|G30-C024|G30-C025|G30-C026|G30-C027|G30-C028|G30-C029|G30-C030|G30-C031|G30-C032|G30-C033|G30-C034|G30-C035|G30-C036|G30-C037|G30-C038|G30-C039|G30-C040|G30-C041|G30-C042|G30-C043|G30-C044|G30-C045|G30-C046|G30-C047|G30-C048|G30-C049|G30-C050|G30-C051,原文为准；本地追溯标签非平台identity,veronica-blueprint-kernel-v1-revision-0036,,04_SECURITY_TENANCY_AND_DATA_GOVERNANCE.md,104,110,"Every arrow is reduction-only. Each immutable grant or decision binds the exact
+upstream identity and revision, BusinessApplication/ClientApplication/Tenant/
+Principal lineage, WorkOrder and AgentRun where applicable, authenticated
+`OperationActorRef`, capability Port/Profile and current lifecycle references,
+operation and target, purpose, source cut, applicable current authorization and
+policy inputs, time and use boundary, idempotency identity,
+payload Digest, and expected-current predecessor.","Every arrow is reduction-only. Each immutable grant or decision binds the exact
+upstream identity and revision, BusinessApplication/ClientApplication/Tenant/
+Principal lineage, WorkOrder and AgentRun where applicable, authenticated
+`OperationActorRef`, capability Port/Profile and current lifecycle references,
+operation and target, purpose, source cut, applicable current authorization and
+policy inputs, time and use boundary, idempotency identity,
+payload Digest, and expected-current predecessor.",literal_equal,RG-W0047|RG-W0048|RG-W0049|RG-W0050|RG-W0051|RG-W0052|RG-W0053|RG-W0054|RG-W0055|RG-W0056|RG-W0057|RG-W0058|RG-W0059|RG-W0060|RG-W0061|RG-W0062|RG-W0063|RG-W0064|RG-W0065|RG-W0066|RG-W0067,,Current source定位不证明真实 issuer/current/合法读取或C3完成。
+G30-S023,veronica-blueprint-kernel-v1-revision-0030,04_SECURITY_TENANCY_AND_DATA_GOVERNANCE.md,112,117,,normative,mapped,G30-O071|G30-O072|G30-O073|G30-O074|G30-O075|G30-O076|G30-O077|G30-O079|G30-O080|G30-O081|G30-O107|G30-O108|G30-O109|G30-O110|G30-O247|G30-O248,G30-C061|G30-C062|G30-C063|G30-C064|G30-C065|G30-C066|G30-C067|G30-C131|G30-C132|G30-C151|G30-C225|G30-C226|G30-C227|G30-C228|G30-C249|G30-C250,原文为准；本地追溯标签非平台identity,veronica-blueprint-kernel-v1-revision-0036,,04_SECURITY_TENANCY_AND_DATA_GOVERNANCE.md,112,117,"A child AgentRun grant cannot exceed its parent grant. An operation decision
+cannot exceed the current AgentRun or WorkOrder grant. A CredentialGrant cannot
+exceed the operation decision. An absent dimension is not a wildcard; it is
+either explicitly inapplicable under an accepted rule or the input is invalid.
+Scope alternatives remain mutually exclusive and may narrow only within the
+same product lineage.","A child AgentRun grant cannot exceed its parent grant. An operation decision
+cannot exceed the current AgentRun or WorkOrder grant. A CredentialGrant cannot
+exceed the operation decision. An absent dimension is not a wildcard; it is
+either explicitly inapplicable under an accepted rule or the input is invalid.
+Scope alternatives remain mutually exclusive and may narrow only within the
+same product lineage.",literal_equal,RG-W0071|RG-W0072|RG-W0073|RG-W0074|RG-W0075|RG-W0076|RG-W0077|RG-W0079|RG-W0080|RG-W0081|RG-W0107|RG-W0108|RG-W0109|RG-W0110|RG-W0247|RG-W0248,,Current source定位不证明真实 issuer/current/合法读取或C3完成。
+G30-S024,veronica-blueprint-kernel-v1-revision-0030,04_SECURITY_TENANCY_AND_DATA_GOVERNANCE.md,119,120,,normative,mapped,G30-O099,G30-C148|G30-C149|G30-C150,原文为准；本地追溯标签非平台identity,veronica-blueprint-kernel-v1-revision-0036,,04_SECURITY_TENANCY_AND_DATA_GOVERNANCE.md,119,120,"Only the BP03 Authorization Authority issues an immutable
+`OperationAuthorizationDecision`. Its exact outcomes are:","Only the BP03 Authorization Authority issues an immutable
+`OperationAuthorizationDecision`. Its exact outcomes are:",literal_equal,RG-W0099,,Current source定位不证明真实 issuer/current/合法读取或C3完成。
+G30-S025,veronica-blueprint-kernel-v1-revision-0030,04_SECURITY_TENANCY_AND_DATA_GOVERNANCE.md,122,123,,normative,mapped,G30-O100,G30-C148,原文为准；本地追溯标签非平台identity,veronica-blueprint-kernel-v1-revision-0036,,04_SECURITY_TENANCY_AND_DATA_GOVERNANCE.md,122,123,"- `authorized`: one exact operation may cross the stated side-effect boundary
+  while all bound inputs remain current;","- `authorized`: one exact operation may cross the stated side-effect boundary
+  while all bound inputs remain current;",literal_equal,RG-W0100,,Current source定位不证明真实 issuer/current/合法读取或C3完成。
+G30-S026,veronica-blueprint-kernel-v1-revision-0030,04_SECURITY_TENANCY_AND_DATA_GOVERNANCE.md,124,124,,normative,mapped,G30-O101,G30-C149,原文为准；本地追溯标签非平台identity,veronica-blueprint-kernel-v1-revision-0036,,04_SECURITY_TENANCY_AND_DATA_GOVERNANCE.md,124,124,- `denied`: complete authoritative evaluation denies that operation; and,- `denied`: complete authoritative evaluation denies that operation; and,literal_equal,RG-W0101,,Current source定位不证明真实 issuer/current/合法读取或C3完成。
+G30-S027,veronica-blueprint-kernel-v1-revision-0030,04_SECURITY_TENANCY_AND_DATA_GOVERNANCE.md,125,125,,normative,mapped,G30-O102,G30-C150,原文为准；本地追溯标签非平台identity,veronica-blueprint-kernel-v1-revision-0036,,04_SECURITY_TENANCY_AND_DATA_GOVERNANCE.md,125,125,- `unresolved`: current authority or a required input cannot be established.,- `unresolved`: current authority or a required input cannot be established.,literal_equal,RG-W0102,,Current source定位不证明真实 issuer/current/合法读取或C3完成。
+G30-S028,veronica-blueprint-kernel-v1-revision-0030,04_SECURITY_TENANCY_AND_DATA_GOVERNANCE.md,127,133,,normative,mapped,G30-O103|G30-O104|G30-O105|G30-O256|G30-O257|G30-O258,G30-C116|G30-C257|G30-C258|G30-C259|G30-C260|G30-C261|G30-C262|G30-C263|G30-C264|G30-C265|G30-C266|G30-C267|G30-C268|G30-C269|G30-C270|G30-C271|G30-C272|G30-C273|G30-C274|G30-C275|G30-C276,原文为准；本地追溯标签非平台identity,veronica-blueprint-kernel-v1-revision-0036,,04_SECURITY_TENANCY_AND_DATA_GOVERNANCE.md,127,133,"The decision does not dispatch, complete, cancel, reconcile, deliver, or account
+for the operation. Every side-effecting dispatch consumes the exact current
+`authorized` decision and revalidates all applicable current revisions at that
+boundary. A previous authorization, model-generated intent, Prompt, Context,
+Conversation, History, Memory, retrieval result, Tool/Provider output, Skill,
+Artifact, callback, receipt, AuditRecord, RuntimeRecording, telemetry signal, or
+historical success cannot authorize the current side effect.","The decision does not dispatch, complete, cancel, reconcile, deliver, or account
+for the operation. Every side-effecting dispatch consumes the exact current
+`authorized` decision and revalidates all applicable current revisions at that
+boundary. A previous authorization, model-generated intent, Prompt, Context,
+Conversation, History, Memory, retrieval result, Tool/Provider output, Skill,
+Artifact, callback, receipt, AuditRecord, RuntimeRecording, telemetry signal, or
+historical success cannot authorize the current side effect.",literal_equal,RG-W0103|RG-W0104|RG-W0105|RG-W0256|RG-W0257|RG-W0258,,Current source定位不证明真实 issuer/current/合法读取或C3完成。
+G30-S029,veronica-blueprint-kernel-v1-revision-0030,04_SECURITY_TENANCY_AND_DATA_GOVERNANCE.md,135,140,,normative,mapped,G30-O111|G30-O112,G30-C111|G30-C112|G30-C113|G30-C114|G30-C115|G30-C152|G30-C277|G30-C278|G30-C279|G30-C280|G30-C281|G30-C282|G30-C283|G30-C284|G30-C285|G30-C286|G30-C287|G30-C288|G30-C289|G30-C290,原文为准；本地追溯标签非平台identity,veronica-blueprint-kernel-v1-revision-0036,,04_SECURITY_TENANCY_AND_DATA_GOVERNANCE.md,135,140,"Missing, stale, revoked, expired, superseded, conflicting, cross-lineage,
+cross-WorkOrder, cross-AgentRun, cross-operation, cross-target, widened, or
+unresolvable input yields `denied` or `unresolved` according to the accepted
+reason; it never defaults to `authorized`. Revocation blocks new consumption and
+governed continuation without rewriting historical decisions or successful
+effects.","Missing, stale, revoked, expired, superseded, conflicting, cross-lineage,
+cross-WorkOrder, cross-AgentRun, cross-operation, cross-target, widened, or
+unresolvable input yields `denied` or `unresolved` according to the accepted
+reason; it never defaults to `authorized`. Revocation blocks new consumption and
+governed continuation without rewriting historical decisions or successful
+effects.",literal_equal,RG-W0111|RG-W0112,,Current source定位不证明真实 issuer/current/合法读取或C3完成。
+G30-S030,veronica-blueprint-kernel-v1-revision-0030,04_SECURITY_TENANCY_AND_DATA_GOVERNANCE.md,142,142,,metadata,metadata,,,结构/上下文定位，不新增运行fact,veronica-blueprint-kernel-v1-revision-0036,,04_SECURITY_TENANCY_AND_DATA_GOVERNANCE.md,510,510,## WorkOrder and AgentRun grant authority and source boundary,## WorkOrder and AgentRun grant authority and source boundary,literal_equal,,,Current source定位不证明真实 issuer/current/合法读取或C3完成。
+G30-S031,veronica-blueprint-kernel-v1-revision-0030,04_SECURITY_TENANCY_AND_DATA_GOVERNANCE.md,144,150,,normative,mapped,G30-O001|G30-O002|G30-O003|G30-O004,G30-C001|G30-C057|G30-C233,原文为准；本地追溯标签非平台identity,veronica-blueprint-kernel-v1-revision-0036,,04_SECURITY_TENANCY_AND_DATA_GOVERNANCE.md,512,518,"Only the existing BP03 Authorization Authority issues immutable
+`WorkOrderCapabilityGrant` and `AgentRunCapabilityGrant` revisions and owns their
+current dispositions. BP01 consumes references and owns execution; it never
+issues or seals these grants. A Contract codec, read model, Provider, service
+host or caller cannot supply the missing authority. The allocation here is an
+explicit architecture rule, not an inference from an authorization-chain name
+or the issuer of a different decision.","Only the existing BP03 Authorization Authority issues immutable
+`WorkOrderCapabilityGrant` and `AgentRunCapabilityGrant` revisions and owns their
+current dispositions. BP01 consumes references and owns execution; it never
+issues or seals these grants. A Contract codec, read model, Provider, service
+host or caller cannot supply the missing authority. The allocation here is an
+explicit architecture rule, not an inference from an authorization-chain name
+or the issuer of a different decision.",literal_equal,RG-W0001|RG-W0002|RG-W0003|RG-W0004,,Current source定位不证明真实 issuer/current/合法读取或C3完成。
+G30-S032,veronica-blueprint-kernel-v1-revision-0030,04_SECURITY_TENANCY_AND_DATA_GOVERNANCE.md,152,152,,metadata,metadata,,,结构/上下文定位，不新增运行fact,veronica-blueprint-kernel-v1-revision-0036,,04_SECURITY_TENANCY_AND_DATA_GOVERNANCE.md,520,520,"### Identity, scope and local serialization","### Identity, scope and local serialization",literal_equal,,,Current source定位不证明真实 issuer/current/合法读取或C3完成。
+G30-S033,veronica-blueprint-kernel-v1-revision-0030,04_SECURITY_TENANCY_AND_DATA_GOVERNANCE.md,154,158,,normative,mapped,G30-O013|G30-O014|G30-O015|G30-O016|G30-O017|G30-O018|G30-O019|G30-O242|G30-O243|G30-O244|G30-O245|G30-O246,G30-C052|G30-C053|G30-C054|G30-C055|G30-C056|G30-C057|G30-C068|G30-C233|G30-C239|G30-C240|G30-C241|G30-C242|G30-C243|G30-C244|G30-C245|G30-C246|G30-C247|G30-C248,原文为准；本地追溯标签非平台identity,veronica-blueprint-kernel-v1-revision-0036,,04_SECURITY_TENANCY_AND_DATA_GOVERNANCE.md,522,526,"Both grant kinds are versioned authority-owned identities under BP00's closed
+internal identity rules. Each exact reference binds kind, BP03 namespace owner,
+non-recycled logical grant identity, immutable revision and canonical payload
+Digest. A display name, storage key or `latest` alias is not that reference.
+Contract selects the lossless representation, not a different producer.","Both grant kinds are versioned authority-owned identities under BP00's closed
+internal identity rules. Each exact reference binds kind, BP03 namespace owner,
+non-recycled logical grant identity, immutable revision and canonical payload
+Digest. A display name, storage key or `latest` alias is not that reference.
+Contract selects the lossless representation, not a different producer.",literal_equal,RG-W0013|RG-W0014|RG-W0015|RG-W0016|RG-W0017|RG-W0018|RG-W0019|RG-W0242|RG-W0243|RG-W0244|RG-W0245|RG-W0246,,Current source定位不证明真实 issuer/current/合法读取或C3完成。
+G30-S034,veronica-blueprint-kernel-v1-revision-0030,04_SECURITY_TENANCY_AND_DATA_GOVERNANCE.md,160,167,,normative,mapped,G30-O020|G30-O021|G30-O022|G30-O023|G30-O024|G30-O025|G30-O026|G30-O027|G30-O028,G30-C008|G30-C009|G30-C068|G30-C117|G30-C118|G30-C119|G30-C124|G30-C125,原文为准；本地追溯标签非平台identity,veronica-blueprint-kernel-v1-revision-0036,,04_SECURITY_TENANCY_AND_DATA_GOVERNANCE.md,528,535,"The BP03 grant-authority key comprises its grant domain, the full product lineage
+applicable to the WorkOrder, and that exact WorkOrder identity. It is distinct
+from BP01's execution key. Within this finite profile there is one logical
+WorkOrder-grant slot for that WorkOrder and one logical Run-grant slot for each
+exact AgentRun. BP03 atomically claims each logical grant identity and its slot;
+no second identity may bypass an occupied slot. Siblings have independent slots.
+All ancestors in this grant tree serialize under that same BP03 key, without
+moving the execution tree or external sources into its transaction.","The BP03 grant-authority key comprises its grant domain, the full product lineage
+applicable to the WorkOrder, and that exact WorkOrder identity. It is distinct
+from BP01's execution key. Within this finite profile there is one logical
+WorkOrder-grant slot for that WorkOrder and one logical Run-grant slot for each
+exact AgentRun. BP03 atomically claims each logical grant identity and its slot;
+no second identity may bypass an occupied slot. Siblings have independent slots.
+All ancestors in this grant tree serialize under that same BP03 key, without
+moving the execution tree or external sources into its transaction.",literal_equal,RG-W0020|RG-W0021|RG-W0022|RG-W0023|RG-W0024|RG-W0025|RG-W0026|RG-W0027|RG-W0028,,Current source定位不证明真实 issuer/current/合法读取或C3完成。
+G30-S035,veronica-blueprint-kernel-v1-revision-0030,04_SECURITY_TENANCY_AND_DATA_GOVERNANCE.md,169,177,,normative,mapped,G30-O029|G30-O030|G30-O031|G30-O032|G30-O033|G30-O034|G30-O035|G30-O036|G30-O037|G30-O038|G30-O039|G30-O040|G30-O041|G30-O042|G30-O043|G30-O044|G30-O045|G30-O046,G30-C069|G30-C070|G30-C071|G30-C072|G30-C073|G30-C074|G30-C075|G30-C076|G30-C077|G30-C121|G30-C122|G30-C123|G30-C124|G30-C126|G30-C127|G30-C128|G30-C129|G30-C130|G30-C234|G30-C235|G30-C236,原文为准；本地追溯标签非平台identity,veronica-blueprint-kernel-v1-revision-0036,,04_SECURITY_TENANCY_AND_DATA_GOVERNANCE.md,537,545,"First issuance compares expected absence of the exact grant identity and slot.
+A successor compares its exact current predecessor identity/revision/Digest and
+every required parent grant head under that BP03 key. One local transaction
+commits the comparison, immutable grant revision, that grant's current slot,
+request idempotency/disposition and durable publication intent. Same-idempotency
+same-payload replay returns the same historical disposition and references,
+without a new grant or permission; a different payload, competing initial claim,
+stale predecessor, fork or competing successor creates no second current head.
+Damaged or multiply-current state remains unresolved, never last-write-wins.","First issuance compares expected absence of the exact grant identity and slot.
+A successor compares its exact current predecessor identity/revision/Digest and
+every required parent grant head under that BP03 key. One local transaction
+commits the comparison, immutable grant revision, that grant's current slot,
+request idempotency/disposition and durable publication intent. Same-idempotency
+same-payload replay returns the same historical disposition and references,
+without a new grant or permission; a different payload, competing initial claim,
+stale predecessor, fork or competing successor creates no second current head.
+Damaged or multiply-current state remains unresolved, never last-write-wins.",literal_equal,RG-W0029|RG-W0030|RG-W0031|RG-W0032|RG-W0033|RG-W0034|RG-W0035|RG-W0036|RG-W0037|RG-W0038|RG-W0039|RG-W0040|RG-W0041|RG-W0042|RG-W0043|RG-W0044|RG-W0045|RG-W0046,,Current source定位不证明真实 issuer/current/合法读取或C3完成。
+G30-S036,veronica-blueprint-kernel-v1-revision-0030,04_SECURITY_TENANCY_AND_DATA_GOVERNANCE.md,179,187,,normative,mapped,G30-O047|G30-O048|G30-O049|G30-O050|G30-O051|G30-O052|G30-O053|G30-O054|G30-O055|G30-O056|G30-O057|G30-O058|G30-O059|G30-O060|G30-O061|G30-O062|G30-O063|G30-O064|G30-O065|G30-O066|G30-O067|G30-O068|G30-O069|G30-O070|G30-O071|G30-O072|G30-O073|G30-O074|G30-O075|G30-O076|G30-O077|G30-O081|G30-O242|G30-O243|G30-O244|G30-O245|G30-O246|G30-O247|G30-O248,G30-C010|G30-C011|G30-C012|G30-C013|G30-C014|G30-C015|G30-C016|G30-C017|G30-C018|G30-C019|G30-C020|G30-C021|G30-C022|G30-C023|G30-C024|G30-C025|G30-C026|G30-C027|G30-C028|G30-C029|G30-C030|G30-C031|G30-C032|G30-C033|G30-C034|G30-C035|G30-C036|G30-C037|G30-C038|G30-C039|G30-C040|G30-C041|G30-C042|G30-C043|G30-C044|G30-C045|G30-C046|G30-C047|G30-C048|G30-C049|G30-C050|G30-C051|G30-C052|G30-C053|G30-C054|G30-C055|G30-C056|G30-C058|G30-C059|G30-C060|G30-C061|G30-C062|G30-C063|G30-C064|G30-C065|G30-C066|G30-C067|G30-C131|G30-C132|G30-C240|G30-C242|G30-C244|G30-C246|G30-C248|G30-C249|G30-C250,原文为准；本地追溯标签非平台identity,veronica-blueprint-kernel-v1-revision-0036,,04_SECURITY_TENANCY_AND_DATA_GOVERNANCE.md,547,555,"The immutable grant binds the exact commercial grant snapshot and independent
+issuer-status projection, full lineage and authenticated OperationActorRef,
+WorkOrder/Run and direct-parent or root relation, target/proposal and source cuts,
+capability Port/Profile and applicable lifecycle inputs, purpose and operation
+boundary, current governing policy, time/use limits, idempotency, payload Digest,
+and expected absence or predecessor. A Run grant also binds its WorkOrder grant
+and, for a child, its direct parent's Run grant and the complete ancestor chain.
+Every bound dimension contracts all applicable upstream bounds. Missing required
+knowledge is unresolved, not an empty limit or an invented exemption.","The immutable grant binds the exact commercial grant snapshot and independent
+issuer-status projection, full lineage and authenticated OperationActorRef,
+WorkOrder/Run and direct-parent or root relation, target/proposal and source cuts,
+capability Port/Profile and applicable lifecycle inputs, purpose and operation
+boundary, current governing policy, time/use limits, idempotency, payload Digest,
+and expected absence or predecessor. A Run grant also binds its WorkOrder grant
+and, for a child, its direct parent's Run grant and the complete ancestor chain.
+Every bound dimension contracts all applicable upstream bounds. Missing required
+knowledge is unresolved, not an empty limit or an invented exemption.",literal_equal,RG-W0047|RG-W0048|RG-W0049|RG-W0050|RG-W0051|RG-W0052|RG-W0053|RG-W0054|RG-W0055|RG-W0056|RG-W0057|RG-W0058|RG-W0059|RG-W0060|RG-W0061|RG-W0062|RG-W0063|RG-W0064|RG-W0065|RG-W0066|RG-W0067|RG-W0068|RG-W0069|RG-W0070|RG-W0071|RG-W0072|RG-W0073|RG-W0074|RG-W0075|RG-W0076|RG-W0077|RG-W0081|RG-W0242|RG-W0243|RG-W0244|RG-W0245|RG-W0246|RG-W0247|RG-W0248,,Current source定位不证明真实 issuer/current/合法读取或C3完成。
+G30-S037,veronica-blueprint-kernel-v1-revision-0030,04_SECURITY_TENANCY_AND_DATA_GOVERNANCE.md,189,189,,metadata,metadata,,,结构/上下文定位，不新增运行fact,veronica-blueprint-kernel-v1-revision-0036,,04_SECURITY_TENANCY_AND_DATA_GOVERNANCE.md,557,557,### Planned targets and BP01 creation ordering,### Planned targets and BP01 creation ordering,literal_equal,,,Current source定位不证明真实 issuer/current/合法读取或C3完成。
+G30-S038,veronica-blueprint-kernel-v1-revision-0030,04_SECURITY_TENANCY_AND_DATA_GOVERNANCE.md,191,200,,normative,mapped,G30-O113|G30-O114|G30-O115|G30-O116|G30-O117|G30-O118|G30-O119|G30-O120|G30-O121|G30-O122|G30-O123|G30-O124,G30-C002|G30-C004|G30-C153|G30-C154|G30-C155|G30-C156|G30-C157|G30-C158|G30-C159|G30-C160|G30-C161|G30-C162|G30-C163|G30-C164,原文为准；本地追溯标签非平台identity,veronica-blueprint-kernel-v1-revision-0036,,04_SECURITY_TENANCY_AND_DATA_GOVERNANCE.md,559,570,"BP01 may prepare an authenticated immutable creation/spawn proposal binding the
+exact planned WorkOrder/root or child identities, existing parent where needed,
+lineage, actor, purpose, bounds, source command and expected-absence/current
+comparisons. This is a request, not a new execution fact or permission. BP01
+retains identity allocation/claim authority. A caller-selected name, Provider
+callback or already issued grant cannot authenticate that proposal or prove a
+target exists. Grant derivation is BP03 governance under its verified commercial
+authority and current derivation policy; it does not depend on an operation
+authorization derived from the very grant being produced. No proposal or
+governance role supplies missing authority for protected source reads. Only the
+explicit bounded OAD source-read rules above have independent current policy/
+original-owner admission; this grant-derivation role is not that read permission.","BP01 may prepare an authenticated immutable creation/spawn proposal binding the
+exact planned WorkOrder/root or child identities, existing parent where needed,
+lineage, actor, purpose, bounds, source command and expected-absence/current
+comparisons. This is a request, not a new execution fact or permission. BP01
+retains identity allocation/claim authority. A caller-selected name, Provider
+callback or already issued grant cannot authenticate that proposal or prove a
+target exists. Grant derivation is BP03 governance under its verified commercial
+authority and current derivation policy; it does not depend on an operation
+authorization derived from the very grant being produced. No proposal or
+governance role supplies missing authority for protected source reads.",blueprint_revision_or_current_edit,RG-W0113|RG-W0114|RG-W0115|RG-W0116|RG-W0117|RG-W0118|RG-W0119|RG-W0120|RG-W0121|RG-W0122|RG-W0123|RG-W0124,,Current source定位不证明真实 issuer/current/合法读取或C3完成。
+G30-S039,veronica-blueprint-kernel-v1-revision-0030,04_SECURITY_TENANCY_AND_DATA_GOVERNANCE.md,202,202,,context,context,,,结构/上下文定位，不新增运行fact,veronica-blueprint-kernel-v1-revision-0036,,04_SECURITY_TENANCY_AND_DATA_GOVERNANCE.md,572,572,For initial WorkOrder creation the acyclic order is:,For initial WorkOrder creation the acyclic order is:,literal_equal,,,Current source定位不证明真实 issuer/current/合法读取或C3完成。
+G30-S040,veronica-blueprint-kernel-v1-revision-0030,04_SECURITY_TENANCY_AND_DATA_GOVERNANCE.md,204,205,,normative,mapped,G30-O125,G30-C001,原文为准；本地追溯标签非平台identity,veronica-blueprint-kernel-v1-revision-0036,,04_SECURITY_TENANCY_AND_DATA_GOVERNANCE.md,574,575,"1. BP03's current admitted decision binds the planned WorkOrder. BP01 prepares
+   the exact WorkOrder/root creation proposal without creating either instance.","1. BP03's current admitted decision binds the planned WorkOrder. BP01 prepares
+   the exact WorkOrder/root creation proposal without creating either instance.",literal_equal,RG-W0125,,Current source定位不证明真实 issuer/current/合法读取或C3完成。
+G30-S041,veronica-blueprint-kernel-v1-revision-0030,04_SECURITY_TENANCY_AND_DATA_GOVERNANCE.md,206,209,,normative,mapped,G30-O126|G30-O127|G30-O128,G30-C001|G30-C002|G30-C163,原文为准；本地追溯标签非平台identity,veronica-blueprint-kernel-v1-revision-0036,,04_SECURITY_TENANCY_AND_DATA_GOVERNANCE.md,576,579,"2. BP03 verifies those planned identities and the current commercial/admission
+   inputs, then issues the WorkOrder grant. It issues the root Run grant from
+   that exact current WorkOrder grant for the same planned WorkOrder/root.
+   Neither issuance requires a not-yet-existing BP01 current execution revision.","2. BP03 verifies those planned identities and the current commercial/admission
+   inputs, then issues the WorkOrder grant. It issues the root Run grant from
+   that exact current WorkOrder grant for the same planned WorkOrder/root.
+   Neither issuance requires a not-yet-existing BP01 current execution revision.",literal_equal,RG-W0126|RG-W0127|RG-W0128,,Current source定位不证明真实 issuer/current/合法读取或C3完成。
+G30-S042,veronica-blueprint-kernel-v1-revision-0030,04_SECURITY_TENANCY_AND_DATA_GOVERNANCE.md,210,214,,normative,mapped,G30-O129|G30-O130|G30-O131|G30-O132|G30-O133|G30-O134|G30-O135|G30-O136|G30-O137|G30-O138|G30-O139|G30-O140|G30-O141|G30-O142|G30-O143|G30-O144|G30-O147|G30-O254|G30-O255,G30-C001|G30-C002|G30-C165|G30-C166|G30-C167|G30-C168|G30-C169|G30-C180|G30-C181|G30-C182|G30-C183|G30-C184|G30-C185|G30-C186|G30-C187|G30-C188|G30-C189|G30-C190|G30-C237|G30-C238|G30-C254|G30-C255|G30-C256,原文为准；本地追溯标签非平台identity,veronica-blueprint-kernel-v1-revision-0036,,04_SECURITY_TENANCY_AND_DATA_GOVERNANCE.md,580,584,"3. BP01 revalidates its expected absence, admission, both exact current grants,
+   accounting and all other create predicates. Its original create transaction
+   atomically claims WorkOrder/root, binds those grant references and the exact
+   proposal/criteria/source cuts, consumes admission and commits publication.
+   It neither creates a grant nor requires a second OAD for WorkOrder creation.","3. BP01 revalidates its expected absence, admission, both exact current grants,
+   accounting and all other create predicates. Its original create transaction
+   atomically claims WorkOrder/root, binds those grant references and the exact
+   proposal/criteria/source cuts, consumes admission and commits publication.
+   It neither creates a grant nor requires a second OAD for WorkOrder creation.",literal_equal,RG-W0129|RG-W0130|RG-W0131|RG-W0132|RG-W0133|RG-W0134|RG-W0135|RG-W0136|RG-W0137|RG-W0138|RG-W0139|RG-W0140|RG-W0141|RG-W0142|RG-W0143|RG-W0144|RG-W0147|RG-W0254|RG-W0255,,Current source定位不证明真实 issuer/current/合法读取或C3完成。
+G30-S043,veronica-blueprint-kernel-v1-revision-0030,04_SECURITY_TENANCY_AND_DATA_GOVERNANCE.md,216,224,,normative,mapped,G30-O148|G30-O149|G30-O150|G30-O151|G30-O152|G30-O153|G30-O154|G30-O155|G30-O156|G30-O157|G30-O158|G30-O159|G30-O160|G30-O161|G30-O162|G30-O163|G30-O164|G30-O165|G30-O166|G30-O191,G30-C003|G30-C004|G30-C079|G30-C080|G30-C171|G30-C172|G30-C173|G30-C174|G30-C175|G30-C176|G30-C177|G30-C178|G30-C179|G30-C191|G30-C192|G30-C193|G30-C194|G30-C195|G30-C196|G30-C197|G30-C208,原文为准；本地追溯标签非平台identity,veronica-blueprint-kernel-v1-revision-0036,,04_SECURITY_TENANCY_AND_DATA_GOVERNANCE.md,586,594,"For spawn the existing parent Run grant and WorkOrder grant support the exact
+current parent-scoped spawn authorization and BP01's proposed child identities.
+BP03 derives the child's grant from those current ancestor grants and the exact
+proposal before BP01 creates the child. The spawn authorization uses the parent
+chain; it never requires the future child's grant or a future child execution
+revision as its own upstream. BP01 then applies its original spawn comparison
+and atomically creates the child and parent binding with the exact child-grant
+reference. Handoff consumes the already created direct-child relationship and
+its current grant; responsibility transfer does not mint or widen a grant.","For spawn the existing parent Run grant and WorkOrder grant support the exact
+current parent-scoped spawn authorization and BP01's proposed child identities.
+BP03 derives the child's grant from those current ancestor grants and the exact
+proposal before BP01 creates the child. The spawn authorization uses the parent
+chain; it never requires the future child's grant or a future child execution
+revision as its own upstream. BP01 then applies its original spawn comparison
+and atomically creates the child and parent binding with the exact child-grant
+reference. Handoff consumes the already created direct-child relationship and
+its current grant; responsibility transfer does not mint or widen a grant.",literal_equal,RG-W0148|RG-W0149|RG-W0150|RG-W0151|RG-W0152|RG-W0153|RG-W0154|RG-W0155|RG-W0156|RG-W0157|RG-W0158|RG-W0159|RG-W0160|RG-W0161|RG-W0162|RG-W0163|RG-W0164|RG-W0165|RG-W0166|RG-W0191,,Current source定位不证明真实 issuer/current/合法读取或C3完成。
+G30-S044,veronica-blueprint-kernel-v1-revision-0030,04_SECURITY_TENANCY_AND_DATA_GOVERNANCE.md,226,236,,normative,mapped,G30-O168|G30-O169|G30-O170|G30-O171|G30-O172|G30-O173|G30-O174|G30-O175|G30-O176|G30-O177|G30-O178|G30-O179|G30-O180|G30-O181|G30-O182|G30-O183|G30-O184|G30-O185|G30-O190|G30-O259,G30-C005|G30-C006|G30-C007|G30-C198|G30-C199|G30-C200|G30-C201|G30-C202|G30-C203|G30-C204|G30-C205|G30-C229|G30-C230|G30-C231|G30-C232|G30-C237|G30-C238|G30-C291,原文为准；本地追溯标签非平台identity,veronica-blueprint-kernel-v1-revision-0036,,04_SECURITY_TENANCY_AND_DATA_GOVERNANCE.md,596,606,"A current planned-target grant is eligible only as an input to its exact creation
+protocol. It cannot activate a nonexistent Run, dispatch, handoff, establish
+ownership, reserve capacity or authorize any business effect. Subsequent use
+must resolve BP01's exact committed creation binding and verify the same target,
+lineage/root/parent relation and current applicable execution predicates. A
+successor for an existing target retains its immutable execution identity and
+creation lineage and proves its chain from the creation-bound grant reference.
+A changed proposal cannot borrow an old grant: it needs a new exact BP03
+comparison and contraction proof for the same lawful target, or a separately
+admitted new target when those bounds cannot be preserved. No old identity or
+successful creation is rewritten to make the proposal fit.","A current planned-target grant is eligible only as an input to its exact creation
+protocol. It cannot activate a nonexistent Run, dispatch, handoff, establish
+ownership, reserve capacity or authorize any business effect. Subsequent use
+must resolve BP01's exact committed creation binding and verify the same target,
+lineage/root/parent relation and current applicable execution predicates. A
+successor for an existing target retains its immutable execution identity and
+creation lineage and proves its chain from the creation-bound grant reference.
+A changed proposal cannot borrow an old grant: it needs a new exact BP03
+comparison and contraction proof for the same lawful target, or a separately
+admitted new target when those bounds cannot be preserved. No old identity or
+successful creation is rewritten to make the proposal fit.",literal_equal,RG-W0168|RG-W0169|RG-W0170|RG-W0171|RG-W0172|RG-W0173|RG-W0174|RG-W0175|RG-W0176|RG-W0177|RG-W0178|RG-W0179|RG-W0180|RG-W0181|RG-W0182|RG-W0183|RG-W0184|RG-W0185|RG-W0190|RG-W0259,,Current source定位不证明真实 issuer/current/合法读取或C3完成。
+G30-S045,veronica-blueprint-kernel-v1-revision-0030,04_SECURITY_TENANCY_AND_DATA_GOVERNANCE.md,238,244,,normative,mapped,G30-O186|G30-O187|G30-O188|G30-O189|G30-O190,G30-C005|G30-C006|G30-C007|G30-C206|G30-C207,原文为准；本地追溯标签非平台identity,veronica-blueprint-kernel-v1-revision-0036,,04_SECURITY_TENANCY_AND_DATA_GOVERNANCE.md,608,614,"Failed or competing BP01 creation leaves BP03's committed grant intact as
+unfulfilled/orphan applicability knowledge, not proof of a new WorkOrder or
+child. Unknown creation cannot be inferred successful or absent. BP03 owns any
+later restrictive grant successor; BP01 owns creation/reconciliation evidence.
+Only an exact idempotent creation retry with all current inputs may complete the
+original proposal. A failed spawn's child grant cannot be used for activation,
+handoff or dispatch, retargeted to another child or treated as an auto-rollback.","Failed or competing BP01 creation leaves BP03's committed grant intact as
+unfulfilled/orphan applicability knowledge, not proof of a new WorkOrder or
+child. Unknown creation cannot be inferred successful or absent. BP03 owns any
+later restrictive grant successor; BP01 owns creation/reconciliation evidence.
+Only an exact idempotent creation retry with all current inputs may complete the
+original proposal. A failed spawn's child grant cannot be used for activation,
+handoff or dispatch, retargeted to another child or treated as an auto-rollback.",literal_equal,RG-W0186|RG-W0187|RG-W0188|RG-W0189|RG-W0190,,Current source定位不证明真实 issuer/current/合法读取或C3完成。
+G30-S046,veronica-blueprint-kernel-v1-revision-0030,04_SECURITY_TENANCY_AND_DATA_GOVERNANCE.md,246,246,,metadata,metadata,,,结构/上下文定位，不新增运行fact,veronica-blueprint-kernel-v1-revision-0036,,04_SECURITY_TENANCY_AND_DATA_GOVERNANCE.md,616,616,"### Current source, restriction and consumption","### Current source, restriction and consumption",literal_equal,,,Current source定位不证明真实 issuer/current/合法读取或C3完成。
+G30-S047,veronica-blueprint-kernel-v1-revision-0030,04_SECURITY_TENANCY_AND_DATA_GOVERNANCE.md,248,254,,normative,mapped,G30-O070|G30-O124|G30-O192|G30-O193|G30-O194|G30-O195|G30-O196|G30-O197|G30-O198|G30-O199|G30-O200|G30-O201|G30-O202|G30-O203|G30-O266|G30-O267|G30-O268,G30-C060|G30-C075|G30-C163|G30-C164|G30-C209|G30-C210|G30-C211|G30-C212|G30-C213|G30-C214|G30-C215|G30-C216|G30-C217|G30-C218|G30-C233|G30-C298|G30-C299|G30-C300|G30-C301,原文为准；本地追溯标签非平台identity,veronica-blueprint-kernel-v1-revision-0036,,04_SECURITY_TENANCY_AND_DATA_GOVERNANCE.md,618,624,"The authoritative source is BP03's committed immutable grant history and each
+grant's own current slot under the grant key. A current-read observation binds
+the original authority, exact requested grant keys/identities/revisions/Digests,
+its own committed cut, the complete ancestor heads and any known restrictions
+or explicit gaps. It cannot select an implicit winner or replace a source with
+a cached child label. Contract defines a protected, authenticated read and
+typed cut/current-proof encoding before an actual consumer can rely on it.","The authoritative source is BP03's committed immutable grant history and each
+grant's own current slot under the grant key. A current-read observation binds
+the original authority, exact requested grant keys/identities/revisions/Digests,
+its own committed cut, the complete ancestor heads and any known restrictions
+or explicit gaps. It cannot select an implicit winner or replace a source with
+a cached child label. Contract defines a protected, authenticated read and
+typed cut/current-proof encoding before an actual consumer can rely on it.",literal_equal,RG-W0070|RG-W0124|RG-W0192|RG-W0193|RG-W0194|RG-W0195|RG-W0196|RG-W0197|RG-W0198|RG-W0199|RG-W0200|RG-W0201|RG-W0202|RG-W0203|RG-W0266|RG-W0267|RG-W0268,,Current source定位不证明真实 issuer/current/合法读取或C3完成。
+G30-S048,veronica-blueprint-kernel-v1-revision-0030,04_SECURITY_TENANCY_AND_DATA_GOVERNANCE.md,256,261,,normative,mapped,G30-O005|G30-O012|G30-O204|G30-O205|G30-O206|G30-O207|G30-O208,G30-C089|G30-C106|G30-C107|G30-C108|G30-C109|G30-C110|G30-C111|G30-C112|G30-C113|G30-C114|G30-C115|G30-C219|G30-C220|G30-C221|G30-C222,原文为准；本地追溯标签非平台identity,veronica-blueprint-kernel-v1-revision-0036,,04_SECURITY_TENANCY_AND_DATA_GOVERNANCE.md,626,631,"BP03 can report its own grant facts and consistent ancestor cut, not redefine a
+BusinessApplication's issuer-current status, BP01 topology/ownership, BP02
+lifecycle or another original owner's policy. Their exact independently lawful
+current sources remain required. Commercial projection freshness is not the
+commercial issuer's current validity; neither a grant's bytes nor its local head
+can restore a revoked, expired, superseded or unavailable commercial source.","BP03 can report its own grant facts and consistent ancestor cut, not redefine a
+BusinessApplication's issuer-current status, BP01 topology/ownership, BP02
+lifecycle or another original owner's policy. Their exact independently lawful
+current sources remain required. Commercial projection freshness is not the
+commercial issuer's current validity; neither a grant's bytes nor its local head
+can restore a revoked, expired, superseded or unavailable commercial source.",literal_equal,RG-W0005|RG-W0012|RG-W0204|RG-W0205|RG-W0206|RG-W0207|RG-W0208,,Current source定位不证明真实 issuer/current/合法读取或C3完成。
+G30-S049,veronica-blueprint-kernel-v1-revision-0030,04_SECURITY_TENANCY_AND_DATA_GOVERNANCE.md,263,272,,normative,mapped,G30-O028|G30-O034|G30-O078|G30-O209|G30-O210|G30-O211|G30-O212|G30-O213|G30-O214|G30-O215|G30-O216|G30-O217|G30-O218|G30-O219|G30-O220,G30-C061|G30-C062|G30-C063|G30-C064|G30-C065|G30-C066|G30-C067|G30-C071|G30-C072|G30-C073|G30-C074|G30-C077|G30-C078|G30-C081|G30-C082|G30-C083|G30-C084|G30-C085|G30-C086|G30-C087|G30-C088|G30-C117|G30-C118|G30-C119|G30-C121|G30-C122|G30-C123|G30-C124|G30-C203|G30-C223|G30-C234|G30-C235|G30-C236|G30-C249|G30-C250,原文为准；本地追溯标签非平台identity,veronica-blueprint-kernel-v1-revision-0036,,04_SECURITY_TENANCY_AND_DATA_GOVERNANCE.md,633,642,"Parent contraction/revocation and child derivation compare under the same BP03
+grant key. If restriction wins, derivation from the old parent fails; if the
+child commits first, its history remains but later positive consumption still
+requires the current ancestor chain. No bulk rewrite of child history is needed
+to block its use. A different parent revision, known ancestor restriction,
+source or scope drift, expiry/exhaustion, missing proof or unknown required
+currentness supplies no new usable grant, even if the child's own head and an
+old OAD remain byte-identical. A new successor cannot exceed either its prior
+bounds or current upstream bounds; same-key replay, renewal or a new idempotency
+name cannot restore revoked or exhausted rights.","Parent contraction/revocation and child derivation compare under the same BP03
+grant key. If restriction wins, derivation from the old parent fails; if the
+child commits first, its history remains but later positive consumption still
+requires the current ancestor chain. No bulk rewrite of child history is needed
+to block its use. A different parent revision, known ancestor restriction,
+source or scope drift, expiry/exhaustion, missing proof or unknown required
+currentness supplies no new usable grant, even if the child's own head and an
+old OAD remain byte-identical. A new successor cannot exceed either its prior
+bounds or current upstream bounds; same-key replay, renewal or a new idempotency
+name cannot restore revoked or exhausted rights.",literal_equal,RG-W0028|RG-W0034|RG-W0078|RG-W0209|RG-W0210|RG-W0211|RG-W0212|RG-W0213|RG-W0214|RG-W0215|RG-W0216|RG-W0217|RG-W0218|RG-W0219|RG-W0220,,Current source定位不证明真实 issuer/current/合法读取或C3完成。
+G30-S050,veronica-blueprint-kernel-v1-revision-0030,04_SECURITY_TENANCY_AND_DATA_GOVERNANCE.md,274,284,,normative,mapped,G30-O151|G30-O152|G30-O153|G30-O154|G30-O155|G30-O156|G30-O157|G30-O158|G30-O159|G30-O175|G30-O176|G30-O177|G30-O178|G30-O179|G30-O221|G30-O222|G30-O223|G30-O224|G30-O225|G30-O226|G30-O227|G30-O228|G30-O229|G30-O230|G30-O259|G30-O260|G30-O261|G30-O262|G30-O263|G30-O264|G30-O265,G30-C003|G30-C078|G30-C079|G30-C080|G30-C081|G30-C082|G30-C083|G30-C084|G30-C085|G30-C086|G30-C087|G30-C088|G30-C090|G30-C091|G30-C092|G30-C093|G30-C094|G30-C095|G30-C096|G30-C097|G30-C171|G30-C172|G30-C173|G30-C174|G30-C175|G30-C176|G30-C177|G30-C178|G30-C179|G30-C198|G30-C199|G30-C200|G30-C201|G30-C202|G30-C207|G30-C237|G30-C238|G30-C291|G30-C292|G30-C293|G30-C294|G30-C295|G30-C296|G30-C297,原文为准；本地追溯标签非平台identity,veronica-blueprint-kernel-v1-revision-0036,,04_SECURITY_TENANCY_AND_DATA_GOVERNANCE.md,644,654,"Issuance and use are separate checks. BP01 and every actual operation consumer
+revalidate the exact target and current grant/ancestor/source applicability at
+their own accepted boundary, in addition to final current operation authorization
+and all other domain predicates. A grant-source read cut is not a cross-owner
+transaction, lease, one-use admission, physical fence or proof that BP01 committed
+while every external source was simultaneously current. Revocation ordered
+before the relevant authoritative validation denies it; a prior read alone
+does not settle a race at a later creation/effect boundary. If the accepted
+source/consumption protocol cannot prove that ordering and applicability, the
+affected new application/use remains unresolved. No cache age, publication
+receipt or hidden distributed transaction repairs the missing proof.","Issuance and use are separate checks. BP01 and every actual operation consumer
+revalidate the exact target and current grant/ancestor/source applicability at
+their own accepted boundary, in addition to final current operation authorization
+and all other domain predicates. A grant-source read cut is not a cross-owner
+transaction, lease, one-use admission, physical fence or proof that BP01 committed
+while every external source was simultaneously current. Revocation ordered
+before the relevant authoritative validation denies it; a prior read alone
+does not settle a race at a later creation/effect boundary. If the accepted
+source/consumption protocol cannot prove that ordering and applicability, the
+affected new application/use remains unresolved. No cache age, publication
+receipt or hidden distributed transaction repairs the missing proof.",literal_equal,RG-W0151|RG-W0152|RG-W0153|RG-W0154|RG-W0155|RG-W0156|RG-W0157|RG-W0158|RG-W0159|RG-W0175|RG-W0176|RG-W0177|RG-W0178|RG-W0179|RG-W0221|RG-W0222|RG-W0223|RG-W0224|RG-W0225|RG-W0226|RG-W0227|RG-W0228|RG-W0229|RG-W0230|RG-W0259|RG-W0260|RG-W0261|RG-W0262|RG-W0263|RG-W0264|RG-W0265,,Current source定位不证明真实 issuer/current/合法读取或C3完成。
+G30-S051,veronica-blueprint-kernel-v1-revision-0030,04_SECURITY_TENANCY_AND_DATA_GOVERNANCE.md,286,292,,normative,mapped,G30-O231|G30-O232|G30-O233|G30-O234|G30-O235|G30-O236|G30-O237|G30-O239,G30-C098|G30-C099|G30-C100|G30-C101|G30-C102|G30-C103|G30-C104|G30-C105|G30-C302|G30-C303|G30-C304|G30-C305|G30-C306|G30-C307|G30-C308|G30-C309|G30-C310|G30-C311|G30-C312|G30-C313|G30-C314|G30-C315|G30-C316|G30-C317|G30-C318|G30-C319|G30-C320,原文为准；本地追溯标签非平台identity,veronica-blueprint-kernel-v1-revision-0036,,04_SECURITY_TENANCY_AND_DATA_GOVERNANCE.md,656,662,"Grant derivation does not consume ApprovalUseReservation, issue CredentialGrant,
+allocate resources or move execution state. The separate approval-use logical
+writer/key and atomic authorized-OAD consumption requirement remain unchanged;
+sharing the BP03 name or hosting services together cannot select that key.
+CredentialRevision sources and Credential grant/use remain their original
+independent boundaries. This finite grant profile adds no Kernel admission,
+public extension, supported implementation or maturity result.","Grant derivation does not consume ApprovalUseReservation, issue CredentialGrant,
+allocate resources or move execution state. The separate approval-use logical
+writer/key and atomic authorized-OAD consumption requirement remain unchanged;
+sharing the BP03 name or hosting services together cannot select that key.
+CredentialRevision sources and Credential grant/use remain their original
+independent boundaries. This finite grant profile adds no Kernel admission,
+public extension, supported implementation or maturity result.",literal_equal,RG-W0231|RG-W0232|RG-W0233|RG-W0234|RG-W0235|RG-W0236|RG-W0237|RG-W0239,,Current source定位不证明真实 issuer/current/合法读取或C3完成。
+G30-S052,veronica-blueprint-kernel-v1-revision-0030,11_ARCHITECTURE_ACCEPTANCE.md,219,219,,metadata,metadata,,,结构/上下文定位，不新增运行fact,veronica-blueprint-kernel-v1-revision-0036,,11_ARCHITECTURE_ACCEPTANCE.md,219,219,## WorkOrder and Run grant boundary acceptance obligations,## WorkOrder and Run grant boundary acceptance obligations,literal_equal,,,Current source定位不证明真实 issuer/current/合法读取或C3完成。
+G30-S053,veronica-blueprint-kernel-v1-revision-0030,11_ARCHITECTURE_ACCEPTANCE.md,221,223,,normative,mapped,G30-O240,G30-C105|G30-C302|G30-C303|G30-C304|G30-C305|G30-C306|G30-C307|G30-C308|G30-C309|G30-C310|G30-C311|G30-C312|G30-C313|G30-C314|G30-C315|G30-C316,原文为准；本地追溯标签非平台identity,veronica-blueprint-kernel-v1-revision-0036,,11_ARCHITECTURE_ACCEPTANCE.md,221,223,"The grant-authority profile in members01/02/04 requires named positive and
+single-fault negative cases in addition to the general identity, authority,
+eligibility, applicability and maturity checks:","The grant-authority profile in members01/02/04 requires named positive and
+single-fault negative cases in addition to the general identity, authority,
+eligibility, applicability and maturity checks:",literal_equal,RG-W0240,,Current source定位不证明真实 issuer/current/合法读取或C3完成。
+G30-S054,veronica-blueprint-kernel-v1-revision-0030,11_ARCHITECTURE_ACCEPTANCE.md,225,226,,metadata,metadata,,,结构/上下文定位，不新增运行fact,veronica-blueprint-kernel-v1-revision-0036,,11_ARCHITECTURE_ACCEPTANCE.md,225,226,"| Case | Required boundary result |
+|---|---|","| Case | Required boundary result |
+|---|---|",literal_equal,,,Current source定位不证明真实 issuer/current/合法读取或C3完成。
+G30-S055,veronica-blueprint-kernel-v1-revision-0030,11_ARCHITECTURE_ACCEPTANCE.md,227,227,,case_requirement,case_requirement,,G30-C001,原文为准；本地追溯标签非平台identity,veronica-blueprint-kernel-v1-revision-0036,,11_ARCHITECTURE_ACCEPTANCE.md,227,227,"| Exact admitted planned WorkOrder/root, current commercial inputs and contracted grants; BP01 comparisons succeed | BP03 first issues the two immutable grants; only BP01 atomically creates WorkOrder/root and binds their references. No grant fact is written by BP01. |","| Exact admitted planned WorkOrder/root, current commercial inputs and contracted grants; BP01 comparisons succeed | BP03 first issues the two immutable grants; only BP01 atomically creates WorkOrder/root and binds their references. No grant fact is written by BP01. |",literal_equal,,,Current source定位不证明真实 issuer/current/合法读取或C3完成。
+G30-S056,veronica-blueprint-kernel-v1-revision-0030,11_ARCHITECTURE_ACCEPTANCE.md,228,228,,case_requirement,case_requirement,,G30-C002,原文为准；本地追溯标签非平台identity,veronica-blueprint-kernel-v1-revision-0036,,11_ARCHITECTURE_ACCEPTANCE.md,228,228,| Issuance waits for a BP01 instance that create itself requires those grants to precede | Reject the circular protocol; planned identity preparation is not a current execution fact. |,| Issuance waits for a BP01 instance that create itself requires those grants to precede | Reject the circular protocol; planned identity preparation is not a current execution fact. |,literal_equal,,,Current source定位不证明真实 issuer/current/合法读取或C3完成。
+G30-S057,veronica-blueprint-kernel-v1-revision-0030,11_ARCHITECTURE_ACCEPTANCE.md,229,229,,case_requirement,case_requirement,,G30-C003|G30-C004,原文为准；本地追溯标签非平台identity,veronica-blueprint-kernel-v1-revision-0036,,11_ARCHITECTURE_ACCEPTANCE.md,229,229,"| Parent-scoped spawn authorization, current parent chain and exact planned direct child | BP03 derives the child grant before BP01 applies spawn; the parent OAD never consumes the future child grant. |","| Parent-scoped spawn authorization, current parent chain and exact planned direct child | BP03 derives the child grant before BP01 applies spawn; the parent OAD never consumes the future child grant. |",literal_equal,,,Current source定位不证明真实 issuer/current/合法读取或C3完成。
+G30-S058,veronica-blueprint-kernel-v1-revision-0030,11_ARCHITECTURE_ACCEPTANCE.md,230,230,,case_requirement,case_requirement,,G30-C005|G30-C006|G30-C007,原文为准；本地追溯标签非平台identity,veronica-blueprint-kernel-v1-revision-0036,,11_ARCHITECTURE_ACCEPTANCE.md,230,230,"| Planned/unknown/failed creation but matching grant bytes/current slot | No activation, handoff, dispatch or inferred instance; orphan applicability remains with original grant/execution owners. |","| Planned/unknown/failed creation but matching grant bytes/current slot | No activation, handoff, dispatch or inferred instance; orphan applicability remains with original grant/execution owners. |",literal_equal,,,Current source定位不证明真实 issuer/current/合法读取或C3完成。
+G30-S059,veronica-blueprint-kernel-v1-revision-0030,11_ARCHITECTURE_ACCEPTANCE.md,231,231,,case_requirement,case_requirement,,G30-C008|G30-C009,原文为准；本地追溯标签非平台identity,veronica-blueprint-kernel-v1-revision-0036,,11_ARCHITECTURE_ACCEPTANCE.md,231,231,"| Same WorkOrder with two sibling Run grants | Independent per-Run slots; one sibling cannot supersede, impersonate or consume the other's grant. |","| Same WorkOrder with two sibling Run grants | Independent per-Run slots; one sibling cannot supersede, impersonate or consume the other's grant. |",literal_equal,,,Current source定位不证明真实 issuer/current/合法读取或C3完成。
+G30-S060,veronica-blueprint-kernel-v1-revision-0030,11_ARCHITECTURE_ACCEPTANCE.md,232,232,,case_requirement,case_requirement,,G30-C052|G30-C053|G30-C054|G30-C055|G30-C056|G30-C057|G30-C058|G30-C059|G30-C060|G30-C061|G30-C062|G30-C063|G30-C064|G30-C065|G30-C066|G30-C067|G30-C068|G30-C249|G30-C250,原文为准；本地追溯标签非平台identity,veronica-blueprint-kernel-v1-revision-0036,,11_ARCHITECTURE_ACCEPTANCE.md,232,232,"| Foreign issuer/namespace, lineage/root/parent/proposal mismatch, widened scope/purpose/Port/time/use or reused identity | No positive derivation or consumption; a source label or exact Digest cannot repair the mismatch. |","| Foreign issuer/namespace, lineage/root/parent/proposal mismatch, widened scope/purpose/Port/time/use or reused identity | No positive derivation or consumption; a source label or exact Digest cannot repair the mismatch. |",literal_equal,,,Current source定位不证明真实 issuer/current/合法读取或C3完成。
+G30-S061,veronica-blueprint-kernel-v1-revision-0030,11_ARCHITECTURE_ACCEPTANCE.md,233,233,,case_requirement,case_requirement,,G30-C069|G30-C070|G30-C071|G30-C072|G30-C073|G30-C074|G30-C075|G30-C076,原文为准；本地追溯标签非平台identity,veronica-blueprint-kernel-v1-revision-0036,,11_ARCHITECTURE_ACCEPTANCE.md,233,233,"| Same idempotency and payload; competing absence/current, changed payload, fork or multiple heads | Exact historical replay only; competing/ambiguous current cannot create another head or permission. |","| Same idempotency and payload; competing absence/current, changed payload, fork or multiple heads | Exact historical replay only; competing/ambiguous current cannot create another head or permission. |",literal_equal,,,Current source定位不证明真实 issuer/current/合法读取或C3完成。
+G30-S062,veronica-blueprint-kernel-v1-revision-0030,11_ARCHITECTURE_ACCEPTANCE.md,234,234,,case_requirement,case_requirement,,G30-C077|G30-C078|G30-C079|G30-C080,原文为准；本地追溯标签非平台identity,veronica-blueprint-kernel-v1-revision-0036,,11_ARCHITECTURE_ACCEPTANCE.md,234,234,| Parent restriction wins before child derivation; or child commits before later restriction | The former derivation fails; the latter history remains but future consumption revalidates all current ancestors and source authority. |,| Parent restriction wins before child derivation; or child commits before later restriction | The former derivation fails; the latter history remains but future consumption revalidates all current ancestors and source authority. |,literal_equal,,,Current source定位不证明真实 issuer/current/合法读取或C3完成。
+G30-S063,veronica-blueprint-kernel-v1-revision-0030,11_ARCHITECTURE_ACCEPTANCE.md,235,235,,case_requirement,case_requirement,,G30-C081|G30-C082|G30-C083|G30-C084|G30-C085|G30-C086|G30-C087|G30-C088|G30-C089,原文为准；本地追溯标签非平台identity,veronica-blueprint-kernel-v1-revision-0036,,11_ARCHITECTURE_ACCEPTANCE.md,235,235,"| Child/old OAD bytes unchanged but commercial issuer revoked, parent superseded, expiry/exhaustion or required proof unknown | No new positive use; local child currentness cannot restore external or ancestor authority. |","| Child/old OAD bytes unchanged but commercial issuer revoked, parent superseded, expiry/exhaustion or required proof unknown | No new positive use; local child currentness cannot restore external or ancestor authority. |",literal_equal,,,Current source定位不证明真实 issuer/current/合法读取或C3完成。
+G30-S064,veronica-blueprint-kernel-v1-revision-0030,11_ARCHITECTURE_ACCEPTANCE.md,236,236,,case_requirement,case_requirement,,G30-C090|G30-C091|G30-C092|G30-C093|G30-C094|G30-C095|G30-C096|G30-C097,原文为准；本地追溯标签非平台identity,veronica-blueprint-kernel-v1-revision-0036,,11_ARCHITECTURE_ACCEPTANCE.md,236,236,"| Grant read precedes a cross-owner creation/effect race without a proof of boundary ordering | Remain unresolved; no hidden global snapshot, distributed transaction or physical fence claim. |","| Grant read precedes a cross-owner creation/effect race without a proof of boundary ordering | Remain unresolved; no hidden global snapshot, distributed transaction or physical fence claim. |",literal_equal,,,Current source定位不证明真实 issuer/current/合法读取或C3完成。
+G30-S065,veronica-blueprint-kernel-v1-revision-0030,11_ARCHITECTURE_ACCEPTANCE.md,237,237,,case_requirement,case_requirement,,G30-C098|G30-C099|G30-C100|G30-C101|G30-C102|G30-C103|G30-C104|G30-C105|G30-C317|G30-C318|G30-C319|G30-C320,原文为准；本地追溯标签非平台identity,veronica-blueprint-kernel-v1-revision-0036,,11_ARCHITECTURE_ACCEPTANCE.md,237,237,"| Grant derivation is presented as approval use, Credential issuance, accounting, execution creation or Kernel/Gate success | Reject the authority/maturity substitution; each original owner and its independent proof remain required. |","| Grant derivation is presented as approval use, Credential issuance, accounting, execution creation or Kernel/Gate success | Reject the authority/maturity substitution; each original owner and its independent proof remain required. |",literal_equal,,,Current source定位不证明真实 issuer/current/合法读取或C3完成。
+G30-S066,veronica-blueprint-kernel-v1-revision-0030,11_ARCHITECTURE_ACCEPTANCE.md,238,238,,case_requirement,case_requirement,,G30-C105|G30-C302|G30-C303|G30-C304|G30-C305|G30-C306|G30-C307|G30-C308|G30-C309|G30-C310|G30-C311|G30-C312|G30-C313|G30-C314|G30-C315|G30-C316,原文为准；本地追溯标签非平台identity,veronica-blueprint-kernel-v1-revision-0036,,11_ARCHITECTURE_ACCEPTANCE.md,238,238,"| Candidate integrity, repository review or a matching grant/header is treated as accepted Blueprint/Contract or real permission | Reject the lifecycle/assurance promotion; formal acceptance and actual source verification stay separate. |","| Candidate integrity, repository review or a matching grant/header is treated as accepted Blueprint/Contract or real permission | Reject the lifecycle/assurance promotion; formal acceptance and actual source verification stay separate. |",literal_equal,,,Current source定位不证明真实 issuer/current/合法读取或C3完成。
+G30-S067,veronica-blueprint-kernel-v1-revision-0030,11_ARCHITECTURE_ACCEPTANCE.md,240,242,,normative,mapped,G30-O239|G30-O240,G30-C105|G30-C302|G30-C303|G30-C304|G30-C305|G30-C306|G30-C307|G30-C308|G30-C309|G30-C310|G30-C311|G30-C312|G30-C313|G30-C314|G30-C315|G30-C316|G30-C317|G30-C318|G30-C319|G30-C320,原文为准；本地追溯标签非平台identity,veronica-blueprint-kernel-v1-revision-0036,,11_ARCHITECTURE_ACCEPTANCE.md,240,242,"These are architecture acceptance requirements. Listing them, validating this
+package or verifying canonical Digests does not execute the scenarios, issue a
+grant, close a Contract proof gap or produce a GateResult.","These are architecture acceptance requirements. Listing them, validating this
+package or verifying canonical Digests does not execute the scenarios, issue a
+grant, close a Contract proof gap or produce a GateResult.",literal_equal,RG-W0239|RG-W0240,,Current source定位不证明真实 issuer/current/合法读取或C3完成。
+G30-S068,veronica-blueprint-kernel-v1-revision-0030,DECISIONS.md,1358,1359,ADR-BP03-001-R2,metadata,metadata,,,结构/上下文定位，不新增运行fact,veronica-blueprint-kernel-v1-revision-0036,ADR-BP03-001-R6,DECISIONS.md,1477,1478,"<!-- ADR-CANONICAL-START:ADR-BP03-001-R6 -->
+## Commercial projection admission and authoritative grant contraction","<!-- ADR-CANONICAL-START:ADR-BP03-001-R2 -->
+## Commercial projection admission and authoritative grant contraction",blueprint_revision_or_current_edit,,,Current source定位不证明真实 issuer/current/合法读取或C3完成。
+G30-S069,veronica-blueprint-kernel-v1-revision-0030,DECISIONS.md,1361,1362,ADR-BP03-001-R2,metadata,metadata,,,结构/上下文定位，不新增运行fact,veronica-blueprint-kernel-v1-revision-0036,ADR-BP03-001-R6,DECISIONS.md,1480,1481,"- Decision Revision identity: `ADR-BP03-001-R6`
+- Owner: BP03 Authorization Authority","- Decision Revision identity: `ADR-BP03-001-R2`
+- Owner: BP03 Authorization Authority",blueprint_revision_or_current_edit,,,Current source定位不证明真实 issuer/current/合法读取或C3完成。
+G30-S070,veronica-blueprint-kernel-v1-revision-0030,DECISIONS.md,1364,1364,ADR-BP03-001-R2,metadata,metadata,,,结构/上下文定位，不新增运行fact,veronica-blueprint-kernel-v1-revision-0036,ADR-BP03-001-R6,DECISIONS.md,1483,1483,### Context,### Context,literal_equal,,,Current source定位不证明真实 issuer/current/合法读取或C3完成。
+G30-S071,veronica-blueprint-kernel-v1-revision-0030,DECISIONS.md,1366,1372,ADR-BP03-001-R2,context,context,,,结构/上下文定位，不新增运行fact,veronica-blueprint-kernel-v1-revision-0036,ADR-BP03-001-R6,DECISIONS.md,1485,1491,"BP00 separates BusinessApplication commercial authority from Veronica decisions
+and fixes product-scoped lineage, actor identity, scope non-grant, and fail-closed
+unknown inputs. BP01 creates a WorkOrder only after accepted admission and
+requires current final authorization for side effects. BP02 supplies exact
+capability and lifecycle references. The missing boundary is the immutable
+projection, admission, and reduction-only authorization chain that connects
+those facts without transferring their authority.","BP00 separates BusinessApplication commercial authority from Veronica decisions
+and fixes product-scoped lineage, actor identity, scope non-grant, and fail-closed
+unknown inputs. BP01 creates a WorkOrder only after accepted admission and
+requires current final authorization for side effects. BP02 supplies exact
+capability and lifecycle references. The missing boundary is the immutable
+projection, admission, and reduction-only authorization chain that connects
+those facts without transferring their authority.",literal_equal,,,Current source定位不证明真实 issuer/current/合法读取或C3完成。
+G30-S072,veronica-blueprint-kernel-v1-revision-0030,DECISIONS.md,1374,1374,ADR-BP03-001-R2,metadata,metadata,,,结构/上下文定位，不新增运行fact,veronica-blueprint-kernel-v1-revision-0036,ADR-BP03-001-R6,DECISIONS.md,1493,1493,### Decision,### Decision,literal_equal,,,Current source定位不证明真实 issuer/current/合法读取或C3完成。
+G30-S073,veronica-blueprint-kernel-v1-revision-0030,DECISIONS.md,1376,1383,ADR-BP03-001-R2,normative,mapped,G30-O005|G30-O006|G30-O007|G30-O008|G30-O009|G30-O010|G30-O011|G30-O012,G30-C089|G30-C106|G30-C107|G30-C108|G30-C109|G30-C110,原文为准；本地追溯标签非平台identity,veronica-blueprint-kernel-v1-revision-0036,ADR-BP03-001-R6,DECISIONS.md,1495,1502,"`ExecutionIntent` and `ExecutionGrant`, including issuer-current status, remain
+facts of exactly one BusinessApplication. Veronica-owned
+`ExecutionIntentSnapshot`, `ExecutionGrantSnapshot`, and
+`ExecutionGrantStatusSnapshot` are immutable verified projections of exact source
+identities and revisions. They bind issuer, product-scoped lineage, source
+Digest or protected integrity reference, verification reason, and applicable
+freshness, supersession, expiry, and revocation inputs. A projection never
+extends, restores, widens, merges, or replaces the commercial source fact.","`ExecutionIntent` and `ExecutionGrant`, including issuer-current status, remain
+facts of exactly one BusinessApplication. Veronica-owned
+`ExecutionIntentSnapshot`, `ExecutionGrantSnapshot`, and
+`ExecutionGrantStatusSnapshot` are immutable verified projections of exact source
+identities and revisions. They bind issuer, product-scoped lineage, source
+Digest or protected integrity reference, verification reason, and applicable
+freshness, supersession, expiry, and revocation inputs. A projection never
+extends, restores, widens, merges, or replaces the commercial source fact.",literal_equal,RG-W0005|RG-W0006|RG-W0007|RG-W0008|RG-W0009|RG-W0010|RG-W0011|RG-W0012,,Current source定位不证明真实 issuer/current/合法读取或C3完成。
+G30-S074,veronica-blueprint-kernel-v1-revision-0030,DECISIONS.md,1385,1392,ADR-BP03-001-R2,normative,mapped,G30-O082|G30-O083|G30-O084|G30-O085|G30-O086|G30-O087|G30-O088|G30-O089|G30-O090|G30-O091|G30-O092|G30-O093|G30-O094|G30-O095|G30-O096|G30-O097|G30-O098|G30-O249|G30-O250|G30-O251|G30-O252|G30-O253,G30-C106|G30-C107|G30-C108|G30-C109|G30-C110|G30-C133|G30-C134|G30-C135|G30-C136|G30-C137|G30-C138|G30-C139|G30-C140|G30-C141|G30-C142|G30-C143|G30-C144|G30-C145|G30-C146|G30-C147|G30-C166|G30-C251|G30-C252|G30-C253|G30-C254|G30-C255|G30-C256,原文为准；本地追溯标签非平台identity,veronica-blueprint-kernel-v1-revision-0036,ADR-BP03-001-R6,DECISIONS.md,1504,1511,"A `WorkOrderAdmissionRequest` binds one planned WorkOrder under expected-absence,
+the exact projections, actor, lineage, purpose, requested capability boundary,
+current policy inputs, idempotency identity, and payload Digest. Only BP03
+Authorization Authority issues `WorkOrderAdmissionDecision` with exact outcome
+`admitted`, `rejected`, or `unresolved`. The decision binds all current inputs,
+reason, authority, idempotency, payload Digest, and expected-absence. Only BP01
+may consume one current `admitted` decision to create the WorkOrder. Rejected or
+unresolved decisions, and BP04 capacity admission, create no execution fact.","A `WorkOrderAdmissionRequest` binds one planned WorkOrder under expected-absence,
+the exact projections, actor, lineage, purpose, requested capability boundary,
+current policy inputs, idempotency identity, and payload Digest. Only BP03
+Authorization Authority issues `WorkOrderAdmissionDecision` with exact outcome
+`admitted`, `rejected`, or `unresolved`. The decision binds all current inputs,
+reason, authority, idempotency, payload Digest, and expected-absence. Only BP01
+may consume one current `admitted` decision to create the WorkOrder. Rejected or
+unresolved decisions, and BP04 capacity admission, create no execution fact.",literal_equal,RG-W0082|RG-W0083|RG-W0084|RG-W0085|RG-W0086|RG-W0087|RG-W0088|RG-W0089|RG-W0090|RG-W0091|RG-W0092|RG-W0093|RG-W0094|RG-W0095|RG-W0096|RG-W0097|RG-W0098|RG-W0249|RG-W0250|RG-W0251|RG-W0252|RG-W0253,,Current source定位不证明真实 issuer/current/合法读取或C3完成。
+G30-S075,veronica-blueprint-kernel-v1-revision-0030,DECISIONS.md,1394,1400,ADR-BP03-001-R2,normative,mapped,G30-O047|G30-O048|G30-O049|G30-O050|G30-O051|G30-O052|G30-O053|G30-O054|G30-O055|G30-O056|G30-O057|G30-O058|G30-O059|G30-O060|G30-O061|G30-O062|G30-O063|G30-O064|G30-O065|G30-O066|G30-O067|G30-O071|G30-O072|G30-O073|G30-O074|G30-O075|G30-O076|G30-O077|G30-O081|G30-O106|G30-O107|G30-O108|G30-O109|G30-O110|G30-O247|G30-O248,G30-C010|G30-C011|G30-C012|G30-C013|G30-C014|G30-C015|G30-C016|G30-C017|G30-C018|G30-C019|G30-C020|G30-C021|G30-C022|G30-C023|G30-C024|G30-C025|G30-C026|G30-C027|G30-C028|G30-C029|G30-C030|G30-C031|G30-C032|G30-C033|G30-C034|G30-C035|G30-C036|G30-C037|G30-C038|G30-C039|G30-C040|G30-C041|G30-C042|G30-C043|G30-C044|G30-C045|G30-C046|G30-C047|G30-C048|G30-C049|G30-C050|G30-C051|G30-C061|G30-C062|G30-C063|G30-C064|G30-C065|G30-C066|G30-C067|G30-C131|G30-C132|G30-C151|G30-C226|G30-C227|G30-C228|G30-C249|G30-C250,原文为准；本地追溯标签非平台identity,veronica-blueprint-kernel-v1-revision-0036,ADR-BP03-001-R6,DECISIONS.md,1513,1519,"The minimum reduction-only chain is `ExecutionGrantSnapshot ->
+WorkOrderCapabilityGrant -> AgentRunCapabilityGrant ->
+OperationAuthorizationDecision -> CredentialGrant when required`. Every
+successor binds its exact upstream revision, lineage, WorkOrder/AgentRun, actor,
+capability and lifecycle references, operation/target, purpose, source cut,
+current policy inputs, time/use boundary, idempotency, payload Digest, and
+expected-current predecessor. An absent dimension is not a wildcard.","The minimum reduction-only chain is `ExecutionGrantSnapshot ->
+WorkOrderCapabilityGrant -> AgentRunCapabilityGrant ->
+OperationAuthorizationDecision -> CredentialGrant when required`. Every
+successor binds its exact upstream revision, lineage, WorkOrder/AgentRun, actor,
+capability and lifecycle references, operation/target, purpose, source cut,
+current policy inputs, time/use boundary, idempotency, payload Digest, and
+expected-current predecessor. An absent dimension is not a wildcard.",literal_equal,RG-W0047|RG-W0048|RG-W0049|RG-W0050|RG-W0051|RG-W0052|RG-W0053|RG-W0054|RG-W0055|RG-W0056|RG-W0057|RG-W0058|RG-W0059|RG-W0060|RG-W0061|RG-W0062|RG-W0063|RG-W0064|RG-W0065|RG-W0066|RG-W0067|RG-W0071|RG-W0072|RG-W0073|RG-W0074|RG-W0075|RG-W0076|RG-W0077|RG-W0081|RG-W0106|RG-W0107|RG-W0108|RG-W0109|RG-W0110|RG-W0247|RG-W0248,,Current source定位不证明真实 issuer/current/合法读取或C3完成。
+G30-S076,veronica-blueprint-kernel-v1-revision-0030,DECISIONS.md,1402,1408,ADR-BP03-001-R2,normative,mapped,G30-O099|G30-O100|G30-O101|G30-O102|G30-O103|G30-O104|G30-O105|G30-O256|G30-O257|G30-O258,G30-C116|G30-C148|G30-C149|G30-C150|G30-C257|G30-C258|G30-C259|G30-C260|G30-C261|G30-C262|G30-C263|G30-C264|G30-C265|G30-C266|G30-C267|G30-C268|G30-C269|G30-C270|G30-C271|G30-C272|G30-C273|G30-C274|G30-C275|G30-C276,原文为准；本地追溯标签非平台identity,veronica-blueprint-kernel-v1-revision-0036,ADR-BP03-001-R6,DECISIONS.md,1521,1527,"Only BP03 Authorization Authority issues `OperationAuthorizationDecision` with
+exact outcome `authorized`, `denied`, or `unresolved`. Every side-effecting
+dispatch consumes one exact current authorized decision and revalidates its
+bound revisions. The decision does not dispatch, transition, complete,
+reconcile, deliver, or account for work. Historical authorization, model intent,
+Context content, Provider/Tool output, callback, Audit, recording, or telemetry
+cannot authorize a current operation.","Only BP03 Authorization Authority issues `OperationAuthorizationDecision` with
+exact outcome `authorized`, `denied`, or `unresolved`. Every side-effecting
+dispatch consumes one exact current authorized decision and revalidates its
+bound revisions. The decision does not dispatch, transition, complete,
+reconcile, deliver, or account for work. Historical authorization, model intent,
+Context content, Provider/Tool output, callback, Audit, recording, or telemetry
+cannot authorize a current operation.",literal_equal,RG-W0099|RG-W0100|RG-W0101|RG-W0102|RG-W0103|RG-W0104|RG-W0105|RG-W0256|RG-W0257|RG-W0258,,Current source定位不证明真实 issuer/current/合法读取或C3完成。
+G30-S077,veronica-blueprint-kernel-v1-revision-0030,DECISIONS.md,1410,1414,ADR-BP03-001-R2,normative,mapped,G30-O040|G30-O041|G30-O111|G30-O112,G30-C069|G30-C070|G30-C111|G30-C112|G30-C113|G30-C114|G30-C115|G30-C152|G30-C234|G30-C235|G30-C236|G30-C277|G30-C278|G30-C279|G30-C280|G30-C281|G30-C282|G30-C283|G30-C284|G30-C285|G30-C286|G30-C287|G30-C288|G30-C289|G30-C290,原文为准；本地追溯标签非平台identity,veronica-blueprint-kernel-v1-revision-0036,ADR-BP03-001-R6,DECISIONS.md,1529,1533,"Missing, stale, revoked, expired, superseded, conflicting, widened,
+cross-issuer, cross-lineage, cross-WorkOrder, cross-AgentRun, cross-operation,
+cross-target, or unresolvable input fails closed. Same-idempotency same-payload
+replay resolves to the same request/decision; different payload is a conflict.
+Revocation blocks new consumption without rewriting history.","Missing, stale, revoked, expired, superseded, conflicting, widened,
+cross-issuer, cross-lineage, cross-WorkOrder, cross-AgentRun, cross-operation,
+cross-target, or unresolvable input fails closed. Same-idempotency same-payload
+replay resolves to the same request/decision; different payload is a conflict.
+Revocation blocks new consumption without rewriting history.",literal_equal,RG-W0040|RG-W0041|RG-W0111|RG-W0112,,Current source定位不证明真实 issuer/current/合法读取或C3完成。
+G30-S078,veronica-blueprint-kernel-v1-revision-0030,DECISIONS.md,1416,1416,ADR-BP03-001-R2,metadata,metadata,,,结构/上下文定位，不新增运行fact,veronica-blueprint-kernel-v1-revision-0036,ADR-BP03-001-R6,DECISIONS.md,1535,1535,"### Grant producer, planned target and current source","### Grant producer, planned target and current source",literal_equal,,,Current source定位不证明真实 issuer/current/合法读取或C3完成。
+G30-S079,veronica-blueprint-kernel-v1-revision-0030,DECISIONS.md,1418,1428,ADR-BP03-001-R2,normative,mapped,G30-O001|G30-O002|G30-O003|G30-O004|G30-O020|G30-O021|G30-O022|G30-O023|G30-O024|G30-O025|G30-O026|G30-O027|G30-O028|G30-O035|G30-O036|G30-O037|G30-O038|G30-O039|G30-O046,G30-C001|G30-C008|G30-C009|G30-C057|G30-C068|G30-C069|G30-C075|G30-C076|G30-C117|G30-C118|G30-C119|G30-C124|G30-C125|G30-C126|G30-C127|G30-C128|G30-C129|G30-C130|G30-C233,原文为准；本地追溯标签非平台identity,veronica-blueprint-kernel-v1-revision-0036,ADR-BP03-001-R6,DECISIONS.md,1537,1547,"The existing BP03 Authorization Authority is the sole issuer of
+WorkOrderCapabilityGrant and AgentRunCapabilityGrant immutable versioned facts
+and their own current dispositions. This is an explicit allocation. BP01 owns
+only execution identity claims, topology and application; no consumer, Contract
+codec, read model or service host may mint a grant or infer its issuer from a
+chain name. The grant-authority key is BP03's grant domain plus the exact full
+applicable product lineage and WorkOrder identity, distinct from BP01's key.
+One logical WorkOrder-grant slot and a separate slot for each Run serialize their
+identity claims, absence/predecessor and parent comparisons, immutable revisions,
+current slots, idempotency dispositions and durable publication intents locally.
+Sibling grants cannot replace one another. Conflicting/multiple heads fail closed.","The existing BP03 Authorization Authority is the sole issuer of
+WorkOrderCapabilityGrant and AgentRunCapabilityGrant immutable versioned facts
+and their own current dispositions. This is an explicit allocation. BP01 owns
+only execution identity claims, topology and application; no consumer, Contract
+codec, read model or service host may mint a grant or infer its issuer from a
+chain name. The grant-authority key is BP03's grant domain plus the exact full
+applicable product lineage and WorkOrder identity, distinct from BP01's key.
+One logical WorkOrder-grant slot and a separate slot for each Run serialize their
+identity claims, absence/predecessor and parent comparisons, immutable revisions,
+current slots, idempotency dispositions and durable publication intents locally.
+Sibling grants cannot replace one another. Conflicting/multiple heads fail closed.",literal_equal,RG-W0001|RG-W0002|RG-W0003|RG-W0004|RG-W0020|RG-W0021|RG-W0022|RG-W0023|RG-W0024|RG-W0025|RG-W0026|RG-W0027|RG-W0028|RG-W0035|RG-W0036|RG-W0037|RG-W0038|RG-W0039|RG-W0046,,Current source定位不证明真实 issuer/current/合法读取或C3完成。
+G30-S080,veronica-blueprint-kernel-v1-revision-0030,DECISIONS.md,1430,1438,ADR-BP03-001-R2,normative,mapped,G30-O113|G30-O114|G30-O115|G30-O116|G30-O117|G30-O118|G30-O119|G30-O120|G30-O121|G30-O125|G30-O126|G30-O127|G30-O128|G30-O148|G30-O149|G30-O150,G30-C001|G30-C002|G30-C003|G30-C004|G30-C153|G30-C154|G30-C155|G30-C156|G30-C157|G30-C158|G30-C159|G30-C160|G30-C161|G30-C163,原文为准；本地追溯标签非平台identity,veronica-blueprint-kernel-v1-revision-0036,ADR-BP03-001-R6,DECISIONS.md,1549,1557,"Initial grants bind an authenticated immutable BP01 creation proposal with the
+exact planned identities, lineage, actor, admitted purpose, bounds and source
+command/comparisons. Preparation is no execution fact. The current admitted
+WorkOrder and original commercial inputs precede BP03's WorkOrder grant, then
+the root Run grant, then BP01's atomic WorkOrder/root create with both grant refs.
+For spawn the existing parent grant chain supports the parent-scoped OAD and
+planned child proposal; the child grant precedes BP01's child creation, never
+the other way around. A future child grant/instance is not an upstream input to
+its own spawn authorization. BP01 creates no BP03 fact, no capacity or grant.","Initial grants bind an authenticated immutable BP01 creation proposal with the
+exact planned identities, lineage, actor, admitted purpose, bounds and source
+command/comparisons. Preparation is no execution fact. The current admitted
+WorkOrder and original commercial inputs precede BP03's WorkOrder grant, then
+the root Run grant, then BP01's atomic WorkOrder/root create with both grant refs.
+For spawn the existing parent grant chain supports the parent-scoped OAD and
+planned child proposal; the child grant precedes BP01's child creation, never
+the other way around. A future child grant/instance is not an upstream input to
+its own spawn authorization. BP01 creates no BP03 fact, no capacity or grant.",literal_equal,RG-W0113|RG-W0114|RG-W0115|RG-W0116|RG-W0117|RG-W0118|RG-W0119|RG-W0120|RG-W0121|RG-W0125|RG-W0126|RG-W0127|RG-W0128|RG-W0148|RG-W0149|RG-W0150,,Current source定位不证明真实 issuer/current/合法读取或C3完成。
+G30-S081,veronica-blueprint-kernel-v1-revision-0030,DECISIONS.md,1440,1447,ADR-BP03-001-R2,normative,mapped,G30-O013|G30-O014|G30-O015|G30-O016|G30-O017|G30-O029|G30-O030|G30-O031|G30-O032|G30-O033|G30-O034|G30-O040|G30-O042|G30-O043|G30-O044|G30-O045|G30-O047|G30-O048|G30-O049|G30-O050|G30-O051|G30-O052|G30-O053|G30-O054|G30-O055|G30-O056|G30-O057|G30-O058|G30-O059|G30-O060|G30-O061|G30-O062|G30-O063|G30-O064|G30-O065|G30-O066|G30-O067|G30-O071|G30-O072|G30-O073|G30-O074|G30-O075|G30-O076|G30-O077|G30-O078|G30-O180|G30-O181|G30-O182|G30-O183|G30-O185|G30-O242|G30-O243|G30-O244|G30-O245|G30-O246|G30-O247|G30-O248,G30-C010|G30-C011|G30-C012|G30-C013|G30-C014|G30-C015|G30-C016|G30-C017|G30-C018|G30-C019|G30-C020|G30-C021|G30-C022|G30-C023|G30-C024|G30-C025|G30-C026|G30-C027|G30-C028|G30-C029|G30-C030|G30-C031|G30-C032|G30-C033|G30-C034|G30-C035|G30-C036|G30-C037|G30-C038|G30-C039|G30-C040|G30-C041|G30-C042|G30-C043|G30-C044|G30-C045|G30-C046|G30-C047|G30-C048|G30-C049|G30-C050|G30-C051|G30-C052|G30-C053|G30-C054|G30-C055|G30-C056|G30-C057|G30-C061|G30-C062|G30-C063|G30-C064|G30-C065|G30-C066|G30-C067|G30-C068|G30-C069|G30-C071|G30-C072|G30-C073|G30-C074|G30-C077|G30-C121|G30-C122|G30-C123|G30-C124|G30-C203|G30-C204|G30-C205|G30-C229|G30-C230|G30-C232|G30-C234|G30-C235|G30-C236|G30-C239|G30-C240|G30-C241|G30-C242|G30-C243|G30-C244|G30-C245|G30-C246|G30-C247|G30-C248|G30-C249|G30-C250,原文为准；本地追溯标签非平台identity,veronica-blueprint-kernel-v1-revision-0036,ADR-BP03-001-R6,DECISIONS.md,1559,1566,"Grant references bind the BP03 namespace owner, non-recycled identity, immutable
+revision and payload Digest; every member04 dimension and source is explicit.
+First issuance compares exact expected absence, successors compare the current
+grant predecessor and all required parent heads. Same-payload idempotent replay
+is historical only. New bounds cannot exceed either their prior grant or any
+current upstream bound. Changed proposal/target, competing initial claim,
+reordered lineage, stale parent or changed idempotency payload cannot borrow a
+positive grant. Existing-target successors prove their creation-bound lineage.","Grant references bind the BP03 namespace owner, non-recycled identity, immutable
+revision and payload Digest; every member04 dimension and source is explicit.
+First issuance compares exact expected absence, successors compare the current
+grant predecessor and all required parent heads. Same-payload idempotent replay
+is historical only. New bounds cannot exceed either their prior grant or any
+current upstream bound. Changed proposal/target, competing initial claim,
+reordered lineage, stale parent or changed idempotency payload cannot borrow a
+positive grant. Existing-target successors prove their creation-bound lineage.",literal_equal,RG-W0013|RG-W0014|RG-W0015|RG-W0016|RG-W0017|RG-W0029|RG-W0030|RG-W0031|RG-W0032|RG-W0033|RG-W0034|RG-W0040|RG-W0042|RG-W0043|RG-W0044|RG-W0045|RG-W0047|RG-W0048|RG-W0049|RG-W0050|RG-W0051|RG-W0052|RG-W0053|RG-W0054|RG-W0055|RG-W0056|RG-W0057|RG-W0058|RG-W0059|RG-W0060|RG-W0061|RG-W0062|RG-W0063|RG-W0064|RG-W0065|RG-W0066|RG-W0067|RG-W0071|RG-W0072|RG-W0073|RG-W0074|RG-W0075|RG-W0076|RG-W0077|RG-W0078|RG-W0180|RG-W0181|RG-W0182|RG-W0183|RG-W0185|RG-W0242|RG-W0243|RG-W0244|RG-W0245|RG-W0246|RG-W0247|RG-W0248,,Current source定位不证明真实 issuer/current/合法读取或C3完成。
+G30-S082,veronica-blueprint-kernel-v1-revision-0030,DECISIONS.md,1449,1454,ADR-BP03-001-R2,normative,mapped,G30-O168|G30-O169|G30-O170|G30-O171|G30-O172|G30-O173|G30-O174|G30-O175|G30-O176|G30-O177|G30-O178|G30-O179|G30-O186|G30-O189|G30-O190|G30-O191|G30-O259,G30-C005|G30-C006|G30-C007|G30-C198|G30-C199|G30-C200|G30-C201|G30-C202|G30-C206|G30-C207|G30-C208|G30-C237|G30-C238|G30-C291,原文为准；本地追溯标签非平台identity,veronica-blueprint-kernel-v1-revision-0036,ADR-BP03-001-R6,DECISIONS.md,1568,1573,"A planned grant proves no current WorkOrder/Run, ownership or business right.
+BP01 creation/spawn failure leaves an unfulfilled/orphan grant, never an active
+child or rollback of BP03 history. Only an exact retry meeting all original
+current predicates may apply. Activation/handoff/dispatch require the committed
+BP01 creation binding and independently current eligibility and authorization.
+Handoff never creates or widens a grant.","A planned grant proves no current WorkOrder/Run, ownership or business right.
+BP01 creation/spawn failure leaves an unfulfilled/orphan grant, never an active
+child or rollback of BP03 history. Only an exact retry meeting all original
+current predicates may apply. Activation/handoff/dispatch require the committed
+BP01 creation binding and independently current eligibility and authorization.
+Handoff never creates or widens a grant.",literal_equal,RG-W0168|RG-W0169|RG-W0170|RG-W0171|RG-W0172|RG-W0173|RG-W0174|RG-W0175|RG-W0176|RG-W0177|RG-W0178|RG-W0179|RG-W0186|RG-W0189|RG-W0190|RG-W0191|RG-W0259,,Current source定位不证明真实 issuer/current/合法读取或C3完成。
+G30-S083,veronica-blueprint-kernel-v1-revision-0030,DECISIONS.md,1456,1463,ADR-BP03-001-R2,normative,mapped,G30-O192|G30-O193|G30-O194|G30-O195|G30-O196|G30-O197|G30-O198|G30-O199|G30-O200|G30-O201|G30-O204|G30-O205|G30-O206|G30-O207|G30-O208|G30-O209|G30-O211|G30-O212|G30-O213|G30-O214|G30-O215|G30-O216|G30-O217|G30-O218|G30-O219|G30-O220,G30-C077|G30-C078|G30-C081|G30-C082|G30-C083|G30-C084|G30-C085|G30-C086|G30-C087|G30-C088|G30-C089|G30-C111|G30-C112|G30-C113|G30-C114|G30-C115|G30-C209|G30-C210|G30-C211|G30-C212|G30-C213|G30-C214|G30-C215|G30-C216|G30-C217|G30-C218|G30-C219|G30-C220|G30-C221|G30-C222|G30-C223|G30-C234|G30-C235|G30-C236,原文为准；本地追溯标签非平台identity,veronica-blueprint-kernel-v1-revision-0036,ADR-BP03-001-R6,DECISIONS.md,1575,1582,"The grant source is BP03's own committed history/per-grant current slots, read
+under its grant key with an exact committed cut, requested identities, ancestor
+heads and explicit restrictions/gaps. BusinessApplication issuer-current,
+projection/status, BP01 execution and other owners' sources remain independent.
+Parent/issuer revocation, supersession, expiry/exhaustion or unknown required
+input blocks new descendant/old-OAD consumption even if local child bytes stay
+unchanged. Parent reduction and child derivation serialize under the BP03 key;
+an earlier child commitment remains history, not a later exemption.","The grant source is BP03's own committed history/per-grant current slots, read
+under its grant key with an exact committed cut, requested identities, ancestor
+heads and explicit restrictions/gaps. BusinessApplication issuer-current,
+projection/status, BP01 execution and other owners' sources remain independent.
+Parent/issuer revocation, supersession, expiry/exhaustion or unknown required
+input blocks new descendant/old-OAD consumption even if local child bytes stay
+unchanged. Parent reduction and child derivation serialize under the BP03 key;
+an earlier child commitment remains history, not a later exemption.",literal_equal,RG-W0192|RG-W0193|RG-W0194|RG-W0195|RG-W0196|RG-W0197|RG-W0198|RG-W0199|RG-W0200|RG-W0201|RG-W0204|RG-W0205|RG-W0206|RG-W0207|RG-W0208|RG-W0209|RG-W0211|RG-W0212|RG-W0213|RG-W0214|RG-W0215|RG-W0216|RG-W0217|RG-W0218|RG-W0219|RG-W0220,,Current source定位不证明真实 issuer/current/合法读取或C3完成。
+G30-S084,veronica-blueprint-kernel-v1-revision-0030,DECISIONS.md,1465,1471,ADR-BP03-001-R2,normative,mapped,G30-O222|G30-O223|G30-O224|G30-O225|G30-O227|G30-O228|G30-O229|G30-O230|G30-O231|G30-O232|G30-O233|G30-O234|G30-O235|G30-O236,G30-C090|G30-C091|G30-C092|G30-C093|G30-C094|G30-C095|G30-C096|G30-C097|G30-C098|G30-C099|G30-C100|G30-C101|G30-C102|G30-C103,原文为准；本地追溯标签非平台identity,veronica-blueprint-kernel-v1-revision-0036,ADR-BP03-001-R6,DECISIONS.md,1584,1590,"A source read is knowledge at its cut, not a cross-owner transaction, one-use
+admission or physical fence. Consumers must prove current applicability at their
+actual accepted boundary; a read preceding a later revocation/creation/effect
+race cannot prove that ordering on its own. Unknown ordering stops new use.
+Grant derivation does not consume approval reservations, issue Credential grants,
+perform accounting or move execution state. The separate approval-use writer/key
+and atomic OAD use boundary remain unresolved by this allocation.","A source read is knowledge at its cut, not a cross-owner transaction, one-use
+admission or physical fence. Consumers must prove current applicability at their
+actual accepted boundary; a read preceding a later revocation/creation/effect
+race cannot prove that ordering on its own. Unknown ordering stops new use.
+Grant derivation does not consume approval reservations, issue Credential grants,
+perform accounting or move execution state. The separate approval-use writer/key
+and atomic OAD use boundary remain unresolved by this allocation.",literal_equal,RG-W0222|RG-W0223|RG-W0224|RG-W0225|RG-W0227|RG-W0228|RG-W0229|RG-W0230|RG-W0231|RG-W0232|RG-W0233|RG-W0234|RG-W0235|RG-W0236,,Current source定位不证明真实 issuer/current/合法读取或C3完成。
+G30-S085,veronica-blueprint-kernel-v1-revision-0030,DECISIONS.md,1473,1473,ADR-BP03-001-R2,metadata,metadata,,,结构/上下文定位，不新增运行fact,veronica-blueprint-kernel-v1-revision-0036,ADR-BP03-001-R6,DECISIONS.md,1712,1712,### Required fixtures,### Required fixtures,literal_equal,,,Current source定位不证明真实 issuer/current/合法读取或C3完成。
+G30-S086,veronica-blueprint-kernel-v1-revision-0030,DECISIONS.md,1475,1476,ADR-BP03-001-R2,metadata,metadata,,,结构/上下文定位，不新增运行fact,veronica-blueprint-kernel-v1-revision-0036,ADR-BP03-001-R6,DECISIONS.md,1714,1715,"| Case | Required result |
+|---|---|","| Case | Required result |
+|---|---|",literal_equal,,,Current source定位不证明真实 issuer/current/合法读取或C3完成。
+G30-S087,veronica-blueprint-kernel-v1-revision-0030,DECISIONS.md,1477,1477,ADR-BP03-001-R2,case_requirement,case_requirement,,G30-C106,原文为准；本地追溯标签非平台identity,veronica-blueprint-kernel-v1-revision-0036,ADR-BP03-001-R6,DECISIONS.md,1716,1716,"| Intent and Grant bind the same issuer, lineage, and current status | May yield one admission decision; only BP01 creates a WorkOrder after `admitted`. |","| Intent and Grant bind the same issuer, lineage, and current status | May yield one admission decision; only BP01 creates a WorkOrder after `admitted`. |",literal_equal,,,Current source定位不证明真实 issuer/current/合法读取或C3完成。
+G30-S088,veronica-blueprint-kernel-v1-revision-0030,DECISIONS.md,1478,1478,ADR-BP03-001-R2,case_requirement,case_requirement,,G30-C107|G30-C108|G30-C109|G30-C110,原文为准；本地追溯标签非平台identity,veronica-blueprint-kernel-v1-revision-0036,ADR-BP03-001-R6,DECISIONS.md,1717,1717,"| Intent issuer, ClientApplication, Tenant, or Principal conflicts with the Grant | Reject as cross-authority or cross-lineage. |","| Intent issuer, ClientApplication, Tenant, or Principal conflicts with the Grant | Reject as cross-authority or cross-lineage. |",literal_equal,,,Current source定位不证明真实 issuer/current/合法读取或C3完成。
+G30-S089,veronica-blueprint-kernel-v1-revision-0030,DECISIONS.md,1479,1479,ADR-BP03-001-R2,case_requirement,case_requirement,,G30-C089|G30-C111|G30-C112|G30-C113|G30-C114|G30-C115,原文为准；本地追溯标签非平台identity,veronica-blueprint-kernel-v1-revision-0036,ADR-BP03-001-R6,DECISIONS.md,1718,1718,"| Grant status is stale, revoked, superseded, missing, or unknown | Reject or remain unresolved; never admit or authorize. |","| Grant status is stale, revoked, superseded, missing, or unknown | Reject or remain unresolved; never admit or authorize. |",literal_equal,,,Current source定位不证明真实 issuer/current/合法读取或C3完成。
+G30-S090,veronica-blueprint-kernel-v1-revision-0030,DECISIONS.md,1480,1480,ADR-BP03-001-R2,case_requirement,case_requirement,,G30-C061|G30-C062|G30-C063|G30-C064|G30-C065|G30-C066|G30-C067|G30-C249|G30-C250,原文为准；本地追溯标签非平台identity,veronica-blueprint-kernel-v1-revision-0036,ADR-BP03-001-R6,DECISIONS.md,1719,1719,"| Child grant or operation widens scope, capability, target, purpose, source cut, time, or use count | Reject. |","| Child grant or operation widens scope, capability, target, purpose, source cut, time, or use count | Reject. |",literal_equal,,,Current source定位不证明真实 issuer/current/合法读取或C3完成。
+G30-S091,veronica-blueprint-kernel-v1-revision-0030,DECISIONS.md,1481,1481,ADR-BP03-001-R2,case_requirement,case_requirement,,G30-C116|G30-C261|G30-C262|G30-C263|G30-C264|G30-C265|G30-C266|G30-C267|G30-C268|G30-C269|G30-C270|G30-C271|G30-C272|G30-C273|G30-C274|G30-C275|G30-C276,原文为准；本地追溯标签非平台identity,veronica-blueprint-kernel-v1-revision-0036,ADR-BP03-001-R6,DECISIONS.md,1720,1720,| Historical authorization or content/observation asks for a privileged side effect | It supplies no current authority. |,| Historical authorization or content/observation asks for a privileged side effect | It supplies no current authority. |,literal_equal,,,Current source定位不证明真实 issuer/current/合法读取或C3完成。
+G30-S092,veronica-blueprint-kernel-v1-revision-0030,DECISIONS.md,1482,1482,ADR-BP03-001-R2,case_requirement,case_requirement,,G30-C069|G30-C070,原文为准；本地追溯标签非平台identity,veronica-blueprint-kernel-v1-revision-0036,ADR-BP03-001-R6,DECISIONS.md,1721,1721,| Same idempotency identity carries a different payload | Reject as conflict. |,| Same idempotency identity carries a different payload | Reject as conflict. |,literal_equal,,,Current source定位不证明真实 issuer/current/合法读取或C3完成。
+G30-S093,veronica-blueprint-kernel-v1-revision-0030,DECISIONS.md,1483,1483,ADR-BP03-001-R2,case_requirement,case_requirement,,G30-C001|G30-C002,原文为准；本地追溯标签非平台identity,veronica-blueprint-kernel-v1-revision-0036,ADR-BP03-001-R6,DECISIONS.md,1722,1722,| Planned root grants are issued before BP01 create without a future-instance dependency | BP03 owns the grants; only BP01 creates WorkOrder/root with the exact references. |,| Planned root grants are issued before BP01 create without a future-instance dependency | BP03 owns the grants; only BP01 creates WorkOrder/root with the exact references. |,literal_equal,,,Current source定位不证明真实 issuer/current/合法读取或C3完成。
+G30-S094,veronica-blueprint-kernel-v1-revision-0030,DECISIONS.md,1484,1484,ADR-BP03-001-R2,case_requirement,case_requirement,,G30-C003|G30-C004,原文为准；本地追溯标签非平台identity,veronica-blueprint-kernel-v1-revision-0036,ADR-BP03-001-R6,DECISIONS.md,1723,1723,| Parent-scoped spawn plus contracted planned-child grant | No dependence on a future child grant/instance for the parent OAD; BP01 alone creates the child. |,| Parent-scoped spawn plus contracted planned-child grant | No dependence on a future child grant/instance for the parent OAD; BP01 alone creates the child. |,literal_equal,,,Current source定位不证明真实 issuer/current/合法读取或C3完成。
+G30-S095,veronica-blueprint-kernel-v1-revision-0030,DECISIONS.md,1485,1485,ADR-BP03-001-R2,case_requirement,case_requirement,,G30-C005|G30-C006|G30-C007,原文为准；本地追溯标签非平台identity,veronica-blueprint-kernel-v1-revision-0036,ADR-BP03-001-R6,DECISIONS.md,1724,1724,"| Failed/unknown creation or mismatched proposal with matching grant bytes | No instance, activation, handoff, dispatch or retargeted use. |","| Failed/unknown creation or mismatched proposal with matching grant bytes | No instance, activation, handoff, dispatch or retargeted use. |",literal_equal,,,Current source定位不证明真实 issuer/current/合法读取或C3完成。
+G30-S096,veronica-blueprint-kernel-v1-revision-0030,DECISIONS.md,1486,1486,ADR-BP03-001-R2,case_requirement,case_requirement,,G30-C008|G30-C009|G30-C071|G30-C072|G30-C073|G30-C074|G30-C075|G30-C077|G30-C078|G30-C079|G30-C080,原文为准；本地追溯标签非平台identity,veronica-blueprint-kernel-v1-revision-0036,ADR-BP03-001-R6,DECISIONS.md,1725,1725,"| Concurrent sibling derivation, parent restriction or competing current claims | Separate per-grant slots; stale parent/current fails, no second head or restored rights. |","| Concurrent sibling derivation, parent restriction or competing current claims | Separate per-grant slots; stale parent/current fails, no second head or restored rights. |",literal_equal,,,Current source定位不证明真实 issuer/current/合法读取或C3完成。
+G30-S097,veronica-blueprint-kernel-v1-revision-0030,DECISIONS.md,1487,1487,ADR-BP03-001-R2,case_requirement,case_requirement,,G30-C081|G30-C082|G30-C083|G30-C084|G30-C085|G30-C086|G30-C087|G30-C088|G30-C089,原文为准；本地追溯标签非平台identity,veronica-blueprint-kernel-v1-revision-0036,ADR-BP03-001-R6,DECISIONS.md,1726,1726,| Child/old-OAD unchanged but any current ancestor or commercial source is invalid | New consumption stops; historical facts remain unchanged. |,| Child/old-OAD unchanged but any current ancestor or commercial source is invalid | New consumption stops; historical facts remain unchanged. |,literal_equal,,,Current source定位不证明真实 issuer/current/合法读取或C3完成。
+G30-S098,veronica-blueprint-kernel-v1-revision-0030,DECISIONS.md,1488,1488,ADR-BP03-001-R2,case_requirement,case_requirement,,G30-C090|G30-C091|G30-C092|G30-C093|G30-C094|G30-C095|G30-C096|G30-C097|G30-C105,原文为准；本地追溯标签非平台identity,veronica-blueprint-kernel-v1-revision-0036,ADR-BP03-001-R6,DECISIONS.md,1727,1727,"| Current-read cut alone is used as cross-owner boundary proof, physical fence or formal acceptance | Reject the proof or maturity substitution; missing ordering stays unresolved. |","| Current-read cut alone is used as cross-owner boundary proof, physical fence or formal acceptance | Reject the proof or maturity substitution; missing ordering stays unresolved. |",literal_equal,,,Current source定位不证明真实 issuer/current/合法读取或C3完成。
+G30-S099,veronica-blueprint-kernel-v1-revision-0030,DECISIONS.md,1490,1490,ADR-BP03-001-R2,metadata,metadata,,,结构/上下文定位，不新增运行fact,veronica-blueprint-kernel-v1-revision-0036,ADR-BP03-001-R6,DECISIONS.md,1737,1737,### Consequences,### Consequences,literal_equal,,,Current source定位不证明真实 issuer/current/合法读取或C3完成。
+G30-S100,veronica-blueprint-kernel-v1-revision-0030,DECISIONS.md,1492,1493,ADR-BP03-001-R2,normative,mapped,G30-O231|G30-O232|G30-O233|G30-O234|G30-O235,G30-C098|G30-C099|G30-C100|G30-C101|G30-C102,原文为准；本地追溯标签非平台identity,veronica-blueprint-kernel-v1-revision-0036,ADR-BP03-001-R6,DECISIONS.md,1739,1740,"- Commercial authority, admission, execution transition, operation authorization,
+  capacity, dispatch, and accounting remain separate.","- Commercial authority, admission, execution transition, operation authorization,
+  capacity, dispatch, and accounting remain separate.",literal_equal,RG-W0231|RG-W0232|RG-W0233|RG-W0234|RG-W0235,,Current source定位不证明真实 issuer/current/合法读取或C3完成。
+G30-S101,veronica-blueprint-kernel-v1-revision-0030,DECISIONS.md,1494,1495,ADR-BP03-001-R2,normative,mapped,G30-O238,G30-C224,原文为准；本地追溯标签非平台identity,veronica-blueprint-kernel-v1-revision-0036,ADR-BP03-001-R6,DECISIONS.md,1741,1742,"- Later BP03 slices may supply additional exact predicates without becoming
+  admission or execution writers.","- Later BP03 slices may supply additional exact predicates without becoming
+  admission or execution writers.",literal_equal,RG-W0238,,Current source定位不证明真实 issuer/current/合法读取或C3完成。
+G30-S102,veronica-blueprint-kernel-v1-revision-0030,DECISIONS.md,1496,1496,ADR-BP03-001-R2,metadata,metadata,,,结构/上下文定位，不新增运行fact,veronica-blueprint-kernel-v1-revision-0036,ADR-BP03-001-R6,DECISIONS.md,1743,1743,<!-- ADR-CANONICAL-END:ADR-BP03-001-R6 -->,<!-- ADR-CANONICAL-END:ADR-BP03-001-R2 -->,blueprint_revision_or_current_edit,,,Current source定位不证明真实 issuer/current/合法读取或C3完成。

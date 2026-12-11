@@ -1,0 +1,480 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "urn:veronica:source-input:witness-branch-design:r36-v1",
+  "$defs": {
+    "Identity": {
+      "type": "object",
+      "properties": {
+        "space": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 200
+        },
+        "namespace_owner": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 200
+        },
+        "local_identity": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 200
+        }
+      },
+      "required": [
+        "space",
+        "namespace_owner",
+        "local_identity"
+      ],
+      "additionalProperties": false
+    },
+    "VersionIdentity": {
+      "type": "object",
+      "properties": {
+        "space": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 200
+        },
+        "namespace_owner": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 200
+        },
+        "local_identity": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 200
+        },
+        "revision": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 200
+        }
+      },
+      "required": [
+        "space",
+        "namespace_owner",
+        "local_identity",
+        "revision"
+      ],
+      "additionalProperties": false
+    },
+    "Ref": {
+      "type": "object",
+      "properties": {
+        "type": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 200
+        },
+        "issuer": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 200
+        },
+        "identity": {
+          "$ref": "#/$defs/VersionIdentity"
+        },
+        "digest": {
+          "type": "string",
+          "pattern": "^sha256:[0-9a-f]{64}$"
+        }
+      },
+      "required": [
+        "type",
+        "issuer",
+        "identity",
+        "digest"
+      ],
+      "additionalProperties": false
+    },
+    "ContractRef": {
+      "type": "object",
+      "properties": {
+        "type": {
+          "const": "ContractRevision"
+        },
+        "issuer": {
+          "const": "Contract revision authority"
+        },
+        "identity": {
+          "$ref": "#/$defs/VersionIdentity"
+        },
+        "digest": {
+          "type": "string",
+          "pattern": "^sha256:[0-9a-f]{64}$"
+        }
+      },
+      "required": [
+        "type",
+        "issuer",
+        "identity",
+        "digest"
+      ],
+      "additionalProperties": false
+    },
+    "Definition": {
+      "type": "object",
+      "properties": {
+        "contract": {
+          "$ref": "#/$defs/ContractRef"
+        },
+        "member": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 200
+        },
+        "digest": {
+          "type": "string",
+          "pattern": "^sha256:[0-9a-f]{64}$"
+        }
+      },
+      "required": [
+        "contract",
+        "member",
+        "digest"
+      ],
+      "additionalProperties": false
+    },
+    "Subject": {
+      "oneOf": [
+        {
+          "type": "object",
+          "properties": {
+            "mode": {
+              "const": "planned"
+            },
+            "identity": {
+              "$ref": "#/$defs/Identity"
+            }
+          },
+          "required": [
+            "mode",
+            "identity"
+          ],
+          "additionalProperties": false
+        },
+        {
+          "type": "object",
+          "properties": {
+            "mode": {
+              "const": "existing"
+            },
+            "reference": {
+              "$ref": "#/$defs/Ref"
+            }
+          },
+          "required": [
+            "mode",
+            "reference"
+          ],
+          "additionalProperties": false
+        }
+      ]
+    },
+    "Blueprint": {
+      "type": "object",
+      "properties": {
+        "revision": {
+          "const": "veronica-blueprint-kernel-v1-revision-0036"
+        },
+        "digest": {
+          "const": "sha256:b5124a9739a55a8a3ed8ee3afd640078c51943e1061f8b1fd2967cd4ca3097a0"
+        },
+        "witness_adr": {
+          "type": "object",
+          "properties": {
+            "identity": {
+              "const": "ADR-BP05-001-R2"
+            },
+            "digest": {
+              "const": "sha256:b2e2375cc21ff2d0b0bcdf035e58b5ae62571635db440f7568b5c0eeb0a630a1"
+            }
+          },
+          "required": [
+            "identity",
+            "digest"
+          ],
+          "additionalProperties": false
+        }
+      },
+      "required": [
+        "revision",
+        "digest",
+        "witness_adr"
+      ],
+      "additionalProperties": false
+    },
+    "Observation": {
+      "type": "object",
+      "properties": {
+        "owner": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 200
+        },
+        "boundary": {
+          "$ref": "#/$defs/Definition"
+        },
+        "subject": {
+          "$ref": "#/$defs/Subject"
+        },
+        "id": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 200
+        },
+        "kind": {
+          "enum": [
+            "authoritative",
+            "recording",
+            "telemetry"
+          ]
+        },
+        "interface": {
+          "$ref": "#/$defs/Definition"
+        },
+        "source_definition": {
+          "$ref": "#/$defs/Definition"
+        }
+      },
+      "required": [
+        "owner",
+        "boundary",
+        "subject",
+        "id",
+        "kind",
+        "interface",
+        "source_definition"
+      ],
+      "additionalProperties": false
+    },
+    "Outcome": {
+      "type": "object",
+      "properties": {
+        "owner": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 200
+        },
+        "boundary": {
+          "$ref": "#/$defs/Definition"
+        },
+        "subject": {
+          "$ref": "#/$defs/Subject"
+        },
+        "id": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 200
+        },
+        "observation": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 200
+        },
+        "definition": {
+          "$ref": "#/$defs/Definition"
+        },
+        "value": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 200
+        }
+      },
+      "required": [
+        "owner",
+        "boundary",
+        "subject",
+        "id",
+        "observation",
+        "definition",
+        "value"
+      ],
+      "additionalProperties": false
+    },
+    "Effect": {
+      "type": "object",
+      "properties": {
+        "owner": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 200
+        },
+        "boundary": {
+          "$ref": "#/$defs/Definition"
+        },
+        "subject": {
+          "$ref": "#/$defs/Subject"
+        },
+        "id": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 200
+        },
+        "observation": {
+          "oneOf": [
+            {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 200
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "definition": {
+          "$ref": "#/$defs/Definition"
+        }
+      },
+      "required": [
+        "owner",
+        "boundary",
+        "subject",
+        "id",
+        "observation",
+        "definition"
+      ],
+      "additionalProperties": false
+    },
+    "BranchDesign": {
+      "type": "object",
+      "properties": {
+        "encoding": {
+          "const": "veronica-witness-branch-design-r36-jcs-v1"
+        },
+        "issuer": {
+          "const": "BP05 Witness Scenario Authority"
+        },
+        "scenario_identity": {
+          "type": "object",
+          "properties": {
+            "space": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 200
+            },
+            "namespace_owner": {
+              "const": "BP05 Witness Scenario Authority"
+            },
+            "local_identity": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 200
+            },
+            "revision": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 200
+            }
+          },
+          "required": [
+            "space",
+            "namespace_owner",
+            "local_identity",
+            "revision"
+          ],
+          "additionalProperties": false
+        },
+        "branch_identity": {
+          "$ref": "#/$defs/Identity"
+        },
+        "fixture": {
+          "$ref": "#/$defs/Ref"
+        },
+        "contract": {
+          "$ref": "#/$defs/ContractRef"
+        },
+        "blueprint": {
+          "$ref": "#/$defs/Blueprint"
+        },
+        "obligations": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/Definition"
+          },
+          "minItems": 1,
+          "maxItems": 16
+        },
+        "mode": {
+          "enum": [
+            "positive",
+            "negative",
+            "fault"
+          ]
+        },
+        "observations": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/Observation"
+          },
+          "minItems": 1,
+          "maxItems": 16
+        },
+        "expected_outcomes": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/Outcome"
+          },
+          "minItems": 1,
+          "maxItems": 16
+        },
+        "allowed_unresolved": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/Outcome"
+          },
+          "minItems": 0,
+          "maxItems": 16
+        },
+        "prohibited_effects": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/Effect"
+          },
+          "minItems": 0,
+          "maxItems": 16
+        }
+      },
+      "required": [
+        "encoding",
+        "issuer",
+        "scenario_identity",
+        "branch_identity",
+        "fixture",
+        "contract",
+        "blueprint",
+        "obligations",
+        "mode",
+        "observations",
+        "expected_outcomes",
+        "allowed_unresolved",
+        "prohibited_effects"
+      ],
+      "additionalProperties": false
+    },
+    "Expectation": {
+      "type": "object",
+      "properties": {
+        "encoding": {
+          "const": "veronica-witness-branch-expectation-r36-jcs-v1"
+        },
+        "design_digest": {
+          "type": "string",
+          "pattern": "^sha256:[0-9a-f]{64}$"
+        },
+        "design": {
+          "$ref": "#/$defs/BranchDesign"
+        }
+      },
+      "required": [
+        "encoding",
+        "design_digest",
+        "design"
+      ],
+      "additionalProperties": false
+    }
+  }
+}

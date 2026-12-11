@@ -1,8 +1,33 @@
 # C2 原r29基线、r30 Grant与r31 OAD有限增量
 
+[CT479 r36 ContractArtifactGate 输入、证据与消费追溯](R36_CONTRACT_ARTIFACT_GATE_TRACE.md)
+`accepted`（有限 C2）。核同版主题、定义、适用性、证据、实际结果和下游消费。
+
+[CT478 r36 支持承诺、正式部署与生产批准追溯](R36_KERNEL_FREEZE_TRACE.md#ct478-支持承诺正式部署与生产批准)
+`accepted`（有限 C2）。连接 member12 的支持承诺、正式激活、部署就绪及生产批准。
+
+[CT477 r36 Kernel 冻结前置、决定与公共激活追溯](R36_KERNEL_FREEZE_TRACE.md)
+`accepted`（有限 C2）。按 member12 精确区分八个前置、Gate 评估、独立决定和公共激活。
+
+[CT325 BP01其余原父](R36_BP01_REMAINING.md)已接受793父/793工作/150来源和12条件guard
+有限C2，10文档拒绝/有限无Git及修正独立双审各0/0/0，两组P2闭；与CT309/Memory只组成原1105父的当前有限处置，不升全域/C3。
+所有原case未执行、C3 open；原source/current/实际producer/物理持久化及运行仍待。
+
+[CT309当前执行/控制/Recovery处置](R36_EXECUTION_DISPOSITION.md)已接受有限C2，
+297原父/309工作/127来源及[四域条件传递](R36_EXECUTION_IMPACT.md)通过定向文档核查，
+最终精确独立双审各0/0/0，两P2闭；原case未执行/C3 open，有限无Git不等完整Contract。
+原表/机器与全域退出保持；其它808父/强制C3和真实source/current/运行前置仍开放。
+
+[CT324三域同树接入](R36_C2_INTEGRATION.md)已把原Provider/OAD-use/Scenario有限C2
+的20资产原样纳入当前内容树；原case未执行/C3 open与后继有限C3子覆盖分开。
+不做PR合并、不宣全域完成；CT309现已更新完整r36输入/条件传递并恢复，强制C3和全域退出继续。
+
+[CT317](R36_SCENARIO_SELECTION.md)新增独立r36有限C3 exact selection/whole bytes/known claim关系；不改旧32CSV/原父预期，不把局部case子覆盖标完整S1–S20。真实source/native闭包/读权/时限/事务和全域退出仍待，当前/noGit各29项内容测试与独立双审各0/0/0已闭。
+
 [CT313 r36 Memory当前处置](R36_MEMORY_DISPOSITION.md)已接受有限C2：15父、
 50工作/48精确源、149direct415context源边核对通过，独立双审各0/0/0，原16列不改。
-owner已明不等C3闭合；全部case未执行，Provider/OAD/Scenario迁移及CT309传递核查仍待。
+owner已明不等C3闭合；全部case未执行，Provider/OAD/Scenario有限C2现已同树接入；
+强制C3、其余父迁移仍待，CT309有限传递核查/实体见当前页首。
 
 
 [CT312完整r36 C1改选](../CT312_R36_CONTRACT_INPUT_SELECTION.md)已完成定向验证与独立双审，作为C1设计改选交付接受。
@@ -13,7 +38,8 @@ r34全部父义务、32原CSV和各有限处置仍保原输入/证据范围，�
 和Scenario四项架构方向，相关C2/C3迁移尚待完成，不能再当缺owner决定或自动闭合。
 C2/C3持续目标仍in_progress，原退出条件不缩减；真实source/current/独立信任/
 合法读、物理事务、OS/kernel/资源硬界及运行/Gate前置未闭，安装执行关闭。
-下一片迁相关C2/C3并在恢复CT309前核r36传递影响；不累计局部通过当全域完成。
+相关有限C2现按CT324同树接入；CT309已先更新r36输入/条件传递并恢复，继续强制C3，
+不累计局部通过当全域完成。
 
 [CT300 Core原528父](R34_AUTHORIZATION_CORE_DISPOSITION.md)分38新29scoped工作，615direct/
 104context与227源/95补充父；Grant已明owner-key、原use缺口和实际carrier/phase各分。
@@ -298,19 +324,19 @@ typed operation允许关系及完整禁边差集的要求；不能将这些不�
 |---|---|---|
 | BP01 member02／10ADR | 本片248单位已人工分解，1,105追溯行已接受（仅本片） | 本片review已完成；每行后继仍须按C3/C4/C5/C6或BP01阻塞处理 |
 | BP00及包metadata | 本片796单位已接受：579映射、177metadata、40context；1,093追溯行，精确独立双审各0/0/0 | 基础／owner／Tier／identity／canonicalization／历史适用性细化；C3–C7仍待兑现 |
-| BP02 member03/09／11ADR | 本片395单位已接受：222 mapped、161 metadata、12 context；996追溯行含130待执行case要求，修正精确双审各0/0/0 | 旧表保原3项producer缺口；r36已明Provider writer/无环role，原父/新义务及C3–C7迁移仍未闭 |
+| BP02 member03/09／11ADR | CT141/CT144 的旧基线为395 source unit与996追溯行。CT356 已为扣除CT314 48父后的948父建立当前 source、owner、phase、work、guard与双向关系，行仍 open/not_executed | 旧3项Provider producer缺口、真实 source/current、C3规范边和C4–C7迁移仍未闭 |
 | BP03基础 member04／4ADR | 本片220单位已接受：146 mapped、69 metadata、5 context；528追溯行含54待执行case要求，修正精确双审各0/0/0 | 旧表保4阻塞行；r36已明OAD/use共同allocation key，原父/新增义务和四source的C3关系/真实证明仍待 |
 | BP03R1 member05／3ADR | 181单位已接受：129 mapped、51 metadata、1 context；579追溯行含28待执行case要求，修正精确双审各0/0/0 | 三个producer/source及shared carrier因果适用性待C3核，不补owner或未来决定 |
 | BP03R2 member06／4ADR | 148单位已接受：95 mapped、51 metadata、2 context；680追溯行含37待执行case要求，修正精确双审各0/0/0 | 四producer/source、profile/物理coverage来源及首发/阶段适用性待C3核，不补writer或未来输出 |
 | BP03R3 member07／4ADR | 243单位已接受：174 mapped、62 metadata、7 context；890行含30待执行case，修正版精确双审各0/0/0 | 九producer/source、四source proof与一phase DAG待C3核，不补issuer或未来输出 |
-| BP04 member08／11ADR | 342单位已接受：192 mapped、135 metadata、15 context；818行含66未执行case（56领域／10非平台实验），修正版精确双审各0/0/0 | 4来源映射、8source proof、5阶段适用性待C3核，物理write前置保持 |
+| BP04 member08／11ADR | CT149 的 r29 基线为342单位与818行。CT355 已按 r36 当前源建立342单位、818父、七组 guard 和双向 source/work/parent 关系。818行仍 `c3_status=open`、`case_status=not_executed` | 4来源映射、8source proof、5阶段适用性、真实 source/current 与物理 write 前置待C3核 |
 | BP05 member10/11/12／4ADR | 240单位已处置：161 mapped、75 metadata、4 context；860行含153未执行case要求，精确实质双审各0/0/0 | 4来源映射、8source proof、7阶段适用性待C3核；九subject／十三Gate／八freeze前置不混同 |
 
 全2,813源审阅单位已有处置，源待分解0；这只完成防漏导航与来源关联，不能按行数
 推唯一规范义务总量、功能进度或语义闭包。BP05本片已接受；C2整体／U2保持in_progress／
 未关闭；r36已明Memory6、Provider3与approval-use原子owner/key，须迁原父/新增义务及规范边。其余各域
 source/proof/phase待C3核：已有源可证明的规范化，需新增架构含义则返原Blueprint。
-下一独立计划按r36迁五R2受影响C2/C3，核传递影响后恢复CT309；C4–C7另兑现，不再追加无据源分区或局部模型。
+CT355 已完成 BP04 当前父语义路由，CT356 正在完成 BP02 余948父。后续按 r36 迁移 BP00 余876父及早期域传递影响，随后恢复其它 C3 工作；C4–C7另兑现，不再追加无据源分区或局部模型。
 以下旧分区段落保留各自交付范围与当时后继，当前全域状态以本节和收口板为准。
 
 ## 表与双向读取
@@ -443,9 +469,11 @@ case、组件、Conformance、Gate、真实Witness、生产与性能本片均未
 
 ## BP04 可靠性、运维与受保护实际执行边界
 
-本片342源单位＝member08 97＋11ADR 245（依序24/23/24/23/24/23/23/23/24/12/22），
-192 mapped／135 metadata／15 context；818追溯行含66未执行case（56领域／10非平台实验），修正版精确双审各0/0/0。
-仅C2逐源分解，case/组件/Conformance/Gate/真实派发/性能均未执行，未提升平台成熟度。
+CT149 的 r29 基线为342源单位＝member08 97＋11ADR 245及818追溯行。CT355 已按
+r36 当前 source 重定位这342单位，建立818父的逐行 current owner、phase、consumer、
+direct/context 双向关系和七组 guard。当前818行仍全部 `c3_status=open`、
+`case_status=not_executed`，所以仅完成本片 C2 路由，case/组件/Conformance/Gate/
+真实派发/性能均未执行，未提升平台成熟度。
 
 append-only按原identity/Digest/幂等保不可变历史，samepayload重放同fact、异payload
 冲突；不能原地改有利结果。仅原源versioned carrier首发absence、后继exact前驱/

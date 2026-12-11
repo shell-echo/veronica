@@ -1,9 +1,1285 @@
 # Veronica 项目状态
 
+## 项目进度表
+
+**总目标进行中**。交付可复现构建、可运行、可部署、可验收的 Veronica 平台。
+当前里程碑为 accepted r36 的全域 C2 原子追溯和 C3 强制机器关系。
+最近更新：2026-12-11 17:28 Asia/Shanghai。已完成 [CT614](plans/CT614_B04_EXECUTION_CONTINUATION_AND_WORKSPACE_BRIDGE_CORE.md) 验收（阶段 C/D `partial → core` 全仓零残余收口与 C6 全量基线刷新，非正式 Gate/冻结声明：补齐全仓最后 10 项 B04 `partial`，达成 110 项旧候选 **`101 core / 0 partial / 0 pending / 7 reference_only / 2 excluded`** 全域 C4 零 `partial`；双版 Python 全绿，独立终审 **0/0/0**；核准工具链刷新全 31 包同版本 C6 Conformance 至 **31/31 `passed` / 1,355/1,355 全绿 / 0 失败 / 0 阻塞**）。至此全部本地契约实现与原型工程面已清零技术阻断，剩余均为需仓库所有者授权与真实目标环境执行的正式 Gate（C7 `ContractArtifactGate`、`ApplicationDependencyLockGate`、`DeploymentQualificationGate`、`ProductionApproval`）。
+状态以各切片的提交与验收为准，分支推送后可在 GitHub 查看。每次切片验收时同步本表和下方切片入口。
+
+| 状态 | 阶段或交付物 | 已有证据 | 下一验收点 |
+|---|---|---|---|
+| 已完成 | Blueprint r36 | 完整包含 15 个规范成员、60 项有效 ADR，接受记录已核定。 | 以该 [accepted 输入](plans/contract_foundation/R36_BLUEPRINT_ACCEPTANCE.md) 锁定下游组合。 |
+| 已完成 | C1 Contract 输入选择 | 声明面、r36 输入和 110 项候选处置已核定。 | 将候选按适用语义推进到实现、归并和发行。[声明面](plans/contract_foundation/CONTRACT_DECLARATION.md) · [候选处置](plans/contract_foundation/CANDIDATE_DISPOSITION.md) |
+| 已完成 | 原父登记 | 8,600/8,600 原父已有处置及 C3 矩阵行。69 个原矩阵切片已接受。原父仍为 `open`，原案例为 `not_executed`。 | 按每行实际覆盖等级推进补证和验收。[原子追溯基线](plans/contract_foundation/ATOMIC_TRACE.md) |
+| 已完成 | 最近验收切片 | CT614 补齐全仓最后 10 项 B04 `partial`（`execution_lifecycle_r36/continuation_bridge.py` + `workspace_writer_r36/execution_bridge.py`），达成全仓 C4 **`101 core / 0 partial / 0 pending`**（B00–B20 全域零 `partial`），独立终审 **0/0/0**，并刷新全 31 包 C6 基线至 **31/31 `passed`（1,355/1,355 全绿）**。 | 进入需仓库所有者审定/授权的正式 C7 `ContractArtifactGate`、`ApplicationDependencyLockGate`、真实目标环境运行证据采集与 PR #123 合并决策。[CT614](plans/CT614_B04_EXECUTION_CONTINUATION_AND_WORKSPACE_BRIDGE_CORE.md) · [C6/C7 基线](plans/contract_foundation/R36_C6_C7_PREFLIGHT_BASELINE.md) |
+| 已完成 | 独立审查问题修复（P1/P2 归零） | CT564–CT568 全部验收并推送（关闭 F-03、F-04、F-05 全量、F-06、F-08、F-09、F-10、F-11；原 F-01/F-02/F-07 实证为刻意契约；F-12 结构重构债记入 C4 归并跟踪）。 | 保持回归基线稳定，正式推进新切片 CT569（BP04 受保护发布与 BP02 消费）。 |
+| 正在做 | C2 全域原子追溯 | CT576 已完成 15 成员 8,113 非空行 / 60 ADR 全量机器双向复算、125 条差集清零（0 未路由）与 5 项 R1→R2 传递影响核验。 | 保留 8,600 原父 `open` 口径，待 G7/G8 剩余边与 C4/C5 契约闭包收敛后共同关闭 U2。[C2 全域收口报告](plans/contract_foundation/R36_C2_FULL_DOMAIN_CLOSEOUT_AUDIT.md) |
+| 正在做 | C3 强制机器关系 | 已完成 CT569（BP04 发布与 BP02 消费）及阶段 A 全部 5 片：CT571（F01 执行生命周期）、CT572（F04 技术用量/Budget/Settlement）、CT573（F07 资源清理）、CT574（BP03 两级 Grant）、CT575（Artifact 扫描与资格）；首个业务闭环 4 项高危 C3 空白（G1/G3/G5/G6）已全部关闭。 | 进入阶段 B（C2 全域双向收口、G7/G8 剩余边）与阶段 C（C4 统一 Python 基线、共享 SQLite 层与 110 候选归并）。[来源接口](plans/contract_foundation/SOURCE_INPUTS.md) |
+| 未完成 | 正式 Contract 与验收结果 | 已有范围受限的候选、证据验证及引用检查。 | 形成同一最终版本的完整机器可执行 Contract 和 Conformance，并获得正式 ContractArtifactGate 结果。[阶段退出条件](plans/contract_foundation/CONTRACT_CLOSEOUT.md#固定剩余工作包与退出条件) |
+| 未完成 | 目标环境的运行证据 | 本地事务及复验覆盖各自样例。 | 验证真实来源认证与当前性、合法读、跨 owner 消费、持久化、实际效果与 fencing、故障恢复。 |
+| 已规划 | C4–C7 交付顺序 | 收口板已定义范围、依赖和验收条件。 | C4 选定及迁移当前实现，C5 锁定完整成员，C6 运行同版 Conformance，C7 按授权执行实际 Gate。[收口板](plans/contract_foundation/CONTRACT_CLOSEOUT.md#固定剩余工作包与退出条件) |
+| 已规划 | Application 与首个业务闭环 | 已定义依赖锁、组件基线、平台集成和首个场景的八项验收。 | 消费有效的 ContractArtifactGate 通过结果，验依赖闭包和可复现构建，再完成真实环境中的业务、持久化及恢复闭环。[首个场景](plans/contract_foundation/CONTRACT_CLOSEOUT.md#首个可运行闭环的固定功能靶子) |
+| 已规划 | Kernel freeze 至生产就绪 | 冻结前置、正式激活、部署资格、Evaluation、生产就绪及批准已有追溯。 | 完成适用的可靠性、安全、兼容及八个冻结前置和独立决定，再完成适用的正式准入、部署资格、Evaluation、生产就绪。生产批准由授权负责人执行。[后继路线](docs/ROADMAP.md#后继交付阶段) |
+
+[完整候选资产盘点](plans/contract_foundation/CANDIDATE_SCOPE_MAP.md) · [计划索引](plans/README.md)
+
+### 原 C3 矩阵登记明细
+
+按 13 张原 obligations 表的 `obligation_id` 和 CT368–CT436 的 69 张矩阵
+实际 `parent` 列核对。8,616 条矩阵记录对应 8,600 个唯一父，16 个重复父的
+登记等级一致，缺失与额外父均为 0。
+
+| 原 obligations 表 | 唯一父 | encoded | partial | out |
+|---|---:|---:|---:|---:|
+| BP00 | 1,093 | 0 | 592 | 501 |
+| BP01 | 1,105 | 0 | 319 | 786 |
+| BP02 | 996 | 20 | 112 | 864 |
+| BP03 Core | 528 | 0 | 4 | 524 |
+| BP03 R1 | 579 | 0 | 1 | 578 |
+| BP03 R2 | 680 | 0 | 0 | 680 |
+| BP03 R3 | 890 | 0 | 1 | 889 |
+| BP04 | 818 | 0 | 0 | 818 |
+| BP05 | 860 | 0 | 5 | 855 |
+| r30 Grant | 268 | 36 | 55 | 177 |
+| r31 OAD | 379 | 0 | 0 | 379 |
+| r33 Provisioning | 190 | 61 | 43 | 86 |
+| r34 Installation | 214 | 47 | 118 | 49 |
+| **合计** | **8,600** | **164** | **1,250** | **7,186** |
+
+数据口径为原 reference-model 矩阵的登记等级。CT437 起的后续原子追溯、局部实现
+及验证另见各切片，原 C3 父全部仍为 `open`，案例为 `not_executed`。
+原表索引见[父处置盘点](plans/contract_foundation/traceability/r36_parent_disposition_inventory.csv)。
+
+## 交接摘要（2026-11-30，供跨机续作）
+
+- **C2 原父处置** 8,600/8,600 原父已有逐行处置。CT355–CT367 共 13 个切片 accepted，
+  当前盘点 32 张处置表。完整 C2 仍需对 accepted r36 的 15 个规范成员和 60 项有效 ADR 核对
+  原子分解、适用性与反向覆盖。见[全域退出条件](plans/contract_foundation/CONTRACT_CLOSEOUT.md#固定剩余工作包与退出条件)。
+- **C3 limited reference-model** CT368–CT436 共 69 片 accepted。所有 8,600 父仍
+  `open` / `not_executed`。各切片报告覆盖状态与测试，跨域余量由原父 ID 和实际矩阵行去重求差。
+- **边界** CT368–CT436 的登记及测试范围见各切片。真实 source/current、合法读取、
+  持久或物理事务、fencing、runtime/Gate、C4–C7 与生产成熟度仍待后继验收。
+- **验证** CT368–CT436 用默认 Python 3.9 运行定向测试，核对 CSV、白名单与四页计数。
+  每个候选由两位独立只读 reviewer 审查。P1/P2 归零后接受，P3 记入计划。
+- **CT432 矩阵排版** [CT432 矩阵](plans/contract_foundation/R36_BP01_ORIGINAL_C3.md) 的 312 条登记已整理为连续 Markdown 表格，
+  当前登记按源码 parent 列去重。
+- **矩阵进度** 13 张原 obligations 表的 8,600 个唯一父均有 accepted 矩阵行。各行覆盖等级以其切片为准，C3 父仍开放。
+- **当前续作** CT453–CT455 已接受同键 OAD 发行及本地限制的有限关系。
+  CT456 已补 BP00 初始身份和委任边界。CT457 与 CT458 已补 OAD 后继
+  和消费前本地复核。CT459 登记完整 r36 的 125 个引文差集行。CT460
+  已核有限额度、控制命令和安全干预，CT461 已核 Credential 发行与使用，CT462
+  已核 cleanup 执行者与授权，CT463 已核 OAD 读取和 Grant 写入权威。
+  CT464 已核实际消费前置、当前性与重试条件，CT465 已接通局部派发准备。
+  CT466 已验证 Provider 投影的有限本地发行。后继继续全域逐原子反查、
+  真实动作关口和 Provider binding 的发行关系。CT467 已核两级 Grant
+  的发行、后继和原消费边界。CT468 与 CT469 已核 Provider Binding 的五组
+  前置和本地发行，CT470 已验证单 Binding key 的只读本地当前性比较。CT471 将
+  显式 BP02 使用或撤销观察接到该切点。CT472 对已发行外部投影复核原源和本次
+  读观察。CT473 将本地投影复核接入 Binding 的精确投影前置。CT474 补原 BP02
+  决定的权威与实际应用的提交成员。CT475 验证预选应用决定的本地提交和当前读取。
+  CT476 将决定日志连接到 Binding 与投影复核。后继核决定生产者的授权输入、
+  来源认证、合法读取及跨 owner 当前性。
+  见[当前收口路径](plans/contract_foundation/C2_C3_COMPLETION_PATH.md)。
+
+[CT577 C4 全仓 `source_inputs/` Python 3.9 与 3.13 双版本运行基线统一](plans/CT577_R36_C4_PYTHON_BASELINE_UNIFICATION.md)
+`accepted`（阶段 C / C4 运行时基线统一）。清零全仓 26 目录 310 个 `.py` 文件的 Python 3.10+ 专属注解与 `zip(strict=True)` 依赖，`approval_use_r36` 128/128 与 `provider_r36` 178/178 双版全绿、`workspace_writer_r36` Py3.13 182/182 全绿，独立审查 P1/P2=0/0。
+原父仍为 `open`，原案例为 `not_executed`。
+
+[CT576 r36 全域 15 成员 / 60 ADR 双向 C2 收口核验与 125 条引文差集清零](plans/CT576_R36_C2_FULL_DOMAIN_BIDIRECTIONAL_AUDIT.md)
+`accepted`（Repository C2 收口核验）。机器复算 15 成员 8,113 非空行与 60 有效 ADR 全覆盖、清零 125 条 CT459 差集（0 未路由）并核验 5 项 R1→R2 传递影响，独立审查 P1/P2=0/0。
+原父仍为 `open`，原案例为 `not_executed`。
+
+[CT575 r36 Artifact 安全扫描谓词与资格消费门控](plans/CT575_R36_ARTIFACT_SCAN_AND_ELIGIBILITY.md)
+`accepted`（有限 C3）。建 BP03R3 `ArtifactScanStore` 与 BP02 `ArtifactEligibilityStore` 双独立存储，关闭 G3 产物侧并完成阶段 A；两版 Python 相关测试各 12/12 OK，独立终审 P1/P2/P3=0/0/0。
+原父仍为 `open`，原案例为 `not_executed`。
+
+[CT574 r36 BP03 两级 Grant（WorkOrder → AgentRun）发行、单调收缩与撤销](plans/CT574_R36_TWO_TIER_CAPABILITY_GRANT.md)
+`accepted`（有限 C3）。建 BP03 `TwoTierGrantStore`，关闭 G1 的 BP03 侧；两版 Python 相关测试各 13/13 OK，独立终审 P1/P2/P3=0/0/0。
+原父仍为 `open`，原案例为 `not_executed`。
+
+[CT573 r36 F07 资源清理、受授权执行、独立释放证据与未知清理阻复用](plans/CT573_R36_RESOURCE_CLEANUP_AND_RELEASE_PROOF.md)
+`accepted`（有限 C3）。建 BP04 Resource Lifecycle 与 Dispatch Reliability 双独立存储，关闭 `member08` 清理执行空白；两版 Python 相关测试各 12/12 OK，独立终审 P1/P2/P3=0/0/0。
+原父仍为 `open`，原案例为 `not_executed`。
+
+[CT572 r36 F04 技术用量、冲正、Budget 与 Settlement 独立存储](plans/CT572_R36_TECHNICAL_USAGE_BUDGET_AND_SETTLEMENT.md)
+`accepted`（有限 C3）。建 BP03R1 Usage/Budget/Settlement 三独立存储与 BP04 原子应用边界，关闭 `member05` 0 文件空白；两版 Python 相关测试各 14/14 OK，独立终审 P1/P2/P3=0/0/0。
+原父仍为 `open`，原案例为 `not_executed`。
+
+[CT571 r36 F01 WorkOrder 与 AgentRun 创建、终态及取消控制收敛](plans/CT571_R36_EXECUTION_LIFECYCLE_AND_CONTROL.md)
+`accepted`（有限 C3）。建 BP01 本地 SQLite 执行生命周期存储，覆盖单归属创建、子树派生、持久单调取消、暂停/恢复控制与显式未决收敛；两版 Python 相关测试各 17/17 OK，独立终审 P1/P2/P3=0/0/0。
+原父仍为 `open`，原案例为 `not_executed`。
+
+[CT570 r36 C2/C3 全域收口缺口总账与后续切片路线](plans/CT570_R36_C2_C3_CLOSEOUT_GAP_LEDGER.md)
+`accepted`（Repository 收口规划）。核 15 成员/60 ADR、21 模块与 8 项首个业务闭环靶子缺口，定阶段 A–D 路线，独立终审 P1/P2/P3=0/0/0。
+原父仍为 `open`，原案例为 `not_executed`。
+
+[CT569 r36 冻结决定的 BP04 受保护发布与 BP02 消费](plans/CT569_R36_KERNEL_FREEZE_PUBLICATION_AND_CONSUMPTION.md)
+`accepted`（有限 C3）。两版 Python 相关测试各 58/58，独立终审 P1/P2/P3 均为 0/0/0。
+五条原父（`O-05-0777`–`O-05-0781`）仍为 `open`，原案例为 `not_executed`。
+
+[CT568 r36 内容安全 WAL 快照隔离与 Outbox 读取结算隔离修复](plans/CT568_R36_SAFETY_WAL_AND_OUTBOX_ISOLATION.md)
+`accepted`（有限 C3 缺陷修复）。`workspace_writer_r36` 182/182 通过，独立终审 P1/P2/P3 为 0/0/2（P3 见计划）。
+原父仍为 `open`，原案例为 `not_executed`。
+
+[CT567 r36 内联证据验证的准入前置与跨帧引用唯一性修复](plans/CT567_R36_INLINE_EVIDENCE_FRAME_ISOLATION.md)
+`accepted`（有限 C3 缺陷修复）。双版 Python 77 项（3.9 含 1 项既有跳过）与 `test_kernel_freeze_predecessors` 24/24 通过，独立终审 P1/P2/P3 为 0/0/1（P3 见计划）。
+原父仍为 `open`，原案例为 `not_executed`。
+
+[CT566 r36 共享底层授权与证据信任存储 P2 缺陷修复](plans/CT566_R36_SHARED_LAYER_P2_FIXES.md)
+`accepted`（有限 C3 缺陷修复）。`approval_use_r36` 128/128、`evidence_trust_r36` 双版 59 项（3.9 跳过 1 项既有 SQLite 用例）、`workspace_writer_r36` 180/180 通过，独立终审 P1/P2/P3 为 0/0/2（P3 见计划）。
+原父仍为 `open`，原案例为 `not_executed`。
+
+[CT565 r36 Workspace 事务回滚与交付授权决策隔离修复](plans/CT565_R36_WORKSPACE_TX_AND_DECISION_ISOLATION.md)
+`accepted`（有限 C3 缺陷修复）。`workspace_writer_r36` 180/180 通过，独立终审 P1/P2/P3 为 0/0/1（P3 见计划）。
+原父仍为 `open`，原案例为 `not_executed`。
+
+[CT564 r36 冻结决定存储的历史引用一致性与事务回滚修复](plans/CT564_R36_KERNEL_FREEZE_HISTORY_CONSISTENCY.md)
+`accepted`（有限 C3 缺陷修复）。两版 Python 相关测试各 51/51，独立终审 P1/P2/P3 均为 0。
+原父仍为 `open`，原案例为 `not_executed`。
+
+[CT563 r36 冻结决定的撤回与当前消费](plans/CT563_R36_KERNEL_FREEZE_REVOCATION.md)
+`accepted`（有限 C3）。两版相关测试各 49/49，独立终审 P1/P2 均为 0。
+四条原工项仍为 `open`，原案例为 `not_executed`。
+
+[CT562 r36 独立冻结决定的本地提交](plans/CT562_R36_KERNEL_FREEZE_DECISION_COMMIT.md)
+`accepted`（有限 C3）。两版相关测试各 39/39，独立终审 P1/P2 均为 0。
+10 条原工项为 `open`，原案例为 `not_executed`。
+
+[CT561 r36 独立冻结决定的 Gate 输入](plans/CT561_R36_KERNEL_FREEZE_DECISION_GATE_INPUTS.md)
+`accepted`（有限 C3）。两版相关测试各 52/52，独立终审 P1/P2 均为 0。
+8 条原工项为 `open`，原案例为 `not_executed`。
+
+[CT560 r36 首个 Kernel 基线的迁移适用性](plans/CT560_R36_FIRST_KERNEL_BASELINE.md)
+`accepted`（有限 C3）。两版最终定向各 18/18，独立终审 P1/P2 均为 0。
+4 条原工项为 `open`，原案例为 `not_executed`。
+
+[CT559 r36 KernelFreezeGate 的八项前置结果](plans/CT559_R36_KERNEL_FREEZE_PREDECESSORS.md)
+`accepted`（有限 C3）。两版定向各 13/13，独立终审 P1/P2 均为 0。
+22 条原工项为 `open`，原案例为 `not_executed`。
+
+[CT558 r36 Workspace 传输和收件的受保护观察](plans/CT558_R36_WORKSPACE_DELIVERY_OBSERVATIONS.md)
+`accepted`（有限 C3）。定向 3/3、Workspace 179/179、组合 305/305。两路终审
+P1/P2/P3 均为 0。五组原工项为 `open`，原案例为 `not_executed`。
+
+[CT557 r36 同一次 Workspace 合并的双路发布](plans/CT557_R36_WORKSPACE_OUTBOX_DESTINATIONS.md)
+`accepted`（有限 C3）。定向 6/6、Workspace 176/176、组合 302/302。两路终审
+P1/P2 均为 0，P3 见计划。10 组原工项为 `open`，原案例为 `not_executed`。
+
+[CT556 r36 Workspace Context 的事务 Outbox](plans/CT556_R36_WORKSPACE_CONTEXT_OUTBOX.md)
+`accepted`（有限 C3）。定向 8/8、Workspace 170/170、组合 296/296。两路终审
+P1/P2 均为 0，P3 见计划。18 组原父及工作为 `open`，原案例为 `not_executed`。
+
+[CT555 r36 Workspace 发布日志的独立恢复检查点](plans/CT555_R36_WORKSPACE_DELIVERY_CHECKPOINT.md)
+`accepted`（有限 C3）。定向 8/8、Workspace 162/162、组合 288/288。两路终审
+P1/P2 均为 0，P3 见计划。两组原父为 `open`，原案例为 `not_executed`。
+
+[CT554 r36 Workspace 发布确认与响应丢失恢复](plans/CT554_R36_WORKSPACE_PUBLICATION_RECEIPTS.md)
+`accepted`（有限 C3）。定向 9/9、Workspace 154/154、组合 280/280。两路终审
+P1/P2 均为 0，P3 见计划。两组原父为 `open`，原案例为 `not_executed`。
+
+[CT553 r36 Workspace 完成消息的发布与接收证据](plans/CT553_R36_WORKSPACE_DELIVERY_EVIDENCE.md)
+`accepted`（有限 C3）。定向 10/10、Workspace 145/145、组合 271/271。两路终审
+P1/P2 均为 0，P3 与旧快照恢复边界见计划。两组原父为 `open`，原案例为 `not_executed`。
+
+[CT552 r36 Workspace 合并发布与两方本地结算](plans/CT552_R36_WORKSPACE_COMPLETION_SETTLEMENT.md)
+`accepted`（有限 C3）。定向 9/9、Workspace 135/135、组合 261/261。两路终审
+P1/P2 均为 0，P3 见计划。两组原父为 `open`，原案例为 `not_executed`。
+
+[CT551 r36 Workspace 端点安装与本地写入顺序](plans/CT551_R36_WORKSPACE_LOCAL_FENCE_ORDER.md)
+`accepted`（有限 C3）。定向 15/15、Workspace 126/126、组合 252/252。终审
+P1/P2 均为 0，结构 P3 见计划，两组原父为 `open`，原案例为 `not_executed`。
+
+[CT550 r36 Workspace 合并的 Context 本地提交](plans/CT550_R36_WORKSPACE_CONTEXT_MERGE_COMMIT.md)
+`accepted`（有限 C3）。定向 9/9、Workspace 120/120、组合 246/246。两路终审
+P1/P2/P3 均为 0/0/0，两组原父为 `open`，原案例为 `not_executed`。
+
+[CT549 r36 Workspace 合并端点的权威输入复验](plans/CT549_R36_WORKSPACE_ENDPOINT_AUTHORITY_CHECKS.md)
+`accepted`（有限 C3）。端点 12/12、Workspace 111/111、组合 237/237。两路终审 P1/P2
+为 0，原案例为 `not_executed`。后继核实际写入边界与作用域顺序。
+
+[CT548 r36 Workspace 合并的双来源当前性复验](plans/CT548_R36_WORKSPACE_SOURCE_CURRENT_RECHECK.md)
+`accepted`（有限 C3）。Workspace 99/99、组合 225/225。原来源独立漂移、旧签名重放及
+信任漂移均停止正向比较。两路独立审查 P1/P2 均为 0，原案例为 `not_executed`。
+
+[CT547 r36 Workspace 合并的 BP01 持久来源读取](plans/CT547_R36_WORKSPACE_CONTEXT_SOURCE_STORE.md)
+`accepted`（有限 C3）。文件定向 8/8、Workspace 93/93、组合 219/219。
+核来源重开、WAL 旧快照隔离、当前切点替换和撤销。两路终审 P1/P2 为 0，原案例为 `not_executed`。
+
+[CT546 r36 Workspace 合并的 Context 贡献披露](plans/CT546_R36_WORKSPACE_CONTEXT_DISCLOSURE.md)
+`accepted`（有限 C3）。定向 85/85、组合 211/211，核同一 BP01 响应、治理头单故障和
+独立的 SQLite 决定读取。两路独立审查 P1/P2 均为 0，P3 见计划，原案例为 `not_executed`。
+
+[CT545 r36 Workspace 合并的 Context 来源追溯](plans/CT545_R36_WORKSPACE_CONTEXT_SOURCE_TRACE.md)
+`accepted`（有限 C2）。19 组原父与工作、9 段原文和 23 条双向直接关系通过核对。
+两路终审 P1/P2 为 0。后继核 BP01 查询与实际披露。原案例为 `not_executed`。
+
+[CT544 r36 Workspace 内容安全决定的持久当前头](plans/CT544_R36_WORKSPACE_SAFETY_DECISION_HISTORY.md)
+`accepted`（有限 C3）。核一次合并的决定头提交、替换及持久读取。定向 74/74、组合 200/200，
+两路终审 P1/P2 均为 0。容量 P3 见计划，原案例为 `not_executed`。
+
+[CT543 r36 Workspace 内容安全观察的受保护读取](plans/CT543_R36_WORKSPACE_SAFETY_SOURCE_READS.md)
+`accepted`（有限 C3）。核两条读取准入、精确披露和证据字节。定向 68/68、组合 194/194，
+两路终审 P1/P2/P3 均为 0。原案例为 `not_executed`。
+
+[CT542 r36 Workspace 内容安全的内容角色与当次有效性](plans/CT542_R36_WORKSPACE_CONTENT_SAFETY_CURRENT.md)
+`accepted`（有限 C3）。核原角色、优先级、动作时间与决定当前头。定向 57/57、
+组合 183/183，两路审查 P1/P2 均为 0。P3 见计划，原案例为 `not_executed`。
+
+[CT541 r36 Workspace 合并的 ContentSafetyDecision](plans/CT541_R36_WORKSPACE_CONTENT_SAFETY.md)
+`accepted`（有限 C3）。核适用内容安全决定的原生结果和三条精确前驱。定向 53/53、
+组合 179/179，两路审查 P1/P2 均为 0。P3 见计划，原案例为 `not_executed`。
+
+[CT540 r36 Workspace 合并的 Handling 谓词](plans/CT540_R36_WORKSPACE_HANDLING_PREDICATES.md)
+`accepted`（有限 C3）。核适用谓词的发行者、精确覆盖及拒绝和未知。定向 50/50、组合
+176/176，两路终审 P1/P2 均为 0。P3 见计划，原案例为 `not_executed`。
+
+[CT539 r36 Workspace 合并的 Handling 分类覆盖](plans/CT539_R36_WORKSPACE_HANDLING_COVERAGE.md)
+`accepted`（有限 C3）。核原 Handling 内容及逐贡献分类覆盖。定向 44/44、组合 170/170，
+两路终审 P1/P2 均为 0。一项共同 P3 见计划，原案例为 `not_executed`。
+
+[CT538 r36 Workspace 合并动作前置](plans/CT538_R36_WORKSPACE_MERGE_PRECONDITIONS.md)
+`accepted`（有限 C3）。核合成 OAD、适用谓词与独立 Context 前置。
+定向 38/38、组合 164/164，两路终审 P1/P2 均为 0，原案例为 `not_executed`。
+
+[CT537 r36 Workspace 端点顺序与 fencing 覆盖](plans/CT537_R36_WORKSPACE_ENDPOINT_ORDER.md)
+`accepted`（有限 C3）。核合成安装确认覆盖、新动作顺序、较早提交及独立历史读取。
+定向 25/25、组合 151/151，独立终审 P1/P2 均为 0，原案例为 `not_executed`。
+
+[CT536 r36 Workspace 单次合并的准入引用](plans/CT536_R36_WORKSPACE_MERGE_ADMISSIONS.md)
+`accepted`（有限 C3）。核三条原引用、原因果 cut 和合成历史读取。
+定向 14/14、组合 140/140，独立终审 P1/P2 为 0。一项 P3 见计划，原案例为
+`not_executed`。
+
+[CT535 r36 Workspace 单次合并验收追溯](plans/CT535_R36_WORKSPACE_WRITER_CASE_TRACE.md)
+`accepted`（有限 C2）。19 组原文及双向工作关系核对通过，独立终审 P1/P2 均为 0。
+原案例为 `not_executed`。各 owner 事务、旧候选迁移与待验证输入见计划。
+
+[CT534 r36 派发证据的受保护读取](plans/CT534_R36_DISPATCH_SOURCE_DISCLOSURE.md)
+`accepted`（有限 C3）。在两条合成准入通过后逐次读取并核来源证明，
+approval-use 通过 126/126，两路独立审查 P1/P2 均为 0。两项 P3 见计划。
+原 F5 案例为 `not_executed`。
+
+[CT533 r36 派发读取准入的独立认证](plans/CT533_R36_DISPATCH_READ_ATTESTATIONS.md)
+`accepted`（有限 C3）。两条读取准入分别认证四项合成观察。
+approval-use 通过 124/124，两路独立终审无 P1/P2/P3。原 F5 案例仍为 `not_executed`。
+
+[CT532 r36 派发证据的普通读取准入](plans/CT532_R36_DISPATCH_SOURCE_READ_ADMISSION.md)
+`accepted`（有限 C3）。两份合成证据分别核读取前置、精确决定及当次观察。
+approval-use 通过 122/122，两路独立终审无 P1/P2。原 F5 案例仍为 `not_executed`。
+
+[CT531 r36 派发证明的当前签发信任](plans/CT531_R36_DISPATCH_SOURCE_TRUST.md)
+`accepted`（有限 C3）。分别核政策与 Handling 的当次信任、验证材料及复读。
+approval-use 通过 118/118，两路独立终审无 P1/P2。原 F5 案例仍为 `not_executed`。
+
+[CT530 r36 派发准备的原观察证明](plans/CT530_R36_DISPATCH_SOURCE_PROOFS.md)
+`accepted`（有限 C3）。两份合成观察分别验证，绑定同一派发请求，复读本地 OAD cut。
+approval-use 通过 115/115，两路独立终审无 P1/P2。原 F5 案例仍为 `not_executed`。
+
+[CT529 r36 派发准备的 Handling 适用性](plans/CT529_R36_OAD_HANDLING_APPLICABILITY.md)
+`accepted`（有限 C3）。核独立政策、当次适用性和精确 Handling 引用。
+approval-use 通过 110/110，两路独立审查无 P1/P2。原 F5 案例仍为 `not_executed`。
+
+[CT528 r36 OAD 消费的 Handling 判定](plans/CT528_R36_OAD_HANDLING_OUTCOME.md)
+`accepted`（有限 C3）。本地 OAD 与派发准备要求同一操作用途和当前 Handling 判定。
+approval-use 通过 106/106，两路独立终审无 P1/P2。原 F5 案例仍为 `not_executed`。
+
+[CT527 r36 OAD 必需当前输入复核](plans/CT527_R36_OAD_REQUIRED_CURRENT_INPUTS.md)
+`accepted`（有限 C3）。缺少独立选定的必需原输入会阻止本地复核及派发准备。
+approval-use 通过 102/102，两路独立审查 P1/P2 均为 0。原 F5 案例仍为 `not_executed`。
+
+[CT526 r36 BP03 职责分派与跨阶段授权追溯](plans/CT526_R36_BP03_AUTHORITY_BOUNDARY_TRACE.md)
+`accepted`（有限 C2）。11 组原文和双向工作映射通过，独立复审 P1/P2 均为 0。
+P3 表述余量详见计划，五个 F5 案例仍为 `not_executed`。
+
+[CT525 r36 直接前置观察有效期回归](plans/CT525_R36_PREDECESSOR_EXPIRY_REGRESSION.md)
+`accepted`（有限 C3）。核两个直接前置的过期且过时使用观察拒绝，两版 Python 各 7/7，P1/P2 均为 0。
+一项 P3 单变量测试余量详见计划。
+
+[CT524 r36 Witness 混合判定回归](plans/CT524_R36_WITNESS_VERDICT_REGRESSION.md)
+`accepted`（有限 C3）。核跨覆盖行同时出现失败和未知的合成聚合及错误候选拒绝。
+两版 Python 各 9/9，独立审查 P1/P2 均为 0。
+
+[CT523 r36 Witness 执行证据完整性追溯](plans/CT523_R36_WITNESS_EXECUTION_INTEGRITY_TRACE.md)
+`accepted`（有限 C2）。核 member10 的三条来源单元、32 项直接工作和局部证据边界。
+独立复审 P1/P2 均为 0，一项 P3 表述余量详见计划。原案例仍为 `not_executed`。
+
+[CT522 r36 integration 前置与 Witness 组合](plans/CT522_R36_INTEGRATION_ASSESSMENT.md)
+`accepted`（有限 C3）。核三个独立当前前置、14 组选定 Witness 及跨 owner 组合、候选判定。
+两版初始组合各 250 项，3.9 跳过 1 项既有 SQLite 用例，最终受影响各 8/8。
+独立终审 P1/P2 均为 0，一项 P3 测试余量详见计划。
+
+[CT521 r36 baseline 结果历史与集成前置](plans/CT521_R36_BASELINE_RESULT_USE.md)
+`accepted`（有限 C3）。核本地结果历史及 integration 消费时的原证据复核。
+两版初始组合各 236 项，3.9 跳过 1 项既有 SQLite 用例，最终受影响各 29/29。
+独立终审 P1/P2 均为 0，三项 P3 测试余量详见计划。
+
+[CT520 r36 baseline 组件验收组合](plans/CT520_R36_BASELINE_ASSESSMENT.md)
+`accepted`（有限 C3）。核组件闭包、五类判据、双前置、同版与限定候选。
+两版 Python 组合各运行 222 项，3.9 跳过 1 项既有 SQLite 用例，独立终审 P1/P2 均为 0。
+P3 为错 lock 的单变量测试待细化，CT519 时间上界已补。
+
+[CT519 r36 baseline 的双前置消费](plans/CT519_R36_BASELINE_PREDECESSORS.md)
+`accepted`（有限 C3）。核同一 baseline 的独立 Contract 和依赖锁前置、当次证明及版本冲突。
+两版 Python 最终定向各 12/12，独立语义与结构终审 P1/P2 均为 0，超大时间戳异常接口 P3 待处理。
+
+[CT518 r36 依赖锁结果的后继消费复核](plans/CT518_R36_DEPENDENCY_LOCK_RESULT_USE.md)
+`accepted`（有限 C3）。核精确 baseline/lock、历史与当次证据，两版最终定向各 10/10，
+独立终审均无 P1/P2/P3。
+
+[CT517 r36 依赖锁结果的本地历史](plans/CT517_R36_DEPENDENCY_LOCK_RESULT_HISTORY.md)
+`accepted`（有限 C3）。核完整命令及本地结果历史，两版最终定向回归各 33/33，独立终审均无
+P1/P2。坏日志异常接口 P3 待处理。
+
+[CT516 r36 GateResult 的逐义务判定与有效边界](plans/CT516_R36_GATE_RESULT_VERDICTS.md)
+`accepted`（有限 C3）。核逐义务判定、整体理由和有效区间，两版 Python 各运行 301 项组合回归，
+3.9.6 跳过 1 项既有用例。独立终审均无 P1/P2/P3。
+
+[CT515 r36 GateResult 的前置结果与内联证据](plans/CT515_R36_GATE_RESULT_CLOSURE.md)
+`accepted`（有限 C3）。核本地前置和内联证据闭包，两版 Python 各运行 293 项扩展回归，
+3.9.6 跳过 1 项既有用例。独立终审均无 P1/P2/P3。
+
+[CT514 r36 GateResult 的定义、主体与执行绑定](plans/CT514_R36_GATE_RESULT_BINDING.md)
+`accepted`（有限 C3）。核同一主体、用途和四份原证明。两版 Python 各运行 284 项扩展回归，
+3.9.6 跳过 1 项既有用例。独立终审均无 P1/P2/P3。
+
+[CT513 r36 Gate 适用性与当前规则](plans/CT513_R36_GATE_APPLICABILITY.md)
+`accepted`（有限 C3）。核精确主体、后冻结用途和两份原证明。两版 Python 定向各 10/10，
+独立终审均无 P1/P2。原规则来源的唯一当前性及同版本冲突待验证。
+
+[CT512 r36 Gate 策略的执行前选定](plans/CT512_R36_GATE_POLICY_PREEXECUTION.md)
+`accepted`（有限 C3）。核精确策略版本、执行前选定和当前观察。
+两版 Python 各运行 265 项，3.9.6 跳过 1 项既有用例。独立终审均无 P1/P2。
+
+[CT511 r36 Gate 定义与封闭目录](plans/CT511_R36_GATE_DEFINITION_CATALOG.md)
+`accepted`（有限 C3）。核 13 项目录、前置主题关系和精确规则。
+两版 Python 各运行 256 项扩展回归，3.9.6 跳过 1 项既有用例。独立终审均无 P1/P2。
+
+[CT510 r36 环境变化后的消费者重评](plans/CT510_R36_ENVIRONMENT_CHANGE_REASSESSMENT.md)
+`accepted`（有限 C3）。核环境换版后原消费者和就绪侧精确前置。
+两版 Python 各运行 180 项扩展回归，3.9.6 跳过 1 项既有用例。独立终审均无发现。
+
+[CT509 r36 Gate 证据用途与环境绑定](plans/CT509_R36_GATE_EVIDENCE_ENVIRONMENT_USE.md)
+`accepted`（有限 C3）。核定义指定的用途、精确环境和独立选定的原观察。
+两版 Python 各运行 169 项扩展回归，3.9.6 跳过 1 项既有用例。两路独立终审均无发现。
+
+[CT508 r36 部署资格与评估的环境绑定](plans/CT508_R36_DEPLOYMENT_ENVIRONMENT_BINDING.md)
+`accepted`（有限 C3）。核精确部署环境、正式激活集合和执行覆盖。
+两版 Python 各运行 152 项扩展回归，3.9.6 跳过 1 项既有用例。两路独立终审 P1/P2 均为 0。
+
+[CT507 r36 资格认证实现对的环境绑定](plans/CT507_R36_QUALIFICATION_ENVIRONMENT_PAIR.md)
+`accepted`（有限 C3）。核两个实现各自的准入环境、共同条件和覆盖。
+两版 Python 定向各 95/95，独立语义及结构终审 P1/P2 均为 0。
+
+[CT506 r36 受限测试环境当前读](plans/CT506_R36_RESTRICTED_TEST_ENVIRONMENT_CURRENT.md)
+`accepted`（有限 C3）。合成准入和执行比较独立核本地 BP05 头。
+两版 Python 定向各 83/83，独立语义及结构审查均无 P1/P2/P3。
+
+[CT505 r36 环境修订本地生命周期](plans/CT505_R36_ASSESSMENT_ENVIRONMENT_LIFECYCLE.md)
+`accepted`（有限 C3）。核一个 BP05 环境作用域的首发、替换、撤回与历史读。
+两版 Python 定向各 74/74，独立语义及结构终审均无 P1/P2/P3。
+
+[CT504 r36 受限测试已声明来源复核](plans/CT504_R36_RESTRICTED_TEST_DECLARED_SOURCES.md)
+`accepted`（有限 C3）。两个阶段分别核已声明的直接来源及原切点。
+两版 Python 定向各 63/63，独立终审 P1/P2 为 0。
+
+[CT503 r36 环境声明字段与已声明来源闭包](plans/CT503_R36_ASSESSMENT_ENVIRONMENT_DECLARATION.md)
+`accepted`（有限 C3）。核环境声明的精确字段与已声明直接来源切点。
+两版 Python 各 52/52，独立终审 P1/P2 为 0。
+
+[CT502 r36 受限测试准入环境复核](plans/CT502_R36_RESTRICTED_TEST_ADMISSION_ENVIRONMENT.md)
+`accepted`（有限 C3）。核同一准入的签发前环境和原来源，并在执行入口复核其历史前置。
+两版 Python 定向各 40/40，独立终审 P1/P2 为 0。
+
+[CT501 r36 受限测试环境支撑来源复核](plans/CT501_R36_RESTRICTED_TEST_ENVIRONMENT_SOURCE.md)
+`accepted`（有限 C3）。核一组合成环境的原 Contract 包来源切点和执行时观察。
+两版 Python 各 33/33，独立终审 P1/P2 为 0，P3 见计划。
+
+[CT500 r36 受限测试执行环境复核](plans/CT500_R36_RESTRICTED_TEST_ENVIRONMENT.md)
+`accepted`（有限 C3）。核同一准入、EnvironmentRevision 及执行时的分别观察。
+两版 Python 各 21/21，独立终审 P1/P2 为 0，P3 见计划。
+
+[CT499 r36 Gate 必需案例原子追溯](plans/CT499_R36_REQUIRED_GATE_CASE_TRACE.md)
+`accepted`（有限 C2）。逐项核 member11 的 20 个必需拒绝场景及精确正向边界。
+两路独立复审 P1/P2/P3 均为 0，原案例为 `not_executed`。
+
+[CT498 r36 Grant 与 OAD 架构案例追溯](plans/CT498_R36_GRANT_OAD_CASE_TRACE.md)
+`accepted`（有限 C2）。核 member11 的 31 行原文、103 个唯一案例及 401 个原父和当前工作。
+两路独立复审 P1/P2 为 0，原案例为 `not_executed`，P3 见计划。
+
+[CT497 r36 依赖锁的 ContractArtifactGate 前置消费](plans/CT497_R36_ARTIFACT_PREDECESSOR_USE.md)
+`accepted`（有限 C3）。以本地日志和当次证据复核一个合成依赖锁所需的 Contract 结果。
+两版 Python 各 65/65，独立复审 P1/P2 均为 0，P3 见计划。
+
+[CT496 r36 ContractArtifactGate 结果本地历史](plans/CT496_R36_ARTIFACT_RESULT_HISTORY.md)
+`accepted`（有限 C3）。核同一定义、主体和发行者下的首发、替换、撤回和历史恢复。
+两版 Python 各 55/55，独立复审 P1/P2 均为 0，P3 见计划。
+
+[CT495 r36 ContractArtifactGate 结果候选一致性](plans/CT495_R36_ARTIFACT_RESULT_COMPARISON.md)
+`accepted`（有限 C3）。核候选、独立 issuer 观察、有效区间与同一次评估。
+两版 Python 各 47/47，独立复审 P1/P2 均为 0，P3 见计划。
+
+[CT494 r36 ContractArtifactGate 有界评估证据组合](plans/CT494_R36_CONTRACT_ARTIFACT_ASSESSMENT.md)
+`accepted`（有限 C3）。组合一次选定评估与六类可核判定，保留失败和未知。
+两版 Python 各 40/40，独立审查 P1/P2 均为 0，P3 见计划。
+
+[CT493 r36 ContractArtifactGate 定义与适用性输入](plans/CT493_R36_CONTRACT_ARTIFACT_GATE_INPUTS.md)
+`accepted`（有限 C3）。核选定定义、适用性及精确合成 Contract 成员内容。
+两版 Python 各 26/26，独立审查 P1/P2 均为 0，P3 见计划。
+
+[CT492 r36 Gate 定义与适用性原子追溯](plans/CT492_R36_GATE_DEFINITION_APPLICABILITY_TRACE.md)
+`accepted`（有限 C2）。核 20 个工作及 38 条双向关系，覆盖定义、适用性、evaluator 与 Result Authority。
+独立复审 P1/P2 均为 0，P3 见计划。
+
+[CT491 r36 删节证据与保留证明](plans/CT491_R36_REDACTED_EVIDENCE_PROOF.md)
+`accepted`（有限 C3）。核删节规则、独立策略、必需证明字节和原处置。
+3.13.16 通过 58/58，3.9.6 通过 57 项并跳过 1 项。独立终审各 0/0/0。
+
+[CT490 r36 受保护证据引用解析](plans/CT490_R36_PROTECTED_EVIDENCE_RESOLUTION.md)
+`accepted`（有限 C3）。核保护引用、同一消费方、读取前置和返回字节。
+3.13.16 通过 48/48，3.9.6 通过 47 项并跳过 1 项。独立终审各 0/0/0。
+
+[CT489 r36 内联证据的逐项验证](plans/CT489_R36_AUTHENTICATED_INLINE_EVIDENCE.md)
+`accepted`（有限 C3）。分别核 Manifest、Bundle 和各成员的验证帧、同一消费方及当前政策。
+3.13.16 通过 39/39，3.9.6 通过 38 项并跳过 1 项。两路独立复审 P1/P2 均为 0。
+
+[CT488 r36 EvidenceManifest 与内联 Bundle 闭包](plans/CT488_R36_EVIDENCE_INLINE_CLOSURE.md)
+`accepted`（有限 C3）。核清单和包的独立摘要、成员顺序和实际字节完整性。
+3.13.16 通过 32/32，3.9.6 通过 31 项并跳过 1 项。两路独立审查 P1/P2 均为 0。
+
+[CT487 r36 EvidenceManifest 与 EvidenceBundle 原子追溯](plans/CT487_R36_EVIDENCE_MANIFEST_BUNDLE_TRACE.md)
+`accepted`（有限 C2）。核 26 个原父、29 条双向来源关系，覆盖证据清单、解析、装配和删除后消费。
+两路独立审查 P1/P2 均为 0，P3 见计划。
+
+[CT486 r36 Evidence Trust 的当前验证消费](plans/CT486_R36_EVIDENCE_TRUST_CURRENT_CONSUMPTION.md)
+`accepted`（有限 C3）。把当前政策、本次 Handling 与 OAD 观察接到具体验证。
+3.13.16 通过 25/25，3.9.6 通过 24 项并跳过 1 项。两路独立审查 P1/P2 均为 0。
+
+[CT485 r36 Evidence Trust 政策的当前版本与历史](plans/CT485_R36_EVIDENCE_TRUST_POLICY_LIFECYCLE.md)
+`accepted`（有限 C3）。核单证据类政策首发、替换、撤回和本地当前读取。
+3.13.16 通过 18/18，3.9.6 通过 17 项并跳过 1 项。两路独立复审 P1/P2 均为 0。
+
+[CT484 r36 Evidence Trust 政策和发行者绑定](plans/CT484_R36_EVIDENCE_TRUST_BINDING.md)
+`accepted`（有限 C3）。核选定 artifact class 的政策、当前观察和 verifier 输入。
+CPython 3.9.6 与 3.13.16 各 8/8。独立复审 P1/P2 均为 0，P3 见计划。
+
+[CT483 r36 Evidence Trust 原子追溯](plans/CT483_R36_EVIDENCE_TRUST_ATOMIC_TRACE.md)
+`accepted`（有限 C2）。24 行区分证据检查、信任政策、装配授权与结果消费，核 35 条双向来源关系。
+独立复审 P1/P2 均为 0，P3 余项见计划。
+
+[CT482 r36 Contract 成员文件解析](plans/CT482_R36_CONTRACT_FILE_RESOLUTION.md)
+`accepted`（有限 C3）。从选定本地合成布局读取成员并核内容及内部引用。
+两个 Python 版本各通过 20/20，两路独立审查 P1/P2 均为 0，P3 余项见计划。
+
+[CT481 r36 Contract 成员内部引用](plans/CT481_R36_CONTRACT_MEMBER_REFERENCES.md)
+`accepted`（有限 C3）。核选定合成成员内部的精确引用与可达性。
+CPython 3.9.6 和 3.13.16 各通过 13/13，独立审查各 0/0/0。
+
+[CT480 r36 ContractRevision 内容闭合比较](plans/CT480_R36_CONTRACT_SUBJECT_CONTENT.md)
+`accepted`（有限 C3）。核精确 r36/ADR、独立 Contract 选择和成员字节闭合。
+CPython 3.9.6 与 3.13.16 各通过 6/6，独立复审各 0/0/0。
+
+[CT479 r36 ContractArtifactGate 输入、证据与消费追溯](plans/CT479_R36_CONTRACT_ARTIFACT_GATE_TRACE.md)
+`accepted`（有限 C2）。16 行关联 124 项既有工作，核精确 Contract 主题、C7 证据与依赖锁入口。复审各 0/0/0。
+
+[CT478 r36 支持承诺、正式部署与生产批准追溯](plans/CT478_R36_KERNEL_SUPPORT_PRODUCTION_TRACE.md)
+`accepted`（有限 C2）。12 行关联 50 项既有工作，核兼容承诺、正式激活、部署、就绪与生产批准。
+独立复审 P1/P2 均为 0。
+
+[CT477 r36 Kernel 冻结前置、决定与公共激活追溯](plans/CT477_R36_KERNEL_FREEZE_TRACE.md)
+`accepted`（有限 C2）。核八个前置、独立决定与公共激活。23 行关联 69 项原工作，独立复审 P1/P2 为 0。
+
+[CT476 r36 Binding 使用时的当前决定读取](plans/CT476_R36_PROVIDER_BINDING_DECISION_CONSUMER.md)
+`accepted`（有限 C3）。从决定日志读取精确当前记录，随后核 Binding 和投影。
+Provider 套件 178/178，两路审查 P1/P2 为 0，P3 余项见计划。
+
+[CT475 r36 Binding 生命周期决定的本地提交与读取](plans/CT475_R36_PROVIDER_BINDING_DECISION_STORE.md)
+`accepted`（有限 C3）。核本地决定、唯一状态及待发布义务和只读当前记录。
+Provider 套件 175/175，独立审查各 0/0/0。
+
+[CT474 r36 Binding 使用或撤销决定的原子追溯](plans/CT474_R36_PROVIDER_BINDING_DECISION_TRACE.md)
+`accepted`（有限 C2）。14 行关联 50 项既有工作，核独立决定、共同治理规则及下游消费。
+独立复审 P1/P2 均为 0，P3 余项见计划。
+
+[CT473 r36 Binding 使用时的外部投影复核](plans/CT473_R36_PROVIDER_BINDING_PROJECTION_USE.md)
+`accepted`（有限 C3）。对照两个独立本地读取切点及决定选定的精确投影前置。
+Provider 套件 170/170，两路审查 P1/P2 为 0，P3 余项见计划。
+
+[CT472 r36 外部服务投影的本地当前性与原源复核](plans/CT472_R36_PROVIDER_PROJECTION_LOCAL_CURRENT.md)
+`accepted`（有限 C3）。核本地当前投影、原发行观察与本次来源读观察。
+Provider 套件 165/165，两路独立审查各 0/0/0。
+
+[CT471 r36 Provider Binding 使用决定复核](plans/CT471_R36_PROVIDER_BINDING_USE_CHECK.md)
+`accepted`（有限 C3）。比较已发行的 Binding、独立 BP02 决定及本次适用前置。
+Provider 套件 161/161，两路独立审查 P1/P2 为 0，P3 余项见计划。
+
+[CT470 r36 Provider Binding 本地当前性复核](plans/CT470_R36_PROVIDER_BINDING_LOCAL_CURRENT.md)
+`accepted`（有限 C3）。在单 Binding key 的只读快照比较精确本地 head 与不可变事实。
+Provider 套件 154/154，两路独立审查 P1/P2 为 0，P3 余项见计划。
+
+[CT469 r36 Provider Binding 本地发行](plans/CT469_R36_PROVIDER_BINDING_ISSUANCE.md)
+`accepted`（有限 C3）。经五组前置比较后在单 key 提交 Binding 并验证恢复。
+Provider 套件 149/149，独立审查各 0/0/0。
+
+[CT468 r36 Provider Binding 发行前置](plans/CT468_R36_PROVIDER_BINDING_PREREQUISITES.md)
+`accepted`（有限 C3）。比较五组精确引用、当前适用观察与 inert basis，
+验证共享 PortRevision 的 Digest 一致性。Provider 142/142，独立复审各 0/0/0。
+
+[CT467 r36 Grant 发行与实际消费原子追溯](plans/CT467_R36_GRANT_ISSUANCE_CONSUMPTION_TRACE.md)
+`accepted`（有限 C2）。14 行关联 186 个既有工作，核 Grant 发行、后继、
+限制竞态与 BP01 实际消费条件。独立复审 P1/P2 均为 0。
+
+[CT466 r36 Provider 外部服务投影发行关系](plans/CT466_R36_PROVIDER_PROJECTION_ISSUANCE.md)
+`accepted`（有限 C3）。核单投影 key 的原服务来源、SQLite 五成员提交和
+只读恢复。Provider 套件 129/129，CT444 原库与回执逐字节相符，独立复审各 0/0/0。
+
+[CT465 r36 BP04 派发准备消费本地 OAD](plans/CT465_R36_BP04_LOCAL_OAD_PREPARATION.md)
+`accepted`（有限 C3）。普通 Capability 新尝试在本地登记前消费 CT458 复核。
+approval-use 99/99、Dispatch 23/23，独立复审各 0/0/0。
+
+[CT464 r36 OAD 实际消费原子追溯](plans/CT464_R36_OAD_DISPATCH_BOUNDARY_TRACE.md)
+`accepted`（有限 C2）。9 行关联 42 个既有工作，核普通操作的实际消费、
+动作关口复核、重试及 approval-use 历史。两路独立复审 P1/P2 均为 0。
+
+[CT463 r36 BP00 OAD 读取与 Grant 写入权威](plans/CT463_R36_BP00_OAD_READ_GRANT_OWNERSHIP_TRACE.md)
+`accepted`（有限 C2）。9 行关联 49 个既有工作，核独立原 source、读取责任、
+BP01 创建时提交的精确 Grant 引用及独立写入边界。独立复审 P1/P2 均为 0。
+
+[CT462 r36 cleanup 执行者与授权追溯](plans/CT462_R36_CLEANUP_AUTHORIZATION_TRACE.md)
+`accepted`（有限 C2）。14 行关联 88 项既有工作，核 cleanup 身份、两道授权、
+技术 Binding 及实际效果边界。两位独立 reviewer 复审均为 0/0/0。
+
+[CT461 r36 Credential 发行与使用原子追溯](plans/CT461_R36_CREDENTIAL_ATOMIC_TRACE.md)
+`accepted`（有限 C2）。21 行关联 142 项既有工作，核 Credential 原载体、
+grant、受保护解析及额度案例。独立复审均为 0/0/0。
+
+[CT460 r36 有限额度与安全干预原子追溯](plans/CT460_R36_APPROVAL_CONTROL_ATOMIC_TRACE.md)
+`accepted`（有限 C2）。20 行关联 37 个既有工作，核额度状态、BP01
+控制命令、安全干预及原案例。独立复审 P1/P2 均为 0。
+
+[CT459 r36 C2 原文定位核对](plans/CT459_R36_C2_SOURCE_LOCATION_AUDIT.md)
+`accepted`（有限 C2）。逐字核现有引文，登记 125 个差集行与后继。
+独立双审 P1/P2 均为 0。
+
+[CT458 r36 OAD 消费前置的本地复核](plans/CT458_R36_OAD_LOCAL_CONSUMER_CHECK.md)
+`accepted`（有限 C3）。在只读事务核 OAD 当前本地状态、原结果和本次
+选定输入。定向套件 91/91，双审 P1/P2 均为 0。
+
+[CT457 r36 OAD 同键后继关系](plans/CT457_R36_OAD_LOCAL_SUCCESSOR.md)
+`accepted`（有限 C3）。关联同键两份已发行的 OAD，比较各自水位，并
+保留原限制与批准额度。定向套件 84/84，双审 P1/P2 均为 0。
+
+[CT456 r36 BP00 初始身份与委任边界原子追溯](plans/CT456_R36_BP00_INITIAL_IDENTITY_TRACE.md)
+`accepted`（有限 C2）。13 行关联 35 个既有安装义务、1 个 CT357 上下文
+工作和 42 个待执行案例。独立双审终审均为 0/0/0。
+
+[CT455 r36 OAD 同键限制与本地读取](plans/CT455_R36_OAD_LOCAL_RESTRICTION.md)
+`accepted`（有限 C3）。同键提交 exact OAD 的限制和义务，从完整本地
+切点读取单项状态。定向套件 78/78，双审 P1/P2 均为 0。
+
+[CT454 r36 无有限额度的非正向 OAD](plans/CT454_R36_STANDALONE_NONPOSITIVE_OAD.md)
+`accepted`（有限 C3）。记录选定无需有限额度的 denied/unresolved OAD
+和原发布义务。定向套件 71/71，双审 P1/P2 均为 0。
+
+[CT453 r36 无有限额度批准的 OAD 同键记录](plans/CT453_R36_OAD_WITHOUT_FINITE_APPROVAL.md)
+`accepted`（有限 C3）。记录明确无需有限额度的 authorized OAD、独立 current
+及发布和适用审计义务，保留既有 use 水位。定向套件 65/65，双审 P1/P2 均为 0。
+
+[CT452 r36 非正向 OAD 本地记录](plans/CT452_R36_NONPOSITIVE_OAD_LOCAL_COMMIT.md)
+`accepted`（有限 C3）。记录 denied/unresolved OAD、请求处置和发布意图，
+保留 grant 和 reservation 现有水位。定向套件 58/58，独立审查 P1/P2 均为 0。
+
+[CT451 r36 approval release 本地原子提交](plans/CT451_R36_APPROVAL_RELEASE_LOCAL_COMMIT.md)
+`accepted`（有限 C3）。同键比较原 reservation 与原消费历史，原子提交
+released successor 和待发布义务。定向套件 50/50，独立审查 P1/P2 均为 0。
+
+[CT450 r36 有限额度 OAD 与消费同提交](plans/CT450_R36_FINITE_OAD_LOCAL_CONSUMPTION.md)
+`accepted`（有限 C3）。owner-local SQLite 同提交 exact OAD、consumed
+successor、use-state、发布和适用审计义务。定向套件 42/42，最终复审 P1/P2 均为 0。
+
+[CT449 r36 approval reservation 本地原子提交](plans/CT449_R36_APPROVAL_RESERVATION_LOCAL_COMMIT.md)
+`accepted`（有限 C3）。在同一 allocation 下比较各 grant 独立水位和剩余额度，
+原子写 reservation、use-state、幂等和发布意图。定向套件 27/27，最终复审 P1/P2 均为 0。
+
+[CT448 r36 OAD 与 approval-use 分配绑定](plans/CT448_R36_OAD_APPROVAL_USE_ALLOCATION_BINDING.md)
+`accepted`（有限 C3）。核独立治理分配及 grant、reservation 与 OAD 的
+exact key。定向测试 13/13，额度事务和实际消费仍待验收，独立复审 P1/P2 均为 0。
+
+[CT447 r36 BP00 包选择与接受原子追溯](plans/CT447_R36_BP00_PACKAGE_SELECTION_ATOMIC_TRACE.md)
+`accepted`（有限 C2）。32 行关联 35 个既有工作，核 r36 显式选择、
+本地 ADR 替换与独立接受。原 206 父和案例按原表，独立双审各 0/0/0。
+
+[CT446 r36 Provider 原源披露观察校验](plans/CT446_R36_PROVIDER_SOURCE_OBSERVED_DISCLOSURE.md)
+`accepted`（有限 C3）。在共享 source 校验拒绝实际的非布尔披露输入，
+阻断下游 current 检查。Provider suite 120/120，独立双审各 0/0/0。
+
+[CT445 r36 Provider 外部服务投影原源绑定](plans/CT445_R36_PROVIDER_PROJECTION_SOURCE_BINDING.md)
+`accepted`（有限 C3）。对齐投影、单份原源、lineage 和原读取观察。
+Provider suite 117/117，投影原子发行和真实来源验收待后继，独立双审各 0/0/0。
+
+[CT444 r36 Provider definition 发行关系](plans/CT444_R36_PROVIDER_DEFINITION_ISSUANCE.md)
+`accepted`（有限 C3）。验证单个 definition key 下五成员提交、后继比较与本地
+历史恢复。Provider suite 105/105，独立双审各 0/0/0。
+
+[CT443 r36 BP00 OAD/use 原子追溯](plans/CT443_R36_BP00_OAD_USE_ATOMIC_TRACE.md)
+`accepted`（有限 C2）。50 行关联 24 个工作，对齐 BP03 的共同 key、
+有限额度原子成员及实际消费。原 139 父与 A1–A15 保持开放，独立双审各 0/0/0。
+
+[CT442 r36 BP00 Provider 原子追溯](plans/CT442_R36_BP00_PROVIDER_ATOMIC_TRACE.md)
+`accepted`（有限 C2）。39 行追溯覆盖三个原事实、独立源和配置先后关系，关联
+39 个既有工作。发行事务、真实 source/current 和实际发布仍待验收。独立双审各 0/0/0。
+
+[CT441 r36 Memory cut 发布连续性](plans/CT441_R36_MEMORY_CUT_PUBLICATION_CONTINUITY.md)
+`accepted`（有限 C3）。cut 重放核原请求、manifest、引用及发布意图的本地连续性。
+事务测试 19/19 通过，独立双审各 0/0/0。
+
+[CT440 r36 BP00 Memory 原子追溯](plans/CT440_R36_BP00_MEMORY_ATOMIC_TRACE.md)
+`accepted`（有限 C2）。17 行追溯关联 40 个工作，独立双审各 0/0/0。
+后继 CT441 已定向验证本地 cut 发布意图与失败回滚。
+
+[CT439 r36 Scenario 待发布义务恢复](plans/CT439_R36_SCENARIO_PUBLICATION_RECOVERY.md)
+`accepted`（有限 C3）。在同一读事务中核对独立检查点、事件与原回执 Digest，
+恢复本地待发布义务。registration suite 27/27 通过，独立双审各 0/0/0。
+
+[CT438 r36 BP00 Witness Scenario 原子追溯](plans/CT438_R36_BP00_SCENARIO_ATOMIC_TRACE.md)
+`accepted`（有限 C2）。24 行处置覆盖 member01 两处 Scenario 条款，关联 15 个工作 ID。
+独立语义与结构复审均为 P1/P2/P3 0/0/0。
+
+[CT437 r36 Scenario 注册结果恢复](plans/CT437_R36_SCENARIO_REGISTRATION_RECOVERY.md)
+`accepted`（有限 C3）。注册结果未知时，在一次只读事务内核独立检查点和精确请求，返回历史回执。
+registration suite 25/25 通过，独立双审 P1/P2 均为 0。
+
+[CT436 R30 Grant c3-meta shape-only C3 reference model](plans/CT436_R30_GRANT_META_C3.md)
+`accepted`（limited reference-model C3）。2 父（0 encoded / 0 partial / 2 out），3 个 shape-only fixture 测试。
+
+[CT435 BP05 scenario shape-only C3 reference model](plans/CT435_BP05_SCENARIO_C3.md)
+`accepted`（limited reference-model C3）。55 父（0 encoded / 0 partial / 55 out），3 个 shape-only fixture 测试。
+
+[CT434 BP00 OAD/use shape-only C3 reference model](plans/CT434_BP00_OAD_USE_C3.md)
+`accepted`（limited reference-model C3）。11 父（0 encoded / 0 partial / 11 out），3 个 shape-only fixture 测试。
+
+[CT433 BP00 package/ADR shape-only C3 reference model](plans/CT433_BP00_PACKAGE_C3.md)
+`accepted`（limited reference-model C3）。206 父（0 encoded / 0 partial / 206 out），3 个 shape-only fixture 测试。
+
+[CT432 bp01 remaining shape-only C3 reference model](plans/CT432_BP01_ORIGINAL_C3.md)
+`accepted`（limited reference-model C3；C3 全域 open）：bp01 余 312 父的 entry-only shape fixture
+（0 encoded/0 partial/312 out）与 3 个测试；
+不声明真实 source/current、读取、事务、fencing、runtime/Gate 或成熟度。
+
+[CT431 r31 OAD shape-only C3 reference model](plans/CT431_R31_OAD_C3.md)
+`accepted`（limited reference-model C3；C3 全域 open）：r31 OAD 379 父的 entry-only shape fixture
+（0 encoded/0 partial/379 out）与 3 个测试；不声明真实 source/current、读取、事务、fencing、runtime/Gate 或成熟度。
+
+[CT430 bp03r3 shape-only C3 reference model](plans/CT430_BP03R3_C3.md)
+`accepted`（limited reference-model C3；C3 全域 open）：bp03r3 890 父的 entry-only shape fixture
+（0 encoded/1 partial/889 out）与 3 个测试；
+不声明真实 source/current、读取、事务、fencing、runtime/Gate 或成熟度。
+
+[CT429 bp03r2 shape-only C3 reference model](plans/CT429_BP03R2_C3.md)
+`accepted`（limited reference-model C3；C3 全域 open）：bp03r2 680 父的 entry-only shape fixture
+（0 encoded/0 partial/680 out）与 3 个测试；
+不声明真实 source/current、读取、事务、fencing、runtime/Gate 或成熟度。
+
+[CT428 bp03r1 shape-only C3 reference model](plans/CT428_BP03R1_C3.md)
+`accepted`（limited reference-model C3；C3 全域 open）：bp03r1 579 父的 entry-only shape fixture
+（0 encoded/1 partial/578 out）与 3 个测试；
+不声明真实 source/current、读取、事务、fencing、runtime/Gate 或成熟度。
+
+[CT427 bp03 core shape-only C3 reference model](plans/CT427_BP03_CORE_C3.md)
+`accepted`（limited reference-model C3；C3 全域 open）：bp03_core 528 父的 entry-only shape
+fixture（0 encoded/4 partial/524 out）与 3 个测试。
+
+[CT426 bp05 remaining limited C3 reference model](plans/CT426_BP05_REMAINING_C3.md)
+`accepted`（limited reference-model C3；C3 全域 open）：bp05 最后 93 父的 reference-model
+（0 encoded/0 partial/93 out）与 4 个测试；bp05 805 父全部有入口。
+
+[CT425 bp05 gate-definitions/execution/independence limited C3 reference model](plans/CT425_BP05_GATE_DEF_C3.md)
+`accepted`（limited reference-model C3；C3 全域 open）：bp05 gate-definitions 36 + execution
+31 + independence 27 = 94 父的 reference-model（0 encoded/1 partial/93 out）与 3 个测试。
+
+[CT424 bp05 evidence/fixtures limited C3 reference model](plans/CT424_BP05_EVIDENCE_C3.md)
+`accepted`（limited reference-model C3；C3 全域 open）：bp05 evidence 47 + fixtures 46 = 93 父的
+reference-model（0 encoded/1 partial/92 out）与 2 个测试。
+
+[CT423 bp05 freeze-activation/assessment-env limited C3 reference model](plans/CT423_BP05_FREEZE_C3.md)
+`accepted`（limited reference-model C3；C3 全域 open）：bp05 freeze-activation 58 + assessment-env
+53 = 111 父的 reference-model（0 encoded/0 partial/111 out）与 3 个测试。
+
+[CT422 bp05 subject-branches/evaluation limited C3 reference model](plans/CT422_BP05_EVAL_C3.md)
+`accepted`（limited reference-model C3；C3 全域 open）：bp05 subject-branches 86 + evaluation
+59 = 145 父的 reference-model（0 encoded/3 partial/142 out）与 3 个测试。
+
+[CT421 bp05 gate-catalog limited C3 reference model](plans/CT421_BP05_GATE_C3.md)
+`accepted`（limited reference-model C3；C3 全域 open）：bp05 gate-catalog 128 父的
+reference-model（0 encoded/0 partial/128 out）与 4 个测试。
+
+[CT420 bp05 applicability limited C3 reference model](plans/CT420_BP05_APPLICABILITY_C3.md)
+`accepted`（limited reference-model C3；C3 全域 open）：bp05 applicability 141 父的
+reference-model（0 encoded/0 partial/141 out）与 3 个测试。
+
+[CT419 bp04 TF00/fixtures limited C3 reference model](plans/CT419_BP04_TF00_C3.md)
+`accepted`（limited reference-model C3；C3 全域 open）：bp04 TF00 hypothesis/declaration/experiment
+30 + fixtures 9 + report 1 + candidate 1 = 41 父的 reference-model（0 encoded/0 partial/41 out）与
+3 个测试；bp04 818 父全部有入口。
+
+[CT418 bp04 reliability profile/authorization limited C3 reference model](plans/CT418_BP04_RELIABILITY_C3.md)
+`accepted`（limited reference-model C3；C3 全域 open）：bp04 ReliabilityProfile（含 TF00/App
+planning）47 + authorization 41 = 88 父的 reference-model（0 encoded/0 partial/88 out）与 3 个测试。
+
+[CT417 bp04 observability/reservation limited C3 reference model](plans/CT417_BP04_OBSERVABILITY_C3.md)
+`accepted`（limited reference-model C3；C3 全域 open）：bp04 observability 53 + reservation 49
+= 102 父的 reference-model（0 encoded/0 partial/102 out）与 4 个测试。
+
+[CT416 bp04 publication/dispatch attempts limited C3 reference model](plans/CT416_BP04_PUBLICATION_C3.md)
+`accepted`（limited reference-model C3；C3 全域 open）：bp04 publication 53 + dispatch attempts
+50 = 103 父的 reference-model（0 encoded/0 partial/103 out）与 5 个测试。
+
+[CT415 bp04 planning/lifecycle limited C3 reference model](plans/CT415_BP04_LIFECYCLE_C3.md)
+`accepted`（limited reference-model C3；C3 全域 open）：bp04 planning/lifecycle 59 父的
+reference-model（0 encoded/0 partial/59 out）与 4 个测试。
+
+[CT414 bp04 common protocol/pending Context limited C3 reference model](plans/CT414_BP04_PROTOCOL_C3.md)
+`accepted`（limited reference-model C3；C3 全域 open）：bp04 common protocol 62 + pending
+Context 62 = 124 父的 reference-model（0 encoded/0 partial/124 out）与 4 个测试。
+
+[CT413 bp04 cleanup proposal/binding/endpoint limited C3 reference model](plans/CT413_BP04_CLEANUP_C3.md)
+`accepted`（limited reference-model C3；C3 全域 open）：bp04 cleanup proposal/binding 147 父的
+reference-model（0 encoded/0 partial/147 out）与 4 个测试。
+
+[CT412 bp04 event append/read/operability limited C3 reference model](plans/CT412_BP04_EVENT_C3.md)
+`accepted`（limited reference-model C3；C3 全域 open）：bp04 event append/read/operability 75 父
+的 reference-model（0 encoded/0 partial/75 out）与 5 个测试。
+
+[CT411 bp04 provider observation/delivery limited C3 reference model](plans/CT411_BP04_PROVIDER_C3.md)
+`accepted`（limited reference-model C3；C3 全域 open）：bp04 provider observation/delivery 79 父
+的 reference-model（0 encoded/0 partial/79 out）与 5 个测试。
+
+[CT410 bp01 remaining carriers limited C3 reference model](plans/CT410_BP01_REMAINING_C3.md)
+`accepted`（limited reference-model C3；C3 全域 open）：bp01 最后 101 父的 reference-model
+（0 encoded/0 partial/101 out）与 4 个测试；bp01 793 remaining 全部有 C3 矩阵行，312 个 bp01
+原父仍只有 disposition 入口。
+
+[CT409 bp01 output source/workspace/convergence limited C3 reference model](plans/CT409_BP01_OUTPUT_C3.md)
+`accepted`（limited reference-model C3；C3 全域 open）：bp01 output source/workspace/convergence
+等 44 父的 reference-model（0 encoded/21 partial/23 out）与 7 个测试。
+
+[CT408 bp01 state/transition records limited C3 reference model](plans/CT408_BP01_STATE_C3.md)
+`accepted`（limited reference-model C3；C3 全域 open）：bp01 state/transition records 等 40 父的
+reference-model（0 encoded/26 partial/14 out）与 6 个测试。
+
+[CT407 bp01 closure/cancel/resume limited C3 reference model](plans/CT407_BP01_CLOSURE_C3.md)
+`accepted`（limited reference-model C3；C3 全域 open）：bp01 closure/cancel/resume 等 51 父的
+reference-model（0 encoded/4 partial/47 out）与 6 个测试。
+
+[CT406 bp01 execution/termination/serialization limited C3 reference model](plans/CT406_BP01_RUNTIME_C3.md)
+`accepted`（limited reference-model C3；C3 全域 open）：bp01 execution/termination/serialization
+等 69 父的 reference-model（0 encoded/2 partial/67 out）与 6 个测试。
+
+[CT405 bp01 suspend/close/completion/CAS limited C3 reference model](plans/CT405_BP01_SUSPEND_C3.md)
+`accepted`（limited reference-model C3；C3 全域 open）：bp01 suspend/close/completion/CAS 等
+85 父的 reference-model（0 encoded/47 partial/38 out）与 5 个测试。
+
+[CT404 bp01 required execution-state cases limited C3 reference model](plans/CT404_BP01_CASES_C3.md)
+`accepted`（limited reference-model C3；C3 全域 open）：bp01 Required execution-state cases 150 父
+（remaining 集合）的 reference-model（0 encoded/135 partial/15 out）与 3 个测试。
+
+[CT403 bp01 lease-use/merge/transition limited C3 reference model](plans/CT403_BP01_LEASE_C3.md)
+`accepted`（limited reference-model C3；C3 全域 open）：bp01 lease-use 13 + live profile 11 +
+active assignment 10 + AgentRun.await 10 + Workspace.merge 9 + begin-termination 9 = 62 父的
+reference-model（0 encoded/14 partial/48 out）与 5 个测试。
+
+[CT402 bp01 context/derived/immutable revision/transition decision limited C3 reference model](plans/CT402_BP01_CARRIER_C3.md)
+`accepted`（limited reference-model C3；C3 全域 open）：bp01 context content 16 + derived 13 +
+immutable revision 12 + transition decision 12 = 53 父的 reference-model（0 encoded/29 partial/
+24 out）与 4 个测试。
+
+[CT401 bp01 work admission/context content/AgentRun.activate limited C3 reference model](plans/CT401_BP01_WORK_C3.md)
+`accepted`（limited reference-model C3；C3 全域 open）：bp01 work admission 17 + context
+content 16 + AgentRun.activate 15 = 48 父的 reference-model（0 encoded/24 partial/24 out）与 3 个测试。
+
+[CT400 bp01 context content/WorkOrder.create limited C3 reference model](plans/CT400_BP01_CONTEXT_C3.md)
+`accepted`（limited reference-model C3；C3 全域 open）：bp01 context content 20 +
+WorkOrder.create 19 = 39 父的 reference-model（0 encoded/14 partial/25 out）与 4 个测试。
+
+[CT399 bp01 protected merge/active assignment inheritance limited C3 reference model](plans/CT399_BP01_INHERITANCE_C3.md)
+`accepted`（limited reference-model C3；C3 全域 open）：bp01 protected merge 22 + active
+inheritance 21 = 43 父的 reference-model（0 encoded/11 partial/32 out）与 3 个测试。
+
+[CT398 bp01 WorkspaceWriterAssignment limited C3 reference model](plans/CT398_BP01_ASSIGNMENT_C3.md)
+`accepted`（limited reference-model C3；C3 全域 open）：bp01 WorkspaceWriterAssignment 24 父
+（phase-scoped）的 reference-model（0 encoded/8 partial/16 out）与 4 个测试。
+
+[CT397 bp00 identity-lineage/contract-stability/tf-hypothesis limited C3 reference model](plans/CT397_BP00_STABILITY_C3.md)
+`accepted`（limited reference-model C3；C3 全域 open）：bp00 剩余 86 父的 reference-model
+（0 encoded/85 partial/1 out）与 6 个测试。
+
+[CT396 bp00 concept-audit limited C3 reference model](plans/CT396_BP00_CONCEPT_C3.md)
+`accepted`（limited reference-model C3；C3 全域 open）：bp00 concept-audit 227 父的
+reference-model（0 encoded/172 partial/55 out）与 5 个测试。
+
+[CT395 bp00 fact-authority-matrix limited C3 reference model](plans/CT395_BP00_FACT_C3.md)
+`accepted`（limited reference-model C3；C3 全域 open）：bp00 fact-authority-matrix 128 父的
+reference-model（0 encoded/128 partial/0 out）与 5 个测试。
+
+[CT394 bp00 admission-matrix limited C3 reference model](plans/CT394_BP00_ADMISSION_C3.md)
+`accepted`（limited reference-model C3；C3 全域 open）：bp00 admission-matrix 145 父的
+reference-model（0 encoded/145 partial/0 out）与 5 个测试。
+
+[CT393 bp00 boundary-invariants/failure-convergence limited C3 reference model](plans/CT393_BP00_BOUNDARY_C3.md)
+`accepted`（limited reference-model C3；C3 全域 open）：bp00 boundary-invariants 47 +
+failure-convergence 51 = 98 父的 reference-model（0 encoded/7 partial/91 out）与 7 个测试。
+
+[CT392 bp00 case-requirements/admission-execution limited C3 reference model](plans/CT392_BP00_CASE_C3.md)
+`accepted`（limited reference-model C3；C3 全域 open）：bp00 case-requirements 40 +
+admission-execution 17 = 57 父的 reference-model（0 encoded/8 partial/49 out）与 6 个测试。
+
+[CT391 bp00 kernel-boundaries/canonical-rules limited C3 reference model](plans/CT391_BP00_CANONICAL_C3.md)
+`accepted`（limited reference-model C3；C3 全域 open）：bp00 kernel-boundaries 45 +
+canonical-rules 46 = 91 父的 reference-model（0 encoded/16 partial/75 out）与 6 个测试。
+
+[CT390 bp00 information-layers/eligibility limited C3 reference model](plans/CT390_BP00_LAYER_C3.md)
+`accepted`（limited reference-model C3；C3 全域 open）：bp00 information-layers 20 + eligibility
+24 = 44 父的 reference-model（0 encoded/31 partial/13 out）与 4 个测试。
+
+[CT389 bp02 provider reference/binding limited C3 reference model](plans/CT389_BP02_PROVIDER_REF_C3.md)
+`accepted`（limited reference-model C3；C3 全域 open）：provider 表 bp02 48 父的 reference-model
+（0 encoded/8 partial/40 out）与 5 个测试。
+
+[CT388 bp02 identity/scope/classification/checkpoint limited C3 reference model](plans/CT388_BP02_IDENTITY_C3.md)
+`accepted`（limited reference-model C3；C3 全域 open）：bp02 identity/scope/classification/
+checkpoint 216 父的 reference-model（0 encoded/8 partial/208 out）与 4 个测试。
+
+[CT387 bp02 artifact/transformation/skill-content limited C3 reference model](plans/CT387_BP02_ARTIFACT_C3.md)
+`accepted`（limited reference-model C3；C3 全域 open）：bp02 artifact/transformation/skill-content
+218 父的 reference-model（0 encoded/13 partial/205 out）与 5 个测试。
+
+[CT386 bp02 module/provider/skill-lifecycle limited C3 reference model](plans/CT386_BP02_PROVIDER_C3.md)
+`accepted`（limited reference-model C3；C3 全域 open）：bp02 module/provider/skill-lifecycle 150 父的
+reference-model（0 encoded/15 partial/135 out）与 7 个测试。
+
+[CT385 bp02 architecture-cases limited C3 reference model](plans/CT385_BP02_ARCHITECTURE_C3.md)
+`accepted`（limited reference-model C3；C3 全域 open）：bp02 architecture-cases 130 父的
+reference-model（0 encoded/15 partial/115 out）与 7 个测试。
+
+[CT384 bp02 test/qualification/admission limited C3 reference model](plans/CT384_BP02_ADMISSION_C3.md)
+`accepted`（limited reference-model C3；C3 全域 open）：bp02 test/qualification/admission 111 父的
+reference-model（1 encoded/19 partial/91 out）与 7 个测试。
+
+[CT383 bp02 offering/selection/completion limited C3 reference model](plans/CT383_BP02_OFFERING_C3.md)
+`accepted`（limited reference-model C3；C3 全域 open）：bp02 offering/selection/completion 73 父的
+reference-model（7 encoded/15 partial/51 out）与 6 个测试。
+
+[CT382 bp02 decision-carrier/public-target/boundary limited C3 reference model](plans/CT382_BP02_CARRIER_C3.md)
+`accepted`（limited reference-model C3；C3 全域 open）：bp02 common 22 + public-target 19 +
+cross-owner 9 = 50 父的 reference-model（12 encoded/19 partial/19 out）与 13 个测试。
+
+[CT381 r30 Grant create-spawn limited C3 reference model](plans/CT381_R30_GRANT_CREATE_C3.md)
+`accepted`（limited reference-model C3；C3 全域 open）：r30 Grant create-spawn 141 父的
+reference-model（3 encoded/19 partial/119 out）与 9 个测试。
+
+[CT380 r30 Grant source-read/postcreate limited C3 reference model](plans/CT380_R30_GRANT_CONSUME_C3.md)
+`accepted`（limited reference-model C3；C3 全域 open）：r30 Grant source-read 26 + postcreate 25 =
+51 父的 reference-model（12 encoded/20 partial/19 out）与 7 个测试。
+
+[CT379 r30 Grant derive limited C3 reference model](plans/CT379_R30_GRANT_DERIVE_C3.md)
+`accepted`（limited reference-model C3；C3 全域 open）：r30 Grant derive 41 父的 reference-model
+（19 encoded/9 partial/13 out）与 9 个测试。
+
+[CT378 r30 Grant authorization/boundary/reconcile/admission limited C3 reference model](plans/CT378_R30_GRANT_C3.md)
+`accepted`（limited reference-model C3；C3 全域 open）：r30 Grant 33 父的 reference-model
+（2 encoded/7 partial/24 out）与 9 个测试。
+
+[CT377 installation commissioning-lifecycle limited C3 reference model](plans/CT377_INSTALLATION_LIFECYCLE_C3.md)
+`accepted`（limited reference-model C3；C3 全域 open）：installation 剩余 52 父的 reference-model
+（0 encoded/22 partial/30 out）与 12 个测试。
+
+[CT376 installation closure/audit/review limited C3 reference model](plans/CT376_INSTALLATION_CLOSURE_C3.md)
+`accepted`（limited reference-model C3；C3 全域 open）：installation owner_closure 20 + audit_append 8
++ review 8 的 reference-model（0 encoded/27 partial/9 out）与 11 个测试。
+
+[CT375 installation handoff/handoff-read limited C3 reference model](plans/CT375_INSTALLATION_HANDOFF_C3.md)
+`accepted`（limited reference-model C3；C3 全域 open）：installation handoff 17 + handoff_read 15 的
+reference-model（3 encoded/28 partial/1 out）与 8 个测试。
+
+[CT374 installation before-seed limited C3 reference model](plans/CT374_INSTALLATION_SEED_C3.md)
+`accepted`（limited reference-model C3；C3 全域 open）：installation before_seed 66 父的 reference-model
+（42 encoded/22 partial/2 out）与 13 个测试。
+
+[CT373 installation initial-write limited C3 reference model](plans/CT373_INSTALLATION_WRITE_C3.md)
+`accepted`（limited reference-model C3；C3 全域 open）：installation lineage_write + bp03_write 28 父的
+reference-model（2 encoded/19 partial/7 out）与 17 个测试。
+
+[CT372 r33 future/design/prepare/audit limited C3 reference model](plans/CT372_R33_FUTURE_C3.md)
+`accepted`（limited reference-model C3；C3 全域 open）：r33 剩余 35 父的 reference-model
+（19 encoded/7 partial/9 out）与 14 个测试。
+
+[CT371 r33 before-prepare limited C3 reference model](plans/CT371_R33_BEFORE_PREPARE_C3.md)
+`accepted`（limited reference-model C3；C3 全域 open）：r33 before-prepare 47 父的 reference-model
+（14 encoded/7 partial/26 out）与 19 个测试。
+
+[CT370 r33 disclosure limited C3 reference model](plans/CT370_R33_DISCLOSURE_C3.md)
+`accepted`（limited reference-model C3；C3 全域 open）：r33 disclosure 36 父的 reference-model
+（19 encoded/8 partial/9 out）与 16 个测试。
+
+[CT369 r33 prior/evaluate limited C3 reference model](plans/CT369_R33_PRIOR_EVALUATE_C3.md)
+`accepted`（limited reference-model C3；C3 全域 open）：r33 prior-inputs 21 + provision-evaluate 19
+的 reference-model（3 encoded/5 partial/32 out）与 14 个测试。
+
+[CT368 r33 provisioning limited C3 reference model](plans/CT368_R33_PROVISIONING_C3.md)
+`accepted`（limited reference-model C3；C3 全域 open）：r33 provisioning 四 phase 规则的
+reference-model（6 encoded/16 partial/10 out，逐父矩阵见 R36 文档）
+与测试；不声明真实 source/current、读取、事务、fencing、runtime/Gate 或成熟度。
+
+[CT367 bp05 remaining parent semantics](plans/CT367_BP05_REMAINING_PARENT_SEMANTICS.md)
+`accepted`（C2 处置；C3 全 open）：已建 bp05 805 个仅早期父的 disposition/work、240 source、
+17 guard；当前盘点 13 张原父表与 32 张处置表。source 237 literal/3 edit，805 行全 C3 open。
+真实 source/current、读取、事务、runtime/Gate 未闭。
+
+[CT366 bp00 package remaining parent semantics](plans/CT366_BP00_PACKAGE_REMAINING_PARENT_SEMANTICS.md)
+`accepted`（C2 处置；C3 全 open）：已建 bp00 206 个仅早期 package/ADR 父的 disposition/work、
+252 source、3 guard；当前盘点 13 张原父表与 31 张处置表。206 行全 C3 open。真实 source/current、
+读取、事务、runtime/Gate 未闭。
+
+[CT365 r31 OAD remaining parent semantics](plans/CT365_R31_OAD_REMAINING_PARENT_SEMANTICS.md)
+`accepted`（C2 处置；C3 全 open）：已建 r31 OAD 379 父的 disposition/work、162 source、10 guard；
+当前盘点 13 张原父表与 30 张处置表。source 157 literal/5 edit，379 行全 C3 open。真实
+source/current、读取、事务、runtime/Gate 未闭。
+
+[CT364 r33 provisioning remaining parent semantics](plans/CT364_R33_PROVISIONING_REMAINING_PARENT_SEMANTICS.md)
+`accepted`（C2 处置；C3 全 open）：已建 r33 Provisioning 190 父的 disposition/work、119 source、
+12 guard；当前盘点 13 张原父表与 29 张处置表。source 114 literal/5 edit，190 行全 C3 open。
+真实 source/current、读取、事务、runtime/Gate 未闭。
+
+[CT363 bp03_core remaining parent semantics](plans/CT363_BP03_CORE_REMAINING_PARENT_SEMANTICS.md)
+`accepted`（C2 处置；C3 全 open）：已 rescope 到 bp03_core 400 个仅早期父（128 个 r36 有行父由
+accepted CT315 覆盖），建 disposition/work、120 source（114 literal/1 edit/5 C-S supplement）、
+10 guard；当前盘点 13 张原父表与 28 张处置表。400 行全 C3 open、38 case not_executed。真实
+source/current、读取、事务、runtime/Gate 未闭。
+
+[CT362 r30 Grant remaining parent semantics](plans/CT362_R30_GRANT_REMAINING_PARENT_SEMANTICS.md)
+`accepted`（C2 处置；C3 全 open）：已建 r30 Grant 268 父的 disposition/work、102 source、7 guard（264 父）；当前盘点 13 张
+原父表与 27 张处置表。source 97 literal/5 edit，268 行全 C3 open；不把结构一致当成本片完成。
+真实 source/current、读取、事务、runtime/Gate 未闭。
+
+[CT361 BP03R3 remaining parent semantics](plans/CT361_BP03R3_REMAINING_PARENT_SEMANTICS.md)
+`accepted`（C2 处置；C3 全 open）：已建 BP03R3 890 父的 disposition/work、243 source、9 guard；当时盘点 13 张原父表
+与 26 张处置表。source 242 literal/1 edit，890 行全 C3 open、30 case not_executed；不把结构
+一致当成本片完成。真实 source/current、读取、事务、runtime/Gate 未闭。
+
+[CT360 BP03R2 remaining parent semantics](plans/CT360_BP03R2_REMAINING_PARENT_SEMANTICS.md)
+`accepted`（C2 处置；C3 全 open）：已建 BP03R2 680 父的 disposition/work、151 source（148 原 + 3 r36 delta）、7 guard；
+当时盘点 13 张原父表与 25 张处置表。source 142 literal/6 edit/3 delta，680 行全 C3 open、
+37 case not_executed；r36 新增 OAD/控制读取区段与 4 条 fixture 属后继切片。真实 source/current、
+读取、事务、runtime/Gate 未闭。
+
+[CT359 BP03R1 remaining parent semantics](plans/CT359_BP03R1_REMAINING_PARENT_SEMANTICS.md)
+`accepted`（C2 处置；C3 全 open）：已建 BP03R1 579 父的 disposition/work、181 source、12 guard；当时盘点 13 张原父表
+与 24 张处置表。source 180 literal/1 edit，579 行全 C3 open、28 case not_executed；不把结构
+一致当成本片完成。真实 source/current、读取、事务、runtime/Gate 未闭。
+
+[CT358 original installation remaining parent semantics](plans/CT358_INSTALLATION_REMAINING_PARENT_SEMANTICS.md)
+`accepted`（C2 处置；C3 全 open）：已建原安装 214 父的 disposition/work、88 source、6 guard；当前盘点 13 张原父表
+与 23 张处置表。source 87 literal/1 edit，214 行全 C3 open、226 case not_executed；不把结构
+一致或 case 数当成本片完成。真实 source/current、读取、事务、fencing、runtime/Gate 未闭。
+
+[CT357 BP00 remaining parent semantics](plans/CT357_BP00_REMAINING_PARENT_SEMANTICS.md)
+`accepted`（C2 处置；C3 全 open）：已建 BP00 余 876 父的 disposition/work、796 source、8 guard（14 phase：
+concept 227、admission 145、admission-execution 17、fact-authority 128、contract-tier 54、
+failure 51、canonical 46、case 40、kernel-boundaries 45、boundary-invariants 47、eligibility 24、
+information 20、identity-lineage 16、tf-hypothesis 16）；CT358 后当前 23 张处置表。
+source 778 literal/15 edit/3 superseded，876 行仍全部 C3 open/not_executed；r36 新增 BP00 原子
+属后继切片。两位独立 reviewer 复核 P1/P2=0/0；P3 记录为不阻断。真实 source/current、读取、
+事务、runtime/Gate 未闭。
+
+[CT356 r36 BP02 remaining parent semantics](plans/CT356_R36_BP02_REMAINING_PARENT_SEMANTICS.md)
+`accepted`（C2 处置；C3 全 open）：已生成 BP02 余 948 父、395 source unit、948 work 和
+8 组 guard，接受时为 13 张原父表与 21 张处置表（CT358 后当前 23 张），BP02 原 996 父已有显式 r36 处置行。
+所有 CT356 行仍 `c3_status=open`、`case_status=not_executed`。五轮修正后 P2-①..⑤ 已闭
+（cross-owner-boundary 9 父 + G-cross-owner-boundary、Provider 9 separation/23 binding
+guard 拆分、R3-004 G-public、legacy_* 改名、计数修正）；独立复核 P1/P2=0/0，C3 residual
+已记录。source/current、合法 ordinary read、真实 issuer、持久事务、runtime/Gate 与全域 C2/C3
+继续未闭。
+
+[CT355 r36 BP04 current parent semantics](plans/CT355_R36_BP04_CURRENT_DISPOSITION.md)
+`accepted`：当前材料已覆盖 BP04 原 818 父、342 source unit、11 个有效 BP04 ADR、
+七组有依据的 context guard 及 direct/context 反向关系。CT355 接受时盘点为 20 张处置表，
+BP04 行已从“无显式行”更新为 818 条 r36 处置行。818 行仍 `c3_status=open`、
+`case_status=not_executed`，candidate `93310c6a` 已完成验证、独立审查、提交；真实 source/current、
+合法 ordinary read、物理事务、producer/endpoint fencing、runtime/Gate 与全域 C2/C3 继续未闭。
+
+[CT352 Capacity admission](plans/CT352_R36_CAPACITY_ADMISSION_COMPOSITION.md) 与
+[CT353 continuity correction](plans/CT353_R36_COMPOSITION_CONTINUITY_CORRECTION.md)
+accepted 有限 C3：explicit current authorization、immutable denial/replay、无歧义 reservation
+identity、blocked-bucket attach/renew、Credential 历史缺失拒绝重新初始化、迟到 evidence
+阻断旧 retry 与完整新 reconciliation cut。当前定向测试 Credential20、Dispatch23、
+Convergence14、Capacity26 通过，内存编译、diff-check 与精确 candidate 独立边界/语义
+复核各 P1/P2/P3=0/0/0。真实 source/current/合法读取、物理事务、runtime/Gate 与全域 C2/C3 均未闭。
+CT354 集合盘点经独立 review 0/0/0 接受，CT355 已完成 BP04 当前父语义处置。CT356 正在推进 BP02
+余 948 父，原父数不代 r36 当前原子总数。后续仍需 BP00 余 876 父、早期域传递影响和完整 C3。
+
+[CT354 已接受的有限原父盘点](plans/CT354_R36_C2_PARENT_DISPOSITION_INVENTORY.md)待独立复核：
+[盘点表](plans/contract_foundation/R36_C2_PARENT_DISPOSITION_INVENTORY.md)区分旧基线的显式逐父行，
+不把局部 C3 suite/切片数提升为全域进度；原父数不是 r36 当前原子总数。
+
+[CT351 r36 Provider convergence observation composition](plans/CT351_R36_PROVIDER_CONVERGENCE_OBSERVATION_COMPOSITION.md)
+accepted有限C3：依据 BP04 member08，在 CT350 attempt 后绑定 callback/poll observation 的 exact
+operation/attempt、Provider binding/configuration/identity、locator/authentication、payload/sequence/
+observed_at 与 Lease；pending-before-registration 会在 exact attempt 注册时 promotion，duplicate/conflict、
+terminal disagreement、cancel/revoke late evidence、immutable reconciliation successor 与 no-effect
+flags 均 fail closed。launcher 13/13、py_compile、git diff-check 通过，独立边界与语义复核各
+P1/P2/P3=0/0/0。`observed_at` 保持为受保护观察字段，不形成全局时钟或 current watermark；真实
+Provider authentication/source、physical delivery/migration、runtime/Gate 与全域 C2/C3 仍未闭。
+
+[CT350 r36 Dispatch attempt and reconciliation composition](plans/CT350_R36_DISPATCH_KNOWLEDGE_COMPOSITION.md)
+accepted有限C3：依据 accepted r36 BP04 member08，绑定 runtime/OAD/Credential/Lease 与
+Provider/binding/configuration/authentication/cursor/time 的 typed inputs；记录 immutable attempt、
+transport/Provider/control observation、`not_dispatched`/`possibly_dispatched`/`dispatched` knowledge、
+`succeeded`/`failed`/`cancelled`/`unknown` normalized outcome 与显式 reconciliation successor。
+no-send/terminal conflict、identity/current drift、retry、late evidence、hold/retry successor 与
+no-effect flags 均 fail closed；launcher 22/22、py_compile、git diff-check 通过，独立边界与语义
+复核各 P1/P2/P3=0/0/0。结果仍不证明真实 Provider/transport/authentication、physical transaction、
+semantic completion、runtime/Gate 或全域 C2/C3。
+
+[CT349 r36 Credential grant/use composition](plans/CT349_R36_CREDENTIAL_GRANT_USE_COMPOSITION.md)
+accepted有限C3：依据 accepted r36 BP03 Credential boundary，校验 OAD/approval/current、CredentialRevision
+identity/reference/integrity、authority allocation、one-use reservation、release/unknown/BP04
+reconciliation 与 grant identity uniqueness；credential launcher 当前 19/19、py_compile 与
+git diff-check通过，独立边界与语义复核各 P1/P2/P3=0/0/0。结果只产生 synthetic grant/use
+checkpoint，`usable/material_released/attempt_created` 均为 false；真实 Credential/secret-store/
+BP04 physical transaction/runtime/Gate 与全域 C2/C3 仍未闭。
+
+[CT348 r36 Provider source trust/read binding checkpoint](plans/CT348_R36_PROVIDER_SOURCE_TRUST_READ_BINDING.md)
+accepted有限C3：在 accepted CT344/CT346 之后绑定 Blueprint BP03 的 trust policy、Lineage
+reader authentication、original-owner source mapping/currentness 与 lawful disclosure 的
+exact typed inputs；Provider launcher 当前 93/93、定向 source-trust 测试11/11、py_compile 与
+git diff-check通过，独立边界与语义复核各 P1/P2/P3=0/0/0。结果仍是 unresolved checkpoint，
+不认证真实 issuer/key、不给 ordinary read/bytes、Credential、BP04 attempt/effect；真实 source/current/read/use
+与全域 C2/C3 仍未闭。
+
+[CT347 r36 Memory process durability profile](plans/CT347_R36_MEMORY_PROCESS_DURABILITY_PROFILE.md)
+accepted有限C3：file-backed SQLite 显式 WAL、`synchronous=FULL` 与 bounded checkpoint；
+busy/空结果/OperationalError 均 fail closed，writer 关闭或 `os._exit` 后新进程可恢复已提交
+record 的 exact replay identity/revision。Memory launcher 102/102、定向 durability 测试16/16、
+py_compile、git diff-check通过，独立边界与语义复核各 P1/P2/P3=0/0/0。证据仅覆盖进程级
+SQLite profile，不证明 fsync、介质/文件系统、跨主机或生产 durability；真实 source/current/read/use、
+runtime/Gate 与全域 C2/C3 仍未闭。
+
+[CT346 r36 Provider runtime checkpoint composition](plans/CT346_R36_PROVIDER_RUNTIME_CHECKPOINT_COMPOSITION.md)
+accepted有限C3：组合 CT334 activation、CT335 dispatchability、CT337 OAD 与 CT345 source/current；
+按 activation→active gate→dispatchability→dispatchable gate→OAD/source-current→runtime binding
+顺序执行，强制 activation/configuration/binding/operation/port-profile/scope/purpose/current refs
+exact 一致；denied/unresolved、stale/drift、source/current failure 与 no-effect flags 均 fail closed。
+Provider launcher 82/82、定向 composition 测试6/6、py_compile、git diff-check通过，独立边界与
+语义复核各 P1/P2/P3=0/0/0。成功只返回 unresolved checkpoint，不授 activation/dispatch、
+Credential、BP04 attempt 或 effect；真实 runtime/Gate 与全域 C2/C3 仍未闭。
+
+[CT345 r36 Provider OAD/source-current composition](plans/CT345_R36_PROVIDER_OAD_SOURCE_CURRENT_COMPOSITION.md)
+accepted有限C3：组合 CT337 OAD content 与 CT344 source/current checkpoint，先 exact 校验 OAD
+content，仅 authorized outcome 可进入；再强制 binding/configuration/lineage/purpose/source-cut/
+expected-current 与同一 request/current observation exact 绑定，任一 OAD/source/current failure
+均 fail closed。Provider launcher 76/76、定向 composition 测试6/6、py_compile、git diff-check
+通过，独立边界与语义复核各 P1/P2/P3=0/0/0。成功只返回 checkpoint，不发行 Credential、不创建
+BP04 attempt、不授 effect；真实认证、ordinary read、activation/dispatch/runtime、physical
+transaction、runtime/Gate 与全域 C2/C3 仍未闭。
+
+[CT344 r36 Provider source/current composition](plans/CT344_R36_PROVIDER_SOURCE_CURRENT_COMPOSITION.md)
+accepted有限C3：组合 CT331 source verification 与 CT332 current revalidation，强制 source refs、
+每条 source evidence lineage、current request/observation lineage 及 binding/configuration/
+scope/purpose exact 绑定；source failure 优先，stale/revoked/unknown/lawful-disclosure、
+typed/cardinality/watermark 与 no-authorization 边界均 fail closed。Provider launcher 70/70、
+定向 composition 测试6/6、py_compile、git diff-check通过，独立边界与语义复核各
+P1/P2/P3=0/0/0。成功只返回 checkpoint，不授真实 source/current/read/use/activation；真实
+issuer/source-head authentication、physical transaction、runtime/Gate 与全域 C2/C3 仍未闭。
+
+[CT343 r36 Memory read admission composition](plans/CT343_R36_MEMORY_READ_ADMISSION_COMPOSITION.md)
+accepted有限C3：组合 CT340 read-admission、CT339 evidence 与 consumer revalidation，强制
+target cut/purpose/representation/request/consumer 及 declared consumer 字段 exact 绑定；
+仅 `outcome='allowed'` 可进入组合，admission/evidence/consumer failure precedence、
+malformed/cache/heartbeat/stale/revoked/lawful-read 与三项 no-disclosure flags 均 fail closed；
+Memory launcher 100/100、定向 composition 测试7/7、py_compile、git diff-check通过，独立边界
+与语义复核各 P1/P2/P3=0/0/0。成功只返回 checkpoint，不授真实 read/use 或 bytes；真实
+source/current/authentication、physical durability、runtime/Gate 与全域 C2/C3 仍未闭。
+
+[CT342 r36 Memory cross-product import seam](plans/CT342_R36_MEMORY_CROSS_PRODUCT_IMPORT_SEAM.md)
+accepted有限C3：补 M7 cross-product import 的新 destination identity、原 source provenance、
+current/lawful/explicit authorization 与 no-reparent 边界；typed/drift/reuse/wildcard/unknown
+均 fail closed；Memory launcher 93/93、定向 import 测试5/5、py_compile、git diff-check通过，
+独立边界与语义复核各0/0/0。只返回 checkpoint，不执行真实导入或读取、不授 use/physical effect，
+真实 source/current 与全域 C2/C3 仍未闭。
+
+[CT341 r36 Memory file-backed transaction recovery seam](plans/CT341_R36_MEMORY_FILE_RECOVERY_SEAM.md)
+accepted有限C3：补 file-backed SQLite 的跨会话 reopen、request/outbox 恢复与 pending intent
+重试边界；typed malformed identity/bounds/manifest/source-cut/ack、stale/CAS、changed-payload、
+duplicate 与 unknown 均 fail closed；Memory launcher 88/88、定向事务测试14/14、py_compile、
+git diff-check通过，独立边界与语义复核各0/0/0。不证明 fsync、崩溃、跨进程或生产 durability，
+不授 read/use 或 physical effect，真实 source/current 与全域 C2/C3 仍未闭。
+
+[CT340 r36 Memory read admission seam](plans/CT340_R36_MEMORY_READ_ADMISSION_SEAM.md)
+accepted有限C3：补 exact reader/target/action/purpose/representation/destination/environment、
+request 与 BP03 policy/source mapping/disclosure 的 read-admission seam；六类 current inputs、
+issuer separation、duplicate/cache/heartbeat、malformed 与 no-disclosure 边界闭合；Memory
+launcher 83/83、py_compile、git diff-check通过，独立边界与语义复核各0/0/0。结果不返回数据
+或授真实 read/use，真实 source/current/authentication、物理读取与全域 C2/C3 仍未闭。
+
+[CT339 r36 Memory evidence/revalidation composition](plans/CT339_R36_MEMORY_EVIDENCE_REVALIDATION_COMPOSITION.md)
+accepted有限C3：组合 CT338 ordered source/cut evidence 与 CT328 每次 consumer
+revalidation，强制 evidence refs 与 consumer record/cut refs exact 绑定；Memory launcher
+77/77、py_compile、git diff-check通过，独立边界与语义复核各0/0/0。任一证据/consumer
+failure 均 fail closed，success 仍不授 read/use；真实 source/issuer/read/use 与物理 effect
+仍未闭。
+
+[CT338 r36 Memory source evidence successor](plans/CT338_R36_MEMORY_SOURCE_EVIDENCE_SUCCESSOR.md)
+accepted有限C3：重建 CT329 successor 的 ordered source/cut evidence typed/exact/current/
+lawful 绑定；Memory launcher 71/71、py_compile、git diff-check通过，独立边界与语义复核
+各0/0/0。malformed/duplicate/foreign/reordered/non-current/unlawful/drift 均 fail closed；
+结果不授 read/use 或运行权限，旧 CT329 候选保持 immutable rejected。
+
+[CT337 r36 Provider operation authorization content](plans/CT337_R36_PROVIDER_OPERATION_AUTHORIZATION_CONTENT.md)
+accepted有限C3：补 OAD 的 actor、四段 lineage、purpose、time/use、idempotency、source-cut
+与 expected-current 内容绑定；64项定向 unittest 与 `run.py --suite all`、py_compile、
+git diff-check通过，独立边界与语义复核各0/0/0。malformed/stale/revoked/unknown/
+conflicting 均 fail closed；完整真实 OAD issuance/use、Credential、BP04 attempt/physical
+effect、runtime/Gate 与全域 C2/C3 仍未闭。
+
+[CT336 r36 Provider operation authorization](plans/CT336_R36_PROVIDER_OPERATION_AUTHORIZATION.md)
+accepted有限C3：补 BP03 OperationAuthorizationDecision 对 Provider exact
+operation/Port/Profile/scope/binding/configuration/activation/dispatchability 与六类
+current inputs 的有限消费；58项定向 unittest 与 `run.py --suite all`、py_compile、
+git diff-check通过，独立边界与语义复核各0/0/0。结果仅 revalidated checkpoint，
+不创建 Credential、BP04 attempt 或 physical effect；完整 OAD actor/lineage/purpose/
+time/use/idempotency/source-cut/expected-current、真实认证与全域 C2/C3 仍未闭。
+
+[CT335 r36 Provider Dispatchability](plans/CT335_R36_PROVIDER_DISPATCHABILITY.md)
+accepted有限C3：补 BP02 Dispatchability checkpoint 的 exact issuer/surface/operation、
+activation/resolution 与 BP03/BP04 八类 current inputs；51项定向 unittest 与
+`run.py --suite all`、py_compile、git diff-check通过，独立边界与语义复核各0/0/0。
+结果保持 unresolved，`dispatchable=False`、`attempt_created=False`、
+`final_authorized=False`；BP04 attempt、final authorization、Credential、实际 use、
+真实 source/current、认证、physical transaction、runtime/Gate 与全域 C2/C3 仍未闭。
+
+[CT334 r36 Provider activation decision](plans/CT334_R36_PROVIDER_ACTIVATION_DECISION.md)
+accepted有限C3：补 activation decision 的 exact issuer/identities、scope/purpose、expected-current
+与 BP03/BP04 current inputs；44项定向 unittest/run.py 均通过，py_compile/diff-check通过，
+边界与语义复核各0/0/0。真实 resource/Lease/fence、Dispatchability、final authorization
+与 dispatch/use 仍未闭。
+
+[CT333 r36 Provider configuration decision](plans/CT333_R36_PROVIDER_CONFIGURATION_DECISION.md)
+accepted有限C3：补 configuration decision 的 exact issuer、role-specific refs/outcome/scope/
+current inputs；37项定向 unittest/run.py 均通过，py_compile/diff-check通过，边界与语义复核
+各0/0/0。basis active、非法 outcome 与 drift fail closed，真实安装/integration、Credential、
+activation/dispatch/use 仍未闭。
+
+[CT332 r36 Provider current revalidation](plans/CT332_R36_PROVIDER_CURRENT_REVALIDATION.md)
+accepted有限C3：补 exact binding/configuration、source current observations、scope/lineage 与
+lifecycle decision 的有限重验；29项定向 unittest/run.py 均通过，py_compile/diff-check通过，
+边界与语义只读复核各0/0/0。真实 current head、BP03/BP04、合法读取与 activation/dispatch
+仍未闭。
+
+[CT331 r36 Provider source verification](plans/CT331_R36_PROVIDER_SOURCE_VERIFICATION.md)
+accepted有限C3：补 ExternalProviderServiceRef projection 的有限 source tuple/coverage、
+issuer/source identity/revision、integrity、四段 lineage、verification/currentness 与
+lawful disclosure；21项定向 unittest/run.py 均通过，py_compile/diff-check通过，边界与
+语义只读复核各0/0/0。字段仍是声明关系，真实 issuer authentication、source head、
+合法读取与 activation/dispatch 仍未闭。
+
+[CT330 correction2 Provider role issuer固定](plans/CT330_R36_PROVIDER_CONTENT_CORRECTION2.md)
+accepted：前 correction 发现role issuer未固定P2，旧候选immutable rejected；本 successor
+固定两种 role 的 Provider Lifecycle Authority issuer 与 role identity owner，basis/runtime
+refs 采用闭集 kind closure 并拒绝重复 exact ref，补 foreign issuer/identity、unknown kind
+与 duplicate 反例；同时恢复前 correction 中误缩进的两项负例测试。定向 unittest/run.py
+各12/12通过，py_compile、git diff --check通过；未参与实现的边界与语义复核各0/0/0。
+仍保持 source/current、真实 issuer authentication、合法读取、activation/dispatch 与
+全域 C2/C3 未闭，不提升为运行或生产结论。
+
+[CT330 correction Provider role/ref 与 future-bound](plans/CT330_R36_PROVIDER_CONTENT_CORRECTION.md)
+immutable rejected predecessor：role/ref 与 future-bound finding 已由 [CT330 correction2
+Provider role issuer固定](plans/CT330_R36_PROVIDER_CONTENT_CORRECTION2.md) successor 闭合；
+不得原位修复或继续消费旧候选。
+
+[CT330 Provider三原事实与两配置角色](plans/CT330_R36_PROVIDER_CONTENT.md)
+immutable rejected predecessor：原 role/ref 与 future-bound 候选已由 CT330 correction2 successor
+重建并接受；不得原位修复或继续消费旧候选。真实issuer/source/current/activation仍未闭。
+
+[CT329 correction2 Memory Evidence元素类型](plans/CT329_R36_MEMORY_SOURCE_EVIDENCE_CORRECTION2.md)
+accepted：前correction发现wrong-item类型顺序finding并保持immutable rejected；
+correction2已闭合，独立双审各0/0/0。
+
+[CT329 correction Memory来源证据覆盖/类型](plans/CT329_R36_MEMORY_SOURCE_EVIDENCE_CORRECTION.md)
+immutable rejected predecessor：source ref coverage/order/type finding 已由 CT329 correction2
+successor 闭合；不得原位修复或继续消费旧候选。
+
+[CT329 Memory来源证据绑定](plans/CT329_R36_MEMORY_SOURCE_EVIDENCE.md)
+immutable rejected predecessor：原 source ref/issuer/role/mechanism/integrity 候选已由 CT329
+correction2 successor 重建并接受；不得原位修复或继续消费旧候选。真实来源认证与普通读取仍未闭。
+
+[CT328 correction Memory BP03 predicate唯一性](plans/CT328_R36_MEMORY_USE_REVALIDATION_CORRECTION.md)
+accepted：前候选发现predicate重复折叠及typed boundary finding并保持immutable rejected；
+修正candidate已闭合，独立双审各0/0/0。
+
+[CT328 Memory新消费重验](plans/CT328_R36_MEMORY_USE_REVALIDATION.md)
+accepted有限C3：每次selection/read/merge/representation/reuse重验source current、BP03 predicates、lawful read；
+修正 malformed、空白/wildcard、duplicate record 与 typed container 边界，Memory launcher 64/64、
+py_compile、git diff-check通过，独立边界与语义复核各0/0/0；结果不授 read/use，真实source/current/read/use、
+物理 durability、M1–M7与全域 C2/C3 仍未闭。
+
+[CT327 correction Memory事务key/merge bounds/cut manifest](plans/CT327_R36_MEMORY_TRANSACTIONS_CORRECTION.md)
+accepted：前候选发现三项事务不变量finding并保持immutable rejected；修正candidate
+复合key/merge bounds/manifest/幂等上下文已闭合，独立双审各0/0/0。
+
+[CT327 Memory事务与幂等](plans/CT327_R36_MEMORY_TRANSACTIONS.md)
+accepted有限C3：record/cut原子成员、absence/CAS、target-only merge、幂等/发布意图/未知恢复；
+修正candidate双审各0/0/0，Memory launcher当前全套64/64、py_compile、git diff-check通过；
+物理durability与真实source/current/use、M1–M7与全域 C2/C3 仍未闭。
+
+[CT326 Memory原生内容](plans/CT326_R36_MEMORY_CONTENT.md)
+accepted有限C3：两概念完整内容/有序record闭包及独立选择，36 current/noGit测试与双审各0/0/0；
+不发行fact/current/合法读或事务，全部输出unresolved/不可usable，完整C2C3继续。
+
+[CT325 BP01其余原父](plans/CT325_R36_BP01_REMAINING.md)
+accepted有限C2：793原父/793工作/150原来源与12条件guard已核；10文档拒绝/有限无Git、
+修正独立双审各0/0/0，两组直接依据P2闭。
+与CT309/Memory组合仅原1105父分区，不升新增全义务/C3或真实运行；原case未执行/C3 open。
+
+[CT324三域有限C2同树接入](plans/CT324_R36_C2_INTEGRATION.md)
+accepted有限接入：原CT314 Provider/CT315 OAD-use/CT316 Scenario的20资产同bytes接入，
+11表/29路径/有限无Git解析通过，独立双审各0/0/0；保各自范围/原case未执行/C3 open，不做PR合并。
+[当前读取及后继](plans/contract_foundation/R36_C2_INTEGRATION.md)；CT309传递核查与完整C2/C3继续。
+
+[CT323 Scenario原DHD/OAD current与actual consumer](plans/CT323_R36_SCENARIO_CURRENT_USE.md)
+accepted有限C3：完整read/native-window/use已实际连接原DHD/OAD current待验证任务；
+current view仍是声明，不造Scenario own-current；修正current/42文件noGit各17项、独立双审各0/0/0，原P2闭；完整C2/C3与安装执行边界保持。
+
+[CT322 Scenario普通读取内容链](plans/CT322_R36_SCENARIO_READ_BINDING.md)
+accepted有限C3：完整native、DCD/四predicate coverage、Handling/finalOAD及原
+source披露声明已连接；修正current/40文件noGit各24项、默认组件118项通过，双审各0/0/0；无合法读/source/current/实际use准入。
+
+[CT321 Scenario原子注册与恢复](plans/CT321_R36_SCENARIO_REGISTRATION.md)
+accepted有限C3：完整native内容、永久claim、独立request、publication/expected-audit
+已接单一合成SQLite事务；修正当前/38文件无Git各22项通过，双独立复核各0/0/0，原P2闭。真实authority/合法读/
+外部checkpoint/物理持久性不提升，完整C2/C3继续，安装执行关闭。
+
+[CT320 Scenario来源角色与验证载荷](plans/CT320_R36_SCENARIO_SOURCE_VERIFICATION.md)
+accepted有限C3载荷：实际native调用及独立source/role/material/mechanism/request/cut的
+待验证消息已编码，current/noGit各13项、双独立审查各0/0/0；没有密码验证或source/read/use准入，完整目标继续。
+
+[CT319 r36原生Scenario/branch/coverage](plans/CT319_R36_NATIVE_SCENARIO.md)
+accepted有限C3：r36原生双侧root/branch/row闭包、完整独立选择及native窗口提取已核；
+当前/noGit各59项及replacement定向补测各1项通过，修正独立双审各0/0/0。
+已恢复限域离线合成工具；source/current/合法读/注册及全域C2/C3、真实运行仍未闭。
+
+[CT318 r36 Scenario条件有效期与逐次使用](plans/CT318_R36_SCENARIO_WINDOW.md)
+accepted有限C3：完整选择后绑定design/window及consumer/occurrence/phase/time sample，
+当前与五文件noGit各28项新合成测试、独立双审各0/0/0通过。原片原生工具缺失，现由CT319限域恢复；
+全域C2/C3、真实来源/current/运行准入未闭，安装执行关闭。
+
+[CT317 r36 Scenario精确选择内容关系](plans/CT317_R36_SCENARIO_SELECTION.md)
+accepted有限C3内容关系：独立完整bytes/Ref/logical key与已知claim已编码，不迁旧r34codec。
+当前/三文件noGit各29项合成测试通过，独立双审各0/0/0；完整native闭包、source/current/合法读/use及全域C2C3未闭，安装执行关闭。
+
 [CT313 r36 Memory当前处置](plans/CT313_R36_MEMORY_DISPOSITION.md)
 accepted有限C2：15父/50工作/48源，149direct415context源边已核，独立双审各0/0/0。
-原16列/32CSV/机器及旧证据保持，case未执行/C3全open；后续Provider/OAD/Scenario
-迁移、CT309传递影响与完整C2C3仍待，安装执行关闭。
+原16列/32CSV/机器及旧证据保持，case未执行/C3全open；Provider/OAD/Scenario有限C2现已由CT324原样接入，
+强制C3、其余父迁移、CT309传递影响与完整C2C3仍待，安装执行关闭。
 
 [CT312完整r36 C1改选](plans/CT312_R36_CONTRACT_INPUT_SELECTION.md)
 accepted有限C1设计改选：完整15/60差异和37组规范路由已写入，三份C1设计声明显式选择r36，
@@ -21,7 +1297,8 @@ accepted候选交付：15/60、五替换/55不变、精确已批准包Digest与�
 完整C2/C3未完成，来源/current/独立信任/OS资源及运行前置未闭，安装执行关闭。
 
 [CT309执行权威/控制/Recovery当前处置](plans/CT309_R34_EXECUTION_DISPOSITION.md)
-planned：297原父的实体处置尚未写入；先按已选r36迁五R2受影响C2/C3，核Memory/OAD传递影响后更新该计划输入再恢复。原表/机器/C1保持，
+accepted有限C2：完整r36下297原父/309工作/127来源及四域条件传递已核，
+原16/10列保留；修正7文档拒绝/有限无Git解析、独立双审各0/0/0，两P2闭；原case未执行/C3 open，
 其它808原BP01父和全域C2C3、安装执行不提升。
 
 [CT300 BP03 Core原528父当前处置](plans/CT300_R34_AUTHORIZATION_CORE_DISPOSITION.md)
@@ -1185,29 +2462,6 @@ C4–C7开放。最终状态复核与真实Git同步分别核对。
 
 [CT140 Contract整体收口与Application进入条件](plans/CT140_CONTRACT_CLOSEOUT_AND_APPLICATION_ENTRY.md)
 `accepted / closeout-audit-delivered`：已交付7个固定Contract收口工作包的计划、Q0效率诊断任务、5项未决输入清单和首个Application闭环的8项验收目标，110候选目录逐项盘点；仅接受本次审计计划，C1–C7仍planned，下一优先是C1独立声明／输入选择计划。七路径文档检查、当前／独立无Git精确r29消费及工具元数据检查通过，精确候选独立双审各0/0/0；没有新组件Conformance、Gate或Application准入，实际推送另核。
-
-## 当前整体阶段视图
-
-[唯一当前收口板](plans/contract_foundation/CONTRACT_CLOSEOUT.md)与
-[110候选资产盘点](plans/contract_foundation/CANDIDATE_SCOPE_MAP.md)提供宏观入口。
-当前C2含此前八分区与BP05的原输入分解基线；原源处置不等r36全域覆盖，已明owner分配的C2/C3迁移尚未完成。当前事实与后继优先级如下：
-
-| 层级 | 当前已证明 | 下一退出条件 |
-|---|---|---|
-| Blueprint | r36完整15成员／60ADR已独立接受，精确信任绑定见下方当前架构专节 | 后继按精确输入消费，不把候选旧锁自动升级 |
-| Contract声明 | [声明](plans/contract_foundation/CONTRACT_DECLARATION.md)、[110项处置](plans/contract_foundation/CANDIDATE_DISPOSITION.md)、[完整源](plans/contract_foundation/BLUEPRINT_INPUT_SCOPE.md)r36输入设计改选已验证并通过独立双审 | C2原子追溯→C3规范边／C4迁移→C5闭包→C6完整Conformance→C7实际Gate |
-| C2追溯 | [各域基线及全域处置](plans/contract_foundation/ATOMIC_TRACE.md)：此前八分区保持；BP05的240单位／860行已接受（仅本片），含153未执行case要求。全2,813源处置、源pending=0；C2全域仍in_progress | r36已明Memory6／Provider3／approval-use owner/key；迁原父和新增义务，再补C3 typed source/current/phase与真实证明 |
-| C3来源接口 | [Environment边界](plans/contract_foundation/SOURCE_INPUTS.md)：声明/已声明直接闭包、Contract原生cut/原owner读取候选、显式读取上下文及独立handling/最终授权候选绑定/解析前置已接受；结果仍未认证且无正向source结论 | 真实issuer/reader/actor认证、分类/策略/registry及handling真实来源、最终授权的真实来源/当前合法读取、实际required/传递闭包及其他typed cut待证 |
-| Contract候选实现 | 110有限目录及原范围测试；CT56旧55目录／457文件装配保持 | 选择不是r29代码等价或最终成员发行，不累加局部pass |
-| Application | 尚无已通过的输入锁／组件基线 | 可先做Repository规划；实际锁须精确passed ContractArtifactGate，baseline／integration按顺序 |
-| 真实平台／生产 | 仍为有限reference与Fixture，未形成真实集成或生产批准 | 真实issuer／持久事务／物理执行／独立实现与各适用Gate分别兑现 |
-
-BP05是最后源分区，本片分解已通过精确实质双审；全源导航完成不代表全域语义退出。下一优先
-按r36迁五R2受影响C2/C3、核传递影响后恢复CT309；真实来源／类型／阶段与U2仍未闭。Q0可另立支持计划；不再
-自动沿清理细节追加有限模型。A01–A08的应用面必须有精确ClientApplication绑定和支持
-政策，内部子合同不能代替它；public-extension零target则有r29直接规范依据。
-首个Application场景仍按收口板8项实际闭环；场景收缩不豁免Kernel、独立实现、八前置
-或生产批准。C1选择完成不代表C2–C7或实现已完成，不以任务编号／目录数推算百分比。
 
 以下详细切片记录保留各自原输入和验证范围；早期“未推送”“下一步”等文字不表示
 当前Git现场或新的派发许可。当前代码同步以实际Git refs核对，不由状态文档授予。

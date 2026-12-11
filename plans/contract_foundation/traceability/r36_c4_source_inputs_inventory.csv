@@ -1,0 +1,41 @@
+module,tier,route_buckets,prod_py_count,test_py_count,internal_deps,summary
+admission_r36,r36_canonical,B02,1,1,capability_grant_r36;contract_subject_r36;evidence_trust_r36;execution_lifecycle_r36;shared_store_r36;technical_accounting_r36,r36 BP03 WorkOrderAdmissionStore (WorkOrder admission & revocation)
+approval_use_r36,r36_canonical,B03,11,10,shared_store_r36,BP03 Operation Authorization allocation & approval-use reservation store
+artifact_eligibility_r36,r36_canonical,B10;B14,1,1,contract_subject_r36;evidence_trust_r36;technical_accounting_r36,BP03R3 ArtifactScanStore & BP02 ArtifactEligibilityStore
+assessment_environment,r34_superseded_reference,B19,4,7,,Superseded by assessment_environment_r36; retained read-only
+assessment_environment_r36,r36_canonical,B19,8,9,evidence_trust_r36;shared_store_r36,r36 assessment environment declaration & current read comparisons
+capability_governance_r36,r36_canonical,B07,2,1,contract_subject_r36;data_handling_r36;evidence_trust_r36;shared_store_r36,"r36 B07 Capability, Transformation, Offering, Selection & Completion stores (CT590)"
+capability_grant,r34_superseded_reference,B03,15,17,,r34 exact-reference Grant reader; superseded by capability_grant_r36
+capability_grant_r36,r36_canonical,B03,1,1,contract_subject_r36;evidence_trust_r36;technical_accounting_r36,r36 BP03 TwoTierGrantStore (WorkOrder -> AgentRun contraction & revocation)
+capacity_r36,r36_canonical,B12,4,2,contract_subject_r36;data_handling_r36;evidence_trust_r36;shared_store_r36,r36 BP04 Capacity admission/reservation composition & SQLite store (CT600)
+commissioning_mandate,r34_superseded_reference,B01,4,3,,Superseded by lineage_commissioning_r36 (CT596); retained read-only
+context_r36,r36_canonical,B05,1,1,contract_subject_r36;data_handling_r36;evidence_trust_r36;shared_store_r36,"r36 BP01 ContextHistoryStore (HistoryCut, ContextRevision & ParentJointBinding) (CT589)"
+contract_closure_r36,r36_canonical,B19,3,3,contract_subject_r36;shared_store_r36,"r36 C5/C6/C7 Git-free ContractManifest, Conformance & Gate preflight (CT582-CT584)"
+contract_subject_r36,r36_canonical,B08;B16;B19;B20,25,26,evidence_trust_r36;shared_store_r36;witness_scenario_r36,"r36 ContractSubject, ArtifactResult, KernelFreeze decision/revocation/publication"
+credential_r36,r36_canonical,B03,3,2,contract_subject_r36;data_handling_r36;evidence_trust_r36;shared_store_r36,r36 BP03 Credential grant/use composition & SQLite store (CT600)
+data_handling_r36,r36_canonical,B13,3,1,contract_subject_r36;evidence_trust_r36;observation_r36;shared_store_r36,"r36 B13 DataHandling, PrivacyAccess, DataLifecycle & ExportGovernance SQLite stores (CT587)"
+dispatch_r36,r36_canonical,B09,4,2,contract_subject_r36;data_handling_r36;evidence_trust_r36;shared_store_r36,r36 BP04 Dispatch Reliability knowledge composition & SQLite store (CT601)
+evidence_trust_r36,r36_canonical,B19,7,7,shared_store_r36,"r36 Evidence Trust policy, inline & current verification"
+execution_lifecycle_r36,r36_canonical,B04,2,2,contract_subject_r36;evidence_trust_r36;shared_store_r36,"r36 BP01 ExecutionLifecycleStore & continuation/fencing/recovery bridge (CT614)"
+foundation_r36,r36_canonical,B00,1,1,evidence_trust_r36;shared_store_r36,"r36 B00 zero-writer identity, lineage, surface, applicability & composition primitives (CT588)"
+lineage_commissioning_r36,r36_canonical,B01,1,1,contract_subject_r36;data_handling_r36;evidence_trust_r36;shared_store_r36,"r36 B01 LineageCommissioning, Bp03CommissioningSeed & ServiceAccountMapping stores (CT596)"
+memory_r36,r36_canonical,B06,11,10,contract_subject_r36;data_handling_r36;evidence_trust_r36;shared_store_r36,r36 MemoryRecordRevision/MemorySourceCut & BP01 ConversationStore (B13 privacy consumer)
+module_lifecycle_r36,r36_canonical,B08,2,2,capability_governance_r36;contract_subject_r36;data_handling_r36;evidence_trust_r36;shared_store_r36,"r36 B08 Module/Skill Lifecycle, Test Admission & FormalAdmissionStore + consumption guards (CT591/CT611)"
+oad_handling_binding_r36,r36_canonical,B03;B13,2,1,contract_subject_r36;data_handling_r36;evidence_trust_r36;shared_store_r36,"r36 B03/B13 OadLocalDispositionStore & zero-writer payload/OAD/DHD/DCD content binding (CT597)"
+oad_local_disposition,r34_superseded_reference,B03,3,3,,Superseded by oad_handling_binding_r36 (CT597); retained read-only
+observation_r36,r36_canonical,B18,2,2,admission_r36;capability_grant_r36;contract_subject_r36;evidence_trust_r36;execution_lifecycle_r36;shared_store_r36;technical_accounting_r36,"r36 B18 derived-only client execution observation, cross-owner result projection & cut recovery (CT586/CT612)"
+operability_reliability_r36,r36_canonical,B15;B16;B17,2,2,contract_subject_r36;data_handling_r36;evidence_trust_r36;shared_store_r36,"r36 B15/B16/B17 ResourceHandoff, ReliabilityProfile, ObservabilityPolicy, PlatformOperability & PublicationStore (CT593/CT609)"
+operation_payload_binding,r34_superseded_reference,B03;B13,2,2,,Superseded by oad_handling_binding_r36 (CT597); retained read-only
+post_freeze_governance_r36,r36_canonical,B20,1,1,contract_subject_r36;data_handling_r36;evidence_trust_r36;shared_store_r36,"r36 B20 CompatibilityEvolution, ScenarioEvaluation & ProductionGovernance stores (CT594)"
+projection_classification_binding,r34_superseded_reference,B13,3,2,,Superseded by oad_handling_binding_r36 (CT597); retained read-only
+provider_convergence_r36,r36_canonical,B15,5,3,contract_subject_r36;data_handling_r36;evidence_trust_r36;shared_store_r36,"r36 BP04 Provider callback/poll convergence store & BP01/BP04 recovery bridge (CT601/CT613)"
+provider_r36,r36_canonical,B07;B08,20,19,shared_store_r36,r36 Provider Definition/Binding/Configuration & lifecycle relations
+resource_cleanup_r36,r36_canonical,B09;B15,1,1,contract_subject_r36;evidence_trust_r36;technical_accounting_r36,r36 BP04 ResourceLifecycleCleanupStore & CleanupDispatchStore
+safety_guards_r36,r36_canonical,B14,1,1,capability_governance_r36;contract_subject_r36;data_handling_r36;evidence_trust_r36;shared_store_r36,"r36 B14 ContentInterpretationSafetyStore & SkillSafetyStore SQLite stores (CT592)"
+scenario_exact_selection,r36_superseded_reference,B19,2,2,,Early r36 CT317 Scenario exact selection; superseded by witness_scenario_r36
+service_account_mapping,r34_superseded_reference,B01,2,1,,Superseded by lineage_commissioning_r36 (CT596); retained read-only
+shared_store_r36,r36_canonical,B00,1,2,,"Shared r36 SQLite transaction, canonical JSON/digest & C4 integrity layer (CT578/CT579)"
+technical_accounting_r36,r36_canonical,B11;B12,3,1,contract_subject_r36;evidence_trust_r36;shared_store_r36,r36 BP03R1 Usage/Budget/Settlement stores & BP04 atomic application boundary
+witness_branch_design,r34_superseded_reference,B19,3,2,,r34 Witness branch design relation; superseded by witness_scenario_r36
+witness_scenario_r36,r36_canonical,B19,9,8,evidence_trust_r36;shared_store_r36,r36 native Witness Scenario content/branch relations & BP05 WitnessExecutionStore (CT610)
+workspace_writer_r36,r36_canonical,B04;B05;B14;B15;B16,16,18,approval_use_r36;credential_r36;shared_store_r36,"r36 Workspace merge, ContentSafetyStore, outbox/completion, WorkspaceLeaseStore & BP01 bridge (CT613/CT614)"

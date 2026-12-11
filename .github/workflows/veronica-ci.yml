@@ -53,6 +53,7 @@ jobs:
           tests.integration.test_concurrency_and_fault_injection
           tests.integration.test_reproducible_no_git
           tests.integration.test_deployment_bundle
+          tests.integration.test_multiprocess_topology
 
       - name: Verify no-.git reproducible runtime and evidence digest
         env:

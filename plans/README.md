@@ -1,5 +1,8 @@
 # 实施切片计划索引
 
+[CT616 HTTP 服务并发队列硬化（`request_queue_size=64`）与 `context_source_store.py` 共享 SQLite 事务迁移](CT616_HTTP_CONCURRENCY_AND_SHARED_SQLITE_MIGRATION.md)
+`in_progress`（阶段 AP00 可靠性硬化 + F-12 结构收债，非正式 Gate 声明）。硬化 `src/veronica/http_server.py` 并发队列上限至 `64` 并新增 16 线程并发爆发测试，同时将 `workspace_writer_r36/context_source_store.py` 迁移至 `shared_store_r36.sqlite_tx.open_uri_transaction`。
+
 [CT615 GitHub Actions 双版 Python CI、无 `.git` 部署包生成/验真 CLI（`verify-deploy-bundle`）与原型部署手册](CT615_CI_PACKAGING_AND_DEPLOY_BUNDLE.md)
 `accepted`（阶段 AP00→持续集成与可部署原型打包验证，非正式 Gate/部署资格/生产批准声明）。新增 `.github/workflows/veronica-ci.yml`（Python 3.9/3.13 双版零 `pip install` 矩阵）、`src/veronica/deployment_bundle.py`、`veronica verify-deploy-bundle` CLI（全树等集防篡改、防 `PYTHONPATH` 劫持、真实子进程 HTTP + 17 SQLite 库 + `SIGTERM` 重启验证）、双版集成测试与 `docs/DEPLOYMENT_PROTOTYPE.md`；双版 Python 全绿，独立终审 **0/0/0**。
 

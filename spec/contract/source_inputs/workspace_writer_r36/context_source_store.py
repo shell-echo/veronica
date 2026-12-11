@@ -1,6 +1,5 @@
 """Read the current BP01 contribution disclosure from one SQLite snapshot."""
 
-from contextlib import closing
 from dataclasses import asdict
 import hashlib
 import json
@@ -8,6 +7,7 @@ from pathlib import Path
 import sqlite3
 
 from approval_use_r36.allocation import Identity
+from shared_store_r36.sqlite_tx import open_uri_transaction
 
 from . import handling_coverage as handling
 from . import merge_admissions as merge
@@ -61,7 +61,7 @@ class ContextSourceStore:
                 or not merge._ref(environment, kind='EnvironmentRevision')
                 or not merge._ref(endpoint, kind='ProtectedMutationEndpoint')):
             raise ValueError('workspace-context-source-binding')
-        self._database_uri = Path(database_path).absolute().as_uri() + '?mode=ro'
+        self._database_uri = Path(database_path).absolute().as_uri()
         self._scope = scope
         self._environment = environment
         self._endpoint = endpoint
@@ -87,8 +87,8 @@ class ContextSourceStore:
             raise ValueError('workspace-context-source-query')
         cut = reads._encode('workspace-context-source-cut', asdict(disclosure.cut))
         try:
-            # A new connection cannot inherit an implicit snapshot from another cursor.
-            with closing(sqlite3.connect(self._database_uri, uri=True, isolation_level=None)) as db:
+            # A new read-only URI transaction cannot inherit an implicit snapshot from another cursor.
+            with open_uri_transaction(self._database_uri, write=False, create=False) as db:
                 rows = db.execute('''
                     SELECT typeof(current.cut), current.cut = ?,
                            CASE WHEN typeof(records.payload) = 'blob' AND length(records.payload) <= ?

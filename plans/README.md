@@ -1,5 +1,8 @@
 # 实施切片计划索引
 
+[CT597 C4 B03/B13 OAD 本地处置与操作 Payload/Handling/DCD 绑定升级（`oad_handling_binding_r36`）](CT597_R36_C4_B03_B13_OAD_HANDLING_BINDING.md)
+`in_progress`（阶段 C/D / 清零全仓旧 r34 待升级）。建第 31 个 `r36_canonical` 包 `oad_handling_binding_r36`，升级最后 3 个 B03/B13 旧 r34 模块并转为 `r34_superseded_reference`（`r34_unique_pending_r36_upgrade` 3→0）。
+
 [CT596 C4 B01 有限首次安装委任与 Owner-Local 服务账号映射升级（`lineage_commissioning_r36`）](CT596_R36_C4_B01_LINEAGE_COMMISSIONING_AND_MAPPING.md)
 `accepted`（阶段 C/D / B01 r34 升级收口）。建第 30 个 `r36_canonical` 包 `lineage_commissioning_r36`，按原 owner 分离实现 LineageCommissioning/Bp03CommissioningSeed/ServiceAccountMapping 3 个独立 SQLite 存储，将 B01 2 个旧 r34 模块升级为 `r34_superseded_reference`（`r34_unique_pending_r36_upgrade` 5→3）；双版 Python 21/21 OK，独立首审 P1/P2=0/0。
 

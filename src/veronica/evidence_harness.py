@@ -229,7 +229,7 @@ def collect_local_evidence_bundle(
             unknown_cleanup_blocked_reuse = 'cleanup-unknown-blocks-reuse' in str(exc)
 
         demo = rt.run_full_demo()
-        stores_on_disk = all((Path(data_dir).resolve() / name).is_file() for name in FirstLoopPlatformRuntime.STORE_FILES)
+        stores_on_disk = all((data_root / name).is_file() for name in FirstLoopPlatformRuntime.STORE_FILES)
         frame_scope_zero_leak = (len(rt.trust._keys) == 0 and len(rt.trust._cleanups) == 0)
     finally:
         rt.close()

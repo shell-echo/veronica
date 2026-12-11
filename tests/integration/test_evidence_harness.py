@@ -204,6 +204,57 @@ class EvidenceHarnessIntegrationTest(unittest.TestCase):
             with self.assertRaisesRegex(ValueError, 'r36-49-id-mismatch'):
                 parse_r36_49_requirements_map(fake_root)
 
+            # Extra unexpected ID must fail closed
+            all_49_plus_extra = [
+                f'| `{req_id}` | desc | `pkg/test_ok.py`、`pkg/./test_ok.py` | `not_executed` | gap |'
+                for req_id in (*EXPECTED_R36_49_IDS, 'M99')
+            ]
+            (map_dir / 'R36_49_REQUIREMENTS_COVERAGE_MAP.md').write_text(
+                '\n'.join(all_49_plus_extra) + '\n',
+                encoding='utf-8',
+            )
+            with self.assertRaisesRegex(ValueError, 'r36-49-id-mismatch'):
+                parse_r36_49_requirements_map(fake_root)
+
+            # Exact 49 IDs with mixed pkg/test_ok.py and pkg/./test_ok.py deduplicate to 1 normalized path
+            all_49_norm = [
+                f'| `{req_id}` | desc | `pkg/test_ok.py`、`pkg/./test_ok.py` | `not_executed` | gap |'
+                for req_id in EXPECTED_R36_49_IDS
+            ]
+            (map_dir / 'R36_49_REQUIREMENTS_COVERAGE_MAP.md').write_text(
+                '\n'.join(all_49_norm) + '\n',
+                encoding='utf-8',
+            )
+            parsed_norm = parse_r36_49_requirements_map(fake_root)
+            self.assertEqual(parsed_norm['unique_mapped_test_file_count'], 1)
+            self.assertEqual(parsed_norm['unique_mapped_test_files'], ['pkg/test_ok.py'])
+
+            # CLI exit code 1 propagation when --run-contract-tests hits a failing mapped module
+            (fake_root / 'spec' / 'contract' / 'source_inputs' / 'pkg' / '__init__.py').write_text('', encoding='utf-8')
+            dummy_test.write_text(
+                'import unittest\nclass T(unittest.TestCase):\n    def test_f(self): self.fail("boom")\n',
+                encoding='utf-8',
+            )
+            env = dict(os.environ)
+            env['PYTHONPATH'] = f'{SRC_DIR}{os.pathsep}{SPEC_SRC_DIR}'
+            proc = subprocess.run(
+                [
+                    sys.executable, '-B', '-m', 'veronica.cli', 'verify-evidence',
+                    '--data-dir', str(Path(folder) / 'fail_cli_data'),
+                    '--repo-root', str(fake_root),
+                    '--python', sys.executable,
+                    '--run-contract-tests',
+                ],
+                env=env,
+                capture_output=True,
+                text=True,
+                timeout=30,
+                check=False,
+            )
+            self.assertEqual(proc.returncode, 1, proc.stderr)
+            fail_payload = json.loads(proc.stdout)
+            self.assertEqual(fail_payload['contract_tests']['modules_failed'], 1)
+
 
 if __name__ == '__main__':
     unittest.main()

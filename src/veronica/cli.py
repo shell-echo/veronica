@@ -10,6 +10,7 @@ import sys
 from veronica.evidence_harness import collect_local_evidence_bundle
 from veronica.first_loop_runtime import FirstLoopPlatformRuntime
 from veronica.http_server import serve_http
+from veronica.reproducible_check import verify_reproducible_without_git
 
 
 def main(argv=None) -> int:
@@ -53,6 +54,29 @@ def main(argv=None) -> int:
         help='Optional file path to write the JSON evidence bundle',
     )
 
+    p_rep = sub.add_parser(
+        'verify-reproducible',
+        help='Stage a .git-free isolated copy and verify byte-for-byte reproducible tree & evidence digests',
+    )
+    p_rep.add_argument(
+        '--repo-root',
+        type=Path,
+        default=Path(__file__).resolve().parents[2],
+        help='Veronica repository root',
+    )
+    p_rep.add_argument(
+        '--python',
+        dest='python_executable',
+        default=None,
+        help='Optional Python interpreter for isolated subprocess execution',
+    )
+    p_rep.add_argument(
+        '--output',
+        type=Path,
+        default=None,
+        help='Optional file path to write the JSON reproducibility report',
+    )
+
     args = parser.parse_args(argv)
     if args.command == 'demo-first-loop':
         runtime = FirstLoopPlatformRuntime(args.data_dir)
@@ -80,6 +104,18 @@ def main(argv=None) -> int:
             args.output.write_text(encoded + '\n', encoding='utf-8')
         print(encoded)
         return 0 if bundle['contract_tests']['modules_failed'] == 0 else 1
+
+    if args.command == 'verify-reproducible':
+        report = verify_reproducible_without_git(
+            args.repo_root,
+            python_executable=args.python_executable,
+        )
+        encoded = json.dumps(report, indent=2, sort_keys=True, ensure_ascii=False)
+        if args.output is not None:
+            args.output.parent.mkdir(parents=True, exist_ok=True)
+            args.output.write_text(encoded + '\n', encoding='utf-8')
+        print(encoded)
+        return 0
 
     return 2
 

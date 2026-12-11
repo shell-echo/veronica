@@ -64,12 +64,24 @@ def _wait_health(base_url: str, proc: subprocess.Popen, timeout: float = 10.0) -
 
 
 def _close_pipes(proc: subprocess.Popen) -> str:
-    stderr_text = proc.stderr.read() if proc.stderr is not None else ''
-    if proc.stdout is not None:
-        proc.stdout.close()
-    if proc.stderr is not None:
+    stderr_text = ''
+    if proc.stderr is not None and not proc.stderr.closed:
+        stderr_text = proc.stderr.read()
         proc.stderr.close()
+    if proc.stdout is not None and not proc.stdout.closed:
+        proc.stdout.close()
     return stderr_text
+
+
+def _stop_gracefully(proc: subprocess.Popen, *, timeout: float = 10.0) -> str:
+    if proc.poll() is None:
+        proc.send_signal(signal.SIGTERM)
+        try:
+            proc.wait(timeout=timeout)
+        except subprocess.TimeoutExpired:
+            proc.kill()
+            proc.wait(timeout=5)
+    return _close_pipes(proc)
 
 
 class ConcurrencyAndFaultInjectionTest(unittest.TestCase):
@@ -112,9 +124,7 @@ class ConcurrencyAndFaultInjectionTest(unittest.TestCase):
                 self.assertEqual(obs_code, 200, obs_body)
                 self.assertEqual(obs_body['latest_sequence'], 1)
             finally:
-                proc.send_signal(signal.SIGTERM)
-                proc.wait(timeout=10)
-                stderr_text = _close_pipes(proc)
+                stderr_text = _stop_gracefully(proc)
             self.assertEqual(proc.returncode, 0, stderr_text)
 
     def test_real_subprocess_sigkill_crash_recovery(self):
@@ -185,9 +195,7 @@ class ConcurrencyAndFaultInjectionTest(unittest.TestCase):
                 self.assertEqual(s8_code, 200, s8_body)
                 self.assertEqual(s8_body['cleanup_phase'], 'reused')
             finally:
-                p2.send_signal(signal.SIGTERM)
-                p2.wait(timeout=10)
-                p2_stderr = _close_pipes(p2)
+                p2_stderr = _stop_gracefully(p2)
             self.assertEqual(p2.returncode, 0, p2_stderr)
 
     def test_on_disk_sqlite_tamper_fails_closed_on_reopen(self):

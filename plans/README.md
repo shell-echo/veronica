@@ -1,7 +1,7 @@
 # 实施切片计划索引
 
 [CT614 B04 最后 10 项 `partial` → `core` 收口（达成 101/101 全仓 C4 零 `partial`）与全 31 包 C6 基线刷新](CT614_B04_EXECUTION_CONTINUATION_AND_WORKSPACE_BRIDGE_CORE.md)
-`in_progress`（阶段 C/D `partial → core` 全仓收口与 C6 基线刷新，非正式 Gate/冻结声明）。在 `execution_lifecycle_r36` 新增 `continuation_bridge.py`、在 `workspace_writer_r36` 新增 `execution_bridge.py`，将全仓最后 10 项 B04 `partial` 推进至 `migrated_r36_core`（总账 `101 core / 0 partial / 0 pending`）并刷新全 31 包 C6 基线。
+`accepted`（阶段 C/D `partial → core` 全仓收口与 C6 基线刷新，非正式 Gate/冻结声明）。在 `execution_lifecycle_r36` 新增 `continuation_bridge.py`、在 `workspace_writer_r36` 新增 `execution_bridge.py`，将全仓最后 10 项 B04 `partial` 推进至 `migrated_r36_core`（达成全仓 C4 **`101 core / 0 partial / 0 pending`** 零 `partial` 里程碑）；双版 Python 全绿，独立终审 **0/0/0**，并刷新全 31 包 C6 基线至 **31/31 `passed`（1,355/1,355 全绿）**。
 
 [CT613 B15 `recovery_bridge_v1` 与 `workspace_allocation_v1`/`workspace_resource_scope_v1`/`workspace_use_v1`（4 项剩余 `partial` → `core`）](CT613_B15_RECOVERY_BRIDGE_AND_WORKSPACE_LEASE_CORE.md)
 `accepted`（阶段 C/D `partial → core` 收敛，非正式 Gate/冻结声明）。在 `provider_convergence_r36` 新增只派生 BP01↔BP04 `recovery_bridge.py`，在 `workspace_writer_r36` 新增独立 SQLite 存储 `workspace_lease_store.py`（逻辑槽位单活跃持有者与单调代次、段安全作用域校验、单次 Lease 使用与释放守卫），推进 B15 剩余全部 4 项 `partial` 至 `migrated_r36_core`（总账 `91 core / 10 partial / 0 pending`，B15 零 `partial`）；双版 Python 全绿，独立终审 **0/0/0**。

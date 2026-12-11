@@ -1,5 +1,8 @@
 # C2/C3当前收口路径
 
+[CT614 B04 最后 10 项 `partial` → `core` 收口（达成 101/101 全仓 C4 零 `partial`）与全 31 包 C6 基线刷新](../CT614_B04_EXECUTION_CONTINUATION_AND_WORKSPACE_BRIDGE_CORE.md)
+`accepted`（阶段 C/D `partial → core` 全仓收口与 C6 基线刷新，非正式 Gate/冻结声明）。在 `execution_lifecycle_r36/` 新增严格只派生、零写入的 `continuation_bridge.py`（覆盖 8 项 B04 候选：终端/子运行结果消费与 B13 fail-closed、父继续矩阵 `fail_fast`/`collect_all`、父自有结果、单调撤销/暂停桥接、B15 资源围栏证据门控与检查点回放恢复），在 `workspace_writer_r36/` 新增严格只派生、零写入的 `execution_bridge.py`（覆盖 `workspace_work_v1` 与 `execution_completion_v1`），一次性将全仓最后 10 项 B04 `partial` 推进至 `migrated_r36_core`——达成全仓 110 项旧候选 **`101 core / 0 partial / 0 pending / 7 reference_only / 2 excluded`**（B00–B20 全域 C4 零 `partial`）；双版 Python 全绿（33/33 + 8/8 OK），独立终审 **`0/0/0`**；并经核准本地工具链 `tools/contract/.venv/bin/python` 刷新全 31 包同版本 C6 Conformance 与 C7 预检基线至 **31/31 `passed`（1,355/1,355 全绿）/ 0 `failed` / 0 `blocked`**（C7 显式阻断仅余 3 项正式/目标环境项）。
+
 [CT613 B15 `recovery_bridge_v1` 与 `workspace_allocation_v1`/`workspace_resource_scope_v1`/`workspace_use_v1`（4 项剩余 `partial` → `core`）](../CT613_B15_RECOVERY_BRIDGE_AND_WORKSPACE_LEASE_CORE.md)
 `accepted`（阶段 C/D `partial → core` 收敛，非正式 Gate/冻结声明）。在 `provider_convergence_r36/` 新增严格只派生、零写入的 BP01↔BP04 恢复桥接评估器 `recovery_bridge.py`（`pending_evidence` 无条件阻断复用、`cancelling`/`cancelled` 强制控制联动、单调 fence token、终态不可逆及 `_validate_decision` 内部一致性守卫）；在 `workspace_writer_r36/` 新增基于 `shared_store_r36.sqlite_tx.open_uri_transaction`（零裸写 `BEGIN`、只读路径严格 `mode=ro`）的独立 SQLite 权威存储 `workspace_lease_store.py`（逻辑身份槽位单活跃持有者与单调递增代次、段边界安全与控制字符/代理项拒绝的资源作用域校验、单次 Lease 使用防二次消费、未结算使用阻断释放与落盘篡改归一化检测），一次性将 B15 剩余全部 4 项 `partial` 推进至 `migrated_r36_core`（110 项旧候选总账更新为 **`91 core / 10 partial / 0 pending`**，B15 清零 `partial`，全仓仅余 B04 10 项）；双版 Python 全绿（26/26 + 11/11 OK），独立终审 **`0/0/0`**。
 

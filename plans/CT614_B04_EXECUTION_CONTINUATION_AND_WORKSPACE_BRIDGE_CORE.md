@@ -1,6 +1,6 @@
 # CT614 B04 最后 10 项 `partial` → `core` 收口（达成 101/101 全仓 C4 零 `partial`）与全 31 包 C6 基线刷新
 
-`in_progress`（阶段 C/D `partial → core` 全仓收口与 C6 基线刷新，非正式 Gate/冻结声明）。承接 [CT613](CT613_B15_RECOVERY_BRIDGE_AND_WORKSPACE_LEASE_CORE.md)，补齐全仓最后 10 项 `migrated_r36_partial`（全部位于 B04）：在 `execution_lifecycle_r36/` 新增只派生、零写入的 `continuation_bridge.py` 与双版测试（覆盖 8 项父子结果消费、继续矩阵、父自有结果、撤销/暂停、B15 资源围栏与检查点回放恢复），在 `workspace_writer_r36/` 新增只派生、零写入的 `execution_bridge.py` 与双版测试（覆盖 `workspace_work_v1` 与 `execution_completion_v1`），将全仓 110 项旧候选总账推进至 **`101 core / 0 partial / 0 pending / 7 reference_only / 2 excluded`**（全仓 C4 100% 零 `partial`），并使用核准工具链刷新全 31 包 C6 Conformance 与 C7 预检基线。
+`accepted`（阶段 C/D `partial → core` 全仓收口与 C6 基线刷新，非正式 Gate/冻结声明）。承接 [CT613](CT613_B15_RECOVERY_BRIDGE_AND_WORKSPACE_LEASE_CORE.md)，补齐全仓最后 10 项 `migrated_r36_partial`（全部位于 B04）：在 `execution_lifecycle_r36/` 新增只派生、零写入的 `continuation_bridge.py` 与双版测试（覆盖 8 项父子结果消费、继续矩阵、父自有结果、撤销/暂停、B15 资源围栏与检查点回放恢复），在 `workspace_writer_r36/` 新增只派生、零写入的 `execution_bridge.py` 与双版测试（覆盖 `workspace_work_v1` 与 `execution_completion_v1`），将全仓 110 项旧候选总账推进至 **`101 core / 0 partial / 0 pending / 7 reference_only / 2 excluded`**（全仓 C4 100% 零 `partial`），并使用核准工具链刷新全 31 包 C6 Conformance 与 C7 预检基线（**31/31 `passed`，1,355/1,355 全绿**）。
 
 ## 范围与权威
 
@@ -38,7 +38,13 @@
 
 ## 验证结果与独立审查
 
-- 待执行。
+- **双版本 Python 测试**：
+  - 全量关联回归（`execution_lifecycle_r36`、`workspace_writer_r36.test_execution_bridge`、`workspace_writer_r36.test_workspace_lease_store`、`shared_store_r36`、`contract_closure_r36`）：CPython `3.9.6`（33/33 OK）与 `3.13.16`（33/33 OK）双绿；
+  - 复审修复后重跑（`execution_lifecycle_r36.test_continuation_bridge`、`workspace_writer_r36.test_execution_bridge`、`shared_store_r36.test_c4_selection_integrity`）：CPython `3.9.6`（8/8 OK）与 `3.13.16`（8/8 OK）双绿，`git diff --check` 零告警；
+  - 核准工具链 `tools/contract/.venv/bin/python`（CPython `3.13.16`，`max_workers=8`）全 **31 个 `r36_canonical` 包**同版本 C6 Conformance 与 C7 预检实跑（耗时 `358.66s`）：**31/31 `passed`（1,355/1,355 全绿）/ 0 `failed` / 0 `blocked`**，C7 显式阻断保持 3 项，已刷新 [R36_C6_C7_PREFLIGHT_BASELINE.md](contract_foundation/R36_C6_C7_PREFLIGHT_BASELINE.md)。
+- **独立只读审查**（未参与修改的独立 reviewer）：
+  - 初审精确候选提交 `7b8e77a0` 发现 `0 P1 / 4 P2 / 3 P3`（验真入口字段复验、终态/未决态父运行门控、过时文档半句与测试覆盖补强）；
+  - 全部修复提交至精确候选 `f27c81ff` 后复审结论：**`P1 = 0, P2 = 0, P3 = 0`（0/0/0 通过）**。
 
 ## 偏差与剩余风险
 

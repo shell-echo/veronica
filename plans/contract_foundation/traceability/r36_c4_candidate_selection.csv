@@ -21,8 +21,8 @@ context_guard_v1,归并,B05,L27,migrated_r36_core,context_r36,r36 BP01 ContextHi
 context_revision_issuance_v1,归并,B05,L27,migrated_r36_core,context_r36,r36 BP01 ContextHistoryStore monotonic ContextRevision issuance (CT589)
 context_v1,选用改编,B05,P27,migrated_r36_core,context_r36,r36 BP01 ContextHistoryStore SQLite store (CT589)
 contract_composition_v1,排除,B19,L27,excluded,,Excluded packaging/private carriage per C1; legacy directory retained read-only
-conversation_governance_v1,归并,B06,L27,migrated_r36_partial,memory_r36,r36 memory governance references; B13 privacy consumer pending C4
-conversation_v1,选用改编,B06,P27,migrated_r36_partial,memory_r36,r36 MemoryRecordRevision/MemorySourceCut; Conversation projection pending C4
+conversation_governance_v1,归并,B06,L27,migrated_r36_core,memory_r36,CT608 BP01 ConversationStore protected B13 PrivacyAccessDecision consumer
+conversation_v1,选用改编,B06,P27,migrated_r36_core,memory_r36,CT608 BP01 ConversationStore independent SQLite thread & immutable turn store
 credential_v1,选用改编,B03,P27,migrated_r36_core,credential_r36,r36 BP03 CredentialGrantStore SQLite store & grant/use composition (CT600)
 data_handling_v1,选用改编,B13,P27,migrated_r36_core,data_handling_r36,r36 BP03R2 DataHandlingStore SQLite authority store (CT587)
 dispatch_v1,选用改编,B09,P27,migrated_r36_core,dispatch_r36,r36 BP04 DispatchKnowledgeStore SQLite store & reliability composition (CT601)

@@ -57,10 +57,10 @@ def _iter_runtime_files(repo_root: Path) -> List[Tuple[str, Path]]:
         for path in sorted(base.rglob('*')):
             if not path.is_file():
                 continue
-            if '__pycache__' in path.parts or path.suffix in ('.pyc', '.pyo'):
+            rel_path = path.relative_to(root)
+            if '__pycache__' in rel_path.parts or rel_path.suffix in ('.pyc', '.pyo'):
                 continue
-            rel = path.relative_to(root).as_posix()
-            items.append((rel, path))
+            items.append((rel_path.as_posix(), path))
 
     items.sort(key=lambda pair: pair[0])
     return items

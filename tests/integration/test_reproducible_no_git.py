@@ -72,6 +72,44 @@ class ReproducibleNoGitIntegrationTest(unittest.TestCase):
             self.assertTrue(file_json['evidence_bundle_digest_matched'])
             self.assertFalse(file_json['maturity']['deployment_qualified'])
 
+    def test_source_tree_digest_ignores_pycache_and_fails_closed_on_missing_inputs(self):
+        with tempfile.TemporaryDirectory() as folder:
+            fake_root = Path(folder) / 'repo'
+            (fake_root / 'src' / 'veronica').mkdir(parents=True)
+            (fake_root / 'spec' / 'contract' / 'source_inputs' / 'pkg').mkdir(parents=True)
+            (fake_root / 'plans' / 'contract_foundation').mkdir(parents=True)
+            (fake_root / 'pyproject.toml').write_text('[project]\nname = "x"\n', encoding='utf-8')
+            (fake_root / 'plans' / 'contract_foundation' / 'R36_49_REQUIREMENTS_COVERAGE_MAP.md').write_text('# m\n', encoding='utf-8')
+            (fake_root / 'src' / 'veronica' / '__init__.py').write_text('X = 1\n', encoding='utf-8')
+            (fake_root / 'spec' / 'contract' / 'source_inputs' / 'pkg' / 'a.py').write_text('Y = 2\n', encoding='utf-8')
+
+            before = compute_runtime_source_tree_digest(fake_root)
+
+            # Adding __pycache__ / .pyc / .pyo MUST NOT change source_tree_digest
+            cache_dir = fake_root / 'src' / 'veronica' / '__pycache__'
+            cache_dir.mkdir()
+            (cache_dir / 'mod.cpython-313.pyc').write_bytes(b'\x00\x01\x02')
+            (fake_root / 'spec' / 'contract' / 'source_inputs' / 'pkg' / 'a.pyo').write_bytes(b'\x03\x04')
+            after = compute_runtime_source_tree_digest(fake_root)
+            self.assertEqual(before, after)
+
+            # Missing required file fails closed
+            (fake_root / 'pyproject.toml').unlink()
+            with self.assertRaisesRegex(ValueError, 'missing-reproducible-file:pyproject.toml'):
+                compute_runtime_source_tree_digest(fake_root)
+
+            # Missing required dir fails closed
+            (fake_root / 'pyproject.toml').write_text('[project]\nname = "x"\n', encoding='utf-8')
+            for p in (fake_root / 'src' / 'veronica').rglob('*'):
+                if p.is_file():
+                    p.unlink()
+            for p in sorted((fake_root / 'src' / 'veronica').rglob('*'), reverse=True):
+                if p.is_dir():
+                    p.rmdir()
+            (fake_root / 'src' / 'veronica').rmdir()
+            with self.assertRaisesRegex(ValueError, 'missing-reproducible-dir:src/veronica'):
+                compute_runtime_source_tree_digest(fake_root)
+
 
 if __name__ == '__main__':
     unittest.main()

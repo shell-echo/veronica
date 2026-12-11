@@ -1,5 +1,8 @@
 # 实施切片计划索引
 
+[CT608 B06 `memory_r36` 独立 `ConversationStore`（`conversation_v1`/`conversation_governance_v1` → `core`）与 CT607 P3 关闭](CT608_B06_CONVERSATION_STORE_AND_CT607_P3_CLOSURE.md)
+`in_progress`（阶段 C/D `partial → core` 收敛 + AP00 P3 硬化）。关闭 CT607 全部 2 项 P3，在 `memory_r36` 新增 `BP01 Conversation Authority` 独立 SQLite 存储 `ConversationStore`（消费受保护 B13 `PrivacyAccessDecision`），推进 `conversation_v1`/`conversation_governance_v1` 至 `migrated_r36_core`（总账 `74 core / 27 partial / 0 pending`）。
+
 [CT607 无 `.git` 隔离副本可复现运行验证（`verify-reproducible`）与 CT606 P3 全量关闭](CT607_AP00_REPRODUCIBLE_NO_GIT_AND_P3_CLOSURE.md)
 `accepted`（阶段 AP00→可复现构建与无 Git 自包含运行验证，非正式 Gate/部署声明）。关闭 CT606 全部 3 项 P3，新增 `src/veronica/reproducible_check.py` 与 `veronica verify-reproducible` CLI，在完全无 `.git` 的隔离副本中实证 `source_tree_digest` 与 `bundle_digest` 跨目录 byte-for-byte 一致；双版 Python 14/14 OK，独立首审 **P1=0, P2=0, P3=2**。
 

@@ -1,0 +1,60 @@
+name: Veronica Dual-Python CI
+
+on:
+  push:
+    branches:
+      - main
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  verify:
+    name: Python ${{ matrix.python-version }}
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        python-version:
+          - "3.9"
+          - "3.13"
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up Python ${{ matrix.python-version }}
+        uses: actions/setup-python@v5
+        with:
+          python-version: ${{ matrix.python-version }}
+
+      - name: Git whitespace and conflict-marker check
+        run: git diff --check
+
+      - name: Run C4 integrity and closure unit tests (zero third-party deps)
+        env:
+          PYTHONPATH: spec/contract/source_inputs
+        run: >-
+          python -B -m unittest
+          shared_store_r36.test_sqlite_tx
+          shared_store_r36.test_c4_selection_integrity
+          contract_closure_r36.test_closure_manifest
+          contract_closure_r36.test_conformance_runner
+          contract_closure_r36.test_gate_preflight
+
+      - name: Run AP00 integration, concurrency, SIGKILL, and deployment bundle tests
+        env:
+          PYTHONPATH: src:spec/contract/source_inputs
+        run: >-
+          python -B -m unittest
+          tests.integration.test_first_loop_8_targets
+          tests.integration.test_evidence_harness
+          tests.integration.test_concurrency_and_fault_injection
+          tests.integration.test_reproducible_no_git
+          tests.integration.test_deployment_bundle
+
+      - name: Verify no-.git reproducible runtime and evidence digest
+        env:
+          PYTHONPATH: src:spec/contract/source_inputs
+        run: python -B -m veronica.cli verify-reproducible

@@ -1,0 +1,54 @@
+# Veronica AP00 原型打包、本地运行与无 `.git` 部署包验真手册
+
+> **诚实成熟度声明**：本文档覆盖 AP00 方案 A 本地可运行闭环原型（零未锁第三方运行时依赖、17 个按原 owner 分离的独立 SQLite 权威库）的打包、启动与自检操作。执行本文档全部命令**不构成**正式 `ContractArtifactGate`、`ApplicationDependencyLockGate`、`PlatformIntegrationGate`、`DeploymentQualificationGate` 或 `ProductionApproval`；8,600 个原父仍为 `open`，49 项 r36 新增架构要求仍为 `not_executed`。
+
+## 1. 运行前提
+
+- Python `>= 3.9`（已在 CPython `3.9.6` 与 `3.13.16` 双版本实测通过）；
+- 零未锁第三方运行时依赖（`pyproject.toml` 中 `dependencies = []`）；
+- 若需运行全 31 个 `r36_canonical` 契约包同版本 C6 Conformance，请按 `tools/contract/README.md` 使用仓库核准且全量 SHA256 锁定的 `tools/contract/.venv/bin/python`。
+
+## 2. 生成并验真无 `.git` 自包含部署包
+
+```bash
+PYTHONPATH=src:spec/contract/source_inputs python3 -B -m veronica.cli verify-deploy-bundle \
+  --bundle-dir /tmp/veronica-bundle \
+  --output /tmp/veronica-bundle-report.json
+```
+
+该命令执行以下检查并输出 JSON 报告：
+1. 将最小自包含运行集（`pyproject.toml`、`src/veronica/`、`spec/contract/source_inputs/`、`plans/contract_foundation/R36_49_REQUIREMENTS_COVERAGE_MAP.md`）隔离打包到空目录，剥离 `.git` 与 `__pycache__`；
+2. 生成带确定性 `manifest_digest` 与 5 项负向成熟度标志的 `deployment_manifest.json`；
+3. 复算文件树 SHA-256 摘要，防篡改校验清单与全部文件；
+4. 在隔离部署包内拉起真实子进程 `veronica serve`，依次执行 `/health`、全 8 靶 6 步 HTTP 接口（生成 17 个独立 SQLite 权威库）、发送 `SIGTERM` 优雅停机、冷启重开并校验观察摘要 `observation_digest` 跨重启一致。
+
+## 3. 直接启动本地原型 HTTP 服务
+
+```bash
+PYTHONPATH=src:spec/contract/source_inputs python3 -B -m veronica.cli serve \
+  --data-dir /tmp/veronica-data \
+  --host 127.0.0.1 \
+  --port 8080
+```
+
+健康检查：
+
+```bash
+curl -s http://127.0.0.1:8080/health
+```
+
+## 4. 无 `.git` 字节级可复现验证与全量证据采集
+
+```bash
+# 无 .git 隔离副本跨目录字节级可复现验证
+PYTHONPATH=src:spec/contract/source_inputs python3 -B -m veronica.cli verify-reproducible
+
+# 49 项 r36 要求路径/测试 + 全 8 靶 17 库证据采集（--run-contract-tests 需核准工具链）
+PYTHONPATH=src:spec/contract/source_inputs tools/contract/.venv/bin/python -B -m veronica.cli verify-evidence \
+  --data-dir /tmp/veronica-evidence-data \
+  --run-contract-tests
+```
+
+## 5. 持续集成（GitHub Actions）
+
+仓库根 [.github/workflows/veronica-ci.yml](../.github/workflows/veronica-ci.yml) 在每次 `push`（`main`）与 `pull_request` 自动运行 Python `3.9` 与 `3.13` 双版本矩阵（零 `pip install`），覆盖 `git diff --check`、C4 完整性、全部 `tests/integration/`（含并发、`SIGKILL`、部署包验真）与 `veronica verify-reproducible`。

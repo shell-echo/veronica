@@ -123,6 +123,17 @@ class ConcurrencyAndFaultInjectionTest(unittest.TestCase):
                 obs_code, obs_body = _http_json(f'{base}/v1/observations/workorders/wo-loop-1')
                 self.assertEqual(obs_code, 200, obs_body)
                 self.assertEqual(obs_body['latest_sequence'], 1)
+
+                # High-concurrency 16-thread simultaneous burst verifies backlog hardening (request_queue_size=64)
+                with ThreadPoolExecutor(max_workers=16) as pool:
+                    burst16 = list(pool.map(
+                        lambda _: _http_json(f'{base}/v1/first-loop/step3', method='POST', body={}),
+                        range(16),
+                    ))
+                self.assertTrue(all(code == 200 for code, _ in burst16), burst16)
+                fresh16 = sum(1 for _, body in burst16 if body['historical'] is False)
+                replay16 = sum(1 for _, body in burst16 if body['historical'] is True)
+                self.assertEqual((fresh16, replay16), (1, 15), burst16)
             finally:
                 stderr_text = _stop_gracefully(proc)
             self.assertEqual(proc.returncode, 0, stderr_text)

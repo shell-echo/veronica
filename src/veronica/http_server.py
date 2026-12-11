@@ -101,11 +101,17 @@ def _make_handler(runtime: FirstLoopPlatformRuntime):
     return VeronicaHandler
 
 
+class _VeronicaThreadingHTTPServer(ThreadingHTTPServer):
+    request_queue_size = 64
+    daemon_threads = True
+    allow_reuse_address = True
+
+
 def serve_http(data_dir: Path, *, host: str = '127.0.0.1', port: int = 8080) -> None:
     runtime = FirstLoopPlatformRuntime(data_dir)
     server = None
     try:
-        server = ThreadingHTTPServer((host, port), _make_handler(runtime))
+        server = _VeronicaThreadingHTTPServer((host, port), _make_handler(runtime))
 
         def _handle_stop(signum, frame):
             raise SystemExit(0)

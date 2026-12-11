@@ -7,6 +7,7 @@ import json
 from pathlib import Path
 import sys
 
+from veronica.deployment_bundle import stage_deployment_bundle, verify_deployment_bundle
 from veronica.evidence_harness import collect_local_evidence_bundle
 from veronica.first_loop_runtime import FirstLoopPlatformRuntime
 from veronica.http_server import serve_http
@@ -77,6 +78,35 @@ def main(argv=None) -> int:
         help='Optional file path to write the JSON reproducibility report',
     )
 
+    p_dep = sub.add_parser(
+        'verify-deploy-bundle',
+        help='Stage a .git-free deployment bundle with manifest and verify integrity + HTTP/SIGTERM smoke',
+    )
+    p_dep.add_argument('--bundle-dir', type=Path, required=True, help='Empty target directory to stage the bundle')
+    p_dep.add_argument(
+        '--repo-root',
+        type=Path,
+        default=Path(__file__).resolve().parents[2],
+        help='Veronica repository root',
+    )
+    p_dep.add_argument(
+        '--python',
+        dest='python_executable',
+        default=None,
+        help='Optional Python interpreter for isolated HTTP smoke verification',
+    )
+    p_dep.add_argument(
+        '--skip-http-smoke',
+        action='store_true',
+        help='Verify staged bundle manifest and tree digest without launching HTTP subprocesses',
+    )
+    p_dep.add_argument(
+        '--output',
+        type=Path,
+        default=None,
+        help='Optional file path to write the JSON verification report',
+    )
+
     args = parser.parse_args(argv)
     if args.command == 'demo-first-loop':
         runtime = FirstLoopPlatformRuntime(args.data_dir)
@@ -109,6 +139,20 @@ def main(argv=None) -> int:
         report = verify_reproducible_without_git(
             args.repo_root,
             python_executable=args.python_executable,
+        )
+        encoded = json.dumps(report, indent=2, sort_keys=True, ensure_ascii=False)
+        if args.output is not None:
+            args.output.parent.mkdir(parents=True, exist_ok=True)
+            args.output.write_text(encoded + '\n', encoding='utf-8')
+        print(encoded)
+        return 0
+
+    if args.command == 'verify-deploy-bundle':
+        stage_deployment_bundle(args.repo_root, args.bundle_dir)
+        report = verify_deployment_bundle(
+            args.bundle_dir,
+            python_executable=args.python_executable,
+            run_http_smoke=not bool(args.skip_http_smoke),
         )
         encoded = json.dumps(report, indent=2, sort_keys=True, ensure_ascii=False)
         if args.output is not None:

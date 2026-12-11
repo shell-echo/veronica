@@ -195,6 +195,20 @@ def _payload_valid(payload) -> bool:
     )
 
 
+def _sha256_token(value) -> bool:
+    return (
+        type(value) is str
+        and value.startswith('sha256:')
+        and len(value) == 71
+        and all(ch in '0123456789abcdef' for ch in value[7:])
+    )
+
+
+def _unique_owner_identities(refs: tuple) -> bool:
+    keys = [(r.owner, r.identity) for r in refs]
+    return len(keys) == len(set(keys))
+
+
 def _oad_valid(decision) -> bool:
     return (
         type(decision) is NativeOadDecision
@@ -205,7 +219,7 @@ def _oad_valid(decision) -> bool:
         and decision.representation in ALLOWED_REPRESENTATIONS
         and _token(decision.destination)
         and _token(decision.environment)
-        and type(decision.payload_digest) is str and decision.payload_digest.startswith('sha256:')
+        and _sha256_token(decision.payload_digest)
         and owner_ref(decision.handling_ref, DATA_HANDLING_OWNER)
         and lineage_valid(decision.lineage)
         and decision.outcome in OAD_OUTCOMES
@@ -223,7 +237,9 @@ def _dhd_valid(handling) -> bool:
         and _token(handling.destination)
         and _token(handling.environment)
         and _ref_tuple(handling.coverage_refs, allow_empty=False)
+        and _unique_owner_identities(handling.coverage_refs)
         and _ref_tuple(handling.classification_refs, allow_empty=False)
+        and _unique_owner_identities(handling.classification_refs)
         and all(owner_ref(r, DATA_CLASSIFICATION_OWNER) for r in handling.classification_refs)
         and lineage_valid(handling.lineage)
         and handling.outcome in DHD_OUTCOMES
@@ -384,6 +400,14 @@ def bind_operation_with_handling_and_classification(
             'projection-binding-dcd-ref-mismatch',
         )
         _require(dcd.lineage == handling.lineage, 'projection-binding-dcd-lineage-mismatch')
+        _require(dcd.source_ref in handling.coverage_refs, 'projection-binding-dcd-source-uncovered')
+        _require(
+            not (
+                (handling.outcome == 'allowed' or decision.outcome == 'authorized')
+                and dcd.outcome != 'classified'
+            ),
+            'handling-allowed-classification-unresolved',
+        )
         _require(
             dcd.representation == payload.representation
             and dcd.outcome == dcd_sel.expected_outcome
@@ -391,6 +415,11 @@ def bind_operation_with_handling_and_classification(
             and dcd.reason == dcd_sel.expected_reason,
             'projection-binding-dcd-content-mismatch',
         )
+
+    _require(
+        any(dcd.source_ref == payload.target_ref for dcd in classifications),
+        'projection-binding-target-unclassified',
+    )
 
     all_refs = tuple(_references((
         payload, decision, consumer, selection, handling, handling_selection,

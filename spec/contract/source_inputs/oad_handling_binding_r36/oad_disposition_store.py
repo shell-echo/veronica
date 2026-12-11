@@ -420,6 +420,11 @@ class OadLocalDispositionStore:
         if succ_disp_id is not None:
             succ_rec = bucket[succ_disp_id]
             _require(succ_rec.state == 'active', self.PREFIX + '-successor-not-active')
+            _require(succ_rec.oad_ref == command.successor_oad_ref, self.PREFIX + '-successor-ref-mismatch')
+            _require(
+                window_active(succ_rec.valid_from, succ_rec.expires_at, command.issued_at),
+                self.PREFIX + '-successor-expired',
+            )
         _require(window_active(prev.valid_from, prev.expires_at, command.issued_at), self.PREFIX + '-expired')
         draft = replace(
             prev,

@@ -306,6 +306,102 @@ class OadHandlingBindingR36Test(unittest.TestCase):
         self.assertEqual(sup_rcpt.entity.state, 'superseded')
         self.assertEqual(sup_rcpt.entity.successor_oad_ref, oad3)
 
+        # Register disp-3 (oad-3) -> two-step cycle (disp-3 -> oad-2) & competing successor (-> oad-3) rejected
+        r3_ok = replace(
+            r1, reference=ref('Caller', 'cmd-reg-3'), request='req-reg-3',
+            disposition_identity='disp-3', oad_ref=oad3, issued_at=46,
+        )
+        a3, f3 = self._auth(reopened, r3_ok, 'bp03-oad-local-disposition-register', 46)
+        rcpt3 = reopened.register(
+            selected=r3_ok, observed=r3_ok, authorization=a3, auth_frame=f3,
+            lineage_ref=self.lineage.principal, now=46, verify=self.verify,
+        )
+        sup_cycle = ods.SupersedeOadDispositionCommand(
+            reference=ref('Caller', 'cmd-sup-cycle'),
+            request='req-sup-cycle',
+            scope=self.scope,
+            authority=self.bp03_auth,
+            lineage=self.lineage,
+            disposition_identity='disp-3',
+            expected_previous=rcpt3.entity.reference,
+            successor_oad_ref=oad2,
+            issued_at=47,
+        )
+        asc, fsc = self._auth(reopened, sup_cycle, 'bp03-oad-local-disposition-supersede', 47)
+        with self.assertRaisesRegex(ValueError, 'oad-local-disposition-successor-not-active'):
+            reopened.supersede(
+                selected=sup_cycle, observed=sup_cycle, authorization=asc, auth_frame=fsc,
+                lineage_ref=self.lineage.principal, now=47, verify=self.verify,
+            )
+
+        r4_ok = replace(
+            r1, reference=ref('Caller', 'cmd-reg-4'), request='req-reg-4',
+            disposition_identity='disp-4', oad_ref=ref(ods.OAD_DISPOSITION_OWNER, 'oad-4'), issued_at=48,
+        )
+        a4, f4 = self._auth(reopened, r4_ok, 'bp03-oad-local-disposition-register', 48)
+        rcpt4 = reopened.register(
+            selected=r4_ok, observed=r4_ok, authorization=a4, auth_frame=f4,
+            lineage_ref=self.lineage.principal, now=48, verify=self.verify,
+        )
+        sup_compete = ods.SupersedeOadDispositionCommand(
+            reference=ref('Caller', 'cmd-sup-compete'),
+            request='req-sup-compete',
+            scope=self.scope,
+            authority=self.bp03_auth,
+            lineage=self.lineage,
+            disposition_identity='disp-4',
+            expected_previous=rcpt4.entity.reference,
+            successor_oad_ref=oad3,
+            issued_at=49,
+        )
+        ascp, fscp = self._auth(reopened, sup_compete, 'bp03-oad-local-disposition-supersede', 49)
+        with self.assertRaisesRegex(ValueError, 'oad-local-disposition-competing-successor'):
+            reopened.supersede(
+                selected=sup_compete, observed=sup_compete, authorization=ascp, auth_frame=fscp,
+                lineage_ref=self.lineage.principal, now=49, verify=self.verify,
+            )
+
+        # Registered successor with mismatched digest rejected
+        r5_ok = replace(
+            r1, reference=ref('Caller', 'cmd-reg-5'), request='req-reg-5',
+            disposition_identity='disp-5', oad_ref=ref(ods.OAD_DISPOSITION_OWNER, 'oad-5'),
+            valid_from=10, expires_at=55, issued_at=49,
+        )
+        a5, f5 = self._auth(reopened, r5_ok, 'bp03-oad-local-disposition-register', 49)
+        reopened.register(
+            selected=r5_ok, observed=r5_ok, authorization=a5, auth_frame=f5,
+            lineage_ref=self.lineage.principal, now=49, verify=self.verify,
+        )
+        sup_ref_mismatch = ods.SupersedeOadDispositionCommand(
+            reference=ref('Caller', 'cmd-sup-ref-mis'),
+            request='req-sup-ref-mis',
+            scope=self.scope,
+            authority=self.bp03_auth,
+            lineage=self.lineage,
+            disposition_identity='disp-4',
+            expected_previous=rcpt4.entity.reference,
+            successor_oad_ref=replace(r5_ok.oad_ref, digest='sha256:' + ('9' * 64)),
+            issued_at=50,
+        )
+        asm, fsm = self._auth(reopened, sup_ref_mismatch, 'bp03-oad-local-disposition-supersede', 50)
+        with self.assertRaisesRegex(ValueError, 'oad-local-disposition-successor-ref-mismatch'):
+            reopened.supersede(
+                selected=sup_ref_mismatch, observed=sup_ref_mismatch, authorization=asm, auth_frame=fsm,
+                lineage_ref=self.lineage.principal, now=50, verify=self.verify,
+            )
+
+        # Registered successor already expired rejected
+        sup_succ_exp = replace(
+            sup_ref_mismatch, reference=ref('Caller', 'cmd-sup-succ-exp'), request='req-sup-succ-exp',
+            successor_oad_ref=r5_ok.oad_ref, issued_at=60,
+        )
+        ase, fse = self._auth(reopened, sup_succ_exp, 'bp03-oad-local-disposition-supersede', 60)
+        with self.assertRaisesRegex(ValueError, 'oad-local-disposition-successor-expired'):
+            reopened.supersede(
+                selected=sup_succ_exp, observed=sup_succ_exp, authorization=ase, auth_frame=fse,
+                lineage_ref=self.lineage.principal, now=60, verify=self.verify,
+            )
+
         # 4. Cross-lineage rejected
         r3 = replace(
             r1, reference=ref('Caller', 'cmd-reg-lin'), request='req-reg-lin',
@@ -318,7 +414,22 @@ class OadHandlingBindingR36Test(unittest.TestCase):
                 lineage_ref=self.other_lineage.principal, now=50, verify=self.verify,
             )
 
-        # 5. Corrupt JSON & extra rogue table rejected on reopen
+        # 5. Rogue extra table & corrupt JSON rejected on reopen
+        rogue_db = self.root / 'oad_disp_rogue.sqlite'
+        ods.OadLocalDispositionStore(
+            rogue_db, scope=self.scope, authority=self.bp03_auth, lineage=self.lineage, create=True,
+        )
+        conn_r = sqlite3.connect(rogue_db)
+        try:
+            conn_r.execute('CREATE TABLE rogue (id INTEGER)')
+            conn_r.commit()
+        finally:
+            conn_r.close()
+        with self.assertRaisesRegex(ValueError, 'oad-local-disposition-store-tables'):
+            ods.OadLocalDispositionStore(
+                rogue_db, scope=self.scope, authority=self.bp03_auth, lineage=self.lineage, create=False,
+            )
+
         conn = sqlite3.connect(self.root / 'oad_disp.sqlite')
         try:
             conn.execute('UPDATE events SET content = ? WHERE sequence = 1', (b'{corrupt',))
@@ -474,9 +585,61 @@ class OadHandlingBindingR36Test(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, 'projection-binding-version-fork'):
             cb.bind_operation_with_handling_and_classification(
                 payload=payload, decision=oad, consumer=consumer, selection=selection,
-                handling=dhd, handling_selection=dhd_sel,
-                classifications=(replace(dcd, source_ref=forked_target),),
+                handling=replace(dhd, coverage_refs=(target_ref,)), handling_selection=dhd_sel,
+                classifications=(replace(dcd, subject_ref=forked_target),),
                 classification_selections=(dcd_sel,),
+            )
+
+        # 7. Allowed DHD / authorized OAD bound to unresolved DCD rejected (P2-1)
+        unres_dcd = replace(dcd, evidence_refs=(), outputs=(), outcome='unresolved', reason='missing-ev')
+        unres_sel = cb.ClassificationSelection(dcd_ref, 'unresolved', (), 'missing-ev')
+        with self.assertRaisesRegex(ValueError, 'handling-allowed-classification-unresolved'):
+            cb.bind_operation_with_handling_and_classification(
+                payload=payload, decision=oad, consumer=consumer, selection=selection,
+                handling=dhd, handling_selection=dhd_sel,
+                classifications=(unres_dcd,), classification_selections=(unres_sel,),
+            )
+
+        # 8. Duplicate coverage_refs / same-identity multi-revision classification_refs rejected (P2-2)
+        with self.assertRaisesRegex(ValueError, 'projection-binding-invalid-dhd'):
+            cb.bind_operation_with_handling_and_classification(
+                payload=payload, decision=oad, consumer=consumer, selection=selection,
+                handling=replace(dhd, coverage_refs=(target_ref, target_ref)), handling_selection=dhd_sel,
+                classifications=(dcd,), classification_selections=(dcd_sel,),
+            )
+        dcd_ref_r2 = replace(dcd_ref, revision='2', digest='sha256:' + ('2' * 64))
+        with self.assertRaisesRegex(ValueError, 'projection-binding-invalid-dhd'):
+            cb.bind_operation_with_handling_and_classification(
+                payload=payload, decision=oad, consumer=consumer, selection=selection,
+                handling=replace(dhd, classification_refs=(dcd_ref, dcd_ref_r2)), handling_selection=dhd_sel,
+                classifications=(dcd, replace(dcd, reference=dcd_ref_r2)),
+                classification_selections=(dcd_sel, replace(dcd_sel, expected_ref=dcd_ref_r2)),
+            )
+
+        # 9. Unrelated dcd.source_ref & uncovered target_ref rejected (P2-2)
+        unrelated_src = ref('Other Owner', 'unrelated-source-1')
+        with self.assertRaisesRegex(ValueError, 'projection-binding-dcd-source-uncovered'):
+            cb.bind_operation_with_handling_and_classification(
+                payload=payload, decision=oad, consumer=consumer, selection=selection,
+                handling=dhd, handling_selection=dhd_sel,
+                classifications=(replace(dcd, source_ref=unrelated_src),),
+                classification_selections=(dcd_sel,),
+            )
+        with self.assertRaisesRegex(ValueError, 'projection-binding-target-unclassified'):
+            cb.bind_operation_with_handling_and_classification(
+                payload=payload, decision=oad, consumer=consumer, selection=selection,
+                handling=replace(dhd, coverage_refs=(target_ref, unrelated_src)), handling_selection=dhd_sel,
+                classifications=(replace(dcd, source_ref=unrelated_src),),
+                classification_selections=(dcd_sel,),
+            )
+
+        # 10. Malformed payload_digest in OAD rejected as invalid-oad (P3-1)
+        with self.assertRaisesRegex(ValueError, 'payload-binding-invalid-oad'):
+            cb.bind_operation_payload(
+                payload=payload,
+                decision=replace(oad, payload_digest='sha256:NOT-A-VALID-HEX'),
+                consumer=consumer,
+                selection=selection,
             )
 
 

@@ -1,5 +1,8 @@
 # C2/C3当前收口路径
 
+[CT596 C4 B01 有限首次安装委任与 Owner-Local 服务账号映射升级（`lineage_commissioning_r36`）](../CT596_R36_C4_B01_LINEAGE_COMMISSIONING_AND_MAPPING.md)
+`accepted`（阶段 C/D / B01 r34 升级收口）。新建第 30 个 `r36_canonical` 包 `spec/contract/source_inputs/lineage_commissioning_r36/`，按原 owner 分离建立 `LineageCommissioningStore`、`Bp03CommissioningSeedStore`、`ServiceAccountMappingStore` 三个独立 SQLite 存储（复用 `shared_store_r36.sqlite_tx`、零裸 `BEGIN`、独立分库无联合事务、精确外部选择器与单调状态机、固化 5 项负向标志），将 B01 2 个旧 r34 模块（`commissioning_mandate`、`service_account_mapping`）升级并转为 `r34_superseded_reference`（`r34_unique_pending_r36_upgrade` 5→3，B01 清零）；双版 Python 21/21 OK，独立首审 P1/P2=0/0。下一步推进 **CT597（升级最后 3 个 B03/B13 `r34_unique_pending_r36_upgrade` 模块，实现全仓旧 r34 待升级归零）**。
+
 [CT595 全 29 个 `r36_canonical` 包同版本 C6 并发分片实跑与 C7 预检基线刷新](../CT595_R36_C6_C7_29_PACKAGE_BASELINE_REFRESH.md)
 `accepted`（阶段 D / C6–C7 基线刷新）。在 CPython `3.13.16`（`max_workers=6`，总耗时 `217.6s`）下完成全部 **29 个 `r36_canonical` 包** 同版本 C6 并发分片 Conformance 与 C7 预检实跑，达成 **27/29 `passed`（1,076 项全绿）/ 0 `failed` / 2 `blocked_host_dependency`（77 项，总计 1,153 项）**，确认 `pending_c4_migrations = 0` 且 C7 显式阻断由 5 项降至 **4 项**（`ready_for_formal_gate = false`），刷新 [R36_C6_C7_PREFLIGHT_BASELINE.md](R36_C6_C7_PREFLIGHT_BASELINE.md)。下一步推进剩余 5 个 `r34_unique_pending_r36_upgrade` 目录（优先 B01 `commissioning_mandate` + `service_account_mapping`）升级至 r36 规范包，并准备 AP00 依赖锁以解除 2 个宿主第三方依赖阻断。
 

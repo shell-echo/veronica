@@ -13,7 +13,7 @@
 |---|---:|---|
 | `migrated_r36_core` | 68 | 已在 `spec/contract/source_inputs/*_r36` 中具备独立 r36 核心实现或本地 SQLite 权威存储 |
 | `migrated_r36_partial` | 33 | 已由现行 `*_r36` 模块覆盖基础/核心子集，仍有特定跨 owner 边或后继能力待补齐 |
-| `pending_c4_r36_migration` | 0 | 全部 101 项应迁移/归并候选均已映射到规范 `*_r36` 模块（`pending` 已清零；仍待收口 `partial` 边与 5 个 `r34_unique_pending_r36_upgrade`） |
+| `pending_c4_r36_migration` | 0 | 全部 101 项应迁移/归并候选均已映射到规范 `*_r36` 模块（`pending` 已清零；仍待收口 `partial` 边与 3 个 `r34_unique_pending_r36_upgrade`） |
 | `reference_only` | 7 | C1 核定为 `验证参考`，不作为规范 producer，`selected_r36_module` 强制为空 |
 | `excluded` | 2 | C1 核定为 `排除`（`contract_composition_v1`、`proof_history_capacity_v1`），原目录保留只读，`selected_r36_module` 强制为空 |
 | **合计** | **110** | 与 `CANDIDATE_DISPOSITION.md`（`选用改编 55 / 归并 46 / 验证参考 7 / 排除 2`）双向 100% 一致 |

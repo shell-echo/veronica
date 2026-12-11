@@ -1,6 +1,6 @@
 # CT596 C4 B01 有限首次安装委任与 Owner-Local 服务账号映射升级（`lineage_commissioning_r36`）
 
-`in_progress`（阶段 C/D / B01 r34 升级收口）。承接 [CT595 全 29 包 C6/C7 基线刷新](CT595_R36_C6_C7_29_PACKAGE_BASELINE_REFRESH.md)，依据 accepted r36 `member00`/`member01`/`member04`/`member11`、`BP03-001-R6` 与 [CONTRACT_DECLARATION.md](contract_foundation/CONTRACT_DECLARATION.md)（`B01` 与「有限首次安装的 C1 映射」），新建第 30 个 `r36_canonical` 包 `spec/contract/source_inputs/lineage_commissioning_r36/`，将 `r34_unique_pending_r36_upgrade` 中属于 B01 的 2 个旧模块（`commissioning_mandate`、`service_account_mapping`）升级至规范 r36 独立存储边界，原旧目录保留只读并转为 `r34_superseded_reference`（全仓 `r34_unique_pending_r36_upgrade` 由 5 降至 3）。
+`accepted`（阶段 C/D / B01 r34 升级收口）。承接 [CT595 全 29 包 C6/C7 基线刷新](CT595_R36_C6_C7_29_PACKAGE_BASELINE_REFRESH.md)，依据 accepted r36 `member00`/`member01`/`member04`/`member11`、`BP03-001-R6` 与 [CONTRACT_DECLARATION.md](contract_foundation/CONTRACT_DECLARATION.md)（`B01` 与「有限首次安装的 C1 映射」），新建第 30 个 `r36_canonical` 包 `spec/contract/source_inputs/lineage_commissioning_r36/`，将 `r34_unique_pending_r36_upgrade` 中属于 B01 的 2 个旧模块（`commissioning_mandate`、`service_account_mapping`）升级至规范 r36 独立存储边界，原旧目录保留只读并转为 `r34_superseded_reference`（全仓 `r34_unique_pending_r36_upgrade` 由 5 降至 3）。
 
 ## 范围与权威
 
@@ -47,6 +47,12 @@
 - **停止条件**：出现非白名单改动、裸写 SQLite `BEGIN`、导入旧 r34 目录、合并跨权威事务、任一受影响套件双版本回归失败或独立审查存在未关闭 P1/P2 时停止接受。
 - **Rollback**：已提交更改使用新的显式回滚提交，不重写共享历史。
 
-## 偏差与剩余风险
+## 验收结果、偏差与剩余风险
 
-- 待实施与验收后记录。
+- **验证结果**（精确候选提交 `6158c139`）：
+  - 本机 CPython 3.9.6 与 `mise exec python@3.13.16` 双版本实跑 `lineage_commissioning_r36.test_commissioning_stores`、`shared_store_r36`（2 套件）、`contract_closure_r36`（3 套件），双版各 **21/21 OK**；
+  - `git diff --check` 通过，变更严格落入白名单，原 `commissioning_mandate/` 与 `service_account_mapping/` 目录未删改，零裸写 SQLite `BEGIN`，零 `candidates/` 或旧 r34 目录导入；
+  - 独立只读审查员审查精确候选提交 `6158c139`，结论 **P1=0, P2=0, P3=2**（满足零 P1/P2 验收条件；其中 P3-1 `R36_C4_IMPLEMENTATION_SELECTION.md:16` 残留计数 `5` 已于验收提交中同步修正为 `3`）。
+- **偏差与非阻塞 P3 备忘**：
+  - P3-2：`test_commissioning_stores.py` 未显式断言二次 `restrict_mapping`、`recover()`、过期 fail-closed 与 `_exact_selector` 的非 NFC/`Cc`/超长边界（对应实现代码均已完整校验，留待后续补强）。
+- **剩余风险**：全仓 `r34_unique_pending_r36_upgrade` 已由 5 降至 **3**（仅剩 B03/B13：`oad_local_disposition`、`operation_payload_binding`、`projection_classification_binding`）；不声明 C4/C5/C6/C7 退出，8,600 原父仍为 `open`，原案例为 `not_executed`，正式 `ContractArtifactGate` 尚未执行，真实根供给与认证未执行。

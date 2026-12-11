@@ -1,6 +1,6 @@
 # CT613 B15 `recovery_bridge_v1` 与 `workspace_allocation_v1`/`workspace_resource_scope_v1`/`workspace_use_v1`（4 项剩余 `partial` → `core`）
 
-`in_progress`（阶段 C/D `partial → core` 收敛，非正式 Gate/冻结声明）。承接 [CT612](CT612_B18_RESULT_OBSERVATION_AND_CUT_RESOLUTION_CORE.md)，补齐 B15 全部剩余 4 项 `partial`：在 `provider_convergence_r36/` 新增只派生、零写入的 BP01↔BP04 恢复桥接评估器 `recovery_bridge.py` 及双版测试；在 `workspace_writer_r36/` 新增基于 `shared_store_r36.sqlite_tx`（零裸写 `BEGIN`）的独立 SQLite 权威存储 `workspace_lease_store.py` 与双版测试，覆盖 Workspace 分配/持有者绑定、资源作用域声明校验与单次 Lease 使用/释放状态机，将 B15 全部 4 项 `partial` 推进至 `migrated_r36_core`（110 项旧候选总账更新为 **`91 core / 10 partial / 0 pending / 7 reference_only / 2 excluded`**，B15 清零 `partial`，全仓仅余 B04 10 项）。
+`accepted`（阶段 C/D `partial → core` 收敛，非正式 Gate/冻结声明）。承接 [CT612](CT612_B18_RESULT_OBSERVATION_AND_CUT_RESOLUTION_CORE.md)，补齐 B15 全部剩余 4 项 `partial`：在 `provider_convergence_r36/` 新增只派生、零写入的 BP01↔BP04 恢复桥接评估器 `recovery_bridge.py` 及双版测试；在 `workspace_writer_r36/` 新增基于 `shared_store_r36.sqlite_tx`（零裸写 `BEGIN`）的独立 SQLite 权威存储 `workspace_lease_store.py` 与双版测试，覆盖 Workspace 分配/持有者绑定、资源作用域声明校验与单次 Lease 使用/释放状态机，将 B15 全部 4 项 `partial` 推进至 `migrated_r36_core`（110 项旧候选总账更新为 **`91 core / 10 partial / 0 pending / 7 reference_only / 2 excluded`**，B15 清零 `partial`，全仓仅余 B04 10 项）。
 
 ## 范围与权威
 
@@ -41,7 +41,13 @@
 
 ## 验证结果与独立审查
 
-- 待执行。
+- **双版本 Python 测试**：
+  - 全量关联回归（`provider_convergence_r36`、`workspace_writer_r36.test_workspace_lease_store`、`shared_store_r36`、`contract_closure_r36`）：CPython `3.9.6`（26/26 OK）与 `3.13.16`（26/26 OK）双绿；
+  - 复审修复后重跑（`provider_convergence_r36`、`workspace_writer_r36.test_workspace_lease_store`、`shared_store_r36.test_c4_selection_integrity`）：CPython `3.9.6`（11/11 OK）与 `3.13.16`（11/11 OK）双绿，`git diff --check` 零告警；
+  - 核实 `recovery_bridge.py` 零 `sqlite3` 导入、`workspace_lease_store.py` 零裸写 `BEGIN` 且只读方法严格使用 `mode=ro` 事务。
+- **独立只读审查**（未参与修改的独立 reviewer）：
+  - 初审精确候选提交 `b306ae95` 发现 `0 P1 / 3 P2 / 2 P3`（P2-1：`_logical_ref_key` 逻辑槽位与唯一性判重防 `revision`/`digest` 绕过；P2-2：`pending_evidence=True` 无条件阻断复用；P2-3：`_validate_decision` 内部一致性与 `cancelling`/`cancelled` 控制联动；P3-1/P3-2：回放异常归一化与路径控制字符/代理项拦截）；
+  - 全部修复提交至精确候选 `cf0fae13` 后复审结论：**`P1 = 0, P2 = 0, P3 = 0`（0/0/0 通过）**。
 
 ## 偏差与剩余风险
 

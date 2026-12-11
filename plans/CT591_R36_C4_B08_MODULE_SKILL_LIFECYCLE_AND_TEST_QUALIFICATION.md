@@ -1,6 +1,6 @@
 # CT591 C4 B08 Module/Skill 生命周期与受限测试准入资格存储（`module_lifecycle_r36`）
 
-`in_progress`（阶段 C/D / B08 补齐）。承接 [CT590 B07 `capability_governance_r36`](CT590_R36_C4_B07_CAPABILITY_OFFERING_SELECTION_SKILL_TRANSFORMATION.md)，依据 accepted r36 `member03`/`member09`（`BP02`/`BP02R3`：Restricted test admission, qualification and formal governance）与 [CONTRACT_DECLARATION.md](contract_foundation/CONTRACT_DECLARATION.md)（`B08`），新建第 26 个 `r36_canonical` 包 `spec/contract/source_inputs/module_lifecycle_r36/`，按原 owner 分离建立三个独立 SQLite 权威存储，一次性迁移 B08 剩余全部 3 项旧候选（`module_lifecycle_v1`、`skill_lifecycle_v1`、`test_qualification_v1`，将全仓 `pending_c4_r36_migration` 从 12 降至 9，B08 零 `pending`）。
+`accepted`（阶段 C/D / B08 补齐）。承接 [CT590 B07 `capability_governance_r36`](CT590_R36_C4_B07_CAPABILITY_OFFERING_SELECTION_SKILL_TRANSFORMATION.md)，依据 accepted r36 `member03`/`member09`（`BP02`/`BP02R3`：Restricted test admission, qualification and formal governance）与 [CONTRACT_DECLARATION.md](contract_foundation/CONTRACT_DECLARATION.md)（`B08`），新建第 26 个 `r36_canonical` 包 `spec/contract/source_inputs/module_lifecycle_r36/`，按原 owner 分离建立三个独立 SQLite 权威存储，一次性迁移 B08 剩余全部 3 项旧候选（`module_lifecycle_v1`、`skill_lifecycle_v1`、`test_qualification_v1`，将全仓 `pending_c4_r36_migration` 从 12 降至 9，B08 零 `pending`）。
 
 ## 范围与权威
 
@@ -49,4 +49,11 @@
 
 ## 偏差与剩余风险
 
-- 待实施与验收后记录。
+- **验证结果**：
+  - 双版本 Python（Apple Xcode CPython 3.9.6 与 `mise` CPython 3.13.16，`-B`）实跑 6 个受影响套件（`module_lifecycle_r36.test_module_lifecycle`、`shared_store_r36` 2 套件、`contract_closure_r36` 3 套件），均 **21/21 OK**；
+  - `git diff --check` 0 告警，全部改动严格落入白名单；
+  - 独立只读审查首轮直接通过：**P1=0, P2=0**（2 项非阻塞 P3 建议已记录：单测可补充 `testadm` 过期/非 `admitted` 读取及 `skilllc` 非 `restricted_test` 阻断断言；`TransitionSkillLifecycleCommand` 可增加 `module_ref.revision` 单调性纵深防御）。
+- **偏差**：无范围偏差；`R36_C6_C7_PREFLIGHT_BASELINE.md` 仍保留 CT585 全 20 包基线，待剩余 C4 缺口清零时统一刷新全量基线。
+- **剩余风险**：
+  - 全仓剩余 `pending_c4_r36_migration` 已压减至个位数 **9 项**（B14 安全 2 项、B15 交接 1 项、B16 可靠性 1 项、B17 运维 2 项、B20 后置规则 3 项）；
+  - 8,600 原父仍为 `open`，原案例仍为 `not_executed`，正式 C7 `ContractArtifactGate` 尚未执行。

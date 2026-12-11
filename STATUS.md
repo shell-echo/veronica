@@ -4,7 +4,7 @@
 
 **总目标进行中**。交付可复现构建、可运行、可部署、可验收的 Veronica 平台。
 当前里程碑为 accepted r36 的全域 C2 原子追溯和 C3 强制机器关系。
-最近更新：2026-12-11 09:41 Asia/Shanghai。已完成 [CT590](plans/CT590_R36_C4_B07_CAPABILITY_OFFERING_SELECTION_SKILL_TRANSFORMATION.md) 验收（阶段 C/D / B07 补齐：新建第 25 个 `r36_canonical` 包 `capability_governance_r36`，按原 owner 分离实现 5 个独立 SQLite 存储与确定性选择/声明操作校验，一次性迁移 B07 剩余全部 6 项旧候选，`pending_c4_r36_migration` 由 18 降至 **12**，总账达 `56 core / 33 partial / 12 pending`；双版 Python 22/22 OK，独立终审 P1/P2/P3=0/0/0）。下一步继续清零最后 12 项 C4 `pending`（优先 B08 生命周期/测试资格 3 项与 B14 安全 2 项），随后刷新全量 C6/C7 基线。
+最近更新：2026-12-11 09:51 Asia/Shanghai。已完成 [CT591](plans/CT591_R36_C4_B08_MODULE_SKILL_LIFECYCLE_AND_TEST_QUALIFICATION.md) 验收（阶段 C/D / B08 补齐：新建第 26 个 `r36_canonical` 包 `module_lifecycle_r36`，按原 owner 分离实现 Module/Skill 生命周期与受限测试准入 3 个独立 SQLite 存储，一次性迁移 B08 剩余全部 3 项旧候选，`pending_c4_r36_migration` 由 12 降至个位数 **9**，总账达 `59 core / 33 partial / 9 pending`；双版 Python 21/21 OK，独立首审 P1/P2=0/0）。下一步继续清零最后 9 项 C4 `pending`（B14 安全 2 项、B15/B16/B17 4 项、B20 后置规则 3 项），随后刷新全量 C6/C7 基线。
 状态以各切片的提交与验收为准，分支推送后可在 GitHub 查看。每次切片验收时同步本表和下方切片入口。
 
 | 状态 | 阶段或交付物 | 已有证据 | 下一验收点 |
@@ -12,7 +12,7 @@
 | 已完成 | Blueprint r36 | 完整包含 15 个规范成员、60 项有效 ADR，接受记录已核定。 | 以该 [accepted 输入](plans/contract_foundation/R36_BLUEPRINT_ACCEPTANCE.md) 锁定下游组合。 |
 | 已完成 | C1 Contract 输入选择 | 声明面、r36 输入和 110 项候选处置已核定。 | 将候选按适用语义推进到实现、归并和发行。[声明面](plans/contract_foundation/CONTRACT_DECLARATION.md) · [候选处置](plans/contract_foundation/CANDIDATE_DISPOSITION.md) |
 | 已完成 | 原父登记 | 8,600/8,600 原父已有处置及 C3 矩阵行。69 个原矩阵切片已接受。原父仍为 `open`，原案例为 `not_executed`。 | 按每行实际覆盖等级推进补证和验收。[原子追溯基线](plans/contract_foundation/ATOMIC_TRACE.md) |
-| 已完成 | 最近验收切片 | CT590 新建第 25 个 `r36_canonical` 包 `capability_governance_r36`，按原 owner 分离实现 5 个独立 SQLite 存储与确定性选择/声明操作校验，迁移 B07 剩余全部 6 项旧候选（`pending_c4_r36_migration` 18→12，B07 清零）；双版 Python 22/22 OK，独立终审 P1/P2/P3=0/0/0。 | 继续清零最后 12 项 C4 `pending`（优先 B08 3 项、B14 2 项、B15/B16/B17 4 项、B20 3 项），并刷新全量 C6/C7 基线。[CT590](plans/CT590_R36_C4_B07_CAPABILITY_OFFERING_SELECTION_SKILL_TRANSFORMATION.md) · [C4 选定总账](plans/contract_foundation/R36_C4_IMPLEMENTATION_SELECTION.md) |
+| 已完成 | 最近验收切片 | CT591 新建第 26 个 `r36_canonical` 包 `module_lifecycle_r36`，按原 owner 分离实现 Module/Skill 生命周期与受限测试准入 3 个独立 SQLite 存储，迁移 B08 剩余全部 3 项旧候选（`pending_c4_r36_migration` 12→9，B08 清零）；双版 Python 21/21 OK，独立首审 P1/P2=0/0。 | 继续清零最后 9 项 C4 `pending`（B14 2 项、B15/B16/B17 4 项、B20 3 项），并刷新全量 C6/C7 基线。[CT591](plans/CT591_R36_C4_B08_MODULE_SKILL_LIFECYCLE_AND_TEST_QUALIFICATION.md) · [C4 选定总账](plans/contract_foundation/R36_C4_IMPLEMENTATION_SELECTION.md) |
 | 已完成 | 独立审查问题修复（P1/P2 归零） | CT564–CT568 全部验收并推送（关闭 F-03、F-04、F-05 全量、F-06、F-08、F-09、F-10、F-11；原 F-01/F-02/F-07 实证为刻意契约；F-12 结构重构债记入 C4 归并跟踪）。 | 保持回归基线稳定，正式推进新切片 CT569（BP04 受保护发布与 BP02 消费）。 |
 | 正在做 | C2 全域原子追溯 | CT576 已完成 15 成员 8,113 非空行 / 60 ADR 全量机器双向复算、125 条差集清零（0 未路由）与 5 项 R1→R2 传递影响核验。 | 保留 8,600 原父 `open` 口径，待 G7/G8 剩余边与 C4/C5 契约闭包收敛后共同关闭 U2。[C2 全域收口报告](plans/contract_foundation/R36_C2_FULL_DOMAIN_CLOSEOUT_AUDIT.md) |
 | 正在做 | C3 强制机器关系 | 已完成 CT569（BP04 发布与 BP02 消费）及阶段 A 全部 5 片：CT571（F01 执行生命周期）、CT572（F04 技术用量/Budget/Settlement）、CT573（F07 资源清理）、CT574（BP03 两级 Grant）、CT575（Artifact 扫描与资格）；首个业务闭环 4 项高危 C3 空白（G1/G3/G5/G6）已全部关闭。 | 进入阶段 B（C2 全域双向收口、G7/G8 剩余边）与阶段 C（C4 统一 Python 基线、共享 SQLite 层与 110 候选归并）。[来源接口](plans/contract_foundation/SOURCE_INPUTS.md) |

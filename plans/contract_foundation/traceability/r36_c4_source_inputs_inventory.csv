@@ -8,7 +8,7 @@ capability_governance_r36,r36_canonical,B07,2,1,contract_subject_r36;data_handli
 capability_grant,r34_superseded_reference,B03,15,17,,r34 exact-reference Grant reader; superseded by capability_grant_r36
 capability_grant_r36,r36_canonical,B03,1,1,contract_subject_r36;evidence_trust_r36;technical_accounting_r36,r36 BP03 TwoTierGrantStore (WorkOrder -> AgentRun contraction & revocation)
 capacity_r36,r36_canonical,B12,3,1,,r36 BP04 Capacity admission & reservation composition
-commissioning_mandate,r34_unique_pending_r36_upgrade,B01,4,3,,r34 commissioning mandate codec; pending r36 upgrade in C4
+commissioning_mandate,r34_superseded_reference,B01,4,3,,Superseded by lineage_commissioning_r36 (CT596); retained read-only
 context_r36,r36_canonical,B05,1,1,contract_subject_r36;data_handling_r36;evidence_trust_r36;shared_store_r36,"r36 BP01 ContextHistoryStore (HistoryCut, ContextRevision & ParentJointBinding) (CT589)"
 contract_closure_r36,r36_canonical,B19,3,3,contract_subject_r36;shared_store_r36,"r36 C5/C6/C7 Git-free ContractManifest, Conformance & Gate preflight (CT582-CT584)"
 contract_subject_r36,r36_canonical,B08;B16;B19;B20,25,26,evidence_trust_r36;shared_store_r36;witness_scenario_r36,"r36 ContractSubject, ArtifactResult, KernelFreeze decision/revocation/publication"
@@ -18,6 +18,7 @@ dispatch_r36,r36_canonical,B09,3,1,,r36 BP04 Dispatch Reliability knowledge comp
 evidence_trust_r36,r36_canonical,B19,7,7,shared_store_r36,"r36 Evidence Trust policy, inline & current verification"
 execution_lifecycle_r36,r36_canonical,B04,1,1,contract_subject_r36;evidence_trust_r36;shared_store_r36,r36 BP01 ExecutionLifecycleStore (WorkOrder/AgentRun lifecycle & control)
 foundation_r36,r36_canonical,B00,1,1,evidence_trust_r36;shared_store_r36,"r36 B00 zero-writer identity, lineage, surface, applicability & composition primitives (CT588)"
+lineage_commissioning_r36,r36_canonical,B01,1,1,contract_subject_r36;data_handling_r36;evidence_trust_r36;shared_store_r36,"r36 B01 LineageCommissioning, Bp03CommissioningSeed & ServiceAccountMapping stores (CT596)"
 memory_r36,r36_canonical,B06,10,9,shared_store_r36,r36 MemoryRecordRevision & MemorySourceCut declarations/store
 module_lifecycle_r36,r36_canonical,B08,1,1,capability_governance_r36;contract_subject_r36;data_handling_r36;evidence_trust_r36;shared_store_r36,"r36 B08 Module/Skill Lifecycle & Test Admission SQLite stores (CT591)"
 oad_local_disposition,r34_unique_pending_r36_upgrade,B03,3,3,,r34 BP03-local OAD disposition cut; pending r36 consolidation with approval_use_r36
@@ -31,7 +32,7 @@ provider_r36,r36_canonical,B07;B08,20,19,shared_store_r36,r36 Provider Definitio
 resource_cleanup_r36,r36_canonical,B09;B15,1,1,contract_subject_r36;evidence_trust_r36;technical_accounting_r36,r36 BP04 ResourceLifecycleCleanupStore & CleanupDispatchStore
 safety_guards_r36,r36_canonical,B14,1,1,capability_governance_r36;contract_subject_r36;data_handling_r36;evidence_trust_r36;shared_store_r36,"r36 B14 ContentInterpretationSafetyStore & SkillSafetyStore SQLite stores (CT592)"
 scenario_exact_selection,r36_superseded_reference,B19,2,2,,Early r36 CT317 Scenario exact selection; superseded by witness_scenario_r36
-service_account_mapping,r34_unique_pending_r36_upgrade,B01,2,1,,r31/r34 owner-local service-account mapping; pending r36 upgrade in C4
+service_account_mapping,r34_superseded_reference,B01,2,1,,Superseded by lineage_commissioning_r36 (CT596); retained read-only
 shared_store_r36,r36_canonical,B00,1,2,,"Shared r36 SQLite transaction, canonical JSON/digest & C4 integrity layer (CT578/CT579)"
 technical_accounting_r36,r36_canonical,B11;B12,3,1,contract_subject_r36;evidence_trust_r36;shared_store_r36,r36 BP03R1 Usage/Budget/Settlement stores & BP04 atomic application boundary
 witness_branch_design,r34_superseded_reference,B19,3,2,,r34 Witness branch design relation; superseded by witness_scenario_r36

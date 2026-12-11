@@ -1,5 +1,8 @@
 # 实施切片计划索引
 
+[CT596 C4 B01 有限首次安装委任与 Owner-Local 服务账号映射升级（`lineage_commissioning_r36`）](CT596_R36_C4_B01_LINEAGE_COMMISSIONING_AND_MAPPING.md)
+`in_progress`（阶段 C/D / B01 r34 升级收口）。建第 30 个 `r36_canonical` 包 `lineage_commissioning_r36`，按原 owner 分离实现 LineageCommissioning/Bp03CommissioningSeed/ServiceAccountMapping 3 个独立 SQLite 存储，将 B01 2 个旧 r34 模块升级为 `r34_superseded_reference`（`r34_unique_pending_r36_upgrade` 5→3）。
+
 [CT595 全 29 个 `r36_canonical` 包同版本 C6 并发分片实跑与 C7 预检基线刷新](CT595_R36_C6_C7_29_PACKAGE_BASELINE_REFRESH.md)
 `accepted`（阶段 D / C6–C7 基线刷新）。CPython `3.13.16` 并发分片实跑全部 29 包达成 **27 `passed`（1,076 项全绿）/ 0 `failed` / 2 `blocked_host_dependency`（77 项，总计 1,153 项）**，核实 `pending_c4_migrations=0` 且 C7 显式阻断由 5 项降至 **4 项**，刷新 `R36_C6_C7_PREFLIGHT_BASELINE.md`。
 

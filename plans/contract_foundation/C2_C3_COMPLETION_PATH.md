@@ -1,5 +1,8 @@
 # C2/C3当前收口路径
 
+[CT595 全 29 个 `r36_canonical` 包同版本 C6 并发分片实跑与 C7 预检基线刷新](../CT595_R36_C6_C7_29_PACKAGE_BASELINE_REFRESH.md)
+`accepted`（阶段 D / C6–C7 基线刷新）。在 CPython `3.13.16`（`max_workers=6`，总耗时 `217.6s`）下完成全部 **29 个 `r36_canonical` 包** 同版本 C6 并发分片 Conformance 与 C7 预检实跑，达成 **27/29 `passed`（1,076 项全绿）/ 0 `failed` / 2 `blocked_host_dependency`（77 项，总计 1,153 项）**，确认 `pending_c4_migrations = 0` 且 C7 显式阻断由 5 项降至 **4 项**（`ready_for_formal_gate = false`），刷新 [R36_C6_C7_PREFLIGHT_BASELINE.md](R36_C6_C7_PREFLIGHT_BASELINE.md)。下一步推进剩余 5 个 `r34_unique_pending_r36_upgrade` 目录（优先 B01 `commissioning_mandate` + `service_account_mapping`）升级至 r36 规范包，并准备 AP00 依赖锁以解除 2 个宿主第三方依赖阻断。
+
 [CT594 C4 B20 兼容演进、场景评估与生产治理独立存储（`post_freeze_governance_r36`）](../CT594_R36_C4_B20_POST_FREEZE_GOVERNANCE.md)
 `accepted`（阶段 C/D / B20 补齐，清零全仓 C4 `pending`）。新建第 29 个 `r36_canonical` 包 `spec/contract/source_inputs/post_freeze_governance_r36/`，严格按原 owner 分离建立 `CompatibilityEvolutionStore`、`ScenarioEvaluationStore`、`ProductionGovernanceStore` 三个独立 SQLite 存储（与 `BP05 Kernel Freeze Authority` 严格分离，固化 `kernel_frozen=False`/`formal_gate_executed=False`/`deployment_executed=False`/`production_ready=False`/`production_approved=False`，复用 `shared_store_r36.sqlite_tx`、自包含摘要验真与跨 store 消费校验），一次性迁移 B20 最后 3 项旧候选，实现全仓 110 项旧候选 `pending_c4_r36_migration` **清零（3→0，总账 `68 core / 33 partial / 0 pending / 7 reference_only / 2 excluded`）**；双版 Python 21/21 OK，独立首审 P1/P2=0/0。下一步推进 **CT595（全 29 包同版本 C6 Conformance 并发分片实跑与 C7 预检基线刷新，验证 `c4_pending_candidates` 阻断清零）**。
 

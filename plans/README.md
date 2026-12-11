@@ -1,5 +1,8 @@
 # 实施切片计划索引
 
+[CT613 B15 `recovery_bridge_v1` 与 `workspace_allocation_v1`/`workspace_resource_scope_v1`/`workspace_use_v1`（4 项剩余 `partial` → `core`）](CT613_B15_RECOVERY_BRIDGE_AND_WORKSPACE_LEASE_CORE.md)
+`in_progress`（阶段 C/D `partial → core` 收敛，非正式 Gate/冻结声明）。在 `provider_convergence_r36` 新增只派生 BP01↔BP04 `recovery_bridge.py`，在 `workspace_writer_r36` 新增独立 SQLite 存储 `workspace_lease_store.py`，推进 B15 剩余全部 4 项 `partial` 至 `migrated_r36_core`（总账 `91 core / 10 partial / 0 pending`，B15 零 `partial`）。
+
 [CT612 B18 `observation_r36` 跨 owner 结果投影与按 Cut 恢复（5 项剩余 `partial` → `core`）](CT612_B18_RESULT_OBSERVATION_AND_CUT_RESOLUTION_CORE.md)
 `accepted`（阶段 C/D `partial → core` 收敛，非正式 Gate/冻结声明）。在 `observation_r36` 新增只派生、零写入、零循环依赖的 `result_projector.py` 与双版测试（覆盖单 run B13 脱敏/拒绝/未知阻断、整树/子树收敛与按 Cut 晚到/缺口/回退/篡改重连），推进 B18 剩余全部 5 项 `partial` 至 `migrated_r36_core`（总账 `87 core / 14 partial / 0 pending`，B18 零 `partial`）；双版 Python 全绿，独立终审 **0/0/0**。
 

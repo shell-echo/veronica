@@ -75,7 +75,7 @@ provider_convergence_v1,选用改编,B15,P27,migrated_r36_core,provider_converge
 provider_lifecycle_v1,选用改编,B08,P27,migrated_r36_core,provider_r36,r36 Provider lifecycle/activation relations
 provider_v1,选用改编,B07,P27,migrated_r36_core,provider_r36,r36 Provider content/binding/configuration relations
 publication_v1,选用改编,B16,P27,migrated_r36_core,operability_reliability_r36;contract_subject_r36;workspace_writer_r36,CT609 BP04 PublicationStore generic protected publication + dead-letter/republish + FreezePublicationStore
-recovery_bridge_v1,归并,B15,L27,migrated_r36_partial,provider_convergence_r36,r36 migration convergence observation; full BP01/BP04 bridge pending
+recovery_bridge_v1,归并,B15,L27,migrated_r36_core,provider_convergence_r36,CT613 B15 zero-writer BP01<->BP04 recovery_bridge evaluator with fence monotonicity & control-prevails guards
 reliability_v1,选用改编,B16,P27,migrated_r36_core,operability_reliability_r36,r36 B16 ReliabilityProfileStore SQLite store (CT593)
 resource_completion_v1,归并,B15,C29,migrated_r36_core,resource_cleanup_r36,r36 BP04 cleanup binding/admission & release reconciliation
 resource_handoff_v1,归并,B15,L27,migrated_r36_core,operability_reliability_r36,r36 B15 ResourceHandoffStore SQLite store (CT593)
@@ -103,9 +103,9 @@ witness_execution_v1,选用改编,B19,P27,migrated_r36_core,witness_scenario_r36
 workorder_observation_v1,归并,B18,L27,migrated_r36_core,observation_r36,r36 B18 derived-only WorkOrder observation & non-settling ack (CT586)
 workorder_result_consumption_v1,归并,B04,L27,migrated_r36_core,execution_lifecycle_r36,r36 root-run to WorkOrder close/cancel convergence
 workspace_active_v1,归并,B05,W28,migrated_r36_core,workspace_writer_r36,r36 workspace active assignment consumption
-workspace_allocation_v1,归并,B15,W28,migrated_r36_partial,workspace_writer_r36,r36 workspace allocation/holder binding checks
+workspace_allocation_v1,归并,B15,W28,migrated_r36_core,workspace_writer_r36,CT613 B15 WorkspaceLeaseStore independent SQLite monotonic generation & single active holder allocation
 workspace_boundary_v1,归并,B05,W28,migrated_r36_core,workspace_writer_r36,r36 ContextMergeStore local SQLite transaction boundary
 workspace_pending_v1,归并,B05,W28,migrated_r36_core,workspace_writer_r36,r36 workspace pending assignment preconditions
-workspace_resource_scope_v1,归并,B15,W28,migrated_r36_partial,workspace_writer_r36,r36 workspace resource scope & claim checks
-workspace_use_v1,归并,B15,W28,migrated_r36_partial,workspace_writer_r36,r36 workspace single lease-use checks
+workspace_resource_scope_v1,归并,B15,W28,migrated_r36_core,workspace_writer_r36,CT613 B15 WorkspaceLeaseStore zero-writer segment-safe resource scope claim & window verification
+workspace_use_v1,归并,B15,W28,migrated_r36_core,workspace_writer_r36,CT613 B15 WorkspaceLeaseStore single lease-use admission, irreversible settlement & open-use release guard
 workspace_work_v1,归并,B04,W28,migrated_r36_partial,workspace_writer_r36,r36 workspace work admission; full BP01 integration pending C4

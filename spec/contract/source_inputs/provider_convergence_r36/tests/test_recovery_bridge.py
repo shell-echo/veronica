@@ -125,6 +125,20 @@ class RecoveryBridgeTest(unittest.TestCase):
         self.assertFalse(d_stop.reuse_blocked)
         self.assertFalse(d_stop.permission_restored)
 
+        # pending_evidence=True ALWAYS blocks reuse even on reconciled_succeeded (P2-2)
+        d_reconciled_pending = rb.evaluate_recovery_bridge(
+            self._premise(phase='unresolved'),
+            self._conv(rev='3', state='reconciled_succeeded', pending_evidence=True, obs_count=2),
+        )
+        self.assertEqual(d_reconciled_pending.bridge_action, 'hold_unknown_block_reuse')
+        self.assertTrue(d_reconciled_pending.reuse_blocked)
+
+        # cancelling/cancelled premise without control_requested rejected (P2-3)
+        with self.assertRaisesRegex(ValueError, 'bridge-cancel-requires-control'):
+            self._premise(phase='cancelling', control_requested=False)
+        with self.assertRaisesRegex(ValueError, 'bridge-cancel-requires-control'):
+            self._premise(phase='cancelled', control_requested=False)
+
         # converged_failed -> settle_failed
         d_fail = rb.evaluate_recovery_bridge(
             self._premise(phase='running'),
@@ -185,6 +199,23 @@ class RecoveryBridgeTest(unittest.TestCase):
         # Tampered decision digest rejected
         with self.assertRaisesRegex(ValueError, 'bridge-decision-digest-mismatch'):
             rb.verify_recovery_bridge_transition(d1, replace(d2, decision_digest='f' * 64))
+
+        # Forged internally-inconsistent decision (control_enforced=True + settle_succeeded) rejected even with valid digest (P2-3)
+        forged_inconsistent = replace(d3, control_enforced=True)
+        forged_inconsistent = replace(forged_inconsistent, decision_digest=rb._decision_digest(forged_inconsistent))
+        with self.assertRaisesRegex(ValueError, 'bridge-decision-inconsistent'):
+            rb.verify_recovery_bridge_transition(d1, forged_inconsistent)
+
+        # Forged invalid convergence_state or bad convergence_ref owner rejected (P2-3)
+        forged_state = replace(d3, convergence_state='bogus_state')
+        forged_state = replace(forged_state, decision_digest=rb._decision_digest(forged_state))
+        with self.assertRaisesRegex(ValueError, 'bridge-convergence-state'):
+            rb.verify_recovery_bridge_transition(d1, forged_state)
+
+        forged_owner = replace(d3, convergence_ref=ref('Wrong Owner', 'conv-1', '3'))
+        forged_owner = replace(forged_owner, decision_digest=rb._decision_digest(forged_owner))
+        with self.assertRaisesRegex(ValueError, 'bridge-convergence-ref'):
+            rb.verify_recovery_bridge_transition(d1, forged_owner)
 
     def test_init_false_and_zero_sqlite_ast_boundary(self):
         prem = self._premise()

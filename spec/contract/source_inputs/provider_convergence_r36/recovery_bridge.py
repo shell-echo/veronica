@@ -16,7 +16,10 @@ from evidence_trust_r36.model import Ref, _ref, _token
 from shared_store_r36.sqlite_tx import canonical_json, sha256_digest
 
 from .convergence_store import (
+    CONVERGENCE_OWNER,
+    CONVERGENCE_STATES,
     ProviderConvergenceRecord,
+    _sha256_token,
     provider_convergence_record_valid,
 )
 
@@ -156,6 +159,10 @@ def seal_bridge_premise(
     _require(type(lease_fence_token) is int and lease_fence_token >= 1, 'bridge-fence-token')
     _require(type(bp01_phase) is str and bp01_phase in BP01_BRIDGE_PHASES, 'bridge-bp01-phase')
     _require(type(control_requested) is bool, 'bridge-control-requested')
+    _require(
+        not (bp01_phase in ('cancelling', 'cancelled') and not control_requested),
+        'bridge-cancel-requires-control',
+    )
     _require(lineage_valid(lineage), 'bridge-lineage')
     digest = sha256_digest(canonical_json(_premise_digest_body(
         premise_identity=premise_identity,
@@ -194,6 +201,10 @@ def _validate_premise(premise: Bp01ExecutionBridgePremise):
     _require(type(premise.lease_fence_token) is int and premise.lease_fence_token >= 1, 'bridge-fence-token')
     _require(type(premise.bp01_phase) is str and premise.bp01_phase in BP01_BRIDGE_PHASES, 'bridge-bp01-phase')
     _require(type(premise.control_requested) is bool, 'bridge-control-requested')
+    _require(
+        not (premise.bp01_phase in ('cancelling', 'cancelled') and not premise.control_requested),
+        'bridge-cancel-requires-control',
+    )
     _require(lineage_valid(premise.lineage), 'bridge-lineage')
     _require(
         premise.authoritative_writer_created is False
@@ -280,9 +291,7 @@ def evaluate_recovery_bridge(
     control_enforced = bool(convergence_record.control_applied or premise.control_requested)
     state = convergence_record.state
 
-    if convergence_record.pending_evidence and state not in (
-        'reconciled_succeeded', 'reconciled_failed', 'reconciled_stopped',
-    ):
+    if convergence_record.pending_evidence:
         bridge_action = 'hold_unknown_block_reuse'
         reuse_blocked = True
     elif control_enforced:
@@ -351,10 +360,23 @@ def _validate_decision(decision: RecoveryBridgeDecision):
     _require(owner_ref(decision.work_order_ref, BP01_EXECUTION_OWNER), 'bridge-work-order-ref')
     _require(owner_ref(decision.run_ref, BP01_EXECUTION_OWNER), 'bridge-run-ref')
     _require(_ref(decision.operation_ref) and _ref(decision.attempt_ref), 'bridge-operation-ref')
-    _require(_ref(decision.convergence_ref), 'bridge-convergence-ref')
+    _require(owner_ref(decision.convergence_ref, CONVERGENCE_OWNER), 'bridge-convergence-ref')
+    _require(
+        type(decision.convergence_state) is str and decision.convergence_state in CONVERGENCE_STATES,
+        'bridge-convergence-state',
+    )
+    _require(_sha256_token(decision.premise_digest), 'bridge-premise-digest-format')
     _require(type(decision.lease_fence_token) is int and decision.lease_fence_token >= 1, 'bridge-fence-token')
     _require(type(decision.control_enforced) is bool and type(decision.reuse_blocked) is bool, 'bridge-decision-flags')
     _require(type(decision.bridge_action) is str and decision.bridge_action in BRIDGE_ACTIONS, 'bridge-decision-action')
+    _require(
+        not (decision.control_enforced and decision.bridge_action == 'settle_succeeded'),
+        'bridge-decision-inconsistent',
+    )
+    if decision.bridge_action in TERMINAL_BRIDGE_ACTIONS:
+        _require(decision.reuse_blocked is False, 'bridge-decision-inconsistent')
+    else:
+        _require(decision.reuse_blocked is True, 'bridge-decision-inconsistent')
     _require(lineage_valid(decision.lineage), 'bridge-lineage')
     _require(
         decision.authoritative_writer_created is False

@@ -139,6 +139,15 @@ class WorkspaceLeaseStoreTest(unittest.TestCase):
                 claimed_resource_paths=('src/app/../secret.txt',),
                 now=20,
             )
+        # Control characters inside path segment rejected (P3-2)
+        with self.assertRaisesRegex(ValueError, 'lease-claimed-path-invalid'):
+            self.store.verify_resource_scope_claim(
+                allocation_ref=b1.allocation,
+                lease_binding=b1,
+                boundary=self.boundary,
+                claimed_resource_paths=('src/app/bad\nname.py',),
+                now=20,
+            )
         with self.assertRaisesRegex(ValueError, 'lease-boundary-mismatch'):
             self.store.verify_resource_scope_claim(
                 allocation_ref=b1.allocation,
@@ -261,18 +270,40 @@ class WorkspaceLeaseStoreTest(unittest.TestCase):
         )
         self.assertEqual(r_alloc2.entity.lease_binding.generation, 2)
 
-        # Active conflict when another allocation is already active on same (workspace, key)
+        # Active conflict when another allocation is already active on same logical (workspace, key)
+        # even if workspace revision/digest is bumped (P2-1)
+        ws_rev2 = _r(merge.CONTEXT, 'Workspace', 'ws-1', revision='2', digest='sha256:' + 'b' * 64)
         b3 = self._binding(alloc_id='alloc-3', lease_id='lease-3', hb_id='hb-3', gen=3, token='fence-3')
         with self.assertRaisesRegex(ValueError, 'lease-active-conflict'):
             self.store.allocate_workspace_lease(
                 request_id='req-alloc-3',
-                workspace=self.workspace,
+                workspace=ws_rev2,
                 lease_binding=b3,
                 boundary=self.boundary,
                 allowed_scope_prefixes=('docs',),
                 valid_from=50,
                 expires_at=200,
                 now=50,
+            )
+
+        # After releasing b2, generation regression is STILL blocked even if workspace revision is bumped (P2-1)
+        self.store.release_allocation(
+            request_id='req-rel-2',
+            allocation_ref=b2.allocation,
+            reason='release-b2',
+            now=55,
+        )
+        b4_low_gen = self._binding(alloc_id='alloc-4', lease_id='lease-4', hb_id='hb-4', gen=2, token='fence-4')
+        with self.assertRaisesRegex(ValueError, 'lease-generation-regression'):
+            self.store.allocate_workspace_lease(
+                request_id='req-alloc-4-low',
+                workspace=ws_rev2,
+                lease_binding=b4_low_gen,
+                boundary=self.boundary,
+                allowed_scope_prefixes=('docs',),
+                valid_from=60,
+                expires_at=200,
+                now=60,
             )
 
     def test_cold_restart_recovery_tamper_detection_and_init_false(self):
@@ -323,10 +354,20 @@ class WorkspaceLeaseStoreTest(unittest.TestCase):
             with self.assertRaises((ValueError, TypeError)):
                 replace(obj, context_merged=True)
 
-        # On-disk SQLite tamper fails closed on recover
+        # On-disk SQLite tamper (digest mismatch AND malformed payload with recomputed digest, P3-1) fails closed
         conn = sqlite3.connect(str(self.db_path))
         try:
-            conn.execute("UPDATE workspace_lease_events SET event_digest = 'deadbeef' WHERE seq = 1")
+            bad_payload = '{"broken":true}'
+            bad_digest = wls.sha256_digest(wls.canonical_json({
+                'format': wls.LEASE_STORE_FORMAT,
+                'request_id': 'req-a1',
+                'kind': 'allocate',
+                'payload': {'broken': True},
+            }))
+            conn.execute(
+                'UPDATE workspace_lease_events SET payload_json = ?, event_digest = ? WHERE seq = 1',
+                (bad_payload, bad_digest),
+            )
             conn.commit()
         finally:
             conn.close()

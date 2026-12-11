@@ -39,8 +39,12 @@ def _valid_tick(value) -> bool:
 def _valid_scope_path(path) -> bool:
     if type(path) is not str or not path or not is_normalized('NFC', path):
         return False
-    if '\x00' in path or '\\' in path or path.startswith('/') or path.endswith('/'):
+    if '\\' in path or path.startswith('/') or path.endswith('/'):
         return False
+    for ch in path:
+        code = ord(ch)
+        if code < 0x20 or code == 0x7F or 0xD800 <= code <= 0xDFFF:
+            return False
     segments = path.split('/')
     for seg in segments:
         if not seg or seg in ('.', '..') or seg.strip() != seg:
@@ -66,6 +70,10 @@ def _path_within_prefixes(path: str, prefixes: tuple) -> bool:
 
 def _identity_key(ident: Identity) -> tuple:
     return (ident.space, ident.namespace_owner, ident.local_identity)
+
+
+def _logical_ref_key(r: Ref) -> tuple:
+    return (r.issuer, r.kind, _identity_key(r.identity))
 
 
 def _ref_key(r: Ref) -> tuple:
@@ -288,9 +296,10 @@ def _init_tables(conn):
 class _ReplayedState:
     def __init__(self):
         self.allocations = {}          # _ref_key(allocation_ref) -> WorkspaceAllocationRecord
-        self.active_by_slot = {}       # (_ref_key(workspace), _ref_key(key)) -> _ref_key(allocation_ref)
-        self.max_gen_by_slot = {}      # (_ref_key(workspace), _ref_key(key)) -> int
-        self.used_lease_refs = set()   # _ref_key(lease_ref)
+        self.used_alloc_logical = set()  # _logical_ref_key(allocation_ref)
+        self.active_by_slot = {}       # (_logical_ref_key(workspace), _logical_ref_key(key)) -> _ref_key(allocation_ref)
+        self.max_gen_by_slot = {}      # (_logical_ref_key(workspace), _logical_ref_key(key)) -> int
+        self.used_lease_logical = set()  # _logical_ref_key(lease_ref)
         self.used_tokens = set()       # fencing_token
         self.uses = {}                 # _ref_key(use_ref) -> WorkspaceLeaseUseRecord
         self.use_by_allocation = {}    # _ref_key(allocation_ref) -> _ref_key(use_ref)
@@ -325,10 +334,15 @@ class WorkspaceLeaseStore:
             _require(_valid_tick(now) and now >= state.last_at, 'lease-time-regression')
 
             alloc_key = _ref_key(binding.allocation)
-            lease_key = _ref_key(binding.lease)
-            slot = (_ref_key(workspace), _ref_key(binding.key))
-            _require(alloc_key not in state.allocations and lease_key not in state.used_lease_refs,
-                     'lease-allocation-conflict')
+            alloc_logical = _logical_ref_key(binding.allocation)
+            lease_logical = _logical_ref_key(binding.lease)
+            slot = (_logical_ref_key(workspace), _logical_ref_key(binding.key))
+            _require(
+                alloc_key not in state.allocations
+                and alloc_logical not in state.used_alloc_logical
+                and lease_logical not in state.used_lease_logical,
+                'lease-allocation-conflict',
+            )
             _require(binding.fencing_token not in state.used_tokens, 'lease-fencing-token-conflict')
             _require(slot not in state.active_by_slot, 'lease-active-conflict')
             _require(binding.generation > state.max_gen_by_slot.get(slot, 0), 'lease-generation-regression')
@@ -359,9 +373,10 @@ class WorkspaceLeaseStore:
                 ),
             )
             state.allocations[alloc_key] = rec
+            state.used_alloc_logical.add(alloc_logical)
             state.active_by_slot[slot] = alloc_key
             state.max_gen_by_slot[slot] = binding.generation
-            state.used_lease_refs.add(lease_key)
+            state.used_lease_logical.add(lease_logical)
             state.used_tokens.add(binding.fencing_token)
             state.last_at = now
             return rec
@@ -538,7 +553,7 @@ class WorkspaceLeaseStore:
                 ),
             )
             state.allocations[alloc_key] = rec
-            slot = (_ref_key(prev.workspace), _ref_key(prev.lease_binding.key))
+            slot = (_logical_ref_key(prev.workspace), _logical_ref_key(prev.lease_binding.key))
             state.active_by_slot.pop(slot, None)
             state.last_at = now
             return rec
@@ -568,7 +583,7 @@ class WorkspaceLeaseStore:
                 raise ValueError('lease-store-corrupted')
             try:
                 entity = self._apply_payload(state, kind, payload)
-            except ValueError as err:
+            except (AttributeError, KeyError, TypeError, ValueError) as err:
                 raise ValueError('lease-store-corrupted') from err
             state.requests[req_id] = (seq, kind, payload_json, event_digest, entity)
         return state

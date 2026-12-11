@@ -1,6 +1,6 @@
 # CT609 B16 `operability_reliability_r36` 独立 `PublicationStore`（`publication_v1`/`completion_publication_v1` → `core`）
 
-`in_progress`（阶段 C/D `partial → core` 收敛，非正式 Gate 声明）。承接 [CT608](CT608_B06_CONVERSATION_STORE_AND_CT607_P3_CLOSURE.md)，在 `spec/contract/source_inputs/operability_reliability_r36/` 新增 `BP04 Publication Authority` 独立 SQLite 权威存储 `publication_store.py` 及双版测试 `test_publication_store.py`，实现通用受保护事件发布、完成发布双路路由、交付确认/死信重投状态机与冷启恢复验真，将 B16 全部 2 项 `partial`（`publication_v1`、`completion_publication_v1`）推进至 `migrated_r36_core`（110 项旧候选总账更新为 **`76 core / 25 partial / 0 pending / 7 reference_only / 2 excluded`**，B16 清零 `partial`）。
+`accepted`（阶段 C/D `partial → core` 收敛，非正式 Gate 声明）。承接 [CT608](CT608_B06_CONVERSATION_STORE_AND_CT607_P3_CLOSURE.md)，在 `spec/contract/source_inputs/operability_reliability_r36/` 新增 `BP04 Publication Authority` 独立 SQLite 权威存储 `publication_store.py` 及双版测试 `test_publication_store.py`，实现通用受保护事件发布、完成发布双路路由、交付确认/死信重投状态机与冷启恢复验真，将 B16 全部 2 项 `partial`（`publication_v1`、`completion_publication_v1`）推进至 `migrated_r36_core`（110 项旧候选总账更新为 **`76 core / 25 partial / 0 pending / 7 reference_only / 2 excluded`**，B16 清零 `partial`）。
 
 ## 范围与权威
 
@@ -33,6 +33,16 @@
 - **停止条件**：出现非白名单改动、裸写 SQLite `BEGIN`、跨 owner 合并写库、任一双版测试失败或独立审查存在未关闭 P1/P2 时停止接受。
 - **Rollback**：已提交更改使用新的显式回滚提交，不重写共享历史。
 
+## 验证结果与独立审查
+
+- **双版本 Python 测试**：
+  - `operability_reliability_r36`（`test_publication_store` + `test_ops_stores`）：CPython `3.9.6`（5/5 OK）与 `3.13.16`（5/5 OK）双绿；
+  - `shared_store_r36` + `contract_closure_r36`：CPython `3.9.6`（19/19 OK）与 `3.13.16`（19/19 OK）双绿（含 C4 110 候选与 40 目录完整性、零裸写 `BEGIN`、跨包依赖隔离与无 Git 闭包校验）。
+- **独立只读审查**（未参与修改的独立 reviewer，精确候选提交 `06e2bb32`）：一次过审 **`P1 = 0, P2 = 0, P3 = 1`**（独立双版全绿且台账复算精确匹配 `76 core / 25 partial / 0 pending`）。
+
 ## 偏差与剩余风险
 
-- 待实施与验收后记录。
+- **偏差**：无。
+- **剩余风险与后继（记入独立审查 P3）**：
+  1. P3-1：`test_publication_store.py` 后续可补 `acknowledged` 终态再次 `record_delivery_ack` 被拒、以及路由/字段错配与 `completion_fact_ref` 非法 owner 的直接单测断言（实现层已完整校验）；
+  2. 本切片推进本地规范实现至 `76 core / 25 partial / 0 pending`（B16 零 `partial`），不构成正式 `ContractArtifactGate`、`ApplicationDependencyLockGate` 或生产批准；8,600 原父仍为 `open`，49 项 r36 新要求仍为 `not_executed`。

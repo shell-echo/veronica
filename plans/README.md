@@ -1,7 +1,7 @@
 # 实施切片计划索引
 
 [CT609 B16 `operability_reliability_r36` 独立 `PublicationStore`（`publication_v1`/`completion_publication_v1` → `core`）](CT609_B16_PUBLICATION_STORE_CORE.md)
-`in_progress`（阶段 C/D `partial → core` 收敛）。在 `operability_reliability_r36` 新增 `BP04 Publication Authority` 独立 SQLite 存储 `PublicationStore`（通用受保护事件发布与完成发布双路交付/确认/死信重投），推进 `publication_v1`/`completion_publication_v1` 至 `migrated_r36_core`（总账 `76 core / 25 partial / 0 pending`，B16 零 `partial`）。
+`accepted`（阶段 C/D `partial → core` 收敛，非正式 Gate 声明）。在 `operability_reliability_r36` 新增 `BP04 Publication Authority` 独立 SQLite 存储 `PublicationStore`（通用受保护事件发布与完成发布双路交付/确认/死信重投，全入口强绑定 `lineage_ref` 与 `init=False` 负向标志），推进 `publication_v1`/`completion_publication_v1` 至 `migrated_r36_core`（总账 `76 core / 25 partial / 0 pending`，B16 零 `partial`）；双版 Python 5/5 + 19/19 回归全绿，独立首审 **P1=0, P2=0, P3=1**。
 
 [CT608 B06 `memory_r36` 独立 `ConversationStore`（`conversation_v1`/`conversation_governance_v1` → `core`）与 CT607 P3 关闭](CT608_B06_CONVERSATION_STORE_AND_CT607_P3_CLOSURE.md)
 `accepted`（阶段 C/D `partial → core` 收敛 + AP00 P3 硬化，非正式 Gate 声明）。关闭 CT607 全部 2 项 P3，在 `memory_r36` 新增 `BP01 Conversation Authority` 独立 SQLite 存储 `ConversationStore`（强校验跨主体/跨 `lineage_ref`/B13 `PrivacyAccessDecision` 消费与 `init=False` 负向标志），推进 `conversation_v1`/`conversation_governance_v1` 至 `migrated_r36_core`（总账 `74 core / 27 partial / 0 pending`，B06 零 `partial`）；`memory_r36` 107/107、双版集成 15/15、核心回归 19/19 全绿，独立终审 **0/0/0**。

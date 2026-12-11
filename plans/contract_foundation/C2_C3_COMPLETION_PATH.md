@@ -1,5 +1,8 @@
 # C2/C3当前收口路径
 
+[CT609 B16 `operability_reliability_r36` 独立 `PublicationStore`（`publication_v1`/`completion_publication_v1` → `core`）](../CT609_B16_PUBLICATION_STORE_CORE.md)
+`accepted`（阶段 C/D `partial → core` 收敛，非正式 Gate 声明）。在 `operability_reliability_r36/` 新增 `BP04 Publication Authority` 独立 SQLite 存储 `publication_store.py`（零裸写 `BEGIN`、强校验 `sha256:` 64 hex 摘要、拒绝派生视图/缓存/索引充当源事实、`domain_event`/`completion_publication` 路由强约束、`published -> dead_lettered -> published -> acknowledged` 单调不可逆状态机、全入口 `lineage_ref` 强绑定、回放帧一致性校验及 4 项 `init=False` 负向标志），将 B16 全部 2 项 `partial`（`publication_v1`/`completion_publication_v1`）推进至 `migrated_r36_core`（110 项旧候选总账更新为 **`76 core / 25 partial / 0 pending`**，B16 清零 `partial`）；双版 Python 5/5 + 19/19 回归全绿，独立首审 **P1=0, P2=0, P3=1**。
+
 [CT608 B06 `memory_r36` 独立 `ConversationStore`（`conversation_v1`/`conversation_governance_v1` → `core`）与 CT607 P3 关闭](../CT608_B06_CONVERSATION_STORE_AND_CT607_P3_CLOSURE.md)
 `accepted`（阶段 C/D `partial → core` 收敛 + AP00 P3 硬化，非正式 Gate 声明）。关闭 CT607 全部 2 项 P3（`reproducible_check.py` 相对路径 `__pycache__` 过滤、`test_reproducible_no_git.py` 缓存忽略与缺失文件/目录 fail-closed 单测），并在 `memory_r36/` 新增 `BP01 Conversation Authority` 独立 SQLite 存储 `conversation_store.py`（零裸写 `BEGIN`、拒绝 `Vector Store`/`Search Index`/`Search Projection` 替代 `source_cut_ref`、消费受保护 B13 `PrivacyAccessDecision` 且强制校验跨主体 `subject_ref` 与全入口 `lineage_ref`、`init=False` 固化 4 项负向边界标志），将 B06 全部 2 项 `partial`（`conversation_v1`/`conversation_governance_v1`）推进至 `migrated_r36_core`（110 项旧候选总账更新为 **`74 core / 27 partial / 0 pending`**，B06 清零 `partial`）；核准工具链 `memory_r36` 107/107、核心回归 19/19、双版 Python 集成测试 15/15 全绿，独立终审 **`0/0/0`**。
 

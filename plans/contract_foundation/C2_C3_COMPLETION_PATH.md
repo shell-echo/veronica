@@ -1,5 +1,8 @@
 # C2/C3当前收口路径
 
+[CT607 无 `.git` 隔离副本可复现运行验证（`verify-reproducible`）与 CT606 P3 全量关闭](../CT607_AP00_REPRODUCIBLE_NO_GIT_AND_P3_CLOSURE.md)
+`accepted`（阶段 AP00→可复现构建与无 Git 自包含运行验证，非正式 Gate/部署声明）。关闭 CT606 全部 3 项 P3（`evidence_harness.py` 复用 `data_root`、`_close_pipes`/`_stop_gracefully` 安全兜底、`test_evidence_harness.py` 补齐额外 ID / `./` 规范去重计数 / CLI 失败退出码 `1` 传播），并新增 `src/veronica/reproducible_check.py` 与 `veronica verify-reproducible` CLI：在完全剥离 `.git` 的隔离副本中独立子进程运行 `veronica.cli verify-evidence`，实证 `source_tree_digest` 与全 8 靶/49 项 `bundle_digest` 跨目录 byte-for-byte 一致，固化诚实负向成熟度标志（`deployment_qualified=False`）；双版 Python（3.9.6 / 3.13.16）全套 14/14 集成测试全绿，独立首审 **P1=0, P2=0, P3=2**。
+
 [CT606 证据采集器 P3 闭环硬化与跨进程并发/`SIGKILL` 崩溃恢复压测套件](../CT606_AP00_CONCURRENCY_SIGKILL_AND_HARNESS_HARDENING.md)
 `accepted`（阶段 AP00→可靠性/故障注入实证与工具链硬化，非正式 Gate 声明）。关闭 CT605 全部 3 项 P3（`evidence_harness.py` 规范化 `norm_rel` 去重与 `.py` 提前校验、非空 `data_dir` fail-closed 抛 `evidence-data-dir-not-empty`、`cli.py` 增加 `--python` 透传），新增 `tests/integration/test_concurrency_and_fault_injection.py` 实证 8 线程 HTTP 并发写爆发精确收敛 `(1 fresh, 7 replays)`、真实子进程 `SIGKILL` 硬杀（`-9`）后 17 独立 SQLite WAL 权威库完整重放恢复与 B18 摘要一致、以及落盘 `bp01_execution.sqlite` 篡改冷启 fail-closed 抛 `execution-record-content`；双版 Python（3.9.6 / 3.13.16）全部 12/12 集成测试全绿，独立首审 **P1=0, P2=0, P3=3**。
 

@@ -1,6 +1,6 @@
 # CT607 无 `.git` 隔离副本可复现运行验证（`verify-reproducible`）与 CT606 P3 全量关闭
 
-`in_progress`（阶段 AP00→可复现构建与无 Git 自包含运行验证，非正式 Gate/部署资格声明）。承接 [CT606](CT606_AP00_CONCURRENCY_SIGKILL_AND_HARNESS_HARDENING.md)，系统关闭 CT606 独立审查遗留的全部 3 项 P3 建议，并交付无 `.git` 隔离副本可复现构建/运行验证器 `src/veronica/reproducible_check.py` 与 `veronica verify-reproducible` CLI 子命令：在完全剥离 `.git` 的干净临时副本中独立子进程运行 `veronica.cli verify-evidence`，机器证明源码树确定性哈希（`source_tree_digest`）与全 8 靶/49 项证据包摘要（`bundle_digest`）跨目录 byte-for-byte 一致，为后续正式可复现构建与部署资格提供确定性前置基线。
+`accepted`（阶段 AP00→可复现构建与无 Git 自包含运行验证，非正式 Gate/部署资格声明）。承接 [CT606](CT606_AP00_CONCURRENCY_SIGKILL_AND_HARNESS_HARDENING.md)，系统关闭 CT606 独立审查遗留的全部 3 项 P3 建议，并交付无 `.git` 隔离副本可复现构建/运行验证器 `src/veronica/reproducible_check.py` 与 `veronica verify-reproducible` CLI 子命令：在完全剥离 `.git` 的干净临时副本中独立子进程运行 `veronica.cli verify-evidence`，机器证明源码树确定性哈希（`source_tree_digest`）与全 8 靶/49 项证据包摘要（`bundle_digest`）跨目录 byte-for-byte 一致，为后续正式可复现构建与部署资格提供确定性前置基线。
 
 ## 范围与权威
 
@@ -38,6 +38,18 @@
 - **停止条件**：出现非白名单改动、残留 `test_*`/`unittest` 运行时导入、隔离副本含 `.git`、越权成熟度声明、任一双版测试失败或独立审查存在未关闭 P1/P2 时停止接受。
 - **Rollback**：已提交更改使用新的显式回滚提交，不重写共享历史。
 
+## 验证结果与独立审查
+
+- **双版本 Python 全套 14 项集成测试**（`PYTHONPATH=src:spec/contract/source_inputs ... -m unittest discover -s tests/integration -v`）：
+  - Apple CPython `3.9.6`：`Ran 14 tests — OK`；
+  - CPython `3.13.16`：`Ran 14 tests — OK`；
+  - 实证完全无 `.git` 的隔离副本与主仓 `source_tree_digest` 及独立子进程 `veronica.cli verify-evidence` 产出的 `bundle_digest` 跨目录 byte-for-byte 一致；实证 `src/veronica/` 全部 7 个 `.py` 文件零 `test_*`/`unittest` 导入；实证 CT606 全部 3 项 P3 闭环。
+- **独立只读审查**（未参与修改的独立 reviewer，精确候选提交 `4bf4b16f`）：一次过审 **`P1 = 0, P2 = 0, P3 = 2`**（独立双版本 14/14 全绿，`git diff --check` 零告警）。
+
 ## 偏差与剩余风险
 
-- 待实施与验收后记录。
+- **偏差**：无。
+- **剩余风险与后继（记入独立审查 P3）**：
+  1. P3-1：`_iter_runtime_files` 后续可先算 `rel_path = path.relative_to(root)` 再过滤 `'__pycache__' in rel_path.parts`，避免父路径含 `__pycache__` 段时误跳过；
+  2. P3-2：`test_reproducible_no_git.py` 后续可补缓存文件忽略不变性与缺失必需文件/目录 fail-closed 单测；
+  3. 本验证仅证明本机无 `.git` 隔离副本可复现运行，不构成正式 `ContractArtifactGate`、`ApplicationDependencyLockGate`、`DeploymentQualificationGate` 或生产批准；8,600 原父仍为 `open`，49 项 r36 新要求仍为 `not_executed`。

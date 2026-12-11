@@ -1,7 +1,7 @@
 # 实施切片计划索引
 
 [CT607 无 `.git` 隔离副本可复现运行验证（`verify-reproducible`）与 CT606 P3 全量关闭](CT607_AP00_REPRODUCIBLE_NO_GIT_AND_P3_CLOSURE.md)
-`in_progress`（阶段 AP00→可复现构建与无 Git 自包含运行验证）。关闭 CT606 全部 3 项 P3，新增 `src/veronica/reproducible_check.py` 与 `veronica verify-reproducible` CLI，在完全无 `.git` 的隔离副本中实证源码树摘要与全 8 靶/49 项证据包摘要 byte-for-byte 一致。
+`accepted`（阶段 AP00→可复现构建与无 Git 自包含运行验证，非正式 Gate/部署声明）。关闭 CT606 全部 3 项 P3，新增 `src/veronica/reproducible_check.py` 与 `veronica verify-reproducible` CLI，在完全无 `.git` 的隔离副本中实证 `source_tree_digest` 与 `bundle_digest` 跨目录 byte-for-byte 一致；双版 Python 14/14 OK，独立首审 **P1=0, P2=0, P3=2**。
 
 [CT606 证据采集器 P3 闭环硬化与跨进程并发/`SIGKILL` 崩溃恢复压测套件](CT606_AP00_CONCURRENCY_SIGKILL_AND_HARNESS_HARDENING.md)
 `accepted`（阶段 AP00→可靠性/故障注入实证与工具链硬化，非正式 Gate 声明）。关闭 CT605 全部 3 项 P3（规范路径去重、非空 `data_dir` fail-closed、CLI `--python` 参数），新增 8 线程并发 HTTP 争抢、真实子进程 `SIGKILL` 硬杀崩溃恢复与落盘 SQLite 篡改 fail-closed 压测套件；双版 Python 12/12 OK，独立首审 **P1=0, P2=0, P3=3**。

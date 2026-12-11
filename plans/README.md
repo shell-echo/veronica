@@ -1,5 +1,8 @@
 # 实施切片计划索引
 
+[CT591 C4 B08 Module/Skill 生命周期与受限测试准入资格存储（`module_lifecycle_r36`）](CT591_R36_C4_B08_MODULE_SKILL_LIFECYCLE_AND_TEST_QUALIFICATION.md)
+`in_progress`（阶段 C/D / B08 补齐）。建第 26 个 `r36_canonical` 包 `module_lifecycle_r36`，按原 owner 分离实现 Module/Skill 生命周期与受限测试准入 3 个独立 SQLite 存储（迁移 B08 剩余全部 3 项旧候选，`pending_c4_r36_migration` 12→9）。
+
 [CT590 C4 B07 Capability/Offering/Selection/Skill/Transformation 规范治理存储（`capability_governance_r36`）](CT590_R36_C4_B07_CAPABILITY_OFFERING_SELECTION_SKILL_TRANSFORMATION.md)
 `accepted`（阶段 C/D / B07 补齐）。建第 25 个 `r36_canonical` 包 `capability_governance_r36`，按原 owner 分离实现 5 个独立 SQLite 存储与确定性选择/声明操作校验（迁移 B07 剩余全部 6 项旧候选，`pending_c4_r36_migration` 18→12，B07 清零）；双版 Python 22/22 OK，独立终审 0/0/0。
 

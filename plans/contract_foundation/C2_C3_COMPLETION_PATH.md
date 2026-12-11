@@ -1,5 +1,8 @@
 # C2/C3当前收口路径
 
+[CT598 恢复核准本地工具链并达成全 31 个 `r36_canonical` 包 C6 零失败零阻塞基线](../CT598_R36_C6_C7_31_PACKAGE_FULL_PASS_BASELINE.md)
+`accepted`（阶段 D / C6 全绿收口里程碑）。按 `tools/contract/README.md` 在 Darwin arm64 恢复仓库核准且全量 SHA256 锁定的 `tools/contract/.venv`（CPython `3.13.16` + 8 个核准 wheel），实跑全部 **31 个 `r36_canonical` 包** 同版本 C6 并发分片 Conformance 与 C7 预检（耗时 `334.87s`）：达成 **31/31 `passed`（1,325/1,325 项全绿）/ 0 `failed` / 0 `blocked_host_dependency`**，`conformance_overall_status = 'passed'`（`memory_r36` 105/105、`witness_scenario_r36` 140/140 全绿），C7 显式阻断由 4 项降至 **3 项**（本地技术与代码阻断 100% 清零），刷新 [R36_C6_C7_PREFLIGHT_BASELINE.md](R36_C6_C7_PREFLIGHT_BASELINE.md)。下一步进入 **CT599（49 项 r36 新增架构要求执行矩阵与首个真实业务闭环 / Application AP00 预备）**。
+
 [CT597 C4 B03/B13 OAD 本地处置与操作 Payload/Handling/DCD 绑定升级（`oad_handling_binding_r36`）](../CT597_R36_C4_B03_B13_OAD_HANDLING_BINDING.md)
 `accepted`（阶段 C/D / 清零全仓旧 r34 待升级里程碑）。新建第 31 个 `r36_canonical` 包 `spec/contract/source_inputs/oad_handling_binding_r36/`，按原 owner 严格分离实现 `OadLocalDispositionStore`（BP03 独立 SQLite 存储：`register`/`restrict`/`supersede` 单调不可逆、防自继/成环/竞争双后继/限制洗白）与零 writer `content_binding.py`（payload/OAD/DHD/DCD 全链路绑定、强制拒绝 `allowed`/`authorized` 绑 `unresolved` DCD、`coverage_refs`/`classification_refs` 唯一性与 `target_ref` 覆盖校验），将最后 3 个 B03/B13 旧 r34 模块转为 `r34_superseded_reference`，实现 **全仓 `r34_unique_pending_r36_upgrade` 归零（3→0）**（连同 CT594 达成 `pending_c4_r36_migration=0` 与 `r34_unique_pending_r36_upgrade=0` 双清零，共 31 个 `r36_canonical` 包）；双版 Python 21/21 OK，独立终审 **0/0/0**。下一步推进 **CT598（全 31 包同版本 C6 并发分片基线刷新与锁定依赖环境 / AP00 准备，清零 `conformance_blocked_host_dependencies:2`）**。
 

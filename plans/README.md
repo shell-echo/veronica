@@ -1,5 +1,8 @@
 # 实施切片计划索引
 
+[CT598 恢复核准本地工具链并达成全 31 个 `r36_canonical` 包 C6 零失败零阻塞基线](CT598_R36_C6_C7_31_PACKAGE_FULL_PASS_BASELINE.md)
+`accepted`（阶段 D / C6 全绿收口里程碑）。在 Darwin arm64 恢复仓库核准的 `tools/contract/.venv` 并实跑全部 31 包同版本 C6/C7 基线：达成 **31/31 `passed`（1,325/1,325 项全绿）/ 0 `failed` / 0 `blocked`**，`conformance_overall_status='passed'`，C7 显式阻断降至 **3 项**（本地技术阻断 100% 清零）。
+
 [CT597 C4 B03/B13 OAD 本地处置与操作 Payload/Handling/DCD 绑定升级（`oad_handling_binding_r36`）](CT597_R36_C4_B03_B13_OAD_HANDLING_BINDING.md)
 `accepted`（阶段 C/D / 清零全仓旧 r34 待升级里程碑）。建第 31 个 `r36_canonical` 包 `oad_handling_binding_r36`，升级最后 3 个 B03/B13 旧 r34 模块并转为 `r34_superseded_reference`（**全仓 `r34_unique_pending_r36_upgrade` 归零 3→0**）；双版 Python 21/21 OK，独立终审 **0/0/0**。
 

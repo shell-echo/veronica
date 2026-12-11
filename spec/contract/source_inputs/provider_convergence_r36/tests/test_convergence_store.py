@@ -146,6 +146,20 @@ class ProviderConvergenceStoreTest(unittest.TestCase):
         self.assertFalse(o_rcpt.dispatch_mutated)
         self.assertFalse(o_rcpt.permission_restored)
 
+        # Idempotent retry & conflict on open_convergence
+        self.assertTrue(
+            self.store.open_convergence(
+                selected=op, observed=op, authorization=oa, auth_frame=of,
+                lineage_ref=self.lineage.principal, now=20, verify=self.verify,
+            ).historical
+        )
+        with self.assertRaisesRegex(ValueError, 'provider-convergence-request-conflict'):
+            bad_op = replace(op, lease_fence_token=2)
+            self.store.open_convergence(
+                selected=bad_op, observed=bad_op, authorization=oa, auth_frame=of,
+                lineage_ref=self.lineage.principal, now=20, verify=self.verify,
+            )
+
         # 2. Record callback succeeded (seq=1), then conflicting payload on same (source, seq=1) rejected!
         src = ref('Provider Callback Endpoint', 'cb-src-1')
         obs1 = pcs.RecordConvergenceObservationCommand(
@@ -231,6 +245,19 @@ class ProviderConvergenceStoreTest(unittest.TestCase):
         self.assertEqual(o3_rcpt.entity.state, 'control_stopped')
         self.assertTrue(o3_rcpt.entity.pending_evidence)
 
+        # read_current blocked while pending_evidence=True
+        pend_frame = self._frame(
+            o3_rcpt.entity.reference, 'provider-convergence-current-convergence', self.conv_auth,
+            policy_ref=self.conv_auth, execution=o3_rcpt.entity.reference,
+            reader=self.reader, lineage=self.lineage.principal,
+            purpose='bp04-provider-convergence-current-read', now=33,
+        )
+        with self.assertRaisesRegex(ValueError, 'provider-convergence-pending-evidence'):
+            self.store.read_current(
+                expected=o3_rcpt.entity.reference, frame=pend_frame,
+                reader=self.reader, lineage_ref=self.lineage.principal, now=33, verify=self.verify,
+            )
+
         # Reconcile to reconciled_succeeded blocked after control_applied
         bad_rec = pcs.ReconcileConvergenceCommand(
             reference=ref('Caller', 'cmd-pc-rec-bad'),
@@ -282,6 +309,30 @@ class ProviderConvergenceStoreTest(unittest.TestCase):
             ),
             r_rcpt.entity,
         )
+        exp_frame = self._frame(
+            r_rcpt.entity.reference, 'provider-convergence-current-convergence', self.conv_auth,
+            policy_ref=self.conv_auth, execution=r_rcpt.entity.reference,
+            reader=self.reader, lineage=self.lineage.principal,
+            purpose='bp04-provider-convergence-current-read', now=500,
+        )
+        with self.assertRaisesRegex(ValueError, 'provider-convergence-expired'):
+            reopened.read_current(
+                expected=r_rcpt.entity.reference, frame=exp_frame,
+                reader=self.reader, lineage_ref=self.lineage.principal, now=500, verify=self.verify,
+            )
+        rec_frame = self._frame(
+            o_rcpt.reference, 'provider-convergence-history-receipt', self.conv_auth,
+            policy_ref=self.conv_auth, execution=op.reference,
+            reader=self.reader, lineage=self.lineage.principal,
+            purpose='bp04-provider-convergence-recover', now=40,
+        )
+        self.assertEqual(
+            reopened.recover(
+                command=op, expected=o_rcpt.reference, frame=rec_frame,
+                reader=self.reader, lineage_ref=self.lineage.principal, now=40, verify=self.verify,
+            ).entity,
+            o_rcpt.entity,
+        )
 
     def test_negative_bool_fence_cross_lineage_and_corruption(self):
         bad_bool = pcs.OpenConvergenceCommand(
@@ -312,6 +363,27 @@ class ProviderConvergenceStoreTest(unittest.TestCase):
             self.store.open_convergence(
                 selected=ok_cmd, observed=ok_cmd, authorization=al, auth_frame=fl,
                 lineage_ref=self.other_lineage.principal, now=20, verify=self.verify,
+            )
+
+        # Corrupt JSON payload rejected on reopen
+        corrupt_db = self.root / 'convergence_corrupt.sqlite'
+        cstore = pcs.ProviderConvergenceStore(
+            corrupt_db, scope=self.scope, authority=self.conv_auth, lineage=self.lineage, create=True,
+        )
+        ca, cf = self._auth(cstore, ok_cmd, 'bp04-provider-convergence-open', 20)
+        cstore.open_convergence(
+            selected=ok_cmd, observed=ok_cmd, authorization=ca, auth_frame=cf,
+            lineage_ref=self.lineage.principal, now=20, verify=self.verify,
+        )
+        cconn = sqlite3.connect(corrupt_db)
+        try:
+            cconn.execute('UPDATE events SET content = ? WHERE sequence = 1', (b'{corrupt',))
+            cconn.commit()
+        finally:
+            cconn.close()
+        with self.assertRaisesRegex(ValueError, 'provider-convergence-record-content'):
+            pcs.ProviderConvergenceStore(
+                corrupt_db, scope=self.scope, authority=self.conv_auth, lineage=self.lineage, create=False,
             )
 
         conn = sqlite3.connect(self.root / 'convergence.sqlite')

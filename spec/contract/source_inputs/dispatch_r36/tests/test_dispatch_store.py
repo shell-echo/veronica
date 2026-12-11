@@ -144,6 +144,20 @@ class DispatchKnowledgeStoreTest(unittest.TestCase):
         self.assertFalse(b_rcpt.semantic_completed)
         self.assertFalse(b_rcpt.resource_settled)
 
+        # Idempotent retry & conflict on begin_attempt
+        self.assertTrue(
+            self.store.begin_attempt(
+                selected=begin, observed=begin, authorization=ba, auth_frame=bf,
+                lineage_ref=self.lineage.principal, now=20, verify=self.verify,
+            ).historical
+        )
+        with self.assertRaisesRegex(ValueError, 'dispatch-knowledge-request-conflict'):
+            bad_beg = replace(begin, attempt_number=2)
+            self.store.begin_attempt(
+                selected=bad_beg, observed=bad_beg, authorization=ba, auth_frame=bf,
+                lineage_ref=self.lineage.principal, now=20, verify=self.verify,
+            )
+
         # Retry rejected while knowledge is possibly_dispatched
         bad_retry = ds.ReconcileDispatchCommand(
             reference=ref('Caller', 'cmd-d-bad-retry'),
@@ -205,7 +219,52 @@ class DispatchKnowledgeStoreTest(unittest.TestCase):
         self.assertEqual(r1_rcpt.entity.safe_action, 'retry')
         self.assertFalse(r1_rcpt.entity.pending_evidence)
 
-        # 3. Late conflicting 'dispatched' observation invalidates retry, sets unknown + pending_evidence=True!
+        # 3. Two consecutive late same-direction observations MUST keep pending_evidence=True and block read_current!
+        obs_late_a = ref('Transport Observer', 'obs-late-a')
+        obs_la_cmd = ds.ObserveDispatchCommand(
+            reference=ref('Caller', 'cmd-d-obs-la'),
+            request='req-d-obs-la',
+            scope=self.scope,
+            authority=self.disp_auth,
+            lineage=self.lineage,
+            attempt_identity='att-1',
+            expected_previous=r1_rcpt.entity.reference,
+            observation_ref=obs_late_a,
+            observation_kind='not_dispatched',
+            issued_at=29,
+        )
+        ola_a, ola_f = self._auth(self.store, obs_la_cmd, 'bp04-dispatch-observe', 29)
+        ola_rcpt = self.store.observe(
+            selected=obs_la_cmd, observed=obs_la_cmd, authorization=ola_a, auth_frame=ola_f,
+            lineage_ref=self.lineage.principal, now=29, verify=self.verify,
+        )
+        self.assertTrue(ola_rcpt.entity.pending_evidence)
+        self.assertEqual(ola_rcpt.entity.safe_action, 'hold')
+
+        obs_late_b = ref('Transport Observer', 'obs-late-b')
+        obs_lb_cmd = replace(
+            obs_la_cmd, reference=ref('Caller', 'cmd-d-obs-lb'), request='req-d-obs-lb',
+            expected_previous=ola_rcpt.entity.reference, observation_ref=obs_late_b, issued_at=29,
+        )
+        olb_a, olb_f = self._auth(self.store, obs_lb_cmd, 'bp04-dispatch-observe', 29)
+        olb_rcpt = self.store.observe(
+            selected=obs_lb_cmd, observed=obs_lb_cmd, authorization=olb_a, auth_frame=olb_f,
+            lineage_ref=self.lineage.principal, now=29, verify=self.verify,
+        )
+        self.assertTrue(olb_rcpt.entity.pending_evidence)
+        pend_rd_frame = self._frame(
+            olb_rcpt.entity.reference, 'dispatch-knowledge-current-dispatch_attempt', self.disp_auth,
+            policy_ref=self.disp_auth, execution=olb_rcpt.entity.reference,
+            reader=self.reader, lineage=self.lineage.principal,
+            purpose='bp04-dispatch-knowledge-current-read', now=29,
+        )
+        with self.assertRaisesRegex(ValueError, 'dispatch-knowledge-pending-evidence'):
+            self.store.read_current(
+                expected=olb_rcpt.entity.reference, frame=pend_rd_frame,
+                reader=self.reader, lineage_ref=self.lineage.principal, now=29, verify=self.verify,
+            )
+
+        # Late conflicting 'dispatched' observation keeps unknown + pending_evidence=True
         obs2_ref = ref('Provider Callback Observer', 'obs-2')
         obs2 = ds.ObserveDispatchCommand(
             reference=ref('Caller', 'cmd-d-obs-2'),
@@ -214,7 +273,7 @@ class DispatchKnowledgeStoreTest(unittest.TestCase):
             authority=self.disp_auth,
             lineage=self.lineage,
             attempt_identity='att-1',
-            expected_previous=r1_rcpt.entity.reference,
+            expected_previous=olb_rcpt.entity.reference,
             observation_ref=obs2_ref,
             observation_kind='dispatched',
             issued_at=30,
@@ -249,10 +308,10 @@ class DispatchKnowledgeStoreTest(unittest.TestCase):
                 lineage_ref=self.lineage.principal, now=32, verify=self.verify,
             )
 
-        # Full observation cut reconciles to 'abort', clears pending_evidence -> reopen & read_current OK
+        # Full observation cut reconciles to 'abort', clears pending_evidence -> reopen, read_current, recover & expired check
         rec2 = replace(
             bad_cut, reference=ref('Caller', 'cmd-d-rec-2'), request='req-d-rec-2',
-            expected_observation_refs=(obs1_ref, obs2_ref), issued_at=35,
+            expected_observation_refs=(obs1_ref, obs_late_a, obs_late_b, obs2_ref), issued_at=35,
         )
         ra2, rf2 = self._auth(self.store, rec2, 'bp04-dispatch-reconcile', 35)
         r2_rcpt = self.store.reconcile(
@@ -277,6 +336,30 @@ class DispatchKnowledgeStoreTest(unittest.TestCase):
                 reader=self.reader, lineage_ref=self.lineage.principal, now=40, verify=self.verify,
             ),
             r2_rcpt.entity,
+        )
+        exp_frame = self._frame(
+            r2_rcpt.entity.reference, 'dispatch-knowledge-current-dispatch_attempt', self.disp_auth,
+            policy_ref=self.disp_auth, execution=r2_rcpt.entity.reference,
+            reader=self.reader, lineage=self.lineage.principal,
+            purpose='bp04-dispatch-knowledge-current-read', now=500,
+        )
+        with self.assertRaisesRegex(ValueError, 'dispatch-knowledge-expired'):
+            reopened.read_current(
+                expected=r2_rcpt.entity.reference, frame=exp_frame,
+                reader=self.reader, lineage_ref=self.lineage.principal, now=500, verify=self.verify,
+            )
+        rec_frame = self._frame(
+            b_rcpt.reference, 'dispatch-knowledge-history-receipt', self.disp_auth,
+            policy_ref=self.disp_auth, execution=begin.reference,
+            reader=self.reader, lineage=self.lineage.principal,
+            purpose='bp04-dispatch-knowledge-recover', now=40,
+        )
+        self.assertEqual(
+            reopened.recover(
+                command=begin, expected=b_rcpt.reference, frame=rec_frame,
+                reader=self.reader, lineage_ref=self.lineage.principal, now=40, verify=self.verify,
+            ).entity,
+            b_rcpt.entity,
         )
 
     def test_negative_cross_lineage_bool_attempt_and_corruption(self):
@@ -309,6 +392,27 @@ class DispatchKnowledgeStoreTest(unittest.TestCase):
             self.store.begin_attempt(
                 selected=ok_cmd, observed=ok_cmd, authorization=al, auth_frame=fl,
                 lineage_ref=self.other_lineage.principal, now=20, verify=self.verify,
+            )
+
+        # Corrupt JSON payload rejected on reopen
+        corrupt_db = self.root / 'dispatch_corrupt.sqlite'
+        cstore = ds.DispatchKnowledgeStore(
+            corrupt_db, scope=self.scope, authority=self.disp_auth, lineage=self.lineage, create=True,
+        )
+        ca, cf = self._auth(cstore, ok_cmd, 'bp04-dispatch-begin', 20)
+        cstore.begin_attempt(
+            selected=ok_cmd, observed=ok_cmd, authorization=ca, auth_frame=cf,
+            lineage_ref=self.lineage.principal, now=20, verify=self.verify,
+        )
+        cconn = sqlite3.connect(corrupt_db)
+        try:
+            cconn.execute('UPDATE events SET content = ? WHERE sequence = 1', (b'{corrupt',))
+            cconn.commit()
+        finally:
+            cconn.close()
+        with self.assertRaisesRegex(ValueError, 'dispatch-knowledge-record-content'):
+            ds.DispatchKnowledgeStore(
+                corrupt_db, scope=self.scope, authority=self.disp_auth, lineage=self.lineage, create=False,
             )
 
         conn = sqlite3.connect(self.root / 'dispatch.sqlite')

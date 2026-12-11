@@ -437,8 +437,8 @@ class DispatchKnowledgeStore:
                 new_knowledge, new_outcome = 'not_dispatched', 'resolved_not_dispatched'
             else:
                 new_knowledge, new_outcome = 'dispatched', 'resolved_dispatched'
-            # Late evidence invalidates any prior safe_action (including retry) and marks pending_evidence.
-            new_pending = True if prev.safe_action != 'hold' else (new_outcome == 'unknown')
+            # Late evidence invalidates any prior safe_action (including retry) and keeps pending_evidence sticky until reconcile.
+            new_pending = prev.pending_evidence or prev.safe_action != 'hold' or (new_outcome == 'unknown')
             draft = replace(
                 prev,
                 reference=Ref(self.OWNER, prev.attempt_identity, str(next_rev(prev.reference)), 'sha256:' + ('0' * 64)),

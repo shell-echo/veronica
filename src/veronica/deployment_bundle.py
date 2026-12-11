@@ -32,6 +32,7 @@ from veronica.reproducible_check import (
     _REQUIRED_RELATIVE_DIRS,
     _REQUIRED_RELATIVE_FILES,
     _ignore_pycache,
+    _iter_runtime_files,
     compute_runtime_source_tree_digest,
 )
 
@@ -82,7 +83,8 @@ def _wait_for_health(base_url: str, proc: subprocess.Popen, timeout_seconds: flo
             if status == 200 and body.get('status') == 'ok':
                 return body
         except Exception:
-            time.sleep(0.1)
+            pass
+        time.sleep(0.1)
     raise RuntimeError('deploy-bundle-server-health-timeout')
 
 
@@ -109,6 +111,8 @@ def stage_deployment_bundle(repo_root: Path, output_dir: Path) -> dict:
     """Stage a .git-free, __pycache__-free deployment bundle with a deterministic manifest."""
     root = Path(repo_root).resolve()
     dest = Path(output_dir).resolve()
+    if dest == root or root in dest.parents:
+        raise ValueError('deploy-bundle-dir-nested-in-repo')
     if dest.exists():
         if not dest.is_dir() or any(dest.iterdir()):
             raise ValueError('deploy-bundle-dir-not-empty')
@@ -201,12 +205,16 @@ def _run_http_smoke(bundle_dir: Path, python_executable: str) -> dict:
             obs_status1, obs1 = _http_json('GET', f'{base1}/v1/observations/workorders/{wo_id}')
             if obs_status1 != 200:
                 raise RuntimeError(f'deploy-bundle-obs-failed:{obs_status1}:{obs1}')
+            if not isinstance(obs1.get('observation_digest'), str) or not obs1['observation_digest']:
+                raise RuntimeError('deploy-bundle-observation-digest-missing')
             exit1 = _stop_server_gracefully(proc1)
         except Exception:
             _stop_server_gracefully(proc1)
             raise
 
         sqlite_count = len(list(data_dir.glob('*.sqlite')))
+        if sqlite_count != 17:
+            raise RuntimeError(f'deploy-bundle-sqlite-store-count-invalid:{sqlite_count}')
 
         # Cold restart against the exact same 17 SQLite stores -> idempotent replay & identical observation digest
         port2 = _find_free_port()
@@ -236,6 +244,9 @@ def _run_http_smoke(bundle_dir: Path, python_executable: str) -> dict:
             _stop_server_gracefully(proc2)
             raise
 
+    if exit1 != 0 or exit2 != 0:
+        raise RuntimeError(f'deploy-bundle-sigterm-unclean-exit:{exit1}:{exit2}')
+
     return {
         'http_smoke_passed': True,
         'sqlite_store_count': sqlite_count,
@@ -257,9 +268,16 @@ def verify_deployment_bundle(
         raise ValueError('deploy-bundle-dir-missing')
     if (dest / '.git').exists():
         raise ValueError('deploy-bundle-contains-git')
+    actual_rel_files = set()
     for path in dest.rglob('*'):
+        if path.name == '.git':
+            raise ValueError('deploy-bundle-contains-git')
         if path.name == '__pycache__' or path.suffix in ('.pyc', '.pyo'):
             raise ValueError('deploy-bundle-contains-pycache')
+        if path.is_file():
+            rel = path.relative_to(dest).as_posix()
+            if rel != MANIFEST_FILENAME:
+                actual_rel_files.add(rel)
 
     manifest_path = dest / MANIFEST_FILENAME
     if not manifest_path.is_file():
@@ -275,6 +293,10 @@ def verify_deployment_bundle(
     body = {k: v for k, v in manifest.items() if k != 'manifest_digest'}
     if not isinstance(claimed_digest, str) or claimed_digest != _manifest_digest(body):
         raise ValueError('deploy-bundle-manifest-tampered')
+
+    managed_rel_files = {rel for rel, _ in _iter_runtime_files(dest)}
+    if actual_rel_files != managed_rel_files:
+        raise ValueError('deploy-bundle-tree-tampered')
 
     actual_tree = compute_runtime_source_tree_digest(dest)
     if (

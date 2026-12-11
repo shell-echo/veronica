@@ -11,6 +11,7 @@ import unittest
 from veronica.cli import main as cli_main
 from veronica.deployment_bundle import (
     MANIFEST_FILENAME,
+    _manifest_digest,
     stage_deployment_bundle,
     verify_deployment_bundle,
 )
@@ -64,9 +65,11 @@ class DeploymentBundleAndCiTest(unittest.TestCase):
             written = json.loads(out_json.read_text(encoding='utf-8'))
             self.assertTrue(written['verified'])
 
-            # Staging into non-empty directory fails closed
+            # Staging into non-empty directory or nested inside repo_root fails closed (P2-1)
             with self.assertRaisesRegex(ValueError, 'deploy-bundle-dir-not-empty'):
                 stage_deployment_bundle(REPO_ROOT, bundle_dir)
+            with self.assertRaisesRegex(ValueError, 'deploy-bundle-dir-nested-in-repo'):
+                stage_deployment_bundle(REPO_ROOT, REPO_ROOT / 'nested_bundle_should_fail')
 
             # Tampering manifest fails closed
             manifest_path = bundle_dir / MANIFEST_FILENAME
@@ -78,6 +81,23 @@ class DeploymentBundleAndCiTest(unittest.TestCase):
                 verify_deployment_bundle(bundle_dir, run_http_smoke=False)
             manifest_path.write_text(orig_manifest, encoding='utf-8')
 
+            # Re-signing manifest with forged maturity=True fails closed (P3-2)
+            forged_mat = json.loads(orig_manifest)
+            forged_mat['maturity']['deployment_qualified'] = True
+            forged_body = {k: v for k, v in forged_mat.items() if k != 'manifest_digest'}
+            forged_mat['manifest_digest'] = _manifest_digest(forged_body)
+            manifest_path.write_text(json.dumps(forged_mat), encoding='utf-8')
+            with self.assertRaisesRegex(ValueError, 'deploy-bundle-maturity-invalid'):
+                verify_deployment_bundle(bundle_dir, run_http_smoke=False)
+            manifest_path.write_text(orig_manifest, encoding='utf-8')
+
+            # Injecting unmanaged extra file (e.g. PYTHONPATH hijack src/sitecustomize.py) fails closed (P2-2)
+            hijack = bundle_dir / 'src' / 'sitecustomize.py'
+            hijack.write_text('raise RuntimeError("hijacked")\n', encoding='utf-8')
+            with self.assertRaisesRegex(ValueError, 'deploy-bundle-tree-tampered'):
+                verify_deployment_bundle(bundle_dir, run_http_smoke=False)
+            hijack.unlink()
+
             # Tampering a staged runtime file fails closed
             pyproject_path = bundle_dir / 'pyproject.toml'
             orig_pyp = pyproject_path.read_text(encoding='utf-8')
@@ -86,7 +106,21 @@ class DeploymentBundleAndCiTest(unittest.TestCase):
                 verify_deployment_bundle(bundle_dir, run_http_smoke=False)
             pyproject_path.write_text(orig_pyp, encoding='utf-8')
 
-            # Adding .git directory inside bundle fails closed
+            # __pycache__ / .pyc residue fails closed (P3-2)
+            pyc = bundle_dir / 'src' / 'veronica' / 'stale.pyc'
+            pyc.write_bytes(b'0000')
+            with self.assertRaisesRegex(ValueError, 'deploy-bundle-contains-pycache'):
+                verify_deployment_bundle(bundle_dir, run_http_smoke=False)
+            pyc.unlink()
+
+            # Nested .git directory fails closed (P2-2)
+            nested_git = bundle_dir / 'src' / '.git'
+            nested_git.mkdir()
+            with self.assertRaisesRegex(ValueError, 'deploy-bundle-contains-git'):
+                verify_deployment_bundle(bundle_dir, run_http_smoke=False)
+            nested_git.rmdir()
+
+            # Root .git directory fails closed
             (bundle_dir / '.git').mkdir()
             with self.assertRaisesRegex(ValueError, 'deploy-bundle-contains-git'):
                 verify_deployment_bundle(bundle_dir, run_http_smoke=False)

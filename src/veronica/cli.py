@@ -13,6 +13,7 @@ from veronica.first_loop_runtime import FirstLoopPlatformRuntime
 from veronica.http_server import serve_http
 from veronica.multi_process_topology import serve_role, verify_multiprocess_topology
 from veronica.reproducible_check import verify_reproducible_without_git
+from veronica.target_env_runner import collect_target_env_acceptance_bundle
 
 
 def main(argv=None) -> int:
@@ -126,6 +127,30 @@ def main(argv=None) -> int:
     p_mp.add_argument('--python', dest='python_executable', default=None, help='Optional Python interpreter')
     p_mp.add_argument('--output', type=Path, default=None, help='Optional JSON report output path')
 
+    p_te = sub.add_parser(
+        'verify-target-env',
+        help='Run single-process 8-target evidence, 5-process SIGKILL topology, and .git-free deploy bundle smoke in one command',
+    )
+    p_te.add_argument('--work-dir', type=Path, required=True, help='Empty directory outside repo root for isolated verification outputs')
+    p_te.add_argument(
+        '--repo-root',
+        type=Path,
+        default=Path(__file__).resolve().parents[2],
+        help='Veronica repository root',
+    )
+    p_te.add_argument(
+        '--python',
+        dest='python_executable',
+        default=None,
+        help='Optional Python interpreter for subprocess verification',
+    )
+    p_te.add_argument(
+        '--run-contract-tests',
+        action='store_true',
+        help='Also execute mapped r36 contract test modules inside single-process evidence collection',
+    )
+    p_te.add_argument('--output', type=Path, default=None, help='Optional JSON report output path')
+
     args = parser.parse_args(argv)
     if args.command == 'demo-first-loop':
         runtime = FirstLoopPlatformRuntime(args.data_dir)
@@ -193,6 +218,20 @@ def main(argv=None) -> int:
             args.output.write_text(encoded + '\n', encoding='utf-8')
         print(encoded)
         return 0
+
+    if args.command == 'verify-target-env':
+        report = collect_target_env_acceptance_bundle(
+            args.repo_root,
+            args.work_dir,
+            python_executable=args.python_executable,
+            run_contract_tests=bool(args.run_contract_tests),
+        )
+        encoded = json.dumps(report, indent=2, sort_keys=True, ensure_ascii=False)
+        if args.output is not None:
+            args.output.parent.mkdir(parents=True, exist_ok=True)
+            args.output.write_text(encoded + '\n', encoding='utf-8')
+        print(encoded)
+        return 0 if report.get('all_checks_passed') is True else 1
 
     return 2
 

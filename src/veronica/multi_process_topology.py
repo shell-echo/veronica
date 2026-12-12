@@ -1,4 +1,4 @@
-"""Multi-process per-owner service topology (BP01/BP02/BP03/BP04 + read-only B18 Gateway) for CT617.
+"""Multi-process per-owner service topology (BP01/BP02/BP03/BP04 + read-only B18 Gateway) for CT617/CT618/CT619.
 
 Zero unlocked third-party dependencies, zero test-module/unittest imports.
 Honesty boundary: demonstrates process-level per-owner SQLite directory isolation, cross-process
@@ -130,12 +130,15 @@ class InterserviceAuthVerifier:
 def _decode_ref(data: dict) -> Ref:
     if not isinstance(data, dict):
         raise ValueError('invalid-ref-payload')
-    return Ref(
-        owner=data['owner'],
-        identity=data['identity'],
-        revision=data['revision'],
-        digest=data['digest'],
-    )
+    try:
+        return Ref(
+            owner=data['owner'],
+            identity=data['identity'],
+            revision=data['revision'],
+            digest=data['digest'],
+        )
+    except (KeyError, TypeError) as err:
+        raise ValueError('invalid-ref-payload') from err
 
 
 def _decode_opt_ref(data) -> Optional[Ref]:
@@ -145,58 +148,68 @@ def _decode_opt_ref(data) -> Optional[Ref]:
 def _decode_data_handling_decision(data: dict) -> dhs.DataHandlingDecision:
     if not isinstance(data, dict):
         raise ValueError('invalid-dh-decision-payload')
-    lin = data['lineage']
-    return dhs.DataHandlingDecision(
-        reference=_decode_ref(data['reference']),
-        decision_identity=data['decision_identity'],
-        subject_ref=_decode_ref(data['subject_ref']),
-        classification_tier=data['classification_tier'],
-        allowed_purposes=tuple(data['allowed_purposes']),
-        redaction_fields=tuple(data['redaction_fields']),
-        lineage=dhc.DataLineage(
-            _decode_ref(lin['business_application']),
-            _decode_ref(lin['client_application']),
-            _decode_ref(lin['tenant']),
-            _decode_ref(lin['principal']),
-        ),
-        outcome=data['outcome'],
-        valid_from=data['valid_from'],
-        expires_at=data['expires_at'],
-        revoked=data['revoked'],
-        revocation_reason=data['revocation_reason'],
-        previous_ref=_decode_opt_ref(data['previous_ref']),
-        source_command_ref=_decode_ref(data['source_command_ref']),
-    )
+    try:
+        lin = data['lineage']
+        if not isinstance(lin, dict):
+            raise ValueError('invalid-dh-decision-payload')
+        return dhs.DataHandlingDecision(
+            reference=_decode_ref(data['reference']),
+            decision_identity=data['decision_identity'],
+            subject_ref=_decode_ref(data['subject_ref']),
+            classification_tier=data['classification_tier'],
+            allowed_purposes=tuple(data['allowed_purposes']),
+            redaction_fields=tuple(data['redaction_fields']),
+            lineage=dhc.DataLineage(
+                _decode_ref(lin['business_application']),
+                _decode_ref(lin['client_application']),
+                _decode_ref(lin['tenant']),
+                _decode_ref(lin['principal']),
+            ),
+            outcome=data['outcome'],
+            valid_from=data['valid_from'],
+            expires_at=data['expires_at'],
+            revoked=data['revoked'],
+            revocation_reason=data['revocation_reason'],
+            previous_ref=_decode_opt_ref(data['previous_ref']),
+            source_command_ref=_decode_ref(data['source_command_ref']),
+        )
+    except (KeyError, TypeError) as err:
+        raise ValueError('invalid-dh-decision-payload') from err
 
 
 def _decode_artifact_scan_record(data: dict) -> art.ArtifactScanRecord:
     if not isinstance(data, dict):
         raise ValueError('invalid-scan-record-payload')
-    lin = data['lineage']
-    return art.ArtifactScanRecord(
-        reference=_decode_ref(data['reference']),
-        decision_identity=data['decision_identity'],
-        previous=_decode_opt_ref(data['previous']),
-        command=_decode_ref(data['command']),
-        artifact_revision=_decode_ref(data['artifact_revision']),
-        content_digest=data['content_digest'],
-        byte_length=data['byte_length'],
-        representation=data['representation'],
-        closure_digest=data['closure_digest'],
-        scan_purpose=data['scan_purpose'],
-        policy_revision=_decode_ref(data['policy_revision']),
-        rule_set_revision=_decode_ref(data['rule_set_revision']),
-        profile_revision=_decode_ref(data['profile_revision']),
-        outcome=data['outcome'],
-        valid_from=data['valid_from'],
-        valid_until=data['valid_until'],
-        lineage=acc.AccountingLineage(
-            _decode_ref(lin['business_application']),
-            _decode_ref(lin['client_application']),
-            _decode_ref(lin['tenant']),
-            _decode_ref(lin['principal']),
-        ),
-    )
+    try:
+        lin = data['lineage']
+        if not isinstance(lin, dict):
+            raise ValueError('invalid-scan-record-payload')
+        return art.ArtifactScanRecord(
+            reference=_decode_ref(data['reference']),
+            decision_identity=data['decision_identity'],
+            previous=_decode_opt_ref(data['previous']),
+            command=_decode_ref(data['command']),
+            artifact_revision=_decode_ref(data['artifact_revision']),
+            content_digest=data['content_digest'],
+            byte_length=data['byte_length'],
+            representation=data['representation'],
+            closure_digest=data['closure_digest'],
+            scan_purpose=data['scan_purpose'],
+            policy_revision=_decode_ref(data['policy_revision']),
+            rule_set_revision=_decode_ref(data['rule_set_revision']),
+            profile_revision=_decode_ref(data['profile_revision']),
+            outcome=data['outcome'],
+            valid_from=data['valid_from'],
+            valid_until=data['valid_until'],
+            lineage=acc.AccountingLineage(
+                _decode_ref(lin['business_application']),
+                _decode_ref(lin['client_application']),
+                _decode_ref(lin['tenant']),
+                _decode_ref(lin['principal']),
+            ),
+        )
+    except (KeyError, TypeError) as err:
+        raise ValueError('invalid-scan-record-payload') from err
 
 
 def _signed_http_json(
@@ -1708,10 +1721,10 @@ def verify_multiprocess_topology(
             if err.code != 401:
                 raise RuntimeError(f'expected-401-nonce-replay:{err.code}')
 
-        # 3b. Empty-store bp01 observation returns explicit 404 (CT617 P3-2)
-        st_empty_obs, _ = _signed_http_json(secret, 'GET', urls['bp01'], '/v1/bp01/observation', None)
-        if st_empty_obs != 404:
-            raise RuntimeError(f'expected-404-empty-observation:{st_empty_obs}')
+        # 3b. Empty-store bp01 observation returns explicit 404 with bp01-no-execution-history (CT617/CT618 P3-2)
+        st_empty_obs, body_empty_obs = _signed_http_json(secret, 'GET', urls['bp01'], '/v1/bp01/observation', None)
+        if st_empty_obs != 404 or body_empty_obs.get('error') != 'bp01-no-execution-history':
+            raise RuntimeError(f'expected-404-empty-observation:{st_empty_obs}:{body_empty_obs}')
 
         # 4. Execute full 5-process all-8-targets flow via gateway
         st_run1, run1 = _signed_http_json(secret, 'POST', urls['gateway'], '/v1/topology/run', {})

@@ -1,4 +1,4 @@
-"""Integration tests for CT617 5-process per-owner topology, HMAC auth, SIGKILL recovery, and Dockerfile."""
+"""Integration tests for CT617/CT618/CT619 5-process per-owner topology, HMAC auth, SIGKILL recovery, and compose."""
 
 from __future__ import annotations
 
@@ -11,7 +11,11 @@ import unittest
 from veronica.cli import main as cli_main
 from veronica.multi_process_topology import (
     EXPECTED_STORE_COUNTS,
+    MAX_NONCE_CACHE,
     InterserviceAuthVerifier,
+    _decode_artifact_scan_record,
+    _decode_data_handling_decision,
+    _decode_ref,
     sign_interservice_headers,
     verify_multiprocess_topology,
 )
@@ -76,6 +80,22 @@ class MultiprocessOwnerTopologyTest(unittest.TestCase):
         expired = sign_interservice_headers(secret, 'POST', '/v1/test', b'{}', now=1)
         with self.assertRaisesRegex(PermissionError, 'auth-timestamp-expired'):
             verifier.verify('POST', '/v1/test', expired, b'{}')
+
+        # Nonce cache saturation fails closed (CT618 P3-2)
+        sat_verifier = InterserviceAuthVerifier(secret)
+        now_ts = int(__import__('time').time())
+        sat_verifier._seen_nonces = {f'nonce-{i:016d}': now_ts for i in range(MAX_NONCE_CACHE)}
+        fresh_headers = sign_interservice_headers(secret, 'POST', '/v1/test', b'{}')
+        with self.assertRaisesRegex(PermissionError, 'auth-nonce-cache-full'):
+            sat_verifier.verify('POST', '/v1/test', fresh_headers, b'{}')
+
+        # Malformed cross-process JSON decoders normalize KeyError/TypeError -> ValueError (CT618 P3-1)
+        with self.assertRaisesRegex(ValueError, 'invalid-ref-payload'):
+            _decode_ref({'owner': 'o'})
+        with self.assertRaisesRegex(ValueError, 'invalid-dh-decision-payload'):
+            _decode_data_handling_decision({'lineage': 'not-a-dict'})
+        with self.assertRaisesRegex(ValueError, 'invalid-scan-record-payload'):
+            _decode_artifact_scan_record({'lineage': {}})
 
         # Dockerfile invariants: non-root user, read-only /app, zero pip install, HEALTHCHECK
         dockerfile = (REPO_ROOT / 'Dockerfile').read_text(encoding='utf-8')

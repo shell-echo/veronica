@@ -65,6 +65,18 @@ export VERONICA_INTERSERVICE_SECRET="$(python3 -c 'import secrets; print(secrets
 docker compose up --build
 ```
 
-## 6. 持续集成（GitHub Actions）
+## 6. 一体化目标环境验收证据采集（`veronica verify-target-env`）
 
-仓库根 [.github/workflows/veronica-ci.yml](../.github/workflows/veronica-ci.yml) 在每次 `push`（`main`）与 `pull_request` 自动运行 Python `3.9` 与 `3.13` 双版本矩阵（零 `pip install`），覆盖 `git diff --check`、C4 完整性、全部 `tests/integration/`（含并发、`SIGKILL`、部署包验真与 5 进程全 8 靶拓扑）与 `veronica verify-reproducible`。
+在任一目标宿主或容器中单命令串联单进程 49 项 r36 映射与全 8 靶、5 进程物理分库与 `bp01` `SIGKILL` 独立恢复、无 `.git` 部署包生成与 HTTP/`SIGTERM` 烟雾，输出带 `deterministic_evidence_digest` 与 `target_evidence_bundle_digest` 的统一 JSON 报告：
+
+```bash
+PYTHONPATH=src:spec/contract/source_inputs python3 -B -m veronica.cli verify-target-env \
+  --work-dir /tmp/veronica-target-env-work \
+  --output /tmp/veronica-target-env-report.json
+```
+
+> 说明：`--work-dir` 必须位于仓库目录之外且为空目录；默认不运行 48 个全量契约测试模块，如需一并执行请追加 `--run-contract-tests` 并使用核准的 `tools/contract/.venv/bin/python`。
+
+## 7. 持续集成（GitHub Actions）
+
+仓库根 [.github/workflows/veronica-ci.yml](../.github/workflows/veronica-ci.yml) 在每次 `push`（`main`）与 `pull_request` 自动运行 Python `3.9` 与 `3.13` 双版本矩阵（零 `pip install`），覆盖 `git diff --check`、C4 完整性、全部 `tests/integration/`（含并发、`SIGKILL`、部署包验真、5 进程全 8 靶拓扑与一体化目标环境证据采集器）与 `veronica verify-reproducible`。

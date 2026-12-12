@@ -1,5 +1,8 @@
 # 实施切片计划索引
 
+[CT619 目标环境一体化验收证据采集器（`veronica verify-target-env`）与 CT616/CT618 遗留 P3 清零](CT619_TARGET_ENV_EVIDENCE_RUNNER_AND_P3_CLOSURE.md)
+`in_progress`（阶段 AP00→目标环境证据采集自动化与低风险 P3 清零，非正式 Gate 声明）。新增 `src/veronica/target_env_runner.py`、`veronica verify-target-env` CLI 与双版测试，并关闭 CT618 全部 3 项 P3 与 CT616 P3-1。
+
 [CT618 5 进程拓扑全 8 靶完整拉通、`compose.yaml` 5 服务编排与 CT617 P3 全量硬化](CT618_MULTIPROCESS_FULL_8_TARGETS_AND_COMPOSE.md)
 `accepted`（阶段 AP00→多进程全 8 靶闭环与容器编排准备，非正式 Gate 声明）。关闭 CT617 全部 3 项 P3，将 5 进程物理分库拓扑扩展至全部 8 项固定功能靶子（含跨租户 `400`、未知清理阻复用 `400`、空库观察 `404` 与 `bp01` `SIGKILL` 独立恢复），并新增 `compose.yaml` 5 服务只读编排；双版 Python 16/16 全绿，独立首审 **P1=0, P2=0, P3=3**。
 

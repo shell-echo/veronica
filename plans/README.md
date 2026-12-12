@@ -1,5 +1,8 @@
 # 实施切片计划索引
 
+[CT618 5 进程拓扑全 8 靶完整拉通、`compose.yaml` 5 服务编排与 CT617 P3 全量硬化](CT618_MULTIPROCESS_FULL_8_TARGETS_AND_COMPOSE.md)
+`accepted`（阶段 AP00→多进程全 8 靶闭环与容器编排准备，非正式 Gate 声明）。关闭 CT617 全部 3 项 P3，将 5 进程物理分库拓扑扩展至全部 8 项固定功能靶子（含跨租户 `400`、未知清理阻复用 `400`、空库观察 `404` 与 `bp01` `SIGKILL` 独立恢复），并新增 `compose.yaml` 5 服务只读编排；双版 Python 16/16 全绿，独立首审 **P1=0, P2=0, P3=3**。
+
 [CT617 多进程按 Owner 拆分服务拓扑（BP01/BP02/BP03/BP04 + B18 只读 Gateway）、跨进程 HMAC 鉴权与 `Dockerfile`](CT617_MULTIPROCESS_OWNER_TOPOLOGY_AND_DOCKERFILE.md)
 `accepted`（阶段 AP00→多进程按 owner 边界隔离拓扑与容器化部署准备，非正式 Gate 声明）。新增 `src/veronica/multi_process_topology.py`、`veronica serve-role`/`verify-multiprocess` CLI（5 个独立 OS 进程物理分库 `{bp03:8, bp01:2, bp02:1, bp04:6, gateway:0}`、跨进程 HMAC-SHA256 防篡改/防重放 `401`、`bp01` 单进程 `SIGKILL` 独立重启恢复）、零外部依赖 `Dockerfile` 及双版 CI；双版 Python 16/16 全绿，独立首审 **P1=0, P2=0, P3=3**。
 

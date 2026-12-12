@@ -49,6 +49,22 @@ PYTHONPATH=src:spec/contract/source_inputs tools/contract/.venv/bin/python -B -m
   --run-contract-tests
 ```
 
-## 5. 持续集成（GitHub Actions）
+## 5. 5 进程按 Owner 物理分库拓扑与容器编排
 
-仓库根 [.github/workflows/veronica-ci.yml](../.github/workflows/veronica-ci.yml) 在每次 `push`（`main`）与 `pull_request` 自动运行 Python `3.9` 与 `3.13` 双版本矩阵（零 `pip install`），覆盖 `git diff --check`、C4 完整性、全部 `tests/integration/`（含并发、`SIGKILL`、部署包验真）与 `veronica verify-reproducible`。
+本地无容器一键实证 5 进程全 8 靶、跨进程 HMAC `401` 与 `bp01` 单进程 `SIGKILL` 独立重启恢复：
+
+```bash
+PYTHONPATH=src:spec/contract/source_inputs python3 -B -m veronica.cli verify-multiprocess \
+  --data-dir /tmp/veronica-mp-data
+```
+
+容器化 5 服务编排（见仓库根 [compose.yaml](../compose.yaml) 与 [Dockerfile](../Dockerfile)，`/app` 对非 root 用户只读，4 个后端角色各自挂载独立数据卷，`gateway` 零卷）：
+
+```bash
+export VERONICA_INTERSERVICE_SECRET="$(python3 -c 'import secrets; print(secrets.token_hex(24))')"
+docker compose up --build
+```
+
+## 6. 持续集成（GitHub Actions）
+
+仓库根 [.github/workflows/veronica-ci.yml](../.github/workflows/veronica-ci.yml) 在每次 `push`（`main`）与 `pull_request` 自动运行 Python `3.9` 与 `3.13` 双版本矩阵（零 `pip install`），覆盖 `git diff --check`、C4 完整性、全部 `tests/integration/`（含并发、`SIGKILL`、部署包验真与 5 进程全 8 靶拓扑）与 `veronica verify-reproducible`。

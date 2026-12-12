@@ -36,6 +36,10 @@ class MultiprocessOwnerTopologyTest(unittest.TestCase):
             report = json.loads(out_json.read_text(encoding='utf-8'))
             self.assertTrue(report['verified'])
             self.assertEqual(report['processes_verified'], 5)
+            self.assertEqual(report['targets_verified'], [1, 2, 3, 4, 5, 6, 7, 8])
+            self.assertTrue(report['empty_observation_404_verified'])
+            self.assertTrue(report['negative_guards_verified']['cross_tenant_rejected_400'])
+            self.assertTrue(report['negative_guards_verified']['unknown_cleanup_reuse_blocked_400'])
             self.assertEqual(report['per_role_sqlite_counts'], EXPECTED_STORE_COUNTS)
             self.assertEqual(report['total_sqlite_stores'], 17)
             self.assertTrue(report['auth_guards_verified']['unsigned_rejected_401'])
@@ -73,17 +77,32 @@ class MultiprocessOwnerTopologyTest(unittest.TestCase):
         with self.assertRaisesRegex(PermissionError, 'auth-timestamp-expired'):
             verifier.verify('POST', '/v1/test', expired, b'{}')
 
-        # Dockerfile invariants: non-root user, zero pip install, HEALTHCHECK, veronica.cli entrypoint
+        # Dockerfile invariants: non-root user, read-only /app, zero pip install, HEALTHCHECK
         dockerfile = (REPO_ROOT / 'Dockerfile').read_text(encoding='utf-8')
         for snippet in (
             'FROM python:3.13-slim',
             'USER veronica',
+            'chown -R veronica:veronica /var/lib/veronica',
             'HEALTHCHECK',
             'veronica.cli',
             'PYTHONDONTWRITEBYTECODE=1',
         ):
             self.assertIn(snippet, dockerfile)
+        self.assertNotIn('chown -R veronica:veronica /app', dockerfile)
         self.assertNotIn('pip install', dockerfile)
+
+        # compose.yaml invariants: 5 isolated services, 4 per-owner volumes, gateway stateless, read_only
+        compose = (REPO_ROOT / 'compose.yaml').read_text(encoding='utf-8')
+        for snippet in (
+            'bp03:', 'bp02:', 'bp01:', 'bp04:', 'gateway:',
+            'bp03_data:', 'bp02_data:', 'bp01_data:', 'bp04_data:',
+            'VERONICA_INTERSERVICE_SECRET',
+            'read_only: true',
+            'service_healthy',
+        ):
+            self.assertIn(snippet, compose)
+        self.assertNotIn('gateway_data:', compose)
+        self.assertNotIn('privileged: true', compose)
 
 
 if __name__ == '__main__':

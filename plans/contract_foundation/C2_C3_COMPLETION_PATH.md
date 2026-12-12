@@ -1,5 +1,8 @@
 # C2/C3当前收口路径
 
+[CT619 目标环境一体化验收证据采集器（`veronica verify-target-env`）与 CT616/CT618 遗留 P3 清零](../CT619_TARGET_ENV_EVIDENCE_RUNNER_AND_P3_CLOSURE.md)
+`accepted`（阶段 AP00→目标环境证据采集自动化与低风险 P3 清零，非正式 Gate 声明）。在已合入 `main`（`d2e7b465`）的 CT618 基础上关闭 CT618 全部 3 项 P3（`multi_process_topology.py` 三处解码器 `(KeyError, TypeError) -> ValueError` 归一化映射 HTTP `400`、空库 `404` 同步断言 `bp01-no-execution-history`、`MAX_NONCE_CACHE` 满载 `auth-nonce-cache-full` 单测与 docstring 更新）与 CT616 P3-1（`context_source_store.py` 显式 `isolation_reason='workspace-context-source-isolation'`）；新增零未锁第三方依赖、零 `test_*`/`unittest` 导入的 `src/veronica/target_env_runner.py` 与 `veronica verify-target-env` CLI，单命令在隔离目录串联单进程 49 项/全 8 靶、5 进程全 8 靶物理分库与 `bp01` `SIGKILL` 独立恢复、无 `.git` 部署包全树防篡改与 HTTP/`SIGTERM` 烟雾，产出跨目录字节级一致的 `deterministic_evidence_digest` 与绑定宿主指纹的 `target_evidence_bundle_digest`，固化 5 项诚实负向成熟度标志并接入双版 CI；双版 Python 21/21 全绿，独立首审 **P1=0, P2=0, P3=2**。
+
 [CT618 5 进程拓扑全 8 靶完整拉通、`compose.yaml` 5 服务编排与 CT617 P3 全量硬化](../CT618_MULTIPROCESS_FULL_8_TARGETS_AND_COMPOSE.md)
 `accepted`（阶段 AP00→多进程全 8 靶闭环与容器编排准备，非正式 Gate 声明）。在已合入 `main`（`7826883d`）的 CT617 基础上关闭全部 3 项 P3（`Dockerfile` `/app` 只读、`InterserviceAuthVerifier` `MAX_NONCE_CACHE=4096`、`bp01_observation` 空历史显式 `404` 及 `SIGKILL` 期间 4 进程存活显式断言），并将 5 进程物理分库拓扑扩展至全部 **8 项固定功能靶子**（跨进程签名 HTTP 贯通 Target 1–8，含 Target 2 跨租户 `400` 与 Target 8 `cleanup-unknown-blocks-reuse` `400`，`bp01` `SIGKILL` 独立重启后全 8 靶幂等重放），新增 5 服务 `read_only: true` 分卷编排 `compose.yaml` 并更新部署手册；双版 Python 16/16 全绿，独立首审 **P1=0, P2=0, P3=3**。
 

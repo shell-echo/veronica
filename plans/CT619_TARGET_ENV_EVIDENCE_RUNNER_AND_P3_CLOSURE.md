@@ -1,6 +1,6 @@
 # CT619 目标环境一体化验收证据采集器（`veronica verify-target-env`）与 CT616/CT618 遗留 P3 清零
 
-`in_progress`（阶段 AP00→目标环境证据采集自动化与低风险 P3 清零，非正式 Gate/部署资格/生产批准声明）。承接已合入 `main`（`d2e7b465`）的 [CT618](CT618_MULTIPROCESS_FULL_8_TARGETS_AND_COMPOSE.md)，交付一体化目标环境验收证据采集模块 `src/veronica/target_env_runner.py` 与 CLI `veronica verify-target-env`（单命令串联 49 项 r36 映射与全 8 靶单进程证据、5 进程全 8 靶物理分库与 `bp01` `SIGKILL` 独立重启恢复、无 `.git` 部署包生成与 HTTP/`SIGTERM` 烟雾验证，产出确定性 `target_evidence_bundle_digest` 并固化全部诚实负向成熟度标志），同时一次性关闭 CT618 全部 3 项 P3 与 CT616 遗留 1 项 P3。
+`accepted`（阶段 AP00→目标环境证据采集自动化与低风险 P3 清零，非正式 Gate/部署资格/生产批准声明）。承接已合入 `main`（`d2e7b465`）的 [CT618](CT618_MULTIPROCESS_FULL_8_TARGETS_AND_COMPOSE.md)，交付一体化目标环境验收证据采集模块 `src/veronica/target_env_runner.py` 与 CLI `veronica verify-target-env`（单命令串联 49 项 r36 映射与全 8 靶单进程证据、5 进程全 8 靶物理分库与 `bp01` `SIGKILL` 独立重启恢复、无 `.git` 部署包生成与 HTTP/`SIGTERM` 烟雾验证，产出确定性 `deterministic_evidence_digest` 与完整 `target_evidence_bundle_digest` 并固化全部诚实负向成熟度标志），同时一次性关闭 CT618 全部 3 项 P3 与 CT616 遗留 1 项 P3。
 
 ## 范围与权威
 
@@ -44,9 +44,13 @@
 
 ## 验证结果与独立审查
 
-- 待执行。
+- **CPython `3.9.6`**（`python3 -B`）：`tests.integration.test_target_env_runner` + `tests.integration.test_multiprocess_topology` + `tests.integration.test_first_loop_8_targets` + `workspace_writer_r36.test_context_source_store` + `shared_store_r36.test_c4_selection_integrity` **21/21 OK**，`git diff --check` 退出码 `0`。
+- **CPython `3.13.16`**（`mise exec python@3.13.16 -- python3 -B`）：上述全套 **21/21 OK**。
+- **独立只读审查**（精确候选提交 `b85e708149551e0a0c870f6c310df4f91a772394`）：**通过（P1=0, P2=0, P3=2）**；独立只读复核 13/13 全绿、AST 零测试导入与零未锁第三方依赖全绿、5 项诚实负向成熟度标志全为 `False`。
 
 ## 偏差与剩余风险
 
 - **偏差**：无。
-- **剩余风险**：本切片提供目标环境一体化证据采集器并清零 CT616/CT618 低风险 P3，不构成正式 Gate 或生产批准；8,600 原父仍为 `open`，49 项 r36 新要求仍为 `not_executed`。
+- **剩余风险**：
+  1. 本切片提供目标环境一体化证据采集器并清零 CT616/CT618 低风险 P3，不构成正式 `ContractArtifactGate`、`ApplicationDependencyLockGate`、`PlatformIntegrationGate`、`DeploymentQualificationGate` 或 `ProductionApproval`；8,600 原父仍为 `open`，49 项 r36 新要求仍为 `not_executed`。
+  2. 记录 2 项低风险 P3 待后续迭代顺带吸收：P3-1（`src/veronica/target_env_runner.py` 对指向不存在目标的悬空符号链接 `work_dir` 在 `resolve()` 前显式 fail-closed 拒绝）；P3-2（`tests/integration/test_multiprocess_topology.py` 补一条经 HTTP role handler 返回 `400` 的端到端缺键 JSON 请求单测）。

@@ -1,0 +1,344 @@
+"""5-service read-only Docker Compose container stack verifier (CT620).
+
+Provides:
+  1. Static fail-closed contract validation for Dockerfile, compose.yaml, and .dockerignore
+     (zero-Docker-required, safe for dual-Python CI).
+  2. Live 5-container Docker Compose verification: build, boot with read_only rootfs &
+     non-root user, HMAC-SHA256 401 anti-tamper/anti-replay, empty observation 404,
+     all 8 fixed functional targets over container network, bp01 container SIGKILL isolated
+     recovery with identical observation_digest, read-only /app enforcement, and guaranteed
+     `docker compose down -v --remove-orphans` teardown.
+
+Zero unlocked third-party dependencies, zero test-module/unittest imports.
+Honesty boundary: verifies the AP00 local/staging container prototype; does NOT constitute
+formal ContractArtifactGate, ApplicationDependencyLockGate, PlatformIntegrationGate,
+DeploymentQualificationGate, or ProductionApproval.
+"""
+
+from __future__ import annotations
+
+import hashlib
+import json
+import os
+from pathlib import Path
+import secrets
+import socket
+import subprocess
+import time
+from typing import Optional
+from urllib import error as urlerror, request as urlrequest
+
+from veronica import (
+    APPLICATION_DEPENDENCY_LOCK_PASSED,
+    FORMAL_CONTRACT_GATE_PASSED,
+    PLATFORM_INTEGRATION_GATE_PASSED,
+    PRODUCTION_APPROVED,
+)
+from veronica.multi_process_topology import (
+    _signed_http_json,
+    sign_interservice_headers,
+)
+
+
+CONTAINER_STACK_FORMAT = 'veronica-ap00-container-stack-v1'
+BLUEPRINT_REVISION = 'veronica-blueprint-kernel-v1-revision-0036'
+EXPECTED_SERVICES = ('bp03', 'bp02', 'bp01', 'bp04', 'gateway')
+EXPECTED_VOLUMES = ('bp03_data', 'bp02_data', 'bp01_data', 'bp04_data')
+
+
+def _canonical_digest(obj: dict) -> str:
+    raw = json.dumps(obj, sort_keys=True, separators=(',', ':'), ensure_ascii=False).encode('utf-8')
+    return 'sha256:' + hashlib.sha256(raw).hexdigest()
+
+
+def _honest_maturity() -> dict:
+    return {
+        'formal_contract_gate_passed': FORMAL_CONTRACT_GATE_PASSED,
+        'application_dependency_lock_passed': APPLICATION_DEPENDENCY_LOCK_PASSED,
+        'platform_integration_gate_passed': PLATFORM_INTEGRATION_GATE_PASSED,
+        'deployment_qualified': False,
+        'production_approved': PRODUCTION_APPROVED,
+        'original_parents_open': 8600,
+        'r36_49_formal_status': 'not_executed',
+    }
+
+
+def _find_free_port() -> int:
+    with socket.socket(socket.AF_INET, socket.SOCK_STREAM) as sock:
+        sock.bind(('127.0.0.1', 0))
+        return int(sock.getsockname()[1])
+
+
+def _http_json_raw(method: str, url: str, raw_body: bytes, headers: dict, timeout: float = 30.0) -> tuple:
+    req = urlrequest.Request(url, data=(raw_body if method != 'GET' else None), headers=headers, method=method)
+    try:
+        with urlrequest.urlopen(req, timeout=timeout) as resp:
+            return resp.status, json.loads(resp.read().decode('utf-8'))
+    except urlerror.HTTPError as err:
+        raw = err.read().decode('utf-8', errors='replace')
+        try:
+            parsed = json.loads(raw)
+        except Exception:
+            parsed = {'raw': raw}
+        return err.code, parsed
+
+
+def validate_container_packaging_contracts(repo_root: Path) -> dict:
+    """Fail-closed static verification of Dockerfile, compose.yaml, and .dockerignore."""
+    root = Path(repo_root).resolve()
+    dockerfile_path = root / 'Dockerfile'
+    compose_path = root / 'compose.yaml'
+    dockerignore_path = root / '.dockerignore'
+
+    if not dockerfile_path.is_file():
+        raise ValueError('container-contract-missing-dockerfile')
+    if not compose_path.is_file():
+        raise ValueError('container-contract-missing-compose')
+    if not dockerignore_path.is_file():
+        raise ValueError('container-contract-missing-dockerignore')
+
+    dockerfile = dockerfile_path.read_text(encoding='utf-8')
+    compose = compose_path.read_text(encoding='utf-8')
+    dockerignore = dockerignore_path.read_text(encoding='utf-8')
+
+    # Dockerfile invariants
+    for req in (
+        'FROM python:3.13-slim',
+        'USER veronica',
+        'chown -R veronica:veronica /var/lib/veronica',
+        'PYTHONDONTWRITEBYTECODE=1',
+        'HEALTHCHECK',
+        'veronica.cli',
+    ):
+        if req not in dockerfile:
+            raise ValueError(f'container-contract-dockerfile-missing:{req}')
+    if 'pip install' in dockerfile:
+        raise ValueError('container-contract-dockerfile-forbidden-pip-install')
+    if 'chown -R veronica:veronica /app' in dockerfile:
+        raise ValueError('container-contract-dockerfile-app-must-be-readonly')
+
+    # compose.yaml invariants
+    for svc in EXPECTED_SERVICES:
+        if f'  {svc}:' not in compose:
+            raise ValueError(f'container-contract-compose-missing-service:{svc}')
+    for vol in EXPECTED_VOLUMES:
+        if f'  {vol}:' not in compose:
+            raise ValueError(f'container-contract-compose-missing-volume:{vol}')
+    if compose.count('read_only: true') < len(EXPECTED_SERVICES):
+        raise ValueError('container-contract-compose-missing-read-only')
+    if 'VERONICA_INTERSERVICE_SECRET' not in compose:
+        raise ValueError('container-contract-compose-missing-secret-env')
+    if 'gateway_data' in compose:
+        raise ValueError('container-contract-compose-gateway-must-be-stateless')
+
+    # .dockerignore invariants
+    ignore_lines = {line.strip() for line in dockerignore.splitlines() if line.strip() and not line.strip().startswith('#')}
+    for req_ignore in ('.git', 'tools', '!plans/contract_foundation/R36_49_REQUIREMENTS_COVERAGE_MAP.md'):
+        if req_ignore not in ignore_lines:
+            raise ValueError(f'container-contract-dockerignore-missing:{req_ignore}')
+
+    contract_digests = {
+        'dockerfile_sha256': 'sha256:' + hashlib.sha256(dockerfile.encode('utf-8')).hexdigest(),
+        'compose_sha256': 'sha256:' + hashlib.sha256(compose.encode('utf-8')).hexdigest(),
+        'dockerignore_sha256': 'sha256:' + hashlib.sha256(dockerignore.encode('utf-8')).hexdigest(),
+    }
+    body = {
+        'format': CONTAINER_STACK_FORMAT,
+        'blueprint_revision': BLUEPRINT_REVISION,
+        'mode': 'contracts_only',
+        'contracts_verified': True,
+        'services': list(EXPECTED_SERVICES),
+        'volumes': list(EXPECTED_VOLUMES),
+        'contract_digests': contract_digests,
+        'maturity': _honest_maturity(),
+    }
+    return {
+        **body,
+        'container_stack_digest': _canonical_digest(body),
+    }
+
+
+def _run_compose(
+    root: Path,
+    project_name: str,
+    env: dict,
+    args: list,
+    *,
+    timeout: float = 300.0,
+    check: bool = True,
+) -> subprocess.CompletedProcess:
+    cmd = ['docker', 'compose', '-p', project_name, '-f', str(root / 'compose.yaml'), *args]
+    return subprocess.run(
+        cmd,
+        cwd=str(root),
+        env=env,
+        capture_output=True,
+        text=True,
+        check=check,
+        timeout=timeout,
+    )
+
+
+def _wait_gateway_health(base_url: str, timeout_seconds: float) -> dict:
+    deadline = time.monotonic() + timeout_seconds
+    while time.monotonic() < deadline:
+        try:
+            req = urlrequest.Request(f'{base_url}/health', method='GET')
+            with urlrequest.urlopen(req, timeout=2.0) as resp:
+                body = json.loads(resp.read().decode('utf-8'))
+                if resp.status == 200 and body.get('status') == 'ok' and body.get('role') == 'gateway':
+                    return body
+        except (urlerror.URLError, OSError, ValueError):
+            pass
+        time.sleep(0.5)
+    raise RuntimeError('container-stack-gateway-health-timeout')
+
+
+def _wait_service_healthy(root: Path, project_name: str, env: dict, service: str, timeout_seconds: float = 60.0) -> None:
+    deadline = time.monotonic() + timeout_seconds
+    while time.monotonic() < deadline:
+        proc = _run_compose(
+            root, project_name, env,
+            ['ps', '--format', '{{.Service}}:{{.State}}:{{.Health}}', service],
+            timeout=15.0,
+            check=False,
+        )
+        if proc.returncode == 0 and f'{service}:running:healthy' in proc.stdout:
+            return
+        time.sleep(0.5)
+    raise RuntimeError(f'container-stack-service-healthy-timeout:{service}')
+
+
+def verify_container_stack(
+    repo_root: Path,
+    *,
+    project_name: Optional[str] = None,
+    build: bool = True,
+    contracts_only: bool = False,
+    startup_timeout_seconds: float = 90.0,
+) -> dict:
+    """Validate container packaging contracts and (unless contracts_only) run live 5-container verification."""
+    root = Path(repo_root).resolve()
+    contracts_report = validate_container_packaging_contracts(root)
+    if contracts_only:
+        return contracts_report
+
+    # Check docker compose availability fail-closed
+    check_docker = subprocess.run(
+        ['docker', 'compose', 'version'],
+        capture_output=True,
+        text=True,
+        check=False,
+        timeout=15,
+    )
+    if check_docker.returncode != 0:
+        raise RuntimeError(f'docker-compose-unavailable:{check_docker.stderr.strip()}')
+
+    proj = project_name or f'veronica-ct620-{secrets.token_hex(4)}'
+    gateway_port = _find_free_port()
+    secret = secrets.token_hex(24)
+    base_url = f'http://127.0.0.1:{gateway_port}'
+
+    env = os.environ.copy()
+    env['VERONICA_INTERSERVICE_SECRET'] = secret
+    env['VERONICA_GATEWAY_PORT'] = str(gateway_port)
+
+    try:
+        up_args = ['up', '-d', '--wait']
+        if build:
+            up_args.append('--build')
+        up_proc = _run_compose(root, proj, env, up_args, timeout=600.0, check=False)
+        if up_proc.returncode != 0:
+            raise RuntimeError(
+                f'container-stack-up-failed:{up_proc.returncode}:{up_proc.stderr.strip() or up_proc.stdout.strip()}'
+            )
+
+        _wait_gateway_health(base_url, startup_timeout_seconds)
+
+        # 1. Unsigned / tampered / nonce-replayed requests rejected with 401
+        st_unsigned, _ = _http_json_raw('POST', f'{base_url}/v1/topology/run', b'{}', {'Content-Type': 'application/json'})
+        if st_unsigned != 401:
+            raise RuntimeError(f'container-unsigned-expected-401:{st_unsigned}')
+
+        tamper_headers = sign_interservice_headers(secret, 'POST', '/v1/topology/run', b'{}')
+        tamper_headers['Content-Type'] = 'application/json'
+        st_tampered, _ = _http_json_raw('POST', f'{base_url}/v1/topology/run', b'{"tampered":true}', tamper_headers)
+        if st_tampered != 401:
+            raise RuntimeError(f'container-tampered-expected-401:{st_tampered}')
+
+        replay_headers = sign_interservice_headers(secret, 'GET', '/v1/topology/health', b'')
+        st_topo_health, body_topo_health = _http_json_raw('GET', f'{base_url}/v1/topology/health', b'', replay_headers)
+        if st_topo_health != 200 or body_topo_health.get('status') != 'ok':
+            raise RuntimeError(f'container-topology-health-failed:{st_topo_health}:{body_topo_health}')
+
+        st_replayed, _ = _http_json_raw('GET', f'{base_url}/v1/topology/health', b'', replay_headers)
+        if st_replayed != 401:
+            raise RuntimeError(f'container-replay-expected-401:{st_replayed}')
+
+        # 2. Full 8 fixed functional targets over live 5-container network
+        st_run1, run1 = _signed_http_json(secret, 'POST', base_url, '/v1/topology/run', {'verify_negative_guards': True})
+        if st_run1 != 200:
+            raise RuntimeError(f'container-run1-failed:{st_run1}:{run1}')
+        if run1.get('targets_verified') != [1, 2, 3, 4, 5, 6, 7, 8]:
+            raise RuntimeError(f'container-targets-incomplete:{run1.get("targets_verified")}')
+        obs_digest1 = run1['observation']['observation_digest']
+        if not isinstance(obs_digest1, str) or not obs_digest1.startswith('sha256:'):
+            raise RuntimeError('container-observation-digest-invalid')
+
+        # 3. SIGKILL bp01 container only -> verify 4 peers stay running -> restart bp01 -> idempotent replay
+        _run_compose(root, proj, env, ['kill', '-s', 'SIGKILL', 'bp01'], timeout=30.0, check=True)
+        ps_after_kill = _run_compose(
+            root, proj, env, ['ps', '--format', '{{.Service}}:{{.State}}'], timeout=15.0, check=True
+        ).stdout
+        for peer in ('bp03', 'bp02', 'bp04', 'gateway'):
+            if f'{peer}:running' not in ps_after_kill:
+                raise RuntimeError(f'container-peer-not-running-after-bp01-sigkill:{peer}:{ps_after_kill}')
+
+        _run_compose(root, proj, env, ['up', '-d', 'bp01'], timeout=60.0, check=True)
+        _wait_service_healthy(root, proj, env, 'bp01', timeout_seconds=startup_timeout_seconds)
+
+        st_run2, run2 = _signed_http_json(secret, 'POST', base_url, '/v1/topology/run', {'verify_negative_guards': False})
+        if st_run2 != 200:
+            raise RuntimeError(f'container-run2-failed:{st_run2}:{run2}')
+        if run2['bp01'].get('historical') is not True:
+            raise RuntimeError(f'container-bp01-expected-historical:{run2["bp01"]}')
+        if run2['observation']['observation_digest'] != obs_digest1:
+            raise RuntimeError('container-observation-digest-drift-after-sigkill')
+
+        # 4. Empirically verify read_only: true rootfs on gateway container
+        ro_probe = _run_compose(
+            root, proj, env,
+            ['exec', '-T', 'gateway', 'python', '-B', '-c', "open('/app/ro_probe.txt', 'w').write('x')"],
+            timeout=15.0,
+            check=False,
+        )
+        if ro_probe.returncode == 0:
+            raise RuntimeError('container-gateway-app-unexpectedly-writable')
+    finally:
+        _run_compose(root, proj, env, ['down', '-v', '--remove-orphans'], timeout=120.0, check=False)
+
+    body = {
+        'format': CONTAINER_STACK_FORMAT,
+        'blueprint_revision': BLUEPRINT_REVISION,
+        'mode': 'live_5_containers',
+        'verified': True,
+        'contracts_verified': True,
+        'services_verified': list(EXPECTED_SERVICES),
+        'targets_verified': run1['targets_verified'],
+        'topology_health_verified': True,
+        'negative_guards_verified': run1['negative_guards_verified'],
+        'auth_guards_verified': {
+            'unsigned_rejected_401': True,
+            'tampered_rejected_401': True,
+            'nonce_replay_rejected_401': True,
+        },
+        'bp01_container_sigkill_recovery_verified': True,
+        'gateway_read_only_rootfs_verified': True,
+        'observation_digest': obs_digest1,
+        'contract_digests': contracts_report['contract_digests'],
+        'maturity': _honest_maturity(),
+    }
+    return {
+        **body,
+        'container_stack_digest': _canonical_digest(body),
+    }

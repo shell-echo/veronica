@@ -13,12 +13,17 @@ from veronica.multi_process_topology import (
     EXPECTED_STORE_COUNTS,
     MAX_NONCE_CACHE,
     InterserviceAuthVerifier,
+    OwnerRoleService,
     _decode_artifact_scan_record,
     _decode_data_handling_decision,
     _decode_ref,
+    _make_role_handler,
+    _signed_http_json,
     sign_interservice_headers,
     verify_multiprocess_topology,
 )
+from veronica.http_server import _VeronicaThreadingHTTPServer
+import threading
 
 
 REPO_ROOT = Path(__file__).resolve().parents[2]
@@ -96,6 +101,29 @@ class MultiprocessOwnerTopologyTest(unittest.TestCase):
             _decode_data_handling_decision({'lineage': 'not-a-dict'})
         with self.assertRaisesRegex(ValueError, 'invalid-scan-record-payload'):
             _decode_artifact_scan_record({'lineage': {}})
+
+        # End-to-end HTTP role handler maps malformed signed JSON decoder errors to HTTP 400 (CT619 P3-2)
+        with TemporaryDirectory() as tmp_bp02:
+            svc = OwnerRoleService('bp02', data_dir=Path(tmp_bp02))
+            handler_cls = _make_role_handler(svc, InterserviceAuthVerifier(secret))
+            server = _VeronicaThreadingHTTPServer(('127.0.0.1', 0), handler_cls)
+            port = server.server_address[1]
+            t = threading.Thread(target=server.serve_forever, daemon=True)
+            t.start()
+            try:
+                st_bad, body_bad = _signed_http_json(
+                    secret,
+                    'POST',
+                    f'http://127.0.0.1:{port}',
+                    '/v1/bp02/evaluate',
+                    {'scan_record': {'lineage': {}}},
+                )
+                self.assertEqual(st_bad, 400)
+                self.assertIn('invalid-scan-record-payload', str(body_bad.get('error', '')))
+            finally:
+                server.shutdown()
+                server.server_close()
+                svc.close()
 
         # Dockerfile invariants: non-root user, read-only /app, zero pip install, HEALTHCHECK
         dockerfile = (REPO_ROOT / 'Dockerfile').read_text(encoding='utf-8')

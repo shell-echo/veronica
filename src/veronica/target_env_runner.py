@@ -65,7 +65,10 @@ def collect_target_env_acceptance_bundle(
 ) -> dict:
     """Run all AP00 verification suites in isolated subdirectories and emit an honest acceptance bundle."""
     root = Path(repo_root).resolve()
-    work = Path(work_dir).resolve()
+    raw_work = Path(work_dir)
+    if raw_work.is_symlink() and not raw_work.exists():
+        raise ValueError('target-env-work-dir-broken-symlink')
+    work = raw_work.resolve()
     if work == root or root in work.parents:
         raise ValueError('target-env-work-dir-nested-in-repo')
     if work.exists():

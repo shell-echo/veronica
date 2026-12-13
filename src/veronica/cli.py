@@ -7,6 +7,7 @@ import json
 from pathlib import Path
 import sys
 
+from veronica.container_verifier import verify_container_stack
 from veronica.deployment_bundle import stage_deployment_bundle, verify_deployment_bundle
 from veronica.evidence_harness import collect_local_evidence_bundle
 from veronica.first_loop_runtime import FirstLoopPlatformRuntime
@@ -151,6 +152,25 @@ def main(argv=None) -> int:
     )
     p_te.add_argument('--output', type=Path, default=None, help='Optional JSON report output path')
 
+    p_cs = sub.add_parser(
+        'verify-container-stack',
+        help='Validate Dockerfile/compose.yaml/.dockerignore and optionally run live 5-container SIGKILL verification',
+    )
+    p_cs.add_argument(
+        '--repo-root',
+        type=Path,
+        default=Path(__file__).resolve().parents[2],
+        help='Veronica repository root containing Dockerfile, compose.yaml, and .dockerignore',
+    )
+    p_cs.add_argument('--project-name', default=None, help='Optional isolated docker compose project name')
+    p_cs.add_argument('--no-build', action='store_true', help='Skip docker compose --build step')
+    p_cs.add_argument(
+        '--contracts-only',
+        action='store_true',
+        help='Validate static Dockerfile/compose.yaml/.dockerignore contracts without invoking Docker',
+    )
+    p_cs.add_argument('--output', type=Path, default=None, help='Optional JSON report output path')
+
     args = parser.parse_args(argv)
     if args.command == 'demo-first-loop':
         runtime = FirstLoopPlatformRuntime(args.data_dir)
@@ -232,6 +252,20 @@ def main(argv=None) -> int:
             args.output.write_text(encoded + '\n', encoding='utf-8')
         print(encoded)
         return 0 if report.get('all_checks_passed') is True else 1
+
+    if args.command == 'verify-container-stack':
+        report = verify_container_stack(
+            args.repo_root,
+            project_name=args.project_name,
+            build=not bool(args.no_build),
+            contracts_only=bool(args.contracts_only),
+        )
+        encoded = json.dumps(report, indent=2, sort_keys=True, ensure_ascii=False)
+        if args.output is not None:
+            args.output.parent.mkdir(parents=True, exist_ok=True)
+            args.output.write_text(encoded + '\n', encoding='utf-8')
+        print(encoded)
+        return 0
 
     return 2
 

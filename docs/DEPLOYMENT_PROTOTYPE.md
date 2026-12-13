@@ -58,11 +58,15 @@ PYTHONPATH=src:spec/contract/source_inputs python3 -B -m veronica.cli verify-mul
   --data-dir /tmp/veronica-mp-data
 ```
 
-容器化 5 服务编排（见仓库根 [compose.yaml](../compose.yaml) 与 [Dockerfile](../Dockerfile)，`/app` 对非 root 用户只读，4 个后端角色各自挂载独立数据卷，`gateway` 零卷）：
+容器化 5 服务编排（见仓库根 [compose.yaml](../compose.yaml)、[Dockerfile](../Dockerfile) 与 [.dockerignore](../.dockerignore)，`/app` 对非 root 用户只读，4 个后端角色各自挂载独立数据卷，`gateway` 零卷）：
 
 ```bash
 export VERONICA_INTERSERVICE_SECRET="$(python3 -c 'import secrets; print(secrets.token_hex(24))')"
 docker compose up --build
+
+# 或一键执行 5 容器全自动验真（构建 + HMAC 401 + 全 8 靶 + bp01 SIGKILL 恢复 + read_only 探针 + down -v 清理）
+PYTHONPATH=src:spec/contract/source_inputs python3 -B -m veronica.cli verify-container-stack \
+  --output /tmp/veronica-container-report.json
 ```
 
 ## 6. 一体化目标环境验收证据采集（`veronica verify-target-env`）

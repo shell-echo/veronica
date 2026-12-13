@@ -88,7 +88,12 @@ class ContextSourceStore:
         cut = reads._encode('workspace-context-source-cut', asdict(disclosure.cut))
         try:
             # A new read-only URI transaction cannot inherit an implicit snapshot from another cursor.
-            with open_uri_transaction(self._database_uri, write=False, create=False) as db:
+            with open_uri_transaction(
+                self._database_uri,
+                write=False,
+                create=False,
+                isolation_reason='workspace-context-source-isolation',
+            ) as db:
                 rows = db.execute('''
                     SELECT typeof(current.cut), current.cut = ?,
                            CASE WHEN typeof(records.payload) = 'blob' AND length(records.payload) <= ?

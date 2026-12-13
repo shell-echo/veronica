@@ -1,7 +1,7 @@
 # 实施切片计划索引
 
 [CT620 5 服务只读容器编排实证验证器（`veronica verify-container-stack`）、`.dockerignore` 与 CT619 P3 清零](CT620_CONTAINER_STACK_VERIFIER_AND_P3_CLOSURE.md)
-`in_progress`（阶段 AP00→容器化 5 服务物理隔离编排实证与低风险 P3 清零，非正式 Gate 声明）。新增 `.dockerignore`、`src/veronica/container_verifier.py`、`veronica verify-container-stack` CLI 与双版单测，并关闭 CT619 全部 2 项 P3。
+`accepted`（阶段 AP00→容器化 5 服务物理隔离编排实证与低风险 P3 清零，非正式 Gate 声明）。新增 `.dockerignore`、`src/veronica/container_verifier.py`、`veronica verify-container-stack` CLI 与双版单测并接入 CI，同时关闭 CT619 全部 2 项 P3；双版 Python 10/10 全绿，本机 Docker `29.9.2` 实时 5 容器编排实跑通过（`observation_digest` 与 macOS 宿主逐字节一致），独立首审 **P1=0, P2=0, P3=2**。
 
 [CT619 目标环境一体化验收证据采集器（`veronica verify-target-env`）与 CT616/CT618 遗留 P3 清零](CT619_TARGET_ENV_EVIDENCE_RUNNER_AND_P3_CLOSURE.md)
 `accepted`（阶段 AP00→目标环境证据采集自动化与低风险 P3 清零，非正式 Gate 声明）。新增 `src/veronica/target_env_runner.py`、`veronica verify-target-env` CLI（单命令串联单进程 49 项/全 8 靶、5 进程全 8 靶与 `bp01` `SIGKILL` 恢复、无 `.git` 部署包 HTTP/`SIGTERM` 烟雾，输出确定性 `deterministic_evidence_digest` 与完整 `target_evidence_bundle_digest`）并接入双版 CI，同时关闭 CT618 全部 3 项 P3 与 CT616 P3-1；双版 Python 21/21 全绿，独立首审 **P1=0, P2=0, P3=2**。

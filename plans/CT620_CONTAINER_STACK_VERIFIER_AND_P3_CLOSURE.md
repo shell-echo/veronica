@@ -1,6 +1,6 @@
 # CT620 5 服务只读容器编排实证验证器（`veronica verify-container-stack`）、`.dockerignore` 与 CT619 P3 清零
 
-`in_progress`（阶段 AP00→容器化 5 服务物理隔离编排实证与低风险 P3 清零，非正式 Gate/部署资格/生产批准声明）。承接已合入 `main`（`a2dec3ad`）的 [CT619](CT619_TARGET_ENV_EVIDENCE_RUNNER_AND_P3_CLOSURE.md)，交付 5 服务只读容器编排自动验证器 `src/veronica/container_verifier.py` 与 `veronica verify-container-stack` CLI（实证 `Dockerfile` 构建、`compose.yaml` 5 服务启动、跨容器 HMAC `401` 防重放/防篡改、全 8 项固定功能靶子、`bp01` 容器 `SIGKILL` 独立恢复、`read_only: true` 不可写验证与 `down -v` 清理），新增 `.dockerignore` 阻断 `.git`/`.venv`/`__pycache__` 进入构建上下文并优化 `compose.yaml` 可配置端口与健康检查间隔，同时一次性关闭 CT619 全部 2 项 P3。
+`accepted`（阶段 AP00→容器化 5 服务物理隔离编排实证与低风险 P3 清零，非正式 Gate/部署资格/生产批准声明）。承接已合入 `main`（`a2dec3ad`）的 [CT619](CT619_TARGET_ENV_EVIDENCE_RUNNER_AND_P3_CLOSURE.md)，交付 5 服务只读容器编排自动验证器 `src/veronica/container_verifier.py` 与 `veronica verify-container-stack` CLI（实证 `Dockerfile` 构建、`compose.yaml` 5 服务启动、跨容器 HMAC `401` 防重放/防篡改、`/v1/topology/health` 聚合健康、全 8 项固定功能靶子、`bp01` 容器 `SIGKILL` 独立恢复、`gateway` 只读根文件系统探针与 `down -v` 清理），新增 `.dockerignore` 阻断 `.git`/`.venv`/`__pycache__` 进入构建上下文并优化 `compose.yaml` 可配置端口与健康检查间隔，同时一次性关闭 CT619 全部 2 项 P3。
 
 ## 范围与权威
 
@@ -48,9 +48,17 @@
 
 ## 验证结果与独立审查
 
-- 待执行。
+- **CPython `3.9.6`**（`python3 -B`）：`tests.integration.test_container_verifier` + `tests.integration.test_target_env_runner` + `tests.integration.test_multiprocess_topology` + `tests.integration.test_first_loop_8_targets` **10/10 OK**，`git diff --check` 退出码 `0`。
+- **CPython `3.13.16`**（`mise exec python@3.13.16 -- python3 -B`）：上述全套 **10/10 OK**。
+- **本机 Docker `29.9.2` 实时 5 容器编排实跑**（`veronica verify-container-stack`，耗时 `12s`）：
+  - `mode = 'live_5_containers'`、`verified = true`、`services_verified = ['bp03', 'bp02', 'bp01', 'bp04', 'gateway']`、`targets_verified = [1, 2, 3, 4, 5, 6, 7, 8]`；
+  - `auth_guards_verified`（未签名/篡改/重放 `401`）、`negative_guards_verified`（跨租户 `400` + 未知清理阻复用 `400`）、`bp01_container_sigkill_recovery_verified = true`、`gateway_read_only_rootfs_verified = true` 全部为 `true`；
+  - Linux 容器内 `observation_digest = sha256:8839bd607a46ec59b20aefc058cd0011a9d06faace5aef34f71bc9595e82efa4` 与 macOS 宿主 Python 3.9/3.13 逐字节一致；`container_stack_digest = sha256:6bf76ee98925bc2e401b08eb41f07f37f28a3751781a34064418383c00607666`；5 项诚实负向成熟度标志全部为 `false`。
+- **独立只读审查**（精确候选提交 `e650065270f32dd9ecf5fc273ed7cc1fdb26e475`）：**通过（P1=0, P2=0, P3=2）**；独立只读复核 6/6 全绿、AST 零测试导入与零未锁第三方依赖全绿。
 
 ## 偏差与剩余风险
 
-- **偏差**：无。
-- **剩余风险**：本切片提供 5 服务只读容器编排实证工具并清零 CT619 P3，不构成正式 Gate、部署资格或生产批准；8,600 原父仍为 `open`，49 项 r36 新要求仍为 `not_executed`。
+- **偏差**：计划初稿第 10 行写为 `bp03`、第 16 行写为空库观察 `404`，实际实现为 `bp02` `/v1/bp02/evaluate`（与 `_decode_artifact_scan_record` 归属一致）与网关 `/v1/topology/health`（JSON 报告字段如实报告 `topology_health_verified`、无虚报）。
+- **剩余风险**：
+  1. 本切片提供 5 服务只读容器编排实证工具并清零 CT619 P3，不构成正式 `ContractArtifactGate`、`ApplicationDependencyLockGate`、`PlatformIntegrationGate`、`DeploymentQualificationGate` 或 `ProductionApproval`；8,600 原父仍为 `open`，49 项 r36 新要求仍为 `not_executed`。
+  2. 记录 2 项低风险 P3 待后续迭代顺带吸收：P3-1（同步 `container_verifier.py` 顶部 docstring 与计划文字，移除 `empty observation 404` 遗留表述）；P3-2（`gateway` 只读根文件系统探针改为探测 `/tmp` 或 `veronica` 家目录并显式断言 `stderr` 含 `Read-only file system`）。

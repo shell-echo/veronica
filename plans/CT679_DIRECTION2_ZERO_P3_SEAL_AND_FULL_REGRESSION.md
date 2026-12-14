@@ -1,6 +1,6 @@
 # CT679 方向 2 零 P3 封板、实机 `uvicorn` + Ed25519 `/agent/*` 验真与全 18 套双版全量回归
 
-- **状态**：`in_progress`
+- **状态**：`accepted`
 - **阶段**：阶段 AP00 / 方向 2（关闭 CT678 剩余 2 项低风险 P3，补齐实机 `uvicorn` + `httpx` + Ed25519 `/agent/*` 端到端验真，并完成全 18 套集成 / 5 套核心双版全量回归零 P3 封板；非正式 Gate 声明）
 - **基线**：`a201d959`（`main`，CT678 已合入）
 - **分支**：`codex/ct679-direction2-zero-p3-seal-and-full-regression`
@@ -45,4 +45,9 @@
 
 ## 偏差与剩余风险
 
-- 待执行与独立审查后如实记录。
+- **验证记录**：
+  - Apple CPython `3.9.6` & `mise` CPython `3.13.16` 双版全量回归全绿：5 套核心 **19/19 OK** + 全 18 套集成 **74/74 OK**（3 项隔离 A2 预期跳过）+ `verify-reproducible`（`file_count = 471`，`evidence_bundle_digest = sha256:9f5b303f...` 跨版本逐字节一致）+ `verify-lock-baseline --require-artifacts --runtime-lock tools/runtime/requirements.a2.lock.json` 跨版本逐字节一致。
+  - 隔离 A2 `tools/runtime/.venv/bin/python` 实跑 `test_governed_agent_runner` + `test_a2_live_uvicorn_ed25519` **11/11 OK（`1.58s`）**，实机通过真实 `uvicorn` + `httpx` + Ed25519 `/agent/{grants,turns,audit,revoke}` TCP 全链验真。
+  - `git diff --check` 零错误，`src/veronica/` 零 `unittest`/`pytest`/`test_` 导入。
+  - 未参与修改的独立只读审查者（`CT679 Independent Reviewer`）审查精确候选 commit `4433a1ade19205e3df7b8b1e22db2ab4f7cfd432`，确认 CT678 剩余 2 项 P3 全部闭环，结论 **APPROVE（`P1=0, P2=0, P3=0`）**。
+- **剩余风险**：全仓零遗留 P3；方向 2（真实 LLM Provider + 受治理 Agent LLM 业务闭环）零 P3 封板。正式 C7 `ContractArtifactGate`、`ApplicationDependencyLockGate`、`PlatformIntegrationGate` 与 `ProductionApproval` 仍保持诚实 `not_executed`。

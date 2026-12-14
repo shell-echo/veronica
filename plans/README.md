@@ -1,5 +1,8 @@
 # 实施切片计划索引
 
+[CT681 方向 3 首个切片：零外部依赖 Go 第二语言独立 Kernel Witness（跨语言审计契约复算与双语言 CI）](CT681_GO_SECOND_LANGUAGE_KERNEL_WITNESS.md)
+`in_progress`（阶段 AP00/方向 3→纯 Go 标准库实现第二语言独立 Witness，跨语言逐字节复算与离线验真 Python 生成的三类防篡改审计快照并接入双语言 CI，非正式 Gate 声明）。
+
 [CT680 消除 `adapters` 导入环、新增 Agent 运维 CLI 与真实 DeepSeek LLM 端到端实跑验真](CT680_AGENT_CLI_IMPORT_CYCLE_FIX_AND_LIVE_LLM_VERIFY.md)
 `accepted`（阶段 AP00/方向 2→采用 PEP 562 消除 `adapters`/`tenant_runtime` 循环导入，新增 `veronica verify-agent-audit-snapshot` 与 `veronica run-agent-demo` CLI，同步部署手册并实跑真实 DeepSeek API 受治理闭环，非正式 Gate 声明）。三环境全绿（双版 17 项 + 隔离 A2 **12/12 OK**）且实机跑通真实 DeepSeek HTTPS 端点（真实 Token 账务 `24` + 离线防篡改审计验真通过 + 全仓零密钥泄漏），独立首审 **`0/0/0`**（全仓零遗留 P3）。
 

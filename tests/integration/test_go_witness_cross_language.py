@@ -1,0 +1,131 @@
+"""Cross-language integration tests: Python generates real Veronica audit snapshots, Go Witness verifies (CT681)."""
+
+from __future__ import annotations
+
+import copy
+import json
+from pathlib import Path
+import shutil
+import subprocess
+import tempfile
+import unittest
+
+from veronica.adapters import DeterministicStubLlmAdapter
+from veronica.governed_agent_runner import verify_agent_audit_snapshot
+from veronica.tenant_runtime import (
+    MultiTenantPlatformRuntime,
+    verify_audit_snapshot,
+    verify_module_audit_snapshot,
+)
+
+
+REPO_ROOT = Path(__file__).resolve().parents[2]
+WITNESS_GO_DIR = REPO_ROOT / 'tools' / 'witness_go'
+
+
+def _resolve_go_command() -> list:
+    go_bin = shutil.which('go')
+    if go_bin:
+        probe = subprocess.run([go_bin, 'version'], capture_output=True, text=True, check=False)
+        if probe.returncode == 0:
+            return [go_bin]
+    mise_bin = shutil.which('mise')
+    if mise_bin:
+        probe = subprocess.run(
+            [mise_bin, 'exec', 'go@1.26.10', '--', 'go', 'version'],
+            capture_output=True,
+            text=True,
+            check=False,
+        )
+        if probe.returncode == 0:
+            return [mise_bin, 'exec', 'go@1.26.10', '--', 'go']
+    return []
+
+
+GO_CMD = _resolve_go_command()
+
+
+class TestGoSecondLanguageKernelWitness(unittest.TestCase):
+    def test_go_mod_has_zero_third_party_dependencies(self) -> None:
+        mod_text = (WITNESS_GO_DIR / 'go.mod').read_text(encoding='utf-8')
+        self.assertIn('module veronica-witness-go', mod_text)
+        self.assertNotIn('require', mod_text)
+
+    @unittest.skipUnless(bool(GO_CMD), 'Go toolchain not available on PATH or mise')
+    def test_python_to_go_cross_language_audit_verification_and_tamper_rejection(self) -> None:
+        with tempfile.TemporaryDirectory() as td:
+            tmp = Path(td)
+            bin_path = tmp / 'veronica-witness-go'
+            build = subprocess.run(
+                [*GO_CMD, 'build', '-o', str(bin_path), '.'],
+                cwd=str(WITNESS_GO_DIR),
+                capture_output=True,
+                text=True,
+                check=False,
+            )
+            self.assertEqual(build.returncode, 0, msg=build.stderr)
+
+            # Generate all 3 real audit snapshots via Python MultiTenantPlatformRuntime.
+            rt = MultiTenantPlatformRuntime(tmp / 'data', llm_provider=DeterministicStubLlmAdapter())
+            try:
+                rt.run_work_order('tenant-xlang', 'principal-x', 'tenant-xlang', 'wo-xlang-1')
+                wo_snap = rt.get_audit_snapshot('tenant-xlang', 'principal-x', 'tenant-xlang', 'wo-xlang-1')
+                self.assertTrue(verify_audit_snapshot(wo_snap)['verified'])
+
+                rt.admit_module('tenant-xlang', 'principal-x', 'tenant-xlang', 'echo_governed_module')
+                mod_snap = rt.get_module_audit_snapshot('tenant-xlang', 'principal-x', 'tenant-xlang')
+                self.assertTrue(verify_module_audit_snapshot(mod_snap)['verified'])
+
+                rt.issue_agent_grant(
+                    'tenant-xlang',
+                    'principal-x',
+                    'tenant-xlang',
+                    {
+                        'grant_id': 'grant-xlang-1',
+                        'allowed_models': ['gpt-4o-mini'],
+                        'budget_token_limit': 100,
+                        'max_tokens_per_call': 40,
+                    },
+                )
+                rt.execute_agent_turn(
+                    'tenant-xlang',
+                    'principal-x',
+                    'tenant-xlang',
+                    {
+                        'grant_id': 'grant-xlang-1',
+                        'work_order_id': 'wo-xlang-1',
+                        'model': 'gpt-4o-mini',
+                        'messages': [{'role': 'user', 'content': 'cross-language <check> & 中文'}],
+                        'max_tokens': 20,
+                    },
+                )
+                agent_snap = rt.get_agent_audit_snapshot('tenant-xlang', 'principal-x', 'tenant-xlang')
+                self.assertTrue(verify_agent_audit_snapshot(agent_snap)['verified'])
+            finally:
+                rt.close()
+
+            cases = (
+                ('verify-workorder-audit', wo_snap, 'audit_snapshot_digest', 'sqlite_store_count', 99),
+                ('verify-module-audit', mod_snap, 'module_audit_snapshot_digest', 'module_count', 99),
+                ('verify-agent-audit', agent_snap, 'agent_audit_snapshot_digest', 'total_tokens_used', 0),
+            )
+            for cmd, snap, digest_key, tamper_key, tamper_val in cases:
+                good_path = tmp / f'{cmd}_good.json'
+                good_path.write_text(json.dumps(snap, indent=2, sort_keys=True, ensure_ascii=False), encoding='utf-8')
+                res = subprocess.run([str(bin_path), cmd, str(good_path)], capture_output=True, text=True, check=False)
+                self.assertEqual(res.returncode, 0, msg=f'{cmd} failed: {res.stderr}')
+                parsed = json.loads(res.stdout)
+                self.assertTrue(parsed['verified'])
+                self.assertEqual(parsed['witness_language'], 'go')
+                self.assertEqual(parsed[digest_key], snap[digest_key])
+
+                tampered = copy.deepcopy(snap)
+                tampered[tamper_key] = tamper_val
+                bad_path = tmp / f'{cmd}_bad.json'
+                bad_path.write_text(json.dumps(tampered, indent=2, sort_keys=True, ensure_ascii=False), encoding='utf-8')
+                bad_res = subprocess.run([str(bin_path), cmd, str(bad_path)], capture_output=True, text=True, check=False)
+                self.assertNotEqual(bad_res.returncode, 0, msg=f'{cmd} failed to reject tamper')
+
+
+if __name__ == '__main__':
+    unittest.main()

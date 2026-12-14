@@ -1,5 +1,8 @@
 # C2/C3当前收口路径
 
+[CT684 受治理多轮 Agent Tool-Calling 闭环（归一化工具协议 + BP03 Grant / B08 Module 双重门控）](../CT684_GOVERNED_AGENT_TOOL_CALLING_LOOP.md)
+`accepted`（阶段 AP00→扩展框架无关 `LlmProviderPort` / `OpenAICompatibleHttpAdapter` 支持归一化 `LlmToolDefinition`/`LlmToolCall` 与 OpenAI/DeepSeek `tool_calls` 协议，并在 `GovernedAgentLlmRunner` 实现受 BP03 Grant 与外部 B08 `GovernedModuleHost` 双重门控的多轮执行循环 `execute_tool_loop`，非正式 Gate 声明）。在已合入 `main`（`7712dae5`）的 CT683 基础上向后兼容扩展 `llm_provider_boundary.py` 与 `governed_agent_runner.py`，实证真实 B08 `echo_governed_module` 准入调用、吊销阻断（`formal-admission-revoked`）、未授权工具前置拦截、`max_steps` 上限保护与环回 OpenAI `tool_calls` 协议，双版 Python `3.9.6` & `3.13.16` 均为 **13 项 OK**，独立首审 **P1=0, P2=0, P3=3**（3 项低风险 P3 转入 CT685 清零）。
+
 [CT683 方向 3 零 P3 封板：关闭 CT682 剩余 2 项 P3 与 Go Witness 运维手册同步](../CT683_DIRECTION3_GO_WITNESS_ZERO_P3_SEAL.md)
 `accepted`（阶段 AP00/方向 3→关闭 CT682 剩余 2 项低风险 P3，同步 `docs/DEPLOYMENT_PROTOTYPE.md` 第 9 节并完成方向 1/2/3 全仓零 P3 封板，非正式 Gate 声明）。在已合入 `main`（`3a6b70ad`）的 CT682 基础上，补齐 `tools/witness_go/main.go` 5 子命令包头注释、`tools/witness_go/main_test.go` 内嵌 A2 Docker 报告摘要篡改与 checklist 附着标志失配单元测试，以及 `docs/DEPLOYMENT_PROTOTYPE.md` 零外部依赖 Go Witness 离线验真文档；Go **5/5 PASS** + 双版 Python `3.9.6` & `3.13.16` 跨语言 **2/2 OK** + `verify-reproducible`（`file_count = 471`，`evidence_bundle_digest = sha256:9f5b303f...`）跨版本同摘要，独立首审 **`0/0/0`**（全仓零遗留 P3）。
 

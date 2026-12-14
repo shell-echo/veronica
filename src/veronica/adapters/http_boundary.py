@@ -13,11 +13,24 @@ from __future__ import annotations
 import asyncio
 from dataclasses import dataclass
 import json
+import os
+from pathlib import Path
+import signal
 from typing import Any, Callable, Coroutine, Iterator, Mapping, Optional, Tuple
 
+from veronica.adapters.ed25519_boundary import (
+    Ed25519SignatureAdapter,
+    load_ed25519_public_keys_file,
+)
 from veronica.adapters.signature_boundary import (
+    HmacSignatureAdapter,
     SignatureVerificationError,
     SignatureVerifierPort,
+)
+from veronica.multi_process_topology import (
+    PREVIOUS_SECRET_ENV_VAR,
+    SECRET_ENV_VAR,
+    InterserviceAuthVerifier,
 )
 from veronica.tenant_runtime import (
     MAX_BODY_BYTES,
@@ -412,3 +425,51 @@ class MultiTenantAsgiAdapter:
             'body': resp.body,
             'more_body': False,
         })
+
+
+def serve_multitenant_asgi(
+    data_dir: Path,
+    *,
+    host: str = '127.0.0.1',
+    port: int = 8080,
+    require_hmac: bool = False,
+    ed25519_pubkeys_file: Optional[Path] = None,
+    max_body_bytes: int = DEFAULT_MAX_BODY_BYTES,
+    modules_root: Optional[Path] = None,
+) -> None:
+    """Host `MultiTenantAsgiAdapter` under `uvicorn` (Option A2 isolated runtime)."""
+    if require_hmac and ed25519_pubkeys_file is not None:
+        raise ValueError('asgi-auth-modes-mutually-exclusive')
+    try:
+        import uvicorn
+    except ImportError as exc:
+        raise RuntimeError('asgi-uvicorn-dependency-missing') from exc
+
+    verifier: Optional[SignatureVerifierPort] = None
+    if ed25519_pubkeys_file is not None:
+        pubkeys = load_ed25519_public_keys_file(ed25519_pubkeys_file)
+        verifier = Ed25519SignatureAdapter(pubkeys)
+    elif require_hmac:
+        secret = os.environ.get(SECRET_ENV_VAR, '')
+        if not secret:
+            raise ValueError(f'asgi-hmac-secret-env-missing:{SECRET_ENV_VAR}')
+        prev_secret = os.environ.get(PREVIOUS_SECRET_ENV_VAR) or None
+        verifier = HmacSignatureAdapter(InterserviceAuthVerifier(secret, previous_secret=prev_secret))
+
+    runtime = MultiTenantPlatformRuntime(data_dir, modules_root=modules_root)
+    app = MultiTenantAsgiAdapter(runtime, signature_verifier=verifier, max_body_bytes=max_body_bytes)
+    config = uvicorn.Config(app, host=host, port=port, lifespan='on', log_level='warning')
+    server = uvicorn.Server(config)
+    server.install_signal_handlers = lambda: None
+
+    def _request_shutdown(_signum, _frame):
+        server.should_exit = True
+
+    prev_term = signal.signal(signal.SIGTERM, _request_shutdown)
+    prev_int = signal.signal(signal.SIGINT, _request_shutdown)
+    try:
+        server.run()
+    finally:
+        signal.signal(signal.SIGTERM, prev_term)
+        signal.signal(signal.SIGINT, prev_int)
+        runtime.close()

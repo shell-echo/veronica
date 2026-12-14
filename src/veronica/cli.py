@@ -7,6 +7,7 @@ import json
 from pathlib import Path
 import sys
 
+from veronica.adapters import DEFAULT_MAX_BODY_BYTES, serve_multitenant_asgi
 from veronica.container_verifier import verify_container_stack, verify_multitenant_container
 from veronica.dependency_lock_verifier import (
     collect_dependency_lock_baseline,
@@ -394,6 +395,37 @@ def main(argv=None) -> int:
     )
     p_vlb.add_argument('--output', type=Path, default=None, help='Optional JSON report output path')
 
+    p_asgi = sub.add_parser(
+        'serve-asgi',
+        help='Serve multi-tenant Veronica runtime via Option A2 ASGI 3.0 adapter under uvicorn (supports Ed25519 keyring or HMAC)',
+    )
+    p_asgi.add_argument('--data-dir', type=Path, required=True, help='Root directory for isolated per-tenant SQLite stores')
+    p_asgi.add_argument('--host', default='127.0.0.1')
+    p_asgi.add_argument('--port', type=int, default=8080)
+    p_asgi.add_argument(
+        '--ed25519-pubkeys-file',
+        type=Path,
+        default=None,
+        help='Path to JSON Ed25519 public keyring {"keys": {"k1": "<64-hex>"}}',
+    )
+    p_asgi.add_argument(
+        '--require-hmac',
+        action='store_true',
+        help='Require HMAC-SHA256 auth from VERONICA_INTERSERVICE_SECRET (mutually exclusive with --ed25519-pubkeys-file)',
+    )
+    p_asgi.add_argument(
+        '--max-body-bytes',
+        type=int,
+        default=DEFAULT_MAX_BODY_BYTES,
+        help='Maximum incoming HTTP request body size in bytes (HTTP 413 on exceed)',
+    )
+    p_asgi.add_argument(
+        '--modules-root',
+        type=Path,
+        default=None,
+        help='Optional read-only directory containing governed prototype modules',
+    )
+
     args = parser.parse_args(argv)
     if args.command == 'demo-first-loop':
         runtime = FirstLoopPlatformRuntime(args.data_dir)
@@ -687,6 +719,18 @@ def main(argv=None) -> int:
             args.output.parent.mkdir(parents=True, exist_ok=True)
             args.output.write_text(encoded + '\n', encoding='utf-8')
         print(encoded)
+        return 0
+
+    if args.command == 'serve-asgi':
+        serve_multitenant_asgi(
+            args.data_dir,
+            host=args.host,
+            port=args.port,
+            require_hmac=bool(args.require_hmac),
+            ed25519_pubkeys_file=args.ed25519_pubkeys_file,
+            max_body_bytes=args.max_body_bytes,
+            modules_root=args.modules_root,
+        )
         return 0
 
     return 2

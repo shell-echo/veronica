@@ -1,5 +1,8 @@
 # 实施切片计划索引
 
+[CT672 方案 A2 生产运行入口 `veronica serve-asgi` CLI 与 Ed25519 公钥环加载器](CT672_SERVE_ASGI_CLI_AND_ED25519_KEYRING.md)
+`in_progress`（阶段 AP00/方案 A2→新增 `veronica serve-asgi` CLI 与 Ed25519 公钥环文件加载器并实机验证 `uvicorn` 子进程优雅关闭，非正式 Gate 声明）。
+
 [CT671 关闭 CT670 全部 2 项 P3 与方案 A2 零 P3 封板](CT671_CLOSE_CT670_P3_AND_A2_ZERO_P3_SEAL.md)
 `accepted`（阶段 AP00/方案 A2→关闭 CT670 全部 2 项 P3，实现全仓零遗留 P3 封板，非正式 Gate 声明）。补齐 `Ed25519SignatureAdapter` 大小写不敏感头查找及实机 TCP `deprecate`/`revoke`/时间戳超窗/篡改 body 与绑定头负向测试，三环境全绿，独立首审 **`0/0/0`**（全仓零遗留 P3）。
 

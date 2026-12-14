@@ -7,6 +7,7 @@ No third-party framework private objects may cross this boundary into domain log
 
 from veronica.adapters.ed25519_boundary import (
     Ed25519SignatureAdapter,
+    load_ed25519_public_keys_file,
     sign_ed25519_request,
 )
 from veronica.adapters.http_boundary import (
@@ -15,6 +16,7 @@ from veronica.adapters.http_boundary import (
     HttpAdapterResponse,
     MaxRequestBodyExceededError,
     MultiTenantAsgiAdapter,
+    serve_multitenant_asgi,
 )
 from veronica.adapters.signature_boundary import (
     HmacSignatureAdapter,
@@ -32,5 +34,7 @@ __all__ = (
     'MultiTenantAsgiAdapter',
     'SignatureVerificationError',
     'SignatureVerifierPort',
+    'load_ed25519_public_keys_file',
+    'serve_multitenant_asgi',
     'sign_ed25519_request',
 )

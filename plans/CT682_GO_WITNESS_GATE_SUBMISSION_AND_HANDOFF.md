@@ -1,7 +1,7 @@
 # CT682 方向 3 第二片：Go 第二语言独立 Witness 扩展覆盖 C7 审签提交包与三报告移交包（跨 OS + 跨语言复验新加坡 Linux `arm64` 实机证据）
 
-- **状态**：`in_progress`
-- **阶段**：阶段 AP00 / 方向 3（将零外部依赖 Go Witness 扩展至 C7 & `ApplicationDependencyLockGate` 独立审签提交包 `veronica-c7-and-lock-gate-submission-v1` 与三报告移交包 `veronica-ap00-handoff-packet-v1`，并实机跨语言复验新加坡 Linux `arm64` 实机审签包；非正式 Gate 声明）
+- **状态**：`accepted`
+- **阶段**：阶段 AP00 / 方向 3（将零外部依赖 Go Witness 扩展至 C7 & `ApplicationDependencyLockGate` 独立审签提交包 `veronica-c7-and-lock-gate-submission-v1` 与三报告移交包 `veronica-handoff-packet-v1`，并实机跨语言复验新加坡 Linux `arm64` 实机审签包；非正式 Gate 声明）
 - **基线**：`e292a009`（`main`，CT681 已合入，全仓零遗留 P3）
 - **分支**：`codex/ct682-go-witness-gate-submission-and-handoff`
 - **适用权威输入**：
@@ -48,4 +48,12 @@
 
 ## 偏差与剩余风险
 
-- 待执行与独立审查后如实记录。
+- **验证记录**：
+  - `cd tools/witness_go && mise exec go@1.26.10 -- go test -v -count=1 ./...` 全部 **5/5 PASS（`0.41s`）**，`tools/witness_go/go.mod` 保持零 `require` 外部依赖。
+  - Apple CPython `3.9.6` & `mise` CPython `3.13.16` 双版执行 `tests.integration.test_go_witness_cross_language` 均为 **2/2 OK**（覆盖全 5 类防篡改契约正负向跨语言验真）。
+  - 独立 Go 二进制实机跨 OS + 跨语言离线复验新加坡 Linux `arm64` 实机 `handoff_packet.json`（`sha256:21e28b5e...`）与 `veronica_c7_and_lock_gate_submission.json`（`sha256:c2ae9448...`）全部 `verified: true`。
+  - 未参与修改的独立只读审查者（`CT682 Independent Reviewer`）审查精确候选 commit `7b75d9e68debbf494b923f5b7dcd3bb815572cb5`，结论 **APPROVE（`P1=0, P2=0, P3=3`）**。
+- **偏差与剩余低风险 P3**：
+  - P3-1（计划中移交包格式名措辞 `veronica-ap00-handoff-packet-v1` -> `veronica-handoff-packet-v1`）已于本验收文档同步修正。
+  - P3-2（`tools/witness_go/main.go` 顶部注释补齐 2 个新子命令）与 P3-3（`main_test.go` 补齐 `validateEmbeddedA2Docker` 篡改与 checklist 附着标志失配单测）转入 **CT683** 方向 3 零 P3 封板切片统一闭环。
+- **成熟度诚实边界**：本切片仅交付 AP00 跨语言离线验真 Witness，不构成正式 Gate 签发或 `ProductionApproval`。

@@ -4,7 +4,7 @@
 
 **总目标进行中**。交付可复现构建、可运行、可部署、可验收的 Veronica 平台。
 当前里程碑为 accepted r36 的全域 C2 原子追溯和 C3 强制机器关系。
-最近更新：2026-12-14 19:33 Asia/Shanghai。已完成 [CT681](plans/CT681_GO_SECOND_LANGUAGE_KERNEL_WITNESS.md) 验收并按授权合入 `main`（承接已合入 `main` `719eec93` 的 CT680：交付零外部依赖纯 Go 标准库第二语言独立 Kernel Witness `tools/witness_go/`，跨语言逐字节复算与离线验真工单 17 库 / 模块 B08 / Agent 3 库三类防篡改审计快照并接入 CI `go-witness` job，Go **4/4 PASS** + 双版 Python 跨语言 **2/2 OK**，独立终审 **`0/0/0`**，全仓零遗留 P3）。下一步自动推进 **CT682**（扩展 Go Witness 覆盖 C7 & 依赖锁审签提交包 `veronica-gate-submission-bundle-v1` 与跨 OS 移交包 `veronica-ap00-handoff-packet-v1`，并用独立 Go 二进制实机离线复验新加坡 Linux `arm64` 真实审签包）。
+最近更新：2026-12-14 19:38 Asia/Shanghai。已完成 [CT682](plans/CT682_GO_WITNESS_GATE_SUBMISSION_AND_HANDOFF.md) 验收并按授权合入 `main`（承接已合入 `main` `e292a009` 的 CT681：扩展零外部依赖 Go Witness 覆盖 `verify-gate-submission` 与 `verify-handoff-packet` 全部 5 类 Veronica 防篡改契约，Go **5/5 PASS** + 双版 Python 跨语言 **2/2 OK**，并跨 OS + 跨语言离线复验新加坡 Linux `arm64` 实机移交包与 C7 审签包全部 `verified: true`，独立首审 **P1=0, P2=0, P3=3**，P3-1 已闭环）。下一步自动推进 **CT683**（关闭 CT682 剩余 2 项 P3、同步 `docs/DEPLOYMENT_PROTOTYPE.md` Go Witness 用法并完成方向 3 零 P3 封板）。
 状态以各切片的提交与验收为准，分支推送后可在 GitHub 查看。每次切片验收时同步本表和下方切片入口。
 
 | 状态 | 阶段或交付物 | 已有证据 | 下一验收点 |
@@ -12,7 +12,7 @@
 | 已完成 | Blueprint r36 | 完整包含 15 个规范成员、60 项有效 ADR，接受记录已核定。 | 以该 [accepted 输入](plans/contract_foundation/R36_BLUEPRINT_ACCEPTANCE.md) 锁定下游组合。 |
 | 已完成 | C1 Contract 输入选择 | 声明面、r36 输入和 110 项候选处置已核定。 | 将候选按适用语义推进到实现、归并和发行。[声明面](plans/contract_foundation/CONTRACT_DECLARATION.md) · [候选处置](plans/contract_foundation/CANDIDATE_DISPOSITION.md) |
 | 已完成 | 原父登记 | 8,600/8,600 原父已有处置及 C3 矩阵行。69 个原矩阵切片已接受。原父仍为 `open`，原案例为 `not_executed`。 | 按每行实际覆盖等级推进补证和验收。[原子追溯基线](plans/contract_foundation/ATOMIC_TRACE.md) |
-| 已完成 | 最近验收切片 | CT681（已按授权合入 `main`，承接 CT680）交付零外部依赖纯 Go 标准库第二语言独立 Kernel Witness `tools/witness_go/` 并接入 CI `go-witness` job，跨语言逐字节验真工单/模块/Agent 三类防篡改审计快照（Go **4/4** + 双版 Python **2/2**），独立终审 **`0/0/0`**（全仓零遗留 P3）。 | 自动推进 CT682（扩展 Go Witness 离线验真 C7 审签提交包与三报告移交包，并跨语言实机复验新加坡 Linux `arm64` 审签包）。[CT681](plans/CT681_GO_SECOND_LANGUAGE_KERNEL_WITNESS.md) · [Go Witness](tools/witness_go/main.go) |
+| 已完成 | 最近验收切片 | CT682（已按授权合入 `main`，承接 CT681）扩展 Go Witness 覆盖 `verify-gate-submission` 与 `verify-handoff-packet` 全 5 类契约（Go **5/5** + 双版 Python **2/2**），并跨 OS+跨语言离线复验新加坡 Linux `arm64` 实机移交包与审签包全绿，独立首审 **P1=0, P2=0, P3=3**（P3-1 已闭环）。 | 自动推进 CT683（关闭剩余 2 项 P3、同步手册并完成方向 3 零 P3 封板）。[CT682](plans/CT682_GO_WITNESS_GATE_SUBMISSION_AND_HANDOFF.md) · [Go Witness](tools/witness_go/main.go) |
 | 已完成 | 独立审查问题修复（P1/P2 归零） | CT564–CT568 全部验收并推送（关闭 F-03、F-04、F-05 全量、F-06、F-08、F-09、F-10、F-11；原 F-01/F-02/F-07 实证为刻意契约；F-12 结构重构债记入 C4 归并跟踪）。 | 保持回归基线稳定，正式推进新切片 CT569（BP04 受保护发布与 BP02 消费）。 |
 | 正在做 | C2 全域原子追溯 | CT576 已完成 15 成员 8,113 非空行 / 60 ADR 全量机器双向复算、125 条差集清零（0 未路由）与 5 项 R1→R2 传递影响核验。 | 保留 8,600 原父 `open` 口径，待 G7/G8 剩余边与 C4/C5 契约闭包收敛后共同关闭 U2。[C2 全域收口报告](plans/contract_foundation/R36_C2_FULL_DOMAIN_CLOSEOUT_AUDIT.md) |
 | 正在做 | C3 强制机器关系 | 已完成 CT569（BP04 发布与 BP02 消费）及阶段 A 全部 5 片：CT571（F01 执行生命周期）、CT572（F04 技术用量/Budget/Settlement）、CT573（F07 资源清理）、CT574（BP03 两级 Grant）、CT575（Artifact 扫描与资格）；首个业务闭环 4 项高危 C3 空白（G1/G3/G5/G6）已全部关闭。 | 进入阶段 B（C2 全域双向收口、G7/G8 剩余边）与阶段 C（C4 统一 Python 基线、共享 SQLite 层与 110 候选归并）。[来源接口](plans/contract_foundation/SOURCE_INPUTS.md) |

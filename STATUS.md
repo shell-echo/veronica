@@ -4,7 +4,7 @@
 
 **总目标进行中**。交付可复现构建、可运行、可部署、可验收的 Veronica 平台。
 当前里程碑为 accepted r36 的全域 C2 原子追溯和 C3 强制机器关系。
-最近更新：2026-12-14 17:36 Asia/Shanghai。已完成 [CT672](plans/CT672_SERVE_ASGI_CLI_AND_ED25519_KEYRING.md) 验收并按授权合入 `main`（承接已合入 `main` `2457cb1b` 的 CT671：新增 `veronica serve-asgi` CLI、防符号链接 Ed25519 公钥环加载器与 `SIGTERM` 退出码 `0` 优雅关闭，三环境全绿，独立首审 **`0/0/0`**，全仓零遗留 P3）。下一步自动推进 **CT673**（只读方案 A2 容器镜像 `Dockerfile.a2`、`compose.a2.yaml` 与本机 Docker 实跑 `uvicorn` + Ed25519 容器验真）。
+最近更新：2026-12-14 17:44 Asia/Shanghai。已完成 [CT673](plans/CT673_A2_READONLY_DOCKER_IMAGE_AND_VERIFY.md) 验收并按授权合入 `main`（承接已合入 `main` `b1aae755` 的 CT672：交付多阶段 SHA256 验签只读非 root 容器镜像 `Dockerfile.a2`、BuildKit `Dockerfile.a2.dockerignore` 与 `compose.a2.yaml`，在本机 Docker 以 `--read-only --cap-drop=ALL --security-opt=no-new-privileges` 实跑通过真实 `uvicorn 0.56.0` + Ed25519 全链验真，独立终审 **`0/0/0`**，全仓零遗留 P3）。至此方案 A2 全栈与容器运维封装（CT664–CT673）已 100% 零 P3 封板；剩余唯一阻塞为 **D2（正式 C7 `ContractArtifactGate` 独立目标评估环境与签发路径）**。
 状态以各切片的提交与验收为准，分支推送后可在 GitHub 查看。每次切片验收时同步本表和下方切片入口。
 
 | 状态 | 阶段或交付物 | 已有证据 | 下一验收点 |
@@ -12,7 +12,7 @@
 | 已完成 | Blueprint r36 | 完整包含 15 个规范成员、60 项有效 ADR，接受记录已核定。 | 以该 [accepted 输入](plans/contract_foundation/R36_BLUEPRINT_ACCEPTANCE.md) 锁定下游组合。 |
 | 已完成 | C1 Contract 输入选择 | 声明面、r36 输入和 110 项候选处置已核定。 | 将候选按适用语义推进到实现、归并和发行。[声明面](plans/contract_foundation/CONTRACT_DECLARATION.md) · [候选处置](plans/contract_foundation/CANDIDATE_DISPOSITION.md) |
 | 已完成 | 原父登记 | 8,600/8,600 原父已有处置及 C3 矩阵行。69 个原矩阵切片已接受。原父仍为 `open`，原案例为 `not_executed`。 | 按每行实际覆盖等级推进补证和验收。[原子追溯基线](plans/contract_foundation/ATOMIC_TRACE.md) |
-| 已完成 | 最近验收切片 | CT672（已按授权合入 `main`，承接 CT671）交付 `veronica serve-asgi` CLI、Ed25519 公钥环加载器与 `SIGTERM` 优雅退出码 `0`，三环境全绿，独立首审 **`0/0/0`**（全仓零遗留 P3）。 | 推进 CT673（只读 `Dockerfile.a2`、`compose.a2.yaml` 与本机 Docker 实跑 `uvicorn` + Ed25519 验真）。[CT672](plans/CT672_SERVE_ASGI_CLI_AND_ED25519_KEYRING.md) · [ASGI 入口](src/veronica/adapters/http_boundary.py) |
+| 已完成 | 最近验收切片 | CT673（已按授权合入 `main`，承接 CT672）交付多阶段 SHA256 验签只读 `Dockerfile.a2`、`Dockerfile.a2.dockerignore` 与 `compose.a2.yaml`，本机 Docker 实跑 `--read-only` `uvicorn` + Ed25519 全链通过，独立终审 **`0/0/0`**（全仓零遗留 P3）。 | 方案 A2 运维封装已全部收口，现仅待仓库所有者确认 **D2（正式 C7 独立目标评估环境与签发路径）**。[CT673](plans/CT673_A2_READONLY_DOCKER_IMAGE_AND_VERIFY.md) · [Dockerfile.a2](Dockerfile.a2) · [compose.a2.yaml](compose.a2.yaml) |
 | 已完成 | 独立审查问题修复（P1/P2 归零） | CT564–CT568 全部验收并推送（关闭 F-03、F-04、F-05 全量、F-06、F-08、F-09、F-10、F-11；原 F-01/F-02/F-07 实证为刻意契约；F-12 结构重构债记入 C4 归并跟踪）。 | 保持回归基线稳定，正式推进新切片 CT569（BP04 受保护发布与 BP02 消费）。 |
 | 正在做 | C2 全域原子追溯 | CT576 已完成 15 成员 8,113 非空行 / 60 ADR 全量机器双向复算、125 条差集清零（0 未路由）与 5 项 R1→R2 传递影响核验。 | 保留 8,600 原父 `open` 口径，待 G7/G8 剩余边与 C4/C5 契约闭包收敛后共同关闭 U2。[C2 全域收口报告](plans/contract_foundation/R36_C2_FULL_DOMAIN_CLOSEOUT_AUDIT.md) |
 | 正在做 | C3 强制机器关系 | 已完成 CT569（BP04 发布与 BP02 消费）及阶段 A 全部 5 片：CT571（F01 执行生命周期）、CT572（F04 技术用量/Budget/Settlement）、CT573（F07 资源清理）、CT574（BP03 两级 Grant）、CT575（Artifact 扫描与资格）；首个业务闭环 4 项高危 C3 空白（G1/G3/G5/G6）已全部关闭。 | 进入阶段 B（C2 全域双向收口、G7/G8 剩余边）与阶段 C（C4 统一 Python 基线、共享 SQLite 层与 110 候选归并）。[来源接口](plans/contract_foundation/SOURCE_INPUTS.md) |

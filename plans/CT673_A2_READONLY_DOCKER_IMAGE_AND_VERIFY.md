@@ -1,6 +1,6 @@
 # CT673 方案 A2 只读容器镜像（`Dockerfile.a2`）、`compose.a2.yaml` 与本机 Docker 实跑 `uvicorn` + Ed25519 验真
 
-- **状态**：`in_progress`
+- **状态**：`accepted`
 - **阶段**：阶段 AP00 / 方案 A2 容器化运维封装（基于 `tools/runtime/requirements.a2.lock.json` 多阶段 SHA256 验签离线构建只读非 root 容器镜像，并在本机 Docker 实跑 `uvicorn` + Ed25519 端到端验真；非正式 Gate 声明）
 - **基线**：`b1aae755`（`main`，CT672 已合入，全仓零遗留 P3）
 - **分支**：`codex/ct673-a2-readonly-docker-image-and-verify`
@@ -47,4 +47,9 @@
 
 ## 偏差与剩余风险
 
-- 待执行与独立审查后如实记录。
+- 无偏差；全部改动严格落在白名单内，`Dockerfile`、`compose.multitenant.yaml`、`pyproject.toml` 与根 `.dockerignore` 均零变动。
+- **验证与审查结论**：
+  - 本机 Docker 实机构建 `Dockerfile.a2`（Stage 1 按 SHA256 验签安装 13/13 `linux/arm64` 锁定 wheel 并卸载运行时 `pip`，Stage 2 非 root `veronica`），并以 `--read-only --cap-drop=ALL --security-opt=no-new-privileges` 启动容器实证 `uvicorn 0.56.0` + `cryptography 51.0.1` Ed25519 全链（`/health`、`401`/`200`/`413`、工单 `/audit`、受治理模块 `admit`/`invoke`/`/modules/audit` 离线验真与只读 `/tmp` 拦截，`LIVE_DOCKER_A2_READONLY_ED25519_VERIFIED_OK`）。
+  - 独立审查首审检出 1 P1（根 `.dockerignore` 变更影响 `container_verifier.py`），于提交 `8c69c327` 恢复根 `.dockerignore` 原样并改用 BuildKit 独立 `Dockerfile.a2.dockerignore` 闭环；双版 `test_container_verifier` + `test_handoff_packet` + `test_a2_live_uvicorn_ed25519`（**12/12 OK**）、隔离 A2（**5/5 OK**）与实机 `docker build -f Dockerfile.a2` 全绿，独立终审 **PASS（`P1: 0, P2: 0, P3: 0`）**。
+- **剩余风险与诚实边界**：
+  - 全部正式 Gate（C7 `ContractArtifactGate`、`ApplicationDependencyLockGate`、`PlatformIntegrationGate`、`ModuleAdmissionGate`、`DeploymentQualificationGate`、`ProductionApproval`）仍保持 `not_executed`；剩余唯一待仓库所有者拍板项为 **D2（正式 C7 独立目标评估环境与签发路径）**。

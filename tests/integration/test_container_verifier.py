@@ -77,6 +77,14 @@ class TestContainerVerifier(unittest.TestCase):
             with self.assertRaisesRegex(ValueError, 'container-contract-dockerfile-forbidden-pip-install'):
                 validate_container_packaging_contracts(root)
 
+        # 1b. Missing COPY modules /app/modules in Dockerfile (CT653)
+        with tempfile.TemporaryDirectory() as tmp:
+            root = _stage_copy(Path(tmp))
+            df = (root / 'Dockerfile').read_text(encoding='utf-8').replace('COPY modules /app/modules\n', '')
+            (root / 'Dockerfile').write_text(df, encoding='utf-8')
+            with self.assertRaisesRegex(ValueError, 'container-contract-dockerfile-missing:COPY modules /app/modules'):
+                validate_container_packaging_contracts(root)
+
         # 2. Writable /app in Dockerfile
         with tempfile.TemporaryDirectory() as tmp:
             root = _stage_copy(Path(tmp))

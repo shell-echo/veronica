@@ -1,5 +1,8 @@
 # 实施切片计划索引
 
+[CT667 `src/veronica/adapters/` 严格隔离层、签名端口抽象与原生 ASGI 3.0 协议桥接](CT667_ADAPTERS_ASGI_ISOLATION_SEAM.md)
+`in_progress`（阶段 AP00/方案 A2→建立 `src/veronica/adapters/` 严格隔离层与原生纯 stdlib ASGI 3.0 多租户协议桥接，零私有框架对象泄漏，非正式 Gate 声明）。
+
 [CT666 方案 A2 拍板登记与三平台完整传递依赖候选锁（`tools/runtime/requirements.a2.lock.json`）及校验器](CT666_A2_TRIPLATFORM_CANDIDATE_LOCK.md)
 `accepted`（阶段 D/AP00 准备→登记所有者 D1=A2、D3=三平台拍板，生成 CPython 3.13 三平台完整传递依赖候选锁并扩展依赖锁预检器，非正式 Gate 声明）。登记 `D1=A2` / `D3=三平台全覆盖` 拍板决定，生成 13 个直接+传递包（零 GPL/LGPL、三平台全覆盖）候选锁 `tools/runtime/requirements.a2.lock.json`，扩展 `verify_runtime_candidate_lock` 与 `--runtime-lock` CLI 校验，双版 Python **7/7 OK** + 跨版本摘要逐字节一致，独立首审 **`0/0/0`**（全仓零遗留 P3）。
 

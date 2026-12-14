@@ -1,0 +1,254 @@
+"""Integration tests for CT667 strict Adapter boundary and pure-stdlib ASGI 3.0 bridge."""
+
+from __future__ import annotations
+
+import asyncio
+import json
+from pathlib import Path
+import tempfile
+import unittest
+
+from veronica.adapters import (
+    HmacSignatureAdapter,
+    HttpAdapterRequest,
+    MultiTenantAsgiAdapter,
+    SignatureVerifierPort,
+)
+from veronica.multi_process_topology import InterserviceAuthVerifier, sign_interservice_headers
+from veronica.tenant_runtime import (
+    MultiTenantPlatformRuntime,
+    verify_audit_snapshot,
+    verify_module_audit_snapshot,
+)
+
+
+REPO_ROOT = Path(__file__).resolve().parents[2]
+
+
+async def _asgi_call(
+    app: MultiTenantAsgiAdapter,
+    method: str,
+    path: str,
+    *,
+    headers: dict = None,
+    body_chunks: list = None,
+    query_string: bytes = b'',
+) -> tuple:
+    raw_headers = [
+        (k.lower().encode('latin-1'), v.encode('latin-1'))
+        for k, v in (headers or {}).items()
+    ]
+    chunks = list(body_chunks) if body_chunks is not None else [b'']
+    idx = 0
+
+    async def receive():
+        nonlocal idx
+        if idx < len(chunks):
+            chunk = chunks[idx]
+            idx += 1
+            return {'type': 'http.request', 'body': chunk, 'more_body': idx < len(chunks)}
+        return {'type': 'http.request', 'body': b'', 'more_body': False}
+
+    sent = []
+
+    async def send(event):
+        sent.append(event)
+
+    scope = {
+        'type': 'http',
+        'asgi': {'version': '3.0'},
+        'http_version': '1.1',
+        'method': method,
+        'path': path,
+        'query_string': query_string,
+        'headers': raw_headers,
+    }
+    await app(scope, receive, send)
+    start = next(e for e in sent if e['type'] == 'http.response.start')
+    body = b''.join(e.get('body', b'') for e in sent if e['type'] == 'http.response.body')
+    return start['status'], json.loads(body.decode('utf-8'))
+
+
+async def _asgi_lifespan(app: MultiTenantAsgiAdapter) -> list:
+    events = iter([{'type': 'lifespan.startup'}, {'type': 'lifespan.shutdown'}])
+    sent = []
+
+    async def receive():
+        return next(events)
+
+    async def send(event):
+        sent.append(event)
+
+    await app({'type': 'lifespan', 'asgi': {'version': '3.0'}}, receive, send)
+    return sent
+
+
+class TestMultiTenantAsgiAdapter(unittest.TestCase):
+    def _signed_headers(
+        self,
+        secret: str,
+        method: str,
+        path: str,
+        body: bytes = b'',
+        *,
+        tenant_id: str = None,
+        principal_id: str = None,
+    ) -> dict:
+        hdrs = {}
+        extra = ()
+        if tenant_id is not None and principal_id is not None:
+            hdrs['X-Veronica-Tenant-Id'] = tenant_id
+            hdrs['X-Veronica-Principal-Id'] = principal_id
+            extra = ('X-Veronica-Tenant-Id', 'X-Veronica-Principal-Id')
+        sig_hdrs = sign_interservice_headers(
+            secret,
+            method,
+            path,
+            body,
+            extra_headers={k: hdrs[k] for k in extra},
+        )
+        hdrs.update(sig_hdrs)
+        return hdrs
+
+    def test_asgi_full_multitenant_workorder_modules_hmac_and_lifespan(self) -> None:
+        secret = 'ct667-asgi-test-secret-0123456789abcdef'
+        with tempfile.TemporaryDirectory() as td:
+            rt = MultiTenantPlatformRuntime(Path(td), modules_root=REPO_ROOT / 'modules')
+            verifier = HmacSignatureAdapter(InterserviceAuthVerifier(secret))
+            self.assertIsInstance(verifier, SignatureVerifierPort)
+            app = MultiTenantAsgiAdapter(rt, signature_verifier=verifier)
+
+            # 1. Health + method-not-allowed + unsupported scope.
+            st, body = asyncio.run(_asgi_call(app, 'GET', '/health'))
+            self.assertEqual(st, 200)
+            self.assertEqual(body['status'], 'ok')
+
+            st, body = asyncio.run(_asgi_call(app, 'DELETE', '/health'))
+            self.assertEqual(st, 405)
+            self.assertEqual(body['error'], 'method-not-allowed')
+
+            with self.assertRaisesRegex(ValueError, 'asgi-unsupported-scope-type:websocket'):
+                asyncio.run(app({'type': 'websocket'}, None, None))
+
+            # 2. /metrics requires HMAC when verifier configured.
+            st, _ = asyncio.run(_asgi_call(app, 'GET', '/metrics'))
+            self.assertEqual(st, 401)
+
+            m_hdrs = self._signed_headers(secret, 'GET', '/metrics')
+            st, m_body = asyncio.run(_asgi_call(app, 'GET', '/metrics', headers=m_hdrs))
+            self.assertEqual(st, 200)
+            self.assertTrue(m_body['hmac_required'])
+            self.assertEqual(m_body['work_order_runs_total'], 0)
+            # Replaying the exact same HMAC nonce must fail with 401.
+            st, _ = asyncio.run(_asgi_call(app, 'GET', '/metrics', headers=m_hdrs))
+            self.assertEqual(st, 401)
+
+            # 3. Run workorder + cross-tenant 403 + /audit offline verify.
+            wo_path = '/v1/tenants/tenant-alpha/workorders/wo-asgi-1/run'
+            h_run = self._signed_headers(secret, 'POST', wo_path, b'', tenant_id='tenant-alpha', principal_id='principal-a')
+            st, run_res = asyncio.run(_asgi_call(app, 'POST', wo_path, headers=h_run))
+            self.assertEqual(st, 200)
+            self.assertEqual(run_res['tenant_id'], 'tenant-alpha')
+
+            audit_path = '/v1/tenants/tenant-alpha/workorders/wo-asgi-1/audit'
+            h_cross = self._signed_headers(secret, 'GET', audit_path, b'', tenant_id='tenant-beta', principal_id='principal-b')
+            st, _ = asyncio.run(_asgi_call(app, 'GET', audit_path, headers=h_cross))
+            self.assertEqual(st, 403)
+
+            h_audit = self._signed_headers(secret, 'GET', audit_path, b'', tenant_id='tenant-alpha', principal_id='principal-a')
+            st, snap = asyncio.run(_asgi_call(app, 'GET', audit_path, headers=h_audit))
+            self.assertEqual(st, 200)
+            verified_wo = verify_audit_snapshot(snap)
+            self.assertTrue(verified_wo['verified'])
+
+            # 4. Governed module lifecycle + /modules/audit offline verify.
+            admit_path = '/v1/tenants/tenant-alpha/modules/echo_governed_module/admit'
+            h_admit = self._signed_headers(secret, 'POST', admit_path, b'', tenant_id='tenant-alpha', principal_id='principal-a')
+            st, admit_res = asyncio.run(_asgi_call(app, 'POST', admit_path, headers=h_admit))
+            self.assertEqual(st, 200)
+            self.assertEqual(admit_res['state'], 'active')
+
+            inv_path = '/v1/tenants/tenant-alpha/modules/echo_governed_module/invoke'
+            inv_body = json.dumps({'message': 'hello-asgi'}).encode('utf-8')
+            h_inv = self._signed_headers(secret, 'POST', inv_path, inv_body, tenant_id='tenant-alpha', principal_id='principal-a')
+            st, inv_res = asyncio.run(_asgi_call(app, 'POST', inv_path, headers=h_inv, body_chunks=[inv_body[:6], inv_body[6:]]))
+            self.assertEqual(st, 200)
+            self.assertEqual(inv_res['result']['echo'], 'hello-asgi')
+
+            mod_audit_path = '/v1/tenants/tenant-alpha/modules/audit'
+            h_ma = self._signed_headers(secret, 'GET', mod_audit_path, b'', tenant_id='tenant-alpha', principal_id='principal-a')
+            st, ma_snap = asyncio.run(_asgi_call(app, 'GET', mod_audit_path, headers=h_ma))
+            self.assertEqual(st, 200)
+            self.assertTrue(verify_module_audit_snapshot(ma_snap)['verified'])
+
+            dep_path = '/v1/tenants/tenant-alpha/modules/echo_governed_module/deprecate'
+            h_dep = self._signed_headers(secret, 'POST', dep_path, b'', tenant_id='tenant-alpha', principal_id='principal-a')
+            st, dep_res = asyncio.run(_asgi_call(app, 'POST', dep_path, headers=h_dep))
+            self.assertEqual(st, 200)
+            self.assertEqual(dep_res['state'], 'deprecated')
+
+            rev_path = '/v1/tenants/tenant-alpha/modules/echo_governed_module/revoke'
+            h_rev = self._signed_headers(secret, 'POST', rev_path, b'', tenant_id='tenant-alpha', principal_id='principal-a')
+            st, rev_res = asyncio.run(_asgi_call(app, 'POST', rev_path, headers=h_rev))
+            self.assertEqual(st, 200)
+            self.assertEqual(rev_res['state'], 'revoked')
+
+            # 5. Metrics reflect workorder run, module invocation, and 2 audit snapshots.
+            m2_hdrs = self._signed_headers(secret, 'GET', '/metrics')
+            st, m2 = asyncio.run(_asgi_call(app, 'GET', '/metrics', headers=m2_hdrs))
+            self.assertEqual(st, 200)
+            self.assertEqual(m2['work_order_runs_total'], 1)
+            self.assertEqual(m2['module_invocations_total'], 1)
+            self.assertEqual(m2['audit_snapshots_total'], 2)
+
+            # 6. Lifespan startup & shutdown cleanly closes runtime.
+            ls = asyncio.run(_asgi_lifespan(app))
+            self.assertEqual([e['type'] for e in ls], ['lifespan.startup.complete', 'lifespan.shutdown.complete'])
+
+    def test_asgi_413_body_limit_and_malformed_json_guards(self) -> None:
+        with tempfile.TemporaryDirectory() as td:
+            rt = MultiTenantPlatformRuntime(Path(td), modules_root=REPO_ROOT / 'modules')
+            try:
+                app = MultiTenantAsgiAdapter(rt, max_body_bytes=32)
+
+                # Chunked body exceeding max_body_bytes returns 413 immediately.
+                st, body = asyncio.run(
+                    _asgi_call(
+                        app,
+                        'POST',
+                        '/v1/tenants/tenant-alpha/modules/echo_governed_module/invoke',
+                        headers={'X-Veronica-Tenant-Id': 'tenant-alpha', 'X-Veronica-Principal-Id': 'principal-a'},
+                        body_chunks=[b'a' * 20, b'b' * 20],
+                    )
+                )
+                self.assertEqual(st, 413)
+                self.assertEqual(body['error'], 'request-body-too-large')
+
+                # Direct sync DTO dispatch also enforces 413 and JSON object validation.
+                resp_413 = app.handle_request(
+                    HttpAdapterRequest(
+                        method='POST',
+                        path='/v1/tenants/tenant-alpha/modules/echo_governed_module/invoke',
+                        body=b'x' * 33,
+                    )
+                )
+                self.assertEqual(resp_413.status_code, 413)
+
+                resp_arr = app.handle_request(
+                    HttpAdapterRequest(
+                        method='POST',
+                        path='/v1/tenants/tenant-alpha/modules/echo_governed_module/invoke',
+                        body=b'[1, 2, 3]',
+                    )
+                )
+                self.assertEqual(resp_arr.status_code, 400)
+                self.assertEqual(json.loads(resp_arr.body.decode('utf-8'))['error'], 'json-body-must-be-object')
+
+                with self.assertRaisesRegex(ValueError, 'asgi-invalid-max-body-bytes'):
+                    MultiTenantAsgiAdapter(rt, max_body_bytes=0)
+            finally:
+                rt.close()
+
+
+if __name__ == '__main__':
+    unittest.main()

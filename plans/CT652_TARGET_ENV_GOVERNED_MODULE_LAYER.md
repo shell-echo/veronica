@@ -1,6 +1,6 @@
 # CT652 目标环境五层证据链接入受治理多模块生命周期与全量双版回归封板
 
-`in_progress`（阶段 D/AP00/Modules→目标环境一体化证据采集器与移交包升级至五层、接入受治理多模块依赖闭包与吊销联动实证并执行全量双版回归，非正式 Module Admission Gate、ContractArtifactGate、Kernel Freeze 或生产批准声明）。承接已合入 `main`（`761f16f1`）的 [CT651](CT651_MULTITENANT_GOVERNED_MODULE_ENDPOINT.md)，将 `verify_module_lifecycle_prototype` 升级覆盖双模块依赖闭包与下游吊销联动阻断，并作为第五层接入 `target_env_runner.py` 与 `handoff_packet.py` 密码学绑定，最后执行 CPython `3.9.6` 与 `3.13.16` 全 12 套集成套件 + 5 套核心契约套件双版全量回归。
+`accepted`（阶段 D/AP00/Modules→目标环境一体化证据采集器与移交包升级至五层、接入受治理多模块依赖闭包与吊销联动实证并执行全量双版回归，非正式 Module Admission Gate、ContractArtifactGate、Kernel Freeze 或生产批准声明）。承接已合入 `main`（`761f16f1`）的 [CT651](CT651_MULTITENANT_GOVERNED_MODULE_ENDPOINT.md)，将 `verify_module_lifecycle_prototype` 升级覆盖双模块依赖闭包与下游吊销联动阻断，并作为第五层接入 `target_env_runner.py` 与 `handoff_packet.py` 密码学绑定，最后执行 CPython `3.9.6` 与 `3.13.16` 全 12 套集成套件 + 5 套核心契约套件双版全量回归。
 
 ## 范围与权威
 
@@ -35,7 +35,13 @@
 
 ## 验证结果与独立审查
 
-- 待执行。
+- **Python 3.9.6**：
+  - 5 套核心契约单测：**19/19 OK**（`25.012s`）；
+  - 全 12 套集成套件（`tests/integration/test_*.py`）：**46/46 OK**（`47.511s`）；`git diff --check` 通过。
+- **Python 3.13.16**：
+  - 5 套核心契约单测：**19/19 OK**（`18.040s`）；
+  - 全 12 套集成套件（`tests/integration/test_*.py`）：**46/46 OK**（`48.643s`），跨版本 `module_lifecycle_report_digest`（`sha256:fb2d86b8...`）、`manifest_digest`（`sha256:38e9a503...`）与 `observation_digest`（`sha256:8839bd60...`）逐字节一致。
+- **独立只读审查**（候选提交 `144846ce73139c8d1e6fb03d297592a7045dead2`，基线 `761f16f1781fe675517d7ea1dc83f5273f14b2e2`）：**`P1: 0, P2: 0, P3: 0`**（APPROVE，全仓零遗留 P3）。
 
 ## 偏差与剩余风险
 

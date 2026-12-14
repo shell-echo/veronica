@@ -1,7 +1,7 @@
 # 实施切片计划索引
 
 [CT652 目标环境五层证据链接入受治理多模块生命周期与全量双版回归封板](CT652_TARGET_ENV_GOVERNED_MODULE_LAYER.md)
-`in_progress`（阶段 D/AP00/Modules→目标环境证据采集器与移交包升级五层并完成全量双版回归，非正式 Gate 声明）。将 `verify_module_lifecycle_prototype` 扩展覆盖双模块依赖闭包与吊销联动阻断并作为第五层绑定进 `target_env_runner.py` 与 `handoff_packet.py`，执行全 12 套集成 + 5 套核心双版全量回归。
+`accepted`（阶段 D/AP00/Modules→目标环境证据采集器与移交包升级五层并完成全量双版回归，非正式 Gate 声明）。将 `verify_module_lifecycle_prototype` 扩展覆盖双模块依赖闭包与吊销联动阻断并作为第五层绑定进 `target_env_runner.py` 与 `handoff_packet.py`，完成双版全量回归（核心 **19/19 OK** + 全 12 套集成 **46/46 OK**，跨版本摘要逐字节一致）；独立首审 **`0/0/0`**（全仓零遗留 P3）。
 
 [CT651 多租户 HTTP 运行时集成受治理模块调用端点（`POST /v1/tenants/<t>/modules/<m>/{admit,invoke,revoke}`）](CT651_MULTITENANT_GOVERNED_MODULE_ENDPOINT.md)
 `accepted`（阶段 AP00/Modules→多租户 HTTP 运行时接入 B08 受治理模块生命周期与跨租户隔离实证，非正式 Gate 声明）。将 `GovernedModuleHost` 按租户物理隔离目录集成至 `MultiTenantPlatformRuntime` 与 `serve-multitenant`，新增受 `--require-hmac` + 租户/主体头签名绑定的模块准入/调用/吊销端点（含每租户操作锁、持久化单调逻辑时钟与损坏 `500` 保护），实证跨租户隔离、多模块依赖闭包与吊销联动阻断及冷启恢复；双版 Python 15/15 全绿，独立终审 **`0/0/0`**（全仓零遗留 P3）。

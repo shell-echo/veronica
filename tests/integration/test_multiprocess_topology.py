@@ -55,6 +55,7 @@ class MultiprocessOwnerTopologyTest(unittest.TestCase):
             self.assertTrue(report['auth_guards_verified']['tampered_rejected_401'])
             self.assertTrue(report['auth_guards_verified']['nonce_replay_rejected_401'])
             self.assertTrue(report['bp01_sigkill_isolated_recovery_verified'])
+            self.assertEqual(report['stateful_roles_sigkill_recovery_verified'], ['bp01', 'bp03', 'bp02', 'bp04'])
             for flag in (
                 'formal_contract_gate_passed',
                 'application_dependency_lock_passed',

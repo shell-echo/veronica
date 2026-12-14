@@ -1,6 +1,6 @@
 # CT668 CI 接入依赖锁基线与 ASGI 隔离层测试及全 14 套集成 / 5 套核心双版全量回归封板
 
-- **状态**：`in_progress`
+- **状态**：`accepted`
 - **阶段**：阶段 D / AP00 / 方案 A2 工程封板（CI 双版流水线补全 + 全 14 套集成 / 5 套核心 + 无 `.git` 复现 + 依赖锁预检双版回归，非正式 Gate 声明）
 - **基线**：`b2eeb867`（`main`，CT667 已合入，全仓零遗留 P3）
 - **分支**：`codex/ct668-ci-lock-baseline-and-full-regression`
@@ -46,4 +46,10 @@
 
 ## 偏差与剩余风险
 
-- 待执行与独立审查后如实记录。
+- 无偏差；全部改动严格落在白名单内。
+- **验证与审查结论**：
+  - Apple CPython `3.9.6` & CPython `3.13.16` 双版全量回归通过：5 套核心 **19/19 OK** + 全 14 套集成 **58/58 OK** + `veronica verify-reproducible`（`file_count = 467`，`source_tree_digest = sha256:2c63ffbe...`，`evidence_bundle_digest = sha256:9f5b303f...`）与 `veronica verify-lock-baseline --require-artifacts --runtime-lock tools/runtime/requirements.a2.lock.json`（`lock_baseline_digest = sha256:b58dbb40...`，`runtime_lock_summary_digest = sha256:8e2bdcb9...`）跨版本逐字节一致。
+  - `.github/workflows/veronica-ci.yml` YAML 语法与 14/14 集成套件全覆盖校验通过，`git diff --check` 零错误。
+  - 独立只读审查首审 **PASS（`P1: 0, P2: 0, P3: 0`）**。
+- **剩余风险与诚实边界**：
+  - 全部正式 Gate（C7 `ContractArtifactGate`、`ApplicationDependencyLockGate`、`PlatformIntegrationGate`、`ModuleAdmissionGate`、`DeploymentQualificationGate`、`ProductionApproval`）仍保持 `not_executed`；D2（正式 C7 独立目标评估环境与签发路径）待仓库所有者确认。

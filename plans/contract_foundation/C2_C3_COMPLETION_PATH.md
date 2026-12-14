@@ -1,5 +1,8 @@
 # C2/C3当前收口路径
 
+[CT668 CI 接入依赖锁基线与 ASGI 隔离层测试及全 14 套集成 / 5 套核心双版全量回归封板](../CT668_CI_LOCK_BASELINE_AND_FULL_REGRESSION.md)
+`accepted`（阶段 D/AP00/方案 A2→CI 双版流水线接入依赖锁基线预检、A2 三平台候选锁与 ASGI 隔离层测试并完成双版全量回归零 P3 封板，非正式 Gate 声明）。在已合入 `main`（`b2eeb867`）的 CT667 基础上更新 `.github/workflows/veronica-ci.yml`，纳入 `tests.integration.test_dependency_lock_verifier`、`tests.integration.test_asgi_adapter` 与 `veronica verify-lock-baseline --runtime-lock tools/runtime/requirements.a2.lock.json`（CI 安全不强制 `--require-artifacts`），并完成 Apple CPython `3.9.6` & CPython `3.13.16` 双版全量回归（5 套核心 **19/19 OK** + 全 14 套集成 **58/58 OK** + `verify-reproducible` `file_count = 467` 跨版本摘要逐字节一致 + `verify-lock-baseline --require-artifacts --runtime-lock` 跨版本摘要逐字节一致）；独立首审 **`0/0/0`**（全仓零遗留 P3）。
+
 [CT667 `src/veronica/adapters/` 严格隔离层、签名端口抽象与原生 ASGI 3.0 协议桥接](../CT667_ADAPTERS_ASGI_ISOLATION_SEAM.md)
 `accepted`（阶段 AP00/方案 A2→建立 `src/veronica/adapters/` 严格隔离层、签名端口抽象与原生纯 stdlib ASGI 3.0 多租户桥接，非正式 Gate 声明）。在已合入 `main`（`8dbec7b4`）的 CT666 基础上新增 `src/veronica/adapters/{__init__,signature_boundary,http_boundary}.py`，交付不可变归一化 `HttpAdapterRequest`/`HttpAdapterResponse`、`SignatureVerifierPort`/`HmacSignatureAdapter` 与纯 stdlib ASGI 3.0 `MultiTenantAsgiAdapter`（支持 `lifespan`、`413` 流式请求体上限、中途 `http.disconnect` 提前中止及与 `tenant_runtime.py` 完全对齐的 HMAC/跨租户隔离/受治理模块与 `/metrics` 计数，零私有框架对象泄漏）；双版 CPython `3.9.6` & `3.13.16` 均为 **2/2 OK**，独立终审 **`0/0/0`**（全仓零遗留 P3）。
 

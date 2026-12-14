@@ -1,5 +1,8 @@
 # C2/C3当前收口路径
 
+[CT686 零 PII Prometheus 指标导出与方案 A2 只读容器 Agent Tool-Calling / `SIGKILL` 实机验真](../CT686_PROMETHEUS_METRICS_AND_A2_CONTAINER_AGENT_VERIFY.md)
+`accepted`（阶段 AP00/方案 A2→在多租户 HTTP 与 ASGI 运行时新增零 PII 标准 Prometheus `0.0.4` 文本指标导出 `GET /metrics?format=prometheus` / `Accept: text/plain`，并在本机 Docker `--read-only` 实跑 `Dockerfile.a2` 验真 Ed25519 `/agent/tool-turns` + `SIGKILL` 恢复 + Go Witness 跨语言验真，非正式 Gate 声明）。在已合入 `main`（`50b9ca07`）的 CT685 基础上新增 `render_prometheus_metrics` 与 `HttpAdapterResponse.text_response`（保持默认 JSON 100% 兼容且强验签 `401`），三环境全绿（隔离 A2 **16/16 OK**），本机 Docker `29.9.2` `--read-only` 容器实测 `SIGKILL` 前后 `/agent/audit` 摘要一致并由独立 Go Witness 验真 `verified: true`，独立首审 **P1=0, P2=0, P3=2**（2 项低风险 P3 转入 CT687 清零）。
+
 [CT685 多租户 HTTP/ASGI 受治理 Agent Tool-Calling 端点、CLI、CT684 P3 清零与真实 DeepSeek + Go Witness 跨语言实跑封板](../CT685_MULTITENANT_AGENT_TOOL_TURNS_CLI_AND_LIVE_DEEPSEEK.md)
 `accepted`（阶段 AP00→关闭 CT684 全部 3 项低风险 P3，将 BP03 Grant + B08 Module 双重门控 `POST /v1/tenants/<t>/agent/tool-turns` 接入 `MultiTenantPlatformRuntime`、stdlib HTTP、`MultiTenantAsgiAdapter` 与 `veronica run-agent-tool-demo` CLI，同步部署手册并实跑真实 DeepSeek API 多轮调用 B08 `echo_governed_module` + 独立 Go Witness 跨语言双审计验真，非正式 Gate 声明）。在已合入 `main`（`e9af0733`）的 CT684 基础上，确保 `max_steps` 耗尽前置阻断零工具副作用、`req_digest` 条件纳入工具溯源并补齐累计超预算与 DTO 负向单测；三环境全绿（双版 `3.9.6`/`3.13.16` 16 项 + 隔离 A2 **14/14 OK**），实机 DeepSeek 2 轮调用 `echo_governed_module` 回复 `"VERONICA_DEEPSEEK_TOOL_OK"`（`1,045` tokens）且独立 Go Witness 验真 Agent/Module 双快照全绿、零密钥泄漏，独立首审 **`0/0/0`**（全仓零遗留 P3）。
 

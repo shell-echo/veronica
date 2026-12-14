@@ -1,6 +1,6 @@
 # CT686 零 PII Prometheus 指标导出与方案 A2 只读容器 Agent Tool-Calling / `SIGKILL` 实机验真
 
-- **状态**：`in_progress`
+- **状态**：`accepted`
 - **阶段**：阶段 AP00 / 方案 A2 可观测性与容器实测补齐（在多租户 HTTP 与 ASGI 运行时新增零 PII 标准 Prometheus 文本指标导出 `GET /metrics?format=prometheus` / `Accept: text/plain`，并在本机 Docker `--read-only` 实跑 `Dockerfile.a2` 容器验证 Ed25519 `/agent/tool-turns` + Prometheus + `SIGKILL` 冷启恢复 + Go Witness 跨语言验真；非正式 Gate 声明）
 - **基线**：`50b9ca07`（`main`，CT685 已合入，全仓零遗留 P3）
 - **分支**：`codex/ct686-prometheus-metrics-and-a2-container-agent-verify`
@@ -47,4 +47,11 @@
 
 ## 偏差与剩余风险
 
-- 待执行与独立审查后如实记录。
+- **验证记录**：
+  - Apple CPython `3.9.6` & `mise` CPython `3.13.16` 双版执行 `test_asgi_adapter`、`test_governed_agent_runner`、`test_a2_live_uvicorn_ed25519` 均为 **16 项 OK（3 项隔离 A2 预期跳过）**；隔离 A2 `tools/runtime/.venv` 执行 **16/16 OK（`3.33s`）**。
+  - 本机 Docker `29.9.2` 实机构建并运行 `Dockerfile.a2`（`--read-only --cap-drop=ALL --security-opt=no-new-privileges`），实测 Ed25519 签名的 `/agent/grants` → `/agent/tool-turns`（B08 `echo_governed_module`）→ `/metrics?format=prometheus`（零租户 PII）→ `SIGKILL` → 冷启后 `/agent/audit` 摘要（`sha256:5e70505f...`）逐字节一致并由独立 Go Witness 验真 `verified: true`。
+  - 未参与修改的独立只读审查者（`CT686 Independent Reviewer`）审查精确候选 commit `88a08bf44ad91ef43dab9306666cfe09abf6e1f2`，结论 **APPROVE（`P1=0, P2=0, P3=2`）**。
+- **剩余低风险 P3（统一转入 CT687 闭环清零）**：
+  1. 将 `test_asgi_adapter.py` 中 Prometheus 测试拆分为独立测试方法并补齐 ASGI `__call__`（`query_string=b'format=prometheus'`）校验。
+  2. 将 `gauge` 类型指标 `veronica_tenants_total` / `veronica_work_orders_total` 规范为 OpenMetrics 1.0 兼容的 `veronica_tenants_count` / `veronica_work_orders_count`。
+- **成熟度诚实边界**：本切片仅交付 AP00 方案 A2 可观测性与只读容器实测，不构成正式 Gate 签发或 `ProductionApproval`。

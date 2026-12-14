@@ -1,5 +1,8 @@
 # C2/C3当前收口路径
 
+[CT660 租户级受治理模块防篡改审计快照接口（`GET /v1/tenants/<t>/modules/audit`）与离线验真](../CT660_TENANT_MODULE_AUDIT_SNAPSHOT.md)
+`accepted`（阶段 AP00/Modules→多租户受治理模块可审计性与防篡改审计快照导出，非正式 Gate 声明）。在已合入 `main`（`f8c8fbb2`）的 CT659 基础上为 `MultiTenantPlatformRuntime` 与 `serve-multitenant` 新增受 `--require-hmac` + 主体头签名绑定保护的只读 `GET /v1/tenants/<tenant_id>/modules/audit` 端点（在 `_get_or_create_module_host` 冷启路径与热路径均前置拦截 `bp02_formal_admission.sqlite` 与 `module_admission_pointers.json` 符号链接防悬空逃逸建库，在每租户 `op_lock` 下原子绑定库/指针 SHA-256 与模块权威状态，产出 `veronica-ap00-module-audit-snapshot-v1`）及离线防篡改验真器 `verify_module_audit_snapshot`；双版 Python 18/18 全绿，独立首审发现并全部关闭 1 P2 + 2 P3，独立终审 **`0/0/0`**（全仓零遗留 P3）。
+
 [CT659 受治理模块全生命周期手册对齐与全 12 套集成 / 5 套核心双版全量回归零 P3 封板](../CT659_DOCS_SYNC_AND_FULL_REGRESSION_SEAL.md)
 `accepted`（阶段 D/AP00/Modules→受治理模块全生命周期运维手册同步与双版全量回归 + 实机一键五层全链零 P3 封板，非正式 Gate 声明）。在已合入 `main`（`3dbd4ffc`）的 CT658 基础上同步 `docs/DEPLOYMENT_PROTOTYPE.md` 完整记录 B08 单调生命周期（`admitted -> active -> deprecated -> revoked`）及 5 个多租户受治理模块 HTTP 端点（`GET /modules`、`POST /{admit,invoke,deprecate,revoke}`），完成 CPython `3.9.6` & `3.13.16` 双版全量回归（5 套核心 **19/19 OK** + 全 12 套集成 **48/48 OK** + `veronica verify-reproducible` `file_count = 463` 跨版本摘要逐字节一致）与本机 macOS + Docker 一键 `veronica run-full-handoff` 五层三报告全链（`46s`，`handoff_packet_digest = sha256:635286d4...`）全绿，独立首审 **`0/0/0`**（全仓零遗留 P3）。
 

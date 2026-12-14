@@ -1,6 +1,6 @@
 # CT660 租户级受治理模块防篡改审计快照接口（`GET /v1/tenants/<t>/modules/audit`）与离线验真
 
-`in_progress`（阶段 AP00/Modules→多租户受治理模块可审计性与防篡改审计快照导出，非正式 ModuleAdmissionGate、ContractArtifactGate、PlatformIntegrationGate 或生产批准声明）。承接已合入 `main`（`f8c8fbb2`）的 [CT659](CT659_DOCS_SYNC_AND_FULL_REGRESSION_SEAL.md)，复用工单级 `/audit` 范式，为 `MultiTenantPlatformRuntime` 与 `serve-multitenant` 新增只读租户级受治理模块防篡改审计快照端点 `GET /v1/tenants/<tenant_id>/modules/audit` 与离线验真器 `verify_module_audit_snapshot`。
+`accepted`（阶段 AP00/Modules→多租户受治理模块可审计性与防篡改审计快照导出，非正式 ModuleAdmissionGate、ContractArtifactGate、PlatformIntegrationGate 或生产批准声明）。承接已合入 `main`（`f8c8fbb2`）的 [CT659](CT659_DOCS_SYNC_AND_FULL_REGRESSION_SEAL.md)，复用工单级 `/audit` 范式，为 `MultiTenantPlatformRuntime` 与 `serve-multitenant` 新增只读租户级受治理模块防篡改审计快照端点 `GET /v1/tenants/<tenant_id>/modules/audit` 与离线验真器 `verify_module_audit_snapshot`。
 
 ## 范围与权威
 
@@ -33,7 +33,11 @@
 
 ## 验证结果与独立审查
 
-- 待执行。
+- **Python 3.9.6**：`tests.integration.test_multitenant_runtime` + `test_module_host` + `test_first_loop_8_targets` — **18/18 OK**（`6.109s`），`git diff --check` 通过。
+- **Python 3.13.16**：同三套测试 **18/18 OK**（`6.285s`）。
+- **独立只读审查**：
+  - 首审（候选 `fd70fbb4`）：发现 P2=1（冷启构造 `GovernedModuleHost` 前需前置拦截 `bp02_formal_admission.sqlite` 与指针文件符号链接防悬空逃逸建库）与 P3=2（复用 `_is_valid_sha256_digest`、显式拒绝缺失 `pointer_index_sha256` 键）；已全部修复于候选 `ea0023f282d5b821052ca2430d9d50de9b03476f`。
+  - 终审（候选 `ea0023f282d5b821052ca2430d9d50de9b03476f`，基线 `f8c8fbb29e28c79f49ddb9f186c2b841d2928473`）：**`P1: 0, P2: 0, P3: 0`**（PASS，全仓零遗留 P3）。
 
 ## 偏差与剩余风险
 

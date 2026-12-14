@@ -1,6 +1,6 @@
 # CT623 正式 Gate 移交证据包生成器（`veronica build-handoff-packet`）与 CT622 P3-2 互斥参数硬化
 
-`in_progress`（阶段 D/AP00→正式 Gate 移交证据包机器汇总与防漂移校验，非正式 Gate/冻结/生产批准声明）。承接已合入 `main`（`01c4ebfd`）的 [CT622](CT622_GATE_PREFLIGHT_CLI_AND_C6_REFRESH.md)，交付零未锁第三方依赖的移交证据包生成器与防篡改校验器 `src/veronica/handoff_packet.py` 及 `veronica build-handoff-packet` CLI（单命令核验 `tools/contract/requirements.lock` 全量 SHA256 与许可证、`pyproject.toml` 零未锁运行时依赖、实时 C5 `manifest_digest` 与 `R36_C6_C7_PREFLIGHT_BASELINE.md` 零漂移对账、49 项 r36 要求路径映射、容器打包安全契约，输出自包含防篡改 `veronica-handoff-packet-v1` 与显式未通过正式 Gate 阻断清单），同时关闭 CT622 P3-2（`--manifest-only` 与 `--packages` 互斥 fail-closed）。
+`accepted`（阶段 D/AP00→正式 Gate 移交证据包机器汇总与防漂移校验，非正式 Gate/冻结/生产批准声明）。承接已合入 `main`（`01c4ebfd`）的 [CT622](CT622_GATE_PREFLIGHT_CLI_AND_C6_REFRESH.md)，交付零未锁第三方依赖的移交证据包生成器与防篡改校验器 `src/veronica/handoff_packet.py` 及 `veronica build-handoff-packet` CLI（单命令核验 `tools/contract/requirements.lock` 全量 SHA256 与许可证、`pyproject.toml` 零未锁运行时依赖、实时 C5 `manifest_digest` 与 `R36_C6_C7_PREFLIGHT_BASELINE.md` 零漂移对账、49 项 r36 要求路径映射、容器打包安全契约，输出自包含防篡改 `veronica-handoff-packet-v1` 与显式未通过正式 Gate 阻断清单），同时关闭 CT622 P3-2（`--manifest-only` 与 `--packages` 互斥 fail-closed）。
 
 ## 范围与权威
 
@@ -44,9 +44,13 @@
 
 ## 验证结果与独立审查
 
-- 待执行。
+- **CPython `3.9.6`**（`python3 -B`）：`tests.integration.test_handoff_packet` + `tests.integration.test_gate_preflight_cli` + `tests.integration.test_first_loop_8_targets` **8/8 OK**，`git diff --check` 退出码 `0`。
+- **CPython `3.13.16`**（`mise exec python@3.13.16 -- python3 -B`）：上述全套 **8/8 OK**。
+- **独立只读审查**（精确候选提交 `e9ead453a71f0c76fe45f2a7aac455b6829f706a`）：**通过（P1=0, P2=0, P3=3）**；`spec/contract/source_inputs/` 零改动、AST 零测试导入与零未锁第三方依赖全绿、双版复核 8/8 全绿。
 
 ## 偏差与剩余风险
 
 - **偏差**：无。
-- **剩余风险**：本切片提供面向独立 Gate 执行者与仓库所有者的机器可验移交证据包并关闭 CT622 P3-2，不构成正式 Gate 通过或生产批准；8,600 原父仍为 `open`，49 项 r36 新要求仍为 `not_executed`。
+- **剩余风险**：
+  1. 本切片提供面向独立 Gate 执行者与仓库所有者的机器可验移交证据包并关闭 CT622 P3-2，不构成正式 `ContractArtifactGate` 通过或生产批准；8,600 原父仍为 `open`，49 项 r36 新要求仍为 `not_executed`。
+  2. 记录 3 项低风险 P3 待后续迭代顺带吸收：P3-1（`test_handoff_packet.py` 显式补测 `handoff-baseline-manifest-digest-drift` 漂移触发路径）；P3-2（`_audit_pyproject_zero_runtime_deps` 限定 `[project]` 节并校验 `runtime.name`/`version` 非空）；P3-3（CLI `--verify-file` 与 `--output` 互斥报错提示）。

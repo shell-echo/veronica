@@ -1,5 +1,8 @@
 # C2/C3当前收口路径
 
+[CT623 正式 Gate 移交证据包生成器（`veronica build-handoff-packet`）与 CT622 P3-2 互斥参数硬化](../CT623_HANDOFF_PACKET_AND_P3_CLOSURE.md)
+`accepted`（阶段 D/AP00→正式 Gate 移交证据包机器汇总与防漂移校验，非正式 Gate 声明）。在已合入 `main`（`01c4ebfd`）的 CT622 基础上关闭 CT622 P3-2（`verify-gate-preflight` `--manifest-only` 与 `--packages` 互斥 fail-closed 抛 `manifest-only-cannot-combine-with-packages`）；新增零未锁第三方依赖的 `src/veronica/handoff_packet.py` 与 `veronica build-handoff-packet` CLI（一次性核验 `tools/contract/requirements.lock` 全量 64-hex SHA256 与许可证、`pyproject.toml` 零未锁依赖、实时 C5 `manifest_digest` 与 `R36_C6_C7_PREFLIGHT_BASELINE.md` 零漂移对账、49 项 r36 映射、5 服务只读容器契约，产出防篡改 `veronica-handoff-packet-v1` 及显式未执行正式 Gate 清单，支持 `--verify-file` 验真）并接入双版 CI；双版 Python 8/8 全绿，独立首审 **P1=0, P2=0, P3=3**。
+
 [CT622 统一 C5/C6/C7 同版本预检 CLI（`veronica verify-gate-preflight`）与全 31 包 C6/C7 基线刷新](../CT622_GATE_PREFLIGHT_CLI_AND_C6_REFRESH.md)
 `accepted`（阶段 D→C7 预检自动化与同版本基线刷新，非正式 Gate 声明）。在已合入 `main`（`88de0424`）的 CT621 基础上，新增零未锁第三方依赖的 `src/veronica/gate_preflight_cli.py` 与 `veronica verify-gate-preflight` CLI（单命令串联 C5 `build_closure_manifest` + C6 `run_conformance` + C7 `evaluate_gate_preflight`，支持 `--manifest-only`、子集 `--packages` 与全量 31 包模式）并接入双版 CI；在不改动 `spec/contract/source_inputs/` 前提下使用核准工具链 `tools/contract/.venv/bin/python` 实跑全 31 包（`3m32s`）达成 **31/31 `passed`（1,355/1,355 全绿）/ 0 `failed` / 0 `blocked`**，刷新 [R36_C6_C7_PREFLIGHT_BASELINE.md](R36_C6_C7_PREFLIGHT_BASELINE.md) 至 CT616/CT619 迁移后的最新同版本 `manifest_digest`（`sha256:5f8fe471...`），C7 显式阻断保持 3 项；双版 Python 6/6 全绿，独立首审 **P1=0, P2=0, P3=2**。
 

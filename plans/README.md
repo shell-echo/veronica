@@ -1,7 +1,7 @@
 # 实施切片计划索引
 
 [CT623 正式 Gate 移交证据包生成器（`veronica build-handoff-packet`）与 CT622 P3-2 互斥参数硬化](CT623_HANDOFF_PACKET_AND_P3_CLOSURE.md)
-`in_progress`（阶段 D/AP00→正式 Gate 移交证据包机器汇总与防漂移校验，非正式 Gate 声明）。新增 `src/veronica/handoff_packet.py` 与 `veronica build-handoff-packet` CLI（锁文件/零依赖/C5 基线防漂移/49 项映射/容器契约一体化防篡改校验），并关闭 CT622 P3-2。
+`accepted`（阶段 D/AP00→正式 Gate 移交证据包机器汇总与防漂移校验，非正式 Gate 声明）。新增 `src/veronica/handoff_packet.py` 与 `veronica build-handoff-packet` CLI（锁文件/零依赖/C5 基线防漂移/49 项映射/容器契约一体化防篡改校验）并接入双版 CI，同时关闭 CT622 P3-2；双版 Python 8/8 全绿，独立首审 **P1=0, P2=0, P3=3**。
 
 [CT622 统一 C5/C6/C7 同版本预检 CLI（`veronica verify-gate-preflight`）与全 31 包 C6/C7 基线刷新](CT622_GATE_PREFLIGHT_CLI_AND_C6_REFRESH.md)
 `accepted`（阶段 D→C7 预检自动化与同版本基线刷新，非正式 Gate 声明）。新增 `src/veronica/gate_preflight_cli.py` 与 `veronica verify-gate-preflight` CLI 并接入双版 CI，使用核准锁定工具链实跑全 31 包达成 **31/31 `passed`（1,355/1,355 全绿）/ 0 失败 / 0 阻塞**，刷新 `R36_C6_C7_PREFLIGHT_BASELINE.md` 至最新同版本 `manifest_digest`（`sha256:5f8fe471...`）；双版 Python 6/6 全绿，独立首审 **P1=0, P2=0, P3=2**。

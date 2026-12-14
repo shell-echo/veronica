@@ -65,6 +65,8 @@ def run_gate_preflight_report(
         raise ValueError('invalid-timeout-seconds')
     if type(max_workers) is not int or max_workers < 1:
         raise ValueError('invalid-max-workers')
+    if manifest_only and package_names is not None:
+        raise ValueError('manifest-only-cannot-combine-with-packages')
 
     root = Path(repo_root).resolve()
     manifest = build_closure_manifest(root)

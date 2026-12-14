@@ -95,6 +95,8 @@ class TestGatePreflightCli(unittest.TestCase):
             run_gate_preflight_report(REPO_ROOT, manifest_only=True, max_workers=0)
         with self.assertRaisesRegex(ValueError, 'invalid-timeout-seconds'):
             run_gate_preflight_report(REPO_ROOT, manifest_only=True, timeout_seconds=0)
+        with self.assertRaisesRegex(ValueError, 'manifest-only-cannot-combine-with-packages'):
+            run_gate_preflight_report(REPO_ROOT, manifest_only=True, package_names=['foundation_r36'])
 
 
 if __name__ == '__main__':

@@ -1,6 +1,6 @@
 # CT631 参数化多租户 / 多工单动态运行时（`MultiTenantPlatformRuntime`）与跨租户并发隔离/冷启恢复实证
 
-`in_progress`（阶段 AP00→多租户/多工单真实参数化运行时演进，非正式 Gate/部署资格/生产批准声明）。承接已合入 `main`（`c12a3f08`）的 [CT630](CT630_DOCS_NAV_ALIGNMENT_P3_AND_FULL_REGRESSION.md)，打破单固定 Fixture 限制：将 `FirstLoopPlatformRuntime` 扩展支持参数化 `(tenant_identity, principal_identity, work_order_identity)`（完全向后兼容），交付多租户/多工单动态编排运行时与 HTTP Adapter `src/veronica/tenant_runtime.py` 及 `veronica serve-multitenant` / `veronica verify-multitenant` CLI，在真实子进程 HTTP 服务上实证多租户多工单并发交错执行、跨租户/跨主体 `403` 强隔离、非法标识防穿越 `400`、每工单 17 独立 SQLite 库物理隔离与 `SIGTERM` 冷启全量恢复。
+`accepted`（阶段 AP00→多租户/多工单真实参数化运行时演进，非正式 Gate/部署资格/生产批准声明）。承接已合入 `main`（`c12a3f08`）的 [CT630](CT630_DOCS_NAV_ALIGNMENT_P3_AND_FULL_REGRESSION.md)，打破单固定 Fixture 限制：将 `FirstLoopPlatformRuntime` 扩展支持参数化 `(tenant_identity, principal_identity, work_order_identity)`（完全向后兼容），交付多租户/多工单动态编排运行时与 HTTP Adapter `src/veronica/tenant_runtime.py` 及 `veronica serve-multitenant` / `veronica verify-multitenant` CLI，在真实子进程 HTTP 服务上实证多租户多工单并发交错执行、跨租户/跨主体 `403` 强隔离、非法标识防穿越 `400`、每工单 17 独立 SQLite 库物理隔离与 `SIGTERM` 冷启全量恢复。
 
 ## 范围与权威
 
@@ -39,9 +39,13 @@
 
 ## 验证结果与独立审查
 
-- 待执行。
+- **CPython `3.9.6`**（`python3 -B`）：`tests.integration.test_multitenant_runtime` + `tests.integration.test_first_loop_8_targets` + `tests.integration.test_reproducible_no_git` **9/9 OK**（`4.41s`；2 租户 × 2 工单并发 `Barrier` 执行、68 个独立 SQLite 库、4 个独立 `observation_digest`、缺头 `401`、跨租户/跨主体 `403`、非法标识 `400`、`workorder_owner.json` 篡改 fail-closed、`SIGTERM` 退出码 `[0, 0]` 与冷启全量摘要一致恢复），`git diff --check` 退出码 `0`。
+- **CPython `3.13.16`**（`mise exec python@3.13.16 -- python3 -B`）：上述全套 **9/9 OK**（`3.50s`）。
+- **独立只读审查**（精确候选提交 `e855926ee02ae4f707894fb4d393630bbc720b3b`）：**通过（P1=0, P2=0, P3=3）**；`spec/contract/source_inputs/` 零改动、AST 零测试导入与零未锁第三方依赖全绿、原子元数据封签与并发锁序全绿。
 
 ## 偏差与剩余风险
 
 - **偏差**：无。
-- **剩余风险**：本切片将 AP00 原型扩展为参数化多租户/多工单动态运行时并实证跨租户并发隔离与冷启恢复，不构成正式 Gate 通过或生产批准；8,600 原父仍为 `open`，49 项 r36 新要求仍为 `not_executed`。
+- **剩余风险**：
+  1. 本切片将 AP00 原型扩展为参数化多租户/多工单动态运行时并实证跨租户并发隔离与冷启恢复，不构成正式 `ContractArtifactGate` 通过或生产批准；8,600 原父仍为 `open`，49 项 r36 新要求仍为 `not_executed`。
+  2. 记录 3 项低风险 P3 待后续迭代顺带吸收：P3-1（`_discover_existing()` 显式拒绝符号链接目录）；P3-2（惰性重开元数据篡改校验失败采用独立异常映射 HTTP `500` 而非 `400`）；P3-3（`verify_multitenant_isolation` 子进程兜底清理改用 `except BaseException:` 覆盖 `KeyboardInterrupt`）。

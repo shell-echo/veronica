@@ -1,6 +1,6 @@
 # CT627 5 进程实时零停机密钥滚动轮换实证、全 5/5 容器 `SIGKILL` 恢复与 CT626 P3 清零
 
-`in_progress`（阶段 AP00→跨进程零停机密钥滚动轮换端到端实证、全 5/5 容器故障恢复与低风险 P3 清零，非正式 Gate/部署资格/生产批准声明）。承接已合入 `main`（`09de2e76`）的 [CT626](CT626_HMAC_SECRET_ROTATION_AND_P3_CLOSURE.md)，新增 5 进程实时零停机滚动轮换实证（`secret_v1` 运行 → 4 后端先滚动切换 `v2+v1` 而 `gateway` 保持 `v1` 零中断 → `gateway` 切换 `v2+v1` 双键互通 → 全 5 进程吊销 `v1` 后旧密钥 `401`、新密钥 `200` 且 `observation_digest` 一致），将 5 容器实时编排 `SIGKILL` 恢复扩展覆盖无状态 `gateway` 容器（全 5/5 容器），并一次性关闭 CT626 全部 2 项 P3。
+`accepted`（阶段 AP00→跨进程零停机密钥滚动轮换端到端实证、全 5/5 容器故障恢复与低风险 P3 清零，非正式 Gate/部署资格/生产批准声明）。承接已合入 `main`（`09de2e76`）的 [CT626](CT626_HMAC_SECRET_ROTATION_AND_P3_CLOSURE.md)，新增 5 进程实时零停机滚动轮换实证（`secret_v1` 运行 → 4 后端先滚动切换 `v2+v1` 而 `gateway` 保持 `v1` 零中断 → `gateway` 切换 `v2+v1` 双键互通 → 全 5 进程吊销 `v1` 后旧密钥 `401`、新密钥 `200` 且 `observation_digest` 一致），将 5 容器实时编排 `SIGKILL` 恢复扩展覆盖无状态 `gateway` 容器（全 5/5 容器），并一次性关闭 CT626 全部 2 项 P3。
 
 ## 范围与权威
 
@@ -38,9 +38,16 @@
 
 ## 验证结果与独立审查
 
-- 待执行。
+- **CPython `3.9.6`**（`python3 -B`）：`tests.integration.test_multiprocess_topology` + `tests.integration.test_container_verifier` + `tests.integration.test_first_loop_8_targets` **9/9 OK**（含 5 进程 4 阶段零停机密钥滚动轮换实证），`git diff --check` 退出码 `0`。
+- **CPython `3.13.16`**（`mise exec python@3.13.16 -- python3 -B`）：上述全套 **9/9 OK**。
+- **本机 Docker `29.9.2` 实时 5/5 容器 `SIGKILL` 实跑**（`veronica verify-container-stack`，耗时 `31s`）：
+  - `all_containers_sigkill_recovery_verified = ['bp01', 'bp03', 'bp02', 'bp04', 'gateway']`、`stateful_containers_sigkill_recovery_verified = ['bp01', 'bp03', 'bp02', 'bp04']`、`gateway_read_only_rootfs_verified = true`；
+  - `observation_digest = sha256:8839bd607a46ec59b20aefc058cd0011a9d06faace5aef34f71bc9595e82efa4`、`container_stack_digest = sha256:cb584dd58d9114befeb3096d91ed2fbfe6989273fed70e337e3e4bc721935f04`；5 项负向成熟度标志全为 `false`。
+- **独立只读审查**（精确候选提交 `ff3e9eee50be9b2292449ba45313ab723e7734e6`）：**通过（P1=0, P2=0, P3=2）**；`spec/contract/source_inputs/` 零改动、AST 零测试导入与零未锁第三方依赖全绿。
 
 ## 偏差与剩余风险
 
 - **偏差**：无。
-- **剩余风险**：本切片实证 5 进程零停机密钥滚动轮换与全 5/5 容器 `SIGKILL` 恢复并清零 CT626 P3，不构成正式 Gate 通过或生产批准；8,600 原父仍为 `open`，49 项 r36 新要求仍为 `not_executed`。
+- **剩余风险**：
+  1. 本切片实证 5 进程零停机密钥滚动轮换与全 5/5 容器 `SIGKILL` 恢复并清零 CT626 P3，不构成正式 `ContractArtifactGate` 通过或生产批准；8,600 原父仍为 `open`，49 项 r36 新要求仍为 `not_executed`。
+  2. 记录 2 项低风险 P3 待后续迭代顺带吸收：P3-1（`container_verifier.py` `verify_container_stack` 复制 `os.environ` 后同步 `env.pop('VERONICA_INTERSERVICE_PREVIOUS_SECRET', None)`）；P3-2（`container_verifier.py` 顶部 docstring 与 `docs/DEPLOYMENT_PROTOTYPE.md` 注释同步更新为全 5 容器 `SIGKILL`）。

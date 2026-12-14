@@ -47,6 +47,11 @@ PYTHONPATH=src:spec/contract/source_inputs python3 -B -m veronica.cli verify-rep
 PYTHONPATH=src:spec/contract/source_inputs tools/contract/.venv/bin/python -B -m veronica.cli verify-evidence \
   --data-dir /tmp/veronica-evidence-data \
   --run-contract-tests
+
+# 统一 C5 ContractManifest + 全 31 包 C6 Conformance + C7 ContractArtifactGate 预检
+PYTHONPATH=src:spec/contract/source_inputs tools/contract/.venv/bin/python -B -m veronica.cli verify-gate-preflight \
+  --max-workers 8 \
+  --output /tmp/veronica-gate-preflight.json
 ```
 
 ## 5. 5 进程按 Owner 物理分库拓扑与容器编排

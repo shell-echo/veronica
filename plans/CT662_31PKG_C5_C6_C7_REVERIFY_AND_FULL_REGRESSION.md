@@ -1,6 +1,6 @@
 # CT662 全 31 包同版本 C5/C6/C7 核准工具链零漂移复验与全 12 套集成 / 5 套核心双版全量回归封板
 
-`in_progress`（阶段 D/AP00/Modules→CT649–CT661 受治理模块完整交付后的全 31 包 C5/C6/C7 核准工具链零漂移复验与双版全量回归零 P3 封板，非正式 C7 `ContractArtifactGate`、`ModuleAdmissionGate`、`DeploymentQualificationGate` 或生产批准声明）。承接已合入 `main`（`28b32518`）的 [CT661](CT661_MODULE_AUDIT_CLI_AND_DOCKER_VERIFY.md)，使用仓库核准锁定工具链 `tools/contract/.venv/bin/python` 复跑全 31 包 `veronica verify-gate-preflight --max-workers 8` 核验 `manifest_digest` 零漂移，并执行 CPython `3.9.6` 与 `3.13.16` 全 12 套集成套件 + 5 套核心契约套件 + `verify-reproducible` 双版全量回归。
+`accepted`（阶段 D/AP00/Modules→CT649–CT661 受治理模块完整交付后的全 31 包 C5/C6/C7 核准工具链零漂移复验与双版全量回归零 P3 封板，非正式 C7 `ContractArtifactGate`、`ModuleAdmissionGate`、`DeploymentQualificationGate` 或生产批准声明）。承接已合入 `main`（`28b32518`）的 [CT661](CT661_MODULE_AUDIT_CLI_AND_DOCKER_VERIFY.md)，使用仓库核准锁定工具链 `tools/contract/.venv/bin/python` 复跑全 31 包 `veronica verify-gate-preflight --max-workers 8` 核验 `manifest_digest` 零漂移，并执行 CPython `3.9.6` 与 `3.13.16` 全 12 套集成套件 + 5 套核心契约套件 + `verify-reproducible` 双版全量回归。
 
 ## 范围与权威
 
@@ -38,7 +38,7 @@
   - 5 套核心契约单测：**19/19 OK**（`63.343s`）；
   - 全 12 套集成套件：**49/49 OK**（`172.773s`）；
   - `veronica verify-reproducible` 跨版本 `source_tree_digest` / `manifest_digest` / `evidence_bundle_digest` / `module_lifecycle_report_digest` / `observation_digest` 逐字节一致。
-- **独立只读审查**：待审查精确候选提交。
+- **独立只读审查**（候选提交 `ecf6f21f0dc421fee8ef150d0910485450459833`，基线 `28b325188e53199714538edd0100be078fbc79ec`）：**`P1: 0, P2: 0, P3: 0`**（Approved，全仓零遗留 P3）。
 
 ## 偏差与剩余风险
 

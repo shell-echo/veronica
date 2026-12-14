@@ -1,5 +1,8 @@
 # C2/C3当前收口路径
 
+[CT662 全 31 包同版本 C5/C6/C7 核准工具链零漂移复验与全 12 套集成 / 5 套核心双版全量回归封板](../CT662_31PKG_C5_C6_C7_REVERIFY_AND_FULL_REGRESSION.md)
+`accepted`（阶段 D/AP00/Modules→全 31 包同版本 C5/C6/C7 核准工具链零漂移复验与双版全量回归零 P3 封板，非正式 Gate 声明）。在已合入 `main`（`28b32518`）的 CT661 基础上使用仓库核准锁定工具链 `tools/contract/.venv/bin/python` 复跑全 31 包 `veronica verify-gate-preflight --max-workers 8`（`4m48s`，退出码 `0`，31/31 `passed` / 0 失败 / 0 阻塞，`manifest_digest = sha256:5f8fe471...` 与 `R36_C6_C7_PREFLIGHT_BASELINE.md` 逐字节零漂移），并完成 CPython `3.9.6` & `3.13.16` 双版全量回归（5 套核心 **19/19 OK** + 全 12 套集成 **49/49 OK** + `veronica verify-reproducible` `file_count = 463` 跨版本摘要逐字节一致）；独立首审 **`0/0/0`**（全仓零遗留 P3）。
+
 [CT661 受治理模块审计快照离线验真 CLI（`veronica verify-module-audit-snapshot`）与实机 Docker `/modules/audit` 验真](../CT661_MODULE_AUDIT_CLI_AND_DOCKER_VERIFY.md)
 `accepted`（阶段 D/AP00/Modules→租户级受治理模块审计快照 CLI 工具化与实机只读 Docker 容器 `SIGKILL` 前后验真，非正式 Gate 声明）。在已合入 `main`（`6ba7c6ce`）的 CT660 基础上新增 `veronica verify-module-audit-snapshot --file` 离线验真 CLI（正向 `0`、篡改 fail-closed 抛 `module-audit-snapshot-digest-tampered`），并在 `src/veronica/container_verifier.py` `verify_multitenant_container` 接入 `_capture_module_audit`，实证真实只读 Docker 容器内 `SIGKILL` 前后 `tenant-alpha`/`tenant-beta` `/modules/audit` 离线验真通过且 `bp02_store_sha256` 与 `module_audit_snapshot_digest` 逐字节一致、跨租户 `403` 隔离，同步 `docs/DEPLOYMENT_PROTOTYPE.md`；双版 Python 17/17 与本机 macOS + Docker 一键 `veronica run-full-handoff` 五层三报告全链（`46s`，`handoff_packet_digest = sha256:112473e0...`）全绿，独立首审 **`0/0/0`**（全仓零遗留 P3）。
 

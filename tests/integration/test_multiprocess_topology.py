@@ -157,6 +157,9 @@ class MultiprocessOwnerTopologyTest(unittest.TestCase):
             ):
                 self.assertFalse(report['maturity'][flag])
 
+            with self.assertRaisesRegex(ValueError, 'multiprocess-data-dir-not-empty'):
+                verify_multiprocess_disk_tamper_fail_closed(tamper_dir, python_executable=sys.executable)
+
     def test_hmac_verifier_unit_guards_and_dockerfile_boundary(self):
         with self.assertRaisesRegex(ValueError, 'interservice-secret-invalid'):
             InterserviceAuthVerifier('too-short')

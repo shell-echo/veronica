@@ -1,5 +1,8 @@
 # 实施切片计划索引
 
+[CT630 顶层文档导航修正（`README.md` r36 链接对齐）、CT629 P3-2 清零与全 10 套集成测试双版回归](CT630_DOCS_NAV_ALIGNMENT_P3_AND_FULL_REGRESSION.md)
+`accepted`（阶段 AP00→文档导航卫生、低风险 P3 清零与全量集成套件双版回归，非正式 Gate 声明）。修正根 `README.md` r36 导航链接、补齐 `docs/README.md` 原型手册索引、关闭 CT629 P3-2 并双版全量回归全部 10 套集成测试（**32/32 OK**）；独立首审 **`0/0/0`**。
+
 [CT629 5 进程按 Owner 分库落盘篡改 Fail-Closed 实证、`veronica verify-burst` CLI 与 CT628 P3 清零](CT629_MULTIPROCESS_DISK_TAMPER_AND_BURST_CLI.md)
 `accepted`（阶段 AP00→多进程持久化完整性防篡改实证、并发压测 CLI 与低风险 P3 清零，非正式 Gate 声明）。新增 5 进程 `bp01` 落盘篡改冷启 fail-closed 实证、`veronica verify-burst` CLI 并关闭 CT628 全部 2 项 P3；双版 Python 9/9 全绿，独立首审 **P1=0, P2=0, P3=2**。
 

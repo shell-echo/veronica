@@ -60,7 +60,9 @@ Veronica 优先复用适用且成熟的框架能力，但第三方 RuntimeSessio
 
 - [项目状态](STATUS.md)
 - [实施切片计划](plans/README.md)
-- [当前 selected accepted Blueprint package](spec/blueprint/revisions/veronica-blueprint-kernel-v1-revision-0034/README.md)
+- [当前 selected accepted Blueprint package (r36)](spec/blueprint/revisions/veronica-blueprint-kernel-v1-revision-0036/README.md)
+- [C6 全 31 包基线与 C7 预检仪表盘](plans/contract_foundation/R36_C6_C7_PREFLIGHT_BASELINE.md)
+- [AP00 原型打包、本地运行与 5 服务编排手册](docs/DEPLOYMENT_PROTOTYPE.md)
 - [项目级术语](docs/TERMINOLOGY.md)
 - [路线图](docs/ROADMAP.md)
 - [文档索引](docs/README.md)

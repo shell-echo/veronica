@@ -1,5 +1,8 @@
 # 实施切片计划索引
 
+[CT671 关闭 CT670 全部 2 项 P3 与方案 A2 零 P3 封板](CT671_CLOSE_CT670_P3_AND_A2_ZERO_P3_SEAL.md)
+`in_progress`（阶段 AP00/方案 A2→关闭 CT670 全部 2 项 P3，实现全仓零遗留 P3 封板，非正式 Gate 声明）。
+
 [CT670 真实 `Ed25519SignatureAdapter`、`uvicorn` + `httpx` 实机 TCP 集成验真与 CT669 P3 清零](CT670_ED25519_AND_LIVE_UVICORN_A2_VERIFY.md)
 `accepted`（阶段 AP00/方案 A2→关闭 CT669 3 项 P3，落地真实 `Ed25519SignatureAdapter` 并在隔离 `tools/runtime/.venv` 实跑真实 `uvicorn` + `httpx` TCP 全链集成验证，非正式 Gate 声明）。关闭 CT669 全部 3 项 P3，新增惰性导入 `cryptography` 的多密钥 Ed25519 验签适配器并接入双版 CI，裸双版零依赖兼容全绿且隔离 A2 环境真实 `uvicorn 0.56.0` + `httpx 0.29.0` + Ed25519 TCP 全链 `1.85s` 全绿，独立首审 **P1=0, P2=0, P3=2**。
 

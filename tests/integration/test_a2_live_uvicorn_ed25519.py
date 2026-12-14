@@ -14,6 +14,7 @@ import unittest
 from veronica.adapters import (
     Ed25519SignatureAdapter,
     MultiTenantAsgiAdapter,
+    SignatureVerificationError,
     SignatureVerifierPort,
     sign_ed25519_request,
 )
@@ -177,7 +178,61 @@ class TestA2Ed25519AndLiveUvicorn(unittest.TestCase):
                     self.assertEqual(r_ma.status_code, 200)
                     self.assertTrue(verify_module_audit_snapshot(r_ma.json())['verified'])
 
-                    # 6. 413 oversized body over real TCP.
+                    dep_p = '/v1/tenants/tenant-alpha/modules/echo_governed_module/deprecate'
+                    r_dep = client.post(
+                        dep_p,
+                        headers=_headers('k1', sk1_bytes, 'POST', dep_p, b'', tenant_id='tenant-alpha', principal_id='principal-a'),
+                    )
+                    self.assertEqual(r_dep.status_code, 200)
+                    self.assertEqual(r_dep.json()['state'], 'deprecated')
+
+                    rev_p = '/v1/tenants/tenant-alpha/modules/echo_governed_module/revoke'
+                    r_rev = client.post(
+                        rev_p,
+                        headers=_headers('k2', sk2_bytes, 'POST', rev_p, b'', tenant_id='tenant-alpha', principal_id='principal-a'),
+                    )
+                    self.assertEqual(r_rev.status_code, 200)
+                    self.assertEqual(r_rev.json()['state'], 'revoked')
+
+                    # 6. Direct Ed25519SignatureAdapter negative & lowercase-dict resilience checks.
+                    direct_v = Ed25519SignatureAdapter({'k1': pk1_bytes}, max_skew_seconds=60)
+                    extra_h = {'X-Veronica-Tenant-Id': 'tenant-alpha', 'X-Veronica-Principal-Id': 'principal-a'}
+                    sig_h = sign_ed25519_request('k1', sk1_bytes, 'POST', '/p', b'abc', extra_headers=extra_h)
+                    lower_plain = {k.lower(): v for k, v in {**extra_h, **sig_h}.items()}
+                    direct_v.verify_request(
+                        'POST',
+                        '/p',
+                        lower_plain,
+                        b'abc',
+                        extra_signed_headers=('X-Veronica-Tenant-Id', 'X-Veronica-Principal-Id'),
+                    )
+                    # Tampered body fails closed.
+                    sig_h2 = sign_ed25519_request('k1', sk1_bytes, 'POST', '/p', b'abc', extra_headers=extra_h)
+                    with self.assertRaisesRegex(SignatureVerificationError, 'ed25519-signature-invalid'):
+                        direct_v.verify_request(
+                            'POST',
+                            '/p',
+                            {**extra_h, **sig_h2},
+                            b'TAMPERED',
+                            extra_signed_headers=('X-Veronica-Tenant-Id', 'X-Veronica-Principal-Id'),
+                        )
+                    # Tampered bound header fails closed.
+                    sig_h3 = sign_ed25519_request('k1', sk1_bytes, 'POST', '/p', b'abc', extra_headers=extra_h)
+                    tampered_hdr = {**extra_h, **sig_h3, 'X-Veronica-Tenant-Id': 'tenant-evil'}
+                    with self.assertRaisesRegex(SignatureVerificationError, 'ed25519-signature-invalid'):
+                        direct_v.verify_request(
+                            'POST',
+                            '/p',
+                            tampered_hdr,
+                            b'abc',
+                            extra_signed_headers=('X-Veronica-Tenant-Id', 'X-Veronica-Principal-Id'),
+                        )
+                    # Expired timestamp fails closed.
+                    old_sig = sign_ed25519_request('k1', sk1_bytes, 'GET', '/p', b'', now=int(time.time()) - 600)
+                    with self.assertRaisesRegex(SignatureVerificationError, 'ed25519-timestamp-skew-exceeded'):
+                        direct_v.verify_request('GET', '/p', old_sig, b'')
+
+                    # 7. 413 oversized body over real TCP.
                     big_body = b'x' * 200
                     r_413 = client.post(
                         inv_p,

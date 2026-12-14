@@ -1,7 +1,7 @@
 # 实施切片计划索引
 
 [CT653 实机 Docker 多租户容器受治理模块隔离/吊销/`SIGKILL` 实证与 `run-full-handoff` 五层全链复验](CT653_DOCKER_MULTITENANT_GOVERNED_MODULES.md)
-`in_progress`（阶段 D/AP00/Modules→容器镜像只读打包 `modules/`、实机 Docker 多租户容器接入受治理模块隔离/吊销/`SIGKILL` 校验及一键五层移交链复验，非正式 Gate 声明）。在 `Dockerfile` 只读打包 `modules/`，扩展 `verify_multitenant_container` 实证容器内跨租户受治理模块隔离与吊销联动，并本机实跑一键 `veronica run-full-handoff` 五层全链验真。
+`accepted`（阶段 D/AP00/Modules→容器镜像只读打包 `modules/`、实机 Docker 多租户容器接入受治理模块隔离/吊销/`SIGKILL` 校验及一键五层移交链复验，非正式 Gate 声明）。在 `Dockerfile` 只读打包 `modules/`，扩展 `verify_multitenant_container` 实证容器内跨租户受治理模块隔离、吊销联动与 `SIGKILL` 恢复，并本机 macOS + Docker 实跑一键 `veronica run-full-handoff` 五层全链全绿（`48s`，`handoff_packet_digest = sha256:d5c347fb...`）；双版 Python 11/11 全绿，独立首审 **P1=0, P2=0, P3=1**（文案偏差已于验收同步闭环）。
 
 [CT652 目标环境五层证据链接入受治理多模块生命周期与全量双版回归封板](CT652_TARGET_ENV_GOVERNED_MODULE_LAYER.md)
 `accepted`（阶段 D/AP00/Modules→目标环境证据采集器与移交包升级五层并完成全量双版回归，非正式 Gate 声明）。将 `verify_module_lifecycle_prototype` 扩展覆盖双模块依赖闭包与吊销联动阻断并作为第五层绑定进 `target_env_runner.py` 与 `handoff_packet.py`，完成双版全量回归（核心 **19/19 OK** + 全 12 套集成 **46/46 OK**，跨版本摘要逐字节一致）；独立首审 **`0/0/0`**（全仓零遗留 P3）。

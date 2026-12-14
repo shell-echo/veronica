@@ -1,6 +1,6 @@
 # CT653 实机 Docker 多租户容器受治理模块隔离/吊销/`SIGKILL` 实证与 `run-full-handoff` 五层全链复验
 
-`in_progress`（阶段 D/AP00/Modules→容器镜像打包只读 `modules/`、实机 Docker 多租户容器接入受治理模块跨租户隔离/吊销/`SIGKILL` 恢复校验及一键跨 OS 五层三报告移交链复验，非正式 Module Admission Gate、ContractArtifactGate、DeploymentQualificationGate 或生产批准声明）。承接已合入 `main`（`a25cdea5`）的 [CT652](CT652_TARGET_ENV_GOVERNED_MODULE_LAYER.md)，在 `Dockerfile` 中只读打包 `modules/` 至 `/app/modules`，在 `verify_multitenant_container` 中新增实机 Docker 容器内多租户受治理模块准入/调用/跨租户 `403` 隔离/吊销联动阻断与 `SIGKILL` 恢复校验，并本机 macOS + Docker 实跑一键 `veronica run-full-handoff` 五层全链验真。
+`accepted`（阶段 D/AP00/Modules→容器镜像打包只读 `modules/`、实机 Docker 多租户容器接入受治理模块跨租户隔离/吊销/`SIGKILL` 恢复校验及一键跨 OS 五层三报告移交链复验，非正式 Module Admission Gate、ContractArtifactGate、DeploymentQualificationGate 或生产批准声明）。承接已合入 `main`（`a25cdea5`）的 [CT652](CT652_TARGET_ENV_GOVERNED_MODULE_LAYER.md)，在 `Dockerfile` 中只读打包 `modules/` 至 `/app/modules`，在 `verify_multitenant_container` 中新增实机 Docker 容器内多租户受治理模块准入/调用/跨租户 `403` 隔离/吊销联动阻断与 `SIGKILL` 恢复校验，并本机 macOS + Docker 实跑一键 `veronica run-full-handoff` 五层全链验真。
 
 ## 范围与权威
 
@@ -13,7 +13,7 @@
        - 验证 `tenant-beta` 未准入调用返回 `403`（零跨租户状态泄漏），`tenant-beta` 跨租户访问 `tenant-alpha` 模块返回 `403`；
        - 为 `tenant-beta` 独立准入两模块并调用验证同摘要 `200`；
        - 吊销 `tenant-alpha` 的 `echo_governed_module`，验证 `tenant-alpha` 调用 `audit_summary_module` 立即 `400`（`formal-lifecycle-state-blocked`）而 `tenant-beta` 仍返回 `200`；
-       - `SIGKILL` 硬杀重启容器后，验证 `tenant-alpha` 仍保持吊销阻断 `400`、`tenant-beta` 仍可调用返回同一 `response_digest`，且 `/metrics` `module_invocations_total >= 4` 且零 PII 泄漏；
+       - `SIGKILL` 硬杀重启容器后，验证 `tenant-alpha` 仍保持吊销阻断 `400`、`tenant-beta` 仍可调用返回同一 `response_digest`；并在步骤 `5b` 切主轮换至 `secret_b` 重建容器后，以 `secret_b` 调用 `tenant-beta` 的 `audit_summary_module` 并核验 `/metrics` `module_invocations_total == 1` 且零 PII 泄漏；
        - 在 `verify_multitenant_container` 报告新增 `'governed_modules_verified': True`。
   3. `tests/integration/test_container_verifier.py`：补齐 `COPY modules /app/modules` 静态契约校验断言。
   4. 本机 macOS + Docker 实跑一键 `veronica run-full-handoff` 五层三报告全链验真，以及 CPython `3.9.6` & `3.13.16` 双版测试。
@@ -41,7 +41,10 @@
 
 ## 验证结果与独立审查
 
-- 待执行。
+- **Python 3.9.6**：`PYTHONPATH=src:spec/contract/source_inputs python3 -B -m unittest tests.integration.test_container_verifier tests.integration.test_handoff_packet tests.integration.test_first_loop_8_targets` — **11/11 OK**（`11.190s`），`git diff --check` 通过。
+- **Python 3.13.16**：`PYTHONPATH=src:spec/contract/source_inputs mise exec python@3.13.16 -- python3 -B -m unittest tests.integration.test_container_verifier tests.integration.test_handoff_packet tests.integration.test_first_loop_8_targets` — **11/11 OK**（`11.244s`）。
+- **本机 macOS + Docker 实跑一键五层三报告全链**（`veronica run-full-handoff`）：**`48s` 退出码 `0`**，`mode = full_cross_os`、`verified = true`、`cross_report_observation_digest_matched = true`、`handoff_packet_digest = sha256:d5c347fba12b61f0ba9d920a9ea3bb6edd574f2f02969e70d476d6a71afba783`。
+- **独立只读审查**（候选提交 `852099bebfa246be0ae248abe562d2cbc2d39257`，基线 `a25cdea572fe0ebeaf6b850d385e5791d35e836b`）：**`P1: 0, P2: 0, P3: 1`**（唯一 P3 为本计划第 16 行 `/metrics` 计数文案与步骤 `5b` 重建容器后 `== 1` 实测表述不一致，已在本次验收同步修正）。
 
 ## 偏差与剩余风险
 

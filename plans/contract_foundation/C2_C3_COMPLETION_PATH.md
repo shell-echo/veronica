@@ -1,5 +1,8 @@
 # C2/C3当前收口路径
 
+[CT653 实机 Docker 多租户容器受治理模块隔离/吊销/`SIGKILL` 实证与 `run-full-handoff` 五层全链复验](../CT653_DOCKER_MULTITENANT_GOVERNED_MODULES.md)
+`accepted`（阶段 D/AP00/Modules→容器镜像只读打包 `modules/`、实机 Docker 多租户容器接入受治理模块隔离/吊销/`SIGKILL` 校验及一键五层移交链复验，非正式 Gate 声明）。在已合入 `main`（`a25cdea5`）的 CT652 基础上于 `Dockerfile` 新增只读 `COPY modules /app/modules`（并由 `validate_container_packaging_contracts` 与 `test_container_verifier.py` 静态强校验），在 `verify_multitenant_container` 接入真实只读 Docker 容器内多租户受治理双模块（`echo_governed_module` + `audit_summary_module`）准入/调用/跨租户 `403`/吊销联动 `400`/`SIGKILL` 恢复/轮换密钥 `secret_b` 调用与 `/metrics` `module_invocations_total == 1` 零 PII 校验（报告产出 `governed_modules_verified: true`）；本机 macOS + Docker 实跑一键 `veronica run-full-handoff` 五层三报告全链通过（`48s`，`mode = full_cross_os`、`cross_report_observation_digest_matched = true`、`handoff_packet_digest = sha256:d5c347fb...`）；双版 Python 11/11 全绿，独立首审 **P1=0, P2=0, P3=1**（计划文案偏差已于验收同步闭环）。
+
 [CT652 目标环境五层证据链接入受治理多模块生命周期与全量双版回归封板](../CT652_TARGET_ENV_GOVERNED_MODULE_LAYER.md)
 `accepted`（阶段 D/AP00/Modules→目标环境证据采集器与移交包升级五层并完成全量双版回归，非正式 Gate 声明）。在已合入 `main`（`761f16f1`）的 CT651 基础上扩展 `verify_module_lifecycle_prototype` 覆盖 `echo_governed_module` + `audit_summary_module` 双模块缺依赖拒准入、有序激活调用、冷启复核与下游吊销联动阻断，并将该受治理多模块生命周期作为第五层接入 `target_env_runner.py`（纳入 `all_checks_passed` 与 `deterministic_evidence_digest`）与 `handoff_packet.py`（`_validate_target_env_report` 强校验并绑定 `governed_module_lifecycle_report_digest`，篡改/缺失 fail-closed 抛 `handoff-target-env-report-governed-module-invalid`）；完成 CPython `3.9.6` 与 `3.13.16` 全量双版回归（5 套核心 **19/19 OK** + 全 12 套集成 **46/46 OK**，跨版本 `module_lifecycle_report_digest = sha256:fb2d86b8...` 逐字节一致），独立首审 **`0/0/0`**（全仓零遗留 P3）。
 

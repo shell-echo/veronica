@@ -80,9 +80,10 @@ docker compose up --build
 # 零停机密钥轮换（滚动更新窗口内同时接受新旧密钥，旧密钥仍受 ±60s 时间窗与 nonce 防重放约束）：
 # 1. 设置 VERONICA_INTERSERVICE_PREVIOUS_SECRET=<旧密钥>、VERONICA_INTERSERVICE_SECRET=<新密钥>，
 #    先滚动重启 bp03/bp02/bp01/bp04 4 个后端，再重启 gateway（避免短暂 401 窗口）；
-# 2. 全部进程切换完毕后清空 VERONICA_INTERSERVICE_PREVIOUS_SECRET，同样先重启 4 后端再重启 gateway 完成旧密钥吊销。
+# 2. 全部进程切换完毕后清空 VERONICA_INTERSERVICE_PREVIOUS_SECRET，同样先重启 4 后端再重启 gateway 完成旧密钥吊销；
+#    也可通过 `python3 -B -m veronica.cli verify-secret-rotation --data-dir /tmp/veronica-rot-data` 本地一键自检 4 阶段轮换。
 
-# 或一键执行 5 容器全自动验真（构建 + HMAC 401 + 全 8 靶 + 全 4 有状态容器 SIGKILL 恢复 + /tmp Read-only 探针 + down -v 清理）
+# 或一键执行 5 容器全自动验真（构建 + HMAC 401 + 全 8 靶 + 全 5/5 容器 SIGKILL 恢复 + /tmp Read-only 探针 + down -v 清理）
 PYTHONPATH=src:spec/contract/source_inputs python3 -B -m veronica.cli verify-container-stack \
   --output /tmp/veronica-container-report.json
 ```

@@ -6,7 +6,7 @@ Provides:
   2. Live 5-container Docker Compose verification: build, boot with read_only rootfs &
      non-root user, HMAC-SHA256 401 anti-tamper/anti-replay, /v1/topology/health aggregate
      health check, all 8 fixed functional targets over container network, sequential SIGKILL
-     isolated recovery across all 4 stateful owner containers (bp01, bp03, bp02, bp04) with
+     isolated recovery across all 5 containers (bp01, bp03, bp02, bp04, gateway) with
      identical observation_digest, /tmp Read-only file system enforcement, and guaranteed
      `docker compose down -v --remove-orphans` teardown.
 
@@ -242,6 +242,7 @@ def verify_container_stack(
 
     env = os.environ.copy()
     env['VERONICA_INTERSERVICE_SECRET'] = secret
+    env.pop('VERONICA_INTERSERVICE_PREVIOUS_SECRET', None)
     env['VERONICA_GATEWAY_PORT'] = str(gateway_port)
 
     try:

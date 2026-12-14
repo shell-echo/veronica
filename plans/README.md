@@ -1,5 +1,8 @@
 # 实施切片计划索引
 
+[CT628 5 进程拓扑 16 并发签名爆发压测、`veronica verify-secret-rotation` CLI 与 CT627 P3 清零](CT628_MULTIPROCESS_16THREAD_BURST_AND_ROTATION_CLI.md)
+`in_progress`（阶段 AP00→多进程拓扑高并发可靠性实证、零停机轮换 CLI 与低风险 P3 清零，非正式 Gate 声明）。新增 5 进程 16 线程 `Barrier` 并发签名爆发压测、`veronica verify-secret-rotation` CLI 并关闭 CT627 全部 2 项 P3。
+
 [CT627 5 进程实时零停机密钥滚动轮换实证、全 5/5 容器 `SIGKILL` 恢复与 CT626 P3 清零](CT627_LIVE_SECRET_ROTATION_AND_5_CONTAINER_SIGKILL.md)
 `accepted`（阶段 AP00→跨进程零停机密钥滚动轮换端到端实证、全 5/5 容器故障恢复与低风险 P3 清零，非正式 Gate 声明）。新增 5 进程 4 阶段实时零停机滚动轮换实证、扩展全 5/5 容器（含 `gateway`）`SIGKILL` 恢复并关闭 CT626 全部 2 项 P3；双版 Python 9/9 + 本机 Docker `29.9.2` 全绿，独立首审 **P1=0, P2=0, P3=2**。
 

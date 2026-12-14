@@ -1,6 +1,6 @@
 # CT656 多租户只读受治理模块状态查询端点（`GET /v1/tenants/<t>/modules`）与并发调用压测
 
-`in_progress`（阶段 AP00/Modules→多租户只读受治理模块状态查询端点与多线程并发安全实证，非正式 Module Admission Gate、ContractArtifactGate、PlatformIntegrationGate 或生产批准声明）。承接已合入 `main`（`7b8d1c20`）的 [CT655](CT655_HANDOFF_MT_GOVERNED_MODULES_AND_P3_CLOSURE.md)，为 `GovernedModuleHost` 与 `MultiTenantPlatformRuntime` / `serve-multitenant` 新增受 `--require-hmac` + 主体头签名绑定的只读受治理模块状态列表接口 `GET /v1/tenants/<tenant_id>/modules`，并在真实多线程并发下实证跨租户隔离、每租户串行操作锁零时钟竞态与零 `500`。
+`accepted`（阶段 AP00/Modules→多租户只读受治理模块状态查询端点与多线程并发安全实证，非正式 Module Admission Gate、ContractArtifactGate、PlatformIntegrationGate 或生产批准声明）。承接已合入 `main`（`7b8d1c20`）的 [CT655](CT655_HANDOFF_MT_GOVERNED_MODULES_AND_P3_CLOSURE.md)，为 `GovernedModuleHost` 与 `MultiTenantPlatformRuntime` / `serve-multitenant` 新增受 `--require-hmac` + 主体头签名绑定的只读受治理模块状态列表接口 `GET /v1/tenants/<tenant_id>/modules`，并在真实多线程并发下实证跨租户隔离、每租户串行操作锁零时钟竞态与零 `500`。
 
 ## 范围与权威
 
@@ -14,7 +14,7 @@
 
 ## 所有权、验证、停止与回滚
 
-- **Execution baseline**：`7b8d1c20`（从 `main` 切出的分支 `codex/ct656-multitenant-module-list-endpoint-and-concurrency`）。
+- **Execution baseline**：`7b8d1c207475c3a459cf7ba631e2371e5aea86d3`（从 `main` 切出的分支 `codex/ct656-multitenant-module-list-endpoint-and-concurrency`）。
 - **唯一 writer**：主会话。
 - **白名单**：
   - `plans/CT656_MULTITENANT_MODULE_LIST_AND_CONCURRENCY.md`
@@ -33,7 +33,9 @@
 
 ## 验证结果与独立审查
 
-- 待执行。
+- **Python 3.9.6**：`tests.integration.test_multitenant_runtime` + `test_module_host` + `test_first_loop_8_targets` — **16/16 OK**（`6.083s`），`git diff --check` 通过。
+- **Python 3.13.16**：同三套测试 **16/16 OK**（`6.065s`）。
+- **独立只读审查**（候选提交 `63bd00a8a55a61964f1f3bea4847eddab2c363ed`，基线 `7b8d1c207475c3a459cf7ba631e2371e5aea86d3`）：**`P1: 0, P2: 0, P3: 0`**（PASS / APPROVE，全仓零遗留 P3）。
 
 ## 偏差与剩余风险
 

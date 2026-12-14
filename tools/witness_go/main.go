@@ -49,16 +49,57 @@ var (
 		"bp03r1_llm_usage_ledger.sqlite",
 		"bp01_agent_turn_log.sqlite",
 	}
+
+	workOrderStoreFilenames = []string{
+		"bp03_admission.sqlite",
+		"bp03_grants.sqlite",
+		"bp01_execution.sqlite",
+		"bp03_credential.sqlite",
+		"bp03r2_handling.sqlite",
+		"bp01_context.sqlite",
+		"bp03r3_artifact_scan.sqlite",
+		"bp02_artifact_eligibility.sqlite",
+		"bp03_technical_usage.sqlite",
+		"bp03_budget_ledger.sqlite",
+		"bp03_settlement.sqlite",
+		"bp04_capacity.sqlite",
+		"bp04_dispatch.sqlite",
+		"bp04_convergence.sqlite",
+		"bp04_handoff.sqlite",
+		"bp04_resource_cleanup.sqlite",
+		"bp04_cleanup_dispatch.sqlite",
+	}
 )
 
 func encodeJSONString(s string) (string, error) {
 	var buf bytes.Buffer
-	enc := json.NewEncoder(&buf)
-	enc.SetEscapeHTML(false)
-	if err := enc.Encode(s); err != nil {
-		return "", err
+	buf.WriteByte('"')
+	for _, r := range s {
+		switch r {
+		case '"':
+			buf.WriteString(`\"`)
+		case '\\':
+			buf.WriteString(`\\`)
+		case '\b':
+			buf.WriteString(`\b`)
+		case '\f':
+			buf.WriteString(`\f`)
+		case '\n':
+			buf.WriteString(`\n`)
+		case '\r':
+			buf.WriteString(`\r`)
+		case '\t':
+			buf.WriteString(`\t`)
+		default:
+			if r >= 0 && r < 0x20 {
+				fmt.Fprintf(&buf, `\u%04x`, r)
+			} else {
+				buf.WriteRune(r)
+			}
+		}
 	}
-	return strings.TrimSuffix(buf.String(), "\n"), nil
+	buf.WriteByte('"')
+	return buf.String(), nil
 }
 
 func writeCanonicalJSON(buf *bytes.Buffer, v any) error {
@@ -247,6 +288,9 @@ func verifyHonestMaturity(m map[string]any, requireContractIssuedFalse bool) err
 		if !ok || v {
 			return errors.New("maturity-flag-not-false:contract_issued")
 		}
+		if len(mat) != 8 {
+			return errors.New("maturity-extra-keys-rejected")
+		}
 	}
 	parents, err := requireExactInt(mat, "original_parents_open")
 	if err != nil || parents != 8600 {
@@ -363,7 +407,11 @@ func verifyModuleAuditSnapshot(snap map[string]any) (map[string]any, error) {
 	if _, err := requireSHA256(snap, "bp02_store_sha256"); err != nil {
 		return nil, errors.New("module-audit-snapshot-bp02-digest-invalid")
 	}
-	if ptrRaw, exists := snap["pointer_index_sha256"]; exists && ptrRaw != nil {
+	ptrRaw, exists := snap["pointer_index_sha256"]
+	if !exists {
+		return nil, errors.New("module-audit-snapshot-pointer-digest-invalid")
+	}
+	if ptrRaw != nil {
 		if ptrStr, ok := ptrRaw.(string); !ok || !sha256Re.MatchString(ptrStr) {
 			return nil, errors.New("module-audit-snapshot-pointer-digest-invalid")
 		}
@@ -440,15 +488,15 @@ func verifyWorkOrderAuditSnapshot(snap map[string]any) (map[string]any, error) {
 		return nil, errors.New("audit-snapshot-observation-digest-invalid")
 	}
 	storesRaw, ok := snap["sqlite_store_digests"].(map[string]any)
-	if !ok || len(storesRaw) != 17 {
+	if !ok || len(storesRaw) != len(workOrderStoreFilenames) {
 		return nil, errors.New("audit-snapshot-sqlite-stores-invalid")
 	}
 	storeCount, err := requireExactInt(snap, "sqlite_store_count")
-	if err != nil || storeCount != 17 {
+	if err != nil || storeCount != int64(len(workOrderStoreFilenames)) {
 		return nil, errors.New("audit-snapshot-sqlite-stores-invalid")
 	}
-	for k := range storesRaw {
-		if _, err := requireSHA256(storesRaw, k); err != nil {
+	for _, fn := range workOrderStoreFilenames {
+		if _, err := requireSHA256(storesRaw, fn); err != nil {
 			return nil, errors.New("audit-snapshot-sqlite-stores-invalid")
 		}
 	}

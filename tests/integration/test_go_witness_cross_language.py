@@ -104,12 +104,13 @@ class TestGoSecondLanguageKernelWitness(unittest.TestCase):
             finally:
                 rt.close()
 
+            forged_sha = 'sha256:' + '0' * 64
             cases = (
-                ('verify-workorder-audit', wo_snap, 'audit_snapshot_digest', 'sqlite_store_count', 99),
-                ('verify-module-audit', mod_snap, 'module_audit_snapshot_digest', 'module_count', 99),
-                ('verify-agent-audit', agent_snap, 'agent_audit_snapshot_digest', 'total_tokens_used', 0),
+                ('verify-workorder-audit', wo_snap, 'audit_snapshot_digest', 'observation_digest', forged_sha, 'audit-snapshot-digest-tampered'),
+                ('verify-module-audit', mod_snap, 'module_audit_snapshot_digest', 'bp02_store_sha256', forged_sha, 'module-audit-snapshot-digest-tampered'),
+                ('verify-agent-audit', agent_snap, 'agent_audit_snapshot_digest', 'total_tokens_used', 0, 'agent-audit-digest-tampered'),
             )
-            for cmd, snap, digest_key, tamper_key, tamper_val in cases:
+            for cmd, snap, digest_key, tamper_key, tamper_val, expected_err in cases:
                 good_path = tmp / f'{cmd}_good.json'
                 good_path.write_text(json.dumps(snap, indent=2, sort_keys=True, ensure_ascii=False), encoding='utf-8')
                 res = subprocess.run([str(bin_path), cmd, str(good_path)], capture_output=True, text=True, check=False)
@@ -125,6 +126,7 @@ class TestGoSecondLanguageKernelWitness(unittest.TestCase):
                 bad_path.write_text(json.dumps(tampered, indent=2, sort_keys=True, ensure_ascii=False), encoding='utf-8')
                 bad_res = subprocess.run([str(bin_path), cmd, str(bad_path)], capture_output=True, text=True, check=False)
                 self.assertNotEqual(bad_res.returncode, 0, msg=f'{cmd} failed to reject tamper')
+                self.assertIn(expected_err, bad_res.stderr)
 
 
 if __name__ == '__main__':

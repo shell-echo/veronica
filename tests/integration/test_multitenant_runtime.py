@@ -356,6 +356,37 @@ class MultiTenantRuntimeTest(unittest.TestCase):
                 forged_mat['maturity']['production_approved'] = True
                 with self.assertRaisesRegex(ValueError, 'audit-snapshot-maturity-invalid'):
                     verify_audit_snapshot(forged_mat)
+
+                # CT641 P3-2: float 8600.0, swapped store filename, mismatched owner_digest, and CLI offline verify
+                float_open = json.loads(json.dumps(snap1))
+                float_open['maturity']['original_parents_open'] = 8600.0
+                with self.assertRaisesRegex(ValueError, 'audit-snapshot-maturity-invalid'):
+                    verify_audit_snapshot(float_open)
+
+                swapped_store = json.loads(json.dumps(snap1))
+                swapped_store['sqlite_store_digests']['rogue_store.sqlite'] = swapped_store['sqlite_store_digests'].pop('bp01_execution.sqlite')
+                with self.assertRaisesRegex(ValueError, 'audit-snapshot-sqlite-stores-invalid'):
+                    verify_audit_snapshot(swapped_store)
+
+                bad_owner_dig = json.loads(json.dumps(snap1))
+                bad_owner_dig['owner_digest'] = 'sha256:' + 'ff' * 32
+                with self.assertRaisesRegex(ValueError, 'audit-snapshot-owner-digest-invalid'):
+                    verify_audit_snapshot(bad_owner_dig)
+
+                snap_file = Path(tmp) / 'snap_a.json'
+                snap_file.write_text(json.dumps(snap1), encoding='utf-8')
+                self.assertEqual(cli_main(['verify-audit-snapshot', '--file', str(snap_file)]), 0)
+
+                # Symlinked .sqlite entry returns HTTP 500 on /audit (CT641 P3-2)
+                wo_dir = Path(tmp) / 'mt_audit' / 'tenants' / 'tenant-a' / 'workorders' / 'wo-aud-a'
+                decoy = Path(tmp) / 'decoy.sqlite'
+                decoy.write_bytes(b'decoy')
+                target_db = wo_dir / 'bp04_cleanup_dispatch.sqlite'
+                target_db.unlink()
+                target_db.symlink_to(decoy)
+                st_sym_500, body_sym = _signed('GET', audit_path, 'tenant-a', 'p-a1')
+                self.assertEqual(st_sym_500, 500)
+                self.assertIn('workorder-store-invalid-entry', body_sym.get('error', ''))
             finally:
                 server.shutdown()
                 server.server_close()

@@ -39,6 +39,7 @@ from veronica.multi_process_topology import (
     _signed_http_json,
     sign_interservice_headers,
 )
+from veronica.tenant_runtime import verify_audit_snapshot
 
 
 CONTAINER_STACK_FORMAT = 'veronica-ap00-container-stack-v1'
@@ -528,6 +529,15 @@ def verify_multitenant_container(
         if st_xt != 403:
             raise RuntimeError(f'mt-container-expected-cross-tenant-403:{st_xt}')
 
+        # 2b. Verify tamper-evident /audit snapshot and cross-tenant /audit 403
+        audit_path_a = '/v1/tenants/tenant-alpha/workorders/wo-c-a1/audit'
+        st_aud_before, aud_before = _signed_mt('GET', audit_path_a, 'tenant-alpha', 'principal-a1')
+        if st_aud_before != 200 or verify_audit_snapshot(aud_before)['verified'] is not True:
+            raise RuntimeError(f'mt-container-audit-before-failed:{st_aud_before}')
+        st_aud_xt, _ = _signed_mt('GET', audit_path_a, 'tenant-beta', 'principal-b1')
+        if st_aud_xt != 403:
+            raise RuntimeError(f'mt-container-audit-cross-tenant-not-403:{st_aud_xt}')
+
         # 3. SIGKILL container -> restart -> verify rediscovery, identical digests & 403 guard
         _run_compose(root, proj, env, ['kill', '-s', 'SIGKILL', 'multitenant'], compose_file=compose_file, timeout=30.0, check=True)
         _run_compose(root, proj, env, ['up', '-d', 'multitenant'], compose_file=compose_file, timeout=60.0, check=True)
@@ -544,6 +554,14 @@ def verify_multitenant_container(
         st_xt_after, _ = _signed_mt('GET', obs_path_a, 'tenant-beta', 'principal-b1')
         if st_xt_after != 403:
             raise RuntimeError(f'mt-container-sigkill-cross-tenant-not-403:{st_xt_after}')
+
+        st_aud_after, aud_after = _signed_mt('GET', audit_path_a, 'tenant-alpha', 'principal-a1')
+        if (
+            st_aud_after != 200
+            or verify_audit_snapshot(aud_after)['verified'] is not True
+            or aud_after['observation_digest'] != digests_before['tenant-alpha/wo-c-a1']
+        ):
+            raise RuntimeError(f'mt-container-audit-after-sigkill-failed:{st_aud_after}')
 
         # 4. Empirically verify read_only: true rootfs via /tmp probe
         ro_probe = _run_compose(

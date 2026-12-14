@@ -86,11 +86,12 @@ jobs:
             --output "${RUNNER_TEMP}/veronica-target-env-report.json" >/dev/null
           python -B -m veronica.cli verify-container-stack \
             --output "${RUNNER_TEMP}/veronica-container-report.json" >/dev/null
+          python -B -m veronica.cli verify-multitenant-container \
+            --output "${RUNNER_TEMP}/veronica-multitenant-container-report.json" >/dev/null
           python -B -m veronica.cli build-handoff-packet \
             --target-env-report "${RUNNER_TEMP}/veronica-target-env-report.json" \
             --container-stack-report "${RUNNER_TEMP}/veronica-container-report.json" \
+            --multitenant-container-report "${RUNNER_TEMP}/veronica-multitenant-container-report.json" \
             --output "${RUNNER_TEMP}/veronica-handoff-packet.json" >/dev/null
           python -B -m veronica.cli build-handoff-packet \
             --verify-file "${RUNNER_TEMP}/veronica-handoff-packet.json"
-          python -B -m veronica.cli verify-multitenant-container \
-            --output "${RUNNER_TEMP}/veronica-multitenant-container-report.json"

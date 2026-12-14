@@ -37,7 +37,9 @@ from veronica import (
 )
 from veronica.container_verifier import (
     CONTAINER_STACK_FORMAT,
+    MULTITENANT_CONTAINER_FORMAT,
     validate_container_packaging_contracts,
+    validate_multitenant_container_contracts,
 )
 from veronica.evidence_harness import parse_r36_49_requirements_map
 from veronica.target_env_runner import TARGET_ENV_BUNDLE_FORMAT
@@ -308,11 +310,65 @@ def _validate_container_stack_report(report: dict, expected_contract_digests: di
     }
 
 
+def _validate_multitenant_container_report(report: dict, expected_contract_digests: dict) -> dict:
+    if not isinstance(report, dict) or report.get('format') != MULTITENANT_CONTAINER_FORMAT:
+        raise ValueError('handoff-mt-container-report-format-invalid')
+    if report.get('mode') != 'live_multitenant_container' or report.get('verified') is not True:
+        raise ValueError('handoff-mt-container-report-not-live-verified')
+    if report.get('sigkill_cold_recovery_verified') is not True:
+        raise ValueError('handoff-mt-container-report-sigkill-not-verified')
+    if report.get('read_only_rootfs_verified') is not True:
+        raise ValueError('handoff-mt-container-report-readonly-not-verified')
+    auth_iso = report.get('auth_and_isolation_verified')
+    if (
+        not isinstance(auth_iso, dict)
+        or auth_iso.get('unsigned_rejected_401') is not True
+        or auth_iso.get('forged_principal_rejected_401') is not True
+        or auth_iso.get('cross_tenant_rejected_403') is not True
+    ):
+        raise ValueError('handoff-mt-container-report-auth-isolation-invalid')
+    if (
+        type(report.get('tenants_verified')) is not int
+        or report.get('tenants_verified') != 2
+        or type(report.get('work_orders_verified')) is not int
+        or report.get('work_orders_verified') != 2
+    ):
+        raise ValueError('handoff-mt-container-report-counts-invalid')
+
+    claimed = report.get('multitenant_container_digest')
+    if not _is_valid_sha256_digest(claimed):
+        raise ValueError('handoff-mt-container-report-digest-missing')
+    body = {k: v for k, v in report.items() if k != 'multitenant_container_digest'}
+    if _canonical_digest(body) != claimed:
+        raise ValueError('handoff-mt-container-report-tampered')
+
+    if report.get('contract_digests') != expected_contract_digests:
+        raise ValueError('handoff-mt-container-report-contract-drift')
+
+    maturity = report.get('maturity')
+    if (
+        not isinstance(maturity, dict)
+        or any(maturity.get(k) is not False for k in _REPORT_NEGATIVE_MATURITY_FLAGS)
+        or maturity.get('original_parents_open') != 8600
+        or maturity.get('r36_49_formal_status') != 'not_executed'
+    ):
+        raise ValueError('handoff-mt-container-report-maturity-invalid')
+
+    return {
+        'multitenant_container_digest': claimed,
+        'tenants_verified': report['tenants_verified'],
+        'work_orders_verified': report['work_orders_verified'],
+        'sigkill_cold_recovery_verified': True,
+        'read_only_rootfs_verified': True,
+    }
+
+
 def build_handoff_packet(
     repo_root: Path,
     *,
     target_env_report: Optional[dict] = None,
     container_stack_report: Optional[dict] = None,
+    multitenant_container_report: Optional[dict] = None,
 ) -> dict:
     """Build a deterministic, tamper-evident handoff packet for formal Gate executors."""
     root = Path(repo_root).resolve()
@@ -330,10 +386,12 @@ def build_handoff_packet(
 
     req_map = parse_r36_49_requirements_map(root)
     container_contracts = validate_container_packaging_contracts(root)
+    mt_container_contracts = validate_multitenant_container_contracts(root)
 
     attached_runtime_evidence: dict = {
         'target_env': None,
         'container_stack': None,
+        'multitenant_container': None,
         'cross_report_observation_digest_matched': None,
     }
     if target_env_report is not None:
@@ -342,6 +400,11 @@ def build_handoff_packet(
         attached_runtime_evidence['container_stack'] = _validate_container_stack_report(
             container_stack_report,
             container_contracts['contract_digests'],
+        )
+    if multitenant_container_report is not None:
+        attached_runtime_evidence['multitenant_container'] = _validate_multitenant_container_report(
+            multitenant_container_report,
+            mt_container_contracts['contract_digests'],
         )
     if attached_runtime_evidence['target_env'] is not None and attached_runtime_evidence['container_stack'] is not None:
         te_obs = attached_runtime_evidence['target_env']['observation_digest']
@@ -390,6 +453,13 @@ def build_handoff_packet(
             'volumes': container_contracts['volumes'],
             'contract_digests': container_contracts['contract_digests'],
             'container_stack_digest': container_contracts['container_stack_digest'],
+        },
+        'multitenant_container_contracts': {
+            'contracts_verified': mt_container_contracts['contracts_verified'],
+            'service': mt_container_contracts['service'],
+            'volume': mt_container_contracts['volume'],
+            'contract_digests': mt_container_contracts['contract_digests'],
+            'multitenant_container_digest': mt_container_contracts['multitenant_container_digest'],
         },
         'attached_runtime_evidence': attached_runtime_evidence,
         'remaining_formal_gates': [

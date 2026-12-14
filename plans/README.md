@@ -1,5 +1,8 @@
 # 实施切片计划索引
 
+[CT639 移交证据包多租户容器实跑绑定（`--multitenant-container-report`）、三报告跨 OS 实跑链与 CT638 P3 清零](CT639_HANDOFF_MT_CONTAINER_BINDING_AND_P3_CLOSURE.md)
+`in_progress`（阶段 D/AP00→移交包三报告密码学绑定、CI 全链路升级与低风险 P3 清零，非正式 Gate 声明）。关闭 CT638 全部 2 项 P3，将多租户只读容器契约与实跑报告绑定进 `veronica build-handoff-packet` 与 CI 全链路，并在本机 macOS + Docker `29.9.2` 实跑三报告验真。
+
 [CT638 多租户只读容器化编排模板（`compose.multitenant.yaml`）与实时 Docker 容器验真（`veronica verify-multitenant-container`）](CT638_MULTITENANT_CONTAINER_STACK.md)
 `accepted`（阶段 AP00→多租户只读容器化编排与实机 Docker 隔离/恢复实证，非正式 Gate 声明）。新增 `compose.multitenant.yaml`、`verify_multitenant_container` 与 `veronica verify-multitenant-container` CLI，接入双版单测与 `container-stack` CI，并在本机 Docker `29.9.2` 12 秒实跑通过（强制 HMAC、伪造主体头 `401`、跨租户 `403`、`SIGKILL` 冷启恢复与 `/tmp` 只读探针全绿）；双版 Python 10/10 全绿，独立首审 **P1=0, P2=0, P3=2**。
 

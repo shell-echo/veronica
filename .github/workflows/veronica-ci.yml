@@ -60,6 +60,15 @@ jobs:
           tests.integration.test_handoff_packet
           tests.integration.test_multitenant_runtime
           tests.integration.test_module_host
+          tests.integration.test_dependency_lock_verifier
+          tests.integration.test_asgi_adapter
+
+      - name: Verify dependency lock baseline and A2 tri-platform candidate lock
+        env:
+          PYTHONPATH: src:spec/contract/source_inputs
+        run: >-
+          python -B -m veronica.cli verify-lock-baseline
+          --runtime-lock tools/runtime/requirements.a2.lock.json
 
       - name: Verify no-.git reproducible runtime and evidence digest
         env:

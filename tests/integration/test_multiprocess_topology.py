@@ -20,8 +20,8 @@ from veronica.multi_process_topology import (
     _make_role_handler,
     _signed_http_json,
     sign_interservice_headers,
-    verify_live_secret_rotation_multiprocess,
     verify_multiprocess_concurrent_burst,
+    verify_multiprocess_disk_tamper_fail_closed,
     verify_multiprocess_topology,
 )
 from veronica.http_server import _VeronicaThreadingHTTPServer
@@ -107,14 +107,47 @@ class MultiprocessOwnerTopologyTest(unittest.TestCase):
     def test_five_process_16_thread_signed_http_burst(self):
         with TemporaryDirectory() as tmp:
             burst_dir = Path(tmp) / 'burst_data'
-            report = verify_multiprocess_concurrent_burst(
-                burst_dir, concurrency=16, python_executable=sys.executable,
-            )
+            out_json = Path(tmp) / 'burst_report.json'
+            rc = cli_main([
+                'verify-burst',
+                '--data-dir', str(burst_dir),
+                '--concurrency', '16',
+                '--python', sys.executable,
+                '--output', str(out_json),
+            ])
+            self.assertEqual(rc, 0)
+            report = json.loads(out_json.read_text(encoding='utf-8'))
             self.assertTrue(report['verified'])
             self.assertEqual(report['concurrency'], 16)
             self.assertEqual(report['responses_200'], 16)
             self.assertEqual(report['unique_observation_digests'], 1)
             self.assertEqual(report['per_role_sqlite_counts'], EXPECTED_STORE_COUNTS)
+            for flag in (
+                'formal_contract_gate_passed',
+                'application_dependency_lock_passed',
+                'platform_integration_gate_passed',
+                'deployment_qualified',
+                'production_approved',
+            ):
+                self.assertFalse(report['maturity'][flag])
+
+            # Negative fail-closed guards for burst verifier (CT628 P3-1)
+            for bad_conc in (1, True, 65):
+                with self.assertRaisesRegex(ValueError, 'invalid-burst-concurrency'):
+                    verify_multiprocess_concurrent_burst(Path(tmp) / 'unused', concurrency=bad_conc)
+            with self.assertRaisesRegex(ValueError, 'multiprocess-data-dir-not-empty'):
+                verify_multiprocess_concurrent_burst(burst_dir, concurrency=4, python_executable=sys.executable)
+
+    def test_five_process_bp01_disk_tamper_fails_closed(self):
+        with TemporaryDirectory() as tmp:
+            tamper_dir = Path(tmp) / 'tamper_data'
+            report = verify_multiprocess_disk_tamper_fail_closed(tamper_dir, python_executable=sys.executable)
+            self.assertTrue(report['verified'])
+            self.assertTrue(report['bp01_startup_failed_closed'])
+            self.assertNotEqual(report['bp01_startup_returncode'], 0)
+            self.assertEqual(report['bp01_tamper_error_detected'], 'execution-record-content')
+            self.assertTrue(report['four_peers_remained_alive'])
+            self.assertNotEqual(report['gateway_failed_closed_status'], 200)
             for flag in (
                 'formal_contract_gate_passed',
                 'application_dependency_lock_passed',

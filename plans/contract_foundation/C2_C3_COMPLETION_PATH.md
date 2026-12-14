@@ -1,5 +1,8 @@
 # C2/C3当前收口路径
 
+[CT641 多租户工单级防篡改审计快照接口（`GET /v1/tenants/<t>/workorders/<w>/audit`）与离线验真](../CT641_WORKORDER_AUDIT_SNAPSHOT_ENDPOINT.md)
+`accepted`（阶段 AP00→多租户运行时可审计性与防篡改快照导出，非正式 Gate 声明）。在已合入 `main`（`a8ddd423`）的 CT640 基础上为 `MultiTenantPlatformRuntime` 与 `serve-multitenant` 新增只读工单级防篡改审计快照接口 `GET /v1/tenants/<tenant_id>/workorders/<wo_id>/audit`（受 `--require-hmac` 与主体头绑定保护，逐库计算 17 个独立 SQLite 权威库 SHA256 并拒绝符号链接、绑定 `owner_digest` 与 B18 `observation_digest` 产出 canonical `audit_snapshot_digest`）与离线防篡改验真函数 `verify_audit_snapshot`；实证重复读确定性、未签名/伪造主体头 `401`、跨租户/跨主体 `403`、缺失工单 `404` 与离线篡改/伪造成熟度 fail-closed；双版 Python 10/10 全绿，独立首审 **P1=0, P2=0, P3=2**。
+
 [CT640 CT639 P3-1 清零与全 31 包同版本 C5/C6/C7 零漂移核准工具链复验](../CT640_P3_CLOSURE_AND_C6_C7_REVERIFY.md)
 `accepted`（阶段 D/AP00→低风险 P3 清零与全 31 包同版本 C5/C6/C7 核准工具链零漂移复验，非正式 Gate 声明）。在已合入 `main`（`54945ec2`）的 CT639 基础上关闭唯一遗留 P3-1（`test_handoff_packet.py` 补齐 `--verify-file` + `--multitenant-container-report` CLI 互斥及 `sigkill`/`auth_and_isolation`/`maturity`/`2.0`/`True` 共 7 项细粒度负向 `subTest`），并使用仓库核准锁定工具链 `tools/contract/.venv/bin/python` 复跑全部 **31 个 `r36_canonical` 包** `veronica verify-gate-preflight --max-workers 8`（`4m16s`，退出码 `0`，31/31 `passed` / 0 失败 / 0 阻塞，`manifest_digest = sha256:5f8fe471...` 与 `R36_C6_C7_PREFLIGHT_BASELINE.md` 逐字节零漂移）；双版 Python 10/10 全绿，独立首审 **`0/0/0`**（全仓零遗留 P3）。
 

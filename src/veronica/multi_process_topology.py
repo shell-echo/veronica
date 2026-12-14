@@ -1571,9 +1571,9 @@ class OwnerRoleService:
 class _RoleMetrics:
     """Thread-safe per-role operational metrics counter."""
 
-    def __init__(self, role: str, sqlite_store_count: int) -> None:
+    def __init__(self, role: str, store_count_fn) -> None:
         self._role = role
-        self._sqlite_store_count = int(sqlite_store_count)
+        self._store_count_fn = store_count_fn
         self._lock = threading.Lock()
         self._started_at = time.monotonic()
         self._requests_total = 0
@@ -1592,11 +1592,12 @@ class _RoleMetrics:
                 self._errors_500 += 1
 
     def snapshot(self) -> dict:
+        live_store_count = int(self._store_count_fn())
         with self._lock:
             return {
                 'format': ROLE_METRICS_FORMAT,
                 'role': self._role,
-                'sqlite_store_count': self._sqlite_store_count,
+                'sqlite_store_count': live_store_count,
                 'uptime_seconds': round(max(0.0, time.monotonic() - self._started_at), 3),
                 'requests_total': self._requests_total,
                 'requests_by_status': dict(self._requests_by_status),
@@ -1613,7 +1614,7 @@ class _RoleMetrics:
 
 
 def _make_role_handler(service: OwnerRoleService, verifier: InterserviceAuthVerifier):
-    role_metrics = _RoleMetrics(service.role, EXPECTED_STORE_COUNTS[service.role])
+    role_metrics = _RoleMetrics(service.role, lambda: service.health()['sqlite_store_count'])
 
     class RoleHandler(BaseHTTPRequestHandler):
         def log_message(self, format, *args):

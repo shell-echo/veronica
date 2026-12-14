@@ -19,6 +19,7 @@ from veronica.evidence_harness import collect_local_evidence_bundle
 from veronica.first_loop_runtime import FirstLoopPlatformRuntime
 from veronica.gate_preflight_cli import run_gate_preflight_report
 from veronica.gate_submission_bundle import build_gate_submission_bundle, verify_gate_submission_bundle
+from veronica.governed_agent_runner import verify_agent_audit_snapshot
 from veronica.handoff_packet import build_handoff_packet, run_full_handoff_pipeline, verify_handoff_packet
 from veronica.http_server import serve_http
 from veronica.module_host import verify_module_lifecycle_prototype
@@ -31,6 +32,7 @@ from veronica.multi_process_topology import (
 from veronica.reproducible_check import verify_reproducible_without_git
 from veronica.target_env_runner import collect_target_env_acceptance_bundle
 from veronica.tenant_runtime import (
+    MultiTenantPlatformRuntime,
     serve_multitenant_http,
     verify_audit_snapshot,
     verify_module_audit_snapshot,
@@ -438,6 +440,27 @@ def main(argv=None) -> int:
     p_sub.add_argument('--output', type=Path, default=None, help='Optional file path to write JSON submission bundle')
     p_sub.add_argument('--verify-file', type=Path, default=None, help='Offline fail-closed verification of a serialized submission bundle')
 
+    p_vaas = sub.add_parser(
+        'verify-agent-audit-snapshot',
+        help='Offline fail-closed verification of a serialized tenant governed-agent 3-store audit snapshot JSON',
+    )
+    p_vaas.add_argument('--file', dest='snapshot_file', type=Path, required=True, help='Path to agent audit snapshot JSON')
+
+    p_ademo = sub.add_parser(
+        'run-agent-demo',
+        help='Execute a governed Agent LLM turn (uses VERONICA_LLM_BASE_URL if set, else offline deterministic stub) and verify 3-store audit snapshot',
+    )
+    p_ademo.add_argument('--data-dir', type=Path, required=True, help='Root directory for isolated per-tenant SQLite stores')
+    p_ademo.add_argument('--tenant-id', default='tenant-agent-demo')
+    p_ademo.add_argument('--principal-id', default='principal-agent-demo')
+    p_ademo.add_argument('--grant-id', default='grant-agent-demo-1')
+    p_ademo.add_argument('--work-order-id', default='wo-agent-demo-1')
+    p_ademo.add_argument('--model', default='gpt-4o-mini')
+    p_ademo.add_argument('--prompt', default='Summarize Veronica governed status in one sentence.')
+    p_ademo.add_argument('--budget', type=int, default=200)
+    p_ademo.add_argument('--max-tokens', type=int, default=64)
+    p_ademo.add_argument('--audit-output', type=Path, default=None, help='Optional path to write tamper-evident agent audit snapshot JSON')
+
     args = parser.parse_args(argv)
     if args.command == 'demo-first-loop':
         runtime = FirstLoopPlatformRuntime(args.data_dir)
@@ -782,6 +805,59 @@ def main(argv=None) -> int:
             args.output.write_text(encoded + '\n', encoding='utf-8')
         print(encoded)
         return 0
+
+    if args.command == 'verify-agent-audit-snapshot':
+        if args.snapshot_file.is_symlink():
+            raise ValueError('agent-audit-snapshot-file-symlink-rejected')
+        raw_snap = json.loads(args.snapshot_file.read_text(encoding='utf-8'))
+        ver = verify_agent_audit_snapshot(raw_snap)
+        print(json.dumps(ver, indent=2, sort_keys=True, ensure_ascii=False))
+        return 0
+
+    if args.command == 'run-agent-demo':
+        rt = MultiTenantPlatformRuntime(args.data_dir)
+        try:
+            grant = rt.issue_agent_grant(
+                args.tenant_id,
+                args.principal_id,
+                args.tenant_id,
+                {
+                    'grant_id': args.grant_id,
+                    'allowed_models': [args.model],
+                    'budget_token_limit': args.budget,
+                    'max_tokens_per_call': args.max_tokens,
+                },
+            )
+            turn = rt.execute_agent_turn(
+                args.tenant_id,
+                args.principal_id,
+                args.tenant_id,
+                {
+                    'grant_id': args.grant_id,
+                    'work_order_id': args.work_order_id,
+                    'model': args.model,
+                    'messages': [{'role': 'user', 'content': args.prompt}],
+                    'max_tokens': args.max_tokens,
+                    'temperature': 0.0,
+                },
+            )
+            snap = rt.get_agent_audit_snapshot(args.tenant_id, args.principal_id, args.tenant_id)
+            ver = verify_agent_audit_snapshot(snap)
+            if args.audit_output is not None:
+                args.audit_output.parent.mkdir(parents=True, exist_ok=True)
+                args.audit_output.write_text(
+                    json.dumps(snap, indent=2, sort_keys=True, ensure_ascii=False) + '\n',
+                    encoding='utf-8',
+                )
+            summary = {
+                'grant': grant,
+                'turn': turn,
+                'audit_verification': ver,
+            }
+            print(json.dumps(summary, indent=2, sort_keys=True, ensure_ascii=False))
+            return 0
+        finally:
+            rt.close()
 
     return 2
 

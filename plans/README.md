@@ -1,5 +1,8 @@
 # 实施切片计划索引
 
+[CT677 受治理 Agent LLM 执行引擎（Grant/预算门控 + 独立三库落盘 + 防篡改审计快照）](CT677_GOVERNED_AGENT_LLM_EXECUTION_ENGINE.md)
+`in_progress`（阶段 AP00/方向 2→实现 `GovernedAgentLlmRunner` 与 `verify_agent_audit_snapshot`，将 `LlmProviderPort` 接入独立三库 Grant/预算门控、不可变用量账务与离线防篡改审计，非正式 Gate 声明）。
+
 [CT676 框架无关 `LlmProviderPort` 隔离边界与 OpenAI 兼容 HTTP Provider Adapter](CT676_LLM_PROVIDER_PORT_AND_OPENAI_COMPAT_ADAPTER.md)
 `accepted`（阶段 AP00/方向 2→在 `src/veronica/adapters/` 建立框架无关 `LlmProviderPort`、归一化 `LlmUsageRecord` 与 OpenAI 兼容 HTTP 适配器，零第三方 SDK 泄漏，非正式 Gate 声明）。交付 `LlmProviderPort`、`OpenAICompatibleHttpAdapter`（拒绝非环回明文 HTTP、拒绝 Bearer 重定向、流式上限、零密钥泄漏）与 `DeterministicStubLlmAdapter` 并接入双版 CI（共 17 套集成），双版 Python **3/3 OK**，独立首审 **`0/0/0`**（全仓零遗留 P3）。
 

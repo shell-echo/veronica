@@ -65,6 +65,7 @@ jobs:
           tests.integration.test_a2_live_uvicorn_ed25519
           tests.integration.test_gate_submission_bundle
           tests.integration.test_llm_provider_adapter
+          tests.integration.test_governed_agent_runner
 
       - name: Verify dependency lock baseline and A2 tri-platform candidate lock
         env:

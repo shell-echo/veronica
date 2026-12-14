@@ -1,5 +1,8 @@
 # 实施切片计划索引
 
+[CT665 自动化依赖锁基线预检器与 CLI（`veronica verify-lock-baseline`）](CT665_DEPENDENCY_LOCK_BASELINE_VERIFIER.md)
+`in_progress`（阶段 D/AP00 准备→新增纯 stdlib 依赖锁基线预检器与 `veronica verify-lock-baseline` CLI，非正式 Gate 声明）。
+
 [CT664 正式 C7 `ContractArtifactGate` 与 `ApplicationDependencyLockGate` 准备及生产运行栈对比决策包](CT664_C7_AND_DEPENDENCY_LOCK_DECISION_PACKAGE.md)
 `accepted`（阶段 D/AP00 准备→刷新 `AP00_APPLICATION_PLANNING.md` 至 CT663 后实测基线，产出生产运行栈 A1/A2/A3 对比与正式 C7/依赖锁决策包，非正式 Gate 声明）。补齐 A1（零依赖 stdlib）/ A2（最小审计 ASGI + SQLite WAL）/ A3（审计 ASGI + PostgreSQL 多主机）方案对比、Adapter 边界、许可证/供应链提示及 3 项 C7 显式阻断关闭路径，全链接与摘要零漂移核验通过，独立首审 **`0/0/0`**（全仓零遗留 P3）。
 

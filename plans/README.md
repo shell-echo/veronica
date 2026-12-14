@@ -1,5 +1,8 @@
 # 实施切片计划索引
 
+[CT650 多模块依赖闭包与激活集吊销联动阻断实证（`modules/audit_summary_module/`）及 CT649 P3 清零](CT650_MULTI_MODULE_DEPENDENCY_CLOSURE.md)
+`in_progress`（阶段 AP00/Modules→多模块 B08 激活集依赖闭包实证与低风险 P3 清零，非正式 Gate 声明）。关闭 CT649 全部 2 项 P3，新增依赖 `echo-governed-module` 的第二个受治理原型模块 `modules/audit_summary_module/`，实证多模块激活集依赖闭包与下游吊销联动阻断。
+
 [CT649 `modules/` 首个受治理可插拔业务模块原型（`echo_governed_module`）与 B08 `FormalAdmissionStore` 生命周期闭环](CT649_FIRST_GOVERNED_MODULE_PROTOTYPE.md)
 `accepted`（阶段 AP00/Modules→首个受治理可插拔模块原型与真实 B08 准入/激活/吊销闭环，非正式 Gate 声明）。建立 `modules/echo_governed_module/`、`src/veronica/module_host.py`（消费真实 r36 B08 `FormalAdmissionStore` 与三项零 writer 消费守卫）与 `veronica verify-module-lifecycle` CLI 并接入双版 CI；双版 Python 6/6 全绿（跨版本摘要逐字节一致），独立首审 **P1=0, P2=0, P3=2**。
 

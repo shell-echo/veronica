@@ -522,6 +522,23 @@ class MultiTenantPlatformRuntime:
             'maturity': _honest_maturity(),
         }
 
+    def list_modules(
+        self,
+        caller_tenant_id: str,
+        caller_principal_id: str,
+        target_tenant_id: str,
+    ) -> dict:
+        host, op_lock = self._get_or_create_module_host(caller_tenant_id, caller_principal_id, target_tenant_id)
+        with op_lock:
+            now = self._module_now(target_tenant_id, advance=False)
+            mods = host.list_modules(now=now)
+        return {
+            'tenant_id': target_tenant_id,
+            'principal_id': caller_principal_id,
+            'modules': mods,
+            'maturity': _honest_maturity(),
+        }
+
     def runtime_counts(self) -> dict:
         with self._registry_lock:
             tenants = {t for t, _ in self._owners}
@@ -661,6 +678,12 @@ def _make_multitenant_handler(
                     self._verify_hmac_if_required('GET', b'')
                     c_tenant, c_principal = self._require_caller_headers()
                     self._send_json(200, runtime.list_work_orders(c_tenant, c_principal, parts[2]))
+                    return
+                # /v1/tenants/<tenant_id>/modules
+                if len(parts) == 4 and parts[0] == 'v1' and parts[1] == 'tenants' and parts[3] == 'modules':
+                    self._verify_hmac_if_required('GET', b'')
+                    c_tenant, c_principal = self._require_caller_headers()
+                    self._send_json(200, runtime.list_modules(c_tenant, c_principal, parts[2]))
                     return
                 # /v1/tenants/<tenant_id>/workorders/<wo_id>/observation
                 if (

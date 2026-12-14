@@ -1,5 +1,8 @@
 # 实施切片计划索引
 
+[CT656 多租户只读受治理模块状态查询端点（`GET /v1/tenants/<t>/modules`）与并发调用压测](CT656_MULTITENANT_MODULE_LIST_AND_CONCURRENCY.md)
+`in_progress`（阶段 AP00/Modules→多租户只读受治理模块状态查询端点与多线程并发安全实证，非正式 Gate 声明）。新增 `GovernedModuleHost.list_modules` 与 `GET /v1/tenants/<t>/modules`（受 `--require-hmac` + 主体头签名绑定保护），实证双租户不同模块状态零污染及 8 线程并发调用零竞态。
+
 [CT655 移交包多租户容器 `governed_modules_verified` 强校验、CT654 P3-1 清零与实机全链零 P3 封板](CT655_HANDOFF_MT_GOVERNED_MODULES_AND_P3_CLOSURE.md)
 `accepted`（阶段 D/AP00/Modules→移交证据包强校验多租户容器受治理模块、关闭 CT654 P3-1 并完成实机五层全链复验，非正式 Gate 声明）。关闭 CT654 P3-1，在 `handoff_packet.py` 强校验并绑定 `governed_modules_verified is True`，双版 Python 11/11 与本机 macOS + Docker 一键 `veronica run-full-handoff` 五层全链（`43s`）全绿，独立首审 **`0/0/0`**（全仓零遗留 P3）。
 

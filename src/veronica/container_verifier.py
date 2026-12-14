@@ -748,6 +748,7 @@ def verify_multitenant_container(
         'sigkill_cold_recovery_verified': True,
         'read_only_rootfs_verified': True,
         'governed_modules_verified': True,
+        'module_audit_verified': True,
         'contract_digests': contracts_report['contract_digests'],
         'maturity': _honest_maturity(),
     }

@@ -339,6 +339,8 @@ def _validate_multitenant_container_report(report: dict, expected_contract_diges
         raise ValueError('handoff-mt-container-report-readonly-not-verified')
     if report.get('governed_modules_verified') is not True:
         raise ValueError('handoff-mt-container-report-governed-modules-not-verified')
+    if report.get('module_audit_verified') is not True:
+        raise ValueError('handoff-mt-container-report-module-audit-not-verified')
     auth_iso = report.get('auth_and_isolation_verified')
     if (
         not isinstance(auth_iso, dict)
@@ -381,6 +383,7 @@ def _validate_multitenant_container_report(report: dict, expected_contract_diges
         'sigkill_cold_recovery_verified': True,
         'read_only_rootfs_verified': True,
         'governed_modules_verified': True,
+        'module_audit_verified': True,
     }
 
 

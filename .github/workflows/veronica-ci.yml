@@ -62,6 +62,7 @@ jobs:
           tests.integration.test_module_host
           tests.integration.test_dependency_lock_verifier
           tests.integration.test_asgi_adapter
+          tests.integration.test_a2_live_uvicorn_ed25519
 
       - name: Verify dependency lock baseline and A2 tri-platform candidate lock
         env:

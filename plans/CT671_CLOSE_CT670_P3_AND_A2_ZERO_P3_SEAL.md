@@ -1,6 +1,6 @@
 # CT671 关闭 CT670 全部 2 项 P3 与方案 A2 零 P3 封板
 
-- **状态**：`in_progress`
+- **状态**：`accepted`
 - **阶段**：阶段 AP00 / 方案 A2 零 P3 封板（低风险 P3 清零与 Ed25519 边界补测，非正式 Gate 声明）
 - **基线**：`981f31ec`（`main`，CT670 已合入）
 - **分支**：`codex/ct671-close-ct670-p3-and-a2-zero-p3-seal`
@@ -41,4 +41,9 @@
 
 ## 偏差与剩余风险
 
-- 待执行与独立审查后如实记录。
+- 无偏差；全部改动严格落在白名单内，`pyproject.toml` 保持 `dependencies = []`。
+- **验证与审查结论**：
+  - 裸 Apple CPython `3.9.6`、裸 CPython `3.13.16` 及隔离 A2 环境 `tools/runtime/.venv/bin/python` 三环境全绿（隔离 A2 实机 TCP 2/2 OK `0.489s`）；`git diff --check` 零错误。
+  - 独立只读审查首审 **PASS（`P1: 0, P2: 0, P3: 0`）**，全仓达成零遗留 P3 封板。
+- **剩余风险与诚实边界**：
+  - 全部正式 Gate（C7 `ContractArtifactGate`、`ApplicationDependencyLockGate`、`PlatformIntegrationGate`、`ModuleAdmissionGate`、`DeploymentQualificationGate`、`ProductionApproval`）仍保持 `not_executed`；剩余 D2（正式 C7 独立目标评估环境与签发路径）待仓库所有者确认。

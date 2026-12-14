@@ -1,5 +1,8 @@
 # C2/C3当前收口路径
 
+[CT645 5 进程拓扑各角色 `/metrics` 与 `gateway` 聚合降级观测（`GET /v1/topology/metrics`）](../CT645_MULTIPROCESS_TOPOLOGY_METRICS.md)
+`accepted`（阶段 AP00→多进程拓扑可观测性与单角色故障降级透明暴露，非正式 Gate 声明）。在已合入 `main`（`233613b0`）的 CT644 基础上为 5 进程按 owner 物理分库拓扑新增线程安全 `_RoleMetrics`、各角色 HMAC 保护只读 `GET /metrics` 与 `gateway` 聚合 `GET /v1/topology/metrics`（逐一签名探测 4 后端并测算 `latency_ms`，全部健康返回 HTTP `200` / `status: ok`，单角色 `SIGKILL` 后返回 HTTP `503` / `status: degraded` 并显式列出 `degraded_roles` 与 `healthy_roles`）；双版 Python 10/10 全绿，独立首审 **P1=0, P2=0, P3=2**。
+
 [CT644 多租户只读结构化运维指标接口（`GET /metrics`）与零跨租户 PII 泄漏双版验真](../CT644_MULTITENANT_METRICS_ENDPOINT.md)
 `accepted`（阶段 AP00→多租户运行时可观测性与零敏感信息泄漏运维指标，非正式 Gate 声明）。在已合入 `main`（`595ca041`）的 CT643 基础上为 `MultiTenantPlatformRuntime` 与 `serve-multitenant` 新增只读 `runtime_counts()`、线程安全 `_MultiTenantMetrics` 计数器与 `GET /metrics` 端点（`--require-hmac` 下以 `bind_caller_headers=False` 强制 HMAC-SHA256 验签与防重放 `401`，不暴露任何租户/主体/工单 PII，嵌入诚实成熟度标志）；双版 Python 11/11 全绿，独立首审 **`0/0/0`**（全仓零遗留 P3）。
 

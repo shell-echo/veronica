@@ -58,6 +58,8 @@ from technical_accounting_r36 import usage_store as usg
 
 
 TOPOLOGY_FORMAT = 'veronica-ap00-multiprocess-topology-v1'
+ROLE_METRICS_FORMAT = 'veronica-ap00-role-metrics-v1'
+TOPOLOGY_METRICS_FORMAT = 'veronica-ap00-topology-metrics-v1'
 SECRET_ENV_VAR = 'VERONICA_INTERSERVICE_SECRET'
 PREVIOUS_SECRET_ENV_VAR = 'VERONICA_INTERSERVICE_PREVIOUS_SECRET'
 ALLOWED_ROLES = frozenset(('bp01', 'bp02', 'bp03', 'bp04', 'gateway'))
@@ -1407,6 +1409,58 @@ class OwnerRoleService:
             peer_health[role] = body
         return {'status': 'ok', 'role': 'gateway', 'sqlite_store_count': 0, 'peers': peer_health}
 
+    def gateway_metrics(self, gateway_self_metrics: dict) -> tuple:
+        peers_metrics: dict = {}
+        healthy_roles: list = []
+        degraded_roles: list = []
+        for role in ('bp03', 'bp02', 'bp01', 'bp04'):
+            url = self.peers.get(role)
+            if not url:
+                degraded_roles.append(role)
+                peers_metrics[role] = {'status': 'degraded', 'error': f'missing-peer:{role}'}
+                continue
+            t0 = time.monotonic()
+            try:
+                st, body = _signed_http_json(self.secret, 'GET', url, '/metrics', None, timeout=5.0)
+                latency_ms = round((time.monotonic() - t0) * 1000.0, 2)
+                if st == 200 and isinstance(body, dict) and body.get('role') == role:
+                    healthy_roles.append(role)
+                    peers_metrics[role] = {'status': 'ok', 'latency_ms': latency_ms, 'metrics': body}
+                else:
+                    degraded_roles.append(role)
+                    peers_metrics[role] = {
+                        'status': 'degraded',
+                        'latency_ms': latency_ms,
+                        'http_status': st,
+                        'error': body.get('error', 'unexpected-metrics-response') if isinstance(body, dict) else 'unexpected-metrics-response',
+                    }
+            except Exception as exc:
+                latency_ms = round((time.monotonic() - t0) * 1000.0, 2)
+                degraded_roles.append(role)
+                peers_metrics[role] = {
+                    'status': 'degraded',
+                    'latency_ms': latency_ms,
+                    'error': f'unreachable:{type(exc).__name__}',
+                }
+        all_ok = len(degraded_roles) == 0
+        payload = {
+            'format': TOPOLOGY_METRICS_FORMAT,
+            'status': 'ok' if all_ok else 'degraded',
+            'role': 'gateway',
+            'healthy_roles': healthy_roles,
+            'degraded_roles': degraded_roles,
+            'gateway': gateway_self_metrics,
+            'peers': peers_metrics,
+            'maturity': {
+                'formal_contract_gate_passed': FORMAL_CONTRACT_GATE_PASSED,
+                'application_dependency_lock_passed': APPLICATION_DEPENDENCY_LOCK_PASSED,
+                'platform_integration_gate_passed': PLATFORM_INTEGRATION_GATE_PASSED,
+                'deployment_qualified': False,
+                'production_approved': PRODUCTION_APPROVED,
+            },
+        }
+        return (200 if all_ok else 503), payload
+
     def gateway_run_topology(self, *, verify_negative_guards: bool = True) -> dict:
         # Target 1: bp03 admit/grant -> bp01 create work order
         st3, r3 = _signed_http_json(self.secret, 'POST', self.peers['bp03'], '/v1/bp03/admit-and-grant', {})
@@ -1514,12 +1568,59 @@ class OwnerRoleService:
         }
 
 
+class _RoleMetrics:
+    """Thread-safe per-role operational metrics counter."""
+
+    def __init__(self, role: str, sqlite_store_count: int) -> None:
+        self._role = role
+        self._sqlite_store_count = int(sqlite_store_count)
+        self._lock = threading.Lock()
+        self._started_at = time.monotonic()
+        self._requests_total = 0
+        self._requests_by_status: Dict[str, int] = {}
+        self._auth_rejections_401 = 0
+        self._errors_500 = 0
+
+    def record_response(self, status: int) -> None:
+        key = str(int(status))
+        with self._lock:
+            self._requests_total += 1
+            self._requests_by_status[key] = self._requests_by_status.get(key, 0) + 1
+            if status == 401:
+                self._auth_rejections_401 += 1
+            elif status == 500:
+                self._errors_500 += 1
+
+    def snapshot(self) -> dict:
+        with self._lock:
+            return {
+                'format': ROLE_METRICS_FORMAT,
+                'role': self._role,
+                'sqlite_store_count': self._sqlite_store_count,
+                'uptime_seconds': round(max(0.0, time.monotonic() - self._started_at), 3),
+                'requests_total': self._requests_total,
+                'requests_by_status': dict(self._requests_by_status),
+                'auth_rejections_401': self._auth_rejections_401,
+                'errors_500': self._errors_500,
+                'maturity': {
+                    'formal_contract_gate_passed': FORMAL_CONTRACT_GATE_PASSED,
+                    'application_dependency_lock_passed': APPLICATION_DEPENDENCY_LOCK_PASSED,
+                    'platform_integration_gate_passed': PLATFORM_INTEGRATION_GATE_PASSED,
+                    'deployment_qualified': False,
+                    'production_approved': PRODUCTION_APPROVED,
+                },
+            }
+
+
 def _make_role_handler(service: OwnerRoleService, verifier: InterserviceAuthVerifier):
+    role_metrics = _RoleMetrics(service.role, EXPECTED_STORE_COUNTS[service.role])
+
     class RoleHandler(BaseHTTPRequestHandler):
         def log_message(self, format, *args):
             return
 
         def _send_json(self, status: int, body: dict) -> None:
+            role_metrics.record_response(status)
             raw = json.dumps(body, sort_keys=True, ensure_ascii=False).encode('utf-8')
             self.send_response(status)
             self.send_header('Content-Type', 'application/json; charset=utf-8')
@@ -1533,11 +1634,18 @@ def _make_role_handler(service: OwnerRoleService, verifier: InterserviceAuthVeri
                     self._send_json(200, service.health())
                     return
                 verifier.verify('GET', self.path, self.headers, b'')
+                if self.path == '/metrics':
+                    self._send_json(200, role_metrics.snapshot())
+                    return
                 if service.role == 'bp01' and self.path == '/v1/bp01/observation':
                     self._send_json(200, service.bp01_observation())
                     return
                 if service.role == 'gateway' and self.path == '/v1/topology/health':
                     self._send_json(200, service.gateway_health())
+                    return
+                if service.role == 'gateway' and self.path == '/v1/topology/metrics':
+                    st_m, body_m = service.gateway_metrics(role_metrics.snapshot())
+                    self._send_json(st_m, body_m)
                     return
                 self._send_json(404, {'error': 'not-found', 'role': service.role, 'path': self.path})
             except PermissionError as exc:

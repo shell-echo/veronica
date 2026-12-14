@@ -3,7 +3,10 @@
 from __future__ import annotations
 
 import json
+import os
 from pathlib import Path
+import signal
+import subprocess
 import sys
 from tempfile import TemporaryDirectory
 import unittest
@@ -12,13 +15,21 @@ from veronica.cli import main as cli_main
 from veronica.multi_process_topology import (
     EXPECTED_STORE_COUNTS,
     MAX_NONCE_CACHE,
+    PREVIOUS_SECRET_ENV_VAR,
+    ROLE_METRICS_FORMAT,
+    SECRET_ENV_VAR,
+    TOPOLOGY_METRICS_FORMAT,
     InterserviceAuthVerifier,
     OwnerRoleService,
     _decode_artifact_scan_record,
     _decode_data_handling_decision,
     _decode_ref,
+    _find_free_port,
     _make_role_handler,
+    _plain_http_json,
     _signed_http_json,
+    _stop_proc,
+    _wait_role_health,
     sign_interservice_headers,
     verify_multiprocess_concurrent_burst,
     verify_multiprocess_disk_tamper_fail_closed,
@@ -256,6 +267,77 @@ class MultiprocessOwnerTopologyTest(unittest.TestCase):
             self.assertIn(snippet, compose)
         self.assertNotIn('gateway_data:', compose)
         self.assertNotIn('privileged: true', compose)
+
+    def test_five_process_topology_metrics_and_sigkill_degraded_visibility(self):
+        with TemporaryDirectory() as tmp:
+            data_dir = Path(tmp) / 'mp_metrics'
+            secret = 'veronica-ct645-topology-metrics-secret-0001'
+            env = os.environ.copy()
+            env['PYTHONPATH'] = os.pathsep.join([
+                str((REPO_ROOT / 'src').resolve()),
+                str((REPO_ROOT / 'spec/contract/source_inputs').resolve()),
+            ])
+            env['PYTHONDONTWRITEBYTECODE'] = '1'
+            env[SECRET_ENV_VAR] = secret
+            env.pop(PREVIOUS_SECRET_ENV_VAR, None)
+
+            ports = {r: _find_free_port() for r in ('bp03', 'bp02', 'bp01', 'bp04', 'gateway')}
+            urls = {r: f'http://127.0.0.1:{ports[r]}' for r in ports}
+            peers_json = json.dumps({r: urls[r] for r in ('bp03', 'bp02', 'bp01', 'bp04')}, sort_keys=True)
+            procs = {}
+
+            def _spawn(role: str):
+                cmd = [sys.executable, '-B', '-m', 'veronica.cli', 'serve-role', '--role', role, '--host', '127.0.0.1', '--port', str(ports[role])]
+                if role == 'gateway':
+                    cmd.extend(['--peers-json', peers_json])
+                else:
+                    cmd.extend(['--data-dir', str(data_dir)])
+                return subprocess.Popen(cmd, env=env, stdout=subprocess.PIPE, stderr=subprocess.PIPE)
+
+            try:
+                for role in ('bp03', 'bp02', 'bp01', 'bp04', 'gateway'):
+                    procs[role] = _spawn(role)
+                for role in ('bp03', 'bp02', 'bp01', 'bp04', 'gateway'):
+                    _wait_role_health(urls[role], procs[role], role)
+
+                # 1. Unsigned /v1/topology/metrics rejected 401
+                st_unauth, _ = _plain_http_json('GET', f"{urls['gateway']}/v1/topology/metrics")
+                self.assertEqual(st_unauth, 401)
+
+                # 2. Run full topology once, then inspect aggregated /v1/topology/metrics (HTTP 200)
+                st_run, _ = _signed_http_json(secret, 'POST', urls['gateway'], '/v1/topology/run', {'verify_negative_guards': False})
+                self.assertEqual(st_run, 200)
+
+                st_m, body_m = _signed_http_json(secret, 'GET', urls['gateway'], '/v1/topology/metrics', None)
+                self.assertEqual(st_m, 200)
+                self.assertEqual(body_m['format'], TOPOLOGY_METRICS_FORMAT)
+                self.assertEqual(body_m['status'], 'ok')
+                self.assertEqual(body_m['degraded_roles'], [])
+                self.assertEqual(body_m['healthy_roles'], ['bp03', 'bp02', 'bp01', 'bp04'])
+                self.assertEqual(body_m['gateway']['format'], ROLE_METRICS_FORMAT)
+                self.assertEqual(body_m['gateway']['auth_rejections_401'], 1)
+                for role in ('bp03', 'bp02', 'bp01', 'bp04'):
+                    peer = body_m['peers'][role]
+                    self.assertEqual(peer['status'], 'ok')
+                    self.assertEqual(peer['metrics']['sqlite_store_count'], EXPECTED_STORE_COUNTS[role])
+                    self.assertGreaterEqual(peer['metrics']['requests_total'], 1)
+                self.assertIs(body_m['maturity']['formal_contract_gate_passed'], False)
+                self.assertIs(body_m['maturity']['production_approved'], False)
+
+                # 3. SIGKILL bp01 -> gateway /v1/topology/metrics MUST return 503 and expose bp01 as degraded
+                bp01_proc = procs.pop('bp01')
+                bp01_rc = _stop_proc(bp01_proc, sig=signal.SIGKILL)
+                self.assertEqual(bp01_rc, -int(signal.SIGKILL))
+
+                st_deg, body_deg = _signed_http_json(secret, 'GET', urls['gateway'], '/v1/topology/metrics', None)
+                self.assertEqual(st_deg, 503)
+                self.assertEqual(body_deg['status'], 'degraded')
+                self.assertEqual(body_deg['degraded_roles'], ['bp01'])
+                self.assertEqual(body_deg['healthy_roles'], ['bp03', 'bp02', 'bp04'])
+                self.assertEqual(body_deg['peers']['bp01']['status'], 'degraded')
+            finally:
+                for proc in procs.values():
+                    _stop_proc(proc, sig=signal.SIGTERM)
 
 
 if __name__ == '__main__':

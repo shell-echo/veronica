@@ -1,6 +1,6 @@
 # CT640 CT639 P3-1 清零与全 31 包同版本 C5/C6/C7 零漂移核准工具链复验
 
-`in_progress`（阶段 D/AP00→低风险 P3 清零与全 31 包同版本 C5/C6/C7 核准工具链零漂移复验，非正式 Gate/冻结/生产批准声明）。承接已合入 `main`（`54945ec2`）的 [CT639](CT639_HANDOFF_MT_CONTAINER_BINDING_AND_P3_CLOSURE.md)，一次性关闭 CT639 唯一 1 项 P3-1，并使用仓库核准锁定工具链 `tools/contract/.venv/bin/python` 复跑全部 **31 个 `r36_canonical` 包** `veronica verify-gate-preflight --max-workers 8`，确认零漂移同版本全绿基线（31/31 `passed`、1,355/1,355 全绿、`manifest_digest` 与基线逐字节一致）。
+`accepted`（阶段 D/AP00→低风险 P3 清零与全 31 包同版本 C5/C6/C7 核准工具链零漂移复验，非正式 Gate/冻结/生产批准声明）。承接已合入 `main`（`54945ec2`）的 [CT639](CT639_HANDOFF_MT_CONTAINER_BINDING_AND_P3_CLOSURE.md)，一次性关闭 CT639 唯一 1 项 P3-1，并使用仓库核准锁定工具链 `tools/contract/.venv/bin/python` 复跑全部 **31 个 `r36_canonical` 包** `veronica verify-gate-preflight --max-workers 8`，确认零漂移同版本全绿基线（31/31 `passed`、0 `failed`、0 `blocked`，`manifest_digest` 与基线逐字节一致）。
 
 ## 范围与权威
 
@@ -32,7 +32,15 @@
 
 ## 验证结果与独立审查
 
-- 待执行。
+- **双版 Python 集成测试 + AST 守卫**：
+  - Apple CPython `3.9.6`：`tests.integration.test_handoff_packet`、`tests.integration.test_container_verifier`、`tests.integration.test_first_loop_8_targets` — **10/10 OK**（`7.632s`）；
+  - `mise` CPython `3.13.16`：同套件 — **10/10 OK**（`8.350s`）。
+- **核准锁定工具链（`tools/contract/.venv/bin/python`）全 31 包 C5/C6/C7 同版本预检（`4m16s`）**：
+  - `veronica verify-gate-preflight --max-workers 8` 退出码 `0`（全 31/31 包 `conformance_overall_status == 'passed'`、`failed == 0`、`blocked_host_dependency == 0`）；
+  - `manifest_digest = sha256:5f8fe47107439d7b6259c3082d000a450cc2acccb5c7149242d68fd5e811cad8`（与 `plans/contract_foundation/R36_C6_C7_PREFLIGHT_BASELINE.md` 逐字节零漂移）；
+  - `c4_migration_summary`：`101 core / 0 partial / 0 pending / 7 reference_only / 2 excluded`。
+- **仓库卫生与白名单**：`git diff --check` 通过；`spec/contract/source_inputs/`、`src/veronica/`、`pyproject.toml`、`tools/contract/requirements.lock` 零修改。
+- **独立只读审查（`CT640 Independent Reviewer`，审查 `54945ec2..f27895ff`）**：**PASS（`P1=0 / P2=0 / P3=0`）**，独立双版复跑均 **10/10 OK**，全仓零遗留 P3。
 
 ## 偏差与剩余风险
 

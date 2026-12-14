@@ -1,5 +1,8 @@
 # C2/C3当前收口路径
 
+[CT652 目标环境五层证据链接入受治理多模块生命周期与全量双版回归封板](../CT652_TARGET_ENV_GOVERNED_MODULE_LAYER.md)
+`accepted`（阶段 D/AP00/Modules→目标环境证据采集器与移交包升级五层并完成全量双版回归，非正式 Gate 声明）。在已合入 `main`（`761f16f1`）的 CT651 基础上扩展 `verify_module_lifecycle_prototype` 覆盖 `echo_governed_module` + `audit_summary_module` 双模块缺依赖拒准入、有序激活调用、冷启复核与下游吊销联动阻断，并将该受治理多模块生命周期作为第五层接入 `target_env_runner.py`（纳入 `all_checks_passed` 与 `deterministic_evidence_digest`）与 `handoff_packet.py`（`_validate_target_env_report` 强校验并绑定 `governed_module_lifecycle_report_digest`，篡改/缺失 fail-closed 抛 `handoff-target-env-report-governed-module-invalid`）；完成 CPython `3.9.6` 与 `3.13.16` 全量双版回归（5 套核心 **19/19 OK** + 全 12 套集成 **46/46 OK**，跨版本 `module_lifecycle_report_digest = sha256:fb2d86b8...` 逐字节一致），独立首审 **`0/0/0`**（全仓零遗留 P3）。
+
 [CT651 多租户 HTTP 运行时集成受治理模块调用端点（`POST /v1/tenants/<t>/modules/<m>/{admit,invoke,revoke}`）](../CT651_MULTITENANT_GOVERNED_MODULE_ENDPOINT.md)
 `accepted`（阶段 AP00/Modules→多租户 HTTP 运行时接入 B08 受治理模块生命周期与跨租户隔离实证，非正式 Gate 声明）。在已合入 `main`（`2b43deb0`）的 CT650 基础上将 `GovernedModuleHost` 按租户物理隔离目录（`tenants/<tenant_id>/modules/`，绑定真实 `tenant_identity`）集成至 `MultiTenantPlatformRuntime` 与 `serve-multitenant`，新增仅限 `POST` 且受 `--require-hmac` + 租户/主体头签名绑定的 `/v1/tenants/<t>/modules/<m>/{admit,invoke,revoke}` 端点、每租户串行化操作锁与持久化单调逻辑时钟（损坏 fail-closed 返回 HTTP `500`）及零 PII `module_invocations_total` 指标；实证 `GET` 拒收 `404`、未签名/伪造主体头 `401`、跨租户 `403`、缺失模块 `404`、未准入/缺依赖 `403`、吊销 `echo_governed_module` 仅阻断 Tenant A（`formal-admission-revoked` / `formal-lifecycle-state-blocked` `400`）而 Tenant B 全程不受影响（`200`）及冷启恢复；双版 Python 15/15 全绿，独立首审发现并全部关闭 1 P1 + 2 P2 + 2 P3，独立终审 **`0/0/0`**（全仓零遗留 P3）。
 

@@ -1,12 +1,14 @@
-"""Target-environment integrated acceptance evidence collector (CT619/CT633).
+"""Target-environment integrated acceptance evidence collector (CT619/CT633/CT652).
 
-Orchestrates all four AP00 local/target-environment verification layers in a single
+Orchestrates all five AP00 local/target-environment verification layers in a single
 fail-closed command:
   1. Single-process 49-requirement r36 mapping + all 8 fixed functional targets (17 SQLite stores);
   2. 5-process per-owner physical SQLite isolation + signed HMAC-SHA256 + all-5-role SIGKILL recovery;
   3. Multi-tenant / multi-work-order concurrent isolation + 401/403/400 guards + cold restart (68 SQLite stores);
   4. Self-contained .git-free deployment bundle staging, full-tree anti-tamper verification,
-     and live HTTP + SIGTERM exit-0 cold-restart smoke test.
+     and live HTTP + SIGTERM exit-0 cold-restart smoke test;
+  5. Governed pluggable multi-module B08 FormalAdmissionStore lifecycle, transitive dependency
+     closure, cold restart, and cascading revocation verification.
 
 Zero unlocked third-party dependencies, zero test-module/unittest imports.
 Honesty boundary: produces deterministic local/target-environment acceptance evidence for the
@@ -32,6 +34,7 @@ from veronica import (
 )
 from veronica.deployment_bundle import stage_deployment_bundle, verify_deployment_bundle
 from veronica.evidence_harness import collect_local_evidence_bundle
+from veronica.module_host import verify_module_lifecycle_prototype
 from veronica.multi_process_topology import verify_multiprocess_topology
 from veronica.tenant_runtime import verify_multitenant_isolation
 
@@ -85,6 +88,7 @@ def collect_target_env_acceptance_bundle(
     mp_dir = work / 'multiprocess'
     mt_dir = work / 'multitenant'
     deploy_dir = work / 'deploy_bundle'
+    modules_dir = work / 'governed_modules'
 
     single_process_evidence = collect_local_evidence_bundle(
         root,
@@ -106,6 +110,7 @@ def collect_target_env_acceptance_bundle(
         python_executable=py,
         run_http_smoke=True,
     )
+    governed_module_lifecycle = verify_module_lifecycle_prototype(root, modules_dir)
 
     deploy_http_smoke = deploy_verification.get('http_smoke') or {}
     all_checks_passed = (
@@ -120,6 +125,10 @@ def collect_target_env_acceptance_bundle(
         and deploy_verification.get('manifest_digest') == deploy_manifest.get('manifest_digest')
         and deploy_http_smoke.get('http_smoke_passed') is True
         and deploy_http_smoke.get('sqlite_store_count') == 17
+        and governed_module_lifecycle.get('verified') is True
+        and governed_module_lifecycle.get('cascading_revocation_blocked') is True
+        and governed_module_lifecycle.get('cold_restart_invocation_verified') is True
+        and governed_module_lifecycle.get('bp02_store_exists') is True
     )
 
     maturity = {
@@ -147,6 +156,7 @@ def collect_target_env_acceptance_bundle(
             'manifest': deploy_manifest,
             'verification': deploy_verification_deterministic,
         },
+        'governed_module_lifecycle': governed_module_lifecycle,
     }
     deterministic_evidence_digest = _canonical_digest(deterministic_body)
 

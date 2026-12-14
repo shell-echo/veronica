@@ -1,5 +1,8 @@
 # C2/C3当前收口路径
 
+[CT657 实机 Docker 多租户容器 `GET /v1/tenants/<t>/modules` 状态核验、部署手册对齐与五层全链复验](../CT657_DOCKER_MODULE_LIST_VERIFY_AND_DOCS.md)
+`accepted`（阶段 D/AP00/Modules→实机只读 Docker 多租户容器验真器接入受治理模块只读状态列表端点核验与部署手册对齐，非正式 Gate 声明）。在已合入 `main`（`089f3355`）的 CT656 基础上于 `src/veronica/container_verifier.py` `verify_multitenant_container` 接入 `_assert_module_list_states`，实证真实只读 Docker 容器内 `SIGKILL` 硬杀前后 `GET /v1/tenants/tenant-alpha/modules`（`revoked`/`active`）、`GET /v1/tenants/tenant-beta/modules`（`active`/`active`）与跨租户 `403` 隔离保持一致，同步 `docs/DEPLOYMENT_PROTOTYPE.md`；双版 Python 11/11 与本机 macOS + Docker 一键 `veronica run-full-handoff` 五层三报告全链（`61s`，`handoff_packet_digest = sha256:14dd6a5f...`）全绿，独立首审 **`0/0/0`**（全仓零遗留 P3）。
+
 [CT656 多租户只读受治理模块状态查询端点（`GET /v1/tenants/<t>/modules`）与并发调用压测](../CT656_MULTITENANT_MODULE_LIST_AND_CONCURRENCY.md)
 `accepted`（阶段 AP00/Modules→多租户只读受治理模块状态查询端点与多线程并发安全实证，非正式 Gate 声明）。在已合入 `main`（`7b8d1c20`）的 CT655 基础上新增严格只读 `GovernedModuleHost.list_modules`（拒绝符号链接、`load_manifest` 防篡改校验、BP02 权威状态读取与 `current.module_ref == _module_ref` 强校验）与受 `--require-hmac` + 主体头签名绑定保护的 `GET /v1/tenants/<tenant_id>/modules` 端点；实证未签名/伪造主体头 `401`、跨租户 `403`、双租户不同模块生命周期状态零污染（Tenant A `revoked`/`active` vs Tenant B `active`/`active`）以及 8 线程 `Barrier` 并发混合 `POST /invoke` + `GET /modules` 全部 `200` 收敛同一摘要零竞态；双版 Python 16/16 全绿，独立首审 **`0/0/0`**（全仓零遗留 P3）。
 

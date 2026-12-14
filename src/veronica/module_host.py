@@ -467,9 +467,10 @@ def verify_module_lifecycle_prototype(repo_root: Path, data_dir: Path) -> dict:
     target_data.mkdir(parents=True, exist_ok=True)
 
     sample_payload = {'message': 'hello-veronica-b08'}
+    dep_payload = {'entries': ['event-1', 'event-2']}
     host1 = GovernedModuleHost(target_data, modules_root)
     try:
-        # 1. Unadmitted module invocation MUST fail closed
+        # 1. Unadmitted module invocation & dependency-missing admission MUST fail closed
         unadmitted_blocked = False
         try:
             host1.invoke_module('echo_governed_module', sample_payload, now=25)
@@ -478,9 +479,20 @@ def verify_module_lifecycle_prototype(repo_root: Path, data_dir: Path) -> dict:
         if not unadmitted_blocked:
             raise RuntimeError('unadmitted-module-was-not-blocked')
 
-        # 2. Admit + activate via BP02 FormalAdmissionStore, then invoke
+        dep_missing_blocked = False
+        try:
+            host1.admit_and_activate('audit_summary_module', now=20)
+        except PermissionError as exc:
+            if 'module-dependency-not-active:echo-governed-module' in str(exc):
+                dep_missing_blocked = True
+        if not dep_missing_blocked:
+            raise RuntimeError('dependent-module-missing-dep-was-not-blocked')
+
+        # 2. Admit + activate echo_governed_module then audit_summary_module via BP02 FormalAdmissionStore, then invoke
         adm_info = host1.admit_and_activate('echo_governed_module', now=20)
+        dep_adm = host1.admit_and_activate('audit_summary_module', now=22)
         inv1 = host1.invoke_module('echo_governed_module', sample_payload, now=25)
+        dep_inv1 = host1.invoke_module('audit_summary_module', dep_payload, now=25)
     finally:
         host1.close()
 
@@ -490,8 +502,11 @@ def verify_module_lifecycle_prototype(repo_root: Path, data_dir: Path) -> dict:
         inv2 = host2.invoke_module('echo_governed_module', sample_payload, now=26)
         if inv2['response_digest'] != inv1['response_digest']:
             raise RuntimeError('module-cold-restart-response-digest-drift')
+        dep_inv2 = host2.invoke_module('audit_summary_module', dep_payload, now=26)
+        if dep_inv2['response_digest'] != dep_inv1['response_digest']:
+            raise RuntimeError('dependent-module-cold-restart-response-digest-drift')
 
-        # 4. Revoke module -> subsequent invocation MUST fail closed
+        # 4. Revoke echo_governed_module -> both echo and dependent audit_summary MUST fail closed
         rev_info = host2.revoke_module('echo_governed_module', now=30)
         revoked_blocked = False
         try:
@@ -501,6 +516,15 @@ def verify_module_lifecycle_prototype(repo_root: Path, data_dir: Path) -> dict:
                 revoked_blocked = True
         if not revoked_blocked:
             raise RuntimeError('revoked-module-was-not-blocked')
+
+        cascading_revocation_blocked = False
+        try:
+            host2.invoke_module('audit_summary_module', dep_payload, now=35)
+        except ValueError as exc:
+            if 'formal-lifecycle-state-blocked' in str(exc):
+                cascading_revocation_blocked = True
+        if not cascading_revocation_blocked:
+            raise RuntimeError('cascading-revocation-was-not-blocked')
     finally:
         host2.close()
 
@@ -508,12 +532,16 @@ def verify_module_lifecycle_prototype(repo_root: Path, data_dir: Path) -> dict:
         'format': MODULE_LIFECYCLE_REPORT_FORMAT,
         'verified': True,
         'module_id': adm_info['module_id'],
+        'dependent_module_id': dep_adm['module_id'],
         'unadmitted_invocation_blocked': True,
+        'dependent_module_missing_dep_blocked': True,
         'admitted_and_activated_state': adm_info['state'],
         'cold_restart_invocation_verified': True,
         'response_digest': inv1['response_digest'],
+        'dependent_module_response_digest': dep_inv1['response_digest'],
         'revoked_state': rev_info['state'],
         'revoked_invocation_blocked': True,
+        'cascading_revocation_blocked': True,
         'bp02_store_exists': (target_data / 'bp02_formal_admission.sqlite').is_file(),
         'maturity': _honest_maturity(),
     }

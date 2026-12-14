@@ -57,6 +57,15 @@ def _make_valid_target_env_report(obs_digest: str) -> dict:
             'total_sqlite_stores': 68,
             'cold_restart_recovery_verified': True,
         },
+        'governed_module_lifecycle': {
+            'verified': True,
+            'module_id': 'echo-governed-module',
+            'dependent_module_id': 'audit-summary-module',
+            'cascading_revocation_blocked': True,
+            'cold_restart_invocation_verified': True,
+            'bp02_store_exists': True,
+            'module_lifecycle_report_digest': 'sha256:' + 'ef' * 32,
+        },
     }
     det_digest = _canonical_digest(det_body)
     full_body = {
@@ -244,6 +253,10 @@ class TestHandoffPacket(unittest.TestCase):
             self.assertEqual(attached['target_env']['observation_digest'], obs_digest)
             self.assertEqual(attached['target_env']['multitenant_total_sqlite_stores'], 68)
             self.assertEqual(attached['target_env']['multitenant_work_orders_verified'], 4)
+            self.assertEqual(
+                attached['target_env']['governed_module_lifecycle_report_digest'],
+                'sha256:' + 'ef' * 32,
+            )
             self.assertEqual(attached['container_stack']['observation_digest'], obs_digest)
             self.assertEqual(
                 attached['multitenant_container']['multitenant_container_digest'],
@@ -308,6 +321,28 @@ class TestHandoffPacket(unittest.TestCase):
         cs_stale = _make_valid_container_stack_report(obs_digest, stale_digests)
         with self.assertRaisesRegex(ValueError, 'handoff-container-report-contract-drift'):
             build_handoff_packet(REPO_ROOT, container_stack_report=cs_stale)
+
+        # Layer 5 governed_module_lifecycle negative cases fail closed (CT652)
+        def _resign_te(rep: dict) -> dict:
+            det = {
+                k: v for k, v in rep.items()
+                if k not in ('host_environment', 'deterministic_evidence_digest', 'target_evidence_bundle_digest')
+            }
+            full = {**det, 'host_environment': rep['host_environment'], 'deterministic_evidence_digest': _canonical_digest(det)}
+            return {**full, 'target_evidence_bundle_digest': _canonical_digest(full)}
+
+        gm_bad_cases = (
+            ('missing_gm', lambda r: r.pop('governed_module_lifecycle')),
+            ('gm_not_verified', lambda r: r['governed_module_lifecycle'].__setitem__('verified', False)),
+            ('gm_no_cascade', lambda r: r['governed_module_lifecycle'].__setitem__('cascading_revocation_blocked', False)),
+            ('gm_bad_digest', lambda r: r['governed_module_lifecycle'].__setitem__('module_lifecycle_report_digest', 'not-a-digest')),
+        )
+        for label, mutator in gm_bad_cases:
+            with self.subTest(governed_module_case=label):
+                rep = _make_valid_target_env_report(obs_digest)
+                mutator(rep)
+                with self.assertRaisesRegex(ValueError, 'handoff-target-env-report-governed-module-invalid'):
+                    build_handoff_packet(REPO_ROOT, target_env_report=_resign_te(rep))
 
         # Tampered target_env report fails closed
         te_tampered = json.loads(json.dumps(te_report))

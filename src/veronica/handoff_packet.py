@@ -260,6 +260,17 @@ def _validate_target_env_report(report: dict) -> dict:
     ):
         raise ValueError('handoff-target-env-report-multitenant-invalid')
 
+    gm = report.get('governed_module_lifecycle')
+    if (
+        not isinstance(gm, dict)
+        or gm.get('verified') is not True
+        or gm.get('cascading_revocation_blocked') is not True
+        or gm.get('cold_restart_invocation_verified') is not True
+        or gm.get('bp02_store_exists') is not True
+        or not _is_valid_sha256_digest(gm.get('module_lifecycle_report_digest'))
+    ):
+        raise ValueError('handoff-target-env-report-governed-module-invalid')
+
     return {
         'target_evidence_bundle_digest': claimed_full,
         'deterministic_evidence_digest': claimed_det,
@@ -269,6 +280,7 @@ def _validate_target_env_report(report: dict) -> dict:
         'total_sqlite_stores': int(mp.get('total_sqlite_stores', 0)),
         'multitenant_work_orders_verified': mt['work_orders_verified'],
         'multitenant_total_sqlite_stores': mt['total_sqlite_stores'],
+        'governed_module_lifecycle_report_digest': gm['module_lifecycle_report_digest'],
     }
 
 

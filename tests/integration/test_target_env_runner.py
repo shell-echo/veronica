@@ -65,7 +65,7 @@ class TestTargetEnvRunner(unittest.TestCase):
             self.assertTrue(bool(host_env['platform_machine']))
             self.assertTrue(bool(host_env['python_version']))
 
-            # Core verification assertions across all 4 layers
+            # Core verification assertions across all 5 layers
             self.assertEqual(report_a['single_process_evidence']['r36_49_requirements']['requirement_count'], 49)
             self.assertEqual(report_a['multiprocess_topology']['targets_verified'], [1, 2, 3, 4, 5, 6, 7, 8])
             self.assertEqual(report_a['multiprocess_topology']['total_sqlite_stores'], 17)
@@ -75,6 +75,14 @@ class TestTargetEnvRunner(unittest.TestCase):
             self.assertTrue(report_a['deployment_bundle']['verification']['verified'])
             self.assertTrue(report_a['deployment_bundle']['verification']['http_smoke']['http_smoke_passed'])
             self.assertEqual(report_a['deployment_bundle']['verification']['http_smoke']['sqlite_store_count'], 17)
+            gm = report_a['governed_module_lifecycle']
+            self.assertTrue(gm['verified'])
+            self.assertEqual(gm['module_id'], 'echo-governed-module')
+            self.assertEqual(gm['dependent_module_id'], 'audit-summary-module')
+            self.assertTrue(gm['cascading_revocation_blocked'])
+            self.assertTrue(gm['cold_restart_invocation_verified'])
+            self.assertTrue(gm['bp02_store_exists'])
+            self.assertTrue(gm['module_lifecycle_report_digest'].startswith('sha256:'))
 
             # All 5 honest negative maturity flags + open/not_executed counts
             maturity = report_a['maturity']

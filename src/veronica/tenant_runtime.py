@@ -42,10 +42,12 @@ from veronica.multi_process_topology import (
     PREVIOUS_SECRET_ENV_VAR,
     SECRET_ENV_VAR,
     InterserviceAuthVerifier,
+    sign_interservice_headers,
 )
 
 
 MULTITENANT_REPORT_FORMAT = 'veronica-ap00-multitenant-isolation-v1'
+MULTITENANT_ROTATION_REPORT_FORMAT = 'veronica-ap00-multitenant-hmac-rotation-v1'
 OWNER_METADATA_FILENAME = 'workorder_owner.json'
 _SAFE_ID_RE = re.compile(r'^[A-Za-z0-9][A-Za-z0-9._-]{0,63}\Z')
 ALLOWED_LIFECYCLE_STEPS = ('step1', 'step2', 'step3', 'step4', 'step6-7', 'step8')
@@ -774,5 +776,202 @@ def verify_multitenant_isolation(
         },
         'cold_restart_recovery_verified': True,
         'sigterm_exit_codes': [exit1, exit2],
+        'maturity': _honest_maturity(),
+    }
+
+
+def verify_multitenant_secret_rotation(
+    data_dir: Path,
+    *,
+    python_executable: Optional[str] = None,
+) -> dict:
+    """End-to-end 3-phase zero-downtime HMAC dual-secret rotation verification for multi-tenant server."""
+    root_data = Path(data_dir).resolve()
+    if root_data.exists() and any(root_data.iterdir()):
+        raise ValueError('multitenant-rotation-data-dir-not-empty')
+    root_data.mkdir(parents=True, exist_ok=True)
+
+    py = python_executable or sys.executable
+    repo_root = Path(__file__).resolve().parents[2]
+    base_env = os.environ.copy()
+    base_env['PYTHONPATH'] = os.pathsep.join([
+        str((repo_root / 'src').resolve()),
+        str((repo_root / 'spec/contract/source_inputs').resolve()),
+    ])
+    base_env['PYTHONDONTWRITEBYTECODE'] = '1'
+
+    secret_a = 'veronica-ct635-multitenant-secret-phase-a-0001'
+    secret_b = 'veronica-ct635-multitenant-secret-phase-b-0002'
+    specs = (
+        ('tenant-alpha', 'principal-a1', 'wo-rot-a1'),
+        ('tenant-beta', 'principal-b1', 'wo-rot-b1'),
+    )
+
+    def _launch(port: int, active_secret: str, prev_secret: Optional[str] = None) -> subprocess.Popen:
+        proc_env = dict(base_env)
+        proc_env[SECRET_ENV_VAR] = active_secret
+        if prev_secret is not None:
+            proc_env[PREVIOUS_SECRET_ENV_VAR] = prev_secret
+        else:
+            proc_env.pop(PREVIOUS_SECRET_ENV_VAR, None)
+        return subprocess.Popen(
+            [
+                py, '-B', '-m', 'veronica.cli', 'serve-multitenant',
+                '--data-dir', str(root_data), '--host', '127.0.0.1', '--port', str(port),
+                '--require-hmac',
+            ],
+            env=proc_env,
+            stdout=subprocess.PIPE,
+            stderr=subprocess.PIPE,
+        )
+
+    def _signed_call(
+        base: str,
+        method: str,
+        path: str,
+        secret: str,
+        tenant_id: str,
+        principal_id: str,
+        body: Optional[dict] = None,
+    ) -> tuple:
+        raw = b'' if body is None else json.dumps(body).encode('utf-8')
+        hdrs = sign_interservice_headers(
+            secret,
+            method,
+            path,
+            raw,
+            extra_headers={
+                'X-Veronica-Tenant-Id': tenant_id,
+                'X-Veronica-Principal-Id': principal_id,
+            },
+        )
+        return _http_call(method, f'{base}{path}', headers=hdrs, body=body)
+
+    # Phase 1: Single active secret A — signed runs, unsigned 401, forged principal 401, cross-tenant 403
+    port1 = _find_free_port()
+    base1 = f'http://127.0.0.1:{port1}'
+    proc1 = _launch(port1, secret_a, None)
+    digests_phase1: Dict[str, str] = {}
+    try:
+        _wait_mt_health(base1, proc1)
+        for t_id, p_id, wo_id in specs:
+            st, body = _signed_call(
+                base1, 'POST', f'/v1/tenants/{t_id}/workorders/{wo_id}/run',
+                secret_a, t_id, p_id, body={},
+            )
+            if st != 200:
+                raise RuntimeError(f'mt-rot-phase1-run-failed:{t_id}/{wo_id}:{st}:{body}')
+            digests_phase1[f'{t_id}/{wo_id}'] = body['observation_digest']
+
+        # Unsigned request rejected 401
+        st_unsigned, _ = _http_call(
+            'GET',
+            f'{base1}/v1/tenants/tenant-alpha/workorders/wo-rot-a1/observation',
+            headers={'X-Veronica-Tenant-Id': 'tenant-alpha', 'X-Veronica-Principal-Id': 'principal-a1'},
+        )
+        if st_unsigned != 401:
+            raise RuntimeError(f'mt-rot-phase1-expected-unsigned-401:{st_unsigned}')
+
+        # Forged principal header after signing rejected 401
+        obs_path_a = '/v1/tenants/tenant-alpha/workorders/wo-rot-a1/observation'
+        forged_a = sign_interservice_headers(
+            secret_a, 'GET', obs_path_a, b'',
+            extra_headers={'X-Veronica-Tenant-Id': 'tenant-alpha', 'X-Veronica-Principal-Id': 'principal-a1'},
+        )
+        forged_a['X-Veronica-Principal-Id'] = 'principal-forged'
+        st_forged_a, _ = _http_call('GET', f'{base1}{obs_path_a}', headers=forged_a)
+        if st_forged_a != 401:
+            raise RuntimeError(f'mt-rot-phase1-expected-forged-principal-401:{st_forged_a}')
+
+        # Cross-tenant signed read rejected 403
+        st_xt, _ = _signed_call(base1, 'GET', obs_path_a, secret_a, 'tenant-beta', 'principal-b1')
+        if st_xt != 403:
+            raise RuntimeError(f'mt-rot-phase1-expected-cross-tenant-403:{st_xt}')
+
+        exit1 = _stop_proc(proc1)
+    except BaseException:
+        _stop_proc(proc1)
+        raise
+
+    # Phase 2: Dual-secret overlap (active B, previous A) — both keys accepted, replay & forged principal rejected 401
+    port2 = _find_free_port()
+    base2 = f'http://127.0.0.1:{port2}'
+    proc2 = _launch(port2, secret_b, secret_a)
+    try:
+        _wait_mt_health(base2, proc2)
+        obs_path_a = '/v1/tenants/tenant-alpha/workorders/wo-rot-a1/observation'
+        obs_path_b = '/v1/tenants/tenant-beta/workorders/wo-rot-b1/observation'
+
+        # Old secret A still accepted during overlap, and replay of same signed headers rejected 401
+        hdrs_a_overlap = sign_interservice_headers(
+            secret_a, 'GET', obs_path_a, b'',
+            extra_headers={'X-Veronica-Tenant-Id': 'tenant-alpha', 'X-Veronica-Principal-Id': 'principal-a1'},
+        )
+        st_a_ok, body_a_ok = _http_call('GET', f'{base2}{obs_path_a}', headers=hdrs_a_overlap)
+        st_a_replay, _ = _http_call('GET', f'{base2}{obs_path_a}', headers=hdrs_a_overlap)
+        if st_a_ok != 200 or body_a_ok['observation']['observation_digest'] != digests_phase1['tenant-alpha/wo-rot-a1']:
+            raise RuntimeError(f'mt-rot-phase2-old-key-failed:{st_a_ok}')
+        if st_a_replay != 401:
+            raise RuntimeError(f'mt-rot-phase2-old-key-replay-not-401:{st_a_replay}')
+
+        # New secret B accepted during overlap
+        st_b_ok, body_b_ok = _signed_call(base2, 'GET', obs_path_b, secret_b, 'tenant-beta', 'principal-b1')
+        if st_b_ok != 200 or body_b_ok['observation']['observation_digest'] != digests_phase1['tenant-beta/wo-rot-b1']:
+            raise RuntimeError(f'mt-rot-phase2-new-key-failed:{st_b_ok}')
+
+        # Forged principal header under new secret B rejected 401
+        forged_b = sign_interservice_headers(
+            secret_b, 'GET', obs_path_b, b'',
+            extra_headers={'X-Veronica-Tenant-Id': 'tenant-beta', 'X-Veronica-Principal-Id': 'principal-b1'},
+        )
+        forged_b['X-Veronica-Principal-Id'] = 'principal-forged-b'
+        st_forged_b, _ = _http_call('GET', f'{base2}{obs_path_b}', headers=forged_b)
+        if st_forged_b != 401:
+            raise RuntimeError(f'mt-rot-phase2-expected-forged-principal-401:{st_forged_b}')
+
+        exit2 = _stop_proc(proc2)
+    except BaseException:
+        _stop_proc(proc2)
+        raise
+
+    # Phase 3: Cutover to single active secret B (previous A cleared) — B succeeds, A revoked 401
+    port3 = _find_free_port()
+    base3 = f'http://127.0.0.1:{port3}'
+    proc3 = _launch(port3, secret_b, None)
+    try:
+        _wait_mt_health(base3, proc3)
+        for t_id, p_id, wo_id in specs:
+            path = f'/v1/tenants/{t_id}/workorders/{wo_id}/observation'
+            st_new, body_new = _signed_call(base3, 'GET', path, secret_b, t_id, p_id)
+            if st_new != 200 or body_new['observation']['observation_digest'] != digests_phase1[f'{t_id}/{wo_id}']:
+                raise RuntimeError(f'mt-rot-phase3-new-key-failed:{t_id}/{wo_id}:{st_new}')
+            st_old, _ = _signed_call(base3, 'GET', path, secret_a, t_id, p_id)
+            if st_old != 401:
+                raise RuntimeError(f'mt-rot-phase3-old-key-not-revoked:{t_id}/{wo_id}:{st_old}')
+
+        exit3 = _stop_proc(proc3)
+    except BaseException:
+        _stop_proc(proc3)
+        raise
+
+    if exit1 != 0 or exit2 != 0 or exit3 != 0:
+        raise RuntimeError(f'mt-rot-sigterm-unclean:{exit1}:{exit2}:{exit3}')
+
+    total_sqlite_files = len(list(root_data.rglob('*.sqlite')))
+    if total_sqlite_files != len(specs) * 17:
+        raise RuntimeError(f'mt-rot-sqlite-count-invalid:{total_sqlite_files}')
+
+    return {
+        'format': MULTITENANT_ROTATION_REPORT_FORMAT,
+        'verified': True,
+        'tenants_verified': len(specs),
+        'work_orders_verified': len(specs),
+        'total_sqlite_stores': total_sqlite_files,
+        'phases_verified': {
+            'phase1_secret_a_and_principal_binding': True,
+            'phase2_dual_secret_overlap_and_replay_guard': True,
+            'phase3_cutover_to_b_and_secret_a_revoked_401': True,
+        },
+        'sigterm_exit_codes': [exit1, exit2, exit3],
         'maturity': _honest_maturity(),
     }

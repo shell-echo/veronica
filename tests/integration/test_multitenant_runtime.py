@@ -13,12 +13,14 @@ from veronica.http_server import _VeronicaThreadingHTTPServer
 from veronica.multi_process_topology import InterserviceAuthVerifier, sign_interservice_headers
 from veronica.tenant_runtime import (
     MULTITENANT_REPORT_FORMAT,
+    MULTITENANT_ROTATION_REPORT_FORMAT,
     OWNER_METADATA_FILENAME,
     MultiTenantPlatformRuntime,
     WorkOrderMetadataCorruptedError,
     _http_call,
     _make_multitenant_handler,
     verify_multitenant_isolation,
+    verify_multitenant_secret_rotation,
 )
 import threading
 
@@ -203,6 +205,33 @@ class MultiTenantRuntimeTest(unittest.TestCase):
                 server.shutdown()
                 server.server_close()
                 rt.close()
+
+    def test_cli_verify_multitenant_secret_rotation_3_phases(self) -> None:
+        with TemporaryDirectory() as tmp:
+            data_dir = Path(tmp) / 'mt_rot_data'
+            out_json = Path(tmp) / 'mt_rot_report.json'
+
+            rc = cli_main([
+                'verify-multitenant-rotation',
+                '--data-dir', str(data_dir),
+                '--python', sys.executable,
+                '--output', str(out_json),
+            ])
+            self.assertEqual(rc, 0)
+            report = json.loads(out_json.read_text(encoding='utf-8'))
+            self.assertEqual(report['format'], MULTITENANT_ROTATION_REPORT_FORMAT)
+            self.assertIs(report['verified'], True)
+            self.assertEqual(report['tenants_verified'], 2)
+            self.assertEqual(report['work_orders_verified'], 2)
+            self.assertEqual(report['total_sqlite_stores'], 34)
+            self.assertEqual(report['sigterm_exit_codes'], [0, 0, 0])
+            self.assertTrue(all(report['phases_verified'].values()))
+            self.assertIs(report['maturity']['formal_contract_gate_passed'], False)
+            self.assertIs(report['maturity']['production_approved'], False)
+
+            # Non-empty directory must fail closed
+            with self.assertRaisesRegex(ValueError, 'multitenant-rotation-data-dir-not-empty'):
+                verify_multitenant_secret_rotation(data_dir, python_executable=sys.executable)
 
 
 if __name__ == '__main__':

@@ -145,20 +145,22 @@ class TestHandoffPacket(unittest.TestCase):
             self.assertTrue(ver_out['verified'])
             self.assertEqual(ver_out['handoff_packet_digest'], packet['handoff_packet_digest'])
 
-            # CLI --verify-file combined with --output fails closed (CT623 P3-3)
-            proc_bad = subprocess.run(
-                [
-                    sys.executable, '-B', '-m', 'veronica.cli', 'build-handoff-packet',
-                    '--verify-file', str(out_path),
-                    '--output', str(Path(tmp) / 'ignored.json'),
-                ],
-                capture_output=True,
-                text=True,
-                check=False,
-                timeout=30,
-            )
-            self.assertNotEqual(proc_bad.returncode, 0)
-            self.assertIn('verify-file-cannot-combine-with-build-options', proc_bad.stderr)
+            # CLI --verify-file combined with --output or --multitenant-container-report fails closed (CT623 P3-3 / CT639 P3-1)
+            for extra_flag in ('--output', '--multitenant-container-report'):
+                with self.subTest(mutual_exclusion=extra_flag):
+                    proc_bad = subprocess.run(
+                        [
+                            sys.executable, '-B', '-m', 'veronica.cli', 'build-handoff-packet',
+                            '--verify-file', str(out_path),
+                            extra_flag, str(Path(tmp) / 'ignored.json'),
+                        ],
+                        capture_output=True,
+                        text=True,
+                        check=False,
+                        timeout=30,
+                    )
+                    self.assertNotEqual(proc_bad.returncode, 0)
+                    self.assertIn('verify-file-cannot-combine-with-build-options', proc_bad.stderr)
 
             # All honest negative maturity flags remain False
             maturity = packet['maturity']
@@ -271,6 +273,27 @@ class TestHandoffPacket(unittest.TestCase):
         mt_no_ro['multitenant_container_digest'] = _canonical_digest(mt_no_ro_body)
         with self.assertRaisesRegex(ValueError, 'handoff-mt-container-report-readonly-not-verified'):
             build_handoff_packet(REPO_ROOT, multitenant_container_report=mt_no_ro)
+
+        # Fine-grained multitenant container negative cases (CT639 P3-1)
+        def _resign_mt(rep: dict) -> dict:
+            body = {k: v for k, v in rep.items() if k != 'multitenant_container_digest'}
+            return {**body, 'multitenant_container_digest': _canonical_digest(body)}
+
+        mt_bad_cases = (
+            ('sigkill_false', lambda r: r.__setitem__('sigkill_cold_recovery_verified', False), 'handoff-mt-container-report-sigkill-not-verified'),
+            ('auth_false', lambda r: r['auth_and_isolation_verified'].__setitem__('forged_principal_rejected_401', False), 'handoff-mt-container-report-auth-isolation-invalid'),
+            ('maturity_forged', lambda r: r['maturity'].__setitem__('original_parents_open', 0), 'handoff-mt-container-report-maturity-invalid'),
+            ('tenants_float', lambda r: r.__setitem__('tenants_verified', 2.0), 'handoff-mt-container-report-counts-invalid'),
+            ('tenants_bool', lambda r: r.__setitem__('tenants_verified', True), 'handoff-mt-container-report-counts-invalid'),
+            ('wo_float', lambda r: r.__setitem__('work_orders_verified', 2.0), 'handoff-mt-container-report-counts-invalid'),
+            ('wo_bool', lambda r: r.__setitem__('work_orders_verified', True), 'handoff-mt-container-report-counts-invalid'),
+        )
+        for label, mutator, expected_err in mt_bad_cases:
+            with self.subTest(mt_container_case=label):
+                rep = _make_valid_mt_container_report(mt_contracts['contract_digests'])
+                mutator(rep)
+                with self.assertRaisesRegex(ValueError, expected_err):
+                    build_handoff_packet(REPO_ROOT, multitenant_container_report=_resign_mt(rep))
 
         # Cross-OS observation_digest mismatch fails closed
         cs_mismatch = _make_valid_container_stack_report('sha256:' + 'cd' * 32, contracts['contract_digests'])

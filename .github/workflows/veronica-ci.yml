@@ -109,3 +109,30 @@ jobs:
             --output "${RUNNER_TEMP}/veronica-handoff-packet.json" >/dev/null
           python -B -m veronica.cli build-handoff-packet \
             --verify-file "${RUNNER_TEMP}/veronica-handoff-packet.json"
+
+  go-witness:
+    name: Go Second-Language Kernel Witness (Zero External Deps)
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up Go
+        uses: actions/setup-go@v5
+        with:
+          go-version: "1.22"
+          cache: false
+
+      - name: Set up Python 3.13
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.13"
+
+      - name: Run pure-stdlib Go Witness unit tests
+        working-directory: tools/witness_go
+        run: go test -v ./...
+
+      - name: Run Python-to-Go cross-language audit verification suite
+        env:
+          PYTHONPATH: src:spec/contract/source_inputs
+        run: python -B -m unittest tests.integration.test_go_witness_cross_language -v

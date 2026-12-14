@@ -1,0 +1,197 @@
+package main
+
+import (
+	"bytes"
+	"encoding/json"
+	"os"
+	"path/filepath"
+	"strings"
+	"testing"
+)
+
+func TestCanonicalJSONMatchesPythonRules(t *testing.T) {
+	// Must sort keys, omit spaces, keep Unicode & U+2028/U+2029 unescaped,
+	// emit \b/\f like Python, and NOT escape < > &.
+	obj := map[string]any{
+		"z": "a<b&c>d 中文\b\f\u2028\u2029",
+		"a": json.Number("8600"),
+		"m": []any{true, false, nil},
+	}
+	var buf bytes.Buffer
+	if err := writeCanonicalJSON(&buf, obj); err != nil {
+		t.Fatalf("writeCanonicalJSON failed: %v", err)
+	}
+	want := "{\"a\":8600,\"m\":[true,false,null],\"z\":\"a<b&c>d 中文\\b\\f\u2028\u2029\"}"
+	if got := buf.String(); got != want {
+		t.Fatalf("canonical JSON mismatch:\n got: %s\nwant: %s", got, want)
+	}
+}
+
+func TestVerifyAgentAuditSnapshotPositiveAndNegative(t *testing.T) {
+	sha := "sha256:" + strings.Repeat("a", 64)
+	body := map[string]any{
+		"format":    formatAgentAudit,
+		"tenant_id": "tenant-go-test",
+		"store_sha256s": map[string]any{
+			"bp03_agent_grant.sqlite":        sha,
+			"bp03r1_llm_usage_ledger.sqlite": sha,
+			"bp01_agent_turn_log.sqlite":     sha,
+		},
+		"grant_count":          json.Number("1"),
+		"active_grant_count":   json.Number("1"),
+		"completed_turn_count": json.Number("2"),
+		"failed_turn_count":    json.Number("0"),
+		"total_tokens_used":    json.Number("42"),
+		"maturity": map[string]any{
+			"formal_contract_gate_passed":        false,
+			"contract_issued":                    false,
+			"application_dependency_lock_passed": false,
+			"platform_integration_gate_passed":   false,
+			"deployment_qualified":               false,
+			"production_approved":                false,
+			"original_parents_open":              json.Number("8600"),
+			"r36_49_formal_status":               "not_executed",
+		},
+	}
+	dig, err := canonicalDigest(body)
+	if err != nil {
+		t.Fatalf("canonicalDigest failed: %v", err)
+	}
+	snap := map[string]any{"agent_audit_snapshot_digest": dig}
+	for k, v := range body {
+		snap[k] = v
+	}
+
+	res, err := verifyAgentAuditSnapshot(snap)
+	if err != nil {
+		t.Fatalf("expected valid snapshot, got error: %v", err)
+	}
+	if res["verified"] != true || res["witness_language"] != "go" {
+		t.Fatalf("unexpected verification result: %v", res)
+	}
+
+	// Tampering total_tokens_used must fail closed.
+	snap["total_tokens_used"] = json.Number("0")
+	if _, err := verifyAgentAuditSnapshot(snap); err == nil || !strings.Contains(err.Error(), "agent-audit-digest-tampered") {
+		t.Fatalf("expected tamper rejection, got: %v", err)
+	}
+
+	// Dishonest maturity flag must fail closed even if digest is recomputed.
+	body["maturity"].(map[string]any)["production_approved"] = true
+	dishonestDig, _ := canonicalDigest(body)
+	dishonest := map[string]any{"agent_audit_snapshot_digest": dishonestDig}
+	for k, v := range body {
+		dishonest[k] = v
+	}
+	if _, err := verifyAgentAuditSnapshot(dishonest); err == nil || !strings.Contains(err.Error(), "maturity-flag-not-false") {
+		t.Fatalf("expected maturity rejection, got: %v", err)
+	}
+
+	// Extra injected maturity key must fail closed even if digest is recomputed (P2-3).
+	body["maturity"].(map[string]any)["production_approved"] = false
+	body["maturity"].(map[string]any)["extra_claim"] = true
+	extraDig, _ := canonicalDigest(body)
+	extraMat := map[string]any{"agent_audit_snapshot_digest": extraDig}
+	for k, v := range body {
+		extraMat[k] = v
+	}
+	if _, err := verifyAgentAuditSnapshot(extraMat); err == nil || !strings.Contains(err.Error(), "maturity-extra-keys-rejected") {
+		t.Fatalf("expected extra maturity key rejection, got: %v", err)
+	}
+}
+
+func TestVerifyModuleAndWorkOrderEdgeCasesAndTrailingTokens(t *testing.T) {
+	sha := "sha256:" + strings.Repeat("b", 64)
+	baseMat := map[string]any{
+		"formal_contract_gate_passed":        false,
+		"application_dependency_lock_passed": false,
+		"platform_integration_gate_passed":   false,
+		"deployment_qualified":               false,
+		"production_approved":                false,
+		"original_parents_open":              json.Number("8600"),
+		"r36_49_formal_status":               "not_executed",
+	}
+
+	// 1. Module audit snapshot missing pointer_index_sha256 key must fail closed (P2-2).
+	modBody := map[string]any{
+		"format":            formatModuleAudit,
+		"tenant_id":         "tenant-m",
+		"principal_id":      "principal-m",
+		"bp02_store_sha256": sha,
+		"module_count":      json.Number("0"),
+		"modules":           []any{},
+		"maturity":          baseMat,
+	}
+	modDig, _ := canonicalDigest(modBody)
+	modSnap := map[string]any{"module_audit_snapshot_digest": modDig}
+	for k, v := range modBody {
+		modSnap[k] = v
+	}
+	if _, err := verifyModuleAuditSnapshot(modSnap); err == nil || !strings.Contains(err.Error(), "module-audit-snapshot-pointer-digest-invalid") {
+		t.Fatalf("expected missing pointer_index_sha256 rejection, got: %v", err)
+	}
+
+	// 2. Workorder audit snapshot with forged store name must fail closed (P2-1).
+	forgedStores := map[string]any{}
+	for i, fn := range workOrderStoreFilenames {
+		if i == 0 {
+			forgedStores["forged_store.sqlite"] = sha
+		} else {
+			forgedStores[fn] = sha
+		}
+	}
+	ownerDig, _ := canonicalDigest(map[string]any{
+		"format":        "veronica-workorder-owner-v1",
+		"tenant_id":     "tenant-w",
+		"principal_id":  "principal-w",
+		"work_order_id": "wo-1",
+	})
+	woBody := map[string]any{
+		"format":               formatWorkOrderAudit,
+		"tenant_id":            "tenant-w",
+		"principal_id":         "principal-w",
+		"work_order_id":        "wo-1",
+		"owner_digest":         ownerDig,
+		"observation_digest":   sha,
+		"sqlite_store_count":   json.Number("17"),
+		"sqlite_store_digests": forgedStores,
+		"maturity":             baseMat,
+	}
+	woDig, _ := canonicalDigest(woBody)
+	woSnap := map[string]any{"audit_snapshot_digest": woDig}
+	for k, v := range woBody {
+		woSnap[k] = v
+	}
+	if _, err := verifyWorkOrderAuditSnapshot(woSnap); err == nil || !strings.Contains(err.Error(), "audit-snapshot-sqlite-stores-invalid") {
+		t.Fatalf("expected forged store name rejection, got: %v", err)
+	}
+
+	// 3. Trailing JSON tokens rejected by CLI.
+	dir := t.TempDir()
+	trailingFile := filepath.Join(dir, "trailing.json")
+	if err := os.WriteFile(trailingFile, []byte(`{}{}`), 0o600); err != nil {
+		t.Fatalf("write failed: %v", err)
+	}
+	var out, errBuf bytes.Buffer
+	rc := runCLI([]string{"verify-agent-audit", trailingFile}, &out, &errBuf)
+	if rc == 0 || !strings.Contains(errBuf.String(), "witness-trailing-json-tokens") {
+		t.Fatalf("expected trailing token rejection, rc=%d stderr=%q", rc, errBuf.String())
+	}
+}
+
+func TestSymlinkRejectedByCLI(t *testing.T) {
+	dir := t.TempDir()
+	realFile := filepath.Join(dir, "real.json")
+	if err := os.WriteFile(realFile, []byte(`{}`), 0o600); err != nil {
+		t.Fatalf("write failed: %v", err)
+	}
+	link := filepath.Join(dir, "link.json")
+	if err := os.Symlink(realFile, link); err != nil {
+		t.Fatalf("symlink failed: %v", err)
+	}
+	var out, errBuf bytes.Buffer
+	rc := runCLI([]string{"verify-agent-audit", link}, &out, &errBuf)
+	if rc == 0 || !strings.Contains(errBuf.String(), "witness-symlink-rejected") {
+		t.Fatalf("expected symlink rejection, rc=%d stderr=%q", rc, errBuf.String())
+	}
+}

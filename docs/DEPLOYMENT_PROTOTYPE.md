@@ -100,6 +100,10 @@ docker compose up --build
 # 或一键执行 5 容器全自动验真（构建 + HMAC 401 + 全 8 靶 + 全 5/5 容器 SIGKILL 恢复 + /tmp Read-only 探针 + down -v 清理）
 PYTHONPATH=src:spec/contract/source_inputs python3 -B -m veronica.cli verify-container-stack \
   --output /tmp/veronica-container-report.json
+
+# 或启动/验真只读多租户容器编排（compose.multitenant.yaml，强制 HMAC + 主体头绑定 + SIGKILL 恢复 + /tmp Read-only 探针）
+PYTHONPATH=src:spec/contract/source_inputs python3 -B -m veronica.cli verify-multitenant-container \
+  --output /tmp/veronica-multitenant-container-report.json
 ```
 
 ## 6. 一体化目标环境验收证据采集（`veronica verify-target-env`）

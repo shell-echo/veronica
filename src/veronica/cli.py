@@ -7,7 +7,7 @@ import json
 from pathlib import Path
 import sys
 
-from veronica.container_verifier import verify_container_stack
+from veronica.container_verifier import verify_container_stack, verify_multitenant_container
 from veronica.deployment_bundle import stage_deployment_bundle, verify_deployment_bundle
 from veronica.evidence_harness import collect_local_evidence_bundle
 from veronica.first_loop_runtime import FirstLoopPlatformRuntime
@@ -238,6 +238,25 @@ def main(argv=None) -> int:
     )
     p_cs.add_argument('--output', type=Path, default=None, help='Optional JSON report output path')
 
+    p_mtc = sub.add_parser(
+        'verify-multitenant-container',
+        help='Validate compose.multitenant.yaml contracts and optionally run live read-only Docker multi-tenant verification',
+    )
+    p_mtc.add_argument(
+        '--repo-root',
+        type=Path,
+        default=Path(__file__).resolve().parents[2],
+        help='Veronica repository root containing Dockerfile, compose.multitenant.yaml, and .dockerignore',
+    )
+    p_mtc.add_argument('--project-name', default=None, help='Optional isolated docker compose project name')
+    p_mtc.add_argument('--no-build', action='store_true', help='Skip docker compose --build step')
+    p_mtc.add_argument(
+        '--contracts-only',
+        action='store_true',
+        help='Validate static Dockerfile/compose.multitenant.yaml/.dockerignore contracts without invoking Docker',
+    )
+    p_mtc.add_argument('--output', type=Path, default=None, help='Optional JSON report output path')
+
     p_gp = sub.add_parser(
         'verify-gate-preflight',
         help='Run same-revision C5 ContractManifest, C6 Conformance, and C7 ContractArtifactGate preflight',
@@ -434,6 +453,20 @@ def main(argv=None) -> int:
 
     if args.command == 'verify-container-stack':
         report = verify_container_stack(
+            args.repo_root,
+            project_name=args.project_name,
+            build=not bool(args.no_build),
+            contracts_only=bool(args.contracts_only),
+        )
+        encoded = json.dumps(report, indent=2, sort_keys=True, ensure_ascii=False)
+        if args.output is not None:
+            args.output.parent.mkdir(parents=True, exist_ok=True)
+            args.output.write_text(encoded + '\n', encoding='utf-8')
+        print(encoded)
+        return 0
+
+    if args.command == 'verify-multitenant-container':
+        report = verify_multitenant_container(
             args.repo_root,
             project_name=args.project_name,
             build=not bool(args.no_build),

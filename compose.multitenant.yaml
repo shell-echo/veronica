@@ -1,0 +1,33 @@
+# Veronica AP00 Option A read-only multi-tenant / multi-work-order container deployment (prototype).
+# Honesty boundary: local / staging prototype orchestration only; does NOT
+# represent formal ContractArtifactGate, ApplicationDependencyLockGate,
+# PlatformIntegrationGate, DeploymentQualificationGate, or ProductionApproval.
+#
+# Required environment variable:
+#   VERONICA_INTERSERVICE_SECRET (>= 16 chars, never commit real secrets)
+
+services:
+  multitenant:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    command:
+      - serve-multitenant
+      - --data-dir
+      - /var/lib/veronica
+      - --host
+      - 0.0.0.0
+      - --port
+      - "8080"
+      - --require-hmac
+    environment:
+      VERONICA_INTERSERVICE_SECRET: ${VERONICA_INTERSERVICE_SECRET:?set VERONICA_INTERSERVICE_SECRET (>=16 chars)}
+      VERONICA_INTERSERVICE_PREVIOUS_SECRET: ${VERONICA_INTERSERVICE_PREVIOUS_SECRET:-}
+    read_only: true
+    ports:
+      - "127.0.0.1:${VERONICA_MULTITENANT_PORT:-8080}:8080"
+    volumes:
+      - multitenant_data:/var/lib/veronica
+
+volumes:
+  multitenant_data:

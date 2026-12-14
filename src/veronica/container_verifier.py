@@ -42,6 +42,7 @@ from veronica.multi_process_topology import (
 
 
 CONTAINER_STACK_FORMAT = 'veronica-ap00-container-stack-v1'
+MULTITENANT_CONTAINER_FORMAT = 'veronica-ap00-multitenant-container-v1'
 BLUEPRINT_REVISION = 'veronica-blueprint-kernel-v1-revision-0036'
 EXPECTED_SERVICES = ('bp03', 'bp02', 'bp01', 'bp04', 'gateway')
 EXPECTED_VOLUMES = ('bp03_data', 'bp02_data', 'bp01_data', 'bp04_data')
@@ -165,10 +166,11 @@ def _run_compose(
     env: dict,
     args: list,
     *,
+    compose_file: str = 'compose.yaml',
     timeout: float = 300.0,
     check: bool = True,
 ) -> subprocess.CompletedProcess:
-    cmd = ['docker', 'compose', '-p', project_name, '-f', str(root / 'compose.yaml'), *args]
+    cmd = ['docker', 'compose', '-p', project_name, '-f', str(root / compose_file), *args]
     return subprocess.run(
         cmd,
         cwd=str(root),
@@ -195,12 +197,21 @@ def _wait_gateway_health(base_url: str, timeout_seconds: float) -> dict:
     raise RuntimeError('container-stack-gateway-health-timeout')
 
 
-def _wait_service_healthy(root: Path, project_name: str, env: dict, service: str, timeout_seconds: float = 60.0) -> None:
+def _wait_service_healthy(
+    root: Path,
+    project_name: str,
+    env: dict,
+    service: str,
+    timeout_seconds: float = 60.0,
+    *,
+    compose_file: str = 'compose.yaml',
+) -> None:
     deadline = time.monotonic() + timeout_seconds
     while time.monotonic() < deadline:
         proc = _run_compose(
             root, project_name, env,
             ['ps', '--format', '{{.Service}}:{{.State}}:{{.Health}}', service],
+            compose_file=compose_file,
             timeout=15.0,
             check=False,
         )
@@ -356,4 +367,204 @@ def verify_container_stack(
     return {
         **body,
         'container_stack_digest': _canonical_digest(body),
+    }
+
+
+def validate_multitenant_container_contracts(repo_root: Path) -> dict:
+    """Fail-closed static verification of Dockerfile, .dockerignore, and compose.multitenant.yaml."""
+    root = Path(repo_root).resolve()
+    base = validate_container_packaging_contracts(root)
+    compose_mt_path = root / 'compose.multitenant.yaml'
+    if not compose_mt_path.is_file():
+        raise ValueError('multitenant-container-contract-missing-compose')
+    compose_mt = compose_mt_path.read_text(encoding='utf-8')
+
+    for req in (
+        '  multitenant:',
+        'serve-multitenant',
+        '--require-hmac',
+        'read_only: true',
+        'VERONICA_INTERSERVICE_SECRET',
+        'VERONICA_INTERSERVICE_PREVIOUS_SECRET',
+        'multitenant_data:/var/lib/veronica',
+        '  multitenant_data:',
+    ):
+        if req not in compose_mt:
+            raise ValueError(f'multitenant-container-contract-compose-missing:{req}')
+
+    contract_digests = {
+        'dockerfile_sha256': base['contract_digests']['dockerfile_sha256'],
+        'dockerignore_sha256': base['contract_digests']['dockerignore_sha256'],
+        'compose_multitenant_sha256': 'sha256:' + hashlib.sha256(compose_mt.encode('utf-8')).hexdigest(),
+    }
+    body = {
+        'format': MULTITENANT_CONTAINER_FORMAT,
+        'blueprint_revision': BLUEPRINT_REVISION,
+        'mode': 'contracts_only',
+        'contracts_verified': True,
+        'service': 'multitenant',
+        'volume': 'multitenant_data',
+        'contract_digests': contract_digests,
+        'maturity': _honest_maturity(),
+    }
+    return {
+        **body,
+        'multitenant_container_digest': _canonical_digest(body),
+    }
+
+
+def _wait_multitenant_http_health(base_url: str, timeout_seconds: float) -> dict:
+    deadline = time.monotonic() + timeout_seconds
+    while time.monotonic() < deadline:
+        try:
+            req = urlrequest.Request(f'{base_url}/health', method='GET')
+            with urlrequest.urlopen(req, timeout=2.0) as resp:
+                body = json.loads(resp.read().decode('utf-8'))
+                if resp.status == 200 and body.get('status') == 'ok' and body.get('mode') == 'multitenant':
+                    return body
+        except (urlerror.URLError, OSError, ValueError):
+            pass
+        time.sleep(0.5)
+    raise RuntimeError('multitenant-container-health-timeout')
+
+
+def verify_multitenant_container(
+    repo_root: Path,
+    *,
+    project_name: Optional[str] = None,
+    build: bool = True,
+    contracts_only: bool = False,
+    startup_timeout_seconds: float = 90.0,
+) -> dict:
+    """Validate compose.multitenant.yaml contracts and optionally run live read-only Docker verification."""
+    root = Path(repo_root).resolve()
+    contracts_report = validate_multitenant_container_contracts(root)
+    if contracts_only:
+        return contracts_report
+
+    proj = project_name or f'veronicamt{secrets.token_hex(4)}'
+    host_port = _find_free_port()
+    secret = f'veronica-mt-container-{secrets.token_hex(16)}'
+    base_url = f'http://127.0.0.1:{host_port}'
+
+    env = os.environ.copy()
+    env['VERONICA_INTERSERVICE_SECRET'] = secret
+    env.pop('VERONICA_INTERSERVICE_PREVIOUS_SECRET', None)
+    env['VERONICA_MULTITENANT_PORT'] = str(host_port)
+
+    specs = (
+        ('tenant-alpha', 'principal-a1', 'wo-c-a1'),
+        ('tenant-beta', 'principal-b1', 'wo-c-b1'),
+    )
+    compose_file = 'compose.multitenant.yaml'
+
+    def _signed_mt(method: str, path: str, tenant_id: str, principal_id: str, body: Optional[dict] = None) -> tuple:
+        raw = b'' if body is None else json.dumps(body, sort_keys=True, separators=(',', ':')).encode('utf-8')
+        hdrs = sign_interservice_headers(
+            secret,
+            method,
+            path,
+            raw,
+            extra_headers={
+                'X-Veronica-Tenant-Id': tenant_id,
+                'X-Veronica-Principal-Id': principal_id,
+            },
+        )
+        if body is not None:
+            hdrs['Content-Type'] = 'application/json'
+        return _http_json_raw(method, f'{base_url}{path}', raw, hdrs, timeout=30.0)
+
+    try:
+        up_args = ['up', '-d', '--wait']
+        if build:
+            up_args.insert(2, '--build')
+        _run_compose(root, proj, env, up_args, compose_file=compose_file, timeout=300.0, check=True)
+        _wait_service_healthy(root, proj, env, 'multitenant', timeout_seconds=startup_timeout_seconds, compose_file=compose_file)
+        _wait_multitenant_http_health(base_url, startup_timeout_seconds)
+
+        # 1. Execute signed work orders for 2 tenants
+        digests_before: dict = {}
+        for t_id, p_id, wo_id in specs:
+            st, body = _signed_mt('POST', f'/v1/tenants/{t_id}/workorders/{wo_id}/run', t_id, p_id, body={})
+            if st != 200:
+                raise RuntimeError(f'mt-container-run-failed:{t_id}/{wo_id}:{st}:{body}')
+            digests_before[f'{t_id}/{wo_id}'] = body['observation_digest']
+        if len(set(digests_before.values())) != len(specs):
+            raise RuntimeError(f'mt-container-digests-not-distinct:{digests_before}')
+
+        # 2. Unsigned 401, forged principal 401, cross-tenant 403
+        obs_path_a = '/v1/tenants/tenant-alpha/workorders/wo-c-a1/observation'
+        st_unsigned, _ = _http_json_raw(
+            'GET', f'{base_url}{obs_path_a}', b'',
+            {'X-Veronica-Tenant-Id': 'tenant-alpha', 'X-Veronica-Principal-Id': 'principal-a1'},
+        )
+        if st_unsigned != 401:
+            raise RuntimeError(f'mt-container-expected-unsigned-401:{st_unsigned}')
+
+        forged_hdrs = sign_interservice_headers(
+            secret, 'GET', obs_path_a, b'',
+            extra_headers={'X-Veronica-Tenant-Id': 'tenant-alpha', 'X-Veronica-Principal-Id': 'principal-a1'},
+        )
+        forged_hdrs['X-Veronica-Principal-Id'] = 'principal-forged'
+        st_forged, _ = _http_json_raw('GET', f'{base_url}{obs_path_a}', b'', forged_hdrs)
+        if st_forged != 401:
+            raise RuntimeError(f'mt-container-expected-forged-principal-401:{st_forged}')
+
+        st_xt, _ = _signed_mt('GET', obs_path_a, 'tenant-beta', 'principal-b1')
+        if st_xt != 403:
+            raise RuntimeError(f'mt-container-expected-cross-tenant-403:{st_xt}')
+
+        # 3. SIGKILL container -> restart -> verify rediscovery, identical digests & 403 guard
+        _run_compose(root, proj, env, ['kill', '-s', 'SIGKILL', 'multitenant'], compose_file=compose_file, timeout=30.0, check=True)
+        _run_compose(root, proj, env, ['up', '-d', 'multitenant'], compose_file=compose_file, timeout=60.0, check=True)
+        _wait_service_healthy(root, proj, env, 'multitenant', timeout_seconds=startup_timeout_seconds, compose_file=compose_file)
+        h_after = _wait_multitenant_http_health(base_url, startup_timeout_seconds)
+        if h_after.get('tenant_count') != 2 or h_after.get('work_order_count') != 2:
+            raise RuntimeError(f'mt-container-sigkill-rediscovery-failed:{h_after}')
+
+        for t_id, p_id, wo_id in specs:
+            st_obs, obs_body = _signed_mt('GET', f'/v1/tenants/{t_id}/workorders/{wo_id}/observation', t_id, p_id)
+            if st_obs != 200 or obs_body['observation']['observation_digest'] != digests_before[f'{t_id}/{wo_id}']:
+                raise RuntimeError(f'mt-container-sigkill-digest-drift:{t_id}/{wo_id}:{st_obs}')
+
+        st_xt_after, _ = _signed_mt('GET', obs_path_a, 'tenant-beta', 'principal-b1')
+        if st_xt_after != 403:
+            raise RuntimeError(f'mt-container-sigkill-cross-tenant-not-403:{st_xt_after}')
+
+        # 4. Empirically verify read_only: true rootfs via /tmp probe
+        ro_probe = _run_compose(
+            root, proj, env,
+            ['exec', '-T', 'multitenant', 'python', '-B', '-c', "open('/tmp/ro_probe.txt', 'w').write('x')"],
+            compose_file=compose_file,
+            timeout=15.0,
+            check=False,
+        )
+        if ro_probe.returncode == 0 or 'Read-only file system' not in ro_probe.stderr:
+            raise RuntimeError(
+                f'mt-container-read-only-rootfs-not-enforced:rc={ro_probe.returncode}:stderr={ro_probe.stderr.strip()}'
+            )
+    finally:
+        _run_compose(root, proj, env, ['down', '-v', '--remove-orphans'], compose_file=compose_file, timeout=120.0, check=False)
+
+    body = {
+        'format': MULTITENANT_CONTAINER_FORMAT,
+        'blueprint_revision': BLUEPRINT_REVISION,
+        'mode': 'live_multitenant_container',
+        'verified': True,
+        'contracts_verified': True,
+        'tenants_verified': len(specs),
+        'work_orders_verified': len(specs),
+        'auth_and_isolation_verified': {
+            'unsigned_rejected_401': True,
+            'forged_principal_rejected_401': True,
+            'cross_tenant_rejected_403': True,
+        },
+        'sigkill_cold_recovery_verified': True,
+        'read_only_rootfs_verified': True,
+        'contract_digests': contracts_report['contract_digests'],
+        'maturity': _honest_maturity(),
+    }
+    return {
+        **body,
+        'multitenant_container_digest': _canonical_digest(body),
     }

@@ -13,7 +13,9 @@ import unittest
 from veronica.container_verifier import (
     BLUEPRINT_REVISION,
     CONTAINER_STACK_FORMAT,
+    MULTITENANT_CONTAINER_FORMAT,
     validate_container_packaging_contracts,
+    validate_multitenant_container_contracts,
 )
 
 
@@ -97,6 +99,53 @@ class TestContainerVerifier(unittest.TestCase):
             (root / '.dockerignore').unlink()
             with self.assertRaisesRegex(ValueError, 'container-contract-missing-dockerignore'):
                 validate_container_packaging_contracts(root)
+
+    def test_multitenant_container_contracts_cli_and_fail_closed(self) -> None:
+        with tempfile.TemporaryDirectory(prefix='veronica-ct638-mt-cli-') as tmp:
+            out_path = Path(tmp) / 'mt_container_contracts.json'
+            proc = subprocess.run(
+                [
+                    sys.executable, '-B', '-m', 'veronica.cli', 'verify-multitenant-container',
+                    '--repo-root', str(REPO_ROOT),
+                    '--contracts-only',
+                    '--output', str(out_path),
+                ],
+                capture_output=True,
+                text=True,
+                check=False,
+                timeout=30,
+            )
+            self.assertEqual(proc.returncode, 0, msg=f'stdout={proc.stdout}\nstderr={proc.stderr}')
+            report = json.loads(out_path.read_text(encoding='utf-8'))
+            self.assertEqual(report['format'], MULTITENANT_CONTAINER_FORMAT)
+            self.assertEqual(report['blueprint_revision'], BLUEPRINT_REVISION)
+            self.assertEqual(report['mode'], 'contracts_only')
+            self.assertTrue(report['contracts_verified'])
+            self.assertTrue(report['multitenant_container_digest'].startswith('sha256:'))
+            self.assertEqual(
+                report['multitenant_container_digest'],
+                validate_multitenant_container_contracts(REPO_ROOT)['multitenant_container_digest'],
+            )
+            self.assertIs(report['maturity']['deployment_qualified'], False)
+            self.assertIs(report['maturity']['production_approved'], False)
+
+        # Missing --require-hmac in compose.multitenant.yaml fails closed
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            for name in ('Dockerfile', 'compose.yaml', 'compose.multitenant.yaml', '.dockerignore'):
+                shutil.copy2(REPO_ROOT / name, root / name)
+            mt_comp = (root / 'compose.multitenant.yaml').read_text(encoding='utf-8').replace('--require-hmac', '')
+            (root / 'compose.multitenant.yaml').write_text(mt_comp, encoding='utf-8')
+            with self.assertRaisesRegex(ValueError, 'multitenant-container-contract-compose-missing:--require-hmac'):
+                validate_multitenant_container_contracts(root)
+
+        # Missing compose.multitenant.yaml fails closed
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            for name in ('Dockerfile', 'compose.yaml', '.dockerignore'):
+                shutil.copy2(REPO_ROOT / name, root / name)
+            with self.assertRaisesRegex(ValueError, 'multitenant-container-contract-missing-compose'):
+                validate_multitenant_container_contracts(root)
 
 
 if __name__ == '__main__':

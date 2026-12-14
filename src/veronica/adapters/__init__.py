@@ -18,6 +18,16 @@ from veronica.adapters.http_boundary import (
     MultiTenantAsgiAdapter,
     serve_multitenant_asgi,
 )
+from veronica.adapters.llm_provider_boundary import (
+    DeterministicStubLlmAdapter,
+    LlmCompletionRequest,
+    LlmCompletionResponse,
+    LlmMessage,
+    LlmProviderError,
+    LlmProviderPort,
+    LlmUsageRecord,
+    OpenAICompatibleHttpAdapter,
+)
 from veronica.adapters.signature_boundary import (
     HmacSignatureAdapter,
     SignatureVerificationError,
@@ -26,12 +36,20 @@ from veronica.adapters.signature_boundary import (
 
 __all__ = (
     'DEFAULT_MAX_BODY_BYTES',
+    'DeterministicStubLlmAdapter',
     'Ed25519SignatureAdapter',
     'HmacSignatureAdapter',
     'HttpAdapterRequest',
     'HttpAdapterResponse',
+    'LlmCompletionRequest',
+    'LlmCompletionResponse',
+    'LlmMessage',
+    'LlmProviderError',
+    'LlmProviderPort',
+    'LlmUsageRecord',
     'MaxRequestBodyExceededError',
     'MultiTenantAsgiAdapter',
+    'OpenAICompatibleHttpAdapter',
     'SignatureVerificationError',
     'SignatureVerifierPort',
     'load_ed25519_public_keys_file',

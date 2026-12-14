@@ -58,6 +58,7 @@ from technical_accounting_r36 import usage_store as usg
 
 TOPOLOGY_FORMAT = 'veronica-ap00-multiprocess-topology-v1'
 SECRET_ENV_VAR = 'VERONICA_INTERSERVICE_SECRET'
+PREVIOUS_SECRET_ENV_VAR = 'VERONICA_INTERSERVICE_PREVIOUS_SECRET'
 ALLOWED_ROLES = frozenset(('bp01', 'bp02', 'bp03', 'bp04', 'gateway'))
 EXPECTED_STORE_COUNTS = {'bp03': 8, 'bp01': 2, 'bp02': 1, 'bp04': 6, 'gateway': 0}
 MAX_CLOCK_SKEW_SECONDS = 60
@@ -88,10 +89,19 @@ def sign_interservice_headers(secret: str, method: str, path: str, body: bytes, 
 
 
 class InterserviceAuthVerifier:
-    """Fail-closed HMAC-SHA256 + timestamp-window + nonce replay verifier."""
+    """Fail-closed HMAC-SHA256 + timestamp-window + nonce replay verifier with dual-secret rotation."""
 
-    def __init__(self, secret: str) -> None:
-        self._key = _validate_secret(secret)
+    def __init__(self, secret: str, *, previous_secret: Optional[str] = None) -> None:
+        primary = _validate_secret(secret)
+        keys = [primary]
+        if previous_secret is not None and previous_secret != '':
+            try:
+                prev = _validate_secret(previous_secret)
+            except ValueError as err:
+                raise ValueError('interservice-previous-secret-invalid') from err
+            if prev != primary:
+                keys.append(prev)
+        self._keys = tuple(keys)
         self._lock = threading.Lock()
         self._seen_nonces: Dict[str, int] = {}
 
@@ -110,10 +120,14 @@ class InterserviceAuthVerifier:
             raise PermissionError('auth-timestamp-expired')
         if not isinstance(nonce, str) or len(nonce) < 16 or len(nonce) > 128:
             raise PermissionError('auth-nonce-invalid')
-        expected = 'sha256:' + hmac.new(
-            self._key, _canonical_sig_input(method, path, ts_raw, nonce, body), hashlib.sha256,
-        ).hexdigest()
-        if not hmac.compare_digest(expected, str(sig)):
+        sig_input = _canonical_sig_input(method, path, ts_raw, nonce, body)
+        sig_str = str(sig)
+        matched = False
+        for key in self._keys:
+            expected = 'sha256:' + hmac.new(key, sig_input, hashlib.sha256).hexdigest()
+            if hmac.compare_digest(expected, sig_str):
+                matched = True
+        if not matched:
             raise PermissionError('auth-signature-invalid')
         with self._lock:
             cutoff = now - (MAX_CLOCK_SKEW_SECONDS * 2)
@@ -1586,9 +1600,15 @@ def serve_role(
     port: int = 8080,
     peers: Optional[dict] = None,
     secret: Optional[str] = None,
+    previous_secret: Optional[str] = None,
 ) -> None:
     resolved_secret = os.environ.get(SECRET_ENV_VAR, '') if secret is None else secret
-    verifier = InterserviceAuthVerifier(resolved_secret)
+    if previous_secret is None:
+        env_prev = os.environ.get(PREVIOUS_SECRET_ENV_VAR, '')
+        resolved_prev = env_prev if env_prev else None
+    else:
+        resolved_prev = previous_secret
+    verifier = InterserviceAuthVerifier(resolved_secret, previous_secret=resolved_prev)
     service = OwnerRoleService(role, data_dir, peers=peers, secret=resolved_secret)
     server = None
     try:
@@ -1734,10 +1754,10 @@ def verify_multiprocess_topology(
         if not isinstance(obs_digest1, str) or not obs_digest1:
             raise RuntimeError('topology-obs-digest-missing')
 
-        # 5-6. Sequentially hard-kill each stateful owner role (bp01, bp03, bp02, bp04) with SIGKILL (-9),
+        # 5-6. Sequentially hard-kill all 5 roles (bp01, bp03, bp02, bp04, gateway) with SIGKILL (-9),
         # verify the other 4 processes stay alive, restart ONLY the killed role, and replay full 8 targets.
         recovered_roles = []
-        for killed_role in ('bp01', 'bp03', 'bp02', 'bp04'):
+        for killed_role in ('bp01', 'bp03', 'bp02', 'bp04', 'gateway'):
             _stop_proc(procs[killed_role], sig=signal.SIGKILL)
             for peer_role in ('bp03', 'bp02', 'bp01', 'bp04', 'gateway'):
                 if peer_role == killed_role:
@@ -1791,7 +1811,8 @@ def verify_multiprocess_topology(
             'nonce_replay_rejected_401': True,
         },
         'bp01_sigkill_isolated_recovery_verified': True,
-        'stateful_roles_sigkill_recovery_verified': recovered_roles,
+        'stateful_roles_sigkill_recovery_verified': [r for r in recovered_roles if r != 'gateway'],
+        'all_roles_sigkill_recovery_verified': recovered_roles,
         'observation_digest': obs_digest1,
         'per_role_sqlite_counts': actual_counts,
         'total_sqlite_stores': sum(actual_counts.values()),

@@ -1,5 +1,8 @@
 # 实施切片计划索引
 
+[CT626 跨进程 HMAC 双密钥零停机轮换、`gateway` `SIGKILL` 全 5 进程恢复与 CT625 P3 清零](CT626_HMAC_SECRET_ROTATION_AND_P3_CLOSURE.md)
+`in_progress`（阶段 AP00→跨进程安全运维零停机密钥轮换、全 5 进程故障恢复与低风险 P3 清零，非正式 Gate 声明）。新增 `VERONICA_INTERSERVICE_PREVIOUS_SECRET` 双密钥零停机轮换与 `gateway` `SIGKILL` 全 5 进程恢复实证，并关闭 CT625 全部 2 项 P3。
+
 [CT625 跨 OS 实跑移交证据链全链路实证（macOS + Docker 5 容器）、CI 端到端闭环与 CT624 P3 清零](CT625_LIVE_HANDOFF_CHAIN_CI_AND_P3_CLOSURE.md)
 `accepted`（阶段 D/AP00→跨 OS 实跑移交包端到端实证、CI 闭环与低风险 P3 清零，非正式 Gate 声明）。关闭 CT624 全部 2 项 P3，将 `verify-target-env` + `verify-container-stack` + `build-handoff-packet` + `--verify-file` 全链路接入 CI 并在本机 macOS + Docker `29.9.2` 5 容器实跑验真（`cross_report_observation_digest_matched = true`）；双版 Python 7/7 全绿，独立首审 **P1=0, P2=0, P3=2**。
 

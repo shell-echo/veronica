@@ -215,10 +215,14 @@ class TestHandoffPacket(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, 'handoff-target-env-report-deterministic-digest-tampered'):
             build_handoff_packet(REPO_ROOT, target_env_report=te_tampered)
 
-        # Non-64-hex observation_digest rejected even with recomputed digests (CT624 P3-2)
+        # Non-64-hex or trailing-newline observation_digest rejected even with recomputed digests (CT624 P3-2 / CT625 P3-2)
         cs_bad_obs = _make_valid_container_stack_report('sha256:not-64-hex', contracts['contract_digests'])
         with self.assertRaisesRegex(ValueError, 'handoff-container-report-observation-digest-invalid'):
             build_handoff_packet(REPO_ROOT, container_stack_report=cs_bad_obs)
+
+        cs_nl_obs = _make_valid_container_stack_report('sha256:' + 'a' * 64 + '\n', contracts['contract_digests'])
+        with self.assertRaisesRegex(ValueError, 'handoff-container-report-observation-digest-invalid'):
+            build_handoff_packet(REPO_ROOT, container_stack_report=cs_nl_obs)
 
         # Forged original_parents_open in attached report rejected (CT624 P3-2)
         cs_forged_open = _make_valid_container_stack_report(obs_digest, contracts['contract_digests'])
@@ -262,6 +266,14 @@ class TestHandoffPacket(unittest.TestCase):
 
             (root / 'pyproject.toml').write_text(
                 '[project]\nname = "x"\n\n[[tool.items]]\ndependencies = []\n',
+                encoding='utf-8',
+            )
+            with self.assertRaisesRegex(ValueError, 'handoff-pyproject-unlocked-dependencies'):
+                _audit_pyproject_zero_runtime_deps(root)
+
+            # Array-of-tables [[project]] must NOT satisfy [project] table check (CT625 P3-1)
+            (root / 'pyproject.toml').write_text(
+                '[[project]]\ndependencies = []\n',
                 encoding='utf-8',
             )
             with self.assertRaisesRegex(ValueError, 'handoff-pyproject-unlocked-dependencies'):

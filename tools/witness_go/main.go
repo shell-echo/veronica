@@ -7,6 +7,8 @@
 //   - verify-agent-audit     (veronica-governed-agent-audit-snapshot-v1)
 //   - verify-module-audit    (veronica-ap00-module-audit-snapshot-v1)
 //   - verify-workorder-audit (veronica-ap00-workorder-audit-snapshot-v1)
+//   - verify-gate-submission (veronica-c7-and-lock-gate-submission-v1)
+//   - verify-handoff-packet  (veronica-handoff-packet-v1)
 //
 // Honesty boundary: local AP00 cross-language witness; does NOT alter formal Gate status.
 package main

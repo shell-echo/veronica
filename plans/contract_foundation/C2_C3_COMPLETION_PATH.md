@@ -1,5 +1,8 @@
 # C2/C3当前收口路径
 
+[CT683 方向 3 零 P3 封板：关闭 CT682 剩余 2 项 P3 与 Go Witness 运维手册同步](../CT683_DIRECTION3_GO_WITNESS_ZERO_P3_SEAL.md)
+`accepted`（阶段 AP00/方向 3→关闭 CT682 剩余 2 项低风险 P3，同步 `docs/DEPLOYMENT_PROTOTYPE.md` 第 9 节并完成方向 1/2/3 全仓零 P3 封板，非正式 Gate 声明）。在已合入 `main`（`3a6b70ad`）的 CT682 基础上，补齐 `tools/witness_go/main.go` 5 子命令包头注释、`tools/witness_go/main_test.go` 内嵌 A2 Docker 报告摘要篡改与 checklist 附着标志失配单元测试，以及 `docs/DEPLOYMENT_PROTOTYPE.md` 零外部依赖 Go Witness 离线验真文档；Go **5/5 PASS** + 双版 Python `3.9.6` & `3.13.16` 跨语言 **2/2 OK** + `verify-reproducible`（`file_count = 471`，`evidence_bundle_digest = sha256:9f5b303f...`）跨版本同摘要，独立首审 **`0/0/0`**（全仓零遗留 P3）。
+
 [CT682 方向 3 第二片：Go 第二语言独立 Witness 扩展覆盖 C7 审签提交包与三报告移交包（跨 OS + 跨语言复验新加坡 Linux `arm64` 实机证据）](../CT682_GO_WITNESS_GATE_SUBMISSION_AND_HANDOFF.md)
 `accepted`（阶段 AP00/方向 3→扩展零外部依赖 `tools/witness_go/` 新增 `verify-gate-submission` 与 `verify-handoff-packet` 子命令，覆盖全部 5 类 Veronica 防篡改契约并实机跨 OS + 跨语言复验新加坡 Linux `arm64` 实机证据，非正式 Gate 声明）。在已合入 `main`（`e292a009`）的 CT681 基础上，完整对齐 Python `verify_handoff_packet`（含 7 项负向成熟度标志）与 `verify_gate_submission_bundle`（含 10 键体、内嵌 8 键 A2 Docker 报告摘要复算、C7/ADL 阻断与附着清单、8 键诚实成熟度），Go **5/5 PASS** + 双版 Python 跨语言 **2/2 OK**，且独立 Go 二进制离线验真新加坡 Linux `arm64` 实机 `handoff_packet.json`（`sha256:21e28b5e...`）与 `veronica_c7_and_lock_gate_submission.json`（`sha256:c2ae9448...`）全绿，独立首审 **P1=0, P2=0, P3=3**（P3-1 已修正，P3-2/P3-3 转入 CT683 封板清零）。
 

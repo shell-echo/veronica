@@ -1,6 +1,6 @@
 # CT654 无 `.git` 部署包与可复现运行集纳入 `modules/` 及原型部署手册五层对齐
 
-`in_progress`（阶段 AP00/Modules→无 `.git` 部署包与可复现校验纳入 `modules/` 防篡改覆盖及原型运维手册五层对齐，非正式 Module Admission Gate、ContractArtifactGate、DeploymentQualificationGate 或生产批准声明）。承接已合入 `main`（`1d2d3d31`）的 [CT653](CT653_DOCKER_MULTITENANT_GOVERNED_MODULES.md)，将 `modules` 纳入 `reproducible_check._REQUIRED_RELATIVE_DIRS`（自动覆盖无 `.git` 可复现验证与 `deployment_bundle.py` 全树防篡改打包），补齐 `test_deployment_bundle.py` 与 `test_reproducible_no_git.py` 断言，并同步 `docs/DEPLOYMENT_PROTOTYPE.md` 至最新五层验证与受治理模块 HTTP 运维能力。
+`accepted`（阶段 AP00/Modules→无 `.git` 部署包与可复现校验纳入 `modules/` 防篡改覆盖及原型运维手册五层对齐，非正式 Module Admission Gate、ContractArtifactGate、DeploymentQualificationGate 或生产批准声明）。承接已合入 `main`（`1d2d3d31`）的 [CT653](CT653_DOCKER_MULTITENANT_GOVERNED_MODULES.md)，将 `modules` 纳入 `reproducible_check._REQUIRED_RELATIVE_DIRS`（自动覆盖无 `.git` 可复现验证与 `deployment_bundle.py` 全树防篡改打包），补齐 `test_deployment_bundle.py` 与 `test_reproducible_no_git.py` 断言，并同步 `docs/DEPLOYMENT_PROTOTYPE.md` 至最新五层验证与受治理模块 HTTP 运维能力。
 
 ## 范围与权威
 
@@ -32,7 +32,9 @@
 
 ## 验证结果与独立审查
 
-- 待执行。
+- **Python 3.9.6**：`tests.integration.test_deployment_bundle` + `test_reproducible_no_git` + `test_first_loop_8_targets` — **10/10 OK**（`4.342s`）；`veronica verify-reproducible` 通过（`file_count = 463`、`source_tree_digest = sha256:acdc0b9b...`、`manifest_digest = sha256:baeaf91a...`）；`git diff --check` 通过。
+- **Python 3.13.16**：同三套测试 **10/10 OK**（`4.362s`）；`veronica verify-reproducible` 跨版本 `source_tree_digest` / `evidence_bundle_digest` / `manifest_digest` 逐字节一致。
+- **独立只读审查**（候选提交 `6fa6aa0aef40a538bfaa4fa5c9f9a843c43d7c56`，基线 `1d2d3d31a65792cc44f1afb767ed0d6c467423b8`）：**`P1: 0, P2: 0, P3: 1`**（APPROVE；可选 P3-1 为在 `docs/DEPLOYMENT_PROTOTYPE.md:3` 顶部免责声明补充 `ModuleAdmissionGate` 名称，记入后继切片 CT655 关闭）。
 
 ## 偏差与剩余风险
 

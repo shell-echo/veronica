@@ -1,5 +1,8 @@
 # C2/C3当前收口路径
 
+[CT654 无 `.git` 部署包与可复现运行集纳入 `modules/` 及原型部署手册五层对齐](../CT654_DEPLOY_BUNDLE_MODULES_AND_DOCS.md)
+`accepted`（阶段 AP00/Modules→无 `.git` 部署包与可复现运行集纳入 `modules/` 防篡改覆盖及原型运维手册五层对齐，非正式 Gate 声明）。在已合入 `main`（`1d2d3d31`）的 CT653 基础上将 `modules` 纳入 `src/veronica/reproducible_check.py` `_REQUIRED_RELATIVE_DIRS`，使 `veronica verify-reproducible` 与 `stage_deployment_bundle`/`verify_deployment_bundle` 自动完整打包并对 `modules/` 全树 SHA-256 防篡改验真（`file_count = 463`、`source_tree_digest = sha256:acdc0b9b...` 跨版本逐字节一致）；补齐 `test_deployment_bundle.py`（`modules/` 存在性与篡改 `deploy-bundle-tree-tampered` 拦截）与 `test_reproducible_no_git.py` 夹具，并同步 `docs/DEPLOYMENT_PROTOTYPE.md` 五层验真与受治理模块 HTTP 运维说明；双版 Python 10/10 + `verify-reproducible` 全绿，独立首审 **P1=0, P2=0, P3=1**。
+
 [CT653 实机 Docker 多租户容器受治理模块隔离/吊销/`SIGKILL` 实证与 `run-full-handoff` 五层全链复验](../CT653_DOCKER_MULTITENANT_GOVERNED_MODULES.md)
 `accepted`（阶段 D/AP00/Modules→容器镜像只读打包 `modules/`、实机 Docker 多租户容器接入受治理模块隔离/吊销/`SIGKILL` 校验及一键五层移交链复验，非正式 Gate 声明）。在已合入 `main`（`a25cdea5`）的 CT652 基础上于 `Dockerfile` 新增只读 `COPY modules /app/modules`（并由 `validate_container_packaging_contracts` 与 `test_container_verifier.py` 静态强校验），在 `verify_multitenant_container` 接入真实只读 Docker 容器内多租户受治理双模块（`echo_governed_module` + `audit_summary_module`）准入/调用/跨租户 `403`/吊销联动 `400`/`SIGKILL` 恢复/轮换密钥 `secret_b` 调用与 `/metrics` `module_invocations_total == 1` 零 PII 校验（报告产出 `governed_modules_verified: true`）；本机 macOS + Docker 实跑一键 `veronica run-full-handoff` 五层三报告全链通过（`48s`，`mode = full_cross_os`、`cross_report_observation_digest_matched = true`、`handoff_packet_digest = sha256:d5c347fb...`）；双版 Python 11/11 全绿，独立首审 **P1=0, P2=0, P3=1**（计划文案偏差已于验收同步闭环）。
 

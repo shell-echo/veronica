@@ -1,6 +1,6 @@
 # CT676 框架无关 `LlmProviderPort` 隔离边界与 OpenAI 兼容 HTTP Provider Adapter
 
-- **状态**：`in_progress`
+- **状态**：`accepted`
 - **阶段**：阶段 AP00 / 方向 2（真实 LLM Provider 接入第一步：在 `src/veronica/adapters/` 建立零私有 SDK 对象泄漏的 `LlmProviderPort` 与 OpenAI 兼容 HTTP 适配器，并归一化 `LlmUsageRecord` 对接 BP03R1 账务；非正式 Gate 声明）
 - **基线**：`d33b985e`（`main`，CT675 已合入，全仓零遗留 P3）
 - **分支**：`codex/ct676-llm-provider-port-and-openai-compat-adapter`
@@ -46,4 +46,9 @@
 
 ## 偏差与剩余风险
 
-- 待执行与独立审查后如实记录。
+- 无偏差；全部改动严格落在白名单内，`pyproject.toml` 保持 `dependencies = []`。
+- **验证与审查结论**：
+  - Apple CPython `3.9.6` & CPython `3.13.16` 双版执行 `tests/integration/test_llm_provider_adapter.py` 均为 **3/3 OK**；`git diff --check` 零错误；`src/veronica/` 零 `unittest`/`pytest`/`test_` 导入；`.github/workflows/veronica-ci.yml` YAML 校验通过（共 17 套集成）。
+  - 独立只读审查首审 **PASS（`P1: 0, P2: 0, P3: 0`）**。
+- **剩余风险与诚实边界**：
+  - 全部正式 Gate 仍保持 `not_executed`。

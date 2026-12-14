@@ -1,7 +1,7 @@
 # 实施切片计划索引
 
 [CT676 框架无关 `LlmProviderPort` 隔离边界与 OpenAI 兼容 HTTP Provider Adapter](CT676_LLM_PROVIDER_PORT_AND_OPENAI_COMPAT_ADAPTER.md)
-`in_progress`（阶段 AP00/方向 2→在 `src/veronica/adapters/` 建立框架无关 `LlmProviderPort`、归一化 `LlmUsageRecord` 与 OpenAI 兼容 HTTP 适配器，零第三方 SDK 泄漏，非正式 Gate 声明）。
+`accepted`（阶段 AP00/方向 2→在 `src/veronica/adapters/` 建立框架无关 `LlmProviderPort`、归一化 `LlmUsageRecord` 与 OpenAI 兼容 HTTP 适配器，零第三方 SDK 泄漏，非正式 Gate 声明）。交付 `LlmProviderPort`、`OpenAICompatibleHttpAdapter`（拒绝非环回明文 HTTP、拒绝 Bearer 重定向、流式上限、零密钥泄漏）与 `DeterministicStubLlmAdapter` 并接入双版 CI（共 17 套集成），双版 Python **3/3 OK**，独立首审 **`0/0/0`**（全仓零遗留 P3）。
 
 [CT675 正式 C7 `ContractArtifactGate` 与 `ApplicationDependencyLockGate` 独立审签提交包生成器与离线验真器（`veronica build-gate-submission`）](CT675_C7_AND_LOCK_GATE_SUBMISSION_BUNDLE.md)
 `accepted`（阶段 D→密码学绑定 C5/C6、A2 三平台候选锁与独立新加坡 Linux `arm64` D2 实机证据为防篡改审签提交包，并产出独立审签总清单，非正式 Gate 签发声明）。交付 `src/veronica/gate_submission_bundle.py`、`veronica build-gate-submission` CLI 与审签总清单（接入双版 CI 共 16 套集成），绑定新加坡 Linux `arm64` 实机证据生成审签包（`submission_bundle_digest = sha256:c2ae9448...`）双版同摘要并通过离线验真，独立首审 **`0/0/0`**（全仓零遗留 P3）。

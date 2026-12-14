@@ -12,15 +12,20 @@ import unittest
 
 from veronica.adapters import (
     DeterministicStubLlmAdapter,
+    HmacSignatureAdapter,
+    HttpAdapterRequest,
     LlmCompletionRequest,
     LlmMessage,
     LlmProviderError,
+    MultiTenantAsgiAdapter,
     OpenAICompatibleHttpAdapter,
 )
 from veronica.governed_agent_runner import (
     GovernedAgentLlmRunner,
     verify_agent_audit_snapshot,
 )
+from veronica.multi_process_topology import InterserviceAuthVerifier, sign_interservice_headers
+from veronica.tenant_runtime import MultiTenantPlatformRuntime
 
 
 class _CountingLlmProvider:
@@ -248,6 +253,271 @@ class TestGovernedAgentLlmRunner(unittest.TestCase):
             srv.shutdown()
             srv.server_close()
             t.join(timeout=5.0)
+
+    def test_ct677_p3_hardening_bare_string_models_and_invalid_provider_response(self) -> None:
+        class _BadProvider:
+            def complete(self, request):
+                return {'not': 'a-valid-response'}
+
+        with tempfile.TemporaryDirectory() as td:
+            runner = GovernedAgentLlmRunner(Path(td), 'tenant-alpha', _BadProvider())
+            try:
+                with self.assertRaisesRegex(ValueError, 'agent-grant-invalid-models'):
+                    runner.issue_grant(
+                        grant_id='g-bad',
+                        principal_id='principal-a',
+                        allowed_models='gpt-4o-mini',  # bare str must be rejected
+                        budget_token_limit=50,
+                        max_tokens_per_call=20,
+                    )
+                runner.issue_grant(
+                    grant_id='g-ok',
+                    principal_id='principal-a',
+                    allowed_models=['gpt-4o-mini'],
+                    budget_token_limit=50,
+                    max_tokens_per_call=20,
+                )
+                with self.assertRaisesRegex(LlmProviderError, 'agent-invalid-provider-response'):
+                    runner.execute_turn(
+                        caller_tenant_id='tenant-alpha',
+                        caller_principal_id='principal-a',
+                        grant_id='g-ok',
+                        work_order_id='wo-bad-1',
+                        request=LlmCompletionRequest(
+                            model='gpt-4o-mini',
+                            messages=(LlmMessage(role='user', content='hi'),),
+                            max_tokens=10,
+                        ),
+                    )
+                snap = runner.export_audit_snapshot(caller_tenant_id='tenant-alpha')
+                ver = verify_agent_audit_snapshot(snap)
+                self.assertEqual(ver['completed_turn_count'], 0)
+                self.assertEqual(ver['failed_turn_count'], 1)
+            finally:
+                runner.close()
+
+    def test_multitenant_asgi_governed_agent_endpoints_isolation_and_cold_restart(self) -> None:
+        secret = 'ct678-test-hmac-secret-32bytes-ok'
+
+        class _FlakyProvider:
+            def __init__(self) -> None:
+                self._stub = DeterministicStubLlmAdapter(provider_id='stub-mt')
+                self.fail_next = False
+
+            def complete(self, request):
+                if self.fail_next:
+                    self.fail_next = False
+                    raise LlmProviderError('llm-provider-http-error:503')
+                return self._stub.complete(request)
+
+        def _signed_req(method: str, path: str, tenant: str, principal: str, body_obj=None) -> HttpAdapterRequest:
+            raw = b'' if body_obj is None else json.dumps(body_obj, sort_keys=True).encode('utf-8')
+            base_headers = {
+                'X-Veronica-Tenant-Id': tenant,
+                'X-Veronica-Principal-Id': principal,
+            }
+            signed = sign_interservice_headers(
+                secret,
+                method,
+                path,
+                raw,
+                extra_headers=base_headers,
+            )
+            all_headers = {**base_headers, **signed}
+            return HttpAdapterRequest(
+                method=method,
+                path=path,
+                headers=tuple((k.lower(), v) for k, v in all_headers.items()),
+                body=raw,
+            )
+
+        with tempfile.TemporaryDirectory() as td:
+            data_dir = Path(td)
+            provider = _FlakyProvider()
+            rt = MultiTenantPlatformRuntime(data_dir, llm_provider=provider)
+            adapter = MultiTenantAsgiAdapter(
+                rt,
+                signature_verifier=HmacSignatureAdapter(InterserviceAuthVerifier(secret)),
+            )
+            try:
+                # 1. Unsigned request -> 401
+                r_unauth = adapter.handle_request(
+                    HttpAdapterRequest(
+                        method='GET',
+                        path='/v1/tenants/tenant-alpha/agent/audit',
+                        headers=(('x-veronica-tenant-id', 'tenant-alpha'), ('x-veronica-principal-id', 'principal-a')),
+                        body=b'',
+                    )
+                )
+                self.assertEqual(r_unauth.status_code, 401)
+
+                # 2. Issue grant -> 200
+                r_grant = adapter.handle_request(
+                    _signed_req(
+                        'POST',
+                        '/v1/tenants/tenant-alpha/agent/grants',
+                        'tenant-alpha',
+                        'principal-a',
+                        {
+                            'grant_id': 'g-mt-1',
+                            'allowed_models': ['gpt-4o-mini'],
+                            'budget_token_limit': 32,
+                            'max_tokens_per_call': 30,
+                        },
+                    )
+                )
+                self.assertEqual(r_grant.status_code, 200)
+                self.assertEqual(json.loads(r_grant.body)['state'], 'active')
+
+                # 3. Cross-tenant turn attempt -> 403
+                r_xtenant = adapter.handle_request(
+                    _signed_req(
+                        'POST',
+                        '/v1/tenants/tenant-alpha/agent/turns',
+                        'tenant-beta',
+                        'principal-a',
+                        {
+                            'grant_id': 'g-mt-1',
+                            'work_order_id': 'wo-mt-1',
+                            'model': 'gpt-4o-mini',
+                            'messages': [{'role': 'user', 'content': 'steal'}],
+                            'max_tokens': 10,
+                        },
+                    )
+                )
+                self.assertEqual(r_xtenant.status_code, 403)
+
+                # 4. Authorized turn -> 200
+                r_turn = adapter.handle_request(
+                    _signed_req(
+                        'POST',
+                        '/v1/tenants/tenant-alpha/agent/turns',
+                        'tenant-alpha',
+                        'principal-a',
+                        {
+                            'grant_id': 'g-mt-1',
+                            'work_order_id': 'wo-mt-1',
+                            'model': 'gpt-4o-mini',
+                            'messages': [{'role': 'user', 'content': 'summarize status'}],
+                            'max_tokens': 20,
+                        },
+                    )
+                )
+                self.assertEqual(r_turn.status_code, 200)
+                turn_body = json.loads(r_turn.body)
+                self.assertEqual(turn_body['status'], 'completed')
+
+                # 5. Over-budget turn -> 403
+                r_over = adapter.handle_request(
+                    _signed_req(
+                        'POST',
+                        '/v1/tenants/tenant-alpha/agent/turns',
+                        'tenant-alpha',
+                        'principal-a',
+                        {
+                            'grant_id': 'g-mt-1',
+                            'work_order_id': 'wo-mt-1',
+                            'model': 'gpt-4o-mini',
+                            'messages': [{'role': 'user', 'content': 'too big'}],
+                            'max_tokens': 30,
+                        },
+                    )
+                )
+                self.assertEqual(r_over.status_code, 403)
+
+                # 6. Upstream provider failure -> 502 + failure provenance recorded
+                provider.fail_next = True
+                r_502 = adapter.handle_request(
+                    _signed_req(
+                        'POST',
+                        '/v1/tenants/tenant-alpha/agent/turns',
+                        'tenant-alpha',
+                        'principal-a',
+                        {
+                            'grant_id': 'g-mt-1',
+                            'work_order_id': 'wo-mt-1',
+                            'model': 'gpt-4o-mini',
+                            'messages': [{'role': 'user', 'content': 'outage'}],
+                            'max_tokens': 10,
+                        },
+                    )
+                )
+                self.assertEqual(r_502.status_code, 502)
+
+                # 7. Audit snapshot -> 200 & offline verified
+                r_audit = adapter.handle_request(
+                    _signed_req('GET', '/v1/tenants/tenant-alpha/agent/audit', 'tenant-alpha', 'principal-a')
+                )
+                self.assertEqual(r_audit.status_code, 200)
+                snap_before = json.loads(r_audit.body)
+                ver_before = verify_agent_audit_snapshot(snap_before)
+                self.assertEqual(ver_before['completed_turn_count'], 1)
+                self.assertEqual(ver_before['failed_turn_count'], 1)
+
+                # 8. Metrics includes agent_turns_total == 1 and zero tenant PII
+                m_signed = sign_interservice_headers(secret, 'GET', '/metrics', b'')
+                r_metrics = adapter.handle_request(
+                    HttpAdapterRequest(
+                        method='GET',
+                        path='/metrics',
+                        headers=tuple((k.lower(), v) for k, v in m_signed.items()),
+                        body=b'',
+                    )
+                )
+                self.assertEqual(r_metrics.status_code, 200)
+                m_body = json.loads(r_metrics.body)
+                self.assertEqual(m_body['agent_turns_total'], 1)
+                self.assertNotIn('tenant-alpha', r_metrics.body.decode('utf-8'))
+
+                # 9. Revoke grant -> subsequent turn 403
+                r_rev = adapter.handle_request(
+                    _signed_req(
+                        'POST',
+                        '/v1/tenants/tenant-alpha/agent/grants/g-mt-1/revoke',
+                        'tenant-alpha',
+                        'principal-a',
+                        {},
+                    )
+                )
+                self.assertEqual(r_rev.status_code, 200)
+                self.assertEqual(json.loads(r_rev.body)['state'], 'revoked')
+                r_after_rev = adapter.handle_request(
+                    _signed_req(
+                        'POST',
+                        '/v1/tenants/tenant-alpha/agent/turns',
+                        'tenant-alpha',
+                        'principal-a',
+                        {
+                            'grant_id': 'g-mt-1',
+                            'work_order_id': 'wo-mt-1',
+                            'model': 'gpt-4o-mini',
+                            'messages': [{'role': 'user', 'content': 'blocked'}],
+                            'max_tokens': 5,
+                        },
+                    )
+                )
+                self.assertEqual(r_after_rev.status_code, 403)
+            finally:
+                rt.close()
+
+            # 10. Cold restart preserves exact audit snapshot digest & revoked grant state.
+            rt2 = MultiTenantPlatformRuntime(data_dir, llm_provider=DeterministicStubLlmAdapter())
+            adapter2 = MultiTenantAsgiAdapter(
+                rt2,
+                signature_verifier=HmacSignatureAdapter(InterserviceAuthVerifier(secret)),
+            )
+            try:
+                r_audit2 = adapter2.handle_request(
+                    _signed_req('GET', '/v1/tenants/tenant-alpha/agent/audit', 'tenant-alpha', 'principal-a')
+                )
+                self.assertEqual(r_audit2.status_code, 200)
+                snap_after = json.loads(r_audit2.body)
+                self.assertEqual(snap_after['active_grant_count'], 0)
+                self.assertEqual(snap_after['completed_turn_count'], 1)
+                self.assertEqual(snap_after['failed_turn_count'], 1)
+                self.assertTrue(verify_agent_audit_snapshot(snap_after)['verified'])
+            finally:
+                rt2.close()
 
 
 if __name__ == '__main__':

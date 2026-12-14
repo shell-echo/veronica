@@ -1,5 +1,8 @@
 # C2/C3当前收口路径
 
+[CT678 多租户 HTTP/ASGI 受治理 Agent LLM 端点接入与 CT677 P3 清零](../CT678_MULTITENANT_AGENT_LLM_ENDPOINTS_AND_P3_CLOSURE.md)
+`accepted`（阶段 AP00/方向 2→关闭 CT677 全部 4 项 P3，并将 `GovernedAgentLlmRunner` 接入 `MultiTenantPlatformRuntime` 与 `MultiTenantAsgiAdapter` 暴露 HMAC/Ed25519 受保护多租户 Agent 端点，非正式 Gate 声明）。在已合入 `main`（`f479023d`）的 CT677 基础上，关闭 `governed_agent_runner.py` 全部 4 项 P3，并在 `tenant_runtime.py` 与 `adapters/http_boundary.py` 同步暴露 `POST /v1/tenants/<t>/agent/grants`、`POST /v1/tenants/<t>/agent/grants/<g>/revoke`、`POST /v1/tenants/<t>/agent/turns`（上游失败映射 `502` 并保留失败溯源）、`GET /v1/tenants/<t>/agent/audit` 及 `/metrics` `agent_turns_total`（零 PII），支持 `VERONICA_LLM_BASE_URL`/`VERONICA_LLM_API_KEY` 环境变量构造真实 OpenAI 兼容适配器；三环境（双版 21 项全绿 + 隔离 A2 **9/9 OK**）全绿，独立首审 **P1=0, P2=0, P3=3**（P3-1 已修正，P3-2/P3-3 转入 CT679 封板清零）。
+
 [CT677 受治理 Agent LLM 执行引擎（Grant/预算门控 + 独立三库落盘 + 防篡改审计快照）](../CT677_GOVERNED_AGENT_LLM_EXECUTION_ENGINE.md)
 `accepted`（阶段 AP00/方向 2→交付纯 stdlib `GovernedAgentLlmRunner` 与离线 `verify_agent_audit_snapshot`，将 `LlmProviderPort` 接入每租户独立三库 Grant/预算门控、不可变用量账务与防篡改审计快照，非正式 Gate 声明）。在已合入 `main`（`a0bd9dc0`）的 CT676 基础上新增 `src/veronica/governed_agent_runner.py`（3 个独立 WAL+FULL SQLite 库 `bp03_agent_grant.sqlite` / `bp03r1_llm_usage_ledger.sqlite` / `bp01_agent_turn_log.sqlite`，零跨 owner 联合事务，调用前校验租户/主体/Grant 状态/模型白名单/单次上限/剩余预算并阻断上游调用，调用后落盘不可变用量账务与轮次收据，上游 `LlmProviderError` 落盘失败溯源）并接入双版 CI 第 18 套集成测试；双版 Python `3.9.6` & `3.13.16` 均为 **2/2 OK**，独立首审 **P1=0, P2=0, P3=4**（4 项低风险加固 P3 转入 CT678 清零）。
 

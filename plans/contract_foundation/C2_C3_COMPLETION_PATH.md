@@ -1,5 +1,8 @@
 # C2/C3当前收口路径
 
+[CT634 移交包四层多租户证据链绑定、实跑跨 OS 复验与 CT633 P3 清零](../CT634_HANDOFF_4LAYER_MULTITENANT_BINDING_AND_P3_CLOSURE.md)
+`accepted`（阶段 D/AP00→移交包四层多租户隔离证据绑定、跨 OS 实跑复验与低风险 P3 清零，非正式 Gate 声明）。在已合入 `main`（`e0181d97`）的 CT633 基础上关闭 CT633 全部 2 项 P3（`target_env_runner.py` 顶部 docstring 同步 4 层说明、`test_multitenant_runtime.py` 补齐 `/steps/step2` 缺调用方头且非法布尔参数优先返回 `401` 而非 `400` 单测）；升级 `src/veronica/handoff_packet.py` `_validate_target_env_report` 强校验并绑定第四层 `multitenant_isolation`（`verified is True`、`total_sqlite_stores == 68`、`cold_restart_recovery_verified is True`），在本机真实 macOS + Docker `29.9.2` 5 容器端到端复跑完整四层跨 OS 移交链（`36s`，`cross_report_observation_digest_matched = true`，`multitenant_work_orders_verified = 4`，`multitenant_total_sqlite_stores = 68`，`handoff_packet_digest = sha256:f9b69875...`）；双版 Python 10/10 全绿，独立首审 **P1=0, P2=0, P3=2**。
+
 [CT633 多租户 HMAC 主体头防篡改绑定、一体化目标环境多租户接入与 CT632 P3 清零](../CT633_HMAC_PRINCIPAL_BINDING_AND_TARGET_ENV_MT.md)
 `accepted`（阶段 AP00→多租户 HMAC 主体绑定防篡改硬化、目标环境证据采集器集成多租户层与 CT632 P3 清零，非正式 Gate 声明）。在已合入 `main`（`eb7ec3f4`）的 CT632 基础上关闭 CT632 全部 2 项 P3：`multi_process_topology.py` 为 `_canonical_sig_input`/`sign_interservice_headers`/`InterserviceAuthVerifier.verify` 增加向后兼容 `extra_signed_headers`（默认 `()`），`tenant_runtime.py` 将 `('X-Veronica-Tenant-Id', 'X-Veronica-Principal-Id')` 纳入 `--require-hmac` 签名覆盖（篡改主体头直接 `401`）并将 `steps` 路由调整为先验调用方头再验布尔标志，`DEPLOYMENT_PROTOTYPE.md` 补全 `VERONICA_INTERSERVICE_SECRET` 前置导出；同时将 `verify_multitenant_isolation`（68 独立 SQLite 库）集成进 `target_env_runner.py`，使 `veronica verify-target-env` 升级为四层合一确定性验收包；双版 Python 14/14 全绿，独立首审 **P1=0, P2=0, P3=2**。
 

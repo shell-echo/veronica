@@ -98,6 +98,23 @@ class MultiTenantRuntimeTest(unittest.TestCase):
             with self.assertRaisesRegex(ValueError, 'multitenant-symlink-forbidden'):
                 MultiTenantPlatformRuntime(sym_root)
 
+            # Missing caller headers on /steps/<step> with invalid boolean payload returns 401 before 400 (CT633 P3-1)
+            rt_no_hmac = MultiTenantPlatformRuntime(Path(tmp) / 'mt_no_hmac')
+            srv = _VeronicaThreadingHTTPServer(('127.0.0.1', 0), _make_multitenant_handler(rt_no_hmac))
+            t = threading.Thread(target=srv.serve_forever, daemon=True)
+            t.start()
+            try:
+                st_401, _ = _http_call(
+                    'POST',
+                    f'http://127.0.0.1:{srv.server_address[1]}/v1/tenants/tenant-a/workorders/wo-a/steps/step2',
+                    body={'cross_tenant': 'not-a-bool'},
+                )
+                self.assertEqual(st_401, 401)
+            finally:
+                srv.shutdown()
+                srv.server_close()
+                rt_no_hmac.close()
+
     def test_interleaved_step_lifecycle_and_hmac_enforcement(self) -> None:
         secret = 'ct632-multitenant-hmac-secret-0123456789'
         with TemporaryDirectory() as tmp:

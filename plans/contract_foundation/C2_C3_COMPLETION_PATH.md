@@ -1,5 +1,8 @@
 # C2/C3当前收口路径
 
+[CT667 `src/veronica/adapters/` 严格隔离层、签名端口抽象与原生 ASGI 3.0 协议桥接](../CT667_ADAPTERS_ASGI_ISOLATION_SEAM.md)
+`accepted`（阶段 AP00/方案 A2→建立 `src/veronica/adapters/` 严格隔离层、签名端口抽象与原生纯 stdlib ASGI 3.0 多租户桥接，非正式 Gate 声明）。在已合入 `main`（`8dbec7b4`）的 CT666 基础上新增 `src/veronica/adapters/{__init__,signature_boundary,http_boundary}.py`，交付不可变归一化 `HttpAdapterRequest`/`HttpAdapterResponse`、`SignatureVerifierPort`/`HmacSignatureAdapter` 与纯 stdlib ASGI 3.0 `MultiTenantAsgiAdapter`（支持 `lifespan`、`413` 流式请求体上限、中途 `http.disconnect` 提前中止及与 `tenant_runtime.py` 完全对齐的 HMAC/跨租户隔离/受治理模块与 `/metrics` 计数，零私有框架对象泄漏）；双版 CPython `3.9.6` & `3.13.16` 均为 **2/2 OK**，独立终审 **`0/0/0`**（全仓零遗留 P3）。
+
 [CT666 方案 A2 拍板登记与三平台完整传递依赖候选锁（`tools/runtime/requirements.a2.lock.json`）及校验器](../CT666_A2_TRIPLATFORM_CANDIDATE_LOCK.md)
 `accepted`（阶段 D/AP00 准备→登记仓库所有者 D1=A2 与 D3=三平台全覆盖拍板决定，生成三平台完整传递依赖候选锁并扩展 `veronica verify-lock-baseline --runtime-lock`，非正式 Gate 声明）。在已合入 `main`（`1cc1ad2f`）的 CT665 基础上，同步更新 `C7_AND_DEPENDENCY_LOCK_DECISION_PACKAGE.md` 与 `AP00_APPLICATION_PLANNING.md`，从 PyPI 解析并锁定 CPython `3.13` 下方案 A2 全部 13 个直接+传递包（`uvicorn`/`starlette`/`httpx`/`cryptography` + 9 个传递依赖，零 GPL/LGPL）在 `linux/amd64`、`linux/arm64`、`darwin/arm64` 三平台的精确 wheel SHA256 与体积至 `tools/runtime/requirements.a2.lock.json`（保持 `pyproject.toml: dependencies = []` 与 `lock_status = candidate_locked_pending_gate`），扩展 `verify_runtime_candidate_lock` fail-closed 校验闭包/许可证/平台覆盖/无孤儿包；双版 Python **7/7 OK** + 跨版本摘要逐字节一致（`runtime_lock_summary_digest = sha256:8e2bdcb9...`），独立首审 **`0/0/0`**（全仓零遗留 P3）。
 

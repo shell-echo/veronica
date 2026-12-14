@@ -1,0 +1,414 @@
+"""Framework-free HTTP DTOs and pure-stdlib ASGI 3.0 multi-tenant adapter (CT667).
+
+Implements the standard ASGI 3.0 interface (`http` + `lifespan`) using only Python
+standard library primitives so it can be hosted directly by `uvicorn` (Option A2)
+without leaking any third-party framework objects into `MultiTenantPlatformRuntime`
+or authoritative SQLite stores.
+
+Honesty boundary: adapter hardening does NOT alter formal Gate status (`not_executed`).
+"""
+
+from __future__ import annotations
+
+import asyncio
+from dataclasses import dataclass
+import json
+from typing import Any, Callable, Coroutine, Iterator, Mapping, Optional, Tuple
+
+from veronica.adapters.signature_boundary import (
+    SignatureVerificationError,
+    SignatureVerifierPort,
+)
+from veronica.tenant_runtime import (
+    MAX_BODY_BYTES,
+    MultiTenantPlatformRuntime,
+    WorkOrderMetadataCorruptedError,
+    WorkOrderNotFoundError,
+    _MultiTenantMetrics,
+)
+
+
+DEFAULT_MAX_BODY_BYTES = MAX_BODY_BYTES
+
+
+class MaxRequestBodyExceededError(ValueError):
+    """Raised when an incoming HTTP body exceeds the configured byte limit (HTTP 413)."""
+
+
+class _ClientDisconnectedError(Exception):
+    """Internal signal raised when an ASGI client disconnects mid-request body."""
+
+
+class _CaseInsensitiveHeaders(Mapping[str, str]):
+    """Read-only case-insensitive view over normalized `(name, value)` header pairs."""
+
+    def __init__(self, pairs: Tuple[Tuple[str, str], ...]) -> None:
+        self._map = {}
+        for k, v in pairs:
+            self._map[k.lower()] = v
+
+    def __getitem__(self, key: str) -> str:
+        return self._map[key.lower()]
+
+    def __iter__(self) -> Iterator[str]:
+        return iter(self._map)
+
+    def __len__(self) -> int:
+        return len(self._map)
+
+    def get(self, key: str, default: Optional[str] = None) -> Optional[str]:
+        return self._map.get(key.lower(), default)
+
+
+@dataclass(frozen=True)
+class HttpAdapterRequest:
+    """Immutable, framework-free normalized HTTP request."""
+
+    method: str
+    path: str
+    headers: Tuple[Tuple[str, str], ...] = ()
+    body: bytes = b''
+
+    def header_map(self) -> Mapping[str, str]:
+        return _CaseInsensitiveHeaders(self.headers)
+
+
+@dataclass(frozen=True)
+class HttpAdapterResponse:
+    """Immutable, framework-free normalized HTTP response."""
+
+    status_code: int
+    headers: Tuple[Tuple[str, str], ...]
+    body: bytes
+
+    @classmethod
+    def json_response(cls, status_code: int, payload: dict) -> 'HttpAdapterResponse':
+        raw = json.dumps(payload, sort_keys=True, ensure_ascii=False).encode('utf-8')
+        return cls(
+            status_code=status_code,
+            headers=(
+                ('content-type', 'application/json; charset=utf-8'),
+                ('content-length', str(len(raw))),
+            ),
+            body=raw,
+        )
+
+
+def _decode_asgi_headers(raw_headers: Any) -> Tuple[Tuple[str, str], ...]:
+    pairs = []
+    for item in raw_headers or ():
+        name_b, val_b = item
+        name = name_b.decode('latin-1').lower() if isinstance(name_b, (bytes, bytearray)) else str(name_b).lower()
+        val = val_b.decode('latin-1') if isinstance(val_b, (bytes, bytearray)) else str(val_b)
+        pairs.append((name, val))
+    return tuple(pairs)
+
+
+def _reconstruct_raw_path(scope: Mapping[str, Any]) -> str:
+    path = str(scope.get('path', '/'))
+    qs_raw = scope.get('query_string', b'')
+    if isinstance(qs_raw, (bytes, bytearray)):
+        qs = qs_raw.decode('latin-1')
+    else:
+        qs = str(qs_raw or '')
+    return f'{path}?{qs}' if qs else path
+
+
+class MultiTenantAsgiAdapter:
+    """Pure-stdlib ASGI 3.0 adapter wrapping `MultiTenantPlatformRuntime`."""
+
+    def __init__(
+        self,
+        runtime: MultiTenantPlatformRuntime,
+        *,
+        signature_verifier: Optional[SignatureVerifierPort] = None,
+        max_body_bytes: int = DEFAULT_MAX_BODY_BYTES,
+    ) -> None:
+        if type(max_body_bytes) is not int or max_body_bytes <= 0:
+            raise ValueError('asgi-invalid-max-body-bytes')
+        self._runtime = runtime
+        self._signature_verifier = signature_verifier
+        self._max_body_bytes = max_body_bytes
+        self._metrics = _MultiTenantMetrics()
+
+    def _verify_signature(
+        self,
+        req: HttpAdapterRequest,
+        headers: Mapping[str, str],
+        raw_body: bytes,
+        *,
+        bind_caller_headers: bool = True,
+    ) -> None:
+        if self._signature_verifier is None:
+            return
+        extra = ('X-Veronica-Tenant-Id', 'X-Veronica-Principal-Id') if bind_caller_headers else ()
+        self._signature_verifier.verify_request(
+            req.method.upper(),
+            req.path,
+            headers,
+            raw_body,
+            extra_signed_headers=extra,
+        )
+
+    @staticmethod
+    def _require_caller_headers(headers: Mapping[str, str]) -> Tuple[str, str]:
+        c_tenant = headers.get('X-Veronica-Tenant-Id')
+        c_principal = headers.get('X-Veronica-Principal-Id')
+        if not c_tenant or not c_principal:
+            raise SignatureVerificationError('auth-tenant-headers-missing')
+        return c_tenant, c_principal
+
+    def handle_request(self, req: HttpAdapterRequest) -> HttpAdapterResponse:
+        """Synchronously dispatch a normalized `HttpAdapterRequest` to the runtime."""
+        method = req.method.upper()
+        if method == 'GET':
+            resp = self._handle_get(req)
+        elif method == 'POST':
+            resp = self._handle_post(req)
+        else:
+            resp = HttpAdapterResponse.json_response(405, {'error': 'method-not-allowed', 'method': method})
+        self._metrics.record_response(resp.status_code)
+        return resp
+
+    def _handle_get(self, req: HttpAdapterRequest) -> HttpAdapterResponse:
+        headers = req.header_map()
+        try:
+            if req.path == '/health':
+                return HttpAdapterResponse.json_response(200, self._runtime.health())
+            if req.path == '/metrics':
+                self._verify_signature(req, headers, b'', bind_caller_headers=False)
+                return HttpAdapterResponse.json_response(
+                    200,
+                    self._metrics.snapshot(self._runtime, hmac_required=(self._signature_verifier is not None)),
+                )
+            parts = [p for p in req.path.split('/') if p]
+            if len(parts) == 4 and parts[0] == 'v1' and parts[1] == 'tenants' and parts[3] == 'workorders':
+                self._verify_signature(req, headers, b'')
+                c_tenant, c_principal = self._require_caller_headers(headers)
+                return HttpAdapterResponse.json_response(
+                    200,
+                    self._runtime.list_work_orders(c_tenant, c_principal, parts[2]),
+                )
+            if len(parts) == 4 and parts[0] == 'v1' and parts[1] == 'tenants' and parts[3] == 'modules':
+                self._verify_signature(req, headers, b'')
+                c_tenant, c_principal = self._require_caller_headers(headers)
+                return HttpAdapterResponse.json_response(
+                    200,
+                    self._runtime.list_modules(c_tenant, c_principal, parts[2]),
+                )
+            if (
+                len(parts) == 5
+                and parts[0] == 'v1'
+                and parts[1] == 'tenants'
+                and parts[3] == 'modules'
+                and parts[4] == 'audit'
+            ):
+                self._verify_signature(req, headers, b'')
+                c_tenant, c_principal = self._require_caller_headers(headers)
+                snap = self._runtime.get_module_audit_snapshot(c_tenant, c_principal, parts[2])
+                self._metrics.record_audit_snapshot()
+                return HttpAdapterResponse.json_response(200, snap)
+            if (
+                len(parts) == 6
+                and parts[0] == 'v1'
+                and parts[1] == 'tenants'
+                and parts[3] == 'workorders'
+                and parts[5] == 'observation'
+            ):
+                self._verify_signature(req, headers, b'')
+                c_tenant, c_principal = self._require_caller_headers(headers)
+                return HttpAdapterResponse.json_response(
+                    200,
+                    self._runtime.get_observation(c_tenant, c_principal, parts[2], parts[4]),
+                )
+            if (
+                len(parts) == 6
+                and parts[0] == 'v1'
+                and parts[1] == 'tenants'
+                and parts[3] == 'workorders'
+                and parts[5] == 'audit'
+            ):
+                self._verify_signature(req, headers, b'')
+                c_tenant, c_principal = self._require_caller_headers(headers)
+                snap = self._runtime.get_audit_snapshot(c_tenant, c_principal, parts[2], parts[4])
+                self._metrics.record_audit_snapshot()
+                return HttpAdapterResponse.json_response(200, snap)
+            return HttpAdapterResponse.json_response(404, {'error': 'not-found', 'path': req.path})
+        except SignatureVerificationError as exc:
+            return HttpAdapterResponse.json_response(401, {'error': str(exc)})
+        except PermissionError as exc:
+            return HttpAdapterResponse.json_response(403, {'error': str(exc)})
+        except WorkOrderNotFoundError as exc:
+            return HttpAdapterResponse.json_response(404, {'error': str(exc)})
+        except ValueError as exc:
+            return HttpAdapterResponse.json_response(400, {'error': str(exc)})
+        except WorkOrderMetadataCorruptedError as exc:
+            return HttpAdapterResponse.json_response(500, {'error': str(exc)})
+        except Exception as exc:
+            return HttpAdapterResponse.json_response(500, {'error': f'internal-error:{type(exc).__name__}'})
+
+    def _handle_post(self, req: HttpAdapterRequest) -> HttpAdapterResponse:
+        if len(req.body) > self._max_body_bytes:
+            return HttpAdapterResponse.json_response(413, {'error': 'request-body-too-large'})
+        headers = req.header_map()
+        try:
+            self._verify_signature(req, headers, req.body)
+        except SignatureVerificationError as exc:
+            return HttpAdapterResponse.json_response(401, {'error': str(exc)})
+
+        payload: dict = {}
+        if req.body:
+            try:
+                parsed = json.loads(req.body.decode('utf-8'))
+            except Exception:
+                return HttpAdapterResponse.json_response(400, {'error': 'invalid-json-body'})
+            if not isinstance(parsed, dict):
+                return HttpAdapterResponse.json_response(400, {'error': 'json-body-must-be-object'})
+            payload = parsed
+
+        try:
+            parts = [p for p in req.path.split('/') if p]
+            if (
+                len(parts) == 6
+                and parts[0] == 'v1'
+                and parts[1] == 'tenants'
+                and parts[3] == 'workorders'
+                and parts[5] == 'run'
+            ):
+                c_tenant, c_principal = self._require_caller_headers(headers)
+                res = self._runtime.run_work_order(c_tenant, c_principal, parts[2], parts[4])
+                self._metrics.record_work_order_run()
+                return HttpAdapterResponse.json_response(200, res)
+            if (
+                len(parts) == 7
+                and parts[0] == 'v1'
+                and parts[1] == 'tenants'
+                and parts[3] == 'workorders'
+                and parts[5] == 'steps'
+            ):
+                c_tenant, c_principal = self._require_caller_headers(headers)
+                raw_ct = payload.get('cross_tenant', False)
+                raw_unk = payload.get('attempt_reuse_while_unknown', False)
+                if type(raw_ct) is not bool or type(raw_unk) is not bool:
+                    return HttpAdapterResponse.json_response(400, {'error': 'invalid-boolean-flag'})
+                return HttpAdapterResponse.json_response(
+                    200,
+                    self._runtime.execute_step(
+                        c_tenant,
+                        c_principal,
+                        parts[2],
+                        parts[4],
+                        parts[6],
+                        cross_tenant=raw_ct,
+                        attempt_reuse_while_unknown=raw_unk,
+                    ),
+                )
+            if (
+                len(parts) == 6
+                and parts[0] == 'v1'
+                and parts[1] == 'tenants'
+                and parts[3] == 'modules'
+                and parts[5] in ('admit', 'deprecate', 'invoke', 'revoke')
+            ):
+                c_tenant, c_principal = self._require_caller_headers(headers)
+                action = parts[5]
+                if action == 'admit':
+                    res = self._runtime.admit_module(c_tenant, c_principal, parts[2], parts[4])
+                elif action == 'deprecate':
+                    res = self._runtime.deprecate_module(c_tenant, c_principal, parts[2], parts[4])
+                elif action == 'invoke':
+                    res = self._runtime.invoke_module(c_tenant, c_principal, parts[2], parts[4], payload)
+                    self._metrics.record_module_invocation()
+                else:
+                    res = self._runtime.revoke_module(c_tenant, c_principal, parts[2], parts[4])
+                return HttpAdapterResponse.json_response(200, res)
+            return HttpAdapterResponse.json_response(404, {'error': 'not-found', 'path': req.path})
+        except SignatureVerificationError as exc:
+            return HttpAdapterResponse.json_response(401, {'error': str(exc)})
+        except PermissionError as exc:
+            return HttpAdapterResponse.json_response(403, {'error': str(exc)})
+        except (WorkOrderNotFoundError, FileNotFoundError) as exc:
+            return HttpAdapterResponse.json_response(404, {'error': str(exc)})
+        except ValueError as exc:
+            return HttpAdapterResponse.json_response(400, {'error': str(exc)})
+        except WorkOrderMetadataCorruptedError as exc:
+            return HttpAdapterResponse.json_response(500, {'error': str(exc)})
+        except Exception as exc:
+            return HttpAdapterResponse.json_response(500, {'error': f'internal-error:{type(exc).__name__}'})
+
+    async def _read_asgi_body(
+        self,
+        receive: Callable[[], Coroutine[Any, Any, Mapping[str, Any]]],
+    ) -> bytes:
+        chunks = []
+        total = 0
+        while True:
+            event = await receive()
+            ev_type = event.get('type')
+            if ev_type == 'http.disconnect':
+                raise _ClientDisconnectedError()
+            if ev_type != 'http.request':
+                raise ValueError('asgi-unexpected-receive-event')
+            chunk = event.get('body', b'') or b''
+            if not isinstance(chunk, (bytes, bytearray)):
+                raise ValueError('asgi-invalid-body-chunk')
+            total += len(chunk)
+            if total > self._max_body_bytes:
+                raise MaxRequestBodyExceededError('request-body-too-large')
+            if chunk:
+                chunks.append(bytes(chunk))
+            if not event.get('more_body', False):
+                break
+        return b''.join(chunks)
+
+    async def __call__(
+        self,
+        scope: Mapping[str, Any],
+        receive: Callable[[], Coroutine[Any, Any, Mapping[str, Any]]],
+        send: Callable[[Mapping[str, Any]], Coroutine[Any, Any, None]],
+    ) -> None:
+        scope_type = scope.get('type')
+        if scope_type == 'lifespan':
+            while True:
+                event = await receive()
+                ev_type = event.get('type')
+                if ev_type == 'lifespan.startup':
+                    await send({'type': 'lifespan.startup.complete'})
+                elif ev_type == 'lifespan.shutdown':
+                    try:
+                        await asyncio.to_thread(self._runtime.close)
+                    except Exception as exc:
+                        await send({'type': 'lifespan.shutdown.failed', 'message': str(exc)})
+                        return
+                    await send({'type': 'lifespan.shutdown.complete'})
+                    return
+            return
+
+        if scope_type != 'http':
+            raise ValueError(f'asgi-unsupported-scope-type:{scope_type}')
+
+        method = str(scope.get('method', 'GET')).upper()
+        raw_path = _reconstruct_raw_path(scope)
+        headers = _decode_asgi_headers(scope.get('headers', ()))
+
+        try:
+            body = await self._read_asgi_body(receive) if method == 'POST' else b''
+        except _ClientDisconnectedError:
+            return
+        except MaxRequestBodyExceededError:
+            self._metrics.record_response(413)
+            resp = HttpAdapterResponse.json_response(413, {'error': 'request-body-too-large'})
+        else:
+            req = HttpAdapterRequest(method=method, path=raw_path, headers=headers, body=body)
+            resp = await asyncio.to_thread(self.handle_request, req)
+
+        await send({
+            'type': 'http.response.start',
+            'status': resp.status_code,
+            'headers': [(k.encode('latin-1'), v.encode('latin-1')) for k, v in resp.headers],
+        })
+        await send({
+            'type': 'http.response.body',
+            'body': resp.body,
+            'more_body': False,
+        })

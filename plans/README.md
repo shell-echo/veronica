@@ -1,7 +1,7 @@
 # 实施切片计划索引
 
 [CT663 移交包多租户容器 `module_audit_verified` 密码学强校验与全链复验](CT663_HANDOFF_MODULE_AUDIT_VERIFIED_BINDING.md)
-`in_progress`（阶段 D/AP00/Modules→移交证据包密码学绑定补全多租户容器 `/modules/audit` 验真标志强校验，非正式 Gate 声明）。在 `container_verifier.py` 显式输出 `module_audit_verified: true`，并在 `handoff_packet.py` 强校验绑定与补齐负向单测，实跑双版测试与一键五层全链。
+`accepted`（阶段 D/AP00/Modules→移交证据包密码学绑定补全多租户容器 `/modules/audit` 验真标志强校验，非正式 Gate 声明）。在 `container_verifier.py` 显式输出 `module_audit_verified: true`，并在 `handoff_packet.py` 强校验绑定与补齐负向单测，双版 Python 11/11 与本机一键五层全链（`77s`）全绿，独立首审 **`0/0/0`**（全仓零遗留 P3）。
 
 [CT662 全 31 包同版本 C5/C6/C7 核准工具链零漂移复验与全 12 套集成 / 5 套核心双版全量回归封板](CT662_31PKG_C5_C6_C7_REVERIFY_AND_FULL_REGRESSION.md)
 `accepted`（阶段 D/AP00/Modules→全 31 包同版本 C5/C6/C7 核准工具链零漂移复验与双版全量回归零 P3 封板，非正式 Gate 声明）。核准锁定工具链复跑全 31 包 `verify-gate-preflight` 全绿（`4m48s`，`manifest_digest = sha256:5f8fe471...` 零漂移），双版全量回归（核心 **19/19 OK** + 全 12 套集成 **49/49 OK** + `verify-reproducible` `file_count = 463` 跨版本摘要逐字节一致）全绿，独立首审 **`0/0/0`**（全仓零遗留 P3）。

@@ -1,6 +1,6 @@
 # CT644 多租户只读结构化运维指标接口（`GET /metrics`）与零跨租户 PII 泄漏双版验真
 
-`in_progress`（阶段 AP00→多租户运行时可观测性与零敏感信息泄漏运维指标，非正式 Gate/冻结/生产批准声明）。承接已合入 `main`（`595ca041`）的 [CT643](CT643_P3_CLOSURE_FULL_REGRESSION_AND_LIVE_CHAIN.md)，为 `MultiTenantPlatformRuntime` 与 `serve-multitenant` 新增线程安全只读结构化运维指标接口 `GET /metrics`（`format: veronica-ap00-multitenant-metrics-v1`），在 `--require-hmac` 模式下强制 HMAC-SHA256 验签（未签名/重放返回 `401`），仅输出聚合计数与诚实成熟度标志，绝不暴露任何租户、主体或工单标识。
+`accepted`（阶段 AP00→多租户运行时可观测性与零敏感信息泄漏运维指标，非正式 Gate/冻结/生产批准声明）。承接已合入 `main`（`595ca041`）的 [CT643](CT643_P3_CLOSURE_FULL_REGRESSION_AND_LIVE_CHAIN.md)，为 `MultiTenantPlatformRuntime` 与 `serve-multitenant` 新增线程安全只读结构化运维指标接口 `GET /metrics`（`format: veronica-ap00-multitenant-metrics-v1`），在 `--require-hmac` 模式下强制 HMAC-SHA256 验签（未签名/重放返回 `401`），仅输出聚合计数与诚实成熟度标志，绝不暴露任何租户、主体或工单标识。
 
 ## 范围与权威
 
@@ -35,7 +35,11 @@
 
 ## 验证结果与独立审查
 
-- 待执行。
+- **双版 Python 集成测试 + AST 守卫**：
+  - Apple CPython `3.9.6`：`tests.integration.test_multitenant_runtime`、`tests.integration.test_first_loop_8_targets` — **11/11 OK**（`5.265s`）；
+  - `mise` CPython `3.13.16`：同套件 — **11/11 OK**（`5.209s`）。
+- **仓库卫生与白名单**：`git diff --check` 通过；`spec/contract/source_inputs/`、`pyproject.toml`、`tools/contract/requirements.lock` 零修改；`src/veronica/` 零 `test_*`/`unittest` 导入。
+- **独立只读审查（`CT644 Independent Reviewer`，审查 `595ca041..bf7cef96`）**：**PASS（`P1=0 / P2=0 / P3=0`）**，独立复跑 **11/11 OK**，全仓零遗留 P3。
 
 ## 偏差与剩余风险
 

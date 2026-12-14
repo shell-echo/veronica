@@ -1,5 +1,8 @@
 # C2/C3当前收口路径
 
+[CT644 多租户只读结构化运维指标接口（`GET /metrics`）与零跨租户 PII 泄漏双版验真](../CT644_MULTITENANT_METRICS_ENDPOINT.md)
+`accepted`（阶段 AP00→多租户运行时可观测性与零敏感信息泄漏运维指标，非正式 Gate 声明）。在已合入 `main`（`595ca041`）的 CT643 基础上为 `MultiTenantPlatformRuntime` 与 `serve-multitenant` 新增只读 `runtime_counts()`、线程安全 `_MultiTenantMetrics` 计数器与 `GET /metrics` 端点（`--require-hmac` 下以 `bind_caller_headers=False` 强制 HMAC-SHA256 验签与防重放 `401`，不暴露任何租户/主体/工单 PII，嵌入诚实成熟度标志）；双版 Python 11/11 全绿，独立首审 **`0/0/0`**（全仓零遗留 P3）。
+
 [CT643 CT642 P3-1 清零、全 11 套集成 / C4–C6 核心双版全量回归与跨 OS 三报告实跑链复验](../CT643_P3_CLOSURE_FULL_REGRESSION_AND_LIVE_CHAIN.md)
 `accepted`（阶段 AP00→低风险 P3 清零、双版全量回归与跨 OS 三报告移交链复验，非正式 Gate 声明）。在已合入 `main`（`6a54068b`）的 CT642 基础上关闭唯一遗留 P3-1（`test_multitenant_runtime.py` 补齐磁盘缺失 `.sqlite` 返回 HTTP `500` `workorder-store-set-invalid` 及篡改快照文件经 `veronica verify-audit-snapshot --file` 抛出 `audit-snapshot-digest-tampered`），并完成 CPython `3.9.6` 与 `3.13.16` 双版全量回归（5 套核心 **19/19 OK** + 全 11 套集成 **39/39 OK**，跨版本摘要逐字节一致）与本机 macOS + Docker `29.9.2` 三报告完整移交链复验（`43s`，`handoff_packet_digest = sha256:311eaf6a...`）；独立首审 **`0/0/0`**（全仓零遗留 P3）。
 

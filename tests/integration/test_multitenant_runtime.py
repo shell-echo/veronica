@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import json
+import os
 from pathlib import Path
 import sys
 from tempfile import TemporaryDirectory
@@ -10,8 +11,13 @@ import unittest
 
 from veronica.cli import main as cli_main
 from veronica.http_server import _VeronicaThreadingHTTPServer
-from veronica.multi_process_topology import InterserviceAuthVerifier, sign_interservice_headers
+from veronica.multi_process_topology import (
+    PREVIOUS_SECRET_ENV_VAR,
+    InterserviceAuthVerifier,
+    sign_interservice_headers,
+)
 from veronica.tenant_runtime import (
+    MULTITENANT_FAULT_ISOLATION_REPORT_FORMAT,
     MULTITENANT_REPORT_FORMAT,
     MULTITENANT_ROTATION_REPORT_FORMAT,
     OWNER_METADATA_FILENAME,
@@ -19,6 +25,7 @@ from veronica.tenant_runtime import (
     WorkOrderMetadataCorruptedError,
     _http_call,
     _make_multitenant_handler,
+    verify_multitenant_fault_isolation,
     verify_multitenant_isolation,
     verify_multitenant_secret_rotation,
 )
@@ -211,12 +218,21 @@ class MultiTenantRuntimeTest(unittest.TestCase):
             data_dir = Path(tmp) / 'mt_rot_data'
             out_json = Path(tmp) / 'mt_rot_report.json'
 
-            rc = cli_main([
-                'verify-multitenant-rotation',
-                '--data-dir', str(data_dir),
-                '--python', sys.executable,
-                '--output', str(out_json),
-            ])
+            # Inject ambient PREVIOUS_SECRET matching Phase 1 secret_a to prove Phase 3 still revokes it 401 (CT635 P3-2)
+            prev_before = os.environ.get(PREVIOUS_SECRET_ENV_VAR)
+            os.environ[PREVIOUS_SECRET_ENV_VAR] = 'veronica-ct635-multitenant-secret-phase-a-0001'
+            try:
+                rc = cli_main([
+                    'verify-multitenant-rotation',
+                    '--data-dir', str(data_dir),
+                    '--python', sys.executable,
+                    '--output', str(out_json),
+                ])
+            finally:
+                if prev_before is None:
+                    os.environ.pop(PREVIOUS_SECRET_ENV_VAR, None)
+                else:
+                    os.environ[PREVIOUS_SECRET_ENV_VAR] = prev_before
             self.assertEqual(rc, 0)
             report = json.loads(out_json.read_text(encoding='utf-8'))
             self.assertEqual(report['format'], MULTITENANT_ROTATION_REPORT_FORMAT)
@@ -232,6 +248,35 @@ class MultiTenantRuntimeTest(unittest.TestCase):
             # Non-empty directory must fail closed
             with self.assertRaisesRegex(ValueError, 'multitenant-rotation-data-dir-not-empty'):
                 verify_multitenant_secret_rotation(data_dir, python_executable=sys.executable)
+
+    def test_cli_verify_multitenant_fault_isolation(self) -> None:
+        with TemporaryDirectory() as tmp:
+            data_dir = Path(tmp) / 'mt_fault_data'
+            out_json = Path(tmp) / 'mt_fault_report.json'
+
+            rc = cli_main([
+                'verify-multitenant-fault-isolation',
+                '--data-dir', str(data_dir),
+                '--python', sys.executable,
+                '--output', str(out_json),
+            ])
+            self.assertEqual(rc, 0)
+            report = json.loads(out_json.read_text(encoding='utf-8'))
+            self.assertEqual(report['format'], MULTITENANT_FAULT_ISOLATION_REPORT_FORMAT)
+            self.assertIs(report['verified'], True)
+            self.assertEqual(report['tenants_verified'], 2)
+            self.assertEqual(report['total_sqlite_stores'], 34)
+            self.assertIs(report['sigkill_cold_recovery_verified'], True)
+            self.assertEqual(report['tenant_a_tamper_failed_closed_status'], 500)
+            self.assertEqual(report['tenant_b_unaffected_status'], 200)
+            self.assertIs(report['blast_radius_isolated_to_tampered_tenant'], True)
+            self.assertEqual(report['sigterm_exit_codes'], [0, 0])
+            self.assertIs(report['maturity']['formal_contract_gate_passed'], False)
+            self.assertIs(report['maturity']['production_approved'], False)
+
+            # Non-empty directory must fail closed
+            with self.assertRaisesRegex(ValueError, 'multitenant-fault-data-dir-not-empty'):
+                verify_multitenant_fault_isolation(data_dir, python_executable=sys.executable)
 
 
 if __name__ == '__main__':

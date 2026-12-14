@@ -94,6 +94,7 @@ docker compose up --build
 # 2. 全部进程切换完毕后清空 VERONICA_INTERSERVICE_PREVIOUS_SECRET，同样先重启 4 后端再重启 gateway 完成旧密钥吊销；
 #    也可通过 `PYTHONPATH=src:spec/contract/source_inputs python3 -B -m veronica.cli verify-secret-rotation --data-dir /tmp/veronica-rot-data` 本地一键自检 4 阶段轮换；
 #    也可通过 `PYTHONPATH=src:spec/contract/source_inputs python3 -B -m veronica.cli verify-multitenant-rotation --data-dir /tmp/veronica-mt-rot-data` 本地一键实证多租户 `--require-hmac` 3 阶段零停机密钥轮换与主体头防篡改；
+#    也可通过 `PYTHONPATH=src:spec/contract/source_inputs python3 -B -m veronica.cli verify-multitenant-fault-isolation --data-dir /tmp/veronica-mt-fault-data` 本地一键实证多租户 `SIGKILL` 冷启恢复与单租户落盘篡改爆炸半径隔离；
 #    或通过 `PYTHONPATH=src:spec/contract/source_inputs python3 -B -m veronica.cli verify-burst --data-dir /tmp/veronica-burst-data --concurrency 16` 本地实证 5 进程 16 并发签名爆发。
 
 # 或一键执行 5 容器全自动验真（构建 + HMAC 401 + 全 8 靶 + 全 5/5 容器 SIGKILL 恢复 + /tmp Read-only 探针 + down -v 清理）

@@ -1,5 +1,8 @@
 # 实施切片计划索引
 
+[CT636 多租户 `SIGKILL` 崩溃恢复与单租户落盘篡改爆炸半径隔离实证（`verify-multitenant-fault-isolation`）及 CT635 P3 清零](CT636_MULTITENANT_FAULT_ISOLATION_AND_P3_CLOSURE.md)
+`accepted`（阶段 AP00→多租户故障注入、爆炸半径隔离实证与低风险 P3 清零，非正式 Gate 声明）。关闭 CT635 全部 2 项 P3，修复既有工单冷启损坏 SQLite 映射 HTTP `500`，新增多租户 `SIGKILL` 冷启恢复与单租户落盘篡改爆炸半径隔离实证及 `veronica verify-multitenant-fault-isolation` CLI（Tenant A 篡改 fail-closed `500`、Tenant B 零受影响 `200`）；双版 Python 9/9 全绿，独立首审 **P1=0, P2=0, P3=2**。
+
 [CT635 多租户强制 HMAC 双密钥零停机滚动轮换实证（`verify-multitenant-rotation`）与 CT634 P3 全量清零](CT635_MULTITENANT_HMAC_ROTATION_AND_P3_CLOSURE.md)
 `accepted`（阶段 AP00→多租户零停机密钥轮换安全实证与低风险 P3 清零，非正式 Gate 声明）。关闭 CT634 全部 2 项 P3（`handoff_packet.py` 严格 `type(...) is int` 校验与 9 项细粒度负例单测），新增多租户强制 HMAC 三阶段零停机双密钥滚动轮换验证器与 `veronica verify-multitenant-rotation` CLI（34 独立 SQLite 库、主体头防篡改 `401`、重放 `401`、切主吊销 `401`、`SIGTERM` `[0, 0, 0]`）；双版 Python 11/11 全绿，独立首审 **P1=0, P2=0, P3=2**。
 

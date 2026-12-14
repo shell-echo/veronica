@@ -350,7 +350,12 @@ class GovernedAgentLlmRunner:
 
             try:
                 res = self._provider.complete(request)
-                if not isinstance(res, LlmCompletionResponse) or not isinstance(res.usage, LlmUsageRecord):
+                if (
+                    not isinstance(res, LlmCompletionResponse)
+                    or not isinstance(res.usage, LlmUsageRecord)
+                    or not isinstance(res.response_digest, str)
+                    or _SHA256_RE.fullmatch(res.response_digest) is None
+                ):
                     raise LlmProviderError('agent-invalid-provider-response')
             except LlmProviderError as exc:
                 err_code = str(exc)

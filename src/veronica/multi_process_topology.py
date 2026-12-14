@@ -2132,7 +2132,9 @@ def verify_multiprocess_disk_tamper_fail_closed(
             raise RuntimeError('tamper-bp01-db-missing')
         conn = sqlite3.connect(str(bp01_db))
         try:
-            conn.execute("UPDATE events SET content = X'deadbeef' WHERE sequence = 1")
+            cur = conn.execute("UPDATE events SET content = X'deadbeef' WHERE sequence = 1")
+            if cur.rowcount != 1:
+                raise RuntimeError(f'tamper-bp01-unexpected-rowcount:{cur.rowcount}')
             conn.commit()
         finally:
             conn.close()

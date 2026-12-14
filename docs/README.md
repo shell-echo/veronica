@@ -10,6 +10,7 @@
 | [TERMINOLOGY.md](TERMINOLOGY.md) | 项目级规范命名与最低语义边界，不替代 Blueprint 或 Contract |
 | [ROADMAP.md](ROADMAP.md) | 阶段顺序与阶段边界，不可直接派发 |
 | [REFERENCES.md](REFERENCES.md) | 候选依赖、参考项目和协议入口，不形成选型或兼容承诺 |
+| [DEPLOYMENT_PROTOTYPE.md](DEPLOYMENT_PROTOTYPE.md) | AP00 原型打包、本地/5 进程/5 容器运行与移交证据包操作手册，不构成正式 Gate、部署资格或生产批准 |
 | [plans/README.md](../plans/README.md) | 唯一可派发的实施切片计划索引与执行记录 |
 | [Grant归属候选审计](../plans/contract_foundation/GRANT_AUTHORITY.md) | 来源缺口/候选方案导航，不替代规范包或正式接受，不改变当前Contract输入 |
 | [OAD来源读取架构内容](../spec/blueprint/revisions/veronica-blueprint-kernel-v1-revision-0031/README.md) | 独立信任/窄治理读取的完整内容入口；接受与Contract输入选择的当前状态见STATUS和plans，不以本文判定生命周期 |

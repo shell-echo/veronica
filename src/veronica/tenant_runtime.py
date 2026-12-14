@@ -53,6 +53,7 @@ MULTITENANT_ROTATION_REPORT_FORMAT = 'veronica-ap00-multitenant-hmac-rotation-v1
 MULTITENANT_FAULT_ISOLATION_REPORT_FORMAT = 'veronica-ap00-multitenant-fault-isolation-v1'
 MULTITENANT_METRICS_FORMAT = 'veronica-ap00-multitenant-metrics-v1'
 WORKORDER_AUDIT_SNAPSHOT_FORMAT = 'veronica-ap00-workorder-audit-snapshot-v1'
+MODULE_AUDIT_SNAPSHOT_FORMAT = 'veronica-ap00-module-audit-snapshot-v1'
 OWNER_METADATA_FILENAME = 'workorder_owner.json'
 _SAFE_ID_RE = re.compile(r'^[A-Za-z0-9][A-Za-z0-9._-]{0,63}\Z')
 _HEX64_RE = re.compile(r'^[0-9a-f]{64}\Z')
@@ -559,6 +560,44 @@ class MultiTenantPlatformRuntime:
             'maturity': _honest_maturity(),
         }
 
+    def get_module_audit_snapshot(
+        self,
+        caller_tenant_id: str,
+        caller_principal_id: str,
+        target_tenant_id: str,
+    ) -> dict:
+        host, op_lock = self._get_or_create_module_host(caller_tenant_id, caller_principal_id, target_tenant_id)
+        with op_lock:
+            db_path = host.db_path
+            if db_path.is_symlink() or not db_path.is_file():
+                raise WorkOrderMetadataCorruptedError('module-audit-bp02-store-invalid')
+            ptr_path = host._pointer_path
+            if ptr_path.is_symlink():
+                raise WorkOrderMetadataCorruptedError('module-audit-pointers-invalid')
+
+            now = self._module_now(target_tenant_id, advance=False)
+            mods = host.list_modules(now=now)
+            bp02_store_sha256 = 'sha256:' + hashlib.sha256(db_path.read_bytes()).hexdigest()
+            if ptr_path.is_file():
+                pointer_index_sha256: Optional[str] = 'sha256:' + hashlib.sha256(ptr_path.read_bytes()).hexdigest()
+            else:
+                pointer_index_sha256 = None
+
+        body = {
+            'format': MODULE_AUDIT_SNAPSHOT_FORMAT,
+            'tenant_id': target_tenant_id,
+            'principal_id': caller_principal_id,
+            'bp02_store_sha256': bp02_store_sha256,
+            'pointer_index_sha256': pointer_index_sha256,
+            'module_count': len(mods),
+            'modules': mods,
+            'maturity': _honest_maturity(),
+        }
+        return {
+            **body,
+            'module_audit_snapshot_digest': _canonical_digest(body),
+        }
+
     def runtime_counts(self) -> dict:
         with self._registry_lock:
             tenants = {t for t, _ in self._owners}
@@ -578,6 +617,61 @@ class MultiTenantPlatformRuntime:
             self._module_hosts.clear()
             self._module_clocks.clear()
             self._module_op_locks.clear()
+
+
+def _is_valid_sha256_str(value: object) -> bool:
+    return isinstance(value, str) and value.startswith('sha256:') and _HEX64_RE.match(value[7:]) is not None
+
+
+def verify_module_audit_snapshot(snapshot: dict) -> dict:
+    """Offline fail-closed tamper-evident verifier for tenant governed-module audit snapshots (CT660)."""
+    if not isinstance(snapshot, dict) or snapshot.get('format') != MODULE_AUDIT_SNAPSHOT_FORMAT:
+        raise ValueError('module-audit-snapshot-format-invalid')
+    try:
+        tenant_id = _validate_identifier(snapshot.get('tenant_id'), 'tenant_id')
+        _validate_identifier(snapshot.get('principal_id'), 'principal_id')
+    except ValueError as err:
+        raise ValueError('module-audit-snapshot-identity-invalid') from err
+
+    claimed = snapshot.get('module_audit_snapshot_digest')
+    if not _is_valid_sha256_str(claimed):
+        raise ValueError('module-audit-snapshot-digest-missing')
+    body = {k: v for k, v in snapshot.items() if k != 'module_audit_snapshot_digest'}
+    if _canonical_digest(body) != claimed:
+        raise ValueError('module-audit-snapshot-digest-tampered')
+
+    if not _is_valid_sha256_str(snapshot.get('bp02_store_sha256')):
+        raise ValueError('module-audit-snapshot-store-digest-invalid')
+    ptr_sha = snapshot.get('pointer_index_sha256')
+    if ptr_sha is not None and not _is_valid_sha256_str(ptr_sha):
+        raise ValueError('module-audit-snapshot-pointer-digest-invalid')
+
+    mods = snapshot.get('modules')
+    if (
+        not isinstance(mods, list)
+        or not all(isinstance(m, dict) for m in mods)
+        or type(snapshot.get('module_count')) is not int
+        or snapshot.get('module_count') != len(mods)
+    ):
+        raise ValueError('module-audit-snapshot-modules-invalid')
+
+    maturity = snapshot.get('maturity')
+    if (
+        not isinstance(maturity, dict)
+        or any(maturity.get(k) is not False for k in _NEGATIVE_MATURITY_FLAGS)
+        or type(maturity.get('original_parents_open')) is not int
+        or maturity.get('original_parents_open') != 8600
+        or maturity.get('r36_49_formal_status') != 'not_executed'
+    ):
+        raise ValueError('module-audit-snapshot-maturity-invalid')
+
+    return {
+        'verified': True,
+        'format': MODULE_AUDIT_SNAPSHOT_FORMAT,
+        'tenant_id': tenant_id,
+        'module_count': len(mods),
+        'module_audit_snapshot_digest': claimed,
+    }
 
 
 class _MultiTenantMetrics:
@@ -704,6 +798,20 @@ def _make_multitenant_handler(
                     self._verify_hmac_if_required('GET', b'')
                     c_tenant, c_principal = self._require_caller_headers()
                     self._send_json(200, runtime.list_modules(c_tenant, c_principal, parts[2]))
+                    return
+                # /v1/tenants/<tenant_id>/modules/audit
+                if (
+                    len(parts) == 5
+                    and parts[0] == 'v1'
+                    and parts[1] == 'tenants'
+                    and parts[3] == 'modules'
+                    and parts[4] == 'audit'
+                ):
+                    self._verify_hmac_if_required('GET', b'')
+                    c_tenant, c_principal = self._require_caller_headers()
+                    snap = runtime.get_module_audit_snapshot(c_tenant, c_principal, parts[2])
+                    metrics.record_audit_snapshot()
+                    self._send_json(200, snap)
                     return
                 # /v1/tenants/<tenant_id>/workorders/<wo_id>/observation
                 if (

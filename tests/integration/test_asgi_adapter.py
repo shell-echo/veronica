@@ -248,6 +248,47 @@ class TestMultiTenantAsgiAdapter(unittest.TestCase):
                     )
                 )
                 self.assertEqual(resp_arr.status_code, 400)
+
+                # CT686: Prometheus text exposition (?format=prometheus and Accept: text/plain), zero PII, honest gates.
+                secret = 'ct686-prom-hmac-secret-32bytes-ok'
+                signed_app = MultiTenantAsgiAdapter(
+                    rt,
+                    signature_verifier=HmacSignatureAdapter(InterserviceAuthVerifier(secret)),
+                )
+                unauth_prom = signed_app.handle_request(
+                    HttpAdapterRequest(method='GET', path='/metrics?format=prometheus')
+                )
+                self.assertEqual(unauth_prom.status_code, 401)
+
+                h_prom = self._signed_headers(secret, 'GET', '/metrics?format=prometheus')
+                resp_prom = signed_app.handle_request(
+                    HttpAdapterRequest(
+                        method='GET',
+                        path='/metrics?format=prometheus',
+                        headers=tuple((k.lower(), v) for k, v in h_prom.items()),
+                    )
+                )
+                self.assertEqual(resp_prom.status_code, 200)
+                ct = dict(resp_prom.headers).get('content-type', '')
+                self.assertIn('text/plain', ct)
+                prom_text = resp_prom.body.decode('utf-8')
+                self.assertIn('# TYPE veronica_requests_total counter', prom_text)
+                self.assertIn('veronica_auth_rejections_401_total 1', prom_text)
+                self.assertIn('veronica_agent_turns_total 0', prom_text)
+                self.assertIn('veronica_formal_gate_passed{gate="formal_contract_gate_passed"} 0', prom_text)
+                self.assertIn('veronica_formal_gate_passed{gate="production_approved"} 0', prom_text)
+                self.assertNotIn('tenant-alpha', prom_text)
+
+                h_acc = self._signed_headers(secret, 'GET', '/metrics')
+                resp_acc = signed_app.handle_request(
+                    HttpAdapterRequest(
+                        method='GET',
+                        path='/metrics',
+                        headers=tuple((k.lower(), v) for k, v in {**h_acc, 'Accept': 'text/plain'}.items()),
+                    )
+                )
+                self.assertEqual(resp_acc.status_code, 200)
+                self.assertIn('veronica_uptime_seconds ', resp_acc.body.decode('utf-8'))
                 self.assertEqual(json.loads(resp_arr.body.decode('utf-8'))['error'], 'json-body-must-be-object')
 
                 # 413 responses must be recorded in /metrics.

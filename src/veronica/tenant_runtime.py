@@ -62,6 +62,7 @@ MULTITENANT_REPORT_FORMAT = 'veronica-ap00-multitenant-isolation-v1'
 MULTITENANT_ROTATION_REPORT_FORMAT = 'veronica-ap00-multitenant-hmac-rotation-v1'
 MULTITENANT_FAULT_ISOLATION_REPORT_FORMAT = 'veronica-ap00-multitenant-fault-isolation-v1'
 MULTITENANT_METRICS_FORMAT = 'veronica-ap00-multitenant-metrics-v1'
+PROMETHEUS_CONTENT_TYPE = 'text/plain; version=0.0.4; charset=utf-8'
 WORKORDER_AUDIT_SNAPSHOT_FORMAT = 'veronica-ap00-workorder-audit-snapshot-v1'
 MODULE_AUDIT_SNAPSHOT_FORMAT = 'veronica-ap00-module-audit-snapshot-v1'
 OWNER_METADATA_FILENAME = 'workorder_owner.json'
@@ -961,6 +962,63 @@ class _MultiTenantMetrics:
             }
 
 
+def render_prometheus_metrics(snapshot: dict) -> str:
+    """Render `_MultiTenantMetrics.snapshot(...)` in Prometheus 0.0.4 text format (zero PII)."""
+    lines = [
+        '# HELP veronica_uptime_seconds Process uptime in seconds.',
+        '# TYPE veronica_uptime_seconds gauge',
+        f"veronica_uptime_seconds {float(snapshot.get('uptime_seconds', 0.0)):.3f}",
+        '# HELP veronica_tenants_total Active isolated tenants discovered in runtime.',
+        '# TYPE veronica_tenants_total gauge',
+        f"veronica_tenants_total {int(snapshot.get('tenant_count', 0))}",
+        '# HELP veronica_work_orders_total Total isolated work orders tracked.',
+        '# TYPE veronica_work_orders_total gauge',
+        f"veronica_work_orders_total {int(snapshot.get('work_order_count', 0))}",
+        '# HELP veronica_loaded_runtimes Currently loaded per-work-order runtimes.',
+        '# TYPE veronica_loaded_runtimes gauge',
+        f"veronica_loaded_runtimes {int(snapshot.get('loaded_runtime_count', 0))}",
+        '# HELP veronica_requests_total Total HTTP/ASGI responses emitted.',
+        '# TYPE veronica_requests_total counter',
+        f"veronica_requests_total {int(snapshot.get('requests_total', 0))}",
+        '# HELP veronica_requests_by_status_total Total HTTP/ASGI responses grouped by status code.',
+        '# TYPE veronica_requests_by_status_total counter',
+    ]
+    by_status = snapshot.get('requests_by_status') or {}
+    for code in sorted(by_status):
+        safe_code = ''.join(ch for ch in str(code) if ch.isdigit()) or '0'
+        lines.append(f'veronica_requests_by_status_total{{status="{safe_code}"}} {int(by_status[code])}')
+    lines.extend([
+        '# HELP veronica_auth_rejections_401_total Total authentication/signature rejections (HTTP 401).',
+        '# TYPE veronica_auth_rejections_401_total counter',
+        f"veronica_auth_rejections_401_total {int(snapshot.get('auth_rejections_401', 0))}",
+        '# HELP veronica_isolation_rejections_403_total Total tenant/principal/budget isolation rejections (HTTP 403).',
+        '# TYPE veronica_isolation_rejections_403_total counter',
+        f"veronica_isolation_rejections_403_total {int(snapshot.get('isolation_rejections_403', 0))}",
+        '# HELP veronica_integrity_errors_500_total Total fail-closed store integrity errors (HTTP 500).',
+        '# TYPE veronica_integrity_errors_500_total counter',
+        f"veronica_integrity_errors_500_total {int(snapshot.get('integrity_errors_500', 0))}",
+        '# HELP veronica_work_order_runs_total Total governed work-order runs completed.',
+        '# TYPE veronica_work_order_runs_total counter',
+        f"veronica_work_order_runs_total {int(snapshot.get('work_order_runs_total', 0))}",
+        '# HELP veronica_audit_snapshots_total Total tamper-evident audit snapshots exported.',
+        '# TYPE veronica_audit_snapshots_total counter',
+        f"veronica_audit_snapshots_total {int(snapshot.get('audit_snapshots_total', 0))}",
+        '# HELP veronica_module_invocations_total Total B08 governed module invocations completed.',
+        '# TYPE veronica_module_invocations_total counter',
+        f"veronica_module_invocations_total {int(snapshot.get('module_invocations_total', 0))}",
+        '# HELP veronica_agent_turns_total Total BP03 governed agent LLM turns completed.',
+        '# TYPE veronica_agent_turns_total counter',
+        f"veronica_agent_turns_total {int(snapshot.get('agent_turns_total', 0))}",
+        '# HELP veronica_formal_gate_passed Honest formal gate status (0=not_executed, 1=passed).',
+        '# TYPE veronica_formal_gate_passed gauge',
+    ])
+    maturity = snapshot.get('maturity') or {}
+    for gate_key in _NEGATIVE_MATURITY_FLAGS:
+        val = 1 if maturity.get(gate_key) is True else 0
+        lines.append(f'veronica_formal_gate_passed{{gate="{gate_key}"}} {val}')
+    return '\n'.join(lines) + '\n'
+
+
 def _make_multitenant_handler(
     runtime: MultiTenantPlatformRuntime,
     *,
@@ -977,6 +1035,15 @@ def _make_multitenant_handler(
             raw = json.dumps(body, sort_keys=True, ensure_ascii=False).encode('utf-8')
             self.send_response(status)
             self.send_header('Content-Type', 'application/json; charset=utf-8')
+            self.send_header('Content-Length', str(len(raw)))
+            self.end_headers()
+            self.wfile.write(raw)
+
+        def _send_text(self, status: int, text: str, content_type: str = PROMETHEUS_CONTENT_TYPE) -> None:
+            metrics.record_response(status)
+            raw = text.encode('utf-8')
+            self.send_response(status)
+            self.send_header('Content-Type', content_type)
             self.send_header('Content-Length', str(len(raw)))
             self.end_headers()
             self.wfile.write(raw)
@@ -1008,9 +1075,14 @@ def _make_multitenant_handler(
                 if self.path == '/health':
                     self._send_json(200, runtime.health())
                     return
-                if self.path == '/metrics':
+                if self.path in ('/metrics', '/metrics?format=prometheus'):
                     self._verify_hmac_if_required('GET', b'', bind_caller_headers=False)
-                    self._send_json(200, metrics.snapshot(runtime, hmac_required=(hmac_verifier is not None)))
+                    snap = metrics.snapshot(runtime, hmac_required=(hmac_verifier is not None))
+                    accept = (self.headers.get('Accept') or '').lower()
+                    if self.path == '/metrics?format=prometheus' or 'text/plain' in accept:
+                        self._send_text(200, render_prometheus_metrics(snap))
+                    else:
+                        self._send_json(200, snap)
                     return
                 parts = [p for p in self.path.split('/') if p]
                 # /v1/tenants/<tenant_id>/workorders

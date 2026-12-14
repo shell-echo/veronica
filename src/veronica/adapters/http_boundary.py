@@ -35,10 +35,12 @@ from veronica.multi_process_topology import (
 )
 from veronica.tenant_runtime import (
     MAX_BODY_BYTES,
+    PROMETHEUS_CONTENT_TYPE,
     MultiTenantPlatformRuntime,
     WorkOrderMetadataCorruptedError,
     WorkOrderNotFoundError,
     _MultiTenantMetrics,
+    render_prometheus_metrics,
 )
 
 
@@ -102,6 +104,23 @@ class HttpAdapterResponse:
             status_code=status_code,
             headers=(
                 ('content-type', 'application/json; charset=utf-8'),
+                ('content-length', str(len(raw))),
+            ),
+            body=raw,
+        )
+
+    @classmethod
+    def text_response(
+        cls,
+        status_code: int,
+        text: str,
+        content_type: str = PROMETHEUS_CONTENT_TYPE,
+    ) -> 'HttpAdapterResponse':
+        raw = text.encode('utf-8')
+        return cls(
+            status_code=status_code,
+            headers=(
+                ('content-type', content_type),
                 ('content-length', str(len(raw))),
             ),
             body=raw,
@@ -189,12 +208,13 @@ class MultiTenantAsgiAdapter:
         try:
             if req.path == '/health':
                 return HttpAdapterResponse.json_response(200, self._runtime.health())
-            if req.path == '/metrics':
+            if req.path in ('/metrics', '/metrics?format=prometheus'):
                 self._verify_signature(req, headers, b'', bind_caller_headers=False)
-                return HttpAdapterResponse.json_response(
-                    200,
-                    self._metrics.snapshot(self._runtime, hmac_required=(self._signature_verifier is not None)),
-                )
+                snap = self._metrics.snapshot(self._runtime, hmac_required=(self._signature_verifier is not None))
+                accept = (headers.get('Accept') or '').lower()
+                if req.path == '/metrics?format=prometheus' or 'text/plain' in accept:
+                    return HttpAdapterResponse.text_response(200, render_prometheus_metrics(snap))
+                return HttpAdapterResponse.json_response(200, snap)
             parts = [p for p in req.path.split('/') if p]
             if len(parts) == 4 and parts[0] == 'v1' and parts[1] == 'tenants' and parts[3] == 'workorders':
                 self._verify_signature(req, headers, b'')

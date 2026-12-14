@@ -1,5 +1,8 @@
 # C2/C3当前收口路径
 
+[CT675 正式 C7 `ContractArtifactGate` 与 `ApplicationDependencyLockGate` 独立审签提交包生成器与离线验真器（`veronica build-gate-submission`）](../CT675_C7_AND_LOCK_GATE_SUBMISSION_BUNDLE.md)
+`accepted`（阶段 D→密码学绑定 C5/C6、依赖锁基线、A2 三平台候选锁与独立新加坡 Linux `arm64` D2 实机证据为防篡改审签提交包并产出独立审签总清单，非正式 Gate 签发声明）。在已合入 `main`（`0c48fd0c`）的 CT674 基础上新增纯 stdlib `src/veronica/gate_submission_bundle.py`（`build_gate_submission_bundle` / `verify_gate_submission_bundle`）、`veronica build-gate-submission` CLI（支持 `--handoff-packet`、`--a2-docker-report`、`--output` 与全量互斥 `--verify-file`）、[C7_AND_LOCK_GATE_SUBMISSION_CHECKLIST.md](C7_AND_LOCK_GATE_SUBMISSION_CHECKLIST.md) 及双版 CI 第 16 套集成测试；双版 Python `3.9.6` & `3.13.16` 均为 **2/2 OK** 且实跑绑定新加坡 Linux `arm64` 实机证据生成审签包（`submission_bundle_digest = sha256:c2ae9448...`）跨版本摘要逐字节一致并通过离线验真，独立首审 **`0/0/0`**（全仓零遗留 P3）。
+
 [CT674 独立新加坡 Linux `arm64` 目标环境（D2）全链实机取证与 Ubuntu 24.04 测试守卫修正](../CT674_D2_LINUX_ARM64_EVIDENCE_AND_UBUNTU_GUARD.md)
 `accepted`（阶段 D/D2→归档阿里云新加坡独立 Linux `arm64` 主机 `i-t4ndo5zg7owxw6rydi8f` 实机全链取证并修正 Ubuntu 24.04 `HAS_CRYPTOGRAPHY`/`HAS_UVICORN` 测试守卫，非正式 Gate 签发声明）。在已合入 `main`（`82896309`）的 CT673 基础上，在独立外部 `Ubuntu 24.04.5 LTS` / `Linux 6.8.0-151-generic aarch64` / `Docker 29.1.3` 实机通过 5 套核心 **19/19 OK**、全 15 套集成、`verify-reproducible`（`evidence_bundle_digest = sha256:9f5b303f...` 与 macOS 逐字节一致）、`verify-lock-baseline --runtime-lock`（零漂移）、一键 `run-full-handoff`（`handoff_packet_digest = sha256:21e28b5e...` 回传本机 Mac 离线验真 `verified: true`）与 `Dockerfile.a2` 只读非 root `uvicorn 0.56.0` + `cryptography 51.0.1` Ed25519 + `SIGKILL` 恢复验真（`SIGKILL` 前后 `/audit` 与 `/modules/audit` 摘要一致），归档于 `plans/contract_foundation/D2_LINUX_ARM64_TARGET_ENV_EVIDENCE.md` 并同步更新决策包；独立首审 **`0/0/0`**（全仓零遗留 P3）。
 

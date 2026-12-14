@@ -1,6 +1,6 @@
 # CT675 正式 C7 `ContractArtifactGate` 与 `ApplicationDependencyLockGate` 独立审签提交包生成器与离线验真器（`veronica build-gate-submission`）
 
-- **状态**：`in_progress`
+- **状态**：`accepted`
 - **阶段**：阶段 D / 正式 Gate 审签准备（将 C5/C6、A2 三平台候选锁与独立外部 Linux `arm64` D2 实机证据密码学绑定为防篡改审签提交包并附逐项审签清单；本切片本身不签发正式 Gate）
 - **基线**：`0c48fd0c`（`main`，CT674 已合入，全仓零遗留 P3）
 - **分支**：`codex/ct675-c7-and-lock-gate-submission-bundle`
@@ -50,4 +50,10 @@
 
 ## 偏差与剩余风险
 
-- 待执行与独立审查后如实记录。
+- 无偏差；全部改动严格落在白名单内，`pyproject.toml`、`spec/` 与 `modules/` 零变动。
+- **验证与审查结论**：
+  - Apple CPython `3.9.6` & CPython `3.13.16` 双版执行 `tests/integration/test_gate_submission_bundle.py` 均为 **2/2 OK**；`git diff --check` 零错误；`src/veronica/` 零 `unittest`/`pytest`/`test_` 导入；`.github/workflows/veronica-ci.yml` YAML 校验通过（共 16 套集成）。
+  - 双版实跑 `veronica build-gate-submission` 绑定本机回传的新加坡 Linux `arm64` `handoff_packet.json` 与 `a2_docker_linux_arm64.json`，跨版本 `submission_bundle_digest = sha256:c2ae94484b448edad221b58ccd48712d86c45cade37aba90ea65228591ed3bec` 逐字节一致并通过 `--verify-file` 离线验真（`verified: true`）。
+  - 独立只读审查首审 **PASS（`P1: 0, P2: 0, P3: 0`）**。
+- **剩余风险与诚实边界**：
+  - 本切片仅生成与验真审签提交包，不改变任何正式 Gate（C7 `ContractArtifactGate`、`ApplicationDependencyLockGate`、`ApplicationBaselineGate`、`PlatformIntegrationGate`、`ModuleAdmissionGate`、`DeploymentQualificationGate`、`ProductionApproval`）的 `not_executed` 状态；正式签发须由获授权的独立审核人与仓库所有者亲自签署。

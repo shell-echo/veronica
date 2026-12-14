@@ -6,7 +6,7 @@
 
 - **Scope**：
   1. `src/veronica/tenant_runtime.py`：
-     - 扩展 `MultiTenantPlatformRuntime.__init__(data_dir, *, modules_root=None)`，新增按租户隔离的 `_module_hosts` 与 `_get_or_create_module_host`（每个租户独立持有 `tenants/<tenant_id>/modules/bp02_formal_admission.sqlite` 与 `module_pointers.json`，拒绝符号链接并强校验 `caller_tenant_id == target_tenant_id`）；
+     - 扩展 `MultiTenantPlatformRuntime.__init__(data_dir, *, modules_root=None)`，新增按租户隔离的 `_module_hosts` 与 `_get_or_create_module_host`（每个租户独立持有 `tenants/<tenant_id>/modules/bp02_formal_admission.sqlite` 与 `module_admission_pointers.json`，拒绝符号链接并强校验 `caller_tenant_id == target_tenant_id`）；
      - 新增 `admit_module`、`invoke_module`、`revoke_module` 三个租户作用域方法，并在 `close()` 中关闭全部 `_module_hosts`；
      - 在 `_MultiTenantMetrics` 新增零 PII 计数 `module_invocations_total`；
      - 在 `MultiTenantHandler.do_POST` 新增三个受 `--require-hmac`（含主体头签名绑定）与 `_require_caller_headers()` 保护的端点：

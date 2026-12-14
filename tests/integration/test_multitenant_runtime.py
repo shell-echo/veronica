@@ -496,7 +496,14 @@ class MultiTenantRuntimeTest(unittest.TestCase):
 
             rt1, srv1, base1 = _start_server()
             try:
-                # 1. Unsigned 401, forged principal 401, cross-tenant 403, missing module 404
+                # 1. GET on mutating module routes rejected 404 (no GET bypass); unsigned POST 401, forged 401, cross-tenant 403, missing 404
+                for get_action in ('admit', 'invoke', 'revoke'):
+                    st_get_unauth, _ = _http_call(
+                        'GET', f'{base1}/v1/tenants/tenant-a/modules/echo_governed_module/{get_action}',
+                        headers={'X-Veronica-Tenant-Id': 'tenant-a', 'X-Veronica-Principal-Id': 'p-a1'},
+                    )
+                    self.assertEqual(st_get_unauth, 404)
+
                 st_unauth, _ = _http_call(
                     'POST', f'{base1}/v1/tenants/tenant-a/modules/echo_governed_module/invoke',
                     headers={'X-Veronica-Tenant-Id': 'tenant-a', 'X-Veronica-Principal-Id': 'p-a1'},
@@ -627,6 +634,22 @@ class MultiTenantRuntimeTest(unittest.TestCase):
                 srv2.shutdown()
                 srv2.server_close()
                 rt2.close()
+
+            # 6. Corrupted .module_clock.json returns HTTP 500 (integrity error, not 400)
+            clock_file = data_dir / 'tenants' / 'tenant-b' / 'modules' / '.module_clock.json'
+            clock_file.write_text('{corrupted-json', encoding='utf-8')
+            rt3, srv3, base3 = _start_server()
+            try:
+                st_corrupt, body_corrupt = _signed(
+                    base3, 'POST', '/v1/tenants/tenant-b/modules/audit_summary_module/invoke',
+                    'tenant-b', 'p-b1', {'entries': ['alpha']},
+                )
+                self.assertEqual(st_corrupt, 500)
+                self.assertIn('module-clock-corrupted', body_corrupt.get('error', ''))
+            finally:
+                srv3.shutdown()
+                srv3.server_close()
+                rt3.close()
 
 
 if __name__ == '__main__':

@@ -1,5 +1,8 @@
 # 实施切片计划索引
 
+[CT648 CT647 P3-1 清零、全 11 套双版全量回归与一键移交链最终零 P3 封板](CT648_P3_CLOSURE_AND_FINAL_ZERO_P3_SEAL.md)
+`in_progress`（阶段 D/AP00→低风险 P3 全量清零、双版全量回归与实机一键移交链最终封板，非正式 Gate 声明）。关闭 CT647 P3-1（`/metrics` 零 PII 对称覆盖全部 `specs`），完成双版全量回归与实机一键 `veronica run-full-handoff` 最终复验。
+
 [CT647 多租户 Docker 容器内 3 阶段零停机 HMAC 双密钥滚动轮换实证与 CT646 P3 清零](CT647_DOCKER_MULTITENANT_ROTATION_AND_P3_CLOSURE.md)
 `accepted`（阶段 AP00→容器编排层零停机密钥滚动轮换实证与低风险 P3 清零，非正式 Gate 声明）。关闭 CT646 全部 2 项 P3，并在 `verify_multitenant_container` 接入真实 Docker 容器 3 阶段零停机 HMAC 双密钥滚动轮换与 `/metrics` 零 PII 校验（本机 Docker `29.9.2` 18 秒实跑全绿）；双版 Python 11/11 全绿，独立首审 **P1=0, P2=0, P3=1**。
 

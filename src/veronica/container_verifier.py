@@ -633,7 +633,7 @@ def verify_multitenant_container(
         if st_met != 200 or body_met.get('tenant_count') != 2 or body_met.get('work_order_count') != 2:
             raise RuntimeError(f'mt-container-metrics-failed:{st_met}:{body_met}')
         met_serialized = json.dumps(body_met)
-        if 'tenant-alpha' in met_serialized or 'principal-a1' in met_serialized or 'wo-c-a1' in met_serialized:
+        if any(tok in met_serialized for spec in specs for tok in spec):
             raise RuntimeError('mt-container-metrics-pii-leaked')
     finally:
         _run_compose(root, proj, env, ['down', '-v', '--remove-orphans'], compose_file=compose_file, timeout=120.0, check=False)

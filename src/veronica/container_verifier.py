@@ -442,6 +442,16 @@ def verify_multitenant_container(
     if contracts_only:
         return contracts_report
 
+    check_docker = subprocess.run(
+        ['docker', 'compose', 'version'],
+        capture_output=True,
+        text=True,
+        check=False,
+        timeout=15,
+    )
+    if check_docker.returncode != 0:
+        raise RuntimeError(f'docker-compose-unavailable:{check_docker.stderr.strip()}')
+
     proj = project_name or f'veronicamt{secrets.token_hex(4)}'
     host_port = _find_free_port()
     secret = f'veronica-mt-container-{secrets.token_hex(16)}'
@@ -478,7 +488,11 @@ def verify_multitenant_container(
         up_args = ['up', '-d', '--wait']
         if build:
             up_args.insert(2, '--build')
-        _run_compose(root, proj, env, up_args, compose_file=compose_file, timeout=300.0, check=True)
+        up_proc = _run_compose(root, proj, env, up_args, compose_file=compose_file, timeout=300.0, check=False)
+        if up_proc.returncode != 0:
+            raise RuntimeError(
+                f'mt-container-compose-up-failed:{up_proc.returncode}:{up_proc.stderr.strip() or up_proc.stdout.strip()}'
+            )
         _wait_service_healthy(root, proj, env, 'multitenant', timeout_seconds=startup_timeout_seconds, compose_file=compose_file)
         _wait_multitenant_http_health(base_url, startup_timeout_seconds)
 

@@ -305,6 +305,12 @@ def main(argv=None) -> int:
         help='Optional live JSON report produced by veronica verify-container-stack to cryptographically bind',
     )
     p_hp.add_argument(
+        '--multitenant-container-report',
+        type=Path,
+        default=None,
+        help='Optional live JSON report produced by veronica verify-multitenant-container to cryptographically bind',
+    )
+    p_hp.add_argument(
         '--verify-file',
         type=Path,
         default=None,
@@ -509,6 +515,7 @@ def main(argv=None) -> int:
                 args.output is not None
                 or args.target_env_report is not None
                 or args.container_stack_report is not None
+                or args.multitenant_container_report is not None
             ):
                 raise ValueError('verify-file-cannot-combine-with-build-options')
             packet = json.loads(args.verify_file.read_text(encoding='utf-8'))
@@ -525,10 +532,16 @@ def main(argv=None) -> int:
             if args.container_stack_report is not None
             else None
         )
+        multitenant_container_report = (
+            json.loads(args.multitenant_container_report.read_text(encoding='utf-8'))
+            if args.multitenant_container_report is not None
+            else None
+        )
         packet = build_handoff_packet(
             args.repo_root,
             target_env_report=target_env_report,
             container_stack_report=container_stack_report,
+            multitenant_container_report=multitenant_container_report,
         )
         encoded = json.dumps(packet, indent=2, sort_keys=True, ensure_ascii=False)
         if args.output is not None:

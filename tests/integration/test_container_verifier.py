@@ -126,8 +126,17 @@ class TestContainerVerifier(unittest.TestCase):
                 report['multitenant_container_digest'],
                 validate_multitenant_container_contracts(REPO_ROOT)['multitenant_container_digest'],
             )
-            self.assertIs(report['maturity']['deployment_qualified'], False)
-            self.assertIs(report['maturity']['production_approved'], False)
+            maturity = report['maturity']
+            for key in (
+                'formal_contract_gate_passed',
+                'application_dependency_lock_passed',
+                'platform_integration_gate_passed',
+                'deployment_qualified',
+                'production_approved',
+            ):
+                self.assertIs(maturity[key], False)
+            self.assertEqual(maturity['original_parents_open'], 8600)
+            self.assertEqual(maturity['r36_49_formal_status'], 'not_executed')
 
         # Missing --require-hmac in compose.multitenant.yaml fails closed
         with tempfile.TemporaryDirectory() as tmp:

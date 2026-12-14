@@ -1,5 +1,8 @@
 # C2/C3当前收口路径
 
+[CT639 移交证据包多租户容器实跑绑定（`--multitenant-container-report`）、三报告跨 OS 实跑链与 CT638 P3 清零](../CT639_HANDOFF_MT_CONTAINER_BINDING_AND_P3_CLOSURE.md)
+`accepted`（阶段 D/AP00→移交包三报告密码学绑定、CI 全链路升级与低风险 P3 清零，非正式 Gate 声明）。在已合入 `main`（`c05cc6b9`）的 CT638 基础上关闭 CT638 全部 2 项 P3（`verify_multitenant_container` 增加前置 `docker compose version` 预检及 `up` 带 `stderr` 诊断，`test_container_verifier.py` 补齐全部 5 项负向成熟度标志与 `8600`/`not_executed` 对称断言）；在 `handoff_packet.py` 静态证据区纳入 `multitenant_container_contracts` 并新增 `_validate_multitenant_container_report` 与 CLI `--multitenant-container-report`（与 `--verify-file` 互斥），将三报告绑定全链路接入 `.github/workflows/veronica-ci.yml` `container-stack` 任务；本机 macOS + Docker `29.9.2` 37 秒端到端实跑三报告全链路通过（`cross_report_observation_digest_matched = True`，`multitenant_total_sqlite_stores = 68`，`handoff_packet_digest = sha256:7aedcbb1...`）；双版 Python 10/10 全绿，独立首审 **P1=0, P2=0, P3=1**。
+
 [CT638 多租户只读容器化编排模板（`compose.multitenant.yaml`）与实时 Docker 容器验真（`veronica verify-multitenant-container`）](../CT638_MULTITENANT_CONTAINER_STACK.md)
 `accepted`（阶段 AP00→多租户只读容器化编排与实机 Docker 隔离/恢复实证，非正式 Gate 声明）。在已合入 `main`（`9de7ae4c`）的 CT637 基础上新增非 root `read_only: true` 多租户容器编排模板 `compose.multitenant.yaml`（复用根 `Dockerfile` 零漂移）、静态契约校验 `validate_multitenant_container_contracts`、实机 Docker 验真器 `verify_multitenant_container` 与 `veronica verify-multitenant-container` CLI 并接入双版单测与 `container-stack` CI；在本机 Docker `29.9.2` 12 秒实跑通过（强制 HMAC、伪造 `X-Veronica-Principal-Id` `401`、跨租户 `403`、`SIGKILL` 冷启全量恢复与 `/tmp/ro_probe.txt` 只读根文件系统强校验全绿，`multitenant_container_digest = sha256:b5f197f1...`）；双版 Python 10/10 全绿，独立首审 **P1=0, P2=0, P3=2**。
 

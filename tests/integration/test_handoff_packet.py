@@ -10,7 +10,12 @@ import tempfile
 import unittest
 from unittest import mock
 
-from veronica.container_verifier import CONTAINER_STACK_FORMAT, validate_container_packaging_contracts
+from veronica.container_verifier import (
+    CONTAINER_STACK_FORMAT,
+    MULTITENANT_CONTAINER_FORMAT,
+    validate_container_packaging_contracts,
+    validate_multitenant_container_contracts,
+)
 from veronica.handoff_packet import (
     HANDOFF_PACKET_FORMAT,
     _audit_pyproject_zero_runtime_deps,
@@ -173,15 +178,47 @@ class TestHandoffPacket(unittest.TestCase):
     def test_runtime_report_cryptographic_binding_and_cross_os_guards(self) -> None:
         obs_digest = 'sha256:' + 'ab' * 32
         contracts = validate_container_packaging_contracts(REPO_ROOT)
+        mt_contracts = validate_multitenant_container_contracts(REPO_ROOT)
         te_report = _make_valid_target_env_report(obs_digest)
         cs_report = _make_valid_container_stack_report(obs_digest, contracts['contract_digests'])
+
+        def _make_valid_mt_container_report(contract_digests: dict) -> dict:
+            body = {
+                'format': MULTITENANT_CONTAINER_FORMAT,
+                'mode': 'live_multitenant_container',
+                'verified': True,
+                'tenants_verified': 2,
+                'work_orders_verified': 2,
+                'auth_and_isolation_verified': {
+                    'unsigned_rejected_401': True,
+                    'forged_principal_rejected_401': True,
+                    'cross_tenant_rejected_403': True,
+                },
+                'sigkill_cold_recovery_verified': True,
+                'read_only_rootfs_verified': True,
+                'contract_digests': dict(contract_digests),
+                'maturity': {
+                    'formal_contract_gate_passed': False,
+                    'application_dependency_lock_passed': False,
+                    'platform_integration_gate_passed': False,
+                    'deployment_qualified': False,
+                    'production_approved': False,
+                    'original_parents_open': 8600,
+                    'r36_49_formal_status': 'not_executed',
+                },
+            }
+            return {**body, 'multitenant_container_digest': _canonical_digest(body)}
+
+        mt_report = _make_valid_mt_container_report(mt_contracts['contract_digests'])
 
         with tempfile.TemporaryDirectory(prefix='veronica-ct624-bind-') as tmp:
             te_path = Path(tmp) / 'te.json'
             cs_path = Path(tmp) / 'cs.json'
+            mt_path = Path(tmp) / 'mt.json'
             out_path = Path(tmp) / 'bound_handoff.json'
             te_path.write_text(json.dumps(te_report), encoding='utf-8')
             cs_path.write_text(json.dumps(cs_report), encoding='utf-8')
+            mt_path.write_text(json.dumps(mt_report), encoding='utf-8')
 
             proc = subprocess.run(
                 [
@@ -189,6 +226,7 @@ class TestHandoffPacket(unittest.TestCase):
                     '--repo-root', str(REPO_ROOT),
                     '--target-env-report', str(te_path),
                     '--container-stack-report', str(cs_path),
+                    '--multitenant-container-report', str(mt_path),
                     '--output', str(out_path),
                 ],
                 capture_output=True,
@@ -203,8 +241,36 @@ class TestHandoffPacket(unittest.TestCase):
             self.assertEqual(attached['target_env']['multitenant_total_sqlite_stores'], 68)
             self.assertEqual(attached['target_env']['multitenant_work_orders_verified'], 4)
             self.assertEqual(attached['container_stack']['observation_digest'], obs_digest)
+            self.assertEqual(
+                attached['multitenant_container']['multitenant_container_digest'],
+                mt_report['multitenant_container_digest'],
+            )
+            self.assertEqual(attached['multitenant_container']['tenants_verified'], 2)
             self.assertIs(attached['cross_report_observation_digest_matched'], True)
             self.assertTrue(verify_handoff_packet(bound)['verified'])
+
+        # Multitenant container report tamper / contract drift / readonly fail-closed (CT639)
+        mt_tampered = json.loads(json.dumps(mt_report))
+        mt_tampered['tenants_verified'] = 99
+        with self.assertRaisesRegex(ValueError, 'handoff-mt-container-report-counts-invalid'):
+            build_handoff_packet(REPO_ROOT, multitenant_container_report=mt_tampered)
+
+        mt_bad_digest = json.loads(json.dumps(mt_report))
+        mt_bad_digest['multitenant_container_digest'] = 'sha256:' + '00' * 32
+        with self.assertRaisesRegex(ValueError, 'handoff-mt-container-report-tampered'):
+            build_handoff_packet(REPO_ROOT, multitenant_container_report=mt_bad_digest)
+
+        mt_stale_digests = dict(mt_contracts['contract_digests'])
+        mt_stale_digests['compose_multitenant_sha256'] = 'sha256:' + '11' * 32
+        with self.assertRaisesRegex(ValueError, 'handoff-mt-container-report-contract-drift'):
+            build_handoff_packet(REPO_ROOT, multitenant_container_report=_make_valid_mt_container_report(mt_stale_digests))
+
+        mt_no_ro = _make_valid_mt_container_report(mt_contracts['contract_digests'])
+        mt_no_ro['read_only_rootfs_verified'] = False
+        mt_no_ro_body = {k: v for k, v in mt_no_ro.items() if k != 'multitenant_container_digest'}
+        mt_no_ro['multitenant_container_digest'] = _canonical_digest(mt_no_ro_body)
+        with self.assertRaisesRegex(ValueError, 'handoff-mt-container-report-readonly-not-verified'):
+            build_handoff_packet(REPO_ROOT, multitenant_container_report=mt_no_ro)
 
         # Cross-OS observation_digest mismatch fails closed
         cs_mismatch = _make_valid_container_stack_report('sha256:' + 'cd' * 32, contracts['contract_digests'])

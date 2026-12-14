@@ -18,6 +18,7 @@ from veronica.deployment_bundle import stage_deployment_bundle, verify_deploymen
 from veronica.evidence_harness import collect_local_evidence_bundle
 from veronica.first_loop_runtime import FirstLoopPlatformRuntime
 from veronica.gate_preflight_cli import run_gate_preflight_report
+from veronica.gate_submission_bundle import build_gate_submission_bundle, verify_gate_submission_bundle
 from veronica.handoff_packet import build_handoff_packet, run_full_handoff_pipeline, verify_handoff_packet
 from veronica.http_server import serve_http
 from veronica.module_host import verify_module_lifecycle_prototype
@@ -426,6 +427,17 @@ def main(argv=None) -> int:
         help='Optional read-only directory containing governed prototype modules',
     )
 
+    p_sub = sub.add_parser(
+        'build-gate-submission',
+        help='Build or offline-verify a cryptographically bound C7 & ApplicationDependencyLockGate independent review submission bundle',
+    )
+    p_sub.add_argument('--repo-root', type=Path, default=None, help='Veronica repository root')
+    p_sub.add_argument('--runtime-lock', type=Path, default=None, help='Path to multi-platform runtime candidate lock JSON')
+    p_sub.add_argument('--handoff-packet', type=Path, default=None, help='Optional verified external target-env handoff_packet.json')
+    p_sub.add_argument('--a2-docker-report', type=Path, default=None, help='Optional external Linux A2 read-only Docker verification JSON')
+    p_sub.add_argument('--output', type=Path, default=None, help='Optional file path to write JSON submission bundle')
+    p_sub.add_argument('--verify-file', type=Path, default=None, help='Offline fail-closed verification of a serialized submission bundle')
+
     args = parser.parse_args(argv)
     if args.command == 'demo-first-loop':
         runtime = FirstLoopPlatformRuntime(args.data_dir)
@@ -731,6 +743,44 @@ def main(argv=None) -> int:
             max_body_bytes=args.max_body_bytes,
             modules_root=args.modules_root,
         )
+        return 0
+
+    if args.command == 'build-gate-submission':
+        if args.verify_file is not None:
+            if (
+                args.repo_root is not None
+                or args.runtime_lock is not None
+                or args.handoff_packet is not None
+                or args.a2_docker_report is not None
+                or args.output is not None
+            ):
+                raise ValueError('verify-file-cannot-combine-with-build-options')
+            raw_bundle = json.loads(args.verify_file.read_text(encoding='utf-8'))
+            ver = verify_gate_submission_bundle(raw_bundle)
+            print(json.dumps(ver, indent=2, sort_keys=True, ensure_ascii=False))
+            return 0
+        repo_root = args.repo_root if args.repo_root is not None else Path(__file__).resolve().parents[2]
+        handoff_doc = (
+            json.loads(args.handoff_packet.read_text(encoding='utf-8'))
+            if args.handoff_packet is not None
+            else None
+        )
+        a2_doc = (
+            json.loads(args.a2_docker_report.read_text(encoding='utf-8'))
+            if args.a2_docker_report is not None
+            else None
+        )
+        bundle = build_gate_submission_bundle(
+            repo_root,
+            runtime_lock_path=args.runtime_lock,
+            handoff_packet=handoff_doc,
+            a2_docker_report=a2_doc,
+        )
+        encoded = json.dumps(bundle, indent=2, sort_keys=True, ensure_ascii=False)
+        if args.output is not None:
+            args.output.parent.mkdir(parents=True, exist_ok=True)
+            args.output.write_text(encoded + '\n', encoding='utf-8')
+        print(encoded)
         return 0
 
     return 2

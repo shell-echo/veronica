@@ -117,6 +117,7 @@ def _download_verified_wheel(dest: Path, url: str, expected_size: int, expected_
             h = hashlib.sha256()
             total = 0
             with opener.open(req, timeout=30) as resp:
+                _check_url(resp.url)
                 while True:
                     chunk = resp.read(65536)
                     if not chunk:
@@ -129,7 +130,7 @@ def _download_verified_wheel(dest: Path, url: str, expected_size: int, expected_
             _require(total == expected_size, f'a2-setup-download-size-mismatch:{dest.name}')
             _require(h.hexdigest() == expected_sha256, f'a2-setup-download-sha256-mismatch:{dest.name}')
             os.replace(str(tmp_path), str(dest))
-        except Exception:
+        except BaseException:
             if tmp_path.exists():
                 tmp_path.unlink()
             raise
@@ -151,13 +152,13 @@ def _install_offline_venv(wheel_paths: list[Path], installer_wheel: Path) -> Pat
         raise ValueError('a2-setup-venv-symlink-rejected')
     if VENV_DIR.exists():
         shutil.rmtree(VENV_DIR)
-    subprocess.run([sys.executable, '-I', '-B', '-m', 'venv', '--without-pip', str(VENV_DIR)], check=True)
-    venv_python = VENV_DIR / 'bin' / 'python'
-    _require(venv_python.is_file(), 'a2-setup-venv-python-missing')
-
-    bootstrap = "import sys,runpy;sys.path.insert(0,sys.argv.pop(1));runpy.run_module('installer',run_name='__main__')"
     with tempfile.TemporaryDirectory() as tmp_dir:
         clean_env = {'PATH': '/usr/bin:/bin', 'LC_ALL': 'C', 'LANG': 'C', 'TMPDIR': tmp_dir}
+        subprocess.run([sys.executable, '-I', '-B', '-m', 'venv', '--without-pip', str(VENV_DIR)], env=clean_env, check=True)
+        venv_python = VENV_DIR / 'bin' / 'python'
+        _require(venv_python.is_file(), 'a2-setup-venv-python-missing')
+
+        bootstrap = "import sys,runpy;sys.path.insert(0,sys.argv.pop(1));runpy.run_module('installer',run_name='__main__')"
         for wh in wheel_paths:
             cmd = [
                 str(venv_python),
@@ -176,6 +177,7 @@ def _install_offline_venv(wheel_paths: list[Path], installer_wheel: Path) -> Pat
 
 
 def _smoke_verify_venv(venv_python: Path) -> dict:
+    _require(not VENV_DIR.is_symlink(), 'a2-setup-venv-symlink-rejected')
     _require(venv_python.is_file(), 'a2-setup-venv-missing')
     probe = (
         "import json, uvicorn, starlette, httpx, cryptography\n"
@@ -192,12 +194,15 @@ def _smoke_verify_venv(venv_python: Path) -> dict:
         "  'ed25519_smoke_verified': True,\n"
         "}, sort_keys=True))\n"
     )
-    proc = subprocess.run(
-        [str(venv_python), '-I', '-B', '-c', probe],
-        capture_output=True,
-        text=True,
-        check=True,
-    )
+    with tempfile.TemporaryDirectory() as tmp_dir:
+        clean_env = {'PATH': '/usr/bin:/bin', 'LC_ALL': 'C', 'LANG': 'C', 'TMPDIR': tmp_dir}
+        proc = subprocess.run(
+            [str(venv_python), '-I', '-B', '-c', probe],
+            env=clean_env,
+            capture_output=True,
+            text=True,
+            check=True,
+        )
     return json.loads(proc.stdout)
 
 

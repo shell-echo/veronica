@@ -5,6 +5,10 @@ strictly confined behind normalized, framework-free DTOs and port interfaces her
 No third-party framework private objects may cross this boundary into domain logic.
 """
 
+from veronica.adapters.ed25519_boundary import (
+    Ed25519SignatureAdapter,
+    sign_ed25519_request,
+)
 from veronica.adapters.http_boundary import (
     DEFAULT_MAX_BODY_BYTES,
     HttpAdapterRequest,
@@ -20,6 +24,7 @@ from veronica.adapters.signature_boundary import (
 
 __all__ = (
     'DEFAULT_MAX_BODY_BYTES',
+    'Ed25519SignatureAdapter',
     'HmacSignatureAdapter',
     'HttpAdapterRequest',
     'HttpAdapterResponse',
@@ -27,4 +32,5 @@ __all__ = (
     'MultiTenantAsgiAdapter',
     'SignatureVerificationError',
     'SignatureVerifierPort',
+    'sign_ed25519_request',
 )

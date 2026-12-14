@@ -179,6 +179,91 @@ func TestVerifyModuleAndWorkOrderEdgeCasesAndTrailingTokens(t *testing.T) {
 	}
 }
 
+func TestVerifyHandoffPacketAndGateSubmissionNegatives(t *testing.T) {
+	// Dishonest handoff packet (ready_for_formal_gate=true) must fail even with valid digest.
+	hpBody := map[string]any{
+		"format": formatHandoffPacket,
+		"maturity": map[string]any{
+			"ready_for_formal_gate":              true,
+			"formal_contract_gate_passed":        false,
+			"contract_issued":                    false,
+			"application_dependency_lock_passed": false,
+			"platform_integration_gate_passed":   false,
+			"deployment_qualified":               false,
+			"production_approved":                false,
+			"original_parents_open":              json.Number("8600"),
+			"r36_49_formal_status":               "not_executed",
+		},
+	}
+	hpDig, _ := canonicalDigest(hpBody)
+	hp := map[string]any{"handoff_packet_digest": hpDig}
+	for k, v := range hpBody {
+		hp[k] = v
+	}
+	if _, err := verifyHandoffPacket(hp); err == nil || !strings.Contains(err.Error(), "handoff-packet-maturity-flag-invalid:ready_for_formal_gate") {
+		t.Fatalf("expected dishonest handoff rejection, got: %v", err)
+	}
+
+	// Gate submission bundle with nonzero runtime_dependency_count must fail closed.
+	sha := "sha256:" + strings.Repeat("c", 64)
+	subBody := map[string]any{
+		"format":             formatGateSubmission,
+		"blueprint_revision": "r36",
+		"blueprint_digest":   sha,
+		"manifest_digest":    sha,
+		"dependency_lock_baseline": map[string]any{
+			"lock_baseline_digest":     sha,
+			"pyproject_sha256":         sha,
+			"lock_file_sha256":         sha,
+			"runtime_dependency_count": json.Number("1"),
+			"locked_wheel_count":       json.Number("9"),
+		},
+		"runtime_candidate_lock": map[string]any{
+			"runtime_lock_sha256":         sha,
+			"runtime_lock_summary_digest": sha,
+			"lock_status":                 "candidate_locked_pending_gate",
+		},
+		"external_target_env_handoff": nil,
+		"external_a2_docker_evidence": nil,
+		"signoff_checklist": map[string]any{
+			"c7_contract_artifact_gate": map[string]any{
+				"status":                    "pending_independent_signoff",
+				"formal_gate_passed":        false,
+				"contract_issued":           false,
+				"external_handoff_attached": false,
+				"explicit_blockers": []any{
+					"original_parents_open:8600",
+					"r36_new_architecture_requirements_unexecuted:49",
+					"target_environment_evidence_missing",
+				},
+			},
+			"application_dependency_lock_gate": map[string]any{
+				"status":                             "pending_independent_signoff",
+				"application_dependency_lock_passed": false,
+				"external_a2_docker_attached":        false,
+			},
+		},
+		"maturity": map[string]any{
+			"formal_contract_gate_passed":        false,
+			"contract_issued":                    false,
+			"application_dependency_lock_passed": false,
+			"platform_integration_gate_passed":   false,
+			"deployment_qualified":               false,
+			"production_approved":                false,
+			"original_parents_open":              json.Number("8600"),
+			"r36_49_formal_status":               "not_executed",
+		},
+	}
+	subDig, _ := canonicalDigest(subBody)
+	sub := map[string]any{"submission_bundle_digest": subDig}
+	for k, v := range subBody {
+		sub[k] = v
+	}
+	if _, err := verifyGateSubmissionBundle(sub); err == nil || !strings.Contains(err.Error(), "submission-bundle-unlocked-runtime-deps") {
+		t.Fatalf("expected unlocked runtime dep rejection, got: %v", err)
+	}
+}
+
 func TestSymlinkRejectedByCLI(t *testing.T) {
 	dir := t.TempDir()
 	realFile := filepath.Join(dir, "real.json")

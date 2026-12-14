@@ -1,5 +1,8 @@
 # 实施切片计划索引
 
+[CT675 正式 C7 `ContractArtifactGate` 与 `ApplicationDependencyLockGate` 独立审签提交包生成器与离线验真器（`veronica build-gate-submission`）](CT675_C7_AND_LOCK_GATE_SUBMISSION_BUNDLE.md)
+`accepted`（阶段 D→密码学绑定 C5/C6、A2 三平台候选锁与独立新加坡 Linux `arm64` D2 实机证据为防篡改审签提交包，并产出独立审签总清单，非正式 Gate 签发声明）。交付 `src/veronica/gate_submission_bundle.py`、`veronica build-gate-submission` CLI 与审签总清单（接入双版 CI 共 16 套集成），绑定新加坡 Linux `arm64` 实机证据生成审签包（`submission_bundle_digest = sha256:c2ae9448...`）双版同摘要并通过离线验真，独立首审 **`0/0/0`**（全仓零遗留 P3）。
+
 [CT674 独立新加坡 Linux `arm64` 目标环境（D2）全链实机取证与 Ubuntu 24.04 测试守卫修正](CT674_D2_LINUX_ARM64_EVIDENCE_AND_UBUNTU_GUARD.md)
 `accepted`（阶段 D/D2→归档阿里云新加坡独立 Linux `arm64` 主机实机全链取证与跨 OS 摘要逐字节一致证据，并修复 Ubuntu 24.04 系统预装 `python3-cryptography` 测试守卫，非正式 Gate 签发声明）。实机通过 5 套核心 **19/19**、全 15 套集成、无 `.git` 跨 OS 摘要一致、一键 `run-full-handoff`（回传本机离线验真通过）及 `Dockerfile.a2` 只读 `uvicorn`+Ed25519+`SIGKILL` 恢复，独立首审 **`0/0/0`**（全仓零遗留 P3）。
 

@@ -1,14 +1,17 @@
-"""Tamper-evident formal-Gate handoff packet builder & verifier (CT623).
+"""Tamper-evident formal-Gate handoff packet builder & verifier (CT623/CT624).
 
 Aggregates and cross-checks all local machine-verifiable readiness artifacts in a
 single deterministic JSON packet for independent Gate executors and repository owners:
   1. Approved toolchain lockfile audit (`tools/contract/requirements.lock`: runtime + wheels
-     64-hex SHA256 and licenses) and `pyproject.toml` zero unlocked runtime dependencies;
+     64-hex SHA256 and licenses) and `pyproject.toml` `[project]` zero unlocked runtime deps;
   2. Live C5 `ContractManifest` (`build_closure_manifest`) cross-checked against
      `plans/contract_foundation/R36_C6_C7_PREFLIGHT_BASELINE.md` (fail-closed on drift);
   3. 49 r36 new architecture requirement mappings (`parse_r36_49_requirements_map`);
   4. 5-service read-only container packaging contracts (`validate_container_packaging_contracts`);
-  5. Explicit remaining formal Gate blockers checklist and honest negative maturity flags.
+  5. Optional cryptographic attachment & anti-tamper re-verification of live
+     `veronica verify-target-env` and `veronica verify-container-stack` reports, including
+     cross-OS `observation_digest` equality and container `contract_digests` drift checks;
+  6. Explicit remaining formal Gate blockers checklist and honest negative maturity flags.
 
 Zero unlocked third-party dependencies, zero test-module/unittest imports.
 Honesty boundary: builds a submission/handoff packet only; does NOT constitute formal
@@ -22,6 +25,7 @@ import hashlib
 import json
 from pathlib import Path
 import re
+from typing import Optional
 
 from contract_closure_r36.closure_manifest import build_closure_manifest
 
@@ -31,14 +35,20 @@ from veronica import (
     PLATFORM_INTEGRATION_GATE_PASSED,
     PRODUCTION_APPROVED,
 )
-from veronica.container_verifier import validate_container_packaging_contracts
+from veronica.container_verifier import (
+    CONTAINER_STACK_FORMAT,
+    validate_container_packaging_contracts,
+)
 from veronica.evidence_harness import parse_r36_49_requirements_map
+from veronica.target_env_runner import TARGET_ENV_BUNDLE_FORMAT
 
 
 HANDOFF_PACKET_FORMAT = 'veronica-handoff-packet-v1'
 _HEX64_RE = re.compile(r'^[0-9a-f]{64}$')
 _BASELINE_MANIFEST_RE = re.compile(r'\|\s*`manifest_digest`\s*\|\s*`(sha256:[0-9a-f]{64})`\s*\|')
-_PYPROJECT_EMPTY_DEPS_RE = re.compile(r'(?m)^\s*dependencies\s*=\s*\[\s*\]\s*$')
+_SECTION_HEADER_RE = re.compile(r'^\s*\[([^\]]+)\]\s*(?:#.*)?$')
+_EMPTY_DEPS_ASSIGN_RE = re.compile(r'^\s*dependencies\s*=\s*\[\s*\]\s*(?:#.*)?$')
+_ANY_DEPS_ASSIGN_RE = re.compile(r'^\s*dependencies\s*=')
 
 _REQUIRED_NEGATIVE_MATURITY_FLAGS = (
     'ready_for_formal_gate',
@@ -49,6 +59,14 @@ _REQUIRED_NEGATIVE_MATURITY_FLAGS = (
     'deployment_qualified',
     'production_approved',
 )
+_REPORT_NEGATIVE_MATURITY_FLAGS = (
+    'formal_contract_gate_passed',
+    'application_dependency_lock_passed',
+    'platform_integration_gate_passed',
+    'deployment_qualified',
+    'production_approved',
+)
+_EXPECTED_STATEFUL_ROLES = ['bp01', 'bp03', 'bp02', 'bp04']
 
 
 def _canonical_digest(obj: dict) -> str:
@@ -74,7 +92,9 @@ def _audit_toolchain_lockfile(repo_root: Path) -> dict:
     rt_sha = runtime.get('sha256')
     if not isinstance(rt_sha, str) or not _HEX64_RE.match(rt_sha):
         raise ValueError('handoff-lockfile-invalid-runtime-sha256')
-    if not isinstance(runtime.get('name'), str) or not isinstance(runtime.get('version'), str):
+    rt_name = runtime.get('name')
+    rt_ver = runtime.get('version')
+    if not isinstance(rt_name, str) or not rt_name.strip() or not isinstance(rt_ver, str) or not rt_ver.strip():
         raise ValueError('handoff-lockfile-invalid-runtime-metadata')
 
     wheels = lock_data.get('wheels')
@@ -90,10 +110,10 @@ def _audit_toolchain_lockfile(repo_root: Path) -> dict:
         w_sha = item.get('sha256')
         w_lic = item.get('license')
         if (
-            not isinstance(w_name, str) or not w_name
-            or not isinstance(w_ver, str) or not w_ver
+            not isinstance(w_name, str) or not w_name.strip()
+            or not isinstance(w_ver, str) or not w_ver.strip()
             or not isinstance(w_sha, str) or not _HEX64_RE.match(w_sha)
-            or not isinstance(w_lic, str) or not w_lic
+            or not isinstance(w_lic, str) or not w_lic.strip()
         ):
             raise ValueError(f'handoff-lockfile-invalid-wheel-entry:{w_name}')
         wheel_summaries.append({
@@ -108,8 +128,8 @@ def _audit_toolchain_lockfile(repo_root: Path) -> dict:
         'lockfile_path': 'tools/contract/requirements.lock',
         'lockfile_sha256': 'sha256:' + hashlib.sha256(raw_bytes).hexdigest(),
         'runtime': {
-            'name': runtime['name'],
-            'version': runtime['version'],
+            'name': rt_name,
+            'version': rt_ver,
             'sha256': rt_sha,
         },
         'wheel_count': len(wheel_summaries),
@@ -117,12 +137,42 @@ def _audit_toolchain_lockfile(repo_root: Path) -> dict:
     }
 
 
+def _check_pyproject_project_deps_empty(text: str) -> bool:
+    try:
+        import tomllib  # Python >= 3.11 stdlib
+    except ImportError:
+        tomllib = None
+
+    if tomllib is not None:
+        try:
+            parsed = tomllib.loads(text)
+        except Exception:
+            return False
+        project = parsed.get('project')
+        return isinstance(project, dict) and project.get('dependencies') == []
+
+    # Section-scoped fallback for Python 3.9/3.10
+    current_section = None
+    found_empty_in_project = False
+    for line in text.splitlines():
+        header = _SECTION_HEADER_RE.match(line)
+        if header is not None:
+            current_section = header.group(1).strip()
+            continue
+        if current_section == 'project' and _ANY_DEPS_ASSIGN_RE.match(line):
+            if _EMPTY_DEPS_ASSIGN_RE.match(line):
+                found_empty_in_project = True
+            else:
+                return False
+    return found_empty_in_project
+
+
 def _audit_pyproject_zero_runtime_deps(repo_root: Path) -> dict:
     pyproject_path = repo_root / 'pyproject.toml'
     if not pyproject_path.is_file():
         raise ValueError('handoff-missing-pyproject')
     text = pyproject_path.read_text(encoding='utf-8')
-    if not _PYPROJECT_EMPTY_DEPS_RE.search(text):
+    if not _check_pyproject_project_deps_empty(text):
         raise ValueError('handoff-pyproject-unlocked-dependencies')
     return {
         'pyproject_path': 'pyproject.toml',
@@ -143,7 +193,94 @@ def _extract_baseline_manifest_digest(repo_root: Path) -> str:
     return match.group(1)
 
 
-def build_handoff_packet(repo_root: Path) -> dict:
+def _validate_target_env_report(report: dict) -> dict:
+    if not isinstance(report, dict) or report.get('format') != TARGET_ENV_BUNDLE_FORMAT:
+        raise ValueError('handoff-target-env-report-format-invalid')
+    if report.get('all_checks_passed') is not True:
+        raise ValueError('handoff-target-env-report-not-passed')
+
+    claimed_det = report.get('deterministic_evidence_digest')
+    claimed_full = report.get('target_evidence_bundle_digest')
+    if not isinstance(claimed_det, str) or not isinstance(claimed_full, str):
+        raise ValueError('handoff-target-env-report-digest-missing')
+
+    det_body = {
+        k: v for k, v in report.items()
+        if k not in ('host_environment', 'deterministic_evidence_digest', 'target_evidence_bundle_digest')
+    }
+    if _canonical_digest(det_body) != claimed_det:
+        raise ValueError('handoff-target-env-report-deterministic-digest-tampered')
+
+    full_body = {k: v for k, v in report.items() if k != 'target_evidence_bundle_digest'}
+    if _canonical_digest(full_body) != claimed_full:
+        raise ValueError('handoff-target-env-report-bundle-digest-tampered')
+
+    maturity = report.get('maturity')
+    if not isinstance(maturity, dict) or any(maturity.get(k) is not False for k in _REPORT_NEGATIVE_MATURITY_FLAGS):
+        raise ValueError('handoff-target-env-report-maturity-invalid')
+
+    mp = report.get('multiprocess_topology')
+    if not isinstance(mp, dict):
+        raise ValueError('handoff-target-env-report-missing-multiprocess')
+    obs_digest = mp.get('observation_digest')
+    if not isinstance(obs_digest, str) or not obs_digest.startswith('sha256:'):
+        raise ValueError('handoff-target-env-report-observation-digest-invalid')
+
+    return {
+        'target_evidence_bundle_digest': claimed_full,
+        'deterministic_evidence_digest': claimed_det,
+        'observation_digest': obs_digest,
+        'host_environment': dict(report.get('host_environment') or {}),
+        'targets_verified': list(mp.get('targets_verified') or []),
+        'total_sqlite_stores': int(mp.get('total_sqlite_stores', 0)),
+    }
+
+
+def _validate_container_stack_report(report: dict, expected_contract_digests: dict) -> dict:
+    if not isinstance(report, dict) or report.get('format') != CONTAINER_STACK_FORMAT:
+        raise ValueError('handoff-container-report-format-invalid')
+    if report.get('mode') != 'live_5_containers' or report.get('verified') is not True:
+        raise ValueError('handoff-container-report-not-live-verified')
+    if report.get('stateful_containers_sigkill_recovery_verified') != _EXPECTED_STATEFUL_ROLES:
+        raise ValueError('handoff-container-report-sigkill-coverage-incomplete')
+    if report.get('gateway_read_only_rootfs_verified') is not True:
+        raise ValueError('handoff-container-report-readonly-not-verified')
+
+    claimed = report.get('container_stack_digest')
+    if not isinstance(claimed, str) or not claimed.startswith('sha256:'):
+        raise ValueError('handoff-container-report-digest-missing')
+    body = {k: v for k, v in report.items() if k != 'container_stack_digest'}
+    if _canonical_digest(body) != claimed:
+        raise ValueError('handoff-container-report-tampered')
+
+    if report.get('contract_digests') != expected_contract_digests:
+        raise ValueError('handoff-container-report-contract-drift')
+
+    maturity = report.get('maturity')
+    if not isinstance(maturity, dict) or any(maturity.get(k) is not False for k in _REPORT_NEGATIVE_MATURITY_FLAGS):
+        raise ValueError('handoff-container-report-maturity-invalid')
+
+    obs_digest = report.get('observation_digest')
+    if not isinstance(obs_digest, str) or not obs_digest.startswith('sha256:'):
+        raise ValueError('handoff-container-report-observation-digest-invalid')
+
+    return {
+        'container_stack_digest': claimed,
+        'observation_digest': obs_digest,
+        'services_verified': list(report.get('services_verified') or []),
+        'stateful_containers_sigkill_recovery_verified': list(
+            report.get('stateful_containers_sigkill_recovery_verified') or []
+        ),
+        'gateway_read_only_rootfs_verified': True,
+    }
+
+
+def build_handoff_packet(
+    repo_root: Path,
+    *,
+    target_env_report: Optional[dict] = None,
+    container_stack_report: Optional[dict] = None,
+) -> dict:
     """Build a deterministic, tamper-evident handoff packet for formal Gate executors."""
     root = Path(repo_root).resolve()
 
@@ -160,6 +297,25 @@ def build_handoff_packet(repo_root: Path) -> dict:
 
     req_map = parse_r36_49_requirements_map(root)
     container_contracts = validate_container_packaging_contracts(root)
+
+    attached_runtime_evidence: dict = {
+        'target_env': None,
+        'container_stack': None,
+        'cross_report_observation_digest_matched': None,
+    }
+    if target_env_report is not None:
+        attached_runtime_evidence['target_env'] = _validate_target_env_report(target_env_report)
+    if container_stack_report is not None:
+        attached_runtime_evidence['container_stack'] = _validate_container_stack_report(
+            container_stack_report,
+            container_contracts['contract_digests'],
+        )
+    if attached_runtime_evidence['target_env'] is not None and attached_runtime_evidence['container_stack'] is not None:
+        te_obs = attached_runtime_evidence['target_env']['observation_digest']
+        cs_obs = attached_runtime_evidence['container_stack']['observation_digest']
+        if te_obs != cs_obs:
+            raise ValueError(f'handoff-cross-report-observation-digest-mismatch:target_env={te_obs}:container={cs_obs}')
+        attached_runtime_evidence['cross_report_observation_digest_matched'] = True
 
     maturity = {
         'ready_for_formal_gate': False,
@@ -202,6 +358,7 @@ def build_handoff_packet(repo_root: Path) -> dict:
             'contract_digests': container_contracts['contract_digests'],
             'container_stack_digest': container_contracts['container_stack_digest'],
         },
+        'attached_runtime_evidence': attached_runtime_evidence,
         'remaining_formal_gates': [
             {
                 'gate': 'C7_ContractArtifactGate',

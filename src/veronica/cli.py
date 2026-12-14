@@ -209,6 +209,18 @@ def main(argv=None) -> int:
     )
     p_hp.add_argument('--output', type=Path, default=None, help='Optional file path to write the JSON handoff packet')
     p_hp.add_argument(
+        '--target-env-report',
+        type=Path,
+        default=None,
+        help='Optional JSON report produced by veronica verify-target-env to cryptographically bind',
+    )
+    p_hp.add_argument(
+        '--container-stack-report',
+        type=Path,
+        default=None,
+        help='Optional live JSON report produced by veronica verify-container-stack to cryptographically bind',
+    )
+    p_hp.add_argument(
         '--verify-file',
         type=Path,
         default=None,
@@ -337,11 +349,31 @@ def main(argv=None) -> int:
 
     if args.command == 'build-handoff-packet':
         if args.verify_file is not None:
+            if (
+                args.output is not None
+                or args.target_env_report is not None
+                or args.container_stack_report is not None
+            ):
+                raise ValueError('verify-file-cannot-combine-with-build-options')
             packet = json.loads(args.verify_file.read_text(encoding='utf-8'))
             verification = verify_handoff_packet(packet)
             print(json.dumps(verification, indent=2, sort_keys=True, ensure_ascii=False))
             return 0
-        packet = build_handoff_packet(args.repo_root)
+        target_env_report = (
+            json.loads(args.target_env_report.read_text(encoding='utf-8'))
+            if args.target_env_report is not None
+            else None
+        )
+        container_stack_report = (
+            json.loads(args.container_stack_report.read_text(encoding='utf-8'))
+            if args.container_stack_report is not None
+            else None
+        )
+        packet = build_handoff_packet(
+            args.repo_root,
+            target_env_report=target_env_report,
+            container_stack_report=container_stack_report,
+        )
         encoded = json.dumps(packet, indent=2, sort_keys=True, ensure_ascii=False)
         if args.output is not None:
             args.output.parent.mkdir(parents=True, exist_ok=True)

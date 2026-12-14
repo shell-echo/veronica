@@ -1,5 +1,8 @@
 # C2/C3当前收口路径
 
+[CT669 隔离 A2 离线运行时环境构建器（`tools/runtime/setup_a2.py`）与三平台 SHA256 验签安装实证](../CT669_A2_ISOLATED_RUNTIME_VENV_SETUP.md)
+`accepted`（阶段 AP00/方案 A2→新增纯 stdlib 隔离环境构建器 `tools/runtime/setup_a2.py` 与 `.gitignore`，零 pip 解析器按 SHA256 验签安装 13 个锁定 wheel，非正式 Gate 声明）。在已合入 `main`（`ec449070`）的 CT668 基础上实现 `tools/runtime/setup_a2.py`（先验锁再仅从 `https://files.pythonhosted.org/` 校验体积+SHA256 下载，使用 `--without-pip` + 核准 `installer-1.0.1` 离线安装至 `tools/runtime/.venv`，支持 `--verify-only`），本机 `darwin/arm64` + CPython `3.13.16` 实跑全部 **13/13** wheel 安装与 `uvicorn 0.56.0`/`starlette 1.10.0`/`httpx 0.29.0`/`cryptography 51.0.1` Ed25519 冒烟全绿；独立首审 **P1=0, P2=0, P3=3**（3 项低风险 P3 记入 CT670 一并闭环）。
+
 [CT668 CI 接入依赖锁基线与 ASGI 隔离层测试及全 14 套集成 / 5 套核心双版全量回归封板](../CT668_CI_LOCK_BASELINE_AND_FULL_REGRESSION.md)
 `accepted`（阶段 D/AP00/方案 A2→CI 双版流水线接入依赖锁基线预检、A2 三平台候选锁与 ASGI 隔离层测试并完成双版全量回归零 P3 封板，非正式 Gate 声明）。在已合入 `main`（`b2eeb867`）的 CT667 基础上更新 `.github/workflows/veronica-ci.yml`，纳入 `tests.integration.test_dependency_lock_verifier`、`tests.integration.test_asgi_adapter` 与 `veronica verify-lock-baseline --runtime-lock tools/runtime/requirements.a2.lock.json`（CI 安全不强制 `--require-artifacts`），并完成 Apple CPython `3.9.6` & CPython `3.13.16` 双版全量回归（5 套核心 **19/19 OK** + 全 14 套集成 **58/58 OK** + `verify-reproducible` `file_count = 467` 跨版本摘要逐字节一致 + `verify-lock-baseline --require-artifacts --runtime-lock` 跨版本摘要逐字节一致）；独立首审 **`0/0/0`**（全仓零遗留 P3）。
 

@@ -1,6 +1,6 @@
 # CT677 受治理 Agent LLM 执行引擎（Grant/预算门控 + 独立三库落盘 + 防篡改审计快照）
 
-- **状态**：`in_progress`
+- **状态**：`accepted`
 - **阶段**：阶段 AP00 / 方向 2（真实 LLM Provider 与受治理 Agent 业务闭环第二步：将 `LlmProviderPort` 接入独立三库 Grant 鉴权、调用前预算阻断、调用后不可变用量账务与防篡改审计；非正式 Gate 声明）
 - **基线**：`a0bd9dc0`（`main`，CT676 已合入，全仓零遗留 P3）
 - **分支**：`codex/ct677-governed-agent-llm-execution-engine`
@@ -44,4 +44,13 @@
 
 ## 偏差与剩余风险
 
-- 待执行与独立审查后如实记录。
+- **验证记录**：
+  - Apple CPython `3.9.6` & `mise` CPython `3.13.16` 双版执行 `tests.integration.test_governed_agent_runner` 均为 **2/2 OK**（覆盖 `DeterministicStubLlmAdapter`、环回真实 HTTP `OpenAICompatibleHttpAdapter`、跨租户/跨主体/越权模型/单次上限/超预算前置阻断且零上游调用、冷启持久累计、吊销 Grant、上游 `503` 失败溯源与离线审计快照篡改拦截）。
+  - `git diff --check` 零错误，`src/veronica/` 零 `unittest`/`pytest`/`test_` 导入，`.github/workflows/veronica-ci.yml` 已纳入第 18 套集成测试。
+  - 未参与修改的独立只读审查者（`CT677 Independent Reviewer`）审查精确候选 commit `a66a7a8a03a4ddb38a24d14d263ac1844f5f22eb`，结论 **APPROVE（`P1=0, P2=0, P3=4`）**。
+- **剩余低风险 P3（统一转入 CT678 闭环清零）**：
+  1. `execute_turn` 校验自定义 duck-typed `LlmProviderPort.complete()` 返回值类型（`LlmCompletionResponse` / `LlmUsageRecord`）。
+  2. `issue_grant(allowed_models=...)` 显式拒绝裸 `str`/`bytes` 以防误拆分为单字符模型名。
+  3. `_next_turn_id` 同时读取 `agent_turn_log` 与 `llm_usage_ledger` 最大序号，避免极端半途崩溃后 `turn_id` 冲突。
+  4. 移除未使用的 `Optional` 导入并在 `__init__` 打开三库失败时清理已打开连接。
+- **成熟度诚实边界**：本切片仅交付 AP00 受治理 Agent LLM 执行引擎与双版集成测试，不构成正式 `ContractArtifactGate`、`ApplicationDependencyLockGate`、`PlatformIntegrationGate` 或 `ProductionApproval` 签发。

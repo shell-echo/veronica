@@ -1,5 +1,8 @@
 # 实施切片计划索引
 
+[CT640 CT639 P3-1 清零与全 31 包同版本 C5/C6/C7 零漂移核准工具链复验](CT640_P3_CLOSURE_AND_C6_C7_REVERIFY.md)
+`accepted`（阶段 D/AP00→低风险 P3 清零与全 31 包同版本 C5/C6/C7 核准工具链零漂移复验，非正式 Gate 声明）。关闭 CT639 P3-1 补齐 `--verify-file` + `--multitenant-container-report` 互斥及 7 项细粒度负向 `subTest`，并以核准锁定工具链复验全 31 包 C5/C6/C7 零漂移全绿基线（31/31 `passed`、`manifest_digest = sha256:5f8fe471...` 零漂移）；双版 Python 10/10 全绿，独立首审 **`0/0/0`**。
+
 [CT639 移交证据包多租户容器实跑绑定（`--multitenant-container-report`）、三报告跨 OS 实跑链与 CT638 P3 清零](CT639_HANDOFF_MT_CONTAINER_BINDING_AND_P3_CLOSURE.md)
 `accepted`（阶段 D/AP00→移交包三报告密码学绑定、CI 全链路升级与低风险 P3 清零，非正式 Gate 声明）。关闭 CT638 全部 2 项 P3，将多租户只读容器契约与实跑报告绑定进 `veronica build-handoff-packet` 与 CI 全链路，本机 macOS + Docker `29.9.2` 37 秒实跑三报告全链验真通过（`handoff_packet_digest = sha256:7aedcbb1...`）；双版 Python 10/10 全绿，独立首审 **P1=0, P2=0, P3=1**。
 

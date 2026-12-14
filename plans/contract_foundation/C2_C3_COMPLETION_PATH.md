@@ -1,5 +1,8 @@
 # C2/C3当前收口路径
 
+[CT640 CT639 P3-1 清零与全 31 包同版本 C5/C6/C7 零漂移核准工具链复验](../CT640_P3_CLOSURE_AND_C6_C7_REVERIFY.md)
+`accepted`（阶段 D/AP00→低风险 P3 清零与全 31 包同版本 C5/C6/C7 核准工具链零漂移复验，非正式 Gate 声明）。在已合入 `main`（`54945ec2`）的 CT639 基础上关闭唯一遗留 P3-1（`test_handoff_packet.py` 补齐 `--verify-file` + `--multitenant-container-report` CLI 互斥及 `sigkill`/`auth_and_isolation`/`maturity`/`2.0`/`True` 共 7 项细粒度负向 `subTest`），并使用仓库核准锁定工具链 `tools/contract/.venv/bin/python` 复跑全部 **31 个 `r36_canonical` 包** `veronica verify-gate-preflight --max-workers 8`（`4m16s`，退出码 `0`，31/31 `passed` / 0 失败 / 0 阻塞，`manifest_digest = sha256:5f8fe471...` 与 `R36_C6_C7_PREFLIGHT_BASELINE.md` 逐字节零漂移）；双版 Python 10/10 全绿，独立首审 **`0/0/0`**（全仓零遗留 P3）。
+
 [CT639 移交证据包多租户容器实跑绑定（`--multitenant-container-report`）、三报告跨 OS 实跑链与 CT638 P3 清零](../CT639_HANDOFF_MT_CONTAINER_BINDING_AND_P3_CLOSURE.md)
 `accepted`（阶段 D/AP00→移交包三报告密码学绑定、CI 全链路升级与低风险 P3 清零，非正式 Gate 声明）。在已合入 `main`（`c05cc6b9`）的 CT638 基础上关闭 CT638 全部 2 项 P3（`verify_multitenant_container` 增加前置 `docker compose version` 预检及 `up` 带 `stderr` 诊断，`test_container_verifier.py` 补齐全部 5 项负向成熟度标志与 `8600`/`not_executed` 对称断言）；在 `handoff_packet.py` 静态证据区纳入 `multitenant_container_contracts` 并新增 `_validate_multitenant_container_report` 与 CLI `--multitenant-container-report`（与 `--verify-file` 互斥），将三报告绑定全链路接入 `.github/workflows/veronica-ci.yml` `container-stack` 任务；本机 macOS + Docker `29.9.2` 37 秒端到端实跑三报告全链路通过（`cross_report_observation_digest_matched = True`，`multitenant_total_sqlite_stores = 68`，`handoff_packet_digest = sha256:7aedcbb1...`）；双版 Python 10/10 全绿，独立首审 **P1=0, P2=0, P3=1**。
 

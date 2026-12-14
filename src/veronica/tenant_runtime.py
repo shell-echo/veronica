@@ -353,16 +353,20 @@ class MultiTenantPlatformRuntime:
             caller_tenant_id, caller_principal_id, target_tenant_id, work_order_id, create=False,
         )
         wo_dir = self._wo_dir(rt.tenant_identity, rt.work_order_identity)
-        meta = _read_and_verify_owner_metadata(wo_dir, rt.tenant_identity, rt.work_order_identity)
-        obs_body = rt.derive_work_order_observation()
+        expected_stores = set(FirstLoopPlatformRuntime.STORE_FILES)
+        with rt._lock:
+            meta = _read_and_verify_owner_metadata(wo_dir, rt.tenant_identity, rt.work_order_identity)
+            if meta['principal_id'] != rt.principal_identity:
+                raise WorkOrderMetadataCorruptedError('workorder-owner-principal-drift')
+            obs_body = rt.derive_work_order_observation()
 
-        store_digests: Dict[str, str] = {}
-        for db_path in sorted(wo_dir.glob('*.sqlite'), key=lambda p: p.name):
-            if db_path.is_symlink() or not db_path.is_file():
-                raise WorkOrderMetadataCorruptedError(f'workorder-store-invalid-entry:{db_path.name}')
-            store_digests[db_path.name] = 'sha256:' + hashlib.sha256(db_path.read_bytes()).hexdigest()
-        if len(store_digests) != 17:
-            raise WorkOrderMetadataCorruptedError(f'workorder-store-count-invalid:{len(store_digests)}')
+            store_digests: Dict[str, str] = {}
+            for db_path in sorted(wo_dir.glob('*.sqlite'), key=lambda p: p.name):
+                if db_path.is_symlink() or not db_path.is_file():
+                    raise WorkOrderMetadataCorruptedError(f'workorder-store-invalid-entry:{db_path.name}')
+                store_digests[db_path.name] = 'sha256:' + hashlib.sha256(db_path.read_bytes()).hexdigest()
+            if set(store_digests.keys()) != expected_stores:
+                raise WorkOrderMetadataCorruptedError(f'workorder-store-set-invalid:{len(store_digests)}')
 
         body = {
             'format': WORKORDER_AUDIT_SNAPSHOT_FORMAT,
@@ -1238,29 +1242,39 @@ def verify_audit_snapshot(snapshot: dict) -> dict:
     """Fail-closed offline anti-tamper & honesty verifier for a work-order audit snapshot."""
     if not isinstance(snapshot, dict) or snapshot.get('format') != WORKORDER_AUDIT_SNAPSHOT_FORMAT:
         raise ValueError('audit-snapshot-format-invalid')
-    for field in ('tenant_id', 'principal_id', 'work_order_id'):
-        _validate_identifier(snapshot.get(field), field)
-    if not _is_valid_sha256_digest(snapshot.get('owner_digest')):
+    t_id = _validate_identifier(snapshot.get('tenant_id'), 'tenant_id')
+    p_id = _validate_identifier(snapshot.get('principal_id'), 'principal_id')
+    wo_id = _validate_identifier(snapshot.get('work_order_id'), 'work_order_id')
+
+    expected_owner_digest = _canonical_digest({
+        'format': 'veronica-workorder-owner-v1',
+        'tenant_id': t_id,
+        'principal_id': p_id,
+        'work_order_id': wo_id,
+    })
+    if not _is_valid_sha256_digest(snapshot.get('owner_digest')) or snapshot.get('owner_digest') != expected_owner_digest:
         raise ValueError('audit-snapshot-owner-digest-invalid')
     if not _is_valid_sha256_digest(snapshot.get('observation_digest')):
         raise ValueError('audit-snapshot-observation-digest-invalid')
 
+    expected_stores = set(FirstLoopPlatformRuntime.STORE_FILES)
     stores = snapshot.get('sqlite_store_digests')
     if (
         not isinstance(stores, dict)
-        or len(stores) != 17
+        or set(stores.keys()) != expected_stores
         or type(snapshot.get('sqlite_store_count')) is not int
-        or snapshot.get('sqlite_store_count') != 17
+        or snapshot.get('sqlite_store_count') != len(expected_stores)
     ):
         raise ValueError('audit-snapshot-sqlite-stores-invalid')
-    for name, digest in stores.items():
-        if not isinstance(name, str) or not name.endswith('.sqlite') or not _is_valid_sha256_digest(digest):
+    for digest in stores.values():
+        if not _is_valid_sha256_digest(digest):
             raise ValueError('audit-snapshot-sqlite-stores-invalid')
 
     maturity = snapshot.get('maturity')
     if (
         not isinstance(maturity, dict)
         or any(maturity.get(k) is not False for k in _NEGATIVE_MATURITY_FLAGS)
+        or type(maturity.get('original_parents_open')) is not int
         or maturity.get('original_parents_open') != 8600
         or maturity.get('r36_49_formal_status') != 'not_executed'
     ):
@@ -1277,7 +1291,7 @@ def verify_audit_snapshot(snapshot: dict) -> dict:
         'format': WORKORDER_AUDIT_SNAPSHOT_FORMAT,
         'verified': True,
         'audit_snapshot_digest': claimed,
-        'tenant_id': snapshot['tenant_id'],
-        'work_order_id': snapshot['work_order_id'],
-        'sqlite_store_count': 17,
+        'tenant_id': t_id,
+        'work_order_id': wo_id,
+        'sqlite_store_count': len(expected_stores),
     }

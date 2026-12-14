@@ -24,6 +24,7 @@ from veronica.reproducible_check import verify_reproducible_without_git
 from veronica.target_env_runner import collect_target_env_acceptance_bundle
 from veronica.tenant_runtime import (
     serve_multitenant_http,
+    verify_audit_snapshot,
     verify_multitenant_fault_isolation,
     verify_multitenant_isolation,
     verify_multitenant_secret_rotation,
@@ -194,6 +195,12 @@ def main(argv=None) -> int:
     p_vmtf.add_argument('--data-dir', type=Path, required=True, help='Empty directory for isolated multi-tenant stores')
     p_vmtf.add_argument('--python', dest='python_executable', default=None, help='Optional Python interpreter')
     p_vmtf.add_argument('--output', type=Path, default=None, help='Optional JSON report output path')
+
+    p_vas = sub.add_parser(
+        'verify-audit-snapshot',
+        help='Verify an exported per-work-order tamper-evident audit snapshot JSON file offline',
+    )
+    p_vas.add_argument('--file', dest='snapshot_file', type=Path, required=True, help='Path to serialized audit snapshot JSON')
 
     p_te = sub.add_parser(
         'verify-target-env',
@@ -441,6 +448,12 @@ def main(argv=None) -> int:
             args.output.parent.mkdir(parents=True, exist_ok=True)
             args.output.write_text(encoded + '\n', encoding='utf-8')
         print(encoded)
+        return 0
+
+    if args.command == 'verify-audit-snapshot':
+        snapshot = json.loads(args.snapshot_file.read_text(encoding='utf-8'))
+        verification = verify_audit_snapshot(snapshot)
+        print(json.dumps(verification, indent=2, sort_keys=True, ensure_ascii=False))
         return 0
 
     if args.command == 'verify-target-env':

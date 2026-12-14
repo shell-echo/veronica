@@ -71,6 +71,10 @@ PYTHONPATH=src:spec/contract/source_inputs python3 -B -m veronica.cli build-hand
   --output /tmp/veronica-handoff-packet.json
 PYTHONPATH=src:spec/contract/source_inputs python3 -B -m veronica.cli build-handoff-packet \
   --verify-file /tmp/veronica-handoff-packet.json
+
+# 或单条一键执行完整三报告采集 + 绑定 + 防篡改验真（可追加 --skip-docker 仅跑宿主 4 层模式）
+PYTHONPATH=src:spec/contract/source_inputs python3 -B -m veronica.cli run-full-handoff \
+  --work-dir /tmp/veronica-full-handoff-work
 ```
 
 ## 5. 5 进程按 Owner 物理分库拓扑与容器编排

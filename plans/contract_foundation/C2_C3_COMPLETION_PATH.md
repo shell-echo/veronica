@@ -1,5 +1,8 @@
 # C2/C3当前收口路径
 
+[CT646 端到端移交包一键采集 CLI（`veronica run-full-handoff`）、实机跨 OS 全链验证与 CT645 P3 清零](../CT646_RUN_FULL_HANDOFF_CLI_AND_P3_CLOSURE.md)
+`accepted`（阶段 D/AP00→正式 Gate 移交证据一键流水线化与低风险 P3 清零，非正式 Gate 声明）。在已合入 `main`（`5f051c17`）的 CT645 基础上关闭 CT645 全部 2 项 P3（`_RoleMetrics` 改为实时落盘库数回调、`test_multiprocess_topology.py` 补齐后端 `bp03` 未签名 `401`/健康与降级 `latency_ms >= 0`/全部 5 项负向成熟度标志）；新增 `run_full_handoff_pipeline` 与 `veronica run-full-handoff` CLI（严格 `work_dir` 隔离校验、一键串联 `verify-target-env` + 实时 5 容器 + 实时多租户容器 → 三报告绑定 `build-handoff-packet` → `verify_handoff_packet`，支持 `--skip-docker`），本机 macOS + Docker `29.9.2` 一键实跑全绿（`mode = full_cross_os`、`cross_report_observation_digest_matched = true`、`handoff_packet_digest = sha256:9c942a41...`）；双版 Python 14/14 全绿，独立首审 **P1=0, P2=0, P3=2**。
+
 [CT645 5 进程拓扑各角色 `/metrics` 与 `gateway` 聚合降级观测（`GET /v1/topology/metrics`）](../CT645_MULTIPROCESS_TOPOLOGY_METRICS.md)
 `accepted`（阶段 AP00→多进程拓扑可观测性与单角色故障降级透明暴露，非正式 Gate 声明）。在已合入 `main`（`233613b0`）的 CT644 基础上为 5 进程按 owner 物理分库拓扑新增线程安全 `_RoleMetrics`、各角色 HMAC 保护只读 `GET /metrics` 与 `gateway` 聚合 `GET /v1/topology/metrics`（逐一签名探测 4 后端并测算 `latency_ms`，全部健康返回 HTTP `200` / `status: ok`，单角色 `SIGKILL` 后返回 HTTP `503` / `status: degraded` 并显式列出 `degraded_roles` 与 `healthy_roles`）；双版 Python 10/10 全绿，独立首审 **P1=0, P2=0, P3=2**。
 

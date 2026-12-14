@@ -40,12 +40,18 @@ from veronica.container_verifier import (
     MULTITENANT_CONTAINER_FORMAT,
     validate_container_packaging_contracts,
     validate_multitenant_container_contracts,
+    verify_container_stack,
+    verify_multitenant_container,
 )
 from veronica.evidence_harness import parse_r36_49_requirements_map
-from veronica.target_env_runner import TARGET_ENV_BUNDLE_FORMAT
+from veronica.target_env_runner import (
+    TARGET_ENV_BUNDLE_FORMAT,
+    collect_target_env_acceptance_bundle,
+)
 
 
 HANDOFF_PACKET_FORMAT = 'veronica-handoff-packet-v1'
+FULL_HANDOFF_RUN_FORMAT = 'veronica-full-handoff-run-v1'
 _HEX64_RE = re.compile(r'^[0-9a-f]{64}\Z')
 _BASELINE_MANIFEST_RE = re.compile(r'\|\s*`manifest_digest`\s*\|\s*`(sha256:[0-9a-f]{64})`\s*\|')
 _TABLE_HEADER_RE = re.compile(r'^\s*\[([^\[\]]+)\]\s*(?:#.*)?$')
@@ -511,4 +517,75 @@ def verify_handoff_packet(packet: dict) -> dict:
         'verified': True,
         'format': HANDOFF_PACKET_FORMAT,
         'handoff_packet_digest': claimed,
+    }
+
+
+def run_full_handoff_pipeline(
+    repo_root: Path,
+    work_dir: Path,
+    *,
+    python_executable: Optional[str] = None,
+    skip_docker: bool = False,
+) -> dict:
+    """One-shot turnkey pipeline: target-env + optional live Docker stacks -> bound handoff packet -> verify."""
+    root = Path(repo_root).resolve()
+    raw_work = Path(work_dir)
+    if raw_work.is_symlink() and not raw_work.exists():
+        raise ValueError('full-handoff-work-dir-broken-symlink')
+    resolved_work = raw_work.resolve()
+    try:
+        resolved_work.relative_to(root)
+        inside_repo = True
+    except ValueError:
+        inside_repo = False
+    if inside_repo:
+        raise ValueError('full-handoff-work-dir-inside-repo')
+    if resolved_work.exists():
+        if not resolved_work.is_dir():
+            raise ValueError('full-handoff-work-dir-not-directory')
+        if any(resolved_work.iterdir()):
+            raise ValueError('full-handoff-work-dir-not-empty')
+    resolved_work.mkdir(parents=True, exist_ok=True)
+
+    te_work = resolved_work / 'target_env_work'
+    te_report = collect_target_env_acceptance_bundle(root, te_work, python_executable=python_executable)
+    te_path = resolved_work / 'target_env_report.json'
+    te_path.write_text(json.dumps(te_report, indent=2, sort_keys=True, ensure_ascii=False) + '\n', encoding='utf-8')
+
+    cs_report = None
+    mt_report = None
+    cs_path = None
+    mt_path = None
+    if not skip_docker:
+        cs_report = verify_container_stack(root)
+        cs_path = resolved_work / 'container_stack_report.json'
+        cs_path.write_text(json.dumps(cs_report, indent=2, sort_keys=True, ensure_ascii=False) + '\n', encoding='utf-8')
+
+        mt_report = verify_multitenant_container(root)
+        mt_path = resolved_work / 'multitenant_container_report.json'
+        mt_path.write_text(json.dumps(mt_report, indent=2, sort_keys=True, ensure_ascii=False) + '\n', encoding='utf-8')
+
+    packet = build_handoff_packet(
+        root,
+        target_env_report=te_report,
+        container_stack_report=cs_report,
+        multitenant_container_report=mt_report,
+    )
+    packet_path = resolved_work / 'handoff_packet.json'
+    packet_path.write_text(json.dumps(packet, indent=2, sort_keys=True, ensure_ascii=False) + '\n', encoding='utf-8')
+    verification = verify_handoff_packet(packet)
+
+    return {
+        'format': FULL_HANDOFF_RUN_FORMAT,
+        'verified': bool(verification['verified']),
+        'mode': 'host_only' if skip_docker else 'full_cross_os',
+        'handoff_packet_digest': packet['handoff_packet_digest'],
+        'cross_report_observation_digest_matched': packet['attached_runtime_evidence']['cross_report_observation_digest_matched'],
+        'artifacts': {
+            'target_env_report': str(te_path),
+            'container_stack_report': str(cs_path) if cs_path is not None else None,
+            'multitenant_container_report': str(mt_path) if mt_path is not None else None,
+            'handoff_packet': str(packet_path),
+        },
+        'maturity': dict(packet['maturity']),
     }

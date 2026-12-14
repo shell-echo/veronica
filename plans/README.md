@@ -1,5 +1,8 @@
 # 实施切片计划索引
 
+[CT646 端到端移交包一键采集 CLI（`veronica run-full-handoff`）、实机跨 OS 全链验证与 CT645 P3 清零](CT646_RUN_FULL_HANDOFF_CLI_AND_P3_CLOSURE.md)
+`accepted`（阶段 D/AP00→正式 Gate 移交证据一键流水线化与低风险 P3 清零，非正式 Gate 声明）。关闭 CT645 全部 2 项 P3，交付 `veronica run-full-handoff` 一键采集/验真流水线并在本机 macOS + Docker `29.9.2` 实跑全链验真通过（`mode = full_cross_os`、`handoff_packet_digest = sha256:9c942a41...`）；双版 Python 14/14 全绿，独立首审 **P1=0, P2=0, P3=2**。
+
 [CT645 5 进程拓扑各角色 `/metrics` 与 `gateway` 聚合降级观测（`GET /v1/topology/metrics`）](CT645_MULTIPROCESS_TOPOLOGY_METRICS.md)
 `accepted`（阶段 AP00→多进程拓扑可观测性与单角色故障降级透明暴露，非正式 Gate 声明）。为 5 进程拓扑新增各角色 HMAC 保护 `GET /metrics` 与 `gateway` 聚合 `GET /v1/topology/metrics`，实证全健康 `200` 与单角色 `SIGKILL` 期间 `503` 明确暴露 `degraded_roles`；双版 Python 10/10 全绿，独立首审 **P1=0, P2=0, P3=2**。
 

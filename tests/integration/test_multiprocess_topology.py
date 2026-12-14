@@ -300,9 +300,11 @@ class MultiprocessOwnerTopologyTest(unittest.TestCase):
                 for role in ('bp03', 'bp02', 'bp01', 'bp04', 'gateway'):
                     _wait_role_health(urls[role], procs[role], role)
 
-                # 1. Unsigned /v1/topology/metrics rejected 401
+                # 1. Unsigned /v1/topology/metrics (gateway) and /metrics (backend bp03) rejected 401 (CT645 P3-1)
                 st_unauth, _ = _plain_http_json('GET', f"{urls['gateway']}/v1/topology/metrics")
+                st_unauth_bp03, _ = _plain_http_json('GET', f"{urls['bp03']}/metrics")
                 self.assertEqual(st_unauth, 401)
+                self.assertEqual(st_unauth_bp03, 401)
 
                 # 2. Run full topology once, then inspect aggregated /v1/topology/metrics (HTTP 200)
                 st_run, _ = _signed_http_json(secret, 'POST', urls['gateway'], '/v1/topology/run', {'verify_negative_guards': False})
@@ -319,10 +321,18 @@ class MultiprocessOwnerTopologyTest(unittest.TestCase):
                 for role in ('bp03', 'bp02', 'bp01', 'bp04'):
                     peer = body_m['peers'][role]
                     self.assertEqual(peer['status'], 'ok')
+                    self.assertIsInstance(peer['latency_ms'], (int, float))
+                    self.assertGreaterEqual(peer['latency_ms'], 0.0)
                     self.assertEqual(peer['metrics']['sqlite_store_count'], EXPECTED_STORE_COUNTS[role])
                     self.assertGreaterEqual(peer['metrics']['requests_total'], 1)
-                self.assertIs(body_m['maturity']['formal_contract_gate_passed'], False)
-                self.assertIs(body_m['maturity']['production_approved'], False)
+                for flag in (
+                    'formal_contract_gate_passed',
+                    'application_dependency_lock_passed',
+                    'platform_integration_gate_passed',
+                    'deployment_qualified',
+                    'production_approved',
+                ):
+                    self.assertIs(body_m['maturity'][flag], False)
 
                 # 3. SIGKILL bp01 -> gateway /v1/topology/metrics MUST return 503 and expose bp01 as degraded
                 bp01_proc = procs.pop('bp01')
@@ -335,6 +345,8 @@ class MultiprocessOwnerTopologyTest(unittest.TestCase):
                 self.assertEqual(body_deg['degraded_roles'], ['bp01'])
                 self.assertEqual(body_deg['healthy_roles'], ['bp03', 'bp02', 'bp04'])
                 self.assertEqual(body_deg['peers']['bp01']['status'], 'degraded')
+                self.assertIsInstance(body_deg['peers']['bp01']['latency_ms'], (int, float))
+                self.assertGreaterEqual(body_deg['peers']['bp01']['latency_ms'], 0.0)
             finally:
                 for proc in procs.values():
                     _stop_proc(proc, sig=signal.SIGTERM)

@@ -17,11 +17,13 @@ from veronica.container_verifier import (
     validate_multitenant_container_contracts,
 )
 from veronica.handoff_packet import (
+    FULL_HANDOFF_RUN_FORMAT,
     HANDOFF_PACKET_FORMAT,
     _audit_pyproject_zero_runtime_deps,
     _audit_toolchain_lockfile,
     _canonical_digest,
     build_handoff_packet,
+    run_full_handoff_pipeline,
     verify_handoff_packet,
 )
 from veronica.target_env_runner import TARGET_ENV_BUNDLE_FORMAT
@@ -435,6 +437,49 @@ class TestHandoffPacket(unittest.TestCase):
             )
             with self.assertRaisesRegex(ValueError, 'handoff-lockfile-invalid-wheel-entry:foo'):
                 _audit_toolchain_lockfile(root)
+
+    def test_run_full_handoff_cli_skip_docker_and_work_dir_guards(self) -> None:
+        with tempfile.TemporaryDirectory(prefix='veronica-ct646-rfh-') as tmp:
+            work_dir = Path(tmp) / 'handoff_work'
+            summary_out = Path(tmp) / 'summary.json'
+
+            proc = subprocess.run(
+                [
+                    sys.executable, '-B', '-m', 'veronica.cli', 'run-full-handoff',
+                    '--repo-root', str(REPO_ROOT),
+                    '--work-dir', str(work_dir),
+                    '--python', sys.executable,
+                    '--skip-docker',
+                    '--output', str(summary_out),
+                ],
+                capture_output=True,
+                text=True,
+                check=False,
+                timeout=90,
+            )
+            self.assertEqual(proc.returncode, 0, msg=f'stdout={proc.stdout}\nstderr={proc.stderr}')
+            summary = json.loads(summary_out.read_text(encoding='utf-8'))
+            self.assertEqual(summary['format'], FULL_HANDOFF_RUN_FORMAT)
+            self.assertIs(summary['verified'], True)
+            self.assertEqual(summary['mode'], 'host_only')
+            self.assertTrue(summary['handoff_packet_digest'].startswith('sha256:'))
+            self.assertIsNone(summary['artifacts']['container_stack_report'])
+            self.assertIsNone(summary['artifacts']['multitenant_container_report'])
+
+            packet_path = Path(summary['artifacts']['handoff_packet'])
+            self.assertTrue(packet_path.is_file())
+            self.assertTrue(Path(summary['artifacts']['target_env_report']).is_file())
+            self.assertTrue(verify_handoff_packet(json.loads(packet_path.read_text(encoding='utf-8')))['verified'])
+            self.assertIs(summary['maturity']['formal_contract_gate_passed'], False)
+            self.assertIs(summary['maturity']['production_approved'], False)
+
+            # Non-empty work_dir fails closed
+            with self.assertRaisesRegex(ValueError, 'full-handoff-work-dir-not-empty'):
+                run_full_handoff_pipeline(REPO_ROOT, work_dir, skip_docker=True)
+
+            # Work dir inside repo root fails closed
+            with self.assertRaisesRegex(ValueError, 'full-handoff-work-dir-inside-repo'):
+                run_full_handoff_pipeline(REPO_ROOT, REPO_ROOT / 'plans', skip_docker=True)
 
 
 if __name__ == '__main__':

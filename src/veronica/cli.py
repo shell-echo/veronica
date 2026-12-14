@@ -12,7 +12,7 @@ from veronica.deployment_bundle import stage_deployment_bundle, verify_deploymen
 from veronica.evidence_harness import collect_local_evidence_bundle
 from veronica.first_loop_runtime import FirstLoopPlatformRuntime
 from veronica.gate_preflight_cli import run_gate_preflight_report
-from veronica.handoff_packet import build_handoff_packet, verify_handoff_packet
+from veronica.handoff_packet import build_handoff_packet, run_full_handoff_pipeline, verify_handoff_packet
 from veronica.http_server import serve_http
 from veronica.multi_process_topology import (
     serve_role,
@@ -324,6 +324,21 @@ def main(argv=None) -> int:
         help='Verify an existing serialized handoff packet JSON file instead of building a new one',
     )
 
+    p_rfh = sub.add_parser(
+        'run-full-handoff',
+        help='Run target-env + optional live Docker stacks -> build & verify bound handoff packet in one command',
+    )
+    p_rfh.add_argument('--work-dir', type=Path, required=True, help='Empty directory outside repo root for all artifacts')
+    p_rfh.add_argument(
+        '--repo-root',
+        type=Path,
+        default=Path(__file__).resolve().parents[2],
+        help='Veronica repository root',
+    )
+    p_rfh.add_argument('--python', dest='python_executable', default=None, help='Optional Python interpreter')
+    p_rfh.add_argument('--skip-docker', action='store_true', help='Skip live Docker container verifiers (host-only mode)')
+    p_rfh.add_argument('--output', type=Path, default=None, help='Optional summary JSON output path')
+
     args = parser.parse_args(argv)
     if args.command == 'demo-first-loop':
         runtime = FirstLoopPlatformRuntime(args.data_dir)
@@ -557,6 +572,20 @@ def main(argv=None) -> int:
             multitenant_container_report=multitenant_container_report,
         )
         encoded = json.dumps(packet, indent=2, sort_keys=True, ensure_ascii=False)
+        if args.output is not None:
+            args.output.parent.mkdir(parents=True, exist_ok=True)
+            args.output.write_text(encoded + '\n', encoding='utf-8')
+        print(encoded)
+        return 0
+
+    if args.command == 'run-full-handoff':
+        summary = run_full_handoff_pipeline(
+            args.repo_root,
+            args.work_dir,
+            python_executable=args.python_executable,
+            skip_docker=bool(args.skip_docker),
+        )
+        encoded = json.dumps(summary, indent=2, sort_keys=True, ensure_ascii=False)
         if args.output is not None:
             args.output.parent.mkdir(parents=True, exist_ok=True)
             args.output.write_text(encoded + '\n', encoding='utf-8')

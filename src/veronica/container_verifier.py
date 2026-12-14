@@ -286,9 +286,9 @@ def verify_container_stack(
         if not isinstance(obs_digest1, str) or not obs_digest1.startswith('sha256:'):
             raise RuntimeError('container-observation-digest-invalid')
 
-        # 3. Sequentially SIGKILL all 4 stateful owner containers -> verify 4 peers stay running -> restart -> idempotent replay
+        # 3. Sequentially SIGKILL all 5 containers (bp01, bp03, bp02, bp04, gateway) -> verify 4 peers stay running -> restart -> idempotent replay
         recovered_containers = []
-        for killed_svc in ('bp01', 'bp03', 'bp02', 'bp04'):
+        for killed_svc in ('bp01', 'bp03', 'bp02', 'bp04', 'gateway'):
             _run_compose(root, proj, env, ['kill', '-s', 'SIGKILL', killed_svc], timeout=30.0, check=True)
             ps_after_kill = _run_compose(
                 root, proj, env, ['ps', '--format', '{{.Service}}:{{.State}}'], timeout=15.0, check=True
@@ -301,6 +301,8 @@ def verify_container_stack(
 
             _run_compose(root, proj, env, ['up', '-d', killed_svc], timeout=60.0, check=True)
             _wait_service_healthy(root, proj, env, killed_svc, timeout_seconds=startup_timeout_seconds)
+            if killed_svc == 'gateway':
+                _wait_gateway_health(base_url, startup_timeout_seconds)
 
             st_replay, run_replay = _signed_http_json(
                 secret, 'POST', base_url, '/v1/topology/run', {'verify_negative_guards': False}
@@ -343,7 +345,8 @@ def verify_container_stack(
             'nonce_replay_rejected_401': True,
         },
         'bp01_container_sigkill_recovery_verified': True,
-        'stateful_containers_sigkill_recovery_verified': recovered_containers,
+        'stateful_containers_sigkill_recovery_verified': [s for s in recovered_containers if s != 'gateway'],
+        'all_containers_sigkill_recovery_verified': recovered_containers,
         'gateway_read_only_rootfs_verified': True,
         'observation_digest': obs_digest1,
         'contract_digests': contracts_report['contract_digests'],

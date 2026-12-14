@@ -1,5 +1,8 @@
 # 实施切片计划索引
 
+[CT627 5 进程实时零停机密钥滚动轮换实证、全 5/5 容器 `SIGKILL` 恢复与 CT626 P3 清零](CT627_LIVE_SECRET_ROTATION_AND_5_CONTAINER_SIGKILL.md)
+`in_progress`（阶段 AP00→跨进程零停机密钥滚动轮换端到端实证、全 5/5 容器故障恢复与低风险 P3 清零，非正式 Gate 声明）。新增 5 进程实时零停机滚动轮换实证、扩展全 5/5 容器 `SIGKILL` 恢复并关闭 CT626 全部 2 项 P3。
+
 [CT626 跨进程 HMAC 双密钥零停机轮换、`gateway` `SIGKILL` 全 5 进程恢复与 CT625 P3 清零](CT626_HMAC_SECRET_ROTATION_AND_P3_CLOSURE.md)
 `accepted`（阶段 AP00→跨进程安全运维零停机密钥轮换、全 5 进程故障恢复与低风险 P3 清零，非正式 Gate 声明）。新增 `VERONICA_INTERSERVICE_PREVIOUS_SECRET` 双密钥零停机轮换（恒定时间双键验签 + 共享防重放缓存，透传 `compose.yaml` 5 服务）与 `gateway` `SIGKILL` 全 5/5 进程恢复实证，并关闭 CT625 全部 2 项 P3；双版 Python 11/11 全绿，独立首审 **P1=0, P2=0, P3=2**。
 

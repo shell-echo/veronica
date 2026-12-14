@@ -1691,6 +1691,7 @@ def verify_multiprocess_topology(
     ])
     env['PYTHONDONTWRITEBYTECODE'] = '1'
     env[SECRET_ENV_VAR] = secret
+    env.pop(PREVIOUS_SECRET_ENV_VAR, None)
 
     ports = {role: _find_free_port() for role in ('bp03', 'bp02', 'bp01', 'bp04', 'gateway')}
     urls = {role: f'http://127.0.0.1:{ports[role]}' for role in ports}
@@ -1816,6 +1817,134 @@ def verify_multiprocess_topology(
         'observation_digest': obs_digest1,
         'per_role_sqlite_counts': actual_counts,
         'total_sqlite_stores': sum(actual_counts.values()),
+        'maturity': {
+            'formal_contract_gate_passed': FORMAL_CONTRACT_GATE_PASSED,
+            'application_dependency_lock_passed': APPLICATION_DEPENDENCY_LOCK_PASSED,
+            'platform_integration_gate_passed': PLATFORM_INTEGRATION_GATE_PASSED,
+            'deployment_qualified': False,
+            'production_approved': PRODUCTION_APPROVED,
+        },
+    }
+
+
+def verify_live_secret_rotation_multiprocess(
+    data_dir: Path,
+    *,
+    python_executable: Optional[str] = None,
+) -> dict:
+    """Empirically verify 4-phase zero-downtime HMAC secret rotation across 5 live OS processes."""
+    root_data = Path(data_dir).resolve()
+    if root_data.exists() and any(root_data.iterdir()):
+        raise ValueError('multiprocess-data-dir-not-empty')
+    root_data.mkdir(parents=True, exist_ok=True)
+
+    py = python_executable or sys.executable
+    secret_v1 = secrets.token_hex(24)
+    secret_v2 = secrets.token_hex(24)
+    repo_root = Path(__file__).resolve().parents[2]
+    base_env = os.environ.copy()
+    base_env['PYTHONPATH'] = os.pathsep.join([
+        str((repo_root / 'src').resolve()),
+        str((repo_root / 'spec/contract/source_inputs').resolve()),
+    ])
+    base_env['PYTHONDONTWRITEBYTECODE'] = '1'
+    base_env.pop(PREVIOUS_SECRET_ENV_VAR, None)
+
+    ports = {role: _find_free_port() for role in ('bp03', 'bp02', 'bp01', 'bp04', 'gateway')}
+    urls = {role: f'http://127.0.0.1:{ports[role]}' for role in ports}
+    peers_json = json.dumps({r: urls[r] for r in ('bp03', 'bp02', 'bp01', 'bp04')}, sort_keys=True)
+    procs: Dict[str, subprocess.Popen] = {}
+
+    def _spawn(role: str, primary: str, previous: Optional[str] = None) -> subprocess.Popen:
+        proc_env = base_env.copy()
+        proc_env[SECRET_ENV_VAR] = primary
+        if previous:
+            proc_env[PREVIOUS_SECRET_ENV_VAR] = previous
+        else:
+            proc_env.pop(PREVIOUS_SECRET_ENV_VAR, None)
+        cmd = [
+            py, '-B', '-m', 'veronica.cli', 'serve-role',
+            '--role', role, '--host', '127.0.0.1', '--port', str(ports[role]),
+        ]
+        if role == 'gateway':
+            cmd.extend(['--peers-json', peers_json])
+        else:
+            cmd.extend(['--data-dir', str(root_data)])
+        return subprocess.Popen(cmd, env=proc_env, stdout=subprocess.PIPE, stderr=subprocess.PIPE)
+
+    try:
+        # Phase 1: Boot all 5 roles on secret_v1
+        for role in ('bp03', 'bp02', 'bp01', 'bp04', 'gateway'):
+            procs[role] = _spawn(role, secret_v1, None)
+        for role in ('bp03', 'bp02', 'bp01', 'bp04', 'gateway'):
+            _wait_role_health(urls[role], procs[role], role)
+
+        st1, run1 = _signed_http_json(secret_v1, 'POST', urls['gateway'], '/v1/topology/run', {})
+        if st1 != 200:
+            raise RuntimeError(f'rotation-phase1-failed:{st1}:{run1}')
+        obs_digest1 = run1['observation']['observation_digest']
+
+        # Phase 2: Roll 4 backends to (secret_v2, secret_v1) while gateway stays on secret_v1 -> zero downtime
+        for backend in ('bp03', 'bp02', 'bp01', 'bp04'):
+            _stop_proc(procs[backend], sig=signal.SIGTERM)
+            procs[backend] = _spawn(backend, secret_v2, secret_v1)
+            _wait_role_health(urls[backend], procs[backend], backend)
+        st2, run2 = _signed_http_json(
+            secret_v1, 'POST', urls['gateway'], '/v1/topology/run', {'verify_negative_guards': False},
+        )
+        if st2 != 200 or run2['observation']['observation_digest'] != obs_digest1:
+            raise RuntimeError(f'rotation-phase2-backend-rollover-failed:{st2}:{run2}')
+
+        # Phase 3: Roll gateway to (secret_v2, secret_v1) -> both secret_v1 and secret_v2 accepted
+        _stop_proc(procs['gateway'], sig=signal.SIGTERM)
+        procs['gateway'] = _spawn('gateway', secret_v2, secret_v1)
+        _wait_role_health(urls['gateway'], procs['gateway'], 'gateway')
+        st3_old, run3_old = _signed_http_json(
+            secret_v1, 'POST', urls['gateway'], '/v1/topology/run', {'verify_negative_guards': False},
+        )
+        st3_new, run3_new = _signed_http_json(
+            secret_v2, 'POST', urls['gateway'], '/v1/topology/run', {'verify_negative_guards': False},
+        )
+        if (
+            st3_old != 200 or run3_old['observation']['observation_digest'] != obs_digest1
+            or st3_new != 200 or run3_new['observation']['observation_digest'] != obs_digest1
+        ):
+            raise RuntimeError(f'rotation-phase3-dual-key-failed:{st3_old}:{st3_new}')
+
+        # Phase 4: Revoke secret_v1 across all 5 roles -> secret_v1 rejected 401, secret_v2 accepted 200
+        for role in ('bp03', 'bp02', 'bp01', 'bp04', 'gateway'):
+            _stop_proc(procs[role], sig=signal.SIGTERM)
+            procs[role] = _spawn(role, secret_v2, None)
+            _wait_role_health(urls[role], procs[role], role)
+        st4_old, _ = _signed_http_json(
+            secret_v1, 'POST', urls['gateway'], '/v1/topology/run', {'verify_negative_guards': False},
+        )
+        if st4_old != 401:
+            raise RuntimeError(f'rotation-phase4-old-secret-not-revoked:{st4_old}')
+        st4_new, run4_new = _signed_http_json(
+            secret_v2, 'POST', urls['gateway'], '/v1/topology/run', {'verify_negative_guards': False},
+        )
+        if st4_new != 200 or run4_new['observation']['observation_digest'] != obs_digest1:
+            raise RuntimeError(f'rotation-phase4-new-secret-failed:{st4_new}:{run4_new}')
+
+        exit_codes = {role: _stop_proc(proc, sig=signal.SIGTERM) for role, proc in procs.items()}
+        procs.clear()
+        if any(code != 0 for code in exit_codes.values()):
+            raise RuntimeError(f'rotation-unclean-sigterm-exit:{exit_codes}')
+    finally:
+        for proc in procs.values():
+            _stop_proc(proc, sig=signal.SIGTERM)
+
+    return {
+        'format': 'veronica-ap00-secret-rotation-v1',
+        'verified': True,
+        'phases_verified': [
+            'v1_baseline',
+            'backends_v2_plus_v1_gateway_v1_zero_downtime',
+            'all_roles_v2_plus_v1_dual_key_accepted',
+            'v1_revoked_401_v2_only_200',
+        ],
+        'observation_digest': obs_digest1,
         'maturity': {
             'formal_contract_gate_passed': FORMAL_CONTRACT_GATE_PASSED,
             'application_dependency_lock_passed': APPLICATION_DEPENDENCY_LOCK_PASSED,

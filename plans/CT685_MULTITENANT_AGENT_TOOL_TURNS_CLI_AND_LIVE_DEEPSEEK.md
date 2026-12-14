@@ -1,6 +1,6 @@
 # CT685 多租户 HTTP/ASGI 受治理 Agent Tool-Calling 端点、CLI、CT684 P3 清零与真实 DeepSeek + Go Witness 跨语言实跑封板
 
-- **状态**：`in_progress`
+- **状态**：`accepted`
 - **阶段**：阶段 AP00 / 受治理 Agent Tool-Calling 闭环封板（关闭 CT684 全部 3 项 P3，将 `execute_agent_tool_loop` 绑定真实 B08 `invoke_module` 接入多租户 HTTP/ASGI `POST /v1/tenants/<t>/agent/tool-turns` 与 `veronica run-agent-tool-demo` CLI，并实跑真实 DeepSeek API 多轮调用受治理模块 + Go Witness 跨语言验真；非正式 Gate 声明）
 - **基线**：`e9af0733`（`main`，CT684 已合入）
 - **分支**：`codex/ct685-multitenant-agent-tool-turns-cli-and-live-deepseek`
@@ -51,4 +51,8 @@
 
 ## 偏差与剩余风险
 
-- 待执行与独立审查后如实记录。
+- **验证记录**：
+  - Apple CPython `3.9.6` & `mise` CPython `3.13.16` 双版执行 `test_llm_provider_adapter`、`test_governed_agent_runner`、`test_asgi_adapter`、`test_go_witness_cross_language` 均为 **16 项 OK（1 项隔离 A2 预期跳过）**；隔离 A2 `tools/runtime/.venv` 执行 `test_governed_agent_runner` + `test_a2_live_uvicorn_ed25519` **14/14 OK（`3.05s`）**。
+  - 使用临时环境变量实机运行 `veronica run-agent-tool-demo` 对接真实 DeepSeek API（`https://api.deepseek.com/v1`, `deepseek-chat`），实证 2 轮受治理调用真实 B08 准入模块 `echo_governed_module` 并返回 `"VERONICA_DEEPSEEK_TOOL_OK"`（累计入账 `1,045` tokens），且 Python CLI 与独立 Go Witness 二进制离线跨语言验真 `agent_audit.json`（`sha256:717cca15...`）与 `module_audit.json`（`sha256:d9957fae...`）全部 `verified: true`，全仓密钥扫描清零。
+  - 未参与修改的独立只读审查者（`CT685 Independent Reviewer`）审查精确候选 commit `a6fc0bcdb2ba5c77ff784e0ea189107723c79463`，确认 CT684 全部 3 项 P3 已关闭，结论 **APPROVE（`P1=0, P2=0, P3=0`）**。
+- **剩余风险**：全仓零遗留 P3；多轮受治理 Agent Tool-Calling 闭环（BP03 Grant + B08 Module 双重门控）零 P3 封板。正式 C7 `ContractArtifactGate`、`ApplicationDependencyLockGate`、`PlatformIntegrationGate` 与 `ProductionApproval` 仍保持诚实 `not_executed`。

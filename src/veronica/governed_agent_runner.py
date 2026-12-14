@@ -18,7 +18,7 @@ from pathlib import Path
 import re
 import sqlite3
 import threading
-from typing import Iterable
+from typing import Callable, Iterable, Optional, Tuple
 
 from veronica import (
     APPLICATION_DEPENDENCY_LOCK_PASSED,
@@ -29,8 +29,11 @@ from veronica import (
 from veronica.adapters.llm_provider_boundary import (
     LlmCompletionRequest,
     LlmCompletionResponse,
+    LlmMessage,
     LlmProviderError,
     LlmProviderPort,
+    LlmToolCall,
+    LlmToolDefinition,
     LlmUsageRecord,
 )
 
@@ -469,6 +472,128 @@ class GovernedAgentLlmRunner:
                 'receipt_digest': rcpt_digest,
                 'remaining_budget_tokens': max(0, budget_limit - used_after),
             }
+
+    def execute_tool_loop(
+        self,
+        *,
+        caller_tenant_id: str,
+        caller_principal_id: str,
+        grant_id: str,
+        work_order_id: str,
+        model: str,
+        messages: Tuple[LlmMessage, ...],
+        tools: Tuple[LlmToolDefinition, ...],
+        tool_executor: Callable[[str, dict], dict],
+        allowed_tools: Optional[Iterable[str]] = None,
+        max_steps: int = 4,
+        max_tokens: int = 256,
+        temperature: float = 0.0,
+    ) -> dict:
+        """Multi-turn governed Agent tool-calling loop with BP03 Grant + external tool/B08 admission guards."""
+        _require(
+            isinstance(tools, tuple)
+            and len(tools) > 0
+            and all(isinstance(t, LlmToolDefinition) for t in tools),
+            'agent-tool-loop-invalid-tools',
+        )
+        _require(callable(tool_executor), 'agent-tool-loop-invalid-executor')
+        _require(type(max_steps) is int and 1 <= max_steps <= 8, 'agent-tool-loop-invalid-max-steps')
+        declared_names = {t.name for t in tools}
+        allowed_set = declared_names
+        if allowed_tools is not None:
+            _require(
+                not isinstance(allowed_tools, (str, bytes)) and isinstance(allowed_tools, Iterable),
+                'agent-tool-loop-invalid-allowed-tools',
+            )
+            allowed_set = {t.strip() for t in allowed_tools if isinstance(t, str) and t.strip()}
+
+        history = list(messages)
+        steps_out = []
+        tool_invocations = []
+        total_tokens_in_loop = 0
+
+        for step_idx in range(1, max_steps + 1):
+            req = LlmCompletionRequest(
+                model=model,
+                messages=tuple(history),
+                max_tokens=max_tokens,
+                temperature=temperature,
+                tenant_id=caller_tenant_id,
+                work_order_id=work_order_id,
+                tools=tools,
+            )
+            turn = self.execute_turn(
+                caller_tenant_id=caller_tenant_id,
+                caller_principal_id=caller_principal_id,
+                grant_id=grant_id,
+                work_order_id=work_order_id,
+                request=req,
+            )
+            steps_out.append({
+                'step': step_idx,
+                'turn_id': turn['turn_id'],
+                'receipt_digest': turn['receipt_digest'],
+                'usage_entry_digest': turn['usage_entry_digest'],
+                'total_tokens': turn['response']['usage']['total_tokens'],
+            })
+            total_tokens_in_loop += int(turn['response']['usage']['total_tokens'])
+
+            raw_tcs = turn['response'].get('tool_calls') or []
+            if not raw_tcs:
+                loop_body = {
+                    'tenant_id': turn['tenant_id'],
+                    'grant_id': turn['grant_id'],
+                    'work_order_id': turn['work_order_id'],
+                    'status': 'completed',
+                    'step_count': len(steps_out),
+                    'steps': steps_out,
+                    'tool_invocations': tool_invocations,
+                    'final_response': turn['response'],
+                    'total_tokens_used_in_loop': total_tokens_in_loop,
+                    'remaining_budget_tokens': turn['remaining_budget_tokens'],
+                }
+                return dict(loop_body, loop_receipt_digest=_canonical_digest(loop_body))
+
+            parsed_tcs = tuple(
+                LlmToolCall(
+                    call_id=tc['call_id'],
+                    name=tc['name'],
+                    arguments_json=tc['arguments_json'],
+                )
+                for tc in raw_tcs
+            )
+            history.append(
+                LlmMessage(
+                    role='assistant',
+                    content=turn['response']['content'],
+                    tool_calls=parsed_tcs,
+                )
+            )
+
+            for tc in parsed_tcs:
+                if tc.name not in declared_names or tc.name not in allowed_set:
+                    raise PermissionError(f'agent-tool-not-allowed:{tc.name}')
+                args_obj = json.loads(tc.arguments_json)
+                tool_res = tool_executor(tc.name, args_obj)
+                if not isinstance(tool_res, dict):
+                    raise ValueError(f'agent-tool-invalid-result:{tc.name}')
+                tool_invocations.append({
+                    'step': step_idx,
+                    'call_id': tc.call_id,
+                    'tool_name': tc.name,
+                    'arguments_digest': _canonical_digest(args_obj),
+                    'result_digest': _canonical_digest(tool_res),
+                    'result': tool_res,
+                })
+                history.append(
+                    LlmMessage(
+                        role='tool',
+                        content=json.dumps(tool_res, sort_keys=True, separators=(',', ':'), ensure_ascii=False),
+                        tool_call_id=tc.call_id,
+                    )
+                )
+
+        raise ValueError('agent-tool-loop-max-steps-exceeded')
 
     def export_audit_snapshot(self, *, caller_tenant_id: str) -> dict:
         c_tenant = _validate_id(caller_tenant_id, 'tenant_id')

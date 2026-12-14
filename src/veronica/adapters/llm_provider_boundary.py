@@ -13,14 +13,16 @@ from __future__ import annotations
 from dataclasses import dataclass
 import hashlib
 import json
+import re
 from typing import Protocol, Tuple, runtime_checkable
 from urllib import error as urlerror, parse as urlparse, request as urlrequest
 
 
 DEFAULT_LLM_TIMEOUT_SECONDS = 30.0
 DEFAULT_LLM_MAX_RESPONSE_BYTES = 2 * 1024 * 1024
-_ALLOWED_ROLES = frozenset(('system', 'user', 'assistant'))
+_ALLOWED_ROLES = frozenset(('system', 'user', 'assistant', 'tool'))
 _LOOPBACK_HOSTS = frozenset(('127.0.0.1', 'localhost', '::1'))
+_TOOL_NAME_RE = re.compile(r'^[A-Za-z0-9][A-Za-z0-9._-]{0,63}\Z')
 
 
 class LlmProviderError(RuntimeError):
@@ -58,13 +60,106 @@ class _DenyRedirectHandler(urlrequest.HTTPRedirectHandler):
 
 
 @dataclass(frozen=True)
+class LlmToolDefinition:
+    name: str
+    description: str
+    parameters_json: str = '{"type":"object","properties":{}}'
+
+    def __post_init__(self) -> None:
+        _require(
+            isinstance(self.name, str) and _TOOL_NAME_RE.fullmatch(self.name) is not None,
+            'llm-tool-invalid-name',
+        )
+        _require(isinstance(self.description, str) and bool(self.description.strip()), 'llm-tool-invalid-description')
+        _require(isinstance(self.parameters_json, str) and bool(self.parameters_json.strip()), 'llm-tool-invalid-parameters')
+        try:
+            parsed = json.loads(self.parameters_json)
+        except Exception as exc:
+            raise ValueError('llm-tool-invalid-parameters-json') from exc
+        _require(type(parsed) is dict, 'llm-tool-parameters-must-be-object')
+
+    def to_openai_dict(self) -> dict:
+        return {
+            'type': 'function',
+            'function': {
+                'name': self.name,
+                'description': self.description,
+                'parameters': json.loads(self.parameters_json),
+            },
+        }
+
+
+@dataclass(frozen=True)
+class LlmToolCall:
+    call_id: str
+    name: str
+    arguments_json: str
+
+    def __post_init__(self) -> None:
+        _require(isinstance(self.call_id, str) and bool(self.call_id.strip()), 'llm-tool-call-invalid-id')
+        _require(
+            isinstance(self.name, str) and _TOOL_NAME_RE.fullmatch(self.name) is not None,
+            'llm-tool-call-invalid-name',
+        )
+        _require(isinstance(self.arguments_json, str), 'llm-tool-call-invalid-arguments')
+        try:
+            parsed = json.loads(self.arguments_json)
+        except Exception as exc:
+            raise ValueError('llm-tool-call-invalid-arguments-json') from exc
+        _require(type(parsed) is dict, 'llm-tool-call-arguments-must-be-object')
+
+    def to_dict(self) -> dict:
+        return {
+            'call_id': self.call_id,
+            'name': self.name,
+            'arguments_json': self.arguments_json,
+        }
+
+    def to_openai_dict(self) -> dict:
+        return {
+            'id': self.call_id,
+            'type': 'function',
+            'function': {
+                'name': self.name,
+                'arguments': self.arguments_json,
+            },
+        }
+
+
+@dataclass(frozen=True)
 class LlmMessage:
     role: str
     content: str
+    tool_call_id: str = ''
+    tool_calls: Tuple[LlmToolCall, ...] = ()
 
     def __post_init__(self) -> None:
         _require(isinstance(self.role, str) and self.role in _ALLOWED_ROLES, 'llm-message-invalid-role')
-        _require(isinstance(self.content, str) and bool(self.content), 'llm-message-empty-content')
+        _require(isinstance(self.tool_call_id, str), 'llm-message-invalid-tool-call-id')
+        _require(
+            isinstance(self.tool_calls, tuple) and all(isinstance(tc, LlmToolCall) for tc in self.tool_calls),
+            'llm-message-invalid-tool-calls',
+        )
+        if self.role == 'tool':
+            _require(bool(self.tool_call_id.strip()), 'llm-message-tool-call-id-required')
+            _require(len(self.tool_calls) == 0, 'llm-message-tool-calls-forbidden')
+            _require(isinstance(self.content, str) and bool(self.content), 'llm-message-empty-content')
+        else:
+            _require(self.tool_call_id == '', 'llm-message-tool-call-id-forbidden')
+            if self.role != 'assistant':
+                _require(len(self.tool_calls) == 0, 'llm-message-tool-calls-forbidden')
+            if not (self.role == 'assistant' and len(self.tool_calls) > 0):
+                _require(isinstance(self.content, str) and bool(self.content), 'llm-message-empty-content')
+            else:
+                _require(isinstance(self.content, str), 'llm-message-empty-content')
+
+    def to_openai_dict(self) -> dict:
+        out: dict = {'role': self.role, 'content': self.content}
+        if self.role == 'tool':
+            out['tool_call_id'] = self.tool_call_id
+        elif self.tool_calls:
+            out['tool_calls'] = [tc.to_openai_dict() for tc in self.tool_calls]
+        return out
 
 
 @dataclass(frozen=True)
@@ -75,6 +170,7 @@ class LlmCompletionRequest:
     temperature: float = 0.0
     tenant_id: str = ''
     work_order_id: str = ''
+    tools: Tuple[LlmToolDefinition, ...] = ()
 
     def __post_init__(self) -> None:
         _require(isinstance(self.model, str) and bool(self.model.strip()), 'llm-request-invalid-model')
@@ -93,6 +189,12 @@ class LlmCompletionRequest:
         )
         _require(isinstance(self.tenant_id, str), 'llm-request-invalid-tenant-id')
         _require(isinstance(self.work_order_id, str), 'llm-request-invalid-work-order-id')
+        _require(
+            isinstance(self.tools, tuple) and all(isinstance(t, LlmToolDefinition) for t in self.tools),
+            'llm-request-invalid-tools',
+        )
+        tool_names = [t.name for t in self.tools]
+        _require(len(tool_names) == len(set(tool_names)), 'llm-request-duplicate-tool-names')
 
 
 @dataclass(frozen=True)
@@ -129,9 +231,10 @@ class LlmCompletionResponse:
     provider_id: str
     usage: LlmUsageRecord
     response_digest: str
+    tool_calls: Tuple[LlmToolCall, ...] = ()
 
     def to_dict(self) -> dict:
-        return {
+        out = {
             'content': self.content,
             'finish_reason': self.finish_reason,
             'model': self.model,
@@ -139,6 +242,9 @@ class LlmCompletionResponse:
             'usage': self.usage.to_accounting_dict(),
             'response_digest': self.response_digest,
         }
+        if self.tool_calls:
+            out['tool_calls'] = [tc.to_dict() for tc in self.tool_calls]
+        return out
 
 
 @runtime_checkable
@@ -158,6 +264,7 @@ def _build_normalized_response(
     prompt_tokens: int,
     completion_tokens: int,
     total_tokens: int,
+    tool_calls: Tuple[LlmToolCall, ...] = (),
 ) -> LlmCompletionResponse:
     usage = LlmUsageRecord(
         prompt_tokens=prompt_tokens,
@@ -166,13 +273,15 @@ def _build_normalized_response(
         provider_id=provider_id,
         model=model,
     )
-    digest_body = {
+    digest_body: dict = {
         'content': content,
         'finish_reason': finish_reason,
         'model': model,
         'provider_id': provider_id,
         'usage': usage.to_accounting_dict(),
     }
+    if tool_calls:
+        digest_body['tool_calls'] = [tc.to_dict() for tc in tool_calls]
     return LlmCompletionResponse(
         content=content,
         finish_reason=finish_reason,
@@ -180,6 +289,7 @@ def _build_normalized_response(
         provider_id=provider_id,
         usage=usage,
         response_digest=_canonical_digest(digest_body),
+        tool_calls=tool_calls,
     )
 
 
@@ -217,12 +327,15 @@ class OpenAICompatibleHttpAdapter:
     def complete(self, request: LlmCompletionRequest) -> LlmCompletionResponse:
         _require(isinstance(request, LlmCompletionRequest), 'llm-request-invalid-type')
         endpoint = f'{self._base_url}/chat/completions'
-        wire_payload = {
+        wire_payload: dict = {
             'model': request.model,
-            'messages': [{'role': m.role, 'content': m.content} for m in request.messages],
+            'messages': [m.to_openai_dict() for m in request.messages],
             'max_tokens': request.max_tokens,
             'temperature': float(request.temperature),
         }
+        if request.tools:
+            wire_payload['tools'] = [t.to_openai_dict() for t in request.tools]
+            wire_payload['tool_choice'] = 'auto'
         raw_req = json.dumps(wire_payload, separators=(',', ':'), ensure_ascii=False).encode('utf-8')
         http_req = urlrequest.Request(
             endpoint,
@@ -265,12 +378,37 @@ class OpenAICompatibleHttpAdapter:
         if type(choices) is not list or len(choices) == 0 or type(choices[0]) is not dict:
             raise LlmProviderError('llm-provider-missing-choices')
         msg = choices[0].get('message')
-        if type(msg) is not dict or not isinstance(msg.get('content'), str):
+        if type(msg) is not dict:
             raise LlmProviderError('llm-provider-missing-content')
-        content = msg['content']
+        raw_tcs = msg.get('tool_calls')
+        parsed_tcs = []
+        if raw_tcs is not None:
+            if type(raw_tcs) is not list:
+                raise LlmProviderError('llm-provider-invalid-tool-calls')
+            for item in raw_tcs:
+                if type(item) is not dict or type(item.get('function')) is not dict:
+                    raise LlmProviderError('llm-provider-invalid-tool-calls')
+                fn = item['function']
+                try:
+                    parsed_tcs.append(
+                        LlmToolCall(
+                            call_id=item.get('id'),  # type: ignore[arg-type]
+                            name=fn.get('name'),  # type: ignore[arg-type]
+                            arguments_json=fn.get('arguments'),  # type: ignore[arg-type]
+                        )
+                    )
+                except ValueError as exc:
+                    raise LlmProviderError(f'llm-provider-invalid-tool-calls:{exc}') from exc
+        raw_content = msg.get('content')
+        if isinstance(raw_content, str):
+            content = raw_content
+        elif raw_content is None and len(parsed_tcs) > 0:
+            content = ''
+        else:
+            raise LlmProviderError('llm-provider-missing-content')
         finish_reason = choices[0].get('finish_reason')
         if not isinstance(finish_reason, str) or not finish_reason:
-            finish_reason = 'stop'
+            finish_reason = 'tool_calls' if parsed_tcs else 'stop'
 
         usage_raw = doc.get('usage')
         if type(usage_raw) is not dict:
@@ -291,6 +429,7 @@ class OpenAICompatibleHttpAdapter:
                 prompt_tokens=p_tok,
                 completion_tokens=c_tok,
                 total_tokens=t_tok,
+                tool_calls=tuple(parsed_tcs),
             )
         except ValueError as exc:
             raise LlmProviderError(f'llm-provider-normalization-failed:{exc}') from exc
@@ -305,9 +444,29 @@ class DeterministicStubLlmAdapter:
 
     def complete(self, request: LlmCompletionRequest) -> LlmCompletionResponse:
         _require(isinstance(request, LlmCompletionRequest), 'llm-request-invalid-type')
-        last_user = next((m.content for m in reversed(request.messages) if m.role == 'user'), request.messages[-1].content)
-        reply = f'[{self._provider_id}:{request.model}] {last_user.strip()}'
         prompt_tokens = sum(max(1, len(m.content.split())) for m in request.messages)
+        if request.tools and request.messages[-1].role != 'tool':
+            tool_call = LlmToolCall(
+                call_id='call-stub-1',
+                name=request.tools[0].name,
+                arguments_json=json.dumps({'message': request.messages[-1].content.strip()}, sort_keys=True),
+            )
+            completion_tokens = 4
+            return _build_normalized_response(
+                content='',
+                finish_reason='tool_calls',
+                model=request.model,
+                provider_id=self._provider_id,
+                prompt_tokens=prompt_tokens,
+                completion_tokens=completion_tokens,
+                total_tokens=prompt_tokens + completion_tokens,
+                tool_calls=(tool_call,),
+            )
+        last_user = next((m.content for m in reversed(request.messages) if m.role == 'user'), request.messages[-1].content)
+        if request.messages[-1].role == 'tool':
+            reply = f'[{self._provider_id}:{request.model}] tool_result={request.messages[-1].content.strip()}'
+        else:
+            reply = f'[{self._provider_id}:{request.model}] {last_user.strip()}'
         completion_tokens = max(1, len(reply.split()))
         return _build_normalized_response(
             content=reply,

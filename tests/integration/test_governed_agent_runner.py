@@ -26,6 +26,8 @@ from veronica.adapters import (
     LlmCompletionResponse,
     LlmMessage,
     LlmProviderError,
+    LlmToolCall,
+    LlmToolDefinition,
     LlmUsageRecord,
     MultiTenantAsgiAdapter,
     OpenAICompatibleHttpAdapter,
@@ -35,6 +37,7 @@ from veronica.governed_agent_runner import (
     GovernedAgentLlmRunner,
     verify_agent_audit_snapshot,
 )
+from veronica.module_host import GovernedModuleHost
 from veronica.multi_process_topology import InterserviceAuthVerifier, sign_interservice_headers
 from veronica.tenant_runtime import MultiTenantPlatformRuntime
 
@@ -817,6 +820,207 @@ class TestGovernedAgentLlmRunner(unittest.TestCase):
             )
             self.assertNotEqual(ver_sym.returncode, 0)
             self.assertIn('agent-audit-snapshot-file-symlink-rejected', ver_sym.stderr)
+
+    def test_ct684_dual_gated_tool_calling_loop_with_real_b08_module_host_and_http_wire(self) -> None:
+        repo_root = Path(__file__).resolve().parents[2]
+        modules_root = repo_root / 'modules'
+        echo_tool = LlmToolDefinition(
+            name='echo_governed_module',
+            description='Echo a payload through the B08-admitted Veronica governed module.',
+            parameters_json=json.dumps({
+                'type': 'object',
+                'properties': {'message': {'type': 'string'}},
+                'required': ['message'],
+            }),
+        )
+
+        # 1. Dual-gated BP03 Grant + B08 FormalAdmissionStore tool loop (stub LLM + real module host).
+        with tempfile.TemporaryDirectory() as td:
+            tmp = Path(td)
+            mod_host = GovernedModuleHost(tmp / 'mod_data', modules_root, tenant_identity='tenant-tool')
+            runner = GovernedAgentLlmRunner(tmp / 'agent_data', 'tenant-tool', DeterministicStubLlmAdapter())
+            try:
+                mod_host.admit_and_activate('echo_governed_module', now=20)
+                runner.issue_grant(
+                    grant_id='g-tool-1',
+                    principal_id='principal-t',
+                    allowed_models=['gpt-4o-mini'],
+                    budget_token_limit=200,
+                    max_tokens_per_call=50,
+                )
+
+                loop_res = runner.execute_tool_loop(
+                    caller_tenant_id='tenant-tool',
+                    caller_principal_id='principal-t',
+                    grant_id='g-tool-1',
+                    work_order_id='wo-tool-1',
+                    model='gpt-4o-mini',
+                    messages=(LlmMessage(role='user', content='echo governed ping'),),
+                    tools=(echo_tool,),
+                    tool_executor=lambda name, args: mod_host.invoke_module(name, args, now=21),
+                    allowed_tools=['echo_governed_module'],
+                    max_steps=4,
+                    max_tokens=40,
+                )
+                self.assertEqual(loop_res['status'], 'completed')
+                self.assertEqual(loop_res['step_count'], 2)
+                self.assertEqual(len(loop_res['tool_invocations']), 1)
+                self.assertEqual(loop_res['tool_invocations'][0]['tool_name'], 'echo_governed_module')
+                self.assertTrue(loop_res['loop_receipt_digest'].startswith('sha256:'))
+
+                snap = runner.export_audit_snapshot(caller_tenant_id='tenant-tool')
+                ver = verify_agent_audit_snapshot(snap)
+                self.assertTrue(ver['verified'])
+                self.assertEqual(ver['completed_turn_count'], 2)
+
+                # Disallowed tool rejected BEFORE invoking module host.
+                called = {'count': 0}
+
+                def _should_not_run(name, args):
+                    called['count'] += 1
+                    return {}
+
+                with self.assertRaisesRegex(PermissionError, 'agent-tool-not-allowed:echo_governed_module'):
+                    runner.execute_tool_loop(
+                        caller_tenant_id='tenant-tool',
+                        caller_principal_id='principal-t',
+                        grant_id='g-tool-1',
+                        work_order_id='wo-tool-2',
+                        model='gpt-4o-mini',
+                        messages=(LlmMessage(role='user', content='blocked tool'),),
+                        tools=(echo_tool,),
+                        tool_executor=_should_not_run,
+                        allowed_tools=['other_module'],
+                        max_steps=4,
+                        max_tokens=40,
+                    )
+                self.assertEqual(called['count'], 0)
+
+                # max_steps=1 exhausted while LLM requests tool -> fails closed.
+                with self.assertRaisesRegex(ValueError, 'agent-tool-loop-max-steps-exceeded'):
+                    runner.execute_tool_loop(
+                        caller_tenant_id='tenant-tool',
+                        caller_principal_id='principal-t',
+                        grant_id='g-tool-1',
+                        work_order_id='wo-tool-3',
+                        model='gpt-4o-mini',
+                        messages=(LlmMessage(role='user', content='one step only'),),
+                        tools=(echo_tool,),
+                        tool_executor=lambda name, args: mod_host.invoke_module(name, args, now=21),
+                        max_steps=1,
+                        max_tokens=40,
+                    )
+
+                # Revoking module in B08 FormalAdmissionStore blocks tool call fail-closed!
+                mod_host.revoke_module('echo_governed_module', now=22)
+                with self.assertRaisesRegex(ValueError, 'formal-admission-revoked'):
+                    runner.execute_tool_loop(
+                        caller_tenant_id='tenant-tool',
+                        caller_principal_id='principal-t',
+                        grant_id='g-tool-1',
+                        work_order_id='wo-tool-4',
+                        model='gpt-4o-mini',
+                        messages=(LlmMessage(role='user', content='after revoke'),),
+                        tools=(echo_tool,),
+                        tool_executor=lambda name, args: mod_host.invoke_module(name, args, now=23),
+                        max_steps=4,
+                        max_tokens=40,
+                    )
+            finally:
+                runner.close()
+                mod_host.close()
+
+        # 2. Loopback OpenAI-compatible HTTP wire protocol with content=null + tool_calls -> role=tool.
+        wire_state = {'requests': []}
+
+        class _ToolCallHandler(BaseHTTPRequestHandler):
+            def log_message(self, format, *args):
+                return
+
+            def do_POST(self):
+                length = int(self.headers.get('Content-Length', '0'))
+                body = json.loads(self.rfile.read(length).decode('utf-8'))
+                wire_state['requests'].append(body)
+                if len(wire_state['requests']) == 1:
+                    resp = {
+                        'model': 'deepseek-chat',
+                        'choices': [{
+                            'finish_reason': 'tool_calls',
+                            'message': {
+                                'role': 'assistant',
+                                'content': None,
+                                'tool_calls': [{
+                                    'id': 'call_http_1',
+                                    'type': 'function',
+                                    'function': {
+                                        'name': 'echo_governed_module',
+                                        'arguments': '{"message":"wire-ping"}',
+                                    },
+                                }],
+                            },
+                        }],
+                        'usage': {'prompt_tokens': 12, 'completion_tokens': 8, 'total_tokens': 20},
+                    }
+                else:
+                    resp = {
+                        'model': 'deepseek-chat',
+                        'choices': [{
+                            'finish_reason': 'stop',
+                            'message': {'role': 'assistant', 'content': 'Tool echoed wire-ping.'},
+                        }],
+                        'usage': {'prompt_tokens': 20, 'completion_tokens': 6, 'total_tokens': 26},
+                    }
+                raw = json.dumps(resp).encode('utf-8')
+                self.send_response(200)
+                self.send_header('Content-Type', 'application/json')
+                self.send_header('Content-Length', str(len(raw)))
+                self.end_headers()
+                self.wfile.write(raw)
+
+        srv = HTTPServer(('127.0.0.1', 0), _ToolCallHandler)
+        t = threading.Thread(target=srv.serve_forever, daemon=True)
+        t.start()
+        try:
+            adapter = OpenAICompatibleHttpAdapter(
+                base_url=f'http://127.0.0.1:{srv.server_port}/v1',
+                api_key='sk-loopback-tool-test',
+                provider_id='openai-compat',
+            )
+            with tempfile.TemporaryDirectory() as td:
+                runner = GovernedAgentLlmRunner(Path(td), 'tenant-wire', adapter)
+                try:
+                    runner.issue_grant(
+                        grant_id='g-wire-1',
+                        principal_id='principal-w',
+                        allowed_models=['deepseek-chat'],
+                        budget_token_limit=200,
+                        max_tokens_per_call=50,
+                    )
+                    res = runner.execute_tool_loop(
+                        caller_tenant_id='tenant-wire',
+                        caller_principal_id='principal-w',
+                        grant_id='g-wire-1',
+                        work_order_id='wo-wire-1',
+                        model='deepseek-chat',
+                        messages=(LlmMessage(role='user', content='run echo tool'),),
+                        tools=(echo_tool,),
+                        tool_executor=lambda name, args: {'echoed': args['message'], 'module': name},
+                        max_steps=4,
+                        max_tokens=40,
+                    )
+                    self.assertEqual(res['final_response']['content'], 'Tool echoed wire-ping.')
+                    self.assertEqual(res['total_tokens_used_in_loop'], 46)
+                    self.assertEqual(res['remaining_budget_tokens'], 154)
+                    self.assertEqual(len(wire_state['requests']), 2)
+                    self.assertEqual(wire_state['requests'][0]['tools'][0]['function']['name'], 'echo_governed_module')
+                    self.assertEqual(wire_state['requests'][1]['messages'][-1]['role'], 'tool')
+                    self.assertEqual(wire_state['requests'][1]['messages'][-1]['tool_call_id'], 'call_http_1')
+                finally:
+                    runner.close()
+        finally:
+            srv.shutdown()
+            srv.server_close()
+            t.join(timeout=5.0)
 
 
 if __name__ == '__main__':

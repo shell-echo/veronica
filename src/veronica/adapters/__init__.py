@@ -31,6 +31,8 @@ _EXPORT_MAP = {
     'LlmMessage': 'veronica.adapters.llm_provider_boundary',
     'LlmProviderError': 'veronica.adapters.llm_provider_boundary',
     'LlmProviderPort': 'veronica.adapters.llm_provider_boundary',
+    'LlmToolCall': 'veronica.adapters.llm_provider_boundary',
+    'LlmToolDefinition': 'veronica.adapters.llm_provider_boundary',
     'LlmUsageRecord': 'veronica.adapters.llm_provider_boundary',
     'OpenAICompatibleHttpAdapter': 'veronica.adapters.llm_provider_boundary',
     'HmacSignatureAdapter': 'veronica.adapters.signature_boundary',

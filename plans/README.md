@@ -1,5 +1,8 @@
 # 实施切片计划索引
 
+[CT684 受治理多轮 Agent Tool-Calling 闭环（归一化工具协议 + BP03 Grant / B08 Module 双重门控）](CT684_GOVERNED_AGENT_TOOL_CALLING_LOOP.md)
+`in_progress`（阶段 AP00→扩展 `LlmProviderPort` / `OpenAICompatibleHttpAdapter` 归一化 `tool_calls` 协议，并在 `GovernedAgentLlmRunner` 实现受 BP03 Grant 与 B08 `GovernedModuleHost` 双重门控的多轮工具执行循环，非正式 Gate 声明）。
+
 [CT683 方向 3 零 P3 封板：关闭 CT682 剩余 2 项 P3 与 Go Witness 运维手册同步](CT683_DIRECTION3_GO_WITNESS_ZERO_P3_SEAL.md)
 `accepted`（阶段 AP00/方向 3→关闭 CT682 剩余 2 项低风险 P3，同步 `docs/DEPLOYMENT_PROTOTYPE.md` 并完成方向 1/2/3 全仓零 P3 封板，非正式 Gate 声明）。Go **5/5 PASS** + 双版 Python 跨语言 **2/2 OK** + `verify-reproducible`（`file_count = 471`）跨版本摘要逐字节一致，独立首审 **`0/0/0`**（全仓零遗留 P3）。
 

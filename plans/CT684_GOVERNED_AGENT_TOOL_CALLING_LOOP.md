@@ -1,6 +1,6 @@
 # CT684 受治理多轮 Agent Tool-Calling 闭环（归一化工具协议 + BP03 Grant / B08 Module 双重门控）
 
-- **状态**：`in_progress`
+- **状态**：`accepted`
 - **阶段**：阶段 AP00 / 受治理 Agent Tool-Calling 闭环第一步（扩展框架无关 `LlmProviderPort` 与 `OpenAICompatibleHttpAdapter` 支持归一化 `tool_calls`，并在 `GovernedAgentLlmRunner` 实现受 BP03 Grant 预算/模型/工具白名单与外部 B08 `GovernedModuleHost` 双重门控的多轮工具执行循环；非正式 Gate 声明）
 - **基线**：`7712dae5`（`main`，CT683 已合入，全仓零遗留 P3）
 - **分支**：`codex/ct684-governed-agent-tool-calling-loop`
@@ -47,4 +47,11 @@
 
 ## 偏差与剩余风险
 
-- 待执行与独立审查后如实记录。
+- **验证记录**：
+  - Apple CPython `3.9.6` & `mise` CPython `3.13.16` 双版执行 `test_llm_provider_adapter`、`test_governed_agent_runner`、`test_go_witness_cross_language` 均为 **13 项 OK（1 项隔离 A2 预期跳过）**，`git diff --check` 零错误，`src/veronica/` 零测试导入。
+  - 未参与修改的独立只读审查者（`CT684 Independent Reviewer`）审查精确候选 commit `ec2f02d51fa18458678dca5e0d3757463a0b3d29`，结论 **APPROVE（`P1=0, P2=0, P3=3`）**。
+- **剩余低风险 P3（统一转入 CT685 闭环清零）**：
+  1. `execute_tool_loop` 在 `step_idx >= max_steps` 且模型仍返回 `tool_calls` 时，在触发 `tool_executor` 之前即抛出 `agent-tool-loop-max-steps-exceeded`，避免耗尽步数后再产生未入账工具副作用。
+  2. `execute_turn` 的 `req_digest` 在存在工具定义/`tool_call_id`/`tool_calls` 时条件纳入，向后兼容既有非工具请求摘要并补全工具调用溯源绑定。
+  3. 补齐多轮第 2 步累计超预算 `agent-budget-exceeded` 及 `LlmToolDefinition`/`LlmToolCall` DTO 负向单测。
+- **成熟度诚实边界**：本切片仅交付 AP00 受治理多轮工具调用闭环，不构成正式 Gate 签发或 `ProductionApproval`。

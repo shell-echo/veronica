@@ -1,6 +1,6 @@
 # CT635 多租户强制 HMAC 双密钥零停机滚动轮换实证（`verify-multitenant-rotation`）与 CT634 P3 全量清零
 
-`in_progress`（阶段 AP00→多租户零停机密钥轮换安全实证与低风险 P3 清零，非正式 Gate/冻结/生产批准声明）。承接已合入 `main`（`1afc8d1b`）的 [CT634](CT634_HANDOFF_4LAYER_MULTITENANT_BINDING_AND_P3_CLOSURE.md)，一次性关闭 CT634 全部 2 项 P3，并为多租户运行时新增真实子进程三阶段零停机 HMAC 双密钥滚动轮换与主体头防篡改实证验证器 `verify_multitenant_secret_rotation` 及 `veronica verify-multitenant-rotation` CLI。
+`accepted`（阶段 AP00→多租户零停机密钥轮换安全实证与低风险 P3 清零，非正式 Gate/冻结/生产批准声明）。承接已合入 `main`（`1afc8d1b`）的 [CT634](CT634_HANDOFF_4LAYER_MULTITENANT_BINDING_AND_P3_CLOSURE.md)，一次性关闭 CT634 全部 2 项 P3，并为多租户运行时新增真实子进程三阶段零停机 HMAC 双密钥滚动轮换与主体头防篡改实证验证器 `verify_multitenant_secret_rotation` 及 `veronica verify-multitenant-rotation` CLI。
 
 ## 范围与权威
 
@@ -41,9 +41,16 @@
 
 ## 验证结果与独立审查
 
-- 待执行。
+- **双版 Python 集成测试 + AST 守卫**：
+  - Apple CPython `3.9.6`：`tests.integration.test_handoff_packet`、`tests.integration.test_multitenant_runtime`、`tests.integration.test_first_loop_8_targets` — **11/11 OK**（`7.666s`）；
+  - `mise` CPython `3.13.16`：同套件 — **11/11 OK**（`7.833s`）。
+- **仓库卫生与白名单**：`git diff --check` 通过；`spec/contract/source_inputs/`、`pyproject.toml`、`tools/contract/requirements.lock` 零修改；`src/veronica/` 零 `test_*`/`unittest` 导入。
+- **独立只读审查（`CT635 Independent Reviewer`，审查 `1afc8d1b..64aa8b52`）**：**PASS（`P1=0 / P2=0 / P3=2`）**；独立双版复跑均 **11/11 OK**。
 
 ## 偏差与剩余风险
 
 - **偏差**：无。
+- **独立审查遗留 P3（留待后续切片收口）**：
+  - **P3-1**：`src/veronica/tenant_runtime.py` `verify_multitenant_secret_rotation` Phase 1 补充跨租户 `observation_digest` 互异断言（`len(set(digests_phase1.values())) == len(specs)`）。
+  - **P3-2**：`tests/integration/test_multitenant_runtime.py` 补充宿主环境变量注入 `VERONICA_INTERSERVICE_PREVIOUS_SECRET` 时 Phase 3 仍旧正常吊销旧密钥 A 返回 `401` 的防泄漏回归单测。
 - **剩余风险**：本切片实证多租户强制 HMAC 双密钥零停机滚动轮换并关闭 CT634 全部 2 项 P3，不构成正式 Gate 通过或生产批准；8,600 原父仍为 `open`，49 项 r36 新要求仍为 `not_executed`。

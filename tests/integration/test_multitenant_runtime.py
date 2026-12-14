@@ -9,12 +9,18 @@ from tempfile import TemporaryDirectory
 import unittest
 
 from veronica.cli import main as cli_main
+from veronica.http_server import _VeronicaThreadingHTTPServer
+from veronica.multi_process_topology import InterserviceAuthVerifier, sign_interservice_headers
 from veronica.tenant_runtime import (
     MULTITENANT_REPORT_FORMAT,
     OWNER_METADATA_FILENAME,
     MultiTenantPlatformRuntime,
+    WorkOrderMetadataCorruptedError,
+    _http_call,
+    _make_multitenant_handler,
     verify_multitenant_isolation,
 )
+import threading
 
 
 class MultiTenantRuntimeTest(unittest.TestCase):
@@ -77,13 +83,80 @@ class MultiTenantRuntimeTest(unittest.TestCase):
             finally:
                 rt.close()
 
-            # Tampering workorder_owner.json fails closed on reopen
+            # Tampering workorder_owner.json fails closed with WorkOrderMetadataCorruptedError (CT631 P3-2)
             meta_path = root / 'tenants' / 'tenant-1' / 'workorders' / 'wo-1' / OWNER_METADATA_FILENAME
             tampered = json.loads(meta_path.read_text(encoding='utf-8'))
             tampered['principal_id'] = 'attacker-principal'
             meta_path.write_text(json.dumps(tampered), encoding='utf-8')
-            with self.assertRaisesRegex(ValueError, 'workorder-owner-metadata-tampered'):
+            with self.assertRaisesRegex(WorkOrderMetadataCorruptedError, 'workorder-owner-metadata-tampered'):
                 MultiTenantPlatformRuntime(root)
+
+            # Symlinked tenant directory fails closed on discovery (CT631 P3-1)
+            sym_root = Path(tmp) / 'mt_symlink'
+            (sym_root / 'tenants').mkdir(parents=True)
+            (sym_root / 'tenants' / 'evil-tenant').symlink_to(Path(tmp))
+            with self.assertRaisesRegex(ValueError, 'multitenant-symlink-forbidden'):
+                MultiTenantPlatformRuntime(sym_root)
+
+    def test_interleaved_step_lifecycle_and_hmac_enforcement(self) -> None:
+        secret = 'ct632-multitenant-hmac-secret-0123456789'
+        with TemporaryDirectory() as tmp:
+            rt = MultiTenantPlatformRuntime(Path(tmp) / 'mt_hmac')
+            server = _VeronicaThreadingHTTPServer(
+                ('127.0.0.1', 0),
+                _make_multitenant_handler(rt, hmac_verifier=InterserviceAuthVerifier(secret)),
+            )
+            port = server.server_address[1]
+            base = f'http://127.0.0.1:{port}'
+            t = threading.Thread(target=server.serve_forever, daemon=True)
+            t.start()
+            try:
+                def _signed_post(path: str, tenant: str, principal: str, payload: dict) -> tuple:
+                    raw = json.dumps(payload).encode('utf-8')
+                    hdrs = sign_interservice_headers(secret, 'POST', path, raw)
+                    hdrs['X-Veronica-Tenant-Id'] = tenant
+                    hdrs['X-Veronica-Principal-Id'] = principal
+                    return _http_call('POST', f'{base}{path}', headers=hdrs, body=payload)
+
+                # 1. Unsigned request rejected 401 when HMAC required
+                st_un, _ = _http_call(
+                    'POST',
+                    f'{base}/v1/tenants/tenant-a/workorders/wo-a/steps/step1',
+                    headers={'X-Veronica-Tenant-Id': 'tenant-a', 'X-Veronica-Principal-Id': 'p-a'},
+                    body={},
+                )
+                self.assertEqual(st_un, 401)
+
+                # 2. Signed step1 for Tenant A and Tenant B, then Tenant A runs step6-7 (cancel/convergence)
+                # while Tenant B continues step2 -> step3 -> step4 -> step8 without interference
+                st_a1, _ = _signed_post('/v1/tenants/tenant-a/workorders/wo-a/steps/step1', 'tenant-a', 'p-a', {})
+                st_b1, _ = _signed_post('/v1/tenants/tenant-b/workorders/wo-b/steps/step1', 'tenant-b', 'p-b', {})
+                self.assertEqual((st_a1, st_b1), (200, 200))
+
+                st_a67, _ = _signed_post('/v1/tenants/tenant-a/workorders/wo-a/steps/step6-7', 'tenant-a', 'p-a', {})
+                self.assertEqual(st_a67, 200)
+
+                # Tenant A cannot step Tenant B's work order (403)
+                st_xt, _ = _signed_post('/v1/tenants/tenant-b/workorders/wo-b/steps/step2', 'tenant-a', 'p-a', {})
+                self.assertEqual(st_xt, 403)
+
+                for step in ('step2', 'step3', 'step4', 'step8'):
+                    st_b, _ = _signed_post(f'/v1/tenants/tenant-b/workorders/wo-b/steps/{step}', 'tenant-b', 'p-b', {})
+                    self.assertEqual(st_b, 200)
+
+                # 3. Nonce replay on signed GET rejected 401
+                obs_path = '/v1/tenants/tenant-b/workorders/wo-b/observation'
+                rep_hdrs = sign_interservice_headers(secret, 'GET', obs_path, b'')
+                rep_hdrs['X-Veronica-Tenant-Id'] = 'tenant-b'
+                rep_hdrs['X-Veronica-Principal-Id'] = 'p-b'
+                st_ok, _ = _http_call('GET', f'{base}{obs_path}', headers=rep_hdrs)
+                st_rep, _ = _http_call('GET', f'{base}{obs_path}', headers=rep_hdrs)
+                self.assertEqual(st_ok, 200)
+                self.assertEqual(st_rep, 401)
+            finally:
+                server.shutdown()
+                server.server_close()
+                rt.close()
 
 
 if __name__ == '__main__':

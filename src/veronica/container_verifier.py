@@ -1,12 +1,13 @@
-"""5-service read-only Docker Compose container stack verifier (CT620).
+"""5-service read-only Docker Compose container stack verifier (CT620/CT621).
 
 Provides:
   1. Static fail-closed contract validation for Dockerfile, compose.yaml, and .dockerignore
      (zero-Docker-required, safe for dual-Python CI).
   2. Live 5-container Docker Compose verification: build, boot with read_only rootfs &
-     non-root user, HMAC-SHA256 401 anti-tamper/anti-replay, empty observation 404,
-     all 8 fixed functional targets over container network, bp01 container SIGKILL isolated
-     recovery with identical observation_digest, read-only /app enforcement, and guaranteed
+     non-root user, HMAC-SHA256 401 anti-tamper/anti-replay, /v1/topology/health aggregate
+     health check, all 8 fixed functional targets over container network, sequential SIGKILL
+     isolated recovery across all 4 stateful owner containers (bp01, bp03, bp02, bp04) with
+     identical observation_digest, /tmp Read-only file system enforcement, and guaranteed
      `docker compose down -v --remove-orphans` teardown.
 
 Zero unlocked third-party dependencies, zero test-module/unittest imports.
@@ -285,35 +286,44 @@ def verify_container_stack(
         if not isinstance(obs_digest1, str) or not obs_digest1.startswith('sha256:'):
             raise RuntimeError('container-observation-digest-invalid')
 
-        # 3. SIGKILL bp01 container only -> verify 4 peers stay running -> restart bp01 -> idempotent replay
-        _run_compose(root, proj, env, ['kill', '-s', 'SIGKILL', 'bp01'], timeout=30.0, check=True)
-        ps_after_kill = _run_compose(
-            root, proj, env, ['ps', '--format', '{{.Service}}:{{.State}}'], timeout=15.0, check=True
-        ).stdout
-        for peer in ('bp03', 'bp02', 'bp04', 'gateway'):
-            if f'{peer}:running' not in ps_after_kill:
-                raise RuntimeError(f'container-peer-not-running-after-bp01-sigkill:{peer}:{ps_after_kill}')
+        # 3. Sequentially SIGKILL all 4 stateful owner containers -> verify 4 peers stay running -> restart -> idempotent replay
+        recovered_containers = []
+        for killed_svc in ('bp01', 'bp03', 'bp02', 'bp04'):
+            _run_compose(root, proj, env, ['kill', '-s', 'SIGKILL', killed_svc], timeout=30.0, check=True)
+            ps_after_kill = _run_compose(
+                root, proj, env, ['ps', '--format', '{{.Service}}:{{.State}}'], timeout=15.0, check=True
+            ).stdout
+            for peer in EXPECTED_SERVICES:
+                if peer == killed_svc:
+                    continue
+                if f'{peer}:running' not in ps_after_kill:
+                    raise RuntimeError(f'container-peer-not-running-after-{killed_svc}-sigkill:{peer}:{ps_after_kill}')
 
-        _run_compose(root, proj, env, ['up', '-d', 'bp01'], timeout=60.0, check=True)
-        _wait_service_healthy(root, proj, env, 'bp01', timeout_seconds=startup_timeout_seconds)
+            _run_compose(root, proj, env, ['up', '-d', killed_svc], timeout=60.0, check=True)
+            _wait_service_healthy(root, proj, env, killed_svc, timeout_seconds=startup_timeout_seconds)
 
-        st_run2, run2 = _signed_http_json(secret, 'POST', base_url, '/v1/topology/run', {'verify_negative_guards': False})
-        if st_run2 != 200:
-            raise RuntimeError(f'container-run2-failed:{st_run2}:{run2}')
-        if run2['bp01'].get('historical') is not True:
-            raise RuntimeError(f'container-bp01-expected-historical:{run2["bp01"]}')
-        if run2['observation']['observation_digest'] != obs_digest1:
-            raise RuntimeError('container-observation-digest-drift-after-sigkill')
+            st_replay, run_replay = _signed_http_json(
+                secret, 'POST', base_url, '/v1/topology/run', {'verify_negative_guards': False}
+            )
+            if st_replay != 200:
+                raise RuntimeError(f'container-replay-after-{killed_svc}-sigkill-failed:{st_replay}:{run_replay}')
+            if run_replay['bp01'].get('historical') is not True:
+                raise RuntimeError(f'container-bp01-expected-historical-after-{killed_svc}:{run_replay["bp01"]}')
+            if run_replay['observation']['observation_digest'] != obs_digest1:
+                raise RuntimeError(f'container-observation-digest-drift-after-{killed_svc}-sigkill')
+            recovered_containers.append(killed_svc)
 
-        # 4. Empirically verify read_only: true rootfs on gateway container
+        # 4. Empirically verify read_only: true rootfs on gateway container via /tmp (mode 1777 unless read-only)
         ro_probe = _run_compose(
             root, proj, env,
-            ['exec', '-T', 'gateway', 'python', '-B', '-c', "open('/app/ro_probe.txt', 'w').write('x')"],
+            ['exec', '-T', 'gateway', 'python', '-B', '-c', "open('/tmp/ro_probe.txt', 'w').write('x')"],
             timeout=15.0,
             check=False,
         )
-        if ro_probe.returncode == 0:
-            raise RuntimeError('container-gateway-app-unexpectedly-writable')
+        if ro_probe.returncode == 0 or 'Read-only file system' not in ro_probe.stderr:
+            raise RuntimeError(
+                f'container-gateway-read-only-rootfs-not-enforced:rc={ro_probe.returncode}:stderr={ro_probe.stderr.strip()}'
+            )
     finally:
         _run_compose(root, proj, env, ['down', '-v', '--remove-orphans'], timeout=120.0, check=False)
 
@@ -333,6 +343,7 @@ def verify_container_stack(
             'nonce_replay_rejected_401': True,
         },
         'bp01_container_sigkill_recovery_verified': True,
+        'stateful_containers_sigkill_recovery_verified': recovered_containers,
         'gateway_read_only_rootfs_verified': True,
         'observation_digest': obs_digest1,
         'contract_digests': contracts_report['contract_digests'],

@@ -1734,24 +1734,29 @@ def verify_multiprocess_topology(
         if not isinstance(obs_digest1, str) or not obs_digest1:
             raise RuntimeError('topology-obs-digest-missing')
 
-        # 5. Hard-kill ONLY bp01 with SIGKILL (-9) while bp02/bp03/bp04/gateway stay alive, then restart ONLY bp01
-        _stop_proc(procs['bp01'], sig=signal.SIGKILL)
-        for peer_role in ('bp03', 'bp02', 'bp04', 'gateway'):
-            if procs[peer_role].poll() is not None:
-                raise RuntimeError(f'peer-died-during-bp01-sigkill:{peer_role}')
-        procs['bp01'] = _spawn('bp01')
-        _wait_role_health(urls['bp01'], procs['bp01'], 'bp01')
+        # 5-6. Sequentially hard-kill each stateful owner role (bp01, bp03, bp02, bp04) with SIGKILL (-9),
+        # verify the other 4 processes stay alive, restart ONLY the killed role, and replay full 8 targets.
+        recovered_roles = []
+        for killed_role in ('bp01', 'bp03', 'bp02', 'bp04'):
+            _stop_proc(procs[killed_role], sig=signal.SIGKILL)
+            for peer_role in ('bp03', 'bp02', 'bp01', 'bp04', 'gateway'):
+                if peer_role == killed_role:
+                    continue
+                if procs[peer_role].poll() is not None:
+                    raise RuntimeError(f'peer-died-during-{killed_role}-sigkill:{peer_role}')
+            procs[killed_role] = _spawn(killed_role)
+            _wait_role_health(urls[killed_role], procs[killed_role], killed_role)
 
-        # 6. Re-run full 8-target flow via gateway -> bp01 recovers from disk idempotently with identical observation_digest
-        st_run2, run2 = _signed_http_json(
-            secret, 'POST', urls['gateway'], '/v1/topology/run', {'verify_negative_guards': False},
-        )
-        if st_run2 != 200:
-            raise RuntimeError(f'topology-run2-failed:{st_run2}:{run2}')
-        if run2['bp01'].get('historical') is not True:
-            raise RuntimeError(f'bp01-expected-historical-after-sigkill:{run2["bp01"]}')
-        if run2['observation']['observation_digest'] != obs_digest1:
-            raise RuntimeError('bp01-observation-digest-drift-after-sigkill')
+            st_replay, run_replay = _signed_http_json(
+                secret, 'POST', urls['gateway'], '/v1/topology/run', {'verify_negative_guards': False},
+            )
+            if st_replay != 200:
+                raise RuntimeError(f'topology-replay-after-{killed_role}-sigkill-failed:{st_replay}:{run_replay}')
+            if run_replay['bp01'].get('historical') is not True:
+                raise RuntimeError(f'bp01-expected-historical-after-{killed_role}-sigkill:{run_replay["bp01"]}')
+            if run_replay['observation']['observation_digest'] != obs_digest1:
+                raise RuntimeError(f'observation-digest-drift-after-{killed_role}-sigkill')
+            recovered_roles.append(killed_role)
 
         # 7. Verify strict physical per-role SQLite isolation on disk
         actual_counts = {
@@ -1786,6 +1791,7 @@ def verify_multiprocess_topology(
             'nonce_replay_rejected_401': True,
         },
         'bp01_sigkill_isolated_recovery_verified': True,
+        'stateful_roles_sigkill_recovery_verified': recovered_roles,
         'observation_digest': obs_digest1,
         'per_role_sqlite_counts': actual_counts,
         'total_sqlite_stores': sum(actual_counts.values()),

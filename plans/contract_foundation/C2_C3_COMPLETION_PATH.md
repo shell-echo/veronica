@@ -1,5 +1,8 @@
 # C2/C3当前收口路径
 
+[CT621 全 4 有状态 Owner（`bp01`/`bp03`/`bp02`/`bp04`）独立 `SIGKILL` 恢复、5 容器 CI 与 CT620 P3 清零](../CT621_ALL_OWNER_SIGKILL_AND_CONTAINER_CI.md)
+`accepted`（阶段 AP00→全角色故障注入可靠性实证、容器 CI 与低风险 P3 清零，非正式 Gate 声明）。在已合入 `main`（`c37bb3dd`）的 CT620 基础上关闭 CT620 全部 2 项 P3（同步 `container_verifier.py` docstring，并将 `gateway` 只读根文件系统探针升级为写 `/tmp/ro_probe.txt` 且显式断言 `Read-only file system`）；将多进程拓扑与 5 容器编排验证器的硬杀恢复扩展至全部 **4 个有状态 owner（`bp01` 2 库、`bp03` 8 库、`bp02` 1 库、`bp04` 6 库）** 逐一独立 `SIGKILL` + 其余 4 角色存活校验 + 单角色独立重启全 8 靶幂等重放，并在 `.github/workflows/veronica-ci.yml` 新增 `container-stack` 实时 5 容器验证任务；双版 Python 10/10 全绿，本机 Docker `29.9.2` 全 4 容器 `SIGKILL` 实跑全绿（`observation_digest = sha256:8839bd60...` 跨 OS 逐字节一致），独立首审 **P1=0, P2=0, P3=1**（文案偏差已记明闭环）。
+
 [CT620 5 服务只读容器编排实证验证器（`veronica verify-container-stack`）、`.dockerignore` 与 CT619 P3 清零](../CT620_CONTAINER_STACK_VERIFIER_AND_P3_CLOSURE.md)
 `accepted`（阶段 AP00→容器化 5 服务物理隔离编排实证与低风险 P3 清零，非正式 Gate 声明）。在已合入 `main`（`a2dec3ad`）的 CT619 基础上关闭 CT619 全部 2 项 P3（`target_env_runner.py` 悬空符号链接 `target-env-work-dir-broken-symlink` fail-closed 拦截、`test_multiprocess_topology.py` 真实 HTTP `bp02` `/v1/bp02/evaluate` 缺键签名 JSON 返回 `400` 端到端单测）；新增 `.dockerignore`、优化 `Dockerfile`/`compose.yaml`（5s 健康检查与可配置 `VERONICA_GATEWAY_PORT`），交付零未锁第三方依赖的 `src/veronica/container_verifier.py` 与 `veronica verify-container-stack` CLI 并接入双版 CI；双版 Python 10/10 全绿，本机 Docker `29.9.2` 实时 5 容器只读编排全 8 靶 + HMAC `401` + `bp01` `SIGKILL` 独立重启恢复实跑通过（Linux 容器 `observation_digest = sha256:8839bd60...` 与 macOS 宿主逐字节一致），独立首审 **P1=0, P2=0, P3=2**。
 

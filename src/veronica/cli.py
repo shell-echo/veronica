@@ -160,6 +160,11 @@ def main(argv=None) -> int:
     p_smt.add_argument('--data-dir', type=Path, required=True, help='Root directory for per-tenant isolated SQLite stores')
     p_smt.add_argument('--host', default='127.0.0.1')
     p_smt.add_argument('--port', type=int, default=8080)
+    p_smt.add_argument(
+        '--require-hmac',
+        action='store_true',
+        help='Require HMAC-SHA256 interservice signature headers on all /v1/tenants/* requests',
+    )
 
     p_vmt = sub.add_parser(
         'verify-multitenant',
@@ -357,7 +362,12 @@ def main(argv=None) -> int:
         return 0
 
     if args.command == 'serve-multitenant':
-        serve_multitenant_http(args.data_dir, host=args.host, port=args.port)
+        serve_multitenant_http(
+            args.data_dir,
+            host=args.host,
+            port=args.port,
+            require_hmac=bool(args.require_hmac),
+        )
         return 0
 
     if args.command == 'verify-multitenant':

@@ -41,7 +41,7 @@ curl -s http://127.0.0.1:8080/health
 
 ```bash
 PYTHONPATH=src:spec/contract/source_inputs python3 -B -m veronica.cli serve-multitenant \
-  --data-dir /tmp/veronica-mt-data --host 127.0.0.1 --port 8081
+  --data-dir /tmp/veronica-mt-data --host 127.0.0.1 --port 8081 --require-hmac
 
 PYTHONPATH=src:spec/contract/source_inputs python3 -B -m veronica.cli verify-multitenant \
   --data-dir /tmp/veronica-mt-verify

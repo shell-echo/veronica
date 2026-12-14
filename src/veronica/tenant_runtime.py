@@ -38,15 +38,25 @@ from veronica import (
 )
 from veronica.first_loop_runtime import FirstLoopPlatformRuntime
 from veronica.http_server import MAX_BODY_BYTES, _VeronicaThreadingHTTPServer
+from veronica.multi_process_topology import (
+    PREVIOUS_SECRET_ENV_VAR,
+    SECRET_ENV_VAR,
+    InterserviceAuthVerifier,
+)
 
 
 MULTITENANT_REPORT_FORMAT = 'veronica-ap00-multitenant-isolation-v1'
 OWNER_METADATA_FILENAME = 'workorder_owner.json'
 _SAFE_ID_RE = re.compile(r'^[A-Za-z0-9][A-Za-z0-9._-]{0,63}\Z')
+ALLOWED_LIFECYCLE_STEPS = ('step1', 'step2', 'step3', 'step4', 'step6-7', 'step8')
 
 
 class WorkOrderNotFoundError(LookupError):
     """Raised when a requested work order does not exist."""
+
+
+class WorkOrderMetadataCorruptedError(RuntimeError):
+    """Raised when persisted workorder_owner.json is missing, tampered, or mismatched."""
 
 
 def _canonical_digest(obj: dict) -> str:
@@ -74,21 +84,24 @@ def _honest_maturity() -> dict:
 
 def _read_and_verify_owner_metadata(wo_dir: Path, expected_tenant: str, expected_wo: str) -> dict:
     meta_path = wo_dir / OWNER_METADATA_FILENAME
-    if not meta_path.is_file():
-        raise ValueError('workorder-owner-metadata-missing')
+    if not meta_path.is_file() or meta_path.is_symlink():
+        raise WorkOrderMetadataCorruptedError('workorder-owner-metadata-missing')
     try:
         data = json.loads(meta_path.read_text(encoding='utf-8'))
     except Exception as err:
-        raise ValueError('workorder-owner-metadata-tampered') from err
+        raise WorkOrderMetadataCorruptedError('workorder-owner-metadata-tampered') from err
     if not isinstance(data, dict):
-        raise ValueError('workorder-owner-metadata-tampered')
+        raise WorkOrderMetadataCorruptedError('workorder-owner-metadata-tampered')
     claimed = data.get('owner_digest')
     body = {k: v for k, v in data.items() if k != 'owner_digest'}
     if not isinstance(claimed, str) or _canonical_digest(body) != claimed:
-        raise ValueError('workorder-owner-metadata-tampered')
+        raise WorkOrderMetadataCorruptedError('workorder-owner-metadata-tampered')
     if data.get('tenant_id') != expected_tenant or data.get('work_order_id') != expected_wo:
-        raise ValueError('workorder-owner-metadata-mismatch')
-    _validate_identifier(data.get('principal_id'), 'principal_id')
+        raise WorkOrderMetadataCorruptedError('workorder-owner-metadata-mismatch')
+    try:
+        _validate_identifier(data.get('principal_id'), 'principal_id')
+    except ValueError as err:
+        raise WorkOrderMetadataCorruptedError('workorder-owner-metadata-tampered') from err
     return data
 
 
@@ -127,13 +140,19 @@ class MultiTenantPlatformRuntime:
         if not self._tenants_root.is_dir():
             return
         for tenant_dir in sorted(self._tenants_root.iterdir()):
+            if tenant_dir.is_symlink():
+                raise ValueError('multitenant-symlink-forbidden')
             if not tenant_dir.is_dir():
                 continue
             tenant_id = _validate_identifier(tenant_dir.name, 'tenant_id')
             wo_root = tenant_dir / 'workorders'
+            if wo_root.is_symlink():
+                raise ValueError('multitenant-symlink-forbidden')
             if not wo_root.is_dir():
                 continue
             for wo_dir in sorted(wo_root.iterdir()):
+                if wo_dir.is_symlink():
+                    raise ValueError('multitenant-symlink-forbidden')
                 if not wo_dir.is_dir():
                     continue
                 wo_id = _validate_identifier(wo_dir.name, 'work_order_id')
@@ -245,6 +264,48 @@ class MultiTenantPlatformRuntime:
             'maturity': _honest_maturity(),
         }
 
+    def execute_step(
+        self,
+        caller_tenant_id: str,
+        caller_principal_id: str,
+        target_tenant_id: str,
+        work_order_id: str,
+        step: str,
+        *,
+        cross_tenant: bool = False,
+        attempt_reuse_while_unknown: bool = False,
+    ) -> dict:
+        if step not in ALLOWED_LIFECYCLE_STEPS:
+            raise ValueError(f'invalid-lifecycle-step:{step}')
+        rt = self._get_or_create_runtime(
+            caller_tenant_id,
+            caller_principal_id,
+            target_tenant_id,
+            work_order_id,
+            create=(step == 'step1'),
+        )
+        if step == 'step1':
+            step_result = rt.step1_admit_grant_and_create_work_order()
+        elif step == 'step2':
+            step_result = rt.step2_governed_credential_and_capacity(cross_tenant=cross_tenant)
+        elif step == 'step3':
+            step_result = rt.step3_governed_context_and_handling()
+        elif step == 'step4':
+            step_result = rt.step4_artifact_eligibility_and_accounting()
+        elif step == 'step6-7':
+            step_result = rt.step6_and_7_dispatch_cancel_and_convergence()
+        else:
+            step_result = rt.step8_handoff_and_protected_release(
+                attempt_reuse_while_unknown=attempt_reuse_while_unknown,
+            )
+        return {
+            'tenant_id': rt.tenant_identity,
+            'principal_id': rt.principal_identity,
+            'work_order_id': rt.work_order_identity,
+            'step': step,
+            'result': step_result,
+        }
+
     def get_observation(
         self,
         caller_tenant_id: str,
@@ -270,7 +331,11 @@ class MultiTenantPlatformRuntime:
             self._runtimes.clear()
 
 
-def _make_multitenant_handler(runtime: MultiTenantPlatformRuntime):
+def _make_multitenant_handler(
+    runtime: MultiTenantPlatformRuntime,
+    *,
+    hmac_verifier: Optional[InterserviceAuthVerifier] = None,
+):
     class MultiTenantHandler(BaseHTTPRequestHandler):
         def log_message(self, format, *args):
             return
@@ -282,6 +347,14 @@ def _make_multitenant_handler(runtime: MultiTenantPlatformRuntime):
             self.send_header('Content-Length', str(len(raw)))
             self.end_headers()
             self.wfile.write(raw)
+
+        def _verify_hmac_if_required(self, method: str, raw_body: bytes) -> None:
+            if hmac_verifier is None:
+                return
+            try:
+                hmac_verifier.verify(method, self.path, self.headers, raw_body)
+            except PermissionError as exc:
+                raise _AuthHeaderMissingError(str(exc)) from exc
 
         def _require_caller_headers(self) -> Tuple[str, str]:
             c_tenant = self.headers.get('X-Veronica-Tenant-Id')
@@ -298,6 +371,7 @@ def _make_multitenant_handler(runtime: MultiTenantPlatformRuntime):
                 parts = [p for p in self.path.split('/') if p]
                 # /v1/tenants/<tenant_id>/workorders
                 if len(parts) == 4 and parts[0] == 'v1' and parts[1] == 'tenants' and parts[3] == 'workorders':
+                    self._verify_hmac_if_required('GET', b'')
                     c_tenant, c_principal = self._require_caller_headers()
                     self._send_json(200, runtime.list_work_orders(c_tenant, c_principal, parts[2]))
                     return
@@ -309,6 +383,7 @@ def _make_multitenant_handler(runtime: MultiTenantPlatformRuntime):
                     and parts[3] == 'workorders'
                     and parts[5] == 'observation'
                 ):
+                    self._verify_hmac_if_required('GET', b'')
                     c_tenant, c_principal = self._require_caller_headers()
                     self._send_json(200, runtime.get_observation(c_tenant, c_principal, parts[2], parts[4]))
                     return
@@ -321,6 +396,8 @@ def _make_multitenant_handler(runtime: MultiTenantPlatformRuntime):
                 self._send_json(404, {'error': str(exc)})
             except ValueError as exc:
                 self._send_json(400, {'error': str(exc)})
+            except WorkOrderMetadataCorruptedError as exc:
+                self._send_json(500, {'error': str(exc)})
             except Exception as exc:
                 self._send_json(500, {'error': f'internal-error:{type(exc).__name__}'})
 
@@ -334,15 +411,23 @@ def _make_multitenant_handler(runtime: MultiTenantPlatformRuntime):
             if length < 0 or length > MAX_BODY_BYTES:
                 self._send_json(400, {'error': 'invalid-content-length'})
                 return
+            raw_body = self.rfile.read(length) if length > 0 else b''
+            try:
+                self._verify_hmac_if_required('POST', raw_body)
+            except _AuthHeaderMissingError as exc:
+                self._send_json(401, {'error': str(exc)})
+                return
+            payload: dict = {}
             if length > 0:
                 try:
-                    payload = json.loads(self.rfile.read(length).decode('utf-8'))
+                    parsed = json.loads(raw_body.decode('utf-8'))
                 except Exception:
                     self._send_json(400, {'error': 'invalid-json-body'})
                     return
-                if not isinstance(payload, dict):
+                if not isinstance(parsed, dict):
                     self._send_json(400, {'error': 'json-body-must-be-object'})
                     return
+                payload = parsed
 
             try:
                 parts = [p for p in self.path.split('/') if p]
@@ -357,6 +442,33 @@ def _make_multitenant_handler(runtime: MultiTenantPlatformRuntime):
                     c_tenant, c_principal = self._require_caller_headers()
                     self._send_json(200, runtime.run_work_order(c_tenant, c_principal, parts[2], parts[4]))
                     return
+                # /v1/tenants/<tenant_id>/workorders/<wo_id>/steps/<step>
+                if (
+                    len(parts) == 7
+                    and parts[0] == 'v1'
+                    and parts[1] == 'tenants'
+                    and parts[3] == 'workorders'
+                    and parts[5] == 'steps'
+                ):
+                    raw_ct = payload.get('cross_tenant', False)
+                    raw_unk = payload.get('attempt_reuse_while_unknown', False)
+                    if type(raw_ct) is not bool or type(raw_unk) is not bool:
+                        self._send_json(400, {'error': 'invalid-boolean-flag'})
+                        return
+                    c_tenant, c_principal = self._require_caller_headers()
+                    self._send_json(
+                        200,
+                        runtime.execute_step(
+                            c_tenant,
+                            c_principal,
+                            parts[2],
+                            parts[4],
+                            parts[6],
+                            cross_tenant=raw_ct,
+                            attempt_reuse_while_unknown=raw_unk,
+                        ),
+                    )
+                    return
                 self._send_json(404, {'error': 'not-found', 'path': self.path})
             except _AuthHeaderMissingError as exc:
                 self._send_json(401, {'error': str(exc)})
@@ -366,6 +478,8 @@ def _make_multitenant_handler(runtime: MultiTenantPlatformRuntime):
                 self._send_json(404, {'error': str(exc)})
             except ValueError as exc:
                 self._send_json(400, {'error': str(exc)})
+            except WorkOrderMetadataCorruptedError as exc:
+                self._send_json(500, {'error': str(exc)})
             except Exception as exc:
                 self._send_json(500, {'error': f'internal-error:{type(exc).__name__}'})
 
@@ -376,11 +490,31 @@ class _AuthHeaderMissingError(Exception):
     pass
 
 
-def serve_multitenant_http(data_dir: Path, *, host: str = '127.0.0.1', port: int = 8080) -> None:
+def serve_multitenant_http(
+    data_dir: Path,
+    *,
+    host: str = '127.0.0.1',
+    port: int = 8080,
+    require_hmac: bool = False,
+    secret: Optional[str] = None,
+    previous_secret: Optional[str] = None,
+) -> None:
+    hmac_verifier = None
+    if require_hmac:
+        resolved_secret = os.environ.get(SECRET_ENV_VAR, '') if secret is None else secret
+        if previous_secret is None:
+            env_prev = os.environ.get(PREVIOUS_SECRET_ENV_VAR, '')
+            resolved_prev = env_prev if env_prev else None
+        else:
+            resolved_prev = previous_secret
+        hmac_verifier = InterserviceAuthVerifier(resolved_secret, previous_secret=resolved_prev)
     runtime = MultiTenantPlatformRuntime(data_dir)
     server = None
     try:
-        server = _VeronicaThreadingHTTPServer((host, port), _make_multitenant_handler(runtime))
+        server = _VeronicaThreadingHTTPServer(
+            (host, port),
+            _make_multitenant_handler(runtime, hmac_verifier=hmac_verifier),
+        )
 
         def _handle_stop(signum, frame):
             raise SystemExit(0)
@@ -573,7 +707,7 @@ def verify_multitenant_isolation(
             raise RuntimeError(f'list-isolation-failed:{st_list}:{list_body}')
 
         exit1 = _stop_proc(proc1)
-    except Exception:
+    except BaseException:
         _stop_proc(proc1)
         raise
 
@@ -610,7 +744,7 @@ def verify_multitenant_isolation(
             raise RuntimeError(f'multitenant-restart-cross-principal-not-403:{st_xp_after}')
 
         exit2 = _stop_proc(proc2)
-    except Exception:
+    except BaseException:
         _stop_proc(proc2)
         raise
 

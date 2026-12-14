@@ -1,6 +1,6 @@
 # CT667 `src/veronica/adapters/` 严格隔离层、签名端口抽象与原生 ASGI 3.0 协议桥接
 
-- **状态**：`in_progress`
+- **状态**：`accepted`
 - **阶段**：阶段 AP00 / 方案 A2 隔离层落地（零第三方依赖、零私有框架对象泄漏至领域层，非正式 Gate 声明）
 - **基线**：`8dbec7b4`（`main`，CT666 已合入，全仓零遗留 P3）
 - **分支**：`codex/ct667-adapters-asgi-isolation-seam`
@@ -47,4 +47,9 @@
 
 ## 偏差与剩余风险
 
-- 待执行与独立审查后如实记录。
+- 无偏差；全部改动严格落在白名单内，`pyproject.toml` 保持 `dependencies = []`，`src/veronica/tenant_runtime.py` 未触动。
+- **验证与审查结论**：
+  - Apple CPython `3.9.6` & CPython `3.13.16` 双版执行 `tests/integration/test_asgi_adapter.py` 均为 **2/2 OK**；`git diff --check` 零错误；`src/veronica/` 零 `unittest`/`pytest`/`test_` 导入。
+  - 独立只读审查首审检出 1 P2 + 2 P3，于提交 `e2c926bc` 全部闭环后复审 **PASS（`P1: 0, P2: 0, P3: 0`）**。
+- **剩余风险与诚实边界**：
+  - 本切片仅落地纯 stdlib ASGI 3.0 隔离层与验签端口抽象，不改变正式 Gate（`ContractArtifactGate`、`ApplicationDependencyLockGate`、`PlatformIntegrationGate`、`DeploymentQualificationGate`、`ProductionApproval`）的 `not_executed` 状态。

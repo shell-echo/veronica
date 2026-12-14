@@ -1,5 +1,8 @@
 # C2/C3当前收口路径
 
+[CT682 方向 3 第二片：Go 第二语言独立 Witness 扩展覆盖 C7 审签提交包与三报告移交包（跨 OS + 跨语言复验新加坡 Linux `arm64` 实机证据）](../CT682_GO_WITNESS_GATE_SUBMISSION_AND_HANDOFF.md)
+`accepted`（阶段 AP00/方向 3→扩展零外部依赖 `tools/witness_go/` 新增 `verify-gate-submission` 与 `verify-handoff-packet` 子命令，覆盖全部 5 类 Veronica 防篡改契约并实机跨 OS + 跨语言复验新加坡 Linux `arm64` 实机证据，非正式 Gate 声明）。在已合入 `main`（`e292a009`）的 CT681 基础上，完整对齐 Python `verify_handoff_packet`（含 7 项负向成熟度标志）与 `verify_gate_submission_bundle`（含 10 键体、内嵌 8 键 A2 Docker 报告摘要复算、C7/ADL 阻断与附着清单、8 键诚实成熟度），Go **5/5 PASS** + 双版 Python 跨语言 **2/2 OK**，且独立 Go 二进制离线验真新加坡 Linux `arm64` 实机 `handoff_packet.json`（`sha256:21e28b5e...`）与 `veronica_c7_and_lock_gate_submission.json`（`sha256:c2ae9448...`）全绿，独立首审 **P1=0, P2=0, P3=3**（P3-1 已修正，P3-2/P3-3 转入 CT683 封板清零）。
+
 [CT681 方向 3 首个切片：零外部依赖 Go 第二语言独立 Kernel Witness（跨语言审计契约复算与双语言 CI）](../CT681_GO_SECOND_LANGUAGE_KERNEL_WITNESS.md)
 `accepted`（阶段 AP00/方向 3→交付零外部依赖纯 Go 标准库独立第二语言 Kernel Witness `tools/witness_go/`，跨语言逐字节复算与离线验真 Python 运行时产出的三类防篡改审计快照并接入 GitHub Actions `go-witness` job，非正式 Gate 声明）。在已合入 `main`（`719eec93`）的 CT680 基础上，实现与 Python `json.dumps(sort_keys=True, separators=(',', ':'), ensure_ascii=False)` 逐字节对齐的显式 UTF-8 规范序列化器，fail-closed 验真 `veronica-governed-agent-audit-snapshot-v1`（精确 8 键 `maturity`）、`veronica-ap00-module-audit-snapshot-v1`（强校验 `pointer_index_sha256` 键存在）与 `veronica-ap00-workorder-audit-snapshot-v1`（精确 17 库名集合与 `owner_digest` 复算），Go **4/4 PASS** + 双版 Python `3.9.6` & `3.13.16` 跨语言测试 **2/2 OK**，独立终审 **`0/0/0`**（全仓零遗留 P3）。
 

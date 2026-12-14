@@ -11,7 +11,9 @@ import tempfile
 import unittest
 
 from veronica.adapters import DeterministicStubLlmAdapter
+from veronica.gate_submission_bundle import build_gate_submission_bundle, verify_gate_submission_bundle
 from veronica.governed_agent_runner import verify_agent_audit_snapshot
+from veronica.handoff_packet import build_handoff_packet, verify_handoff_packet
 from veronica.tenant_runtime import (
     MultiTenantPlatformRuntime,
     verify_audit_snapshot,
@@ -125,6 +127,52 @@ class TestGoSecondLanguageKernelWitness(unittest.TestCase):
                 bad_path = tmp / f'{cmd}_bad.json'
                 bad_path.write_text(json.dumps(tampered, indent=2, sort_keys=True, ensure_ascii=False), encoding='utf-8')
                 bad_res = subprocess.run([str(bin_path), cmd, str(bad_path)], capture_output=True, text=True, check=False)
+                self.assertNotEqual(bad_res.returncode, 0, msg=f'{cmd} failed to reject tamper')
+                self.assertIn(expected_err, bad_res.stderr)
+
+            # 4. Real build_handoff_packet & build_gate_submission_bundle verified cross-language by Go Witness.
+            handoff = build_handoff_packet(REPO_ROOT)
+            self.assertTrue(verify_handoff_packet(handoff)['verified'])
+            a2_sample = {
+                'verified': True,
+                'platform': 'linux/arm64',
+                'readonly_rootfs_verified': True,
+                'ed25519_auth_verified': True,
+                'body_limit_413_verified': True,
+                'sigkill_recovery_verified': True,
+                'audit_snapshot_digest': wo_snap['audit_snapshot_digest'],
+                'module_audit_snapshot_digest': mod_snap['module_audit_snapshot_digest'],
+            }
+            sub_bundle = build_gate_submission_bundle(
+                REPO_ROOT,
+                runtime_lock_path=REPO_ROOT / 'tools' / 'runtime' / 'requirements.a2.lock.json',
+                handoff_packet=handoff,
+                a2_docker_report=a2_sample,
+            )
+            self.assertTrue(verify_gate_submission_bundle(sub_bundle)['verified'])
+
+            extra_cases = (
+                ('verify-handoff-packet', handoff, 'handoff_packet_digest', 'handoff-packet-tampered'),
+                ('verify-gate-submission', sub_bundle, 'submission_bundle_digest', 'submission-bundle-digest-tampered'),
+            )
+            for cmd, doc, digest_key, expected_err in extra_cases:
+                gp = tmp / f'{cmd}_good.json'
+                gp.write_text(json.dumps(doc, indent=2, sort_keys=True, ensure_ascii=False), encoding='utf-8')
+                res = subprocess.run([str(bin_path), cmd, str(gp)], capture_output=True, text=True, check=False)
+                self.assertEqual(res.returncode, 0, msg=f'{cmd} failed: {res.stderr}')
+                parsed = json.loads(res.stdout)
+                self.assertTrue(parsed['verified'])
+                self.assertEqual(parsed['witness_language'], 'go')
+                self.assertEqual(parsed[digest_key], doc[digest_key])
+
+                tampered = copy.deepcopy(doc)
+                if cmd == 'verify-handoff-packet':
+                    tampered['blueprint']['revision'] = 'forged-rev'
+                else:
+                    tampered['blueprint_revision'] = 'forged-rev'
+                bp = tmp / f'{cmd}_bad.json'
+                bp.write_text(json.dumps(tampered, indent=2, sort_keys=True, ensure_ascii=False), encoding='utf-8')
+                bad_res = subprocess.run([str(bin_path), cmd, str(bp)], capture_output=True, text=True, check=False)
                 self.assertNotEqual(bad_res.returncode, 0, msg=f'{cmd} failed to reject tamper')
                 self.assertIn(expected_err, bad_res.stderr)
 

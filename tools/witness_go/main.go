@@ -30,6 +30,8 @@ const (
 	formatAgentAudit     = "veronica-governed-agent-audit-snapshot-v1"
 	formatModuleAudit    = "veronica-ap00-module-audit-snapshot-v1"
 	formatWorkOrderAudit = "veronica-ap00-workorder-audit-snapshot-v1"
+	formatGateSubmission = "veronica-c7-and-lock-gate-submission-v1"
+	formatHandoffPacket  = "veronica-handoff-packet-v1"
 )
 
 var (
@@ -526,9 +528,253 @@ func verifyWorkOrderAuditSnapshot(snap map[string]any) (map[string]any, error) {
 	}, nil
 }
 
+func verifyHandoffPacket(packet map[string]any) (map[string]any, error) {
+	fmtVal, err := requireString(packet, "format")
+	if err != nil || fmtVal != formatHandoffPacket {
+		return nil, errors.New("handoff-packet-format-invalid")
+	}
+	declared, err := requireSHA256(packet, "handoff_packet_digest")
+	if err != nil {
+		return nil, errors.New("handoff-packet-digest-missing")
+	}
+	body := bodyWithoutKey(packet, "handoff_packet_digest")
+	recomputed, err := canonicalDigest(body)
+	if err != nil {
+		return nil, err
+	}
+	if recomputed != declared {
+		return nil, errors.New("handoff-packet-tampered")
+	}
+	matRaw, ok := packet["maturity"].(map[string]any)
+	if !ok {
+		return nil, errors.New("handoff-packet-maturity-invalid")
+	}
+	reqFlags := []string{
+		"ready_for_formal_gate",
+		"formal_contract_gate_passed",
+		"contract_issued",
+		"application_dependency_lock_passed",
+		"platform_integration_gate_passed",
+		"deployment_qualified",
+		"production_approved",
+	}
+	for _, flag := range reqFlags {
+		v, ok := matRaw[flag].(bool)
+		if !ok || v {
+			return nil, fmt.Errorf("handoff-packet-maturity-flag-invalid:%s", flag)
+		}
+	}
+	parents, err := requireExactInt(matRaw, "original_parents_open")
+	if err != nil || parents != 8600 {
+		return nil, errors.New("handoff-packet-maturity-counts-invalid")
+	}
+	r36, err := requireString(matRaw, "r36_49_formal_status")
+	if err != nil || r36 != "not_executed" {
+		return nil, errors.New("handoff-packet-maturity-counts-invalid")
+	}
+	return map[string]any{
+		"verified":              true,
+		"witness_language":      "go",
+		"format":                formatHandoffPacket,
+		"handoff_packet_digest": declared,
+	}, nil
+}
+
+func validateEmbeddedA2Docker(a2 map[string]any) error {
+	declared, err := requireSHA256(a2, "a2_docker_report_digest")
+	if err != nil {
+		return errors.New("submission-bundle-a2-docker-digest-tampered")
+	}
+	raw := bodyWithoutKey(a2, "a2_docker_report_digest")
+	expectedKeys := map[string]bool{
+		"verified": true, "platform": true, "readonly_rootfs_verified": true,
+		"ed25519_auth_verified": true, "body_limit_413_verified": true,
+		"sigkill_recovery_verified": true, "audit_snapshot_digest": true,
+		"module_audit_snapshot_digest": true,
+	}
+	if len(raw) != len(expectedKeys) {
+		return errors.New("submission-a2-docker-shape")
+	}
+	for k := range raw {
+		if !expectedKeys[k] {
+			return errors.New("submission-a2-docker-shape")
+		}
+	}
+	for _, flag := range []string{
+		"verified", "readonly_rootfs_verified", "ed25519_auth_verified",
+		"body_limit_413_verified", "sigkill_recovery_verified",
+	} {
+		v, ok := raw[flag].(bool)
+		if !ok || !v {
+			return fmt.Errorf("submission-a2-docker-flag:%s", flag)
+		}
+	}
+	plat, err := requireString(raw, "platform")
+	if err != nil || plat == "" {
+		return errors.New("submission-a2-docker-platform")
+	}
+	for _, dk := range []string{"audit_snapshot_digest", "module_audit_snapshot_digest"} {
+		if _, err := requireSHA256(raw, dk); err != nil {
+			return fmt.Errorf("submission-a2-docker-%s", dk)
+		}
+	}
+	recomputed, err := canonicalDigest(raw)
+	if err != nil || recomputed != declared {
+		return errors.New("submission-bundle-a2-docker-digest-tampered")
+	}
+	return nil
+}
+
+func verifyGateSubmissionBundle(bundle map[string]any) (map[string]any, error) {
+	declared, err := requireSHA256(bundle, "submission_bundle_digest")
+	if err != nil {
+		return nil, errors.New("submission-bundle-digest-format")
+	}
+	body := bodyWithoutKey(bundle, "submission_bundle_digest")
+	expectedKeys := map[string]bool{
+		"format": true, "blueprint_revision": true, "blueprint_digest": true,
+		"manifest_digest": true, "dependency_lock_baseline": true,
+		"runtime_candidate_lock": true, "external_target_env_handoff": true,
+		"external_a2_docker_evidence": true, "signoff_checklist": true,
+		"maturity": true,
+	}
+	if len(body) != len(expectedKeys) {
+		return nil, errors.New("submission-bundle-keys")
+	}
+	for k := range body {
+		if !expectedKeys[k] {
+			return nil, errors.New("submission-bundle-keys")
+		}
+	}
+	fmtVal, err := requireString(body, "format")
+	if err != nil || fmtVal != formatGateSubmission {
+		return nil, errors.New("submission-bundle-format")
+	}
+	bpRev, err := requireString(body, "blueprint_revision")
+	if err != nil || bpRev == "" {
+		return nil, errors.New("submission-bundle-blueprint")
+	}
+	if _, err := requireSHA256(body, "blueprint_digest"); err != nil {
+		return nil, errors.New("submission-bundle-blueprint_digest")
+	}
+	manifestDigest, err := requireSHA256(body, "manifest_digest")
+	if err != nil {
+		return nil, errors.New("submission-bundle-manifest_digest")
+	}
+	dlb, ok := body["dependency_lock_baseline"].(map[string]any)
+	if !ok {
+		return nil, errors.New("submission-bundle-dlb-shape")
+	}
+	rtDeps, err := requireExactInt(dlb, "runtime_dependency_count")
+	if err != nil || rtDeps != 0 {
+		return nil, errors.New("submission-bundle-unlocked-runtime-deps")
+	}
+	wheels, err := requireExactInt(dlb, "locked_wheel_count")
+	if err != nil || wheels <= 0 {
+		return nil, errors.New("submission-bundle-wheel-count")
+	}
+	for _, k := range []string{"lock_baseline_digest", "pyproject_sha256", "lock_file_sha256"} {
+		if _, err := requireSHA256(dlb, k); err != nil {
+			return nil, fmt.Errorf("submission-bundle-dlb-%s", k)
+		}
+	}
+	rcl, ok := body["runtime_candidate_lock"].(map[string]any)
+	if !ok {
+		return nil, errors.New("submission-bundle-rcl-shape")
+	}
+	if st, err := requireString(rcl, "lock_status"); err != nil || st != "candidate_locked_pending_gate" {
+		return nil, errors.New("submission-bundle-rcl-status")
+	}
+	for _, k := range []string{"runtime_lock_sha256", "runtime_lock_summary_digest"} {
+		if _, err := requireSHA256(rcl, k); err != nil {
+			return nil, fmt.Errorf("submission-bundle-rcl-%s", k)
+		}
+	}
+	handoffAttached := body["external_target_env_handoff"] != nil
+	if handoffAttached {
+		h, ok := body["external_target_env_handoff"].(map[string]any)
+		if !ok {
+			return nil, errors.New("submission-bundle-handoff-invalid")
+		}
+		v, ok := h["verified"].(bool)
+		if !ok || !v {
+			return nil, errors.New("submission-bundle-handoff-invalid")
+		}
+		if _, err := requireSHA256(h, "handoff_packet_digest"); err != nil {
+			return nil, errors.New("submission-bundle-handoff-invalid")
+		}
+	}
+	a2Attached := body["external_a2_docker_evidence"] != nil
+	if a2Attached {
+		a2, ok := body["external_a2_docker_evidence"].(map[string]any)
+		if !ok {
+			return nil, errors.New("submission-bundle-a2-docker-shape")
+		}
+		if err := validateEmbeddedA2Docker(a2); err != nil {
+			return nil, err
+		}
+	}
+	cl, ok := body["signoff_checklist"].(map[string]any)
+	if !ok || len(cl) != 2 {
+		return nil, errors.New("submission-bundle-checklist-keys")
+	}
+	c7, okC7 := cl["c7_contract_artifact_gate"].(map[string]any)
+	adl, okAdl := cl["application_dependency_lock_gate"].(map[string]any)
+	if !okC7 || !okAdl {
+		return nil, errors.New("submission-bundle-checklist-keys")
+	}
+	c7Status, _ := c7["status"].(string)
+	c7Passed, ok1 := c7["formal_gate_passed"].(bool)
+	c7Issued, ok2 := c7["contract_issued"].(bool)
+	c7Handoff, ok3 := c7["external_handoff_attached"].(bool)
+	c7BlockersRaw, ok4 := c7["explicit_blockers"].([]any)
+	expectedBlockers := []string{
+		"original_parents_open:8600",
+		"r36_new_architecture_requirements_unexecuted:49",
+		"target_environment_evidence_missing",
+	}
+	blockersMatch := ok4 && len(c7BlockersRaw) == len(expectedBlockers)
+	if blockersMatch {
+		for i, want := range expectedBlockers {
+			if s, ok := c7BlockersRaw[i].(string); !ok || s != want {
+				blockersMatch = false
+				break
+			}
+		}
+	}
+	if c7Status != "pending_independent_signoff" || !ok1 || c7Passed || !ok2 || c7Issued || !ok3 || c7Handoff != handoffAttached || !blockersMatch {
+		return nil, errors.New("submission-bundle-c7-checklist-violation")
+	}
+	adlStatus, _ := adl["status"].(string)
+	adlPassed, ok5 := adl["application_dependency_lock_passed"].(bool)
+	adlA2, ok6 := adl["external_a2_docker_attached"].(bool)
+	if adlStatus != "pending_independent_signoff" || !ok5 || adlPassed || !ok6 || adlA2 != a2Attached {
+		return nil, errors.New("submission-bundle-adl-checklist-violation")
+	}
+	if err := verifyHonestMaturity(body, true); err != nil {
+		return nil, err
+	}
+	recomputed, err := canonicalDigest(body)
+	if err != nil {
+		return nil, err
+	}
+	if recomputed != declared {
+		return nil, errors.New("submission-bundle-digest-tampered")
+	}
+	return map[string]any{
+		"verified":                    true,
+		"witness_language":            "go",
+		"format":                      formatGateSubmission,
+		"submission_bundle_digest":    declared,
+		"manifest_digest":             manifestDigest,
+		"external_handoff_attached":   handoffAttached,
+		"external_a2_docker_attached": a2Attached,
+	}, nil
+}
+
 func runCLI(args []string, stdout, stderr io.Writer) int {
 	if len(args) != 2 {
-		fmt.Fprintln(stderr, "usage: veronica-witness-go <verify-agent-audit|verify-module-audit|verify-workorder-audit> <file>")
+		fmt.Fprintln(stderr, "usage: veronica-witness-go <verify-agent-audit|verify-module-audit|verify-workorder-audit|verify-gate-submission|verify-handoff-packet> <file>")
 		return 2
 	}
 	cmd, path := args[0], args[1]
@@ -545,6 +791,10 @@ func runCLI(args []string, stdout, stderr io.Writer) int {
 		res, err = verifyModuleAuditSnapshot(obj)
 	case "verify-workorder-audit":
 		res, err = verifyWorkOrderAuditSnapshot(obj)
+	case "verify-gate-submission":
+		res, err = verifyGateSubmissionBundle(obj)
+	case "verify-handoff-packet":
+		res, err = verifyHandoffPacket(obj)
 	default:
 		fmt.Fprintf(stderr, "unknown-command:%s\n", cmd)
 		return 2

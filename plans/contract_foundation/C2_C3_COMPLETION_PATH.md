@@ -1,5 +1,8 @@
 # C2/C3当前收口路径
 
+[CT642 工单审计快照原子锁与精确 17 库校验硬化、`veronica verify-audit-snapshot` CLI 与实时容器 `/audit` 验真](../CT642_AUDIT_SNAPSHOT_HARDENING_CLI_AND_CONTAINER.md)
+`accepted`（阶段 AP00→工单审计快照并发一致性硬化、离线验真 CLI 与实机容器端到端接入，非正式 Gate 声明）。在已合入 `main`（`96b1934f`）的 CT641 基础上关闭 CT641 全部 2 项 P3（`get_audit_snapshot` 以 `rt._lock` `RLock` 原子包裹元数据复核/B18 派生/17 库哈希并校验精确 `FirstLoopPlatformRuntime.STORE_FILES` 集合与 `principal_id` 一致性，`verify_audit_snapshot` 强化精确 17 库集合/`type(original_parents_open) is int`/`owner_digest` 复算，单测补齐 `8600.0`/换库名/伪造归属摘要与符号链接 HTTP `500`）；新增 `veronica verify-audit-snapshot --file` CLI，并在 `verify_multitenant_container` 接入 `SIGKILL` 前后 `/audit` 快照验真及跨租户 `/audit` `403`（本机 Docker `29.9.2` 11 秒实跑全绿）；双版 Python 16/16 全绿，独立首审 **P1=0, P2=0, P3=1**。
+
 [CT641 多租户工单级防篡改审计快照接口（`GET /v1/tenants/<t>/workorders/<w>/audit`）与离线验真](../CT641_WORKORDER_AUDIT_SNAPSHOT_ENDPOINT.md)
 `accepted`（阶段 AP00→多租户运行时可审计性与防篡改快照导出，非正式 Gate 声明）。在已合入 `main`（`a8ddd423`）的 CT640 基础上为 `MultiTenantPlatformRuntime` 与 `serve-multitenant` 新增只读工单级防篡改审计快照接口 `GET /v1/tenants/<tenant_id>/workorders/<wo_id>/audit`（受 `--require-hmac` 与主体头绑定保护，逐库计算 17 个独立 SQLite 权威库 SHA256 并拒绝符号链接、绑定 `owner_digest` 与 B18 `observation_digest` 产出 canonical `audit_snapshot_digest`）与离线防篡改验真函数 `verify_audit_snapshot`；实证重复读确定性、未签名/伪造主体头 `401`、跨租户/跨主体 `403`、缺失工单 `404` 与离线篡改/伪造成熟度 fail-closed；双版 Python 10/10 全绿，独立首审 **P1=0, P2=0, P3=2**。
 

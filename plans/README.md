@@ -1,7 +1,7 @@
 # 实施切片计划索引
 
 [CT642 工单审计快照原子锁与精确 17 库校验硬化、`veronica verify-audit-snapshot` CLI 与实时容器 `/audit` 验真](CT642_AUDIT_SNAPSHOT_HARDENING_CLI_AND_CONTAINER.md)
-`in_progress`（阶段 AP00→工单审计快照并发一致性硬化、离线验真 CLI 与实机容器端到端接入，非正式 Gate 声明）。关闭 CT641 全部 2 项 P3（`rt._lock` 原子取证、精确 17 库文件名集合与 `owner_digest` 复算、符号链接 HTTP `500` 单测），新增 `veronica verify-audit-snapshot` CLI 并接入实机 Docker `/audit` 验真。
+`accepted`（阶段 AP00→工单审计快照并发一致性硬化、离线验真 CLI 与实机容器端到端接入，非正式 Gate 声明）。关闭 CT641 全部 2 项 P3（`rt._lock` 原子取证、精确 17 库文件名集合与 `owner_digest` 复算、符号链接 HTTP `500` 单测），新增 `veronica verify-audit-snapshot` CLI 并在本机 Docker `29.9.2` 11 秒实跑 `SIGKILL` 前后 `/audit` 快照验真通过；双版 Python 16/16 全绿，独立首审 **P1=0, P2=0, P3=1**。
 
 [CT641 多租户工单级防篡改审计快照接口（`GET /v1/tenants/<t>/workorders/<w>/audit`）与离线验真](CT641_WORKORDER_AUDIT_SNAPSHOT_ENDPOINT.md)
 `accepted`（阶段 AP00→多租户运行时可审计性与防篡改快照导出，非正式 Gate 声明）。新增只读工单级防篡改审计快照接口 `/audit`（绑定 17 个独立 SQLite 权威库 SHA256、`owner_digest` 与 B18 `observation_digest`，支持强制 HMAC 与 `401`/`403`/`404` 隔离）及离线验真器 `verify_audit_snapshot`；双版 Python 10/10 全绿，独立首审 **P1=0, P2=0, P3=2**。

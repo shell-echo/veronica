@@ -1,6 +1,6 @@
 # CT642 工单审计快照原子锁与精确 17 库校验硬化、`veronica verify-audit-snapshot` CLI 与实时容器 `/audit` 验真
 
-`in_progress`（阶段 AP00→工单审计快照并发一致性硬化、离线验真 CLI 与实机容器端到端接入，非正式 Gate/冻结/生产批准声明）。承接已合入 `main`（`96b1934f`）的 [CT641](CT641_WORKORDER_AUDIT_SNAPSHOT_ENDPOINT.md)，一次性关闭 CT641 全部 2 项 P3，新增离线验真 CLI `veronica verify-audit-snapshot --file <path>`，并将 `/audit` 快照验真接入实时 Docker 容器验证器 `verify_multitenant_container`。
+`accepted`（阶段 AP00→工单审计快照并发一致性硬化、离线验真 CLI 与实机容器端到端接入，非正式 Gate/冻结/生产批准声明）。承接已合入 `main`（`96b1934f`）的 [CT641](CT641_WORKORDER_AUDIT_SNAPSHOT_ENDPOINT.md)，一次性关闭 CT641 全部 2 项 P3，新增离线验真 CLI `veronica verify-audit-snapshot --file <path>`，并将 `/audit` 快照验真接入实时 Docker 容器验证器 `verify_multitenant_container`。
 
 ## 范围与权威
 
@@ -36,9 +36,17 @@
 
 ## 验证结果与独立审查
 
-- 待执行。
+- **双版 Python 集成测试 + AST 守卫**：
+  - Apple CPython `3.9.6`：`tests.integration.test_multitenant_runtime`、`tests.integration.test_container_verifier`、`tests.integration.test_handoff_packet`、`tests.integration.test_first_loop_8_targets` — **16/16 OK**（`11.141s`）；
+  - `mise` CPython `3.13.16`：同套件 — **16/16 OK**（`11.007s`）。
+- **本机真实 Docker `29.9.2` 实跑 `veronica verify-multitenant-container`（`11s`）**：
+  - `SIGKILL` 前后 `/audit` 快照均经 `verify_audit_snapshot` 验真通过、跨租户 `/audit` 返回 `403`、`multitenant_container_digest` 与既有移交包格式完全兼容（`sha256:b5f197f1...`）。
+- **仓库卫生与白名单**：`git diff --check` 通过；`spec/contract/source_inputs/`、`Dockerfile`、`compose.yaml`、`.dockerignore`、`compose.multitenant.yaml`、`pyproject.toml`、`tools/contract/requirements.lock` 零修改；`src/veronica/` 零 `test_*`/`unittest` 导入。
+- **独立只读审查（`CT642 Independent Reviewer`，审查 `96b1934f..13c3bac8`）**：**PASS（`P1=0 / P2=0 / P3=1`）**。
 
 ## 偏差与剩余风险
 
 - **偏差**：无。
+- **独立审查遗留 P3（留待后续切片收口）**：
+  - **P3-1**：`tests/integration/test_multitenant_runtime.py` 补齐磁盘缺失 `.sqlite` 返回 HTTP `500`（`workorder-store-set-invalid`）以及 `veronica verify-audit-snapshot --file` 篡改文件 fail-closed 单测。
 - **剩余风险**：本切片完成工单审计快照原子锁与精确 17 库校验硬化、交付离线验真 CLI 并接入实时容器验真，不构成正式 Gate、部署资格或生产批准；8,600 原父仍为 `open`，49 项 r36 新要求仍为 `not_executed`。

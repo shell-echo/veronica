@@ -371,6 +371,20 @@ class TestMultiTenantAsgiAdapter(unittest.TestCase):
                     '/v1/tenants/{tenant_id}/agent/audit',
                 ):
                     self.assertIn(expected_path, oa['paths'])
+                self.assertEqual(len(oa['paths']), 16)
+                # Verify OpenAPI 3.1.0 §4.7.8 path-templating parameters and security bindings on every route.
+                import re
+                for path_key, path_item in oa['paths'].items():
+                    tpl_vars = re.findall(r'\{([A-Za-z0-9_]+)\}', path_key)
+                    declared_path_params = [
+                        p['name'] for p in path_item.get('parameters', [])
+                        if p.get('in') == 'path' and p.get('required') is True
+                    ]
+                    self.assertEqual(declared_path_params, tpl_vars, msg=path_key)
+                    if path_key.startswith('/v1/tenants/'):
+                        op = path_item.get('get') or path_item.get('post')
+                        self.assertIn({'VeronicaEd25519': []}, op.get('security', []))
+                        self.assertIn({'$ref': '#/components/parameters/TenantHeader'}, op.get('parameters', []))
             finally:
                 rt.close()
 

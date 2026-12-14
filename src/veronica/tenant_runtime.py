@@ -1027,6 +1027,68 @@ def build_openapi_schema() -> dict:
         '401': {'description': 'Missing or invalid HMAC/Ed25519 signature or caller headers'},
         '403': {'description': 'Cross-tenant, cross-principal, grant, model, tool, or budget denial'},
     }
+    auth_security = [{'VeronicaEd25519': []}, {'VeronicaHmacSha256': []}]
+    caller_params = [
+        {'$ref': '#/components/parameters/TenantHeader'},
+        {'$ref': '#/components/parameters/PrincipalHeader'},
+    ]
+
+    def _path_params(path_template: str) -> list:
+        return [
+            {
+                'name': name,
+                'in': 'path',
+                'required': True,
+                'schema': {'type': 'string'},
+            }
+            for name in re.findall(r'\{([A-Za-z0-9_]+)\}', path_template)
+        ]
+
+    def _op(
+        path_template: str,
+        method: str,
+        summary: str,
+        *,
+        responses: dict,
+        protected: bool = True,
+        require_caller_headers: bool = True,
+    ) -> dict:
+        op: dict = {'summary': summary, 'responses': responses}
+        if protected:
+            op['security'] = auth_security
+            if require_caller_headers:
+                op['parameters'] = list(caller_params)
+        item: dict = {method: op}
+        pp = _path_params(path_template)
+        if pp:
+            item['parameters'] = pp
+        return item
+
+    paths = {
+        '/health': _op('/health', 'get', 'Process liveness & honest maturity status', responses={'200': {'description': 'OK'}}, protected=False),
+        '/openapi.json': _op('/openapi.json', 'get', 'Machine-readable OpenAPI 3.1.0 schema (zero PII)', responses={'200': {'description': 'OpenAPI JSON'}}, protected=False),
+        '/metrics': _op(
+            '/metrics',
+            'get',
+            'Zero-PII operational metrics (JSON default, or Prometheus 0.0.4 via ?format=prometheus / Accept: text/plain)',
+            responses={'200': {'description': 'Metrics'}, '401': {'description': 'Unauthorized'}},
+            protected=True,
+            require_caller_headers=False,
+        ),
+        '/v1/tenants/{tenant_id}/workorders': _op('/v1/tenants/{tenant_id}/workorders', 'get', 'List caller-owned work orders', responses=auth_responses),
+        '/v1/tenants/{tenant_id}/workorders/{work_order_id}/run': _op('/v1/tenants/{tenant_id}/workorders/{work_order_id}/run', 'post', 'Execute full 17-store work-order loop', responses=auth_responses),
+        '/v1/tenants/{tenant_id}/workorders/{work_order_id}/steps/{step}': _op('/v1/tenants/{tenant_id}/workorders/{work_order_id}/steps/{step}', 'post', 'Execute single work-order lifecycle step', responses=auth_responses),
+        '/v1/tenants/{tenant_id}/workorders/{work_order_id}/observation': _op('/v1/tenants/{tenant_id}/workorders/{work_order_id}/observation', 'get', 'Derive deterministic work-order observation', responses=auth_responses),
+        '/v1/tenants/{tenant_id}/workorders/{work_order_id}/audit': _op('/v1/tenants/{tenant_id}/workorders/{work_order_id}/audit', 'get', 'Export tamper-evident 17-store work-order audit snapshot', responses=auth_responses),
+        '/v1/tenants/{tenant_id}/modules': _op('/v1/tenants/{tenant_id}/modules', 'get', 'List B08 governed modules for tenant', responses=auth_responses),
+        '/v1/tenants/{tenant_id}/modules/audit': _op('/v1/tenants/{tenant_id}/modules/audit', 'get', 'Export tamper-evident B08 module audit snapshot', responses=auth_responses),
+        '/v1/tenants/{tenant_id}/modules/{module_id}/{action}': _op('/v1/tenants/{tenant_id}/modules/{module_id}/{action}', 'post', 'B08 module lifecycle action (admit, deprecate, invoke, revoke)', responses=auth_responses),
+        '/v1/tenants/{tenant_id}/agent/grants': _op('/v1/tenants/{tenant_id}/agent/grants', 'post', 'Issue BP03 agent LLM grant (models & token budget)', responses=auth_responses),
+        '/v1/tenants/{tenant_id}/agent/grants/{grant_id}/revoke': _op('/v1/tenants/{tenant_id}/agent/grants/{grant_id}/revoke', 'post', 'Revoke BP03 agent LLM grant fail-closed', responses=auth_responses),
+        '/v1/tenants/{tenant_id}/agent/turns': _op('/v1/tenants/{tenant_id}/agent/turns', 'post', 'Execute single BP03-governed LLM turn', responses={**auth_responses, '502': {'description': 'Upstream LLM provider error (failure provenance recorded)'}}),
+        '/v1/tenants/{tenant_id}/agent/tool-turns': _op('/v1/tenants/{tenant_id}/agent/tool-turns', 'post', 'Execute multi-turn BP03/B08 dual-gated Agent tool-calling loop', responses={**auth_responses, '502': {'description': 'Upstream LLM provider error (failure provenance recorded)'}}),
+        '/v1/tenants/{tenant_id}/agent/audit': _op('/v1/tenants/{tenant_id}/agent/audit', 'get', 'Export tamper-evident 3-store agent audit snapshot', responses=auth_responses),
+    }
     return {
         'openapi': '3.1.0',
         'info': {
@@ -1068,29 +1130,7 @@ def build_openapi_schema() -> dict:
                 },
             },
         },
-        'paths': {
-            '/health': {'get': {'summary': 'Process liveness & honest maturity status', 'responses': {'200': {'description': 'OK'}}}},
-            '/openapi.json': {'get': {'summary': 'Machine-readable OpenAPI 3.1.0 schema (zero PII)', 'responses': {'200': {'description': 'OpenAPI JSON'}}}},
-            '/metrics': {
-                'get': {
-                    'summary': 'Zero-PII operational metrics (JSON default, or Prometheus 0.0.4 via ?format=prometheus / Accept: text/plain)',
-                    'responses': {'200': {'description': 'Metrics'}, '401': {'description': 'Unauthorized'}},
-                },
-            },
-            '/v1/tenants/{tenant_id}/workorders': {'get': {'summary': 'List caller-owned work orders', 'responses': auth_responses}},
-            '/v1/tenants/{tenant_id}/workorders/{work_order_id}/run': {'post': {'summary': 'Execute full 17-store work-order loop', 'responses': auth_responses}},
-            '/v1/tenants/{tenant_id}/workorders/{work_order_id}/steps/{step}': {'post': {'summary': 'Execute single work-order lifecycle step', 'responses': auth_responses}},
-            '/v1/tenants/{tenant_id}/workorders/{work_order_id}/observation': {'get': {'summary': 'Derive deterministic work-order observation', 'responses': auth_responses}},
-            '/v1/tenants/{tenant_id}/workorders/{work_order_id}/audit': {'get': {'summary': 'Export tamper-evident 17-store work-order audit snapshot', 'responses': auth_responses}},
-            '/v1/tenants/{tenant_id}/modules': {'get': {'summary': 'List B08 governed modules for tenant', 'responses': auth_responses}},
-            '/v1/tenants/{tenant_id}/modules/audit': {'get': {'summary': 'Export tamper-evident B08 module audit snapshot', 'responses': auth_responses}},
-            '/v1/tenants/{tenant_id}/modules/{module_id}/{action}': {'post': {'summary': 'B08 module lifecycle action (admit, deprecate, invoke, revoke)', 'responses': auth_responses}},
-            '/v1/tenants/{tenant_id}/agent/grants': {'post': {'summary': 'Issue BP03 agent LLM grant (models & token budget)', 'responses': auth_responses}},
-            '/v1/tenants/{tenant_id}/agent/grants/{grant_id}/revoke': {'post': {'summary': 'Revoke BP03 agent LLM grant fail-closed', 'responses': auth_responses}},
-            '/v1/tenants/{tenant_id}/agent/turns': {'post': {'summary': 'Execute single BP03-governed LLM turn', 'responses': {**auth_responses, '502': {'description': 'Upstream LLM provider error (failure provenance recorded)'}}}},
-            '/v1/tenants/{tenant_id}/agent/tool-turns': {'post': {'summary': 'Execute multi-turn BP03/B08 dual-gated Agent tool-calling loop', 'responses': {**auth_responses, '502': {'description': 'Upstream LLM provider error (failure provenance recorded)'}}}},
-            '/v1/tenants/{tenant_id}/agent/audit': {'get': {'summary': 'Export tamper-evident 3-store agent audit snapshot', 'responses': auth_responses}},
-        },
+        'paths': paths,
     }
 
 

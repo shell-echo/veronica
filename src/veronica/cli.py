@@ -14,6 +14,7 @@ from veronica.first_loop_runtime import FirstLoopPlatformRuntime
 from veronica.gate_preflight_cli import run_gate_preflight_report
 from veronica.handoff_packet import build_handoff_packet, run_full_handoff_pipeline, verify_handoff_packet
 from veronica.http_server import serve_http
+from veronica.module_host import verify_module_lifecycle_prototype
 from veronica.multi_process_topology import (
     serve_role,
     verify_live_secret_rotation_multiprocess,
@@ -339,6 +340,19 @@ def main(argv=None) -> int:
     p_rfh.add_argument('--skip-docker', action='store_true', help='Skip live Docker container verifiers (host-only mode)')
     p_rfh.add_argument('--output', type=Path, default=None, help='Optional summary JSON output path')
 
+    p_vml = sub.add_parser(
+        'verify-module-lifecycle',
+        help='Verify governed prototype module admission, B08 consumption guards, cold restart, and revocation',
+    )
+    p_vml.add_argument('--data-dir', type=Path, required=True, help='Empty directory for BP02 FormalAdmissionStore')
+    p_vml.add_argument(
+        '--repo-root',
+        type=Path,
+        default=Path(__file__).resolve().parents[2],
+        help='Veronica repository root containing modules/',
+    )
+    p_vml.add_argument('--output', type=Path, default=None, help='Optional JSON report output path')
+
     args = parser.parse_args(argv)
     if args.command == 'demo-first-loop':
         runtime = FirstLoopPlatformRuntime(args.data_dir)
@@ -586,6 +600,15 @@ def main(argv=None) -> int:
             skip_docker=bool(args.skip_docker),
         )
         encoded = json.dumps(summary, indent=2, sort_keys=True, ensure_ascii=False)
+        if args.output is not None:
+            args.output.parent.mkdir(parents=True, exist_ok=True)
+            args.output.write_text(encoded + '\n', encoding='utf-8')
+        print(encoded)
+        return 0
+
+    if args.command == 'verify-module-lifecycle':
+        report = verify_module_lifecycle_prototype(args.repo_root, args.data_dir)
+        encoded = json.dumps(report, indent=2, sort_keys=True, ensure_ascii=False)
         if args.output is not None:
             args.output.parent.mkdir(parents=True, exist_ok=True)
             args.output.write_text(encoded + '\n', encoding='utf-8')

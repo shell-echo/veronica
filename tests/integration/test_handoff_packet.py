@@ -209,6 +209,7 @@ class TestHandoffPacket(unittest.TestCase):
                 },
                 'sigkill_cold_recovery_verified': True,
                 'read_only_rootfs_verified': True,
+                'governed_modules_verified': True,
                 'contract_digests': dict(contract_digests),
                 'maturity': {
                     'formal_contract_gate_passed': False,
@@ -263,6 +264,7 @@ class TestHandoffPacket(unittest.TestCase):
                 mt_report['multitenant_container_digest'],
             )
             self.assertEqual(attached['multitenant_container']['tenants_verified'], 2)
+            self.assertIs(attached['multitenant_container']['governed_modules_verified'], True)
             self.assertIs(attached['cross_report_observation_digest_matched'], True)
             self.assertTrue(verify_handoff_packet(bound)['verified'])
 
@@ -302,6 +304,8 @@ class TestHandoffPacket(unittest.TestCase):
             ('tenants_bool', lambda r: r.__setitem__('tenants_verified', True), 'handoff-mt-container-report-counts-invalid'),
             ('wo_float', lambda r: r.__setitem__('work_orders_verified', 2.0), 'handoff-mt-container-report-counts-invalid'),
             ('wo_bool', lambda r: r.__setitem__('work_orders_verified', True), 'handoff-mt-container-report-counts-invalid'),
+            ('governed_modules_false', lambda r: r.__setitem__('governed_modules_verified', False), 'handoff-mt-container-report-governed-modules-not-verified'),
+            ('governed_modules_missing', lambda r: r.pop('governed_modules_verified'), 'handoff-mt-container-report-governed-modules-not-verified'),
         )
         for label, mutator, expected_err in mt_bad_cases:
             with self.subTest(mt_container_case=label):

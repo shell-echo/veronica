@@ -1,6 +1,6 @@
 # Veronica AP00 原型打包、本地运行与无 `.git` 部署包验真手册
 
-> **诚实成熟度声明**：本文档覆盖 AP00 方案 A 本地可运行闭环原型（零未锁第三方运行时依赖、17 个按原 owner 分离的独立 SQLite 权威库）的打包、启动与自检操作。执行本文档全部命令**不构成**正式 `ContractArtifactGate`、`ApplicationDependencyLockGate`、`PlatformIntegrationGate`、`DeploymentQualificationGate` 或 `ProductionApproval`；8,600 个原父仍为 `open`，49 项 r36 新增架构要求仍为 `not_executed`。
+> **诚实成熟度声明**：本文档覆盖 AP00 方案 A 本地可运行闭环原型（零未锁第三方运行时依赖、17 个按原 owner 分离的独立 SQLite 权威库）的打包、启动与自检操作。执行本文档全部命令**不构成**正式 `ContractArtifactGate`、`ApplicationDependencyLockGate`、`PlatformIntegrationGate`、`ModuleAdmissionGate`、`DeploymentQualificationGate` 或 `ProductionApproval`；8,600 个原父仍为 `open`，49 项 r36 新增架构要求仍为 `not_executed`。
 
 ## 1. 运行前提
 

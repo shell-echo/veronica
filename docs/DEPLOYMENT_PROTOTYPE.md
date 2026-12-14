@@ -52,10 +52,11 @@ PYTHONPATH=src:spec/contract/source_inputs python3 -B -m veronica.cli verify-mod
   --data-dir /tmp/veronica-mod-verify
 ```
 
-> 多租户 HTTP 服务同时提供受 `--require-hmac` 与 `X-Veronica-Tenant-Id`/`X-Veronica-Principal-Id` 主体头签名绑定的受治理模块端点（每租户物理隔离 `tenants/<tenant_id>/modules/`）：
+> 多租户 HTTP 服务同时提供受 `--require-hmac` 与 `X-Veronica-Tenant-Id`/`X-Veronica-Principal-Id` 主体头签名绑定的受治理模块端点（每租户物理隔离 `tenants/<tenant_id>/modules/`，覆盖完整 B08 单调生命周期 `admitted -> active -> deprecated -> revoked`）：
 > - `GET /v1/tenants/<tenant_id>/modules`（只读查询该租户各受治理模块当前 BP02 生命周期状态）
 > - `POST /v1/tenants/<tenant_id>/modules/<module_dir>/admit`
 > - `POST /v1/tenants/<tenant_id>/modules/<module_dir>/invoke`
+> - `POST /v1/tenants/<tenant_id>/modules/<module_dir>/deprecate`
 > - `POST /v1/tenants/<tenant_id>/modules/<module_dir>/revoke`
 
 ## 4. 无 `.git` 字节级可复现验证与全量证据采集

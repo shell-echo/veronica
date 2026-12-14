@@ -1,5 +1,8 @@
 # 实施切片计划索引
 
+[CT659 受治理模块全生命周期手册对齐与全 12 套集成 / 5 套核心双版全量回归零 P3 封板](CT659_DOCS_SYNC_AND_FULL_REGRESSION_SEAL.md)
+`accepted`（阶段 D/AP00/Modules→受治理模块全生命周期运维手册同步与双版全量回归 + 实机一键五层全链零 P3 封板，非正式 Gate 声明）。同步 `docs/DEPLOYMENT_PROTOTYPE.md` 补齐 `POST /deprecate`，双版全量回归（核心 **19/19 OK** + 全 12 套集成 **48/48 OK** + `verify-reproducible` `file_count = 463` 跨版本摘要逐字节一致）与本机 macOS + Docker 一键五层全链（`46s`）全绿，独立首审 **`0/0/0`**（全仓零遗留 P3）。
+
 [CT658 受治理模块 `deprecated` 生命周期阶段与优雅下线支持（`POST /v1/tenants/<t>/modules/<m>/deprecate`）](CT658_GOVERNED_MODULE_DEPRECATION_LIFECYCLE.md)
 `accepted`（阶段 AP00/Modules→补齐真实 B08 `FormalAdmissionStore` `active -> deprecated -> revoked` 全单调生命周期阶段，非正式 Gate 声明）。新增 `GovernedModuleHost.deprecate_module` 与 `POST /v1/tenants/<t>/modules/<m>/deprecate`，实证 `deprecated` 阻断新依赖准入与调用、允许迁移至 `revoked` 并阻断逆向回退；双版 Python 17/17 全绿，独立首审 **`0/0/0`**（全仓零遗留 P3）。
 

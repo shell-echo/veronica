@@ -72,21 +72,49 @@ def _validate_secret(secret: str) -> bytes:
     return secret.encode('utf-8')
 
 
-def _canonical_sig_input(method: str, path: str, timestamp: str, nonce: str, body: bytes) -> bytes:
+def _canonical_sig_input(
+    method: str,
+    path: str,
+    timestamp: str,
+    nonce: str,
+    body: bytes,
+    *,
+    extra_headers: Optional[dict] = None,
+) -> bytes:
     body_hash = hashlib.sha256(body).hexdigest()
-    return f'{method.upper()}\n{path}\n{timestamp}\n{nonce}\n{body_hash}'.encode('utf-8')
+    base = f'{method.upper()}\n{path}\n{timestamp}\n{nonce}\n{body_hash}'
+    if extra_headers:
+        suffix = ''.join(f'\n{k.lower()}:{extra_headers[k]}' for k in sorted(extra_headers, key=lambda s: s.lower()))
+        base += suffix
+    return base.encode('utf-8')
 
 
-def sign_interservice_headers(secret: str, method: str, path: str, body: bytes, *, now: Optional[int] = None) -> dict:
+def sign_interservice_headers(
+    secret: str,
+    method: str,
+    path: str,
+    body: bytes,
+    *,
+    now: Optional[int] = None,
+    extra_headers: Optional[dict] = None,
+) -> dict:
     key = _validate_secret(secret)
     ts = str(int(time.time()) if now is None else int(now))
     nonce = secrets.token_hex(16)
-    mac = hmac.new(key, _canonical_sig_input(method, path, ts, nonce, body), hashlib.sha256).hexdigest()
-    return {
+    mac = hmac.new(
+        key,
+        _canonical_sig_input(method, path, ts, nonce, body, extra_headers=extra_headers),
+        hashlib.sha256,
+    ).hexdigest()
+    result = {
         'X-Veronica-Timestamp': ts,
         'X-Veronica-Nonce': nonce,
         'X-Veronica-Signature': 'sha256:' + mac,
     }
+    if extra_headers:
+        for k, v in extra_headers.items():
+            result[k] = str(v)
+    return result
 
 
 class InterserviceAuthVerifier:
@@ -106,12 +134,28 @@ class InterserviceAuthVerifier:
         self._lock = threading.Lock()
         self._seen_nonces: Dict[str, int] = {}
 
-    def verify(self, method: str, path: str, headers, body: bytes) -> None:
+    def verify(
+        self,
+        method: str,
+        path: str,
+        headers,
+        body: bytes,
+        *,
+        extra_signed_headers: tuple = (),
+    ) -> None:
         ts_raw = headers.get('X-Veronica-Timestamp')
         nonce = headers.get('X-Veronica-Nonce')
         sig = headers.get('X-Veronica-Signature')
         if not ts_raw or not nonce or not sig:
             raise PermissionError('auth-headers-missing')
+        extra_map = None
+        if extra_signed_headers:
+            extra_map = {}
+            for hdr_name in extra_signed_headers:
+                hdr_val = headers.get(hdr_name)
+                if not hdr_val:
+                    raise PermissionError('auth-headers-missing')
+                extra_map[hdr_name] = str(hdr_val)
         try:
             ts = int(ts_raw)
         except (TypeError, ValueError) as err:
@@ -121,7 +165,7 @@ class InterserviceAuthVerifier:
             raise PermissionError('auth-timestamp-expired')
         if not isinstance(nonce, str) or len(nonce) < 16 or len(nonce) > 128:
             raise PermissionError('auth-nonce-invalid')
-        sig_input = _canonical_sig_input(method, path, ts_raw, nonce, body)
+        sig_input = _canonical_sig_input(method, path, ts_raw, nonce, body, extra_headers=extra_map)
         sig_str = str(sig)
         matched = False
         for key in self._keys:

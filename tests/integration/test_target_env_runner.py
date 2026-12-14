@@ -65,11 +65,13 @@ class TestTargetEnvRunner(unittest.TestCase):
             self.assertTrue(bool(host_env['platform_machine']))
             self.assertTrue(bool(host_env['python_version']))
 
-            # Core verification assertions across all 3 layers
+            # Core verification assertions across all 4 layers
             self.assertEqual(report_a['single_process_evidence']['r36_49_requirements']['requirement_count'], 49)
             self.assertEqual(report_a['multiprocess_topology']['targets_verified'], [1, 2, 3, 4, 5, 6, 7, 8])
             self.assertEqual(report_a['multiprocess_topology']['total_sqlite_stores'], 17)
             self.assertTrue(report_a['multiprocess_topology']['bp01_sigkill_isolated_recovery_verified'])
+            self.assertTrue(report_a['multitenant_isolation']['verified'])
+            self.assertEqual(report_a['multitenant_isolation']['total_sqlite_stores'], 68)
             self.assertTrue(report_a['deployment_bundle']['verification']['verified'])
             self.assertTrue(report_a['deployment_bundle']['verification']['http_smoke']['http_smoke_passed'])
             self.assertEqual(report_a['deployment_bundle']['verification']['http_smoke']['sqlite_store_count'], 17)

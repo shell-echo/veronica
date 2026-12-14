@@ -352,7 +352,13 @@ def _make_multitenant_handler(
             if hmac_verifier is None:
                 return
             try:
-                hmac_verifier.verify(method, self.path, self.headers, raw_body)
+                hmac_verifier.verify(
+                    method,
+                    self.path,
+                    self.headers,
+                    raw_body,
+                    extra_signed_headers=('X-Veronica-Tenant-Id', 'X-Veronica-Principal-Id'),
+                )
             except PermissionError as exc:
                 raise _AuthHeaderMissingError(str(exc)) from exc
 
@@ -450,12 +456,12 @@ def _make_multitenant_handler(
                     and parts[3] == 'workorders'
                     and parts[5] == 'steps'
                 ):
+                    c_tenant, c_principal = self._require_caller_headers()
                     raw_ct = payload.get('cross_tenant', False)
                     raw_unk = payload.get('attempt_reuse_while_unknown', False)
                     if type(raw_ct) is not bool or type(raw_unk) is not bool:
                         self._send_json(400, {'error': 'invalid-boolean-flag'})
                         return
-                    c_tenant, c_principal = self._require_caller_headers()
                     self._send_json(
                         200,
                         runtime.execute_step(

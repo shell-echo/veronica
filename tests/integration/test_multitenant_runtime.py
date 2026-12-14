@@ -113,9 +113,16 @@ class MultiTenantRuntimeTest(unittest.TestCase):
             try:
                 def _signed_post(path: str, tenant: str, principal: str, payload: dict) -> tuple:
                     raw = json.dumps(payload).encode('utf-8')
-                    hdrs = sign_interservice_headers(secret, 'POST', path, raw)
-                    hdrs['X-Veronica-Tenant-Id'] = tenant
-                    hdrs['X-Veronica-Principal-Id'] = principal
+                    hdrs = sign_interservice_headers(
+                        secret,
+                        'POST',
+                        path,
+                        raw,
+                        extra_headers={
+                            'X-Veronica-Tenant-Id': tenant,
+                            'X-Veronica-Principal-Id': principal,
+                        },
+                    )
                     return _http_call('POST', f'{base}{path}', headers=hdrs, body=payload)
 
                 # 1. Unsigned request rejected 401 when HMAC required
@@ -144,11 +151,33 @@ class MultiTenantRuntimeTest(unittest.TestCase):
                     st_b, _ = _signed_post(f'/v1/tenants/tenant-b/workorders/wo-b/steps/{step}', 'tenant-b', 'p-b', {})
                     self.assertEqual(st_b, 200)
 
-                # 3. Nonce replay on signed GET rejected 401
+                # 3. Tampering X-Veronica-Principal-Id after signing is rejected 401 (CT632 P3-1)
                 obs_path = '/v1/tenants/tenant-b/workorders/wo-b/observation'
-                rep_hdrs = sign_interservice_headers(secret, 'GET', obs_path, b'')
-                rep_hdrs['X-Veronica-Tenant-Id'] = 'tenant-b'
-                rep_hdrs['X-Veronica-Principal-Id'] = 'p-b'
+                tampered_hdrs = sign_interservice_headers(
+                    secret,
+                    'GET',
+                    obs_path,
+                    b'',
+                    extra_headers={
+                        'X-Veronica-Tenant-Id': 'tenant-b',
+                        'X-Veronica-Principal-Id': 'p-b',
+                    },
+                )
+                tampered_hdrs['X-Veronica-Principal-Id'] = 'p-forged'
+                st_tampered_p, _ = _http_call('GET', f'{base}{obs_path}', headers=tampered_hdrs)
+                self.assertEqual(st_tampered_p, 401)
+
+                # 4. Nonce replay on signed GET rejected 401
+                rep_hdrs = sign_interservice_headers(
+                    secret,
+                    'GET',
+                    obs_path,
+                    b'',
+                    extra_headers={
+                        'X-Veronica-Tenant-Id': 'tenant-b',
+                        'X-Veronica-Principal-Id': 'p-b',
+                    },
+                )
                 st_ok, _ = _http_call('GET', f'{base}{obs_path}', headers=rep_hdrs)
                 st_rep, _ = _http_call('GET', f'{base}{obs_path}', headers=rep_hdrs)
                 self.assertEqual(st_ok, 200)

@@ -1,7 +1,7 @@
 # 实施切片计划索引
 
 [CT632 多租户动态服务分步生命周期、HMAC-SHA256 强制验签模式与 CT631 P3 全量清零](CT632_MULTITENANT_HMAC_STEPS_AND_P3_CLOSURE.md)
-`in_progress`（阶段 AP00→多租户运行时安全鉴权、分步交错隔离与低风险 P3 清零，非正式 Gate 声明）。新增多租户分步生命周期接口与 `--require-hmac` 强制验签模式，实证跨租户交错取消隔离，并关闭 CT631 全部 3 项 P3。
+`accepted`（阶段 AP00→多租户运行时安全鉴权、分步交错隔离与低风险 P3 清零，非正式 Gate 声明）。新增多租户分步生命周期接口（`/steps/<step>`）与 `--require-hmac` 强制验签模式（双密钥轮换、未签名/重放 `401`），实证 Tenant A 取消与 Tenant B 活跃执行交错互不干扰，并关闭 CT631 全部 3 项 P3；双版 Python 7/7 全绿，独立首审 **P1=0, P2=0, P3=2**。
 
 [CT631 参数化多租户 / 多工单动态运行时（`MultiTenantPlatformRuntime`）与跨租户并发隔离/冷启恢复实证](CT631_MULTITENANT_DYNAMIC_RUNTIME.md)
 `accepted`（阶段 AP00→多租户/多工单真实参数化运行时演进，非正式 Gate 声明）。扩展 `FirstLoopPlatformRuntime` 支持参数化租户/主体/工单标识，交付 `src/veronica/tenant_runtime.py` 与 `veronica serve-multitenant`/`verify-multitenant` CLI 并接入双版 CI，实证 2 租户 × 2 工单并发交错执行（68 独立 SQLite 库）、跨租户/跨主体 `403` 隔离与冷启全量恢复；双版 Python 9/9 全绿，独立首审 **P1=0, P2=0, P3=3**。

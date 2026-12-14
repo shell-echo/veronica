@@ -1,5 +1,8 @@
 # C2/C3当前收口路径
 
+[CT632 多租户动态服务分步生命周期、HMAC-SHA256 强制验签模式与 CT631 P3 全量清零](../CT632_MULTITENANT_HMAC_STEPS_AND_P3_CLOSURE.md)
+`accepted`（阶段 AP00→多租户运行时安全鉴权、分步交错隔离与低风险 P3 清零，非正式 Gate 声明）。在已合入 `main`（`b8cbe07c`）的 CT631 基础上关闭 CT631 全部 3 项 P3（`_discover_existing()` 与元数据读取拒绝符号链接、新增 `WorkOrderMetadataCorruptedError` 映射 HTTP `500`、`verify_multitenant_isolation` 清理改用 `except BaseException:`）；为 `MultiTenantPlatformRuntime` 与 `veronica serve-multitenant` 新增分步工单生命周期接口（`POST /v1/tenants/<tenant_id>/workorders/<wo_id>/steps/<step>`）与 `--require-hmac` 强制双密钥 HMAC-SHA256 验签模式，实证 Tenant A `step6-7` 取消/收敛与 Tenant B `step2->step8` 活跃执行交错互不干扰、跨租户 `403`、未签名/重放 `401`；双版 Python 7/7 全绿，独立首审 **P1=0, P2=0, P3=2**。
+
 [CT631 参数化多租户 / 多工单动态运行时（`MultiTenantPlatformRuntime`）与跨租户并发隔离/冷启恢复实证](../CT631_MULTITENANT_DYNAMIC_RUNTIME.md)
 `accepted`（阶段 AP00→多租户/多工单真实参数化运行时演进，非正式 Gate 声明）。在已合入 `main`（`c12a3f08`）的 CT630 基础上扩展 `FirstLoopPlatformRuntime` 支持向后兼容的参数化 `(tenant_identity, principal_identity, work_order_identity)`，交付零未锁第三方依赖的 `src/veronica/tenant_runtime.py` 与 `veronica serve-multitenant`/`verify-multitenant` CLI 并接入双版 CI：每工单物理分目录独立维护 17 个 SQLite 权威库与原子防篡改 `workorder_owner.json`，实证 2 租户 × 2 工单 `Barrier` 并发交错执行（68 独立 SQLite 库、4 个独立 `observation_digest`）、缺头 `401`、跨租户/跨主体 `403`、非法标识 `400`、元数据篡改 fail-closed 与 `SIGTERM` 冷启全量摘要一致恢复；双版 Python 9/9 全绿，独立首审 **P1=0, P2=0, P3=3**。
 

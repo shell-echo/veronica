@@ -1,6 +1,6 @@
 # CT632 多租户动态服务分步生命周期、HMAC-SHA256 强制验签模式与 CT631 P3 全量清零
 
-`in_progress`（阶段 AP00→多租户运行时安全鉴权、分步交错隔离与低风险 P3 清零，非正式 Gate/部署资格/生产批准声明）。承接已合入 `main`（`b8cbe07c`）的 [CT631](CT631_MULTITENANT_DYNAMIC_RUNTIME.md)，为多租户动态服务 `src/veronica/tenant_runtime.py` 新增分步工单生命周期接口（`POST /v1/tenants/<tenant_id>/workorders/<wo_id>/steps/<step>`）与可选强制 HMAC-SHA256 验签模式（`--require-hmac`，复用双密钥 `InterserviceAuthVerifier` 防未签名/篡改/重放 `401`），实证 Tenant A 取消/收敛与 Tenant B 活跃执行交错互不干扰，并一次性关闭 CT631 全部 3 项 P3。
+`accepted`（阶段 AP00→多租户运行时安全鉴权、分步交错隔离与低风险 P3 清零，非正式 Gate/部署资格/生产批准声明）。承接已合入 `main`（`b8cbe07c`）的 [CT631](CT631_MULTITENANT_DYNAMIC_RUNTIME.md)，为多租户动态服务 `src/veronica/tenant_runtime.py` 新增分步工单生命周期接口（`POST /v1/tenants/<tenant_id>/workorders/<wo_id>/steps/<step>`）与可选强制 HMAC-SHA256 验签模式（`--require-hmac`，复用双密钥 `InterserviceAuthVerifier` 防未签名/篡改/重放 `401`），实证 Tenant A 取消/收敛与 Tenant B 活跃执行交错互不干扰，并一次性关闭 CT631 全部 3 项 P3。
 
 ## 范围与权威
 
@@ -35,9 +35,13 @@
 
 ## 验证结果与独立审查
 
-- 待执行。
+- **CPython `3.9.6`**（`python3 -B`）：`tests.integration.test_multitenant_runtime` + `tests.integration.test_first_loop_8_targets` **7/7 OK**（`3.08s`；含分步交错取消隔离、`--require-hmac` 未签名/重放 `401` 与签名 `200`、符号链接拒收与 `WorkOrderMetadataCorruptedError`），`git diff --check` 退出码 `0`。
+- **CPython `3.13.16`**（`mise exec python@3.13.16 -- python3 -B`）：上述全套 **7/7 OK**（`2.52s`）。
+- **独立只读审查**（精确候选提交 `9ed6304c33d1e8824e4c5975b42ecb9ee0df5b3c`）：**通过（P1=0, P2=0, P3=2）**；`spec/contract/source_inputs/` 零改动、AST 零测试导入与零未锁第三方依赖全绿、独立复跑全绿。
 
 ## 偏差与剩余风险
 
 - **偏差**：无。
-- **剩余风险**：本切片为多租户动态服务补齐分步生命周期接口、强制 HMAC 验签模式并清零 CT631 全部 3 项 P3，不构成正式 Gate 通过或生产批准；8,600 原父仍为 `open`，49 项 r36 新要求仍为 `not_executed`。
+- **剩余风险**：
+  1. 本切片为多租户动态服务补齐分步生命周期接口、强制 HMAC 验签模式并清零 CT631 全部 3 项 P3，不构成正式 `ContractArtifactGate` 通过或生产批准；8,600 原父仍为 `open`，49 项 r36 新要求仍为 `not_executed`。
+  2. 记录 2 项低风险 P3 待后续迭代顺带吸收：P3-1（`InterserviceAuthVerifier` 规范签名仅覆盖 `method/path/timestamp/nonce/body_hash`，若未来脱离可信 TLS/mTLS 边界直连暴露需将 `X-Veronica-Principal-Id` 纳入签名）；P3-2（`docs/DEPLOYMENT_PROTOTYPE.md` `--require-hmac` 示例补充先导出 `VERONICA_INTERSERVICE_SECRET` 提示，`steps` 路由调整为先校验调用方头再校验布尔参数）。

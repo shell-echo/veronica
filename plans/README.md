@@ -1,7 +1,7 @@
 # 实施切片计划索引
 
 [CT670 真实 `Ed25519SignatureAdapter`、`uvicorn` + `httpx` 实机 TCP 集成验真与 CT669 P3 清零](CT670_ED25519_AND_LIVE_UVICORN_A2_VERIFY.md)
-`in_progress`（阶段 AP00/方案 A2→关闭 CT669 3 项 P3，落地真实 `Ed25519SignatureAdapter` 并在隔离 `tools/runtime/.venv` 实跑真实 `uvicorn` + `httpx` TCP 全链集成验证，非正式 Gate 声明）。
+`accepted`（阶段 AP00/方案 A2→关闭 CT669 3 项 P3，落地真实 `Ed25519SignatureAdapter` 并在隔离 `tools/runtime/.venv` 实跑真实 `uvicorn` + `httpx` TCP 全链集成验证，非正式 Gate 声明）。关闭 CT669 全部 3 项 P3，新增惰性导入 `cryptography` 的多密钥 Ed25519 验签适配器并接入双版 CI，裸双版零依赖兼容全绿且隔离 A2 环境真实 `uvicorn 0.56.0` + `httpx 0.29.0` + Ed25519 TCP 全链 `1.85s` 全绿，独立首审 **P1=0, P2=0, P3=2**。
 
 [CT669 隔离 A2 离线运行时环境构建器（`tools/runtime/setup_a2.py`）与三平台 SHA256 验签安装实证](CT669_A2_ISOLATED_RUNTIME_VENV_SETUP.md)
 `accepted`（阶段 AP00/方案 A2→新增 `tools/runtime/setup_a2.py` 按 SHA256 验签构建隔离 `tools/runtime/.venv` 并实证 13 个锁定 wheel 离线安装与导入，非正式 Gate 声明）。实机 `darwin/arm64` + CPython `3.13.16` 校验并离线安装全部 **13/13** wheel（`uvicorn 0.56.0` / `starlette 1.10.0` / `httpx 0.29.0` / `cryptography 51.0.1` + Ed25519 冒烟全绿、`--verify-only` 离线复核全绿），独立首审 **P1=0, P2=0, P3=3**（3 项 P3 记入 CT670 闭环）。

@@ -1,5 +1,8 @@
 # C2/C3当前收口路径
 
+[CT670 真实 `Ed25519SignatureAdapter`、`uvicorn` + `httpx` 实机 TCP 集成验真与 CT669 P3 清零](../CT670_ED25519_AND_LIVE_UVICORN_A2_VERIFY.md)
+`accepted`（阶段 AP00/方案 A2→关闭 CT669 3 项 P3，新增 `Ed25519SignatureAdapter` 并在隔离 A2 `tools/runtime/.venv` 实机运行真实 `uvicorn` + `httpx` + Ed25519 TCP 全链集成测试，非正式 Gate 声明）。在已合入 `main`（`fb9da8db`）的 CT669 基础上关闭 `tools/runtime/setup_a2.py` 全部 3 项 P3，新增实现 `SignatureVerifierPort` 的 `src/veronica/adapters/ed25519_boundary.py`（惰性导入 `cryptography`、支持多 `key_id` 零停机轮换与时间戳/nonce 防重放，零私有对象泄漏），并将 `tests/integration/test_a2_live_uvicorn_ed25519.py` 接入双版 CI；裸双版 Python `3.9.6` & `3.13.16` 零依赖兼容全绿，隔离 A2 `tools/runtime/.venv` 实机 `uvicorn 0.56.0` + `httpx 0.29.0` + `cryptography 51.0.1` Ed25519 TCP 全链 `1.85s` 全绿；独立首审 **P1=0, P2=0, P3=2**。
+
 [CT669 隔离 A2 离线运行时环境构建器（`tools/runtime/setup_a2.py`）与三平台 SHA256 验签安装实证](../CT669_A2_ISOLATED_RUNTIME_VENV_SETUP.md)
 `accepted`（阶段 AP00/方案 A2→新增纯 stdlib 隔离环境构建器 `tools/runtime/setup_a2.py` 与 `.gitignore`，零 pip 解析器按 SHA256 验签安装 13 个锁定 wheel，非正式 Gate 声明）。在已合入 `main`（`ec449070`）的 CT668 基础上实现 `tools/runtime/setup_a2.py`（先验锁再仅从 `https://files.pythonhosted.org/` 校验体积+SHA256 下载，使用 `--without-pip` + 核准 `installer-1.0.1` 离线安装至 `tools/runtime/.venv`，支持 `--verify-only`），本机 `darwin/arm64` + CPython `3.13.16` 实跑全部 **13/13** wheel 安装与 `uvicorn 0.56.0`/`starlette 1.10.0`/`httpx 0.29.0`/`cryptography 51.0.1` Ed25519 冒烟全绿；独立首审 **P1=0, P2=0, P3=3**（3 项低风险 P3 记入 CT670 一并闭环）。
 

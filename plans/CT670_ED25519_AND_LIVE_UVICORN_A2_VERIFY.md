@@ -1,6 +1,6 @@
 # CT670 真实 `Ed25519SignatureAdapter`、`uvicorn` + `httpx` 实机 TCP 集成验真与 CT669 P3 清零
 
-- **状态**：`in_progress`
+- **状态**：`accepted`
 - **阶段**：阶段 AP00 / 方案 A2 端到端实跑验证（隔离 `tools/runtime/.venv` 内实跑真实 `uvicorn` + `httpx` + `cryptography` Ed25519，零私有框架对象泄漏至领域层，关闭 CT669 全部 3 项 P3；非正式 Gate 声明）
 - **基线**：`fb9da8db`（`main`，CT669 已合入）
 - **分支**：`codex/ct670-ed25519-and-live-uvicorn-a2-verify`
@@ -48,4 +48,10 @@
 
 ## 偏差与剩余风险
 
-- 待执行与独立审查后如实记录。
+- 无偏差；全部改动严格落在白名单内，`pyproject.toml` 保持 `dependencies = []`。
+- **验证与审查结论**：
+  - 关闭 CT669 全部 3 项 P3，`mise exec python@3.13.16 -- python3 -B tools/runtime/setup_a2.py --verify-only` 离线复核通过。
+  - 裸 Apple CPython `3.9.6` & 裸 CPython `3.13.16` 零依赖兼容全绿；隔离 A2 环境 `tools/runtime/.venv/bin/python` 实机 TCP 全链（真实 `uvicorn 0.56.0` + `httpx 0.29.0` + `cryptography 51.0.1` Ed25519 双密钥轮换/防重放/跨租户 `403`/`/audit`/`/modules/audit`/`413`/`/metrics`/`lifespan`）**2/2 OK（`1.85s`）**；`.github/workflows/veronica-ci.yml` YAML 校验与 `git diff --check` 零错误。
+  - 独立只读审查首审 **PASS（`P1: 0, P2: 0, P3: 2`）**；2 项低风险 P3（`Ed25519SignatureAdapter` 独立大小写不敏感头查找与补齐 `deprecate`/`revoke`/时间戳过期/篡改负测）记入 CT671 闭环。
+- **剩余风险与诚实边界**：
+  - 全部正式 Gate（C7 `ContractArtifactGate`、`ApplicationDependencyLockGate`、`PlatformIntegrationGate`、`ModuleAdmissionGate`、`DeploymentQualificationGate`、`ProductionApproval`）仍保持 `not_executed`。

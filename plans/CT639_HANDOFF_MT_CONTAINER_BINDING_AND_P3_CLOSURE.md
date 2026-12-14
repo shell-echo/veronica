@@ -1,6 +1,6 @@
 # CT639 移交证据包多租户容器实跑绑定（`--multitenant-container-report`）、三报告跨 OS 实跑链与 CT638 P3 清零
 
-`in_progress`（阶段 D/AP00→移交包三报告密码学绑定、CI 全链路升级与低风险 P3 清零，非正式 Gate/冻结/生产批准声明）。承接已合入 `main`（`c05cc6b9`）的 [CT638](CT638_MULTITENANT_CONTAINER_STACK.md)，一次性关闭 CT638 全部 2 项 P3，将 `compose.multitenant.yaml` 静态契约与实时 `veronica verify-multitenant-container` 报告纳入 `veronica build-handoff-packet` 密码学防篡改绑定与 CI 全链路，并在本机 macOS + Docker `29.9.2` 实跑三报告全链路验真。
+`accepted`（阶段 D/AP00→移交包三报告密码学绑定、CI 全链路升级与低风险 P3 清零，非正式 Gate/冻结/生产批准声明）。承接已合入 `main`（`c05cc6b9`）的 [CT638](CT638_MULTITENANT_CONTAINER_STACK.md)，一次性关闭 CT638 全部 2 项 P3，将 `compose.multitenant.yaml` 静态契约与实时 `veronica verify-multitenant-container` 报告纳入 `veronica build-handoff-packet` 密码学防篡改绑定与 CI 全链路，并在本机 macOS + Docker `29.9.2` 实跑三报告全链路验真。
 
 ## 范围与权威
 
@@ -42,9 +42,19 @@
 
 ## 验证结果与独立审查
 
-- 待执行。
+- **双版 Python 集成测试 + AST 守卫**：
+  - Apple CPython `3.9.6`：`tests.integration.test_container_verifier`、`tests.integration.test_handoff_packet`、`tests.integration.test_first_loop_8_targets` — **10/10 OK**（`4.988s`）；
+  - `mise` CPython `3.13.16`：同套件 — **10/10 OK**（`4.875s`）。
+- **本机真实 macOS + Docker `29.9.2` 三报告完整实跑链路（`37s`）**：
+  - `veronica verify-target-env` + `veronica verify-container-stack` + `veronica verify-multitenant-container` → `veronica build-handoff-packet`（三报告同时绑定）→ `veronica build-handoff-packet --verify-file` 全绿；
+  - `cross_report_observation_digest_matched = True`、`multitenant_total_sqlite_stores = 68`、`multitenant_container.tenants_verified = 2`、`read_only_rootfs_verified = True`；
+  - `handoff_packet_digest = sha256:7aedcbb12d5bfffdb8c7528816a66c7335e07905c70c2919c2df23960001b92e`（`verified: true`）。
+- **仓库卫生与白名单**：`git diff --check` 通过；`spec/contract/source_inputs/`、`Dockerfile`、`compose.yaml`、`.dockerignore`、`compose.multitenant.yaml`、`pyproject.toml`、`tools/contract/requirements.lock` 零修改；`src/veronica/` 零 `test_*`/`unittest` 导入。
+- **独立只读审查（`CT639 Independent Reviewer`，审查 `c05cc6b9..2069b514`）**：**PASS（`P1=0 / P2=0 / P3=1`）**；独立双版复跑均 **10/10 OK**。
 
 ## 偏差与剩余风险
 
 - **偏差**：无。
+- **独立审查遗留 P3（留待后续切片收口）**：
+  - **P3-1**：`tests/integration/test_handoff_packet.py` 补齐 `--verify-file` 与 `--multitenant-container-report` 互斥 CLI 单测，并补充 `sigkill_cold_recovery_verified=False`/`auth_and_isolation_verified`/`maturity` 伪造及非整数 `2.0` 计数的细粒度负向单测。
 - **剩余风险**：本切片将多租户容器实跑报告密码学绑定进移交包与 CI 全链路并关闭 CT638 全部 2 项 P3，不构成正式 Gate、部署资格或生产批准；8,600 原父仍为 `open`，49 项 r36 新要求仍为 `not_executed`。

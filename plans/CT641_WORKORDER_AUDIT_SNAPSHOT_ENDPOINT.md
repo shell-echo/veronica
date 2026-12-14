@@ -1,6 +1,6 @@
 # CT641 多租户工单级防篡改审计快照接口（`GET /v1/tenants/<t>/workorders/<w>/audit`）与离线验真
 
-`in_progress`（阶段 AP00→多租户运行时可审计性与防篡改快照导出，非正式 Gate/冻结/生产批准声明）。承接已合入 `main`（`a8ddd423`）的 [CT640](CT640_P3_CLOSURE_AND_C6_C7_REVERIFY.md)，为 `MultiTenantPlatformRuntime` 与 `serve-multitenant` 新增只读工单级防篡改审计快照接口 `GET /v1/tenants/<tenant_id>/workorders/<wo_id>/audit` 及离线验真器 `verify_audit_snapshot`，在严格租户/主体隔离（`401`/`403`/`404`）与强制 HMAC 保护下导出绑定 17 个独立 SQLite 权威库 SHA256、`workorder_owner.json` 归属摘要及 B18 观测摘要的确定性审计快照。
+`accepted`（阶段 AP00→多租户运行时可审计性与防篡改快照导出，非正式 Gate/冻结/生产批准声明）。承接已合入 `main`（`a8ddd423`）的 [CT640](CT640_P3_CLOSURE_AND_C6_C7_REVERIFY.md)，为 `MultiTenantPlatformRuntime` 与 `serve-multitenant` 新增只读工单级防篡改审计快照接口 `GET /v1/tenants/<tenant_id>/workorders/<wo_id>/audit` 及离线验真器 `verify_audit_snapshot`，在严格租户/主体隔离（`401`/`403`/`404`）与强制 HMAC 保护下导出绑定 17 个独立 SQLite 权威库 SHA256、`workorder_owner.json` 归属摘要及 B18 观测摘要的确定性审计快照。
 
 ## 范围与权威
 
@@ -35,9 +35,16 @@
 
 ## 验证结果与独立审查
 
-- 待执行。
+- **双版 Python 集成测试 + AST 守卫**：
+  - Apple CPython `3.9.6`：`tests.integration.test_multitenant_runtime`、`tests.integration.test_first_loop_8_targets` — **10/10 OK**（`5.435s`）；
+  - `mise` CPython `3.13.16`：同套件 — **10/10 OK**（`5.556s`）。
+- **仓库卫生与白名单**：`git diff --check` 通过；`spec/contract/source_inputs/`、`pyproject.toml`、`tools/contract/requirements.lock` 零修改；`src/veronica/` 零 `test_*`/`unittest` 导入。
+- **独立只读审查（`CT641 Independent Reviewer`，审查 `a8ddd423..b254d623`）**：**PASS（`P1=0 / P2=0 / P3=2`）**。
 
 ## 偏差与剩余风险
 
 - **偏差**：无。
+- **独立审查遗留 P3（留待后续切片收口）**：
+  - **P3-1**：`get_audit_snapshot` 将 `meta`、`derive_work_order_observation()` 与 17 库哈希包裹在 `with rt._lock:` 内防止并发写偏斜，并校验 `meta['principal_id'] == rt.principal_identity` 及精确 17 库文件名集合。
+  - **P3-2**：`verify_audit_snapshot` 校验精确 17 库文件名集合、`type(original_parents_open) is int` 与 `owner_digest` 复算，并在单测补齐 `.sqlite` 符号链接/缺失返回 HTTP `500` 用例。
 - **剩余风险**：本切片为多租户原型提供工单级防篡改审计快照与离线验真能力，不构成正式 Gate 通过或生产批准；8,600 原父仍为 `open`，49 项 r36 新要求仍为 `not_executed`。

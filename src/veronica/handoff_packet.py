@@ -573,7 +573,8 @@ def run_full_handoff_pipeline(
     )
     packet_path = resolved_work / 'handoff_packet.json'
     packet_path.write_text(json.dumps(packet, indent=2, sort_keys=True, ensure_ascii=False) + '\n', encoding='utf-8')
-    verification = verify_handoff_packet(packet)
+    reloaded_packet = json.loads(packet_path.read_text(encoding='utf-8'))
+    verification = verify_handoff_packet(reloaded_packet)
 
     return {
         'format': FULL_HANDOFF_RUN_FORMAT,

@@ -1,5 +1,8 @@
 # 实施切片计划索引
 
+[CT647 多租户 Docker 容器内 3 阶段零停机 HMAC 双密钥滚动轮换实证与 CT646 P3 清零](CT647_DOCKER_MULTITENANT_ROTATION_AND_P3_CLOSURE.md)
+`in_progress`（阶段 AP00→容器编排层零停机密钥滚动轮换实证与低风险 P3 清零，非正式 Gate 声明）。关闭 CT646 全部 2 项 P3，并在 `verify_multitenant_container` 接入真实 Docker 容器 3 阶段零停机 HMAC 双密钥滚动轮换与 `/metrics` 零 PII 校验。
+
 [CT646 端到端移交包一键采集 CLI（`veronica run-full-handoff`）、实机跨 OS 全链验证与 CT645 P3 清零](CT646_RUN_FULL_HANDOFF_CLI_AND_P3_CLOSURE.md)
 `accepted`（阶段 D/AP00→正式 Gate 移交证据一键流水线化与低风险 P3 清零，非正式 Gate 声明）。关闭 CT645 全部 2 项 P3，交付 `veronica run-full-handoff` 一键采集/验真流水线并在本机 macOS + Docker `29.9.2` 实跑全链验真通过（`mode = full_cross_os`、`handoff_packet_digest = sha256:9c942a41...`）；双版 Python 14/14 全绿，独立首审 **P1=0, P2=0, P3=2**。
 

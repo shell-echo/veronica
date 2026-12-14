@@ -1,5 +1,8 @@
 # C2/C3当前收口路径
 
+[CT627 5 进程实时零停机密钥滚动轮换实证、全 5/5 容器 `SIGKILL` 恢复与 CT626 P3 清零](../CT627_LIVE_SECRET_ROTATION_AND_5_CONTAINER_SIGKILL.md)
+`accepted`（阶段 AP00→跨进程零停机密钥滚动轮换端到端实证、全 5/5 容器故障恢复与低风险 P3 清零，非正式 Gate 声明）。在已合入 `main`（`09de2e76`）的 CT626 基础上关闭 CT626 全部 2 项 P3（`verify_multiprocess_topology` 清理宿主 `VERONICA_INTERSERVICE_PREVIOUS_SECRET` 环境变量、`DEPLOYMENT_PROTOTYPE.md` 明确先 4 后端后 `gateway` 的滚动重启顺序）；新增 `verify_live_secret_rotation_multiprocess` 实测 5 进程完整 4 阶段零停机密钥滚动轮换与旧密钥吊销 `401`；并将 `container_verifier.py` 实时 5 容器硬杀恢复扩展覆盖 `gateway` 容器（全 5/5 容器 `bp01`/`bp03`/`bp02`/`bp04`/`gateway` 实跑全绿，耗时 `31s`）；双版 Python 9/9 全绿，独立首审 **P1=0, P2=0, P3=2**。
+
 [CT626 跨进程 HMAC 双密钥零停机轮换、`gateway` `SIGKILL` 全 5 进程恢复与 CT625 P3 清零](../CT626_HMAC_SECRET_ROTATION_AND_P3_CLOSURE.md)
 `accepted`（阶段 AP00→跨进程安全运维零停机密钥轮换、全 5 进程故障恢复与低风险 P3 清零，非正式 Gate 声明）。在已合入 `main`（`bc44973d`）的 CT625 基础上关闭 CT625 全部 2 项 P3（`handoff_packet.py` `_HEX64_RE` 使用 `\Z` 锚点拒收末尾 `\n`、Python 3.9/3.10 兜底拆分为独立 `[table]` 与 `[[array]]` 表头严格拒收 `[[project]]`）；为 `InterserviceAuthVerifier` 与 `serve_role` 增加 `VERONICA_INTERSERVICE_PREVIOUS_SECRET` 零停机双密钥轮换（全键恒定时间 `hmac.compare_digest`、共享 `±60s` 与 nonce 防重放缓存，并透传至 `compose.yaml` 全部 5 服务），同时将 `verify_multiprocess_topology` 硬杀恢复扩展覆盖 `gateway`（达成全 5/5 进程 `bp01`/`bp03`/`bp02`/`bp04`/`gateway` 逐一 `SIGKILL` 恢复）；双版 Python 11/11 全绿，独立首审 **P1=0, P2=0, P3=2**。
 

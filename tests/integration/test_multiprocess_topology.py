@@ -20,6 +20,7 @@ from veronica.multi_process_topology import (
     _make_role_handler,
     _signed_http_json,
     sign_interservice_headers,
+    verify_live_secret_rotation_multiprocess,
     verify_multiprocess_topology,
 )
 from veronica.http_server import _VeronicaThreadingHTTPServer
@@ -69,6 +70,30 @@ class MultiprocessOwnerTopologyTest(unittest.TestCase):
             # Non-empty data_dir fails closed
             with self.assertRaisesRegex(ValueError, 'multiprocess-data-dir-not-empty'):
                 verify_multiprocess_topology(data_dir, python_executable=sys.executable)
+
+    def test_live_five_process_zero_downtime_secret_rotation(self):
+        with TemporaryDirectory() as tmp:
+            rot_dir = Path(tmp) / 'rot_data'
+            report = verify_live_secret_rotation_multiprocess(rot_dir, python_executable=sys.executable)
+            self.assertTrue(report['verified'])
+            self.assertEqual(
+                report['phases_verified'],
+                [
+                    'v1_baseline',
+                    'backends_v2_plus_v1_gateway_v1_zero_downtime',
+                    'all_roles_v2_plus_v1_dual_key_accepted',
+                    'v1_revoked_401_v2_only_200',
+                ],
+            )
+            self.assertTrue(report['observation_digest'].startswith('sha256:'))
+            for flag in (
+                'formal_contract_gate_passed',
+                'application_dependency_lock_passed',
+                'platform_integration_gate_passed',
+                'deployment_qualified',
+                'production_approved',
+            ):
+                self.assertFalse(report['maturity'][flag])
 
     def test_hmac_verifier_unit_guards_and_dockerfile_boundary(self):
         with self.assertRaisesRegex(ValueError, 'interservice-secret-invalid'):

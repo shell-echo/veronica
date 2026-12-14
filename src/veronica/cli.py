@@ -24,6 +24,7 @@ from veronica.reproducible_check import verify_reproducible_without_git
 from veronica.target_env_runner import collect_target_env_acceptance_bundle
 from veronica.tenant_runtime import (
     serve_multitenant_http,
+    verify_multitenant_fault_isolation,
     verify_multitenant_isolation,
     verify_multitenant_secret_rotation,
 )
@@ -185,6 +186,14 @@ def main(argv=None) -> int:
     p_vmtr.add_argument('--data-dir', type=Path, required=True, help='Empty directory for isolated multi-tenant stores')
     p_vmtr.add_argument('--python', dest='python_executable', default=None, help='Optional Python interpreter')
     p_vmtr.add_argument('--output', type=Path, default=None, help='Optional JSON report output path')
+
+    p_vmtf = sub.add_parser(
+        'verify-multitenant-fault-isolation',
+        help='Verify multi-tenant SIGKILL cold recovery and single-tenant on-disk SQLite tamper blast-radius isolation',
+    )
+    p_vmtf.add_argument('--data-dir', type=Path, required=True, help='Empty directory for isolated multi-tenant stores')
+    p_vmtf.add_argument('--python', dest='python_executable', default=None, help='Optional Python interpreter')
+    p_vmtf.add_argument('--output', type=Path, default=None, help='Optional JSON report output path')
 
     p_te = sub.add_parser(
         'verify-target-env',
@@ -393,6 +402,15 @@ def main(argv=None) -> int:
 
     if args.command == 'verify-multitenant-rotation':
         report = verify_multitenant_secret_rotation(args.data_dir, python_executable=args.python_executable)
+        encoded = json.dumps(report, indent=2, sort_keys=True, ensure_ascii=False)
+        if args.output is not None:
+            args.output.parent.mkdir(parents=True, exist_ok=True)
+            args.output.write_text(encoded + '\n', encoding='utf-8')
+        print(encoded)
+        return 0
+
+    if args.command == 'verify-multitenant-fault-isolation':
+        report = verify_multitenant_fault_isolation(args.data_dir, python_executable=args.python_executable)
         encoded = json.dumps(report, indent=2, sort_keys=True, ensure_ascii=False)
         if args.output is not None:
             args.output.parent.mkdir(parents=True, exist_ok=True)

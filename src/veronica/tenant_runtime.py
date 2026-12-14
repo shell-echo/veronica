@@ -23,6 +23,7 @@ from pathlib import Path
 import re
 import signal
 import socket
+import sqlite3
 import subprocess
 import sys
 import threading
@@ -48,6 +49,7 @@ from veronica.multi_process_topology import (
 
 MULTITENANT_REPORT_FORMAT = 'veronica-ap00-multitenant-isolation-v1'
 MULTITENANT_ROTATION_REPORT_FORMAT = 'veronica-ap00-multitenant-hmac-rotation-v1'
+MULTITENANT_FAULT_ISOLATION_REPORT_FORMAT = 'veronica-ap00-multitenant-fault-isolation-v1'
 OWNER_METADATA_FILENAME = 'workorder_owner.json'
 _SAFE_ID_RE = re.compile(r'^[A-Za-z0-9][A-Za-z0-9._-]{0,63}\Z')
 ALLOWED_LIFECYCLE_STEPS = ('step1', 'step2', 'step3', 'step4', 'step6-7', 'step8')
@@ -188,12 +190,17 @@ class MultiTenantPlatformRuntime:
                 if rt is None:
                     wo_dir = self._wo_dir(t_tenant, wo_id)
                     _read_and_verify_owner_metadata(wo_dir, t_tenant, wo_id)
-                    rt = FirstLoopPlatformRuntime(
-                        wo_dir,
-                        work_order_identity=wo_id,
-                        tenant_identity=t_tenant,
-                        principal_identity=existing_principal,
-                    )
+                    try:
+                        rt = FirstLoopPlatformRuntime(
+                            wo_dir,
+                            work_order_identity=wo_id,
+                            tenant_identity=t_tenant,
+                            principal_identity=existing_principal,
+                        )
+                    except Exception as exc:
+                        raise WorkOrderMetadataCorruptedError(
+                            f'workorder-store-integrity-error:{exc}'
+                        ) from exc
                     self._runtimes[key] = rt
                 return rt
 
@@ -862,6 +869,8 @@ def verify_multitenant_secret_rotation(
             if st != 200:
                 raise RuntimeError(f'mt-rot-phase1-run-failed:{t_id}/{wo_id}:{st}:{body}')
             digests_phase1[f'{t_id}/{wo_id}'] = body['observation_digest']
+        if len(set(digests_phase1.values())) != len(specs):
+            raise RuntimeError(f'mt-rot-phase1-digests-not-distinct:{digests_phase1}')
 
         # Unsigned request rejected 401
         st_unsigned, _ = _http_call(
@@ -973,5 +982,188 @@ def verify_multitenant_secret_rotation(
             'phase3_cutover_to_b_and_secret_a_revoked_401': True,
         },
         'sigterm_exit_codes': [exit1, exit2, exit3],
+        'maturity': _honest_maturity(),
+    }
+
+
+def verify_multitenant_fault_isolation(
+    data_dir: Path,
+    *,
+    python_executable: Optional[str] = None,
+) -> dict:
+    """End-to-end verification of multi-tenant SIGKILL recovery and single-tenant disk-tamper blast-radius isolation."""
+    root_data = Path(data_dir).resolve()
+    if root_data.exists() and any(root_data.iterdir()):
+        raise ValueError('multitenant-fault-data-dir-not-empty')
+    root_data.mkdir(parents=True, exist_ok=True)
+
+    py = python_executable or sys.executable
+    repo_root = Path(__file__).resolve().parents[2]
+    proc_env = os.environ.copy()
+    proc_env['PYTHONPATH'] = os.pathsep.join([
+        str((repo_root / 'src').resolve()),
+        str((repo_root / 'spec/contract/source_inputs').resolve()),
+    ])
+    proc_env['PYTHONDONTWRITEBYTECODE'] = '1'
+    secret = 'veronica-ct636-multitenant-fault-secret-0001'
+    proc_env[SECRET_ENV_VAR] = secret
+    proc_env.pop(PREVIOUS_SECRET_ENV_VAR, None)
+
+    specs = (
+        ('tenant-alpha', 'principal-a1', 'wo-fault-a1'),
+        ('tenant-beta', 'principal-b1', 'wo-fault-b1'),
+    )
+
+    def _launch(port: int) -> subprocess.Popen:
+        return subprocess.Popen(
+            [
+                py, '-B', '-m', 'veronica.cli', 'serve-multitenant',
+                '--data-dir', str(root_data), '--host', '127.0.0.1', '--port', str(port),
+                '--require-hmac',
+            ],
+            env=proc_env,
+            stdout=subprocess.PIPE,
+            stderr=subprocess.PIPE,
+        )
+
+    def _signed_call(
+        base: str,
+        method: str,
+        path: str,
+        tenant_id: str,
+        principal_id: str,
+        body: Optional[dict] = None,
+    ) -> tuple:
+        raw = b'' if body is None else json.dumps(body).encode('utf-8')
+        hdrs = sign_interservice_headers(
+            secret,
+            method,
+            path,
+            raw,
+            extra_headers={
+                'X-Veronica-Tenant-Id': tenant_id,
+                'X-Veronica-Principal-Id': principal_id,
+            },
+        )
+        return _http_call(method, f'{base}{path}', headers=hdrs, body=body)
+
+    def _kill_hard(proc: subprocess.Popen) -> int:
+        try:
+            if proc.poll() is None:
+                proc.kill()
+                proc.wait(timeout=5.0)
+            return int(proc.returncode if proc.returncode is not None else -1)
+        finally:
+            for stream in (proc.stdin, proc.stdout, proc.stderr):
+                if stream is not None:
+                    try:
+                        stream.close()
+                    except Exception:
+                        pass
+
+    # Phase 1: Signed execution for both tenants, then SIGKILL hard crash
+    port1 = _find_free_port()
+    base1 = f'http://127.0.0.1:{port1}'
+    proc1 = _launch(port1)
+    digests_before: Dict[str, str] = {}
+    try:
+        _wait_mt_health(base1, proc1)
+        for t_id, p_id, wo_id in specs:
+            st, body = _signed_call(
+                base1, 'POST', f'/v1/tenants/{t_id}/workorders/{wo_id}/run', t_id, p_id, body={},
+            )
+            if st != 200:
+                raise RuntimeError(f'mt-fault-phase1-run-failed:{t_id}/{wo_id}:{st}:{body}')
+            digests_before[f'{t_id}/{wo_id}'] = body['observation_digest']
+        if len(set(digests_before.values())) != len(specs):
+            raise RuntimeError(f'mt-fault-phase1-digests-not-distinct:{digests_before}')
+        sigkill_rc = _kill_hard(proc1)
+    except BaseException:
+        _kill_hard(proc1)
+        raise
+
+    total_sqlite_files = len(list(root_data.rglob('*.sqlite')))
+    if total_sqlite_files != len(specs) * 17:
+        raise RuntimeError(f'mt-fault-sqlite-count-invalid:{total_sqlite_files}')
+
+    # Phase 2: Cold restart after SIGKILL — both tenants recover identical digests & cross-tenant 403 holds
+    port2 = _find_free_port()
+    base2 = f'http://127.0.0.1:{port2}'
+    proc2 = _launch(port2)
+    try:
+        h2 = _wait_mt_health(base2, proc2)
+        if h2.get('tenant_count') != 2 or h2.get('work_order_count') != 2:
+            raise RuntimeError(f'mt-fault-phase2-rediscovery-failed:{h2}')
+        for t_id, p_id, wo_id in specs:
+            st, body = _signed_call(
+                base2, 'GET', f'/v1/tenants/{t_id}/workorders/{wo_id}/observation', t_id, p_id,
+            )
+            if st != 200 or body['observation']['observation_digest'] != digests_before[f'{t_id}/{wo_id}']:
+                raise RuntimeError(f'mt-fault-phase2-recovery-failed:{t_id}/{wo_id}:{st}')
+        st_xt, _ = _signed_call(
+            base2, 'GET', '/v1/tenants/tenant-alpha/workorders/wo-fault-a1/observation',
+            'tenant-beta', 'principal-b1',
+        )
+        if st_xt != 403:
+            raise RuntimeError(f'mt-fault-phase2-cross-tenant-not-403:{st_xt}')
+        exit2 = _stop_proc(proc2)
+    except BaseException:
+        _stop_proc(proc2)
+        raise
+
+    # Phase 3: Corrupt Tenant A's bp01_execution.sqlite on disk — Tenant A fails closed (500), Tenant B stays 200
+    tampered_db = root_data / 'tenants' / 'tenant-alpha' / 'workorders' / 'wo-fault-a1' / 'bp01_execution.sqlite'
+    if not tampered_db.is_file():
+        raise RuntimeError('mt-fault-tenant-a-db-missing')
+    conn = sqlite3.connect(str(tampered_db))
+    try:
+        cur = conn.execute("UPDATE events SET content = X'deadbeef' WHERE sequence = 1")
+        if cur.rowcount != 1:
+            raise RuntimeError(f'mt-fault-tamper-unexpected-rowcount:{cur.rowcount}')
+        conn.commit()
+    finally:
+        conn.close()
+
+    port3 = _find_free_port()
+    base3 = f'http://127.0.0.1:{port3}'
+    proc3 = _launch(port3)
+    try:
+        _wait_mt_health(base3, proc3)
+        st_a_tampered, body_a_tampered = _signed_call(
+            base3, 'GET', '/v1/tenants/tenant-alpha/workorders/wo-fault-a1/observation',
+            'tenant-alpha', 'principal-a1',
+        )
+        if st_a_tampered != 500 or 'execution-record-content' not in str(body_a_tampered.get('error', '')):
+            raise RuntimeError(f'mt-fault-phase3-tenant-a-not-500:{st_a_tampered}:{body_a_tampered}')
+
+        st_b_healthy, body_b_healthy = _signed_call(
+            base3, 'GET', '/v1/tenants/tenant-beta/workorders/wo-fault-b1/observation',
+            'tenant-beta', 'principal-b1',
+        )
+        if (
+            st_b_healthy != 200
+            or body_b_healthy['observation']['observation_digest'] != digests_before['tenant-beta/wo-fault-b1']
+        ):
+            raise RuntimeError(f'mt-fault-phase3-tenant-b-impacted:{st_b_healthy}:{body_b_healthy}')
+
+        exit3 = _stop_proc(proc3)
+    except BaseException:
+        _stop_proc(proc3)
+        raise
+
+    if exit2 != 0 or exit3 != 0:
+        raise RuntimeError(f'mt-fault-sigterm-unclean:{exit2}:{exit3}')
+
+    return {
+        'format': MULTITENANT_FAULT_ISOLATION_REPORT_FORMAT,
+        'verified': True,
+        'tenants_verified': len(specs),
+        'total_sqlite_stores': total_sqlite_files,
+        'sigkill_returncode': sigkill_rc,
+        'sigkill_cold_recovery_verified': True,
+        'tenant_a_tamper_failed_closed_status': st_a_tampered,
+        'tenant_b_unaffected_status': st_b_healthy,
+        'blast_radius_isolated_to_tampered_tenant': True,
+        'sigterm_exit_codes': [exit2, exit3],
         'maturity': _honest_maturity(),
     }

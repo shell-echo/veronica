@@ -1,5 +1,8 @@
 # C2/C3当前收口路径
 
+[CT624 移交证据包实跑证据链绑定（`--target-env-report`/`--container-stack-report` 跨 OS 摘要防伪对账）与 CT623 P3 全量清零](../CT624_HANDOFF_EVIDENCE_BINDING_AND_P3_CLOSURE.md)
+`accepted`（阶段 D/AP00→正式 Gate 移交证据包实跑证据密码学链式绑定与 CT623 P3 全量清零，非正式 Gate 声明）。在已合入 `main`（`34fcdb45`）的 CT623 基础上关闭 CT623 全部 3 项 P3（`pyproject.toml` `[project]` 节限定 `tomllib`/3.9 按节兜底解析与 `runtime.name`/`version` 非空校验、`--verify-file` 与构建参数互斥报错、`handoff-baseline-manifest-digest-drift` 显式漂移单测）；为 `handoff_packet.py` 与 `veronica build-handoff-packet` 增加 `--target-env-report` 与 `--container-stack-report` 密码学挂载复算、容器 `contract_digests` 零漂移对账及跨 OS `observation_digest` 逐字节一致校验；双版 Python 7/7 全绿，独立首审 **P1=0, P2=0, P3=2**。
+
 [CT623 正式 Gate 移交证据包生成器（`veronica build-handoff-packet`）与 CT622 P3-2 互斥参数硬化](../CT623_HANDOFF_PACKET_AND_P3_CLOSURE.md)
 `accepted`（阶段 D/AP00→正式 Gate 移交证据包机器汇总与防漂移校验，非正式 Gate 声明）。在已合入 `main`（`01c4ebfd`）的 CT622 基础上关闭 CT622 P3-2（`verify-gate-preflight` `--manifest-only` 与 `--packages` 互斥 fail-closed 抛 `manifest-only-cannot-combine-with-packages`）；新增零未锁第三方依赖的 `src/veronica/handoff_packet.py` 与 `veronica build-handoff-packet` CLI（一次性核验 `tools/contract/requirements.lock` 全量 64-hex SHA256 与许可证、`pyproject.toml` 零未锁依赖、实时 C5 `manifest_digest` 与 `R36_C6_C7_PREFLIGHT_BASELINE.md` 零漂移对账、49 项 r36 映射、5 服务只读容器契约，产出防篡改 `veronica-handoff-packet-v1` 及显式未执行正式 Gate 清单，支持 `--verify-file` 验真）并接入双版 CI；双版 Python 8/8 全绿，独立首审 **P1=0, P2=0, P3=3**。
 

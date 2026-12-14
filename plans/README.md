@@ -1,7 +1,7 @@
 # 实施切片计划索引
 
 [CT624 移交证据包实跑证据链绑定（`--target-env-report`/`--container-stack-report` 跨 OS 摘要防伪对账）与 CT623 P3 全量清零](CT624_HANDOFF_EVIDENCE_BINDING_AND_P3_CLOSURE.md)
-`in_progress`（阶段 D/AP00→正式 Gate 移交证据包实跑证据密码学链式绑定与 CT623 P3 全量清零，非正式 Gate 声明）。为 `handoff_packet.py` 与 `veronica build-handoff-packet` 增加实跑报告防伪复算与跨 OS `observation_digest` 对账，并关闭 CT623 全部 3 项 P3。
+`accepted`（阶段 D/AP00→正式 Gate 移交证据包实跑证据密码学链式绑定与 CT623 P3 全量清零，非正式 Gate 声明）。为 `handoff_packet.py` 与 `veronica build-handoff-packet` 增加实跑报告防伪复算、容器 `contract_digests` 零漂移校验与跨 OS `observation_digest` 对账，并关闭 CT623 全部 3 项 P3；双版 Python 7/7 全绿，独立首审 **P1=0, P2=0, P3=2**。
 
 [CT623 正式 Gate 移交证据包生成器（`veronica build-handoff-packet`）与 CT622 P3-2 互斥参数硬化](CT623_HANDOFF_PACKET_AND_P3_CLOSURE.md)
 `accepted`（阶段 D/AP00→正式 Gate 移交证据包机器汇总与防漂移校验，非正式 Gate 声明）。新增 `src/veronica/handoff_packet.py` 与 `veronica build-handoff-packet` CLI（锁文件/零依赖/C5 基线防漂移/49 项映射/容器契约一体化防篡改校验）并接入双版 CI，同时关闭 CT622 P3-2；双版 Python 8/8 全绿，独立首审 **P1=0, P2=0, P3=3**。

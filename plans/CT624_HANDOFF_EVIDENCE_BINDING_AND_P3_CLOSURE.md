@@ -1,6 +1,6 @@
 # CT624 移交证据包实跑证据链绑定（`--target-env-report`/`--container-stack-report` 跨 OS 摘要防伪对账）与 CT623 P3 全量清零
 
-`in_progress`（阶段 D/AP00→正式 Gate 移交证据包实跑证据密码学链式绑定与 CT623 P3 全量清零，非正式 Gate/冻结/生产批准声明）。承接已合入 `main`（`34fcdb45`）的 [CT623](CT623_HANDOFF_PACKET_AND_P3_CLOSURE.md)，为 `src/veronica/handoff_packet.py` 与 `veronica build-handoff-packet` 增加可选实跑证据挂载与防伪复算（`--target-env-report`、`--container-stack-report`）：复算被挂载报告的规范 SHA256 摘要、校验容器报告 `contract_digests` 与当前仓库零漂移、在两份报告同时挂载时强校验跨 OS `observation_digest` 逐字节一致，并一次性关闭 CT623 全部 3 项 P3。
+`accepted`（阶段 D/AP00→正式 Gate 移交证据包实跑证据密码学链式绑定与 CT623 P3 全量清零，非正式 Gate/冻结/生产批准声明）。承接已合入 `main`（`34fcdb45`）的 [CT623](CT623_HANDOFF_PACKET_AND_P3_CLOSURE.md)，为 `src/veronica/handoff_packet.py` 与 `veronica build-handoff-packet` 增加可选实跑证据挂载与防伪复算（`--target-env-report`、`--container-stack-report`）：复算被挂载报告的规范 SHA256 摘要、校验容器报告 `contract_digests` 与当前仓库零漂移、在两份报告同时挂载时强校验跨 OS `observation_digest` 逐字节一致，并一次性关闭 CT623 全部 3 项 P3。
 
 ## 范围与权威
 
@@ -39,9 +39,13 @@
 
 ## 验证结果与独立审查
 
-- 待执行。
+- **CPython `3.9.6`**（`python3 -B`）：`tests.integration.test_handoff_packet` + `tests.integration.test_first_loop_8_targets` **7/7 OK**，`git diff --check` 退出码 `0`。
+- **CPython `3.13.16`**（`mise exec python@3.13.16 -- python3 -B`）：上述全套 **7/7 OK**。
+- **独立只读审查**（精确候选提交 `4c7be71c98fc935eb64577453b8792c3c532e59b`）：**通过（P1=0, P2=0, P3=2）**；`spec/contract/source_inputs/` 零改动、AST 零测试导入与零未锁第三方依赖全绿。
 
 ## 偏差与剩余风险
 
 - **偏差**：无。
-- **剩余风险**：本切片将实跑目标环境证据与 5 容器证据密码学绑定至移交包并清零 CT623 全部 3 项 P3，不构成正式 Gate 通过或生产批准；8,600 原父仍为 `open`，49 项 r36 新要求仍为 `not_executed`。
+- **剩余风险**：
+  1. 本切片将实跑目标环境证据与 5 容器证据密码学绑定至移交包并清零 CT623 全部 3 项 P3，不构成正式 `ContractArtifactGate` 通过或生产批准；8,600 原父仍为 `open`，49 项 r36 新要求仍为 `not_executed`。
+  2. 记录 2 项低风险 P3 待后续迭代顺带吸收：P3-1（Python 3.9/3.10 TOML 兜底表头正则放宽以匹配 `[[...]]` 数组表头）；P3-2（挂载报告 `observation_digest` 复用 `_HEX64_RE` 校验 64 位小写 hex 并同步断言 `original_parents_open == 8600`、`r36_49_formal_status == 'not_executed'`）。

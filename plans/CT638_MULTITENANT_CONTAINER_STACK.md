@@ -1,6 +1,6 @@
 # CT638 多租户只读容器化编排模板（`compose.multitenant.yaml`）与实时 Docker 容器验真（`veronica verify-multitenant-container`）
 
-`in_progress`（阶段 AP00→多租户只读容器化编排与实机 Docker 隔离/恢复实证，非正式 Gate/冻结/生产批准声明）。承接已合入 `main`（`9de7ae4c`）的 [CT637](CT637_P3_CLOSURE_AND_FULL_11_SUITE_REGRESSION.md)，为 `veronica serve-multitenant --require-hmac` 提供非 root `read_only: true` 容器编排模板 `compose.multitenant.yaml`、静态契约与实时 Docker 端到端验真器 `verify_multitenant_container`、`veronica verify-multitenant-container` CLI，并接入双版单测与 `container-stack` CI，同时在本机 Docker `29.9.2` 实跑验真。
+`accepted`（阶段 AP00→多租户只读容器化编排与实机 Docker 隔离/恢复实证，非正式 Gate/冻结/生产批准声明）。承接已合入 `main`（`9de7ae4c`）的 [CT637](CT637_P3_CLOSURE_AND_FULL_11_SUITE_REGRESSION.md)，为 `veronica serve-multitenant --require-hmac` 提供非 root `read_only: true` 容器编排模板 `compose.multitenant.yaml`、静态契约与实时 Docker 端到端验真器 `verify_multitenant_container`、`veronica verify-multitenant-container` CLI，并接入双版单测与 `container-stack` CI，同时在本机 Docker `29.9.2` 实跑验真。
 
 ## 范围与权威
 
@@ -40,9 +40,21 @@
 
 ## 验证结果与独立审查
 
-- 待执行。
+- **双版 Python 集成测试 + AST 守卫**：
+  - Apple CPython `3.9.6`：`tests.integration.test_container_verifier`、`tests.integration.test_handoff_packet`、`tests.integration.test_first_loop_8_targets` — **10/10 OK**（`4.521s`）；
+  - `mise` CPython `3.13.16`：同套件 — **10/10 OK**（`4.533s`）。
+- **本机真实 Docker `29.9.2` 实跑 `veronica verify-multitenant-container`（`12s`）**：
+  - `mode = live_multitenant_container`、`verified = true`、`tenants_verified = 2`、`work_orders_verified = 2`；
+  - `unsigned_rejected_401 = true`、`forged_principal_rejected_401 = true`、`cross_tenant_rejected_403 = true`；
+  - `sigkill_cold_recovery_verified = true`、`read_only_rootfs_verified = true`（`/tmp/ro_probe.txt` `Read-only file system`）；
+  - `multitenant_container_digest = sha256:b5f197f1cca02cd619c7736bde136a0a7ba61c3e87d0bbb84fecb26c754539a5`。
+- **仓库卫生与白名单**：`git diff --check` 通过；`Dockerfile`、`compose.yaml`、`.dockerignore`、`spec/contract/source_inputs/`、`pyproject.toml`、`tools/contract/requirements.lock` 零修改；`src/veronica/` 零 `test_*`/`unittest` 导入。
+- **独立只读审查（`CT638 Independent Reviewer`，审查 `9de7ae4c..5cb1a27e`）**：**PASS（`P1=0 / P2=0 / P3=2`）**。
 
 ## 偏差与剩余风险
 
 - **偏差**：无。
+- **独立审查遗留 P3（留待后续切片收口）**：
+  - **P3-1**：`src/veronica/container_verifier.py` `verify_multitenant_container` 对齐 `verify_container_stack`，增加前置 `docker compose version` 可用性检查并在 `up` 失败时抛出带 `stderr` 上下文的 `RuntimeError`。
+  - **P3-2**：`tests/integration/test_container_verifier.py` `test_multitenant_container_contracts_cli_and_fail_closed` 补齐全部 5 项负向成熟度标志及 `original_parents_open == 8600`、`r36_49_formal_status == 'not_executed'` 断言。
 - **剩余风险**：本切片交付多租户只读容器化编排与实机 Docker 隔离/恢复实证，不构成正式 Gate、部署资格或生产批准；8,600 原父仍为 `open`，49 项 r36 新要求仍为 `not_executed`。

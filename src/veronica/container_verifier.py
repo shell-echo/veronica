@@ -571,6 +571,21 @@ def verify_multitenant_container(
         if st_mod_b_ok != 200 or mod_b_ok.get('response_digest') != mod_expected_digest:
             raise RuntimeError(f'mt-container-module-beta-affected-by-alpha-revoke:{st_mod_b_ok}:{mod_b_ok}')
 
+        def _assert_module_list_states(tag: str) -> None:
+            st_la, la = _signed_mt('GET', '/v1/tenants/tenant-alpha/modules', 'tenant-alpha', 'principal-a1')
+            st_lb, lb = _signed_mt('GET', '/v1/tenants/tenant-beta/modules', 'tenant-beta', 'principal-b1')
+            st_lxt, _ = _signed_mt('GET', '/v1/tenants/tenant-alpha/modules', 'tenant-beta', 'principal-b1')
+            if st_la != 200 or st_lb != 200 or st_lxt != 403:
+                raise RuntimeError(f'mt-container-module-list-{tag}-status-failed:{st_la}:{st_lb}:{st_lxt}')
+            map_a = {m['module_id']: m['state'] for m in la.get('modules', [])}
+            map_b = {m['module_id']: m['state'] for m in lb.get('modules', [])}
+            if map_a.get('echo-governed-module') != 'revoked' or map_a.get('audit-summary-module') != 'active':
+                raise RuntimeError(f'mt-container-module-list-{tag}-alpha-state-invalid:{map_a}')
+            if map_b.get('echo-governed-module') != 'active' or map_b.get('audit-summary-module') != 'active':
+                raise RuntimeError(f'mt-container-module-list-{tag}-beta-state-invalid:{map_b}')
+
+        _assert_module_list_states('before-sigkill')
+
         # 3. SIGKILL container -> restart -> verify rediscovery, identical digests & 403 guard
         _run_compose(root, proj, env, ['kill', '-s', 'SIGKILL', 'multitenant'], compose_file=compose_file, timeout=30.0, check=True)
         _run_compose(root, proj, env, ['up', '-d', 'multitenant'], compose_file=compose_file, timeout=60.0, check=True)
@@ -603,6 +618,7 @@ def verify_multitenant_container(
             raise RuntimeError(f'mt-container-module-sigkill-alpha-not-blocked:{st_mod_a_sk}:{mod_a_sk}')
         if st_mod_b_sk != 200 or mod_b_sk.get('response_digest') != mod_expected_digest:
             raise RuntimeError(f'mt-container-module-sigkill-beta-failed:{st_mod_b_sk}:{mod_b_sk}')
+        _assert_module_list_states('after-sigkill')
 
         # 4. Empirically verify read_only: true rootfs via /tmp probe
         ro_probe = _run_compose(

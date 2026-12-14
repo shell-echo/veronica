@@ -340,7 +340,15 @@ class GovernedAgentLlmRunner:
                 raise PermissionError('agent-budget-exceeded')
 
             turn_id = self._next_turn_id(wid)
-            req_digest = _canonical_digest({
+            serialized_msgs = []
+            for m in request.messages:
+                m_obj: dict = {'role': m.role, 'content': m.content}
+                if m.tool_call_id:
+                    m_obj['tool_call_id'] = m.tool_call_id
+                if m.tool_calls:
+                    m_obj['tool_calls'] = [tc.to_dict() for tc in m.tool_calls]
+                serialized_msgs.append(m_obj)
+            req_digest_body: dict = {
                 'turn_id': turn_id,
                 'grant_id': gid,
                 'tenant_id': c_tenant,
@@ -348,8 +356,11 @@ class GovernedAgentLlmRunner:
                 'model': request.model,
                 'max_tokens': request.max_tokens,
                 'temperature': float(request.temperature),
-                'messages': [{'role': m.role, 'content': m.content} for m in request.messages],
-            })
+                'messages': serialized_msgs,
+            }
+            if request.tools:
+                req_digest_body['tools'] = [t.to_openai_dict() for t in request.tools]
+            req_digest = _canonical_digest(req_digest_body)
 
             try:
                 res = self._provider.complete(request)
@@ -553,6 +564,9 @@ class GovernedAgentLlmRunner:
                     'remaining_budget_tokens': turn['remaining_budget_tokens'],
                 }
                 return dict(loop_body, loop_receipt_digest=_canonical_digest(loop_body))
+
+            if step_idx >= max_steps:
+                raise ValueError('agent-tool-loop-max-steps-exceeded')
 
             parsed_tcs = tuple(
                 LlmToolCall(

@@ -1,5 +1,8 @@
 # C2/C3当前收口路径
 
+[CT685 多租户 HTTP/ASGI 受治理 Agent Tool-Calling 端点、CLI、CT684 P3 清零与真实 DeepSeek + Go Witness 跨语言实跑封板](../CT685_MULTITENANT_AGENT_TOOL_TURNS_CLI_AND_LIVE_DEEPSEEK.md)
+`accepted`（阶段 AP00→关闭 CT684 全部 3 项低风险 P3，将 BP03 Grant + B08 Module 双重门控 `POST /v1/tenants/<t>/agent/tool-turns` 接入 `MultiTenantPlatformRuntime`、stdlib HTTP、`MultiTenantAsgiAdapter` 与 `veronica run-agent-tool-demo` CLI，同步部署手册并实跑真实 DeepSeek API 多轮调用 B08 `echo_governed_module` + 独立 Go Witness 跨语言双审计验真，非正式 Gate 声明）。在已合入 `main`（`e9af0733`）的 CT684 基础上，确保 `max_steps` 耗尽前置阻断零工具副作用、`req_digest` 条件纳入工具溯源并补齐累计超预算与 DTO 负向单测；三环境全绿（双版 `3.9.6`/`3.13.16` 16 项 + 隔离 A2 **14/14 OK**），实机 DeepSeek 2 轮调用 `echo_governed_module` 回复 `"VERONICA_DEEPSEEK_TOOL_OK"`（`1,045` tokens）且独立 Go Witness 验真 Agent/Module 双快照全绿、零密钥泄漏，独立首审 **`0/0/0`**（全仓零遗留 P3）。
+
 [CT684 受治理多轮 Agent Tool-Calling 闭环（归一化工具协议 + BP03 Grant / B08 Module 双重门控）](../CT684_GOVERNED_AGENT_TOOL_CALLING_LOOP.md)
 `accepted`（阶段 AP00→扩展框架无关 `LlmProviderPort` / `OpenAICompatibleHttpAdapter` 支持归一化 `LlmToolDefinition`/`LlmToolCall` 与 OpenAI/DeepSeek `tool_calls` 协议，并在 `GovernedAgentLlmRunner` 实现受 BP03 Grant 与外部 B08 `GovernedModuleHost` 双重门控的多轮执行循环 `execute_tool_loop`，非正式 Gate 声明）。在已合入 `main`（`7712dae5`）的 CT683 基础上向后兼容扩展 `llm_provider_boundary.py` 与 `governed_agent_runner.py`，实证真实 B08 `echo_governed_module` 准入调用、吊销阻断（`formal-admission-revoked`）、未授权工具前置拦截、`max_steps` 上限保护与环回 OpenAI `tool_calls` 协议，双版 Python `3.9.6` & `3.13.16` 均为 **13 项 OK**，独立首审 **P1=0, P2=0, P3=3**（3 项低风险 P3 转入 CT685 清零）。
 

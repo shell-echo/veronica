@@ -145,6 +145,7 @@ PYTHONPATH=src:spec/contract/source_inputs python3 -B -m veronica.cli verify-tar
 - `POST /v1/tenants/<tenant_id>/agent/grants`：为调用主体签发受治理模型白名单与 Token 预算 Grant。
 - `POST /v1/tenants/<tenant_id>/agent/grants/<grant_id>/revoke`：立即吊销 Grant（后续调用零上游触发并阻断 `403`）。
 - `POST /v1/tenants/<tenant_id>/agent/turns`：调用前校验租户/主体/Grant/模型/预算，调用后落盘不可变用量账务与轮次收据（上游失败返回 `502` 并保留失败溯源）。
+- `POST /v1/tenants/<tenant_id>/agent/tool-turns`：多轮受治理 Agent Tool-Calling 端点，同时受 BP03 Grant（预算/模型/工具白名单）与 B08 `FormalAdmissionStore`（模块准入/吊销）双重门控，绑定 `loop_receipt_digest`。
 - `GET /v1/tenants/<tenant_id>/agent/audit`：导出防篡改三库审计快照，可离线验真。
 
 外部真实 OpenAI 兼容 LLM 接入通过环境变量配置（未设置时自动使用离线确定性 stub，且 API Key 绝不写入审计快照或日志）：
@@ -158,6 +159,11 @@ PYTHONPATH=src python3 -B -m veronica.cli run-agent-demo \
   --audit-output /tmp/veronica-agent-demo/agent_audit.json
 PYTHONPATH=src python3 -B -m veronica.cli verify-agent-audit-snapshot \
   --file /tmp/veronica-agent-demo/agent_audit.json
+PYTHONPATH=src python3 -B -m veronica.cli run-agent-tool-demo \
+  --data-dir /tmp/veronica-agent-tool-demo \
+  --model deepseek-chat \
+  --agent-audit-output /tmp/veronica-agent-tool-demo/agent_audit.json \
+  --module-audit-output /tmp/veronica-agent-tool-demo/module_audit.json
 ```
 
 ## 9. 零外部依赖 Go 第二语言独立 Kernel Witness（CT681–CT683）

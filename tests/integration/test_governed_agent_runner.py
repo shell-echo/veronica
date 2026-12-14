@@ -896,7 +896,13 @@ class TestGovernedAgentLlmRunner(unittest.TestCase):
                     )
                 self.assertEqual(called['count'], 0)
 
-                # max_steps=1 exhausted while LLM requests tool -> fails closed.
+                # max_steps=1 exhausted while LLM requests tool -> fails closed WITHOUT invoking tool_executor!
+                exec_on_exhaust = {'count': 0}
+
+                def _track_exhaust(name, args):
+                    exec_on_exhaust['count'] += 1
+                    return mod_host.invoke_module(name, args, now=21)
+
                 with self.assertRaisesRegex(ValueError, 'agent-tool-loop-max-steps-exceeded'):
                     runner.execute_tool_loop(
                         caller_tenant_id='tenant-tool',
@@ -906,9 +912,46 @@ class TestGovernedAgentLlmRunner(unittest.TestCase):
                         model='gpt-4o-mini',
                         messages=(LlmMessage(role='user', content='one step only'),),
                         tools=(echo_tool,),
-                        tool_executor=lambda name, args: mod_host.invoke_module(name, args, now=21),
+                        tool_executor=_track_exhaust,
                         max_steps=1,
                         max_tokens=40,
+                    )
+                self.assertEqual(exec_on_exhaust['count'], 0)
+
+                # Cumulative multi-turn budget exhaustion on step 2 fails closed with agent-budget-exceeded.
+                runner.issue_grant(
+                    grant_id='g-tight-budget',
+                    principal_id='principal-t',
+                    allowed_models=['gpt-4o-mini'],
+                    budget_token_limit=22,
+                    max_tokens_per_call=20,
+                )
+                with self.assertRaisesRegex(PermissionError, 'agent-budget-exceeded'):
+                    runner.execute_tool_loop(
+                        caller_tenant_id='tenant-tool',
+                        caller_principal_id='principal-t',
+                        grant_id='g-tight-budget',
+                        work_order_id='wo-tool-tight',
+                        model='gpt-4o-mini',
+                        messages=(LlmMessage(role='user', content='tight budget multi turn check'),),
+                        tools=(echo_tool,),
+                        tool_executor=lambda name, args: mod_host.invoke_module(name, args, now=21),
+                        max_steps=4,
+                        max_tokens=20,
+                    )
+
+                # DTO validation negatives for tool calling.
+                with self.assertRaisesRegex(ValueError, 'llm-tool-parameters-must-be-object'):
+                    LlmToolDefinition(name='bad_schema', description='x', parameters_json='[]')
+                with self.assertRaisesRegex(ValueError, 'llm-tool-call-arguments-must-be-object'):
+                    LlmToolCall(call_id='c1', name='echo_governed_module', arguments_json='"not-obj"')
+                with self.assertRaisesRegex(ValueError, 'llm-message-tool-call-id-required'):
+                    LlmMessage(role='tool', content='ok')
+                with self.assertRaisesRegex(ValueError, 'llm-request-duplicate-tool-names'):
+                    LlmCompletionRequest(
+                        model='gpt-4o-mini',
+                        messages=(LlmMessage(role='user', content='hi'),),
+                        tools=(echo_tool, echo_tool),
                     )
 
                 # Revoking module in B08 FormalAdmissionStore blocks tool call fail-closed!
@@ -1021,6 +1064,128 @@ class TestGovernedAgentLlmRunner(unittest.TestCase):
             srv.shutdown()
             srv.server_close()
             t.join(timeout=5.0)
+
+    def test_ct685_multitenant_asgi_tool_turns_endpoint_and_cli_tool_demo(self) -> None:
+        secret = 'ct685-hmac-tool-turns-secret-ok'
+        repo_root = Path(__file__).resolve().parents[2]
+
+        def _signed(method: str, path: str, tenant: str, principal: str, body_obj=None) -> HttpAdapterRequest:
+            raw = b'' if body_obj is None else json.dumps(body_obj, sort_keys=True).encode('utf-8')
+            extra = {'X-Veronica-Tenant-Id': tenant, 'X-Veronica-Principal-Id': principal}
+            hdrs = {**extra, **sign_interservice_headers(secret, method, path, raw, extra_headers=extra)}
+            return HttpAdapterRequest(
+                method=method,
+                path=path,
+                headers=tuple((k.lower(), v) for k, v in hdrs.items()),
+                body=raw,
+            )
+
+        with tempfile.TemporaryDirectory() as td:
+            rt = MultiTenantPlatformRuntime(Path(td), llm_provider=DeterministicStubLlmAdapter())
+            adapter = MultiTenantAsgiAdapter(
+                rt,
+                signature_verifier=HmacSignatureAdapter(InterserviceAuthVerifier(secret)),
+            )
+            try:
+                # 1. Admit B08 module + issue BP03 grant -> POST /agent/tool-turns -> 200
+                r_adm = adapter.handle_request(
+                    _signed('POST', '/v1/tenants/tenant-t5/modules/echo_governed_module/admit', 'tenant-t5', 'principal-5', {})
+                )
+                self.assertEqual(r_adm.status_code, 200)
+                r_gr = adapter.handle_request(
+                    _signed(
+                        'POST',
+                        '/v1/tenants/tenant-t5/agent/grants',
+                        'tenant-t5',
+                        'principal-5',
+                        {'grant_id': 'g-t5', 'allowed_models': ['gpt-4o-mini'], 'budget_token_limit': 200, 'max_tokens_per_call': 50},
+                    )
+                )
+                self.assertEqual(r_gr.status_code, 200)
+
+                r_loop = adapter.handle_request(
+                    _signed(
+                        'POST',
+                        '/v1/tenants/tenant-t5/agent/tool-turns',
+                        'tenant-t5',
+                        'principal-5',
+                        {
+                            'grant_id': 'g-t5',
+                            'work_order_id': 'wo-t5',
+                            'model': 'gpt-4o-mini',
+                            'messages': [{'role': 'user', 'content': 'asgi tool call'}],
+                            'tools': [{
+                                'name': 'echo_governed_module',
+                                'description': 'Echo via governed module.',
+                                'parameters': {'type': 'object', 'properties': {'message': {'type': 'string'}}},
+                            }],
+                            'allowed_tools': ['echo_governed_module'],
+                            'max_steps': 4,
+                            'max_tokens': 40,
+                        },
+                    )
+                )
+                self.assertEqual(r_loop.status_code, 200, msg=r_loop.body.decode('utf-8'))
+                loop_body = json.loads(r_loop.body)
+                self.assertEqual(loop_body['step_count'], 2)
+                self.assertEqual(len(loop_body['tool_invocations']), 1)
+                self.assertEqual(loop_body['maturity']['formal_contract_gate_passed'], False)
+
+                # Cross-tenant -> 403
+                r_xt = adapter.handle_request(
+                    _signed(
+                        'POST',
+                        '/v1/tenants/tenant-t5/agent/tool-turns',
+                        'tenant-evil',
+                        'principal-5',
+                        {
+                            'grant_id': 'g-t5',
+                            'work_order_id': 'wo-t5',
+                            'model': 'gpt-4o-mini',
+                            'messages': [{'role': 'user', 'content': 'steal'}],
+                            'tools': [{'name': 'echo_governed_module', 'description': 'Echo.'}],
+                        },
+                    )
+                )
+                self.assertEqual(r_xt.status_code, 403)
+            finally:
+                rt.close()
+
+        # 2. CLI run-agent-tool-demo end-to-end (offline deterministic stub).
+        env = dict(os.environ)
+        env['PYTHONPATH'] = os.pathsep.join([str(repo_root / 'src'), str(repo_root / 'spec/contract/source_inputs')])
+        env.pop('VERONICA_LLM_BASE_URL', None)
+        env.pop('VERONICA_LLM_API_KEY', None)
+        with tempfile.TemporaryDirectory() as td:
+            tmp = Path(td)
+            a_out = tmp / 'agent_audit.json'
+            m_out = tmp / 'module_audit.json'
+            proc = subprocess.run(
+                [
+                    sys.executable,
+                    '-B',
+                    '-m',
+                    'veronica.cli',
+                    'run-agent-tool-demo',
+                    '--data-dir',
+                    str(tmp / 'data'),
+                    '--agent-audit-output',
+                    str(a_out),
+                    '--module-audit-output',
+                    str(m_out),
+                ],
+                env=env,
+                capture_output=True,
+                text=True,
+                check=False,
+            )
+            self.assertEqual(proc.returncode, 0, msg=proc.stderr)
+            out = json.loads(proc.stdout)
+            self.assertEqual(out['tool_loop']['step_count'], 2)
+            self.assertEqual(len(out['tool_loop']['tool_invocations']), 1)
+            self.assertTrue(out['agent_audit_verification']['verified'])
+            self.assertTrue(out['module_audit_verification']['verified'])
+            self.assertTrue(a_out.is_file() and m_out.is_file())
 
 
 if __name__ == '__main__':

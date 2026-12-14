@@ -1,5 +1,8 @@
 # 实施切片计划索引
 
+[CT685 多租户 HTTP/ASGI 受治理 Agent Tool-Calling 端点、CLI、CT684 P3 清零与真实 DeepSeek + Go Witness 跨语言实跑封板](CT685_MULTITENANT_AGENT_TOOL_TURNS_CLI_AND_LIVE_DEEPSEEK.md)
+`accepted`（阶段 AP00→关闭 CT684 全部 3 项 P3，将 BP03/B08 双重门控 `POST /v1/tenants/<t>/agent/tool-turns` 接入多租户 HTTP/ASGI 运行时与 `run-agent-tool-demo` CLI，并实跑真实 DeepSeek 多轮调用 B08 模块 + Go Witness 跨语言验真，非正式 Gate 声明）。三环境全绿（双版 16 项 + 隔离 A2 **14/14 OK**），实机跑通真实 DeepSeek API 2 轮调用 `echo_governed_module`（`1,045` tokens）+ Go Witness 双审计跨语言验真全绿且零密钥泄漏，独立首审 **`0/0/0`**（全仓零遗留 P3）。
+
 [CT684 受治理多轮 Agent Tool-Calling 闭环（归一化工具协议 + BP03 Grant / B08 Module 双重门控）](CT684_GOVERNED_AGENT_TOOL_CALLING_LOOP.md)
 `accepted`（阶段 AP00→扩展 `LlmProviderPort` / `OpenAICompatibleHttpAdapter` 归一化 `tool_calls` 协议，并在 `GovernedAgentLlmRunner` 实现受 BP03 Grant 与 B08 `GovernedModuleHost` 双重门控的多轮工具执行循环，非正式 Gate 声明）。交付不可变 `LlmToolDefinition`/`LlmToolCall`、OpenAI/DeepSeek `tool_calls` 线协议、`execute_tool_loop` 与真实 B08 `echo_governed_module` 准入/吊销阻断集成测试，双版 **13 项 OK**，独立首审 **P1=0, P2=0, P3=3**（3 项加固 P3 转入 CT685 清零）。
 

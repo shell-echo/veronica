@@ -380,6 +380,20 @@ class MultiTenantAsgiAdapter:
                 res = self._runtime.execute_agent_turn(c_tenant, c_principal, parts[2], payload)
                 self._metrics.record_agent_turn()
                 return HttpAdapterResponse.json_response(200, res)
+            if (
+                len(parts) == 5
+                and parts[0] == 'v1'
+                and parts[1] == 'tenants'
+                and parts[3] == 'agent'
+                and parts[4] == 'tool-turns'
+            ):
+                c_tenant, c_principal = self._require_caller_headers(headers)
+                res = self._runtime.execute_agent_tool_loop(c_tenant, c_principal, parts[2], payload)
+                for _ in range(int(res.get('step_count', 1))):
+                    self._metrics.record_agent_turn()
+                for _ in range(len(res.get('tool_invocations', ()))):
+                    self._metrics.record_module_invocation()
+                return HttpAdapterResponse.json_response(200, res)
             return HttpAdapterResponse.json_response(404, {'error': 'not-found', 'path': req.path})
         except SignatureVerificationError as exc:
             return HttpAdapterResponse.json_response(401, {'error': str(exc)})

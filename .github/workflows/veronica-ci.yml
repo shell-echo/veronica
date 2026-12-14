@@ -58,6 +58,7 @@ jobs:
           tests.integration.test_container_verifier
           tests.integration.test_gate_preflight_cli
           tests.integration.test_handoff_packet
+          tests.integration.test_multitenant_runtime
 
       - name: Verify no-.git reproducible runtime and evidence digest
         env:

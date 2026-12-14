@@ -37,6 +37,16 @@ PYTHONPATH=src:spec/contract/source_inputs python3 -B -m veronica.cli serve \
 curl -s http://127.0.0.1:8080/health
 ```
 
+多租户 / 多工单动态服务与跨租户并发隔离一键自检（每工单物理隔离 17 独立 SQLite 库、跨租户/跨主体 `403`、冷启自动重发现）：
+
+```bash
+PYTHONPATH=src:spec/contract/source_inputs python3 -B -m veronica.cli serve-multitenant \
+  --data-dir /tmp/veronica-mt-data --host 127.0.0.1 --port 8081
+
+PYTHONPATH=src:spec/contract/source_inputs python3 -B -m veronica.cli verify-multitenant \
+  --data-dir /tmp/veronica-mt-verify
+```
+
 ## 4. 无 `.git` 字节级可复现验证与全量证据采集
 
 ```bash

@@ -22,6 +22,7 @@ from veronica.multi_process_topology import (
 )
 from veronica.reproducible_check import verify_reproducible_without_git
 from veronica.target_env_runner import collect_target_env_acceptance_bundle
+from veronica.tenant_runtime import serve_multitenant_http, verify_multitenant_isolation
 
 
 def main(argv=None) -> int:
@@ -151,6 +152,22 @@ def main(argv=None) -> int:
     p_burst.add_argument('--concurrency', type=int, default=16, help='Concurrent signed request count (2-64)')
     p_burst.add_argument('--python', dest='python_executable', default=None, help='Optional Python interpreter')
     p_burst.add_argument('--output', type=Path, default=None, help='Optional JSON report output path')
+
+    p_smt = sub.add_parser(
+        'serve-multitenant',
+        help='Run dynamic multi-tenant / multi-work-order HTTP server over isolated per-work-order SQLite store sets',
+    )
+    p_smt.add_argument('--data-dir', type=Path, required=True, help='Root directory for per-tenant isolated SQLite stores')
+    p_smt.add_argument('--host', default='127.0.0.1')
+    p_smt.add_argument('--port', type=int, default=8080)
+
+    p_vmt = sub.add_parser(
+        'verify-multitenant',
+        help='Verify concurrent multi-tenant / multi-work-order isolation, 403/401/400 guards, and SIGTERM cold restart',
+    )
+    p_vmt.add_argument('--data-dir', type=Path, required=True, help='Empty directory for isolated multi-tenant stores')
+    p_vmt.add_argument('--python', dest='python_executable', default=None, help='Optional Python interpreter')
+    p_vmt.add_argument('--output', type=Path, default=None, help='Optional JSON report output path')
 
     p_te = sub.add_parser(
         'verify-target-env',
@@ -332,6 +349,19 @@ def main(argv=None) -> int:
             concurrency=args.concurrency,
             python_executable=args.python_executable,
         )
+        encoded = json.dumps(report, indent=2, sort_keys=True, ensure_ascii=False)
+        if args.output is not None:
+            args.output.parent.mkdir(parents=True, exist_ok=True)
+            args.output.write_text(encoded + '\n', encoding='utf-8')
+        print(encoded)
+        return 0
+
+    if args.command == 'serve-multitenant':
+        serve_multitenant_http(args.data_dir, host=args.host, port=args.port)
+        return 0
+
+    if args.command == 'verify-multitenant':
+        report = verify_multitenant_isolation(args.data_dir, python_executable=args.python_executable)
         encoded = json.dumps(report, indent=2, sort_keys=True, ensure_ascii=False)
         if args.output is not None:
             args.output.parent.mkdir(parents=True, exist_ok=True)

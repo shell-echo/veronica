@@ -1,0 +1,638 @@
+"""Parameterized multi-tenant / multi-work-order runtime & HTTP adapter (CT631).
+
+Each `(tenant_id, work_order_id)` owns a physically isolated directory containing 17
+per-owner r36 SQLite stores plus a tamper-evident ownership binding (`workorder_owner.json`).
+Enforces strict fail-closed caller-tenant and caller-principal isolation (HTTP 403),
+safe identifier validation (HTTP 400), true cross-tenant concurrency, and full cold-restart
+rediscovery.
+
+Zero unlocked third-party dependencies, zero test-module/unittest imports.
+Honesty boundary: extends the AP00 Option A local prototype to dynamic multi-tenant /
+multi-work-order execution; does NOT constitute formal ContractArtifactGate,
+ApplicationDependencyLockGate, PlatformIntegrationGate, DeploymentQualificationGate,
+or ProductionApproval.
+"""
+
+from __future__ import annotations
+
+import hashlib
+from http.server import BaseHTTPRequestHandler
+import json
+import os
+from pathlib import Path
+import re
+import signal
+import socket
+import subprocess
+import sys
+import threading
+import time
+from typing import Dict, Optional, Tuple
+from urllib import error as urlerror, request as urlrequest
+
+from veronica import (
+    APPLICATION_DEPENDENCY_LOCK_PASSED,
+    FORMAL_CONTRACT_GATE_PASSED,
+    PLATFORM_INTEGRATION_GATE_PASSED,
+    PRODUCTION_APPROVED,
+)
+from veronica.first_loop_runtime import FirstLoopPlatformRuntime
+from veronica.http_server import MAX_BODY_BYTES, _VeronicaThreadingHTTPServer
+
+
+MULTITENANT_REPORT_FORMAT = 'veronica-ap00-multitenant-isolation-v1'
+OWNER_METADATA_FILENAME = 'workorder_owner.json'
+_SAFE_ID_RE = re.compile(r'^[A-Za-z0-9][A-Za-z0-9._-]{0,63}\Z')
+
+
+class WorkOrderNotFoundError(LookupError):
+    """Raised when a requested work order does not exist."""
+
+
+def _canonical_digest(obj: dict) -> str:
+    raw = json.dumps(obj, sort_keys=True, separators=(',', ':'), ensure_ascii=False).encode('utf-8')
+    return 'sha256:' + hashlib.sha256(raw).hexdigest()
+
+
+def _validate_identifier(value: object, field: str) -> str:
+    if not isinstance(value, str) or not _SAFE_ID_RE.match(value) or '..' in value:
+        raise ValueError(f'invalid-identifier:{field}')
+    return value
+
+
+def _honest_maturity() -> dict:
+    return {
+        'formal_contract_gate_passed': FORMAL_CONTRACT_GATE_PASSED,
+        'application_dependency_lock_passed': APPLICATION_DEPENDENCY_LOCK_PASSED,
+        'platform_integration_gate_passed': PLATFORM_INTEGRATION_GATE_PASSED,
+        'deployment_qualified': False,
+        'production_approved': PRODUCTION_APPROVED,
+        'original_parents_open': 8600,
+        'r36_49_formal_status': 'not_executed',
+    }
+
+
+def _read_and_verify_owner_metadata(wo_dir: Path, expected_tenant: str, expected_wo: str) -> dict:
+    meta_path = wo_dir / OWNER_METADATA_FILENAME
+    if not meta_path.is_file():
+        raise ValueError('workorder-owner-metadata-missing')
+    try:
+        data = json.loads(meta_path.read_text(encoding='utf-8'))
+    except Exception as err:
+        raise ValueError('workorder-owner-metadata-tampered') from err
+    if not isinstance(data, dict):
+        raise ValueError('workorder-owner-metadata-tampered')
+    claimed = data.get('owner_digest')
+    body = {k: v for k, v in data.items() if k != 'owner_digest'}
+    if not isinstance(claimed, str) or _canonical_digest(body) != claimed:
+        raise ValueError('workorder-owner-metadata-tampered')
+    if data.get('tenant_id') != expected_tenant or data.get('work_order_id') != expected_wo:
+        raise ValueError('workorder-owner-metadata-mismatch')
+    _validate_identifier(data.get('principal_id'), 'principal_id')
+    return data
+
+
+def _write_owner_metadata_atomic(wo_dir: Path, tenant_id: str, principal_id: str, work_order_id: str) -> dict:
+    body = {
+        'format': 'veronica-workorder-owner-v1',
+        'tenant_id': tenant_id,
+        'principal_id': principal_id,
+        'work_order_id': work_order_id,
+    }
+    record = {**body, 'owner_digest': _canonical_digest(body)}
+    tmp_path = wo_dir / f'.{OWNER_METADATA_FILENAME}.tmp.{os.getpid()}.{threading.get_ident()}'
+    final_path = wo_dir / OWNER_METADATA_FILENAME
+    tmp_path.write_text(json.dumps(record, indent=2, sort_keys=True, ensure_ascii=False) + '\n', encoding='utf-8')
+    os.replace(tmp_path, final_path)
+    return record
+
+
+class MultiTenantPlatformRuntime:
+    """Thread-safe dynamic multi-tenant / multi-work-order orchestrator over isolated SQLite store sets."""
+
+    def __init__(self, data_dir: Path) -> None:
+        self.data_dir = Path(data_dir).resolve()
+        self.data_dir.mkdir(parents=True, exist_ok=True)
+        self._tenants_root = self.data_dir / 'tenants'
+        self._tenants_root.mkdir(parents=True, exist_ok=True)
+        self._registry_lock = threading.Lock()
+        self._runtimes: Dict[Tuple[str, str], FirstLoopPlatformRuntime] = {}
+        self._owners: Dict[Tuple[str, str], str] = {}
+        self._discover_existing()
+
+    def _wo_dir(self, tenant_id: str, work_order_id: str) -> Path:
+        return self._tenants_root / tenant_id / 'workorders' / work_order_id
+
+    def _discover_existing(self) -> None:
+        if not self._tenants_root.is_dir():
+            return
+        for tenant_dir in sorted(self._tenants_root.iterdir()):
+            if not tenant_dir.is_dir():
+                continue
+            tenant_id = _validate_identifier(tenant_dir.name, 'tenant_id')
+            wo_root = tenant_dir / 'workorders'
+            if not wo_root.is_dir():
+                continue
+            for wo_dir in sorted(wo_root.iterdir()):
+                if not wo_dir.is_dir():
+                    continue
+                wo_id = _validate_identifier(wo_dir.name, 'work_order_id')
+                meta = _read_and_verify_owner_metadata(wo_dir, tenant_id, wo_id)
+                self._owners[(tenant_id, wo_id)] = meta['principal_id']
+
+    def _get_or_create_runtime(
+        self,
+        caller_tenant_id: str,
+        caller_principal_id: str,
+        target_tenant_id: str,
+        work_order_id: str,
+        *,
+        create: bool,
+    ) -> FirstLoopPlatformRuntime:
+        c_tenant = _validate_identifier(caller_tenant_id, 'caller_tenant_id')
+        c_principal = _validate_identifier(caller_principal_id, 'caller_principal_id')
+        t_tenant = _validate_identifier(target_tenant_id, 'tenant_id')
+        wo_id = _validate_identifier(work_order_id, 'work_order_id')
+
+        if c_tenant != t_tenant:
+            raise PermissionError('cross-tenant-access-denied')
+
+        key = (t_tenant, wo_id)
+        with self._registry_lock:
+            existing_principal = self._owners.get(key)
+            if existing_principal is not None:
+                if existing_principal != c_principal:
+                    raise PermissionError('cross-principal-access-denied')
+                rt = self._runtimes.get(key)
+                if rt is None:
+                    wo_dir = self._wo_dir(t_tenant, wo_id)
+                    _read_and_verify_owner_metadata(wo_dir, t_tenant, wo_id)
+                    rt = FirstLoopPlatformRuntime(
+                        wo_dir,
+                        work_order_identity=wo_id,
+                        tenant_identity=t_tenant,
+                        principal_identity=existing_principal,
+                    )
+                    self._runtimes[key] = rt
+                return rt
+
+            if not create:
+                raise WorkOrderNotFoundError(f'work-order-not-found:{t_tenant}/{wo_id}')
+
+            wo_dir = self._wo_dir(t_tenant, wo_id)
+            wo_dir.mkdir(parents=True, exist_ok=True)
+            _write_owner_metadata_atomic(wo_dir, t_tenant, c_principal, wo_id)
+            rt = FirstLoopPlatformRuntime(
+                wo_dir,
+                work_order_identity=wo_id,
+                tenant_identity=t_tenant,
+                principal_identity=c_principal,
+            )
+            self._owners[key] = c_principal
+            self._runtimes[key] = rt
+            return rt
+
+    def health(self) -> dict:
+        with self._registry_lock:
+            tenants = sorted({t for t, _ in self._owners})
+            wo_count = len(self._owners)
+        return {
+            'status': 'ok',
+            'mode': 'multitenant',
+            'tenant_count': len(tenants),
+            'work_order_count': wo_count,
+            'maturity': _honest_maturity(),
+        }
+
+    def list_work_orders(self, caller_tenant_id: str, caller_principal_id: str, target_tenant_id: str) -> dict:
+        c_tenant = _validate_identifier(caller_tenant_id, 'caller_tenant_id')
+        c_principal = _validate_identifier(caller_principal_id, 'caller_principal_id')
+        t_tenant = _validate_identifier(target_tenant_id, 'tenant_id')
+        if c_tenant != t_tenant:
+            raise PermissionError('cross-tenant-access-denied')
+        with self._registry_lock:
+            owned = sorted(
+                wo_id
+                for (t_id, wo_id), p_id in self._owners.items()
+                if t_id == t_tenant and p_id == c_principal
+            )
+        return {
+            'tenant_id': t_tenant,
+            'principal_id': c_principal,
+            'work_orders': owned,
+        }
+
+    def run_work_order(
+        self,
+        caller_tenant_id: str,
+        caller_principal_id: str,
+        target_tenant_id: str,
+        work_order_id: str,
+    ) -> dict:
+        rt = self._get_or_create_runtime(
+            caller_tenant_id, caller_principal_id, target_tenant_id, work_order_id, create=True,
+        )
+        rt.run_full_demo()
+        obs_body = rt.derive_work_order_observation()
+        wo_dir = self._wo_dir(rt.tenant_identity, rt.work_order_identity)
+        store_count = len(list(wo_dir.glob('*.sqlite')))
+        return {
+            'tenant_id': rt.tenant_identity,
+            'principal_id': rt.principal_identity,
+            'work_order_id': rt.work_order_identity,
+            'observation_digest': obs_body['observation_digest'],
+            'sqlite_store_count': store_count,
+            'maturity': _honest_maturity(),
+        }
+
+    def get_observation(
+        self,
+        caller_tenant_id: str,
+        caller_principal_id: str,
+        target_tenant_id: str,
+        work_order_id: str,
+    ) -> dict:
+        rt = self._get_or_create_runtime(
+            caller_tenant_id, caller_principal_id, target_tenant_id, work_order_id, create=False,
+        )
+        obs_body = rt.derive_work_order_observation()
+        return {
+            'tenant_id': rt.tenant_identity,
+            'principal_id': rt.principal_identity,
+            'work_order_id': rt.work_order_identity,
+            'observation': obs_body,
+        }
+
+    def close(self) -> None:
+        with self._registry_lock:
+            for rt in self._runtimes.values():
+                rt.close()
+            self._runtimes.clear()
+
+
+def _make_multitenant_handler(runtime: MultiTenantPlatformRuntime):
+    class MultiTenantHandler(BaseHTTPRequestHandler):
+        def log_message(self, format, *args):
+            return
+
+        def _send_json(self, status: int, body: dict) -> None:
+            raw = json.dumps(body, sort_keys=True, ensure_ascii=False).encode('utf-8')
+            self.send_response(status)
+            self.send_header('Content-Type', 'application/json; charset=utf-8')
+            self.send_header('Content-Length', str(len(raw)))
+            self.end_headers()
+            self.wfile.write(raw)
+
+        def _require_caller_headers(self) -> Tuple[str, str]:
+            c_tenant = self.headers.get('X-Veronica-Tenant-Id')
+            c_principal = self.headers.get('X-Veronica-Principal-Id')
+            if not c_tenant or not c_principal:
+                raise _AuthHeaderMissingError('auth-tenant-headers-missing')
+            return c_tenant, c_principal
+
+        def do_GET(self) -> None:
+            try:
+                if self.path == '/health':
+                    self._send_json(200, runtime.health())
+                    return
+                parts = [p for p in self.path.split('/') if p]
+                # /v1/tenants/<tenant_id>/workorders
+                if len(parts) == 4 and parts[0] == 'v1' and parts[1] == 'tenants' and parts[3] == 'workorders':
+                    c_tenant, c_principal = self._require_caller_headers()
+                    self._send_json(200, runtime.list_work_orders(c_tenant, c_principal, parts[2]))
+                    return
+                # /v1/tenants/<tenant_id>/workorders/<wo_id>/observation
+                if (
+                    len(parts) == 6
+                    and parts[0] == 'v1'
+                    and parts[1] == 'tenants'
+                    and parts[3] == 'workorders'
+                    and parts[5] == 'observation'
+                ):
+                    c_tenant, c_principal = self._require_caller_headers()
+                    self._send_json(200, runtime.get_observation(c_tenant, c_principal, parts[2], parts[4]))
+                    return
+                self._send_json(404, {'error': 'not-found', 'path': self.path})
+            except _AuthHeaderMissingError as exc:
+                self._send_json(401, {'error': str(exc)})
+            except PermissionError as exc:
+                self._send_json(403, {'error': str(exc)})
+            except WorkOrderNotFoundError as exc:
+                self._send_json(404, {'error': str(exc)})
+            except ValueError as exc:
+                self._send_json(400, {'error': str(exc)})
+            except Exception as exc:
+                self._send_json(500, {'error': f'internal-error:{type(exc).__name__}'})
+
+        def do_POST(self) -> None:
+            raw_len = self.headers.get('Content-Length', '0')
+            try:
+                length = int(raw_len)
+            except (TypeError, ValueError):
+                self._send_json(400, {'error': 'invalid-content-length'})
+                return
+            if length < 0 or length > MAX_BODY_BYTES:
+                self._send_json(400, {'error': 'invalid-content-length'})
+                return
+            if length > 0:
+                try:
+                    payload = json.loads(self.rfile.read(length).decode('utf-8'))
+                except Exception:
+                    self._send_json(400, {'error': 'invalid-json-body'})
+                    return
+                if not isinstance(payload, dict):
+                    self._send_json(400, {'error': 'json-body-must-be-object'})
+                    return
+
+            try:
+                parts = [p for p in self.path.split('/') if p]
+                # /v1/tenants/<tenant_id>/workorders/<wo_id>/run
+                if (
+                    len(parts) == 6
+                    and parts[0] == 'v1'
+                    and parts[1] == 'tenants'
+                    and parts[3] == 'workorders'
+                    and parts[5] == 'run'
+                ):
+                    c_tenant, c_principal = self._require_caller_headers()
+                    self._send_json(200, runtime.run_work_order(c_tenant, c_principal, parts[2], parts[4]))
+                    return
+                self._send_json(404, {'error': 'not-found', 'path': self.path})
+            except _AuthHeaderMissingError as exc:
+                self._send_json(401, {'error': str(exc)})
+            except PermissionError as exc:
+                self._send_json(403, {'error': str(exc)})
+            except WorkOrderNotFoundError as exc:
+                self._send_json(404, {'error': str(exc)})
+            except ValueError as exc:
+                self._send_json(400, {'error': str(exc)})
+            except Exception as exc:
+                self._send_json(500, {'error': f'internal-error:{type(exc).__name__}'})
+
+    return MultiTenantHandler
+
+
+class _AuthHeaderMissingError(Exception):
+    pass
+
+
+def serve_multitenant_http(data_dir: Path, *, host: str = '127.0.0.1', port: int = 8080) -> None:
+    runtime = MultiTenantPlatformRuntime(data_dir)
+    server = None
+    try:
+        server = _VeronicaThreadingHTTPServer((host, port), _make_multitenant_handler(runtime))
+
+        def _handle_stop(signum, frame):
+            raise SystemExit(0)
+
+        signal.signal(signal.SIGTERM, _handle_stop)
+        signal.signal(signal.SIGINT, _handle_stop)
+        try:
+            server.serve_forever(poll_interval=0.1)
+        except (KeyboardInterrupt, SystemExit):
+            pass
+    finally:
+        if server is not None:
+            server.server_close()
+        runtime.close()
+
+
+def _find_free_port() -> int:
+    with socket.socket(socket.AF_INET, socket.SOCK_STREAM) as sock:
+        sock.bind(('127.0.0.1', 0))
+        return int(sock.getsockname()[1])
+
+
+def _http_call(method: str, url: str, headers: Optional[dict] = None, body: Optional[dict] = None) -> tuple:
+    raw = None if body is None else json.dumps(body).encode('utf-8')
+    hdrs = dict(headers or {})
+    if raw is not None:
+        hdrs['Content-Type'] = 'application/json'
+    req = urlrequest.Request(url, data=raw, headers=hdrs, method=method)
+    try:
+        with urlrequest.urlopen(req, timeout=30.0) as resp:
+            return resp.status, json.loads(resp.read().decode('utf-8'))
+    except urlerror.HTTPError as err:
+        raw_err = err.read().decode('utf-8', errors='replace')
+        try:
+            parsed = json.loads(raw_err)
+        except Exception:
+            parsed = {'raw': raw_err}
+        return err.code, parsed
+
+
+def _wait_mt_health(base_url: str, proc: subprocess.Popen, timeout: float = 15.0) -> dict:
+    deadline = time.monotonic() + timeout
+    while time.monotonic() < deadline:
+        if proc.poll() is not None:
+            err = proc.stderr.read().decode('utf-8', errors='replace') if proc.stderr else ''
+            raise RuntimeError(f'multitenant-server-exited:{proc.returncode}:{err}')
+        try:
+            st, body = _http_call('GET', f'{base_url}/health')
+            if st == 200 and body.get('status') == 'ok':
+                return body
+        except Exception:
+            pass
+        time.sleep(0.1)
+    raise RuntimeError('multitenant-server-health-timeout')
+
+
+def _stop_proc(proc: subprocess.Popen) -> int:
+    try:
+        if proc.poll() is None:
+            proc.send_signal(signal.SIGTERM)
+            try:
+                proc.wait(timeout=10.0)
+            except subprocess.TimeoutExpired:
+                proc.kill()
+                proc.wait(timeout=5.0)
+        return int(proc.returncode if proc.returncode is not None else -1)
+    finally:
+        for stream in (proc.stdin, proc.stdout, proc.stderr):
+            if stream is not None:
+                try:
+                    stream.close()
+                except Exception:
+                    pass
+
+
+def verify_multitenant_isolation(
+    data_dir: Path,
+    *,
+    python_executable: Optional[str] = None,
+) -> dict:
+    """End-to-end subprocess verification of concurrent multi-tenant isolation & cold-restart recovery."""
+    root_data = Path(data_dir).resolve()
+    if root_data.exists() and any(root_data.iterdir()):
+        raise ValueError('multitenant-data-dir-not-empty')
+    root_data.mkdir(parents=True, exist_ok=True)
+
+    py = python_executable or sys.executable
+    repo_root = Path(__file__).resolve().parents[2]
+    env = os.environ.copy()
+    env['PYTHONPATH'] = os.pathsep.join([
+        str((repo_root / 'src').resolve()),
+        str((repo_root / 'spec/contract/source_inputs').resolve()),
+    ])
+    env['PYTHONDONTWRITEBYTECODE'] = '1'
+
+    specs = (
+        ('tenant-alpha', 'principal-a1', 'wo-a1'),
+        ('tenant-alpha', 'principal-a2', 'wo-a2'),
+        ('tenant-beta', 'principal-b1', 'wo-b1'),
+        ('tenant-beta', 'principal-b2', 'wo-b2'),
+    )
+
+    def _launch(port: int) -> subprocess.Popen:
+        return subprocess.Popen(
+            [
+                py, '-B', '-m', 'veronica.cli', 'serve-multitenant',
+                '--data-dir', str(root_data), '--host', '127.0.0.1', '--port', str(port),
+            ],
+            env=env,
+            stdout=subprocess.PIPE,
+            stderr=subprocess.PIPE,
+        )
+
+    # Phase 1: Concurrent 4-workorder execution across 2 tenants + negative isolation checks
+    port1 = _find_free_port()
+    base1 = f'http://127.0.0.1:{port1}'
+    proc1 = _launch(port1)
+    try:
+        _wait_mt_health(base1, proc1)
+        barrier = threading.Barrier(len(specs))
+        results: Dict[str, dict] = {}
+        errors: list = []
+        lock = threading.Lock()
+
+        def _worker(t_id: str, p_id: str, wo_id: str) -> None:
+            try:
+                barrier.wait(timeout=15.0)
+                st, body = _http_call(
+                    'POST',
+                    f'{base1}/v1/tenants/{t_id}/workorders/{wo_id}/run',
+                    headers={'X-Veronica-Tenant-Id': t_id, 'X-Veronica-Principal-Id': p_id},
+                    body={},
+                )
+                if st != 200:
+                    raise RuntimeError(f'run-failed:{t_id}/{wo_id}:{st}:{body}')
+                with lock:
+                    results[f'{t_id}/{wo_id}'] = body
+            except Exception as exc:
+                with lock:
+                    errors.append(f'{t_id}/{wo_id}:{type(exc).__name__}:{exc}')
+
+        threads = [threading.Thread(target=_worker, args=s) for s in specs]
+        for t in threads:
+            t.start()
+        for t in threads:
+            t.join(timeout=90.0)
+        if errors or len(results) != len(specs):
+            raise RuntimeError(f'multitenant-concurrent-errors:{errors}')
+
+        digests_before = {k: v['observation_digest'] for k, v in results.items()}
+        if len(set(digests_before.values())) != len(specs):
+            raise RuntimeError(f'multitenant-observation-digests-not-distinct:{digests_before}')
+
+        # Negative isolation checks
+        st_unauth, _ = _http_call('GET', f'{base1}/v1/tenants/tenant-alpha/workorders/wo-a1/observation')
+        st_xt_read, _ = _http_call(
+            'GET',
+            f'{base1}/v1/tenants/tenant-alpha/workorders/wo-a1/observation',
+            headers={'X-Veronica-Tenant-Id': 'tenant-beta', 'X-Veronica-Principal-Id': 'principal-b1'},
+        )
+        st_xt_write, _ = _http_call(
+            'POST',
+            f'{base1}/v1/tenants/tenant-alpha/workorders/wo-a1/run',
+            headers={'X-Veronica-Tenant-Id': 'tenant-beta', 'X-Veronica-Principal-Id': 'principal-b1'},
+            body={},
+        )
+        st_xp_read, _ = _http_call(
+            'GET',
+            f'{base1}/v1/tenants/tenant-alpha/workorders/wo-a1/observation',
+            headers={'X-Veronica-Tenant-Id': 'tenant-alpha', 'X-Veronica-Principal-Id': 'principal-a2'},
+        )
+        st_bad_id, _ = _http_call(
+            'POST',
+            f'{base1}/v1/tenants/tenant-alpha/workorders/bad*id/run',
+            headers={'X-Veronica-Tenant-Id': 'tenant-alpha', 'X-Veronica-Principal-Id': 'principal-a1'},
+            body={},
+        )
+        st_list, list_body = _http_call(
+            'GET',
+            f'{base1}/v1/tenants/tenant-alpha/workorders',
+            headers={'X-Veronica-Tenant-Id': 'tenant-alpha', 'X-Veronica-Principal-Id': 'principal-a1'},
+        )
+        if st_unauth != 401:
+            raise RuntimeError(f'expected-401-missing-headers:{st_unauth}')
+        if st_xt_read != 403 or st_xt_write != 403 or st_xp_read != 403:
+            raise RuntimeError(f'expected-403-isolation:{st_xt_read}:{st_xt_write}:{st_xp_read}')
+        if st_bad_id != 400:
+            raise RuntimeError(f'expected-400-bad-id:{st_bad_id}')
+        if st_list != 200 or list_body.get('work_orders') != ['wo-a1']:
+            raise RuntimeError(f'list-isolation-failed:{st_list}:{list_body}')
+
+        exit1 = _stop_proc(proc1)
+    except Exception:
+        _stop_proc(proc1)
+        raise
+
+    total_sqlite_files = len(list(root_data.rglob('*.sqlite')))
+    if total_sqlite_files != len(specs) * 17:
+        raise RuntimeError(f'multitenant-sqlite-count-invalid:{total_sqlite_files}')
+
+    # Phase 2: Cold restart against exact same data_dir -> rediscovery, identical digests & 403 preserved
+    port2 = _find_free_port()
+    base2 = f'http://127.0.0.1:{port2}'
+    proc2 = _launch(port2)
+    try:
+        h2 = _wait_mt_health(base2, proc2)
+        if h2.get('tenant_count') != 2 or h2.get('work_order_count') != 4:
+            raise RuntimeError(f'multitenant-restart-rediscovery-failed:{h2}')
+
+        for t_id, p_id, wo_id in specs:
+            st_obs, obs_body = _http_call(
+                'GET',
+                f'{base2}/v1/tenants/{t_id}/workorders/{wo_id}/observation',
+                headers={'X-Veronica-Tenant-Id': t_id, 'X-Veronica-Principal-Id': p_id},
+            )
+            if st_obs != 200:
+                raise RuntimeError(f'multitenant-restart-obs-failed:{t_id}/{wo_id}:{st_obs}')
+            if obs_body['observation']['observation_digest'] != digests_before[f'{t_id}/{wo_id}']:
+                raise RuntimeError(f'multitenant-restart-digest-drift:{t_id}/{wo_id}')
+
+        st_xp_after, _ = _http_call(
+            'GET',
+            f'{base2}/v1/tenants/tenant-alpha/workorders/wo-a1/observation',
+            headers={'X-Veronica-Tenant-Id': 'tenant-alpha', 'X-Veronica-Principal-Id': 'principal-a2'},
+        )
+        if st_xp_after != 403:
+            raise RuntimeError(f'multitenant-restart-cross-principal-not-403:{st_xp_after}')
+
+        exit2 = _stop_proc(proc2)
+    except Exception:
+        _stop_proc(proc2)
+        raise
+
+    if exit1 != 0 or exit2 != 0:
+        raise RuntimeError(f'multitenant-sigterm-unclean:{exit1}:{exit2}')
+
+    return {
+        'format': MULTITENANT_REPORT_FORMAT,
+        'verified': True,
+        'tenants_verified': 2,
+        'work_orders_verified': 4,
+        'distinct_observation_digests': len(set(digests_before.values())),
+        'total_sqlite_stores': total_sqlite_files,
+        'isolation_guards_verified': {
+            'missing_headers_401': True,
+            'cross_tenant_read_403': True,
+            'cross_tenant_write_403': True,
+            'cross_principal_read_403': True,
+            'invalid_identifier_400': True,
+            'list_scoped_to_caller': True,
+        },
+        'cold_restart_recovery_verified': True,
+        'sigterm_exit_codes': [exit1, exit2],
+        'maturity': _honest_maturity(),
+    }

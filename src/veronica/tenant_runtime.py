@@ -60,7 +60,7 @@ class WorkOrderNotFoundError(LookupError):
 
 
 class WorkOrderMetadataCorruptedError(RuntimeError):
-    """Raised when persisted workorder_owner.json is missing, tampered, or mismatched."""
+    """Raised when persisted workorder_owner.json or cold-loaded work-order SQLite stores fail integrity checks."""
 
 
 def _canonical_digest(obj: dict) -> str:
@@ -1078,6 +1078,8 @@ def verify_multitenant_fault_isolation(
         if len(set(digests_before.values())) != len(specs):
             raise RuntimeError(f'mt-fault-phase1-digests-not-distinct:{digests_before}')
         sigkill_rc = _kill_hard(proc1)
+        if sigkill_rc != -int(signal.SIGKILL):
+            raise RuntimeError(f'mt-fault-phase1-unexpected-sigkill-rc:{sigkill_rc}')
     except BaseException:
         _kill_hard(proc1)
         raise

@@ -1,5 +1,8 @@
 # 实施切片计划索引
 
+[CT637 CT636 P3 全量清零与全 11 套集成套件 / C4–C6 核心双版全量回归](CT637_P3_CLOSURE_AND_FULL_11_SUITE_REGRESSION.md)
+`in_progress`（阶段 AP00→低风险 P3 清零与全量集成/核心契约双版回归基线固化，非正式 Gate 声明）。关闭 CT636 全部 2 项 P3，并完成全部 11 套 `tests/integration/test_*.py`、5 套 C4/C5/C6 核心单测与 `veronica verify-reproducible` 双版全量回归。
+
 [CT636 多租户 `SIGKILL` 崩溃恢复与单租户落盘篡改爆炸半径隔离实证（`verify-multitenant-fault-isolation`）及 CT635 P3 清零](CT636_MULTITENANT_FAULT_ISOLATION_AND_P3_CLOSURE.md)
 `accepted`（阶段 AP00→多租户故障注入、爆炸半径隔离实证与低风险 P3 清零，非正式 Gate 声明）。关闭 CT635 全部 2 项 P3，修复既有工单冷启损坏 SQLite 映射 HTTP `500`，新增多租户 `SIGKILL` 冷启恢复与单租户落盘篡改爆炸半径隔离实证及 `veronica verify-multitenant-fault-isolation` CLI（Tenant A 篡改 fail-closed `500`、Tenant B 零受影响 `200`）；双版 Python 9/9 全绿，独立首审 **P1=0, P2=0, P3=2**。
 

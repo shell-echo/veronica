@@ -5,6 +5,7 @@ from __future__ import annotations
 import json
 import os
 from pathlib import Path
+import signal
 import sys
 from tempfile import TemporaryDirectory
 import unittest
@@ -266,6 +267,7 @@ class MultiTenantRuntimeTest(unittest.TestCase):
             self.assertIs(report['verified'], True)
             self.assertEqual(report['tenants_verified'], 2)
             self.assertEqual(report['total_sqlite_stores'], 34)
+            self.assertEqual(report['sigkill_returncode'], -int(signal.SIGKILL))
             self.assertIs(report['sigkill_cold_recovery_verified'], True)
             self.assertEqual(report['tenant_a_tamper_failed_closed_status'], 500)
             self.assertEqual(report['tenant_b_unaffected_status'], 200)

@@ -4,21 +4,29 @@ from __future__ import annotations
 
 import copy
 from http.server import BaseHTTPRequestHandler, HTTPServer
+import importlib.util
 import json
 from pathlib import Path
+import socket
+import sqlite3
 import tempfile
 import threading
+import time
 import unittest
 
 from veronica.adapters import (
     DeterministicStubLlmAdapter,
+    Ed25519SignatureAdapter,
     HmacSignatureAdapter,
     HttpAdapterRequest,
     LlmCompletionRequest,
+    LlmCompletionResponse,
     LlmMessage,
     LlmProviderError,
+    LlmUsageRecord,
     MultiTenantAsgiAdapter,
     OpenAICompatibleHttpAdapter,
+    sign_ed25519_request,
 )
 from veronica.governed_agent_runner import (
     GovernedAgentLlmRunner,
@@ -26,6 +34,12 @@ from veronica.governed_agent_runner import (
 )
 from veronica.multi_process_topology import InterserviceAuthVerifier, sign_interservice_headers
 from veronica.tenant_runtime import MultiTenantPlatformRuntime
+
+
+HAS_A2_STACK = all(
+    importlib.util.find_spec(mod) is not None
+    for mod in ('uvicorn', 'httpx', 'cryptography')
+)
 
 
 class _CountingLlmProvider:
@@ -270,6 +284,14 @@ class TestGovernedAgentLlmRunner(unittest.TestCase):
                         budget_token_limit=50,
                         max_tokens_per_call=20,
                     )
+                with self.assertRaisesRegex(ValueError, 'agent-grant-invalid-models'):
+                    runner.issue_grant(
+                        grant_id='g-bad-bytes',
+                        principal_id='principal-a',
+                        allowed_models=b'gpt-4o-mini',  # bare bytes must be rejected
+                        budget_token_limit=50,
+                        max_tokens_per_call=20,
+                    )
                 runner.issue_grant(
                     grant_id='g-ok',
                     principal_id='principal-a',
@@ -406,6 +428,7 @@ class TestGovernedAgentLlmRunner(unittest.TestCase):
                 self.assertEqual(r_turn.status_code, 200)
                 turn_body = json.loads(r_turn.body)
                 self.assertEqual(turn_body['status'], 'completed')
+                self.assertEqual(turn_body['maturity']['formal_contract_gate_passed'], False)
 
                 # 5. Over-budget turn -> 403
                 r_over = adapter.handle_request(
@@ -518,6 +541,191 @@ class TestGovernedAgentLlmRunner(unittest.TestCase):
                 self.assertTrue(verify_agent_audit_snapshot(snap_after)['verified'])
             finally:
                 rt2.close()
+
+    def test_ct678_p3_malformed_digest_usage_seq_recovery_and_symlink_init_cleanup(self) -> None:
+        class _BadDigestProvider:
+            def complete(self, request):
+                return LlmCompletionResponse(
+                    provider_id='bad',
+                    model=request.model,
+                    content='hi',
+                    finish_reason='stop',
+                    usage=LlmUsageRecord(
+                        provider_id='bad',
+                        model=request.model,
+                        prompt_tokens=1,
+                        completion_tokens=1,
+                        total_tokens=2,
+                    ),
+                    response_digest='not-a-sha256',
+                )
+
+        # 1. Malformed response_digest rejected and recorded as failed turn.
+        with tempfile.TemporaryDirectory() as td:
+            runner = GovernedAgentLlmRunner(Path(td), 'tenant-alpha', _BadDigestProvider())
+            try:
+                runner.issue_grant(
+                    grant_id='g-dig',
+                    principal_id='principal-a',
+                    allowed_models=['gpt-4o-mini'],
+                    budget_token_limit=50,
+                    max_tokens_per_call=20,
+                )
+                with self.assertRaisesRegex(LlmProviderError, 'agent-invalid-provider-response'):
+                    runner.execute_turn(
+                        caller_tenant_id='tenant-alpha',
+                        caller_principal_id='principal-a',
+                        grant_id='g-dig',
+                        work_order_id='wo-dig-1',
+                        request=LlmCompletionRequest(
+                            model='gpt-4o-mini',
+                            messages=(LlmMessage(role='user', content='hi'),),
+                            max_tokens=10,
+                        ),
+                    )
+            finally:
+                runner.close()
+
+        # 2. usage_max_seq > turn_max_seq avoids turn_id collision after partial crash.
+        with tempfile.TemporaryDirectory() as td:
+            data_dir = Path(td)
+            runner = GovernedAgentLlmRunner(data_dir, 'tenant-alpha', DeterministicStubLlmAdapter())
+            try:
+                runner.issue_grant(
+                    grant_id='g-seq',
+                    principal_id='principal-a',
+                    allowed_models=['gpt-4o-mini'],
+                    budget_token_limit=100,
+                    max_tokens_per_call=20,
+                )
+                # Simulate orphaned usage row at seq=1 with no corresponding turn row.
+                conn = sqlite3.connect(str(data_dir / 'bp03r1_llm_usage_ledger.sqlite'))
+                try:
+                    conn.execute(
+                        """
+                        INSERT INTO llm_usage_ledger (
+                            turn_id, grant_id, tenant_id, work_order_id, provider_id, model,
+                            prompt_tokens, completion_tokens, total_tokens, response_digest, entry_digest
+                        ) VALUES ('wo-seq-1-turn-0001', 'g-seq', 'tenant-alpha', 'wo-seq-1',
+                                  'stub', 'gpt-4o-mini', 1, 1, 2, ?, ?)
+                        """,
+                        ('sha256:' + 'a' * 64, 'sha256:' + 'b' * 64),
+                    )
+                    conn.commit()
+                finally:
+                    conn.close()
+                res = runner.execute_turn(
+                    caller_tenant_id='tenant-alpha',
+                    caller_principal_id='principal-a',
+                    grant_id='g-seq',
+                    work_order_id='wo-seq-1',
+                    request=LlmCompletionRequest(
+                        model='gpt-4o-mini',
+                        messages=(LlmMessage(role='user', content='hello'),),
+                        max_tokens=10,
+                    ),
+                )
+                self.assertEqual(res['turn_id'], 'wo-seq-1-turn-0002')
+            finally:
+                runner.close()
+
+        # 3. Symlink on 2nd store fails closed during __init__ without leaking open handles.
+        with tempfile.TemporaryDirectory() as td:
+            d = Path(td)
+            decoy = d / 'decoy.sqlite'
+            decoy.write_bytes(b'')
+            (d / 'bp03r1_llm_usage_ledger.sqlite').symlink_to(decoy)
+            with self.assertRaisesRegex(ValueError, 'agent-store-symlink-rejected'):
+                GovernedAgentLlmRunner(d, 'tenant-alpha', DeterministicStubLlmAdapter())
+
+    @unittest.skipUnless(HAS_A2_STACK, 'Requires isolated Option A2 venv (tools/runtime/.venv)')
+    def test_live_uvicorn_ed25519_governed_agent_endpoints(self) -> None:
+        import httpx
+        import uvicorn
+        from cryptography.hazmat.primitives.asymmetric.ed25519 import Ed25519PrivateKey
+        from cryptography.hazmat.primitives.serialization import Encoding, NoEncryption, PrivateFormat, PublicFormat
+
+        sk = Ed25519PrivateKey.generate()
+        sk_raw = sk.private_bytes(Encoding.Raw, PrivateFormat.Raw, NoEncryption())
+        pk_raw = sk.public_key().public_bytes(Encoding.Raw, PublicFormat.Raw)
+
+        with socket.socket(socket.AF_INET, socket.SOCK_STREAM) as s:
+            s.bind(('127.0.0.1', 0))
+            port = int(s.getsockname()[1])
+
+        with tempfile.TemporaryDirectory() as td:
+            rt = MultiTenantPlatformRuntime(Path(td), llm_provider=DeterministicStubLlmAdapter(provider_id='stub-a2'))
+            app = MultiTenantAsgiAdapter(rt, signature_verifier=Ed25519SignatureAdapter({'k1': pk_raw}))
+            server = uvicorn.Server(uvicorn.Config(app, host='127.0.0.1', port=port, lifespan='on', log_level='error'))
+            server.install_signal_handlers = lambda: None
+            t = threading.Thread(target=server.run, daemon=True)
+            t.start()
+            base = f'http://127.0.0.1:{port}'
+            try:
+                for _ in range(50):
+                    try:
+                        if httpx.get(f'{base}/health', timeout=0.5).status_code == 200:
+                            break
+                    except Exception:
+                        time.sleep(0.05)
+
+                def _ed_post(path: str, tenant: str, principal: str, payload: dict):
+                    raw = json.dumps(payload, sort_keys=True).encode('utf-8')
+                    extra = {'X-Veronica-Tenant-Id': tenant, 'X-Veronica-Principal-Id': principal}
+                    hdrs = {**extra, **sign_ed25519_request('k1', sk_raw, 'POST', path, raw, extra_headers=extra)}
+                    return httpx.post(f'{base}{path}', content=raw, headers=hdrs, timeout=5.0)
+
+                def _ed_get(path: str, tenant: str, principal: str):
+                    extra = {'X-Veronica-Tenant-Id': tenant, 'X-Veronica-Principal-Id': principal}
+                    hdrs = {**extra, **sign_ed25519_request('k1', sk_raw, 'GET', path, b'', extra_headers=extra)}
+                    return httpx.get(f'{base}{path}', headers=hdrs, timeout=5.0)
+
+                r1 = _ed_post(
+                    '/v1/tenants/tenant-live/agent/grants',
+                    'tenant-live',
+                    'principal-live',
+                    {'grant_id': 'g-live-1', 'allowed_models': ['gpt-4o-mini'], 'budget_token_limit': 50, 'max_tokens_per_call': 25},
+                )
+                self.assertEqual(r1.status_code, 200)
+                r2 = _ed_post(
+                    '/v1/tenants/tenant-live/agent/turns',
+                    'tenant-live',
+                    'principal-live',
+                    {
+                        'grant_id': 'g-live-1',
+                        'work_order_id': 'wo-live-1',
+                        'model': 'gpt-4o-mini',
+                        'messages': [{'role': 'user', 'content': 'ping over ed25519'}],
+                        'max_tokens': 15,
+                    },
+                )
+                self.assertEqual(r2.status_code, 200)
+                self.assertEqual(r2.json()['status'], 'completed')
+                self.assertEqual(r2.json()['maturity']['formal_contract_gate_passed'], False)
+
+                r3 = _ed_get('/v1/tenants/tenant-live/agent/audit', 'tenant-live', 'principal-live')
+                self.assertEqual(r3.status_code, 200)
+                self.assertTrue(verify_agent_audit_snapshot(r3.json())['verified'])
+
+                r4 = _ed_post('/v1/tenants/tenant-live/agent/grants/g-live-1/revoke', 'tenant-live', 'principal-live', {})
+                self.assertEqual(r4.status_code, 200)
+                r5 = _ed_post(
+                    '/v1/tenants/tenant-live/agent/turns',
+                    'tenant-live',
+                    'principal-live',
+                    {
+                        'grant_id': 'g-live-1',
+                        'work_order_id': 'wo-live-1',
+                        'model': 'gpt-4o-mini',
+                        'messages': [{'role': 'user', 'content': 'blocked'}],
+                        'max_tokens': 10,
+                    },
+                )
+                self.assertEqual(r5.status_code, 403)
+            finally:
+                server.should_exit = True
+                t.join(timeout=5.0)
+                rt.close()
 
 
 if __name__ == '__main__':

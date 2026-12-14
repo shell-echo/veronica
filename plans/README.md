@@ -1,5 +1,8 @@
 # 实施切片计划索引
 
+[CT679 方向 2 零 P3 封板、实机 `uvicorn` + Ed25519 `/agent/*` 验真与全 18 套双版全量回归](CT679_DIRECTION2_ZERO_P3_SEAL_AND_FULL_REGRESSION.md)
+`accepted`（阶段 AP00/方向 2→关闭 CT678 剩余 2 项低风险 P3，补齐实机 `uvicorn` + Ed25519 `/agent/*` 端到端验真并完成全 18 套集成 / 5 套核心双版全量回归零 P3 封板，非正式 Gate 声明）。双版 Python 核心 **19/19 OK** + 全 18 套集成 **74/74 OK** + `verify-reproducible`（`file_count = 471`）与依赖锁跨版本摘要逐字节一致 + 隔离 A2 实机 `uvicorn` + Ed25519 **11/11 OK**，独立首审 **`0/0/0`**（全仓零遗留 P3）。
+
 [CT678 多租户 HTTP/ASGI 受治理 Agent LLM 端点接入与 CT677 P3 清零](CT678_MULTITENANT_AGENT_LLM_ENDPOINTS_AND_P3_CLOSURE.md)
 `accepted`（阶段 AP00/方向 2→关闭 CT677 全部 4 项 P3，并将 `GovernedAgentLlmRunner` 接入 `MultiTenantPlatformRuntime` 与 `MultiTenantAsgiAdapter` 暴露受保护 `/agent/{grants,turns,audit}` 端点，非正式 Gate 声明）。三环境（Apple `3.9.6` / `mise` `3.13.16` 21 项全绿 + 隔离 A2 `tools/runtime/.venv` **9/9 OK**）全绿，独立首审 **P1=0, P2=0, P3=3**（P3-1 已于验收修正，P3-2/P3-3 转入 CT679 方向 2 零 P3 封板清零）。
 

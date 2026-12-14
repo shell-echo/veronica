@@ -728,13 +728,14 @@ class MultiTenantPlatformRuntime:
             max_tokens=max_tokens,
             temperature=float(temperature),
         )
-        return runner.execute_turn(
+        res = runner.execute_turn(
             caller_tenant_id=caller_tenant_id,
             caller_principal_id=caller_principal_id,
             grant_id=payload.get('grant_id'),  # type: ignore[arg-type]
             work_order_id=payload.get('work_order_id'),  # type: ignore[arg-type]
             request=req,
         )
+        return {**res, 'maturity': _honest_maturity()}
 
     def get_agent_audit_snapshot(
         self,

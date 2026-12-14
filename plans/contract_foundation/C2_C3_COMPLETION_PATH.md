@@ -1,5 +1,8 @@
 # C2/C3当前收口路径
 
+[CT679 方向 2 零 P3 封板、实机 `uvicorn` + Ed25519 `/agent/*` 验真与全 18 套双版全量回归](../CT679_DIRECTION2_ZERO_P3_SEAL_AND_FULL_REGRESSION.md)
+`accepted`（阶段 AP00/方向 2→关闭 CT678 剩余 2 项低风险 P3，补齐实机 `uvicorn` + `httpx` + Ed25519 `/agent/{grants,turns,audit,revoke}` TCP 全链验真并完成全 18 套集成 / 5 套核心双版全量回归零 P3 封板，非正式 Gate 声明）。在已合入 `main`（`a201d959`）的 CT678 基础上，补齐 `governed_agent_runner.py` `res.response_digest` `sha256:<64-hex>` 格式校验、`tenant_runtime.py` `execute_agent_turn` `maturity` 字段统一返回，以及 `bytes` 入参、`usage_max_seq > turn_max_seq` 恢复、符号链接次库初始化清理和实机 `uvicorn` + Ed25519 `/agent/*` 端到端测试；Apple CPython `3.9.6` & `mise` CPython `3.13.16` 均为 5 套核心 **19/19 OK** + 全 18 套集成 **74/74 OK** + `verify-reproducible`（`file_count = 471`，`evidence_bundle_digest = sha256:9f5b303f...`）与 `verify-lock-baseline --require-artifacts --runtime-lock` 跨版本摘要逐字节一致，隔离 A2 `tools/runtime/.venv` **11/11 OK（`1.58s`）**，独立首审 **`0/0/0`**（全仓零遗留 P3）。
+
 [CT678 多租户 HTTP/ASGI 受治理 Agent LLM 端点接入与 CT677 P3 清零](../CT678_MULTITENANT_AGENT_LLM_ENDPOINTS_AND_P3_CLOSURE.md)
 `accepted`（阶段 AP00/方向 2→关闭 CT677 全部 4 项 P3，并将 `GovernedAgentLlmRunner` 接入 `MultiTenantPlatformRuntime` 与 `MultiTenantAsgiAdapter` 暴露 HMAC/Ed25519 受保护多租户 Agent 端点，非正式 Gate 声明）。在已合入 `main`（`f479023d`）的 CT677 基础上，关闭 `governed_agent_runner.py` 全部 4 项 P3，并在 `tenant_runtime.py` 与 `adapters/http_boundary.py` 同步暴露 `POST /v1/tenants/<t>/agent/grants`、`POST /v1/tenants/<t>/agent/grants/<g>/revoke`、`POST /v1/tenants/<t>/agent/turns`（上游失败映射 `502` 并保留失败溯源）、`GET /v1/tenants/<t>/agent/audit` 及 `/metrics` `agent_turns_total`（零 PII），支持 `VERONICA_LLM_BASE_URL`/`VERONICA_LLM_API_KEY` 环境变量构造真实 OpenAI 兼容适配器；三环境（双版 21 项全绿 + 隔离 A2 **9/9 OK**）全绿，独立首审 **P1=0, P2=0, P3=3**（P3-1 已修正，P3-2/P3-3 转入 CT679 封板清零）。
 

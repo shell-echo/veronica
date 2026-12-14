@@ -1,5 +1,8 @@
 # 实施切片计划索引
 
+[CT660 租户级受治理模块防篡改审计快照接口（`GET /v1/tenants/<t>/modules/audit`）与离线验真](CT660_TENANT_MODULE_AUDIT_SNAPSHOT.md)
+`accepted`（阶段 AP00/Modules→多租户受治理模块可审计性与防篡改审计快照导出，非正式 Gate 声明）。新增只读 `GET /v1/tenants/<t>/modules/audit`（冷启前置符号链接拦截、绑定 `bp02_formal_admission.sqlite`、`module_admission_pointers.json` 哈希与模块权威状态）及离线验真器 `verify_module_audit_snapshot`；双版 Python 18/18 全绿，独立终审 **`0/0/0`**（全仓零遗留 P3）。
+
 [CT659 受治理模块全生命周期手册对齐与全 12 套集成 / 5 套核心双版全量回归零 P3 封板](CT659_DOCS_SYNC_AND_FULL_REGRESSION_SEAL.md)
 `accepted`（阶段 D/AP00/Modules→受治理模块全生命周期运维手册同步与双版全量回归 + 实机一键五层全链零 P3 封板，非正式 Gate 声明）。同步 `docs/DEPLOYMENT_PROTOTYPE.md` 补齐 `POST /deprecate`，双版全量回归（核心 **19/19 OK** + 全 12 套集成 **48/48 OK** + `verify-reproducible` `file_count = 463` 跨版本摘要逐字节一致）与本机 macOS + Docker 一键五层全链（`46s`）全绿，独立首审 **`0/0/0`**（全仓零遗留 P3）。
 

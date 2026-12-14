@@ -18,6 +18,7 @@ from veronica.multi_process_topology import (
     sign_interservice_headers,
 )
 from veronica.tenant_runtime import (
+    MODULE_AUDIT_SNAPSHOT_FORMAT,
     MULTITENANT_FAULT_ISOLATION_REPORT_FORMAT,
     MULTITENANT_METRICS_FORMAT,
     MULTITENANT_REPORT_FORMAT,
@@ -29,6 +30,7 @@ from veronica.tenant_runtime import (
     _http_call,
     _make_multitenant_handler,
     verify_audit_snapshot,
+    verify_module_audit_snapshot,
     verify_multitenant_fault_isolation,
     verify_multitenant_isolation,
     verify_multitenant_secret_rotation,
@@ -796,6 +798,130 @@ class MultiTenantRuntimeTest(unittest.TestCase):
                 server.shutdown()
                 server.server_close()
                 rt.close()
+
+    def test_multitenant_module_audit_snapshot_endpoint_and_offline_verify(self) -> None:
+        with TemporaryDirectory() as tmp:
+            data_dir = Path(tmp) / 'mt_mod_audit'
+            rt = MultiTenantPlatformRuntime(data_dir)
+            secret = 'veronica-ct660-mod-audit-secret-0001'
+            verifier = InterserviceAuthVerifier(secret)
+            server = _VeronicaThreadingHTTPServer(
+                ('127.0.0.1', 0),
+                _make_multitenant_handler(rt, hmac_verifier=verifier),
+            )
+            port = int(server.server_address[1])
+            base = f'http://127.0.0.1:{port}'
+            th = threading.Thread(target=server.serve_forever, kwargs={'poll_interval': 0.05}, daemon=True)
+            th.start()
+            try:
+                def _signed(method: str, path: str, tenant: str, principal: str, body=None):
+                    raw = b'' if body is None else json.dumps(body).encode('utf-8')
+                    hdrs = sign_interservice_headers(
+                        secret, method, path, raw,
+                        extra_headers={'X-Veronica-Tenant-Id': tenant, 'X-Veronica-Principal-Id': principal},
+                    )
+                    return _http_call(method, f'{base}{path}', headers=hdrs, body=body)
+
+                # 1. Auth & cross-tenant guards on GET /v1/tenants/<t>/modules/audit
+                st_unauth, _ = _http_call(
+                    'GET', f'{base}/v1/tenants/tenant-a/modules/audit',
+                    headers={'X-Veronica-Tenant-Id': 'tenant-a', 'X-Veronica-Principal-Id': 'p-a1'},
+                )
+                self.assertEqual(st_unauth, 401)
+
+                forged_hdrs = sign_interservice_headers(
+                    secret, 'GET', '/v1/tenants/tenant-a/modules/audit', b'',
+                    extra_headers={'X-Veronica-Tenant-Id': 'tenant-a', 'X-Veronica-Principal-Id': 'p-a1'},
+                )
+                forged_hdrs['X-Veronica-Principal-Id'] = 'p-forged'
+                st_forged, _ = _http_call('GET', f'{base}/v1/tenants/tenant-a/modules/audit', headers=forged_hdrs)
+                self.assertEqual(st_forged, 401)
+
+                st_xt, _ = _signed('GET', '/v1/tenants/tenant-a/modules/audit', 'tenant-b', 'p-b1')
+                self.assertEqual(st_xt, 403)
+
+                # 2. Tenant A admits + revokes echo; Tenant B admits echo -> deterministic snapshots & offline verify
+                self.assertEqual(_signed('POST', '/v1/tenants/tenant-a/modules/echo_governed_module/admit', 'tenant-a', 'p-a1', {})[0], 200)
+                self.assertEqual(_signed('POST', '/v1/tenants/tenant-a/modules/echo_governed_module/revoke', 'tenant-a', 'p-a1', {})[0], 200)
+                self.assertEqual(_signed('POST', '/v1/tenants/tenant-b/modules/echo_governed_module/admit', 'tenant-b', 'p-b1', {})[0], 200)
+
+                st_a1, snap_a1 = _signed('GET', '/v1/tenants/tenant-a/modules/audit', 'tenant-a', 'p-a1')
+                st_a2, snap_a2 = _signed('GET', '/v1/tenants/tenant-a/modules/audit', 'tenant-a', 'p-a1')
+                st_b1, snap_b1 = _signed('GET', '/v1/tenants/tenant-b/modules/audit', 'tenant-b', 'p-b1')
+                self.assertEqual(st_a1, 200)
+                self.assertEqual(st_a2, 200)
+                self.assertEqual(st_b1, 200)
+                self.assertEqual(snap_a1['format'], MODULE_AUDIT_SNAPSHOT_FORMAT)
+                self.assertEqual(snap_a1['module_audit_snapshot_digest'], snap_a2['module_audit_snapshot_digest'])
+                self.assertNotEqual(snap_a1['module_audit_snapshot_digest'], snap_b1['module_audit_snapshot_digest'])
+                self.assertTrue(snap_a1['bp02_store_sha256'].startswith('sha256:'))
+                self.assertTrue(str(snap_a1['pointer_index_sha256']).startswith('sha256:'))
+                self.assertTrue(verify_module_audit_snapshot(snap_a1)['verified'])
+                self.assertTrue(verify_module_audit_snapshot(snap_b1)['verified'])
+
+                # 3. Offline anti-tamper negative cases
+                def _resign(s: dict) -> dict:
+                    b = {k: v for k, v in s.items() if k != 'module_audit_snapshot_digest'}
+                    dig = 'sha256:' + __import__('hashlib').sha256(
+                        json.dumps(b, sort_keys=True, separators=(',', ':'), ensure_ascii=False).encode('utf-8')
+                    ).hexdigest()
+                    return {**b, 'module_audit_snapshot_digest': dig}
+
+                tampered = json.loads(json.dumps(snap_a1))
+                tampered['module_count'] = 99
+                with self.assertRaisesRegex(ValueError, 'module-audit-snapshot-digest-tampered'):
+                    verify_module_audit_snapshot(tampered)
+
+                bad_store = json.loads(json.dumps(snap_a1))
+                bad_store['bp02_store_sha256'] = 'sha256:bad'
+                with self.assertRaisesRegex(ValueError, 'module-audit-snapshot-store-digest-invalid'):
+                    verify_module_audit_snapshot(_resign(bad_store))
+
+                missing_ptr = json.loads(json.dumps(snap_a1))
+                missing_ptr.pop('pointer_index_sha256')
+                with self.assertRaisesRegex(ValueError, 'module-audit-snapshot-pointer-digest-invalid'):
+                    verify_module_audit_snapshot(_resign(missing_ptr))
+
+                bad_count = json.loads(json.dumps(snap_a1))
+                bad_count['module_count'] = 99
+                with self.assertRaisesRegex(ValueError, 'module-audit-snapshot-modules-invalid'):
+                    verify_module_audit_snapshot(_resign(bad_count))
+
+                forged_mat = json.loads(json.dumps(snap_a1))
+                forged_mat['maturity']['production_approved'] = True
+                with self.assertRaisesRegex(ValueError, 'module-audit-snapshot-maturity-invalid'):
+                    verify_module_audit_snapshot(_resign(forged_mat))
+
+                float_open = json.loads(json.dumps(snap_a1))
+                float_open['maturity']['original_parents_open'] = 8600.0
+                with self.assertRaisesRegex(ValueError, 'module-audit-snapshot-maturity-invalid'):
+                    verify_module_audit_snapshot(_resign(float_open))
+
+                # 4. Symlinked bp02_formal_admission.sqlite returns HTTP 500 (warm cache)
+                decoy = Path(tmp) / 'decoy_bp02.sqlite'
+                decoy.write_bytes(b'decoy')
+                bp02_db = data_dir / 'tenants' / 'tenant-a' / 'modules' / 'bp02_formal_admission.sqlite'
+                bp02_db.unlink()
+                bp02_db.symlink_to(decoy)
+                st_sym_500, body_sym = _signed('GET', '/v1/tenants/tenant-a/modules/audit', 'tenant-a', 'p-a1')
+                self.assertEqual(st_sym_500, 500)
+                self.assertIn('module-audit-bp02-store-invalid', body_sym.get('error', ''))
+            finally:
+                server.shutdown()
+                server.server_close()
+                rt.close()
+
+            # 5. Cold-start symlink guards reject symlinked DB & dangling symlink BEFORE SQLite open/create
+            escaped_target = Path(tmp) / 'should_never_be_created.sqlite'
+            bp02_db.unlink()
+            bp02_db.symlink_to(escaped_target)
+            rt_cold = MultiTenantPlatformRuntime(data_dir)
+            try:
+                with self.assertRaisesRegex(WorkOrderMetadataCorruptedError, 'module-audit-bp02-store-invalid'):
+                    rt_cold.get_module_audit_snapshot('tenant-a', 'p-a1', 'tenant-a')
+                self.assertFalse(escaped_target.exists())
+            finally:
+                rt_cold.close()
 
 
 if __name__ == '__main__':

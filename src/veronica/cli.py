@@ -8,6 +8,7 @@ from pathlib import Path
 import sys
 
 from veronica.container_verifier import verify_container_stack, verify_multitenant_container
+from veronica.dependency_lock_verifier import collect_dependency_lock_baseline, verify_lock_baseline_report
 from veronica.deployment_bundle import stage_deployment_bundle, verify_deployment_bundle
 from veronica.evidence_harness import collect_local_evidence_bundle
 from veronica.first_loop_runtime import FirstLoopPlatformRuntime
@@ -360,6 +361,29 @@ def main(argv=None) -> int:
     )
     p_vml.add_argument('--output', type=Path, default=None, help='Optional JSON report output path')
 
+    p_vlb = sub.add_parser(
+        'verify-lock-baseline',
+        help='Verify zero unlocked runtime dependencies, tools/contract/requirements.lock integrity, and C5 manifest binding',
+    )
+    p_vlb.add_argument(
+        '--repo-root',
+        type=Path,
+        default=None,
+        help='Veronica repository root containing pyproject.toml, tools/contract/requirements.lock, and spec/',
+    )
+    p_vlb.add_argument(
+        '--require-artifacts',
+        action='store_true',
+        help='Fail closed unless all locked runtime/wheel artifacts exist under tools/contract/artifacts/ and match SHA256/size',
+    )
+    p_vlb.add_argument(
+        '--verify-file',
+        type=Path,
+        default=None,
+        help='Offline fail-closed verification of a previously generated lock baseline JSON report',
+    )
+    p_vlb.add_argument('--output', type=Path, default=None, help='Optional JSON report output path')
+
     args = parser.parse_args(argv)
     if args.command == 'demo-first-loop':
         runtime = FirstLoopPlatformRuntime(args.data_dir)
@@ -621,6 +645,26 @@ def main(argv=None) -> int:
 
     if args.command == 'verify-module-lifecycle':
         report = verify_module_lifecycle_prototype(args.repo_root, args.data_dir)
+        encoded = json.dumps(report, indent=2, sort_keys=True, ensure_ascii=False)
+        if args.output is not None:
+            args.output.parent.mkdir(parents=True, exist_ok=True)
+            args.output.write_text(encoded + '\n', encoding='utf-8')
+        print(encoded)
+        return 0
+
+    if args.command == 'verify-lock-baseline':
+        if args.verify_file is not None:
+            if args.repo_root is not None or args.require_artifacts or args.output is not None:
+                raise ValueError('verify-file-cannot-combine-with-build-options')
+            raw_report = json.loads(args.verify_file.read_text(encoding='utf-8'))
+            verification = verify_lock_baseline_report(raw_report)
+            print(json.dumps(verification, indent=2, sort_keys=True, ensure_ascii=False))
+            return 0
+        repo_root = args.repo_root if args.repo_root is not None else Path(__file__).resolve().parents[2]
+        report = collect_dependency_lock_baseline(
+            repo_root,
+            require_artifacts=bool(args.require_artifacts),
+        )
         encoded = json.dumps(report, indent=2, sort_keys=True, ensure_ascii=False)
         if args.output is not None:
             args.output.parent.mkdir(parents=True, exist_ok=True)

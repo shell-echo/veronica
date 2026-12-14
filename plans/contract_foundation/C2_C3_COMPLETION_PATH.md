@@ -1,5 +1,8 @@
 # C2/C3当前收口路径
 
+[CT681 方向 3 首个切片：零外部依赖 Go 第二语言独立 Kernel Witness（跨语言审计契约复算与双语言 CI）](../CT681_GO_SECOND_LANGUAGE_KERNEL_WITNESS.md)
+`accepted`（阶段 AP00/方向 3→交付零外部依赖纯 Go 标准库独立第二语言 Kernel Witness `tools/witness_go/`，跨语言逐字节复算与离线验真 Python 运行时产出的三类防篡改审计快照并接入 GitHub Actions `go-witness` job，非正式 Gate 声明）。在已合入 `main`（`719eec93`）的 CT680 基础上，实现与 Python `json.dumps(sort_keys=True, separators=(',', ':'), ensure_ascii=False)` 逐字节对齐的显式 UTF-8 规范序列化器，fail-closed 验真 `veronica-governed-agent-audit-snapshot-v1`（精确 8 键 `maturity`）、`veronica-ap00-module-audit-snapshot-v1`（强校验 `pointer_index_sha256` 键存在）与 `veronica-ap00-workorder-audit-snapshot-v1`（精确 17 库名集合与 `owner_digest` 复算），Go **4/4 PASS** + 双版 Python `3.9.6` & `3.13.16` 跨语言测试 **2/2 OK**，独立终审 **`0/0/0`**（全仓零遗留 P3）。
+
 [CT680 消除 `adapters` 导入环、新增 Agent 运维 CLI 与真实 DeepSeek LLM 端到端实跑验真](../CT680_AGENT_CLI_IMPORT_CYCLE_FIX_AND_LIVE_LLM_VERIFY.md)
 `accepted`（阶段 AP00/方向 2→采用 PEP 562 惰性导出消除 `adapters`/`tenant_runtime` 隐式导入环，新增 `veronica verify-agent-audit-snapshot` 与 `veronica run-agent-demo` CLI，同步 `docs/DEPLOYMENT_PROTOTYPE.md` 并实机跑通真实 DeepSeek OpenAI 兼容 HTTPS 端点受治理闭环，非正式 Gate 声明）。在已合入 `main`（`4eb7c07f`）的 CT679 基础上，修复双序导入环、补齐双序子进程导入与 CLI 集成测试（双版 17 项全绿 + 隔离 A2 **12/12 OK**），并以临时环境变量实机完成真实 DeepSeek API 端到端受治理轮次（真实回复 `"VERONICA_DEEPSEEK_OK"`、`total_tokens = 24`、剩余预算 `96`、离线 `verify-agent-audit-snapshot` `verified: true`、零密钥泄漏），独立首审 **`0/0/0`**（全仓零遗留 P3）。
 

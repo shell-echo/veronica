@@ -1,6 +1,6 @@
 # CT628 5 进程拓扑 16 并发签名爆发压测、`veronica verify-secret-rotation` CLI 与 CT627 P3 清零
 
-`in_progress`（阶段 AP00→多进程拓扑高并发可靠性实证、零停机轮换 CLI 与低风险 P3 清零，非正式 Gate/部署资格/生产批准声明）。承接已合入 `main`（`1afa4c4c`）的 [CT627](CT627_LIVE_SECRET_ROTATION_AND_5_CONTAINER_SIGKILL.md)，在 5 进程物理分库拓扑上实证 **16 线程 `Barrier` 并发签名 HTTP 爆发**（零 `500`、零 `ConnectionResetError`、nonce 锁安全、16 路收敛同一 `observation_digest` 且 5 进程 `SIGTERM` 退出码 `0`），将 4 阶段零停机密钥轮换暴露为 `veronica verify-secret-rotation` CLI，并一次性关闭 CT627 全部 2 项 P3。
+`accepted`（阶段 AP00→多进程拓扑高并发可靠性实证、零停机轮换 CLI 与低风险 P3 清零，非正式 Gate/部署资格/生产批准声明）。承接已合入 `main`（`1afa4c4c`）的 [CT627](CT627_LIVE_SECRET_ROTATION_AND_5_CONTAINER_SIGKILL.md)，在 5 进程物理分库拓扑上实证 **16 线程 `Barrier` 并发签名 HTTP 爆发**（零 `500`、零 `ConnectionResetError`、nonce 锁安全、16 路收敛同一 `observation_digest` 且 5 进程 `SIGTERM` 退出码 `0`），将 4 阶段零停机密钥轮换暴露为 `veronica verify-secret-rotation` CLI，并一次性关闭 CT627 全部 2 项 P3。
 
 ## 范围与权威
 
@@ -37,9 +37,13 @@
 
 ## 验证结果与独立审查
 
-- 待执行。
+- **CPython `3.9.6`**（`python3 -B`）：`tests.integration.test_multiprocess_topology` + `tests.integration.test_container_verifier` + `tests.integration.test_first_loop_8_targets` **10/10 OK**（含 5 进程 16 线程 `Barrier` 并发签名爆发 16/16 HTTP `200` 与 `veronica verify-secret-rotation` CLI 端到端实测），`git diff --check` 退出码 `0`。
+- **CPython `3.13.16`**（`mise exec python@3.13.16 -- python3 -B`）：上述全套 **10/10 OK**。
+- **独立只读审查**（精确候选提交 `7fbb7a993d7045c386117a5c5337f4df49c094e5`）：**通过（P1=0, P2=0, P3=2）**；`spec/contract/source_inputs/` 零改动、AST 零测试导入与零未锁第三方依赖全绿、独立复跑 10/10 全绿。
 
 ## 偏差与剩余风险
 
 - **偏差**：无。
-- **剩余风险**：本切片实证 5 进程拓扑 16 并发签名爆发、暴露 `verify-secret-rotation` CLI 并清零 CT627 P3，不构成正式 Gate 通过或生产批准；8,600 原父仍为 `open`，49 项 r36 新要求仍为 `not_executed`。
+- **剩余风险**：
+  1. 本切片实证 5 进程拓扑 16 并发签名爆发、暴露 `verify-secret-rotation` CLI 并清零 CT627 P3，不构成正式 `ContractArtifactGate` 通过或生产批准；8,600 原父仍为 `open`，49 项 r36 新要求仍为 `not_executed`。
+  2. 记录 2 项低风险 P3 待后续迭代顺带吸收：P3-1（`test_multiprocess_topology.py` 清理未使用导入 `verify_live_secret_rotation_multiprocess` 并补 `invalid-burst-concurrency`/非空 `data_dir` 负例断言）；P3-2（`docs/DEPLOYMENT_PROTOTYPE.md` 行内 `verify-secret-rotation` 示例补全 `PYTHONPATH=src:spec/contract/source_inputs` 前缀）。

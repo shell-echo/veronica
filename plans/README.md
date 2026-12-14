@@ -1,5 +1,8 @@
 # 实施切片计划索引
 
+[CT662 全 31 包同版本 C5/C6/C7 核准工具链零漂移复验与全 12 套集成 / 5 套核心双版全量回归封板](CT662_31PKG_C5_C6_C7_REVERIFY_AND_FULL_REGRESSION.md)
+`in_progress`（阶段 D/AP00/Modules→全 31 包同版本 C5/C6/C7 核准工具链零漂移复验与双版全量回归零 P3 封板，非正式 Gate 声明）。使用核准锁定工具链复跑全 31 包 `verify-gate-preflight` 并执行双版全 12 套集成 + 5 套核心 + `verify-reproducible` 全量回归。
+
 [CT661 受治理模块审计快照离线验真 CLI（`veronica verify-module-audit-snapshot`）与实机 Docker `/modules/audit` 验真](CT661_MODULE_AUDIT_CLI_AND_DOCKER_VERIFY.md)
 `accepted`（阶段 D/AP00/Modules→租户级受治理模块审计快照 CLI 工具化与实机只读 Docker 容器 `SIGKILL` 前后验真，非正式 Gate 声明）。新增 `veronica verify-module-audit-snapshot --file` CLI，在 `verify_multitenant_container` 接入 `SIGKILL` 前后 `/modules/audit` 验真与跨租户 `403`，同步部署手册并实跑双版 Python 17/17 与本机一键五层全链（`46s`）全绿，独立首审 **`0/0/0`**（全仓零遗留 P3）。
 

@@ -1,75 +1,92 @@
-# AP00 Application Repository 规划（草案 — 待仓库所有者决策与 C7 正式 Gate 前置）
+# AP00 Application Repository 规划与生产运行栈选型（CT664 刷新版 — 待仓库所有者决策与 C7 正式 Gate 前置）
 
-本规划由 [CT599](../CT599_R36_49_REQUIREMENTS_MAP_AND_AP00_PLANNING.md) 按 [CONTRACT_CLOSEOUT.md](CONTRACT_CLOSEOUT.md#application-的进入条件与后继里程碑)（`AP00 Repository 规划：可据本板与 C1 先准备，未知保持可见；不生成 passed lock`）与根 [AGENTS.md](../../AGENTS.md) 外部依赖与协议规则编制，供仓库所有者在推进正式 C7 `ContractArtifactGate` 与 `ApplicationDependencyLockGate` 前审定。
+本规划最初由 [CT599](../CT599_R36_49_REQUIREMENTS_MAP_AND_AP00_PLANNING.md) 按 [CONTRACT_CLOSEOUT.md](CONTRACT_CLOSEOUT.md) 与根 [AGENTS.md](../../AGENTS.md) 外部依赖与协议规则编制，并由 [CT664](../CT664_C7_AND_DEPENDENCY_LOCK_DECISION_PACKAGE.md) 同步刷新至 CT663 后实测基线，与 [C7_AND_DEPENDENCY_LOCK_DECISION_PACKAGE.md](C7_AND_DEPENDENCY_LOCK_DECISION_PACKAGE.md) 配套供仓库所有者审定正式 C7 `ContractArtifactGate` 与 `ApplicationDependencyLockGate` 选型路线。
 
-> **成熟度与授权声明**：本文件仅为 **AP00 Repository 规划草案**，所有技术选型与依赖均处于 `candidate_proposed` 状态；**不生成任何 `passed` 依赖锁，不创建生产源码目录，不绕过 C7 正式 `ContractArtifactGate` 与 `ApplicationDependencyLockGate`**。实际依赖锁定、组件基线写入、部署与生产批准须按各自适用 Gate 与仓库所有者明确授权执行。
+> **成熟度与授权声明**：本文件仅为 **AP00 Repository 规划与选型草案**，所有生产运行态外部候选依赖均处于 `candidate_proposed` 状态；**不生成任何 `passed` 生产依赖锁，不替代正式 C7 `ContractArtifactGate`、`ApplicationDependencyLockGate`、`ApplicationBaselineGate`、`PlatformIntegrationGate`、`ModuleAdmissionGate`、`DeploymentQualificationGate` 或 `ProductionApproval`**。现有 `src/veronica/` 与 `modules/` 为零第三方运行时依赖的 AP00 Option A 原型实现，不构成生产成熟度证明。
 
-## 1. 权威上游基线（当前已锁定事实）
+## 1. 权威上游基线（CT663 后当前已实证事实）
 
-- **Accepted Blueprint**：`veronica-blueprint-kernel-v1-revision-0036`（15 成员 / 60 ADR，`sha256:b5124a9739a55a8a3ed8ee3afd640078c51943e1061f8b1fd2967cd4ca3097a0`）。
-- **Contract 本地规范闭包（CT598 实测基线）**：31 个 `r36_canonical` 包、110 旧候选 `pending = 0`、40 目录旧 r34 待升级 `= 0`，核准工具链（CPython `3.13.16`）下 **31/31 `passed`（1,325/1,325 全绿）/ 0 `failed` / 0 `blocked`**，`manifest_digest = sha256:eee8c7e847aece3c375304fd2a9edb7bb0f5889a398eee7268b6b1bc19450f8c`。
-- **正式进入 Application 依赖锁仍需关闭的前置**：
-  1. 获授权的正式 C7 `ContractArtifactGate` 执行与有效 `passed` `GateResult`（含 8,600 原父、49 项 r36 新要求及目标环境证据的适用验收安排）；
-  2. 仓库所有者审定本 AP00 规划的技术栈、workspace 布局与候选依赖清单。
+- **Accepted Blueprint**：`veronica-blueprint-kernel-v1-revision-0036`（15 规范成员 / 60 ADR，`sha256:b5124a9739a55a8a3ed8ee3afd640078c51943e1061f8b1fd2967cd4ca3097a0`）。
+- **Contract 规范闭包与 C5/C6/C7 同版本预检（[R36_C6_C7_PREFLIGHT_BASELINE.md](R36_C6_C7_PREFLIGHT_BASELINE.md) / CT662 零漂移复验）**：
+  - 全部 **31 个 `r36_canonical` 包**、110 旧候选 `101 core / 0 partial / 0 pending / 7 reference_only / 2 excluded`、40 目录旧 r34 待升级 `= 0`；
+  - 核准锁定工具链（`tools/contract/.venv`，CPython `3.13.16` + 8 个 SHA256 锁定 wheel）实跑 **31/31 `passed`（1,355/1,355 全绿）/ 0 `failed` / 0 `blocked`**；
+  - `manifest_digest = sha256:5f8fe47107439d7b6259c3082d000a450cc2acccb5c7149242d68fd5e811cad8`；
+  - `conformance_bundle_digest = sha256:17dcc85dfe5c9890e8a2026cf6a63ab75b2001ae47c1b47c7acf4bf501d049c7`；
+  - `preflight_digest = sha256:1471ad1bfb7d10abb224a8e65b9d881ea500ea8871487a875bbb0fdf7e0a3a1b`；
+  - `ready_for_formal_gate = false`（本地代码与技术阻断 100% 清零；仅剩 3 项正式验收/目标环境阻断）。
+- **现有零依赖 AP00 Option A 原型基线（`pyproject.toml`: `dependencies = []`）**：
+  - 源码位于 `src/veronica/`（15 个模块：`__init__.py`、`cli.py`、`container_verifier.py`、`deployment_bundle.py`、`evidence_harness.py`、`first_loop_runtime.py`、`gate_preflight_cli.py`、`handoff_packet.py`、`http_server.py`、`module_host.py`、`multi_process_topology.py`、`reproducible_check.py`、`target_env_runner.py`、`tenant_runtime.py`、`trust_runtime.py`）与 `modules/`（`echo_governed_module`、`audit_summary_module`）；
+  - 双版 CPython `3.9.6` & `3.13.16` 全量回归通过（5 套核心 **19/19 OK** + 全 12 套集成 **49/49 OK** + 无 `.git` 全树防篡改 `file_count = 463` 跨版本摘要一致）；
+  - 本机 macOS + Docker 一键 `veronica run-full-handoff` 五层全链实跑通过（含 17 独立 SQLite 存储、5 进程/5 容器 `SIGKILL`、只读多租户容器 3 阶段 HMAC 轮换、`/audit`、`/metrics`、受治理双模块全生命周期及 `/modules/audit` 密码学绑定）。
+- **正式进入生产依赖锁与后续阶段仍需关闭的前置**：
+  1. 获授权的正式 C7 `ContractArtifactGate` 执行与有效 `passed` `GateResult`（覆盖 3 项显式阻断的正式验收安排）；
+  2. 仓库所有者审定下方 **生产运行栈（方案 A1 / A2 / A3）** 与候选依赖范围，并经 `ApplicationDependencyLockGate` 锁定全部版本与 SHA256。
 
-## 2. 技术栈与语言原生 Workspace 方案对比（遵循 `AGENTS.md` 选型规则）
+## 2. 生产运行态技术栈对比（遵循 `AGENTS.md` 外部依赖与协议规则）
 
-### 2.1 候选运行语言与框架比较
+在已验证 Python 3.13 作为首个内部 Application 语言（与 31 个 `*_r36` 契约参考实现同运行时；后续 Kernel Witness 第二独立实现继续保留 Rust / Go 异构候选）的前提下，围绕生产并发、TLS/认证边界、多主机高可用与供应链攻击面，对比三条具体生产运行栈路线：
 
-| 维度 | 方案 A（推荐）：Python 3.13 + SQLite WAL + FastAPI/Uvicorn（Adapter 隔离） | 方案 B：Rust（Tokio + Axum + SQLx/SQLite） | 方案 C：Go（net/http + modernc/sqlite） |
+| 维度 | 方案 A1：零第三方依赖 Stdlib 加固栈（Python 3.13 `http.server` + `sqlite3` WAL + `hmac`） | 方案 A2：最小审计 ASGI + 独立 SQLite WAL 栈（`uvicorn` + `starlette` + `httpx` + `cryptography`） | 方案 A3：审计 ASGI + PostgreSQL 多主机生产栈（A2 + `psycopg` + 独立 PostgreSQL DB/Schema） |
 |---|---|---|---|
-| **复用既有资产** | **极高**：可直接按严格归一化边界消费/复用已全绿的 31 个 `*_r36` 契约参考逻辑与校验器（CPython `3.13.16` / SQLite `3.53.1` 已在 `tools/contract/requirements.lock` 核准） | 低：需全量重写 31 个规范域的状态机、JCS/SHA256 编码与校验 | 中低：需全量重写 31 个规范域的状态机与校验 |
-| **成熟框架与生态** | 成熟（ASGI/FastAPI、Pydantic 仅限 Adapter 边缘 DTO、stdlib `sqlite3` 事务隔离已验证） | 成熟，内存/并发性能优异 | 成熟，部署单二进制简洁 |
-| **开发与首个闭环交付周期** | **最短**，且与 C6 Conformance 同运行时，易保持 1:1 契约一致性 | 较长（重写与双实现漂移风险高） | 中等 |
-| **边界与升级/退出风险** | 须严格禁止 FastAPI/Starlette/Pydantic 私有对象泄漏进领域事实或公共 Contract；可随时经 HTTP/JSON 协议边界替换单组件语言实现 | 编译型强约束，但初期验证成本高 | 并发模型清晰，但缺少与现有 C6 测试直连优势 |
-| **结论** | **推荐作为首个内部 Application 基线（AP01）实现语言**；后续 Kernel Witness 所需的「第二独立真实实现」可选用方案 B（Rust）或方案 C（Go）形成异构双实现 | 推荐作为后续 Kernel Witness 第二独立实现候选 | 备选第二独立实现候选 |
+| **当前就绪度** | **最高**：现有 `src/veronica/` 已 100% 落地且双版全绿、`dependencies = []` | **高**：仅替换 `http_server.py` / `trust_runtime.py` 传输与签名 Adapter，保留全部 17 独立 SQLite owner 库 | **中**：除替换 HTTP/签名 Adapter 外，需为 17 个独立 owner 存储实现 PostgreSQL 存储 Adapter 与独立库/schema 隔离 |
+| **第三方供应链攻击面** | **极低（零外部运行时依赖）**：只需锁定 Python 3.13 与已有 8 个工具链 wheel，可最快闭合 `ApplicationDependencyLockGate` | **低（4 个最小成熟包）**：全部为 MIT/BSD/Apache-2.0 成熟生态包，须逐一锁定 wheel SHA256 与传递依赖 | **中（5+ 个成熟包 + PostgreSQL 服务端）**：需同时锁定 Python 依赖与数据库服务端镜像/版本及 TLS 配置 |
+| **并发、连接管理与抗慢速攻击** | **存在缺口**：`ThreadingHTTPServer` 缺少成熟 HTTP/1.1 限流、异步背压、连接池与原生现代 TLS/HTTP2 硬化，适合单机/内网/受控边车，不适合公网高并发直接暴露 | **满足单节点高并发**：成熟 ASGI 事件循环、连接/超时/请求体限制与真实 Ed25519/mTLS 验签 | **满足多主机生产 HA**：无状态多副本横向扩展、外部集中持久化、连接池与高可用故障切换 |
+| **多主机高可用与 `PlatformIntegrationGate`** | **受限**：本地 SQLite 文件绑定单节点磁盘，跨主机水平扩展受限（需单主冷备/卷挂载） | **受限（单节点/边缘 HA）**：适合单机/边缘节点部署，不解决跨主机共享持久化 | **完整满足**：天然契合 `docs/REFERENCES.md` 中 PostgreSQL 独立 Authoritative Store 定位（零跨 owner 联合事务）与多主机 `PlatformIntegrationGate` / `DeploymentQualificationGate` |
+| **Adapter 隔离与退出成本** | 无外部框架耦合；但自建 HTTP/TLS 硬化维护成本随生产需求上升 | **严格隔离在 `src/veronica/adapters/`**：框架对象（ASGI Request/Response）不进入领域层；随时可替换 Hypercorn/Gunicorn 或切回标准库 | **严格隔离在 `adapters/http/` 与 `adapters/storage/`**：保持 17 个独立 owner repository 协议接口，不将 ORM/DB 驱动对象泄漏进领域契约 |
+| **缺口与取舍结论** | 仅建议用于**离线/单机受控验证节点、极简安全合规环境或首期零依赖基线冻结** | 适合**单节点/轻量生产部署**或作为 A1→A3 的**平滑过渡里程碑**（先硬化 HTTP/Ed25519 边界，再切换 PostgreSQL） | 适合**正式多主机生产环境**（与 `docs/REFERENCES.md` 基础设施候选一致），但需前置多主机 PostgreSQL 目标环境与更广的供应链锁定 |
 
-### 2.2 拟议语言原生 Workspace 布局（待 AP00 批准后在独立切片落地）
+### 2.1 自定义方案与复用成熟框架的判定（`AGENTS.md` 合规记录）
 
-依据根 `AGENTS.md`（不规定固定 `application/` 目录，由 AP00 在锁定上游输入后决定），拟采用标准 Python `pyproject.toml` + `src/veronica/` 布局，按原 owner 严格分包、**零共享写数据库**：
+- **HTTP 服务、客户端与现代密码学验签**：Python 标准库 `http.server` 与合成 HMAC 仅足以证明 AP00 原型语义；面向生产并发、慢速连接防护与真实非对称签名（Ed25519 / mTLS），**不应自研 HTTP/TLS/密码学栈**，若进入生产网络暴露则必须复用成熟方案（A2/A3 中的 `uvicorn`、`starlette`、`httpx`、`cryptography`）。
+- **权威状态机与 17 独立 Owner 边界**：继续复用已通过 31/31 C6 Conformance 的 Veronica r36 领域状态机与每 owner 独立存储边界，**禁止引入共享大库或框架私有 ORM 对象作为平台事实**。
 
-- `pyproject.toml` & 锁定文件（由正式 `ApplicationDependencyLockGate` 锁定全部版本与 SHA256，不手写未锁依赖）
-- `src/veronica/`
-  - `adapters/`：仅负责 HTTP/CLI/JSON 传输解析与归一化映射，严禁私有框架对象泄漏至内部领域层
-  - `bp01_execution/`：`ExecutionLifecycle`、`ContextHistory`、`WorkspaceMerge`（各自独立 SQLite 文件）
-  - `bp02_capability/`：`CapabilityGovernance`、`ArtifactEligibility`、`ModuleLifecycle`、`ProviderLifecycle`（各自独立 SQLite 文件）
-  - `bp03_authorization/`：`WorkOrderAdmission`、`TwoTierGrant`、`ApprovalUseReservation`、`OadLocalDisposition`、`DataHandling`/`Privacy`/`Lifecycle`/`Export`、`SafetyGuards`（各自独立 SQLite 文件）
-  - `bp03r1_accounting/`：`TechnicalUsage`、`Budget`、`Settlement`（各自独立 SQLite 文件）
-  - `bp04_control_plane/`：`ResourceCleanup`、`CleanupDispatch`、`ReliabilityProfile`、`ObservabilityPolicy`、`PlatformOperability`、`FreezePublication`（各自独立 SQLite 文件 + Outbox/Inbox 中继进程）
-  - `bp05_governance/`：`EvidenceTrust`、`AssessmentEnvironment`、`WitnessScenario`、`ContractSubject`、`KernelFreeze`、`PostFreezeGovernance`（各自独立 SQLite 文件）
-  - `b18_observation/`：只读派生客户端 API / CLI 观察投影器（零本地事实写入）
-- `tests/integration/`：首个可运行闭环 8 项固定功能靶子的真实多进程/跨 SQLite 端到端集成套件
+## 3. 已锁定工具链与候选用依赖清单
 
-## 3. 首个可运行闭环（8 项固定功能靶子）的真实服务拓扑
+### 3.1 当前已锁定工具链（`tools/contract/requirements.lock`，仅用于契约校验，不进入运行时）
 
-严格映射 [CONTRACT_CLOSEOUT.md](CONTRACT_CLOSEOUT.md#首个可运行闭环的固定功能靶子) 全部 8 项靶子，每条事实写路径保留唯一 owner 与独立 SQLite 文件（WAL + `PRAGMA synchronous = FULL` + 显式事务），跨 owner 仅通过 typed `Ref` + Outbox/Inbox 异步传递，**零跨 owner 联合事务**：
+| 组件 | 锁定版本 | 许可证 | SHA256 前缀 | 角色 |
+|---|---|---|---|---|
+| `CPython` (`python-build-standalone`) | `3.13.16` | PSF-2.0 | `ca8aa2715d2c89a2` | 核准契约工具链运行时（`aarch64-apple-darwin`） |
+| `jsonschema` | `4.26.0` | MIT | `d489f15263b8d200` | Schema 校验 |
+| `cbor2` | `6.1.5` | MIT | `f850860e43d47312` | 规范 CBOR 编码 |
+| `rfc8785` | `0.1.4` | Apache-2.0 | `520d690b448ecf07` | JCS 规范 JSON 序列化 |
+| `attrs` | `26.1.0` | MIT | `c647aa4a12dfbad9` | `jsonschema` 传递依赖 |
+| `jsonschema-specifications` | `2025.9.1` | MIT | `98802fee3a11ee76` | `jsonschema` 传递依赖 |
+| `referencing` | `0.37.0` | MIT | `381329a9f99628c9` | `jsonschema` 传递依赖 |
+| `rpds-py` | `2026.6.3` | MIT | `f4d78253f6996be4` | `jsonschema` 传递依赖 |
+| `installer` | `1.0.1` | MIT | `011d045df8b954ce` | 离线 wheel 安装器 |
 
-| 靶子 | 核心真实链路 | 涉及独立 Owner 进程/存储 | 必须实证的负向与故障用例 |
-|---|---|---|---|
-| **1. 准入与创建** | Business Intent/Grant → BP03 Admission → BP03 TwoTierGrant → BP01 WorkOrder & root AgentRun | `bp03_admission.db`、`bp03_grant.db`、`bp01_exec.db` | 跨 Tenant/Principal 主体输入必须拒绝；过期/撤回 Grant 阻断创建 |
-| **2. 受治理操作执行** | BP02 Offering/Selection → BP03 OAD/ApprovalUse/Credential → 受治理内部 Capability 执行 | `bp02_cap.db`、`bp03_oad.db`、`bp03_approval.db` | 禁止私有直连端点旁路；`allowed` DHD 禁绑 `unresolved` DCD |
-| **3. Context 与受限 Merge** | B13 DataHandling 门控 → BP01 HistoryCut/ContextRevision → Workspace 唯一 assignment & Lease-use → 受限 merge | `b13_handling.db`、`bp01_context.db`、`bp01_workspace.db` | 缺唯一 assignment/Lease 或 Handling 拒绝时阻断 merge，原 owner 不合并 |
-| **4. 产物与独立账务** | BP03R3 ArtifactScan → BP02 ArtifactEligibility → BP01 终态 → BP03R1 Usage/Budget/Settlement | `bp03r3_scan.db`、`bp02_artifact.db`、`bp03r1_*.db` | 任务完成不等于零用量、自动交付或账务封账；未知派发阻断结算释放 |
-| **5. 持久化与只派生观察** | 各 owner 独立落盘 + Outbox/Inbox 传播 → B18 只派生 API/CLI 观察视图 | 上述各独立 DB + `b18_observation`（无写库） | 观察器零写入；按 cut 重连检测 gap/reset；客户端 ack 不结算执行 |
-| **6. 中断重启与幂等恢复** | 真实进程 `SIGTERM`/`SIGKILL` 重启 → 按持久 history/watermark 恢复 + 重放请求 | 全部受测 owner 进程 | 重复请求返回历史且不产生第二次未授权 effect；未知副作用保持 `unresolved` |
-| **7. 取消与撤销收敛** | 工作/effect 前后施加 Cancel/Revoke → 阻断新工作、保留已承诺历史、按合法读读取 | `bp01_exec.db`、`bp03_grant.db`、`b13_handling.db` | 撤回/过期后新消费必拒；历史读取仍须当前合法读取与 Handling 证明 |
-| **8. 独立清理与未知阻复用** | 两阶段 BP03 清理授权 → BP04 ResourceCleanup & CleanupDispatch → 独立充分释放证据 | `bp04_resource.db`、`bp04_dispatch.db` | 未知清理持续阻止资源复用与完成；不凭局部 fence 或成功观察关闭 orphan |
+### 3.2 生产运行时候选第三方依赖预审表（`candidate_proposed`，非 passed lock）
 
-## 4. 候选第三方依赖与协议预审表（`candidate_proposed`，非 passed lock）
+仅在仓库所有者选定 **方案 A2** 或 **方案 A3** 后，方可在独立切片中按目标平台锁定精确版本、完整传递依赖图与全部 wheel SHA256 并提交 `ApplicationDependencyLockGate`：
 
-除已有核准的 `tools/contract/requirements.lock`（CPython `3.13.16` + 8 个 wheel：`attrs`、`cbor2`、`installer`、`jsonschema`、`jsonschema-specifications`、`referencing`、`rfc8785`、`rpds-py`）外，首个内部 Application 拟新增的最小运行时候选依赖如下（均须在正式 `ApplicationDependencyLockGate` 前锁定精确版本、wheel SHA256 与离线复现）：
+| 候选依赖 | 适用方案 | 用途与角色 | 许可证 | 隔离与 Adapter 边界 | 升级 / 退出策略 | 当前状态 |
+|---|---|---|---|---|---|---|
+| `uvicorn` | A2 / A3 | ASGI 服务进程入口 | BSD-3-Clause | 仅限 `src/veronica/adapters/http/` 入口，不进入领域层 | 可替换为 Hypercorn / Gunicorn | `candidate_proposed` |
+| `starlette` | A2 / A3 | 轻量 ASGI 路由与请求/响应解析 | BSD-3-Clause | 仅限路由与 DTO 归一化，禁止 `Request`/`Response` 对象泄漏 | 薄适配层，可替换为其他 ASGI 路由 | `candidate_proposed` |
+| `httpx` | A2 / A3 | 跨进程 Outbox/Inbox 与 CLI HTTP 客户端 | BSD-3-Clause | 仅限传输客户端 Adapter | 可替换为 `urllib` 或其他 HTTP 客户端 | `candidate_proposed` |
+| `cryptography` | A2 / A3 | 生产 Ed25519 / TLS 签名与证书验签 | Apache-2.0 / BSD-3-Clause | 仅限 `trust_runtime.py` 密码学验签 Adapter；私钥由外部 KMS/挂载注入 | 通过抽象 `verify` 接口隔离算法实现 | `candidate_proposed` |
+| `psycopg` | 仅 A3 | PostgreSQL 数据库驱动（独立每 owner 库连接） | LGPL-3.0-only（须法务/许可证确认；备选 Apache-2.0 `asyncpg`） | 仅限 `adapters/storage/postgres/`，严禁跨 owner 联合事务或泄漏驱动对象 | 保持每 owner Repository 抽象，可切换 `asyncpg` 或回退 SQLite WAL | `candidate_proposed` |
 
-| 候选依赖 | 用途与角色 | 许可证 | 隔离与 Adapter 边界 | 升级/退出策略 | 当前状态 |
-|---|---|---|---|---|---|
-| `uvicorn`（含标准 ASGI） | 内部 HTTP 服务进程入口（仅 `adapters/` 层） | BSD-3-Clause | 仅限进程入口；不进入任何领域模块 | 可无痛替换为 Hypercorn/Gunicorn | `candidate_proposed` |
-| `starlette`（或 `fastapi`） | 内部 HTTP 路由与参数校验（仅 `adapters/` 层） | BSD-3-Clause / MIT | 仅限路由与请求反序列化；禁止框架对象进入领域事实 | 路由与协议边界薄封装，可随时替换 | `candidate_proposed` |
-| `httpx` | 跨进程 Outbox/Inbox HTTP 客户端与集成测试客户端 | BSD-3-Clause | 仅限 Outbox 投递器与 CLI 客户端 Adapter | 可替换为 `urllib`/其他 HTTP 客户端 | `candidate_proposed` |
-| `cryptography`（可选，待评估） | 替代合成 HMAC fixture，支持真实 Ed25519/TLS 签名验签 | Apache-2.0 / BSD-3-Clause | 仅限密钥与签名验证 Adapter，私钥由外部密钥托管边界提供 | 通过统一 `verify` 接口抽象，不耦合具体算法实现 | `candidate_proposed` |
+> **许可证合规提示**：`psycopg`（v3）采用 `LGPL-3.0-only`，而 `asyncpg` 采用 `Apache-2.0`。若选定方案 A3，须在 `ApplicationDependencyLockGate` 供应链审查中明确许可证策略（优先选择 `Apache-2.0` 的 `asyncpg` 或书面确认 `LGPL-3.0-only` 动态链接合规性）。
 
-## 5. 待仓库所有者决策与授权事项清单
+## 4. 首个可运行闭环（8 项固定功能靶子）与现有原型映射
 
-进入下一阶段前，需仓库所有者明确确认以下三项：
+当前零依赖原型 `src/veronica/` 已在单机 17 独立 SQLite 库、5 进程/5 容器拓扑与多租户只读容器中覆盖全部 8 项固定功能靶子（详见 [docs/DEPLOYMENT_PROTOTYPE.md](../../docs/DEPLOYMENT_PROTOTYPE.md)）；若切换至 A2/A3 生产栈，全部 8 项靶子及既有 49 项集成测试必须在新 Adapter 上零降级通过：
 
-1. **技术栈与 Workspace 批准**：是否批准采用 **方案 A（Python 3.13 + 独立 SQLite WAL + 轻量 ASGI Adapter，`src/veronica/` 布局）** 作为首个内部 Application 基线，以及上述 3–4 个最小候选依赖范围？
-2. **正式 C7 `ContractArtifactGate` 签发与授权路径（解除 U4）**：明确正式 `ContractArtifactGate` 的独立执行者、目标评估环境与有效 `GateResult` 签发路径（严禁以 Repository review 替代）。
-3. **目标运行环境与真实认证源安排（解除 U3/U5）**：明确首个可运行闭环目标部署环境（本机受控多进程容器/沙箱或指定测试环境）与初始受控密钥/信任根供给方式。
+1. **准入与创建**：BP03 Admission + TwoTierGrant → BP01 WorkOrder / AgentRun（跨租户/过期 Grant 阻断）。
+2. **受治理操作执行**：BP02 Offering/Selection → BP03 OAD/ApprovalUse/Credential（禁直连旁路、`allowed` DHD 禁绑 `unresolved` DCD）。
+3. **Context 与受限 Merge**：B13 DataHandling → BP01 ContextRevision + Workspace Lease-use → 受限 merge。
+4. **产物与独立账务**：BP03R3 ArtifactScan → BP02 ArtifactEligibility → BP03R1 Usage/Budget/Settlement。
+5. **持久化与只派生观察**：17 独立库 + B18 只派生观察与 `/audit`、`/modules/audit`、`/metrics`。
+6. **中断重启与幂等恢复**：真实 `SIGKILL` 冷启恢复与幂等重放。
+7. **取消与撤销收敛**：Cancel/Revoke + 受治理模块 `active -> deprecated -> revoked` 与传递依赖吊销联动。
+8. **独立清理与未知阻复用**：BP04 ResourceCleanup / CleanupDispatch，未知清理持续阻断资源复用。
+
+## 5. 待仓库所有者确认的最终决策项
+
+详见配套决策包 [C7_AND_DEPENDENCY_LOCK_DECISION_PACKAGE.md](C7_AND_DEPENDENCY_LOCK_DECISION_PACKAGE.md)：
+
+1. **生产运行栈选择**：确认采用 **方案 A1（零依赖 stdlib 加固）**、**方案 A2（最小审计 ASGI + SQLite WAL）** 还是 **方案 A3（审计 ASGI + PostgreSQL 多主机）**（若选 A3，同时确认 PostgreSQL 驱动采用 `asyncpg` 还是 `psycopg`）。
+2. **正式 C7 `ContractArtifactGate` 签发路径**：确认正式 C7 独立执行者、3 项显式阻断（`original_parents_open:8600`、`r36_new_architecture_requirements_unexecuted:49`、`target_environment_evidence_missing`）的关闭验收方式与目标评估环境。
+3. **跨平台依赖锁范围**：确认 `ApplicationDependencyLockGate` 需锁定的目标操作系统/架构矩阵（例如 `linux/amd64` + `linux/arm64` + `darwin/arm64`）。

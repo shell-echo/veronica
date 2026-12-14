@@ -170,6 +170,23 @@ class GovernedModuleHost:
         actual_ep_sha = 'sha256:' + hashlib.sha256(ep_path.read_bytes()).hexdigest()
         if actual_ep_sha != manifest.get('entrypoint_sha256'):
             raise ValueError('module-entrypoint-tampered')
+
+        raw_deps = manifest.get('dependency_ids')
+        if not isinstance(raw_deps, list):
+            raise ValueError('module-dependency-ids-invalid')
+        mod_id = manifest.get('module_id')
+        if not isinstance(mod_id, str) or not _SAFE_NAME_RE.match(mod_id):
+            raise ValueError('module-id-invalid')
+        seen_deps = set()
+        for dep_id in raw_deps:
+            if (
+                not isinstance(dep_id, str)
+                or not _SAFE_NAME_RE.match(dep_id)
+                or dep_id == mod_id
+                or dep_id in seen_deps
+            ):
+                raise ValueError('module-dependency-ids-invalid')
+            seen_deps.add(dep_id)
         return {**manifest, '_entrypoint_path': str(ep_path)}
 
     def _module_ref(self, manifest: dict) -> Ref:
@@ -229,12 +246,49 @@ class GovernedModuleHost:
             verify=self.trust.verify,
         )
 
+    def _collect_activation_set(self, root_record: fa.FormalAdmissionRecord, *, now: int) -> tuple:
+        """Collect transitive dependency closure of authoritative BP02 records for activation-set consumption."""
+        collected = [root_record]
+        seen = {root_record.module_ref.identity}
+        queue = list(root_record.dependency_refs)
+        while queue:
+            dep_ref = queue.pop(0)
+            dep_id = dep_ref.identity
+            if dep_id in seen:
+                continue
+            ptr = self._pointers.get(dep_id)
+            if not ptr:
+                raise PermissionError(f'module-dependency-not-admitted:{dep_id}')
+            dep_rec = self._read_current_record(_decode_ref(ptr['record_ref']), now=now)
+            collected.append(dep_rec)
+            seen.add(dep_id)
+            queue.extend(dep_rec.dependency_refs)
+        return tuple(collected)
+
     def admit_and_activate(self, module_dir_name: str, *, now: int = 20) -> dict:
         with self._lock, self.trust.frame_scope():
             manifest = self.load_manifest(module_dir_name)
             mod_id = str(manifest['module_id'])
             mod_ref = self._module_ref(manifest)
             adm_id = f'adm-{mod_id}'
+
+            # Resolve and verify every declared dependency is currently admitted & active in BP02 (CT649 P3-1 / CT650)
+            dep_refs = []
+            for dep_id in manifest['dependency_ids']:
+                dep_ptr = self._pointers.get(dep_id)
+                if not dep_ptr:
+                    raise PermissionError(f'module-dependency-not-active:{dep_id}')
+                dep_rec = self._read_current_record(_decode_ref(dep_ptr['record_ref']), now=now)
+                try:
+                    fa.verify_formal_lifecycle_consumption(
+                        dep_rec, required_states=('active',), lineage=self.lineage, now=now,
+                    )
+                except ValueError as exc:
+                    raise PermissionError(f'module-dependency-not-active:{dep_id}') from exc
+                if dep_rec.module_ref.identity != dep_id:
+                    raise ValueError(f'module-dependency-pointer-mismatch:{dep_id}')
+                dep_refs.append(dep_rec.module_ref)
+
             self._seq += 1
 
             issue_cmd = dhc.seal_record(
@@ -247,7 +301,7 @@ class GovernedModuleHost:
                     module_ref=mod_ref,
                     kernel_freeze_ref=self.freeze_ref,
                     gate_decision_ref=self.gate_ref,
-                    dependency_refs=(),
+                    dependency_refs=tuple(dep_refs),
                     outcome='admitted',
                     valid_from=now - 5,
                     expires_at=now + 1000,
@@ -314,6 +368,8 @@ class GovernedModuleHost:
             if not ptr:
                 raise PermissionError(f'module-not-admitted:{mod_id}')
             current = self._read_current_record(_decode_ref(ptr['record_ref']), now=now)
+            if current.module_ref != self._module_ref(manifest):
+                raise ValueError('module-revoke-pointer-mismatch')
             self._seq += 1
             rev_cmd = dhc.seal_record(
                 fa.TransitionFormalLifecycleCommand(
@@ -375,8 +431,9 @@ class GovernedModuleHost:
                 lineage=self.lineage,
                 now=now,
             )
+            activation_set = self._collect_activation_set(current, now=now)
             fa.verify_formal_activation_set_consumption(
-                (current,),
+                activation_set,
                 lineage=self.lineage,
                 now=now,
             )

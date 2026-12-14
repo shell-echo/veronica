@@ -1,0 +1,15 @@
+{
+  "capabilities": [
+    "audit.summary"
+  ],
+  "dependency_ids": [
+    "echo-governed-module"
+  ],
+  "entrypoint": "module.py",
+  "entrypoint_sha256": "sha256:73f11a245d21a203c3615b5047989f0d6559cbabfa7effd50cf646faca831830",
+  "format": "veronica-module-manifest-v1",
+  "manifest_digest": "sha256:f1162e24ddfc5327054702159d788e59147e677ddba0fa795c31617e3b9acfa5",
+  "module_id": "audit-summary-module",
+  "prototype_only": true,
+  "version": "0.1.0"
+}

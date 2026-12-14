@@ -11,3 +11,4 @@
 ## 当前原型模块
 
 - `echo_governed_module/`：首个零外部依赖、确定性纯函数原型模块（`transform.echo` 能力，带 `manifest_digest` 与 `entrypoint_sha256` 完整性绑定）。
+- `audit_summary_module/`：第二个受治理原型模块（`audit.summary` 能力，声明依赖 `echo-governed-module`，用于实证 B08 多模块激活集依赖闭包与下游吊销联动阻断）。

@@ -98,6 +98,48 @@ class GovernedModuleHostTest(unittest.TestCase):
             finally:
                 host.close()
 
+    def test_multi_module_dependency_closure_and_cascading_revocation(self) -> None:
+        with TemporaryDirectory() as tmp:
+            data_dir = Path(tmp) / 'dep_data'
+            mods_root = REPO_ROOT / 'modules'
+
+            host1 = GovernedModuleHost(data_dir, mods_root)
+            try:
+                # 1. Admitting dependent module BEFORE its dependency is active fails closed (CT649 P3-1)
+                with self.assertRaisesRegex(PermissionError, 'module-dependency-not-active:echo-governed-module'):
+                    host1.admit_and_activate('audit_summary_module', now=20)
+
+                # 2. Admit & activate dependency first, then dependent module
+                host1.admit_and_activate('echo_governed_module', now=20)
+                dep_adm = host1.admit_and_activate('audit_summary_module', now=22)
+                self.assertEqual(dep_adm['state'], 'active')
+
+                inv1 = host1.invoke_module('audit_summary_module', {'entries': ['evt-1', 'evt-2']}, now=25)
+                self.assertEqual(inv1['result']['entry_count'], 2)
+                self.assertTrue(inv1['result']['summary_digest'].startswith('sha256:'))
+            finally:
+                host1.close()
+
+            # 3. Cold restart preserves multi-module activation set & identical response_digest
+            host2 = GovernedModuleHost(data_dir, mods_root)
+            try:
+                inv2 = host2.invoke_module('audit_summary_module', {'entries': ['evt-1', 'evt-2']}, now=26)
+                self.assertEqual(inv2['response_digest'], inv1['response_digest'])
+
+                # 4. Tampered pointer in revoke_module cannot cross-revoke another module (CT649 P3-2)
+                saved_ptr = dict(host2._pointers['audit-summary-module'])
+                host2._pointers['audit-summary-module'] = dict(host2._pointers['echo-governed-module'])
+                with self.assertRaisesRegex(ValueError, 'module-revoke-pointer-mismatch'):
+                    host2.revoke_module('audit_summary_module', now=28)
+                host2._pointers['audit-summary-module'] = saved_ptr
+
+                # 5. Revoking downstream echo-governed-module immediately blocks upstream audit-summary-module
+                host2.revoke_module('echo_governed_module', now=30)
+                with self.assertRaisesRegex(ValueError, 'formal-lifecycle-state-blocked'):
+                    host2.invoke_module('audit_summary_module', {'entries': ['evt-1']}, now=35)
+            finally:
+                host2.close()
+
 
 if __name__ == '__main__':
     unittest.main()

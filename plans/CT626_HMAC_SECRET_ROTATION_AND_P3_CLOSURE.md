@@ -1,6 +1,6 @@
 # CT626 跨进程 HMAC 双密钥零停机轮换、`gateway` `SIGKILL` 全 5 进程恢复与 CT625 P3 清零
 
-`in_progress`（阶段 AP00→跨进程安全运维零停机密钥轮换、全 5 进程故障恢复与低风险 P3 清零，非正式 Gate/部署资格/生产批准声明）。承接已合入 `main`（`bc44973d`）的 [CT625](CT625_LIVE_HANDOFF_CHAIN_CI_AND_P3_CLOSURE.md)，为 5 进程/5 容器跨服务鉴权增加零停机双密钥轮换支持（`VERONICA_INTERSERVICE_PREVIOUS_SECRET`），将多进程 `SIGKILL` 恢复实证扩展覆盖无状态 `gateway`（达成全 5/5 进程逐一 `SIGKILL` 恢复），并一次性关闭 CT625 全部 2 项 P3。
+`accepted`（阶段 AP00→跨进程安全运维零停机密钥轮换、全 5 进程故障恢复与低风险 P3 清零，非正式 Gate/部署资格/生产批准声明）。承接已合入 `main`（`bc44973d`）的 [CT625](CT625_LIVE_HANDOFF_CHAIN_CI_AND_P3_CLOSURE.md)，为 5 进程/5 容器跨服务鉴权增加零停机双密钥轮换支持（`VERONICA_INTERSERVICE_PREVIOUS_SECRET`），将多进程 `SIGKILL` 恢复实证扩展覆盖无状态 `gateway`（达成全 5/5 进程逐一 `SIGKILL` 恢复），并一次性关闭 CT625 全部 2 项 P3。
 
 ## 范围与权威
 
@@ -39,9 +39,13 @@
 
 ## 验证结果与独立审查
 
-- 待执行。
+- **CPython `3.9.6`**（`python3 -B`）：`tests.integration.test_handoff_packet` + `tests.integration.test_multiprocess_topology` + `tests.integration.test_container_verifier` + `tests.integration.test_first_loop_8_targets` **11/11 OK**（`all_roles_sigkill_recovery_verified = ['bp01', 'bp03', 'bp02', 'bp04', 'gateway']`），`git diff --check` 退出码 `0`。
+- **CPython `3.13.16`**（`mise exec python@3.13.16 -- python3 -B`）：上述全套 **11/11 OK**。
+- **独立只读审查**（精确候选提交 `d33a721252b1a3da40607e006d27d566a8195129`）：**通过（P1=0, P2=0, P3=2）**；`spec/contract/source_inputs/` 零改动、AST 零测试导入与零未锁第三方依赖全绿、恒定时间双密钥验签无侧信道、独立复跑 11/11 全绿。
 
 ## 偏差与剩余风险
 
 - **偏差**：无。
-- **剩余风险**：本切片提供跨进程 HMAC 双密钥零停机轮换与全 5 进程 `SIGKILL` 恢复实证并清零 CT625 P3，不构成正式 Gate 通过或生产批准；8,600 原父仍为 `open`，49 项 r36 新要求仍为 `not_executed`。
+- **剩余风险**：
+  1. 本切片提供跨进程 HMAC 双密钥零停机轮换与全 5 进程 `SIGKILL` 恢复实证并清零 CT625 P3，不构成正式 `ContractArtifactGate` 通过或生产批准；8,600 原父仍为 `open`，49 项 r36 新要求仍为 `not_executed`。
+  2. 记录 2 项低风险 P3 待后续迭代顺带吸收：P3-1（`verify_multiprocess_topology` 启动子进程前 `env.pop(PREVIOUS_SECRET_ENV_VAR, None)` 避免继承宿主残留环境变量）；P3-2（`docs/DEPLOYMENT_PROTOTYPE.md` 零停机轮换步骤显式注明先滚动重启 4 后端、再重启 `gateway`）。

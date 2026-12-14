@@ -43,6 +43,7 @@ from veronica.adapters.llm_provider_boundary import (
     LlmMessage,
     LlmProviderError,
     LlmProviderPort,
+    LlmToolDefinition,
     OpenAICompatibleHttpAdapter,
 )
 from veronica.first_loop_runtime import FirstLoopPlatformRuntime
@@ -737,6 +738,76 @@ class MultiTenantPlatformRuntime:
         )
         return {**res, 'maturity': _honest_maturity()}
 
+    def execute_agent_tool_loop(
+        self,
+        caller_tenant_id: str,
+        caller_principal_id: str,
+        target_tenant_id: str,
+        payload: dict,
+    ) -> dict:
+        if not isinstance(payload, dict):
+            raise ValueError('agent-tool-turn-payload-must-be-object')
+        runner = self._get_or_create_agent_runner(caller_tenant_id, caller_principal_id, target_tenant_id)
+        raw_msgs = payload.get('messages')
+        if not isinstance(raw_msgs, list) or not raw_msgs:
+            raise ValueError('agent-turn-messages-invalid')
+        msgs = []
+        for item in raw_msgs:
+            if not isinstance(item, dict):
+                raise ValueError('agent-turn-message-item-invalid')
+            msgs.append(LlmMessage(role=item.get('role'), content=item.get('content')))  # type: ignore[arg-type]
+
+        raw_tools = payload.get('tools')
+        if not isinstance(raw_tools, list) or not raw_tools:
+            raise ValueError('agent-tool-loop-invalid-tools')
+        tool_defs = []
+        for t_item in raw_tools:
+            if not isinstance(t_item, dict):
+                raise ValueError('agent-tool-loop-invalid-tools')
+            params = t_item.get('parameters', {'type': 'object', 'properties': {}})
+            if isinstance(params, dict):
+                params_json = json.dumps(params, sort_keys=True, separators=(',', ':'), ensure_ascii=False)
+            elif isinstance(params, str):
+                params_json = params
+            else:
+                raise ValueError('llm-tool-parameters-must-be-object')
+            tool_defs.append(
+                LlmToolDefinition(
+                    name=t_item.get('name'),  # type: ignore[arg-type]
+                    description=t_item.get('description'),  # type: ignore[arg-type]
+                    parameters_json=params_json,
+                )
+            )
+
+        max_tokens = payload.get('max_tokens', 256)
+        max_steps = payload.get('max_steps', 4)
+        temperature = payload.get('temperature', 0.0)
+        if type(temperature) is bool or not isinstance(temperature, (int, float)):
+            raise ValueError('agent-turn-temperature-invalid')
+        allowed_tools = payload.get('allowed_tools')
+
+        res = runner.execute_tool_loop(
+            caller_tenant_id=caller_tenant_id,
+            caller_principal_id=caller_principal_id,
+            grant_id=payload.get('grant_id'),  # type: ignore[arg-type]
+            work_order_id=payload.get('work_order_id'),  # type: ignore[arg-type]
+            model=payload.get('model'),  # type: ignore[arg-type]
+            messages=tuple(msgs),
+            tools=tuple(tool_defs),
+            tool_executor=lambda name, args: self.invoke_module(
+                caller_tenant_id,
+                caller_principal_id,
+                target_tenant_id,
+                name,
+                args,
+            ),
+            allowed_tools=allowed_tools,
+            max_steps=max_steps,
+            max_tokens=max_tokens,
+            temperature=float(temperature),
+        )
+        return {**res, 'maturity': _honest_maturity()}
+
     def get_agent_audit_snapshot(
         self,
         caller_tenant_id: str,
@@ -1149,6 +1220,22 @@ def _make_multitenant_handler(
                     c_tenant, c_principal = self._require_caller_headers()
                     res = runtime.execute_agent_turn(c_tenant, c_principal, parts[2], payload)
                     metrics.record_agent_turn()
+                    self._send_json(200, res)
+                    return
+                # /v1/tenants/<tenant_id>/agent/tool-turns
+                if (
+                    len(parts) == 5
+                    and parts[0] == 'v1'
+                    and parts[1] == 'tenants'
+                    and parts[3] == 'agent'
+                    and parts[4] == 'tool-turns'
+                ):
+                    c_tenant, c_principal = self._require_caller_headers()
+                    res = runtime.execute_agent_tool_loop(c_tenant, c_principal, parts[2], payload)
+                    for _ in range(int(res.get('step_count', 1))):
+                        metrics.record_agent_turn()
+                    for _ in range(len(res.get('tool_invocations', ()))):
+                        metrics.record_module_invocation()
                     self._send_json(200, res)
                     return
                 self._send_json(404, {'error': 'not-found', 'path': self.path})

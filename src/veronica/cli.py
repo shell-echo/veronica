@@ -461,6 +461,26 @@ def main(argv=None) -> int:
     p_ademo.add_argument('--max-tokens', type=int, default=64)
     p_ademo.add_argument('--audit-output', type=Path, default=None, help='Optional path to write tamper-evident agent audit snapshot JSON')
 
+    p_atdemo = sub.add_parser(
+        'run-agent-tool-demo',
+        help='Admit B08 echo_governed_module, execute a multi-turn governed Agent tool-calling loop, and verify both Agent & Module audit snapshots',
+    )
+    p_atdemo.add_argument('--data-dir', type=Path, required=True, help='Root directory for isolated per-tenant SQLite stores')
+    p_atdemo.add_argument('--tenant-id', default='tenant-agent-tool-demo')
+    p_atdemo.add_argument('--principal-id', default='principal-agent-tool-demo')
+    p_atdemo.add_argument('--grant-id', default='grant-agent-tool-1')
+    p_atdemo.add_argument('--work-order-id', default='wo-agent-tool-1')
+    p_atdemo.add_argument('--model', default='gpt-4o-mini')
+    p_atdemo.add_argument(
+        '--prompt',
+        default='Call the echo_governed_module tool with message "VERONICA_TOOL_PING" and then summarize the tool result concisely.',
+    )
+    p_atdemo.add_argument('--budget', type=int, default=500)
+    p_atdemo.add_argument('--max-tokens', type=int, default=128)
+    p_atdemo.add_argument('--max-steps', type=int, default=4)
+    p_atdemo.add_argument('--agent-audit-output', type=Path, default=None, help='Optional path to write Agent audit snapshot JSON')
+    p_atdemo.add_argument('--module-audit-output', type=Path, default=None, help='Optional path to write Module audit snapshot JSON')
+
     args = parser.parse_args(argv)
     if args.command == 'demo-first-loop':
         runtime = FirstLoopPlatformRuntime(args.data_dir)
@@ -853,6 +873,83 @@ def main(argv=None) -> int:
                 'grant': grant,
                 'turn': turn,
                 'audit_verification': ver,
+            }
+            print(json.dumps(summary, indent=2, sort_keys=True, ensure_ascii=False))
+            return 0
+        finally:
+            rt.close()
+
+    if args.command == 'run-agent-tool-demo':
+        rt = MultiTenantPlatformRuntime(args.data_dir)
+        try:
+            admitted = rt.admit_module(
+                args.tenant_id,
+                args.principal_id,
+                args.tenant_id,
+                'echo_governed_module',
+            )
+            grant = rt.issue_agent_grant(
+                args.tenant_id,
+                args.principal_id,
+                args.tenant_id,
+                {
+                    'grant_id': args.grant_id,
+                    'allowed_models': [args.model],
+                    'budget_token_limit': args.budget,
+                    'max_tokens_per_call': args.max_tokens,
+                },
+            )
+            loop_res = rt.execute_agent_tool_loop(
+                args.tenant_id,
+                args.principal_id,
+                args.tenant_id,
+                {
+                    'grant_id': args.grant_id,
+                    'work_order_id': args.work_order_id,
+                    'model': args.model,
+                    'messages': [{'role': 'user', 'content': args.prompt}],
+                    'tools': [{
+                        'name': 'echo_governed_module',
+                        'description': 'Echo a message payload through the B08-admitted Veronica governed module.',
+                        'parameters': {
+                            'type': 'object',
+                            'properties': {
+                                'message': {
+                                    'type': 'string',
+                                    'description': 'Message string to echo through the governed module.',
+                                },
+                            },
+                            'required': ['message'],
+                        },
+                    }],
+                    'allowed_tools': ['echo_governed_module'],
+                    'max_steps': args.max_steps,
+                    'max_tokens': args.max_tokens,
+                    'temperature': 0.0,
+                },
+            )
+            agent_snap = rt.get_agent_audit_snapshot(args.tenant_id, args.principal_id, args.tenant_id)
+            mod_snap = rt.get_module_audit_snapshot(args.tenant_id, args.principal_id, args.tenant_id)
+            agent_ver = verify_agent_audit_snapshot(agent_snap)
+            mod_ver = verify_module_audit_snapshot(mod_snap)
+            if args.agent_audit_output is not None:
+                args.agent_audit_output.parent.mkdir(parents=True, exist_ok=True)
+                args.agent_audit_output.write_text(
+                    json.dumps(agent_snap, indent=2, sort_keys=True, ensure_ascii=False) + '\n',
+                    encoding='utf-8',
+                )
+            if args.module_audit_output is not None:
+                args.module_audit_output.parent.mkdir(parents=True, exist_ok=True)
+                args.module_audit_output.write_text(
+                    json.dumps(mod_snap, indent=2, sort_keys=True, ensure_ascii=False) + '\n',
+                    encoding='utf-8',
+                )
+            summary = {
+                'admitted_module': admitted,
+                'grant': grant,
+                'tool_loop': loop_res,
+                'agent_audit_verification': agent_ver,
+                'module_audit_verification': mod_ver,
             }
             print(json.dumps(summary, indent=2, sort_keys=True, ensure_ascii=False))
             return 0

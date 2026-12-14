@@ -1,6 +1,6 @@
 # CT643 CT642 P3-1 清零、全 11 套集成 / C4–C6 核心双版全量回归与跨 OS 三报告实跑链复验
 
-`in_progress`（阶段 AP00→低风险 P3 清零、双版全量回归与跨 OS 三报告移交链复验，非正式 Gate/冻结/生产批准声明）。承接已合入 `main`（`6a54068b`）的 [CT642](CT642_AUDIT_SNAPSHOT_HARDENING_CLI_AND_CONTAINER.md)，关闭 CT642 唯一 1 项低风险 P3-1，并对全部 **11 套 `tests/integration/test_*.py`**、**5 套 C4/C5/C6 零依赖核心单测** 与本机真实 macOS + Docker `29.9.2` **三报告完整移交链**（含实时容器 `/audit` 验真）执行全量回归验收。
+`accepted`（阶段 AP00→低风险 P3 清零、双版全量回归与跨 OS 三报告移交链复验，非正式 Gate/冻结/生产批准声明）。承接已合入 `main`（`6a54068b`）的 [CT642](CT642_AUDIT_SNAPSHOT_HARDENING_CLI_AND_CONTAINER.md)，关闭 CT642 唯一 1 项低风险 P3-1，并对全部 **11 套 `tests/integration/test_*.py`**、**5 套 C4/C5/C6 零依赖核心单测** 与本机真实 macOS + Docker `29.9.2` **三报告完整移交链**（含实时容器 `/audit` 验真）执行全量回归验收。
 
 ## 范围与权威
 
@@ -32,7 +32,16 @@
 
 ## 验证结果与独立审查
 
-- 待执行。
+- **双版全量回归（CPython `3.9.6` 与 `3.13.16` 跨版本摘要逐字节一致）**：
+  - 5 套 C4/C5/C6 核心零依赖单测：CPython `3.9.6` **19/19 OK**（`21.881s`）、CPython `3.13.16` **19/19 OK**（`20.290s`）；
+  - 全部 11 套 `tests/integration/test_*.py`（含 AST 零测试导入守卫）：CPython `3.9.6` **39/39 OK**（`52.105s`）、CPython `3.13.16` **39/39 OK**（`49.873s`）；
+  - 跨版本一致摘要：`manifest_digest = sha256:d1db8103...`（457 文件）、`source_tree_digest = sha256:12f2b4fe...`、`observation_digest = sha256:8839bd60...`。
+- **本机真实 macOS + Docker `29.9.2` 三报告完整移交链（`43s`）**：
+  - `verify-target-env` + `verify-container-stack` + `verify-multitenant-container`（含 `SIGKILL` 前后 `/audit` 快照验真）→ `build-handoff-packet` → `--verify-file` 全绿；
+  - `cross_report_observation_digest_matched = True`、`multitenant_total_sqlite_stores = 68`、`multitenant_container.tenants_verified = 2`；
+  - `handoff_packet_digest = sha256:311eaf6a88c6ef0e0df3ef274e139fff205f132c9e2bf6cb27bef6ba72944ceb`（`verified: true`）。
+- **仓库卫生与白名单**：`git diff --check` 通过；`spec/contract/source_inputs/`、`src/veronica/`、`Dockerfile`、`compose*.yaml`、`pyproject.toml`、`tools/contract/requirements.lock` 零修改。
+- **独立只读审查（`CT643 Independent Reviewer`，审查 `6a54068b..3ee6d7f6`）**：**PASS（`P1=0 / P2=0 / P3=0`）**，全仓零遗留 P3。
 
 ## 偏差与剩余风险
 

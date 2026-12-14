@@ -1,5 +1,8 @@
 # C2/C3当前收口路径
 
+[CT643 CT642 P3-1 清零、全 11 套集成 / C4–C6 核心双版全量回归与跨 OS 三报告实跑链复验](../CT643_P3_CLOSURE_FULL_REGRESSION_AND_LIVE_CHAIN.md)
+`accepted`（阶段 AP00→低风险 P3 清零、双版全量回归与跨 OS 三报告移交链复验，非正式 Gate 声明）。在已合入 `main`（`6a54068b`）的 CT642 基础上关闭唯一遗留 P3-1（`test_multitenant_runtime.py` 补齐磁盘缺失 `.sqlite` 返回 HTTP `500` `workorder-store-set-invalid` 及篡改快照文件经 `veronica verify-audit-snapshot --file` 抛出 `audit-snapshot-digest-tampered`），并完成 CPython `3.9.6` 与 `3.13.16` 双版全量回归（5 套核心 **19/19 OK** + 全 11 套集成 **39/39 OK**，跨版本摘要逐字节一致）与本机 macOS + Docker `29.9.2` 三报告完整移交链复验（`43s`，`handoff_packet_digest = sha256:311eaf6a...`）；独立首审 **`0/0/0`**（全仓零遗留 P3）。
+
 [CT642 工单审计快照原子锁与精确 17 库校验硬化、`veronica verify-audit-snapshot` CLI 与实时容器 `/audit` 验真](../CT642_AUDIT_SNAPSHOT_HARDENING_CLI_AND_CONTAINER.md)
 `accepted`（阶段 AP00→工单审计快照并发一致性硬化、离线验真 CLI 与实机容器端到端接入，非正式 Gate 声明）。在已合入 `main`（`96b1934f`）的 CT641 基础上关闭 CT641 全部 2 项 P3（`get_audit_snapshot` 以 `rt._lock` `RLock` 原子包裹元数据复核/B18 派生/17 库哈希并校验精确 `FirstLoopPlatformRuntime.STORE_FILES` 集合与 `principal_id` 一致性，`verify_audit_snapshot` 强化精确 17 库集合/`type(original_parents_open) is int`/`owner_digest` 复算，单测补齐 `8600.0`/换库名/伪造归属摘要与符号链接 HTTP `500`）；新增 `veronica verify-audit-snapshot --file` CLI，并在 `verify_multitenant_container` 接入 `SIGKILL` 前后 `/audit` 快照验真及跨租户 `/audit` `403`（本机 Docker `29.9.2` 11 秒实跑全绿）；双版 Python 16/16 全绿，独立首审 **P1=0, P2=0, P3=1**。
 

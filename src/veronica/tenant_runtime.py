@@ -968,12 +968,12 @@ def render_prometheus_metrics(snapshot: dict) -> str:
         '# HELP veronica_uptime_seconds Process uptime in seconds.',
         '# TYPE veronica_uptime_seconds gauge',
         f"veronica_uptime_seconds {float(snapshot.get('uptime_seconds', 0.0)):.3f}",
-        '# HELP veronica_tenants_total Active isolated tenants discovered in runtime.',
-        '# TYPE veronica_tenants_total gauge',
-        f"veronica_tenants_total {int(snapshot.get('tenant_count', 0))}",
-        '# HELP veronica_work_orders_total Total isolated work orders tracked.',
-        '# TYPE veronica_work_orders_total gauge',
-        f"veronica_work_orders_total {int(snapshot.get('work_order_count', 0))}",
+        '# HELP veronica_tenants_count Active isolated tenants discovered in runtime.',
+        '# TYPE veronica_tenants_count gauge',
+        f"veronica_tenants_count {int(snapshot.get('tenant_count', 0))}",
+        '# HELP veronica_work_orders_count Total isolated work orders tracked.',
+        '# TYPE veronica_work_orders_count gauge',
+        f"veronica_work_orders_count {int(snapshot.get('work_order_count', 0))}",
         '# HELP veronica_loaded_runtimes Currently loaded per-work-order runtimes.',
         '# TYPE veronica_loaded_runtimes gauge',
         f"veronica_loaded_runtimes {int(snapshot.get('loaded_runtime_count', 0))}",
@@ -1017,6 +1017,121 @@ def render_prometheus_metrics(snapshot: dict) -> str:
         val = 1 if maturity.get(gate_key) is True else 0
         lines.append(f'veronica_formal_gate_passed{{gate="{gate_key}"}} {val}')
     return '\n'.join(lines) + '\n'
+
+
+def build_openapi_schema() -> dict:
+    """Build machine-readable OpenAPI 3.1.0 contract for the multi-tenant Veronica runtime (zero PII)."""
+    auth_responses = {
+        '200': {'description': 'Success'},
+        '400': {'description': 'Validation or malformed payload error'},
+        '401': {'description': 'Missing or invalid HMAC/Ed25519 signature or caller headers'},
+        '403': {'description': 'Cross-tenant, cross-principal, grant, model, tool, or budget denial'},
+    }
+    auth_security = [{'VeronicaEd25519': []}, {'VeronicaHmacSha256': []}]
+    caller_params = [
+        {'$ref': '#/components/parameters/TenantHeader'},
+        {'$ref': '#/components/parameters/PrincipalHeader'},
+    ]
+
+    def _path_params(path_template: str) -> list:
+        return [
+            {
+                'name': name,
+                'in': 'path',
+                'required': True,
+                'schema': {'type': 'string'},
+            }
+            for name in re.findall(r'\{([A-Za-z0-9_]+)\}', path_template)
+        ]
+
+    def _op(
+        path_template: str,
+        method: str,
+        summary: str,
+        *,
+        responses: dict,
+        protected: bool = True,
+        require_caller_headers: bool = True,
+    ) -> dict:
+        op: dict = {'summary': summary, 'responses': responses}
+        if protected:
+            op['security'] = auth_security
+            if require_caller_headers:
+                op['parameters'] = list(caller_params)
+        item: dict = {method: op}
+        pp = _path_params(path_template)
+        if pp:
+            item['parameters'] = pp
+        return item
+
+    paths = {
+        '/health': _op('/health', 'get', 'Process liveness & honest maturity status', responses={'200': {'description': 'OK'}}, protected=False),
+        '/openapi.json': _op('/openapi.json', 'get', 'Machine-readable OpenAPI 3.1.0 schema (zero PII)', responses={'200': {'description': 'OpenAPI JSON'}}, protected=False),
+        '/metrics': _op(
+            '/metrics',
+            'get',
+            'Zero-PII operational metrics (JSON default, or Prometheus 0.0.4 via ?format=prometheus / Accept: text/plain)',
+            responses={'200': {'description': 'Metrics'}, '401': {'description': 'Unauthorized'}},
+            protected=True,
+            require_caller_headers=False,
+        ),
+        '/v1/tenants/{tenant_id}/workorders': _op('/v1/tenants/{tenant_id}/workorders', 'get', 'List caller-owned work orders', responses=auth_responses),
+        '/v1/tenants/{tenant_id}/workorders/{work_order_id}/run': _op('/v1/tenants/{tenant_id}/workorders/{work_order_id}/run', 'post', 'Execute full 17-store work-order loop', responses=auth_responses),
+        '/v1/tenants/{tenant_id}/workorders/{work_order_id}/steps/{step}': _op('/v1/tenants/{tenant_id}/workorders/{work_order_id}/steps/{step}', 'post', 'Execute single work-order lifecycle step', responses=auth_responses),
+        '/v1/tenants/{tenant_id}/workorders/{work_order_id}/observation': _op('/v1/tenants/{tenant_id}/workorders/{work_order_id}/observation', 'get', 'Derive deterministic work-order observation', responses=auth_responses),
+        '/v1/tenants/{tenant_id}/workorders/{work_order_id}/audit': _op('/v1/tenants/{tenant_id}/workorders/{work_order_id}/audit', 'get', 'Export tamper-evident 17-store work-order audit snapshot', responses=auth_responses),
+        '/v1/tenants/{tenant_id}/modules': _op('/v1/tenants/{tenant_id}/modules', 'get', 'List B08 governed modules for tenant', responses=auth_responses),
+        '/v1/tenants/{tenant_id}/modules/audit': _op('/v1/tenants/{tenant_id}/modules/audit', 'get', 'Export tamper-evident B08 module audit snapshot', responses=auth_responses),
+        '/v1/tenants/{tenant_id}/modules/{module_id}/{action}': _op('/v1/tenants/{tenant_id}/modules/{module_id}/{action}', 'post', 'B08 module lifecycle action (admit, deprecate, invoke, revoke)', responses=auth_responses),
+        '/v1/tenants/{tenant_id}/agent/grants': _op('/v1/tenants/{tenant_id}/agent/grants', 'post', 'Issue BP03 agent LLM grant (models & token budget)', responses=auth_responses),
+        '/v1/tenants/{tenant_id}/agent/grants/{grant_id}/revoke': _op('/v1/tenants/{tenant_id}/agent/grants/{grant_id}/revoke', 'post', 'Revoke BP03 agent LLM grant fail-closed', responses=auth_responses),
+        '/v1/tenants/{tenant_id}/agent/turns': _op('/v1/tenants/{tenant_id}/agent/turns', 'post', 'Execute single BP03-governed LLM turn', responses={**auth_responses, '502': {'description': 'Upstream LLM provider error (failure provenance recorded)'}}),
+        '/v1/tenants/{tenant_id}/agent/tool-turns': _op('/v1/tenants/{tenant_id}/agent/tool-turns', 'post', 'Execute multi-turn BP03/B08 dual-gated Agent tool-calling loop', responses={**auth_responses, '502': {'description': 'Upstream LLM provider error (failure provenance recorded)'}}),
+        '/v1/tenants/{tenant_id}/agent/audit': _op('/v1/tenants/{tenant_id}/agent/audit', 'get', 'Export tamper-evident 3-store agent audit snapshot', responses=auth_responses),
+    }
+    return {
+        'openapi': '3.1.0',
+        'info': {
+            'title': 'Veronica Multi-Tenant Governed Platform API (Option A2 Prototype)',
+            'version': '0.1.0-ap00',
+            'description': (
+                'Per-tenant physically isolated SQLite WAL runtime covering 17-store WorkOrders, '
+                'B08 Governed Modules, and BP03/B08 dual-gated Agent LLM Tool-Calling.'
+            ),
+        },
+        'x-veronica-maturity': _honest_maturity(),
+        'components': {
+            'securitySchemes': {
+                'VeronicaEd25519': {
+                    'type': 'apiKey',
+                    'in': 'header',
+                    'name': 'X-Veronica-Ed25519-Signature',
+                    'description': 'Option A2 Ed25519 request signature with key_id rotation and timestamp/nonce replay guard.',
+                },
+                'VeronicaHmacSha256': {
+                    'type': 'apiKey',
+                    'in': 'header',
+                    'name': 'X-Veronica-Signature',
+                    'description': 'HMAC-SHA256 request signature with dual-secret overlap rotation and replay guard.',
+                },
+            },
+            'parameters': {
+                'TenantHeader': {
+                    'name': 'X-Veronica-Tenant-Id',
+                    'in': 'header',
+                    'required': True,
+                    'schema': {'type': 'string'},
+                },
+                'PrincipalHeader': {
+                    'name': 'X-Veronica-Principal-Id',
+                    'in': 'header',
+                    'required': True,
+                    'schema': {'type': 'string'},
+                },
+            },
+        },
+        'paths': paths,
+    }
 
 
 def _make_multitenant_handler(
@@ -1074,6 +1189,9 @@ def _make_multitenant_handler(
             try:
                 if self.path == '/health':
                     self._send_json(200, runtime.health())
+                    return
+                if self.path == '/openapi.json':
+                    self._send_json(200, build_openapi_schema())
                     return
                 if self.path in ('/metrics', '/metrics?format=prometheus'):
                     self._verify_hmac_if_required('GET', b'', bind_caller_headers=False)

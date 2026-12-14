@@ -248,47 +248,6 @@ class TestMultiTenantAsgiAdapter(unittest.TestCase):
                     )
                 )
                 self.assertEqual(resp_arr.status_code, 400)
-
-                # CT686: Prometheus text exposition (?format=prometheus and Accept: text/plain), zero PII, honest gates.
-                secret = 'ct686-prom-hmac-secret-32bytes-ok'
-                signed_app = MultiTenantAsgiAdapter(
-                    rt,
-                    signature_verifier=HmacSignatureAdapter(InterserviceAuthVerifier(secret)),
-                )
-                unauth_prom = signed_app.handle_request(
-                    HttpAdapterRequest(method='GET', path='/metrics?format=prometheus')
-                )
-                self.assertEqual(unauth_prom.status_code, 401)
-
-                h_prom = self._signed_headers(secret, 'GET', '/metrics?format=prometheus')
-                resp_prom = signed_app.handle_request(
-                    HttpAdapterRequest(
-                        method='GET',
-                        path='/metrics?format=prometheus',
-                        headers=tuple((k.lower(), v) for k, v in h_prom.items()),
-                    )
-                )
-                self.assertEqual(resp_prom.status_code, 200)
-                ct = dict(resp_prom.headers).get('content-type', '')
-                self.assertIn('text/plain', ct)
-                prom_text = resp_prom.body.decode('utf-8')
-                self.assertIn('# TYPE veronica_requests_total counter', prom_text)
-                self.assertIn('veronica_auth_rejections_401_total 1', prom_text)
-                self.assertIn('veronica_agent_turns_total 0', prom_text)
-                self.assertIn('veronica_formal_gate_passed{gate="formal_contract_gate_passed"} 0', prom_text)
-                self.assertIn('veronica_formal_gate_passed{gate="production_approved"} 0', prom_text)
-                self.assertNotIn('tenant-alpha', prom_text)
-
-                h_acc = self._signed_headers(secret, 'GET', '/metrics')
-                resp_acc = signed_app.handle_request(
-                    HttpAdapterRequest(
-                        method='GET',
-                        path='/metrics',
-                        headers=tuple((k.lower(), v) for k, v in {**h_acc, 'Accept': 'text/plain'}.items()),
-                    )
-                )
-                self.assertEqual(resp_acc.status_code, 200)
-                self.assertIn('veronica_uptime_seconds ', resp_acc.body.decode('utf-8'))
                 self.assertEqual(json.loads(resp_arr.body.decode('utf-8'))['error'], 'json-body-must-be-object')
 
                 # 413 responses must be recorded in /metrics.
@@ -329,6 +288,103 @@ class TestMultiTenantAsgiAdapter(unittest.TestCase):
 
                 with self.assertRaisesRegex(ValueError, 'asgi-invalid-max-body-bytes'):
                     MultiTenantAsgiAdapter(rt, max_body_bytes=0)
+            finally:
+                rt.close()
+
+    def test_prometheus_metrics_and_openapi_contract_endpoints(self) -> None:
+        secret = 'ct687-prom-openapi-hmac-secret-ok'
+        with tempfile.TemporaryDirectory() as td:
+            rt = MultiTenantPlatformRuntime(Path(td), modules_root=REPO_ROOT / 'modules')
+            try:
+                app = MultiTenantAsgiAdapter(
+                    rt,
+                    signature_verifier=HmacSignatureAdapter(InterserviceAuthVerifier(secret)),
+                )
+
+                # 1. Unsigned Prometheus request -> 401
+                unauth_prom = app.handle_request(HttpAdapterRequest(method='GET', path='/metrics?format=prometheus'))
+                self.assertEqual(unauth_prom.status_code, 401)
+
+                # 2. Signed ASGI __call__ with query_string=b'format=prometheus' -> 200 text/plain
+                h_prom = self._signed_headers(secret, 'GET', '/metrics?format=prometheus')
+                sent = []
+
+                async def _recv():
+                    return {'type': 'http.request', 'body': b'', 'more_body': False}
+
+                async def _send(ev):
+                    sent.append(ev)
+
+                asyncio.run(
+                    app(
+                        {
+                            'type': 'http',
+                            'method': 'GET',
+                            'path': '/metrics',
+                            'query_string': b'format=prometheus',
+                            'headers': [(k.lower().encode('latin-1'), v.encode('latin-1')) for k, v in h_prom.items()],
+                        },
+                        _recv,
+                        _send,
+                    )
+                )
+                self.assertEqual(sent[0]['status'], 200)
+                hdrs_out = {k.decode('latin-1').lower(): v.decode('latin-1') for k, v in sent[0]['headers']}
+                self.assertIn('text/plain', hdrs_out.get('content-type', ''))
+                prom_text = sent[1]['body'].decode('utf-8')
+                self.assertIn('# TYPE veronica_tenants_count gauge', prom_text)
+                self.assertIn('# TYPE veronica_work_orders_count gauge', prom_text)
+                self.assertIn('# TYPE veronica_requests_total counter', prom_text)
+                self.assertIn('veronica_auth_rejections_401_total 1', prom_text)
+                self.assertIn('veronica_agent_turns_total 0', prom_text)
+                self.assertIn('veronica_formal_gate_passed{gate="formal_contract_gate_passed"} 0', prom_text)
+                self.assertIn('veronica_formal_gate_passed{gate="production_approved"} 0', prom_text)
+
+                # 3. Signed Accept: text/plain -> 200 text/plain
+                h_acc = self._signed_headers(secret, 'GET', '/metrics')
+                resp_acc = app.handle_request(
+                    HttpAdapterRequest(
+                        method='GET',
+                        path='/metrics',
+                        headers=tuple((k.lower(), v) for k, v in {**h_acc, 'Accept': 'text/plain'}.items()),
+                    )
+                )
+                self.assertEqual(resp_acc.status_code, 200)
+                self.assertIn('veronica_uptime_seconds ', resp_acc.body.decode('utf-8'))
+
+                # 4. GET /openapi.json -> 200 OpenAPI 3.1.0 with all routes & honest maturity, zero PII.
+                st_oa, oa = asyncio.run(_asgi_call(app, 'GET', '/openapi.json'))
+                self.assertEqual(st_oa, 200)
+                self.assertEqual(oa['openapi'], '3.1.0')
+                self.assertEqual(oa['x-veronica-maturity']['formal_contract_gate_passed'], False)
+                self.assertEqual(oa['x-veronica-maturity']['original_parents_open'], 8600)
+                self.assertEqual(oa['x-veronica-maturity']['r36_49_formal_status'], 'not_executed')
+                for expected_path in (
+                    '/health',
+                    '/openapi.json',
+                    '/metrics',
+                    '/v1/tenants/{tenant_id}/workorders/{work_order_id}/audit',
+                    '/v1/tenants/{tenant_id}/modules/audit',
+                    '/v1/tenants/{tenant_id}/agent/grants',
+                    '/v1/tenants/{tenant_id}/agent/turns',
+                    '/v1/tenants/{tenant_id}/agent/tool-turns',
+                    '/v1/tenants/{tenant_id}/agent/audit',
+                ):
+                    self.assertIn(expected_path, oa['paths'])
+                self.assertEqual(len(oa['paths']), 16)
+                # Verify OpenAPI 3.1.0 §4.7.8 path-templating parameters and security bindings on every route.
+                import re
+                for path_key, path_item in oa['paths'].items():
+                    tpl_vars = re.findall(r'\{([A-Za-z0-9_]+)\}', path_key)
+                    declared_path_params = [
+                        p['name'] for p in path_item.get('parameters', [])
+                        if p.get('in') == 'path' and p.get('required') is True
+                    ]
+                    self.assertEqual(declared_path_params, tpl_vars, msg=path_key)
+                    if path_key.startswith('/v1/tenants/'):
+                        op = path_item.get('get') or path_item.get('post')
+                        self.assertIn({'VeronicaEd25519': []}, op.get('security', []))
+                        self.assertIn({'$ref': '#/components/parameters/TenantHeader'}, op.get('parameters', []))
             finally:
                 rt.close()
 

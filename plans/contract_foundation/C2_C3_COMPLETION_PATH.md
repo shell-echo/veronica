@@ -1,5 +1,8 @@
 # C2/C3当前收口路径
 
+[CT687 机器可读 OpenAPI 3.1 契约端点（`GET /openapi.json`）、CT686 P3 清零与方案 A2 可观测运维封板](../CT687_OPENAPI_CONTRACT_AND_CT686_P3_CLOSURE.md)
+`accepted`（阶段 AP00/方案 A2→关闭 CT686 全部 2 项 P3，新增纯 stdlib OpenAPI `3.1.0` §4.7.8 兼容 `build_openapi_schema()` 与零 PII `GET /openapi.json` 端点并同步部署手册第 10 节，完成方案 A2 可观测与运维封装零 P3 封板，非正式 Gate 声明）。在已合入 `main`（`2879a317`）的 CT686 基础上将 `gauge` 指标规范为 `veronica_tenants_count`/`veronica_work_orders_count`（OpenMetrics 1.0 兼容），在 HTTP 与 ASGI 双运行态暴露完整覆盖 16 条路由、路径模板参数、`VeronicaEd25519`/`VeronicaHmacSha256` 鉴权方案及诚实 `x-veronica-maturity` 的 `GET /openapi.json`，三环境全绿（双版 19 项 + 隔离 A2 **17/17 OK**），独立终审 **`0/0/0`**（全仓零遗留 P3）。
+
 [CT686 零 PII Prometheus 指标导出与方案 A2 只读容器 Agent Tool-Calling / `SIGKILL` 实机验真](../CT686_PROMETHEUS_METRICS_AND_A2_CONTAINER_AGENT_VERIFY.md)
 `accepted`（阶段 AP00/方案 A2→在多租户 HTTP 与 ASGI 运行时新增零 PII 标准 Prometheus `0.0.4` 文本指标导出 `GET /metrics?format=prometheus` / `Accept: text/plain`，并在本机 Docker `--read-only` 实跑 `Dockerfile.a2` 验真 Ed25519 `/agent/tool-turns` + `SIGKILL` 恢复 + Go Witness 跨语言验真，非正式 Gate 声明）。在已合入 `main`（`50b9ca07`）的 CT685 基础上新增 `render_prometheus_metrics` 与 `HttpAdapterResponse.text_response`（保持默认 JSON 100% 兼容且强验签 `401`），三环境全绿（隔离 A2 **16/16 OK**），本机 Docker `29.9.2` `--read-only` 容器实测 `SIGKILL` 前后 `/agent/audit` 摘要一致并由独立 Go Witness 验真 `verified: true`，独立首审 **P1=0, P2=0, P3=2**（2 项低风险 P3 转入 CT687 清零）。
 

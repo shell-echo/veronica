@@ -4,7 +4,7 @@
 
 **总目标进行中**。交付可复现构建、可运行、可部署、可验收的 Veronica 平台。
 当前里程碑为 accepted r36 的全域 C2 原子追溯和 C3 强制机器关系。
-最近更新：2026-12-14 14:18 Asia/Shanghai。已完成 [CT642](plans/CT642_AUDIT_SNAPSHOT_HARDENING_CLI_AND_CONTAINER.md) 验收并按授权合入 `main`（承接已合入 `main` `96b1934f` 的 CT641：关闭 CT641 全部 2 项 P3 原子锁与精确 17 库集合校验，新增 `veronica verify-audit-snapshot` CLI 并在本机 Docker `29.9.2` 11 秒实跑 `SIGKILL` 前后 `/audit` 快照验真全绿；双版 Python 16/16 全绿，独立首审 **P1=0, P2=0, P3=1**）。剩余正式 Gate（C7 `ContractArtifactGate`、`ApplicationDependencyLockGate`、`PlatformIntegrationGate`、`DeploymentQualificationGate`、`ProductionApproval`）及真实目标环境实证待对应授权与环境就绪后执行。
+最近更新：2026-12-14 14:24 Asia/Shanghai。已完成 [CT643](plans/CT643_P3_CLOSURE_FULL_REGRESSION_AND_LIVE_CHAIN.md) 验收并按授权合入 `main`（承接已合入 `main` `6a54068b` 的 CT642：关闭 CT642 P3-1，完成双版全量回归核心 **19/19 OK** + 全 11 套集成 **39/39 OK** 与本机 macOS + Docker `29.9.2` 三报告移交链 `43s` 实跑全绿；独立首审 **`0/0/0`**，全仓零遗留 P3）。剩余正式 Gate（C7 `ContractArtifactGate`、`ApplicationDependencyLockGate`、`PlatformIntegrationGate`、`DeploymentQualificationGate`、`ProductionApproval`）及真实目标环境实证待对应授权与环境就绪后执行。
 状态以各切片的提交与验收为准，分支推送后可在 GitHub 查看。每次切片验收时同步本表和下方切片入口。
 
 | 状态 | 阶段或交付物 | 已有证据 | 下一验收点 |
@@ -12,7 +12,7 @@
 | 已完成 | Blueprint r36 | 完整包含 15 个规范成员、60 项有效 ADR，接受记录已核定。 | 以该 [accepted 输入](plans/contract_foundation/R36_BLUEPRINT_ACCEPTANCE.md) 锁定下游组合。 |
 | 已完成 | C1 Contract 输入选择 | 声明面、r36 输入和 110 项候选处置已核定。 | 将候选按适用语义推进到实现、归并和发行。[声明面](plans/contract_foundation/CONTRACT_DECLARATION.md) · [候选处置](plans/contract_foundation/CANDIDATE_DISPOSITION.md) |
 | 已完成 | 原父登记 | 8,600/8,600 原父已有处置及 C3 矩阵行。69 个原矩阵切片已接受。原父仍为 `open`，原案例为 `not_executed`。 | 按每行实际覆盖等级推进补证和验收。[原子追溯基线](plans/contract_foundation/ATOMIC_TRACE.md) |
-| 已完成 | 最近验收切片 | CT642（已按授权合入 `main`，承接 CT641）关闭 CT641 全部 2 项 P3（`rt._lock` 原子取证 + 精确 17 库集合与 `owner_digest` 复算），新增 `veronica verify-audit-snapshot` CLI 并实跑 Docker `SIGKILL` 前后 `/audit` 快照验真全绿；双版 Python 16/16 全绿，独立首审 **P1=0, P2=0, P3=1**。 | 按仓库所有者授权与独立执行路径推进正式 C7 `ContractArtifactGate` / `ApplicationDependencyLockGate` / 真实目标环境与部署资格验收。[CT642](plans/CT642_AUDIT_SNAPSHOT_HARDENING_CLI_AND_CONTAINER.md) · [部署手册](docs/DEPLOYMENT_PROTOTYPE.md) |
+| 已完成 | 最近验收切片 | CT643（已按授权合入 `main`，承接 CT642）关闭 CT642 P3-1，双版全量回归（核心 **19/19 OK** + 全 11 套集成 **39/39 OK**）与本机 macOS + Docker `29.9.2` 三报告移交链（`43s`）全绿；独立首审 **`0/0/0`**（全仓零遗留 P3）。 | 按仓库所有者授权与独立执行路径推进正式 C7 `ContractArtifactGate` / `ApplicationDependencyLockGate` / 真实目标环境与部署资格验收。[CT643](plans/CT643_P3_CLOSURE_FULL_REGRESSION_AND_LIVE_CHAIN.md) · [部署手册](docs/DEPLOYMENT_PROTOTYPE.md) |
 | 已完成 | 独立审查问题修复（P1/P2 归零） | CT564–CT568 全部验收并推送（关闭 F-03、F-04、F-05 全量、F-06、F-08、F-09、F-10、F-11；原 F-01/F-02/F-07 实证为刻意契约；F-12 结构重构债记入 C4 归并跟踪）。 | 保持回归基线稳定，正式推进新切片 CT569（BP04 受保护发布与 BP02 消费）。 |
 | 正在做 | C2 全域原子追溯 | CT576 已完成 15 成员 8,113 非空行 / 60 ADR 全量机器双向复算、125 条差集清零（0 未路由）与 5 项 R1→R2 传递影响核验。 | 保留 8,600 原父 `open` 口径，待 G7/G8 剩余边与 C4/C5 契约闭包收敛后共同关闭 U2。[C2 全域收口报告](plans/contract_foundation/R36_C2_FULL_DOMAIN_CLOSEOUT_AUDIT.md) |
 | 正在做 | C3 强制机器关系 | 已完成 CT569（BP04 发布与 BP02 消费）及阶段 A 全部 5 片：CT571（F01 执行生命周期）、CT572（F04 技术用量/Budget/Settlement）、CT573（F07 资源清理）、CT574（BP03 两级 Grant）、CT575（Artifact 扫描与资格）；首个业务闭环 4 项高危 C3 空白（G1/G3/G5/G6）已全部关闭。 | 进入阶段 B（C2 全域双向收口、G7/G8 剩余边）与阶段 C（C4 统一 Python 基线、共享 SQLite 层与 110 候选归并）。[来源接口](plans/contract_foundation/SOURCE_INPUTS.md) |

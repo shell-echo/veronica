@@ -1,7 +1,7 @@
 # 实施切片计划索引
 
 [CT629 5 进程按 Owner 分库落盘篡改 Fail-Closed 实证、`veronica verify-burst` CLI 与 CT628 P3 清零](CT629_MULTIPROCESS_DISK_TAMPER_AND_BURST_CLI.md)
-`in_progress`（阶段 AP00→多进程持久化完整性防篡改实证、并发压测 CLI 与低风险 P3 清零，非正式 Gate 声明）。新增 5 进程 `bp01` 落盘篡改 fail-closed 实证、`veronica verify-burst` CLI 并关闭 CT628 全部 2 项 P3。
+`accepted`（阶段 AP00→多进程持久化完整性防篡改实证、并发压测 CLI 与低风险 P3 清零，非正式 Gate 声明）。新增 5 进程 `bp01` 落盘篡改冷启 fail-closed 实证、`veronica verify-burst` CLI 并关闭 CT628 全部 2 项 P3；双版 Python 9/9 全绿，独立首审 **P1=0, P2=0, P3=2**。
 
 [CT628 5 进程拓扑 16 并发签名爆发压测、`veronica verify-secret-rotation` CLI 与 CT627 P3 清零](CT628_MULTIPROCESS_16THREAD_BURST_AND_ROTATION_CLI.md)
 `accepted`（阶段 AP00→多进程拓扑高并发可靠性实证、零停机轮换 CLI 与低风险 P3 清零，非正式 Gate 声明）。新增 5 进程 16 线程 `Barrier` 并发签名爆发压测（16/16 HTTP `200` 收敛同一摘要）、`veronica verify-secret-rotation` CLI 并关闭 CT627 全部 2 项 P3；双版 Python 10/10 全绿，独立首审 **P1=0, P2=0, P3=2**。

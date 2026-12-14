@@ -1,5 +1,8 @@
 # C2/C3当前收口路径
 
+[CT629 5 进程按 Owner 分库落盘篡改 Fail-Closed 实证、`veronica verify-burst` CLI 与 CT628 P3 清零](../CT629_MULTIPROCESS_DISK_TAMPER_AND_BURST_CLI.md)
+`accepted`（阶段 AP00→多进程持久化完整性防篡改实证、并发压测 CLI 与低风险 P3 清零，非正式 Gate 声明）。在已合入 `main`（`e25f540c`）的 CT628 基础上关闭 CT628 全部 2 项 P3（清理未使用导入、补齐 `verify_multiprocess_concurrent_burst` 越界并发与非空目录负例断言、补全 `DEPLOYMENT_PROTOTYPE.md` `PYTHONPATH` 前缀）；新增 `veronica verify-burst` CLI，并新增 `verify_multiprocess_disk_tamper_fail_closed` 实证直接篡改 `bp01/bp01_execution.sqlite` 后 `bp01` 在冷启验真阶段即以非零退出码及 `execution-record-content` 拒绝启动、其余 4 角色保持存活、`gateway` 路由 fail-closed 返回非 `200`；双版 Python 9/9 全绿，独立首审 **P1=0, P2=0, P3=2**。
+
 [CT628 5 进程拓扑 16 并发签名爆发压测、`veronica verify-secret-rotation` CLI 与 CT627 P3 清零](../CT628_MULTIPROCESS_16THREAD_BURST_AND_ROTATION_CLI.md)
 `accepted`（阶段 AP00→多进程拓扑高并发可靠性实证、零停机轮换 CLI 与低风险 P3 清零，非正式 Gate 声明）。在已合入 `main`（`1afa4c4c`）的 CT627 基础上关闭 CT627 全部 2 项 P3（`container_verifier.py` 清理宿主 `VERONICA_INTERSERVICE_PREVIOUS_SECRET` 并同步全 5 容器 docstring、`DEPLOYMENT_PROTOTYPE.md` 同步全 5/5 容器注释）；新增 `veronica verify-secret-rotation` CLI，并新增 `verify_multiprocess_concurrent_burst` 在 5 进程物理分库拓扑上实证 16 线程 `Barrier` 并发签名 HTTP 爆发（16/16 HTTP `200`、零 `500`/连接重置、16 路收敛同一 `observation_digest`、17 库隔离与 5 进程 `SIGTERM` 退出码 `0`）；双版 Python 10/10 全绿，独立首审 **P1=0, P2=0, P3=2**。
 

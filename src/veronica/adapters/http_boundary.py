@@ -35,6 +35,10 @@ class MaxRequestBodyExceededError(ValueError):
     """Raised when an incoming HTTP body exceeds the configured byte limit (HTTP 413)."""
 
 
+class _ClientDisconnectedError(Exception):
+    """Internal signal raised when an ASGI client disconnects mid-request body."""
+
+
 class _CaseInsensitiveHeaders(Mapping[str, str]):
     """Read-only case-insensitive view over normalized `(name, value)` header pairs."""
 
@@ -139,7 +143,7 @@ class MultiTenantAsgiAdapter:
             return
         extra = ('X-Veronica-Tenant-Id', 'X-Veronica-Principal-Id') if bind_caller_headers else ()
         self._signature_verifier.verify_request(
-            req.method,
+            req.method.upper(),
             req.path,
             headers,
             raw_body,
@@ -158,10 +162,13 @@ class MultiTenantAsgiAdapter:
         """Synchronously dispatch a normalized `HttpAdapterRequest` to the runtime."""
         method = req.method.upper()
         if method == 'GET':
-            return self._handle_get(req)
-        if method == 'POST':
-            return self._handle_post(req)
-        return HttpAdapterResponse.json_response(405, {'error': 'method-not-allowed', 'method': method})
+            resp = self._handle_get(req)
+        elif method == 'POST':
+            resp = self._handle_post(req)
+        else:
+            resp = HttpAdapterResponse.json_response(405, {'error': 'method-not-allowed', 'method': method})
+        self._metrics.record_response(resp.status_code)
+        return resp
 
     def _handle_get(self, req: HttpAdapterRequest) -> HttpAdapterResponse:
         headers = req.header_map()
@@ -339,7 +346,7 @@ class MultiTenantAsgiAdapter:
             event = await receive()
             ev_type = event.get('type')
             if ev_type == 'http.disconnect':
-                break
+                raise _ClientDisconnectedError()
             if ev_type != 'http.request':
                 raise ValueError('asgi-unexpected-receive-event')
             chunk = event.get('body', b'') or b''
@@ -386,7 +393,10 @@ class MultiTenantAsgiAdapter:
 
         try:
             body = await self._read_asgi_body(receive) if method == 'POST' else b''
+        except _ClientDisconnectedError:
+            return
         except MaxRequestBodyExceededError:
+            self._metrics.record_response(413)
             resp = HttpAdapterResponse.json_response(413, {'error': 'request-body-too-large'})
         else:
             req = HttpAdapterRequest(method=method, path=raw_path, headers=headers, body=body)

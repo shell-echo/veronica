@@ -193,13 +193,19 @@ class TestMultiTenantAsgiAdapter(unittest.TestCase):
             self.assertEqual(st, 200)
             self.assertEqual(rev_res['state'], 'revoked')
 
-            # 5. Metrics reflect workorder run, module invocation, and 2 audit snapshots.
+            # 5. Metrics reflect workorder run, module invocation, 2 audit snapshots, and response status counters.
             m2_hdrs = self._signed_headers(secret, 'GET', '/metrics')
             st, m2 = asyncio.run(_asgi_call(app, 'GET', '/metrics', headers=m2_hdrs))
             self.assertEqual(st, 200)
             self.assertEqual(m2['work_order_runs_total'], 1)
             self.assertEqual(m2['module_invocations_total'], 1)
             self.assertEqual(m2['audit_snapshots_total'], 2)
+            self.assertEqual(m2['auth_rejections_401'], 2)
+            self.assertEqual(m2['isolation_rejections_403'], 1)
+            self.assertGreaterEqual(m2['requests_total'], 13)
+            self.assertEqual(m2['requests_by_status'].get('401'), 2)
+            self.assertEqual(m2['requests_by_status'].get('403'), 1)
+            self.assertEqual(m2['requests_by_status'].get('405'), 1)
 
             # 6. Lifespan startup & shutdown cleanly closes runtime.
             ls = asyncio.run(_asgi_lifespan(app))
@@ -243,6 +249,42 @@ class TestMultiTenantAsgiAdapter(unittest.TestCase):
                 )
                 self.assertEqual(resp_arr.status_code, 400)
                 self.assertEqual(json.loads(resp_arr.body.decode('utf-8'))['error'], 'json-body-must-be-object')
+
+                # 413 responses must be recorded in /metrics.
+                st_m, metrics_body = asyncio.run(_asgi_call(app, 'GET', '/metrics'))
+                self.assertEqual(st_m, 200)
+                self.assertEqual(metrics_body['requests_by_status'].get('413'), 2)
+
+                # Mid-body http.disconnect must abort cleanly without executing handler or calling send.
+                disconnect_events = iter([
+                    {'type': 'http.request', 'body': b'{"message":', 'more_body': True},
+                    {'type': 'http.disconnect'},
+                ])
+                sent_on_disconnect = []
+
+                async def _recv_disc():
+                    return next(disconnect_events)
+
+                async def _send_disc(ev):
+                    sent_on_disconnect.append(ev)
+
+                asyncio.run(
+                    app(
+                        {
+                            'type': 'http',
+                            'method': 'POST',
+                            'path': '/v1/tenants/tenant-alpha/workorders/wo-disc/run',
+                            'query_string': b'',
+                            'headers': [
+                                (b'x-veronica-tenant-id', b'tenant-alpha'),
+                                (b'x-veronica-principal-id', b'principal-a'),
+                            ],
+                        },
+                        _recv_disc,
+                        _send_disc,
+                    )
+                )
+                self.assertEqual(sent_on_disconnect, [])
 
                 with self.assertRaisesRegex(ValueError, 'asgi-invalid-max-body-bytes'):
                     MultiTenantAsgiAdapter(rt, max_body_bytes=0)

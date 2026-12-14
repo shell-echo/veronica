@@ -1,7 +1,7 @@
 # 实施切片计划索引
 
 [CT678 多租户 HTTP/ASGI 受治理 Agent LLM 端点接入与 CT677 P3 清零](CT678_MULTITENANT_AGENT_LLM_ENDPOINTS_AND_P3_CLOSURE.md)
-`in_progress`（阶段 AP00/方向 2→关闭 CT677 全部 4 项 P3，并将 `GovernedAgentLlmRunner` 接入 `MultiTenantPlatformRuntime` 与 `MultiTenantAsgiAdapter` 暴露受保护 `/agent/{grants,turns,audit}` 端点，非正式 Gate 声明）。
+`accepted`（阶段 AP00/方向 2→关闭 CT677 全部 4 项 P3，并将 `GovernedAgentLlmRunner` 接入 `MultiTenantPlatformRuntime` 与 `MultiTenantAsgiAdapter` 暴露受保护 `/agent/{grants,turns,audit}` 端点，非正式 Gate 声明）。三环境（Apple `3.9.6` / `mise` `3.13.16` 21 项全绿 + 隔离 A2 `tools/runtime/.venv` **9/9 OK**）全绿，独立首审 **P1=0, P2=0, P3=3**（P3-1 已于验收修正，P3-2/P3-3 转入 CT679 方向 2 零 P3 封板清零）。
 
 [CT677 受治理 Agent LLM 执行引擎（Grant/预算门控 + 独立三库落盘 + 防篡改审计快照）](CT677_GOVERNED_AGENT_LLM_EXECUTION_ENGINE.md)
 `accepted`（阶段 AP00/方向 2→实现 `GovernedAgentLlmRunner` 与 `verify_agent_audit_snapshot`，将 `LlmProviderPort` 接入独立三库 Grant/预算门控、不可变用量账务与离线防篡改审计，非正式 Gate 声明）。交付每租户 3 个独立 WAL+FULL SQLite 存储（`bp03_agent_grant.sqlite`、`bp03r1_llm_usage_ledger.sqlite`、`bp01_agent_turn_log.sqlite`）、调用前门控阻断、上游失败溯源与离线防篡改审计快照并接入双版 CI（共 18 套集成），双版 Python **2/2 OK**，独立首审 **P1=0, P2=0, P3=4**（4 项低风险加固 P3 记入 CT678 清零）。

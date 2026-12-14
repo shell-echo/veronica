@@ -99,6 +99,26 @@ def _strip_toml_comment(line: str) -> str:
     return line
 
 
+def _has_unquoted_rbracket(text: str) -> bool:
+    in_single = False
+    in_double = False
+    escaped = False
+    for ch in text:
+        if escaped:
+            escaped = False
+            continue
+        if in_double and ch == '\\':
+            escaped = True
+            continue
+        if ch == "'" and not in_double:
+            in_single = not in_single
+        elif ch == '"' and not in_single:
+            in_double = not in_double
+        elif ch == ']' and not in_single and not in_double:
+            return True
+    return False
+
+
 def _parse_pyproject_runtime_dependencies(pyproject_path: Path) -> list:
     """Minimal Python 3.9+ stdlib parser for `[project].dependencies` in pyproject.toml."""
     _require(not pyproject_path.is_symlink(), 'lock-baseline-symlink-rejected')
@@ -131,13 +151,10 @@ def _parse_pyproject_runtime_dependencies(pyproject_path: Path) -> list:
                 rhs = dep_match.group(1).strip()
                 _require(rhs.startswith('['), 'lock-baseline-dependencies-not-list')
                 buf_parts.append(rhs)
-                if ']' in rhs:
-                    collecting = False
-                else:
-                    collecting = True
+                collecting = not _has_unquoted_rbracket(rhs)
         else:
             buf_parts.append(line)
-            if ']' in line:
+            if _has_unquoted_rbracket(line):
                 collecting = False
 
     _require(found_project, 'lock-baseline-pyproject-project-section-missing')
@@ -149,10 +166,12 @@ def _parse_pyproject_runtime_dependencies(pyproject_path: Path) -> list:
     inner = joined[1:-1].strip()
     if not inner:
         return []
-    # Any non-empty content inside `[project].dependencies = [...]` means at least one
-    # runtime dependency is declared; extract items cleanly for diagnostics.
-    items = [part.strip().strip('"').strip("'") for part in inner.split(',') if part.strip()]
-    return [item for item in items if item]
+    # Any non-empty content inside `[project].dependencies = [...]` must fail closed.
+    raw_items = [part.strip() for part in inner.split(',')]
+    cleaned = [part.strip('"').strip("'") for part in raw_items if part]
+    non_empty = [item for item in cleaned if item]
+    _require(len(non_empty) > 0, 'lock-baseline-invalid-dependency-entry')
+    return non_empty
 
 
 def _validate_safe_filename(filename: object, reason_prefix: str) -> str:
@@ -333,27 +352,63 @@ def verify_lock_baseline_report(report: dict) -> dict:
         _require(type(val) is str and _SHA256_PREFIX_RE.fullmatch(val) is not None, f'lock-baseline-report-{digest_key}')
     _require(type(body['blueprint_revision']) is str and bool(body['blueprint_revision']), 'lock-baseline-report-blueprint')
 
-    _require(body['runtime_dependencies'] == [] and body['runtime_dependency_count'] == 0, 'lock-baseline-report-runtime-deps')
-    _validate_lock_entry(body['locked_runtime'], require_license=False, require_platform=True, prefix='lock-baseline-report-runtime')
+    _require(
+        type(body['runtime_dependencies']) is list
+        and body['runtime_dependencies'] == []
+        and type(body['runtime_dependency_count']) is int
+        and body['runtime_dependency_count'] == 0,
+        'lock-baseline-report-runtime-deps',
+    )
+    norm_rt = _validate_lock_entry(
+        body['locked_runtime'],
+        require_license=False,
+        require_platform=True,
+        prefix='lock-baseline-report-runtime',
+    )
+    _require(set(body['locked_runtime'].keys()) == set(norm_rt.keys()), 'lock-baseline-report-runtime-keys')
 
     wheels = body['locked_wheels']
     _require(type(wheels) is list and len(wheels) > 0, 'lock-baseline-report-wheels')
-    _require(body['locked_wheel_count'] == len(wheels), 'lock-baseline-report-wheel-count')
+    _require(type(body['locked_wheel_count']) is int and body['locked_wheel_count'] == len(wheels), 'lock-baseline-report-wheel-count')
+    seen_names = set()
+    seen_filenames = {norm_rt['filename']}
     for wheel in wheels:
-        _validate_lock_entry(wheel, require_license=True, require_platform=False, prefix='lock-baseline-report-wheel')
+        norm_w = _validate_lock_entry(wheel, require_license=True, require_platform=False, prefix='lock-baseline-report-wheel')
+        _require(set(wheel.keys()) == set(norm_w.keys()), 'lock-baseline-report-wheel-keys')
+        _require(norm_w['name'] not in seen_names, 'lock-baseline-report-duplicate-wheel')
+        _require(norm_w['filename'] not in seen_filenames, 'lock-baseline-report-duplicate-filename')
+        seen_names.add(norm_w['name'])
+        seen_filenames.add(norm_w['filename'])
 
     _require(type(body['artifacts_dir_present']) is bool, 'lock-baseline-report-artifacts-present')
     _require(type(body['artifacts_required']) is bool, 'lock-baseline-report-artifacts-required')
     _require(type(body['verified_artifact_count']) is int and body['verified_artifact_count'] >= 0, 'lock-baseline-report-verified-count')
     missing = body['missing_artifact_filenames']
     _require(type(missing) is list and all(type(x) is str and bool(x) for x in missing), 'lock-baseline-report-missing-list')
+    _require(len(set(missing)) == len(missing), 'lock-baseline-report-duplicate-missing')
+    _require(set(missing) <= seen_filenames, 'lock-baseline-report-unknown-missing-artifact')
 
     total_expected = 1 + len(wheels)
     _require(body['verified_artifact_count'] + len(missing) == total_expected, 'lock-baseline-report-artifact-accounting')
     if body['artifacts_required']:
-        _require(len(missing) == 0 and body['verified_artifact_count'] == total_expected, 'lock-baseline-report-missing-required-artifacts')
+        _require(
+            body['artifacts_dir_present'] is True and len(missing) == 0 and body['verified_artifact_count'] == total_expected,
+            'lock-baseline-report-missing-required-artifacts',
+        )
+    if not body['artifacts_dir_present']:
+        _require(
+            body['verified_artifact_count'] == 0 and set(missing) == seen_filenames,
+            'lock-baseline-report-artifacts-dir-contradiction',
+        )
 
-    _require(body['maturity'] == _honest_maturity(), 'lock-baseline-report-maturity-violation')
+    expected_maturity = _honest_maturity()
+    actual_maturity = body['maturity']
+    _require(
+        type(actual_maturity) is dict
+        and set(actual_maturity.keys()) == set(expected_maturity.keys())
+        and all(type(actual_maturity[k]) is type(v) and actual_maturity[k] == v for k, v in expected_maturity.items()),
+        'lock-baseline-report-maturity-violation',
+    )
     expected_digest = _canonical_digest(body)
     _require(declared_digest == expected_digest, 'lock-baseline-report-digest-tampered')
 

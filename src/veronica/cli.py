@@ -368,7 +368,7 @@ def main(argv=None) -> int:
     p_vlb.add_argument(
         '--repo-root',
         type=Path,
-        default=Path(__file__).resolve().parents[2],
+        default=None,
         help='Veronica repository root containing pyproject.toml, tools/contract/requirements.lock, and spec/',
     )
     p_vlb.add_argument(
@@ -654,14 +654,15 @@ def main(argv=None) -> int:
 
     if args.command == 'verify-lock-baseline':
         if args.verify_file is not None:
-            if args.require_artifacts or args.output is not None:
+            if args.repo_root is not None or args.require_artifacts or args.output is not None:
                 raise ValueError('verify-file-cannot-combine-with-build-options')
             raw_report = json.loads(args.verify_file.read_text(encoding='utf-8'))
             verification = verify_lock_baseline_report(raw_report)
             print(json.dumps(verification, indent=2, sort_keys=True, ensure_ascii=False))
             return 0
+        repo_root = args.repo_root if args.repo_root is not None else Path(__file__).resolve().parents[2]
         report = collect_dependency_lock_baseline(
-            args.repo_root,
+            repo_root,
             require_artifacts=bool(args.require_artifacts),
         )
         encoded = json.dumps(report, indent=2, sort_keys=True, ensure_ascii=False)

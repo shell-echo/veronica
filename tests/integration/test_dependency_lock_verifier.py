@@ -15,6 +15,7 @@ from contextlib import redirect_stdout
 from veronica.cli import main as cli_main
 from veronica.dependency_lock_verifier import (
     DEPENDENCY_LOCK_BASELINE_FORMAT,
+    _canonical_digest,
     collect_dependency_lock_baseline,
     verify_lock_baseline_report,
 )
@@ -119,29 +120,79 @@ class TestDependencyLockBaselineVerifier(unittest.TestCase):
 
             with self.assertRaisesRegex(ValueError, 'verify-file-cannot-combine-with-build-options'):
                 cli_main(['verify-lock-baseline', '--verify-file', str(out_file), '--require-artifacts'])
+            with self.assertRaisesRegex(ValueError, 'verify-file-cannot-combine-with-build-options'):
+                cli_main(['verify-lock-baseline', '--verify-file', str(out_file), '--output', str(out_file)])
+            with self.assertRaisesRegex(ValueError, 'verify-file-cannot-combine-with-build-options'):
+                cli_main(['verify-lock-baseline', '--verify-file', str(out_file), '--repo-root', str(REPO_ROOT)])
 
-    def test_unlocked_runtime_dependency_rejected_fail_closed(self) -> None:
+    def test_unlocked_runtime_dependency_and_pyproject_edge_cases_rejected(self) -> None:
         with tempfile.TemporaryDirectory() as td:
             repo = _make_synthetic_repo(Path(td), include_artifacts=True)
             pyproject = repo / 'pyproject.toml'
+            orig = pyproject.read_text(encoding='utf-8')
+
+            # Multiline with extras brackets `[standard]` must still report unlocked dependency.
             pyproject.write_text(
-                pyproject.read_text(encoding='utf-8').replace('dependencies = []', 'dependencies = [\n  "fastapi>=0.115",\n]'),
+                orig.replace('dependencies = []', 'dependencies = [\n  "fastapi[standard]>=0.115",\n]'),
                 encoding='utf-8',
             )
             with self.assertRaisesRegex(ValueError, 'lock-baseline-unlocked-runtime-dependency'):
                 collect_dependency_lock_baseline(repo, require_artifacts=True)
 
-    def test_tampered_artifact_sha256_and_missing_required_artifact_rejected(self) -> None:
+            # Empty quoted entry must fail closed instead of returning [].
+            pyproject.write_text(orig.replace('dependencies = []', 'dependencies = [""]'), encoding='utf-8')
+            with self.assertRaisesRegex(ValueError, 'lock-baseline-invalid-dependency-entry'):
+                collect_dependency_lock_baseline(repo, require_artifacts=True)
+
+            # Duplicate dependencies key.
+            pyproject.write_text(
+                orig.replace('dependencies = []', 'dependencies = []\ndependencies = []'),
+                encoding='utf-8',
+            )
+            with self.assertRaisesRegex(ValueError, 'lock-baseline-duplicate-dependencies-key'):
+                collect_dependency_lock_baseline(repo, require_artifacts=True)
+
+            # Missing dependencies key.
+            pyproject.write_text(orig.replace('dependencies = []', ''), encoding='utf-8')
+            with self.assertRaisesRegex(ValueError, 'lock-baseline-pyproject-dependencies-missing'):
+                collect_dependency_lock_baseline(repo, require_artifacts=True)
+
+            # Missing [project] section.
+            pyproject.write_text('[build-system]\nrequires = []\n', encoding='utf-8')
+            with self.assertRaisesRegex(ValueError, 'lock-baseline-pyproject-project-section-missing'):
+                collect_dependency_lock_baseline(repo, require_artifacts=True)
+
+    def test_tampered_artifact_size_sha256_duplicate_lock_and_missing_rejected(self) -> None:
         with tempfile.TemporaryDirectory() as td:
             repo = _make_synthetic_repo(Path(td), include_artifacts=True)
             wh_path = repo / 'tools' / 'contract' / 'artifacts' / 'jsonschema-4.26.0-py3-none-any.whl'
-            wh_path.write_bytes(b'X' * len(wh_path.read_bytes()))
+            orig_bytes = wh_path.read_bytes()
+
+            wh_path.write_bytes(orig_bytes + b'extra')
+            with self.assertRaisesRegex(ValueError, 'lock-baseline-artifact-size-mismatch'):
+                collect_dependency_lock_baseline(repo, require_artifacts=True)
+
+            wh_path.write_bytes(b'X' * len(orig_bytes))
             with self.assertRaisesRegex(ValueError, 'lock-baseline-artifact-sha256-mismatch'):
                 collect_dependency_lock_baseline(repo, require_artifacts=True)
 
             wh_path.unlink()
             with self.assertRaisesRegex(ValueError, 'lock-baseline-artifact-missing'):
                 collect_dependency_lock_baseline(repo, require_artifacts=True)
+
+            lock_path = repo / 'tools' / 'contract' / 'requirements.lock'
+            doc = json.loads(lock_path.read_text(encoding='utf-8'))
+            dup_name = copy.deepcopy(doc)
+            dup_name['wheels'].append(dict(doc['wheels'][0], filename='jsonschema-other.whl'))
+            lock_path.write_text(json.dumps(dup_name), encoding='utf-8')
+            with self.assertRaisesRegex(ValueError, 'lock-baseline-duplicate-wheel'):
+                collect_dependency_lock_baseline(repo, require_artifacts=False)
+
+            dup_fname = copy.deepcopy(doc)
+            dup_fname['wheels'].append(dict(doc['wheels'][0], name='other-pkg'))
+            lock_path.write_text(json.dumps(dup_fname), encoding='utf-8')
+            with self.assertRaisesRegex(ValueError, 'lock-baseline-duplicate-filename'):
+                collect_dependency_lock_baseline(repo, require_artifacts=False)
 
     def test_symlink_and_unsafe_filename_rejected_fail_closed(self) -> None:
         with tempfile.TemporaryDirectory() as td:
@@ -155,20 +206,44 @@ class TestDependencyLockBaselineVerifier(unittest.TestCase):
             with self.assertRaisesRegex(ValueError, 'lock-baseline-symlink-rejected'):
                 collect_dependency_lock_baseline(repo, require_artifacts=True)
 
+            # Symlinked requirements.lock and pyproject.toml must also fail closed.
             lock_path = repo / 'tools' / 'contract' / 'requirements.lock'
+            outside_lock = tmp / 'outside.lock'
+            outside_lock.write_text(lock_path.read_text(encoding='utf-8'), encoding='utf-8')
+            lock_path.unlink()
+            lock_path.symlink_to(outside_lock)
+            with self.assertRaisesRegex(ValueError, 'lock-baseline-symlink-rejected'):
+                collect_dependency_lock_baseline(repo, require_artifacts=False)
+            lock_path.unlink()
+            lock_path.write_text(outside_lock.read_text(encoding='utf-8'), encoding='utf-8')
+
+            pyproject_path = repo / 'pyproject.toml'
+            outside_pyp = tmp / 'outside_pyproject.toml'
+            outside_pyp.write_text(pyproject_path.read_text(encoding='utf-8'), encoding='utf-8')
+            pyproject_path.unlink()
+            pyproject_path.symlink_to(outside_pyp)
+            with self.assertRaisesRegex(ValueError, 'lock-baseline-symlink-rejected'):
+                collect_dependency_lock_baseline(repo, require_artifacts=False)
+            pyproject_path.unlink()
+            pyproject_path.write_text(outside_pyp.read_text(encoding='utf-8'), encoding='utf-8')
+
             doc = json.loads(lock_path.read_text(encoding='utf-8'))
             doc['wheels'][0]['filename'] = '../escape.whl'
             lock_path.write_text(json.dumps(doc), encoding='utf-8')
             with self.assertRaisesRegex(ValueError, 'lock-baseline-unsafe-artifact-filename'):
                 collect_dependency_lock_baseline(repo, require_artifacts=False)
 
-    def test_offline_report_tampering_and_maturity_forgery_rejected(self) -> None:
+    def test_offline_report_tampering_rehashed_contradictions_and_maturity_forgery_rejected(self) -> None:
         report = collect_dependency_lock_baseline(REPO_ROOT, require_artifacts=False)
 
-        tampered_digest = copy.deepcopy(report)
-        tampered_digest['locked_wheel_count'] = 99
+        def _rehash(mutated: dict) -> dict:
+            body = {k: v for k, v in mutated.items() if k != 'lock_baseline_digest'}
+            return dict(body, lock_baseline_digest=_canonical_digest(body))
+
+        tampered_count = copy.deepcopy(report)
+        tampered_count['locked_wheel_count'] = 99
         with self.assertRaisesRegex(ValueError, 'lock-baseline-report-wheel-count'):
-            verify_lock_baseline_report(tampered_digest)
+            verify_lock_baseline_report(tampered_count)
 
         tampered_manifest = copy.deepcopy(report)
         tampered_manifest['manifest_digest'] = 'sha256:' + ('0' * 64)
@@ -178,7 +253,63 @@ class TestDependencyLockBaselineVerifier(unittest.TestCase):
         forged_maturity = copy.deepcopy(report)
         forged_maturity['maturity']['application_dependency_lock_passed'] = True
         with self.assertRaisesRegex(ValueError, 'lock-baseline-report-maturity-violation'):
-            verify_lock_baseline_report(forged_maturity)
+            verify_lock_baseline_report(_rehash(forged_maturity))
+
+        # Re-hashed bool-as-int and int-as-bool type confusions must fail closed.
+        bool_as_int = copy.deepcopy(report)
+        bool_as_int['runtime_dependency_count'] = False
+        with self.assertRaisesRegex(ValueError, 'lock-baseline-report-runtime-deps'):
+            verify_lock_baseline_report(_rehash(bool_as_int))
+
+        maturity_type = copy.deepcopy(report)
+        maturity_type['maturity']['formal_contract_gate_passed'] = 0
+        with self.assertRaisesRegex(ValueError, 'lock-baseline-report-maturity-violation'):
+            verify_lock_baseline_report(_rehash(maturity_type))
+
+        # Re-hashed duplicate wheel and extra entry key must fail closed.
+        dup_wheel = copy.deepcopy(report)
+        dup_wheel['locked_wheels'].append(copy.deepcopy(dup_wheel['locked_wheels'][0]))
+        dup_wheel['locked_wheel_count'] = len(dup_wheel['locked_wheels'])
+        with self.assertRaisesRegex(ValueError, 'lock-baseline-report-duplicate-wheel'):
+            verify_lock_baseline_report(_rehash(dup_wheel))
+
+        extra_key = copy.deepcopy(report)
+        extra_key['locked_runtime']['extra'] = 'nope'
+        with self.assertRaisesRegex(ValueError, 'lock-baseline-report-runtime-keys'):
+            verify_lock_baseline_report(_rehash(extra_key))
+
+        # Re-hashed contradictory artifacts_dir_present=False and bogus/duplicate missing filenames.
+        contradict = copy.deepcopy(report)
+        contradict['artifacts_dir_present'] = False
+        contradict['artifacts_required'] = True
+        contradict['verified_artifact_count'] = 1 + len(contradict['locked_wheels'])
+        contradict['missing_artifact_filenames'] = []
+        with self.assertRaisesRegex(ValueError, 'lock-baseline-report-missing-required-artifacts'):
+            verify_lock_baseline_report(_rehash(contradict))
+
+        contradict_unreq = copy.deepcopy(report)
+        contradict_unreq['artifacts_dir_present'] = False
+        contradict_unreq['artifacts_required'] = False
+        contradict_unreq['verified_artifact_count'] = 1 + len(contradict_unreq['locked_wheels'])
+        contradict_unreq['missing_artifact_filenames'] = []
+        with self.assertRaisesRegex(ValueError, 'lock-baseline-report-artifacts-dir-contradiction'):
+            verify_lock_baseline_report(_rehash(contradict_unreq))
+
+        bogus_missing = copy.deepcopy(report)
+        bogus_missing['artifacts_dir_present'] = False
+        bogus_missing['artifacts_required'] = False
+        bogus_missing['verified_artifact_count'] = 0
+        bogus_missing['missing_artifact_filenames'] = [f'bogus-{i}.whl' for i in range(1 + len(bogus_missing['locked_wheels']))]
+        with self.assertRaisesRegex(ValueError, 'lock-baseline-report-unknown-missing-artifact'):
+            verify_lock_baseline_report(_rehash(bogus_missing))
+
+        dup_missing = copy.deepcopy(report)
+        dup_missing['artifacts_dir_present'] = False
+        dup_missing['artifacts_required'] = False
+        dup_missing['verified_artifact_count'] = 0
+        dup_missing['missing_artifact_filenames'] = [dup_missing['locked_runtime']['filename']] * (1 + len(dup_missing['locked_wheels']))
+        with self.assertRaisesRegex(ValueError, 'lock-baseline-report-duplicate-missing'):
+            verify_lock_baseline_report(_rehash(dup_missing))
 
 
 if __name__ == '__main__':

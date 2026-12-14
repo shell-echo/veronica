@@ -1,6 +1,6 @@
 # CT659 受治理模块全生命周期手册对齐与全 12 套集成 / 5 套核心双版全量回归零 P3 封板
 
-`in_progress`（阶段 D/AP00/Modules→受治理模块全生命周期运维手册同步与全仓双版全量回归 + 实机一键五层三报告全链零 P3 封板，非正式 ModuleAdmissionGate、ContractArtifactGate、DeploymentQualificationGate 或生产批准声明）。承接已合入 `main`（`3dbd4ffc`）的 [CT658](CT658_GOVERNED_MODULE_DEPRECATION_LIFECYCLE.md)，同步 `docs/DEPLOYMENT_PROTOTYPE.md` 补齐 `POST /v1/tenants/<tenant_id>/modules/<module_dir>/deprecate`，并执行 CPython `3.9.6` 与 `3.13.16` 全 12 套集成套件 + 5 套核心契约套件双版全量回归与本机 macOS + Docker 一键 `veronica run-full-handoff` 五层全链复验。
+`accepted`（阶段 D/AP00/Modules→受治理模块全生命周期运维手册同步与全仓双版全量回归 + 实机一键五层三报告全链零 P3 封板，非正式 ModuleAdmissionGate、ContractArtifactGate、DeploymentQualificationGate 或生产批准声明）。承接已合入 `main`（`3dbd4ffc`）的 [CT658](CT658_GOVERNED_MODULE_DEPRECATION_LIFECYCLE.md)，同步 `docs/DEPLOYMENT_PROTOTYPE.md` 补齐 `POST /v1/tenants/<tenant_id>/modules/<module_dir>/deprecate`，并执行 CPython `3.9.6` 与 `3.13.16` 全 12 套集成套件 + 5 套核心契约套件双版全量回归与本机 macOS + Docker 一键 `veronica run-full-handoff` 五层全链复验。
 
 ## 范围与权威
 
@@ -31,7 +31,16 @@
 
 ## 验证结果与独立审查
 
-- 待执行。
+- **Python 3.9.6**：
+  - 5 套核心契约单测：**19/19 OK**（`26.990s`）；
+  - 全 12 套集成套件（`tests/integration/test_*.py`）：**48/48 OK**（`53.626s`）；
+  - `veronica verify-reproducible` 通过（`file_count = 463`、`source_tree_digest = sha256:f6e18f07...`、`evidence_bundle_digest = sha256:9f5b303f...`）；`git diff --check` 通过。
+- **Python 3.13.16**：
+  - 5 套核心契约单测：**19/19 OK**（`21.256s`）；
+  - 全 12 套集成套件：**48/48 OK**（`52.360s`）；
+  - `veronica verify-reproducible` 跨版本 `source_tree_digest` / `manifest_digest` / `evidence_bundle_digest` / `module_lifecycle_report_digest` / `observation_digest` 逐字节一致。
+- **本机 macOS + Docker 实跑一键五层三报告全链**（`veronica run-full-handoff`）：**`46s` 退出码 `0`**，`mode = full_cross_os`、`verified = true`、`cross_report_observation_digest_matched = true`、`handoff_packet_digest = sha256:635286d4943aa4f638ef162829324763654d95996be4e073055148fadddf6759`。
+- **独立只读审查**（候选提交 `d790baf7b95826f1c4293299982a6efb4c394d23`，基线 `3dbd4ffc8bda8eb1ff8a1124c91b495337b7dbec`）：**`P1: 0, P2: 0, P3: 0`**（APPROVE，全仓零遗留 P3）。
 
 ## 偏差与剩余风险
 

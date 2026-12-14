@@ -1,5 +1,8 @@
 # C2/C3当前收口路径
 
+[CT659 受治理模块全生命周期手册对齐与全 12 套集成 / 5 套核心双版全量回归零 P3 封板](../CT659_DOCS_SYNC_AND_FULL_REGRESSION_SEAL.md)
+`accepted`（阶段 D/AP00/Modules→受治理模块全生命周期运维手册同步与双版全量回归 + 实机一键五层全链零 P3 封板，非正式 Gate 声明）。在已合入 `main`（`3dbd4ffc`）的 CT658 基础上同步 `docs/DEPLOYMENT_PROTOTYPE.md` 完整记录 B08 单调生命周期（`admitted -> active -> deprecated -> revoked`）及 5 个多租户受治理模块 HTTP 端点（`GET /modules`、`POST /{admit,invoke,deprecate,revoke}`），完成 CPython `3.9.6` & `3.13.16` 双版全量回归（5 套核心 **19/19 OK** + 全 12 套集成 **48/48 OK** + `veronica verify-reproducible` `file_count = 463` 跨版本摘要逐字节一致）与本机 macOS + Docker 一键 `veronica run-full-handoff` 五层三报告全链（`46s`，`handoff_packet_digest = sha256:635286d4...`）全绿，独立首审 **`0/0/0`**（全仓零遗留 P3）。
+
 [CT658 受治理模块 `deprecated` 生命周期阶段与优雅下线支持（`POST /v1/tenants/<t>/modules/<m>/deprecate`）](../CT658_GOVERNED_MODULE_DEPRECATION_LIFECYCLE.md)
 `accepted`（阶段 AP00/Modules→补齐真实 B08 `FormalAdmissionStore` `active -> deprecated -> revoked` 全单调生命周期阶段，非正式 Gate 声明）。在已合入 `main`（`e002bce6`）的 CT657 基础上新增 `GovernedModuleHost.deprecate_module`（强校验 `current.module_ref == _module_ref` 防指针篡改、在 `FormalAdmissionStore` 提交 `target_state='deprecated'` 并原子落盘指针）与仅限 `POST` 且受 `--require-hmac` + 主体头签名绑定的 `POST /v1/tenants/<tenant_id>/modules/<module_dir>/deprecate` 端点；实证 `unadmitted -> active -> deprecated -> revoked` 全单调状态机、`deprecated` 阻断新依赖准入（`403`）与直接/级联调用（`400`）、允许有序迁移至 `revoked` 并阻断 `revoked -> deprecated` 逆向回退；双版 Python 17/17 全绿，独立首审 **`0/0/0`**（全仓零遗留 P3）。
 

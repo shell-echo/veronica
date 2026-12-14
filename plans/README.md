@@ -1,5 +1,8 @@
 # 实施切片计划索引
 
+[CT651 多租户 HTTP 运行时集成受治理模块调用端点（`POST /v1/tenants/<t>/modules/<m>/{admit,invoke,revoke}`）](CT651_MULTITENANT_GOVERNED_MODULE_ENDPOINT.md)
+`in_progress`（阶段 AP00/Modules→多租户 HTTP 运行时接入 B08 受治理模块生命周期与跨租户隔离实证，非正式 Gate 声明）。将 `GovernedModuleHost` 按租户物理隔离目录集成至 `MultiTenantPlatformRuntime` 与 `serve-multitenant`，新增受 `--require-hmac` + 租户/主体头签名绑定的模块准入/调用/吊销端点，实证跨租户隔离、多模块依赖闭包与吊销联动阻断及冷启恢复。
+
 [CT650 多模块依赖闭包与激活集吊销联动阻断实证（`modules/audit_summary_module/`）及 CT649 P3 清零](CT650_MULTI_MODULE_DEPENDENCY_CLOSURE.md)
 `accepted`（阶段 AP00/Modules→多模块 B08 激活集依赖闭包实证与低风险 P3 清零，非正式 Gate 声明）。关闭 CT649 全部 2 项 P3，新增依赖 `echo-governed-module` 的第二个受治理原型模块 `modules/audit_summary_module/`，在真实 B08 `FormalAdmissionStore` 中实证多模块激活集传递依赖闭包与下游吊销联动阻断；双版 Python 7/7 全绿，独立首审 **`0/0/0`**（全仓零遗留 P3）。
 

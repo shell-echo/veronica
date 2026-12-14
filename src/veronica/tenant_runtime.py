@@ -39,6 +39,7 @@ from veronica import (
 )
 from veronica.first_loop_runtime import FirstLoopPlatformRuntime
 from veronica.http_server import MAX_BODY_BYTES, _VeronicaThreadingHTTPServer
+from veronica.module_host import GovernedModuleHost
 from veronica.multi_process_topology import (
     PREVIOUS_SECRET_ENV_VAR,
     SECRET_ENV_VAR,
@@ -137,18 +138,28 @@ def _write_owner_metadata_atomic(wo_dir: Path, tenant_id: str, principal_id: str
 class MultiTenantPlatformRuntime:
     """Thread-safe dynamic multi-tenant / multi-work-order orchestrator over isolated SQLite store sets."""
 
-    def __init__(self, data_dir: Path) -> None:
+    def __init__(self, data_dir: Path, *, modules_root: Optional[Path] = None) -> None:
         self.data_dir = Path(data_dir).resolve()
         self.data_dir.mkdir(parents=True, exist_ok=True)
         self._tenants_root = self.data_dir / 'tenants'
         self._tenants_root.mkdir(parents=True, exist_ok=True)
+        self._modules_root = (
+            Path(modules_root)
+            if modules_root is not None
+            else Path(__file__).resolve().parents[2] / 'modules'
+        ).resolve()
         self._registry_lock = threading.Lock()
         self._runtimes: Dict[Tuple[str, str], FirstLoopPlatformRuntime] = {}
         self._owners: Dict[Tuple[str, str], str] = {}
+        self._module_hosts: Dict[str, GovernedModuleHost] = {}
+        self._module_clocks: Dict[str, int] = {}
         self._discover_existing()
 
     def _wo_dir(self, tenant_id: str, work_order_id: str) -> Path:
         return self._tenants_root / tenant_id / 'workorders' / work_order_id
+
+    def _tenant_modules_dir(self, tenant_id: str) -> Path:
+        return self._tenants_root / tenant_id / 'modules'
 
     def _discover_existing(self) -> None:
         if not self._tenants_root.is_dir():
@@ -159,6 +170,9 @@ class MultiTenantPlatformRuntime:
             if not tenant_dir.is_dir():
                 continue
             tenant_id = _validate_identifier(tenant_dir.name, 'tenant_id')
+            mod_root = tenant_dir / 'modules'
+            if mod_root.is_symlink():
+                raise ValueError('multitenant-symlink-forbidden')
             wo_root = tenant_dir / 'workorders'
             if wo_root.is_symlink():
                 raise ValueError('multitenant-symlink-forbidden')
@@ -385,6 +399,117 @@ class MultiTenantPlatformRuntime:
             'audit_snapshot_digest': _canonical_digest(body),
         }
 
+    def _get_or_create_module_host(
+        self,
+        caller_tenant_id: str,
+        caller_principal_id: str,
+        target_tenant_id: str,
+    ) -> GovernedModuleHost:
+        c_tenant = _validate_identifier(caller_tenant_id, 'caller_tenant_id')
+        _validate_identifier(caller_principal_id, 'caller_principal_id')
+        t_tenant = _validate_identifier(target_tenant_id, 'tenant_id')
+        if c_tenant != t_tenant:
+            raise PermissionError('cross-tenant-access-denied')
+        with self._registry_lock:
+            host = self._module_hosts.get(t_tenant)
+            if host is None:
+                tenant_dir = self._tenants_root / t_tenant
+                mod_dir = self._tenant_modules_dir(t_tenant)
+                if tenant_dir.is_symlink() or mod_dir.is_symlink():
+                    raise ValueError('multitenant-symlink-forbidden')
+                host = GovernedModuleHost(mod_dir, self._modules_root)
+                self._module_hosts[t_tenant] = host
+            return host
+
+    def _ensure_module_exists(self, mod_name: str) -> None:
+        mod_path = self._modules_root / mod_name
+        if not mod_path.is_symlink() and not mod_path.exists():
+            raise FileNotFoundError(f'module-not-found:{mod_name}')
+
+    def _module_now(self, tenant_id: str, *, advance: bool) -> int:
+        with self._registry_lock:
+            mod_dir = self._tenant_modules_dir(tenant_id)
+            clock_path = mod_dir / '.module_clock.json'
+            if clock_path.is_symlink():
+                raise ValueError('multitenant-symlink-forbidden')
+            cur = self._module_clocks.get(tenant_id)
+            if cur is None:
+                if clock_path.is_file():
+                    raw = json.loads(clock_path.read_text(encoding='utf-8'))
+                    if not isinstance(raw, dict) or type(raw.get('clock')) is not int:
+                        raise WorkOrderMetadataCorruptedError('module-clock-corrupted')
+                    cur = int(raw['clock'])
+                else:
+                    cur = 18
+            if advance:
+                nxt = cur + 2
+                mod_dir.mkdir(parents=True, exist_ok=True)
+                tmp = mod_dir / f'.module_clock.json.tmp.{os.getpid()}.{threading.get_ident()}'
+                tmp.write_text(json.dumps({'clock': nxt}) + '\n', encoding='utf-8')
+                os.replace(tmp, clock_path)
+                self._module_clocks[tenant_id] = nxt
+                return nxt
+            now_val = max(20, cur + 1)
+            return now_val
+
+    def admit_module(
+        self,
+        caller_tenant_id: str,
+        caller_principal_id: str,
+        target_tenant_id: str,
+        module_dir_name: str,
+    ) -> dict:
+        mod_name = _validate_identifier(module_dir_name, 'module_id')
+        host = self._get_or_create_module_host(caller_tenant_id, caller_principal_id, target_tenant_id)
+        self._ensure_module_exists(mod_name)
+        now = self._module_now(target_tenant_id, advance=True)
+        res = host.admit_and_activate(mod_name, now=now)
+        return {
+            'tenant_id': target_tenant_id,
+            'principal_id': caller_principal_id,
+            **res,
+            'maturity': _honest_maturity(),
+        }
+
+    def invoke_module(
+        self,
+        caller_tenant_id: str,
+        caller_principal_id: str,
+        target_tenant_id: str,
+        module_dir_name: str,
+        payload: dict,
+    ) -> dict:
+        mod_name = _validate_identifier(module_dir_name, 'module_id')
+        host = self._get_or_create_module_host(caller_tenant_id, caller_principal_id, target_tenant_id)
+        self._ensure_module_exists(mod_name)
+        now = self._module_now(target_tenant_id, advance=False)
+        res = host.invoke_module(mod_name, payload, now=now)
+        return {
+            'tenant_id': target_tenant_id,
+            'principal_id': caller_principal_id,
+            **res,
+            'maturity': _honest_maturity(),
+        }
+
+    def revoke_module(
+        self,
+        caller_tenant_id: str,
+        caller_principal_id: str,
+        target_tenant_id: str,
+        module_dir_name: str,
+    ) -> dict:
+        mod_name = _validate_identifier(module_dir_name, 'module_id')
+        host = self._get_or_create_module_host(caller_tenant_id, caller_principal_id, target_tenant_id)
+        self._ensure_module_exists(mod_name)
+        now = self._module_now(target_tenant_id, advance=True)
+        res = host.revoke_module(mod_name, now=now)
+        return {
+            'tenant_id': target_tenant_id,
+            'principal_id': caller_principal_id,
+            **res,
+            'maturity': _honest_maturity(),
+        }
+
     def runtime_counts(self) -> dict:
         with self._registry_lock:
             tenants = {t for t, _ in self._owners}
@@ -399,6 +524,9 @@ class MultiTenantPlatformRuntime:
             for rt in self._runtimes.values():
                 rt.close()
             self._runtimes.clear()
+            for host in self._module_hosts.values():
+                host.close()
+            self._module_hosts.clear()
 
 
 class _MultiTenantMetrics:
@@ -414,6 +542,7 @@ class _MultiTenantMetrics:
         self._integrity_errors_500 = 0
         self._work_order_runs_total = 0
         self._audit_snapshots_total = 0
+        self._module_invocations_total = 0
 
     def record_response(self, status: int) -> None:
         key = str(int(status))
@@ -435,6 +564,10 @@ class _MultiTenantMetrics:
         with self._lock:
             self._audit_snapshots_total += 1
 
+    def record_module_invocation(self) -> None:
+        with self._lock:
+            self._module_invocations_total += 1
+
     def snapshot(self, runtime: MultiTenantPlatformRuntime, *, hmac_required: bool) -> dict:
         counts = runtime.runtime_counts()
         with self._lock:
@@ -452,6 +585,7 @@ class _MultiTenantMetrics:
                 'integrity_errors_500': self._integrity_errors_500,
                 'work_order_runs_total': self._work_order_runs_total,
                 'audit_snapshots_total': self._audit_snapshots_total,
+                'module_invocations_total': self._module_invocations_total,
                 'maturity': _honest_maturity(),
             }
 
@@ -540,12 +674,31 @@ def _make_multitenant_handler(
                     metrics.record_audit_snapshot()
                     self._send_json(200, snap)
                     return
+                # /v1/tenants/<tenant_id>/modules/<module_dir>/{admit,invoke,revoke}
+                if (
+                    len(parts) == 6
+                    and parts[0] == 'v1'
+                    and parts[1] == 'tenants'
+                    and parts[3] == 'modules'
+                    and parts[5] in ('admit', 'invoke', 'revoke')
+                ):
+                    c_tenant, c_principal = self._require_caller_headers()
+                    action = parts[5]
+                    if action == 'admit':
+                        res = runtime.admit_module(c_tenant, c_principal, parts[2], parts[4])
+                    elif action == 'invoke':
+                        res = runtime.invoke_module(c_tenant, c_principal, parts[2], parts[4], payload)
+                        metrics.record_module_invocation()
+                    else:
+                        res = runtime.revoke_module(c_tenant, c_principal, parts[2], parts[4])
+                    self._send_json(200, res)
+                    return
                 self._send_json(404, {'error': 'not-found', 'path': self.path})
             except _AuthHeaderMissingError as exc:
                 self._send_json(401, {'error': str(exc)})
             except PermissionError as exc:
                 self._send_json(403, {'error': str(exc)})
-            except WorkOrderNotFoundError as exc:
+            except (WorkOrderNotFoundError, FileNotFoundError) as exc:
                 self._send_json(404, {'error': str(exc)})
             except ValueError as exc:
                 self._send_json(400, {'error': str(exc)})
@@ -624,12 +777,31 @@ def _make_multitenant_handler(
                         ),
                     )
                     return
+                # /v1/tenants/<tenant_id>/modules/<module_dir>/{admit,invoke,revoke}
+                if (
+                    len(parts) == 6
+                    and parts[0] == 'v1'
+                    and parts[1] == 'tenants'
+                    and parts[3] == 'modules'
+                    and parts[5] in ('admit', 'invoke', 'revoke')
+                ):
+                    c_tenant, c_principal = self._require_caller_headers()
+                    action = parts[5]
+                    if action == 'admit':
+                        res = runtime.admit_module(c_tenant, c_principal, parts[2], parts[4])
+                    elif action == 'invoke':
+                        res = runtime.invoke_module(c_tenant, c_principal, parts[2], parts[4], payload)
+                        metrics.record_module_invocation()
+                    else:
+                        res = runtime.revoke_module(c_tenant, c_principal, parts[2], parts[4])
+                    self._send_json(200, res)
+                    return
                 self._send_json(404, {'error': 'not-found', 'path': self.path})
             except _AuthHeaderMissingError as exc:
                 self._send_json(401, {'error': str(exc)})
             except PermissionError as exc:
                 self._send_json(403, {'error': str(exc)})
-            except WorkOrderNotFoundError as exc:
+            except (WorkOrderNotFoundError, FileNotFoundError) as exc:
                 self._send_json(404, {'error': str(exc)})
             except ValueError as exc:
                 self._send_json(400, {'error': str(exc)})

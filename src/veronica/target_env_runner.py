@@ -32,6 +32,7 @@ from veronica import (
 from veronica.deployment_bundle import stage_deployment_bundle, verify_deployment_bundle
 from veronica.evidence_harness import collect_local_evidence_bundle
 from veronica.multi_process_topology import verify_multiprocess_topology
+from veronica.tenant_runtime import verify_multitenant_isolation
 
 
 TARGET_ENV_BUNDLE_FORMAT = 'veronica-ap00-target-env-acceptance-v1'
@@ -81,6 +82,7 @@ def collect_target_env_acceptance_bundle(
 
     single_dir = work / 'single_process'
     mp_dir = work / 'multiprocess'
+    mt_dir = work / 'multitenant'
     deploy_dir = work / 'deploy_bundle'
 
     single_process_evidence = collect_local_evidence_bundle(
@@ -91,6 +93,10 @@ def collect_target_env_acceptance_bundle(
     )
     multiprocess_topology = verify_multiprocess_topology(
         mp_dir,
+        python_executable=py,
+    )
+    multitenant_isolation = verify_multitenant_isolation(
+        mt_dir,
         python_executable=py,
     )
     deploy_manifest = stage_deployment_bundle(root, deploy_dir)
@@ -107,6 +113,8 @@ def collect_target_env_acceptance_bundle(
         and multiprocess_topology.get('verified') is True
         and multiprocess_topology.get('targets_verified') == [1, 2, 3, 4, 5, 6, 7, 8]
         and multiprocess_topology.get('total_sqlite_stores') == 17
+        and multitenant_isolation.get('verified') is True
+        and multitenant_isolation.get('total_sqlite_stores') == 68
         and deploy_verification.get('verified') is True
         and deploy_verification.get('manifest_digest') == deploy_manifest.get('manifest_digest')
         and deploy_http_smoke.get('http_smoke_passed') is True
@@ -133,6 +141,7 @@ def collect_target_env_acceptance_bundle(
         'maturity': maturity,
         'single_process_evidence': single_process_evidence,
         'multiprocess_topology': multiprocess_topology,
+        'multitenant_isolation': multitenant_isolation,
         'deployment_bundle': {
             'manifest': deploy_manifest,
             'verification': deploy_verification_deterministic,

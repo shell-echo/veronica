@@ -1,7 +1,7 @@
 # 实施切片计划索引
 
 [CT622 统一 C5/C6/C7 同版本预检 CLI（`veronica verify-gate-preflight`）与全 31 包 C6/C7 基线刷新](CT622_GATE_PREFLIGHT_CLI_AND_C6_REFRESH.md)
-`in_progress`（阶段 D→C7 预检自动化与同版本基线刷新，非正式 Gate 声明）。新增 `src/veronica/gate_preflight_cli.py` 与 `veronica verify-gate-preflight` CLI，并以核准锁定工具链实跑全 31 包刷新 `R36_C6_C7_PREFLIGHT_BASELINE.md`。
+`accepted`（阶段 D→C7 预检自动化与同版本基线刷新，非正式 Gate 声明）。新增 `src/veronica/gate_preflight_cli.py` 与 `veronica verify-gate-preflight` CLI 并接入双版 CI，使用核准锁定工具链实跑全 31 包达成 **31/31 `passed`（1,355/1,355 全绿）/ 0 失败 / 0 阻塞**，刷新 `R36_C6_C7_PREFLIGHT_BASELINE.md` 至最新同版本 `manifest_digest`（`sha256:5f8fe471...`）；双版 Python 6/6 全绿，独立首审 **P1=0, P2=0, P3=2**。
 
 [CT621 全 4 有状态 Owner（`bp01`/`bp03`/`bp02`/`bp04`）独立 `SIGKILL` 恢复、5 容器 CI 与 CT620 P3 清零](CT621_ALL_OWNER_SIGKILL_AND_CONTAINER_CI.md)
 `accepted`（阶段 AP00→全角色故障注入可靠性实证、容器 CI 与低风险 P3 清零，非正式 Gate 声明）。扩展多进程与 5 容器拓扑至全部 4 个有状态 owner（`bp01`/`bp03`/`bp02`/`bp04`）逐一 `SIGKILL` 独立恢复，新增 GitHub Actions `container-stack` 实跑 CI，并关闭 CT620 全部 2 项 P3；双版 Python 10/10 全绿，本机 Docker `29.9.2` 全 4 容器 `SIGKILL` + `/tmp` 只读探针实跑通过，独立首审 **P1=0, P2=0, P3=1**（已同步记明闭环）。

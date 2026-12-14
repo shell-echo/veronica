@@ -1,5 +1,8 @@
 # C2/C3当前收口路径
 
+[CT636 多租户 `SIGKILL` 崩溃恢复与单租户落盘篡改爆炸半径隔离实证（`verify-multitenant-fault-isolation`）及 CT635 P3 清零](../CT636_MULTITENANT_FAULT_ISOLATION_AND_P3_CLOSURE.md)
+`accepted`（阶段 AP00→多租户故障注入、爆炸半径隔离实证与低风险 P3 清零，非正式 Gate 声明）。在已合入 `main`（`e25fb0f7`）的 CT635 基础上关闭 CT635 全部 2 项 P3（`verify_multitenant_secret_rotation` Phase 1 增加跨租户摘要互异断言、`test_multitenant_runtime.py` 增加宿主环境变量注入 `VERONICA_INTERSERVICE_PREVIOUS_SECRET` 防泄漏回归）；修复 `MultiTenantPlatformRuntime._get_or_create_runtime` 既有工单冷启损坏 SQLite 包裹为 `WorkOrderMetadataCorruptedError` 正确返回 HTTP `500`；新增 `verify_multitenant_fault_isolation` 与 `veronica verify-multitenant-fault-isolation` CLI，实证强制 HMAC 下 `SIGKILL`（`-9`）冷启全量恢复、以及篡改 Tenant A `bp01_execution.sqlite` 后 Tenant A fail-closed HTTP `500`（含 `execution-record-content`）而 Tenant B 仍返回 HTTP `200` 且摘要逐字节一致的物理爆炸半径隔离；双版 Python 9/9 全绿，独立首审 **P1=0, P2=0, P3=2**。
+
 [CT635 多租户强制 HMAC 双密钥零停机滚动轮换实证（`verify-multitenant-rotation`）与 CT634 P3 全量清零](../CT635_MULTITENANT_HMAC_ROTATION_AND_P3_CLOSURE.md)
 `accepted`（阶段 AP00→多租户零停机密钥轮换安全实证与低风险 P3 清零，非正式 Gate 声明）。在已合入 `main`（`1afc8d1b`）的 CT634 基础上关闭 CT634 全部 2 项 P3（`handoff_packet.py` `_validate_target_env_report` 对 `total_sqlite_stores == 68` 与 `work_orders_verified == 4` 改用严格 `type(...) is int` 校验，`test_handoff_packet.py` 补齐 9 项细粒度负例 `subTest`）；新增 `verify_multitenant_secret_rotation` 与 `veronica verify-multitenant-rotation` CLI，通过真实 `serve-multitenant --require-hmac` 子进程实证三阶段零停机双密钥滚动轮换（Phase 1 单密钥 A + 未签名/主体头篡改 `401` + 跨租户 `403`；Phase 2 主 B + 前置 A 双密钥重叠 + 重放 `401` + B 下伪造主体头 `401`；Phase 3 切主 B + 摘要一致 + 旧密钥 A 吊销 `401`；34 独立 SQLite 库与三阶段 `SIGTERM` `[0, 0, 0]`）；双版 Python 11/11 全绿，独立首审 **P1=0, P2=0, P3=2**。
 

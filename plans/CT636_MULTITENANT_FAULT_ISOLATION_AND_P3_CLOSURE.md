@@ -1,6 +1,6 @@
 # CT636 多租户 `SIGKILL` 崩溃恢复与单租户落盘篡改爆炸半径隔离实证（`verify-multitenant-fault-isolation`）及 CT635 P3 清零
 
-`in_progress`（阶段 AP00→多租户故障注入、爆炸半径隔离实证与低风险 P3 清零，非正式 Gate/冻结/生产批准声明）。承接已合入 `main`（`e25fb0f7`）的 [CT635](CT635_MULTITENANT_HMAC_ROTATION_AND_P3_CLOSURE.md)，一次性关闭 CT635 全部 2 项 P3，并新增多租户 `SIGKILL` 硬杀恢复与单租户 SQLite 落盘篡改爆炸半径隔离验证器 `verify_multitenant_fault_isolation` 及 `veronica verify-multitenant-fault-isolation` CLI。
+`accepted`（阶段 AP00→多租户故障注入、爆炸半径隔离实证与低风险 P3 清零，非正式 Gate/冻结/生产批准声明）。承接已合入 `main`（`e25fb0f7`）的 [CT635](CT635_MULTITENANT_HMAC_ROTATION_AND_P3_CLOSURE.md)，一次性关闭 CT635 全部 2 项 P3，并新增多租户 `SIGKILL` 硬杀恢复与单租户 SQLite 落盘篡改爆炸半径隔离验证器 `verify_multitenant_fault_isolation` 及 `veronica verify-multitenant-fault-isolation` CLI（同步修复冷启加载损坏 SQLite 误映射 HTTP `400` 而非 `500` 的状态码缺陷）。
 
 ## 范围与权威
 
@@ -39,9 +39,16 @@
 
 ## 验证结果与独立审查
 
-- 待执行。
+- **双版 Python 集成测试 + AST 守卫**：
+  - Apple CPython `3.9.6`：`tests.integration.test_multitenant_runtime`、`tests.integration.test_first_loop_8_targets` — **9/9 OK**（`5.306s`）；
+  - `mise` CPython `3.13.16`：同套件 — **9/9 OK**（`5.353s`）。
+- **仓库卫生与白名单**：`git diff --check` 通过；`spec/contract/source_inputs/`、`pyproject.toml`、`tools/contract/requirements.lock` 零修改；`src/veronica/` 零 `test_*`/`unittest` 导入。
+- **独立只读审查（`CT636 Independent Reviewer`，审查 `e25fb0f7..6b7a16e5`）**：**PASS（`P1=0 / P2=0 / P3=2`）**；独立双版复跑均 **9/9 OK**。
 
 ## 偏差与剩余风险
 
-- **偏差**：无。
+- **偏差**：实测阶段发现 `ExecutionLifecycleStore` 检测到落盘篡改抛出 `ValueError('execution-record-content')` 时在 `MultiTenantHandler` 会误映射 HTTP `400`，已在 `MultiTenantPlatformRuntime._get_or_create_runtime` 既有工单冷启分支包裹为 `WorkOrderMetadataCorruptedError` 正确映射 HTTP `500`（保持在白名单 `src/veronica/tenant_runtime.py` 内）。
+- **独立审查遗留 P3（留待后续切片收口）**：
+  - **P3-1**：`src/veronica/tenant_runtime.py` `verify_multitenant_fault_isolation` 与单测补充显式断言 `sigkill_rc == -int(signal.SIGKILL)`（防止提前非 `SIGKILL` 退出仍报告恢复成功）。
+  - **P3-2**：更新 `WorkOrderMetadataCorruptedError` docstring，明确其覆盖 `workorder_owner.json` 与既有工单冷启 SQLite 存储完整性错误。
 - **剩余风险**：本切片实证多租户 `SIGKILL` 恢复与单租户落盘篡改爆炸半径隔离并关闭 CT635 全部 2 项 P3，不构成正式 Gate 通过或生产批准；8,600 原父仍为 `open`，49 项 r36 新要求仍为 `not_executed`。

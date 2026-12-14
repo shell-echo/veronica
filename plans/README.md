@@ -1,7 +1,7 @@
 # 实施切片计划索引
 
 [CT669 隔离 A2 离线运行时环境构建器（`tools/runtime/setup_a2.py`）与三平台 SHA256 验签安装实证](CT669_A2_ISOLATED_RUNTIME_VENV_SETUP.md)
-`in_progress`（阶段 AP00/方案 A2→新增 `tools/runtime/setup_a2.py` 按 SHA256 验签构建隔离 `tools/runtime/.venv` 并实证 13 个锁定 wheel 离线安装与导入，非正式 Gate 声明）。
+`accepted`（阶段 AP00/方案 A2→新增 `tools/runtime/setup_a2.py` 按 SHA256 验签构建隔离 `tools/runtime/.venv` 并实证 13 个锁定 wheel 离线安装与导入，非正式 Gate 声明）。实机 `darwin/arm64` + CPython `3.13.16` 校验并离线安装全部 **13/13** wheel（`uvicorn 0.56.0` / `starlette 1.10.0` / `httpx 0.29.0` / `cryptography 51.0.1` + Ed25519 冒烟全绿、`--verify-only` 离线复核全绿），独立首审 **P1=0, P2=0, P3=3**（3 项 P3 记入 CT670 闭环）。
 
 [CT668 CI 接入依赖锁基线与 ASGI 隔离层测试及全 14 套集成 / 5 套核心双版全量回归封板](CT668_CI_LOCK_BASELINE_AND_FULL_REGRESSION.md)
 `accepted`（阶段 D/AP00/方案 A2→CI 接入 `test_dependency_lock_verifier`、`test_asgi_adapter` 与 `verify-lock-baseline --runtime-lock` 并完成双版全量回归封板，非正式 Gate 声明）。CI 双版 `verify` 补齐全部 14 套集成测试与三平台 A2 候选锁自动校验，双版 Python 核心 **19/19 OK** + 全 14 套集成 **58/58 OK** + `verify-reproducible`（`file_count = 467`）+ 依赖锁预检跨版本摘要逐字节一致，独立首审 **`0/0/0`**（全仓零遗留 P3）。

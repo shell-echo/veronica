@@ -1,6 +1,6 @@
 # CT669 隔离 A2 离线运行时环境构建器（`tools/runtime/setup_a2.py`）与三平台 SHA256 验签安装实证
 
-- **状态**：`in_progress`
+- **状态**：`accepted`
 - **阶段**：阶段 AP00 / 方案 A2 离线环境验证（基于 `tools/runtime/requirements.a2.lock.json` 构建隔离 `tools/runtime/.venv`，零 pip 解析器、零构建钩子、严格 SHA256/体积验签；非正式 Gate 声明）
 - **基线**：`ec449070`（`main`，CT668 已合入，全仓零遗留 P3）
 - **分支**：`codex/ct669-a2-isolated-runtime-venv-setup`
@@ -46,4 +46,9 @@
 
 ## 偏差与剩余风险
 
-- 待执行与独立审查后如实记录。
+- 无偏差；全部改动严格落在白名单内，`pyproject.toml` 保持 `dependencies = []`，`.venv/` 与 `artifacts/` 均已 `.gitignore` 且未追踪。
+- **验证与审查结论**：
+  - 在本机 `darwin/arm64` + CPython `3.13.16` 实跑 `tools/runtime/setup_a2.py` 及 `--verify-only` 离线复核均退出码 `0`：全部 **13/13** 个锁定 wheel 通过精确字节数与 SHA256 验签并成功离线安装至 `tools/runtime/.venv`，导入冒烟验证 `uvicorn 0.56.0`、`starlette 1.10.0`、`httpx 0.29.0`、`cryptography 51.0.1` 及 Ed25519 签名/验签全绿；`git diff --check` 零错误。
+  - 独立只读审查首审 **PASS（`P1: 0, P2: 0, P3: 3`）**；3 项低风险 P3（`--verify-only` 路径增补 `VENV_DIR.is_symlink()` 检查、下载清理改捕获 `BaseException`、子进程透传 `clean_env` 与 `resp.url` 复核）记入 CT670 一并闭环。
+- **剩余风险与诚实边界**：
+  - 本机隔离 `tools/runtime/.venv` 为方案 A2 本地验证环境，不替代正式 `ApplicationDependencyLockGate`、`ContractArtifactGate` 或 `ProductionApproval`。

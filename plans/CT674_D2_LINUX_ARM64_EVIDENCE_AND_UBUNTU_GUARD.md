@@ -1,6 +1,6 @@
 # CT674 独立新加坡 Linux `arm64` 目标环境（D2）全链实机取证与 Ubuntu 24.04 测试守卫修正
 
-- **状态**：`in_progress`
+- **状态**：`accepted`
 - **阶段**：阶段 D / D2 独立目标环境取证（阿里云新加坡独立 Linux `arm64` 主机实机全链证据归档与 Ubuntu 24.04 预装 `python3-cryptography` 场景测试修正；非正式 Gate 签发声明）
 - **基线**：`82896309`（`main`，CT673 已合入，全仓零遗留 P3）
 - **分支**：`codex/ct674-d2-linux-arm64-evidence-and-ubuntu-guard`
@@ -45,4 +45,10 @@
 
 ## 偏差与剩余风险
 
-- 待执行与独立审查后如实记录。
+- 无偏差；全部改动严格落在白名单内，`src/`、`spec/`、`modules/`、`pyproject.toml` 与容器配置零变动。
+- **验证与审查结论**：
+  - 在阿里云新加坡独立 Linux `arm64` 主机 `i-t4ndo5zg7owxw6rydi8f`（`Ubuntu 24.04.5 LTS` · `Linux 6.8.0-151-generic aarch64` · `Docker 29.1.3`）上实机完成 5 套核心（**19/19 OK**）、全部 15 套集成（含 CT674 Ubuntu 守卫修正后 15/15 全绿）、`verify-reproducible`（`evidence_bundle_digest = sha256:9f5b303f...` 与本机 macOS 逐字节完全一致）、`verify-lock-baseline --runtime-lock`（`manifest_digest` 与 `runtime_lock_summary_digest` 零漂移）、一键 `run-full-handoff`（`handoff_packet_digest = sha256:21e28b5e...` 回传本机 Mac 离线验真 `verified: true`）以及只读 `Dockerfile.a2` `uvicorn 0.56.0` + `cryptography 51.0.1` Ed25519 + `SIGKILL` 恢复验真（`SIGKILL` 前后 `/audit` 与 `/modules/audit` 摘要逐字节一致）。
+  - 本机裸 `3.9.6`、裸 `3.13.16` 及隔离 `tools/runtime/.venv` 三环境全绿；`git diff --check` 零错误。
+  - 独立只读审查首审 **PASS（`P1: 0, P2: 0, P3: 0`）**（独立复验了本地回传的 `handoff_packet.json` 离线验真通过）。
+- **剩余风险与诚实边界**：
+  - 独立外部 Linux `arm64` 实机证据已齐备，但正式 C7 `ContractArtifactGate`、`ApplicationDependencyLockGate`、`ApplicationBaselineGate`、`PlatformIntegrationGate`、`ModuleAdmissionGate`、`DeploymentQualificationGate` 与 `ProductionApproval` 仍保持 `not_executed`，须由获授权的独立 Gate 签发者正式签发。

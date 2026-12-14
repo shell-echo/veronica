@@ -1,6 +1,6 @@
 # CT625 跨 OS 实跑移交证据链全链路实证（macOS + Docker 5 容器）、CI 端到端闭环与 CT624 P3 清零
 
-`in_progress`（阶段 D/AP00→跨 OS 实跑移交包端到端实证、CI 闭环与低风险 P3 清零，非正式 Gate/冻结/生产批准声明）。承接已合入 `main`（`ed5f7f4a`）的 [CT624](CT624_HANDOFF_EVIDENCE_BINDING_AND_P3_CLOSURE.md)，关闭 CT624 全部 2 项 P3（Python 3.9/3.10 TOML 兜底支持 `[[...]]` 数组表头、挂载报告 `observation_digest` 严格 64-hex 校验及 `original_parents_open == 8600` / `r36_49_formal_status == 'not_executed'` 断言），将完整实跑链（`verify-target-env` + `verify-container-stack` → `build-handoff-packet --target-env-report ... --container-stack-report ...` → `build-handoff-packet --verify-file`）接入 GitHub Actions `container-stack` CI，并在本机真实 macOS + Docker `29.9.2` 5 容器环境下端到端实跑产出经 `--verify-file` 验真通过的跨 OS 移交包。
+`accepted`（阶段 D/AP00→跨 OS 实跑移交包端到端实证、CI 闭环与低风险 P3 清零，非正式 Gate/冻结/生产批准声明）。承接已合入 `main`（`ed5f7f4a`）的 [CT624](CT624_HANDOFF_EVIDENCE_BINDING_AND_P3_CLOSURE.md)，关闭 CT624 全部 2 项 P3（Python 3.9/3.10 TOML 兜底支持 `[[...]]` 数组表头、挂载报告 `observation_digest` 严格 64-hex 校验及 `original_parents_open == 8600` / `r36_49_formal_status == 'not_executed'` 断言），将完整实跑链（`verify-target-env` + `verify-container-stack` → `build-handoff-packet --target-env-report ... --container-stack-report ...` → `build-handoff-packet --verify-file`）接入 GitHub Actions `container-stack` CI，并在本机真实 macOS + Docker `29.9.2` 5 容器环境下端到端实跑产出经 `--verify-file` 验真通过的跨 OS 移交包。
 
 ## 范围与权威
 
@@ -36,9 +36,17 @@
 
 ## 验证结果与独立审查
 
-- 待执行。
+- **CPython `3.9.6`**（`python3 -B`）：`tests.integration.test_handoff_packet` + `tests.integration.test_first_loop_8_targets` **7/7 OK**，`git diff --check` 退出码 `0`。
+- **CPython `3.13.16`**（`mise exec python@3.13.16 -- python3 -B`）：上述全套 **7/7 OK**。
+- **本机真实跨 OS 全链路实跑**（macOS `verify-target-env` + Docker `29.9.2` Linux 5 容器 `verify-container-stack` → `build-handoff-packet` → `--verify-file`，耗时 `45s`）：
+  - `verified = true`、`cross_report_observation_digest_matched = true`；
+  - 跨 OS 逐字节一致 `observation_digest = sha256:8839bd607a46ec59b20aefc058cd0011a9d06faace5aef34f71bc9595e82efa4`；
+  - 移交包 `handoff_packet_digest = sha256:571d581077013c1dd7f97940525a459117624a95bd25f8716940111c7396b9d9`。
+- **独立只读审查**（精确候选提交 `d38cb71ac9e07d073872a03ca85300ac61e9ed34`）：**通过（P1=0, P2=0, P3=2）**；`spec/contract/source_inputs/` 零改动、AST 零测试导入与零未锁第三方依赖全绿、双版复核 7/7 全绿。
 
 ## 偏差与剩余风险
 
 - **偏差**：无。
-- **剩余风险**：本切片完成跨 OS（macOS + Linux 5 容器）实跑移交包端到端链式实证、CI 闭环并清零 CT624 全部 2 项 P3，不构成正式 Gate 通过或生产批准；8,600 原父仍为 `open`，49 项 r36 新要求仍为 `not_executed`。
+- **剩余风险**：
+  1. 本切片完成跨 OS（macOS + Linux 5 容器）实跑移交包端到端链式实证、CI 闭环并清零 CT624 全部 2 项 P3，不构成正式 `ContractArtifactGate` 通过或生产批准；8,600 原父仍为 `open`，49 项 r36 新要求仍为 `not_executed`。
+  2. 记录 2 项低风险 P3 待后续迭代顺带吸收：P3-1（Python 3.9/3.10 TOML 兜底区分 `[table]` 与 `[[array]]` 避免 `[[project]]` 被当作表）；P3-2（`_HEX64_RE` 使用 `\Z` 锚点防止末尾换行符被 `.match()` 放行）。

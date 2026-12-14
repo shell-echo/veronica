@@ -1,5 +1,8 @@
 # C2/C3当前收口路径
 
+[CT625 跨 OS 实跑移交证据链全链路实证（macOS + Docker 5 容器）、CI 端到端闭环与 CT624 P3 清零](../CT625_LIVE_HANDOFF_CHAIN_CI_AND_P3_CLOSURE.md)
+`accepted`（阶段 D/AP00→跨 OS 实跑移交包端到端实证、CI 闭环与低风险 P3 清零，非正式 Gate 声明）。在已合入 `main`（`ed5f7f4a`）的 CT624 基础上关闭 CT624 全部 2 项 P3（Python 3.9/3.10 TOML 兜底支持 `[[...]]` 数组表头切节、挂载报告 `observation_digest` 严格 64-hex 校验及 `original_parents_open == 8600` / `r36_49_formal_status == 'not_executed'` 断言）；将完整实跑链（`verify-target-env` + `verify-container-stack` → `build-handoff-packet` → `--verify-file`）接入 `.github/workflows/veronica-ci.yml` `container-stack` CI，并在本机真实 macOS + Docker `29.9.2` 5 容器端到端实跑通过（`45s`，`cross_report_observation_digest_matched = true`，跨 OS `observation_digest = sha256:8839bd60...`，`handoff_packet_digest = sha256:571d5810...`）；双版 Python 7/7 全绿，独立首审 **P1=0, P2=0, P3=2**。
+
 [CT624 移交证据包实跑证据链绑定（`--target-env-report`/`--container-stack-report` 跨 OS 摘要防伪对账）与 CT623 P3 全量清零](../CT624_HANDOFF_EVIDENCE_BINDING_AND_P3_CLOSURE.md)
 `accepted`（阶段 D/AP00→正式 Gate 移交证据包实跑证据密码学链式绑定与 CT623 P3 全量清零，非正式 Gate 声明）。在已合入 `main`（`34fcdb45`）的 CT623 基础上关闭 CT623 全部 3 项 P3（`pyproject.toml` `[project]` 节限定 `tomllib`/3.9 按节兜底解析与 `runtime.name`/`version` 非空校验、`--verify-file` 与构建参数互斥报错、`handoff-baseline-manifest-digest-drift` 显式漂移单测）；为 `handoff_packet.py` 与 `veronica build-handoff-packet` 增加 `--target-env-report` 与 `--container-stack-report` 密码学挂载复算、容器 `contract_digests` 零漂移对账及跨 OS `observation_digest` 逐字节一致校验；双版 Python 7/7 全绿，独立首审 **P1=0, P2=0, P3=2**。
 

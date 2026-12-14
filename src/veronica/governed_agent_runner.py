@@ -18,7 +18,7 @@ from pathlib import Path
 import re
 import sqlite3
 import threading
-from typing import Iterable, Optional
+from typing import Iterable
 
 from veronica import (
     APPLICATION_DEPENDENCY_LOCK_PASSED,
@@ -28,8 +28,10 @@ from veronica import (
 )
 from veronica.adapters.llm_provider_boundary import (
     LlmCompletionRequest,
+    LlmCompletionResponse,
     LlmProviderError,
     LlmProviderPort,
+    LlmUsageRecord,
 )
 
 
@@ -123,10 +125,22 @@ class GovernedAgentLlmRunner:
         self._usage_path = self._dir / _STORE_FILENAMES[1]
         self._turn_path = self._dir / _STORE_FILENAMES[2]
 
-        self._grant_db = _open_owner_db(self._grant_path)
-        self._usage_db = _open_owner_db(self._usage_path)
-        self._turn_db = _open_owner_db(self._turn_path)
-        self._init_schemas()
+        opened = []
+        try:
+            self._grant_db = _open_owner_db(self._grant_path)
+            opened.append(self._grant_db)
+            self._usage_db = _open_owner_db(self._usage_path)
+            opened.append(self._usage_db)
+            self._turn_db = _open_owner_db(self._turn_path)
+            opened.append(self._turn_db)
+            self._init_schemas()
+        except BaseException:
+            for conn in opened:
+                try:
+                    conn.close()
+                except Exception:
+                    pass
+            raise
 
     def _init_schemas(self) -> None:
         self._grant_db.execute(
@@ -197,6 +211,10 @@ class GovernedAgentLlmRunner:
     ) -> dict:
         gid = _validate_id(grant_id, 'grant_id')
         pid = _validate_id(principal_id, 'principal_id')
+        _require(
+            not isinstance(allowed_models, (str, bytes)) and isinstance(allowed_models, Iterable),
+            'agent-grant-invalid-models',
+        )
         models = sorted({m.strip() for m in allowed_models if isinstance(m, str) and m.strip()})
         _require(len(models) > 0, 'agent-grant-empty-models')
         _require(type(budget_token_limit) is int and budget_token_limit > 0, 'agent-grant-invalid-budget')
@@ -268,8 +286,11 @@ class GovernedAgentLlmRunner:
         return int(row[0]) if row is not None else 0
 
     def _next_turn_id(self, work_order_id: str) -> str:
-        row = self._turn_db.execute('SELECT COALESCE(MAX(seq), 0) FROM agent_turn_log').fetchone()
-        next_seq = (int(row[0]) if row is not None else 0) + 1
+        t_row = self._turn_db.execute('SELECT COALESCE(MAX(seq), 0) FROM agent_turn_log').fetchone()
+        u_row = self._usage_db.execute('SELECT COALESCE(MAX(seq), 0) FROM llm_usage_ledger').fetchone()
+        t_seq = int(t_row[0]) if t_row is not None else 0
+        u_seq = int(u_row[0]) if u_row is not None else 0
+        next_seq = max(t_seq, u_seq) + 1
         return f'{work_order_id}-turn-{next_seq:04d}'
 
     def execute_turn(
@@ -329,6 +350,8 @@ class GovernedAgentLlmRunner:
 
             try:
                 res = self._provider.complete(request)
+                if not isinstance(res, LlmCompletionResponse) or not isinstance(res.usage, LlmUsageRecord):
+                    raise LlmProviderError('agent-invalid-provider-response')
             except LlmProviderError as exc:
                 err_code = str(exc)
                 fail_body = {

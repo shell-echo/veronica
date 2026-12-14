@@ -37,7 +37,16 @@ from veronica import (
     PLATFORM_INTEGRATION_GATE_PASSED,
     PRODUCTION_APPROVED,
 )
+from veronica.adapters.llm_provider_boundary import (
+    DeterministicStubLlmAdapter,
+    LlmCompletionRequest,
+    LlmMessage,
+    LlmProviderError,
+    LlmProviderPort,
+    OpenAICompatibleHttpAdapter,
+)
 from veronica.first_loop_runtime import FirstLoopPlatformRuntime
+from veronica.governed_agent_runner import GovernedAgentLlmRunner
 from veronica.http_server import MAX_BODY_BYTES, _VeronicaThreadingHTTPServer
 from veronica.module_host import POINTER_INDEX_FILENAME, GovernedModuleHost
 from veronica.multi_process_topology import (
@@ -136,10 +145,30 @@ def _write_owner_metadata_atomic(wo_dir: Path, tenant_id: str, principal_id: str
     return record
 
 
+def build_default_llm_provider_from_env() -> LlmProviderPort:
+    """Build default `LlmProviderPort` from env (`VERONICA_LLM_BASE_URL`) or deterministic stub."""
+    base_url = os.environ.get('VERONICA_LLM_BASE_URL', '').strip()
+    if base_url:
+        api_key = os.environ.get('VERONICA_LLM_API_KEY') or None
+        provider_id = os.environ.get('VERONICA_LLM_PROVIDER_ID', '').strip() or 'openai-compat'
+        return OpenAICompatibleHttpAdapter(
+            base_url=base_url,
+            api_key=api_key,
+            provider_id=provider_id,
+        )
+    return DeterministicStubLlmAdapter(provider_id='veronica-stub-llm')
+
+
 class MultiTenantPlatformRuntime:
     """Thread-safe dynamic multi-tenant / multi-work-order orchestrator over isolated SQLite store sets."""
 
-    def __init__(self, data_dir: Path, *, modules_root: Optional[Path] = None) -> None:
+    def __init__(
+        self,
+        data_dir: Path,
+        *,
+        modules_root: Optional[Path] = None,
+        llm_provider: Optional[LlmProviderPort] = None,
+    ) -> None:
         self.data_dir = Path(data_dir).resolve()
         self.data_dir.mkdir(parents=True, exist_ok=True)
         self._tenants_root = self.data_dir / 'tenants'
@@ -149,12 +178,18 @@ class MultiTenantPlatformRuntime:
             if modules_root is not None
             else Path(__file__).resolve().parents[2] / 'modules'
         ).resolve()
+        if llm_provider is not None and not isinstance(llm_provider, LlmProviderPort):
+            raise ValueError('multitenant-invalid-llm-provider')
+        self._llm_provider: LlmProviderPort = (
+            llm_provider if llm_provider is not None else build_default_llm_provider_from_env()
+        )
         self._registry_lock = threading.Lock()
         self._runtimes: Dict[Tuple[str, str], FirstLoopPlatformRuntime] = {}
         self._owners: Dict[Tuple[str, str], str] = {}
         self._module_hosts: Dict[str, GovernedModuleHost] = {}
         self._module_clocks: Dict[str, int] = {}
         self._module_op_locks: Dict[str, threading.Lock] = {}
+        self._agent_runners: Dict[str, GovernedAgentLlmRunner] = {}
         self._discover_existing()
 
     def _wo_dir(self, tenant_id: str, work_order_id: str) -> Path:
@@ -162,6 +197,9 @@ class MultiTenantPlatformRuntime:
 
     def _tenant_modules_dir(self, tenant_id: str) -> Path:
         return self._tenants_root / tenant_id / 'modules'
+
+    def _tenant_agent_dir(self, tenant_id: str) -> Path:
+        return self._tenants_root / tenant_id / 'agent'
 
     def _discover_existing(self) -> None:
         if not self._tenants_root.is_dir():
@@ -174,6 +212,9 @@ class MultiTenantPlatformRuntime:
             tenant_id = _validate_identifier(tenant_dir.name, 'tenant_id')
             mod_root = tenant_dir / 'modules'
             if mod_root.is_symlink():
+                raise ValueError('multitenant-symlink-forbidden')
+            agent_root = tenant_dir / 'agent'
+            if agent_root.is_symlink():
                 raise ValueError('multitenant-symlink-forbidden')
             wo_root = tenant_dir / 'workorders'
             if wo_root.is_symlink():
@@ -602,6 +643,108 @@ class MultiTenantPlatformRuntime:
             'module_audit_snapshot_digest': _canonical_digest(body),
         }
 
+    def _get_or_create_agent_runner(
+        self,
+        caller_tenant_id: str,
+        caller_principal_id: str,
+        target_tenant_id: str,
+    ) -> GovernedAgentLlmRunner:
+        c_tenant = _validate_identifier(caller_tenant_id, 'caller_tenant_id')
+        _validate_identifier(caller_principal_id, 'caller_principal_id')
+        t_tenant = _validate_identifier(target_tenant_id, 'tenant_id')
+        if c_tenant != t_tenant:
+            raise PermissionError('cross-tenant-access-denied')
+        with self._registry_lock:
+            runner = self._agent_runners.get(t_tenant)
+            if runner is None:
+                tenant_dir = self._tenants_root / t_tenant
+                agent_dir = self._tenant_agent_dir(t_tenant)
+                if tenant_dir.is_symlink() or agent_dir.is_symlink():
+                    raise ValueError('multitenant-symlink-forbidden')
+                runner = GovernedAgentLlmRunner(agent_dir, t_tenant, self._llm_provider)
+                self._agent_runners[t_tenant] = runner
+            return runner
+
+    def issue_agent_grant(
+        self,
+        caller_tenant_id: str,
+        caller_principal_id: str,
+        target_tenant_id: str,
+        payload: dict,
+    ) -> dict:
+        if not isinstance(payload, dict):
+            raise ValueError('agent-grant-payload-must-be-object')
+        runner = self._get_or_create_agent_runner(caller_tenant_id, caller_principal_id, target_tenant_id)
+        max_per_call = payload.get('max_tokens_per_call', 256)
+        res = runner.issue_grant(
+            grant_id=payload.get('grant_id'),  # type: ignore[arg-type]
+            principal_id=caller_principal_id,
+            allowed_models=payload.get('allowed_models'),  # type: ignore[arg-type]
+            budget_token_limit=payload.get('budget_token_limit'),  # type: ignore[arg-type]
+            max_tokens_per_call=max_per_call,
+        )
+        return {**res, 'maturity': _honest_maturity()}
+
+    def revoke_agent_grant(
+        self,
+        caller_tenant_id: str,
+        caller_principal_id: str,
+        target_tenant_id: str,
+        grant_id: str,
+    ) -> dict:
+        runner = self._get_or_create_agent_runner(caller_tenant_id, caller_principal_id, target_tenant_id)
+        res = runner.revoke_grant(
+            grant_id=grant_id,
+            caller_tenant_id=caller_tenant_id,
+            caller_principal_id=caller_principal_id,
+        )
+        return {**res, 'maturity': _honest_maturity()}
+
+    def execute_agent_turn(
+        self,
+        caller_tenant_id: str,
+        caller_principal_id: str,
+        target_tenant_id: str,
+        payload: dict,
+    ) -> dict:
+        if not isinstance(payload, dict):
+            raise ValueError('agent-turn-payload-must-be-object')
+        runner = self._get_or_create_agent_runner(caller_tenant_id, caller_principal_id, target_tenant_id)
+        raw_msgs = payload.get('messages')
+        if not isinstance(raw_msgs, list) or not raw_msgs:
+            raise ValueError('agent-turn-messages-invalid')
+        msgs = []
+        for item in raw_msgs:
+            if not isinstance(item, dict):
+                raise ValueError('agent-turn-message-item-invalid')
+            msgs.append(LlmMessage(role=item.get('role'), content=item.get('content')))  # type: ignore[arg-type]
+        max_tokens = payload.get('max_tokens', 256)
+        temperature = payload.get('temperature', 0.0)
+        if type(temperature) is bool or not isinstance(temperature, (int, float)):
+            raise ValueError('agent-turn-temperature-invalid')
+        req = LlmCompletionRequest(
+            model=payload.get('model'),  # type: ignore[arg-type]
+            messages=tuple(msgs),
+            max_tokens=max_tokens,
+            temperature=float(temperature),
+        )
+        return runner.execute_turn(
+            caller_tenant_id=caller_tenant_id,
+            caller_principal_id=caller_principal_id,
+            grant_id=payload.get('grant_id'),  # type: ignore[arg-type]
+            work_order_id=payload.get('work_order_id'),  # type: ignore[arg-type]
+            request=req,
+        )
+
+    def get_agent_audit_snapshot(
+        self,
+        caller_tenant_id: str,
+        caller_principal_id: str,
+        target_tenant_id: str,
+    ) -> dict:
+        runner = self._get_or_create_agent_runner(caller_tenant_id, caller_principal_id, target_tenant_id)
+        return runner.export_audit_snapshot(caller_tenant_id=caller_tenant_id)
+
     def runtime_counts(self) -> dict:
         with self._registry_lock:
             tenants = {t for t, _ in self._owners}
@@ -621,6 +764,9 @@ class MultiTenantPlatformRuntime:
             self._module_hosts.clear()
             self._module_clocks.clear()
             self._module_op_locks.clear()
+            for runner in self._agent_runners.values():
+                runner.close()
+            self._agent_runners.clear()
 
 
 def verify_module_audit_snapshot(snapshot: dict) -> dict:
@@ -690,6 +836,7 @@ class _MultiTenantMetrics:
         self._work_order_runs_total = 0
         self._audit_snapshots_total = 0
         self._module_invocations_total = 0
+        self._agent_turns_total = 0
 
     def record_response(self, status: int) -> None:
         key = str(int(status))
@@ -715,6 +862,10 @@ class _MultiTenantMetrics:
         with self._lock:
             self._module_invocations_total += 1
 
+    def record_agent_turn(self) -> None:
+        with self._lock:
+            self._agent_turns_total += 1
+
     def snapshot(self, runtime: MultiTenantPlatformRuntime, *, hmac_required: bool) -> dict:
         counts = runtime.runtime_counts()
         with self._lock:
@@ -733,6 +884,7 @@ class _MultiTenantMetrics:
                 'work_order_runs_total': self._work_order_runs_total,
                 'audit_snapshots_total': self._audit_snapshots_total,
                 'module_invocations_total': self._module_invocations_total,
+                'agent_turns_total': self._agent_turns_total,
                 'maturity': _honest_maturity(),
             }
 
@@ -826,6 +978,20 @@ def _make_multitenant_handler(
                     self._verify_hmac_if_required('GET', b'')
                     c_tenant, c_principal = self._require_caller_headers()
                     self._send_json(200, runtime.get_observation(c_tenant, c_principal, parts[2], parts[4]))
+                    return
+                # /v1/tenants/<tenant_id>/agent/audit
+                if (
+                    len(parts) == 5
+                    and parts[0] == 'v1'
+                    and parts[1] == 'tenants'
+                    and parts[3] == 'agent'
+                    and parts[4] == 'audit'
+                ):
+                    self._verify_hmac_if_required('GET', b'')
+                    c_tenant, c_principal = self._require_caller_headers()
+                    snap = runtime.get_agent_audit_snapshot(c_tenant, c_principal, parts[2])
+                    metrics.record_audit_snapshot()
+                    self._send_json(200, snap)
                     return
                 # /v1/tenants/<tenant_id>/workorders/<wo_id>/audit
                 if (
@@ -946,6 +1112,44 @@ def _make_multitenant_handler(
                         res = runtime.revoke_module(c_tenant, c_principal, parts[2], parts[4])
                     self._send_json(200, res)
                     return
+                # /v1/tenants/<tenant_id>/agent/grants
+                if (
+                    len(parts) == 5
+                    and parts[0] == 'v1'
+                    and parts[1] == 'tenants'
+                    and parts[3] == 'agent'
+                    and parts[4] == 'grants'
+                ):
+                    c_tenant, c_principal = self._require_caller_headers()
+                    res = runtime.issue_agent_grant(c_tenant, c_principal, parts[2], payload)
+                    self._send_json(200, res)
+                    return
+                # /v1/tenants/<tenant_id>/agent/grants/<grant_id>/revoke
+                if (
+                    len(parts) == 7
+                    and parts[0] == 'v1'
+                    and parts[1] == 'tenants'
+                    and parts[3] == 'agent'
+                    and parts[4] == 'grants'
+                    and parts[6] == 'revoke'
+                ):
+                    c_tenant, c_principal = self._require_caller_headers()
+                    res = runtime.revoke_agent_grant(c_tenant, c_principal, parts[2], parts[5])
+                    self._send_json(200, res)
+                    return
+                # /v1/tenants/<tenant_id>/agent/turns
+                if (
+                    len(parts) == 5
+                    and parts[0] == 'v1'
+                    and parts[1] == 'tenants'
+                    and parts[3] == 'agent'
+                    and parts[4] == 'turns'
+                ):
+                    c_tenant, c_principal = self._require_caller_headers()
+                    res = runtime.execute_agent_turn(c_tenant, c_principal, parts[2], payload)
+                    metrics.record_agent_turn()
+                    self._send_json(200, res)
+                    return
                 self._send_json(404, {'error': 'not-found', 'path': self.path})
             except _AuthHeaderMissingError as exc:
                 self._send_json(401, {'error': str(exc)})
@@ -955,6 +1159,8 @@ def _make_multitenant_handler(
                 self._send_json(404, {'error': str(exc)})
             except ValueError as exc:
                 self._send_json(400, {'error': str(exc)})
+            except LlmProviderError as exc:
+                self._send_json(502, {'error': str(exc)})
             except WorkOrderMetadataCorruptedError as exc:
                 self._send_json(500, {'error': str(exc)})
             except Exception as exc:

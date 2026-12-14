@@ -22,6 +22,7 @@ from veronica.adapters.ed25519_boundary import (
     Ed25519SignatureAdapter,
     load_ed25519_public_keys_file,
 )
+from veronica.adapters.llm_provider_boundary import LlmProviderError
 from veronica.adapters.signature_boundary import (
     HmacSignatureAdapter,
     SignatureVerificationError,
@@ -222,6 +223,18 @@ class MultiTenantAsgiAdapter:
                 self._metrics.record_audit_snapshot()
                 return HttpAdapterResponse.json_response(200, snap)
             if (
+                len(parts) == 5
+                and parts[0] == 'v1'
+                and parts[1] == 'tenants'
+                and parts[3] == 'agent'
+                and parts[4] == 'audit'
+            ):
+                self._verify_signature(req, headers, b'')
+                c_tenant, c_principal = self._require_caller_headers(headers)
+                snap = self._runtime.get_agent_audit_snapshot(c_tenant, c_principal, parts[2])
+                self._metrics.record_audit_snapshot()
+                return HttpAdapterResponse.json_response(200, snap)
+            if (
                 len(parts) == 6
                 and parts[0] == 'v1'
                 and parts[1] == 'tenants'
@@ -335,6 +348,38 @@ class MultiTenantAsgiAdapter:
                 else:
                     res = self._runtime.revoke_module(c_tenant, c_principal, parts[2], parts[4])
                 return HttpAdapterResponse.json_response(200, res)
+            if (
+                len(parts) == 5
+                and parts[0] == 'v1'
+                and parts[1] == 'tenants'
+                and parts[3] == 'agent'
+                and parts[4] == 'grants'
+            ):
+                c_tenant, c_principal = self._require_caller_headers(headers)
+                res = self._runtime.issue_agent_grant(c_tenant, c_principal, parts[2], payload)
+                return HttpAdapterResponse.json_response(200, res)
+            if (
+                len(parts) == 7
+                and parts[0] == 'v1'
+                and parts[1] == 'tenants'
+                and parts[3] == 'agent'
+                and parts[4] == 'grants'
+                and parts[6] == 'revoke'
+            ):
+                c_tenant, c_principal = self._require_caller_headers(headers)
+                res = self._runtime.revoke_agent_grant(c_tenant, c_principal, parts[2], parts[5])
+                return HttpAdapterResponse.json_response(200, res)
+            if (
+                len(parts) == 5
+                and parts[0] == 'v1'
+                and parts[1] == 'tenants'
+                and parts[3] == 'agent'
+                and parts[4] == 'turns'
+            ):
+                c_tenant, c_principal = self._require_caller_headers(headers)
+                res = self._runtime.execute_agent_turn(c_tenant, c_principal, parts[2], payload)
+                self._metrics.record_agent_turn()
+                return HttpAdapterResponse.json_response(200, res)
             return HttpAdapterResponse.json_response(404, {'error': 'not-found', 'path': req.path})
         except SignatureVerificationError as exc:
             return HttpAdapterResponse.json_response(401, {'error': str(exc)})
@@ -344,6 +389,8 @@ class MultiTenantAsgiAdapter:
             return HttpAdapterResponse.json_response(404, {'error': str(exc)})
         except ValueError as exc:
             return HttpAdapterResponse.json_response(400, {'error': str(exc)})
+        except LlmProviderError as exc:
+            return HttpAdapterResponse.json_response(502, {'error': str(exc)})
         except WorkOrderMetadataCorruptedError as exc:
             return HttpAdapterResponse.json_response(500, {'error': str(exc)})
         except Exception as exc:

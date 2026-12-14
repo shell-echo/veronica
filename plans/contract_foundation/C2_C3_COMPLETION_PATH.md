@@ -1,5 +1,8 @@
 # C2/C3当前收口路径
 
+[CT663 移交包多租户容器 `module_audit_verified` 密码学强校验与全链复验](../CT663_HANDOFF_MODULE_AUDIT_VERIFIED_BINDING.md)
+`accepted`（阶段 D/AP00/Modules→移交证据包密码学绑定补全多租户容器 `/modules/audit` 验真标志强校验，非正式 Gate 声明）。在已合入 `main`（`c0975b78`）的 CT662 基础上于 `src/veronica/container_verifier.py` 显式输出 `module_audit_verified: true`（纳入 `multitenant_container_digest`），并在 `src/veronica/handoff_packet.py` `_validate_multitenant_container_report` 强校验 `module_audit_verified is True`（缺失或 `False` fail-closed 抛 `handoff-mt-container-report-module-audit-not-verified`）且纳入绑定摘要；双版 Python 11/11 与本机 macOS + Docker 一键 `veronica run-full-handoff` 五层三报告全链（`77s`，`handoff_packet_digest = sha256:88494a05...`）全绿，独立首审 **`0/0/0`**（全仓零遗留 P3）。
+
 [CT662 全 31 包同版本 C5/C6/C7 核准工具链零漂移复验与全 12 套集成 / 5 套核心双版全量回归封板](../CT662_31PKG_C5_C6_C7_REVERIFY_AND_FULL_REGRESSION.md)
 `accepted`（阶段 D/AP00/Modules→全 31 包同版本 C5/C6/C7 核准工具链零漂移复验与双版全量回归零 P3 封板，非正式 Gate 声明）。在已合入 `main`（`28b32518`）的 CT661 基础上使用仓库核准锁定工具链 `tools/contract/.venv/bin/python` 复跑全 31 包 `veronica verify-gate-preflight --max-workers 8`（`4m48s`，退出码 `0`，31/31 `passed` / 0 失败 / 0 阻塞，`manifest_digest = sha256:5f8fe471...` 与 `R36_C6_C7_PREFLIGHT_BASELINE.md` 逐字节零漂移），并完成 CPython `3.9.6` & `3.13.16` 双版全量回归（5 套核心 **19/19 OK** + 全 12 套集成 **49/49 OK** + `veronica verify-reproducible` `file_count = 463` 跨版本摘要逐字节一致）；独立首审 **`0/0/0`**（全仓零遗留 P3）。
 

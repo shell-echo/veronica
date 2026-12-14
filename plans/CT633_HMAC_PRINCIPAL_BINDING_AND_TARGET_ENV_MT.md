@@ -1,6 +1,6 @@
 # CT633 多租户 HMAC 主体头防篡改绑定、一体化目标环境多租户接入与 CT632 P3 清零
 
-`in_progress`（阶段 AP00→多租户 HMAC 主体绑定防篡改硬化、目标环境证据采集器集成多租户层与 CT632 P3 清零，非正式 Gate/部署资格/生产批准声明）。承接已合入 `main`（`eb7ec3f4`）的 [CT632](CT632_MULTITENANT_HMAC_STEPS_AND_P3_CLOSURE.md)，将 `X-Veronica-Tenant-Id` 与 `X-Veronica-Principal-Id` 纳入多租户 `--require-hmac` 规范签名覆盖（防止篡改主体头冒用），将 `verify_multitenant_isolation` 集成进一体化 `veronica verify-target-env` 确定性证据包（形成四层合一验收报告），并一次性关闭 CT632 全部 2 项 P3。
+`accepted`（阶段 AP00→多租户 HMAC 主体绑定防篡改硬化、目标环境证据采集器集成多租户层与 CT632 P3 清零，非正式 Gate/部署资格/生产批准声明）。承接已合入 `main`（`eb7ec3f4`）的 [CT632](CT632_MULTITENANT_HMAC_STEPS_AND_P3_CLOSURE.md)，将 `X-Veronica-Tenant-Id` 与 `X-Veronica-Principal-Id` 纳入多租户 `--require-hmac` 规范签名覆盖（防止篡改主体头冒用），将 `verify_multitenant_isolation` 集成进一体化 `veronica verify-target-env` 确定性证据包（形成四层合一验收报告），并一次性关闭 CT632 全部 2 项 P3。
 
 ## 范围与权威
 
@@ -40,9 +40,13 @@
 
 ## 验证结果与独立审查
 
-- 待执行。
+- **CPython `3.9.6`**（`python3 -B`）：`tests.integration.test_multitenant_runtime` + `tests.integration.test_target_env_runner` + `tests.integration.test_multiprocess_topology` + `tests.integration.test_first_loop_8_targets` **14/14 OK**（`26.69s`；含 `X-Veronica-Principal-Id` 篡改 `401` 防伪、四层合一 `verify-target-env` 跨目录确定性摘要一致与 68 库多租户隔离），`git diff --check` 退出码 `0`。
+- **CPython `3.13.16`**（`mise exec python@3.13.16 -- python3 -B`）：上述全套 **14/14 OK**（`24.01s`）。
+- **独立只读审查**（精确候选提交 `aafdf0b6927d0dc28dcb5f72c15189689ae25dca`）：**通过（P1=0, P2=0, P3=2）**；`spec/contract/source_inputs/` 零改动、AST 零测试导入与零未锁第三方依赖全绿、独立复跑 10/10 全绿。
 
 ## 偏差与剩余风险
 
 - **偏差**：无。
-- **剩余风险**：本切片将多租户主体头纳入 HMAC 防篡改签名、集成多租户层至 `verify-target-env` 并清零 CT632 全部 2 项 P3，不构成正式 Gate 通过或生产批准；8,600 原父仍为 `open`，49 项 r36 新要求仍为 `not_executed`。
+- **剩余风险**：
+  1. 本切片将多租户主体头纳入 HMAC 防篡改签名、集成多租户层至 `verify-target-env` 并清零 CT632 全部 2 项 P3，不构成正式 `ContractArtifactGate` 通过或生产批准；8,600 原父仍为 `open`，49 项 r36 新要求仍为 `not_executed`。
+  2. 记录 2 项低风险 P3 待后续迭代顺带吸收：P3-1（`test_multitenant_runtime.py` 补齐 `steps` 路由缺头带非法布尔参数优先返回 `401` 的回归单测）；P3-2（`target_env_runner.py` 顶部 docstring 同步更新为 4 层说明）。

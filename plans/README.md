@@ -1,7 +1,7 @@
 # 实施切片计划索引
 
 [CT633 多租户 HMAC 主体头防篡改绑定、一体化目标环境多租户接入与 CT632 P3 清零](CT633_HMAC_PRINCIPAL_BINDING_AND_TARGET_ENV_MT.md)
-`in_progress`（阶段 AP00→多租户 HMAC 主体绑定防篡改硬化、目标环境证据采集器集成多租户层与 CT632 P3 清零，非正式 Gate 声明）。将 `X-Veronica-Tenant-Id`/`X-Veronica-Principal-Id` 纳入 HMAC 签名防篡改、集成多租户隔离层至 `verify-target-env` 并关闭 CT632 全部 2 项 P3。
+`accepted`（阶段 AP00→多租户 HMAC 主体绑定防篡改硬化、目标环境证据采集器集成多租户层与 CT632 P3 清零，非正式 Gate 声明）。将 `X-Veronica-Tenant-Id`/`X-Veronica-Principal-Id` 纳入 HMAC 签名防篡改（篡改返回 `401`）、集成多租户 68 库隔离层至 `verify-target-env` 形成四层合一确定性证据包并关闭 CT632 全部 2 项 P3；双版 Python 14/14 全绿，独立首审 **P1=0, P2=0, P3=2**。
 
 [CT632 多租户动态服务分步生命周期、HMAC-SHA256 强制验签模式与 CT631 P3 全量清零](CT632_MULTITENANT_HMAC_STEPS_AND_P3_CLOSURE.md)
 `accepted`（阶段 AP00→多租户运行时安全鉴权、分步交错隔离与低风险 P3 清零，非正式 Gate 声明）。新增多租户分步生命周期接口（`/steps/<step>`）与 `--require-hmac` 强制验签模式（双密钥轮换、未签名/重放 `401`），实证 Tenant A 取消与 Tenant B 活跃执行交错互不干扰，并关闭 CT631 全部 3 项 P3；双版 Python 7/7 全绿，独立首审 **P1=0, P2=0, P3=2**。

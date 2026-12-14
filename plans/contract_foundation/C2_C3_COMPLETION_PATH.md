@@ -1,5 +1,8 @@
 # C2/C3当前收口路径
 
+[CT633 多租户 HMAC 主体头防篡改绑定、一体化目标环境多租户接入与 CT632 P3 清零](../CT633_HMAC_PRINCIPAL_BINDING_AND_TARGET_ENV_MT.md)
+`accepted`（阶段 AP00→多租户 HMAC 主体绑定防篡改硬化、目标环境证据采集器集成多租户层与 CT632 P3 清零，非正式 Gate 声明）。在已合入 `main`（`eb7ec3f4`）的 CT632 基础上关闭 CT632 全部 2 项 P3：`multi_process_topology.py` 为 `_canonical_sig_input`/`sign_interservice_headers`/`InterserviceAuthVerifier.verify` 增加向后兼容 `extra_signed_headers`（默认 `()`），`tenant_runtime.py` 将 `('X-Veronica-Tenant-Id', 'X-Veronica-Principal-Id')` 纳入 `--require-hmac` 签名覆盖（篡改主体头直接 `401`）并将 `steps` 路由调整为先验调用方头再验布尔标志，`DEPLOYMENT_PROTOTYPE.md` 补全 `VERONICA_INTERSERVICE_SECRET` 前置导出；同时将 `verify_multitenant_isolation`（68 独立 SQLite 库）集成进 `target_env_runner.py`，使 `veronica verify-target-env` 升级为四层合一确定性验收包；双版 Python 14/14 全绿，独立首审 **P1=0, P2=0, P3=2**。
+
 [CT632 多租户动态服务分步生命周期、HMAC-SHA256 强制验签模式与 CT631 P3 全量清零](../CT632_MULTITENANT_HMAC_STEPS_AND_P3_CLOSURE.md)
 `accepted`（阶段 AP00→多租户运行时安全鉴权、分步交错隔离与低风险 P3 清零，非正式 Gate 声明）。在已合入 `main`（`b8cbe07c`）的 CT631 基础上关闭 CT631 全部 3 项 P3（`_discover_existing()` 与元数据读取拒绝符号链接、新增 `WorkOrderMetadataCorruptedError` 映射 HTTP `500`、`verify_multitenant_isolation` 清理改用 `except BaseException:`）；为 `MultiTenantPlatformRuntime` 与 `veronica serve-multitenant` 新增分步工单生命周期接口（`POST /v1/tenants/<tenant_id>/workorders/<wo_id>/steps/<step>`）与 `--require-hmac` 强制双密钥 HMAC-SHA256 验签模式，实证 Tenant A `step6-7` 取消/收敛与 Tenant B `step2->step8` 活跃执行交错互不干扰、跨租户 `403`、未签名/重放 `401`；双版 Python 7/7 全绿，独立首审 **P1=0, P2=0, P3=2**。
 

@@ -96,4 +96,4 @@ PYTHONPATH=src:spec/contract/source_inputs python3 -B -m veronica.cli verify-tar
 
 ## 7. 持续集成（GitHub Actions）
 
-仓库根 [.github/workflows/veronica-ci.yml](../.github/workflows/veronica-ci.yml) 在每次 `push`（`main`）与 `pull_request` 自动运行 Python `3.9` 与 `3.13` 双版本矩阵（零 `pip install`，覆盖 `git diff --check`、C4 完整性、全部 `tests/integration/` 与 `veronica verify-reproducible`）以及 `container-stack` 实时 5 容器只读编排验证任务（`veronica verify-container-stack`）。
+仓库根 [.github/workflows/veronica-ci.yml](../.github/workflows/veronica-ci.yml) 在每次 `push`（`main`）与 `pull_request` 自动运行 Python `3.9` 与 `3.13` 双版本矩阵（零 `pip install`，覆盖 `git diff --check`、C4 完整性、全部 `tests/integration/` 与 `veronica verify-reproducible`）以及 `container-stack` 全链路任务（依次执行 `verify-target-env` + 实时 5 容器 `verify-container-stack` → `build-handoff-packet` 跨报告摘要绑定 → `--verify-file` 防篡改验真）。

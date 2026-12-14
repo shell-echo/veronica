@@ -76,7 +76,18 @@ jobs:
         with:
           python-version: "3.13"
 
-      - name: Run live 5-container read-only topology and all-owner SIGKILL verification
+      - name: Run target-env, live 5-container stack, and cryptographically bound handoff packet verification
         env:
           PYTHONPATH: src:spec/contract/source_inputs
-        run: python -B -m veronica.cli verify-container-stack
+        run: |
+          python -B -m veronica.cli verify-target-env \
+            --work-dir "${RUNNER_TEMP}/veronica-target-env-work" \
+            --output "${RUNNER_TEMP}/veronica-target-env-report.json" >/dev/null
+          python -B -m veronica.cli verify-container-stack \
+            --output "${RUNNER_TEMP}/veronica-container-report.json" >/dev/null
+          python -B -m veronica.cli build-handoff-packet \
+            --target-env-report "${RUNNER_TEMP}/veronica-target-env-report.json" \
+            --container-stack-report "${RUNNER_TEMP}/veronica-container-report.json" \
+            --output "${RUNNER_TEMP}/veronica-handoff-packet.json" >/dev/null
+          python -B -m veronica.cli build-handoff-packet \
+            --verify-file "${RUNNER_TEMP}/veronica-handoff-packet.json"

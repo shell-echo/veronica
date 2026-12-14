@@ -46,7 +46,7 @@ from veronica.target_env_runner import TARGET_ENV_BUNDLE_FORMAT
 HANDOFF_PACKET_FORMAT = 'veronica-handoff-packet-v1'
 _HEX64_RE = re.compile(r'^[0-9a-f]{64}$')
 _BASELINE_MANIFEST_RE = re.compile(r'\|\s*`manifest_digest`\s*\|\s*`(sha256:[0-9a-f]{64})`\s*\|')
-_SECTION_HEADER_RE = re.compile(r'^\s*\[([^\]]+)\]\s*(?:#.*)?$')
+_SECTION_HEADER_RE = re.compile(r'^\s*\[{1,2}\s*([^\[\]]+?)\s*\]{1,2}\s*(?:#.*)?$')
 _EMPTY_DEPS_ASSIGN_RE = re.compile(r'^\s*dependencies\s*=\s*\[\s*\]\s*(?:#.*)?$')
 _ANY_DEPS_ASSIGN_RE = re.compile(r'^\s*dependencies\s*=')
 
@@ -72,6 +72,10 @@ _EXPECTED_STATEFUL_ROLES = ['bp01', 'bp03', 'bp02', 'bp04']
 def _canonical_digest(obj: dict) -> str:
     raw = json.dumps(obj, sort_keys=True, separators=(',', ':'), ensure_ascii=False).encode('utf-8')
     return 'sha256:' + hashlib.sha256(raw).hexdigest()
+
+
+def _is_valid_sha256_digest(val: object) -> bool:
+    return isinstance(val, str) and val.startswith('sha256:') and bool(_HEX64_RE.match(val[7:]))
 
 
 def _audit_toolchain_lockfile(repo_root: Path) -> dict:
@@ -216,14 +220,19 @@ def _validate_target_env_report(report: dict) -> dict:
         raise ValueError('handoff-target-env-report-bundle-digest-tampered')
 
     maturity = report.get('maturity')
-    if not isinstance(maturity, dict) or any(maturity.get(k) is not False for k in _REPORT_NEGATIVE_MATURITY_FLAGS):
+    if (
+        not isinstance(maturity, dict)
+        or any(maturity.get(k) is not False for k in _REPORT_NEGATIVE_MATURITY_FLAGS)
+        or maturity.get('original_parents_open') != 8600
+        or maturity.get('r36_49_formal_status') != 'not_executed'
+    ):
         raise ValueError('handoff-target-env-report-maturity-invalid')
 
     mp = report.get('multiprocess_topology')
     if not isinstance(mp, dict):
         raise ValueError('handoff-target-env-report-missing-multiprocess')
     obs_digest = mp.get('observation_digest')
-    if not isinstance(obs_digest, str) or not obs_digest.startswith('sha256:'):
+    if not _is_valid_sha256_digest(obs_digest):
         raise ValueError('handoff-target-env-report-observation-digest-invalid')
 
     return {
@@ -257,11 +266,16 @@ def _validate_container_stack_report(report: dict, expected_contract_digests: di
         raise ValueError('handoff-container-report-contract-drift')
 
     maturity = report.get('maturity')
-    if not isinstance(maturity, dict) or any(maturity.get(k) is not False for k in _REPORT_NEGATIVE_MATURITY_FLAGS):
+    if (
+        not isinstance(maturity, dict)
+        or any(maturity.get(k) is not False for k in _REPORT_NEGATIVE_MATURITY_FLAGS)
+        or maturity.get('original_parents_open') != 8600
+        or maturity.get('r36_49_formal_status') != 'not_executed'
+    ):
         raise ValueError('handoff-container-report-maturity-invalid')
 
     obs_digest = report.get('observation_digest')
-    if not isinstance(obs_digest, str) or not obs_digest.startswith('sha256:'):
+    if not _is_valid_sha256_digest(obs_digest):
         raise ValueError('handoff-container-report-observation-digest-invalid')
 
     return {

@@ -1,0 +1,466 @@
+"""Governed pluggable module host over BP02 FormalAdmissionStore (CT649).
+
+Loads declarative modules from `modules/<name>/`, verifies `manifest_digest` and
+`entrypoint_sha256` (rejecting symlinks and path traversal), commits admission,
+activation, and revocation into an independent BP02 `FormalAdmissionStore`
+SQLite database (`bp02_formal_admission.sqlite`) using real HMAC-SHA256
+`LocalHmacTrustRuntime` frames, and enforces all three B08 zero-writer
+consumption guards (`verify_formal_admission_consumption`,
+`verify_formal_lifecycle_consumption`, `verify_formal_activation_set_consumption`)
+before every module invocation.
+
+Zero unlocked third-party dependencies, zero test-module/unittest imports.
+Honesty boundary: local AP00/Modules prototype host; does NOT constitute formal
+Module Admission Gate, ContractArtifactGate, Kernel Freeze,
+DeploymentQualificationGate, or ProductionApproval.
+"""
+
+from __future__ import annotations
+
+import hashlib
+import importlib.util
+import json
+import os
+from pathlib import Path
+import re
+import threading
+from typing import Dict, Optional
+
+from data_handling_r36 import common as dhc
+from evidence_trust_r36.model import Ref
+from module_lifecycle_r36 import formal_admission_store as fa
+
+from veronica import (
+    APPLICATION_DEPENDENCY_LOCK_PASSED,
+    FORMAL_CONTRACT_GATE_PASSED,
+    PLATFORM_INTEGRATION_GATE_PASSED,
+    PRODUCTION_APPROVED,
+)
+from veronica.trust_runtime import LocalHmacTrustRuntime, make_ref
+
+
+MODULE_MANIFEST_FORMAT = 'veronica-module-manifest-v1'
+MODULE_LIFECYCLE_REPORT_FORMAT = 'veronica-ap00-module-lifecycle-v1'
+POINTER_INDEX_FILENAME = 'module_admission_pointers.json'
+_SAFE_NAME_RE = re.compile(r'^[A-Za-z0-9][A-Za-z0-9._-]{0,63}\Z')
+_HEX64_RE = re.compile(r'^[0-9a-f]{64}\Z')
+
+
+def _canonical_digest(obj: dict) -> str:
+    raw = json.dumps(obj, sort_keys=True, separators=(',', ':'), ensure_ascii=False).encode('utf-8')
+    return 'sha256:' + hashlib.sha256(raw).hexdigest()
+
+
+def _is_valid_sha256(val: object) -> bool:
+    return isinstance(val, str) and val.startswith('sha256:') and bool(_HEX64_RE.match(val[7:]))
+
+
+def _honest_maturity() -> dict:
+    return {
+        'formal_contract_gate_passed': FORMAL_CONTRACT_GATE_PASSED,
+        'application_dependency_lock_passed': APPLICATION_DEPENDENCY_LOCK_PASSED,
+        'platform_integration_gate_passed': PLATFORM_INTEGRATION_GATE_PASSED,
+        'deployment_qualified': False,
+        'production_approved': PRODUCTION_APPROVED,
+        'module_formally_admitted_for_production': False,
+        'original_parents_open': 8600,
+        'r36_49_formal_status': 'not_executed',
+    }
+
+
+def _encode_ref(r: Ref) -> dict:
+    return {'owner': r.owner, 'identity': r.identity, 'revision': r.revision, 'digest': r.digest}
+
+
+def _decode_ref(raw: dict) -> Ref:
+    if not isinstance(raw, dict):
+        raise ValueError('module-pointer-ref-invalid')
+    return Ref(str(raw['owner']), str(raw['identity']), str(raw['revision']), str(raw['digest']))
+
+
+class GovernedModuleHost:
+    """Hosts governed prototype modules backed by BP02 FormalAdmissionStore."""
+
+    def __init__(
+        self,
+        data_dir: Path,
+        modules_root: Path,
+        *,
+        tenant_identity: str = 'tenant-mod-1',
+        principal_identity: str = 'principal-mod-1',
+    ) -> None:
+        self.data_dir = Path(data_dir).resolve()
+        self.data_dir.mkdir(parents=True, exist_ok=True)
+        self.modules_root = Path(modules_root).resolve()
+        self._lock = threading.RLock()
+        self.trust = LocalHmacTrustRuntime()
+
+        self.scope = make_ref('BP02 Formal Admission Scope', 'veronica-module-host-scope')
+        self.authority = make_ref(fa.FORMAL_ADMISSION_OWNER, 'bp02-module-host-auth')
+        self.bp03_issuer = make_ref(dhc.BP03_AUTH_OWNER, 'bp03-module-host-issuer')
+        self.freeze_ref = make_ref(fa.KERNEL_FREEZE_OWNER, 'prototype-kernel-freeze-ref-1')
+        self.gate_ref = make_ref(fa.GATE_OWNER, 'prototype-gate-decision-ref-1')
+        self.lineage = dhc.DataLineage(
+            make_ref(dhc.LINEAGE_OWNER, 'biz-mod-1'),
+            make_ref(dhc.LINEAGE_OWNER, 'client-mod-1'),
+            make_ref(dhc.LINEAGE_OWNER, tenant_identity),
+            make_ref(dhc.LINEAGE_OWNER, principal_identity),
+        )
+        self.db_path = self.data_dir / 'bp02_formal_admission.sqlite'
+        self.store = fa.FormalAdmissionStore(
+            self.db_path,
+            scope=self.scope,
+            authority=self.authority,
+            lineage=self.lineage,
+            create=not self.db_path.exists(),
+        )
+        self._pointer_path = self.data_dir / POINTER_INDEX_FILENAME
+        self._pointers: Dict[str, dict] = self._load_pointers()
+        self._seq = 0
+
+    def _load_pointers(self) -> Dict[str, dict]:
+        if not self._pointer_path.exists():
+            return {}
+        if self._pointer_path.is_symlink() or not self._pointer_path.is_file():
+            raise ValueError('module-pointer-index-invalid')
+        parsed = json.loads(self._pointer_path.read_text(encoding='utf-8'))
+        if not isinstance(parsed, dict):
+            raise ValueError('module-pointer-index-invalid')
+        return dict(parsed)
+
+    def _save_pointers(self) -> None:
+        tmp = self.data_dir / f'.{POINTER_INDEX_FILENAME}.tmp.{os.getpid()}'
+        tmp.write_text(json.dumps(self._pointers, indent=2, sort_keys=True, ensure_ascii=False) + '\n', encoding='utf-8')
+        os.replace(tmp, self._pointer_path)
+
+    def load_manifest(self, module_dir_name: str) -> dict:
+        """Load and fail-closed verify manifest.json and entrypoint_sha256 for a module directory."""
+        if not isinstance(module_dir_name, str) or not _SAFE_NAME_RE.match(module_dir_name) or '..' in module_dir_name:
+            raise ValueError('module-dir-name-invalid')
+        mod_dir = self.modules_root / module_dir_name
+        if mod_dir.is_symlink() or not mod_dir.is_dir():
+            raise ValueError('module-dir-missing-or-symlink')
+        resolved_mod = mod_dir.resolve()
+        try:
+            resolved_mod.relative_to(self.modules_root)
+        except ValueError as exc:
+            raise ValueError('module-dir-escapes-root') from exc
+
+        manifest_path = resolved_mod / 'manifest.json'
+        if manifest_path.is_symlink() or not manifest_path.is_file():
+            raise ValueError('module-manifest-missing-or-symlink')
+        manifest = json.loads(manifest_path.read_text(encoding='utf-8'))
+        if not isinstance(manifest, dict) or manifest.get('format') != MODULE_MANIFEST_FORMAT:
+            raise ValueError('module-manifest-format-invalid')
+        if manifest.get('prototype_only') is not True:
+            raise ValueError('module-manifest-prototype-flag-required')
+        claimed = manifest.get('manifest_digest')
+        if not _is_valid_sha256(claimed):
+            raise ValueError('module-manifest-digest-missing')
+        body = {k: v for k, v in manifest.items() if k != 'manifest_digest'}
+        if _canonical_digest(body) != claimed:
+            raise ValueError('module-manifest-tampered')
+
+        ep_name = manifest.get('entrypoint')
+        if not isinstance(ep_name, str) or not ep_name.endswith('.py') or '/' in ep_name or '\\' in ep_name or '..' in ep_name:
+            raise ValueError('module-entrypoint-invalid')
+        ep_path = resolved_mod / ep_name
+        if ep_path.is_symlink() or not ep_path.is_file():
+            raise ValueError('module-entrypoint-missing-or-symlink')
+        actual_ep_sha = 'sha256:' + hashlib.sha256(ep_path.read_bytes()).hexdigest()
+        if actual_ep_sha != manifest.get('entrypoint_sha256'):
+            raise ValueError('module-entrypoint-tampered')
+        return {**manifest, '_entrypoint_path': str(ep_path)}
+
+    def _module_ref(self, manifest: dict) -> Ref:
+        return Ref(
+            'Veronica Module Artifact Authority',
+            str(manifest['module_id']),
+            str(manifest['version']),
+            str(manifest['manifest_digest']),
+        )
+
+    def _auth_pair(self, cmd, purpose: str, now: int):
+        auth = dhc.seal_record(
+            dhc.ActionAuthorization(
+                make_ref(dhc.BP03_AUTH_OWNER, 'auth-' + cmd.reference.identity),
+                self.bp03_issuer,
+                cmd.reference,
+                self.lineage,
+                now,
+                now + 500,
+                'allowed',
+            ),
+            fa.FORMAL_ADMISSION_FORMAT,
+        )
+        frame = self.trust.make_frame(
+            policy_ref=self.authority,
+            scope=self.scope,
+            execution=cmd.reference,
+            artifact=auth.reference,
+            artifact_class=fa.FORMAL_ADMISSION_AUTH_CLASS,
+            issuer=self.bp03_issuer,
+            purpose=purpose,
+            reader=self.authority,
+            lineage_principal=self.lineage.principal,
+            now=now,
+        )
+        return auth, frame
+
+    def _read_current_record(self, expected_ref: Ref, *, now: int) -> fa.FormalAdmissionRecord:
+        frame = self.trust.make_frame(
+            policy_ref=self.authority,
+            scope=self.scope,
+            execution=expected_ref,
+            artifact=expected_ref,
+            artifact_class='formal-admission-current',
+            issuer=self.authority,
+            purpose=fa.READ_CURRENT_PURPOSE,
+            reader=self.authority,
+            lineage_principal=self.lineage.principal,
+            now=now,
+        )
+        return self.store.read_current(
+            expected=expected_ref,
+            frame=frame,
+            reader=self.authority,
+            lineage_ref=self.lineage.principal,
+            now=now,
+            verify=self.trust.verify,
+        )
+
+    def admit_and_activate(self, module_dir_name: str, *, now: int = 20) -> dict:
+        with self._lock, self.trust.frame_scope():
+            manifest = self.load_manifest(module_dir_name)
+            mod_id = str(manifest['module_id'])
+            mod_ref = self._module_ref(manifest)
+            adm_id = f'adm-{mod_id}'
+            self._seq += 1
+
+            issue_cmd = dhc.seal_record(
+                fa.IssueFormalAdmissionCommand(
+                    reference=make_ref(fa.FORMAL_ADMISSION_OWNER, f'cmd-issue-{mod_id}-{self._seq}'),
+                    scope=self.scope,
+                    authority=self.authority,
+                    lineage=self.lineage,
+                    admission_identity=adm_id,
+                    module_ref=mod_ref,
+                    kernel_freeze_ref=self.freeze_ref,
+                    gate_decision_ref=self.gate_ref,
+                    dependency_refs=(),
+                    outcome='admitted',
+                    valid_from=now - 5,
+                    expires_at=now + 1000,
+                    reason='prototype-module-admission',
+                    request=f'req-issue-{mod_id}-{self._seq}',
+                    issued_at=now,
+                ),
+                fa.FORMAL_ADMISSION_FORMAT,
+            )
+            auth1, frame1 = self._auth_pair(issue_cmd, fa.ISSUE_ADMISSION_PURPOSE, now)
+            rcpt1 = self.store.issue_formal_admission(
+                selected=issue_cmd,
+                observed=issue_cmd,
+                authorization=auth1,
+                auth_frame=frame1,
+                lineage_ref=self.lineage.principal,
+                now=now,
+                verify=self.trust.verify,
+            )
+
+            self._seq += 1
+            act_cmd = dhc.seal_record(
+                fa.TransitionFormalLifecycleCommand(
+                    reference=make_ref(fa.FORMAL_ADMISSION_OWNER, f'cmd-act-{mod_id}-{self._seq}'),
+                    scope=self.scope,
+                    authority=self.authority,
+                    lineage=self.lineage,
+                    admission_identity=adm_id,
+                    expected_previous=rcpt1.entity.reference,
+                    target_state='active',
+                    reason='prototype-module-activation',
+                    request=f'req-act-{mod_id}-{self._seq}',
+                    issued_at=now + 1,
+                ),
+                fa.FORMAL_ADMISSION_FORMAT,
+            )
+            auth2, frame2 = self._auth_pair(act_cmd, fa.TRANSITION_LIFECYCLE_PURPOSE, now + 1)
+            rcpt2 = self.store.transition_formal_lifecycle(
+                selected=act_cmd,
+                observed=act_cmd,
+                authorization=auth2,
+                auth_frame=frame2,
+                lineage_ref=self.lineage.principal,
+                now=now + 1,
+                verify=self.trust.verify,
+            )
+            self._pointers[mod_id] = {
+                'admission_identity': adm_id,
+                'record_ref': _encode_ref(rcpt2.entity.reference),
+            }
+            self._save_pointers()
+            return {
+                'module_id': mod_id,
+                'admission_identity': adm_id,
+                'state': rcpt2.entity.state,
+                'record_digest': rcpt2.entity.reference.digest,
+            }
+
+    def revoke_module(self, module_dir_name: str, *, now: int = 30) -> dict:
+        with self._lock, self.trust.frame_scope():
+            manifest = self.load_manifest(module_dir_name)
+            mod_id = str(manifest['module_id'])
+            ptr = self._pointers.get(mod_id)
+            if not ptr:
+                raise PermissionError(f'module-not-admitted:{mod_id}')
+            current = self._read_current_record(_decode_ref(ptr['record_ref']), now=now)
+            self._seq += 1
+            rev_cmd = dhc.seal_record(
+                fa.TransitionFormalLifecycleCommand(
+                    reference=make_ref(fa.FORMAL_ADMISSION_OWNER, f'cmd-rev-{mod_id}-{self._seq}'),
+                    scope=self.scope,
+                    authority=self.authority,
+                    lineage=self.lineage,
+                    admission_identity=ptr['admission_identity'],
+                    expected_previous=current.reference,
+                    target_state='revoked',
+                    reason='prototype-module-revocation',
+                    request=f'req-rev-{mod_id}-{self._seq}',
+                    issued_at=now,
+                ),
+                fa.FORMAL_ADMISSION_FORMAT,
+            )
+            auth, frame = self._auth_pair(rev_cmd, fa.TRANSITION_LIFECYCLE_PURPOSE, now)
+            rcpt = self.store.transition_formal_lifecycle(
+                selected=rev_cmd,
+                observed=rev_cmd,
+                authorization=auth,
+                auth_frame=frame,
+                lineage_ref=self.lineage.principal,
+                now=now,
+                verify=self.trust.verify,
+            )
+            self._pointers[mod_id] = {
+                'admission_identity': ptr['admission_identity'],
+                'record_ref': _encode_ref(rcpt.entity.reference),
+            }
+            self._save_pointers()
+            return {
+                'module_id': mod_id,
+                'state': rcpt.entity.state,
+                'record_digest': rcpt.entity.reference.digest,
+            }
+
+    def invoke_module(self, module_dir_name: str, payload: dict, *, now: int = 25) -> dict:
+        with self._lock, self.trust.frame_scope():
+            manifest = self.load_manifest(module_dir_name)
+            mod_id = str(manifest['module_id'])
+            mod_ref = self._module_ref(manifest)
+            ptr = self._pointers.get(mod_id)
+            if not ptr:
+                raise PermissionError(f'module-not-admitted:{mod_id}')
+
+            # Authoritative BP02 current read + all three B08 zero-writer consumption guards
+            current = self._read_current_record(_decode_ref(ptr['record_ref']), now=now)
+            fa.verify_formal_admission_consumption(
+                current,
+                expected_module_ref=mod_ref,
+                expected_freeze_ref=self.freeze_ref,
+                lineage=self.lineage,
+                now=now,
+            )
+            fa.verify_formal_lifecycle_consumption(
+                current,
+                required_states=('active',),
+                lineage=self.lineage,
+                now=now,
+            )
+            fa.verify_formal_activation_set_consumption(
+                (current,),
+                lineage=self.lineage,
+                now=now,
+            )
+
+            ep_path = Path(manifest['_entrypoint_path'])
+            spec = importlib.util.spec_from_file_location(f'veronica_mod_{mod_id.replace("-", "_")}', str(ep_path))
+            if spec is None or spec.loader is None:
+                raise RuntimeError(f'module-loader-unavailable:{mod_id}')
+            mod = importlib.util.module_from_spec(spec)
+            spec.loader.exec_module(mod)
+            result = mod.handle(payload)
+            return {
+                'module_id': mod_id,
+                'admission_record_digest': current.reference.digest,
+                'state': current.state,
+                'result': result,
+                'response_digest': _canonical_digest(result),
+            }
+
+    def close(self) -> None:
+        self.trust.close()
+
+
+def verify_module_lifecycle_prototype(repo_root: Path, data_dir: Path) -> dict:
+    """End-to-end verification of governed module admission, invocation, cold restart, and revocation."""
+    root = Path(repo_root).resolve()
+    modules_root = root / 'modules'
+    target_data = Path(data_dir).resolve()
+    if target_data.exists() and any(target_data.iterdir()):
+        raise ValueError('module-lifecycle-data-dir-not-empty')
+    target_data.mkdir(parents=True, exist_ok=True)
+
+    sample_payload = {'message': 'hello-veronica-b08'}
+    host1 = GovernedModuleHost(target_data, modules_root)
+    try:
+        # 1. Unadmitted module invocation MUST fail closed
+        unadmitted_blocked = False
+        try:
+            host1.invoke_module('echo_governed_module', sample_payload, now=25)
+        except PermissionError:
+            unadmitted_blocked = True
+        if not unadmitted_blocked:
+            raise RuntimeError('unadmitted-module-was-not-blocked')
+
+        # 2. Admit + activate via BP02 FormalAdmissionStore, then invoke
+        adm_info = host1.admit_and_activate('echo_governed_module', now=20)
+        inv1 = host1.invoke_module('echo_governed_module', sample_payload, now=25)
+    finally:
+        host1.close()
+
+    # 3. Cold restart: reopen GovernedModuleHost against exact same bp02_formal_admission.sqlite
+    host2 = GovernedModuleHost(target_data, modules_root)
+    try:
+        inv2 = host2.invoke_module('echo_governed_module', sample_payload, now=26)
+        if inv2['response_digest'] != inv1['response_digest']:
+            raise RuntimeError('module-cold-restart-response-digest-drift')
+
+        # 4. Revoke module -> subsequent invocation MUST fail closed
+        rev_info = host2.revoke_module('echo_governed_module', now=30)
+        revoked_blocked = False
+        try:
+            host2.invoke_module('echo_governed_module', sample_payload, now=35)
+        except ValueError as exc:
+            if 'formal-admission-revoked' in str(exc) or 'formal-lifecycle-state-blocked' in str(exc):
+                revoked_blocked = True
+        if not revoked_blocked:
+            raise RuntimeError('revoked-module-was-not-blocked')
+    finally:
+        host2.close()
+
+    body = {
+        'format': MODULE_LIFECYCLE_REPORT_FORMAT,
+        'verified': True,
+        'module_id': adm_info['module_id'],
+        'unadmitted_invocation_blocked': True,
+        'admitted_and_activated_state': adm_info['state'],
+        'cold_restart_invocation_verified': True,
+        'response_digest': inv1['response_digest'],
+        'revoked_state': rev_info['state'],
+        'revoked_invocation_blocked': True,
+        'bp02_store_exists': (target_data / 'bp02_formal_admission.sqlite').is_file(),
+        'maturity': _honest_maturity(),
+    }
+    return {
+        **body,
+        'module_lifecycle_report_digest': _canonical_digest(body),
+    }

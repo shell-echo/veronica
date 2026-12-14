@@ -1,0 +1,13 @@
+# Veronica Modules（受治理模块生命周期资产）
+
+本目录为根 `AGENTS.md` 定义的顶层可选 Module 生命周期资产根路径。
+
+## 权威与诚实边界
+
+- 所有模块严格遵循 `Blueprint -> Contract -> Application -> Module` 权威顺序，不得反向定义、修补或绕过 Blueprint/Contract 规则。
+- 模块在本地原型宿主（`src/veronica/module_host.py`）中必须经由独立 BP02 `FormalAdmissionStore`（`module_lifecycle_r36`）完成准入、激活与零 writer 消费守卫校验后方可调用，吊销后立即 fail-closed 阻断。
+- 本地/原型模块验证不构成正式 `Module Admission Gate`、`Kernel Freeze`、`DeploymentQualificationGate` 或 `ProductionApproval`。
+
+## 当前原型模块
+
+- `echo_governed_module/`：首个零外部依赖、确定性纯函数原型模块（`transform.echo` 能力，带 `manifest_digest` 与 `entrypoint_sha256` 完整性绑定）。

@@ -1,0 +1,13 @@
+{
+  "capabilities": [
+    "transform.echo"
+  ],
+  "dependency_ids": [],
+  "entrypoint": "module.py",
+  "entrypoint_sha256": "sha256:efa3ef455e92eb86ed8ca82621555ea32624cfd44dd67447ed2617de8a7c89bb",
+  "format": "veronica-module-manifest-v1",
+  "manifest_digest": "sha256:696b7709e489a9dc20ff0a48d034ca9dd63d07969f0f0b643a8877abc8bc0de2",
+  "module_id": "echo-governed-module",
+  "prototype_only": true,
+  "version": "0.1.0"
+}

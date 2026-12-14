@@ -1,5 +1,8 @@
 # C2/C3当前收口路径
 
+[CT637 CT636 P3 全量清零与全 11 套集成套件 / C4–C6 核心双版全量回归](../CT637_P3_CLOSURE_AND_FULL_11_SUITE_REGRESSION.md)
+`accepted`（阶段 AP00→低风险 P3 清零与全量集成/核心契约双版回归基线固化，非正式 Gate 声明）。在已合入 `main`（`04589e2c`）的 CT636 基础上关闭 CT636 全部 2 项 P3（`verify_multitenant_fault_isolation` 与单测增加 `sigkill_rc == -int(signal.SIGKILL)` 显式断言、更新 `WorkOrderMetadataCorruptedError` docstring 覆盖冷启 SQLite 存储完整性错误），并完成 CPython `3.9.6` 与 `3.13.16` 双版全量回归：5 套 C4/C5/C6 核心单测 **19/19 OK**、全部 11 套 `tests/integration/test_*.py` **37/37 OK**、无 `.git` `veronica verify-reproducible` 跨版本 `source_tree_digest`/`evidence_bundle_digest`/`manifest_digest`/`observation_digest` 逐字节一致；独立首审 **`0/0/0`**（全仓无遗留 P3）。
+
 [CT636 多租户 `SIGKILL` 崩溃恢复与单租户落盘篡改爆炸半径隔离实证（`verify-multitenant-fault-isolation`）及 CT635 P3 清零](../CT636_MULTITENANT_FAULT_ISOLATION_AND_P3_CLOSURE.md)
 `accepted`（阶段 AP00→多租户故障注入、爆炸半径隔离实证与低风险 P3 清零，非正式 Gate 声明）。在已合入 `main`（`e25fb0f7`）的 CT635 基础上关闭 CT635 全部 2 项 P3（`verify_multitenant_secret_rotation` Phase 1 增加跨租户摘要互异断言、`test_multitenant_runtime.py` 增加宿主环境变量注入 `VERONICA_INTERSERVICE_PREVIOUS_SECRET` 防泄漏回归）；修复 `MultiTenantPlatformRuntime._get_or_create_runtime` 既有工单冷启损坏 SQLite 包裹为 `WorkOrderMetadataCorruptedError` 正确返回 HTTP `500`；新增 `verify_multitenant_fault_isolation` 与 `veronica verify-multitenant-fault-isolation` CLI，实证强制 HMAC 下 `SIGKILL`（`-9`）冷启全量恢复、以及篡改 Tenant A `bp01_execution.sqlite` 后 Tenant A fail-closed HTTP `500`（含 `execution-record-content`）而 Tenant B 仍返回 HTTP `200` 且摘要逐字节一致的物理爆炸半径隔离；双版 Python 9/9 全绿，独立首审 **P1=0, P2=0, P3=2**。
 

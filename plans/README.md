@@ -1,5 +1,8 @@
 # 实施切片计划索引
 
+[CT634 移交包四层多租户证据链绑定、实跑跨 OS 复验与 CT633 P3 清零](CT634_HANDOFF_4LAYER_MULTITENANT_BINDING_AND_P3_CLOSURE.md)
+`in_progress`（阶段 D/AP00→移交包四层多租户隔离证据绑定、跨 OS 实跑复验与低风险 P3 清零，非正式 Gate 声明）。将 `target-env` 四层多租户 68 库隔离证据纳入 `handoff_packet.py` 密码学验真绑定，完成本机 macOS + Docker 5 容器实跑复验并关闭 CT633 全部 2 项 P3。
+
 [CT633 多租户 HMAC 主体头防篡改绑定、一体化目标环境多租户接入与 CT632 P3 清零](CT633_HMAC_PRINCIPAL_BINDING_AND_TARGET_ENV_MT.md)
 `accepted`（阶段 AP00→多租户 HMAC 主体绑定防篡改硬化、目标环境证据采集器集成多租户层与 CT632 P3 清零，非正式 Gate 声明）。将 `X-Veronica-Tenant-Id`/`X-Veronica-Principal-Id` 纳入 HMAC 签名防篡改（篡改返回 `401`）、集成多租户 68 库隔离层至 `verify-target-env` 形成四层合一确定性证据包并关闭 CT632 全部 2 项 P3；双版 Python 14/14 全绿，独立首审 **P1=0, P2=0, P3=2**。
 

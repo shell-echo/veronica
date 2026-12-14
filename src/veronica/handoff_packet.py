@@ -240,6 +240,15 @@ def _validate_target_env_report(report: dict) -> dict:
     if not _is_valid_sha256_digest(obs_digest):
         raise ValueError('handoff-target-env-report-observation-digest-invalid')
 
+    mt = report.get('multitenant_isolation')
+    if (
+        not isinstance(mt, dict)
+        or mt.get('verified') is not True
+        or mt.get('total_sqlite_stores') != 68
+        or mt.get('cold_restart_recovery_verified') is not True
+    ):
+        raise ValueError('handoff-target-env-report-multitenant-invalid')
+
     return {
         'target_evidence_bundle_digest': claimed_full,
         'deterministic_evidence_digest': claimed_det,
@@ -247,6 +256,8 @@ def _validate_target_env_report(report: dict) -> dict:
         'host_environment': dict(report.get('host_environment') or {}),
         'targets_verified': list(mp.get('targets_verified') or []),
         'total_sqlite_stores': int(mp.get('total_sqlite_stores', 0)),
+        'multitenant_work_orders_verified': int(mt.get('work_orders_verified', 0)),
+        'multitenant_total_sqlite_stores': int(mt.get('total_sqlite_stores', 0)),
     }
 
 

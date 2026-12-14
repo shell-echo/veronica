@@ -43,6 +43,13 @@ def _make_valid_target_env_report(obs_digest: str) -> dict:
             'total_sqlite_stores': 17,
             'observation_digest': obs_digest,
         },
+        'multitenant_isolation': {
+            'verified': True,
+            'tenants_verified': 2,
+            'work_orders_verified': 4,
+            'total_sqlite_stores': 68,
+            'cold_restart_recovery_verified': True,
+        },
     }
     det_digest = _canonical_digest(det_body)
     full_body = {
@@ -193,6 +200,8 @@ class TestHandoffPacket(unittest.TestCase):
             bound = json.loads(out_path.read_text(encoding='utf-8'))
             attached = bound['attached_runtime_evidence']
             self.assertEqual(attached['target_env']['observation_digest'], obs_digest)
+            self.assertEqual(attached['target_env']['multitenant_total_sqlite_stores'], 68)
+            self.assertEqual(attached['target_env']['multitenant_work_orders_verified'], 4)
             self.assertEqual(attached['container_stack']['observation_digest'], obs_digest)
             self.assertIs(attached['cross_report_observation_digest_matched'], True)
             self.assertTrue(verify_handoff_packet(bound)['verified'])
@@ -214,6 +223,19 @@ class TestHandoffPacket(unittest.TestCase):
         te_tampered['multiprocess_topology']['total_sqlite_stores'] = 99
         with self.assertRaisesRegex(ValueError, 'handoff-target-env-report-deterministic-digest-tampered'):
             build_handoff_packet(REPO_ROOT, target_env_report=te_tampered)
+
+        # Missing or invalid multitenant_isolation layer in target_env report fails closed (CT634)
+        te_no_mt = _make_valid_target_env_report(obs_digest)
+        te_no_mt.pop('multitenant_isolation')
+        det_no_mt = {
+            k: v for k, v in te_no_mt.items()
+            if k not in ('host_environment', 'deterministic_evidence_digest', 'target_evidence_bundle_digest')
+        }
+        te_no_mt['deterministic_evidence_digest'] = _canonical_digest(det_no_mt)
+        full_no_mt = {k: v for k, v in te_no_mt.items() if k != 'target_evidence_bundle_digest'}
+        te_no_mt['target_evidence_bundle_digest'] = _canonical_digest(full_no_mt)
+        with self.assertRaisesRegex(ValueError, 'handoff-target-env-report-multitenant-invalid'):
+            build_handoff_packet(REPO_ROOT, target_env_report=te_no_mt)
 
         # Non-64-hex or trailing-newline observation_digest rejected even with recomputed digests (CT624 P3-2 / CT625 P3-2)
         cs_bad_obs = _make_valid_container_stack_report('sha256:not-64-hex', contracts['contract_digests'])

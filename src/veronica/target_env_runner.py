@@ -1,10 +1,11 @@
-"""Target-environment integrated acceptance evidence collector (CT619).
+"""Target-environment integrated acceptance evidence collector (CT619/CT633).
 
-Orchestrates all three AP00 local/target-environment verification layers in a single
+Orchestrates all four AP00 local/target-environment verification layers in a single
 fail-closed command:
   1. Single-process 49-requirement r36 mapping + all 8 fixed functional targets (17 SQLite stores);
-  2. 5-process per-owner physical SQLite isolation + signed HMAC-SHA256 + bp01 SIGKILL recovery;
-  3. Self-contained .git-free deployment bundle staging, full-tree anti-tamper verification,
+  2. 5-process per-owner physical SQLite isolation + signed HMAC-SHA256 + all-5-role SIGKILL recovery;
+  3. Multi-tenant / multi-work-order concurrent isolation + 401/403/400 guards + cold restart (68 SQLite stores);
+  4. Self-contained .git-free deployment bundle staging, full-tree anti-tamper verification,
      and live HTTP + SIGTERM exit-0 cold-restart smoke test.
 
 Zero unlocked third-party dependencies, zero test-module/unittest imports.

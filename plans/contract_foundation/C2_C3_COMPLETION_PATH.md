@@ -1,5 +1,8 @@
 # C2/C3当前收口路径
 
+[CT664 正式 C7 `ContractArtifactGate` 与 `ApplicationDependencyLockGate` 准备及生产运行栈对比决策包](../CT664_C7_AND_DEPENDENCY_LOCK_DECISION_PACKAGE.md)
+`accepted`（阶段 D/AP00 准备→刷新 `AP00_APPLICATION_PLANNING.md` 并编制 `C7_AND_DEPENDENCY_LOCK_DECISION_PACKAGE.md`，非正式 Gate 声明）。在已合入 `main`（`8b8042ba`）的 CT663 基础上，同步刷新 AP00 规划至最新 31/31 全绿（`1,355/1,355`，`manifest_digest = sha256:5f8fe471...`）与现有 `src/veronica/` 15 模块 + `modules/` 2 模块实测基线，完成 A1（零依赖 stdlib）/ A2（最小审计 ASGI + SQLite WAL）/ A3（审计 ASGI + PostgreSQL 多主机）生产运行栈对比（含 `psycopg` LGPL-3.0 vs `asyncpg` Apache-2.0 许可证合规提示、Adapter 边界与退出策略），并汇总正式 C7 3 项显式阻断关闭路径与 `ApplicationDependencyLockGate` 6 项准入前置；独立首审 **`0/0/0`**（全仓零遗留 P3）。
+
 [CT663 移交包多租户容器 `module_audit_verified` 密码学强校验与全链复验](../CT663_HANDOFF_MODULE_AUDIT_VERIFIED_BINDING.md)
 `accepted`（阶段 D/AP00/Modules→移交证据包密码学绑定补全多租户容器 `/modules/audit` 验真标志强校验，非正式 Gate 声明）。在已合入 `main`（`c0975b78`）的 CT662 基础上于 `src/veronica/container_verifier.py` 显式输出 `module_audit_verified: true`（纳入 `multitenant_container_digest`），并在 `src/veronica/handoff_packet.py` `_validate_multitenant_container_report` 强校验 `module_audit_verified is True`（缺失或 `False` fail-closed 抛 `handoff-mt-container-report-module-audit-not-verified`）且纳入绑定摘要；双版 Python 11/11 与本机 macOS + Docker 一键 `veronica run-full-handoff` 五层三报告全链（`77s`，`handoff_packet_digest = sha256:88494a05...`）全绿，独立首审 **`0/0/0`**（全仓零遗留 P3）。
 

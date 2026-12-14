@@ -1,6 +1,6 @@
 # CT664 正式 C7 `ContractArtifactGate` 与 `ApplicationDependencyLockGate` 准备及生产运行栈对比决策包
 
-- **状态**：`in_progress`
+- **状态**：`accepted`
 - **阶段**：阶段 D / AP00 准备（正式 C7 `ContractArtifactGate` 与 `ApplicationDependencyLockGate` 决策包与规划刷新；不签发正式 Gate，不生成 `passed` 依赖锁，不引入未锁定第三方依赖）
 - **基线**：`8b8042ba`（`main`，CT663 已合入，全仓零遗留 P3）
 - **分支**：`codex/ct664-c7-and-dependency-lock-decision-package`
@@ -48,4 +48,9 @@
 
 ## 偏差与剩余风险
 
-- 待执行与独立审查后如实记录。
+- 无偏差；全部改动严格落在白名单内。
+- **验证与审查结论**：
+  - `git diff --check` 退出码 `0`；全文档相对路径与锚点自动校验 `ALL LINKS RESOLVED OK`。
+  - 独立只读审查者审查候选提交 `303c2ca7`：结论 **PASS**（**`P1: 0, P2: 0, P3: 0`**）。
+- **剩余风险与诚实边界**：
+  - 本切片仅完成决策包与 AP00 规划刷新，不改变任何正式 Gate（`ContractArtifactGate`、`ApplicationDependencyLockGate`、`ApplicationBaselineGate`、`PlatformIntegrationGate`、`ModuleAdmissionGate`、`DeploymentQualificationGate`、`ProductionApproval`）的 `not_executed` 状态；8,600 原父仍为 `open`，49 项 r36 新增架构要求仍为 `not_executed`。

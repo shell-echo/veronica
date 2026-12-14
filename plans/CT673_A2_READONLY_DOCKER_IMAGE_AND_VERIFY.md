@@ -16,7 +16,7 @@
 3. `tools/runtime/install_a2_container_wheels.py`（纯 stdlib 容器构建阶段安装器：先调用 `verify_runtime_candidate_lock` 验锁，按容器架构 `linux/amd64` 或 `linux/arm64` 仅从 `https://files.pythonhosted.org/` 校验体积+SHA256 下载 13 个锁定 wheel，以 `--no-index --no-deps --no-compile` 安装至指定 venv 并清理临时目录）
 4. `Dockerfile.a2`（多阶段构建：Stage 1 校验安装 13 个锁定 wheel 至 `/opt/veronica-a2-venv`，Stage 2 非 root `veronica` 只读镜像运行 `veronica serve-asgi`）
 5. `compose.a2.yaml`（只读 `read_only: true`、`cap_drop: [ALL]`、`no-new-privileges:true`、只读挂载 Ed25519 公钥环的方案 A2 编排模板）
-6. `.dockerignore`（精确白名单放行 `tools/runtime/requirements.a2.lock.json` 与 `tools/runtime/install_a2_container_wheels.py`，继续排除 `tools/contract/`、`.venv/` 与 `artifacts/`）
+6. `Dockerfile.a2.dockerignore`（BuildKit 独立忽略文件：精确白名单放行 `tools/runtime/requirements.a2.lock.json` 与 `tools/runtime/install_a2_container_wheels.py`，保持根 `.dockerignore` 原样零回归）
 7. `tests/integration/test_a2_live_uvicorn_ed25519.py`（新增 `Dockerfile.a2` 与 `compose.a2.yaml` 静态安全契约双版单测）
 8. `plans/contract_foundation/C2_C3_COMPLETION_PATH.md`（验收时记录 CT673）
 9. `STATUS.md`（验收时更新顶表与阶段进展）

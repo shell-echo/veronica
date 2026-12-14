@@ -105,6 +105,10 @@ class TestA2Ed25519AndLiveUvicorn(unittest.TestCase):
         self.assertIn('--ed25519-pubkeys-file', comp)
         self.assertIn(':ro', comp)
 
+        a2_ignore = (REPO_ROOT / 'Dockerfile.a2.dockerignore').read_text(encoding='utf-8')
+        self.assertIn('!tools/runtime/requirements.a2.lock.json', a2_ignore)
+        self.assertIn('!tools/runtime/install_a2_container_wheels.py', a2_ignore)
+
     @unittest.skipUnless(HAS_A2_STACK, 'Requires isolated Option A2 venv (tools/runtime/.venv)')
     def test_live_uvicorn_server_httpx_and_real_ed25519_rotation(self) -> None:
         import httpx

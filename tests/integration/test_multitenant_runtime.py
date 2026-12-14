@@ -377,6 +377,12 @@ class MultiTenantRuntimeTest(unittest.TestCase):
                 snap_file.write_text(json.dumps(snap1), encoding='utf-8')
                 self.assertEqual(cli_main(['verify-audit-snapshot', '--file', str(snap_file)]), 0)
 
+                # Tampered snapshot file fails closed via CLI (CT642 P3-1)
+                bad_snap_file = Path(tmp) / 'snap_a_tampered.json'
+                bad_snap_file.write_text(json.dumps(tampered_obs), encoding='utf-8')
+                with self.assertRaisesRegex(ValueError, 'audit-snapshot-digest-tampered'):
+                    cli_main(['verify-audit-snapshot', '--file', str(bad_snap_file)])
+
                 # Symlinked .sqlite entry returns HTTP 500 on /audit (CT641 P3-2)
                 wo_dir = Path(tmp) / 'mt_audit' / 'tenants' / 'tenant-a' / 'workorders' / 'wo-aud-a'
                 decoy = Path(tmp) / 'decoy.sqlite'
@@ -387,6 +393,12 @@ class MultiTenantRuntimeTest(unittest.TestCase):
                 st_sym_500, body_sym = _signed('GET', audit_path, 'tenant-a', 'p-a1')
                 self.assertEqual(st_sym_500, 500)
                 self.assertIn('workorder-store-invalid-entry', body_sym.get('error', ''))
+
+                # Missing .sqlite file returns HTTP 500 (workorder-store-set-invalid) on /audit (CT642 P3-1)
+                target_db.unlink()
+                st_miss_500, body_miss = _signed('GET', audit_path, 'tenant-a', 'p-a1')
+                self.assertEqual(st_miss_500, 500)
+                self.assertIn('workorder-store-set-invalid', body_miss.get('error', ''))
             finally:
                 server.shutdown()
                 server.server_close()

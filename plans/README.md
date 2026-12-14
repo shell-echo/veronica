@@ -1,5 +1,8 @@
 # 实施切片计划索引
 
+[CT641 多租户工单级防篡改审计快照接口（`GET /v1/tenants/<t>/workorders/<w>/audit`）与离线验真](CT641_WORKORDER_AUDIT_SNAPSHOT_ENDPOINT.md)
+`in_progress`（阶段 AP00→多租户运行时可审计性与防篡改快照导出，非正式 Gate 声明）。新增只读工单级防篡改审计快照接口 `/audit`（绑定 17 个独立 SQLite 权威库 SHA256、`owner_digest` 与 B18 `observation_digest`）与离线验真器 `verify_audit_snapshot`。
+
 [CT640 CT639 P3-1 清零与全 31 包同版本 C5/C6/C7 零漂移核准工具链复验](CT640_P3_CLOSURE_AND_C6_C7_REVERIFY.md)
 `accepted`（阶段 D/AP00→低风险 P3 清零与全 31 包同版本 C5/C6/C7 核准工具链零漂移复验，非正式 Gate 声明）。关闭 CT639 P3-1 补齐 `--verify-file` + `--multitenant-container-report` 互斥及 7 项细粒度负向 `subTest`，并以核准锁定工具链复验全 31 包 C5/C6/C7 零漂移全绿基线（31/31 `passed`、`manifest_digest = sha256:5f8fe471...` 零漂移）；双版 Python 10/10 全绿，独立首审 **`0/0/0`**。
 

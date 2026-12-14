@@ -50,8 +50,17 @@ from veronica.multi_process_topology import (
 MULTITENANT_REPORT_FORMAT = 'veronica-ap00-multitenant-isolation-v1'
 MULTITENANT_ROTATION_REPORT_FORMAT = 'veronica-ap00-multitenant-hmac-rotation-v1'
 MULTITENANT_FAULT_ISOLATION_REPORT_FORMAT = 'veronica-ap00-multitenant-fault-isolation-v1'
+WORKORDER_AUDIT_SNAPSHOT_FORMAT = 'veronica-ap00-workorder-audit-snapshot-v1'
 OWNER_METADATA_FILENAME = 'workorder_owner.json'
 _SAFE_ID_RE = re.compile(r'^[A-Za-z0-9][A-Za-z0-9._-]{0,63}\Z')
+_HEX64_RE = re.compile(r'^[0-9a-f]{64}\Z')
+_NEGATIVE_MATURITY_FLAGS = (
+    'formal_contract_gate_passed',
+    'application_dependency_lock_passed',
+    'platform_integration_gate_passed',
+    'deployment_qualified',
+    'production_approved',
+)
 ALLOWED_LIFECYCLE_STEPS = ('step1', 'step2', 'step3', 'step4', 'step6-7', 'step8')
 
 
@@ -333,6 +342,44 @@ class MultiTenantPlatformRuntime:
             'observation': obs_body,
         }
 
+    def get_audit_snapshot(
+        self,
+        caller_tenant_id: str,
+        caller_principal_id: str,
+        target_tenant_id: str,
+        work_order_id: str,
+    ) -> dict:
+        rt = self._get_or_create_runtime(
+            caller_tenant_id, caller_principal_id, target_tenant_id, work_order_id, create=False,
+        )
+        wo_dir = self._wo_dir(rt.tenant_identity, rt.work_order_identity)
+        meta = _read_and_verify_owner_metadata(wo_dir, rt.tenant_identity, rt.work_order_identity)
+        obs_body = rt.derive_work_order_observation()
+
+        store_digests: Dict[str, str] = {}
+        for db_path in sorted(wo_dir.glob('*.sqlite'), key=lambda p: p.name):
+            if db_path.is_symlink() or not db_path.is_file():
+                raise WorkOrderMetadataCorruptedError(f'workorder-store-invalid-entry:{db_path.name}')
+            store_digests[db_path.name] = 'sha256:' + hashlib.sha256(db_path.read_bytes()).hexdigest()
+        if len(store_digests) != 17:
+            raise WorkOrderMetadataCorruptedError(f'workorder-store-count-invalid:{len(store_digests)}')
+
+        body = {
+            'format': WORKORDER_AUDIT_SNAPSHOT_FORMAT,
+            'tenant_id': rt.tenant_identity,
+            'principal_id': rt.principal_identity,
+            'work_order_id': rt.work_order_identity,
+            'owner_digest': meta['owner_digest'],
+            'observation_digest': obs_body['observation_digest'],
+            'sqlite_store_count': len(store_digests),
+            'sqlite_store_digests': store_digests,
+            'maturity': _honest_maturity(),
+        }
+        return {
+            **body,
+            'audit_snapshot_digest': _canonical_digest(body),
+        }
+
     def close(self) -> None:
         with self._registry_lock:
             for rt in self._runtimes.values():
@@ -401,6 +448,18 @@ def _make_multitenant_handler(
                     self._verify_hmac_if_required('GET', b'')
                     c_tenant, c_principal = self._require_caller_headers()
                     self._send_json(200, runtime.get_observation(c_tenant, c_principal, parts[2], parts[4]))
+                    return
+                # /v1/tenants/<tenant_id>/workorders/<wo_id>/audit
+                if (
+                    len(parts) == 6
+                    and parts[0] == 'v1'
+                    and parts[1] == 'tenants'
+                    and parts[3] == 'workorders'
+                    and parts[5] == 'audit'
+                ):
+                    self._verify_hmac_if_required('GET', b'')
+                    c_tenant, c_principal = self._require_caller_headers()
+                    self._send_json(200, runtime.get_audit_snapshot(c_tenant, c_principal, parts[2], parts[4]))
                     return
                 self._send_json(404, {'error': 'not-found', 'path': self.path})
             except _AuthHeaderMissingError as exc:
@@ -1168,4 +1227,57 @@ def verify_multitenant_fault_isolation(
         'blast_radius_isolated_to_tampered_tenant': True,
         'sigterm_exit_codes': [exit2, exit3],
         'maturity': _honest_maturity(),
+    }
+
+
+def _is_valid_sha256_digest(value: object) -> bool:
+    return isinstance(value, str) and value.startswith('sha256:') and bool(_HEX64_RE.match(value[7:]))
+
+
+def verify_audit_snapshot(snapshot: dict) -> dict:
+    """Fail-closed offline anti-tamper & honesty verifier for a work-order audit snapshot."""
+    if not isinstance(snapshot, dict) or snapshot.get('format') != WORKORDER_AUDIT_SNAPSHOT_FORMAT:
+        raise ValueError('audit-snapshot-format-invalid')
+    for field in ('tenant_id', 'principal_id', 'work_order_id'):
+        _validate_identifier(snapshot.get(field), field)
+    if not _is_valid_sha256_digest(snapshot.get('owner_digest')):
+        raise ValueError('audit-snapshot-owner-digest-invalid')
+    if not _is_valid_sha256_digest(snapshot.get('observation_digest')):
+        raise ValueError('audit-snapshot-observation-digest-invalid')
+
+    stores = snapshot.get('sqlite_store_digests')
+    if (
+        not isinstance(stores, dict)
+        or len(stores) != 17
+        or type(snapshot.get('sqlite_store_count')) is not int
+        or snapshot.get('sqlite_store_count') != 17
+    ):
+        raise ValueError('audit-snapshot-sqlite-stores-invalid')
+    for name, digest in stores.items():
+        if not isinstance(name, str) or not name.endswith('.sqlite') or not _is_valid_sha256_digest(digest):
+            raise ValueError('audit-snapshot-sqlite-stores-invalid')
+
+    maturity = snapshot.get('maturity')
+    if (
+        not isinstance(maturity, dict)
+        or any(maturity.get(k) is not False for k in _NEGATIVE_MATURITY_FLAGS)
+        or maturity.get('original_parents_open') != 8600
+        or maturity.get('r36_49_formal_status') != 'not_executed'
+    ):
+        raise ValueError('audit-snapshot-maturity-invalid')
+
+    claimed = snapshot.get('audit_snapshot_digest')
+    if not _is_valid_sha256_digest(claimed):
+        raise ValueError('audit-snapshot-digest-missing')
+    body = {k: v for k, v in snapshot.items() if k != 'audit_snapshot_digest'}
+    if _canonical_digest(body) != claimed:
+        raise ValueError('audit-snapshot-digest-tampered')
+
+    return {
+        'format': WORKORDER_AUDIT_SNAPSHOT_FORMAT,
+        'verified': True,
+        'audit_snapshot_digest': claimed,
+        'tenant_id': snapshot['tenant_id'],
+        'work_order_id': snapshot['work_order_id'],
+        'sqlite_store_count': 17,
     }

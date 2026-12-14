@@ -22,10 +22,12 @@ from veronica.tenant_runtime import (
     MULTITENANT_REPORT_FORMAT,
     MULTITENANT_ROTATION_REPORT_FORMAT,
     OWNER_METADATA_FILENAME,
+    WORKORDER_AUDIT_SNAPSHOT_FORMAT,
     MultiTenantPlatformRuntime,
     WorkOrderMetadataCorruptedError,
     _http_call,
     _make_multitenant_handler,
+    verify_audit_snapshot,
     verify_multitenant_fault_isolation,
     verify_multitenant_isolation,
     verify_multitenant_secret_rotation,
@@ -279,6 +281,85 @@ class MultiTenantRuntimeTest(unittest.TestCase):
             # Non-empty directory must fail closed
             with self.assertRaisesRegex(ValueError, 'multitenant-fault-data-dir-not-empty'):
                 verify_multitenant_fault_isolation(data_dir, python_executable=sys.executable)
+
+    def test_multitenant_audit_snapshot_isolation_and_anti_tamper(self) -> None:
+        with TemporaryDirectory() as tmp:
+            rt = MultiTenantPlatformRuntime(Path(tmp) / 'mt_audit')
+            secret = 'veronica-ct641-audit-secret-0001'
+            verifier = InterserviceAuthVerifier(secret)
+            server = _VeronicaThreadingHTTPServer(
+                ('127.0.0.1', 0),
+                _make_multitenant_handler(rt, hmac_verifier=verifier),
+            )
+            port = int(server.server_address[1])
+            base = f'http://127.0.0.1:{port}'
+            th = threading.Thread(target=server.serve_forever, kwargs={'poll_interval': 0.05}, daemon=True)
+            th.start()
+            try:
+                def _signed(method: str, path: str, tenant: str, principal: str, body=None):
+                    raw = b'' if body is None else json.dumps(body).encode('utf-8')
+                    hdrs = sign_interservice_headers(
+                        secret, method, path, raw,
+                        extra_headers={'X-Veronica-Tenant-Id': tenant, 'X-Veronica-Principal-Id': principal},
+                    )
+                    return _http_call(method, f'{base}{path}', headers=hdrs, body=body)
+
+                st_a, run_a = _signed('POST', '/v1/tenants/tenant-a/workorders/wo-aud-a/run', 'tenant-a', 'p-a1', {})
+                self.assertEqual(st_a, 200)
+
+                audit_path = '/v1/tenants/tenant-a/workorders/wo-aud-a/audit'
+                st_snap1, snap1 = _signed('GET', audit_path, 'tenant-a', 'p-a1')
+                st_snap2, snap2 = _signed('GET', audit_path, 'tenant-a', 'p-a1')
+                self.assertEqual(st_snap1, 200)
+                self.assertEqual(st_snap2, 200)
+                self.assertEqual(snap1['format'], WORKORDER_AUDIT_SNAPSHOT_FORMAT)
+                self.assertEqual(snap1['observation_digest'], run_a['observation_digest'])
+                self.assertEqual(snap1['sqlite_store_count'], 17)
+                self.assertEqual(len(snap1['sqlite_store_digests']), 17)
+                self.assertEqual(snap1['audit_snapshot_digest'], snap2['audit_snapshot_digest'])
+                self.assertTrue(verify_audit_snapshot(snap1)['verified'])
+
+                # Negative access guards: unsigned 401, forged principal 401, cross-tenant 403, cross-principal 403, missing 404
+                st_unsigned, _ = _http_call(
+                    'GET', f'{base}{audit_path}',
+                    headers={'X-Veronica-Tenant-Id': 'tenant-a', 'X-Veronica-Principal-Id': 'p-a1'},
+                )
+                self.assertEqual(st_unsigned, 401)
+
+                forged_hdrs = sign_interservice_headers(
+                    secret, 'GET', audit_path, b'',
+                    extra_headers={'X-Veronica-Tenant-Id': 'tenant-a', 'X-Veronica-Principal-Id': 'p-a1'},
+                )
+                forged_hdrs['X-Veronica-Principal-Id'] = 'p-forged'
+                st_forged, _ = _http_call('GET', f'{base}{audit_path}', headers=forged_hdrs)
+                self.assertEqual(st_forged, 401)
+
+                st_xt, _ = _signed('GET', audit_path, 'tenant-b', 'p-b1')
+                st_xp, _ = _signed('GET', audit_path, 'tenant-a', 'p-a2')
+                st_404, _ = _signed('GET', '/v1/tenants/tenant-a/workorders/wo-missing/audit', 'tenant-a', 'p-a1')
+                self.assertEqual(st_xt, 403)
+                self.assertEqual(st_xp, 403)
+                self.assertEqual(st_404, 404)
+
+                # Offline anti-tamper guards fail closed
+                tampered_obs = json.loads(json.dumps(snap1))
+                tampered_obs['observation_digest'] = 'sha256:' + '00' * 32
+                with self.assertRaisesRegex(ValueError, 'audit-snapshot-digest-tampered'):
+                    verify_audit_snapshot(tampered_obs)
+
+                tampered_stores = json.loads(json.dumps(snap1))
+                tampered_stores['sqlite_store_digests'].pop('bp01_execution.sqlite')
+                with self.assertRaisesRegex(ValueError, 'audit-snapshot-sqlite-stores-invalid'):
+                    verify_audit_snapshot(tampered_stores)
+
+                forged_mat = json.loads(json.dumps(snap1))
+                forged_mat['maturity']['production_approved'] = True
+                with self.assertRaisesRegex(ValueError, 'audit-snapshot-maturity-invalid'):
+                    verify_audit_snapshot(forged_mat)
+            finally:
+                server.shutdown()
+                server.server_close()
+                rt.close()
 
 
 if __name__ == '__main__':

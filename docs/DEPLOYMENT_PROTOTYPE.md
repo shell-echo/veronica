@@ -101,7 +101,7 @@ docker compose up --build
 PYTHONPATH=src:spec/contract/source_inputs python3 -B -m veronica.cli verify-container-stack \
   --output /tmp/veronica-container-report.json
 
-# 或启动/验真只读多租户容器编排（compose.multitenant.yaml，强制 HMAC + 主体头绑定 + SIGKILL 恢复 + /tmp Read-only 探针）
+# 或启动/验真只读多租户容器编排（compose.multitenant.yaml，强制 HMAC + 主体头绑定 + SIGKILL 恢复 + /tmp Read-only 探针；运行中支持 `GET /v1/tenants/<tenant_id>/workorders/<wo_id>/audit` 导出 17 库防篡改审计快照）
 PYTHONPATH=src:spec/contract/source_inputs python3 -B -m veronica.cli verify-multitenant-container \
   --output /tmp/veronica-multitenant-container-report.json
 ```

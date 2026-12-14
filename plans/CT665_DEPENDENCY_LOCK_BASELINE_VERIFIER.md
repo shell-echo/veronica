@@ -1,6 +1,6 @@
 # CT665 自动化依赖锁基线预检器与 CLI（`veronica verify-lock-baseline`）
 
-- **状态**：`in_progress`
+- **状态**：`accepted`
 - **阶段**：阶段 D / AP00 准备（`ApplicationDependencyLockGate` 自动化只读基线预检工具，非正式 Gate 声明）
 - **基线**：`46ed0936`（`main`，CT664 已合入，全仓零遗留 P3）
 - **分支**：`codex/ct665-dependency-lock-baseline-verifier`
@@ -46,4 +46,10 @@
 
 ## 偏差与剩余风险
 
-- 待执行与独立审查后如实记录。
+- 无偏差；全部改动严格落在白名单内。
+- **验证与审查结论**：
+  - Apple CPython `3.9.6` & CPython `3.13.16` 双版执行 `tests/integration/test_dependency_lock_verifier.py` 均为 **6/6 OK**；`git diff --check` 零错误；`src/veronica/` 零 `unittest`/`pytest`/`test_` 导入与零未锁定第三方依赖。
+  - 双版实跑 `veronica verify-lock-baseline --require-artifacts` 验证本机全部 **9/9** 锁定制品（CPython `3.13.16` tarball + 8 个 wheel）SHA256 与体积全绿，跨版本 `lock_baseline_digest = sha256:b58dbb404a99296edb459a10c8a33977f7d19d0b2abde3c69fdaa9b8d614e6ee` 逐字节一致，`manifest_digest = sha256:5f8fe471...` 零漂移。
+  - 独立只读审查首审检出 2 P2 + 3 P3，于提交 `9c8a76cd` 全部闭环后复审 **PASS（`P1: 0, P2: 0, P3: 0`）**。
+- **剩余风险与诚实边界**：
+  - 本工具为只读基线预检器，不替代正式 C7 `ContractArtifactGate`、`ApplicationDependencyLockGate`、`PlatformIntegrationGate`、`DeploymentQualificationGate` 或 `ProductionApproval`；上述正式 Gate 仍为 `not_executed`。

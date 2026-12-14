@@ -1,5 +1,8 @@
 # C2/C3当前收口路径
 
+[CT665 自动化依赖锁基线预检器与 CLI（`veronica verify-lock-baseline`）](../CT665_DEPENDENCY_LOCK_BASELINE_VERIFIER.md)
+`accepted`（阶段 D/AP00 准备→`ApplicationDependencyLockGate` 自动化只读基线预检器与离线防篡改验真 CLI，非正式 Gate 声明）。在已合入 `main`（`46ed0936`）的 CT664 基础上新增纯 stdlib `src/veronica/dependency_lock_verifier.py` 与 `veronica verify-lock-baseline`（支持 `--require-artifacts`、`--output` 与 `--verify-file` 互斥校验），fail-closed 校验 `pyproject.toml` 零未锁定运行时依赖（含 extras 方括号与空条目防护）、`tools/contract/requirements.lock` 架构/许可证/64-hex SHA256、本地锁定制品防符号链接/体积/SHA256 及实时 C5 `manifest_digest` 绑定；双版 CPython `3.9.6` & `3.13.16` 均为 **6/6 OK** 且实机 9/9 制品跨版本 `lock_baseline_digest = sha256:b58dbb40...` 逐字节一致，独立终审 **`0/0/0`**（全仓零遗留 P3）。
+
 [CT664 正式 C7 `ContractArtifactGate` 与 `ApplicationDependencyLockGate` 准备及生产运行栈对比决策包](../CT664_C7_AND_DEPENDENCY_LOCK_DECISION_PACKAGE.md)
 `accepted`（阶段 D/AP00 准备→刷新 `AP00_APPLICATION_PLANNING.md` 并编制 `C7_AND_DEPENDENCY_LOCK_DECISION_PACKAGE.md`，非正式 Gate 声明）。在已合入 `main`（`8b8042ba`）的 CT663 基础上，同步刷新 AP00 规划至最新 31/31 全绿（`1,355/1,355`，`manifest_digest = sha256:5f8fe471...`）与现有 `src/veronica/` 15 模块 + `modules/` 2 模块实测基线，完成 A1（零依赖 stdlib）/ A2（最小审计 ASGI + SQLite WAL）/ A3（审计 ASGI + PostgreSQL 多主机）生产运行栈对比（含 `psycopg` LGPL-3.0 vs `asyncpg` Apache-2.0 许可证合规提示、Adapter 边界与退出策略），并汇总正式 C7 3 项显式阻断关闭路径与 `ApplicationDependencyLockGate` 6 项准入前置；独立首审 **`0/0/0`**（全仓零遗留 P3）。
 

@@ -11,6 +11,7 @@ from veronica.container_verifier import verify_container_stack
 from veronica.deployment_bundle import stage_deployment_bundle, verify_deployment_bundle
 from veronica.evidence_harness import collect_local_evidence_bundle
 from veronica.first_loop_runtime import FirstLoopPlatformRuntime
+from veronica.gate_preflight_cli import run_gate_preflight_report
 from veronica.http_server import serve_http
 from veronica.multi_process_topology import serve_role, verify_multiprocess_topology
 from veronica.reproducible_check import verify_reproducible_without_git
@@ -171,6 +172,30 @@ def main(argv=None) -> int:
     )
     p_cs.add_argument('--output', type=Path, default=None, help='Optional JSON report output path')
 
+    p_gp = sub.add_parser(
+        'verify-gate-preflight',
+        help='Run same-revision C5 ContractManifest, C6 Conformance, and C7 ContractArtifactGate preflight',
+    )
+    p_gp.add_argument(
+        '--repo-root',
+        type=Path,
+        default=Path(__file__).resolve().parents[2],
+        help='Veronica repository root',
+    )
+    p_gp.add_argument(
+        '--manifest-only',
+        action='store_true',
+        help='Build and verify C5 ContractManifest only without running C6 conformance suites',
+    )
+    p_gp.add_argument(
+        '--packages',
+        default=None,
+        help='Optional comma-separated subset of r36_canonical package names to execute',
+    )
+    p_gp.add_argument('--max-workers', type=int, default=8, help='Parallel worker count for C6 conformance')
+    p_gp.add_argument('--timeout', type=int, default=180, help='Per-shard timeout seconds for C6 conformance')
+    p_gp.add_argument('--output', type=Path, default=None, help='Optional JSON report output path')
+
     args = parser.parse_args(argv)
     if args.command == 'demo-first-loop':
         runtime = FirstLoopPlatformRuntime(args.data_dir)
@@ -266,6 +291,30 @@ def main(argv=None) -> int:
             args.output.write_text(encoded + '\n', encoding='utf-8')
         print(encoded)
         return 0
+
+    if args.command == 'verify-gate-preflight':
+        pkg_list = None
+        if args.packages is not None:
+            pkg_list = [p.strip() for p in args.packages.split(',') if p.strip()]
+        report = run_gate_preflight_report(
+            args.repo_root,
+            manifest_only=bool(args.manifest_only),
+            package_names=pkg_list,
+            timeout_seconds=args.timeout,
+            max_workers=args.max_workers,
+        )
+        encoded = json.dumps(report, indent=2, sort_keys=True, ensure_ascii=False)
+        if args.output is not None:
+            args.output.parent.mkdir(parents=True, exist_ok=True)
+            args.output.write_text(encoded + '\n', encoding='utf-8')
+        print(encoded)
+        if args.manifest_only:
+            return 0
+        counts = report.get('package_counts', {})
+        ok = counts.get('failed') == 0 and counts.get('blocked_host_dependency') == 0
+        if pkg_list is None:
+            ok = ok and report.get('conformance_overall_status') == 'passed'
+        return 0 if ok else 1
 
     return 2
 

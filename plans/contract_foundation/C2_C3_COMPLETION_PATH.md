@@ -1,5 +1,8 @@
 # C2/C3当前收口路径
 
+[CT622 统一 C5/C6/C7 同版本预检 CLI（`veronica verify-gate-preflight`）与全 31 包 C6/C7 基线刷新](../CT622_GATE_PREFLIGHT_CLI_AND_C6_REFRESH.md)
+`accepted`（阶段 D→C7 预检自动化与同版本基线刷新，非正式 Gate 声明）。在已合入 `main`（`88de0424`）的 CT621 基础上，新增零未锁第三方依赖的 `src/veronica/gate_preflight_cli.py` 与 `veronica verify-gate-preflight` CLI（单命令串联 C5 `build_closure_manifest` + C6 `run_conformance` + C7 `evaluate_gate_preflight`，支持 `--manifest-only`、子集 `--packages` 与全量 31 包模式）并接入双版 CI；在不改动 `spec/contract/source_inputs/` 前提下使用核准工具链 `tools/contract/.venv/bin/python` 实跑全 31 包（`3m32s`）达成 **31/31 `passed`（1,355/1,355 全绿）/ 0 `failed` / 0 `blocked`**，刷新 [R36_C6_C7_PREFLIGHT_BASELINE.md](R36_C6_C7_PREFLIGHT_BASELINE.md) 至 CT616/CT619 迁移后的最新同版本 `manifest_digest`（`sha256:5f8fe471...`），C7 显式阻断保持 3 项；双版 Python 6/6 全绿，独立首审 **P1=0, P2=0, P3=2**。
+
 [CT621 全 4 有状态 Owner（`bp01`/`bp03`/`bp02`/`bp04`）独立 `SIGKILL` 恢复、5 容器 CI 与 CT620 P3 清零](../CT621_ALL_OWNER_SIGKILL_AND_CONTAINER_CI.md)
 `accepted`（阶段 AP00→全角色故障注入可靠性实证、容器 CI 与低风险 P3 清零，非正式 Gate 声明）。在已合入 `main`（`c37bb3dd`）的 CT620 基础上关闭 CT620 全部 2 项 P3（同步 `container_verifier.py` docstring，并将 `gateway` 只读根文件系统探针升级为写 `/tmp/ro_probe.txt` 且显式断言 `Read-only file system`）；将多进程拓扑与 5 容器编排验证器的硬杀恢复扩展至全部 **4 个有状态 owner（`bp01` 2 库、`bp03` 8 库、`bp02` 1 库、`bp04` 6 库）** 逐一独立 `SIGKILL` + 其余 4 角色存活校验 + 单角色独立重启全 8 靶幂等重放，并在 `.github/workflows/veronica-ci.yml` 新增 `container-stack` 实时 5 容器验证任务；双版 Python 10/10 全绿，本机 Docker `29.9.2` 全 4 容器 `SIGKILL` 实跑全绿（`observation_digest = sha256:8839bd60...` 跨 OS 逐字节一致），独立首审 **P1=0, P2=0, P3=1**（文案偏差已记明闭环）。
 

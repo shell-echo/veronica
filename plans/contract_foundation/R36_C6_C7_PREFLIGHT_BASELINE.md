@@ -1,6 +1,6 @@
 # r36 C6 全 31 包实跑基线与 C7 `ContractArtifactGate` 预检仪表盘
 
-本报告由 [CT614](../CT614_B04_EXECUTION_CONTINUATION_AND_WORKSPACE_BRIDGE_CORE.md) 实测刷新（承接 [CT603](../CT603_AP00_COMPLETE_8_TARGETS_AND_C6_REFRESH.md) 与 [CT608](../CT608_B06_CONVERSATION_STORE_AND_CT607_P3_CLOSURE.md)–[CT613](../CT613_B15_RECOVERY_BRIDGE_AND_WORKSPACE_LEASE_CORE.md) 全部 `partial → core` 零残余收口），在仓库核准且全量 SHA256 锁定的本地工具链 `tools/contract/.venv`（Darwin arm64，CPython `3.13.16`，含 8 个核准 wheel，`max_workers=8`，单分片超时 `180s`，总耗时 `5m59s` / `358.66s`）下基于 [closure_manifest.py](../../spec/contract/source_inputs/contract_closure_r36/closure_manifest.py)、[conformance_runner.py](../../spec/contract/source_inputs/contract_closure_r36/conformance_runner.py) 与 [gate_preflight.py](../../spec/contract/source_inputs/contract_closure_r36/gate_preflight.py) 对全部 **31 个 `r36_canonical` 包** 的同版本实跑结果。
+本报告由 [CT622](../CT622_GATE_PREFLIGHT_CLI_AND_C6_REFRESH.md) 经统一预检命令 `veronica verify-gate-preflight --max-workers 8` 实测刷新（承接 [CT614](../CT614_B04_EXECUTION_CONTINUATION_AND_WORKSPACE_BRIDGE_CORE.md) 零 `partial` 收口及 CT616/CT619 `workspace_writer_r36/context_source_store.py` 共享 SQLite 事务迁移），在仓库核准且全量 SHA256 锁定的本地工具链 `tools/contract/.venv`（Darwin arm64，CPython `3.13.16`，含 8 个核准 wheel，`max_workers=8`，单分片超时 `180s`，总耗时 `3m32s`）下基于 [closure_manifest.py](../../spec/contract/source_inputs/contract_closure_r36/closure_manifest.py)、[conformance_runner.py](../../spec/contract/source_inputs/contract_closure_r36/conformance_runner.py) 与 [gate_preflight.py](../../spec/contract/source_inputs/contract_closure_r36/gate_preflight.py) 对全部 **31 个 `r36_canonical` 包** 的最新同版本实跑结果。
 
 > **成熟度声明**：本报告为阶段 D 预检基线，固定 `ready_for_formal_gate = false`、`formal_gate_passed = false`、`contract_issued = false`，不替代正式 C7 `ContractArtifactGate` 验收，不改变 8,600 原父 `open`、原案例 `not_executed` 或 49 项 r36 新增架构要求未执行状态。
 
@@ -10,9 +10,10 @@
 |---|---|
 | `blueprint_revision` | `veronica-blueprint-kernel-v1-revision-0036` |
 | `blueprint_digest` | `sha256:b5124a9739a55a8a3ed8ee3afd640078c51943e1061f8b1fd2967cd4ca3097a0` |
-| `manifest_digest` | `sha256:560fbbb216f108c633f4e3cca94fe58ea1e5aee5bc6de05a1845d1f84cee316f` |
-| `conformance_bundle_digest` | `sha256:2dd9259300454dced65b301005de89660088aff9e7167dd336e5e34982b80ae8` |
-| `preflight_digest` | `sha256:f4825096c5114067dfea78cd1bb701a93db145e378b0126eaf4eb86620c774d5` |
+| `manifest_digest` | `sha256:5f8fe47107439d7b6259c3082d000a450cc2acccb5c7149242d68fd5e811cad8` |
+| `conformance_bundle_digest` | `sha256:17dcc85dfe5c9890e8a2026cf6a63ab75b2001ae47c1b47c7acf4bf501d049c7` |
+| `preflight_digest` | `sha256:1471ad1bfb7d10abb224a8e65b9d881ea500ea8871487a875bbb0fdf7e0a3a1b` |
+| `report_digest`（`verify-gate-preflight`） | `sha256:19a19c239fa9e4fd8b3b15a1606c8f25b55acb894f0f5bdaabe5974c8503e8e1` |
 | 覆盖范围 | `full_closure = true`（31/31 `r36_canonical` 包） |
 | 包级结论分布 | **31 `passed`** / **0 `failed`** / **0 `blocked_host_dependency`** |
 | `conformance_overall_status` | **`passed`**（0 失败，0 阻塞） |
@@ -54,7 +55,7 @@
 | 28 | `shared_store_r36` | `top_level` | `passed` | 9 | 0 / 0 / 0 | 全绿（事务护栏 + 110/40 C4 完整性 + 零裸 `BEGIN`） |
 | 29 | `technical_accounting_r36` | `top_level` | `passed` | 5 | 0 / 0 / 0 | 全绿 |
 | 30 | `witness_scenario_r36` | `tests_subdir` | `passed` | 142 | 0 / 0 / 0 | **全绿**（含 CT610 BP05 `WitnessExecutionStore` 独立 SQLite 存储） |
-| 31 | `workspace_writer_r36` | `top_level` | `passed` | 185 | 0 / 0 / 0 | 全绿（含 CT613 `WorkspaceLeaseStore` 与 CT614 BP01 `execution_bridge`） |
+| 31 | `workspace_writer_r36` | `top_level` | `passed` | 185 | 0 / 0 / 0 | 全绿（含 CT613 `WorkspaceLeaseStore`、CT614 `execution_bridge` 与 CT616/CT619 `context_source_store` 共享事务迁移） |
 
 ## 3. 正式 C7 `ContractArtifactGate` 剩余 3 项阻断清零清单
 

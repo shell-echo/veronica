@@ -1,0 +1,38 @@
+# Veronica AP00 Option A2 read-only ASGI + Ed25519 container orchestration (CT673).
+# Honesty boundary: Option A2 operational packaging only; does NOT represent formal
+# ContractArtifactGate, ApplicationDependencyLockGate, PlatformIntegrationGate,
+# DeploymentQualificationGate, or ProductionApproval.
+#
+# Required host file:
+#   VERONICA_ED25519_PUBKEYS_FILE -> path to JSON {"keys": {"k1": "<64-hex>"}}
+
+services:
+  veronica-a2:
+    build:
+      context: .
+      dockerfile: Dockerfile.a2
+    command:
+      - serve-asgi
+      - --data-dir
+      - /var/lib/veronica
+      - --host
+      - 0.0.0.0
+      - --port
+      - "8080"
+      - --ed25519-pubkeys-file
+      - /etc/veronica/ed25519_pubkeys.json
+      - --modules-root
+      - /app/modules
+    read_only: true
+    cap_drop:
+      - ALL
+    security_opt:
+      - no-new-privileges:true
+    ports:
+      - "127.0.0.1:${VERONICA_A2_PORT:-8080}:8080"
+    volumes:
+      - veronica_a2_data:/var/lib/veronica
+      - ${VERONICA_ED25519_PUBKEYS_FILE:?set VERONICA_ED25519_PUBKEYS_FILE}:/etc/veronica/ed25519_pubkeys.json:ro
+
+volumes:
+  veronica_a2_data:

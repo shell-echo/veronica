@@ -1,5 +1,8 @@
 # C2/C3当前收口路径
 
+[CT673 方案 A2 只读容器镜像（`Dockerfile.a2`）、`compose.a2.yaml` 与本机 Docker 实跑 `uvicorn` + Ed25519 验真](../CT673_A2_READONLY_DOCKER_IMAGE_AND_VERIFY.md)
+`accepted`（阶段 AP00/方案 A2→新增多阶段 SHA256 验签离线构建的只读非 root 容器镜像 `Dockerfile.a2`、BuildKit 独立 `Dockerfile.a2.dockerignore`、`compose.a2.yaml` 与 `tools/runtime/install_a2_container_wheels.py`，非正式 Gate 声明）。在已合入 `main`（`b1aae755`）的 CT672 基础上交付方案 A2 容器化运维封装（零改动既有 `Dockerfile`/`compose.multitenant.yaml`/根 `.dockerignore`/`pyproject.toml`），在本机 Docker 实机构建并运行 `--read-only --cap-drop=ALL --security-opt=no-new-privileges` 容器实证 `uvicorn 0.56.0` + `cryptography 51.0.1` Ed25519 全链（`/health`、`401`/`200`/`413`、工单 `/audit`、受治理模块 `admit`/`invoke`/`/modules/audit` 离线验真与只读 `/tmp` 阻断，`LIVE_DOCKER_A2_READONLY_ED25519_VERIFIED_OK`）；双版 `test_container_verifier` + `test_handoff_packet` + `test_a2_live_uvicorn_ed25519`（**12/12 OK**）与隔离 A2（**5/5 OK**）全绿，独立终审 **`0/0/0`**（全仓零遗留 P3）。
+
 [CT672 方案 A2 生产运行入口 `veronica serve-asgi` CLI 与 Ed25519 公钥环加载器](../CT672_SERVE_ASGI_CLI_AND_ED25519_KEYRING.md)
 `accepted`（阶段 AP00/方案 A2→新增 `veronica serve-asgi` CLI、防符号链接 Ed25519 公钥环加载器与 `SIGTERM` 退出码 `0` 优雅关闭，非正式 Gate 声明）。在已合入 `main`（`2457cb1b`）的 CT671 基础上新增 `load_ed25519_public_keys_file`、`serve_multitenant_asgi`（与 `--require-hmac` 互斥校验、惰性导入 `uvicorn`、接管 `SIGTERM`/`SIGINT` 优雅退出码 `0`）与 `veronica serve-asgi` CLI；裸双版 Python `3.9.6` & `3.13.16` 及隔离 A2 `tools/runtime/.venv`（**4/4 OK `0.97s`**，实机子进程 Ed25519 + `SIGTERM` `0`）三环境全绿，独立首审 **`0/0/0`**（全仓零遗留 P3）。
 

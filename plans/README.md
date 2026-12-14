@@ -1,5 +1,8 @@
 # 实施切片计划索引
 
+[CT673 方案 A2 只读容器镜像（`Dockerfile.a2`）、`compose.a2.yaml` 与本机 Docker 实跑 `uvicorn` + Ed25519 验真](CT673_A2_READONLY_DOCKER_IMAGE_AND_VERIFY.md)
+`accepted`（阶段 AP00/方案 A2→新增多阶段 SHA256 验签构建的 `Dockerfile.a2`、`Dockerfile.a2.dockerignore` 与 `compose.a2.yaml`，并在本机 Docker 实跑只读 `uvicorn` + Ed25519 容器验真，非正式 Gate 声明）。实机构建只读非 root `linux/arm64` A2 镜像并跑通 `--read-only --cap-drop=ALL --security-opt=no-new-privileges` + `uvicorn 0.56.0` + Ed25519 全链验真，双版 `test_container_verifier` + `test_handoff_packet` + `test_a2_live_uvicorn_ed25519` 全绿，独立终审 **`0/0/0`**（全仓零遗留 P3）。
+
 [CT672 方案 A2 生产运行入口 `veronica serve-asgi` CLI 与 Ed25519 公钥环加载器](CT672_SERVE_ASGI_CLI_AND_ED25519_KEYRING.md)
 `accepted`（阶段 AP00/方案 A2→新增 `veronica serve-asgi` CLI 与 Ed25519 公钥环文件加载器并实机验证 `uvicorn` 子进程优雅关闭，非正式 Gate 声明）。新增 `load_ed25519_public_keys_file`、`serve_multitenant_asgi`（`SIGTERM` 退出码 `0`）与 `veronica serve-asgi` CLI，三环境全绿（隔离 A2 **4/4 OK `0.97s`**），独立首审 **`0/0/0`**（全仓零遗留 P3）。
 

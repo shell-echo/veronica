@@ -1,5 +1,8 @@
 # C2/C3当前收口路径
 
+[CT647 多租户 Docker 容器内 3 阶段零停机 HMAC 双密钥滚动轮换实证与 CT646 P3 清零](../CT647_DOCKER_MULTITENANT_ROTATION_AND_P3_CLOSURE.md)
+`accepted`（阶段 AP00→容器编排层零停机密钥滚动轮换实证与低风险 P3 清零，非正式 Gate 声明）。在已合入 `main`（`b18c29e2`）的 CT646 基础上关闭 CT646 全部 2 项 P3（`run_full_handoff_pipeline` 回读磁盘 `handoff_packet.json` 验真、`test_handoff_packet.py` 补齐悬空符号链接与非目录 `work_dir` fail-closed 单测）；在 `verify_multitenant_container` 新增 Step 5 容器编排层实时 3 阶段零停机 HMAC 双密钥滚动轮换（重叠双键 `200` + 重放 `401` + 切主旧键吊销 `401`）与 `/metrics` 零 PII 校验，本机 Docker `29.9.2` 18 秒实跑全绿；双版 Python 11/11 全绿，独立首审 **P1=0, P2=0, P3=1**。
+
 [CT646 端到端移交包一键采集 CLI（`veronica run-full-handoff`）、实机跨 OS 全链验证与 CT645 P3 清零](../CT646_RUN_FULL_HANDOFF_CLI_AND_P3_CLOSURE.md)
 `accepted`（阶段 D/AP00→正式 Gate 移交证据一键流水线化与低风险 P3 清零，非正式 Gate 声明）。在已合入 `main`（`5f051c17`）的 CT645 基础上关闭 CT645 全部 2 项 P3（`_RoleMetrics` 改为实时落盘库数回调、`test_multiprocess_topology.py` 补齐后端 `bp03` 未签名 `401`/健康与降级 `latency_ms >= 0`/全部 5 项负向成熟度标志）；新增 `run_full_handoff_pipeline` 与 `veronica run-full-handoff` CLI（严格 `work_dir` 隔离校验、一键串联 `verify-target-env` + 实时 5 容器 + 实时多租户容器 → 三报告绑定 `build-handoff-packet` → `verify_handoff_packet`，支持 `--skip-docker`），本机 macOS + Docker `29.9.2` 一键实跑全绿（`mode = full_cross_os`、`cross_report_observation_digest_matched = true`、`handoff_packet_digest = sha256:9c942a41...`）；双版 Python 14/14 全绿，独立首审 **P1=0, P2=0, P3=2**。
 

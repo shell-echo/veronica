@@ -481,6 +481,17 @@ class TestHandoffPacket(unittest.TestCase):
             with self.assertRaisesRegex(ValueError, 'full-handoff-work-dir-inside-repo'):
                 run_full_handoff_pipeline(REPO_ROOT, REPO_ROOT / 'plans', skip_docker=True)
 
+            # Broken symlink & existing non-directory work_dir fail closed (CT646 P3-2)
+            broken_link = Path(tmp) / 'broken_handoff_link'
+            broken_link.symlink_to(Path(tmp) / 'does_not_exist_target')
+            with self.assertRaisesRegex(ValueError, 'full-handoff-work-dir-broken-symlink'):
+                run_full_handoff_pipeline(REPO_ROOT, broken_link, skip_docker=True)
+
+            regular_file = Path(tmp) / 'not_a_dir.txt'
+            regular_file.write_text('x', encoding='utf-8')
+            with self.assertRaisesRegex(ValueError, 'full-handoff-work-dir-not-directory'):
+                run_full_handoff_pipeline(REPO_ROOT, regular_file, skip_docker=True)
+
 
 if __name__ == '__main__':
     unittest.main()

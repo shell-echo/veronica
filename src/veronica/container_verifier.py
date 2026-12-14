@@ -575,6 +575,66 @@ def verify_multitenant_container(
             raise RuntimeError(
                 f'mt-container-read-only-rootfs-not-enforced:rc={ro_probe.returncode}:stderr={ro_probe.stderr.strip()}'
             )
+
+        # 5. Live Docker 2-step zero-downtime HMAC dual-secret rotation + /metrics zero-PII check (CT647)
+        secret_b = f'veronica-mt-container-rot-b-{secrets.token_hex(16)}'
+
+        def _signed_mt_with(key: str, method: str, path: str, tenant_id: str, principal_id: str) -> tuple:
+            hdrs = sign_interservice_headers(
+                key, method, path, b'',
+                extra_headers={'X-Veronica-Tenant-Id': tenant_id, 'X-Veronica-Principal-Id': principal_id},
+            )
+            return _http_json_raw(method, f'{base_url}{path}', b'', hdrs, timeout=30.0)
+
+        # 5a. Overlap window: active=secret_b, previous=secret (old key A)
+        env_overlap = dict(env)
+        env_overlap['VERONICA_INTERSERVICE_SECRET'] = secret_b
+        env_overlap['VERONICA_INTERSERVICE_PREVIOUS_SECRET'] = secret
+        up_ov = _run_compose(root, proj, env_overlap, ['up', '-d', '--wait', 'multitenant'], compose_file=compose_file, timeout=90.0, check=False)
+        if up_ov.returncode != 0:
+            raise RuntimeError(f'mt-container-rotation-overlap-up-failed:{up_ov.returncode}:{up_ov.stderr.strip()}')
+        _wait_service_healthy(root, proj, env_overlap, 'multitenant', timeout_seconds=startup_timeout_seconds, compose_file=compose_file)
+        _wait_multitenant_http_health(base_url, startup_timeout_seconds)
+
+        ov_hdrs_a = sign_interservice_headers(
+            secret, 'GET', obs_path_a, b'',
+            extra_headers={'X-Veronica-Tenant-Id': 'tenant-alpha', 'X-Veronica-Principal-Id': 'principal-a1'},
+        )
+        st_ov_a, body_ov_a = _http_json_raw('GET', f'{base_url}{obs_path_a}', b'', ov_hdrs_a, timeout=30.0)
+        st_ov_a_rep, _ = _http_json_raw('GET', f'{base_url}{obs_path_a}', b'', ov_hdrs_a, timeout=30.0)
+        if st_ov_a != 200 or body_ov_a['observation']['observation_digest'] != digests_before['tenant-alpha/wo-c-a1']:
+            raise RuntimeError(f'mt-container-rotation-overlap-old-key-failed:{st_ov_a}')
+        if st_ov_a_rep != 401:
+            raise RuntimeError(f'mt-container-rotation-overlap-replay-not-401:{st_ov_a_rep}')
+
+        st_ov_b, body_ov_b = _signed_mt_with(secret_b, 'GET', '/v1/tenants/tenant-beta/workorders/wo-c-b1/observation', 'tenant-beta', 'principal-b1')
+        if st_ov_b != 200 or body_ov_b['observation']['observation_digest'] != digests_before['tenant-beta/wo-c-b1']:
+            raise RuntimeError(f'mt-container-rotation-overlap-new-key-failed:{st_ov_b}')
+
+        # 5b. Cutover: active=secret_b only, previous cleared -> old key A revoked 401, /metrics 200 & zero PII
+        env_cut = dict(env)
+        env_cut['VERONICA_INTERSERVICE_SECRET'] = secret_b
+        env_cut.pop('VERONICA_INTERSERVICE_PREVIOUS_SECRET', None)
+        up_cut = _run_compose(root, proj, env_cut, ['up', '-d', '--wait', 'multitenant'], compose_file=compose_file, timeout=90.0, check=False)
+        if up_cut.returncode != 0:
+            raise RuntimeError(f'mt-container-rotation-cutover-up-failed:{up_cut.returncode}:{up_cut.stderr.strip()}')
+        _wait_service_healthy(root, proj, env_cut, 'multitenant', timeout_seconds=startup_timeout_seconds, compose_file=compose_file)
+        _wait_multitenant_http_health(base_url, startup_timeout_seconds)
+
+        st_cut_b, body_cut_b = _signed_mt_with(secret_b, 'GET', obs_path_a, 'tenant-alpha', 'principal-a1')
+        if st_cut_b != 200 or body_cut_b['observation']['observation_digest'] != digests_before['tenant-alpha/wo-c-a1']:
+            raise RuntimeError(f'mt-container-rotation-cutover-new-key-failed:{st_cut_b}')
+        st_cut_a, _ = _signed_mt_with(secret, 'GET', obs_path_a, 'tenant-alpha', 'principal-a1')
+        if st_cut_a != 401:
+            raise RuntimeError(f'mt-container-rotation-cutover-old-key-not-401:{st_cut_a}')
+
+        m_hdrs = sign_interservice_headers(secret_b, 'GET', '/metrics', b'')
+        st_met, body_met = _http_json_raw('GET', f'{base_url}/metrics', b'', m_hdrs, timeout=30.0)
+        if st_met != 200 or body_met.get('tenant_count') != 2 or body_met.get('work_order_count') != 2:
+            raise RuntimeError(f'mt-container-metrics-failed:{st_met}:{body_met}')
+        met_serialized = json.dumps(body_met)
+        if 'tenant-alpha' in met_serialized or 'principal-a1' in met_serialized or 'wo-c-a1' in met_serialized:
+            raise RuntimeError('mt-container-metrics-pii-leaked')
     finally:
         _run_compose(root, proj, env, ['down', '-v', '--remove-orphans'], compose_file=compose_file, timeout=120.0, check=False)
 

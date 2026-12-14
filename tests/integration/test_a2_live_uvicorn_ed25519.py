@@ -4,8 +4,12 @@ from __future__ import annotations
 
 import importlib.util
 import json
+import os
 from pathlib import Path
+import signal
 import socket
+import subprocess
+import sys
 import tempfile
 import threading
 import time
@@ -16,6 +20,8 @@ from veronica.adapters import (
     MultiTenantAsgiAdapter,
     SignatureVerificationError,
     SignatureVerifierPort,
+    load_ed25519_public_keys_file,
+    serve_multitenant_asgi,
     sign_ed25519_request,
 )
 from veronica.tenant_runtime import (
@@ -52,6 +58,36 @@ class TestA2Ed25519AndLiveUvicorn(unittest.TestCase):
         if not HAS_A2_STACK:
             with self.assertRaisesRegex(RuntimeError, 'ed25519-cryptography-dependency-missing'):
                 sign_ed25519_request('k1', b'\x22' * 32, 'GET', '/metrics', b'')
+            with tempfile.TemporaryDirectory() as td:
+                with self.assertRaisesRegex(RuntimeError, 'asgi-uvicorn-dependency-missing'):
+                    serve_multitenant_asgi(Path(td))
+
+    def test_ed25519_keyring_loader_and_auth_mode_guards(self) -> None:
+        with tempfile.TemporaryDirectory() as td:
+            tmp = Path(td)
+            valid = tmp / 'pubkeys.json'
+            valid.write_text(json.dumps({'keys': {'k1': '11' * 32, 'k2': '22' * 32}}), encoding='utf-8')
+            loaded = load_ed25519_public_keys_file(valid)
+            self.assertEqual(set(loaded.keys()), {'k1', 'k2'})
+            self.assertEqual(loaded['k1'], b'\x11' * 32)
+
+            sym = tmp / 'sym.json'
+            sym.symlink_to(valid)
+            with self.assertRaisesRegex(ValueError, 'ed25519-pubkeys-symlink-rejected'):
+                load_ed25519_public_keys_file(sym)
+
+            bad_hex = tmp / 'bad_hex.json'
+            bad_hex.write_text(json.dumps({'keys': {'k1': 'zzzz'}}), encoding='utf-8')
+            with self.assertRaisesRegex(ValueError, 'ed25519-pubkeys-invalid-hex'):
+                load_ed25519_public_keys_file(bad_hex)
+
+            bad_len = tmp / 'bad_len.json'
+            bad_len.write_text(json.dumps({'keys': {'k1': 'aa' * 16}}), encoding='utf-8')
+            with self.assertRaisesRegex(ValueError, 'ed25519-invalid-public-key-length'):
+                load_ed25519_public_keys_file(bad_len)
+
+            with self.assertRaisesRegex(ValueError, 'asgi-auth-modes-mutually-exclusive'):
+                serve_multitenant_asgi(tmp / 'data', require_hmac=True, ed25519_pubkeys_file=valid)
 
     @unittest.skipUnless(HAS_A2_STACK, 'Requires isolated Option A2 venv (tools/runtime/.venv)')
     def test_live_uvicorn_server_httpx_and_real_ed25519_rotation(self) -> None:
@@ -241,7 +277,7 @@ class TestA2Ed25519AndLiveUvicorn(unittest.TestCase):
                     )
                     self.assertEqual(r_413.status_code, 413)
 
-                    # 7. Final /metrics check confirms 401/403/413/workorder/module/audit counters.
+                    # 8. Final /metrics check confirms 401/403/413/workorder/module/audit counters.
                     r_m2 = client.get('/metrics', headers=_headers('k2', sk2_bytes, 'GET', '/metrics'))
                     self.assertEqual(r_m2.status_code, 200)
                     m2 = r_m2.json()
@@ -255,6 +291,68 @@ class TestA2Ed25519AndLiveUvicorn(unittest.TestCase):
                     server.should_exit = True
                     thread.join(timeout=10.0)
                     self.assertFalse(thread.is_alive())
+
+    @unittest.skipUnless(HAS_A2_STACK, 'Requires isolated Option A2 venv (tools/runtime/.venv)')
+    def test_live_serve_asgi_cli_subprocess_ed25519_and_sigterm(self) -> None:
+        import httpx
+        from cryptography.hazmat.primitives.asymmetric.ed25519 import Ed25519PrivateKey
+        from cryptography.hazmat.primitives.serialization import Encoding, NoEncryption, PrivateFormat, PublicFormat
+
+        sk = Ed25519PrivateKey.generate()
+        sk_bytes = sk.private_bytes(Encoding.Raw, PrivateFormat.Raw, NoEncryption())
+        pk_hex = sk.public_key().public_bytes(Encoding.Raw, PublicFormat.Raw).hex()
+        port = _find_free_port()
+
+        with tempfile.TemporaryDirectory() as td:
+            tmp = Path(td)
+            data_dir = tmp / 'data'
+            pubkeys = tmp / 'pubkeys.json'
+            pubkeys.write_text(json.dumps({'keys': {'cli-k1': pk_hex}}), encoding='utf-8')
+            env = dict(os.environ)
+            env['PYTHONPATH'] = f"{REPO_ROOT / 'src'}:{REPO_ROOT / 'spec' / 'contract' / 'source_inputs'}"
+            proc = subprocess.Popen(
+                [
+                    sys.executable,
+                    '-B',
+                    '-m',
+                    'veronica.cli',
+                    'serve-asgi',
+                    '--data-dir', str(data_dir),
+                    '--host', '127.0.0.1',
+                    '--port', str(port),
+                    '--ed25519-pubkeys-file', str(pubkeys),
+                    '--modules-root', str(REPO_ROOT / 'modules'),
+                ],
+                env=env,
+                stdout=subprocess.PIPE,
+                stderr=subprocess.PIPE,
+            )
+            try:
+                base_url = f'http://127.0.0.1:{port}'
+                deadline = time.time() + 10.0
+                with httpx.Client(base_url=base_url, timeout=5.0) as client:
+                    while time.time() < deadline:
+                        try:
+                            if client.get('/health').status_code == 200:
+                                break
+                        except Exception:
+                            time.sleep(0.05)
+                    else:
+                        raise RuntimeError('serve-asgi-cli-did-not-start')
+
+                    self.assertEqual(client.get('/metrics').status_code, 401)
+                    sig_h = sign_ed25519_request('cli-k1', sk_bytes, 'GET', '/metrics', b'')
+                    r_m = client.get('/metrics', headers=sig_h)
+                    self.assertEqual(r_m.status_code, 200)
+                    self.assertTrue(r_m.json()['hmac_required'])
+            finally:
+                proc.send_signal(signal.SIGTERM)
+                rc = proc.wait(timeout=10)
+                if proc.stdout is not None:
+                    proc.stdout.close()
+                if proc.stderr is not None:
+                    proc.stderr.close()
+                self.assertEqual(rc, 0)
 
 
 if __name__ == '__main__':

@@ -11,6 +11,8 @@ Honesty boundary: adapter cryptographic verification does NOT alter formal Gate 
 from __future__ import annotations
 
 import hashlib
+import json
+from pathlib import Path
 import secrets
 import threading
 import time
@@ -98,6 +100,38 @@ def sign_ed25519_request(
         'X-Veronica-Nonce': nonce,
         'X-Veronica-Ed25519-Signature': sig_hex,
     }
+
+
+def load_ed25519_public_keys_file(path: Path) -> Dict[str, bytes]:
+    """Fail-closed loader for a JSON Ed25519 public keyring: `{"keys": {"k1": "<64-hex>"}}`."""
+    p = Path(path)
+    if p.is_symlink():
+        raise ValueError('ed25519-pubkeys-symlink-rejected')
+    if not p.is_file():
+        raise ValueError('ed25519-pubkeys-file-missing')
+    try:
+        doc = json.loads(p.read_text(encoding='utf-8'))
+    except json.JSONDecodeError as exc:
+        raise ValueError('ed25519-pubkeys-invalid-json') from exc
+    if type(doc) is not dict or set(doc.keys()) != {'keys'}:
+        raise ValueError('ed25519-pubkeys-shape')
+    raw_keys = doc['keys']
+    if type(raw_keys) is not dict or len(raw_keys) == 0:
+        raise ValueError('ed25519-public-keys-empty')
+    out: Dict[str, bytes] = {}
+    for kid, hex_val in raw_keys.items():
+        if not isinstance(kid, str) or not kid.strip():
+            raise ValueError('ed25519-invalid-key-id')
+        if not isinstance(hex_val, str):
+            raise ValueError(f'ed25519-pubkeys-invalid-hex:{kid}')
+        try:
+            raw = bytes.fromhex(hex_val)
+        except ValueError as exc:
+            raise ValueError(f'ed25519-pubkeys-invalid-hex:{kid}') from exc
+        if len(raw) != 32:
+            raise ValueError(f'ed25519-invalid-public-key-length:{kid}')
+        out[kid] = raw
+    return out
 
 
 class Ed25519SignatureAdapter:

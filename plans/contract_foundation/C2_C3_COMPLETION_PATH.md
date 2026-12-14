@@ -1,5 +1,8 @@
 # C2/C3当前收口路径
 
+[CT672 方案 A2 生产运行入口 `veronica serve-asgi` CLI 与 Ed25519 公钥环加载器](../CT672_SERVE_ASGI_CLI_AND_ED25519_KEYRING.md)
+`accepted`（阶段 AP00/方案 A2→新增 `veronica serve-asgi` CLI、防符号链接 Ed25519 公钥环加载器与 `SIGTERM` 退出码 `0` 优雅关闭，非正式 Gate 声明）。在已合入 `main`（`2457cb1b`）的 CT671 基础上新增 `load_ed25519_public_keys_file`、`serve_multitenant_asgi`（与 `--require-hmac` 互斥校验、惰性导入 `uvicorn`、接管 `SIGTERM`/`SIGINT` 优雅退出码 `0`）与 `veronica serve-asgi` CLI；裸双版 Python `3.9.6` & `3.13.16` 及隔离 A2 `tools/runtime/.venv`（**4/4 OK `0.97s`**，实机子进程 Ed25519 + `SIGTERM` `0`）三环境全绿，独立首审 **`0/0/0`**（全仓零遗留 P3）。
+
 [CT671 关闭 CT670 全部 2 项 P3 与方案 A2 零 P3 封板](../CT671_CLOSE_CT670_P3_AND_A2_ZERO_P3_SEAL.md)
 `accepted`（阶段 AP00/方案 A2→关闭 CT670 全部 2 项 P3 并实现方案 A2 全仓零遗留 P3 封板，非正式 Gate 声明）。在已合入 `main`（`981f31ec`）的 CT670 基础上，为 `src/veronica/adapters/ed25519_boundary.py` 补齐 `verify_request` 内部大小写不敏感头查找（支持独立小写 `dict` 直接调用），并在 `tests/integration/test_a2_live_uvicorn_ed25519.py` 实机 TCP 链路补齐 `deprecate`/`revoke` 及时间戳超窗、篡改 body、篡改绑定头负向断言；裸双版 Python `3.9.6` & `3.13.16` 及隔离 A2 `tools/runtime/.venv` 三环境全绿，独立首审 **`0/0/0`**（全仓零遗留 P3）。
 

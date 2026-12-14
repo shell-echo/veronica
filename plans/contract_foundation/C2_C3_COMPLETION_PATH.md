@@ -1,5 +1,8 @@
 # C2/C3当前收口路径
 
+[CT666 方案 A2 拍板登记与三平台完整传递依赖候选锁（`tools/runtime/requirements.a2.lock.json`）及校验器](../CT666_A2_TRIPLATFORM_CANDIDATE_LOCK.md)
+`accepted`（阶段 D/AP00 准备→登记仓库所有者 D1=A2 与 D3=三平台全覆盖拍板决定，生成三平台完整传递依赖候选锁并扩展 `veronica verify-lock-baseline --runtime-lock`，非正式 Gate 声明）。在已合入 `main`（`1cc1ad2f`）的 CT665 基础上，同步更新 `C7_AND_DEPENDENCY_LOCK_DECISION_PACKAGE.md` 与 `AP00_APPLICATION_PLANNING.md`，从 PyPI 解析并锁定 CPython `3.13` 下方案 A2 全部 13 个直接+传递包（`uvicorn`/`starlette`/`httpx`/`cryptography` + 9 个传递依赖，零 GPL/LGPL）在 `linux/amd64`、`linux/arm64`、`darwin/arm64` 三平台的精确 wheel SHA256 与体积至 `tools/runtime/requirements.a2.lock.json`（保持 `pyproject.toml: dependencies = []` 与 `lock_status = candidate_locked_pending_gate`），扩展 `verify_runtime_candidate_lock` fail-closed 校验闭包/许可证/平台覆盖/无孤儿包；双版 Python **7/7 OK** + 跨版本摘要逐字节一致（`runtime_lock_summary_digest = sha256:8e2bdcb9...`），独立首审 **`0/0/0`**（全仓零遗留 P3）。
+
 [CT665 自动化依赖锁基线预检器与 CLI（`veronica verify-lock-baseline`）](../CT665_DEPENDENCY_LOCK_BASELINE_VERIFIER.md)
 `accepted`（阶段 D/AP00 准备→`ApplicationDependencyLockGate` 自动化只读基线预检器与离线防篡改验真 CLI，非正式 Gate 声明）。在已合入 `main`（`46ed0936`）的 CT664 基础上新增纯 stdlib `src/veronica/dependency_lock_verifier.py` 与 `veronica verify-lock-baseline`（支持 `--require-artifacts`、`--output` 与 `--verify-file` 互斥校验），fail-closed 校验 `pyproject.toml` 零未锁定运行时依赖（含 extras 方括号与空条目防护）、`tools/contract/requirements.lock` 架构/许可证/64-hex SHA256、本地锁定制品防符号链接/体积/SHA256 及实时 C5 `manifest_digest` 绑定；双版 CPython `3.9.6` & `3.13.16` 均为 **6/6 OK** 且实机 9/9 制品跨版本 `lock_baseline_digest = sha256:b58dbb40...` 逐字节一致，独立终审 **`0/0/0`**（全仓零遗留 P3）。
 

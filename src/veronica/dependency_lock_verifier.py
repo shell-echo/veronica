@@ -33,6 +33,47 @@ from veronica import (
 
 
 DEPENDENCY_LOCK_BASELINE_FORMAT = 'veronica-dependency-lock-baseline-v1'
+RUNTIME_CANDIDATE_LOCK_FORMAT = 'veronica-runtime-candidate-lock-v1'
+_ALLOWED_RUNTIME_LICENSES = frozenset((
+    'MIT',
+    'MIT-0',
+    'BSD-3-Clause',
+    'BSD-2-Clause',
+    'Apache-2.0',
+    'Apache-2.0 OR BSD-3-Clause',
+    'MIT OR Apache-2.0',
+    'PSF-2.0',
+    'MPL-2.0',
+))
+_RUNTIME_LOCK_TOP_KEYS = frozenset((
+    'format',
+    'stack_option',
+    'stack_description',
+    'target_python',
+    'target_platforms',
+    'lock_status',
+    'maturity',
+    'direct_packages',
+    'packages',
+))
+_RUNTIME_PKG_KEYS = frozenset((
+    'name',
+    'version',
+    'role',
+    'license',
+    'requires_python',
+    'requires',
+    'project_url',
+    'adapter_boundary',
+    'wheels_by_platform',
+))
+_RUNTIME_WHEEL_KEYS = frozenset(('filename', 'url', 'sha256', 'size'))
+_RUNTIME_LOCK_MATURITY = {
+    'formal_contract_gate_passed': FORMAL_CONTRACT_GATE_PASSED,
+    'application_dependency_lock_passed': APPLICATION_DEPENDENCY_LOCK_PASSED,
+    'platform_integration_gate_passed': PLATFORM_INTEGRATION_GATE_PASSED,
+    'production_approved': PRODUCTION_APPROVED,
+}
 _HEX64_RE = re.compile(r'^[0-9a-f]{64}$')
 _SHA256_PREFIX_RE = re.compile(r'^sha256:[0-9a-f]{64}$')
 _SECTION_RE = re.compile(r'^\s*\[([^\]]+)\]\s*$')
@@ -420,3 +461,127 @@ def verify_lock_baseline_report(report: dict) -> dict:
         'verified_artifact_count': body['verified_artifact_count'],
         'maturity': body['maturity'],
     }
+
+
+def verify_runtime_candidate_lock(lock_path: Path) -> dict:
+    """Fail-closed verification of a multi-platform runtime candidate lock (e.g. A2)."""
+    path = Path(lock_path)
+    _require(not path.is_symlink(), 'runtime-lock-symlink-rejected')
+    _require(path.is_file(), 'runtime-lock-missing')
+    lock_sha256 = 'sha256:' + _file_sha256_hex(path)
+
+    try:
+        doc = json.loads(path.read_text(encoding='utf-8'))
+    except json.JSONDecodeError as exc:
+        raise ValueError('runtime-lock-invalid-json') from exc
+
+    _require(type(doc) is dict and set(doc.keys()) == _RUNTIME_LOCK_TOP_KEYS, 'runtime-lock-top-keys')
+    _require(doc['format'] == RUNTIME_CANDIDATE_LOCK_FORMAT, 'runtime-lock-format')
+    _require(doc['stack_option'] in ('A1', 'A2', 'A3'), 'runtime-lock-stack-option')
+    _require(type(doc['stack_description']) is str and bool(doc['stack_description']), 'runtime-lock-description')
+    _require(type(doc['target_python']) is str and bool(doc['target_python']), 'runtime-lock-target-python')
+    _require(doc['lock_status'] == 'candidate_locked_pending_gate', 'runtime-lock-status-violation')
+
+    maturity = doc['maturity']
+    _require(
+        type(maturity) is dict
+        and set(maturity.keys()) == set(_RUNTIME_LOCK_MATURITY.keys())
+        and all(type(maturity[k]) is type(v) and maturity[k] == v for k, v in _RUNTIME_LOCK_MATURITY.items()),
+        'runtime-lock-maturity-violation',
+    )
+
+    platforms = doc['target_platforms']
+    _require(
+        type(platforms) is list and len(platforms) > 0 and all(type(p) is str and bool(p) for p in platforms),
+        'runtime-lock-target-platforms',
+    )
+    _require(len(set(platforms)) == len(platforms), 'runtime-lock-duplicate-platform')
+    platform_set = set(platforms)
+
+    direct_packages = doc['direct_packages']
+    _require(
+        type(direct_packages) is list
+        and len(direct_packages) > 0
+        and all(type(p) is str and bool(p) for p in direct_packages)
+        and len(set(direct_packages)) == len(direct_packages),
+        'runtime-lock-direct-packages',
+    )
+    direct_set = set(direct_packages)
+
+    packages = doc['packages']
+    _require(type(packages) is list and len(packages) > 0, 'runtime-lock-packages-empty')
+
+    by_name = {}
+    declared_direct_roles = set()
+    for pkg in packages:
+        _require(type(pkg) is dict and set(pkg.keys()) == _RUNTIME_PKG_KEYS, 'runtime-lock-package-keys')
+        name = pkg['name']
+        _require(type(name) is str and bool(name), 'runtime-lock-package-name')
+        _require(name not in by_name, f'runtime-lock-duplicate-package:{name}')
+        _require(type(pkg['version']) is str and bool(pkg['version']), f'runtime-lock-package-version:{name}')
+        role = pkg['role']
+        _require(role in ('direct', 'transitive'), f'runtime-lock-package-role:{name}')
+        if role == 'direct':
+            declared_direct_roles.add(name)
+        lic = pkg['license']
+        _require(type(lic) is str and lic in _ALLOWED_RUNTIME_LICENSES, f'runtime-lock-disallowed-license:{name}:{lic}')
+        _require(type(pkg['requires_python']) is str and bool(pkg['requires_python']), f'runtime-lock-requires-python:{name}')
+        _require(
+            type(pkg['project_url']) is str and pkg['project_url'].startswith('https://'),
+            f'runtime-lock-project-url:{name}',
+        )
+        _require(type(pkg['adapter_boundary']) is str and bool(pkg['adapter_boundary']), f'runtime-lock-adapter-boundary:{name}')
+
+        reqs = pkg['requires']
+        _require(
+            type(reqs) is list and all(type(r) is str and bool(r) for r in reqs) and len(set(reqs)) == len(reqs),
+            f'runtime-lock-requires:{name}',
+        )
+        _require(name not in reqs, f'runtime-lock-self-dependency:{name}')
+
+        wbp = pkg['wheels_by_platform']
+        _require(type(wbp) is dict and set(wbp.keys()) == platform_set, f'runtime-lock-platform-coverage:{name}')
+        for plat, wh in wbp.items():
+            _require(type(wh) is dict and set(wh.keys()) == _RUNTIME_WHEEL_KEYS, f'runtime-lock-wheel-keys:{name}:{plat}')
+            fname = _validate_safe_filename(wh['filename'], f'runtime-lock-wheel:{name}:{plat}')
+            _require(fname.endswith('.whl'), f'runtime-lock-wheel-extension:{name}:{plat}')
+            _require(
+                type(wh['url']) is str and wh['url'].startswith('https://files.pythonhosted.org/'),
+                f'runtime-lock-wheel-url:{name}:{plat}',
+            )
+            _require(
+                type(wh['sha256']) is str and _HEX64_RE.fullmatch(wh['sha256']) is not None,
+                f'runtime-lock-wheel-sha256:{name}:{plat}',
+            )
+            _require(type(wh['size']) is int and wh['size'] > 0, f'runtime-lock-wheel-size:{name}:{plat}')
+        by_name[name] = pkg
+
+    _require(declared_direct_roles == direct_set, 'runtime-lock-direct-role-mismatch')
+
+    # Verify closed dependency graph and zero orphan packages.
+    for name, pkg in by_name.items():
+        for dep in pkg['requires']:
+            _require(dep in by_name, f'runtime-lock-unclosed-dependency:{name}->{dep}')
+
+    reachable = set()
+    stack = list(direct_set)
+    while stack:
+        curr = stack.pop()
+        if curr in reachable:
+            continue
+        reachable.add(curr)
+        stack.extend(by_name[curr]['requires'])
+    _require(reachable == set(by_name.keys()), 'runtime-lock-orphan-package')
+
+    summary_body = {
+        'verified': True,
+        'runtime_lock_sha256': lock_sha256,
+        'stack_option': doc['stack_option'],
+        'target_python': doc['target_python'],
+        'target_platforms': sorted(platforms),
+        'direct_package_count': len(direct_set),
+        'total_package_count': len(by_name),
+        'lock_status': doc['lock_status'],
+        'maturity': maturity,
+    }
+    return dict(summary_body, runtime_lock_summary_digest=_canonical_digest(summary_body))

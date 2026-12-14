@@ -18,6 +18,7 @@ from veronica.dependency_lock_verifier import (
     _canonical_digest,
     collect_dependency_lock_baseline,
     verify_lock_baseline_report,
+    verify_runtime_candidate_lock,
 )
 
 
@@ -310,6 +311,84 @@ class TestDependencyLockBaselineVerifier(unittest.TestCase):
         dup_missing['missing_artifact_filenames'] = [dup_missing['locked_runtime']['filename']] * (1 + len(dup_missing['locked_wheels']))
         with self.assertRaisesRegex(ValueError, 'lock-baseline-report-duplicate-missing'):
             verify_lock_baseline_report(_rehash(dup_missing))
+
+    def test_a2_triplatform_runtime_candidate_lock_and_negative_guards(self) -> None:
+        a2_lock = REPO_ROOT / 'tools' / 'runtime' / 'requirements.a2.lock.json'
+        summary = verify_runtime_candidate_lock(a2_lock)
+        self.assertTrue(summary['verified'])
+        self.assertEqual(summary['stack_option'], 'A2')
+        self.assertEqual(summary['target_platforms'], ['darwin/arm64', 'linux/amd64', 'linux/arm64'])
+        self.assertEqual(summary['direct_package_count'], 4)
+        self.assertEqual(summary['total_package_count'], 13)
+        self.assertEqual(summary['lock_status'], 'candidate_locked_pending_gate')
+        self.assertFalse(summary['maturity']['application_dependency_lock_passed'])
+
+        # CLI integration with --runtime-lock and mutual exclusion with --verify-file.
+        buf = io.StringIO()
+        with redirect_stdout(buf):
+            rc = cli_main(['verify-lock-baseline', '--runtime-lock', str(a2_lock)])
+        self.assertEqual(rc, 0)
+        cli_out = json.loads(buf.getvalue())
+        self.assertEqual(
+            cli_out['runtime_candidate_lock']['runtime_lock_summary_digest'],
+            summary['runtime_lock_summary_digest'],
+        )
+        with self.assertRaisesRegex(ValueError, 'verify-file-cannot-combine-with-build-options'):
+            cli_main(['verify-lock-baseline', '--verify-file', str(a2_lock), '--runtime-lock', str(a2_lock)])
+
+        base_doc = json.loads(a2_lock.read_text(encoding='utf-8'))
+        with tempfile.TemporaryDirectory() as td:
+            tmp = Path(td)
+
+            # Disallowed license (e.g., LGPL-3.0-only) rejected.
+            bad_lic = copy.deepcopy(base_doc)
+            bad_lic['packages'][0]['license'] = 'LGPL-3.0-only'
+            p = tmp / 'bad_lic.json'
+            p.write_text(json.dumps(bad_lic), encoding='utf-8')
+            with self.assertRaisesRegex(ValueError, 'runtime-lock-disallowed-license'):
+                verify_runtime_candidate_lock(p)
+
+            # Missing platform coverage rejected.
+            bad_plat = copy.deepcopy(base_doc)
+            del bad_plat['packages'][0]['wheels_by_platform']['linux/arm64']
+            p = tmp / 'bad_plat.json'
+            p.write_text(json.dumps(bad_plat), encoding='utf-8')
+            with self.assertRaisesRegex(ValueError, 'runtime-lock-platform-coverage'):
+                verify_runtime_candidate_lock(p)
+
+            # Unclosed dependency graph rejected.
+            bad_dep = copy.deepcopy(base_doc)
+            bad_dep['packages'][0]['requires'].append('ghost-pkg')
+            p = tmp / 'bad_dep.json'
+            p.write_text(json.dumps(bad_dep), encoding='utf-8')
+            with self.assertRaisesRegex(ValueError, 'runtime-lock-unclosed-dependency'):
+                verify_runtime_candidate_lock(p)
+
+            # Orphan transitive package rejected.
+            orphan = copy.deepcopy(base_doc)
+            extra_pkg = copy.deepcopy(orphan['packages'][0])
+            extra_pkg['name'] = 'orphan-pkg'
+            extra_pkg['role'] = 'transitive'
+            extra_pkg['requires'] = []
+            orphan['packages'].append(extra_pkg)
+            p = tmp / 'orphan.json'
+            p.write_text(json.dumps(orphan), encoding='utf-8')
+            with self.assertRaisesRegex(ValueError, 'runtime-lock-orphan-package'):
+                verify_runtime_candidate_lock(p)
+
+            # Maturity forgery rejected.
+            forged = copy.deepcopy(base_doc)
+            forged['maturity']['application_dependency_lock_passed'] = True
+            p = tmp / 'forged.json'
+            p.write_text(json.dumps(forged), encoding='utf-8')
+            with self.assertRaisesRegex(ValueError, 'runtime-lock-maturity-violation'):
+                verify_runtime_candidate_lock(p)
+
+            # Symlinked runtime lock rejected.
+            sym = tmp / 'sym_lock.json'
+            sym.symlink_to(a2_lock)
+            with self.assertRaisesRegex(ValueError, 'runtime-lock-symlink-rejected'):
+                verify_runtime_candidate_lock(sym)
 
 
 if __name__ == '__main__':

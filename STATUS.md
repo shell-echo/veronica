@@ -4,7 +4,7 @@
 
 **总目标进行中**。交付可复现构建、可运行、可部署、可验收的 Veronica 平台。
 当前里程碑为 accepted r36 的全域 C2 原子追溯和 C3 强制机器关系。
-最近更新：2026-12-14 16:55 Asia/Shanghai。已完成 [CT665](plans/CT665_DEPENDENCY_LOCK_BASELINE_VERIFIER.md) 验收并按授权合入 `main`（承接已合入 `main` `46ed0936` 的 CT664：交付纯 stdlib 依赖锁基线预检器 `veronica verify-lock-baseline`，双版 Python 6/6 全绿且实机 9/9 锁定制品跨版本摘要逐字节一致 `lock_baseline_digest = sha256:b58dbb40...`，独立终审 **`0/0/0`**，全仓零遗留 P3）。正式 C7 与依赖锁决策包（CT664）及自动化依赖锁预检工具（CT665）均已就绪，待仓库所有者拍板生产运行栈（A1 / A2 / A3）与正式 C7 目标评估环境。
+最近更新：2026-12-14 17:01 Asia/Shanghai。已完成 [CT666](plans/CT666_A2_TRIPLATFORM_CANDIDATE_LOCK.md) 验收并按授权合入 `main`（承接已合入 `main` `1cc1ad2f` 的 CT665：登记仓库所有者 D1=方案 A2 与 D3=三平台全覆盖拍板决定，生成 13 包三平台候选锁 [tools/runtime/requirements.a2.lock.json](tools/runtime/requirements.a2.lock.json) 并扩展 `veronica verify-lock-baseline --runtime-lock` 闭包与许可证校验，双版 Python 7/7 全绿且跨版本摘要逐字节一致，独立首审 **`0/0/0`**，全仓零遗留 P3）。下一步自动推进 **CT667**（`src/veronica/adapters/` 严格隔离层，确保零私有框架对象泄漏至领域层）。
 状态以各切片的提交与验收为准，分支推送后可在 GitHub 查看。每次切片验收时同步本表和下方切片入口。
 
 | 状态 | 阶段或交付物 | 已有证据 | 下一验收点 |
@@ -12,7 +12,7 @@
 | 已完成 | Blueprint r36 | 完整包含 15 个规范成员、60 项有效 ADR，接受记录已核定。 | 以该 [accepted 输入](plans/contract_foundation/R36_BLUEPRINT_ACCEPTANCE.md) 锁定下游组合。 |
 | 已完成 | C1 Contract 输入选择 | 声明面、r36 输入和 110 项候选处置已核定。 | 将候选按适用语义推进到实现、归并和发行。[声明面](plans/contract_foundation/CONTRACT_DECLARATION.md) · [候选处置](plans/contract_foundation/CANDIDATE_DISPOSITION.md) |
 | 已完成 | 原父登记 | 8,600/8,600 原父已有处置及 C3 矩阵行。69 个原矩阵切片已接受。原父仍为 `open`，原案例为 `not_executed`。 | 按每行实际覆盖等级推进补证和验收。[原子追溯基线](plans/contract_foundation/ATOMIC_TRACE.md) |
-| 已完成 | 最近验收切片 | CT665（已按授权合入 `main`，承接 CT664）交付自动化依赖锁基线预检器与 `veronica verify-lock-baseline` CLI，双版 Python **6/6 OK** + 实机 9/9 锁定制品跨版本摘要一致，独立终审 **`0/0/0`**（全仓零遗留 P3）。 | 请仓库所有者基于 [C7 与依赖锁决策包](plans/contract_foundation/C7_AND_DEPENDENCY_LOCK_DECISION_PACKAGE.md) 拍板生产运行栈（A1 / A2 / A3）与正式 C7 目标评估环境。[CT665](plans/CT665_DEPENDENCY_LOCK_BASELINE_VERIFIER.md) · [AP00 规划](plans/contract_foundation/AP00_APPLICATION_PLANNING.md) |
+| 已完成 | 最近验收切片 | CT666（已按授权合入 `main`，承接 CT665）登记 D1=A2 / D3=三平台拍板，生成 13 包三平台候选锁 `tools/runtime/requirements.a2.lock.json` 并扩展 `--runtime-lock` 校验，双版 Python **7/7 OK**，独立首审 **`0/0/0`**（全仓零遗留 P3）。 | 推进 CT667（`src/veronica/adapters/` 严格隔离层与原生 ASGI 3.0 协议桥接，零私有框架对象泄漏）。[CT666](plans/CT666_A2_TRIPLATFORM_CANDIDATE_LOCK.md) · [A2 候选锁](tools/runtime/requirements.a2.lock.json) |
 | 已完成 | 独立审查问题修复（P1/P2 归零） | CT564–CT568 全部验收并推送（关闭 F-03、F-04、F-05 全量、F-06、F-08、F-09、F-10、F-11；原 F-01/F-02/F-07 实证为刻意契约；F-12 结构重构债记入 C4 归并跟踪）。 | 保持回归基线稳定，正式推进新切片 CT569（BP04 受保护发布与 BP02 消费）。 |
 | 正在做 | C2 全域原子追溯 | CT576 已完成 15 成员 8,113 非空行 / 60 ADR 全量机器双向复算、125 条差集清零（0 未路由）与 5 项 R1→R2 传递影响核验。 | 保留 8,600 原父 `open` 口径，待 G7/G8 剩余边与 C4/C5 契约闭包收敛后共同关闭 U2。[C2 全域收口报告](plans/contract_foundation/R36_C2_FULL_DOMAIN_CLOSEOUT_AUDIT.md) |
 | 正在做 | C3 强制机器关系 | 已完成 CT569（BP04 发布与 BP02 消费）及阶段 A 全部 5 片：CT571（F01 执行生命周期）、CT572（F04 技术用量/Budget/Settlement）、CT573（F07 资源清理）、CT574（BP03 两级 Grant）、CT575（Artifact 扫描与资格）；首个业务闭环 4 项高危 C3 空白（G1/G3/G5/G6）已全部关闭。 | 进入阶段 B（C2 全域双向收口、G7/G8 剩余边）与阶段 C（C4 统一 Python 基线、共享 SQLite 层与 110 候选归并）。[来源接口](plans/contract_foundation/SOURCE_INPUTS.md) |

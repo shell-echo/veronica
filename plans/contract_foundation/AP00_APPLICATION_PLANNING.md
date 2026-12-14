@@ -83,10 +83,10 @@
 7. **取消与撤销收敛**：Cancel/Revoke + 受治理模块 `active -> deprecated -> revoked` 与传递依赖吊销联动。
 8. **独立清理与未知阻复用**：BP04 ResourceCleanup / CleanupDispatch，未知清理持续阻断资源复用。
 
-## 5. 待仓库所有者确认的最终决策项
+## 5. 仓库所有者决策登记与后续执行项
 
 详见配套决策包 [C7_AND_DEPENDENCY_LOCK_DECISION_PACKAGE.md](C7_AND_DEPENDENCY_LOCK_DECISION_PACKAGE.md)：
 
-1. **生产运行栈选择**：确认采用 **方案 A1（零依赖 stdlib 加固）**、**方案 A2（最小审计 ASGI + SQLite WAL）** 还是 **方案 A3（审计 ASGI + PostgreSQL 多主机）**（若选 A3，同时确认 PostgreSQL 驱动采用 `asyncpg` 还是 `psycopg`）。
-2. **正式 C7 `ContractArtifactGate` 签发路径**：确认正式 C7 独立执行者、3 项显式阻断（`original_parents_open:8600`、`r36_new_architecture_requirements_unexecuted:49`、`target_environment_evidence_missing`）的关闭验收方式与目标评估环境。
-3. **跨平台依赖锁范围**：确认 `ApplicationDependencyLockGate` 需锁定的目标操作系统/架构矩阵（例如 `linux/amd64` + `linux/arm64` + `darwin/arm64`）。
+1. **生产运行栈选择（D1 — 已拍板）**：已确认采用 **方案 A2（最小审计 ASGI + 独立 SQLite WAL：`uvicorn` + `starlette` + `httpx` + `cryptography`，严格隔离于 `src/veronica/adapters/`）**。全部 13 个直接+传递依赖的三平台候选锁已生成于 [tools/runtime/requirements.a2.lock.json](../../tools/runtime/requirements.a2.lock.json)（`lock_status = "candidate_locked_pending_gate"`，零 GPL/LGPL；`pyproject.toml` 暂保持 `dependencies = []` 直至正式准入）。
+2. **正式 C7 `ContractArtifactGate` 签发路径（D2 — 待确定）**：仍须由仓库所有者明确正式 C7 独立执行者、3 项显式阻断（`original_parents_open:8600`、`r36_new_architecture_requirements_unexecuted:49`、`target_environment_evidence_missing`）的关闭验收方式与目标评估环境。
+3. **跨平台依赖锁范围（D3 — 已拍板）**：已确认锁定全三平台矩阵 **`linux/amd64` + `linux/arm64` + `darwin/arm64`**，可通过 `veronica verify-lock-baseline --runtime-lock tools/runtime/requirements.a2.lock.json` 自动核验闭包完整性与许可证合规。

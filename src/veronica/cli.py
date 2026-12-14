@@ -8,7 +8,11 @@ from pathlib import Path
 import sys
 
 from veronica.container_verifier import verify_container_stack, verify_multitenant_container
-from veronica.dependency_lock_verifier import collect_dependency_lock_baseline, verify_lock_baseline_report
+from veronica.dependency_lock_verifier import (
+    collect_dependency_lock_baseline,
+    verify_lock_baseline_report,
+    verify_runtime_candidate_lock,
+)
 from veronica.deployment_bundle import stage_deployment_bundle, verify_deployment_bundle
 from veronica.evidence_harness import collect_local_evidence_bundle
 from veronica.first_loop_runtime import FirstLoopPlatformRuntime
@@ -382,6 +386,12 @@ def main(argv=None) -> int:
         default=None,
         help='Offline fail-closed verification of a previously generated lock baseline JSON report',
     )
+    p_vlb.add_argument(
+        '--runtime-lock',
+        type=Path,
+        default=None,
+        help='Optional multi-platform runtime candidate lock JSON file (e.g. tools/runtime/requirements.a2.lock.json) to verify alongside baseline',
+    )
     p_vlb.add_argument('--output', type=Path, default=None, help='Optional JSON report output path')
 
     args = parser.parse_args(argv)
@@ -654,7 +664,7 @@ def main(argv=None) -> int:
 
     if args.command == 'verify-lock-baseline':
         if args.verify_file is not None:
-            if args.repo_root is not None or args.require_artifacts or args.output is not None:
+            if args.repo_root is not None or args.require_artifacts or args.runtime_lock is not None or args.output is not None:
                 raise ValueError('verify-file-cannot-combine-with-build-options')
             raw_report = json.loads(args.verify_file.read_text(encoding='utf-8'))
             verification = verify_lock_baseline_report(raw_report)
@@ -665,7 +675,14 @@ def main(argv=None) -> int:
             repo_root,
             require_artifacts=bool(args.require_artifacts),
         )
-        encoded = json.dumps(report, indent=2, sort_keys=True, ensure_ascii=False)
+        payload = report
+        if args.runtime_lock is not None:
+            runtime_summary = verify_runtime_candidate_lock(args.runtime_lock)
+            payload = {
+                'baseline': report,
+                'runtime_candidate_lock': runtime_summary,
+            }
+        encoded = json.dumps(payload, indent=2, sort_keys=True, ensure_ascii=False)
         if args.output is not None:
             args.output.parent.mkdir(parents=True, exist_ok=True)
             args.output.write_text(encoded + '\n', encoding='utf-8')

@@ -55,6 +55,7 @@ jobs:
           tests.integration.test_deployment_bundle
           tests.integration.test_multiprocess_topology
           tests.integration.test_target_env_runner
+          tests.integration.test_container_verifier
 
       - name: Verify no-.git reproducible runtime and evidence digest
         env:

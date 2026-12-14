@@ -1,0 +1,103 @@
+"""Integration tests for CT620 5-service read-only container stack verifier."""
+
+from __future__ import annotations
+
+import json
+from pathlib import Path
+import shutil
+import subprocess
+import sys
+import tempfile
+import unittest
+
+from veronica.container_verifier import (
+    BLUEPRINT_REVISION,
+    CONTAINER_STACK_FORMAT,
+    validate_container_packaging_contracts,
+)
+
+
+REPO_ROOT = Path(__file__).resolve().parents[2]
+
+
+class TestContainerVerifier(unittest.TestCase):
+    def test_cli_contracts_only_is_deterministic_and_honest(self) -> None:
+        with tempfile.TemporaryDirectory(prefix='veronica-ct620-cli-') as tmp:
+            out_path = Path(tmp) / 'container_contracts.json'
+            proc = subprocess.run(
+                [
+                    sys.executable, '-B', '-m', 'veronica.cli', 'verify-container-stack',
+                    '--repo-root', str(REPO_ROOT),
+                    '--contracts-only',
+                    '--output', str(out_path),
+                ],
+                capture_output=True,
+                text=True,
+                check=False,
+                timeout=30,
+            )
+            self.assertEqual(proc.returncode, 0, msg=f'stdout={proc.stdout}\nstderr={proc.stderr}')
+            report = json.loads(out_path.read_text(encoding='utf-8'))
+            self.assertEqual(report['format'], CONTAINER_STACK_FORMAT)
+            self.assertEqual(report['blueprint_revision'], BLUEPRINT_REVISION)
+            self.assertEqual(report['mode'], 'contracts_only')
+            self.assertTrue(report['contracts_verified'])
+            self.assertTrue(report['container_stack_digest'].startswith('sha256:'))
+
+            # Deterministic across repeated calls
+            report2 = validate_container_packaging_contracts(REPO_ROOT)
+            self.assertEqual(report['container_stack_digest'], report2['container_stack_digest'])
+
+            # All 5 honest negative maturity flags
+            maturity = report['maturity']
+            for key in (
+                'formal_contract_gate_passed',
+                'application_dependency_lock_passed',
+                'platform_integration_gate_passed',
+                'deployment_qualified',
+                'production_approved',
+            ):
+                self.assertIs(maturity[key], False)
+            self.assertEqual(maturity['original_parents_open'], 8600)
+            self.assertEqual(maturity['r36_49_formal_status'], 'not_executed')
+
+    def test_static_contract_tamper_guards_fail_closed(self) -> None:
+        def _stage_copy(tmp_dir: Path) -> Path:
+            for name in ('Dockerfile', 'compose.yaml', '.dockerignore'):
+                shutil.copy2(REPO_ROOT / name, tmp_dir / name)
+            return tmp_dir
+
+        # 1. Forbidden pip install in Dockerfile
+        with tempfile.TemporaryDirectory() as tmp:
+            root = _stage_copy(Path(tmp))
+            df = (root / 'Dockerfile').read_text(encoding='utf-8') + '\nRUN pip install requests\n'
+            (root / 'Dockerfile').write_text(df, encoding='utf-8')
+            with self.assertRaisesRegex(ValueError, 'container-contract-dockerfile-forbidden-pip-install'):
+                validate_container_packaging_contracts(root)
+
+        # 2. Writable /app in Dockerfile
+        with tempfile.TemporaryDirectory() as tmp:
+            root = _stage_copy(Path(tmp))
+            df = (root / 'Dockerfile').read_text(encoding='utf-8') + '\nRUN chown -R veronica:veronica /app\n'
+            (root / 'Dockerfile').write_text(df, encoding='utf-8')
+            with self.assertRaisesRegex(ValueError, 'container-contract-dockerfile-app-must-be-readonly'):
+                validate_container_packaging_contracts(root)
+
+        # 3. Missing read_only: true on one service
+        with tempfile.TemporaryDirectory() as tmp:
+            root = _stage_copy(Path(tmp))
+            comp = (root / 'compose.yaml').read_text(encoding='utf-8').replace('read_only: true', 'read_only: false', 1)
+            (root / 'compose.yaml').write_text(comp, encoding='utf-8')
+            with self.assertRaisesRegex(ValueError, 'container-contract-compose-missing-read-only'):
+                validate_container_packaging_contracts(root)
+
+        # 4. Missing .dockerignore
+        with tempfile.TemporaryDirectory() as tmp:
+            root = _stage_copy(Path(tmp))
+            (root / '.dockerignore').unlink()
+            with self.assertRaisesRegex(ValueError, 'container-contract-missing-dockerignore'):
+                validate_container_packaging_contracts(root)
+
+
+if __name__ == '__main__':
+    unittest.main()

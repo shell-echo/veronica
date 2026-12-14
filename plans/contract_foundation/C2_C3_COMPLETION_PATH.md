@@ -1,5 +1,8 @@
 # C2/C3当前收口路径
 
+[CT620 5 服务只读容器编排实证验证器（`veronica verify-container-stack`）、`.dockerignore` 与 CT619 P3 清零](../CT620_CONTAINER_STACK_VERIFIER_AND_P3_CLOSURE.md)
+`accepted`（阶段 AP00→容器化 5 服务物理隔离编排实证与低风险 P3 清零，非正式 Gate 声明）。在已合入 `main`（`a2dec3ad`）的 CT619 基础上关闭 CT619 全部 2 项 P3（`target_env_runner.py` 悬空符号链接 `target-env-work-dir-broken-symlink` fail-closed 拦截、`test_multiprocess_topology.py` 真实 HTTP `bp02` `/v1/bp02/evaluate` 缺键签名 JSON 返回 `400` 端到端单测）；新增 `.dockerignore`、优化 `Dockerfile`/`compose.yaml`（5s 健康检查与可配置 `VERONICA_GATEWAY_PORT`），交付零未锁第三方依赖的 `src/veronica/container_verifier.py` 与 `veronica verify-container-stack` CLI 并接入双版 CI；双版 Python 10/10 全绿，本机 Docker `29.9.2` 实时 5 容器只读编排全 8 靶 + HMAC `401` + `bp01` `SIGKILL` 独立重启恢复实跑通过（Linux 容器 `observation_digest = sha256:8839bd60...` 与 macOS 宿主逐字节一致），独立首审 **P1=0, P2=0, P3=2**。
+
 [CT619 目标环境一体化验收证据采集器（`veronica verify-target-env`）与 CT616/CT618 遗留 P3 清零](../CT619_TARGET_ENV_EVIDENCE_RUNNER_AND_P3_CLOSURE.md)
 `accepted`（阶段 AP00→目标环境证据采集自动化与低风险 P3 清零，非正式 Gate 声明）。在已合入 `main`（`d2e7b465`）的 CT618 基础上关闭 CT618 全部 3 项 P3（`multi_process_topology.py` 三处解码器 `(KeyError, TypeError) -> ValueError` 归一化映射 HTTP `400`、空库 `404` 同步断言 `bp01-no-execution-history`、`MAX_NONCE_CACHE` 满载 `auth-nonce-cache-full` 单测与 docstring 更新）与 CT616 P3-1（`context_source_store.py` 显式 `isolation_reason='workspace-context-source-isolation'`）；新增零未锁第三方依赖、零 `test_*`/`unittest` 导入的 `src/veronica/target_env_runner.py` 与 `veronica verify-target-env` CLI，单命令在隔离目录串联单进程 49 项/全 8 靶、5 进程全 8 靶物理分库与 `bp01` `SIGKILL` 独立恢复、无 `.git` 部署包全树防篡改与 HTTP/`SIGTERM` 烟雾，产出跨目录字节级一致的 `deterministic_evidence_digest` 与绑定宿主指纹的 `target_evidence_bundle_digest`，固化 5 项诚实负向成熟度标志并接入双版 CI；双版 Python 21/21 全绿，独立首审 **P1=0, P2=0, P3=2**。
 

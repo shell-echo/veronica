@@ -94,6 +94,12 @@ class TestTargetEnvRunner(unittest.TestCase):
             with self.assertRaisesRegex(ValueError, 'target-env-work-dir-not-empty'):
                 collect_target_env_acceptance_bundle(REPO_ROOT, non_empty)
 
+        with tempfile.TemporaryDirectory(prefix='veronica-ct620-symlink-') as tmp:
+            broken_link = Path(tmp) / 'broken_work_dir'
+            broken_link.symlink_to(Path(tmp) / 'does_not_exist_target')
+            with self.assertRaisesRegex(ValueError, 'target-env-work-dir-broken-symlink'):
+                collect_target_env_acceptance_bundle(REPO_ROOT, broken_link)
+
 
 if __name__ == '__main__':
     unittest.main()

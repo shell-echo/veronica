@@ -1,6 +1,6 @@
 # CT672 方案 A2 生产运行入口 `veronica serve-asgi` CLI 与 Ed25519 公钥环加载器
 
-- **状态**：`in_progress`
+- **状态**：`accepted`
 - **阶段**：阶段 AP00 / 方案 A2 运维封装（交付可独立启动的 `veronica serve-asgi` CLI 与防篡改 Ed25519 公钥环文件加载器，非正式 Gate 声明）
 - **基线**：`2457cb1b`（`main`，CT671 已合入，全仓零遗留 P3）
 - **分支**：`codex/ct672-serve-asgi-cli-and-ed25519-keyring`
@@ -45,4 +45,9 @@
 
 ## 偏差与剩余风险
 
-- 待执行与独立审查后如实记录。
+- 无偏差；全部改动严格落在白名单内，`pyproject.toml` 保持 `dependencies = []`。
+- **验证与审查结论**：
+  - 裸 Apple CPython `3.9.6`、裸 CPython `3.13.16` 及隔离 A2 `tools/runtime/.venv/bin/python` 三环境全绿（隔离 A2 **4/4 OK `0.97s`**，实证 `veronica serve-asgi` 子进程 Ed25519 公钥环验签与 `SIGTERM` 退出码 `0`）；`git diff --check` 零错误；`src/veronica/` 零 `unittest`/`pytest`/`test_` 导入。
+  - 独立只读审查首审 **PASS（`P1: 0, P2: 0, P3: 0`）**。
+- **剩余风险与诚实边界**：
+  - 全部正式 Gate 仍保持 `not_executed`。

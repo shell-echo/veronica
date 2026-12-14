@@ -1,5 +1,8 @@
 # 实施切片计划索引
 
+[CT668 CI 接入依赖锁基线与 ASGI 隔离层测试及全 14 套集成 / 5 套核心双版全量回归封板](CT668_CI_LOCK_BASELINE_AND_FULL_REGRESSION.md)
+`in_progress`（阶段 D/AP00/方案 A2→CI 接入 `test_dependency_lock_verifier`、`test_asgi_adapter` 与 `verify-lock-baseline --runtime-lock` 并完成双版全量回归封板，非正式 Gate 声明）。
+
 [CT667 `src/veronica/adapters/` 严格隔离层、签名端口抽象与原生 ASGI 3.0 协议桥接](CT667_ADAPTERS_ASGI_ISOLATION_SEAM.md)
 `accepted`（阶段 AP00/方案 A2→建立 `src/veronica/adapters/` 严格隔离层与原生纯 stdlib ASGI 3.0 多租户协议桥接，零私有框架对象泄漏，非正式 Gate 声明）。交付 `SignatureVerifierPort` / `HmacSignatureAdapter`、不可变归一化 DTO、`413` 流式请求体上限、`lifespan` 及与 `tenant_runtime.py` 完全对齐的 `/metrics` 与多租户路由，双版 Python **2/2 OK**，独立终审 **`0/0/0`**（全仓零遗留 P3）。
 

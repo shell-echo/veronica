@@ -1,5 +1,8 @@
 # C2/C3当前收口路径
 
+[CT635 多租户强制 HMAC 双密钥零停机滚动轮换实证（`verify-multitenant-rotation`）与 CT634 P3 全量清零](../CT635_MULTITENANT_HMAC_ROTATION_AND_P3_CLOSURE.md)
+`accepted`（阶段 AP00→多租户零停机密钥轮换安全实证与低风险 P3 清零，非正式 Gate 声明）。在已合入 `main`（`1afc8d1b`）的 CT634 基础上关闭 CT634 全部 2 项 P3（`handoff_packet.py` `_validate_target_env_report` 对 `total_sqlite_stores == 68` 与 `work_orders_verified == 4` 改用严格 `type(...) is int` 校验，`test_handoff_packet.py` 补齐 9 项细粒度负例 `subTest`）；新增 `verify_multitenant_secret_rotation` 与 `veronica verify-multitenant-rotation` CLI，通过真实 `serve-multitenant --require-hmac` 子进程实证三阶段零停机双密钥滚动轮换（Phase 1 单密钥 A + 未签名/主体头篡改 `401` + 跨租户 `403`；Phase 2 主 B + 前置 A 双密钥重叠 + 重放 `401` + B 下伪造主体头 `401`；Phase 3 切主 B + 摘要一致 + 旧密钥 A 吊销 `401`；34 独立 SQLite 库与三阶段 `SIGTERM` `[0, 0, 0]`）；双版 Python 11/11 全绿，独立首审 **P1=0, P2=0, P3=2**。
+
 [CT634 移交包四层多租户证据链绑定、实跑跨 OS 复验与 CT633 P3 清零](../CT634_HANDOFF_4LAYER_MULTITENANT_BINDING_AND_P3_CLOSURE.md)
 `accepted`（阶段 D/AP00→移交包四层多租户隔离证据绑定、跨 OS 实跑复验与低风险 P3 清零，非正式 Gate 声明）。在已合入 `main`（`e0181d97`）的 CT633 基础上关闭 CT633 全部 2 项 P3（`target_env_runner.py` 顶部 docstring 同步 4 层说明、`test_multitenant_runtime.py` 补齐 `/steps/step2` 缺调用方头且非法布尔参数优先返回 `401` 而非 `400` 单测）；升级 `src/veronica/handoff_packet.py` `_validate_target_env_report` 强校验并绑定第四层 `multitenant_isolation`（`verified is True`、`total_sqlite_stores == 68`、`cold_restart_recovery_verified is True`），在本机真实 macOS + Docker `29.9.2` 5 容器端到端复跑完整四层跨 OS 移交链（`36s`，`cross_report_observation_digest_matched = true`，`multitenant_work_orders_verified = 4`，`multitenant_total_sqlite_stores = 68`，`handoff_packet_digest = sha256:f9b69875...`）；双版 Python 10/10 全绿，独立首审 **P1=0, P2=0, P3=2**。
 

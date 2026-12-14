@@ -1,5 +1,8 @@
 # 实施切片计划索引
 
+[CT635 多租户强制 HMAC 双密钥零停机滚动轮换实证（`verify-multitenant-rotation`）与 CT634 P3 全量清零](CT635_MULTITENANT_HMAC_ROTATION_AND_P3_CLOSURE.md)
+`accepted`（阶段 AP00→多租户零停机密钥轮换安全实证与低风险 P3 清零，非正式 Gate 声明）。关闭 CT634 全部 2 项 P3（`handoff_packet.py` 严格 `type(...) is int` 校验与 9 项细粒度负例单测），新增多租户强制 HMAC 三阶段零停机双密钥滚动轮换验证器与 `veronica verify-multitenant-rotation` CLI（34 独立 SQLite 库、主体头防篡改 `401`、重放 `401`、切主吊销 `401`、`SIGTERM` `[0, 0, 0]`）；双版 Python 11/11 全绿，独立首审 **P1=0, P2=0, P3=2**。
+
 [CT634 移交包四层多租户证据链绑定、实跑跨 OS 复验与 CT633 P3 清零](CT634_HANDOFF_4LAYER_MULTITENANT_BINDING_AND_P3_CLOSURE.md)
 `accepted`（阶段 D/AP00→移交包四层多租户隔离证据绑定、跨 OS 实跑复验与低风险 P3 清零，非正式 Gate 声明）。将 `target-env` 四层多租户 68 库隔离证据纳入 `handoff_packet.py` 密码学验真绑定，实跑本机 macOS + Docker `29.9.2` 5 容器四层跨 OS 移交链（`36s`，`cross_report_observation_digest_matched = true`，`multitenant_total_sqlite_stores = 68`）并关闭 CT633 全部 2 项 P3；双版 Python 10/10 全绿，独立首审 **P1=0, P2=0, P3=2**。
 

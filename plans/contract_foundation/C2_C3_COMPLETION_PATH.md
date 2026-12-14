@@ -1,5 +1,8 @@
 # C2/C3当前收口路径
 
+[CT655 移交包多租户容器 `governed_modules_verified` 强校验、CT654 P3-1 清零与实机全链零 P3 封板](../CT655_HANDOFF_MT_GOVERNED_MODULES_AND_P3_CLOSURE.md)
+`accepted`（阶段 D/AP00/Modules→移交证据包强校验多租户容器受治理模块、关闭 CT654 P3-1 并完成实机五层全链复验，非正式 Gate 声明）。在已合入 `main`（`5f7d97f6`）的 CT654 基础上关闭 CT654 P3-1（`docs/DEPLOYMENT_PROTOTYPE.md:3` 顶部诚实成熟度声明补齐 `ModuleAdmissionGate`），并在 `src/veronica/handoff_packet.py` `_validate_multitenant_container_report` 强校验 `governed_modules_verified is True`（缺失或 `False` fail-closed 抛 `handoff-mt-container-report-governed-modules-not-verified`）且纳入 `attached_runtime_evidence['multitenant_container']` 密码学绑定；双版 Python 11/11 与本机 macOS + Docker 一键 `veronica run-full-handoff` 五层三报告全链（`43s`，`handoff_packet_digest = sha256:6c5cf5bf...`）全绿，独立首审 **`0/0/0`**（全仓零遗留 P3）。
+
 [CT654 无 `.git` 部署包与可复现运行集纳入 `modules/` 及原型部署手册五层对齐](../CT654_DEPLOY_BUNDLE_MODULES_AND_DOCS.md)
 `accepted`（阶段 AP00/Modules→无 `.git` 部署包与可复现运行集纳入 `modules/` 防篡改覆盖及原型运维手册五层对齐，非正式 Gate 声明）。在已合入 `main`（`1d2d3d31`）的 CT653 基础上将 `modules` 纳入 `src/veronica/reproducible_check.py` `_REQUIRED_RELATIVE_DIRS`，使 `veronica verify-reproducible` 与 `stage_deployment_bundle`/`verify_deployment_bundle` 自动完整打包并对 `modules/` 全树 SHA-256 防篡改验真（`file_count = 463`、`source_tree_digest = sha256:acdc0b9b...` 跨版本逐字节一致）；补齐 `test_deployment_bundle.py`（`modules/` 存在性与篡改 `deploy-bundle-tree-tampered` 拦截）与 `test_reproducible_no_git.py` 夹具，并同步 `docs/DEPLOYMENT_PROTOTYPE.md` 五层验真与受治理模块 HTTP 运维说明；双版 Python 10/10 + `verify-reproducible` 全绿，独立首审 **P1=0, P2=0, P3=1**。
 

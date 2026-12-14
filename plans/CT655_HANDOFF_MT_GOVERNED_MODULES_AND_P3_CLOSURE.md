@@ -1,6 +1,6 @@
 # CT655 移交包多租户容器 `governed_modules_verified` 强校验、CT654 P3-1 清零与实机全链零 P3 封板
 
-`in_progress`（阶段 D/AP00/Modules→移交证据包密码学绑定补全多租户容器受治理模块校验、关闭 CT654 P3-1 并完成零 P3 封板，非正式 Module Admission Gate、ContractArtifactGate、DeploymentQualificationGate 或生产批准声明）。承接已合入 `main`（`5f7d97f6`）的 [CT654](CT654_DEPLOY_BUNDLE_MODULES_AND_DOCS.md)，关闭 CT654 唯一可选 P3-1，在 `handoff_packet.py` `_validate_multitenant_container_report` 强校验并绑定 `governed_modules_verified is True`，补齐负向单测，并执行双版测试与本机 macOS + Docker 一键 `veronica run-full-handoff` 实跑复验。
+`accepted`（阶段 D/AP00/Modules→移交证据包密码学绑定补全多租户容器受治理模块校验、关闭 CT654 P3-1 并完成零 P3 封板，非正式 Module Admission Gate、ContractArtifactGate、DeploymentQualificationGate 或生产批准声明）。承接已合入 `main`（`5f7d97f6`）的 [CT654](CT654_DEPLOY_BUNDLE_MODULES_AND_DOCS.md)，关闭 CT654 唯一可选 P3-1，在 `handoff_packet.py` `_validate_multitenant_container_report` 强校验并绑定 `governed_modules_verified is True`，补齐负向单测，并执行双版测试与本机 macOS + Docker 一键 `veronica run-full-handoff` 实跑复验。
 
 ## 范围与权威
 
@@ -32,7 +32,10 @@
 
 ## 验证结果与独立审查
 
-- 待执行。
+- **Python 3.9.6**：`tests.integration.test_handoff_packet` + `test_container_verifier` + `test_first_loop_8_targets` — **11/11 OK**（`13.453s`），`git diff --check` 通过。
+- **Python 3.13.16**：同三套测试 **11/11 OK**（`12.637s`）。
+- **本机 macOS + Docker 实跑一键五层三报告全链**（`veronica run-full-handoff`）：**`43s` 退出码 `0`**，`mode = full_cross_os`、`verified = true`、`cross_report_observation_digest_matched = true`、`handoff_packet_digest = sha256:6c5cf5bf90c63652f770dab6dfc0bcc0d7e16bd22e2108ba20990f3469da48a8`。
+- **独立只读审查**（候选提交 `e50a9e5c559b6a2184254a8034d9c60850dbab91`，基线 `5f7d97f6b44032f19d35d630acb935618fcfee7c`）：**`P1: 0, P2: 0, P3: 0`**（PASS，全仓零遗留 P3）。
 
 ## 偏差与剩余风险
 

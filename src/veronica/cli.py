@@ -17,6 +17,7 @@ from veronica.http_server import serve_http
 from veronica.multi_process_topology import (
     serve_role,
     verify_live_secret_rotation_multiprocess,
+    verify_multiprocess_concurrent_burst,
     verify_multiprocess_topology,
 )
 from veronica.reproducible_check import verify_reproducible_without_git
@@ -141,6 +142,15 @@ def main(argv=None) -> int:
     p_rot.add_argument('--data-dir', type=Path, required=True, help='Empty directory for per-role SQLite stores')
     p_rot.add_argument('--python', dest='python_executable', default=None, help='Optional Python interpreter')
     p_rot.add_argument('--output', type=Path, default=None, help='Optional JSON report output path')
+
+    p_burst = sub.add_parser(
+        'verify-burst',
+        help='Launch 5 owner processes and run a synchronized N-thread signed HTTP concurrency burst',
+    )
+    p_burst.add_argument('--data-dir', type=Path, required=True, help='Empty directory for per-role SQLite stores')
+    p_burst.add_argument('--concurrency', type=int, default=16, help='Concurrent signed request count (2-64)')
+    p_burst.add_argument('--python', dest='python_executable', default=None, help='Optional Python interpreter')
+    p_burst.add_argument('--output', type=Path, default=None, help='Optional JSON report output path')
 
     p_te = sub.add_parser(
         'verify-target-env',
@@ -309,6 +319,19 @@ def main(argv=None) -> int:
 
     if args.command == 'verify-secret-rotation':
         report = verify_live_secret_rotation_multiprocess(args.data_dir, python_executable=args.python_executable)
+        encoded = json.dumps(report, indent=2, sort_keys=True, ensure_ascii=False)
+        if args.output is not None:
+            args.output.parent.mkdir(parents=True, exist_ok=True)
+            args.output.write_text(encoded + '\n', encoding='utf-8')
+        print(encoded)
+        return 0
+
+    if args.command == 'verify-burst':
+        report = verify_multiprocess_concurrent_burst(
+            args.data_dir,
+            concurrency=args.concurrency,
+            python_executable=args.python_executable,
+        )
         encoded = json.dumps(report, indent=2, sort_keys=True, ensure_ascii=False)
         if args.output is not None:
             args.output.parent.mkdir(parents=True, exist_ok=True)

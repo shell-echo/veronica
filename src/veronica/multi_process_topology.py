@@ -19,6 +19,7 @@ from pathlib import Path
 import secrets
 import signal
 import socket
+import sqlite3
 import subprocess
 import sys
 import threading
@@ -2062,6 +2063,118 @@ def verify_multiprocess_concurrent_burst(
         'unique_observation_digests': 1,
         'observation_digest': obs_digest,
         'per_role_sqlite_counts': actual_counts,
+        'maturity': {
+            'formal_contract_gate_passed': FORMAL_CONTRACT_GATE_PASSED,
+            'application_dependency_lock_passed': APPLICATION_DEPENDENCY_LOCK_PASSED,
+            'platform_integration_gate_passed': PLATFORM_INTEGRATION_GATE_PASSED,
+            'deployment_qualified': False,
+            'production_approved': PRODUCTION_APPROVED,
+        },
+    }
+
+
+def verify_multiprocess_disk_tamper_fail_closed(
+    data_dir: Path,
+    *,
+    python_executable: Optional[str] = None,
+) -> dict:
+    """Verify that tampering bp01/bp01_execution.sqlite causes bp01 to fail closed on restart while 4 peers survive."""
+    root_data = Path(data_dir).resolve()
+    if root_data.exists() and any(root_data.iterdir()):
+        raise ValueError('multiprocess-data-dir-not-empty')
+    root_data.mkdir(parents=True, exist_ok=True)
+
+    py = python_executable or sys.executable
+    secret = secrets.token_hex(24)
+    repo_root = Path(__file__).resolve().parents[2]
+    env = os.environ.copy()
+    env['PYTHONPATH'] = os.pathsep.join([
+        str((repo_root / 'src').resolve()),
+        str((repo_root / 'spec/contract/source_inputs').resolve()),
+    ])
+    env['PYTHONDONTWRITEBYTECODE'] = '1'
+    env[SECRET_ENV_VAR] = secret
+    env.pop(PREVIOUS_SECRET_ENV_VAR, None)
+
+    ports = {role: _find_free_port() for role in ('bp03', 'bp02', 'bp01', 'bp04', 'gateway')}
+    urls = {role: f'http://127.0.0.1:{ports[role]}' for role in ports}
+    peers_json = json.dumps({r: urls[r] for r in ('bp03', 'bp02', 'bp01', 'bp04')}, sort_keys=True)
+    procs: Dict[str, subprocess.Popen] = {}
+
+    def _spawn(role: str) -> subprocess.Popen:
+        cmd = [
+            py, '-B', '-m', 'veronica.cli', 'serve-role',
+            '--role', role, '--host', '127.0.0.1', '--port', str(ports[role]),
+        ]
+        if role == 'gateway':
+            cmd.extend(['--peers-json', peers_json])
+        else:
+            cmd.extend(['--data-dir', str(root_data)])
+        return subprocess.Popen(cmd, env=env, stdout=subprocess.PIPE, stderr=subprocess.PIPE)
+
+    try:
+        for role in ('bp03', 'bp02', 'bp01', 'bp04', 'gateway'):
+            procs[role] = _spawn(role)
+        for role in ('bp03', 'bp02', 'bp01', 'bp04', 'gateway'):
+            _wait_role_health(urls[role], procs[role], role)
+
+        st1, run1 = _signed_http_json(secret, 'POST', urls['gateway'], '/v1/topology/run', {})
+        if st1 != 200:
+            raise RuntimeError(f'tamper-setup-run-failed:{st1}:{run1}')
+
+        # Stop ONLY bp01 cleanly, then corrupt bp01/bp01_execution.sqlite on disk
+        bp01_stop_code = _stop_proc(procs.pop('bp01'), sig=signal.SIGTERM)
+        if bp01_stop_code != 0:
+            raise RuntimeError(f'tamper-bp01-stop-unclean:{bp01_stop_code}')
+
+        bp01_db = root_data / 'bp01' / 'bp01_execution.sqlite'
+        if not bp01_db.is_file():
+            raise RuntimeError('tamper-bp01-db-missing')
+        conn = sqlite3.connect(str(bp01_db))
+        try:
+            conn.execute("UPDATE events SET content = X'deadbeef' WHERE sequence = 1")
+            conn.commit()
+        finally:
+            conn.close()
+
+        # Restarting bp01 against tampered store MUST fail closed on startup
+        tampered_bp01 = _spawn('bp01')
+        try:
+            _, stderr_bytes = tampered_bp01.communicate(timeout=15.0)
+            bp01_rc = int(tampered_bp01.returncode if tampered_bp01.returncode is not None else 0)
+            bp01_stderr = stderr_bytes.decode('utf-8', errors='replace')
+        finally:
+            if tampered_bp01.poll() is None:
+                _stop_proc(tampered_bp01, sig=signal.SIGKILL)
+        if bp01_rc == 0 or 'execution-record-content' not in bp01_stderr:
+            raise RuntimeError(f'tamper-bp01-did-not-fail-closed:rc={bp01_rc}:stderr={bp01_stderr}')
+
+        # Verify the other 4 processes stayed alive and gateway fails closed (non-200) on tampered bp01
+        for peer in ('bp03', 'bp02', 'bp04', 'gateway'):
+            if procs[peer].poll() is not None:
+                raise RuntimeError(f'tamper-peer-died:{peer}')
+        st_fail, _ = _signed_http_json(
+            secret, 'POST', urls['gateway'], '/v1/topology/run', {'verify_negative_guards': False},
+        )
+        if st_fail == 200:
+            raise RuntimeError('tamper-gateway-unexpectedly-returned-200')
+
+        exit_codes = {role: _stop_proc(proc, sig=signal.SIGTERM) for role, proc in procs.items()}
+        procs.clear()
+        if any(code != 0 for code in exit_codes.values()):
+            raise RuntimeError(f'tamper-peers-unclean-sigterm:{exit_codes}')
+    finally:
+        for proc in procs.values():
+            _stop_proc(proc, sig=signal.SIGTERM)
+
+    return {
+        'format': 'veronica-ap00-multiprocess-disk-tamper-v1',
+        'verified': True,
+        'bp01_startup_failed_closed': True,
+        'bp01_startup_returncode': bp01_rc,
+        'bp01_tamper_error_detected': 'execution-record-content',
+        'four_peers_remained_alive': True,
+        'gateway_failed_closed_status': st_fail,
         'maturity': {
             'formal_contract_gate_passed': FORMAL_CONTRACT_GATE_PASSED,
             'application_dependency_lock_passed': APPLICATION_DEPENDENCY_LOCK_PASSED,

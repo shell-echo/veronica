@@ -39,7 +39,7 @@ from veronica import (
 )
 from veronica.first_loop_runtime import FirstLoopPlatformRuntime
 from veronica.http_server import MAX_BODY_BYTES, _VeronicaThreadingHTTPServer
-from veronica.module_host import GovernedModuleHost
+from veronica.module_host import POINTER_INDEX_FILENAME, GovernedModuleHost
 from veronica.multi_process_topology import (
     PREVIOUS_SECRET_ENV_VAR,
     SECRET_ENV_VAR,
@@ -420,6 +420,10 @@ class MultiTenantPlatformRuntime:
                 mod_dir = self._tenant_modules_dir(t_tenant)
                 if tenant_dir.is_symlink() or mod_dir.is_symlink():
                     raise ValueError('multitenant-symlink-forbidden')
+                if (mod_dir / 'bp02_formal_admission.sqlite').is_symlink():
+                    raise WorkOrderMetadataCorruptedError('module-audit-bp02-store-invalid')
+                if (mod_dir / POINTER_INDEX_FILENAME).is_symlink():
+                    raise WorkOrderMetadataCorruptedError('module-audit-pointers-invalid')
                 if host is None:
                     host = GovernedModuleHost(mod_dir, self._modules_root, tenant_identity=t_tenant)
                     self._module_hosts[t_tenant] = host
@@ -619,10 +623,6 @@ class MultiTenantPlatformRuntime:
             self._module_op_locks.clear()
 
 
-def _is_valid_sha256_str(value: object) -> bool:
-    return isinstance(value, str) and value.startswith('sha256:') and _HEX64_RE.match(value[7:]) is not None
-
-
 def verify_module_audit_snapshot(snapshot: dict) -> dict:
     """Offline fail-closed tamper-evident verifier for tenant governed-module audit snapshots (CT660)."""
     if not isinstance(snapshot, dict) or snapshot.get('format') != MODULE_AUDIT_SNAPSHOT_FORMAT:
@@ -634,16 +634,18 @@ def verify_module_audit_snapshot(snapshot: dict) -> dict:
         raise ValueError('module-audit-snapshot-identity-invalid') from err
 
     claimed = snapshot.get('module_audit_snapshot_digest')
-    if not _is_valid_sha256_str(claimed):
+    if not _is_valid_sha256_digest(claimed):
         raise ValueError('module-audit-snapshot-digest-missing')
     body = {k: v for k, v in snapshot.items() if k != 'module_audit_snapshot_digest'}
     if _canonical_digest(body) != claimed:
         raise ValueError('module-audit-snapshot-digest-tampered')
 
-    if not _is_valid_sha256_str(snapshot.get('bp02_store_sha256')):
+    if not _is_valid_sha256_digest(snapshot.get('bp02_store_sha256')):
         raise ValueError('module-audit-snapshot-store-digest-invalid')
-    ptr_sha = snapshot.get('pointer_index_sha256')
-    if ptr_sha is not None and not _is_valid_sha256_str(ptr_sha):
+    if 'pointer_index_sha256' not in snapshot:
+        raise ValueError('module-audit-snapshot-pointer-digest-invalid')
+    ptr_sha = snapshot['pointer_index_sha256']
+    if ptr_sha is not None and not _is_valid_sha256_digest(ptr_sha):
         raise ValueError('module-audit-snapshot-pointer-digest-invalid')
 
     mods = snapshot.get('modules')

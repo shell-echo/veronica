@@ -877,6 +877,11 @@ class MultiTenantRuntimeTest(unittest.TestCase):
                 with self.assertRaisesRegex(ValueError, 'module-audit-snapshot-store-digest-invalid'):
                     verify_module_audit_snapshot(_resign(bad_store))
 
+                missing_ptr = json.loads(json.dumps(snap_a1))
+                missing_ptr.pop('pointer_index_sha256')
+                with self.assertRaisesRegex(ValueError, 'module-audit-snapshot-pointer-digest-invalid'):
+                    verify_module_audit_snapshot(_resign(missing_ptr))
+
                 bad_count = json.loads(json.dumps(snap_a1))
                 bad_count['module_count'] = 99
                 with self.assertRaisesRegex(ValueError, 'module-audit-snapshot-modules-invalid'):
@@ -892,7 +897,7 @@ class MultiTenantRuntimeTest(unittest.TestCase):
                 with self.assertRaisesRegex(ValueError, 'module-audit-snapshot-maturity-invalid'):
                     verify_module_audit_snapshot(_resign(float_open))
 
-                # 4. Symlinked bp02_formal_admission.sqlite returns HTTP 500
+                # 4. Symlinked bp02_formal_admission.sqlite returns HTTP 500 (warm cache)
                 decoy = Path(tmp) / 'decoy_bp02.sqlite'
                 decoy.write_bytes(b'decoy')
                 bp02_db = data_dir / 'tenants' / 'tenant-a' / 'modules' / 'bp02_formal_admission.sqlite'
@@ -905,6 +910,18 @@ class MultiTenantRuntimeTest(unittest.TestCase):
                 server.shutdown()
                 server.server_close()
                 rt.close()
+
+            # 5. Cold-start symlink guards reject symlinked DB & dangling symlink BEFORE SQLite open/create
+            escaped_target = Path(tmp) / 'should_never_be_created.sqlite'
+            bp02_db.unlink()
+            bp02_db.symlink_to(escaped_target)
+            rt_cold = MultiTenantPlatformRuntime(data_dir)
+            try:
+                with self.assertRaisesRegex(WorkOrderMetadataCorruptedError, 'module-audit-bp02-store-invalid'):
+                    rt_cold.get_module_audit_snapshot('tenant-a', 'p-a1', 'tenant-a')
+                self.assertFalse(escaped_target.exists())
+            finally:
+                rt_cold.close()
 
 
 if __name__ == '__main__':

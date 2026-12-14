@@ -1,5 +1,8 @@
 # C2/C3当前收口路径
 
+[CT661 受治理模块审计快照离线验真 CLI（`veronica verify-module-audit-snapshot`）与实机 Docker `/modules/audit` 验真](../CT661_MODULE_AUDIT_CLI_AND_DOCKER_VERIFY.md)
+`accepted`（阶段 D/AP00/Modules→租户级受治理模块审计快照 CLI 工具化与实机只读 Docker 容器 `SIGKILL` 前后验真，非正式 Gate 声明）。在已合入 `main`（`6ba7c6ce`）的 CT660 基础上新增 `veronica verify-module-audit-snapshot --file` 离线验真 CLI（正向 `0`、篡改 fail-closed 抛 `module-audit-snapshot-digest-tampered`），并在 `src/veronica/container_verifier.py` `verify_multitenant_container` 接入 `_capture_module_audit`，实证真实只读 Docker 容器内 `SIGKILL` 前后 `tenant-alpha`/`tenant-beta` `/modules/audit` 离线验真通过且 `bp02_store_sha256` 与 `module_audit_snapshot_digest` 逐字节一致、跨租户 `403` 隔离，同步 `docs/DEPLOYMENT_PROTOTYPE.md`；双版 Python 17/17 与本机 macOS + Docker 一键 `veronica run-full-handoff` 五层三报告全链（`46s`，`handoff_packet_digest = sha256:112473e0...`）全绿，独立首审 **`0/0/0`**（全仓零遗留 P3）。
+
 [CT660 租户级受治理模块防篡改审计快照接口（`GET /v1/tenants/<t>/modules/audit`）与离线验真](../CT660_TENANT_MODULE_AUDIT_SNAPSHOT.md)
 `accepted`（阶段 AP00/Modules→多租户受治理模块可审计性与防篡改审计快照导出，非正式 Gate 声明）。在已合入 `main`（`f8c8fbb2`）的 CT659 基础上为 `MultiTenantPlatformRuntime` 与 `serve-multitenant` 新增受 `--require-hmac` + 主体头签名绑定保护的只读 `GET /v1/tenants/<tenant_id>/modules/audit` 端点（在 `_get_or_create_module_host` 冷启路径与热路径均前置拦截 `bp02_formal_admission.sqlite` 与 `module_admission_pointers.json` 符号链接防悬空逃逸建库，在每租户 `op_lock` 下原子绑定库/指针 SHA-256 与模块权威状态，产出 `veronica-ap00-module-audit-snapshot-v1`）及离线防篡改验真器 `verify_module_audit_snapshot`；双版 Python 18/18 全绿，独立首审发现并全部关闭 1 P2 + 2 P3，独立终审 **`0/0/0`**（全仓零遗留 P3）。
 

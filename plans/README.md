@@ -1,7 +1,7 @@
 # 实施切片计划索引
 
 [CT661 受治理模块审计快照离线验真 CLI（`veronica verify-module-audit-snapshot`）与实机 Docker `/modules/audit` 验真](CT661_MODULE_AUDIT_CLI_AND_DOCKER_VERIFY.md)
-`in_progress`（阶段 D/AP00/Modules→租户级受治理模块审计快照 CLI 工具化与实机只读 Docker 容器 `SIGKILL` 前后验真，非正式 Gate 声明）。新增 `veronica verify-module-audit-snapshot --file` CLI，在 `verify_multitenant_container` 接入 `SIGKILL` 前后 `/modules/audit` 验真与跨租户 `403`，同步部署手册并实跑一键五层全链复验。
+`accepted`（阶段 D/AP00/Modules→租户级受治理模块审计快照 CLI 工具化与实机只读 Docker 容器 `SIGKILL` 前后验真，非正式 Gate 声明）。新增 `veronica verify-module-audit-snapshot --file` CLI，在 `verify_multitenant_container` 接入 `SIGKILL` 前后 `/modules/audit` 验真与跨租户 `403`，同步部署手册并实跑双版 Python 17/17 与本机一键五层全链（`46s`）全绿，独立首审 **`0/0/0`**（全仓零遗留 P3）。
 
 [CT660 租户级受治理模块防篡改审计快照接口（`GET /v1/tenants/<t>/modules/audit`）与离线验真](CT660_TENANT_MODULE_AUDIT_SNAPSHOT.md)
 `accepted`（阶段 AP00/Modules→多租户受治理模块可审计性与防篡改审计快照导出，非正式 Gate 声明）。新增只读 `GET /v1/tenants/<t>/modules/audit`（冷启前置符号链接拦截、绑定 `bp02_formal_admission.sqlite`、`module_admission_pointers.json` 哈希与模块权威状态）及离线验真器 `verify_module_audit_snapshot`；双版 Python 18/18 全绿，独立终审 **`0/0/0`**（全仓零遗留 P3）。

@@ -1,6 +1,6 @@
 # CT661 受治理模块审计快照离线验真 CLI（`veronica verify-module-audit-snapshot`）与实机 Docker `/modules/audit` 验真
 
-`in_progress`（阶段 D/AP00/Modules→租户级受治理模块防篡改审计快照 CLI 工具化、实机只读 Docker 多租户容器 `SIGKILL` 前后 `/modules/audit` 验真及部署手册对齐，非正式 ModuleAdmissionGate、ContractArtifactGate、DeploymentQualificationGate 或生产批准声明）。承接已合入 `main`（`6ba7c6ce`）的 [CT660](CT660_TENANT_MODULE_AUDIT_SNAPSHOT.md)，新增 `veronica verify-module-audit-snapshot --file` 离线验真 CLI，在 `container_verifier.py` 接入 `SIGKILL` 前后 `/modules/audit` 防篡改验真与跨租户 `403` 隔离，同步 `docs/DEPLOYMENT_PROTOTYPE.md`，并实跑双版测试与本机 macOS + Docker 一键 `veronica run-full-handoff` 五层全链复验。
+`accepted`（阶段 D/AP00/Modules→租户级受治理模块防篡改审计快照 CLI 工具化、实机只读 Docker 多租户容器 `SIGKILL` 前后 `/modules/audit` 验真及部署手册对齐，非正式 ModuleAdmissionGate、ContractArtifactGate、DeploymentQualificationGate 或生产批准声明）。承接已合入 `main`（`6ba7c6ce`）的 [CT660](CT660_TENANT_MODULE_AUDIT_SNAPSHOT.md)，新增 `veronica verify-module-audit-snapshot --file` 离线验真 CLI，在 `container_verifier.py` 接入 `SIGKILL` 前后 `/modules/audit` 防篡改验真与跨租户 `403` 隔离，同步 `docs/DEPLOYMENT_PROTOTYPE.md`，并实跑双版测试与本机 macOS + Docker 一键 `veronica run-full-handoff` 五层全链复验。
 
 ## 范围与权威
 
@@ -34,7 +34,10 @@
 
 ## 验证结果与独立审查
 
-- 待执行。
+- **Python 3.9.6**：`tests.integration.test_multitenant_runtime` + `test_container_verifier` + `test_first_loop_8_targets` — **17/17 OK**（`6.466s`），`git diff --check` 通过。
+- **Python 3.13.16**：同三套测试 **17/17 OK**（`6.939s`）。
+- **本机 macOS + Docker 实跑一键五层三报告全链**（`veronica run-full-handoff`）：**`46s` 退出码 `0`**，`mode = full_cross_os`、`verified = true`、`cross_report_observation_digest_matched = true`、`handoff_packet_digest = sha256:112473e0b680203b18860714ab5df3fd311ef9a49392501748a0ec89ca1fec1a`。
+- **独立只读审查**（候选提交 `ddb0d96520e40b111f2f34b78325d827f8639172`，基线 `6ba7c6ceed0f1bfbdd59e65ef2b1cb1e96ad71f2`）：**`P1: 0, P2: 0, P3: 0`**（Approved，全仓零遗留 P3）。
 
 ## 偏差与剩余风险
 

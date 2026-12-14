@@ -137,3 +137,25 @@ PYTHONPATH=src:spec/contract/source_inputs python3 -B -m veronica.cli verify-tar
 ## 7. 持续集成（GitHub Actions）
 
 仓库根 [.github/workflows/veronica-ci.yml](../.github/workflows/veronica-ci.yml) 在每次 `push`（`main`）与 `pull_request` 自动运行 Python `3.9` 与 `3.13` 双版本矩阵（零 `pip install`，覆盖 `git diff --check`、C4 完整性、全部 `tests/integration/` 与 `veronica verify-reproducible`）以及 `container-stack` 全链路任务（依次执行 `verify-target-env` + 实时 5 容器 `verify-container-stack` → `build-handoff-packet` 跨报告摘要绑定 → `--verify-file` 防篡改验真）。
+
+## 8. 受治理 Agent LLM 端点与运维 CLI（CT676–CT680）
+
+多租户 HTTP（`serve-multitenant`）与 ASGI 3.0（`serve-asgi`，支持 Ed25519 或 HMAC）均暴露每租户独立三库（`bp03_agent_grant.sqlite` / `bp03r1_llm_usage_ledger.sqlite` / `bp01_agent_turn_log.sqlite`）受保护端点：
+
+- `POST /v1/tenants/<tenant_id>/agent/grants`：为调用主体签发受治理模型白名单与 Token 预算 Grant。
+- `POST /v1/tenants/<tenant_id>/agent/grants/<grant_id>/revoke`：立即吊销 Grant（后续调用零上游触发并阻断 `403`）。
+- `POST /v1/tenants/<tenant_id>/agent/turns`：调用前校验租户/主体/Grant/模型/预算，调用后落盘不可变用量账务与轮次收据（上游失败返回 `502` 并保留失败溯源）。
+- `GET /v1/tenants/<tenant_id>/agent/audit`：导出防篡改三库审计快照，可离线验真。
+
+外部真实 OpenAI 兼容 LLM 接入通过环境变量配置（未设置时自动使用离线确定性 stub，且 API Key 绝不写入审计快照或日志）：
+
+```bash
+export VERONICA_LLM_BASE_URL=https://api.deepseek.com/v1
+export VERONICA_LLM_API_KEY=<your-api-key>
+PYTHONPATH=src python3 -B -m veronica.cli run-agent-demo \
+  --data-dir /tmp/veronica-agent-demo \
+  --model deepseek-chat \
+  --audit-output /tmp/veronica-agent-demo/agent_audit.json
+PYTHONPATH=src python3 -B -m veronica.cli verify-agent-audit-snapshot \
+  --file /tmp/veronica-agent-demo/agent_audit.json
+```

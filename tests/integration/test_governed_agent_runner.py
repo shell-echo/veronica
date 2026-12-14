@@ -6,9 +6,12 @@ import copy
 from http.server import BaseHTTPRequestHandler, HTTPServer
 import importlib.util
 import json
+import os
 from pathlib import Path
 import socket
 import sqlite3
+import subprocess
+import sys
 import tempfile
 import threading
 import time
@@ -726,6 +729,94 @@ class TestGovernedAgentLlmRunner(unittest.TestCase):
                 server.should_exit = True
                 t.join(timeout=5.0)
                 rt.close()
+
+    def test_ct680_import_order_isolation_and_agent_cli_commands(self) -> None:
+        repo_root = Path(__file__).resolve().parents[2]
+        env = dict(os.environ)
+        env['PYTHONPATH'] = str(repo_root / 'src')
+        env.pop('VERONICA_LLM_BASE_URL', None)
+        env.pop('VERONICA_LLM_API_KEY', None)
+
+        # 1. Importing tenant_runtime BEFORE adapters must not trigger circular import.
+        for stmt in (
+            'import veronica.tenant_runtime, veronica.adapters; print("OK")',
+            'import veronica.adapters, veronica.tenant_runtime; print("OK")',
+        ):
+            proc = subprocess.run(
+                [sys.executable, '-B', '-c', stmt],
+                env=env,
+                capture_output=True,
+                text=True,
+                check=False,
+            )
+            self.assertEqual(proc.returncode, 0, msg=proc.stderr)
+            self.assertEqual(proc.stdout.strip(), 'OK')
+
+        # 2. run-agent-demo + verify-agent-audit-snapshot CLI end-to-end (offline stub).
+        with tempfile.TemporaryDirectory() as td:
+            data_dir = Path(td) / 'data'
+            audit_file = Path(td) / 'agent_audit.json'
+            demo = subprocess.run(
+                [
+                    sys.executable,
+                    '-B',
+                    '-m',
+                    'veronica.cli',
+                    'run-agent-demo',
+                    '--data-dir',
+                    str(data_dir),
+                    '--audit-output',
+                    str(audit_file),
+                ],
+                env=env,
+                capture_output=True,
+                text=True,
+                check=False,
+            )
+            self.assertEqual(demo.returncode, 0, msg=demo.stderr)
+            demo_out = json.loads(demo.stdout)
+            self.assertEqual(demo_out['turn']['status'], 'completed')
+            self.assertTrue(demo_out['audit_verification']['verified'])
+            self.assertTrue(audit_file.is_file())
+
+            ver = subprocess.run(
+                [
+                    sys.executable,
+                    '-B',
+                    '-m',
+                    'veronica.cli',
+                    'verify-agent-audit-snapshot',
+                    '--file',
+                    str(audit_file),
+                ],
+                env=env,
+                capture_output=True,
+                text=True,
+                check=False,
+            )
+            self.assertEqual(ver.returncode, 0, msg=ver.stderr)
+            self.assertTrue(json.loads(ver.stdout)['verified'])
+
+            # Symlink to snapshot file must fail closed.
+            sym = Path(td) / 'sym_audit.json'
+            sym.symlink_to(audit_file)
+            ver_sym = subprocess.run(
+                [
+                    sys.executable,
+                    '-B',
+                    '-m',
+                    'veronica.cli',
+                    'verify-agent-audit-snapshot',
+                    '--file',
+                    str(sym),
+                ],
+                env=env,
+                capture_output=True,
+                text=True,
+                check=False,
+            )
+            self.assertNotEqual(ver_sym.returncode, 0)
+            self.assertIn('agent-audit-snapshot-file-symlink-rejected', ver_sym.stderr)
 
 
 if __name__ == '__main__':

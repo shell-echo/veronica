@@ -651,6 +651,113 @@ class MultiTenantRuntimeTest(unittest.TestCase):
                 srv3.server_close()
                 rt3.close()
 
+    def test_multitenant_module_list_endpoint_and_concurrent_burst(self) -> None:
+        with TemporaryDirectory() as tmp:
+            rt = MultiTenantPlatformRuntime(Path(tmp) / 'mt_mod_list')
+            secret = 'veronica-ct656-mod-list-secret-0001'
+            verifier = InterserviceAuthVerifier(secret)
+            server = _VeronicaThreadingHTTPServer(
+                ('127.0.0.1', 0),
+                _make_multitenant_handler(rt, hmac_verifier=verifier),
+            )
+            port = int(server.server_address[1])
+            base = f'http://127.0.0.1:{port}'
+            th = threading.Thread(target=server.serve_forever, kwargs={'poll_interval': 0.05}, daemon=True)
+            th.start()
+            try:
+                def _signed(method: str, path: str, tenant: str, principal: str, body=None):
+                    raw = b'' if body is None else json.dumps(body).encode('utf-8')
+                    hdrs = sign_interservice_headers(
+                        secret, method, path, raw,
+                        extra_headers={'X-Veronica-Tenant-Id': tenant, 'X-Veronica-Principal-Id': principal},
+                    )
+                    return _http_call(method, f'{base}{path}', headers=hdrs, body=body)
+
+                # 1. Auth & cross-tenant guards on GET /v1/tenants/<t>/modules
+                st_unauth, _ = _http_call(
+                    'GET', f'{base}/v1/tenants/tenant-a/modules',
+                    headers={'X-Veronica-Tenant-Id': 'tenant-a', 'X-Veronica-Principal-Id': 'p-a1'},
+                )
+                self.assertEqual(st_unauth, 401)
+
+                forged_hdrs = sign_interservice_headers(
+                    secret, 'GET', '/v1/tenants/tenant-a/modules', b'',
+                    extra_headers={'X-Veronica-Tenant-Id': 'tenant-a', 'X-Veronica-Principal-Id': 'p-a1'},
+                )
+                forged_hdrs['X-Veronica-Principal-Id'] = 'p-forged'
+                st_forged, _ = _http_call('GET', f'{base}/v1/tenants/tenant-a/modules', headers=forged_hdrs)
+                self.assertEqual(st_forged, 401)
+
+                st_xt, _ = _signed('GET', '/v1/tenants/tenant-a/modules', 'tenant-b', 'p-b1')
+                self.assertEqual(st_xt, 403)
+
+                # 2. Initial state: both modules unadmitted
+                st_init, body_init = _signed('GET', '/v1/tenants/tenant-a/modules', 'tenant-a', 'p-a1')
+                self.assertEqual(st_init, 200)
+                self.assertIs(body_init['maturity']['production_approved'], False)
+                init_map = {m['module_id']: m for m in body_init['modules']}
+                self.assertEqual(init_map['echo-governed-module']['state'], 'unadmitted')
+                self.assertEqual(init_map['audit-summary-module']['state'], 'unadmitted')
+                self.assertIsNone(init_map['echo-governed-module']['record_digest'])
+
+                # 3. Tenant A admits both & revokes echo; Tenant B admits both -> states strictly isolated
+                self.assertEqual(_signed('POST', '/v1/tenants/tenant-a/modules/echo_governed_module/admit', 'tenant-a', 'p-a1', {})[0], 200)
+                self.assertEqual(_signed('POST', '/v1/tenants/tenant-a/modules/audit_summary_module/admit', 'tenant-a', 'p-a1', {})[0], 200)
+                self.assertEqual(_signed('POST', '/v1/tenants/tenant-a/modules/echo_governed_module/revoke', 'tenant-a', 'p-a1', {})[0], 200)
+                self.assertEqual(_signed('POST', '/v1/tenants/tenant-b/modules/echo_governed_module/admit', 'tenant-b', 'p-b1', {})[0], 200)
+                self.assertEqual(_signed('POST', '/v1/tenants/tenant-b/modules/audit_summary_module/admit', 'tenant-b', 'p-b1', {})[0], 200)
+
+                st_la, la = _signed('GET', '/v1/tenants/tenant-a/modules', 'tenant-a', 'p-a1')
+                st_lb, lb = _signed('GET', '/v1/tenants/tenant-b/modules', 'tenant-b', 'p-b1')
+                self.assertEqual(st_la, 200)
+                self.assertEqual(st_lb, 200)
+                map_a = {m['module_id']: m for m in la['modules']}
+                map_b = {m['module_id']: m for m in lb['modules']}
+                self.assertEqual(map_a['echo-governed-module']['state'], 'revoked')
+                self.assertEqual(map_a['audit-summary-module']['state'], 'active')
+                self.assertEqual(map_b['echo-governed-module']['state'], 'active')
+                self.assertEqual(map_b['audit-summary-module']['state'], 'active')
+
+                # 4. 8-thread concurrent burst of mixed POST /invoke and GET /modules on Tenant B (zero race / zero 500)
+                barrier = threading.Barrier(8)
+                results = []
+                res_lock = threading.Lock()
+
+                def _worker(idx: int) -> None:
+                    barrier.wait()
+                    if idx % 2 == 0:
+                        st, body = _signed(
+                            'POST', '/v1/tenants/tenant-b/modules/audit_summary_module/invoke',
+                            'tenant-b', 'p-b1', {'entries': ['burst-1', 'burst-2']},
+                        )
+                        with res_lock:
+                            results.append(('invoke', st, body.get('response_digest')))
+                    else:
+                        st, body = _signed('GET', '/v1/tenants/tenant-b/modules', 'tenant-b', 'p-b1')
+                        with res_lock:
+                            results.append(('list', st, len(body.get('modules', []))))
+
+                threads = [threading.Thread(target=_worker, args=(i,)) for i in range(8)]
+                for t in threads:
+                    t.start()
+                for t in threads:
+                    t.join(timeout=30)
+
+                self.assertEqual(len(results), 8)
+                invoke_digests = set()
+                for kind, st, val in results:
+                    self.assertEqual(st, 200)
+                    if kind == 'invoke':
+                        self.assertTrue(str(val).startswith('sha256:'))
+                        invoke_digests.add(val)
+                    else:
+                        self.assertEqual(val, 2)
+                self.assertEqual(len(invoke_digests), 1)
+            finally:
+                server.shutdown()
+                server.server_close()
+                rt.close()
+
 
 if __name__ == '__main__':
     unittest.main()

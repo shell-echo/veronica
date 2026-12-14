@@ -1,5 +1,8 @@
 # C2/C3当前收口路径
 
+[CT656 多租户只读受治理模块状态查询端点（`GET /v1/tenants/<t>/modules`）与并发调用压测](../CT656_MULTITENANT_MODULE_LIST_AND_CONCURRENCY.md)
+`accepted`（阶段 AP00/Modules→多租户只读受治理模块状态查询端点与多线程并发安全实证，非正式 Gate 声明）。在已合入 `main`（`7b8d1c20`）的 CT655 基础上新增严格只读 `GovernedModuleHost.list_modules`（拒绝符号链接、`load_manifest` 防篡改校验、BP02 权威状态读取与 `current.module_ref == _module_ref` 强校验）与受 `--require-hmac` + 主体头签名绑定保护的 `GET /v1/tenants/<tenant_id>/modules` 端点；实证未签名/伪造主体头 `401`、跨租户 `403`、双租户不同模块生命周期状态零污染（Tenant A `revoked`/`active` vs Tenant B `active`/`active`）以及 8 线程 `Barrier` 并发混合 `POST /invoke` + `GET /modules` 全部 `200` 收敛同一摘要零竞态；双版 Python 16/16 全绿，独立首审 **`0/0/0`**（全仓零遗留 P3）。
+
 [CT655 移交包多租户容器 `governed_modules_verified` 强校验、CT654 P3-1 清零与实机全链零 P3 封板](../CT655_HANDOFF_MT_GOVERNED_MODULES_AND_P3_CLOSURE.md)
 `accepted`（阶段 D/AP00/Modules→移交证据包强校验多租户容器受治理模块、关闭 CT654 P3-1 并完成实机五层全链复验，非正式 Gate 声明）。在已合入 `main`（`5f7d97f6`）的 CT654 基础上关闭 CT654 P3-1（`docs/DEPLOYMENT_PROTOTYPE.md:3` 顶部诚实成熟度声明补齐 `ModuleAdmissionGate`），并在 `src/veronica/handoff_packet.py` `_validate_multitenant_container_report` 强校验 `governed_modules_verified is True`（缺失或 `False` fail-closed 抛 `handoff-mt-container-report-governed-modules-not-verified`）且纳入 `attached_runtime_evidence['multitenant_container']` 密码学绑定；双版 Python 11/11 与本机 macOS + Docker 一键 `veronica run-full-handoff` 五层三报告全链（`43s`，`handoff_packet_digest = sha256:6c5cf5bf...`）全绿，独立首审 **`0/0/0`**（全仓零遗留 P3）。
 

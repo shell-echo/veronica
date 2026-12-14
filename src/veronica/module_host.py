@@ -453,6 +453,41 @@ class GovernedModuleHost:
                 'response_digest': _canonical_digest(result),
             }
 
+    def list_modules(self, *, now: int = 25) -> list:
+        """Read-only inventory of discovered governed modules and their authoritative BP02 lifecycle state."""
+        with self._lock, self.trust.frame_scope():
+            if not self.modules_root.is_dir() or self.modules_root.is_symlink():
+                raise ValueError('modules-root-invalid')
+            items = []
+            for entry in sorted(self.modules_root.iterdir(), key=lambda p: p.name):
+                if entry.is_symlink():
+                    raise ValueError('module-dir-missing-or-symlink')
+                if not entry.is_dir():
+                    continue
+                if entry.name == '__pycache__':
+                    continue
+                manifest = self.load_manifest(entry.name)
+                mod_id = str(manifest['module_id'])
+                ptr = self._pointers.get(mod_id)
+                if ptr:
+                    current = self._read_current_record(_decode_ref(ptr['record_ref']), now=now)
+                    if current.module_ref != self._module_ref(manifest):
+                        raise ValueError(f'module-pointer-mismatch:{mod_id}')
+                    state = current.state
+                    record_digest = current.reference.digest
+                else:
+                    state = 'unadmitted'
+                    record_digest = None
+                items.append({
+                    'module_dir': entry.name,
+                    'module_id': mod_id,
+                    'version': str(manifest.get('version', '')),
+                    'dependency_ids': list(manifest['dependency_ids']),
+                    'state': state,
+                    'record_digest': record_digest,
+                })
+            return items
+
     def close(self) -> None:
         self.trust.close()
 

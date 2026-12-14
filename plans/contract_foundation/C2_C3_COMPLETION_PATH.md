@@ -1,5 +1,8 @@
 # C2/C3当前收口路径
 
+[CT630 顶层文档导航修正（`README.md` r36 链接对齐）、CT629 P3-2 清零与全 10 套集成测试双版回归](../CT630_DOCS_NAV_ALIGNMENT_P3_AND_FULL_REGRESSION.md)
+`accepted`（阶段 AP00→文档导航卫生、低风险 P3 清零与全量集成套件双版回归，非正式 Gate 声明）。在已合入 `main`（`19f06b89`）的 CT629 基础上修正根 `README.md` 过期 `r34` 链接为 `r36` 并补齐 `R36_C6_C7_PREFLIGHT_BASELINE.md` 与 `DEPLOYMENT_PROTOTYPE.md` 导航、补齐 `docs/README.md` 索引行，关闭 CT629 P3-2（`cur.rowcount == 1` 显式断言与非空 `tamper_dir` 负例测试），并完成全部 10 套 `tests/integration/test_*.py` 的 CPython `3.9.6` 与 `3.13.16` 双版全量回归（**32/32 OK**，跨版本 `manifest_digest`/`source_tree_digest`/`observation_digest` 逐字节一致）；独立首审 **`0/0/0`**。
+
 [CT629 5 进程按 Owner 分库落盘篡改 Fail-Closed 实证、`veronica verify-burst` CLI 与 CT628 P3 清零](../CT629_MULTIPROCESS_DISK_TAMPER_AND_BURST_CLI.md)
 `accepted`（阶段 AP00→多进程持久化完整性防篡改实证、并发压测 CLI 与低风险 P3 清零，非正式 Gate 声明）。在已合入 `main`（`e25f540c`）的 CT628 基础上关闭 CT628 全部 2 项 P3（清理未使用导入、补齐 `verify_multiprocess_concurrent_burst` 越界并发与非空目录负例断言、补全 `DEPLOYMENT_PROTOTYPE.md` `PYTHONPATH` 前缀）；新增 `veronica verify-burst` CLI，并新增 `verify_multiprocess_disk_tamper_fail_closed` 实证直接篡改 `bp01/bp01_execution.sqlite` 后 `bp01` 在冷启验真阶段即以非零退出码及 `execution-record-content` 拒绝启动、其余 4 角色保持存活、`gateway` 路由 fail-closed 返回非 `200`；双版 Python 9/9 全绿，独立首审 **P1=0, P2=0, P3=2**。
 

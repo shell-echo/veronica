@@ -1,6 +1,6 @@
 # CT630 顶层文档导航修正（`README.md` r36 链接对齐）、CT629 P3-2 清零与全 10 套集成测试双版回归
 
-`in_progress`（阶段 AP00→文档导航卫生、低风险 P3 清零与全量集成套件双版回归，非正式 Gate/部署资格/生产批准声明）。承接已合入 `main`（`19f06b89`）的 [CT629](CT629_MULTIPROCESS_DISK_TAMPER_AND_BURST_CLI.md)，修正根 `README.md` 第 63 行仍指向旧 `r34` Blueprint 的过期链接为当前 `r36`，在 `README.md` 与 `docs/README.md` 补齐 `DEPLOYMENT_PROTOTYPE.md` 及 C6/C7 预检基线导航入口（不复制易漂移摘要或状态），关闭 CT629 P3-2（`cur.rowcount == 1` 显式断言与非空 `tamper_dir` 负向单测），并对全部 10 个 `tests/integration/test_*.py` 执行双版 Python 全量回归。
+`accepted`（阶段 AP00→文档导航卫生、低风险 P3 清零与全量集成套件双版回归，非正式 Gate/部署资格/生产批准声明）。承接已合入 `main`（`19f06b89`）的 [CT629](CT629_MULTIPROCESS_DISK_TAMPER_AND_BURST_CLI.md)，修正根 `README.md` 第 63 行仍指向旧 `r34` Blueprint 的过期链接为当前 `r36`，在 `README.md` 与 `docs/README.md` 补齐 `DEPLOYMENT_PROTOTYPE.md` 及 C6/C7 预检基线导航入口（不复制易漂移摘要或状态），关闭 CT629 P3-2（`cur.rowcount == 1` 显式断言与非空 `tamper_dir` 负向单测），并对全部 10 个 `tests/integration/test_*.py` 执行双版 Python 全量回归。
 
 ## 范围与权威
 
@@ -36,9 +36,11 @@
 
 ## 验证结果与独立审查
 
-- 待执行。
+- **CPython `3.9.6`**（`python3 -B -m unittest discover -s tests/integration -p 'test_*.py'`）：全部 10 套集成测试 **32/32 OK**（`36.35s`），`git diff --check` 退出码 `0`。
+- **CPython `3.13.16`**（`mise exec python@3.13.16 -- python3 -B -m unittest discover -s tests/integration -p 'test_*.py'`）：全部 10 套集成测试 **32/32 OK**（`32.73s`）；跨版本 `manifest_digest`（`sha256:dc02fc12...`）、`source_tree_digest`（`sha256:02751791...`）与 `observation_digest`（`sha256:8839bd60...`）逐字节一致。
+- **独立只读审查**（精确候选提交 `f2dcf5050a775835e5561e3c7b6f2b78a37e6394`）：**通过（`P1=0, P2=0, P3=0`）**；`README.md`（17 链接 0 缺失）与 `docs/README.md`（16 链接 0 缺失）全绿、`spec/contract/source_inputs/` 零改动、AST 零测试导入与零未锁第三方依赖全绿。
 
 ## 偏差与剩余风险
 
 - **偏差**：无。
-- **剩余风险**：本切片完成文档导航修正、CT629 P3-2 清零与全部 10 套集成测试双版回归，不构成正式 Gate 通过或生产批准；8,600 原父仍为 `open`，49 项 r36 新要求仍为 `not_executed`。
+- **剩余风险**：本切片完成文档导航修正、CT629 P3-2 清零与全部 10 套集成测试双版回归（独立首审 `0/0/0`），不构成正式 `ContractArtifactGate` 通过或生产批准；8,600 原父仍为 `open`，49 项 r36 新要求仍为 `not_executed`。

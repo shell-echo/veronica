@@ -1,6 +1,6 @@
 # CT687 机器可读 OpenAPI 3.1 契约端点（`GET /openapi.json`）、CT686 P3 清零与方案 A2 可观测运维封板
 
-- **状态**：`in_progress`
+- **状态**：`accepted`
 - **阶段**：阶段 AP00 / 方案 A2 可观测性与运维封装封板（关闭 CT686 全部 2 项低风险 P3，新增纯 stdlib `build_openapi_schema()` 与 `GET /openapi.json` 暴露全部多租户工单/模块/Agent 端点及鉴权头规范，并同步运维手册；非正式 Gate 声明）
 - **基线**：`2879a317`（`main`，CT686 已合入）
 - **分支**：`codex/ct687-openapi-contract-and-ct686-p3-closure`
@@ -47,4 +47,8 @@
 
 ## 偏差与剩余风险
 
-- 待执行与独立审查后如实记录。
+- **验证记录**：
+  - Apple CPython `3.9.6` & `mise` CPython `3.13.16` 双版执行 `test_asgi_adapter`、`test_governed_agent_runner`、`test_a2_live_uvicorn_ed25519`、`test_go_witness_cross_language` 均为 **19 项 OK（3 项隔离 A2 预期跳过）**；隔离 A2 `tools/runtime/.venv` 执行 **17/17 OK（`3.24s`）**；修复 P3-1 后双版 `test_asgi_adapter` **3/3 OK**。
+  - `git diff --check` 零错误，`src/veronica/` 零 `unittest`/`pytest`/`test_` 导入。
+  - 未参与修改的独立只读审查者（`CT687 Independent Reviewer`）首审指出 1 项 P3（OpenAPI 3.1.0 §4.7.8 模板路径参数与受保护路由 `security`/`$ref` 绑定）；修复提交至精确候选 commit `459b05a73f4468601b924acb6ae3d441f06766ff` 后终审 **APPROVE（`P1=0, P2=0, P3=0`）**。
+- **剩余风险**：全仓零遗留 P3；方案 A2 可观测性与运维封装（Prometheus `0.0.4` / OpenMetrics 1.0 + OpenAPI `3.1.0` + 只读 Docker `SIGKILL` + Go Witness 跨语言验真）零 P3 封板。正式 Gate 仍保持诚实 `not_executed`。

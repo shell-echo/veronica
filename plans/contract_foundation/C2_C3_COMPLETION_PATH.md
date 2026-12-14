@@ -1,5 +1,8 @@
 # C2/C3当前收口路径
 
+[CT651 多租户 HTTP 运行时集成受治理模块调用端点（`POST /v1/tenants/<t>/modules/<m>/{admit,invoke,revoke}`）](../CT651_MULTITENANT_GOVERNED_MODULE_ENDPOINT.md)
+`accepted`（阶段 AP00/Modules→多租户 HTTP 运行时接入 B08 受治理模块生命周期与跨租户隔离实证，非正式 Gate 声明）。在已合入 `main`（`2b43deb0`）的 CT650 基础上将 `GovernedModuleHost` 按租户物理隔离目录（`tenants/<tenant_id>/modules/`，绑定真实 `tenant_identity`）集成至 `MultiTenantPlatformRuntime` 与 `serve-multitenant`，新增仅限 `POST` 且受 `--require-hmac` + 租户/主体头签名绑定的 `/v1/tenants/<t>/modules/<m>/{admit,invoke,revoke}` 端点、每租户串行化操作锁与持久化单调逻辑时钟（损坏 fail-closed 返回 HTTP `500`）及零 PII `module_invocations_total` 指标；实证 `GET` 拒收 `404`、未签名/伪造主体头 `401`、跨租户 `403`、缺失模块 `404`、未准入/缺依赖 `403`、吊销 `echo_governed_module` 仅阻断 Tenant A（`formal-admission-revoked` / `formal-lifecycle-state-blocked` `400`）而 Tenant B 全程不受影响（`200`）及冷启恢复；双版 Python 15/15 全绿，独立首审发现并全部关闭 1 P1 + 2 P2 + 2 P3，独立终审 **`0/0/0`**（全仓零遗留 P3）。
+
 [CT650 多模块依赖闭包与激活集吊销联动阻断实证（`modules/audit_summary_module/`）及 CT649 P3 清零](../CT650_MULTI_MODULE_DEPENDENCY_CLOSURE.md)
 `accepted`（阶段 AP00/Modules→多模块 B08 激活集依赖闭包实证与低风险 P3 清零，非正式 Gate 声明）。在已合入 `main`（`945e0355`）的 CT649 基础上关闭 CT649 全部 2 项 P3（`load_manifest` 强校验去重合法 `dependency_ids` 与禁止自依赖、`admit_and_activate` 按 BP02 权威记录校验依赖处于 `active` 态并写入真实 `dependency_refs`、`revoke_module` 强校验 `current.module_ref == _module_ref` 防止指针篡改跨模块误吊销），新增第二个受治理原型模块 `modules/audit_summary_module/`（声明依赖 `echo-governed-module`），在 `invoke_module` 通过 BFS 传递闭包收集全部依赖权威记录并整体送入 B08 `verify_formal_activation_set_consumption` 实证吊销 `echo-governed-module` 后 `audit-summary-module` 立即 fail-closed 阻断；双版 Python 7/7 全绿，独立首审 **`0/0/0`**（全仓零遗留 P3）。
 

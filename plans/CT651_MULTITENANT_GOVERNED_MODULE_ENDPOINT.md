@@ -1,6 +1,6 @@
 # CT651 多租户 HTTP 运行时集成受治理模块调用端点（`POST /v1/tenants/<t>/modules/<m>/{admit,invoke,revoke}`）
 
-`in_progress`（阶段 AP00/Modules→多租户 HTTP 运行时接入 B08 受治理模块生命周期与跨租户隔离实证，非正式 Module Admission Gate、Kernel Freeze 或生产批准声明）。承接已合入 `main`（`2b43deb0`）的 [CT650](CT650_MULTI_MODULE_DEPENDENCY_CLOSURE.md)，将 `GovernedModuleHost` 按租户物理隔离目录（`tenants/<tenant_id>/modules/`）集成至 `MultiTenantPlatformRuntime` 与 `serve-multitenant` HTTP 服务，新增受 `--require-hmac` + 租户/主体头签名绑定的受治理模块准入、调用与吊销端点，实证跨租户隔离、零跨租户状态污染、多模块依赖闭包与吊销联动阻断及冷启恢复。
+`accepted`（阶段 AP00/Modules→多租户 HTTP 运行时接入 B08 受治理模块生命周期与跨租户隔离实证，非正式 Module Admission Gate、Kernel Freeze 或生产批准声明）。承接已合入 `main`（`2b43deb0`）的 [CT650](CT650_MULTI_MODULE_DEPENDENCY_CLOSURE.md)，将 `GovernedModuleHost` 按租户物理隔离目录（`tenants/<tenant_id>/modules/`）集成至 `MultiTenantPlatformRuntime` 与 `serve-multitenant` HTTP 服务，新增受 `--require-hmac` + 租户/主体头签名绑定的受治理模块准入、调用与吊销端点，实证跨租户隔离、零跨租户状态污染、多模块依赖闭包与吊销联动阻断及冷启恢复。
 
 ## 范围与权威
 
@@ -42,7 +42,11 @@
 
 ## 验证结果与独立审查
 
-- 待执行。
+- **Python 3.9.6**：`PYTHONPATH=src:spec/contract/source_inputs python3 -B -m unittest tests.integration.test_multitenant_runtime tests.integration.test_module_host tests.integration.test_first_loop_8_targets` — **15/15 OK**（`5.790s`），`git diff --check` 通过。
+- **Python 3.13.16**：`PYTHONPATH=src:spec/contract/source_inputs mise exec python@3.13.16 -- python3 -B -m unittest tests.integration.test_multitenant_runtime tests.integration.test_module_host tests.integration.test_first_loop_8_targets` — **15/15 OK**（`6.014s`）。
+- **独立只读审查**：
+  - 首审（候选 `6320e384`）：发现 P1=1（`do_GET` 误重复模块路由绕过 HMAC）、P2=2（并发时钟推进顺序竞态、损坏 `.module_clock.json` 误返 `400`）、P3=2；已全部修复于候选 `11a533a205e5195ceaed9c6c626179fb47917ea9`。
+  - 终审（候选 `11a533a205e5195ceaed9c6c626179fb47917ea9`，基线 `2b43deb0aa5064de4ca2120271e1b4300cf02097`）：**`P1: 0, P2: 0, P3: 0`**（APPROVED，全仓零遗留 P3）。
 
 ## 偏差与剩余风险
 

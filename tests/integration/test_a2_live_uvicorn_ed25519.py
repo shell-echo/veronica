@@ -32,6 +32,8 @@ from veronica.tenant_runtime import (
 
 
 REPO_ROOT = Path(__file__).resolve().parents[2]
+HAS_CRYPTOGRAPHY = importlib.util.find_spec('cryptography') is not None
+HAS_UVICORN = importlib.util.find_spec('uvicorn') is not None
 HAS_A2_STACK = all(
     importlib.util.find_spec(mod) is not None
     for mod in ('uvicorn', 'httpx', 'cryptography')
@@ -55,9 +57,10 @@ class TestA2Ed25519AndLiveUvicorn(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, 'ed25519-invalid-public-key-length'):
             Ed25519SignatureAdapter({'k1': b'short'})
 
-        if not HAS_A2_STACK:
+        if not HAS_CRYPTOGRAPHY:
             with self.assertRaisesRegex(RuntimeError, 'ed25519-cryptography-dependency-missing'):
                 sign_ed25519_request('k1', b'\x22' * 32, 'GET', '/metrics', b'')
+        if not HAS_UVICORN:
             with tempfile.TemporaryDirectory() as td:
                 with self.assertRaisesRegex(RuntimeError, 'asgi-uvicorn-dependency-missing'):
                     serve_multitenant_asgi(Path(td))

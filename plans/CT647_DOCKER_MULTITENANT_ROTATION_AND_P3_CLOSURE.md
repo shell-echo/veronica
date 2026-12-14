@@ -1,6 +1,6 @@
 # CT647 多租户 Docker 容器内 3 阶段零停机 HMAC 双密钥滚动轮换实证与 CT646 P3 清零
 
-`in_progress`（阶段 AP00→容器编排层零停机密钥滚动轮换实证与低风险 P3 清零，非正式 Gate/冻结/生产批准声明）。承接已合入 `main`（`b18c29e2`）的 [CT646](CT646_RUN_FULL_HANDOFF_CLI_AND_P3_CLOSURE.md)，一次性关闭 CT646 全部 2 项 P3，并在 `verify_multitenant_container` 中接入真实 Docker Compose 容器环境变量 3 阶段零停机 HMAC 双密钥滚动轮换（重叠双密钥 + 切主吊销旧密钥 `401` + 容器内 `/metrics` 零 PII 校验），在本机 Docker `29.9.2` 端到端实跑通过。
+`accepted`（阶段 AP00→容器编排层零停机密钥滚动轮换实证与低风险 P3 清零，非正式 Gate/冻结/生产批准声明）。承接已合入 `main`（`b18c29e2`）的 [CT646](CT646_RUN_FULL_HANDOFF_CLI_AND_P3_CLOSURE.md)，一次性关闭 CT646 全部 2 项 P3，并在 `verify_multitenant_container` 中接入真实 Docker Compose 容器环境变量 3 阶段零停机 HMAC 双密钥滚动轮换（重叠双密钥 + 切主吊销旧密钥 `401` + 容器内 `/metrics` 零 PII 校验），在本机 Docker `29.9.2` 端到端实跑通过。
 
 ## 范围与权威
 
@@ -36,9 +36,18 @@
 
 ## 验证结果与独立审查
 
-- 待执行。
+- **双版 Python 集成测试 + AST 守卫**：
+  - Apple CPython `3.9.6`：`tests.integration.test_handoff_packet`、`tests.integration.test_container_verifier`、`tests.integration.test_first_loop_8_targets` — **11/11 OK**（`13.469s`）；
+  - `mise` CPython `3.13.16`：同套件 — **11/11 OK**（`11.596s`）。
+- **本机真实 Docker `29.9.2` 实跑 `veronica verify-multitenant-container`（`18s`）**：
+  - 完整验证强制 HMAC、跨租户 `403`、`SIGKILL` 冷启恢复、`/audit` 验真、`/tmp` 只读根文件系统、容器内 3 阶段零停机双密钥滚动轮换（重叠双键 `200` + 重放 `401` + 切主旧键吊销 `401`）与 `/metrics` 零 PII；
+  - `multitenant_container_digest = sha256:b5f197f1...`（与 `handoff_packet.py` 100% 向后兼容）。
+- **仓库卫生与白名单**：`git diff --check` 通过；`spec/contract/source_inputs/`、`Dockerfile`、`compose*.yaml`、`pyproject.toml`、`tools/contract/requirements.lock` 零修改；`src/veronica/` 零 `test_*`/`unittest` 导入。
+- **独立只读审查（`CT647 Independent Reviewer`，审查 `b18c29e2..d93c78b5`）**：**PASS（`P1=0 / P2=0 / P3=1`）**。
 
 ## 偏差与剩余风险
 
 - **偏差**：无。
+- **独立审查遗留 P3（留待后续切片收口）**：
+  - **P3-1**：`src/veronica/container_verifier.py` `/metrics` 零 PII 校验扩展为遍历全部 `specs` 标识（同时覆盖 `tenant-beta`/`principal-b1`/`wo-c-b1`）。
 - **剩余风险**：本切片实证多租户容器编排层 3 阶段零停机 HMAC 双密钥滚动轮换并关闭 CT646 全部 2 项 P3，不构成正式 Gate、部署资格或生产批准；8,600 原父仍为 `open`，49 项 r36 新要求仍为 `not_executed`。

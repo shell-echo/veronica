@@ -1,5 +1,8 @@
 # 实施切片计划索引
 
+[CT638 多租户只读容器化编排模板（`compose.multitenant.yaml`）与实时 Docker 容器验真（`veronica verify-multitenant-container`）](CT638_MULTITENANT_CONTAINER_STACK.md)
+`accepted`（阶段 AP00→多租户只读容器化编排与实机 Docker 隔离/恢复实证，非正式 Gate 声明）。新增 `compose.multitenant.yaml`、`verify_multitenant_container` 与 `veronica verify-multitenant-container` CLI，接入双版单测与 `container-stack` CI，并在本机 Docker `29.9.2` 12 秒实跑通过（强制 HMAC、伪造主体头 `401`、跨租户 `403`、`SIGKILL` 冷启恢复与 `/tmp` 只读探针全绿）；双版 Python 10/10 全绿，独立首审 **P1=0, P2=0, P3=2**。
+
 [CT637 CT636 P3 全量清零与全 11 套集成套件 / C4–C6 核心双版全量回归](CT637_P3_CLOSURE_AND_FULL_11_SUITE_REGRESSION.md)
 `accepted`（阶段 AP00→低风险 P3 清零与全量集成/核心契约双版回归基线固化，非正式 Gate 声明）。关闭 CT636 全部 2 项 P3，并完成全部 11 套 `tests/integration/test_*.py`（**37/37 OK**）、5 套 C4/C5/C6 核心单测（**19/19 OK**）与无 `.git` `veronica verify-reproducible` 双版全量回归（跨版本摘要逐字节一致）；独立首审 **`0/0/0`**。
 

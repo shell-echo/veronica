@@ -92,3 +92,5 @@ jobs:
             --output "${RUNNER_TEMP}/veronica-handoff-packet.json" >/dev/null
           python -B -m veronica.cli build-handoff-packet \
             --verify-file "${RUNNER_TEMP}/veronica-handoff-packet.json"
+          python -B -m veronica.cli verify-multitenant-container \
+            --output "${RUNNER_TEMP}/veronica-multitenant-container-report.json"

@@ -1,7 +1,7 @@
 # 实施切片计划索引
 
 [CT645 5 进程拓扑各角色 `/metrics` 与 `gateway` 聚合降级观测（`GET /v1/topology/metrics`）](CT645_MULTIPROCESS_TOPOLOGY_METRICS.md)
-`in_progress`（阶段 AP00→多进程拓扑可观测性与单角色故障降级透明暴露，非正式 Gate 声明）。为 5 进程拓扑新增各角色 HMAC 保护 `GET /metrics` 与 `gateway` 聚合 `GET /v1/topology/metrics`，实证全健康 `200` 与单角色 `SIGKILL` 期间 `503` 明确暴露 `degraded_roles`。
+`accepted`（阶段 AP00→多进程拓扑可观测性与单角色故障降级透明暴露，非正式 Gate 声明）。为 5 进程拓扑新增各角色 HMAC 保护 `GET /metrics` 与 `gateway` 聚合 `GET /v1/topology/metrics`，实证全健康 `200` 与单角色 `SIGKILL` 期间 `503` 明确暴露 `degraded_roles`；双版 Python 10/10 全绿，独立首审 **P1=0, P2=0, P3=2**。
 
 [CT644 多租户只读结构化运维指标接口（`GET /metrics`）与零跨租户 PII 泄漏双版验真](CT644_MULTITENANT_METRICS_ENDPOINT.md)
 `accepted`（阶段 AP00→多租户运行时可观测性与零敏感信息泄漏运维指标，非正式 Gate 声明）。为 `serve-multitenant` 新增线程安全只读结构化运维指标接口 `GET /metrics`（`--require-hmac` 下强制验签防重放 `401`、精确计数、仅输出聚合计数与诚实成熟度标志、零租户/主体/工单标识泄漏）；双版 Python 11/11 全绿，独立首审 **`0/0/0`**。

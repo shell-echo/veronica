@@ -1,6 +1,6 @@
 # CT645 5 进程拓扑各角色 `/metrics` 与 `gateway` 聚合降级观测（`GET /v1/topology/metrics`）
 
-`in_progress`（阶段 AP00→多进程拓扑可观测性与单角色故障降级透明暴露，非正式 Gate/冻结/生产批准声明）。承接已合入 `main`（`233613b0`）的 [CT644](CT644_MULTITENANT_METRICS_ENDPOINT.md)，为 5 进程按 owner 物理分库拓扑（`bp03`/`bp02`/`bp01`/`bp04`/`gateway`）新增各角色 HMAC 保护只读 `GET /metrics` 端点与 `gateway` 聚合 `GET /v1/topology/metrics` 端点，实证全健康时返回 HTTP `200`（`status: ok`、4 后端各自计数与延迟），单角色被 `SIGKILL` 后返回 HTTP `503`（`status: degraded`、显式列出 `degraded_roles` 而不掩盖故障）。
+`accepted`（阶段 AP00→多进程拓扑可观测性与单角色故障降级透明暴露，非正式 Gate/冻结/生产批准声明）。承接已合入 `main`（`233613b0`）的 [CT644](CT644_MULTITENANT_METRICS_ENDPOINT.md)，为 5 进程按 owner 物理分库拓扑（`bp03`/`bp02`/`bp01`/`bp04`/`gateway`）新增各角色 HMAC 保护只读 `GET /metrics` 端点与 `gateway` 聚合 `GET /v1/topology/metrics` 端点，实证全健康时返回 HTTP `200`（`status: ok`、4 后端各自计数与延迟），单角色被 `SIGKILL` 后返回 HTTP `503`（`status: degraded`、显式列出 `degraded_roles` 而不掩盖故障）。
 
 ## 范围与权威
 
@@ -33,9 +33,16 @@
 
 ## 验证结果与独立审查
 
-- 待执行。
+- **双版 Python 集成测试 + AST 守卫**：
+  - Apple CPython `3.9.6`：`tests.integration.test_multiprocess_topology`、`tests.integration.test_first_loop_8_targets` — **10/10 OK**（`37.827s`）；
+  - `mise` CPython `3.13.16`：同套件 — **10/10 OK**（`40.750s`）。
+- **仓库卫生与白名单**：`git diff --check` 通过；`spec/contract/source_inputs/`、`pyproject.toml`、`tools/contract/requirements.lock` 零修改；`src/veronica/` 零 `test_*`/`unittest` 导入。
+- **独立只读审查（`CT645 Independent Reviewer`，审查 `233613b0..afdf15eb`）**：**PASS（`P1=0 / P2=0 / P3=2`）**。
 
 ## 偏差与剩余风险
 
 - **偏差**：无。
+- **独立审查遗留 P3（留待后续切片收口）**：
+  - **P3-1**：`tests/integration/test_multiprocess_topology.py` 补齐后端单角色未签名 `/metrics` 返回 `401`、健康/降级 peer `latency_ms >= 0` 以及全部 5 项负向成熟度标志断言。
+  - **P3-2**：`_RoleMetrics` `sqlite_store_count` 改为读取实时落盘数（对齐 `service.health()`）以支持运行时磁盘库数量漂移检测。
 - **剩余风险**：本切片为 5 进程拓扑提供角色级与聚合级只读运维指标及 `SIGKILL` 降级透明暴露，不构成正式 Gate 通过或生产批准；8,600 原父仍为 `open`，49 项 r36 新要求仍为 `not_executed`。

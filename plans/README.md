@@ -1,5 +1,8 @@
 # 实施切片计划索引
 
+[CT686 零 PII Prometheus 指标导出与方案 A2 只读容器 Agent Tool-Calling / `SIGKILL` 实机验真](CT686_PROMETHEUS_METRICS_AND_A2_CONTAINER_AGENT_VERIFY.md)
+`accepted`（阶段 AP00/方案 A2→新增零 PII 标准 Prometheus 文本指标导出 `GET /metrics?format=prometheus` / `Accept: text/plain`，并在本机 Docker `--read-only` 实跑 `Dockerfile.a2` 验真 Ed25519 `/agent/tool-turns` + `SIGKILL` 恢复 + Go Witness 跨语言验真，非正式 Gate 声明）。三环境全绿（隔离 A2 **16/16 OK**），本机 Docker `--read-only` 容器实测 Ed25519 `/agent/tool-turns` + Prometheus + `SIGKILL` 冷启 + Go Witness 验真通过，独立首审 **P1=0, P2=0, P3=2**（2 项低风险 P3 转入 CT687 清零）。
+
 [CT685 多租户 HTTP/ASGI 受治理 Agent Tool-Calling 端点、CLI、CT684 P3 清零与真实 DeepSeek + Go Witness 跨语言实跑封板](CT685_MULTITENANT_AGENT_TOOL_TURNS_CLI_AND_LIVE_DEEPSEEK.md)
 `accepted`（阶段 AP00→关闭 CT684 全部 3 项 P3，将 BP03/B08 双重门控 `POST /v1/tenants/<t>/agent/tool-turns` 接入多租户 HTTP/ASGI 运行时与 `run-agent-tool-demo` CLI，并实跑真实 DeepSeek 多轮调用 B08 模块 + Go Witness 跨语言验真，非正式 Gate 声明）。三环境全绿（双版 16 项 + 隔离 A2 **14/14 OK**），实机跑通真实 DeepSeek API 2 轮调用 `echo_governed_module`（`1,045` tokens）+ Go Witness 双审计跨语言验真全绿且零密钥泄漏，独立首审 **`0/0/0`**（全仓零遗留 P3）。
 

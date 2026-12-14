@@ -45,5 +45,5 @@
 | 决策项 | 可选方案 | 推荐选项 | 所有者决定（待填） |
 |---|---|---|---|
 | **D1. 生产运行栈路线** | `A1`（零依赖 stdlib 加固）/ `A2`（最小审计 ASGI + SQLite WAL）/ `A3`（审计 ASGI + PostgreSQL 多主机） | 若以**最快合规闭环单节点/受控上线**为目标选 **`A2`**（或 **`A1`** 零依赖首版）；若直接面向**多主机高可用生产**选 **`A3`**（优先 `asyncpg`） | **已拍板：`A2`**（最小审计 ASGI + 独立 SQLite WAL：`uvicorn` + `starlette` + `httpx` + `cryptography`，隔离于 `src/veronica/adapters/`；候选锁见 [requirements.a2.lock.json](../../tools/runtime/requirements.a2.lock.json)） |
-| **D2. 正式 C7 执行与目标环境** | 指定独立评估环境（如 GitHub Actions 隔离 Runner / 独立 Linux 服务器 / 内部集群）与独立 Gate 签发人 | 指定独立 Linux 目标评估主机/集群执行 `veronica run-full-handoff` + `verify-gate-preflight` 并由独立审核者签发 | `pending_owner_decision` |
+| **D2. 正式 C7 执行与目标环境** | 指定独立评估环境（如 GitHub Actions 隔离 Runner / 独立 Linux 服务器 / 内部集群）与独立 Gate 签发人 | 指定独立 Linux 目标评估主机/集群执行 `veronica run-full-handoff` + `verify-gate-preflight` 并由独立审核者签发 | **已完成独立新加坡 Linux `arm64` 实机取证**（[D2_LINUX_ARM64_TARGET_ENV_EVIDENCE.md](D2_LINUX_ARM64_TARGET_ENV_EVIDENCE.md)，跨 OS 摘要一致、移交包本机离线验真通过；正式 Gate 签发仍待独立签发人签批） |
 | **D3. 依赖锁目标平台矩阵** | 单平台（如 `linux/amd64`）/ 双平台（`linux/amd64` + `darwin/arm64`）/ 全三平台（`linux/amd64` + `linux/arm64` + `darwin/arm64`） | **`linux/amd64` + `linux/arm64` + `darwin/arm64`**（兼顾本机 Apple Silicon 验真与 Linux 生产容器部署） | **已拍板：三平台全覆盖**（`linux/amd64` + `linux/arm64` + `darwin/arm64`） |

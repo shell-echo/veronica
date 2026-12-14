@@ -1,5 +1,8 @@
 # 实施切片计划索引
 
+[CT674 独立新加坡 Linux `arm64` 目标环境（D2）全链实机取证与 Ubuntu 24.04 测试守卫修正](CT674_D2_LINUX_ARM64_EVIDENCE_AND_UBUNTU_GUARD.md)
+`in_progress`（阶段 D/D2→归档阿里云新加坡独立 Linux `arm64` 主机实机全链取证与跨 OS 摘要逐字节一致证据，并修复 Ubuntu 24.04 系统预装 `python3-cryptography` 测试守卫，非正式 Gate 签发声明）。
+
 [CT673 方案 A2 只读容器镜像（`Dockerfile.a2`）、`compose.a2.yaml` 与本机 Docker 实跑 `uvicorn` + Ed25519 验真](CT673_A2_READONLY_DOCKER_IMAGE_AND_VERIFY.md)
 `accepted`（阶段 AP00/方案 A2→新增多阶段 SHA256 验签构建的 `Dockerfile.a2`、`Dockerfile.a2.dockerignore` 与 `compose.a2.yaml`，并在本机 Docker 实跑只读 `uvicorn` + Ed25519 容器验真，非正式 Gate 声明）。实机构建只读非 root `linux/arm64` A2 镜像并跑通 `--read-only --cap-drop=ALL --security-opt=no-new-privileges` + `uvicorn 0.56.0` + Ed25519 全链验真，双版 `test_container_verifier` + `test_handoff_packet` + `test_a2_live_uvicorn_ed25519` 全绿，独立终审 **`0/0/0`**（全仓零遗留 P3）。
 

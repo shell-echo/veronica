@@ -77,11 +77,13 @@ class ReproducibleNoGitIntegrationTest(unittest.TestCase):
             fake_root = Path(folder) / 'repo'
             (fake_root / 'src' / 'veronica').mkdir(parents=True)
             (fake_root / 'spec' / 'contract' / 'source_inputs' / 'pkg').mkdir(parents=True)
+            (fake_root / 'modules' / 'demo_mod').mkdir(parents=True)
             (fake_root / 'plans' / 'contract_foundation').mkdir(parents=True)
             (fake_root / 'pyproject.toml').write_text('[project]\nname = "x"\n', encoding='utf-8')
             (fake_root / 'plans' / 'contract_foundation' / 'R36_49_REQUIREMENTS_COVERAGE_MAP.md').write_text('# m\n', encoding='utf-8')
             (fake_root / 'src' / 'veronica' / '__init__.py').write_text('X = 1\n', encoding='utf-8')
             (fake_root / 'spec' / 'contract' / 'source_inputs' / 'pkg' / 'a.py').write_text('Y = 2\n', encoding='utf-8')
+            (fake_root / 'modules' / 'demo_mod' / 'module.py').write_text('Z = 3\n', encoding='utf-8')
 
             before = compute_runtime_source_tree_digest(fake_root)
 

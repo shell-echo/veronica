@@ -17,7 +17,7 @@ PYTHONPATH=src:spec/contract/source_inputs python3 -B -m veronica.cli verify-dep
 ```
 
 该命令执行以下检查并输出 JSON 报告：
-1. 将最小自包含运行集（`pyproject.toml`、`src/veronica/`、`spec/contract/source_inputs/`、`plans/contract_foundation/R36_49_REQUIREMENTS_COVERAGE_MAP.md`）隔离打包到空目录，剥离 `.git` 与 `__pycache__`；
+1. 将最小自包含运行集（`pyproject.toml`、`src/veronica/`、`spec/contract/source_inputs/`、`modules/`、`plans/contract_foundation/R36_49_REQUIREMENTS_COVERAGE_MAP.md`）隔离打包到空目录，剥离 `.git` 与 `__pycache__`；
 2. 生成带确定性 `manifest_digest` 与 5 项负向成熟度标志的 `deployment_manifest.json`；
 3. 复算文件树 SHA-256 摘要，防篡改校验清单与全部文件；
 4. 在隔离部署包内拉起真实子进程 `veronica serve`，依次执行 `/health`、全 8 靶 6 步 HTTP 接口（生成 17 个独立 SQLite 权威库）、发送 `SIGTERM` 优雅停机、冷启重开并校验观察摘要 `observation_digest` 跨重启一致。
@@ -46,7 +46,16 @@ PYTHONPATH=src:spec/contract/source_inputs python3 -B -m veronica.cli serve-mult
 
 PYTHONPATH=src:spec/contract/source_inputs python3 -B -m veronica.cli verify-multitenant \
   --data-dir /tmp/veronica-mt-verify
+
+# 受治理可插拔业务模块（modules/echo_governed_module 与 audit_summary_module）B08 FormalAdmissionStore 生命周期与吊销联动自检
+PYTHONPATH=src:spec/contract/source_inputs python3 -B -m veronica.cli verify-module-lifecycle \
+  --data-dir /tmp/veronica-mod-verify
 ```
+
+> 多租户 HTTP 服务同时提供受 `--require-hmac` 与 `X-Veronica-Tenant-Id`/`X-Veronica-Principal-Id` 主体头签名绑定的受治理模块端点（每租户物理隔离 `tenants/<tenant_id>/modules/`）：
+> - `POST /v1/tenants/<tenant_id>/modules/<module_dir>/admit`
+> - `POST /v1/tenants/<tenant_id>/modules/<module_dir>/invoke`
+> - `POST /v1/tenants/<tenant_id>/modules/<module_dir>/revoke`
 
 ## 4. 无 `.git` 字节级可复现验证与全量证据采集
 
@@ -72,7 +81,7 @@ PYTHONPATH=src:spec/contract/source_inputs python3 -B -m veronica.cli build-hand
 PYTHONPATH=src:spec/contract/source_inputs python3 -B -m veronica.cli build-handoff-packet \
   --verify-file /tmp/veronica-handoff-packet.json
 
-# 或单条一键执行完整三报告采集 + 绑定 + 防篡改验真（可追加 --skip-docker 仅跑宿主 4 层模式）
+# 或单条一键执行完整三报告采集 + 绑定 + 防篡改验真（可追加 --skip-docker 仅跑宿主五层模式）
 PYTHONPATH=src:spec/contract/source_inputs python3 -B -m veronica.cli run-full-handoff \
   --work-dir /tmp/veronica-full-handoff-work
 ```
@@ -105,14 +114,14 @@ docker compose up --build
 PYTHONPATH=src:spec/contract/source_inputs python3 -B -m veronica.cli verify-container-stack \
   --output /tmp/veronica-container-report.json
 
-# 或启动/验真只读多租户容器编排（compose.multitenant.yaml，强制 HMAC + 主体头绑定 + SIGKILL 恢复 + /tmp Read-only 探针；运行中支持 `GET /v1/tenants/<tenant_id>/workorders/<wo_id>/audit` 导出 17 库防篡改审计快照及 `GET /metrics` 只读聚合运维指标）
+# 或启动/验真只读多租户容器编排（compose.multitenant.yaml，强制 HMAC + 主体头绑定 + 受治理双模块隔离/吊销联动 + SIGKILL 恢复 + 3 阶段密钥轮换 + /tmp Read-only 探针；运行中支持 `GET /v1/tenants/<tenant_id>/workorders/<wo_id>/audit` 导出 17 库防篡改审计快照及 `GET /metrics` 只读聚合运维指标）
 PYTHONPATH=src:spec/contract/source_inputs python3 -B -m veronica.cli verify-multitenant-container \
   --output /tmp/veronica-multitenant-container-report.json
 ```
 
 ## 6. 一体化目标环境验收证据采集（`veronica verify-target-env`）
 
-在任一目标宿主或容器中单命令串联单进程 49 项 r36 映射与全 8 靶、5 进程物理分库与 `bp01` `SIGKILL` 独立恢复、无 `.git` 部署包生成与 HTTP/`SIGTERM` 烟雾，输出带 `deterministic_evidence_digest` 与 `target_evidence_bundle_digest` 的统一 JSON 报告：
+在任一目标宿主或容器中单命令串联五层验真：单进程 49 项 r36 映射与全 8 靶、5 进程物理分库与全 5 角色 `SIGKILL` 独立恢复、多租户 68 库并发隔离、无 `.git` 部署包生成与 HTTP/`SIGTERM` 烟雾、以及受治理双模块 B08 依赖闭包与吊销联动，输出带 `deterministic_evidence_digest` 与 `target_evidence_bundle_digest` 的统一 JSON 报告：
 
 ```bash
 PYTHONPATH=src:spec/contract/source_inputs python3 -B -m veronica.cli verify-target-env \

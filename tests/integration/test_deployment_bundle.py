@@ -34,6 +34,8 @@ class DeploymentBundleAndCiTest(unittest.TestCase):
             self.assertEqual(m1['file_count'], m2['file_count'])
             self.assertEqual(m1['runtime_dependencies'], [])
             self.assertFalse(m1['isolated_has_git'])
+            self.assertTrue((b1 / 'modules' / 'echo_governed_module' / 'manifest.json').is_file())
+            self.assertTrue((b1 / 'modules' / 'audit_summary_module' / 'manifest.json').is_file())
             for flag in (
                 'formal_contract_gate_passed',
                 'application_dependency_lock_passed',
@@ -80,6 +82,14 @@ class DeploymentBundleAndCiTest(unittest.TestCase):
             with self.assertRaisesRegex(ValueError, 'deploy-bundle-manifest-tampered'):
                 verify_deployment_bundle(bundle_dir, run_http_smoke=False)
             manifest_path.write_text(orig_manifest, encoding='utf-8')
+
+            # Tampering a staged governed module fails closed (CT654)
+            mod_py = bundle_dir / 'modules' / 'echo_governed_module' / 'module.py'
+            orig_mod_py = mod_py.read_text(encoding='utf-8')
+            mod_py.write_text(orig_mod_py + '\n# tampered\n', encoding='utf-8')
+            with self.assertRaisesRegex(ValueError, 'deploy-bundle-tree-tampered'):
+                verify_deployment_bundle(bundle_dir, run_http_smoke=False)
+            mod_py.write_text(orig_mod_py, encoding='utf-8')
 
             # Re-signing manifest with forged maturity=True fails closed (P3-2)
             forged_mat = json.loads(orig_manifest)

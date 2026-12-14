@@ -29,6 +29,7 @@ from veronica import (
 _REQUIRED_RELATIVE_DIRS: Tuple[str, ...] = (
     'src/veronica',
     'spec/contract/source_inputs',
+    'modules',
 )
 
 _REQUIRED_RELATIVE_FILES: Tuple[str, ...] = (

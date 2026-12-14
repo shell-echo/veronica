@@ -1,7 +1,7 @@
 # 实施切片计划索引
 
 [CT649 `modules/` 首个受治理可插拔业务模块原型（`echo_governed_module`）与 B08 `FormalAdmissionStore` 生命周期闭环](CT649_FIRST_GOVERNED_MODULE_PROTOTYPE.md)
-`in_progress`（阶段 AP00/Modules→首个受治理可插拔模块原型与真实 B08 准入/激活/吊销闭环，非正式 Gate 声明）。建立 `modules/echo_governed_module/`、`src/veronica/module_host.py`（消费真实 r36 B08 `FormalAdmissionStore` 与三项零 writer 消费守卫）与 `veronica verify-module-lifecycle` CLI 并接入双版 CI。
+`accepted`（阶段 AP00/Modules→首个受治理可插拔模块原型与真实 B08 准入/激活/吊销闭环，非正式 Gate 声明）。建立 `modules/echo_governed_module/`、`src/veronica/module_host.py`（消费真实 r36 B08 `FormalAdmissionStore` 与三项零 writer 消费守卫）与 `veronica verify-module-lifecycle` CLI 并接入双版 CI；双版 Python 6/6 全绿（跨版本摘要逐字节一致），独立首审 **P1=0, P2=0, P3=2**。
 
 [CT648 CT647 P3-1 清零、全 11 套双版全量回归与一键移交链最终零 P3 封板](CT648_P3_CLOSURE_AND_FINAL_ZERO_P3_SEAL.md)
 `accepted`（阶段 D/AP00→低风险 P3 全量清零、双版全量回归与实机一键移交链最终封板，非正式 Gate 声明）。关闭 CT647 P3-1（`/metrics` 零 PII 对称覆盖全部 `specs`），双版全量回归（核心 **19/19 OK** + 全 11 套集成 **42/42 OK**）与本机 macOS + Docker `29.9.2` 一键 `veronica run-full-handoff`（`51s`）全绿；独立首审 **`0/0/0`**（全仓零遗留 P3）。

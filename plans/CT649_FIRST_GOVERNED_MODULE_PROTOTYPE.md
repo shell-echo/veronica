@@ -1,6 +1,6 @@
 # CT649 `modules/` 首个受治理可插拔业务模块原型（`echo_governed_module`）与 B08 `FormalAdmissionStore` 生命周期闭环
 
-`in_progress`（阶段 AP00/Modules→首个受治理可插拔模块原型与真实 B08 准入/激活/吊销闭环，非正式 Module Admission Gate、Kernel Freeze 或生产批准声明）。承接已合入 `main`（`f2cdd8d4`）的 [CT648](CT648_P3_CLOSURE_AND_FINAL_ZERO_P3_SEAL.md)，按根 `AGENTS.md` 建立顶层 `modules/` 生命周期目录与首个纯标准库可插拔模块 `modules/echo_governed_module/`，并交付 `src/veronica/module_host.py`（直接消费真实 r36 B08 `FormalAdmissionStore` 独立 SQLite 库与三项零 writer 消费守卫）及 `veronica verify-module-lifecycle` CLI，接入双版 CI。
+`accepted`（阶段 AP00/Modules→首个受治理可插拔模块原型与真实 B08 准入/激活/吊销闭环，非正式 Module Admission Gate、Kernel Freeze 或生产批准声明）。承接已合入 `main`（`f2cdd8d4`）的 [CT648](CT648_P3_CLOSURE_AND_FINAL_ZERO_P3_SEAL.md)，按根 `AGENTS.md` 建立顶层 `modules/` 生命周期目录与首个纯标准库可插拔模块 `modules/echo_governed_module/`，并交付 `src/veronica/module_host.py`（直接消费真实 r36 B08 `FormalAdmissionStore` 独立 SQLite 库与三项零 writer 消费守卫）及 `veronica verify-module-lifecycle` CLI，接入双版 CI。
 
 ## 范围与权威
 
@@ -41,9 +41,17 @@
 
 ## 验证结果与独立审查
 
-- 待执行。
+- **双版 Python 集成测试 + AST 守卫**：
+  - Apple CPython `3.9.6`：`tests.integration.test_module_host`、`tests.integration.test_first_loop_8_targets` — **6/6 OK**（`1.201s`）；
+  - `mise` CPython `3.13.16`：同套件 — **6/6 OK**（`1.079s`）；
+  - 跨版本逐字节一致：`module_lifecycle_report_digest = sha256:63658902d7da921a1415d5ffd922237b585170227a53fa37a9025a3836cb7be9`、`response_digest = sha256:878938cec3f3d5cc0ee65cc14b5fe752b7b689285228ed986581c8ea37c7a796`。
+- **仓库卫生与白名单**：`git diff --check` 通过；`spec/contract/source_inputs/`、`Dockerfile`、`compose*.yaml`、`pyproject.toml`、`tools/contract/requirements.lock` 零修改；`src/veronica/` 零 `test_*`/`unittest` 导入。
+- **独立只读审查（`CT649 Independent Reviewer`，审查 `f2cdd8d4..dd1739c3`）**：**PASS（`P1=0 / P2=0 / P3=2`）**，独立双版复跑均 **6/6 OK**。
 
 ## 偏差与剩余风险
 
 - **偏差**：无。
+- **独立审查遗留 P3（留待后续切片收口）**：
+  - **P3-1**：`src/veronica/module_host.py` `admit_and_activate` 在引入依赖解析前显式校验 `manifest.get('dependency_ids') == []`（或实现真实多模块依赖闭包与 3-color DFS 环检测）。
+  - **P3-2**：`revoke_module` 读取 `current` 后显式断言 `current.module_ref == self._module_ref(manifest)`，防止篡改指针文件跨模块误吊销。
 - **剩余风险**：本切片建立 `modules/` 首个受治理可插拔模块原型并实证 B08 `FormalAdmissionStore` 生命周期闭环，不构成正式 Module Admission Gate、Kernel Freeze 或生产批准；8,600 原父仍为 `open`，49 项 r36 新要求仍为 `not_executed`。

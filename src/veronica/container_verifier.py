@@ -107,6 +107,7 @@ def validate_container_packaging_contracts(repo_root: Path) -> dict:
     # Dockerfile invariants
     for req in (
         'FROM python:3.13-slim',
+        'COPY modules /app/modules',
         'USER veronica',
         'chown -R veronica:veronica /var/lib/veronica',
         'PYTHONDONTWRITEBYTECODE=1',
@@ -538,6 +539,38 @@ def verify_multitenant_container(
         if st_aud_xt != 403:
             raise RuntimeError(f'mt-container-audit-cross-tenant-not-403:{st_aud_xt}')
 
+        # 2c. Verify governed multi-module isolation, dependency closure & cascading revocation inside read-only container (CT653)
+        mod_payload = {'entries': ['container-event-1', 'container-event-2']}
+        st_mod_a1, _ = _signed_mt('POST', '/v1/tenants/tenant-alpha/modules/echo_governed_module/admit', 'tenant-alpha', 'principal-a1', body={})
+        st_mod_a2, _ = _signed_mt('POST', '/v1/tenants/tenant-alpha/modules/audit_summary_module/admit', 'tenant-alpha', 'principal-a1', body={})
+        if st_mod_a1 != 200 or st_mod_a2 != 200:
+            raise RuntimeError(f'mt-container-module-admit-alpha-failed:{st_mod_a1}:{st_mod_a2}')
+        st_mod_inv_a, mod_inv_a = _signed_mt('POST', '/v1/tenants/tenant-alpha/modules/audit_summary_module/invoke', 'tenant-alpha', 'principal-a1', body=mod_payload)
+        if st_mod_inv_a != 200 or not str(mod_inv_a.get('response_digest', '')).startswith('sha256:'):
+            raise RuntimeError(f'mt-container-module-invoke-alpha-failed:{st_mod_inv_a}:{mod_inv_a}')
+        mod_expected_digest = mod_inv_a['response_digest']
+
+        # Tenant beta unadmitted (403) & cross-tenant access to alpha (403)
+        st_mod_b_unadm, _ = _signed_mt('POST', '/v1/tenants/tenant-beta/modules/echo_governed_module/invoke', 'tenant-beta', 'principal-b1', body={'message': 'hi'})
+        st_mod_xt, _ = _signed_mt('POST', '/v1/tenants/tenant-alpha/modules/audit_summary_module/invoke', 'tenant-beta', 'principal-b1', body=mod_payload)
+        if st_mod_b_unadm != 403 or st_mod_xt != 403:
+            raise RuntimeError(f'mt-container-module-isolation-failed:{st_mod_b_unadm}:{st_mod_xt}')
+
+        # Tenant beta admits its own modules; revoking alpha's echo blocks alpha's audit_summary (400) while beta remains 200
+        st_mod_b1, _ = _signed_mt('POST', '/v1/tenants/tenant-beta/modules/echo_governed_module/admit', 'tenant-beta', 'principal-b1', body={})
+        st_mod_b2, _ = _signed_mt('POST', '/v1/tenants/tenant-beta/modules/audit_summary_module/admit', 'tenant-beta', 'principal-b1', body={})
+        if st_mod_b1 != 200 or st_mod_b2 != 200:
+            raise RuntimeError(f'mt-container-module-admit-beta-failed:{st_mod_b1}:{st_mod_b2}')
+        st_mod_rev_a, _ = _signed_mt('POST', '/v1/tenants/tenant-alpha/modules/echo_governed_module/revoke', 'tenant-alpha', 'principal-a1', body={})
+        if st_mod_rev_a != 200:
+            raise RuntimeError(f'mt-container-module-revoke-alpha-failed:{st_mod_rev_a}')
+        st_mod_a_blk, mod_a_blk = _signed_mt('POST', '/v1/tenants/tenant-alpha/modules/audit_summary_module/invoke', 'tenant-alpha', 'principal-a1', body=mod_payload)
+        st_mod_b_ok, mod_b_ok = _signed_mt('POST', '/v1/tenants/tenant-beta/modules/audit_summary_module/invoke', 'tenant-beta', 'principal-b1', body=mod_payload)
+        if st_mod_a_blk != 400 or 'formal-lifecycle-state-blocked' not in str(mod_a_blk.get('error', '')):
+            raise RuntimeError(f'mt-container-module-cascade-revoke-not-blocked:{st_mod_a_blk}:{mod_a_blk}')
+        if st_mod_b_ok != 200 or mod_b_ok.get('response_digest') != mod_expected_digest:
+            raise RuntimeError(f'mt-container-module-beta-affected-by-alpha-revoke:{st_mod_b_ok}:{mod_b_ok}')
+
         # 3. SIGKILL container -> restart -> verify rediscovery, identical digests & 403 guard
         _run_compose(root, proj, env, ['kill', '-s', 'SIGKILL', 'multitenant'], compose_file=compose_file, timeout=30.0, check=True)
         _run_compose(root, proj, env, ['up', '-d', 'multitenant'], compose_file=compose_file, timeout=60.0, check=True)
@@ -562,6 +595,14 @@ def verify_multitenant_container(
             or aud_after['observation_digest'] != digests_before['tenant-alpha/wo-c-a1']
         ):
             raise RuntimeError(f'mt-container-audit-after-sigkill-failed:{st_aud_after}')
+
+        # 3b. Verify governed module state survives SIGKILL (alpha stays revoked 400, beta stays active 200)
+        st_mod_a_sk, mod_a_sk = _signed_mt('POST', '/v1/tenants/tenant-alpha/modules/audit_summary_module/invoke', 'tenant-alpha', 'principal-a1', body=mod_payload)
+        st_mod_b_sk, mod_b_sk = _signed_mt('POST', '/v1/tenants/tenant-beta/modules/audit_summary_module/invoke', 'tenant-beta', 'principal-b1', body=mod_payload)
+        if st_mod_a_sk != 400 or 'formal-lifecycle-state-blocked' not in str(mod_a_sk.get('error', '')):
+            raise RuntimeError(f'mt-container-module-sigkill-alpha-not-blocked:{st_mod_a_sk}:{mod_a_sk}')
+        if st_mod_b_sk != 200 or mod_b_sk.get('response_digest') != mod_expected_digest:
+            raise RuntimeError(f'mt-container-module-sigkill-beta-failed:{st_mod_b_sk}:{mod_b_sk}')
 
         # 4. Empirically verify read_only: true rootfs via /tmp probe
         ro_probe = _run_compose(
@@ -628,9 +669,27 @@ def verify_multitenant_container(
         if st_cut_a != 401:
             raise RuntimeError(f'mt-container-rotation-cutover-old-key-not-401:{st_cut_a}')
 
+        # Invoke beta's governed module under rotated secret_b, then check /metrics (incl. module_invocations_total) & zero PII
+        raw_mod_b = json.dumps(mod_payload, sort_keys=True, separators=(',', ':')).encode('utf-8')
+        mod_b_cut_hdrs = sign_interservice_headers(
+            secret_b, 'POST', '/v1/tenants/tenant-beta/modules/audit_summary_module/invoke', raw_mod_b,
+            extra_headers={'X-Veronica-Tenant-Id': 'tenant-beta', 'X-Veronica-Principal-Id': 'principal-b1'},
+        )
+        mod_b_cut_hdrs['Content-Type'] = 'application/json'
+        st_mod_b_cut, mod_b_cut = _http_json_raw(
+            'POST', f'{base_url}/v1/tenants/tenant-beta/modules/audit_summary_module/invoke', raw_mod_b, mod_b_cut_hdrs, timeout=30.0,
+        )
+        if st_mod_b_cut != 200 or mod_b_cut.get('response_digest') != mod_expected_digest:
+            raise RuntimeError(f'mt-container-rotation-cutover-module-failed:{st_mod_b_cut}:{mod_b_cut}')
+
         m_hdrs = sign_interservice_headers(secret_b, 'GET', '/metrics', b'')
         st_met, body_met = _http_json_raw('GET', f'{base_url}/metrics', b'', m_hdrs, timeout=30.0)
-        if st_met != 200 or body_met.get('tenant_count') != 2 or body_met.get('work_order_count') != 2:
+        if (
+            st_met != 200
+            or body_met.get('tenant_count') != 2
+            or body_met.get('work_order_count') != 2
+            or body_met.get('module_invocations_total') != 1
+        ):
             raise RuntimeError(f'mt-container-metrics-failed:{st_met}:{body_met}')
         met_serialized = json.dumps(body_met)
         if any(tok in met_serialized for spec in specs for tok in spec):
@@ -653,6 +712,7 @@ def verify_multitenant_container(
         },
         'sigkill_cold_recovery_verified': True,
         'read_only_rootfs_verified': True,
+        'governed_modules_verified': True,
         'contract_digests': contracts_report['contract_digests'],
         'maturity': _honest_maturity(),
     }

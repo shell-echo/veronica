@@ -101,19 +101,30 @@ class FirstLoopPlatformRuntime:
         'bp04_cleanup_dispatch.sqlite',
     )
 
-    def __init__(self, data_dir: Path, *, work_order_identity: str = 'wo-loop-1') -> None:
+    def __init__(
+        self,
+        data_dir: Path,
+        *,
+        work_order_identity: str = 'wo-loop-1',
+        tenant_identity: str = 'tenant-1',
+        principal_identity: str = 'principal-1',
+        business_application_identity: str = 'biz-app-1',
+        client_application_identity: str = 'client-app-1',
+    ) -> None:
         self.data_dir = Path(data_dir).resolve()
         self.data_dir.mkdir(parents=True, exist_ok=True)
         self.work_order_identity = work_order_identity
+        self.tenant_identity = tenant_identity
+        self.principal_identity = principal_identity
         self._lock = threading.RLock()
         self.trust = LocalHmacTrustRuntime()
 
         # Canonical shared lineage (single tenant/principal for positive path; separate other_lineage for negative isolation)
         self.acc_lineage = acc.AccountingLineage(
-            ref(acc.LINEAGE_OWNER, 'biz-app-1'),
-            ref(acc.LINEAGE_OWNER, 'client-app-1'),
-            ref(acc.LINEAGE_OWNER, 'tenant-1'),
-            ref(acc.LINEAGE_OWNER, 'principal-1'),
+            ref(acc.LINEAGE_OWNER, business_application_identity),
+            ref(acc.LINEAGE_OWNER, client_application_identity),
+            ref(acc.LINEAGE_OWNER, tenant_identity),
+            ref(acc.LINEAGE_OWNER, principal_identity),
         )
         self.exec_lineage = es.ExecutionLineage(
             self.acc_lineage.business_application,
@@ -127,11 +138,13 @@ class FirstLoopPlatformRuntime:
             self.acc_lineage.tenant,
             self.acc_lineage.principal,
         )
+        other_tenant = 'tenant-2' if tenant_identity != 'tenant-2' else 'tenant-other-2'
+        other_principal = 'principal-2' if principal_identity != 'principal-2' else 'principal-other-2'
         self.other_data_lineage = dhc.DataLineage(
             ref(acc.LINEAGE_OWNER, 'biz-app-2'),
             ref(acc.LINEAGE_OWNER, 'client-app-2'),
-            ref(acc.LINEAGE_OWNER, 'tenant-2'),
-            ref(acc.LINEAGE_OWNER, 'principal-2'),
+            ref(acc.LINEAGE_OWNER, other_tenant),
+            ref(acc.LINEAGE_OWNER, other_principal),
         )
 
         self.actor = ref('Operation Actor Authority', 'actor-loop-1')

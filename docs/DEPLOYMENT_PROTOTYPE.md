@@ -53,8 +53,10 @@ PYTHONPATH=src:spec/contract/source_inputs tools/contract/.venv/bin/python -B -m
   --max-workers 8 \
   --output /tmp/veronica-gate-preflight.json
 
-# 生成并防篡改校验正式 Gate 移交证据包（锁文件 + 零依赖 + C5 基线零漂移 + 49 项映射 + 容器契约）
+# 生成并防篡改校验正式 Gate 移交证据包（支持可选密码学挂载 target-env 与 5 容器实跑报告并校验跨 OS 摘要一致）
 PYTHONPATH=src:spec/contract/source_inputs python3 -B -m veronica.cli build-handoff-packet \
+  --target-env-report /tmp/veronica-target-env-report.json \
+  --container-stack-report /tmp/veronica-container-report.json \
   --output /tmp/veronica-handoff-packet.json
 PYTHONPATH=src:spec/contract/source_inputs python3 -B -m veronica.cli build-handoff-packet \
   --verify-file /tmp/veronica-handoff-packet.json

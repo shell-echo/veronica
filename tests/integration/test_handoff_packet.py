@@ -1,4 +1,4 @@
-"""Integration tests for CT623 formal-Gate handoff packet builder & anti-tamper verifier."""
+"""Integration tests for CT623/CT624 formal-Gate handoff packet builder & anti-tamper verifier."""
 
 from __future__ import annotations
 
@@ -8,17 +8,82 @@ import subprocess
 import sys
 import tempfile
 import unittest
+from unittest import mock
 
+from veronica.container_verifier import CONTAINER_STACK_FORMAT, validate_container_packaging_contracts
 from veronica.handoff_packet import (
     HANDOFF_PACKET_FORMAT,
     _audit_pyproject_zero_runtime_deps,
     _audit_toolchain_lockfile,
+    _canonical_digest,
     build_handoff_packet,
     verify_handoff_packet,
 )
+from veronica.target_env_runner import TARGET_ENV_BUNDLE_FORMAT
 
 
 REPO_ROOT = Path(__file__).resolve().parents[2]
+
+
+def _make_valid_target_env_report(obs_digest: str) -> dict:
+    det_body = {
+        'format': TARGET_ENV_BUNDLE_FORMAT,
+        'all_checks_passed': True,
+        'maturity': {
+            'formal_contract_gate_passed': False,
+            'application_dependency_lock_passed': False,
+            'platform_integration_gate_passed': False,
+            'deployment_qualified': False,
+            'production_approved': False,
+            'original_parents_open': 8600,
+            'r36_49_formal_status': 'not_executed',
+        },
+        'multiprocess_topology': {
+            'targets_verified': [1, 2, 3, 4, 5, 6, 7, 8],
+            'total_sqlite_stores': 17,
+            'observation_digest': obs_digest,
+        },
+    }
+    det_digest = _canonical_digest(det_body)
+    full_body = {
+        **det_body,
+        'host_environment': {
+            'platform_system': 'Darwin',
+            'platform_machine': 'arm64',
+            'python_version': '3.13.16',
+        },
+        'deterministic_evidence_digest': det_digest,
+    }
+    return {
+        **full_body,
+        'target_evidence_bundle_digest': _canonical_digest(full_body),
+    }
+
+
+def _make_valid_container_stack_report(obs_digest: str, contract_digests: dict) -> dict:
+    body = {
+        'format': CONTAINER_STACK_FORMAT,
+        'mode': 'live_5_containers',
+        'verified': True,
+        'services_verified': ['bp03', 'bp02', 'bp01', 'bp04', 'gateway'],
+        'stateful_containers_sigkill_recovery_verified': ['bp01', 'bp03', 'bp02', 'bp04'],
+        'gateway_read_only_rootfs_verified': True,
+        'observation_digest': obs_digest,
+        'contract_digests': dict(contract_digests),
+        'maturity': {
+            'formal_contract_gate_passed': False,
+            'application_dependency_lock_passed': False,
+            'platform_integration_gate_passed': False,
+            'deployment_qualified': False,
+            'production_approved': False,
+            'original_parents_open': 8600,
+            'r36_49_formal_status': 'not_executed',
+        },
+    }
+    return {
+        **body,
+        'container_stack_digest': _canonical_digest(body),
+    }
 
 
 class TestHandoffPacket(unittest.TestCase):
@@ -68,6 +133,21 @@ class TestHandoffPacket(unittest.TestCase):
             self.assertTrue(ver_out['verified'])
             self.assertEqual(ver_out['handoff_packet_digest'], packet['handoff_packet_digest'])
 
+            # CLI --verify-file combined with --output fails closed (CT623 P3-3)
+            proc_bad = subprocess.run(
+                [
+                    sys.executable, '-B', '-m', 'veronica.cli', 'build-handoff-packet',
+                    '--verify-file', str(out_path),
+                    '--output', str(Path(tmp) / 'ignored.json'),
+                ],
+                capture_output=True,
+                text=True,
+                check=False,
+                timeout=30,
+            )
+            self.assertNotEqual(proc_bad.returncode, 0)
+            self.assertIn('verify-file-cannot-combine-with-build-options', proc_bad.stderr)
+
             # All honest negative maturity flags remain False
             maturity = packet['maturity']
             for key in (
@@ -83,7 +163,59 @@ class TestHandoffPacket(unittest.TestCase):
             self.assertEqual(maturity['original_parents_open'], 8600)
             self.assertEqual(maturity['r36_49_formal_status'], 'not_executed')
 
-    def test_tamper_and_supply_chain_guards_fail_closed(self) -> None:
+    def test_runtime_report_cryptographic_binding_and_cross_os_guards(self) -> None:
+        obs_digest = 'sha256:' + 'ab' * 32
+        contracts = validate_container_packaging_contracts(REPO_ROOT)
+        te_report = _make_valid_target_env_report(obs_digest)
+        cs_report = _make_valid_container_stack_report(obs_digest, contracts['contract_digests'])
+
+        with tempfile.TemporaryDirectory(prefix='veronica-ct624-bind-') as tmp:
+            te_path = Path(tmp) / 'te.json'
+            cs_path = Path(tmp) / 'cs.json'
+            out_path = Path(tmp) / 'bound_handoff.json'
+            te_path.write_text(json.dumps(te_report), encoding='utf-8')
+            cs_path.write_text(json.dumps(cs_report), encoding='utf-8')
+
+            proc = subprocess.run(
+                [
+                    sys.executable, '-B', '-m', 'veronica.cli', 'build-handoff-packet',
+                    '--repo-root', str(REPO_ROOT),
+                    '--target-env-report', str(te_path),
+                    '--container-stack-report', str(cs_path),
+                    '--output', str(out_path),
+                ],
+                capture_output=True,
+                text=True,
+                check=False,
+                timeout=60,
+            )
+            self.assertEqual(proc.returncode, 0, msg=f'stdout={proc.stdout}\nstderr={proc.stderr}')
+            bound = json.loads(out_path.read_text(encoding='utf-8'))
+            attached = bound['attached_runtime_evidence']
+            self.assertEqual(attached['target_env']['observation_digest'], obs_digest)
+            self.assertEqual(attached['container_stack']['observation_digest'], obs_digest)
+            self.assertIs(attached['cross_report_observation_digest_matched'], True)
+            self.assertTrue(verify_handoff_packet(bound)['verified'])
+
+        # Cross-OS observation_digest mismatch fails closed
+        cs_mismatch = _make_valid_container_stack_report('sha256:' + 'cd' * 32, contracts['contract_digests'])
+        with self.assertRaisesRegex(ValueError, 'handoff-cross-report-observation-digest-mismatch'):
+            build_handoff_packet(REPO_ROOT, target_env_report=te_report, container_stack_report=cs_mismatch)
+
+        # Stale container contract_digests fails closed
+        stale_digests = dict(contracts['contract_digests'])
+        stale_digests['dockerfile_sha256'] = 'sha256:' + '00' * 32
+        cs_stale = _make_valid_container_stack_report(obs_digest, stale_digests)
+        with self.assertRaisesRegex(ValueError, 'handoff-container-report-contract-drift'):
+            build_handoff_packet(REPO_ROOT, container_stack_report=cs_stale)
+
+        # Tampered target_env report fails closed
+        te_tampered = json.loads(json.dumps(te_report))
+        te_tampered['multiprocess_topology']['total_sqlite_stores'] = 99
+        with self.assertRaisesRegex(ValueError, 'handoff-target-env-report-deterministic-digest-tampered'):
+            build_handoff_packet(REPO_ROOT, target_env_report=te_tampered)
+
+    def test_tamper_drift_and_supply_chain_guards_fail_closed(self) -> None:
         packet = build_handoff_packet(REPO_ROOT)
 
         # 1. Tampered field rejected
@@ -93,7 +225,6 @@ class TestHandoffPacket(unittest.TestCase):
             verify_handoff_packet(tampered)
 
         # 2. Forged positive maturity flag even with recomputed digest rejected
-        from veronica.handoff_packet import _canonical_digest
         forged = json.loads(json.dumps(packet))
         forged['maturity']['production_approved'] = True
         body = {k: v for k, v in forged.items() if k != 'handoff_packet_digest'}
@@ -101,18 +232,36 @@ class TestHandoffPacket(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, 'handoff-packet-maturity-flag-invalid:production_approved'):
             verify_handoff_packet(forged)
 
-        # 3. Unlocked runtime dependency in pyproject.toml rejected
+        # 3. Baseline manifest_digest drift fails closed (CT623 P3-1)
+        with mock.patch('veronica.handoff_packet._extract_baseline_manifest_digest', return_value='sha256:' + '00' * 32):
+            with self.assertRaisesRegex(ValueError, 'handoff-baseline-manifest-digest-drift'):
+                build_handoff_packet(REPO_ROOT)
+
+        # 4. Section-scoped [project] dependencies check blocks spoofing from another TOML section (CT623 P3-2)
         with tempfile.TemporaryDirectory() as tmp:
             root = Path(tmp)
-            (root / 'pyproject.toml').write_text('[project]\ndependencies = ["requests>=2.0"]\n', encoding='utf-8')
+            (root / 'pyproject.toml').write_text(
+                '[tool.fake]\ndependencies = []\n\n[project]\ndependencies = ["requests>=2.0"]\n',
+                encoding='utf-8',
+            )
             with self.assertRaisesRegex(ValueError, 'handoff-pyproject-unlocked-dependencies'):
                 _audit_pyproject_zero_runtime_deps(root)
 
-        # 4. Corrupted wheel sha256 in requirements.lock rejected
+        # 5. Empty runtime name or corrupted wheel sha256 in requirements.lock rejected (CT623 P3-2)
         with tempfile.TemporaryDirectory() as tmp:
             root = Path(tmp)
             lock_dir = root / 'tools' / 'contract'
             lock_dir.mkdir(parents=True)
+            (lock_dir / 'requirements.lock').write_text(
+                json.dumps({
+                    'runtime': {'name': '   ', 'version': '3.13.16', 'sha256': 'a' * 64},
+                    'wheels': [{'name': 'foo', 'version': '1.0', 'sha256': 'b' * 64, 'license': 'MIT'}],
+                }),
+                encoding='utf-8',
+            )
+            with self.assertRaisesRegex(ValueError, 'handoff-lockfile-invalid-runtime-metadata'):
+                _audit_toolchain_lockfile(root)
+
             (lock_dir / 'requirements.lock').write_text(
                 json.dumps({
                     'runtime': {'name': 'CPython', 'version': '3.13.16', 'sha256': 'a' * 64},

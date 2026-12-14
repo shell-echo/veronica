@@ -44,9 +44,10 @@ from veronica.target_env_runner import TARGET_ENV_BUNDLE_FORMAT
 
 
 HANDOFF_PACKET_FORMAT = 'veronica-handoff-packet-v1'
-_HEX64_RE = re.compile(r'^[0-9a-f]{64}$')
+_HEX64_RE = re.compile(r'^[0-9a-f]{64}\Z')
 _BASELINE_MANIFEST_RE = re.compile(r'\|\s*`manifest_digest`\s*\|\s*`(sha256:[0-9a-f]{64})`\s*\|')
-_SECTION_HEADER_RE = re.compile(r'^\s*\[{1,2}\s*([^\[\]]+?)\s*\]{1,2}\s*(?:#.*)?$')
+_TABLE_HEADER_RE = re.compile(r'^\s*\[([^\[\]]+)\]\s*(?:#.*)?$')
+_ARRAY_TABLE_HEADER_RE = re.compile(r'^\s*\[\[([^\[\]]+)\]\]\s*(?:#.*)?$')
 _EMPTY_DEPS_ASSIGN_RE = re.compile(r'^\s*dependencies\s*=\s*\[\s*\]\s*(?:#.*)?$')
 _ANY_DEPS_ASSIGN_RE = re.compile(r'^\s*dependencies\s*=')
 
@@ -159,7 +160,11 @@ def _check_pyproject_project_deps_empty(text: str) -> bool:
     current_section = None
     found_empty_in_project = False
     for line in text.splitlines():
-        header = _SECTION_HEADER_RE.match(line)
+        arr_header = _ARRAY_TABLE_HEADER_RE.match(line)
+        if arr_header is not None:
+            current_section = f'[[{arr_header.group(1).strip()}]]'
+            continue
+        header = _TABLE_HEADER_RE.match(line)
         if header is not None:
             current_section = header.group(1).strip()
             continue

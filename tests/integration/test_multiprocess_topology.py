@@ -56,6 +56,7 @@ class MultiprocessOwnerTopologyTest(unittest.TestCase):
             self.assertTrue(report['auth_guards_verified']['nonce_replay_rejected_401'])
             self.assertTrue(report['bp01_sigkill_isolated_recovery_verified'])
             self.assertEqual(report['stateful_roles_sigkill_recovery_verified'], ['bp01', 'bp03', 'bp02', 'bp04'])
+            self.assertEqual(report['all_roles_sigkill_recovery_verified'], ['bp01', 'bp03', 'bp02', 'bp04', 'gateway'])
             for flag in (
                 'formal_contract_gate_passed',
                 'application_dependency_lock_passed',
@@ -81,6 +82,19 @@ class MultiprocessOwnerTopologyTest(unittest.TestCase):
         # Replay of exact same nonce rejected
         with self.assertRaisesRegex(PermissionError, 'auth-nonce-replayed'):
             verifier.verify('POST', '/v1/test', headers, b'{"a":1}')
+
+        # Dual-secret zero-downtime rotation: previous_secret accepted, replay blocked, unknown 3rd secret rejected (CT626)
+        with self.assertRaisesRegex(ValueError, 'interservice-previous-secret-invalid'):
+            InterserviceAuthVerifier(secret, previous_secret='too-short')
+        old_secret = 'previous-secret-0123456789abcdef'
+        rot_verifier = InterserviceAuthVerifier(secret, previous_secret=old_secret)
+        old_headers = sign_interservice_headers(old_secret, 'POST', '/v1/rot', b'{"k":1}')
+        rot_verifier.verify('POST', '/v1/rot', old_headers, b'{"k":1}')
+        with self.assertRaisesRegex(PermissionError, 'auth-nonce-replayed'):
+            rot_verifier.verify('POST', '/v1/rot', old_headers, b'{"k":1}')
+        rogue_headers = sign_interservice_headers('rogue-secret-0123456789abcdef', 'POST', '/v1/rot', b'{"k":1}')
+        with self.assertRaisesRegex(PermissionError, 'auth-signature-invalid'):
+            rot_verifier.verify('POST', '/v1/rot', rogue_headers, b'{"k":1}')
 
         # Expired timestamp rejected
         expired = sign_interservice_headers(secret, 'POST', '/v1/test', b'{}', now=1)

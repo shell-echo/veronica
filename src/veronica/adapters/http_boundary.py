@@ -40,6 +40,7 @@ from veronica.tenant_runtime import (
     WorkOrderMetadataCorruptedError,
     WorkOrderNotFoundError,
     _MultiTenantMetrics,
+    build_openapi_schema,
     render_prometheus_metrics,
 )
 
@@ -208,6 +209,8 @@ class MultiTenantAsgiAdapter:
         try:
             if req.path == '/health':
                 return HttpAdapterResponse.json_response(200, self._runtime.health())
+            if req.path == '/openapi.json':
+                return HttpAdapterResponse.json_response(200, build_openapi_schema())
             if req.path in ('/metrics', '/metrics?format=prometheus'):
                 self._verify_signature(req, headers, b'', bind_caller_headers=False)
                 snap = self._metrics.snapshot(self._runtime, hmac_required=(self._signature_verifier is not None))

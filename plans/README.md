@@ -1,5 +1,8 @@
 # 实施切片计划索引
 
+[CT687 机器可读 OpenAPI 3.1 契约端点（`GET /openapi.json`）、CT686 P3 清零与方案 A2 可观测运维封板](CT687_OPENAPI_CONTRACT_AND_CT686_P3_CLOSURE.md)
+`in_progress`（阶段 AP00/方案 A2→关闭 CT686 全部 2 项 P3，新增纯 stdlib `build_openapi_schema()` 与 `GET /openapi.json` 契约端点并同步文档，完成方案 A2 可观测运维封板，非正式 Gate 声明）。
+
 [CT686 零 PII Prometheus 指标导出与方案 A2 只读容器 Agent Tool-Calling / `SIGKILL` 实机验真](CT686_PROMETHEUS_METRICS_AND_A2_CONTAINER_AGENT_VERIFY.md)
 `accepted`（阶段 AP00/方案 A2→新增零 PII 标准 Prometheus 文本指标导出 `GET /metrics?format=prometheus` / `Accept: text/plain`，并在本机 Docker `--read-only` 实跑 `Dockerfile.a2` 验真 Ed25519 `/agent/tool-turns` + `SIGKILL` 恢复 + Go Witness 跨语言验真，非正式 Gate 声明）。三环境全绿（隔离 A2 **16/16 OK**），本机 Docker `--read-only` 容器实测 Ed25519 `/agent/tool-turns` + Prometheus + `SIGKILL` 冷启 + Go Witness 验真通过，独立首审 **P1=0, P2=0, P3=2**（2 项低风险 P3 转入 CT687 清零）。
 

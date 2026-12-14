@@ -179,3 +179,8 @@ go run . verify-workorder-audit /path/to/workorder_audit.json
 go run . verify-handoff-packet /path/to/handoff_packet.json
 go run . verify-gate-submission /path/to/veronica_c7_and_lock_gate_submission.json
 ```
+
+## 10. 方案 A2 可观测性与 OpenAPI 3.1 契约（CT686–CT687）
+
+- `GET /metrics?format=prometheus`（或 `GET /metrics` 附带 `Accept: text/plain`）：输出零 PII 的标准 Prometheus `0.0.4` / OpenMetrics 1.0 兼容文本指标（含请求状态码、401/403/500、工单/模块/Agent 轮次计数及诚实 `veronica_formal_gate_passed{gate="..."} 0`），受与 JSON `/metrics` 同等的 HMAC/Ed25519 验签保护。
+- `GET /openapi.json`：返回零 PII 的机器可读 OpenAPI `3.1.0` 契约文档（完整列出全部 16 条健康、指标、工单、B08 模块与 Agent Tool-Calling 端点、鉴权头规范与 `x-veronica-maturity` 诚实成熟度声明）。

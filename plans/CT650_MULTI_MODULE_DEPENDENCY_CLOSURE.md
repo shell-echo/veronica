@@ -1,6 +1,6 @@
 # CT650 多模块依赖闭包与激活集吊销联动阻断实证（`modules/audit_summary_module/`）及 CT649 P3 清零
 
-`in_progress`（阶段 AP00/Modules→多模块 B08 激活集依赖闭包实证与低风险 P3 清零，非正式 Module Admission Gate、Kernel Freeze 或生产批准声明）。承接已合入 `main`（`945e0355`）的 [CT649](CT649_FIRST_GOVERNED_MODULE_PROTOTYPE.md)，一次性关闭 CT649 全部 2 项 P3，新增第二个声明依赖 `echo-governed-module` 的受治理原型模块 `modules/audit_summary_module/`，并在 `src/veronica/module_host.py` 中实现基于真实 BP02 `FormalAdmissionStore` 的多模块依赖解析、传递闭包激活集校验与下游吊销联动阻断。
+`accepted`（阶段 AP00/Modules→多模块 B08 激活集依赖闭包实证与低风险 P3 清零，非正式 Module Admission Gate、Kernel Freeze 或生产批准声明）。承接已合入 `main`（`945e0355`）的 [CT649](CT649_FIRST_GOVERNED_MODULE_PROTOTYPE.md)，一次性关闭 CT649 全部 2 项 P3，新增第二个声明依赖 `echo-governed-module` 的受治理原型模块 `modules/audit_summary_module/`，并在 `src/veronica/module_host.py` 中实现基于真实 BP02 `FormalAdmissionStore` 的多模块依赖解析、传递闭包激活集校验与下游吊销联动阻断。
 
 ## 范围与权威
 
@@ -37,7 +37,9 @@
 
 ## 验证结果与独立审查
 
-- 待执行。
+- **Python 3.9.6**：`PYTHONPATH=src:spec/contract/source_inputs python3 -B -m unittest tests.integration.test_module_host tests.integration.test_first_loop_8_targets` — **7/7 OK**（`0.855s`），`git diff --check` 通过。
+- **Python 3.13.16**：`PYTHONPATH=src:spec/contract/source_inputs mise exec python@3.13.16 -- python3 -B -m unittest tests.integration.test_module_host tests.integration.test_first_loop_8_targets` — **7/7 OK**（`0.934s`），跨版本 `module_lifecycle_report_digest`（`sha256:63658902...`）与 `response_digest`（`sha256:878938ce...`）逐字节一致。
+- **独立只读审查**（候选提交 `4da7b5c4bb00887b27b01d80eeb7bf9be82394bb`，基线 `945e0355b5c13ce1e18f09aca19916f8c11187d8`）：**`P1: 0, P2: 0, P3: 0`**（Approve，无阻塞项、零 P3 遗留）。
 
 ## 偏差与剩余风险
 

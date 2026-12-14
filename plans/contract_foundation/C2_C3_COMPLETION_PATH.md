@@ -1,5 +1,8 @@
 # C2/C3当前收口路径
 
+[CT650 多模块依赖闭包与激活集吊销联动阻断实证（`modules/audit_summary_module/`）及 CT649 P3 清零](../CT650_MULTI_MODULE_DEPENDENCY_CLOSURE.md)
+`accepted`（阶段 AP00/Modules→多模块 B08 激活集依赖闭包实证与低风险 P3 清零，非正式 Gate 声明）。在已合入 `main`（`945e0355`）的 CT649 基础上关闭 CT649 全部 2 项 P3（`load_manifest` 强校验去重合法 `dependency_ids` 与禁止自依赖、`admit_and_activate` 按 BP02 权威记录校验依赖处于 `active` 态并写入真实 `dependency_refs`、`revoke_module` 强校验 `current.module_ref == _module_ref` 防止指针篡改跨模块误吊销），新增第二个受治理原型模块 `modules/audit_summary_module/`（声明依赖 `echo-governed-module`），在 `invoke_module` 通过 BFS 传递闭包收集全部依赖权威记录并整体送入 B08 `verify_formal_activation_set_consumption` 实证吊销 `echo-governed-module` 后 `audit-summary-module` 立即 fail-closed 阻断；双版 Python 7/7 全绿，独立首审 **`0/0/0`**（全仓零遗留 P3）。
+
 [CT649 `modules/` 首个受治理可插拔业务模块原型（`echo_governed_module`）与 B08 `FormalAdmissionStore` 生命周期闭环](../CT649_FIRST_GOVERNED_MODULE_PROTOTYPE.md)
 `accepted`（阶段 AP00/Modules→首个受治理可插拔模块原型与真实 B08 准入/激活/吊销闭环，非正式 Gate 声明）。在已合入 `main`（`f2cdd8d4`）的 CT648 基础上按根 `AGENTS.md` 建立顶层 `modules/` 生命周期资产与首个零外部依赖确定性原型模块 `modules/echo_governed_module/`（带 `manifest_digest` 与 `entrypoint_sha256` 完整性绑定），交付 `src/veronica/module_host.py`（直接消费真实 r36 B08 `FormalAdmissionStore` 独立 SQLite 库 `bp02_formal_admission.sqlite`、`LocalHmacTrustRuntime` `frame_scope()` 及全部三项 B08 零 writer 消费守卫）与 `veronica verify-module-lifecycle` CLI 并接入双版 CI；实证未准入阻断、准入激活调用、冷启恢复一致、吊销即阻断及 manifest/entrypoint 篡改与符号链接 fail-closed；双版 Python 6/6 全绿（跨版本 `module_lifecycle_report_digest = sha256:63658902...` 逐字节一致），独立首审 **P1=0, P2=0, P3=2**。
 

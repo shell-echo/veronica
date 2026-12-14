@@ -1,5 +1,8 @@
 # 实施切片计划索引
 
+[CT644 多租户只读结构化运维指标接口（`GET /metrics`）与零跨租户 PII 泄漏双版验真](CT644_MULTITENANT_METRICS_ENDPOINT.md)
+`accepted`（阶段 AP00→多租户运行时可观测性与零敏感信息泄漏运维指标，非正式 Gate 声明）。为 `serve-multitenant` 新增线程安全只读结构化运维指标接口 `GET /metrics`（`--require-hmac` 下强制验签防重放 `401`、精确计数、仅输出聚合计数与诚实成熟度标志、零租户/主体/工单标识泄漏）；双版 Python 11/11 全绿，独立首审 **`0/0/0`**。
+
 [CT643 CT642 P3-1 清零、全 11 套集成 / C4–C6 核心双版全量回归与跨 OS 三报告实跑链复验](CT643_P3_CLOSURE_FULL_REGRESSION_AND_LIVE_CHAIN.md)
 `accepted`（阶段 AP00→低风险 P3 清零、双版全量回归与跨 OS 三报告移交链复验，非正式 Gate 声明）。关闭 CT642 P3-1（缺失 `.sqlite` 返回 `500` 与篡改快照 CLI 负测），双版全量回归（核心 **19/19 OK** + 全 11 套集成 **39/39 OK**）与本机 macOS + Docker `29.9.2` 三报告移交链（`43s`）全绿；独立首审 **`0/0/0`**（全仓零遗留 P3）。
 

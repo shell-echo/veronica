@@ -50,6 +50,7 @@ from veronica.multi_process_topology import (
 MULTITENANT_REPORT_FORMAT = 'veronica-ap00-multitenant-isolation-v1'
 MULTITENANT_ROTATION_REPORT_FORMAT = 'veronica-ap00-multitenant-hmac-rotation-v1'
 MULTITENANT_FAULT_ISOLATION_REPORT_FORMAT = 'veronica-ap00-multitenant-fault-isolation-v1'
+MULTITENANT_METRICS_FORMAT = 'veronica-ap00-multitenant-metrics-v1'
 WORKORDER_AUDIT_SNAPSHOT_FORMAT = 'veronica-ap00-workorder-audit-snapshot-v1'
 OWNER_METADATA_FILENAME = 'workorder_owner.json'
 _SAFE_ID_RE = re.compile(r'^[A-Za-z0-9][A-Za-z0-9._-]{0,63}\Z')
@@ -384,6 +385,15 @@ class MultiTenantPlatformRuntime:
             'audit_snapshot_digest': _canonical_digest(body),
         }
 
+    def runtime_counts(self) -> dict:
+        with self._registry_lock:
+            tenants = {t for t, _ in self._owners}
+            return {
+                'tenant_count': len(tenants),
+                'work_order_count': len(self._owners),
+                'loaded_runtime_count': len(self._runtimes),
+            }
+
     def close(self) -> None:
         with self._registry_lock:
             for rt in self._runtimes.values():
@@ -391,16 +401,74 @@ class MultiTenantPlatformRuntime:
             self._runtimes.clear()
 
 
+class _MultiTenantMetrics:
+    """Thread-safe aggregate operational metrics (zero tenant/principal/work-order PII)."""
+
+    def __init__(self) -> None:
+        self._lock = threading.Lock()
+        self._started_at = time.monotonic()
+        self._requests_total = 0
+        self._requests_by_status: Dict[str, int] = {}
+        self._auth_rejections_401 = 0
+        self._isolation_rejections_403 = 0
+        self._integrity_errors_500 = 0
+        self._work_order_runs_total = 0
+        self._audit_snapshots_total = 0
+
+    def record_response(self, status: int) -> None:
+        key = str(int(status))
+        with self._lock:
+            self._requests_total += 1
+            self._requests_by_status[key] = self._requests_by_status.get(key, 0) + 1
+            if status == 401:
+                self._auth_rejections_401 += 1
+            elif status == 403:
+                self._isolation_rejections_403 += 1
+            elif status == 500:
+                self._integrity_errors_500 += 1
+
+    def record_work_order_run(self) -> None:
+        with self._lock:
+            self._work_order_runs_total += 1
+
+    def record_audit_snapshot(self) -> None:
+        with self._lock:
+            self._audit_snapshots_total += 1
+
+    def snapshot(self, runtime: MultiTenantPlatformRuntime, *, hmac_required: bool) -> dict:
+        counts = runtime.runtime_counts()
+        with self._lock:
+            return {
+                'format': MULTITENANT_METRICS_FORMAT,
+                'hmac_required': bool(hmac_required),
+                'uptime_seconds': round(max(0.0, time.monotonic() - self._started_at), 3),
+                'tenant_count': counts['tenant_count'],
+                'work_order_count': counts['work_order_count'],
+                'loaded_runtime_count': counts['loaded_runtime_count'],
+                'requests_total': self._requests_total,
+                'requests_by_status': dict(self._requests_by_status),
+                'auth_rejections_401': self._auth_rejections_401,
+                'isolation_rejections_403': self._isolation_rejections_403,
+                'integrity_errors_500': self._integrity_errors_500,
+                'work_order_runs_total': self._work_order_runs_total,
+                'audit_snapshots_total': self._audit_snapshots_total,
+                'maturity': _honest_maturity(),
+            }
+
+
 def _make_multitenant_handler(
     runtime: MultiTenantPlatformRuntime,
     *,
     hmac_verifier: Optional[InterserviceAuthVerifier] = None,
 ):
+    metrics = _MultiTenantMetrics()
+
     class MultiTenantHandler(BaseHTTPRequestHandler):
         def log_message(self, format, *args):
             return
 
         def _send_json(self, status: int, body: dict) -> None:
+            metrics.record_response(status)
             raw = json.dumps(body, sort_keys=True, ensure_ascii=False).encode('utf-8')
             self.send_response(status)
             self.send_header('Content-Type', 'application/json; charset=utf-8')
@@ -408,16 +476,17 @@ def _make_multitenant_handler(
             self.end_headers()
             self.wfile.write(raw)
 
-        def _verify_hmac_if_required(self, method: str, raw_body: bytes) -> None:
+        def _verify_hmac_if_required(self, method: str, raw_body: bytes, *, bind_caller_headers: bool = True) -> None:
             if hmac_verifier is None:
                 return
+            extra = ('X-Veronica-Tenant-Id', 'X-Veronica-Principal-Id') if bind_caller_headers else ()
             try:
                 hmac_verifier.verify(
                     method,
                     self.path,
                     self.headers,
                     raw_body,
-                    extra_signed_headers=('X-Veronica-Tenant-Id', 'X-Veronica-Principal-Id'),
+                    extra_signed_headers=extra,
                 )
             except PermissionError as exc:
                 raise _AuthHeaderMissingError(str(exc)) from exc
@@ -433,6 +502,10 @@ def _make_multitenant_handler(
             try:
                 if self.path == '/health':
                     self._send_json(200, runtime.health())
+                    return
+                if self.path == '/metrics':
+                    self._verify_hmac_if_required('GET', b'', bind_caller_headers=False)
+                    self._send_json(200, metrics.snapshot(runtime, hmac_required=(hmac_verifier is not None)))
                     return
                 parts = [p for p in self.path.split('/') if p]
                 # /v1/tenants/<tenant_id>/workorders
@@ -463,7 +536,9 @@ def _make_multitenant_handler(
                 ):
                     self._verify_hmac_if_required('GET', b'')
                     c_tenant, c_principal = self._require_caller_headers()
-                    self._send_json(200, runtime.get_audit_snapshot(c_tenant, c_principal, parts[2], parts[4]))
+                    snap = runtime.get_audit_snapshot(c_tenant, c_principal, parts[2], parts[4])
+                    metrics.record_audit_snapshot()
+                    self._send_json(200, snap)
                     return
                 self._send_json(404, {'error': 'not-found', 'path': self.path})
             except _AuthHeaderMissingError as exc:
@@ -518,7 +593,9 @@ def _make_multitenant_handler(
                     and parts[5] == 'run'
                 ):
                     c_tenant, c_principal = self._require_caller_headers()
-                    self._send_json(200, runtime.run_work_order(c_tenant, c_principal, parts[2], parts[4]))
+                    res = runtime.run_work_order(c_tenant, c_principal, parts[2], parts[4])
+                    metrics.record_work_order_run()
+                    self._send_json(200, res)
                     return
                 # /v1/tenants/<tenant_id>/workorders/<wo_id>/steps/<step>
                 if (

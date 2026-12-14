@@ -19,6 +19,7 @@ from veronica.multi_process_topology import (
 )
 from veronica.tenant_runtime import (
     MULTITENANT_FAULT_ISOLATION_REPORT_FORMAT,
+    MULTITENANT_METRICS_FORMAT,
     MULTITENANT_REPORT_FORMAT,
     MULTITENANT_ROTATION_REPORT_FORMAT,
     OWNER_METADATA_FILENAME,
@@ -399,6 +400,70 @@ class MultiTenantRuntimeTest(unittest.TestCase):
                 st_miss_500, body_miss = _signed('GET', audit_path, 'tenant-a', 'p-a1')
                 self.assertEqual(st_miss_500, 500)
                 self.assertIn('workorder-store-set-invalid', body_miss.get('error', ''))
+            finally:
+                server.shutdown()
+                server.server_close()
+                rt.close()
+
+    def test_multitenant_metrics_endpoint_counts_and_hmac_guard(self) -> None:
+        with TemporaryDirectory() as tmp:
+            rt = MultiTenantPlatformRuntime(Path(tmp) / 'mt_metrics')
+            secret = 'veronica-ct644-metrics-secret-0001'
+            verifier = InterserviceAuthVerifier(secret)
+            server = _VeronicaThreadingHTTPServer(
+                ('127.0.0.1', 0),
+                _make_multitenant_handler(rt, hmac_verifier=verifier),
+            )
+            port = int(server.server_address[1])
+            base = f'http://127.0.0.1:{port}'
+            th = threading.Thread(target=server.serve_forever, kwargs={'poll_interval': 0.05}, daemon=True)
+            th.start()
+            try:
+                def _signed(method: str, path: str, tenant: str, principal: str, body=None):
+                    raw = b'' if body is None else json.dumps(body).encode('utf-8')
+                    hdrs = sign_interservice_headers(
+                        secret, method, path, raw,
+                        extra_headers={'X-Veronica-Tenant-Id': tenant, 'X-Veronica-Principal-Id': principal},
+                    )
+                    return _http_call(method, f'{base}{path}', headers=hdrs, body=body)
+
+                # 1. Unsigned /metrics rejected 401 when HMAC required
+                st_unauth, _ = _http_call('GET', f'{base}/metrics')
+                self.assertEqual(st_unauth, 401)
+
+                # 2. Generate 1 run (200), 1 audit (200), 1 cross-tenant read (403)
+                st_run, _ = _signed('POST', '/v1/tenants/tenant-secret-x/workorders/wo-secret-1/run', 'tenant-secret-x', 'principal-secret-p1', {})
+                st_aud, _ = _signed('GET', '/v1/tenants/tenant-secret-x/workorders/wo-secret-1/audit', 'tenant-secret-x', 'principal-secret-p1')
+                st_xt, _ = _signed('GET', '/v1/tenants/tenant-secret-x/workorders/wo-secret-1/observation', 'tenant-other-y', 'principal-other-p2')
+                self.assertEqual(st_run, 200)
+                self.assertEqual(st_aud, 200)
+                self.assertEqual(st_xt, 403)
+
+                # 3. Signed /metrics succeeds 200 and replay is rejected 401
+                metrics_hdrs = sign_interservice_headers(secret, 'GET', '/metrics', b'')
+                st_m, metrics_body = _http_call('GET', f'{base}/metrics', headers=metrics_hdrs)
+                st_m_replay, _ = _http_call('GET', f'{base}/metrics', headers=metrics_hdrs)
+                self.assertEqual(st_m, 200)
+                self.assertEqual(st_m_replay, 401)
+
+                self.assertEqual(metrics_body['format'], MULTITENANT_METRICS_FORMAT)
+                self.assertIs(metrics_body['hmac_required'], True)
+                self.assertEqual(metrics_body['tenant_count'], 1)
+                self.assertEqual(metrics_body['work_order_count'], 1)
+                self.assertEqual(metrics_body['loaded_runtime_count'], 1)
+                self.assertEqual(metrics_body['work_order_runs_total'], 1)
+                self.assertEqual(metrics_body['audit_snapshots_total'], 1)
+                self.assertEqual(metrics_body['auth_rejections_401'], 1)
+                self.assertEqual(metrics_body['isolation_rejections_403'], 1)
+                self.assertEqual(metrics_body['integrity_errors_500'], 0)
+                self.assertEqual(metrics_body['requests_total'], 4)
+                self.assertIs(metrics_body['maturity']['formal_contract_gate_passed'], False)
+                self.assertIs(metrics_body['maturity']['production_approved'], False)
+
+                # Zero tenant/principal/work-order PII leaked in /metrics response
+                serialized = json.dumps(metrics_body)
+                for forbidden in ('tenant-secret-x', 'principal-secret-p1', 'wo-secret-1', 'tenant-other-y'):
+                    self.assertNotIn(forbidden, serialized)
             finally:
                 server.shutdown()
                 server.server_close()

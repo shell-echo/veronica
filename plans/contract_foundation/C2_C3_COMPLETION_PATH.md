@@ -1,5 +1,8 @@
 # C2/C3当前收口路径
 
+[CT680 消除 `adapters` 导入环、新增 Agent 运维 CLI 与真实 DeepSeek LLM 端到端实跑验真](../CT680_AGENT_CLI_IMPORT_CYCLE_FIX_AND_LIVE_LLM_VERIFY.md)
+`accepted`（阶段 AP00/方向 2→采用 PEP 562 惰性导出消除 `adapters`/`tenant_runtime` 隐式导入环，新增 `veronica verify-agent-audit-snapshot` 与 `veronica run-agent-demo` CLI，同步 `docs/DEPLOYMENT_PROTOTYPE.md` 并实机跑通真实 DeepSeek OpenAI 兼容 HTTPS 端点受治理闭环，非正式 Gate 声明）。在已合入 `main`（`4eb7c07f`）的 CT679 基础上，修复双序导入环、补齐双序子进程导入与 CLI 集成测试（双版 17 项全绿 + 隔离 A2 **12/12 OK**），并以临时环境变量实机完成真实 DeepSeek API 端到端受治理轮次（真实回复 `"VERONICA_DEEPSEEK_OK"`、`total_tokens = 24`、剩余预算 `96`、离线 `verify-agent-audit-snapshot` `verified: true`、零密钥泄漏），独立首审 **`0/0/0`**（全仓零遗留 P3）。
+
 [CT679 方向 2 零 P3 封板、实机 `uvicorn` + Ed25519 `/agent/*` 验真与全 18 套双版全量回归](../CT679_DIRECTION2_ZERO_P3_SEAL_AND_FULL_REGRESSION.md)
 `accepted`（阶段 AP00/方向 2→关闭 CT678 剩余 2 项低风险 P3，补齐实机 `uvicorn` + `httpx` + Ed25519 `/agent/{grants,turns,audit,revoke}` TCP 全链验真并完成全 18 套集成 / 5 套核心双版全量回归零 P3 封板，非正式 Gate 声明）。在已合入 `main`（`a201d959`）的 CT678 基础上，补齐 `governed_agent_runner.py` `res.response_digest` `sha256:<64-hex>` 格式校验、`tenant_runtime.py` `execute_agent_turn` `maturity` 字段统一返回，以及 `bytes` 入参、`usage_max_seq > turn_max_seq` 恢复、符号链接次库初始化清理和实机 `uvicorn` + Ed25519 `/agent/*` 端到端测试；Apple CPython `3.9.6` & `mise` CPython `3.13.16` 均为 5 套核心 **19/19 OK** + 全 18 套集成 **74/74 OK** + `verify-reproducible`（`file_count = 471`，`evidence_bundle_digest = sha256:9f5b303f...`）与 `verify-lock-baseline --require-artifacts --runtime-lock` 跨版本摘要逐字节一致，隔离 A2 `tools/runtime/.venv` **11/11 OK（`1.58s`）**，独立首审 **`0/0/0`**（全仓零遗留 P3）。
 

@@ -1,7 +1,7 @@
 # 实施切片计划索引
 
 [CT680 消除 `adapters` 导入环、新增 Agent 运维 CLI 与真实 DeepSeek LLM 端到端实跑验真](CT680_AGENT_CLI_IMPORT_CYCLE_FIX_AND_LIVE_LLM_VERIFY.md)
-`in_progress`（阶段 AP00/方向 2→采用 PEP 562 消除 `adapters`/`tenant_runtime` 循环导入，新增 `veronica verify-agent-audit-snapshot` 与 `veronica run-agent-demo` CLI，同步部署手册并实跑真实 DeepSeek API 受治理闭环，非正式 Gate 声明）。
+`accepted`（阶段 AP00/方向 2→采用 PEP 562 消除 `adapters`/`tenant_runtime` 循环导入，新增 `veronica verify-agent-audit-snapshot` 与 `veronica run-agent-demo` CLI，同步部署手册并实跑真实 DeepSeek API 受治理闭环，非正式 Gate 声明）。三环境全绿（双版 17 项 + 隔离 A2 **12/12 OK**）且实机跑通真实 DeepSeek HTTPS 端点（真实 Token 账务 `24` + 离线防篡改审计验真通过 + 全仓零密钥泄漏），独立首审 **`0/0/0`**（全仓零遗留 P3）。
 
 [CT679 方向 2 零 P3 封板、实机 `uvicorn` + Ed25519 `/agent/*` 验真与全 18 套双版全量回归](CT679_DIRECTION2_ZERO_P3_SEAL_AND_FULL_REGRESSION.md)
 `accepted`（阶段 AP00/方向 2→关闭 CT678 剩余 2 项低风险 P3，补齐实机 `uvicorn` + Ed25519 `/agent/*` 端到端验真并完成全 18 套集成 / 5 套核心双版全量回归零 P3 封板，非正式 Gate 声明）。双版 Python 核心 **19/19 OK** + 全 18 套集成 **74/74 OK** + `verify-reproducible`（`file_count = 471`）与依赖锁跨版本摘要逐字节一致 + 隔离 A2 实机 `uvicorn` + Ed25519 **11/11 OK**，独立首审 **`0/0/0`**（全仓零遗留 P3）。

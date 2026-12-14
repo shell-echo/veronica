@@ -1,6 +1,6 @@
 # CT680 消除 `adapters` 导入环、新增 Agent 运维 CLI 与真实 DeepSeek LLM 端到端实跑验真
 
-- **状态**：`in_progress`
+- **状态**：`accepted`
 - **阶段**：阶段 AP00 / 方向 2 运维工具化与真实外部 LLM 实证（修复独立导入 `veronica.tenant_runtime` 时的隐式循环导入，新增 `veronica verify-agent-audit-snapshot` / `veronica run-agent-demo` CLI 与部署手册同步，并实机跑通真实 DeepSeek OpenAI 兼容端点受治理闭环；非正式 Gate 声明）
 - **基线**：`4eb7c07f`（`main`，CT679 已合入，全仓零遗留 P3）
 - **分支**：`codex/ct680-agent-cli-import-cycle-fix-and-live-llm-verify`
@@ -48,4 +48,9 @@
 
 ## 偏差与剩余风险
 
-- 待执行与独立审查后如实记录。
+- **验证记录**：
+  - Apple CPython `3.9.6` & `mise` CPython `3.13.16` 双版执行 `test_governed_agent_runner`、`test_llm_provider_adapter`、`test_asgi_adapter`、`test_a2_live_uvicorn_ed25519` 均为 **17 项 OK（3 项隔离 A2 预期跳过）**；隔离 A2 `tools/runtime/.venv` 执行 `test_governed_agent_runner` + `test_a2_live_uvicorn_ed25519` **12/12 OK（`2.35s`）**。
+  - 双序独立子进程导入回归测试（`tenant_runtime -> adapters` 与 `adapters -> tenant_runtime`）双版全绿。
+  - 临时环境变量实机运行 `veronica run-agent-demo` 对接真实 DeepSeek OpenAI 兼容 HTTPS 端点（`https://api.deepseek.com/v1`），获得真实回复 `"VERONICA_DEEPSEEK_OK"`、真实 Token 账务（`prompt=16, completion=8, total=24`，剩余预算 `96`）、三库落盘与离线 `veronica verify-agent-audit-snapshot` 验真 `verified: true`（`audit_digest = sha256:0c35f2e2...`），全仓与输出零 API Key 泄漏。
+  - 未参与修改的独立只读审查者（`CT680 Independent Reviewer`）审查精确候选 commit `b30540953d6b2cdee786ad8da1f059b1a1fd5aaf`，结论 **APPROVE（`P1=0, P2=0, P3=0`）**。
+- **剩余风险**：全仓零遗留 P3；正式 Gate 仍保持诚实 `not_executed`。

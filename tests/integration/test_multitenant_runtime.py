@@ -469,6 +469,188 @@ class MultiTenantRuntimeTest(unittest.TestCase):
                 server.server_close()
                 rt.close()
 
+    def test_multitenant_governed_module_endpoints_isolation_and_revocation(self) -> None:
+        with TemporaryDirectory() as tmp:
+            data_dir = Path(tmp) / 'mt_modules'
+            secret = 'veronica-ct651-module-http-secret-0001'
+
+            def _start_server():
+                rt = MultiTenantPlatformRuntime(data_dir)
+                verifier = InterserviceAuthVerifier(secret)
+                server = _VeronicaThreadingHTTPServer(
+                    ('127.0.0.1', 0),
+                    _make_multitenant_handler(rt, hmac_verifier=verifier),
+                )
+                port = int(server.server_address[1])
+                th = threading.Thread(target=server.serve_forever, kwargs={'poll_interval': 0.05}, daemon=True)
+                th.start()
+                return rt, server, f'http://127.0.0.1:{port}'
+
+            def _signed(base: str, method: str, path: str, tenant: str, principal: str, body=None):
+                raw = b'' if body is None else json.dumps(body).encode('utf-8')
+                hdrs = sign_interservice_headers(
+                    secret, method, path, raw,
+                    extra_headers={'X-Veronica-Tenant-Id': tenant, 'X-Veronica-Principal-Id': principal},
+                )
+                return _http_call(method, f'{base}{path}', headers=hdrs, body=body)
+
+            rt1, srv1, base1 = _start_server()
+            try:
+                # 1. GET on mutating module routes rejected 404 (no GET bypass); unsigned POST 401, forged 401, cross-tenant 403, missing 404
+                for get_action in ('admit', 'invoke', 'revoke'):
+                    st_get_unauth, _ = _http_call(
+                        'GET', f'{base1}/v1/tenants/tenant-a/modules/echo_governed_module/{get_action}',
+                        headers={'X-Veronica-Tenant-Id': 'tenant-a', 'X-Veronica-Principal-Id': 'p-a1'},
+                    )
+                    self.assertEqual(st_get_unauth, 404)
+
+                st_unauth, _ = _http_call(
+                    'POST', f'{base1}/v1/tenants/tenant-a/modules/echo_governed_module/invoke',
+                    headers={'X-Veronica-Tenant-Id': 'tenant-a', 'X-Veronica-Principal-Id': 'p-a1'},
+                    body={'message': 'hi'},
+                )
+                self.assertEqual(st_unauth, 401)
+
+                forged_body = {'message': 'hi'}
+                forged_hdrs = sign_interservice_headers(
+                    secret, 'POST', '/v1/tenants/tenant-a/modules/echo_governed_module/invoke',
+                    json.dumps(forged_body).encode('utf-8'),
+                    extra_headers={'X-Veronica-Tenant-Id': 'tenant-a', 'X-Veronica-Principal-Id': 'p-a1'},
+                )
+                forged_hdrs['X-Veronica-Principal-Id'] = 'p-forged'
+                st_forged, _ = _http_call(
+                    'POST', f'{base1}/v1/tenants/tenant-a/modules/echo_governed_module/invoke',
+                    headers=forged_hdrs, body=forged_body,
+                )
+                self.assertEqual(st_forged, 401)
+
+                st_xt, _ = _signed(base1, 'POST', '/v1/tenants/tenant-a/modules/echo_governed_module/admit', 'tenant-b', 'p-b1', {})
+                self.assertEqual(st_xt, 403)
+
+                st_404, _ = _signed(base1, 'POST', '/v1/tenants/tenant-a/modules/nonexistent_module/admit', 'tenant-a', 'p-a1', {})
+                self.assertEqual(st_404, 404)
+
+                # 2. Unadmitted invoke blocked 403; dependency-missing admit blocked 403
+                st_unadm, body_unadm = _signed(
+                    base1, 'POST', '/v1/tenants/tenant-a/modules/echo_governed_module/invoke',
+                    'tenant-a', 'p-a1', {'message': 'before-admit'},
+                )
+                self.assertEqual(st_unadm, 403)
+                self.assertIn('module-not-admitted', body_unadm.get('error', ''))
+
+                st_dep, body_dep = _signed(
+                    base1, 'POST', '/v1/tenants/tenant-a/modules/audit_summary_module/admit',
+                    'tenant-a', 'p-a1', {},
+                )
+                self.assertEqual(st_dep, 403)
+                self.assertIn('module-dependency-not-active', body_dep.get('error', ''))
+
+                # 3. Tenant A admits echo + audit_summary and invokes both; Tenant B remains unadmitted (zero leakage)
+                st_a1, res_a1 = _signed(base1, 'POST', '/v1/tenants/tenant-a/modules/echo_governed_module/admit', 'tenant-a', 'p-a1', {})
+                st_a2, res_a2 = _signed(base1, 'POST', '/v1/tenants/tenant-a/modules/audit_summary_module/admit', 'tenant-a', 'p-a1', {})
+                self.assertEqual(st_a1, 200)
+                self.assertEqual(st_a2, 200)
+                self.assertEqual(res_a1['state'], 'active')
+                self.assertEqual(res_a2['state'], 'active')
+                self.assertIs(res_a2['maturity']['production_approved'], False)
+
+                st_inv_a, inv_a = _signed(
+                    base1, 'POST', '/v1/tenants/tenant-a/modules/audit_summary_module/invoke',
+                    'tenant-a', 'p-a1', {'entries': ['alpha', 'beta']},
+                )
+                self.assertEqual(st_inv_a, 200)
+                self.assertEqual(inv_a['result']['entry_count'], 2)
+
+                st_b_blocked, _ = _signed(
+                    base1, 'POST', '/v1/tenants/tenant-b/modules/echo_governed_module/invoke',
+                    'tenant-b', 'p-b1', {'message': 'should-be-blocked'},
+                )
+                self.assertEqual(st_b_blocked, 403)
+
+                # 4. Tenant B independently admits both and invokes; Tenant A revoking echo blocks A only, B unaffected
+                self.assertEqual(_signed(base1, 'POST', '/v1/tenants/tenant-b/modules/echo_governed_module/admit', 'tenant-b', 'p-b1', {})[0], 200)
+                self.assertEqual(_signed(base1, 'POST', '/v1/tenants/tenant-b/modules/audit_summary_module/admit', 'tenant-b', 'p-b1', {})[0], 200)
+                st_inv_b1, inv_b1 = _signed(
+                    base1, 'POST', '/v1/tenants/tenant-b/modules/audit_summary_module/invoke',
+                    'tenant-b', 'p-b1', {'entries': ['alpha', 'beta']},
+                )
+                self.assertEqual(st_inv_b1, 200)
+                self.assertEqual(inv_b1['response_digest'], inv_a['response_digest'])
+
+                st_rev_a, rev_a = _signed(base1, 'POST', '/v1/tenants/tenant-a/modules/echo_governed_module/revoke', 'tenant-a', 'p-a1', {})
+                self.assertEqual(st_rev_a, 200)
+                self.assertEqual(rev_a['state'], 'revoked')
+
+                st_a_echo_blk, body_a_echo_blk = _signed(
+                    base1, 'POST', '/v1/tenants/tenant-a/modules/echo_governed_module/invoke',
+                    'tenant-a', 'p-a1', {'message': 'after-revoke'},
+                )
+                st_a_sum_blk, body_a_sum_blk = _signed(
+                    base1, 'POST', '/v1/tenants/tenant-a/modules/audit_summary_module/invoke',
+                    'tenant-a', 'p-a1', {'entries': ['alpha']},
+                )
+                self.assertEqual(st_a_echo_blk, 400)
+                self.assertEqual(st_a_sum_blk, 400)
+                self.assertIn('formal-admission-revoked', body_a_echo_blk.get('error', ''))
+                self.assertIn('formal-lifecycle-state-blocked', body_a_sum_blk.get('error', ''))
+
+                st_inv_b2, inv_b2 = _signed(
+                    base1, 'POST', '/v1/tenants/tenant-b/modules/audit_summary_module/invoke',
+                    'tenant-b', 'p-b1', {'entries': ['alpha', 'beta']},
+                )
+                self.assertEqual(st_inv_b2, 200)
+                self.assertEqual(inv_b2['response_digest'], inv_b1['response_digest'])
+
+                # Verify /metrics counts module_invocations_total and leaks zero tenant/principal PII
+                m_hdrs = sign_interservice_headers(secret, 'GET', '/metrics', b'')
+                st_m, m_body = _http_call('GET', f'{base1}/metrics', headers=m_hdrs)
+                self.assertEqual(st_m, 200)
+                self.assertEqual(m_body['module_invocations_total'], 3)
+                m_serialized = json.dumps(m_body)
+                for forbidden in ('tenant-a', 'tenant-b', 'p-a1', 'p-b1'):
+                    self.assertNotIn(forbidden, m_serialized)
+            finally:
+                srv1.shutdown()
+                srv1.server_close()
+                rt1.close()
+
+            # 5. Cold restart preserves Tenant B active state and Tenant A revoked state
+            rt2, srv2, base2 = _start_server()
+            try:
+                st_a_cold, body_a_cold = _signed(
+                    base2, 'POST', '/v1/tenants/tenant-a/modules/audit_summary_module/invoke',
+                    'tenant-a', 'p-a1', {'entries': ['alpha']},
+                )
+                self.assertEqual(st_a_cold, 400)
+                self.assertIn('formal-lifecycle-state-blocked', body_a_cold.get('error', ''))
+
+                st_b_cold, inv_b_cold = _signed(
+                    base2, 'POST', '/v1/tenants/tenant-b/modules/audit_summary_module/invoke',
+                    'tenant-b', 'p-b1', {'entries': ['alpha', 'beta']},
+                )
+                self.assertEqual(st_b_cold, 200)
+                self.assertEqual(inv_b_cold['response_digest'], inv_b1['response_digest'])
+            finally:
+                srv2.shutdown()
+                srv2.server_close()
+                rt2.close()
+
+            # 6. Corrupted .module_clock.json returns HTTP 500 (integrity error, not 400)
+            clock_file = data_dir / 'tenants' / 'tenant-b' / 'modules' / '.module_clock.json'
+            clock_file.write_text('{corrupted-json', encoding='utf-8')
+            rt3, srv3, base3 = _start_server()
+            try:
+                st_corrupt, body_corrupt = _signed(
+                    base3, 'POST', '/v1/tenants/tenant-b/modules/audit_summary_module/invoke',
+                    'tenant-b', 'p-b1', {'entries': ['alpha']},
+                )
+                self.assertEqual(st_corrupt, 500)
+                self.assertIn('module-clock-corrupted', body_corrupt.get('error', ''))
+            finally:
+                srv3.shutdown()
+                srv3.server_close()
+                rt3.close()
+
 
 if __name__ == '__main__':
     unittest.main()

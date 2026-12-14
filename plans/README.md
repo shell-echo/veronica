@@ -1,5 +1,8 @@
 # 实施切片计划索引
 
+[CT657 实机 Docker 多租户容器 `GET /v1/tenants/<t>/modules` 状态核验、部署手册对齐与五层全链复验](CT657_DOCKER_MODULE_LIST_VERIFY_AND_DOCS.md)
+`accepted`（阶段 D/AP00/Modules→实机只读 Docker 多租户容器验真器接入受治理模块只读状态列表端点核验与部署手册对齐，非正式 Gate 声明）。在 `verify_multitenant_container` 接入 `GET /v1/tenants/<t>/modules` `SIGKILL` 前后状态与跨租户 `403` 校验，同步部署手册并实跑双版 Python 11/11 与本机一键五层全链（`61s`）全绿，独立首审 **`0/0/0`**（全仓零遗留 P3）。
+
 [CT656 多租户只读受治理模块状态查询端点（`GET /v1/tenants/<t>/modules`）与并发调用压测](CT656_MULTITENANT_MODULE_LIST_AND_CONCURRENCY.md)
 `accepted`（阶段 AP00/Modules→多租户只读受治理模块状态查询端点与多线程并发安全实证，非正式 Gate 声明）。新增 `GovernedModuleHost.list_modules` 与 `GET /v1/tenants/<t>/modules`（受 `--require-hmac` + 主体头签名绑定保护），实证双租户不同模块状态零污染及 8 线程并发混合调用零竞态；双版 Python 16/16 全绿，独立首审 **`0/0/0`**（全仓零遗留 P3）。
 

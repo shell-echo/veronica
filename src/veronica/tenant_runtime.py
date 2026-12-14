@@ -502,6 +502,26 @@ class MultiTenantPlatformRuntime:
             'maturity': _honest_maturity(),
         }
 
+    def deprecate_module(
+        self,
+        caller_tenant_id: str,
+        caller_principal_id: str,
+        target_tenant_id: str,
+        module_dir_name: str,
+    ) -> dict:
+        mod_name = _validate_identifier(module_dir_name, 'module_id')
+        host, op_lock = self._get_or_create_module_host(caller_tenant_id, caller_principal_id, target_tenant_id)
+        self._ensure_module_exists(mod_name)
+        with op_lock:
+            now = self._module_now(target_tenant_id, advance=True)
+            res = host.deprecate_module(mod_name, now=now)
+        return {
+            'tenant_id': target_tenant_id,
+            'principal_id': caller_principal_id,
+            **res,
+            'maturity': _honest_maturity(),
+        }
+
     def revoke_module(
         self,
         caller_tenant_id: str,
@@ -795,18 +815,20 @@ def _make_multitenant_handler(
                         ),
                     )
                     return
-                # /v1/tenants/<tenant_id>/modules/<module_dir>/{admit,invoke,revoke}
+                # /v1/tenants/<tenant_id>/modules/<module_dir>/{admit,deprecate,invoke,revoke}
                 if (
                     len(parts) == 6
                     and parts[0] == 'v1'
                     and parts[1] == 'tenants'
                     and parts[3] == 'modules'
-                    and parts[5] in ('admit', 'invoke', 'revoke')
+                    and parts[5] in ('admit', 'deprecate', 'invoke', 'revoke')
                 ):
                     c_tenant, c_principal = self._require_caller_headers()
                     action = parts[5]
                     if action == 'admit':
                         res = runtime.admit_module(c_tenant, c_principal, parts[2], parts[4])
+                    elif action == 'deprecate':
+                        res = runtime.deprecate_module(c_tenant, c_principal, parts[2], parts[4])
                     elif action == 'invoke':
                         res = runtime.invoke_module(c_tenant, c_principal, parts[2], parts[4], payload)
                         metrics.record_module_invocation()

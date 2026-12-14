@@ -360,6 +360,53 @@ class GovernedModuleHost:
                 'record_digest': rcpt2.entity.reference.digest,
             }
 
+    def deprecate_module(self, module_dir_name: str, *, now: int = 28) -> dict:
+        with self._lock, self.trust.frame_scope():
+            manifest = self.load_manifest(module_dir_name)
+            mod_id = str(manifest['module_id'])
+            ptr = self._pointers.get(mod_id)
+            if not ptr:
+                raise PermissionError(f'module-not-admitted:{mod_id}')
+            current = self._read_current_record(_decode_ref(ptr['record_ref']), now=now)
+            if current.module_ref != self._module_ref(manifest):
+                raise ValueError('module-deprecate-pointer-mismatch')
+            self._seq += 1
+            dep_cmd = dhc.seal_record(
+                fa.TransitionFormalLifecycleCommand(
+                    reference=make_ref(fa.FORMAL_ADMISSION_OWNER, f'cmd-dep-{mod_id}-{self._seq}'),
+                    scope=self.scope,
+                    authority=self.authority,
+                    lineage=self.lineage,
+                    admission_identity=ptr['admission_identity'],
+                    expected_previous=current.reference,
+                    target_state='deprecated',
+                    reason='prototype-module-deprecation',
+                    request=f'req-dep-{mod_id}-{self._seq}',
+                    issued_at=now,
+                ),
+                fa.FORMAL_ADMISSION_FORMAT,
+            )
+            auth, frame = self._auth_pair(dep_cmd, fa.TRANSITION_LIFECYCLE_PURPOSE, now)
+            rcpt = self.store.transition_formal_lifecycle(
+                selected=dep_cmd,
+                observed=dep_cmd,
+                authorization=auth,
+                auth_frame=frame,
+                lineage_ref=self.lineage.principal,
+                now=now,
+                verify=self.trust.verify,
+            )
+            self._pointers[mod_id] = {
+                'admission_identity': ptr['admission_identity'],
+                'record_ref': _encode_ref(rcpt.entity.reference),
+            }
+            self._save_pointers()
+            return {
+                'module_id': mod_id,
+                'state': rcpt.entity.state,
+                'record_digest': rcpt.entity.reference.digest,
+            }
+
     def revoke_module(self, module_dir_name: str, *, now: int = 30) -> dict:
         with self._lock, self.trust.frame_scope():
             manifest = self.load_manifest(module_dir_name)

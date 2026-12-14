@@ -144,6 +144,35 @@ class GovernedModuleHostTest(unittest.TestCase):
             finally:
                 host2.close()
 
+    def test_deprecation_lifecycle_and_monotonic_guards(self) -> None:
+        with TemporaryDirectory() as tmp:
+            data_dir = Path(tmp) / 'dep_data'
+            mods_root = REPO_ROOT / 'modules'
+            host = GovernedModuleHost(data_dir, mods_root)
+            try:
+                # 1. Unadmitted module cannot be deprecated
+                with self.assertRaisesRegex(PermissionError, 'module-not-admitted:echo-governed-module'):
+                    host.deprecate_module('echo_governed_module', now=20)
+
+                # 2. Admit echo_governed_module then deprecate it (active -> deprecated)
+                host.admit_and_activate('echo_governed_module', now=20)
+                dep_res = host.deprecate_module('echo_governed_module', now=24)
+                self.assertEqual(dep_res['state'], 'deprecated')
+
+                # 3. Deprecated module blocks new dependent admission & direct invocation
+                with self.assertRaisesRegex(PermissionError, 'module-dependency-not-active:echo-governed-module'):
+                    host.admit_and_activate('audit_summary_module', now=26)
+                with self.assertRaisesRegex(ValueError, 'formal-lifecycle-state-blocked'):
+                    host.invoke_module('echo_governed_module', {'message': 'blocked'}, now=26)
+
+                # 4. Monotonic transition deprecated -> revoked succeeds; revoked -> deprecated fails closed
+                rev_res = host.revoke_module('echo_governed_module', now=30)
+                self.assertEqual(rev_res['state'], 'revoked')
+                with self.assertRaises(ValueError):
+                    host.deprecate_module('echo_governed_module', now=32)
+            finally:
+                host.close()
+
 
 if __name__ == '__main__':
     unittest.main()

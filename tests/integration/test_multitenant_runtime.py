@@ -753,6 +753,45 @@ class MultiTenantRuntimeTest(unittest.TestCase):
                     else:
                         self.assertEqual(val, 2)
                 self.assertEqual(len(invoke_digests), 1)
+
+                # 5. Deprecation lifecycle over HTTP (POST-only /deprecate -> list shows deprecated -> blocks invoke -> revoke -> blocks regression)
+                st_get_dep, _ = _http_call(
+                    'GET', f'{base}/v1/tenants/tenant-b/modules/echo_governed_module/deprecate',
+                    headers={'X-Veronica-Tenant-Id': 'tenant-b', 'X-Veronica-Principal-Id': 'p-b1'},
+                )
+                self.assertEqual(st_get_dep, 404)
+
+                st_dep_b, body_dep_b = _signed(
+                    'POST', '/v1/tenants/tenant-b/modules/echo_governed_module/deprecate',
+                    'tenant-b', 'p-b1', {},
+                )
+                self.assertEqual(st_dep_b, 200)
+                self.assertEqual(body_dep_b['state'], 'deprecated')
+
+                st_lb2, lb2 = _signed('GET', '/v1/tenants/tenant-b/modules', 'tenant-b', 'p-b1')
+                self.assertEqual(st_lb2, 200)
+                map_b2 = {m['module_id']: m['state'] for m in lb2['modules']}
+                self.assertEqual(map_b2['echo-governed-module'], 'deprecated')
+
+                st_blk_dep, body_blk_dep = _signed(
+                    'POST', '/v1/tenants/tenant-b/modules/audit_summary_module/invoke',
+                    'tenant-b', 'p-b1', {'entries': ['after-deprecate']},
+                )
+                self.assertEqual(st_blk_dep, 400)
+                self.assertIn('formal-lifecycle-state-blocked', body_blk_dep.get('error', ''))
+
+                st_rev_b, body_rev_b = _signed(
+                    'POST', '/v1/tenants/tenant-b/modules/echo_governed_module/revoke',
+                    'tenant-b', 'p-b1', {},
+                )
+                self.assertEqual(st_rev_b, 200)
+                self.assertEqual(body_rev_b['state'], 'revoked')
+
+                st_reg_b, _ = _signed(
+                    'POST', '/v1/tenants/tenant-b/modules/echo_governed_module/deprecate',
+                    'tenant-b', 'p-b1', {},
+                )
+                self.assertEqual(st_reg_b, 400)
             finally:
                 server.shutdown()
                 server.server_close()

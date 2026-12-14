@@ -134,10 +134,11 @@ class Ed25519SignatureAdapter:
         *,
         extra_signed_headers: Sequence[str] = (),
     ) -> None:
-        key_id = headers.get('X-Veronica-Key-Id')
-        ts_raw = headers.get('X-Veronica-Timestamp')
-        nonce = headers.get('X-Veronica-Nonce')
-        sig_hex = headers.get('X-Veronica-Ed25519-Signature')
+        lower_headers = {k.lower(): v for k, v in headers.items()}
+        key_id = lower_headers.get('x-veronica-key-id')
+        ts_raw = lower_headers.get('x-veronica-timestamp')
+        nonce = lower_headers.get('x-veronica-nonce')
+        sig_hex = lower_headers.get('x-veronica-ed25519-signature')
         if not key_id or not ts_raw or not nonce or not sig_hex:
             raise SignatureVerificationError('ed25519-headers-missing')
         if key_id not in self._public_keys:
@@ -162,7 +163,7 @@ class Ed25519SignatureAdapter:
 
         bound_extra: Dict[str, str] = {}
         for h_name in extra_signed_headers:
-            val = headers.get(h_name)
+            val = lower_headers.get(h_name.lower())
             if not val:
                 raise SignatureVerificationError('ed25519-bound-header-missing')
             bound_extra[h_name] = val

@@ -1,5 +1,8 @@
 # C2/C3当前收口路径
 
+[CT671 关闭 CT670 全部 2 项 P3 与方案 A2 零 P3 封板](../CT671_CLOSE_CT670_P3_AND_A2_ZERO_P3_SEAL.md)
+`accepted`（阶段 AP00/方案 A2→关闭 CT670 全部 2 项 P3 并实现方案 A2 全仓零遗留 P3 封板，非正式 Gate 声明）。在已合入 `main`（`981f31ec`）的 CT670 基础上，为 `src/veronica/adapters/ed25519_boundary.py` 补齐 `verify_request` 内部大小写不敏感头查找（支持独立小写 `dict` 直接调用），并在 `tests/integration/test_a2_live_uvicorn_ed25519.py` 实机 TCP 链路补齐 `deprecate`/`revoke` 及时间戳超窗、篡改 body、篡改绑定头负向断言；裸双版 Python `3.9.6` & `3.13.16` 及隔离 A2 `tools/runtime/.venv` 三环境全绿，独立首审 **`0/0/0`**（全仓零遗留 P3）。
+
 [CT670 真实 `Ed25519SignatureAdapter`、`uvicorn` + `httpx` 实机 TCP 集成验真与 CT669 P3 清零](../CT670_ED25519_AND_LIVE_UVICORN_A2_VERIFY.md)
 `accepted`（阶段 AP00/方案 A2→关闭 CT669 3 项 P3，新增 `Ed25519SignatureAdapter` 并在隔离 A2 `tools/runtime/.venv` 实机运行真实 `uvicorn` + `httpx` + Ed25519 TCP 全链集成测试，非正式 Gate 声明）。在已合入 `main`（`fb9da8db`）的 CT669 基础上关闭 `tools/runtime/setup_a2.py` 全部 3 项 P3，新增实现 `SignatureVerifierPort` 的 `src/veronica/adapters/ed25519_boundary.py`（惰性导入 `cryptography`、支持多 `key_id` 零停机轮换与时间戳/nonce 防重放，零私有对象泄漏），并将 `tests/integration/test_a2_live_uvicorn_ed25519.py` 接入双版 CI；裸双版 Python `3.9.6` & `3.13.16` 零依赖兼容全绿，隔离 A2 `tools/runtime/.venv` 实机 `uvicorn 0.56.0` + `httpx 0.29.0` + `cryptography 51.0.1` Ed25519 TCP 全链 `1.85s` 全绿；独立首审 **P1=0, P2=0, P3=2**。
 

@@ -859,6 +859,18 @@ class MultiTenantRuntimeTest(unittest.TestCase):
                 self.assertTrue(verify_module_audit_snapshot(snap_a1)['verified'])
                 self.assertTrue(verify_module_audit_snapshot(snap_b1)['verified'])
 
+                # 2b. Offline CLI verify-module-audit-snapshot passes on valid file & fails closed on tampered file (CT661)
+                mod_snap_file = Path(tmp) / 'mod_snap_a.json'
+                mod_snap_file.write_text(json.dumps(snap_a1), encoding='utf-8')
+                self.assertEqual(cli_main(['verify-module-audit-snapshot', '--file', str(mod_snap_file)]), 0)
+
+                bad_mod_snap_file = Path(tmp) / 'mod_snap_a_bad.json'
+                bad_copy = json.loads(json.dumps(snap_a1))
+                bad_copy['module_count'] = 99
+                bad_mod_snap_file.write_text(json.dumps(bad_copy), encoding='utf-8')
+                with self.assertRaisesRegex(ValueError, 'module-audit-snapshot-digest-tampered'):
+                    cli_main(['verify-module-audit-snapshot', '--file', str(bad_mod_snap_file)])
+
                 # 3. Offline anti-tamper negative cases
                 def _resign(s: dict) -> dict:
                     b = {k: v for k, v in s.items() if k != 'module_audit_snapshot_digest'}

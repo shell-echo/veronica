@@ -26,6 +26,7 @@ from veronica.target_env_runner import collect_target_env_acceptance_bundle
 from veronica.tenant_runtime import (
     serve_multitenant_http,
     verify_audit_snapshot,
+    verify_module_audit_snapshot,
     verify_multitenant_fault_isolation,
     verify_multitenant_isolation,
     verify_multitenant_secret_rotation,
@@ -202,6 +203,12 @@ def main(argv=None) -> int:
         help='Verify an exported per-work-order tamper-evident audit snapshot JSON file offline',
     )
     p_vas.add_argument('--file', dest='snapshot_file', type=Path, required=True, help='Path to serialized audit snapshot JSON')
+
+    p_vmas = sub.add_parser(
+        'verify-module-audit-snapshot',
+        help='Verify an exported per-tenant governed-module tamper-evident audit snapshot JSON file offline',
+    )
+    p_vmas.add_argument('--file', dest='snapshot_file', type=Path, required=True, help='Path to serialized module audit snapshot JSON')
 
     p_te = sub.add_parser(
         'verify-target-env',
@@ -482,6 +489,12 @@ def main(argv=None) -> int:
     if args.command == 'verify-audit-snapshot':
         snapshot = json.loads(args.snapshot_file.read_text(encoding='utf-8'))
         verification = verify_audit_snapshot(snapshot)
+        print(json.dumps(verification, indent=2, sort_keys=True, ensure_ascii=False))
+        return 0
+
+    if args.command == 'verify-module-audit-snapshot':
+        snapshot = json.loads(args.snapshot_file.read_text(encoding='utf-8'))
+        verification = verify_module_audit_snapshot(snapshot)
         print(json.dumps(verification, indent=2, sort_keys=True, ensure_ascii=False))
         return 0
 

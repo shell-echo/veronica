@@ -54,6 +54,7 @@ PYTHONPATH=src:spec/contract/source_inputs python3 -B -m veronica.cli verify-mod
 
 > 多租户 HTTP 服务同时提供受 `--require-hmac` 与 `X-Veronica-Tenant-Id`/`X-Veronica-Principal-Id` 主体头签名绑定的受治理模块端点（每租户物理隔离 `tenants/<tenant_id>/modules/`，覆盖完整 B08 单调生命周期 `admitted -> active -> deprecated -> revoked`）：
 > - `GET /v1/tenants/<tenant_id>/modules`（只读查询该租户各受治理模块当前 BP02 生命周期状态）
+> - `GET /v1/tenants/<tenant_id>/modules/audit`（导出租户级受治理模块防篡改审计快照，支持 `veronica verify-module-audit-snapshot --file <path>` 离线验真）
 > - `POST /v1/tenants/<tenant_id>/modules/<module_dir>/admit`
 > - `POST /v1/tenants/<tenant_id>/modules/<module_dir>/invoke`
 > - `POST /v1/tenants/<tenant_id>/modules/<module_dir>/deprecate`

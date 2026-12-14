@@ -39,7 +39,7 @@ from veronica.multi_process_topology import (
     _signed_http_json,
     sign_interservice_headers,
 )
-from veronica.tenant_runtime import verify_audit_snapshot
+from veronica.tenant_runtime import verify_audit_snapshot, verify_module_audit_snapshot
 
 
 CONTAINER_STACK_FORMAT = 'veronica-ap00-container-stack-v1'
@@ -586,6 +586,18 @@ def verify_multitenant_container(
 
         _assert_module_list_states('before-sigkill')
 
+        def _capture_module_audit(tag: str) -> dict:
+            st_ma, ma = _signed_mt('GET', '/v1/tenants/tenant-alpha/modules/audit', 'tenant-alpha', 'principal-a1')
+            st_mb, mb = _signed_mt('GET', '/v1/tenants/tenant-beta/modules/audit', 'tenant-beta', 'principal-b1')
+            st_mxt, _ = _signed_mt('GET', '/v1/tenants/tenant-alpha/modules/audit', 'tenant-beta', 'principal-b1')
+            if st_ma != 200 or st_mb != 200 or st_mxt != 403:
+                raise RuntimeError(f'mt-container-module-audit-{tag}-status-failed:{st_ma}:{st_mb}:{st_mxt}')
+            if verify_module_audit_snapshot(ma)['verified'] is not True or verify_module_audit_snapshot(mb)['verified'] is not True:
+                raise RuntimeError(f'mt-container-module-audit-{tag}-verify-failed')
+            return {'alpha': ma, 'beta': mb}
+
+        mod_audit_before = _capture_module_audit('before-sigkill')
+
         # 3. SIGKILL container -> restart -> verify rediscovery, identical digests & 403 guard
         _run_compose(root, proj, env, ['kill', '-s', 'SIGKILL', 'multitenant'], compose_file=compose_file, timeout=30.0, check=True)
         _run_compose(root, proj, env, ['up', '-d', 'multitenant'], compose_file=compose_file, timeout=60.0, check=True)
@@ -619,6 +631,13 @@ def verify_multitenant_container(
         if st_mod_b_sk != 200 or mod_b_sk.get('response_digest') != mod_expected_digest:
             raise RuntimeError(f'mt-container-module-sigkill-beta-failed:{st_mod_b_sk}:{mod_b_sk}')
         _assert_module_list_states('after-sigkill')
+        mod_audit_after = _capture_module_audit('after-sigkill')
+        for t_key in ('alpha', 'beta'):
+            if (
+                mod_audit_after[t_key]['bp02_store_sha256'] != mod_audit_before[t_key]['bp02_store_sha256']
+                or mod_audit_after[t_key]['module_audit_snapshot_digest'] != mod_audit_before[t_key]['module_audit_snapshot_digest']
+            ):
+                raise RuntimeError(f'mt-container-module-audit-sigkill-drift:{t_key}')
 
         # 4. Empirically verify read_only: true rootfs via /tmp probe
         ro_probe = _run_compose(

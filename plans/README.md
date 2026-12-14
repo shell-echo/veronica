@@ -1,7 +1,7 @@
 # 实施切片计划索引
 
 [CT621 全 4 有状态 Owner（`bp01`/`bp03`/`bp02`/`bp04`）独立 `SIGKILL` 恢复、5 容器 CI 与 CT620 P3 清零](CT621_ALL_OWNER_SIGKILL_AND_CONTAINER_CI.md)
-`in_progress`（阶段 AP00→全角色故障注入可靠性实证、容器 CI 与低风险 P3 清零，非正式 Gate 声明）。扩展多进程与 5 容器拓扑至全部 4 个有状态 owner 逐一 `SIGKILL` 独立恢复，新增 GitHub Actions `container-stack` 实跑 CI，并关闭 CT620 全部 2 项 P3。
+`accepted`（阶段 AP00→全角色故障注入可靠性实证、容器 CI 与低风险 P3 清零，非正式 Gate 声明）。扩展多进程与 5 容器拓扑至全部 4 个有状态 owner（`bp01`/`bp03`/`bp02`/`bp04`）逐一 `SIGKILL` 独立恢复，新增 GitHub Actions `container-stack` 实跑 CI，并关闭 CT620 全部 2 项 P3；双版 Python 10/10 全绿，本机 Docker `29.9.2` 全 4 容器 `SIGKILL` + `/tmp` 只读探针实跑通过，独立首审 **P1=0, P2=0, P3=1**（已同步记明闭环）。
 
 [CT620 5 服务只读容器编排实证验证器（`veronica verify-container-stack`）、`.dockerignore` 与 CT619 P3 清零](CT620_CONTAINER_STACK_VERIFIER_AND_P3_CLOSURE.md)
 `accepted`（阶段 AP00→容器化 5 服务物理隔离编排实证与低风险 P3 清零，非正式 Gate 声明）。新增 `.dockerignore`、`src/veronica/container_verifier.py`、`veronica verify-container-stack` CLI 与双版单测并接入 CI，同时关闭 CT619 全部 2 项 P3；双版 Python 10/10 全绿，本机 Docker `29.9.2` 实时 5 容器编排实跑通过（`observation_digest` 与 macOS 宿主逐字节一致），独立首审 **P1=0, P2=0, P3=2**。

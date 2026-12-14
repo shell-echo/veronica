@@ -1,6 +1,6 @@
 # CT621 全 4 有状态 Owner（`bp01`/`bp03`/`bp02`/`bp04`）独立 `SIGKILL` 恢复、5 容器 CI 与 CT620 P3 清零
 
-`in_progress`（阶段 AP00→全角色故障注入可靠性实证、容器 CI 与低风险 P3 清零，非正式 Gate/部署资格/生产批准声明）。承接已合入 `main`（`c37bb3dd`）的 [CT620](CT620_CONTAINER_STACK_VERIFIER_AND_P3_CLOSURE.md)，将多进程拓扑（`multi_process_topology.py`）与 5 容器编排验证器（`container_verifier.py`）的硬杀恢复覆盖从单一 `bp01` 扩展至全部 **4 个有状态 owner（`bp01` 2 库、`bp03` 8 库、`bp02` 1 库、`bp04` 6 库）** 逐一独立 `SIGKILL` + 其余 4 角色存活校验 + 单角色独立重启全 8 靶幂等重放，在 GitHub Actions 增加实时 5 容器编排验证任务，并一次性关闭 CT620 全部 2 项 P3。
+`accepted`（阶段 AP00→全角色故障注入可靠性实证、容器 CI 与低风险 P3 清零，非正式 Gate/部署资格/生产批准声明）。承接已合入 `main`（`c37bb3dd`）的 [CT620](CT620_CONTAINER_STACK_VERIFIER_AND_P3_CLOSURE.md)，将多进程拓扑（`multi_process_topology.py`）与 5 容器编排验证器（`container_verifier.py`）的硬杀恢复覆盖从单一 `bp01` 扩展至全部 **4 个有状态 owner（`bp01` 2 库、`bp03` 8 库、`bp02` 1 库、`bp04` 6 库）** 逐一独立 `SIGKILL` + 其余 4 角色存活校验 + 单角色独立重启全 8 靶幂等重放，在 GitHub Actions 增加实时 5 容器编排验证任务，并一次性关闭 CT620 全部 2 项 P3。
 
 ## 范围与权威
 
@@ -39,9 +39,14 @@
 
 ## 验证结果与独立审查
 
-- 待执行。
+- **CPython `3.9.6`**（`python3 -B`）：`tests.integration.test_multiprocess_topology` + `tests.integration.test_container_verifier` + `tests.integration.test_target_env_runner` + `tests.integration.test_first_loop_8_targets` **10/10 OK**（`stateful_roles_sigkill_recovery_verified = ['bp01', 'bp03', 'bp02', 'bp04']`），`git diff --check` 退出码 `0`。
+- **CPython `3.13.16`**（`mise exec python@3.13.16 -- python3 -B`）：上述全套 **10/10 OK**。
+- **本机 Docker `29.9.2` 实时 5 容器编排实跑**（`veronica verify-container-stack`，耗时 `28s`）：
+  - `mode = 'live_5_containers'`、`verified = true`、`stateful_containers_sigkill_recovery_verified = ['bp01', 'bp03', 'bp02', 'bp04']`、`gateway_read_only_rootfs_verified = true`（实测写 `/tmp/ro_probe.txt` 触发 `Read-only file system`）；
+  - Linux 容器内 `observation_digest = sha256:8839bd607a46ec59b20aefc058cd0011a9d06faace5aef34f71bc9595e82efa4` 与 macOS 宿主逐字节一致；`container_stack_digest = sha256:2c23bd5ac842be487aee4e9beb1a3370c90bda283bcd5283932adf42bcbba210`；5 项诚实负向成熟度标志全部为 `false`。
+- **独立只读审查**（精确候选提交 `d8cd0da1efaf554580e511d04c42178b6f53aed8`）：**通过（P1=0, P2=0, P3=1）**；AST 零测试导入与零未锁第三方依赖全绿；唯一 P3（说明 `tests/integration/test_container_verifier.py` 仅覆盖 `--contracts-only` 静态模式故无需改动）已在下方偏差项同步记明。
 
 ## 偏差与剩余风险
 
-- **偏差**：无。
-- **剩余风险**：本切片扩展全 4 有状态 owner 独立 `SIGKILL` 恢复实证、接入 5 容器 CI 并清零 CT620 P3，不构成正式 Gate、部署资格或生产批准；8,600 原父仍为 `open`，49 项 r36 新要求仍为 `not_executed`。
+- **偏差**：`tests/integration/test_container_verifier.py` 覆盖无 Docker 依赖的 `--contracts-only` 静态契约与防篡改守卫，本次全 4 角色 `SIGKILL` 与 `/tmp` 只读探针属于实时容器路径（已由本机 Docker `29.9.2` 实跑及新增 `container-stack` CI 覆盖），故无需修改该单测文件（已回填关闭复审 P3-1）。
+- **剩余风险**：本切片扩展全 4 有状态 owner 独立 `SIGKILL` 恢复实证、接入 5 容器 CI 并清零 CT620 P3，不构成正式 `ContractArtifactGate`、`ApplicationDependencyLockGate`、`PlatformIntegrationGate`、`DeploymentQualificationGate` 或 `ProductionApproval`；8,600 原父仍为 `open`，49 项 r36 新要求仍为 `not_executed`。

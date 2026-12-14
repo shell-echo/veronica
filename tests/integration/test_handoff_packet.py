@@ -215,6 +215,19 @@ class TestHandoffPacket(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, 'handoff-target-env-report-deterministic-digest-tampered'):
             build_handoff_packet(REPO_ROOT, target_env_report=te_tampered)
 
+        # Non-64-hex observation_digest rejected even with recomputed digests (CT624 P3-2)
+        cs_bad_obs = _make_valid_container_stack_report('sha256:not-64-hex', contracts['contract_digests'])
+        with self.assertRaisesRegex(ValueError, 'handoff-container-report-observation-digest-invalid'):
+            build_handoff_packet(REPO_ROOT, container_stack_report=cs_bad_obs)
+
+        # Forged original_parents_open in attached report rejected (CT624 P3-2)
+        cs_forged_open = _make_valid_container_stack_report(obs_digest, contracts['contract_digests'])
+        cs_forged_open['maturity']['original_parents_open'] = 0
+        cs_forged_body = {k: v for k, v in cs_forged_open.items() if k != 'container_stack_digest'}
+        cs_forged_open['container_stack_digest'] = _canonical_digest(cs_forged_body)
+        with self.assertRaisesRegex(ValueError, 'handoff-container-report-maturity-invalid'):
+            build_handoff_packet(REPO_ROOT, container_stack_report=cs_forged_open)
+
     def test_tamper_drift_and_supply_chain_guards_fail_closed(self) -> None:
         packet = build_handoff_packet(REPO_ROOT)
 
@@ -237,11 +250,18 @@ class TestHandoffPacket(unittest.TestCase):
             with self.assertRaisesRegex(ValueError, 'handoff-baseline-manifest-digest-drift'):
                 build_handoff_packet(REPO_ROOT)
 
-        # 4. Section-scoped [project] dependencies check blocks spoofing from another TOML section (CT623 P3-2)
+        # 4. Section-scoped [project] dependencies check blocks spoofing from another TOML section or [[array]] table (CT623 P3-2 / CT624 P3-1)
         with tempfile.TemporaryDirectory() as tmp:
             root = Path(tmp)
             (root / 'pyproject.toml').write_text(
                 '[tool.fake]\ndependencies = []\n\n[project]\ndependencies = ["requests>=2.0"]\n',
+                encoding='utf-8',
+            )
+            with self.assertRaisesRegex(ValueError, 'handoff-pyproject-unlocked-dependencies'):
+                _audit_pyproject_zero_runtime_deps(root)
+
+            (root / 'pyproject.toml').write_text(
+                '[project]\nname = "x"\n\n[[tool.items]]\ndependencies = []\n',
                 encoding='utf-8',
             )
             with self.assertRaisesRegex(ValueError, 'handoff-pyproject-unlocked-dependencies'):

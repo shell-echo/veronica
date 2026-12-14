@@ -1,5 +1,8 @@
 # 实施切片计划索引
 
+[CT625 跨 OS 实跑移交证据链全链路实证（macOS + Docker 5 容器）、CI 端到端闭环与 CT624 P3 清零](CT625_LIVE_HANDOFF_CHAIN_CI_AND_P3_CLOSURE.md)
+`in_progress`（阶段 D/AP00→跨 OS 实跑移交包端到端实证、CI 闭环与低风险 P3 清零，非正式 Gate 声明）。关闭 CT624 全部 2 项 P3，将 `verify-target-env` + `verify-container-stack` + `build-handoff-packet` + `--verify-file` 全链路接入 CI 并在本机 macOS + Docker 5 容器实跑验真。
+
 [CT624 移交证据包实跑证据链绑定（`--target-env-report`/`--container-stack-report` 跨 OS 摘要防伪对账）与 CT623 P3 全量清零](CT624_HANDOFF_EVIDENCE_BINDING_AND_P3_CLOSURE.md)
 `accepted`（阶段 D/AP00→正式 Gate 移交证据包实跑证据密码学链式绑定与 CT623 P3 全量清零，非正式 Gate 声明）。为 `handoff_packet.py` 与 `veronica build-handoff-packet` 增加实跑报告防伪复算、容器 `contract_digests` 零漂移校验与跨 OS `observation_digest` 对账，并关闭 CT623 全部 3 项 P3；双版 Python 7/7 全绿，独立首审 **P1=0, P2=0, P3=2**。
 

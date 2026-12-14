@@ -1,5 +1,8 @@
 # C2/C3当前收口路径
 
+[CT628 5 进程拓扑 16 并发签名爆发压测、`veronica verify-secret-rotation` CLI 与 CT627 P3 清零](../CT628_MULTIPROCESS_16THREAD_BURST_AND_ROTATION_CLI.md)
+`accepted`（阶段 AP00→多进程拓扑高并发可靠性实证、零停机轮换 CLI 与低风险 P3 清零，非正式 Gate 声明）。在已合入 `main`（`1afa4c4c`）的 CT627 基础上关闭 CT627 全部 2 项 P3（`container_verifier.py` 清理宿主 `VERONICA_INTERSERVICE_PREVIOUS_SECRET` 并同步全 5 容器 docstring、`DEPLOYMENT_PROTOTYPE.md` 同步全 5/5 容器注释）；新增 `veronica verify-secret-rotation` CLI，并新增 `verify_multiprocess_concurrent_burst` 在 5 进程物理分库拓扑上实证 16 线程 `Barrier` 并发签名 HTTP 爆发（16/16 HTTP `200`、零 `500`/连接重置、16 路收敛同一 `observation_digest`、17 库隔离与 5 进程 `SIGTERM` 退出码 `0`）；双版 Python 10/10 全绿，独立首审 **P1=0, P2=0, P3=2**。
+
 [CT627 5 进程实时零停机密钥滚动轮换实证、全 5/5 容器 `SIGKILL` 恢复与 CT626 P3 清零](../CT627_LIVE_SECRET_ROTATION_AND_5_CONTAINER_SIGKILL.md)
 `accepted`（阶段 AP00→跨进程零停机密钥滚动轮换端到端实证、全 5/5 容器故障恢复与低风险 P3 清零，非正式 Gate 声明）。在已合入 `main`（`09de2e76`）的 CT626 基础上关闭 CT626 全部 2 项 P3（`verify_multiprocess_topology` 清理宿主 `VERONICA_INTERSERVICE_PREVIOUS_SECRET` 环境变量、`DEPLOYMENT_PROTOTYPE.md` 明确先 4 后端后 `gateway` 的滚动重启顺序）；新增 `verify_live_secret_rotation_multiprocess` 实测 5 进程完整 4 阶段零停机密钥滚动轮换与旧密钥吊销 `401`；并将 `container_verifier.py` 实时 5 容器硬杀恢复扩展覆盖 `gateway` 容器（全 5/5 容器 `bp01`/`bp03`/`bp02`/`bp04`/`gateway` 实跑全绿，耗时 `31s`）；双版 Python 9/9 全绿，独立首审 **P1=0, P2=0, P3=2**。
 

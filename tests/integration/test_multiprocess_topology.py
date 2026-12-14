@@ -21,6 +21,7 @@ from veronica.multi_process_topology import (
     _signed_http_json,
     sign_interservice_headers,
     verify_live_secret_rotation_multiprocess,
+    verify_multiprocess_concurrent_burst,
     verify_multiprocess_topology,
 )
 from veronica.http_server import _VeronicaThreadingHTTPServer
@@ -74,7 +75,15 @@ class MultiprocessOwnerTopologyTest(unittest.TestCase):
     def test_live_five_process_zero_downtime_secret_rotation(self):
         with TemporaryDirectory() as tmp:
             rot_dir = Path(tmp) / 'rot_data'
-            report = verify_live_secret_rotation_multiprocess(rot_dir, python_executable=sys.executable)
+            out_json = Path(tmp) / 'rot_report.json'
+            rc = cli_main([
+                'verify-secret-rotation',
+                '--data-dir', str(rot_dir),
+                '--python', sys.executable,
+                '--output', str(out_json),
+            ])
+            self.assertEqual(rc, 0)
+            report = json.loads(out_json.read_text(encoding='utf-8'))
             self.assertTrue(report['verified'])
             self.assertEqual(
                 report['phases_verified'],
@@ -86,6 +95,26 @@ class MultiprocessOwnerTopologyTest(unittest.TestCase):
                 ],
             )
             self.assertTrue(report['observation_digest'].startswith('sha256:'))
+            for flag in (
+                'formal_contract_gate_passed',
+                'application_dependency_lock_passed',
+                'platform_integration_gate_passed',
+                'deployment_qualified',
+                'production_approved',
+            ):
+                self.assertFalse(report['maturity'][flag])
+
+    def test_five_process_16_thread_signed_http_burst(self):
+        with TemporaryDirectory() as tmp:
+            burst_dir = Path(tmp) / 'burst_data'
+            report = verify_multiprocess_concurrent_burst(
+                burst_dir, concurrency=16, python_executable=sys.executable,
+            )
+            self.assertTrue(report['verified'])
+            self.assertEqual(report['concurrency'], 16)
+            self.assertEqual(report['responses_200'], 16)
+            self.assertEqual(report['unique_observation_digests'], 1)
+            self.assertEqual(report['per_role_sqlite_counts'], EXPECTED_STORE_COUNTS)
             for flag in (
                 'formal_contract_gate_passed',
                 'application_dependency_lock_passed',

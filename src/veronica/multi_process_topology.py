@@ -1953,3 +1953,120 @@ def verify_live_secret_rotation_multiprocess(
             'production_approved': PRODUCTION_APPROVED,
         },
     }
+
+
+def verify_multiprocess_concurrent_burst(
+    data_dir: Path,
+    *,
+    concurrency: int = 16,
+    python_executable: Optional[str] = None,
+) -> dict:
+    """Launch 5 processes and fire a synchronized N-thread signed HTTP burst against gateway."""
+    if type(concurrency) is not int or concurrency < 2 or concurrency > 64:
+        raise ValueError('invalid-burst-concurrency')
+    root_data = Path(data_dir).resolve()
+    if root_data.exists() and any(root_data.iterdir()):
+        raise ValueError('multiprocess-data-dir-not-empty')
+    root_data.mkdir(parents=True, exist_ok=True)
+
+    py = python_executable or sys.executable
+    secret = secrets.token_hex(24)
+    repo_root = Path(__file__).resolve().parents[2]
+    env = os.environ.copy()
+    env['PYTHONPATH'] = os.pathsep.join([
+        str((repo_root / 'src').resolve()),
+        str((repo_root / 'spec/contract/source_inputs').resolve()),
+    ])
+    env['PYTHONDONTWRITEBYTECODE'] = '1'
+    env[SECRET_ENV_VAR] = secret
+    env.pop(PREVIOUS_SECRET_ENV_VAR, None)
+
+    ports = {role: _find_free_port() for role in ('bp03', 'bp02', 'bp01', 'bp04', 'gateway')}
+    urls = {role: f'http://127.0.0.1:{ports[role]}' for role in ports}
+    peers_json = json.dumps({r: urls[r] for r in ('bp03', 'bp02', 'bp01', 'bp04')}, sort_keys=True)
+    procs: Dict[str, subprocess.Popen] = {}
+
+    def _spawn(role: str) -> subprocess.Popen:
+        cmd = [
+            py, '-B', '-m', 'veronica.cli', 'serve-role',
+            '--role', role, '--host', '127.0.0.1', '--port', str(ports[role]),
+        ]
+        if role == 'gateway':
+            cmd.extend(['--peers-json', peers_json])
+        else:
+            cmd.extend(['--data-dir', str(root_data)])
+        return subprocess.Popen(cmd, env=env, stdout=subprocess.PIPE, stderr=subprocess.PIPE)
+
+    try:
+        for role in ('bp03', 'bp02', 'bp01', 'bp04', 'gateway'):
+            procs[role] = _spawn(role)
+        for role in ('bp03', 'bp02', 'bp01', 'bp04', 'gateway'):
+            _wait_role_health(urls[role], procs[role], role)
+
+        barrier = threading.Barrier(concurrency)
+        outcomes: list = [None] * concurrency
+        errors: list = []
+        err_lock = threading.Lock()
+
+        def _worker(idx: int) -> None:
+            try:
+                barrier.wait(timeout=15.0)
+                st, body = _signed_http_json(
+                    secret, 'POST', urls['gateway'], '/v1/topology/run', {'verify_negative_guards': False},
+                )
+                outcomes[idx] = (st, body)
+            except Exception as exc:
+                with err_lock:
+                    errors.append(f'worker-{idx}:{type(exc).__name__}:{exc}')
+
+        threads = [threading.Thread(target=_worker, args=(i,)) for i in range(concurrency)]
+        for t in threads:
+            t.start()
+        for t in threads:
+            t.join(timeout=90.0)
+
+        if errors:
+            raise RuntimeError(f'multiprocess-burst-errors:{errors}')
+        if any(item is None for item in outcomes):
+            raise RuntimeError('multiprocess-burst-incomplete')
+        statuses = [st for st, _ in outcomes]
+        if any(st != 200 for st in statuses):
+            raise RuntimeError(f'multiprocess-burst-non-200:{statuses}')
+        digests = {body['observation']['observation_digest'] for _, body in outcomes}
+        if len(digests) != 1:
+            raise RuntimeError(f'multiprocess-burst-digest-divergence:{digests}')
+        obs_digest = next(iter(digests))
+
+        actual_counts = {
+            role: (
+                0 if not (root_data / role).exists() else len(list((root_data / role).glob('*.sqlite')))
+            )
+            for role in ('bp03', 'bp01', 'bp02', 'bp04', 'gateway')
+        }
+        if actual_counts != EXPECTED_STORE_COUNTS or (root_data / 'gateway').exists():
+            raise RuntimeError(f'multiprocess-burst-store-isolation-mismatch:{actual_counts}')
+
+        exit_codes = {role: _stop_proc(proc, sig=signal.SIGTERM) for role, proc in procs.items()}
+        procs.clear()
+        if any(code != 0 for code in exit_codes.values()):
+            raise RuntimeError(f'multiprocess-burst-unclean-sigterm:{exit_codes}')
+    finally:
+        for proc in procs.values():
+            _stop_proc(proc, sig=signal.SIGTERM)
+
+    return {
+        'format': 'veronica-ap00-multiprocess-burst-v1',
+        'verified': True,
+        'concurrency': concurrency,
+        'responses_200': len(statuses),
+        'unique_observation_digests': 1,
+        'observation_digest': obs_digest,
+        'per_role_sqlite_counts': actual_counts,
+        'maturity': {
+            'formal_contract_gate_passed': FORMAL_CONTRACT_GATE_PASSED,
+            'application_dependency_lock_passed': APPLICATION_DEPENDENCY_LOCK_PASSED,
+            'platform_integration_gate_passed': PLATFORM_INTEGRATION_GATE_PASSED,
+            'deployment_qualified': False,
+            'production_approved': PRODUCTION_APPROVED,
+        },
+    }

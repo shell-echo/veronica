@@ -14,7 +14,11 @@ from veronica.first_loop_runtime import FirstLoopPlatformRuntime
 from veronica.gate_preflight_cli import run_gate_preflight_report
 from veronica.handoff_packet import build_handoff_packet, verify_handoff_packet
 from veronica.http_server import serve_http
-from veronica.multi_process_topology import serve_role, verify_multiprocess_topology
+from veronica.multi_process_topology import (
+    serve_role,
+    verify_live_secret_rotation_multiprocess,
+    verify_multiprocess_topology,
+)
 from veronica.reproducible_check import verify_reproducible_without_git
 from veronica.target_env_runner import collect_target_env_acceptance_bundle
 
@@ -129,6 +133,14 @@ def main(argv=None) -> int:
     p_mp.add_argument('--data-dir', type=Path, required=True, help='Empty directory for per-role SQLite stores')
     p_mp.add_argument('--python', dest='python_executable', default=None, help='Optional Python interpreter')
     p_mp.add_argument('--output', type=Path, default=None, help='Optional JSON report output path')
+
+    p_rot = sub.add_parser(
+        'verify-secret-rotation',
+        help='Verify 4-phase zero-downtime HMAC secret rotation and old-secret revocation across 5 live processes',
+    )
+    p_rot.add_argument('--data-dir', type=Path, required=True, help='Empty directory for per-role SQLite stores')
+    p_rot.add_argument('--python', dest='python_executable', default=None, help='Optional Python interpreter')
+    p_rot.add_argument('--output', type=Path, default=None, help='Optional JSON report output path')
 
     p_te = sub.add_parser(
         'verify-target-env',
@@ -288,6 +300,15 @@ def main(argv=None) -> int:
 
     if args.command == 'verify-multiprocess':
         report = verify_multiprocess_topology(args.data_dir, python_executable=args.python_executable)
+        encoded = json.dumps(report, indent=2, sort_keys=True, ensure_ascii=False)
+        if args.output is not None:
+            args.output.parent.mkdir(parents=True, exist_ok=True)
+            args.output.write_text(encoded + '\n', encoding='utf-8')
+        print(encoded)
+        return 0
+
+    if args.command == 'verify-secret-rotation':
+        report = verify_live_secret_rotation_multiprocess(args.data_dir, python_executable=args.python_executable)
         encoded = json.dumps(report, indent=2, sort_keys=True, ensure_ascii=False)
         if args.output is not None:
             args.output.parent.mkdir(parents=True, exist_ok=True)

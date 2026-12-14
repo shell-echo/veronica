@@ -159,3 +159,17 @@ PYTHONPATH=src python3 -B -m veronica.cli run-agent-demo \
 PYTHONPATH=src python3 -B -m veronica.cli verify-agent-audit-snapshot \
   --file /tmp/veronica-agent-demo/agent_audit.json
 ```
+
+## 9. 零外部依赖 Go 第二语言独立 Kernel Witness（CT681–CT683）
+
+[tools/witness_go/](../tools/witness_go/) 仅依赖 Go 标准库（`go.mod` 零 `require`），可脱离 Python 独立离线复算并验真全部 5 类 Veronica 防篡改契约（工单 17 库审计、模块 B08 审计、Agent 3 库审计、C7 & 依赖锁审签提交包、三报告移交包），并已接入 CI `go-witness` job：
+
+```bash
+cd tools/witness_go
+go test -v ./...
+go run . verify-agent-audit /path/to/agent_audit.json
+go run . verify-module-audit /path/to/module_audit.json
+go run . verify-workorder-audit /path/to/workorder_audit.json
+go run . verify-handoff-packet /path/to/handoff_packet.json
+go run . verify-gate-submission /path/to/veronica_c7_and_lock_gate_submission.json
+```

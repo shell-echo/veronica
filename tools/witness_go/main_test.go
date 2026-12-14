@@ -262,6 +262,41 @@ func TestVerifyHandoffPacketAndGateSubmissionNegatives(t *testing.T) {
 	if _, err := verifyGateSubmissionBundle(sub); err == nil || !strings.Contains(err.Error(), "submission-bundle-unlocked-runtime-deps") {
 		t.Fatalf("expected unlocked runtime dep rejection, got: %v", err)
 	}
+
+	// Embedded A2 Docker report digest tamper must fail closed (CT682 P3-3).
+	subBody["dependency_lock_baseline"].(map[string]any)["runtime_dependency_count"] = json.Number("0")
+	a2Tampered := map[string]any{
+		"verified":                     true,
+		"platform":                     "linux/arm64",
+		"readonly_rootfs_verified":     true,
+		"ed25519_auth_verified":        true,
+		"body_limit_413_verified":      true,
+		"sigkill_recovery_verified":    true,
+		"audit_snapshot_digest":        sha,
+		"module_audit_snapshot_digest": sha,
+		"a2_docker_report_digest":      "sha256:" + strings.Repeat("f", 64),
+	}
+	subBody["external_a2_docker_evidence"] = a2Tampered
+	subBody["signoff_checklist"].(map[string]any)["application_dependency_lock_gate"].(map[string]any)["external_a2_docker_attached"] = true
+	a2SubDig, _ := canonicalDigest(subBody)
+	a2Sub := map[string]any{"submission_bundle_digest": a2SubDig}
+	for k, v := range subBody {
+		a2Sub[k] = v
+	}
+	if _, err := verifyGateSubmissionBundle(a2Sub); err == nil || !strings.Contains(err.Error(), "submission-bundle-a2-docker-digest-tampered") {
+		t.Fatalf("expected embedded A2 docker tamper rejection, got: %v", err)
+	}
+
+	// Checklist attachment-flag mismatch must fail closed even with valid outer digest (CT682 P3-3).
+	subBody["external_a2_docker_evidence"] = nil
+	mismatchDig, _ := canonicalDigest(subBody)
+	mismatchSub := map[string]any{"submission_bundle_digest": mismatchDig}
+	for k, v := range subBody {
+		mismatchSub[k] = v
+	}
+	if _, err := verifyGateSubmissionBundle(mismatchSub); err == nil || !strings.Contains(err.Error(), "submission-bundle-adl-checklist-violation") {
+		t.Fatalf("expected checklist attachment mismatch rejection, got: %v", err)
+	}
 }
 
 func TestSymlinkRejectedByCLI(t *testing.T) {

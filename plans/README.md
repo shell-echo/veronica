@@ -1,5 +1,8 @@
 # 实施切片计划索引
 
+[CT683 方向 3 零 P3 封板：关闭 CT682 剩余 2 项 P3 与 Go Witness 运维手册同步](CT683_DIRECTION3_GO_WITNESS_ZERO_P3_SEAL.md)
+`in_progress`（阶段 AP00/方向 3→关闭 CT682 剩余 2 项低风险 P3，同步 `docs/DEPLOYMENT_PROTOTYPE.md` 并完成方向 1/2/3 全仓零 P3 封板，非正式 Gate 声明）。
+
 [CT682 方向 3 第二片：Go 第二语言独立 Witness 扩展覆盖 C7 审签提交包与三报告移交包（跨 OS + 跨语言复验新加坡 Linux `arm64` 实机证据）](CT682_GO_WITNESS_GATE_SUBMISSION_AND_HANDOFF.md)
 `accepted`（阶段 AP00/方向 3→扩展零外部依赖 `tools/witness_go/` 新增 `verify-gate-submission` 与 `verify-handoff-packet` 子命令，跨语言复验 Python 生成的审签提交包、移交包及新加坡 Linux `arm64` 实机证据，非正式 Gate 声明）。Go **5/5 PASS** + 双版 Python 跨语言 **2/2 OK**，独立 Go 二进制离线跨 OS 复验新加坡 Linux `arm64` 实机移交包与 C7 审签包全部 `verified: true`，独立首审 **P1=0, P2=0, P3=3**（P3-1 已修正，P3-2/P3-3 转入 CT683 方向 3 零 P3 封板清零）。
 

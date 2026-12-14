@@ -1,5 +1,8 @@
 # C2/C3当前收口路径
 
+[CT658 受治理模块 `deprecated` 生命周期阶段与优雅下线支持（`POST /v1/tenants/<t>/modules/<m>/deprecate`）](../CT658_GOVERNED_MODULE_DEPRECATION_LIFECYCLE.md)
+`accepted`（阶段 AP00/Modules→补齐真实 B08 `FormalAdmissionStore` `active -> deprecated -> revoked` 全单调生命周期阶段，非正式 Gate 声明）。在已合入 `main`（`e002bce6`）的 CT657 基础上新增 `GovernedModuleHost.deprecate_module`（强校验 `current.module_ref == _module_ref` 防指针篡改、在 `FormalAdmissionStore` 提交 `target_state='deprecated'` 并原子落盘指针）与仅限 `POST` 且受 `--require-hmac` + 主体头签名绑定的 `POST /v1/tenants/<tenant_id>/modules/<module_dir>/deprecate` 端点；实证 `unadmitted -> active -> deprecated -> revoked` 全单调状态机、`deprecated` 阻断新依赖准入（`403`）与直接/级联调用（`400`）、允许有序迁移至 `revoked` 并阻断 `revoked -> deprecated` 逆向回退；双版 Python 17/17 全绿，独立首审 **`0/0/0`**（全仓零遗留 P3）。
+
 [CT657 实机 Docker 多租户容器 `GET /v1/tenants/<t>/modules` 状态核验、部署手册对齐与五层全链复验](../CT657_DOCKER_MODULE_LIST_VERIFY_AND_DOCS.md)
 `accepted`（阶段 D/AP00/Modules→实机只读 Docker 多租户容器验真器接入受治理模块只读状态列表端点核验与部署手册对齐，非正式 Gate 声明）。在已合入 `main`（`089f3355`）的 CT656 基础上于 `src/veronica/container_verifier.py` `verify_multitenant_container` 接入 `_assert_module_list_states`，实证真实只读 Docker 容器内 `SIGKILL` 硬杀前后 `GET /v1/tenants/tenant-alpha/modules`（`revoked`/`active`）、`GET /v1/tenants/tenant-beta/modules`（`active`/`active`）与跨租户 `403` 隔离保持一致，同步 `docs/DEPLOYMENT_PROTOTYPE.md`；双版 Python 11/11 与本机 macOS + Docker 一键 `veronica run-full-handoff` 五层三报告全链（`61s`，`handoff_packet_digest = sha256:14dd6a5f...`）全绿，独立首审 **`0/0/0`**（全仓零遗留 P3）。
 

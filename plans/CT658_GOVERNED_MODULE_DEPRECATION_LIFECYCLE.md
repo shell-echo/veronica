@@ -1,6 +1,6 @@
 # CT658 受治理模块 `deprecated` 生命周期阶段与优雅下线支持（`POST /v1/tenants/<t>/modules/<m>/deprecate`）
 
-`in_progress`（阶段 AP00/Modules→补齐真实 B08 `FormalAdmissionStore` 完整单调状态机 `admitted -> active -> deprecated -> revoked`，非正式 ModuleAdmissionGate、ContractArtifactGate、PlatformIntegrationGate 或生产批准声明）。承接已合入 `main`（`e002bce6`）的 [CT657](CT657_DOCKER_MODULE_LIST_VERIFY_AND_DOCS.md)，新增 `GovernedModuleHost.deprecate_module` 与多租户 HTTP 端点 `POST /v1/tenants/<tenant_id>/modules/<module_dir>/deprecate`，实证完整单调生命周期与阻断回退不变量。
+`accepted`（阶段 AP00/Modules→补齐真实 B08 `FormalAdmissionStore` 完整单调状态机 `admitted -> active -> deprecated -> revoked`，非正式 ModuleAdmissionGate、ContractArtifactGate、PlatformIntegrationGate 或生产批准声明）。承接已合入 `main`（`e002bce6`）的 [CT657](CT657_DOCKER_MODULE_LIST_VERIFY_AND_DOCS.md)，新增 `GovernedModuleHost.deprecate_module` 与多租户 HTTP 端点 `POST /v1/tenants/<tenant_id>/modules/<module_dir>/deprecate`，实证完整单调生命周期与阻断回退不变量。
 
 ## 范围与权威
 
@@ -34,7 +34,9 @@
 
 ## 验证结果与独立审查
 
-- 待执行。
+- **Python 3.9.6**：`tests.integration.test_module_host` + `test_multitenant_runtime` + `test_first_loop_8_targets` — **17/17 OK**（`6.210s`），`git diff --check` 通过。
+- **Python 3.13.16**：同三套测试 **17/17 OK**（`6.336s`）。
+- **独立只读审查**（候选提交 `e1930cf34cdc38afde10c56278b9dd0cc844c8cc`，基线 `e002bce65acbae535d2a3f80790505c34aaa206f`）：**`P1: 0, P2: 0, P3: 0`**（APPROVE，全仓零遗留 P3）。
 
 ## 偏差与剩余风险
 

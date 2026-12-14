@@ -1,7 +1,7 @@
 # 实施切片计划索引
 
 [CT658 受治理模块 `deprecated` 生命周期阶段与优雅下线支持（`POST /v1/tenants/<t>/modules/<m>/deprecate`）](CT658_GOVERNED_MODULE_DEPRECATION_LIFECYCLE.md)
-`in_progress`（阶段 AP00/Modules→补齐真实 B08 `FormalAdmissionStore` `active -> deprecated -> revoked` 全单调生命周期阶段，非正式 Gate 声明）。新增 `GovernedModuleHost.deprecate_module` 与 `POST /v1/tenants/<t>/modules/<m>/deprecate`，实证 `deprecated` 阻断新依赖准入与调用、允许迁移至 `revoked` 并阻断逆向回退。
+`accepted`（阶段 AP00/Modules→补齐真实 B08 `FormalAdmissionStore` `active -> deprecated -> revoked` 全单调生命周期阶段，非正式 Gate 声明）。新增 `GovernedModuleHost.deprecate_module` 与 `POST /v1/tenants/<t>/modules/<m>/deprecate`，实证 `deprecated` 阻断新依赖准入与调用、允许迁移至 `revoked` 并阻断逆向回退；双版 Python 17/17 全绿，独立首审 **`0/0/0`**（全仓零遗留 P3）。
 
 [CT657 实机 Docker 多租户容器 `GET /v1/tenants/<t>/modules` 状态核验、部署手册对齐与五层全链复验](CT657_DOCKER_MODULE_LIST_VERIFY_AND_DOCS.md)
 `accepted`（阶段 D/AP00/Modules→实机只读 Docker 多租户容器验真器接入受治理模块只读状态列表端点核验与部署手册对齐，非正式 Gate 声明）。在 `verify_multitenant_container` 接入 `GET /v1/tenants/<t>/modules` `SIGKILL` 前后状态与跨租户 `403` 校验，同步部署手册并实跑双版 Python 11/11 与本机一键五层全链（`61s`）全绿，独立首审 **`0/0/0`**（全仓零遗留 P3）。

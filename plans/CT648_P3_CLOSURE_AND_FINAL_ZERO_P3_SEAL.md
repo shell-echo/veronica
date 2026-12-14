@@ -1,6 +1,6 @@
 # CT648 CT647 P3-1 清零、全 11 套双版全量回归与一键移交链最终零 P3 封板
 
-`in_progress`（阶段 D/AP00→低风险 P3 全量清零、双版全量回归与实机一键移交链最终封板，非正式 Gate/冻结/生产批准声明）。承接已合入 `main`（`40830697`）的 [CT647](CT647_DOCKER_MULTITENANT_ROTATION_AND_P3_CLOSURE.md)，关闭 CT647 唯一 1 项低风险 P3-1，执行全部 **11 套 `tests/integration/test_*.py`** + **5 套 C4/C5/C6 核心零依赖单测** 双版全量回归以及本机 macOS + Docker `29.9.2` 一键 `veronica run-full-handoff` 最终实跑复验，达成全仓零遗留 P3 移交就绪封板。
+`accepted`（阶段 D/AP00→低风险 P3 全量清零、双版全量回归与实机一键移交链最终封板，非正式 Gate/冻结/生产批准声明）。承接已合入 `main`（`40830697`）的 [CT647](CT647_DOCKER_MULTITENANT_ROTATION_AND_P3_CLOSURE.md)，关闭 CT647 唯一 1 项低风险 P3-1，执行全部 **11 套 `tests/integration/test_*.py`** + **5 套 C4/C5/C6 核心零依赖单测** 双版全量回归以及本机 macOS + Docker `29.9.2` 一键 `veronica run-full-handoff` 最终实跑复验，达成全仓零遗留 P3 移交就绪封板。
 
 ## 范围与权威
 
@@ -30,7 +30,15 @@
 
 ## 验证结果与独立审查
 
-- 待执行。
+- **双版全量回归（CPython `3.9.6` 与 `3.13.16` 跨版本摘要逐字节一致）**：
+  - 5 套 C4/C5/C6 核心零依赖单测：CPython `3.9.6` **19/19 OK**（`22.558s`）、CPython `3.13.16` **19/19 OK**（`24.405s`）；
+  - 全部 11 套 `tests/integration/test_*.py`（含 AST 零测试导入守卫）：CPython `3.9.6` **42/42 OK**（`64.969s`）、CPython `3.13.16` **42/42 OK**（`62.081s`）；
+  - 跨版本一致摘要：`manifest_digest = sha256:01862c49...`（457 文件）、`source_tree_digest = sha256:0e56522c...`、`observation_digest = sha256:8839bd60...`。
+- **本机真实 macOS + Docker `29.9.2` 一键实跑 `veronica run-full-handoff`（`51s`）**：
+  - `mode = full_cross_os`、`verified = true`、`cross_report_observation_digest_matched = true`；
+  - `handoff_packet_digest = sha256:4f5be53c425141c3e019d5de9bc024cf9f7fd00704b66aa3d479054c116bccc0`。
+- **仓库卫生与白名单**：`git diff --check` 通过；`spec/contract/source_inputs/`、`Dockerfile`、`compose*.yaml`、`pyproject.toml`、`tools/contract/requirements.lock` 零修改；`src/veronica/` 零 `test_*`/`unittest` 导入。
+- **独立只读审查（`CT648 Independent Reviewer`，审查 `40830697..5067218e`）**：**PASS（`P1=0 / P2=0 / P3=0`）**，全仓零遗留 P3。
 
 ## 偏差与剩余风险
 

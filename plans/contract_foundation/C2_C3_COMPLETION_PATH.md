@@ -1,5 +1,8 @@
 # C2/C3当前收口路径
 
+[CT648 CT647 P3-1 清零、全 11 套双版全量回归与一键移交链最终零 P3 封板](../CT648_P3_CLOSURE_AND_FINAL_ZERO_P3_SEAL.md)
+`accepted`（阶段 D/AP00→低风险 P3 全量清零、双版全量回归与实机一键移交链最终封板，非正式 Gate 声明）。在已合入 `main`（`40830697`）的 CT647 基础上关闭唯一遗留 P3-1（`container_verifier.py` `/metrics` 零 PII 校验改为遍历全部 `specs` 租户/主体/工单标识），并完成 CPython `3.9.6` 与 `3.13.16` 双版全量回归（5 套核心 **19/19 OK** + 全 11 套集成 **42/42 OK**，跨版本摘要逐字节一致）与本机 macOS + Docker `29.9.2` 一键 `veronica run-full-handoff` 实跑全绿（`51s`，`handoff_packet_digest = sha256:4f5be53c...`）；独立首审 **`0/0/0`**（全仓零遗留 P3）。
+
 [CT647 多租户 Docker 容器内 3 阶段零停机 HMAC 双密钥滚动轮换实证与 CT646 P3 清零](../CT647_DOCKER_MULTITENANT_ROTATION_AND_P3_CLOSURE.md)
 `accepted`（阶段 AP00→容器编排层零停机密钥滚动轮换实证与低风险 P3 清零，非正式 Gate 声明）。在已合入 `main`（`b18c29e2`）的 CT646 基础上关闭 CT646 全部 2 项 P3（`run_full_handoff_pipeline` 回读磁盘 `handoff_packet.json` 验真、`test_handoff_packet.py` 补齐悬空符号链接与非目录 `work_dir` fail-closed 单测）；在 `verify_multitenant_container` 新增 Step 5 容器编排层实时 3 阶段零停机 HMAC 双密钥滚动轮换（重叠双键 `200` + 重放 `401` + 切主旧键吊销 `401`）与 `/metrics` 零 PII 校验，本机 Docker `29.9.2` 18 秒实跑全绿；双版 Python 11/11 全绿，独立首审 **P1=0, P2=0, P3=1**。
 

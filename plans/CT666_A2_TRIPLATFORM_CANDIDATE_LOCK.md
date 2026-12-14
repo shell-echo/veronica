@@ -1,6 +1,6 @@
 # CT666 方案 A2 拍板登记与三平台完整传递依赖候选锁（`tools/runtime/requirements.a2.lock.json`）及校验器
 
-- **状态**：`in_progress`
+- **状态**：`accepted`
 - **阶段**：阶段 D / AP00 准备（记录仓库所有者 D1=A2、D3=三平台全覆盖拍板决定，生成三平台完整传递依赖候选锁并扩展依赖锁基线校验器；非正式 `ApplicationDependencyLockGate` 通过声明）
 - **基线**：`1cc1ad2f`（`main`，CT665 已合入，全仓零遗留 P3）
 - **分支**：`codex/ct666-a2-triplatform-candidate-lock`
@@ -49,4 +49,10 @@
 
 ## 偏差与剩余风险
 
-- 待执行与独立审查后如实记录。
+- 无偏差；全部改动严格落在白名单内，`pyproject.toml` 保持 `dependencies = []`。
+- **验证与审查结论**：
+  - Apple CPython `3.9.6` & CPython `3.13.16` 双版执行 `tests/integration/test_dependency_lock_verifier.py` 均为 **7/7 OK**；`git diff --check` 零错误；`src/veronica/` 零 `unittest`/`pytest`/`test_` 导入。
+  - 双版实跑 `veronica verify-lock-baseline --require-artifacts --runtime-lock tools/runtime/requirements.a2.lock.json` 跨版本摘要逐字节一致（`lock_baseline_digest = sha256:b58dbb40...`，`runtime_lock_summary_digest = sha256:8e2bdcb9...`，13/13 包、3/3 平台全覆盖、零 GPL/LGPL）。
+  - 独立只读审查首审 **PASS（`P1: 0, P2: 0, P3: 0`）**。
+- **剩余风险与诚实边界**：
+  - `tools/runtime/requirements.a2.lock.json` 为 `candidate_locked_pending_gate` 候选锁，不替代正式 `ApplicationDependencyLockGate` 或 C7 `ContractArtifactGate` 签发；D2（正式 C7 目标评估环境与独立执行者）仍保持 `pending_owner_decision`。

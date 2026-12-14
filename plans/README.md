@@ -1,7 +1,7 @@
 # 实施切片计划索引
 
 [CT666 方案 A2 拍板登记与三平台完整传递依赖候选锁（`tools/runtime/requirements.a2.lock.json`）及校验器](CT666_A2_TRIPLATFORM_CANDIDATE_LOCK.md)
-`in_progress`（阶段 D/AP00 准备→登记所有者 D1=A2、D3=三平台拍板，生成 CPython 3.13 三平台完整传递依赖候选锁并扩展依赖锁预检器，非正式 Gate 声明）。
+`accepted`（阶段 D/AP00 准备→登记所有者 D1=A2、D3=三平台拍板，生成 CPython 3.13 三平台完整传递依赖候选锁并扩展依赖锁预检器，非正式 Gate 声明）。登记 `D1=A2` / `D3=三平台全覆盖` 拍板决定，生成 13 个直接+传递包（零 GPL/LGPL、三平台全覆盖）候选锁 `tools/runtime/requirements.a2.lock.json`，扩展 `verify_runtime_candidate_lock` 与 `--runtime-lock` CLI 校验，双版 Python **7/7 OK** + 跨版本摘要逐字节一致，独立首审 **`0/0/0`**（全仓零遗留 P3）。
 
 [CT665 自动化依赖锁基线预检器与 CLI（`veronica verify-lock-baseline`）](CT665_DEPENDENCY_LOCK_BASELINE_VERIFIER.md)
 `accepted`（阶段 D/AP00 准备→新增纯 stdlib 依赖锁基线预检器与 `veronica verify-lock-baseline` CLI，非正式 Gate 声明）。实现 `src/veronica/dependency_lock_verifier.py` 与 `veronica verify-lock-baseline`（校验 `pyproject.toml` 零未锁依赖、`tools/contract/requirements.lock` 与 9 个锁定制品 SHA256/体积、C5 `manifest_digest` 绑定及防篡改离线验真），双版 Python **6/6 OK** + 实机 9/9 锁定制品跨版本摘要逐字节一致（`lock_baseline_digest = sha256:b58dbb40...`），独立终审 **`0/0/0`**（全仓零遗留 P3）。

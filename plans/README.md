@@ -1,5 +1,8 @@
 # 实施切片计划索引
 
+[CT655 移交包多租户容器 `governed_modules_verified` 强校验、CT654 P3-1 清零与实机全链零 P3 封板](CT655_HANDOFF_MT_GOVERNED_MODULES_AND_P3_CLOSURE.md)
+`in_progress`（阶段 D/AP00/Modules→移交证据包强校验多租户容器受治理模块、关闭 CT654 P3-1 并完成实机五层全链复验，非正式 Gate 声明）。关闭 CT654 P3-1，在 `handoff_packet.py` 强校验并绑定 `governed_modules_verified is True`，执行双版测试与实机一键五层全链验真。
+
 [CT654 无 `.git` 部署包与可复现运行集纳入 `modules/` 及原型部署手册五层对齐](CT654_DEPLOY_BUNDLE_MODULES_AND_DOCS.md)
 `accepted`（阶段 AP00/Modules→无 `.git` 部署包与可复现运行集纳入 `modules/` 防篡改覆盖及原型运维手册五层对齐，非正式 Gate 声明）。将 `modules` 纳入 `reproducible_check._REQUIRED_RELATIVE_DIRS`（`file_count = 463` 跨版本摘要逐字节一致），补齐无 `.git` 部署包 `modules/` 防篡改测试并同步 `docs/DEPLOYMENT_PROTOTYPE.md`；双版 Python 10/10 + `verify-reproducible` 全绿，独立首审 **P1=0, P2=0, P3=1**。
 

@@ -52,6 +52,12 @@ PYTHONPATH=src:spec/contract/source_inputs tools/contract/.venv/bin/python -B -m
 PYTHONPATH=src:spec/contract/source_inputs tools/contract/.venv/bin/python -B -m veronica.cli verify-gate-preflight \
   --max-workers 8 \
   --output /tmp/veronica-gate-preflight.json
+
+# 生成并防篡改校验正式 Gate 移交证据包（锁文件 + 零依赖 + C5 基线零漂移 + 49 项映射 + 容器契约）
+PYTHONPATH=src:spec/contract/source_inputs python3 -B -m veronica.cli build-handoff-packet \
+  --output /tmp/veronica-handoff-packet.json
+PYTHONPATH=src:spec/contract/source_inputs python3 -B -m veronica.cli build-handoff-packet \
+  --verify-file /tmp/veronica-handoff-packet.json
 ```
 
 ## 5. 5 进程按 Owner 物理分库拓扑与容器编排

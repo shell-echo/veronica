@@ -12,6 +12,7 @@ from veronica.deployment_bundle import stage_deployment_bundle, verify_deploymen
 from veronica.evidence_harness import collect_local_evidence_bundle
 from veronica.first_loop_runtime import FirstLoopPlatformRuntime
 from veronica.gate_preflight_cli import run_gate_preflight_report
+from veronica.handoff_packet import build_handoff_packet, verify_handoff_packet
 from veronica.http_server import serve_http
 from veronica.multi_process_topology import serve_role, verify_multiprocess_topology
 from veronica.reproducible_check import verify_reproducible_without_git
@@ -196,6 +197,24 @@ def main(argv=None) -> int:
     p_gp.add_argument('--timeout', type=int, default=180, help='Per-shard timeout seconds for C6 conformance')
     p_gp.add_argument('--output', type=Path, default=None, help='Optional JSON report output path')
 
+    p_hp = sub.add_parser(
+        'build-handoff-packet',
+        help='Build (or verify) a tamper-evident formal-Gate handoff packet across lockfile, C5/C6 baseline, 49 reqs, and container contracts',
+    )
+    p_hp.add_argument(
+        '--repo-root',
+        type=Path,
+        default=Path(__file__).resolve().parents[2],
+        help='Veronica repository root',
+    )
+    p_hp.add_argument('--output', type=Path, default=None, help='Optional file path to write the JSON handoff packet')
+    p_hp.add_argument(
+        '--verify-file',
+        type=Path,
+        default=None,
+        help='Verify an existing serialized handoff packet JSON file instead of building a new one',
+    )
+
     args = parser.parse_args(argv)
     if args.command == 'demo-first-loop':
         runtime = FirstLoopPlatformRuntime(args.data_dir)
@@ -315,6 +334,20 @@ def main(argv=None) -> int:
         if pkg_list is None:
             ok = ok and report.get('conformance_overall_status') == 'passed'
         return 0 if ok else 1
+
+    if args.command == 'build-handoff-packet':
+        if args.verify_file is not None:
+            packet = json.loads(args.verify_file.read_text(encoding='utf-8'))
+            verification = verify_handoff_packet(packet)
+            print(json.dumps(verification, indent=2, sort_keys=True, ensure_ascii=False))
+            return 0
+        packet = build_handoff_packet(args.repo_root)
+        encoded = json.dumps(packet, indent=2, sort_keys=True, ensure_ascii=False)
+        if args.output is not None:
+            args.output.parent.mkdir(parents=True, exist_ok=True)
+            args.output.write_text(encoded + '\n', encoding='utf-8')
+        print(encoded)
+        return 0
 
     return 2
 

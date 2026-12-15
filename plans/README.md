@@ -1,5 +1,8 @@
 # 实施切片计划索引
 
+[CT721 纯 stdlib MCP（Model Context Protocol）JSON-RPC 2.0 受治理工具宿主（`veronica serve-mcp` & `POST /v1/tenants/<t>/mcp`）](CT721_MCP_JSONRPC_GOVERNED_HOST.md)
+`accepted`（阶段 AP00/开放生态受治理网关第 2 片→新增纯 stdlib `mcp_server_boundary.py` 实现 JSON-RPC 2.0 MCP 宿主（`2025-03-26` / `2024-11-05`、`initialize`/`ping`/`tools/list`/`tools/call`，stdio `veronica serve-mcp` 冷启幂等 `--admit` 与 HTTP/ASGI `POST /v1/tenants/<t>/mcp`），先置鉴权防探测、仅暴露当前 `active` B08 受治理模块并强制执行租户/RBAC/准入/吊销门控与不可变模块审计落盘，同步 OpenAPI 3.1 25 路径与 CI 第 25 套集成测试，双版 14/14 OK 零警告，独立终审 **`0/0/0`**，全仓零遗留 P3，非正式 Gate 声明）。
+
 [CT720 OpenAI 兼容受治理代理网关端点（`openai/v1/chat/completions` & `openai/v1/models`）](CT720_OPENAI_COMPATIBLE_GOVERNED_GATEWAY.md)
 `accepted`（阶段 AP00/开放生态受治理网关第 1 片→新增纯 stdlib `openai_gateway_boundary.py` 协议映射与受保护 HTTP/ASGI 端点 `GET/POST /v1/tenants/<t>/openai/v1/models|chat/completions`，支持 OpenAI SDK 零改造接入 BP03 硬预算熔断/模型白名单/应急吊销/RBAC 与 Go Witness 防篡改 3 库审计，严格拦截重复/冲突请求头、流式 `stream:true`、`n!=1` 与非严格 JSON，同步 OpenAPI 3.1 24 路径与 CI 第 24 套集成测试，双版 19/19 OK 零警告，独立终审 **`0/0/0`**，全仓零遗留 P3，非正式 Gate 声明）。
 

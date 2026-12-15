@@ -46,6 +46,7 @@ from veronica.adapters.llm_provider_boundary import (
     LlmToolDefinition,
     OpenAICompatibleHttpAdapter,
 )
+from veronica.adapters.mcp_server_boundary import dispatch_mcp_jsonrpc
 from veronica.adapters.openai_gateway_boundary import (
     format_openai_chat_completions_response,
     format_openai_models_response,
@@ -923,6 +924,31 @@ class MultiTenantPlatformRuntime:
         )
         return format_openai_chat_completions_response(res, maturity=_honest_maturity())
 
+    def handle_mcp_jsonrpc(
+        self,
+        caller_tenant_id: str,
+        caller_principal_id: str,
+        target_tenant_id: str,
+        request_obj: object,
+        *,
+        propagate_auth_errors: bool = True,
+    ) -> Optional[dict]:
+        return dispatch_mcp_jsonrpc(
+            request_obj,
+            authorize_read=lambda: self._authorize(caller_tenant_id, caller_principal_id, target_tenant_id, 'module:read'),
+            authorize_invoke=lambda: self._authorize(caller_tenant_id, caller_principal_id, target_tenant_id, 'module:invoke'),
+            list_modules=lambda: self.list_modules(caller_tenant_id, caller_principal_id, target_tenant_id),
+            invoke_module=lambda name, args: self.invoke_module(
+                caller_tenant_id,
+                caller_principal_id,
+                target_tenant_id,
+                name,
+                args,
+            ),
+            maturity=_honest_maturity(),
+            propagate_auth_errors=propagate_auth_errors,
+        )
+
     def execute_agent_tool_loop(
         self,
         caller_tenant_id: str,
@@ -1476,6 +1502,7 @@ def build_openapi_schema() -> dict:
         '/v1/tenants/{tenant_id}/agent/audit': _op('/v1/tenants/{tenant_id}/agent/audit', 'get', 'Export tamper-evident 3-store agent audit snapshot', responses=auth_responses),
         '/v1/tenants/{tenant_id}/openai/v1/models': _op('/v1/tenants/{tenant_id}/openai/v1/models', 'get', 'OpenAI-compatible model list scoped to caller active BP03 grants', responses=auth_responses),
         '/v1/tenants/{tenant_id}/openai/v1/chat/completions': _op('/v1/tenants/{tenant_id}/openai/v1/chat/completions', 'post', 'OpenAI-compatible governed Chat Completions gateway enforcing BP03 grant budget, allowlist, RBAC, and 3-store audit', responses={**auth_responses, '502': {'description': 'Upstream LLM provider error (failure provenance recorded)'}}),
+        '/v1/tenants/{tenant_id}/mcp': _op('/v1/tenants/{tenant_id}/mcp', 'post', 'MCP (Model Context Protocol) JSON-RPC 2.0 governed tool host exposing active B08 modules with RBAC and module audit', responses={**auth_responses, '202': {'description': 'Notification accepted (no JSON-RPC response body)'}}),
         '/v1/tenants/{tenant_id}/rbac/whoami': _op('/v1/tenants/{tenant_id}/rbac/whoami', 'get', 'Inspect effective caller RBAC permissions within tenant (zero cross-principal PII)', responses=auth_responses),
     }
     return {
@@ -1542,6 +1569,12 @@ def _make_multitenant_handler(
             self.send_header('Content-Length', str(len(raw)))
             self.end_headers()
             self.wfile.write(raw)
+
+        def _send_empty(self, status: int) -> None:
+            metrics.record_response(status)
+            self.send_response(status)
+            self.send_header('Content-Length', '0')
+            self.end_headers()
 
         def _send_text(
             self,
@@ -1947,6 +1980,33 @@ def _make_multitenant_handler(
                     )
                     metrics.record_agent_turn()
                     self._send_json(200, res)
+                    return
+                # /v1/tenants/<tenant_id>/mcp
+                if (
+                    len(parts) == 4
+                    and parts[0] == 'v1'
+                    and parts[1] == 'tenants'
+                    and parts[3] == 'mcp'
+                ):
+                    c_tenant, c_principal = self._require_caller_headers()
+                    mcp_resp = runtime.handle_mcp_jsonrpc(
+                        c_tenant,
+                        c_principal,
+                        parts[2],
+                        payload,
+                        propagate_auth_errors=True,
+                    )
+                    if mcp_resp is None:
+                        self._send_empty(202)
+                        return
+                    if (
+                        isinstance(payload, dict)
+                        and payload.get('method') == 'tools/call'
+                        and isinstance(mcp_resp.get('result'), dict)
+                        and mcp_resp['result'].get('isError') is False
+                    ):
+                        metrics.record_module_invocation()
+                    self._send_json(200, mcp_resp)
                     return
                 self._send_json(404, {'error': 'not-found', 'path': self.path})
             except _AuthHeaderMissingError as exc:

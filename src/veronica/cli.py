@@ -604,6 +604,17 @@ def main(argv=None) -> int:
         help='Offline fail-closed verification of a serialized veronica-r36-kernel-freeze-chain-v1 report',
     )
 
+    p_mcp = sub.add_parser(
+        'serve-mcp',
+        help='Serve Veronica B08 governed tool modules over stdio MCP JSON-RPC 2.0 (2025-03-26)',
+    )
+    p_mcp.add_argument('--data-dir', type=Path, required=True, help='Root directory for isolated per-tenant SQLite stores')
+    p_mcp.add_argument('--tenant-id', default='tenant-mcp', help='Tenant identity bound to this stdio MCP session')
+    p_mcp.add_argument('--principal-id', default='principal-mcp', help='Principal identity bound to this stdio MCP session')
+    p_mcp.add_argument('--rbac-policy-file', type=Path, default=None, help='Optional read-only RBAC JSON policy file')
+    p_mcp.add_argument('--modules-root', type=Path, default=None, help='Optional override for B08 governed modules directory')
+    p_mcp.add_argument('--admit', action='append', default=[], help='Optional B08 module directory name to admit on startup (repeatable)')
+
     args = parser.parse_args(argv)
     if args.command == 'demo-first-loop':
         runtime = FirstLoopPlatformRuntime(args.data_dir)
@@ -1196,6 +1207,38 @@ def main(argv=None) -> int:
             args.output.write_text(encoded + '\n', encoding='utf-8')
         print(encoded)
         return 0
+
+    if args.command == 'serve-mcp':
+        from veronica.adapters.mcp_server_boundary import serve_mcp_stdio
+        from veronica.adapters.rbac_boundary import load_rbac_policy_file
+
+        rbac_pol = load_rbac_policy_file(args.rbac_policy_file) if args.rbac_policy_file is not None else None
+        rt = MultiTenantPlatformRuntime(
+            args.data_dir,
+            modules_root=args.modules_root,
+            rbac_policy=rbac_pol,
+        )
+        try:
+            # Validate tenant_id / principal_id and read current authoritative BP02 states at startup.
+            existing_mods = rt.list_modules(args.tenant_id, args.principal_id, args.tenant_id)
+            state_by_dir = {m['module_dir']: m['state'] for m in existing_mods.get('modules', [])}
+            seen_admit = set()
+            for mod_name in args.admit or ():
+                if mod_name in seen_admit:
+                    continue
+                seen_admit.add(mod_name)
+                cur_state = state_by_dir.get(mod_name)
+                if cur_state == 'active':
+                    # Enforce module:manage RBAC even on idempotent cold restart.
+                    rt._authorize(args.tenant_id, args.principal_id, args.tenant_id, 'module:manage')
+                    continue
+                if cur_state in ('deprecated', 'revoked'):
+                    raise PermissionError(f'module-cannot-readmit-{cur_state}:{mod_name}')
+                rt.admit_module(args.tenant_id, args.principal_id, args.tenant_id, mod_name)
+            serve_mcp_stdio(rt, tenant_id=args.tenant_id, principal_id=args.principal_id)
+            return 0
+        finally:
+            rt.close()
 
     return 2
 

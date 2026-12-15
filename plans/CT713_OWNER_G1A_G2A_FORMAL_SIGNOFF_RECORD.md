@@ -26,7 +26,7 @@
 
 ## 4. 状态 / 阶段
 
-- 当前状态：`in_progress`
+- 当前状态：`accepted`
 - 所属阶段：阶段 D / G1-A + G2-A 所有者正式签发登记与 `KernelBaselineRevision` 准入衔接
 
 ## 5. 验证计划
@@ -43,4 +43,7 @@
 
 ## 7. 偏差与剩余风险
 
-- 待独立审查完成后登记。
+- **验证结论**：
+  - 两份审签文档全部 28/28 相对路径链接有效，`git diff --check` 无告警，零凭据泄漏，8 项 subject 级诚实标志严格保持不变（遵守 r36 `12_EXTENSION_AND_KERNEL_FREEZE.md` 非自循环 subject/evidence 原则）。
+  - 独立只读审查首轮提出 1 项 P2（`k8s_a3_contracts_digest` 校验归属与架构范围精确化）与 2 项 P3（标题顺序与三架构/双架构措辞区分），修正后二轮复审通过 **`P1=0, P2=0, P3=0`**。
+- **剩余风险**：下游外部不可变 `KernelBaselineRevision` 与 8 项 Kernel Freeze 前置 Gate 链的纯 stdlib Python 与 Go Witness 双语言机器验真由后续切片 CT714 / CT715 交付。

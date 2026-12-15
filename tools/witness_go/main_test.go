@@ -3,6 +3,7 @@ package main
 import (
 	"bytes"
 	"encoding/json"
+	"fmt"
 	"os"
 	"path/filepath"
 	"strings"
@@ -625,6 +626,207 @@ func TestVerifyC7BlockerClosureDossierPositiveAndNegative(t *testing.T) {
 	tampered := seal(makeDossierBody(true))
 	tampered["c7_blocker_dossier_digest"] = "sha256:" + strings.Repeat("0", 64)
 	if _, err := verifyC7BlockerClosureDossier(tampered); err == nil || !strings.Contains(err.Error(), "c7-dossier-digest-tampered") {
+		t.Fatalf("expected tamper rejection, got: %v", err)
+	}
+}
+
+func TestVerifyKernelFreezeChainReport(t *testing.T) {
+	shaA := "sha256:" + strings.Repeat("a", 64)
+	shaB := "sha256:" + strings.Repeat("b", 64)
+	shaC := "sha256:" + strings.Repeat("c", 64)
+	shaD := "sha256:" + strings.Repeat("d", 64)
+	shaE := "sha256:" + strings.Repeat("e", 64)
+	shaF := "sha256:" + strings.Repeat("f", 64)
+
+	makeMaturity := func() map[string]any {
+		return map[string]any{
+			"formal_contract_gate_passed":        false,
+			"contract_issued":                    false,
+			"application_dependency_lock_passed": false,
+			"platform_integration_gate_passed":   false,
+			"deployment_qualified":               false,
+			"production_approved":                false,
+			"original_parents_open":              json.Number("8600"),
+			"r36_49_formal_status":               "not_executed",
+		}
+	}
+	sealBaseline := func() map[string]any {
+		body := map[string]any{
+			"format":                        formatKernelBaseline,
+			"blueprint_revision":            "veronica-blueprint-kernel-v1-revision-0036",
+			"blueprint_digest":              shaA,
+			"contract_manifest_digest":      shaB,
+			"canonical_package_count":       json.Number("31"),
+			"lock_baseline_digest":          shaC,
+			"runtime_lock_digests":          map[string]any{"A2": shaD, "A3": shaE},
+			"k8s_a3_contracts_digest":       shaF,
+			"public_extension_targets":      []any{},
+			"first_baseline_rule":           true,
+			"supported_predecessor_digests": []any{},
+			"supported_platforms":           []any{"darwin/arm64", "linux/amd64", "linux/arm64"},
+			"maturity":                      makeMaturity(),
+		}
+		d, err := canonicalDigest(body)
+		if err != nil {
+			t.Fatalf("baseline digest failed: %v", err)
+		}
+		out := map[string]any{"kernel_baseline_digest": d}
+		for k, v := range body {
+			out[k] = v
+		}
+		return out
+	}
+
+	gateSpecs := [][2]string{
+		{"ContractArtifactGate", "ContractRevision"},
+		{"ApplicationDependencyLockGate", "ApplicationDependencyLockRevision"},
+		{"ApplicationBaselineGate", "ApplicationBaselineRevision"},
+		{"PlatformIntegrationGate", "PlatformIntegrationRevision"},
+		{"ExtensionFreezeGate", "ExtensionQualificationSubjectRevision"},
+		{"ReliabilityGate", "KernelBaselineRevision"},
+		{"SecurityGate", "KernelBaselineRevision"},
+		{"CompatibilityEvolutionGate", "KernelBaselineRevision"},
+		{"KernelFreezeGate", "KernelBaselineRevision"},
+	}
+
+	makeChain := func(allPassed bool) map[string]any {
+		kb := sealBaseline()
+		evals := make([]any, 0, len(gateSpecs))
+		missing := []any{}
+		for i, gs := range gateSpecs {
+			if allPassed {
+				dig := "sha256:" + strings.Repeat(fmt.Sprintf("%x", i+1), 64)
+				evals = append(evals, map[string]any{
+					"gate_name":          gs[0],
+					"subject_branch":     gs[1],
+					"status":             "passed",
+					"active_passed":      true,
+					"reason":             "ok",
+					"gate_result_digest": dig,
+				})
+			} else {
+				evals = append(evals, map[string]any{
+					"gate_name":          gs[0],
+					"subject_branch":     gs[1],
+					"status":             "missing",
+					"active_passed":      false,
+					"reason":             "gate-result-missing",
+					"gate_result_digest": "",
+				})
+				if i < 8 {
+					missing = append(missing, gs[0])
+				}
+			}
+		}
+		passedCnt := json.Number("0")
+		if allPassed {
+			passedCnt = json.Number("8")
+		}
+		body := map[string]any{
+			"format":                               formatKernelFreezeChain,
+			"as_of_utc":                            "2026-12-15T12:00:00Z",
+			"kernel_baseline":                      kb,
+			"gate_evaluations":                     evals,
+			"passed_predecessor_count":             passedCnt,
+			"missing_predecessor_gates":            missing,
+			"failing_or_invalid_predecessor_gates": []any{},
+			"all_eight_predecessors_passed":        allPassed,
+			"kernel_freeze_gate_passed":            allPassed,
+			"eligible_for_freeze_decision":         allPassed,
+			"public_activation_created":            false,
+			"production_approved":                  false,
+			"maturity":                             makeMaturity(),
+		}
+		d, err := canonicalDigest(body)
+		if err != nil {
+			t.Fatalf("chain digest failed: %v", err)
+		}
+		out := map[string]any{"chain_evaluation_digest": d}
+		for k, v := range body {
+			out[k] = v
+		}
+		return out
+	}
+
+	resign := func(doc map[string]any) map[string]any {
+		body := bodyWithoutKey(doc, "chain_evaluation_digest")
+		d, err := canonicalDigest(body)
+		if err != nil {
+			t.Fatalf("resign failed: %v", err)
+		}
+		body["chain_evaluation_digest"] = d
+		return body
+	}
+
+	// Positive: 0/8 missing (default honest repo) and 8+1 full eligible chain
+	res0, err := verifyKernelFreezeChainReport(makeChain(false))
+	if err != nil || res0["verified"] != true || res0["eligible_for_freeze_decision"] != false {
+		t.Fatalf("expected 0/8 chain verified, got res=%v err=%v", res0, err)
+	}
+	res8, err := verifyKernelFreezeChainReport(makeChain(true))
+	if err != nil || res8["verified"] != true || res8["eligible_for_freeze_decision"] != true || res8["public_activation_created"] != false {
+		t.Fatalf("expected 8+1 chain verified, got res=%v err=%v", res8, err)
+	}
+
+	// Negative: forged public_activation_created = true
+	badPub := makeChain(true)
+	badPub["public_activation_created"] = true
+	if _, err := verifyKernelFreezeChainReport(resign(badPub)); err == nil || !strings.Contains(err.Error(), "kernel-freeze-chain-public-activation-violation") {
+		t.Fatalf("expected public activation rejection, got: %v", err)
+	}
+
+	// Negative: forged production_approved = true
+	badProd := makeChain(true)
+	badProd["production_approved"] = true
+	if _, err := verifyKernelFreezeChainReport(resign(badProd)); err == nil || !strings.Contains(err.Error(), "kernel-freeze-chain-production-approved-violation") {
+		t.Fatalf("expected production approval rejection, got: %v", err)
+	}
+
+	// Negative: duplicate gate_result_digest across two gates
+	badDup := makeChain(true)
+	evalsDup := badDup["gate_evaluations"].([]any)
+	evalsDup[1].(map[string]any)["gate_result_digest"] = evalsDup[0].(map[string]any)["gate_result_digest"]
+	if _, err := verifyKernelFreezeChainReport(resign(badDup)); err == nil || !strings.Contains(err.Error(), "kernel-freeze-eval-duplicate-digest") {
+		t.Fatalf("expected duplicate digest rejection, got: %v", err)
+	}
+
+	// Negative: gate_result_digest borrowing kernel_baseline_digest
+	badBorrow := makeChain(true)
+	badBorrow["gate_evaluations"].([]any)[0].(map[string]any)["gate_result_digest"] = badBorrow["kernel_baseline"].(map[string]any)["kernel_baseline_digest"]
+	if _, err := verifyKernelFreezeChainReport(resign(badBorrow)); err == nil || !strings.Contains(err.Error(), "kernel-freeze-eval-baseline-digest-borrowed") {
+		t.Fatalf("expected borrowed baseline digest rejection, got: %v", err)
+	}
+
+	// Negative: contradictory passed status with non-ok reason
+	badContra := makeChain(true)
+	badContra["gate_evaluations"].([]any)[0].(map[string]any)["reason"] = "contradictory"
+	badContra["gate_evaluations"].([]any)[0].(map[string]any)["active_passed"] = false
+	if _, err := verifyKernelFreezeChainReport(resign(badContra)); err == nil || !strings.Contains(err.Error(), "kernel-freeze-eval-passed-consistency") {
+		t.Fatalf("expected contradictory status rejection, got: %v", err)
+	}
+
+	// Negative: invalid calendar UTC date
+	badDate := makeChain(false)
+	badDate["as_of_utc"] = "2026-02-30T00:00:00Z"
+	if _, err := verifyKernelFreezeChainReport(resign(badDate)); err == nil || !strings.Contains(err.Error(), "chain-as-of-utc-invalid") {
+		t.Fatalf("expected invalid calendar date rejection, got: %v", err)
+	}
+
+	// Negative: predecessor order violation
+	badOrd := makeChain(true)
+	ev0 := badOrd["gate_evaluations"].([]any)[0].(map[string]any)
+	ev0["status"] = "missing"
+	ev0["active_passed"] = false
+	ev0["reason"] = "gate-result-missing"
+	ev0["gate_result_digest"] = ""
+	if _, err := verifyKernelFreezeChainReport(resign(badOrd)); err == nil || !strings.Contains(err.Error(), "kernel-freeze-eval-pred-order-violation") {
+		t.Fatalf("expected predecessor order violation rejection, got: %v", err)
+	}
+
+	// Negative: tampered chain_evaluation_digest
+	badTamper := makeChain(false)
+	badTamper["chain_evaluation_digest"] = "sha256:" + strings.Repeat("0", 64)
+	if _, err := verifyKernelFreezeChainReport(badTamper); err == nil || !strings.Contains(err.Error(), "kernel-freeze-chain-digest-tampered") {
 		t.Fatalf("expected tamper rejection, got: %v", err)
 	}
 }

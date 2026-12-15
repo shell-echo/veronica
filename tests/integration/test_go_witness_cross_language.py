@@ -244,6 +244,79 @@ class TestGoSecondLanguageKernelWitness(unittest.TestCase):
             self.assertNotEqual(c7_bad_res.returncode, 0)
             self.assertIn('c7-dossier-digest-tampered', c7_bad_res.stderr)
 
+            # 7. r36 KernelBaselineRevision & 8-Predecessor Gate-Chain report verified cross-language by Go Witness.
+            from veronica.kernel_freeze_chain import (
+                ALL_KERNEL_FREEZE_CHAIN_GATES,
+                GATE_REQUIRED_PREDECESSORS,
+                build_gate_result,
+                build_kernel_baseline_revision,
+                evaluate_kernel_freeze_chain,
+                verify_kernel_freeze_chain_report,
+            )
+
+            kb = build_kernel_baseline_revision(REPO_ROOT)
+            chain_0 = evaluate_kernel_freeze_chain(kb, [], as_of_utc='2026-12-15T12:00:00Z')
+            self.assertTrue(verify_kernel_freeze_chain_report(chain_0)['verified'])
+            c0_path = tmp / 'kfc_0_good.json'
+            c0_path.write_text(json.dumps(chain_0, indent=2, sort_keys=True, ensure_ascii=False), encoding='utf-8')
+            c0_res = subprocess.run([str(bin_path), 'verify-kernel-freeze-chain', str(c0_path)], capture_output=True, text=True, check=False)
+            self.assertEqual(c0_res.returncode, 0, msg=c0_res.stderr)
+            c0_parsed = json.loads(c0_res.stdout)
+            self.assertTrue(c0_parsed['verified'])
+            self.assertEqual(c0_parsed['witness_language'], 'go')
+            self.assertEqual(c0_parsed['chain_evaluation_digest'], chain_0['chain_evaluation_digest'])
+            self.assertFalse(c0_parsed['eligible_for_freeze_decision'])
+            self.assertFalse(c0_parsed['public_activation_created'])
+
+            # Full 8+1 eligible chain verified cross-language by Go Witness
+            issued_map: dict = {}
+            full_gates = []
+            subj_map = {
+                'ContractArtifactGate': kb['contract_manifest_digest'],
+                'ApplicationDependencyLockGate': kb['lock_baseline_digest'],
+                'ApplicationBaselineGate': 'sha256:' + '1' * 64,
+                'PlatformIntegrationGate': 'sha256:' + '2' * 64,
+                'ExtensionFreezeGate': 'sha256:' + '3' * 64,
+                'ReliabilityGate': kb['kernel_baseline_digest'],
+                'SecurityGate': kb['kernel_baseline_digest'],
+                'CompatibilityEvolutionGate': kb['kernel_baseline_digest'],
+                'KernelFreezeGate': kb['kernel_baseline_digest'],
+            }
+            for gname in ALL_KERNEL_FREEZE_CHAIN_GATES:
+                preds = {p: issued_map[p]['gate_result_digest'] for p in GATE_REQUIRED_PREDECESSORS[gname]}
+                gr = build_gate_result(
+                    gate_name=gname,
+                    kernel_baseline_digest=kb['kernel_baseline_digest'],
+                    subject_digest=subj_map[gname],
+                    issuer_authority='bp05-xlang-test-authority',
+                    evidence_manifest_digest='sha256:' + '4' * 64,
+                    valid_from_utc='2026-12-01T00:00:00Z',
+                    valid_until_utc='2027-01-01T00:00:00Z',
+                    predecessor_result_digests=preds,
+                    public_extension_targets=[],
+                )
+                issued_map[gname] = gr
+                full_gates.append(gr)
+            chain_8 = evaluate_kernel_freeze_chain(kb, full_gates, as_of_utc='2026-12-15T12:00:00Z')
+            self.assertTrue(verify_kernel_freeze_chain_report(chain_8)['verified'])
+            c8_path = tmp / 'kfc_8_good.json'
+            c8_path.write_text(json.dumps(chain_8, indent=2, sort_keys=True, ensure_ascii=False), encoding='utf-8')
+            c8_res = subprocess.run([str(bin_path), 'verify-kernel-freeze-chain', str(c8_path)], capture_output=True, text=True, check=False)
+            self.assertEqual(c8_res.returncode, 0, msg=c8_res.stderr)
+            c8_parsed = json.loads(c8_res.stdout)
+            self.assertTrue(c8_parsed['verified'])
+            self.assertEqual(c8_parsed['passed_predecessor_count'], 8)
+            self.assertTrue(c8_parsed['eligible_for_freeze_decision'])
+            self.assertFalse(c8_parsed['public_activation_created'])
+
+            c8_bad = copy.deepcopy(chain_8)
+            c8_bad['as_of_utc'] = '2026-12-15T12:00:01Z'
+            c8_bad_path = tmp / 'kfc_8_bad.json'
+            c8_bad_path.write_text(json.dumps(c8_bad, indent=2, sort_keys=True, ensure_ascii=False), encoding='utf-8')
+            c8_bad_res = subprocess.run([str(bin_path), 'verify-kernel-freeze-chain', str(c8_bad_path)], capture_output=True, text=True, check=False)
+            self.assertNotEqual(c8_bad_res.returncode, 0)
+            self.assertIn('kernel-freeze-chain-digest-tampered', c8_bad_res.stderr)
+
 
 if __name__ == '__main__':
     unittest.main()

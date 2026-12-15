@@ -1,5 +1,8 @@
 # 实施切片计划索引
 
+[CT706 G1-A（C7 `ContractArtifactGate`）+ G2-A（`ApplicationDependencyLockGate`）全 5 制品双语言复验与正式审签收口记录](CT706_G1A_G2A_FORMAL_SIGNOFF_RECORD_AND_AUDIT.md)
+`in_progress`（阶段 D/G1-A + G2-A 正式审签收口→基于 CT705 后基线实机重建并经 Python `3.9.6`/`3.13.16` + Go `1.26.10` Witness 全 5 制品离线双语言复验，更新正式审签记录与独立审签总清单，严守 `AGENTS.md` 不越权翻绿代码内正式 Gate 标志）。
+
 [CT705 零外部依赖 Go `1.26.10` Witness 扩展第 7 子命令 `verify-c7-blockers`（B1/B2/B3 闭合审计卷宗跨语言验真）](CT705_GO_WITNESS_C7_BLOCKER_DOSSIER.md)
 `accepted`（阶段 D/G1-A + G2-A 正式审签→扩展 `tools/witness_go/` 新增第 7 子命令 `verify-c7-blockers` 离线 fail-closed 验真 `veronica-c7-blocker-closure-dossier-v1`，补齐 Go 单测、双版 Python 跨语言集成测试与文档第 9 节，非正式 Gate 声明）。Go **7/7 PASS** + 双版 Python **4/4 OK** + 新加坡 Linux `arm64` C7 阻断卷宗 Go 离线验真 `verified: true`，独立终审 **`0/0/0`**（全仓零遗留 P3）。
 

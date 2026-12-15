@@ -30,6 +30,7 @@
   - `modules/json_policy_eval_module/module.py`
   - `modules/json_policy_eval_module/manifest.json`
   - `tests/integration/test_module_host.py`
+  - `tests/integration/test_multitenant_runtime.py`
 
 ## 4. 状态 / 阶段
 
@@ -39,7 +40,7 @@
 ## 5. 验证计划
 
 1. `git diff --check` 与白名单核对。
-2. 双版 Python（Apple CPython `3.9.6` & `mise` Python `3.13.16`）执行 `test_module_host`、`test_deployment_bundle`、`test_governed_agent_runner`、`test_reproducible_no_git` 全绿。
+2. 双版 Python（Apple CPython `3.9.6` & `mise` Python `3.13.16`）执行 `test_module_host`、`test_multitenant_runtime`、`test_deployment_bundle`、`test_governed_agent_runner`、`test_reproducible_no_git` 全绿。
 3. 独立只读 reviewer 审查精确 candidate Commit，要求 `P1=0, P2=0, P3=0`。
 
 ## 6. 停止条件与 Rollback

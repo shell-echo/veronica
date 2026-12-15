@@ -753,7 +753,7 @@ class MultiTenantRuntimeTest(unittest.TestCase):
                         self.assertTrue(str(val).startswith('sha256:'))
                         invoke_digests.add(val)
                     else:
-                        self.assertEqual(val, 2)
+                        self.assertEqual(val, 4)
                 self.assertEqual(len(invoke_digests), 1)
 
                 # 5. Deprecation lifecycle over HTTP (POST-only /deprecate -> list shows deprecated -> blocks invoke -> revoke -> blocks regression)

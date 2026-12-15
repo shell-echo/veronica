@@ -4,9 +4,9 @@
   ],
   "dependency_ids": [],
   "entrypoint": "module.py",
-  "entrypoint_sha256": "sha256:35946b8b926d95f1e64787e27195afe998a09ab6b4b861b8f8edd3320a9166aa",
+  "entrypoint_sha256": "sha256:445aa6c8fe10f4e4111ec17a40892ac61457c4b2449082e761b55068f58d01e9",
   "format": "veronica-module-manifest-v1",
-  "manifest_digest": "sha256:ffce7c28f08931c7dc6f571e092bd2048cd21874396dc320fb4d604b97631fe1",
+  "manifest_digest": "sha256:a2bb4de286ef74e8d56915c140b393ad9e9a438224c74d1587dbfcd346a3c4b3",
   "module_id": "json-policy-eval-module",
   "prototype_only": true,
   "version": "0.1.0"

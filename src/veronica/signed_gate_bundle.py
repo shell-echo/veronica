@@ -740,24 +740,28 @@ def rehearse_8gate_signoff(
 
     root = Path(repo_root).resolve()
     env = _rehearsal_subprocess_env(root)
-    resolved_go: Optional[str] = None
+    cand_go: Optional[str] = None
     if not skip_go_witness:
         if go_bin is not None:
             _require(type(go_bin) is str and bool(go_bin.strip()), 'rehearsal-go-bin-invalid')
             cand_go = _resolve_executable(go_bin)
-            _require(cand_go is not None and _probe_go_binary(cand_go, env), 'rehearsal-go-binary-not-found')
-            resolved_go = cand_go
+            _require(cand_go is not None, 'rehearsal-go-binary-not-found')
         else:
             cand_go = _resolve_executable('go')
-            if cand_go is not None and _probe_go_binary(cand_go, env):
-                resolved_go = cand_go
-            elif require_go_witness:
+            if cand_go is None and require_go_witness:
                 raise ValueError('rehearsal-go-binary-not-found')
-    if resolved_go is not None:
-        _require((root / 'tools' / 'witness_go' / 'go.mod').is_file(), 'rehearsal-go-witness-dir-missing')
 
     # Fail fast before creating temporary files or spawning subprocesses if cryptography is absent.
     derive_ed25519_public_bytes(b'\x01' * 32)
+
+    resolved_go: Optional[str] = None
+    if cand_go is not None:
+        if _probe_go_binary(cand_go, env):
+            resolved_go = cand_go
+        elif go_bin is not None or require_go_witness:
+            raise ValueError('rehearsal-go-binary-not-found')
+    if resolved_go is not None:
+        _require((root / 'tools' / 'witness_go' / 'go.mod').is_file(), 'rehearsal-go-witness-dir-missing')
 
     kb = build_kernel_baseline_revision(root)
     kb_digest = kb['kernel_baseline_digest']

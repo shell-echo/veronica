@@ -32,7 +32,7 @@
 
 ## 4. 状态 / 阶段
 
-- 当前状态：`in_progress`
+- 当前状态：`accepted`
 - 所属阶段：AP00 / 开放生态受治理网关（CT720–CT723 第 3 片，非正式 Gate 声明）
 
 ## 5. 验证计划
@@ -48,4 +48,8 @@
 
 ## 7. 偏差与剩余风险
 
-- 待验证与独立审查完成后登记。
+- **验证记录**：
+  - `node --check`（Node `22.23.3`）语法通过；双版 Python（Apple CPython `3.9.6` & `mise` Python `3.13.16`，`-B -W default`）执行 `test_workbench_ui`、`test_openai_governed_gateway`、`test_mcp_governed_host`、`test_asgi_adapter` 全部 9/9 OK 零警告；`git diff --check` 与零测试导入检查全绿。
+  - 独立只读安全审查首轮发现 `P1=0, P2=2, P3=3`（`README_SANDBOX.txt` 悬空符号链接原子 `O_EXCL|O_NOFOLLOW` 创建、`--host` 严格校验防空串绑 `0.0.0.0` 及畸形 IPv6 URL、初始模块与 Grant fail-closed 状态检查、Panel 6 片段同步刷新与空值归一化及完整负测），全部关闭后独立终审 **`P1=0, P2=0, P3=0`**。
+- **剩余风险**：
+  - `veronica demo-workbench` 默认绑定环回 `127.0.0.1` 用于本地原型体验，生产暴露前须启用 HMAC/Ed25519 与 RBAC（`veronica serve-asgi` / `deploy/k8s/`）；Panel 6 永不渲染或导出 HMAC/Ed25519 密钥；诚实成熟度标志保持未变更。

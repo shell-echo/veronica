@@ -6,6 +6,7 @@ import argparse
 import json
 from pathlib import Path
 import sys
+from typing import Optional
 
 from veronica.adapters import (
     DEFAULT_MAX_BODY_BYTES,
@@ -653,6 +654,17 @@ def main(argv=None) -> int:
     p_cmpg.add_argument('--repo-root', type=Path, default=None, help='Veronica repository root')
     p_cmpg.add_argument('--output', type=Path, default=None, help='Optional path to write CompatibilityEvolutionGate candidate evidence JSON')
     p_cmpg.add_argument('--verify-file', type=Path, default=None, help='Offline fail-closed verification of a serialized veronica-r36-gate-evidence-v1 bundle')
+
+    p_frd = sub.add_parser(
+        'build-freeze-readiness-dossier',
+        help='Aggregate KernelBaselineRevision, all 3 post-integration candidate Gate evidence bundles, and the ordered 8+1 Gate signoff matrix (or offline-verify an existing dossier)',
+    )
+    p_frd.add_argument('--repo-root', type=Path, default=None, help='Veronica repository root')
+    p_frd.add_argument('--security-evidence', type=Path, default=None, help='Optional pre-generated SecurityGate evidence JSON file')
+    p_frd.add_argument('--reliability-evidence', type=Path, default=None, help='Optional pre-generated ReliabilityGate evidence JSON file')
+    p_frd.add_argument('--compatibility-evidence', type=Path, default=None, help='Optional pre-generated CompatibilityEvolutionGate evidence JSON file')
+    p_frd.add_argument('--output', type=Path, default=None, help='Optional path to write veronica-r36-freeze-readiness-dossier-v1 JSON')
+    p_frd.add_argument('--verify-file', type=Path, default=None, help='Offline fail-closed verification of a serialized veronica-r36-freeze-readiness-dossier-v1 document')
 
     args = parser.parse_args(argv)
     if args.command == 'demo-first-loop':
@@ -1443,6 +1455,56 @@ def main(argv=None) -> int:
             write_gate_evidence_file(args.output, encoded)
         print(encoded)
         return 0 if bundle.get('all_checks_passed') is True else 1
+
+    if args.command == 'build-freeze-readiness-dossier':
+        from veronica.freeze_readiness_dossier import (
+            build_freeze_readiness_dossier,
+            verify_freeze_readiness_dossier,
+        )
+        from veronica.gate_evidence_verifiers import (
+            load_gate_evidence_file,
+            validate_gate_evidence_output_path,
+            write_gate_evidence_file,
+        )
+
+        if args.verify_file is not None:
+            if (
+                args.repo_root is not None
+                or args.output is not None
+                or args.security_evidence is not None
+                or args.reliability_evidence is not None
+                or args.compatibility_evidence is not None
+            ):
+                raise ValueError('verify-file-cannot-combine-with-build-options')
+            raw_dossier = load_gate_evidence_file(args.verify_file)
+            ver = verify_freeze_readiness_dossier(raw_dossier)
+            print(json.dumps(ver, indent=2, sort_keys=True, ensure_ascii=False, allow_nan=False))
+            return 0
+        if args.output is not None:
+            validate_gate_evidence_output_path(args.output)
+        def _load_required_object(path: Optional[Path]) -> Optional[dict]:
+            if path is None:
+                return None
+            loaded = load_gate_evidence_file(path)
+            if type(loaded) is not dict:
+                raise ValueError('gate-evidence-must-be-object')
+            return loaded
+
+        sec_doc = _load_required_object(args.security_evidence)
+        rel_doc = _load_required_object(args.reliability_evidence)
+        cmp_doc = _load_required_object(args.compatibility_evidence)
+        repo_root = args.repo_root if args.repo_root is not None else Path(__file__).resolve().parents[2]
+        dossier = build_freeze_readiness_dossier(
+            repo_root,
+            security_evidence=sec_doc,
+            reliability_evidence=rel_doc,
+            compatibility_evidence=cmp_doc,
+        )
+        encoded = json.dumps(dossier, indent=2, sort_keys=True, ensure_ascii=False, allow_nan=False)
+        if args.output is not None:
+            write_gate_evidence_file(args.output, encoded)
+        print(encoded)
+        return 0 if dossier.get('all_candidate_evidence_passed') is True else 1
 
     return 2
 

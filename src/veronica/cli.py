@@ -6,6 +6,7 @@ import argparse
 import json
 from pathlib import Path
 import sys
+from typing import Optional
 
 from veronica.adapters import (
     DEFAULT_MAX_BODY_BYTES,

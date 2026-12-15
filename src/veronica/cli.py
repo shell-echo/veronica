@@ -666,6 +666,34 @@ def main(argv=None) -> int:
     p_frd.add_argument('--output', type=Path, default=None, help='Optional path to write veronica-r36-freeze-readiness-dossier-v1 JSON')
     p_frd.add_argument('--verify-file', type=Path, default=None, help='Offline fail-closed verification of a serialized veronica-r36-freeze-readiness-dossier-v1 document')
 
+    p_igr = sub.add_parser(
+        'issue-gate-result',
+        help='Issue and Ed25519-sign an external veronica-r36-signed-gate-result-v1 using a raw 32-byte hex private key file',
+    )
+    p_igr.add_argument('--gate-name', required=True, help='One of the 9 r36 Kernel Freeze chain gate names')
+    p_igr.add_argument('--kernel-baseline-digest', required=True, help='Target KernelBaselineRevision sha256 digest')
+    p_igr.add_argument('--subject-digest', required=True, help='Bound subject revision sha256 digest')
+    p_igr.add_argument('--issuer-authority', required=True, help='External issuing authority identifier')
+    p_igr.add_argument('--issuer-key-id', required=True, help='Authority keyring key identifier')
+    p_igr.add_argument('--private-key-file', type=Path, required=True, help='Non-symlink regular file containing 64-char hex raw 32-byte Ed25519 private key')
+    p_igr.add_argument('--evidence-manifest-digest', required=True, help='sha256 digest of the bound evidence manifest')
+    p_igr.add_argument('--valid-from-utc', required=True, help='UTC validity start YYYY-MM-DDTHH:MM:SSZ')
+    p_igr.add_argument('--valid-until-utc', required=True, help='UTC validity end YYYY-MM-DDTHH:MM:SSZ')
+    p_igr.add_argument(
+        '--predecessor',
+        action='append',
+        default=[],
+        help='Predecessor binding in GateName=sha256:... format (repeatable)',
+    )
+    p_igr.add_argument('--output', type=Path, default=None, help='Optional path to write signed GateResult JSON')
+
+    p_vsgb = sub.add_parser(
+        'verify-signed-gate-bundle',
+        help='Offline fail-closed Ed25519 signature, keyring, and 8+1 chain verification of veronica-r36-signed-gate-bundle-v1',
+    )
+    p_vsgb.add_argument('--file', type=Path, required=True, help='Path to veronica-r36-signed-gate-bundle-v1 JSON file')
+    p_vsgb.add_argument('--keyring-file', type=Path, default=None, help='Optional externally trusted veronica-r36-gate-keyring-v1 JSON file')
+
     args = parser.parse_args(argv)
     if args.command == 'demo-first-loop':
         runtime = FirstLoopPlatformRuntime(args.data_dir)
@@ -1505,6 +1533,63 @@ def main(argv=None) -> int:
             write_gate_evidence_file(args.output, encoded)
         print(encoded)
         return 0 if dossier.get('all_candidate_evidence_passed') is True else 1
+
+    if args.command == 'issue-gate-result':
+        from veronica.gate_evidence_verifiers import (
+            validate_gate_evidence_output_path,
+            write_gate_evidence_file,
+        )
+        from veronica.kernel_freeze_chain import build_gate_result
+        from veronica.signed_gate_bundle import (
+            load_ed25519_private_key_hex_file,
+            sign_gate_result,
+        )
+
+        if args.output is not None:
+            validate_gate_evidence_output_path(args.output)
+        preds = {}
+        for item in args.predecessor:
+            if '=' not in item:
+                raise ValueError('invalid-predecessor-format')
+            p_gate, p_dig = item.split('=', 1)
+            if not p_gate.strip() or not p_dig.strip():
+                raise ValueError('invalid-predecessor-format')
+            if p_gate in preds:
+                raise ValueError(f'duplicate-predecessor:{p_gate}')
+            preds[p_gate] = p_dig
+        priv_bytes = load_ed25519_private_key_hex_file(args.private_key_file)
+        gr = build_gate_result(
+            gate_name=args.gate_name,
+            kernel_baseline_digest=args.kernel_baseline_digest,
+            subject_digest=args.subject_digest,
+            issuer_authority=args.issuer_authority,
+            evidence_manifest_digest=args.evidence_manifest_digest,
+            valid_from_utc=args.valid_from_utc,
+            valid_until_utc=args.valid_until_utc,
+            predecessor_result_digests=preds,
+            public_extension_targets=[],
+        )
+        signed = sign_gate_result(gr, issuer_key_id=args.issuer_key_id, private_key_bytes=priv_bytes)
+        encoded = json.dumps(signed, indent=2, sort_keys=True, ensure_ascii=False, allow_nan=False)
+        if args.output is not None:
+            write_gate_evidence_file(args.output, encoded)
+        print(encoded)
+        return 0
+
+    if args.command == 'verify-signed-gate-bundle':
+        from veronica.gate_evidence_verifiers import load_gate_evidence_file
+        from veronica.signed_gate_bundle import verify_signed_gate_bundle
+
+        raw_bundle = load_gate_evidence_file(args.file)
+        trusted_kr = None
+        if args.keyring_file is not None:
+            loaded_kr = load_gate_evidence_file(args.keyring_file)
+            if type(loaded_kr) is not dict:
+                raise ValueError('gate-keyring-must-be-object')
+            trusted_kr = loaded_kr
+        ver = verify_signed_gate_bundle(raw_bundle, trusted_keyring=trusted_kr)
+        print(json.dumps(ver, indent=2, sort_keys=True, ensure_ascii=False, allow_nan=False))
+        return 0
 
     return 2
 

@@ -1,6 +1,6 @@
 # CT697 受治理 Agent 只读 Grant 与实时剩余预算查询端点（`GET /v1/tenants/<t>/agent/grants`）
 
-- **状态**：`in_progress`
+- **状态**：`accepted`
 - **阶段**：阶段 AP00 / 受治理 Agent 控制面与方案 A3 双存储（在 `AgentStorePort`、`SqliteAgentStoreBundle`、`PostgresAgentStoreBundle` 与 `GovernedAgentLlmRunner` 新增按租户/主体严格隔离的只读 `list_grants`，在多租户 HTTP / ASGI 运行时与 OpenAPI 3.1 契约新增 `GET /v1/tenants/<t>/agent/grants`，并完成双版 Python + 隔离 A2 + 本机 Docker `postgres:16-alpine` 实跑验真；非正式 Gate 声明）
 - **基线**：`338f5a34`（`main`，CT696 已合入，全仓零遗留 P3）
 - **分支**：`codex/ct697-agent-list-grants-dual-store-and-openapi`
@@ -51,4 +51,11 @@
 
 ## 偏差与剩余风险
 
-- 待执行与独立审查后如实记录。
+- 无偏离白名单与设计目标；独立只读审查首审 **`0/0/0`**（`P1=0, P2=0, P3=0`，全仓零遗留 P3）。
+- 已完成验证：
+  - `git diff --check` 零错误，`src/veronica/` 零 `unittest`/`pytest`/`test_` 导入，`pyproject.toml: dependencies = []`。
+  - 双版 Python（Apple CPython `3.9.6` & `mise` CPython `3.13.16`）：`test_governed_agent_runner` + `test_multitenant_runtime` + `test_asgi_adapter` + `test_postgres_store_adapter` 全绿（27 项 OK）。
+  - 隔离 A2 环境 `tools/runtime/.venv/bin/python`：`test_a2_live_uvicorn_ed25519` + `test_asgi_adapter` **8/8 OK（`0.948s`）**。
+  - 本机 Docker 真实 `postgres:16-alpine` + Apache-2.0 `asyncpg`：`test_postgres_store_adapter` **4/4 OK（`1.971s`）**，实证 PostgreSQL 16 下 `GET /v1/tenants/<t>/agent/grants` 实时 `used_tokens`/`remaining_tokens` 计算、同租户跨主体零泄漏、跨租户 `403` 与 Go Witness 跨语言验真（测完已自动清理临时容器与环境）。
+- 剩余风险：
+  - 本切片为受治理 Agent 控制面只读查询能力增强，不构成正式 `ContractArtifactGate`、`ApplicationDependencyLockGate`、`PlatformIntegrationGate`、`DeploymentQualificationGate` 或 `ProductionApproval`。

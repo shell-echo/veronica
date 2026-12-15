@@ -1,5 +1,8 @@
 # C2/C3当前收口路径
 
+[CT697 受治理 Agent 只读 Grant 与实时剩余预算查询端点（`GET /v1/tenants/<t>/agent/grants`）](../CT697_AGENT_LIST_GRANTS_DUAL_STORE_AND_OPENAPI.md)
+`accepted`（阶段 AP00/受治理 Agent & 方案 A3→在 `AgentStorePort`、`SqliteAgentStoreBundle`、`PostgresAgentStoreBundle` 与 `GovernedAgentLlmRunner` 新增按租户与主体严格隔离的只读 `list_grants`（实时计算 `used_tokens` 与 `remaining_tokens`），在多租户 HTTP / ASGI 与 OpenAPI 3.1 契约同步暴露 `GET /v1/tenants/<t>/agent/grants` 并更新 `docs/DEPLOYMENT_PROTOTYPE.md` 第 8 节，零改动审计快照格式，非正式 Gate 声明）。在已合入 `main`（`338f5a34`）的 CT696 基础上，双版 Python `3.9.6` & `3.13.16` 27 项全绿 + 隔离 A2 **8/8 OK** + 本机 Docker 真实 `postgres:16-alpine` **4/4 OK（`1.971s`）** 实证同租户跨主体零泄漏与跨租户 `403`，独立首审 **`0/0/0`**（全仓零遗留 P3）。
+
 [CT696 GitHub Actions 新增 `a3-container-stack` 实机双容器 + Go Witness 跨语言 CI 流水线](../CT696_CI_A3_CONTAINER_STACK_AND_GO_WITNESS.md)
 `accepted`（阶段 AP00/方案 A3 & CI→在 `.github/workflows/veronica-ci.yml` 新增独立 `a3-container-stack` job，在 `ubuntu-latest` 每次 `push`/`PR` 自动执行 `veronica verify-a3-container-stack` 并由零外部依赖 Go Witness `verify-a3-container-stack` 跨语言离线验真报告，同步补齐 `test_container_verifier.py` CI 契约断言与 `docs/DEPLOYMENT_PROTOTYPE.md` 第 7 节，非正式 Gate 声明）。在已合入 `main`（`3e6ee6f9`）的 CT695 基础上，双版 Python `3.9.6` & `3.13.16` **6/6 OK** + Go `1.26.10` **6/6 PASS** + YAML 语法校验通过，独立首审 **`0/0/0`**（全仓零遗留 P3）。
 

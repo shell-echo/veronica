@@ -7,8 +7,9 @@
 //   - verify-agent-audit     (veronica-governed-agent-audit-snapshot-v1)
 //   - verify-module-audit    (veronica-ap00-module-audit-snapshot-v1)
 //   - verify-workorder-audit (veronica-ap00-workorder-audit-snapshot-v1)
-//   - verify-gate-submission (veronica-c7-and-lock-gate-submission-v1)
-//   - verify-handoff-packet  (veronica-handoff-packet-v1)
+//   - verify-gate-submission    (veronica-c7-and-lock-gate-submission-v1)
+//   - verify-handoff-packet     (veronica-handoff-packet-v1)
+//   - verify-a3-container-stack (veronica-ap00-a3-container-stack-v1)
 //
 // Honesty boundary: local AP00 cross-language witness; does NOT alter formal Gate status.
 package main
@@ -32,8 +33,9 @@ const (
 	formatAgentAudit     = "veronica-governed-agent-audit-snapshot-v1"
 	formatModuleAudit    = "veronica-ap00-module-audit-snapshot-v1"
 	formatWorkOrderAudit = "veronica-ap00-workorder-audit-snapshot-v1"
-	formatGateSubmission = "veronica-c7-and-lock-gate-submission-v1"
-	formatHandoffPacket  = "veronica-handoff-packet-v1"
+	formatGateSubmission   = "veronica-c7-and-lock-gate-submission-v1"
+	formatHandoffPacket    = "veronica-handoff-packet-v1"
+	formatA3ContainerStack = "veronica-ap00-a3-container-stack-v1"
 )
 
 var (
@@ -295,6 +297,8 @@ func verifyHonestMaturity(m map[string]any, requireContractIssuedFalse bool) err
 		if len(mat) != 8 {
 			return errors.New("maturity-extra-keys-rejected")
 		}
+	} else if len(mat) != 7 {
+		return errors.New("maturity-extra-keys-rejected")
 	}
 	parents, err := requireExactInt(mat, "original_parents_open")
 	if err != nil || parents != 8600 {
@@ -774,9 +778,120 @@ func verifyGateSubmissionBundle(bundle map[string]any) (map[string]any, error) {
 	}, nil
 }
 
+func verifyA3ContainerStackReport(report map[string]any) (map[string]any, error) {
+	declared, err := requireSHA256(report, "a3_container_stack_digest")
+	if err != nil {
+		return nil, errors.New("a3-container-stack-digest-missing")
+	}
+	body := bodyWithoutKey(report, "a3_container_stack_digest")
+
+	fmtVal, err := requireString(body, "format")
+	if err != nil || fmtVal != formatA3ContainerStack {
+		return nil, errors.New("a3-container-stack-format-invalid")
+	}
+	bpRev, err := requireString(body, "blueprint_revision")
+	if err != nil || bpRev != "veronica-blueprint-kernel-v1-revision-0036" {
+		return nil, errors.New("a3-container-stack-blueprint-invalid")
+	}
+	mode, err := requireString(body, "mode")
+	if err != nil || (mode != "contracts_only" && mode != "live_a3_container_stack") {
+		return nil, errors.New("a3-container-stack-mode-invalid")
+	}
+
+	expectedKeys := map[string]bool{
+		"format": true, "blueprint_revision": true, "mode": true,
+		"verified": true, "contracts_verified": true, "lock_package_count": true,
+		"contract_digests": true, "maturity": true,
+	}
+	liveBoolFlags := []string{
+		"postgres_backend_verified",
+		"ed25519_auth_verified",
+		"unsigned_rejected_401",
+		"cross_tenant_rejected_403",
+		"read_only_rootfs_verified",
+		"sigkill_cold_recovery_verified",
+	}
+	if mode == "live_a3_container_stack" {
+		for _, f := range liveBoolFlags {
+			expectedKeys[f] = true
+		}
+		expectedKeys["agent_audit_snapshot_digest"] = true
+	}
+	if len(body) != len(expectedKeys) {
+		return nil, errors.New("a3-container-stack-keys-invalid")
+	}
+	for k := range body {
+		if !expectedKeys[k] {
+			return nil, errors.New("a3-container-stack-keys-invalid")
+		}
+	}
+
+	for _, f := range []string{"verified", "contracts_verified"} {
+		v, ok := body[f].(bool)
+		if !ok || !v {
+			return nil, fmt.Errorf("a3-container-stack-flag-invalid:%s", f)
+		}
+	}
+	pkgCount, err := requireExactInt(body, "lock_package_count")
+	if err != nil || pkgCount != 14 {
+		return nil, errors.New("a3-container-stack-lock-count-invalid")
+	}
+
+	cd, ok := body["contract_digests"].(map[string]any)
+	if !ok {
+		return nil, errors.New("a3-container-stack-contract-digests-invalid")
+	}
+	expectedCDKeys := []string{
+		"compose_a3_sha256",
+		"dockerfile_a3_sha256",
+		"dockerignore_a3_sha256",
+		"requirements_a3_lock_sha256",
+		"runtime_lock_summary_digest",
+	}
+	if len(cd) != len(expectedCDKeys) {
+		return nil, errors.New("a3-container-stack-contract-digests-invalid")
+	}
+	for _, k := range expectedCDKeys {
+		if _, err := requireSHA256(cd, k); err != nil {
+			return nil, fmt.Errorf("a3-container-stack-contract-digest-invalid:%s", k)
+		}
+	}
+
+	if mode == "live_a3_container_stack" {
+		for _, f := range liveBoolFlags {
+			v, ok := body[f].(bool)
+			if !ok || !v {
+				return nil, fmt.Errorf("a3-container-stack-flag-invalid:%s", f)
+			}
+		}
+		if _, err := requireSHA256(body, "agent_audit_snapshot_digest"); err != nil {
+			return nil, errors.New("a3-container-stack-agent-audit-digest-invalid")
+		}
+	}
+
+	if err := verifyHonestMaturity(body, false); err != nil {
+		return nil, err
+	}
+	recomputed, err := canonicalDigest(body)
+	if err != nil {
+		return nil, err
+	}
+	if recomputed != declared {
+		return nil, errors.New("a3-container-stack-digest-tampered")
+	}
+	return map[string]any{
+		"verified":                  true,
+		"witness_language":          "go",
+		"format":                    formatA3ContainerStack,
+		"mode":                      mode,
+		"lock_package_count":        pkgCount,
+		"a3_container_stack_digest": declared,
+	}, nil
+}
+
 func runCLI(args []string, stdout, stderr io.Writer) int {
 	if len(args) != 2 {
-		fmt.Fprintln(stderr, "usage: veronica-witness-go <verify-agent-audit|verify-module-audit|verify-workorder-audit|verify-gate-submission|verify-handoff-packet> <file>")
+		fmt.Fprintln(stderr, "usage: veronica-witness-go <verify-agent-audit|verify-module-audit|verify-workorder-audit|verify-gate-submission|verify-handoff-packet|verify-a3-container-stack> <file>")
 		return 2
 	}
 	cmd, path := args[0], args[1]
@@ -797,6 +912,8 @@ func runCLI(args []string, stdout, stderr io.Writer) int {
 		res, err = verifyGateSubmissionBundle(obj)
 	case "verify-handoff-packet":
 		res, err = verifyHandoffPacket(obj)
+	case "verify-a3-container-stack":
+		res, err = verifyA3ContainerStackReport(obj)
 	default:
 		fmt.Fprintf(stderr, "unknown-command:%s\n", cmd)
 		return 2

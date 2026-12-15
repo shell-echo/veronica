@@ -315,3 +315,115 @@ func TestSymlinkRejectedByCLI(t *testing.T) {
 		t.Fatalf("expected symlink rejection, rc=%d stderr=%q", rc, errBuf.String())
 	}
 }
+
+func TestVerifyA3ContainerStackPositiveAndNegative(t *testing.T) {
+	sha := "sha256:" + strings.Repeat("a", 64)
+	makeLiveBody := func() map[string]any {
+		return map[string]any{
+			"format":                         formatA3ContainerStack,
+			"blueprint_revision":             "veronica-blueprint-kernel-v1-revision-0036",
+			"mode":                           "live_a3_container_stack",
+			"verified":                       true,
+			"contracts_verified":             true,
+			"lock_package_count":             json.Number("14"),
+			"postgres_backend_verified":      true,
+			"ed25519_auth_verified":          true,
+			"unsigned_rejected_401":          true,
+			"cross_tenant_rejected_403":      true,
+			"read_only_rootfs_verified":      true,
+			"sigkill_cold_recovery_verified": true,
+			"agent_audit_snapshot_digest":    sha,
+			"contract_digests": map[string]any{
+				"compose_a3_sha256":           sha,
+				"dockerfile_a3_sha256":        sha,
+				"dockerignore_a3_sha256":      sha,
+				"requirements_a3_lock_sha256": sha,
+				"runtime_lock_summary_digest": sha,
+			},
+			"maturity": map[string]any{
+				"formal_contract_gate_passed":        false,
+				"application_dependency_lock_passed": false,
+				"platform_integration_gate_passed":   false,
+				"deployment_qualified":               false,
+				"production_approved":                false,
+				"original_parents_open":              json.Number("8600"),
+				"r36_49_formal_status":               "not_executed",
+			},
+		}
+	}
+	seal := func(body map[string]any) map[string]any {
+		d, err := canonicalDigest(body)
+		if err != nil {
+			t.Fatalf("digest failed: %v", err)
+		}
+		out := map[string]any{"a3_container_stack_digest": d}
+		for k, v := range body {
+			out[k] = v
+		}
+		return out
+	}
+
+	// Positive live mode
+	liveRes, err := verifyA3ContainerStackReport(seal(makeLiveBody()))
+	if err != nil || liveRes["verified"] != true || liveRes["mode"] != "live_a3_container_stack" {
+		t.Fatalf("expected valid live A3 report, got res=%v err=%v", liveRes, err)
+	}
+
+	// Positive contracts_only mode
+	contractsBody := map[string]any{
+		"format":             formatA3ContainerStack,
+		"blueprint_revision": "veronica-blueprint-kernel-v1-revision-0036",
+		"mode":               "contracts_only",
+		"verified":           true,
+		"contracts_verified": true,
+		"lock_package_count": json.Number("14"),
+		"contract_digests":   makeLiveBody()["contract_digests"],
+		"maturity":           makeLiveBody()["maturity"],
+	}
+	contractsRes, err := verifyA3ContainerStackReport(seal(contractsBody))
+	if err != nil || contractsRes["verified"] != true || contractsRes["mode"] != "contracts_only" {
+		t.Fatalf("expected valid contracts_only A3 report, got res=%v err=%v", contractsRes, err)
+	}
+
+	// Negative: extra injected key inside maturity (even with rehashed digest)
+	badMatExtra := makeLiveBody()
+	badMatExtra["maturity"].(map[string]any)["contract_issued"] = true
+	if _, err := verifyA3ContainerStackReport(seal(badMatExtra)); err == nil || !strings.Contains(err.Error(), "maturity-extra-keys-rejected") {
+		t.Fatalf("expected maturity-extra-keys-rejected, got: %v", err)
+	}
+
+	// Negative: tampered digest
+	tampered := seal(makeLiveBody())
+	tampered["a3_container_stack_digest"] = "sha256:" + strings.Repeat("0", 64)
+	if _, err := verifyA3ContainerStackReport(tampered); err == nil || !strings.Contains(err.Error(), "a3-container-stack-digest-tampered") {
+		t.Fatalf("expected digest tamper error, got: %v", err)
+	}
+
+	// Negative: sigkill_cold_recovery_verified=false (even with rehashed digest)
+	badSigkill := makeLiveBody()
+	badSigkill["sigkill_cold_recovery_verified"] = false
+	if _, err := verifyA3ContainerStackReport(seal(badSigkill)); err == nil || !strings.Contains(err.Error(), "a3-container-stack-flag-invalid:sigkill_cold_recovery_verified") {
+		t.Fatalf("expected sigkill flag rejection, got: %v", err)
+	}
+
+	// Negative: overclaimed maturity
+	badMat := makeLiveBody()
+	badMat["maturity"].(map[string]any)["production_approved"] = true
+	if _, err := verifyA3ContainerStackReport(seal(badMat)); err == nil || !strings.Contains(err.Error(), "maturity") {
+		t.Fatalf("expected maturity rejection, got: %v", err)
+	}
+
+	// Negative: wrong lock_package_count
+	badCount := makeLiveBody()
+	badCount["lock_package_count"] = json.Number("13")
+	if _, err := verifyA3ContainerStackReport(seal(badCount)); err == nil || !strings.Contains(err.Error(), "a3-container-stack-lock-count-invalid") {
+		t.Fatalf("expected lock count rejection, got: %v", err)
+	}
+
+	// Negative: extra unexpected key
+	badKey := makeLiveBody()
+	badKey["extra_field"] = true
+	if _, err := verifyA3ContainerStackReport(seal(badKey)); err == nil || !strings.Contains(err.Error(), "a3-container-stack-keys-invalid") {
+		t.Fatalf("expected extra key rejection, got: %v", err)
+	}
+}

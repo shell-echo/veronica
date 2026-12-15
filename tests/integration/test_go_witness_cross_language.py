@@ -11,6 +11,7 @@ import tempfile
 import unittest
 
 from veronica.adapters import DeterministicStubLlmAdapter
+from veronica.container_verifier import validate_a3_container_contracts
 from veronica.gate_submission_bundle import build_gate_submission_bundle, verify_gate_submission_bundle
 from veronica.governed_agent_runner import verify_agent_audit_snapshot
 from veronica.handoff_packet import build_handoff_packet, verify_handoff_packet
@@ -151,9 +152,11 @@ class TestGoSecondLanguageKernelWitness(unittest.TestCase):
             )
             self.assertTrue(verify_gate_submission_bundle(sub_bundle)['verified'])
 
+            a3_contracts = validate_a3_container_contracts(REPO_ROOT)
             extra_cases = (
                 ('verify-handoff-packet', handoff, 'handoff_packet_digest', 'handoff-packet-tampered'),
                 ('verify-gate-submission', sub_bundle, 'submission_bundle_digest', 'submission-bundle-digest-tampered'),
+                ('verify-a3-container-stack', a3_contracts, 'a3_container_stack_digest', 'a3-container-stack-digest-tampered'),
             )
             for cmd, doc, digest_key, expected_err in extra_cases:
                 gp = tmp / f'{cmd}_good.json'
@@ -168,6 +171,8 @@ class TestGoSecondLanguageKernelWitness(unittest.TestCase):
                 tampered = copy.deepcopy(doc)
                 if cmd == 'verify-handoff-packet':
                     tampered['blueprint']['revision'] = 'forged-rev'
+                elif cmd == 'verify-a3-container-stack':
+                    tampered['contract_digests']['compose_a3_sha256'] = forged_sha
                 else:
                     tampered['blueprint_revision'] = 'forged-rev'
                 bp = tmp / f'{cmd}_bad.json'

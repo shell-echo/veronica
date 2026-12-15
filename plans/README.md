@@ -1,5 +1,8 @@
 # 实施切片计划索引
 
+[CT704 全 31 包同版本 C5/C6/C7、双版全量回归、Go Witness 与实机 A3 双容器（含 `/ready` 与 RBAC）收官总封板](CT704_31PKG_21SUITE_A3_GO_FINAL_SEAL.md)
+`accepted`（阶段 AP00/CT701–CT704 收官总封板→在 `verify_a3_container_stack()` `SIGKILL` 冷启前后双向纳入 CT703 `GET /ready`（`SELECT 1` + `postgres` + `rbac_enabled`）校验，并完成 6 维全仓收官封板：31 包锁定工具链 **31/31 `passed`（1,355/1,355 零漂移）** + 双版核心 **19/19** / 全 21 套集成 **89/89** / Go Witness 跨语言 **2/2** + A2/A3 双锁与无 `.git` 复现（`475` 文件）跨版本同摘要 + 隔离 A2 **8/8** + Go **6/6 PASS** + 裸宿主机实机 A3 双容器与 Go Witness 离线验真全绿，独立终审 **`0/0/0`**，全仓零遗留 P3，非正式 Gate 声明）。
+
 [CT703 零 PII 就绪探针（`GET /ready`）与 PostgreSQL 16 实时探活](CT703_READINESS_PROBE_AND_POSTGRES_PING.md)
 `accepted`（阶段 AP00/方案 A2 & A3→新增零密码泄漏的 `ping_postgres_dsn` 与零 PII `GET /ready`（`200`/`503`，OpenAPI 3.1 第 18 路径），支持缺失/符号链接存储目录与 PostgreSQL 不可达 `503` 降级，非正式 Gate 声明）。双版 Python 全绿 + 本机 Docker `postgres:16-alpine` + `asyncpg 0.32.0` **4/4 OK（`0.757s`）**，独立终审 **`0/0/0`**（全仓零遗留 P3）。
 

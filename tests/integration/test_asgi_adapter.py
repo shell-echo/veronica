@@ -335,6 +335,16 @@ class TestMultiTenantAsgiAdapter(unittest.TestCase):
                             http_503_body = json.loads(http_err.exception.read().decode('utf-8'))
                             self.assertEqual(http_503_body['status'], 'not_ready')
                             self.assertNotIn(td_fail, json.dumps(http_503_body))
+
+                            # Symlinked tenants root must also fail-closed with 503.
+                            sym_target = Path(td_fail) / 'real_tenants_target'
+                            sym_target.mkdir()
+                            (Path(td_fail) / 'rt' / 'tenants').symlink_to(sym_target)
+                            st_sym_503, body_sym_503 = asyncio.run(_asgi_call(app_fail, 'GET', '/ready'))
+                            self.assertEqual(st_sym_503, 503)
+                            self.assertEqual(body_sym_503['status'], 'not_ready')
+                            self.assertEqual(body_sym_503['checks']['data_dir'], 'storage-unavailable')
+                            self.assertNotIn(td_fail, json.dumps(body_sym_503))
                         finally:
                             srv.shutdown()
                             srv.server_close()

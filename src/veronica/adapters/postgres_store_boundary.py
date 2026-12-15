@@ -14,6 +14,7 @@ from __future__ import annotations
 import asyncio
 import hashlib
 import json
+import math
 import re
 import threading
 from typing import Any, List, Optional, Tuple
@@ -55,7 +56,7 @@ def ping_postgres_dsn(dsn: str, *, timeout: float = 3.0) -> Tuple[bool, str]:
     (e.g. ASGI / uvicorn) via a dedicated short-lived event loop thread.
     """
     cleaned = _validate_postgres_dsn(dsn)
-    if isinstance(timeout, bool) or not isinstance(timeout, (int, float)) or float(timeout) <= 0:
+    if isinstance(timeout, bool) or not isinstance(timeout, (int, float)) or not math.isfinite(float(timeout)) or float(timeout) <= 0:
         raise ValueError('postgres-invalid-timeout')
     timeout_s = float(timeout)
     try:
@@ -70,7 +71,7 @@ def ping_postgres_dsn(dsn: str, *, timeout: float = 3.0) -> Tuple[bool, str]:
         try:
             conn = await asyncio.wait_for(asyncpg.connect(dsn=cleaned, timeout=timeout_s), timeout=timeout_s)
             val = await asyncio.wait_for(conn.fetchval('SELECT 1'), timeout=timeout_s)
-            if val == 1:
+            if type(val) is int and val == 1:
                 result[0] = True
                 result[1] = 'ok'
         except Exception:
@@ -116,7 +117,7 @@ class PostgresAgentStoreBundle:
         self._dsn = _validate_postgres_dsn(dsn)
         if not isinstance(tenant_id, str) or _SAFE_TENANT_RE.fullmatch(tenant_id) is None:
             raise ValueError('postgres-invalid-tenant-id')
-        if isinstance(connect_timeout, bool) or not isinstance(connect_timeout, (int, float)) or float(connect_timeout) <= 0:
+        if isinstance(connect_timeout, bool) or not isinstance(connect_timeout, (int, float)) or not math.isfinite(float(connect_timeout)) or float(connect_timeout) <= 0:
             raise ValueError('postgres-invalid-timeout')
         self._tenant_id = tenant_id
         self._timeout = float(connect_timeout)

@@ -10,7 +10,9 @@ from pathlib import Path
 import shutil
 import socket
 import subprocess
+import sys
 import tempfile
+import types
 from typing import Optional, Tuple
 import unittest
 from unittest import mock
@@ -64,6 +66,57 @@ class TestPostgresAgentStoreAdapter(unittest.TestCase):
             ping_postgres_dsn('http://127.0.0.1:5432/db')
         with self.assertRaisesRegex(ValueError, 'postgres-invalid-timeout'):
             ping_postgres_dsn(f'postgresql://veronica:{secret_pw}@127.0.0.1:5432/veronica', timeout=True)
+        for bad_t in (float('nan'), float('inf'), float('-inf'), -1.0, 0.0):
+            with self.assertRaisesRegex(ValueError, 'postgres-invalid-timeout'):
+                ping_postgres_dsn(f'postgresql://veronica:{secret_pw}@127.0.0.1:5432/veronica', timeout=bad_t)
+
+        # Mocked asyncpg verifies strict int 1 check, conn.close(), and zero driver-error secret leakage in bare stdlib CI.
+        closed_calls = []
+
+        class _FakeConn:
+            def __init__(self, ret_val):
+                self._ret_val = ret_val
+
+            async def fetchval(self, query: str):
+                return self._ret_val
+
+            async def close(self):
+                closed_calls.append(True)
+
+        fake_dsn = f'postgresql://veronica:{secret_pw}@127.0.0.1:5432/veronica'
+        for non_int_one in (True, 2, '1', None):
+            fake_mod = types.ModuleType('asyncpg')
+
+            async def _fake_connect(*, dsn, timeout, _v=non_int_one):
+                return _FakeConn(_v)
+
+            fake_mod.connect = _fake_connect  # type: ignore[attr-defined]
+            with mock.patch.dict(sys.modules, {'asyncpg': fake_mod}):
+                self.assertEqual(ping_postgres_dsn(fake_dsn, timeout=1.0), (False, 'postgres-unreachable'))
+        self.assertEqual(len(closed_calls), 4)
+
+        fake_ok_mod = types.ModuleType('asyncpg')
+
+        async def _fake_connect_ok(*, dsn, timeout):
+            return _FakeConn(1)
+
+        fake_ok_mod.connect = _fake_connect_ok  # type: ignore[attr-defined]
+        with mock.patch.dict(sys.modules, {'asyncpg': fake_ok_mod}):
+            self.assertEqual(ping_postgres_dsn(fake_dsn, timeout=1.0), (True, 'ok'))
+        self.assertEqual(len(closed_calls), 5)
+
+        fake_err_mod = types.ModuleType('asyncpg')
+
+        async def _fake_connect_err(*, dsn, timeout):
+            raise RuntimeError(f'connection failed for {dsn}')
+
+        fake_err_mod.connect = _fake_connect_err  # type: ignore[attr-defined]
+        with mock.patch.dict(sys.modules, {'asyncpg': fake_err_mod}):
+            ok_err, reason_err = ping_postgres_dsn(fake_dsn, timeout=1.0)
+            self.assertFalse(ok_err)
+            self.assertEqual(reason_err, 'postgres-unreachable')
+            self.assertNotIn(secret_pw, reason_err)
+
         with socket.socket(socket.AF_INET, socket.SOCK_STREAM) as sock:
             sock.bind(('127.0.0.1', 0))
             closed_port = sock.getsockname()[1]

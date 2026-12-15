@@ -118,10 +118,19 @@ class TestMultiTenantAsgiAdapter(unittest.TestCase):
             self.assertIsInstance(verifier, SignatureVerifierPort)
             app = MultiTenantAsgiAdapter(rt, signature_verifier=verifier)
 
-            # 1. Health + method-not-allowed + unsupported scope.
+            # 1. Health + readiness + method-not-allowed + unsupported scope.
             st, body = asyncio.run(_asgi_call(app, 'GET', '/health'))
             self.assertEqual(st, 200)
             self.assertEqual(body['status'], 'ok')
+
+            st_r, body_r = asyncio.run(_asgi_call(app, 'GET', '/ready'))
+            self.assertEqual(st_r, 200)
+            self.assertEqual(body_r['status'], 'ready')
+            self.assertEqual(body_r['agent_store_backend'], 'sqlite')
+            self.assertEqual(body_r['rbac_enabled'], False)
+            self.assertEqual(body_r['checks'], {'data_dir': 'ok', 'sqlite': 'ok'})
+            self.assertEqual(body_r['maturity']['formal_contract_gate_passed'], False)
+            self.assertNotIn(td, json.dumps(body_r))
 
             st, body = asyncio.run(_asgi_call(app, 'DELETE', '/health'))
             self.assertEqual(st, 405)
@@ -288,6 +297,50 @@ class TestMultiTenantAsgiAdapter(unittest.TestCase):
 
                 with self.assertRaisesRegex(ValueError, 'asgi-invalid-max-body-bytes'):
                     MultiTenantAsgiAdapter(rt, max_body_bytes=0)
+
+                # Missing storage root must fail-closed with 503 on GET /ready (ASGI & stdlib HTTP, zero path leakage).
+                with tempfile.TemporaryDirectory() as td_fail:
+                    rt_fail = MultiTenantPlatformRuntime(Path(td_fail) / 'rt', modules_root=REPO_ROOT / 'modules')
+                    try:
+                        from veronica.http_server import _VeronicaThreadingHTTPServer
+                        from veronica.tenant_runtime import _make_multitenant_handler
+                        import threading
+                        from urllib import error as urlerror, request as urlrequest
+
+                        app_fail = MultiTenantAsgiAdapter(rt_fail)
+                        st_ok, _ = asyncio.run(_asgi_call(app_fail, 'GET', '/ready'))
+                        self.assertEqual(st_ok, 200)
+
+                        srv = _VeronicaThreadingHTTPServer(('127.0.0.1', 0), _make_multitenant_handler(rt_fail))
+                        srv_t = threading.Thread(target=srv.serve_forever, daemon=True)
+                        srv_t.start()
+                        try:
+                            port = srv.server_address[1]
+                            with urlrequest.urlopen(f'http://127.0.0.1:{port}/ready', timeout=3) as resp_http_ok:
+                                self.assertEqual(resp_http_ok.status, 200)
+                                http_ok_body = json.loads(resp_http_ok.read().decode('utf-8'))
+                                self.assertEqual(http_ok_body['status'], 'ready')
+                                self.assertNotIn(td_fail, json.dumps(http_ok_body))
+
+                            (Path(td_fail) / 'rt' / 'tenants').rmdir()
+                            st_503, body_503 = asyncio.run(_asgi_call(app_fail, 'GET', '/ready'))
+                            self.assertEqual(st_503, 503)
+                            self.assertEqual(body_503['status'], 'not_ready')
+                            self.assertEqual(body_503['checks']['data_dir'], 'storage-unavailable')
+                            self.assertNotIn(td_fail, json.dumps(body_503))
+
+                            with self.assertRaises(urlerror.HTTPError) as http_err:
+                                urlrequest.urlopen(f'http://127.0.0.1:{port}/ready', timeout=3)
+                            self.assertEqual(http_err.exception.code, 503)
+                            http_503_body = json.loads(http_err.exception.read().decode('utf-8'))
+                            self.assertEqual(http_503_body['status'], 'not_ready')
+                            self.assertNotIn(td_fail, json.dumps(http_503_body))
+                        finally:
+                            srv.shutdown()
+                            srv.server_close()
+                            srv_t.join(timeout=3)
+                    finally:
+                        rt_fail.close()
             finally:
                 rt.close()
 
@@ -361,6 +414,7 @@ class TestMultiTenantAsgiAdapter(unittest.TestCase):
                 self.assertEqual(oa['x-veronica-maturity']['r36_49_formal_status'], 'not_executed')
                 for expected_path in (
                     '/health',
+                    '/ready',
                     '/openapi.json',
                     '/metrics',
                     '/v1/tenants/{tenant_id}/workorders/{work_order_id}/audit',
@@ -372,7 +426,8 @@ class TestMultiTenantAsgiAdapter(unittest.TestCase):
                     '/v1/tenants/{tenant_id}/rbac/whoami',
                 ):
                     self.assertIn(expected_path, oa['paths'])
-                self.assertEqual(len(oa['paths']), 17)
+                self.assertEqual(len(oa['paths']), 18)
+                self.assertIn('503', oa['paths']['/ready']['get']['responses'])
                 self.assertIn('get', oa['paths']['/v1/tenants/{tenant_id}/agent/grants'])
                 self.assertIn('post', oa['paths']['/v1/tenants/{tenant_id}/agent/grants'])
                 # Verify GET /v1/tenants/<t>/agent/grants enforces HMAC auth & principal isolation.

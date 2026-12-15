@@ -210,6 +210,9 @@ class MultiTenantAsgiAdapter:
         try:
             if req.path == '/health':
                 return HttpAdapterResponse.json_response(200, self._runtime.health())
+            if req.path == '/ready':
+                is_ready, body = self._runtime.readiness()
+                return HttpAdapterResponse.json_response(200 if is_ready else 503, body)
             if req.path == '/openapi.json':
                 return HttpAdapterResponse.json_response(200, build_openapi_schema())
             if req.path in ('/metrics', '/metrics?format=prometheus'):

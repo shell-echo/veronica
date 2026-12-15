@@ -49,6 +49,7 @@ from veronica.adapters.llm_provider_boundary import (
 from veronica.adapters.postgres_store_boundary import (
     PostgresAgentStoreBundle,
     _validate_postgres_dsn,
+    ping_postgres_dsn,
 )
 from veronica.adapters.rbac_boundary import (
     ALL_RBAC_PERMISSIONS,
@@ -325,6 +326,43 @@ class MultiTenantPlatformRuntime:
             'work_order_count': wo_count,
             'maturity': _honest_maturity(),
         }
+
+    def readiness(self, *, postgres_timeout: float = 3.0) -> Tuple[bool, dict]:
+        """Zero-PII readiness probe (`GET /ready`) for container orchestrators.
+
+        Checks non-symlink storage roots and, when Option A3 PostgreSQL is configured,
+        runs a live fail-closed `SELECT 1` probe with zero DSN/password leakage.
+        """
+        try:
+            data_dir_ok = (
+                self.data_dir.is_dir()
+                and not self.data_dir.is_symlink()
+                and self._tenants_root.is_dir()
+                and not self._tenants_root.is_symlink()
+            )
+        except OSError:
+            data_dir_ok = False
+        checks: Dict[str, str] = {
+            'data_dir': 'ok' if data_dir_ok else 'storage-unavailable',
+        }
+        ready = data_dir_ok
+        if self._agent_postgres_dsn is not None:
+            backend = 'postgres'
+            pg_ok, pg_status = ping_postgres_dsn(self._agent_postgres_dsn, timeout=postgres_timeout)
+            checks['postgres'] = pg_status
+            ready = ready and pg_ok
+        else:
+            backend = 'sqlite'
+            checks['sqlite'] = 'ok' if data_dir_ok else 'storage-unavailable'
+        payload = {
+            'status': 'ready' if ready else 'not_ready',
+            'mode': 'multitenant',
+            'agent_store_backend': backend,
+            'rbac_enabled': self._rbac_policy is not None,
+            'checks': checks,
+            'maturity': _honest_maturity(),
+        }
+        return ready, payload
 
     def _authorize(
         self,
@@ -1175,6 +1213,16 @@ def build_openapi_schema() -> dict:
 
     paths = {
         '/health': _op('/health', 'get', 'Process liveness & honest maturity status', responses={'200': {'description': 'OK'}}, protected=False),
+        '/ready': _op(
+            '/ready',
+            'get',
+            'Zero-PII readiness probe (storage & live PostgreSQL ping; 200 ready, 503 not_ready)',
+            responses={
+                '200': {'description': 'Ready'},
+                '503': {'description': 'Not ready (storage or PostgreSQL unreachable)'},
+            },
+            protected=False,
+        ),
         '/openapi.json': _op('/openapi.json', 'get', 'Machine-readable OpenAPI 3.1.0 schema (zero PII)', responses={'200': {'description': 'OpenAPI JSON'}}, protected=False),
         '/metrics': _op(
             '/metrics',
@@ -1302,6 +1350,10 @@ def _make_multitenant_handler(
             try:
                 if self.path == '/health':
                     self._send_json(200, runtime.health())
+                    return
+                if self.path == '/ready':
+                    is_ready, body = runtime.readiness()
+                    self._send_json(200 if is_ready else 503, body)
                     return
                 if self.path == '/openapi.json':
                     self._send_json(200, build_openapi_schema())

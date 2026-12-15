@@ -8,6 +8,7 @@ import json
 import os
 from pathlib import Path
 import shutil
+import socket
 import subprocess
 import tempfile
 from typing import Optional, Tuple
@@ -21,6 +22,7 @@ from veronica.adapters import (
     LlmMessage,
     MultiTenantAsgiAdapter,
     PostgresAgentStoreBundle,
+    ping_postgres_dsn,
 )
 from veronica.dependency_lock_verifier import verify_runtime_candidate_lock
 from veronica.governed_agent_runner import (
@@ -58,6 +60,20 @@ class TestPostgresAgentStoreAdapter(unittest.TestCase):
         if not HAS_ASYNCPG:
             with self.assertRaisesRegex(RuntimeError, 'postgres-asyncpg-dependency-missing'):
                 store.get_grant('g-1')
+        with self.assertRaisesRegex(ValueError, 'postgres-invalid-dsn'):
+            ping_postgres_dsn('http://127.0.0.1:5432/db')
+        with self.assertRaisesRegex(ValueError, 'postgres-invalid-timeout'):
+            ping_postgres_dsn(f'postgresql://veronica:{secret_pw}@127.0.0.1:5432/veronica', timeout=True)
+        with socket.socket(socket.AF_INET, socket.SOCK_STREAM) as sock:
+            sock.bind(('127.0.0.1', 0))
+            closed_port = sock.getsockname()[1]
+        ok_ping, reason_ping = ping_postgres_dsn(
+            f'postgresql://veronica:{secret_pw}@127.0.0.1:{closed_port}/veronica',
+            timeout=1.0,
+        )
+        self.assertFalse(ok_ping)
+        self.assertIn(reason_ping, ('postgres-asyncpg-dependency-missing', 'postgres-unreachable'))
+        self.assertNotIn(secret_pw, reason_ping)
         store.close()
 
     def test_runtime_env_wiring_fail_closed_and_compose_a3_contract(self) -> None:
@@ -102,7 +118,10 @@ class TestPostgresAgentStoreAdapter(unittest.TestCase):
                         llm_provider=DeterministicStubLlmAdapter(),
                     )
 
-            valid_dsn = 'postgresql://veronica:secret-pw-888@127.0.0.1:5432/veronica'
+            with socket.socket(socket.AF_INET, socket.SOCK_STREAM) as sock:
+                sock.bind(('127.0.0.1', 0))
+                unreachable_port = sock.getsockname()[1]
+            valid_dsn = f'postgresql://veronica:secret-pw-888@127.0.0.1:{unreachable_port}/veronica'
             with mock.patch.dict(os.environ, {AGENT_POSTGRES_DSN_ENV_VAR: valid_dsn}):
                 rt = MultiTenantPlatformRuntime(
                     Path(td) / 'r3',
@@ -110,6 +129,20 @@ class TestPostgresAgentStoreAdapter(unittest.TestCase):
                 )
                 try:
                     self.assertNotIn('secret-pw-888', repr(rt))
+                    is_ready, ready_body = rt.readiness(postgres_timeout=1.0)
+                    self.assertFalse(is_ready)
+                    self.assertEqual(ready_body['status'], 'not_ready')
+                    self.assertEqual(ready_body['agent_store_backend'], 'postgres')
+                    self.assertIn(
+                        ready_body['checks']['postgres'],
+                        ('postgres-asyncpg-dependency-missing', 'postgres-unreachable'),
+                    )
+                    self.assertNotIn('secret-pw-888', json.dumps(ready_body))
+                    app_unready = MultiTenantAsgiAdapter(rt)
+                    from veronica.adapters import HttpAdapterRequest
+                    resp_503 = app_unready.handle_request(HttpAdapterRequest(method='GET', path='/ready'))
+                    self.assertEqual(resp_503.status_code, 503)
+                    self.assertNotIn('secret-pw-888', resp_503.body.decode('utf-8'))
                     if not HAS_ASYNCPG:
                         with self.assertRaisesRegex(RuntimeError, 'postgres-asyncpg-dependency-missing'):
                             rt.issue_agent_grant(
@@ -176,6 +209,16 @@ class TestPostgresAgentStoreAdapter(unittest.TestCase):
                 rt1 = MultiTenantPlatformRuntime(Path(td) / 'data1', llm_provider=DeterministicStubLlmAdapter())
                 app1 = MultiTenantAsgiAdapter(rt1)
                 try:
+                    # Live PostgreSQL 16 SELECT 1 readiness probe via ASGI (must work inside running event loop)
+                    self.assertEqual(ping_postgres_dsn(TEST_PG_DSN, timeout=3.0), (True, 'ok'))
+                    s_rdy, rdy = asyncio.run(_call_asgi(app1, 'GET', '/ready', 'tenant-a3-one', 'principal-one'))
+                    self.assertEqual(s_rdy, 200)
+                    self.assertEqual(rdy['status'], 'ready')
+                    self.assertEqual(rdy['agent_store_backend'], 'postgres')
+                    self.assertEqual(rdy['checks'], {'data_dir': 'ok', 'postgres': 'ok'})
+                    self.assertEqual(rdy['maturity']['formal_contract_gate_passed'], False)
+                    self.assertNotIn(TEST_PG_DSN, json.dumps(rdy))
+                    self.assertNotIn('tenant-a3-one', json.dumps(rdy))
                     s_g1, _ = asyncio.run(
                         _call_asgi(
                             app1,

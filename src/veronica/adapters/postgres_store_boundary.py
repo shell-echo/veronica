@@ -16,7 +16,7 @@ import hashlib
 import json
 import re
 import threading
-from typing import Any, List, Optional
+from typing import Any, List, Optional, Tuple
 from urllib import parse as urlparse
 
 from veronica.adapters.store_boundary import AGENT_STORE_FILENAMES
@@ -46,6 +46,63 @@ def _redact_dsn(dsn: str) -> str:
     port = f':{parsed.port}' if parsed.port else ''
     path = parsed.path or ''
     return f'{parsed.scheme}://{host}{port}{path}'
+
+
+def ping_postgres_dsn(dsn: str, *, timeout: float = 3.0) -> Tuple[bool, str]:
+    """Fail-closed live PostgreSQL readiness probe (`SELECT 1`), zero DSN/password leakage.
+
+    Safe to invoke both synchronously and from inside a running asyncio event loop
+    (e.g. ASGI / uvicorn) via a dedicated short-lived event loop thread.
+    """
+    cleaned = _validate_postgres_dsn(dsn)
+    if isinstance(timeout, bool) or not isinstance(timeout, (int, float)) or float(timeout) <= 0:
+        raise ValueError('postgres-invalid-timeout')
+    timeout_s = float(timeout)
+    try:
+        import asyncpg
+    except ImportError:
+        return False, 'postgres-asyncpg-dependency-missing'
+
+    result: list = [False, 'postgres-unreachable']
+
+    async def _probe() -> None:
+        conn = None
+        try:
+            conn = await asyncio.wait_for(asyncpg.connect(dsn=cleaned, timeout=timeout_s), timeout=timeout_s)
+            val = await asyncio.wait_for(conn.fetchval('SELECT 1'), timeout=timeout_s)
+            if val == 1:
+                result[0] = True
+                result[1] = 'ok'
+        except Exception:
+            result[0] = False
+            result[1] = 'postgres-unreachable'
+        finally:
+            if conn is not None:
+                try:
+                    await asyncio.wait_for(conn.close(), timeout=min(timeout_s, 1.0))
+                except Exception:
+                    pass
+
+    def _runner() -> None:
+        loop = asyncio.new_event_loop()
+        try:
+            asyncio.set_event_loop(loop)
+            loop.run_until_complete(_probe())
+        except Exception:
+            result[0] = False
+            result[1] = 'postgres-unreachable'
+        finally:
+            try:
+                loop.close()
+            except Exception:
+                pass
+
+    t = threading.Thread(target=_runner, name='veronica-pg-ping', daemon=True)
+    t.start()
+    t.join(timeout=timeout_s * 2.0 + 1.0)
+    if t.is_alive():
+        return False, 'postgres-unreachable'
+    return bool(result[0]), str(result[1])
 
 
 class PostgresAgentStoreBundle:

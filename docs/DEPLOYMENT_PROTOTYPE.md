@@ -186,10 +186,11 @@ go run . verify-gate-submission /path/to/veronica_c7_and_lock_gate_submission.js
 go run . verify-a3-container-stack /path/to/a3_container_stack_report.json
 ```
 
-## 10. 方案 A2 可观测性与 OpenAPI 3.1 契约（CT686–CT687）
+## 10. 方案 A2 可观测性与 OpenAPI 3.1 契约（CT686–CT687、CT703）
 
+- `GET /ready`（零 PII 就绪探针，无需鉴权头）：校验非符号链接数据目录并在启用方案 A3 PostgreSQL 时通过惰性导入 `asyncpg` 实时执行 `SELECT 1` 探活；全部就绪返回 HTTP `200`（`status: "ready"`），存储或 PostgreSQL 不可达时 fail-closed 返回 HTTP `503`（`status: "not_ready"`），严禁泄漏任何 DSN/密码/路径或租户 PII。
 - `GET /metrics?format=prometheus`（或 `GET /metrics` 附带 `Accept: text/plain`）：输出零 PII 的标准 Prometheus `0.0.4` / OpenMetrics 1.0 兼容文本指标（含请求状态码、401/403/500、工单/模块/Agent 轮次计数及诚实 `veronica_formal_gate_passed{gate="..."} 0`），受与 JSON `/metrics` 同等的 HMAC/Ed25519 验签保护。
-- `GET /openapi.json`：返回零 PII 的机器可读 OpenAPI `3.1.0` 契约文档（完整列出全部健康、指标、工单、B08 模块、Agent Tool-Calling 与 RBAC 自省端点、鉴权头规范与 `x-veronica-maturity` 诚实成熟度声明）。
+- `GET /openapi.json`：返回零 PII 的机器可读 OpenAPI `3.1.0` 契约文档（共 18 条路径，完整列出全部健康、就绪探针、指标、工单、B08 模块、Agent Tool-Calling 与 RBAC 自省端点、鉴权头规范与 `x-veronica-maturity` 诚实成熟度声明）。
 - **Ed25519 三阶段零停机公钥轮换验真**：在隔离 A2 环境（`tools/runtime/.venv/bin/python`）运行 `PYTHONPATH=src:spec/contract/source_inputs tools/runtime/.venv/bin/python -B -m veronica.cli verify-ed25519-rotation --data-dir /tmp/veronica-ed-rot` 即可实机验证 `k1` 基线 → `k1+k2` 重叠与防重放 → `k2` 切流且 `k1` 吊销 `401` 三阶段零停机轮换与 `SIGTERM` 退出码 `[0, 0, 0]`。
 
 ## 11. 方案 A3 多主机存储可移植层（`AgentStorePort` + `PostgresAgentStoreBundle`，CT690–CT691）

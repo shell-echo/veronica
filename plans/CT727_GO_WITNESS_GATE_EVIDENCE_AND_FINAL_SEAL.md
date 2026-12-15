@@ -40,7 +40,7 @@
 
 ## 4. 状态 / 阶段
 
-- 当前状态：`in_progress`
+- 当前状态：`accepted`
 - 所属阶段：AP00 / r36 后置 Gate 自动化证据套件（CT724–CT727 第 4 片收官总封板，非正式 Gate 签发声明）
 
 ## 5. 验证计划
@@ -57,4 +57,17 @@
 
 ## 7. 偏差与剩余风险
 
-- 待全仓封板与独立审查完成后登记。
+- **偏差**：无（所有修改严格落入白名单 8 个文件；未修改 `spec/contract/source_inputs/`、`pyproject.toml`、`tools/witness_go/go.mod`（零 `require` 且无 `go.sum`）或 8 项诚实成熟度标志）。
+- **验证与全仓封板结论**：
+  - Go `1.26.10` Witness：`go vet ./...` 零警告，`go test -count=1 -v ./...` **9/9 PASS**（含严格递归防重复键/嵌套重复键/深度上限/`SameFile`+`LimitReader`/`utf8.Valid`/空 `--expected-gate` fail-closed 负测）。
+  - 双版 Python（Apple CPython `3.9.6` & `mise` Python `3.13.16`，`-B -W default`）：5 套核心 **19/19 OK** + 全 26 套集成与 Go 跨语言 **112/112 OK**。
+  - 隔离 Option A2 虚拟环境（`tools/runtime/.venv/bin/python`）：**10/10 OK**。
+  - 全部 5 项 CLI 跨版本（`3.9.6` == `3.13.16`）逐字节同摘要：
+    - `verify-security-gate`：`sha256:0d71a5479e2ce1125cee231226865a33ee0001a3d0370d2c6e15486fcaf401a9`
+    - `verify-reliability-gate`：`sha256:4616fe63bffe921ac098f9e5d959e8ec0fffd023a479c3fcdb6aefed3b1d2ac6`
+    - `verify-compatibility-gate`：`sha256:4a249eb7f0594a9cdcfbd87a55e58e06f7dc65d2372e1bab7d9b7a5cb97181d3`
+    - `verify-reproducible`：`484` 文件，`sha256:86d38e7b57a62cc3e196503d1f66696d1506396ae6ab60971346c55e62d204fe`（`isolated_has_git: false`）
+    - `verify-kernel-freeze-chain --as-of-utc 2026-12-15T12:00:00Z`：`sha256:0cdaa2157daa200f83e85077a9524100afaad2b7a453bdfc665f701a049ff4a4`
+  - 文档链接：`docs/DEPLOYMENT_PROTOTYPE.md` **19/19** 有效链接。
+  - 独立只读审查首轮提出 `P2=1, P3=2`（空 `--expected-gate ""` 严格 fail-closed、`os.Open`+`SameFile`+`LimitReader`+`utf8.Valid` 消除 TOCTOU/OOM 与跨语言 UTF-8 差异、补齐额外键/嵌套重复键/深度上限/非法 UTF-8 负测），全部关闭后复审确认 **`P1=0, P2=0, P3=0`**，全仓零遗留 P3。
+- **剩余风险与诚实边界**：CT724–CT727 全部 3 份后置 Gate 候选证据包与 Go Witness 跨语言验真均显式保留 `prototype_only: true`、`formal_gate_passed: false` 与全部 8 项诚实成熟度标志，不等同于正式 Gate 签批、公开激活或生产批准。

@@ -1,7 +1,7 @@
 # 实施切片计划索引
 
 [CT710 多副本 A3 与 Kubernetes 契约接入 GitHub Actions CI 及全仓双版总封板](CT710_MULTI_REPLICA_K8S_CI_AND_FINAL_SEAL.md)
-`in_progress`（阶段 AP00/CT707–CT710 收官总封板→将 `verify-k8s-contracts` 与 `verify-a3-multi-replica` 接入 GitHub Actions CI 并执行双版 5 核心 + 全 21 集成 + Go Witness 7/7 + 隔离 A2 8/8 + 无 `.git` 复现 + 实机双副本 A3 全绿封板，非正式 Gate 声明）。
+`accepted`（阶段 AP00/CT707–CT710 收官总封板→将 `verify-k8s-contracts`、`verify-a3-multi-replica --contracts-only` 与实机 `verify-a3-multi-replica` 接入 GitHub Actions CI 并完成全仓双版 5 核心 **19/19** + 全 21 集成 **92/92** + 跨语言 Go **2/2** + A2/A3 双锁 + K8s/多副本静态契约 + 无 `.git` `475` 文件同摘要 + 隔离 A2 **8/8** + Go Witness **7/7 PASS** + 裸宿主机实机双副本 A3 全绿封板，独立终审 **`0/0/0`**，全仓零遗留 P3，非正式 Gate 声明）。
 
 [CT709 真实双副本只读 `Dockerfile.a3` + 共享 `postgres:16-alpine` 一键验真 CLI（`veronica verify-a3-multi-replica`）](CT709_LIVE_MULTI_REPLICA_A3_VERIFIER.md)
 `accepted`（阶段 AP00/`PlatformIntegrationGate` 多副本实机验真→交付零宿主机依赖的 `verify_a3_multi_replica_stack` 与 `veronica verify-a3-multi-replica` CLI，裸宿主机实跑双只读 `Dockerfile.a3` 副本 + 共享 `postgres:16-alpine` 并发屏障预算竞态严格 `1x200 + 1x403 (agent-budget-exceeded)`、跨副本即时应急吊销 `403 (agent-grant-revoked)`、双副本完整审计 `ja == jb` 与 `SIGKILL replica-a` 零停机切换全绿（`11s`，零残留），双版 **6/6 OK** + 跨版本同摘要，独立终审 **`0/0/0`**，全仓零遗留 P3，非正式 Gate 声明）。

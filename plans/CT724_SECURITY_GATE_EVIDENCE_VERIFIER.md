@@ -40,7 +40,7 @@
 
 ## 4. 状态 / 阶段
 
-- 当前状态：`in_progress`
+- 当前状态：`accepted`
 - 所属阶段：AP00 / r36 后置 Gate 自动化证据套件（CT724–CT727 第 1 片，非正式 Gate 签发声明）
 
 ## 5. 验证计划
@@ -56,4 +56,9 @@
 
 ## 7. 偏差与剩余风险
 
-- 待验证与独立审查完成后登记。
+- **偏差**：无（所有修改严格落入白名单 7 个文件；未修改 `spec/contract/source_inputs/`、`pyproject.toml`、`tools/witness_go/go.mod` 或 8 项诚实成熟度标志）。
+- **验证与审查结论**：
+  - 双版 Python（Apple CPython `3.9.6` & `mise` Python `3.13.16`，`-B -W default`）执行 `tests.integration.test_gate_evidence_verifiers` 均 **2/2 OK** 零警告。
+  - 双版 Python 实跑 `veronica verify-security-gate` 全部 `SEC-01`..`SEC-10`（10/10）全绿且跨版本产出逐字节一致 `evidence_digest`：`sha256:0d71a5479e2ce1125cee231226865a33ee0001a3d0370d2c6e15486fcaf401a9`。
+  - 独立只读审查首轮提出 `P2=3, P3=2`（跨 Gate 替换阻断、RFC 8259 严格防重复键/非有限数与 `allow_nan=False`、环境变量隔离与显式 Stub LLM、`SEC-02` 独立篡改/过期/双密钥重叠探针、CLI 常规文件/FIFO/目录 fail-fast 保护），全部关闭后复审确认 **`P1=0, P2=0, P3=0`**，全仓零遗留 P3。
+- **剩余风险与诚实边界**：本切片产出为非正式候选证据包（`prototype_only: true`, `formal_gate_passed: false`），不等同于正式 `SecurityGate` 签批或生产批准；`ReliabilityGate`（CT725）、`CompatibilityEvolutionGate`（CT726）与 Go Witness 跨语言验真（CT727）按既定路线顺次交付。

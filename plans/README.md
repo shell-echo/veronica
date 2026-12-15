@@ -1,5 +1,8 @@
 # 实施切片计划索引
 
+[CT723 真实 DeepSeek 经 OpenAI 兼容网关 + 真实 MCP 协议调用沙箱模块 + Go Witness 跨语言验真与 CT720–CT723 全仓总封板](CT723_LIVE_OPENAI_MCP_E2E_AND_FULL_SEAL.md)
+`accepted`（阶段 AP00/开放生态受治理网关第 4 片收官总封板→实跑 `veronica demo-workbench` + 真实 DeepSeek 经 OpenAI 兼容代理（`19` tokens）与硬预算熔断 `403 (agent-budget-exceeded)`、实跑 MCP HTTP/stdio 双传输调用沙箱 B08 模块、拦截 `.env` 与吊销即刻阻断 `-32003 (formal-admission-revoked)` 并经 Python/Go `1.26.10` Witness 双语言离线验真 `verified: true`，同步 `docs/DEPLOYMENT_PROTOTYPE.md` §7/§10/§14（18/18 链接有效），全仓双版 5 核心 **19/19** + 全 25 集成与 Go 跨语言 **108/108 OK** + Go Witness **8/8 PASS** + 隔离 A2 **12/12 OK** + 无 `.git` `483` 文件跨版本同摘要总封板，独立首审 **`0/0/0`**，全仓零遗留 P3，非正式 Gate 声明）。
+
 [CT722 工作台 `/ui` 外部生态接入面板与一键体验启动命令（`veronica demo-workbench`）](CT722_WORKBENCH_ECOSYSTEM_CONNECT_AND_DEMO_CLI.md)
 `accepted`（阶段 AP00/开放生态受治理网关第 3 片→在零 CDN 工作台 `/ui` 新增 Panel 6 外部生态只读接入片段（OpenAI SDK 与 MCP stdio/HTTP，零明文密钥导出、双事件同步）与在线探针按钮，并交付 `veronica demo-workbench` 一键初始化原子 `O_EXCL|O_NOFOLLOW` 安全沙箱、幂等 B08 准入/BP03 Grant 与 `SIGTERM` 优雅启停服务，Node 22 + 双版 9/9 OK 零警告，独立终审 **`0/0/0`**，全仓零遗留 P3，非正式 Gate 声明）。
 

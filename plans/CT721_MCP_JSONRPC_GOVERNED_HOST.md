@@ -39,7 +39,7 @@
 
 ## 4. 状态 / 阶段
 
-- 当前状态：`in_progress`
+- 当前状态：`accepted`
 - 所属阶段：AP00 / 开放生态受治理网关（CT720–CT723 第 2 片，非正式 Gate 声明）
 
 ## 5. 验证计划
@@ -55,4 +55,8 @@
 
 ## 7. 偏差与剩余风险
 
-- 待验证与独立审查完成后登记。
+- **验证记录**：
+  - 双版 Python（Apple CPython `3.9.6` & `mise` Python `3.13.16`，`-B -W default`）执行 `test_mcp_governed_host`、`test_asgi_adapter`、`test_module_host`、`test_rbac_policy`、`test_workbench_ui` 全部 14/14 OK 零警告；`git diff --check` 与零测试导入检查全绿。
+  - 独立只读安全审查首轮发现 `P1=1, P2=2, P3=3`（`authorize_read()` 需置于所有帧校验之前防越权返回 200/202、`serve-mcp --admit` 冷启幂等与吊销阻断、精确 B08 治理错误前缀区分活跃模块入参错误、stdio 严格 JSON `parse_constant` 与信号恢复、`MAX_MCP_LINE_BYTES = MAX_BODY_BYTES` 统一与完整边界测试），全部关闭后独立终审 **`P1=0, P2=0, P3=0`**。
+- **剩余风险**：
+  - 本切片仅支持单帧 JSON-RPC 2.0（不含 JSON-RPC 批量数组请求）与同步响应（不含 SSE 长连接推送）；所有暴露工具严格受限于当前已准入且活跃的 B08 模块，不构成正式 `ModuleAdmissionGate` 或生产批准声明。

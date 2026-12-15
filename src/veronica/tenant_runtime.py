@@ -717,6 +717,19 @@ class MultiTenantPlatformRuntime:
         )
         return {**res, 'maturity': _honest_maturity()}
 
+    def list_agent_grants(
+        self,
+        caller_tenant_id: str,
+        caller_principal_id: str,
+        target_tenant_id: str,
+    ) -> dict:
+        runner = self._get_or_create_agent_runner(caller_tenant_id, caller_principal_id, target_tenant_id)
+        res = runner.list_grants(
+            caller_tenant_id=caller_tenant_id,
+            caller_principal_id=caller_principal_id,
+        )
+        return {**res, 'maturity': _honest_maturity()}
+
     def execute_agent_turn(
         self,
         caller_tenant_id: str,
@@ -1098,7 +1111,10 @@ def build_openapi_schema() -> dict:
         '/v1/tenants/{tenant_id}/modules': _op('/v1/tenants/{tenant_id}/modules', 'get', 'List B08 governed modules for tenant', responses=auth_responses),
         '/v1/tenants/{tenant_id}/modules/audit': _op('/v1/tenants/{tenant_id}/modules/audit', 'get', 'Export tamper-evident B08 module audit snapshot', responses=auth_responses),
         '/v1/tenants/{tenant_id}/modules/{module_id}/{action}': _op('/v1/tenants/{tenant_id}/modules/{module_id}/{action}', 'post', 'B08 module lifecycle action (admit, deprecate, invoke, revoke)', responses=auth_responses),
-        '/v1/tenants/{tenant_id}/agent/grants': _op('/v1/tenants/{tenant_id}/agent/grants', 'post', 'Issue BP03 agent LLM grant (models & token budget)', responses=auth_responses),
+        '/v1/tenants/{tenant_id}/agent/grants': {
+            **_op('/v1/tenants/{tenant_id}/agent/grants', 'get', 'List caller-owned BP03 agent grants with live token usage & remaining budget', responses=auth_responses),
+            **_op('/v1/tenants/{tenant_id}/agent/grants', 'post', 'Issue BP03 agent LLM grant (models & token budget)', responses=auth_responses),
+        },
         '/v1/tenants/{tenant_id}/agent/grants/{grant_id}/revoke': _op('/v1/tenants/{tenant_id}/agent/grants/{grant_id}/revoke', 'post', 'Revoke BP03 agent LLM grant fail-closed', responses=auth_responses),
         '/v1/tenants/{tenant_id}/agent/turns': _op('/v1/tenants/{tenant_id}/agent/turns', 'post', 'Execute single BP03-governed LLM turn', responses={**auth_responses, '502': {'description': 'Upstream LLM provider error (failure provenance recorded)'}}),
         '/v1/tenants/{tenant_id}/agent/tool-turns': _op('/v1/tenants/{tenant_id}/agent/tool-turns', 'post', 'Execute multi-turn BP03/B08 dual-gated Agent tool-calling loop', responses={**auth_responses, '502': {'description': 'Upstream LLM provider error (failure provenance recorded)'}}),
@@ -1255,6 +1271,18 @@ def _make_multitenant_handler(
                     self._verify_hmac_if_required('GET', b'')
                     c_tenant, c_principal = self._require_caller_headers()
                     self._send_json(200, runtime.get_observation(c_tenant, c_principal, parts[2], parts[4]))
+                    return
+                # /v1/tenants/<tenant_id>/agent/grants
+                if (
+                    len(parts) == 5
+                    and parts[0] == 'v1'
+                    and parts[1] == 'tenants'
+                    and parts[3] == 'agent'
+                    and parts[4] == 'grants'
+                ):
+                    self._verify_hmac_if_required('GET', b'')
+                    c_tenant, c_principal = self._require_caller_headers()
+                    self._send_json(200, runtime.list_agent_grants(c_tenant, c_principal, parts[2]))
                     return
                 # /v1/tenants/<tenant_id>/agent/audit
                 if (

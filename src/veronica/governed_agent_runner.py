@@ -173,6 +173,38 @@ class GovernedAgentLlmRunner:
             )
         return {'grant_id': gid, 'tenant_id': self._tenant_id, 'state': 'revoked'}
 
+    def list_grants(self, *, caller_tenant_id: str, caller_principal_id: str) -> dict:
+        c_tenant = _validate_id(caller_tenant_id, 'tenant_id')
+        c_principal = _validate_id(caller_principal_id, 'principal_id')
+        if c_tenant != self._tenant_id:
+            raise PermissionError('agent-grant-tenant-mismatch')
+        with self._lock:
+            raw_grants = self._store.list_grants(principal_id=c_principal)
+            enriched = []
+            for g in raw_grants:
+                if g.get('tenant_id') != self._tenant_id or g.get('principal_id') != c_principal:
+                    continue
+                gid = g['grant_id']
+                budget = int(g['budget_token_limit'])
+                used = int(self._store.used_tokens_for_grant(gid))
+                enriched.append({
+                    'grant_id': gid,
+                    'tenant_id': self._tenant_id,
+                    'principal_id': c_principal,
+                    'allowed_models': list(g['allowed_models']),
+                    'budget_token_limit': budget,
+                    'max_tokens_per_call': int(g['max_tokens_per_call']),
+                    'state': g['state'],
+                    'used_tokens': used,
+                    'remaining_tokens': max(0, budget - used),
+                })
+        return {
+            'tenant_id': self._tenant_id,
+            'principal_id': c_principal,
+            'grant_count': len(enriched),
+            'grants': enriched,
+        }
+
     def _next_turn_id(self, work_order_id: str) -> str:
         next_seq = self._store.next_turn_seq()
         return f'{work_order_id}-turn-{next_seq:04d}'

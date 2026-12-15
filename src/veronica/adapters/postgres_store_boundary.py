@@ -262,6 +262,36 @@ class PostgresAgentStoreBundle:
 
         return self._run(_op())
 
+    def list_grants(self, *, principal_id: str) -> List[dict]:
+        self._ensure_connected()
+
+        async def _op() -> List[dict]:
+            rows = await self._conn.fetch(
+                """
+                SELECT grant_id, tenant_id, principal_id, allowed_models_json,
+                       budget_token_limit, max_tokens_per_call, state
+                FROM bp03_agent_grants
+                WHERE tenant_id = $1 AND principal_id = $2
+                ORDER BY grant_id ASC
+                """,
+                self._tenant_id,
+                principal_id,
+            )
+            return [
+                {
+                    'grant_id': r['grant_id'],
+                    'tenant_id': r['tenant_id'],
+                    'principal_id': r['principal_id'],
+                    'allowed_models': list(json.loads(r['allowed_models_json'])),
+                    'budget_token_limit': int(r['budget_token_limit']),
+                    'max_tokens_per_call': int(r['max_tokens_per_call']),
+                    'state': r['state'],
+                }
+                for r in rows
+            ]
+
+        return self._run(_op())
+
     def used_tokens_for_grant(self, grant_id: str) -> int:
         self._ensure_connected()
 

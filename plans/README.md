@@ -1,5 +1,8 @@
 # 实施切片计划索引
 
+[CT697 受治理 Agent 只读 Grant 与实时剩余预算查询端点（`GET /v1/tenants/<t>/agent/grants`）](CT697_AGENT_LIST_GRANTS_DUAL_STORE_AND_OPENAPI.md)
+`in_progress`（阶段 AP00/受治理 Agent & 方案 A3→在 SQLite/PostgreSQL 双存储、`GovernedAgentLlmRunner`、HTTP/ASGI 与 OpenAPI 3.1 新增按租户/主体隔离的 `GET /v1/tenants/<t>/agent/grants` 与实时剩余预算查询，非正式 Gate 声明）。
+
 [CT696 GitHub Actions 新增 `a3-container-stack` 实机双容器 + Go Witness 跨语言 CI 流水线](CT696_CI_A3_CONTAINER_STACK_AND_GO_WITNESS.md)
 `accepted`（阶段 AP00/方案 A3 & CI→在 `.github/workflows/veronica-ci.yml` 新增 `a3-container-stack` job 自动实跑 `verify-a3-container-stack` 并由 Go Witness 跨语言验真，补齐 CI 契约测试与文档第 7 节，非正式 Gate 声明）。双版 Python **6/6 OK** + Go **6/6 PASS** + YAML 结构校验通过，独立首审 **`0/0/0`**（全仓零遗留 P3）。
 

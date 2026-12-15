@@ -372,6 +372,40 @@ class TestMultiTenantAsgiAdapter(unittest.TestCase):
                 ):
                     self.assertIn(expected_path, oa['paths'])
                 self.assertEqual(len(oa['paths']), 16)
+                self.assertIn('get', oa['paths']['/v1/tenants/{tenant_id}/agent/grants'])
+                self.assertIn('post', oa['paths']['/v1/tenants/{tenant_id}/agent/grants'])
+                # Verify GET /v1/tenants/<t>/agent/grants enforces HMAC auth & principal isolation.
+                st_unauth_g, _ = asyncio.run(_asgi_call(app, 'GET', '/v1/tenants/tenant-m/agent/grants'))
+                self.assertEqual(st_unauth_g, 401)
+                g_body = json.dumps({
+                    'grant_id': 'g-asgi-list-1',
+                    'allowed_models': ['gpt-4o-mini'],
+                    'budget_token_limit': 120,
+                    'max_tokens_per_call': 40,
+                }).encode('utf-8')
+                hdr_p1_post = sign_interservice_headers(
+                    secret, 'POST', '/v1/tenants/tenant-m/agent/grants', g_body,
+                    extra_headers={'X-Veronica-Tenant-Id': 'tenant-m', 'X-Veronica-Principal-Id': 'principal-m1'},
+                )
+                hdr_p1_post['Content-Type'] = 'application/json'
+                st_ig, _ = asyncio.run(_asgi_call(app, 'POST', '/v1/tenants/tenant-m/agent/grants', headers=hdr_p1_post, body_chunks=[g_body]))
+                self.assertEqual(st_ig, 200)
+                hdr_p1_get = sign_interservice_headers(
+                    secret, 'GET', '/v1/tenants/tenant-m/agent/grants', b'',
+                    extra_headers={'X-Veronica-Tenant-Id': 'tenant-m', 'X-Veronica-Principal-Id': 'principal-m1'},
+                )
+                st_lg1, lg1 = asyncio.run(_asgi_call(app, 'GET', '/v1/tenants/tenant-m/agent/grants', headers=hdr_p1_get))
+                self.assertEqual(st_lg1, 200)
+                self.assertEqual(lg1['grant_count'], 1)
+                self.assertEqual(lg1['grants'][0]['grant_id'], 'g-asgi-list-1')
+                self.assertEqual(lg1['grants'][0]['remaining_tokens'], 120)
+                hdr_p2_get = sign_interservice_headers(
+                    secret, 'GET', '/v1/tenants/tenant-m/agent/grants', b'',
+                    extra_headers={'X-Veronica-Tenant-Id': 'tenant-m', 'X-Veronica-Principal-Id': 'principal-m2'},
+                )
+                st_lg2, lg2 = asyncio.run(_asgi_call(app, 'GET', '/v1/tenants/tenant-m/agent/grants', headers=hdr_p2_get))
+                self.assertEqual(st_lg2, 200)
+                self.assertEqual(lg2['grant_count'], 0)
                 # Verify OpenAPI 3.1.0 §4.7.8 path-templating parameters and security bindings on every route.
                 import re
                 for path_key, path_item in oa['paths'].items():

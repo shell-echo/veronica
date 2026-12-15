@@ -512,6 +512,20 @@ class TestGovernedAgentLlmRunner(unittest.TestCase):
                 )
                 self.assertEqual(r_rev.status_code, 200)
                 self.assertEqual(json.loads(r_rev.body)['state'], 'revoked')
+                r_list = adapter.handle_request(
+                    _signed_req(
+                        'GET',
+                        '/v1/tenants/tenant-alpha/agent/grants',
+                        'tenant-alpha',
+                        'principal-a',
+                    )
+                )
+                self.assertEqual(r_list.status_code, 200)
+                list_body = json.loads(r_list.body)
+                self.assertEqual(list_body['grant_count'], 1)
+                self.assertEqual(list_body['grants'][0]['grant_id'], 'g-mt-1')
+                self.assertEqual(list_body['grants'][0]['state'], 'revoked')
+                self.assertGreater(list_body['grants'][0]['used_tokens'], 0)
                 r_after_rev = adapter.handle_request(
                     _signed_req(
                         'POST',
@@ -1239,6 +1253,13 @@ class TestGovernedAgentLlmRunner(unittest.TestCase):
             def get_grant(self, grant_id):
                 return self.grants.get(grant_id)
 
+            def list_grants(self, *, principal_id):
+                return [
+                    {'grant_id': gid, **g}
+                    for gid, g in sorted(self.grants.items())
+                    if g['principal_id'] == principal_id
+                ]
+
             def used_tokens_for_grant(self, grant_id):
                 return sum(u['total_tokens'] for u in self.usage if u['grant_id'] == grant_id)
 
@@ -1295,6 +1316,20 @@ class TestGovernedAgentLlmRunner(unittest.TestCase):
                 ),
             )
             self.assertEqual(res['status'], 'completed')
+            listed = runner.list_grants(caller_tenant_id='tenant-port', caller_principal_id='p-port')
+            self.assertEqual(listed['grant_count'], 1)
+            self.assertEqual(listed['grants'][0]['grant_id'], 'g-port-1')
+            self.assertGreater(listed['grants'][0]['used_tokens'], 0)
+            self.assertEqual(
+                listed['grants'][0]['used_tokens'] + listed['grants'][0]['remaining_tokens'],
+                100,
+            )
+            # Different principal within same tenant sees zero grants (strict principal isolation)
+            other_listed = runner.list_grants(caller_tenant_id='tenant-port', caller_principal_id='p-other')
+            self.assertEqual(other_listed['grant_count'], 0)
+            self.assertEqual(other_listed['grants'], [])
+            with self.assertRaisesRegex(PermissionError, 'agent-grant-tenant-mismatch'):
+                runner.list_grants(caller_tenant_id='tenant-other', caller_principal_id='p-port')
             snap = runner.export_audit_snapshot(caller_tenant_id='tenant-port')
             self.assertTrue(verify_agent_audit_snapshot(snap)['verified'])
         finally:

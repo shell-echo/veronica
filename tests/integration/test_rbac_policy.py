@@ -125,6 +125,7 @@ class TestMultiTenantRbacPolicy(unittest.TestCase):
                             'p-admin': ['tenant_admin'],
                             'p-mod': ['module_operator'],
                             'p-agent': ['agent_operator'],
+                            'p-agent-2': ['agent_operator'],
                             'p-audit': ['auditor'],
                         }
                     },
@@ -289,6 +290,17 @@ class TestMultiTenantRbacPolicy(unittest.TestCase):
                     'tenant-sec', 'p-audit', {'reason': 'auditor-forbidden'},
                 ))
                 self.assertEqual(st_sdel_aud, 403)
+                # Second agent_operator must be denied 403 on p-agent's session GET & DELETE
+                st_sg_other, _ = asyncio.run(_asgi_req(
+                    app, secret, 'GET', '/v1/tenants/tenant-sec/agent/sessions/s-rbac-1',
+                    'tenant-sec', 'p-agent-2',
+                ))
+                self.assertEqual(st_sg_other, 403)
+                st_sd_other, _ = asyncio.run(_asgi_req(
+                    app, secret, 'DELETE', '/v1/tenants/tenant-sec/agent/sessions/s-rbac-1',
+                    'tenant-sec', 'p-agent-2', {'reason': 'other-agent-forbidden'},
+                ))
+                self.assertEqual(st_sd_other, 403)
                 st_sdel_adm, sdel_adm = asyncio.run(_asgi_req(
                     app, secret, 'DELETE', '/v1/tenants/tenant-sec/agent/sessions/s-rbac-1',
                     'tenant-sec', 'p-admin', {'reason': 'admin-emergency-erasure'},

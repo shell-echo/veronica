@@ -69,6 +69,7 @@ def _open_owner_db(path: Path) -> sqlite3.Connection:
     conn.execute('PRAGMA journal_mode = WAL')
     conn.execute('PRAGMA synchronous = FULL')
     conn.execute('PRAGMA foreign_keys = ON')
+    conn.execute('PRAGMA secure_delete = ON')
     return conn
 
 
@@ -207,7 +208,7 @@ class AgentSessionStorePort(Protocol):
 
 
 class SqliteAgentStoreBundle:
-    """Option A2 pure-stdlib `AgentStorePort` backed by 3 independent WAL+FULL SQLite files."""
+    """Option A2 pure-stdlib `AgentStorePort` + `AgentSessionStorePort` backed by 3 audited WAL+FULL SQLite stores plus an isolated 4th `bp01_agent_sessions.sqlite` store."""
 
     def __init__(self, data_dir: Path) -> None:
         base = Path(data_dir)
@@ -832,22 +833,22 @@ class SqliteAgentStoreBundle:
                 (erased_count, caller_principal_id, reason, tombstone, session_id),
             )
             self._session_db.execute('COMMIT')
-            self._session_db.execute('PRAGMA wal_checkpoint(TRUNCATE)')
-            return {
-                'session_id': session_id,
-                'tenant_id': row[0],
-                'principal_id': row[1],
-                'grant_id': row[2],
-                'state': 'deleted',
-                'message_count': 0,
-                'erased_message_count': erased_count,
-                'deleted_by_principal_id': caller_principal_id,
-                'deleted_reason': reason,
-                'tombstone_digest': tombstone,
-            }
         except BaseException:
             self._session_db.execute('ROLLBACK')
             raise
+        self._session_db.execute('PRAGMA wal_checkpoint(TRUNCATE)')
+        return {
+            'session_id': session_id,
+            'tenant_id': row[0],
+            'principal_id': row[1],
+            'grant_id': row[2],
+            'state': 'deleted',
+            'message_count': 0,
+            'erased_message_count': erased_count,
+            'deleted_by_principal_id': caller_principal_id,
+            'deleted_reason': reason,
+            'tombstone_digest': tombstone,
+        }
 
     def close(self) -> None:
         for conn in (self._grant_db, self._usage_db, self._turn_db, self._session_db):

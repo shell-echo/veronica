@@ -456,12 +456,14 @@ class GovernedAgentLlmRunner:
                             'tool_call_id': msg.tool_call_id,
                             'tool_calls': [tc.to_dict() for tc in msg.tool_calls],
                         })
-                    _appended_messages_out.append({
-                        'role': 'assistant',
-                        'content': turn['response'].get('content', ''),
-                        'tool_call_id': '',
-                        'tool_calls': [],
-                    })
+                    final_content = turn['response'].get('content', '')
+                    if final_content:
+                        _appended_messages_out.append({
+                            'role': 'assistant',
+                            'content': final_content,
+                            'tool_call_id': '',
+                            'tool_calls': [],
+                        })
                 loop_body = {
                     'tenant_id': turn['tenant_id'],
                     'grant_id': turn['grant_id'],
@@ -649,7 +651,7 @@ class GovernedAgentLlmRunner:
         max_tokens: int = 256,
         temperature: float = 0.0,
         tools: Tuple[LlmToolDefinition, ...] = (),
-        allowed_tools: Iterable[str] = (),
+        allowed_tools: Optional[Iterable[str]] = None,
         tool_executor: Optional[Callable[[str, dict], dict]] = None,
         max_steps: int = 4,
     ) -> dict:
@@ -733,12 +735,14 @@ class GovernedAgentLlmRunner:
                     work_order_id=wid,
                     request=req,
                 )
-                new_msgs.append({
-                    'role': 'assistant',
-                    'content': result['response'].get('content', ''),
-                    'tool_call_id': '',
-                    'tool_calls': [],
-                })
+                assistant_content = result['response'].get('content', '')
+                if assistant_content:
+                    new_msgs.append({
+                        'role': 'assistant',
+                        'content': assistant_content,
+                        'tool_call_id': '',
+                        'tool_calls': [],
+                    })
 
             new_count = s_store.append_session_messages(
                 session_id=sid,

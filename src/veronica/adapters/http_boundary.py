@@ -201,17 +201,7 @@ class MultiTenantAsgiAdapter:
         elif method == 'POST':
             resp = self._handle_post(req)
         elif method == 'DELETE':
-            del_parts = [p for p in req.path.split('/') if p]
-            if (
-                len(del_parts) == 6
-                and del_parts[0] == 'v1'
-                and del_parts[1] == 'tenants'
-                and del_parts[3] == 'agent'
-                and del_parts[4] == 'sessions'
-            ):
-                resp = self._handle_delete(req)
-            else:
-                resp = HttpAdapterResponse.json_response(405, {'error': 'method-not-allowed', 'method': method})
+            resp = self._handle_delete(req)
         else:
             resp = HttpAdapterResponse.json_response(405, {'error': 'method-not-allowed', 'method': method})
         self._metrics.record_response(resp.status_code)
@@ -527,6 +517,15 @@ class MultiTenantAsgiAdapter:
             return HttpAdapterResponse.json_response(500, {'error': f'internal-error:{type(exc).__name__}'})
 
     def _handle_delete(self, req: HttpAdapterRequest) -> HttpAdapterResponse:
+        parts = [p for p in req.path.split('/') if p]
+        if not (
+            len(parts) == 6
+            and parts[0] == 'v1'
+            and parts[1] == 'tenants'
+            and parts[3] == 'agent'
+            and parts[4] == 'sessions'
+        ):
+            return HttpAdapterResponse.json_response(405, {'error': 'method-not-allowed', 'method': 'DELETE'})
         if len(req.body) > self._max_body_bytes:
             return HttpAdapterResponse.json_response(413, {'error': 'request-body-too-large'})
         headers = req.header_map()
@@ -544,18 +543,9 @@ class MultiTenantAsgiAdapter:
                 return HttpAdapterResponse.json_response(400, {'error': 'json-body-must-be-object'})
             payload = parsed
         try:
-            parts = [p for p in req.path.split('/') if p]
-            if (
-                len(parts) == 6
-                and parts[0] == 'v1'
-                and parts[1] == 'tenants'
-                and parts[3] == 'agent'
-                and parts[4] == 'sessions'
-            ):
-                c_tenant, c_principal = self._require_caller_headers(headers)
-                res = self._runtime.delete_agent_session(c_tenant, c_principal, parts[2], parts[5], payload)
-                return HttpAdapterResponse.json_response(200, res)
-            return HttpAdapterResponse.json_response(404, {'error': 'not-found', 'path': req.path})
+            c_tenant, c_principal = self._require_caller_headers(headers)
+            res = self._runtime.delete_agent_session(c_tenant, c_principal, parts[2], parts[5], payload)
+            return HttpAdapterResponse.json_response(200, res)
         except SignatureVerificationError as exc:
             return HttpAdapterResponse.json_response(401, {'error': str(exc)})
         except PermissionError as exc:

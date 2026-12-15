@@ -1098,7 +1098,7 @@ class MultiTenantPlatformRuntime:
                         parameters_json=params_json,
                     )
                 )
-        allowed_tools = payload.get('allowed_tools', ())
+        allowed_tools = payload.get('allowed_tools')
 
         res = runner.execute_session_turn(
             caller_tenant_id=caller_tenant_id,
@@ -1867,14 +1867,27 @@ def _make_multitenant_handler(
                 self._send_json(500, {'error': f'internal-error:{type(exc).__name__}'})
 
         def do_DELETE(self) -> None:
+            parts = [p for p in self.path.split('/') if p]
+            if not (
+                len(parts) == 6
+                and parts[0] == 'v1'
+                and parts[1] == 'tenants'
+                and parts[3] == 'agent'
+                and parts[4] == 'sessions'
+            ):
+                self._send_json(405, {'error': 'method-not-allowed', 'method': 'DELETE'})
+                return
             raw_len = self.headers.get('Content-Length', '0')
             try:
                 length = int(raw_len)
             except (TypeError, ValueError):
                 self._send_json(400, {'error': 'invalid-content-length'})
                 return
-            if length < 0 or length > 1048576:
-                self._send_json(413 if length > 1048576 else 400, {'error': 'request-body-too-large' if length > 1048576 else 'invalid-content-length'})
+            if length < 0 or length > MAX_BODY_BYTES:
+                self._send_json(
+                    413 if length > MAX_BODY_BYTES else 400,
+                    {'error': 'request-body-too-large' if length > MAX_BODY_BYTES else 'invalid-content-length'},
+                )
                 return
             raw_body = self.rfile.read(length) if length > 0 else b''
             try:
@@ -1894,19 +1907,9 @@ def _make_multitenant_handler(
                     return
                 payload = parsed
             try:
-                parts = [p for p in self.path.split('/') if p]
-                if (
-                    len(parts) == 6
-                    and parts[0] == 'v1'
-                    and parts[1] == 'tenants'
-                    and parts[3] == 'agent'
-                    and parts[4] == 'sessions'
-                ):
-                    c_tenant, c_principal = self._require_caller_headers()
-                    res = runtime.delete_agent_session(c_tenant, c_principal, parts[2], parts[5], payload)
-                    self._send_json(200, res)
-                    return
-                self._send_json(404, {'error': 'not-found', 'path': self.path})
+                c_tenant, c_principal = self._require_caller_headers()
+                res = runtime.delete_agent_session(c_tenant, c_principal, parts[2], parts[5], payload)
+                self._send_json(200, res)
             except _AuthHeaderMissingError as exc:
                 self._send_json(401, {'error': str(exc)})
             except PermissionError as exc:

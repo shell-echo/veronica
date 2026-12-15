@@ -1466,6 +1466,7 @@ class TestGovernedAgentLlmRunner(unittest.TestCase):
             # Cold restart: reopen runtime over same data_dir and execute Turn 2 WITH B08 tool-calling
             rt2 = MultiTenantPlatformRuntime(data_dir, llm_provider=_RecordingToolLlm())
             try:
+                # Turn 2 WITH B08 tool-calling and OMITTED allowed_tools (must default to declared tools, P2-1 parity)
                 t2 = rt2.execute_agent_session_turn(
                     'tenant-s',
                     'p-owner',
@@ -1481,7 +1482,6 @@ class TestGovernedAgentLlmRunner(unittest.TestCase):
                             'description': 'Echo tool',
                             'parameters': {'type': 'object', 'properties': {'message': {'type': 'string'}}},
                         }],
-                        'allowed_tools': ['echo_governed_module'],
                     },
                 )
                 # Turn 2 saw prior Turn 1 history (system + user + assistant + new user = 4 messages)
@@ -1542,7 +1542,7 @@ class TestGovernedAgentLlmRunner(unittest.TestCase):
             finally:
                 rt2.close()
 
-            # Verify raw SQLite session DB contains ZERO remaining message rows or secret strings
+            # Verify raw SQLite session DB + WAL contain ZERO remaining message rows or plaintext bytes (P1-1 secure_delete)
             sess_db_path = data_dir / 'tenants' / 'tenant-s' / 'agent' / AGENT_SESSION_STORE_FILENAME
             self.assertTrue(sess_db_path.is_file())
             conn = sqlite3.connect(str(sess_db_path))
@@ -1552,7 +1552,69 @@ class TestGovernedAgentLlmRunner(unittest.TestCase):
                 self.assertEqual(sp, '')
             finally:
                 conn.close()
-            self.assertIsInstance(SqliteAgentStoreBundle(data_dir / 'tenants' / 'tenant-s' / 'agent'), AgentSessionStorePort)
+            raw_db_bytes = sess_db_path.read_bytes()
+            wal_path = Path(str(sess_db_path) + '-wal')
+            raw_wal_bytes = wal_path.read_bytes() if wal_path.is_file() else b''
+            self.assertNotIn(secret_msg.encode('utf-8'), raw_db_bytes + raw_wal_bytes)
+            self.assertNotIn(secret_sys.encode('utf-8'), raw_db_bytes + raw_wal_bytes)
+
+            check_bundle = SqliteAgentStoreBundle(data_dir / 'tenants' / 'tenant-s' / 'agent')
+            try:
+                self.assertIsInstance(check_bundle, AgentSessionStorePort)
+            finally:
+                check_bundle.close()
+
+            # Stdlib HTTP do_DELETE parity check (405 on /health, 413 > MAX_BODY_BYTES, 401 on tampered signed DELETE)
+            from http.server import ThreadingHTTPServer
+            import urllib.error
+            import urllib.request
+            from veronica.multi_process_topology import InterserviceAuthVerifier
+            from veronica.tenant_runtime import MAX_BODY_BYTES, _make_multitenant_handler, sign_interservice_headers
+
+            secret_http = 'ct716-http-del-secret-1234567890'
+            rt_http = MultiTenantPlatformRuntime(data_dir / 'http_del', llm_provider=DeterministicStubLlmAdapter())
+            srv = ThreadingHTTPServer(
+                ('127.0.0.1', 0),
+                _make_multitenant_handler(rt_http, hmac_verifier=InterserviceAuthVerifier(secret_http)),
+            )
+            port = srv.server_address[1]
+            t_srv = threading.Thread(target=srv.serve_forever, daemon=True)
+            t_srv.start()
+            try:
+                def _http_req(method: str, path: str, body: bytes = b'', headers: Optional[dict] = None) -> tuple:
+                    req = urllib.request.Request(f'http://127.0.0.1:{port}{path}', data=body if body else None, method=method)
+                    for k, v in (headers or {}).items():
+                        req.add_header(k, v)
+                    try:
+                        with urllib.request.urlopen(req, timeout=5) as resp:
+                            return resp.status, json.loads(resp.read().decode('utf-8'))
+                    except urllib.error.HTTPError as exc:
+                        return exc.code, json.loads(exc.read().decode('utf-8'))
+
+                st_405, b_405 = _http_req('DELETE', '/health')
+                self.assertEqual(st_405, 405)
+                self.assertEqual(b_405['error'], 'method-not-allowed')
+
+                oversized = b'x' * (MAX_BODY_BYTES + 16)
+                st_413, b_413 = _http_req('DELETE', '/v1/tenants/tenant-h/agent/sessions/s1', body=oversized)
+                self.assertEqual(st_413, 413)
+                self.assertEqual(b_413['error'], 'request-body-too-large')
+
+                del_payload = b'{"reason":"http-test"}'
+                hdrs_bad = sign_interservice_headers(
+                    secret_http, 'DELETE', '/v1/tenants/tenant-h/agent/sessions/s1', del_payload,
+                    extra_headers={'X-Veronica-Tenant-Id': 'tenant-h', 'X-Veronica-Principal-Id': 'p-h'},
+                )
+                st_401, _ = _http_req(
+                    'DELETE', '/v1/tenants/tenant-h/agent/sessions/s1',
+                    body=b'{"reason":"tampered"}', headers=hdrs_bad,
+                )
+                self.assertEqual(st_401, 401)
+            finally:
+                srv.shutdown()
+                srv.server_close()
+                t_srv.join(timeout=3.0)
+                rt_http.close()
 
 
 if __name__ == '__main__':

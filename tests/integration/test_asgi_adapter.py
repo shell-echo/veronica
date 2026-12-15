@@ -432,11 +432,15 @@ class TestMultiTenantAsgiAdapter(unittest.TestCase):
                     '/v1/tenants/{tenant_id}/agent/grants',
                     '/v1/tenants/{tenant_id}/agent/turns',
                     '/v1/tenants/{tenant_id}/agent/tool-turns',
+                    '/v1/tenants/{tenant_id}/agent/sessions',
+                    '/v1/tenants/{tenant_id}/agent/sessions/{session_id}',
+                    '/v1/tenants/{tenant_id}/agent/sessions/{session_id}/turns',
                     '/v1/tenants/{tenant_id}/agent/audit',
                     '/v1/tenants/{tenant_id}/rbac/whoami',
                 ):
                     self.assertIn(expected_path, oa['paths'])
-                self.assertEqual(len(oa['paths']), 18)
+                self.assertEqual(len(oa['paths']), 21)
+                self.assertIn('delete', oa['paths']['/v1/tenants/{tenant_id}/agent/sessions/{session_id}'])
                 self.assertIn('503', oa['paths']['/ready']['get']['responses'])
                 self.assertIn('get', oa['paths']['/v1/tenants/{tenant_id}/agent/grants'])
                 self.assertIn('post', oa['paths']['/v1/tenants/{tenant_id}/agent/grants'])
@@ -463,6 +467,58 @@ class TestMultiTenantAsgiAdapter(unittest.TestCase):
                 st_lg1, lg1 = asyncio.run(_asgi_call(app, 'GET', '/v1/tenants/tenant-m/agent/grants', headers=hdr_p1_get))
                 self.assertEqual(st_lg1, 200)
                 self.assertEqual(lg1['grant_count'], 1)
+
+                # Verify CT716 ASGI /agent/sessions lifecycle (POST create -> POST turn -> GET -> DELETE BP03R2 erasure -> 403 post-delete)
+                sess_body = json.dumps({
+                    'session_id': 'sess-asgi-1',
+                    'grant_id': 'g-asgi-list-1',
+                    'system_prompt': 'You are a governed Veronica assistant.',
+                }).encode('utf-8')
+                hdr_s_post = sign_interservice_headers(
+                    secret, 'POST', '/v1/tenants/tenant-m/agent/sessions', sess_body,
+                    extra_headers={'X-Veronica-Tenant-Id': 'tenant-m', 'X-Veronica-Principal-Id': 'principal-m1'},
+                )
+                hdr_s_post['Content-Type'] = 'application/json'
+                st_cs, cs = asyncio.run(_asgi_call(app, 'POST', '/v1/tenants/tenant-m/agent/sessions', headers=hdr_s_post, body_chunks=[sess_body]))
+                self.assertEqual(st_cs, 200)
+                self.assertEqual(cs['state'], 'active')
+
+                turn_body = json.dumps({
+                    'work_order_id': 'wo-sess-1',
+                    'model': 'gpt-4o-mini',
+                    'message': 'remember code word ORION-716',
+                    'max_tokens': 20,
+                }).encode('utf-8')
+                hdr_st = sign_interservice_headers(
+                    secret, 'POST', '/v1/tenants/tenant-m/agent/sessions/sess-asgi-1/turns', turn_body,
+                    extra_headers={'X-Veronica-Tenant-Id': 'tenant-m', 'X-Veronica-Principal-Id': 'principal-m1'},
+                )
+                hdr_st['Content-Type'] = 'application/json'
+                st_t1, t1 = asyncio.run(_asgi_call(app, 'POST', '/v1/tenants/tenant-m/agent/sessions/sess-asgi-1/turns', headers=hdr_st, body_chunks=[turn_body]))
+                self.assertEqual(st_t1, 200)
+                self.assertEqual(t1['message_count'], 2)
+
+                del_body = json.dumps({'reason': 'bp03r2-erasure-test'}).encode('utf-8')
+                hdr_del = sign_interservice_headers(
+                    secret, 'DELETE', '/v1/tenants/tenant-m/agent/sessions/sess-asgi-1', del_body,
+                    extra_headers={'X-Veronica-Tenant-Id': 'tenant-m', 'X-Veronica-Principal-Id': 'principal-m1'},
+                )
+                hdr_del['Content-Type'] = 'application/json'
+                st_del, del_res = asyncio.run(_asgi_call(app, 'DELETE', '/v1/tenants/tenant-m/agent/sessions/sess-asgi-1', headers=hdr_del, body_chunks=[del_body]))
+                self.assertEqual(st_del, 200)
+                self.assertEqual(del_res['state'], 'deleted')
+                self.assertEqual(del_res['erased_message_count'], 2)
+                self.assertTrue(del_res['tombstone_digest'].startswith('sha256:'))
+
+                # Post-delete turn must fail closed with 403 agent-session-deleted
+                hdr_st2 = sign_interservice_headers(
+                    secret, 'POST', '/v1/tenants/tenant-m/agent/sessions/sess-asgi-1/turns', turn_body,
+                    extra_headers={'X-Veronica-Tenant-Id': 'tenant-m', 'X-Veronica-Principal-Id': 'principal-m1'},
+                )
+                hdr_st2['Content-Type'] = 'application/json'
+                st_t2, t2 = asyncio.run(_asgi_call(app, 'POST', '/v1/tenants/tenant-m/agent/sessions/sess-asgi-1/turns', headers=hdr_st2, body_chunks=[turn_body]))
+                self.assertEqual(st_t2, 403)
+                self.assertEqual(t2['error'], 'agent-session-deleted')
                 self.assertEqual(lg1['grants'][0]['grant_id'], 'g-asgi-list-1')
                 self.assertEqual(lg1['grants'][0]['remaining_tokens'], 120)
                 hdr_p2_get = sign_interservice_headers(

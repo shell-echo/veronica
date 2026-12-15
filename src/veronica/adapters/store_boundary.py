@@ -24,6 +24,31 @@ AGENT_STORE_FILENAMES = (
     'bp03r1_llm_usage_ledger.sqlite',
     'bp01_agent_turn_log.sqlite',
 )
+AGENT_SESSION_STORE_FILENAME = 'bp01_agent_sessions.sqlite'
+
+
+def compute_session_tombstone_digest(
+    *,
+    tenant_id: str,
+    session_id: str,
+    owner_principal_id: str,
+    grant_id: str,
+    erased_message_count: int,
+    deleted_by_principal_id: str,
+    deleted_reason: str,
+) -> str:
+    body = {
+        'format': 'veronica-bp03r2-session-deletion-tombstone-v1',
+        'tenant_id': tenant_id,
+        'session_id': session_id,
+        'owner_principal_id': owner_principal_id,
+        'grant_id': grant_id,
+        'erased_message_count': int(erased_message_count),
+        'deleted_by_principal_id': deleted_by_principal_id,
+        'deleted_reason': deleted_reason,
+    }
+    raw = json.dumps(body, sort_keys=True, separators=(',', ':'), ensure_ascii=False).encode('utf-8')
+    return 'sha256:' + hashlib.sha256(raw).hexdigest()
 
 
 def _file_sha256(path: Path) -> str:
@@ -44,6 +69,7 @@ def _open_owner_db(path: Path) -> sqlite3.Connection:
     conn.execute('PRAGMA journal_mode = WAL')
     conn.execute('PRAGMA synchronous = FULL')
     conn.execute('PRAGMA foreign_keys = ON')
+    conn.execute('PRAGMA secure_delete = ON')
     return conn
 
 
@@ -136,8 +162,53 @@ class AgentStorePort(Protocol):
         ...
 
 
+@runtime_checkable
+class AgentSessionStorePort(Protocol):
+    """Composable framework-free port for BP01 persistent multi-turn sessions & BP03R2 deletion."""
+
+    def create_session(
+        self,
+        *,
+        session_id: str,
+        tenant_id: str,
+        principal_id: str,
+        grant_id: str,
+        system_prompt: str,
+    ) -> dict:
+        ...
+
+    def get_session(self, session_id: str) -> Optional[dict]:
+        ...
+
+    def list_sessions(self, *, principal_id: Optional[str] = None) -> List[dict]:
+        ...
+
+    def list_session_messages(self, session_id: str) -> List[dict]:
+        ...
+
+    def append_session_messages(
+        self,
+        *,
+        session_id: str,
+        tenant_id: str,
+        messages: List[dict],
+    ) -> int:
+        ...
+
+    def delete_session(
+        self,
+        *,
+        session_id: str,
+        caller_tenant_id: str,
+        caller_principal_id: str,
+        reason: str,
+        allow_tenant_admin_override: bool = False,
+    ) -> dict:
+        ...
+
+
 class SqliteAgentStoreBundle:
-    """Option A2 pure-stdlib `AgentStorePort` backed by 3 independent WAL+FULL SQLite files."""
+    """Option A2 pure-stdlib `AgentStorePort` + `AgentSessionStorePort` backed by 3 audited WAL+FULL SQLite stores plus an isolated 4th `bp01_agent_sessions.sqlite` store."""
 
     def __init__(self, data_dir: Path) -> None:
         base = Path(data_dir)
@@ -149,6 +220,7 @@ class SqliteAgentStoreBundle:
         self._grant_path = self._dir / AGENT_STORE_FILENAMES[0]
         self._usage_path = self._dir / AGENT_STORE_FILENAMES[1]
         self._turn_path = self._dir / AGENT_STORE_FILENAMES[2]
+        self._session_path = self._dir / AGENT_SESSION_STORE_FILENAME
 
         opened = []
         try:
@@ -158,6 +230,8 @@ class SqliteAgentStoreBundle:
             opened.append(self._usage_db)
             self._turn_db = _open_owner_db(self._turn_path)
             opened.append(self._turn_db)
+            self._session_db = _open_owner_db(self._session_path)
+            opened.append(self._session_db)
             self._init_schemas()
         except BaseException:
             for conn in opened:
@@ -215,6 +289,37 @@ class SqliteAgentStoreBundle:
                 receipt_digest TEXT NOT NULL
             )
             """
+        )
+        self._session_db.execute(
+            """
+            CREATE TABLE IF NOT EXISTS agent_sessions (
+                session_id TEXT PRIMARY KEY,
+                tenant_id TEXT NOT NULL,
+                principal_id TEXT NOT NULL,
+                grant_id TEXT NOT NULL,
+                state TEXT NOT NULL,
+                system_prompt TEXT NOT NULL,
+                erased_message_count INTEGER NOT NULL DEFAULT 0,
+                deleted_by_principal_id TEXT NOT NULL DEFAULT '',
+                deleted_reason TEXT NOT NULL DEFAULT '',
+                tombstone_digest TEXT NOT NULL DEFAULT ''
+            )
+            """
+        )
+        self._session_db.execute(
+            """
+            CREATE TABLE IF NOT EXISTS agent_session_messages (
+                seq INTEGER PRIMARY KEY AUTOINCREMENT,
+                session_id TEXT NOT NULL,
+                role TEXT NOT NULL,
+                content TEXT NOT NULL,
+                tool_call_id TEXT NOT NULL DEFAULT '',
+                tool_calls_json TEXT NOT NULL DEFAULT '[]'
+            )
+            """
+        )
+        self._session_db.execute(
+            'CREATE INDEX IF NOT EXISTS idx_agent_session_messages_sid_seq ON agent_session_messages (session_id, seq)'
         )
 
     def issue_grant(
@@ -478,8 +583,275 @@ class SqliteAgentStoreBundle:
             'total_tokens_used': total_tokens_used,
         }
 
+    def create_session(
+        self,
+        *,
+        session_id: str,
+        tenant_id: str,
+        principal_id: str,
+        grant_id: str,
+        system_prompt: str,
+    ) -> dict:
+        self._session_db.execute('BEGIN IMMEDIATE')
+        try:
+            existing = self._session_db.execute(
+                'SELECT session_id FROM agent_sessions WHERE session_id = ?',
+                (session_id,),
+            ).fetchone()
+            if existing is not None:
+                raise ValueError(f'agent-session-already-exists:{session_id}')
+            self._session_db.execute(
+                """
+                INSERT INTO agent_sessions (
+                    session_id, tenant_id, principal_id, grant_id, state,
+                    system_prompt, erased_message_count, deleted_by_principal_id,
+                    deleted_reason, tombstone_digest
+                ) VALUES (?, ?, ?, ?, 'active', ?, 0, '', '', '')
+                """,
+                (session_id, tenant_id, principal_id, grant_id, system_prompt),
+            )
+            self._session_db.execute('COMMIT')
+        except BaseException:
+            self._session_db.execute('ROLLBACK')
+            raise
+        return {
+            'session_id': session_id,
+            'tenant_id': tenant_id,
+            'principal_id': principal_id,
+            'grant_id': grant_id,
+            'state': 'active',
+            'system_prompt': system_prompt,
+            'message_count': 0,
+            'erased_message_count': 0,
+            'deleted_by_principal_id': '',
+            'deleted_reason': '',
+            'tombstone_digest': '',
+        }
+
+    def get_session(self, session_id: str) -> Optional[dict]:
+        row = self._session_db.execute(
+            """
+            SELECT session_id, tenant_id, principal_id, grant_id, state,
+                   system_prompt, erased_message_count, deleted_by_principal_id,
+                   deleted_reason, tombstone_digest
+            FROM agent_sessions WHERE session_id = ?
+            """,
+            (session_id,),
+        ).fetchone()
+        if row is None:
+            return None
+        cnt_row = self._session_db.execute(
+            'SELECT COUNT(*) FROM agent_session_messages WHERE session_id = ?',
+            (session_id,),
+        ).fetchone()
+        return {
+            'session_id': row[0],
+            'tenant_id': row[1],
+            'principal_id': row[2],
+            'grant_id': row[3],
+            'state': row[4],
+            'system_prompt': row[5] if row[4] == 'active' else '',
+            'message_count': int(cnt_row[0]) if (cnt_row is not None and row[4] == 'active') else 0,
+            'erased_message_count': int(row[6]),
+            'deleted_by_principal_id': row[7],
+            'deleted_reason': row[8],
+            'tombstone_digest': row[9],
+        }
+
+    def list_sessions(self, *, principal_id: Optional[str] = None) -> List[dict]:
+        if principal_id is not None:
+            rows = self._session_db.execute(
+                """
+                SELECT s.session_id, s.tenant_id, s.principal_id, s.grant_id, s.state,
+                       s.erased_message_count, s.deleted_by_principal_id,
+                       s.deleted_reason, s.tombstone_digest,
+                       (SELECT COUNT(*) FROM agent_session_messages m WHERE m.session_id = s.session_id)
+                FROM agent_sessions s
+                WHERE s.principal_id = ?
+                ORDER BY s.session_id ASC
+                """,
+                (principal_id,),
+            ).fetchall()
+        else:
+            rows = self._session_db.execute(
+                """
+                SELECT s.session_id, s.tenant_id, s.principal_id, s.grant_id, s.state,
+                       s.erased_message_count, s.deleted_by_principal_id,
+                       s.deleted_reason, s.tombstone_digest,
+                       (SELECT COUNT(*) FROM agent_session_messages m WHERE m.session_id = s.session_id)
+                FROM agent_sessions s
+                ORDER BY s.session_id ASC
+                """
+            ).fetchall()
+        return [
+            {
+                'session_id': r[0],
+                'tenant_id': r[1],
+                'principal_id': r[2],
+                'grant_id': r[3],
+                'state': r[4],
+                'message_count': int(r[9]) if r[4] == 'active' else 0,
+                'erased_message_count': int(r[5]),
+                'deleted_by_principal_id': r[6],
+                'deleted_reason': r[7],
+                'tombstone_digest': r[8],
+            }
+            for r in rows
+        ]
+
+    def list_session_messages(self, session_id: str) -> List[dict]:
+        rows = self._session_db.execute(
+            """
+            SELECT seq, role, content, tool_call_id, tool_calls_json
+            FROM agent_session_messages
+            WHERE session_id = ?
+            ORDER BY seq ASC
+            """,
+            (session_id,),
+        ).fetchall()
+        return [
+            {
+                'seq': int(r[0]),
+                'role': r[1],
+                'content': r[2],
+                'tool_call_id': r[3],
+                'tool_calls': list(json.loads(r[4])),
+            }
+            for r in rows
+        ]
+
+    def append_session_messages(
+        self,
+        *,
+        session_id: str,
+        tenant_id: str,
+        messages: List[dict],
+    ) -> int:
+        self._session_db.execute('BEGIN IMMEDIATE')
+        try:
+            row = self._session_db.execute(
+                'SELECT tenant_id, state FROM agent_sessions WHERE session_id = ?',
+                (session_id,),
+            ).fetchone()
+            if row is None:
+                raise ValueError(f'agent-session-not-found:{session_id}')
+            if row[0] != tenant_id:
+                raise PermissionError('agent-session-tenant-mismatch')
+            if row[1] != 'active':
+                raise PermissionError('agent-session-deleted')
+            for msg in messages:
+                self._session_db.execute(
+                    """
+                    INSERT INTO agent_session_messages (
+                        session_id, role, content, tool_call_id, tool_calls_json
+                    ) VALUES (?, ?, ?, ?, ?)
+                    """,
+                    (
+                        session_id,
+                        str(msg['role']),
+                        str(msg.get('content', '')),
+                        str(msg.get('tool_call_id', '')),
+                        json.dumps(msg.get('tool_calls', []), sort_keys=True, separators=(',', ':'), ensure_ascii=False),
+                    ),
+                )
+            cnt_row = self._session_db.execute(
+                'SELECT COUNT(*) FROM agent_session_messages WHERE session_id = ?',
+                (session_id,),
+            ).fetchone()
+            self._session_db.execute('COMMIT')
+            return int(cnt_row[0]) if cnt_row is not None else 0
+        except BaseException:
+            self._session_db.execute('ROLLBACK')
+            raise
+
+    def delete_session(
+        self,
+        *,
+        session_id: str,
+        caller_tenant_id: str,
+        caller_principal_id: str,
+        reason: str,
+        allow_tenant_admin_override: bool = False,
+    ) -> dict:
+        self._session_db.execute('BEGIN IMMEDIATE')
+        try:
+            row = self._session_db.execute(
+                """
+                SELECT tenant_id, principal_id, grant_id, state,
+                       erased_message_count, deleted_by_principal_id,
+                       deleted_reason, tombstone_digest
+                FROM agent_sessions WHERE session_id = ?
+                """,
+                (session_id,),
+            ).fetchone()
+            if row is None:
+                raise ValueError(f'agent-session-not-found:{session_id}')
+            if row[0] != caller_tenant_id:
+                raise PermissionError('agent-session-tenant-mismatch')
+            if not allow_tenant_admin_override and row[1] != caller_principal_id:
+                raise PermissionError('agent-session-principal-mismatch')
+            if row[3] == 'deleted':
+                self._session_db.execute('COMMIT')
+                return {
+                    'session_id': session_id,
+                    'tenant_id': row[0],
+                    'principal_id': row[1],
+                    'grant_id': row[2],
+                    'state': 'deleted',
+                    'message_count': 0,
+                    'erased_message_count': int(row[4]),
+                    'deleted_by_principal_id': row[5],
+                    'deleted_reason': row[6],
+                    'tombstone_digest': row[7],
+                }
+            cnt_row = self._session_db.execute(
+                'SELECT COUNT(*) FROM agent_session_messages WHERE session_id = ?',
+                (session_id,),
+            ).fetchone()
+            erased_count = int(cnt_row[0]) if cnt_row is not None else 0
+            tombstone = compute_session_tombstone_digest(
+                tenant_id=row[0],
+                session_id=session_id,
+                owner_principal_id=row[1],
+                grant_id=row[2],
+                erased_message_count=erased_count,
+                deleted_by_principal_id=caller_principal_id,
+                deleted_reason=reason,
+            )
+            self._session_db.execute('DELETE FROM agent_session_messages WHERE session_id = ?', (session_id,))
+            self._session_db.execute(
+                """
+                UPDATE agent_sessions
+                SET state = 'deleted',
+                    system_prompt = '',
+                    erased_message_count = ?,
+                    deleted_by_principal_id = ?,
+                    deleted_reason = ?,
+                    tombstone_digest = ?
+                WHERE session_id = ?
+                """,
+                (erased_count, caller_principal_id, reason, tombstone, session_id),
+            )
+            self._session_db.execute('COMMIT')
+        except BaseException:
+            self._session_db.execute('ROLLBACK')
+            raise
+        self._session_db.execute('PRAGMA wal_checkpoint(TRUNCATE)')
+        return {
+            'session_id': session_id,
+            'tenant_id': row[0],
+            'principal_id': row[1],
+            'grant_id': row[2],
+            'state': 'deleted',
+            'message_count': 0,
+            'erased_message_count': erased_count,
+            'deleted_by_principal_id': caller_principal_id,
+            'deleted_reason': reason,
+            'tombstone_digest': tombstone,
+        }
+
     def close(self) -> None:
-        for conn in (self._grant_db, self._usage_db, self._turn_db):
+        for conn in (self._grant_db, self._usage_db, self._turn_db, self._session_db):
             try:
                 conn.close()
             except Exception:

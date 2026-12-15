@@ -1334,9 +1334,287 @@ class TestGovernedAgentLlmRunner(unittest.TestCase):
                 runner.list_grants(caller_tenant_id='tenant-other', caller_principal_id='p-port')
             snap = runner.export_audit_snapshot(caller_tenant_id='tenant-port')
             self.assertTrue(verify_agent_audit_snapshot(snap)['verified'])
+            # Custom AgentStorePort without AgentSessionStorePort fails closed on session operations
+            with self.assertRaisesRegex(RuntimeError, 'agent-session-store-unsupported'):
+                runner.list_sessions(caller_tenant_id='tenant-port', caller_principal_id='p-port')
         finally:
             runner.close()
         self.assertTrue(custom_store.closed)
+
+    def test_ct716_persistent_sessions_multiturn_tools_cold_restart_and_bp03r2_erasure(self) -> None:
+        from veronica.adapters import AgentSessionStorePort, LlmCompletionResponse, LlmToolCall, LlmToolDefinition, LlmUsageRecord
+        from veronica.adapters.store_boundary import AGENT_SESSION_STORE_FILENAME
+
+        seen_histories: list = []
+
+        class _RecordingToolLlm:
+            def complete(self, req: LlmCompletionRequest) -> LlmCompletionResponse:
+                seen_histories.append([(m.role, m.content, m.tool_call_id, len(m.tool_calls)) for m in req.messages])
+                if req.tools and not any(m.role == 'tool' for m in req.messages):
+                    tc = LlmToolCall(
+                        call_id='call-s-1',
+                        name='echo_governed_module',
+                        arguments_json='{"message":"SESSION_TOOL_PING"}',
+                    )
+                    return LlmCompletionResponse(
+                        provider_id='recording-stub',
+                        model=req.model,
+                        content='',
+                        finish_reason='tool_calls',
+                        usage=LlmUsageRecord(
+                            provider_id='recording-stub',
+                            model=req.model,
+                            prompt_tokens=6,
+                            completion_tokens=4,
+                            total_tokens=10,
+                        ),
+                        response_digest='sha256:' + '1' * 64,
+                        tool_calls=(tc,),
+                    )
+                reply = f'ack-history-len:{len(req.messages)}'
+                return LlmCompletionResponse(
+                    provider_id='recording-stub',
+                    model=req.model,
+                    content=reply,
+                    finish_reason='stop',
+                    usage=LlmUsageRecord(
+                        provider_id='recording-stub',
+                        model=req.model,
+                        prompt_tokens=5,
+                        completion_tokens=5,
+                        total_tokens=10,
+                    ),
+                    response_digest='sha256:' + '2' * 64,
+                )
+
+        with tempfile.TemporaryDirectory() as td:
+            data_dir = Path(td)
+            secret_msg = 'TOP_SECRET_BP03R2_PHRASE_9911'
+            secret_sys = 'SECRET_SYSTEM_PROMPT_7788'
+
+            rt1 = MultiTenantPlatformRuntime(data_dir, llm_provider=_RecordingToolLlm())
+            try:
+                rt1.admit_module('tenant-s', 'p-owner', 'tenant-s', 'echo_governed_module')
+                rt1.issue_agent_grant(
+                    'tenant-s',
+                    'p-owner',
+                    'tenant-s',
+                    {
+                        'grant_id': 'g-sess-1',
+                        'allowed_models': ['gpt-4o-mini'],
+                        'budget_token_limit': 200,
+                        'max_tokens_per_call': 40,
+                    },
+                )
+                created = rt1.create_agent_session(
+                    'tenant-s',
+                    'p-owner',
+                    'tenant-s',
+                    {
+                        'session_id': 'sess-1',
+                        'grant_id': 'g-sess-1',
+                        'system_prompt': secret_sys,
+                    },
+                )
+                self.assertEqual(created['state'], 'active')
+                self.assertEqual(created['message_count'], 0)
+                with self.assertRaisesRegex(ValueError, 'agent-session-already-exists:sess-1'):
+                    rt1.create_agent_session(
+                        'tenant-s',
+                        'p-owner',
+                        'tenant-s',
+                        {'session_id': 'sess-1', 'grant_id': 'g-sess-1'},
+                    )
+
+                # Turn 1: plain chat turn persisted
+                t1 = rt1.execute_agent_session_turn(
+                    'tenant-s',
+                    'p-owner',
+                    'tenant-s',
+                    'sess-1',
+                    {
+                        'work_order_id': 'wo-s1',
+                        'model': 'gpt-4o-mini',
+                        'message': secret_msg,
+                        'max_tokens': 20,
+                    },
+                )
+                self.assertEqual(t1['message_count'], 2)
+                self.assertEqual(seen_histories[-1][0][0], 'system')
+                self.assertEqual(seen_histories[-1][1][1], secret_msg)
+
+                # Failed turn (over max_tokens_per_call) must NOT pollute persisted session history
+                with self.assertRaisesRegex(PermissionError, 'agent-max-tokens-exceeded'):
+                    rt1.execute_agent_session_turn(
+                        'tenant-s',
+                        'p-owner',
+                        'tenant-s',
+                        'sess-1',
+                        {
+                            'work_order_id': 'wo-s-bad',
+                            'model': 'gpt-4o-mini',
+                            'message': 'SHOULD_NOT_BE_PERSISTED',
+                            'max_tokens': 99,
+                        },
+                    )
+                g_before_restart = rt1.get_agent_session('tenant-s', 'p-owner', 'tenant-s', 'sess-1')
+                self.assertEqual(g_before_restart['message_count'], 2)
+                self.assertNotIn('SHOULD_NOT_BE_PERSISTED', json.dumps(g_before_restart))
+            finally:
+                rt1.close()
+
+            # Cold restart: reopen runtime over same data_dir and execute Turn 2 WITH B08 tool-calling
+            rt2 = MultiTenantPlatformRuntime(data_dir, llm_provider=_RecordingToolLlm())
+            try:
+                # Turn 2 WITH B08 tool-calling and OMITTED allowed_tools (must default to declared tools, P2-1 parity)
+                t2 = rt2.execute_agent_session_turn(
+                    'tenant-s',
+                    'p-owner',
+                    'tenant-s',
+                    'sess-1',
+                    {
+                        'work_order_id': 'wo-s2',
+                        'model': 'gpt-4o-mini',
+                        'message': 'run echo tool in session',
+                        'max_tokens': 20,
+                        'tools': [{
+                            'name': 'echo_governed_module',
+                            'description': 'Echo tool',
+                            'parameters': {'type': 'object', 'properties': {'message': {'type': 'string'}}},
+                        }],
+                    },
+                )
+                # Turn 2 saw prior Turn 1 history (system + user + assistant + new user = 4 messages)
+                self.assertEqual(len(seen_histories[-2]), 4)
+                self.assertEqual(seen_histories[-2][1][1], secret_msg)
+                # Persisted messages now: 2 (turn 1) + 4 (user + assistant(tool_calls) + tool + assistant) = 6
+                self.assertEqual(t2['message_count'], 6)
+                self.assertEqual(len(t2['tool_invocations']), 1)
+
+                # Principal isolation: another principal in same tenant is denied 403
+                with self.assertRaisesRegex(PermissionError, 'agent-session-principal-mismatch'):
+                    rt2.get_agent_session('tenant-s', 'p-other', 'tenant-s', 'sess-1')
+                with self.assertRaisesRegex(PermissionError, 'agent-session-principal-mismatch'):
+                    rt2.delete_agent_session('tenant-s', 'p-other', 'tenant-s', 'sess-1')
+
+                # BP03R2 explicit deletion physically erases messages & system prompt, leaving immutable tombstone
+                deleted = rt2.delete_agent_session(
+                    'tenant-s',
+                    'p-owner',
+                    'tenant-s',
+                    'sess-1',
+                    {'reason': 'bp03r2-subject-erasure'},
+                )
+                self.assertEqual(deleted['state'], 'deleted')
+                self.assertEqual(deleted['erased_message_count'], 6)
+                self.assertEqual(deleted['deleted_by_principal_id'], 'p-owner')
+                self.assertEqual(deleted['deleted_reason'], 'bp03r2-subject-erasure')
+                self.assertTrue(deleted['tombstone_digest'].startswith('sha256:'))
+
+                # Idempotent re-delete preserves original tombstone_digest and erased_message_count
+                deleted_again = rt2.delete_agent_session(
+                    'tenant-s',
+                    'p-owner',
+                    'tenant-s',
+                    'sess-1',
+                    {'reason': 'second-call-ignored'},
+                )
+                self.assertEqual(deleted_again['tombstone_digest'], deleted['tombstone_digest'])
+                self.assertEqual(deleted_again['erased_message_count'], 6)
+
+                # Post-delete GET returns tombstone with zero messages/system_prompt; post-delete turn blocked
+                after_del = rt2.get_agent_session('tenant-s', 'p-owner', 'tenant-s', 'sess-1')
+                self.assertEqual(after_del['state'], 'deleted')
+                self.assertEqual(after_del['messages'], [])
+                self.assertEqual(after_del['system_prompt'], '')
+                with self.assertRaisesRegex(PermissionError, 'agent-session-deleted'):
+                    rt2.execute_agent_session_turn(
+                        'tenant-s',
+                        'p-owner',
+                        'tenant-s',
+                        'sess-1',
+                        {'work_order_id': 'wo-s3', 'model': 'gpt-4o-mini', 'message': 'after delete', 'max_tokens': 10},
+                    )
+
+                # 3-store agent audit snapshot remains 100% compatible
+                snap = rt2.get_agent_audit_snapshot('tenant-s', 'p-owner', 'tenant-s')
+                self.assertTrue(verify_agent_audit_snapshot(snap)['verified'])
+            finally:
+                rt2.close()
+
+            # Verify raw SQLite session DB + WAL contain ZERO remaining message rows or plaintext bytes (P1-1 secure_delete)
+            sess_db_path = data_dir / 'tenants' / 'tenant-s' / 'agent' / AGENT_SESSION_STORE_FILENAME
+            self.assertTrue(sess_db_path.is_file())
+            conn = sqlite3.connect(str(sess_db_path))
+            try:
+                self.assertEqual(conn.execute('SELECT COUNT(*) FROM agent_session_messages').fetchone()[0], 0)
+                sp = conn.execute('SELECT system_prompt FROM agent_sessions WHERE session_id = ?', ('sess-1',)).fetchone()[0]
+                self.assertEqual(sp, '')
+            finally:
+                conn.close()
+            raw_db_bytes = sess_db_path.read_bytes()
+            wal_path = Path(str(sess_db_path) + '-wal')
+            raw_wal_bytes = wal_path.read_bytes() if wal_path.is_file() else b''
+            self.assertNotIn(secret_msg.encode('utf-8'), raw_db_bytes + raw_wal_bytes)
+            self.assertNotIn(secret_sys.encode('utf-8'), raw_db_bytes + raw_wal_bytes)
+
+            check_bundle = SqliteAgentStoreBundle(data_dir / 'tenants' / 'tenant-s' / 'agent')
+            try:
+                self.assertIsInstance(check_bundle, AgentSessionStorePort)
+            finally:
+                check_bundle.close()
+
+            # Stdlib HTTP do_DELETE parity check (405 on /health, 413 > MAX_BODY_BYTES, 401 on tampered signed DELETE)
+            from http.server import ThreadingHTTPServer
+            import urllib.error
+            import urllib.request
+            from veronica.multi_process_topology import InterserviceAuthVerifier
+            from veronica.tenant_runtime import MAX_BODY_BYTES, _make_multitenant_handler, sign_interservice_headers
+
+            secret_http = 'ct716-http-del-secret-1234567890'
+            rt_http = MultiTenantPlatformRuntime(data_dir / 'http_del', llm_provider=DeterministicStubLlmAdapter())
+            srv = ThreadingHTTPServer(
+                ('127.0.0.1', 0),
+                _make_multitenant_handler(rt_http, hmac_verifier=InterserviceAuthVerifier(secret_http)),
+            )
+            port = srv.server_address[1]
+            t_srv = threading.Thread(target=srv.serve_forever, daemon=True)
+            t_srv.start()
+            try:
+                def _http_req(method: str, path: str, body: bytes = b'', headers: Optional[dict] = None) -> tuple:
+                    req = urllib.request.Request(f'http://127.0.0.1:{port}{path}', data=body if body else None, method=method)
+                    for k, v in (headers or {}).items():
+                        req.add_header(k, v)
+                    try:
+                        with urllib.request.urlopen(req, timeout=5) as resp:
+                            return resp.status, json.loads(resp.read().decode('utf-8'))
+                    except urllib.error.HTTPError as exc:
+                        return exc.code, json.loads(exc.read().decode('utf-8'))
+
+                st_405, b_405 = _http_req('DELETE', '/health')
+                self.assertEqual(st_405, 405)
+                self.assertEqual(b_405['error'], 'method-not-allowed')
+
+                oversized = b'x' * (MAX_BODY_BYTES + 16)
+                st_413, b_413 = _http_req('DELETE', '/v1/tenants/tenant-h/agent/sessions/s1', body=oversized)
+                self.assertEqual(st_413, 413)
+                self.assertEqual(b_413['error'], 'request-body-too-large')
+
+                del_payload = b'{"reason":"http-test"}'
+                hdrs_bad = sign_interservice_headers(
+                    secret_http, 'DELETE', '/v1/tenants/tenant-h/agent/sessions/s1', del_payload,
+                    extra_headers={'X-Veronica-Tenant-Id': 'tenant-h', 'X-Veronica-Principal-Id': 'p-h'},
+                )
+                st_401, _ = _http_req(
+                    'DELETE', '/v1/tenants/tenant-h/agent/sessions/s1',
+                    body=b'{"reason":"tampered"}', headers=hdrs_bad,
+                )
+                self.assertEqual(st_401, 401)
+            finally:
+                srv.shutdown()
+                srv.server_close()
+                t_srv.join(timeout=3.0)
+                rt_http.close()
 
 
 if __name__ == '__main__':

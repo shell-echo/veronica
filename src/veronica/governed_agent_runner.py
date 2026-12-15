@@ -39,6 +39,7 @@ from veronica.adapters.llm_provider_boundary import (
 )
 from veronica.adapters.store_boundary import (
     AGENT_STORE_FILENAMES,
+    AgentSessionStorePort,
     AgentStorePort,
     SqliteAgentStoreBundle,
 )
@@ -394,6 +395,7 @@ class GovernedAgentLlmRunner:
         max_steps: int = 4,
         max_tokens: int = 256,
         temperature: float = 0.0,
+        _appended_messages_out: Optional[list] = None,
     ) -> dict:
         """Multi-turn governed Agent tool-calling loop with BP03 Grant + external tool/B08 admission guards."""
         _require(
@@ -446,6 +448,22 @@ class GovernedAgentLlmRunner:
 
             raw_tcs = turn['response'].get('tool_calls') or []
             if not raw_tcs:
+                if _appended_messages_out is not None:
+                    for msg in history[len(messages):]:
+                        _appended_messages_out.append({
+                            'role': msg.role,
+                            'content': msg.content,
+                            'tool_call_id': msg.tool_call_id,
+                            'tool_calls': [tc.to_dict() for tc in msg.tool_calls],
+                        })
+                    final_content = turn['response'].get('content', '')
+                    if final_content:
+                        _appended_messages_out.append({
+                            'role': 'assistant',
+                            'content': final_content,
+                            'tool_call_id': '',
+                            'tool_calls': [],
+                        })
                 loop_body = {
                     'tenant_id': turn['tenant_id'],
                     'grant_id': turn['grant_id'],
@@ -503,6 +521,241 @@ class GovernedAgentLlmRunner:
                 )
 
         raise ValueError('agent-tool-loop-max-steps-exceeded')
+
+    def _require_session_store(self) -> AgentSessionStorePort:
+        if not isinstance(self._store, AgentSessionStorePort):
+            raise RuntimeError('agent-session-store-unsupported')
+        return self._store
+
+    def create_session(
+        self,
+        *,
+        caller_tenant_id: str,
+        caller_principal_id: str,
+        session_id: str,
+        grant_id: str,
+        system_prompt: str = '',
+    ) -> dict:
+        c_tenant = _validate_id(caller_tenant_id, 'tenant_id')
+        c_principal = _validate_id(caller_principal_id, 'principal_id')
+        sid = _validate_id(session_id, 'session_id')
+        gid = _validate_id(grant_id, 'grant_id')
+        if c_tenant != self._tenant_id:
+            raise PermissionError('agent-session-tenant-mismatch')
+        _require(isinstance(system_prompt, str) and len(system_prompt) <= 16384, 'agent-session-invalid-system-prompt')
+        s_store = self._require_session_store()
+        with self._lock, self._store_op_lock():
+            grant = self._store.get_grant(gid)
+            if grant is None:
+                raise ValueError(f'agent-grant-not-found:{gid}')
+            if grant['tenant_id'] != c_tenant or grant['principal_id'] != c_principal:
+                raise PermissionError('agent-grant-principal-mismatch')
+            if grant['state'] != 'active':
+                raise PermissionError('agent-grant-revoked')
+            return s_store.create_session(
+                session_id=sid,
+                tenant_id=self._tenant_id,
+                principal_id=c_principal,
+                grant_id=gid,
+                system_prompt=system_prompt,
+            )
+
+    def list_sessions(
+        self,
+        *,
+        caller_tenant_id: str,
+        caller_principal_id: str,
+        include_all_tenant_metadata: bool = False,
+    ) -> dict:
+        c_tenant = _validate_id(caller_tenant_id, 'tenant_id')
+        c_principal = _validate_id(caller_principal_id, 'principal_id')
+        if c_tenant != self._tenant_id:
+            raise PermissionError('agent-session-tenant-mismatch')
+        s_store = self._require_session_store()
+        with self._lock, self._store_op_lock():
+            rows = s_store.list_sessions(principal_id=None if include_all_tenant_metadata else c_principal)
+        return {
+            'tenant_id': self._tenant_id,
+            'principal_id': c_principal,
+            'session_count': len(rows),
+            'sessions': rows,
+        }
+
+    def get_session(
+        self,
+        *,
+        caller_tenant_id: str,
+        caller_principal_id: str,
+        session_id: str,
+        include_messages: bool = True,
+        allow_metadata_override: bool = False,
+    ) -> dict:
+        c_tenant = _validate_id(caller_tenant_id, 'tenant_id')
+        c_principal = _validate_id(caller_principal_id, 'principal_id')
+        sid = _validate_id(session_id, 'session_id')
+        if c_tenant != self._tenant_id:
+            raise PermissionError('agent-session-tenant-mismatch')
+        s_store = self._require_session_store()
+        with self._lock, self._store_op_lock():
+            sess = s_store.get_session(sid)
+            if sess is None:
+                raise ValueError(f'agent-session-not-found:{sid}')
+            if sess['tenant_id'] != c_tenant:
+                raise PermissionError('agent-session-tenant-mismatch')
+            is_owner = sess['principal_id'] == c_principal
+            if not is_owner and not allow_metadata_override:
+                raise PermissionError('agent-session-principal-mismatch')
+            if not is_owner or not include_messages or sess['state'] != 'active':
+                out = dict(sess)
+                out['system_prompt'] = ''
+                out['messages'] = []
+                return out
+            out = dict(sess)
+            out['messages'] = s_store.list_session_messages(sid)
+            return out
+
+    def delete_session(
+        self,
+        *,
+        caller_tenant_id: str,
+        caller_principal_id: str,
+        session_id: str,
+        reason: str = 'user-requested',
+        allow_tenant_admin_override: bool = False,
+    ) -> dict:
+        c_tenant = _validate_id(caller_tenant_id, 'tenant_id')
+        c_principal = _validate_id(caller_principal_id, 'principal_id')
+        sid = _validate_id(session_id, 'session_id')
+        if c_tenant != self._tenant_id:
+            raise PermissionError('agent-session-tenant-mismatch')
+        _require(isinstance(reason, str) and bool(reason.strip()) and len(reason) <= 256, 'agent-session-invalid-delete-reason')
+        s_store = self._require_session_store()
+        with self._lock, self._store_op_lock():
+            return s_store.delete_session(
+                session_id=sid,
+                caller_tenant_id=c_tenant,
+                caller_principal_id=c_principal,
+                reason=reason.strip(),
+                allow_tenant_admin_override=bool(allow_tenant_admin_override),
+            )
+
+    def execute_session_turn(
+        self,
+        *,
+        caller_tenant_id: str,
+        caller_principal_id: str,
+        session_id: str,
+        work_order_id: str,
+        model: str,
+        user_message: str,
+        max_tokens: int = 256,
+        temperature: float = 0.0,
+        tools: Tuple[LlmToolDefinition, ...] = (),
+        allowed_tools: Optional[Iterable[str]] = None,
+        tool_executor: Optional[Callable[[str, dict], dict]] = None,
+        max_steps: int = 4,
+    ) -> dict:
+        c_tenant = _validate_id(caller_tenant_id, 'tenant_id')
+        c_principal = _validate_id(caller_principal_id, 'principal_id')
+        sid = _validate_id(session_id, 'session_id')
+        wid = _validate_id(work_order_id, 'work_order_id')
+        if c_tenant != self._tenant_id:
+            raise PermissionError('agent-session-tenant-mismatch')
+        _require(isinstance(user_message, str) and bool(user_message.strip()), 'agent-session-invalid-user-message')
+        s_store = self._require_session_store()
+
+        with self._lock, self._store_op_lock():
+            sess = s_store.get_session(sid)
+            if sess is None:
+                raise ValueError(f'agent-session-not-found:{sid}')
+            if sess['tenant_id'] != c_tenant:
+                raise PermissionError('agent-session-tenant-mismatch')
+            if sess['principal_id'] != c_principal:
+                raise PermissionError('agent-session-principal-mismatch')
+            if sess['state'] != 'active':
+                raise PermissionError('agent-session-deleted')
+
+            gid = sess['grant_id']
+            prior_rows = s_store.list_session_messages(sid)
+            llm_messages: list[LlmMessage] = []
+            if sess['system_prompt']:
+                llm_messages.append(LlmMessage(role='system', content=sess['system_prompt']))
+            for row in prior_rows:
+                raw_tcs = row.get('tool_calls') or []
+                parsed_tcs = tuple(
+                    LlmToolCall(
+                        call_id=tc['call_id'],
+                        name=tc['name'],
+                        arguments_json=tc['arguments_json'],
+                    )
+                    for tc in raw_tcs
+                )
+                llm_messages.append(
+                    LlmMessage(
+                        role=row['role'],
+                        content=row.get('content', ''),
+                        tool_call_id=row.get('tool_call_id', ''),
+                        tool_calls=parsed_tcs,
+                    )
+                )
+            llm_messages.append(LlmMessage(role='user', content=user_message))
+
+            new_msgs: list[dict] = [{'role': 'user', 'content': user_message, 'tool_call_id': '', 'tool_calls': []}]
+            if tools:
+                if tool_executor is None:
+                    raise ValueError('agent-tool-executor-required')
+                loop_appended: list = []
+                result = self.execute_tool_loop(
+                    caller_tenant_id=c_tenant,
+                    caller_principal_id=c_principal,
+                    grant_id=gid,
+                    work_order_id=wid,
+                    model=model,
+                    messages=tuple(llm_messages),
+                    tools=tuple(tools),
+                    allowed_tools=allowed_tools,
+                    tool_executor=tool_executor,
+                    max_steps=max_steps,
+                    max_tokens=max_tokens,
+                    temperature=temperature,
+                    _appended_messages_out=loop_appended,
+                )
+                new_msgs.extend(loop_appended)
+            else:
+                req = LlmCompletionRequest(
+                    model=model,
+                    messages=tuple(llm_messages),
+                    max_tokens=max_tokens,
+                    temperature=temperature,
+                )
+                result = self.execute_turn(
+                    caller_tenant_id=c_tenant,
+                    caller_principal_id=c_principal,
+                    grant_id=gid,
+                    work_order_id=wid,
+                    request=req,
+                )
+                assistant_content = result['response'].get('content', '')
+                if assistant_content:
+                    new_msgs.append({
+                        'role': 'assistant',
+                        'content': assistant_content,
+                        'tool_call_id': '',
+                        'tool_calls': [],
+                    })
+
+            new_count = s_store.append_session_messages(
+                session_id=sid,
+                tenant_id=self._tenant_id,
+                messages=new_msgs,
+            )
+            return dict(
+                result,
+                session_id=sid,
+                grant_id=gid,
+                message_count=new_count,
+                appended_message_count=len(new_msgs),
+            )
 
     def export_audit_snapshot(self, *, caller_tenant_id: str) -> dict:
         c_tenant = _validate_id(caller_tenant_id, 'tenant_id')

@@ -1,5 +1,8 @@
 # 实施切片计划索引
 
+[CT716 持久化受治理多轮 Agent 会话与 BP03R2 显式删除留痕（SQLite A2 + PostgreSQL A3、HTTP/ASGI 与 OpenAPI 3.1）](CT716_GOVERNED_AGENT_SESSIONS_AND_BP03R2_DELETION.md)
+`accepted`（阶段 AP00/受治理 Agent 产品闭环第 1 片→新增 `AgentSessionStorePort` 双存储多轮会话与 `PRAGMA secure_delete = ON` 字节级 BP03R2 物理擦除墓碑、`/agent/sessions` HTTP/ASGI `GET/POST/DELETE` 与 OpenAPI 3.1 21 路径、RBAC 零破坏接入，保持既有 3 库审计快照与 Go Witness 100% 兼容，双版 23/23 + 10/10 全绿零警告，独立终审 **`0/0/0`**，全仓零遗留 P3，非正式 Gate 声明）。
+
 [CT715 零外部依赖 Go `1.26.10` Witness 第 8 子命令 `verify-kernel-freeze-chain`、CI 接入与 CT711–CT715 全仓总封板](CT715_GO_WITNESS_KERNEL_FREEZE_CHAIN_AND_FINAL_SEAL.md)
 `accepted`（阶段 AP00/BP05 收官总封板→扩展 `tools/witness_go/` 新增第 8 子命令 `verify-kernel-freeze-chain` 与 Python 100% 规则对齐，接入 `.github/workflows/veronica-ci.yml` 与全 22 套集成测试，同步文档并完成全仓双版 5 核心 **19/19** + 全 22 集成 **97/97** + Go Witness **8/8 PASS** + 跨语言 **2/2 OK** + 隔离 A2 **6/6** + 无 `.git` `476` 文件跨版本同摘要总封板，独立终审 **`0/0/0`**，全仓零遗留 P3，非正式 Gate 签发声明）。
 

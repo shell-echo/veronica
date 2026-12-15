@@ -125,6 +125,7 @@ class TestMultiTenantRbacPolicy(unittest.TestCase):
                             'p-admin': ['tenant_admin'],
                             'p-mod': ['module_operator'],
                             'p-agent': ['agent_operator'],
+                            'p-agent-2': ['agent_operator'],
                             'p-audit': ['auditor'],
                         }
                     },
@@ -253,6 +254,61 @@ class TestMultiTenantRbacPolicy(unittest.TestCase):
                 self.assertEqual(wu['permissions'], [])
                 st_wx, _ = asyncio.run(_asgi_req(app, secret, 'GET', '/v1/tenants/tenant-sec/rbac/whoami', 'tenant-other', 'p-admin'))
                 self.assertEqual(st_wx, 403)
+
+                # 6b. CT716 RBAC separation of duties on /agent/sessions:
+                #     - p-agent creates session and runs a turn;
+                #     - p-audit cannot create/turn/delete (403) and gets non-PII metadata only on GET (messages==[], system_prompt=='');
+                #     - p-admin can inspect non-PII metadata and emergency-delete p-agent's session (BP03R2 erasure)
+                st_sc_aud, _ = asyncio.run(_asgi_req(
+                    app, secret, 'POST', '/v1/tenants/tenant-sec/agent/sessions',
+                    'tenant-sec', 'p-audit', {'session_id': 's-aud-deny', 'grant_id': 'g-rbac-1'},
+                ))
+                self.assertEqual(st_sc_aud, 403)
+                st_sc, sc = asyncio.run(_asgi_req(
+                    app, secret, 'POST', '/v1/tenants/tenant-sec/agent/sessions',
+                    'tenant-sec', 'p-agent',
+                    {'session_id': 's-rbac-1', 'grant_id': 'g-rbac-1', 'system_prompt': 'PRIVATE_RBAC_PROMPT'},
+                ))
+                self.assertEqual(st_sc, 200)
+                st_st, _ = asyncio.run(_asgi_req(
+                    app, secret, 'POST', '/v1/tenants/tenant-sec/agent/sessions/s-rbac-1/turns',
+                    'tenant-sec', 'p-agent',
+                    {'work_order_id': 'wo-rbac-s1', 'model': 'gpt-4o-mini', 'message': 'PRIVATE_USER_TEXT', 'max_tokens': 10},
+                ))
+                self.assertEqual(st_st, 200)
+                st_saud, saud = asyncio.run(_asgi_req(
+                    app, secret, 'GET', '/v1/tenants/tenant-sec/agent/sessions/s-rbac-1',
+                    'tenant-sec', 'p-audit',
+                ))
+                self.assertEqual(st_saud, 200)
+                self.assertEqual(saud['messages'], [])
+                self.assertEqual(saud['system_prompt'], '')
+                self.assertNotIn('PRIVATE_USER_TEXT', json.dumps(saud))
+                self.assertNotIn('PRIVATE_RBAC_PROMPT', json.dumps(saud))
+                st_sdel_aud, _ = asyncio.run(_asgi_req(
+                    app, secret, 'DELETE', '/v1/tenants/tenant-sec/agent/sessions/s-rbac-1',
+                    'tenant-sec', 'p-audit', {'reason': 'auditor-forbidden'},
+                ))
+                self.assertEqual(st_sdel_aud, 403)
+                # Second agent_operator must be denied 403 on p-agent's session GET & DELETE
+                st_sg_other, _ = asyncio.run(_asgi_req(
+                    app, secret, 'GET', '/v1/tenants/tenant-sec/agent/sessions/s-rbac-1',
+                    'tenant-sec', 'p-agent-2',
+                ))
+                self.assertEqual(st_sg_other, 403)
+                st_sd_other, _ = asyncio.run(_asgi_req(
+                    app, secret, 'DELETE', '/v1/tenants/tenant-sec/agent/sessions/s-rbac-1',
+                    'tenant-sec', 'p-agent-2', {'reason': 'other-agent-forbidden'},
+                ))
+                self.assertEqual(st_sd_other, 403)
+                st_sdel_adm, sdel_adm = asyncio.run(_asgi_req(
+                    app, secret, 'DELETE', '/v1/tenants/tenant-sec/agent/sessions/s-rbac-1',
+                    'tenant-sec', 'p-admin', {'reason': 'admin-emergency-erasure'},
+                ))
+                self.assertEqual(st_sdel_adm, 200)
+                self.assertEqual(sdel_adm['state'], 'deleted')
+                self.assertEqual(sdel_adm['deleted_by_principal_id'], 'p-admin')
+                self.assertEqual(sdel_adm['erased_message_count'], 2)
 
                 # 7. Emergency revoke: tenant_admin revokes delegated p-agent grant -> subsequent p-agent turn blocked 403
                 st_erev, erev = asyncio.run(_asgi_req(

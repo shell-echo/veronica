@@ -955,6 +955,177 @@ class MultiTenantPlatformRuntime:
         )
         return {**res, 'maturity': _honest_maturity()}
 
+    def create_agent_session(
+        self,
+        caller_tenant_id: str,
+        caller_principal_id: str,
+        target_tenant_id: str,
+        payload: dict,
+    ) -> dict:
+        self._authorize(caller_tenant_id, caller_principal_id, target_tenant_id, 'agent:turn:execute')
+        if not isinstance(payload, dict):
+            raise ValueError('agent-session-payload-must-be-object')
+        runner = self._get_or_create_agent_runner(caller_tenant_id, caller_principal_id, target_tenant_id)
+        res = runner.create_session(
+            caller_tenant_id=caller_tenant_id,
+            caller_principal_id=caller_principal_id,
+            session_id=payload.get('session_id'),  # type: ignore[arg-type]
+            grant_id=payload.get('grant_id'),  # type: ignore[arg-type]
+            system_prompt=payload.get('system_prompt', ''),  # type: ignore[arg-type]
+        )
+        return {**res, 'maturity': _honest_maturity()}
+
+    def list_agent_sessions(
+        self,
+        caller_tenant_id: str,
+        caller_principal_id: str,
+        target_tenant_id: str,
+    ) -> dict:
+        self._authorize(caller_tenant_id, caller_principal_id, target_tenant_id, 'agent:grant:read')
+        runner = self._get_or_create_agent_runner(caller_tenant_id, caller_principal_id, target_tenant_id)
+        include_all_meta = False
+        if self._rbac_policy is not None:
+            perms = self._rbac_policy.permissions_for(tenant_id=target_tenant_id, principal_id=caller_principal_id)
+            include_all_meta = ('agent:grant:write' in perms) or (
+                'agent:audit' in perms and 'agent:turn:execute' not in perms
+            )
+        res = runner.list_sessions(
+            caller_tenant_id=caller_tenant_id,
+            caller_principal_id=caller_principal_id,
+            include_all_tenant_metadata=include_all_meta,
+        )
+        return {**res, 'maturity': _honest_maturity()}
+
+    def get_agent_session(
+        self,
+        caller_tenant_id: str,
+        caller_principal_id: str,
+        target_tenant_id: str,
+        session_id: str,
+    ) -> dict:
+        self._authorize(caller_tenant_id, caller_principal_id, target_tenant_id, 'agent:grant:read')
+        runner = self._get_or_create_agent_runner(caller_tenant_id, caller_principal_id, target_tenant_id)
+        allow_meta_override = False
+        include_messages = True
+        if self._rbac_policy is not None:
+            perms = self._rbac_policy.permissions_for(tenant_id=target_tenant_id, principal_id=caller_principal_id)
+            is_auditor_only = (
+                'agent:audit' in perms and 'agent:turn:execute' not in perms and 'agent:grant:write' not in perms
+            )
+            allow_meta_override = ('agent:grant:write' in perms) or is_auditor_only
+            include_messages = not is_auditor_only
+        res = runner.get_session(
+            caller_tenant_id=caller_tenant_id,
+            caller_principal_id=caller_principal_id,
+            session_id=session_id,
+            include_messages=include_messages,
+            allow_metadata_override=allow_meta_override,
+        )
+        return {**res, 'maturity': _honest_maturity()}
+
+    def delete_agent_session(
+        self,
+        caller_tenant_id: str,
+        caller_principal_id: str,
+        target_tenant_id: str,
+        session_id: str,
+        payload: Optional[dict] = None,
+    ) -> dict:
+        c_tenant = _validate_identifier(caller_tenant_id, 'caller_tenant_id')
+        c_principal = _validate_identifier(caller_principal_id, 'caller_principal_id')
+        t_tenant = _validate_identifier(target_tenant_id, 'tenant_id')
+        if c_tenant != t_tenant:
+            raise PermissionError('cross-tenant-access-denied')
+        admin_override = False
+        if self._rbac_policy is not None:
+            perms = self._rbac_policy.permissions_for(tenant_id=t_tenant, principal_id=c_principal)
+            if 'agent:turn:execute' not in perms and 'agent:grant:write' not in perms:
+                raise PermissionError('rbac-permission-denied:agent:turn:execute')
+            admin_override = 'agent:grant:write' in perms
+        reason = 'user-requested'
+        if payload is not None:
+            if not isinstance(payload, dict):
+                raise ValueError('agent-session-delete-payload-must-be-object')
+            if 'reason' in payload:
+                reason = payload['reason']  # type: ignore[assignment]
+        runner = self._get_or_create_agent_runner(caller_tenant_id, caller_principal_id, target_tenant_id)
+        res = runner.delete_session(
+            caller_tenant_id=caller_tenant_id,
+            caller_principal_id=caller_principal_id,
+            session_id=session_id,
+            reason=reason,
+            allow_tenant_admin_override=admin_override,
+        )
+        return {**res, 'maturity': _honest_maturity()}
+
+    def execute_agent_session_turn(
+        self,
+        caller_tenant_id: str,
+        caller_principal_id: str,
+        target_tenant_id: str,
+        session_id: str,
+        payload: dict,
+    ) -> dict:
+        self._authorize(caller_tenant_id, caller_principal_id, target_tenant_id, 'agent:turn:execute')
+        if not isinstance(payload, dict):
+            raise ValueError('agent-session-turn-payload-must-be-object')
+        runner = self._get_or_create_agent_runner(caller_tenant_id, caller_principal_id, target_tenant_id)
+        max_tokens = payload.get('max_tokens', 256)
+        max_steps = payload.get('max_steps', 4)
+        temperature = payload.get('temperature', 0.0)
+        if type(temperature) is bool or not isinstance(temperature, (int, float)):
+            raise ValueError('agent-turn-temperature-invalid')
+
+        tool_defs = []
+        raw_tools = payload.get('tools')
+        if raw_tools is not None:
+            if not isinstance(raw_tools, list):
+                raise ValueError('agent-tool-loop-invalid-tools')
+            for t_item in raw_tools:
+                if not isinstance(t_item, dict):
+                    raise ValueError('agent-tool-loop-invalid-tools')
+                params = t_item.get('parameters', {'type': 'object', 'properties': {}})
+                if isinstance(params, dict):
+                    params_json = json.dumps(params, sort_keys=True, separators=(',', ':'), ensure_ascii=False)
+                elif isinstance(params, str):
+                    params_json = params
+                else:
+                    raise ValueError('llm-tool-parameters-must-be-object')
+                tool_defs.append(
+                    LlmToolDefinition(
+                        name=t_item.get('name'),  # type: ignore[arg-type]
+                        description=t_item.get('description'),  # type: ignore[arg-type]
+                        parameters_json=params_json,
+                    )
+                )
+        allowed_tools = payload.get('allowed_tools')
+
+        res = runner.execute_session_turn(
+            caller_tenant_id=caller_tenant_id,
+            caller_principal_id=caller_principal_id,
+            session_id=session_id,
+            work_order_id=payload.get('work_order_id'),  # type: ignore[arg-type]
+            model=payload.get('model'),  # type: ignore[arg-type]
+            user_message=payload.get('message'),  # type: ignore[arg-type]
+            max_tokens=max_tokens,
+            temperature=float(temperature),
+            tools=tuple(tool_defs),
+            allowed_tools=allowed_tools,
+            tool_executor=(
+                (lambda name, args: self.invoke_module(
+                    caller_tenant_id,
+                    caller_principal_id,
+                    target_tenant_id,
+                    name,
+                    args,
+                ))
+                if tool_defs
+                else None
+            ),
+            max_steps=max_steps,
+        )
+        return {**res, 'maturity': _honest_maturity()}
+
     def get_agent_audit_snapshot(
         self,
         caller_tenant_id: str,
@@ -1247,6 +1418,15 @@ def build_openapi_schema() -> dict:
         '/v1/tenants/{tenant_id}/agent/grants/{grant_id}/revoke': _op('/v1/tenants/{tenant_id}/agent/grants/{grant_id}/revoke', 'post', 'Revoke BP03 agent LLM grant fail-closed', responses=auth_responses),
         '/v1/tenants/{tenant_id}/agent/turns': _op('/v1/tenants/{tenant_id}/agent/turns', 'post', 'Execute single BP03-governed LLM turn', responses={**auth_responses, '502': {'description': 'Upstream LLM provider error (failure provenance recorded)'}}),
         '/v1/tenants/{tenant_id}/agent/tool-turns': _op('/v1/tenants/{tenant_id}/agent/tool-turns', 'post', 'Execute multi-turn BP03/B08 dual-gated Agent tool-calling loop', responses={**auth_responses, '502': {'description': 'Upstream LLM provider error (failure provenance recorded)'}}),
+        '/v1/tenants/{tenant_id}/agent/sessions': {
+            **_op('/v1/tenants/{tenant_id}/agent/sessions', 'get', 'List tenant-scoped persistent BP01 agent sessions (non-PII metadata/tombstones)', responses=auth_responses),
+            **_op('/v1/tenants/{tenant_id}/agent/sessions', 'post', 'Create persistent BP01 multi-turn agent session bound to an active BP03 grant', responses=auth_responses),
+        },
+        '/v1/tenants/{tenant_id}/agent/sessions/{session_id}': {
+            **_op('/v1/tenants/{tenant_id}/agent/sessions/{session_id}', 'get', 'Inspect persistent BP01 agent session history or BP03R2 deletion tombstone', responses=auth_responses),
+            **_op('/v1/tenants/{tenant_id}/agent/sessions/{session_id}', 'delete', 'BP03R2 explicit session erasure leaving immutable deletion tombstone', responses=auth_responses),
+        },
+        '/v1/tenants/{tenant_id}/agent/sessions/{session_id}/turns': _op('/v1/tenants/{tenant_id}/agent/sessions/{session_id}/turns', 'post', 'Execute stateful multi-turn BP03/B08 governed turn within a persistent session', responses={**auth_responses, '502': {'description': 'Upstream LLM provider error (failure provenance recorded)'}}),
         '/v1/tenants/{tenant_id}/agent/audit': _op('/v1/tenants/{tenant_id}/agent/audit', 'get', 'Export tamper-evident 3-store agent audit snapshot', responses=auth_responses),
         '/v1/tenants/{tenant_id}/rbac/whoami': _op('/v1/tenants/{tenant_id}/rbac/whoami', 'get', 'Inspect effective caller RBAC permissions within tenant (zero cross-principal PII)', responses=auth_responses),
     }
@@ -1429,6 +1609,30 @@ def _make_multitenant_handler(
                     self._verify_hmac_if_required('GET', b'')
                     c_tenant, c_principal = self._require_caller_headers()
                     self._send_json(200, runtime.list_agent_grants(c_tenant, c_principal, parts[2]))
+                    return
+                # /v1/tenants/<tenant_id>/agent/sessions
+                if (
+                    len(parts) == 5
+                    and parts[0] == 'v1'
+                    and parts[1] == 'tenants'
+                    and parts[3] == 'agent'
+                    and parts[4] == 'sessions'
+                ):
+                    self._verify_hmac_if_required('GET', b'')
+                    c_tenant, c_principal = self._require_caller_headers()
+                    self._send_json(200, runtime.list_agent_sessions(c_tenant, c_principal, parts[2]))
+                    return
+                # /v1/tenants/<tenant_id>/agent/sessions/<session_id>
+                if (
+                    len(parts) == 6
+                    and parts[0] == 'v1'
+                    and parts[1] == 'tenants'
+                    and parts[3] == 'agent'
+                    and parts[4] == 'sessions'
+                ):
+                    self._verify_hmac_if_required('GET', b'')
+                    c_tenant, c_principal = self._require_caller_headers()
+                    self._send_json(200, runtime.get_agent_session(c_tenant, c_principal, parts[2], parts[5]))
                     return
                 # /v1/tenants/<tenant_id>/agent/audit
                 if (
@@ -1617,6 +1821,35 @@ def _make_multitenant_handler(
                         metrics.record_module_invocation()
                     self._send_json(200, res)
                     return
+                # /v1/tenants/<tenant_id>/agent/sessions
+                if (
+                    len(parts) == 5
+                    and parts[0] == 'v1'
+                    and parts[1] == 'tenants'
+                    and parts[3] == 'agent'
+                    and parts[4] == 'sessions'
+                ):
+                    c_tenant, c_principal = self._require_caller_headers()
+                    res = runtime.create_agent_session(c_tenant, c_principal, parts[2], payload)
+                    self._send_json(200, res)
+                    return
+                # /v1/tenants/<tenant_id>/agent/sessions/<session_id>/turns
+                if (
+                    len(parts) == 7
+                    and parts[0] == 'v1'
+                    and parts[1] == 'tenants'
+                    and parts[3] == 'agent'
+                    and parts[4] == 'sessions'
+                    and parts[6] == 'turns'
+                ):
+                    c_tenant, c_principal = self._require_caller_headers()
+                    res = runtime.execute_agent_session_turn(c_tenant, c_principal, parts[2], parts[5], payload)
+                    for _ in range(int(res.get('step_count', 1))):
+                        metrics.record_agent_turn()
+                    for _ in range(len(res.get('tool_invocations', ()))):
+                        metrics.record_module_invocation()
+                    self._send_json(200, res)
+                    return
                 self._send_json(404, {'error': 'not-found', 'path': self.path})
             except _AuthHeaderMissingError as exc:
                 self._send_json(401, {'error': str(exc)})
@@ -1630,6 +1863,59 @@ def _make_multitenant_handler(
                 self._send_json(502, {'error': str(exc)})
             except WorkOrderMetadataCorruptedError as exc:
                 self._send_json(500, {'error': str(exc)})
+            except Exception as exc:
+                self._send_json(500, {'error': f'internal-error:{type(exc).__name__}'})
+
+        def do_DELETE(self) -> None:
+            parts = [p for p in self.path.split('/') if p]
+            if not (
+                len(parts) == 6
+                and parts[0] == 'v1'
+                and parts[1] == 'tenants'
+                and parts[3] == 'agent'
+                and parts[4] == 'sessions'
+            ):
+                self._send_json(405, {'error': 'method-not-allowed', 'method': 'DELETE'})
+                return
+            raw_len = self.headers.get('Content-Length', '0')
+            try:
+                length = int(raw_len)
+            except (TypeError, ValueError):
+                self._send_json(400, {'error': 'invalid-content-length'})
+                return
+            if length < 0 or length > MAX_BODY_BYTES:
+                self._send_json(
+                    413 if length > MAX_BODY_BYTES else 400,
+                    {'error': 'request-body-too-large' if length > MAX_BODY_BYTES else 'invalid-content-length'},
+                )
+                return
+            raw_body = self.rfile.read(length) if length > 0 else b''
+            try:
+                self._verify_hmac_if_required('DELETE', raw_body)
+            except _AuthHeaderMissingError as exc:
+                self._send_json(401, {'error': str(exc)})
+                return
+            payload: Optional[dict] = None
+            if raw_body:
+                try:
+                    parsed = json.loads(raw_body.decode('utf-8'))
+                except Exception:
+                    self._send_json(400, {'error': 'invalid-json-body'})
+                    return
+                if not isinstance(parsed, dict):
+                    self._send_json(400, {'error': 'json-body-must-be-object'})
+                    return
+                payload = parsed
+            try:
+                c_tenant, c_principal = self._require_caller_headers()
+                res = runtime.delete_agent_session(c_tenant, c_principal, parts[2], parts[5], payload)
+                self._send_json(200, res)
+            except _AuthHeaderMissingError as exc:
+                self._send_json(401, {'error': str(exc)})
+            except PermissionError as exc:
+                self._send_json(403, {'error': str(exc)})
+            except ValueError as exc:
+                self._send_json(400, {'error': str(exc)})
             except Exception as exc:
                 self._send_json(500, {'error': f'internal-error:{type(exc).__name__}'})
 

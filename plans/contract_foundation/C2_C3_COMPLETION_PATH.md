@@ -1,5 +1,8 @@
 # C2/C3当前收口路径
 
+[CT696 GitHub Actions 新增 `a3-container-stack` 实机双容器 + Go Witness 跨语言 CI 流水线](../CT696_CI_A3_CONTAINER_STACK_AND_GO_WITNESS.md)
+`accepted`（阶段 AP00/方案 A3 & CI→在 `.github/workflows/veronica-ci.yml` 新增独立 `a3-container-stack` job，在 `ubuntu-latest` 每次 `push`/`PR` 自动执行 `veronica verify-a3-container-stack` 并由零外部依赖 Go Witness `verify-a3-container-stack` 跨语言离线验真报告，同步补齐 `test_container_verifier.py` CI 契约断言与 `docs/DEPLOYMENT_PROTOTYPE.md` 第 7 节，非正式 Gate 声明）。在已合入 `main`（`3e6ee6f9`）的 CT695 基础上，双版 Python `3.9.6` & `3.13.16` **6/6 OK** + Go `1.26.10` **6/6 PASS** + YAML 语法校验通过，独立首审 **`0/0/0`**（全仓零遗留 P3）。
+
 [CT695 零外部依赖 Go `1.26.10` Witness 扩展覆盖方案 A3 双容器防篡改报告（`verify-a3-container-stack`）](../CT695_GO_WITNESS_A3_CONTAINER_STACK.md)
 `accepted`（阶段 AP00/方向 3 & 方案 A3→扩展零外部依赖 `tools/witness_go/main.go` 新增第 6 子命令 `verify-a3-container-stack` 离线 fail-closed 验真 `veronica-ap00-a3-container-stack-v1`（覆盖 `contracts_only` 与 `live_a3_container_stack` 双模式、14 包锁计数、6 项安全/`SIGKILL` 恢复布尔位、5 项 `contract_digests`、7 键精确 `maturity` 拒绝额外键及规范 SHA-256 摘要逐字节复算），同步补齐 Go 单测、双版 Python 跨语言集成测试与 `docs/DEPLOYMENT_PROTOTYPE.md` 第 9 节，非正式 Gate 声明）。在已合入 `main`（`6cbee96b`）的 CT694 基础上，Go `1.26.10` **6/6 PASS** + 双版 Python `3.9.6`/`3.13.16` `test_go_witness_cross_language` **2/2 OK** + 裸宿主机 `veronica verify-a3-container-stack` 实时报告经独立 Go Witness 离线验真 `verified: true`（`a3_container_stack_digest = sha256:9539b836...`），独立终审 **`0/0/0`**（全仓零遗留 P3）。
 

@@ -1,6 +1,6 @@
 # CT696 GitHub Actions 新增 `a3-container-stack` 实机双容器 + Go Witness 跨语言 CI 流水线
 
-- **状态**：`in_progress`
+- **状态**：`accepted`
 - **阶段**：阶段 AP00 / 方案 A3 & CI 自动化（在 `.github/workflows/veronica-ci.yml` 新增独立 `a3-container-stack` job，每次 `push`/`PR` 自动实跑 `veronica verify-a3-container-stack` 并由零外部依赖 Go Witness 离线跨语言验真报告，补齐 CI 契约测试并同步文档；非正式 Gate 声明）
 - **基线**：`3e6ee6f9`（`main`，CT695 已合入，全仓零遗留 P3）
 - **分支**：`codex/ct696-ci-a3-container-stack-and-go-witness`
@@ -45,4 +45,9 @@
 
 ## 偏差与剩余风险
 
-- 待执行与独立审查后如实记录。
+- 无偏离白名单与设计目标；独立只读审查首审 **`0/0/0`**（`P1=0, P2=0, P3=0`，全仓零遗留 P3）。
+- 已完成验证：
+  - `git diff --check` 零错误，YAML 语法与结构校验通过（4 个 job：`verify`、`container-stack`、`go-witness`、`a3-container-stack`，保持 `contents: read` 最小权限与零 `pip install`）。
+  - 双版 Python（Apple CPython `3.9.6` & `mise` CPython `3.13.16`）：`tests.integration.test_container_verifier` + `tests.integration.test_go_witness_cross_language` **6/6 OK**；Go `1.26.10` `go test -v -count=1 ./...` **6/6 PASS**。
+- 剩余风险：
+  - GitHub Actions 远端实跑随推送至 `origin/main` 后自动触发，CI 绿灯属于工程级持续验证，不构成正式 `ContractArtifactGate`、`ApplicationDependencyLockGate`、`PlatformIntegrationGate`、`DeploymentQualificationGate` 或 `ProductionApproval`。

@@ -116,10 +116,21 @@ def load_ed25519_private_key_hex_file(path: Path) -> bytes:
             raise ValueError('ed25519-key-file-must-be-regular')
         if st.st_size > MAX_PRIVATE_KEY_FILE_BYTES:
             raise ValueError('ed25519-key-file-too-large')
-        raw_bytes = os.read(fd, MAX_PRIVATE_KEY_FILE_BYTES + 1)
-        if len(raw_bytes) > MAX_PRIVATE_KEY_FILE_BYTES:
-            raise ValueError('ed25519-key-file-too-large')
-        hex_str = raw_bytes.decode('utf-8').strip().lower()
+        chunks: List[bytes] = []
+        total = 0
+        while True:
+            chunk = os.read(fd, 4096)
+            if not chunk:
+                break
+            total += len(chunk)
+            if total > MAX_PRIVATE_KEY_FILE_BYTES:
+                raise ValueError('ed25519-key-file-too-large')
+            chunks.append(chunk)
+        raw_bytes = b''.join(chunks)
+        try:
+            hex_str = raw_bytes.decode('utf-8').strip().lower()
+        except UnicodeDecodeError:
+            raise ValueError('ed25519-private-key-hex-invalid') from None
     finally:
         os.close(fd)
     if _PUBKEY_HEX_RE.fullmatch(hex_str) is None:
@@ -157,11 +168,15 @@ def canonical_gate_result_signing_input(
 def build_gate_keyring(keys: Mapping[str, Mapping[str, Any]]) -> dict:
     """Build a canonical tamper-evident `veronica-r36-gate-keyring-v1` document."""
     _require(isinstance(keys, Mapping) and len(keys) > 0, 'gate-keyring-empty')
+    validated_kids = [_validate_key_id(k) for k in keys.keys()]
     normalized: Dict[str, Dict[str, Any]] = {}
-    for raw_kid in sorted(keys.keys()):
-        kid = _validate_key_id(raw_kid)
-        entry = keys[raw_kid]
+    for kid in sorted(validated_kids):
+        entry = keys[kid]
         _require(isinstance(entry, Mapping), f'gate-keyring-entry-invalid:{kid}')
+        _require(
+            set(entry.keys()).issubset(_KEY_ENTRY_KEYS),
+            f'gate-keyring-entry-unexpected-keys:{kid}',
+        )
         pub = entry.get('public_key_hex')
         _require(type(pub) is str and _PUBKEY_HEX_RE.fullmatch(pub) is not None, f'gate-keyring-pubkey-invalid:{kid}')
         auth = entry.get('issuer_authority')
@@ -258,6 +273,7 @@ def verify_signed_gate_result(
     verify_crypto: bool = True,
 ) -> dict:
     """Verify a `veronica-r36-signed-gate-result-v1` against a verified authority keyring."""
+    _require(type(verify_crypto) is bool, 'signed-gate-verify-crypto-must-be-bool')
     verify_gate_keyring(keyring)
     _require(type(signed_entry) is dict and set(signed_entry.keys()) == _SIGNED_RESULT_KEYS, 'signed-gate-result-keys-invalid')
     _require(
@@ -317,6 +333,7 @@ def build_signed_gate_bundle(
     verify_crypto: bool = True,
 ) -> dict:
     """Build a tamper-evident `veronica-r36-signed-gate-bundle-v1` over signed GateResults."""
+    _require(type(verify_crypto) is bool, 'signed-gate-verify-crypto-must-be-bool')
     kb_ver = verify_kernel_baseline_revision(kernel_baseline)
     kb_digest = kb_ver['kernel_baseline_digest']
     verify_gate_keyring(authority_keyring)
@@ -324,6 +341,7 @@ def build_signed_gate_bundle(
     _require(isinstance(signed_gate_results, (list, tuple)), 'signed-bundle-results-must-be-list')
 
     entries = list(signed_gate_results)
+    _require(verify_crypto or len(entries) == 0, 'signed-bundle-crypto-verification-required')
     seen_digests = set()
     unwrapped: List[dict] = []
     for entry in entries:
@@ -364,6 +382,7 @@ def verify_signed_gate_bundle(
     verify_crypto: bool = True,
 ) -> dict:
     """Offline fail-closed verification of a `veronica-r36-signed-gate-bundle-v1` document."""
+    _require(type(verify_crypto) is bool, 'signed-gate-verify-crypto-must-be-bool')
     _require(type(bundle) is dict, 'signed-bundle-must-be-object')
     _require('signed_gate_bundle_digest' in bundle, 'signed-bundle-missing-digest')
     claimed = bundle['signed_gate_bundle_digest']
@@ -391,6 +410,7 @@ def verify_signed_gate_bundle(
 
     entries = body['signed_gate_results']
     _require(type(entries) is list, 'signed-bundle-results-must-be-list')
+    _require(verify_crypto or len(entries) == 0, 'signed-bundle-crypto-verification-required')
     _require(
         type(body['signed_result_count']) is int and body['signed_result_count'] == len(entries),
         'signed-bundle-result-count-mismatch',

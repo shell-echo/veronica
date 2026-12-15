@@ -14,6 +14,7 @@ import unittest
 from veronica.adapters.ed25519_boundary import (
     derive_ed25519_public_bytes,
     sign_ed25519_message,
+    verify_ed25519_message,
 )
 from veronica.adapters.signature_boundary import SignatureVerificationError
 from veronica.gate_evidence_verifiers import _canonical_digest
@@ -107,7 +108,52 @@ class TestSignedGateBundle(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, 'signed-bundle-keyring-mismatch'):
             verify_signed_gate_bundle(empty_bundle, trusted_keyring=other_kr, verify_crypto=False)
 
-        # Negative: private key loader rejects symlink, directory, invalid hex
+        # Negative: unknown key entry typo ('revoke': True) rejected by build_gate_keyring
+        with self.assertRaisesRegex(ValueError, 'gate-keyring-entry-unexpected-keys:sec-key-1'):
+            build_gate_keyring({
+                'sec-key-1': {
+                    'public_key_hex': pub_a,
+                    'issuer_authority': 'veronica-security-board',
+                    'allowed_gates': ['SecurityGate'],
+                    'revoke': True,
+                },
+            })
+
+        # Negative: non-string key ID raises ValueError (not TypeError)
+        with self.assertRaisesRegex(ValueError, 'signed-gate-invalid-key-id'):
+            build_gate_keyring({
+                123: {  # type: ignore[dict-item]
+                    'public_key_hex': pub_a,
+                    'issuer_authority': 'veronica-security-board',
+                    'allowed_gates': ['SecurityGate'],
+                },
+            })
+
+        # Negative: verify_crypto=False rejected for non-empty bundles
+        sample_gr = build_gate_result(
+            gate_name='SecurityGate',
+            kernel_baseline_digest=kb['kernel_baseline_digest'],
+            subject_digest=kb['kernel_baseline_digest'],
+            issuer_authority='veronica-security-board',
+            evidence_manifest_digest='sha256:' + '9' * 64,
+            valid_from_utc='2026-12-01T00:00:00Z',
+            valid_until_utc='2027-01-01T00:00:00Z',
+            predecessor_result_digests={'PlatformIntegrationGate': 'sha256:' + '2' * 64},
+            public_extension_targets=[],
+        )
+        fake_signed = {
+            'format': 'veronica-r36-signed-gate-result-v1',
+            'gate_result': sample_gr,
+            'issuer_key_id': 'sec-key-1',
+            'signature_algorithm': 'ed25519',
+            'signature_hex': '00' * 64,
+        }
+        with self.assertRaisesRegex(ValueError, 'signed-bundle-crypto-verification-required'):
+            build_signed_gate_bundle(
+                kb, kr, [fake_signed], as_of_utc='2026-12-15T12:00:00Z', verify_crypto=False
+            )
+
+        # Negative: private key loader rejects symlink, directory, invalid hex, non-UTF-8 binary (zero byte leak), oversized, FIFO
         with TemporaryDirectory() as tmp:
             tdir = Path(tmp)
             real_k = tdir / 'k.hex'
@@ -129,10 +175,32 @@ class TestSignedGateBundle(unittest.TestCase):
             with self.assertRaisesRegex(ValueError, 'ed25519-private-key-hex-invalid'):
                 load_ed25519_private_key_hex_file(bad_k)
 
+            bin_k = tdir / 'bin.key'
+            bin_k.write_bytes(b'\xff\xfe\xfa' + b'\xaa' * 29)
+            with self.assertRaises(ValueError) as bin_ctx:
+                load_ed25519_private_key_hex_file(bin_k)
+            self.assertEqual(str(bin_ctx.exception), 'ed25519-private-key-hex-invalid')
+            self.assertIsNone(bin_ctx.exception.__cause__)
+
+            big_k = tdir / 'big.hex'
+            big_k.write_text('a' * 5000, encoding='utf-8')
+            with self.assertRaisesRegex(ValueError, 'ed25519-key-file-too-large'):
+                load_ed25519_private_key_hex_file(big_k)
+
+            if hasattr(os, 'mkfifo'):
+                fifo_k = tdir / 'key.fifo'
+                os.mkfifo(str(fifo_k))
+                with self.assertRaisesRegex(ValueError, 'ed25519-key-file-must-be-regular'):
+                    load_ed25519_private_key_hex_file(fifo_k)
+
         # When cryptography is absent, Ed25519 signing/verification MUST fail closed
         if not HAS_CRYPTOGRAPHY:
             with self.assertRaisesRegex(RuntimeError, 'ed25519-cryptography-dependency-missing'):
                 sign_ed25519_message(_deterministic_seed(1), b'test')
+            with self.assertRaisesRegex(RuntimeError, 'ed25519-cryptography-dependency-missing'):
+                verify_ed25519_message(b'\x00' * 32, b'test', b'\x00' * 64)
+            with self.assertRaisesRegex(RuntimeError, 'ed25519-cryptography-dependency-missing'):
+                verify_signed_gate_result(fake_signed, kr, verify_crypto=True)
 
     @unittest.skipUnless(HAS_CRYPTOGRAPHY, 'cryptography package not installed in bare stdlib environment')
     def test_live_ed25519_8plus1_sign_verify_separation_revocation_and_cli(self) -> None:
@@ -237,12 +305,30 @@ class TestSignedGateBundle(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, 'signed-gate-key-not-authorized-for-gate'):
             verify_signed_gate_result(forged_sod, kr, verify_crypto=True)
 
-        # Negative 3: revoked key fails closed immediately
+        # Negative 3: revoked key fails closed immediately & external newly-revoked trusted_keyring rejects unrevoked bundle
         revoked_kr_keys = copy.deepcopy(kr['keys'])
         revoked_kr_keys['authority-postgate-k1']['revoked'] = True
         revoked_kr = build_gate_keyring(revoked_kr_keys)
         with self.assertRaisesRegex(ValueError, 'signed-gate-key-revoked:authority-postgate-k1'):
             verify_signed_gate_result(signed_entries[5], revoked_kr, verify_crypto=True)
+        with self.assertRaisesRegex(ValueError, 'signed-bundle-keyring-mismatch'):
+            verify_signed_gate_bundle(bundle, trusted_keyring=revoked_kr, verify_crypto=True)
+
+        # Negative 3b: issuer_authority mismatch against keyring entry fails closed
+        wrong_auth_gr = build_gate_result(
+            gate_name='SecurityGate',
+            kernel_baseline_digest=kb['kernel_baseline_digest'],
+            subject_digest=kb['kernel_baseline_digest'],
+            issuer_authority='impersonated-authority',
+            evidence_manifest_digest='sha256:' + '9' * 64,
+            valid_from_utc='2026-12-01T00:00:00Z',
+            valid_until_utc='2027-01-01T00:00:00Z',
+            predecessor_result_digests={'PlatformIntegrationGate': issued_digests['PlatformIntegrationGate']},
+            public_extension_targets=[],
+        )
+        wrong_auth_signed = sign_gate_result(wrong_auth_gr, issuer_key_id='authority-postgate-k1', private_key_bytes=sk_sec_rel)
+        with self.assertRaisesRegex(ValueError, 'signed-gate-issuer-authority-mismatch:authority-postgate-k1'):
+            verify_signed_gate_result(wrong_auth_signed, kr, verify_crypto=True)
 
         # Negative 4: tampered chain_evaluation vs signed_gate_results fails closed
         bad_chain = copy.deepcopy(bundle)
@@ -287,6 +373,45 @@ class TestSignedGateBundle(unittest.TestCase):
             self.assertNotIn(sk_contract.hex(), p_issue.stderr)
             cli_signed = json.loads(p_issue.stdout)
             self.assertTrue(verify_signed_gate_result(cli_signed, kr, verify_crypto=True)['verified'])
+
+            # CLI issue-gate-result with --predecessor & fail-fast on malformed --predecessor
+            p_issue_pred = subprocess.run(
+                [
+                    sys.executable, '-B', '-m', 'veronica.cli', 'issue-gate-result',
+                    '--gate-name', 'ApplicationDependencyLockGate',
+                    '--kernel-baseline-digest', kb['kernel_baseline_digest'],
+                    '--subject-digest', kb['lock_baseline_digest'],
+                    '--issuer-authority', 'veronica-contract-authority',
+                    '--issuer-key-id', 'authority-contract-k1',
+                    '--private-key-file', str(sk_path),
+                    '--evidence-manifest-digest', 'sha256:' + '9' * 64,
+                    '--valid-from-utc', '2026-12-01T00:00:00Z',
+                    '--valid-until-utc', '2027-01-01T00:00:00Z',
+                    '--predecessor', f"ContractArtifactGate={cli_signed['gate_result']['gate_result_digest']}",
+                ],
+                capture_output=True, text=True, env=env, timeout=20, check=False,
+            )
+            self.assertEqual(p_issue_pred.returncode, 0, msg=p_issue_pred.stderr)
+            self.assertTrue(verify_signed_gate_result(json.loads(p_issue_pred.stdout), kr, verify_crypto=True)['verified'])
+
+            p_bad_pred = subprocess.run(
+                [
+                    sys.executable, '-B', '-m', 'veronica.cli', 'issue-gate-result',
+                    '--gate-name', 'ApplicationDependencyLockGate',
+                    '--kernel-baseline-digest', kb['kernel_baseline_digest'],
+                    '--subject-digest', kb['lock_baseline_digest'],
+                    '--issuer-authority', 'veronica-contract-authority',
+                    '--issuer-key-id', 'authority-contract-k1',
+                    '--private-key-file', str(tdir / 'nonexistent.key'),
+                    '--evidence-manifest-digest', 'sha256:' + '9' * 64,
+                    '--valid-from-utc', '2026-12-01T00:00:00Z',
+                    '--valid-until-utc', '2027-01-01T00:00:00Z',
+                    '--predecessor', 'ContractArtifactGate=',
+                ],
+                capture_output=True, text=True, env=env, timeout=20, check=False,
+            )
+            self.assertNotEqual(p_bad_pred.returncode, 0)
+            self.assertIn('invalid-predecessor-format', p_bad_pred.stderr)
 
             bundle_p = tdir / 'signed_bundle.json'
             kr_p = tdir / 'trusted_keyring.json'

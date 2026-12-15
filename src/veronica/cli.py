@@ -1552,6 +1552,8 @@ def main(argv=None) -> int:
             if '=' not in item:
                 raise ValueError('invalid-predecessor-format')
             p_gate, p_dig = item.split('=', 1)
+            if not p_gate.strip() or not p_dig.strip():
+                raise ValueError('invalid-predecessor-format')
             if p_gate in preds:
                 raise ValueError(f'duplicate-predecessor:{p_gate}')
             preds[p_gate] = p_dig

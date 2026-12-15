@@ -426,6 +426,7 @@ class TestMultiTenantAsgiAdapter(unittest.TestCase):
                     '/health',
                     '/ready',
                     '/openapi.json',
+                    '/ui',
                     '/metrics',
                     '/v1/tenants/{tenant_id}/workorders/{work_order_id}/audit',
                     '/v1/tenants/{tenant_id}/modules/audit',
@@ -439,7 +440,7 @@ class TestMultiTenantAsgiAdapter(unittest.TestCase):
                     '/v1/tenants/{tenant_id}/rbac/whoami',
                 ):
                     self.assertIn(expected_path, oa['paths'])
-                self.assertEqual(len(oa['paths']), 21)
+                self.assertEqual(len(oa['paths']), 22)
                 self.assertIn('delete', oa['paths']['/v1/tenants/{tenant_id}/agent/sessions/{session_id}'])
                 self.assertIn('503', oa['paths']['/ready']['get']['responses'])
                 self.assertIn('get', oa['paths']['/v1/tenants/{tenant_id}/agent/grants'])

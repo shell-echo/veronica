@@ -1,5 +1,8 @@
 # C2/C3当前收口路径
 
+[CT688 正式 C7 `ContractArtifactGate` 与 `ApplicationDependencyLockGate` 独立审签核对报告与所有者签发决议单](../CT688_C7_AND_LOCK_GATE_SIGNOFF_AUDIT_PACKAGE.md)
+`accepted`（阶段 D/C7→基于 CT687 零 P3 基线以 Python `3.9.6`/`3.13.16` 与零外部依赖 Go `1.26.10` Witness 双语言离线复验绑定新加坡 Linux `arm64` 实机证据的审签提交包，产出面向仓库所有者的 [C7_AND_LOCK_GATE_OWNER_SIGNOFF_RECORD.md](C7_AND_LOCK_GATE_OWNER_SIGNOFF_RECORD.md)，不越权签发任何正式 Gate）。7 项密码学摘要与 CT675/D2 零漂移逐字节一致，明确列出四大支柱核验结果、C7 三项显式阻断及 G1/G2 所有者签发决议栏，独立首审 **`0/0/0`**（全仓零遗留 P3）。
+
 [CT687 机器可读 OpenAPI 3.1 契约端点（`GET /openapi.json`）、CT686 P3 清零与方案 A2 可观测运维封板](../CT687_OPENAPI_CONTRACT_AND_CT686_P3_CLOSURE.md)
 `accepted`（阶段 AP00/方案 A2→关闭 CT686 全部 2 项 P3，新增纯 stdlib OpenAPI `3.1.0` §4.7.8 兼容 `build_openapi_schema()` 与零 PII `GET /openapi.json` 端点并同步部署手册第 10 节，完成方案 A2 可观测与运维封装零 P3 封板，非正式 Gate 声明）。在已合入 `main`（`2879a317`）的 CT686 基础上将 `gauge` 指标规范为 `veronica_tenants_count`/`veronica_work_orders_count`（OpenMetrics 1.0 兼容），在 HTTP 与 ASGI 双运行态暴露完整覆盖 16 条路由、路径模板参数、`VeronicaEd25519`/`VeronicaHmacSha256` 鉴权方案及诚实 `x-veronica-maturity` 的 `GET /openapi.json`，三环境全绿（双版 19 项 + 隔离 A2 **17/17 OK**），独立终审 **`0/0/0`**（全仓零遗留 P3）。
 

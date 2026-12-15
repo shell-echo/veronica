@@ -1,5 +1,8 @@
 # 实施切片计划索引
 
+[CT688 正式 C7 `ContractArtifactGate` 与 `ApplicationDependencyLockGate` 独立审签核对报告与所有者签发决议单](CT688_C7_AND_LOCK_GATE_SIGNOFF_AUDIT_PACKAGE.md)
+`accepted`（阶段 D/C7→在当前零 P3 `main` 基线以 Python + Go 双语言复验新加坡 Linux `arm64` 审签提交包，产出面向仓库所有者的四大支柱核验表与正式签发决议单，不越权签发正式 Gate）。交付 `plans/contract_foundation/C7_AND_LOCK_GATE_OWNER_SIGNOFF_RECORD.md`，双版 Python + Go `1.26.10` Witness 复验零漂移全绿，独立首审 **`0/0/0`**（全仓零遗留 P3）。
+
 [CT687 机器可读 OpenAPI 3.1 契约端点（`GET /openapi.json`）、CT686 P3 清零与方案 A2 可观测运维封板](CT687_OPENAPI_CONTRACT_AND_CT686_P3_CLOSURE.md)
 `accepted`（阶段 AP00/方案 A2→关闭 CT686 全部 2 项 P3，新增纯 stdlib `build_openapi_schema()` 与 `GET /openapi.json` 契约端点并同步文档，完成方案 A2 可观测运维封板，非正式 Gate 声明）。三环境全绿（双版 19 项 + 隔离 A2 **17/17 OK**），完整满足 OpenAPI 3.1.0 §4.7.8 路径模板与鉴权头规范，独立终审 **`0/0/0`**（全仓零遗留 P3）。
 

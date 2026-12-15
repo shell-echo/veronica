@@ -1635,7 +1635,101 @@ func TestVerifySignedGateBundleEd25519PositiveAndNegative(t *testing.T) {
 		t.Fatalf("expected dishonest public_activation rejection, got: %v", err)
 	}
 
-	// CLI: --keyring positive, --keyring "" fail-closed, duplicate JSON key fail-closed
+	// Negative 6: revoked key in keyring fails closed
+	revKeys := map[string]any{}
+	for k, v := range kr["keys"].(map[string]any) {
+		mCopy := map[string]any{}
+		for kk, vv := range v.(map[string]any) {
+			mCopy[kk] = vv
+		}
+		if k == "auth-post-k1" {
+			mCopy["revoked"] = true
+		}
+		revKeys[k] = mCopy
+	}
+	revKr := sealKeyring(revKeys)
+	badRev := buildBundle()
+	badRev["authority_keyring"] = revKr
+	if _, err := verifySignedGateBundle(resign(badRev), revKr); err == nil || !strings.Contains(err.Error(), "signed-gate-key-revoked:auth-post-k1") {
+		t.Fatalf("expected revoked key rejection, got: %v", err)
+	}
+
+	// Negative 7: issuer_authority mismatch against keyring
+	badAuth := buildBundle()
+	eSec := badAuth["signed_gate_results"].([]any)[6].(map[string]any)
+	grSec := eSec["gate_result"].(map[string]any)
+	grSecBody := bodyWithoutKey(grSec, "gate_result_digest")
+	grSecBody["issuer_authority"] = "forged-authority"
+	newSecDig, _ := canonicalDigest(grSecBody)
+	grSecBody["gate_result_digest"] = newSecDig
+	eSec["gate_result"] = grSecBody
+	if _, err := verifySignedGateBundle(resign(badAuth), kr); err == nil || !strings.Contains(err.Error(), "signed-gate-issuer-authority-mismatch:auth-post-k1") {
+		t.Fatalf("expected issuer_authority mismatch rejection, got: %v", err)
+	}
+
+	// Negative 8: tampered outer signed_gate_bundle_digest
+	badOuter := buildBundle()
+	badOuter["signed_gate_bundle_digest"] = "sha256:" + strings.Repeat("0", 64)
+	if _, err := verifySignedGateBundle(badOuter, kr); err == nil || !strings.Contains(err.Error(), "signed-bundle-digest-tampered") {
+		t.Fatalf("expected outer digest tamper rejection, got: %v", err)
+	}
+
+	// Negative 9: wrong kernel_baseline_digest inside signed GateResult
+	badKB := buildBundle()
+	e0KB := badKB["signed_gate_results"].([]any)[0].(map[string]any)
+	gr0Body := bodyWithoutKey(e0KB["gate_result"].(map[string]any), "gate_result_digest")
+	gr0Body["kernel_baseline_digest"] = "sha256:" + strings.Repeat("7", 64)
+	newGr0Dig, _ := canonicalDigest(gr0Body)
+	gr0Body["gate_result_digest"] = newGr0Dig
+	e0KB["gate_result"] = gr0Body
+	if _, err := verifySignedGateBundle(resign(badKB), kr); err == nil || !strings.Contains(err.Error(), "signed-gate-baseline-mismatch:ContractArtifactGate") {
+		t.Fatalf("expected baseline mismatch rejection, got: %v", err)
+	}
+
+	// Negative 10: duplicate gate_result_digest & duplicate gate_name head
+	badDupGR := buildBundle()
+	esDup := badDupGR["signed_gate_results"].([]any)
+	badDupGR["signed_gate_results"] = append(append([]any{}, esDup...), esDup[0])
+	badDupGR["signed_result_count"] = json.Number("10")
+	if _, err := verifySignedGateBundle(resign(badDupGR), kr); err == nil || !strings.Contains(err.Error(), "signed-bundle-duplicate-gate-result-digest") {
+		t.Fatalf("expected duplicate gate_result_digest rejection, got: %v", err)
+	}
+	badDupHead := buildBundle()
+	cag2Body := bodyWithoutKey(badDupHead["signed_gate_results"].([]any)[0].(map[string]any)["gate_result"].(map[string]any), "gate_result_digest")
+	cag2Body["evidence_manifest_digest"] = "sha256:" + strings.Repeat("8", 64)
+	cag2Dig, _ := canonicalDigest(cag2Body)
+	cag2Body["gate_result_digest"] = cag2Dig
+	cag2Msg := strings.Join([]string{gateSigDomainPrefix, "auth-contract-k1", "ContractArtifactGate", kbDigest, cag2Dig}, "\n")
+	cag2Entry := map[string]any{
+		"format":              formatSignedGateResult,
+		"gate_result":         cag2Body,
+		"issuer_key_id":       "auth-contract-k1",
+		"signature_algorithm": gateSigAlgorithm,
+		"signature_hex":       hex.EncodeToString(ed25519.Sign(skContract, []byte(cag2Msg))),
+	}
+	badDupHead["signed_gate_results"] = append(append([]any{}, badDupHead["signed_gate_results"].([]any)...), cag2Entry)
+	badDupHead["signed_result_count"] = json.Number("10")
+	if _, err := verifySignedGateBundle(resign(badDupHead), kr); err == nil || !strings.Contains(err.Error(), "kernel-freeze-duplicate-gate-head:ContractArtifactGate") {
+		t.Fatalf("expected duplicate gate head rejection, got: %v", err)
+	}
+
+	// Negative 11: verifyGateResult cross-branch subject_digest invariants (P1-1 parity with Python)
+	badKSubjBody := bodyWithoutKey(good["signed_gate_results"].([]any)[6].(map[string]any)["gate_result"].(map[string]any), "gate_result_digest")
+	badKSubjBody["subject_digest"] = "sha256:" + strings.Repeat("5", 64)
+	badKSubjDig, _ := canonicalDigest(badKSubjBody)
+	badKSubjBody["gate_result_digest"] = badKSubjDig
+	if _, err := verifyGateResult(badKSubjBody); err == nil || !strings.Contains(err.Error(), "gate-result-kernel-subject-mismatch") {
+		t.Fatalf("expected gate-result-kernel-subject-mismatch, got: %v", err)
+	}
+	badCrossBody := bodyWithoutKey(good["signed_gate_results"].([]any)[0].(map[string]any)["gate_result"].(map[string]any), "gate_result_digest")
+	badCrossBody["subject_digest"] = kbDigest
+	badCrossDig, _ := canonicalDigest(badCrossBody)
+	badCrossBody["gate_result_digest"] = badCrossDig
+	if _, err := verifyGateResult(badCrossBody); err == nil || !strings.Contains(err.Error(), "gate-result-cross-branch-subject-reuse") {
+		t.Fatalf("expected gate-result-cross-branch-subject-reuse, got: %v", err)
+	}
+
+	// CLI: --keyring positive, --keyring "" fail-closed, symlink --keyring rejected, flag isolation (exit 2), duplicate JSON key fail-closed
 	dir := t.TempDir()
 	var bBuf, krBuf bytes.Buffer
 	_ = writeCanonicalJSON(&bBuf, good)
@@ -1652,6 +1746,25 @@ func TestVerifySignedGateBundleEd25519PositiveAndNegative(t *testing.T) {
 	errBuf.Reset()
 	if rc := runCLI([]string{"verify-signed-gate-bundle", "--keyring", "", bPath}, &out, &errBuf); rc == 0 || !strings.Contains(errBuf.String(), "signed-bundle-keyring-path-empty") {
 		t.Fatalf("expected empty --keyring rejection, rc=%d stderr=%q", rc, errBuf.String())
+	}
+	symKrPath := filepath.Join(dir, "sym_kr.json")
+	if err := os.Symlink(krPath, symKrPath); err != nil {
+		t.Fatalf("symlink failed: %v", err)
+	}
+	out.Reset()
+	errBuf.Reset()
+	if rc := runCLI([]string{"verify-signed-gate-bundle", "--keyring", symKrPath, bPath}, &out, &errBuf); rc == 0 || !strings.Contains(errBuf.String(), "witness-symlink-rejected") {
+		t.Fatalf("expected symlink --keyring rejection, rc=%d stderr=%q", rc, errBuf.String())
+	}
+	out.Reset()
+	errBuf.Reset()
+	if rc := runCLI([]string{"verify-signed-gate-bundle", "--expected-gate", "SecurityGate", bPath}, &out, &errBuf); rc != 2 {
+		t.Fatalf("expected exit 2 for --expected-gate on verify-signed-gate-bundle, rc=%d", rc)
+	}
+	out.Reset()
+	errBuf.Reset()
+	if rc := runCLI([]string{"verify-gate-evidence", "--keyring", krPath, bPath}, &out, &errBuf); rc != 2 {
+		t.Fatalf("expected exit 2 for --keyring on verify-gate-evidence, rc=%d", rc)
 	}
 	dupPath := filepath.Join(dir, "dup_signed.json")
 	_ = os.WriteFile(dupPath, []byte(`{"public_activation_created":true,`+bBuf.String()[1:]), 0o600)

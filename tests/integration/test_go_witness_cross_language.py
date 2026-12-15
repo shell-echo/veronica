@@ -551,6 +551,34 @@ class TestGoSecondLanguageKernelWitness(unittest.TestCase):
                 )
                 self.assertNotEqual(sg_bad_res.returncode, 0)
                 self.assertIn('ed25519-signature-invalid', sg_bad_res.stderr)
+
+                # Negative: mismatched external --keyring rejected (anti-self-signing)
+                other_kr = build_gate_keyring({
+                    'other-k1': {
+                        'public_key_hex': derive_ed25519_public_bytes(sk_a).hex(),
+                        'issuer_authority': 'other-authority',
+                        'allowed_gates': ['ContractArtifactGate'],
+                        'revoked': False,
+                    },
+                })
+                other_kr_p = tmp / 'other_signed_kr.json'
+                other_kr_p.write_text(json.dumps(other_kr, indent=2, sort_keys=True, ensure_ascii=False), encoding='utf-8')
+                sg_kr_mis = subprocess.run(
+                    [str(bin_path), 'verify-signed-gate-bundle', '--keyring', str(other_kr_p), str(sg_p)],
+                    capture_output=True, text=True, check=False,
+                )
+                self.assertNotEqual(sg_kr_mis.returncode, 0)
+                self.assertIn('signed-bundle-keyring-mismatch', sg_kr_mis.stderr)
+
+                # Negative: duplicate JSON key rejected by Go strict token decoder
+                sg_dup_p = tmp / 'signed_bundle_dup.json'
+                sg_dup_p.write_text('{"public_activation_created": true, ' + sg_raw.strip()[1:], encoding='utf-8')
+                sg_dup_res = subprocess.run(
+                    [str(bin_path), 'verify-signed-gate-bundle', str(sg_dup_p)],
+                    capture_output=True, text=True, check=False,
+                )
+                self.assertNotEqual(sg_dup_res.returncode, 0)
+                self.assertIn('witness-duplicate-json-key', sg_dup_res.stderr)
             else:
                 # Bare stdlib environment: 0-gate signed bundle verified cross-language by Go Witness
                 empty_kr = build_gate_keyring({

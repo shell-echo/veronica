@@ -1978,11 +1978,22 @@ func verifyGateResult(gr map[string]any) (string, error) {
 	if br, err := requireString(body, "subject_branch"); err != nil || br != spec.branch {
 		return "", errors.New("gate-result-branch-mismatch")
 	}
-	if _, err := requireSHA256(body, "kernel_baseline_digest"); err != nil {
+	kbDig, err := requireSHA256(body, "kernel_baseline_digest")
+	if err != nil {
 		return "", errors.New("gate-result-kb-digest")
 	}
-	if _, err := requireSHA256(body, "subject_digest"); err != nil {
+	subjDig, err := requireSHA256(body, "subject_digest")
+	if err != nil {
 		return "", errors.New("gate-result-subject-digest")
+	}
+	if spec.branch == "KernelBaselineRevision" {
+		if subjDig != kbDig {
+			return "", errors.New("gate-result-kernel-subject-mismatch")
+		}
+	} else {
+		if subjDig == kbDig {
+			return "", errors.New("gate-result-cross-branch-subject-reuse")
+		}
 	}
 	appVal, err := requireString(body, "applicability")
 	if err != nil || (appVal != "required" && appVal != "not-applicable" && appVal != "unresolved") {
@@ -2019,8 +2030,12 @@ func verifyGateResult(gr map[string]any) (string, error) {
 		return "", errors.New("gate-result-predecessors-keys")
 	}
 	for _, pk := range spec.preds {
-		if _, err := requireSHA256(preds, pk); err != nil {
+		pDig, err := requireSHA256(preds, pk)
+		if err != nil {
 			return "", fmt.Errorf("gate-result-predecessor-digest:%s", pk)
+		}
+		if pDig == declared {
+			return "", errors.New("gate-result-self-cycle")
 		}
 	}
 	if _, err := requireSortedUniqueStringList(body, "public_extension_targets", targetIDRe, true); err != nil {

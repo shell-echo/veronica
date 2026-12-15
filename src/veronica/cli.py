@@ -733,6 +733,19 @@ def main(argv=None) -> int:
         help='Also enforce r36 Separation-of-Duties invariants on the verified keyring',
     )
 
+    p_reh = sub.add_parser(
+        'rehearse-8gate-signoff',
+        help='Run a hermetic ephemeral-key 9-authority pure-CLI + optional Go Witness 8-Gate signoff rehearsal (rehearsal_only: true) or offline-verify a rehearsal report',
+    )
+    p_reh.add_argument('--repo-root', type=Path, default=None, help='Veronica repository root')
+    p_reh.add_argument('--as-of-utc', default=None, help='Evaluation timestamp YYYY-MM-DDTHH:MM:SSZ (default 2026-12-15T12:00:00Z)')
+    p_reh.add_argument('--python-executable', default=None, help='Optional Python interpreter for rehearsal CLI subprocesses')
+    p_reh.add_argument('--go-bin', default=None, help='Optional Go binary path/name for Go Witness cross-language verification')
+    p_reh.add_argument('--skip-go-witness', action='store_true', help='Skip Go Witness cross-language verification')
+    p_reh.add_argument('--require-go-witness', action='store_true', help='Fail closed if Go Witness binary is unavailable')
+    p_reh.add_argument('--output', type=Path, default=None, help='Optional path to write veronica-r36-8gate-signoff-rehearsal-v1 report JSON')
+    p_reh.add_argument('--verify-file', type=Path, default=None, help='Offline fail-closed pure-stdlib verification of a rehearsal report JSON')
+
     args = parser.parse_args(argv)
     if args.command == 'demo-first-loop':
         runtime = FirstLoopPlatformRuntime(args.data_dir)
@@ -1714,6 +1727,50 @@ def main(argv=None) -> int:
             ver['separation_of_duties_verified'] = sod['separation_of_duties_verified']
             ver['active_authority_count'] = sod['active_authority_count']
         print(json.dumps(ver, indent=2, sort_keys=True, ensure_ascii=False, allow_nan=False))
+        return 0
+
+    if args.command == 'rehearse-8gate-signoff':
+        from veronica.gate_evidence_verifiers import (
+            load_gate_evidence_file,
+            validate_gate_evidence_output_path,
+            write_gate_evidence_file,
+        )
+        from veronica.signed_gate_bundle import (
+            rehearse_8gate_signoff,
+            verify_8gate_signoff_rehearsal_report,
+        )
+
+        if args.verify_file is not None:
+            if (
+                args.repo_root is not None
+                or args.as_of_utc is not None
+                or args.python_executable is not None
+                or args.go_bin is not None
+                or args.skip_go_witness
+                or args.require_go_witness
+                or args.output is not None
+            ):
+                raise ValueError('verify-file-cannot-combine-with-build-options')
+            raw_rep = load_gate_evidence_file(args.verify_file)
+            ver = verify_8gate_signoff_rehearsal_report(raw_rep)
+            print(json.dumps(ver, indent=2, sort_keys=True, ensure_ascii=False, allow_nan=False))
+            return 0
+        if args.output is not None:
+            validate_gate_evidence_output_path(args.output)
+        repo_root = args.repo_root if args.repo_root is not None else Path(__file__).resolve().parents[2]
+        as_of_utc = args.as_of_utc if args.as_of_utc is not None else '2026-12-15T12:00:00Z'
+        report = rehearse_8gate_signoff(
+            repo_root,
+            as_of_utc=as_of_utc,
+            python_executable=args.python_executable,
+            go_bin=args.go_bin,
+            skip_go_witness=bool(args.skip_go_witness),
+            require_go_witness=bool(args.require_go_witness),
+        )
+        encoded = json.dumps(report, indent=2, sort_keys=True, ensure_ascii=False, allow_nan=False)
+        if args.output is not None:
+            write_gate_evidence_file(args.output, encoded)
+        print(encoded)
         return 0
 
     return 2

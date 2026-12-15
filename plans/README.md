@@ -1,7 +1,7 @@
 # 实施切片计划索引
 
 [CT689 登记 G1-A + G2-A 推进顺序与 C7 三项显式阻断机器核验器（`veronica verify-c7-blockers`）](CT689_G1A_G2A_C7_BLOCKER_CLOSURE_VERIFIER.md)
-`in_progress`（阶段 D/C7→按授权登记 `G1-A + G2-A` 顺序，交付纯 stdlib `src/veronica/c7_blocker_verifier.py` 与 `veronica verify-c7-blockers` CLI 对 B1 8,600 原父、B2 49 项 r36 新要求与 B3 目标环境实机证据进行机器可复验闭合度审计并接入双版 CI 第 19 套集成测试，不越权签发正式 Gate）。
+`accepted`（阶段 D/C7→按授权登记 `G1-A + G2-A` 顺序，交付纯 stdlib `src/veronica/c7_blocker_verifier.py` 与 `veronica verify-c7-blockers` CLI 对 B1 8,600 原父、B2 49 项 r36 新要求与 B3 目标环境实机证据进行机器可复验闭合度审计并接入双版 CI 第 19 套集成测试，不越权签发正式 Gate）。双版 Python **2/2 OK** 且实机绑定新加坡 Linux `arm64` 移交包跨版本同摘要（`c7_blocker_dossier_digest = sha256:ee93adfb...`、`all_three_blockers_ready_for_signoff = true`），独立终审 **`0/0/0`**（全仓零遗留 P3）。
 
 [CT688 正式 C7 `ContractArtifactGate` 与 `ApplicationDependencyLockGate` 独立审签核对报告与所有者签发决议单](CT688_C7_AND_LOCK_GATE_SIGNOFF_AUDIT_PACKAGE.md)
 `accepted`（阶段 D/C7→在当前零 P3 `main` 基线以 Python + Go 双语言复验新加坡 Linux `arm64` 审签提交包，产出面向仓库所有者的四大支柱核验表与正式签发决议单，不越权签发正式 Gate）。交付 `plans/contract_foundation/C7_AND_LOCK_GATE_OWNER_SIGNOFF_RECORD.md`，双版 Python + Go `1.26.10` Witness 复验零漂移全绿，独立首审 **`0/0/0`**（全仓零遗留 P3）。

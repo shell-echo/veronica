@@ -1,6 +1,6 @@
 # CT689 登记 G1-A + G2-A 推进顺序与 C7 三项显式阻断机器核验器（`veronica verify-c7-blockers`）
 
-- **状态**：`in_progress`
+- **状态**：`accepted`
 - **阶段**：阶段 D / C7 正式审签前置收口（按仓库所有者授权选定 `G1-A + G2-A` 合理推进顺序：登记方案 A2 三平台候选锁技术核准并严守 `Blueprint -> Contract -> Application` 顺序，新增纯 stdlib `src/veronica/c7_blocker_verifier.py` 与 `veronica verify-c7-blockers` CLI 对 B1 8,600 原父、B2 49 项 r36 新要求与 B3 目标环境实机证据进行机器可复验闭合度审计并输出防篡改审签卷宗；不越权签发任何正式 Gate）
 - **基线**：`b40d4fef`（`main`，CT688 已合入，全仓零遗留 P3）
 - **分支**：`codex/ct689-g1a-g2a-c7-blocker-closure-verifier`
@@ -48,4 +48,8 @@
 
 ## 偏差与剩余风险
 
-- 待执行与独立审查后如实记录。
+- **验证记录**：
+  - Apple CPython `3.9.6` & `mise` CPython `3.13.16` 双版执行 `tests.integration.test_c7_blocker_verifier` 均为 **2/2 OK**（已接入双版 CI 第 19 套集成测试）。
+  - 实机绑定新加坡 Linux `arm64` `handoff_packet.json` 执行 `veronica verify-c7-blockers` 双版输出逐字节一致（`c7_blocker_dossier_digest = sha256:ee93adfb...`、`target_env_evidence_attached = true`、`all_three_blockers_ready_for_signoff = true`）并通过 `--verify-file` 离线验真。
+  - 未参与修改的独立只读审查者（`CT689 Independent Reviewer`）首审指出 1 P2 + 2 P3（嵌套键集/`type is int`/`target_environment_scope`/B3 未附着 `ready` 校验、B1 逐行与去重校验、B3 `target_env_evidence_attached` 显式绑定）；全部修复并补齐重算哈希负向单测提交至精确候选 commit `d11aef8cc1baebc364072cf32551c089791158cc` 后终审 **APPROVE（`P1=0, P2=0, P3=0`）**。
+- **剩余风险**：全仓零遗留 P3；所有正式 Gate 标志仍保持诚实 `False` / `not_executed`，待独立 Gate 权威按 `G1-A + G2-A` 卷宗正式签发。

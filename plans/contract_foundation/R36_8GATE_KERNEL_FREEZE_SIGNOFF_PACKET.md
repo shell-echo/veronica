@@ -121,11 +121,26 @@ PYTHONPATH=src:spec/contract/source_inputs python3 -B -m veronica.cli verify-ker
 (cd tools/witness_go && go run . verify-kernel-freeze-chain "$OUT_DIR/kernel_freeze_chain_report.json")
 ```
 
-### 4.3 外部 Ed25519 密码学签发与 Python / Go `crypto/ed25519` 双语言离线验签（职责分离防自签）
+### 4.3 外部 Ed25519 密码学签发与 Python / Go `crypto/ed25519` 双语言离线验签（纯 CLI，零 Python 胶水）
 
-对于需要密码学不可否认性与按 Gate 职责分离（Separation of Duties）的外部签发流程，应使用 [signed_gate_bundle.py](../../src/veronica/signed_gate_bundle.py) 定义的 3 类防篡改制品（`veronica-r36-gate-keyring-v1`、`veronica-r36-signed-gate-result-v1`、`veronica-r36-signed-gate-bundle-v1`）：
+对于需要密码学不可否认性与按 Gate 职责分离（Separation of Duties）的外部签发流程，使用 [signed_gate_bundle.py](../../src/veronica/signed_gate_bundle.py) 与 [cli.py](../../src/veronica/cli.py) 提供的纯 CLI 工具链操作 3 类防篡改制品（`veronica-r36-gate-keyring-v1`、`veronica-r36-signed-gate-result-v1`、`veronica-r36-signed-gate-bundle-v1`）：
 
-1. **治理方离线固化可信公钥环（`trusted_keyring.json`）**：按 `build_gate_keyring(...)` 规范为各独立 Gate 签发方分配独立 `key_id`、`issuer_authority` 与最小权限 `allowed_gates` 白名单（禁止单钥通签全部 9 Gate，并支持对失效密钥置 `revoked: true`）。
+1. **治理方离线构建并验真职责分离可信公钥环（`trusted_keyring.json`）**：准备仅含公钥的 JSON 规范文件 `keyring_spec.json`（`{"keys": {"<key_id>": {"public_key_hex": "...", "issuer_authority": "...", "allowed_gates": [...], "revoked": false}}}`，严禁包含私钥），通过 `--enforce-separation-of-duties` 强制校验至少 2 个独立机构、禁止单钥/单机构合并 `KernelFreezeGate` 与前驱 Gate、禁止同公钥多别名与 Unicode 隐形/控制字符伪造：
+
+```bash
+OUT_DIR="${OUT_DIR:-/tmp/veronica-r36-signoff}"
+mkdir -p "$OUT_DIR"
+
+PYTHONPATH=src:spec/contract/source_inputs python3 -B -m veronica.cli build-gate-keyring \
+  --spec-file /path/to/keyring_spec.json \
+  --enforce-separation-of-duties \
+  --output "$OUT_DIR/trusted_keyring.json"
+
+PYTHONPATH=src:spec/contract/source_inputs python3 -B -m veronica.cli build-gate-keyring \
+  --verify-file "$OUT_DIR/trusted_keyring.json" \
+  --enforce-separation-of-duties
+```
+
 2. **各独立 Gate 签发方离线签发单条 `veronica-r36-signed-gate-result-v1`**（使用安装锁定 `cryptography` 的隔离环境如 `tools/runtime/.venv/bin/python`；私钥文件必须为非符号链接普通文件、内容为 64 位十六进制 raw 32 字节 Ed25519 私钥，解析错误与输出绝不回显私钥内容）：
 
 ```bash
@@ -147,21 +162,58 @@ PYTHONPATH=src:spec/contract/source_inputs tools/runtime/.venv/bin/python -B -m 
   --output "$OUT_DIR/signed_security_gate.json"
 ```
 
-3. **按 `build_signed_gate_bundle(...)` 汇总生成 `veronica-r36-signed-gate-bundle-v1` 后，使用外部可信公钥环执行 Python + Go 双语言离线真签名验真**（强制携带 `--keyring-file` / `--keyring` 锚定外部公钥环，阻断攻击者自签公钥环替换；零外部依赖 Go Witness 直接使用 Go 标准库 `crypto/ed25519` 验签并脱离 Python 独立重算完整 8+1 冻结链）：
+3. **汇总生成 `veronica-r36-signed-gate-bundle-v1` 并使用外部可信公钥环执行 Python + Go 双语言离线真签名验真**（强制携带 `--keyring-file` / `--keyring` 锚定外部公钥环，阻断攻击者自签公钥环替换；零外部依赖 Go Witness 直接使用 Go 标准库 `crypto/ed25519` 验签并脱离 Python 独立重算完整 8+1 冻结链）：
 
 ```bash
-# Python 离线验签（需带 cryptography 的隔离环境；非空总包强制真 Ed25519 验签）
+OUT_DIR="${OUT_DIR:-/tmp/veronica-r36-signoff}"
+mkdir -p "$OUT_DIR"
+
+# 汇总全部 9 份外部签名结果并生成防篡改总包（强制真 Ed25519 验签 + 职责分离）
+PYTHONPATH=src:spec/contract/source_inputs tools/runtime/.venv/bin/python -B -m veronica.cli build-signed-gate-bundle \
+  --keyring-file "$OUT_DIR/trusted_keyring.json" \
+  --signed-result "$OUT_DIR/01_contract_artifact_gate.json" \
+  --signed-result "$OUT_DIR/02_application_dependency_lock_gate.json" \
+  --signed-result "$OUT_DIR/03_application_baseline_gate.json" \
+  --signed-result "$OUT_DIR/04_platform_integration_gate.json" \
+  --signed-result "$OUT_DIR/05_extension_freeze_gate.json" \
+  --signed-result "$OUT_DIR/06_reliability_gate.json" \
+  --signed-result "$OUT_DIR/07_security_gate.json" \
+  --signed-result "$OUT_DIR/08_compatibility_evolution_gate.json" \
+  --signed-result "$OUT_DIR/09_kernel_freeze_gate.json" \
+  --as-of-utc "$(date -u +%Y-%m-%dT%H:%M:%SZ)" \
+  --enforce-separation-of-duties \
+  --output "$OUT_DIR/signed_gate_bundle.json"
+
+# Python 离线验签（外部可信公钥环锚定 + 职责分离 + 强制真 Ed25519 验签）
 PYTHONPATH=src:spec/contract/source_inputs tools/runtime/.venv/bin/python -B -m veronica.cli verify-signed-gate-bundle \
-  --file /path/to/signed_gate_bundle.json \
-  --keyring-file /path/to/trusted_keyring.json
+  --file "$OUT_DIR/signed_gate_bundle.json" \
+  --keyring-file "$OUT_DIR/trusted_keyring.json" \
+  --enforce-separation-of-duties
 
 # 零外部依赖 Go Witness 原生 crypto/ed25519 独立离线验签
 (
   cd tools/witness_go
   go run . verify-signed-gate-bundle \
-    --keyring /path/to/trusted_keyring.json \
-    /path/to/signed_gate_bundle.json
+    --keyring "$OUT_DIR/trusted_keyring.json" \
+    "$OUT_DIR/signed_gate_bundle.json"
 )
+```
+
+### 4.4 正式签发前一键隔离沙箱演练（`veronica rehearse-8gate-signoff`）
+
+在正式启用离线治理私钥前，可在任意机器上一键演练完整 9 方职责分离纯 CLI 签发、1-bit 篡改/伪造公钥环双负测与 Go Witness `crypto/ed25519` 跨语言验签（演练仅在临时沙箱生成 `0o600` CSPRNG 临时密钥并在退出时销毁，报告强制标注 `rehearsal_only: true`、`formal_kernel_freeze_passed: false`、`public_activation_created: false`、`production_approved: false`）：
+
+```bash
+OUT_DIR="${OUT_DIR:-/tmp/veronica-r36-signoff}"
+mkdir -p "$OUT_DIR"
+
+PYTHONPATH=src:spec/contract/source_inputs tools/runtime/.venv/bin/python -B -m veronica.cli rehearse-8gate-signoff \
+  --require-go-witness \
+  --output "$OUT_DIR/rehearsal_report.json"
+
+# 裸 stdlib Python 即可离线验真演练报告（无需 cryptography）
+PYTHONPATH=src:spec/contract/source_inputs python3 -B -m veronica.cli rehearse-8gate-signoff \
+  --verify-file "$OUT_DIR/rehearsal_report.json"
 ```
 
 > 核验通过且输出 `eligible_for_freeze_decision: true` 后，仍严守 r36 `12_EXTENSION_AND_KERNEL_FREEZE.md` 分离原则：`public_activation_created: false`、`production_approved: false`。后续正式公开激活、模块正式准入、部署资格验证与生产批准必须由授权负责人另行独立签批。

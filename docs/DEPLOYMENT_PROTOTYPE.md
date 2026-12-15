@@ -241,7 +241,7 @@ go run . verify-signed-gate-bundle --keyring /path/to/trusted_keyring.json /path
 - **一键本地工作台体验命令（CT722）**：
   - 运行 `PYTHONPATH=src python3 -B -m veronica.cli demo-workbench --work-dir /tmp/veronica-demo --port 8080`（默认绑定环回 `127.0.0.1`，支持 `--print-config-only`）自动初始化原子 `O_EXCL|O_NOFOLLOW` 安全沙箱目录、幂等准入 3 个 B08 模块并签发初始 BP03 Grant，一次性启动 `/ui` 工作台、OpenAI 兼容网关与 MCP HTTP 宿主。
 
-## 15. r36 后置 Gate 自动化候选证据验真套件、8-Gate 准备总包与 Ed25519 双语言签名链（CT724–CT733）
+## 15. r36 后置 Gate 自动化候选证据验真套件、8-Gate 准备总包与 Ed25519 纯 CLI 双语言签名链（CT724–CT736）
 
 [gate_evidence_verifiers.py](../src/veronica/gate_evidence_verifiers.py)、[freeze_readiness_dossier.py](../src/veronica/freeze_readiness_dossier.py) 与 [signed_gate_bundle.py](../src/veronica/signed_gate_bundle.py) 面向 r36 Kernel Freeze 提供 3 项后置 Gate（`SecurityGate`、`ReliabilityGate`、`CompatibilityEvolutionGate`）纯 stdlib 全隔离自动化候选证据包（`veronica-r36-gate-evidence-v1`）、8-Gate 准备总包（`veronica-r36-freeze-readiness-dossier-v1`）以及外部职责分离 Ed25519 签发信封与签名总包（`veronica-r36-signed-gate-bundle-v1`），全部支持 Python CLI 与零外部依赖 Go `1.26.10` Witness（原生 `crypto/ed25519`）双语言离线验真：
 
@@ -282,12 +282,19 @@ PYTHONPATH=src:spec/contract/source_inputs python3 -B -m veronica.cli build-free
   go run . verify-freeze-readiness-dossier /tmp/veronica-freeze-readiness-dossier.json
 )
 
-# 6. 外部 Ed25519 职责分离签发与 Python / Go crypto/ed25519 双语言离线验签（CT731–CT733）
-# （签发 issue-gate-result 与 Python 验签需带锁定 cryptography 的隔离环境如 tools/runtime/.venv/bin/python；Go Witness 零外部依赖）
+# 6. 外部 Ed25519 职责分离纯 CLI 签发、双语言离线验签与一键沙箱演练（CT731–CT736）
+# （build-gate-keyring 与 --verify-file 为纯 stdlib；签发/聚合/演练需带锁定 cryptography 的隔离环境如 tools/runtime/.venv/bin/python；Go Witness 零外部依赖）
+PYTHONPATH=src:spec/contract/source_inputs python3 -B -m veronica.cli build-gate-keyring \
+  --spec-file /path/to/keyring_spec.json --enforce-separation-of-duties --output /tmp/trusted_keyring.json
 PYTHONPATH=src:spec/contract/source_inputs tools/runtime/.venv/bin/python -B -m veronica.cli verify-signed-gate-bundle \
   --file /path/to/signed_gate_bundle.json \
-  --keyring-file /path/to/trusted_keyring.json
-(cd tools/witness_go && go run . verify-signed-gate-bundle --keyring /path/to/trusted_keyring.json /path/to/signed_gate_bundle.json)
+  --keyring-file /tmp/trusted_keyring.json \
+  --enforce-separation-of-duties
+(cd tools/witness_go && go run . verify-signed-gate-bundle --keyring /tmp/trusted_keyring.json /path/to/signed_gate_bundle.json)
+PYTHONPATH=src:spec/contract/source_inputs tools/runtime/.venv/bin/python -B -m veronica.cli rehearse-8gate-signoff \
+  --require-go-witness --output /tmp/veronica-8gate-rehearsal.json
+PYTHONPATH=src:spec/contract/source_inputs python3 -B -m veronica.cli rehearse-8gate-signoff \
+  --verify-file /tmp/veronica-8gate-rehearsal.json
 ```
 
 完整外部 8-Gate 签发清单与操作步骤见 [R36_8GATE_KERNEL_FREEZE_SIGNOFF_PACKET.md](../plans/contract_foundation/R36_8GATE_KERNEL_FREEZE_SIGNOFF_PACKET.md)。

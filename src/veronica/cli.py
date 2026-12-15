@@ -1672,7 +1672,6 @@ def main(argv=None) -> int:
             validate_gate_evidence_output_path,
             write_gate_evidence_file,
         )
-        from veronica.kernel_freeze_chain import build_kernel_baseline_revision
         from veronica.signed_gate_bundle import (
             build_signed_gate_bundle,
             validate_keyring_separation_of_duties,

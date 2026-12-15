@@ -1058,7 +1058,7 @@ def verify_a3_container_stack(
                 "from veronica.adapters.ed25519_boundary import sign_ed25519_request\n"
                 f"base = 'http://{app_name}:8080'\n"
                 "rrdy2 = httpx.get(base + '/ready', timeout=5.0)\n"
-                "assert rrdy2.status_code == 200 and rrdy2.json()['status'] == 'ready' and rrdy2.json()['checks'] == {'data_dir': 'ok', 'postgres': 'ok'}, rrdy2.text\n"
+                "assert rrdy2.status_code == 200 and rrdy2.json()['status'] == 'ready' and rrdy2.json()['agent_store_backend'] == 'postgres' and rrdy2.json()['rbac_enabled'] is True and rrdy2.json()['checks'] == {'data_dir': 'ok', 'postgres': 'ok'}, rrdy2.text\n"
                 "priv = bytes.fromhex(os.environ['VERONICA_PROBE_PRIV_HEX'])\n"
                 "hdrs = {'X-Veronica-Tenant-Id': 'tenant-a3', 'X-Veronica-Principal-Id': 'principal-audit'}\n"
                 "hdrs.update(sign_ed25519_request('k-a3', priv, 'GET', '/v1/tenants/tenant-a3/agent/audit', b'', extra_headers=dict(hdrs)))\n"

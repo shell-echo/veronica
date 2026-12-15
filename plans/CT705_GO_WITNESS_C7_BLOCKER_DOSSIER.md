@@ -1,6 +1,6 @@
 # CT705 零外部依赖 Go `1.26.10` Witness 扩展第 7 子命令 `verify-c7-blockers`（B1/B2/B3 闭合审计卷宗跨语言验真）
 
-- **状态**：`in_progress`
+- **状态**：`accepted`
 - **阶段**：阶段 D / G1-A + G2-A 正式审签前跨语言完备性补齐（扩展零外部依赖 `tools/witness_go/` 新增第 7 子命令 `verify-c7-blockers` 离线 fail-closed 验真 `veronica-c7-blocker-closure-dossier-v1`，使 C7 & 依赖锁全部 4 类正式审签制品均具备 Python + Go 双语言独立离线验真；非正式 Gate 声明）
 - **基线**：`17dc4c55`（`main`，CT704 已合入，全仓零遗留 P3）
 - **分支**：`codex/ct705-go-witness-c7-blocker-dossier`
@@ -48,4 +48,11 @@
 
 ## 偏差与剩余风险
 
-- 待执行与独立审查后如实记录。
+- **偏差**：无范围偏差；仅修改白名单内 Go Witness 源码/单测、跨语言测试、文档与索引，`tools/witness_go/go.mod`（零 `require`）、`pyproject.toml: dependencies = []`、`.dockerignore` 与 `spec/contract/source_inputs/` 均未改动。
+- **验证与审查结论**：
+  - `git diff --check` 零错误，`go vet ./...` 零警告。
+  - 零外部依赖 Go `1.26.10` Witness：`go test -v -count=1 ./...` **7/7 PASS（`0.104s`）**。
+  - Apple CPython `3.9.6` & `mise` CPython `3.13.16` 双版执行 `test_go_witness_cross_language` + `test_c7_blocker_verifier` **4/4 OK**。
+  - 使用独立 Go Witness 二进制实机离线验真新加坡 Linux `arm64` `veronica_c7_blocker_closure_dossier.json` 返回 `verified: true`（`c7_blocker_dossier_digest = sha256:ee93adfb...`，`all_three_blockers_ready_for_signoff: true`）。
+  - 未参与修改的独立只读审查者首审给出 `P1=0 / P2=0 / P3=2`（Go 负测补齐缺键/多键与伪造成熟度标志 + 文档第 9 节标题补充 `/ CT705`），已于同一分支闭环，终审精确 candidate Commit 给出 **`P1=0 / P2=0 / P3=0`**（全仓零遗留 P3）。
+- **剩余风险**：本切片仅补齐跨语言离线验真能力，不改变任何正式 Gate 诚实状态（`formal_contract_gate_passed = false`，`original_parents_open = 8600`）。

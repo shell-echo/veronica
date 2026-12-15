@@ -59,15 +59,16 @@ def _get_headers_ci(headers: Optional[HeaderInput], target: str) -> List[str]:
 
 def extract_openai_gateway_grant_id(headers: Optional[HeaderInput], payload: Mapping[str, Any]) -> str:
     """Resolve BP03 `grant_id` from headers/body, failing closed on missing, duplicate, or conflicting values."""
+    pairs = tuple(_iter_header_pairs(headers))
     candidates: List[str] = []
 
-    for hdr_grant in _get_headers_ci(headers, 'X-Veronica-Grant-Id'):
+    for hdr_grant in _get_headers_ci(pairs, 'X-Veronica-Grant-Id'):
         cleaned = hdr_grant.strip()
         if not cleaned:
             raise ValueError('openai-gateway-grant-id-invalid')
         candidates.append(cleaned)
 
-    auth_hdrs = _get_headers_ci(headers, 'Authorization')
+    auth_hdrs = _get_headers_ci(pairs, 'Authorization')
     if len(auth_hdrs) > 1:
         raise ValueError('openai-gateway-conflicting-authorization-header')
     for auth_hdr in auth_hdrs:
@@ -98,9 +99,10 @@ def extract_openai_gateway_work_order_id(
     grant_id: str,
 ) -> str:
     """Resolve `work_order_id` from header/body/`user` or deterministic default, rejecting conflicts and `..`."""
+    pairs = tuple(_iter_header_pairs(headers))
     candidates: List[str] = []
 
-    for hdr_wo in _get_headers_ci(headers, 'X-Veronica-Work-Order-Id'):
+    for hdr_wo in _get_headers_ci(pairs, 'X-Veronica-Work-Order-Id'):
         cleaned = hdr_wo.strip()
         if not _is_safe_wo_id(cleaned):
             raise ValueError('openai-gateway-work-order-id-invalid')
@@ -270,8 +272,9 @@ def parse_openai_chat_completions_request(
     messages = tuple(_parse_openai_message(item) for item in raw_msgs)
     tools = _parse_openai_tools(payload.get('tools'))
 
-    grant_id = extract_openai_gateway_grant_id(headers, payload)
-    work_order_id = extract_openai_gateway_work_order_id(headers, payload, grant_id)
+    pairs = tuple(_iter_header_pairs(headers))
+    grant_id = extract_openai_gateway_grant_id(pairs, payload)
+    work_order_id = extract_openai_gateway_work_order_id(pairs, payload, grant_id)
 
     req = LlmCompletionRequest(
         model=payload.get('model'),  # type: ignore[arg-type]

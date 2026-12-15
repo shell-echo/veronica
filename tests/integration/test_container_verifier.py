@@ -225,6 +225,9 @@ class TestContainerVerifier(unittest.TestCase):
             'a3-container-stack:',
             'verify-a3-container-stack',
             'go run . verify-a3-container-stack',
+            'verify-k8s-contracts',
+            'verify-a3-multi-replica --contracts-only',
+            'verify-a3-multi-replica',
         ):
             self.assertIn(token, ci_text)
 

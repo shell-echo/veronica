@@ -50,7 +50,7 @@
 | 2 | `ApplicationDependencyLockGate` | `ApplicationDependencyLockRevision` | `ContractArtifactGate` | `lock_baseline_digest`（`sha256:2f1aa999...`） | [C7_AND_LOCK_GATE_OWNER_SIGNOFF_RECORD.md](C7_AND_LOCK_GATE_OWNER_SIGNOFF_RECORD.md) · [tools/runtime/](../../tools/runtime/) | `not_issued`（待外部 `veronica-r36-gate-result-v1`） |
 | 3 | `ApplicationBaselineGate` | `ApplicationBaselineRevision` | `ContractArtifactGate`, `ApplicationDependencyLockGate` | 外部目标应用基线摘要 | [D2_LINUX_ARM64_TARGET_ENV_EVIDENCE.md](D2_LINUX_ARM64_TARGET_ENV_EVIDENCE.md) | `not_issued`（待外部目标环境签发） |
 | 4 | `PlatformIntegrationGate` | `PlatformIntegrationRevision` | `ContractArtifactGate`, `ApplicationDependencyLockGate`, `ApplicationBaselineGate` | 外部目标平台集成摘要 | [MULTIHOST_LINUX_AMD64_VPC_EVIDENCE.md](MULTIHOST_LINUX_AMD64_VPC_EVIDENCE.md) · [deploy/k8s/](../../deploy/k8s/) | `not_issued`（待外部目标环境签发） |
-| 5 | `ExtensionFreezeGate` | `ExtensionQualificationSubjectRevision` | `ApplicationBaselineGate`, `PlatformIntegrationGate` | 外部扩展资格主体摘要 | `public_extension_targets: []`（[modules/](../../modules/)） | `not_issued`（待外部签发或按适用性决议） |
+| 5 | `ExtensionFreezeGate` | `ExtensionQualificationSubjectRevision` | `ApplicationBaselineGate`, `PlatformIntegrationGate` | 外部扩展资格主体摘要 | `public_extension_targets: []`（[modules/](../../modules/)） | `not_issued`（即使 `public_extension_targets: []` 仍须外部以 `applicability: "required"`、`outcome: "passed"` 显式签发，不支持 `not-applicable` 豁免） |
 | 6 | `ReliabilityGate` | `KernelBaselineRevision` | `PlatformIntegrationGate` | `kernel_baseline_digest`（`sha256:162e4fe2...`） | `veronica verify-reliability-gate`（`REL-01`..`REL-08` `8/8`） | `not_issued`（待独立审签方签发） |
 | 7 | `SecurityGate` | `KernelBaselineRevision` | `PlatformIntegrationGate` | `kernel_baseline_digest`（`sha256:162e4fe2...`） | `veronica verify-security-gate`（`SEC-01`..`SEC-10` `10/10`） | `not_issued`（待独立审签方签发） |
 | 8 | `CompatibilityEvolutionGate` | `KernelBaselineRevision` | `PlatformIntegrationGate` | `kernel_baseline_digest`（`sha256:162e4fe2...`） | `veronica verify-compatibility-gate`（`CMP-01`..`CMP-08` `8/8`） | `not_issued`（待独立审签方签发） |
@@ -107,6 +107,9 @@ PYTHONPATH=src:spec/contract/source_inputs python3 -B -m veronica.cli build-free
 当各独立 Gate 授权方完成目标环境验收并按 [kernel_freeze_chain.py](../../src/veronica/kernel_freeze_chain.py) 中 `build_gate_result(...)` 规范外部出具 8 项前驱 + `KernelFreezeGate` 的 `veronica-r36-gate-result-v1` 对象数组（写入 `<external_gate_results.json>`）后，执行双语言冻结链核验：
 
 ```bash
+OUT_DIR="${OUT_DIR:-/tmp/veronica-r36-signoff}"
+mkdir -p "$OUT_DIR"
+
 PYTHONPATH=src:spec/contract/source_inputs python3 -B -m veronica.cli verify-kernel-freeze-chain \
   --gate-results-file /path/to/external_gate_results.json \
   --as-of-utc "$(date -u +%Y-%m-%dT%H:%M:%SZ)" \

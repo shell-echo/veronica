@@ -239,7 +239,7 @@ go run . verify-freeze-readiness-dossier /path/to/freeze_readiness_dossier.json
 - **一键本地工作台体验命令（CT722）**：
   - 运行 `PYTHONPATH=src python3 -B -m veronica.cli demo-workbench --work-dir /tmp/veronica-demo --port 8080`（默认绑定环回 `127.0.0.1`，支持 `--print-config-only`）自动初始化原子 `O_EXCL|O_NOFOLLOW` 安全沙箱目录、幂等准入 3 个 B08 模块并签发初始 BP03 Grant，一次性启动 `/ui` 工作台、OpenAI 兼容网关与 MCP HTTP 宿主。
 
-## 15. r36 后置 Gate 自动化候选证据验真套件（CT724–CT727）
+## 15. r36 后置 Gate 自动化候选证据验真套件与 8-Gate 准备总包（CT724–CT730）
 
 [gate_evidence_verifiers.py](../src/veronica/gate_evidence_verifiers.py) 面向 r36 Kernel Freeze 所需的 3 项后置 Gate（`SecurityGate`、`ReliabilityGate`、`CompatibilityEvolutionGate`）提供纯 stdlib、全隔离、跨版本确定性的自动化探测与防篡改候选证据包（`veronica-r36-gate-evidence-v1`，显式绑定 `KernelBaselineRevision.kernel_baseline_digest`），并同时支持 Python CLI 与零外部依赖 Go `1.26.10` Witness 双语言离线验真：
 

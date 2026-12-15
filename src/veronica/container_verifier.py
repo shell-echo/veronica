@@ -50,6 +50,7 @@ CONTAINER_STACK_FORMAT = 'veronica-ap00-container-stack-v1'
 MULTITENANT_CONTAINER_FORMAT = 'veronica-ap00-multitenant-container-v1'
 A3_CONTAINER_STACK_FORMAT = 'veronica-ap00-a3-container-stack-v1'
 K8S_A3_CONTRACTS_FORMAT = 'veronica-ap00-k8s-a3-contracts-v1'
+A3_MULTI_REPLICA_FORMAT = 'veronica-ap00-a3-multi-replica-v1'
 BLUEPRINT_REVISION = 'veronica-blueprint-kernel-v1-revision-0036'
 _K8S_INLINE_PG_CREDS_RE = re.compile(r'postgres(?:ql)?://[^\s"\']*@', re.IGNORECASE)
 _K8S_SECRET_KIND_RE = re.compile(r'''(?m)^\s*kind:\s*["']?Secret["']?(?:\s+#.*)?\s*$''')
@@ -1281,3 +1282,326 @@ def validate_k8s_a3_deployment_contracts(repo_root: Path) -> dict:
         **body,
         'k8s_a3_contracts_digest': _canonical_digest(body),
     }
+
+
+def verify_a3_multi_replica_stack(
+    repo_root: Path,
+    *,
+    contracts_only: bool = False,
+    build: bool = True,
+    image_tag: Optional[str] = None,
+    startup_timeout_seconds: float = 45.0,
+) -> dict:
+    """Verify 2 simultaneous read-only `Dockerfile.a3` replicas over shared `postgres:16-alpine` (CT709).
+
+    Proves live cross-replica concurrency & HA with zero host third-party deps:
+      - Both replicas enforce read-only rootfs and pass `GET /ready` (`SELECT 1`, `postgres`, `rbac_enabled`).
+      - Concurrent barrier-synchronized turns against replica-a & replica-b competing for a tight budget
+        yield strictly `1x200 + 1x403` (zero double-spend, zero `turn_id` collision).
+      - Cross-replica emergency revoke on replica-b immediately blocks replica-a (`403`).
+      - Both replicas emit byte-identical `agent_audit_snapshot_digest` verified offline.
+      - `SIGKILL` replica-a leaves replica-b serving `/ready` (`200`) and identical `/agent/audit` (`200`).
+    """
+    root = Path(repo_root).resolve()
+    a3_contracts = validate_a3_container_contracts(root)
+    k8s_contracts = validate_k8s_a3_deployment_contracts(root)
+    if contracts_only:
+        body = {
+            'format': A3_MULTI_REPLICA_FORMAT,
+            'blueprint_revision': BLUEPRINT_REVISION,
+            'mode': 'contracts_only',
+            'verified': True,
+            'contracts_verified': True,
+            'replicas_configured': k8s_contracts['replicas_configured'],
+            'a3_container_contracts_digest': a3_contracts['a3_container_stack_digest'],
+            'k8s_a3_contracts_digest': k8s_contracts['k8s_a3_contracts_digest'],
+            'maturity': _honest_maturity(),
+        }
+        return {**body, 'a3_multi_replica_digest': _canonical_digest(body)}
+
+    if not build and not image_tag:
+        raise ValueError('a3-multi-replica-no-build-requires-image-tag')
+
+    def _run_docker(
+        args: list,
+        *,
+        timeout: float = 60.0,
+        env_extra: Optional[dict] = None,
+    ) -> subprocess.CompletedProcess:
+        env = None
+        if env_extra:
+            env = os.environ.copy()
+            env.update(env_extra)
+        return subprocess.run(
+            ['docker', *args],
+            capture_output=True,
+            text=True,
+            check=False,
+            timeout=timeout,
+            env=env,
+        )
+
+    chk_docker = _run_docker(['version', '--format', '{{.Server.Version}}'], timeout=15.0)
+    if chk_docker.returncode != 0:
+        raise RuntimeError(f'a3-multi-replica-docker-unavailable:{chk_docker.stderr.strip()}')
+
+    run_id = secrets.token_hex(6)
+    net_name = f'veronica-a3-mr-net-{run_id}'
+    pg_name = f'veronica-a3-mr-pg-{run_id}'
+    rep_a = f'veronica-a3-mr-a-{run_id}'
+    rep_b = f'veronica-a3-mr-b-{run_id}'
+    tag = image_tag or f'veronica-a3-mr-verify:{run_id}'
+    remove_image = image_tag is None
+    pg_password = f'veronica-a3-mr-pg-{secrets.token_hex(12)}'
+    pg_dsn = f'postgresql://veronica:{pg_password}@{pg_name}:5432/veronica_a3'
+
+    with tempfile.TemporaryDirectory(prefix='veronica-a3-mr-') as td:
+        tmp_dir = Path(td)
+        try:
+            if build:
+                b_res = _run_docker(
+                    ['build', '-f', str(root / 'Dockerfile.a3'), '-t', tag, str(root)],
+                    timeout=300.0,
+                )
+                if b_res.returncode != 0:
+                    raise RuntimeError(f'a3-multi-replica-build-failed:{b_res.returncode}:{b_res.stderr.strip()}')
+
+            n_res = _run_docker(['network', 'create', net_name], timeout=30.0)
+            if n_res.returncode != 0:
+                raise RuntimeError(f'a3-multi-replica-network-failed:{n_res.returncode}:{n_res.stderr.strip()}')
+
+            pg_res = _run_docker(
+                [
+                    'run', '-d', '--name', pg_name, '--network', net_name,
+                    '-e', 'POSTGRES_DB=veronica_a3',
+                    '-e', 'POSTGRES_USER=veronica',
+                    '-e', 'POSTGRES_PASSWORD',
+                    'postgres:16-alpine',
+                ],
+                timeout=60.0,
+                env_extra={'POSTGRES_PASSWORD': pg_password},
+            )
+            if pg_res.returncode != 0:
+                raise RuntimeError(f'a3-multi-replica-postgres-start-failed:{pg_res.returncode}:{pg_res.stderr.strip()}')
+
+            deadline = time.monotonic() + startup_timeout_seconds
+            while time.monotonic() < deadline:
+                chk = _run_docker(['exec', pg_name, 'pg_isready', '-U', 'veronica', '-d', 'veronica_a3'], timeout=10.0)
+                if chk.returncode == 0:
+                    break
+                time.sleep(0.5)
+            else:
+                raise RuntimeError('a3-multi-replica-postgres-not-ready')
+
+            keygen_code = (
+                "import json; "
+                "from cryptography.hazmat.primitives.asymmetric.ed25519 import Ed25519PrivateKey; "
+                "from cryptography.hazmat.primitives import serialization; "
+                "sk = Ed25519PrivateKey.generate(); "
+                "print(json.dumps({"
+                "'priv_hex': sk.private_bytes(serialization.Encoding.Raw, serialization.PrivateFormat.Raw, serialization.NoEncryption()).hex(), "
+                "'pub_hex': sk.public_key().public_bytes(serialization.Encoding.Raw, serialization.PublicFormat.Raw).hex()"
+                "}))"
+            )
+            kg_res = _run_docker(
+                ['run', '--rm', '--entrypoint', '/opt/veronica-a3-venv/bin/python', tag, '-B', '-c', keygen_code],
+                timeout=30.0,
+            )
+            if kg_res.returncode != 0:
+                raise RuntimeError(f'a3-multi-replica-keygen-failed:{kg_res.returncode}:{kg_res.stderr.strip()}')
+            keypair = json.loads(kg_res.stdout.strip())
+            priv_hex = str(keypair['priv_hex'])
+            pubkeys_file = tmp_dir / 'ed25519_pubkeys.json'
+            pubkeys_file.write_text(json.dumps({'keys': {'k-mr': keypair['pub_hex']}}) + '\n', encoding='utf-8')
+            rbac_file = tmp_dir / 'rbac_policy.json'
+            rbac_file.write_text(
+                json.dumps({
+                    'format': 'veronica-rbac-policy-v1',
+                    'tenants': {
+                        'tenant-mr': {
+                            'principal-admin': ['tenant_admin'],
+                            'principal-agent': ['agent_operator'],
+                            'principal-audit': ['auditor'],
+                        }
+                    },
+                }) + '\n',
+                encoding='utf-8',
+            )
+
+            def _start_replica(name: str, data_vol: Path) -> None:
+                data_vol.mkdir(parents=True, exist_ok=True)
+                os.chmod(str(data_vol), 0o777)
+                a_res = _run_docker(
+                    [
+                        'run', '-d', '--name', name, '--network', net_name,
+                        '--read-only', '--cap-drop=ALL', '--security-opt=no-new-privileges',
+                        '-e', 'VERONICA_AGENT_POSTGRES_DSN',
+                        '-v', f'{data_vol}:/var/lib/veronica',
+                        '-v', f'{pubkeys_file}:/etc/veronica/ed25519_pubkeys.json:ro',
+                        '-v', f'{rbac_file}:/etc/veronica/rbac_policy.json:ro',
+                        tag,
+                        'serve-asgi', '--data-dir', '/var/lib/veronica', '--host', '0.0.0.0', '--port', '8080',
+                        '--ed25519-pubkeys-file', '/etc/veronica/ed25519_pubkeys.json',
+                        '--rbac-policy-file', '/etc/veronica/rbac_policy.json',
+                        '--modules-root', '/app/modules',
+                    ],
+                    timeout=60.0,
+                    env_extra={'VERONICA_AGENT_POSTGRES_DSN': pg_dsn},
+                )
+                if a_res.returncode != 0:
+                    raise RuntimeError(f'a3-multi-replica-start-failed:{name}:{a_res.returncode}:{a_res.stderr.strip()}')
+
+                ready_code = (
+                    "import json, urllib.request; "
+                    f"r = urllib.request.urlopen('http://{name}:8080/ready', timeout=4); "
+                    "b = json.loads(r.read().decode('utf-8')); "
+                    "assert r.status == 200 and b['status'] == 'ready' and b['agent_store_backend'] == 'postgres' and b['rbac_enabled'] is True and b['checks'] == {'data_dir': 'ok', 'postgres': 'ok'}"
+                )
+                app_deadline = time.monotonic() + startup_timeout_seconds
+                while time.monotonic() < app_deadline:
+                    h_res = _run_docker(
+                        [
+                            'run', '--rm', '--network', net_name,
+                            '--entrypoint', '/opt/veronica-a3-venv/bin/python', tag, '-B', '-c', ready_code,
+                        ],
+                        timeout=15.0,
+                    )
+                    if h_res.returncode == 0:
+                        return
+                    time.sleep(0.4)
+                raise RuntimeError(f'a3-multi-replica-not-ready:{name}')
+
+            # 1. Start BOTH replicas concurrently against the single shared PostgreSQL 16 container
+            _start_replica(rep_a, tmp_dir / 'data_a')
+            _start_replica(rep_b, tmp_dir / 'data_b')
+
+            for cname in (rep_a, rep_b):
+                ro_chk = _run_docker(['exec', cname, 'sh', '-c', 'touch /tmp/ro_mr_should_fail'], timeout=15.0)
+                if ro_chk.returncode == 0 or 'Read-only file system' not in ro_chk.stderr:
+                    raise RuntimeError(f'a3-multi-replica-rootfs-not-readonly:{cname}:{ro_chk.returncode}')
+
+            # 2. Live cross-replica probe: concurrent budget race (1x200 + 1x403), cross-replica revoke, identical audit
+            mr_probe_code = (
+                "import concurrent.futures, json, os, threading, httpx\n"
+                "from veronica.adapters.ed25519_boundary import sign_ed25519_request\n"
+                f"base_a = 'http://{rep_a}:8080'\n"
+                f"base_b = 'http://{rep_b}:8080'\n"
+                "priv = bytes.fromhex(os.environ['VERONICA_PROBE_PRIV_HEX'])\n"
+                "def req(base, m, p, t, pr, b=None):\n"
+                "    raw = json.dumps(b).encode('utf-8') if b is not None else b''\n"
+                "    hdrs = {'X-Veronica-Tenant-Id': t, 'X-Veronica-Principal-Id': pr}\n"
+                "    if b is not None:\n"
+                "        hdrs['Content-Type'] = 'application/json'\n"
+                "    hdrs.update(sign_ed25519_request('k-mr', priv, m, p, raw, extra_headers={'X-Veronica-Tenant-Id': t, 'X-Veronica-Principal-Id': pr}))\n"
+                "    return httpx.request(m, base + p, headers=hdrs, content=raw, timeout=20.0)\n"
+                "rg1 = req(base_a, 'POST', '/v1/tenants/tenant-mr/agent/grants', 'tenant-mr', 'principal-admin', {'grant_id': 'g-mr-race', 'principal_id': 'principal-agent', 'allowed_models': ['gpt-4o-mini'], 'budget_token_limit': 34, 'max_tokens_per_call': 30})\n"
+                "assert rg1.status_code == 200, rg1.text\n"
+                "bar = threading.Barrier(2)\n"
+                "def _race(base, tag_lbl):\n"
+                "    bar.wait()\n"
+                "    return req(base, 'POST', '/v1/tenants/tenant-mr/agent/turns', 'tenant-mr', 'principal-agent', {'grant_id': 'g-mr-race', 'work_order_id': 'wo-mr-race', 'model': 'gpt-4o-mini', 'messages': [{'role': 'user', 'content': 'race ' + tag_lbl}], 'max_tokens': 30})\n"
+                "with concurrent.futures.ThreadPoolExecutor(max_workers=2) as ex:\n"
+                "    fa = ex.submit(_race, base_a, 'a')\n"
+                "    fb = ex.submit(_race, base_b, 'b')\n"
+                "    ra, rb = fa.result(), fb.result()\n"
+                "statuses = sorted([ra.status_code, rb.status_code])\n"
+                "assert statuses == [200, 403], (ra.status_code, ra.text, rb.status_code, rb.text)\n"
+                "winner, loser = (ra, rb) if ra.status_code == 200 else (rb, ra)\n"
+                "assert winner.json().get('status') == 'completed', winner.text\n"
+                "assert loser.json().get('error') == 'agent-budget-exceeded', loser.text\n"
+                "rg2 = req(base_a, 'POST', '/v1/tenants/tenant-mr/agent/grants', 'tenant-mr', 'principal-admin', {'grant_id': 'g-mr-rev', 'principal_id': 'principal-agent', 'allowed_models': ['gpt-4o-mini'], 'budget_token_limit': 120, 'max_tokens_per_call': 40})\n"
+                "assert rg2.status_code == 200, rg2.text\n"
+                "rt_b = req(base_b, 'POST', '/v1/tenants/tenant-mr/agent/turns', 'tenant-mr', 'principal-agent', {'grant_id': 'g-mr-rev', 'work_order_id': 'wo-mr-rev', 'model': 'gpt-4o-mini', 'messages': [{'role': 'user', 'content': 'cross replica turn'}], 'max_tokens': 20})\n"
+                "assert rt_b.status_code == 200 and rt_b.json()['status'] == 'completed', rt_b.text\n"
+                "rrev = req(base_b, 'POST', '/v1/tenants/tenant-mr/agent/grants/g-mr-rev/revoke', 'tenant-mr', 'principal-admin', {})\n"
+                "assert rrev.status_code == 200 and rrev.json()['state'] == 'revoked', rrev.text\n"
+                "rblk = req(base_a, 'POST', '/v1/tenants/tenant-mr/agent/turns', 'tenant-mr', 'principal-agent', {'grant_id': 'g-mr-rev', 'work_order_id': 'wo-mr-rev2', 'model': 'gpt-4o-mini', 'messages': [{'role': 'user', 'content': 'must block'}], 'max_tokens': 10})\n"
+                "assert rblk.status_code == 403 and rblk.json().get('error') == 'agent-grant-revoked', (rblk.status_code, rblk.text)\n"
+                "sa = req(base_a, 'GET', '/v1/tenants/tenant-mr/agent/audit', 'tenant-mr', 'principal-audit')\n"
+                "sb = req(base_b, 'GET', '/v1/tenants/tenant-mr/agent/audit', 'tenant-mr', 'principal-audit')\n"
+                "assert sa.status_code == 200 and sb.status_code == 200\n"
+                "ja, jb = sa.json(), sb.json()\n"
+                "assert ja == jb, (ja, jb)\n"
+                "print(json.dumps(ja, sort_keys=True))\n"
+            )
+            p1_res = _run_docker(
+                [
+                    'run', '--rm', '--network', net_name,
+                    '-e', 'VERONICA_PROBE_PRIV_HEX',
+                    '--entrypoint', '/opt/veronica-a3-venv/bin/python', tag, '-B', '-c', mr_probe_code,
+                ],
+                timeout=60.0,
+                env_extra={'VERONICA_PROBE_PRIV_HEX': priv_hex},
+            )
+            if p1_res.returncode != 0:
+                raise RuntimeError(f'a3-multi-replica-probe-failed:{p1_res.returncode}:{p1_res.stderr.strip()}')
+            snap_before = json.loads(p1_res.stdout.strip())
+            if (
+                verify_agent_audit_snapshot(snap_before).get('verified') is not True
+                or snap_before.get('completed_turn_count') != 2
+                or snap_before.get('grant_count') != 2
+                or snap_before.get('active_grant_count') != 1
+            ):
+                raise RuntimeError('a3-multi-replica-audit-before-invalid')
+
+            # 3. SIGKILL replica-a -> replica-b continues serving /ready (200) and identical /agent/audit (200)
+            k_res = _run_docker(['kill', '-s', 'SIGKILL', rep_a], timeout=20.0)
+            if k_res.returncode != 0:
+                raise RuntimeError(f'a3-multi-replica-sigkill-failed:{k_res.returncode}')
+            _run_docker(['rm', '-f', rep_a], timeout=20.0)
+
+            failover_code = (
+                "import json, os, httpx\n"
+                "from veronica.adapters.ed25519_boundary import sign_ed25519_request\n"
+                f"base_b = 'http://{rep_b}:8080'\n"
+                "rr = httpx.get(base_b + '/ready', timeout=5.0)\n"
+                "assert rr.status_code == 200 and rr.json()['status'] == 'ready' and rr.json()['agent_store_backend'] == 'postgres' and rr.json()['rbac_enabled'] is True and rr.json()['checks'] == {'data_dir': 'ok', 'postgres': 'ok'}, rr.text\n"
+                "priv = bytes.fromhex(os.environ['VERONICA_PROBE_PRIV_HEX'])\n"
+                "hdrs = {'X-Veronica-Tenant-Id': 'tenant-mr', 'X-Veronica-Principal-Id': 'principal-audit'}\n"
+                "hdrs.update(sign_ed25519_request('k-mr', priv, 'GET', '/v1/tenants/tenant-mr/agent/audit', b'', extra_headers=dict(hdrs)))\n"
+                "ra = httpx.get(base_b + '/v1/tenants/tenant-mr/agent/audit', headers=hdrs, timeout=15.0)\n"
+                "assert ra.status_code == 200, ra.text\n"
+                "print(ra.text)\n"
+            )
+            p2_res = _run_docker(
+                [
+                    'run', '--rm', '--network', net_name,
+                    '-e', 'VERONICA_PROBE_PRIV_HEX',
+                    '--entrypoint', '/opt/veronica-a3-venv/bin/python', tag, '-B', '-c', failover_code,
+                ],
+                timeout=45.0,
+                env_extra={'VERONICA_PROBE_PRIV_HEX': priv_hex},
+            )
+            if p2_res.returncode != 0:
+                raise RuntimeError(f'a3-multi-replica-failover-failed:{p2_res.returncode}:{p2_res.stderr.strip()}')
+            snap_after = json.loads(p2_res.stdout.strip())
+            if (
+                verify_agent_audit_snapshot(snap_after).get('verified') is not True
+                or snap_after.get('agent_audit_snapshot_digest') != snap_before.get('agent_audit_snapshot_digest')
+            ):
+                raise RuntimeError('a3-multi-replica-failover-digest-mismatch')
+        finally:
+            _run_docker(['rm', '-f', rep_a, rep_b, pg_name], timeout=30.0)
+            _run_docker(['network', 'rm', net_name], timeout=20.0)
+            if remove_image:
+                _run_docker(['rmi', '-f', tag], timeout=30.0)
+
+    body = {
+        'format': A3_MULTI_REPLICA_FORMAT,
+        'blueprint_revision': BLUEPRINT_REVISION,
+        'mode': 'live_2_replicas_postgres',
+        'verified': True,
+        'contracts_verified': True,
+        'replicas_verified': 2,
+        'both_replicas_ready_verified': True,
+        'both_replicas_readonly_rootfs_verified': True,
+        'cross_replica_budget_race_fenced_200_403': True,
+        'cross_replica_revoke_propagated_403': True,
+        'cross_replica_audit_digest_identical': True,
+        'replica_a_sigkill_failover_to_b_verified': True,
+        'agent_audit_snapshot_digest': snap_after['agent_audit_snapshot_digest'],
+        'a3_container_contracts_digest': a3_contracts['a3_container_stack_digest'],
+        'k8s_a3_contracts_digest': k8s_contracts['k8s_a3_contracts_digest'],
+        'maturity': _honest_maturity(),
+    }
+    return {**body, 'a3_multi_replica_digest': _canonical_digest(body)}

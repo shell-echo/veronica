@@ -181,6 +181,43 @@ class TestGoSecondLanguageKernelWitness(unittest.TestCase):
                 self.assertNotEqual(bad_res.returncode, 0, msg=f'{cmd} failed to reject tamper')
                 self.assertIn(expected_err, bad_res.stderr)
 
+            # 5. Submission bundle with optional A3 container evidence verified cross-language by Go Witness.
+            a3_live_body = {
+                'format': 'veronica-ap00-a3-container-stack-v1',
+                'blueprint_revision': 'veronica-blueprint-kernel-v1-revision-0036',
+                'mode': 'live_a3_container_stack',
+                'verified': True,
+                'contracts_verified': True,
+                'lock_package_count': 14,
+                'postgres_backend_verified': True,
+                'ed25519_auth_verified': True,
+                'unsigned_rejected_401': True,
+                'cross_tenant_rejected_403': True,
+                'read_only_rootfs_verified': True,
+                'sigkill_cold_recovery_verified': True,
+                'agent_audit_snapshot_digest': agent_snap['agent_audit_snapshot_digest'],
+                'contract_digests': a3_contracts['contract_digests'],
+                'maturity': a3_contracts['maturity'],
+            }
+            import hashlib
+            a3_live_digest = 'sha256:' + hashlib.sha256(
+                json.dumps(a3_live_body, sort_keys=True, separators=(',', ':'), ensure_ascii=False).encode('utf-8')
+            ).hexdigest()
+            a3_live = dict(a3_live_body, a3_container_stack_digest=a3_live_digest)
+            a3_sub = build_gate_submission_bundle(
+                REPO_ROOT,
+                runtime_lock_path=REPO_ROOT / 'tools' / 'runtime' / 'requirements.a3.lock.json',
+                a3_container_report=a3_live,
+            )
+            self.assertTrue(verify_gate_submission_bundle(a3_sub)['verified'])
+            a3_sub_path = tmp / 'a3_sub_bundle.json'
+            a3_sub_path.write_text(json.dumps(a3_sub, indent=2, sort_keys=True, ensure_ascii=False), encoding='utf-8')
+            a3_sub_res = subprocess.run([str(bin_path), 'verify-gate-submission', str(a3_sub_path)], capture_output=True, text=True, check=False)
+            self.assertEqual(a3_sub_res.returncode, 0, msg=a3_sub_res.stderr)
+            a3_sub_parsed = json.loads(a3_sub_res.stdout)
+            self.assertTrue(a3_sub_parsed['verified'])
+            self.assertTrue(a3_sub_parsed['external_a3_container_attached'])
+
 
 if __name__ == '__main__':
     unittest.main()

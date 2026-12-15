@@ -426,4 +426,74 @@ func TestVerifyA3ContainerStackPositiveAndNegative(t *testing.T) {
 	if _, err := verifyA3ContainerStackReport(seal(badKey)); err == nil || !strings.Contains(err.Error(), "a3-container-stack-keys-invalid") {
 		t.Fatalf("expected extra key rejection, got: %v", err)
 	}
+
+	// Submission bundle with embedded live A3 container report (positive + tampered)
+	subBody := map[string]any{
+		"format":             formatGateSubmission,
+		"blueprint_revision": "veronica-blueprint-kernel-v1-revision-0036",
+		"blueprint_digest":   sha,
+		"manifest_digest":    sha,
+		"dependency_lock_baseline": map[string]any{
+			"lock_baseline_digest":     sha,
+			"pyproject_sha256":         sha,
+			"lock_file_sha256":         sha,
+			"runtime_dependency_count": json.Number("0"),
+			"locked_wheel_count":       json.Number("9"),
+		},
+		"runtime_candidate_lock": map[string]any{
+			"runtime_lock_sha256":         sha,
+			"runtime_lock_summary_digest": sha,
+			"lock_status":                 "candidate_locked_pending_gate",
+		},
+		"external_target_env_handoff":    nil,
+		"external_a2_docker_evidence":    nil,
+		"external_a3_container_evidence": seal(makeLiveBody()),
+		"signoff_checklist": map[string]any{
+			"c7_contract_artifact_gate": map[string]any{
+				"status":                    "pending_independent_signoff",
+				"formal_gate_passed":        false,
+				"contract_issued":           false,
+				"external_handoff_attached": false,
+				"explicit_blockers": []any{
+					"original_parents_open:8600",
+					"r36_new_architecture_requirements_unexecuted:49",
+					"target_environment_evidence_missing",
+				},
+			},
+			"application_dependency_lock_gate": map[string]any{
+				"status":                             "pending_independent_signoff",
+				"application_dependency_lock_passed": false,
+				"external_a2_docker_attached":        false,
+				"external_a3_container_attached":     true,
+			},
+		},
+		"maturity": map[string]any{
+			"formal_contract_gate_passed":        false,
+			"contract_issued":                    false,
+			"application_dependency_lock_passed": false,
+			"platform_integration_gate_passed":   false,
+			"deployment_qualified":               false,
+			"production_approved":                false,
+			"original_parents_open":              json.Number("8600"),
+			"r36_49_formal_status":               "not_executed",
+		},
+	}
+	subDig, _ := canonicalDigest(subBody)
+	subBundle := map[string]any{"submission_bundle_digest": subDig}
+	for k, v := range subBody {
+		subBundle[k] = v
+	}
+	subRes, err := verifyGateSubmissionBundle(subBundle)
+	if err != nil || subRes["verified"] != true || subRes["external_a3_container_attached"] != true {
+		t.Fatalf("expected valid A3 submission bundle, got res=%v err=%v", subRes, err)
+	}
+	subBody["signoff_checklist"].(map[string]any)["application_dependency_lock_gate"].(map[string]any)["external_a3_container_attached"] = false
+	badSubDig, _ := canonicalDigest(subBody)
+	badSub := map[string]any{"submission_bundle_digest": badSubDig}
+	for k, v := range subBody {
+		badSub[k] = v
+	}
+	if _, err := verifyGateSubmissionBundle(badSub); err == nil || !strings.Contains(err.Error(), "submission-bundle-adl-checklist-violation") {
+		t.Fatalf("expected A3 checklist violation, got: %v", err)
+	}
 }

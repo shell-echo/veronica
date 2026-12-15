@@ -119,6 +119,60 @@ class TestGateSubmissionBundle(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, 'submission-bundle-a2-docker-digest-tampered'):
             verify_gate_submission_bundle(_rehash(tampered_a2_in_bundle))
 
+        # Optional A3 container evidence binding (positive + tampered embedded A3 + checklist mismatch)
+        sha = 'sha256:' + ('a' * 64)
+        a3_body = {
+            'format': 'veronica-ap00-a3-container-stack-v1',
+            'blueprint_revision': 'veronica-blueprint-kernel-v1-revision-0036',
+            'mode': 'live_a3_container_stack',
+            'verified': True,
+            'contracts_verified': True,
+            'lock_package_count': 14,
+            'postgres_backend_verified': True,
+            'ed25519_auth_verified': True,
+            'unsigned_rejected_401': True,
+            'cross_tenant_rejected_403': True,
+            'read_only_rootfs_verified': True,
+            'sigkill_cold_recovery_verified': True,
+            'agent_audit_snapshot_digest': sha,
+            'contract_digests': {
+                'compose_a3_sha256': sha,
+                'dockerfile_a3_sha256': sha,
+                'dockerignore_a3_sha256': sha,
+                'requirements_a3_lock_sha256': sha,
+                'runtime_lock_summary_digest': sha,
+            },
+            'maturity': {
+                'formal_contract_gate_passed': False,
+                'application_dependency_lock_passed': False,
+                'platform_integration_gate_passed': False,
+                'deployment_qualified': False,
+                'production_approved': False,
+                'original_parents_open': 8600,
+                'r36_49_formal_status': 'not_executed',
+            },
+        }
+        a3_report = dict(a3_body, a3_container_stack_digest=_canonical_digest(a3_body))
+        a3_bundle = build_gate_submission_bundle(
+            REPO_ROOT,
+            runtime_lock_path=REPO_ROOT / 'tools' / 'runtime' / 'requirements.a3.lock.json',
+            a3_container_report=a3_report,
+        )
+        ver_a3 = verify_gate_submission_bundle(a3_bundle)
+        self.assertTrue(ver_a3['verified'])
+        self.assertTrue(ver_a3['external_a3_container_attached'])
+        self.assertNotIn('external_a3_container_evidence', base)
+
+        tampered_a3 = copy.deepcopy(a3_bundle)
+        tampered_a3['external_a3_container_evidence']['agent_audit_snapshot_digest'] = 'sha256:' + ('0' * 64)
+        with self.assertRaisesRegex(ValueError, 'submission-bundle-a3-container-digest-tampered'):
+            verify_gate_submission_bundle(_rehash(tampered_a3))
+
+        bad_a3_flag = copy.deepcopy(a3_bundle)
+        bad_a3_flag['signoff_checklist']['application_dependency_lock_gate']['external_a3_container_attached'] = False
+        with self.assertRaisesRegex(ValueError, 'submission-bundle-adl-checklist-violation'):
+            verify_gate_submission_bundle(_rehash(bad_a3_flag))
+
 
 if __name__ == '__main__':
     unittest.main()

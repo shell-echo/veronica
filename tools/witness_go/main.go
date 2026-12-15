@@ -644,6 +644,10 @@ func verifyGateSubmissionBundle(bundle map[string]any) (map[string]any, error) {
 		"external_a2_docker_evidence": true, "signoff_checklist": true,
 		"maturity": true,
 	}
+	_, a3Attached := body["external_a3_container_evidence"]
+	if a3Attached {
+		expectedKeys["external_a3_container_evidence"] = true
+	}
 	if len(body) != len(expectedKeys) {
 		return nil, errors.New("submission-bundle-keys")
 	}
@@ -720,6 +724,19 @@ func verifyGateSubmissionBundle(bundle map[string]any) (map[string]any, error) {
 			return nil, err
 		}
 	}
+	if a3Attached {
+		a3, ok := body["external_a3_container_evidence"].(map[string]any)
+		if !ok {
+			return nil, errors.New("submission-bundle-a3-container-shape")
+		}
+		a3Res, err := verifyA3ContainerStackReport(a3)
+		if err != nil {
+			return nil, fmt.Errorf("submission-bundle-a3-container-invalid:%w", err)
+		}
+		if a3Res["mode"] != "live_a3_container_stack" {
+			return nil, errors.New("submission-bundle-a3-container-mode")
+		}
+	}
 	cl, ok := body["signoff_checklist"].(map[string]any)
 	if !ok || len(cl) != 2 {
 		return nil, errors.New("submission-bundle-checklist-keys")
@@ -754,7 +771,15 @@ func verifyGateSubmissionBundle(bundle map[string]any) (map[string]any, error) {
 	adlStatus, _ := adl["status"].(string)
 	adlPassed, ok5 := adl["application_dependency_lock_passed"].(bool)
 	adlA2, ok6 := adl["external_a2_docker_attached"].(bool)
-	if adlStatus != "pending_independent_signoff" || !ok5 || adlPassed || !ok6 || adlA2 != a2Attached {
+	adlA3Val, hasAdlA3 := adl["external_a3_container_attached"]
+	adlA3OK := false
+	if a3Attached {
+		v, ok := adlA3Val.(bool)
+		adlA3OK = hasAdlA3 && ok && v
+	} else {
+		adlA3OK = !hasAdlA3
+	}
+	if adlStatus != "pending_independent_signoff" || !ok5 || adlPassed || !ok6 || adlA2 != a2Attached || !adlA3OK {
 		return nil, errors.New("submission-bundle-adl-checklist-violation")
 	}
 	if err := verifyHonestMaturity(body, true); err != nil {
@@ -767,7 +792,7 @@ func verifyGateSubmissionBundle(bundle map[string]any) (map[string]any, error) {
 	if recomputed != declared {
 		return nil, errors.New("submission-bundle-digest-tampered")
 	}
-	return map[string]any{
+	out := map[string]any{
 		"verified":                    true,
 		"witness_language":            "go",
 		"format":                      formatGateSubmission,
@@ -775,7 +800,11 @@ func verifyGateSubmissionBundle(bundle map[string]any) (map[string]any, error) {
 		"manifest_digest":             manifestDigest,
 		"external_handoff_attached":   handoffAttached,
 		"external_a2_docker_attached": a2Attached,
-	}, nil
+	}
+	if a3Attached {
+		out["external_a3_container_attached"] = true
+	}
+	return out, nil
 }
 
 func verifyA3ContainerStackReport(report map[string]any) (map[string]any, error) {

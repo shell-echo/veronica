@@ -1,5 +1,8 @@
 # 实施切片计划索引
 
+[CT698 `build-gate-submission` 可选绑定 A3 双容器实机证据、Go Witness 对齐与全仓零 P3 总封板复验](CT698_GATE_SUBMISSION_A3_BINDING_AND_FULL_REGRESSION.md)
+`in_progress`（阶段 D/AP00 方案 A3 & 总封板→向后兼容扩展 `build-gate-submission` 与 Go Witness 支持可选绑定 `veronica-ap00-a3-container-stack-v1` 实机双容器报告，并完成全仓双版核心/20 套集成/A2+A3 锁/Go Witness/实机 A3 审签包总封板复验，非正式 Gate 声明）。
+
 [CT697 受治理 Agent 只读 Grant 与实时剩余预算查询端点（`GET /v1/tenants/<t>/agent/grants`）](CT697_AGENT_LIST_GRANTS_DUAL_STORE_AND_OPENAPI.md)
 `accepted`（阶段 AP00/受治理 Agent & 方案 A3→在 SQLite/PostgreSQL 双存储、`GovernedAgentLlmRunner`、HTTP/ASGI 与 OpenAPI 3.1 新增按租户/主体隔离的 `GET /v1/tenants/<t>/agent/grants` 与实时剩余预算查询，非正式 Gate 声明）。双版 Python 27 项全绿 + 隔离 A2 **8/8 OK** + 本机 Docker `postgres:16-alpine` **4/4 OK（`1.971s`）**，独立首审 **`0/0/0`**（全仓零遗留 P3）。
 

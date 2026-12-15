@@ -464,6 +464,7 @@ def main(argv=None) -> int:
     p_sub.add_argument('--runtime-lock', type=Path, default=None, help='Path to multi-platform runtime candidate lock JSON')
     p_sub.add_argument('--handoff-packet', type=Path, default=None, help='Optional verified external target-env handoff_packet.json')
     p_sub.add_argument('--a2-docker-report', type=Path, default=None, help='Optional external Linux A2 read-only Docker verification JSON')
+    p_sub.add_argument('--a3-container-report', type=Path, default=None, help='Optional live Option A3 read-only Docker + Postgres 16 verification JSON')
     p_sub.add_argument('--output', type=Path, default=None, help='Optional file path to write JSON submission bundle')
     p_sub.add_argument('--verify-file', type=Path, default=None, help='Offline fail-closed verification of a serialized submission bundle')
 
@@ -845,6 +846,7 @@ def main(argv=None) -> int:
                 or args.runtime_lock is not None
                 or args.handoff_packet is not None
                 or args.a2_docker_report is not None
+                or args.a3_container_report is not None
                 or args.output is not None
             ):
                 raise ValueError('verify-file-cannot-combine-with-build-options')
@@ -863,11 +865,17 @@ def main(argv=None) -> int:
             if args.a2_docker_report is not None
             else None
         )
+        a3_doc = (
+            json.loads(args.a3_container_report.read_text(encoding='utf-8'))
+            if args.a3_container_report is not None
+            else None
+        )
         bundle = build_gate_submission_bundle(
             repo_root,
             runtime_lock_path=args.runtime_lock,
             handoff_packet=handoff_doc,
             a2_docker_report=a2_doc,
+            a3_container_report=a3_doc,
         )
         encoded = json.dumps(bundle, indent=2, sort_keys=True, ensure_ascii=False)
         if args.output is not None:

@@ -1481,9 +1481,17 @@ def main(argv=None) -> int:
             return 0
         if args.output is not None:
             validate_gate_evidence_output_path(args.output)
-        sec_doc = load_gate_evidence_file(args.security_evidence) if args.security_evidence is not None else None
-        rel_doc = load_gate_evidence_file(args.reliability_evidence) if args.reliability_evidence is not None else None
-        cmp_doc = load_gate_evidence_file(args.compatibility_evidence) if args.compatibility_evidence is not None else None
+        def _load_required_object(path: Optional[Path]) -> Optional[dict]:
+            if path is None:
+                return None
+            loaded = load_gate_evidence_file(path)
+            if type(loaded) is not dict:
+                raise ValueError('gate-evidence-must-be-object')
+            return loaded
+
+        sec_doc = _load_required_object(args.security_evidence)
+        rel_doc = _load_required_object(args.reliability_evidence)
+        cmp_doc = _load_required_object(args.compatibility_evidence)
         repo_root = args.repo_root if args.repo_root is not None else Path(__file__).resolve().parents[2]
         dossier = build_freeze_readiness_dossier(
             repo_root,

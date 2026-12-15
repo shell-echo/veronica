@@ -17,6 +17,7 @@ from veronica.freeze_readiness_dossier import (
     verify_freeze_readiness_dossier,
 )
 from veronica.gate_evidence_verifiers import (
+    _build_evidence_bundle,
     _canonical_digest,
     run_compatibility_gate_evidence,
     run_reliability_gate_evidence,
@@ -133,6 +134,46 @@ class TestFreezeReadinessDossier(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, 'freeze-dossier-summary-baseline-mismatch'):
             verify_freeze_readiness_dossier(_resign(bad_baseline_bind))
 
+        # Negative: build-time baseline mismatch on pre-supplied evidence
+        wrong_kb_sec = _build_evidence_bundle(
+            'SecurityGate',
+            'sha256:' + 'e' * 64,
+            [{'check_id': 'SEC-01', 'domain': 'isolation', 'passed': True, 'detail': 'ok'}],
+        )
+        with self.assertRaisesRegex(ValueError, 'freeze-dossier-evidence-baseline-mismatch:SecurityGate'):
+            build_freeze_readiness_dossier(
+                REPO_ROOT,
+                security_evidence=wrong_kb_sec,
+                reliability_evidence=rel,
+                compatibility_evidence=cmp,
+            )
+
+        # Negative: duplicate evidence_digest across gates & self-cycle with kernel_baseline_digest
+        dup_ev_dig = copy.deepcopy(d1)
+        dup_ev_dig['candidate_gate_evidences']['ReliabilityGate']['evidence_digest'] = (
+            dup_ev_dig['candidate_gate_evidences']['SecurityGate']['evidence_digest']
+        )
+        with self.assertRaisesRegex(ValueError, 'freeze-dossier-duplicate-evidence-digest:ReliabilityGate'):
+            verify_freeze_readiness_dossier(_resign(dup_ev_dig))
+
+        self_cyc = copy.deepcopy(d1)
+        self_cyc['candidate_gate_evidences']['SecurityGate']['evidence_digest'] = (
+            self_cyc['kernel_baseline']['kernel_baseline_digest']
+        )
+        with self.assertRaisesRegex(ValueError, 'freeze-dossier-summary-digest-self-cycle:SecurityGate'):
+            verify_freeze_readiness_dossier(_resign(self_cyc))
+
+        # Negative: tampered maturity & bool masquerading as int even when re-signed
+        bad_mat = copy.deepcopy(d1)
+        bad_mat['maturity']['production_approved'] = True
+        with self.assertRaisesRegex(ValueError, 'freeze-dossier-maturity-mismatch:production_approved'):
+            verify_freeze_readiness_dossier(_resign(bad_mat))
+
+        bad_bool_int = copy.deepcopy(d1)
+        bad_bool_int['candidate_gate_evidences']['SecurityGate']['check_count'] = True
+        with self.assertRaisesRegex(ValueError, 'freeze-dossier-summary-check-count-invalid:SecurityGate'):
+            verify_freeze_readiness_dossier(_resign(bad_bool_int))
+
     def test_cli_build_and_verify_freeze_readiness_dossier_roundtrip(self) -> None:
         env = dict(os.environ)
         env['PYTHONPATH'] = f"{REPO_ROOT / 'src'}:{REPO_ROOT / 'spec' / 'contract' / 'source_inputs'}"
@@ -199,6 +240,53 @@ class TestFreezeReadinessDossier(unittest.TestCase):
             )
             self.assertNotEqual(p_mix.returncode, 0)
             self.assertIn('verify-file-cannot-combine-with-build-options', p_mix.stderr)
+
+            # JSON literal null passed to --security-evidence must fail closed (never fall back to live run)
+            null_p = tmp_dir / 'null.json'
+            null_p.write_text('null', encoding='utf-8')
+            p_null = subprocess.run(
+                [
+                    sys.executable, '-B', '-m', 'veronica.cli', 'build-freeze-readiness-dossier',
+                    '--security-evidence', str(null_p),
+                    '--reliability-evidence', str(rel_p),
+                    '--compatibility-evidence', str(cmp_p),
+                ],
+                capture_output=True, text=True, env=env, timeout=20, check=False,
+            )
+            self.assertNotEqual(p_null.returncode, 0)
+            self.assertIn('gate-evidence-must-be-object', p_null.stderr)
+
+            # Valid failing candidate evidence exits 1 on build, yet passes offline --verify-file with all_candidate_evidence_passed=False
+            fail_sec = _build_evidence_bundle(
+                'SecurityGate',
+                doc['kernel_baseline']['kernel_baseline_digest'],
+                [{'check_id': 'SEC-01', 'domain': 'isolation', 'passed': False, 'detail': 'simulated-fail'}],
+            )
+            fail_sec_p = tmp_dir / 'fail_sec.json'
+            fail_out_p = tmp_dir / 'fail_dossier.json'
+            fail_sec_p.write_text(json.dumps(fail_sec, sort_keys=True), encoding='utf-8')
+            p_fail_build = subprocess.run(
+                [
+                    sys.executable, '-B', '-m', 'veronica.cli', 'build-freeze-readiness-dossier',
+                    '--security-evidence', str(fail_sec_p),
+                    '--reliability-evidence', str(rel_p),
+                    '--compatibility-evidence', str(cmp_p),
+                    '--output', str(fail_out_p),
+                ],
+                capture_output=True, text=True, env=env, timeout=20, check=False,
+            )
+            self.assertEqual(p_fail_build.returncode, 1)
+            fail_doc = json.loads(p_fail_build.stdout)
+            self.assertFalse(fail_doc['all_candidate_evidence_passed'])
+
+            p_fail_ver = subprocess.run(
+                [sys.executable, '-B', '-m', 'veronica.cli', 'build-freeze-readiness-dossier', '--verify-file', str(fail_out_p)],
+                capture_output=True, text=True, env=env, timeout=20, check=False,
+            )
+            self.assertEqual(p_fail_ver.returncode, 0, msg=p_fail_ver.stderr)
+            fail_ver = json.loads(p_fail_ver.stdout)
+            self.assertTrue(fail_ver['verified'])
+            self.assertFalse(fail_ver['all_candidate_evidence_passed'])
 
 
 if __name__ == '__main__':

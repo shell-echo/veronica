@@ -200,6 +200,7 @@ def verify_freeze_readiness_dossier(dossier: Any) -> dict:
     calc_total = 0
     calc_passed = 0
     calc_all_passed = True
+    seen_ev_digests = set()
     for gate_name in SUPPORTED_EVIDENCE_GATES:
         summary = ev_map[gate_name]
         _require(
@@ -218,10 +219,14 @@ def verify_freeze_readiness_dossier(dossier: Any) -> dict:
             type(summary['kernel_baseline_digest']) is str and summary['kernel_baseline_digest'] == kb_digest,
             f'freeze-dossier-summary-baseline-mismatch:{gate_name}',
         )
+        ev_digest = summary['evidence_digest']
         _require(
-            type(summary['evidence_digest']) is str and _SHA256_RE.fullmatch(summary['evidence_digest']) is not None,
+            type(ev_digest) is str and _SHA256_RE.fullmatch(ev_digest) is not None,
             f'freeze-dossier-summary-digest-invalid:{gate_name}',
         )
+        _require(ev_digest != kb_digest, f'freeze-dossier-summary-digest-self-cycle:{gate_name}')
+        _require(ev_digest not in seen_ev_digests, f'freeze-dossier-duplicate-evidence-digest:{gate_name}')
+        seen_ev_digests.add(ev_digest)
         cnt = summary['check_count']
         pcnt = summary['passed_count']
         fcnt = summary['failed_count']

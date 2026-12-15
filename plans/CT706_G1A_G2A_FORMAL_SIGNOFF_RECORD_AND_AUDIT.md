@@ -1,6 +1,6 @@
 # CT706 G1-A（C7 `ContractArtifactGate`）+ G2-A（`ApplicationDependencyLockGate`）全 5 制品双语言复验与正式审签收口记录
 
-- **状态**：`in_progress`
+- **状态**：`accepted`
 - **阶段**：阶段 D / G1-A + G2-A 正式审签执行包收口（经仓库所有者 2026-12-15 明确批复按 G1-A + G2-A 优先推进：在 `main = 80ed3949` 基线上实机重建并跨语言验证全部 5 份不可变审签制品——新加坡 Linux `arm64` 移交包、CT706 实机 A3 只读双容器报告、A2 10 键审签包、A2+A3 统一 11 键审签包与 C7 B1/B2/B3 闭合审计卷宗——更新正式审签记录与独立审签总清单，由独立只读审签者核验四大支柱与全部摘要；本切片严格遵守 `AGENTS.md`，不越权将代码内任何正式 Gate 布尔位改为 `True`）
 - **基线**：`80ed3949`（`main`，CT705 已合入，全仓零遗留 P3）
 - **分支**：`codex/ct706-g1a-g2a-formal-signoff-record-and-audit`
@@ -49,4 +49,14 @@
 
 ## 偏差与剩余风险
 
-- 待执行与独立审查后如实记录。
+- **偏差**：无范围偏差；仅修改白名单内 4 份审签与索引文档，零源码、零依赖锁、零 Go Witness、零 Dockerfile 与零 `spec/contract/source_inputs/` 改动。
+- **双语言离线复验与独立只读 Gate 审签结论**：
+  - `git diff --check` 零错误，全部 **26/26** 相对路径链接有效。
+  - 在 `main = 80ed3949` 实时重建并经 Python `3.9.6`、`3.13.16`（跨版本 `cmp -s` 逐字节一致）与零外部依赖 Go `1.26.10` Witness（**7/7 PASS**）双语言离线复验全部 5 份不可变制品全部 `verified: true`：
+    1. 新加坡 Linux `arm64` 移交包：`handoff_packet_digest = sha256:21e28b5e...`；
+    2. 实机 A3 只读双容器报告（含 `GET /ready` `SELECT 1` 与 RBAC）：`a3_container_stack_digest = sha256:c8d2bf4a...`；
+    3. A2 10 键审签提交包：`submission_bundle_digest = sha256:c2ae9448...`（相对 CT675/CT688 零漂移）；
+    4. A2+A3 统一 11 键审签提交包：`submission_bundle_digest = sha256:20427656...`；
+    5. C7 三阻断闭合审计卷宗（`G1-A+G2-A`）：`c7_blocker_dossier_digest = sha256:ee93adfb...`（`all_three_blockers_ready_for_signoff: true`）。
+  - 未参与修改的独立只读审签者（`CT706 Independent Gate Reviewer`）独立复验上述全部 5 份制品并逐字节核对 11 处完整 SHA-256 摘要，首审给出 `P1=0 / P2=0 / P3=2`（`C7_AND_LOCK_GATE_SUBMISSION_CHECKLIST.md` 补齐 8 项诚实标志对称声明与完整 64 位 `lock_baseline_digest`），已于同一分支闭环；终审精确 candidate Commit 给出 **`P1=0 / P2=0 / P3=0`**（全仓零遗留 P3）。
+- **剩余风险**：严格遵守 `AGENTS.md`，代码内全部正式 Gate 诚实标志（`formal_contract_gate_passed = False`、`contract_issued = False`、`application_dependency_lock_passed = False`、`platform_integration_gate_passed = False`、`deployment_qualified = False`、`production_approved = False`、`original_parents_open = 8600`、`r36_49_formal_status = "not_executed"`）保持未翻绿，等待获授权的外部独立 Gate 执行人正式签发不可变 `GateResult` 及随后接入真实目标生产集群推进 `PlatformIntegrationGate`。

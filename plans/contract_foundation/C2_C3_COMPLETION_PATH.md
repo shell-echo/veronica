@@ -1,5 +1,8 @@
 # C2/C3当前收口路径
 
+[CT706 G1-A（C7 `ContractArtifactGate`）+ G2-A（`ApplicationDependencyLockGate`）全 5 制品双语言复验与正式审签收口记录](../CT706_G1A_G2A_FORMAL_SIGNOFF_RECORD_AND_AUDIT.md)
+`accepted`（阶段 D/G1-A + G2-A 正式审签收口→按仓库所有者 2026-12-15 批复在已合入 `main`（`80ed3949`）的 CT705 基线上实机重建并经 Python `3.9.6`/`3.13.16`（跨版本 `cmp -s` 逐字节一致）与独立 Go `1.26.10` Witness 全 5 份审签制品离线复验通过：新加坡 `arm64` 移交包 `sha256:21e28b5e...`、实机 A3 双容器报告 `sha256:c8d2bf4a...`、A2 10 键提交包 `sha256:c2ae9448...`（零漂移）、A2+A3 统一 11 键提交包 `sha256:20427656...` 与 C7 三阻断闭合卷宗 `sha256:ee93adfb...`（`all_three_blockers_ready_for_signoff: true`）；刷新 `C7_AND_LOCK_GATE_OWNER_SIGNOFF_RECORD.md` 与 `C7_AND_LOCK_GATE_SUBMISSION_CHECKLIST.md` 对称列明 8 项诚实标志与 11 处完整 64 位 SHA-256，26/26 链接有效，独立只读 Gate 审签终审 **`0/0/0`**（全仓零遗留 P3），严守 `AGENTS.md` 不越权翻绿代码内正式 Gate 标志）。
+
 [CT705 零外部依赖 Go `1.26.10` Witness 扩展第 7 子命令 `verify-c7-blockers`（B1/B2/B3 闭合审计卷宗跨语言验真）](../CT705_GO_WITNESS_C7_BLOCKER_DOSSIER.md)
 `accepted`（阶段 D/G1-A + G2-A 正式审签→扩展零外部依赖 `tools/witness_go/main.go` 新增第 7 子命令 `verify-c7-blockers`，与 `src/veronica/c7_blocker_verifier.py` 1-to-1 严检 11 键顶层体、B1/B2/B3 嵌套精确键集与不变量、8 键诚实 `maturity` 与规范 SHA-256，同步补齐 Go 单测、双版 Python 跨语言集成测试与 `docs/DEPLOYMENT_PROTOTYPE.md` 第 9 节，非正式 Gate 声明）。在已合入 `main`（`17dc4c55`）的 CT704 基础上，Go `1.26.10` **7/7 PASS（`0.104s`）** + 双版 Python `3.9.6`/`3.13.16` **4/4 OK** + 独立 Go 二进制实机离线验真新加坡 Linux `arm64` C7 阻断卷宗 `verified: true`（`c7_blocker_dossier_digest = sha256:ee93adfb...`），独立终审 **`0/0/0`**（全仓零遗留 P3）。
 

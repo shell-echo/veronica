@@ -3,10 +3,10 @@
 ## 1. Scope
 
 - 为 `tests/integration/test_postgres_store_adapter.py` 增补方案 A3 PostgreSQL 持久化多轮会话与 BP03R2 删除墓碑实机测试 `test_live_postgres_sessions_cold_reconnect_and_bp03r2_erasure`（在配置 `VERONICA_TEST_POSTGRES_DSN` 且安装 `asyncpg` 时执行），并在本机 Docker `postgres:16-alpine` 容器实机跑通：
-  - 创建持久化会话 → 多轮工具调用写入 `bp01_agent_session_messages` → 冷重连读取完整历史 → BP03R2 显式擦除删除全部消息并留存不可变 `tombstone_digest` → 擦除后再次执行会话轮次严格 `PermissionError('agent-session-deleted:...')` 阻断 → 导出 3 库审计快照经 Python & Go Witness 离线验真。
+  - 创建持久化会话 → 多轮工具调用写入 `bp01_agent_session_messages` → 冷重连读取完整历史 → BP03R2 显式擦除删除全部消息并留存不可变 `tombstone_digest` → 擦除后再次执行会话轮次严格 `PermissionError('agent-session-deleted')` 阻断 → 导出 3 库审计快照经 Python & Go Witness 离线验真。
 - 实机运行 **4 项端到端实证**（全仓零密钥入库，API Key 仅通过临时环境变量注入并实时清理）：
   1. **Docker `postgres:16-alpine` 方案 A3 会话实机测试**：在 `Dockerfile.a3` / `asyncpg` 环境对本机 `postgres:16-alpine` 执行 `test_postgres_store_adapter` 全量实测。
-  2. **真实 DeepSeek API 多轮会话 + CT717 沙箱 B08 模块实测**：临时注入 `VERONICA_LLM_BASE_URL=https://api.deepseek.com/v1/chat/completions`、`VERONICA_LLM_API_KEY` 与沙箱目录 `VERONICA_WORKSPACE_SEARCH_ROOT`，执行 2 轮有状态会话并真实触发 `workspace_search_module` 与 `json_policy_eval_module`，导出 `agent_audit.json` 与 `module_audit.json` 经双版 Python 与零外部依赖 Go `1.26.10` Witness 离线跨语言验真 `verified: true`，并执行 BP03R2 擦除验真墓碑与字节级擦除。
+  2. **真实 DeepSeek API 多轮会话 + CT717 沙箱 B08 模块实测**：临时注入 `VERONICA_LLM_BASE_URL=https://api.deepseek.com`（由 `OpenAICompatibleHttpAdapter` 自动拼接 `/v1/chat/completions`）、`VERONICA_LLM_API_KEY` 与沙箱目录 `VERONICA_WORKSPACE_SEARCH_ROOT`，执行 2 轮有状态会话并真实触发 `workspace_search_module` 与 `json_policy_eval_module`，导出 `agent_audit.json` 与 `module_audit.json` 经双版 Python 与零外部依赖 Go `1.26.10` Witness 离线跨语言验真 `verified: true`，并执行 BP03R2 擦除验真墓碑与字节级擦除。
   3. **真实浏览器工作台 UI (`GET /ui`) 端到端交互实测**：本地启动 Veronica 多租户服务（带沙箱 `VERONICA_WORKSPACE_SEARCH_ROOT`），由独立浏览器实机访问 `http://127.0.0.1:<port>/ui`，端到端验证 `/health` & `/ready` 绿色状态条、诚实 r36 成熟度披露横幅、RBAC 与 B08 模块准入、签发 BP03 Grant、创建会话、勾选 B08 工具发送多轮对话、导出防篡改审计快照并点击一键 BP03R2 物理擦除留存墓碑，留存视觉截图并停服清理。
   4. **CT716–CT719 全仓双版总封板**：双版 Python（`3.9.6` & `3.13.16`，`-B -W default`）全 5 套核心 **19/19** + 全 23 套集成测试 + Go `1.26.10` Witness **8/8 PASS** + 跨语言 **2/2 OK** + 隔离 A2 实机套件 + 无 `.git` 跨版本逐字节一致 `verify-reproducible` + `verify-kernel-freeze-chain`。
 - 同步更新 `docs/DEPLOYMENT_PROTOTYPE.md`（更新 OpenAPI 3.1 路径数 `18 -> 22`，新增 §13 持久化多轮会话、CT717 沙箱 B08 工具模块与 CT718 零 CDN 内置工作台 UI 使用文档）。

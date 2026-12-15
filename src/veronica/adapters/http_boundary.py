@@ -44,6 +44,11 @@ from veronica.tenant_runtime import (
     build_openapi_schema,
     render_prometheus_metrics,
 )
+from veronica.workbench_ui import (
+    WORKBENCH_CONTENT_TYPE,
+    WORKBENCH_SECURITY_HEADERS,
+    render_workbench_html,
+)
 
 
 DEFAULT_MAX_BODY_BYTES = MAX_BODY_BYTES
@@ -117,6 +122,7 @@ class HttpAdapterResponse:
         status_code: int,
         text: str,
         content_type: str = PROMETHEUS_CONTENT_TYPE,
+        extra_headers: Tuple[Tuple[str, str], ...] = (),
     ) -> 'HttpAdapterResponse':
         raw = text.encode('utf-8')
         return cls(
@@ -124,7 +130,7 @@ class HttpAdapterResponse:
             headers=(
                 ('content-type', content_type),
                 ('content-length', str(len(raw))),
-            ),
+            ) + tuple(extra_headers),
             body=raw,
         )
 
@@ -217,6 +223,13 @@ class MultiTenantAsgiAdapter:
                 return HttpAdapterResponse.json_response(200 if is_ready else 503, body)
             if req.path == '/openapi.json':
                 return HttpAdapterResponse.json_response(200, build_openapi_schema())
+            if req.path in ('/ui', '/ui/'):
+                return HttpAdapterResponse.text_response(
+                    200,
+                    render_workbench_html(),
+                    content_type=WORKBENCH_CONTENT_TYPE,
+                    extra_headers=WORKBENCH_SECURITY_HEADERS,
+                )
             if req.path in ('/metrics', '/metrics?format=prometheus'):
                 self._verify_signature(req, headers, b'', bind_caller_headers=False)
                 snap = self._metrics.snapshot(self._runtime, hmac_required=(self._signature_verifier is not None))

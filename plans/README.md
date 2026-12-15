@@ -1,5 +1,8 @@
 # 实施切片计划索引
 
+[CT718 零 CDN 内置受治理 Agent & 运维工作台 UI（`GET /ui`）](CT718_ZERO_CDN_GOVERNED_WORKBENCH_UI.md)
+`in_progress`（阶段 AP00/受治理 Agent 产品闭环第 3 片→新增纯 stdlib 零外部 CDN、严格 CSP、零本地密钥持久化且全 DOM `textContent` 防 XSS 的内置工作台 `GET /ui`，覆盖 `/health`、`/ready`、诚实 8 项成熟度披露、RBAC、B08 模块、BP03 Grant/应急吊销、CT716/CT717 多轮会话与 BP03R2 擦除、防篡改审计导出，同步 HTTP/ASGI、OpenAPI 3.1 22 路径与 CI 第 23 套集成测试，非正式 Gate 声明）。
+
 [CT717 实用沙箱受治理 B08 工具模块集（`workspace_search_module` 与 `json_policy_eval_module`）](CT717_SANDBOXED_B08_TOOL_MODULES.md)
 `accepted`（阶段 AP00/受治理 Agent 产品闭环第 2 片→新增基于 POSIX `dir_fd` + `O_DIRECTORY|O_NOFOLLOW` + `O_NONBLOCK`/`S_ISREG` 防穿越/符号链接/FIFO/敏感文件只读工作区检索模块 `workspace_search_module` 与严格 JSON 策略核验模块 `json_policy_eval_module`，全量接入 B08 准入/吊销与 CT716 多轮会话 Tool-Calling，双版 7 套回归全绿零警告且零 FD 泄漏，独立终审 **`0/0/0`**，全仓零遗留 P3，非正式 Gate 声明）。
 

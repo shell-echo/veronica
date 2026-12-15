@@ -70,6 +70,7 @@ jobs:
           tests.integration.test_postgres_store_adapter
           tests.integration.test_rbac_policy
           tests.integration.test_kernel_freeze_chain
+          tests.integration.test_workbench_ui
 
       - name: Verify dependency lock baseline and A2/A3 tri-platform candidate locks
         env:

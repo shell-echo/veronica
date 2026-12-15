@@ -61,6 +61,11 @@ from veronica.first_loop_runtime import FirstLoopPlatformRuntime
 from veronica.governed_agent_runner import GovernedAgentLlmRunner
 from veronica.http_server import MAX_BODY_BYTES, _VeronicaThreadingHTTPServer
 from veronica.module_host import POINTER_INDEX_FILENAME, GovernedModuleHost
+from veronica.workbench_ui import (
+    WORKBENCH_CONTENT_TYPE,
+    WORKBENCH_SECURITY_HEADERS,
+    render_workbench_html,
+)
 from veronica.multi_process_topology import (
     PREVIOUS_SECRET_ENV_VAR,
     SECRET_ENV_VAR,
@@ -1395,6 +1400,13 @@ def build_openapi_schema() -> dict:
             protected=False,
         ),
         '/openapi.json': _op('/openapi.json', 'get', 'Machine-readable OpenAPI 3.1.0 schema (zero PII)', responses={'200': {'description': 'OpenAPI JSON'}}, protected=False),
+        '/ui': _op(
+            '/ui',
+            'get',
+            'Zero-CDN static Governed Agent & Operator Workbench UI (strict CSP, zero PII, in-memory auth only)',
+            responses={'200': {'description': 'HTML Workbench UI'}},
+            protected=False,
+        ),
         '/metrics': _op(
             '/metrics',
             'get',
@@ -1495,12 +1507,20 @@ def _make_multitenant_handler(
             self.end_headers()
             self.wfile.write(raw)
 
-        def _send_text(self, status: int, text: str, content_type: str = PROMETHEUS_CONTENT_TYPE) -> None:
+        def _send_text(
+            self,
+            status: int,
+            text: str,
+            content_type: str = PROMETHEUS_CONTENT_TYPE,
+            extra_headers: Tuple[Tuple[str, str], ...] = (),
+        ) -> None:
             metrics.record_response(status)
             raw = text.encode('utf-8')
             self.send_response(status)
             self.send_header('Content-Type', content_type)
             self.send_header('Content-Length', str(len(raw)))
+            for hk, hv in extra_headers:
+                self.send_header(hk, hv)
             self.end_headers()
             self.wfile.write(raw)
 
@@ -1537,6 +1557,14 @@ def _make_multitenant_handler(
                     return
                 if self.path == '/openapi.json':
                     self._send_json(200, build_openapi_schema())
+                    return
+                if self.path in ('/ui', '/ui/'):
+                    self._send_text(
+                        200,
+                        render_workbench_html(),
+                        content_type=WORKBENCH_CONTENT_TYPE,
+                        extra_headers=WORKBENCH_SECURITY_HEADERS,
+                    )
                     return
                 if self.path in ('/metrics', '/metrics?format=prometheus'):
                     self._verify_hmac_if_required('GET', b'', bind_caller_headers=False)

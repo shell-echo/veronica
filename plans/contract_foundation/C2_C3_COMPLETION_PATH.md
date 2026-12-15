@@ -1,5 +1,8 @@
 # C2/C3当前收口路径
 
+[CT690 方案 A3 存储可移植基座：框架无关 `AgentStorePort` 与纯 stdlib `SqliteAgentStoreBundle` 解耦](../CT690_AGENT_STORE_PORT_ABSTRACTION.md)
+`accepted`（阶段 AP00/方案 A3→在 `src/veronica/adapters/store_boundary.py` 抽象框架无关 `@runtime_checkable` `AgentStorePort` 与纯 stdlib 独立三库 WAL+FULL `SqliteAgentStoreBundle`，在 `adapters/__init__.py` PEP 562 惰性导出并将 `GovernedAgentLlmRunner` 彻底与 `sqlite3` 解耦，保持 100% 向后兼容与审计快照逐字节一致，非正式 Gate 声明）。在已合入 `main`（`697653fc`）的 CT689 基础上完成端口解耦与自定义后端注入验证，三环境 + Go Witness 跨语言全绿（双版 15 项 + 隔离 A2 **10/10 OK**），独立首审 **`0/0/0`**（全仓零遗留 P3）。
+
 [CT689 登记 G1-A + G2-A 推进顺序与 C7 三项显式阻断机器核验器（`veronica verify-c7-blockers`）](../CT689_G1A_G2A_C7_BLOCKER_CLOSURE_VERIFIER.md)
 `accepted`（阶段 D/C7→按授权登记 `G1-A + G2-A` 推进顺序，交付纯 stdlib `src/veronica/c7_blocker_verifier.py` 与 `veronica verify-c7-blockers` CLI 对 B1 8,600 原父、B2 49 项 r36 新要求与 B3 目标环境实机证据进行 fail-closed 机器闭合度审计并接入双版 CI 第 19 套集成测试，不越权签发正式 Gate）。在已合入 `main`（`b40d4fef`）的 CT688 基础上实现逐行不变量、嵌套精确键集与 `target_env_evidence_attached` 强校验，双版 Python `3.9.6` & `3.13.16` 均为 **2/2 OK**，实机绑定新加坡 Linux `arm64` `handoff_packet.json` 产出 `c7_blocker_dossier_digest = sha256:ee93adfb...` 跨版本逐字节一致（`all_three_blockers_ready_for_signoff = true`），独立终审 **`0/0/0`**（全仓零遗留 P3）。
 

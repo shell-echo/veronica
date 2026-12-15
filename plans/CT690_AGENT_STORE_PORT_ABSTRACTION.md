@@ -1,6 +1,6 @@
 # CT690 方案 A3 存储可移植基座：框架无关 `AgentStorePort` 与纯 stdlib `SqliteAgentStoreBundle` 解耦
 
-- **状态**：`in_progress`
+- **状态**：`accepted`
 - **阶段**：阶段 AP00 / 方案 A3 存储可移植层第一步（在 `src/veronica/adapters/store_boundary.py` 建立框架无关的三库持久化端口 `AgentStorePort` 与纯 stdlib `SqliteAgentStoreBundle`，将 `GovernedAgentLlmRunner` 彻底与 `sqlite3` 解耦以支持后续无痛切换多主机 PostgreSQL 适配器，保持 100% 向后兼容与审计摘要逐字节一致；非正式 Gate 声明）
 - **基线**：`697653fc`（`main`，CT689 已合入，全仓零遗留 P3）
 - **分支**：`codex/ct690-agent-store-port-abstraction`
@@ -46,4 +46,8 @@
 
 ## 偏差与剩余风险
 
-- 待执行与独立审查后如实记录。
+- **验证记录**：
+  - Apple CPython `3.9.6` & `mise` CPython `3.13.16` 双版执行 `test_governed_agent_runner`、`test_asgi_adapter`、`test_go_witness_cross_language` 均为 **15 项 OK（1 项隔离 A2 预期跳过）**；隔离 A2 `tools/runtime/.venv` 执行 `test_governed_agent_runner` **10/10 OK（`2.49s`）**。
+  - `src/veronica/governed_agent_runner.py` 确认零 `sqlite3` 直接导入，`git diff --check` 零错误。
+  - 未参与修改的独立只读审查者（`CT690 Independent Reviewer`）审查精确候选 commit `68f97f3a14a77b5672c630f3793028b012f2cea1`，结论 **APPROVE（`P1=0, P2=0, P3=0`）**。
+- **剩余风险**：全仓零遗留 P3；正式 Gate 仍保持诚实 `not_executed`。下一步自动推进 CT691（Apache-2.0 `asyncpg` 惰性隔离 PostgreSQL 适配器与本机 Docker Postgres 实测）。

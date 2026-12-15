@@ -36,6 +36,11 @@ from veronica.gate_submission_bundle import build_gate_submission_bundle, verify
 from veronica.governed_agent_runner import verify_agent_audit_snapshot
 from veronica.handoff_packet import build_handoff_packet, run_full_handoff_pipeline, verify_handoff_packet
 from veronica.http_server import serve_http
+from veronica.kernel_freeze_chain import (
+    build_kernel_baseline_revision,
+    evaluate_kernel_freeze_chain,
+    verify_kernel_freeze_chain_report,
+)
 from veronica.module_host import verify_module_lifecycle_prototype
 from veronica.multi_process_topology import (
     serve_role,
@@ -574,6 +579,30 @@ def main(argv=None) -> int:
     p_c7b.add_argument('--handoff-packet', type=Path, default=None, help='Optional verified external target-env handoff_packet.json')
     p_c7b.add_argument('--output', type=Path, default=None, help='Optional path to write JSON dossier')
     p_c7b.add_argument('--verify-file', type=Path, default=None, help='Offline fail-closed verification of a serialized C7 blocker dossier')
+
+    p_kfc = sub.add_parser(
+        'verify-kernel-freeze-chain',
+        help='Build or offline-verify an r36 non-circular KernelBaselineRevision & 8-Predecessor Gate-Chain evaluation',
+    )
+    p_kfc.add_argument('--repo-root', type=Path, default=None, help='Veronica repository root')
+    p_kfc.add_argument(
+        '--gate-results-file',
+        type=Path,
+        default=None,
+        help='Optional JSON file containing a list of external veronica-r36-gate-result-v1 objects',
+    )
+    p_kfc.add_argument(
+        '--as-of-utc',
+        default=None,
+        help='Evaluation UTC timestamp YYYY-MM-DDTHH:MM:SSZ (defaults to current UTC second)',
+    )
+    p_kfc.add_argument('--output', type=Path, default=None, help='Optional path to write JSON chain evaluation report')
+    p_kfc.add_argument(
+        '--verify-file',
+        type=Path,
+        default=None,
+        help='Offline fail-closed verification of a serialized veronica-r36-kernel-freeze-chain-v1 report',
+    )
 
     args = parser.parse_args(argv)
     if args.command == 'demo-first-loop':
@@ -1124,6 +1153,45 @@ def main(argv=None) -> int:
         dossier = collect_c7_blocker_closure_dossier(repo_root, handoff_packet=handoff_doc)
         encoded = json.dumps(dossier, indent=2, sort_keys=True, ensure_ascii=False)
         if args.output is not None:
+            args.output.parent.mkdir(parents=True, exist_ok=True)
+            args.output.write_text(encoded + '\n', encoding='utf-8')
+        print(encoded)
+        return 0
+
+    if args.command == 'verify-kernel-freeze-chain':
+        if args.verify_file is not None:
+            if (
+                args.repo_root is not None
+                or args.gate_results_file is not None
+                or args.as_of_utc is not None
+                or args.output is not None
+            ):
+                raise ValueError('verify-file-cannot-combine-with-build-options')
+            if args.verify_file.is_symlink():
+                raise ValueError('kernel-freeze-chain-file-symlink-rejected')
+            raw_report = json.loads(args.verify_file.read_text(encoding='utf-8'))
+            ver = verify_kernel_freeze_chain_report(raw_report)
+            print(json.dumps(ver, indent=2, sort_keys=True, ensure_ascii=False))
+            return 0
+        from datetime import datetime, timezone
+
+        repo_root = args.repo_root if args.repo_root is not None else Path(__file__).resolve().parents[2]
+        gate_results = []
+        if args.gate_results_file is not None:
+            if args.gate_results_file.is_symlink():
+                raise ValueError('kernel-freeze-gate-results-symlink-rejected')
+            gate_results = json.loads(args.gate_results_file.read_text(encoding='utf-8'))
+        as_of = (
+            args.as_of_utc
+            if args.as_of_utc is not None
+            else datetime.now(timezone.utc).strftime('%Y-%m-%dT%H:%M:%SZ')
+        )
+        baseline = build_kernel_baseline_revision(repo_root)
+        report = evaluate_kernel_freeze_chain(baseline, gate_results, as_of_utc=as_of)
+        encoded = json.dumps(report, indent=2, sort_keys=True, ensure_ascii=False)
+        if args.output is not None:
+            if args.output.is_symlink():
+                raise ValueError('kernel-freeze-chain-output-symlink-rejected')
             args.output.parent.mkdir(parents=True, exist_ok=True)
             args.output.write_text(encoded + '\n', encoding='utf-8')
         print(encoded)

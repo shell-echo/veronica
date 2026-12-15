@@ -377,6 +377,40 @@ class TestA2Ed25519AndLiveUvicorn(unittest.TestCase):
                     proc.stderr.close()
                 self.assertEqual(rc, 0)
 
+    def test_verify_ed25519_rotation_cli_and_missing_dep_guard(self) -> None:
+        from veronica.adapters import ED25519_ROTATION_REPORT_FORMAT, verify_ed25519_key_rotation
+
+        with tempfile.TemporaryDirectory() as td:
+            if not (HAS_CRYPTOGRAPHY and HAS_UVICORN):
+                with self.assertRaisesRegex(RuntimeError, 'ed25519-rotation-deps-missing'):
+                    verify_ed25519_key_rotation(Path(td) / 'rot')
+                return
+
+            out_file = Path(td) / 'ed25519_rotation_report.json'
+            proc = subprocess.run(
+                [
+                    sys.executable, '-B', '-m', 'veronica.cli', 'verify-ed25519-rotation',
+                    '--data-dir', str(Path(td) / 'rot'),
+                    '--output', str(out_file),
+                ],
+                cwd=str(REPO_ROOT),
+                capture_output=True,
+                text=True,
+                check=False,
+            )
+            self.assertEqual(proc.returncode, 0, msg=proc.stderr)
+            report = json.loads(out_file.read_text(encoding='utf-8'))
+            self.assertEqual(report['format'], ED25519_ROTATION_REPORT_FORMAT)
+            self.assertTrue(report['verified'])
+            self.assertEqual(report['sigterm_exit_codes'], [0, 0, 0])
+            self.assertTrue(report['ed25519_rotation_digest'].startswith('sha256:'))
+            self.assertTrue(all(report['phases_verified'].values()))
+            self.assertIs(report['maturity']['formal_contract_gate_passed'], False)
+
+            # Non-empty data-dir must fail closed.
+            with self.assertRaisesRegex(ValueError, 'ed25519-rotation-data-dir-not-empty'):
+                verify_ed25519_key_rotation(Path(td) / 'rot')
+
 
 if __name__ == '__main__':
     unittest.main()

@@ -16,9 +16,11 @@ from typing import Any
 
 
 _EXPORT_MAP = {
+    'ED25519_ROTATION_REPORT_FORMAT': 'veronica.adapters.ed25519_boundary',
     'Ed25519SignatureAdapter': 'veronica.adapters.ed25519_boundary',
     'load_ed25519_public_keys_file': 'veronica.adapters.ed25519_boundary',
     'sign_ed25519_request': 'veronica.adapters.ed25519_boundary',
+    'verify_ed25519_key_rotation': 'veronica.adapters.ed25519_boundary',
     'DEFAULT_MAX_BODY_BYTES': 'veronica.adapters.http_boundary',
     'HttpAdapterRequest': 'veronica.adapters.http_boundary',
     'HttpAdapterResponse': 'veronica.adapters.http_boundary',

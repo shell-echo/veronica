@@ -7,7 +7,11 @@ import json
 from pathlib import Path
 import sys
 
-from veronica.adapters import DEFAULT_MAX_BODY_BYTES, serve_multitenant_asgi
+from veronica.adapters import (
+    DEFAULT_MAX_BODY_BYTES,
+    serve_multitenant_asgi,
+    verify_ed25519_key_rotation,
+)
 from veronica.c7_blocker_verifier import (
     collect_c7_blocker_closure_dossier,
     verify_c7_blocker_closure_dossier,
@@ -212,6 +216,14 @@ def main(argv=None) -> int:
     p_vmtr.add_argument('--data-dir', type=Path, required=True, help='Empty directory for isolated multi-tenant stores')
     p_vmtr.add_argument('--python', dest='python_executable', default=None, help='Optional Python interpreter')
     p_vmtr.add_argument('--output', type=Path, default=None, help='Optional JSON report output path')
+
+    p_vedr = sub.add_parser(
+        'verify-ed25519-rotation',
+        help='Verify 3-phase zero-downtime Ed25519 keyring rotation (k1 -> k1+k2 -> k2) over live uvicorn ASGI server',
+    )
+    p_vedr.add_argument('--data-dir', type=Path, required=True, help='Empty directory for isolated rotation stores')
+    p_vedr.add_argument('--python', dest='python_executable', default=None, help='Optional Python interpreter')
+    p_vedr.add_argument('--output', type=Path, default=None, help='Optional JSON report output path')
 
     p_vmtf = sub.add_parser(
         'verify-multitenant-fault-isolation',
@@ -641,6 +653,15 @@ def main(argv=None) -> int:
 
     if args.command == 'verify-multitenant-rotation':
         report = verify_multitenant_secret_rotation(args.data_dir, python_executable=args.python_executable)
+        encoded = json.dumps(report, indent=2, sort_keys=True, ensure_ascii=False)
+        if args.output is not None:
+            args.output.parent.mkdir(parents=True, exist_ok=True)
+            args.output.write_text(encoded + '\n', encoding='utf-8')
+        print(encoded)
+        return 0
+
+    if args.command == 'verify-ed25519-rotation':
+        report = verify_ed25519_key_rotation(args.data_dir, python_executable=args.python_executable)
         encoded = json.dumps(report, indent=2, sort_keys=True, ensure_ascii=False)
         if args.output is not None:
             args.output.parent.mkdir(parents=True, exist_ok=True)

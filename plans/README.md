@@ -1,5 +1,8 @@
 # 实施切片计划索引
 
+[CT727 零外部依赖 Go `1.26.10` Witness 第 9 子命令 `verify-gate-evidence`、CI/文档同步与 CT724–CT727 全仓总封板](CT727_GO_WITNESS_GATE_EVIDENCE_AND_FINAL_SEAL.md)
+`accepted`（阶段 AP00/r36 后置 Gate 自动化证据套件第 4 片收官总封板→扩展零外部依赖 Go `1.26.10` Witness 新增第 9 子命令 `verify-gate-evidence`（支持 `--expected-gate` 精确匹配含空值 fail-closed）、全命令递归防重复 JSON 键/深度上限/`SameFile`+`LimitReader`+`utf8.Valid` 解析器，接入 `test_go_witness_cross_language.py`、GitHub Actions CI 与 `docs/DEPLOYMENT_PROTOTYPE.md` §7/§9/§15（19/19 链接有效），全仓双版 5 核心 **19/19** + 全 26 集成与 Go 跨语言 **112/112 OK** + Go Witness **9/9 PASS** + 隔离 A2 **10/10 OK** + 5 项 CLI 跨版本逐字节同摘要（含无 `.git` `484` 文件）总封板，独立终审 **`0/0/0`**，全仓零遗留 P3，非正式 Gate 签发声明）。
+
 [CT726 r36 `CompatibilityEvolutionGate` 自动化协议、契约与可复现兼容演进候选证据验真器（`veronica verify-compatibility-gate`）](CT726_COMPATIBILITY_GATE_EVIDENCE_VERIFIER.md)
 `accepted`（阶段 AP00/r36 后置 Gate 自动化证据套件第 3 片→扩展纯 stdlib `gate_evidence_verifiers.py` 与 `veronica verify-compatibility-gate` CLI，全隔离实时执行 `CMP-01`..`CMP-08`（OpenAPI 3.1 25 路径契约、OpenAI 线级兼容、MCP `2025-03-26`/`2024-11-05` 协商、3 库 Agent 审计向后兼容、4 个 B08 模块清单与精确依赖闭包、依赖锁与 A2/A3 三平台候选锁+严格白名单 `go.mod` 零外部依赖、无 `.git` 可复现构建、r36 8-Gate 冻结链契约），双版 4/4 OK 零警告且跨版本逐字节同摘要 `sha256:4a249eb7...`，独立终审 **`0/0/0`**，全仓零遗留 P3，非正式 Gate 签发声明）。
 

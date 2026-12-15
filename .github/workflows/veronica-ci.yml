@@ -92,6 +92,23 @@ jobs:
           python -B -m veronica.cli verify-a3-multi-replica --contracts-only
           python -B -m veronica.cli verify-kernel-freeze-chain --as-of-utc 2026-12-15T12:00:00Z
 
+      - name: Generate and offline-verify r36 Security/Reliability/Compatibility candidate Gate evidence
+        env:
+          PYTHONPATH: src:spec/contract/source_inputs
+        run: |
+          python -B -m veronica.cli verify-security-gate \
+            --output "${RUNNER_TEMP}/veronica-security-gate-evidence.json" >/dev/null
+          python -B -m veronica.cli verify-security-gate \
+            --verify-file "${RUNNER_TEMP}/veronica-security-gate-evidence.json"
+          python -B -m veronica.cli verify-reliability-gate \
+            --output "${RUNNER_TEMP}/veronica-reliability-gate-evidence.json" >/dev/null
+          python -B -m veronica.cli verify-reliability-gate \
+            --verify-file "${RUNNER_TEMP}/veronica-reliability-gate-evidence.json"
+          python -B -m veronica.cli verify-compatibility-gate \
+            --output "${RUNNER_TEMP}/veronica-compatibility-gate-evidence.json" >/dev/null
+          python -B -m veronica.cli verify-compatibility-gate \
+            --verify-file "${RUNNER_TEMP}/veronica-compatibility-gate-evidence.json"
+
       - name: Verify no-.git reproducible runtime and evidence digest
         env:
           PYTHONPATH: src:spec/contract/source_inputs

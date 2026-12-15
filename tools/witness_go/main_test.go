@@ -922,3 +922,195 @@ func TestVerifyKernelFreezeChainReport(t *testing.T) {
 		t.Fatalf("expected tamper rejection, got: %v", err)
 	}
 }
+
+func TestVerifyGateEvidenceBundlePositiveAndNegative(t *testing.T) {
+	kbDigest := "sha256:" + strings.Repeat("a", 64)
+	makeBody := func(gateName string, checkPrefix string) map[string]any {
+		return map[string]any{
+			"format":                 formatGateEvidence,
+			"gate_name":              gateName,
+			"subject_branch":         gateEvidenceSubjectBranch,
+			"kernel_baseline_digest": kbDigest,
+			"checks": []any{
+				map[string]any{
+					"check_id": checkPrefix + "-01",
+					"domain":   "domain_one",
+					"passed":   true,
+					"detail":   "ok-1",
+				},
+				map[string]any{
+					"check_id": checkPrefix + "-02",
+					"domain":   "domain_two",
+					"passed":   true,
+					"detail":   "ok-2",
+				},
+			},
+			"check_count":        json.Number("2"),
+			"passed_count":       json.Number("2"),
+			"failed_count":       json.Number("0"),
+			"all_checks_passed":  true,
+			"prototype_only":     true,
+			"formal_gate_passed": false,
+			"maturity": map[string]any{
+				"formal_contract_gate_passed":        false,
+				"contract_issued":                    false,
+				"application_dependency_lock_passed": false,
+				"platform_integration_gate_passed":   false,
+				"deployment_qualified":               false,
+				"production_approved":                false,
+				"original_parents_open":              json.Number("8600"),
+				"r36_49_formal_status":               "not_executed",
+			},
+		}
+	}
+	seal := func(body map[string]any) map[string]any {
+		d, err := canonicalDigest(body)
+		if err != nil {
+			t.Fatalf("canonicalDigest failed: %v", err)
+		}
+		out := map[string]any{"evidence_digest": d}
+		for k, v := range body {
+			out[k] = v
+		}
+		return out
+	}
+
+	// Positive: all 3 supported gates + --expected-gate CLI roundtrip
+	for _, tc := range []struct {
+		gate   string
+		prefix string
+	}{
+		{"SecurityGate", "SEC"},
+		{"ReliabilityGate", "REL"},
+		{"CompatibilityEvolutionGate", "CMP"},
+	} {
+		doc := seal(makeBody(tc.gate, tc.prefix))
+		res, err := verifyGateEvidenceBundle(doc, tc.gate, true)
+		if err != nil || res["verified"] != true || res["gate_name"] != tc.gate || res["evidence_digest"] != doc["evidence_digest"] {
+			t.Fatalf("expected valid %s bundle, got res=%v err=%v", tc.gate, res, err)
+		}
+	}
+
+	// Cross-gate substitution and explicit empty expectedGate fail closed
+	secDoc := seal(makeBody("SecurityGate", "SEC"))
+	if _, err := verifyGateEvidenceBundle(secDoc, "ReliabilityGate", true); err == nil || !strings.Contains(err.Error(), "gate-evidence-gate-name-mismatch") {
+		t.Fatalf("expected cross-gate mismatch rejection, got: %v", err)
+	}
+	if _, err := verifyGateEvidenceBundle(secDoc, "", true); err == nil || !strings.Contains(err.Error(), "gate-evidence-unsupported-expected-gate") {
+		t.Fatalf("expected empty explicit expectedGate rejection, got: %v", err)
+	}
+
+	// Tampered detail fails digest verification
+	tampered := seal(makeBody("SecurityGate", "SEC"))
+	tampered["checks"].([]any)[0].(map[string]any)["detail"] = "tampered"
+	if _, err := verifyGateEvidenceBundle(tampered, "", false); err == nil || !strings.Contains(err.Error(), "gate-evidence-digest-tampered") {
+		t.Fatalf("expected digest tamper rejection, got: %v", err)
+	}
+
+	// Dishonest formal_gate_passed / prototype_only / maturity / extra key / dup check_id / count mismatch
+	badFormal := makeBody("SecurityGate", "SEC")
+	badFormal["formal_gate_passed"] = true
+	if _, err := verifyGateEvidenceBundle(seal(badFormal), "", false); err == nil || !strings.Contains(err.Error(), "gate-evidence-formal-gate-must-be-false") {
+		t.Fatalf("expected formal_gate_passed rejection, got: %v", err)
+	}
+
+	badProto := makeBody("SecurityGate", "SEC")
+	badProto["prototype_only"] = false
+	if _, err := verifyGateEvidenceBundle(seal(badProto), "", false); err == nil || !strings.Contains(err.Error(), "gate-evidence-prototype-only-must-be-true") {
+		t.Fatalf("expected prototype_only rejection, got: %v", err)
+	}
+
+	badMat := makeBody("SecurityGate", "SEC")
+	badMat["maturity"].(map[string]any)["production_approved"] = true
+	if _, err := verifyGateEvidenceBundle(seal(badMat), "", false); err == nil || !strings.Contains(err.Error(), "maturity-flag-not-false:production_approved") {
+		t.Fatalf("expected dishonest maturity rejection, got: %v", err)
+	}
+
+	badTopExtra := makeBody("SecurityGate", "SEC")
+	badTopExtra["injected"] = "x"
+	if _, err := verifyGateEvidenceBundle(seal(badTopExtra), "", false); err == nil || !strings.Contains(err.Error(), "gate-evidence-unexpected-or-missing-keys") {
+		t.Fatalf("expected top-level extra key rejection, got: %v", err)
+	}
+
+	badCheckExtra := makeBody("SecurityGate", "SEC")
+	badCheckExtra["checks"].([]any)[0].(map[string]any)["extra"] = true
+	if _, err := verifyGateEvidenceBundle(seal(badCheckExtra), "", false); err == nil || !strings.Contains(err.Error(), "gate-evidence-check-entry-keys-invalid") {
+		t.Fatalf("expected check-entry extra key rejection, got: %v", err)
+	}
+
+	badDup := makeBody("SecurityGate", "SEC")
+	badDup["checks"].([]any)[1].(map[string]any)["check_id"] = "SEC-01"
+	if _, err := verifyGateEvidenceBundle(seal(badDup), "", false); err == nil || !strings.Contains(err.Error(), "gate-evidence-duplicate-check-id:SEC-01") {
+		t.Fatalf("expected duplicate check_id rejection, got: %v", err)
+	}
+
+	badCnt := makeBody("SecurityGate", "SEC")
+	badCnt["check_count"] = json.Number("3")
+	if _, err := verifyGateEvidenceBundle(seal(badCnt), "", false); err == nil || !strings.Contains(err.Error(), "gate-evidence-check-count-mismatch") {
+		t.Fatalf("expected check_count mismatch rejection, got: %v", err)
+	}
+
+	// CLI: --expected-gate valid, mismatch, empty fail-closed, top/nested duplicate JSON keys, depth cap, invalid UTF-8
+	dir := t.TempDir()
+	var canonBuf bytes.Buffer
+	if err := writeCanonicalJSON(&canonBuf, secDoc); err != nil {
+		t.Fatalf("marshal failed: %v", err)
+	}
+	goodPath := filepath.Join(dir, "sec.json")
+	if err := os.WriteFile(goodPath, canonBuf.Bytes(), 0o600); err != nil {
+		t.Fatalf("write failed: %v", err)
+	}
+	var out, errBuf bytes.Buffer
+	if rc := runCLI([]string{"verify-gate-evidence", "--expected-gate", "SecurityGate", goodPath}, &out, &errBuf); rc != 0 {
+		t.Fatalf("expected CLI exit 0, rc=%d stderr=%q", rc, errBuf.String())
+	}
+	out.Reset()
+	errBuf.Reset()
+	if rc := runCLI([]string{"verify-gate-evidence", "--expected-gate", "ReliabilityGate", goodPath}, &out, &errBuf); rc == 0 || !strings.Contains(errBuf.String(), "gate-evidence-gate-name-mismatch") {
+		t.Fatalf("expected CLI cross-gate rejection, rc=%d stderr=%q", rc, errBuf.String())
+	}
+	out.Reset()
+	errBuf.Reset()
+	if rc := runCLI([]string{"verify-gate-evidence", "--expected-gate", "", goodPath}, &out, &errBuf); rc == 0 || !strings.Contains(errBuf.String(), "gate-evidence-unsupported-expected-gate") {
+		t.Fatalf("expected CLI empty --expected-gate rejection, rc=%d stderr=%q", rc, errBuf.String())
+	}
+	dupPath := filepath.Join(dir, "dup.json")
+	dupContent := `{"formal_gate_passed":true,` + canonBuf.String()[1:]
+	if err := os.WriteFile(dupPath, []byte(dupContent), 0o600); err != nil {
+		t.Fatalf("write dup failed: %v", err)
+	}
+	out.Reset()
+	errBuf.Reset()
+	if rc := runCLI([]string{"verify-gate-evidence", dupPath}, &out, &errBuf); rc == 0 || !strings.Contains(errBuf.String(), "witness-duplicate-json-key:formal_gate_passed") {
+		t.Fatalf("expected duplicate JSON key rejection, rc=%d stderr=%q", rc, errBuf.String())
+	}
+	nestedDupPath := filepath.Join(dir, "nested_dup.json")
+	nestedDupContent := strings.Replace(canonBuf.String(), `"production_approved":false`, `"production_approved":true,"production_approved":false`, 1)
+	if err := os.WriteFile(nestedDupPath, []byte(nestedDupContent), 0o600); err != nil {
+		t.Fatalf("write nested dup failed: %v", err)
+	}
+	out.Reset()
+	errBuf.Reset()
+	if rc := runCLI([]string{"verify-gate-evidence", nestedDupPath}, &out, &errBuf); rc == 0 || !strings.Contains(errBuf.String(), "witness-duplicate-json-key:production_approved") {
+		t.Fatalf("expected nested duplicate JSON key rejection, rc=%d stderr=%q", rc, errBuf.String())
+	}
+	deepPath := filepath.Join(dir, "deep.json")
+	deepContent := strings.Repeat(`{"a":`, maxWitnessJSONDepth+2) + `1` + strings.Repeat(`}`, maxWitnessJSONDepth+2)
+	if err := os.WriteFile(deepPath, []byte(deepContent), 0o600); err != nil {
+		t.Fatalf("write deep failed: %v", err)
+	}
+	out.Reset()
+	errBuf.Reset()
+	if rc := runCLI([]string{"verify-gate-evidence", deepPath}, &out, &errBuf); rc == 0 || !strings.Contains(errBuf.String(), "witness-json-depth-exceeded") {
+		t.Fatalf("expected depth overflow rejection, rc=%d stderr=%q", rc, errBuf.String())
+	}
+	badUTF8Path := filepath.Join(dir, "bad_utf8.json")
+	if err := os.WriteFile(badUTF8Path, []byte("{\"k\":\"\xff\xfe\"}"), 0o600); err != nil {
+		t.Fatalf("write bad utf8 failed: %v", err)
+	}
+	out.Reset()
+	errBuf.Reset()
+	if rc := runCLI([]string{"verify-gate-evidence", badUTF8Path}, &out, &errBuf); rc == 0 || !strings.Contains(errBuf.String(), "witness-invalid-utf8") {
+		t.Fatalf("expected invalid utf8 rejection, rc=%d stderr=%q", rc, errBuf.String())
+	}
+}

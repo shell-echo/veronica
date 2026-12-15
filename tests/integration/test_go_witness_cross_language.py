@@ -317,6 +317,71 @@ class TestGoSecondLanguageKernelWitness(unittest.TestCase):
             self.assertNotEqual(c8_bad_res.returncode, 0)
             self.assertIn('kernel-freeze-chain-digest-tampered', c8_bad_res.stderr)
 
+            # 8. r36 Post-Integration Gate Evidence Bundles (CT724-CT727) verified cross-language by Go Witness.
+            from veronica.gate_evidence_verifiers import (
+                run_compatibility_gate_evidence,
+                run_reliability_gate_evidence,
+                run_security_gate_evidence,
+                verify_gate_evidence_bundle,
+            )
+
+            gate_cases = (
+                ('SecurityGate', 'ReliabilityGate', run_security_gate_evidence(REPO_ROOT)),
+                ('ReliabilityGate', 'CompatibilityEvolutionGate', run_reliability_gate_evidence(REPO_ROOT)),
+                ('CompatibilityEvolutionGate', 'SecurityGate', run_compatibility_gate_evidence(REPO_ROOT)),
+            )
+            for gate_name, wrong_gate, ev_doc in gate_cases:
+                self.assertTrue(ev_doc['all_checks_passed'])
+                self.assertTrue(verify_gate_evidence_bundle(ev_doc, expected_gate_name=gate_name)['verified'])
+                ev_path = tmp / f'{gate_name}_good.json'
+                ev_raw = json.dumps(ev_doc, indent=2, sort_keys=True, ensure_ascii=False, allow_nan=False)
+                ev_path.write_text(ev_raw, encoding='utf-8')
+
+                # Positive: Go Witness verifies exact digest & expected gate
+                ev_res = subprocess.run(
+                    [str(bin_path), 'verify-gate-evidence', '--expected-gate', gate_name, str(ev_path)],
+                    capture_output=True, text=True, check=False,
+                )
+                self.assertEqual(ev_res.returncode, 0, msg=f'{gate_name} Go verify failed: {ev_res.stderr}')
+                ev_parsed = json.loads(ev_res.stdout)
+                self.assertTrue(ev_parsed['verified'])
+                self.assertEqual(ev_parsed['witness_language'], 'go')
+                self.assertEqual(ev_parsed['gate_name'], gate_name)
+                self.assertEqual(ev_parsed['evidence_digest'], ev_doc['evidence_digest'])
+                self.assertTrue(ev_parsed['all_checks_passed'])
+                self.assertTrue(ev_parsed['prototype_only'])
+                self.assertFalse(ev_parsed['formal_gate_passed'])
+
+                # Negative: cross-gate substitution rejected
+                x_res = subprocess.run(
+                    [str(bin_path), 'verify-gate-evidence', '--expected-gate', wrong_gate, str(ev_path)],
+                    capture_output=True, text=True, check=False,
+                )
+                self.assertNotEqual(x_res.returncode, 0)
+                self.assertIn('gate-evidence-gate-name-mismatch', x_res.stderr)
+
+                # Negative: tampered detail rejected
+                ev_bad = copy.deepcopy(ev_doc)
+                ev_bad['checks'][0]['detail'] = 'tampered-by-xlang-test'
+                ev_bad_path = tmp / f'{gate_name}_bad.json'
+                ev_bad_path.write_text(json.dumps(ev_bad, indent=2, sort_keys=True, ensure_ascii=False), encoding='utf-8')
+                t_res = subprocess.run(
+                    [str(bin_path), 'verify-gate-evidence', str(ev_bad_path)],
+                    capture_output=True, text=True, check=False,
+                )
+                self.assertNotEqual(t_res.returncode, 0)
+                self.assertIn('gate-evidence-digest-tampered', t_res.stderr)
+
+                # Negative: duplicate JSON key rejected by Go strict token decoder
+                dup_path = tmp / f'{gate_name}_dup.json'
+                dup_path.write_text('{"formal_gate_passed": true, ' + ev_raw.strip()[1:], encoding='utf-8')
+                d_res = subprocess.run(
+                    [str(bin_path), 'verify-gate-evidence', str(dup_path)],
+                    capture_output=True, text=True, check=False,
+                )
+                self.assertNotEqual(d_res.returncode, 0)
+                self.assertIn('witness-duplicate-json-key', d_res.stderr)
+
 
 if __name__ == '__main__':
     unittest.main()

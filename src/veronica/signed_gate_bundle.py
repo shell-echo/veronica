@@ -25,12 +25,13 @@ from pathlib import Path
 import re
 import stat
 from typing import Any, Dict, List, Mapping, Optional, Sequence
+import unicodedata
 
 from veronica.adapters.ed25519_boundary import (
     sign_ed25519_message,
     verify_ed25519_message,
 )
-from veronica.gate_evidence_verifiers import _canonical_digest
+from veronica.gate_evidence_verifiers import _canonical_digest, load_gate_evidence_file
 from veronica.kernel_freeze_chain import (
     ALL_KERNEL_FREEZE_CHAIN_GATES,
     _honest_maturity,
@@ -238,6 +239,78 @@ def verify_gate_keyring(keyring: Any) -> dict:
     recomputed = _canonical_digest(body)
     _require(recomputed == claimed, 'gate-keyring-digest-tampered')
     return {'verified': True, 'format': GATE_KEYRING_FORMAT, 'key_count': len(keys), 'keyring_digest': claimed}
+
+
+def load_gate_keyring_spec_file(path: Path) -> Dict[str, Dict[str, Any]]:
+    """Strictly load a public-only keyring spec JSON (`{"keys": {...}}`) without private keys."""
+    raw = load_gate_evidence_file(path)
+    _require(type(raw) is dict and set(raw.keys()) == {'keys'}, 'gate-keyring-spec-keys-invalid')
+    keys = raw['keys']
+    _require(type(keys) is dict and len(keys) > 0, 'gate-keyring-spec-empty')
+    for kid, entry in keys.items():
+        _validate_key_id(kid)
+        _require(type(entry) is dict, f'gate-keyring-entry-invalid:{kid}')
+        _require(
+            set(entry.keys()).issubset(_KEY_ENTRY_KEYS),
+            f'gate-keyring-entry-unexpected-keys:{kid}',
+        )
+    return keys
+
+
+def _normalize_sod_authority(authority: str, kid: str) -> str:
+    for ch in authority:
+        if unicodedata.category(ch) in ('Cc', 'Cf', 'Cs', 'Co', 'Cn'):
+            raise ValueError(f'sod-authority-disallowed-characters:{kid}')
+    norm = ' '.join(unicodedata.normalize('NFKC', authority).split()).casefold()
+    _require(bool(norm), f'sod-authority-empty-after-normalization:{kid}')
+    return norm
+
+
+def validate_keyring_separation_of_duties(keyring: Any) -> dict:
+    """Enforce r36 Separation of Duties on active keys in a verified `veronica-r36-gate-keyring-v1`."""
+    kr_ver = verify_gate_keyring(keyring)
+    keys = keyring['keys']
+    active_entries: List[tuple] = []
+    seen_pubkeys: Dict[str, str] = {}
+    authority_gates: Dict[str, set] = {}
+
+    for kid in sorted(keys.keys()):
+        entry = keys[kid]
+        if entry['revoked'] is True:
+            continue
+        active_entries.append((kid, entry))
+        pub = entry['public_key_hex']
+        _require(pub not in seen_pubkeys, f'sod-duplicate-active-public-key:{kid}')
+        seen_pubkeys[pub] = kid
+
+        gates_set = set(entry['allowed_gates'])
+        _require(
+            not ('KernelFreezeGate' in gates_set and len(gates_set) > 1),
+            f'sod-key-cannot-combine-freeze-and-predecessor:{kid}',
+        )
+        norm_auth = _normalize_sod_authority(entry['issuer_authority'], kid)
+        authority_gates.setdefault(norm_auth, set()).update(gates_set)
+
+    _require(len(active_entries) >= 2, 'sod-insufficient-active-keys')
+    _require(len(authority_gates) >= 2, 'sod-insufficient-active-authorities')
+    for norm_auth in sorted(authority_gates.keys()):
+        gset = authority_gates[norm_auth]
+        _require(
+            not ('KernelFreezeGate' in gset and len(gset) > 1),
+            f'sod-authority-cannot-combine-freeze-and-predecessor:{norm_auth}',
+        )
+
+    covered_gates = sorted({g for gset in authority_gates.values() for g in gset})
+    return {
+        'verified': True,
+        'format': GATE_KEYRING_FORMAT,
+        'separation_of_duties_verified': True,
+        'key_count': kr_ver['key_count'],
+        'active_key_count': len(active_entries),
+        'active_authority_count': len(authority_gates),
+        'covered_gates': covered_gates,
+        'keyring_digest': kr_ver['keyring_digest'],
+    }
 
 
 def sign_gate_result(

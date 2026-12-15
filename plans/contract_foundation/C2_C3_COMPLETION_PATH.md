@@ -1,5 +1,8 @@
 # C2/C3当前收口路径
 
+[CT689 登记 G1-A + G2-A 推进顺序与 C7 三项显式阻断机器核验器（`veronica verify-c7-blockers`）](../CT689_G1A_G2A_C7_BLOCKER_CLOSURE_VERIFIER.md)
+`accepted`（阶段 D/C7→按授权登记 `G1-A + G2-A` 推进顺序，交付纯 stdlib `src/veronica/c7_blocker_verifier.py` 与 `veronica verify-c7-blockers` CLI 对 B1 8,600 原父、B2 49 项 r36 新要求与 B3 目标环境实机证据进行 fail-closed 机器闭合度审计并接入双版 CI 第 19 套集成测试，不越权签发正式 Gate）。在已合入 `main`（`b40d4fef`）的 CT688 基础上实现逐行不变量、嵌套精确键集与 `target_env_evidence_attached` 强校验，双版 Python `3.9.6` & `3.13.16` 均为 **2/2 OK**，实机绑定新加坡 Linux `arm64` `handoff_packet.json` 产出 `c7_blocker_dossier_digest = sha256:ee93adfb...` 跨版本逐字节一致（`all_three_blockers_ready_for_signoff = true`），独立终审 **`0/0/0`**（全仓零遗留 P3）。
+
 [CT688 正式 C7 `ContractArtifactGate` 与 `ApplicationDependencyLockGate` 独立审签核对报告与所有者签发决议单](../CT688_C7_AND_LOCK_GATE_SIGNOFF_AUDIT_PACKAGE.md)
 `accepted`（阶段 D/C7→基于 CT687 零 P3 基线以 Python `3.9.6`/`3.13.16` 与零外部依赖 Go `1.26.10` Witness 双语言离线复验绑定新加坡 Linux `arm64` 实机证据的审签提交包，产出面向仓库所有者的 [C7_AND_LOCK_GATE_OWNER_SIGNOFF_RECORD.md](C7_AND_LOCK_GATE_OWNER_SIGNOFF_RECORD.md)，不越权签发任何正式 Gate）。7 项密码学摘要与 CT675/D2 零漂移逐字节一致，明确列出四大支柱核验结果、C7 三项显式阻断及 G1/G2 所有者签发决议栏，独立首审 **`0/0/0`**（全仓零遗留 P3）。
 

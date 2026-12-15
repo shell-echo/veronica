@@ -8,6 +8,10 @@ from pathlib import Path
 import sys
 
 from veronica.adapters import DEFAULT_MAX_BODY_BYTES, serve_multitenant_asgi
+from veronica.c7_blocker_verifier import (
+    collect_c7_blocker_closure_dossier,
+    verify_c7_blocker_closure_dossier,
+)
 from veronica.container_verifier import verify_container_stack, verify_multitenant_container
 from veronica.dependency_lock_verifier import (
     collect_dependency_lock_baseline,
@@ -480,6 +484,15 @@ def main(argv=None) -> int:
     p_atdemo.add_argument('--max-steps', type=int, default=4)
     p_atdemo.add_argument('--agent-audit-output', type=Path, default=None, help='Optional path to write Agent audit snapshot JSON')
     p_atdemo.add_argument('--module-audit-output', type=Path, default=None, help='Optional path to write Module audit snapshot JSON')
+
+    p_c7b = sub.add_parser(
+        'verify-c7-blockers',
+        help='Collect or offline-verify a tamper-evident C7 3-blocker closure readiness dossier (G1-A + G2-A)',
+    )
+    p_c7b.add_argument('--repo-root', type=Path, default=None, help='Veronica repository root')
+    p_c7b.add_argument('--handoff-packet', type=Path, default=None, help='Optional verified external target-env handoff_packet.json')
+    p_c7b.add_argument('--output', type=Path, default=None, help='Optional path to write JSON dossier')
+    p_c7b.add_argument('--verify-file', type=Path, default=None, help='Offline fail-closed verification of a serialized C7 blocker dossier')
 
     args = parser.parse_args(argv)
     if args.command == 'demo-first-loop':
@@ -955,6 +968,30 @@ def main(argv=None) -> int:
             return 0
         finally:
             rt.close()
+
+    if args.command == 'verify-c7-blockers':
+        if args.verify_file is not None:
+            if args.repo_root is not None or args.handoff_packet is not None or args.output is not None:
+                raise ValueError('verify-file-cannot-combine-with-build-options')
+            if args.verify_file.is_symlink():
+                raise ValueError('c7-dossier-file-symlink-rejected')
+            raw_dossier = json.loads(args.verify_file.read_text(encoding='utf-8'))
+            ver = verify_c7_blocker_closure_dossier(raw_dossier)
+            print(json.dumps(ver, indent=2, sort_keys=True, ensure_ascii=False))
+            return 0
+        repo_root = args.repo_root if args.repo_root is not None else Path(__file__).resolve().parents[2]
+        handoff_doc = None
+        if args.handoff_packet is not None:
+            if args.handoff_packet.is_symlink():
+                raise ValueError('c7-handoff-file-symlink-rejected')
+            handoff_doc = json.loads(args.handoff_packet.read_text(encoding='utf-8'))
+        dossier = collect_c7_blocker_closure_dossier(repo_root, handoff_packet=handoff_doc)
+        encoded = json.dumps(dossier, indent=2, sort_keys=True, ensure_ascii=False)
+        if args.output is not None:
+            args.output.parent.mkdir(parents=True, exist_ok=True)
+            args.output.write_text(encoded + '\n', encoding='utf-8')
+        print(encoded)
+        return 0
 
     return 2
 

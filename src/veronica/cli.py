@@ -630,6 +630,14 @@ def main(argv=None) -> int:
     p_demo_wb.add_argument('--models', default='gpt-4o-mini,deepseek-chat', help='Comma-separated allowed models for starter grant')
     p_demo_wb.add_argument('--print-config-only', action='store_true', help='Initialize workspace, print JSON endpoints/config, and exit 0 without starting HTTP server')
 
+    p_secg = sub.add_parser(
+        'verify-security-gate',
+        help='Execute live negative security suite and emit/offline-verify a tamper-evident r36 SecurityGate candidate evidence bundle',
+    )
+    p_secg.add_argument('--repo-root', type=Path, default=None, help='Veronica repository root')
+    p_secg.add_argument('--output', type=Path, default=None, help='Optional path to write SecurityGate candidate evidence JSON')
+    p_secg.add_argument('--verify-file', type=Path, default=None, help='Offline fail-closed verification of a serialized veronica-r36-gate-evidence-v1 bundle')
+
     args = parser.parse_args(argv)
     if args.command == 'demo-first-loop':
         runtime = FirstLoopPlatformRuntime(args.data_dir)
@@ -1384,6 +1392,32 @@ def main(argv=None) -> int:
             return 0
         serve_multitenant_http(data_dir, host=host, port=args.port)
         return 0
+
+    if args.command == 'verify-security-gate':
+        from veronica.gate_evidence_verifiers import (
+            load_gate_evidence_file,
+            run_security_gate_evidence,
+            validate_gate_evidence_output_path,
+            verify_gate_evidence_bundle,
+            write_gate_evidence_file,
+        )
+
+        if args.verify_file is not None:
+            if args.repo_root is not None or args.output is not None:
+                raise ValueError('verify-file-cannot-combine-with-build-options')
+            raw_bundle = load_gate_evidence_file(args.verify_file)
+            ver = verify_gate_evidence_bundle(raw_bundle, expected_gate_name='SecurityGate')
+            print(json.dumps(ver, indent=2, sort_keys=True, ensure_ascii=False, allow_nan=False))
+            return 0
+        if args.output is not None:
+            validate_gate_evidence_output_path(args.output)
+        repo_root = args.repo_root if args.repo_root is not None else Path(__file__).resolve().parents[2]
+        bundle = run_security_gate_evidence(repo_root)
+        encoded = json.dumps(bundle, indent=2, sort_keys=True, ensure_ascii=False, allow_nan=False)
+        if args.output is not None:
+            write_gate_evidence_file(args.output, encoded)
+        print(encoded)
+        return 0 if bundle.get('all_checks_passed') is True else 1
 
     return 2
 

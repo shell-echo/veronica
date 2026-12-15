@@ -18,6 +18,7 @@ from veronica.container_verifier import (
     validate_a3_container_contracts,
     validate_container_packaging_contracts,
     validate_multitenant_container_contracts,
+    verify_a3_container_stack,
 )
 
 
@@ -212,6 +213,10 @@ class TestContainerVerifier(unittest.TestCase):
             (root / 'compose.a3.yaml').write_text(bad_compose, encoding='utf-8')
             with self.assertRaisesRegex(ValueError, 'a3-container-contract-compose-missing:read_only: true'):
                 validate_a3_container_contracts(root)
+
+        # --no-build without --image-tag fails fast before touching Docker
+        with self.assertRaisesRegex(ValueError, 'a3-container-no-build-requires-image-tag'):
+            verify_a3_container_stack(REPO_ROOT, build=False, image_tag=None)
 
 
 if __name__ == '__main__':

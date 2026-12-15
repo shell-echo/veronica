@@ -853,6 +853,8 @@ def verify_a3_container_stack(
     contracts_report = validate_a3_container_contracts(root)
     if contracts_only:
         return contracts_report
+    if not build and not image_tag:
+        raise ValueError('a3-container-no-build-requires-image-tag')
 
     suffix = secrets.token_hex(6)
     net_name = f'veronica-a3-net-{suffix}'
@@ -894,10 +896,11 @@ def verify_a3_container_stack(
                     'run', '-d', '--name', pg_name, '--network', net_name,
                     '-e', 'POSTGRES_DB=veronica_a3',
                     '-e', 'POSTGRES_USER=veronica',
-                    '-e', f'POSTGRES_PASSWORD={pg_password}',
+                    '-e', 'POSTGRES_PASSWORD',
                     'postgres:16-alpine',
                 ],
                 timeout=60.0,
+                env_extra={'POSTGRES_PASSWORD': pg_password},
             )
             if pg_res.returncode != 0:
                 raise RuntimeError(f'a3-container-postgres-start-failed:{pg_res.returncode}:{pg_res.stderr.strip()}')
@@ -940,7 +943,7 @@ def verify_a3_container_stack(
                     [
                         'run', '-d', '--name', app_name, '--network', net_name,
                         '--read-only', '--cap-drop=ALL', '--security-opt=no-new-privileges',
-                        '-e', f'VERONICA_AGENT_POSTGRES_DSN={pg_dsn}',
+                        '-e', 'VERONICA_AGENT_POSTGRES_DSN',
                         '-v', f'{data_vol}:/var/lib/veronica',
                         '-v', f'{pubkeys_file}:/etc/veronica/ed25519_pubkeys.json:ro',
                         tag,
@@ -948,6 +951,7 @@ def verify_a3_container_stack(
                         '--ed25519-pubkeys-file', '/etc/veronica/ed25519_pubkeys.json', '--modules-root', '/app/modules',
                     ],
                     timeout=60.0,
+                    env_extra={'VERONICA_AGENT_POSTGRES_DSN': pg_dsn},
                 )
                 if a_res.returncode != 0:
                     raise RuntimeError(f'a3-container-app-start-failed:{a_res.returncode}:{a_res.stderr.strip()}')
@@ -975,8 +979,8 @@ def verify_a3_container_stack(
             _start_app(tmp_dir / 'data1')
 
             ro_chk = _run_docker(['exec', app_name, 'sh', '-c', 'touch /tmp/ro_probe_should_fail'], timeout=15.0)
-            if ro_chk.returncode == 0:
-                raise RuntimeError('a3-container-rootfs-not-readonly')
+            if ro_chk.returncode == 0 or 'Read-only file system' not in ro_chk.stderr:
+                raise RuntimeError(f'a3-container-rootfs-not-readonly:{ro_chk.returncode}:{ro_chk.stderr.strip()}')
 
             probe1_code = (
                 "import json, os, httpx\n"

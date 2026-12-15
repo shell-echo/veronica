@@ -1,4 +1,4 @@
-# CT713：正式登记仓库所有者 G1-A（C7 `ContractArtifactGate`）+ G2-A（`ApplicationDependencyLockGate`）签发决议并绑定 CT712 双主机 `linux/amd64` 实机证据
+# CT713：正式登记仓库所有者 G1-A（`ApplicationDependencyLockGate`）+ G2-A（C7 `ContractArtifactGate`）签发决议并绑定 CT712 双主机 `linux/amd64` 实机证据
 
 ## 1. Scope
 

@@ -199,3 +199,13 @@ go run . verify-a3-container-stack /path/to/a3_container_stack_report.json
   - **运行时一键切换**：为 `veronica serve-asgi` 或 `veronica serve-multitenant` 设置环境变量 `VERONICA_AGENT_POSTGRES_DSN=postgresql://<user>:<pass>@<host>:5432/<db>`（或在代码中传入 `MultiTenantPlatformRuntime(..., agent_postgres_dsn=...)`）即可将受治理 Agent 存储从本地 SQLite 无缝切换至 PostgreSQL；未设置时 100% 保持默认 SQLite 行为。
   - **只读编排与 SHA256 候选锁**：仓库根目录提供 [compose.a3.yaml](../compose.a3.yaml)、多阶段只读非 root 镜像 [Dockerfile.a3](../Dockerfile.a3)（[Dockerfile.a3.dockerignore](../Dockerfile.a3.dockerignore)）与三平台 14 包 SHA256 候选锁 [tools/runtime/requirements.a3.lock.json](../tools/runtime/requirements.a3.lock.json)（纳入 Apache-2.0 `asyncpg`，零 GPL/LGPL，`pyproject.toml` 保持零默认依赖），开箱即可启动 `veronica-a3` + `postgres:16-alpine` 双容器只读栈。
   - **一键双容器验真 CLI**：运行 `PYTHONPATH=src:spec/contract/source_inputs python3 -B -m veronica.cli verify-a3-container-stack`（零宿主机第三方依赖，支持 `--contracts-only` 与 `--output <path>`）即可自动构建 `Dockerfile.a3` 并执行 `postgres:16-alpine` + 只读 `veronica-a3` Ed25519 / 跨租户 `403` / `SIGKILL` 空目录冷启恢复与离线审计验真，输出带 `a3_container_stack_digest` 的防篡改报告并自动清理临时资源。
+
+## 12. 可选多租户细粒度 RBAC 职责分离（CT699）
+
+- 为 `veronica serve-asgi` 或 `veronica serve-multitenant` 指定 `--rbac-policy-file <path>`（或设置环境变量 `VERONICA_RBAC_POLICY_FILE=<path>`，防符号链接加载 `veronica-rbac-policy-v1` JSON）即可启用按 `(tenant_id, principal_id) -> roles` 的默认拒绝最小权限门控（[rbac_boundary.py](../src/veronica/adapters/rbac_boundary.py)）：
+  - `tenant_admin`：租户全权限（含向 `agent_operator` 委派预算 Grant）。
+  - `module_operator`：B08 受治理模块准入/下线/吊销/调用与模块审计，不可签发 Agent Grant 或执行 Agent 轮次。
+  - `agent_operator`：查看自身 Grant、执行受治理 Agent 轮次与工具调用，不可签发/吊销 Grant 或变更 B08 模块状态。
+  - `workorder_operator`：工单读写与工单审计。
+  - `auditor`：全局只读（工单/模块/Agent 审计快照与只读列表），禁止任何写入或执行操作。
+- 未配置策略文件时 100% 保持既有租户/主体隔离行为；配置后越权或未登记主体一律 fail-closed 返回 HTTP `403`。

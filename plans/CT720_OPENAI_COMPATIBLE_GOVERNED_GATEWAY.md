@@ -36,7 +36,7 @@
 
 ## 4. 状态 / 阶段
 
-- 当前状态：`in_progress`
+- 当前状态：`accepted`
 - 所属阶段：AP00 / 开放生态受治理网关（CT720–CT723 第 1 片，非正式 Gate 声明）
 
 ## 5. 验证计划
@@ -52,4 +52,8 @@
 
 ## 7. 偏差与剩余风险
 
-- 待验证与独立审查完成后登记。
+- **验证记录**：
+  - 双版 Python（Apple CPython `3.9.6` & `mise` Python `3.13.16`，`-B -W default`）执行 `test_openai_governed_gateway`、`test_asgi_adapter`、`test_rbac_policy`、`test_governed_agent_runner`、`test_workbench_ui` 全部 19/19 OK 零警告；`git diff --check` 与零测试导入检查全绿。
+  - 独立只读安全审查首轮发现 `P1=0, P2=2, P3=4`（重复请求头折叠绕过冲突检、超大整型 `temperature` `OverflowError`、`allow_nan=False`、`parameters: null`/空 `description`、`..` 工单号与成熟度描述措辞），复审发现一次性迭代器耗尽 `P3=1`，全部关闭后独立终审 **`P1=0, P2=0, P3=0`**。
+- **剩余风险**：
+  - 按显式设计拒绝 `stream: true`（HTTP `400`），流式分片计费不在本切片范围内；`Authorization: Bearer <grant_id>` 仅携带 Grant ID，不替代 HMAC/Ed25519 验签与调用方身份头；诚实成熟度标志保持未变更。

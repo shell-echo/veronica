@@ -1,7 +1,7 @@
 # 实施切片计划索引
 
 [CT720 OpenAI 兼容受治理代理网关端点（`openai/v1/chat/completions` & `openai/v1/models`）](CT720_OPENAI_COMPATIBLE_GOVERNED_GATEWAY.md)
-`in_progress`（阶段 AP00/开放生态受治理网关第 1 片→新增纯 stdlib `openai_gateway_boundary.py` 协议映射与受保护 HTTP/ASGI 端点 `GET/POST /v1/tenants/<t>/openai/v1/models|chat/completions`，支持 OpenAI SDK 零改造接入 BP03 硬预算熔断/模型白名单/应急吊销/RBAC 与 Go Witness 防篡改 3 库审计，同步 OpenAPI 3.1 24 路径与 CI 第 24 套集成测试，非正式 Gate 声明）。
+`accepted`（阶段 AP00/开放生态受治理网关第 1 片→新增纯 stdlib `openai_gateway_boundary.py` 协议映射与受保护 HTTP/ASGI 端点 `GET/POST /v1/tenants/<t>/openai/v1/models|chat/completions`，支持 OpenAI SDK 零改造接入 BP03 硬预算熔断/模型白名单/应急吊销/RBAC 与 Go Witness 防篡改 3 库审计，严格拦截重复/冲突请求头、流式 `stream:true`、`n!=1` 与非严格 JSON，同步 OpenAPI 3.1 24 路径与 CI 第 24 套集成测试，双版 19/19 OK 零警告，独立终审 **`0/0/0`**，全仓零遗留 P3，非正式 Gate 声明）。
 
 [CT719 真实 DeepSeek + Docker PostgreSQL A3 会话 + 浏览器工作台 UI 端到端实测与 CT716–CT719 全仓总封板](CT719_LIVE_DEEPSEEK_POSTGRES_A3_UI_E2E_SEAL.md)
 `accepted`（阶段 AP00/受治理 Agent 产品闭环第 4 片收官总封板→补齐方案 A3 PostgreSQL 会话与 BP03R2 擦除实机测试并在本机 Docker `postgres:16-alpine` + `Dockerfile.a3` 实跑 **6/6 OK**，实跑真实 DeepSeek API 2 轮会话调用 CT717 双沙箱 B08 模块（`3,852` tokens）并经 Python/Go `1.26.10` Witness 双语言离线验真与 SQLite 字节级 BP03R2 擦除通过，独立浏览器完成 `GET /ui` 全流程交互与墓碑验真，同步 `docs/DEPLOYMENT_PROTOTYPE.md` §7/§10/§13，全仓双版 5 核心 **19/19** + 全 23 集成 + Go 跨语言 **104/104 OK** + Go Witness **8/8 PASS** + 隔离 A2 **8/8 OK** + 无 `.git` `481` 文件跨版本同摘要总封板，独立终审 **`0/0/0`**，全仓零遗留 P3，非正式 Gate 声明）。

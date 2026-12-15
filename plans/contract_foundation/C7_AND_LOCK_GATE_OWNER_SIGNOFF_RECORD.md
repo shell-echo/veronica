@@ -57,16 +57,16 @@
 
 - **审签标的**：`tools/runtime/requirements.a2.lock.json`（`runtime_lock_summary_digest = sha256:8e2bdcb9...`）与 `tools/contract/requirements.lock`（`lock_baseline_digest = sha256:2f1aa999...`）
 - **可选决议**：
-  - [ ] **选项 G1-A（条件核准 / 保持等 C7）**：技术面 6/6 项核准无异议，保持 `lock_status = candidate_locked_pending_gate`，待 C7 正式通过后一键签发 `ApplicationDependencyLockGate`（**最严格遵守 `Blueprint -> Contract -> Application` 顺序**）。
+  - [x] **选项 G1-A（已选定，条件核准 / 保持等 C7）**：技术面 6/6 项核准无异议，保持 `lock_status = candidate_locked_pending_gate`，待 C7 正式通过后一键签发 `ApplicationDependencyLockGate`（**最严格遵守 `Blueprint -> Contract -> Application` 顺序**）。
   - [ ] **选项 G1-B（退回修改依赖锁）**：要求调整方案 A2 包集合、版本或平台覆盖范围。
 
 ### 决议 G2：C7 `ContractArtifactGate` 正式推进路径
 
 - **审签标的**：C5 `manifest_digest = sha256:5f8fe471...` + C6 31/31（1,355/1,355）+ 新加坡 Linux `arm64` 审签包 `submission_bundle_digest = sha256:c2ae9448...`
 - **可选决议**：
-  - [ ] **选项 G2-A（启动受控独立 Gate 执行与 49 项 + 8,600 原父逐项关闭计划）**：明确定义当前目标环境为方案 A2 Linux `arm64`/`amd64` 只读容器，编制 B1/B2/B3 正式关闭映射审计表供独立审签人逐项签收。
+  - [x] **选项 G2-A（已选定，启动受控独立 Gate 执行与 49 项 + 8,600 原父逐项关闭计划）**：明确定义当前首版目标环境为方案 A2 Linux `arm64`/`amd64` 只读容器，交付 `veronica verify-c7-blockers`（CT689）对 B1/B2/B3 生成机器可复验闭合审计卷宗供独立审签人逐项签收。
   - [ ] **选项 G2-B（先建设多主机方案 A3 PostgreSQL 存储层，再统一进行 C7 与 `PlatformIntegrationGate` 正式签发）**：保持当前所有正式 Gate 为 `not_executed`，转入工程面推进方案 A3。
 
-- **当前决议状态**：`pending_owner_decision`
-- **仓库所有者批示**：`（待仓库所有者审阅后填写）`
-- **独立审签人核验**：`（待独立 Gate 执行人复核）`
+- **当前决议状态**：`sequence_locked_g1a_g2a_pending_formal_gate_signoff`
+- **仓库所有者批示**：2026-12-15 授权按合理顺序推进，选定 **`G1-A + G2-A`**（严守 `Blueprint -> Contract -> Application` 顺序，全部正式 Gate 标志仍保持 `False` / `not_executed` 直至独立 Gate 权威正式签发）。
+- **独立审签人核验**：`（待独立 Gate 执行人复核 B1/B2/B3 审计卷宗后正式签发）`

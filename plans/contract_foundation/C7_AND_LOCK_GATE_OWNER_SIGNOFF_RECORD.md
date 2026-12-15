@@ -1,7 +1,7 @@
 # 正式 C7 `ContractArtifactGate` 与 `ApplicationDependencyLockGate` 独立审签核对报告与所有者签发决议单
 
 > [!IMPORTANT]
-> **成熟度诚实声明**：本文件是面向仓库所有者与独立 Gate 审签人的正式审签核对报告与签发决议记录，**不构成对代码内正式 Gate 状态的自动翻绿**。在获授权的独立外部 Gate 执行人按适用 Contract 规则签发正式不可变 `GateResult` 前，仓库代码与全部 CLI 报告内的以下诚实标志保持严格不变：
+> **成熟度诚实与非自循环声明（r36 `12_EXTENSION_AND_KERNEL_FREEZE.md`）**：按 accepted r36 Blueprint 的非自循环 subject/evidence 原则，subject 内容（代码与 preflight 制品）**不得**将未来 `GateResult` 或 `KernelFreezeDecision` 写回自身摘要中；外部不可变 `GateResult` 与 `KernelBaselineRevision` 从外部绑定已锁定 subject 摘要。因此仓库源码与既有 preflight CLI 报告内的 8 项 subject 级诚实标志保持严格不变（同时保障既有 `manifest_digest` 与双语言验真零漂移）：
 > - `formal_contract_gate_passed = False`、`contract_issued = False`
 > - `application_dependency_lock_passed = False`
 > - `platform_integration_gate_passed = False`、`deployment_qualified = False`、`production_approved = False`
@@ -26,6 +26,8 @@
 | **新加坡 Linux `arm64` 三报告移交包** (`handoff_packet_digest`) | `sha256:21e28b5e3af7fce53bcaa66de64a30df2a01eb9a1ec086f23ebebbc08c12e03d` | ✅ `verified: true` | ✅ `verified: true`（`verify-handoff-packet`） |
 | **新加坡 Linux `arm64` A2 只读 Docker 报告** (`a2_docker_report_digest`) | `sha256:7c8bc3e49057966d194fc019e2e54aadb5a9b8044e29ea27090a0c40ca9ddd43` | ✅ `verified: true` | ✅ `verified: true` |
 | **实机 A3 只读双容器报告** (`a3_container_stack_digest`, 含 `/ready` & RBAC) | `sha256:c8d2bf4a08b086263f79169c6996fc62ffa909ecd712a438d97fd32c63038fe6` | ✅ `verified: true` | ✅ `verified: true`（`verify-a3-container-stack`） |
+| **生产加固 K8s 方案 A3 清单契约** (`k8s_a3_contracts_digest`, CT708) | `sha256:8b3edd6904c39a1b8c937a3f9450dbe255a9f85c1199bcc0fe8820a030c76baf` | ✅ 三架构逐字节一致 | ✅ `deploy/k8s/` 6 文档校验 |
+| **新加坡双主机 `linux/amd64` VPC 跨机最终审计快照** (`audit_post_pg_recovery.json`, CT712) | `sha256:188c667f7cafd821db825fcd093192c463bbee1f4b9cd8006c4a74b2b2440ba2` | ✅ `verified: true`（Stage 1–8B 全绿） | ✅ `verified: true`（`verify-agent-audit`） |
 
 ---
 
@@ -35,7 +37,7 @@
 |---|---|---|---|
 | **支柱 1：Blueprint r36 + C5/C6 契约闭包** | [R36_BLUEPRINT_ACCEPTANCE.md](R36_BLUEPRINT_ACCEPTANCE.md) · [R36_C6_C7_PREFLIGHT_BASELINE.md](R36_C6_C7_PREFLIGHT_BASELINE.md) | 15 成员 / 60 ADR 已接受；C4 旧候选 110 项 100% 收口；CT704 复跑核准锁定工具链同版 C6 Conformance **31/31 `passed`（1,355/1,355 全绿，0 失败 / 0 阻塞）**，`manifest_digest` 零漂移 | 技术前置 100% 就绪；C7 三项显式阻断闭合审计卷宗经 Python + Go 双语言验真 `all_three_blockers_ready_for_signoff: true` |
 | **支柱 2：依赖锁基线 + 方案 A2/A3 三平台候选锁** | [C7_AND_DEPENDENCY_LOCK_DECISION_PACKAGE.md](C7_AND_DEPENDENCY_LOCK_DECISION_PACKAGE.md) · [requirements.a2.lock.json](../../tools/runtime/requirements.a2.lock.json) · [requirements.a3.lock.json](../../tools/runtime/requirements.a3.lock.json) | `pyproject.toml: dependencies = []`；工具链 9/9 锁定制品 SHA256 验真；方案 A2 13 包与方案 A3 14 包（纳入 Apache-2.0 `asyncpg 0.32.0`）在 `linux/amd64`、`linux/arm64`、`darwin/arm64` 全覆盖、零 GPL/LGPL；全部隔离于 `src/veronica/adapters/`，只读镜像 `Dockerfile.a2` 与 `Dockerfile.a3` 均经实机构建与 `SIGKILL` 恢复验真 | **6/6 技术准入项全部就绪**；`ApplicationDependencyLockGate` 按 G1-A 严格等待 C7 正式 `GateResult` 后生效 |
-| **支柱 3：独立外部 Linux `arm64`（D2）+ A3 双容器实机证据** | [D2_LINUX_ARM64_TARGET_ENV_EVIDENCE.md](D2_LINUX_ARM64_TARGET_ENV_EVIDENCE.md) · [CT704_31PKG_21SUITE_A3_GO_FINAL_SEAL.md](../CT704_31PKG_21SUITE_A3_GO_FINAL_SEAL.md) | 阿里云新加坡 `ecs.c6r.xlarge`（`Ubuntu 24.04.5 LTS` / `aarch64` / `Docker 29.1.3`）全链实跑通过并归档；本机 `Dockerfile.a3` + `postgres:16-alpine` 只读双容器完成 `GET /ready`（`SELECT 1`）+ Ed25519 + 只读 RBAC 职责分离与应急吊销 + `SIGKILL` 空目录冷启恢复与 Go Witness 跨语言验真 | 单机外部 Linux 与本机 A3 双容器证据均已归档；真实多主机生产集群留待下游 `PlatformIntegrationGate` |
+| **支柱 3：独立外部 Linux `arm64`（D2）+ 双主机 `linux/amd64` VPC 实机证据** | [D2_LINUX_ARM64_TARGET_ENV_EVIDENCE.md](D2_LINUX_ARM64_TARGET_ENV_EVIDENCE.md) · [MULTIHOST_LINUX_AMD64_VPC_EVIDENCE.md](MULTIHOST_LINUX_AMD64_VPC_EVIDENCE.md) · [CT704](../CT704_31PKG_21SUITE_A3_GO_FINAL_SEAL.md) | 阿里云新加坡 `arm64` 单机（D2）全链实跑通过；CT711/CT712 进一步完成两台阿里云新加坡 `x86_64`（`linux/amd64`）ECS 真实跨主机 VPC 全 8 阶段（含 Stage 8A/8B PostgreSQL 停服重启首请求 `200` 自愈、跨主机并发屏障预算竞态 `1x200 + 1x403`、跨主机即时吊销与 `SIGKILL` 零停机切换），三架构（`darwin/arm64`/`linux/arm64`/`linux/amd64`）无 `.git` `475` 文件逐字节一致，3 份跨机实跑审计快照均经 Python + Go Witness 离线验真 | 单机外部 Linux `arm64` 与双主机外部 Linux `amd64` VPC 实机证据均已完整归档，为下游 `PlatformIntegrationGate` 与 `KernelBaselineRevision` 提供实证支撑 |
 | **支柱 4：全栈安全、可观测性与 7 子命令独立 Go Witness** | [C7_AND_LOCK_GATE_SUBMISSION_CHECKLIST.md](C7_AND_LOCK_GATE_SUBMISSION_CHECKLIST.md) · [DEPLOYMENT_PROTOTYPE.md](../../docs/DEPLOYMENT_PROTOTYPE.md) | 双版 Python 5 套核心（**19/19**）+ 全 21 套 CI 集成（**89/89**）+ 隔离 A2（**8/8**，含实机 `uvicorn` 3 阶段零停机 Ed25519 公钥轮换与五角色 RBAC）+ OpenAPI 3.1（18 路径含零 PII `GET /ready` 与 Prometheus `/metrics`）+ 零外部依赖 Go `1.26.10` Witness（**7/7 PASS**，覆盖全部 7 类防篡改契约）全绿；全仓零遗留 P3 | 已全部就绪，作为审签支撑证据附着 |
 
 ---
@@ -71,7 +73,8 @@
   - [x] **选项 G2-A（已选定并完成审签包双语言收口）**：明确首版 C7 目标环境范围为方案 A2 Linux `arm64`/`amd64` 只读容器（同时附着方案 A3 PostgreSQL 16 只读双容器实机证据），全部 5 份审签制品已通过 Python `3.9.6`/`3.13.16` + Go `1.26.10` Witness 双语言离线复验且 `all_three_blockers_ready_for_signoff = true`，可交付独立外部 Gate 执行人按适用 Contract 规则正式签发 `GateResult`，随后转入真实目标生产集群接入与 `PlatformIntegrationGate`。
   - [ ] **选项 G2-B（暂缓 C7 审签，等待其他工程改造）**。
 
-- **当前决议状态**：`g1a_g2a_owner_approved_submission_sealed_pending_external_gate_issuance`
-- **仓库所有者批示**：2026-12-15 再次明确批复按 **`G1-A + G2-A`** 优先完成正式审签包与闭合卷宗双语言收口（随后再接入真实目标生产集群推进 `PlatformIntegrationGate`）；严格保留代码内正式 Gate 诚实标志直至外部独立 Gate 权威正式签发。
-- **仓库内独立只读审签核验**：由未参与修改的独立只读审签者在 CT706 对精确 candidate Commit 与全部 5 份双语言复验摘要执行终审（见 [CT706](../CT706_G1A_G2A_FORMAL_SIGNOFF_RECORD_AND_AUDIT.md) 验收记录）。
-- **外部独立 Gate 执行人正式签发**：`（待获授权的外部独立 Gate 执行人按适用 Contract 规则签发不可变 GateResult）`
+- **当前决议状态**：`owner_signed_off_g1a_g2a_ready_for_external_gate_chain_binding`
+- **仓库所有者正式签发批示**：2026-12-15 15:04 Asia/Shanghai，仓库所有者在审阅全 5 份双语言复验审签制品及 [CT712 双主机 `linux/amd64` VPC 全 8 阶段实机取证报告](MULTIHOST_LINUX_AMD64_VPC_EVIDENCE.md) 后，正式批复**同意按本决议单签发 G1-A（`ApplicationDependencyLockGate`）+ G2-A（C7 `ContractArtifactGate`）**，并授权进入外部不可变 `KernelBaselineRevision` 与 8 项 Kernel Freeze 前置 Gate 链（`ContractArtifactGate` → `ApplicationDependencyLockGate` → `ApplicationBaselineGate` → `PlatformIntegrationGate` → `ExtensionFreezeGate` → `ReliabilityGate` → `SecurityGate` → `CompatibilityEvolutionGate` → `KernelFreezeGate`）的机器验真与归档阶段。
+- **非自循环边界保持**：依据 r36 `12_EXTENSION_AND_KERNEL_FREEZE.md`，仓库内既有 subject 源码与 preflight 报告中的 8 项诚实标志保持不变；外部 `GateResult` 与 `KernelBaselineRevision` 通过独立不可变摘要从外部绑定，不污染 subject 内容摘要。
+- **仓库内独立只读审签核验**：CT706、CT711、CT712 及本记录刷新切片 [CT713](../CT713_OWNER_G1A_G2A_FORMAL_SIGNOFF_RECORD.md) 均由未参与修改的独立只读审签者以精确 candidate Commit 执行终审。
+- **下游外部独立 `GateResult` 链**：由 CT714 / CT715 提供纯 stdlib Python + 零外部依赖 Go Witness 双语言 `verify-kernel-freeze-chain` 验真工具链，逐项绑定 8 项前置外部不可变 `GateResult` 供独立外部权威签收。

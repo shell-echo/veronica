@@ -4,7 +4,7 @@
 
 **总目标进行中**。交付可复现构建、可运行、可部署、可验收的 Veronica 平台。
 当前里程碑为 accepted r36 的全域 C2 原子追溯和 C3 强制机器关系。
-最近更新：2026-12-15 10:18 Asia/Shanghai。已完成 [CT693](plans/CT693_A3_TRIPLATFORM_LOCK_DOCKERFILE_AND_LIVE_COMPOSE_VERIFY.md) 验收并按授权合入 `main`（承接已合入 `main` `3839d674` 的 CT692：交付方案 A3 三平台 14 包 SHA256 候选锁 `tools/runtime/requirements.a3.lock.json` 与只读非 root 镜像 `Dockerfile.a3` 并接入双版 CI，实机跑通 `veronica-a3` + `postgres:16-alpine` 双容器 Ed25519/`SIGKILL` 空目录冷启与 Go Witness 跨语言验真全绿，独立首审 **`0/0/0`**，全仓零遗留 P3）。方案 A3 端到端容器化闭环（CT690–CT693）已完整封板。
+最近更新：2026-12-15 10:25 Asia/Shanghai。已完成 [CT694](plans/CT694_VERIFY_A3_CONTAINER_STACK_CLI.md) 验收并按授权合入 `main`（承接已合入 `main` `6c4a75cd` 的 CT693：交付零宿主机第三方依赖的一键式 `veronica verify-a3-container-stack` CLI 与 `veronica-ap00-a3-container-stack-v1` 防篡改报告，双版 `test_container_verifier` **4/4 OK** + 裸宿主机 Apple CPython `3.9.6` 一键实跑双容器 Ed25519/`SIGKILL` 恢复全绿，独立终审 **`0/0/0`**，全仓零遗留 P3）。方案 A3 存储隔离、运行时接入、三平台 SHA256 锁、只读容器镜像与一键验真 CLI（CT690–CT694）已全部封板。
 状态以各切片的提交与验收为准，分支推送后可在 GitHub 查看。每次切片验收时同步本表和下方切片入口。
 
 | 状态 | 阶段或交付物 | 已有证据 | 下一验收点 |
@@ -12,7 +12,7 @@
 | 已完成 | Blueprint r36 | 完整包含 15 个规范成员、60 项有效 ADR，接受记录已核定。 | 以该 [accepted 输入](plans/contract_foundation/R36_BLUEPRINT_ACCEPTANCE.md) 锁定下游组合。 |
 | 已完成 | C1 Contract 输入选择 | 声明面、r36 输入和 110 项候选处置已核定。 | 将候选按适用语义推进到实现、归并和发行。[声明面](plans/contract_foundation/CONTRACT_DECLARATION.md) · [候选处置](plans/contract_foundation/CANDIDATE_DISPOSITION.md) |
 | 已完成 | 原父登记 | 8,600/8,600 原父已有处置及 C3 矩阵行。69 个原矩阵切片已接受。原父仍为 `open`，原案例为 `not_executed`。 | 按每行实际覆盖等级推进补证和验收。[原子追溯基线](plans/contract_foundation/ATOMIC_TRACE.md) |
-| 已完成 | 最近验收切片 | CT693（已按授权合入 `main`，承接 CT692）交付纳入 Apache-2.0 `asyncpg 0.32.0` 的三平台 14 包 SHA256 候选锁 `tools/runtime/requirements.a3.lock.json` 与只读非 root 镜像 `Dockerfile.a3` 并接入双版 CI，实机跑通 `veronica-a3` + `postgres:16-alpine` 双容器 Ed25519/`SIGKILL` 空目录冷启与 Go Witness 跨语言验真全绿，独立首审 **`0/0/0`**（全仓零遗留 P3）。 | 规划并确认下一步（CT694：将 `Dockerfile.a3` + `postgres:16-alpine` 双容器验真工具化为 `veronica verify-a3-container-stack` CLI 并产出防篡改报告，或推进正式 C7 / 依赖锁签发）。[CT693](plans/CT693_A3_TRIPLATFORM_LOCK_DOCKERFILE_AND_LIVE_COMPOSE_VERIFY.md) · [A3 候选锁](tools/runtime/requirements.a3.lock.json) |
+| 已完成 | 最近验收切片 | CT694（已按授权合入 `main`，承接 CT693）交付零宿主机第三方依赖的一键式 `veronica verify-a3-container-stack` CLI 与 `veronica-ap00-a3-container-stack-v1` 防篡改报告，双版 **4/4 OK** + 裸宿主机一键实跑双容器 Ed25519/`SIGKILL` 恢复全绿，独立终审 **`0/0/0`**（全仓零遗留 P3）。 | 规划并确认下一阶段（CT695：将 `veronica-ap00-a3-container-stack-v1` 离线防篡改验真接入 Go `1.26.10` Witness 与 `veronica build-gate-submission` 审签提交包可选绑定，或由仓库所有者在正式目标环境签发 G1-A/G2-A）。[CT694](plans/CT694_VERIFY_A3_CONTAINER_STACK_CLI.md) · [容器验真器](src/veronica/container_verifier.py) |
 | 已完成 | 独立审查问题修复（P1/P2 归零） | CT564–CT568 全部验收并推送（关闭 F-03、F-04、F-05 全量、F-06、F-08、F-09、F-10、F-11；原 F-01/F-02/F-07 实证为刻意契约；F-12 结构重构债记入 C4 归并跟踪）。 | 保持回归基线稳定，正式推进新切片 CT569（BP04 受保护发布与 BP02 消费）。 |
 | 正在做 | C2 全域原子追溯 | CT576 已完成 15 成员 8,113 非空行 / 60 ADR 全量机器双向复算、125 条差集清零（0 未路由）与 5 项 R1→R2 传递影响核验。 | 保留 8,600 原父 `open` 口径，待 G7/G8 剩余边与 C4/C5 契约闭包收敛后共同关闭 U2。[C2 全域收口报告](plans/contract_foundation/R36_C2_FULL_DOMAIN_CLOSEOUT_AUDIT.md) |
 | 正在做 | C3 强制机器关系 | 已完成 CT569（BP04 发布与 BP02 消费）及阶段 A 全部 5 片：CT571（F01 执行生命周期）、CT572（F04 技术用量/Budget/Settlement）、CT573（F07 资源清理）、CT574（BP03 两级 Grant）、CT575（Artifact 扫描与资格）；首个业务闭环 4 项高危 C3 空白（G1/G3/G5/G6）已全部关闭。 | 进入阶段 B（C2 全域双向收口、G7/G8 剩余边）与阶段 C（C4 统一 Python 基线、共享 SQLite 层与 110 候选归并）。[来源接口](plans/contract_foundation/SOURCE_INPUTS.md) |

@@ -44,7 +44,7 @@
 
 ## 5. 状态 / 阶段
 
-- 当前状态：`in_progress`
+- 当前状态：`accepted`
 - 所属阶段：AP00 / 方案 A3 多主机 PostgreSQL 故障恢复加固（非正式 Gate 声明）
 
 ## 6. 验证计划
@@ -61,4 +61,7 @@
 
 ## 8. 偏差与剩余风险
 
-- 待验证与独立审查完成后登记。
+- **验证结论**：
+  - 双版 Python（Apple CPython `3.9.6` 与 `mise` Python `3.13.16`）执行 `tests/integration/test_postgres_store_adapter.py` + `tests/integration/test_governed_agent_runner.py` 均为 **15/15（11 OK, 4 skipped）**；`git diff --check` 无告警，`src/veronica/` 零测试库导入与零新增外部依赖。
+  - 独立只读审查首轮发现 2 项 P2 与 1 项 P3（排除 `PermissionError` 等非网络 `OSError` 子类、Python 3.9 `socket.timeout` 纳入 `_TIMEOUT_ERRORS`、补齐分类矩阵与锁内半开断连测试），修正后二轮独立复审通过 **`P1=0, P2=0, P3=0`**。
+- **剩余风险**：真实跨主机 VPC PostgreSQL 停服恢复后的首请求 `200` 自愈将在随后的阿里云新加坡双主机 `linux/amd64` 实机 8 阶段联调（CT712）中实证闭环；本切片不构成正式 `PlatformIntegrationGate` / `ProductionApproval` 声明。

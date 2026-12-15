@@ -1312,7 +1312,7 @@ def verify_a3_multi_replica_stack(
             'mode': 'contracts_only',
             'verified': True,
             'contracts_verified': True,
-            'replicas_verified': 2,
+            'replicas_configured': k8s_contracts['replicas_configured'],
             'a3_container_contracts_digest': a3_contracts['a3_container_stack_digest'],
             'k8s_a3_contracts_digest': k8s_contracts['k8s_a3_contracts_digest'],
             'maturity': _honest_maturity(),
@@ -1506,6 +1506,9 @@ def verify_a3_multi_replica_stack(
                 "    ra, rb = fa.result(), fb.result()\n"
                 "statuses = sorted([ra.status_code, rb.status_code])\n"
                 "assert statuses == [200, 403], (ra.status_code, ra.text, rb.status_code, rb.text)\n"
+                "winner, loser = (ra, rb) if ra.status_code == 200 else (rb, ra)\n"
+                "assert winner.json().get('status') == 'completed', winner.text\n"
+                "assert loser.json().get('error') == 'agent-budget-exceeded', loser.text\n"
                 "rg2 = req(base_a, 'POST', '/v1/tenants/tenant-mr/agent/grants', 'tenant-mr', 'principal-admin', {'grant_id': 'g-mr-rev', 'principal_id': 'principal-agent', 'allowed_models': ['gpt-4o-mini'], 'budget_token_limit': 120, 'max_tokens_per_call': 40})\n"
                 "assert rg2.status_code == 200, rg2.text\n"
                 "rt_b = req(base_b, 'POST', '/v1/tenants/tenant-mr/agent/turns', 'tenant-mr', 'principal-agent', {'grant_id': 'g-mr-rev', 'work_order_id': 'wo-mr-rev', 'model': 'gpt-4o-mini', 'messages': [{'role': 'user', 'content': 'cross replica turn'}], 'max_tokens': 20})\n"
@@ -1513,12 +1516,12 @@ def verify_a3_multi_replica_stack(
                 "rrev = req(base_b, 'POST', '/v1/tenants/tenant-mr/agent/grants/g-mr-rev/revoke', 'tenant-mr', 'principal-admin', {})\n"
                 "assert rrev.status_code == 200 and rrev.json()['state'] == 'revoked', rrev.text\n"
                 "rblk = req(base_a, 'POST', '/v1/tenants/tenant-mr/agent/turns', 'tenant-mr', 'principal-agent', {'grant_id': 'g-mr-rev', 'work_order_id': 'wo-mr-rev2', 'model': 'gpt-4o-mini', 'messages': [{'role': 'user', 'content': 'must block'}], 'max_tokens': 10})\n"
-                "assert rblk.status_code == 403, (rblk.status_code, rblk.text)\n"
+                "assert rblk.status_code == 403 and rblk.json().get('error') == 'agent-grant-revoked', (rblk.status_code, rblk.text)\n"
                 "sa = req(base_a, 'GET', '/v1/tenants/tenant-mr/agent/audit', 'tenant-mr', 'principal-audit')\n"
                 "sb = req(base_b, 'GET', '/v1/tenants/tenant-mr/agent/audit', 'tenant-mr', 'principal-audit')\n"
                 "assert sa.status_code == 200 and sb.status_code == 200\n"
                 "ja, jb = sa.json(), sb.json()\n"
-                "assert ja['agent_audit_snapshot_digest'] == jb['agent_audit_snapshot_digest'], (ja, jb)\n"
+                "assert ja == jb, (ja, jb)\n"
                 "print(json.dumps(ja, sort_keys=True))\n"
             )
             p1_res = _run_docker(

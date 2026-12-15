@@ -1,5 +1,8 @@
 # 实施切片计划索引
 
+[CT712 阿里云新加坡双主机 `linux/amd64` VPC 跨机方案 A3 全 8 阶段实机取证与 Python/Go 双语言复验归档](CT712_MULTIHOST_LINUX_AMD64_VPC_EVIDENCE.md)
+`accepted`（阶段 AP00/`PlatformIntegrationGate` 跨主机 `linux/amd64` 实机取证→归档两台阿里云新加坡 `x86_64` 云主机 VPC 全 8 阶段（含 Stage 8A/8B CT711 PostgreSQL 故障自愈实证）、三架构无 `.git` 可复现一致性（`475` 文件）与 3 份实机审计快照 Python `3.9.6`/`3.13.16` + Go `1.26.10` Witness 离线复验全绿结论，零凭据、独立首审 **`0/0/0`**，全仓零遗留 P3，非正式 Gate 签发声明）。
+
 [CT711 方案 A3 `PostgresAgentStoreBundle` PostgreSQL 重启/断连透明自愈重连](CT711_POSTGRES_AUTO_RECONNECT_ON_FAILOVER.md)
 `accepted`（阶段 AP00/方案 A3 多主机故障恢复加固→修复真实新加坡双主机 Stage 8 暴露的陈旧 `asyncpg` 连接未检测 `is_closed()` 及建连失败误置 `_closed=True` 缺陷，实现锁外透明 1 次重连自愈、锁内 fail-closed 保护与 Python 3.9/3.13 一致超时/非网络 `OSError` 分类，双版 15 项回归全绿，独立终审 **`0/0/0`**，全仓零遗留 P3，非正式 Gate 声明）。
 

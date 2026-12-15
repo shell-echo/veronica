@@ -615,6 +615,21 @@ def main(argv=None) -> int:
     p_mcp.add_argument('--modules-root', type=Path, default=None, help='Optional override for B08 governed modules directory')
     p_mcp.add_argument('--admit', action='append', default=[], help='Optional B08 module directory name to admit on startup (repeatable)')
 
+    p_demo_wb = sub.add_parser(
+        'demo-workbench',
+        help='Initialize sandboxed demo workspace, admit B08 modules, issue starter BP03 grant, and serve /ui Workbench + OpenAI/MCP gateways',
+    )
+    p_demo_wb.add_argument('--work-dir', type=Path, required=True, help='Non-symlink directory outside system roots for demo data & sandbox')
+    p_demo_wb.add_argument('--host', default='127.0.0.1', help='Bind host (default loopback 127.0.0.1)')
+    p_demo_wb.add_argument('--port', type=int, default=8080, help='Bind port (1..65535)')
+    p_demo_wb.add_argument('--tenant-id', default='tenant-demo')
+    p_demo_wb.add_argument('--principal-id', default='principal-demo')
+    p_demo_wb.add_argument('--grant-id', default='grant-ui-1')
+    p_demo_wb.add_argument('--budget', type=int, default=2000)
+    p_demo_wb.add_argument('--max-tokens', type=int, default=512)
+    p_demo_wb.add_argument('--models', default='gpt-4o-mini,deepseek-chat', help='Comma-separated allowed models for starter grant')
+    p_demo_wb.add_argument('--print-config-only', action='store_true', help='Initialize workspace, print JSON endpoints/config, and exit 0 without starting HTTP server')
+
     args = parser.parse_args(argv)
     if args.command == 'demo-first-loop':
         runtime = FirstLoopPlatformRuntime(args.data_dir)
@@ -1239,6 +1254,136 @@ def main(argv=None) -> int:
             return 0
         finally:
             rt.close()
+
+    if args.command == 'demo-workbench':
+        import os
+        import re
+
+        host = str(args.host or '').strip()
+        if not host or any(c.isspace() or ord(c) < 32 for c in host) or ':' in host or not re.fullmatch(r'[A-Za-z0-9.-]+', host):
+            raise ValueError('demo-workbench-invalid-host')
+        if args.port < 1 or args.port > 65535:
+            raise ValueError('demo-workbench-invalid-port')
+        work_dir: Path = args.work_dir
+        if work_dir.is_symlink():
+            raise PermissionError('demo-workbench-work-dir-symlink-rejected')
+        if '..' in work_dir.parts:
+            raise PermissionError('demo-workbench-work-dir-invalid')
+        resolved_candidate = work_dir.resolve(strict=False)
+        forbidden_roots = {
+            '/', '/etc', '/private/etc', '/var', '/private/var', '/usr',
+            '/bin', '/sbin', '/lib', '/lib64', '/proc', '/sys', '/dev',
+            '/private', '/System', '/Library', '/Users', '/home', '/root',
+        }
+        try:
+            forbidden_roots.add(str(Path.home().resolve()))
+        except Exception:
+            pass
+        if resolved_candidate == resolved_candidate.parent or str(resolved_candidate) in forbidden_roots:
+            raise PermissionError('demo-workbench-work-dir-too-broad')
+        if work_dir.exists() and not work_dir.is_dir():
+            raise ValueError('demo-workbench-work-dir-not-directory')
+        work_dir.mkdir(parents=True, exist_ok=True)
+        resolved_work = work_dir.resolve(strict=True)
+
+        data_dir = resolved_work / 'data'
+        sandbox_dir = resolved_work / 'sandbox'
+        if data_dir.is_symlink() or sandbox_dir.is_symlink():
+            raise PermissionError('demo-workbench-work-dir-symlink-rejected')
+        if (data_dir.exists() and not data_dir.is_dir()) or (sandbox_dir.exists() and not sandbox_dir.is_dir()):
+            raise ValueError('demo-workbench-work-dir-not-directory')
+        data_dir.mkdir(parents=True, exist_ok=True)
+        sandbox_dir.mkdir(parents=True, exist_ok=True)
+        sample_file = sandbox_dir / 'README_SANDBOX.txt'
+        if sample_file.is_symlink():
+            raise PermissionError('demo-workbench-work-dir-symlink-rejected')
+        try:
+            fd = os.open(
+                str(sample_file),
+                os.O_WRONLY | os.O_CREAT | os.O_EXCL | getattr(os, 'O_NOFOLLOW', 0),
+                0o644,
+            )
+            try:
+                os.write(
+                    fd,
+                    (
+                        'Veronica Governed Workbench Sandbox\n'
+                        'Safe read-only workspace for workspace_search_module (VERONICA_WORKSPACE_SEARCH_ROOT).\n'
+                    ).encode('utf-8'),
+                )
+            finally:
+                os.close(fd)
+        except FileExistsError:
+            if sample_file.is_symlink():
+                raise PermissionError('demo-workbench-work-dir-symlink-rejected')
+            if not sample_file.is_file():
+                raise ValueError('demo-workbench-sandbox-file-invalid')
+        if not os.environ.get('VERONICA_WORKSPACE_SEARCH_ROOT', '').strip():
+            os.environ['VERONICA_WORKSPACE_SEARCH_ROOT'] = str(sandbox_dir)
+
+        starter_modules = ('echo_governed_module', 'workspace_search_module', 'json_policy_eval_module')
+        models = [m.strip() for m in str(args.models).split(',') if m.strip()]
+        if not models:
+            raise ValueError('demo-workbench-invalid-models')
+
+        rt = MultiTenantPlatformRuntime(data_dir)
+        try:
+            existing_mods = rt.list_modules(args.tenant_id, args.principal_id, args.tenant_id)
+            state_by_dir = {m['module_dir']: m['state'] for m in existing_mods.get('modules', [])}
+            for mod_name in starter_modules:
+                cur_state = state_by_dir.get(mod_name)
+                if cur_state == 'active':
+                    continue
+                if cur_state in ('deprecated', 'revoked'):
+                    raise PermissionError(f'module-cannot-readmit-{cur_state}:{mod_name}')
+                rt.admit_module(args.tenant_id, args.principal_id, args.tenant_id, mod_name)
+
+            existing_grants = rt.list_agent_grants(args.tenant_id, args.principal_id, args.tenant_id)
+            grant_states = {g['grant_id']: g['state'] for g in existing_grants.get('grants', [])}
+            cur_grant_state = grant_states.get(args.grant_id)
+            if cur_grant_state not in (None, 'active'):
+                raise PermissionError(f'demo-workbench-grant-not-active:{args.grant_id}:{cur_grant_state}')
+            if cur_grant_state is None:
+                rt.issue_agent_grant(
+                    args.tenant_id,
+                    args.principal_id,
+                    args.tenant_id,
+                    {
+                        'grant_id': args.grant_id,
+                        'allowed_models': models,
+                        'budget_token_limit': args.budget,
+                        'max_tokens_per_call': args.max_tokens,
+                    },
+                )
+            health_info = rt.health()
+        finally:
+            rt.close()
+
+        origin = f'http://{host}:{args.port}'
+        summary = {
+            'format': 'veronica-demo-workbench-config-v1',
+            'workbench_url': f'{origin}/ui',
+            'openai_base_url': f'{origin}/v1/tenants/{args.tenant_id}/openai/v1',
+            'mcp_http_url': f'{origin}/v1/tenants/{args.tenant_id}/mcp',
+            'mcp_stdio_command': [
+                sys.executable, '-B', '-m', 'veronica.cli', 'serve-mcp',
+                '--data-dir', str(data_dir),
+                '--tenant-id', args.tenant_id,
+                '--principal-id', args.principal_id,
+            ],
+            'data_dir': str(data_dir),
+            'sandbox_root': os.environ['VERONICA_WORKSPACE_SEARCH_ROOT'],
+            'tenant_id': args.tenant_id,
+            'principal_id': args.principal_id,
+            'grant_id': args.grant_id,
+            'admitted_modules': list(starter_modules),
+            'maturity': health_info['maturity'],
+        }
+        print(json.dumps(summary, indent=2, sort_keys=True, ensure_ascii=False), flush=True)
+        if args.print_config_only:
+            return 0
+        serve_multitenant_http(data_dir, host=host, port=args.port)
+        return 0
 
     return 2
 

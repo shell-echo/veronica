@@ -350,6 +350,29 @@ _WORKBENCH_HTML = """<!DOCTYPE html>
       <div class="row-meta" id="witnessCmdLine">Offline Go Witness: cd tools/witness_go &amp;&amp; go run . verify-agent-audit /path/to/agent_audit.json</div>
       <pre class="out" id="auditOutput">Click "Export Agent Audit" or "Export Module Audit" to fetch a tamper-evident snapshot.</pre>
     </section>
+
+    <!-- Panel 6: External Ecosystem Connect (OpenAI SDK & MCP, zero plaintext secrets) -->
+    <section class="card span-12" aria-label="External Ecosystem Connect">
+      <div class="card-head">
+        <h2>Connect External Clients (OpenAI SDK &amp; MCP JSON-RPC 2.0)</h2>
+        <div class="actions">
+          <button class="small" id="probeOpenAiBtn" type="button">Probe OpenAI /v1/models</button>
+          <button class="small" id="probeMcpBtn" type="button">Probe MCP tools/list</button>
+        </div>
+      </div>
+      <div class="row-meta">Read-only snippets derived from current origin &amp; caller IDs (no HMAC/Ed25519 secrets are ever rendered or stored).</div>
+      <div class="inline-form">
+        <div class="field">
+          <label>OpenAI-Compatible Gateway Snippet (Python SDK)</label>
+          <pre class="out" id="openAiConnectSnippet"></pre>
+        </div>
+        <div class="field">
+          <label>MCP Client Config (stdio + HTTP JSON-RPC 2.0)</label>
+          <pre class="out" id="mcpConnectSnippet"></pre>
+        </div>
+      </div>
+      <pre class="out" id="ecoProbeOutput">Click "Probe OpenAI /v1/models" or "Probe MCP tools/list" to test live ecosystem gateway endpoints.</pre>
+    </section>
   </main>
 
   <div id="toast" role="status" aria-live="polite"></div>
@@ -733,6 +756,7 @@ _WORKBENCH_HTML = """<!DOCTYPE html>
       }
 
       async function refreshAll() {
+        renderConnectSnippets();
         await loadHealthAndReady();
         var steps = [loadRbacAndModules, loadGrants, loadSessions, loadActiveSession];
         for (var i = 0; i < steps.length; i++) {
@@ -769,6 +793,7 @@ _WORKBENCH_HTML = """<!DOCTYPE html>
         if (r.ok) {
           toast('Grant ' + payload.grant_id + ' issued');
           $('sessionGrantInput').value = payload.grant_id;
+          renderConnectSnippets();
           await loadGrants();
         } else {
           toast('Issue grant failed (' + r.status + '): ' + JSON.stringify(r.data), true);
@@ -900,6 +925,75 @@ _WORKBENCH_HTML = """<!DOCTYPE html>
         setTimeout(function () { URL.revokeObjectURL(url); }, 1000);
       });
 
+      function renderConnectSnippets() {
+        var ids = callerIds();
+        var tenant = ids.tenant || 'tenant-demo';
+        var principal = ids.principal || 'principal-demo';
+        var t = encodeURIComponent(tenant);
+        var grantId = ($('grantIdInput').value || '').trim() || 'grant-ui-1';
+        var origin = window.location.origin;
+        var openAiBase = origin + '/v1/tenants/' + t + '/openai/v1';
+        var mcpHttp = origin + '/v1/tenants/' + t + '/mcp';
+        $('openAiConnectSnippet').textContent =
+          '# OpenAI-compatible governed gateway (BP03 budget + RBAC + 3-store audit)\\n' +
+          'base_url = ' + JSON.stringify(openAiBase) + '\\n' +
+          'api_key  = ' + JSON.stringify(grantId) + '  # BP03 grant_id via Authorization: Bearer\\n' +
+          'default_headers = {\\n' +
+          '  "X-Veronica-Tenant-Id": ' + JSON.stringify(tenant) + ',\\n' +
+          '  "X-Veronica-Principal-Id": ' + JSON.stringify(principal) + '\\n' +
+          '  # Add HMAC/Ed25519 signature headers when server auth is enabled\\n' +
+          '}';
+        var mcpCfg = {
+          mcpServers: {
+            'veronica-governed-stdio': {
+              command: 'python3',
+              args: [
+                '-B', '-m', 'veronica.cli', 'serve-mcp',
+                '--data-dir', '/path/to/veronica-data',
+                '--tenant-id', tenant,
+                '--principal-id', principal,
+                '--admit', 'workspace_search_module',
+                '--admit', 'json_policy_eval_module'
+              ],
+              env: {
+                PYTHONPATH: 'src',
+                VERONICA_WORKSPACE_SEARCH_ROOT: '/path/to/safe-sandbox'
+              }
+            },
+            'veronica-governed-http': {
+              url: mcpHttp,
+              headers: {
+                'X-Veronica-Tenant-Id': tenant,
+                'X-Veronica-Principal-Id': principal
+              }
+            }
+          }
+        };
+        $('mcpConnectSnippet').textContent = JSON.stringify(mcpCfg, null, 2);
+      }
+
+      $('probeOpenAiBtn').addEventListener('click', safeAction(async function () {
+        var ids = callerIds();
+        var t = encodeURIComponent(ids.tenant);
+        var r = await apiCall('GET', '/v1/tenants/' + t + '/openai/v1/models', null, true);
+        $('ecoProbeOutput').textContent = 'HTTP ' + r.status + '\\n' + JSON.stringify(r.data, null, 2);
+        toast('OpenAI /v1/models -> HTTP ' + r.status, !r.ok);
+      }));
+
+      $('probeMcpBtn').addEventListener('click', safeAction(async function () {
+        var ids = callerIds();
+        var t = encodeURIComponent(ids.tenant);
+        var r = await apiCall('POST', '/v1/tenants/' + t + '/mcp', { jsonrpc: '2.0', id: 'ui-probe', method: 'tools/list' }, true);
+        $('ecoProbeOutput').textContent = 'HTTP ' + r.status + '\\n' + JSON.stringify(r.data, null, 2);
+        toast('MCP tools/list -> HTTP ' + r.status, !r.ok);
+      }));
+
+      ['tenantInput', 'principalInput', 'grantIdInput'].forEach(function (id) {
+        $(id).addEventListener('input', renderConnectSnippets);
+        $(id).addEventListener('change', renderConnectSnippets);
+      });
+
+      renderConnectSnippets();
       refreshAll();
     })();
   </script>

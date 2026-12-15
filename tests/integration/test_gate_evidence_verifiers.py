@@ -14,6 +14,8 @@ import unittest
 from veronica.gate_evidence_verifiers import (
     GATE_EVIDENCE_FORMAT,
     _build_evidence_bundle,
+    _verify_go_mod_zero_dependencies,
+    run_compatibility_gate_evidence,
     run_reliability_gate_evidence,
     run_security_gate_evidence,
     verify_gate_evidence_bundle,
@@ -326,6 +328,116 @@ class TestGateEvidenceVerifiers(unittest.TestCase):
             )
             self.assertNotEqual(p_x.returncode, 0)
             self.assertIn('gate-evidence-gate-name-mismatch', p_x.stderr)
+
+    def test_compatibility_gate_live_evidence_determinism_and_cli_roundtrip(self) -> None:
+        b1 = run_compatibility_gate_evidence(REPO_ROOT)
+        b2 = run_compatibility_gate_evidence(REPO_ROOT)
+
+        self.assertEqual(b1['format'], GATE_EVIDENCE_FORMAT)
+        self.assertEqual(b1['gate_name'], 'CompatibilityEvolutionGate')
+        self.assertEqual(b1['subject_branch'], 'KernelBaselineRevision')
+        self.assertEqual(b1['check_count'], 8)
+        self.assertEqual(b1['passed_count'], 8, msg=json.dumps(b1['checks'], indent=2))
+        self.assertEqual(b1['failed_count'], 0)
+        self.assertTrue(b1['all_checks_passed'])
+        self.assertTrue(b1['prototype_only'])
+        self.assertFalse(b1['formal_gate_passed'])
+        self.assertEqual([c['check_id'] for c in b1['checks']], [f'CMP-{i:02d}' for i in range(1, 9)])
+        self.assertEqual(b1['evidence_digest'], b2['evidence_digest'])
+
+        ver = verify_gate_evidence_bundle(b1, expected_gate_name='CompatibilityEvolutionGate')
+        self.assertTrue(ver['verified'])
+        self.assertEqual(ver['evidence_digest'], b1['evidence_digest'])
+        with self.assertRaisesRegex(ValueError, 'gate-evidence-gate-name-mismatch'):
+            verify_gate_evidence_bundle(b1, expected_gate_name='SecurityGate')
+
+        # Ambient VERONICA_* pollution must not affect CompatibilityEvolutionGate determinism
+        polluted_cmp = {
+            'VERONICA_LLM_BASE_URL': 'http://127.0.0.1:1/unreachable',
+            'VERONICA_AGENT_POSTGRES_DSN': 'postgresql://u:p@127.0.0.1:1/db',
+            'VERONICA_RBAC_POLICY_FILE': '/nonexistent/rbac.json',
+        }
+        saved_cmp = {k: os.environ.get(k) for k in polluted_cmp}
+        try:
+            for k, v in polluted_cmp.items():
+                os.environ[k] = v
+            b_env = run_compatibility_gate_evidence(REPO_ROOT)
+            self.assertEqual(b_env['evidence_digest'], b1['evidence_digest'])
+            for k, v in polluted_cmp.items():
+                self.assertEqual(os.environ.get(k), v)
+        finally:
+            for k, prev in saved_cmp.items():
+                if prev is None:
+                    os.environ.pop(k, None)
+                else:
+                    os.environ[k] = prev
+
+        env = dict(os.environ)
+        env['PYTHONPATH'] = f"{REPO_ROOT / 'src'}:{REPO_ROOT / 'spec' / 'contract' / 'source_inputs'}"
+        with TemporaryDirectory() as tmp:
+            out_path = Path(tmp) / 'compatibility_gate_evidence.json'
+            p_run = subprocess.run(
+                [sys.executable, '-B', '-m', 'veronica.cli', 'verify-compatibility-gate', '--output', str(out_path)],
+                capture_output=True, text=True, env=env, timeout=45, check=False,
+            )
+            self.assertEqual(p_run.returncode, 0, msg=p_run.stderr)
+            doc = json.loads(p_run.stdout)
+            self.assertEqual(doc['evidence_digest'], b1['evidence_digest'])
+
+            p_ver = subprocess.run(
+                [sys.executable, '-B', '-m', 'veronica.cli', 'verify-compatibility-gate', '--verify-file', str(out_path)],
+                capture_output=True, text=True, env=env, timeout=20, check=False,
+            )
+            self.assertEqual(p_ver.returncode, 0, msg=p_ver.stderr)
+            self.assertEqual(json.loads(p_ver.stdout)['evidence_digest'], doc['evidence_digest'])
+
+            # Cross-gate substitution rejected by verify-compatibility-gate --verify-file
+            rel_path = Path(tmp) / 'rel_evidence.json'
+            rel_doc = _build_evidence_bundle(
+                'ReliabilityGate',
+                doc['kernel_baseline_digest'],
+                [{'check_id': 'REL-01', 'domain': 'concurrency', 'passed': True, 'detail': 'ok'}],
+            )
+            rel_path.write_text(json.dumps(rel_doc), encoding='utf-8')
+            p_x = subprocess.run(
+                [sys.executable, '-B', '-m', 'veronica.cli', 'verify-compatibility-gate', '--verify-file', str(rel_path)],
+                capture_output=True, text=True, env=env, timeout=20, check=False,
+            )
+            self.assertNotEqual(p_x.returncode, 0)
+            self.assertIn('gate-evidence-gate-name-mismatch', p_x.stderr)
+
+            # Negative tests for strict allowlist _verify_go_mod_zero_dependencies
+            good_dir = Path(tmp) / 'gomod_ok'
+            good_dir.mkdir()
+            good_mod = good_dir / 'go.mod'
+            good_mod.write_text('module example.com/w\n\ngo 1.26.10\n', encoding='utf-8')
+            _verify_go_mod_zero_dependencies(good_mod)
+
+            bad_cases = [
+                ('require', 'module example.com/w\ngo 1.26.10\nrequire example.com/dep v1.0.0\n', 'go-mod-disallowed-directive:require'),
+                ('replace', 'module example.com/w\ngo 1.26.10\nreplace example.com/a => ./a\n', 'go-mod-disallowed-directive:replace'),
+                ('tool', 'module example.com/w\ngo 1.26.10\ntool example.com/cmd\n', 'go-mod-disallowed-directive:tool'),
+                ('bom', '\ufeffmodule example.com/w\ngo 1.26.10\n', 'go-mod-utf8-bom-rejected'),
+                ('empty', '', 'go-mod-missing-module-or-go-directive'),
+            ]
+            for label, content, err_pat in bad_cases:
+                case_dir = Path(tmp) / f'gomod_{label}'
+                case_dir.mkdir()
+                m = case_dir / 'go.mod'
+                m.write_text(content, encoding='utf-8')
+                with self.assertRaisesRegex(ValueError, err_pat):
+                    _verify_go_mod_zero_dependencies(m)
+
+            sym_dir = Path(tmp) / 'gomod_sym'
+            sym_dir.mkdir()
+            sym_mod = sym_dir / 'go.mod'
+            sym_mod.symlink_to(good_mod)
+            with self.assertRaisesRegex(ValueError, 'go-mod-symlink-rejected'):
+                _verify_go_mod_zero_dependencies(sym_mod)
+
+            (good_dir / 'go.sum').write_text('', encoding='utf-8')
+            with self.assertRaisesRegex(ValueError, 'go-sum-forbidden-for-zero-dep-module'):
+                _verify_go_mod_zero_dependencies(good_mod)
 
 
 if __name__ == '__main__':

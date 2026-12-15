@@ -1395,27 +1395,27 @@ def main(argv=None) -> int:
 
     if args.command == 'verify-security-gate':
         from veronica.gate_evidence_verifiers import (
+            load_gate_evidence_file,
             run_security_gate_evidence,
+            validate_gate_evidence_output_path,
             verify_gate_evidence_bundle,
+            write_gate_evidence_file,
         )
 
         if args.verify_file is not None:
             if args.repo_root is not None or args.output is not None:
                 raise ValueError('verify-file-cannot-combine-with-build-options')
-            if args.verify_file.is_symlink():
-                raise ValueError('gate-evidence-file-symlink-rejected')
-            raw_bundle = json.loads(args.verify_file.read_text(encoding='utf-8'))
-            ver = verify_gate_evidence_bundle(raw_bundle)
-            print(json.dumps(ver, indent=2, sort_keys=True, ensure_ascii=False))
+            raw_bundle = load_gate_evidence_file(args.verify_file)
+            ver = verify_gate_evidence_bundle(raw_bundle, expected_gate_name='SecurityGate')
+            print(json.dumps(ver, indent=2, sort_keys=True, ensure_ascii=False, allow_nan=False))
             return 0
+        if args.output is not None:
+            validate_gate_evidence_output_path(args.output)
         repo_root = args.repo_root if args.repo_root is not None else Path(__file__).resolve().parents[2]
         bundle = run_security_gate_evidence(repo_root)
-        encoded = json.dumps(bundle, indent=2, sort_keys=True, ensure_ascii=False)
+        encoded = json.dumps(bundle, indent=2, sort_keys=True, ensure_ascii=False, allow_nan=False)
         if args.output is not None:
-            if args.output.is_symlink():
-                raise ValueError('gate-evidence-output-symlink-rejected')
-            args.output.parent.mkdir(parents=True, exist_ok=True)
-            args.output.write_text(encoded + '\n', encoding='utf-8')
+            write_gate_evidence_file(args.output, encoded)
         print(encoded)
         return 0 if bundle.get('all_checks_passed') is True else 1
 

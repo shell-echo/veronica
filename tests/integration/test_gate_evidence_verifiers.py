@@ -13,6 +13,7 @@ import unittest
 
 from veronica.gate_evidence_verifiers import (
     GATE_EVIDENCE_FORMAT,
+    _build_evidence_bundle,
     run_security_gate_evidence,
     verify_gate_evidence_bundle,
 )
@@ -88,14 +89,50 @@ class TestGateEvidenceVerifiers(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, 'gate-evidence-unsupported-gate'):
             verify_gate_evidence_bundle(bad_gate)
 
-    def test_cli_verify_security_gate_roundtrip_and_symlink_guards(self) -> None:
+        # Cross-gate substitution must fail closed when expected_gate_name is enforced
+        rel_bundle = _build_evidence_bundle(
+            'ReliabilityGate',
+            b1['kernel_baseline_digest'],
+            [{'check_id': 'REL-01', 'domain': 'concurrency', 'passed': True, 'detail': 'ok'}],
+        )
+        self.assertTrue(verify_gate_evidence_bundle(rel_bundle, expected_gate_name='ReliabilityGate')['verified'])
+        with self.assertRaisesRegex(ValueError, 'gate-evidence-gate-name-mismatch'):
+            verify_gate_evidence_bundle(rel_bundle, expected_gate_name='SecurityGate')
+
+        # Ambient operator env vars must NOT affect offline determinism or leak out
+        polluted_keys = {
+            'VERONICA_LLM_BASE_URL': 'http://127.0.0.1:1/unreachable',
+            'VERONICA_LLM_API_KEY': 'dummy-unused-key',
+            'VERONICA_LLM_PROVIDER_ID': 'polluted-provider',
+            'VERONICA_AGENT_POSTGRES_DSN': 'postgresql://u:p@127.0.0.1:1/db',
+            'VERONICA_RBAC_POLICY_FILE': '/nonexistent/rbac_policy.json',
+        }
+        saved_env = {k: os.environ.get(k) for k in polluted_keys}
+        try:
+            for k, v in polluted_keys.items():
+                os.environ[k] = v
+            b_env = run_security_gate_evidence(REPO_ROOT)
+            self.assertEqual(b_env['evidence_digest'], b1['evidence_digest'])
+            for k, v in polluted_keys.items():
+                self.assertEqual(os.environ.get(k), v)
+        finally:
+            for k, prev in saved_env.items():
+                if prev is None:
+                    os.environ.pop(k, None)
+                else:
+                    os.environ[k] = prev
+
+    def test_cli_verify_security_gate_roundtrip_and_strict_file_guards(self) -> None:
         env = dict(os.environ)
         env['PYTHONPATH'] = f"{REPO_ROOT / 'src'}:{REPO_ROOT / 'spec' / 'contract' / 'source_inputs'}"
 
         with TemporaryDirectory() as tmp:
-            out_path = Path(tmp) / 'security_gate_evidence.json'
-            sym_path = Path(tmp) / 'sym_evidence.json'
+            tmp_dir = Path(tmp)
+            out_path = tmp_dir / 'security_gate_evidence.json'
+            sym_path = tmp_dir / 'sym_evidence.json'
             sym_path.symlink_to(out_path)
+            sub_dir = tmp_dir / 'a_dir'
+            sub_dir.mkdir()
 
             p_run = subprocess.run(
                 [sys.executable, '-B', '-m', 'veronica.cli', 'verify-security-gate', '--output', str(out_path)],
@@ -114,6 +151,78 @@ class TestGateEvidenceVerifiers(unittest.TestCase):
             ver = json.loads(p_ver.stdout)
             self.assertTrue(ver['verified'])
             self.assertEqual(ver['evidence_digest'], doc['evidence_digest'])
+
+            # Cross-gate bundle rejected by verify-security-gate --verify-file
+            rel_path = tmp_dir / 'rel_evidence.json'
+            rel_doc = _build_evidence_bundle(
+                'ReliabilityGate',
+                doc['kernel_baseline_digest'],
+                [{'check_id': 'REL-01', 'domain': 'concurrency', 'passed': True, 'detail': 'ok'}],
+            )
+            rel_path.write_text(json.dumps(rel_doc), encoding='utf-8')
+            p_x = subprocess.run(
+                [sys.executable, '-B', '-m', 'veronica.cli', 'verify-security-gate', '--verify-file', str(rel_path)],
+                capture_output=True, text=True, env=env, timeout=20, check=False,
+            )
+            self.assertNotEqual(p_x.returncode, 0)
+            self.assertIn('gate-evidence-gate-name-mismatch', p_x.stderr)
+
+            # Duplicate JSON keys rejected fail-closed
+            dup_path = tmp_dir / 'dup_keys.json'
+            raw_json = out_path.read_text(encoding='utf-8').strip()
+            dup_json = '{"formal_gate_passed": true, ' + raw_json[1:]
+            dup_path.write_text(dup_json, encoding='utf-8')
+            p_dup = subprocess.run(
+                [sys.executable, '-B', '-m', 'veronica.cli', 'verify-security-gate', '--verify-file', str(dup_path)],
+                capture_output=True, text=True, env=env, timeout=20, check=False,
+            )
+            self.assertNotEqual(p_dup.returncode, 0)
+            self.assertIn('gate-evidence-duplicate-json-key', p_dup.stderr)
+
+            # Non-finite JSON constants (NaN/Infinity) rejected fail-closed
+            nan_path = tmp_dir / 'nan_val.json'
+            nan_path.write_text('{"check_count": NaN}', encoding='utf-8')
+            p_nan = subprocess.run(
+                [sys.executable, '-B', '-m', 'veronica.cli', 'verify-security-gate', '--verify-file', str(nan_path)],
+                capture_output=True, text=True, env=env, timeout=20, check=False,
+            )
+            self.assertNotEqual(p_nan.returncode, 0)
+            self.assertIn('gate-evidence-non-finite-json-constant', p_nan.stderr)
+
+            # Non-object JSON rejected fail-closed
+            arr_path = tmp_dir / 'arr.json'
+            arr_path.write_text('[]', encoding='utf-8')
+            p_arr = subprocess.run(
+                [sys.executable, '-B', '-m', 'veronica.cli', 'verify-security-gate', '--verify-file', str(arr_path)],
+                capture_output=True, text=True, env=env, timeout=20, check=False,
+            )
+            self.assertNotEqual(p_arr.returncode, 0)
+            self.assertIn('gate-evidence-must-be-object', p_arr.stderr)
+
+            # Directory & FIFO rejected fail-closed without blocking
+            p_dir_in = subprocess.run(
+                [sys.executable, '-B', '-m', 'veronica.cli', 'verify-security-gate', '--verify-file', str(sub_dir)],
+                capture_output=True, text=True, env=env, timeout=20, check=False,
+            )
+            self.assertNotEqual(p_dir_in.returncode, 0)
+            self.assertIn('gate-evidence-file-must-be-regular', p_dir_in.stderr)
+
+            p_dir_out = subprocess.run(
+                [sys.executable, '-B', '-m', 'veronica.cli', 'verify-security-gate', '--output', str(sub_dir)],
+                capture_output=True, text=True, env=env, timeout=20, check=False,
+            )
+            self.assertNotEqual(p_dir_out.returncode, 0)
+            self.assertIn('gate-evidence-output-must-be-regular', p_dir_out.stderr)
+
+            if hasattr(os, 'mkfifo'):
+                fifo_path = tmp_dir / 'evidence.fifo'
+                os.mkfifo(str(fifo_path))
+                p_fifo = subprocess.run(
+                    [sys.executable, '-B', '-m', 'veronica.cli', 'verify-security-gate', '--verify-file', str(fifo_path)],
+                    capture_output=True, text=True, env=env, timeout=10, check=False,
+                )
+                self.assertNotEqual(p_fifo.returncode, 0)
+                self.assertIn('gate-evidence-file-must-be-regular', p_fifo.stderr)
 
             # Symlink input & output rejected fail-closed
             p_sym_in = subprocess.run(

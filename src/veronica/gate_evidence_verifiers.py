@@ -15,19 +15,24 @@ Honesty boundary (r36 `12_EXTENSION_AND_KERNEL_FREEZE.md`):
 
 from __future__ import annotations
 
+import contextlib
+import errno
+import hashlib
 import json
 import os
 from pathlib import Path
 import re
+import stat
 from tempfile import TemporaryDirectory
-from typing import Any, Callable, Dict, List, Tuple
+import time
+from typing import Any, Callable, Dict, Iterator, List, Optional, Tuple
 
 from veronica.adapters.http_boundary import HttpAdapterRequest, MultiTenantAsgiAdapter
+from veronica.adapters.llm_provider_boundary import DeterministicStubLlmAdapter
 from veronica.adapters.mcp_server_boundary import JSONRPC_GOVERNANCE_DENIED
 from veronica.adapters.rbac_boundary import StaticTenantRbacPolicy
 from veronica.adapters.signature_boundary import HmacSignatureAdapter
 from veronica.kernel_freeze_chain import (
-    _canonical_digest,
     _honest_maturity,
     build_kernel_baseline_revision,
 )
@@ -71,9 +76,152 @@ _REAL_SECRET_PATTERNS: Tuple[Tuple[str, re.Pattern], ...] = (
 )
 
 
+_HERMETIC_ENV_KEYS: Tuple[str, ...] = (
+    'VERONICA_LLM_BASE_URL',
+    'VERONICA_LLM_API_KEY',
+    'VERONICA_LLM_PROVIDER_ID',
+    'VERONICA_AGENT_POSTGRES_DSN',
+    'VERONICA_RBAC_POLICY_FILE',
+    'VERONICA_WORKSPACE_SEARCH_ROOT',
+)
+MAX_EVIDENCE_FILE_BYTES = 16 * 1024 * 1024
+
+
 def _require(condition: bool, reason: str) -> None:
     if not condition:
         raise ValueError(reason)
+
+
+def _canonical_digest(obj: Any) -> str:
+    payload = json.dumps(
+        obj,
+        sort_keys=True,
+        separators=(',', ':'),
+        ensure_ascii=False,
+        allow_nan=False,
+    ).encode('utf-8')
+    return 'sha256:' + hashlib.sha256(payload).hexdigest()
+
+
+def _strict_no_duplicate_keys(pairs: List[Tuple[str, Any]]) -> Dict[str, Any]:
+    out: Dict[str, Any] = {}
+    for k, v in pairs:
+        if k in out:
+            raise ValueError(f'gate-evidence-duplicate-json-key:{k}')
+        out[k] = v
+    return out
+
+
+def _reject_non_finite_constant(token: str) -> Any:
+    raise ValueError(f'gate-evidence-non-finite-json-constant:{token}')
+
+
+def load_gate_evidence_file(path: Path) -> Any:
+    """Strictly load a gate evidence JSON file (no symlinks, regular file only, RFC 8259 strict)."""
+    target = Path(path)
+    if target.is_symlink():
+        raise ValueError('gate-evidence-file-symlink-rejected')
+    flags = os.O_RDONLY
+    if hasattr(os, 'O_NOFOLLOW'):
+        flags |= os.O_NOFOLLOW
+    if hasattr(os, 'O_NONBLOCK'):
+        flags |= os.O_NONBLOCK
+    try:
+        fd = os.open(str(target), flags)
+    except OSError as exc:
+        if exc.errno in (errno.ELOOP, errno.EMLINK):
+            raise ValueError('gate-evidence-file-symlink-rejected') from exc
+        if exc.errno == errno.EISDIR:
+            raise ValueError('gate-evidence-file-must-be-regular') from exc
+        raise
+    try:
+        st = os.fstat(fd)
+        if not stat.S_ISREG(st.st_mode):
+            raise ValueError('gate-evidence-file-must-be-regular')
+        if st.st_size > MAX_EVIDENCE_FILE_BYTES:
+            raise ValueError('gate-evidence-file-too-large')
+        chunks: List[bytes] = []
+        total = 0
+        while True:
+            chunk = os.read(fd, 65536)
+            if not chunk:
+                break
+            total += len(chunk)
+            if total > MAX_EVIDENCE_FILE_BYTES:
+                raise ValueError('gate-evidence-file-too-large')
+            chunks.append(chunk)
+        raw_text = b''.join(chunks).decode('utf-8')
+    finally:
+        os.close(fd)
+    return json.loads(
+        raw_text,
+        object_pairs_hook=_strict_no_duplicate_keys,
+        parse_constant=_reject_non_finite_constant,
+    )
+
+
+def validate_gate_evidence_output_path(path: Path) -> None:
+    """Fail fast on symlinked or non-regular output targets before running probes."""
+    target = Path(path)
+    if target.is_symlink():
+        raise ValueError('gate-evidence-output-symlink-rejected')
+    if target.parent.is_symlink():
+        raise ValueError('gate-evidence-output-parent-symlink-rejected')
+    try:
+        st = os.lstat(str(target))
+    except FileNotFoundError:
+        return
+    if stat.S_ISLNK(st.st_mode):
+        raise ValueError('gate-evidence-output-symlink-rejected')
+    if not stat.S_ISREG(st.st_mode):
+        raise ValueError('gate-evidence-output-must-be-regular')
+
+
+def write_gate_evidence_file(path: Path, encoded_json: str) -> None:
+    """Write a gate evidence JSON file rejecting symlinks and non-regular files."""
+    target = Path(path)
+    validate_gate_evidence_output_path(target)
+    target.parent.mkdir(parents=True, exist_ok=True)
+    flags = os.O_WRONLY | os.O_CREAT | os.O_TRUNC
+    if hasattr(os, 'O_NOFOLLOW'):
+        flags |= os.O_NOFOLLOW
+    try:
+        fd = os.open(str(target), flags, 0o644)
+    except OSError as exc:
+        if exc.errno in (errno.ELOOP, errno.EMLINK):
+            raise ValueError('gate-evidence-output-symlink-rejected') from exc
+        if exc.errno == errno.EISDIR:
+            raise ValueError('gate-evidence-output-must-be-regular') from exc
+        raise
+    try:
+        st = os.fstat(fd)
+        if not stat.S_ISREG(st.st_mode):
+            raise ValueError('gate-evidence-output-must-be-regular')
+        data = (encoded_json + '\n').encode('utf-8')
+        view = memoryview(data)
+        written = 0
+        while written < len(data):
+            n = os.write(fd, view[written:])
+            if n <= 0:
+                raise OSError('short write while writing gate evidence file')
+            written += n
+    finally:
+        os.close(fd)
+
+
+@contextlib.contextmanager
+def _hermetic_probe_env() -> Iterator[None]:
+    saved = {k: os.environ.get(k) for k in _HERMETIC_ENV_KEYS}
+    try:
+        for k in _HERMETIC_ENV_KEYS:
+            os.environ.pop(k, None)
+        yield
+    finally:
+        for k, prev in saved.items():
+            if prev is None:
+                os.environ.pop(k, None)
+            else:
+                os.environ[k] = prev
 
 
 def _build_evidence_bundle(
@@ -106,8 +254,17 @@ def _build_evidence_bundle(
     return {**body, 'evidence_digest': _canonical_digest(body)}
 
 
-def verify_gate_evidence_bundle(bundle: Any) -> dict:
+def verify_gate_evidence_bundle(
+    bundle: Any,
+    *,
+    expected_gate_name: Optional[str] = None,
+) -> dict:
     """Offline fail-closed verification of a `veronica-r36-gate-evidence-v1` document."""
+    if expected_gate_name is not None:
+        _require(
+            type(expected_gate_name) is str and expected_gate_name in SUPPORTED_EVIDENCE_GATES,
+            'gate-evidence-unsupported-expected-gate',
+        )
     _require(type(bundle) is dict, 'gate-evidence-must-be-object')
     _require('evidence_digest' in bundle, 'gate-evidence-missing-digest')
     claimed = bundle['evidence_digest']
@@ -115,9 +272,14 @@ def verify_gate_evidence_bundle(bundle: Any) -> dict:
 
     body = {k: v for k, v in bundle.items() if k != 'evidence_digest'}
     _require(set(body.keys()) == _EVIDENCE_BODY_KEYS, 'gate-evidence-unexpected-or-missing-keys')
-    _require(body['format'] == GATE_EVIDENCE_FORMAT, 'gate-evidence-format-mismatch')
-    _require(body['gate_name'] in SUPPORTED_EVIDENCE_GATES, 'gate-evidence-unsupported-gate')
-    _require(body['subject_branch'] == GATE_EVIDENCE_SUBJECT_BRANCH, 'gate-evidence-subject-branch-mismatch')
+    _require(type(body['format']) is str and body['format'] == GATE_EVIDENCE_FORMAT, 'gate-evidence-format-mismatch')
+    _require(type(body['gate_name']) is str and body['gate_name'] in SUPPORTED_EVIDENCE_GATES, 'gate-evidence-unsupported-gate')
+    if expected_gate_name is not None:
+        _require(body['gate_name'] == expected_gate_name, 'gate-evidence-gate-name-mismatch')
+    _require(
+        type(body['subject_branch']) is str and body['subject_branch'] == GATE_EVIDENCE_SUBJECT_BRANCH,
+        'gate-evidence-subject-branch-mismatch',
+    )
     _require(
         type(body['kernel_baseline_digest']) is str
         and _SHA256_RE.fullmatch(body['kernel_baseline_digest']) is not None,
@@ -207,13 +369,14 @@ def run_security_gate_evidence(repo_root: Path) -> dict:
     secret_b = 'veronica-secgate-secret-b-fedcba9876543210'
 
     checks: List[Dict[str, Any]] = []
+    stub_llm = DeterministicStubLlmAdapter(provider_id='veronica-stub-llm')
 
-    with TemporaryDirectory() as tmp:
+    with _hermetic_probe_env(), TemporaryDirectory() as tmp:
         tmp_root = Path(tmp)
 
         # SEC-01: Tenant & principal isolation + missing auth rejection
         def _sec01() -> str:
-            rt = MultiTenantPlatformRuntime(tmp_root / 'sec01', modules_root=modules_root)
+            rt = MultiTenantPlatformRuntime(tmp_root / 'sec01', modules_root=modules_root, llm_provider=stub_llm)
             try:
                 app = MultiTenantAsgiAdapter(rt)
                 st_401, _ = _asgi_call_sync(app, 'GET', '/v1/tenants/t-a/workorders')
@@ -235,35 +398,44 @@ def run_security_gate_evidence(repo_root: Path) -> dict:
 
         checks.append(_run_check('SEC-01', 'tenant_and_principal_isolation', _sec01))
 
-        # SEC-02: HMAC tamper, replay, and dual-secret rotation revocation
+        # SEC-02: HMAC tamper, replay, timestamp expiry, and dual-secret rotation revocation
         def _sec02() -> str:
-            rt = MultiTenantPlatformRuntime(tmp_root / 'sec02', modules_root=modules_root)
+            rt = MultiTenantPlatformRuntime(tmp_root / 'sec02', modules_root=modules_root, llm_provider=stub_llm)
             try:
                 v_a = InterserviceAuthVerifier(secret_a)
                 app_a = MultiTenantAsgiAdapter(rt, signature_verifier=HmacSignatureAdapter(v_a))
                 path = '/v1/tenants/t-h/workorders'
-                hdrs = sign_interservice_headers(
-                    secret_a, 'GET', path, b'',
-                    extra_headers={'X-Veronica-Tenant-Id': 't-h', 'X-Veronica-Principal-Id': 'p-h'},
-                )
+                extra = {'X-Veronica-Tenant-Id': 't-h', 'X-Veronica-Principal-Id': 'p-h'}
+                hdrs = sign_interservice_headers(secret_a, 'GET', path, b'', extra_headers=extra)
                 pairs = tuple(hdrs.items())
                 st_ok, _ = _asgi_call_sync(app_a, 'GET', path, headers=pairs)
                 _require(st_ok == 200, f'expected 200 got {st_ok}')
-                st_rep, _ = _asgi_call_sync(app_a, 'GET', path, headers=pairs)
-                _require(st_rep == 401, f'expected 401 replay got {st_rep}')
-                bad_hdrs = dict(hdrs)
-                bad_hdrs['X-Veronica-Signature'] = 'sha256:' + '0' * 64
-                st_tam, _ = _asgi_call_sync(app_a, 'GET', path, headers=tuple(bad_hdrs.items()))
-                _require(st_tam == 401, f'expected 401 tamper got {st_tam}')
+                st_rep, body_rep = _asgi_call_sync(app_a, 'GET', path, headers=pairs)
+                _require(st_rep == 401 and body_rep.get('error') == 'auth-nonce-replayed', f'expected 401 replay got {st_rep} {body_rep}')
+                fresh_tamper = sign_interservice_headers(secret_a, 'GET', path, b'', extra_headers=extra)
+                fresh_tamper['X-Veronica-Signature'] = 'sha256:' + '0' * 64
+                st_tam, body_tam = _asgi_call_sync(app_a, 'GET', path, headers=tuple(fresh_tamper.items()))
+                _require(st_tam == 401 and body_tam.get('error') == 'auth-signature-invalid', f'expected 401 tamper got {st_tam} {body_tam}')
+                expired_hdrs = sign_interservice_headers(
+                    secret_a, 'GET', path, b'',
+                    now=int(time.time()) - 300,
+                    extra_headers=extra,
+                )
+                st_exp, body_exp = _asgi_call_sync(app_a, 'GET', path, headers=tuple(expired_hdrs.items()))
+                _require(st_exp == 401 and body_exp.get('error') == 'auth-timestamp-expired', f'expected 401 expired got {st_exp} {body_exp}')
+                v_dual = InterserviceAuthVerifier(secret_b, previous_secret=secret_a)
+                app_dual = MultiTenantAsgiAdapter(rt, signature_verifier=HmacSignatureAdapter(v_dual))
+                hdrs_dual_a = sign_interservice_headers(secret_a, 'GET', path, b'', extra_headers=extra)
+                hdrs_dual_b = sign_interservice_headers(secret_b, 'GET', path, b'', extra_headers=extra)
+                st_da, _ = _asgi_call_sync(app_dual, 'GET', path, headers=tuple(hdrs_dual_a.items()))
+                st_db, _ = _asgi_call_sync(app_dual, 'GET', path, headers=tuple(hdrs_dual_b.items()))
+                _require(st_da == 200 and st_db == 200, f'expected 200 dual-secret overlap got {st_da}/{st_db}')
                 v_b = InterserviceAuthVerifier(secret_b)
                 app_b = MultiTenantAsgiAdapter(rt, signature_verifier=HmacSignatureAdapter(v_b))
-                hdrs_old = sign_interservice_headers(
-                    secret_a, 'GET', path, b'',
-                    extra_headers={'X-Veronica-Tenant-Id': 't-h', 'X-Veronica-Principal-Id': 'p-h'},
-                )
-                st_old, _ = _asgi_call_sync(app_b, 'GET', path, headers=tuple(hdrs_old.items()))
-                _require(st_old == 401, f'expected 401 old secret got {st_old}')
-                return 'hmac-valid-200,replay-401,tamper-401,rotated-old-secret-401'
+                hdrs_old = sign_interservice_headers(secret_a, 'GET', path, b'', extra_headers=extra)
+                st_old, body_old = _asgi_call_sync(app_b, 'GET', path, headers=tuple(hdrs_old.items()))
+                _require(st_old == 401 and body_old.get('error') == 'auth-signature-invalid', f'expected 401 old secret got {st_old} {body_old}')
+                return 'hmac-valid-200,replay-401,tamper-401,expired-401,dual-secret-200,rotated-old-secret-401'
             finally:
                 rt.close()
 
@@ -278,7 +450,7 @@ def run_security_gate_evidence(repo_root: Path) -> dict:
                     'auditor': ('auditor',),
                 }
             })
-            rt = MultiTenantPlatformRuntime(tmp_root / 'sec03', modules_root=modules_root, rbac_policy=rbac)
+            rt = MultiTenantPlatformRuntime(tmp_root / 'sec03', modules_root=modules_root, llm_provider=stub_llm, rbac_policy=rbac)
             try:
                 app = MultiTenantAsgiAdapter(rt)
                 grant_b = json.dumps({
@@ -397,7 +569,7 @@ def run_security_gate_evidence(repo_root: Path) -> dict:
 
         # SEC-06: OpenAI gateway duplicate Authorization conflict, stream rejection, and BP03 budget cap
         def _sec06() -> str:
-            rt = MultiTenantPlatformRuntime(tmp_root / 'sec06', modules_root=modules_root)
+            rt = MultiTenantPlatformRuntime(tmp_root / 'sec06', modules_root=modules_root, llm_provider=stub_llm)
             try:
                 app = MultiTenantAsgiAdapter(rt)
                 rt.issue_agent_grant(
@@ -438,7 +610,7 @@ def run_security_gate_evidence(repo_root: Path) -> dict:
 
         # SEC-07: MCP pre-frame cross-tenant 403 & unadmitted/revoked -32003
         def _sec07() -> str:
-            rt = MultiTenantPlatformRuntime(tmp_root / 'sec07', modules_root=modules_root)
+            rt = MultiTenantPlatformRuntime(tmp_root / 'sec07', modules_root=modules_root, llm_provider=stub_llm)
             try:
                 app = MultiTenantAsgiAdapter(rt)
                 st_ct, _ = _asgi_call_sync(
@@ -482,7 +654,7 @@ def run_security_gate_evidence(repo_root: Path) -> dict:
         def _sec09() -> str:
             marker = 'VERONICA_SECGATE_BP03R2_ERASE_MARKER_724'
             rt_dir = tmp_root / 'sec09'
-            rt = MultiTenantPlatformRuntime(rt_dir, modules_root=modules_root)
+            rt = MultiTenantPlatformRuntime(rt_dir, modules_root=modules_root, llm_provider=stub_llm)
             try:
                 rt.issue_agent_grant(
                     't-er', 'p-er', 't-er',

@@ -173,6 +173,273 @@ class GovernedModuleHostTest(unittest.TestCase):
             finally:
                 host.close()
 
+    def test_ct717_workspace_search_and_json_policy_modules_sandbox_and_session_loop(self) -> None:
+        import os
+        from unittest import mock
+        from veronica.adapters import LlmCompletionRequest, LlmCompletionResponse, LlmToolCall, LlmUsageRecord
+        from veronica.tenant_runtime import MultiTenantPlatformRuntime
+
+        with TemporaryDirectory() as tmp:
+            tmp_root = Path(tmp)
+            outside = tmp_root / 'outside'
+            outside.mkdir()
+            (outside / 'outside_secret.txt').write_text('OUTSIDE_JAIL_LEAK', encoding='utf-8')
+            (outside / 'normal.txt').write_text('OUTSIDE_NORMAL_LEAK', encoding='utf-8')
+
+            jail = tmp_root / 'jail'
+            jail.mkdir()
+            (jail / 'notes.md').write_text('Veronica Governed Kernel\nBudget limit is enforced.\n', encoding='utf-8')
+            (jail / 'sub').mkdir()
+            (jail / 'sub' / 'spec.txt').write_text('alpha line\nVERONICA_TOKEN_42\n', encoding='utf-8')
+            (jail / '.env').write_text('API_KEY=SHOULD_NEVER_LEAK\n', encoding='utf-8')
+            (jail / '.envrc').write_text('export SECRET=1\n', encoding='utf-8')
+            (jail / '.env_prod').write_text('SECRET=2\n', encoding='utf-8')
+            (jail / 'tls.pem').write_text('-----BEGIN PRIVATE KEY-----\n', encoding='utf-8')
+            (jail / 'my_secret_notes.txt').write_text('VERONICA_TOKEN_42\n', encoding='utf-8')
+            (jail / '.git').mkdir()
+            (jail / '.git' / 'config').write_text('VERONICA_TOKEN_42\n', encoding='utf-8')
+            (jail / 'bin.dat').write_bytes(b'\x00\x01VERONICA_TOKEN_42\x00')
+            (jail / 'escape_link.txt').symlink_to(outside / 'outside_secret.txt')
+            (jail / 'escape_dir').symlink_to(outside)
+            if hasattr(os, 'mkfifo'):
+                os.mkfifo(str(jail / 'pipe.fifo'))
+
+            sym_root = tmp_root / 'sym_jail'
+            sym_root.symlink_to(jail)
+
+            host = GovernedModuleHost(tmp_root / 'mod_data', REPO_ROOT / 'modules')
+            try:
+                host.admit_and_activate('workspace_search_module', now=10)
+                host.admit_and_activate('json_policy_eval_module', now=12)
+
+                # Fail closed when root env var unset, relative, symlink, or broad system root
+                with mock.patch.dict(os.environ, {}, clear=False):
+                    os.environ.pop('VERONICA_WORKSPACE_SEARCH_ROOT', None)
+                    with self.assertRaisesRegex(PermissionError, 'workspace-search-root-not-configured'):
+                        host.invoke_module('workspace_search_module', {'action': 'list'}, now=14)
+                with mock.patch.dict(os.environ, {'VERONICA_WORKSPACE_SEARCH_ROOT': '.'}):
+                    with self.assertRaisesRegex(PermissionError, 'workspace-search-root-invalid'):
+                        host.invoke_module('workspace_search_module', {'action': 'list'}, now=14)
+                with mock.patch.dict(os.environ, {'VERONICA_WORKSPACE_SEARCH_ROOT': str(sym_root)}):
+                    with self.assertRaisesRegex(PermissionError, 'workspace-search-root-symlink-rejected'):
+                        host.invoke_module('workspace_search_module', {'action': 'list'}, now=15)
+                for broad_root in ('/', '/usr', str(Path.home())):
+                    with mock.patch.dict(os.environ, {'VERONICA_WORKSPACE_SEARCH_ROOT': broad_root}):
+                        with self.assertRaisesRegex(PermissionError, 'workspace-search-root-too-broad'):
+                            host.invoke_module('workspace_search_module', {'action': 'list'}, now=16)
+
+                # Positive list/read/search inside jailed root — zero sensitive, FIFO, or escaped files returned
+                with mock.patch.dict(os.environ, {'VERONICA_WORKSPACE_SEARCH_ROOT': str(jail)}):
+                    lst = host.invoke_module('workspace_search_module', {'action': 'list'}, now=18)['result']
+                    self.assertEqual(lst['entries'], ['bin.dat', 'notes.md', 'sub/spec.txt'])
+                    self.assertFalse(lst['truncated'])
+                    # Exact max_results == entry count must NOT falsely set truncated=True; max_results=2 MUST set True
+                    lst_exact = host.invoke_module(
+                        'workspace_search_module', {'action': 'list', 'max_results': 3}, now=18
+                    )['result']
+                    self.assertFalse(lst_exact['truncated'])
+                    lst_trunc = host.invoke_module(
+                        'workspace_search_module', {'action': 'list', 'max_results': 2}, now=18
+                    )['result']
+                    self.assertTrue(lst_trunc['truncated'])
+                    self.assertEqual(len(lst_trunc['entries']), 2)
+
+                    rd = host.invoke_module(
+                        'workspace_search_module', {'action': 'read', 'path': 'notes.md', 'max_bytes': 16}, now=19
+                    )['result']
+                    self.assertEqual(rd['content'], 'Veronica Governe')
+                    self.assertTrue(rd['truncated'])
+
+                    srch = host.invoke_module(
+                        'workspace_search_module',
+                        {'action': 'search', 'query': 'veronica_token_42', 'case_sensitive': False, 'max_results': 1},
+                        now=20,
+                    )['result']
+                    self.assertEqual(srch['match_count'], 1)
+                    self.assertFalse(srch['truncated'])
+                    self.assertEqual(srch['matches'][0]['path'], 'sub/spec.txt')
+                    self.assertEqual(srch['matches'][0]['line'], 2)
+
+                    # Direct escape, symlink, backslash, NUL, FIFO, and sensitive-file reads MUST fail closed
+                    for forbidden in (
+                        '../outside/outside_secret.txt',
+                        '..\\outside\\outside_secret.txt',
+                        'notes.md\x00.txt',
+                        '/etc/passwd',
+                        '.env',
+                        '.envrc',
+                        '.env_prod',
+                        'tls.pem',
+                        'my_secret_notes.txt',
+                        '.git/config',
+                        'escape_link.txt',
+                        'escape_dir/outside_secret.txt',
+                        'escape_dir/normal.txt',
+                    ):
+                        with self.assertRaises(PermissionError, msg=f'expected block for {forbidden}'):
+                            host.invoke_module('workspace_search_module', {'action': 'read', 'path': forbidden}, now=21)
+                    with self.assertRaisesRegex(PermissionError, 'workspace-search-symlink-rejected'):
+                        host.invoke_module('workspace_search_module', {'action': 'read', 'path': 'escape_dir/normal.txt'}, now=21)
+                    with self.assertRaisesRegex(PermissionError, 'workspace-search-symlink-rejected'):
+                        host.invoke_module('workspace_search_module', {'action': 'list', 'path': 'escape_dir'}, now=21)
+                    if hasattr(os, 'mkfifo'):
+                        with self.assertRaisesRegex(PermissionError, 'workspace-search-non-regular-file-rejected'):
+                            host.invoke_module('workspace_search_module', {'action': 'read', 'path': 'pipe.fifo'}, now=21)
+                    # Type confusion / wrong target kind checks
+                    with self.assertRaisesRegex(ValueError, 'workspace-search-not-file'):
+                        host.invoke_module('workspace_search_module', {'action': 'read', 'path': 'sub'}, now=21)
+                    with self.assertRaisesRegex(ValueError, 'workspace-search-not-directory'):
+                        host.invoke_module('workspace_search_module', {'action': 'list', 'path': 'notes.md'}, now=21)
+                    with self.assertRaisesRegex(ValueError, 'workspace-search-invalid-max-bytes'):
+                        host.invoke_module('workspace_search_module', {'action': 'read', 'path': 'notes.md', 'max_bytes': True}, now=21)
+                    with self.assertRaisesRegex(ValueError, 'workspace-search-invalid-max-results'):
+                        host.invoke_module('workspace_search_module', {'action': 'list', 'max_results': True}, now=21)
+
+                # json_policy_eval_module positive & negative checks
+                dig_res = host.invoke_module(
+                    'json_policy_eval_module',
+                    {'action': 'digest', 'document': {'b': 2, 'a': 1}},
+                    now=22,
+                )['result']
+                self.assertTrue(dig_res['document_digest'].startswith('sha256:'))
+                self.assertEqual(dig_res['canonical_bytes'], 13)
+
+                chk_ok = host.invoke_module(
+                    'json_policy_eval_module',
+                    {
+                        'action': 'check_required_keys',
+                        'document': {'status': 'ready', 'mode': 'multitenant'},
+                        'required_keys': ['status', 'mode'],
+                        'forbidden_keys': ['password'],
+                    },
+                    now=23,
+                )['result']
+                self.assertTrue(chk_ok['passed'])
+                chk_bad = host.invoke_module(
+                    'json_policy_eval_module',
+                    {
+                        'action': 'check_required_keys',
+                        'document': {'status': 'ready', 'password': 'x'},
+                        'required_keys': ['status', 'mode'],
+                        'forbidden_keys': ['password'],
+                    },
+                    now=24,
+                )['result']
+                self.assertFalse(chk_bad['passed'])
+                self.assertEqual(chk_bad['missing_keys'], ['mode'])
+                self.assertEqual(chk_bad['forbidden_present_keys'], ['password'])
+
+                diff_res = host.invoke_module(
+                    'json_policy_eval_module',
+                    {
+                        'action': 'diff_keys',
+                        'left': {'a': 1, 'b': 'old', 'c': 3, 'nested': {'en': 1}, 'z': -0.0},
+                        'right': {'a': True, 'b': 'old', 'd': 4, 'nested': {'en': True}, 'z': 0.0},
+                    },
+                    now=25,
+                )['result']
+                self.assertFalse(diff_res['equal'])
+                self.assertEqual(diff_res['added_keys'], ['d'])
+                self.assertEqual(diff_res['removed_keys'], ['c'])
+                self.assertEqual(diff_res['changed_keys'], ['a', 'nested', 'z'])
+                self.assertEqual(diff_res['unchanged_keys'], ['b'])
+
+                deep: dict = {}
+                cur = deep
+                for _ in range(20):
+                    cur['n'] = {}
+                    cur = cur['n']
+                with self.assertRaisesRegex(ValueError, 'json-policy-max-depth-exceeded'):
+                    host.invoke_module('json_policy_eval_module', {'action': 'digest', 'document': deep}, now=26)
+                with self.assertRaisesRegex(ValueError, 'json-policy-payload-too-large'):
+                    host.invoke_module('json_policy_eval_module', {'action': 'digest', 'document': {'x': 'a' * 40000}}, now=27)
+                with self.assertRaisesRegex(ValueError, 'json-policy-not-strict-json'):
+                    host.invoke_module('json_policy_eval_module', {'action': 'digest', 'document': {'x': float('nan')}}, now=28)
+                with self.assertRaisesRegex(ValueError, 'json-policy-not-strict-json'):
+                    host.invoke_module('json_policy_eval_module', {'action': 'digest', 'document': {'x': float('inf')}}, now=28)
+                with self.assertRaisesRegex(ValueError, 'json-policy-not-strict-json'):
+                    host.invoke_module('json_policy_eval_module', {'action': 'digest', 'document': {'x': (1, 2)}}, now=28)
+                with self.assertRaisesRegex(ValueError, 'json-policy-invalid-required-keys'):
+                    host.invoke_module(
+                        'json_policy_eval_module',
+                        {'action': 'check_required_keys', 'document': {'a': 1}, 'required_keys': 'a'},
+                        now=28,
+                    )
+                with self.assertRaisesRegex(ValueError, 'json-policy-invalid-required-keys'):
+                    host.invoke_module(
+                        'json_policy_eval_module',
+                        {'action': 'check_required_keys', 'document': {'a': 1}, 'required_keys': []},
+                        now=28,
+                    )
+
+                # Revoking workspace_search_module immediately blocks further calls
+                host.revoke_module('workspace_search_module', now=30)
+                with mock.patch.dict(os.environ, {'VERONICA_WORKSPACE_SEARCH_ROOT': str(jail)}):
+                    with self.assertRaises(ValueError):
+                        host.invoke_module('workspace_search_module', {'action': 'list'}, now=31)
+            finally:
+                host.close()
+
+            # End-to-end CT716 session tool-calling loop invoking BOTH new B08 modules
+            class _TwoToolLlm:
+                def __init__(self) -> None:
+                    self.step = 0
+
+                def complete(self, req: LlmCompletionRequest) -> LlmCompletionResponse:
+                    self.step += 1
+                    if self.step == 1:
+                        return LlmCompletionResponse(
+                            provider_id='stub-717',
+                            model=req.model,
+                            content='',
+                            finish_reason='tool_calls',
+                            usage=LlmUsageRecord(provider_id='stub-717', model=req.model, prompt_tokens=5, completion_tokens=5, total_tokens=10),
+                            response_digest='sha256:' + 'a' * 64,
+                            tool_calls=(
+                                LlmToolCall(call_id='c1', name='workspace_search_module', arguments_json='{"action":"search","query":"VERONICA_TOKEN_42"}'),
+                                LlmToolCall(call_id='c2', name='json_policy_eval_module', arguments_json='{"action":"digest","document":{"found":true}}'),
+                            ),
+                        )
+                    return LlmCompletionResponse(
+                        provider_id='stub-717',
+                        model=req.model,
+                        content='Verified workspace search and JSON digest.',
+                        finish_reason='stop',
+                        usage=LlmUsageRecord(provider_id='stub-717', model=req.model, prompt_tokens=5, completion_tokens=5, total_tokens=10),
+                        response_digest='sha256:' + 'b' * 64,
+                    )
+
+            with mock.patch.dict(os.environ, {'VERONICA_WORKSPACE_SEARCH_ROOT': str(jail)}):
+                rt = MultiTenantPlatformRuntime(tmp_root / 'rt_717', llm_provider=_TwoToolLlm())
+                try:
+                    rt.admit_module('tenant-717', 'p-717', 'tenant-717', 'workspace_search_module')
+                    rt.admit_module('tenant-717', 'p-717', 'tenant-717', 'json_policy_eval_module')
+                    rt.issue_agent_grant(
+                        'tenant-717', 'p-717', 'tenant-717',
+                        {'grant_id': 'g-717', 'allowed_models': ['gpt-4o-mini'], 'budget_token_limit': 100, 'max_tokens_per_call': 40},
+                    )
+                    rt.create_agent_session('tenant-717', 'p-717', 'tenant-717', {'session_id': 's-717', 'grant_id': 'g-717'})
+                    res = rt.execute_agent_session_turn(
+                        'tenant-717', 'p-717', 'tenant-717', 's-717',
+                        {
+                            'work_order_id': 'wo-717',
+                            'model': 'gpt-4o-mini',
+                            'message': 'Find VERONICA_TOKEN_42 and hash result',
+                            'max_tokens': 20,
+                            'tools': [
+                                {'name': 'workspace_search_module', 'description': 'Read-only search', 'parameters': {'type': 'object'}},
+                                {'name': 'json_policy_eval_module', 'description': 'JSON check', 'parameters': {'type': 'object'}},
+                            ],
+                        },
+                    )
+                    self.assertEqual(res['status'], 'completed')
+                    self.assertEqual(len(res['tool_invocations']), 2)
+                    self.assertEqual(res['tool_invocations'][0]['result']['result']['match_count'], 1)
+                    self.assertTrue(res['tool_invocations'][1]['result']['result']['document_digest'].startswith('sha256:'))
+                    self.assertEqual(res['message_count'], 5)  # user + assistant(2 tcs) + tool1 + tool2 + final assistant
+                finally:
+                    rt.close()
+
 
 if __name__ == '__main__':
     unittest.main()

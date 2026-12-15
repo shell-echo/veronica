@@ -36,7 +36,7 @@
 
 ## 4. 状态 / 阶段
 
-- 当前状态：`in_progress`
+- 当前状态：`accepted`
 - 所属阶段：AP00 / r36 外部 8-Gate 纯 CLI 签发仪式与沙箱演练（CT734–CT736 第 1 片，非正式 Gate 签发声明）
 
 ## 5. 验证计划
@@ -53,4 +53,9 @@
 
 ## 7. 偏差与剩余风险
 
-- 待验证与独立审查完成后登记。
+- **验证实证**：
+  - `git diff --check`、白名单核对、`pyproject.toml` 保持零第三方依赖 `dependencies = []`。
+  - 裸双版 Python（Apple CPython `3.9.6` & `mise` Python `3.13.16`，`-B -W default`）运行 `test_signed_gate_bundle` 与 `test_go_witness_cross_language` 全绿零警告（6 项通过，仅跳过 2 项需 `cryptography` 的真签名用例，且在裸环境实证非空 `--signed-result` fail-closed 拦截 `ed25519-cryptography-dependency-missing`）。
+  - 隔离 Option A2 环境（`tools/runtime/.venv/bin/python`，`-B -W default`）：**6/6 OK** 零警告，实证零手工 Python 胶水的纯 CLI 9-Gate Ed25519 全链（`build-gate-keyring --enforce-separation-of-duties` → 9× `issue-gate-result` → `build-signed-gate-bundle --enforce-separation-of-duties` → `verify-signed-gate-bundle --keyring-file ... --enforce-separation-of-duties`）与 Go Witness 跨语言验真全绿。
+- **独立审查**：独立只读审查首轮提出 `P2-1`（`_normalize_sod_authority` 拦截 Unicode 控制/格式字符并做 NFKC+空白折叠防 SoD 绕过）、`P2-2`（补齐完整负测矩阵）、`P3-1`（`load_gate_keyring_spec_file` 纵深校验条目白名单）；全部关闭后独立复审确认 **`P1=0, P2=0, P3=0` APPROVED**，全仓零遗留 P3。
+- **剩余风险与边界**：本切片交付纯 CLI 密钥环/总包编排与 SoD 策略强制，严守 `public_activation_created: false` 与 `production_approved: false`；后继由 CT735 交付全链路临时密钥沙箱演练命令与 CT736 完成文档/CI/总封板。

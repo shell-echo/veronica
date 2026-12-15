@@ -45,7 +45,7 @@
 
 ## 4. 状态 / 阶段
 
-- 当前状态：`in_progress`
+- 当前状态：`accepted`
 - 所属阶段：AP00 / 受治理 Agent 产品闭环（CT716–CT719 第 3 片，非正式 Gate 声明）
 
 ## 5. 验证计划
@@ -61,4 +61,9 @@
 
 ## 7. 偏差与剩余风险
 
-- 待验证与独立审查完成后登记。
+- **验证记录**：
+  - 双版 Python（Apple CPython `3.9.6` & `mise` Python `3.13.16`，`-B -W default` / `-W error`）执行 `test_workbench_ui`、`test_asgi_adapter`、`test_multitenant_runtime`、`test_deployment_bundle`、`test_reproducible_no_git` 全绿零警告；`node --check`（Node `22.23.3`）语法通过；提取 JS WebCrypto HMAC-SHA256 签名经 Node 与 Python `InterserviceAuthVerifier` 逐字节比对通过；`git diff --check` 与零测试导入检查全绿。
+  - 独立只读安全审查首轮发现 `P1=0, P2=4, P3=3`（非安全上下文下 WebCrypto HMAC 静默跳过、`/ready` 字段名、多轮 Token 字段名、Go Witness 位置参数、`parsePositiveInt` 与 `tool_call_id` 渲染），全部关闭后独立终审 **`P1=0, P2=0, P3=0`**。
+- **剩余风险**：
+  - 浏览器中仅支持内存态 HMAC-SHA256 签名（需 HTTPS 或 `localhost` 安全上下文，否则 fail-closed 拒发未签名请求）；Ed25519 私钥签名仍保留在服务端/CLI 侧执行，不暴露于浏览器端。
+  - 页面顶部与 `/openapi.json` 如实披露 `formal_contract_gate_passed: false` 等 8 项诚实标志，不构成正式 Gate 声明。

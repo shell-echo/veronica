@@ -71,6 +71,7 @@ jobs:
           tests.integration.test_rbac_policy
           tests.integration.test_kernel_freeze_chain
           tests.integration.test_workbench_ui
+          tests.integration.test_openai_governed_gateway
 
       - name: Verify dependency lock baseline and A2/A3 tri-platform candidate locks
         env:

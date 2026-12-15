@@ -1,0 +1,12 @@
+apiVersion: policy/v1
+kind: PodDisruptionBudget
+metadata:
+  name: veronica-a3-pdb
+  labels:
+    app.kubernetes.io/name: veronica-a3
+    app.kubernetes.io/part-of: veronica
+spec:
+  minAvailable: 1
+  selector:
+    matchLabels:
+      app.kubernetes.io/name: veronica-a3

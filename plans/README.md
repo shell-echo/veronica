@@ -1,5 +1,8 @@
 # 实施切片计划索引
 
+[CT708 生产加固 Kubernetes 方案 A3 清单（`deploy/k8s/`）与静态契约验真 CLI（`veronica verify-k8s-contracts`）](CT708_K8S_A3_MANIFESTS_AND_CONTRACT_VERIFIER.md)
+`accepted`（阶段 AP00/`PlatformIntegrationGate` 多主机 K8s 前置→交付 `deploy/k8s/` 生产加固 2 副本清单（非 root UID 10001/只读根文件系统/`CAP_DROP ALL`/Seccomp/`/ready` & `/health` 探针/`PDB`/`NetworkPolicy`/零明文密钥）与封闭文件集 `veronica verify-k8s-contracts` CLI，双版 **5/5 OK** + 跨版本逐字节同摘要 `sha256:8b3edd69...`，独立终审 **`0/0/0`**，全仓零遗留 P3，非正式 Gate 声明）。
+
 [CT707 方案 A3 多副本 PostgreSQL 按租户分布式 Fencing（`pg_advisory_lock` + `REPEATABLE READ` 审计快照）](CT707_POSTGRES_ADVISORY_LOCK_FENCING.md)
 `accepted`（阶段 AP00/`PlatformIntegrationGate` 多主机并发前置→为 `PostgresAgentStoreBundle` 补齐有界 `pg_try_advisory_lock` 按租户分布式 fencing、fail-closed 断连/`conn.terminate()` 兜底、DDL `pg_advisory_xact_lock`、`sqlstate 23505` 映射与 `REPEATABLE READ` 多表审计快照，接入 `GovernedAgentLlmRunner`，双版 17/17 OK + 本机 Docker `postgres:16-alpine` **5/5 OK（`0.890s`）**，独立终审 **`0/0/0`**，全仓零遗留 P3，非正式 Gate 声明）。
 

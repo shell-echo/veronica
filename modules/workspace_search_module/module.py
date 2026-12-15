@@ -90,6 +90,8 @@ def _open_jailed_root_fd() -> Tuple[int, Path]:
         if exc.errno == errno.ELOOP:
             raise PermissionError('workspace-search-root-symlink-rejected') from exc
         if exc.errno == errno.ENOTDIR:
+            if p.is_symlink():
+                raise PermissionError('workspace-search-root-symlink-rejected') from exc
             raise ValueError('workspace-search-root-not-directory') from exc
         raise PermissionError('workspace-search-root-open-rejected') from exc
     return root_fd, resolved
@@ -129,8 +131,14 @@ def _open_subpath_dir_fd(root_fd: int, parts: List[str]) -> int:
         try:
             next_fd = os.open(part, os.O_RDONLY | _O_DIRECTORY | _O_NOFOLLOW, dir_fd=cur_fd)
         except OSError as exc:
+            is_symlink = False
+            if exc.errno == errno.ENOTDIR:
+                try:
+                    is_symlink = stat.S_ISLNK(os.lstat(part, dir_fd=cur_fd).st_mode)
+                except OSError:
+                    is_symlink = False
             os.close(cur_fd)
-            if exc.errno == errno.ELOOP:
+            if exc.errno == errno.ELOOP or is_symlink:
                 raise PermissionError('workspace-search-symlink-rejected') from exc
             if exc.errno == errno.ENOENT:
                 raise FileNotFoundError(f'workspace-search-not-found:{"/".join(parts)}') from exc

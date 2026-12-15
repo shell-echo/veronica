@@ -184,6 +184,7 @@ class GovernedModuleHostTest(unittest.TestCase):
             outside = tmp_root / 'outside'
             outside.mkdir()
             (outside / 'outside_secret.txt').write_text('OUTSIDE_JAIL_LEAK', encoding='utf-8')
+            (outside / 'normal.txt').write_text('OUTSIDE_NORMAL_LEAK', encoding='utf-8')
 
             jail = tmp_root / 'jail'
             jail.mkdir()
@@ -273,9 +274,14 @@ class GovernedModuleHostTest(unittest.TestCase):
                         '.git/config',
                         'escape_link.txt',
                         'escape_dir/outside_secret.txt',
+                        'escape_dir/normal.txt',
                     ):
                         with self.assertRaises(PermissionError, msg=f'expected block for {forbidden}'):
                             host.invoke_module('workspace_search_module', {'action': 'read', 'path': forbidden}, now=21)
+                    with self.assertRaisesRegex(PermissionError, 'workspace-search-symlink-rejected'):
+                        host.invoke_module('workspace_search_module', {'action': 'read', 'path': 'escape_dir/normal.txt'}, now=21)
+                    with self.assertRaisesRegex(PermissionError, 'workspace-search-symlink-rejected'):
+                        host.invoke_module('workspace_search_module', {'action': 'list', 'path': 'escape_dir'}, now=21)
                     if hasattr(os, 'mkfifo'):
                         with self.assertRaisesRegex(PermissionError, 'workspace-search-non-regular-file-rejected'):
                             host.invoke_module('workspace_search_module', {'action': 'read', 'path': 'pipe.fifo'}, now=21)

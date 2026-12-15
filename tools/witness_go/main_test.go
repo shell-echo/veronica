@@ -805,11 +805,13 @@ func TestVerifyKernelFreezeChainReport(t *testing.T) {
 		t.Fatalf("expected contradictory status rejection, got: %v", err)
 	}
 
-	// Negative: invalid calendar UTC date
-	badDate := makeChain(false)
-	badDate["as_of_utc"] = "2026-02-30T00:00:00Z"
-	if _, err := verifyKernelFreezeChainReport(resign(badDate)); err == nil || !strings.Contains(err.Error(), "chain-as-of-utc-invalid") {
-		t.Fatalf("expected invalid calendar date rejection, got: %v", err)
+	// Negative: invalid calendar UTC date & proleptic year 0000 (matching Python datetime.MINYEAR == 1)
+	for _, badTS := range []string{"2026-02-30T00:00:00Z", "0000-01-01T00:00:00Z"} {
+		badDate := makeChain(false)
+		badDate["as_of_utc"] = badTS
+		if _, err := verifyKernelFreezeChainReport(resign(badDate)); err == nil || !strings.Contains(err.Error(), "chain-as-of-utc-invalid") {
+			t.Fatalf("expected invalid calendar date rejection for %s, got: %v", badTS, err)
+		}
 	}
 
 	// Negative: predecessor order violation
@@ -821,6 +823,96 @@ func TestVerifyKernelFreezeChainReport(t *testing.T) {
 	ev0["gate_result_digest"] = ""
 	if _, err := verifyKernelFreezeChainReport(resign(badOrd)); err == nil || !strings.Contains(err.Error(), "kernel-freeze-eval-pred-order-violation") {
 		t.Fatalf("expected predecessor order violation rejection, got: %v", err)
+	}
+
+	// Negative: non-passed status with reason=="ok", missing status with non-empty digest / wrong reason
+	badNonPassOk := makeChain(false)
+	badNonPassOk["gate_evaluations"].([]any)[0].(map[string]any)["status"] = "invalid"
+	badNonPassOk["gate_evaluations"].([]any)[0].(map[string]any)["reason"] = "ok"
+	badNonPassOk["gate_evaluations"].([]any)[0].(map[string]any)["gate_result_digest"] = shaA
+	if _, err := verifyKernelFreezeChainReport(resign(badNonPassOk)); err == nil || !strings.Contains(err.Error(), "kernel-freeze-eval-nonpassed-consistency") {
+		t.Fatalf("expected nonpassed ok rejection, got: %v", err)
+	}
+
+	badMissingDig := makeChain(false)
+	badMissingDig["gate_evaluations"].([]any)[0].(map[string]any)["gate_result_digest"] = shaA
+	if _, err := verifyKernelFreezeChainReport(resign(badMissingDig)); err == nil || !strings.Contains(err.Error(), "kernel-freeze-eval-missing-digest") {
+		t.Fatalf("expected missing non-empty digest rejection, got: %v", err)
+	}
+
+	badMissingReason := makeChain(false)
+	badMissingReason["gate_evaluations"].([]any)[0].(map[string]any)["reason"] = "other-reason"
+	if _, err := verifyKernelFreezeChainReport(resign(badMissingReason)); err == nil || !strings.Contains(err.Error(), "kernel-freeze-eval-missing-reason") {
+		t.Fatalf("expected missing wrong reason rejection, got: %v", err)
+	}
+
+	// Positive + negative summary list consistency with non-missing failing/revoked gate
+	failingChain := makeChain(false)
+	evFail0 := failingChain["gate_evaluations"].([]any)[0].(map[string]any)
+	evFail0["status"] = "revoked"
+	evFail0["reason"] = "gate-result-revoked"
+	evFail0["gate_result_digest"] = shaA
+	failingChain["missing_predecessor_gates"] = failingChain["missing_predecessor_gates"].([]any)[1:]
+	failingChain["failing_or_invalid_predecessor_gates"] = []any{"ContractArtifactGate"}
+	if resFail, err := verifyKernelFreezeChainReport(resign(failingChain)); err != nil || resFail["verified"] != true || resFail["eligible_for_freeze_decision"] != false {
+		t.Fatalf("expected revoked-predecessor chain report verified, got res=%v err=%v", resFail, err)
+	}
+	badSummary := makeChain(false)
+	badSummary["passed_predecessor_count"] = json.Number("1")
+	if _, err := verifyKernelFreezeChainReport(resign(badSummary)); err == nil || !strings.Contains(err.Error(), "kernel-freeze-chain-passed-count") {
+		t.Fatalf("expected summary count mismatch rejection, got: %v", err)
+	}
+	badFailList := resign(failingChain)
+	badFailList["failing_or_invalid_predecessor_gates"] = []any{}
+	if _, err := verifyKernelFreezeChainReport(resign(badFailList)); err == nil || !strings.Contains(err.Error(), "kernel-freeze-chain-failing-list") {
+		t.Fatalf("expected failing list mismatch rejection, got: %v", err)
+	}
+
+	// Negative: verifyKernelBaselineRevision invariants (first_baseline_rule, self-cycle, unsorted/dup lists, runtime_locks, maturity, tamper)
+	resignBaseline := func(kb map[string]any) map[string]any {
+		body := bodyWithoutKey(kb, "kernel_baseline_digest")
+		d, err := canonicalDigest(body)
+		if err != nil {
+			t.Fatalf("baseline resign failed: %v", err)
+		}
+		body["kernel_baseline_digest"] = d
+		return body
+	}
+	kbFirstWithPred := sealBaseline()
+	kbFirstWithPred["supported_predecessor_digests"] = []any{shaA}
+	if _, err := verifyKernelBaselineRevision(resignBaseline(kbFirstWithPred)); err == nil || !strings.Contains(err.Error(), "kernel-baseline-first-rule-forbids-predecessors") {
+		t.Fatalf("expected first-rule forbids predecessors, got: %v", err)
+	}
+	kbNonFirstEmpty := sealBaseline()
+	kbNonFirstEmpty["first_baseline_rule"] = false
+	if _, err := verifyKernelBaselineRevision(resignBaseline(kbNonFirstEmpty)); err == nil || !strings.Contains(err.Error(), "kernel-baseline-non-first-requires-predecessors") {
+		t.Fatalf("expected non-first requires predecessors, got: %v", err)
+	}
+	kbSelfCycle := sealBaseline()
+	kbSelfCycle["first_baseline_rule"] = false
+	kbSelfCycle["supported_predecessor_digests"] = []any{kbSelfCycle["kernel_baseline_digest"]}
+	if _, err := verifyKernelBaselineRevision(kbSelfCycle); err == nil || !strings.Contains(err.Error(), "kernel-baseline-self-predecessor-cycle") {
+		t.Fatalf("expected self-predecessor cycle rejection, got: %v", err)
+	}
+	kbUnsorted := sealBaseline()
+	kbUnsorted["supported_platforms"] = []any{"linux/amd64", "darwin/arm64"}
+	if _, err := verifyKernelBaselineRevision(resignBaseline(kbUnsorted)); err == nil || !strings.Contains(err.Error(), "kernel-baseline-platforms") {
+		t.Fatalf("expected unsorted platforms rejection, got: %v", err)
+	}
+	kbBadLocks := sealBaseline()
+	kbBadLocks["runtime_lock_digests"] = map[string]any{"A2": shaD}
+	if _, err := verifyKernelBaselineRevision(resignBaseline(kbBadLocks)); err == nil || !strings.Contains(err.Error(), "kernel-baseline-runtime-locks") {
+		t.Fatalf("expected missing A3 runtime lock rejection, got: %v", err)
+	}
+	kbDishonest := sealBaseline()
+	kbDishonest["maturity"].(map[string]any)["formal_contract_gate_passed"] = true
+	if _, err := verifyKernelBaselineRevision(resignBaseline(kbDishonest)); err == nil || !strings.Contains(err.Error(), "maturity-flag-not-false:formal_contract_gate_passed") {
+		t.Fatalf("expected dishonest baseline maturity rejection, got: %v", err)
+	}
+	kbTampered := sealBaseline()
+	kbTampered["blueprint_revision"] = "tampered-rev"
+	if _, err := verifyKernelBaselineRevision(kbTampered); err == nil || !strings.Contains(err.Error(), "kernel-baseline-digest-tampered") {
+		t.Fatalf("expected baseline digest tamper rejection, got: %v", err)
 	}
 
 	// Negative: tampered chain_evaluation_digest

@@ -1081,7 +1081,7 @@ func requireValidUTCISO(m map[string]any, key string) (string, error) {
 		return "", fmt.Errorf("%s-format", key)
 	}
 	t, err := time.Parse("2006-01-02T15:04:05Z", s)
-	if err != nil || t.UTC().Format("2006-01-02T15:04:05Z") != s {
+	if err != nil || t.Year() < 1 || t.UTC().Format("2006-01-02T15:04:05Z") != s {
 		return "", fmt.Errorf("%s-invalid-calendar-time", key)
 	}
 	return s, nil

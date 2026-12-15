@@ -1,6 +1,6 @@
 # CT699 多租户细粒度 RBAC 职责分离策略层（`tenant_admin` / `module_operator` / `agent_operator` / `workorder_operator` / `auditor`）
 
-- **状态**：`in_progress`
+- **状态**：`accepted`
 - **阶段**：阶段 AP00 / 多租户安全治理（在 `src/veronica/adapters/rbac_boundary.py` 新增纯 stdlib 框架无关 `RbacPolicyPort`、`StaticTenantRbacPolicy` 与防符号链接 `load_rbac_policy_file`，接入 `MultiTenantPlatformRuntime`、HTTP/ASGI 与 `serve-asgi`/`serve-multitenant` CLI，默认未配置时 100% 向后兼容，配置后按最小权限 fail-closed 返回 `403`，接入双版 CI 第 21 套集成测试；非正式 Gate 声明）
 - **基线**：`cdd82e39`（`main`，CT698 已合入，全仓零遗留 P3）
 - **分支**：`codex/ct699-multitenant-rbac-separation-of-duties`
@@ -50,4 +50,11 @@
 
 ## 偏差与剩余风险
 
-- 待执行与独立审查后如实记录。
+- 无偏离白名单与设计目标；独立只读审查首审 **`0/0/0`**（`P1=0, P2=0, P3=0`，全仓零遗留 P3）。
+- 已完成验证：
+  - `git diff --check` 零错误，`src/veronica/` 零 `unittest`/`pytest`/`test_` 导入，`pyproject.toml: dependencies = []`。
+  - 双版 Python（Apple CPython `3.9.6` & `mise` CPython `3.13.16`）：`test_rbac_policy` + `test_multitenant_runtime` + `test_asgi_adapter` + `test_governed_agent_runner` 均 **25 项 OK**（1 项可选依赖跳过）。
+  - 隔离 A2 环境 `tools/runtime/.venv/bin/python`：`test_a2_live_uvicorn_ed25519` + `test_rbac_policy` **7/7 OK（`0.836s`）**。
+  - 双序导入零循环导入，全部 17 个租户作用域方法均接入 `self._authorize(...)`，未配置 RBAC 时 100% 保持既有兼容行为。
+- 剩余风险：
+  - 本切片为多租户可选 RBAC 职责分离原型能力，不构成正式 `ContractArtifactGate`、`ApplicationDependencyLockGate`、`PlatformIntegrationGate`、`DeploymentQualificationGate` 或 `ProductionApproval`。

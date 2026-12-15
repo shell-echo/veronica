@@ -1,5 +1,8 @@
 # C2/C3当前收口路径
 
+[CT699 多租户细粒度 RBAC 职责分离策略层（`tenant_admin` / `module_operator` / `agent_operator` / `workorder_operator` / `auditor`）](../CT699_MULTITENANT_RBAC_SEPARATION_OF_DUTIES.md)
+`accepted`（阶段 AP00/多租户安全→在 `src/veronica/adapters/rbac_boundary.py` 新增纯 stdlib 默认拒绝的 `RbacPolicyPort`、`StaticTenantRbacPolicy` 与防符号链接 `load_rbac_policy_file`（PEP 562 惰性导出），接入 `MultiTenantPlatformRuntime` 全部 17 个租户作用域方法、HTTP/ASGI 与 `serve-asgi`/`serve-multitenant`（`--rbac-policy-file` / `VERONICA_RBAC_POLICY_FILE`），纳入双版 CI 第 21 套集成测试并同步 `docs/DEPLOYMENT_PROTOTYPE.md` 第 12 节，未配置时 100% 保持既有兼容行为，非正式 Gate 声明）。在已合入 `main`（`cdd82e39`）的 CT698 基础上，双版 Python `3.9.6` & `3.13.16` 25 项全绿 + 隔离 A2 **7/7 OK（`0.836s`）**，实证五角色最小权限职责分离与未登记主体 `403` 拦截，独立首审 **`0/0/0`**（全仓零遗留 P3）。
+
 [CT698 `build-gate-submission` 可选绑定 A3 双容器实机证据、Go Witness 对齐与全仓零 P3 总封板复验](../CT698_GATE_SUBMISSION_A3_BINDING_AND_FULL_REGRESSION.md)
 `accepted`（阶段 D/AP00 方案 A3 & 总封板→向后兼容扩展 `gate_submission_bundle.py`、`cli.py`（`--a3-container-report`）与 Go `1.26.10` Witness 支持可选绑定并 fail-closed 验真 `veronica-ap00-a3-container-stack-v1` 实机双容器报告，未传入时 100% 保持既有 10 键体零改动，非正式 Gate 声明）。在已合入 `main`（`9dbcf7f6`）的 CT697 基础上完成全仓双版总封板回归（Apple `3.9.6` & `mise` `3.13.16` 5 套核心 **19/19 OK** + 全 20 套集成 **86/86 OK** + A2/A3 双锁与 `verify-reproducible` `474` 文件跨版本同摘要 + 隔离 A2 **5/5 OK** + Go Witness **6/6 PASS + 2/2 OK** + 实机 A3 双容器审签包 Python/Go 双语言验真 `verified: true` + 既有新加坡 Linux `arm64` 10 键审签提交包 `sha256:c2ae9448...` 双语言零漂移兼容），独立终审 **`0/0/0`**（全仓零遗留 P3）。
 

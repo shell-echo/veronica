@@ -1,7 +1,8 @@
-"""Integration tests for CT691 Option A3 `PostgresAgentStoreBundle` (bare stdlib + live Docker Postgres)."""
+"""Integration tests for CT691/CT692 Option A3 `PostgresAgentStoreBundle` & runtime wiring."""
 
 from __future__ import annotations
 
+import asyncio
 import importlib.util
 import json
 import os
@@ -9,18 +10,25 @@ from pathlib import Path
 import shutil
 import subprocess
 import tempfile
+from typing import Optional, Tuple
 import unittest
+from unittest import mock
 
 from veronica.adapters import (
     AgentStorePort,
     DeterministicStubLlmAdapter,
     LlmCompletionRequest,
     LlmMessage,
+    MultiTenantAsgiAdapter,
     PostgresAgentStoreBundle,
 )
 from veronica.governed_agent_runner import (
     GovernedAgentLlmRunner,
     verify_agent_audit_snapshot,
+)
+from veronica.tenant_runtime import (
+    AGENT_POSTGRES_DSN_ENV_VAR,
+    MultiTenantPlatformRuntime,
 )
 
 
@@ -50,6 +58,209 @@ class TestPostgresAgentStoreAdapter(unittest.TestCase):
             with self.assertRaisesRegex(RuntimeError, 'postgres-asyncpg-dependency-missing'):
                 store.get_grant('g-1')
         store.close()
+
+    def test_runtime_env_wiring_fail_closed_and_compose_a3_contract(self) -> None:
+        compose_path = REPO_ROOT / 'compose.a3.yaml'
+        self.assertTrue(compose_path.is_file())
+        compose_text = compose_path.read_text(encoding='utf-8')
+        for required in (
+            'postgres:16-alpine',
+            'VERONICA_AGENT_POSTGRES_DSN:',
+            'read_only: true',
+            'no-new-privileges:true',
+            'VERONICA_POSTGRES_PASSWORD:?',
+        ):
+            self.assertIn(required, compose_text)
+
+        with tempfile.TemporaryDirectory() as td:
+            bad_secret = 'bad-secret-pw-777'
+            with self.assertRaisesRegex(ValueError, 'postgres-invalid-dsn') as ctx:
+                MultiTenantPlatformRuntime(
+                    Path(td) / 'r1',
+                    llm_provider=DeterministicStubLlmAdapter(),
+                    agent_postgres_dsn=f'mysql://veronica:{bad_secret}@127.0.0.1/db',
+                )
+            self.assertNotIn(bad_secret, str(ctx.exception))
+
+            with mock.patch.dict(os.environ, {AGENT_POSTGRES_DSN_ENV_VAR: 'invalid-dsn-value'}):
+                with self.assertRaisesRegex(ValueError, 'postgres-invalid-dsn'):
+                    MultiTenantPlatformRuntime(
+                        Path(td) / 'r2',
+                        llm_provider=DeterministicStubLlmAdapter(),
+                    )
+
+            valid_dsn = 'postgresql://veronica:secret-pw-888@127.0.0.1:5432/veronica'
+            with mock.patch.dict(os.environ, {AGENT_POSTGRES_DSN_ENV_VAR: valid_dsn}):
+                rt = MultiTenantPlatformRuntime(
+                    Path(td) / 'r3',
+                    llm_provider=DeterministicStubLlmAdapter(),
+                )
+                try:
+                    self.assertNotIn('secret-pw-888', repr(rt))
+                    if not HAS_ASYNCPG:
+                        with self.assertRaisesRegex(RuntimeError, 'postgres-asyncpg-dependency-missing'):
+                            rt.issue_agent_grant(
+                                'tenant-env',
+                                'principal-env',
+                                'tenant-env',
+                                {
+                                    'grant_id': 'g-env-1',
+                                    'allowed_models': ['gpt-4o-mini'],
+                                    'budget_token_limit': 100,
+                                    'max_tokens_per_call': 50,
+                                },
+                            )
+                finally:
+                    rt.close()
+
+    @unittest.skipUnless(
+        HAS_ASYNCPG and bool(TEST_PG_DSN),
+        'Requires Apache-2.0 asyncpg and VERONICA_TEST_POSTGRES_DSN',
+    )
+    def test_live_postgres_multitenant_asgi_runtime_e2e_and_cold_restart(self) -> None:
+        async def _call_asgi(app: MultiTenantAsgiAdapter, method: str, path: str, tenant: str, principal: str, body: Optional[dict] = None) -> Tuple[int, dict]:
+            raw_body = json.dumps(body).encode('utf-8') if body is not None else b''
+            headers = [
+                (b'x-veronica-tenant-id', tenant.encode('utf-8')),
+                (b'x-veronica-principal-id', principal.encode('utf-8')),
+            ]
+            if body is not None:
+                headers.append((b'content-type', b'application/json'))
+            scope = {
+                'type': 'http',
+                'asgi': {'version': '3.0'},
+                'http_version': '1.1',
+                'method': method,
+                'scheme': 'http',
+                'path': path,
+                'raw_path': path.encode('utf-8'),
+                'query_string': b'',
+                'headers': headers,
+            }
+            sent = False
+            status_code = 0
+            chunks: list[bytes] = []
+
+            async def receive() -> dict:
+                nonlocal sent
+                if not sent:
+                    sent = True
+                    return {'type': 'http.request', 'body': raw_body, 'more_body': False}
+                return {'type': 'http.disconnect'}
+
+            async def send(msg: dict) -> None:
+                nonlocal status_code
+                if msg['type'] == 'http.response.start':
+                    status_code = msg['status']
+                elif msg['type'] == 'http.response.body':
+                    chunks.append(msg.get('body', b''))
+
+            await app(scope, receive, send)
+            return status_code, json.loads(b''.join(chunks).decode('utf-8'))
+
+        with tempfile.TemporaryDirectory() as td:
+            with mock.patch.dict(os.environ, {AGENT_POSTGRES_DSN_ENV_VAR: TEST_PG_DSN}):
+                rt1 = MultiTenantPlatformRuntime(Path(td) / 'data1', llm_provider=DeterministicStubLlmAdapter())
+                app1 = MultiTenantAsgiAdapter(rt1)
+                try:
+                    s_g1, _ = asyncio.run(
+                        _call_asgi(
+                            app1,
+                            'POST',
+                            '/v1/tenants/tenant-a3-one/agent/grants',
+                            'tenant-a3-one',
+                            'principal-one',
+                            {
+                                'grant_id': 'g-a3-shared',
+                                'allowed_models': ['gpt-4o-mini'],
+                                'budget_token_limit': 120,
+                                'max_tokens_per_call': 40,
+                            },
+                        )
+                    )
+                    self.assertEqual(s_g1, 200)
+                    s_g2, _ = asyncio.run(
+                        _call_asgi(
+                            app1,
+                            'POST',
+                            '/v1/tenants/tenant-a3-two/agent/grants',
+                            'tenant-a3-two',
+                            'principal-two',
+                            {
+                                'grant_id': 'g-a3-shared',
+                                'allowed_models': ['gpt-4o-mini'],
+                                'budget_token_limit': 120,
+                                'max_tokens_per_call': 40,
+                            },
+                        )
+                    )
+                    self.assertEqual(s_g2, 200)
+
+                    s_t1, turn1 = asyncio.run(
+                        _call_asgi(
+                            app1,
+                            'POST',
+                            '/v1/tenants/tenant-a3-one/agent/turns',
+                            'tenant-a3-one',
+                            'principal-one',
+                            {
+                                'grant_id': 'g-a3-shared',
+                                'work_order_id': 'wo-a3-1',
+                                'model': 'gpt-4o-mini',
+                                'messages': [{'role': 'user', 'content': 'hello a3 pg asgi'}],
+                                'max_tokens': 24,
+                            },
+                        )
+                    )
+                    self.assertEqual(s_t1, 200)
+                    self.assertEqual(turn1['status'], 'completed')
+
+                    s_a1, audit1 = asyncio.run(
+                        _call_asgi(
+                            app1,
+                            'GET',
+                            '/v1/tenants/tenant-a3-one/agent/audit',
+                            'tenant-a3-one',
+                            'principal-one',
+                        )
+                    )
+                    self.assertEqual(s_a1, 200)
+                    self.assertTrue(verify_agent_audit_snapshot(audit1)['verified'])
+                    self.assertEqual(audit1['completed_turn_count'], 1)
+                    # Cross-tenant isolation check
+                    s_x, _ = asyncio.run(
+                        _call_asgi(
+                            app1,
+                            'GET',
+                            '/v1/tenants/tenant-a3-one/agent/audit',
+                            'tenant-a3-two',
+                            'principal-two',
+                        )
+                    )
+                    self.assertEqual(s_x, 403)
+                finally:
+                    rt1.close()
+
+                # Cold restart on a brand-new empty data dir pointing at the same Postgres cluster!
+                rt2 = MultiTenantPlatformRuntime(Path(td) / 'data2', llm_provider=DeterministicStubLlmAdapter())
+                app2 = MultiTenantAsgiAdapter(rt2)
+                try:
+                    s_a2, audit2 = asyncio.run(
+                        _call_asgi(
+                            app2,
+                            'GET',
+                            '/v1/tenants/tenant-a3-one/agent/audit',
+                            'tenant-a3-one',
+                            'principal-one',
+                        )
+                    )
+                    self.assertEqual(s_a2, 200)
+                    self.assertEqual(
+                        audit2['agent_audit_snapshot_digest'],
+                        audit1['agent_audit_snapshot_digest'],
+                    )
+                finally:
+                    rt2.close()
 
     @unittest.skipUnless(
         HAS_ASYNCPG and bool(TEST_PG_DSN),

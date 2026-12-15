@@ -46,6 +46,10 @@ from veronica.adapters.llm_provider_boundary import (
     LlmToolDefinition,
     OpenAICompatibleHttpAdapter,
 )
+from veronica.adapters.postgres_store_boundary import (
+    PostgresAgentStoreBundle,
+    _validate_postgres_dsn,
+)
 from veronica.first_loop_runtime import FirstLoopPlatformRuntime
 from veronica.governed_agent_runner import GovernedAgentLlmRunner
 from veronica.http_server import MAX_BODY_BYTES, _VeronicaThreadingHTTPServer
@@ -65,6 +69,7 @@ MULTITENANT_METRICS_FORMAT = 'veronica-ap00-multitenant-metrics-v1'
 PROMETHEUS_CONTENT_TYPE = 'text/plain; version=0.0.4; charset=utf-8'
 WORKORDER_AUDIT_SNAPSHOT_FORMAT = 'veronica-ap00-workorder-audit-snapshot-v1'
 MODULE_AUDIT_SNAPSHOT_FORMAT = 'veronica-ap00-module-audit-snapshot-v1'
+AGENT_POSTGRES_DSN_ENV_VAR = 'VERONICA_AGENT_POSTGRES_DSN'
 OWNER_METADATA_FILENAME = 'workorder_owner.json'
 _SAFE_ID_RE = re.compile(r'^[A-Za-z0-9][A-Za-z0-9._-]{0,63}\Z')
 _HEX64_RE = re.compile(r'^[0-9a-f]{64}\Z')
@@ -170,6 +175,7 @@ class MultiTenantPlatformRuntime:
         *,
         modules_root: Optional[Path] = None,
         llm_provider: Optional[LlmProviderPort] = None,
+        agent_postgres_dsn: Optional[str] = None,
     ) -> None:
         self.data_dir = Path(data_dir).resolve()
         self.data_dir.mkdir(parents=True, exist_ok=True)
@@ -185,6 +191,11 @@ class MultiTenantPlatformRuntime:
         self._llm_provider: LlmProviderPort = (
             llm_provider if llm_provider is not None else build_default_llm_provider_from_env()
         )
+        if agent_postgres_dsn is not None:
+            self._agent_postgres_dsn: Optional[str] = _validate_postgres_dsn(agent_postgres_dsn)
+        else:
+            env_pg_dsn = os.environ.get(AGENT_POSTGRES_DSN_ENV_VAR, '').strip()
+            self._agent_postgres_dsn = _validate_postgres_dsn(env_pg_dsn) if env_pg_dsn else None
         self._registry_lock = threading.Lock()
         self._runtimes: Dict[Tuple[str, str], FirstLoopPlatformRuntime] = {}
         self._owners: Dict[Tuple[str, str], str] = {}
@@ -659,11 +670,15 @@ class MultiTenantPlatformRuntime:
         with self._registry_lock:
             runner = self._agent_runners.get(t_tenant)
             if runner is None:
-                tenant_dir = self._tenants_root / t_tenant
-                agent_dir = self._tenant_agent_dir(t_tenant)
-                if tenant_dir.is_symlink() or agent_dir.is_symlink():
-                    raise ValueError('multitenant-symlink-forbidden')
-                runner = GovernedAgentLlmRunner(agent_dir, t_tenant, self._llm_provider)
+                if self._agent_postgres_dsn is not None:
+                    pg_store = PostgresAgentStoreBundle(self._agent_postgres_dsn, t_tenant)
+                    runner = GovernedAgentLlmRunner(None, t_tenant, self._llm_provider, store=pg_store)
+                else:
+                    tenant_dir = self._tenants_root / t_tenant
+                    agent_dir = self._tenant_agent_dir(t_tenant)
+                    if tenant_dir.is_symlink() or agent_dir.is_symlink():
+                        raise ValueError('multitenant-symlink-forbidden')
+                    runner = GovernedAgentLlmRunner(agent_dir, t_tenant, self._llm_provider)
                 self._agent_runners[t_tenant] = runner
             return runner
 

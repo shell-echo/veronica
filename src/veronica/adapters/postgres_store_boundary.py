@@ -12,6 +12,7 @@ Honesty boundary: Option A3 adapter prototype does NOT alter formal Gate status.
 from __future__ import annotations
 
 import asyncio
+import concurrent.futures
 import contextlib
 import hashlib
 import json
@@ -20,7 +21,7 @@ import re
 import struct
 import threading
 import time
-from typing import Any, Iterator, List, Optional, Tuple
+from typing import Any, Callable, Iterator, List, Optional, Tuple
 from urllib import parse as urlparse
 
 from veronica.adapters.store_boundary import AGENT_STORE_FILENAMES
@@ -37,6 +38,45 @@ def _advisory_lock_keys(scope: str) -> Tuple[int, int]:
 
 
 _SCHEMA_INIT_LOCK_KEYS = _advisory_lock_keys('veronica:pg:schema_init:v1')
+_TIMEOUT_ERRORS = (TimeoutError, asyncio.TimeoutError, concurrent.futures.TimeoutError)
+_STALE_PG_EXCEPTION_NAMES = frozenset({
+    'ConnectionDoesNotExistError',
+    'CannotConnectNowError',
+    'AdminShutdownError',
+    'CrashShutdownError',
+    'PostgresConnectionError',
+    'ConnectionFailureError',
+})
+
+
+def _is_conn_closed(conn: Any) -> bool:
+    is_closed_fn = getattr(conn, 'is_closed', None)
+    if not callable(is_closed_fn):
+        return False
+    try:
+        return bool(is_closed_fn())
+    except Exception:
+        return True
+
+
+def _is_stale_connection_error(exc: BaseException, conn: Any) -> bool:
+    if not isinstance(exc, Exception) or isinstance(exc, _TIMEOUT_ERRORS):
+        return False
+    if conn is not None and _is_conn_closed(conn):
+        return True
+    if isinstance(exc, (ConnectionError, EOFError, OSError)):
+        return True
+    sqlstate = getattr(exc, 'sqlstate', None)
+    if isinstance(sqlstate, str) and (sqlstate.startswith('08') or sqlstate in ('57P01', '57P02', '57P03')):
+        return True
+    cls_name = type(exc).__name__
+    if cls_name in _STALE_PG_EXCEPTION_NAMES:
+        return True
+    if cls_name == 'InterfaceError':
+        msg = str(exc).lower()
+        if 'closed' in msg or 'connection' in msg:
+            return True
+    return False
 
 
 def _canonical_sha256(obj: Any) -> str:
@@ -147,16 +187,20 @@ class PostgresAgentStoreBundle:
     def __repr__(self) -> str:
         return f"PostgresAgentStoreBundle(tenant_id={self._tenant_id!r}, dsn={self._redacted!r})"
 
-    def _ensure_connected(self) -> None:
+    def _ensure_connected(self) -> Any:
         if self._closed:
             raise RuntimeError('postgres-store-closed')
-        if self._conn is not None:
-            return
         with self._init_lock:
             if self._closed:
                 raise RuntimeError('postgres-store-closed')
             if self._conn is not None:
-                return
+                if not _is_conn_closed(self._conn):
+                    return self._conn
+                if self._advisory_lock_depth > 0:
+                    raise ConnectionError('postgres-advisory-lock-connection-lost')
+                self._drop_connection()
+            elif self._advisory_lock_depth > 0:
+                raise ConnectionError('postgres-advisory-lock-connection-lost')
             try:
                 import asyncpg
             except ImportError as exc:
@@ -178,9 +222,25 @@ class PostgresAgentStoreBundle:
             try:
                 self._conn = self._run(asyncpg.connect(dsn=self._dsn, timeout=self._timeout))
                 self._run(self._init_schemas())
+                return self._conn
             except BaseException:
-                self.close()
+                self._drop_connection()
                 raise
+
+    def _run_db_op(self, op_factory: Callable[[Any], Any], *, idempotent_read: bool = False) -> Any:
+        with self._advisory_lock_guard:
+            max_attempts = 2 if (idempotent_read and self._advisory_lock_depth == 0) else 1
+            for attempt in range(max_attempts):
+                conn = self._ensure_connected()
+                try:
+                    return self._run(op_factory(conn))
+                except BaseException as exc:
+                    stale = _is_stale_connection_error(exc, conn)
+                    if stale and self._advisory_lock_depth == 0:
+                        self._drop_connection()
+                        if attempt + 1 < max_attempts and not self._closed:
+                            continue
+                    raise
 
     def _run(self, coro: Any, *, timeout: Optional[float] = None) -> Any:
         assert self._loop is not None
@@ -229,10 +289,10 @@ class PostgresAgentStoreBundle:
                 except Exception:
                     pass
 
-    async def _acquire_advisory_lock_bounded(self, k1: int, k2: int, wait_timeout: float) -> None:
+    async def _acquire_advisory_lock_bounded(self, conn: Any, k1: int, k2: int, wait_timeout: float) -> None:
         deadline = time.monotonic() + wait_timeout
         while True:
-            got = await self._conn.fetchval('SELECT pg_try_advisory_lock($1, $2)', k1, k2)
+            got = await conn.fetchval('SELECT pg_try_advisory_lock($1, $2)', k1, k2)
             if got is True:
                 return
             remaining = deadline - time.monotonic()
@@ -245,46 +305,58 @@ class PostgresAgentStoreBundle:
         """Acquire per-tenant PostgreSQL session advisory lock for cross-replica fencing.
 
         Uses bounded non-blocking `pg_try_advisory_lock` polling so lock-wait timeouts never
-        orphan an in-flight `pg_advisory_lock` query. If `pg_advisory_unlock` fails or returns
-        false, fails closed by disconnecting the session so PostgreSQL immediately releases the lock.
+        orphan an in-flight `pg_advisory_lock` query. When the cached connection was closed or
+        hits a stale-socket error before the lock is held (`depth == 0`), transparently drops
+        and reconnects once so PostgreSQL restarts recover without transient 500s. If
+        `pg_advisory_unlock` fails or returns false, fails closed by disconnecting the session.
         """
         lock_wait = self._timeout if wait_timeout is None else float(wait_timeout)
         if isinstance(wait_timeout, bool) or not math.isfinite(lock_wait) or lock_wait <= 0:
             raise ValueError('postgres-invalid-timeout')
         with self._advisory_lock_guard:
-            self._ensure_connected()
             acquired_here = False
             if self._advisory_lock_depth == 0:
                 k1, k2 = self._tenant_lock_keys
-                try:
-                    self._run(
-                        self._acquire_advisory_lock_bounded(k1, k2, lock_wait),
-                        timeout=lock_wait + self._timeout,
-                    )
-                except TimeoutError as exc:
-                    if str(exc) != 'postgres-advisory-lock-timeout':
+                for attempt in range(2):
+                    conn = self._ensure_connected()
+                    try:
+                        self._run(
+                            self._acquire_advisory_lock_bounded(conn, k1, k2, lock_wait),
+                            timeout=lock_wait + self._timeout,
+                        )
+                        break
+                    except _TIMEOUT_ERRORS as exc:
+                        if str(exc) != 'postgres-advisory-lock-timeout':
+                            self._drop_connection()
+                        raise
+                    except BaseException as exc:
+                        stale = _is_stale_connection_error(exc, conn)
                         self._drop_connection()
-                    raise
-                except BaseException:
-                    self._drop_connection()
-                    raise
+                        if attempt == 0 and stale and not self._closed:
+                            continue
+                        raise
                 acquired_here = True
+            else:
+                self._ensure_connected()
             self._advisory_lock_depth += 1
             try:
                 yield
             finally:
                 self._advisory_lock_depth = max(0, self._advisory_lock_depth - 1)
                 if acquired_here and self._advisory_lock_depth == 0 and not self._closed and self._conn is not None:
-                    k1, k2 = self._tenant_lock_keys
-                    try:
-                        unlocked = self._run(
-                            self._conn.fetchval('SELECT pg_advisory_unlock($1, $2)', k1, k2),
-                            timeout=min(self._timeout, 5.0),
-                        )
-                        if unlocked is not True:
-                            self._drop_connection()
-                    except Exception:
+                    if _is_conn_closed(self._conn):
                         self._drop_connection()
+                    else:
+                        k1, k2 = self._tenant_lock_keys
+                        try:
+                            unlocked = self._run(
+                                self._conn.fetchval('SELECT pg_advisory_unlock($1, $2)', k1, k2),
+                                timeout=min(self._timeout, 5.0),
+                            )
+                            if unlocked is not True:
+                                self._drop_connection()
+                        except Exception:
+                            self._drop_connection()
 
     async def _init_schemas(self) -> None:
         async with self._conn.transaction():
@@ -357,19 +429,18 @@ class PostgresAgentStoreBundle:
     ) -> None:
         if tenant_id != self._tenant_id:
             raise PermissionError('agent-grant-tenant-mismatch')
-        self._ensure_connected()
 
-        async def _op() -> None:
+        async def _op(conn: Any) -> None:
             try:
-                async with self._conn.transaction():
-                    existing = await self._conn.fetchrow(
+                async with conn.transaction():
+                    existing = await conn.fetchrow(
                         'SELECT grant_id FROM bp03_agent_grants WHERE tenant_id = $1 AND grant_id = $2',
                         self._tenant_id,
                         grant_id,
                     )
                     if existing is not None:
                         raise ValueError(f'agent-grant-already-exists:{grant_id}')
-                    await self._conn.execute(
+                    await conn.execute(
                         """
                         INSERT INTO bp03_agent_grants (
                             tenant_id, grant_id, principal_id, allowed_models_json,
@@ -388,7 +459,7 @@ class PostgresAgentStoreBundle:
                     raise ValueError(f'agent-grant-already-exists:{grant_id}') from exc
                 raise
 
-        self._run(_op())
+        self._run_db_op(_op, idempotent_read=False)
 
     def revoke_grant(
         self,
@@ -400,11 +471,10 @@ class PostgresAgentStoreBundle:
     ) -> None:
         if caller_tenant_id != self._tenant_id:
             raise PermissionError('agent-grant-tenant-mismatch')
-        self._ensure_connected()
 
-        async def _op() -> None:
-            async with self._conn.transaction():
-                row = await self._conn.fetchrow(
+        async def _op(conn: Any) -> None:
+            async with conn.transaction():
+                row = await conn.fetchrow(
                     'SELECT tenant_id, principal_id, state FROM bp03_agent_grants WHERE tenant_id = $1 AND grant_id = $2',
                     self._tenant_id,
                     grant_id,
@@ -415,19 +485,17 @@ class PostgresAgentStoreBundle:
                     raise PermissionError('agent-grant-tenant-mismatch')
                 if not allow_tenant_admin_override and row['principal_id'] != caller_principal_id:
                     raise PermissionError('agent-grant-principal-mismatch')
-                await self._conn.execute(
+                await conn.execute(
                     "UPDATE bp03_agent_grants SET state = 'revoked' WHERE tenant_id = $1 AND grant_id = $2",
                     self._tenant_id,
                     grant_id,
                 )
 
-        self._run(_op())
+        self._run_db_op(_op, idempotent_read=False)
 
     def get_grant(self, grant_id: str) -> Optional[dict]:
-        self._ensure_connected()
-
-        async def _op() -> Optional[dict]:
-            row = await self._conn.fetchrow(
+        async def _op(conn: Any) -> Optional[dict]:
+            row = await conn.fetchrow(
                 """
                 SELECT tenant_id, principal_id, allowed_models_json,
                        budget_token_limit, max_tokens_per_call, state
@@ -447,13 +515,11 @@ class PostgresAgentStoreBundle:
                 'state': row['state'],
             }
 
-        return self._run(_op())
+        return self._run_db_op(_op, idempotent_read=True)
 
     def list_grants(self, *, principal_id: str) -> List[dict]:
-        self._ensure_connected()
-
-        async def _op() -> List[dict]:
-            rows = await self._conn.fetch(
+        async def _op(conn: Any) -> List[dict]:
+            rows = await conn.fetch(
                 """
                 SELECT grant_id, tenant_id, principal_id, allowed_models_json,
                        budget_token_limit, max_tokens_per_call, state
@@ -477,36 +543,32 @@ class PostgresAgentStoreBundle:
                 for r in rows
             ]
 
-        return self._run(_op())
+        return self._run_db_op(_op, idempotent_read=True)
 
     def used_tokens_for_grant(self, grant_id: str) -> int:
-        self._ensure_connected()
-
-        async def _op() -> int:
-            val = await self._conn.fetchval(
+        async def _op(conn: Any) -> int:
+            val = await conn.fetchval(
                 'SELECT COALESCE(SUM(total_tokens), 0) FROM bp03r1_llm_usage_ledger WHERE tenant_id = $1 AND grant_id = $2',
                 self._tenant_id,
                 grant_id,
             )
             return int(val or 0)
 
-        return self._run(_op())
+        return self._run_db_op(_op, idempotent_read=True)
 
     def next_turn_seq(self) -> int:
-        self._ensure_connected()
-
-        async def _op() -> int:
-            t_seq = await self._conn.fetchval(
+        async def _op(conn: Any) -> int:
+            t_seq = await conn.fetchval(
                 'SELECT COALESCE(MAX(seq), 0) FROM bp01_agent_turn_log WHERE tenant_id = $1',
                 self._tenant_id,
             )
-            u_seq = await self._conn.fetchval(
+            u_seq = await conn.fetchval(
                 'SELECT COALESCE(MAX(seq), 0) FROM bp03r1_llm_usage_ledger WHERE tenant_id = $1',
                 self._tenant_id,
             )
             return max(int(t_seq or 0), int(u_seq or 0)) + 1
 
-        return self._run(_op())
+        return self._run_db_op(_op, idempotent_read=True)
 
     def record_failed_turn(
         self,
@@ -521,11 +583,10 @@ class PostgresAgentStoreBundle:
     ) -> None:
         if tenant_id != self._tenant_id:
             raise PermissionError('agent-grant-tenant-mismatch')
-        self._ensure_connected()
 
-        async def _op() -> None:
-            async with self._conn.transaction():
-                await self._conn.execute(
+        async def _op(conn: Any) -> None:
+            async with conn.transaction():
+                await conn.execute(
                     """
                     INSERT INTO bp01_agent_turn_log (
                         tenant_id, turn_id, grant_id, work_order_id, status,
@@ -541,7 +602,7 @@ class PostgresAgentStoreBundle:
                     receipt_digest,
                 )
 
-        self._run(_op())
+        self._run_db_op(_op, idempotent_read=False)
 
     def record_usage_entry(
         self,
@@ -560,11 +621,10 @@ class PostgresAgentStoreBundle:
     ) -> None:
         if tenant_id != self._tenant_id:
             raise PermissionError('agent-grant-tenant-mismatch')
-        self._ensure_connected()
 
-        async def _op() -> None:
-            async with self._conn.transaction():
-                await self._conn.execute(
+        async def _op(conn: Any) -> None:
+            async with conn.transaction():
+                await conn.execute(
                     """
                     INSERT INTO bp03r1_llm_usage_ledger (
                         tenant_id, turn_id, grant_id, work_order_id, provider_id, model,
@@ -584,7 +644,7 @@ class PostgresAgentStoreBundle:
                     entry_digest,
                 )
 
-        self._run(_op())
+        self._run_db_op(_op, idempotent_read=False)
 
     def record_completed_turn(
         self,
@@ -600,11 +660,10 @@ class PostgresAgentStoreBundle:
     ) -> None:
         if tenant_id != self._tenant_id:
             raise PermissionError('agent-grant-tenant-mismatch')
-        self._ensure_connected()
 
-        async def _op() -> None:
-            async with self._conn.transaction():
-                await self._conn.execute(
+        async def _op(conn: Any) -> None:
+            async with conn.transaction():
+                await conn.execute(
                     """
                     INSERT INTO bp01_agent_turn_log (
                         tenant_id, turn_id, grant_id, work_order_id, status,
@@ -621,21 +680,19 @@ class PostgresAgentStoreBundle:
                     receipt_digest,
                 )
 
-        self._run(_op())
+        self._run_db_op(_op, idempotent_read=False)
 
     def export_store_audit_stats(self) -> dict:
-        self._ensure_connected()
-
-        async def _op() -> dict:
-            async with self._conn.transaction(readonly=True, isolation='repeatable_read'):
-                g_rows = await self._conn.fetch(
+        async def _op(conn: Any) -> dict:
+            async with conn.transaction(readonly=True, isolation='repeatable_read'):
+                g_rows = await conn.fetch(
                     """
                     SELECT grant_id, principal_id, allowed_models_json, budget_token_limit, max_tokens_per_call, state
                     FROM bp03_agent_grants WHERE tenant_id = $1 ORDER BY grant_id ASC
                     """,
                     self._tenant_id,
                 )
-                u_rows = await self._conn.fetch(
+                u_rows = await conn.fetch(
                     """
                     SELECT turn_id, grant_id, work_order_id, provider_id, model,
                            prompt_tokens, completion_tokens, total_tokens, response_digest, entry_digest
@@ -643,7 +700,7 @@ class PostgresAgentStoreBundle:
                     """,
                     self._tenant_id,
                 )
-                t_rows = await self._conn.fetch(
+                t_rows = await conn.fetch(
                     """
                     SELECT turn_id, grant_id, work_order_id, status,
                            request_digest, response_digest, usage_entry_digest, error_code, receipt_digest
@@ -668,7 +725,7 @@ class PostgresAgentStoreBundle:
                 'total_tokens_used': sum(int(r['total_tokens']) for r in u_list),
             }
 
-        return self._run(_op())
+        return self._run_db_op(_op, idempotent_read=True)
 
     def close(self) -> None:
         self._closed = True

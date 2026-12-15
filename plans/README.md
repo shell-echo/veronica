@@ -1,5 +1,8 @@
 # 实施切片计划索引
 
+[CT711 方案 A3 `PostgresAgentStoreBundle` PostgreSQL 重启/断连透明自愈重连](CT711_POSTGRES_AUTO_RECONNECT_ON_FAILOVER.md)
+`in_progress`（阶段 AP00/方案 A3 多主机故障恢复加固→修复真实新加坡双主机 Stage 8 暴露的陈旧 `asyncpg` 连接未检测 `is_closed()` 及建连失败误置 `_closed=True` 缺陷，实现锁外透明 1 次重连自愈与锁内 fail-closed 保护，非正式 Gate 声明）。
+
 [CT710 多副本 A3 与 Kubernetes 契约接入 GitHub Actions CI 及全仓双版总封板](CT710_MULTI_REPLICA_K8S_CI_AND_FINAL_SEAL.md)
 `accepted`（阶段 AP00/CT707–CT710 收官总封板→将 `verify-k8s-contracts`、`verify-a3-multi-replica --contracts-only` 与实机 `verify-a3-multi-replica` 接入 GitHub Actions CI 并完成全仓双版 5 核心 **19/19** + 全 21 集成 **92/92** + 跨语言 Go **2/2** + A2/A3 双锁 + K8s/多副本静态契约 + 无 `.git` `475` 文件同摘要 + 隔离 A2 **8/8** + Go Witness **7/7 PASS** + 裸宿主机实机双副本 A3 全绿封板，独立终审 **`0/0/0`**，全仓零遗留 P3，非正式 Gate 声明）。
 

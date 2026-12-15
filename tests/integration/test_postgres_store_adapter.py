@@ -19,6 +19,7 @@ import unittest
 from unittest import mock
 
 from veronica.adapters import (
+    AgentSessionStorePort,
     AgentStorePort,
     DeterministicStubLlmAdapter,
     LlmCompletionRequest,
@@ -57,6 +58,7 @@ class TestPostgresAgentStoreAdapter(unittest.TestCase):
         secret_pw = 'super-secret-pg-password-999'
         store = PostgresAgentStoreBundle(f'postgresql://veronica:{secret_pw}@127.0.0.1:5432/veronica', 'tenant-pg')
         self.assertIsInstance(store, AgentStorePort)
+        self.assertIsInstance(store, AgentSessionStorePort)
         self.assertNotIn(secret_pw, repr(store))
         self.assertIn('postgresql://127.0.0.1:5432/veronica', repr(store))
 
@@ -585,6 +587,110 @@ class TestPostgresAgentStoreAdapter(unittest.TestCase):
                 self.assertEqual(len(i_conns), 3)
             finally:
                 bi.close()
+
+        # (j) CT716 mocked-asyncpg PostgresAgentStoreBundle session create/append/list/get/delete (BP03R2)
+        class _SessionMockConn(_MockPgConn):
+            def __init__(self) -> None:
+                super().__init__(try_lock_ret=True, unlock_ret=True)
+                self.sessions: dict = {}
+                self.messages: list = []
+
+            async def execute(self, sql: str, *args):
+                s = ' '.join(sql.split())
+                if 'INSERT INTO bp01_agent_sessions' in s:
+                    tid, sid, pid, gid, sp = args
+                    if (tid, sid) in self.sessions:
+                        err = RuntimeError('dup')
+                        err.sqlstate = '23505'  # type: ignore[attr-defined]
+                        raise err
+                    self.sessions[(tid, sid)] = {
+                        'tenant_id': tid, 'session_id': sid, 'principal_id': pid, 'grant_id': gid,
+                        'state': 'active', 'system_prompt': sp, 'erased_message_count': 0,
+                        'deleted_by_principal_id': '', 'deleted_reason': '', 'tombstone_digest': '',
+                    }
+                    return 'OK'
+                if 'INSERT INTO bp01_agent_session_messages' in s:
+                    tid, sid, role, content, tcid, tcs = args
+                    self.messages.append({
+                        'seq': len(self.messages) + 1, 'tenant_id': tid, 'session_id': sid,
+                        'role': role, 'content': content, 'tool_call_id': tcid, 'tool_calls_json': tcs,
+                    })
+                    return 'OK'
+                if 'DELETE FROM bp01_agent_session_messages' in s:
+                    tid, sid = args
+                    self.messages = [m for m in self.messages if not (m['tenant_id'] == tid and m['session_id'] == sid)]
+                    return 'OK'
+                if 'UPDATE bp01_agent_sessions' in s:
+                    tid, sid, erased, by_p, reason, tomb = args
+                    row = self.sessions[(tid, sid)]
+                    row.update({
+                        'state': 'deleted', 'system_prompt': '', 'erased_message_count': erased,
+                        'deleted_by_principal_id': by_p, 'deleted_reason': reason, 'tombstone_digest': tomb,
+                    })
+                    return 'OK'
+                return await super().execute(sql, *args)
+
+            async def fetchrow(self, sql: str, *args):
+                s = ' '.join(sql.split())
+                if 'FROM bp01_agent_sessions' in s:
+                    return self.sessions.get((args[0], args[1]))
+                return await super().fetchrow(sql, *args)
+
+            async def fetchval(self, sql: str, *args):
+                s = ' '.join(sql.split())
+                if 'COUNT(*) FROM bp01_agent_session_messages' in s:
+                    tid, sid = args
+                    return sum(1 for m in self.messages if m['tenant_id'] == tid and m['session_id'] == sid)
+                return await super().fetchval(sql, *args)
+
+            async def fetch(self, sql: str, *args):
+                s = ' '.join(sql.split())
+                if 'FROM bp01_agent_sessions s' in s:
+                    tid = args[0]
+                    pid = args[1] if len(args) > 1 else None
+                    out = []
+                    for row in sorted(self.sessions.values(), key=lambda r: r['session_id']):
+                        if row['tenant_id'] != tid:
+                            continue
+                        if pid is not None and row['principal_id'] != pid:
+                            continue
+                        cnt = sum(1 for m in self.messages if m['tenant_id'] == tid and m['session_id'] == row['session_id'])
+                        out.append(dict(row, msg_cnt=cnt))
+                    return out
+                if 'FROM bp01_agent_session_messages' in s:
+                    tid, sid = args
+                    return [m for m in self.messages if m['tenant_id'] == tid and m['session_id'] == sid]
+                return await super().fetch(sql, *args)
+
+        mod_sess = _make_mock_asyncpg(lambda: _SessionMockConn())
+        with mock.patch.dict(sys.modules, {'asyncpg': mod_sess}):
+            bs = PostgresAgentStoreBundle(fake_dsn, 'tenant-pg-sess', connect_timeout=1.0)
+            try:
+                created_s = bs.create_session(
+                    session_id='s-pg-1', tenant_id='tenant-pg-sess', principal_id='p1', grant_id='g1', system_prompt='PG_SYS'
+                )
+                self.assertEqual(created_s['state'], 'active')
+                cnt_after = bs.append_session_messages(
+                    session_id='s-pg-1', tenant_id='tenant-pg-sess',
+                    messages=[{'role': 'user', 'content': 'hello pg'}, {'role': 'assistant', 'content': 'hi pg'}],
+                )
+                self.assertEqual(cnt_after, 2)
+                self.assertEqual(len(bs.list_session_messages('s-pg-1')), 2)
+                self.assertEqual(len(bs.list_sessions(principal_id='p1')), 1)
+                del_s = bs.delete_session(
+                    session_id='s-pg-1', caller_tenant_id='tenant-pg-sess', caller_principal_id='p1', reason='pg-erasure'
+                )
+                self.assertEqual(del_s['state'], 'deleted')
+                self.assertEqual(del_s['erased_message_count'], 2)
+                self.assertTrue(del_s['tombstone_digest'].startswith('sha256:'))
+                self.assertEqual(bs.list_session_messages('s-pg-1'), [])
+                self.assertEqual(bs.get_session('s-pg-1')['system_prompt'], '')
+                with self.assertRaisesRegex(PermissionError, 'agent-session-deleted'):
+                    bs.append_session_messages(
+                        session_id='s-pg-1', tenant_id='tenant-pg-sess', messages=[{'role': 'user', 'content': 'x'}]
+                    )
+            finally:
+                bs.close()
         store.close()
 
     def test_runtime_env_wiring_fail_closed_and_compose_a3_contract(self) -> None:

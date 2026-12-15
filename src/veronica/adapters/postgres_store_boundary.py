@@ -25,7 +25,10 @@ import time
 from typing import Any, Callable, Iterator, List, Optional, Tuple
 from urllib import parse as urlparse
 
-from veronica.adapters.store_boundary import AGENT_STORE_FILENAMES
+from veronica.adapters.store_boundary import (
+    AGENT_STORE_FILENAMES,
+    compute_session_tombstone_digest,
+)
 
 
 _SAFE_TENANT_RE = re.compile(r'^[A-Za-z0-9][A-Za-z0-9._-]{0,63}\Z')
@@ -431,6 +434,39 @@ class PostgresAgentStoreBundle:
                 )
                 """
             )
+            await self._conn.execute(
+                """
+                CREATE TABLE IF NOT EXISTS bp01_agent_sessions (
+                    tenant_id TEXT NOT NULL,
+                    session_id TEXT NOT NULL,
+                    principal_id TEXT NOT NULL,
+                    grant_id TEXT NOT NULL,
+                    state TEXT NOT NULL,
+                    system_prompt TEXT NOT NULL,
+                    erased_message_count BIGINT NOT NULL DEFAULT 0,
+                    deleted_by_principal_id TEXT NOT NULL DEFAULT '',
+                    deleted_reason TEXT NOT NULL DEFAULT '',
+                    tombstone_digest TEXT NOT NULL DEFAULT '',
+                    PRIMARY KEY (tenant_id, session_id)
+                )
+                """
+            )
+            await self._conn.execute(
+                """
+                CREATE TABLE IF NOT EXISTS bp01_agent_session_messages (
+                    seq BIGSERIAL PRIMARY KEY,
+                    tenant_id TEXT NOT NULL,
+                    session_id TEXT NOT NULL,
+                    role TEXT NOT NULL,
+                    content TEXT NOT NULL,
+                    tool_call_id TEXT NOT NULL DEFAULT '',
+                    tool_calls_json TEXT NOT NULL DEFAULT '[]'
+                )
+                """
+            )
+            await self._conn.execute(
+                'CREATE INDEX IF NOT EXISTS idx_bp01_agent_session_messages_ts ON bp01_agent_session_messages (tenant_id, session_id, seq)'
+            )
 
     def issue_grant(
         self,
@@ -741,6 +777,314 @@ class PostgresAgentStoreBundle:
             }
 
         return self._run_db_op(_op, idempotent_read=True)
+
+    def create_session(
+        self,
+        *,
+        session_id: str,
+        tenant_id: str,
+        principal_id: str,
+        grant_id: str,
+        system_prompt: str,
+    ) -> dict:
+        if tenant_id != self._tenant_id:
+            raise PermissionError('agent-session-tenant-mismatch')
+
+        async def _op(conn: Any) -> dict:
+            try:
+                async with conn.transaction():
+                    existing = await conn.fetchrow(
+                        'SELECT session_id FROM bp01_agent_sessions WHERE tenant_id = $1 AND session_id = $2',
+                        self._tenant_id,
+                        session_id,
+                    )
+                    if existing is not None:
+                        raise ValueError(f'agent-session-already-exists:{session_id}')
+                    await conn.execute(
+                        """
+                        INSERT INTO bp01_agent_sessions (
+                            tenant_id, session_id, principal_id, grant_id, state,
+                            system_prompt, erased_message_count, deleted_by_principal_id,
+                            deleted_reason, tombstone_digest
+                        ) VALUES ($1, $2, $3, $4, 'active', $5, 0, '', '', '')
+                        """,
+                        self._tenant_id,
+                        session_id,
+                        principal_id,
+                        grant_id,
+                        system_prompt,
+                    )
+            except Exception as exc:
+                if getattr(exc, 'sqlstate', None) == '23505':
+                    raise ValueError(f'agent-session-already-exists:{session_id}') from exc
+                raise
+            return {
+                'session_id': session_id,
+                'tenant_id': self._tenant_id,
+                'principal_id': principal_id,
+                'grant_id': grant_id,
+                'state': 'active',
+                'system_prompt': system_prompt,
+                'message_count': 0,
+                'erased_message_count': 0,
+                'deleted_by_principal_id': '',
+                'deleted_reason': '',
+                'tombstone_digest': '',
+            }
+
+        return self._run_db_op(_op, idempotent_read=False)
+
+    def get_session(self, session_id: str) -> Optional[dict]:
+        async def _op(conn: Any) -> Optional[dict]:
+            row = await conn.fetchrow(
+                """
+                SELECT session_id, tenant_id, principal_id, grant_id, state,
+                       system_prompt, erased_message_count, deleted_by_principal_id,
+                       deleted_reason, tombstone_digest
+                FROM bp01_agent_sessions WHERE tenant_id = $1 AND session_id = $2
+                """,
+                self._tenant_id,
+                session_id,
+            )
+            if row is None:
+                return None
+            cnt = await conn.fetchval(
+                'SELECT COUNT(*) FROM bp01_agent_session_messages WHERE tenant_id = $1 AND session_id = $2',
+                self._tenant_id,
+                session_id,
+            )
+            is_active = row['state'] == 'active'
+            return {
+                'session_id': row['session_id'],
+                'tenant_id': row['tenant_id'],
+                'principal_id': row['principal_id'],
+                'grant_id': row['grant_id'],
+                'state': row['state'],
+                'system_prompt': row['system_prompt'] if is_active else '',
+                'message_count': int(cnt or 0) if is_active else 0,
+                'erased_message_count': int(row['erased_message_count']),
+                'deleted_by_principal_id': row['deleted_by_principal_id'],
+                'deleted_reason': row['deleted_reason'],
+                'tombstone_digest': row['tombstone_digest'],
+            }
+
+        return self._run_db_op(_op, idempotent_read=True)
+
+    def list_sessions(self, *, principal_id: Optional[str] = None) -> List[dict]:
+        async def _op(conn: Any) -> List[dict]:
+            if principal_id is not None:
+                rows = await conn.fetch(
+                    """
+                    SELECT s.session_id, s.tenant_id, s.principal_id, s.grant_id, s.state,
+                           s.erased_message_count, s.deleted_by_principal_id,
+                           s.deleted_reason, s.tombstone_digest,
+                           (SELECT COUNT(*) FROM bp01_agent_session_messages m
+                            WHERE m.tenant_id = s.tenant_id AND m.session_id = s.session_id) AS msg_cnt
+                    FROM bp01_agent_sessions s
+                    WHERE s.tenant_id = $1 AND s.principal_id = $2
+                    ORDER BY s.session_id ASC
+                    """,
+                    self._tenant_id,
+                    principal_id,
+                )
+            else:
+                rows = await conn.fetch(
+                    """
+                    SELECT s.session_id, s.tenant_id, s.principal_id, s.grant_id, s.state,
+                           s.erased_message_count, s.deleted_by_principal_id,
+                           s.deleted_reason, s.tombstone_digest,
+                           (SELECT COUNT(*) FROM bp01_agent_session_messages m
+                            WHERE m.tenant_id = s.tenant_id AND m.session_id = s.session_id) AS msg_cnt
+                    FROM bp01_agent_sessions s
+                    WHERE s.tenant_id = $1
+                    ORDER BY s.session_id ASC
+                    """,
+                    self._tenant_id,
+                )
+            return [
+                {
+                    'session_id': r['session_id'],
+                    'tenant_id': r['tenant_id'],
+                    'principal_id': r['principal_id'],
+                    'grant_id': r['grant_id'],
+                    'state': r['state'],
+                    'message_count': int(r['msg_cnt'] or 0) if r['state'] == 'active' else 0,
+                    'erased_message_count': int(r['erased_message_count']),
+                    'deleted_by_principal_id': r['deleted_by_principal_id'],
+                    'deleted_reason': r['deleted_reason'],
+                    'tombstone_digest': r['tombstone_digest'],
+                }
+                for r in rows
+            ]
+
+        return self._run_db_op(_op, idempotent_read=True)
+
+    def list_session_messages(self, session_id: str) -> List[dict]:
+        async def _op(conn: Any) -> List[dict]:
+            rows = await conn.fetch(
+                """
+                SELECT seq, role, content, tool_call_id, tool_calls_json
+                FROM bp01_agent_session_messages
+                WHERE tenant_id = $1 AND session_id = $2
+                ORDER BY seq ASC
+                """,
+                self._tenant_id,
+                session_id,
+            )
+            return [
+                {
+                    'seq': int(r['seq']),
+                    'role': r['role'],
+                    'content': r['content'],
+                    'tool_call_id': r['tool_call_id'],
+                    'tool_calls': list(json.loads(r['tool_calls_json'])),
+                }
+                for r in rows
+            ]
+
+        return self._run_db_op(_op, idempotent_read=True)
+
+    def append_session_messages(
+        self,
+        *,
+        session_id: str,
+        tenant_id: str,
+        messages: List[dict],
+    ) -> int:
+        if tenant_id != self._tenant_id:
+            raise PermissionError('agent-session-tenant-mismatch')
+
+        async def _op(conn: Any) -> int:
+            async with conn.transaction():
+                row = await conn.fetchrow(
+                    'SELECT tenant_id, state FROM bp01_agent_sessions WHERE tenant_id = $1 AND session_id = $2',
+                    self._tenant_id,
+                    session_id,
+                )
+                if row is None:
+                    raise ValueError(f'agent-session-not-found:{session_id}')
+                if row['tenant_id'] != tenant_id:
+                    raise PermissionError('agent-session-tenant-mismatch')
+                if row['state'] != 'active':
+                    raise PermissionError('agent-session-deleted')
+                for msg in messages:
+                    await conn.execute(
+                        """
+                        INSERT INTO bp01_agent_session_messages (
+                            tenant_id, session_id, role, content, tool_call_id, tool_calls_json
+                        ) VALUES ($1, $2, $3, $4, $5, $6)
+                        """,
+                        self._tenant_id,
+                        session_id,
+                        str(msg['role']),
+                        str(msg.get('content', '')),
+                        str(msg.get('tool_call_id', '')),
+                        json.dumps(msg.get('tool_calls', []), sort_keys=True, separators=(',', ':'), ensure_ascii=False),
+                    )
+                cnt = await conn.fetchval(
+                    'SELECT COUNT(*) FROM bp01_agent_session_messages WHERE tenant_id = $1 AND session_id = $2',
+                    self._tenant_id,
+                    session_id,
+                )
+                return int(cnt or 0)
+
+        return self._run_db_op(_op, idempotent_read=False)
+
+    def delete_session(
+        self,
+        *,
+        session_id: str,
+        caller_tenant_id: str,
+        caller_principal_id: str,
+        reason: str,
+        allow_tenant_admin_override: bool = False,
+    ) -> dict:
+        if caller_tenant_id != self._tenant_id:
+            raise PermissionError('agent-session-tenant-mismatch')
+
+        async def _op(conn: Any) -> dict:
+            async with conn.transaction():
+                row = await conn.fetchrow(
+                    """
+                    SELECT tenant_id, principal_id, grant_id, state,
+                           erased_message_count, deleted_by_principal_id,
+                           deleted_reason, tombstone_digest
+                    FROM bp01_agent_sessions WHERE tenant_id = $1 AND session_id = $2
+                    """,
+                    self._tenant_id,
+                    session_id,
+                )
+                if row is None:
+                    raise ValueError(f'agent-session-not-found:{session_id}')
+                if row['tenant_id'] != caller_tenant_id:
+                    raise PermissionError('agent-session-tenant-mismatch')
+                if not allow_tenant_admin_override and row['principal_id'] != caller_principal_id:
+                    raise PermissionError('agent-session-principal-mismatch')
+                if row['state'] == 'deleted':
+                    return {
+                        'session_id': session_id,
+                        'tenant_id': row['tenant_id'],
+                        'principal_id': row['principal_id'],
+                        'grant_id': row['grant_id'],
+                        'state': 'deleted',
+                        'message_count': 0,
+                        'erased_message_count': int(row['erased_message_count']),
+                        'deleted_by_principal_id': row['deleted_by_principal_id'],
+                        'deleted_reason': row['deleted_reason'],
+                        'tombstone_digest': row['tombstone_digest'],
+                    }
+                cnt = await conn.fetchval(
+                    'SELECT COUNT(*) FROM bp01_agent_session_messages WHERE tenant_id = $1 AND session_id = $2',
+                    self._tenant_id,
+                    session_id,
+                )
+                erased_count = int(cnt or 0)
+                tombstone = compute_session_tombstone_digest(
+                    tenant_id=row['tenant_id'],
+                    session_id=session_id,
+                    owner_principal_id=row['principal_id'],
+                    grant_id=row['grant_id'],
+                    erased_message_count=erased_count,
+                    deleted_by_principal_id=caller_principal_id,
+                    deleted_reason=reason,
+                )
+                await conn.execute(
+                    'DELETE FROM bp01_agent_session_messages WHERE tenant_id = $1 AND session_id = $2',
+                    self._tenant_id,
+                    session_id,
+                )
+                await conn.execute(
+                    """
+                    UPDATE bp01_agent_sessions
+                    SET state = 'deleted',
+                        system_prompt = '',
+                        erased_message_count = $3,
+                        deleted_by_principal_id = $4,
+                        deleted_reason = $5,
+                        tombstone_digest = $6
+                    WHERE tenant_id = $1 AND session_id = $2
+                    """,
+                    self._tenant_id,
+                    session_id,
+                    erased_count,
+                    caller_principal_id,
+                    reason,
+                    tombstone,
+                )
+                return {
+                    'session_id': session_id,
+                    'tenant_id': row['tenant_id'],
+                    'principal_id': row['principal_id'],
+                    'grant_id': row['grant_id'],
+                    'state': 'deleted',
+                    'message_count': 0,
+                    'erased_message_count': erased_count,
+                    'deleted_by_principal_id': caller_principal_id,
+                    'deleted_reason': reason,
+                    'tombstone_digest': tombstone,
+                }
+
+        return self._run_db_op(_op, idempotent_read=False)
 
     def close(self) -> None:
         self._closed = True

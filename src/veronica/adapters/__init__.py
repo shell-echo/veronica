@@ -40,6 +40,7 @@ _EXPORT_MAP = {
     'HmacSignatureAdapter': 'veronica.adapters.signature_boundary',
     'SignatureVerificationError': 'veronica.adapters.signature_boundary',
     'SignatureVerifierPort': 'veronica.adapters.signature_boundary',
+    'AgentSessionStorePort': 'veronica.adapters.store_boundary',
     'AgentStorePort': 'veronica.adapters.store_boundary',
     'PostgresAgentStoreBundle': 'veronica.adapters.postgres_store_boundary',
     'ping_postgres_dsn': 'veronica.adapters.postgres_store_boundary',

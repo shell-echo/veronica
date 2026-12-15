@@ -200,6 +200,18 @@ class MultiTenantAsgiAdapter:
             resp = self._handle_get(req)
         elif method == 'POST':
             resp = self._handle_post(req)
+        elif method == 'DELETE':
+            del_parts = [p for p in req.path.split('/') if p]
+            if (
+                len(del_parts) == 6
+                and del_parts[0] == 'v1'
+                and del_parts[1] == 'tenants'
+                and del_parts[3] == 'agent'
+                and del_parts[4] == 'sessions'
+            ):
+                resp = self._handle_delete(req)
+            else:
+                resp = HttpAdapterResponse.json_response(405, {'error': 'method-not-allowed', 'method': method})
         else:
             resp = HttpAdapterResponse.json_response(405, {'error': 'method-not-allowed', 'method': method})
         self._metrics.record_response(resp.status_code)
@@ -274,6 +286,32 @@ class MultiTenantAsgiAdapter:
                 return HttpAdapterResponse.json_response(
                     200,
                     self._runtime.list_agent_grants(c_tenant, c_principal, parts[2]),
+                )
+            if (
+                len(parts) == 5
+                and parts[0] == 'v1'
+                and parts[1] == 'tenants'
+                and parts[3] == 'agent'
+                and parts[4] == 'sessions'
+            ):
+                self._verify_signature(req, headers, b'')
+                c_tenant, c_principal = self._require_caller_headers(headers)
+                return HttpAdapterResponse.json_response(
+                    200,
+                    self._runtime.list_agent_sessions(c_tenant, c_principal, parts[2]),
+                )
+            if (
+                len(parts) == 6
+                and parts[0] == 'v1'
+                and parts[1] == 'tenants'
+                and parts[3] == 'agent'
+                and parts[4] == 'sessions'
+            ):
+                self._verify_signature(req, headers, b'')
+                c_tenant, c_principal = self._require_caller_headers(headers)
+                return HttpAdapterResponse.json_response(
+                    200,
+                    self._runtime.get_agent_session(c_tenant, c_principal, parts[2], parts[5]),
                 )
             if (
                 len(parts) == 5
@@ -447,6 +485,31 @@ class MultiTenantAsgiAdapter:
                 for _ in range(len(res.get('tool_invocations', ()))):
                     self._metrics.record_module_invocation()
                 return HttpAdapterResponse.json_response(200, res)
+            if (
+                len(parts) == 5
+                and parts[0] == 'v1'
+                and parts[1] == 'tenants'
+                and parts[3] == 'agent'
+                and parts[4] == 'sessions'
+            ):
+                c_tenant, c_principal = self._require_caller_headers(headers)
+                res = self._runtime.create_agent_session(c_tenant, c_principal, parts[2], payload)
+                return HttpAdapterResponse.json_response(200, res)
+            if (
+                len(parts) == 7
+                and parts[0] == 'v1'
+                and parts[1] == 'tenants'
+                and parts[3] == 'agent'
+                and parts[4] == 'sessions'
+                and parts[6] == 'turns'
+            ):
+                c_tenant, c_principal = self._require_caller_headers(headers)
+                res = self._runtime.execute_agent_session_turn(c_tenant, c_principal, parts[2], parts[5], payload)
+                for _ in range(int(res.get('step_count', 1))):
+                    self._metrics.record_agent_turn()
+                for _ in range(len(res.get('tool_invocations', ()))):
+                    self._metrics.record_module_invocation()
+                return HttpAdapterResponse.json_response(200, res)
             return HttpAdapterResponse.json_response(404, {'error': 'not-found', 'path': req.path})
         except SignatureVerificationError as exc:
             return HttpAdapterResponse.json_response(401, {'error': str(exc)})
@@ -460,6 +523,45 @@ class MultiTenantAsgiAdapter:
             return HttpAdapterResponse.json_response(502, {'error': str(exc)})
         except WorkOrderMetadataCorruptedError as exc:
             return HttpAdapterResponse.json_response(500, {'error': str(exc)})
+        except Exception as exc:
+            return HttpAdapterResponse.json_response(500, {'error': f'internal-error:{type(exc).__name__}'})
+
+    def _handle_delete(self, req: HttpAdapterRequest) -> HttpAdapterResponse:
+        if len(req.body) > self._max_body_bytes:
+            return HttpAdapterResponse.json_response(413, {'error': 'request-body-too-large'})
+        headers = req.header_map()
+        try:
+            self._verify_signature(req, headers, req.body)
+        except SignatureVerificationError as exc:
+            return HttpAdapterResponse.json_response(401, {'error': str(exc)})
+        payload: Optional[dict] = None
+        if req.body:
+            try:
+                parsed = json.loads(req.body.decode('utf-8'))
+            except Exception:
+                return HttpAdapterResponse.json_response(400, {'error': 'invalid-json-body'})
+            if not isinstance(parsed, dict):
+                return HttpAdapterResponse.json_response(400, {'error': 'json-body-must-be-object'})
+            payload = parsed
+        try:
+            parts = [p for p in req.path.split('/') if p]
+            if (
+                len(parts) == 6
+                and parts[0] == 'v1'
+                and parts[1] == 'tenants'
+                and parts[3] == 'agent'
+                and parts[4] == 'sessions'
+            ):
+                c_tenant, c_principal = self._require_caller_headers(headers)
+                res = self._runtime.delete_agent_session(c_tenant, c_principal, parts[2], parts[5], payload)
+                return HttpAdapterResponse.json_response(200, res)
+            return HttpAdapterResponse.json_response(404, {'error': 'not-found', 'path': req.path})
+        except SignatureVerificationError as exc:
+            return HttpAdapterResponse.json_response(401, {'error': str(exc)})
+        except PermissionError as exc:
+            return HttpAdapterResponse.json_response(403, {'error': str(exc)})
+        except ValueError as exc:
+            return HttpAdapterResponse.json_response(400, {'error': str(exc)})
         except Exception as exc:
             return HttpAdapterResponse.json_response(500, {'error': f'internal-error:{type(exc).__name__}'})
 
@@ -519,7 +621,7 @@ class MultiTenantAsgiAdapter:
         headers = _decode_asgi_headers(scope.get('headers', ()))
 
         try:
-            body = await self._read_asgi_body(receive) if method == 'POST' else b''
+            body = await self._read_asgi_body(receive) if method in ('POST', 'DELETE') else b''
         except _ClientDisconnectedError:
             return
         except MaxRequestBodyExceededError:

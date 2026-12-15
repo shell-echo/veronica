@@ -1,5 +1,8 @@
 # C2/C3当前收口路径
 
+[CT702 Ed25519 公钥环三阶段零停机轮换验真（`veronica verify-ed25519-rotation`）](../CT702_ED25519_ZERO_DOWNTIME_KEY_ROTATION.md)
+`accepted`（阶段 AP00/方案 A2 & A3→在 `src/veronica/adapters/ed25519_boundary.py` 新增惰性导入的 `verify_ed25519_key_rotation`（原子更新公钥环、强校验空目录、`SIGTERM` 超时兜底与管道零泄漏）并在 `cli.py` 暴露 `veronica verify-ed25519-rotation`，补齐 `test_a2_live_uvicorn_ed25519.py` 与 `docs/DEPLOYMENT_PROTOTYPE.md`，非正式 Gate 声明）。在已合入 `main`（`49ffcbdb`）的 CT701 基础上，裸双版零依赖兼容全绿，隔离 A2 `tools/runtime/.venv` **6/6 OK**（零警告）实证真实 `uvicorn` `k1`→`k1+k2`（含防重放 `401`）→`k2`（含 `k1` 吊销 `401`）三阶段零停机轮换与 `SIGTERM [0, 0, 0]`，独立终审 **`0/0/0`**（全仓零遗留 P3）。
+
 [CT701 `veronica verify-a3-container-stack` 实机双容器接入只读 RBAC 职责分离全链验真](../CT701_A3_CONTAINER_STACK_LIVE_RBAC_VERIFY.md)
 `accepted`（阶段 AP00/方案 A3 & RBAC→升级 `verify_a3_container_stack()` 自动挂载只读 `rbac_policy.json`（`--rbac-policy-file /etc/veronica/rbac_policy.json`），在真实 `Dockerfile.a3` + `postgres:16-alpine` 只读双容器内闭环实证 `tenant_admin` 委派 Grant、`agent_operator` `/rbac/whoami` 与 `/agent/turns`、`auditor` 只读 `/agent/audit` 与写阻断 `403`、`tenant_admin` 应急吊销与 `SIGKILL` 空目录冷启摘要一致，保持 `veronica-ap00-a3-container-stack-v1` 100% 兼容 Go Witness，非正式 Gate 声明）。在已合入 `main`（`1bded129`）的 CT700 基础上，双版 **4/4 OK** + 裸宿主机 Apple CPython `3.9.6` 一键实跑 `13s` 全绿（`a3_container_stack_digest = sha256:c8d2bf4a...`）+ 独立 Go `1.26.10` Witness 离线验真 `verified: true`，独立首审 **`0/0/0`**（全仓零遗留 P3）。
 

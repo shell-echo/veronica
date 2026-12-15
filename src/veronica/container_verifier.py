@@ -22,6 +22,7 @@ import hashlib
 import json
 import os
 from pathlib import Path
+import re
 import secrets
 import socket
 import subprocess
@@ -48,7 +49,17 @@ from veronica.tenant_runtime import verify_audit_snapshot, verify_module_audit_s
 CONTAINER_STACK_FORMAT = 'veronica-ap00-container-stack-v1'
 MULTITENANT_CONTAINER_FORMAT = 'veronica-ap00-multitenant-container-v1'
 A3_CONTAINER_STACK_FORMAT = 'veronica-ap00-a3-container-stack-v1'
+K8S_A3_CONTRACTS_FORMAT = 'veronica-ap00-k8s-a3-contracts-v1'
 BLUEPRINT_REVISION = 'veronica-blueprint-kernel-v1-revision-0036'
+_K8S_INLINE_PG_CREDS_RE = re.compile(r'postgres(?:ql)?://[^\s"\']*@', re.IGNORECASE)
+_K8S_REQUIRED_FILES = (
+    'deployment.yaml',
+    'service.yaml',
+    'pdb.yaml',
+    'networkpolicy.yaml',
+    'configmap.example.yaml',
+    'README.md',
+)
 EXPECTED_SERVICES = ('bp03', 'bp02', 'bp01', 'bp04', 'gateway')
 EXPECTED_VOLUMES = ('bp03_data', 'bp02_data', 'bp01_data', 'bp04_data')
 
@@ -1109,4 +1120,95 @@ def verify_a3_container_stack(
     return {
         **body,
         'a3_container_stack_digest': _canonical_digest(body),
+    }
+
+
+def validate_k8s_a3_deployment_contracts(repo_root: Path) -> dict:
+    """Fail-closed static verification of Option A3 Kubernetes production-hardened manifests (`deploy/k8s/`)."""
+    root = Path(repo_root).resolve()
+    k8s_dir = root / 'deploy' / 'k8s'
+    if not k8s_dir.is_dir() or k8s_dir.is_symlink():
+        raise ValueError('k8s-a3-contracts-dir-missing')
+
+    texts: dict = {}
+    manifest_digests: dict = {}
+    for filename in _K8S_REQUIRED_FILES:
+        fpath = k8s_dir / filename
+        if fpath.is_symlink():
+            raise ValueError(f'k8s-a3-contracts-symlink-rejected:{filename}')
+        if not fpath.is_file():
+            raise ValueError(f'k8s-a3-contracts-missing-file:{filename}')
+        raw = fpath.read_bytes()
+        text = raw.decode('utf-8')
+        if filename.endswith('.yaml'):
+            if _K8S_INLINE_PG_CREDS_RE.search(text) is not None:
+                raise ValueError(f'k8s-a3-contracts-inline-postgres-creds-forbidden:{filename}')
+            if re.search(r'(?m)^\s*kind:\s*Secret\s*$', text) is not None:
+                raise ValueError(f'k8s-a3-contracts-committed-secret-forbidden:{filename}')
+        texts[filename] = text
+        manifest_digests[filename] = 'sha256:' + hashlib.sha256(raw).hexdigest()
+
+    dep = texts['deployment.yaml']
+    for token in (
+        'kind: Deployment',
+        'replicas: 2',
+        'maxUnavailable: 0',
+        'automountServiceAccountToken: false',
+        'runAsNonRoot: true',
+        'runAsUser: 10001',
+        'readOnlyRootFilesystem: true',
+        'allowPrivilegeEscalation: false',
+        '- ALL',
+        'type: RuntimeDefault',
+        'podAntiAffinity:',
+        'serve-asgi',
+        '--ed25519-pubkeys-file',
+        '--rbac-policy-file',
+        'VERONICA_AGENT_POSTGRES_DSN',
+        'secretKeyRef:',
+        'optional: false',
+        'path: /health',
+        'path: /ready',
+        'readOnly: true',
+    ):
+        if token not in dep:
+            raise ValueError(f'k8s-a3-deployment-missing:{token}')
+
+    svc = texts['service.yaml']
+    for token in ('kind: Service', 'type: ClusterIP', 'port: 80', 'targetPort: http'):
+        if token not in svc:
+            raise ValueError(f'k8s-a3-service-missing:{token}')
+
+    pdb = texts['pdb.yaml']
+    for token in ('kind: PodDisruptionBudget', 'minAvailable: 1', 'app.kubernetes.io/name: veronica-a3'):
+        if token not in pdb:
+            raise ValueError(f'k8s-a3-pdb-missing:{token}')
+
+    netpol = texts['networkpolicy.yaml']
+    for token in ('kind: NetworkPolicy', '- Ingress', '- Egress', 'port: 8080', 'port: 5432', 'port: 53'):
+        if token not in netpol:
+            raise ValueError(f'k8s-a3-networkpolicy-missing:{token}')
+
+    cm = texts['configmap.example.yaml']
+    for token in ('kind: ConfigMap', 'ed25519_pubkeys.json:', 'rbac_policy.json:', 'veronica-rbac-policy-v1'):
+        if token not in cm:
+            raise ValueError(f'k8s-a3-configmap-missing:{token}')
+
+    body = {
+        'format': K8S_A3_CONTRACTS_FORMAT,
+        'blueprint_revision': BLUEPRINT_REVISION,
+        'verified': True,
+        'file_count': len(_K8S_REQUIRED_FILES),
+        'replicas_configured': 2,
+        'readiness_probe_path': '/ready',
+        'liveness_probe_path': '/health',
+        'zero_inline_secrets_verified': True,
+        'hardened_security_context_verified': True,
+        'pdb_and_networkpolicy_verified': True,
+        'manifest_digests': manifest_digests,
+        'maturity': _honest_maturity(),
+    }
+    return {
+        **body,
+        'k8s_a3_contracts_digest': _canonical_digest(body),
     }

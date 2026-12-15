@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import json
+import os
 from pathlib import Path
 import shutil
 import subprocess
@@ -226,6 +227,79 @@ class TestContainerVerifier(unittest.TestCase):
             'go run . verify-a3-container-stack',
         ):
             self.assertIn(token, ci_text)
+
+    def test_k8s_a3_deployment_contracts_positive_and_negative(self) -> None:
+        from veronica.container_verifier import (
+            K8S_A3_CONTRACTS_FORMAT,
+            validate_k8s_a3_deployment_contracts,
+        )
+
+        report = validate_k8s_a3_deployment_contracts(REPO_ROOT)
+        self.assertEqual(report['format'], K8S_A3_CONTRACTS_FORMAT)
+        self.assertTrue(report['verified'])
+        self.assertEqual(report['file_count'], 6)
+        self.assertEqual(report['replicas_configured'], 2)
+        self.assertEqual(report['readiness_probe_path'], '/ready')
+        self.assertEqual(report['liveness_probe_path'], '/health')
+        self.assertTrue(report['zero_inline_secrets_verified'])
+        self.assertTrue(report['hardened_security_context_verified'])
+        self.assertTrue(report['pdb_and_networkpolicy_verified'])
+        self.assertEqual(report['maturity']['formal_contract_gate_passed'], False)
+        self.assertEqual(report['maturity']['original_parents_open'], 8600)
+        self.assertTrue(report['k8s_a3_contracts_digest'].startswith('sha256:'))
+
+        # CLI verify-k8s-contracts matches library digest
+        proc = subprocess.run(
+            [sys.executable, '-B', '-m', 'veronica.cli', 'verify-k8s-contracts', '--repo-root', str(REPO_ROOT)],
+            capture_output=True,
+            text=True,
+            check=False,
+            env={**os.environ, 'PYTHONPATH': f"{REPO_ROOT / 'src'}:{REPO_ROOT / 'spec' / 'contract' / 'source_inputs'}"},
+        )
+        self.assertEqual(proc.returncode, 0, msg=proc.stderr)
+        cli_report = json.loads(proc.stdout)
+        self.assertEqual(cli_report['k8s_a3_contracts_digest'], report['k8s_a3_contracts_digest'])
+
+        # Negative guards: inline postgres credentials, committed Secret, missing readOnlyRootFilesystem, missing /ready, symlink
+        with tempfile.TemporaryDirectory() as td:
+            fake_root = Path(td)
+            fake_k8s = fake_root / 'deploy' / 'k8s'
+            shutil.copytree(REPO_ROOT / 'deploy' / 'k8s', fake_k8s)
+            self.assertEqual(
+                validate_k8s_a3_deployment_contracts(fake_root)['k8s_a3_contracts_digest'],
+                report['k8s_a3_contracts_digest'],
+            )
+
+            # 1. Inline postgres credentials rejected
+            dep_path = fake_k8s / 'deployment.yaml'
+            orig_dep = dep_path.read_text(encoding='utf-8')
+            dep_path.write_text(orig_dep + '\n# postgresql://user:pass@pg:5432/db\n', encoding='utf-8')
+            with self.assertRaisesRegex(ValueError, 'k8s-a3-contracts-inline-postgres-creds-forbidden'):
+                validate_k8s_a3_deployment_contracts(fake_root)
+
+            # 2. Committed kind: Secret rejected
+            dep_path.write_text(orig_dep + '\n---\nkind: Secret\n', encoding='utf-8')
+            with self.assertRaisesRegex(ValueError, 'k8s-a3-contracts-committed-secret-forbidden'):
+                validate_k8s_a3_deployment_contracts(fake_root)
+
+            # 3. Missing readOnlyRootFilesystem rejected
+            dep_path.write_text(orig_dep.replace('readOnlyRootFilesystem: true', 'readOnlyRootFilesystem: false'), encoding='utf-8')
+            with self.assertRaisesRegex(ValueError, 'k8s-a3-deployment-missing:readOnlyRootFilesystem: true'):
+                validate_k8s_a3_deployment_contracts(fake_root)
+
+            # 4. Missing /ready probe rejected
+            dep_path.write_text(orig_dep.replace('path: /ready', 'path: /health'), encoding='utf-8')
+            with self.assertRaisesRegex(ValueError, 'k8s-a3-deployment-missing:path: /ready'):
+                validate_k8s_a3_deployment_contracts(fake_root)
+
+            # 5. Symlinked manifest rejected
+            dep_path.write_text(orig_dep, encoding='utf-8')
+            target_copy = fake_root / 'real_dep.yaml'
+            target_copy.write_text(orig_dep, encoding='utf-8')
+            dep_path.unlink()
+            dep_path.symlink_to(target_copy)
+            with self.assertRaisesRegex(ValueError, 'k8s-a3-contracts-symlink-rejected:deployment.yaml'):
+                validate_k8s_a3_deployment_contracts(fake_root)
 
 
 if __name__ == '__main__':

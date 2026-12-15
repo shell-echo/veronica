@@ -1,0 +1,30 @@
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: veronica-a3-netpol
+  labels:
+    app.kubernetes.io/name: veronica-a3
+    app.kubernetes.io/part-of: veronica
+spec:
+  podSelector:
+    matchLabels:
+      app.kubernetes.io/name: veronica-a3
+  policyTypes:
+    - Ingress
+    - Egress
+  ingress:
+    - ports:
+        - protocol: TCP
+          port: 8080
+  egress:
+    - ports:
+        - protocol: UDP
+          port: 53
+        - protocol: TCP
+          port: 53
+    - ports:
+        - protocol: TCP
+          port: 5432
+    - ports:
+        - protocol: TCP
+          port: 443

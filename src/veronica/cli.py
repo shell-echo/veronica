@@ -17,6 +17,7 @@ from veronica.c7_blocker_verifier import (
     verify_c7_blocker_closure_dossier,
 )
 from veronica.container_verifier import (
+    validate_k8s_a3_deployment_contracts,
     verify_a3_container_stack,
     verify_container_stack,
     verify_multitenant_container,
@@ -325,6 +326,18 @@ def main(argv=None) -> int:
         help='Validate static Option A3 container and lock contracts without invoking Docker',
     )
     p_a3c.add_argument('--output', type=Path, default=None, help='Optional JSON report output path')
+
+    p_k8s = sub.add_parser(
+        'verify-k8s-contracts',
+        help='Validate static Option A3 Kubernetes deployment/PDB/NetworkPolicy/security contracts (deploy/k8s/)',
+    )
+    p_k8s.add_argument(
+        '--repo-root',
+        type=Path,
+        default=Path(__file__).resolve().parents[2],
+        help='Veronica repository root containing deploy/k8s/',
+    )
+    p_k8s.add_argument('--output', type=Path, default=None, help='Optional JSON report output path')
 
     p_gp = sub.add_parser(
         'verify-gate-preflight',
@@ -739,6 +752,15 @@ def main(argv=None) -> int:
             build=not bool(args.no_build),
             image_tag=args.image_tag,
         )
+        encoded = json.dumps(report, indent=2, sort_keys=True, ensure_ascii=False)
+        if args.output is not None:
+            args.output.parent.mkdir(parents=True, exist_ok=True)
+            args.output.write_text(encoded + '\n', encoding='utf-8')
+        print(encoded)
+        return 0
+
+    if args.command == 'verify-k8s-contracts':
+        report = validate_k8s_a3_deployment_contracts(args.repo_root)
         encoded = json.dumps(report, indent=2, sort_keys=True, ensure_ascii=False)
         if args.output is not None:
             args.output.parent.mkdir(parents=True, exist_ok=True)

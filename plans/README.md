@@ -1,7 +1,7 @@
 # 实施切片计划索引
 
 [CT709 真实双副本只读 `Dockerfile.a3` + 共享 `postgres:16-alpine` 一键验真 CLI（`veronica verify-a3-multi-replica`）](CT709_LIVE_MULTI_REPLICA_A3_VERIFIER.md)
-`in_progress`（阶段 AP00/`PlatformIntegrationGate` 多副本实机验真→交付零宿主机依赖的 `verify_a3_multi_replica_stack` 与 `veronica verify-a3-multi-replica` CLI，在隔离网络实跑双只读 `Dockerfile.a3` 副本 + 共享 `postgres:16-alpine` 并发屏障预算竞态、跨副本应急吊销与 `SIGKILL` 零停机切换，非正式 Gate 声明）。
+`accepted`（阶段 AP00/`PlatformIntegrationGate` 多副本实机验真→交付零宿主机依赖的 `verify_a3_multi_replica_stack` 与 `veronica verify-a3-multi-replica` CLI，裸宿主机实跑双只读 `Dockerfile.a3` 副本 + 共享 `postgres:16-alpine` 并发屏障预算竞态严格 `1x200 + 1x403 (agent-budget-exceeded)`、跨副本即时应急吊销 `403 (agent-grant-revoked)`、双副本完整审计 `ja == jb` 与 `SIGKILL replica-a` 零停机切换全绿（`11s`，零残留），双版 **6/6 OK** + 跨版本同摘要，独立终审 **`0/0/0`**，全仓零遗留 P3，非正式 Gate 声明）。
 
 [CT708 生产加固 Kubernetes 方案 A3 清单（`deploy/k8s/`）与静态契约验真 CLI（`veronica verify-k8s-contracts`）](CT708_K8S_A3_MANIFESTS_AND_CONTRACT_VERIFIER.md)
 `accepted`（阶段 AP00/`PlatformIntegrationGate` 多主机 K8s 前置→交付 `deploy/k8s/` 生产加固 2 副本清单（非 root UID 10001/只读根文件系统/`CAP_DROP ALL`/Seccomp/`/ready` & `/health` 探针/`PDB`/`NetworkPolicy`/零明文密钥）与封闭文件集 `veronica verify-k8s-contracts` CLI，双版 **5/5 OK** + 跨版本逐字节同摘要 `sha256:8b3edd69...`，独立终审 **`0/0/0`**，全仓零遗留 P3，非正式 Gate 声明）。

@@ -1,6 +1,6 @@
 # CT709 真实双副本只读 `Dockerfile.a3` + 共享 `postgres:16-alpine` 一键验真 CLI（`veronica verify-a3-multi-replica`）
 
-- **状态**：`in_progress`
+- **状态**：`accepted`
 - **阶段**：阶段 AP00 / `PlatformIntegrationGate` 多副本实机验证（新增零宿主机第三方依赖的 `verify_a3_multi_replica_stack` 与 `veronica verify-a3-multi-replica` CLI，在隔离网络内同时拉起 **2 个只读非 root `Dockerfile.a3` 副本（`replica-a` + `replica-b`）** 共享单个 `postgres:16-alpine`，实机闭环验证双副本 `GET /ready`、跨副本并发屏障预算竞态严格 `1x200 + 1x403` 防超支、跨副本即时应急吊销、双副本逐字节同摘要审计快照、以及 `SIGKILL replica-a` 后 `replica-b` 零停机存活与审计一致；非正式 Gate 声明）
 - **基线**：`e7c6dd9b`（`main`，CT708 已合入，全仓零遗留 P3）
 - **分支**：`codex/ct709-live-multi-replica-a3-verifier`
@@ -47,4 +47,10 @@
 
 ## 偏差与剩余风险
 
-- 待执行与独立审查后如实记录。
+- **偏差**：无范围偏差；6 个修改文件全部落入白名单，`pyproject.toml: dependencies = []`、Go Witness、`.dockerignore` 与 `spec/contract/source_inputs/` 均未改动。
+- **验证与独立审查结论**：
+  - `git diff --check` 零错误，`src/veronica/` 零 `unittest`/`pytest`/`test_` 导入。
+  - Apple CPython `3.9.6` & `mise` CPython `3.13.16` 双版执行 `test_container_verifier` **6/6 OK**，且 `verify-a3-multi-replica --contracts-only` 产出跨版本逐字节一致摘要（`a3_multi_replica_digest = sha256:1c679783...`、`replicas_configured = 2`）。
+  - 裸宿主机 Apple CPython `3.9.6` 实机一键运行 `veronica verify-a3-multi-replica` 全绿（`11s`，`a3_multi_replica_digest = sha256:545827af...`）：实证 2 个只读非 root `Dockerfile.a3` 副本同时通过 `GET /ready`（`SELECT 1` + `postgres` + `rbac_enabled`）与 `/tmp` 只读拦截、并发屏障预算竞态严格 `1x200 (completed) + 1x403 (agent-budget-exceeded)`、跨副本应急吊销即时 `403 (agent-grant-revoked)`、双副本完整审计载荷 `ja == jb` 逐字节一致、`SIGKILL replica-a` 后 `replica-b` 零停机存活与审计一致，Docker 零残留容器与网络。
+  - 独立只读审查首审给出 `P1=0 / P2=1 / P3=2`（显式校验 `403` 错误码 `agent-budget-exceeded` / `agent-grant-revoked`、`contracts_only` 改用 `replicas_configured`、跨副本完整载荷 `ja == jb`），已于同一分支闭环并重跑实机双副本验证；终审精确 candidate Commit 给出 **`P1=0 / P2=0 / P3=0`**（全仓零遗留 P3）。
+- **剩余风险**：本切片为本地隔离双副本实机验证，不改变任何正式 Gate 诚实状态（`formal_contract_gate_passed = false`，`original_parents_open = 8600`）。

@@ -208,6 +208,27 @@ class TestGovernedWorkbenchUi(unittest.TestCase):
                 self.assertNotEqual(p_bad.returncode, 0)
                 self.assertIn(exp_err, p_bad.stderr)
 
+            # 1b. P2-1 & P2-2 regressions: dangling symlink README_SANDBOX.txt & invalid/empty/IPv6 --host
+            dang_work = tmp_root / 'dang_wb'
+            (dang_work / 'sandbox').mkdir(parents=True)
+            ext_target = tmp_root / 'outside_never_create.txt'
+            (dang_work / 'sandbox' / 'README_SANDBOX.txt').symlink_to(ext_target)
+            p_dang = subprocess.run(
+                [sys.executable, '-B', '-m', 'veronica.cli', 'demo-workbench', '--work-dir', str(dang_work), '--print-config-only'],
+                capture_output=True, text=True, env=env, timeout=15, check=False,
+            )
+            self.assertNotEqual(p_dang.returncode, 0)
+            self.assertIn('demo-workbench-work-dir-symlink-rejected', p_dang.stderr)
+            self.assertFalse(ext_target.exists())
+
+            for bad_host in ('', '   ', '::1', '127.0.0.1/evil'):
+                p_bh = subprocess.run(
+                    [sys.executable, '-B', '-m', 'veronica.cli', 'demo-workbench', '--work-dir', str(work), '--host', bad_host, '--print-config-only'],
+                    capture_output=True, text=True, env=env, timeout=15, check=False,
+                )
+                self.assertNotEqual(p_bh.returncode, 0)
+                self.assertIn('demo-workbench-invalid-host', p_bh.stderr)
+
             # 2. --print-config-only initializes sandbox/modules/grant and is idempotent on repeat run
             cmd_cfg = [
                 sys.executable, '-B', '-m', 'veronica.cli', 'demo-workbench',
@@ -288,6 +309,25 @@ class TestGovernedWorkbenchUi(unittest.TestCase):
                 out_b, err_b = proc.communicate(timeout=10)
             self.assertEqual(proc.returncode, 0, msg=err_b.decode('utf-8', errors='replace'))
             self.assertIn('veronica-demo-workbench-config-v1', out_b.decode('utf-8', errors='replace'))
+
+            # 4. P3-1/P3-3 regression: fail closed on repeat run if starter grant or starter module was revoked
+            rt_rev = MultiTenantPlatformRuntime(work / 'data')
+            try:
+                rt_rev.revoke_agent_grant('tenant-demo', 'principal-demo', 'tenant-demo', 'grant-ui-1')
+            finally:
+                rt_rev.close()
+            p_grev = subprocess.run(cmd_cfg, capture_output=True, text=True, env=env, timeout=15, check=False)
+            self.assertNotEqual(p_grev.returncode, 0)
+            self.assertIn('demo-workbench-grant-not-active', p_grev.stderr)
+
+            rt_rev2 = MultiTenantPlatformRuntime(work / 'data')
+            try:
+                rt_rev2.revoke_module('tenant-demo', 'principal-demo', 'tenant-demo', 'echo_governed_module')
+            finally:
+                rt_rev2.close()
+            p_mrev = subprocess.run(cmd_cfg, capture_output=True, text=True, env=env, timeout=15, check=False)
+            self.assertNotEqual(p_mrev.returncode, 0)
+            self.assertIn('module-cannot-readmit-revoked', p_mrev.stderr)
 
 
 if __name__ == '__main__':

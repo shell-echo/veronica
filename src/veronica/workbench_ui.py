@@ -756,6 +756,7 @@ _WORKBENCH_HTML = """<!DOCTYPE html>
       }
 
       async function refreshAll() {
+        renderConnectSnippets();
         await loadHealthAndReady();
         var steps = [loadRbacAndModules, loadGrants, loadSessions, loadActiveSession];
         for (var i = 0; i < steps.length; i++) {
@@ -792,6 +793,7 @@ _WORKBENCH_HTML = """<!DOCTYPE html>
         if (r.ok) {
           toast('Grant ' + payload.grant_id + ' issued');
           $('sessionGrantInput').value = payload.grant_id;
+          renderConnectSnippets();
           await loadGrants();
         } else {
           toast('Issue grant failed (' + r.status + '): ' + JSON.stringify(r.data), true);
@@ -925,8 +927,10 @@ _WORKBENCH_HTML = """<!DOCTYPE html>
 
       function renderConnectSnippets() {
         var ids = callerIds();
-        var t = encodeURIComponent(ids.tenant || 'tenant-demo');
-        var grantId = ($('grantIdInput').value || 'grant-ui-1').trim();
+        var tenant = ids.tenant || 'tenant-demo';
+        var principal = ids.principal || 'principal-demo';
+        var t = encodeURIComponent(tenant);
+        var grantId = ($('grantIdInput').value || '').trim() || 'grant-ui-1';
         var origin = window.location.origin;
         var openAiBase = origin + '/v1/tenants/' + t + '/openai/v1';
         var mcpHttp = origin + '/v1/tenants/' + t + '/mcp';
@@ -935,8 +939,8 @@ _WORKBENCH_HTML = """<!DOCTYPE html>
           'base_url = ' + JSON.stringify(openAiBase) + '\\n' +
           'api_key  = ' + JSON.stringify(grantId) + '  # BP03 grant_id via Authorization: Bearer\\n' +
           'default_headers = {\\n' +
-          '  "X-Veronica-Tenant-Id": ' + JSON.stringify(ids.tenant) + ',\\n' +
-          '  "X-Veronica-Principal-Id": ' + JSON.stringify(ids.principal) + '\\n' +
+          '  "X-Veronica-Tenant-Id": ' + JSON.stringify(tenant) + ',\\n' +
+          '  "X-Veronica-Principal-Id": ' + JSON.stringify(principal) + '\\n' +
           '  # Add HMAC/Ed25519 signature headers when server auth is enabled\\n' +
           '}';
         var mcpCfg = {
@@ -946,8 +950,8 @@ _WORKBENCH_HTML = """<!DOCTYPE html>
               args: [
                 '-B', '-m', 'veronica.cli', 'serve-mcp',
                 '--data-dir', '/path/to/veronica-data',
-                '--tenant-id', ids.tenant,
-                '--principal-id', ids.principal,
+                '--tenant-id', tenant,
+                '--principal-id', principal,
                 '--admit', 'workspace_search_module',
                 '--admit', 'json_policy_eval_module'
               ],
@@ -959,8 +963,8 @@ _WORKBENCH_HTML = """<!DOCTYPE html>
             'veronica-governed-http': {
               url: mcpHttp,
               headers: {
-                'X-Veronica-Tenant-Id': ids.tenant,
-                'X-Veronica-Principal-Id': ids.principal
+                'X-Veronica-Tenant-Id': tenant,
+                'X-Veronica-Principal-Id': principal
               }
             }
           }
@@ -986,6 +990,7 @@ _WORKBENCH_HTML = """<!DOCTYPE html>
 
       ['tenantInput', 'principalInput', 'grantIdInput'].forEach(function (id) {
         $(id).addEventListener('input', renderConnectSnippets);
+        $(id).addEventListener('change', renderConnectSnippets);
       });
 
       renderConnectSnippets();

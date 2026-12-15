@@ -1257,7 +1257,11 @@ def main(argv=None) -> int:
 
     if args.command == 'demo-workbench':
         import os
+        import re
 
+        host = str(args.host or '').strip()
+        if not host or any(c.isspace() or ord(c) < 32 for c in host) or ':' in host or not re.fullmatch(r'[A-Za-z0-9.-]+', host):
+            raise ValueError('demo-workbench-invalid-host')
         if args.port < 1 or args.port > 65535:
             raise ValueError('demo-workbench-invalid-port')
         work_dir: Path = args.work_dir
@@ -1268,7 +1272,8 @@ def main(argv=None) -> int:
         resolved_candidate = work_dir.resolve(strict=False)
         forbidden_roots = {
             '/', '/etc', '/private/etc', '/var', '/private/var', '/usr',
-            '/bin', '/sbin', '/System', '/Library', '/Users', '/home', '/root',
+            '/bin', '/sbin', '/lib', '/lib64', '/proc', '/sys', '/dev',
+            '/private', '/System', '/Library', '/Users', '/home', '/root',
         }
         try:
             forbidden_roots.add(str(Path.home().resolve()))
@@ -1285,15 +1290,34 @@ def main(argv=None) -> int:
         sandbox_dir = resolved_work / 'sandbox'
         if data_dir.is_symlink() or sandbox_dir.is_symlink():
             raise PermissionError('demo-workbench-work-dir-symlink-rejected')
+        if (data_dir.exists() and not data_dir.is_dir()) or (sandbox_dir.exists() and not sandbox_dir.is_dir()):
+            raise ValueError('demo-workbench-work-dir-not-directory')
         data_dir.mkdir(parents=True, exist_ok=True)
         sandbox_dir.mkdir(parents=True, exist_ok=True)
         sample_file = sandbox_dir / 'README_SANDBOX.txt'
-        if not sample_file.exists():
-            sample_file.write_text(
-                'Veronica Governed Workbench Sandbox\n'
-                'Safe read-only workspace for workspace_search_module (VERONICA_WORKSPACE_SEARCH_ROOT).\n',
-                encoding='utf-8',
+        if sample_file.is_symlink():
+            raise PermissionError('demo-workbench-work-dir-symlink-rejected')
+        try:
+            fd = os.open(
+                str(sample_file),
+                os.O_WRONLY | os.O_CREAT | os.O_EXCL | getattr(os, 'O_NOFOLLOW', 0),
+                0o644,
             )
+            try:
+                os.write(
+                    fd,
+                    (
+                        'Veronica Governed Workbench Sandbox\n'
+                        'Safe read-only workspace for workspace_search_module (VERONICA_WORKSPACE_SEARCH_ROOT).\n'
+                    ).encode('utf-8'),
+                )
+            finally:
+                os.close(fd)
+        except FileExistsError:
+            if sample_file.is_symlink():
+                raise PermissionError('demo-workbench-work-dir-symlink-rejected')
+            if not sample_file.is_file():
+                raise ValueError('demo-workbench-sandbox-file-invalid')
         if not os.environ.get('VERONICA_WORKSPACE_SEARCH_ROOT', '').strip():
             os.environ['VERONICA_WORKSPACE_SEARCH_ROOT'] = str(sandbox_dir)
 
@@ -1308,16 +1332,17 @@ def main(argv=None) -> int:
             state_by_dir = {m['module_dir']: m['state'] for m in existing_mods.get('modules', [])}
             for mod_name in starter_modules:
                 cur_state = state_by_dir.get(mod_name)
-                if cur_state == 'unadmitted':
-                    rt.admit_module(args.tenant_id, args.principal_id, args.tenant_id, mod_name)
-                elif cur_state in ('deprecated', 'revoked'):
+                if cur_state == 'active':
+                    continue
+                if cur_state in ('deprecated', 'revoked'):
                     raise PermissionError(f'module-cannot-readmit-{cur_state}:{mod_name}')
+                rt.admit_module(args.tenant_id, args.principal_id, args.tenant_id, mod_name)
 
             existing_grants = rt.list_agent_grants(args.tenant_id, args.principal_id, args.tenant_id)
             grant_states = {g['grant_id']: g['state'] for g in existing_grants.get('grants', [])}
             cur_grant_state = grant_states.get(args.grant_id)
-            if cur_grant_state == 'revoked':
-                raise PermissionError(f'demo-workbench-grant-revoked:{args.grant_id}')
+            if cur_grant_state not in (None, 'active'):
+                raise PermissionError(f'demo-workbench-grant-not-active:{args.grant_id}:{cur_grant_state}')
             if cur_grant_state is None:
                 rt.issue_agent_grant(
                     args.tenant_id,
@@ -1334,7 +1359,7 @@ def main(argv=None) -> int:
         finally:
             rt.close()
 
-        origin = f'http://{args.host}:{args.port}'
+        origin = f'http://{host}:{args.port}'
         summary = {
             'format': 'veronica-demo-workbench-config-v1',
             'workbench_url': f'{origin}/ui',
@@ -1357,7 +1382,7 @@ def main(argv=None) -> int:
         print(json.dumps(summary, indent=2, sort_keys=True, ensure_ascii=False), flush=True)
         if args.print_config_only:
             return 0
-        serve_multitenant_http(data_dir, host=args.host, port=args.port)
+        serve_multitenant_http(data_dir, host=host, port=args.port)
         return 0
 
     return 2

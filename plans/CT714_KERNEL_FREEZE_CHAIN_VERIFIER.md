@@ -29,7 +29,7 @@
 
 ## 4. 状态 / 阶段
 
-- 当前状态：`in_progress`
+- 当前状态：`accepted`
 - 所属阶段：AP00 / BP05 `KernelBaselineRevision` 与 8-Gate 链验真工具链（非正式 Gate 签发声明）
 
 ## 5. 验证计划
@@ -45,4 +45,8 @@
 
 ## 7. 偏差与剩余风险
 
-- 待验证与独立审查完成后登记。
+- **验证结论**：
+  - 双版 Python（Apple CPython `3.9.6` 与 `mise` Python `3.13.16`）执行 `tests/integration/test_kernel_freeze_chain.py` 均为 **5/5 OK**；实机 CLI `veronica verify-kernel-freeze-chain --as-of-utc 2026-12-15T12:00:00Z` 跨版本输出逐字节一致（`kernel_baseline_digest = sha256:162e4fe2...`、`chain_evaluation_digest = sha256:0cdaa215...`）。
+  - `git diff --check` 无告警，`src/veronica/` 零测试库导入与零新增外部依赖，`spec/contract/source_inputs/` 零修改。
+  - 独立只读审查首轮提出 2 项 P2 与 3 项 P3（状态/原因等价与 9 Gate 唯一摘要、严格序列与类型守卫、非可哈希 JSON 防 `TypeError`、跨分支摘要借用拦截、全量负向与符号链接测试），修正后二轮复审通过 **`P1=0, P2=0, P3=0`**。
+- **剩余风险**：零外部依赖 Go `1.26.10` Witness 第 8 子命令 `verify-kernel-freeze-chain` 与 CI/全仓总封板接入由后继切片 CT715 交付；本切片不构成任何正式 `GateResult` 或 `KernelFreezeDecision` 签发声明。

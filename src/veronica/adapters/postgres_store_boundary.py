@@ -18,6 +18,7 @@ import hashlib
 import json
 import math
 import re
+import socket
 import struct
 import threading
 import time
@@ -38,7 +39,21 @@ def _advisory_lock_keys(scope: str) -> Tuple[int, int]:
 
 
 _SCHEMA_INIT_LOCK_KEYS = _advisory_lock_keys('veronica:pg:schema_init:v1')
-_TIMEOUT_ERRORS = (TimeoutError, asyncio.TimeoutError, concurrent.futures.TimeoutError)
+_TIMEOUT_ERRORS = (
+    TimeoutError,
+    asyncio.TimeoutError,
+    concurrent.futures.TimeoutError,
+    socket.timeout,
+)
+_NON_NETWORK_OS_ERRORS = (
+    PermissionError,
+    FileNotFoundError,
+    FileExistsError,
+    IsADirectoryError,
+    NotADirectoryError,
+    ChildProcessError,
+    ProcessLookupError,
+)
 _STALE_PG_EXCEPTION_NAMES = frozenset({
     'ConnectionDoesNotExistError',
     'CannotConnectNowError',
@@ -60,7 +75,7 @@ def _is_conn_closed(conn: Any) -> bool:
 
 
 def _is_stale_connection_error(exc: BaseException, conn: Any) -> bool:
-    if not isinstance(exc, Exception) or isinstance(exc, _TIMEOUT_ERRORS):
+    if not isinstance(exc, Exception) or isinstance(exc, _TIMEOUT_ERRORS) or isinstance(exc, _NON_NETWORK_OS_ERRORS):
         return False
     if conn is not None and _is_conn_closed(conn):
         return True

@@ -12,18 +12,30 @@ Honesty boundary: Option A3 adapter prototype does NOT alter formal Gate status.
 from __future__ import annotations
 
 import asyncio
+import contextlib
 import hashlib
 import json
 import math
 import re
+import struct
 import threading
-from typing import Any, List, Optional, Tuple
+from typing import Any, Iterator, List, Optional, Tuple
 from urllib import parse as urlparse
 
 from veronica.adapters.store_boundary import AGENT_STORE_FILENAMES
 
 
 _SAFE_TENANT_RE = re.compile(r'^[A-Za-z0-9][A-Za-z0-9._-]{0,63}\Z')
+
+
+def _advisory_lock_keys(scope: str) -> Tuple[int, int]:
+    """Derive deterministic signed int32 key pair for PostgreSQL `pg_advisory_*lock(int4, int4)`."""
+    digest = hashlib.sha256(scope.encode('utf-8')).digest()
+    k1, k2 = struct.unpack('>ii', digest[:8])
+    return int(k1), int(k2)
+
+
+_SCHEMA_INIT_LOCK_KEYS = _advisory_lock_keys('veronica:pg:schema_init:v1')
 
 
 def _canonical_sha256(obj: Any) -> str:
@@ -126,6 +138,9 @@ class PostgresAgentStoreBundle:
         self._thread: Optional[threading.Thread] = None
         self._conn: Any = None
         self._init_lock = threading.Lock()
+        self._advisory_lock_guard = threading.RLock()
+        self._advisory_lock_depth = 0
+        self._tenant_lock_keys = _advisory_lock_keys(f'veronica:pg:tenant:{self._tenant_id}')
         self._closed = False
 
     def __repr__(self) -> str:
@@ -171,58 +186,91 @@ class PostgresAgentStoreBundle:
         fut = asyncio.run_coroutine_threadsafe(coro, self._loop)
         return fut.result(timeout=self._timeout * 2)
 
+    @contextlib.contextmanager
+    def tenant_operation_lock(self) -> Iterator[None]:
+        """Acquire per-tenant PostgreSQL session advisory lock for cross-replica fencing.
+
+        Serializes critical read-check-write sections for the same `tenant_id` across
+        independent replicas while keeping distinct tenants 100% concurrent. Re-entrant
+        within the same thread; automatically released by PostgreSQL if a replica is SIGKILLed.
+        """
+        self._ensure_connected()
+        with self._advisory_lock_guard:
+            acquired_here = False
+            if self._advisory_lock_depth == 0:
+                k1, k2 = self._tenant_lock_keys
+                self._run(self._conn.execute('SELECT pg_advisory_lock($1, $2)', k1, k2))
+                acquired_here = True
+            self._advisory_lock_depth += 1
+            try:
+                yield
+            finally:
+                self._advisory_lock_depth = max(0, self._advisory_lock_depth - 1)
+                if acquired_here and self._advisory_lock_depth == 0 and not self._closed and self._conn is not None:
+                    k1, k2 = self._tenant_lock_keys
+                    try:
+                        self._run(self._conn.execute('SELECT pg_advisory_unlock($1, $2)', k1, k2))
+                    except Exception:
+                        pass
+
     async def _init_schemas(self) -> None:
-        await self._conn.execute(
-            """
-            CREATE TABLE IF NOT EXISTS bp03_agent_grants (
-                tenant_id TEXT NOT NULL,
-                grant_id TEXT NOT NULL,
-                principal_id TEXT NOT NULL,
-                allowed_models_json TEXT NOT NULL,
-                budget_token_limit BIGINT NOT NULL,
-                max_tokens_per_call BIGINT NOT NULL,
-                state TEXT NOT NULL,
-                PRIMARY KEY (tenant_id, grant_id)
+        async with self._conn.transaction():
+            await self._conn.execute(
+                'SELECT pg_advisory_xact_lock($1, $2)',
+                _SCHEMA_INIT_LOCK_KEYS[0],
+                _SCHEMA_INIT_LOCK_KEYS[1],
             )
-            """
-        )
-        await self._conn.execute(
-            """
-            CREATE TABLE IF NOT EXISTS bp03r1_llm_usage_ledger (
-                seq BIGSERIAL PRIMARY KEY,
-                tenant_id TEXT NOT NULL,
-                turn_id TEXT NOT NULL,
-                grant_id TEXT NOT NULL,
-                work_order_id TEXT NOT NULL,
-                provider_id TEXT NOT NULL,
-                model TEXT NOT NULL,
-                prompt_tokens BIGINT NOT NULL,
-                completion_tokens BIGINT NOT NULL,
-                total_tokens BIGINT NOT NULL,
-                response_digest TEXT NOT NULL,
-                entry_digest TEXT NOT NULL,
-                UNIQUE (tenant_id, turn_id)
+            await self._conn.execute(
+                """
+                CREATE TABLE IF NOT EXISTS bp03_agent_grants (
+                    tenant_id TEXT NOT NULL,
+                    grant_id TEXT NOT NULL,
+                    principal_id TEXT NOT NULL,
+                    allowed_models_json TEXT NOT NULL,
+                    budget_token_limit BIGINT NOT NULL,
+                    max_tokens_per_call BIGINT NOT NULL,
+                    state TEXT NOT NULL,
+                    PRIMARY KEY (tenant_id, grant_id)
+                )
+                """
             )
-            """
-        )
-        await self._conn.execute(
-            """
-            CREATE TABLE IF NOT EXISTS bp01_agent_turn_log (
-                seq BIGSERIAL PRIMARY KEY,
-                tenant_id TEXT NOT NULL,
-                turn_id TEXT NOT NULL,
-                grant_id TEXT NOT NULL,
-                work_order_id TEXT NOT NULL,
-                status TEXT NOT NULL,
-                request_digest TEXT NOT NULL,
-                response_digest TEXT NOT NULL,
-                usage_entry_digest TEXT NOT NULL,
-                error_code TEXT NOT NULL,
-                receipt_digest TEXT NOT NULL,
-                UNIQUE (tenant_id, turn_id)
+            await self._conn.execute(
+                """
+                CREATE TABLE IF NOT EXISTS bp03r1_llm_usage_ledger (
+                    seq BIGSERIAL PRIMARY KEY,
+                    tenant_id TEXT NOT NULL,
+                    turn_id TEXT NOT NULL,
+                    grant_id TEXT NOT NULL,
+                    work_order_id TEXT NOT NULL,
+                    provider_id TEXT NOT NULL,
+                    model TEXT NOT NULL,
+                    prompt_tokens BIGINT NOT NULL,
+                    completion_tokens BIGINT NOT NULL,
+                    total_tokens BIGINT NOT NULL,
+                    response_digest TEXT NOT NULL,
+                    entry_digest TEXT NOT NULL,
+                    UNIQUE (tenant_id, turn_id)
+                )
+                """
             )
-            """
-        )
+            await self._conn.execute(
+                """
+                CREATE TABLE IF NOT EXISTS bp01_agent_turn_log (
+                    seq BIGSERIAL PRIMARY KEY,
+                    tenant_id TEXT NOT NULL,
+                    turn_id TEXT NOT NULL,
+                    grant_id TEXT NOT NULL,
+                    work_order_id TEXT NOT NULL,
+                    status TEXT NOT NULL,
+                    request_digest TEXT NOT NULL,
+                    response_digest TEXT NOT NULL,
+                    usage_entry_digest TEXT NOT NULL,
+                    error_code TEXT NOT NULL,
+                    receipt_digest TEXT NOT NULL,
+                    UNIQUE (tenant_id, turn_id)
+                )
+                """
+            )
 
     def issue_grant(
         self,
@@ -239,28 +287,33 @@ class PostgresAgentStoreBundle:
         self._ensure_connected()
 
         async def _op() -> None:
-            async with self._conn.transaction():
-                existing = await self._conn.fetchrow(
-                    'SELECT grant_id FROM bp03_agent_grants WHERE tenant_id = $1 AND grant_id = $2',
-                    self._tenant_id,
-                    grant_id,
-                )
-                if existing is not None:
-                    raise ValueError(f'agent-grant-already-exists:{grant_id}')
-                await self._conn.execute(
-                    """
-                    INSERT INTO bp03_agent_grants (
-                        tenant_id, grant_id, principal_id, allowed_models_json,
-                        budget_token_limit, max_tokens_per_call, state
-                    ) VALUES ($1, $2, $3, $4, $5, $6, 'active')
-                    """,
-                    self._tenant_id,
-                    grant_id,
-                    principal_id,
-                    json.dumps(allowed_models),
-                    budget_token_limit,
-                    max_tokens_per_call,
-                )
+            try:
+                async with self._conn.transaction():
+                    existing = await self._conn.fetchrow(
+                        'SELECT grant_id FROM bp03_agent_grants WHERE tenant_id = $1 AND grant_id = $2',
+                        self._tenant_id,
+                        grant_id,
+                    )
+                    if existing is not None:
+                        raise ValueError(f'agent-grant-already-exists:{grant_id}')
+                    await self._conn.execute(
+                        """
+                        INSERT INTO bp03_agent_grants (
+                            tenant_id, grant_id, principal_id, allowed_models_json,
+                            budget_token_limit, max_tokens_per_call, state
+                        ) VALUES ($1, $2, $3, $4, $5, $6, 'active')
+                        """,
+                        self._tenant_id,
+                        grant_id,
+                        principal_id,
+                        json.dumps(allowed_models),
+                        budget_token_limit,
+                        max_tokens_per_call,
+                    )
+            except Exception as exc:
+                if getattr(exc, 'sqlstate', None) == '23505':
+                    raise ValueError(f'agent-grant-already-exists:{grant_id}') from exc
+                raise
 
         self._run(_op())
 
@@ -501,29 +554,30 @@ class PostgresAgentStoreBundle:
         self._ensure_connected()
 
         async def _op() -> dict:
-            g_rows = await self._conn.fetch(
-                """
-                SELECT grant_id, principal_id, allowed_models_json, budget_token_limit, max_tokens_per_call, state
-                FROM bp03_agent_grants WHERE tenant_id = $1 ORDER BY grant_id ASC
-                """,
-                self._tenant_id,
-            )
-            u_rows = await self._conn.fetch(
-                """
-                SELECT turn_id, grant_id, work_order_id, provider_id, model,
-                       prompt_tokens, completion_tokens, total_tokens, response_digest, entry_digest
-                FROM bp03r1_llm_usage_ledger WHERE tenant_id = $1 ORDER BY seq ASC
-                """,
-                self._tenant_id,
-            )
-            t_rows = await self._conn.fetch(
-                """
-                SELECT turn_id, grant_id, work_order_id, status,
-                       request_digest, response_digest, usage_entry_digest, error_code, receipt_digest
-                FROM bp01_agent_turn_log WHERE tenant_id = $1 ORDER BY seq ASC
-                """,
-                self._tenant_id,
-            )
+            async with self._conn.transaction(readonly=True, isolation='repeatable_read'):
+                g_rows = await self._conn.fetch(
+                    """
+                    SELECT grant_id, principal_id, allowed_models_json, budget_token_limit, max_tokens_per_call, state
+                    FROM bp03_agent_grants WHERE tenant_id = $1 ORDER BY grant_id ASC
+                    """,
+                    self._tenant_id,
+                )
+                u_rows = await self._conn.fetch(
+                    """
+                    SELECT turn_id, grant_id, work_order_id, provider_id, model,
+                           prompt_tokens, completion_tokens, total_tokens, response_digest, entry_digest
+                    FROM bp03r1_llm_usage_ledger WHERE tenant_id = $1 ORDER BY seq ASC
+                    """,
+                    self._tenant_id,
+                )
+                t_rows = await self._conn.fetch(
+                    """
+                    SELECT turn_id, grant_id, work_order_id, status,
+                           request_digest, response_digest, usage_entry_digest, error_code, receipt_digest
+                    FROM bp01_agent_turn_log WHERE tenant_id = $1 ORDER BY seq ASC
+                    """,
+                    self._tenant_id,
+                )
             g_list = [dict(r) for r in g_rows]
             u_list = [dict(r) for r in u_rows]
             t_list = [dict(r) for r in t_rows]

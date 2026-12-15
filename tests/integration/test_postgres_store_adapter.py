@@ -12,6 +12,8 @@ import socket
 import subprocess
 import sys
 import tempfile
+import threading
+import time
 import types
 from typing import Optional, Tuple
 import unittest
@@ -127,6 +129,28 @@ class TestPostgresAgentStoreAdapter(unittest.TestCase):
         self.assertFalse(ok_ping)
         self.assertIn(reason_ping, ('postgres-asyncpg-dependency-missing', 'postgres-unreachable'))
         self.assertNotIn(secret_pw, reason_ping)
+
+        # Deterministic signed int32 advisory lock key derivation + SQLite symmetry hook.
+        from veronica.adapters.postgres_store_boundary import _advisory_lock_keys
+        from veronica.adapters import SqliteAgentStoreBundle
+
+        k_a1 = _advisory_lock_keys('veronica:pg:tenant:tenant-a')
+        k_a2 = _advisory_lock_keys('veronica:pg:tenant:tenant-a')
+        k_b = _advisory_lock_keys('veronica:pg:tenant:tenant-b')
+        self.assertEqual(k_a1, k_a2)
+        self.assertNotEqual(k_a1, k_b)
+        for v in (*k_a1, *k_b):
+            self.assertIs(type(v), int)
+            self.assertGreaterEqual(v, -(2**31))
+            self.assertLess(v, 2**31)
+        with tempfile.TemporaryDirectory() as td_sq:
+            sq = SqliteAgentStoreBundle(Path(td_sq))
+            try:
+                with sq.tenant_operation_lock():
+                    with sq.tenant_operation_lock():
+                        self.assertEqual(sq.list_grants(principal_id='p1'), [])
+            finally:
+                sq.close()
         store.close()
 
     def test_runtime_env_wiring_fail_closed_and_compose_a3_contract(self) -> None:
@@ -528,6 +552,135 @@ class TestPostgresAgentStoreAdapter(unittest.TestCase):
                 self.assertTrue(parsed['verified'])
                 self.assertEqual(parsed['witness_language'], 'go')
                 self.assertEqual(parsed['agent_audit_snapshot_digest'], snap_a_after['agent_audit_snapshot_digest'])
+
+    @unittest.skipUnless(
+        HAS_ASYNCPG and bool(TEST_PG_DSN),
+        'Requires Apache-2.0 asyncpg and VERONICA_TEST_POSTGRES_DSN',
+    )
+    def test_live_postgres_multi_replica_concurrent_fencing_and_budget_race(self) -> None:
+        """Prove two independent Postgres connections serialize same-tenant turns with zero double-spend or turn_id collision."""
+
+        class _SlowStubProvider(DeterministicStubLlmAdapter):
+            def __init__(self, delay_s: float = 0.08) -> None:
+                super().__init__(provider_id='veronica-slow-stub')
+                self._delay_s = delay_s
+
+            def complete(self, request: LlmCompletionRequest):
+                time.sleep(self._delay_s)
+                return super().complete(request)
+
+        # Two completely independent connections for the SAME tenant (simulating 2 separate hosts/pods)
+        # plus one connection for a distinct tenant (proving per-tenant lock isolation).
+        store_r1 = PostgresAgentStoreBundle(TEST_PG_DSN, 'tenant-pg-race')
+        store_r2 = PostgresAgentStoreBundle(TEST_PG_DSN, 'tenant-pg-race')
+        store_other = PostgresAgentStoreBundle(TEST_PG_DSN, 'tenant-pg-other')
+        runner_r1 = GovernedAgentLlmRunner(None, 'tenant-pg-race', _SlowStubProvider(0.08), store=store_r1)
+        runner_r2 = GovernedAgentLlmRunner(None, 'tenant-pg-race', _SlowStubProvider(0.08), store=store_r2)
+        runner_other = GovernedAgentLlmRunner(None, 'tenant-pg-other', DeterministicStubLlmAdapter(), store=store_other)
+
+        try:
+            # 1. Simultaneous cold-start schema init + concurrent duplicate grant issuance across replicas.
+            barrier_init = threading.Barrier(2)
+            grant_outcomes: list = []
+
+            def _issue_on(runner: GovernedAgentLlmRunner) -> None:
+                barrier_init.wait()
+                try:
+                    res = runner.issue_grant(
+                        grant_id='g-race-budget',
+                        principal_id='principal-race',
+                        allowed_models=['gpt-4o-mini'],
+                        budget_token_limit=35,
+                        max_tokens_per_call=30,
+                    )
+                    grant_outcomes.append(('ok', res['grant_id']))
+                except ValueError as exc:
+                    grant_outcomes.append(('dup', str(exc)))
+
+            t_i1 = threading.Thread(target=_issue_on, args=(runner_r1,))
+            t_i2 = threading.Thread(target=_issue_on, args=(runner_r2,))
+            t_i1.start()
+            t_i2.start()
+            t_i1.join(timeout=15)
+            t_i2.join(timeout=15)
+            self.assertEqual(sorted(k for k, _ in grant_outcomes), ['dup', 'ok'])
+
+            # 2. Fire 2 simultaneous turns from replica 1 & replica 2 competing for budget_token_limit=35 (each max_tokens=30).
+            #    Turn #1 uses >5 tokens; under per-tenant pg_advisory_lock fencing, Turn #2 observes used_before + 30 > 35
+            #    and strictly fails with agent-budget-exceeded!
+            #    Simultaneously, tenant-pg-other must execute unblocked on its own tenant lock.
+            runner_other.issue_grant(
+                grant_id='g-other-parallel',
+                principal_id='principal-other',
+                allowed_models=['gpt-4o-mini'],
+                budget_token_limit=100,
+                max_tokens_per_call=30,
+            )
+
+            barrier_turn = threading.Barrier(3)
+            turn_outcomes: list = []
+            other_outcome: list = []
+
+            def _turn_on(label: str, runner: GovernedAgentLlmRunner) -> None:
+                barrier_turn.wait()
+                try:
+                    res = runner.execute_turn(
+                        caller_tenant_id='tenant-pg-race',
+                        caller_principal_id='principal-race',
+                        grant_id='g-race-budget',
+                        work_order_id='wo-race',
+                        request=LlmCompletionRequest(
+                            model='gpt-4o-mini',
+                            messages=(LlmMessage(role='user', content=f'race turn from {label}'),),
+                            max_tokens=30,
+                        ),
+                    )
+                    turn_outcomes.append(('ok', res['turn_id']))
+                except PermissionError as exc:
+                    turn_outcomes.append(('budget', str(exc)))
+
+            def _turn_other() -> None:
+                barrier_turn.wait()
+                t0 = time.monotonic()
+                res = runner_other.execute_turn(
+                    caller_tenant_id='tenant-pg-other',
+                    caller_principal_id='principal-other',
+                    grant_id='g-other-parallel',
+                    work_order_id='wo-other',
+                    request=LlmCompletionRequest(
+                        model='gpt-4o-mini',
+                        messages=(LlmMessage(role='user', content='independent tenant turn'),),
+                        max_tokens=20,
+                    ),
+                )
+                other_outcome.append((res['status'], time.monotonic() - t0))
+
+            threads = [
+                threading.Thread(target=_turn_on, args=('r1', runner_r1)),
+                threading.Thread(target=_turn_on, args=('r2', runner_r2)),
+                threading.Thread(target=_turn_other),
+            ]
+            for th in threads:
+                th.start()
+            for th in threads:
+                th.join(timeout=15)
+
+            self.assertEqual(sorted(k for k, _ in turn_outcomes), ['budget', 'ok'], msg=turn_outcomes)
+            self.assertTrue(any('agent-budget-exceeded' in msg for k, msg in turn_outcomes if k == 'budget'))
+            self.assertEqual(len(other_outcome), 1)
+            self.assertEqual(other_outcome[0][0], 'completed')
+
+            # 3. Both replicas export byte-identical repeatable-read audit snapshots with strictly 1 completed turn & <= 35 tokens.
+            snap_r1 = runner_r1.export_audit_snapshot(caller_tenant_id='tenant-pg-race')
+            snap_r2 = runner_r2.export_audit_snapshot(caller_tenant_id='tenant-pg-race')
+            self.assertEqual(snap_r1['agent_audit_snapshot_digest'], snap_r2['agent_audit_snapshot_digest'])
+            self.assertEqual(snap_r1['completed_turn_count'], 1)
+            self.assertLessEqual(snap_r1['total_tokens_used'], 35)
+            self.assertTrue(verify_agent_audit_snapshot(snap_r1)['verified'])
+        finally:
+            runner_r1.close()
+            runner_r2.close()
+            runner_other.close()
 
 
 if __name__ == '__main__':

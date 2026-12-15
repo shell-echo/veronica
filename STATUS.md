@@ -4,7 +4,7 @@
 
 **总目标进行中**。交付可复现构建、可运行、可部署、可验收的 Veronica 平台。
 当前里程碑为 accepted r36 的全域 C2 原子追溯和 C3 强制机器关系。
-最近更新：2026-12-15 18:18 Asia/Shanghai。正在推进「r36 后置 Gate 自动化证据套件（CT724–CT727）」：第 1 片 [CT724](plans/CT724_SECURITY_GATE_EVIDENCE_VERIFIER.md)（`SecurityGate` 10 项安全负测与防篡改候选证据验真器 `veronica verify-security-gate`，双版 2/2 OK 跨版本同摘要 `sha256:0d71a547...`，独立终审 **`0/0/0`**，接入 CI 第 26 套集成测试）已完成并按授权合入 `main`；接下来顺次推进 CT725（`ReliabilityGate`）、CT726（`CompatibilityEvolutionGate`）与 CT727（Go Witness 跨语言验真与全仓封板）。
+最近更新：2026-12-15 18:30 Asia/Shanghai。正在推进「r36 后置 Gate 自动化证据套件（CT724–CT727）」：已完成 2/4 并按授权合入 `main`（均独立终审 **`0/0/0`**）：[CT724](plans/CT724_SECURITY_GATE_EVIDENCE_VERIFIER.md)（`SecurityGate` 10 项安全负测 `veronica verify-security-gate`）与 [CT725](plans/CT725_RELIABILITY_GATE_EVIDENCE_VERIFIER.md)（`ReliabilityGate` 8 项并发/`SIGKILL`/故障恢复 `veronica verify-reliability-gate`，跨版本同摘要 `sha256:4616fe63...`）；接下来顺次推进 CT726（`CompatibilityEvolutionGate`）与 CT727（Go Witness 第 9 子命令与全仓封板）。
 状态以各切片的提交与验收为准，分支推送后可在 GitHub 查看。每次切片验收时同步本表和下方切片入口。
 
 | 状态 | 阶段或交付物 | 已有证据 | 下一验收点 |
@@ -12,7 +12,7 @@
 | 已完成 | Blueprint r36 | 完整包含 15 个规范成员、60 项有效 ADR，接受记录已核定。 | 以该 [accepted 输入](plans/contract_foundation/R36_BLUEPRINT_ACCEPTANCE.md) 锁定下游组合。 |
 | 已完成 | C1 Contract 输入选择 | 声明面、r36 输入和 110 项候选处置已核定。 | 将候选按适用语义推进到实现、归并和发行。[声明面](plans/contract_foundation/CONTRACT_DECLARATION.md) · [候选处置](plans/contract_foundation/CANDIDATE_DISPOSITION.md) |
 | 已完成 | 原父登记 | 8,600/8,600 原父已有处置及 C3 矩阵行。69 个原矩阵切片已接受。原父仍为 `open`，原案例为 `not_executed`。 | 按每行实际覆盖等级推进补证和验收。[原子追溯基线](plans/contract_foundation/ATOMIC_TRACE.md) |
-| 已完成 | 最近验收切片 | CT724（已按授权合入 `main`）交付纯 stdlib `src/veronica/gate_evidence_verifiers.py` 与 `veronica verify-security-gate` CLI，在隔离环境中实时执行 `SEC-01`..`SEC-10` 10 项全链路安全负测并产出绑定 `KernelBaselineRevision` 的 `veronica-r36-gate-evidence-v1` 防篡改候选证据包与严格离线验真器（RFC 8259 防重复键/非有限数、防跨 Gate 替换、防符号链接/FIFO），接入 CI 第 26 套集成测试，双版 2/2 OK 跨版本同摘要，独立终审 **`0/0/0`**（全仓零遗留 P3）。 | 顺次推进 CT725（`ReliabilityGate`）、CT726（`CompatibilityEvolutionGate`）与 CT727（Go Witness 9th 子命令与全仓封板）。[CT724](plans/CT724_SECURITY_GATE_EVIDENCE_VERIFIER.md) · [CT723](plans/CT723_LIVE_OPENAI_MCP_E2E_AND_FULL_SEAL.md) |
+| 已完成 | 最近验收切片 | CT725（已按授权合入 `main`）扩展 `src/veronica/gate_evidence_verifiers.py` 与 `veronica verify-reliability-gate` CLI，全隔离实时执行 `REL-01`..`REL-08`（并发屏障预算竞态 `1x200+1x403`、3 租户突发、冷重启持久性、真实子进程 `SIGKILL` 恢复、篡改爆炸半径隔离、`/ready` 503 零凭据泄漏、未改写 `PostgresAgentStoreBundle` 断连/锁状态机与审计快照确定性），双版 3/3 OK 零警告且跨版本含代理污染同摘要 `sha256:4616fe63...`，独立终审 **`0/0/0`**（全仓零遗留 P3）。 | 顺次推进 CT726（`CompatibilityEvolutionGate`）与 CT727（Go Witness 第 9 子命令与全仓封板）。[CT725](plans/CT725_RELIABILITY_GATE_EVIDENCE_VERIFIER.md) · [CT724](plans/CT724_SECURITY_GATE_EVIDENCE_VERIFIER.md) |
 | 已完成 | 独立审查问题修复（P1/P2 归零） | CT564–CT568 全部验收并推送（关闭 F-03、F-04、F-05 全量、F-06、F-08、F-09、F-10、F-11；原 F-01/F-02/F-07 实证为刻意契约；F-12 结构重构债记入 C4 归并跟踪）。 | 保持回归基线稳定，正式推进新切片 CT569（BP04 受保护发布与 BP02 消费）。 |
 | 正在做 | C2 全域原子追溯 | CT576 已完成 15 成员 8,113 非空行 / 60 ADR 全量机器双向复算、125 条差集清零（0 未路由）与 5 项 R1→R2 传递影响核验。 | 保留 8,600 原父 `open` 口径，待 G7/G8 剩余边与 C4/C5 契约闭包收敛后共同关闭 U2。[C2 全域收口报告](plans/contract_foundation/R36_C2_FULL_DOMAIN_CLOSEOUT_AUDIT.md) |
 | 正在做 | C3 强制机器关系 | 已完成 CT569（BP04 发布与 BP02 消费）及阶段 A 全部 5 片：CT571（F01 执行生命周期）、CT572（F04 技术用量/Budget/Settlement）、CT573（F07 资源清理）、CT574（BP03 两级 Grant）、CT575（Artifact 扫描与资格）；首个业务闭环 4 项高危 C3 空白（G1/G3/G5/G6）已全部关闭。 | 进入阶段 B（C2 全域双向收口、G7/G8 剩余边）与阶段 C（C4 统一 Python 基线、共享 SQLite 层与 110 候选归并）。[来源接口](plans/contract_foundation/SOURCE_INPUTS.md) |

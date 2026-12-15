@@ -218,6 +218,15 @@ class TestContainerVerifier(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, 'a3-container-no-build-requires-image-tag'):
             verify_a3_container_stack(REPO_ROOT, build=False, image_tag=None)
 
+        # CI workflow includes live Option A3 container stack + Go Witness cross-language verification
+        ci_text = (REPO_ROOT / '.github' / 'workflows' / 'veronica-ci.yml').read_text(encoding='utf-8')
+        for token in (
+            'a3-container-stack:',
+            'verify-a3-container-stack',
+            'go run . verify-a3-container-stack',
+        ):
+            self.assertIn(token, ci_text)
+
 
 if __name__ == '__main__':
     unittest.main()

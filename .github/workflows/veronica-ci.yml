@@ -140,3 +140,34 @@ jobs:
         env:
           PYTHONPATH: src:spec/contract/source_inputs
         run: python -B -m unittest tests.integration.test_go_witness_cross_language -v
+
+  a3-container-stack:
+    name: Live Option A3 Read-Only Postgres 16 + Go Witness
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up Python 3.13
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.13"
+
+      - name: Set up Go
+        uses: actions/setup-go@v5
+        with:
+          go-version: "1.22"
+          cache: false
+
+      - name: Run live read-only Dockerfile.a3 + postgres:16-alpine Ed25519 + SIGKILL verification
+        env:
+          PYTHONPATH: src:spec/contract/source_inputs
+        run: >-
+          python -B -m veronica.cli verify-a3-container-stack
+          --output "${RUNNER_TEMP}/veronica-a3-container-stack-report.json"
+
+      - name: Cross-language verify A3 container stack report via zero-dep Go Witness
+        working-directory: tools/witness_go
+        run: >-
+          go run . verify-a3-container-stack
+          "${RUNNER_TEMP}/veronica-a3-container-stack-report.json"

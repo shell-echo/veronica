@@ -1,5 +1,8 @@
 # 实施切片计划索引
 
+[CT705 零外部依赖 Go `1.26.10` Witness 扩展第 7 子命令 `verify-c7-blockers`（B1/B2/B3 闭合审计卷宗跨语言验真）](CT705_GO_WITNESS_C7_BLOCKER_DOSSIER.md)
+`in_progress`（阶段 D/G1-A + G2-A 正式审签→扩展 `tools/witness_go/` 新增第 7 子命令 `verify-c7-blockers` 离线 fail-closed 验真 `veronica-c7-blocker-closure-dossier-v1`，补齐 Go 单测、双版 Python 跨语言集成测试与文档第 9 节，非正式 Gate 声明）。
+
 [CT704 全 31 包同版本 C5/C6/C7、双版全量回归、Go Witness 与实机 A3 双容器（含 `/ready` 与 RBAC）收官总封板](CT704_31PKG_21SUITE_A3_GO_FINAL_SEAL.md)
 `accepted`（阶段 AP00/CT701–CT704 收官总封板→在 `verify_a3_container_stack()` `SIGKILL` 冷启前后双向纳入 CT703 `GET /ready`（`SELECT 1` + `postgres` + `rbac_enabled`）校验，并完成 6 维全仓收官封板：31 包锁定工具链 **31/31 `passed`（1,355/1,355 零漂移）** + 双版核心 **19/19** / 全 21 套集成 **89/89** / Go Witness 跨语言 **2/2** + A2/A3 双锁与无 `.git` 复现（`475` 文件）跨版本同摘要 + 隔离 A2 **8/8** + Go **6/6 PASS** + 裸宿主机实机 A3 双容器与 Go Witness 离线验真全绿，独立终审 **`0/0/0`**，全仓零遗留 P3，非正式 Gate 声明）。
 

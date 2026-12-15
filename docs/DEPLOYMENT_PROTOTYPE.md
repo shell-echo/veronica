@@ -173,7 +173,7 @@ PYTHONPATH=src python3 -B -m veronica.cli run-agent-tool-demo \
 
 ## 9. 零外部依赖 Go 第二语言独立 Kernel Witness（CT681–CT683 / CT695）
 
-[tools/witness_go/](../tools/witness_go/) 仅依赖 Go 标准库（`go.mod` 零 `require`），可脱离 Python 独立离线复算并验真全部 6 类 Veronica 防篡改契约（工单 17 库审计、模块 B08 审计、Agent 3 库审计、C7 & 依赖锁审签提交包、三报告移交包、方案 A3 双容器栈报告 `verify-a3-container-stack`），并已接入 CI `go-witness` job：
+[tools/witness_go/](../tools/witness_go/) 仅依赖 Go 标准库（`go.mod` 零 `require`），可脱离 Python 独立离线复算并验真全部 7 类 Veronica 防篡改契约（工单 17 库审计、模块 B08 审计、Agent 3 库审计、C7 & 依赖锁审签提交包、三报告移交包、方案 A3 双容器栈报告 `verify-a3-container-stack`、C7 三阻断闭合审计卷宗 `verify-c7-blockers`），并已接入 CI `go-witness` job：
 
 ```bash
 cd tools/witness_go
@@ -184,6 +184,7 @@ go run . verify-workorder-audit /path/to/workorder_audit.json
 go run . verify-handoff-packet /path/to/handoff_packet.json
 go run . verify-gate-submission /path/to/veronica_c7_and_lock_gate_submission.json
 go run . verify-a3-container-stack /path/to/a3_container_stack_report.json
+go run . verify-c7-blockers /path/to/veronica_c7_blocker_closure_dossier.json
 ```
 
 ## 10. 方案 A2 可观测性与 OpenAPI 3.1 契约（CT686–CT687、CT703）

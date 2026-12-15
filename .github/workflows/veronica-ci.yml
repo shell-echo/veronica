@@ -109,6 +109,13 @@ jobs:
             --output "${RUNNER_TEMP}/veronica-compatibility-gate-evidence.json" >/dev/null
           python -B -m veronica.cli verify-compatibility-gate \
             --verify-file "${RUNNER_TEMP}/veronica-compatibility-gate-evidence.json"
+          python -B -m veronica.cli build-freeze-readiness-dossier \
+            --security-evidence "${RUNNER_TEMP}/veronica-security-gate-evidence.json" \
+            --reliability-evidence "${RUNNER_TEMP}/veronica-reliability-gate-evidence.json" \
+            --compatibility-evidence "${RUNNER_TEMP}/veronica-compatibility-gate-evidence.json" \
+            --output "${RUNNER_TEMP}/veronica-freeze-readiness-dossier.json" >/dev/null
+          python -B -m veronica.cli build-freeze-readiness-dossier \
+            --verify-file "${RUNNER_TEMP}/veronica-freeze-readiness-dossier.json"
 
       - name: Verify no-.git reproducible runtime and evidence digest
         env:

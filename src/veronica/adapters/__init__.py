@@ -39,6 +39,7 @@ _EXPORT_MAP = {
     'SignatureVerificationError': 'veronica.adapters.signature_boundary',
     'SignatureVerifierPort': 'veronica.adapters.signature_boundary',
     'AgentStorePort': 'veronica.adapters.store_boundary',
+    'PostgresAgentStoreBundle': 'veronica.adapters.postgres_store_boundary',
     'SqliteAgentStoreBundle': 'veronica.adapters.store_boundary',
 }
 

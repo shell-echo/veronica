@@ -6,8 +6,7 @@
 # Prerequisites:
 #   - VERONICA_ED25519_PUBKEYS_FILE -> host path to JSON {"keys": {"k1": "<64-hex>"}}
 #   - VERONICA_POSTGRES_PASSWORD    -> PostgreSQL password (never hardcoded in compose)
-#   - Option A3 runtime image/environment must include Apache-2.0 `asyncpg` (zero GPL/LGPL);
-#     default `Dockerfile.a2` keeps bare Option A2 wheels until formal ApplicationDependencyLockGate.
+#   - Builds `Dockerfile.a3` with all 14 SHA256-locked Option A3 wheels (including Apache-2.0 `asyncpg`).
 
 services:
   veronica-postgres:
@@ -27,7 +26,7 @@ services:
   veronica-a3:
     build:
       context: .
-      dockerfile: Dockerfile.a2
+      dockerfile: Dockerfile.a3
     depends_on:
       veronica-postgres:
         condition: service_healthy

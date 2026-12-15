@@ -1,5 +1,8 @@
 # 实施切片计划索引
 
+[CT722 工作台 `/ui` 外部生态接入面板与一键体验启动命令（`veronica demo-workbench`）](CT722_WORKBENCH_ECOSYSTEM_CONNECT_AND_DEMO_CLI.md)
+`in_progress`（阶段 AP00/开放生态受治理网关第 3 片→在零 CDN 工作台 `/ui` 新增 OpenAI SDK & MCP 只读接入配置生成与在线探针面板（零明文密钥导出），并交付 `veronica demo-workbench` 一键初始化安全沙箱/B08 准入/BP03 Grant 并启动本地工作台，非正式 Gate 声明）。
+
 [CT721 纯 stdlib MCP（Model Context Protocol）JSON-RPC 2.0 受治理工具宿主（`veronica serve-mcp` & `POST /v1/tenants/<t>/mcp`）](CT721_MCP_JSONRPC_GOVERNED_HOST.md)
 `accepted`（阶段 AP00/开放生态受治理网关第 2 片→新增纯 stdlib `mcp_server_boundary.py` 实现 JSON-RPC 2.0 MCP 宿主（`2025-03-26` / `2024-11-05`、`initialize`/`ping`/`tools/list`/`tools/call`，stdio `veronica serve-mcp` 冷启幂等 `--admit` 与 HTTP/ASGI `POST /v1/tenants/<t>/mcp`），先置鉴权防探测、仅暴露当前 `active` B08 受治理模块并强制执行租户/RBAC/准入/吊销门控与不可变模块审计落盘，同步 OpenAPI 3.1 25 路径与 CI 第 25 套集成测试，双版 14/14 OK 零警告，独立终审 **`0/0/0`**，全仓零遗留 P3，非正式 Gate 声明）。
 

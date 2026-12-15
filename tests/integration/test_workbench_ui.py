@@ -85,9 +85,19 @@ class TestGovernedWorkbenchUi(unittest.TestCase):
             'refusing to send unsigned request',
             'go run . verify-agent-audit',
             'm.tool_call_id',
+            'openAiConnectSnippet',
+            'mcpConnectSnippet',
+            '/openai/v1/models',
+            '/mcp',
+            'probeOpenAiBtn',
+            'probeMcpBtn',
         ):
             self.assertIn(expected, html)
         self.assertNotIn('--snapshot', html)
+        # Ensure renderConnectSnippets never reads #hmacInput
+        m_fn = re.search(r'function renderConnectSnippets\(\).*?^\s{6}\}', html, re.S | re.M)
+        self.assertIsNotNone(m_fn)
+        self.assertNotIn('hmacInput', m_fn.group(0))
 
     def test_stdlib_http_and_asgi_parity_security_headers_and_auth_boundary(self) -> None:
         expected_body = render_workbench_html().encode('utf-8')
@@ -165,6 +175,119 @@ class TestGovernedWorkbenchUi(unittest.TestCase):
                 server.server_close()
                 t.join(timeout=5)
                 rt.close()
+
+    def test_ct722_demo_workbench_cli_init_idempotency_guards_and_live_serve(self) -> None:
+        import os
+        import signal
+        import socket
+        import subprocess
+        import sys
+        import time
+
+        repo_src = str(Path(__file__).resolve().parents[2] / 'src')
+        env = dict(os.environ)
+        env['PYTHONPATH'] = repo_src
+        env.pop('VERONICA_WORKSPACE_SEARCH_ROOT', None)
+
+        with TemporaryDirectory() as tmp:
+            tmp_root = Path(tmp)
+            work = tmp_root / 'wb_demo'
+            sym_work = tmp_root / 'sym_wb'
+            sym_work.symlink_to(tmp_root)
+
+            # 1. Symlink and broad-root work-dir rejected fail-closed
+            for bad_dir, exp_err in (
+                (str(sym_work), 'demo-workbench-work-dir-symlink-rejected'),
+                ('/', 'demo-workbench-work-dir-too-broad'),
+                (str(Path.home()), 'demo-workbench-work-dir-too-broad'),
+            ):
+                p_bad = subprocess.run(
+                    [sys.executable, '-B', '-m', 'veronica.cli', 'demo-workbench', '--work-dir', bad_dir, '--print-config-only'],
+                    capture_output=True, text=True, env=env, timeout=15, check=False,
+                )
+                self.assertNotEqual(p_bad.returncode, 0)
+                self.assertIn(exp_err, p_bad.stderr)
+
+            # 2. --print-config-only initializes sandbox/modules/grant and is idempotent on repeat run
+            cmd_cfg = [
+                sys.executable, '-B', '-m', 'veronica.cli', 'demo-workbench',
+                '--work-dir', str(work),
+                '--port', '18722',
+                '--print-config-only',
+            ]
+            p1 = subprocess.run(cmd_cfg, capture_output=True, text=True, env=env, timeout=20, check=False)
+            self.assertEqual(p1.returncode, 0, msg=p1.stderr)
+            cfg1 = json.loads(p1.stdout)
+            self.assertEqual(cfg1['format'], 'veronica-demo-workbench-config-v1')
+            self.assertEqual(cfg1['workbench_url'], 'http://127.0.0.1:18722/ui')
+            self.assertFalse(cfg1['maturity']['formal_contract_gate_passed'])
+            self.assertTrue((Path(cfg1['sandbox_root']) / 'README_SANDBOX.txt').is_file())
+
+            p2 = subprocess.run(cmd_cfg, capture_output=True, text=True, env=env, timeout=20, check=False)
+            self.assertEqual(p2.returncode, 0, msg=p2.stderr)
+            self.assertEqual(json.loads(p2.stdout)['workbench_url'], cfg1['workbench_url'])
+
+            # 3. Live serve smoke on free port: GET /ui + GET /openai/v1/models + POST /mcp + clean SIGTERM
+            with socket.socket(socket.AF_INET, socket.SOCK_STREAM) as s:
+                s.bind(('127.0.0.1', 0))
+                free_port = s.getsockname()[1]
+
+            proc = subprocess.Popen(
+                [
+                    sys.executable, '-B', '-m', 'veronica.cli', 'demo-workbench',
+                    '--work-dir', str(work),
+                    '--host', '127.0.0.1',
+                    '--port', str(free_port),
+                ],
+                stdout=subprocess.PIPE,
+                stderr=subprocess.PIPE,
+                env=env,
+            )
+            try:
+                base = f'http://127.0.0.1:{free_port}'
+                ready = False
+                for _ in range(40):
+                    try:
+                        with urlrequest.urlopen(f'{base}/ready', timeout=1) as resp:
+                            if resp.status == 200:
+                                ready = True
+                                break
+                    except Exception:
+                        time.sleep(0.1)
+                self.assertTrue(ready, 'demo-workbench failed to become ready')
+
+                with urlrequest.urlopen(f'{base}/ui', timeout=5) as resp_ui:
+                    self.assertEqual(resp_ui.status, 200)
+                    self.assertIn(b'Connect External Clients', resp_ui.read())
+
+                caller_hdrs = {
+                    'X-Veronica-Tenant-Id': 'tenant-demo',
+                    'X-Veronica-Principal-Id': 'principal-demo',
+                }
+                req_m = urlrequest.Request(f'{base}/v1/tenants/tenant-demo/openai/v1/models', headers=caller_hdrs)
+                with urlrequest.urlopen(req_m, timeout=5) as resp_m:
+                    models_data = json.loads(resp_m.read().decode('utf-8'))
+                    self.assertEqual([x['id'] for x in models_data['data']], ['deepseek-chat', 'gpt-4o-mini'])
+
+                mcp_body = json.dumps({'jsonrpc': '2.0', 'id': 1, 'method': 'tools/list'}).encode('utf-8')
+                req_mcp = urlrequest.Request(
+                    f'{base}/v1/tenants/tenant-demo/mcp',
+                    data=mcp_body,
+                    headers={**caller_hdrs, 'Content-Type': 'application/json'},
+                    method='POST',
+                )
+                with urlrequest.urlopen(req_mcp, timeout=5) as resp_mcp:
+                    mcp_data = json.loads(resp_mcp.read().decode('utf-8'))
+                    tool_names = [x['name'] for x in mcp_data['result']['tools']]
+                    self.assertEqual(
+                        tool_names,
+                        ['echo_governed_module', 'json_policy_eval_module', 'workspace_search_module'],
+                    )
+            finally:
+                proc.send_signal(signal.SIGTERM)
+                out_b, err_b = proc.communicate(timeout=10)
+            self.assertEqual(proc.returncode, 0, msg=err_b.decode('utf-8', errors='replace'))
+            self.assertIn('veronica-demo-workbench-config-v1', out_b.decode('utf-8', errors='replace'))
 
 
 if __name__ == '__main__':

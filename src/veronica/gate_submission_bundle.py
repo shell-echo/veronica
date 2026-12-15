@@ -354,9 +354,12 @@ def verify_gate_submission_bundle(bundle: dict) -> dict:
         'submission-bundle-c7-checklist-violation',
     )
     adl_a3_ok = (
-        adl.get('external_a3_container_attached') is True
-        if a3_attached
-        else 'external_a3_container_attached' not in adl
+        type(adl) is dict
+        and (
+            adl.get('external_a3_container_attached') is True
+            if a3_attached
+            else 'external_a3_container_attached' not in adl
+        )
     )
     _require(
         type(adl) is dict

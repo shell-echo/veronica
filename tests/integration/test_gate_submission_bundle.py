@@ -82,6 +82,7 @@ class TestGateSubmissionBundle(unittest.TestCase):
                 ['--repo-root', str(REPO_ROOT)],
                 ['--handoff-packet', str(hp_file)],
                 ['--a2-docker-report', str(a2_file)],
+                ['--a3-container-report', str(a2_file)],
                 ['--output', str(out_file)],
             ):
                 with self.assertRaisesRegex(ValueError, 'verify-file-cannot-combine-with-build-options'):

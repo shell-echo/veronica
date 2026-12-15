@@ -12,6 +12,7 @@
 //   - verify-a3-container-stack (veronica-ap00-a3-container-stack-v1)
 //   - verify-c7-blockers        (veronica-c7-blocker-closure-dossier-v1)
 //   - verify-kernel-freeze-chain (veronica-r36-kernel-freeze-chain-v1)
+//   - verify-gate-evidence       (veronica-r36-gate-evidence-v1)
 //
 // Honesty boundary: local AP00 cross-language witness; does NOT alter formal Gate status.
 package main
@@ -40,9 +41,13 @@ const (
 	formatHandoffPacket     = "veronica-handoff-packet-v1"
 	formatA3ContainerStack  = "veronica-ap00-a3-container-stack-v1"
 	formatC7BlockerDossier  = "veronica-c7-blocker-closure-dossier-v1"
-	formatKernelBaseline    = "veronica-r36-kernel-baseline-revision-v1"
-	formatKernelFreezeChain = "veronica-r36-kernel-freeze-chain-v1"
-	targetEnvScopeA2        = "option-a2-readonly-container-linux-arm64-amd64"
+	formatKernelBaseline      = "veronica-r36-kernel-baseline-revision-v1"
+	formatKernelFreezeChain   = "veronica-r36-kernel-freeze-chain-v1"
+	formatGateEvidence        = "veronica-r36-gate-evidence-v1"
+	gateEvidenceSubjectBranch = "KernelBaselineRevision"
+	targetEnvScopeA2          = "option-a2-readonly-container-linux-arm64-amd64"
+	maxWitnessFileBytes       = 16 * 1024 * 1024
+	maxWitnessJSONDepth       = 64
 )
 
 var (
@@ -51,6 +56,13 @@ var (
 	utcISORe   = regexp.MustCompile(`^[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}Z$`)
 	targetIDRe = regexp.MustCompile(`^[A-Za-z0-9][A-Za-z0-9._:/-]{0,127}$`)
 	platformRe = regexp.MustCompile(`^[a-z0-9_]+/[a-z0-9_]+$`)
+	checkIDRe  = regexp.MustCompile(`^[A-Z]{2,8}-[0-9]{2,3}$`)
+
+	supportedEvidenceGates = map[string]bool{
+		"SecurityGate":               true,
+		"ReliabilityGate":            true,
+		"CompatibilityEvolutionGate": true,
+	}
 
 	negativeMaturityFlagsCommon = []string{
 		"formal_contract_gate_passed",
@@ -198,6 +210,66 @@ func canonicalDigest(obj map[string]any) (string, error) {
 	return "sha256:" + hex.EncodeToString(sum[:]), nil
 }
 
+func decodeStrictJSONValue(dec *json.Decoder, depth int) (any, error) {
+	if depth > maxWitnessJSONDepth {
+		return nil, errors.New("witness-json-depth-exceeded")
+	}
+	tok, err := dec.Token()
+	if err != nil {
+		return nil, fmt.Errorf("witness-invalid-json:%w", err)
+	}
+	switch t := tok.(type) {
+	case json.Delim:
+		switch t {
+		case '{':
+			obj := make(map[string]any)
+			for dec.More() {
+				keyTok, err := dec.Token()
+				if err != nil {
+					return nil, fmt.Errorf("witness-invalid-json:%w", err)
+				}
+				key, ok := keyTok.(string)
+				if !ok {
+					return nil, errors.New("witness-invalid-json:non-string-key")
+				}
+				if _, exists := obj[key]; exists {
+					return nil, fmt.Errorf("witness-duplicate-json-key:%s", key)
+				}
+				val, err := decodeStrictJSONValue(dec, depth+1)
+				if err != nil {
+					return nil, err
+				}
+				obj[key] = val
+			}
+			endTok, err := dec.Token()
+			if err != nil || endTok != json.Delim('}') {
+				return nil, errors.New("witness-invalid-json:unclosed-object")
+			}
+			return obj, nil
+		case '[':
+			arr := make([]any, 0)
+			for dec.More() {
+				val, err := decodeStrictJSONValue(dec, depth+1)
+				if err != nil {
+					return nil, err
+				}
+				arr = append(arr, val)
+			}
+			endTok, err := dec.Token()
+			if err != nil || endTok != json.Delim(']') {
+				return nil, errors.New("witness-invalid-json:unclosed-array")
+			}
+			return arr, nil
+		default:
+			return nil, fmt.Errorf("witness-invalid-json:unexpected-delim:%v", t)
+		}
+	case string, bool, json.Number, nil:
+		return t, nil
+	default:
+		return nil, fmt.Errorf("witness-invalid-json:unsupported-token:%T", t)
+	}
+}
+
 func readJSONObjectNoSymlink(path string) (map[string]any, error) {
 	info, err := os.Lstat(path)
 	if err != nil {
@@ -209,18 +281,23 @@ func readJSONObjectNoSymlink(path string) (map[string]any, error) {
 	if !info.Mode().IsRegular() {
 		return nil, errors.New("witness-not-regular-file")
 	}
+	if info.Size() > maxWitnessFileBytes {
+		return nil, errors.New("witness-file-too-large")
+	}
 	raw, err := os.ReadFile(path)
 	if err != nil {
 		return nil, fmt.Errorf("witness-file-read-failed:%w", err)
 	}
+	if len(raw) > maxWitnessFileBytes {
+		return nil, errors.New("witness-file-too-large")
+	}
 	dec := json.NewDecoder(bytes.NewReader(raw))
 	dec.UseNumber()
-	var top any
-	if err := dec.Decode(&top); err != nil {
-		return nil, fmt.Errorf("witness-invalid-json:%w", err)
+	top, err := decodeStrictJSONValue(dec, 0)
+	if err != nil {
+		return nil, err
 	}
-	var trailing any
-	if err := dec.Decode(&trailing); err != io.EOF {
+	if _, err := dec.Token(); err != io.EOF {
 		return nil, errors.New("witness-trailing-json-tokens")
 	}
 	obj, ok := top.(map[string]any)
@@ -1397,12 +1474,153 @@ func verifyKernelFreezeChainReport(doc map[string]any) (map[string]any, error) {
 	}, nil
 }
 
+func verifyGateEvidenceBundle(doc map[string]any, expectedGate string) (map[string]any, error) {
+	if expectedGate != "" && !supportedEvidenceGates[expectedGate] {
+		return nil, errors.New("gate-evidence-unsupported-expected-gate")
+	}
+	declared, err := requireSHA256(doc, "evidence_digest")
+	if err != nil {
+		return nil, errors.New("gate-evidence-invalid-digest-format")
+	}
+	body := bodyWithoutKey(doc, "evidence_digest")
+	if !hasExactKeys(body, []string{
+		"format",
+		"gate_name",
+		"subject_branch",
+		"kernel_baseline_digest",
+		"checks",
+		"check_count",
+		"passed_count",
+		"failed_count",
+		"all_checks_passed",
+		"prototype_only",
+		"formal_gate_passed",
+		"maturity",
+	}) {
+		return nil, errors.New("gate-evidence-unexpected-or-missing-keys")
+	}
+	if fmtVal, err := requireString(body, "format"); err != nil || fmtVal != formatGateEvidence {
+		return nil, errors.New("gate-evidence-format-mismatch")
+	}
+	gateName, err := requireString(body, "gate_name")
+	if err != nil || !supportedEvidenceGates[gateName] {
+		return nil, errors.New("gate-evidence-unsupported-gate")
+	}
+	if expectedGate != "" && gateName != expectedGate {
+		return nil, errors.New("gate-evidence-gate-name-mismatch")
+	}
+	if sb, err := requireString(body, "subject_branch"); err != nil || sb != gateEvidenceSubjectBranch {
+		return nil, errors.New("gate-evidence-subject-branch-mismatch")
+	}
+	kbDigest, err := requireSHA256(body, "kernel_baseline_digest")
+	if err != nil {
+		return nil, errors.New("gate-evidence-invalid-baseline-digest")
+	}
+	protoOnly, okProto := body["prototype_only"].(bool)
+	if !okProto || !protoOnly {
+		return nil, errors.New("gate-evidence-prototype-only-must-be-true")
+	}
+	formalPassed, okFormal := body["formal_gate_passed"].(bool)
+	if !okFormal || formalPassed {
+		return nil, errors.New("gate-evidence-formal-gate-must-be-false")
+	}
+	if err := verifyHonestMaturity(body, true); err != nil {
+		return nil, err
+	}
+
+	checksRaw, okChecks := body["checks"].([]any)
+	if !okChecks || len(checksRaw) == 0 {
+		return nil, errors.New("gate-evidence-checks-invalid")
+	}
+	seenIDs := make(map[string]bool, len(checksRaw))
+	var calcPassed int64
+	for _, rawItem := range checksRaw {
+		item, ok := rawItem.(map[string]any)
+		if !ok || !hasExactKeys(item, []string{"check_id", "domain", "passed", "detail"}) {
+			return nil, errors.New("gate-evidence-check-entry-keys-invalid")
+		}
+		cid, err := requireString(item, "check_id")
+		if err != nil || !checkIDRe.MatchString(cid) {
+			return nil, errors.New("gate-evidence-check-id-invalid")
+		}
+		if seenIDs[cid] {
+			return nil, fmt.Errorf("gate-evidence-duplicate-check-id:%s", cid)
+		}
+		seenIDs[cid] = true
+		dom, err := requireString(item, "domain")
+		if err != nil || strings.TrimSpace(dom) == "" {
+			return nil, errors.New("gate-evidence-check-domain-invalid")
+		}
+		passed, okPassed := item["passed"].(bool)
+		if !okPassed {
+			return nil, errors.New("gate-evidence-check-passed-must-be-bool")
+		}
+		det, err := requireString(item, "detail")
+		if err != nil || strings.TrimSpace(det) == "" {
+			return nil, errors.New("gate-evidence-check-detail-invalid")
+		}
+		if passed {
+			calcPassed++
+		}
+	}
+
+	totalChecks := int64(len(checksRaw))
+	calcFailed := totalChecks - calcPassed
+	if cnt, err := requireExactInt(body, "check_count"); err != nil || cnt != totalChecks {
+		return nil, errors.New("gate-evidence-check-count-mismatch")
+	}
+	if cnt, err := requireExactInt(body, "passed_count"); err != nil || cnt != calcPassed {
+		return nil, errors.New("gate-evidence-passed-count-mismatch")
+	}
+	if cnt, err := requireExactInt(body, "failed_count"); err != nil || cnt != calcFailed {
+		return nil, errors.New("gate-evidence-failed-count-mismatch")
+	}
+	allPassed, okAll := body["all_checks_passed"].(bool)
+	if !okAll || allPassed != (calcFailed == 0) {
+		return nil, errors.New("gate-evidence-all-passed-mismatch")
+	}
+
+	recomputed, err := canonicalDigest(body)
+	if err != nil {
+		return nil, err
+	}
+	if recomputed != declared {
+		return nil, errors.New("gate-evidence-digest-tampered")
+	}
+	return map[string]any{
+		"verified":               true,
+		"witness_language":       "go",
+		"format":                 formatGateEvidence,
+		"gate_name":              gateName,
+		"kernel_baseline_digest": kbDigest,
+		"check_count":            totalChecks,
+		"passed_count":           calcPassed,
+		"failed_count":           calcFailed,
+		"all_checks_passed":      allPassed,
+		"evidence_digest":        declared,
+		"prototype_only":         true,
+		"formal_gate_passed":     false,
+	}, nil
+}
+
 func runCLI(args []string, stdout, stderr io.Writer) int {
-	if len(args) != 2 {
-		fmt.Fprintln(stderr, "usage: veronica-witness-go <verify-agent-audit|verify-module-audit|verify-workorder-audit|verify-gate-submission|verify-handoff-packet|verify-a3-container-stack|verify-c7-blockers|verify-kernel-freeze-chain> <file>")
+	usage := "usage: veronica-witness-go <verify-agent-audit|verify-module-audit|verify-workorder-audit|verify-gate-submission|verify-handoff-packet|verify-a3-container-stack|verify-c7-blockers|verify-kernel-freeze-chain|verify-gate-evidence> [--expected-gate <Gate>] <file>"
+	if len(args) < 2 {
+		fmt.Fprintln(stderr, usage)
 		return 2
 	}
-	cmd, path := args[0], args[1]
+	cmd := args[0]
+	expectedGate := ""
+	var path string
+	if cmd == "verify-gate-evidence" && len(args) == 4 && args[1] == "--expected-gate" {
+		expectedGate = args[2]
+		path = args[3]
+	} else if len(args) == 2 {
+		path = args[1]
+	} else {
+		fmt.Fprintln(stderr, usage)
+		return 2
+	}
 	obj, err := readJSONObjectNoSymlink(path)
 	if err != nil {
 		fmt.Fprintln(stderr, err.Error())
@@ -1426,6 +1644,8 @@ func runCLI(args []string, stdout, stderr io.Writer) int {
 		res, err = verifyC7BlockerClosureDossier(obj)
 	case "verify-kernel-freeze-chain":
 		res, err = verifyKernelFreezeChainReport(obj)
+	case "verify-gate-evidence":
+		res, err = verifyGateEvidenceBundle(obj, expectedGate)
 	default:
 		fmt.Fprintf(stderr, "unknown-command:%s\n", cmd)
 		return 2

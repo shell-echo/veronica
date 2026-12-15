@@ -4,7 +4,7 @@
 
 **总目标进行中**。交付可复现构建、可运行、可部署、可验收的 Veronica 平台。
 当前里程碑为 accepted r36 的全域 C2 原子追溯和 C3 强制机器关系。
-最近更新：2026-12-15 13:05 Asia/Shanghai。已完成 [CT706](plans/CT706_G1A_G2A_FORMAL_SIGNOFF_RECORD_AND_AUDIT.md) 验收并按授权合入 `main`（按所有者批复完成 **G1-A + G2-A** 正式审签包与闭合卷宗双语言收口：全 5 份审签制品经 Python `3.9.6`/`3.13.16` + 零外部依赖 Go `1.26.10` Witness 离线复验全绿且零漂移，`all_three_blockers_ready_for_signoff: true`，独立只读 Gate 审签终审 **`0/0/0`**，全仓零遗留 P3；严守 `AGENTS.md` 保留代码内 8 项正式 Gate 诚实未签发标志）。仓库内 G1-A + G2-A 审签准备已 100% 封板，下一步可进入外部独立 Gate 签发或接入您指定的真实目标生产集群推进 `PlatformIntegrationGate`。
+最近更新：2026-12-15 13:18 Asia/Shanghai。已完成 [CT707](plans/CT707_POSTGRES_ADVISORY_LOCK_FENCING.md) 验收并按授权合入 `main`（为 `PostgresAgentStoreBundle` 补齐按租户有界 `pg_try_advisory_lock` 分布式 fencing、fail-closed 断连/`conn.terminate()`、DDL 互斥与 `REPEATABLE READ` 审计快照，双版 **17/17 OK** + 本机 Docker `postgres:16-alpine` **5/5 OK**，独立终审 **`0/0/0`**，全仓零遗留 P3）。正按 `PlatformIntegrationGate` 多主机/K8s 前置队列继续推进 **CT708**（生产加固 Kubernetes 方案 A3 清单 `deploy/k8s/` 与 `veronica verify-k8s-contracts` 静态契约验真 CLI）。
 状态以各切片的提交与验收为准，分支推送后可在 GitHub 查看。每次切片验收时同步本表和下方切片入口。
 
 | 状态 | 阶段或交付物 | 已有证据 | 下一验收点 |
@@ -12,7 +12,7 @@
 | 已完成 | Blueprint r36 | 完整包含 15 个规范成员、60 项有效 ADR，接受记录已核定。 | 以该 [accepted 输入](plans/contract_foundation/R36_BLUEPRINT_ACCEPTANCE.md) 锁定下游组合。 |
 | 已完成 | C1 Contract 输入选择 | 声明面、r36 输入和 110 项候选处置已核定。 | 将候选按适用语义推进到实现、归并和发行。[声明面](plans/contract_foundation/CONTRACT_DECLARATION.md) · [候选处置](plans/contract_foundation/CANDIDATE_DISPOSITION.md) |
 | 已完成 | 原父登记 | 8,600/8,600 原父已有处置及 C3 矩阵行。69 个原矩阵切片已接受。原父仍为 `open`，原案例为 `not_executed`。 | 按每行实际覆盖等级推进补证和验收。[原子追溯基线](plans/contract_foundation/ATOMIC_TRACE.md) |
-| 已完成 | 最近验收切片 | CT706（已按授权合入 `main`，承接 CT705）完成 **G1-A + G2-A** 全 5 份审签制品（10 键 A2 + 11 键 A2+A3 + B1/B2/B3 闭合卷宗 + 新加坡 `arm64` 移交包 + 实机 A3 双容器报告）Python `3.9.6`/`3.13.16` + Go `1.26.10` 双语言离线复验与正式审签记录收口，独立只读 Gate 审签终审 **`0/0/0`**（全仓零遗留 P3）。 | 仓库内 G1-A + G2-A 审签包已 100% 封板（严守 `AGENTS.md` 不越权翻绿代码标志）；下一步待外部独立 Gate 签发或接入您指定的真实目标生产集群推进 `PlatformIntegrationGate`。[CT706](plans/CT706_G1A_G2A_FORMAL_SIGNOFF_RECORD_AND_AUDIT.md) · [审签决议单](plans/contract_foundation/C7_AND_LOCK_GATE_OWNER_SIGNOFF_RECORD.md) |
+| 已完成 | 最近验收切片 | CT707（已按授权合入 `main`，承接 CT706）为方案 A3 补齐按租户有界 `pg_try_advisory_lock` 分布式 fencing、DDL 互斥与 `REPEATABLE READ` 审计快照，双版 **17/17 OK** + Docker `postgres:16-alpine` 双独立连接并发屏障预算竞态 **5/5 OK（`0.890s`）**，独立终审 **`0/0/0`**（全仓零遗留 P3）。 | 正在推进 CT708（生产加固 Kubernetes 方案 A3 清单 `deploy/k8s/` + `veronica verify-k8s-contracts` 静态契约验真 CLI）。[CT707](plans/CT707_POSTGRES_ADVISORY_LOCK_FENCING.md) · [PostgreSQL 适配边界](src/veronica/adapters/postgres_store_boundary.py) |
 | 已完成 | 独立审查问题修复（P1/P2 归零） | CT564–CT568 全部验收并推送（关闭 F-03、F-04、F-05 全量、F-06、F-08、F-09、F-10、F-11；原 F-01/F-02/F-07 实证为刻意契约；F-12 结构重构债记入 C4 归并跟踪）。 | 保持回归基线稳定，正式推进新切片 CT569（BP04 受保护发布与 BP02 消费）。 |
 | 正在做 | C2 全域原子追溯 | CT576 已完成 15 成员 8,113 非空行 / 60 ADR 全量机器双向复算、125 条差集清零（0 未路由）与 5 项 R1→R2 传递影响核验。 | 保留 8,600 原父 `open` 口径，待 G7/G8 剩余边与 C4/C5 契约闭包收敛后共同关闭 U2。[C2 全域收口报告](plans/contract_foundation/R36_C2_FULL_DOMAIN_CLOSEOUT_AUDIT.md) |
 | 正在做 | C3 强制机器关系 | 已完成 CT569（BP04 发布与 BP02 消费）及阶段 A 全部 5 片：CT571（F01 执行生命周期）、CT572（F04 技术用量/Budget/Settlement）、CT573（F07 资源清理）、CT574（BP03 两级 Grant）、CT575（Artifact 扫描与资格）；首个业务闭环 4 项高危 C3 空白（G1/G3/G5/G6）已全部关闭。 | 进入阶段 B（C2 全域双向收口、G7/G8 剩余边）与阶段 C（C4 统一 Python 基线、共享 SQLite 层与 110 候选归并）。[来源接口](plans/contract_foundation/SOURCE_INPUTS.md) |

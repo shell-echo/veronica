@@ -1,7 +1,7 @@
 # 实施切片计划索引
 
 [CT707 方案 A3 多副本 PostgreSQL 按租户分布式 Fencing（`pg_advisory_lock` + `REPEATABLE READ` 审计快照）](CT707_POSTGRES_ADVISORY_LOCK_FENCING.md)
-`in_progress`（阶段 AP00/`PlatformIntegrationGate` 多主机并发前置→为 `PostgresAgentStoreBundle` 补齐按租户 `pg_advisory_lock` 分布式 fencing、DDL `pg_advisory_xact_lock` 与 `REPEATABLE READ` 多表审计快照，接入 `GovernedAgentLlmRunner` 并经 Docker `postgres:16-alpine` 双独立连接并发屏障预算竞态实跑验证，非正式 Gate 声明）。
+`accepted`（阶段 AP00/`PlatformIntegrationGate` 多主机并发前置→为 `PostgresAgentStoreBundle` 补齐有界 `pg_try_advisory_lock` 按租户分布式 fencing、fail-closed 断连/`conn.terminate()` 兜底、DDL `pg_advisory_xact_lock`、`sqlstate 23505` 映射与 `REPEATABLE READ` 多表审计快照，接入 `GovernedAgentLlmRunner`，双版 17/17 OK + 本机 Docker `postgres:16-alpine` **5/5 OK（`0.890s`）**，独立终审 **`0/0/0`**，全仓零遗留 P3，非正式 Gate 声明）。
 
 [CT706 G1-A（C7 `ContractArtifactGate`）+ G2-A（`ApplicationDependencyLockGate`）全 5 制品双语言复验与正式审签收口记录](CT706_G1A_G2A_FORMAL_SIGNOFF_RECORD_AND_AUDIT.md)
 `accepted`（阶段 D/G1-A + G2-A 正式审签收口→基于 CT705 后基线实机重建并经 Python `3.9.6`/`3.13.16` + Go `1.26.10` Witness 全 5 制品双语言离线复验（10 键 A2 `sha256:c2ae9448...` 零漂移 + 11 键 A2+A3 `sha256:20427656...` + C7 B1/B2/B3 卷宗 `sha256:ee93adfb...` `all_three_blockers_ready_for_signoff: true`），更新正式审签记录与总清单，严守 `AGENTS.md` 保留代码内 8 项诚实标志，26/26 链接有效，独立只读 Gate 审签终审 **`0/0/0`**，全仓零遗留 P3）。

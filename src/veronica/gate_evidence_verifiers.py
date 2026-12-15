@@ -1247,6 +1247,40 @@ def run_reliability_gate_evidence(repo_root: Path) -> dict:
     return _build_evidence_bundle('ReliabilityGate', kernel_digest, checks)
 
 
+def _verify_go_mod_zero_dependencies(gomod_path: Path) -> None:
+    """Strictly verify a Go go.mod has zero external dependencies (allowlist-only, no go.sum/BOM/symlink)."""
+    target = Path(gomod_path)
+    _require(not target.is_symlink(), 'go-mod-symlink-rejected')
+    try:
+        st = os.lstat(str(target))
+    except FileNotFoundError as exc:
+        raise ValueError('go-mod-missing') from exc
+    _require(stat.S_ISREG(st.st_mode), 'go-mod-must-be-regular')
+    gosum = target.parent / 'go.sum'
+    _require(not gosum.exists() and not gosum.is_symlink(), 'go-sum-forbidden-for-zero-dep-module')
+    raw = target.read_text(encoding='utf-8')
+    _require(not raw.startswith('\ufeff'), 'go-mod-utf8-bom-rejected')
+    seen_module = False
+    seen_go = False
+    allowed_directives = frozenset(('module', 'go', 'toolchain'))
+    for raw_line in raw.splitlines():
+        stripped = raw_line.split('//', 1)[0].strip()
+        if not stripped:
+            continue
+        _require('(' not in stripped and ')' not in stripped, f'go-mod-block-directive-forbidden:{stripped}')
+        parts = stripped.split()
+        directive = parts[0]
+        _require(directive in allowed_directives, f'go-mod-disallowed-directive:{directive}')
+        _require(len(parts) == 2, f'go-mod-malformed-directive:{stripped}')
+        if directive == 'module':
+            _require(not seen_module, 'go-mod-duplicate-module-directive')
+            seen_module = True
+        elif directive == 'go':
+            _require(not seen_go, 'go-mod-duplicate-go-directive')
+            seen_go = True
+    _require(seen_module and seen_go, 'go-mod-missing-module-or-go-directive')
+
+
 def run_compatibility_gate_evidence(repo_root: Path) -> dict:
     """Execute 8 live protocol, contract, and evolution compatibility checks (`CompatibilityEvolutionGate`)."""
     resolved_root = Path(repo_root).resolve(strict=True)
@@ -1422,8 +1456,8 @@ def run_compatibility_gate_evidence(repo_root: Path) -> dict:
                 dep_blocked = False
                 try:
                     host.admit_and_activate('audit_summary_module', now=10)
-                except (PermissionError, ValueError):
-                    dep_blocked = True
+                except PermissionError as exc:
+                    dep_blocked = 'module-dependency-not-active' in str(exc)
                 _require(dep_blocked, 'audit_summary_module admitted without dependency')
 
                 for idx, mod_name in enumerate(canonical_mods, start=20):
@@ -1446,10 +1480,7 @@ def run_compatibility_gate_evidence(repo_root: Path) -> dict:
             a3 = verify_runtime_candidate_lock(resolved_root / 'tools' / 'runtime' / 'requirements.a3.lock.json')
             _require(a2['verified'] is True and a3['verified'] is True, 'runtime candidate lock verify failed')
             gomod_path = resolved_root / 'tools' / 'witness_go' / 'go.mod'
-            _require(gomod_path.is_file(), 'missing tools/witness_go/go.mod')
-            for raw_line in gomod_path.read_text(encoding='utf-8').splitlines():
-                stripped = raw_line.split('//', 1)[0].strip()
-                _require(not stripped.startswith('require'), f'go.mod has external require: {stripped}')
+            _verify_go_mod_zero_dependencies(gomod_path)
             return (
                 f"pyproject-deps=0,a2-pkgs={a2['total_package_count']},"
                 f"a3-pkgs={a3['total_package_count']},go-witness-deps=0"

@@ -14,6 +14,7 @@ import unittest
 from veronica.gate_evidence_verifiers import (
     GATE_EVIDENCE_FORMAT,
     _build_evidence_bundle,
+    _verify_go_mod_zero_dependencies,
     run_compatibility_gate_evidence,
     run_reliability_gate_evidence,
     run_security_gate_evidence,
@@ -404,6 +405,39 @@ class TestGateEvidenceVerifiers(unittest.TestCase):
             )
             self.assertNotEqual(p_x.returncode, 0)
             self.assertIn('gate-evidence-gate-name-mismatch', p_x.stderr)
+
+            # Negative tests for strict allowlist _verify_go_mod_zero_dependencies
+            good_dir = Path(tmp) / 'gomod_ok'
+            good_dir.mkdir()
+            good_mod = good_dir / 'go.mod'
+            good_mod.write_text('module example.com/w\n\ngo 1.26.10\n', encoding='utf-8')
+            _verify_go_mod_zero_dependencies(good_mod)
+
+            bad_cases = [
+                ('require', 'module example.com/w\ngo 1.26.10\nrequire example.com/dep v1.0.0\n', 'go-mod-disallowed-directive:require'),
+                ('replace', 'module example.com/w\ngo 1.26.10\nreplace example.com/a => ./a\n', 'go-mod-disallowed-directive:replace'),
+                ('tool', 'module example.com/w\ngo 1.26.10\ntool example.com/cmd\n', 'go-mod-disallowed-directive:tool'),
+                ('bom', '\ufeffmodule example.com/w\ngo 1.26.10\n', 'go-mod-utf8-bom-rejected'),
+                ('empty', '', 'go-mod-missing-module-or-go-directive'),
+            ]
+            for label, content, err_pat in bad_cases:
+                case_dir = Path(tmp) / f'gomod_{label}'
+                case_dir.mkdir()
+                m = case_dir / 'go.mod'
+                m.write_text(content, encoding='utf-8')
+                with self.assertRaisesRegex(ValueError, err_pat):
+                    _verify_go_mod_zero_dependencies(m)
+
+            sym_dir = Path(tmp) / 'gomod_sym'
+            sym_dir.mkdir()
+            sym_mod = sym_dir / 'go.mod'
+            sym_mod.symlink_to(good_mod)
+            with self.assertRaisesRegex(ValueError, 'go-mod-symlink-rejected'):
+                _verify_go_mod_zero_dependencies(sym_mod)
+
+            (good_dir / 'go.sum').write_text('', encoding='utf-8')
+            with self.assertRaisesRegex(ValueError, 'go-sum-forbidden-for-zero-dep-module'):
+                _verify_go_mod_zero_dependencies(good_mod)
 
 
 if __name__ == '__main__':

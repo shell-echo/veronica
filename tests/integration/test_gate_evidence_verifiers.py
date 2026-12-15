@@ -269,6 +269,30 @@ class TestGateEvidenceVerifiers(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, 'gate-evidence-gate-name-mismatch'):
             verify_gate_evidence_bundle(b1, expected_gate_name='SecurityGate')
 
+        # Polluted VERONICA_* and HTTP_PROXY env vars must not break REL-04 or alter digest
+        polluted_rel = {
+            'VERONICA_LLM_BASE_URL': 'http://127.0.0.1:1/unreachable',
+            'VERONICA_AGENT_POSTGRES_DSN': 'postgresql://u:p@127.0.0.1:1/db',
+            'VERONICA_INTERSERVICE_SECRET': 'polluted-interservice-secret-0123456789',
+            'VERONICA_RBAC_POLICY_FILE': '/nonexistent/rbac.json',
+            'HTTP_PROXY': 'http://127.0.0.1:1',
+            'http_proxy': 'http://127.0.0.1:1',
+        }
+        saved_rel = {k: os.environ.get(k) for k in polluted_rel}
+        try:
+            for k, v in polluted_rel.items():
+                os.environ[k] = v
+            b_env = run_reliability_gate_evidence(REPO_ROOT)
+            self.assertEqual(b_env['evidence_digest'], b1['evidence_digest'])
+            for k, v in polluted_rel.items():
+                self.assertEqual(os.environ.get(k), v)
+        finally:
+            for k, prev in saved_rel.items():
+                if prev is None:
+                    os.environ.pop(k, None)
+                else:
+                    os.environ[k] = prev
+
         env = dict(os.environ)
         env['PYTHONPATH'] = f"{REPO_ROOT / 'src'}:{REPO_ROOT / 'spec' / 'contract' / 'source_inputs'}"
         with TemporaryDirectory() as tmp:

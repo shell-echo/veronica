@@ -15,7 +15,6 @@ Honesty boundary (r36 `12_EXTENSION_AND_KERNEL_FREEZE.md`):
 
 from __future__ import annotations
 
-import asyncio
 import contextlib
 import errno
 import hashlib
@@ -31,6 +30,7 @@ import sys
 from tempfile import TemporaryDirectory
 import threading
 import time
+import types
 from typing import Any, Callable, Dict, Iterator, List, Optional, Tuple
 from urllib import error as urlerror, request as urlrequest
 
@@ -92,14 +92,6 @@ _REAL_SECRET_PATTERNS: Tuple[Tuple[str, re.Pattern], ...] = (
 )
 
 
-_HERMETIC_ENV_KEYS: Tuple[str, ...] = (
-    'VERONICA_LLM_BASE_URL',
-    'VERONICA_LLM_API_KEY',
-    'VERONICA_LLM_PROVIDER_ID',
-    'VERONICA_AGENT_POSTGRES_DSN',
-    'VERONICA_RBAC_POLICY_FILE',
-    'VERONICA_WORKSPACE_SEARCH_ROOT',
-)
 MAX_EVIDENCE_FILE_BYTES = 16 * 1024 * 1024
 
 
@@ -227,17 +219,17 @@ def write_gate_evidence_file(path: Path, encoded_json: str) -> None:
 
 @contextlib.contextmanager
 def _hermetic_probe_env() -> Iterator[None]:
-    saved = {k: os.environ.get(k) for k in _HERMETIC_ENV_KEYS}
+    saved = {k: v for k, v in os.environ.items() if k.startswith('VERONICA_')}
     try:
-        for k in _HERMETIC_ENV_KEYS:
+        for k in list(saved.keys()):
             os.environ.pop(k, None)
         yield
     finally:
-        for k, prev in saved.items():
-            if prev is None:
+        for k in list(os.environ.keys()):
+            if k.startswith('VERONICA_') and k not in saved:
                 os.environ.pop(k, None)
-            else:
-                os.environ[k] = prev
+        for k, prev in saved.items():
+            os.environ[k] = prev
 
 
 def _build_evidence_bundle(
@@ -729,8 +721,9 @@ def _http_json_request(
     timeout: float = 5.0,
 ) -> Tuple[int, Any]:
     req = urlrequest.Request(url, data=body, method=method, headers=headers or {})
+    opener = urlrequest.build_opener(urlrequest.ProxyHandler({}))
     try:
-        with urlrequest.urlopen(req, timeout=timeout) as resp:
+        with opener.open(req, timeout=timeout) as resp:
             raw = resp.read()
             return int(resp.status), json.loads(raw.decode('utf-8')) if raw else None
     except urlerror.HTTPError as exc:
@@ -765,19 +758,34 @@ def _wait_for_ready(port: int, proc: subprocess.Popen, *, timeout_s: float = 10.
 def _terminate_process_cleanly(proc: Optional[subprocess.Popen]) -> Optional[int]:
     if proc is None:
         return None
-    if proc.poll() is None:
-        proc.send_signal(signal.SIGTERM)
-        try:
-            rc = proc.wait(timeout=5.0)
-        except subprocess.TimeoutExpired:
-            proc.kill()
-            rc = proc.wait(timeout=5.0)
-    else:
-        rc = proc.returncode
-    if proc.stdout is not None:
-        proc.stdout.close()
-    if proc.stderr is not None:
-        proc.stderr.close()
+    rc: Optional[int] = None
+    try:
+        if proc.poll() is None:
+            try:
+                proc.send_signal(signal.SIGTERM)
+            except ProcessLookupError:
+                pass
+            try:
+                rc = proc.wait(timeout=5.0)
+            except subprocess.TimeoutExpired:
+                try:
+                    proc.kill()
+                except ProcessLookupError:
+                    pass
+                rc = proc.wait(timeout=5.0)
+        else:
+            rc = proc.returncode
+    finally:
+        if proc.stdout is not None:
+            try:
+                proc.stdout.close()
+            except Exception:
+                pass
+        if proc.stderr is not None:
+            try:
+                proc.stderr.close()
+            except Exception:
+                pass
     return rc
 
 
@@ -805,24 +813,29 @@ def run_reliability_gate_evidence(repo_root: Path) -> dict:
                 )
                 barrier = threading.Barrier(2)
                 results: List[Tuple[int, Any]] = []
+                errors: List[BaseException] = []
                 lock = threading.Lock()
 
                 def _worker(idx: int) -> None:
-                    barrier.wait(timeout=5.0)
-                    payload = json.dumps({
-                        'grant_id': 'g-race',
-                        'work_order_id': f'wo-race-{idx}',
-                        'model': 'gpt-4o-mini',
-                        'messages': [{'role': 'user', 'content': f'race-{idx}'}],
-                        'max_tokens': 30,
-                    }).encode('utf-8')
-                    st, body = _asgi_call_sync(
-                        app, 'POST', '/v1/tenants/t-race/agent/turns',
-                        headers=(('X-Veronica-Tenant-Id', 't-race'), ('X-Veronica-Principal-Id', 'p-race')),
-                        body=payload,
-                    )
-                    with lock:
-                        results.append((st, body))
+                    try:
+                        barrier.wait(timeout=5.0)
+                        payload = json.dumps({
+                            'grant_id': 'g-race',
+                            'work_order_id': f'wo-race-{idx}',
+                            'model': 'gpt-4o-mini',
+                            'messages': [{'role': 'user', 'content': f'race-{idx}'}],
+                            'max_tokens': 30,
+                        }).encode('utf-8')
+                        st, body = _asgi_call_sync(
+                            app, 'POST', '/v1/tenants/t-race/agent/turns',
+                            headers=(('X-Veronica-Tenant-Id', 't-race'), ('X-Veronica-Principal-Id', 'p-race')),
+                            body=payload,
+                        )
+                        with lock:
+                            results.append((st, body))
+                    except Exception as exc:
+                        with lock:
+                            errors.append(exc)
 
                 threads = [threading.Thread(target=_worker, args=(i,)) for i in range(2)]
                 for t in threads:
@@ -830,6 +843,8 @@ def run_reliability_gate_evidence(repo_root: Path) -> dict:
                 for t in threads:
                     t.join(timeout=10.0)
                     _require(not t.is_alive(), 'budget-race-thread-hung')
+                if errors:
+                    raise ValueError(f'budget-race-worker-error:{errors[0]!r}')
                 statuses = sorted(st for st, _ in results)
                 _require(statuses == [200, 403], f'expected [200, 403] got {statuses}')
                 denied = [b for st, b in results if st == 403][0]
@@ -854,17 +869,22 @@ def run_reliability_gate_evidence(repo_root: Path) -> dict:
                 tenants = ('t-b1', 't-b2', 't-b3')
                 barrier = threading.Barrier(len(tenants))
                 outcomes: Dict[str, int] = {}
+                errors: List[BaseException] = []
                 lock = threading.Lock()
 
                 def _worker(tid: str) -> None:
-                    barrier.wait(timeout=5.0)
-                    st, _ = _asgi_call_sync(
-                        app, 'POST', f'/v1/tenants/{tid}/workorders/wo-1/run',
-                        headers=(('X-Veronica-Tenant-Id', tid), ('X-Veronica-Principal-Id', f'p-{tid}')),
-                        body=b'{}',
-                    )
-                    with lock:
-                        outcomes[tid] = st
+                    try:
+                        barrier.wait(timeout=5.0)
+                        st, _ = _asgi_call_sync(
+                            app, 'POST', f'/v1/tenants/{tid}/workorders/wo-1/run',
+                            headers=(('X-Veronica-Tenant-Id', tid), ('X-Veronica-Principal-Id', f'p-{tid}')),
+                            body=b'{}',
+                        )
+                        with lock:
+                            outcomes[tid] = st
+                    except Exception as exc:
+                        with lock:
+                            errors.append(exc)
 
                 threads = [threading.Thread(target=_worker, args=(tid,)) for tid in tenants]
                 for t in threads:
@@ -872,6 +892,8 @@ def run_reliability_gate_evidence(repo_root: Path) -> dict:
                 for t in threads:
                     t.join(timeout=15.0)
                     _require(not t.is_alive(), 'tenant-burst-thread-hung')
+                if errors:
+                    raise ValueError(f'tenant-burst-worker-error:{errors[0]!r}')
                 _require(all(outcomes.get(tid) == 200 for tid in tenants), f'burst failures {outcomes}')
                 for tid in tenants:
                     listed = rt.list_work_orders(tid, f'p-{tid}', tid)
@@ -924,7 +946,11 @@ def run_reliability_gate_evidence(repo_root: Path) -> dict:
         def _rel04() -> str:
             data_dir = tmp_root / 'rel04'
             data_dir.mkdir()
-            child_env = {k: v for k, v in os.environ.items() if k not in _HERMETIC_ENV_KEYS}
+            proxy_keys = frozenset(('HTTP_PROXY', 'HTTPS_PROXY', 'ALL_PROXY', 'http_proxy', 'https_proxy', 'all_proxy'))
+            child_env = {
+                k: v for k, v in os.environ.items()
+                if not k.startswith('VERONICA_') and k not in proxy_keys
+            }
             child_env['PYTHONPATH'] = f"{resolved_root / 'src'}:{resolved_root / 'spec' / 'contract' / 'source_inputs'}"
             child_env['PYTHONDONTWRITEBYTECODE'] = '1'
             hdrs = {'X-Veronica-Tenant-Id': 't-kill', 'X-Veronica-Principal-Id': 'p-kill', 'Content-Type': 'application/json'}
@@ -1061,9 +1087,12 @@ def run_reliability_gate_evidence(repo_root: Path) -> dict:
                 raw_text = resp.body.decode('utf-8')
                 _require(resp.status_code == 503, f'expected 503 got {resp.status_code}')
                 _require(secret_pw not in raw_text, 'postgres password leaked in /ready body')
+                _require('veronica_user' not in raw_text, 'postgres user leaked in /ready body')
                 body = json.loads(raw_text)
+                pg_status = body.get('checks', {}).get('postgres')
                 _require(
-                    body.get('status') == 'not_ready' and body.get('checks', {}).get('postgres') != 'ok',
+                    body.get('status') == 'not_ready'
+                    and pg_status in ('postgres-unreachable', 'postgres-asyncpg-dependency-missing'),
                     f'unexpected /ready body {body}',
                 )
                 return 'unreachable-postgres-ready-503,zero-dsn-password-leak'
@@ -1072,8 +1101,15 @@ def run_reliability_gate_evidence(repo_root: Path) -> dict:
 
         checks.append(_run_check('REL-06', 'readiness_fail_closed_zero_leak', _rel06))
 
-        # REL-07: PostgresAgentStoreBundle stale-socket recovery & advisory-lock fail-closed state machine
+        # REL-07: Unmodified PostgresAgentStoreBundle stale-socket recovery & advisory-lock fail-closed state machine
         def _rel07() -> str:
+            class _FakeTx:
+                async def __aenter__(self) -> '_FakeTx':
+                    return self
+
+                async def __aexit__(self, exc_type: Any, exc: Any, tb: Any) -> bool:
+                    return False
+
             class _FakePgConn:
                 def __init__(self, fail_first: bool) -> None:
                     self.closed = False
@@ -1082,6 +1118,12 @@ def run_reliability_gate_evidence(repo_root: Path) -> dict:
 
                 def is_closed(self) -> bool:
                     return self.closed
+
+                def transaction(self) -> _FakeTx:
+                    return _FakeTx()
+
+                async def execute(self, sql: str, *args: Any) -> str:
+                    return 'OK'
 
                 async def fetchval(self, sql: str, *args: Any) -> Any:
                     self.calls += 1
@@ -1095,57 +1137,44 @@ def run_reliability_gate_evidence(repo_root: Path) -> dict:
                 async def close(self) -> None:
                     self.closed = True
 
-            class _SimPgBundle(PostgresAgentStoreBundle):
-                def __init__(self) -> None:
-                    super().__init__(
-                        'postgresql://u:REL07_SECRET_PW@127.0.0.1:5432/veronica',
-                        't-pg-sim',
-                        connect_timeout=2.0,
-                    )
-                    self.connect_count = 0
+            connect_count = 0
 
-                def _ensure_connected(self) -> Any:
-                    if self._closed:
-                        raise RuntimeError('postgres-store-closed')
-                    with self._init_lock:
-                        if self._conn is not None:
-                            if not self._conn.is_closed():
-                                return self._conn
-                            if self._advisory_lock_depth > 0:
-                                raise ConnectionError('postgres-advisory-lock-connection-lost')
-                            self._drop_connection()
-                        elif self._advisory_lock_depth > 0:
-                            raise ConnectionError('postgres-advisory-lock-connection-lost')
-                        loop = asyncio.new_event_loop()
-                        started = threading.Event()
+            async def _fake_connect(*, dsn: str, timeout: float) -> _FakePgConn:
+                nonlocal connect_count
+                connect_count += 1
+                if connect_count == 1:
+                    raise ConnectionRefusedError('simulated-initial-pg-down')
+                # Attempts 2 & 4 drop once on first query (depth==0 auto-reconnect); 3 & 5 stay healthy
+                return _FakePgConn(fail_first=(connect_count in (2, 4)))
 
-                        def _run_loop() -> None:
-                            asyncio.set_event_loop(loop)
-                            started.set()
-                            loop.run_forever()
-
-                        t = threading.Thread(target=_run_loop, daemon=True)
-                        t.start()
-                        started.wait(timeout=5.0)
-                        self._loop = loop
-                        self._thread = t
-                        self.connect_count += 1
-                        # First connection fails once on first query (depth==0 reconnect); second stays healthy
-                        self._conn = _FakePgConn(fail_first=(self.connect_count in (1, 3)))
-                        return self._conn
-
-            bundle = _SimPgBundle()
+            fake_asyncpg = types.ModuleType('asyncpg')
+            fake_asyncpg.connect = _fake_connect  # type: ignore[attr-defined]
+            had_asyncpg = 'asyncpg' in sys.modules
+            prev_asyncpg = sys.modules.get('asyncpg')
+            sys.modules['asyncpg'] = fake_asyncpg
+            bundle = PostgresAgentStoreBundle(
+                'postgresql://u:REL07_SECRET_PW@127.0.0.1:5432/veronica',
+                't-pg-sim',
+                connect_timeout=2.0,
+            )
             try:
                 _require('REL07_SECRET_PW' not in repr(bundle), 'password leaked in bundle repr')
-                # 1) Stale socket on attempt 0 outside lock (depth==0) transparently reconnects
+                # 0) Initial connect failure leaves bundle recoverable (not permanently _closed=True)
+                init_failed = False
+                try:
+                    bundle._ensure_connected()
+                except ConnectionRefusedError:
+                    init_failed = True
+                _require(init_failed and not bundle._closed, 'connect failure left bundle closed')
+                # 1) Stale socket on attempt 0 outside lock (depth==0) transparently reconnects via real _ensure_connected()
                 with bundle.tenant_operation_lock():
                     pass
-                _require(bundle.connect_count == 2, f'expected 2 connects on lock recovery got {bundle.connect_count}')
+                _require(connect_count == 3, f'expected 3 connects on lock recovery got {connect_count}')
                 # 2) Idempotent read outside lock transparently reconnects on stale socket
                 bundle._drop_connection()
                 val = bundle._run_db_op(lambda c: c.fetchval('SELECT 1'), idempotent_read=True)
-                _require(val == 'ok' and bundle.connect_count == 4, f'expected read recovery got {val}/{bundle.connect_count}')
-                # 3) Connection drop while holding advisory lock (depth > 0) MUST fail closed
+                _require(val == 'ok' and connect_count == 5, f'expected read recovery got {val}/{connect_count}')
+                # 3) Connection drop while holding advisory lock (depth > 0) hits real PostgresAgentStoreBundle._ensure_connected() fail-closed
                 lock_lost_caught = False
                 with bundle.tenant_operation_lock():
                     bundle._conn.closed = True
@@ -1161,6 +1190,10 @@ def run_reliability_gate_evidence(repo_root: Path) -> dict:
                 return 'depth0-auto-reconnect,depth1-lock-loss-fail-closed,error-classification-strict,repr-redacted'
             finally:
                 bundle.close()
+                if had_asyncpg:
+                    sys.modules['asyncpg'] = prev_asyncpg  # type: ignore[assignment]
+                else:
+                    sys.modules.pop('asyncpg', None)
 
         checks.append(_run_check('REL-07', 'postgres_failover_and_lock_fencing_state_machine', _rel07))
 

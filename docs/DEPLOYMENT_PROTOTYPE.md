@@ -147,6 +147,7 @@ PYTHONPATH=src:spec/contract/source_inputs python3 -B -m veronica.cli verify-tar
 多租户 HTTP（`serve-multitenant`）与 ASGI 3.0（`serve-asgi`，支持 Ed25519 或 HMAC）均暴露每租户独立三库（`bp03_agent_grant.sqlite` / `bp03r1_llm_usage_ledger.sqlite` / `bp01_agent_turn_log.sqlite`）受保护端点：
 
 - `POST /v1/tenants/<tenant_id>/agent/grants`：为调用主体签发受治理模型白名单与 Token 预算 Grant。
+- `GET /v1/tenants/<tenant_id>/agent/grants`：只读查询当前调用主体的全部 Grant、状态、已用 Token 与实时剩余预算（严格按租户与 `X-Veronica-Principal-Id` 隔离，兼容 SQLite / PostgreSQL 双存储）。
 - `POST /v1/tenants/<tenant_id>/agent/grants/<grant_id>/revoke`：立即吊销 Grant（后续调用零上游触发并阻断 `403`）。
 - `POST /v1/tenants/<tenant_id>/agent/turns`：调用前校验租户/主体/Grant/模型/预算，调用后落盘不可变用量账务与轮次收据（上游失败返回 `502` 并保留失败溯源）。
 - `POST /v1/tenants/<tenant_id>/agent/tool-turns`：多轮受治理 Agent Tool-Calling 端点，同时受 BP03 Grant（预算/模型/工具白名单）与 B08 `FormalAdmissionStore`（模块准入/吊销）双重门控，绑定 `loop_receipt_digest`。

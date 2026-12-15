@@ -74,6 +74,9 @@ class AgentStorePort(Protocol):
     def get_grant(self, grant_id: str) -> Optional[dict]:
         ...
 
+    def list_grants(self, *, principal_id: str) -> List[dict]:
+        ...
+
     def used_tokens_for_grant(self, grant_id: str) -> int:
         ...
 
@@ -293,6 +296,30 @@ class SqliteAgentStoreBundle:
             'max_tokens_per_call': int(row[4]),
             'state': row[5],
         }
+
+    def list_grants(self, *, principal_id: str) -> List[dict]:
+        rows = self._grant_db.execute(
+            """
+            SELECT grant_id, tenant_id, principal_id, allowed_models_json,
+                   budget_token_limit, max_tokens_per_call, state
+            FROM agent_grants
+            WHERE principal_id = ?
+            ORDER BY grant_id ASC
+            """,
+            (principal_id,),
+        ).fetchall()
+        return [
+            {
+                'grant_id': r[0],
+                'tenant_id': r[1],
+                'principal_id': r[2],
+                'allowed_models': list(json.loads(r[3])),
+                'budget_token_limit': int(r[4]),
+                'max_tokens_per_call': int(r[5]),
+                'state': r[6],
+            }
+            for r in rows
+        ]
 
     def used_tokens_for_grant(self, grant_id: str) -> int:
         row = self._usage_db.execute(

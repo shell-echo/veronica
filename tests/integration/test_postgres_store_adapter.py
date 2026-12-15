@@ -228,6 +228,46 @@ class TestPostgresAgentStoreAdapter(unittest.TestCase):
                     self.assertEqual(s_t1, 200)
                     self.assertEqual(turn1['status'], 'completed')
 
+                    # Verify GET /v1/tenants/<t>/agent/grants over PostgreSQL 16 (live usage & principal isolation)
+                    s_lg1, lg1 = asyncio.run(
+                        _call_asgi(
+                            app1,
+                            'GET',
+                            '/v1/tenants/tenant-a3-one/agent/grants',
+                            'tenant-a3-one',
+                            'principal-one',
+                        )
+                    )
+                    self.assertEqual(s_lg1, 200)
+                    self.assertEqual(lg1['grant_count'], 1)
+                    self.assertEqual(lg1['grants'][0]['grant_id'], 'g-a3-shared')
+                    self.assertGreater(lg1['grants'][0]['used_tokens'], 0)
+                    self.assertEqual(
+                        lg1['grants'][0]['used_tokens'] + lg1['grants'][0]['remaining_tokens'],
+                        120,
+                    )
+                    s_lg_other, lg_other = asyncio.run(
+                        _call_asgi(
+                            app1,
+                            'GET',
+                            '/v1/tenants/tenant-a3-one/agent/grants',
+                            'tenant-a3-one',
+                            'principal-other-same-tenant',
+                        )
+                    )
+                    self.assertEqual(s_lg_other, 200)
+                    self.assertEqual(lg_other['grant_count'], 0)
+                    s_lg_cross, _ = asyncio.run(
+                        _call_asgi(
+                            app1,
+                            'GET',
+                            '/v1/tenants/tenant-a3-one/agent/grants',
+                            'tenant-a3-two',
+                            'principal-two',
+                        )
+                    )
+                    self.assertEqual(s_lg_cross, 403)
+
                     s_a1, audit1 = asyncio.run(
                         _call_asgi(
                             app1,

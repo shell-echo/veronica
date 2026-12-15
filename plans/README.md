@@ -1,5 +1,8 @@
 # 实施切片计划索引
 
+[CT724 r36 `SecurityGate` 自动化安全负测与防篡改候选证据验真器（`veronica verify-security-gate`）](CT724_SECURITY_GATE_EVIDENCE_VERIFIER.md)
+`in_progress`（阶段 AP00/r36 后置 Gate 自动化证据套件第 1 片→新增纯 stdlib `gate_evidence_verifiers.py` 与 `veronica verify-security-gate` CLI，实时执行 10 项全链路安全负测并产出绑定 `KernelBaselineRevision` 的 `veronica-r36-gate-evidence-v1` 防篡改候选证据包与离线验真器，接入 CI 第 26 套集成测试，非正式 Gate 签发声明）。
+
 [CT723 真实 DeepSeek 经 OpenAI 兼容网关 + 真实 MCP 协议调用沙箱模块 + Go Witness 跨语言验真与 CT720–CT723 全仓总封板](CT723_LIVE_OPENAI_MCP_E2E_AND_FULL_SEAL.md)
 `accepted`（阶段 AP00/开放生态受治理网关第 4 片收官总封板→实跑 `veronica demo-workbench` + 真实 DeepSeek 经 OpenAI 兼容代理（`19` tokens）与硬预算熔断 `403 (agent-budget-exceeded)`、实跑 MCP HTTP/stdio 双传输调用沙箱 B08 模块、拦截 `.env` 与吊销即刻阻断 `-32003 (formal-admission-revoked)` 并经 Python/Go `1.26.10` Witness 双语言离线验真 `verified: true`，同步 `docs/DEPLOYMENT_PROTOTYPE.md` §7/§10/§14（18/18 链接有效），全仓双版 5 核心 **19/19** + 全 25 集成与 Go 跨语言 **108/108 OK** + Go Witness **8/8 PASS** + 隔离 A2 **12/12 OK** + 无 `.git` `483` 文件跨版本同摘要总封板，独立首审 **`0/0/0`**，全仓零遗留 P3，非正式 Gate 声明）。
 

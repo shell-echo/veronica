@@ -219,17 +219,23 @@ class TestContainerVerifier(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, 'a3-container-no-build-requires-image-tag'):
             verify_a3_container_stack(REPO_ROOT, build=False, image_tag=None)
 
-        # CI workflow includes live Option A3 container stack + Go Witness cross-language verification
+        # CI workflow includes job-scoped static K8s/multi-replica checks and live A3 + 2-replica + Go Witness checks
         ci_text = (REPO_ROOT / '.github' / 'workflows' / 'veronica-ci.yml').read_text(encoding='utf-8')
+        verify_job_section = ci_text.split('  container-stack:', 1)[0]
+        a3_job_section = ci_text.split('  a3-container-stack:', 1)[1]
         for token in (
-            'a3-container-stack:',
-            'verify-a3-container-stack',
-            'go run . verify-a3-container-stack',
             'verify-k8s-contracts',
             'verify-a3-multi-replica --contracts-only',
-            'verify-a3-multi-replica',
         ):
-            self.assertIn(token, ci_text)
+            self.assertIn(token, verify_job_section)
+        for token in (
+            'verify-a3-container-stack',
+            'go run . verify-a3-container-stack',
+            'verify-a3-multi-replica',
+            'veronica-a3-multi-replica-report.json',
+        ):
+            self.assertIn(token, a3_job_section)
+        self.assertNotIn('--contracts-only', a3_job_section)
 
     def test_k8s_a3_deployment_contracts_positive_and_negative(self) -> None:
         from veronica.container_verifier import (

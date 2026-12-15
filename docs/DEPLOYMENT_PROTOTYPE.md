@@ -198,7 +198,7 @@ go run . verify-a3-container-stack /path/to/a3_container_stack_report.json
 - **多主机方案 A3**：可注入惰性导入 Apache-2.0 `asyncpg`（零 GPL/LGPL、`pyproject.toml` 保持零默认依赖）的 `PostgresAgentStoreBundle`（[postgres_store_boundary.py](../src/veronica/adapters/postgres_store_boundary.py)），每租户按 `tenant_id` 严格隔离查询三逻辑表，并输出与 SQLite / Go Witness 100% 兼容的防篡改审计快照。
   - **运行时一键切换**：为 `veronica serve-asgi` 或 `veronica serve-multitenant` 设置环境变量 `VERONICA_AGENT_POSTGRES_DSN=postgresql://<user>:<pass>@<host>:5432/<db>`（或在代码中传入 `MultiTenantPlatformRuntime(..., agent_postgres_dsn=...)`）即可将受治理 Agent 存储从本地 SQLite 无缝切换至 PostgreSQL；未设置时 100% 保持默认 SQLite 行为。
   - **只读编排与 SHA256 候选锁**：仓库根目录提供 [compose.a3.yaml](../compose.a3.yaml)、多阶段只读非 root 镜像 [Dockerfile.a3](../Dockerfile.a3)（[Dockerfile.a3.dockerignore](../Dockerfile.a3.dockerignore)）与三平台 14 包 SHA256 候选锁 [tools/runtime/requirements.a3.lock.json](../tools/runtime/requirements.a3.lock.json)（纳入 Apache-2.0 `asyncpg`，零 GPL/LGPL，`pyproject.toml` 保持零默认依赖），开箱即可启动 `veronica-a3` + `postgres:16-alpine` 双容器只读栈。
-  - **一键双容器验真 CLI**：运行 `PYTHONPATH=src:spec/contract/source_inputs python3 -B -m veronica.cli verify-a3-container-stack`（零宿主机第三方依赖，支持 `--contracts-only` 与 `--output <path>`）即可自动构建 `Dockerfile.a3` 并执行 `postgres:16-alpine` + 只读 `veronica-a3` Ed25519 / 跨租户 `403` / `SIGKILL` 空目录冷启恢复与离线审计验真，输出带 `a3_container_stack_digest` 的防篡改报告并自动清理临时资源。
+  - **一键双容器验真 CLI**：运行 `PYTHONPATH=src:spec/contract/source_inputs python3 -B -m veronica.cli verify-a3-container-stack`（零宿主机第三方依赖，支持 `--contracts-only` 与 `--output <path>`）即可自动构建 `Dockerfile.a3` 并执行 `postgres:16-alpine` + 只读 `veronica-a3` Ed25519 / 只读 RBAC 职责分离与应急吊销 / 跨租户 `403` / `SIGKILL` 空目录冷启恢复与离线审计验真，输出带 `a3_container_stack_digest` 的防篡改报告并自动清理临时资源。
 
 ## 12. 可选多租户细粒度 RBAC 职责分离（CT699）
 

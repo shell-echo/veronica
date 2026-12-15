@@ -935,6 +935,20 @@ def verify_a3_container_stack(
             priv_hex = str(keypair['priv_hex'])
             pubkeys_file = tmp_dir / 'ed25519_pubkeys.json'
             pubkeys_file.write_text(json.dumps({'keys': {'k-a3': keypair['pub_hex']}}) + '\n', encoding='utf-8')
+            rbac_file = tmp_dir / 'rbac_policy.json'
+            rbac_file.write_text(
+                json.dumps({
+                    'format': 'veronica-rbac-policy-v1',
+                    'tenants': {
+                        'tenant-a3': {
+                            'principal-admin': ['tenant_admin'],
+                            'principal-agent': ['agent_operator'],
+                            'principal-audit': ['auditor'],
+                        }
+                    },
+                }) + '\n',
+                encoding='utf-8',
+            )
 
             def _start_app(data_vol: Path) -> None:
                 data_vol.mkdir(parents=True, exist_ok=True)
@@ -946,9 +960,12 @@ def verify_a3_container_stack(
                         '-e', 'VERONICA_AGENT_POSTGRES_DSN',
                         '-v', f'{data_vol}:/var/lib/veronica',
                         '-v', f'{pubkeys_file}:/etc/veronica/ed25519_pubkeys.json:ro',
+                        '-v', f'{rbac_file}:/etc/veronica/rbac_policy.json:ro',
                         tag,
                         'serve-asgi', '--data-dir', '/var/lib/veronica', '--host', '0.0.0.0', '--port', '8080',
-                        '--ed25519-pubkeys-file', '/etc/veronica/ed25519_pubkeys.json', '--modules-root', '/app/modules',
+                        '--ed25519-pubkeys-file', '/etc/veronica/ed25519_pubkeys.json',
+                        '--rbac-policy-file', '/etc/veronica/rbac_policy.json',
+                        '--modules-root', '/app/modules',
                     ],
                     timeout=60.0,
                     env_extra={'VERONICA_AGENT_POSTGRES_DSN': pg_dsn},
@@ -975,7 +992,7 @@ def verify_a3_container_stack(
                     time.sleep(0.4)
                 raise RuntimeError('a3-container-app-not-healthy')
 
-            # 1. Start read-only app container #1 and run Ed25519 multi-tenant Postgres E2E probe
+            # 1. Start read-only app container #1 and run Ed25519 + RBAC multi-tenant Postgres E2E probe
             _start_app(tmp_dir / 'data1')
 
             ro_chk = _run_docker(['exec', app_name, 'sh', '-c', 'touch /tmp/ro_probe_should_fail'], timeout=15.0)
@@ -996,13 +1013,19 @@ def verify_a3_container_stack(
                 "        hdrs.update(sign_ed25519_request('k-a3', priv, m, p, raw, extra_headers={'X-Veronica-Tenant-Id': t, 'X-Veronica-Principal-Id': pr}))\n"
                 "    return httpx.request(m, base + p, headers=hdrs, content=raw, timeout=15.0)\n"
                 "assert httpx.get(base + '/health', timeout=5.0).status_code == 200\n"
-                "assert req('GET', '/v1/tenants/tenant-a3/agent/audit', 'tenant-a3', 'principal-a3', sign=False).status_code == 401\n"
-                "rg = req('POST', '/v1/tenants/tenant-a3/agent/grants', 'tenant-a3', 'principal-a3', {'grant_id': 'g-a3-cli', 'allowed_models': ['gpt-4o-mini'], 'budget_token_limit': 120, 'max_tokens_per_call': 40})\n"
+                "assert req('GET', '/v1/tenants/tenant-a3/agent/audit', 'tenant-a3', 'principal-audit', sign=False).status_code == 401\n"
+                "rw = req('GET', '/v1/tenants/tenant-a3/rbac/whoami', 'tenant-a3', 'principal-agent')\n"
+                "assert rw.status_code == 200 and rw.json()['rbac_enabled'] is True and 'agent:turn:execute' in rw.json()['permissions'], rw.text\n"
+                "rg = req('POST', '/v1/tenants/tenant-a3/agent/grants', 'tenant-a3', 'principal-admin', {'grant_id': 'g-a3-cli', 'principal_id': 'principal-agent', 'allowed_models': ['gpt-4o-mini'], 'budget_token_limit': 120, 'max_tokens_per_call': 40})\n"
                 "assert rg.status_code == 200, rg.text\n"
-                "rt = req('POST', '/v1/tenants/tenant-a3/agent/turns', 'tenant-a3', 'principal-a3', {'grant_id': 'g-a3-cli', 'work_order_id': 'wo-a3-cli', 'model': 'gpt-4o-mini', 'messages': [{'role': 'user', 'content': 'a3 cli probe'}], 'max_tokens': 20})\n"
+                "rt = req('POST', '/v1/tenants/tenant-a3/agent/turns', 'tenant-a3', 'principal-agent', {'grant_id': 'g-a3-cli', 'work_order_id': 'wo-a3-cli', 'model': 'gpt-4o-mini', 'messages': [{'role': 'user', 'content': 'a3 cli probe'}], 'max_tokens': 20})\n"
                 "assert rt.status_code == 200 and rt.json()['status'] == 'completed', rt.text\n"
+                "assert req('POST', '/v1/tenants/tenant-a3/agent/turns', 'tenant-a3', 'principal-audit', {'grant_id': 'g-a3-cli', 'work_order_id': 'wo-a3-forbid', 'model': 'gpt-4o-mini', 'messages': [{'role': 'user', 'content': 'forbid'}], 'max_tokens': 10}).status_code == 403\n"
                 "assert req('GET', '/v1/tenants/tenant-a3/agent/audit', 'tenant-other', 'principal-other').status_code == 403\n"
-                "ra = req('GET', '/v1/tenants/tenant-a3/agent/audit', 'tenant-a3', 'principal-a3')\n"
+                "rrev = req('POST', '/v1/tenants/tenant-a3/agent/grants/g-a3-cli/revoke', 'tenant-a3', 'principal-admin', {})\n"
+                "assert rrev.status_code == 200 and rrev.json()['state'] == 'revoked', rrev.text\n"
+                "assert req('POST', '/v1/tenants/tenant-a3/agent/turns', 'tenant-a3', 'principal-agent', {'grant_id': 'g-a3-cli', 'work_order_id': 'wo-a3-after-rev', 'model': 'gpt-4o-mini', 'messages': [{'role': 'user', 'content': 'revoked'}], 'max_tokens': 10}).status_code == 403\n"
+                "ra = req('GET', '/v1/tenants/tenant-a3/agent/audit', 'tenant-a3', 'principal-audit')\n"
                 "assert ra.status_code == 200, ra.text\n"
                 "print(ra.text)\n"
             )
@@ -1029,15 +1052,15 @@ def verify_a3_container_stack(
             _start_app(tmp_dir / 'data2')
 
             probe2_code = (
-                "import os, httpx; "
-                "from veronica.adapters.ed25519_boundary import sign_ed25519_request; "
-                f"base = 'http://{app_name}:8080'; "
-                "priv = bytes.fromhex(os.environ['VERONICA_PROBE_PRIV_HEX']); "
-                "hdrs = {'X-Veronica-Tenant-Id': 'tenant-a3', 'X-Veronica-Principal-Id': 'principal-a3'}; "
-                "hdrs.update(sign_ed25519_request('k-a3', priv, 'GET', '/v1/tenants/tenant-a3/agent/audit', b'', extra_headers=dict(hdrs))); "
-                "ra = httpx.get(base + '/v1/tenants/tenant-a3/agent/audit', headers=hdrs, timeout=15.0); "
-                "assert ra.status_code == 200, ra.text; "
-                "print(ra.text)"
+                "import os, httpx\n"
+                "from veronica.adapters.ed25519_boundary import sign_ed25519_request\n"
+                f"base = 'http://{app_name}:8080'\n"
+                "priv = bytes.fromhex(os.environ['VERONICA_PROBE_PRIV_HEX'])\n"
+                "hdrs = {'X-Veronica-Tenant-Id': 'tenant-a3', 'X-Veronica-Principal-Id': 'principal-audit'}\n"
+                "hdrs.update(sign_ed25519_request('k-a3', priv, 'GET', '/v1/tenants/tenant-a3/agent/audit', b'', extra_headers=dict(hdrs)))\n"
+                "ra = httpx.get(base + '/v1/tenants/tenant-a3/agent/audit', headers=hdrs, timeout=15.0)\n"
+                "assert ra.status_code == 200, ra.text\n"
+                "print(ra.text)\n"
             )
             p2_res = _run_docker(
                 [

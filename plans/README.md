@@ -1,7 +1,7 @@
 # 实施切片计划索引
 
 [CT692 方案 A3 运行时环境变量接入（`VERONICA_AGENT_POSTGRES_DSN`）、`compose.a3.yaml` 与全量回归封板](CT692_A3_RUNTIME_WIRING_COMPOSE_AND_FULL_REGRESSION.md)
-`in_progress`（阶段 AP00/方案 A3→将 `VERONICA_AGENT_POSTGRES_DSN` 接入 `MultiTenantPlatformRuntime`、新增只读 `compose.a3.yaml`，本机 Docker 实跑多租户 HTTP/ASGI + PostgreSQL 16 + Go Witness 跨语言验真，并完成全 5 套核心 + 全 20 套集成双版全量回归封板，非正式 Gate 声明）。
+`accepted`（阶段 AP00/方案 A3→将 `VERONICA_AGENT_POSTGRES_DSN` 接入 `MultiTenantPlatformRuntime`、新增只读 `compose.a3.yaml`，本机 Docker 实跑多租户 HTTP/ASGI + PostgreSQL 16 + Go Witness 跨语言验真，并完成全 5 套核心 + 全 20 套集成双版全量回归封板，非正式 Gate 声明）。双版核心 **19/19** + 全 20 套集成 **85/85** + `verify-reproducible`（`474` 文件）与依赖锁跨版本同摘要 + 隔离 A2 **5/5** + Go Witness **5/5 + 2/2** + 本机 Docker `postgres:16-alpine` ASGI 实跑 **4/4 OK（`0.685s`）**，独立首审 **`0/0/0`**（全仓零遗留 P3）。
 
 [CT691 方案 A3 PostgreSQL 隔离适配层（`PostgresAgentStoreBundle`）与本机 Docker PostgreSQL 16 实跑验真](CT691_POSTGRES_AGENT_STORE_ADAPTER_AND_DOCKER_VERIFY.md)
 `accepted`（阶段 AP00/方案 A3→新增惰性导入 Apache-2.0 `asyncpg` 的 `PostgresAgentStoreBundle` 实现 `AgentStorePort` 并接入双版 CI 第 20 套集成测试，本机 Docker `postgres:16-alpine` 实跑双租户隔离、冷启重连与 Go Witness 跨语言验真，非正式 Gate 声明）。裸双版零依赖兼容全绿 + 真实 Docker `postgres:16-alpine` + `asyncpg` **2/2 OK（`1.381s`）** + Go Witness 跨语言验真 `verified: true`，独立首审 **`0/0/0`**（全仓零遗留 P3）。

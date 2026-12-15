@@ -1,6 +1,6 @@
 # CT692 方案 A3 运行时环境变量接入（`VERONICA_AGENT_POSTGRES_DSN`）、`compose.a3.yaml` 与全量回归封板
 
-- **状态**：`in_progress`
+- **状态**：`accepted`
 - **阶段**：阶段 AP00 / 方案 A3 运行时集成与全量回归封板（将 `VERONICA_AGENT_POSTGRES_DSN` 接入 `MultiTenantPlatformRuntime`，新增只读容器编排 `compose.a3.yaml`，本机 Docker 实跑多租户 HTTP/ASGI + PostgreSQL 16 + Go Witness 跨语言验真，并完成全 5 套核心 + 全 20 套集成双版全量回归封板；非正式 Gate 声明）
 - **基线**：`d113470a`（`main`，CT691 已合入，全仓零遗留 P3）
 - **分支**：`codex/ct692-a3-runtime-wiring-compose-and-full-regression`
@@ -54,4 +54,17 @@
 
 ## 偏差与剩余风险
 
-- 待执行与独立审查后如实记录。
+- 无偏离白名单与设计目标；独立只读审查首审 **`0/0/0`**（`P1=0, P2=0, P3=0`，全仓零遗留 P3）。
+- 已完成验证：
+  - `git diff --check` 零错误，`src/veronica/` 零 `unittest`/`pytest`/`test_` 导入，`pyproject.toml: dependencies = []` 保持零默认第三方依赖。
+  - 本机 Docker 真实 `postgres:16-alpine` 容器 + 临时隔离环境 Apache-2.0 `asyncpg`：`tests.integration.test_postgres_store_adapter` **4/4 OK（`0.685s`）**，实证 `MultiTenantPlatformRuntime`（`VERONICA_AGENT_POSTGRES_DSN`）+ `MultiTenantAsgiAdapter` 双租户 HTTP/ASGI `/agent/{grants,turns,audit}`、跨租户 `403`、全新空数据目录冷启重连保持 `agent_audit_snapshot_digest` 一致，以及独立 **Go `1.26.10` Witness** 跨语言离线验真 `verified: true`（测完已清理临时容器与环境）。
+  - 双版全量回归（Apple CPython `3.9.6` & `mise` CPython `3.13.16`）：
+    - 全 5 套核心测试：**19/19 OK**（双版全绿）；
+    - 全 20 套集成测试：**85/85 OK**（裸环境 5 项可选依赖跳过，双版全绿）；
+    - `veronica verify-reproducible`：跨版本摘要逐字节一致（`file_count = 474`、`source_tree_digest = sha256:25e3f237...`、`evidence_bundle_digest = sha256:9f5b303f...`）；
+    - `veronica verify-lock-baseline --require-artifacts --runtime-lock tools/runtime/requirements.a2.lock.json`：跨版本摘要逐字节一致（`lock_baseline_digest = sha256:b58dbb40...`、`runtime_lock_summary_digest = sha256:8e2bdcb9...`）；
+    - 隔离 A2 环境 `tools/runtime/.venv/bin/python`：`test_a2_live_uvicorn_ed25519` **5/5 OK（`0.884s`）**；
+    - Go `1.26.10` Witness：`go test -v ./...` **5/5 PASS（`0.431s`）** + `test_go_witness_cross_language` **2/2 OK（`1.061s`）**。
+- 剩余风险：
+  - 方案 A3 多主机 PostgreSQL 运行镜像仍需在正式 `ApplicationDependencyLockGate` 核准后将 Apache-2.0 `asyncpg` 纳入锁定运行集（默认 `Dockerfile.a2` 保持精简 A2 锁）。
+  - 本切片为应用层方案 A3 运行时接入与双版全量回归封板，不构成正式 `ContractArtifactGate`、`ApplicationDependencyLockGate`、`PlatformIntegrationGate`、`DeploymentQualificationGate` 或 `ProductionApproval`。

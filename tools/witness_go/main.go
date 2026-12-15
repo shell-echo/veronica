@@ -11,6 +11,7 @@
 //   - verify-handoff-packet     (veronica-handoff-packet-v1)
 //   - verify-a3-container-stack (veronica-ap00-a3-container-stack-v1)
 //   - verify-c7-blockers        (veronica-c7-blocker-closure-dossier-v1)
+//   - verify-kernel-freeze-chain (veronica-r36-kernel-freeze-chain-v1)
 //
 // Honesty boundary: local AP00 cross-language witness; does NOT alter formal Gate status.
 package main
@@ -28,22 +29,28 @@ import (
 	"sort"
 	"strconv"
 	"strings"
+	"time"
 )
 
 const (
-	formatAgentAudit     = "veronica-governed-agent-audit-snapshot-v1"
-	formatModuleAudit    = "veronica-ap00-module-audit-snapshot-v1"
-	formatWorkOrderAudit = "veronica-ap00-workorder-audit-snapshot-v1"
-	formatGateSubmission   = "veronica-c7-and-lock-gate-submission-v1"
-	formatHandoffPacket    = "veronica-handoff-packet-v1"
-	formatA3ContainerStack = "veronica-ap00-a3-container-stack-v1"
-	formatC7BlockerDossier = "veronica-c7-blocker-closure-dossier-v1"
-	targetEnvScopeA2       = "option-a2-readonly-container-linux-arm64-amd64"
+	formatAgentAudit        = "veronica-governed-agent-audit-snapshot-v1"
+	formatModuleAudit       = "veronica-ap00-module-audit-snapshot-v1"
+	formatWorkOrderAudit    = "veronica-ap00-workorder-audit-snapshot-v1"
+	formatGateSubmission    = "veronica-c7-and-lock-gate-submission-v1"
+	formatHandoffPacket     = "veronica-handoff-packet-v1"
+	formatA3ContainerStack  = "veronica-ap00-a3-container-stack-v1"
+	formatC7BlockerDossier  = "veronica-c7-blocker-closure-dossier-v1"
+	formatKernelBaseline    = "veronica-r36-kernel-baseline-revision-v1"
+	formatKernelFreezeChain = "veronica-r36-kernel-freeze-chain-v1"
+	targetEnvScopeA2        = "option-a2-readonly-container-linux-arm64-amd64"
 )
 
 var (
-	sha256Re = regexp.MustCompile(`^sha256:[0-9a-f]{64}$`)
-	safeIDRe = regexp.MustCompile(`^[A-Za-z0-9][A-Za-z0-9._-]{0,63}$`)
+	sha256Re   = regexp.MustCompile(`^sha256:[0-9a-f]{64}$`)
+	safeIDRe   = regexp.MustCompile(`^[A-Za-z0-9][A-Za-z0-9._-]{0,63}$`)
+	utcISORe   = regexp.MustCompile(`^[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}Z$`)
+	targetIDRe = regexp.MustCompile(`^[A-Za-z0-9][A-Za-z0-9._:/-]{0,127}$`)
+	platformRe = regexp.MustCompile(`^[a-z0-9_]+/[a-z0-9_]+$`)
 
 	negativeMaturityFlagsCommon = []string{
 		"formal_contract_gate_passed",
@@ -1068,9 +1075,331 @@ func verifyC7BlockerClosureDossier(doc map[string]any) (map[string]any, error) {
 	}, nil
 }
 
+func requireValidUTCISO(m map[string]any, key string) (string, error) {
+	s, err := requireString(m, key)
+	if err != nil || !utcISORe.MatchString(s) {
+		return "", fmt.Errorf("%s-format", key)
+	}
+	t, err := time.Parse("2006-01-02T15:04:05Z", s)
+	if err != nil || t.Year() < 1 || t.UTC().Format("2006-01-02T15:04:05Z") != s {
+		return "", fmt.Errorf("%s-invalid-calendar-time", key)
+	}
+	return s, nil
+}
+
+func requireSortedUniqueStringList(m map[string]any, key string, pat *regexp.Regexp, allowEmpty bool) ([]string, error) {
+	raw, ok := m[key].([]any)
+	if !ok {
+		return nil, fmt.Errorf("%s-list-type", key)
+	}
+	if !allowEmpty && len(raw) == 0 {
+		return nil, fmt.Errorf("%s-empty", key)
+	}
+	out := make([]string, 0, len(raw))
+	for i, item := range raw {
+		s, ok := item.(string)
+		if !ok || !pat.MatchString(s) {
+			return nil, fmt.Errorf("%s-item-invalid", key)
+		}
+		if i > 0 && !(out[i-1] < s) {
+			return nil, fmt.Errorf("%s-not-sorted-unique", key)
+		}
+		out = append(out, s)
+	}
+	return out, nil
+}
+
+func stringSlicesEqual(raw any, want []string) bool {
+	arr, ok := raw.([]any)
+	if !ok || len(arr) != len(want) {
+		return false
+	}
+	for i, w := range want {
+		s, ok := arr[i].(string)
+		if !ok || s != w {
+			return false
+		}
+	}
+	return true
+}
+
+func verifyKernelBaselineRevision(doc map[string]any) (string, error) {
+	declared, err := requireSHA256(doc, "kernel_baseline_digest")
+	if err != nil {
+		return "", errors.New("kernel-baseline-digest-format")
+	}
+	body := bodyWithoutKey(doc, "kernel_baseline_digest")
+	if !hasExactKeys(body, []string{
+		"format", "blueprint_revision", "blueprint_digest",
+		"contract_manifest_digest", "canonical_package_count",
+		"lock_baseline_digest", "runtime_lock_digests",
+		"k8s_a3_contracts_digest", "public_extension_targets",
+		"first_baseline_rule", "supported_predecessor_digests",
+		"supported_platforms", "maturity",
+	}) {
+		return "", errors.New("kernel-baseline-keys")
+	}
+	if fmtVal, err := requireString(body, "format"); err != nil || fmtVal != formatKernelBaseline {
+		return "", errors.New("kernel-baseline-format")
+	}
+	if bpRev, err := requireString(body, "blueprint_revision"); err != nil || strings.TrimSpace(bpRev) == "" {
+		return "", errors.New("kernel-baseline-bp-rev")
+	}
+	for _, k := range []string{"blueprint_digest", "contract_manifest_digest", "lock_baseline_digest", "k8s_a3_contracts_digest"} {
+		if _, err := requireSHA256(body, k); err != nil {
+			return "", fmt.Errorf("kernel-baseline-%s", k)
+		}
+	}
+	if pkgCount, err := requireExactInt(body, "canonical_package_count"); err != nil || pkgCount <= 0 {
+		return "", errors.New("kernel-baseline-package-count")
+	}
+	rtLocks, ok := body["runtime_lock_digests"].(map[string]any)
+	if !ok || !hasExactKeys(rtLocks, []string{"A2", "A3"}) {
+		return "", errors.New("kernel-baseline-runtime-locks")
+	}
+	for _, k := range []string{"A2", "A3"} {
+		if _, err := requireSHA256(rtLocks, k); err != nil {
+			return "", fmt.Errorf("kernel-baseline-runtime-lock-%s", k)
+		}
+	}
+	if _, err := requireSortedUniqueStringList(body, "public_extension_targets", targetIDRe, true); err != nil {
+		return "", errors.New("kernel-baseline-targets")
+	}
+	firstRule, ok := body["first_baseline_rule"].(bool)
+	if !ok {
+		return "", errors.New("kernel-baseline-first-rule")
+	}
+	preds, err := requireSortedUniqueStringList(body, "supported_predecessor_digests", sha256Re, true)
+	if err != nil {
+		return "", errors.New("kernel-baseline-predecessors")
+	}
+	if firstRule && len(preds) != 0 {
+		return "", errors.New("kernel-baseline-first-rule-forbids-predecessors")
+	}
+	if !firstRule && len(preds) == 0 {
+		return "", errors.New("kernel-baseline-non-first-requires-predecessors")
+	}
+	for _, p := range preds {
+		if p == declared {
+			return "", errors.New("kernel-baseline-self-predecessor-cycle")
+		}
+	}
+	if _, err := requireSortedUniqueStringList(body, "supported_platforms", platformRe, false); err != nil {
+		return "", errors.New("kernel-baseline-platforms")
+	}
+	if err := verifyHonestMaturity(body, true); err != nil {
+		return "", err
+	}
+	recomputed, err := canonicalDigest(body)
+	if err != nil {
+		return "", err
+	}
+	if recomputed != declared {
+		return "", errors.New("kernel-baseline-digest-tampered")
+	}
+	return declared, nil
+}
+
+func verifyKernelFreezeChainReport(doc map[string]any) (map[string]any, error) {
+	declared, err := requireSHA256(doc, "chain_evaluation_digest")
+	if err != nil {
+		return nil, errors.New("kernel-freeze-chain-digest-format")
+	}
+	body := bodyWithoutKey(doc, "chain_evaluation_digest")
+	if !hasExactKeys(body, []string{
+		"format", "as_of_utc", "kernel_baseline", "gate_evaluations",
+		"passed_predecessor_count", "missing_predecessor_gates",
+		"failing_or_invalid_predecessor_gates",
+		"all_eight_predecessors_passed", "kernel_freeze_gate_passed",
+		"eligible_for_freeze_decision", "public_activation_created",
+		"production_approved", "maturity",
+	}) {
+		return nil, errors.New("kernel-freeze-chain-keys")
+	}
+	if fmtVal, err := requireString(body, "format"); err != nil || fmtVal != formatKernelFreezeChain {
+		return nil, errors.New("kernel-freeze-chain-format")
+	}
+	if _, err := requireValidUTCISO(body, "as_of_utc"); err != nil {
+		return nil, errors.New("chain-as-of-utc-invalid")
+	}
+	kb, ok := body["kernel_baseline"].(map[string]any)
+	if !ok {
+		return nil, errors.New("kernel-baseline-shape")
+	}
+	kbDigest, err := verifyKernelBaselineRevision(kb)
+	if err != nil {
+		return nil, err
+	}
+
+	type gateSpec struct {
+		name   string
+		branch string
+		preds  []string
+	}
+	catalog := []gateSpec{
+		{"ContractArtifactGate", "ContractRevision", nil},
+		{"ApplicationDependencyLockGate", "ApplicationDependencyLockRevision", []string{"ContractArtifactGate"}},
+		{"ApplicationBaselineGate", "ApplicationBaselineRevision", []string{"ContractArtifactGate", "ApplicationDependencyLockGate"}},
+		{"PlatformIntegrationGate", "PlatformIntegrationRevision", []string{"ContractArtifactGate", "ApplicationDependencyLockGate", "ApplicationBaselineGate"}},
+		{"ExtensionFreezeGate", "ExtensionQualificationSubjectRevision", []string{"ApplicationBaselineGate", "PlatformIntegrationGate"}},
+		{"ReliabilityGate", "KernelBaselineRevision", []string{"PlatformIntegrationGate"}},
+		{"SecurityGate", "KernelBaselineRevision", []string{"PlatformIntegrationGate"}},
+		{"CompatibilityEvolutionGate", "KernelBaselineRevision", []string{"PlatformIntegrationGate"}},
+		{"KernelFreezeGate", "KernelBaselineRevision", []string{
+			"ContractArtifactGate", "ApplicationDependencyLockGate", "ApplicationBaselineGate",
+			"PlatformIntegrationGate", "ExtensionFreezeGate", "ReliabilityGate",
+			"SecurityGate", "CompatibilityEvolutionGate",
+		}},
+	}
+	allowedStatuses := map[string]bool{
+		"passed": true, "missing": true, "invalid": true,
+		"revoked": true, "expired": true, "failed": true, "unresolved": true,
+	}
+
+	evals, ok := body["gate_evaluations"].([]any)
+	if !ok || len(evals) != len(catalog) {
+		return nil, errors.New("kernel-freeze-chain-evals-length")
+	}
+	activeByGate := make(map[string]bool, len(catalog))
+	seenDigests := make(map[string]bool, len(catalog))
+	var passedPredCount int64
+	missingPreds := []string{}
+	failingPreds := []string{}
+	kfPassed := false
+
+	for idx, spec := range catalog {
+		entry, ok := evals[idx].(map[string]any)
+		if !ok || !hasExactKeys(entry, []string{
+			"gate_name", "subject_branch", "status",
+			"active_passed", "reason", "gate_result_digest",
+		}) {
+			return nil, fmt.Errorf("kernel-freeze-eval-keys:%d", idx)
+		}
+		if gname, err := requireString(entry, "gate_name"); err != nil || gname != spec.name {
+			return nil, fmt.Errorf("kernel-freeze-eval-order:%d", idx)
+		}
+		if br, err := requireString(entry, "subject_branch"); err != nil || br != spec.branch {
+			return nil, fmt.Errorf("kernel-freeze-eval-branch:%s", spec.name)
+		}
+		st, err := requireString(entry, "status")
+		if err != nil || !allowedStatuses[st] {
+			return nil, fmt.Errorf("kernel-freeze-eval-status:%s", spec.name)
+		}
+		act, ok := entry["active_passed"].(bool)
+		if !ok {
+			return nil, fmt.Errorf("kernel-freeze-eval-active-type:%s", spec.name)
+		}
+		reason, err := requireString(entry, "reason")
+		if err != nil || strings.TrimSpace(reason) == "" {
+			return nil, fmt.Errorf("kernel-freeze-eval-reason:%s", spec.name)
+		}
+		dig, ok := entry["gate_result_digest"].(string)
+		if !ok {
+			return nil, fmt.Errorf("kernel-freeze-eval-digest-type:%s", spec.name)
+		}
+		if st == "missing" {
+			if dig != "" {
+				return nil, fmt.Errorf("kernel-freeze-eval-missing-digest:%s", spec.name)
+			}
+			if reason != "gate-result-missing" {
+				return nil, fmt.Errorf("kernel-freeze-eval-missing-reason:%s", spec.name)
+			}
+		} else {
+			if !sha256Re.MatchString(dig) {
+				return nil, fmt.Errorf("kernel-freeze-eval-present-digest:%s", spec.name)
+			}
+			if dig == kbDigest {
+				return nil, fmt.Errorf("kernel-freeze-eval-baseline-digest-borrowed:%s", spec.name)
+			}
+			if seenDigests[dig] {
+				return nil, fmt.Errorf("kernel-freeze-eval-duplicate-digest:%s", spec.name)
+			}
+			seenDigests[dig] = true
+		}
+		if st == "passed" {
+			if reason != "ok" || !act {
+				return nil, fmt.Errorf("kernel-freeze-eval-passed-consistency:%s", spec.name)
+			}
+		} else {
+			if reason == "ok" || act {
+				return nil, fmt.Errorf("kernel-freeze-eval-nonpassed-consistency:%s", spec.name)
+			}
+		}
+		if act {
+			for _, p := range spec.preds {
+				if !activeByGate[p] {
+					return nil, fmt.Errorf("kernel-freeze-eval-pred-order-violation:%s", spec.name)
+				}
+			}
+		}
+		activeByGate[spec.name] = act
+		if idx < 8 {
+			if act {
+				passedPredCount++
+			} else if st == "missing" {
+				missingPreds = append(missingPreds, spec.name)
+			} else {
+				failingPreds = append(failingPreds, spec.name)
+			}
+		} else {
+			kfPassed = act
+		}
+	}
+
+	allEight := passedPredCount == 8
+	eligible := allEight && kfPassed
+
+	if gotCnt, err := requireExactInt(body, "passed_predecessor_count"); err != nil || gotCnt != passedPredCount {
+		return nil, errors.New("kernel-freeze-chain-passed-count")
+	}
+	if !stringSlicesEqual(body["missing_predecessor_gates"], missingPreds) {
+		return nil, errors.New("kernel-freeze-chain-missing-list")
+	}
+	if !stringSlicesEqual(body["failing_or_invalid_predecessor_gates"], failingPreds) {
+		return nil, errors.New("kernel-freeze-chain-failing-list")
+	}
+	if gotAll8, ok := body["all_eight_predecessors_passed"].(bool); !ok || gotAll8 != allEight {
+		return nil, errors.New("kernel-freeze-chain-all-eight")
+	}
+	if gotKF, ok := body["kernel_freeze_gate_passed"].(bool); !ok || gotKF != kfPassed {
+		return nil, errors.New("kernel-freeze-chain-kf-passed")
+	}
+	if gotElig, ok := body["eligible_for_freeze_decision"].(bool); !ok || gotElig != eligible {
+		return nil, errors.New("kernel-freeze-chain-eligible")
+	}
+	if pubAct, ok := body["public_activation_created"].(bool); !ok || pubAct {
+		return nil, errors.New("kernel-freeze-chain-public-activation-violation")
+	}
+	if prodApp, ok := body["production_approved"].(bool); !ok || prodApp {
+		return nil, errors.New("kernel-freeze-chain-production-approved-violation")
+	}
+	if err := verifyHonestMaturity(body, true); err != nil {
+		return nil, err
+	}
+	recomputed, err := canonicalDigest(body)
+	if err != nil {
+		return nil, err
+	}
+	if recomputed != declared {
+		return nil, errors.New("kernel-freeze-chain-digest-tampered")
+	}
+	return map[string]any{
+		"verified":                      true,
+		"witness_language":              "go",
+		"format":                        formatKernelFreezeChain,
+		"kernel_baseline_digest":        kbDigest,
+		"chain_evaluation_digest":       declared,
+		"passed_predecessor_count":      passedPredCount,
+		"all_eight_predecessors_passed": allEight,
+		"eligible_for_freeze_decision":  eligible,
+		"public_activation_created":     false,
+		"production_approved":           false,
+	}, nil
+}
+
 func runCLI(args []string, stdout, stderr io.Writer) int {
 	if len(args) != 2 {
-		fmt.Fprintln(stderr, "usage: veronica-witness-go <verify-agent-audit|verify-module-audit|verify-workorder-audit|verify-gate-submission|verify-handoff-packet|verify-a3-container-stack|verify-c7-blockers> <file>")
+		fmt.Fprintln(stderr, "usage: veronica-witness-go <verify-agent-audit|verify-module-audit|verify-workorder-audit|verify-gate-submission|verify-handoff-packet|verify-a3-container-stack|verify-c7-blockers|verify-kernel-freeze-chain> <file>")
 		return 2
 	}
 	cmd, path := args[0], args[1]
@@ -1095,6 +1424,8 @@ func runCLI(args []string, stdout, stderr io.Writer) int {
 		res, err = verifyA3ContainerStackReport(obj)
 	case "verify-c7-blockers":
 		res, err = verifyC7BlockerClosureDossier(obj)
+	case "verify-kernel-freeze-chain":
+		res, err = verifyKernelFreezeChainReport(obj)
 	default:
 		fmt.Fprintf(stderr, "unknown-command:%s\n", cmd)
 		return 2

@@ -69,6 +69,7 @@ jobs:
           tests.integration.test_c7_blocker_verifier
           tests.integration.test_postgres_store_adapter
           tests.integration.test_rbac_policy
+          tests.integration.test_kernel_freeze_chain
 
       - name: Verify dependency lock baseline and A2/A3 tri-platform candidate locks
         env:
@@ -79,12 +80,13 @@ jobs:
           python -B -m veronica.cli verify-lock-baseline \
             --runtime-lock tools/runtime/requirements.a3.lock.json
 
-      - name: Verify Kubernetes Option A3 and multi-replica static contracts
+      - name: Verify Kubernetes Option A3, multi-replica, and r36 Kernel Freeze chain contracts
         env:
           PYTHONPATH: src:spec/contract/source_inputs
         run: |
           python -B -m veronica.cli verify-k8s-contracts
           python -B -m veronica.cli verify-a3-multi-replica --contracts-only
+          python -B -m veronica.cli verify-kernel-freeze-chain --as-of-utc 2026-12-15T12:00:00Z
 
       - name: Verify no-.git reproducible runtime and evidence digest
         env:

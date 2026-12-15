@@ -224,8 +224,10 @@ class TestContainerVerifier(unittest.TestCase):
         verify_job_section = ci_text.split('  container-stack:', 1)[0]
         a3_job_section = ci_text.split('  a3-container-stack:', 1)[1]
         for token in (
+            'tests.integration.test_kernel_freeze_chain',
             'verify-k8s-contracts',
             'verify-a3-multi-replica --contracts-only',
+            'verify-kernel-freeze-chain',
         ):
             self.assertIn(token, verify_job_section)
         for token in (

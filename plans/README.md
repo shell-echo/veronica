@@ -1,5 +1,8 @@
 # 实施切片计划索引
 
+[CT715 零外部依赖 Go `1.26.10` Witness 第 8 子命令 `verify-kernel-freeze-chain`、CI 接入与 CT711–CT715 全仓总封板](CT715_GO_WITNESS_KERNEL_FREEZE_CHAIN_AND_FINAL_SEAL.md)
+`accepted`（阶段 AP00/BP05 收官总封板→扩展 `tools/witness_go/` 新增第 8 子命令 `verify-kernel-freeze-chain` 与 Python 100% 规则对齐，接入 `.github/workflows/veronica-ci.yml` 与全 22 套集成测试，同步文档并完成全仓双版 5 核心 **19/19** + 全 22 集成 **97/97** + Go Witness **8/8 PASS** + 跨语言 **2/2 OK** + 隔离 A2 **6/6** + 无 `.git` `476` 文件跨版本同摘要总封板，独立终审 **`0/0/0`**，全仓零遗留 P3，非正式 Gate 签发声明）。
+
 [CT714 纯 stdlib r36 非自循环 `KernelBaselineRevision` 与 8 项 Kernel Freeze 前置 Gate 链验真器（`veronica verify-kernel-freeze-chain`）](CT714_KERNEL_FREEZE_CHAIN_VERIFIER.md)
 `accepted`（阶段 AP00/BP05→新增纯 stdlib `src/veronica/kernel_freeze_chain.py` 与 `veronica verify-kernel-freeze-chain` CLI，严格实现 r36 `11_ARCHITECTURE_ACCEPTANCE.md` & `12_EXTENSION_AND_KERNEL_FREEZE.md` 的不可变非自循环 `KernelBaselineRevision`、8 项有序前置 `GateResult` + `KernelFreezeGate` 有向依赖/有效期/未吊销/目标闭包/跨分支拦截/反多头验真，双版 **5/5 OK** + 跨版本逐字节同摘要，独立终审 **`0/0/0`**，全仓零遗留 P3，非正式 Gate 签发声明）。
 

@@ -22,23 +22,39 @@ import json
 import os
 from pathlib import Path
 import re
+import signal
+import socket
 import stat
+import subprocess
+import sys
 from tempfile import TemporaryDirectory
+import threading
 import time
+import types
 from typing import Any, Callable, Dict, Iterator, List, Optional, Tuple
+from urllib import error as urlerror, request as urlrequest
 
 from veronica.adapters.http_boundary import HttpAdapterRequest, MultiTenantAsgiAdapter
 from veronica.adapters.llm_provider_boundary import DeterministicStubLlmAdapter
 from veronica.adapters.mcp_server_boundary import JSONRPC_GOVERNANCE_DENIED
+from veronica.adapters.postgres_store_boundary import (
+    PostgresAgentStoreBundle,
+    _is_stale_connection_error,
+)
 from veronica.adapters.rbac_boundary import StaticTenantRbacPolicy
 from veronica.adapters.signature_boundary import HmacSignatureAdapter
+from veronica.governed_agent_runner import verify_agent_audit_snapshot
 from veronica.kernel_freeze_chain import (
     _honest_maturity,
     build_kernel_baseline_revision,
 )
 from veronica.module_host import GovernedModuleHost
 from veronica.multi_process_topology import InterserviceAuthVerifier, sign_interservice_headers
-from veronica.tenant_runtime import MultiTenantPlatformRuntime
+from veronica.tenant_runtime import (
+    MultiTenantPlatformRuntime,
+    WorkOrderMetadataCorruptedError,
+    verify_module_audit_snapshot,
+)
 from veronica.workbench_ui import WORKBENCH_CSP, render_workbench_html
 
 
@@ -76,14 +92,6 @@ _REAL_SECRET_PATTERNS: Tuple[Tuple[str, re.Pattern], ...] = (
 )
 
 
-_HERMETIC_ENV_KEYS: Tuple[str, ...] = (
-    'VERONICA_LLM_BASE_URL',
-    'VERONICA_LLM_API_KEY',
-    'VERONICA_LLM_PROVIDER_ID',
-    'VERONICA_AGENT_POSTGRES_DSN',
-    'VERONICA_RBAC_POLICY_FILE',
-    'VERONICA_WORKSPACE_SEARCH_ROOT',
-)
 MAX_EVIDENCE_FILE_BYTES = 16 * 1024 * 1024
 
 
@@ -211,17 +219,17 @@ def write_gate_evidence_file(path: Path, encoded_json: str) -> None:
 
 @contextlib.contextmanager
 def _hermetic_probe_env() -> Iterator[None]:
-    saved = {k: os.environ.get(k) for k in _HERMETIC_ENV_KEYS}
+    saved = {k: v for k, v in os.environ.items() if k.startswith('VERONICA_')}
     try:
-        for k in _HERMETIC_ENV_KEYS:
+        for k in list(saved.keys()):
             os.environ.pop(k, None)
         yield
     finally:
-        for k, prev in saved.items():
-            if prev is None:
+        for k in list(os.environ.keys()):
+            if k.startswith('VERONICA_') and k not in saved:
                 os.environ.pop(k, None)
-            else:
-                os.environ[k] = prev
+        for k, prev in saved.items():
+            os.environ[k] = prev
 
 
 def _build_evidence_bundle(
@@ -696,3 +704,529 @@ def run_security_gate_evidence(repo_root: Path) -> dict:
         checks.append(_run_check('SEC-10', 'source_hygiene_and_zero_secret_leak', _sec10))
 
     return _build_evidence_bundle('SecurityGate', kernel_digest, checks)
+
+
+def _pick_free_loopback_port() -> int:
+    with socket.socket(socket.AF_INET, socket.SOCK_STREAM) as s:
+        s.bind(('127.0.0.1', 0))
+        return int(s.getsockname()[1])
+
+
+def _http_json_request(
+    method: str,
+    url: str,
+    *,
+    headers: Optional[Dict[str, str]] = None,
+    body: Optional[bytes] = None,
+    timeout: float = 5.0,
+) -> Tuple[int, Any]:
+    req = urlrequest.Request(url, data=body, method=method, headers=headers or {})
+    opener = urlrequest.build_opener(urlrequest.ProxyHandler({}))
+    try:
+        with opener.open(req, timeout=timeout) as resp:
+            raw = resp.read()
+            return int(resp.status), json.loads(raw.decode('utf-8')) if raw else None
+    except urlerror.HTTPError as exc:
+        raw = exc.read()
+        parsed = None
+        if raw:
+            try:
+                parsed = json.loads(raw.decode('utf-8'))
+            except Exception:
+                parsed = raw.decode('utf-8', errors='replace')
+        return int(exc.code), parsed
+
+
+def _wait_for_ready(port: int, proc: subprocess.Popen, *, timeout_s: float = 10.0) -> None:
+    deadline = time.monotonic() + timeout_s
+    last_err = 'not-ready'
+    while time.monotonic() < deadline:
+        if proc.poll() is not None:
+            stderr = proc.stderr.read().decode('utf-8', errors='replace') if proc.stderr else ''
+            raise RuntimeError(f'server-exited-early:{proc.returncode}:{stderr[:200]}')
+        try:
+            st, body = _http_json_request('GET', f'http://127.0.0.1:{port}/ready', timeout=1.0)
+            if st == 200 and isinstance(body, dict) and body.get('status') == 'ready':
+                return
+            last_err = f'status={st}'
+        except Exception as exc:
+            last_err = type(exc).__name__
+        time.sleep(0.05)
+    raise RuntimeError(f'server-ready-timeout:{last_err}')
+
+
+def _terminate_process_cleanly(proc: Optional[subprocess.Popen]) -> Optional[int]:
+    if proc is None:
+        return None
+    rc: Optional[int] = None
+    try:
+        if proc.poll() is None:
+            try:
+                proc.send_signal(signal.SIGTERM)
+            except ProcessLookupError:
+                pass
+            try:
+                rc = proc.wait(timeout=5.0)
+            except subprocess.TimeoutExpired:
+                try:
+                    proc.kill()
+                except ProcessLookupError:
+                    pass
+                rc = proc.wait(timeout=5.0)
+        else:
+            rc = proc.returncode
+    finally:
+        if proc.stdout is not None:
+            try:
+                proc.stdout.close()
+            except Exception:
+                pass
+        if proc.stderr is not None:
+            try:
+                proc.stderr.close()
+            except Exception:
+                pass
+    return rc
+
+
+def run_reliability_gate_evidence(repo_root: Path) -> dict:
+    """Execute 8 live reliability, concurrency, and recovery checks and emit a `ReliabilityGate` evidence bundle."""
+    resolved_root = Path(repo_root).resolve(strict=True)
+    baseline = build_kernel_baseline_revision(resolved_root)
+    kernel_digest = baseline['kernel_baseline_digest']
+    modules_root = resolved_root / 'modules'
+    stub_llm = DeterministicStubLlmAdapter(provider_id='veronica-stub-llm')
+
+    checks: List[Dict[str, Any]] = []
+
+    with _hermetic_probe_env(), TemporaryDirectory() as tmp:
+        tmp_root = Path(tmp)
+
+        # REL-01: Concurrent barrier BP03 budget race (strict 1x200 + 1x403, zero double-spend)
+        def _rel01() -> str:
+            rt = MultiTenantPlatformRuntime(tmp_root / 'rel01', modules_root=modules_root, llm_provider=stub_llm)
+            try:
+                app = MultiTenantAsgiAdapter(rt)
+                rt.issue_agent_grant(
+                    't-race', 'p-race', 't-race',
+                    {'grant_id': 'g-race', 'allowed_models': ['gpt-4o-mini'], 'budget_token_limit': 30, 'max_tokens_per_call': 30},
+                )
+                barrier = threading.Barrier(2)
+                results: List[Tuple[int, Any]] = []
+                errors: List[BaseException] = []
+                lock = threading.Lock()
+
+                def _worker(idx: int) -> None:
+                    try:
+                        barrier.wait(timeout=5.0)
+                        payload = json.dumps({
+                            'grant_id': 'g-race',
+                            'work_order_id': f'wo-race-{idx}',
+                            'model': 'gpt-4o-mini',
+                            'messages': [{'role': 'user', 'content': f'race-{idx}'}],
+                            'max_tokens': 30,
+                        }).encode('utf-8')
+                        st, body = _asgi_call_sync(
+                            app, 'POST', '/v1/tenants/t-race/agent/turns',
+                            headers=(('X-Veronica-Tenant-Id', 't-race'), ('X-Veronica-Principal-Id', 'p-race')),
+                            body=payload,
+                        )
+                        with lock:
+                            results.append((st, body))
+                    except Exception as exc:
+                        with lock:
+                            errors.append(exc)
+
+                threads = [threading.Thread(target=_worker, args=(i,)) for i in range(2)]
+                for t in threads:
+                    t.start()
+                for t in threads:
+                    t.join(timeout=10.0)
+                    _require(not t.is_alive(), 'budget-race-thread-hung')
+                if errors:
+                    raise ValueError(f'budget-race-worker-error:{errors[0]!r}')
+                statuses = sorted(st for st, _ in results)
+                _require(statuses == [200, 403], f'expected [200, 403] got {statuses}')
+                denied = [b for st, b in results if st == 403][0]
+                _require(isinstance(denied, dict) and denied.get('error') == 'agent-budget-exceeded', f'unexpected 403 {denied}')
+                grants = rt.list_agent_grants('t-race', 'p-race', 't-race')
+                _require(grants['grant_count'] == 1, 'missing grant')
+                used = grants['grants'][0]['used_tokens']
+                _require(0 < used <= 30, f'budget overdrawn used={used}')
+                snap = rt.get_agent_audit_snapshot('t-race', 'p-race', 't-race')
+                _require(snap['completed_turn_count'] == 1, f'expected 1 turn got {snap["completed_turn_count"]}')
+                return 'barrier-2-race=1x200+1x403,zero-double-spend,single-turn-committed'
+            finally:
+                rt.close()
+
+        checks.append(_run_check('REL-01', 'concurrent_budget_race_fencing', _rel01))
+
+        # REL-02: Multi-tenant concurrent work-order burst with zero cross-tenant interference
+        def _rel02() -> str:
+            rt = MultiTenantPlatformRuntime(tmp_root / 'rel02', modules_root=modules_root, llm_provider=stub_llm)
+            try:
+                app = MultiTenantAsgiAdapter(rt)
+                tenants = ('t-b1', 't-b2', 't-b3')
+                barrier = threading.Barrier(len(tenants))
+                outcomes: Dict[str, int] = {}
+                errors: List[BaseException] = []
+                lock = threading.Lock()
+
+                def _worker(tid: str) -> None:
+                    try:
+                        barrier.wait(timeout=5.0)
+                        st, _ = _asgi_call_sync(
+                            app, 'POST', f'/v1/tenants/{tid}/workorders/wo-1/run',
+                            headers=(('X-Veronica-Tenant-Id', tid), ('X-Veronica-Principal-Id', f'p-{tid}')),
+                            body=b'{}',
+                        )
+                        with lock:
+                            outcomes[tid] = st
+                    except Exception as exc:
+                        with lock:
+                            errors.append(exc)
+
+                threads = [threading.Thread(target=_worker, args=(tid,)) for tid in tenants]
+                for t in threads:
+                    t.start()
+                for t in threads:
+                    t.join(timeout=15.0)
+                    _require(not t.is_alive(), 'tenant-burst-thread-hung')
+                if errors:
+                    raise ValueError(f'tenant-burst-worker-error:{errors[0]!r}')
+                _require(all(outcomes.get(tid) == 200 for tid in tenants), f'burst failures {outcomes}')
+                for tid in tenants:
+                    listed = rt.list_work_orders(tid, f'p-{tid}', tid)
+                    _require(listed['work_orders'] == ['wo-1'], f'tenant isolation drift {tid} {listed}')
+                return 'concurrent-3-tenants-200,zero-cross-tenant-interference'
+            finally:
+                rt.close()
+
+        checks.append(_run_check('REL-02', 'multitenant_concurrent_isolation', _rel02))
+
+        # REL-03: Full-state cold-restart durability across close() + fresh reopen
+        def _rel03() -> str:
+            data_dir = tmp_root / 'rel03'
+            rt1 = MultiTenantPlatformRuntime(data_dir, modules_root=modules_root, llm_provider=stub_llm)
+            try:
+                rt1.run_work_order('t-cold', 'p-cold', 't-cold', 'wo-cold')
+                rt1.admit_module('t-cold', 'p-cold', 't-cold', 'echo_governed_module')
+                rt1.issue_agent_grant(
+                    't-cold', 'p-cold', 't-cold',
+                    {'grant_id': 'g-cold', 'allowed_models': ['gpt-4o-mini'], 'budget_token_limit': 200, 'max_tokens_per_call': 50},
+                )
+                rt1.create_agent_session('t-cold', 'p-cold', 't-cold', {'session_id': 's-cold', 'grant_id': 'g-cold'})
+                rt1.execute_agent_session_turn(
+                    't-cold', 'p-cold', 't-cold', 's-cold',
+                    {'work_order_id': 'wo-cold-t1', 'model': 'gpt-4o-mini', 'message': 'persist-check', 'max_tokens': 30},
+                )
+                used_before = rt1.list_agent_grants('t-cold', 'p-cold', 't-cold')['grants'][0]['used_tokens']
+                _require(used_before > 0, 'expected positive token spend')
+            finally:
+                rt1.close()
+
+            rt2 = MultiTenantPlatformRuntime(data_dir, modules_root=modules_root, llm_provider=stub_llm)
+            try:
+                wos = rt2.list_work_orders('t-cold', 'p-cold', 't-cold')
+                _require(wos['work_orders'] == ['wo-cold'], f'workorder lost on restart {wos}')
+                mods = rt2.list_modules('t-cold', 'p-cold', 't-cold')
+                active_mods = [m['module_dir'] for m in mods['modules'] if m['state'] == 'active']
+                _require('echo_governed_module' in active_mods, f'module lost on restart {mods}')
+                grants = rt2.list_agent_grants('t-cold', 'p-cold', 't-cold')
+                _require(grants['grant_count'] == 1 and grants['grants'][0]['used_tokens'] == used_before, 'grant ledger lost on restart')
+                sess = rt2.get_agent_session('t-cold', 'p-cold', 't-cold', 's-cold')
+                _require(sess['state'] == 'active' and len(sess['messages']) == 2, f'session history lost {sess}')
+                return 'workorders-modules-grants-sessions-survived-cold-restart'
+            finally:
+                rt2.close()
+
+        checks.append(_run_check('REL-03', 'cold_restart_full_state_durability', _rel03))
+
+        # REL-04: Live subprocess SIGKILL (-9) crash recovery & clean SIGTERM shutdown
+        def _rel04() -> str:
+            data_dir = tmp_root / 'rel04'
+            data_dir.mkdir()
+            proxy_keys = frozenset(('HTTP_PROXY', 'HTTPS_PROXY', 'ALL_PROXY', 'http_proxy', 'https_proxy', 'all_proxy'))
+            child_env = {
+                k: v for k, v in os.environ.items()
+                if not k.startswith('VERONICA_') and k not in proxy_keys
+            }
+            child_env['PYTHONPATH'] = f"{resolved_root / 'src'}:{resolved_root / 'spec' / 'contract' / 'source_inputs'}"
+            child_env['PYTHONDONTWRITEBYTECODE'] = '1'
+            hdrs = {'X-Veronica-Tenant-Id': 't-kill', 'X-Veronica-Principal-Id': 'p-kill', 'Content-Type': 'application/json'}
+
+            p1: Optional[subprocess.Popen] = None
+            p2: Optional[subprocess.Popen] = None
+            try:
+                port1 = _pick_free_loopback_port()
+                p1 = subprocess.Popen(
+                    [
+                        sys.executable, '-B', '-m', 'veronica.cli', 'serve-multitenant',
+                        '--data-dir', str(data_dir), '--host', '127.0.0.1', '--port', str(port1),
+                    ],
+                    stdout=subprocess.PIPE,
+                    stderr=subprocess.PIPE,
+                    env=child_env,
+                )
+                _wait_for_ready(port1, p1)
+                st_wo, _ = _http_json_request('POST', f'http://127.0.0.1:{port1}/v1/tenants/t-kill/workorders/wo-k1/run', headers=hdrs, body=b'{}')
+                _require(st_wo == 200, f'pre-kill workorder failed {st_wo}')
+                st_gr, _ = _http_json_request(
+                    'POST', f'http://127.0.0.1:{port1}/v1/tenants/t-kill/agent/grants',
+                    headers=hdrs,
+                    body=json.dumps({
+                        'grant_id': 'g-k1', 'allowed_models': ['gpt-4o-mini'], 'budget_token_limit': 120, 'max_tokens_per_call': 40,
+                    }).encode('utf-8'),
+                )
+                _require(st_gr == 200, f'pre-kill grant failed {st_gr}')
+                st_tn, _ = _http_json_request(
+                    'POST', f'http://127.0.0.1:{port1}/v1/tenants/t-kill/agent/turns',
+                    headers=hdrs,
+                    body=json.dumps({
+                        'grant_id': 'g-k1', 'work_order_id': 'wo-k1', 'model': 'gpt-4o-mini',
+                        'messages': [{'role': 'user', 'content': 'sigkill-durability'}], 'max_tokens': 20,
+                    }).encode('utf-8'),
+                )
+                _require(st_tn == 200, f'pre-kill turn failed {st_tn}')
+
+                p1.kill()
+                kill_rc = p1.wait(timeout=5.0)
+                _require(kill_rc != 0, f'expected non-zero SIGKILL rc got {kill_rc}')
+                _terminate_process_cleanly(p1)
+                p1 = None
+
+                port2 = _pick_free_loopback_port()
+                p2 = subprocess.Popen(
+                    [
+                        sys.executable, '-B', '-m', 'veronica.cli', 'serve-multitenant',
+                        '--data-dir', str(data_dir), '--host', '127.0.0.1', '--port', str(port2),
+                    ],
+                    stdout=subprocess.PIPE,
+                    stderr=subprocess.PIPE,
+                    env=child_env,
+                )
+                _wait_for_ready(port2, p2)
+                st_wos, wos_body = _http_json_request('GET', f'http://127.0.0.1:{port2}/v1/tenants/t-kill/workorders', headers=hdrs)
+                _require(st_wos == 200 and wos_body['work_orders'] == ['wo-k1'], f'post-kill workorders missing {wos_body}')
+                st_grs, grs_body = _http_json_request('GET', f'http://127.0.0.1:{port2}/v1/tenants/t-kill/agent/grants', headers=hdrs)
+                _require(
+                    st_grs == 200 and grs_body['grant_count'] == 1 and grs_body['grants'][0]['used_tokens'] > 0,
+                    f'post-kill grant ledger missing {grs_body}',
+                )
+                sigterm_rc = _terminate_process_cleanly(p2)
+                p2 = None
+                _require(sigterm_rc == 0, f'expected SIGTERM exit 0 got {sigterm_rc}')
+                return 'live-sigkill-recovered,ready-200,state-preserved,sigterm-exit-0'
+            finally:
+                _terminate_process_cleanly(p1)
+                _terminate_process_cleanly(p2)
+
+        checks.append(_run_check('REL-04', 'live_sigkill_process_recovery', _rel04))
+
+        # REL-05: Store integrity tamper fail-closed & tenant blast-radius isolation
+        def _rel05() -> str:
+            data_dir = tmp_root / 'rel05'
+            rt1 = MultiTenantPlatformRuntime(data_dir, modules_root=modules_root, llm_provider=stub_llm)
+            try:
+                rt1.run_work_order('t-bad', 'p-bad', 't-bad', 'wo-bad')
+                rt1.run_work_order('t-good', 'p-good', 't-good', 'wo-good')
+            finally:
+                rt1.close()
+
+            # Corrupt a SQLite store belonging only to t-bad
+            bad_wo_dir = data_dir / 'tenants' / 't-bad' / 'workorders' / 'wo-bad'
+            sqlite_files = sorted(bad_wo_dir.glob('*.sqlite'))
+            _require(len(sqlite_files) > 0, 'no workorder sqlite files found')
+            sqlite_files[0].write_bytes(b'CORRUPTED_SQLITE_BYTES_REL05')
+
+            rt2 = MultiTenantPlatformRuntime(data_dir, modules_root=modules_root, llm_provider=stub_llm)
+            try:
+                app = MultiTenantAsgiAdapter(rt2)
+                st_bad, _ = _asgi_call_sync(
+                    app, 'GET', '/v1/tenants/t-bad/workorders/wo-bad/observation',
+                    headers=(('X-Veronica-Tenant-Id', 't-bad'), ('X-Veronica-Principal-Id', 'p-bad')),
+                )
+                _require(st_bad == 500, f'expected 500 on corrupted store got {st_bad}')
+                st_good, _ = _asgi_call_sync(
+                    app, 'GET', '/v1/tenants/t-good/workorders/wo-good/observation',
+                    headers=(('X-Veronica-Tenant-Id', 't-good'), ('X-Veronica-Principal-Id', 'p-good')),
+                )
+                _require(st_good == 200, f'expected healthy tenant 200 got {st_good}')
+            finally:
+                rt2.close()
+
+            # Tampering owner metadata must fail closed on cold startup
+            owner_meta = bad_wo_dir / 'workorder_owner.json'
+            owner_doc = json.loads(owner_meta.read_text(encoding='utf-8'))
+            owner_doc['principal_id'] = 'p-hijacked'
+            owner_meta.write_text(json.dumps(owner_doc), encoding='utf-8')
+            startup_blocked = False
+            try:
+                rt3 = MultiTenantPlatformRuntime(data_dir, modules_root=modules_root, llm_provider=stub_llm)
+                rt3.close()
+            except WorkOrderMetadataCorruptedError:
+                startup_blocked = True
+            _require(startup_blocked, 'tampered owner metadata not rejected at startup')
+            return 'corrupt-tenant-500,healthy-tenant-200,tampered-owner-startup-fail-closed'
+
+        checks.append(_run_check('REL-05', 'tamper_fail_closed_and_blast_radius', _rel05))
+
+        # REL-06: GET /ready fail-closed 503 on unreachable PostgreSQL DSN with zero credential leakage
+        def _rel06() -> str:
+            secret_pw = 'VERONICA_REL06_SECRET_PG_PASS_NEVER_LEAK'
+            rt_pg = MultiTenantPlatformRuntime(
+                tmp_root / 'rel06',
+                modules_root=modules_root,
+                llm_provider=stub_llm,
+                agent_postgres_dsn=f'postgresql://veronica_user:{secret_pw}@127.0.0.1:1/veronica_db',
+            )
+            try:
+                app = MultiTenantAsgiAdapter(rt_pg)
+                req = HttpAdapterRequest(method='GET', path='/ready', headers=(), body=b'')
+                resp = app.handle_request(req)
+                raw_text = resp.body.decode('utf-8')
+                _require(resp.status_code == 503, f'expected 503 got {resp.status_code}')
+                _require(secret_pw not in raw_text, 'postgres password leaked in /ready body')
+                _require('veronica_user' not in raw_text, 'postgres user leaked in /ready body')
+                body = json.loads(raw_text)
+                pg_status = body.get('checks', {}).get('postgres')
+                _require(
+                    body.get('status') == 'not_ready'
+                    and pg_status in ('postgres-unreachable', 'postgres-asyncpg-dependency-missing'),
+                    f'unexpected /ready body {body}',
+                )
+                return 'unreachable-postgres-ready-503,zero-dsn-password-leak'
+            finally:
+                rt_pg.close()
+
+        checks.append(_run_check('REL-06', 'readiness_fail_closed_zero_leak', _rel06))
+
+        # REL-07: Unmodified PostgresAgentStoreBundle stale-socket recovery & advisory-lock fail-closed state machine
+        def _rel07() -> str:
+            class _FakeTx:
+                async def __aenter__(self) -> '_FakeTx':
+                    return self
+
+                async def __aexit__(self, exc_type: Any, exc: Any, tb: Any) -> bool:
+                    return False
+
+            class _FakePgConn:
+                def __init__(self, fail_first: bool) -> None:
+                    self.closed = False
+                    self.fail_first = fail_first
+                    self.calls = 0
+
+                def is_closed(self) -> bool:
+                    return self.closed
+
+                def transaction(self) -> _FakeTx:
+                    return _FakeTx()
+
+                async def execute(self, sql: str, *args: Any) -> str:
+                    return 'OK'
+
+                async def fetchval(self, sql: str, *args: Any) -> Any:
+                    self.calls += 1
+                    if self.fail_first and self.calls == 1:
+                        self.closed = True
+                        raise ConnectionResetError('simulated-pg-restart')
+                    if 'pg_try_advisory_lock' in sql or 'pg_advisory_unlock' in sql:
+                        return True
+                    return 'ok'
+
+                async def close(self) -> None:
+                    self.closed = True
+
+            connect_count = 0
+
+            async def _fake_connect(*, dsn: str, timeout: float) -> _FakePgConn:
+                nonlocal connect_count
+                connect_count += 1
+                if connect_count == 1:
+                    raise ConnectionRefusedError('simulated-initial-pg-down')
+                # Attempts 2 & 4 drop once on first query (depth==0 auto-reconnect); 3 & 5 stay healthy
+                return _FakePgConn(fail_first=(connect_count in (2, 4)))
+
+            fake_asyncpg = types.ModuleType('asyncpg')
+            fake_asyncpg.connect = _fake_connect  # type: ignore[attr-defined]
+            had_asyncpg = 'asyncpg' in sys.modules
+            prev_asyncpg = sys.modules.get('asyncpg')
+            sys.modules['asyncpg'] = fake_asyncpg
+            bundle = PostgresAgentStoreBundle(
+                'postgresql://u:REL07_SECRET_PW@127.0.0.1:5432/veronica',
+                't-pg-sim',
+                connect_timeout=2.0,
+            )
+            try:
+                _require('REL07_SECRET_PW' not in repr(bundle), 'password leaked in bundle repr')
+                # 0) Initial connect failure leaves bundle recoverable (not permanently _closed=True)
+                init_failed = False
+                try:
+                    bundle._ensure_connected()
+                except ConnectionRefusedError:
+                    init_failed = True
+                _require(init_failed and not bundle._closed, 'connect failure left bundle closed')
+                # 1) Stale socket on attempt 0 outside lock (depth==0) transparently reconnects via real _ensure_connected()
+                with bundle.tenant_operation_lock():
+                    pass
+                _require(connect_count == 3, f'expected 3 connects on lock recovery got {connect_count}')
+                # 2) Idempotent read outside lock transparently reconnects on stale socket
+                bundle._drop_connection()
+                val = bundle._run_db_op(lambda c: c.fetchval('SELECT 1'), idempotent_read=True)
+                _require(val == 'ok' and connect_count == 5, f'expected read recovery got {val}/{connect_count}')
+                # 3) Connection drop while holding advisory lock (depth > 0) hits real PostgresAgentStoreBundle._ensure_connected() fail-closed
+                lock_lost_caught = False
+                with bundle.tenant_operation_lock():
+                    bundle._conn.closed = True
+                    try:
+                        bundle._run_db_op(lambda c: c.fetchval('SELECT 1'), idempotent_read=True)
+                    except ConnectionError as exc:
+                        if str(exc) == 'postgres-advisory-lock-connection-lost':
+                            lock_lost_caught = True
+                _require(lock_lost_caught, 'depth>0 connection loss did not fail closed')
+                # 4) Timeout & non-network OSError are NOT misclassified as stale
+                _require(not _is_stale_connection_error(TimeoutError('t'), None), 'timeout misclassified as stale')
+                _require(not _is_stale_connection_error(PermissionError('p'), None), 'permission error misclassified as stale')
+                return 'depth0-auto-reconnect,depth1-lock-loss-fail-closed,error-classification-strict,repr-redacted'
+            finally:
+                bundle.close()
+                if had_asyncpg:
+                    sys.modules['asyncpg'] = prev_asyncpg  # type: ignore[assignment]
+                else:
+                    sys.modules.pop('asyncpg', None)
+
+        checks.append(_run_check('REL-07', 'postgres_failover_and_lock_fencing_state_machine', _rel07))
+
+        # REL-08: Repeated audit snapshot determinism & offline tamper-evident verification
+        def _rel08() -> str:
+            rt = MultiTenantPlatformRuntime(tmp_root / 'rel08', modules_root=modules_root, llm_provider=stub_llm)
+            try:
+                rt.admit_module('t-aud', 'p-aud', 't-aud', 'echo_governed_module')
+                rt.invoke_module('t-aud', 'p-aud', 't-aud', 'echo_governed_module', {'message': 'rel08'})
+                rt.issue_agent_grant(
+                    't-aud', 'p-aud', 't-aud',
+                    {'grant_id': 'g-aud', 'allowed_models': ['gpt-4o-mini'], 'budget_token_limit': 100, 'max_tokens_per_call': 30},
+                )
+                rt.execute_agent_turn(
+                    't-aud', 'p-aud', 't-aud',
+                    {
+                        'grant_id': 'g-aud', 'work_order_id': 'wo-aud', 'model': 'gpt-4o-mini',
+                        'messages': [{'role': 'user', 'content': 'audit-det'}], 'max_tokens': 20,
+                    },
+                )
+                ag1 = rt.get_agent_audit_snapshot('t-aud', 'p-aud', 't-aud')
+                ag2 = rt.get_agent_audit_snapshot('t-aud', 'p-aud', 't-aud')
+                _require(ag1['agent_audit_snapshot_digest'] == ag2['agent_audit_snapshot_digest'], 'agent audit snapshot non-deterministic')
+                _require(verify_agent_audit_snapshot(ag1)['verified'] is True, 'agent audit snapshot failed verify')
+
+                md1 = rt.get_module_audit_snapshot('t-aud', 'p-aud', 't-aud')
+                md2 = rt.get_module_audit_snapshot('t-aud', 'p-aud', 't-aud')
+                _require(md1['module_audit_snapshot_digest'] == md2['module_audit_snapshot_digest'], 'module audit snapshot non-deterministic')
+                _require(verify_module_audit_snapshot(md1)['verified'] is True, 'module audit snapshot failed verify')
+                return 'agent-audit-deterministic-verified,module-audit-deterministic-verified'
+            finally:
+                rt.close()
+
+        checks.append(_run_check('REL-08', 'audit_snapshot_determinism_and_integrity', _rel08))
+
+    return _build_evidence_bundle('ReliabilityGate', kernel_digest, checks)

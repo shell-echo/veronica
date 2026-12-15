@@ -415,7 +415,19 @@ class TestGoSecondLanguageKernelWitness(unittest.TestCase):
             self.assertFalse(frd_parsed['public_activation_created'])
             self.assertFalse(frd_parsed['production_approved'])
 
-            # Negative: tampered dossier digest rejected
+            # Negative: tampered outer dossier digest rejected
+            frd_tamper = copy.deepcopy(dossier)
+            frd_tamper['freeze_readiness_dossier_digest'] = forged_sha
+            frd_tamper_path = tmp / 'freeze_readiness_dossier_tamper.json'
+            frd_tamper_path.write_text(json.dumps(frd_tamper, indent=2, sort_keys=True, ensure_ascii=False), encoding='utf-8')
+            frd_tamper_res = subprocess.run(
+                [str(bin_path), 'verify-freeze-readiness-dossier', str(frd_tamper_path)],
+                capture_output=True, text=True, check=False,
+            )
+            self.assertNotEqual(frd_tamper_res.returncode, 0)
+            self.assertIn('freeze-dossier-digest-tampered', frd_tamper_res.stderr)
+
+            # Negative: tampered matrix formal_gate_status rejected
             frd_bad = copy.deepcopy(dossier)
             frd_bad['eight_predecessor_gates_matrix'][0]['formal_gate_status'] = 'passed'
             frd_bad_path = tmp / 'freeze_readiness_dossier_bad.json'

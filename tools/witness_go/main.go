@@ -26,6 +26,7 @@ import (
 	"errors"
 	"fmt"
 	"io"
+	"math"
 	"os"
 	"regexp"
 	"sort"
@@ -36,21 +37,21 @@ import (
 )
 
 const (
-	formatAgentAudit        = "veronica-governed-agent-audit-snapshot-v1"
-	formatModuleAudit       = "veronica-ap00-module-audit-snapshot-v1"
-	formatWorkOrderAudit    = "veronica-ap00-workorder-audit-snapshot-v1"
-	formatGateSubmission    = "veronica-c7-and-lock-gate-submission-v1"
-	formatHandoffPacket     = "veronica-handoff-packet-v1"
-	formatA3ContainerStack  = "veronica-ap00-a3-container-stack-v1"
-	formatC7BlockerDossier  = "veronica-c7-blocker-closure-dossier-v1"
-	formatKernelBaseline      = "veronica-r36-kernel-baseline-revision-v1"
+	formatAgentAudit             = "veronica-governed-agent-audit-snapshot-v1"
+	formatModuleAudit            = "veronica-ap00-module-audit-snapshot-v1"
+	formatWorkOrderAudit         = "veronica-ap00-workorder-audit-snapshot-v1"
+	formatGateSubmission         = "veronica-c7-and-lock-gate-submission-v1"
+	formatHandoffPacket          = "veronica-handoff-packet-v1"
+	formatA3ContainerStack       = "veronica-ap00-a3-container-stack-v1"
+	formatC7BlockerDossier       = "veronica-c7-blocker-closure-dossier-v1"
+	formatKernelBaseline         = "veronica-r36-kernel-baseline-revision-v1"
 	formatKernelFreezeChain      = "veronica-r36-kernel-freeze-chain-v1"
 	formatGateEvidence           = "veronica-r36-gate-evidence-v1"
 	formatFreezeReadinessDossier = "veronica-r36-freeze-readiness-dossier-v1"
-	gateEvidenceSubjectBranch = "KernelBaselineRevision"
-	targetEnvScopeA2          = "option-a2-readonly-container-linux-arm64-amd64"
-	maxWitnessFileBytes       = 16 * 1024 * 1024
-	maxWitnessJSONDepth       = 64
+	gateEvidenceSubjectBranch    = "KernelBaselineRevision"
+	targetEnvScopeA2             = "option-a2-readonly-container-linux-arm64-amd64"
+	maxWitnessFileBytes          = 16 * 1024 * 1024
+	maxWitnessJSONDepth          = 64
 )
 
 var (
@@ -1751,6 +1752,9 @@ func verifyFreezeReadinessDossier(doc map[string]any) (map[string]any, error) {
 		formalPassed, okFormal := summary["formal_gate_passed"].(bool)
 		if !okFormal || formalPassed {
 			return nil, fmt.Errorf("freeze-dossier-summary-formal-gate:%s", gateName)
+		}
+		if cnt > math.MaxInt64-calcTotal {
+			return nil, errors.New("freeze-dossier-total-checks-overflow")
 		}
 		calcTotal += cnt
 		calcPassed += pcnt

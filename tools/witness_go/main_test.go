@@ -1313,7 +1313,18 @@ func TestVerifyFreezeReadinessDossierPositiveAndNegative(t *testing.T) {
 		t.Fatalf("expected dishonest maturity rejection, got: %v", err)
 	}
 
-	// CLI roundtrip + duplicate key rejection
+	// Negative: int64 wraparound overflow in aggregated candidate checks rejected fail-closed
+	badOverflow := makeDossierBody()
+	secOv := badOverflow["candidate_gate_evidences"].(map[string]any)["SecurityGate"].(map[string]any)
+	secOv["check_count"] = json.Number("9223372036854775807")
+	secOv["passed_count"] = json.Number("9223372036854775807")
+	badOverflow["total_candidate_checks"] = json.Number("-9223372036854775793")
+	badOverflow["passed_candidate_checks"] = json.Number("-9223372036854775793")
+	if _, err := verifyFreezeReadinessDossier(seal(badOverflow)); err == nil || !strings.Contains(err.Error(), "freeze-dossier-total-checks-overflow") {
+		t.Fatalf("expected int64 overflow rejection, got: %v", err)
+	}
+
+	// CLI roundtrip, --expected-gate rejection (exit 2), and duplicate key rejection
 	dir := t.TempDir()
 	var buf bytes.Buffer
 	if err := writeCanonicalJSON(&buf, good); err != nil {
@@ -1326,6 +1337,11 @@ func TestVerifyFreezeReadinessDossierPositiveAndNegative(t *testing.T) {
 	var out, errBuf bytes.Buffer
 	if rc := runCLI([]string{"verify-freeze-readiness-dossier", goodPath}, &out, &errBuf); rc != 0 {
 		t.Fatalf("expected CLI exit 0, rc=%d stderr=%q", rc, errBuf.String())
+	}
+	out.Reset()
+	errBuf.Reset()
+	if rc := runCLI([]string{"verify-freeze-readiness-dossier", "--expected-gate", "SecurityGate", goodPath}, &out, &errBuf); rc != 2 {
+		t.Fatalf("expected CLI exit 2 for --expected-gate on dossier command, rc=%d stderr=%q", rc, errBuf.String())
 	}
 	dupPath := filepath.Join(dir, "dup_dossier.json")
 	if err := os.WriteFile(dupPath, []byte(`{"formal_kernel_freeze_passed":true,`+buf.String()[1:]), 0o600); err != nil {

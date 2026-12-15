@@ -110,12 +110,94 @@ def _validate_a2_docker_report(report: object) -> dict:
     return dict(normalized, a2_docker_report_digest=_canonical_digest(normalized))
 
 
+_A3_CONTAINER_LIVE_KEYS = frozenset((
+    'format',
+    'blueprint_revision',
+    'mode',
+    'verified',
+    'contracts_verified',
+    'lock_package_count',
+    'postgres_backend_verified',
+    'ed25519_auth_verified',
+    'unsigned_rejected_401',
+    'cross_tenant_rejected_403',
+    'read_only_rootfs_verified',
+    'sigkill_cold_recovery_verified',
+    'agent_audit_snapshot_digest',
+    'contract_digests',
+    'maturity',
+))
+_A3_CONTRACT_DIGEST_KEYS = frozenset((
+    'compose_a3_sha256',
+    'dockerfile_a3_sha256',
+    'dockerignore_a3_sha256',
+    'requirements_a3_lock_sha256',
+    'runtime_lock_summary_digest',
+))
+_A3_MATURITY_KEYS = frozenset((
+    'formal_contract_gate_passed',
+    'application_dependency_lock_passed',
+    'platform_integration_gate_passed',
+    'deployment_qualified',
+    'production_approved',
+    'original_parents_open',
+    'r36_49_formal_status',
+))
+
+
+def _validate_a3_container_report(report: object) -> dict:
+    _require(type(report) is dict, 'submission-a3-container-shape')
+    declared = report.get('a3_container_stack_digest')
+    _require(type(declared) is str and _SHA256_RE.fullmatch(declared) is not None, 'submission-a3-container-digest-format')
+    body = {k: v for k, v in report.items() if k != 'a3_container_stack_digest'}
+    _require(set(body.keys()) == _A3_CONTAINER_LIVE_KEYS, 'submission-a3-container-shape')
+    _require(body['format'] == 'veronica-ap00-a3-container-stack-v1', 'submission-a3-container-format')
+    _require(body['blueprint_revision'] == 'veronica-blueprint-kernel-v1-revision-0036', 'submission-a3-container-blueprint')
+    _require(body['mode'] == 'live_a3_container_stack', 'submission-a3-container-mode')
+    _require(type(body['lock_package_count']) is int and body['lock_package_count'] == 14, 'submission-a3-container-lock-count')
+    for flag in (
+        'verified',
+        'contracts_verified',
+        'postgres_backend_verified',
+        'ed25519_auth_verified',
+        'unsigned_rejected_401',
+        'cross_tenant_rejected_403',
+        'read_only_rootfs_verified',
+        'sigkill_cold_recovery_verified',
+    ):
+        _require(body[flag] is True, f'submission-a3-container-flag:{flag}')
+    _require(
+        type(body['agent_audit_snapshot_digest']) is str
+        and _SHA256_RE.fullmatch(body['agent_audit_snapshot_digest']) is not None,
+        'submission-a3-container-agent-audit-digest',
+    )
+    cd = body['contract_digests']
+    _require(type(cd) is dict and set(cd.keys()) == _A3_CONTRACT_DIGEST_KEYS, 'submission-a3-container-contract-digests')
+    for k in _A3_CONTRACT_DIGEST_KEYS:
+        _require(type(cd[k]) is str and _SHA256_RE.fullmatch(cd[k]) is not None, f'submission-a3-container-contract-digest:{k}')
+    mat = body['maturity']
+    _require(type(mat) is dict and set(mat.keys()) == _A3_MATURITY_KEYS, 'submission-a3-container-maturity')
+    for flag in (
+        'formal_contract_gate_passed',
+        'application_dependency_lock_passed',
+        'platform_integration_gate_passed',
+        'deployment_qualified',
+        'production_approved',
+    ):
+        _require(mat[flag] is False, 'submission-a3-container-maturity')
+    _require(type(mat['original_parents_open']) is int and mat['original_parents_open'] == 8600, 'submission-a3-container-maturity')
+    _require(mat['r36_49_formal_status'] == 'not_executed', 'submission-a3-container-maturity')
+    _require(_canonical_digest(body) == declared, 'submission-bundle-a3-container-digest-tampered')
+    return dict(body, a3_container_stack_digest=declared)
+
+
 def build_gate_submission_bundle(
     repo_root: Path,
     *,
     runtime_lock_path: Optional[Path] = None,
     handoff_packet: Optional[dict] = None,
     a2_docker_report: Optional[dict] = None,
+    a3_container_report: Optional[dict] = None,
 ) -> dict:
     """Build a tamper-evident C7 & ApplicationDependencyLockGate independent review submission bundle."""
     root = Path(repo_root).resolve(strict=True)
@@ -143,6 +225,18 @@ def build_gate_submission_bundle(
         }
 
     bound_a2_docker = _validate_a2_docker_report(a2_docker_report) if a2_docker_report is not None else None
+    bound_a3_container = _validate_a3_container_report(a3_container_report) if a3_container_report is not None else None
+
+    adl_checklist = {
+        'status': 'pending_independent_signoff',
+        'application_dependency_lock_passed': False,
+        'stack_option': runtime_lock_summary['stack_option'],
+        'target_platforms': runtime_lock_summary['target_platforms'],
+        'total_package_count': runtime_lock_summary['total_package_count'],
+        'external_a2_docker_attached': bound_a2_docker is not None,
+    }
+    if bound_a3_container is not None:
+        adl_checklist['external_a3_container_attached'] = True
 
     signoff_checklist = {
         'c7_contract_artifact_gate': {
@@ -152,14 +246,7 @@ def build_gate_submission_bundle(
             'explicit_blockers': list(_EXPECTED_C7_BLOCKERS),
             'external_handoff_attached': bound_handoff is not None,
         },
-        'application_dependency_lock_gate': {
-            'status': 'pending_independent_signoff',
-            'application_dependency_lock_passed': False,
-            'stack_option': runtime_lock_summary['stack_option'],
-            'target_platforms': runtime_lock_summary['target_platforms'],
-            'total_package_count': runtime_lock_summary['total_package_count'],
-            'external_a2_docker_attached': bound_a2_docker is not None,
-        },
+        'application_dependency_lock_gate': adl_checklist,
     }
 
     body = {
@@ -189,6 +276,8 @@ def build_gate_submission_bundle(
         'signoff_checklist': signoff_checklist,
         'maturity': _honest_maturity(),
     }
+    if bound_a3_container is not None:
+        body['external_a3_container_evidence'] = bound_a3_container
     return dict(body, submission_bundle_digest=_canonical_digest(body))
 
 
@@ -201,7 +290,9 @@ def verify_gate_submission_bundle(bundle: dict) -> dict:
         'submission-bundle-digest-format',
     )
     body = {k: v for k, v in bundle.items() if k != 'submission_bundle_digest'}
-    _require(set(body.keys()) == _SUBMISSION_BODY_KEYS, 'submission-bundle-keys')
+    a3_attached = 'external_a3_container_evidence' in body
+    expected_keys = _SUBMISSION_BODY_KEYS | ({'external_a3_container_evidence'} if a3_attached else set())
+    _require(set(body.keys()) == expected_keys, 'submission-bundle-keys')
     _require(body['format'] == GATE_SUBMISSION_FORMAT, 'submission-bundle-format')
     _require(type(body['blueprint_revision']) is str and bool(body['blueprint_revision']), 'submission-bundle-blueprint')
     for dig_key in ('blueprint_digest', 'manifest_digest'):
@@ -245,6 +336,10 @@ def verify_gate_submission_bundle(bundle: dict) -> dict:
         rechecked = _validate_a2_docker_report(raw_a2)
         _require(declared_a2_dig == rechecked['a2_docker_report_digest'], 'submission-bundle-a2-docker-digest-tampered')
 
+    a3_doc = body.get('external_a3_container_evidence') if a3_attached else None
+    if a3_attached:
+        _validate_a3_container_report(a3_doc)
+
     checklist = body['signoff_checklist']
     _require(type(checklist) is dict and set(checklist.keys()) == {'c7_contract_artifact_gate', 'application_dependency_lock_gate'}, 'submission-bundle-checklist-keys')
     c7 = checklist['c7_contract_artifact_gate']
@@ -258,11 +353,20 @@ def verify_gate_submission_bundle(bundle: dict) -> dict:
         and c7.get('external_handoff_attached') is (handoff is not None),
         'submission-bundle-c7-checklist-violation',
     )
+    adl_a3_ok = (
+        type(adl) is dict
+        and (
+            adl.get('external_a3_container_attached') is True
+            if a3_attached
+            else 'external_a3_container_attached' not in adl
+        )
+    )
     _require(
         type(adl) is dict
         and adl.get('status') == 'pending_independent_signoff'
         and adl.get('application_dependency_lock_passed') is False
-        and adl.get('external_a2_docker_attached') is (a2_doc is not None),
+        and adl.get('external_a2_docker_attached') is (a2_doc is not None)
+        and adl_a3_ok,
         'submission-bundle-adl-checklist-violation',
     )
 
@@ -278,7 +382,7 @@ def verify_gate_submission_bundle(bundle: dict) -> dict:
     expected_digest = _canonical_digest(body)
     _require(declared_digest == expected_digest, 'submission-bundle-digest-tampered')
 
-    return {
+    res = {
         'verified': True,
         'submission_bundle_digest': declared_digest,
         'manifest_digest': body['manifest_digest'],
@@ -286,3 +390,6 @@ def verify_gate_submission_bundle(bundle: dict) -> dict:
         'external_a2_docker_attached': a2_doc is not None,
         'maturity': actual_maturity,
     }
+    if a3_attached:
+        res['external_a3_container_attached'] = True
+    return res

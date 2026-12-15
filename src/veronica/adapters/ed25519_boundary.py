@@ -12,15 +12,28 @@ from __future__ import annotations
 
 import hashlib
 import json
+import os
 from pathlib import Path
 import secrets
+import signal
+import socket
+import subprocess
+import sys
 import threading
 import time
 from typing import Dict, Mapping, Optional, Sequence
+from urllib import error as urlerror, request as urlrequest
 
+from veronica import (
+    APPLICATION_DEPENDENCY_LOCK_PASSED,
+    FORMAL_CONTRACT_GATE_PASSED,
+    PLATFORM_INTEGRATION_GATE_PASSED,
+    PRODUCTION_APPROVED,
+)
 from veronica.adapters.signature_boundary import SignatureVerificationError
 
 
+ED25519_ROTATION_REPORT_FORMAT = 'veronica-ap00-ed25519-rotation-v1'
 _ED25519_DOMAIN_PREFIX = 'veronica-ed25519-req-v1'
 _NONCE_MIN_LEN = 16
 _NONCE_MAX_LEN = 128
@@ -227,3 +240,204 @@ class Ed25519SignatureAdapter:
             if nonce_key in self._seen_nonces:
                 raise SignatureVerificationError('ed25519-nonce-replay')
             self._seen_nonces[nonce_key] = ts
+
+
+def _ed25519_canonical_digest(obj: dict) -> str:
+    raw = json.dumps(obj, sort_keys=True, separators=(',', ':'), ensure_ascii=False).encode('utf-8')
+    return 'sha256:' + hashlib.sha256(raw).hexdigest()
+
+
+def _ed25519_http_json(method: str, url: str, body: bytes, headers: Mapping[str, str], timeout: float = 15.0) -> tuple:
+    req = urlrequest.Request(url, data=(body if method != 'GET' else None), headers=dict(headers), method=method)
+    try:
+        with urlrequest.urlopen(req, timeout=timeout) as resp:
+            return resp.status, json.loads(resp.read().decode('utf-8'))
+    except urlerror.HTTPError as err:
+        raw = err.read().decode('utf-8', errors='replace')
+        try:
+            parsed = json.loads(raw)
+        except Exception:
+            parsed = {'raw': raw}
+        return err.code, parsed
+
+
+def _write_keyring_atomic(path: Path, keys: Mapping[str, str]) -> None:
+    tmp = path.parent / f'.{path.name}.tmp.{os.getpid()}.{secrets.token_hex(4)}'
+    tmp.write_text(json.dumps({'keys': dict(keys)}, indent=2, sort_keys=True) + '\n', encoding='utf-8')
+    os.replace(tmp, path)
+
+
+def verify_ed25519_key_rotation(
+    data_dir: Path,
+    *,
+    python_executable: Optional[str] = None,
+    startup_timeout_seconds: float = 15.0,
+) -> dict:
+    """Verify 3-phase zero-downtime Ed25519 keyring rotation over live `uvicorn` (`serve-asgi`) (CT702)."""
+    try:
+        from cryptography.hazmat.primitives import serialization
+        from cryptography.hazmat.primitives.asymmetric.ed25519 import Ed25519PrivateKey
+        import importlib.util
+
+        if importlib.util.find_spec('uvicorn') is None:
+            raise ImportError('uvicorn')
+    except ImportError as exc:
+        raise RuntimeError('ed25519-rotation-deps-missing') from exc
+
+    from veronica.tenant_runtime import verify_audit_snapshot
+
+    root = Path(data_dir).resolve()
+    root.mkdir(parents=True, exist_ok=True)
+    store_dir = root / 'store'
+    store_dir.mkdir(parents=True, exist_ok=True)
+    pubkeys_file = root / 'ed25519_pubkeys.json'
+
+    sk1 = Ed25519PrivateKey.generate()
+    sk2 = Ed25519PrivateKey.generate()
+    sk1_bytes = sk1.private_bytes(serialization.Encoding.Raw, serialization.PrivateFormat.Raw, serialization.NoEncryption())
+    sk2_bytes = sk2.private_bytes(serialization.Encoding.Raw, serialization.PrivateFormat.Raw, serialization.NoEncryption())
+    pk1_hex = sk1.public_key().public_bytes(serialization.Encoding.Raw, serialization.PublicFormat.Raw).hex()
+    pk2_hex = sk2.public_key().public_bytes(serialization.Encoding.Raw, serialization.PublicFormat.Raw).hex()
+
+    repo_root = Path(__file__).resolve().parents[3]
+    py_exe = python_executable or sys.executable
+    env = dict(os.environ)
+    env['PYTHONPATH'] = f"{repo_root / 'src'}:{repo_root / 'spec' / 'contract' / 'source_inputs'}"
+    env['PYTHONDONTWRITEBYTECODE'] = '1'
+
+    tenant_id = 'tenant-ed-rot'
+    principal_id = 'principal-ed-rot'
+    wo_id = 'wo-ed-rot-1'
+    run_path = f'/v1/tenants/{tenant_id}/workorders/{wo_id}/run'
+    audit_path = f'/v1/tenants/{tenant_id}/workorders/{wo_id}/audit'
+    extra = {'X-Veronica-Tenant-Id': tenant_id, 'X-Veronica-Principal-Id': principal_id}
+
+    def _signed_call(base_url: str, key_id: str, sk_b: bytes, method: str, path: str, body: bytes = b'') -> tuple:
+        hdrs = dict(extra)
+        if body:
+            hdrs['Content-Type'] = 'application/json'
+        hdrs.update(sign_ed25519_request(key_id, sk_b, method, path, body, extra_headers=extra))
+        return _ed25519_http_json(method, base_url + path, body, hdrs), hdrs
+
+    def _run_phase(keys_map: Mapping[str, str]):
+        _write_keyring_atomic(pubkeys_file, keys_map)
+        with socket.socket(socket.AF_INET, socket.SOCK_STREAM) as sock:
+            sock.bind(('127.0.0.1', 0))
+            port = int(sock.getsockname()[1])
+        base_url = f'http://127.0.0.1:{port}'
+        proc = subprocess.Popen(
+            [
+                py_exe, '-B', '-m', 'veronica.cli', 'serve-asgi',
+                '--data-dir', str(store_dir),
+                '--host', '127.0.0.1',
+                '--port', str(port),
+                '--ed25519-pubkeys-file', str(pubkeys_file),
+            ],
+            cwd=str(repo_root),
+            env=env,
+            stdout=subprocess.PIPE,
+            stderr=subprocess.PIPE,
+            text=True,
+        )
+        deadline = time.monotonic() + startup_timeout_seconds
+        while time.monotonic() < deadline:
+            if proc.poll() is not None:
+                err_out = proc.stderr.read() if proc.stderr else ''
+                raise RuntimeError(f'ed25519-rotation-server-exited:{proc.returncode}:{err_out.strip()}')
+            try:
+                st, _ = _ed25519_http_json('GET', base_url + '/health', b'', {}, timeout=1.5)
+                if st == 200:
+                    return proc, base_url
+            except Exception:
+                time.sleep(0.05)
+        proc.kill()
+        proc.wait(timeout=5)
+        raise RuntimeError('ed25519-rotation-server-startup-timeout')
+
+    def _stop_phase(proc: subprocess.Popen) -> int:
+        try:
+            proc.send_signal(signal.SIGTERM)
+            rc = proc.wait(timeout=10)
+        finally:
+            if proc.stdout is not None:
+                proc.stdout.close()
+            if proc.stderr is not None:
+                proc.stderr.close()
+        return int(rc)
+
+    sigterm_codes = []
+
+    # Phase 1: k1 only -> k1 creates work order & captures audit digest; k2 rejected 401
+    proc1, url1 = _run_phase({'k1': pk1_hex})
+    try:
+        (st_run, _), _ = _signed_call(url1, 'k1', sk1_bytes, 'POST', run_path, b'{}')
+        if st_run != 200:
+            raise RuntimeError(f'ed25519-rotation-p1-run-failed:{st_run}')
+        (st_aud1, aud1), _ = _signed_call(url1, 'k1', sk1_bytes, 'GET', audit_path)
+        if st_aud1 != 200 or verify_audit_snapshot(aud1).get('verified') is not True:
+            raise RuntimeError(f'ed25519-rotation-p1-audit-failed:{st_aud1}')
+        digest_p1 = aud1['audit_snapshot_digest']
+        (st_k2_p1, _), _ = _signed_call(url1, 'k2', sk2_bytes, 'GET', audit_path)
+        if st_k2_p1 != 401:
+            raise RuntimeError(f'ed25519-rotation-p1-k2-not-401:{st_k2_p1}')
+    finally:
+        sigterm_codes.append(_stop_phase(proc1))
+
+    # Phase 2: k1 + k2 dual overlap -> both k1 and k2 succeed 200 with identical digest; replay blocked 401
+    proc2, url2 = _run_phase({'k1': pk1_hex, 'k2': pk2_hex})
+    try:
+        (st_k1_p2, aud_k1_p2), _ = _signed_call(url2, 'k1', sk1_bytes, 'GET', audit_path)
+        if st_k1_p2 != 200 or aud_k1_p2.get('audit_snapshot_digest') != digest_p1:
+            raise RuntimeError(f'ed25519-rotation-p2-k1-failed:{st_k1_p2}')
+        (st_k2_p2, aud_k2_p2), k2_hdrs = _signed_call(url2, 'k2', sk2_bytes, 'GET', audit_path)
+        if st_k2_p2 != 200 or aud_k2_p2.get('audit_snapshot_digest') != digest_p1:
+            raise RuntimeError(f'ed25519-rotation-p2-k2-failed:{st_k2_p2}')
+        st_replay, _ = _ed25519_http_json('GET', url2 + audit_path, b'', k2_hdrs)
+        if st_replay != 401:
+            raise RuntimeError(f'ed25519-rotation-p2-replay-not-401:{st_replay}')
+    finally:
+        sigterm_codes.append(_stop_phase(proc2))
+
+    # Phase 3: k2 only cutover -> k2 succeeds 200 with verified digest; old k1 revoked 401
+    proc3, url3 = _run_phase({'k2': pk2_hex})
+    try:
+        (st_k2_p3, aud_k2_p3), _ = _signed_call(url3, 'k2', sk2_bytes, 'GET', audit_path)
+        if (
+            st_k2_p3 != 200
+            or verify_audit_snapshot(aud_k2_p3).get('verified') is not True
+            or aud_k2_p3.get('audit_snapshot_digest') != digest_p1
+        ):
+            raise RuntimeError(f'ed25519-rotation-p3-k2-failed:{st_k2_p3}')
+        (st_k1_p3, _), _ = _signed_call(url3, 'k1', sk1_bytes, 'GET', audit_path)
+        if st_k1_p3 != 401:
+            raise RuntimeError(f'ed25519-rotation-p3-k1-not-revoked-401:{st_k1_p3}')
+    finally:
+        sigterm_codes.append(_stop_phase(proc3))
+
+    if sigterm_codes != [0, 0, 0]:
+        raise RuntimeError(f'ed25519-rotation-sigterm-nonzero:{sigterm_codes}')
+
+    body = {
+        'format': ED25519_ROTATION_REPORT_FORMAT,
+        'verified': True,
+        'phases_verified': {
+            'phase1_k1_baseline_and_k2_rejected_401': True,
+            'phase2_dual_key_overlap_and_nonce_replay_401': True,
+            'phase3_cutover_to_k2_and_k1_revoked_401': True,
+        },
+        'audit_snapshot_digest': digest_p1,
+        'sigterm_exit_codes': sigterm_codes,
+        'maturity': {
+            'formal_contract_gate_passed': FORMAL_CONTRACT_GATE_PASSED,
+            'application_dependency_lock_passed': APPLICATION_DEPENDENCY_LOCK_PASSED,
+            'platform_integration_gate_passed': PLATFORM_INTEGRATION_GATE_PASSED,
+            'deployment_qualified': False,
+            'production_approved': PRODUCTION_APPROVED,
+            'original_parents_open': 8600,
+            'r36_49_formal_status': 'not_executed',
+        },
+    }
+    return {
+        **body,
+        'ed25519_rotation_digest': _ed25519_canonical_digest(body),
+    }

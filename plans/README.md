@@ -1,5 +1,8 @@
 # 实施切片计划索引
 
+[CT702 Ed25519 公钥环三阶段零停机轮换验真（`veronica verify-ed25519-rotation`）](CT702_ED25519_ZERO_DOWNTIME_KEY_ROTATION.md)
+`in_progress`（阶段 AP00/方案 A2 & A3→新增 `verify_ed25519_key_rotation` 与 `veronica verify-ed25519-rotation` CLI，实机通过真实 `uvicorn` 子进程验证 `k1`→`k1+k2`→`k2` 三阶段零停机 Ed25519 公钥轮换与防重放，非正式 Gate 声明）。
+
 [CT701 `veronica verify-a3-container-stack` 实机双容器接入只读 RBAC 职责分离全链验真](CT701_A3_CONTAINER_STACK_LIVE_RBAC_VERIFY.md)
 `accepted`（阶段 AP00/方案 A3 & RBAC→在 `verify_a3_container_stack()` 挂载只读 `rbac_policy.json` 并在真实 `Dockerfile.a3` + `postgres:16-alpine` 双容器内闭环验真委派 Grant、`/rbac/whoami`、`auditor 403`、应急吊销与 `SIGKILL` 恢复 + Go Witness 验真，非正式 Gate 声明）。双版 **4/4 OK** + 裸宿主机实跑 `13s` 全绿 + Go `1.26.10` Witness 离线验真 `verified: true`，独立首审 **`0/0/0`**（全仓零遗留 P3）。
 

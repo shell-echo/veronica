@@ -32,7 +32,7 @@
 
 ## 4. 状态 / 阶段
 
-- 当前状态：`in_progress`
+- 当前状态：`accepted`
 - 所属阶段：AP00 / r36 8-Gate 正式审签准备总包（CT728–CT730 第 3 片收官总封板，非正式 Gate 签发声明）
 
 ## 5. 验证计划
@@ -49,4 +49,18 @@
 
 ## 7. 偏差与剩余风险
 
-- 待全仓封板与独立审查完成后登记。
+- **偏差**：无（所有修改严格落入白名单 6 个文件；未修改 `spec/contract/source_inputs/`、`pyproject.toml`、`tools/witness_go/go.mod`、`src/` 或 8 项诚实成熟度标志；`R36_8GATE_KERNEL_FREEZE_SIGNOFF_PACKET.md` 零 Git Commit SHA，无 `.git` 完全自包含）。
+- **验证与全仓封板结论**：
+  - CI YAML 语法合法；本地链接 100% 有效（`docs/DEPLOYMENT_PROTOTYPE.md` **20/20**、`R36_8GATE_KERNEL_FREEZE_SIGNOFF_PACKET.md` **15/15**、本计划 **3/3**）。
+  - 双版 Python（Apple CPython `3.9.6` & `mise` Python `3.13.16`，`-B -W default`）：5 套核心 **19/19 OK** + 全 27 套集成与 Go 跨语言 **114/114 OK**。
+  - 隔离 Option A2 虚拟环境（`tools/runtime/.venv/bin/python`）：**12/12 OK**。
+  - 全部 6 项 CLI 跨版本（`3.9.6` == `3.13.16`）逐字节同摘要，且与 `R36_8GATE_KERNEL_FREEZE_SIGNOFF_PACKET.md` 锁定摘要 11/11 逐字匹配：
+    - `verify-security-gate`：`sha256:406c3d6da1e32d9f1529625090490d4b626496b0619c6a1bfd138db1c166a906`
+    - `verify-reliability-gate`：`sha256:4616fe63bffe921ac098f9e5d959e8ec0fffd023a479c3fcdb6aefed3b1d2ac6`
+    - `verify-compatibility-gate`：`sha256:abf50fde98a005252a85b10f623b76b43f25ee96f80eb6c0a7dbc117bda0cd16`
+    - `build-freeze-readiness-dossier`：`sha256:4b964df92a5cd0c4e400b8adf260cb0899bce76a9e6d3e9ecb2c0712dfa06f21`（`26/26`）
+    - `verify-reproducible`：`485` 文件，`sha256:06718506e33dd7e2529ff207ad51c59456ffa685efc7529a603bf3a797051af2`（`isolated_has_git: false`）
+    - `verify-kernel-freeze-chain --as-of-utc 2026-12-15T12:00:00Z`：`sha256:0cdaa2157daa200f83e85077a9524100afaad2b7a453bdfc665f701a049ff4a4`
+  - Go `1.26.10` Witness：`gofmt` 零差异、`go vet` 零警告、单元测试 **10/10 PASS**，实机离线验真实时 `freeze_readiness_dossier.json` 返回 `verified: true, witness_language: "go"`。
+  - 独立只读审查首轮提出 `P2=1, P3=3`（明确 `ExtensionFreezeGate` 即使在 `public_extension_targets: []` 下仍须外部显式 `applicability: "required"` 签发、4.2 补齐 `OUT_DIR` 默认初始化、同步 §15 与 CI 步骤标题），全部关闭后复审确认 **`P1=0, P2=0, P3=0`**，全仓零遗留 P3。
+- **剩余风险与诚实边界**：操作总包与双语言验真严格保留全部 8 项诚实成熟度标志与 `formal_kernel_freeze_passed: false`、`public_activation_created: false`、`production_approved: false`；正式 8-Gate 签发、Kernel Freeze 决定与生产批准必须由仓库所有者及独立目标环境审签方外部执行。

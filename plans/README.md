@@ -1,7 +1,7 @@
 # 实施切片计划索引
 
 [CT730 r36 8-Gate 正式审签操作总包归档、CI/文档同步与 CT728–CT730 全仓总封板](CT730_R36_8GATE_SIGNOFF_PACKET_AND_FINAL_SEAL.md)
-`in_progress`（阶段 AP00/r36 8-Gate 正式审签准备总包第 3 片收官总封板→归档无 `.git` 自包含的 `plans/contract_foundation/R36_8GATE_KERNEL_FREEZE_SIGNOFF_PACKET.md`，将 `build-freeze-readiness-dossier` 接入双版 CI，同步 `docs/DEPLOYMENT_PROTOTYPE.md` §7/§9/§15，并执行 CT728–CT730 全仓双版+Go `10/10`+隔离 A2+6 项 CLI 同摘要总封板，非正式 Gate 签发声明）。
+`accepted`（阶段 AP00/r36 8-Gate 正式审签准备总包第 3 片收官总封板→归档无 `.git` 自包含的 `plans/contract_foundation/R36_8GATE_KERNEL_FREEZE_SIGNOFF_PACKET.md`（11/11 规范摘要实测吻合、15/15 链接有效、显式声明 `ExtensionFreezeGate` `applicability: "required"`），将 `build-freeze-readiness-dossier` 接入双版 CI，同步 `docs/DEPLOYMENT_PROTOTYPE.md` §7/§9/§15（20/20 链接有效），并完成双版 5 核心 **19/19** + 全 27 集成与 Go 跨语言 **114/114 OK** + Go Witness **10/10 PASS** + 隔离 A2 **12/12 OK** + 6 项 CLI（含无 `.git` `485` 文件）跨版本同摘要总封板，独立终审 **`0/0/0`**，全仓零遗留 P3，非正式 Gate 签发声明）。
 
 [CT729 零外部依赖 Go `1.26.10` Witness 第 10 子命令 `verify-freeze-readiness-dossier` 与跨语言验真](CT729_GO_WITNESS_FREEZE_READINESS_DOSSIER.md)
 `accepted`（阶段 AP00/r36 8-Gate 正式审签准备总包第 2 片→扩展零外部依赖 Go `1.26.10` Witness 新增第 10 子命令 `verify-freeze-readiness-dossier`（含共享 `r36GateCatalog`、`math.MaxInt64` 溢出防护、跨 Gate 去重与防自循环），接入 `test_go_witness_cross_language.py` 覆盖全 10 类制品，Go **10/10 PASS** + 双版跨语言 **2/2 OK** 零警告，独立终审 **`0/0/0`**，全仓零遗留 P3，非正式 Gate 签发声明）。

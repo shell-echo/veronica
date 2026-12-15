@@ -3,7 +3,7 @@
 ## 1. Scope
 
 - 扩展 [src/veronica/signed_gate_bundle.py](../src/veronica/signed_gate_bundle.py)：
-  - 新增 `SIGN_OFF_REHEARSAL_FORMAT = 'veronica-r36-8gate-signoff-rehearsal-v1'`、`rehearse_8gate_signoff(...)` 与纯 stdlib 离线验真器 `verify_8gate_signoff_rehearsal_report(...)`：
+  - 新增 `SIGNOFF_REHEARSAL_FORMAT = 'veronica-r36-8gate-signoff-rehearsal-v1'`、`rehearse_8gate_signoff(...)` 与纯 stdlib 离线验真器 `verify_8gate_signoff_rehearsal_report(...)`：
     - 在独立临时沙箱目录中以 CSPRNG（`os.urandom(32)`）生成 9 组完全独立的临时 Ed25519 密钥（`O_WRONLY|O_CREAT|O_EXCL`, `0o600`），分别对应 9 个独立 `rehearsal-*` 职责分离机构（每机构仅授权 1 个 Gate，0 重叠），退出自动销毁且严禁向 stdout/stderr/报告泄漏任何私钥；
     - 端到端通过真实 CLI 子进程（零手工 Python 胶水）完整演练：
       1. `veronica build-gate-keyring --spec-file ... --enforce-separation-of-duties --output ...` 与 `--verify-file ... --enforce-separation-of-duties`；
@@ -11,7 +11,7 @@
       3. `veronica build-signed-gate-bundle --keyring-file ... --signed-result ... (x9) --as-of-utc ... --enforce-separation-of-duties --output ...`；
       4. `veronica verify-signed-gate-bundle --file ... --keyring-file ... --enforce-separation-of-duties`；
       5. 沙箱内负测探针：1-bit 篡改签名包与外部伪造公钥环替换（`--keyring-file`）必须双双 fail-closed 拦截；
-      6. 可选（默认自动检测 `go`，或通过 `--require-go-witness` 强制 / `--skip-go-witness` 跳过）调用零外部依赖 Go `1.26.10` Witness `go run . verify-signed-gate-bundle --keyring ...` 同步验真正向总包并确认 Go Witness 同样拒绝 1-bit 篡改包与伪造公钥环；
+      6. 可选（默认自动探测可用 `go`，或通过 `--require-go-witness` 强制 / `--skip-go-witness` 跳过）在临时目录一次性 `go build -o ... .` 编译零外部依赖 Go `1.26.10` Witness，调用 `verify-signed-gate-bundle --keyring ...` 同步验真正向总包并确认 Go Witness 同样拒绝 1-bit 篡改包与伪造公钥环；
     - 输出严格诚实的防篡改演练报告（强制 `rehearsal_only: true`、`prototype_only: true`、`formal_kernel_freeze_passed: false`、`public_activation_created: false`、`production_approved: false` 及全部 8 项诚实 `maturity` 标志与规范 `rehearsal_report_digest`）；
     - 在无 `cryptography` 的裸 stdlib 环境下，`rehearse_8gate_signoff` fail-fast 抛出 `RuntimeError('ed25519-cryptography-dependency-missing')`（不创建子进程），而 `verify_8gate_signoff_rehearsal_report` 纯 stdlib 离线可用。
 - 扩展 [src/veronica/cli.py](../src/veronica/cli.py)：

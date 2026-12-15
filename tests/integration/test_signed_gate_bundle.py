@@ -1128,11 +1128,18 @@ class TestSignedGateBundle(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, 'rehearsal-report-must-be-object'):
             verify_8gate_signoff_rehearsal_report(None)
 
-        # Direct API mutex guards
+        # Direct API fail-fast guards (mutexes, year bounds, nonexistent python/go)
         with self.assertRaisesRegex(ValueError, 'rehearsal-go-flags-mutually-exclusive'):
             rehearse_8gate_signoff(REPO_ROOT, skip_go_witness=True, require_go_witness=True)
         with self.assertRaisesRegex(ValueError, 'rehearsal-go-bin-cannot-combine-with-skip'):
             rehearse_8gate_signoff(REPO_ROOT, skip_go_witness=True, go_bin='go')
+        for bad_ts in ('9999-12-31T00:00:00Z', '0001-01-01T00:00:00Z', '1000-01-01T00:00:00Z'):
+            with self.assertRaisesRegex(ValueError, 'as-of-utc-out-of-range'):
+                rehearse_8gate_signoff(REPO_ROOT, as_of_utc=bad_ts, skip_go_witness=True)
+        with self.assertRaisesRegex(ValueError, 'rehearsal-python-executable-not-found'):
+            rehearse_8gate_signoff(REPO_ROOT, python_executable='/nonexistent/veronica-python', skip_go_witness=True)
+        with self.assertRaisesRegex(ValueError, 'rehearsal-go-binary-not-found'):
+            rehearse_8gate_signoff(REPO_ROOT, go_bin='/nonexistent/veronica-go')
 
         with TemporaryDirectory() as tmp:
             tdir = Path(tmp)
@@ -1177,11 +1184,19 @@ class TestSignedGateBundle(unittest.TestCase):
 
         env = dict(os.environ)
         env['PYTHONPATH'] = f"{REPO_ROOT / 'src'}:{REPO_ROOT / 'spec' / 'contract' / 'source_inputs'}"
-        go_bin = shutil.which('go')
-        if go_bin is None:
-            mise_go = Path.home() / '.local' / 'share' / 'mise' / 'installs' / 'go' / '1.26.10' / 'bin' / 'go'
-            if mise_go.is_file():
-                go_bin = str(mise_go)
+        candidates = []
+        which_go = shutil.which('go')
+        if which_go is not None:
+            candidates.append(which_go)
+        mise_go = Path.home() / '.local' / 'share' / 'mise' / 'installs' / 'go' / '1.26.10' / 'bin' / 'go'
+        if mise_go.is_file():
+            candidates.append(str(mise_go))
+        go_bin = None
+        for cand in candidates:
+            probe = subprocess.run([cand, 'version'], capture_output=True, text=True, timeout=10, check=False)
+            if probe.returncode == 0:
+                go_bin = cand
+                break
 
         with TemporaryDirectory() as tmp:
             tdir = Path(tmp)
@@ -1192,11 +1207,15 @@ class TestSignedGateBundle(unittest.TestCase):
                 '--output', str(rep_path),
             ]
             if go_bin is not None:
-                cmd.extend(['--require-go-witness', '--go-bin', go_bin])
+                # Pass a relative symlink wrapper to prove relative --go-bin survives cwd=tools/witness_go
+                go_link = tdir / 'go_wrapper'
+                go_link.symlink_to(go_bin)
+                rel_go = os.path.relpath(str(go_link), start=str(REPO_ROOT))
+                cmd.extend(['--require-go-witness', '--go-bin', rel_go])
             else:
                 cmd.append('--skip-go-witness')
 
-            p_run = subprocess.run(cmd, capture_output=True, text=True, env=env, timeout=120, check=False)
+            p_run = subprocess.run(cmd, cwd=str(REPO_ROOT), capture_output=True, text=True, env=env, timeout=120, check=False)
             self.assertEqual(p_run.returncode, 0, msg=p_run.stderr)
             doc = json.loads(p_run.stdout)
             self.assertEqual(doc['format'], SIGNOFF_REHEARSAL_FORMAT)

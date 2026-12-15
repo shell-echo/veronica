@@ -571,11 +571,46 @@ def verify_signed_gate_bundle(
 
 
 def _write_ephemeral_secret_hex_file(path: Path, secret_hex: str) -> None:
+    payload = (secret_hex + '\n').encode('ascii')
     fd = os.open(str(path), os.O_WRONLY | os.O_CREAT | os.O_EXCL, 0o600)
     try:
-        os.write(fd, (secret_hex + '\n').encode('ascii'))
+        view = memoryview(payload)
+        written = 0
+        while written < len(payload):
+            n = os.write(fd, view[written:])
+            if n <= 0:
+                raise OSError('ephemeral-key-short-write')
+            written += n
     finally:
         os.close(fd)
+
+
+def _format_utc_iso8601(dt: Any) -> str:
+    return f'{dt.year:04d}-{dt.month:02d}-{dt.day:02d}T{dt.hour:02d}:{dt.minute:02d}:{dt.second:02d}Z'
+
+
+def _resolve_executable(spec: str) -> Optional[str]:
+    if type(spec) is not str or not spec.strip():
+        return None
+    if os.sep in spec or (os.altsep is not None and os.altsep in spec):
+        abs_path = os.path.abspath(spec)
+        candidate = Path(abs_path)
+        if candidate.is_file() and os.access(abs_path, os.X_OK):
+            return abs_path
+        return None
+    found = shutil.which(spec)
+    return os.path.abspath(found) if found is not None else None
+
+
+def _probe_go_binary(go_exec: str, env: Dict[str, str]) -> bool:
+    try:
+        proc = subprocess.run(
+            [go_exec, 'version'],
+            capture_output=True, text=True, env=env, timeout=10, check=False,
+        )
+    except (OSError, subprocess.SubprocessError):
+        return False
+    return proc.returncode == 0
 
 
 def _assert_no_secret_leaked(text: str, secret_hexes: Sequence[str]) -> None:
@@ -689,24 +724,35 @@ def rehearse_8gate_signoff(
     _require(not (skip_go_witness and go_bin is not None), 'rehearsal-go-bin-cannot-combine-with-skip')
 
     as_of_dt = _parse_utc_iso8601(as_of_utc, 'as-of-utc')
-    py_exec = python_executable if python_executable is not None else sys.executable
-    _require(type(py_exec) is str and bool(py_exec.strip()), 'rehearsal-python-executable-invalid')
+    try:
+        valid_from_dt = as_of_dt - timedelta(days=1)
+        valid_until_dt = as_of_dt + timedelta(days=180)
+    except OverflowError:
+        raise ValueError('as-of-utc-out-of-range') from None
+    _require(1000 <= valid_from_dt.year and valid_until_dt.year <= 9999, 'as-of-utc-out-of-range')
+    valid_from_utc = _format_utc_iso8601(valid_from_dt)
+    valid_until_utc = _format_utc_iso8601(valid_until_dt)
+
+    raw_py = python_executable if python_executable is not None else sys.executable
+    _require(type(raw_py) is str and bool(raw_py.strip()), 'rehearsal-python-executable-invalid')
+    py_exec = _resolve_executable(raw_py)
+    _require(py_exec is not None, 'rehearsal-python-executable-not-found')
 
     root = Path(repo_root).resolve()
+    env = _rehearsal_subprocess_env(root)
     resolved_go: Optional[str] = None
     if not skip_go_witness:
         if go_bin is not None:
             _require(type(go_bin) is str and bool(go_bin.strip()), 'rehearsal-go-bin-invalid')
-            if os.sep in go_bin:
-                candidate = Path(go_bin)
-                resolved_go = str(candidate) if candidate.is_file() and os.access(str(candidate), os.X_OK) else None
-            else:
-                resolved_go = shutil.which(go_bin)
-            _require(resolved_go is not None, 'rehearsal-go-binary-not-found')
+            cand_go = _resolve_executable(go_bin)
+            _require(cand_go is not None and _probe_go_binary(cand_go, env), 'rehearsal-go-binary-not-found')
+            resolved_go = cand_go
         else:
-            resolved_go = shutil.which('go')
-            if require_go_witness:
-                _require(resolved_go is not None, 'rehearsal-go-binary-not-found')
+            cand_go = _resolve_executable('go')
+            if cand_go is not None and _probe_go_binary(cand_go, env):
+                resolved_go = cand_go
+            elif require_go_witness:
+                raise ValueError('rehearsal-go-binary-not-found')
     if resolved_go is not None:
         _require((root / 'tools' / 'witness_go' / 'go.mod').is_file(), 'rehearsal-go-witness-dir-missing')
 
@@ -715,8 +761,6 @@ def rehearse_8gate_signoff(
 
     kb = build_kernel_baseline_revision(root)
     kb_digest = kb['kernel_baseline_digest']
-    valid_from_utc = (as_of_dt - timedelta(days=1)).strftime('%Y-%m-%dT%H:%M:%SZ')
-    valid_until_utc = (as_of_dt + timedelta(days=180)).strftime('%Y-%m-%dT%H:%M:%SZ')
 
     subj_map: Dict[str, str] = {
         'ContractArtifactGate': kb['contract_manifest_digest'],
@@ -731,7 +775,6 @@ def rehearse_8gate_signoff(
             f'veronica-rehearsal-external-subject:{ext_gate}:{kb_digest}'.encode('utf-8')
         ).hexdigest()
 
-    env = _rehearsal_subprocess_env(root)
     secret_hexes: List[str] = []
 
     with TemporaryDirectory(prefix='veronica-8gate-rehearsal-') as tmp:

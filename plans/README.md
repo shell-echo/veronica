@@ -1,5 +1,8 @@
 # 实施切片计划索引
 
+[CT725 r36 `ReliabilityGate` 自动化可靠性、并发竞态与故障恢复候选证据验真器（`veronica verify-reliability-gate`）](CT725_RELIABILITY_GATE_EVIDENCE_VERIFIER.md)
+`in_progress`（阶段 AP00/r36 后置 Gate 自动化证据套件第 2 片→扩展纯 stdlib `gate_evidence_verifiers.py` 与 `veronica verify-reliability-gate` CLI，全隔离实时执行 `REL-01`..`REL-08`（并发屏障预算竞态、多租户突发、冷重启持久性、真实子进程 `SIGKILL` 恢复、篡改爆炸半径隔离、`/ready` 503 零凭据泄漏、PostgreSQL 断连/锁恢复状态机与审计快照确定性），产出绑定 `KernelBaselineRevision` 的 `veronica-r36-gate-evidence-v1` 候选证据包，非正式 Gate 签发声明）。
+
 [CT724 r36 `SecurityGate` 自动化安全负测与防篡改候选证据验真器（`veronica verify-security-gate`）](CT724_SECURITY_GATE_EVIDENCE_VERIFIER.md)
 `accepted`（阶段 AP00/r36 后置 Gate 自动化证据套件第 1 片→新增纯 stdlib `gate_evidence_verifiers.py` 与 `veronica verify-security-gate` CLI，全隔离环境实时执行 `SEC-01`..`SEC-10` 10 项全链路安全负测并产出绑定 `KernelBaselineRevision` 的 `veronica-r36-gate-evidence-v1` 防篡改候选证据包与严格 RFC 8259/防跨 Gate/防符号链接/防 FIFO 离线验真器，接入 CI 第 26 套集成测试，双版 2/2 OK 零警告且跨版本逐字节同摘要 `sha256:0d71a547...`，独立终审 **`0/0/0`**，全仓零遗留 P3，非正式 Gate 签发声明）。
 

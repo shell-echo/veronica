@@ -14,6 +14,7 @@ import unittest
 from veronica.gate_evidence_verifiers import (
     GATE_EVIDENCE_FORMAT,
     _build_evidence_bundle,
+    run_reliability_gate_evidence,
     run_security_gate_evidence,
     verify_gate_evidence_bundle,
 )
@@ -245,6 +246,62 @@ class TestGateEvidenceVerifiers(unittest.TestCase):
             )
             self.assertNotEqual(p_mix.returncode, 0)
             self.assertIn('verify-file-cannot-combine-with-build-options', p_mix.stderr)
+
+    def test_reliability_gate_live_evidence_determinism_and_cli_roundtrip(self) -> None:
+        b1 = run_reliability_gate_evidence(REPO_ROOT)
+        b2 = run_reliability_gate_evidence(REPO_ROOT)
+
+        self.assertEqual(b1['format'], GATE_EVIDENCE_FORMAT)
+        self.assertEqual(b1['gate_name'], 'ReliabilityGate')
+        self.assertEqual(b1['subject_branch'], 'KernelBaselineRevision')
+        self.assertEqual(b1['check_count'], 8)
+        self.assertEqual(b1['passed_count'], 8, msg=json.dumps(b1['checks'], indent=2))
+        self.assertEqual(b1['failed_count'], 0)
+        self.assertTrue(b1['all_checks_passed'])
+        self.assertTrue(b1['prototype_only'])
+        self.assertFalse(b1['formal_gate_passed'])
+        self.assertEqual([c['check_id'] for c in b1['checks']], [f'REL-{i:02d}' for i in range(1, 9)])
+        self.assertEqual(b1['evidence_digest'], b2['evidence_digest'])
+
+        ver = verify_gate_evidence_bundle(b1, expected_gate_name='ReliabilityGate')
+        self.assertTrue(ver['verified'])
+        self.assertEqual(ver['evidence_digest'], b1['evidence_digest'])
+        with self.assertRaisesRegex(ValueError, 'gate-evidence-gate-name-mismatch'):
+            verify_gate_evidence_bundle(b1, expected_gate_name='SecurityGate')
+
+        env = dict(os.environ)
+        env['PYTHONPATH'] = f"{REPO_ROOT / 'src'}:{REPO_ROOT / 'spec' / 'contract' / 'source_inputs'}"
+        with TemporaryDirectory() as tmp:
+            out_path = Path(tmp) / 'reliability_gate_evidence.json'
+            p_run = subprocess.run(
+                [sys.executable, '-B', '-m', 'veronica.cli', 'verify-reliability-gate', '--output', str(out_path)],
+                capture_output=True, text=True, env=env, timeout=45, check=False,
+            )
+            self.assertEqual(p_run.returncode, 0, msg=p_run.stderr)
+            doc = json.loads(p_run.stdout)
+            self.assertEqual(doc['evidence_digest'], b1['evidence_digest'])
+
+            p_ver = subprocess.run(
+                [sys.executable, '-B', '-m', 'veronica.cli', 'verify-reliability-gate', '--verify-file', str(out_path)],
+                capture_output=True, text=True, env=env, timeout=20, check=False,
+            )
+            self.assertEqual(p_ver.returncode, 0, msg=p_ver.stderr)
+            self.assertEqual(json.loads(p_ver.stdout)['evidence_digest'], doc['evidence_digest'])
+
+            # Cross-gate substitution rejected by verify-reliability-gate --verify-file
+            sec_path = Path(tmp) / 'sec_evidence.json'
+            sec_doc = _build_evidence_bundle(
+                'SecurityGate',
+                doc['kernel_baseline_digest'],
+                [{'check_id': 'SEC-01', 'domain': 'isolation', 'passed': True, 'detail': 'ok'}],
+            )
+            sec_path.write_text(json.dumps(sec_doc), encoding='utf-8')
+            p_x = subprocess.run(
+                [sys.executable, '-B', '-m', 'veronica.cli', 'verify-reliability-gate', '--verify-file', str(sec_path)],
+                capture_output=True, text=True, env=env, timeout=20, check=False,
+            )
+            self.assertNotEqual(p_x.returncode, 0)
+            self.assertIn('gate-evidence-gate-name-mismatch', p_x.stderr)
 
 
 if __name__ == '__main__':

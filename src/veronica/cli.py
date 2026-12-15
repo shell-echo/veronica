@@ -638,6 +638,14 @@ def main(argv=None) -> int:
     p_secg.add_argument('--output', type=Path, default=None, help='Optional path to write SecurityGate candidate evidence JSON')
     p_secg.add_argument('--verify-file', type=Path, default=None, help='Offline fail-closed verification of a serialized veronica-r36-gate-evidence-v1 bundle')
 
+    p_relg = sub.add_parser(
+        'verify-reliability-gate',
+        help='Execute live concurrency, SIGKILL recovery, and fault-isolation suite and emit/offline-verify an r36 ReliabilityGate candidate evidence bundle',
+    )
+    p_relg.add_argument('--repo-root', type=Path, default=None, help='Veronica repository root')
+    p_relg.add_argument('--output', type=Path, default=None, help='Optional path to write ReliabilityGate candidate evidence JSON')
+    p_relg.add_argument('--verify-file', type=Path, default=None, help='Offline fail-closed verification of a serialized veronica-r36-gate-evidence-v1 bundle')
+
     args = parser.parse_args(argv)
     if args.command == 'demo-first-loop':
         runtime = FirstLoopPlatformRuntime(args.data_dir)
@@ -1393,26 +1401,33 @@ def main(argv=None) -> int:
         serve_multitenant_http(data_dir, host=host, port=args.port)
         return 0
 
-    if args.command == 'verify-security-gate':
+    if args.command in ('verify-security-gate', 'verify-reliability-gate'):
         from veronica.gate_evidence_verifiers import (
             load_gate_evidence_file,
+            run_reliability_gate_evidence,
             run_security_gate_evidence,
             validate_gate_evidence_output_path,
             verify_gate_evidence_bundle,
             write_gate_evidence_file,
         )
 
+        gate_dispatch = {
+            'verify-security-gate': ('SecurityGate', run_security_gate_evidence),
+            'verify-reliability-gate': ('ReliabilityGate', run_reliability_gate_evidence),
+        }
+        expected_gate, runner_fn = gate_dispatch[args.command]
+
         if args.verify_file is not None:
             if args.repo_root is not None or args.output is not None:
                 raise ValueError('verify-file-cannot-combine-with-build-options')
             raw_bundle = load_gate_evidence_file(args.verify_file)
-            ver = verify_gate_evidence_bundle(raw_bundle, expected_gate_name='SecurityGate')
+            ver = verify_gate_evidence_bundle(raw_bundle, expected_gate_name=expected_gate)
             print(json.dumps(ver, indent=2, sort_keys=True, ensure_ascii=False, allow_nan=False))
             return 0
         if args.output is not None:
             validate_gate_evidence_output_path(args.output)
         repo_root = args.repo_root if args.repo_root is not None else Path(__file__).resolve().parents[2]
-        bundle = run_security_gate_evidence(repo_root)
+        bundle = runner_fn(repo_root)
         encoded = json.dumps(bundle, indent=2, sort_keys=True, ensure_ascii=False, allow_nan=False)
         if args.output is not None:
             write_gate_evidence_file(args.output, encoded)

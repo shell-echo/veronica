@@ -43,7 +43,7 @@
 
 ## 4. 状态 / 阶段
 
-- 当前状态：`in_progress`
+- 当前状态：`accepted`
 - 所属阶段：AP00 / r36 外部 8-Gate Ed25519 密码学签名链（CT731–CT733 第 1 片，非正式 Gate 签发声明）
 
 ## 5. 验证计划
@@ -60,4 +60,9 @@
 
 ## 7. 偏差与剩余风险
 
-- 待验证与独立审查完成后登记。
+- **偏差**：无（所有修改严格落入白名单 8 个文件；未修改 `spec/contract/source_inputs/`、`pyproject.toml`（`dependencies = []`）、`tools/witness_go/go.mod` 或 8 项诚实成熟度标志；`cryptography` 严格隔离在 `src/veronica/adapters/ed25519_boundary.py` 惰性导入内）。
+- **验证与审查结论**：
+  - 双版裸 stdlib Python（Apple CPython `3.9.6` & `mise` Python `3.13.16`，`-B -W default`）执行 `tests.integration.test_signed_gate_bundle` 均全绿零警告（验证零依赖结构与缺少 `cryptography` 时 fail-closed 拦截）。
+  - 隔离 Option A2 环境（`tools/runtime/.venv/bin/python`，`-B -W default`）实跑真 Ed25519 全 8+1 独立签发、按 Gate 职责分离、密钥吊销、外部 `--keyring-file` 防自签与 CLI 往返 **2/2 OK** 零警告。
+  - 独立只读审查首轮提出 `P2=2, P3=2`（私钥分块读取与非 UTF-8 零字节泄漏、非空总包强制真 Ed25519 验签禁止伪标 `all_signatures_verified`、`build_gate_keyring` 拒绝未知键与先验 key ID、CLI `--predecessor` 空值 fail-fast 与补充负测），全部关闭后复审确认 **`P1=0, P2=0, P3=0`**，全仓零遗留 P3。
+- **剩余风险与诚实边界**：即使 8+1 全部通过外部 Ed25519 签名，`public_activation_created` 与 `production_approved` 仍强制为 `false` 且 8 项 subject 诚实标志不变；CT732 将在零外部依赖 Go `1.26.10` Witness 中基于原生标准库 `crypto/ed25519` 实现第 11 子命令 `verify-signed-gate-bundle` 跨语言独立验签。

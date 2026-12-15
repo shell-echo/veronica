@@ -68,6 +68,7 @@ class AgentStorePort(Protocol):
         grant_id: str,
         caller_tenant_id: str,
         caller_principal_id: str,
+        allow_tenant_admin_override: bool = False,
     ) -> None:
         ...
 
@@ -260,6 +261,7 @@ class SqliteAgentStoreBundle:
         grant_id: str,
         caller_tenant_id: str,
         caller_principal_id: str,
+        allow_tenant_admin_override: bool = False,
     ) -> None:
         self._grant_db.execute('BEGIN IMMEDIATE')
         try:
@@ -269,7 +271,9 @@ class SqliteAgentStoreBundle:
             ).fetchone()
             if row is None:
                 raise ValueError(f'agent-grant-not-found:{grant_id}')
-            if row[0] != caller_tenant_id or row[1] != caller_principal_id:
+            if row[0] != caller_tenant_id:
+                raise PermissionError('agent-grant-tenant-mismatch')
+            if not allow_tenant_admin_override and row[1] != caller_principal_id:
                 raise PermissionError('agent-grant-principal-mismatch')
             self._grant_db.execute("UPDATE agent_grants SET state = 'revoked' WHERE grant_id = ?", (grant_id,))
             self._grant_db.execute('COMMIT')

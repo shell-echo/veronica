@@ -209,3 +209,4 @@ go run . verify-a3-container-stack /path/to/a3_container_stack_report.json
   - `workorder_operator`：工单读写与工单审计。
   - `auditor`：全局只读（工单/模块/Agent 审计快照与只读列表），禁止任何写入或执行操作。
 - 未配置策略文件时 100% 保持既有租户/主体隔离行为；配置后越权或未登记主体一律 fail-closed 返回 HTTP `403`。
+- 启用 RBAC 后支持 `tenant_admin` 跨主体应急吊销本租户内已委派给 `agent_operator` 的任意 Grant（覆盖 SQLite / PostgreSQL 双存储），并提供只读 `GET /v1/tenants/<tenant_id>/rbac/whoami` 查询当前主体有效权限集合（零跨主体 PII）。

@@ -1242,11 +1242,13 @@ class TestGovernedAgentLlmRunner(unittest.TestCase):
                     'state': 'active',
                 }
 
-            def revoke_grant(self, *, grant_id, caller_tenant_id, caller_principal_id):
+            def revoke_grant(self, *, grant_id, caller_tenant_id, caller_principal_id, allow_tenant_admin_override=False):
                 g = self.grants.get(grant_id)
                 if g is None:
                     raise ValueError(f'agent-grant-not-found:{grant_id}')
-                if g['tenant_id'] != caller_tenant_id or g['principal_id'] != caller_principal_id:
+                if g['tenant_id'] != caller_tenant_id:
+                    raise PermissionError('agent-grant-tenant-mismatch')
+                if not allow_tenant_admin_override and g['principal_id'] != caller_principal_id:
                     raise PermissionError('agent-grant-principal-mismatch')
                 g['state'] = 'revoked'
 

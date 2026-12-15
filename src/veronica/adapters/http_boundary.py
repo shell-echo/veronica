@@ -250,6 +250,19 @@ class MultiTenantAsgiAdapter:
                 len(parts) == 5
                 and parts[0] == 'v1'
                 and parts[1] == 'tenants'
+                and parts[3] == 'rbac'
+                and parts[4] == 'whoami'
+            ):
+                self._verify_signature(req, headers, b'')
+                c_tenant, c_principal = self._require_caller_headers(headers)
+                return HttpAdapterResponse.json_response(
+                    200,
+                    self._runtime.rbac_whoami(c_tenant, c_principal, parts[2]),
+                )
+            if (
+                len(parts) == 5
+                and parts[0] == 'v1'
+                and parts[1] == 'tenants'
                 and parts[3] == 'agent'
                 and parts[4] == 'grants'
             ):

@@ -159,7 +159,14 @@ class GovernedAgentLlmRunner:
             'state': 'active',
         }
 
-    def revoke_grant(self, *, grant_id: str, caller_tenant_id: str, caller_principal_id: str) -> dict:
+    def revoke_grant(
+        self,
+        *,
+        grant_id: str,
+        caller_tenant_id: str,
+        caller_principal_id: str,
+        allow_tenant_admin_override: bool = False,
+    ) -> dict:
         gid = _validate_id(grant_id, 'grant_id')
         c_tenant = _validate_id(caller_tenant_id, 'tenant_id')
         c_principal = _validate_id(caller_principal_id, 'principal_id')
@@ -170,6 +177,7 @@ class GovernedAgentLlmRunner:
                 grant_id=gid,
                 caller_tenant_id=c_tenant,
                 caller_principal_id=c_principal,
+                allow_tenant_admin_override=bool(allow_tenant_admin_override),
             )
         return {'grant_id': gid, 'tenant_id': self._tenant_id, 'state': 'revoked'}
 

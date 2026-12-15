@@ -51,6 +51,7 @@ from veronica.adapters.postgres_store_boundary import (
     _validate_postgres_dsn,
 )
 from veronica.adapters.rbac_boundary import (
+    ALL_RBAC_PERMISSIONS,
     RBAC_POLICY_ENV_VAR,
     RbacPolicyPort,
     load_rbac_policy_file,
@@ -343,6 +344,31 @@ class MultiTenantPlatformRuntime:
                 principal_id=c_principal,
                 permission=permission,
             )
+
+    def rbac_whoami(
+        self,
+        caller_tenant_id: str,
+        caller_principal_id: str,
+        target_tenant_id: str,
+    ) -> dict:
+        c_tenant = _validate_identifier(caller_tenant_id, 'caller_tenant_id')
+        c_principal = _validate_identifier(caller_principal_id, 'caller_principal_id')
+        t_tenant = _validate_identifier(target_tenant_id, 'tenant_id')
+        if c_tenant != t_tenant:
+            raise PermissionError('cross-tenant-access-denied')
+        if self._rbac_policy is None:
+            perms = sorted(ALL_RBAC_PERMISSIONS)
+            rbac_enabled = False
+        else:
+            perms = sorted(self._rbac_policy.permissions_for(tenant_id=t_tenant, principal_id=c_principal))
+            rbac_enabled = True
+        return {
+            'tenant_id': t_tenant,
+            'principal_id': c_principal,
+            'rbac_enabled': rbac_enabled,
+            'permissions': perms,
+            'maturity': _honest_maturity(),
+        }
 
     def list_work_orders(self, caller_tenant_id: str, caller_principal_id: str, target_tenant_id: str) -> dict:
         self._authorize(caller_tenant_id, caller_principal_id, target_tenant_id, 'workorder:read')
@@ -764,6 +790,7 @@ class MultiTenantPlatformRuntime:
             grant_id=grant_id,
             caller_tenant_id=caller_tenant_id,
             caller_principal_id=caller_principal_id,
+            allow_tenant_admin_override=(self._rbac_policy is not None),
         )
         return {**res, 'maturity': _honest_maturity()}
 
@@ -1173,6 +1200,7 @@ def build_openapi_schema() -> dict:
         '/v1/tenants/{tenant_id}/agent/turns': _op('/v1/tenants/{tenant_id}/agent/turns', 'post', 'Execute single BP03-governed LLM turn', responses={**auth_responses, '502': {'description': 'Upstream LLM provider error (failure provenance recorded)'}}),
         '/v1/tenants/{tenant_id}/agent/tool-turns': _op('/v1/tenants/{tenant_id}/agent/tool-turns', 'post', 'Execute multi-turn BP03/B08 dual-gated Agent tool-calling loop', responses={**auth_responses, '502': {'description': 'Upstream LLM provider error (failure provenance recorded)'}}),
         '/v1/tenants/{tenant_id}/agent/audit': _op('/v1/tenants/{tenant_id}/agent/audit', 'get', 'Export tamper-evident 3-store agent audit snapshot', responses=auth_responses),
+        '/v1/tenants/{tenant_id}/rbac/whoami': _op('/v1/tenants/{tenant_id}/rbac/whoami', 'get', 'Inspect effective caller RBAC permissions within tenant (zero cross-principal PII)', responses=auth_responses),
     }
     return {
         'openapi': '3.1.0',
@@ -1325,6 +1353,18 @@ def _make_multitenant_handler(
                     self._verify_hmac_if_required('GET', b'')
                     c_tenant, c_principal = self._require_caller_headers()
                     self._send_json(200, runtime.get_observation(c_tenant, c_principal, parts[2], parts[4]))
+                    return
+                # /v1/tenants/<tenant_id>/rbac/whoami
+                if (
+                    len(parts) == 5
+                    and parts[0] == 'v1'
+                    and parts[1] == 'tenants'
+                    and parts[3] == 'rbac'
+                    and parts[4] == 'whoami'
+                ):
+                    self._verify_hmac_if_required('GET', b'')
+                    c_tenant, c_principal = self._require_caller_headers()
+                    self._send_json(200, runtime.rbac_whoami(c_tenant, c_principal, parts[2]))
                     return
                 # /v1/tenants/<tenant_id>/agent/grants
                 if (

@@ -1,5 +1,8 @@
 # 实施切片计划索引
 
+[CT700（700 号里程碑封板）：RBAC 委派 Grant 应急吊销闭环、`GET /v1/tenants/<t>/rbac/whoami` 与全 21 套集成双版全量回归](CT700_RBAC_EMERGENCY_REVOKE_WHOAMI_AND_MILESTONE_SEAL.md)
+`accepted`（阶段 AP00/700 号里程碑→完善 `tenant_admin` 跨主体应急吊销 SQLite/PostgreSQL 双存储闭环、新增只读 `GET /v1/tenants/<t>/rbac/whoami`（OpenAPI 3.1 第 17 路径）并执行全 5 套核心 + 全 21 套集成双版全量回归 + Go Witness + 真实 Docker Postgres 16 封板，非正式 Gate 声明）。双版核心 **19/19** + 全 21 套集成 **88/88** + A2/A3 双锁与 `verify-reproducible`（`475` 文件）跨版本同摘要 + 隔离 A2 **7/7** + Go Witness **6/6 + 2/2** + 本机 Docker `postgres:16-alpine` **4/4 OK（`0.727s`）**，独立首审 **`0/0/0`**（全仓零遗留 P3）。
+
 [CT699 多租户细粒度 RBAC 职责分离策略层（`tenant_admin` / `module_operator` / `agent_operator` / `workorder_operator` / `auditor`）](CT699_MULTITENANT_RBAC_SEPARATION_OF_DUTIES.md)
 `accepted`（阶段 AP00/多租户安全→新增纯 stdlib 可选 `RbacPolicyPort`、`StaticTenantRbacPolicy` 与防符号链接 `load_rbac_policy_file`，接入 `MultiTenantPlatformRuntime` 全部 17 个租户方法、HTTP/ASGI 与 `serve-asgi`/`serve-multitenant` 并纳入双版 CI 第 21 套集成测试，非正式 Gate 声明）。双版 Python 25 项全绿 + 隔离 A2 **7/7 OK（`0.836s`）**，独立首审 **`0/0/0`**（全仓零遗留 P3）。
 

@@ -369,9 +369,10 @@ class TestMultiTenantAsgiAdapter(unittest.TestCase):
                     '/v1/tenants/{tenant_id}/agent/turns',
                     '/v1/tenants/{tenant_id}/agent/tool-turns',
                     '/v1/tenants/{tenant_id}/agent/audit',
+                    '/v1/tenants/{tenant_id}/rbac/whoami',
                 ):
                     self.assertIn(expected_path, oa['paths'])
-                self.assertEqual(len(oa['paths']), 16)
+                self.assertEqual(len(oa['paths']), 17)
                 self.assertIn('get', oa['paths']['/v1/tenants/{tenant_id}/agent/grants'])
                 self.assertIn('post', oa['paths']['/v1/tenants/{tenant_id}/agent/grants'])
                 # Verify GET /v1/tenants/<t>/agent/grants enforces HMAC auth & principal isolation.

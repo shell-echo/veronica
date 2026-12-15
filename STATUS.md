@@ -4,7 +4,7 @@
 
 **总目标进行中**。交付可复现构建、可运行、可部署、可验收的 Veronica 平台。
 当前里程碑为 accepted r36 的全域 C2 原子追溯和 C3 强制机器关系。
-最近更新：2026-12-15 11:25 Asia/Shanghai。已完成 [CT699](plans/CT699_MULTITENANT_RBAC_SEPARATION_OF_DUTIES.md) 验收并按授权合入 `main`（承接已合入 `main` `cdd82e39` 的 CT698：新增纯 stdlib 可选多租户细粒度 RBAC 职责分离策略层 `rbac_boundary.py`，覆盖五角色与全部 17 个租户方法，纳入双版 CI 第 21 套集成测试，双版 Python 25 项 + 隔离 A2 **7/7 OK** 全绿，独立首审 **`0/0/0`**，全仓零遗留 P3）。
+最近更新：2026-12-15 11:34 Asia/Shanghai。已完成 **700 号里程碑切片 [CT700](plans/CT700_RBAC_EMERGENCY_REVOKE_WHOAMI_AND_MILESTONE_SEAL.md)** 验收并按授权合入 `main`（承接已合入 `main` `3f5cfe09` 的 CT699：完善 SQLite/PostgreSQL 双存储 `tenant_admin` 跨主体应急吊销闭环、新增只读 `GET /v1/tenants/<t>/rbac/whoami` 与 OpenAPI 3.1 17 路径，完成双版核心 **19/19** + 全 21 套集成 **88/88** + A2/A3 双锁 + `verify-reproducible`（`475` 文件）+ 隔离 A2 **7/7** + Go Witness **6/6 + 2/2** + 本机 Docker `postgres:16-alpine` **4/4** 全量封板回归，独立首审 **`0/0/0`**，全仓零遗留 P3）。
 状态以各切片的提交与验收为准，分支推送后可在 GitHub 查看。每次切片验收时同步本表和下方切片入口。
 
 | 状态 | 阶段或交付物 | 已有证据 | 下一验收点 |
@@ -12,7 +12,7 @@
 | 已完成 | Blueprint r36 | 完整包含 15 个规范成员、60 项有效 ADR，接受记录已核定。 | 以该 [accepted 输入](plans/contract_foundation/R36_BLUEPRINT_ACCEPTANCE.md) 锁定下游组合。 |
 | 已完成 | C1 Contract 输入选择 | 声明面、r36 输入和 110 项候选处置已核定。 | 将候选按适用语义推进到实现、归并和发行。[声明面](plans/contract_foundation/CONTRACT_DECLARATION.md) · [候选处置](plans/contract_foundation/CANDIDATE_DISPOSITION.md) |
 | 已完成 | 原父登记 | 8,600/8,600 原父已有处置及 C3 矩阵行。69 个原矩阵切片已接受。原父仍为 `open`，原案例为 `not_executed`。 | 按每行实际覆盖等级推进补证和验收。[原子追溯基线](plans/contract_foundation/ATOMIC_TRACE.md) |
-| 已完成 | 最近验收切片 | CT699（已按授权合入 `main`，承接 CT698）新增纯 stdlib 可选多租户 RBAC 职责分离策略层（五角色 + 17 个租户方法 + `--rbac-policy-file` + CI 第 21 套集成），双版 25 项 + 隔离 A2 **7/7 OK** 全绿，独立首审 **`0/0/0`**（全仓零遗留 P3）。 | 规划并确认下一里程碑（CT700：为 `MultiTenantPlatformRuntime` 补齐只读 RBAC 策略自省与 `tenant_admin` 委派 Grant 吊销权限，完成第 700 号切片里程碑双版全量 21 套集成封板）。[CT699](plans/CT699_MULTITENANT_RBAC_SEPARATION_OF_DUTIES.md) · [RBAC 策略边界](src/veronica/adapters/rbac_boundary.py) |
+| 已完成 | 最近验收切片 | **CT700（700 号里程碑，已按授权合入 `main`）**完善 SQLite/PostgreSQL 双存储 `tenant_admin` 委派 Grant 应急吊销、新增 `GET /v1/tenants/<t>/rbac/whoami`（OpenAPI 17 路径），双版 **19/19 + 88/88**、A2/A3 双锁、隔离 A2 **7/7**、Go Witness **6/6 + 2/2** 与 Docker Postgres 16 **4/4** 全绿，独立首审 **`0/0/0`**（全仓零遗留 P3）。 | 规划并确认下一阶段（CT701：在 `veronica verify-a3-container-stack` 实机双容器验真中接入 `rbac_policy.json` 挂载与 `/rbac/whoami` + `auditor 403` 容器级验真，或由仓库所有者正式启动目标环境 G1-A/G2-A 签发）。[CT700](plans/CT700_RBAC_EMERGENCY_REVOKE_WHOAMI_AND_MILESTONE_SEAL.md) · [RBAC 策略边界](src/veronica/adapters/rbac_boundary.py) |
 | 已完成 | 独立审查问题修复（P1/P2 归零） | CT564–CT568 全部验收并推送（关闭 F-03、F-04、F-05 全量、F-06、F-08、F-09、F-10、F-11；原 F-01/F-02/F-07 实证为刻意契约；F-12 结构重构债记入 C4 归并跟踪）。 | 保持回归基线稳定，正式推进新切片 CT569（BP04 受保护发布与 BP02 消费）。 |
 | 正在做 | C2 全域原子追溯 | CT576 已完成 15 成员 8,113 非空行 / 60 ADR 全量机器双向复算、125 条差集清零（0 未路由）与 5 项 R1→R2 传递影响核验。 | 保留 8,600 原父 `open` 口径，待 G7/G8 剩余边与 C4/C5 契约闭包收敛后共同关闭 U2。[C2 全域收口报告](plans/contract_foundation/R36_C2_FULL_DOMAIN_CLOSEOUT_AUDIT.md) |
 | 正在做 | C3 强制机器关系 | 已完成 CT569（BP04 发布与 BP02 消费）及阶段 A 全部 5 片：CT571（F01 执行生命周期）、CT572（F04 技术用量/Budget/Settlement）、CT573（F07 资源清理）、CT574（BP03 两级 Grant）、CT575（Artifact 扫描与资格）；首个业务闭环 4 项高危 C3 空白（G1/G3/G5/G6）已全部关闭。 | 进入阶段 B（C2 全域双向收口、G7/G8 剩余边）与阶段 C（C4 统一 Python 基线、共享 SQLite 层与 110 候选归并）。[来源接口](plans/contract_foundation/SOURCE_INPUTS.md) |

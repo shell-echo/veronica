@@ -35,7 +35,7 @@
 
 ## 4. 状态 / 阶段
 
-- 当前状态：`in_progress`
+- 当前状态：`accepted`
 - 所属阶段：AP00 / r36 后置 Gate 自动化证据套件（CT724–CT727 第 3 片，非正式 Gate 签发声明）
 
 ## 5. 验证计划
@@ -51,4 +51,9 @@
 
 ## 7. 偏差与剩余风险
 
-- 待验证与独立审查完成后登记。
+- **偏差**：无（所有修改严格落入白名单 6 个文件；未修改 `spec/contract/source_inputs/`、`pyproject.toml`、`tools/witness_go/go.mod` 或 8 项诚实成熟度标志）。
+- **验证与审查结论**：
+  - 双版 Python（Apple CPython `3.9.6` & `mise` Python `3.13.16`，`-B -W default`）执行 `tests.integration.test_gate_evidence_verifiers` 均 **4/4 OK** 零警告。
+  - 双版 Python 实跑 `veronica verify-compatibility-gate` 全部 `CMP-01`..`CMP-08`（8/8）全绿，跨版本产出逐字节一致 `evidence_digest`：`sha256:4a249eb7f0594a9cdcfbd87a55e58e06f7dc65d2372e1bab7d9b7a5cb97181d3`。
+  - 独立只读审查首轮提出 `P2=1, P3=1`（严格白名单化 `go.mod` 零依赖校验并禁止 `go.sum`/BOM/符号链接/非白名单指令、`CMP-05` 精确依赖阻断异常匹配），全部关闭并补齐 7 项负测后复审确认 **`P1=0, P2=0, P3=0`**，全仓零遗留 P3。
+- **剩余风险与诚实边界**：本切片产出为非正式候选证据包（`prototype_only: true`, `formal_gate_passed: false`），不等同于正式 `CompatibilityEvolutionGate` 签批或生产批准；收官片 CT727 将补齐零外部依赖 Go `1.26.10` Witness 第 9 子命令 `verify-gate-evidence`、CI 集成、文档同步与 CT724–CT727 全仓总封板。

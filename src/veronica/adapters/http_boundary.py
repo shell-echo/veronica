@@ -134,6 +134,14 @@ class HttpAdapterResponse:
             body=raw,
         )
 
+    @classmethod
+    def empty_response(cls, status_code: int) -> 'HttpAdapterResponse':
+        return cls(
+            status_code=status_code,
+            headers=(('content-length', '0'),),
+            body=b'',
+        )
+
 
 def _decode_asgi_headers(raw_headers: Any) -> Tuple[Tuple[str, str], ...]:
     pairs = []
@@ -546,6 +554,30 @@ class MultiTenantAsgiAdapter:
                 )
                 self._metrics.record_agent_turn()
                 return HttpAdapterResponse.json_response(200, res)
+            if (
+                len(parts) == 4
+                and parts[0] == 'v1'
+                and parts[1] == 'tenants'
+                and parts[3] == 'mcp'
+            ):
+                c_tenant, c_principal = self._require_caller_headers(headers)
+                mcp_resp = self._runtime.handle_mcp_jsonrpc(
+                    c_tenant,
+                    c_principal,
+                    parts[2],
+                    payload,
+                    propagate_auth_errors=True,
+                )
+                if mcp_resp is None:
+                    return HttpAdapterResponse.empty_response(202)
+                if (
+                    isinstance(payload, dict)
+                    and payload.get('method') == 'tools/call'
+                    and isinstance(mcp_resp.get('result'), dict)
+                    and mcp_resp['result'].get('isError') is False
+                ):
+                    self._metrics.record_module_invocation()
+                return HttpAdapterResponse.json_response(200, mcp_resp)
             return HttpAdapterResponse.json_response(404, {'error': 'not-found', 'path': req.path})
         except SignatureVerificationError as exc:
             return HttpAdapterResponse.json_response(401, {'error': str(exc)})

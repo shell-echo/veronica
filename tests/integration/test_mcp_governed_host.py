@@ -1,0 +1,311 @@
+"""Integration tests for CT721 pure-stdlib MCP JSON-RPC 2.0 governed tool host."""
+
+from __future__ import annotations
+
+import asyncio
+import io
+import json
+import os
+from pathlib import Path
+import subprocess
+import sys
+from tempfile import TemporaryDirectory
+import threading
+import unittest
+from unittest import mock
+from urllib import error as urlerror, request as urlrequest
+
+from veronica.adapters.http_boundary import MultiTenantAsgiAdapter
+from veronica.adapters.mcp_server_boundary import (
+    JSONRPC_GOVERNANCE_DENIED,
+    JSONRPC_INVALID_PARAMS,
+    JSONRPC_INVALID_REQUEST,
+    JSONRPC_METHOD_NOT_FOUND,
+    JSONRPC_PARSE_ERROR,
+    MCP_PROTOCOL_VERSION,
+    serve_mcp_stdio_streams,
+)
+from veronica.adapters.rbac_boundary import StaticTenantRbacPolicy
+from veronica.adapters.signature_boundary import HmacSignatureAdapter
+from veronica.http_server import _VeronicaThreadingHTTPServer
+from veronica.multi_process_topology import InterserviceAuthVerifier, sign_interservice_headers
+from veronica.tenant_runtime import (
+    MultiTenantPlatformRuntime,
+    _make_multitenant_handler,
+    verify_module_audit_snapshot,
+)
+
+
+async def _asgi_post(app: MultiTenantAsgiAdapter, path: str, headers: dict, body_bytes: bytes) -> tuple:
+    status_holder = {'status': 0}
+    chunks = []
+    sent = False
+
+    async def receive() -> dict:
+        nonlocal sent
+        if sent:
+            return {'type': 'http.request', 'body': b'', 'more_body': False}
+        sent = True
+        return {'type': 'http.request', 'body': body_bytes, 'more_body': False}
+
+    async def send(msg: dict) -> None:
+        if msg['type'] == 'http.response.start':
+            status_holder['status'] = int(msg['status'])
+        elif msg['type'] == 'http.response.body':
+            chunks.append(msg.get('body', b''))
+
+    raw_headers = [(k.lower().encode('latin-1'), v.encode('latin-1')) for k, v in headers.items()]
+    scope = {
+        'type': 'http',
+        'asgi': {'version': '3.0'},
+        'method': 'POST',
+        'path': path,
+        'query_string': b'',
+        'headers': raw_headers,
+    }
+    await app(scope, receive, send)
+    raw = b''.join(chunks)
+    return status_holder['status'], (json.loads(raw.decode('utf-8')) if raw else None)
+
+
+def _http_post(url: str, headers: dict, body_bytes: bytes) -> tuple:
+    req = urlrequest.Request(url, data=body_bytes, headers=headers, method='POST')
+    try:
+        with urlrequest.urlopen(req, timeout=5) as resp:
+            raw = resp.read()
+            return resp.status, (json.loads(raw.decode('utf-8')) if raw else None)
+    except urlerror.HTTPError as exc:
+        raw = exc.read()
+        exc.close()
+        return exc.code, (json.loads(raw.decode('utf-8')) if raw else None)
+
+
+class TestMcpGovernedHost(unittest.TestCase):
+    def test_mcp_http_asgi_rbac_b08_lifecycle_sandbox_and_audit(self) -> None:
+        secret = 'ct721-mcp-hmac-secret-0123456789abcdef'
+        rbac = StaticTenantRbacPolicy({
+            'tenant-mcp': {
+                'mod-op': ('module_operator',),
+                'aud-1': ('auditor',),
+            }
+        })
+
+        def _sign(path: str, payload: object, principal: str) -> tuple:
+            raw = json.dumps(payload).encode('utf-8')
+            hdrs = sign_interservice_headers(
+                secret, 'POST', path, raw,
+                extra_headers={'X-Veronica-Tenant-Id': 'tenant-mcp', 'X-Veronica-Principal-Id': principal},
+            )
+            hdrs['Content-Type'] = 'application/json'
+            return hdrs, raw
+
+        with TemporaryDirectory() as tmp:
+            tmp_root = Path(tmp)
+            jail = tmp_root / 'jail'
+            jail.mkdir()
+            (jail / 'guide.txt').write_text('Veronica MCP Governed Host\nMCP_MARKER_721\n', encoding='utf-8')
+            (jail / '.env').write_text('SECRET=NEVER\n', encoding='utf-8')
+
+            rt = MultiTenantPlatformRuntime(tmp_root / 'rt', rbac_policy=rbac)
+            hmac_v = InterserviceAuthVerifier(secret)
+            server = _VeronicaThreadingHTTPServer(
+                ('127.0.0.1', 0),
+                _make_multitenant_handler(rt, hmac_verifier=hmac_v),
+            )
+            port = server.server_address[1]
+            t = threading.Thread(target=server.serve_forever, daemon=True)
+            t.start()
+            asgi = MultiTenantAsgiAdapter(rt, signature_verifier=HmacSignatureAdapter(hmac_v))
+            try:
+                mcp_path = '/v1/tenants/tenant-mcp/mcp'
+                base_url = f'http://127.0.0.1:{port}{mcp_path}'
+
+                # 1. Unauthenticated request rejected 401
+                st_401, _ = _http_post(base_url, {'Content-Type': 'application/json'}, b'{"jsonrpc":"2.0","id":1,"method":"ping"}')
+                self.assertEqual(st_401, 401)
+
+                # 2. initialize + notification (202 empty body) + ping over HTTP & ASGI
+                h_init, b_init = _sign(mcp_path, {'jsonrpc': '2.0', 'id': 1, 'method': 'initialize', 'params': {'protocolVersion': '2024-11-05'}}, 'mod-op')
+                st_i, res_i = _http_post(base_url, h_init, b_init)
+                self.assertEqual(st_i, 200)
+                self.assertEqual(res_i['result']['protocolVersion'], '2024-11-05')
+                self.assertFalse(res_i['result']['_meta']['maturity']['formal_contract_gate_passed'])
+
+                h_notif, b_notif = _sign(mcp_path, {'jsonrpc': '2.0', 'method': 'notifications/initialized'}, 'mod-op')
+                st_n_http, body_n_http = _http_post(base_url, h_notif, b_notif)
+                self.assertEqual(st_n_http, 202)
+                self.assertIsNone(body_n_http)
+
+                h_notif2, b_notif2 = _sign(mcp_path, {'jsonrpc': '2.0', 'method': 'notifications/initialized'}, 'mod-op')
+                st_n_asgi, body_n_asgi = asyncio.run(_asgi_post(asgi, mcp_path, h_notif2, b_notif2))
+                self.assertEqual(st_n_asgi, 202)
+                self.assertIsNone(body_n_asgi)
+
+                # 3. tools/list returns ZERO tools before B08 admission
+                h_l0, b_l0 = _sign(mcp_path, {'jsonrpc': '2.0', 'id': 2, 'method': 'tools/list'}, 'mod-op')
+                st_l0, res_l0 = asyncio.run(_asgi_post(asgi, mcp_path, h_l0, b_l0))
+                self.assertEqual(st_l0, 200)
+                self.assertEqual(res_l0['result']['tools'], [])
+
+                # 4. Calling unadmitted module fails closed with JSON-RPC -32003
+                h_un, b_un = _sign(mcp_path, {
+                    'jsonrpc': '2.0', 'id': 3, 'method': 'tools/call',
+                    'params': {'name': 'echo_governed_module', 'arguments': {'message': 'hi'}},
+                }, 'mod-op')
+                st_un, res_un = asyncio.run(_asgi_post(asgi, mcp_path, h_un, b_un))
+                self.assertEqual(st_un, 200)
+                self.assertEqual(res_un['error']['code'], JSONRPC_GOVERNANCE_DENIED)
+                self.assertIn('module-not-admitted', res_un['error']['message'])
+
+                # 5. Admit workspace_search_module & json_policy_eval_module -> visible in tools/list
+                rt.admit_module('tenant-mcp', 'mod-op', 'tenant-mcp', 'workspace_search_module')
+                rt.admit_module('tenant-mcp', 'mod-op', 'tenant-mcp', 'json_policy_eval_module')
+                h_l1, b_l1 = _sign(mcp_path, {'jsonrpc': '2.0', 'id': 4, 'method': 'tools/list'}, 'mod-op')
+                st_l1, res_l1 = _http_post(base_url, h_l1, b_l1)
+                self.assertEqual(st_l1, 200)
+                tool_names = [x['name'] for x in res_l1['result']['tools']]
+                self.assertEqual(tool_names, ['json_policy_eval_module', 'workspace_search_module'])
+
+                # 6. tools/call on both sandboxed B08 modules + sandbox escape blocked with isError=True
+                with mock.patch.dict(os.environ, {'VERONICA_WORKSPACE_SEARCH_ROOT': str(jail)}):
+                    h_ws, b_ws = _sign(mcp_path, {
+                        'jsonrpc': '2.0', 'id': 'call-1', 'method': 'tools/call',
+                        'params': {'name': 'workspace_search_module', 'arguments': {'action': 'search', 'query': 'MCP_MARKER_721'}},
+                    }, 'mod-op')
+                    st_ws, res_ws = _http_post(base_url, h_ws, b_ws)
+                    self.assertEqual(st_ws, 200)
+                    self.assertFalse(res_ws['result']['isError'])
+                    self.assertEqual(res_ws['result']['structuredContent']['match_count'], 1)
+                    self.assertTrue(res_ws['result']['_meta']['response_digest'].startswith('sha256:'))
+
+                    h_esc, b_esc = _sign(mcp_path, {
+                        'jsonrpc': '2.0', 'id': 'call-esc', 'method': 'tools/call',
+                        'params': {'name': 'workspace_search_module', 'arguments': {'action': 'read', 'path': '.env'}},
+                    }, 'mod-op')
+                    st_esc, res_esc = asyncio.run(_asgi_post(asgi, mcp_path, h_esc, b_esc))
+                    self.assertEqual(st_esc, 200)
+                    self.assertTrue(res_esc['result']['isError'])
+                    self.assertIn('workspace-search-sensitive-path-blocked', res_esc['result']['content'][0]['text'])
+
+                h_jp, b_jp = _sign(mcp_path, {
+                    'jsonrpc': '2.0', 'id': 'call-2', 'method': 'tools/call',
+                    'params': {'name': 'json_policy_eval_module', 'arguments': {'action': 'digest', 'document': {'k': 1}}},
+                }, 'mod-op')
+                st_jp, res_jp = asyncio.run(_asgi_post(asgi, mcp_path, h_jp, b_jp))
+                self.assertEqual(st_jp, 200)
+                self.assertFalse(res_jp['result']['isError'])
+                self.assertTrue(res_jp['result']['structuredContent']['document_digest'].startswith('sha256:'))
+
+                # 7. RBAC: auditor can tools/list (200) but tools/call fails closed HTTP 403
+                h_al, b_al = _sign(mcp_path, {'jsonrpc': '2.0', 'id': 10, 'method': 'tools/list'}, 'aud-1')
+                st_al, _ = asyncio.run(_asgi_post(asgi, mcp_path, h_al, b_al))
+                self.assertEqual(st_al, 200)
+                h_ac, b_ac = _sign(mcp_path, {
+                    'jsonrpc': '2.0', 'id': 11, 'method': 'tools/call',
+                    'params': {'name': 'json_policy_eval_module', 'arguments': {'action': 'digest', 'document': {'k': 1}}},
+                }, 'aud-1')
+                st_ac, res_ac = asyncio.run(_asgi_post(asgi, mcp_path, h_ac, b_ac))
+                self.assertEqual(st_ac, 403)
+                self.assertIn('rbac-permission-denied:module:invoke', res_ac['error'])
+
+                # 8. Revoking module immediately removes it from tools/list and blocks tools/call (-32003)
+                rt.revoke_module('tenant-mcp', 'mod-op', 'tenant-mcp', 'workspace_search_module')
+                h_l2, b_l2 = _sign(mcp_path, {'jsonrpc': '2.0', 'id': 12, 'method': 'tools/list'}, 'mod-op')
+                _, res_l2 = asyncio.run(_asgi_post(asgi, mcp_path, h_l2, b_l2))
+                self.assertEqual([x['name'] for x in res_l2['result']['tools']], ['json_policy_eval_module'])
+
+                h_rv, b_rv = _sign(mcp_path, {
+                    'jsonrpc': '2.0', 'id': 13, 'method': 'tools/call',
+                    'params': {'name': 'workspace_search_module', 'arguments': {'action': 'list'}},
+                }, 'mod-op')
+                _, res_rv = asyncio.run(_asgi_post(asgi, mcp_path, h_rv, b_rv))
+                self.assertEqual(res_rv['error']['code'], JSONRPC_GOVERNANCE_DENIED)
+
+                # 9. JSON-RPC negative protocol validations
+                for bad_req, exp_code in (
+                    ({'jsonrpc': '1.0', 'id': 1, 'method': 'ping'}, JSONRPC_INVALID_REQUEST),
+                    ({'jsonrpc': '2.0', 'id': True, 'method': 'ping'}, JSONRPC_INVALID_REQUEST),
+                    ({'jsonrpc': '2.0', 'id': 2, 'method': 'unknown/op'}, JSONRPC_METHOD_NOT_FOUND),
+                    ({'jsonrpc': '2.0', 'id': 3, 'method': 'ping', 'params': ['bad']}, JSONRPC_INVALID_PARAMS),
+                    ({'jsonrpc': '2.0', 'id': 4, 'method': 'tools/call', 'params': {'name': '../etc', 'arguments': {}}}, JSONRPC_INVALID_PARAMS),
+                ):
+                    hb, bb = _sign(mcp_path, bad_req, 'mod-op')
+                    st_e, res_e = asyncio.run(_asgi_post(asgi, mcp_path, hb, bb))
+                    self.assertEqual(st_e, 200)
+                    self.assertEqual(res_e['error']['code'], exp_code, msg=res_e)
+
+                # 10. Module audit snapshot remains tamper-evident and verified
+                snap = rt.get_module_audit_snapshot('tenant-mcp', 'aud-1', 'tenant-mcp')
+                self.assertTrue(verify_module_audit_snapshot(snap)['verified'])
+            finally:
+                server.shutdown()
+                server.server_close()
+                t.join(timeout=5)
+                rt.close()
+
+    def test_mcp_stdio_subprocess_and_frame_size_limit(self) -> None:
+        with TemporaryDirectory() as tmp:
+            tmp_root = Path(tmp)
+            jail = tmp_root / 'jail'
+            jail.mkdir()
+            (jail / 'note.txt').write_text('STDIO_MCP_OK_721\n', encoding='utf-8')
+
+            env = dict(os.environ)
+            env['PYTHONPATH'] = str(Path(__file__).resolve().parents[2] / 'src')
+            env['VERONICA_WORKSPACE_SEARCH_ROOT'] = str(jail)
+
+            frames = [
+                json.dumps({'jsonrpc': '2.0', 'id': 1, 'method': 'initialize', 'params': {'protocolVersion': MCP_PROTOCOL_VERSION}}),
+                json.dumps({'jsonrpc': '2.0', 'method': 'notifications/initialized'}),
+                json.dumps({'jsonrpc': '2.0', 'id': 2, 'method': 'tools/list'}),
+                json.dumps({'jsonrpc': '2.0', 'id': 3, 'method': 'tools/call', 'params': {'name': 'workspace_search_module', 'arguments': {'action': 'search', 'query': 'STDIO_MCP_OK_721'}}}),
+                '{malformed json',
+            ]
+            proc = subprocess.run(
+                [
+                    sys.executable, '-B', '-m', 'veronica.cli', 'serve-mcp',
+                    '--data-dir', str(tmp_root / 'mcp_data'),
+                    '--tenant-id', 'tenant-stdio',
+                    '--principal-id', 'principal-stdio',
+                    '--admit', 'workspace_search_module',
+                    '--admit', 'json_policy_eval_module',
+                ],
+                input=('\n'.join(frames) + '\n').encode('utf-8'),
+                capture_output=True,
+                env=env,
+                timeout=20,
+                check=False,
+            )
+            self.assertEqual(proc.returncode, 0, msg=proc.stderr.decode('utf-8', errors='replace'))
+            out_lines = [ln for ln in proc.stdout.decode('utf-8').splitlines() if ln.strip()]
+            # 4 responses (notification produces 0 lines!)
+            self.assertEqual(len(out_lines), 4, msg=out_lines)
+            r1, r2, r3, r4 = [json.loads(ln) for ln in out_lines]
+            self.assertEqual(r1['id'], 1)
+            self.assertEqual(r1['result']['protocolVersion'], MCP_PROTOCOL_VERSION)
+            self.assertEqual([t['name'] for t in r2['result']['tools']], ['json_policy_eval_module', 'workspace_search_module'])
+            self.assertEqual(r3['id'], 3)
+            self.assertFalse(r3['result']['isError'])
+            self.assertEqual(r3['result']['structuredContent']['match_count'], 1)
+            self.assertEqual(r4['error']['code'], JSONRPC_PARSE_ERROR)
+
+            # Oversized line frame guard in serve_mcp_stdio_streams
+            in_buf = io.BytesIO(
+                (('{"x":"' + 'a' * 120 + '"}\n') + '{"jsonrpc":"2.0","id":9,"method":"ping"}\n').encode('utf-8')
+            )
+            out_buf = io.BytesIO()
+            serve_mcp_stdio_streams(
+                in_buf,
+                out_buf,
+                lambda obj: {'jsonrpc': '2.0', 'id': obj.get('id'), 'result': {}},
+                max_line_bytes=64,
+            )
+            lines = [json.loads(ln) for ln in out_buf.getvalue().decode('utf-8').splitlines()]
+            self.assertEqual(len(lines), 2)
+            self.assertEqual(lines[0]['error']['code'], JSONRPC_INVALID_REQUEST)
+            self.assertEqual(lines[0]['error']['message'], 'mcp-frame-too-large')
+            self.assertEqual(lines[1]['id'], 9)
+
+
+if __name__ == '__main__':
+    unittest.main()

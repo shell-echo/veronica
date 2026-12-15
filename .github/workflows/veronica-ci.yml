@@ -72,6 +72,7 @@ jobs:
           tests.integration.test_kernel_freeze_chain
           tests.integration.test_workbench_ui
           tests.integration.test_openai_governed_gateway
+          tests.integration.test_mcp_governed_host
 
       - name: Verify dependency lock baseline and A2/A3 tri-platform candidate locks
         env:

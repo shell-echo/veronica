@@ -439,10 +439,11 @@ class TestMultiTenantAsgiAdapter(unittest.TestCase):
                     '/v1/tenants/{tenant_id}/agent/audit',
                     '/v1/tenants/{tenant_id}/openai/v1/models',
                     '/v1/tenants/{tenant_id}/openai/v1/chat/completions',
+                    '/v1/tenants/{tenant_id}/mcp',
                     '/v1/tenants/{tenant_id}/rbac/whoami',
                 ):
                     self.assertIn(expected_path, oa['paths'])
-                self.assertEqual(len(oa['paths']), 24)
+                self.assertEqual(len(oa['paths']), 25)
                 self.assertIn('delete', oa['paths']['/v1/tenants/{tenant_id}/agent/sessions/{session_id}'])
                 self.assertIn('503', oa['paths']['/ready']['get']['responses'])
                 self.assertIn('get', oa['paths']['/v1/tenants/{tenant_id}/agent/grants'])

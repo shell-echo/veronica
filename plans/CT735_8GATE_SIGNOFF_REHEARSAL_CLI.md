@@ -39,7 +39,7 @@
 
 ## 4. 状态 / 阶段
 
-- 当前状态：`in_progress`
+- 当前状态：`accepted`
 - 所属阶段：AP00 / r36 外部 8-Gate 纯 CLI 签发仪式与沙箱演练（CT734–CT736 第 2 片，非正式 Gate 签发声明）
 
 ## 5. 验证计划
@@ -56,4 +56,9 @@
 
 ## 7. 偏差与剩余风险
 
-- 待验证与独立审查完成后登记。
+- **验证实证**：
+  - `git diff --check`、白名单核对、`pyproject.toml` 保持零第三方依赖 `dependencies = []`。
+  - 裸双版 Python（Apple CPython `3.9.6` & `mise` Python `3.13.16`，`-B -W default`，默认未改写 `PATH`）运行 `tests.integration.test_signed_gate_bundle` 全绿零警告（6 项通过，3 项真签名用例跳过，实证纯 stdlib `verify_8gate_signoff_rehearsal_report` 全量正负测、参数互斥与裸环境无子进程 `ed25519-cryptography-dependency-missing` fail-fast）。
+  - 隔离 Option A2 环境（`tools/runtime/.venv/bin/python`，`-B -W default`，默认未改写 `PATH`）：`test_signed_gate_bundle`（6/6）+ `test_go_witness_cross_language`（2/2）合计 **8/8 OK** 零警告，实证 9 组临时 CSPRNG 密钥（`0o600` 原子写入与零泄漏检测）纯 CLI 签发 + 1-bit 篡改/伪造公钥环双负测 + 相对路径符号链接 `--go-bin` 驱动零外部依赖 Go `1.26.10` Witness `crypto/ed25519` 双语言验真与 `--verify-file` / `--skip-go-witness` 全绿。
+- **独立审查**：独立只读审查首轮提出 `P2-1`（相对 `--go-bin` 经 `os.path.abspath` 归一化）、`P2-2`（`go version` 预探测兼容 `mise` shim）、`P3-1`（私钥 `memoryview` 循环写）、`P3-2`（`as_of_utc` 年份边界与 4 位年份格式化）、`P3-3`（`python_executable` 前置校验）、`P3-4`（计划命名同步）；次轮提出 1 项顺序微调 `P3-1`（`_probe_go_binary` 移至 `derive_ed25519_public_bytes` 之后确保无 `cryptography` 零子进程）；全部关闭后独立终审确认 **`P1=0, P2=0, P3=0` APPROVED**，全仓零遗留 P3。
+- **剩余风险与边界**：演练使用临时 `rehearsal-*` 密钥且强制 `rehearsal_only: true`、`prototype_only: true`、`formal_kernel_freeze_passed: false`、`public_activation_created: false`、`production_approved: false` 及全部 8 项诚实 `maturity` 标志，绝不构成正式 8-Gate 签发或生产批准。后继由 CT736 完成 §4.3 纯 CLI 操作手册、文档/CI 同步与全仓总封板。

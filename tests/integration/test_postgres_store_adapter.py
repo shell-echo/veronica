@@ -13,7 +13,6 @@ import subprocess
 import sys
 import tempfile
 import threading
-import time
 import types
 from typing import Optional, Tuple
 import unittest
@@ -151,6 +150,143 @@ class TestPostgresAgentStoreAdapter(unittest.TestCase):
                         self.assertEqual(sq.list_grants(principal_id='p1'), [])
             finally:
                 sq.close()
+
+        # Mocked asyncpg unit tests covering CT707 paths in bare stdlib CI:
+        #   - _init_schemas pg_advisory_xact_lock
+        #   - tenant_operation_lock re-entrancy & unlock-on-exception
+        #   - bounded pg_try_advisory_lock timeout (no orphan lock, depth remains 0)
+        #   - fail-closed _drop_connection when pg_advisory_unlock returns False or raises
+        #   - issue_grant sqlstate 23505 -> ValueError('agent-grant-already-exists:...')
+        #   - export_store_audit_stats readonly=True, isolation='repeatable_read'
+        events: list = []
+
+        class _MockTx:
+            def __init__(self, kwargs: dict) -> None:
+                self._kwargs = kwargs
+
+            async def __aenter__(self):
+                events.append(('tx_enter', dict(self._kwargs)))
+                return self
+
+            async def __aexit__(self, exc_type, exc, tb):
+                events.append(('tx_exit', exc_type is not None))
+                return False
+
+        class _MockPgConn:
+            def __init__(self, *, try_lock_ret: bool = True, unlock_ret: object = True, dup_insert: bool = False) -> None:
+                self.try_lock_ret = try_lock_ret
+                self.unlock_ret = unlock_ret
+                self.dup_insert = dup_insert
+                self.closed = False
+
+            def transaction(self, **kwargs):
+                return _MockTx(kwargs)
+
+            async def execute(self, sql: str, *args):
+                events.append(('execute', ' '.join(sql.split())[:60], args))
+                if self.dup_insert and 'INSERT INTO bp03_agent_grants' in sql:
+                    err = RuntimeError('duplicate key')
+                    err.sqlstate = '23505'  # type: ignore[attr-defined]
+                    raise err
+                return 'OK'
+
+            async def fetchrow(self, sql: str, *args):
+                events.append(('fetchrow', ' '.join(sql.split())[:60], args))
+                return None
+
+            async def fetch(self, sql: str, *args):
+                events.append(('fetch', ' '.join(sql.split())[:60], args))
+                return []
+
+            async def fetchval(self, sql: str, *args):
+                events.append(('fetchval', sql, args))
+                if 'pg_try_advisory_lock' in sql:
+                    return self.try_lock_ret
+                if 'pg_advisory_unlock' in sql:
+                    if isinstance(self.unlock_ret, Exception):
+                        raise self.unlock_ret
+                    return self.unlock_ret
+                return 0
+
+            async def close(self):
+                self.closed = True
+                events.append(('close',))
+
+        created_conns: list = []
+
+        def _make_mock_asyncpg(conn_factory):
+            m = types.ModuleType('asyncpg')
+
+            async def _conn(*, dsn, timeout):
+                c = conn_factory()
+                created_conns.append(c)
+                return c
+
+            m.connect = _conn  # type: ignore[attr-defined]
+            return m
+
+        # (a) Schema xact lock + re-entrant advisory lock + unlock on exception + repeatable_read + 23505 mapping
+        mock_mod_a = _make_mock_asyncpg(lambda: _MockPgConn(try_lock_ret=True, unlock_ret=True, dup_insert=True))
+        with mock.patch.dict(sys.modules, {'asyncpg': mock_mod_a}):
+            b_mock = PostgresAgentStoreBundle(fake_dsn, 'tenant-mock-a', connect_timeout=1.0)
+            try:
+                with b_mock.tenant_operation_lock():
+                    with b_mock.tenant_operation_lock():
+                        stats = b_mock.export_store_audit_stats()
+                        self.assertEqual(stats['grant_count'], 0)
+                try_calls = [e for e in events if e[0] == 'fetchval' and 'pg_try_advisory_lock' in e[1]]
+                unlock_calls = [e for e in events if e[0] == 'fetchval' and 'pg_advisory_unlock' in e[1]]
+                self.assertEqual(len(try_calls), 1)
+                self.assertEqual(len(unlock_calls), 1)
+                self.assertTrue(any(e[0] == 'execute' and 'pg_advisory_xact_lock' in e[1] for e in events))
+                self.assertIn(('tx_enter', {'readonly': True, 'isolation': 'repeatable_read'}), events)
+
+                with self.assertRaisesRegex(RuntimeError, 'inner-boom'):
+                    with b_mock.tenant_operation_lock():
+                        raise RuntimeError('inner-boom')
+                unlock_calls_after = [e for e in events if e[0] == 'fetchval' and 'pg_advisory_unlock' in e[1]]
+                self.assertEqual(len(unlock_calls_after), 2)
+                self.assertEqual(b_mock._advisory_lock_depth, 0)
+
+                with self.assertRaisesRegex(ValueError, 'agent-grant-already-exists:g-dup'):
+                    b_mock.issue_grant(
+                        grant_id='g-dup',
+                        tenant_id='tenant-mock-a',
+                        principal_id='p1',
+                        allowed_models=['gpt-4o-mini'],
+                        budget_token_limit=100,
+                        max_tokens_per_call=50,
+                    )
+            finally:
+                b_mock.close()
+
+        # (b) Bounded lock-wait timeout: raises TimeoutError cleanly without orphaning lock or breaking conn
+        mock_mod_to = _make_mock_asyncpg(lambda: _MockPgConn(try_lock_ret=False, unlock_ret=True))
+        with mock.patch.dict(sys.modules, {'asyncpg': mock_mod_to}):
+            b_to = PostgresAgentStoreBundle(fake_dsn, 'tenant-mock-to', connect_timeout=1.0)
+            try:
+                with self.assertRaisesRegex(TimeoutError, 'postgres-advisory-lock-timeout'):
+                    with b_to.tenant_operation_lock(wait_timeout=0.05):
+                        pass
+                self.assertEqual(b_to._advisory_lock_depth, 0)
+                self.assertIsNotNone(b_to._conn)
+                self.assertFalse(created_conns[-1].closed)
+            finally:
+                b_to.close()
+
+        # (c) Unlock returning False or raising must fail-closed by disconnecting session so Postgres drops lock
+        for bad_unlock in (False, RuntimeError('unlock-network-fail')):
+            mock_mod_ul = _make_mock_asyncpg(lambda _u=bad_unlock: _MockPgConn(try_lock_ret=True, unlock_ret=_u))
+            with mock.patch.dict(sys.modules, {'asyncpg': mock_mod_ul}):
+                b_ul = PostgresAgentStoreBundle(fake_dsn, 'tenant-mock-ul', connect_timeout=1.0)
+                try:
+                    with b_ul.tenant_operation_lock():
+                        pass
+                    self.assertEqual(b_ul._advisory_lock_depth, 0)
+                    self.assertIsNone(b_ul._conn)
+                    self.assertTrue(created_conns[-1].closed)
+                finally:
+                    b_ul.close()
         store.close()
 
     def test_runtime_env_wiring_fail_closed_and_compose_a3_contract(self) -> None:
@@ -560,13 +696,18 @@ class TestPostgresAgentStoreAdapter(unittest.TestCase):
     def test_live_postgres_multi_replica_concurrent_fencing_and_budget_race(self) -> None:
         """Prove two independent Postgres connections serialize same-tenant turns with zero double-spend or turn_id collision."""
 
+        race_lock_held = threading.Event()
+        other_completed_while_race_locked = threading.Event()
+
         class _SlowStubProvider(DeterministicStubLlmAdapter):
-            def __init__(self, delay_s: float = 0.08) -> None:
+            def __init__(self) -> None:
                 super().__init__(provider_id='veronica-slow-stub')
-                self._delay_s = delay_s
 
             def complete(self, request: LlmCompletionRequest):
-                time.sleep(self._delay_s)
+                # Signal that tenant-pg-race actively holds its advisory lock and wait for tenant-pg-other
+                # to finish its turn concurrently, proving per-tenant (not global) locking deterministically.
+                race_lock_held.set()
+                other_completed_while_race_locked.wait(timeout=5.0)
                 return super().complete(request)
 
         # Two completely independent connections for the SAME tenant (simulating 2 separate hosts/pods)
@@ -574,8 +715,8 @@ class TestPostgresAgentStoreAdapter(unittest.TestCase):
         store_r1 = PostgresAgentStoreBundle(TEST_PG_DSN, 'tenant-pg-race')
         store_r2 = PostgresAgentStoreBundle(TEST_PG_DSN, 'tenant-pg-race')
         store_other = PostgresAgentStoreBundle(TEST_PG_DSN, 'tenant-pg-other')
-        runner_r1 = GovernedAgentLlmRunner(None, 'tenant-pg-race', _SlowStubProvider(0.08), store=store_r1)
-        runner_r2 = GovernedAgentLlmRunner(None, 'tenant-pg-race', _SlowStubProvider(0.08), store=store_r2)
+        runner_r1 = GovernedAgentLlmRunner(None, 'tenant-pg-race', _SlowStubProvider(), store=store_r1)
+        runner_r2 = GovernedAgentLlmRunner(None, 'tenant-pg-race', _SlowStubProvider(), store=store_r2)
         runner_other = GovernedAgentLlmRunner(None, 'tenant-pg-other', DeterministicStubLlmAdapter(), store=store_other)
 
         try:
@@ -641,7 +782,8 @@ class TestPostgresAgentStoreAdapter(unittest.TestCase):
 
             def _turn_other() -> None:
                 barrier_turn.wait()
-                t0 = time.monotonic()
+                # Wait until tenant-pg-race is actively holding its advisory lock inside complete().
+                self.assertTrue(race_lock_held.wait(timeout=5.0))
                 res = runner_other.execute_turn(
                     caller_tenant_id='tenant-pg-other',
                     caller_principal_id='principal-other',
@@ -653,7 +795,8 @@ class TestPostgresAgentStoreAdapter(unittest.TestCase):
                         max_tokens=20,
                     ),
                 )
-                other_outcome.append((res['status'], time.monotonic() - t0))
+                other_outcome.append(res['status'])
+                other_completed_while_race_locked.set()
 
             threads = [
                 threading.Thread(target=_turn_on, args=('r1', runner_r1)),
@@ -667,8 +810,8 @@ class TestPostgresAgentStoreAdapter(unittest.TestCase):
 
             self.assertEqual(sorted(k for k, _ in turn_outcomes), ['budget', 'ok'], msg=turn_outcomes)
             self.assertTrue(any('agent-budget-exceeded' in msg for k, msg in turn_outcomes if k == 'budget'))
-            self.assertEqual(len(other_outcome), 1)
-            self.assertEqual(other_outcome[0][0], 'completed')
+            self.assertTrue(other_completed_while_race_locked.is_set())
+            self.assertEqual(other_outcome, ['completed'])
 
             # 3. Both replicas export byte-identical repeatable-read audit snapshots with strictly 1 completed turn & <= 35 tokens.
             snap_r1 = runner_r1.export_audit_snapshot(caller_tenant_id='tenant-pg-race')

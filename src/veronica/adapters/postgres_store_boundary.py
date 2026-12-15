@@ -19,6 +19,7 @@ import math
 import re
 import struct
 import threading
+import time
 from typing import Any, Iterator, List, Optional, Tuple
 from urllib import parse as urlparse
 
@@ -181,25 +182,83 @@ class PostgresAgentStoreBundle:
                 self.close()
                 raise
 
-    def _run(self, coro: Any) -> Any:
+    def _run(self, coro: Any, *, timeout: Optional[float] = None) -> Any:
         assert self._loop is not None
+        wait_s = (self._timeout * 2) if timeout is None else float(timeout)
         fut = asyncio.run_coroutine_threadsafe(coro, self._loop)
-        return fut.result(timeout=self._timeout * 2)
+        try:
+            return fut.result(timeout=wait_s)
+        except BaseException:
+            fut.cancel()
+            raise
+
+    def _drop_connection(self) -> None:
+        """Fail-closed disconnect current PostgreSQL session so any server advisory locks release immediately."""
+        with self._init_lock:
+            conn = self._conn
+            loop = self._loop
+            thread = self._thread
+            self._conn = None
+            self._loop = None
+            self._thread = None
+            if conn is not None and loop is not None:
+                try:
+                    fut = asyncio.run_coroutine_threadsafe(conn.close(), loop)
+                    fut.result(timeout=min(self._timeout, 2.0))
+                except Exception:
+                    pass
+            if loop is not None:
+                try:
+                    loop.call_soon_threadsafe(loop.stop)
+                except Exception:
+                    pass
+            if thread is not None and thread is not threading.current_thread():
+                thread.join(timeout=3.0)
+            if loop is not None:
+                try:
+                    loop.close()
+                except Exception:
+                    pass
+
+    async def _acquire_advisory_lock_bounded(self, k1: int, k2: int, wait_timeout: float) -> None:
+        deadline = time.monotonic() + wait_timeout
+        while True:
+            got = await self._conn.fetchval('SELECT pg_try_advisory_lock($1, $2)', k1, k2)
+            if got is True:
+                return
+            remaining = deadline - time.monotonic()
+            if remaining <= 0:
+                raise TimeoutError('postgres-advisory-lock-timeout')
+            await asyncio.sleep(min(0.02, remaining))
 
     @contextlib.contextmanager
-    def tenant_operation_lock(self) -> Iterator[None]:
+    def tenant_operation_lock(self, *, wait_timeout: Optional[float] = None) -> Iterator[None]:
         """Acquire per-tenant PostgreSQL session advisory lock for cross-replica fencing.
 
-        Serializes critical read-check-write sections for the same `tenant_id` across
-        independent replicas while keeping distinct tenants 100% concurrent. Re-entrant
-        within the same thread; automatically released by PostgreSQL if a replica is SIGKILLed.
+        Uses bounded non-blocking `pg_try_advisory_lock` polling so lock-wait timeouts never
+        orphan an in-flight `pg_advisory_lock` query. If `pg_advisory_unlock` fails or returns
+        false, fails closed by disconnecting the session so PostgreSQL immediately releases the lock.
         """
+        lock_wait = self._timeout if wait_timeout is None else float(wait_timeout)
+        if isinstance(wait_timeout, bool) or not math.isfinite(lock_wait) or lock_wait <= 0:
+            raise ValueError('postgres-invalid-timeout')
         self._ensure_connected()
         with self._advisory_lock_guard:
             acquired_here = False
             if self._advisory_lock_depth == 0:
                 k1, k2 = self._tenant_lock_keys
-                self._run(self._conn.execute('SELECT pg_advisory_lock($1, $2)', k1, k2))
+                try:
+                    self._run(
+                        self._acquire_advisory_lock_bounded(k1, k2, lock_wait),
+                        timeout=lock_wait + self._timeout,
+                    )
+                except TimeoutError as exc:
+                    if str(exc) != 'postgres-advisory-lock-timeout':
+                        self._drop_connection()
+                    raise
+                except BaseException:
+                    self._drop_connection()
+                    raise
                 acquired_here = True
             self._advisory_lock_depth += 1
             try:
@@ -209,9 +268,14 @@ class PostgresAgentStoreBundle:
                 if acquired_here and self._advisory_lock_depth == 0 and not self._closed and self._conn is not None:
                     k1, k2 = self._tenant_lock_keys
                     try:
-                        self._run(self._conn.execute('SELECT pg_advisory_unlock($1, $2)', k1, k2))
+                        unlocked = self._run(
+                            self._conn.fetchval('SELECT pg_advisory_unlock($1, $2)', k1, k2),
+                            timeout=min(self._timeout, 5.0),
+                        )
+                        if unlocked is not True:
+                            self._drop_connection()
                     except Exception:
-                        pass
+                        self._drop_connection()
 
     async def _init_schemas(self) -> None:
         async with self._conn.transaction():
@@ -599,23 +663,4 @@ class PostgresAgentStoreBundle:
 
     def close(self) -> None:
         self._closed = True
-        if self._conn is not None and self._loop is not None:
-            try:
-                self._run(self._conn.close())
-            except Exception:
-                pass
-            self._conn = None
-        if self._loop is not None:
-            try:
-                self._loop.call_soon_threadsafe(self._loop.stop)
-            except Exception:
-                pass
-        if self._thread is not None:
-            self._thread.join(timeout=3.0)
-            self._thread = None
-        if self._loop is not None:
-            try:
-                self._loop.close()
-            except Exception:
-                pass
-            self._loop = None
+        self._drop_connection()

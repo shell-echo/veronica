@@ -1,5 +1,8 @@
 # 实施切片计划索引
 
+[CT731 r36 外部 8-Gate Ed25519 密码学签发信封、职责分离公钥环与离线验签 CLI](CT731_SIGNED_GATE_BUNDLE_ED25519.md)
+`in_progress`（阶段 AP00/r36 外部 8-Gate Ed25519 签名链第 1 片→扩展 `ed25519_boundary.py` 适配器原语，新增 `signed_gate_bundle.py` 与 `veronica issue-gate-result` / `veronica verify-signed-gate-bundle` CLI，实现按 Gate 职责分离公钥环、吊销、外部 `--keyring-file` 防自签与 8+1 链绑定验签，接入 CI 第 28 套集成测试，非正式 Gate 签发声明）。
+
 [CT730 r36 8-Gate 正式审签操作总包归档、CI/文档同步与 CT728–CT730 全仓总封板](CT730_R36_8GATE_SIGNOFF_PACKET_AND_FINAL_SEAL.md)
 `accepted`（阶段 AP00/r36 8-Gate 正式审签准备总包第 3 片收官总封板→归档无 `.git` 自包含的 `plans/contract_foundation/R36_8GATE_KERNEL_FREEZE_SIGNOFF_PACKET.md`（11/11 规范摘要实测吻合、15/15 链接有效、显式声明 `ExtensionFreezeGate` `applicability: "required"`），将 `build-freeze-readiness-dossier` 接入双版 CI，同步 `docs/DEPLOYMENT_PROTOTYPE.md` §7/§9/§15（20/20 链接有效），并完成双版 5 核心 **19/19** + 全 27 集成与 Go 跨语言 **114/114 OK** + Go Witness **10/10 PASS** + 隔离 A2 **12/12 OK** + 6 项 CLI（含无 `.git` `485` 文件）跨版本同摘要总封板，独立终审 **`0/0/0`**，全仓零遗留 P3，非正式 Gate 签发声明）。
 

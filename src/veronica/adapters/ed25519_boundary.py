@@ -51,6 +51,47 @@ def _load_ed25519_primitives():
     return Ed25519PrivateKey, Ed25519PublicKey, InvalidSignature
 
 
+def derive_ed25519_public_bytes(private_key_bytes: bytes) -> bytes:
+    """Derive raw 32-byte Ed25519 public key from raw 32-byte private key."""
+    if not isinstance(private_key_bytes, (bytes, bytearray)) or len(private_key_bytes) != 32:
+        raise ValueError('ed25519-invalid-private-key-length')
+    Ed25519PrivateKey, _, _ = _load_ed25519_primitives()
+    from cryptography.hazmat.primitives import serialization
+
+    sk = Ed25519PrivateKey.from_private_bytes(bytes(private_key_bytes))
+    return sk.public_key().public_bytes(
+        encoding=serialization.Encoding.Raw,
+        format=serialization.PublicFormat.Raw,
+    )
+
+
+def sign_ed25519_message(private_key_bytes: bytes, message: bytes) -> bytes:
+    """Sign an arbitrary canonical byte message with a raw 32-byte Ed25519 private key."""
+    if not isinstance(private_key_bytes, (bytes, bytearray)) or len(private_key_bytes) != 32:
+        raise ValueError('ed25519-invalid-private-key-length')
+    if not isinstance(message, (bytes, bytearray)):
+        raise ValueError('ed25519-invalid-message-type')
+    Ed25519PrivateKey, _, _ = _load_ed25519_primitives()
+    sk = Ed25519PrivateKey.from_private_bytes(bytes(private_key_bytes))
+    return bytes(sk.sign(bytes(message)))
+
+
+def verify_ed25519_message(public_key_bytes: bytes, message: bytes, signature_bytes: bytes) -> None:
+    """Verify a raw 64-byte Ed25519 signature over `message` with a raw 32-byte public key."""
+    if not isinstance(public_key_bytes, (bytes, bytearray)) or len(public_key_bytes) != 32:
+        raise ValueError('ed25519-invalid-public-key-length')
+    if not isinstance(message, (bytes, bytearray)):
+        raise ValueError('ed25519-invalid-message-type')
+    if not isinstance(signature_bytes, (bytes, bytearray)) or len(signature_bytes) != 64:
+        raise ValueError('ed25519-invalid-signature-length')
+    _, Ed25519PublicKey, InvalidSignature = _load_ed25519_primitives()
+    pk = Ed25519PublicKey.from_public_bytes(bytes(public_key_bytes))
+    try:
+        pk.verify(bytes(signature_bytes), bytes(message))
+    except InvalidSignature as exc:
+        raise SignatureVerificationError('ed25519-signature-invalid') from exc
+
+
 def canonical_ed25519_signing_input(
     key_id: str,
     method: str,

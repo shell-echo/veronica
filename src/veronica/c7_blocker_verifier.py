@@ -2,14 +2,15 @@
 
 Audits the 3 explicit C7 blockers into a tamper-evident dossier for independent Gate reviewers:
   - B1 (`original_parents_open:8600`): parses `r36_parent_disposition_inventory.csv`
-    (13 tables, 8,600/8,600 unique parents with `r36_named_rows == original_rows`,
+    (13 unique tables, 8,600/8,600 unique parents with per-row `r36_named_rows == original_rows`,
     `no_named_disposition_rows == 0`, `c3_status == 'open_not_reclassified'`) and binds
     live C5 `manifest_digest` (31 canonical packages).
   - B2 (`r36_new_architecture_requirements_unexecuted:49`): invokes
     `parse_r36_49_requirements_map(repo_root)` verifying all 49 requirements, mapped path refs,
     and honest `all_formal_status_not_executed == True`.
   - B3 (`target_environment_evidence_missing`): optionally binds and fail-closed verifies an
-    external target-environment `handoff_packet` against live C5 `manifest_digest` & `blueprint_digest`.
+    external target-environment `handoff_packet` against live C5 `manifest_digest` & `blueprint_digest`,
+    recording `target_env_evidence_attached` from `attached_runtime_evidence.target_env`.
 
 Pure Python 3.9+ standard library, zero unlocked third-party deps, zero test-module imports.
 Honesty boundary: auditing blocker readiness does NOT close C7 or issue a formal GateResult.
@@ -35,6 +36,7 @@ from veronica.handoff_packet import verify_handoff_packet
 
 
 C7_BLOCKER_DOSSIER_FORMAT = 'veronica-c7-blocker-closure-dossier-v1'
+TARGET_ENV_SCOPE_A2 = 'option-a2-readonly-container-linux-arm64-amd64'
 _SHA256_RE = re.compile(r'^sha256:[0-9a-f]{64}$')
 _DOSSIER_BODY_KEYS = frozenset((
     'format',
@@ -48,6 +50,33 @@ _DOSSIER_BODY_KEYS = frozenset((
     'blocker_b2_r36_49_requirements',
     'blocker_b3_target_environment',
     'maturity',
+))
+_B1_KEYS = frozenset((
+    'blocker_id',
+    'inventory_sha256',
+    'table_count',
+    'unique_parents_total',
+    'r36_named_parents_total',
+    'unmapped_parents_total',
+    'formal_status',
+    'ready_for_independent_c7_signoff',
+))
+_B2_KEYS = frozenset((
+    'blocker_id',
+    'coverage_map_sha256',
+    'requirement_count',
+    'total_mapped_path_refs',
+    'unique_mapped_test_file_count',
+    'formal_status',
+    'ready_for_independent_c7_signoff',
+))
+_B3_KEYS = frozenset((
+    'blocker_id',
+    'external_handoff_attached',
+    'target_env_evidence_attached',
+    'handoff_packet_digest',
+    'formal_status',
+    'ready_for_independent_c7_signoff',
 ))
 
 
@@ -99,38 +128,32 @@ def _load_c5_manifest(repo_root: Path) -> dict:
 def _audit_b1_original_parents(repo_root: Path) -> dict:
     inv_path = repo_root / 'plans' / 'contract_foundation' / 'traceability' / 'r36_parent_disposition_inventory.csv'
     _require(inv_path.is_file() and not inv_path.is_symlink(), 'c7-b1-inventory-missing')
-    tables = []
+    seen_tables = set()
     total_original = 0
     total_r36_named = 0
     total_unmapped = 0
-    all_c3_open = True
     with inv_path.open('r', encoding='utf-8', newline='') as f:
         reader = csv.DictReader(f)
         for row in reader:
+            tbl = row['original_table'].strip()
+            _require(bool(tbl) and tbl not in seen_tables, 'c7-b1-duplicate-or-empty-table')
+            seen_tables.add(tbl)
             orig = int(row['original_rows'])
             named = int(row['r36_named_rows'])
             unmapped = int(row['no_named_disposition_rows'])
             c3_st = row['c3_status'].strip()
+            _require(orig > 0 and named == orig and unmapped == 0, 'c7-b1-row-invariant-failed')
+            _require(c3_st == 'open_not_reclassified', 'c7-b1-unexpected-c3-reclassification')
             total_original += orig
             total_r36_named += named
             total_unmapped += unmapped
-            if c3_st != 'open_not_reclassified':
-                all_c3_open = False
-            tables.append({
-                'original_table': row['original_table'].strip(),
-                'original_rows': orig,
-                'r36_named_rows': named,
-                'no_named_disposition_rows': unmapped,
-                'c3_status': c3_st,
-            })
-    _require(len(tables) == 13, 'c7-b1-table-count-invalid')
+    _require(len(seen_tables) == 13, 'c7-b1-table-count-invalid')
     _require(total_original == 8600, 'c7-b1-parent-count-invalid')
     _require(total_r36_named == 8600 and total_unmapped == 0, 'c7-b1-unmapped-parents')
-    _require(all_c3_open, 'c7-b1-unexpected-c3-reclassification')
     return {
         'blocker_id': 'original_parents_open:8600',
         'inventory_sha256': _file_sha256(inv_path),
-        'table_count': len(tables),
+        'table_count': len(seen_tables),
         'unique_parents_total': total_original,
         'r36_named_parents_total': total_r36_named,
         'unmapped_parents_total': total_unmapped,
@@ -183,17 +206,21 @@ def collect_c7_blocker_closure_dossier(
             handoff_packet.get('blueprint', {}).get('digest') == bp_dig,
             'c7-b3-handoff-blueprint-drift',
         )
+        attached = handoff_packet.get('attached_runtime_evidence')
+        target_env_present = isinstance(attached, dict) and attached.get('target_env') is not None
         b3 = {
             'blocker_id': 'target_environment_evidence_missing',
             'external_handoff_attached': True,
+            'target_env_evidence_attached': target_env_present,
             'handoff_packet_digest': ver_hp['handoff_packet_digest'],
             'formal_status': 'not_executed',
-            'ready_for_independent_c7_signoff': True,
+            'ready_for_independent_c7_signoff': target_env_present,
         }
     else:
         b3 = {
             'blocker_id': 'target_environment_evidence_missing',
             'external_handoff_attached': False,
+            'target_env_evidence_attached': False,
             'handoff_packet_digest': None,
             'formal_status': 'not_executed',
             'ready_for_independent_c7_signoff': False,
@@ -202,7 +229,7 @@ def collect_c7_blocker_closure_dossier(
     body = {
         'format': C7_BLOCKER_DOSSIER_FORMAT,
         'decision_sequence': 'G1-A+G2-A',
-        'target_environment_scope': 'option-a2-readonly-container-linux-arm64-amd64',
+        'target_environment_scope': TARGET_ENV_SCOPE_A2,
         'blueprint_revision': bp_rev,
         'blueprint_digest': bp_dig,
         'manifest_digest': man_dig,
@@ -224,6 +251,7 @@ def verify_c7_blocker_closure_dossier(dossier: dict) -> dict:
     _require(set(body.keys()) == _DOSSIER_BODY_KEYS, 'c7-dossier-keys')
     _require(body['format'] == C7_BLOCKER_DOSSIER_FORMAT, 'c7-dossier-format')
     _require(body['decision_sequence'] == 'G1-A+G2-A', 'c7-dossier-decision-sequence')
+    _require(body['target_environment_scope'] == TARGET_ENV_SCOPE_A2, 'c7-dossier-target-scope')
     _require(type(body['blueprint_revision']) is str and bool(body['blueprint_revision']), 'c7-dossier-blueprint')
     for dk in ('blueprint_digest', 'manifest_digest'):
         _require(type(body[dk]) is str and _SHA256_RE.fullmatch(body[dk]) is not None, f'c7-dossier-{dk}')
@@ -232,47 +260,66 @@ def verify_c7_blocker_closure_dossier(dossier: dict) -> dict:
     b1 = body['blocker_b1_original_parents']
     _require(
         type(b1) is dict
-        and b1.get('blocker_id') == 'original_parents_open:8600'
-        and type(b1.get('inventory_sha256')) is str
+        and set(b1.keys()) == _B1_KEYS
+        and b1['blocker_id'] == 'original_parents_open:8600'
+        and type(b1['inventory_sha256']) is str
         and _SHA256_RE.fullmatch(b1['inventory_sha256']) is not None
-        and b1.get('table_count') == 13
-        and b1.get('unique_parents_total') == 8600
-        and b1.get('r36_named_parents_total') == 8600
-        and b1.get('unmapped_parents_total') == 0
-        and b1.get('formal_status') == 'open',
+        and type(b1['table_count']) is int
+        and b1['table_count'] == 13
+        and type(b1['unique_parents_total']) is int
+        and b1['unique_parents_total'] == 8600
+        and type(b1['r36_named_parents_total']) is int
+        and b1['r36_named_parents_total'] == 8600
+        and type(b1['unmapped_parents_total']) is int
+        and b1['unmapped_parents_total'] == 0
+        and b1['formal_status'] == 'open'
+        and b1['ready_for_independent_c7_signoff'] is True,
         'c7-dossier-b1-invalid',
     )
 
     b2 = body['blocker_b2_r36_49_requirements']
     _require(
         type(b2) is dict
-        and b2.get('blocker_id') == 'r36_new_architecture_requirements_unexecuted:49'
-        and type(b2.get('coverage_map_sha256')) is str
+        and set(b2.keys()) == _B2_KEYS
+        and b2['blocker_id'] == 'r36_new_architecture_requirements_unexecuted:49'
+        and type(b2['coverage_map_sha256']) is str
         and _SHA256_RE.fullmatch(b2['coverage_map_sha256']) is not None
-        and b2.get('requirement_count') == 49
-        and type(b2.get('total_mapped_path_refs')) is int
+        and type(b2['requirement_count']) is int
+        and b2['requirement_count'] == 49
+        and type(b2['total_mapped_path_refs']) is int
         and b2['total_mapped_path_refs'] > 0
-        and b2.get('formal_status') == 'not_executed',
+        and type(b2['unique_mapped_test_file_count']) is int
+        and b2['unique_mapped_test_file_count'] > 0
+        and b2['formal_status'] == 'not_executed'
+        and b2['ready_for_independent_c7_signoff'] is True,
         'c7-dossier-b2-invalid',
     )
 
     b3 = body['blocker_b3_target_environment']
     _require(
         type(b3) is dict
-        and b3.get('blocker_id') == 'target_environment_evidence_missing'
-        and type(b3.get('external_handoff_attached')) is bool
-        and b3.get('formal_status') == 'not_executed',
+        and set(b3.keys()) == _B3_KEYS
+        and b3['blocker_id'] == 'target_environment_evidence_missing'
+        and type(b3['external_handoff_attached']) is bool
+        and type(b3['target_env_evidence_attached']) is bool
+        and type(b3['ready_for_independent_c7_signoff']) is bool
+        and b3['formal_status'] == 'not_executed',
         'c7-dossier-b3-invalid',
     )
     if b3['external_handoff_attached']:
         _require(
-            type(b3.get('handoff_packet_digest')) is str
+            type(b3['handoff_packet_digest']) is str
             and _SHA256_RE.fullmatch(b3['handoff_packet_digest']) is not None
-            and b3.get('ready_for_independent_c7_signoff') is True,
+            and b3['ready_for_independent_c7_signoff'] is b3['target_env_evidence_attached'],
             'c7-dossier-b3-handoff-invalid',
         )
     else:
-        _require(b3.get('handoff_packet_digest') is None, 'c7-dossier-b3-handoff-invalid')
+        _require(
+            b3['handoff_packet_digest'] is None
+            and b3['target_env_evidence_attached'] is False
+            and b3['ready_for_independent_c7_signoff'] is False,
+            'c7-dossier-b3-handoff-invalid',
+        )
 
     expected_maturity = _honest_maturity()
     actual_maturity = body['maturity']
@@ -291,9 +338,10 @@ def verify_c7_blocker_closure_dossier(dossier: dict) -> dict:
         'c7_blocker_dossier_digest': declared,
         'manifest_digest': body['manifest_digest'],
         'external_handoff_attached': b3['external_handoff_attached'],
+        'target_env_evidence_attached': b3['target_env_evidence_attached'],
         'all_three_blockers_ready_for_signoff': bool(
-            b1.get('ready_for_independent_c7_signoff')
-            and b2.get('ready_for_independent_c7_signoff')
-            and b3.get('ready_for_independent_c7_signoff')
+            b1['ready_for_independent_c7_signoff']
+            and b2['ready_for_independent_c7_signoff']
+            and b3['ready_for_independent_c7_signoff']
         ),
     }

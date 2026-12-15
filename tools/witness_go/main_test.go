@@ -369,6 +369,29 @@ func TestVerifyA3ContainerStackPositiveAndNegative(t *testing.T) {
 		t.Fatalf("expected valid live A3 report, got res=%v err=%v", liveRes, err)
 	}
 
+	// Positive contracts_only mode
+	contractsBody := map[string]any{
+		"format":             formatA3ContainerStack,
+		"blueprint_revision": "veronica-blueprint-kernel-v1-revision-0036",
+		"mode":               "contracts_only",
+		"verified":           true,
+		"contracts_verified": true,
+		"lock_package_count": json.Number("14"),
+		"contract_digests":   makeLiveBody()["contract_digests"],
+		"maturity":           makeLiveBody()["maturity"],
+	}
+	contractsRes, err := verifyA3ContainerStackReport(seal(contractsBody))
+	if err != nil || contractsRes["verified"] != true || contractsRes["mode"] != "contracts_only" {
+		t.Fatalf("expected valid contracts_only A3 report, got res=%v err=%v", contractsRes, err)
+	}
+
+	// Negative: extra injected key inside maturity (even with rehashed digest)
+	badMatExtra := makeLiveBody()
+	badMatExtra["maturity"].(map[string]any)["contract_issued"] = true
+	if _, err := verifyA3ContainerStackReport(seal(badMatExtra)); err == nil || !strings.Contains(err.Error(), "maturity-extra-keys-rejected") {
+		t.Fatalf("expected maturity-extra-keys-rejected, got: %v", err)
+	}
+
 	// Negative: tampered digest
 	tampered := seal(makeLiveBody())
 	tampered["a3_container_stack_digest"] = "sha256:" + strings.Repeat("0", 64)

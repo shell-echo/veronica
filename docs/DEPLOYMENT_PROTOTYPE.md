@@ -178,6 +178,7 @@ go run . verify-module-audit /path/to/module_audit.json
 go run . verify-workorder-audit /path/to/workorder_audit.json
 go run . verify-handoff-packet /path/to/handoff_packet.json
 go run . verify-gate-submission /path/to/veronica_c7_and_lock_gate_submission.json
+go run . verify-a3-container-stack /path/to/a3_container_stack_report.json
 ```
 
 ## 10. 方案 A2 可观测性与 OpenAPI 3.1 契约（CT686–CT687）

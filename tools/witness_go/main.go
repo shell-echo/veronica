@@ -297,6 +297,8 @@ func verifyHonestMaturity(m map[string]any, requireContractIssuedFalse bool) err
 		if len(mat) != 8 {
 			return errors.New("maturity-extra-keys-rejected")
 		}
+	} else if len(mat) != 7 {
+		return errors.New("maturity-extra-keys-rejected")
 	}
 	parents, err := requireExactInt(mat, "original_parents_open")
 	if err != nil || parents != 8600 {

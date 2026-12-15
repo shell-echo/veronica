@@ -34,7 +34,7 @@
 
 ## 4. 状态 / 阶段
 
-- 当前状态：`in_progress`
+- 当前状态：`accepted`
 - 所属阶段：AP00 / r36 外部 8-Gate Ed25519 密码学签名链（CT731–CT733 第 2 片，非正式 Gate 签发声明）
 
 ## 5. 验证计划
@@ -51,4 +51,9 @@
 
 ## 7. 偏差与剩余风险
 
-- 待验证与独立审查完成后登记。
+- **验证实证**：
+  - `git diff --check`、白名单核对、`gofmt -l tools/witness_go/` 零差异，`tools/witness_go/go.mod` 零外部 `require` 且无 `go.sum`。
+  - Go `1.26.10`：`go vet ./...` 零警告，`go test -count=1 -v ./...` 全部 **11/11 PASS**（含 `TestVerifySignedGateBundleEd25519PositiveAndNegative` 全 8+1 职责分离正测及 `--keyring`/1-bit 篡改/越权/吊销/跨分支 `subject_digest`/前驱自循环/重复键等全量负测）。
+  - 裸双版 Python（Apple CPython `3.9.6` & mise `3.13.16`，`-B -W default`）+ 隔离 Option A2 环境（`tools/runtime/.venv/bin/python`）执行 `tests.integration.test_go_witness_cross_language` 全部 **2/2 OK** 零警告，实证 Python `cryptography` 签发完整 8+1 独立职责分离 Ed25519 总包 → 零外部依赖 Go `1.26.10` `crypto/ed25519` 离线验真通过，且拦截 `--keyring` 不匹配/空值、1-bit 篡改、跨分支 `subject_digest` 与重复 JSON 键。
+- **独立审查**：独立只读 reviewer 审阅首版提出 `P1-1`（`verifyGateResult` 补齐跨分支 `subject_digest` 与前驱自循环校验对齐 Python）、`P2-1`（扩充 Go 单测负向用例）、`P2-2`（扩充 A2 跨语言负测）；修复后独立复审结论 **`P1=0, P2=0, P3=0` APPROVED**，全仓零遗留 P3。
+- **剩余风险与边界**：本切片交付第二语言 Go `crypto/ed25519` 独立离线验签能力，不构成正式 Gate 签发或生产批准声明；`public_activation_created: false` 与 `production_approved: false` 保持不变。后继由 CT733 完成文档、审签总包摘要刷新、CI 对齐与全仓封板。

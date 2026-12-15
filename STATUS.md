@@ -4,7 +4,7 @@
 
 **总目标进行中**。交付可复现构建、可运行、可部署、可验收的 Veronica 平台。
 当前里程碑为 accepted r36 的全域 C2 原子追溯和 C3 强制机器关系。
-最近更新：2026-12-15 20:14 Asia/Shanghai。已完成 GitHub 214 条遗留远端分支（对应未合并 PR 自动关闭）与 148 条本地分支清理，正在推进「r36 外部 8-Gate Ed25519 签名链与 Go `crypto/ed25519` 双语言验签（CT731–CT733）」：第 1 片 [CT731](plans/CT731_SIGNED_GATE_BUNDLE_ED25519.md)（`signed_gate_bundle.py` 与 `veronica issue-gate-result` / `veronica verify-signed-gate-bundle`，接入 CI 第 28 套集成，独立终审 **`0/0/0`**）已合入 `main`；接下来顺次推进 CT732（Go `1.26.10` Witness `crypto/ed25519` 第 11 子命令 `verify-signed-gate-bundle`）与 CT733（审签总包/CI/文档同步与全仓封板）。
+最近更新：2026-12-15 20:25 Asia/Shanghai。已完成 GitHub 214 条遗留远端分支（对应未合并 PR 自动关闭）与 148 条本地分支清理，正在推进「r36 外部 8-Gate Ed25519 签名链与 Go `crypto/ed25519` 双语言验签（CT731–CT733）」：前 2 片 [CT731](plans/CT731_SIGNED_GATE_BUNDLE_ED25519.md) 与 [CT732](plans/CT732_GO_WITNESS_ED25519_SIGNED_GATE_BUNDLE.md)（零外部依赖 Go `1.26.10` Witness 原生 `crypto/ed25519` 第 11 子命令 `verify-signed-gate-bundle`，Go **11/11 PASS** + Python `cryptography` ↔ Go `crypto/ed25519` 跨语言真签名 **2/2 OK**，独立终审 **`0/0/0`**）已全部合入 `main`；接下来推进收官片 CT733（审签总包摘要刷新与 Ed25519 章节、CI/文档同步与 CT731–CT733 全仓总封板）。
 状态以各切片的提交与验收为准，分支推送后可在 GitHub 查看。每次切片验收时同步本表和下方切片入口。
 
 | 状态 | 阶段或交付物 | 已有证据 | 下一验收点 |
@@ -12,7 +12,7 @@
 | 已完成 | Blueprint r36 | 完整包含 15 个规范成员、60 项有效 ADR，接受记录已核定。 | 以该 [accepted 输入](plans/contract_foundation/R36_BLUEPRINT_ACCEPTANCE.md) 锁定下游组合。 |
 | 已完成 | C1 Contract 输入选择 | 声明面、r36 输入和 110 项候选处置已核定。 | 将候选按适用语义推进到实现、归并和发行。[声明面](plans/contract_foundation/CONTRACT_DECLARATION.md) · [候选处置](plans/contract_foundation/CANDIDATE_DISPOSITION.md) |
 | 已完成 | 原父登记 | 8,600/8,600 原父已有处置及 C3 矩阵行。69 个原矩阵切片已接受。原父仍为 `open`，原案例为 `not_executed`。 | 按每行实际覆盖等级推进补证和验收。[原子追溯基线](plans/contract_foundation/ATOMIC_TRACE.md) |
-| 已完成 | 最近验收切片 | CT731（已按授权合入 `main`）交付 `src/veronica/signed_gate_bundle.py`、`ed25519_boundary.py` 适配器原语与 `veronica issue-gate-result` / `veronica verify-signed-gate-bundle` CLI，实现按 Gate 职责分离公钥环、密钥吊销、外部 `--keyring-file` 防自签、分块零泄漏私钥读取、非空总包强制真 Ed25519 验签与 8+1 链绑定，接入 CI 第 28 套集成，裸双版 + 隔离 A2 真 Ed25519 **2/2 OK** 零警告，独立终审 **`0/0/0`**（全仓零遗留 P3）。 | 顺次推进 CT732（Go `1.26.10` Witness 原生 `crypto/ed25519` 第 11 子命令 `verify-signed-gate-bundle`）与 CT733（文档/CI 同步与全仓封板）。[CT731](plans/CT731_SIGNED_GATE_BUNDLE_ED25519.md) · [CT730](plans/CT730_R36_8GATE_SIGNOFF_PACKET_AND_FINAL_SEAL.md) |
+| 已完成 | 最近验收切片 | CT732（已按授权合入 `main`）扩展零外部依赖 Go `1.26.10` Witness 原生 `crypto/ed25519` 新增第 11 子命令 `verify-signed-gate-bundle [--keyring <file>] <file>`，完整复验职责分离公钥环、签名信封、跨分支 `subject_digest` 与前驱自循环并独立重算 8+1 链，Go **11/11 PASS** + 裸双版与隔离 A2 Python `cryptography` ↔ Go `crypto/ed25519` 跨语言真签名 **2/2 OK** 零警告，独立终审 **`0/0/0`**（全仓零遗留 P3）。 | 推进收官片 CT733（审签总包/文档/CI 同步与 CT731–CT733 全仓封板）。[CT732](plans/CT732_GO_WITNESS_ED25519_SIGNED_GATE_BUNDLE.md) · [CT731](plans/CT731_SIGNED_GATE_BUNDLE_ED25519.md) |
 | 已完成 | 独立审查问题修复（P1/P2 归零） | CT564–CT568 全部验收并推送（关闭 F-03、F-04、F-05 全量、F-06、F-08、F-09、F-10、F-11；原 F-01/F-02/F-07 实证为刻意契约；F-12 结构重构债记入 C4 归并跟踪）。 | 保持回归基线稳定，正式推进新切片 CT569（BP04 受保护发布与 BP02 消费）。 |
 | 正在做 | C2 全域原子追溯 | CT576 已完成 15 成员 8,113 非空行 / 60 ADR 全量机器双向复算、125 条差集清零（0 未路由）与 5 项 R1→R2 传递影响核验。 | 保留 8,600 原父 `open` 口径，待 G7/G8 剩余边与 C4/C5 契约闭包收敛后共同关闭 U2。[C2 全域收口报告](plans/contract_foundation/R36_C2_FULL_DOMAIN_CLOSEOUT_AUDIT.md) |
 | 正在做 | C3 强制机器关系 | 已完成 CT569（BP04 发布与 BP02 消费）及阶段 A 全部 5 片：CT571（F01 执行生命周期）、CT572（F04 技术用量/Budget/Settlement）、CT573（F07 资源清理）、CT574（BP03 两级 Grant）、CT575（Artifact 扫描与资格）；首个业务闭环 4 项高危 C3 空白（G1/G3/G5/G6）已全部关闭。 | 进入阶段 B（C2 全域双向收口、G7/G8 剩余边）与阶段 C（C4 统一 Python 基线、共享 SQLite 层与 110 候选归并）。[来源接口](plans/contract_foundation/SOURCE_INPUTS.md) |

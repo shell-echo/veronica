@@ -1,5 +1,8 @@
 # 实施切片计划索引
 
+[CT732 零外部依赖 Go `1.26.10` Witness 原生 `crypto/ed25519` 第 11 子命令 `verify-signed-gate-bundle` 与跨语言真签名验真](CT732_GO_WITNESS_ED25519_SIGNED_GATE_BUNDLE.md)
+`in_progress`（阶段 AP00/r36 外部 8-Gate Ed25519 签名链第 2 片→扩展零外部依赖 Go `1.26.10` Witness 引入原生 `crypto/ed25519` 新增第 11 子命令 `verify-signed-gate-bundle [--keyring <file>] <file>`，独立重算 8+1 链并实现 Python `cryptography` ↔ Go `crypto/ed25519` 真 Ed25519 跨语言验签，非正式 Gate 签发声明）。
+
 [CT731 r36 外部 8-Gate Ed25519 密码学签发信封、职责分离公钥环与离线验签 CLI](CT731_SIGNED_GATE_BUNDLE_ED25519.md)
 `accepted`（阶段 AP00/r36 外部 8-Gate Ed25519 签名链第 1 片→扩展 `ed25519_boundary.py` 适配器原语，新增 `signed_gate_bundle.py` 与 `veronica issue-gate-result` / `veronica verify-signed-gate-bundle` CLI，实现按 Gate 职责分离公钥环、吊销、外部 `--keyring-file` 防自签、分块零泄漏私钥读取、非空总包强制真 Ed25519 验签与 8+1 链绑定，接入 CI 第 28 套集成，裸双版 + 隔离 A2 真 Ed25519 **2/2 OK** 零警告，独立终审 **`0/0/0`**，全仓零遗留 P3，非正式 Gate 签发声明）。
 

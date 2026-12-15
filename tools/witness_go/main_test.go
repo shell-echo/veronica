@@ -2,6 +2,8 @@ package main
 
 import (
 	"bytes"
+	"crypto/ed25519"
+	"encoding/hex"
 	"encoding/json"
 	"fmt"
 	"os"
@@ -1351,5 +1353,311 @@ func TestVerifyFreezeReadinessDossierPositiveAndNegative(t *testing.T) {
 	errBuf.Reset()
 	if rc := runCLI([]string{"verify-freeze-readiness-dossier", dupPath}, &out, &errBuf); rc == 0 || !strings.Contains(errBuf.String(), "witness-duplicate-json-key:formal_kernel_freeze_passed") {
 		t.Fatalf("expected CLI duplicate key rejection, rc=%d stderr=%q", rc, errBuf.String())
+	}
+}
+
+func TestVerifySignedGateBundleEd25519PositiveAndNegative(t *testing.T) {
+	makeSeed := func(idx byte) []byte {
+		s := make([]byte, ed25519.SeedSize)
+		for i := range s {
+			s[i] = byte((int(idx)*19 + i) % 256)
+		}
+		return s
+	}
+	skContract := ed25519.NewKeyFromSeed(makeSeed(1))
+	skPost := ed25519.NewKeyFromSeed(makeSeed(2))
+	skOwner := ed25519.NewKeyFromSeed(makeSeed(3))
+
+	shaA := "sha256:" + strings.Repeat("a", 64)
+	shaB := "sha256:" + strings.Repeat("b", 64)
+	shaC := "sha256:" + strings.Repeat("c", 64)
+	shaD := "sha256:" + strings.Repeat("d", 64)
+	shaE := "sha256:" + strings.Repeat("e", 64)
+	shaF := "sha256:" + strings.Repeat("f", 64)
+
+	makeMat := func() map[string]any {
+		return map[string]any{
+			"formal_contract_gate_passed":        false,
+			"contract_issued":                    false,
+			"application_dependency_lock_passed": false,
+			"platform_integration_gate_passed":   false,
+			"deployment_qualified":               false,
+			"production_approved":                false,
+			"original_parents_open":              json.Number("8600"),
+			"r36_49_formal_status":               "not_executed",
+		}
+	}
+	kbBody := map[string]any{
+		"format":                        formatKernelBaseline,
+		"blueprint_revision":            "veronica-blueprint-kernel-v1-revision-0036",
+		"blueprint_digest":              shaA,
+		"contract_manifest_digest":      shaB,
+		"canonical_package_count":       json.Number("31"),
+		"lock_baseline_digest":          shaC,
+		"runtime_lock_digests":          map[string]any{"A2": shaD, "A3": shaE},
+		"k8s_a3_contracts_digest":       shaF,
+		"public_extension_targets":      []any{},
+		"first_baseline_rule":           true,
+		"supported_predecessor_digests": []any{},
+		"supported_platforms":           []any{"darwin/arm64", "linux/amd64", "linux/arm64"},
+		"maturity":                      makeMat(),
+	}
+	kbDigest, _ := canonicalDigest(kbBody)
+	kb := map[string]any{"kernel_baseline_digest": kbDigest}
+	for k, v := range kbBody {
+		kb[k] = v
+	}
+
+	sealKeyring := func(keys map[string]any) map[string]any {
+		body := map[string]any{"format": formatGateKeyring, "keys": keys}
+		d, err := canonicalDigest(body)
+		if err != nil {
+			t.Fatalf("keyring digest failed: %v", err)
+		}
+		return map[string]any{"format": formatGateKeyring, "keys": keys, "keyring_digest": d}
+	}
+	kr := sealKeyring(map[string]any{
+		"auth-contract-k1": map[string]any{
+			"public_key_hex":   hex.EncodeToString(skContract.Public().(ed25519.PublicKey)),
+			"issuer_authority": "veronica-contract-authority",
+			"allowed_gates": []any{
+				"ApplicationBaselineGate",
+				"ApplicationDependencyLockGate",
+				"ContractArtifactGate",
+				"ExtensionFreezeGate",
+				"PlatformIntegrationGate",
+			},
+			"revoked": false,
+		},
+		"auth-post-k1": map[string]any{
+			"public_key_hex":   hex.EncodeToString(skPost.Public().(ed25519.PublicKey)),
+			"issuer_authority": "veronica-assurance-authority",
+			"allowed_gates": []any{
+				"CompatibilityEvolutionGate",
+				"ReliabilityGate",
+				"SecurityGate",
+			},
+			"revoked": false,
+		},
+		"auth-owner-k1": map[string]any{
+			"public_key_hex":   hex.EncodeToString(skOwner.Public().(ed25519.PublicKey)),
+			"issuer_authority": "veronica-release-owner",
+			"allowed_gates":    []any{"KernelFreezeGate"},
+			"revoked":          false,
+		},
+	})
+
+	subjMap := map[string]string{
+		"ContractArtifactGate":          shaB,
+		"ApplicationDependencyLockGate": shaC,
+		"ApplicationBaselineGate":       "sha256:" + strings.Repeat("1", 64),
+		"PlatformIntegrationGate":       "sha256:" + strings.Repeat("2", 64),
+		"ExtensionFreezeGate":           "sha256:" + strings.Repeat("3", 64),
+		"ReliabilityGate":               kbDigest,
+		"SecurityGate":                  kbDigest,
+		"CompatibilityEvolutionGate":    kbDigest,
+		"KernelFreezeGate":              kbDigest,
+	}
+	type signerInfo struct {
+		kid  string
+		auth string
+		sk   ed25519.PrivateKey
+	}
+	signers := map[string]signerInfo{
+		"ContractArtifactGate":          {"auth-contract-k1", "veronica-contract-authority", skContract},
+		"ApplicationDependencyLockGate": {"auth-contract-k1", "veronica-contract-authority", skContract},
+		"ApplicationBaselineGate":       {"auth-contract-k1", "veronica-contract-authority", skContract},
+		"PlatformIntegrationGate":       {"auth-contract-k1", "veronica-contract-authority", skContract},
+		"ExtensionFreezeGate":           {"auth-contract-k1", "veronica-contract-authority", skContract},
+		"ReliabilityGate":               {"auth-post-k1", "veronica-assurance-authority", skPost},
+		"SecurityGate":                  {"auth-post-k1", "veronica-assurance-authority", skPost},
+		"CompatibilityEvolutionGate":    {"auth-post-k1", "veronica-assurance-authority", skPost},
+		"KernelFreezeGate":              {"auth-owner-k1", "veronica-release-owner", skOwner},
+	}
+
+	buildBundle := func() map[string]any {
+		issuedDig := map[string]string{}
+		entries := make([]any, 0, len(r36GateCatalog))
+		evals := make([]any, 0, len(r36GateCatalog))
+		for _, spec := range r36GateCatalog {
+			si := signers[spec.name]
+			preds := map[string]any{}
+			for _, p := range spec.preds {
+				preds[p] = issuedDig[p]
+			}
+			grBody := map[string]any{
+				"format":                     formatGateResult,
+				"gate_name":                  spec.name,
+				"subject_branch":             spec.branch,
+				"kernel_baseline_digest":     kbDigest,
+				"subject_digest":             subjMap[spec.name],
+				"applicability":              "required",
+				"outcome":                    "passed",
+				"issuer_authority":           si.auth,
+				"evidence_manifest_digest":   "sha256:" + strings.Repeat("9", 64),
+				"valid_from_utc":             "2026-12-01T00:00:00Z",
+				"valid_until_utc":            "2027-01-01T00:00:00Z",
+				"revoked":                    false,
+				"predecessor_result_digests": preds,
+				"public_extension_targets":   []any{},
+			}
+			grDig, err := canonicalDigest(grBody)
+			if err != nil {
+				t.Fatalf("gr digest failed: %v", err)
+			}
+			gr := map[string]any{"gate_result_digest": grDig}
+			for k, v := range grBody {
+				gr[k] = v
+			}
+			issuedDig[spec.name] = grDig
+			msg := strings.Join([]string{gateSigDomainPrefix, si.kid, spec.name, kbDigest, grDig}, "\n")
+			sig := ed25519.Sign(si.sk, []byte(msg))
+			entries = append(entries, map[string]any{
+				"format":              formatSignedGateResult,
+				"gate_result":         gr,
+				"issuer_key_id":       si.kid,
+				"signature_algorithm": gateSigAlgorithm,
+				"signature_hex":       hex.EncodeToString(sig),
+			})
+			evals = append(evals, map[string]any{
+				"gate_name":          spec.name,
+				"subject_branch":     spec.branch,
+				"status":             "passed",
+				"active_passed":      true,
+				"reason":             "ok",
+				"gate_result_digest": grDig,
+			})
+		}
+		chainBody := map[string]any{
+			"format":                               formatKernelFreezeChain,
+			"as_of_utc":                            "2026-12-15T12:00:00Z",
+			"kernel_baseline":                      kb,
+			"gate_evaluations":                     evals,
+			"passed_predecessor_count":             json.Number("8"),
+			"missing_predecessor_gates":            []any{},
+			"failing_or_invalid_predecessor_gates": []any{},
+			"all_eight_predecessors_passed":        true,
+			"kernel_freeze_gate_passed":            true,
+			"eligible_for_freeze_decision":         true,
+			"public_activation_created":            false,
+			"production_approved":                  false,
+			"maturity":                             makeMat(),
+		}
+		chainDig, _ := canonicalDigest(chainBody)
+		chainDoc := map[string]any{"chain_evaluation_digest": chainDig}
+		for k, v := range chainBody {
+			chainDoc[k] = v
+		}
+		bundleBody := map[string]any{
+			"format":                    formatSignedGateBundle,
+			"as_of_utc":                 "2026-12-15T12:00:00Z",
+			"kernel_baseline":           kb,
+			"authority_keyring":         kr,
+			"signed_gate_results":       entries,
+			"chain_evaluation":          chainDoc,
+			"signed_result_count":       json.Number("9"),
+			"all_signatures_verified":   true,
+			"public_activation_created": false,
+			"production_approved":       false,
+			"maturity":                  makeMat(),
+		}
+		bDig, _ := canonicalDigest(bundleBody)
+		out := map[string]any{"signed_gate_bundle_digest": bDig}
+		for k, v := range bundleBody {
+			out[k] = v
+		}
+		return out
+	}
+
+	resign := func(b map[string]any) map[string]any {
+		body := bodyWithoutKey(b, "signed_gate_bundle_digest")
+		d, err := canonicalDigest(body)
+		if err != nil {
+			t.Fatalf("resign failed: %v", err)
+		}
+		body["signed_gate_bundle_digest"] = d
+		return body
+	}
+
+	// Positive: full 8+1 real Ed25519 verification with external trusted keyring
+	good := buildBundle()
+	res, err := verifySignedGateBundle(good, kr)
+	if err != nil || res["verified"] != true || res["eligible_for_freeze_decision"] != true || res["public_activation_created"] != false {
+		t.Fatalf("expected valid signed bundle, got res=%v err=%v", res, err)
+	}
+
+	// Negative 1: 1-bit Ed25519 signature tamper rejected
+	badSig := buildBundle()
+	e0 := badSig["signed_gate_results"].([]any)[0].(map[string]any)
+	origSig := e0["signature_hex"].(string)
+	if origSig[0] == '0' {
+		e0["signature_hex"] = "1" + origSig[1:]
+	} else {
+		e0["signature_hex"] = "0" + origSig[1:]
+	}
+	if _, err := verifySignedGateBundle(resign(badSig), kr); err == nil || !strings.Contains(err.Error(), "ed25519-signature-invalid") {
+		t.Fatalf("expected ed25519-signature-invalid, got: %v", err)
+	}
+
+	// Negative 2: external trusted keyring mismatch (anti-self-signing)
+	rogueKr := sealKeyring(map[string]any{
+		"rogue-k1": map[string]any{
+			"public_key_hex":   hex.EncodeToString(skOwner.Public().(ed25519.PublicKey)),
+			"issuer_authority": "rogue",
+			"allowed_gates":    []any{"KernelFreezeGate"},
+			"revoked":          false,
+		},
+	})
+	if _, err := verifySignedGateBundle(good, rogueKr); err == nil || !strings.Contains(err.Error(), "signed-bundle-keyring-mismatch") {
+		t.Fatalf("expected keyring mismatch, got: %v", err)
+	}
+
+	// Negative 3: separation of duties (assurance key signing KernelFreezeGate)
+	badSoD := buildBundle()
+	eKF := badSoD["signed_gate_results"].([]any)[8].(map[string]any)
+	eKF["issuer_key_id"] = "auth-post-k1"
+	if _, err := verifySignedGateBundle(resign(badSoD), kr); err == nil || !strings.Contains(err.Error(), "signed-gate-key-not-authorized-for-gate:auth-post-k1:KernelFreezeGate") {
+		t.Fatalf("expected separation of duties rejection, got: %v", err)
+	}
+
+	// Negative 4: chain_evaluation mismatch against signed_gate_results
+	badChain := buildBundle()
+	badChain["signed_gate_results"] = badChain["signed_gate_results"].([]any)[:8]
+	badChain["signed_result_count"] = json.Number("8")
+	if _, err := verifySignedGateBundle(resign(badChain), kr); err == nil || !strings.Contains(err.Error(), "signed-bundle-chain-evaluation-mismatch") {
+		t.Fatalf("expected chain mismatch rejection, got: %v", err)
+	}
+
+	// Negative 5: dishonest public_activation_created=true
+	badPub := buildBundle()
+	badPub["public_activation_created"] = true
+	if _, err := verifySignedGateBundle(resign(badPub), kr); err == nil || !strings.Contains(err.Error(), "signed-bundle-public-activation-must-be-false") {
+		t.Fatalf("expected dishonest public_activation rejection, got: %v", err)
+	}
+
+	// CLI: --keyring positive, --keyring "" fail-closed, duplicate JSON key fail-closed
+	dir := t.TempDir()
+	var bBuf, krBuf bytes.Buffer
+	_ = writeCanonicalJSON(&bBuf, good)
+	_ = writeCanonicalJSON(&krBuf, kr)
+	bPath := filepath.Join(dir, "signed_bundle.json")
+	krPath := filepath.Join(dir, "trusted_keyring.json")
+	_ = os.WriteFile(bPath, bBuf.Bytes(), 0o600)
+	_ = os.WriteFile(krPath, krBuf.Bytes(), 0o600)
+	var out, errBuf bytes.Buffer
+	if rc := runCLI([]string{"verify-signed-gate-bundle", "--keyring", krPath, bPath}, &out, &errBuf); rc != 0 {
+		t.Fatalf("expected CLI exit 0, rc=%d stderr=%q", rc, errBuf.String())
+	}
+	out.Reset()
+	errBuf.Reset()
+	if rc := runCLI([]string{"verify-signed-gate-bundle", "--keyring", "", bPath}, &out, &errBuf); rc == 0 || !strings.Contains(errBuf.String(), "signed-bundle-keyring-path-empty") {
+		t.Fatalf("expected empty --keyring rejection, rc=%d stderr=%q", rc, errBuf.String())
+	}
+	dupPath := filepath.Join(dir, "dup_signed.json")
+	_ = os.WriteFile(dupPath, []byte(`{"public_activation_created":true,`+bBuf.String()[1:]), 0o600)
+	out.Reset()
+	errBuf.Reset()
+	if rc := runCLI([]string{"verify-signed-gate-bundle", dupPath}, &out, &errBuf); rc == 0 || !strings.Contains(errBuf.String(), "witness-duplicate-json-key:public_activation_created") {
+		t.Fatalf("expected duplicate JSON key rejection, rc=%d stderr=%q", rc, errBuf.String())
 	}
 }

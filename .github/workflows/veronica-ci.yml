@@ -172,11 +172,13 @@ jobs:
         with:
           python-version: "3.13"
 
-      - name: Run pure-stdlib Go Witness unit tests
+      - name: Run pure-stdlib Go Witness vet and unit tests (11/11 incl. crypto/ed25519)
         working-directory: tools/witness_go
-        run: go test -v ./...
+        run: |
+          go vet ./...
+          go test -count=1 -v ./...
 
-      - name: Run Python-to-Go cross-language audit verification suite
+      - name: Run Python-to-Go cross-language verification suite (all 11 artifact classes)
         env:
           PYTHONPATH: src:spec/contract/source_inputs
         run: python -B -m unittest tests.integration.test_go_witness_cross_language -v

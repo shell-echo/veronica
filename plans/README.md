@@ -1,5 +1,8 @@
 # 实施切片计划索引
 
+[CT733 r36 外部 8-Gate Ed25519 签发操作总包刷新、文档与 CI 同步及 CT731–CT733 全仓总封板](CT733_ED25519_8GATE_DOCS_CI_AND_FINAL_SEAL.md)
+`in_progress`（阶段 AP00/r36 外部 8-Gate Ed25519 签名链第 3 片收官总封板→刷新 `R36_8GATE_KERNEL_FREEZE_SIGNOFF_PACKET.md` 11/11 规范摘要并补充 §4.3 Ed25519 外部签发与 Python/Go `crypto/ed25519` 双语言验签流，同步 `docs/DEPLOYMENT_PROTOTYPE.md` §7/§9/§15 与 `.github/workflows/veronica-ci.yml`，执行双版 Python + 隔离 A2 真 Ed25519 + Go `1.26.10` Witness 全仓总封板，非正式 Gate 签发声明）。
+
 [CT732 零外部依赖 Go `1.26.10` Witness 原生 `crypto/ed25519` 第 11 子命令 `verify-signed-gate-bundle` 与跨语言真签名验真](CT732_GO_WITNESS_ED25519_SIGNED_GATE_BUNDLE.md)
 `accepted`（阶段 AP00/r36 外部 8-Gate Ed25519 签名链第 2 片→扩展零外部依赖 Go `1.26.10` Witness 引入原生 `crypto/ed25519` 新增第 11 子命令 `verify-signed-gate-bundle [--keyring <file>] <file>`，完整复验 `veronica-r36-gate-keyring-v1`、`veronica-r36-signed-gate-result-v1`、跨分支 `subject_digest` 与前驱自循环并独立重算 8+1 链，Go **11/11 PASS** + 裸双版与隔离 A2 Python `cryptography` ↔ Go `crypto/ed25519` 跨语言真签名 **2/2 OK** 零警告，独立终审 **`0/0/0`**，全仓零遗留 P3，非正式 Gate 签发声明）。
 

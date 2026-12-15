@@ -14,12 +14,14 @@
 //   - verify-kernel-freeze-chain       (veronica-r36-kernel-freeze-chain-v1)
 //   - verify-gate-evidence             (veronica-r36-gate-evidence-v1)
 //   - verify-freeze-readiness-dossier  (veronica-r36-freeze-readiness-dossier-v1)
+//   - verify-signed-gate-bundle        (veronica-r36-signed-gate-bundle-v1, Ed25519)
 //
 // Honesty boundary: local AP00 cross-language witness; does NOT alter formal Gate status.
 package main
 
 import (
 	"bytes"
+	"crypto/ed25519"
 	"crypto/sha256"
 	"encoding/hex"
 	"encoding/json"
@@ -48,6 +50,12 @@ const (
 	formatKernelFreezeChain      = "veronica-r36-kernel-freeze-chain-v1"
 	formatGateEvidence           = "veronica-r36-gate-evidence-v1"
 	formatFreezeReadinessDossier = "veronica-r36-freeze-readiness-dossier-v1"
+	formatGateKeyring            = "veronica-r36-gate-keyring-v1"
+	formatGateResult             = "veronica-r36-gate-result-v1"
+	formatSignedGateResult       = "veronica-r36-signed-gate-result-v1"
+	formatSignedGateBundle       = "veronica-r36-signed-gate-bundle-v1"
+	gateSigDomainPrefix          = "veronica-r36-gate-result-sig-v1"
+	gateSigAlgorithm             = "ed25519"
 	gateEvidenceSubjectBranch    = "KernelBaselineRevision"
 	targetEnvScopeA2             = "option-a2-readonly-container-linux-arm64-amd64"
 	maxWitnessFileBytes          = 16 * 1024 * 1024
@@ -55,12 +63,14 @@ const (
 )
 
 var (
-	sha256Re   = regexp.MustCompile(`^sha256:[0-9a-f]{64}$`)
-	safeIDRe   = regexp.MustCompile(`^[A-Za-z0-9][A-Za-z0-9._-]{0,63}$`)
-	utcISORe   = regexp.MustCompile(`^[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}Z$`)
-	targetIDRe = regexp.MustCompile(`^[A-Za-z0-9][A-Za-z0-9._:/-]{0,127}$`)
-	platformRe = regexp.MustCompile(`^[a-z0-9_]+/[a-z0-9_]+$`)
-	checkIDRe  = regexp.MustCompile(`^[A-Z]{2,8}-[0-9]{2,3}$`)
+	sha256Re    = regexp.MustCompile(`^sha256:[0-9a-f]{64}$`)
+	safeIDRe    = regexp.MustCompile(`^[A-Za-z0-9][A-Za-z0-9._-]{0,63}$`)
+	utcISORe    = regexp.MustCompile(`^[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}Z$`)
+	targetIDRe  = regexp.MustCompile(`^[A-Za-z0-9][A-Za-z0-9._:/-]{0,127}$`)
+	platformRe  = regexp.MustCompile(`^[a-z0-9_]+/[a-z0-9_]+$`)
+	checkIDRe   = regexp.MustCompile(`^[A-Z]{2,8}-[0-9]{2,3}$`)
+	pubKeyHexRe = regexp.MustCompile(`^[0-9a-f]{64}$`)
+	sigHexRe    = regexp.MustCompile(`^[0-9a-f]{128}$`)
 
 	supportedEvidenceGates = map[string]bool{
 		"SecurityGate":               true,
@@ -1868,8 +1878,510 @@ func verifyFreezeReadinessDossier(doc map[string]any) (map[string]any, error) {
 	}, nil
 }
 
+func verifyGateKeyring(kr map[string]any) (string, error) {
+	declared, err := requireSHA256(kr, "keyring_digest")
+	if err != nil {
+		return "", errors.New("gate-keyring-invalid-digest-format")
+	}
+	body := bodyWithoutKey(kr, "keyring_digest")
+	if !hasExactKeys(body, []string{"format", "keys"}) {
+		return "", errors.New("gate-keyring-unexpected-or-missing-keys")
+	}
+	if fmtVal, err := requireString(body, "format"); err != nil || fmtVal != formatGateKeyring {
+		return "", errors.New("gate-keyring-format-mismatch")
+	}
+	keys, ok := body["keys"].(map[string]any)
+	if !ok || len(keys) == 0 {
+		return "", errors.New("gate-keyring-keys-invalid")
+	}
+	allGates := make(map[string]bool, len(r36GateCatalog))
+	for _, spec := range r36GateCatalog {
+		allGates[spec.name] = true
+	}
+	for kid, rawEntry := range keys {
+		if !safeIDRe.MatchString(kid) || strings.Contains(kid, "..") {
+			return "", errors.New("signed-gate-invalid-key-id")
+		}
+		entry, ok := rawEntry.(map[string]any)
+		if !ok || !hasExactKeys(entry, []string{"public_key_hex", "issuer_authority", "allowed_gates", "revoked"}) {
+			return "", fmt.Errorf("gate-keyring-entry-keys-invalid:%s", kid)
+		}
+		pubHex, err := requireString(entry, "public_key_hex")
+		if err != nil || !pubKeyHexRe.MatchString(pubHex) {
+			return "", fmt.Errorf("gate-keyring-pubkey-invalid:%s", kid)
+		}
+		auth, err := requireString(entry, "issuer_authority")
+		if err != nil || strings.TrimSpace(auth) == "" || strings.ContainsAny(auth, "\r\n") {
+			return "", fmt.Errorf("gate-keyring-authority-invalid:%s", kid)
+		}
+		rawGates, ok := entry["allowed_gates"].([]any)
+		if !ok || len(rawGates) == 0 {
+			return "", fmt.Errorf("gate-keyring-allowed-gates-invalid:%s", kid)
+		}
+		prev := ""
+		for i, rg := range rawGates {
+			g, ok := rg.(string)
+			if !ok || !allGates[g] {
+				return "", fmt.Errorf("gate-keyring-allowed-gate-unknown:%s", kid)
+			}
+			if i > 0 && !(prev < g) {
+				return "", fmt.Errorf("gate-keyring-allowed-gates-not-sorted-unique:%s", kid)
+			}
+			prev = g
+		}
+		if _, ok := entry["revoked"].(bool); !ok {
+			return "", fmt.Errorf("gate-keyring-revoked-must-be-bool:%s", kid)
+		}
+	}
+	recomputed, err := canonicalDigest(body)
+	if err != nil {
+		return "", err
+	}
+	if recomputed != declared {
+		return "", errors.New("gate-keyring-digest-tampered")
+	}
+	return declared, nil
+}
+
+func verifyGateResult(gr map[string]any) (string, error) {
+	declared, err := requireSHA256(gr, "gate_result_digest")
+	if err != nil {
+		return "", errors.New("gate-result-digest-format")
+	}
+	body := bodyWithoutKey(gr, "gate_result_digest")
+	if !hasExactKeys(body, []string{
+		"format", "gate_name", "subject_branch", "kernel_baseline_digest",
+		"subject_digest", "applicability", "outcome", "issuer_authority",
+		"evidence_manifest_digest", "valid_from_utc", "valid_until_utc",
+		"revoked", "predecessor_result_digests", "public_extension_targets",
+	}) {
+		return "", errors.New("gate-result-keys")
+	}
+	if fmtVal, err := requireString(body, "format"); err != nil || fmtVal != formatGateResult {
+		return "", errors.New("gate-result-format")
+	}
+	gname, err := requireString(body, "gate_name")
+	if err != nil {
+		return "", errors.New("gate-result-gate-name")
+	}
+	specIdx := -1
+	for i, s := range r36GateCatalog {
+		if s.name == gname {
+			specIdx = i
+			break
+		}
+	}
+	if specIdx < 0 {
+		return "", errors.New("gate-result-gate-name")
+	}
+	spec := r36GateCatalog[specIdx]
+	if br, err := requireString(body, "subject_branch"); err != nil || br != spec.branch {
+		return "", errors.New("gate-result-branch-mismatch")
+	}
+	kbDig, err := requireSHA256(body, "kernel_baseline_digest")
+	if err != nil {
+		return "", errors.New("gate-result-kb-digest")
+	}
+	subjDig, err := requireSHA256(body, "subject_digest")
+	if err != nil {
+		return "", errors.New("gate-result-subject-digest")
+	}
+	if spec.branch == "KernelBaselineRevision" {
+		if subjDig != kbDig {
+			return "", errors.New("gate-result-kernel-subject-mismatch")
+		}
+	} else {
+		if subjDig == kbDig {
+			return "", errors.New("gate-result-cross-branch-subject-reuse")
+		}
+	}
+	appVal, err := requireString(body, "applicability")
+	if err != nil || (appVal != "required" && appVal != "not-applicable" && appVal != "unresolved") {
+		return "", errors.New("gate-result-applicability")
+	}
+	outVal, err := requireString(body, "outcome")
+	if err != nil || (outVal != "passed" && outVal != "failed" && outVal != "unresolved") {
+		return "", errors.New("gate-result-outcome")
+	}
+	if auth, err := requireString(body, "issuer_authority"); err != nil || strings.TrimSpace(auth) == "" {
+		return "", errors.New("gate-result-issuer")
+	}
+	if _, err := requireSHA256(body, "evidence_manifest_digest"); err != nil {
+		return "", errors.New("gate-result-evidence-digest")
+	}
+	vfStr, err := requireValidUTCISO(body, "valid_from_utc")
+	if err != nil {
+		return "", errors.New("gate-result-valid-from")
+	}
+	vuStr, err := requireValidUTCISO(body, "valid_until_utc")
+	if err != nil {
+		return "", errors.New("gate-result-valid-until")
+	}
+	vf, _ := time.Parse("2006-01-02T15:04:05Z", vfStr)
+	vu, _ := time.Parse("2006-01-02T15:04:05Z", vuStr)
+	if !vu.After(vf) {
+		return "", errors.New("gate-result-validity-window-order")
+	}
+	if _, ok := body["revoked"].(bool); !ok {
+		return "", errors.New("gate-result-revoked-type")
+	}
+	preds, ok := body["predecessor_result_digests"].(map[string]any)
+	if !ok || !hasExactKeys(preds, spec.preds) {
+		return "", errors.New("gate-result-predecessors-keys")
+	}
+	for _, pk := range spec.preds {
+		pDig, err := requireSHA256(preds, pk)
+		if err != nil {
+			return "", fmt.Errorf("gate-result-predecessor-digest:%s", pk)
+		}
+		if pDig == declared {
+			return "", errors.New("gate-result-self-cycle")
+		}
+	}
+	if _, err := requireSortedUniqueStringList(body, "public_extension_targets", targetIDRe, true); err != nil {
+		return "", errors.New("gate-result-targets")
+	}
+	recomputed, err := canonicalDigest(body)
+	if err != nil {
+		return "", err
+	}
+	if recomputed != declared {
+		return "", errors.New("gate-result-digest-tampered")
+	}
+	return declared, nil
+}
+
+func evaluateKernelFreezeChainDigest(kb map[string]any, kbDigest string, gateResults []map[string]any, asOfUTC string) (string, error) {
+	asOfTime, err := time.Parse("2006-01-02T15:04:05Z", asOfUTC)
+	if err != nil {
+		return "", errors.New("chain-as-of-utc-invalid")
+	}
+	byGate := make(map[string]map[string]any, len(gateResults))
+	for _, gr := range gateResults {
+		gname, _ := gr["gate_name"].(string)
+		if _, dup := byGate[gname]; dup {
+			return "", fmt.Errorf("kernel-freeze-duplicate-gate-head:%s", gname)
+		}
+		byGate[gname] = gr
+	}
+	kbTargetsRaw, _ := kb["public_extension_targets"].([]any)
+	kbTargets := make([]string, 0, len(kbTargetsRaw))
+	for _, t := range kbTargetsRaw {
+		if s, ok := t.(string); ok {
+			kbTargets = append(kbTargets, s)
+		}
+	}
+	cmDig, _ := kb["contract_manifest_digest"].(string)
+	lbDig, _ := kb["lock_baseline_digest"].(string)
+
+	evals := make([]any, 0, len(r36GateCatalog))
+	activeDigests := make(map[string]string, len(r36GateCatalog))
+	var passedPredCount int64
+	missingPreds := make([]any, 0)
+	failingPreds := make([]any, 0)
+	kfPassed := false
+
+	for idx, spec := range r36GateCatalog {
+		gr, found := byGate[spec.name]
+		if !found {
+			evals = append(evals, map[string]any{
+				"gate_name":          spec.name,
+				"subject_branch":     spec.branch,
+				"status":             "missing",
+				"active_passed":      false,
+				"reason":             "gate-result-missing",
+				"gate_result_digest": "",
+			})
+			if idx < 8 {
+				missingPreds = append(missingPreds, spec.name)
+			}
+			continue
+		}
+		grDig, _ := gr["gate_result_digest"].(string)
+		status := "passed"
+		reason := "ok"
+		grKB, _ := gr["kernel_baseline_digest"].(string)
+		grSubj, _ := gr["subject_digest"].(string)
+		grApp, _ := gr["applicability"].(string)
+		grOut, _ := gr["outcome"].(string)
+		grRev, _ := gr["revoked"].(bool)
+		vfStr, _ := gr["valid_from_utc"].(string)
+		vuStr, _ := gr["valid_until_utc"].(string)
+		vf, _ := time.Parse("2006-01-02T15:04:05Z", vfStr)
+		vu, _ := time.Parse("2006-01-02T15:04:05Z", vuStr)
+		grPreds, _ := gr["predecessor_result_digests"].(map[string]any)
+
+		if grKB != kbDigest {
+			status, reason = "invalid", "wrong-kernel-baseline-subject"
+		} else {
+			expBound, hasBound := expectedBoundSubjectDigest(kb, kbDigest, spec.name)
+			forbiddenOther := !hasBound && (grSubj == cmDig || grSubj == lbDig || grSubj == kbDigest)
+			if (hasBound && grSubj != expBound) || forbiddenOther {
+				status, reason = "invalid", "wrong-typed-subject-digest"
+			} else if (spec.name == "ExtensionFreezeGate" || spec.name == "KernelFreezeGate") && !stringSlicesEqual(gr["public_extension_targets"], kbTargets) {
+				status, reason = "invalid", "inconsistent-extension-target-closure"
+			} else if grRev {
+				status, reason = "revoked", "gate-result-revoked"
+			} else if grApp != "required" {
+				status, reason = "invalid", "non-required-applicability:"+grApp
+			} else if asOfTime.Before(vf) || asOfTime.After(vu) {
+				status, reason = "expired", "gate-result-outside-validity-window"
+			} else if grOut != "passed" {
+				status, reason = grOut, "gate-outcome-"+grOut
+			} else {
+				for _, pName := range spec.preds {
+					expP, okP := activeDigests[pName]
+					gotP, _ := grPreds[pName].(string)
+					if !okP || gotP != expP {
+						status, reason = "invalid", "predecessor-invalid:"+pName
+						break
+					}
+				}
+			}
+		}
+		activeOK := status == "passed" && reason == "ok"
+		if activeOK {
+			activeDigests[spec.name] = grDig
+		}
+		if idx < 8 {
+			if activeOK {
+				passedPredCount++
+			} else if status != "missing" {
+				failingPreds = append(failingPreds, spec.name)
+			}
+		} else {
+			kfPassed = activeOK
+		}
+		evals = append(evals, map[string]any{
+			"gate_name":          spec.name,
+			"subject_branch":     spec.branch,
+			"status":             status,
+			"active_passed":      activeOK,
+			"reason":             reason,
+			"gate_result_digest": grDig,
+		})
+	}
+	allEight := passedPredCount == 8
+	eligible := allEight && kfPassed
+	body := map[string]any{
+		"format":                               formatKernelFreezeChain,
+		"as_of_utc":                            asOfUTC,
+		"kernel_baseline":                      kb,
+		"gate_evaluations":                     evals,
+		"passed_predecessor_count":             json.Number(strconv.FormatInt(passedPredCount, 10)),
+		"missing_predecessor_gates":            missingPreds,
+		"failing_or_invalid_predecessor_gates": failingPreds,
+		"all_eight_predecessors_passed":        allEight,
+		"kernel_freeze_gate_passed":            kfPassed,
+		"eligible_for_freeze_decision":         eligible,
+		"public_activation_created":            false,
+		"production_approved":                  false,
+		"maturity":                             kb["maturity"],
+	}
+	return canonicalDigest(body)
+}
+
+func verifySignedGateBundle(doc map[string]any, trustedKeyring map[string]any) (map[string]any, error) {
+	declared, err := requireSHA256(doc, "signed_gate_bundle_digest")
+	if err != nil {
+		return nil, errors.New("signed-bundle-invalid-digest-format")
+	}
+	body := bodyWithoutKey(doc, "signed_gate_bundle_digest")
+	if !hasExactKeys(body, []string{
+		"format", "as_of_utc", "kernel_baseline", "authority_keyring",
+		"signed_gate_results", "chain_evaluation", "signed_result_count",
+		"all_signatures_verified", "public_activation_created",
+		"production_approved", "maturity",
+	}) {
+		return nil, errors.New("signed-bundle-unexpected-or-missing-keys")
+	}
+	if fmtVal, err := requireString(body, "format"); err != nil || fmtVal != formatSignedGateBundle {
+		return nil, errors.New("signed-bundle-format-mismatch")
+	}
+	asOfUTC, err := requireValidUTCISO(body, "as_of_utc")
+	if err != nil {
+		return nil, errors.New("signed-bundle-as-of-utc-invalid")
+	}
+	kb, ok := body["kernel_baseline"].(map[string]any)
+	if !ok {
+		return nil, errors.New("kernel-baseline-shape")
+	}
+	kbDigest, err := verifyKernelBaselineRevision(kb)
+	if err != nil {
+		return nil, err
+	}
+	embKr, ok := body["authority_keyring"].(map[string]any)
+	if !ok {
+		return nil, errors.New("gate-keyring-must-be-object")
+	}
+	embKrDigest, err := verifyGateKeyring(embKr)
+	if err != nil {
+		return nil, err
+	}
+	activeKr := embKr
+	activeKrDigest := embKrDigest
+	if trustedKeyring != nil {
+		trustedDig, err := verifyGateKeyring(trustedKeyring)
+		if err != nil {
+			return nil, err
+		}
+		if embKrDigest != trustedDig {
+			return nil, errors.New("signed-bundle-keyring-mismatch")
+		}
+		activeKr = trustedKeyring
+		activeKrDigest = trustedDig
+	}
+	krKeys, _ := activeKr["keys"].(map[string]any)
+
+	rawEntries, ok := body["signed_gate_results"].([]any)
+	if !ok {
+		return nil, errors.New("signed-bundle-results-must-be-list")
+	}
+	if resCnt, err := requireExactInt(body, "signed_result_count"); err != nil || resCnt != int64(len(rawEntries)) {
+		return nil, errors.New("signed-bundle-result-count-mismatch")
+	}
+	seenGRDigests := make(map[string]bool, len(rawEntries))
+	unwrapped := make([]map[string]any, 0, len(rawEntries))
+
+	for _, rawItem := range rawEntries {
+		entry, ok := rawItem.(map[string]any)
+		if !ok || !hasExactKeys(entry, []string{
+			"format", "gate_result", "issuer_key_id", "signature_algorithm", "signature_hex",
+		}) {
+			return nil, errors.New("signed-gate-result-keys-invalid")
+		}
+		if fVal, err := requireString(entry, "format"); err != nil || fVal != formatSignedGateResult {
+			return nil, errors.New("signed-gate-result-format-mismatch")
+		}
+		gr, ok := entry["gate_result"].(map[string]any)
+		if !ok {
+			return nil, errors.New("gate-result-shape")
+		}
+		grDigest, err := verifyGateResult(gr)
+		if err != nil {
+			return nil, err
+		}
+		gname, _ := gr["gate_name"].(string)
+		grKB, _ := gr["kernel_baseline_digest"].(string)
+		if grKB != kbDigest {
+			return nil, fmt.Errorf("signed-gate-baseline-mismatch:%s", gname)
+		}
+		if seenGRDigests[grDigest] {
+			return nil, fmt.Errorf("signed-bundle-duplicate-gate-result-digest:%s", grDigest)
+		}
+		seenGRDigests[grDigest] = true
+
+		kid, err := requireValidID(entry, "issuer_key_id")
+		if err != nil {
+			return nil, errors.New("signed-gate-invalid-key-id")
+		}
+		rawKE, exists := krKeys[kid]
+		if !exists {
+			return nil, fmt.Errorf("signed-gate-unknown-key-id:%s", kid)
+		}
+		ke := rawKE.(map[string]any)
+		if rev, _ := ke["revoked"].(bool); rev {
+			return nil, fmt.Errorf("signed-gate-key-revoked:%s", kid)
+		}
+		allowedRaw, _ := ke["allowed_gates"].([]any)
+		gateAllowed := false
+		for _, ag := range allowedRaw {
+			if s, ok := ag.(string); ok && s == gname {
+				gateAllowed = true
+				break
+			}
+		}
+		if !gateAllowed {
+			return nil, fmt.Errorf("signed-gate-key-not-authorized-for-gate:%s:%s", kid, gname)
+		}
+		grAuth, _ := gr["issuer_authority"].(string)
+		keAuth, _ := ke["issuer_authority"].(string)
+		if grAuth != keAuth {
+			return nil, fmt.Errorf("signed-gate-issuer-authority-mismatch:%s", kid)
+		}
+		if alg, err := requireString(entry, "signature_algorithm"); err != nil || alg != gateSigAlgorithm {
+			return nil, errors.New("signed-gate-unsupported-algorithm")
+		}
+		sigHex, err := requireString(entry, "signature_hex")
+		if err != nil || !sigHexRe.MatchString(sigHex) {
+			return nil, errors.New("signed-gate-signature-hex-invalid")
+		}
+		pubHex, _ := ke["public_key_hex"].(string)
+		pubBytes, err := hex.DecodeString(pubHex)
+		if err != nil || len(pubBytes) != ed25519.PublicKeySize {
+			return nil, fmt.Errorf("gate-keyring-pubkey-invalid:%s", kid)
+		}
+		sigBytes, err := hex.DecodeString(sigHex)
+		if err != nil || len(sigBytes) != ed25519.SignatureSize {
+			return nil, errors.New("signed-gate-signature-hex-invalid")
+		}
+		signingMsg := strings.Join([]string{
+			gateSigDomainPrefix,
+			kid,
+			gname,
+			grKB,
+			grDigest,
+		}, "\n")
+		if !ed25519.Verify(ed25519.PublicKey(pubBytes), []byte(signingMsg), sigBytes) {
+			return nil, fmt.Errorf("ed25519-signature-invalid:%s", gname)
+		}
+		unwrapped = append(unwrapped, gr)
+	}
+
+	chainEval, ok := body["chain_evaluation"].(map[string]any)
+	if !ok {
+		return nil, errors.New("kernel-freeze-chain-shape")
+	}
+	chainVer, err := verifyKernelFreezeChainReport(chainEval)
+	if err != nil {
+		return nil, err
+	}
+	recomputedChainDig, err := evaluateKernelFreezeChainDigest(kb, kbDigest, unwrapped, asOfUTC)
+	if err != nil {
+		return nil, err
+	}
+	if chainVer["chain_evaluation_digest"] != recomputedChainDig {
+		return nil, errors.New("signed-bundle-chain-evaluation-mismatch")
+	}
+
+	if allSig, ok := body["all_signatures_verified"].(bool); !ok || !allSig {
+		return nil, errors.New("signed-bundle-signatures-flag-invalid")
+	}
+	if pubAct, ok := body["public_activation_created"].(bool); !ok || pubAct {
+		return nil, errors.New("signed-bundle-public-activation-must-be-false")
+	}
+	if prodApp, ok := body["production_approved"].(bool); !ok || prodApp {
+		return nil, errors.New("signed-bundle-production-approved-must-be-false")
+	}
+	if err := verifyHonestMaturity(body, true); err != nil {
+		return nil, err
+	}
+	recomputed, err := canonicalDigest(body)
+	if err != nil {
+		return nil, err
+	}
+	if recomputed != declared {
+		return nil, errors.New("signed-bundle-digest-tampered")
+	}
+	return map[string]any{
+		"verified":                     true,
+		"witness_language":             "go",
+		"format":                       formatSignedGateBundle,
+		"kernel_baseline_digest":       kbDigest,
+		"keyring_digest":               activeKrDigest,
+		"signed_result_count":          int64(len(rawEntries)),
+		"passed_predecessor_count":     chainVer["passed_predecessor_count"],
+		"eligible_for_freeze_decision": chainVer["eligible_for_freeze_decision"],
+		"all_signatures_verified":      true,
+		"crypto_verified":              true,
+		"signed_gate_bundle_digest":    declared,
+		"public_activation_created":    false,
+		"production_approved":          false,
+	}, nil
+}
+
 func runCLI(args []string, stdout, stderr io.Writer) int {
-	usage := "usage: veronica-witness-go <verify-agent-audit|verify-module-audit|verify-workorder-audit|verify-gate-submission|verify-handoff-packet|verify-a3-container-stack|verify-c7-blockers|verify-kernel-freeze-chain|verify-gate-evidence|verify-freeze-readiness-dossier> [--expected-gate <Gate>] <file>"
+	usage := "usage: veronica-witness-go <verify-agent-audit|verify-module-audit|verify-workorder-audit|verify-gate-submission|verify-handoff-packet|verify-a3-container-stack|verify-c7-blockers|verify-kernel-freeze-chain|verify-gate-evidence|verify-freeze-readiness-dossier|verify-signed-gate-bundle> [--expected-gate <Gate>|--keyring <file>] <file>"
 	if len(args) < 2 {
 		fmt.Fprintln(stderr, usage)
 		return 2
@@ -1877,16 +2389,35 @@ func runCLI(args []string, stdout, stderr io.Writer) int {
 	cmd := args[0]
 	expectedGate := ""
 	hasExpectedGate := false
+	keyringPath := ""
+	hasKeyring := false
 	var path string
 	if cmd == "verify-gate-evidence" && len(args) == 4 && args[1] == "--expected-gate" {
 		expectedGate = args[2]
 		hasExpectedGate = true
+		path = args[3]
+	} else if cmd == "verify-signed-gate-bundle" && len(args) == 4 && args[1] == "--keyring" {
+		keyringPath = args[2]
+		hasKeyring = true
 		path = args[3]
 	} else if len(args) == 2 {
 		path = args[1]
 	} else {
 		fmt.Fprintln(stderr, usage)
 		return 2
+	}
+	var trustedKeyring map[string]any
+	if hasKeyring {
+		if strings.TrimSpace(keyringPath) == "" {
+			fmt.Fprintln(stderr, "signed-bundle-keyring-path-empty")
+			return 1
+		}
+		var krErr error
+		trustedKeyring, krErr = readJSONObjectNoSymlink(keyringPath)
+		if krErr != nil {
+			fmt.Fprintln(stderr, krErr.Error())
+			return 1
+		}
 	}
 	obj, err := readJSONObjectNoSymlink(path)
 	if err != nil {
@@ -1915,6 +2446,8 @@ func runCLI(args []string, stdout, stderr io.Writer) int {
 		res, err = verifyGateEvidenceBundle(obj, expectedGate, hasExpectedGate)
 	case "verify-freeze-readiness-dossier":
 		res, err = verifyFreezeReadinessDossier(obj)
+	case "verify-signed-gate-bundle":
+		res, err = verifySignedGateBundle(obj, trustedKeyring)
 	default:
 		fmt.Fprintf(stderr, "unknown-command:%s\n", cmd)
 		return 2

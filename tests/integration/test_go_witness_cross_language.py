@@ -449,6 +449,163 @@ class TestGoSecondLanguageKernelWitness(unittest.TestCase):
             self.assertNotEqual(frd_dup_res.returncode, 0)
             self.assertIn('witness-duplicate-json-key', frd_dup_res.stderr)
 
+            # 10. r36 External 8-Gate Ed25519 Signed Gate Bundle (CT731-CT732) verified cross-language by Go crypto/ed25519.
+            from veronica.signed_gate_bundle import (
+                build_gate_keyring,
+                build_signed_gate_bundle,
+                sign_gate_result,
+                verify_signed_gate_bundle,
+            )
+
+            try:
+                import cryptography  # noqa: F401
+                has_crypto = True
+            except ImportError:
+                has_crypto = False
+
+            if has_crypto:
+                from veronica.adapters.ed25519_boundary import derive_ed25519_public_bytes
+
+                sk_a = bytes([(11 + i) % 256 for i in range(32)])
+                sk_b = bytes([(43 + i) % 256 for i in range(32)])
+                sk_c = bytes([(79 + i) % 256 for i in range(32)])
+                sg_kr = build_gate_keyring({
+                    'xlang-contract-k1': {
+                        'public_key_hex': derive_ed25519_public_bytes(sk_a).hex(),
+                        'issuer_authority': 'bp05-xlang-test-authority',
+                        'allowed_gates': [
+                            'ContractArtifactGate',
+                            'ApplicationDependencyLockGate',
+                            'ApplicationBaselineGate',
+                            'PlatformIntegrationGate',
+                            'ExtensionFreezeGate',
+                        ],
+                        'revoked': False,
+                    },
+                    'xlang-post-k1': {
+                        'public_key_hex': derive_ed25519_public_bytes(sk_b).hex(),
+                        'issuer_authority': 'bp05-xlang-test-authority',
+                        'allowed_gates': [
+                            'ReliabilityGate',
+                            'SecurityGate',
+                            'CompatibilityEvolutionGate',
+                        ],
+                        'revoked': False,
+                    },
+                    'xlang-owner-k1': {
+                        'public_key_hex': derive_ed25519_public_bytes(sk_c).hex(),
+                        'issuer_authority': 'bp05-xlang-test-authority',
+                        'allowed_gates': ['KernelFreezeGate'],
+                        'revoked': False,
+                    },
+                })
+                signed_9 = []
+                for gr in full_gates:
+                    gn = gr['gate_name']
+                    if gn == 'KernelFreezeGate':
+                        kid, sk = 'xlang-owner-k1', sk_c
+                    elif gn in ('ReliabilityGate', 'SecurityGate', 'CompatibilityEvolutionGate'):
+                        kid, sk = 'xlang-post-k1', sk_b
+                    else:
+                        kid, sk = 'xlang-contract-k1', sk_a
+                    signed_9.append(sign_gate_result(gr, issuer_key_id=kid, private_key_bytes=sk))
+                sg_bundle = build_signed_gate_bundle(
+                    kb, sg_kr, signed_9, as_of_utc='2026-12-15T12:00:00Z', verify_crypto=True
+                )
+                self.assertTrue(verify_signed_gate_bundle(sg_bundle, trusted_keyring=sg_kr, verify_crypto=True)['verified'])
+                sg_p = tmp / 'signed_bundle_9.json'
+                sg_kr_p = tmp / 'signed_kr.json'
+                sg_raw = json.dumps(sg_bundle, indent=2, sort_keys=True, ensure_ascii=False, allow_nan=False)
+                sg_p.write_text(sg_raw, encoding='utf-8')
+                sg_kr_p.write_text(json.dumps(sg_kr, indent=2, sort_keys=True, ensure_ascii=False, allow_nan=False), encoding='utf-8')
+
+                # Positive: Go crypto/ed25519 verifies all 9 Python-signed Ed25519 signatures + external --keyring
+                sg_res = subprocess.run(
+                    [str(bin_path), 'verify-signed-gate-bundle', '--keyring', str(sg_kr_p), str(sg_p)],
+                    capture_output=True, text=True, check=False,
+                )
+                self.assertEqual(sg_res.returncode, 0, msg=f'Go Ed25519 verify failed: {sg_res.stderr}')
+                sg_parsed = json.loads(sg_res.stdout)
+                self.assertTrue(sg_parsed['verified'])
+                self.assertEqual(sg_parsed['witness_language'], 'go')
+                self.assertEqual(sg_parsed['signed_result_count'], 9)
+                self.assertTrue(sg_parsed['eligible_for_freeze_decision'])
+                self.assertTrue(sg_parsed['crypto_verified'])
+                self.assertFalse(sg_parsed['public_activation_created'])
+                self.assertFalse(sg_parsed['production_approved'])
+                self.assertEqual(sg_parsed['signed_gate_bundle_digest'], sg_bundle['signed_gate_bundle_digest'])
+
+                # Negative: 1-bit signature flip rejected by Go crypto/ed25519
+                sg_bad = copy.deepcopy(sg_bundle)
+                s0 = sg_bad['signed_gate_results'][0]['signature_hex']
+                sg_bad['signed_gate_results'][0]['signature_hex'] = ('0' if s0[0] != '0' else '1') + s0[1:]
+                sg_bad_body = {k: v for k, v in sg_bad.items() if k != 'signed_gate_bundle_digest'}
+                sg_bad['signed_gate_bundle_digest'] = 'sha256:' + hashlib.sha256(
+                    json.dumps(sg_bad_body, sort_keys=True, separators=(',', ':'), ensure_ascii=False).encode('utf-8')
+                ).hexdigest()
+                sg_bad_p = tmp / 'signed_bundle_bad_sig.json'
+                sg_bad_p.write_text(json.dumps(sg_bad, indent=2, sort_keys=True, ensure_ascii=False), encoding='utf-8')
+                sg_bad_res = subprocess.run(
+                    [str(bin_path), 'verify-signed-gate-bundle', '--keyring', str(sg_kr_p), str(sg_bad_p)],
+                    capture_output=True, text=True, check=False,
+                )
+                self.assertNotEqual(sg_bad_res.returncode, 0)
+                self.assertIn('ed25519-signature-invalid', sg_bad_res.stderr)
+
+                # Negative: mismatched external --keyring rejected (anti-self-signing)
+                other_kr = build_gate_keyring({
+                    'other-k1': {
+                        'public_key_hex': derive_ed25519_public_bytes(sk_a).hex(),
+                        'issuer_authority': 'other-authority',
+                        'allowed_gates': ['ContractArtifactGate'],
+                        'revoked': False,
+                    },
+                })
+                other_kr_p = tmp / 'other_signed_kr.json'
+                other_kr_p.write_text(json.dumps(other_kr, indent=2, sort_keys=True, ensure_ascii=False), encoding='utf-8')
+                sg_kr_mis = subprocess.run(
+                    [str(bin_path), 'verify-signed-gate-bundle', '--keyring', str(other_kr_p), str(sg_p)],
+                    capture_output=True, text=True, check=False,
+                )
+                self.assertNotEqual(sg_kr_mis.returncode, 0)
+                self.assertIn('signed-bundle-keyring-mismatch', sg_kr_mis.stderr)
+
+                # Negative: duplicate JSON key rejected by Go strict token decoder
+                sg_dup_p = tmp / 'signed_bundle_dup.json'
+                sg_dup_p.write_text('{"public_activation_created": true, ' + sg_raw.strip()[1:], encoding='utf-8')
+                sg_dup_res = subprocess.run(
+                    [str(bin_path), 'verify-signed-gate-bundle', str(sg_dup_p)],
+                    capture_output=True, text=True, check=False,
+                )
+                self.assertNotEqual(sg_dup_res.returncode, 0)
+                self.assertIn('witness-duplicate-json-key', sg_dup_res.stderr)
+            else:
+                # Bare stdlib environment: 0-gate signed bundle verified cross-language by Go Witness
+                empty_kr = build_gate_keyring({
+                    'xlang-bare-k1': {
+                        'public_key_hex': 'a' * 64,
+                        'issuer_authority': 'bp05-xlang-test-authority',
+                        'allowed_gates': ['ContractArtifactGate'],
+                        'revoked': False,
+                    },
+                })
+                empty_sg = build_signed_gate_bundle(
+                    kb, empty_kr, [], as_of_utc='2026-12-15T12:00:00Z', verify_crypto=False
+                )
+                esg_p = tmp / 'signed_bundle_0.json'
+                ekr_p = tmp / 'signed_kr_0.json'
+                esg_p.write_text(json.dumps(empty_sg, indent=2, sort_keys=True, ensure_ascii=False), encoding='utf-8')
+                ekr_p.write_text(json.dumps(empty_kr, indent=2, sort_keys=True, ensure_ascii=False), encoding='utf-8')
+                esg_res = subprocess.run(
+                    [str(bin_path), 'verify-signed-gate-bundle', '--keyring', str(ekr_p), str(esg_p)],
+                    capture_output=True, text=True, check=False,
+                )
+                self.assertEqual(esg_res.returncode, 0, msg=f'Go 0-gate signed bundle verify failed: {esg_res.stderr}')
+                esg_parsed = json.loads(esg_res.stdout)
+                self.assertTrue(esg_parsed['verified'])
+                self.assertEqual(esg_parsed['signed_result_count'], 0)
+                self.assertFalse(esg_parsed['eligible_for_freeze_decision'])
+
 
 if __name__ == '__main__':
     unittest.main()

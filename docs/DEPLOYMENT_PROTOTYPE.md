@@ -137,9 +137,9 @@ PYTHONPATH=src:spec/contract/source_inputs python3 -B -m veronica.cli verify-tar
 ## 7. 持续集成（GitHub Actions）
 
 仓库根 [.github/workflows/veronica-ci.yml](../.github/workflows/veronica-ci.yml) 在每次 `push`（`main`）与 `pull_request` 自动运行 4 个独立任务：
-- `verify`：Python `3.9` 与 `3.13` 双版本矩阵（零 `pip install`，覆盖 `git diff --check`、5 套核心、全部 27 套集成、`verify-lock-baseline` A2/A3 三平台候选锁、`verify-k8s-contracts`、`verify-a3-multi-replica --contracts-only`、`verify-kernel-freeze-chain`、`verify-security-gate` / `verify-reliability-gate` / `verify-compatibility-gate`、`build-freeze-readiness-dossier` 与 `verify-reproducible`）。
+- `verify`：Python `3.9` 与 `3.13` 双版本矩阵（零 `pip install`，覆盖 `git diff --check`、5 套核心、全部 28 套集成含 `test_signed_gate_bundle`、`verify-lock-baseline` A2/A3 三平台候选锁、`verify-k8s-contracts`、`verify-a3-multi-replica --contracts-only`、`verify-kernel-freeze-chain`、`verify-security-gate` / `verify-reliability-gate` / `verify-compatibility-gate`、`build-freeze-readiness-dossier` 与 `verify-reproducible`）。
 - `container-stack`：依次执行 `verify-target-env` + 实时 5 容器 `verify-container-stack` + 实时多租户 `verify-multitenant-container` → `build-handoff-packet` 跨报告摘要绑定 → `--verify-file` 防篡改验真。
-- `go-witness`：纯 Go 标准库 `tools/witness_go` 单元测试（10/10）与 Python→Go 跨语言集成验真（全 10 类制品含 3 份 r36 后置 Gate 候选证据包与 8-Gate 准备总包）。
+- `go-witness`：纯 Go 标准库 `tools/witness_go` `go vet` + 单元测试（11/11，含原生 `crypto/ed25519` 8+1 签名总包正负测）与 Python→Go 跨语言集成验真（全 11 类制品含 3 份 r36 后置 Gate 候选证据包、8-Gate 准备总包与 Ed25519 签名总包）。
 - `a3-container-stack`：自动实跑 `veronica verify-a3-container-stack`（`Dockerfile.a3` + `postgres:16-alpine` 只读双容器 Ed25519 / RBAC / `GET /ready` / `SIGKILL` 恢复）→ Go Witness `verify-a3-container-stack` 离线跨语言验真 → 实跑 `veronica verify-a3-multi-replica`（2 个只读副本并发预算竞态、跨副本应急吊销与 `SIGKILL` 零停机切换）。
 
 ## 8. 受治理 Agent LLM 端点与运维 CLI（CT676–CT680）
@@ -171,12 +171,13 @@ PYTHONPATH=src python3 -B -m veronica.cli run-agent-tool-demo \
   --module-audit-output /tmp/veronica-agent-tool-demo/module_audit.json
 ```
 
-## 9. 零外部依赖 Go 第二语言独立 Kernel Witness（CT681–CT683 / CT695 / CT705 / CT715 / CT727 / CT729）
+## 9. 零外部依赖 Go 第二语言独立 Kernel Witness（CT681–CT683 / CT695 / CT705 / CT715 / CT727 / CT729 / CT732）
 
-[tools/witness_go/](../tools/witness_go/) 仅依赖 Go 标准库（`go.mod` 零 `require` 且无 `go.sum`），内置严格防重复 JSON 键/深度上限/`utf8.Valid` 解析器，可脱离 Python 独立离线复算并验真全部 10 类 Veronica 防篡改契约（工单 17 库审计、模块 B08 审计、Agent 3 库审计、C7 & 依赖锁审签提交包、三报告移交包、方案 A3 双容器栈报告 `verify-a3-container-stack`、C7 三阻断闭合审计卷宗 `verify-c7-blockers`、r36 非自循环 `KernelBaselineRevision` 与 8 项 Kernel Freeze 前置 Gate 链报告 `verify-kernel-freeze-chain`、r36 后置 Gate 候选证据包 `verify-gate-evidence`、以及 r36 8-Gate 正式审签准备总包 `verify-freeze-readiness-dossier`），并已接入 CI `go-witness` job：
+[tools/witness_go/](../tools/witness_go/) 仅依赖 Go 标准库（`go.mod` 零 `require` 且无 `go.sum`，原生使用 `crypto/ed25519`），内置严格防重复 JSON 键/深度上限/`utf8.Valid` 解析器，可脱离 Python 独立离线复算并验真全部 11 类 Veronica 防篡改契约（工单 17 库审计、模块 B08 审计、Agent 3 库审计、C7 & 依赖锁审签提交包、三报告移交包、方案 A3 双容器栈报告 `verify-a3-container-stack`、C7 三阻断闭合审计卷宗 `verify-c7-blockers`、r36 非自循环 `KernelBaselineRevision` 与 8 项 Kernel Freeze 前置 Gate 链报告 `verify-kernel-freeze-chain`、r36 后置 Gate 候选证据包 `verify-gate-evidence`、r36 8-Gate 正式审签准备总包 `verify-freeze-readiness-dossier`、以及 r36 外部 8-Gate Ed25519 签名总包 `verify-signed-gate-bundle`），并已接入 CI `go-witness` job：
 
 ```bash
 cd tools/witness_go
+go vet ./...
 go test -v ./...
 go run . verify-agent-audit /path/to/agent_audit.json
 go run . verify-module-audit /path/to/module_audit.json
@@ -188,6 +189,7 @@ go run . verify-c7-blockers /path/to/veronica_c7_blocker_closure_dossier.json
 go run . verify-kernel-freeze-chain /path/to/veronica_kernel_freeze_chain.json
 go run . verify-gate-evidence --expected-gate SecurityGate /path/to/security_gate_evidence.json
 go run . verify-freeze-readiness-dossier /path/to/freeze_readiness_dossier.json
+go run . verify-signed-gate-bundle --keyring /path/to/trusted_keyring.json /path/to/signed_gate_bundle.json
 ```
 
 ## 10. 方案 A2 可观测性与 OpenAPI 3.1 契约（CT686–CT687、CT703）
@@ -239,9 +241,9 @@ go run . verify-freeze-readiness-dossier /path/to/freeze_readiness_dossier.json
 - **一键本地工作台体验命令（CT722）**：
   - 运行 `PYTHONPATH=src python3 -B -m veronica.cli demo-workbench --work-dir /tmp/veronica-demo --port 8080`（默认绑定环回 `127.0.0.1`，支持 `--print-config-only`）自动初始化原子 `O_EXCL|O_NOFOLLOW` 安全沙箱目录、幂等准入 3 个 B08 模块并签发初始 BP03 Grant，一次性启动 `/ui` 工作台、OpenAI 兼容网关与 MCP HTTP 宿主。
 
-## 15. r36 后置 Gate 自动化候选证据验真套件与 8-Gate 准备总包（CT724–CT730）
+## 15. r36 后置 Gate 自动化候选证据验真套件、8-Gate 准备总包与 Ed25519 双语言签名链（CT724–CT733）
 
-[gate_evidence_verifiers.py](../src/veronica/gate_evidence_verifiers.py) 面向 r36 Kernel Freeze 所需的 3 项后置 Gate（`SecurityGate`、`ReliabilityGate`、`CompatibilityEvolutionGate`）提供纯 stdlib、全隔离、跨版本确定性的自动化探测与防篡改候选证据包（`veronica-r36-gate-evidence-v1`，显式绑定 `KernelBaselineRevision.kernel_baseline_digest`），并同时支持 Python CLI 与零外部依赖 Go `1.26.10` Witness 双语言离线验真：
+[gate_evidence_verifiers.py](../src/veronica/gate_evidence_verifiers.py)、[freeze_readiness_dossier.py](../src/veronica/freeze_readiness_dossier.py) 与 [signed_gate_bundle.py](../src/veronica/signed_gate_bundle.py) 面向 r36 Kernel Freeze 提供 3 项后置 Gate（`SecurityGate`、`ReliabilityGate`、`CompatibilityEvolutionGate`）纯 stdlib 全隔离自动化候选证据包（`veronica-r36-gate-evidence-v1`）、8-Gate 准备总包（`veronica-r36-freeze-readiness-dossier-v1`）以及外部职责分离 Ed25519 签发信封与签名总包（`veronica-r36-signed-gate-bundle-v1`），全部支持 Python CLI 与零外部依赖 Go `1.26.10` Witness（原生 `crypto/ed25519`）双语言离线验真：
 
 ```bash
 # 1. SecurityGate（SEC-01..SEC-10：多租户/HMAC 轮换/RBAC/B08 沙箱/OpenAI/MCP/UI CSP/BP03R2 字节擦除/零密钥泄漏）
@@ -272,11 +274,20 @@ PYTHONPATH=src:spec/contract/source_inputs python3 -B -m veronica.cli build-free
   --verify-file /tmp/veronica-freeze-readiness-dossier.json
 
 # 5. 独立 Go Witness 跨语言离线验真（防篡改、防跨 Gate 替换、防重复 JSON 键）
-cd tools/witness_go
-go run . verify-gate-evidence --expected-gate SecurityGate /tmp/veronica-security-gate.json
-go run . verify-gate-evidence --expected-gate ReliabilityGate /tmp/veronica-reliability-gate.json
-go run . verify-gate-evidence --expected-gate CompatibilityEvolutionGate /tmp/veronica-compatibility-gate.json
-go run . verify-freeze-readiness-dossier /tmp/veronica-freeze-readiness-dossier.json
+(
+  cd tools/witness_go
+  go run . verify-gate-evidence --expected-gate SecurityGate /tmp/veronica-security-gate.json
+  go run . verify-gate-evidence --expected-gate ReliabilityGate /tmp/veronica-reliability-gate.json
+  go run . verify-gate-evidence --expected-gate CompatibilityEvolutionGate /tmp/veronica-compatibility-gate.json
+  go run . verify-freeze-readiness-dossier /tmp/veronica-freeze-readiness-dossier.json
+)
+
+# 6. 外部 Ed25519 职责分离签发与 Python / Go crypto/ed25519 双语言离线验签（CT731–CT733）
+# （签发 issue-gate-result 与 Python 验签需带锁定 cryptography 的隔离环境如 tools/runtime/.venv/bin/python；Go Witness 零外部依赖）
+PYTHONPATH=src:spec/contract/source_inputs tools/runtime/.venv/bin/python -B -m veronica.cli verify-signed-gate-bundle \
+  --file /path/to/signed_gate_bundle.json \
+  --keyring-file /path/to/trusted_keyring.json
+(cd tools/witness_go && go run . verify-signed-gate-bundle --keyring /path/to/trusted_keyring.json /path/to/signed_gate_bundle.json)
 ```
 
 完整外部 8-Gate 签发清单与操作步骤见 [R36_8GATE_KERNEL_FREEZE_SIGNOFF_PACKET.md](../plans/contract_foundation/R36_8GATE_KERNEL_FREEZE_SIGNOFF_PACKET.md)。

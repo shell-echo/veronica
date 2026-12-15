@@ -33,10 +33,10 @@
 
 | 候选证据制品 | 检查项数 | 规范摘要（Python `3.9.6 == 3.13.16` 逐字节一致） | 诚实状态 |
 |---|---|---|---|
-| `SecurityGate`（`SEC-01`..`SEC-10`） | `10/10` | `sha256:406c3d6da1e32d9f1529625090490d4b626496b0619c6a1bfd138db1c166a906` | `prototype_only: true`, `formal_gate_passed: false` |
+| `SecurityGate`（`SEC-01`..`SEC-10`） | `10/10` | `sha256:487a6e51ca820909641d2f207216944784b0be66cc10bedd1a8d84448165f479` | `prototype_only: true`, `formal_gate_passed: false` |
 | `ReliabilityGate`（`REL-01`..`REL-08`） | `8/8` | `sha256:4616fe63bffe921ac098f9e5d959e8ec0fffd023a479c3fcdb6aefed3b1d2ac6` | `prototype_only: true`, `formal_gate_passed: false` |
-| `CompatibilityEvolutionGate`（`CMP-01`..`CMP-08`） | `8/8` | `sha256:abf50fde98a005252a85b10f623b76b43f25ee96f80eb6c0a7dbc117bda0cd16` | `prototype_only: true`, `formal_gate_passed: false` |
-| **`veronica-r36-freeze-readiness-dossier-v1`** | **`26/26`** | **`sha256:4b964df92a5cd0c4e400b8adf260cb0899bce76a9e6d3e9ecb2c0712dfa06f21`** | **`formal_kernel_freeze_passed: false`, `public_activation_created: false`, `production_approved: false`** |
+| `CompatibilityEvolutionGate`（`CMP-01`..`CMP-08`） | `8/8` | `sha256:a9d9803026da4ad1eecd575ebb985ba39e4c95ad87f342875d9dad06570c9ff8` | `prototype_only: true`, `formal_gate_passed: false` |
+| **`veronica-r36-freeze-readiness-dossier-v1`** | **`26/26`** | **`sha256:8188523acabdbc1df04fb55747a79be2b44427e65a7c4b9148265c6aebab6041`** | **`formal_kernel_freeze_passed: false`, `public_activation_created: false`, `production_approved: false`** |
 
 ---
 
@@ -119,6 +119,49 @@ PYTHONPATH=src:spec/contract/source_inputs python3 -B -m veronica.cli verify-ker
   --verify-file "$OUT_DIR/kernel_freeze_chain_report.json"
 
 (cd tools/witness_go && go run . verify-kernel-freeze-chain "$OUT_DIR/kernel_freeze_chain_report.json")
+```
+
+### 4.3 外部 Ed25519 密码学签发与 Python / Go `crypto/ed25519` 双语言离线验签（职责分离防自签）
+
+对于需要密码学不可否认性与按 Gate 职责分离（Separation of Duties）的外部签发流程，应使用 [signed_gate_bundle.py](../../src/veronica/signed_gate_bundle.py) 定义的 3 类防篡改制品（`veronica-r36-gate-keyring-v1`、`veronica-r36-signed-gate-result-v1`、`veronica-r36-signed-gate-bundle-v1`）：
+
+1. **治理方离线固化可信公钥环（`trusted_keyring.json`）**：按 `build_gate_keyring(...)` 规范为各独立 Gate 签发方分配独立 `key_id`、`issuer_authority` 与最小权限 `allowed_gates` 白名单（禁止单钥通签全部 9 Gate，并支持对失效密钥置 `revoked: true`）。
+2. **各独立 Gate 签发方离线签发单条 `veronica-r36-signed-gate-result-v1`**（使用安装锁定 `cryptography` 的隔离环境如 `tools/runtime/.venv/bin/python`；私钥文件必须为非符号链接普通文件、内容为 64 位十六进制 raw 32 字节 Ed25519 私钥，解析错误与输出绝不回显私钥内容）：
+
+```bash
+OUT_DIR="${OUT_DIR:-/tmp/veronica-r36-signoff}"
+mkdir -p "$OUT_DIR"
+
+# 示例：SecurityGate 独立签发方签发绑定 KernelBaselineRevision 与候选证据摘要的 Ed25519 信封
+PYTHONPATH=src:spec/contract/source_inputs tools/runtime/.venv/bin/python -B -m veronica.cli issue-gate-result \
+  --gate-name SecurityGate \
+  --kernel-baseline-digest sha256:162e4fe2f4d15626843fe86bd45ff02bae0d31fc81396da35b6bf20613acf85c \
+  --subject-digest sha256:162e4fe2f4d15626843fe86bd45ff02bae0d31fc81396da35b6bf20613acf85c \
+  --issuer-authority veronica-independent-security-board \
+  --issuer-key-id sec-board-ed25519-01 \
+  --private-key-file /secure/offline/sec-board-ed25519-01.hex \
+  --evidence-manifest-digest sha256:487a6e51ca820909641d2f207216944784b0be66cc10bedd1a8d84448165f479 \
+  --valid-from-utc 2026-12-15T00:00:00Z \
+  --valid-until-utc 2027-06-15T00:00:00Z \
+  --predecessor PlatformIntegrationGate=sha256:<platform_integration_gate_result_digest> \
+  --output "$OUT_DIR/signed_security_gate.json"
+```
+
+3. **按 `build_signed_gate_bundle(...)` 汇总生成 `veronica-r36-signed-gate-bundle-v1` 后，使用外部可信公钥环执行 Python + Go 双语言离线真签名验真**（强制携带 `--keyring-file` / `--keyring` 锚定外部公钥环，阻断攻击者自签公钥环替换；零外部依赖 Go Witness 直接使用 Go 标准库 `crypto/ed25519` 验签并脱离 Python 独立重算完整 8+1 冻结链）：
+
+```bash
+# Python 离线验签（需带 cryptography 的隔离环境；非空总包强制真 Ed25519 验签）
+PYTHONPATH=src:spec/contract/source_inputs tools/runtime/.venv/bin/python -B -m veronica.cli verify-signed-gate-bundle \
+  --file /path/to/signed_gate_bundle.json \
+  --keyring-file /path/to/trusted_keyring.json
+
+# 零外部依赖 Go Witness 原生 crypto/ed25519 独立离线验签
+(
+  cd tools/witness_go
+  go run . verify-signed-gate-bundle \
+    --keyring /path/to/trusted_keyring.json \
+    /path/to/signed_gate_bundle.json
+)
 ```
 
 > 核验通过且输出 `eligible_for_freeze_decision: true` 后，仍严守 r36 `12_EXTENSION_AND_KERNEL_FREEZE.md` 分离原则：`public_activation_created: false`、`production_approved: false`。后续正式公开激活、模块正式准入、部署资格验证与生产批准必须由授权负责人另行独立签批。

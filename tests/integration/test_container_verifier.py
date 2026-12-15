@@ -345,6 +345,47 @@ class TestContainerVerifier(unittest.TestCase):
             with self.assertRaisesRegex(ValueError, 'k8s-a3-contracts-symlink-rejected:deployment.yaml'):
                 validate_k8s_a3_deployment_contracts(fake_root)
 
+    def test_a3_multi_replica_contracts_only_cli_and_no_build_guard(self) -> None:
+        from veronica.container_verifier import (
+            A3_MULTI_REPLICA_FORMAT,
+            verify_a3_multi_replica_stack,
+        )
+
+        report = verify_a3_multi_replica_stack(REPO_ROOT, contracts_only=True)
+        self.assertEqual(report['format'], A3_MULTI_REPLICA_FORMAT)
+        self.assertEqual(report['mode'], 'contracts_only')
+        self.assertTrue(report['verified'])
+        self.assertTrue(report['contracts_verified'])
+        self.assertEqual(report['replicas_verified'], 2)
+        self.assertTrue(report['a3_container_contracts_digest'].startswith('sha256:'))
+        self.assertTrue(report['k8s_a3_contracts_digest'].startswith('sha256:'))
+        self.assertTrue(report['a3_multi_replica_digest'].startswith('sha256:'))
+        self.assertEqual(report['maturity']['formal_contract_gate_passed'], False)
+        self.assertEqual(report['maturity']['original_parents_open'], 8600)
+
+        with self.assertRaisesRegex(ValueError, 'a3-multi-replica-no-build-requires-image-tag'):
+            verify_a3_multi_replica_stack(REPO_ROOT, contracts_only=False, build=False, image_tag=None)
+
+        with tempfile.TemporaryDirectory() as td_out:
+            out_file = Path(td_out) / 'mr_contracts.json'
+            proc = subprocess.run(
+                [
+                    sys.executable, '-B', '-m', 'veronica.cli', 'verify-a3-multi-replica',
+                    '--repo-root', str(REPO_ROOT),
+                    '--contracts-only',
+                    '--output', str(out_file),
+                ],
+                capture_output=True,
+                text=True,
+                check=False,
+                env={**os.environ, 'PYTHONPATH': f"{REPO_ROOT / 'src'}:{REPO_ROOT / 'spec' / 'contract' / 'source_inputs'}"},
+            )
+            self.assertEqual(proc.returncode, 0, msg=proc.stderr)
+            cli_report = json.loads(proc.stdout)
+            file_report = json.loads(out_file.read_text(encoding='utf-8'))
+            self.assertEqual(cli_report['a3_multi_replica_digest'], report['a3_multi_replica_digest'])
+            self.assertEqual(file_report, cli_report)
+
 
 if __name__ == '__main__':
     unittest.main()

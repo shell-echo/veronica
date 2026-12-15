@@ -1,0 +1,476 @@
+"""Option A3 lazy-import PostgreSQL `AgentStorePort` adapter over Apache-2.0 `asyncpg` (CT691).
+
+Isolates all `asyncpg` connections and SQL details behind the framework-free `AgentStorePort`
+Protocol so `GovernedAgentLlmRunner` runs identically on single-node SQLite WAL (Option A2)
+or multi-host PostgreSQL (Option A3) with zero driver objects leaking into domain logic.
+
+License compliance: `asyncpg` is Apache-2.0 (zero GPL/LGPL), lazily imported so bare stdlib
+deployments keep `pyproject.toml: dependencies = []`.
+Honesty boundary: Option A3 adapter prototype does NOT alter formal Gate status.
+"""
+
+from __future__ import annotations
+
+import asyncio
+import hashlib
+import json
+import re
+import threading
+from typing import Any, List, Optional
+from urllib import parse as urlparse
+
+from veronica.adapters.store_boundary import AGENT_STORE_FILENAMES
+
+
+_SAFE_TENANT_RE = re.compile(r'^[A-Za-z0-9][A-Za-z0-9._-]{0,63}\Z')
+
+
+def _canonical_sha256(obj: Any) -> str:
+    raw = json.dumps(obj, sort_keys=True, separators=(',', ':'), ensure_ascii=False).encode('utf-8')
+    return 'sha256:' + hashlib.sha256(raw).hexdigest()
+
+
+def _validate_postgres_dsn(dsn: str) -> str:
+    if not isinstance(dsn, str) or not dsn.strip():
+        raise ValueError('postgres-invalid-dsn')
+    cleaned = dsn.strip()
+    parsed = urlparse.urlsplit(cleaned)
+    if parsed.scheme not in ('postgres', 'postgresql') or not parsed.hostname:
+        raise ValueError('postgres-invalid-dsn')
+    return cleaned
+
+
+def _redact_dsn(dsn: str) -> str:
+    parsed = urlparse.urlsplit(dsn)
+    host = parsed.hostname or ''
+    port = f':{parsed.port}' if parsed.port else ''
+    path = parsed.path or ''
+    return f'{parsed.scheme}://{host}{port}{path}'
+
+
+class PostgresAgentStoreBundle:
+    """Option A3 `AgentStorePort` backed by PostgreSQL via lazy-imported Apache-2.0 `asyncpg`.
+
+    All queries are strictly tenant-scoped (`WHERE tenant_id = $1`) so multiple tenants sharing
+    a PostgreSQL cluster cannot read or mutate each other's grants, usage, or turn logs.
+    """
+
+    def __init__(self, dsn: str, tenant_id: str, *, connect_timeout: float = 10.0) -> None:
+        self._dsn = _validate_postgres_dsn(dsn)
+        if not isinstance(tenant_id, str) or _SAFE_TENANT_RE.fullmatch(tenant_id) is None:
+            raise ValueError('postgres-invalid-tenant-id')
+        if isinstance(connect_timeout, bool) or not isinstance(connect_timeout, (int, float)) or float(connect_timeout) <= 0:
+            raise ValueError('postgres-invalid-timeout')
+        self._tenant_id = tenant_id
+        self._timeout = float(connect_timeout)
+        self._redacted = _redact_dsn(self._dsn)
+        self._loop: Optional[asyncio.AbstractEventLoop] = None
+        self._thread: Optional[threading.Thread] = None
+        self._conn: Any = None
+        self._init_lock = threading.Lock()
+        self._closed = False
+
+    def __repr__(self) -> str:
+        return f"PostgresAgentStoreBundle(tenant_id={self._tenant_id!r}, dsn={self._redacted!r})"
+
+    def _ensure_connected(self) -> None:
+        if self._closed:
+            raise RuntimeError('postgres-store-closed')
+        if self._conn is not None:
+            return
+        with self._init_lock:
+            if self._closed:
+                raise RuntimeError('postgres-store-closed')
+            if self._conn is not None:
+                return
+            try:
+                import asyncpg
+            except ImportError as exc:
+                raise RuntimeError('postgres-asyncpg-dependency-missing') from exc
+
+            loop = asyncio.new_event_loop()
+            started = threading.Event()
+
+            def _run_loop() -> None:
+                asyncio.set_event_loop(loop)
+                started.set()
+                loop.run_forever()
+
+            t = threading.Thread(target=_run_loop, name=f'veronica-pg-{self._tenant_id}', daemon=True)
+            t.start()
+            started.wait(timeout=5.0)
+            self._loop = loop
+            self._thread = t
+            try:
+                self._conn = self._run(asyncpg.connect(dsn=self._dsn, timeout=self._timeout))
+                self._run(self._init_schemas())
+            except BaseException:
+                self.close()
+                raise
+
+    def _run(self, coro: Any) -> Any:
+        assert self._loop is not None
+        fut = asyncio.run_coroutine_threadsafe(coro, self._loop)
+        return fut.result(timeout=self._timeout * 2)
+
+    async def _init_schemas(self) -> None:
+        await self._conn.execute(
+            """
+            CREATE TABLE IF NOT EXISTS bp03_agent_grants (
+                tenant_id TEXT NOT NULL,
+                grant_id TEXT NOT NULL,
+                principal_id TEXT NOT NULL,
+                allowed_models_json TEXT NOT NULL,
+                budget_token_limit BIGINT NOT NULL,
+                max_tokens_per_call BIGINT NOT NULL,
+                state TEXT NOT NULL,
+                PRIMARY KEY (tenant_id, grant_id)
+            )
+            """
+        )
+        await self._conn.execute(
+            """
+            CREATE TABLE IF NOT EXISTS bp03r1_llm_usage_ledger (
+                seq BIGSERIAL PRIMARY KEY,
+                tenant_id TEXT NOT NULL,
+                turn_id TEXT NOT NULL,
+                grant_id TEXT NOT NULL,
+                work_order_id TEXT NOT NULL,
+                provider_id TEXT NOT NULL,
+                model TEXT NOT NULL,
+                prompt_tokens BIGINT NOT NULL,
+                completion_tokens BIGINT NOT NULL,
+                total_tokens BIGINT NOT NULL,
+                response_digest TEXT NOT NULL,
+                entry_digest TEXT NOT NULL,
+                UNIQUE (tenant_id, turn_id)
+            )
+            """
+        )
+        await self._conn.execute(
+            """
+            CREATE TABLE IF NOT EXISTS bp01_agent_turn_log (
+                seq BIGSERIAL PRIMARY KEY,
+                tenant_id TEXT NOT NULL,
+                turn_id TEXT NOT NULL,
+                grant_id TEXT NOT NULL,
+                work_order_id TEXT NOT NULL,
+                status TEXT NOT NULL,
+                request_digest TEXT NOT NULL,
+                response_digest TEXT NOT NULL,
+                usage_entry_digest TEXT NOT NULL,
+                error_code TEXT NOT NULL,
+                receipt_digest TEXT NOT NULL,
+                UNIQUE (tenant_id, turn_id)
+            )
+            """
+        )
+
+    def issue_grant(
+        self,
+        *,
+        grant_id: str,
+        tenant_id: str,
+        principal_id: str,
+        allowed_models: List[str],
+        budget_token_limit: int,
+        max_tokens_per_call: int,
+    ) -> None:
+        if tenant_id != self._tenant_id:
+            raise PermissionError('agent-grant-tenant-mismatch')
+        self._ensure_connected()
+
+        async def _op() -> None:
+            async with self._conn.transaction():
+                existing = await self._conn.fetchrow(
+                    'SELECT grant_id FROM bp03_agent_grants WHERE tenant_id = $1 AND grant_id = $2',
+                    self._tenant_id,
+                    grant_id,
+                )
+                if existing is not None:
+                    raise ValueError(f'agent-grant-already-exists:{grant_id}')
+                await self._conn.execute(
+                    """
+                    INSERT INTO bp03_agent_grants (
+                        tenant_id, grant_id, principal_id, allowed_models_json,
+                        budget_token_limit, max_tokens_per_call, state
+                    ) VALUES ($1, $2, $3, $4, $5, $6, 'active')
+                    """,
+                    self._tenant_id,
+                    grant_id,
+                    principal_id,
+                    json.dumps(allowed_models),
+                    budget_token_limit,
+                    max_tokens_per_call,
+                )
+
+        self._run(_op())
+
+    def revoke_grant(
+        self,
+        *,
+        grant_id: str,
+        caller_tenant_id: str,
+        caller_principal_id: str,
+    ) -> None:
+        if caller_tenant_id != self._tenant_id:
+            raise PermissionError('agent-grant-tenant-mismatch')
+        self._ensure_connected()
+
+        async def _op() -> None:
+            async with self._conn.transaction():
+                row = await self._conn.fetchrow(
+                    'SELECT tenant_id, principal_id, state FROM bp03_agent_grants WHERE tenant_id = $1 AND grant_id = $2',
+                    self._tenant_id,
+                    grant_id,
+                )
+                if row is None:
+                    raise ValueError(f'agent-grant-not-found:{grant_id}')
+                if row['tenant_id'] != caller_tenant_id or row['principal_id'] != caller_principal_id:
+                    raise PermissionError('agent-grant-principal-mismatch')
+                await self._conn.execute(
+                    "UPDATE bp03_agent_grants SET state = 'revoked' WHERE tenant_id = $1 AND grant_id = $2",
+                    self._tenant_id,
+                    grant_id,
+                )
+
+        self._run(_op())
+
+    def get_grant(self, grant_id: str) -> Optional[dict]:
+        self._ensure_connected()
+
+        async def _op() -> Optional[dict]:
+            row = await self._conn.fetchrow(
+                """
+                SELECT tenant_id, principal_id, allowed_models_json,
+                       budget_token_limit, max_tokens_per_call, state
+                FROM bp03_agent_grants WHERE tenant_id = $1 AND grant_id = $2
+                """,
+                self._tenant_id,
+                grant_id,
+            )
+            if row is None:
+                return None
+            return {
+                'tenant_id': row['tenant_id'],
+                'principal_id': row['principal_id'],
+                'allowed_models': list(json.loads(row['allowed_models_json'])),
+                'budget_token_limit': int(row['budget_token_limit']),
+                'max_tokens_per_call': int(row['max_tokens_per_call']),
+                'state': row['state'],
+            }
+
+        return self._run(_op())
+
+    def used_tokens_for_grant(self, grant_id: str) -> int:
+        self._ensure_connected()
+
+        async def _op() -> int:
+            val = await self._conn.fetchval(
+                'SELECT COALESCE(SUM(total_tokens), 0) FROM bp03r1_llm_usage_ledger WHERE tenant_id = $1 AND grant_id = $2',
+                self._tenant_id,
+                grant_id,
+            )
+            return int(val or 0)
+
+        return self._run(_op())
+
+    def next_turn_seq(self) -> int:
+        self._ensure_connected()
+
+        async def _op() -> int:
+            t_seq = await self._conn.fetchval(
+                'SELECT COALESCE(MAX(seq), 0) FROM bp01_agent_turn_log WHERE tenant_id = $1',
+                self._tenant_id,
+            )
+            u_seq = await self._conn.fetchval(
+                'SELECT COALESCE(MAX(seq), 0) FROM bp03r1_llm_usage_ledger WHERE tenant_id = $1',
+                self._tenant_id,
+            )
+            return max(int(t_seq or 0), int(u_seq or 0)) + 1
+
+        return self._run(_op())
+
+    def record_failed_turn(
+        self,
+        *,
+        turn_id: str,
+        grant_id: str,
+        tenant_id: str,
+        work_order_id: str,
+        request_digest: str,
+        error_code: str,
+        receipt_digest: str,
+    ) -> None:
+        if tenant_id != self._tenant_id:
+            raise PermissionError('agent-grant-tenant-mismatch')
+        self._ensure_connected()
+
+        async def _op() -> None:
+            async with self._conn.transaction():
+                await self._conn.execute(
+                    """
+                    INSERT INTO bp01_agent_turn_log (
+                        tenant_id, turn_id, grant_id, work_order_id, status,
+                        request_digest, response_digest, usage_entry_digest, error_code, receipt_digest
+                    ) VALUES ($1, $2, $3, $4, 'failed', $5, '', '', $6, $7)
+                    """,
+                    self._tenant_id,
+                    turn_id,
+                    grant_id,
+                    work_order_id,
+                    request_digest,
+                    error_code,
+                    receipt_digest,
+                )
+
+        self._run(_op())
+
+    def record_usage_entry(
+        self,
+        *,
+        turn_id: str,
+        grant_id: str,
+        tenant_id: str,
+        work_order_id: str,
+        provider_id: str,
+        model: str,
+        prompt_tokens: int,
+        completion_tokens: int,
+        total_tokens: int,
+        response_digest: str,
+        entry_digest: str,
+    ) -> None:
+        if tenant_id != self._tenant_id:
+            raise PermissionError('agent-grant-tenant-mismatch')
+        self._ensure_connected()
+
+        async def _op() -> None:
+            async with self._conn.transaction():
+                await self._conn.execute(
+                    """
+                    INSERT INTO bp03r1_llm_usage_ledger (
+                        tenant_id, turn_id, grant_id, work_order_id, provider_id, model,
+                        prompt_tokens, completion_tokens, total_tokens, response_digest, entry_digest
+                    ) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11)
+                    """,
+                    self._tenant_id,
+                    turn_id,
+                    grant_id,
+                    work_order_id,
+                    provider_id,
+                    model,
+                    prompt_tokens,
+                    completion_tokens,
+                    total_tokens,
+                    response_digest,
+                    entry_digest,
+                )
+
+        self._run(_op())
+
+    def record_completed_turn(
+        self,
+        *,
+        turn_id: str,
+        grant_id: str,
+        tenant_id: str,
+        work_order_id: str,
+        request_digest: str,
+        response_digest: str,
+        usage_entry_digest: str,
+        receipt_digest: str,
+    ) -> None:
+        if tenant_id != self._tenant_id:
+            raise PermissionError('agent-grant-tenant-mismatch')
+        self._ensure_connected()
+
+        async def _op() -> None:
+            async with self._conn.transaction():
+                await self._conn.execute(
+                    """
+                    INSERT INTO bp01_agent_turn_log (
+                        tenant_id, turn_id, grant_id, work_order_id, status,
+                        request_digest, response_digest, usage_entry_digest, error_code, receipt_digest
+                    ) VALUES ($1, $2, $3, $4, 'completed', $5, $6, $7, '', $8)
+                    """,
+                    self._tenant_id,
+                    turn_id,
+                    grant_id,
+                    work_order_id,
+                    request_digest,
+                    response_digest,
+                    usage_entry_digest,
+                    receipt_digest,
+                )
+
+        self._run(_op())
+
+    def export_store_audit_stats(self) -> dict:
+        self._ensure_connected()
+
+        async def _op() -> dict:
+            g_rows = await self._conn.fetch(
+                """
+                SELECT grant_id, principal_id, allowed_models_json, budget_token_limit, max_tokens_per_call, state
+                FROM bp03_agent_grants WHERE tenant_id = $1 ORDER BY grant_id ASC
+                """,
+                self._tenant_id,
+            )
+            u_rows = await self._conn.fetch(
+                """
+                SELECT turn_id, grant_id, work_order_id, provider_id, model,
+                       prompt_tokens, completion_tokens, total_tokens, response_digest, entry_digest
+                FROM bp03r1_llm_usage_ledger WHERE tenant_id = $1 ORDER BY seq ASC
+                """,
+                self._tenant_id,
+            )
+            t_rows = await self._conn.fetch(
+                """
+                SELECT turn_id, grant_id, work_order_id, status,
+                       request_digest, response_digest, usage_entry_digest, error_code, receipt_digest
+                FROM bp01_agent_turn_log WHERE tenant_id = $1 ORDER BY seq ASC
+                """,
+                self._tenant_id,
+            )
+            g_list = [dict(r) for r in g_rows]
+            u_list = [dict(r) for r in u_rows]
+            t_list = [dict(r) for r in t_rows]
+            store_sha256s = {
+                AGENT_STORE_FILENAMES[0]: _canonical_sha256(g_list),
+                AGENT_STORE_FILENAMES[1]: _canonical_sha256(u_list),
+                AGENT_STORE_FILENAMES[2]: _canonical_sha256(t_list),
+            }
+            return {
+                'store_sha256s': store_sha256s,
+                'grant_count': len(g_list),
+                'active_grant_count': sum(1 for r in g_list if r['state'] == 'active'),
+                'completed_turn_count': sum(1 for r in t_list if r['status'] == 'completed'),
+                'failed_turn_count': sum(1 for r in t_list if r['status'] == 'failed'),
+                'total_tokens_used': sum(int(r['total_tokens']) for r in u_list),
+            }
+
+        return self._run(_op())
+
+    def close(self) -> None:
+        self._closed = True
+        if self._conn is not None and self._loop is not None:
+            try:
+                self._run(self._conn.close())
+            except Exception:
+                pass
+            self._conn = None
+        if self._loop is not None:
+            try:
+                self._loop.call_soon_threadsafe(self._loop.stop)
+            except Exception:
+                pass
+        if self._thread is not None:
+            self._thread.join(timeout=3.0)
+            self._thread = None
+        if self._loop is not None:
+            try:
+                self._loop.close()
+            except Exception:
+                pass
+            self._loop = None

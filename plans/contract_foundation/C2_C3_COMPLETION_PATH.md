@@ -1,5 +1,8 @@
 # C2/C3当前收口路径
 
+[CT691 方案 A3 PostgreSQL 隔离适配层（`PostgresAgentStoreBundle`）与本机 Docker PostgreSQL 16 实跑验真](../CT691_POSTGRES_AGENT_STORE_ADAPTER_AND_DOCKER_VERIFY.md)
+`accepted`（阶段 AP00/方案 A3→在 `src/veronica/adapters/postgres_store_boundary.py` 新增惰性导入 Apache-2.0 `asyncpg` 的 `PostgresAgentStoreBundle` 实现 `AgentStorePort` 并在 `adapters/__init__.py` PEP 562 惰性导出，接入双版 CI 第 20 套集成测试并同步 `docs/DEPLOYMENT_PROTOTYPE.md` 第 11 节，保持 `pyproject.toml: dependencies = []` 零默认第三方依赖，非正式 Gate 声明）。在已合入 `main`（`0de2305f`）的 CT690 基础上实现严格 `postgres://`/`postgresql://` DSN 校验与零密码泄漏、独立事件循环线程兼容 `uvicorn`、按 `tenant_id` 隔离三逻辑表（`bp03_agent_grants`/`bp03r1_llm_usage_ledger`/`bp01_agent_turn_log`）及规范行快照 SHA-256 摘要；裸双版 Python `3.9.6`/`3.13.16` 零依赖兼容全绿，本机 Docker 真实 `postgres:16-alpine` + Apache-2.0 `asyncpg` **2/2 OK（`1.381s`）** 实证双租户同 `grant_id` 零串扰、超预算/吊销阻断、冷启重连及独立 Go `1.26.10` Witness 跨语言验真 `verified: true`，独立首审 **`0/0/0`**（全仓零遗留 P3）。
+
 [CT690 方案 A3 存储可移植基座：框架无关 `AgentStorePort` 与纯 stdlib `SqliteAgentStoreBundle` 解耦](../CT690_AGENT_STORE_PORT_ABSTRACTION.md)
 `accepted`（阶段 AP00/方案 A3→在 `src/veronica/adapters/store_boundary.py` 抽象框架无关 `@runtime_checkable` `AgentStorePort` 与纯 stdlib 独立三库 WAL+FULL `SqliteAgentStoreBundle`，在 `adapters/__init__.py` PEP 562 惰性导出并将 `GovernedAgentLlmRunner` 彻底与 `sqlite3` 解耦，保持 100% 向后兼容与审计快照逐字节一致，非正式 Gate 声明）。在已合入 `main`（`697653fc`）的 CT689 基础上完成端口解耦与自定义后端注入验证，三环境 + Go Witness 跨语言全绿（双版 15 项 + 隔离 A2 **10/10 OK**），独立首审 **`0/0/0`**（全仓零遗留 P3）。
 

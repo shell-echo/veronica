@@ -67,6 +67,7 @@ jobs:
           tests.integration.test_llm_provider_adapter
           tests.integration.test_governed_agent_runner
           tests.integration.test_c7_blocker_verifier
+          tests.integration.test_postgres_store_adapter
 
       - name: Verify dependency lock baseline and A2 tri-platform candidate lock
         env:

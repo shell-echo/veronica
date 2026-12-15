@@ -184,3 +184,9 @@ go run . verify-gate-submission /path/to/veronica_c7_and_lock_gate_submission.js
 
 - `GET /metrics?format=prometheus`（或 `GET /metrics` 附带 `Accept: text/plain`）：输出零 PII 的标准 Prometheus `0.0.4` / OpenMetrics 1.0 兼容文本指标（含请求状态码、401/403/500、工单/模块/Agent 轮次计数及诚实 `veronica_formal_gate_passed{gate="..."} 0`），受与 JSON `/metrics` 同等的 HMAC/Ed25519 验签保护。
 - `GET /openapi.json`：返回零 PII 的机器可读 OpenAPI `3.1.0` 契约文档（完整列出全部 16 条健康、指标、工单、B08 模块与 Agent Tool-Calling 端点、鉴权头规范与 `x-veronica-maturity` 诚实成熟度声明）。
+
+## 11. 方案 A3 多主机存储可移植层（`AgentStorePort` + `PostgresAgentStoreBundle`，CT690–CT691）
+
+`GovernedAgentLlmRunner` 仅依赖框架无关的 `AgentStorePort`（[store_boundary.py](../src/veronica/adapters/store_boundary.py)），零 `sqlite3` 直接导入：
+- **单机方案 A2**：默认使用纯 stdlib `SqliteAgentStoreBundle`（3 个独立 WAL+FULL SQLite 文件）。
+- **多主机方案 A3**：可注入惰性导入 Apache-2.0 `asyncpg`（零 GPL/LGPL、`pyproject.toml` 保持零默认依赖）的 `PostgresAgentStoreBundle`（[postgres_store_boundary.py](../src/veronica/adapters/postgres_store_boundary.py)），每租户按 `tenant_id` 严格隔离查询三逻辑表，并输出与 SQLite / Go Witness 100% 兼容的防篡改审计快照。

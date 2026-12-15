@@ -287,6 +287,42 @@ class TestPostgresAgentStoreAdapter(unittest.TestCase):
                     self.assertTrue(created_conns[-1].closed)
                 finally:
                     b_ul.close()
+
+        # (d) Connect failure inside _ensure_connected must clean up and propagate without self-deadlock
+        fail_conn_mod = types.ModuleType('asyncpg')
+
+        async def _boom_connect(*, dsn, timeout):
+            raise RuntimeError('connect-boom')
+
+        fail_conn_mod.connect = _boom_connect  # type: ignore[attr-defined]
+        with mock.patch.dict(sys.modules, {'asyncpg': fail_conn_mod}):
+            b_cf = PostgresAgentStoreBundle(fake_dsn, 'tenant-mock-cf', connect_timeout=1.0)
+            with self.assertRaisesRegex(RuntimeError, 'connect-boom'):
+                b_cf.get_grant('g-1')
+            self.assertTrue(b_cf._closed)
+            self.assertIsNone(b_cf._conn)
+            self.assertIsNone(b_cf._loop)
+
+        # (e) Graceful conn.close() failure during _drop_connection must invoke conn.terminate() fallback
+        terminated_calls: list = []
+
+        class _FailCloseConn(_MockPgConn):
+            async def close(self):
+                raise RuntimeError('close-interface-error')
+
+            def terminate(self):
+                terminated_calls.append(True)
+
+        mock_mod_term = _make_mock_asyncpg(lambda: _FailCloseConn(try_lock_ret=True, unlock_ret=False))
+        with mock.patch.dict(sys.modules, {'asyncpg': mock_mod_term}):
+            b_term = PostgresAgentStoreBundle(fake_dsn, 'tenant-mock-term', connect_timeout=1.0)
+            try:
+                with b_term.tenant_operation_lock():
+                    pass
+                self.assertIsNone(b_term._conn)
+                self.assertEqual(len(terminated_calls), 1)
+            finally:
+                b_term.close()
         store.close()
 
     def test_runtime_env_wiring_fail_closed_and_compose_a3_contract(self) -> None:

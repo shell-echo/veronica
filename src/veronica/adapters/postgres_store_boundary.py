@@ -138,7 +138,7 @@ class PostgresAgentStoreBundle:
         self._loop: Optional[asyncio.AbstractEventLoop] = None
         self._thread: Optional[threading.Thread] = None
         self._conn: Any = None
-        self._init_lock = threading.Lock()
+        self._init_lock = threading.RLock()
         self._advisory_lock_guard = threading.RLock()
         self._advisory_lock_depth = 0
         self._tenant_lock_keys = _advisory_lock_keys(f'veronica:pg:tenant:{self._tenant_id}')
@@ -206,7 +206,16 @@ class PostgresAgentStoreBundle:
                     fut = asyncio.run_coroutine_threadsafe(conn.close(), loop)
                     fut.result(timeout=min(self._timeout, 2.0))
                 except Exception:
-                    pass
+                    term_fn = getattr(conn, 'terminate', None)
+                    if callable(term_fn):
+                        async def _do_terminate() -> None:
+                            term_fn()
+
+                        try:
+                            fut_t = asyncio.run_coroutine_threadsafe(_do_terminate(), loop)
+                            fut_t.result(timeout=1.0)
+                        except Exception:
+                            pass
             if loop is not None:
                 try:
                     loop.call_soon_threadsafe(loop.stop)
@@ -242,8 +251,8 @@ class PostgresAgentStoreBundle:
         lock_wait = self._timeout if wait_timeout is None else float(wait_timeout)
         if isinstance(wait_timeout, bool) or not math.isfinite(lock_wait) or lock_wait <= 0:
             raise ValueError('postgres-invalid-timeout')
-        self._ensure_connected()
         with self._advisory_lock_guard:
+            self._ensure_connected()
             acquired_here = False
             if self._advisory_lock_depth == 0:
                 k1, k2 = self._tenant_lock_keys

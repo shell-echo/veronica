@@ -4,7 +4,7 @@
 
 **总目标进行中**。交付可复现构建、可运行、可部署、可验收的 Veronica 平台。
 当前里程碑为 accepted r36 的全域 C2 原子追溯和 C3 强制机器关系。
-最近更新：2026-12-15 15:53 Asia/Shanghai。已开启并验收「Veronica 受治理 Agent 产品闭环（CT716–CT719）」第 1 片 [CT716](plans/CT716_GOVERNED_AGENT_SESSIONS_AND_BP03R2_DELETION.md)（独立终审 **`0/0/0`**）：在 SQLite A2（独立第 4 库 `bp01_agent_sessions.sqlite` + `PRAGMA secure_delete = ON` 字节级物理擦除）与 PostgreSQL A3 双存储落地 `AgentSessionStorePort` 多轮会话与 BP03R2 不可变删除墓碑，接入 HTTP/ASGI `GET/POST/DELETE /v1/tenants/<t>/agent/sessions*`、OpenAPI 3.1（21 路径）与 RBAC 零 PII 职责分离（双版 23/23 + 10/10 全绿零警告），正推进第 2 片 **CT717**（实用沙箱受治理 B08 工具模块集）。
+最近更新：2026-12-15 16:08 Asia/Shanghai。已验收并合入「Veronica 受治理 Agent 产品闭环（CT716–CT719）」第 1 片 [CT716](plans/CT716_GOVERNED_AGENT_SESSIONS_AND_BP03R2_DELETION.md)（独立终审 **`0/0/0`**）与第 2 片 [CT717](plans/CT717_SANDBOXED_B08_TOOL_MODULES.md)（实用沙箱受治理 B08 工具模块集 `workspace_search_module` 与 `json_policy_eval_module`，POSIX `dir_fd` + `O_NOFOLLOW`/`O_NONBLOCK`/`S_ISREG` 防穿越防符号链接防 FIFO 零 FD 泄漏，双版 7 套回归全绿，独立终审 **`0/0/0`**），正推进第 3 片 **CT718**（零 CDN 内置受治理 Agent 工作台 UI）。
 状态以各切片的提交与验收为准，分支推送后可在 GitHub 查看。每次切片验收时同步本表和下方切片入口。
 
 | 状态 | 阶段或交付物 | 已有证据 | 下一验收点 |
@@ -12,7 +12,7 @@
 | 已完成 | Blueprint r36 | 完整包含 15 个规范成员、60 项有效 ADR，接受记录已核定。 | 以该 [accepted 输入](plans/contract_foundation/R36_BLUEPRINT_ACCEPTANCE.md) 锁定下游组合。 |
 | 已完成 | C1 Contract 输入选择 | 声明面、r36 输入和 110 项候选处置已核定。 | 将候选按适用语义推进到实现、归并和发行。[声明面](plans/contract_foundation/CONTRACT_DECLARATION.md) · [候选处置](plans/contract_foundation/CANDIDATE_DISPOSITION.md) |
 | 已完成 | 原父登记 | 8,600/8,600 原父已有处置及 C3 矩阵行。69 个原矩阵切片已接受。原父仍为 `open`，原案例为 `not_executed`。 | 按每行实际覆盖等级推进补证和验收。[原子追溯基线](plans/contract_foundation/ATOMIC_TRACE.md) |
-| 已完成 | 最近验收切片 | CT716（已按授权合入 `main`）交付持久化受治理多轮 Agent 会话与 BP03R2 字节级物理擦除墓碑（SQLite A2 `PRAGMA secure_delete=ON` + PostgreSQL A3 双存储、HTTP/ASGI `GET/POST/DELETE`、OpenAPI 3.1 21 路径与 RBAC 零 PII 职责分离），双版 23/23 + 10/10 全绿零警告，独立终审 **`0/0/0`**（全仓零遗留 P3）。 | 推进产品闭环第 2 片 **CT717**（实用沙箱受治理 B08 工具模块集）、第 3 片 **CT718**（零 CDN 内置工作台 UI）与第 4 片 **CT719**（DeepSeek + Postgres A3 + 浏览器实测封板）。[CT716](plans/CT716_GOVERNED_AGENT_SESSIONS_AND_BP03R2_DELETION.md) · [CT715](plans/CT715_GO_WITNESS_KERNEL_FREEZE_CHAIN_AND_FINAL_SEAL.md) |
+| 已完成 | 最近验收切片 | CT717（已按授权合入 `main`）交付实用沙箱受治理 B08 工具模块集（`workspace_search_module` 与 `json_policy_eval_module`，POSIX `dir_fd` + `O_DIRECTORY|O_NOFOLLOW` + `O_NONBLOCK`/`S_ISREG` 零 FD 泄漏沙箱、严格 JSON 策略校验与 CT716 多轮会话 Tool-Calling 闭环），双版 7 套回归全绿零警告，独立终审 **`0/0/0`**（全仓零遗留 P3）。 | 推进产品闭环第 3 片 **CT718**（零 CDN 内置受治理 Agent 工作台 UI）与第 4 片 **CT719**（真实 DeepSeek + Docker Postgres A3 + 浏览器 UI 实测封板）。[CT717](plans/CT717_SANDBOXED_B08_TOOL_MODULES.md) · [CT716](plans/CT716_GOVERNED_AGENT_SESSIONS_AND_BP03R2_DELETION.md) |
 | 已完成 | 独立审查问题修复（P1/P2 归零） | CT564–CT568 全部验收并推送（关闭 F-03、F-04、F-05 全量、F-06、F-08、F-09、F-10、F-11；原 F-01/F-02/F-07 实证为刻意契约；F-12 结构重构债记入 C4 归并跟踪）。 | 保持回归基线稳定，正式推进新切片 CT569（BP04 受保护发布与 BP02 消费）。 |
 | 正在做 | C2 全域原子追溯 | CT576 已完成 15 成员 8,113 非空行 / 60 ADR 全量机器双向复算、125 条差集清零（0 未路由）与 5 项 R1→R2 传递影响核验。 | 保留 8,600 原父 `open` 口径，待 G7/G8 剩余边与 C4/C5 契约闭包收敛后共同关闭 U2。[C2 全域收口报告](plans/contract_foundation/R36_C2_FULL_DOMAIN_CLOSEOUT_AUDIT.md) |
 | 正在做 | C3 强制机器关系 | 已完成 CT569（BP04 发布与 BP02 消费）及阶段 A 全部 5 片：CT571（F01 执行生命周期）、CT572（F04 技术用量/Budget/Settlement）、CT573（F07 资源清理）、CT574（BP03 两级 Grant）、CT575（Artifact 扫描与资格）；首个业务闭环 4 项高危 C3 空白（G1/G3/G5/G6）已全部关闭。 | 进入阶段 B（C2 全域双向收口、G7/G8 剩余边）与阶段 C（C4 统一 Python 基线、共享 SQLite 层与 110 候选归并）。[来源接口](plans/contract_foundation/SOURCE_INPUTS.md) |

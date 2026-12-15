@@ -34,7 +34,7 @@
 
 ## 4. 状态 / 阶段
 
-- 当前状态：`in_progress`
+- 当前状态：`accepted`
 - 所属阶段：AP00 / 受治理 Agent 产品闭环（CT716–CT719 第 2 片，非正式 Gate 声明）
 
 ## 5. 验证计划
@@ -50,4 +50,8 @@
 
 ## 7. 偏差与剩余风险
 
-- 待验证与独立审查完成后登记。
+- **验证记录**：
+  - 双版 Python（Apple CPython `3.9.6` & `mise` Python `3.13.16`，`-B -W default`）执行 `test_module_host`、`test_multitenant_runtime`、`test_deployment_bundle`、`test_governed_agent_runner`、`test_reproducible_no_git`、`test_asgi_adapter`、`test_rbac_policy` 全绿零警告；`git diff --check` 零告警；`src/veronica/` 与 `modules/` 零测试导入。
+  - 独立只读安全审查首轮发现 `P1=5, P2=3, P3=2`（既有测试硬编码模块数、FIFO 阻塞风险、`dir_fd` + `O_NOFOLLOW` TOCTOU、`.env*` 前缀、`diff_keys` 嵌套类型等价、严格 JSON `tuple`/节点上限、宽根拦截与精确截断），复审发现 macOS/BSD `ENOTDIR` 符号链接归一化 `P2=1`，全部关闭并实证零 FD 泄漏后独立终审 **`P1=0, P2=0, P3=0`**。
+- **剩余风险**：
+  - 两模块均标记 `prototype_only: true`，仍不构成正式 `ModuleAdmissionGate` 或生产批准声明；Windows 非 POSIX 环境不具备 `dir_fd` 原子遍历语义（当前支持目标为 macOS / Linux POSIX 运行环境）。

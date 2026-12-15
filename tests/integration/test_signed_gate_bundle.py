@@ -27,12 +27,15 @@ from veronica.kernel_freeze_chain import (
 from veronica.signed_gate_bundle import (
     GATE_KEYRING_FORMAT,
     SIGNED_GATE_BUNDLE_FORMAT,
+    SIGNOFF_REHEARSAL_FORMAT,
     build_gate_keyring,
     build_signed_gate_bundle,
     load_ed25519_private_key_hex_file,
     load_gate_keyring_spec_file,
+    rehearse_8gate_signoff,
     sign_gate_result,
     validate_keyring_separation_of_duties,
+    verify_8gate_signoff_rehearsal_report,
     verify_gate_keyring,
     verify_signed_gate_bundle,
     verify_signed_gate_result,
@@ -1037,6 +1040,205 @@ class TestSignedGateBundle(unittest.TestCase):
             self.assertEqual(ver_doc['active_authority_count'], 3)
             self.assertFalse(ver_doc['public_activation_created'])
             self.assertFalse(ver_doc['production_approved'])
+
+    def test_rehearsal_report_verifier_and_bare_fail_closed(self) -> None:
+        from veronica.kernel_freeze_chain import _honest_maturity
+
+        env = dict(os.environ)
+        env['PYTHONPATH'] = f"{REPO_ROOT / 'src'}:{REPO_ROOT / 'spec' / 'contract' / 'source_inputs'}"
+        kb = build_kernel_baseline_revision(REPO_ROOT)
+
+        def _make_report(*, go_exec: bool = True, go_ver: bool = True) -> dict:
+            body = {
+                'format': SIGNOFF_REHEARSAL_FORMAT,
+                'as_of_utc': '2026-12-15T12:00:00Z',
+                'kernel_baseline_digest': kb['kernel_baseline_digest'],
+                'rehearsal_authority_count': 9,
+                'rehearsal_signed_gate_count': 9,
+                'rehearsal_keyring_digest': 'sha256:' + '1' * 64,
+                'rehearsal_bundle_digest': 'sha256:' + '2' * 64,
+                'separation_of_duties_verified': True,
+                'python_cli_verified': True,
+                'tamper_rejection_verified': True,
+                'rogue_keyring_rejection_verified': True,
+                'go_witness_executed': go_exec,
+                'go_witness_verified': go_ver,
+                'rehearsal_only': True,
+                'prototype_only': True,
+                'formal_kernel_freeze_passed': False,
+                'public_activation_created': False,
+                'production_approved': False,
+                'maturity': _honest_maturity(),
+            }
+            return {**body, 'rehearsal_report_digest': _canonical_digest(body)}
+
+        def _resign(rep: dict) -> dict:
+            b = {k: v for k, v in rep.items() if k != 'rehearsal_report_digest'}
+            return {**b, 'rehearsal_report_digest': _canonical_digest(b)}
+
+        good_go = _make_report(go_exec=True, go_ver=True)
+        ver_go = verify_8gate_signoff_rehearsal_report(good_go)
+        self.assertTrue(ver_go['verified'])
+        self.assertTrue(ver_go['rehearsal_only'])
+        self.assertTrue(ver_go['go_witness_verified'])
+        self.assertFalse(ver_go['formal_kernel_freeze_passed'])
+        self.assertFalse(ver_go['public_activation_created'])
+        self.assertFalse(ver_go['production_approved'])
+
+        good_nogo = _make_report(go_exec=False, go_ver=False)
+        ver_nogo = verify_8gate_signoff_rehearsal_report(good_nogo)
+        self.assertTrue(ver_nogo['verified'])
+        self.assertFalse(ver_nogo['go_witness_executed'])
+        self.assertFalse(ver_nogo['go_witness_verified'])
+
+        # Negative: tampered digest
+        bad_dig = copy.deepcopy(good_go)
+        bad_dig['rehearsal_keyring_digest'] = 'sha256:' + '9' * 64
+        with self.assertRaisesRegex(ValueError, 'rehearsal-report-digest-tampered'):
+            verify_8gate_signoff_rehearsal_report(bad_dig)
+
+        # Negative: honesty flag mutations even when outer digest re-signed
+        for key, bad_val, err in (
+            ('rehearsal_only', False, 'rehearsal-report-flag-must-be-true:rehearsal_only'),
+            ('prototype_only', False, 'rehearsal-report-flag-must-be-true:prototype_only'),
+            ('formal_kernel_freeze_passed', True, 'rehearsal-report-flag-must-be-false:formal_kernel_freeze_passed'),
+            ('public_activation_created', True, 'rehearsal-report-flag-must-be-false:public_activation_created'),
+            ('production_approved', True, 'rehearsal-report-flag-must-be-false:production_approved'),
+        ):
+            mut = copy.deepcopy(good_go)
+            mut[key] = bad_val
+            with self.assertRaisesRegex(ValueError, err):
+                verify_8gate_signoff_rehearsal_report(_resign(mut))
+
+        with self.assertRaisesRegex(ValueError, 'rehearsal-report-go-witness-cannot-be-verified-when-not-executed'):
+            verify_8gate_signoff_rehearsal_report(_make_report(go_exec=False, go_ver=True))
+        with self.assertRaisesRegex(ValueError, 'rehearsal-report-go-witness-must-be-verified-when-executed'):
+            verify_8gate_signoff_rehearsal_report(_make_report(go_exec=True, go_ver=False))
+
+        bad_mat = copy.deepcopy(good_go)
+        bad_mat['maturity']['production_approved'] = True
+        with self.assertRaisesRegex(ValueError, 'rehearsal-report-maturity-mismatch:production_approved'):
+            verify_8gate_signoff_rehearsal_report(_resign(bad_mat))
+
+        extra_key = copy.deepcopy(good_go)
+        extra_key['unexpected'] = True
+        with self.assertRaisesRegex(ValueError, 'rehearsal-report-unexpected-or-missing-keys'):
+            verify_8gate_signoff_rehearsal_report(_resign(extra_key))
+
+        with self.assertRaisesRegex(ValueError, 'rehearsal-report-must-be-object'):
+            verify_8gate_signoff_rehearsal_report(None)
+
+        # Direct API mutex guards
+        with self.assertRaisesRegex(ValueError, 'rehearsal-go-flags-mutually-exclusive'):
+            rehearse_8gate_signoff(REPO_ROOT, skip_go_witness=True, require_go_witness=True)
+        with self.assertRaisesRegex(ValueError, 'rehearsal-go-bin-cannot-combine-with-skip'):
+            rehearse_8gate_signoff(REPO_ROOT, skip_go_witness=True, go_bin='go')
+
+        with TemporaryDirectory() as tmp:
+            tdir = Path(tmp)
+            rep_p = tdir / 'rehearsal.json'
+            rep_p.write_text(json.dumps(good_go, sort_keys=True) + '\n', encoding='utf-8')
+
+            p_vf = subprocess.run(
+                [sys.executable, '-B', '-m', 'veronica.cli', 'rehearse-8gate-signoff', '--verify-file', str(rep_p)],
+                capture_output=True, text=True, env=env, timeout=20, check=False,
+            )
+            self.assertEqual(p_vf.returncode, 0, msg=p_vf.stderr)
+            self.assertTrue(json.loads(p_vf.stdout)['verified'])
+
+            for extra_args in (['--output', str(tdir / 'x.json')], ['--skip-go-witness']):
+                p_mx = subprocess.run(
+                    [sys.executable, '-B', '-m', 'veronica.cli', 'rehearse-8gate-signoff', '--verify-file', str(rep_p)] + extra_args,
+                    capture_output=True, text=True, env=env, timeout=20, check=False,
+                )
+                self.assertNotEqual(p_mx.returncode, 0)
+                self.assertIn('verify-file-cannot-combine-with-build-options', p_mx.stderr)
+
+            sym_out = tdir / 'sym_rep.json'
+            sym_out.symlink_to(tdir / 'target_rep.json')
+            p_sym = subprocess.run(
+                [sys.executable, '-B', '-m', 'veronica.cli', 'rehearse-8gate-signoff', '--skip-go-witness', '--output', str(sym_out)],
+                capture_output=True, text=True, env=env, timeout=20, check=False,
+            )
+            self.assertNotEqual(p_sym.returncode, 0)
+            self.assertIn('gate-evidence-output-symlink-rejected', p_sym.stderr)
+
+            if not HAS_CRYPTOGRAPHY:
+                p_nocry = subprocess.run(
+                    [sys.executable, '-B', '-m', 'veronica.cli', 'rehearse-8gate-signoff', '--skip-go-witness'],
+                    capture_output=True, text=True, env=env, timeout=20, check=False,
+                )
+                self.assertNotEqual(p_nocry.returncode, 0)
+                self.assertIn('ed25519-cryptography-dependency-missing', p_nocry.stderr)
+
+    @unittest.skipUnless(HAS_CRYPTOGRAPHY, 'cryptography package not installed in bare stdlib environment')
+    def test_live_rehearse_8gate_signoff_cli_with_go_witness(self) -> None:
+        import shutil
+
+        env = dict(os.environ)
+        env['PYTHONPATH'] = f"{REPO_ROOT / 'src'}:{REPO_ROOT / 'spec' / 'contract' / 'source_inputs'}"
+        go_bin = shutil.which('go')
+        if go_bin is None:
+            mise_go = Path.home() / '.local' / 'share' / 'mise' / 'installs' / 'go' / '1.26.10' / 'bin' / 'go'
+            if mise_go.is_file():
+                go_bin = str(mise_go)
+
+        with TemporaryDirectory() as tmp:
+            tdir = Path(tmp)
+            rep_path = tdir / 'live_rehearsal.json'
+            cmd = [
+                sys.executable, '-B', '-m', 'veronica.cli', 'rehearse-8gate-signoff',
+                '--as-of-utc', '2026-12-15T12:00:00Z',
+                '--output', str(rep_path),
+            ]
+            if go_bin is not None:
+                cmd.extend(['--require-go-witness', '--go-bin', go_bin])
+            else:
+                cmd.append('--skip-go-witness')
+
+            p_run = subprocess.run(cmd, capture_output=True, text=True, env=env, timeout=120, check=False)
+            self.assertEqual(p_run.returncode, 0, msg=p_run.stderr)
+            doc = json.loads(p_run.stdout)
+            self.assertEqual(doc['format'], SIGNOFF_REHEARSAL_FORMAT)
+            self.assertEqual(doc['rehearsal_authority_count'], 9)
+            self.assertEqual(doc['rehearsal_signed_gate_count'], 9)
+            self.assertTrue(doc['separation_of_duties_verified'])
+            self.assertTrue(doc['python_cli_verified'])
+            self.assertTrue(doc['tamper_rejection_verified'])
+            self.assertTrue(doc['rogue_keyring_rejection_verified'])
+            self.assertTrue(doc['rehearsal_only'])
+            self.assertTrue(doc['prototype_only'])
+            self.assertFalse(doc['formal_kernel_freeze_passed'])
+            self.assertFalse(doc['public_activation_created'])
+            self.assertFalse(doc['production_approved'])
+            if go_bin is not None:
+                self.assertTrue(doc['go_witness_executed'])
+                self.assertTrue(doc['go_witness_verified'])
+
+            p_ver = subprocess.run(
+                [sys.executable, '-B', '-m', 'veronica.cli', 'rehearse-8gate-signoff', '--verify-file', str(rep_path)],
+                capture_output=True, text=True, env=env, timeout=20, check=False,
+            )
+            self.assertEqual(p_ver.returncode, 0, msg=p_ver.stderr)
+            ver = json.loads(p_ver.stdout)
+            self.assertTrue(ver['verified'])
+            self.assertEqual(ver['rehearsal_report_digest'], doc['rehearsal_report_digest'])
+
+            # Also verify --skip-go-witness path cleanly records go_witness_executed=False
+            skip_path = tdir / 'skip_go_rehearsal.json'
+            p_skip = subprocess.run(
+                [
+                    sys.executable, '-B', '-m', 'veronica.cli', 'rehearse-8gate-signoff',
+                    '--skip-go-witness',
+                    '--output', str(skip_path),
+                ],
+                capture_output=True, text=True, env=env, timeout=90, check=False,
+            )
+            self.assertEqual(p_skip.returncode, 0, msg=p_skip.stderr)
+            skip_doc = json.loads(p_skip.stdout)
+            self.assertFalse(skip_doc['go_witness_executed'])
+            self.assertFalse(skip_doc['go_witness_verified'])
+            self.assertTrue(verify_8gate_signoff_rehearsal_report(skip_doc)['verified'])
 
 
 if __name__ == '__main__':

@@ -19,23 +19,33 @@ Honesty boundary (r36 `12_EXTENSION_AND_KERNEL_FREEZE.md`):
 
 from __future__ import annotations
 
+from datetime import timedelta
 import errno
+import hashlib
+import json
 import os
 from pathlib import Path
 import re
+import shutil
 import stat
+import subprocess
+import sys
+from tempfile import TemporaryDirectory
 from typing import Any, Dict, List, Mapping, Optional, Sequence
 import unicodedata
 
 from veronica.adapters.ed25519_boundary import (
+    derive_ed25519_public_bytes,
     sign_ed25519_message,
     verify_ed25519_message,
 )
 from veronica.gate_evidence_verifiers import _canonical_digest, load_gate_evidence_file
 from veronica.kernel_freeze_chain import (
     ALL_KERNEL_FREEZE_CHAIN_GATES,
+    GATE_REQUIRED_PREDECESSORS,
     _honest_maturity,
     _parse_utc_iso8601,
+    build_kernel_baseline_revision,
     evaluate_kernel_freeze_chain,
     verify_gate_result,
     verify_kernel_baseline_revision,
@@ -46,6 +56,7 @@ from veronica.kernel_freeze_chain import (
 GATE_KEYRING_FORMAT = 'veronica-r36-gate-keyring-v1'
 SIGNED_GATE_RESULT_FORMAT = 'veronica-r36-signed-gate-result-v1'
 SIGNED_GATE_BUNDLE_FORMAT = 'veronica-r36-signed-gate-bundle-v1'
+SIGNOFF_REHEARSAL_FORMAT = 'veronica-r36-8gate-signoff-rehearsal-v1'
 GATE_SIGNATURE_DOMAIN_PREFIX = 'veronica-r36-gate-result-sig-v1'
 GATE_SIGNATURE_ALGORITHM = 'ed25519'
 
@@ -73,6 +84,27 @@ _SIGNED_BUNDLE_BODY_KEYS = frozenset((
     'chain_evaluation',
     'signed_result_count',
     'all_signatures_verified',
+    'public_activation_created',
+    'production_approved',
+    'maturity',
+))
+_REHEARSAL_REPORT_BODY_KEYS = frozenset((
+    'format',
+    'as_of_utc',
+    'kernel_baseline_digest',
+    'rehearsal_authority_count',
+    'rehearsal_signed_gate_count',
+    'rehearsal_keyring_digest',
+    'rehearsal_bundle_digest',
+    'separation_of_duties_verified',
+    'python_cli_verified',
+    'tamper_rejection_verified',
+    'rogue_keyring_rejection_verified',
+    'go_witness_executed',
+    'go_witness_verified',
+    'rehearsal_only',
+    'prototype_only',
+    'formal_kernel_freeze_passed',
     'public_activation_created',
     'production_approved',
     'maturity',
@@ -536,3 +568,457 @@ def verify_signed_gate_bundle(
         'public_activation_created': False,
         'production_approved': False,
     }
+
+
+def _write_ephemeral_secret_hex_file(path: Path, secret_hex: str) -> None:
+    fd = os.open(str(path), os.O_WRONLY | os.O_CREAT | os.O_EXCL, 0o600)
+    try:
+        os.write(fd, (secret_hex + '\n').encode('ascii'))
+    finally:
+        os.close(fd)
+
+
+def _assert_no_secret_leaked(text: str, secret_hexes: Sequence[str]) -> None:
+    lowered = text.lower()
+    for secret_hex in secret_hexes:
+        if secret_hex in lowered:
+            raise RuntimeError('rehearsal-ephemeral-private-key-leaked')
+
+
+def _rehearsal_subprocess_env(repo_root: Path) -> Dict[str, str]:
+    env: Dict[str, str] = {}
+    for key in ('PATH', 'HOME', 'TMPDIR', 'TEMP', 'TMP', 'LANG', 'LC_ALL', 'GOCACHE', 'GOPATH', 'GOMODCACHE', 'USER', 'LOGNAME'):
+        val = os.environ.get(key)
+        if val is not None:
+            env[key] = val
+    env['PYTHONPATH'] = f"{repo_root / 'src'}:{repo_root / 'spec' / 'contract' / 'source_inputs'}"
+    env['PYTHONDONTWRITEBYTECODE'] = '1'
+    return env
+
+
+def verify_8gate_signoff_rehearsal_report(report: Any) -> dict:
+    """Pure-stdlib offline fail-closed verification of `veronica-r36-8gate-signoff-rehearsal-v1`."""
+    _require(type(report) is dict, 'rehearsal-report-must-be-object')
+    _require('rehearsal_report_digest' in report, 'rehearsal-report-missing-digest')
+    claimed = report['rehearsal_report_digest']
+    _require(type(claimed) is str and _SHA256_RE.fullmatch(claimed) is not None, 'rehearsal-report-invalid-digest-format')
+
+    body = {k: v for k, v in report.items() if k != 'rehearsal_report_digest'}
+    _require(set(body.keys()) == _REHEARSAL_REPORT_BODY_KEYS, 'rehearsal-report-unexpected-or-missing-keys')
+    _require(type(body['format']) is str and body['format'] == SIGNOFF_REHEARSAL_FORMAT, 'rehearsal-report-format-mismatch')
+    _parse_utc_iso8601(body['as_of_utc'], 'as-of-utc')
+
+    for digest_key in ('kernel_baseline_digest', 'rehearsal_keyring_digest', 'rehearsal_bundle_digest'):
+        val = body[digest_key]
+        _require(type(val) is str and _SHA256_RE.fullmatch(val) is not None, f'rehearsal-report-invalid-{digest_key}')
+
+    expected_gate_count = len(ALL_KERNEL_FREEZE_CHAIN_GATES)
+    _require(
+        type(body['rehearsal_authority_count']) is int and body['rehearsal_authority_count'] == expected_gate_count,
+        'rehearsal-report-authority-count-invalid',
+    )
+    _require(
+        type(body['rehearsal_signed_gate_count']) is int and body['rehearsal_signed_gate_count'] == expected_gate_count,
+        'rehearsal-report-signed-gate-count-invalid',
+    )
+    for must_true_key in (
+        'separation_of_duties_verified',
+        'python_cli_verified',
+        'tamper_rejection_verified',
+        'rogue_keyring_rejection_verified',
+        'rehearsal_only',
+        'prototype_only',
+    ):
+        _require(body[must_true_key] is True, f'rehearsal-report-flag-must-be-true:{must_true_key}')
+    for must_false_key in (
+        'formal_kernel_freeze_passed',
+        'public_activation_created',
+        'production_approved',
+    ):
+        _require(body[must_false_key] is False, f'rehearsal-report-flag-must-be-false:{must_false_key}')
+
+    go_exec = body['go_witness_executed']
+    go_ver = body['go_witness_verified']
+    _require(type(go_exec) is bool and type(go_ver) is bool, 'rehearsal-report-go-flags-must-be-bool')
+    if go_exec:
+        _require(go_ver is True, 'rehearsal-report-go-witness-must-be-verified-when-executed')
+    else:
+        _require(go_ver is False, 'rehearsal-report-go-witness-cannot-be-verified-when-not-executed')
+
+    mat = body['maturity']
+    expected_mat = _honest_maturity()
+    _require(type(mat) is dict and set(mat.keys()) == set(expected_mat.keys()), 'rehearsal-report-maturity-keys-invalid')
+    for mk, mv in expected_mat.items():
+        _require(type(mat[mk]) is type(mv) and mat[mk] == mv, f'rehearsal-report-maturity-mismatch:{mk}')
+
+    recomputed = _canonical_digest(body)
+    _require(recomputed == claimed, 'rehearsal-report-digest-tampered')
+    return {
+        'verified': True,
+        'format': SIGNOFF_REHEARSAL_FORMAT,
+        'kernel_baseline_digest': body['kernel_baseline_digest'],
+        'rehearsal_authority_count': expected_gate_count,
+        'rehearsal_signed_gate_count': expected_gate_count,
+        'go_witness_executed': go_exec,
+        'go_witness_verified': go_ver,
+        'rehearsal_only': True,
+        'prototype_only': True,
+        'formal_kernel_freeze_passed': False,
+        'public_activation_created': False,
+        'production_approved': False,
+        'rehearsal_report_digest': claimed,
+    }
+
+
+def rehearse_8gate_signoff(
+    repo_root: Path,
+    *,
+    as_of_utc: str = '2026-12-15T12:00:00Z',
+    python_executable: Optional[str] = None,
+    go_bin: Optional[str] = None,
+    skip_go_witness: bool = False,
+    require_go_witness: bool = False,
+) -> dict:
+    """Run a hermetic ephemeral-key 9-authority CLI + optional Go Witness 8-Gate signoff rehearsal.
+
+    Strictly emits `rehearsal_only: true`, `prototype_only: true`, `formal_kernel_freeze_passed: false`,
+    `public_activation_created: false`, and `production_approved: false`.
+    """
+    _require(type(skip_go_witness) is bool and type(require_go_witness) is bool, 'rehearsal-go-flags-must-be-bool')
+    _require(not (skip_go_witness and require_go_witness), 'rehearsal-go-flags-mutually-exclusive')
+    _require(not (skip_go_witness and go_bin is not None), 'rehearsal-go-bin-cannot-combine-with-skip')
+
+    as_of_dt = _parse_utc_iso8601(as_of_utc, 'as-of-utc')
+    py_exec = python_executable if python_executable is not None else sys.executable
+    _require(type(py_exec) is str and bool(py_exec.strip()), 'rehearsal-python-executable-invalid')
+
+    root = Path(repo_root).resolve()
+    resolved_go: Optional[str] = None
+    if not skip_go_witness:
+        if go_bin is not None:
+            _require(type(go_bin) is str and bool(go_bin.strip()), 'rehearsal-go-bin-invalid')
+            if os.sep in go_bin:
+                candidate = Path(go_bin)
+                resolved_go = str(candidate) if candidate.is_file() and os.access(str(candidate), os.X_OK) else None
+            else:
+                resolved_go = shutil.which(go_bin)
+            _require(resolved_go is not None, 'rehearsal-go-binary-not-found')
+        else:
+            resolved_go = shutil.which('go')
+            if require_go_witness:
+                _require(resolved_go is not None, 'rehearsal-go-binary-not-found')
+    if resolved_go is not None:
+        _require((root / 'tools' / 'witness_go' / 'go.mod').is_file(), 'rehearsal-go-witness-dir-missing')
+
+    # Fail fast before creating temporary files or spawning subprocesses if cryptography is absent.
+    derive_ed25519_public_bytes(b'\x01' * 32)
+
+    kb = build_kernel_baseline_revision(root)
+    kb_digest = kb['kernel_baseline_digest']
+    valid_from_utc = (as_of_dt - timedelta(days=1)).strftime('%Y-%m-%dT%H:%M:%SZ')
+    valid_until_utc = (as_of_dt + timedelta(days=180)).strftime('%Y-%m-%dT%H:%M:%SZ')
+
+    subj_map: Dict[str, str] = {
+        'ContractArtifactGate': kb['contract_manifest_digest'],
+        'ApplicationDependencyLockGate': kb['lock_baseline_digest'],
+        'ReliabilityGate': kb_digest,
+        'SecurityGate': kb_digest,
+        'CompatibilityEvolutionGate': kb_digest,
+        'KernelFreezeGate': kb_digest,
+    }
+    for ext_gate in ('ApplicationBaselineGate', 'PlatformIntegrationGate', 'ExtensionFreezeGate'):
+        subj_map[ext_gate] = 'sha256:' + hashlib.sha256(
+            f'veronica-rehearsal-external-subject:{ext_gate}:{kb_digest}'.encode('utf-8')
+        ).hexdigest()
+
+    env = _rehearsal_subprocess_env(root)
+    secret_hexes: List[str] = []
+
+    with TemporaryDirectory(prefix='veronica-8gate-rehearsal-') as tmp:
+        tdir = Path(tmp)
+        spec_keys: Dict[str, Dict[str, Any]] = {}
+        gate_key_meta: Dict[str, tuple] = {}
+
+        for idx, gate in enumerate(ALL_KERNEL_FREEZE_CHAIN_GATES):
+            sk_bytes = os.urandom(32)
+            sk_hex = sk_bytes.hex()
+            secret_hexes.append(sk_hex)
+            pub_hex = derive_ed25519_public_bytes(sk_bytes).hex()
+            kid = f'rehearsal-gate-{idx + 1:02d}-k1'
+            auth = f'rehearsal-independent-board-{idx + 1:02d}'
+            sk_path = tdir / f'{kid}.key.hex'
+            _write_ephemeral_secret_hex_file(sk_path, sk_hex)
+            spec_keys[kid] = {
+                'public_key_hex': pub_hex,
+                'issuer_authority': auth,
+                'allowed_gates': [gate],
+                'revoked': False,
+            }
+            gate_key_meta[gate] = (kid, auth, sk_path)
+
+        spec_path = tdir / 'keyring_spec.json'
+        spec_path.write_text(
+            json.dumps({'keys': spec_keys}, indent=2, sort_keys=True, allow_nan=False) + '\n',
+            encoding='utf-8',
+        )
+
+        # 1. Build and verify 9-authority SoD keyring via pure CLI
+        kr_path = tdir / 'trusted_keyring.json'
+        p_kr = subprocess.run(
+            [
+                py_exec, '-B', '-m', 'veronica.cli', 'build-gate-keyring',
+                '--spec-file', str(spec_path),
+                '--enforce-separation-of-duties',
+                '--output', str(kr_path),
+            ],
+            capture_output=True, text=True, env=env, timeout=30, check=False,
+        )
+        _assert_no_secret_leaked(p_kr.stdout + p_kr.stderr, secret_hexes)
+        _require(p_kr.returncode == 0, f'rehearsal-build-keyring-failed:{p_kr.stderr.strip()}')
+        kr_doc = json.loads(p_kr.stdout)
+
+        p_vkr = subprocess.run(
+            [
+                py_exec, '-B', '-m', 'veronica.cli', 'build-gate-keyring',
+                '--verify-file', str(kr_path),
+                '--enforce-separation-of-duties',
+            ],
+            capture_output=True, text=True, env=env, timeout=30, check=False,
+        )
+        _assert_no_secret_leaked(p_vkr.stdout + p_vkr.stderr, secret_hexes)
+        _require(p_vkr.returncode == 0, f'rehearsal-verify-keyring-failed:{p_vkr.stderr.strip()}')
+        vkr_doc = json.loads(p_vkr.stdout)
+        _require(
+            vkr_doc.get('verified') is True
+            and vkr_doc.get('separation_of_duties_verified') is True
+            and vkr_doc.get('active_authority_count') == len(ALL_KERNEL_FREEZE_CHAIN_GATES),
+            'rehearsal-verify-keyring-unexpected-output',
+        )
+
+        # 2. Issue all 9 ordered GateResults via pure CLI
+        issued_digests: Dict[str, str] = {}
+        signed_paths: List[Path] = []
+        for idx, gate in enumerate(ALL_KERNEL_FREEZE_CHAIN_GATES):
+            kid, auth, sk_path = gate_key_meta[gate]
+            out_p = tdir / f'{idx + 1:02d}_{gate}.signed.json'
+            ev_digest = 'sha256:' + hashlib.sha256(
+                f'veronica-rehearsal-evidence:{gate}:{kb_digest}'.encode('utf-8')
+            ).hexdigest()
+            cmd = [
+                py_exec, '-B', '-m', 'veronica.cli', 'issue-gate-result',
+                '--gate-name', gate,
+                '--kernel-baseline-digest', kb_digest,
+                '--subject-digest', subj_map[gate],
+                '--issuer-authority', auth,
+                '--issuer-key-id', kid,
+                '--private-key-file', str(sk_path),
+                '--evidence-manifest-digest', ev_digest,
+                '--valid-from-utc', valid_from_utc,
+                '--valid-until-utc', valid_until_utc,
+                '--output', str(out_p),
+            ]
+            for pred_gate in GATE_REQUIRED_PREDECESSORS[gate]:
+                cmd.extend(['--predecessor', f'{pred_gate}={issued_digests[pred_gate]}'])
+            p_iss = subprocess.run(cmd, capture_output=True, text=True, env=env, timeout=30, check=False)
+            _assert_no_secret_leaked(p_iss.stdout + p_iss.stderr, secret_hexes)
+            _require(p_iss.returncode == 0, f'rehearsal-issue-gate-failed:{gate}:{p_iss.stderr.strip()}')
+            signed_doc = json.loads(p_iss.stdout)
+            issued_digests[gate] = signed_doc['gate_result']['gate_result_digest']
+            signed_paths.append(out_p)
+
+        # 3. Aggregate signed bundle via pure CLI
+        bundle_path = tdir / 'signed_gate_bundle.json'
+        b_cmd = [
+            py_exec, '-B', '-m', 'veronica.cli', 'build-signed-gate-bundle',
+            '--repo-root', str(root),
+            '--keyring-file', str(kr_path),
+            '--as-of-utc', as_of_utc,
+            '--enforce-separation-of-duties',
+            '--output', str(bundle_path),
+        ]
+        for sp in signed_paths:
+            b_cmd.extend(['--signed-result', str(sp)])
+        p_b = subprocess.run(b_cmd, capture_output=True, text=True, env=env, timeout=45, check=False)
+        _assert_no_secret_leaked(p_b.stdout + p_b.stderr, secret_hexes)
+        _require(p_b.returncode == 0, f'rehearsal-build-bundle-failed:{p_b.stderr.strip()}')
+        bundle_doc = json.loads(p_b.stdout)
+        _require(
+            bundle_doc.get('signed_result_count') == len(ALL_KERNEL_FREEZE_CHAIN_GATES)
+            and bundle_doc.get('chain_evaluation', {}).get('eligible_for_freeze_decision') is True
+            and bundle_doc.get('public_activation_created') is False
+            and bundle_doc.get('production_approved') is False,
+            'rehearsal-build-bundle-unexpected-output',
+        )
+
+        # 4. Offline verify via Python CLI with external keyring anchor + SoD
+        p_v = subprocess.run(
+            [
+                py_exec, '-B', '-m', 'veronica.cli', 'verify-signed-gate-bundle',
+                '--file', str(bundle_path),
+                '--keyring-file', str(kr_path),
+                '--enforce-separation-of-duties',
+            ],
+            capture_output=True, text=True, env=env, timeout=30, check=False,
+        )
+        _assert_no_secret_leaked(p_v.stdout + p_v.stderr, secret_hexes)
+        _require(p_v.returncode == 0, f'rehearsal-verify-bundle-failed:{p_v.stderr.strip()}')
+        ver_doc = json.loads(p_v.stdout)
+        _require(
+            ver_doc.get('verified') is True
+            and ver_doc.get('crypto_verified') is True
+            and ver_doc.get('eligible_for_freeze_decision') is True
+            and ver_doc.get('separation_of_duties_verified') is True
+            and ver_doc.get('active_authority_count') == len(ALL_KERNEL_FREEZE_CHAIN_GATES)
+            and ver_doc.get('signed_gate_bundle_digest') == bundle_doc['signed_gate_bundle_digest']
+            and ver_doc.get('public_activation_created') is False
+            and ver_doc.get('production_approved') is False,
+            'rehearsal-verify-bundle-unexpected-output',
+        )
+
+        # 5. Negative probe 1: 1-bit Ed25519 signature tamper (outer digest recomputed) MUST fail closed
+        tampered_doc = json.loads(bundle_path.read_text(encoding='utf-8'))
+        orig_sig = tampered_doc['signed_gate_results'][0]['signature_hex']
+        flipped_nibble = '1' if orig_sig[-1] == '0' else '0'
+        tampered_doc['signed_gate_results'][0]['signature_hex'] = orig_sig[:-1] + flipped_nibble
+        tampered_body = {k: v for k, v in tampered_doc.items() if k != 'signed_gate_bundle_digest'}
+        tampered_doc['signed_gate_bundle_digest'] = _canonical_digest(tampered_body)
+        tampered_path = tdir / 'tampered_bundle.json'
+        tampered_path.write_text(
+            json.dumps(tampered_doc, indent=2, sort_keys=True, allow_nan=False) + '\n',
+            encoding='utf-8',
+        )
+        p_tamp = subprocess.run(
+            [
+                py_exec, '-B', '-m', 'veronica.cli', 'verify-signed-gate-bundle',
+                '--file', str(tampered_path),
+                '--keyring-file', str(kr_path),
+            ],
+            capture_output=True, text=True, env=env, timeout=30, check=False,
+        )
+        _assert_no_secret_leaked(p_tamp.stdout + p_tamp.stderr, secret_hexes)
+        _require(
+            p_tamp.returncode != 0 and 'ed25519-signature-invalid' in p_tamp.stderr,
+            'rehearsal-tampered-signature-unexpectedly-accepted',
+        )
+
+        # 6. Negative probe 2: rogue external keyring MUST fail closed with keyring mismatch
+        rogue_sk = os.urandom(32)
+        secret_hexes.append(rogue_sk.hex())
+        rogue_pub = derive_ed25519_public_bytes(rogue_sk).hex()
+        rogue_spec = tdir / 'rogue_spec.json'
+        rogue_spec.write_text(
+            json.dumps({
+                'keys': {
+                    'rogue-k1': {
+                        'public_key_hex': rogue_pub,
+                        'issuer_authority': 'rehearsal-rogue-board',
+                        'allowed_gates': ['SecurityGate'],
+                        'revoked': False,
+                    },
+                },
+            }, indent=2, sort_keys=True, allow_nan=False) + '\n',
+            encoding='utf-8',
+        )
+        rogue_kr_path = tdir / 'rogue_keyring.json'
+        p_rkr = subprocess.run(
+            [
+                py_exec, '-B', '-m', 'veronica.cli', 'build-gate-keyring',
+                '--spec-file', str(rogue_spec),
+                '--output', str(rogue_kr_path),
+            ],
+            capture_output=True, text=True, env=env, timeout=30, check=False,
+        )
+        _assert_no_secret_leaked(p_rkr.stdout + p_rkr.stderr, secret_hexes)
+        _require(p_rkr.returncode == 0, f'rehearsal-rogue-keyring-build-failed:{p_rkr.stderr.strip()}')
+
+        p_rogue = subprocess.run(
+            [
+                py_exec, '-B', '-m', 'veronica.cli', 'verify-signed-gate-bundle',
+                '--file', str(bundle_path),
+                '--keyring-file', str(rogue_kr_path),
+            ],
+            capture_output=True, text=True, env=env, timeout=30, check=False,
+        )
+        _assert_no_secret_leaked(p_rogue.stdout + p_rogue.stderr, secret_hexes)
+        _require(
+            p_rogue.returncode != 0 and 'signed-bundle-keyring-mismatch' in p_rogue.stderr,
+            'rehearsal-rogue-keyring-unexpectedly-accepted',
+        )
+
+        # 7. Optional zero-dep Go Witness cross-language crypto/ed25519 verification (+ both negative probes)
+        go_executed = False
+        go_verified = False
+        if resolved_go is not None:
+            go_executed = True
+            go_dir = root / 'tools' / 'witness_go'
+            witness_bin = tdir / 'veronica_witness_go'
+            p_gobuild = subprocess.run(
+                [resolved_go, 'build', '-o', str(witness_bin), '.'],
+                cwd=str(go_dir), capture_output=True, text=True, env=env, timeout=60, check=False,
+            )
+            _assert_no_secret_leaked(p_gobuild.stdout + p_gobuild.stderr, secret_hexes)
+            _require(p_gobuild.returncode == 0, f'rehearsal-go-witness-build-failed:{p_gobuild.stderr.strip()}')
+
+            p_go = subprocess.run(
+                [str(witness_bin), 'verify-signed-gate-bundle', '--keyring', str(kr_path), str(bundle_path)],
+                capture_output=True, text=True, env=env, timeout=30, check=False,
+            )
+            _assert_no_secret_leaked(p_go.stdout + p_go.stderr, secret_hexes)
+            _require(p_go.returncode == 0, f'rehearsal-go-witness-failed:{p_go.stderr.strip()}')
+            go_doc = json.loads(p_go.stdout)
+            _require(
+                go_doc.get('verified') is True
+                and go_doc.get('crypto_verified') is True
+                and go_doc.get('witness_language') == 'go'
+                and go_doc.get('eligible_for_freeze_decision') is True
+                and go_doc.get('signed_gate_bundle_digest') == bundle_doc['signed_gate_bundle_digest']
+                and go_doc.get('public_activation_created') is False
+                and go_doc.get('production_approved') is False,
+                'rehearsal-go-witness-unexpected-output',
+            )
+            p_go_tamp = subprocess.run(
+                [str(witness_bin), 'verify-signed-gate-bundle', '--keyring', str(kr_path), str(tampered_path)],
+                capture_output=True, text=True, env=env, timeout=30, check=False,
+            )
+            _assert_no_secret_leaked(p_go_tamp.stdout + p_go_tamp.stderr, secret_hexes)
+            _require(
+                p_go_tamp.returncode != 0 and 'ed25519-signature-invalid' in p_go_tamp.stderr,
+                'rehearsal-go-witness-tampered-accepted',
+            )
+
+            p_go_rogue = subprocess.run(
+                [str(witness_bin), 'verify-signed-gate-bundle', '--keyring', str(rogue_kr_path), str(bundle_path)],
+                capture_output=True, text=True, env=env, timeout=30, check=False,
+            )
+            _assert_no_secret_leaked(p_go_rogue.stdout + p_go_rogue.stderr, secret_hexes)
+            _require(
+                p_go_rogue.returncode != 0 and 'signed-bundle-keyring-mismatch' in p_go_rogue.stderr,
+                'rehearsal-go-witness-rogue-keyring-accepted',
+            )
+            go_verified = True
+
+    body = {
+        'format': SIGNOFF_REHEARSAL_FORMAT,
+        'as_of_utc': as_of_utc,
+        'kernel_baseline_digest': kb_digest,
+        'rehearsal_authority_count': len(ALL_KERNEL_FREEZE_CHAIN_GATES),
+        'rehearsal_signed_gate_count': len(ALL_KERNEL_FREEZE_CHAIN_GATES),
+        'rehearsal_keyring_digest': kr_doc['keyring_digest'],
+        'rehearsal_bundle_digest': bundle_doc['signed_gate_bundle_digest'],
+        'separation_of_duties_verified': True,
+        'python_cli_verified': True,
+        'tamper_rejection_verified': True,
+        'rogue_keyring_rejection_verified': True,
+        'go_witness_executed': go_executed,
+        'go_witness_verified': go_verified,
+        'rehearsal_only': True,
+        'prototype_only': True,
+        'formal_kernel_freeze_passed': False,
+        'public_activation_created': False,
+        'production_approved': False,
+        'maturity': _honest_maturity(),
+    }
+    report = {**body, 'rehearsal_report_digest': _canonical_digest(body)}
+    verify_8gate_signoff_rehearsal_report(report)
+    _assert_no_secret_leaked(json.dumps(report, sort_keys=True, allow_nan=False), secret_hexes)
+    return report

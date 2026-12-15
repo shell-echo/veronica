@@ -25,6 +25,7 @@ from pathlib import Path
 import re
 import stat
 from typing import Any, Dict, List, Mapping, Optional, Sequence
+import unicodedata
 
 from veronica.adapters.ed25519_boundary import (
     sign_ed25519_message,
@@ -246,7 +247,23 @@ def load_gate_keyring_spec_file(path: Path) -> Dict[str, Dict[str, Any]]:
     _require(type(raw) is dict and set(raw.keys()) == {'keys'}, 'gate-keyring-spec-keys-invalid')
     keys = raw['keys']
     _require(type(keys) is dict and len(keys) > 0, 'gate-keyring-spec-empty')
+    for kid, entry in keys.items():
+        _validate_key_id(kid)
+        _require(type(entry) is dict, f'gate-keyring-entry-invalid:{kid}')
+        _require(
+            set(entry.keys()).issubset(_KEY_ENTRY_KEYS),
+            f'gate-keyring-entry-unexpected-keys:{kid}',
+        )
     return keys
+
+
+def _normalize_sod_authority(authority: str, kid: str) -> str:
+    for ch in authority:
+        if unicodedata.category(ch) in ('Cc', 'Cf', 'Cs', 'Co', 'Cn'):
+            raise ValueError(f'sod-authority-disallowed-characters:{kid}')
+    norm = ' '.join(unicodedata.normalize('NFKC', authority).split()).casefold()
+    _require(bool(norm), f'sod-authority-empty-after-normalization:{kid}')
+    return norm
 
 
 def validate_keyring_separation_of_duties(keyring: Any) -> dict:
@@ -271,7 +288,7 @@ def validate_keyring_separation_of_duties(keyring: Any) -> dict:
             not ('KernelFreezeGate' in gates_set and len(gates_set) > 1),
             f'sod-key-cannot-combine-freeze-and-predecessor:{kid}',
         )
-        norm_auth = entry['issuer_authority'].strip().casefold()
+        norm_auth = _normalize_sod_authority(entry['issuer_authority'], kid)
         authority_gates.setdefault(norm_auth, set()).update(gates_set)
 
     _require(len(active_entries) >= 2, 'sod-insufficient-active-keys')

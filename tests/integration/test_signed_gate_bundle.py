@@ -540,6 +540,65 @@ class TestSignedGateBundle(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, 'sod-authority-cannot-combine-freeze-and-predecessor:veronica-board'):
             validate_keyring_separation_of_duties(combo_auth_kr)
 
+        # Negative: 2 active keys with distinct pubkeys under the same authority (no freeze gate) -> sod-insufficient-active-authorities
+        same_auth_kr = build_gate_keyring({
+            'k1': {
+                'public_key_hex': '1' * 64,
+                'issuer_authority': 'veronica-single-board',
+                'allowed_gates': ['SecurityGate'],
+                'revoked': False,
+            },
+            'k2': {
+                'public_key_hex': '2' * 64,
+                'issuer_authority': 'veronica-single-board',
+                'allowed_gates': ['ReliabilityGate'],
+                'revoked': False,
+            },
+        })
+        with self.assertRaisesRegex(ValueError, 'sod-insufficient-active-authorities'):
+            validate_keyring_separation_of_duties(same_auth_kr)
+
+        # Negative: Unicode invisible/control chars (Cf/Cc) rejected, and NFC/NFD, NFKC fullwidth, and internal whitespace cannot bypass SoD
+        for bad_auth in ('veronica-board\u200b', '\ufeffveronica-board', 'veronica-board\x00', 'veronica-board\x1b', 'veronica-board\u202e', 'veronica\tboard'):
+            bad_char_kr = build_gate_keyring({
+                'k1': {
+                    'public_key_hex': '1' * 64,
+                    'issuer_authority': 'veronica-board',
+                    'allowed_gates': ['SecurityGate'],
+                    'revoked': False,
+                },
+                'k2': {
+                    'public_key_hex': '2' * 64,
+                    'issuer_authority': bad_auth,
+                    'allowed_gates': ['KernelFreezeGate'],
+                    'revoked': False,
+                },
+            })
+            with self.assertRaisesRegex(ValueError, 'sod-authority-disallowed-characters:k2'):
+                validate_keyring_separation_of_duties(bad_char_kr)
+
+        for equiv_a, equiv_b in (
+            ('veronica board', 'veronica  board'),
+            ('caf\u00e9-board', 'cafe\u0301-board'),
+            ('veronica-board', '\uff56eronica-board'),
+        ):
+            equiv_kr = build_gate_keyring({
+                'k1': {
+                    'public_key_hex': '1' * 64,
+                    'issuer_authority': equiv_a,
+                    'allowed_gates': ['SecurityGate'],
+                    'revoked': False,
+                },
+                'k2': {
+                    'public_key_hex': '2' * 64,
+                    'issuer_authority': equiv_b,
+                    'allowed_gates': ['KernelFreezeGate'],
+                    'revoked': False,
+                },
+            })
+            with self.assertRaisesRegex(ValueError, 'sod-insufficient-active-authorities'):
+                validate_keyring_separation_of_duties(equiv_kr)
+
         # CLI tests for build-gate-keyring and build-signed-gate-bundle (0-gate works in bare stdlib)
         with TemporaryDirectory() as tmp:
             tdir = Path(tmp)
@@ -562,11 +621,57 @@ class TestSignedGateBundle(unittest.TestCase):
             }), encoding='utf-8')
             self.assertEqual(set(load_gate_keyring_spec_file(spec_p).keys()), {'pre-k1', 'freeze-k1'})
 
-            # Negative spec with unexpected top-level key
+            # Negative spec checks: unexpected top-level key, non-dict keys, empty keys, private_key_hex entry, non-dict entry, invalid JSON, duplicate keys, NaN, symlink, FIFO
             bad_spec = tdir / 'bad_spec.json'
             bad_spec.write_text(json.dumps({'keys': {}, 'extra': 1}), encoding='utf-8')
             with self.assertRaisesRegex(ValueError, 'gate-keyring-spec-keys-invalid'):
                 load_gate_keyring_spec_file(bad_spec)
+
+            bad_keys_type = tdir / 'bad_keys_type.json'
+            bad_keys_type.write_text(json.dumps({'keys': []}), encoding='utf-8')
+            with self.assertRaisesRegex(ValueError, 'gate-keyring-spec-empty'):
+                load_gate_keyring_spec_file(bad_keys_type)
+
+            empty_keys = tdir / 'empty_keys.json'
+            empty_keys.write_text(json.dumps({'keys': {}}), encoding='utf-8')
+            with self.assertRaisesRegex(ValueError, 'gate-keyring-spec-empty'):
+                load_gate_keyring_spec_file(empty_keys)
+
+            priv_entry_spec = tdir / 'priv_entry.json'
+            priv_entry_spec.write_text(json.dumps({'keys': {'k1': {'public_key_hex': '1' * 64, 'private_key_hex': '2' * 64}}}), encoding='utf-8')
+            with self.assertRaisesRegex(ValueError, 'gate-keyring-entry-unexpected-keys:k1'):
+                load_gate_keyring_spec_file(priv_entry_spec)
+
+            nondict_entry_spec = tdir / 'nondict_entry.json'
+            nondict_entry_spec.write_text(json.dumps({'keys': {'k1': 'not-a-dict'}}), encoding='utf-8')
+            with self.assertRaisesRegex(ValueError, 'gate-keyring-entry-invalid:k1'):
+                load_gate_keyring_spec_file(nondict_entry_spec)
+
+            invalid_json_spec = tdir / 'invalid.json'
+            invalid_json_spec.write_text('{bad json', encoding='utf-8')
+            with self.assertRaises(ValueError):
+                load_gate_keyring_spec_file(invalid_json_spec)
+
+            dup_key_spec = tdir / 'dup_key.json'
+            dup_key_spec.write_text('{"keys": {"k1": {}, "k1": {}}}', encoding='utf-8')
+            with self.assertRaisesRegex(ValueError, 'duplicate-json-key'):
+                load_gate_keyring_spec_file(dup_key_spec)
+
+            nan_spec = tdir / 'nan.json'
+            nan_spec.write_text('{"keys": NaN}', encoding='utf-8')
+            with self.assertRaisesRegex(ValueError, 'gate-evidence-non-finite-json-constant:NaN'):
+                load_gate_keyring_spec_file(nan_spec)
+
+            sym_spec = tdir / 'sym_spec.json'
+            sym_spec.symlink_to(spec_p)
+            with self.assertRaisesRegex(ValueError, 'gate-evidence-file-symlink-rejected'):
+                load_gate_keyring_spec_file(sym_spec)
+
+            if hasattr(os, 'mkfifo'):
+                fifo_spec = tdir / 'spec.fifo'
+                os.mkfifo(str(fifo_spec))
+                with self.assertRaisesRegex(ValueError, 'gate-evidence-file-must-be-regular'):
+                    load_gate_keyring_spec_file(fifo_spec)
 
             kr_out = tdir / 'keyring.json'
             p_bgk = subprocess.run(
@@ -597,7 +702,7 @@ class TestSignedGateBundle(unittest.TestCase):
             self.assertTrue(vkr_doc['verified'])
             self.assertTrue(vkr_doc['separation_of_duties_verified'])
 
-            # Mutual exclusion & missing argument fail closed
+            # Mutual exclusion (--verify-file with --spec-file or --output), symlink --output fail-fast, & missing argument fail closed
             p_mutex = subprocess.run(
                 [
                     sys.executable, '-B', '-m', 'veronica.cli', 'build-gate-keyring',
@@ -608,6 +713,30 @@ class TestSignedGateBundle(unittest.TestCase):
             )
             self.assertNotEqual(p_mutex.returncode, 0)
             self.assertIn('verify-file-cannot-combine-with-build-options', p_mutex.stderr)
+
+            p_mutex_out = subprocess.run(
+                [
+                    sys.executable, '-B', '-m', 'veronica.cli', 'build-gate-keyring',
+                    '--verify-file', str(kr_out),
+                    '--output', str(tdir / 'unused.json'),
+                ],
+                capture_output=True, text=True, env=env, timeout=20, check=False,
+            )
+            self.assertNotEqual(p_mutex_out.returncode, 0)
+            self.assertIn('verify-file-cannot-combine-with-build-options', p_mutex_out.stderr)
+
+            sym_out = tdir / 'sym_out.json'
+            sym_out.symlink_to(tdir / 'target_out.json')
+            p_sym_out = subprocess.run(
+                [
+                    sys.executable, '-B', '-m', 'veronica.cli', 'build-gate-keyring',
+                    '--spec-file', str(spec_p),
+                    '--output', str(sym_out),
+                ],
+                capture_output=True, text=True, env=env, timeout=20, check=False,
+            )
+            self.assertNotEqual(p_sym_out.returncode, 0)
+            self.assertIn('gate-evidence-output-symlink-rejected', p_sym_out.stderr)
 
             p_missing = subprocess.run(
                 [sys.executable, '-B', '-m', 'veronica.cli', 'build-gate-keyring'],
@@ -698,6 +827,18 @@ class TestSignedGateBundle(unittest.TestCase):
             self.assertEqual(p_solo_kr.returncode, 0, msg=p_solo_kr.stderr)
 
             solo_bundle_p = tdir / 'solo_bundle.json'
+            p_solo_b_sod = subprocess.run(
+                [
+                    sys.executable, '-B', '-m', 'veronica.cli', 'build-signed-gate-bundle',
+                    '--keyring-file', str(solo_kr_p),
+                    '--as-of-utc', '2026-12-15T12:00:00Z',
+                    '--enforce-separation-of-duties',
+                ],
+                capture_output=True, text=True, env=env, timeout=20, check=False,
+            )
+            self.assertNotEqual(p_solo_b_sod.returncode, 0)
+            self.assertIn('sod-insufficient-active-keys', p_solo_b_sod.stderr)
+
             p_solo_b = subprocess.run(
                 [
                     sys.executable, '-B', '-m', 'veronica.cli', 'build-signed-gate-bundle',
@@ -720,6 +861,40 @@ class TestSignedGateBundle(unittest.TestCase):
             )
             self.assertNotEqual(p_solo_v.returncode, 0)
             self.assertIn('sod-insufficient-active-keys', p_solo_v.stderr)
+
+            # In bare stdlib (no cryptography), build-signed-gate-bundle MUST fail closed on non-empty --signed-result
+            if not HAS_CRYPTOGRAPHY:
+                kb_bare = build_kernel_baseline_revision(REPO_ROOT)
+                gr_bare = build_gate_result(
+                    gate_name='SecurityGate',
+                    kernel_baseline_digest=kb_bare['kernel_baseline_digest'],
+                    subject_digest=kb_bare['kernel_baseline_digest'],
+                    issuer_authority='veronica-predecessor-board',
+                    evidence_manifest_digest='sha256:' + '9' * 64,
+                    valid_from_utc='2026-12-01T00:00:00Z',
+                    valid_until_utc='2027-01-01T00:00:00Z',
+                    predecessor_result_digests={'PlatformIntegrationGate': 'sha256:' + '2' * 64},
+                    public_extension_targets=[],
+                )
+                signed_obj_p = tdir / 'signed_obj.json'
+                signed_obj_p.write_text(json.dumps({
+                    'format': 'veronica-r36-signed-gate-result-v1',
+                    'gate_result': gr_bare,
+                    'issuer_key_id': 'pre-k1',
+                    'signature_algorithm': 'ed25519',
+                    'signature_hex': '00' * 64,
+                }), encoding='utf-8')
+                p_nocrypto = subprocess.run(
+                    [
+                        sys.executable, '-B', '-m', 'veronica.cli', 'build-signed-gate-bundle',
+                        '--keyring-file', str(kr_out),
+                        '--signed-result', str(signed_obj_p),
+                        '--as-of-utc', '2026-12-15T12:00:00Z',
+                    ],
+                    capture_output=True, text=True, env=env, timeout=20, check=False,
+                )
+                self.assertNotEqual(p_nocrypto.returncode, 0)
+                self.assertIn('ed25519-cryptography-dependency-missing', p_nocrypto.stderr)
 
     @unittest.skipUnless(HAS_CRYPTOGRAPHY, 'cryptography package not installed in bare stdlib environment')
     def test_pure_cli_zero_python_glue_9gate_ed25519_ceremony(self) -> None:

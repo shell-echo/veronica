@@ -12,18 +12,31 @@ Honesty boundary: Option A3 adapter prototype does NOT alter formal Gate status.
 from __future__ import annotations
 
 import asyncio
+import contextlib
 import hashlib
 import json
 import math
 import re
+import struct
 import threading
-from typing import Any, List, Optional, Tuple
+import time
+from typing import Any, Iterator, List, Optional, Tuple
 from urllib import parse as urlparse
 
 from veronica.adapters.store_boundary import AGENT_STORE_FILENAMES
 
 
 _SAFE_TENANT_RE = re.compile(r'^[A-Za-z0-9][A-Za-z0-9._-]{0,63}\Z')
+
+
+def _advisory_lock_keys(scope: str) -> Tuple[int, int]:
+    """Derive deterministic signed int32 key pair for PostgreSQL `pg_advisory_*lock(int4, int4)`."""
+    digest = hashlib.sha256(scope.encode('utf-8')).digest()
+    k1, k2 = struct.unpack('>ii', digest[:8])
+    return int(k1), int(k2)
+
+
+_SCHEMA_INIT_LOCK_KEYS = _advisory_lock_keys('veronica:pg:schema_init:v1')
 
 
 def _canonical_sha256(obj: Any) -> str:
@@ -125,7 +138,10 @@ class PostgresAgentStoreBundle:
         self._loop: Optional[asyncio.AbstractEventLoop] = None
         self._thread: Optional[threading.Thread] = None
         self._conn: Any = None
-        self._init_lock = threading.Lock()
+        self._init_lock = threading.RLock()
+        self._advisory_lock_guard = threading.RLock()
+        self._advisory_lock_depth = 0
+        self._tenant_lock_keys = _advisory_lock_keys(f'veronica:pg:tenant:{self._tenant_id}')
         self._closed = False
 
     def __repr__(self) -> str:
@@ -166,63 +182,168 @@ class PostgresAgentStoreBundle:
                 self.close()
                 raise
 
-    def _run(self, coro: Any) -> Any:
+    def _run(self, coro: Any, *, timeout: Optional[float] = None) -> Any:
         assert self._loop is not None
+        wait_s = (self._timeout * 2) if timeout is None else float(timeout)
         fut = asyncio.run_coroutine_threadsafe(coro, self._loop)
-        return fut.result(timeout=self._timeout * 2)
+        try:
+            return fut.result(timeout=wait_s)
+        except BaseException:
+            fut.cancel()
+            raise
+
+    def _drop_connection(self) -> None:
+        """Fail-closed disconnect current PostgreSQL session so any server advisory locks release immediately."""
+        with self._init_lock:
+            conn = self._conn
+            loop = self._loop
+            thread = self._thread
+            self._conn = None
+            self._loop = None
+            self._thread = None
+            if conn is not None and loop is not None:
+                try:
+                    fut = asyncio.run_coroutine_threadsafe(conn.close(), loop)
+                    fut.result(timeout=min(self._timeout, 2.0))
+                except Exception:
+                    term_fn = getattr(conn, 'terminate', None)
+                    if callable(term_fn):
+                        async def _do_terminate() -> None:
+                            term_fn()
+
+                        try:
+                            fut_t = asyncio.run_coroutine_threadsafe(_do_terminate(), loop)
+                            fut_t.result(timeout=1.0)
+                        except Exception:
+                            pass
+            if loop is not None:
+                try:
+                    loop.call_soon_threadsafe(loop.stop)
+                except Exception:
+                    pass
+            if thread is not None and thread is not threading.current_thread():
+                thread.join(timeout=3.0)
+            if loop is not None:
+                try:
+                    loop.close()
+                except Exception:
+                    pass
+
+    async def _acquire_advisory_lock_bounded(self, k1: int, k2: int, wait_timeout: float) -> None:
+        deadline = time.monotonic() + wait_timeout
+        while True:
+            got = await self._conn.fetchval('SELECT pg_try_advisory_lock($1, $2)', k1, k2)
+            if got is True:
+                return
+            remaining = deadline - time.monotonic()
+            if remaining <= 0:
+                raise TimeoutError('postgres-advisory-lock-timeout')
+            await asyncio.sleep(min(0.02, remaining))
+
+    @contextlib.contextmanager
+    def tenant_operation_lock(self, *, wait_timeout: Optional[float] = None) -> Iterator[None]:
+        """Acquire per-tenant PostgreSQL session advisory lock for cross-replica fencing.
+
+        Uses bounded non-blocking `pg_try_advisory_lock` polling so lock-wait timeouts never
+        orphan an in-flight `pg_advisory_lock` query. If `pg_advisory_unlock` fails or returns
+        false, fails closed by disconnecting the session so PostgreSQL immediately releases the lock.
+        """
+        lock_wait = self._timeout if wait_timeout is None else float(wait_timeout)
+        if isinstance(wait_timeout, bool) or not math.isfinite(lock_wait) or lock_wait <= 0:
+            raise ValueError('postgres-invalid-timeout')
+        with self._advisory_lock_guard:
+            self._ensure_connected()
+            acquired_here = False
+            if self._advisory_lock_depth == 0:
+                k1, k2 = self._tenant_lock_keys
+                try:
+                    self._run(
+                        self._acquire_advisory_lock_bounded(k1, k2, lock_wait),
+                        timeout=lock_wait + self._timeout,
+                    )
+                except TimeoutError as exc:
+                    if str(exc) != 'postgres-advisory-lock-timeout':
+                        self._drop_connection()
+                    raise
+                except BaseException:
+                    self._drop_connection()
+                    raise
+                acquired_here = True
+            self._advisory_lock_depth += 1
+            try:
+                yield
+            finally:
+                self._advisory_lock_depth = max(0, self._advisory_lock_depth - 1)
+                if acquired_here and self._advisory_lock_depth == 0 and not self._closed and self._conn is not None:
+                    k1, k2 = self._tenant_lock_keys
+                    try:
+                        unlocked = self._run(
+                            self._conn.fetchval('SELECT pg_advisory_unlock($1, $2)', k1, k2),
+                            timeout=min(self._timeout, 5.0),
+                        )
+                        if unlocked is not True:
+                            self._drop_connection()
+                    except Exception:
+                        self._drop_connection()
 
     async def _init_schemas(self) -> None:
-        await self._conn.execute(
-            """
-            CREATE TABLE IF NOT EXISTS bp03_agent_grants (
-                tenant_id TEXT NOT NULL,
-                grant_id TEXT NOT NULL,
-                principal_id TEXT NOT NULL,
-                allowed_models_json TEXT NOT NULL,
-                budget_token_limit BIGINT NOT NULL,
-                max_tokens_per_call BIGINT NOT NULL,
-                state TEXT NOT NULL,
-                PRIMARY KEY (tenant_id, grant_id)
+        async with self._conn.transaction():
+            await self._conn.execute(
+                'SELECT pg_advisory_xact_lock($1, $2)',
+                _SCHEMA_INIT_LOCK_KEYS[0],
+                _SCHEMA_INIT_LOCK_KEYS[1],
             )
-            """
-        )
-        await self._conn.execute(
-            """
-            CREATE TABLE IF NOT EXISTS bp03r1_llm_usage_ledger (
-                seq BIGSERIAL PRIMARY KEY,
-                tenant_id TEXT NOT NULL,
-                turn_id TEXT NOT NULL,
-                grant_id TEXT NOT NULL,
-                work_order_id TEXT NOT NULL,
-                provider_id TEXT NOT NULL,
-                model TEXT NOT NULL,
-                prompt_tokens BIGINT NOT NULL,
-                completion_tokens BIGINT NOT NULL,
-                total_tokens BIGINT NOT NULL,
-                response_digest TEXT NOT NULL,
-                entry_digest TEXT NOT NULL,
-                UNIQUE (tenant_id, turn_id)
+            await self._conn.execute(
+                """
+                CREATE TABLE IF NOT EXISTS bp03_agent_grants (
+                    tenant_id TEXT NOT NULL,
+                    grant_id TEXT NOT NULL,
+                    principal_id TEXT NOT NULL,
+                    allowed_models_json TEXT NOT NULL,
+                    budget_token_limit BIGINT NOT NULL,
+                    max_tokens_per_call BIGINT NOT NULL,
+                    state TEXT NOT NULL,
+                    PRIMARY KEY (tenant_id, grant_id)
+                )
+                """
             )
-            """
-        )
-        await self._conn.execute(
-            """
-            CREATE TABLE IF NOT EXISTS bp01_agent_turn_log (
-                seq BIGSERIAL PRIMARY KEY,
-                tenant_id TEXT NOT NULL,
-                turn_id TEXT NOT NULL,
-                grant_id TEXT NOT NULL,
-                work_order_id TEXT NOT NULL,
-                status TEXT NOT NULL,
-                request_digest TEXT NOT NULL,
-                response_digest TEXT NOT NULL,
-                usage_entry_digest TEXT NOT NULL,
-                error_code TEXT NOT NULL,
-                receipt_digest TEXT NOT NULL,
-                UNIQUE (tenant_id, turn_id)
+            await self._conn.execute(
+                """
+                CREATE TABLE IF NOT EXISTS bp03r1_llm_usage_ledger (
+                    seq BIGSERIAL PRIMARY KEY,
+                    tenant_id TEXT NOT NULL,
+                    turn_id TEXT NOT NULL,
+                    grant_id TEXT NOT NULL,
+                    work_order_id TEXT NOT NULL,
+                    provider_id TEXT NOT NULL,
+                    model TEXT NOT NULL,
+                    prompt_tokens BIGINT NOT NULL,
+                    completion_tokens BIGINT NOT NULL,
+                    total_tokens BIGINT NOT NULL,
+                    response_digest TEXT NOT NULL,
+                    entry_digest TEXT NOT NULL,
+                    UNIQUE (tenant_id, turn_id)
+                )
+                """
             )
-            """
-        )
+            await self._conn.execute(
+                """
+                CREATE TABLE IF NOT EXISTS bp01_agent_turn_log (
+                    seq BIGSERIAL PRIMARY KEY,
+                    tenant_id TEXT NOT NULL,
+                    turn_id TEXT NOT NULL,
+                    grant_id TEXT NOT NULL,
+                    work_order_id TEXT NOT NULL,
+                    status TEXT NOT NULL,
+                    request_digest TEXT NOT NULL,
+                    response_digest TEXT NOT NULL,
+                    usage_entry_digest TEXT NOT NULL,
+                    error_code TEXT NOT NULL,
+                    receipt_digest TEXT NOT NULL,
+                    UNIQUE (tenant_id, turn_id)
+                )
+                """
+            )
 
     def issue_grant(
         self,
@@ -239,28 +360,33 @@ class PostgresAgentStoreBundle:
         self._ensure_connected()
 
         async def _op() -> None:
-            async with self._conn.transaction():
-                existing = await self._conn.fetchrow(
-                    'SELECT grant_id FROM bp03_agent_grants WHERE tenant_id = $1 AND grant_id = $2',
-                    self._tenant_id,
-                    grant_id,
-                )
-                if existing is not None:
-                    raise ValueError(f'agent-grant-already-exists:{grant_id}')
-                await self._conn.execute(
-                    """
-                    INSERT INTO bp03_agent_grants (
-                        tenant_id, grant_id, principal_id, allowed_models_json,
-                        budget_token_limit, max_tokens_per_call, state
-                    ) VALUES ($1, $2, $3, $4, $5, $6, 'active')
-                    """,
-                    self._tenant_id,
-                    grant_id,
-                    principal_id,
-                    json.dumps(allowed_models),
-                    budget_token_limit,
-                    max_tokens_per_call,
-                )
+            try:
+                async with self._conn.transaction():
+                    existing = await self._conn.fetchrow(
+                        'SELECT grant_id FROM bp03_agent_grants WHERE tenant_id = $1 AND grant_id = $2',
+                        self._tenant_id,
+                        grant_id,
+                    )
+                    if existing is not None:
+                        raise ValueError(f'agent-grant-already-exists:{grant_id}')
+                    await self._conn.execute(
+                        """
+                        INSERT INTO bp03_agent_grants (
+                            tenant_id, grant_id, principal_id, allowed_models_json,
+                            budget_token_limit, max_tokens_per_call, state
+                        ) VALUES ($1, $2, $3, $4, $5, $6, 'active')
+                        """,
+                        self._tenant_id,
+                        grant_id,
+                        principal_id,
+                        json.dumps(allowed_models),
+                        budget_token_limit,
+                        max_tokens_per_call,
+                    )
+            except Exception as exc:
+                if getattr(exc, 'sqlstate', None) == '23505':
+                    raise ValueError(f'agent-grant-already-exists:{grant_id}') from exc
+                raise
 
         self._run(_op())
 
@@ -501,29 +627,30 @@ class PostgresAgentStoreBundle:
         self._ensure_connected()
 
         async def _op() -> dict:
-            g_rows = await self._conn.fetch(
-                """
-                SELECT grant_id, principal_id, allowed_models_json, budget_token_limit, max_tokens_per_call, state
-                FROM bp03_agent_grants WHERE tenant_id = $1 ORDER BY grant_id ASC
-                """,
-                self._tenant_id,
-            )
-            u_rows = await self._conn.fetch(
-                """
-                SELECT turn_id, grant_id, work_order_id, provider_id, model,
-                       prompt_tokens, completion_tokens, total_tokens, response_digest, entry_digest
-                FROM bp03r1_llm_usage_ledger WHERE tenant_id = $1 ORDER BY seq ASC
-                """,
-                self._tenant_id,
-            )
-            t_rows = await self._conn.fetch(
-                """
-                SELECT turn_id, grant_id, work_order_id, status,
-                       request_digest, response_digest, usage_entry_digest, error_code, receipt_digest
-                FROM bp01_agent_turn_log WHERE tenant_id = $1 ORDER BY seq ASC
-                """,
-                self._tenant_id,
-            )
+            async with self._conn.transaction(readonly=True, isolation='repeatable_read'):
+                g_rows = await self._conn.fetch(
+                    """
+                    SELECT grant_id, principal_id, allowed_models_json, budget_token_limit, max_tokens_per_call, state
+                    FROM bp03_agent_grants WHERE tenant_id = $1 ORDER BY grant_id ASC
+                    """,
+                    self._tenant_id,
+                )
+                u_rows = await self._conn.fetch(
+                    """
+                    SELECT turn_id, grant_id, work_order_id, provider_id, model,
+                           prompt_tokens, completion_tokens, total_tokens, response_digest, entry_digest
+                    FROM bp03r1_llm_usage_ledger WHERE tenant_id = $1 ORDER BY seq ASC
+                    """,
+                    self._tenant_id,
+                )
+                t_rows = await self._conn.fetch(
+                    """
+                    SELECT turn_id, grant_id, work_order_id, status,
+                           request_digest, response_digest, usage_entry_digest, error_code, receipt_digest
+                    FROM bp01_agent_turn_log WHERE tenant_id = $1 ORDER BY seq ASC
+                    """,
+                    self._tenant_id,
+                )
             g_list = [dict(r) for r in g_rows]
             u_list = [dict(r) for r in u_rows]
             t_list = [dict(r) for r in t_rows]
@@ -545,23 +672,4 @@ class PostgresAgentStoreBundle:
 
     def close(self) -> None:
         self._closed = True
-        if self._conn is not None and self._loop is not None:
-            try:
-                self._run(self._conn.close())
-            except Exception:
-                pass
-            self._conn = None
-        if self._loop is not None:
-            try:
-                self._loop.call_soon_threadsafe(self._loop.stop)
-            except Exception:
-                pass
-        if self._thread is not None:
-            self._thread.join(timeout=3.0)
-            self._thread = None
-        if self._loop is not None:
-            try:
-                self._loop.close()
-            except Exception:
-                pass
-            self._loop = None
+        self._drop_connection()

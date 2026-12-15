@@ -13,6 +13,7 @@ Honesty boundary: local AP00 governed Agent execution prototype; does NOT alter 
 
 from __future__ import annotations
 
+import contextlib
 import hashlib
 import json
 from pathlib import Path
@@ -114,6 +115,10 @@ class GovernedAgentLlmRunner:
                 raise ValueError('agent-data-dir-required')
             self._store = SqliteAgentStoreBundle(Path(data_dir))
 
+    def _store_op_lock(self):
+        fn = getattr(self._store, 'tenant_operation_lock', None)
+        return fn() if callable(fn) else contextlib.nullcontext()
+
     def close(self) -> None:
         with self._lock:
             self._store.close()
@@ -140,7 +145,7 @@ class GovernedAgentLlmRunner:
             type(max_tokens_per_call) is int and 1 <= max_tokens_per_call <= budget_token_limit,
             'agent-grant-invalid-max-tokens-per-call',
         )
-        with self._lock:
+        with self._lock, self._store_op_lock():
             self._store.issue_grant(
                 grant_id=gid,
                 tenant_id=self._tenant_id,
@@ -172,7 +177,7 @@ class GovernedAgentLlmRunner:
         c_principal = _validate_id(caller_principal_id, 'principal_id')
         if c_tenant != self._tenant_id:
             raise PermissionError('agent-grant-tenant-mismatch')
-        with self._lock:
+        with self._lock, self._store_op_lock():
             self._store.revoke_grant(
                 grant_id=gid,
                 caller_tenant_id=c_tenant,
@@ -186,7 +191,7 @@ class GovernedAgentLlmRunner:
         c_principal = _validate_id(caller_principal_id, 'principal_id')
         if c_tenant != self._tenant_id:
             raise PermissionError('agent-grant-tenant-mismatch')
-        with self._lock:
+        with self._lock, self._store_op_lock():
             raw_grants = self._store.list_grants(principal_id=c_principal)
             enriched = []
             for g in raw_grants:
@@ -234,7 +239,7 @@ class GovernedAgentLlmRunner:
         if c_tenant != self._tenant_id:
             raise PermissionError('agent-grant-tenant-mismatch')
 
-        with self._lock:
+        with self._lock, self._store_op_lock():
             grant = self._store.get_grant(gid)
             if grant is None:
                 raise ValueError(f'agent-grant-not-found:{gid}')
@@ -503,7 +508,7 @@ class GovernedAgentLlmRunner:
         c_tenant = _validate_id(caller_tenant_id, 'tenant_id')
         if c_tenant != self._tenant_id:
             raise PermissionError('agent-audit-tenant-mismatch')
-        with self._lock:
+        with self._lock, self._store_op_lock():
             stats = self._store.export_store_audit_stats()
             body = {
                 'format': AGENT_AUDIT_SNAPSHOT_FORMAT,

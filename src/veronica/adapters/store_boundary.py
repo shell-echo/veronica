@@ -11,11 +11,12 @@ Honesty boundary: storage portability refactoring does NOT alter formal Gate sta
 
 from __future__ import annotations
 
+import contextlib
 import hashlib
 import json
 from pathlib import Path
 import sqlite3
-from typing import List, Optional, Protocol, runtime_checkable
+from typing import ContextManager, List, Optional, Protocol, runtime_checkable
 
 
 AGENT_STORE_FILENAMES = (
@@ -483,3 +484,7 @@ class SqliteAgentStoreBundle:
                 conn.close()
             except Exception:
                 pass
+
+    def tenant_operation_lock(self) -> ContextManager[None]:
+        """Single-node SQLite symmetry hook (in-process lock handled by `GovernedAgentLlmRunner`)."""
+        return contextlib.nullcontext()

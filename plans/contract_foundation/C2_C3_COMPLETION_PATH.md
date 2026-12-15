@@ -1,5 +1,8 @@
 # C2/C3当前收口路径
 
+[CT707 方案 A3 多副本 PostgreSQL 按租户分布式 Fencing（`pg_advisory_lock` + `REPEATABLE READ` 审计快照）](../CT707_POSTGRES_ADVISORY_LOCK_FENCING.md)
+`accepted`（阶段 AP00/`PlatformIntegrationGate` 多主机并发前置→在 `src/veronica/adapters/postgres_store_boundary.py` 新增按租户 SHA-256 派生的有界 `pg_try_advisory_lock` 分布式 fencing（可重入、`RLock` 无死锁、unlock 失败或异常 fail-closed 断连并 `conn.terminate()` 兜底）、DDL 冷启 `pg_advisory_xact_lock`、`issue_grant` `sqlstate 23505` 映射与 `export_store_audit_stats` `REPEATABLE READ` 只读事务，在 `SqliteAgentStoreBundle` 与 `GovernedAgentLlmRunner` 对称接入并保持 100% 向后兼容，同步 `docs/DEPLOYMENT_PROTOTYPE.md` 第 11 节，非正式 Gate 声明）。在已合入 `main`（`b57c26ca`）的 CT706 基础上，双版 Python `3.9.6`/`3.13.16` 17/17 OK，本机 Docker `postgres:16-alpine` + Apache-2.0 `asyncpg 0.32.0` **5/5 OK（`0.890s`）** 实证双独立连接并发屏障预算竞态严格 1 成功 / 1 `agent-budget-exceeded`、零 `turn_id` 冲突、确定性 `Event` 跨租户并行及双副本逐字节同摘要审计快照，独立终审 **`0/0/0`**（全仓零遗留 P3）。
+
 [CT706 G1-A（C7 `ContractArtifactGate`）+ G2-A（`ApplicationDependencyLockGate`）全 5 制品双语言复验与正式审签收口记录](../CT706_G1A_G2A_FORMAL_SIGNOFF_RECORD_AND_AUDIT.md)
 `accepted`（阶段 D/G1-A + G2-A 正式审签收口→按仓库所有者 2026-12-15 批复在已合入 `main`（`80ed3949`）的 CT705 基线上实机重建并经 Python `3.9.6`/`3.13.16`（跨版本 `cmp -s` 逐字节一致）与独立 Go `1.26.10` Witness 全 5 份审签制品离线复验通过：新加坡 `arm64` 移交包 `sha256:21e28b5e...`、实机 A3 双容器报告 `sha256:c8d2bf4a...`、A2 10 键提交包 `sha256:c2ae9448...`（零漂移）、A2+A3 统一 11 键提交包 `sha256:20427656...` 与 C7 三阻断闭合卷宗 `sha256:ee93adfb...`（`all_three_blockers_ready_for_signoff: true`）；刷新 `C7_AND_LOCK_GATE_OWNER_SIGNOFF_RECORD.md` 与 `C7_AND_LOCK_GATE_SUBMISSION_CHECKLIST.md` 对称列明 8 项诚实标志与 11 处完整 64 位 SHA-256，26/26 链接有效，独立只读 Gate 审签终审 **`0/0/0`**（全仓零遗留 P3），严守 `AGENTS.md` 不越权翻绿代码内正式 Gate 标志）。
 

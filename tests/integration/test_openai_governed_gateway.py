@@ -30,7 +30,7 @@ async def _asgi_json(
     method: str,
     path: str,
     *,
-    headers: dict | None = None,
+    headers: dict | list | None = None,
     body_bytes: bytes = b'',
 ) -> tuple:
     status_holder = {'status': 0}
@@ -50,7 +50,8 @@ async def _asgi_json(
         elif msg['type'] == 'http.response.body':
             chunks.append(msg.get('body', b''))
 
-    raw_headers = [(k.lower().encode('latin-1'), v.encode('latin-1')) for k, v in (headers or {}).items()]
+    pairs = headers.items() if isinstance(headers, dict) else (headers or ())
+    raw_headers = [(k.lower().encode('latin-1'), v.encode('latin-1')) for k, v in pairs]
     scope = {
         'type': 'http',
         'asgi': {'version': '3.0'},
@@ -207,7 +208,8 @@ class TestOpenAiGovernedGateway(unittest.TestCase):
                             'type': 'function',
                             'function': {
                                 'name': 'get_weather',
-                                'parameters': {'type': 'object', 'properties': {'city': {'type': 'string'}}},
+                                'description': '',
+                                'parameters': None,
                             },
                         }
                     ],
@@ -296,6 +298,8 @@ class TestOpenAiGovernedGateway(unittest.TestCase):
                     ({'model': 'gpt-4o-mini', 'messages': [{'role': 'user', 'content': 'hi'}], 'grant_id': 'grant-gw-1'}, {'Authorization': 'Bearer other-grant'}, 'openai-gateway-conflicting-grant-id'),
                     ({'model': 'gpt-4o-mini', 'messages': [{'role': 'user', 'content': 'hi'}]}, {'Authorization': 'Basic dXNlcjpwYXNz'}, 'openai-gateway-invalid-authorization-header'),
                     ({'model': 'gpt-4o-mini', 'messages': [{'role': 'user', 'content': 'hi'}], 'work_order_id': 'wo-a', 'grant_id': 'grant-gw-1'}, {'X-Veronica-Work-Order-Id': 'wo-b'}, 'openai-gateway-conflicting-work-order-id'),
+                    ({'model': 'gpt-4o-mini', 'messages': [{'role': 'user', 'content': 'hi'}], 'work_order_id': 'wo..1', 'grant_id': 'grant-gw-1'}, None, 'openai-gateway-work-order-id-invalid'),
+                    ({'model': 'gpt-4o-mini', 'messages': [{'role': 'user', 'content': 'hi'}], 'temperature': 10**400, 'grant_id': 'grant-gw-1'}, None, 'agent-turn-temperature-invalid'),
                     ({'model': 'gpt-4o-mini', 'messages': [{'role': 'user', 'content': [{'type': 'text', 'text': 'hi'}]}], 'grant_id': 'grant-gw-1'}, None, 'openai-gateway-content-must-be-string'),
                 ]
                 for body_obj, extra_hdr, expected_err in bad_cases:
@@ -305,6 +309,24 @@ class TestOpenAiGovernedGateway(unittest.TestCase):
                     )
                     self.assertEqual(st_b, 400, msg=f'expected 400 for {expected_err}, got {st_b} {err_b}')
                     self.assertIn(expected_err, err_b['error'])
+
+                # Duplicate/conflicting headers via raw ASGI pairs must fail closed 400 (never silently collapse)
+                dup_body = json.dumps({'model': 'gpt-4o-mini', 'messages': [{'role': 'user', 'content': 'hi'}]}).encode('utf-8')
+                dup_auth_hdrs = list(_sign('POST', chat_path, dup_body, 'agent-1').items()) + [
+                    ('Authorization', 'Bearer grant-gw-1'),
+                    ('Authorization', 'Bearer other-grant'),
+                ]
+                st_da, err_da = asyncio.run(_asgi_json(asgi, 'POST', chat_path, headers=dup_auth_hdrs, body_bytes=dup_body))
+                self.assertEqual(st_da, 400)
+                self.assertIn('openai-gateway-conflicting-authorization-header', err_da['error'])
+
+                dup_gid_hdrs = list(_sign('POST', chat_path, dup_body, 'agent-1').items()) + [
+                    ('X-Veronica-Grant-Id', 'grant-gw-1'),
+                    ('X-Veronica-Grant-Id', 'grant-other'),
+                ]
+                st_dg, err_dg = asyncio.run(_asgi_json(asgi, 'POST', chat_path, headers=dup_gid_hdrs, body_bytes=dup_body))
+                self.assertEqual(st_dg, 400)
+                self.assertIn('openai-gateway-conflicting-grant-id', err_dg['error'])
 
                 # 7. Emergency revoke immediately hides models and blocks completions with 403
                 rt.revoke_agent_grant('tenant-gw', 'admin-1', 'tenant-gw', 'grant-gw-1')

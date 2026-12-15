@@ -542,7 +542,7 @@ class MultiTenantAsgiAdapter:
                     c_principal,
                     parts[2],
                     payload,
-                    headers=dict(headers),
+                    headers=req.headers,
                 )
                 self._metrics.record_agent_turn()
                 return HttpAdapterResponse.json_response(200, res)

@@ -12,7 +12,7 @@ Security & Honesty Invariants:
   - Fail-closed on missing or conflicting `grant_id`, conflicting `work_order_id`,
     conflicting `max_tokens`/`max_completion_tokens`, `stream: true`, `n != 1`,
     non-finite `temperature`, or malformed OpenAI `messages`/`tools`.
-  - Honest 8-flag r36 `maturity` is attached inside `x_veronica`; gateway compatibility
+  - Honest r36 `maturity` metadata is attached inside `x_veronica`; gateway compatibility
     does NOT constitute formal Gate approval or production readiness.
 """
 
@@ -22,7 +22,7 @@ import json
 import math
 import re
 import time
-from typing import Any, Mapping, Optional, Tuple
+from typing import Any, Iterable, List, Mapping, Optional, Tuple, Union
 
 from veronica.adapters.llm_provider_boundary import (
     LlmCompletionRequest,
@@ -33,29 +33,44 @@ from veronica.adapters.llm_provider_boundary import (
 
 
 _SAFE_WO_ID_RE = re.compile(r'^[A-Za-z0-9][A-Za-z0-9._-]{0,63}\Z')
+HeaderInput = Union[Mapping[str, str], Iterable[Tuple[str, str]]]
 
 
-def _get_header_ci(headers: Mapping[str, str], target: str) -> Optional[str]:
+def _is_safe_wo_id(value: str) -> bool:
+    return bool(_SAFE_WO_ID_RE.fullmatch(value)) and '..' not in value
+
+
+def _iter_header_pairs(headers: Optional[HeaderInput]) -> Iterable[Tuple[str, str]]:
+    if headers is None:
+        return ()
+    if isinstance(headers, Mapping):
+        return headers.items()
+    return headers
+
+
+def _get_headers_ci(headers: Optional[HeaderInput], target: str) -> List[str]:
     low = target.lower()
-    for k, v in headers.items():
+    out: List[str] = []
+    for k, v in _iter_header_pairs(headers):
         if str(k).lower() == low:
-            return str(v)
-    return None
+            out.append(str(v))
+    return out
 
 
-def extract_openai_gateway_grant_id(headers: Mapping[str, str], payload: Mapping[str, Any]) -> str:
-    """Resolve BP03 `grant_id` from headers/body, failing closed on missing or conflicting values."""
-    candidates = []
+def extract_openai_gateway_grant_id(headers: Optional[HeaderInput], payload: Mapping[str, Any]) -> str:
+    """Resolve BP03 `grant_id` from headers/body, failing closed on missing, duplicate, or conflicting values."""
+    candidates: List[str] = []
 
-    hdr_grant = _get_header_ci(headers, 'X-Veronica-Grant-Id')
-    if hdr_grant is not None:
+    for hdr_grant in _get_headers_ci(headers, 'X-Veronica-Grant-Id'):
         cleaned = hdr_grant.strip()
         if not cleaned:
             raise ValueError('openai-gateway-grant-id-invalid')
         candidates.append(cleaned)
 
-    auth_hdr = _get_header_ci(headers, 'Authorization')
-    if auth_hdr is not None:
+    auth_hdrs = _get_headers_ci(headers, 'Authorization')
+    if len(auth_hdrs) > 1:
+        raise ValueError('openai-gateway-conflicting-authorization-header')
+    for auth_hdr in auth_hdrs:
         stripped = auth_hdr.strip()
         if not stripped:
             raise ValueError('openai-gateway-invalid-authorization-header')
@@ -72,30 +87,28 @@ def extract_openai_gateway_grant_id(headers: Mapping[str, str], payload: Mapping
 
     if not candidates:
         raise ValueError('openai-gateway-grant-id-required')
-    unique = set(candidates)
-    if len(unique) != 1:
+    if len(set(candidates)) != 1:
         raise ValueError('openai-gateway-conflicting-grant-id')
     return candidates[0]
 
 
 def extract_openai_gateway_work_order_id(
-    headers: Mapping[str, str],
+    headers: Optional[HeaderInput],
     payload: Mapping[str, Any],
     grant_id: str,
 ) -> str:
-    """Resolve `work_order_id` from header/body/`user` or deterministic default, rejecting conflicts."""
-    candidates = []
+    """Resolve `work_order_id` from header/body/`user` or deterministic default, rejecting conflicts and `..`."""
+    candidates: List[str] = []
 
-    hdr_wo = _get_header_ci(headers, 'X-Veronica-Work-Order-Id')
-    if hdr_wo is not None:
+    for hdr_wo in _get_headers_ci(headers, 'X-Veronica-Work-Order-Id'):
         cleaned = hdr_wo.strip()
-        if not cleaned:
+        if not _is_safe_wo_id(cleaned):
             raise ValueError('openai-gateway-work-order-id-invalid')
         candidates.append(cleaned)
 
     if 'work_order_id' in payload and payload['work_order_id'] is not None:
         body_wo = payload['work_order_id']
-        if type(body_wo) is not str or not body_wo.strip():
+        if type(body_wo) is not str or not _is_safe_wo_id(body_wo.strip()):
             raise ValueError('openai-gateway-work-order-id-invalid')
         candidates.append(body_wo.strip())
 
@@ -105,11 +118,11 @@ def extract_openai_gateway_work_order_id(
         return candidates[0]
 
     raw_user = payload.get('user')
-    if isinstance(raw_user, str) and _SAFE_WO_ID_RE.fullmatch(raw_user.strip()):
+    if isinstance(raw_user, str) and _is_safe_wo_id(raw_user.strip()):
         return raw_user.strip()
 
     default_wo = f'openai-gw-{grant_id}'[:64]
-    if _SAFE_WO_ID_RE.fullmatch(default_wo):
+    if _is_safe_wo_id(default_wo):
         return default_wo
     return 'openai-gw-default'
 
@@ -135,7 +148,7 @@ def _parse_openai_message(item: Any) -> LlmMessage:
                 raise ValueError('openai-gateway-tool-calls-invalid')
             args = fn.get('arguments')
             if type(args) is dict:
-                args_str = json.dumps(args, sort_keys=True, separators=(',', ':'), ensure_ascii=False)
+                args_str = json.dumps(args, sort_keys=True, separators=(',', ':'), ensure_ascii=False, allow_nan=False)
             elif type(args) is str:
                 args_str = args
             else:
@@ -185,15 +198,17 @@ def _parse_openai_tools(raw_tools: Any) -> Tuple[LlmToolDefinition, ...]:
         fn = item.get('function')
         if type(fn) is not dict:
             raise ValueError('openai-gateway-tools-invalid')
-        params = fn.get('parameters', {'type': 'object', 'properties': {}})
+        params = fn.get('parameters')
+        if params is None:
+            params = {'type': 'object', 'properties': {}}
         if type(params) is dict:
-            params_json = json.dumps(params, sort_keys=True, separators=(',', ':'), ensure_ascii=False)
+            params_json = json.dumps(params, sort_keys=True, separators=(',', ':'), ensure_ascii=False, allow_nan=False)
         elif type(params) is str:
             params_json = params
         else:
             raise ValueError('llm-tool-parameters-must-be-object')
         raw_desc = fn.get('description')
-        if raw_desc is None:
+        if raw_desc is None or (type(raw_desc) is str and not raw_desc.strip()):
             desc = f"Function {fn.get('name', 'tool')}"
         elif type(raw_desc) is str:
             desc = raw_desc
@@ -210,7 +225,7 @@ def _parse_openai_tools(raw_tools: Any) -> Tuple[LlmToolDefinition, ...]:
 
 
 def parse_openai_chat_completions_request(
-    headers: Mapping[str, str],
+    headers: Optional[HeaderInput],
     payload: Any,
 ) -> Tuple[str, str, LlmCompletionRequest]:
     """Validate and translate an OpenAI `/chat/completions` HTTP call into `(grant_id, work_order_id, LlmCompletionRequest)`."""
@@ -240,7 +255,13 @@ def parse_openai_chat_completions_request(
     temperature = payload.get('temperature', 0.0)
     if temperature is None:
         temperature = 0.0
-    if type(temperature) is bool or not isinstance(temperature, (int, float)) or not math.isfinite(float(temperature)):
+    if type(temperature) is bool or not isinstance(temperature, (int, float)):
+        raise ValueError('agent-turn-temperature-invalid')
+    try:
+        temp_float = float(temperature)
+    except OverflowError as exc:
+        raise ValueError('agent-turn-temperature-invalid') from exc
+    if not math.isfinite(temp_float):
         raise ValueError('agent-turn-temperature-invalid')
 
     raw_msgs = payload.get('messages')
@@ -256,7 +277,7 @@ def parse_openai_chat_completions_request(
         model=payload.get('model'),  # type: ignore[arg-type]
         messages=messages,
         max_tokens=max_tokens,
-        temperature=float(temperature),
+        temperature=temp_float,
         tools=tools,
     )
     return grant_id, work_order_id, req

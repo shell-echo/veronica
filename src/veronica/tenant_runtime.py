@@ -28,7 +28,7 @@ import subprocess
 import sys
 import threading
 import time
-from typing import Dict, Optional, Tuple
+from typing import Dict, Iterable, Mapping, Optional, Tuple, Union
 from urllib import error as urlerror, request as urlrequest
 
 from veronica import (
@@ -909,7 +909,7 @@ class MultiTenantPlatformRuntime:
         caller_principal_id: str,
         target_tenant_id: str,
         payload: dict,
-        headers: Optional[Dict[str, str]] = None,
+        headers: Optional[Union[Mapping[str, str], Iterable[Tuple[str, str]]]] = None,
     ) -> dict:
         self._authorize(caller_tenant_id, caller_principal_id, target_tenant_id, 'agent:turn:execute')
         grant_id, work_order_id, req = parse_openai_chat_completions_request(headers or {}, payload)
@@ -1943,7 +1943,7 @@ def _make_multitenant_handler(
                         c_principal,
                         parts[2],
                         payload,
-                        headers=dict(self.headers.items()),
+                        headers=tuple(self.headers.items()),
                     )
                     metrics.record_agent_turn()
                     self._send_json(200, res)

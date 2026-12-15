@@ -288,20 +288,54 @@ class TestPostgresAgentStoreAdapter(unittest.TestCase):
                 finally:
                     b_ul.close()
 
-        # (d) Connect failure inside _ensure_connected must clean up and propagate without self-deadlock
+        # (d) Transient connect & _init_schemas failures inside _ensure_connected must clean up
+        #     loop/thread/conn without self-deadlock and WITHOUT permanently setting _closed=True,
+        #     so the same store instance recovers cleanly once PostgreSQL comes back online (CT711).
         fail_conn_mod = types.ModuleType('asyncpg')
+        connect_attempts = [0]
 
-        async def _boom_connect(*, dsn, timeout):
-            raise RuntimeError('connect-boom')
+        class _InitFailConn(_MockPgConn):
+            async def execute(self, sql: str, *args):
+                if 'pg_advisory_xact_lock' in sql:
+                    raise ConnectionResetError('schema-init-boom')
+                return await super().execute(sql, *args)
 
-        fail_conn_mod.connect = _boom_connect  # type: ignore[attr-defined]
+        async def _flaky_connect(*, dsn, timeout):
+            connect_attempts[0] += 1
+            if connect_attempts[0] == 1:
+                raise ConnectionRefusedError('connect-boom')
+            if connect_attempts[0] == 2:
+                c = _InitFailConn(try_lock_ret=True, unlock_ret=True)
+                created_conns.append(c)
+                return c
+            c = _MockPgConn(try_lock_ret=True, unlock_ret=True)
+            created_conns.append(c)
+            return c
+
+        fail_conn_mod.connect = _flaky_connect  # type: ignore[attr-defined]
         with mock.patch.dict(sys.modules, {'asyncpg': fail_conn_mod}):
             b_cf = PostgresAgentStoreBundle(fake_dsn, 'tenant-mock-cf', connect_timeout=1.0)
-            with self.assertRaisesRegex(RuntimeError, 'connect-boom'):
-                b_cf.get_grant('g-1')
-            self.assertTrue(b_cf._closed)
-            self.assertIsNone(b_cf._conn)
-            self.assertIsNone(b_cf._loop)
+            try:
+                with self.assertRaisesRegex(ConnectionRefusedError, 'connect-boom'):
+                    b_cf.get_grant('g-1')
+                self.assertFalse(b_cf._closed)
+                self.assertIsNone(b_cf._conn)
+                self.assertIsNone(b_cf._loop)
+                self.assertIsNone(b_cf._thread)
+                # Second attempt fails during _init_schemas(): must still clean up and stay recoverable.
+                with self.assertRaisesRegex(ConnectionResetError, 'schema-init-boom'):
+                    b_cf.get_grant('g-1')
+                self.assertFalse(b_cf._closed)
+                self.assertIsNone(b_cf._conn)
+                self.assertIsNone(b_cf._loop)
+                self.assertIsNone(b_cf._thread)
+                # Third attempt succeeds once Postgres is healthy.
+                self.assertIsNone(b_cf.get_grant('g-1'))
+                self.assertEqual(connect_attempts[0], 3)
+                self.assertIsNotNone(b_cf._conn)
+            finally:
+                b_cf.close()
+                self.assertTrue(b_cf._closed)
 
         # (e) Graceful conn.close() failure during _drop_connection must invoke conn.terminate() fallback
         terminated_calls: list = []
@@ -323,6 +357,234 @@ class TestPostgresAgentStoreAdapter(unittest.TestCase):
                 self.assertEqual(len(terminated_calls), 1)
             finally:
                 b_term.close()
+
+        # (f)-(k) CT711 Postgres failover auto-reconnect, classification matrix & mid-lock fail-closed invariants.
+        import concurrent.futures
+        from veronica.adapters.postgres_store_boundary import _is_stale_connection_error
+
+        class ConnectionDoesNotExistError(Exception):
+            pass
+
+        class InterfaceError(Exception):
+            pass
+
+        # Classification matrix (negative & positive, identical across Python 3.9 and 3.13)
+        for non_stale in (
+            TimeoutError('postgres-advisory-lock-timeout'),
+            asyncio.TimeoutError(),
+            concurrent.futures.TimeoutError(),
+            socket.timeout('timed out'),
+            KeyboardInterrupt(),
+            SystemExit(1),
+            PermissionError('agent-grant-principal-mismatch'),
+            FileNotFoundError('unrelated-file'),
+            ValueError('agent-grant-not-found:g1'),
+            InterfaceError('bad query arguments'),
+        ):
+            self.assertFalse(_is_stale_connection_error(non_stale, None), f'unexpectedly stale: {non_stale!r}')
+        sql_cancel = RuntimeError('query_canceled')
+        sql_cancel.sqlstate = '57014'  # type: ignore[attr-defined]
+        self.assertFalse(_is_stale_connection_error(sql_cancel, None))
+
+        for stale_exc in (
+            ConnectionDoesNotExistError('closed'),
+            ConnectionResetError('reset'),
+            EOFError('eof'),
+            InterfaceError('connection is closed'),
+        ):
+            self.assertTrue(_is_stale_connection_error(stale_exc, None), f'expected stale: {stale_exc!r}')
+        for stale_state in ('08006', '57P01', '57P02', '57P03'):
+            err_st = RuntimeError('pg-err')
+            err_st.sqlstate = stale_state  # type: ignore[attr-defined]
+            self.assertTrue(_is_stale_connection_error(err_st, None))
+
+        class _FailoverConn(_MockPgConn):
+            def __init__(
+                self,
+                *,
+                fail_next_lock: bool = False,
+                fail_next_read: bool = False,
+                fail_next_write: bool = False,
+                fail_next_fetch: bool = False,
+                grant_row: Optional[dict] = None,
+            ) -> None:
+                super().__init__(try_lock_ret=True, unlock_ret=True)
+                self.fail_next_lock = fail_next_lock
+                self.fail_next_read = fail_next_read
+                self.fail_next_write = fail_next_write
+                self.fail_next_fetch = fail_next_fetch
+                self.grant_row = grant_row
+
+            def is_closed(self) -> bool:
+                return self.closed
+
+            async def fetchval(self, sql: str, *args):
+                if 'pg_try_advisory_lock' in sql and self.fail_next_lock:
+                    self.fail_next_lock = False
+                    raise ConnectionDoesNotExistError('connection was closed in the middle of operation')
+                return await super().fetchval(sql, *args)
+
+            async def fetchrow(self, sql: str, *args):
+                if self.fail_next_read:
+                    self.fail_next_read = False
+                    raise ConnectionResetError('peer reset')
+                if self.grant_row is not None and 'bp03_agent_grants' in sql and len(args) >= 2 and args[1] == 'g-x':
+                    return self.grant_row
+                return await super().fetchrow(sql, *args)
+
+            async def fetch(self, sql: str, *args):
+                if self.fail_next_fetch:
+                    self.fail_next_fetch = False
+                    raise ConnectionDoesNotExistError('half-open mid-lock disconnect')
+                return await super().fetch(sql, *args)
+
+            async def execute(self, sql: str, *args):
+                if self.fail_next_write and 'INSERT INTO bp03_agent_grants' in sql:
+                    self.fail_next_write = False
+                    raise ConnectionDoesNotExistError('lost during write')
+                return await super().execute(sql, *args)
+
+        # (f) Proactive reconnect when cached asyncpg connection reports is_closed() == True
+        f_conns: list = []
+        mod_f = _make_mock_asyncpg(lambda: (f_conns.append(_FailoverConn()) or f_conns[-1]))
+        with mock.patch.dict(sys.modules, {'asyncpg': mod_f}):
+            bf = PostgresAgentStoreBundle(fake_dsn, 'tenant-ct711-f', connect_timeout=1.0)
+            try:
+                with bf.tenant_operation_lock():
+                    self.assertEqual(bf.export_store_audit_stats()['grant_count'], 0)
+                self.assertEqual(len(f_conns), 1)
+                f_conns[0].closed = True
+                with bf.tenant_operation_lock():
+                    self.assertEqual(bf.export_store_audit_stats()['grant_count'], 0)
+                self.assertEqual(len(f_conns), 2)
+                self.assertIs(bf._conn, f_conns[1])
+            finally:
+                bf.close()
+
+        # (g) Half-open stale socket on tenant_operation_lock() at depth==0 retries at most once (2 total attempts)
+        g_conns: list = []
+
+        def _g_factory():
+            c = _FailoverConn(fail_next_lock=(len(g_conns) == 0))
+            g_conns.append(c)
+            return c
+
+        mod_g = _make_mock_asyncpg(_g_factory)
+        with mock.patch.dict(sys.modules, {'asyncpg': mod_g}):
+            bg = PostgresAgentStoreBundle(fake_dsn, 'tenant-ct711-g', connect_timeout=1.0)
+            try:
+                with bg.tenant_operation_lock():
+                    self.assertEqual(bg.export_store_audit_stats()['grant_count'], 0)
+                self.assertEqual(len(g_conns), 2)
+                self.assertTrue(g_conns[0].closed)
+                self.assertIs(bg._conn, g_conns[1])
+            finally:
+                bg.close()
+
+        # Persistent stale disconnect on tenant_operation_lock() must stop after exactly 2 attempts
+        g_persist: list = []
+        mod_gp = _make_mock_asyncpg(lambda: (g_persist.append(_FailoverConn(fail_next_lock=True)) or g_persist[-1]))
+        with mock.patch.dict(sys.modules, {'asyncpg': mod_gp}):
+            bgp = PostgresAgentStoreBundle(fake_dsn, 'tenant-ct711-gp', connect_timeout=1.0)
+            try:
+                with self.assertRaises(ConnectionDoesNotExistError):
+                    with bgp.tenant_operation_lock():
+                        pass
+                self.assertEqual(len(g_persist), 2)
+                self.assertIsNone(bgp._conn)
+                self.assertFalse(bgp._closed)
+            finally:
+                bgp.close()
+
+        # (h) Mid-lock (depth > 0) disconnect — both is_closed()==True AND half-open query failure —
+        #     must fail-closed without silently reconnecting or losing the advisory lock.
+        h_conns: list = []
+        mod_h = _make_mock_asyncpg(lambda: (h_conns.append(_FailoverConn()) or h_conns[-1]))
+        with mock.patch.dict(sys.modules, {'asyncpg': mod_h}):
+            bh = PostgresAgentStoreBundle(fake_dsn, 'tenant-ct711-h', connect_timeout=1.0)
+            try:
+                with self.assertRaisesRegex(ConnectionError, 'postgres-advisory-lock-connection-lost'):
+                    with bh.tenant_operation_lock():
+                        h_conns[0].closed = True
+                        bh.export_store_audit_stats()
+                self.assertEqual(bh._advisory_lock_depth, 0)
+                self.assertIsNone(bh._conn)
+                self.assertEqual(len(h_conns), 1)
+                # Half-open mid-lock disconnect inside _run_db_op(idempotent_read=True) must NOT retry
+                with self.assertRaises(ConnectionDoesNotExistError):
+                    with bh.tenant_operation_lock():
+                        h_conns[1].fail_next_fetch = True
+                        bh.export_store_audit_stats()
+                self.assertEqual(bh._advisory_lock_depth, 0)
+                self.assertEqual(len(h_conns), 2)
+                # Subsequent request succeeds cleanly
+                with bh.tenant_operation_lock():
+                    self.assertEqual(bh.export_store_audit_stats()['grant_count'], 0)
+            finally:
+                bh.close()
+
+        # (i) Direct read outside lock auto-reconnects once (bounded to 2 attempts); direct write drops dead conn
+        #     and NEVER retries; direct revoke_grant PermissionError MUST NOT tear down healthy connection.
+        i_conns: list = []
+
+        def _i_factory():
+            idx = len(i_conns)
+            c = _FailoverConn(
+                fail_next_read=(idx == 0),
+                fail_next_write=(idx == 1),
+                grant_row={
+                    'tenant_id': 'tenant-ct711-i',
+                    'principal_id': 'owner-p',
+                    'allowed_models_json': '["gpt-4o-mini"]',
+                    'budget_token_limit': 100,
+                    'max_tokens_per_call': 50,
+                    'state': 'active',
+                },
+            )
+            i_conns.append(c)
+            return c
+
+        mod_i = _make_mock_asyncpg(_i_factory)
+        with mock.patch.dict(sys.modules, {'asyncpg': mod_i}):
+            bi = PostgresAgentStoreBundle(fake_dsn, 'tenant-ct711-i', connect_timeout=1.0)
+            try:
+                # Direct read recovers transparently (conn 0 -> conn 1)
+                self.assertIsNotNone(bi.get_grant('g-x'))
+                self.assertEqual(len(i_conns), 2)
+                # PermissionError on direct revoke_grant MUST preserve the healthy connection (conn 1)
+                with self.assertRaisesRegex(PermissionError, 'agent-grant-principal-mismatch'):
+                    bi.revoke_grant(
+                        grant_id='g-x',
+                        caller_tenant_id='tenant-ct711-i',
+                        caller_principal_id='other-p',
+                        allow_tenant_admin_override=False,
+                    )
+                self.assertIs(bi._conn, i_conns[1])
+                self.assertFalse(i_conns[1].closed)
+                # Direct write fails without silent replay and drops conn 1
+                with self.assertRaises(ConnectionDoesNotExistError):
+                    bi.issue_grant(
+                        grant_id='g-no-retry',
+                        tenant_id='tenant-ct711-i',
+                        principal_id='p1',
+                        allowed_models=['gpt-4o-mini'],
+                        budget_token_limit=100,
+                        max_tokens_per_call=50,
+                    )
+                self.assertEqual(len(i_conns), 2)
+                self.assertIsNone(bi._conn)
+                # Next explicit write opens conn 2 and succeeds cleanly
+                bi.issue_grant(
+                    grant_id='g-no-retry',
+                    tenant_id='tenant-ct711-i',
+                    principal_id='p1',
+                    allowed_models=['gpt-4o-mini'],
+                    budget_token_limit=100,
+                    max_tokens_per_call=50,
+                )
+                self.assertEqual(len(i_conns), 3)
+            finally:
+                bi.close()
         store.close()
 
     def test_runtime_env_wiring_fail_closed_and_compose_a3_contract(self) -> None:

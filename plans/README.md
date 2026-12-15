@@ -1,5 +1,8 @@
 # 实施切片计划索引
 
+[CT719 真实 DeepSeek + Docker PostgreSQL A3 会话 + 浏览器工作台 UI 端到端实测与 CT716–CT719 全仓总封板](CT719_LIVE_DEEPSEEK_POSTGRES_A3_UI_E2E_SEAL.md)
+`accepted`（阶段 AP00/受治理 Agent 产品闭环第 4 片收官总封板→补齐方案 A3 PostgreSQL 会话与 BP03R2 擦除实机测试并在本机 Docker `postgres:16-alpine` + `Dockerfile.a3` 实跑 **6/6 OK**，实跑真实 DeepSeek API 2 轮会话调用 CT717 双沙箱 B08 模块（`3,852` tokens）并经 Python/Go `1.26.10` Witness 双语言离线验真与 SQLite 字节级 BP03R2 擦除通过，独立浏览器完成 `GET /ui` 全流程交互与墓碑验真，同步 `docs/DEPLOYMENT_PROTOTYPE.md` §7/§10/§13，全仓双版 5 核心 **19/19** + 全 23 集成 + Go 跨语言 **104/104 OK** + Go Witness **8/8 PASS** + 隔离 A2 **8/8 OK** + 无 `.git` `481` 文件跨版本同摘要总封板，独立终审 **`0/0/0`**，全仓零遗留 P3，非正式 Gate 声明）。
+
 [CT718 零 CDN 内置受治理 Agent & 运维工作台 UI（`GET /ui`）](CT718_ZERO_CDN_GOVERNED_WORKBENCH_UI.md)
 `accepted`（阶段 AP00/受治理 Agent 产品闭环第 3 片→新增纯 stdlib 零外部 CDN、严格 CSP、零本地密钥持久化、fail-closed WebCrypto HMAC 签名且全 DOM `textContent` 防 XSS 的内置工作台 `GET /ui`，覆盖 `/health`、`/ready`、诚实 8 项成熟度披露、RBAC、B08 模块、BP03 Grant/应急吊销、CT716/CT717 多轮会话与 BP03R2 擦除、防篡改审计导出，同步 HTTP/ASGI、OpenAPI 3.1 22 路径与 CI 第 23 套集成测试，双版 21/21 + Node 22 WebCrypto 互操作全绿，独立终审 **`0/0/0`**，全仓零遗留 P3，非正式 Gate 声明）。
 

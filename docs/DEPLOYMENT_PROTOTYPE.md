@@ -137,9 +137,9 @@ PYTHONPATH=src:spec/contract/source_inputs python3 -B -m veronica.cli verify-tar
 ## 7. 持续集成（GitHub Actions）
 
 仓库根 [.github/workflows/veronica-ci.yml](../.github/workflows/veronica-ci.yml) 在每次 `push`（`main`）与 `pull_request` 自动运行 4 个独立任务：
-- `verify`：Python `3.9` 与 `3.13` 双版本矩阵（零 `pip install`，覆盖 `git diff --check`、5 套核心、全部 21 套集成、`verify-lock-baseline` A2/A3 三平台候选锁、`verify-k8s-contracts`、`verify-a3-multi-replica --contracts-only` 与 `verify-reproducible`）。
+- `verify`：Python `3.9` 与 `3.13` 双版本矩阵（零 `pip install`，覆盖 `git diff --check`、5 套核心、全部 23 套集成、`verify-lock-baseline` A2/A3 三平台候选锁、`verify-k8s-contracts`、`verify-a3-multi-replica --contracts-only`、`verify-kernel-freeze-chain` 与 `verify-reproducible`）。
 - `container-stack`：依次执行 `verify-target-env` + 实时 5 容器 `verify-container-stack` + 实时多租户 `verify-multitenant-container` → `build-handoff-packet` 跨报告摘要绑定 → `--verify-file` 防篡改验真。
-- `go-witness`：纯 Go 标准库 `tools/witness_go` 单元测试（7/7）与 Python→Go 跨语言集成验真。
+- `go-witness`：纯 Go 标准库 `tools/witness_go` 单元测试（8/8）与 Python→Go 跨语言集成验真。
 - `a3-container-stack`：自动实跑 `veronica verify-a3-container-stack`（`Dockerfile.a3` + `postgres:16-alpine` 只读双容器 Ed25519 / RBAC / `GET /ready` / `SIGKILL` 恢复）→ Go Witness `verify-a3-container-stack` 离线跨语言验真 → 实跑 `veronica verify-a3-multi-replica`（2 个只读副本并发预算竞态、跨副本应急吊销与 `SIGKILL` 零停机切换）。
 
 ## 8. 受治理 Agent LLM 端点与运维 CLI（CT676–CT680）
@@ -192,7 +192,7 @@ go run . verify-kernel-freeze-chain /path/to/veronica_kernel_freeze_chain.json
 
 - `GET /ready`（零 PII 就绪探针，无需鉴权头）：校验非符号链接数据目录并在启用方案 A3 PostgreSQL 时通过惰性导入 `asyncpg` 实时执行 `SELECT 1` 探活；全部就绪返回 HTTP `200`（`status: "ready"`），存储或 PostgreSQL 不可达时 fail-closed 返回 HTTP `503`（`status: "not_ready"`），严禁泄漏任何 DSN/密码/路径或租户 PII。
 - `GET /metrics?format=prometheus`（或 `GET /metrics` 附带 `Accept: text/plain`）：输出零 PII 的标准 Prometheus `0.0.4` / OpenMetrics 1.0 兼容文本指标（含请求状态码、401/403/500、工单/模块/Agent 轮次计数及诚实 `veronica_formal_gate_passed{gate="..."} 0`），受与 JSON `/metrics` 同等的 HMAC/Ed25519 验签保护。
-- `GET /openapi.json`：返回零 PII 的机器可读 OpenAPI `3.1.0` 契约文档（共 18 条路径，完整列出全部健康、就绪探针、指标、工单、B08 模块、Agent Tool-Calling 与 RBAC 自省端点、鉴权头规范与 `x-veronica-maturity` 诚实成熟度声明）。
+- `GET /openapi.json`：返回零 PII 的机器可读 OpenAPI `3.1.0` 契约文档（共 22 条路径，完整列出全部健康、就绪探针、内置工作台 `/ui`、指标、工单、B08 模块、Agent 多轮会话与 Tool-Calling 及 RBAC 自省端点、鉴权头规范与 `x-veronica-maturity` 诚实成熟度声明）。
 - **Ed25519 三阶段零停机公钥轮换验真**：在隔离 A2 环境（`tools/runtime/.venv/bin/python`）运行 `PYTHONPATH=src:spec/contract/source_inputs tools/runtime/.venv/bin/python -B -m veronica.cli verify-ed25519-rotation --data-dir /tmp/veronica-ed-rot` 即可实机验证 `k1` 基线 → `k1+k2` 重叠与防重放 → `k2` 切流且 `k1` 吊销 `401` 三阶段零停机轮换与 `SIGTERM` 退出码 `[0, 0, 0]`。
 
 ## 11. 方案 A3 多主机存储可移植层（`AgentStorePort` + `PostgresAgentStoreBundle`，CT690–CT691）
@@ -216,3 +216,14 @@ go run . verify-kernel-freeze-chain /path/to/veronica_kernel_freeze_chain.json
   - `auditor`：全局只读（工单/模块/Agent 审计快照与只读列表），禁止任何写入或执行操作。
 - 未配置策略文件时 100% 保持既有租户/主体隔离行为；配置后越权或未登记主体一律 fail-closed 返回 HTTP `403`。
 - 启用 RBAC 后支持 `tenant_admin` 跨主体应急吊销本租户内已委派给 `agent_operator` 的任意 Grant（覆盖 SQLite / PostgreSQL 双存储），并提供只读 `GET /v1/tenants/<tenant_id>/rbac/whoami` 查询当前主体有效权限集合（零跨主体 PII）。
+
+## 13. 受治理 Agent 产品闭环：持久化多轮会话、沙箱 B08 模块与零 CDN 工作台 UI（CT716–CT719）
+
+- **持久化多轮 Agent 会话与 BP03R2 显式擦除（CT716）**：
+  - `GET/POST /v1/tenants/<t>/agent/sessions`、`GET/DELETE /v1/tenants/<t>/agent/sessions/<s>` 与 `POST /v1/tenants/<t>/agent/sessions/<s>/turns` 同时覆盖 SQLite A2（独立第 4 WAL+FULL 库 `bp01_agent_sessions.sqlite`，启用 `PRAGMA secure_delete = ON` 并在擦除后执行 `wal_checkpoint(TRUNCATE)` 字节级物理覆写，保持既有 3 库审计快照与 Go Witness 100% 兼容）与 PostgreSQL A3（`bp01_agent_sessions` / `bp01_agent_session_messages` 表）。
+  - 执行 `DELETE .../agent/sessions/<s>` 后立即擦除全部消息并写入不可变 `tombstone_digest`，后续轮次 fail-closed 返回 HTTP `403`（`agent-session-deleted`）；RBAC 模式下 `auditor` 仅读取零 PII 元数据/墓碑，`tenant_admin` 可执行跨主体应急擦除。
+- **实用沙箱受治理 B08 工具模块集（CT717）**：
+  - [modules/workspace_search_module/](../modules/workspace_search_module/)（`workspace-search-module`，能力 `workspace.readonly_search`）：支持 `list` / `read` / `search`，严格限制于运维显式注入的非符号链接绝对路径环境变量 `VERONICA_WORKSPACE_SEARCH_ROOT` 内，采用 POSIX `dir_fd` + `O_DIRECTORY | O_NOFOLLOW` + `O_NONBLOCK` + `fstat` `S_ISREG` 防止路径穿越、符号链接 TOCTOU 逃逸、FIFO 死锁与敏感文件（`.git`、`.ssh`、`.env*`、`*.pem`、`*.key`、`*secret*` 等）泄漏。
+  - [modules/json_policy_eval_module/](../modules/json_policy_eval_module/)（`json-policy-eval-module`，能力 `policy.json_check`）：零磁盘零网络的纯内存严格 JSON 摘要（`digest`）、必填/禁用键检查（`check_required_keys`）与规范字节级键差集（`diff_keys`），受 32 KiB / 深度 16 / 4096 节点上限保护。
+- **零 CDN 内置受治理工作台 UI（CT718）**：
+  - 启动 `veronica serve-multitenant` 或 `veronica serve-asgi` 后直接访问 `GET /ui`（[workbench_ui.py](../src/veronica/workbench_ui.py)），零外部 CDN、零构建依赖、零 `localStorage`/`sessionStorage`/`cookie` 持久化、全 DOM `textContent` 防 XSS 并强制返回严格 CSP（`default-src 'none'`、`frame-ancestors 'none'`、`X-Content-Type-Options: nosniff`、`Cache-Control: no-store`），在安全上下文（`localhost` / HTTPS）支持纯内存 WebCrypto HMAC-SHA256 签名，一站式操作健康/就绪探针、诚实 r36 成熟度披露、RBAC 权限、B08 模块治理、BP03 Grant 预算与一键吊销、多轮工具会话、BP03R2 一键擦除与防篡改审计导出。

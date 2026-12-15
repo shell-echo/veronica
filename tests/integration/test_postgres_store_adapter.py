@@ -1229,6 +1229,107 @@ class TestPostgresAgentStoreAdapter(unittest.TestCase):
             runner_r2.close()
             runner_other.close()
 
+    @unittest.skipUnless(
+        HAS_ASYNCPG and bool(TEST_PG_DSN),
+        'Requires Apache-2.0 asyncpg and VERONICA_TEST_POSTGRES_DSN',
+    )
+    def test_live_postgres_sessions_cold_reconnect_and_bp03r2_erasure(self) -> None:
+        """CT719: Prove PostgresAgentStoreBundle multi-turn sessions, cold reconnect, BP03R2 erasure, and tombstone."""
+        store1 = PostgresAgentStoreBundle(TEST_PG_DSN, 'tenant-pg-sess')
+        runner1 = GovernedAgentLlmRunner(None, 'tenant-pg-sess', DeterministicStubLlmAdapter(), store=store1)
+        try:
+            runner1.issue_grant(
+                grant_id='g-pg-sess',
+                principal_id='principal-pg-sess',
+                allowed_models=['gpt-4o-mini'],
+                budget_token_limit=300,
+                max_tokens_per_call=60,
+            )
+            created = runner1.create_session(
+                caller_tenant_id='tenant-pg-sess',
+                caller_principal_id='principal-pg-sess',
+                session_id='sess-pg-1',
+                grant_id='g-pg-sess',
+                system_prompt='You are a Postgres-backed Veronica assistant.',
+            )
+            self.assertEqual(created['state'], 'active')
+            t1 = runner1.execute_session_turn(
+                caller_tenant_id='tenant-pg-sess',
+                caller_principal_id='principal-pg-sess',
+                session_id='sess-pg-1',
+                work_order_id='wo-pg-s1',
+                model='gpt-4o-mini',
+                user_message='Hello PG turn 1: PG_SECRET_MARKER_719',
+                max_tokens=30,
+            )
+            self.assertEqual(t1['status'], 'completed')
+            self.assertEqual(t1['message_count'], 2)
+            t2 = runner1.execute_session_turn(
+                caller_tenant_id='tenant-pg-sess',
+                caller_principal_id='principal-pg-sess',
+                session_id='sess-pg-1',
+                work_order_id='wo-pg-s2',
+                model='gpt-4o-mini',
+                user_message='Follow-up PG turn 2',
+                max_tokens=30,
+            )
+            self.assertEqual(t2['status'], 'completed')
+            self.assertEqual(t2['message_count'], 4)
+        finally:
+            runner1.close()
+
+        # Cold reconnect on a brand-new PostgresAgentStoreBundle connection
+        store2 = PostgresAgentStoreBundle(TEST_PG_DSN, 'tenant-pg-sess')
+        runner2 = GovernedAgentLlmRunner(None, 'tenant-pg-sess', DeterministicStubLlmAdapter(), store=store2)
+        try:
+            loaded = runner2.get_session(
+                caller_tenant_id='tenant-pg-sess',
+                caller_principal_id='principal-pg-sess',
+                session_id='sess-pg-1',
+            )
+            self.assertEqual(loaded['state'], 'active')
+            self.assertEqual(loaded['message_count'], 4)
+            self.assertEqual(len(loaded['messages']), 4)
+            self.assertIn('PG_SECRET_MARKER_719', loaded['messages'][0]['content'])
+
+            # BP03R2 explicit erasure
+            erased = runner2.delete_session(
+                caller_tenant_id='tenant-pg-sess',
+                caller_principal_id='principal-pg-sess',
+                session_id='sess-pg-1',
+                reason='ct719-pg-erasure',
+            )
+            self.assertEqual(erased['state'], 'deleted')
+            self.assertEqual(erased['erased_message_count'], 4)
+            self.assertTrue(erased['tombstone_digest'].startswith('sha256:'))
+
+            # Post-delete read returns tombstone with zero messages, and turn execution fails closed
+            after = runner2.get_session(
+                caller_tenant_id='tenant-pg-sess',
+                caller_principal_id='principal-pg-sess',
+                session_id='sess-pg-1',
+            )
+            self.assertEqual(after['state'], 'deleted')
+            self.assertEqual(after['messages'], [])
+            self.assertEqual(after['tombstone_digest'], erased['tombstone_digest'])
+            with self.assertRaisesRegex(PermissionError, '^agent-session-deleted$'):
+                runner2.execute_session_turn(
+                    caller_tenant_id='tenant-pg-sess',
+                    caller_principal_id='principal-pg-sess',
+                    session_id='sess-pg-1',
+                    work_order_id='wo-pg-s3',
+                    model='gpt-4o-mini',
+                    user_message='Should be blocked',
+                    max_tokens=20,
+                )
+
+            # Audit snapshot remains 100% compatible with 3-store verification
+            snap = runner2.export_audit_snapshot(caller_tenant_id='tenant-pg-sess')
+            self.assertEqual(snap['completed_turn_count'], 2)
+            self.assertTrue(verify_agent_audit_snapshot(snap)['verified'])
+        finally:
+            runner2.close()
+
 
 if __name__ == '__main__':
     unittest.main()

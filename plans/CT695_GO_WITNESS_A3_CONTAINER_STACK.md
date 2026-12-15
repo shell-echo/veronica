@@ -1,6 +1,6 @@
 # CT695 零外部依赖 Go `1.26.10` Witness 扩展覆盖方案 A3 双容器防篡改报告（`verify-a3-container-stack`）
 
-- **状态**：`in_progress`
+- **状态**：`accepted`
 - **阶段**：阶段 AP00 / 方向 3 & 方案 A3 跨语言验真（扩展零外部依赖纯 Go 标准库 `tools/witness_go/` 新增第 6 个子命令 `verify-a3-container-stack`，离线 fail-closed 验真 Python 产出的 `veronica-ap00-a3-container-stack-v1` 报告，补齐 Go 单测与双语言跨语言集成测试，并同步运维手册；非正式 Gate 声明）
 - **基线**：`6cbee96b`（`main`，CT694 已合入，全仓零遗留 P3）
 - **分支**：`codex/ct695-go-witness-a3-container-stack`
@@ -47,4 +47,11 @@
 
 ## 偏差与剩余风险
 
-- 待执行与独立审查后如实记录。
+- 无偏离白名单与设计目标；独立只读审查首审发现 1 项 P2 与 2 项 P3（`verifyHonestMaturity` 7 键路径补齐 `len(mat) != 7` 拒绝额外键、补齐 `contracts_only` 正向与 `maturity` 额外键负向 Go 单测、补齐 `docs/DEPLOYMENT_PROTOTYPE.md` 第 9 节示例），均已当场修复并复验，独立终审 **`0/0/0`**（`P1=0, P2=0, P3=0`，全仓零遗留 P3）。
+- 已完成验证：
+  - `git diff --check` 零错误，`tools/witness_go/go.mod` 零 `require`，`pyproject.toml`/`src/veronica/`/`spec/` 零改动。
+  - Go `1.26.10`：`go test -v -count=1 ./...` **6/6 PASS（`0.355s`）**。
+  - 双版 Python（Apple CPython `3.9.6` & `mise` CPython `3.13.16`）：`tests.integration.test_go_witness_cross_language` **2/2 OK**（含 `validate_a3_container_contracts` 跨语言正向验真与篡改拦截）。
+  - 实机端到端：裸宿主机 Apple CPython `3.9.6` 运行 `veronica verify-a3-container-stack` 产出实时 `live_a3_container_stack` 报告，由独立 Go `1.26.10` Witness `verify-a3-container-stack` 离线跨语言验真通过（`verified: true`、`mode: live_a3_container_stack`、`lock_package_count: 14`、`a3_container_stack_digest = sha256:9539b836...`）。
+- 剩余风险：
+  - 本切片为本地跨语言防篡改验真能力扩展，不构成正式 `ContractArtifactGate`、`ApplicationDependencyLockGate`、`PlatformIntegrationGate`、`DeploymentQualificationGate` 或 `ProductionApproval`。

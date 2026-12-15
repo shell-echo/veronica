@@ -1,7 +1,7 @@
 # 实施切片计划索引
 
 [CT695 零外部依赖 Go `1.26.10` Witness 扩展覆盖方案 A3 双容器防篡改报告（`verify-a3-container-stack`）](CT695_GO_WITNESS_A3_CONTAINER_STACK.md)
-`in_progress`（阶段 AP00/方向 3 & 方案 A3→扩展零外部依赖 `tools/witness_go/` 新增第 6 子命令 `verify-a3-container-stack`，离线 fail-closed 跨语言验真 `veronica-ap00-a3-container-stack-v1` 报告并补齐 Go/双版 Python 跨语言测试，非正式 Gate 声明）。
+`accepted`（阶段 AP00/方向 3 & 方案 A3→扩展零外部依赖 `tools/witness_go/` 新增第 6 子命令 `verify-a3-container-stack`，离线 fail-closed 跨语言验真 `veronica-ap00-a3-container-stack-v1` 报告并加固 7 键 `maturity` 拒绝额外键，非正式 Gate 声明）。Go **6/6 PASS** + 双版 Python 跨语言 **2/2 OK** + 实机 `verify-a3-container-stack` 报告经 Go Witness 跨语言离线验真 `verified: true`，独立终审 **`0/0/0`**（全仓零遗留 P3）。
 
 [CT694 方案 A3 只读双容器一键验真 CLI（`veronica verify-a3-container-stack`）与防篡改报告](CT694_VERIFY_A3_CONTAINER_STACK_CLI.md)
 `accepted`（阶段 AP00/方案 A3→新增零宿主机第三方依赖的一键式 `veronica verify-a3-container-stack` CLI 与 `validate_a3_container_contracts`，实机跑通 `Dockerfile.a3` + `postgres:16-alpine` 双容器 Ed25519/`SIGKILL` 恢复与防篡改报告，非正式 Gate 声明）。双版 `test_container_verifier` **4/4 OK** + `--contracts-only` 跨版本同摘要 + 裸宿主机 Apple CPython `3.9.6` 一键实跑 `verify-a3-container-stack` 全绿（`12s`，零残留清理），独立终审 **`0/0/0`**（全仓零遗留 P3）。

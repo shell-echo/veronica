@@ -218,6 +218,32 @@ class TestGoSecondLanguageKernelWitness(unittest.TestCase):
             self.assertTrue(a3_sub_parsed['verified'])
             self.assertTrue(a3_sub_parsed['external_a3_container_attached'])
 
+            # 6. C7 3-blocker closure dossier verified cross-language by Go Witness (positive + tamper negative).
+            from veronica.c7_blocker_verifier import (
+                collect_c7_blocker_closure_dossier,
+                verify_c7_blocker_closure_dossier,
+            )
+
+            c7_dossier = collect_c7_blocker_closure_dossier(REPO_ROOT, handoff_packet=handoff)
+            self.assertTrue(verify_c7_blocker_closure_dossier(c7_dossier)['verified'])
+            c7_path = tmp / 'c7_dossier_good.json'
+            c7_path.write_text(json.dumps(c7_dossier, indent=2, sort_keys=True, ensure_ascii=False), encoding='utf-8')
+            c7_res = subprocess.run([str(bin_path), 'verify-c7-blockers', str(c7_path)], capture_output=True, text=True, check=False)
+            self.assertEqual(c7_res.returncode, 0, msg=c7_res.stderr)
+            c7_parsed = json.loads(c7_res.stdout)
+            self.assertTrue(c7_parsed['verified'])
+            self.assertEqual(c7_parsed['witness_language'], 'go')
+            self.assertEqual(c7_parsed['c7_blocker_dossier_digest'], c7_dossier['c7_blocker_dossier_digest'])
+            self.assertTrue(c7_parsed['external_handoff_attached'])
+
+            c7_bad = copy.deepcopy(c7_dossier)
+            c7_bad['blocker_b1_original_parents']['inventory_sha256'] = forged_sha
+            c7_bad_path = tmp / 'c7_dossier_bad.json'
+            c7_bad_path.write_text(json.dumps(c7_bad, indent=2, sort_keys=True, ensure_ascii=False), encoding='utf-8')
+            c7_bad_res = subprocess.run([str(bin_path), 'verify-c7-blockers', str(c7_bad_path)], capture_output=True, text=True, check=False)
+            self.assertNotEqual(c7_bad_res.returncode, 0)
+            self.assertIn('c7-dossier-digest-tampered', c7_bad_res.stderr)
+
 
 if __name__ == '__main__':
     unittest.main()

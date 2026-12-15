@@ -10,6 +10,7 @@
 //   - verify-gate-submission    (veronica-c7-and-lock-gate-submission-v1)
 //   - verify-handoff-packet     (veronica-handoff-packet-v1)
 //   - verify-a3-container-stack (veronica-ap00-a3-container-stack-v1)
+//   - verify-c7-blockers        (veronica-c7-blocker-closure-dossier-v1)
 //
 // Honesty boundary: local AP00 cross-language witness; does NOT alter formal Gate status.
 package main
@@ -36,6 +37,8 @@ const (
 	formatGateSubmission   = "veronica-c7-and-lock-gate-submission-v1"
 	formatHandoffPacket    = "veronica-handoff-packet-v1"
 	formatA3ContainerStack = "veronica-ap00-a3-container-stack-v1"
+	formatC7BlockerDossier = "veronica-c7-blocker-closure-dossier-v1"
+	targetEnvScopeA2       = "option-a2-readonly-container-linux-arm64-amd64"
 )
 
 var (
@@ -918,9 +921,156 @@ func verifyA3ContainerStackReport(report map[string]any) (map[string]any, error)
 	}, nil
 }
 
+func hasExactKeys(m map[string]any, keys []string) bool {
+	if len(m) != len(keys) {
+		return false
+	}
+	for _, k := range keys {
+		if _, ok := m[k]; !ok {
+			return false
+		}
+	}
+	return true
+}
+
+func verifyC7BlockerClosureDossier(doc map[string]any) (map[string]any, error) {
+	declared, err := requireSHA256(doc, "c7_blocker_dossier_digest")
+	if err != nil {
+		return nil, errors.New("c7-dossier-digest-format")
+	}
+	body := bodyWithoutKey(doc, "c7_blocker_dossier_digest")
+	if !hasExactKeys(body, []string{
+		"format", "decision_sequence", "target_environment_scope",
+		"blueprint_revision", "blueprint_digest", "manifest_digest",
+		"canonical_package_count",
+		"blocker_b1_original_parents",
+		"blocker_b2_r36_49_requirements",
+		"blocker_b3_target_environment",
+		"maturity",
+	}) {
+		return nil, errors.New("c7-dossier-keys")
+	}
+	if fmtVal, err := requireString(body, "format"); err != nil || fmtVal != formatC7BlockerDossier {
+		return nil, errors.New("c7-dossier-format")
+	}
+	decSeq, err := requireString(body, "decision_sequence")
+	if err != nil || decSeq != "G1-A+G2-A" {
+		return nil, errors.New("c7-dossier-decision-sequence")
+	}
+	if scope, err := requireString(body, "target_environment_scope"); err != nil || scope != targetEnvScopeA2 {
+		return nil, errors.New("c7-dossier-target-scope")
+	}
+	if bpRev, err := requireString(body, "blueprint_revision"); err != nil || bpRev == "" {
+		return nil, errors.New("c7-dossier-blueprint")
+	}
+	if _, err := requireSHA256(body, "blueprint_digest"); err != nil {
+		return nil, errors.New("c7-dossier-blueprint_digest")
+	}
+	manDig, err := requireSHA256(body, "manifest_digest")
+	if err != nil {
+		return nil, errors.New("c7-dossier-manifest_digest")
+	}
+	if pkgCount, err := requireExactInt(body, "canonical_package_count"); err != nil || pkgCount != 31 {
+		return nil, errors.New("c7-dossier-pkg-count")
+	}
+
+	b1, ok := body["blocker_b1_original_parents"].(map[string]any)
+	if !ok || !hasExactKeys(b1, []string{
+		"blocker_id", "inventory_sha256", "table_count",
+		"unique_parents_total", "r36_named_parents_total", "unmapped_parents_total",
+		"formal_status", "ready_for_independent_c7_signoff",
+	}) {
+		return nil, errors.New("c7-dossier-b1-invalid")
+	}
+	b1ID, err1 := requireString(b1, "blocker_id")
+	_, err2 := requireSHA256(b1, "inventory_sha256")
+	b1Tables, err3 := requireExactInt(b1, "table_count")
+	b1Orig, err4 := requireExactInt(b1, "unique_parents_total")
+	b1Named, err5 := requireExactInt(b1, "r36_named_parents_total")
+	b1Unmap, err6 := requireExactInt(b1, "unmapped_parents_total")
+	b1Status, err7 := requireString(b1, "formal_status")
+	b1Ready, okB1Ready := b1["ready_for_independent_c7_signoff"].(bool)
+	if err1 != nil || err2 != nil || err3 != nil || err4 != nil || err5 != nil || err6 != nil || err7 != nil ||
+		b1ID != "original_parents_open:8600" ||
+		b1Tables != 13 || b1Orig != 8600 || b1Named != 8600 || b1Unmap != 0 ||
+		b1Status != "open" || !okB1Ready || !b1Ready {
+		return nil, errors.New("c7-dossier-b1-invalid")
+	}
+
+	b2, ok := body["blocker_b2_r36_49_requirements"].(map[string]any)
+	if !ok || !hasExactKeys(b2, []string{
+		"blocker_id", "coverage_map_sha256", "requirement_count",
+		"total_mapped_path_refs", "unique_mapped_test_file_count",
+		"formal_status", "ready_for_independent_c7_signoff",
+	}) {
+		return nil, errors.New("c7-dossier-b2-invalid")
+	}
+	b2ID, err1 := requireString(b2, "blocker_id")
+	_, err2 = requireSHA256(b2, "coverage_map_sha256")
+	b2Count, err3 := requireExactInt(b2, "requirement_count")
+	b2Refs, err4 := requireExactInt(b2, "total_mapped_path_refs")
+	b2Tests, err5 := requireExactInt(b2, "unique_mapped_test_file_count")
+	b2Status, err6 := requireString(b2, "formal_status")
+	b2Ready, okB2Ready := b2["ready_for_independent_c7_signoff"].(bool)
+	if err1 != nil || err2 != nil || err3 != nil || err4 != nil || err5 != nil || err6 != nil ||
+		b2ID != "r36_new_architecture_requirements_unexecuted:49" ||
+		b2Count != 49 || b2Refs <= 0 || b2Tests <= 0 ||
+		b2Status != "not_executed" || !okB2Ready || !b2Ready {
+		return nil, errors.New("c7-dossier-b2-invalid")
+	}
+
+	b3, ok := body["blocker_b3_target_environment"].(map[string]any)
+	if !ok || !hasExactKeys(b3, []string{
+		"blocker_id", "external_handoff_attached", "target_env_evidence_attached",
+		"handoff_packet_digest", "formal_status", "ready_for_independent_c7_signoff",
+	}) {
+		return nil, errors.New("c7-dossier-b3-invalid")
+	}
+	b3ID, err1 := requireString(b3, "blocker_id")
+	extAtt, okExt := b3["external_handoff_attached"].(bool)
+	tEnvAtt, okTEnv := b3["target_env_evidence_attached"].(bool)
+	b3Ready, okB3Ready := b3["ready_for_independent_c7_signoff"].(bool)
+	b3Status, err2 := requireString(b3, "formal_status")
+	if err1 != nil || err2 != nil || !okExt || !okTEnv || !okB3Ready ||
+		b3ID != "target_environment_evidence_missing" || b3Status != "not_executed" {
+		return nil, errors.New("c7-dossier-b3-invalid")
+	}
+	if extAtt {
+		if _, err := requireSHA256(b3, "handoff_packet_digest"); err != nil || b3Ready != tEnvAtt {
+			return nil, errors.New("c7-dossier-b3-handoff-invalid")
+		}
+	} else {
+		if b3["handoff_packet_digest"] != nil || tEnvAtt || b3Ready {
+			return nil, errors.New("c7-dossier-b3-handoff-invalid")
+		}
+	}
+
+	if err := verifyHonestMaturity(body, true); err != nil {
+		return nil, err
+	}
+	recomputed, err := canonicalDigest(body)
+	if err != nil {
+		return nil, err
+	}
+	if recomputed != declared {
+		return nil, errors.New("c7-dossier-digest-tampered")
+	}
+	return map[string]any{
+		"verified":                             true,
+		"witness_language":                     "go",
+		"format":                               formatC7BlockerDossier,
+		"decision_sequence":                    decSeq,
+		"c7_blocker_dossier_digest":            declared,
+		"manifest_digest":                      manDig,
+		"external_handoff_attached":            extAtt,
+		"target_env_evidence_attached":         tEnvAtt,
+		"all_three_blockers_ready_for_signoff": b1Ready && b2Ready && b3Ready,
+	}, nil
+}
+
 func runCLI(args []string, stdout, stderr io.Writer) int {
 	if len(args) != 2 {
-		fmt.Fprintln(stderr, "usage: veronica-witness-go <verify-agent-audit|verify-module-audit|verify-workorder-audit|verify-gate-submission|verify-handoff-packet|verify-a3-container-stack> <file>")
+		fmt.Fprintln(stderr, "usage: veronica-witness-go <verify-agent-audit|verify-module-audit|verify-workorder-audit|verify-gate-submission|verify-handoff-packet|verify-a3-container-stack|verify-c7-blockers> <file>")
 		return 2
 	}
 	cmd, path := args[0], args[1]
@@ -943,6 +1093,8 @@ func runCLI(args []string, stdout, stderr io.Writer) int {
 		res, err = verifyHandoffPacket(obj)
 	case "verify-a3-container-stack":
 		res, err = verifyA3ContainerStackReport(obj)
+	case "verify-c7-blockers":
+		res, err = verifyC7BlockerClosureDossier(obj)
 	default:
 		fmt.Fprintf(stderr, "unknown-command:%s\n", cmd)
 		return 2

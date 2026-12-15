@@ -497,3 +497,134 @@ func TestVerifyA3ContainerStackPositiveAndNegative(t *testing.T) {
 		t.Fatalf("expected A3 checklist violation, got: %v", err)
 	}
 }
+
+func TestVerifyC7BlockerClosureDossierPositiveAndNegative(t *testing.T) {
+	sha := "sha256:" + strings.Repeat("b", 64)
+	makeDossierBody := func(attached bool) map[string]any {
+		var hpDig any = nil
+		if attached {
+			hpDig = sha
+		}
+		return map[string]any{
+			"format":                   formatC7BlockerDossier,
+			"decision_sequence":        "G1-A+G2-A",
+			"target_environment_scope": targetEnvScopeA2,
+			"blueprint_revision":       "veronica-blueprint-kernel-v1-revision-0036",
+			"blueprint_digest":         sha,
+			"manifest_digest":          sha,
+			"canonical_package_count":  json.Number("31"),
+			"blocker_b1_original_parents": map[string]any{
+				"blocker_id":                       "original_parents_open:8600",
+				"inventory_sha256":                 sha,
+				"table_count":                      json.Number("13"),
+				"unique_parents_total":             json.Number("8600"),
+				"r36_named_parents_total":          json.Number("8600"),
+				"unmapped_parents_total":           json.Number("0"),
+				"formal_status":                    "open",
+				"ready_for_independent_c7_signoff": true,
+			},
+			"blocker_b2_r36_49_requirements": map[string]any{
+				"blocker_id":                       "r36_new_architecture_requirements_unexecuted:49",
+				"coverage_map_sha256":              sha,
+				"requirement_count":                json.Number("49"),
+				"total_mapped_path_refs":           json.Number("97"),
+				"unique_mapped_test_file_count":    json.Number("48"),
+				"formal_status":                    "not_executed",
+				"ready_for_independent_c7_signoff": true,
+			},
+			"blocker_b3_target_environment": map[string]any{
+				"blocker_id":                       "target_environment_evidence_missing",
+				"external_handoff_attached":        attached,
+				"target_env_evidence_attached":     attached,
+				"handoff_packet_digest":            hpDig,
+				"formal_status":                    "not_executed",
+				"ready_for_independent_c7_signoff": attached,
+			},
+			"maturity": map[string]any{
+				"formal_contract_gate_passed":        false,
+				"contract_issued":                    false,
+				"application_dependency_lock_passed": false,
+				"platform_integration_gate_passed":   false,
+				"deployment_qualified":               false,
+				"production_approved":                false,
+				"original_parents_open":              json.Number("8600"),
+				"r36_49_formal_status":               "not_executed",
+			},
+		}
+	}
+	seal := func(body map[string]any) map[string]any {
+		d, err := canonicalDigest(body)
+		if err != nil {
+			t.Fatalf("digest failed: %v", err)
+		}
+		out := map[string]any{"c7_blocker_dossier_digest": d}
+		for k, v := range body {
+			out[k] = v
+		}
+		return out
+	}
+
+	// Positive with attached target-env handoff
+	resAtt, err := verifyC7BlockerClosureDossier(seal(makeDossierBody(true)))
+	if err != nil || resAtt["verified"] != true || resAtt["all_three_blockers_ready_for_signoff"] != true {
+		t.Fatalf("expected attached dossier verified, got res=%v err=%v", resAtt, err)
+	}
+	// Positive without attached handoff
+	resDet, err := verifyC7BlockerClosureDossier(seal(makeDossierBody(false)))
+	if err != nil || resDet["verified"] != true || resDet["all_three_blockers_ready_for_signoff"] != false {
+		t.Fatalf("expected detached dossier verified, got res=%v err=%v", resDet, err)
+	}
+	// Negative: B1 unmapped parents > 0
+	badB1 := makeDossierBody(true)
+	badB1["blocker_b1_original_parents"].(map[string]any)["unmapped_parents_total"] = json.Number("1")
+	if _, err := verifyC7BlockerClosureDossier(seal(badB1)); err == nil || !strings.Contains(err.Error(), "c7-dossier-b1-invalid") {
+		t.Fatalf("expected b1 rejection, got: %v", err)
+	}
+	// Negative: B2 requirement_count != 49
+	badB2 := makeDossierBody(true)
+	badB2["blocker_b2_r36_49_requirements"].(map[string]any)["requirement_count"] = json.Number("48")
+	if _, err := verifyC7BlockerClosureDossier(seal(badB2)); err == nil || !strings.Contains(err.Error(), "c7-dossier-b2-invalid") {
+		t.Fatalf("expected b2 rejection, got: %v", err)
+	}
+	// Negative: B3 claims ready when target_env_evidence_attached is false
+	badB3 := makeDossierBody(true)
+	badB3["blocker_b3_target_environment"].(map[string]any)["target_env_evidence_attached"] = false
+	if _, err := verifyC7BlockerClosureDossier(seal(badB3)); err == nil || !strings.Contains(err.Error(), "c7-dossier-b3-handoff-invalid") {
+		t.Fatalf("expected b3 mismatch rejection, got: %v", err)
+	}
+	// Negative: detached B3 has non-nil handoff_packet_digest
+	badB3Det := makeDossierBody(false)
+	badB3Det["blocker_b3_target_environment"].(map[string]any)["handoff_packet_digest"] = sha
+	if _, err := verifyC7BlockerClosureDossier(seal(badB3Det)); err == nil || !strings.Contains(err.Error(), "c7-dossier-b3-handoff-invalid") {
+		t.Fatalf("expected detached b3 digest rejection, got: %v", err)
+	}
+	// Negative: extra injected key inside maturity
+	badMat := makeDossierBody(true)
+	badMat["maturity"].(map[string]any)["extra_flag"] = false
+	if _, err := verifyC7BlockerClosureDossier(seal(badMat)); err == nil || !strings.Contains(err.Error(), "maturity-extra-keys-rejected") {
+		t.Fatalf("expected extra maturity key rejection, got: %v", err)
+	}
+	// Negative: overclaimed maturity flag (formal_contract_gate_passed = true)
+	badMatFlag := makeDossierBody(true)
+	badMatFlag["maturity"].(map[string]any)["formal_contract_gate_passed"] = true
+	if _, err := verifyC7BlockerClosureDossier(seal(badMatFlag)); err == nil || !strings.Contains(err.Error(), "maturity-flag-not-false:formal_contract_gate_passed") {
+		t.Fatalf("expected dishonest maturity flag rejection, got: %v", err)
+	}
+	// Negative: missing top-level key and unexpected extra key in B1 (exercises hasExactKeys false branches)
+	badMissingTop := makeDossierBody(true)
+	delete(badMissingTop, "decision_sequence")
+	if _, err := verifyC7BlockerClosureDossier(seal(badMissingTop)); err == nil || !strings.Contains(err.Error(), "c7-dossier-keys") {
+		t.Fatalf("expected missing top-level key rejection, got: %v", err)
+	}
+	badExtraB1 := makeDossierBody(true)
+	badExtraB1["blocker_b1_original_parents"].(map[string]any)["unexpected_key"] = true
+	if _, err := verifyC7BlockerClosureDossier(seal(badExtraB1)); err == nil || !strings.Contains(err.Error(), "c7-dossier-b1-invalid") {
+		t.Fatalf("expected extra B1 key rejection, got: %v", err)
+	}
+	// Negative: tampered digest
+	tampered := seal(makeDossierBody(true))
+	tampered["c7_blocker_dossier_digest"] = "sha256:" + strings.Repeat("0", 64)
+	if _, err := verifyC7BlockerClosureDossier(tampered); err == nil || !strings.Contains(err.Error(), "c7-dossier-digest-tampered") {
+		t.Fatalf("expected tamper rejection, got: %v", err)
+	}
+}

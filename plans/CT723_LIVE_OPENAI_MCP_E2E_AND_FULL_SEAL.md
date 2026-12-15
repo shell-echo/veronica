@@ -28,7 +28,7 @@
 
 ## 4. 状态 / 阶段
 
-- 当前状态：`in_progress`
+- 当前状态：`accepted`
 - 所属阶段：AP00 / 开放生态受治理网关（CT720–CT723 第 4 片收官总封板，非正式 Gate 声明）
 
 ## 5. 验证计划
@@ -47,6 +47,6 @@
 - **3 项端到端实测与全仓总封板记录**：
   1. **真实 DeepSeek 经 Veronica OpenAI 兼容代理网关 + 硬预算熔断实测**：通过 `veronica demo-workbench`（`--budget 40 --max-tokens 30 --models deepseek-chat`）挂载真实 `https://api.deepseek.com`（由 `OpenAICompatibleHttpAdapter` 拼接 `/chat/completions`），第 1 轮经 `POST /v1/tenants/tenant-ct723/openai/v1/chat/completions`（`Authorization: Bearer grant-ct723-live`）返回 `200`（`VERONICA_OK`，`19` tokens，剩余 `21`）；第 2 轮请求 `max_tokens=30` 触发 BP03 硬预算熔断返回 `403 {'error': 'agent-budget-exceeded'}`；导出 `agent_audit.json`（`sha256:d2098add...`，1 轮完成、`19` tokens）经 Python `3.13.16` 与零外部依赖 Go `1.26.10` Witness 离线验真全部 `verified: true`。
   2. **真实 MCP（HTTP + stdio 双传输）调用沙箱 B08 模块与吊销即刻阻断实测**：在 `POST /v1/tenants/tenant-ct723/mcp` 完成 `initialize`（`2025-03-26`）→ `notifications/initialized`（`202`）→ `tools/list`（3 个活跃 B08 模块）→ `tools/call` 命中安全沙箱并拦截 `.env`（`isError: True`，`workspace-search-sensitive-path-blocked`）及计算 `json_policy_eval_module` 规范摘要（`sha256:c8e85468...`）；吊销 `workspace_search_module` 后 HTTP `tools/list` 即刻隐藏且 `tools/call` 返回 JSON-RPC `-32003 formal-admission-revoked`，`veronica serve-mcp` stdio 冷启复验同样强制阻断 `-32003`；导出 `module_audit.json`（`sha256:20354af3...`，4 模块）经 Go `1.26.10` Witness 离线验真 `verified: true`；`demo-workbench` 收到 `SIGTERM` 优雅退出码 `0`。
-  3. **CT720–CT723 全仓双版总封板**：双版 Python（Apple `3.9.6` & `mise` `3.13.16`，`-B -W default`）全 5 套核心 **19/19 OK** + 全 25 套集成与 Go 跨语言 **108/108 OK**（含 7 项按条件跳过的外部 PG/A2 专测）；Go `1.26.10` Witness **8/8 PASS**；隔离 A2 `uvicorn` + Ed25519 + Workbench + OpenAI Gateway + MCP **12/12 OK**；无 `.git` `verify-reproducible` 跨版本逐字节一致（`source_tree_digest = sha256:a86daeb2...`，`483` 文件）；`verify-kernel-freeze-chain` 跨版本输出 SHA-256 一致（`214e8c29...`）；全仓扫描零密钥泄漏、`git diff --check` 零告警。
+  3. **CT720–CT723 全仓双版总封板**：双版 Python（Apple `3.9.6` & `mise` `3.13.16`，`-B -W default`）全 5 套核心 **19/19 OK** + 全 25 套集成与 Go 跨语言 **108/108 OK**（含 7 项按条件跳过的外部 PG/A2 专测）；Go `1.26.10` Witness **8/8 PASS**；隔离 A2 `uvicorn` + Ed25519 + Workbench + OpenAI Gateway + MCP **12/12 OK**；无 `.git` `verify-reproducible` 跨版本逐字节一致（`source_tree_digest = sha256:a86daeb2...`，`483` 文件）；`verify-kernel-freeze-chain` 跨版本输出 SHA-256 一致（`214e8c29...`）；全仓扫描零密钥泄漏、`git diff --check` 零告警；独立只读审查首审即 **`P1=0, P2=0, P3=0`**。
 - **剩余风险**：
   - 8 项 subject 诚实成熟度标志严格保持未变更；正式生产发布仍需目标环境正式 Gate 验收与授权负责人生产批准。

@@ -1,5 +1,8 @@
 # C2/C3当前收口路径
 
+[CT701 `veronica verify-a3-container-stack` 实机双容器接入只读 RBAC 职责分离全链验真](../CT701_A3_CONTAINER_STACK_LIVE_RBAC_VERIFY.md)
+`accepted`（阶段 AP00/方案 A3 & RBAC→升级 `verify_a3_container_stack()` 自动挂载只读 `rbac_policy.json`（`--rbac-policy-file /etc/veronica/rbac_policy.json`），在真实 `Dockerfile.a3` + `postgres:16-alpine` 只读双容器内闭环实证 `tenant_admin` 委派 Grant、`agent_operator` `/rbac/whoami` 与 `/agent/turns`、`auditor` 只读 `/agent/audit` 与写阻断 `403`、`tenant_admin` 应急吊销与 `SIGKILL` 空目录冷启摘要一致，保持 `veronica-ap00-a3-container-stack-v1` 100% 兼容 Go Witness，非正式 Gate 声明）。在已合入 `main`（`1bded129`）的 CT700 基础上，双版 **4/4 OK** + 裸宿主机 Apple CPython `3.9.6` 一键实跑 `13s` 全绿（`a3_container_stack_digest = sha256:c8d2bf4a...`）+ 独立 Go `1.26.10` Witness 离线验真 `verified: true`，独立首审 **`0/0/0`**（全仓零遗留 P3）。
+
 [CT700（700 号里程碑封板）：RBAC 委派 Grant 应急吊销闭环、`GET /v1/tenants/<t>/rbac/whoami` 与全 21 套集成双版全量回归](../CT700_RBAC_EMERGENCY_REVOKE_WHOAMI_AND_MILESTONE_SEAL.md)
 `accepted`（阶段 AP00/700 号里程碑→在 SQLite/PostgreSQL 双存储与 `GovernedAgentLlmRunner` 新增默认 `False` 的 `allow_tenant_admin_override`（始终强校验 `tenant_id` 一致禁止跨租户吊销，仅启用 RBAC 且通过 `agent:grant:write` 时允许 `tenant_admin` 应急吊销本租户委派 Grant），在 `RbacPolicyPort`/HTTP/ASGI/OpenAPI 3.1（17 路径）新增只读 `GET /v1/tenants/<t>/rbac/whoami` 并同步 `docs/DEPLOYMENT_PROTOTYPE.md` 第 12 节，非正式 Gate 声明）。在已合入 `main`（`3f5cfe09`）的 CT699 基础上完成 700 号里程碑全量封板回归：本机 Docker `postgres:16-alpine` **4/4 OK（`0.727s`）**、双版 Python `3.9.6` & `3.13.16` 5 套核心 **19/19 OK** + 全 21 套集成 **88/88 OK** + A2/A3 双锁与 `verify-reproducible`（`475` 文件）跨版本同摘要 + 隔离 A2 **7/7 OK** + Go `1.26.10` Witness **6/6 PASS + 2/2 OK**，独立首审 **`0/0/0`**（全仓零遗留 P3）。
 

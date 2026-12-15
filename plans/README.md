@@ -1,5 +1,8 @@
 # 实施切片计划索引
 
+[CT701 `veronica verify-a3-container-stack` 实机双容器接入只读 RBAC 职责分离全链验真](CT701_A3_CONTAINER_STACK_LIVE_RBAC_VERIFY.md)
+`accepted`（阶段 AP00/方案 A3 & RBAC→在 `verify_a3_container_stack()` 挂载只读 `rbac_policy.json` 并在真实 `Dockerfile.a3` + `postgres:16-alpine` 双容器内闭环验真委派 Grant、`/rbac/whoami`、`auditor 403`、应急吊销与 `SIGKILL` 恢复 + Go Witness 验真，非正式 Gate 声明）。双版 **4/4 OK** + 裸宿主机实跑 `13s` 全绿 + Go `1.26.10` Witness 离线验真 `verified: true`，独立首审 **`0/0/0`**（全仓零遗留 P3）。
+
 [CT700（700 号里程碑封板）：RBAC 委派 Grant 应急吊销闭环、`GET /v1/tenants/<t>/rbac/whoami` 与全 21 套集成双版全量回归](CT700_RBAC_EMERGENCY_REVOKE_WHOAMI_AND_MILESTONE_SEAL.md)
 `accepted`（阶段 AP00/700 号里程碑→完善 `tenant_admin` 跨主体应急吊销 SQLite/PostgreSQL 双存储闭环、新增只读 `GET /v1/tenants/<t>/rbac/whoami`（OpenAPI 3.1 第 17 路径）并执行全 5 套核心 + 全 21 套集成双版全量回归 + Go Witness + 真实 Docker Postgres 16 封板，非正式 Gate 声明）。双版核心 **19/19** + 全 21 套集成 **88/88** + A2/A3 双锁与 `verify-reproducible`（`475` 文件）跨版本同摘要 + 隔离 A2 **7/7** + Go Witness **6/6 + 2/2** + 本机 Docker `postgres:16-alpine` **4/4 OK（`0.727s`）**，独立首审 **`0/0/0`**（全仓零遗留 P3）。
 

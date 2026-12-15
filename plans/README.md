@@ -1,7 +1,7 @@
 # 实施切片计划索引
 
 [CT736 r36 8-Gate 纯 CLI 签发手册升级、文档同步与 CT734–CT736 全仓总封板](CT736_PURE_CLI_SIGNOFF_DOCS_AND_FINAL_SEAL.md)
-`in_progress`（阶段 AP00/r36 外部 8-Gate 纯 CLI 签发仪式第 3 片收官总封板→升级 `R36_8GATE_KERNEL_FREEZE_SIGNOFF_PACKET.md` §4.3 为零 Python 胶水纯 CLI 签发/验签流并新增 §4.4 一键沙箱演练，同步 `docs/DEPLOYMENT_PROTOTYPE.md` §15 并执行 CT734–CT736 双版 Python + 隔离 A2 + Go `1.26.10` Witness 全仓总封板，非正式 Gate 签发声明）。
+`accepted`（阶段 AP00/r36 外部 8-Gate 纯 CLI 签发仪式第 3 片收官总封板→升级 `R36_8GATE_KERNEL_FREEZE_SIGNOFF_PACKET.md` §4.3 为零 Python 胶水纯 CLI 签发/验签流并新增 §4.4 一键沙箱演练（11/11 规范摘要吻合、17/17 链接有效），同步 `docs/DEPLOYMENT_PROTOTYPE.md` §15（22/22 链接有效），修复封板捕获的 `cli.py` 局部导入遮蔽（AST 扫描零遮蔽），完成双版 5 核心 **19/19** + 全 28 集成与 Go 跨语言 **120/120 OK** + 隔离 A2 默认 `PATH` **20/20 OK** + Go `1.26.10` Witness **11/11 PASS** + 6 项 CLI（含无 `.git` `486` 文件）跨版本同摘要总封板，独立首审 **`0/0/0`**，全仓零遗留 P3，非正式 Gate 签发声明）。
 
 [CT735 r36 8-Gate 外部纯 CLI 签发全链路隔离沙箱演练命令（`veronica rehearse-8gate-signoff`）](CT735_8GATE_SIGNOFF_REHEARSAL_CLI.md)
 `accepted`（阶段 AP00/r36 外部 8-Gate 纯 CLI 签发仪式第 2 片→新增 `rehearse_8gate_signoff`、`verify_8gate_signoff_rehearsal_report` 与 `veronica rehearse-8gate-signoff` CLI，以 9 组临时 `0o600` CSPRNG 密钥端到端演练纯 CLI 签发、SoD、篡改/伪造公钥环双负测与 Go Witness `crypto/ed25519` 双语言验签（强制 `rehearsal_only: true`、零私钥泄漏、兼容 `mise` shim 与相对路径 `--go-bin`），裸双版 + 隔离 A2 默认 `PATH` **8/8 OK** 零警告，独立终审 **`0/0/0`**，全仓零遗留 P3，非正式 Gate 签发声明）。

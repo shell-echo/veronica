@@ -40,7 +40,13 @@ _EXPORT_MAP = {
     'SignatureVerifierPort': 'veronica.adapters.signature_boundary',
     'AgentStorePort': 'veronica.adapters.store_boundary',
     'PostgresAgentStoreBundle': 'veronica.adapters.postgres_store_boundary',
+    'RBAC_POLICY_ENV_VAR': 'veronica.adapters.rbac_boundary',
+    'RBAC_POLICY_FORMAT': 'veronica.adapters.rbac_boundary',
+    'RBAC_ROLES': 'veronica.adapters.rbac_boundary',
+    'RbacPolicyPort': 'veronica.adapters.rbac_boundary',
     'SqliteAgentStoreBundle': 'veronica.adapters.store_boundary',
+    'StaticTenantRbacPolicy': 'veronica.adapters.rbac_boundary',
+    'load_rbac_policy_file': 'veronica.adapters.rbac_boundary',
 }
 
 __all__ = tuple(sorted(_EXPORT_MAP))

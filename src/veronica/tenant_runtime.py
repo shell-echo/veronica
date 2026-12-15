@@ -50,6 +50,11 @@ from veronica.adapters.postgres_store_boundary import (
     PostgresAgentStoreBundle,
     _validate_postgres_dsn,
 )
+from veronica.adapters.rbac_boundary import (
+    RBAC_POLICY_ENV_VAR,
+    RbacPolicyPort,
+    load_rbac_policy_file,
+)
 from veronica.first_loop_runtime import FirstLoopPlatformRuntime
 from veronica.governed_agent_runner import GovernedAgentLlmRunner
 from veronica.http_server import MAX_BODY_BYTES, _VeronicaThreadingHTTPServer
@@ -176,6 +181,7 @@ class MultiTenantPlatformRuntime:
         modules_root: Optional[Path] = None,
         llm_provider: Optional[LlmProviderPort] = None,
         agent_postgres_dsn: Optional[str] = None,
+        rbac_policy: Optional[RbacPolicyPort] = None,
     ) -> None:
         self.data_dir = Path(data_dir).resolve()
         self.data_dir.mkdir(parents=True, exist_ok=True)
@@ -196,6 +202,13 @@ class MultiTenantPlatformRuntime:
         else:
             env_pg_dsn = os.environ.get(AGENT_POSTGRES_DSN_ENV_VAR, '').strip()
             self._agent_postgres_dsn = _validate_postgres_dsn(env_pg_dsn) if env_pg_dsn else None
+        if rbac_policy is not None:
+            if not isinstance(rbac_policy, RbacPolicyPort):
+                raise ValueError('multitenant-invalid-rbac-policy')
+            self._rbac_policy: Optional[RbacPolicyPort] = rbac_policy
+        else:
+            env_rbac_path = os.environ.get(RBAC_POLICY_ENV_VAR, '').strip()
+            self._rbac_policy = load_rbac_policy_file(Path(env_rbac_path)) if env_rbac_path else None
         self._registry_lock = threading.Lock()
         self._runtimes: Dict[Tuple[str, str], FirstLoopPlatformRuntime] = {}
         self._owners: Dict[Tuple[str, str], str] = {}
@@ -312,7 +325,27 @@ class MultiTenantPlatformRuntime:
             'maturity': _honest_maturity(),
         }
 
+    def _authorize(
+        self,
+        caller_tenant_id: str,
+        caller_principal_id: str,
+        target_tenant_id: str,
+        permission: str,
+    ) -> None:
+        c_tenant = _validate_identifier(caller_tenant_id, 'caller_tenant_id')
+        c_principal = _validate_identifier(caller_principal_id, 'caller_principal_id')
+        t_tenant = _validate_identifier(target_tenant_id, 'tenant_id')
+        if c_tenant != t_tenant:
+            raise PermissionError('cross-tenant-access-denied')
+        if self._rbac_policy is not None:
+            self._rbac_policy.authorize(
+                tenant_id=t_tenant,
+                principal_id=c_principal,
+                permission=permission,
+            )
+
     def list_work_orders(self, caller_tenant_id: str, caller_principal_id: str, target_tenant_id: str) -> dict:
+        self._authorize(caller_tenant_id, caller_principal_id, target_tenant_id, 'workorder:read')
         c_tenant = _validate_identifier(caller_tenant_id, 'caller_tenant_id')
         c_principal = _validate_identifier(caller_principal_id, 'caller_principal_id')
         t_tenant = _validate_identifier(target_tenant_id, 'tenant_id')
@@ -337,6 +370,7 @@ class MultiTenantPlatformRuntime:
         target_tenant_id: str,
         work_order_id: str,
     ) -> dict:
+        self._authorize(caller_tenant_id, caller_principal_id, target_tenant_id, 'workorder:write')
         rt = self._get_or_create_runtime(
             caller_tenant_id, caller_principal_id, target_tenant_id, work_order_id, create=True,
         )
@@ -366,6 +400,7 @@ class MultiTenantPlatformRuntime:
     ) -> dict:
         if step not in ALLOWED_LIFECYCLE_STEPS:
             raise ValueError(f'invalid-lifecycle-step:{step}')
+        self._authorize(caller_tenant_id, caller_principal_id, target_tenant_id, 'workorder:write')
         rt = self._get_or_create_runtime(
             caller_tenant_id,
             caller_principal_id,
@@ -402,6 +437,7 @@ class MultiTenantPlatformRuntime:
         target_tenant_id: str,
         work_order_id: str,
     ) -> dict:
+        self._authorize(caller_tenant_id, caller_principal_id, target_tenant_id, 'workorder:read')
         rt = self._get_or_create_runtime(
             caller_tenant_id, caller_principal_id, target_tenant_id, work_order_id, create=False,
         )
@@ -420,6 +456,7 @@ class MultiTenantPlatformRuntime:
         target_tenant_id: str,
         work_order_id: str,
     ) -> dict:
+        self._authorize(caller_tenant_id, caller_principal_id, target_tenant_id, 'workorder:audit')
         rt = self._get_or_create_runtime(
             caller_tenant_id, caller_principal_id, target_tenant_id, work_order_id, create=False,
         )
@@ -527,6 +564,7 @@ class MultiTenantPlatformRuntime:
         target_tenant_id: str,
         module_dir_name: str,
     ) -> dict:
+        self._authorize(caller_tenant_id, caller_principal_id, target_tenant_id, 'module:manage')
         mod_name = _validate_identifier(module_dir_name, 'module_id')
         host, op_lock = self._get_or_create_module_host(caller_tenant_id, caller_principal_id, target_tenant_id)
         self._ensure_module_exists(mod_name)
@@ -548,6 +586,7 @@ class MultiTenantPlatformRuntime:
         module_dir_name: str,
         payload: dict,
     ) -> dict:
+        self._authorize(caller_tenant_id, caller_principal_id, target_tenant_id, 'module:invoke')
         mod_name = _validate_identifier(module_dir_name, 'module_id')
         host, op_lock = self._get_or_create_module_host(caller_tenant_id, caller_principal_id, target_tenant_id)
         self._ensure_module_exists(mod_name)
@@ -568,6 +607,7 @@ class MultiTenantPlatformRuntime:
         target_tenant_id: str,
         module_dir_name: str,
     ) -> dict:
+        self._authorize(caller_tenant_id, caller_principal_id, target_tenant_id, 'module:manage')
         mod_name = _validate_identifier(module_dir_name, 'module_id')
         host, op_lock = self._get_or_create_module_host(caller_tenant_id, caller_principal_id, target_tenant_id)
         self._ensure_module_exists(mod_name)
@@ -588,6 +628,7 @@ class MultiTenantPlatformRuntime:
         target_tenant_id: str,
         module_dir_name: str,
     ) -> dict:
+        self._authorize(caller_tenant_id, caller_principal_id, target_tenant_id, 'module:manage')
         mod_name = _validate_identifier(module_dir_name, 'module_id')
         host, op_lock = self._get_or_create_module_host(caller_tenant_id, caller_principal_id, target_tenant_id)
         self._ensure_module_exists(mod_name)
@@ -607,6 +648,7 @@ class MultiTenantPlatformRuntime:
         caller_principal_id: str,
         target_tenant_id: str,
     ) -> dict:
+        self._authorize(caller_tenant_id, caller_principal_id, target_tenant_id, 'module:read')
         host, op_lock = self._get_or_create_module_host(caller_tenant_id, caller_principal_id, target_tenant_id)
         with op_lock:
             now = self._module_now(target_tenant_id, advance=False)
@@ -624,6 +666,7 @@ class MultiTenantPlatformRuntime:
         caller_principal_id: str,
         target_tenant_id: str,
     ) -> dict:
+        self._authorize(caller_tenant_id, caller_principal_id, target_tenant_id, 'module:audit')
         host, op_lock = self._get_or_create_module_host(caller_tenant_id, caller_principal_id, target_tenant_id)
         with op_lock:
             db_path = host.db_path
@@ -689,13 +732,19 @@ class MultiTenantPlatformRuntime:
         target_tenant_id: str,
         payload: dict,
     ) -> dict:
+        self._authorize(caller_tenant_id, caller_principal_id, target_tenant_id, 'agent:grant:write')
         if not isinstance(payload, dict):
             raise ValueError('agent-grant-payload-must-be-object')
         runner = self._get_or_create_agent_runner(caller_tenant_id, caller_principal_id, target_tenant_id)
         max_per_call = payload.get('max_tokens_per_call', 256)
+        grant_principal = (
+            payload.get('principal_id')
+            if (self._rbac_policy is not None and payload.get('principal_id') is not None)
+            else caller_principal_id
+        )
         res = runner.issue_grant(
             grant_id=payload.get('grant_id'),  # type: ignore[arg-type]
-            principal_id=caller_principal_id,
+            principal_id=grant_principal,  # type: ignore[arg-type]
             allowed_models=payload.get('allowed_models'),  # type: ignore[arg-type]
             budget_token_limit=payload.get('budget_token_limit'),  # type: ignore[arg-type]
             max_tokens_per_call=max_per_call,
@@ -709,6 +758,7 @@ class MultiTenantPlatformRuntime:
         target_tenant_id: str,
         grant_id: str,
     ) -> dict:
+        self._authorize(caller_tenant_id, caller_principal_id, target_tenant_id, 'agent:grant:write')
         runner = self._get_or_create_agent_runner(caller_tenant_id, caller_principal_id, target_tenant_id)
         res = runner.revoke_grant(
             grant_id=grant_id,
@@ -723,6 +773,7 @@ class MultiTenantPlatformRuntime:
         caller_principal_id: str,
         target_tenant_id: str,
     ) -> dict:
+        self._authorize(caller_tenant_id, caller_principal_id, target_tenant_id, 'agent:grant:read')
         runner = self._get_or_create_agent_runner(caller_tenant_id, caller_principal_id, target_tenant_id)
         res = runner.list_grants(
             caller_tenant_id=caller_tenant_id,
@@ -737,6 +788,7 @@ class MultiTenantPlatformRuntime:
         target_tenant_id: str,
         payload: dict,
     ) -> dict:
+        self._authorize(caller_tenant_id, caller_principal_id, target_tenant_id, 'agent:turn:execute')
         if not isinstance(payload, dict):
             raise ValueError('agent-turn-payload-must-be-object')
         runner = self._get_or_create_agent_runner(caller_tenant_id, caller_principal_id, target_tenant_id)
@@ -774,6 +826,7 @@ class MultiTenantPlatformRuntime:
         target_tenant_id: str,
         payload: dict,
     ) -> dict:
+        self._authorize(caller_tenant_id, caller_principal_id, target_tenant_id, 'agent:turn:execute')
         if not isinstance(payload, dict):
             raise ValueError('agent-tool-turn-payload-must-be-object')
         runner = self._get_or_create_agent_runner(caller_tenant_id, caller_principal_id, target_tenant_id)
@@ -843,6 +896,7 @@ class MultiTenantPlatformRuntime:
         caller_principal_id: str,
         target_tenant_id: str,
     ) -> dict:
+        self._authorize(caller_tenant_id, caller_principal_id, target_tenant_id, 'agent:audit')
         runner = self._get_or_create_agent_runner(caller_tenant_id, caller_principal_id, target_tenant_id)
         return runner.export_audit_snapshot(caller_tenant_id=caller_tenant_id)
 
@@ -1502,6 +1556,7 @@ def serve_multitenant_http(
     require_hmac: bool = False,
     secret: Optional[str] = None,
     previous_secret: Optional[str] = None,
+    rbac_policy_file: Optional[Path] = None,
 ) -> None:
     hmac_verifier = None
     if require_hmac:
@@ -1512,7 +1567,8 @@ def serve_multitenant_http(
         else:
             resolved_prev = previous_secret
         hmac_verifier = InterserviceAuthVerifier(resolved_secret, previous_secret=resolved_prev)
-    runtime = MultiTenantPlatformRuntime(data_dir)
+    rbac_policy = load_rbac_policy_file(rbac_policy_file) if rbac_policy_file is not None else None
+    runtime = MultiTenantPlatformRuntime(data_dir, rbac_policy=rbac_policy)
     server = None
     try:
         server = _VeronicaThreadingHTTPServer(

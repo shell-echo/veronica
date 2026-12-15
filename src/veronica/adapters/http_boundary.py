@@ -22,6 +22,7 @@ from veronica.adapters.ed25519_boundary import (
     Ed25519SignatureAdapter,
     load_ed25519_public_keys_file,
 )
+from veronica.adapters.rbac_boundary import load_rbac_policy_file
 from veronica.adapters.llm_provider_boundary import LlmProviderError
 from veronica.adapters.signature_boundary import (
     HmacSignatureAdapter,
@@ -533,6 +534,7 @@ def serve_multitenant_asgi(
     ed25519_pubkeys_file: Optional[Path] = None,
     max_body_bytes: int = DEFAULT_MAX_BODY_BYTES,
     modules_root: Optional[Path] = None,
+    rbac_policy_file: Optional[Path] = None,
 ) -> None:
     """Host `MultiTenantAsgiAdapter` under `uvicorn` (Option A2 isolated runtime)."""
     if require_hmac and ed25519_pubkeys_file is not None:
@@ -553,7 +555,8 @@ def serve_multitenant_asgi(
         prev_secret = os.environ.get(PREVIOUS_SECRET_ENV_VAR) or None
         verifier = HmacSignatureAdapter(InterserviceAuthVerifier(secret, previous_secret=prev_secret))
 
-    runtime = MultiTenantPlatformRuntime(data_dir, modules_root=modules_root)
+    rbac_policy = load_rbac_policy_file(rbac_policy_file) if rbac_policy_file is not None else None
+    runtime = MultiTenantPlatformRuntime(data_dir, modules_root=modules_root, rbac_policy=rbac_policy)
     app = MultiTenantAsgiAdapter(runtime, signature_verifier=verifier, max_body_bytes=max_body_bytes)
     config = uvicorn.Config(app, host=host, port=port, lifespan='on', log_level='warning')
     server = uvicorn.Server(config)

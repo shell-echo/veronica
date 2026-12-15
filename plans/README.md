@@ -1,5 +1,8 @@
 # 实施切片计划索引
 
+[CT699 多租户细粒度 RBAC 职责分离策略层（`tenant_admin` / `module_operator` / `agent_operator` / `workorder_operator` / `auditor`）](CT699_MULTITENANT_RBAC_SEPARATION_OF_DUTIES.md)
+`accepted`（阶段 AP00/多租户安全→新增纯 stdlib 可选 `RbacPolicyPort`、`StaticTenantRbacPolicy` 与防符号链接 `load_rbac_policy_file`，接入 `MultiTenantPlatformRuntime` 全部 17 个租户方法、HTTP/ASGI 与 `serve-asgi`/`serve-multitenant` 并纳入双版 CI 第 21 套集成测试，非正式 Gate 声明）。双版 Python 25 项全绿 + 隔离 A2 **7/7 OK（`0.836s`）**，独立首审 **`0/0/0`**（全仓零遗留 P3）。
+
 [CT698 `build-gate-submission` 可选绑定 A3 双容器实机证据、Go Witness 对齐与全仓零 P3 总封板复验](CT698_GATE_SUBMISSION_A3_BINDING_AND_FULL_REGRESSION.md)
 `accepted`（阶段 D/AP00 方案 A3 & 总封板→向后兼容扩展 `build-gate-submission` 与 Go Witness 支持可选绑定 `veronica-ap00-a3-container-stack-v1` 实机双容器报告，并完成全仓双版总封板复验，非正式 Gate 声明）。双版核心 **19/19** + 全 20 套集成 **86/86** + A2/A3 双锁与 `verify-reproducible`（`474` 文件）跨版本同摘要 + 隔离 A2 **5/5** + Go Witness **6/6 + 2/2** + 实机 A3 审签包双语言验真 + 新加坡 `arm64` 10 键提交包零漂移兼容，独立终审 **`0/0/0`**（全仓零遗留 P3）。
 

@@ -68,6 +68,7 @@ jobs:
           tests.integration.test_governed_agent_runner
           tests.integration.test_c7_blocker_verifier
           tests.integration.test_postgres_store_adapter
+          tests.integration.test_rbac_policy
 
       - name: Verify dependency lock baseline and A2/A3 tri-platform candidate locks
         env:

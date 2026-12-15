@@ -190,6 +190,12 @@ def main(argv=None) -> int:
         action='store_true',
         help='Require HMAC-SHA256 interservice signature headers on all /v1/tenants/* requests',
     )
+    p_smt.add_argument(
+        '--rbac-policy-file',
+        type=Path,
+        default=None,
+        help='Optional JSON RBAC policy file (veronica-rbac-policy-v1) enforcing per-tenant role separation',
+    )
 
     p_vmt = sub.add_parser(
         'verify-multitenant',
@@ -455,6 +461,12 @@ def main(argv=None) -> int:
         default=None,
         help='Optional read-only directory containing governed prototype modules',
     )
+    p_asgi.add_argument(
+        '--rbac-policy-file',
+        type=Path,
+        default=None,
+        help='Optional JSON RBAC policy file (veronica-rbac-policy-v1) enforcing per-tenant role separation',
+    )
 
     p_sub = sub.add_parser(
         'build-gate-submission',
@@ -614,6 +626,7 @@ def main(argv=None) -> int:
             host=args.host,
             port=args.port,
             require_hmac=bool(args.require_hmac),
+            rbac_policy_file=args.rbac_policy_file,
         )
         return 0
 
@@ -836,6 +849,7 @@ def main(argv=None) -> int:
             ed25519_pubkeys_file=args.ed25519_pubkeys_file,
             max_body_bytes=args.max_body_bytes,
             modules_root=args.modules_root,
+            rbac_policy_file=args.rbac_policy_file,
         )
         return 0
 

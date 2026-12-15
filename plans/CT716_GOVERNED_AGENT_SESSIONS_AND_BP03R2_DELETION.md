@@ -42,7 +42,7 @@
 
 ## 4. 状态 / 阶段
 
-- 当前状态：`in_progress`
+- 当前状态：`accepted`
 - 所属阶段：AP00 / 受治理 Agent 产品闭环（CT716–CT719 第 1 片，非正式 Gate 声明）
 
 ## 5. 验证计划
@@ -58,4 +58,8 @@
 
 ## 7. 偏差与剩余风险
 
-- 待验证与独立审查完成后登记。
+- **验证结论**：
+  - 双版 Python（Apple CPython `3.9.6` & `mise` Python `3.13.16`，`-W default` 零警告）：5 套定向集成（`test_governed_agent_runner`、`test_asgi_adapter`、`test_postgres_store_adapter`、`test_rbac_policy`、`test_go_witness_cross_language`）**23/23 OK（4 skipped）** + `test_multitenant_runtime` **10/10 OK**；实证 SQLite `PRAGMA secure_delete = ON` 下 `.sqlite` 与 `-wal` 原始字节零残留擦除、OpenAPI 3.1 共 21 路径、HTTP/ASGI `DELETE` 一致（`405`/`413`/`401`/`200`）与 RBAC 零 PII 职责分离。
+  - `git diff --check` 无告警，`src/veronica/` 零测试库导入，`AGENT_STORE_FILENAMES` 与 3 库审计快照/Go Witness 100% 向后兼容。
+  - 独立只读审查首轮提出 1 项 P1（`PRAGMA secure_delete = ON` 物理字节擦除）、3 项 P2（`allowed_tools=None` 对齐、HTTP `do_DELETE` `405`/`MAX_BODY_BYTES` 对齐、`wal_checkpoint` 移出 rollback 块）与 3 项 P3，全部修正后二轮终审通过 **`P1=0, P2=0, P3=0`**。
+- **剩余风险**：真实 PostgreSQL 16 容器对 `bp01_agent_sessions` 表的实跑复验纳入 CT719 全栈实机封板；本切片不构成正式 Gate 声明。

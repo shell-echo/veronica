@@ -22,12 +22,30 @@ import signal
 import sys
 from typing import Any, BinaryIO, Callable, Dict, Mapping, Optional, Tuple
 
+from veronica.http_server import MAX_BODY_BYTES
+
 
 MCP_PROTOCOL_VERSION = '2025-03-26'
 MCP_SUPPORTED_VERSIONS: Tuple[str, ...] = ('2025-03-26', '2024-11-05')
 MCP_SERVER_NAME = 'veronica-governed-mcp-host'
 MCP_SERVER_VERSION = '0.1.0-ap00'
-MAX_MCP_LINE_BYTES = 1048576
+MAX_MCP_LINE_BYTES = MAX_BODY_BYTES
+
+_B08_GOVERNANCE_DENY_PREFIXES: Tuple[str, ...] = (
+    'module-not-admitted',
+    'module-not-found',
+    'module-dependency-',
+    'module-dir-',
+    'module-manifest-',
+    'module-entrypoint-',
+    'module-pointer-',
+    'module-id-invalid',
+    'formal-admission-',
+    'formal-lifecycle-',
+    'formal-activation-set-',
+    'b08-',
+    'multitenant-symlink-forbidden',
+)
 
 JSONRPC_PARSE_ERROR = -32700
 JSONRPC_INVALID_REQUEST = -32600
@@ -149,6 +167,18 @@ def dispatch_mcp_jsonrpc(
     When `propagate_auth_errors=True` (HTTP/ASGI), caller/tenant/RBAC `PermissionError`
     propagates so the HTTP transport can return HTTP `403`.
     """
+    # P1-1: Authenticate/authorize caller BEFORE any JSON-RPC frame validation so cross-tenant
+    # and RBAC-denied callers can never receive HTTP 200/202 via malformed frames or notifications.
+    try:
+        authorize_read()
+    except PermissionError as exc:
+        if propagate_auth_errors:
+            raise
+        if type(request_obj) is dict and 'id' not in request_obj:
+            return None
+        safe_id = request_obj.get('id') if (type(request_obj) is dict and _is_valid_jsonrpc_id(request_obj.get('id'))) else None
+        return _jsonrpc_error(safe_id, JSONRPC_GOVERNANCE_DENIED, str(exc))
+
     if type(request_obj) is not dict:
         return _jsonrpc_error(None, JSONRPC_INVALID_REQUEST, 'jsonrpc-request-must-be-object')
 
@@ -171,16 +201,6 @@ def dispatch_mcp_jsonrpc(
         if not has_id:
             return None
         return _jsonrpc_error(req_id, JSONRPC_INVALID_PARAMS, 'jsonrpc-params-must-be-object')
-
-    # Authenticate/authorize caller before dispatching ANY method (prevents method-probing oracle).
-    try:
-        authorize_read()
-    except PermissionError as exc:
-        if propagate_auth_errors:
-            raise
-        if not has_id:
-            return None
-        return _jsonrpc_error(req_id, JSONRPC_GOVERNANCE_DENIED, str(exc))
 
     # JSON-RPC 2.0 notifications (no 'id' member) never produce a response body.
     if not has_id:
@@ -250,7 +270,6 @@ def dispatch_mcp_jsonrpc(
         if type(arguments) is not dict:
             return _jsonrpc_error(req_id, JSONRPC_INVALID_PARAMS, 'mcp-tool-arguments-must-be-object')
 
-        _B08_DENY_PREFIXES = ('module-', 'formal-admission-', 'formal-lifecycle-', 'b08-')
         try:
             inv = invoke_module(tool_name, arguments)
         except PermissionError as exc:
@@ -259,7 +278,7 @@ def dispatch_mcp_jsonrpc(
                 if propagate_auth_errors:
                     raise
                 return _jsonrpc_error(req_id, JSONRPC_GOVERNANCE_DENIED, err_msg)
-            if err_msg.startswith(_B08_DENY_PREFIXES):
+            if err_msg.startswith(_B08_GOVERNANCE_DENY_PREFIXES):
                 return _jsonrpc_error(req_id, JSONRPC_GOVERNANCE_DENIED, err_msg)
             return _jsonrpc_result(
                 req_id,
@@ -270,7 +289,7 @@ def dispatch_mcp_jsonrpc(
             )
         except (ValueError, FileNotFoundError) as exc:
             err_msg = str(exc)
-            if err_msg.startswith(_B08_DENY_PREFIXES):
+            if err_msg.startswith(_B08_GOVERNANCE_DENY_PREFIXES):
                 return _jsonrpc_error(req_id, JSONRPC_GOVERNANCE_DENIED, err_msg)
             if err_msg.startswith('invalid-identifier:module_id'):
                 return _jsonrpc_error(req_id, JSONRPC_INVALID_PARAMS, err_msg)
@@ -304,6 +323,17 @@ def dispatch_mcp_jsonrpc(
     return _jsonrpc_error(req_id, JSONRPC_METHOD_NOT_FOUND, f'mcp-method-not-found:{method}')
 
 
+def _reject_non_strict_json_constant(token: str) -> None:
+    raise ValueError(f'mcp-non-strict-json-constant:{token}')
+
+
+def _write_jsonrpc_frame(out_stream: BinaryIO, payload: dict) -> None:
+    out_stream.write(
+        (json.dumps(payload, separators=(',', ':'), ensure_ascii=False, allow_nan=False) + '\n').encode('utf-8')
+    )
+    out_stream.flush()
+
+
 def serve_mcp_stdio_streams(
     in_stream: BinaryIO,
     out_stream: BinaryIO,
@@ -311,44 +341,34 @@ def serve_mcp_stdio_streams(
     *,
     max_line_bytes: int = MAX_MCP_LINE_BYTES,
 ) -> None:
-    """Serve bounded newline-delimited JSON-RPC 2.0 MCP frames over binary streams."""
+    """Serve bounded newline-delimited strict JSON-RPC 2.0 MCP frames over binary streams."""
     while True:
         raw_line = in_stream.readline(max_line_bytes + 1)
         if not raw_line:
             break
-        if len(raw_line) > max_line_bytes and not raw_line.endswith(b'\n'):
-            # Drain remainder of oversized line in bounded chunks before returning error
-            while True:
-                discard = in_stream.readline(65536)
-                if not discard or discard.endswith(b'\n'):
-                    break
-            resp = _jsonrpc_error(None, JSONRPC_INVALID_REQUEST, 'mcp-frame-too-large')
-            out_stream.write(
-                (json.dumps(resp, separators=(',', ':'), ensure_ascii=False, allow_nan=False) + '\n').encode('utf-8')
-            )
-            out_stream.flush()
-            continue
         if len(raw_line) > max_line_bytes:
-            resp = _jsonrpc_error(None, JSONRPC_INVALID_REQUEST, 'mcp-frame-too-large')
-            out_stream.write(
-                (json.dumps(resp, separators=(',', ':'), ensure_ascii=False, allow_nan=False) + '\n').encode('utf-8')
-            )
-            out_stream.flush()
+            if not raw_line.endswith(b'\n'):
+                # Drain remainder of oversized line in bounded chunks before returning error
+                while True:
+                    discard = in_stream.readline(65536)
+                    if not discard or discard.endswith(b'\n'):
+                        break
+            _write_jsonrpc_frame(out_stream, _jsonrpc_error(None, JSONRPC_INVALID_REQUEST, 'mcp-frame-too-large'))
             continue
         stripped = raw_line.strip()
         if not stripped:
             continue
         try:
-            req_obj = json.loads(stripped.decode('utf-8'))
+            req_obj = json.loads(
+                stripped.decode('utf-8'),
+                parse_constant=_reject_non_strict_json_constant,
+            )
         except Exception:
             resp = _jsonrpc_error(None, JSONRPC_PARSE_ERROR, 'mcp-invalid-json')
         else:
             resp = handler(req_obj)
         if resp is not None:
-            out_stream.write(
-                (json.dumps(resp, separators=(',', ':'), ensure_ascii=False, allow_nan=False) + '\n').encode('utf-8')
-            )
-            out_stream.flush()
+            _write_jsonrpc_frame(out_stream, resp)
 
 
 def serve_mcp_stdio(
@@ -363,8 +383,8 @@ def serve_mcp_stdio(
     def _stop(signum, frame):
         raise SystemExit(0)
 
-    signal.signal(signal.SIGTERM, _stop)
-    signal.signal(signal.SIGINT, _stop)
+    prev_term = signal.signal(signal.SIGTERM, _stop)
+    prev_int = signal.signal(signal.SIGINT, _stop)
     try:
         serve_mcp_stdio_streams(
             sys.stdin.buffer,
@@ -378,5 +398,8 @@ def serve_mcp_stdio(
             ),
             max_line_bytes=max_line_bytes,
         )
-    except (KeyboardInterrupt, SystemExit):
+    except (KeyboardInterrupt, SystemExit, BrokenPipeError):
         pass
+    finally:
+        signal.signal(signal.SIGTERM, prev_term)
+        signal.signal(signal.SIGINT, prev_int)

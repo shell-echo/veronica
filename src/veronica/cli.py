@@ -1219,7 +1219,21 @@ def main(argv=None) -> int:
             rbac_policy=rbac_pol,
         )
         try:
+            # Validate tenant_id / principal_id and read current authoritative BP02 states at startup.
+            existing_mods = rt.list_modules(args.tenant_id, args.principal_id, args.tenant_id)
+            state_by_dir = {m['module_dir']: m['state'] for m in existing_mods.get('modules', [])}
+            seen_admit = set()
             for mod_name in args.admit or ():
+                if mod_name in seen_admit:
+                    continue
+                seen_admit.add(mod_name)
+                cur_state = state_by_dir.get(mod_name)
+                if cur_state == 'active':
+                    # Enforce module:manage RBAC even on idempotent cold restart.
+                    rt._authorize(args.tenant_id, args.principal_id, args.tenant_id, 'module:manage')
+                    continue
+                if cur_state in ('deprecated', 'revoked'):
+                    raise PermissionError(f'module-cannot-readmit-{cur_state}:{mod_name}')
                 rt.admit_module(args.tenant_id, args.principal_id, args.tenant_id, mod_name)
             serve_mcp_stdio(rt, tenant_id=args.tenant_id, principal_id=args.principal_id)
             return 0

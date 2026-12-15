@@ -287,6 +287,8 @@ def verify_ed25519_key_rotation(
     from veronica.tenant_runtime import verify_audit_snapshot
 
     root = Path(data_dir).resolve()
+    if root.exists() and any(root.iterdir()):
+        raise ValueError('ed25519-rotation-data-dir-not-empty')
     root.mkdir(parents=True, exist_ok=True)
     store_dir = root / 'store'
     store_dir.mkdir(parents=True, exist_ok=True)
@@ -319,6 +321,12 @@ def verify_ed25519_key_rotation(
         hdrs.update(sign_ed25519_request(key_id, sk_b, method, path, body, extra_headers=extra))
         return _ed25519_http_json(method, base_url + path, body, hdrs), hdrs
 
+    def _close_pipes(proc: subprocess.Popen) -> None:
+        if proc.stdout is not None:
+            proc.stdout.close()
+        if proc.stderr is not None:
+            proc.stderr.close()
+
     def _run_phase(keys_map: Mapping[str, str]):
         _write_keyring_atomic(pubkeys_file, keys_map)
         with socket.socket(socket.AF_INET, socket.SOCK_STREAM) as sock:
@@ -343,26 +351,33 @@ def verify_ed25519_key_rotation(
         while time.monotonic() < deadline:
             if proc.poll() is not None:
                 err_out = proc.stderr.read() if proc.stderr else ''
+                _close_pipes(proc)
                 raise RuntimeError(f'ed25519-rotation-server-exited:{proc.returncode}:{err_out.strip()}')
             try:
                 st, _ = _ed25519_http_json('GET', base_url + '/health', b'', {}, timeout=1.5)
                 if st == 200:
                     return proc, base_url
             except Exception:
-                time.sleep(0.05)
+                pass
+            time.sleep(0.05)
         proc.kill()
         proc.wait(timeout=5)
+        _close_pipes(proc)
         raise RuntimeError('ed25519-rotation-server-startup-timeout')
 
     def _stop_phase(proc: subprocess.Popen) -> int:
         try:
-            proc.send_signal(signal.SIGTERM)
-            rc = proc.wait(timeout=10)
+            if proc.poll() is None:
+                proc.send_signal(signal.SIGTERM)
+                try:
+                    rc = proc.wait(timeout=10)
+                except subprocess.TimeoutExpired:
+                    proc.kill()
+                    rc = proc.wait(timeout=5)
+            else:
+                rc = proc.returncode
         finally:
-            if proc.stdout is not None:
-                proc.stdout.close()
-            if proc.stderr is not None:
-                proc.stderr.close()
+            _close_pipes(proc)
         return int(rc)
 
     sigterm_codes = []

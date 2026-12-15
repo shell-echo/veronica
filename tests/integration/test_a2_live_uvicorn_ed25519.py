@@ -407,6 +407,10 @@ class TestA2Ed25519AndLiveUvicorn(unittest.TestCase):
             self.assertTrue(all(report['phases_verified'].values()))
             self.assertIs(report['maturity']['formal_contract_gate_passed'], False)
 
+            # Non-empty data-dir must fail closed.
+            with self.assertRaisesRegex(ValueError, 'ed25519-rotation-data-dir-not-empty'):
+                verify_ed25519_key_rotation(Path(td) / 'rot')
+
 
 if __name__ == '__main__':
     unittest.main()

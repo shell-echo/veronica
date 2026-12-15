@@ -25,11 +25,14 @@ from veronica.kernel_freeze_chain import (
     build_kernel_baseline_revision,
 )
 from veronica.signed_gate_bundle import (
+    GATE_KEYRING_FORMAT,
     SIGNED_GATE_BUNDLE_FORMAT,
     build_gate_keyring,
     build_signed_gate_bundle,
     load_ed25519_private_key_hex_file,
+    load_gate_keyring_spec_file,
     sign_gate_result,
+    validate_keyring_separation_of_duties,
     verify_gate_keyring,
     verify_signed_gate_bundle,
     verify_signed_gate_result,
@@ -423,6 +426,7 @@ class TestSignedGateBundle(unittest.TestCase):
                     sys.executable, '-B', '-m', 'veronica.cli', 'verify-signed-gate-bundle',
                     '--file', str(bundle_p),
                     '--keyring-file', str(kr_p),
+                    '--enforce-separation-of-duties',
                 ],
                 capture_output=True, text=True, env=env, timeout=20, check=False,
             )
@@ -430,7 +434,434 @@ class TestSignedGateBundle(unittest.TestCase):
             cli_ver = json.loads(p_ver.stdout)
             self.assertTrue(cli_ver['verified'])
             self.assertTrue(cli_ver['eligible_for_freeze_decision'])
+            self.assertTrue(cli_ver['separation_of_duties_verified'])
+            self.assertEqual(cli_ver['active_authority_count'], 3)
             self.assertEqual(cli_ver['signed_gate_bundle_digest'], bundle['signed_gate_bundle_digest'])
+
+    def test_sod_policy_and_pure_cli_keyring_and_empty_bundle_without_cryptography(self) -> None:
+        env = dict(os.environ)
+        env['PYTHONPATH'] = f"{REPO_ROOT / 'src'}:{REPO_ROOT / 'spec' / 'contract' / 'source_inputs'}"
+
+        # Valid 2-authority SoD keyring
+        sod_kr = build_gate_keyring({
+            'pre-k1': {
+                'public_key_hex': '1' * 64,
+                'issuer_authority': 'veronica-predecessor-board',
+                'allowed_gates': ['ContractArtifactGate', 'SecurityGate'],
+                'revoked': False,
+            },
+            'freeze-k1': {
+                'public_key_hex': '2' * 64,
+                'issuer_authority': 'veronica-freeze-owner',
+                'allowed_gates': ['KernelFreezeGate'],
+                'revoked': False,
+            },
+        })
+        sod_summary = validate_keyring_separation_of_duties(sod_kr)
+        self.assertTrue(sod_summary['separation_of_duties_verified'])
+        self.assertEqual(sod_summary['active_key_count'], 2)
+        self.assertEqual(sod_summary['active_authority_count'], 2)
+
+        # Negative: single active key (second revoked)
+        revoked_kr = build_gate_keyring({
+            'pre-k1': {
+                'public_key_hex': '1' * 64,
+                'issuer_authority': 'veronica-predecessor-board',
+                'allowed_gates': ['ContractArtifactGate'],
+                'revoked': False,
+            },
+            'freeze-k1': {
+                'public_key_hex': '2' * 64,
+                'issuer_authority': 'veronica-freeze-owner',
+                'allowed_gates': ['KernelFreezeGate'],
+                'revoked': True,
+            },
+        })
+        with self.assertRaisesRegex(ValueError, 'sod-insufficient-active-keys'):
+            validate_keyring_separation_of_duties(revoked_kr)
+
+        # Negative: duplicate active public_key_hex alias bypass
+        dup_pub_kr = build_gate_keyring({
+            'pre-k1': {
+                'public_key_hex': '1' * 64,
+                'issuer_authority': 'veronica-predecessor-board',
+                'allowed_gates': ['ContractArtifactGate'],
+                'revoked': False,
+            },
+            'freeze-k1': {
+                'public_key_hex': '1' * 64,
+                'issuer_authority': 'veronica-freeze-owner',
+                'allowed_gates': ['KernelFreezeGate'],
+                'revoked': False,
+            },
+        })
+        with self.assertRaisesRegex(ValueError, 'sod-duplicate-active-public-key:'):
+            validate_keyring_separation_of_duties(dup_pub_kr)
+
+        # Negative: single key combining KernelFreezeGate and predecessor
+        combo_key_kr = build_gate_keyring({
+            'combo-k1': {
+                'public_key_hex': '1' * 64,
+                'issuer_authority': 'veronica-board-a',
+                'allowed_gates': ['SecurityGate', 'KernelFreezeGate'],
+                'revoked': False,
+            },
+            'other-k2': {
+                'public_key_hex': '2' * 64,
+                'issuer_authority': 'veronica-board-b',
+                'allowed_gates': ['ReliabilityGate'],
+                'revoked': False,
+            },
+        })
+        with self.assertRaisesRegex(ValueError, 'sod-key-cannot-combine-freeze-and-predecessor:combo-k1'):
+            validate_keyring_separation_of_duties(combo_key_kr)
+
+        # Negative: same authority (case/whitespace variant) holding both freeze and predecessor via 2 keys
+        combo_auth_kr = build_gate_keyring({
+            'k1': {
+                'public_key_hex': '1' * 64,
+                'issuer_authority': 'Veronica-Board',
+                'allowed_gates': ['SecurityGate'],
+                'revoked': False,
+            },
+            'k2': {
+                'public_key_hex': '2' * 64,
+                'issuer_authority': ' veronica-board ',
+                'allowed_gates': ['KernelFreezeGate'],
+                'revoked': False,
+            },
+            'k3': {
+                'public_key_hex': '3' * 64,
+                'issuer_authority': 'veronica-other-board',
+                'allowed_gates': ['ReliabilityGate'],
+                'revoked': False,
+            },
+        })
+        with self.assertRaisesRegex(ValueError, 'sod-authority-cannot-combine-freeze-and-predecessor:veronica-board'):
+            validate_keyring_separation_of_duties(combo_auth_kr)
+
+        # CLI tests for build-gate-keyring and build-signed-gate-bundle (0-gate works in bare stdlib)
+        with TemporaryDirectory() as tmp:
+            tdir = Path(tmp)
+            spec_p = tdir / 'spec.json'
+            spec_p.write_text(json.dumps({
+                'keys': {
+                    'pre-k1': {
+                        'public_key_hex': '1' * 64,
+                        'issuer_authority': 'veronica-predecessor-board',
+                        'allowed_gates': ['SecurityGate', 'ContractArtifactGate'],
+                        'revoked': False,
+                    },
+                    'freeze-k1': {
+                        'public_key_hex': '2' * 64,
+                        'issuer_authority': 'veronica-freeze-owner',
+                        'allowed_gates': ['KernelFreezeGate'],
+                        'revoked': False,
+                    },
+                },
+            }), encoding='utf-8')
+            self.assertEqual(set(load_gate_keyring_spec_file(spec_p).keys()), {'pre-k1', 'freeze-k1'})
+
+            # Negative spec with unexpected top-level key
+            bad_spec = tdir / 'bad_spec.json'
+            bad_spec.write_text(json.dumps({'keys': {}, 'extra': 1}), encoding='utf-8')
+            with self.assertRaisesRegex(ValueError, 'gate-keyring-spec-keys-invalid'):
+                load_gate_keyring_spec_file(bad_spec)
+
+            kr_out = tdir / 'keyring.json'
+            p_bgk = subprocess.run(
+                [
+                    sys.executable, '-B', '-m', 'veronica.cli', 'build-gate-keyring',
+                    '--spec-file', str(spec_p),
+                    '--enforce-separation-of-duties',
+                    '--output', str(kr_out),
+                ],
+                capture_output=True, text=True, env=env, timeout=20, check=False,
+            )
+            self.assertEqual(p_bgk.returncode, 0, msg=p_bgk.stderr)
+            kr_doc = json.loads(p_bgk.stdout)
+            self.assertEqual(kr_doc['format'], GATE_KEYRING_FORMAT)
+            self.assertEqual(kr_doc['keyring_digest'], sod_kr['keyring_digest'])
+
+            # --verify-file with --enforce-separation-of-duties
+            p_vkr = subprocess.run(
+                [
+                    sys.executable, '-B', '-m', 'veronica.cli', 'build-gate-keyring',
+                    '--verify-file', str(kr_out),
+                    '--enforce-separation-of-duties',
+                ],
+                capture_output=True, text=True, env=env, timeout=20, check=False,
+            )
+            self.assertEqual(p_vkr.returncode, 0, msg=p_vkr.stderr)
+            vkr_doc = json.loads(p_vkr.stdout)
+            self.assertTrue(vkr_doc['verified'])
+            self.assertTrue(vkr_doc['separation_of_duties_verified'])
+
+            # Mutual exclusion & missing argument fail closed
+            p_mutex = subprocess.run(
+                [
+                    sys.executable, '-B', '-m', 'veronica.cli', 'build-gate-keyring',
+                    '--verify-file', str(kr_out),
+                    '--spec-file', str(spec_p),
+                ],
+                capture_output=True, text=True, env=env, timeout=20, check=False,
+            )
+            self.assertNotEqual(p_mutex.returncode, 0)
+            self.assertIn('verify-file-cannot-combine-with-build-options', p_mutex.stderr)
+
+            p_missing = subprocess.run(
+                [sys.executable, '-B', '-m', 'veronica.cli', 'build-gate-keyring'],
+                capture_output=True, text=True, env=env, timeout=20, check=False,
+            )
+            self.assertNotEqual(p_missing.returncode, 0)
+            self.assertIn('build-gate-keyring-requires-spec-or-verify-file', p_missing.stderr)
+
+            # build-signed-gate-bundle 0-gate + verify-signed-gate-bundle --enforce-separation-of-duties
+            bundle_out = tdir / 'empty_bundle.json'
+            p_bsgb = subprocess.run(
+                [
+                    sys.executable, '-B', '-m', 'veronica.cli', 'build-signed-gate-bundle',
+                    '--keyring-file', str(kr_out),
+                    '--as-of-utc', '2026-12-15T12:00:00Z',
+                    '--enforce-separation-of-duties',
+                    '--output', str(bundle_out),
+                ],
+                capture_output=True, text=True, env=env, timeout=20, check=False,
+            )
+            self.assertEqual(p_bsgb.returncode, 0, msg=p_bsgb.stderr)
+            empty_doc = json.loads(p_bsgb.stdout)
+            self.assertEqual(empty_doc['signed_result_count'], 0)
+            self.assertFalse(empty_doc['public_activation_created'])
+            self.assertFalse(empty_doc['production_approved'])
+
+            p_vempty = subprocess.run(
+                [
+                    sys.executable, '-B', '-m', 'veronica.cli', 'verify-signed-gate-bundle',
+                    '--file', str(bundle_out),
+                    '--keyring-file', str(kr_out),
+                    '--enforce-separation-of-duties',
+                ],
+                capture_output=True, text=True, env=env, timeout=20, check=False,
+            )
+            self.assertEqual(p_vempty.returncode, 0, msg=p_vempty.stderr)
+            vempty_doc = json.loads(p_vempty.stdout)
+            self.assertTrue(vempty_doc['verified'])
+            self.assertTrue(vempty_doc['separation_of_duties_verified'])
+
+            # Negative: non-object --signed-result rejected
+            null_res = tdir / 'null.json'
+            null_res.write_text('null\n', encoding='utf-8')
+            p_null = subprocess.run(
+                [
+                    sys.executable, '-B', '-m', 'veronica.cli', 'build-signed-gate-bundle',
+                    '--keyring-file', str(kr_out),
+                    '--signed-result', str(null_res),
+                    '--as-of-utc', '2026-12-15T12:00:00Z',
+                ],
+                capture_output=True, text=True, env=env, timeout=20, check=False,
+            )
+            self.assertNotEqual(p_null.returncode, 0)
+            self.assertIn('signed-gate-result-must-be-object', p_null.stderr)
+
+            # Negative: single-key keyring rejected by --enforce-separation-of-duties on build-gate-keyring, build-signed-gate-bundle, and verify-signed-gate-bundle
+            single_spec = tdir / 'single_spec.json'
+            single_spec.write_text(json.dumps({
+                'keys': {
+                    'solo-k1': {
+                        'public_key_hex': '3' * 64,
+                        'issuer_authority': 'veronica-solo-board',
+                        'allowed_gates': ['SecurityGate'],
+                        'revoked': False,
+                    },
+                },
+            }), encoding='utf-8')
+            p_solo_sod = subprocess.run(
+                [
+                    sys.executable, '-B', '-m', 'veronica.cli', 'build-gate-keyring',
+                    '--spec-file', str(single_spec),
+                    '--enforce-separation-of-duties',
+                ],
+                capture_output=True, text=True, env=env, timeout=20, check=False,
+            )
+            self.assertNotEqual(p_solo_sod.returncode, 0)
+            self.assertIn('sod-insufficient-active-keys', p_solo_sod.stderr)
+
+            solo_kr_p = tdir / 'solo_kr.json'
+            p_solo_kr = subprocess.run(
+                [
+                    sys.executable, '-B', '-m', 'veronica.cli', 'build-gate-keyring',
+                    '--spec-file', str(single_spec),
+                    '--output', str(solo_kr_p),
+                ],
+                capture_output=True, text=True, env=env, timeout=20, check=False,
+            )
+            self.assertEqual(p_solo_kr.returncode, 0, msg=p_solo_kr.stderr)
+
+            solo_bundle_p = tdir / 'solo_bundle.json'
+            p_solo_b = subprocess.run(
+                [
+                    sys.executable, '-B', '-m', 'veronica.cli', 'build-signed-gate-bundle',
+                    '--keyring-file', str(solo_kr_p),
+                    '--as-of-utc', '2026-12-15T12:00:00Z',
+                    '--output', str(solo_bundle_p),
+                ],
+                capture_output=True, text=True, env=env, timeout=20, check=False,
+            )
+            self.assertEqual(p_solo_b.returncode, 0, msg=p_solo_b.stderr)
+
+            p_solo_v = subprocess.run(
+                [
+                    sys.executable, '-B', '-m', 'veronica.cli', 'verify-signed-gate-bundle',
+                    '--file', str(solo_bundle_p),
+                    '--keyring-file', str(solo_kr_p),
+                    '--enforce-separation-of-duties',
+                ],
+                capture_output=True, text=True, env=env, timeout=20, check=False,
+            )
+            self.assertNotEqual(p_solo_v.returncode, 0)
+            self.assertIn('sod-insufficient-active-keys', p_solo_v.stderr)
+
+    @unittest.skipUnless(HAS_CRYPTOGRAPHY, 'cryptography package not installed in bare stdlib environment')
+    def test_pure_cli_zero_python_glue_9gate_ed25519_ceremony(self) -> None:
+        env = dict(os.environ)
+        env['PYTHONPATH'] = f"{REPO_ROOT / 'src'}:{REPO_ROOT / 'spec' / 'contract' / 'source_inputs'}"
+        kb = build_kernel_baseline_revision(REPO_ROOT)
+
+        sk_contract = _deterministic_seed(11)
+        sk_assurance = _deterministic_seed(12)
+        sk_owner = _deterministic_seed(13)
+        subj_map = {
+            'ContractArtifactGate': kb['contract_manifest_digest'],
+            'ApplicationDependencyLockGate': kb['lock_baseline_digest'],
+            'ApplicationBaselineGate': 'sha256:' + 'a' * 64,
+            'PlatformIntegrationGate': 'sha256:' + 'b' * 64,
+            'ExtensionFreezeGate': 'sha256:' + 'c' * 64,
+            'ReliabilityGate': kb['kernel_baseline_digest'],
+            'SecurityGate': kb['kernel_baseline_digest'],
+            'CompatibilityEvolutionGate': kb['kernel_baseline_digest'],
+            'KernelFreezeGate': kb['kernel_baseline_digest'],
+        }
+        signer_map = {}
+        for g in ('ContractArtifactGate', 'ApplicationDependencyLockGate', 'ApplicationBaselineGate', 'PlatformIntegrationGate', 'ExtensionFreezeGate'):
+            signer_map[g] = ('cli-contract-k1', 'veronica-cli-contract-board', 'contract.hex')
+        for g in ('ReliabilityGate', 'SecurityGate', 'CompatibilityEvolutionGate'):
+            signer_map[g] = ('cli-assurance-k1', 'veronica-cli-assurance-board', 'assurance.hex')
+        signer_map['KernelFreezeGate'] = ('cli-owner-k1', 'veronica-cli-release-owner', 'owner.hex')
+
+        with TemporaryDirectory() as tmp:
+            tdir = Path(tmp)
+            (tdir / 'contract.hex').write_text(sk_contract.hex() + '\n', encoding='utf-8')
+            (tdir / 'assurance.hex').write_text(sk_assurance.hex() + '\n', encoding='utf-8')
+            (tdir / 'owner.hex').write_text(sk_owner.hex() + '\n', encoding='utf-8')
+
+            spec_p = tdir / 'keyring_spec.json'
+            spec_p.write_text(json.dumps({
+                'keys': {
+                    'cli-contract-k1': {
+                        'public_key_hex': derive_ed25519_public_bytes(sk_contract).hex(),
+                        'issuer_authority': 'veronica-cli-contract-board',
+                        'allowed_gates': [
+                            'ContractArtifactGate',
+                            'ApplicationDependencyLockGate',
+                            'ApplicationBaselineGate',
+                            'PlatformIntegrationGate',
+                            'ExtensionFreezeGate',
+                        ],
+                        'revoked': False,
+                    },
+                    'cli-assurance-k1': {
+                        'public_key_hex': derive_ed25519_public_bytes(sk_assurance).hex(),
+                        'issuer_authority': 'veronica-cli-assurance-board',
+                        'allowed_gates': [
+                            'ReliabilityGate',
+                            'SecurityGate',
+                            'CompatibilityEvolutionGate',
+                        ],
+                        'revoked': False,
+                    },
+                    'cli-owner-k1': {
+                        'public_key_hex': derive_ed25519_public_bytes(sk_owner).hex(),
+                        'issuer_authority': 'veronica-cli-release-owner',
+                        'allowed_gates': ['KernelFreezeGate'],
+                        'revoked': False,
+                    },
+                },
+            }), encoding='utf-8')
+
+            kr_p = tdir / 'trusted_keyring.json'
+            p_kr = subprocess.run(
+                [
+                    sys.executable, '-B', '-m', 'veronica.cli', 'build-gate-keyring',
+                    '--spec-file', str(spec_p),
+                    '--enforce-separation-of-duties',
+                    '--output', str(kr_p),
+                ],
+                capture_output=True, text=True, env=env, timeout=20, check=False,
+            )
+            self.assertEqual(p_kr.returncode, 0, msg=p_kr.stderr)
+
+            issued_digests = {}
+            signed_paths = []
+            for idx, gate in enumerate(ALL_KERNEL_FREEZE_CHAIN_GATES):
+                kid, auth, sk_file = signer_map[gate]
+                out_p = tdir / f'{idx:02d}_{gate}.json'
+                cmd = [
+                    sys.executable, '-B', '-m', 'veronica.cli', 'issue-gate-result',
+                    '--gate-name', gate,
+                    '--kernel-baseline-digest', kb['kernel_baseline_digest'],
+                    '--subject-digest', subj_map[gate],
+                    '--issuer-authority', auth,
+                    '--issuer-key-id', kid,
+                    '--private-key-file', str(tdir / sk_file),
+                    '--evidence-manifest-digest', 'sha256:' + f'{idx + 1:064x}',
+                    '--valid-from-utc', '2026-12-01T00:00:00Z',
+                    '--valid-until-utc', '2027-06-01T00:00:00Z',
+                    '--output', str(out_p),
+                ]
+                for pred_gate in GATE_REQUIRED_PREDECESSORS[gate]:
+                    cmd.extend(['--predecessor', f'{pred_gate}={issued_digests[pred_gate]}'])
+                p_iss = subprocess.run(cmd, capture_output=True, text=True, env=env, timeout=20, check=False)
+                self.assertEqual(p_iss.returncode, 0, msg=f'{gate}: {p_iss.stderr}')
+                issued_doc = json.loads(p_iss.stdout)
+                issued_digests[gate] = issued_doc['gate_result']['gate_result_digest']
+                signed_paths.append(out_p)
+
+            bundle_p = tdir / 'signed_gate_bundle.json'
+            b_cmd = [
+                sys.executable, '-B', '-m', 'veronica.cli', 'build-signed-gate-bundle',
+                '--keyring-file', str(kr_p),
+                '--as-of-utc', '2026-12-15T12:00:00Z',
+                '--enforce-separation-of-duties',
+                '--output', str(bundle_p),
+            ]
+            for sp in signed_paths:
+                b_cmd.extend(['--signed-result', str(sp)])
+            p_b = subprocess.run(b_cmd, capture_output=True, text=True, env=env, timeout=30, check=False)
+            self.assertEqual(p_b.returncode, 0, msg=p_b.stderr)
+            bundle_doc = json.loads(p_b.stdout)
+            self.assertEqual(bundle_doc['signed_result_count'], 9)
+            self.assertTrue(bundle_doc['chain_evaluation']['eligible_for_freeze_decision'])
+            self.assertFalse(bundle_doc['public_activation_created'])
+            self.assertFalse(bundle_doc['production_approved'])
+
+            p_v = subprocess.run(
+                [
+                    sys.executable, '-B', '-m', 'veronica.cli', 'verify-signed-gate-bundle',
+                    '--file', str(bundle_p),
+                    '--keyring-file', str(kr_p),
+                    '--enforce-separation-of-duties',
+                ],
+                capture_output=True, text=True, env=env, timeout=20, check=False,
+            )
+            self.assertEqual(p_v.returncode, 0, msg=p_v.stderr)
+            ver_doc = json.loads(p_v.stdout)
+            self.assertTrue(ver_doc['verified'])
+            self.assertTrue(ver_doc['crypto_verified'])
+            self.assertTrue(ver_doc['eligible_for_freeze_decision'])
+            self.assertTrue(ver_doc['separation_of_duties_verified'])
+            self.assertEqual(ver_doc['active_authority_count'], 3)
+            self.assertFalse(ver_doc['public_activation_created'])
+            self.assertFalse(ver_doc['production_approved'])
 
 
 if __name__ == '__main__':

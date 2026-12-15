@@ -1,5 +1,8 @@
 # 实施切片计划索引
 
+[CT734 r36 外部 8-Gate 公钥环与签名总包纯 CLI 编排（`build-gate-keyring` / `build-signed-gate-bundle`）及职责分离策略强制](CT734_GATE_KEYRING_AND_BUNDLE_CLI.md)
+`in_progress`（阶段 AP00/r36 外部 8-Gate 纯 CLI 签发仪式第 1 片→新增 `validate_keyring_separation_of_duties`、`load_gate_keyring_spec_file` 与 `veronica build-gate-keyring` / `veronica build-signed-gate-bundle` CLI 及 `--enforce-separation-of-duties`，消除手工 Python 胶水，非正式 Gate 签发声明）。
+
 [CT733 r36 外部 8-Gate Ed25519 签发操作总包刷新、文档与 CI 同步及 CT731–CT733 全仓总封板](CT733_ED25519_8GATE_DOCS_CI_AND_FINAL_SEAL.md)
 `accepted`（阶段 AP00/r36 外部 8-Gate Ed25519 签名链第 3 片收官总封板→刷新 `R36_8GATE_KERNEL_FREEZE_SIGNOFF_PACKET.md` 11/11 规范摘要（16/16 链接有效）并补充 §4.3 Ed25519 外部签发与 Python/Go `crypto/ed25519` 双语言验签流，同步 `docs/DEPLOYMENT_PROTOTYPE.md` §7/§9/§15（22/22 链接有效）与 `.github/workflows/veronica-ci.yml`（`go-witness` 补齐 `go vet` + 11/11 + 零 `pip install`），完成双版 5 核心 **19/19** + 全 28 集成与 Go 跨语言 **116/116 OK** + 隔离 A2 真 Ed25519 **16/16 OK** + Go `1.26.10` Witness **11/11 PASS** + 6 项 CLI（含无 `.git` `486` 文件）跨版本同摘要总封板，独立首审 **`0/0/0`**，全仓零遗留 P3，非正式 Gate 签发声明）。
 

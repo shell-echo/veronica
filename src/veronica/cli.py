@@ -666,6 +666,19 @@ def main(argv=None) -> int:
     p_frd.add_argument('--output', type=Path, default=None, help='Optional path to write veronica-r36-freeze-readiness-dossier-v1 JSON')
     p_frd.add_argument('--verify-file', type=Path, default=None, help='Offline fail-closed verification of a serialized veronica-r36-freeze-readiness-dossier-v1 document')
 
+    p_bgk = sub.add_parser(
+        'build-gate-keyring',
+        help='Build or offline-verify a canonical veronica-r36-gate-keyring-v1 (with optional Separation-of-Duties enforcement)',
+    )
+    p_bgk.add_argument('--spec-file', type=Path, default=None, help='Public-only JSON spec file {"keys": {...}}')
+    p_bgk.add_argument('--verify-file', type=Path, default=None, help='Offline fail-closed verification of a serialized veronica-r36-gate-keyring-v1 file')
+    p_bgk.add_argument(
+        '--enforce-separation-of-duties',
+        action='store_true',
+        help='Enforce r36 Separation-of-Duties invariants on active keys and issuing authorities',
+    )
+    p_bgk.add_argument('--output', type=Path, default=None, help='Optional path to write canonical keyring JSON')
+
     p_igr = sub.add_parser(
         'issue-gate-result',
         help='Issue and Ed25519-sign an external veronica-r36-signed-gate-result-v1 using a raw 32-byte hex private key file',
@@ -687,12 +700,38 @@ def main(argv=None) -> int:
     )
     p_igr.add_argument('--output', type=Path, default=None, help='Optional path to write signed GateResult JSON')
 
+    p_bsgb = sub.add_parser(
+        'build-signed-gate-bundle',
+        help='Aggregate verified Ed25519-signed GateResults and keyring into a tamper-evident veronica-r36-signed-gate-bundle-v1',
+    )
+    p_bsgb.add_argument('--repo-root', type=Path, default=None, help='Veronica repository root')
+    p_bsgb.add_argument('--keyring-file', type=Path, required=True, help='Path to verified veronica-r36-gate-keyring-v1 JSON file')
+    p_bsgb.add_argument(
+        '--signed-result',
+        action='append',
+        type=Path,
+        default=[],
+        help='Path to veronica-r36-signed-gate-result-v1 JSON file (repeatable)',
+    )
+    p_bsgb.add_argument('--as-of-utc', required=True, help='Evaluation timestamp YYYY-MM-DDTHH:MM:SSZ')
+    p_bsgb.add_argument(
+        '--enforce-separation-of-duties',
+        action='store_true',
+        help='Enforce r36 Separation-of-Duties invariants on the authority keyring',
+    )
+    p_bsgb.add_argument('--output', type=Path, default=None, help='Optional path to write signed gate bundle JSON')
+
     p_vsgb = sub.add_parser(
         'verify-signed-gate-bundle',
         help='Offline fail-closed Ed25519 signature, keyring, and 8+1 chain verification of veronica-r36-signed-gate-bundle-v1',
     )
     p_vsgb.add_argument('--file', type=Path, required=True, help='Path to veronica-r36-signed-gate-bundle-v1 JSON file')
     p_vsgb.add_argument('--keyring-file', type=Path, default=None, help='Optional externally trusted veronica-r36-gate-keyring-v1 JSON file')
+    p_vsgb.add_argument(
+        '--enforce-separation-of-duties',
+        action='store_true',
+        help='Also enforce r36 Separation-of-Duties invariants on the verified keyring',
+    )
 
     args = parser.parse_args(argv)
     if args.command == 'demo-first-loop':
@@ -1534,6 +1573,44 @@ def main(argv=None) -> int:
         print(encoded)
         return 0 if dossier.get('all_candidate_evidence_passed') is True else 1
 
+    if args.command == 'build-gate-keyring':
+        from veronica.gate_evidence_verifiers import (
+            load_gate_evidence_file,
+            validate_gate_evidence_output_path,
+            write_gate_evidence_file,
+        )
+        from veronica.signed_gate_bundle import (
+            build_gate_keyring,
+            load_gate_keyring_spec_file,
+            validate_keyring_separation_of_duties,
+            verify_gate_keyring,
+        )
+
+        if args.verify_file is not None:
+            if args.spec_file is not None or args.output is not None:
+                raise ValueError('verify-file-cannot-combine-with-build-options')
+            raw_kr = load_gate_evidence_file(args.verify_file)
+            ver = (
+                validate_keyring_separation_of_duties(raw_kr)
+                if args.enforce_separation_of_duties
+                else verify_gate_keyring(raw_kr)
+            )
+            print(json.dumps(ver, indent=2, sort_keys=True, ensure_ascii=False, allow_nan=False))
+            return 0
+        if args.spec_file is None:
+            raise ValueError('build-gate-keyring-requires-spec-or-verify-file')
+        if args.output is not None:
+            validate_gate_evidence_output_path(args.output)
+        keys_spec = load_gate_keyring_spec_file(args.spec_file)
+        kr = build_gate_keyring(keys_spec)
+        if args.enforce_separation_of_duties:
+            validate_keyring_separation_of_duties(kr)
+        encoded = json.dumps(kr, indent=2, sort_keys=True, ensure_ascii=False, allow_nan=False)
+        if args.output is not None:
+            write_gate_evidence_file(args.output, encoded)
+        print(encoded)
+        return 0
+
     if args.command == 'issue-gate-result':
         from veronica.gate_evidence_verifiers import (
             validate_gate_evidence_output_path,
@@ -1576,9 +1653,52 @@ def main(argv=None) -> int:
         print(encoded)
         return 0
 
+    if args.command == 'build-signed-gate-bundle':
+        from veronica.gate_evidence_verifiers import (
+            load_gate_evidence_file,
+            validate_gate_evidence_output_path,
+            write_gate_evidence_file,
+        )
+        from veronica.kernel_freeze_chain import build_kernel_baseline_revision
+        from veronica.signed_gate_bundle import (
+            build_signed_gate_bundle,
+            validate_keyring_separation_of_duties,
+            verify_gate_keyring,
+        )
+
+        if args.output is not None:
+            validate_gate_evidence_output_path(args.output)
+        raw_kr = load_gate_evidence_file(args.keyring_file)
+        verify_gate_keyring(raw_kr)
+        if args.enforce_separation_of_duties:
+            validate_keyring_separation_of_duties(raw_kr)
+        signed_docs = []
+        for s_path in args.signed_result:
+            loaded = load_gate_evidence_file(s_path)
+            if type(loaded) is not dict:
+                raise ValueError('signed-gate-result-must-be-object')
+            signed_docs.append(loaded)
+        repo_root = args.repo_root if args.repo_root is not None else Path(__file__).resolve().parents[2]
+        kb = build_kernel_baseline_revision(repo_root)
+        bundle = build_signed_gate_bundle(
+            kb,
+            raw_kr,
+            signed_docs,
+            as_of_utc=args.as_of_utc,
+            verify_crypto=bool(signed_docs),
+        )
+        encoded = json.dumps(bundle, indent=2, sort_keys=True, ensure_ascii=False, allow_nan=False)
+        if args.output is not None:
+            write_gate_evidence_file(args.output, encoded)
+        print(encoded)
+        return 0
+
     if args.command == 'verify-signed-gate-bundle':
         from veronica.gate_evidence_verifiers import load_gate_evidence_file
-        from veronica.signed_gate_bundle import verify_signed_gate_bundle
+        from veronica.signed_gate_bundle import (
+            validate_keyring_separation_of_duties,
+            verify_signed_gate_bundle,
+        )
 
         raw_bundle = load_gate_evidence_file(args.file)
         trusted_kr = None
@@ -1588,6 +1708,11 @@ def main(argv=None) -> int:
                 raise ValueError('gate-keyring-must-be-object')
             trusted_kr = loaded_kr
         ver = verify_signed_gate_bundle(raw_bundle, trusted_keyring=trusted_kr)
+        if args.enforce_separation_of_duties:
+            active_kr = trusted_kr if trusted_kr is not None else raw_bundle['authority_keyring']
+            sod = validate_keyring_separation_of_duties(active_kr)
+            ver['separation_of_duties_verified'] = sod['separation_of_duties_verified']
+            ver['active_authority_count'] = sod['active_authority_count']
         print(json.dumps(ver, indent=2, sort_keys=True, ensure_ascii=False, allow_nan=False))
         return 0
 

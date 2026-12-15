@@ -1,0 +1,454 @@
+"""Framework-free storage port and SQLite WAL adapter for GovernedAgentLlmRunner (CT690).
+
+Isolates all database driver objects (`sqlite3.Connection`, future `asyncpg` / PostgreSQL
+connections) behind the normalized `AgentStorePort` Protocol so `GovernedAgentLlmRunner`
+can run identically on Option A2 (3 independent local SQLite WAL+FULL stores) or Option A3
+(multi-host PostgreSQL) without changing domain governance or audit snapshot contracts.
+
+Pure Python 3.9+ standard library, zero unlocked third-party dependencies.
+Honesty boundary: storage portability refactoring does NOT alter formal Gate status.
+"""
+
+from __future__ import annotations
+
+import hashlib
+import json
+from pathlib import Path
+import sqlite3
+from typing import List, Optional, Protocol, runtime_checkable
+
+
+AGENT_STORE_FILENAMES = (
+    'bp03_agent_grant.sqlite',
+    'bp03r1_llm_usage_ledger.sqlite',
+    'bp01_agent_turn_log.sqlite',
+)
+
+
+def _file_sha256(path: Path) -> str:
+    h = hashlib.sha256()
+    with path.open('rb') as f:
+        while True:
+            chunk = f.read(65536)
+            if not chunk:
+                break
+            h.update(chunk)
+    return 'sha256:' + h.hexdigest()
+
+
+def _open_owner_db(path: Path) -> sqlite3.Connection:
+    if path.is_symlink():
+        raise ValueError(f'agent-store-symlink-rejected:{path.name}')
+    conn = sqlite3.connect(str(path), isolation_level=None, check_same_thread=False)
+    conn.execute('PRAGMA journal_mode = WAL')
+    conn.execute('PRAGMA synchronous = FULL')
+    conn.execute('PRAGMA foreign_keys = ON')
+    return conn
+
+
+@runtime_checkable
+class AgentStorePort(Protocol):
+    """Framework-free persistence port for BP03 grants, BP03R1 usage ledger, and BP01 turn log."""
+
+    def issue_grant(
+        self,
+        *,
+        grant_id: str,
+        tenant_id: str,
+        principal_id: str,
+        allowed_models: List[str],
+        budget_token_limit: int,
+        max_tokens_per_call: int,
+    ) -> None:
+        ...
+
+    def revoke_grant(
+        self,
+        *,
+        grant_id: str,
+        caller_tenant_id: str,
+        caller_principal_id: str,
+    ) -> None:
+        ...
+
+    def get_grant(self, grant_id: str) -> Optional[dict]:
+        ...
+
+    def used_tokens_for_grant(self, grant_id: str) -> int:
+        ...
+
+    def next_turn_seq(self) -> int:
+        ...
+
+    def record_failed_turn(
+        self,
+        *,
+        turn_id: str,
+        grant_id: str,
+        tenant_id: str,
+        work_order_id: str,
+        request_digest: str,
+        error_code: str,
+        receipt_digest: str,
+    ) -> None:
+        ...
+
+    def record_usage_entry(
+        self,
+        *,
+        turn_id: str,
+        grant_id: str,
+        tenant_id: str,
+        work_order_id: str,
+        provider_id: str,
+        model: str,
+        prompt_tokens: int,
+        completion_tokens: int,
+        total_tokens: int,
+        response_digest: str,
+        entry_digest: str,
+    ) -> None:
+        ...
+
+    def record_completed_turn(
+        self,
+        *,
+        turn_id: str,
+        grant_id: str,
+        tenant_id: str,
+        work_order_id: str,
+        request_digest: str,
+        response_digest: str,
+        usage_entry_digest: str,
+        receipt_digest: str,
+    ) -> None:
+        ...
+
+    def export_store_audit_stats(self) -> dict:
+        ...
+
+    def close(self) -> None:
+        ...
+
+
+class SqliteAgentStoreBundle:
+    """Option A2 pure-stdlib `AgentStorePort` backed by 3 independent WAL+FULL SQLite files."""
+
+    def __init__(self, data_dir: Path) -> None:
+        base = Path(data_dir)
+        if base.is_symlink():
+            raise ValueError('agent-data-dir-symlink-rejected')
+        base.mkdir(parents=True, exist_ok=True)
+        self._dir = base.resolve(strict=True)
+
+        self._grant_path = self._dir / AGENT_STORE_FILENAMES[0]
+        self._usage_path = self._dir / AGENT_STORE_FILENAMES[1]
+        self._turn_path = self._dir / AGENT_STORE_FILENAMES[2]
+
+        opened = []
+        try:
+            self._grant_db = _open_owner_db(self._grant_path)
+            opened.append(self._grant_db)
+            self._usage_db = _open_owner_db(self._usage_path)
+            opened.append(self._usage_db)
+            self._turn_db = _open_owner_db(self._turn_path)
+            opened.append(self._turn_db)
+            self._init_schemas()
+        except BaseException:
+            for conn in opened:
+                try:
+                    conn.close()
+                except Exception:
+                    pass
+            raise
+
+    def _init_schemas(self) -> None:
+        self._grant_db.execute(
+            """
+            CREATE TABLE IF NOT EXISTS agent_grants (
+                grant_id TEXT PRIMARY KEY,
+                tenant_id TEXT NOT NULL,
+                principal_id TEXT NOT NULL,
+                allowed_models_json TEXT NOT NULL,
+                budget_token_limit INTEGER NOT NULL,
+                max_tokens_per_call INTEGER NOT NULL,
+                state TEXT NOT NULL
+            )
+            """
+        )
+        self._usage_db.execute(
+            """
+            CREATE TABLE IF NOT EXISTS llm_usage_ledger (
+                seq INTEGER PRIMARY KEY AUTOINCREMENT,
+                turn_id TEXT NOT NULL UNIQUE,
+                grant_id TEXT NOT NULL,
+                tenant_id TEXT NOT NULL,
+                work_order_id TEXT NOT NULL,
+                provider_id TEXT NOT NULL,
+                model TEXT NOT NULL,
+                prompt_tokens INTEGER NOT NULL,
+                completion_tokens INTEGER NOT NULL,
+                total_tokens INTEGER NOT NULL,
+                response_digest TEXT NOT NULL,
+                entry_digest TEXT NOT NULL
+            )
+            """
+        )
+        self._turn_db.execute(
+            """
+            CREATE TABLE IF NOT EXISTS agent_turn_log (
+                seq INTEGER PRIMARY KEY AUTOINCREMENT,
+                turn_id TEXT NOT NULL UNIQUE,
+                grant_id TEXT NOT NULL,
+                tenant_id TEXT NOT NULL,
+                work_order_id TEXT NOT NULL,
+                status TEXT NOT NULL,
+                request_digest TEXT NOT NULL,
+                response_digest TEXT NOT NULL,
+                usage_entry_digest TEXT NOT NULL,
+                error_code TEXT NOT NULL,
+                receipt_digest TEXT NOT NULL
+            )
+            """
+        )
+
+    def issue_grant(
+        self,
+        *,
+        grant_id: str,
+        tenant_id: str,
+        principal_id: str,
+        allowed_models: List[str],
+        budget_token_limit: int,
+        max_tokens_per_call: int,
+    ) -> None:
+        self._grant_db.execute('BEGIN IMMEDIATE')
+        try:
+            existing = self._grant_db.execute(
+                'SELECT grant_id FROM agent_grants WHERE grant_id = ?',
+                (grant_id,),
+            ).fetchone()
+            if existing is not None:
+                raise ValueError(f'agent-grant-already-exists:{grant_id}')
+            self._grant_db.execute(
+                """
+                INSERT INTO agent_grants (
+                    grant_id, tenant_id, principal_id, allowed_models_json,
+                    budget_token_limit, max_tokens_per_call, state
+                ) VALUES (?, ?, ?, ?, ?, ?, 'active')
+                """,
+                (
+                    grant_id,
+                    tenant_id,
+                    principal_id,
+                    json.dumps(allowed_models),
+                    budget_token_limit,
+                    max_tokens_per_call,
+                ),
+            )
+            self._grant_db.execute('COMMIT')
+        except BaseException:
+            self._grant_db.execute('ROLLBACK')
+            raise
+
+    def revoke_grant(
+        self,
+        *,
+        grant_id: str,
+        caller_tenant_id: str,
+        caller_principal_id: str,
+    ) -> None:
+        self._grant_db.execute('BEGIN IMMEDIATE')
+        try:
+            row = self._grant_db.execute(
+                'SELECT tenant_id, principal_id, state FROM agent_grants WHERE grant_id = ?',
+                (grant_id,),
+            ).fetchone()
+            if row is None:
+                raise ValueError(f'agent-grant-not-found:{grant_id}')
+            if row[0] != caller_tenant_id or row[1] != caller_principal_id:
+                raise PermissionError('agent-grant-principal-mismatch')
+            self._grant_db.execute("UPDATE agent_grants SET state = 'revoked' WHERE grant_id = ?", (grant_id,))
+            self._grant_db.execute('COMMIT')
+        except BaseException:
+            self._grant_db.execute('ROLLBACK')
+            raise
+
+    def get_grant(self, grant_id: str) -> Optional[dict]:
+        row = self._grant_db.execute(
+            """
+            SELECT tenant_id, principal_id, allowed_models_json,
+                   budget_token_limit, max_tokens_per_call, state
+            FROM agent_grants WHERE grant_id = ?
+            """,
+            (grant_id,),
+        ).fetchone()
+        if row is None:
+            return None
+        return {
+            'tenant_id': row[0],
+            'principal_id': row[1],
+            'allowed_models': list(json.loads(row[2])),
+            'budget_token_limit': int(row[3]),
+            'max_tokens_per_call': int(row[4]),
+            'state': row[5],
+        }
+
+    def used_tokens_for_grant(self, grant_id: str) -> int:
+        row = self._usage_db.execute(
+            'SELECT COALESCE(SUM(total_tokens), 0) FROM llm_usage_ledger WHERE grant_id = ?',
+            (grant_id,),
+        ).fetchone()
+        return int(row[0]) if row is not None else 0
+
+    def next_turn_seq(self) -> int:
+        t_row = self._turn_db.execute('SELECT COALESCE(MAX(seq), 0) FROM agent_turn_log').fetchone()
+        u_row = self._usage_db.execute('SELECT COALESCE(MAX(seq), 0) FROM llm_usage_ledger').fetchone()
+        t_seq = int(t_row[0]) if t_row is not None else 0
+        u_seq = int(u_row[0]) if u_row is not None else 0
+        return max(t_seq, u_seq) + 1
+
+    def record_failed_turn(
+        self,
+        *,
+        turn_id: str,
+        grant_id: str,
+        tenant_id: str,
+        work_order_id: str,
+        request_digest: str,
+        error_code: str,
+        receipt_digest: str,
+    ) -> None:
+        self._turn_db.execute('BEGIN IMMEDIATE')
+        try:
+            self._turn_db.execute(
+                """
+                INSERT INTO agent_turn_log (
+                    turn_id, grant_id, tenant_id, work_order_id, status,
+                    request_digest, response_digest, usage_entry_digest, error_code, receipt_digest
+                ) VALUES (?, ?, ?, ?, 'failed', ?, '', '', ?, ?)
+                """,
+                (turn_id, grant_id, tenant_id, work_order_id, request_digest, error_code, receipt_digest),
+            )
+            self._turn_db.execute('COMMIT')
+        except BaseException:
+            self._turn_db.execute('ROLLBACK')
+            raise
+
+    def record_usage_entry(
+        self,
+        *,
+        turn_id: str,
+        grant_id: str,
+        tenant_id: str,
+        work_order_id: str,
+        provider_id: str,
+        model: str,
+        prompt_tokens: int,
+        completion_tokens: int,
+        total_tokens: int,
+        response_digest: str,
+        entry_digest: str,
+    ) -> None:
+        self._usage_db.execute('BEGIN IMMEDIATE')
+        try:
+            self._usage_db.execute(
+                """
+                INSERT INTO llm_usage_ledger (
+                    turn_id, grant_id, tenant_id, work_order_id, provider_id, model,
+                    prompt_tokens, completion_tokens, total_tokens, response_digest, entry_digest
+                ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+                """,
+                (
+                    turn_id,
+                    grant_id,
+                    tenant_id,
+                    work_order_id,
+                    provider_id,
+                    model,
+                    prompt_tokens,
+                    completion_tokens,
+                    total_tokens,
+                    response_digest,
+                    entry_digest,
+                ),
+            )
+            self._usage_db.execute('COMMIT')
+        except BaseException:
+            self._usage_db.execute('ROLLBACK')
+            raise
+
+    def record_completed_turn(
+        self,
+        *,
+        turn_id: str,
+        grant_id: str,
+        tenant_id: str,
+        work_order_id: str,
+        request_digest: str,
+        response_digest: str,
+        usage_entry_digest: str,
+        receipt_digest: str,
+    ) -> None:
+        self._turn_db.execute('BEGIN IMMEDIATE')
+        try:
+            self._turn_db.execute(
+                """
+                INSERT INTO agent_turn_log (
+                    turn_id, grant_id, tenant_id, work_order_id, status,
+                    request_digest, response_digest, usage_entry_digest, error_code, receipt_digest
+                ) VALUES (?, ?, ?, ?, 'completed', ?, ?, ?, '', ?)
+                """,
+                (
+                    turn_id,
+                    grant_id,
+                    tenant_id,
+                    work_order_id,
+                    request_digest,
+                    response_digest,
+                    usage_entry_digest,
+                    receipt_digest,
+                ),
+            )
+            self._turn_db.execute('COMMIT')
+        except BaseException:
+            self._turn_db.execute('ROLLBACK')
+            raise
+
+    def export_store_audit_stats(self) -> dict:
+        for conn in (self._grant_db, self._usage_db, self._turn_db):
+            conn.execute('PRAGMA wal_checkpoint(TRUNCATE)')
+
+        store_sha256s = {
+            AGENT_STORE_FILENAMES[0]: _file_sha256(self._grant_path),
+            AGENT_STORE_FILENAMES[1]: _file_sha256(self._usage_path),
+            AGENT_STORE_FILENAMES[2]: _file_sha256(self._turn_path),
+        }
+        grant_count = int(self._grant_db.execute('SELECT COUNT(*) FROM agent_grants').fetchone()[0])
+        active_grant_count = int(
+            self._grant_db.execute("SELECT COUNT(*) FROM agent_grants WHERE state = 'active'").fetchone()[0]
+        )
+        completed_turn_count = int(
+            self._turn_db.execute("SELECT COUNT(*) FROM agent_turn_log WHERE status = 'completed'").fetchone()[0]
+        )
+        failed_turn_count = int(
+            self._turn_db.execute("SELECT COUNT(*) FROM agent_turn_log WHERE status = 'failed'").fetchone()[0]
+        )
+        total_tokens_used = int(
+            self._usage_db.execute('SELECT COALESCE(SUM(total_tokens), 0) FROM llm_usage_ledger').fetchone()[0]
+        )
+        return {
+            'store_sha256s': store_sha256s,
+            'grant_count': grant_count,
+            'active_grant_count': active_grant_count,
+            'completed_turn_count': completed_turn_count,
+            'failed_turn_count': failed_turn_count,
+            'total_tokens_used': total_tokens_used,
+        }
+
+    def close(self) -> None:
+        for conn in (self._grant_db, self._usage_db, self._turn_db):
+            try:
+                conn.close()
+            except Exception:
+                pass

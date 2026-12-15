@@ -1,10 +1,11 @@
-"""Governed Agent LLM Execution Engine over 3 independent per-owner SQLite stores (CT677).
+"""Governed Agent LLM Execution Engine over framework-free `AgentStorePort` (CT677, CT690).
 
 Connects `LlmProviderPort` through fail-closed pre-invocation governance and post-invocation
-authoritative accounting with zero cross-owner joint SQLite transactions:
-  1. `bp03_agent_grant.sqlite`      — BP03 grant lifecycle (`active` -> `revoked`), model allowlist, budget cap;
-  2. `bp03r1_llm_usage_ledger.sqlite` — BP03R1 append-only technical token usage ledger;
-  3. `bp01_agent_turn_log.sqlite`   — BP01 append-only turn execution & failure provenance log.
+authoritative accounting with zero cross-owner joint transactions and zero direct database
+driver imports in domain logic:
+  1. BP03 Grant store (`bp03_agent_grant.sqlite` on Option A2) — lifecycle, model allowlist, budget cap;
+  2. BP03R1 Usage ledger (`bp03r1_llm_usage_ledger.sqlite`) — append-only technical token usage;
+  3. BP01 Turn log (`bp01_agent_turn_log.sqlite`) — append-only turn execution & failure provenance.
 
 Pure Python 3.9+ standard library, zero unlocked third-party deps, zero test-module imports.
 Honesty boundary: local AP00 governed Agent execution prototype; does NOT alter formal Gate status.
@@ -16,7 +17,6 @@ import hashlib
 import json
 from pathlib import Path
 import re
-import sqlite3
 import threading
 from typing import Callable, Iterable, Optional, Tuple
 
@@ -36,16 +36,17 @@ from veronica.adapters.llm_provider_boundary import (
     LlmToolDefinition,
     LlmUsageRecord,
 )
+from veronica.adapters.store_boundary import (
+    AGENT_STORE_FILENAMES,
+    AgentStorePort,
+    SqliteAgentStoreBundle,
+)
 
 
 AGENT_AUDIT_SNAPSHOT_FORMAT = 'veronica-governed-agent-audit-snapshot-v1'
 _SAFE_ID_RE = re.compile(r'^[A-Za-z0-9][A-Za-z0-9._-]{0,63}\Z')
 _SHA256_RE = re.compile(r'^sha256:[0-9a-f]{64}$')
-_STORE_FILENAMES = (
-    'bp03_agent_grant.sqlite',
-    'bp03r1_llm_usage_ledger.sqlite',
-    'bp01_agent_turn_log.sqlite',
-)
+_STORE_FILENAMES = AGENT_STORE_FILENAMES
 _SNAPSHOT_BODY_KEYS = frozenset((
     'format',
     'tenant_id',
@@ -74,17 +75,6 @@ def _canonical_digest(obj: dict) -> str:
     return 'sha256:' + hashlib.sha256(raw).hexdigest()
 
 
-def _file_sha256(path: Path) -> str:
-    h = hashlib.sha256()
-    with path.open('rb') as f:
-        while True:
-            chunk = f.read(65536)
-            if not chunk:
-                break
-            h.update(chunk)
-    return 'sha256:' + h.hexdigest()
-
-
 def _honest_maturity() -> dict:
     return {
         'formal_contract_gate_passed': FORMAL_CONTRACT_GATE_PASSED,
@@ -98,110 +88,35 @@ def _honest_maturity() -> dict:
     }
 
 
-def _open_owner_db(path: Path) -> sqlite3.Connection:
-    if path.is_symlink():
-        raise ValueError(f'agent-store-symlink-rejected:{path.name}')
-    conn = sqlite3.connect(str(path), isolation_level=None, check_same_thread=False)
-    conn.execute('PRAGMA journal_mode = WAL')
-    conn.execute('PRAGMA synchronous = FULL')
-    conn.execute('PRAGMA foreign_keys = ON')
-    return conn
-
-
 class GovernedAgentLlmRunner:
-    """Per-tenant governed LLM execution runner over 3 independent per-owner SQLite stores."""
+    """Per-tenant governed LLM execution runner over an injected or SQLite `AgentStorePort`."""
 
-    def __init__(self, data_dir: Path, tenant_id: str, provider: LlmProviderPort) -> None:
+    def __init__(
+        self,
+        data_dir: Optional[Path],
+        tenant_id: str,
+        provider: LlmProviderPort,
+        *,
+        store: Optional[AgentStorePort] = None,
+    ) -> None:
         self._tenant_id = _validate_id(tenant_id, 'tenant_id')
         if not isinstance(provider, LlmProviderPort):
             raise ValueError('agent-invalid-llm-provider')
         self._provider = provider
         self._lock = threading.RLock()
 
-        base = Path(data_dir)
-        if base.is_symlink():
-            raise ValueError('agent-data-dir-symlink-rejected')
-        base.mkdir(parents=True, exist_ok=True)
-        self._dir = base.resolve(strict=True)
-
-        self._grant_path = self._dir / _STORE_FILENAMES[0]
-        self._usage_path = self._dir / _STORE_FILENAMES[1]
-        self._turn_path = self._dir / _STORE_FILENAMES[2]
-
-        opened = []
-        try:
-            self._grant_db = _open_owner_db(self._grant_path)
-            opened.append(self._grant_db)
-            self._usage_db = _open_owner_db(self._usage_path)
-            opened.append(self._usage_db)
-            self._turn_db = _open_owner_db(self._turn_path)
-            opened.append(self._turn_db)
-            self._init_schemas()
-        except BaseException:
-            for conn in opened:
-                try:
-                    conn.close()
-                except Exception:
-                    pass
-            raise
-
-    def _init_schemas(self) -> None:
-        self._grant_db.execute(
-            """
-            CREATE TABLE IF NOT EXISTS agent_grants (
-                grant_id TEXT PRIMARY KEY,
-                tenant_id TEXT NOT NULL,
-                principal_id TEXT NOT NULL,
-                allowed_models_json TEXT NOT NULL,
-                budget_token_limit INTEGER NOT NULL,
-                max_tokens_per_call INTEGER NOT NULL,
-                state TEXT NOT NULL
-            )
-            """
-        )
-        self._usage_db.execute(
-            """
-            CREATE TABLE IF NOT EXISTS llm_usage_ledger (
-                seq INTEGER PRIMARY KEY AUTOINCREMENT,
-                turn_id TEXT NOT NULL UNIQUE,
-                grant_id TEXT NOT NULL,
-                tenant_id TEXT NOT NULL,
-                work_order_id TEXT NOT NULL,
-                provider_id TEXT NOT NULL,
-                model TEXT NOT NULL,
-                prompt_tokens INTEGER NOT NULL,
-                completion_tokens INTEGER NOT NULL,
-                total_tokens INTEGER NOT NULL,
-                response_digest TEXT NOT NULL,
-                entry_digest TEXT NOT NULL
-            )
-            """
-        )
-        self._turn_db.execute(
-            """
-            CREATE TABLE IF NOT EXISTS agent_turn_log (
-                seq INTEGER PRIMARY KEY AUTOINCREMENT,
-                turn_id TEXT NOT NULL UNIQUE,
-                grant_id TEXT NOT NULL,
-                tenant_id TEXT NOT NULL,
-                work_order_id TEXT NOT NULL,
-                status TEXT NOT NULL,
-                request_digest TEXT NOT NULL,
-                response_digest TEXT NOT NULL,
-                usage_entry_digest TEXT NOT NULL,
-                error_code TEXT NOT NULL,
-                receipt_digest TEXT NOT NULL
-            )
-            """
-        )
+        if store is not None:
+            if not isinstance(store, AgentStorePort):
+                raise ValueError('agent-invalid-store-port')
+            self._store: AgentStorePort = store
+        else:
+            if data_dir is None:
+                raise ValueError('agent-data-dir-required')
+            self._store = SqliteAgentStoreBundle(Path(data_dir))
 
     def close(self) -> None:
         with self._lock:
-            for conn in (self._grant_db, self._usage_db, self._turn_db):
-                try:
-                    conn.close()
-                except Exception:
-                    pass
+            self._store.close()
 
     def issue_grant(
         self,
@@ -226,27 +141,14 @@ class GovernedAgentLlmRunner:
             'agent-grant-invalid-max-tokens-per-call',
         )
         with self._lock:
-            self._grant_db.execute('BEGIN IMMEDIATE')
-            try:
-                existing = self._grant_db.execute(
-                    'SELECT grant_id FROM agent_grants WHERE grant_id = ?',
-                    (gid,),
-                ).fetchone()
-                if existing is not None:
-                    raise ValueError(f'agent-grant-already-exists:{gid}')
-                self._grant_db.execute(
-                    """
-                    INSERT INTO agent_grants (
-                        grant_id, tenant_id, principal_id, allowed_models_json,
-                        budget_token_limit, max_tokens_per_call, state
-                    ) VALUES (?, ?, ?, ?, ?, ?, 'active')
-                    """,
-                    (gid, self._tenant_id, pid, json.dumps(models), budget_token_limit, max_tokens_per_call),
-                )
-                self._grant_db.execute('COMMIT')
-            except BaseException:
-                self._grant_db.execute('ROLLBACK')
-                raise
+            self._store.issue_grant(
+                grant_id=gid,
+                tenant_id=self._tenant_id,
+                principal_id=pid,
+                allowed_models=models,
+                budget_token_limit=budget_token_limit,
+                max_tokens_per_call=max_tokens_per_call,
+            )
         return {
             'grant_id': gid,
             'tenant_id': self._tenant_id,
@@ -264,36 +166,15 @@ class GovernedAgentLlmRunner:
         if c_tenant != self._tenant_id:
             raise PermissionError('agent-grant-tenant-mismatch')
         with self._lock:
-            self._grant_db.execute('BEGIN IMMEDIATE')
-            try:
-                row = self._grant_db.execute(
-                    'SELECT tenant_id, principal_id, state FROM agent_grants WHERE grant_id = ?',
-                    (gid,),
-                ).fetchone()
-                if row is None:
-                    raise ValueError(f'agent-grant-not-found:{gid}')
-                if row[0] != c_tenant or row[1] != c_principal:
-                    raise PermissionError('agent-grant-principal-mismatch')
-                self._grant_db.execute("UPDATE agent_grants SET state = 'revoked' WHERE grant_id = ?", (gid,))
-                self._grant_db.execute('COMMIT')
-            except BaseException:
-                self._grant_db.execute('ROLLBACK')
-                raise
+            self._store.revoke_grant(
+                grant_id=gid,
+                caller_tenant_id=c_tenant,
+                caller_principal_id=c_principal,
+            )
         return {'grant_id': gid, 'tenant_id': self._tenant_id, 'state': 'revoked'}
 
-    def _used_tokens_for_grant(self, grant_id: str) -> int:
-        row = self._usage_db.execute(
-            'SELECT COALESCE(SUM(total_tokens), 0) FROM llm_usage_ledger WHERE grant_id = ?',
-            (grant_id,),
-        ).fetchone()
-        return int(row[0]) if row is not None else 0
-
     def _next_turn_id(self, work_order_id: str) -> str:
-        t_row = self._turn_db.execute('SELECT COALESCE(MAX(seq), 0) FROM agent_turn_log').fetchone()
-        u_row = self._usage_db.execute('SELECT COALESCE(MAX(seq), 0) FROM llm_usage_ledger').fetchone()
-        t_seq = int(t_row[0]) if t_row is not None else 0
-        u_seq = int(u_row[0]) if u_row is not None else 0
-        next_seq = max(t_seq, u_seq) + 1
+        next_seq = self._store.next_turn_seq()
         return f'{work_order_id}-turn-{next_seq:04d}'
 
     def execute_turn(
@@ -314,28 +195,22 @@ class GovernedAgentLlmRunner:
             raise PermissionError('agent-grant-tenant-mismatch')
 
         with self._lock:
-            row = self._grant_db.execute(
-                """
-                SELECT tenant_id, principal_id, allowed_models_json,
-                       budget_token_limit, max_tokens_per_call, state
-                FROM agent_grants WHERE grant_id = ?
-                """,
-                (gid,),
-            ).fetchone()
-            if row is None:
+            grant = self._store.get_grant(gid)
+            if grant is None:
                 raise ValueError(f'agent-grant-not-found:{gid}')
-            g_tenant, g_principal, models_json, budget_limit, max_per_call, state = row
-            if g_tenant != c_tenant or g_principal != c_principal:
+            if grant['tenant_id'] != c_tenant or grant['principal_id'] != c_principal:
                 raise PermissionError('agent-grant-principal-mismatch')
-            if state != 'active':
+            if grant['state'] != 'active':
                 raise PermissionError('agent-grant-revoked')
-            allowed_models = set(json.loads(models_json))
+            allowed_models = set(grant['allowed_models'])
             if request.model not in allowed_models:
                 raise PermissionError(f'agent-model-not-allowed:{request.model}')
+            max_per_call = int(grant['max_tokens_per_call'])
             if request.max_tokens > max_per_call:
                 raise PermissionError('agent-max-tokens-exceeded')
 
-            used_before = self._used_tokens_for_grant(gid)
+            budget_limit = int(grant['budget_token_limit'])
+            used_before = self._store.used_tokens_for_grant(gid)
             if used_before + request.max_tokens > budget_limit:
                 raise PermissionError('agent-budget-exceeded')
 
@@ -383,21 +258,15 @@ class GovernedAgentLlmRunner:
                     'error_code': err_code,
                 }
                 fail_digest = _canonical_digest(fail_body)
-                self._turn_db.execute('BEGIN IMMEDIATE')
-                try:
-                    self._turn_db.execute(
-                        """
-                        INSERT INTO agent_turn_log (
-                            turn_id, grant_id, tenant_id, work_order_id, status,
-                            request_digest, response_digest, usage_entry_digest, error_code, receipt_digest
-                        ) VALUES (?, ?, ?, ?, 'failed', ?, '', '', ?, ?)
-                        """,
-                        (turn_id, gid, c_tenant, wid, req_digest, err_code, fail_digest),
-                    )
-                    self._turn_db.execute('COMMIT')
-                except BaseException:
-                    self._turn_db.execute('ROLLBACK')
-                    raise
+                self._store.record_failed_turn(
+                    turn_id=turn_id,
+                    grant_id=gid,
+                    tenant_id=c_tenant,
+                    work_order_id=wid,
+                    request_digest=req_digest,
+                    error_code=err_code,
+                    receipt_digest=fail_digest,
+                )
                 raise
 
             # Independent BP03R1 usage ledger commit.
@@ -414,33 +283,19 @@ class GovernedAgentLlmRunner:
                 'response_digest': res.response_digest,
             }
             usage_digest = _canonical_digest(usage_body)
-            self._usage_db.execute('BEGIN IMMEDIATE')
-            try:
-                self._usage_db.execute(
-                    """
-                    INSERT INTO llm_usage_ledger (
-                        turn_id, grant_id, tenant_id, work_order_id, provider_id, model,
-                        prompt_tokens, completion_tokens, total_tokens, response_digest, entry_digest
-                    ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
-                    """,
-                    (
-                        turn_id,
-                        gid,
-                        c_tenant,
-                        wid,
-                        res.provider_id,
-                        res.model,
-                        res.usage.prompt_tokens,
-                        res.usage.completion_tokens,
-                        res.usage.total_tokens,
-                        res.response_digest,
-                        usage_digest,
-                    ),
-                )
-                self._usage_db.execute('COMMIT')
-            except BaseException:
-                self._usage_db.execute('ROLLBACK')
-                raise
+            self._store.record_usage_entry(
+                turn_id=turn_id,
+                grant_id=gid,
+                tenant_id=c_tenant,
+                work_order_id=wid,
+                provider_id=res.provider_id,
+                model=res.model,
+                prompt_tokens=res.usage.prompt_tokens,
+                completion_tokens=res.usage.completion_tokens,
+                total_tokens=res.usage.total_tokens,
+                response_digest=res.response_digest,
+                entry_digest=usage_digest,
+            )
 
             # Independent BP01 turn receipt commit.
             rcpt_body = {
@@ -454,21 +309,16 @@ class GovernedAgentLlmRunner:
                 'usage_entry_digest': usage_digest,
             }
             rcpt_digest = _canonical_digest(rcpt_body)
-            self._turn_db.execute('BEGIN IMMEDIATE')
-            try:
-                self._turn_db.execute(
-                    """
-                    INSERT INTO agent_turn_log (
-                        turn_id, grant_id, tenant_id, work_order_id, status,
-                        request_digest, response_digest, usage_entry_digest, error_code, receipt_digest
-                    ) VALUES (?, ?, ?, ?, 'completed', ?, ?, ?, '', ?)
-                    """,
-                    (turn_id, gid, c_tenant, wid, req_digest, res.response_digest, usage_digest, rcpt_digest),
-                )
-                self._turn_db.execute('COMMIT')
-            except BaseException:
-                self._turn_db.execute('ROLLBACK')
-                raise
+            self._store.record_completed_turn(
+                turn_id=turn_id,
+                grant_id=gid,
+                tenant_id=c_tenant,
+                work_order_id=wid,
+                request_digest=req_digest,
+                response_digest=res.response_digest,
+                usage_entry_digest=usage_digest,
+                receipt_digest=rcpt_digest,
+            )
 
             used_after = used_before + res.usage.total_tokens
             return {
@@ -614,36 +464,16 @@ class GovernedAgentLlmRunner:
         if c_tenant != self._tenant_id:
             raise PermissionError('agent-audit-tenant-mismatch')
         with self._lock:
-            for conn in (self._grant_db, self._usage_db, self._turn_db):
-                conn.execute('PRAGMA wal_checkpoint(TRUNCATE)')
-
-            store_sha256s = {
-                _STORE_FILENAMES[0]: _file_sha256(self._grant_path),
-                _STORE_FILENAMES[1]: _file_sha256(self._usage_path),
-                _STORE_FILENAMES[2]: _file_sha256(self._turn_path),
-            }
-            grant_count = int(self._grant_db.execute('SELECT COUNT(*) FROM agent_grants').fetchone()[0])
-            active_grant_count = int(
-                self._grant_db.execute("SELECT COUNT(*) FROM agent_grants WHERE state = 'active'").fetchone()[0]
-            )
-            completed_turn_count = int(
-                self._turn_db.execute("SELECT COUNT(*) FROM agent_turn_log WHERE status = 'completed'").fetchone()[0]
-            )
-            failed_turn_count = int(
-                self._turn_db.execute("SELECT COUNT(*) FROM agent_turn_log WHERE status = 'failed'").fetchone()[0]
-            )
-            total_tokens_used = int(
-                self._usage_db.execute('SELECT COALESCE(SUM(total_tokens), 0) FROM llm_usage_ledger').fetchone()[0]
-            )
+            stats = self._store.export_store_audit_stats()
             body = {
                 'format': AGENT_AUDIT_SNAPSHOT_FORMAT,
                 'tenant_id': self._tenant_id,
-                'store_sha256s': store_sha256s,
-                'grant_count': grant_count,
-                'active_grant_count': active_grant_count,
-                'completed_turn_count': completed_turn_count,
-                'failed_turn_count': failed_turn_count,
-                'total_tokens_used': total_tokens_used,
+                'store_sha256s': stats['store_sha256s'],
+                'grant_count': int(stats['grant_count']),
+                'active_grant_count': int(stats['active_grant_count']),
+                'completed_turn_count': int(stats['completed_turn_count']),
+                'failed_turn_count': int(stats['failed_turn_count']),
+                'total_tokens_used': int(stats['total_tokens_used']),
                 'maturity': _honest_maturity(),
             }
             return dict(body, agent_audit_snapshot_digest=_canonical_digest(body))

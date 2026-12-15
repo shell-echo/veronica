@@ -1,5 +1,8 @@
 # 实施切片计划索引
 
+[CT690 方案 A3 存储可移植基座：框架无关 `AgentStorePort` 与纯 stdlib `SqliteAgentStoreBundle` 解耦](CT690_AGENT_STORE_PORT_ABSTRACTION.md)
+`accepted`（阶段 AP00/方案 A3→在 `src/veronica/adapters/store_boundary.py` 抽象框架无关 `AgentStorePort` 与 `SqliteAgentStoreBundle`，将 `GovernedAgentLlmRunner` 与 `sqlite3` 解耦以支撑多主机 PostgreSQL 切换，非正式 Gate 声明）。三环境 + Go Witness 跨语言全绿（双版 15 项 + 隔离 A2 **10/10 OK**），`governed_agent_runner.py` 零 `sqlite3` 直接导入，独立首审 **`0/0/0`**（全仓零遗留 P3）。
+
 [CT689 登记 G1-A + G2-A 推进顺序与 C7 三项显式阻断机器核验器（`veronica verify-c7-blockers`）](CT689_G1A_G2A_C7_BLOCKER_CLOSURE_VERIFIER.md)
 `accepted`（阶段 D/C7→按授权登记 `G1-A + G2-A` 顺序，交付纯 stdlib `src/veronica/c7_blocker_verifier.py` 与 `veronica verify-c7-blockers` CLI 对 B1 8,600 原父、B2 49 项 r36 新要求与 B3 目标环境实机证据进行机器可复验闭合度审计并接入双版 CI 第 19 套集成测试，不越权签发正式 Gate）。双版 Python **2/2 OK** 且实机绑定新加坡 Linux `arm64` 移交包跨版本同摘要（`c7_blocker_dossier_digest = sha256:ee93adfb...`、`all_three_blockers_ready_for_signoff = true`），独立终审 **`0/0/0`**（全仓零遗留 P3）。
 

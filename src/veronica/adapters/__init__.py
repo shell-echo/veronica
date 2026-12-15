@@ -38,6 +38,8 @@ _EXPORT_MAP = {
     'HmacSignatureAdapter': 'veronica.adapters.signature_boundary',
     'SignatureVerificationError': 'veronica.adapters.signature_boundary',
     'SignatureVerifierPort': 'veronica.adapters.signature_boundary',
+    'AgentStorePort': 'veronica.adapters.store_boundary',
+    'SqliteAgentStoreBundle': 'veronica.adapters.store_boundary',
 }
 
 __all__ = tuple(sorted(_EXPORT_MAP))

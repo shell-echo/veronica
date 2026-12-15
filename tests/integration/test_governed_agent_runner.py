@@ -18,6 +18,7 @@ import time
 import unittest
 
 from veronica.adapters import (
+    AgentStorePort,
     DeterministicStubLlmAdapter,
     Ed25519SignatureAdapter,
     HmacSignatureAdapter,
@@ -31,6 +32,7 @@ from veronica.adapters import (
     LlmUsageRecord,
     MultiTenantAsgiAdapter,
     OpenAICompatibleHttpAdapter,
+    SqliteAgentStoreBundle,
     sign_ed25519_request,
 )
 from veronica.governed_agent_runner import (
@@ -1186,6 +1188,118 @@ class TestGovernedAgentLlmRunner(unittest.TestCase):
             self.assertTrue(out['agent_audit_verification']['verified'])
             self.assertTrue(out['module_audit_verification']['verified'])
             self.assertTrue(a_out.is_file() and m_out.is_file())
+
+    def test_ct690_agent_store_port_decoupling_and_custom_backend_injection(self) -> None:
+        # 1. GovernedAgentLlmRunner must have zero direct sqlite3 imports.
+        runner_src = (Path(__file__).resolve().parents[2] / 'src' / 'veronica' / 'governed_agent_runner.py').read_text(encoding='utf-8')
+        self.assertNotIn('import sqlite3', runner_src)
+
+        # 2. SqliteAgentStoreBundle satisfies AgentStorePort.
+        with tempfile.TemporaryDirectory() as td:
+            bundle = SqliteAgentStoreBundle(Path(td))
+            try:
+                self.assertIsInstance(bundle, AgentStorePort)
+            finally:
+                bundle.close()
+
+        # 3. Invalid store port or missing data_dir fails closed.
+        with self.assertRaisesRegex(ValueError, 'agent-invalid-store-port'):
+            GovernedAgentLlmRunner(None, 'tenant-p', DeterministicStubLlmAdapter(), store='not-a-store')  # type: ignore[arg-type]
+        with self.assertRaisesRegex(ValueError, 'agent-data-dir-required'):
+            GovernedAgentLlmRunner(None, 'tenant-p', DeterministicStubLlmAdapter())
+
+        # 4. Injected custom AgentStorePort runs full grant -> turn -> audit without touching filesystem!
+        class _DictStorePort:
+            def __init__(self) -> None:
+                self.grants = {}
+                self.usage = []
+                self.turns = []
+                self.closed = False
+
+            def issue_grant(self, *, grant_id, tenant_id, principal_id, allowed_models, budget_token_limit, max_tokens_per_call):
+                if grant_id in self.grants:
+                    raise ValueError(f'agent-grant-already-exists:{grant_id}')
+                self.grants[grant_id] = {
+                    'tenant_id': tenant_id,
+                    'principal_id': principal_id,
+                    'allowed_models': list(allowed_models),
+                    'budget_token_limit': budget_token_limit,
+                    'max_tokens_per_call': max_tokens_per_call,
+                    'state': 'active',
+                }
+
+            def revoke_grant(self, *, grant_id, caller_tenant_id, caller_principal_id):
+                g = self.grants.get(grant_id)
+                if g is None:
+                    raise ValueError(f'agent-grant-not-found:{grant_id}')
+                if g['tenant_id'] != caller_tenant_id or g['principal_id'] != caller_principal_id:
+                    raise PermissionError('agent-grant-principal-mismatch')
+                g['state'] = 'revoked'
+
+            def get_grant(self, grant_id):
+                return self.grants.get(grant_id)
+
+            def used_tokens_for_grant(self, grant_id):
+                return sum(u['total_tokens'] for u in self.usage if u['grant_id'] == grant_id)
+
+            def next_turn_seq(self):
+                return max(len(self.turns), len(self.usage)) + 1
+
+            def record_failed_turn(self, **kw):
+                self.turns.append({**kw, 'status': 'failed'})
+
+            def record_usage_entry(self, **kw):
+                self.usage.append(dict(kw))
+
+            def record_completed_turn(self, **kw):
+                self.turns.append({**kw, 'status': 'completed'})
+
+            def export_store_audit_stats(self):
+                sha = 'sha256:' + 'e' * 64
+                return {
+                    'store_sha256s': {
+                        'bp03_agent_grant.sqlite': sha,
+                        'bp03r1_llm_usage_ledger.sqlite': sha,
+                        'bp01_agent_turn_log.sqlite': sha,
+                    },
+                    'grant_count': len(self.grants),
+                    'active_grant_count': sum(1 for g in self.grants.values() if g['state'] == 'active'),
+                    'completed_turn_count': sum(1 for t in self.turns if t['status'] == 'completed'),
+                    'failed_turn_count': sum(1 for t in self.turns if t['status'] == 'failed'),
+                    'total_tokens_used': sum(u['total_tokens'] for u in self.usage),
+                }
+
+            def close(self):
+                self.closed = True
+
+        custom_store = _DictStorePort()
+        self.assertIsInstance(custom_store, AgentStorePort)
+        runner = GovernedAgentLlmRunner(None, 'tenant-port', DeterministicStubLlmAdapter(), store=custom_store)
+        try:
+            runner.issue_grant(
+                grant_id='g-port-1',
+                principal_id='p-port',
+                allowed_models=['gpt-4o-mini'],
+                budget_token_limit=100,
+                max_tokens_per_call=30,
+            )
+            res = runner.execute_turn(
+                caller_tenant_id='tenant-port',
+                caller_principal_id='p-port',
+                grant_id='g-port-1',
+                work_order_id='wo-port-1',
+                request=LlmCompletionRequest(
+                    model='gpt-4o-mini',
+                    messages=(LlmMessage(role='user', content='portability check'),),
+                    max_tokens=20,
+                ),
+            )
+            self.assertEqual(res['status'], 'completed')
+            snap = runner.export_audit_snapshot(caller_tenant_id='tenant-port')
+            self.assertTrue(verify_agent_audit_snapshot(snap)['verified'])
+        finally:
+            runner.close()
+        self.assertTrue(custom_store.closed)
 
 
 if __name__ == '__main__':

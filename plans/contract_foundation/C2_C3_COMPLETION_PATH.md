@@ -1,5 +1,8 @@
 # C2/C3当前收口路径
 
+[CT698 `build-gate-submission` 可选绑定 A3 双容器实机证据、Go Witness 对齐与全仓零 P3 总封板复验](../CT698_GATE_SUBMISSION_A3_BINDING_AND_FULL_REGRESSION.md)
+`accepted`（阶段 D/AP00 方案 A3 & 总封板→向后兼容扩展 `gate_submission_bundle.py`、`cli.py`（`--a3-container-report`）与 Go `1.26.10` Witness 支持可选绑定并 fail-closed 验真 `veronica-ap00-a3-container-stack-v1` 实机双容器报告，未传入时 100% 保持既有 10 键体零改动，非正式 Gate 声明）。在已合入 `main`（`9dbcf7f6`）的 CT697 基础上完成全仓双版总封板回归（Apple `3.9.6` & `mise` `3.13.16` 5 套核心 **19/19 OK** + 全 20 套集成 **86/86 OK** + A2/A3 双锁与 `verify-reproducible` `474` 文件跨版本同摘要 + 隔离 A2 **5/5 OK** + Go Witness **6/6 PASS + 2/2 OK** + 实机 A3 双容器审签包 Python/Go 双语言验真 `verified: true` + 既有新加坡 Linux `arm64` 10 键审签提交包 `sha256:c2ae9448...` 双语言零漂移兼容），独立终审 **`0/0/0`**（全仓零遗留 P3）。
+
 [CT697 受治理 Agent 只读 Grant 与实时剩余预算查询端点（`GET /v1/tenants/<t>/agent/grants`）](../CT697_AGENT_LIST_GRANTS_DUAL_STORE_AND_OPENAPI.md)
 `accepted`（阶段 AP00/受治理 Agent & 方案 A3→在 `AgentStorePort`、`SqliteAgentStoreBundle`、`PostgresAgentStoreBundle` 与 `GovernedAgentLlmRunner` 新增按租户与主体严格隔离的只读 `list_grants`（实时计算 `used_tokens` 与 `remaining_tokens`），在多租户 HTTP / ASGI 与 OpenAPI 3.1 契约同步暴露 `GET /v1/tenants/<t>/agent/grants` 并更新 `docs/DEPLOYMENT_PROTOTYPE.md` 第 8 节，零改动审计快照格式，非正式 Gate 声明）。在已合入 `main`（`338f5a34`）的 CT696 基础上，双版 Python `3.9.6` & `3.13.16` 27 项全绿 + 隔离 A2 **8/8 OK** + 本机 Docker 真实 `postgres:16-alpine` **4/4 OK（`1.971s`）** 实证同租户跨主体零泄漏与跨租户 `403`，独立首审 **`0/0/0`**（全仓零遗留 P3）。
 

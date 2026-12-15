@@ -1,6 +1,6 @@
 # CT698 `build-gate-submission` 可选绑定 A3 双容器实机证据、Go Witness 对齐与全仓零 P3 总封板复验
 
-- **状态**：`in_progress`
+- **状态**：`accepted`
 - **阶段**：阶段 D / AP00 方案 A3 & 总封板（扩展 `build-gate-submission` 与 Go `1.26.10` Witness 向后兼容支持可选绑定 `veronica-ap00-a3-container-stack-v1` 实机双容器报告，保持不传时 100% 逐字节兼容既有 10 键审签包与新加坡 Linux `arm64` 实机审签包，并完成全仓双版总封板回归；非正式 Gate 声明）
 - **基线**：`9dbcf7f6`（`main`，CT697 已合入，全仓零遗留 P3）
 - **分支**：`codex/ct698-gate-submission-a3-binding-and-full-regression`
@@ -54,4 +54,17 @@
 
 ## 偏差与剩余风险
 
-- 待执行与独立审查后如实记录。
+- 无偏离白名单与设计目标；独立只读审查首审发现 1 项 P3（`adl_a3_ok` 前置守卫 `type(adl) is dict` 防畸形 JSON 抛 `AttributeError`/`TypeError`），已当场修复并补齐 `--a3-container-report` 互斥测试，独立终审 **`0/0/0`**（`P1=0, P2=0, P3=0`，全仓零遗留 P3）。
+- 已完成全仓总封板验证：
+  - `git diff --check` 零错误，`src/veronica/` 零 `unittest`/`pytest`/`test_` 导入，`pyproject.toml: dependencies = []`，`tools/witness_go/go.mod` 零 `require`。
+  - 双版 Python（Apple CPython `3.9.6` & `mise` CPython `3.13.16`）：
+    - 5 套核心：**19/19 OK**；
+    - 全 20 套集成：**86/86 OK**（裸环境 5 项可选依赖跳过）；
+    - `veronica verify-lock-baseline --require-artifacts --runtime-lock`：A2（`sha256:8e2bdcb9...`）与 A3（`sha256:a411551e...`）双锁跨版本摘要逐字节一致；
+    - `veronica verify-reproducible`：`file_count = 474`、`source_tree_digest = sha256:49f80740...`、`evidence_bundle_digest = sha256:9f5b303f...` 跨版本逐字节一致；
+    - 隔离 A2 `tools/runtime/.venv`：`test_a2_live_uvicorn_ed25519` **5/5 OK（`1.071s`）**；
+    - Go `1.26.10` Witness：`go test -v -count=1 ./...` **6/6 PASS** + 双版 `test_go_witness_cross_language` **2/2 OK**。
+  - 实机端到端：`veronica verify-a3-container-stack` → `veronica build-gate-submission --runtime-lock tools/runtime/requirements.a3.lock.json --a3-container-report ...` → Python + Go 双语言离线验真均通过（`verified: true`、`external_a3_container_attached: true`、`submission_bundle_digest = sha256:b6987ccc...`）。
+  - 向后兼容零漂移复验：既有新加坡 Linux `arm64` 10 键审签提交包（`sha256:c2ae9448...`）在 Python + Go 双语言离线验真中均保持 `verified: true`。
+- 剩余风险：
+  - 本切片为审签提交包能力扩展与全仓工程级回归封板，不构成正式 `ContractArtifactGate`、`ApplicationDependencyLockGate`、`PlatformIntegrationGate`、`DeploymentQualificationGate` 或 `ProductionApproval`。

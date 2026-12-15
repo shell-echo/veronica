@@ -32,7 +32,7 @@
 
 ## 4. 状态 / 阶段
 
-- 当前状态：`in_progress`
+- 当前状态：`accepted`
 - 所属阶段：AP00 / r36 8-Gate 正式审签准备总包（CT728–CT730 第 2 片，非正式 Gate 签发声明）
 
 ## 5. 验证计划
@@ -49,4 +49,9 @@
 
 ## 7. 偏差与剩余风险
 
-- 待验证与独立审查完成后登记。
+- **偏差**：无（所有修改严格落入白名单 6 个文件；未修改 `spec/contract/source_inputs/`、`pyproject.toml`、`tools/witness_go/go.mod`（零 `require` 且无 `go.sum`）或 8 项诚实成熟度标志）。
+- **验证与审查结论**：
+  - Go `1.26.10` Witness：`gofmt -l tools/witness_go/` 零差异、`go vet ./...` 零警告、`go test -count=1 -v ./...` **10/10 PASS**（含 `math.MaxInt64` 溢出拦截、`--expected-gate` 退出码 `2`、重复/自循环摘要、矩阵错序/篡改状态、额外键与重复 JSON 键负测）。
+  - 双版 Python（Apple CPython `3.9.6` & `mise` Python `3.13.16`，`-B -W default`）执行 `tests.integration.test_go_witness_cross_language` 均 **2/2 OK** 零警告，覆盖全部 10 类制品跨语言验真与篡改外层摘要/篡改矩阵状态/重复键阻断。
+  - 独立只读审查首轮提出 `P2=1, P3=1`（`math.MaxInt64` 防 `int64` 溢出绕过、补齐跨语言外层摘要篡改负测、`--expected-gate` 退出码 `2` 与 `gofmt`），全部关闭后复审确认 **`P1=0, P2=0, P3=0`**，全仓零遗留 P3。
+- **剩余风险与诚实边界**：Go Witness 对准备总包的跨语言验真保持全部诚实标志（`prototype_only: true`、`formal_kernel_freeze_passed: false`、`public_activation_created: false`、`production_approved: false`），绝不等同于正式 Gate 签批；收官片 CT730 将归档正式审签操作总包文档、同步 CI/部署文档并完成 CT728–CT730 全仓总封板。

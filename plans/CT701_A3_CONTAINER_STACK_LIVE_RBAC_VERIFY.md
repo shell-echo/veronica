@@ -1,6 +1,6 @@
 # CT701 `veronica verify-a3-container-stack` 实机双容器接入只读 RBAC 职责分离全链验真
 
-- **状态**：`in_progress`
+- **状态**：`accepted`
 - **阶段**：阶段 AP00 / 方案 A3 & RBAC 容器级实证（在 `verify_a3_container_stack()` 中自动挂载只读 `rbac_policy.json` 至 `--rbac-policy-file /etc/veronica/rbac_policy.json`，在真实 `Dockerfile.a3` + `postgres:16-alpine` 只读双容器内实证 `tenant_admin` 委派 Grant → `agent_operator` `/rbac/whoami` & `/agent/turns` → `auditor` 只读 `/agent/audit` 且写操作 `403` → `tenant_admin` 应急吊销 → `SIGKILL` 空目录冷启摘要一致 + Go Witness 跨语言验真，保持 `veronica-ap00-a3-container-stack-v1` 报告格式 100% 兼容；非正式 Gate 声明）
 - **基线**：`1bded129`（`main`，CT700 700 号里程碑已合入，全仓零遗留 P3）
 - **分支**：`codex/ct701-a3-container-stack-live-rbac-verify`
@@ -43,4 +43,10 @@
 
 ## 偏差与剩余风险
 
-- 待执行与独立审查后如实记录。
+- 无偏离白名单与设计目标；独立只读审查首审 **`0/0/0`**（`P1=0, P2=0, P3=0`，全仓零遗留 P3）。
+- 已完成验证：
+  - `git diff --check` 零错误，`src/veronica/` 零 `unittest`/`pytest`/`test_` 导入，`veronica-ap00-a3-container-stack-v1` 报告字段集 100% 保持兼容。
+  - 双版 Python（Apple `3.9.6` & `mise` `3.13.16`）：`tests.integration.test_container_verifier` **4/4 OK**。
+  - 裸宿主机 Apple CPython `3.9.6` 实跑 `veronica verify-a3-container-stack` 全绿（`13s`，`a3_container_stack_digest = sha256:c8d2bf4a...`）：只读 `Dockerfile.a3` + `postgres:16-alpine` 容器内挂载只读 `rbac_policy.json` 全链实证委派 Grant、`/rbac/whoami`、`auditor 403`、`tenant_admin` 应急吊销、吊销后 `403`、`SIGKILL` 空目录冷启摘要一致，并由独立 Go `1.26.10` Witness 离线跨语言验真 `verified: true`（零残留清理）。
+- 剩余风险：
+  - 本切片为方案 A3 双容器级 RBAC 职责分离运维验真增强，不构成正式 Gate 签发声明。

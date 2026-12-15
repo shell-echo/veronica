@@ -225,6 +225,18 @@ def _load_c5_manifest(repo_root: Path) -> dict:
             sys.path.remove(si_str)
 
 
+def _normalize_string_sequence(val: Any, pattern: re.Pattern, reason: str, *, allow_empty: bool) -> List[str]:
+    _require(isinstance(val, (list, tuple)), reason)
+    items = list(val)
+    if not allow_empty:
+        _require(len(items) > 0, reason)
+    for item in items:
+        _require(type(item) is str and pattern.fullmatch(item) is not None, reason)
+    unique_sorted = sorted(set(items))
+    _require(len(unique_sorted) == len(items), f'{reason}-duplicate')
+    return unique_sorted
+
+
 def build_kernel_baseline_revision(
     repo_root: Path,
     *,
@@ -237,24 +249,20 @@ def build_kernel_baseline_revision(
     root = Path(repo_root).resolve(strict=True)
     _require(type(first_baseline_rule) is bool, 'kernel-baseline-first-rule-type')
 
-    targets = sorted(set(public_extension_targets))
-    _validate_sorted_unique_strings(targets, _TARGET_ID_RE, 'kernel-baseline-targets', allow_empty=True)
-    if len(targets) != len(list(public_extension_targets)):
-        raise ValueError('kernel-baseline-targets-duplicate')
-
-    preds = sorted(set(supported_predecessor_digests))
-    _validate_sorted_unique_strings(preds, _SHA256_RE, 'kernel-baseline-predecessors', allow_empty=True)
-    if len(preds) != len(list(supported_predecessor_digests)):
-        raise ValueError('kernel-baseline-predecessors-duplicate')
+    targets = _normalize_string_sequence(
+        public_extension_targets, _TARGET_ID_RE, 'kernel-baseline-targets', allow_empty=True
+    )
+    preds = _normalize_string_sequence(
+        supported_predecessor_digests, _SHA256_RE, 'kernel-baseline-predecessors', allow_empty=True
+    )
     if first_baseline_rule:
         _require(len(preds) == 0, 'kernel-baseline-first-rule-forbids-predecessors')
     else:
         _require(len(preds) > 0, 'kernel-baseline-non-first-requires-predecessors')
 
-    plats = sorted(set(supported_platforms))
-    _validate_sorted_unique_strings(plats, _PLATFORM_RE, 'kernel-baseline-platforms', allow_empty=False)
-    if len(plats) != len(list(supported_platforms)):
-        raise ValueError('kernel-baseline-platforms-duplicate')
+    plats = _normalize_string_sequence(
+        supported_platforms, _PLATFORM_RE, 'kernel-baseline-platforms', allow_empty=False
+    )
 
     manifest = _load_c5_manifest(root)
     lock_baseline = collect_dependency_lock_baseline(root)
@@ -355,11 +363,15 @@ def build_gate_result(
     revoked: bool = False,
 ) -> dict:
     """Build an external immutable r36 `GateResult` binding an existing subject digest from outside."""
-    _require(gate_name in GATE_SUBJECT_BRANCHES, f'gate-result-unknown-gate:{gate_name}')
+    _require(type(gate_name) is str and gate_name in GATE_SUBJECT_BRANCHES, f'gate-result-unknown-gate:{gate_name}')
+    _require(
+        predecessor_result_digests is None or type(predecessor_result_digests) is dict,
+        'gate-result-predecessors-type',
+    )
     preds_map = dict(predecessor_result_digests or {})
-    targets = sorted(set(public_extension_targets))
-    if len(targets) != len(list(public_extension_targets)):
-        raise ValueError('gate-result-targets-duplicate')
+    targets = _normalize_string_sequence(
+        public_extension_targets, _TARGET_ID_RE, 'gate-result-targets', allow_empty=True
+    )
     body = {
         'format': GATE_RESULT_FORMAT,
         'gate_name': gate_name,
@@ -405,8 +417,16 @@ def verify_gate_result(result: Any) -> dict:
             body['subject_digest'] == body['kernel_baseline_digest'],
             'gate-result-kernel-subject-mismatch',
         )
-    _require(body['applicability'] in _ALLOWED_APPLICABILITIES, 'gate-result-applicability')
-    _require(body['outcome'] in _ALLOWED_OUTCOMES, 'gate-result-outcome')
+    else:
+        _require(
+            body['subject_digest'] != body['kernel_baseline_digest'],
+            'gate-result-cross-branch-subject-reuse',
+        )
+    _require(
+        type(body['applicability']) is str and body['applicability'] in _ALLOWED_APPLICABILITIES,
+        'gate-result-applicability',
+    )
+    _require(type(body['outcome']) is str and body['outcome'] in _ALLOWED_OUTCOMES, 'gate-result-outcome')
     _require(type(body['revoked']) is bool, 'gate-result-revoked-type')
     _require(
         type(body['issuer_authority']) is str and bool(body['issuer_authority'].strip()),
@@ -489,7 +509,16 @@ def evaluate_kernel_freeze_chain(
             status, reason = 'invalid', 'wrong-kernel-baseline-subject'
         else:
             expected_subj = _expected_bound_subject_digest(baseline, gname)
-            if expected_subj is not None and gr['subject_digest'] != expected_subj:
+            forbidden_other_branch = (
+                expected_subj is None
+                and gr['subject_digest']
+                in (
+                    baseline['contract_manifest_digest'],
+                    baseline['lock_baseline_digest'],
+                    baseline['kernel_baseline_digest'],
+                )
+            )
+            if (expected_subj is not None and gr['subject_digest'] != expected_subj) or forbidden_other_branch:
                 status, reason = 'invalid', 'wrong-typed-subject-digest'
             elif gname in ('ExtensionFreezeGate', KERNEL_FREEZE_GATE_NAME) and (
                 gr['public_extension_targets'] != baseline['public_extension_targets']
@@ -575,25 +604,44 @@ def verify_kernel_freeze_chain_report(report: Any) -> dict:
         'kernel-freeze-chain-evals-length',
     )
     active_by_gate: Dict[str, bool] = {}
+    seen_result_digests = set()
     for idx, entry in enumerate(evals):
         expected_gate = ALL_KERNEL_FREEZE_CHAIN_GATES[idx]
         expected_branch = GATE_SUBJECT_BRANCHES[expected_gate]
         _require(type(entry) is dict and set(entry.keys()) == _EVAL_ENTRY_KEYS, f'kernel-freeze-eval-keys:{idx}')
         _require(entry['gate_name'] == expected_gate, f'kernel-freeze-eval-order:{idx}')
         _require(entry['subject_branch'] == expected_branch, f'kernel-freeze-eval-branch:{expected_gate}')
-        _require(entry['status'] in _ALLOWED_EVAL_STATUSES, f'kernel-freeze-eval-status:{expected_gate}')
+        _require(
+            type(entry['status']) is str and entry['status'] in _ALLOWED_EVAL_STATUSES,
+            f'kernel-freeze-eval-status:{expected_gate}',
+        )
         _require(type(entry['active_passed']) is bool, f'kernel-freeze-eval-active-type:{expected_gate}')
         _require(type(entry['reason']) is str and bool(entry['reason'].strip()), f'kernel-freeze-eval-reason:{expected_gate}')
         dig = entry['gate_result_digest']
         if entry['status'] == 'missing':
             _require(dig == '', f'kernel-freeze-eval-missing-digest:{expected_gate}')
+            _require(entry['reason'] == 'gate-result-missing', f'kernel-freeze-eval-missing-reason:{expected_gate}')
         else:
             _require(
                 type(dig) is str and _SHA256_RE.fullmatch(dig) is not None,
                 f'kernel-freeze-eval-present-digest:{expected_gate}',
             )
-        expected_active = entry['status'] == 'passed' and entry['reason'] == 'ok'
-        _require(entry['active_passed'] is expected_active, f'kernel-freeze-eval-active-mismatch:{expected_gate}')
+            _require(
+                dig != baseline_ver['kernel_baseline_digest'],
+                f'kernel-freeze-eval-baseline-digest-borrowed:{expected_gate}',
+            )
+            _require(dig not in seen_result_digests, f'kernel-freeze-eval-duplicate-digest:{expected_gate}')
+            seen_result_digests.add(dig)
+        if entry['status'] == 'passed':
+            _require(
+                entry['reason'] == 'ok' and entry['active_passed'] is True,
+                f'kernel-freeze-eval-passed-consistency:{expected_gate}',
+            )
+        else:
+            _require(
+                entry['reason'] != 'ok' and entry['active_passed'] is False,
+                f'kernel-freeze-eval-nonpassed-consistency:{expected_gate}',
+            )
         if entry['active_passed']:
             for pred in GATE_REQUIRED_PREDECESSORS[expected_gate]:
                 _require(active_by_gate.get(pred) is True, f'kernel-freeze-eval-pred-order-violation:{expected_gate}')

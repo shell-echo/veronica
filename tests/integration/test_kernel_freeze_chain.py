@@ -389,6 +389,256 @@ class TestKernelFreezeChainVerifier(unittest.TestCase):
             self.assertNotEqual(proc_sym.returncode, 0)
             self.assertIn('kernel-freeze-chain-file-symlink-rejected', proc_sym.stderr)
 
+            # --verify-file combined with build options must fail closed
+            proc_mix = subprocess.run(
+                [
+                    sys.executable,
+                    '-B',
+                    '-m',
+                    'veronica.cli',
+                    'verify-kernel-freeze-chain',
+                    '--verify-file',
+                    str(out_path),
+                    '--as-of-utc',
+                    '2026-12-15T12:00:00Z',
+                ],
+                capture_output=True,
+                text=True,
+                env=env,
+                check=False,
+            )
+            self.assertNotEqual(proc_mix.returncode, 0)
+            self.assertIn('verify-file-cannot-combine-with-build-options', proc_mix.stderr)
+
+            # Symlink guard on --gate-results-file and --output
+            sym_gates = Path(td) / 'sym_gates.json'
+            sym_gates.symlink_to(gates_path)
+            proc_sg = subprocess.run(
+                [
+                    sys.executable,
+                    '-B',
+                    '-m',
+                    'veronica.cli',
+                    'verify-kernel-freeze-chain',
+                    '--repo-root',
+                    str(REPO_ROOT),
+                    '--gate-results-file',
+                    str(sym_gates),
+                    '--as-of-utc',
+                    '2026-12-15T12:00:00Z',
+                ],
+                capture_output=True,
+                text=True,
+                env=env,
+                check=False,
+            )
+            self.assertNotEqual(proc_sg.returncode, 0)
+            self.assertIn('kernel-freeze-gate-results-symlink-rejected', proc_sg.stderr)
+
+            sym_out = Path(td) / 'sym_out.json'
+            sym_out.symlink_to(out_path)
+            proc_so = subprocess.run(
+                [
+                    sys.executable,
+                    '-B',
+                    '-m',
+                    'veronica.cli',
+                    'verify-kernel-freeze-chain',
+                    '--repo-root',
+                    str(REPO_ROOT),
+                    '--as-of-utc',
+                    '2026-12-15T12:00:00Z',
+                    '--output',
+                    str(sym_out),
+                ],
+                capture_output=True,
+                text=True,
+                env=env,
+                check=False,
+            )
+            self.assertNotEqual(proc_so.returncode, 0)
+            self.assertIn('kernel-freeze-chain-output-symlink-rejected', proc_so.stderr)
+
+    def test_p2_p3_hardening_invariants_cross_branch_types_and_forged_reports(self) -> None:
+        from veronica.kernel_freeze_chain import _canonical_digest
+
+        baseline = build_kernel_baseline_revision(REPO_ROOT)
+
+        # P2-2: bare str / mixed non-str sequence / non-dict predecessors / unhashable gate_name -> ValueError
+        with self.assertRaisesRegex(ValueError, 'kernel-baseline-targets'):
+            build_kernel_baseline_revision(REPO_ROOT, public_extension_targets='ext1')  # type: ignore[arg-type]
+        with self.assertRaisesRegex(ValueError, 'kernel-baseline-targets'):
+            build_kernel_baseline_revision(REPO_ROOT, public_extension_targets=[1, 'ext1'])  # type: ignore[list-item]
+        with self.assertRaisesRegex(ValueError, 'gate-result-targets'):
+            build_gate_result(
+                gate_name='ContractArtifactGate',
+                kernel_baseline_digest=baseline['kernel_baseline_digest'],
+                subject_digest=baseline['contract_manifest_digest'],
+                issuer_authority='bp05',
+                evidence_manifest_digest=_DUMMY_EVIDENCE_DIGEST,
+                valid_from_utc='2026-12-01T00:00:00Z',
+                valid_until_utc='2027-01-01T00:00:00Z',
+                public_extension_targets='ext1',  # type: ignore[arg-type]
+            )
+        with self.assertRaisesRegex(ValueError, 'gate-result-unknown-gate'):
+            build_gate_result(
+                gate_name=['ContractArtifactGate'],  # type: ignore[arg-type]
+                kernel_baseline_digest=baseline['kernel_baseline_digest'],
+                subject_digest=baseline['contract_manifest_digest'],
+                issuer_authority='bp05',
+                evidence_manifest_digest=_DUMMY_EVIDENCE_DIGEST,
+                valid_from_utc='2026-12-01T00:00:00Z',
+                valid_until_utc='2027-01-01T00:00:00Z',
+            )
+        with self.assertRaisesRegex(ValueError, 'gate-result-predecessors-type'):
+            build_gate_result(
+                gate_name='ContractArtifactGate',
+                kernel_baseline_digest=baseline['kernel_baseline_digest'],
+                subject_digest=baseline['contract_manifest_digest'],
+                issuer_authority='bp05',
+                evidence_manifest_digest=_DUMMY_EVIDENCE_DIGEST,
+                valid_from_utc='2026-12-01T00:00:00Z',
+                valid_until_utc='2027-01-01T00:00:00Z',
+                predecessor_result_digests=['not-a-dict'],  # type: ignore[arg-type]
+            )
+
+        # P3-1: unhashable JSON values in applicability/outcome/status raise ValueError (never TypeError)
+        good_gr = _build_full_passing_chain(baseline)[0]
+        for field_name, err_pat in (('applicability', 'gate-result-applicability'), ('outcome', 'gate-result-outcome')):
+            bad = copy.deepcopy(good_gr)
+            bad[field_name] = ['unhashable']
+            with self.assertRaisesRegex(ValueError, err_pat):
+                verify_gate_result(bad)
+
+        full_report = evaluate_kernel_freeze_chain(
+            baseline, _build_full_passing_chain(baseline), as_of_utc='2026-12-15T12:00:00Z'
+        )
+        bad_status = copy.deepcopy(full_report)
+        bad_status['gate_evaluations'][0]['status'] = ['unhashable']
+        with self.assertRaisesRegex(ValueError, 'kernel-freeze-eval-status:ContractArtifactGate'):
+            verify_kernel_freeze_chain_report(bad_status)
+
+        # P2-1: contradictory status/reason, duplicate gate_result_digest, and baseline-borrowed digest rejected
+        def _resign_report(rep: dict) -> dict:
+            body = {k: v for k, v in rep.items() if k != 'chain_evaluation_digest'}
+            return dict(body, chain_evaluation_digest=_canonical_digest(body))
+
+        contra_pass = copy.deepcopy(full_report)
+        contra_pass['gate_evaluations'][0]['reason'] = 'contradictory-reason'
+        contra_pass['gate_evaluations'][0]['active_passed'] = False
+        with self.assertRaisesRegex(ValueError, 'kernel-freeze-eval-passed-consistency:ContractArtifactGate'):
+            verify_kernel_freeze_chain_report(_resign_report(contra_pass))
+
+        contra_nonpass = copy.deepcopy(full_report)
+        contra_nonpass['gate_evaluations'][0]['status'] = 'invalid'
+        contra_nonpass['gate_evaluations'][0]['reason'] = 'ok'
+        contra_nonpass['gate_evaluations'][0]['active_passed'] = False
+        with self.assertRaisesRegex(ValueError, 'kernel-freeze-eval-nonpassed-consistency:ContractArtifactGate'):
+            verify_kernel_freeze_chain_report(_resign_report(contra_nonpass))
+
+        dup_dig = copy.deepcopy(full_report)
+        dup_dig['gate_evaluations'][1]['gate_result_digest'] = dup_dig['gate_evaluations'][0]['gate_result_digest']
+        with self.assertRaisesRegex(ValueError, 'kernel-freeze-eval-duplicate-digest:ApplicationDependencyLockGate'):
+            verify_kernel_freeze_chain_report(_resign_report(dup_dig))
+
+        borrow_base = copy.deepcopy(full_report)
+        borrow_base['gate_evaluations'][0]['gate_result_digest'] = baseline['kernel_baseline_digest']
+        with self.assertRaisesRegex(ValueError, 'kernel-freeze-eval-baseline-digest-borrowed:ContractArtifactGate'):
+            verify_kernel_freeze_chain_report(_resign_report(borrow_base))
+
+        # P3-2: cross-branch subject_digest reuse rejected in verify_gate_result & evaluate_kernel_freeze_chain
+        with self.assertRaisesRegex(ValueError, 'gate-result-cross-branch-subject-reuse'):
+            build_gate_result(
+                gate_name='ContractArtifactGate',
+                kernel_baseline_digest=baseline['kernel_baseline_digest'],
+                subject_digest=baseline['kernel_baseline_digest'],
+                issuer_authority='bp05',
+                evidence_manifest_digest=_DUMMY_EVIDENCE_DIGEST,
+                valid_from_utc='2026-12-01T00:00:00Z',
+                valid_until_utc='2027-01-01T00:00:00Z',
+            )
+        chain_cross_branch = _build_full_passing_chain(
+            baseline,
+            overrides={'ApplicationBaselineGate': {'subject_digest': baseline['contract_manifest_digest']}},
+        )
+        r_cb = evaluate_kernel_freeze_chain(baseline, chain_cross_branch, as_of_utc='2026-12-15T12:00:00Z')
+        ab_eval = [e for e in r_cb['gate_evaluations'] if e['gate_name'] == 'ApplicationBaselineGate'][0]
+        self.assertEqual(ab_eval['reason'], 'wrong-typed-subject-digest')
+
+        # P3-3(a): wrong-typed-subject-digest on ContractArtifactGate & ApplicationDependencyLockGate
+        for g_wrong in ('ContractArtifactGate', 'ApplicationDependencyLockGate'):
+            c_wt = _build_full_passing_chain(baseline, overrides={g_wrong: {'subject_digest': _DUMMY_EVIDENCE_DIGEST}})
+            r_wt = evaluate_kernel_freeze_chain(baseline, c_wt, as_of_utc='2026-12-15T12:00:00Z')
+            ev = [e for e in r_wt['gate_evaluations'] if e['gate_name'] == g_wrong][0]
+            self.assertEqual(ev['reason'], 'wrong-typed-subject-digest')
+
+        # P3-3(b): stale/mismatched predecessor_result_digests when predecessor itself is active-passed
+        c_stale_pred = _build_full_passing_chain(
+            baseline,
+            overrides={
+                'ApplicationDependencyLockGate': {
+                    'predecessor_result_digests': {'ContractArtifactGate': _DUMMY_EVIDENCE_DIGEST}
+                }
+            },
+        )
+        r_sp = evaluate_kernel_freeze_chain(baseline, c_stale_pred, as_of_utc='2026-12-15T12:00:00Z')
+        lock_ev = [e for e in r_sp['gate_evaluations'] if e['gate_name'] == 'ApplicationDependencyLockGate'][0]
+        self.assertEqual(lock_ev['reason'], 'predecessor-invalid:ContractArtifactGate')
+
+        # P3-3(c): first_baseline_rule positive/negative & self-predecessor cycle
+        b_v2 = build_kernel_baseline_revision(
+            REPO_ROOT,
+            first_baseline_rule=False,
+            supported_predecessor_digests=[baseline['kernel_baseline_digest']],
+            public_extension_targets=['ext.port.alpha:v1'],
+        )
+        self.assertTrue(verify_kernel_baseline_revision(b_v2)['verified'])
+        self.assertEqual(b_v2['public_extension_targets'], ['ext.port.alpha:v1'])
+        with self.assertRaisesRegex(ValueError, 'kernel-baseline-first-rule-forbids-predecessors'):
+            build_kernel_baseline_revision(
+                REPO_ROOT,
+                first_baseline_rule=True,
+                supported_predecessor_digests=[baseline['kernel_baseline_digest']],
+            )
+        with self.assertRaisesRegex(ValueError, 'kernel-baseline-non-first-requires-predecessors'):
+            build_kernel_baseline_revision(REPO_ROOT, first_baseline_rule=False, supported_predecessor_digests=[])
+        b_self_cyc = copy.deepcopy(b_v2)
+        b_self_cyc['supported_predecessor_digests'] = [b_v2['kernel_baseline_digest']]
+        with self.assertRaisesRegex(ValueError, 'kernel-baseline-self-predecessor-cycle'):
+            verify_kernel_baseline_revision(b_self_cyc)
+
+        # P3-3(d): forged production_approved=True, digest tamper on as_of_utc, pred-order violation
+        forged_prod = copy.deepcopy(full_report)
+        forged_prod['production_approved'] = True
+        with self.assertRaisesRegex(ValueError, 'kernel-freeze-chain-production-approved-violation'):
+            verify_kernel_freeze_chain_report(forged_prod)
+
+        tampered_ts = copy.deepcopy(full_report)
+        tampered_ts['as_of_utc'] = '2026-12-15T12:00:01Z'
+        with self.assertRaisesRegex(ValueError, 'kernel-freeze-chain-digest-tampered'):
+            verify_kernel_freeze_chain_report(tampered_ts)
+
+        pred_order_bad = copy.deepcopy(full_report)
+        pred_order_bad['gate_evaluations'][0]['status'] = 'missing'
+        pred_order_bad['gate_evaluations'][0]['active_passed'] = False
+        pred_order_bad['gate_evaluations'][0]['reason'] = 'gate-result-missing'
+        pred_order_bad['gate_evaluations'][0]['gate_result_digest'] = ''
+        with self.assertRaisesRegex(ValueError, 'kernel-freeze-eval-pred-order-violation:ApplicationDependencyLockGate'):
+            verify_kernel_freeze_chain_report(_resign_report(pred_order_bad))
+
+        # P3-3(e): non-empty public_extension_targets full roundtrip & KernelFreezeGate target mismatch
+        r_v2_ok = evaluate_kernel_freeze_chain(b_v2, _build_full_passing_chain(b_v2), as_of_utc='2026-12-15T12:00:00Z')
+        self.assertTrue(r_v2_ok['eligible_for_freeze_decision'])
+        self.assertFalse(r_v2_ok['public_activation_created'])
+        c_kf_mismatch = _build_full_passing_chain(
+            b_v2,
+            overrides={KERNEL_FREEZE_GATE_NAME: {'public_extension_targets': []}},
+        )
+        r_kf_mm = evaluate_kernel_freeze_chain(b_v2, c_kf_mismatch, as_of_utc='2026-12-15T12:00:00Z')
+        self.assertTrue(r_kf_mm['all_eight_predecessors_passed'])
+        self.assertFalse(r_kf_mm['eligible_for_freeze_decision'])
+        self.assertEqual(r_kf_mm['gate_evaluations'][-1]['reason'], 'inconsistent-extension-target-closure')
+
 
 if __name__ == '__main__':
     unittest.main()

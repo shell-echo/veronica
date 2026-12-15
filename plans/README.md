@@ -1,7 +1,7 @@
 # 实施切片计划索引
 
 [CT703 零 PII 就绪探针（`GET /ready`）与 PostgreSQL 16 实时探活](CT703_READINESS_PROBE_AND_POSTGRES_PING.md)
-`in_progress`（阶段 AP00/方案 A2 & A3→新增零密码泄漏的 `ping_postgres_dsn` 与零 PII `GET /ready`（`200`/`503`，OpenAPI 3.1 第 18 路径），本机 Docker `postgres:16-alpine` 实证 `SELECT 1` 实时探活与不可达 `503` 降级，非正式 Gate 声明）。
+`accepted`（阶段 AP00/方案 A2 & A3→新增零密码泄漏的 `ping_postgres_dsn` 与零 PII `GET /ready`（`200`/`503`，OpenAPI 3.1 第 18 路径），支持缺失/符号链接存储目录与 PostgreSQL 不可达 `503` 降级，非正式 Gate 声明）。双版 Python 全绿 + 本机 Docker `postgres:16-alpine` + `asyncpg 0.32.0` **4/4 OK（`0.757s`）**，独立终审 **`0/0/0`**（全仓零遗留 P3）。
 
 [CT702 Ed25519 公钥环三阶段零停机轮换验真（`veronica verify-ed25519-rotation`）](CT702_ED25519_ZERO_DOWNTIME_KEY_ROTATION.md)
 `accepted`（阶段 AP00/方案 A2 & A3→新增 `verify_ed25519_key_rotation` 与 `veronica verify-ed25519-rotation` CLI，实机通过真实 `uvicorn` 子进程验证 `k1`→`k1+k2`→`k2` 三阶段零停机 Ed25519 公钥轮换、防重放与 `SIGTERM [0, 0, 0]`，非正式 Gate 声明）。裸双版零依赖兼容全绿 + 隔离 A2 **6/6 OK**（零警告），独立终审 **`0/0/0`**（全仓零遗留 P3）。

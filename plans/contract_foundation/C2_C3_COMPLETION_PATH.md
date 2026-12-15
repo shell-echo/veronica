@@ -1,5 +1,8 @@
 # C2/C3当前收口路径
 
+[CT703 零 PII 就绪探针（`GET /ready`）与 PostgreSQL 16 实时探活](../CT703_READINESS_PROBE_AND_POSTGRES_PING.md)
+`accepted`（阶段 AP00/方案 A2 & A3→在 `src/veronica/adapters/postgres_store_boundary.py` 新增惰性导入 `asyncpg` 且支持同步与运行中 asyncio 事件循环的 `ping_postgres_dsn`（严格有限超时、`type(val) is int and val == 1`、异常零密码/零 DSN 泄漏），在 `MultiTenantPlatformRuntime`、HTTP、ASGI 与 OpenAPI 3.1（共 18 条路径）暴露零 PII `GET /ready`（存储目录或 PostgreSQL 不可达/符号链接时 fail-closed 返回 `503`），同步更新 `docs/DEPLOYMENT_PROTOTYPE.md` 第 10 节，非正式 Gate 声明）。在已合入 `main`（`0298a561`）的 CT702 基础上，双版 Python `3.9.6` & `3.13.16` 全部测试通过（含缺失/符号链接目录 `503` 与 mocked `asyncpg` 负向用例），本机 Docker `postgres:16-alpine` + Apache-2.0 `asyncpg 0.32.0` **4/4 OK（`0.757s`）** 实证 ASGI 运行事件循环内 `GET /ready` 返回 `200` 与零密码泄漏，独立终审 **`0/0/0`**（全仓零遗留 P3）。
+
 [CT702 Ed25519 公钥环三阶段零停机轮换验真（`veronica verify-ed25519-rotation`）](../CT702_ED25519_ZERO_DOWNTIME_KEY_ROTATION.md)
 `accepted`（阶段 AP00/方案 A2 & A3→在 `src/veronica/adapters/ed25519_boundary.py` 新增惰性导入的 `verify_ed25519_key_rotation`（原子更新公钥环、强校验空目录、`SIGTERM` 超时兜底与管道零泄漏）并在 `cli.py` 暴露 `veronica verify-ed25519-rotation`，补齐 `test_a2_live_uvicorn_ed25519.py` 与 `docs/DEPLOYMENT_PROTOTYPE.md`，非正式 Gate 声明）。在已合入 `main`（`49ffcbdb`）的 CT701 基础上，裸双版零依赖兼容全绿，隔离 A2 `tools/runtime/.venv` **6/6 OK**（零警告）实证真实 `uvicorn` `k1`→`k1+k2`（含防重放 `401`）→`k2`（含 `k1` 吊销 `401`）三阶段零停机轮换与 `SIGTERM [0, 0, 0]`，独立终审 **`0/0/0`**（全仓零遗留 P3）。
 

@@ -332,6 +332,20 @@ class MultiTenantAsgiAdapter:
                 len(parts) == 6
                 and parts[0] == 'v1'
                 and parts[1] == 'tenants'
+                and parts[3] == 'openai'
+                and parts[4] == 'v1'
+                and parts[5] == 'models'
+            ):
+                self._verify_signature(req, headers, b'')
+                c_tenant, c_principal = self._require_caller_headers(headers)
+                return HttpAdapterResponse.json_response(
+                    200,
+                    self._runtime.list_openai_models(c_tenant, c_principal, parts[2]),
+                )
+            if (
+                len(parts) == 6
+                and parts[0] == 'v1'
+                and parts[1] == 'tenants'
                 and parts[3] == 'workorders'
                 and parts[5] == 'observation'
             ):
@@ -512,6 +526,25 @@ class MultiTenantAsgiAdapter:
                     self._metrics.record_agent_turn()
                 for _ in range(len(res.get('tool_invocations', ()))):
                     self._metrics.record_module_invocation()
+                return HttpAdapterResponse.json_response(200, res)
+            if (
+                len(parts) == 7
+                and parts[0] == 'v1'
+                and parts[1] == 'tenants'
+                and parts[3] == 'openai'
+                and parts[4] == 'v1'
+                and parts[5] == 'chat'
+                and parts[6] == 'completions'
+            ):
+                c_tenant, c_principal = self._require_caller_headers(headers)
+                res = self._runtime.execute_openai_chat_completions(
+                    c_tenant,
+                    c_principal,
+                    parts[2],
+                    payload,
+                    headers=dict(headers),
+                )
+                self._metrics.record_agent_turn()
                 return HttpAdapterResponse.json_response(200, res)
             return HttpAdapterResponse.json_response(404, {'error': 'not-found', 'path': req.path})
         except SignatureVerificationError as exc:

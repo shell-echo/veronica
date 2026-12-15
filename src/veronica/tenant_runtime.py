@@ -46,6 +46,11 @@ from veronica.adapters.llm_provider_boundary import (
     LlmToolDefinition,
     OpenAICompatibleHttpAdapter,
 )
+from veronica.adapters.openai_gateway_boundary import (
+    format_openai_chat_completions_response,
+    format_openai_models_response,
+    parse_openai_chat_completions_request,
+)
 from veronica.adapters.postgres_store_boundary import (
     PostgresAgentStoreBundle,
     _validate_postgres_dsn,
@@ -889,6 +894,35 @@ class MultiTenantPlatformRuntime:
         )
         return {**res, 'maturity': _honest_maturity()}
 
+    def list_openai_models(
+        self,
+        caller_tenant_id: str,
+        caller_principal_id: str,
+        target_tenant_id: str,
+    ) -> dict:
+        grants_res = self.list_agent_grants(caller_tenant_id, caller_principal_id, target_tenant_id)
+        return format_openai_models_response(grants_res, maturity=_honest_maturity())
+
+    def execute_openai_chat_completions(
+        self,
+        caller_tenant_id: str,
+        caller_principal_id: str,
+        target_tenant_id: str,
+        payload: dict,
+        headers: Optional[Dict[str, str]] = None,
+    ) -> dict:
+        self._authorize(caller_tenant_id, caller_principal_id, target_tenant_id, 'agent:turn:execute')
+        grant_id, work_order_id, req = parse_openai_chat_completions_request(headers or {}, payload)
+        runner = self._get_or_create_agent_runner(caller_tenant_id, caller_principal_id, target_tenant_id)
+        res = runner.execute_turn(
+            caller_tenant_id=caller_tenant_id,
+            caller_principal_id=caller_principal_id,
+            grant_id=grant_id,
+            work_order_id=work_order_id,
+            request=req,
+        )
+        return format_openai_chat_completions_response(res, maturity=_honest_maturity())
+
     def execute_agent_tool_loop(
         self,
         caller_tenant_id: str,
@@ -1440,6 +1474,8 @@ def build_openapi_schema() -> dict:
         },
         '/v1/tenants/{tenant_id}/agent/sessions/{session_id}/turns': _op('/v1/tenants/{tenant_id}/agent/sessions/{session_id}/turns', 'post', 'Execute stateful multi-turn BP03/B08 governed turn within a persistent session', responses={**auth_responses, '502': {'description': 'Upstream LLM provider error (failure provenance recorded)'}}),
         '/v1/tenants/{tenant_id}/agent/audit': _op('/v1/tenants/{tenant_id}/agent/audit', 'get', 'Export tamper-evident 3-store agent audit snapshot', responses=auth_responses),
+        '/v1/tenants/{tenant_id}/openai/v1/models': _op('/v1/tenants/{tenant_id}/openai/v1/models', 'get', 'OpenAI-compatible model list scoped to caller active BP03 grants', responses=auth_responses),
+        '/v1/tenants/{tenant_id}/openai/v1/chat/completions': _op('/v1/tenants/{tenant_id}/openai/v1/chat/completions', 'post', 'OpenAI-compatible governed Chat Completions gateway enforcing BP03 grant budget, allowlist, RBAC, and 3-store audit', responses={**auth_responses, '502': {'description': 'Upstream LLM provider error (failure provenance recorded)'}}),
         '/v1/tenants/{tenant_id}/rbac/whoami': _op('/v1/tenants/{tenant_id}/rbac/whoami', 'get', 'Inspect effective caller RBAC permissions within tenant (zero cross-principal PII)', responses=auth_responses),
     }
     return {
@@ -1676,6 +1712,19 @@ def _make_multitenant_handler(
                     metrics.record_audit_snapshot()
                     self._send_json(200, snap)
                     return
+                # /v1/tenants/<tenant_id>/openai/v1/models
+                if (
+                    len(parts) == 6
+                    and parts[0] == 'v1'
+                    and parts[1] == 'tenants'
+                    and parts[3] == 'openai'
+                    and parts[4] == 'v1'
+                    and parts[5] == 'models'
+                ):
+                    self._verify_hmac_if_required('GET', b'')
+                    c_tenant, c_principal = self._require_caller_headers()
+                    self._send_json(200, runtime.list_openai_models(c_tenant, c_principal, parts[2]))
+                    return
                 # /v1/tenants/<tenant_id>/workorders/<wo_id>/audit
                 if (
                     len(parts) == 6
@@ -1876,6 +1925,27 @@ def _make_multitenant_handler(
                         metrics.record_agent_turn()
                     for _ in range(len(res.get('tool_invocations', ()))):
                         metrics.record_module_invocation()
+                    self._send_json(200, res)
+                    return
+                # /v1/tenants/<tenant_id>/openai/v1/chat/completions
+                if (
+                    len(parts) == 7
+                    and parts[0] == 'v1'
+                    and parts[1] == 'tenants'
+                    and parts[3] == 'openai'
+                    and parts[4] == 'v1'
+                    and parts[5] == 'chat'
+                    and parts[6] == 'completions'
+                ):
+                    c_tenant, c_principal = self._require_caller_headers()
+                    res = runtime.execute_openai_chat_completions(
+                        c_tenant,
+                        c_principal,
+                        parts[2],
+                        payload,
+                        headers=dict(self.headers.items()),
+                    )
+                    metrics.record_agent_turn()
                     self._send_json(200, res)
                     return
                 self._send_json(404, {'error': 'not-found', 'path': self.path})

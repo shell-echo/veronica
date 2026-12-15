@@ -1,7 +1,7 @@
 # 实施切片计划索引
 
 [CT691 方案 A3 PostgreSQL 隔离适配层（`PostgresAgentStoreBundle`）与本机 Docker PostgreSQL 16 实跑验真](CT691_POSTGRES_AGENT_STORE_ADAPTER_AND_DOCKER_VERIFY.md)
-`in_progress`（阶段 AP00/方案 A3→新增惰性导入 Apache-2.0 `asyncpg` 的 `PostgresAgentStoreBundle` 实现 `AgentStorePort` 并接入双版 CI 第 20 套集成测试，本机 Docker `postgres:16-alpine` 实跑双租户隔离、冷启重连与 Go Witness 跨语言验真，非正式 Gate 声明）。
+`accepted`（阶段 AP00/方案 A3→新增惰性导入 Apache-2.0 `asyncpg` 的 `PostgresAgentStoreBundle` 实现 `AgentStorePort` 并接入双版 CI 第 20 套集成测试，本机 Docker `postgres:16-alpine` 实跑双租户隔离、冷启重连与 Go Witness 跨语言验真，非正式 Gate 声明）。裸双版零依赖兼容全绿 + 真实 Docker `postgres:16-alpine` + `asyncpg` **2/2 OK（`1.381s`）** + Go Witness 跨语言验真 `verified: true`，独立首审 **`0/0/0`**（全仓零遗留 P3）。
 
 [CT690 方案 A3 存储可移植基座：框架无关 `AgentStorePort` 与纯 stdlib `SqliteAgentStoreBundle` 解耦](CT690_AGENT_STORE_PORT_ABSTRACTION.md)
 `accepted`（阶段 AP00/方案 A3→在 `src/veronica/adapters/store_boundary.py` 抽象框架无关 `AgentStorePort` 与 `SqliteAgentStoreBundle`，将 `GovernedAgentLlmRunner` 与 `sqlite3` 解耦以支撑多主机 PostgreSQL 切换，非正式 Gate 声明）。三环境 + Go Witness 跨语言全绿（双版 15 项 + 隔离 A2 **10/10 OK**），`governed_agent_runner.py` 零 `sqlite3` 直接导入，独立首审 **`0/0/0`**（全仓零遗留 P3）。

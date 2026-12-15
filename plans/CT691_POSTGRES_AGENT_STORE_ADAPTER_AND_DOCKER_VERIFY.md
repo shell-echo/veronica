@@ -1,6 +1,6 @@
 # CT691 方案 A3 PostgreSQL 隔离适配层（`PostgresAgentStoreBundle`）与本机 Docker PostgreSQL 16 实跑验真
 
-- **状态**：`in_progress`
+- **状态**：`accepted`
 - **阶段**：阶段 AP00 / 方案 A3 多主机存储适配层（新增惰性导入 Apache-2.0 `asyncpg` 的 `PostgresAgentStoreBundle` 实现 `AgentStorePort`，保持 `pyproject.toml: dependencies = []` 零默认第三方依赖，并在本机 Docker 启动真实 `postgres:16-alpine` 容器实跑双租户隔离、预算门控、冷启重连与 Go Witness 跨语言验真；非正式 Gate 声明）
 - **基线**：`0de2305f`（`main`，CT690 已合入，全仓零遗留 P3）
 - **分支**：`codex/ct691-postgres-agent-store-adapter-and-docker-verify`
@@ -49,4 +49,11 @@
 
 ## 偏差与剩余风险
 
-- 待执行与独立审查后如实记录。
+- 无偏离白名单与设计目标；独立只读审查首审 **`0/0/0`**（`P1=0, P2=0, P3=0`，全仓零遗留 P3）。
+- 已完成验证：
+  - `git diff --check` 零错误，`src/veronica/` 零 `unittest`/`pytest`/`test_` 导入，`pyproject.toml: dependencies = []` 保持零未锁第三方运行时依赖。
+  - 裸环境双版（Apple CPython `3.9.6` & `mise` CPython `3.13.16`）：`tests.integration.test_postgres_store_adapter` 全绿（`Ran 2 tests ... OK (skipped=1)`，无 `asyncpg` 时零依赖兼容且明确守卫失败）。
+  - 本机 Docker 真实 `postgres:16-alpine` 容器 + 临时隔离环境 Apache-2.0 `asyncpg`：`tests.integration.test_postgres_store_adapter` **2/2 OK（`1.381s`）**，实证单 PostgreSQL 集群双租户隔离（同 `grant_id` 零串扰）、超预算阻断、吊销、冷启重连保持 `agent_audit_snapshot_digest` 一致，以及独立 **Go `1.26.10` Witness** 跨语言离线验真 PostgreSQL 审计快照 `verified: true`（测完已清理临时容器与临时虚拟环境）。
+- 剩余风险：
+  - `MultiTenantPlatformRuntime` 与 `compose.a3.yaml` 尚未将 `VERONICA_AGENT_POSTGRES_DSN` 接入运行时自动切换（留待后继切片 CT692 落地）。
+  - 本切片仅为方案 A3 存储隔离适配层与应用级原型验真，不构成正式 `ContractArtifactGate`、`ApplicationDependencyLockGate` 或生产批准声明。

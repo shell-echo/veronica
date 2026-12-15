@@ -30,7 +30,7 @@
 
 ## 4. 状态 / 阶段
 
-- 当前状态：`in_progress`
+- 当前状态：`accepted`
 - 所属阶段：AP00 / BP05 双语言 `KernelBaselineRevision` & 8-Gate 链验真封板（非正式 Gate 签发声明）
 
 ## 5. 验证计划
@@ -47,4 +47,9 @@
 
 ## 7. 偏差与剩余风险
 
-- 待全量回归与独立审查完成后登记。
+- **验证结论**：
+  - Go `1.26.10` Witness（`go.mod` 零 `require`）：`go vet ./...` 零告警、`go test -count=1 -v ./...` **8/8 PASS**（全部 8 类防篡改契约覆盖）。
+  - 双版 Python（Apple CPython `3.9.6` & `mise` Python `3.13.16`）：5 套核心 **19/19 OK** + 全 22 套集成 **97/97 OK（6 skipped）** + 跨语言 Go Witness **2/2 OK** + 无 `.git` `verify-reproducible`（`file_count = 476`、`source_tree_digest = sha256:c2c95cb8...`、`evidence_bundle_digest = sha256:9f5b303f...`）跨版本逐字节一致 + 隔离 A2（`tools/runtime/.venv`）实跑 **6/6 OK** + 实机 Python→Go `verify-kernel-freeze-chain` 离线验真 `verified: true`。
+  - `.github/workflows/veronica-ci.yml` YAML 校验通过；`git diff --check` 无告警；`src/veronica/` 零测试库导入与零新增外部依赖。
+  - 独立只读审查首轮提出 2 项 P3（Go `requireValidUTCISO` 增补 `t.Year() < 1` 对齐 Python `datetime.MINYEAR == 1` 与补齐 baseline/摘要负向 Go 单测），修正后二轮终审通过 **`P1=0, P2=0, P3=0`**。
+- **剩余风险**：外部独立 Gate 权威按 r36 8 项有序前置 Gate（`ContractArtifactGate` → `ApplicationDependencyLockGate` → `ApplicationBaselineGate` → `PlatformIntegrationGate` → `ExtensionFreezeGate` → `ReliabilityGate` → `SecurityGate` → `CompatibilityEvolutionGate` → `KernelFreezeGate`）签发不可变外部 `GateResult` 集合与 `KernelFreezeDecision`、`DeploymentQualificationGate`、`ProductionReadinessGate`、`ProductionApprovalDecision` 仍按正式治理路径另行签发；本封板不替代正式签发。

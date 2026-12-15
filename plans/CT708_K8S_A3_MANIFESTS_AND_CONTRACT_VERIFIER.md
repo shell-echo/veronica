@@ -1,6 +1,6 @@
 # CT708 生产加固 Kubernetes 方案 A3 清单（`deploy/k8s/`）与静态契约验真 CLI（`veronica verify-k8s-contracts`）
 
-- **状态**：`in_progress`
+- **状态**：`accepted`
 - **阶段**：阶段 AP00 / `PlatformIntegrationGate` 多主机 Kubernetes 部署前置（交付开箱可用的方案 A3 多副本生产加固 Kubernetes 清单 `deploy/k8s/` 与纯 stdlib fail-closed 静态契约验真器 `validate_k8s_a3_deployment_contracts` / `veronica verify-k8s-contracts` CLI，拒绝明文密码、强制非 root/只读根文件系统/`CAP_DROP ALL`/Seccomp/`/ready` 探针/`PDB`/`NetworkPolicy`；非正式 Gate 声明）
 - **基线**：`240a43fd`（`main`，CT707 已合入，全仓零遗留 P3）
 - **分支**：`codex/ct708-k8s-a3-manifests-and-contract-verifier`
@@ -48,4 +48,10 @@
 
 ## 偏差与剩余风险
 
-- 待执行与独立审查后如实记录。
+- **偏差**：无范围偏差；12 个新增/修改文件全部落入白名单，`pyproject.toml: dependencies = []`、Go Witness、`.dockerignore` 与 `spec/contract/source_inputs/` 均未改动。
+- **验证与独立审查结论**：
+  - `git diff --check` 零错误，`src/veronica/` 零 `unittest`/`pytest`/`test_` 导入。
+  - 全部 5 份 YAML 清单（6 个 K8s 文档）经 Ruby Psych YAML 语法校验无误；嵌入式 `ed25519_pubkeys.json` 与 `rbac_policy.json` 通过 Veronica 自身加载器与 stdlib `json.loads` 校验。
+  - Apple CPython `3.9.6` & `mise` CPython `3.13.16` 双版执行 `test_container_verifier` **5/5 OK**（含 `--output` 及 10 项负向守卫：未登记文件/引号 `kind: "Secret"`/PEM 私钥/内联 `VERONICA_AGENT_POSTGRES_DSN` `value:`/单处缺失 `readOnly: true`/非法 JSON/符号链接），且双版 `veronica verify-k8s-contracts` 产出逐字节一致的 `k8s_a3_contracts_digest = sha256:8b3edd69...`。
+  - 独立只读审查首审给出 `P1=0 / P2=2 / P3=2`（封闭 `deploy/k8s/` 文件集、引号 `Secret`/PEM/内联 `value:` 守卫、跨清单 selector 与双 `readOnly` 及 JSON 解析校验、`--output` 与负向测试补齐），已于同一分支闭环；终审精确 candidate Commit 给出 **`P1=0 / P2=0 / P3=0`**（全仓零遗留 P3）。
+- **剩余风险**：本切片为 Kubernetes 多副本静态安全与高可用契约打包，不改变任何正式 Gate 诚实状态（`formal_contract_gate_passed = false`，`original_parents_open = 8600`）。

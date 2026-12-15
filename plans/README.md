@@ -1,5 +1,8 @@
 # 实施切片计划索引
 
+[CT694 方案 A3 只读双容器一键验真 CLI（`veronica verify-a3-container-stack`）与防篡改报告](CT694_VERIFY_A3_CONTAINER_STACK_CLI.md)
+`accepted`（阶段 AP00/方案 A3→新增零宿主机第三方依赖的一键式 `veronica verify-a3-container-stack` CLI 与 `validate_a3_container_contracts`，实机跑通 `Dockerfile.a3` + `postgres:16-alpine` 双容器 Ed25519/`SIGKILL` 恢复与防篡改报告，非正式 Gate 声明）。双版 `test_container_verifier` **4/4 OK** + `--contracts-only` 跨版本同摘要 + 裸宿主机 Apple CPython `3.9.6` 一键实跑 `verify-a3-container-stack` 全绿（`12s`，零残留清理），独立终审 **`0/0/0`**（全仓零遗留 P3）。
+
 [CT693 方案 A3 三平台 SHA256 候选依赖锁（`requirements.a3.lock.json`）、只读镜像 `Dockerfile.a3` 与双容器实机联调](CT693_A3_TRIPLATFORM_LOCK_DOCKERFILE_AND_LIVE_COMPOSE_VERIFY.md)
 `accepted`（阶段 AP00/方案 A3→生成纳入 Apache-2.0 `asyncpg 0.32.0` 的三平台 14 包 SHA256 候选锁 `tools/runtime/requirements.a3.lock.json` 与只读镜像 `Dockerfile.a3`，接入双版 CI，并在本机 Docker 实机跑通 `veronica-a3` + `postgres:16-alpine` 双容器 Ed25519/`SIGKILL`/Go Witness 跨语言验真，非正式 Gate 声明）。双版 `verify-lock-baseline --runtime-lock` 跨版本摘要一致（`runtime_lock_summary_digest = sha256:a411551e...`）+ 本机 Docker `--read-only` `Dockerfile.a3` + `postgres:16-alpine` + `SIGKILL` 空目录冷启 + Go Witness 跨语言验真全绿，独立首审 **`0/0/0`**（全仓零遗留 P3）。
 

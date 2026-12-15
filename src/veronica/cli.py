@@ -12,7 +12,11 @@ from veronica.c7_blocker_verifier import (
     collect_c7_blocker_closure_dossier,
     verify_c7_blocker_closure_dossier,
 )
-from veronica.container_verifier import verify_container_stack, verify_multitenant_container
+from veronica.container_verifier import (
+    verify_a3_container_stack,
+    verify_container_stack,
+    verify_multitenant_container,
+)
 from veronica.dependency_lock_verifier import (
     collect_dependency_lock_baseline,
     verify_lock_baseline_report,
@@ -284,6 +288,25 @@ def main(argv=None) -> int:
         help='Validate static Dockerfile/compose.multitenant.yaml/.dockerignore contracts without invoking Docker',
     )
     p_mtc.add_argument('--output', type=Path, default=None, help='Optional JSON report output path')
+
+    p_a3c = sub.add_parser(
+        'verify-a3-container-stack',
+        help='Validate Option A3 Dockerfile.a3/compose.a3.yaml/lock contracts and optionally run live read-only Postgres 16 + Ed25519 + SIGKILL verification',
+    )
+    p_a3c.add_argument(
+        '--repo-root',
+        type=Path,
+        default=Path(__file__).resolve().parents[2],
+        help='Veronica repository root containing Dockerfile.a3, compose.a3.yaml, and requirements.a3.lock.json',
+    )
+    p_a3c.add_argument('--image-tag', default=None, help='Optional pre-built Dockerfile.a3 image tag')
+    p_a3c.add_argument('--no-build', action='store_true', help='Skip docker build step (requires --image-tag)')
+    p_a3c.add_argument(
+        '--contracts-only',
+        action='store_true',
+        help='Validate static Option A3 container and lock contracts without invoking Docker',
+    )
+    p_a3c.add_argument('--output', type=Path, default=None, help='Optional JSON report output path')
 
     p_gp = sub.add_parser(
         'verify-gate-preflight',
@@ -666,6 +689,20 @@ def main(argv=None) -> int:
             project_name=args.project_name,
             build=not bool(args.no_build),
             contracts_only=bool(args.contracts_only),
+        )
+        encoded = json.dumps(report, indent=2, sort_keys=True, ensure_ascii=False)
+        if args.output is not None:
+            args.output.parent.mkdir(parents=True, exist_ok=True)
+            args.output.write_text(encoded + '\n', encoding='utf-8')
+        print(encoded)
+        return 0
+
+    if args.command == 'verify-a3-container-stack':
+        report = verify_a3_container_stack(
+            args.repo_root,
+            contracts_only=bool(args.contracts_only),
+            build=not bool(args.no_build),
+            image_tag=args.image_tag,
         )
         encoded = json.dumps(report, indent=2, sort_keys=True, ensure_ascii=False)
         if args.output is not None:

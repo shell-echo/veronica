@@ -25,6 +25,7 @@ from pathlib import Path
 import secrets
 import socket
 import subprocess
+import tempfile
 import time
 from typing import Optional
 from urllib import error as urlerror, request as urlrequest
@@ -35,6 +36,8 @@ from veronica import (
     PLATFORM_INTEGRATION_GATE_PASSED,
     PRODUCTION_APPROVED,
 )
+from veronica.dependency_lock_verifier import verify_runtime_candidate_lock
+from veronica.governed_agent_runner import verify_agent_audit_snapshot
 from veronica.multi_process_topology import (
     _signed_http_json,
     sign_interservice_headers,
@@ -44,6 +47,7 @@ from veronica.tenant_runtime import verify_audit_snapshot, verify_module_audit_s
 
 CONTAINER_STACK_FORMAT = 'veronica-ap00-container-stack-v1'
 MULTITENANT_CONTAINER_FORMAT = 'veronica-ap00-multitenant-container-v1'
+A3_CONTAINER_STACK_FORMAT = 'veronica-ap00-a3-container-stack-v1'
 BLUEPRINT_REVISION = 'veronica-blueprint-kernel-v1-revision-0036'
 EXPECTED_SERVICES = ('bp03', 'bp02', 'bp01', 'bp04', 'gateway')
 EXPECTED_VOLUMES = ('bp03_data', 'bp02_data', 'bp01_data', 'bp04_data')
@@ -755,4 +759,327 @@ def verify_multitenant_container(
     return {
         **body,
         'multitenant_container_digest': _canonical_digest(body),
+    }
+
+
+def validate_a3_container_contracts(repo_root: Path) -> dict:
+    """Fail-closed static verification of Option A3 Dockerfile.a3, compose.a3.yaml, and A3 lock (CT694)."""
+    root = Path(repo_root).resolve()
+    dockerfile_path = root / 'Dockerfile.a3'
+    dockerignore_path = root / 'Dockerfile.a3.dockerignore'
+    compose_path = root / 'compose.a3.yaml'
+    a3_lock_path = root / 'tools' / 'runtime' / 'requirements.a3.lock.json'
+
+    if dockerfile_path.is_symlink() or not dockerfile_path.is_file():
+        raise ValueError('a3-container-contract-missing-dockerfile')
+    if dockerignore_path.is_symlink() or not dockerignore_path.is_file():
+        raise ValueError('a3-container-contract-missing-dockerignore')
+    if compose_path.is_symlink() or not compose_path.is_file():
+        raise ValueError('a3-container-contract-missing-compose')
+    if a3_lock_path.is_symlink() or not a3_lock_path.is_file():
+        raise ValueError('a3-container-contract-missing-lock')
+
+    lock_summary = verify_runtime_candidate_lock(a3_lock_path)
+    if lock_summary.get('stack_option') != 'A3' or lock_summary.get('total_package_count') != 14:
+        raise ValueError('a3-container-contract-invalid-lock')
+
+    df_text = dockerfile_path.read_text(encoding='utf-8')
+    for token in (
+        'requirements.a3.lock.json',
+        'install_a2_container_wheels.py',
+        'USER veronica',
+        'HEALTHCHECK',
+        'ENTRYPOINT ["/opt/veronica-a3-venv/bin/python"',
+    ):
+        if token not in df_text:
+            raise ValueError(f'a3-container-contract-dockerfile-missing:{token}')
+
+    di_text = dockerignore_path.read_text(encoding='utf-8')
+    for token in (
+        '!tools/runtime/requirements.a3.lock.json',
+        '!tools/runtime/install_a2_container_wheels.py',
+    ):
+        if token not in di_text:
+            raise ValueError(f'a3-container-contract-dockerignore-missing:{token}')
+
+    comp_text = compose_path.read_text(encoding='utf-8')
+    for token in (
+        'dockerfile: Dockerfile.a3',
+        'postgres:16-alpine',
+        'read_only: true',
+        'cap_drop:',
+        '- ALL',
+        'no-new-privileges:true',
+        'VERONICA_AGENT_POSTGRES_DSN:',
+        'VERONICA_POSTGRES_PASSWORD:?',
+        'VERONICA_ED25519_PUBKEYS_FILE:?',
+        'service_healthy',
+    ):
+        if token not in comp_text:
+            raise ValueError(f'a3-container-contract-compose-missing:{token}')
+
+    body = {
+        'format': A3_CONTAINER_STACK_FORMAT,
+        'blueprint_revision': BLUEPRINT_REVISION,
+        'mode': 'contracts_only',
+        'verified': True,
+        'contracts_verified': True,
+        'lock_package_count': lock_summary['total_package_count'],
+        'contract_digests': {
+            'dockerfile_a3_sha256': 'sha256:' + hashlib.sha256(dockerfile_path.read_bytes()).hexdigest(),
+            'dockerignore_a3_sha256': 'sha256:' + hashlib.sha256(dockerignore_path.read_bytes()).hexdigest(),
+            'compose_a3_sha256': 'sha256:' + hashlib.sha256(compose_path.read_bytes()).hexdigest(),
+            'requirements_a3_lock_sha256': lock_summary['runtime_lock_sha256'],
+            'runtime_lock_summary_digest': lock_summary['runtime_lock_summary_digest'],
+        },
+        'maturity': _honest_maturity(),
+    }
+    return {
+        **body,
+        'a3_container_stack_digest': _canonical_digest(body),
+    }
+
+
+def verify_a3_container_stack(
+    repo_root: Path,
+    *,
+    contracts_only: bool = False,
+    build: bool = True,
+    image_tag: Optional[str] = None,
+    startup_timeout_seconds: float = 45.0,
+) -> dict:
+    """Verify Option A3 read-only Dockerfile.a3 + postgres:16-alpine stack with zero host third-party deps (CT694)."""
+    root = Path(repo_root).resolve()
+    contracts_report = validate_a3_container_contracts(root)
+    if contracts_only:
+        return contracts_report
+    if not build and not image_tag:
+        raise ValueError('a3-container-no-build-requires-image-tag')
+
+    suffix = secrets.token_hex(6)
+    net_name = f'veronica-a3-net-{suffix}'
+    pg_name = f'veronica-a3-pg-{suffix}'
+    app_name = f'veronica-a3-app-{suffix}'
+    tag = image_tag or f'veronica-a3-verify:{suffix}'
+    remove_image = image_tag is None and build
+    pg_password = secrets.token_hex(16)
+    pg_dsn = f'postgresql://veronica:{pg_password}@{pg_name}:5432/veronica_a3'
+
+    def _run_docker(args: list, *, timeout: float = 120.0, env_extra: Optional[dict] = None) -> subprocess.CompletedProcess:
+        env = dict(os.environ)
+        if env_extra:
+            env.update(env_extra)
+        return subprocess.run(
+            ['docker', *args],
+            cwd=str(root),
+            env=env,
+            capture_output=True,
+            text=True,
+            timeout=timeout,
+            check=False,
+        )
+
+    with tempfile.TemporaryDirectory(prefix='veronica_a3_verify_') as tmp_str:
+        tmp_dir = Path(tmp_str)
+        try:
+            if build:
+                b_res = _run_docker(['build', '-f', 'Dockerfile.a3', '-t', tag, '.'], timeout=300.0)
+                if b_res.returncode != 0:
+                    raise RuntimeError(f'a3-container-build-failed:{b_res.returncode}:{b_res.stderr.strip()}')
+
+            n_res = _run_docker(['network', 'create', net_name], timeout=30.0)
+            if n_res.returncode != 0:
+                raise RuntimeError(f'a3-container-network-failed:{n_res.returncode}:{n_res.stderr.strip()}')
+
+            pg_res = _run_docker(
+                [
+                    'run', '-d', '--name', pg_name, '--network', net_name,
+                    '-e', 'POSTGRES_DB=veronica_a3',
+                    '-e', 'POSTGRES_USER=veronica',
+                    '-e', 'POSTGRES_PASSWORD',
+                    'postgres:16-alpine',
+                ],
+                timeout=60.0,
+                env_extra={'POSTGRES_PASSWORD': pg_password},
+            )
+            if pg_res.returncode != 0:
+                raise RuntimeError(f'a3-container-postgres-start-failed:{pg_res.returncode}:{pg_res.stderr.strip()}')
+
+            deadline = time.monotonic() + startup_timeout_seconds
+            while time.monotonic() < deadline:
+                chk = _run_docker(['exec', pg_name, 'pg_isready', '-U', 'veronica', '-d', 'veronica_a3'], timeout=10.0)
+                if chk.returncode == 0:
+                    break
+                time.sleep(0.5)
+            else:
+                raise RuntimeError('a3-container-postgres-not-ready')
+
+            # Generate ephemeral Ed25519 keypair inside the built A3 image (zero host cryptography required)
+            keygen_code = (
+                "import json; "
+                "from cryptography.hazmat.primitives.asymmetric.ed25519 import Ed25519PrivateKey; "
+                "from cryptography.hazmat.primitives import serialization; "
+                "sk = Ed25519PrivateKey.generate(); "
+                "print(json.dumps({"
+                "'priv_hex': sk.private_bytes(serialization.Encoding.Raw, serialization.PrivateFormat.Raw, serialization.NoEncryption()).hex(), "
+                "'pub_hex': sk.public_key().public_bytes(serialization.Encoding.Raw, serialization.PublicFormat.Raw).hex()"
+                "}))"
+            )
+            kg_res = _run_docker(
+                ['run', '--rm', '--entrypoint', '/opt/veronica-a3-venv/bin/python', tag, '-B', '-c', keygen_code],
+                timeout=30.0,
+            )
+            if kg_res.returncode != 0:
+                raise RuntimeError(f'a3-container-keygen-failed:{kg_res.returncode}:{kg_res.stderr.strip()}')
+            keypair = json.loads(kg_res.stdout.strip())
+            priv_hex = str(keypair['priv_hex'])
+            pubkeys_file = tmp_dir / 'ed25519_pubkeys.json'
+            pubkeys_file.write_text(json.dumps({'keys': {'k-a3': keypair['pub_hex']}}) + '\n', encoding='utf-8')
+
+            def _start_app(data_vol: Path) -> None:
+                data_vol.mkdir(parents=True, exist_ok=True)
+                os.chmod(str(data_vol), 0o777)
+                a_res = _run_docker(
+                    [
+                        'run', '-d', '--name', app_name, '--network', net_name,
+                        '--read-only', '--cap-drop=ALL', '--security-opt=no-new-privileges',
+                        '-e', 'VERONICA_AGENT_POSTGRES_DSN',
+                        '-v', f'{data_vol}:/var/lib/veronica',
+                        '-v', f'{pubkeys_file}:/etc/veronica/ed25519_pubkeys.json:ro',
+                        tag,
+                        'serve-asgi', '--data-dir', '/var/lib/veronica', '--host', '0.0.0.0', '--port', '8080',
+                        '--ed25519-pubkeys-file', '/etc/veronica/ed25519_pubkeys.json', '--modules-root', '/app/modules',
+                    ],
+                    timeout=60.0,
+                    env_extra={'VERONICA_AGENT_POSTGRES_DSN': pg_dsn},
+                )
+                if a_res.returncode != 0:
+                    raise RuntimeError(f'a3-container-app-start-failed:{a_res.returncode}:{a_res.stderr.strip()}')
+
+                health_code = (
+                    f"import urllib.request; "
+                    f"r = urllib.request.urlopen('http://{app_name}:8080/health', timeout=2); "
+                    f"assert r.status == 200"
+                )
+                app_deadline = time.monotonic() + startup_timeout_seconds
+                while time.monotonic() < app_deadline:
+                    h_res = _run_docker(
+                        [
+                            'run', '--rm', '--network', net_name,
+                            '--entrypoint', '/opt/veronica-a3-venv/bin/python', tag, '-B', '-c', health_code,
+                        ],
+                        timeout=15.0,
+                    )
+                    if h_res.returncode == 0:
+                        return
+                    time.sleep(0.4)
+                raise RuntimeError('a3-container-app-not-healthy')
+
+            # 1. Start read-only app container #1 and run Ed25519 multi-tenant Postgres E2E probe
+            _start_app(tmp_dir / 'data1')
+
+            ro_chk = _run_docker(['exec', app_name, 'sh', '-c', 'touch /tmp/ro_probe_should_fail'], timeout=15.0)
+            if ro_chk.returncode == 0 or 'Read-only file system' not in ro_chk.stderr:
+                raise RuntimeError(f'a3-container-rootfs-not-readonly:{ro_chk.returncode}:{ro_chk.stderr.strip()}')
+
+            probe1_code = (
+                "import json, os, httpx\n"
+                "from veronica.adapters.ed25519_boundary import sign_ed25519_request\n"
+                f"base = 'http://{app_name}:8080'\n"
+                "priv = bytes.fromhex(os.environ['VERONICA_PROBE_PRIV_HEX'])\n"
+                "def req(m, p, t, pr, b=None, sign=True):\n"
+                "    raw = json.dumps(b).encode('utf-8') if b is not None else b''\n"
+                "    hdrs = {'X-Veronica-Tenant-Id': t, 'X-Veronica-Principal-Id': pr}\n"
+                "    if b is not None:\n"
+                "        hdrs['Content-Type'] = 'application/json'\n"
+                "    if sign:\n"
+                "        hdrs.update(sign_ed25519_request('k-a3', priv, m, p, raw, extra_headers={'X-Veronica-Tenant-Id': t, 'X-Veronica-Principal-Id': pr}))\n"
+                "    return httpx.request(m, base + p, headers=hdrs, content=raw, timeout=15.0)\n"
+                "assert httpx.get(base + '/health', timeout=5.0).status_code == 200\n"
+                "assert req('GET', '/v1/tenants/tenant-a3/agent/audit', 'tenant-a3', 'principal-a3', sign=False).status_code == 401\n"
+                "rg = req('POST', '/v1/tenants/tenant-a3/agent/grants', 'tenant-a3', 'principal-a3', {'grant_id': 'g-a3-cli', 'allowed_models': ['gpt-4o-mini'], 'budget_token_limit': 120, 'max_tokens_per_call': 40})\n"
+                "assert rg.status_code == 200, rg.text\n"
+                "rt = req('POST', '/v1/tenants/tenant-a3/agent/turns', 'tenant-a3', 'principal-a3', {'grant_id': 'g-a3-cli', 'work_order_id': 'wo-a3-cli', 'model': 'gpt-4o-mini', 'messages': [{'role': 'user', 'content': 'a3 cli probe'}], 'max_tokens': 20})\n"
+                "assert rt.status_code == 200 and rt.json()['status'] == 'completed', rt.text\n"
+                "assert req('GET', '/v1/tenants/tenant-a3/agent/audit', 'tenant-other', 'principal-other').status_code == 403\n"
+                "ra = req('GET', '/v1/tenants/tenant-a3/agent/audit', 'tenant-a3', 'principal-a3')\n"
+                "assert ra.status_code == 200, ra.text\n"
+                "print(ra.text)\n"
+            )
+            p1_res = _run_docker(
+                [
+                    'run', '--rm', '--network', net_name,
+                    '-e', 'VERONICA_PROBE_PRIV_HEX',
+                    '--entrypoint', '/opt/veronica-a3-venv/bin/python', tag, '-B', '-c', probe1_code,
+                ],
+                timeout=45.0,
+                env_extra={'VERONICA_PROBE_PRIV_HEX': priv_hex},
+            )
+            if p1_res.returncode != 0:
+                raise RuntimeError(f'a3-container-probe1-failed:{p1_res.returncode}:{p1_res.stderr.strip()}')
+            snap_before = json.loads(p1_res.stdout.strip())
+            if verify_agent_audit_snapshot(snap_before).get('verified') is not True or snap_before.get('completed_turn_count') != 1:
+                raise RuntimeError('a3-container-audit-before-invalid')
+
+            # 2. SIGKILL container #1 and cold-restart container #2 on brand-new empty data dir
+            k_res = _run_docker(['kill', '-s', 'SIGKILL', app_name], timeout=20.0)
+            if k_res.returncode != 0:
+                raise RuntimeError(f'a3-container-sigkill-failed:{k_res.returncode}')
+            _run_docker(['rm', '-f', app_name], timeout=20.0)
+            _start_app(tmp_dir / 'data2')
+
+            probe2_code = (
+                "import os, httpx; "
+                "from veronica.adapters.ed25519_boundary import sign_ed25519_request; "
+                f"base = 'http://{app_name}:8080'; "
+                "priv = bytes.fromhex(os.environ['VERONICA_PROBE_PRIV_HEX']); "
+                "hdrs = {'X-Veronica-Tenant-Id': 'tenant-a3', 'X-Veronica-Principal-Id': 'principal-a3'}; "
+                "hdrs.update(sign_ed25519_request('k-a3', priv, 'GET', '/v1/tenants/tenant-a3/agent/audit', b'', extra_headers=dict(hdrs))); "
+                "ra = httpx.get(base + '/v1/tenants/tenant-a3/agent/audit', headers=hdrs, timeout=15.0); "
+                "assert ra.status_code == 200, ra.text; "
+                "print(ra.text)"
+            )
+            p2_res = _run_docker(
+                [
+                    'run', '--rm', '--network', net_name,
+                    '-e', 'VERONICA_PROBE_PRIV_HEX',
+                    '--entrypoint', '/opt/veronica-a3-venv/bin/python', tag, '-B', '-c', probe2_code,
+                ],
+                timeout=45.0,
+                env_extra={'VERONICA_PROBE_PRIV_HEX': priv_hex},
+            )
+            if p2_res.returncode != 0:
+                raise RuntimeError(f'a3-container-probe2-failed:{p2_res.returncode}:{p2_res.stderr.strip()}')
+            snap_after = json.loads(p2_res.stdout.strip())
+            if (
+                verify_agent_audit_snapshot(snap_after).get('verified') is not True
+                or snap_after.get('agent_audit_snapshot_digest') != snap_before.get('agent_audit_snapshot_digest')
+            ):
+                raise RuntimeError('a3-container-sigkill-digest-mismatch')
+        finally:
+            _run_docker(['rm', '-f', app_name, pg_name], timeout=30.0)
+            _run_docker(['network', 'rm', net_name], timeout=20.0)
+            if remove_image:
+                _run_docker(['rmi', '-f', tag], timeout=30.0)
+
+    body = {
+        'format': A3_CONTAINER_STACK_FORMAT,
+        'blueprint_revision': BLUEPRINT_REVISION,
+        'mode': 'live_a3_container_stack',
+        'verified': True,
+        'contracts_verified': True,
+        'lock_package_count': contracts_report['lock_package_count'],
+        'postgres_backend_verified': True,
+        'ed25519_auth_verified': True,
+        'unsigned_rejected_401': True,
+        'cross_tenant_rejected_403': True,
+        'read_only_rootfs_verified': True,
+        'sigkill_cold_recovery_verified': True,
+        'agent_audit_snapshot_digest': snap_after['agent_audit_snapshot_digest'],
+        'contract_digests': contracts_report['contract_digests'],
+        'maturity': _honest_maturity(),
+    }
+    return {
+        **body,
+        'a3_container_stack_digest': _canonical_digest(body),
     }

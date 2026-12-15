@@ -34,7 +34,11 @@ import types
 from typing import Any, Callable, Dict, Iterator, List, Optional, Tuple
 from urllib import error as urlerror, request as urlrequest
 
-from veronica.adapters.http_boundary import HttpAdapterRequest, MultiTenantAsgiAdapter
+from veronica.adapters.http_boundary import (
+    HttpAdapterRequest,
+    MultiTenantAsgiAdapter,
+    build_openapi_schema,
+)
 from veronica.adapters.llm_provider_boundary import DeterministicStubLlmAdapter
 from veronica.adapters.mcp_server_boundary import JSONRPC_GOVERNANCE_DENIED
 from veronica.adapters.postgres_store_boundary import (
@@ -43,13 +47,24 @@ from veronica.adapters.postgres_store_boundary import (
 )
 from veronica.adapters.rbac_boundary import StaticTenantRbacPolicy
 from veronica.adapters.signature_boundary import HmacSignatureAdapter
-from veronica.governed_agent_runner import verify_agent_audit_snapshot
+from veronica.dependency_lock_verifier import (
+    collect_dependency_lock_baseline,
+    verify_lock_baseline_report,
+    verify_runtime_candidate_lock,
+)
+from veronica.governed_agent_runner import (
+    AGENT_STORE_FILENAMES,
+    verify_agent_audit_snapshot,
+)
 from veronica.kernel_freeze_chain import (
     _honest_maturity,
     build_kernel_baseline_revision,
+    evaluate_kernel_freeze_chain,
+    verify_kernel_freeze_chain_report,
 )
 from veronica.module_host import GovernedModuleHost
 from veronica.multi_process_topology import InterserviceAuthVerifier, sign_interservice_headers
+from veronica.reproducible_check import verify_reproducible_without_git
 from veronica.tenant_runtime import (
     MultiTenantPlatformRuntime,
     WorkOrderMetadataCorruptedError,
@@ -1230,3 +1245,244 @@ def run_reliability_gate_evidence(repo_root: Path) -> dict:
         checks.append(_run_check('REL-08', 'audit_snapshot_determinism_and_integrity', _rel08))
 
     return _build_evidence_bundle('ReliabilityGate', kernel_digest, checks)
+
+
+def run_compatibility_gate_evidence(repo_root: Path) -> dict:
+    """Execute 8 live protocol, contract, and evolution compatibility checks (`CompatibilityEvolutionGate`)."""
+    resolved_root = Path(repo_root).resolve(strict=True)
+    baseline = build_kernel_baseline_revision(resolved_root)
+    kernel_digest = baseline['kernel_baseline_digest']
+    modules_root = resolved_root / 'modules'
+    stub_llm = DeterministicStubLlmAdapter(provider_id='veronica-stub-llm')
+
+    checks: List[Dict[str, Any]] = []
+
+    with _hermetic_probe_env(), TemporaryDirectory() as tmp:
+        tmp_root = Path(tmp)
+
+        # CMP-01: OpenAPI 3.1.0 schema contract stability (25 canonical paths + maturity metadata)
+        def _cmp01() -> str:
+            rt = MultiTenantPlatformRuntime(tmp_root / 'cmp01', modules_root=modules_root, llm_provider=stub_llm)
+            try:
+                app = MultiTenantAsgiAdapter(rt)
+                st, doc = _asgi_call_sync(app, 'GET', '/openapi.json')
+                _require(st == 200 and isinstance(doc, dict), f'expected 200 openapi got {st}')
+                _require(doc.get('openapi') == '3.1.0', f'unexpected openapi version {doc.get("openapi")}')
+                paths = doc.get('paths')
+                _require(isinstance(paths, dict) and len(paths) == 25, f'expected 25 paths got {len(paths) if isinstance(paths, dict) else None}')
+                _require(isinstance(doc.get('x-veronica-maturity'), dict), 'missing x-veronica-maturity')
+                canonical_expected = build_openapi_schema()
+                _require(_canonical_digest(doc) == _canonical_digest(canonical_expected), 'openapi runtime/schema drift')
+                return 'openapi-3.1.0,paths=25,maturity-present,schema-digest-matched'
+            finally:
+                rt.close()
+
+        checks.append(_run_check('CMP-01', 'openapi_3_1_contract_stability', _cmp01))
+
+        # CMP-02: OpenAI Chat Completions & Models wire compatibility
+        def _cmp02() -> str:
+            rt = MultiTenantPlatformRuntime(tmp_root / 'cmp02', modules_root=modules_root, llm_provider=stub_llm)
+            try:
+                app = MultiTenantAsgiAdapter(rt)
+                rt.issue_agent_grant(
+                    't-cmp', 'p-cmp', 't-cmp',
+                    {'grant_id': 'g-cmp', 'allowed_models': ['gpt-4o-mini'], 'budget_token_limit': 200, 'max_tokens_per_call': 50},
+                )
+                hdrs = (
+                    ('X-Veronica-Tenant-Id', 't-cmp'),
+                    ('X-Veronica-Principal-Id', 'p-cmp'),
+                    ('Authorization', 'Bearer g-cmp'),
+                )
+                st_m, models_doc = _asgi_call_sync(app, 'GET', '/v1/tenants/t-cmp/openai/v1/models', headers=hdrs)
+                _require(st_m == 200 and models_doc.get('object') == 'list', f'unexpected models {st_m} {models_doc}')
+                model_ids = [m.get('id') for m in models_doc.get('data', [])]
+                _require('gpt-4o-mini' in model_ids, f'missing allowed model {model_ids}')
+                chat_req = {
+                    'model': 'gpt-4o-mini',
+                    'max_completion_tokens': 20,
+                    'messages': [
+                        {'role': 'user', 'content': 'ping'},
+                        {
+                            'role': 'assistant',
+                            'content': '',
+                            'tool_calls': [
+                                {
+                                    'id': 'call_1',
+                                    'type': 'function',
+                                    'function': {'name': 'echo_governed_module', 'arguments': '{"message":"hi"}'},
+                                }
+                            ],
+                        },
+                        {'role': 'tool', 'tool_call_id': 'call_1', 'content': '{"echo":"hi"}'},
+                    ],
+                }
+                st_c, chat_doc = _asgi_call_sync(
+                    app, 'POST', '/v1/tenants/t-cmp/openai/v1/chat/completions',
+                    headers=hdrs,
+                    body=json.dumps(chat_req).encode('utf-8'),
+                )
+                _require(st_c == 200 and chat_doc.get('object') == 'chat.completion', f'unexpected chat {st_c} {chat_doc}')
+                choices = chat_doc.get('choices', [])
+                _require(len(choices) == 1 and choices[0].get('message', {}).get('role') == 'assistant', f'bad choices {choices}')
+                xv = chat_doc.get('x_veronica')
+                _require(isinstance(xv, dict) and xv.get('grant_id') == 'g-cmp', f'missing x_veronica {xv}')
+                return 'openai-models-list,chat-completion-object,max-completion-tokens,tool-roundtrip,x-veronica'
+            finally:
+                rt.close()
+
+        checks.append(_run_check('CMP-02', 'openai_protocol_wire_compatibility', _cmp02))
+
+        # CMP-03: MCP JSON-RPC 2.0 version negotiation (2025-03-26 / 2024-11-05 / fallback) & tool lifecycle
+        def _cmp03() -> str:
+            rt = MultiTenantPlatformRuntime(tmp_root / 'cmp03', modules_root=modules_root, llm_provider=stub_llm)
+            try:
+                app = MultiTenantAsgiAdapter(rt)
+                hdrs = (('X-Veronica-Tenant-Id', 't-mcp'), ('X-Veronica-Principal-Id', 'p-mcp'))
+                mcp_path = '/v1/tenants/t-mcp/mcp'
+                for req_id, requested, expected in (
+                    (1, '2025-03-26', '2025-03-26'),
+                    (2, '2024-11-05', '2024-11-05'),
+                    (3, '2099-01-01', '2025-03-26'),
+                ):
+                    st, body = _asgi_call_sync(
+                        app, 'POST', mcp_path, headers=hdrs,
+                        body=json.dumps({
+                            'jsonrpc': '2.0', 'id': req_id, 'method': 'initialize',
+                            'params': {'protocolVersion': requested, 'clientInfo': {'name': 'cmp', 'version': '1.0'}},
+                        }).encode('utf-8'),
+                    )
+                    _require(
+                        st == 200 and body.get('result', {}).get('protocolVersion') == expected,
+                        f'mcp init mismatch {requested}->{body}',
+                    )
+                st_ping, ping_body = _asgi_call_sync(
+                    app, 'POST', mcp_path, headers=hdrs,
+                    body=b'{"jsonrpc":"2.0","id":4,"method":"ping"}',
+                )
+                _require(st_ping == 200 and ping_body.get('result') == {}, f'mcp ping failed {ping_body}')
+                st_not, not_body = _asgi_call_sync(
+                    app, 'POST', mcp_path, headers=hdrs,
+                    body=b'{"jsonrpc":"2.0","method":"notifications/initialized"}',
+                )
+                _require(st_not == 202 and not_body is None, f'mcp notification expected 202 got {st_not}')
+                rt.admit_module('t-mcp', 'p-mcp', 't-mcp', 'echo_governed_module')
+                st_tl, tl_body = _asgi_call_sync(
+                    app, 'POST', mcp_path, headers=hdrs,
+                    body=b'{"jsonrpc":"2.0","id":5,"method":"tools/list"}',
+                )
+                tool_names = [t.get('name') for t in tl_body.get('result', {}).get('tools', [])]
+                _require(st_tl == 200 and 'echo_governed_module' in tool_names, f'mcp tools/list missing {tool_names}')
+                st_tc, tc_body = _asgi_call_sync(
+                    app, 'POST', mcp_path, headers=hdrs,
+                    body=b'{"jsonrpc":"2.0","id":6,"method":"tools/call","params":{"name":"echo_governed_module","arguments":{"message":"cmp03"}}}',
+                )
+                _require(st_tc == 200 and tc_body.get('result', {}).get('isError') is False, f'mcp tools/call failed {tc_body}')
+                return 'mcp-2025-03-26,mcp-2024-11-05,unknown-fallback-2025-03-26,notify-202,tools-roundtrip'
+            finally:
+                rt.close()
+
+        checks.append(_run_check('CMP-03', 'mcp_version_negotiation_compatibility', _cmp03))
+
+        # CMP-04: 3-store Agent audit snapshot backward compatibility alongside CT716 4th session store
+        def _cmp04() -> str:
+            expected_3 = ('bp03_agent_grant.sqlite', 'bp03r1_llm_usage_ledger.sqlite', 'bp01_agent_turn_log.sqlite')
+            _require(AGENT_STORE_FILENAMES == expected_3, f'AGENT_STORE_FILENAMES mutated: {AGENT_STORE_FILENAMES}')
+            rt = MultiTenantPlatformRuntime(tmp_root / 'cmp04', modules_root=modules_root, llm_provider=stub_llm)
+            try:
+                rt.issue_agent_grant(
+                    't-s3', 'p-s3', 't-s3',
+                    {'grant_id': 'g-s3', 'allowed_models': ['gpt-4o-mini'], 'budget_token_limit': 100, 'max_tokens_per_call': 30},
+                )
+                rt.create_agent_session('t-s3', 'p-s3', 't-s3', {'session_id': 's-s3', 'grant_id': 'g-s3'})
+                rt.execute_agent_session_turn(
+                    't-s3', 'p-s3', 't-s3', 's-s3',
+                    {'work_order_id': 'wo-s3', 'model': 'gpt-4o-mini', 'message': 'compat-session', 'max_tokens': 20},
+                )
+                rt.delete_agent_session('t-s3', 'p-s3', 't-s3', 's-s3', {'reason': 'cmp04'})
+                snap = rt.get_agent_audit_snapshot('t-s3', 'p-s3', 't-s3')
+                _require(set(snap['store_sha256s'].keys()) == set(expected_3), f'unexpected store keys {snap["store_sha256s"]}')
+                _require(verify_agent_audit_snapshot(snap)['verified'] is True, 'agent audit verify failed')
+                return 'agent-3-store-contract-preserved-alongside-ct716-session-store'
+            finally:
+                rt.close()
+
+        checks.append(_run_check('CMP-04', 'agent_3store_audit_backward_compatibility', _cmp04))
+
+        # CMP-05: B08 module manifest schema & dependency closure across all 4 canonical modules
+        def _cmp05() -> str:
+            canonical_mods = (
+                'echo_governed_module',
+                'audit_summary_module',
+                'workspace_search_module',
+                'json_policy_eval_module',
+            )
+            host = GovernedModuleHost(tmp_root / 'cmp05_host', modules_root)
+            try:
+                # audit_summary_module depends on echo_governed_module -> MUST fail closed before dependency is admitted
+                dep_blocked = False
+                try:
+                    host.admit_and_activate('audit_summary_module', now=10)
+                except (PermissionError, ValueError):
+                    dep_blocked = True
+                _require(dep_blocked, 'audit_summary_module admitted without dependency')
+
+                for idx, mod_name in enumerate(canonical_mods, start=20):
+                    rec = host.admit_and_activate(mod_name, now=idx)
+                    _require(_SHA256_RE.fullmatch(rec['record_digest']) is not None, f'bad record digest for {mod_name}')
+                res = host.invoke_module('audit_summary_module', {'entries': ['a', 'b']}, now=30)['result']
+                _require(res['entry_count'] == 2 and _SHA256_RE.fullmatch(res['summary_digest']) is not None, f'bad summary {res}')
+                return f'canonical-modules={len(canonical_mods)},dependency-closure-enforced,all-admitted'
+            finally:
+                host.close()
+
+        checks.append(_run_check('CMP-05', 'b08_module_manifest_and_dependency_closure', _cmp05))
+
+        # CMP-06: Dependency lock baseline + A2/A3 tri-platform candidate locks + Go zero external require
+        def _cmp06() -> str:
+            lb = collect_dependency_lock_baseline(resolved_root)
+            _require(verify_lock_baseline_report(lb)['verified'] is True, 'lock baseline verify failed')
+            _require(lb['runtime_dependency_count'] == 0, f'unlocked runtime deps: {lb["runtime_dependency_count"]}')
+            a2 = verify_runtime_candidate_lock(resolved_root / 'tools' / 'runtime' / 'requirements.a2.lock.json')
+            a3 = verify_runtime_candidate_lock(resolved_root / 'tools' / 'runtime' / 'requirements.a3.lock.json')
+            _require(a2['verified'] is True and a3['verified'] is True, 'runtime candidate lock verify failed')
+            gomod_path = resolved_root / 'tools' / 'witness_go' / 'go.mod'
+            _require(gomod_path.is_file(), 'missing tools/witness_go/go.mod')
+            for raw_line in gomod_path.read_text(encoding='utf-8').splitlines():
+                stripped = raw_line.split('//', 1)[0].strip()
+                _require(not stripped.startswith('require'), f'go.mod has external require: {stripped}')
+            return (
+                f"pyproject-deps=0,a2-pkgs={a2['total_package_count']},"
+                f"a3-pkgs={a3['total_package_count']},go-witness-deps=0"
+            )
+
+        checks.append(_run_check('CMP-06', 'dependency_locks_and_zero_dep_invariants', _cmp06))
+
+        # CMP-07: No-.git isolated reproducible build & source-tree digest parity
+        def _cmp07() -> str:
+            rep = verify_reproducible_without_git(resolved_root)
+            _require(rep.get('isolated_has_git') is False, 'isolated copy still has .git')
+            _require(rep.get('source_tree_digest_matched') is True, 'source tree digest mismatch')
+            _require(rep.get('evidence_bundle_digest_matched') is True, 'evidence bundle digest mismatch')
+            _require(type(rep.get('file_count')) is int and rep['file_count'] > 0, 'invalid file count')
+            return f"no-git-reproducible,source-tree-matched,evidence-bundle-matched,files={rep['file_count']}"
+
+        checks.append(_run_check('CMP-07', 'no_git_reproducible_build_parity', _cmp07))
+
+        # CMP-08: r36 non-circular KernelBaselineRevision & 8-Predecessor Gate-Chain contract compatibility
+        def _cmp08() -> str:
+            kfc = evaluate_kernel_freeze_chain(baseline, [], as_of_utc='2026-12-15T00:00:00Z')
+            ver = verify_kernel_freeze_chain_report(kfc)
+            _require(ver['verified'] is True, 'kernel freeze chain verify failed')
+            _require(kfc['kernel_baseline']['kernel_baseline_digest'] == kernel_digest, 'baseline digest drift')
+            _require(len(kfc['missing_predecessor_gates']) == 8 and len(kfc['gate_evaluations']) == 9, 'gate count drift')
+            _require(
+                kfc['public_activation_created'] is False
+                and kfc['production_approved'] is False
+                and kfc['kernel_freeze_gate_passed'] is False,
+                'honesty freeze boundary violated',
+            )
+            return 'r36-non-circular-baseline,8-predecessors+freeze-gate,honesty-flags-preserved'
+
+        checks.append(_run_check('CMP-08', 'r36_kernel_freeze_chain_contract_compatibility', _cmp08))
+
+    return _build_evidence_bundle('CompatibilityEvolutionGate', kernel_digest, checks)

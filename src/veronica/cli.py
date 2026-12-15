@@ -646,6 +646,14 @@ def main(argv=None) -> int:
     p_relg.add_argument('--output', type=Path, default=None, help='Optional path to write ReliabilityGate candidate evidence JSON')
     p_relg.add_argument('--verify-file', type=Path, default=None, help='Offline fail-closed verification of a serialized veronica-r36-gate-evidence-v1 bundle')
 
+    p_cmpg = sub.add_parser(
+        'verify-compatibility-gate',
+        help='Execute live OpenAPI/OpenAI/MCP/audit/lock/reproducible compatibility suite and emit/offline-verify an r36 CompatibilityEvolutionGate candidate evidence bundle',
+    )
+    p_cmpg.add_argument('--repo-root', type=Path, default=None, help='Veronica repository root')
+    p_cmpg.add_argument('--output', type=Path, default=None, help='Optional path to write CompatibilityEvolutionGate candidate evidence JSON')
+    p_cmpg.add_argument('--verify-file', type=Path, default=None, help='Offline fail-closed verification of a serialized veronica-r36-gate-evidence-v1 bundle')
+
     args = parser.parse_args(argv)
     if args.command == 'demo-first-loop':
         runtime = FirstLoopPlatformRuntime(args.data_dir)
@@ -1401,9 +1409,10 @@ def main(argv=None) -> int:
         serve_multitenant_http(data_dir, host=host, port=args.port)
         return 0
 
-    if args.command in ('verify-security-gate', 'verify-reliability-gate'):
+    if args.command in ('verify-security-gate', 'verify-reliability-gate', 'verify-compatibility-gate'):
         from veronica.gate_evidence_verifiers import (
             load_gate_evidence_file,
+            run_compatibility_gate_evidence,
             run_reliability_gate_evidence,
             run_security_gate_evidence,
             validate_gate_evidence_output_path,
@@ -1414,6 +1423,7 @@ def main(argv=None) -> int:
         gate_dispatch = {
             'verify-security-gate': ('SecurityGate', run_security_gate_evidence),
             'verify-reliability-gate': ('ReliabilityGate', run_reliability_gate_evidence),
+            'verify-compatibility-gate': ('CompatibilityEvolutionGate', run_compatibility_gate_evidence),
         }
         expected_gate, runner_fn = gate_dispatch[args.command]
 

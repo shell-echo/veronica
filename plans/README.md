@@ -1,5 +1,8 @@
 # 实施切片计划索引
 
+[CT726 r36 `CompatibilityEvolutionGate` 自动化协议、契约与可复现兼容演进候选证据验真器（`veronica verify-compatibility-gate`）](CT726_COMPATIBILITY_GATE_EVIDENCE_VERIFIER.md)
+`in_progress`（阶段 AP00/r36 后置 Gate 自动化证据套件第 3 片→扩展纯 stdlib `gate_evidence_verifiers.py` 与 `veronica verify-compatibility-gate` CLI，全隔离实时执行 `CMP-01`..`CMP-08`（OpenAPI 3.1 25 路径契约、OpenAI 线级兼容、MCP `2025-03-26`/`2024-11-05` 协商、3 库 Agent 审计向后兼容、4 个 B08 模块清单与依赖闭包、依赖锁与 A2/A3 三平台候选锁+Go 零外部依赖、无 `.git` 可复现构建、r36 8-Gate 冻结链契约），产出绑定 `KernelBaselineRevision` 的 `veronica-r36-gate-evidence-v1` 候选证据包，非正式 Gate 签发声明）。
+
 [CT725 r36 `ReliabilityGate` 自动化可靠性、并发竞态与故障恢复候选证据验真器（`veronica verify-reliability-gate`）](CT725_RELIABILITY_GATE_EVIDENCE_VERIFIER.md)
 `accepted`（阶段 AP00/r36 后置 Gate 自动化证据套件第 2 片→扩展纯 stdlib `gate_evidence_verifiers.py` 与 `veronica verify-reliability-gate` CLI，全隔离实时执行 `REL-01`..`REL-08`（并发屏障预算竞态 `1x200+1x403`、3 租户突发、冷重启持久性、真实子进程 `SIGKILL` 恢复、篡改爆炸半径隔离、`/ready` 503 零凭据泄漏、未改写 `PostgresAgentStoreBundle` 断连/锁恢复状态机与审计快照确定性），双版 3/3 OK 零警告且跨版本含代理污染逐字节同摘要 `sha256:4616fe63...`，独立终审 **`0/0/0`**，全仓零遗留 P3，非正式 Gate 签发声明）。
 

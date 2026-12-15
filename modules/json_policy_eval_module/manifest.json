@@ -1,0 +1,13 @@
+{
+  "capabilities": [
+    "policy.json_check"
+  ],
+  "dependency_ids": [],
+  "entrypoint": "module.py",
+  "entrypoint_sha256": "sha256:35946b8b926d95f1e64787e27195afe998a09ab6b4b861b8f8edd3320a9166aa",
+  "format": "veronica-module-manifest-v1",
+  "manifest_digest": "sha256:ffce7c28f08931c7dc6f571e092bd2048cd21874396dc320fb4d604b97631fe1",
+  "module_id": "json-policy-eval-module",
+  "prototype_only": true,
+  "version": "0.1.0"
+}

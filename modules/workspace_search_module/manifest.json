@@ -1,0 +1,13 @@
+{
+  "capabilities": [
+    "workspace.readonly_search"
+  ],
+  "dependency_ids": [],
+  "entrypoint": "module.py",
+  "entrypoint_sha256": "sha256:f972786a93c54f57a9087807c64b3da9d4d15a2996c5360110f341577903aa68",
+  "format": "veronica-module-manifest-v1",
+  "manifest_digest": "sha256:c7d082ba3f855048ce015401ceb3674da7f63924509373ed24112734dbea7182",
+  "module_id": "workspace-search-module",
+  "prototype_only": true,
+  "version": "0.1.0"
+}

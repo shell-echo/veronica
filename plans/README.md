@@ -1,5 +1,8 @@
 # 实施切片计划索引
 
+[CT717 实用沙箱受治理 B08 工具模块集（`workspace_search_module` 与 `json_policy_eval_module`）](CT717_SANDBOXED_B08_TOOL_MODULES.md)
+`in_progress`（阶段 AP00/受治理 Agent 产品闭环第 2 片→新增严格防路径穿越/符号链接/敏感文件的只读工作区检索模块 `workspace_search_module` 与结构化 JSON 策略核验模块 `json_policy_eval_module`，全量接入 B08 准入/吊销与多轮会话 Tool-Calling，非正式 Gate 声明）。
+
 [CT716 持久化受治理多轮 Agent 会话与 BP03R2 显式删除留痕（SQLite A2 + PostgreSQL A3、HTTP/ASGI 与 OpenAPI 3.1）](CT716_GOVERNED_AGENT_SESSIONS_AND_BP03R2_DELETION.md)
 `accepted`（阶段 AP00/受治理 Agent 产品闭环第 1 片→新增 `AgentSessionStorePort` 双存储多轮会话与 `PRAGMA secure_delete = ON` 字节级 BP03R2 物理擦除墓碑、`/agent/sessions` HTTP/ASGI `GET/POST/DELETE` 与 OpenAPI 3.1 21 路径、RBAC 零破坏接入，保持既有 3 库审计快照与 Go Witness 100% 兼容，双版 23/23 + 10/10 全绿零警告，独立终审 **`0/0/0`**，全仓零遗留 P3，非正式 Gate 声明）。
 

@@ -31,6 +31,7 @@ import (
 	"strconv"
 	"strings"
 	"time"
+	"unicode/utf8"
 )
 
 const (
@@ -284,12 +285,30 @@ func readJSONObjectNoSymlink(path string) (map[string]any, error) {
 	if info.Size() > maxWitnessFileBytes {
 		return nil, errors.New("witness-file-too-large")
 	}
-	raw, err := os.ReadFile(path)
+	f, err := os.Open(path)
+	if err != nil {
+		return nil, fmt.Errorf("witness-file-read-failed:%w", err)
+	}
+	defer f.Close()
+	fInfo, err := f.Stat()
+	if err != nil {
+		return nil, fmt.Errorf("witness-file-stat-failed:%w", err)
+	}
+	if !fInfo.Mode().IsRegular() || !os.SameFile(info, fInfo) {
+		return nil, errors.New("witness-not-regular-file")
+	}
+	if fInfo.Size() > maxWitnessFileBytes {
+		return nil, errors.New("witness-file-too-large")
+	}
+	raw, err := io.ReadAll(io.LimitReader(f, maxWitnessFileBytes+1))
 	if err != nil {
 		return nil, fmt.Errorf("witness-file-read-failed:%w", err)
 	}
 	if len(raw) > maxWitnessFileBytes {
 		return nil, errors.New("witness-file-too-large")
+	}
+	if !utf8.Valid(raw) {
+		return nil, errors.New("witness-invalid-utf8")
 	}
 	dec := json.NewDecoder(bytes.NewReader(raw))
 	dec.UseNumber()
@@ -1474,8 +1493,8 @@ func verifyKernelFreezeChainReport(doc map[string]any) (map[string]any, error) {
 	}, nil
 }
 
-func verifyGateEvidenceBundle(doc map[string]any, expectedGate string) (map[string]any, error) {
-	if expectedGate != "" && !supportedEvidenceGates[expectedGate] {
+func verifyGateEvidenceBundle(doc map[string]any, expectedGate string, hasExpectedGate bool) (map[string]any, error) {
+	if hasExpectedGate && !supportedEvidenceGates[expectedGate] {
 		return nil, errors.New("gate-evidence-unsupported-expected-gate")
 	}
 	declared, err := requireSHA256(doc, "evidence_digest")
@@ -1506,7 +1525,7 @@ func verifyGateEvidenceBundle(doc map[string]any, expectedGate string) (map[stri
 	if err != nil || !supportedEvidenceGates[gateName] {
 		return nil, errors.New("gate-evidence-unsupported-gate")
 	}
-	if expectedGate != "" && gateName != expectedGate {
+	if hasExpectedGate && gateName != expectedGate {
 		return nil, errors.New("gate-evidence-gate-name-mismatch")
 	}
 	if sb, err := requireString(body, "subject_branch"); err != nil || sb != gateEvidenceSubjectBranch {
@@ -1611,9 +1630,11 @@ func runCLI(args []string, stdout, stderr io.Writer) int {
 	}
 	cmd := args[0]
 	expectedGate := ""
+	hasExpectedGate := false
 	var path string
 	if cmd == "verify-gate-evidence" && len(args) == 4 && args[1] == "--expected-gate" {
 		expectedGate = args[2]
+		hasExpectedGate = true
 		path = args[3]
 	} else if len(args) == 2 {
 		path = args[1]
@@ -1645,7 +1666,7 @@ func runCLI(args []string, stdout, stderr io.Writer) int {
 	case "verify-kernel-freeze-chain":
 		res, err = verifyKernelFreezeChainReport(obj)
 	case "verify-gate-evidence":
-		res, err = verifyGateEvidenceBundle(obj, expectedGate)
+		res, err = verifyGateEvidenceBundle(obj, expectedGate, hasExpectedGate)
 	default:
 		fmt.Fprintf(stderr, "unknown-command:%s\n", cmd)
 		return 2

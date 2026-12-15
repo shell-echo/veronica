@@ -1,5 +1,8 @@
 # 实施切片计划索引
 
+[CT714 纯 stdlib r36 非自循环 `KernelBaselineRevision` 与 8 项 Kernel Freeze 前置 Gate 链验真器（`veronica verify-kernel-freeze-chain`）](CT714_KERNEL_FREEZE_CHAIN_VERIFIER.md)
+`in_progress`（阶段 AP00/BP05→新增纯 stdlib `src/veronica/kernel_freeze_chain.py` 与 `veronica verify-kernel-freeze-chain` CLI，严格实现 r36 `11_ARCHITECTURE_ACCEPTANCE.md` & `12_EXTENSION_AND_KERNEL_FREEZE.md` 的不可变非自循环 `KernelBaselineRevision`、8 项有序前置 `GateResult` + `KernelFreezeGate` 有向依赖/有效期/未吊销/目标闭包/反多头验真，非正式 Gate 签发声明）。
+
 [CT713 正式登记仓库所有者 G1-A + G2-A 签发决议并绑定 CT712 双主机 `linux/amd64` 实机证据](CT713_OWNER_G1A_G2A_FORMAL_SIGNOFF_RECORD.md)
 `accepted`（阶段 D/G1-A + G2-A 正式签发归档→登记仓库所有者 2026-12-15 正式签批 G1-A + G2-A，绑定 CT712 新加坡双主机 `linux/amd64` 实机证据，严守 r36 非自循环 subject/evidence 原则保持 subject 代码内 8 项诚实标志不变，28/28 链接有效，独立终审 **`0/0/0`**，全仓零遗留 P3，衔接 CT714/CT715 外部不可变 `KernelBaselineRevision` 与 8-Gate 链验真）。
 

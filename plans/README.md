@@ -1,5 +1,8 @@
 # 实施切片计划索引
 
+[CT723 真实 DeepSeek 经 OpenAI 兼容网关 + 真实 MCP 协议调用沙箱模块 + Go Witness 跨语言验真与 CT720–CT723 全仓总封板](CT723_LIVE_OPENAI_MCP_E2E_AND_FULL_SEAL.md)
+`in_progress`（阶段 AP00/开放生态受治理网关第 4 片收官总封板→实跑真实 DeepSeek 经 Veronica OpenAI 兼容代理与硬预算熔断、实跑 MCP HTTP/stdio 双传输调用沙箱模块与吊销即刻阻断并经 Go `1.26.10` Witness 离线验真，同步 `docs/DEPLOYMENT_PROTOTYPE.md` 并完成全仓双版 5 核心 + 全 25 集成 + Go Witness 8/8 总封板，非正式 Gate 声明）。
+
 [CT722 工作台 `/ui` 外部生态接入面板与一键体验启动命令（`veronica demo-workbench`）](CT722_WORKBENCH_ECOSYSTEM_CONNECT_AND_DEMO_CLI.md)
 `accepted`（阶段 AP00/开放生态受治理网关第 3 片→在零 CDN 工作台 `/ui` 新增 Panel 6 外部生态只读接入片段（OpenAI SDK 与 MCP stdio/HTTP，零明文密钥导出、双事件同步）与在线探针按钮，并交付 `veronica demo-workbench` 一键初始化原子 `O_EXCL|O_NOFOLLOW` 安全沙箱、幂等 B08 准入/BP03 Grant 与 `SIGTERM` 优雅启停服务，Node 22 + 双版 9/9 OK 零警告，独立终审 **`0/0/0`**，全仓零遗留 P3，非正式 Gate 声明）。
 

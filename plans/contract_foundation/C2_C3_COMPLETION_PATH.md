@@ -1,5 +1,8 @@
 # C2/C3当前收口路径
 
+[CT700（700 号里程碑封板）：RBAC 委派 Grant 应急吊销闭环、`GET /v1/tenants/<t>/rbac/whoami` 与全 21 套集成双版全量回归](../CT700_RBAC_EMERGENCY_REVOKE_WHOAMI_AND_MILESTONE_SEAL.md)
+`accepted`（阶段 AP00/700 号里程碑→在 SQLite/PostgreSQL 双存储与 `GovernedAgentLlmRunner` 新增默认 `False` 的 `allow_tenant_admin_override`（始终强校验 `tenant_id` 一致禁止跨租户吊销，仅启用 RBAC 且通过 `agent:grant:write` 时允许 `tenant_admin` 应急吊销本租户委派 Grant），在 `RbacPolicyPort`/HTTP/ASGI/OpenAPI 3.1（17 路径）新增只读 `GET /v1/tenants/<t>/rbac/whoami` 并同步 `docs/DEPLOYMENT_PROTOTYPE.md` 第 12 节，非正式 Gate 声明）。在已合入 `main`（`3f5cfe09`）的 CT699 基础上完成 700 号里程碑全量封板回归：本机 Docker `postgres:16-alpine` **4/4 OK（`0.727s`）**、双版 Python `3.9.6` & `3.13.16` 5 套核心 **19/19 OK** + 全 21 套集成 **88/88 OK** + A2/A3 双锁与 `verify-reproducible`（`475` 文件）跨版本同摘要 + 隔离 A2 **7/7 OK** + Go `1.26.10` Witness **6/6 PASS + 2/2 OK**，独立首审 **`0/0/0`**（全仓零遗留 P3）。
+
 [CT699 多租户细粒度 RBAC 职责分离策略层（`tenant_admin` / `module_operator` / `agent_operator` / `workorder_operator` / `auditor`）](../CT699_MULTITENANT_RBAC_SEPARATION_OF_DUTIES.md)
 `accepted`（阶段 AP00/多租户安全→在 `src/veronica/adapters/rbac_boundary.py` 新增纯 stdlib 默认拒绝的 `RbacPolicyPort`、`StaticTenantRbacPolicy` 与防符号链接 `load_rbac_policy_file`（PEP 562 惰性导出），接入 `MultiTenantPlatformRuntime` 全部 17 个租户作用域方法、HTTP/ASGI 与 `serve-asgi`/`serve-multitenant`（`--rbac-policy-file` / `VERONICA_RBAC_POLICY_FILE`），纳入双版 CI 第 21 套集成测试并同步 `docs/DEPLOYMENT_PROTOTYPE.md` 第 12 节，未配置时 100% 保持既有兼容行为，非正式 Gate 声明）。在已合入 `main`（`cdd82e39`）的 CT698 基础上，双版 Python `3.9.6` & `3.13.16` 25 项全绿 + 隔离 A2 **7/7 OK（`0.836s`）**，实证五角色最小权限职责分离与未登记主体 `403` 拦截，独立首审 **`0/0/0`**（全仓零遗留 P3）。
 

@@ -391,7 +391,8 @@ class TestPostgresAgentStoreAdapter(unittest.TestCase):
             runner_a2.revoke_grant(
                 grant_id='g-shared-id',
                 caller_tenant_id='tenant-pg-alpha',
-                caller_principal_id='principal-a',
+                caller_principal_id='principal-admin-override',
+                allow_tenant_admin_override=True,
             )
             with self.assertRaisesRegex(PermissionError, 'agent-grant-revoked'):
                 runner_a2.execute_turn(

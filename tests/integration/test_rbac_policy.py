@@ -238,6 +238,41 @@ class TestMultiTenantRbacPolicy(unittest.TestCase):
                     'tenant-sec', 'p-unlisted',
                 ))
                 self.assertEqual(st_unk, 403)
+
+                # 6. Read-only GET /v1/tenants/<t>/rbac/whoami permission introspection (zero cross-principal PII)
+                st_wa, wa = asyncio.run(_asgi_req(app, secret, 'GET', '/v1/tenants/tenant-sec/rbac/whoami', 'tenant-sec', 'p-admin'))
+                self.assertEqual(st_wa, 200)
+                self.assertTrue(wa['rbac_enabled'])
+                self.assertIn('agent:grant:write', wa['permissions'])
+                st_wg, wg = asyncio.run(_asgi_req(app, secret, 'GET', '/v1/tenants/tenant-sec/rbac/whoami', 'tenant-sec', 'p-agent'))
+                self.assertEqual(st_wg, 200)
+                self.assertIn('agent:turn:execute', wg['permissions'])
+                self.assertNotIn('agent:grant:write', wg['permissions'])
+                st_wu, wu = asyncio.run(_asgi_req(app, secret, 'GET', '/v1/tenants/tenant-sec/rbac/whoami', 'tenant-sec', 'p-unlisted'))
+                self.assertEqual(st_wu, 200)
+                self.assertEqual(wu['permissions'], [])
+                st_wx, _ = asyncio.run(_asgi_req(app, secret, 'GET', '/v1/tenants/tenant-sec/rbac/whoami', 'tenant-other', 'p-admin'))
+                self.assertEqual(st_wx, 403)
+
+                # 7. Emergency revoke: tenant_admin revokes delegated p-agent grant -> subsequent p-agent turn blocked 403
+                st_erev, erev = asyncio.run(_asgi_req(
+                    app, secret, 'POST', '/v1/tenants/tenant-sec/agent/grants/g-rbac-1/revoke',
+                    'tenant-sec', 'p-admin', {},
+                ))
+                self.assertEqual(st_erev, 200)
+                self.assertEqual(erev['state'], 'revoked')
+                st_post_rev, _ = asyncio.run(_asgi_req(
+                    app, secret, 'POST', '/v1/tenants/tenant-sec/agent/turns',
+                    'tenant-sec', 'p-agent',
+                    {
+                        'grant_id': 'g-rbac-1',
+                        'work_order_id': 'wo-rbac-2',
+                        'model': 'gpt-4o-mini',
+                        'messages': [{'role': 'user', 'content': 'must be blocked after emergency revoke'}],
+                        'max_tokens': 10,
+                    },
+                ))
+                self.assertEqual(st_post_rev, 403)
             finally:
                 rt.close()
 

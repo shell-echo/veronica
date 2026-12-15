@@ -80,6 +80,9 @@ class RbacPolicyPort(Protocol):
     def authorize(self, *, tenant_id: str, principal_id: str, permission: str) -> None:
         ...
 
+    def permissions_for(self, *, tenant_id: str, principal_id: str) -> FrozenSet[str]:
+        ...
+
 
 class StaticTenantRbacPolicy:
     """Immutable default-deny per-tenant RBAC policy mapping `(tenant_id, principal_id) -> roles`."""
@@ -114,6 +117,11 @@ class StaticTenantRbacPolicy:
         granted = self._permissions.get(t_id, {}).get(p_id)
         if granted is None or permission not in granted:
             raise PermissionError(f'rbac-permission-denied:{permission}')
+
+    def permissions_for(self, *, tenant_id: str, principal_id: str) -> FrozenSet[str]:
+        t_id = _validate_id(tenant_id, 'tenant_id')
+        p_id = _validate_id(principal_id, 'principal_id')
+        return self._permissions.get(t_id, {}).get(p_id, frozenset())
 
 
 def load_rbac_policy_file(path: Path) -> StaticTenantRbacPolicy:

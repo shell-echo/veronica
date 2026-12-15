@@ -212,6 +212,7 @@ class PostgresAgentStoreBundle:
         grant_id: str,
         caller_tenant_id: str,
         caller_principal_id: str,
+        allow_tenant_admin_override: bool = False,
     ) -> None:
         if caller_tenant_id != self._tenant_id:
             raise PermissionError('agent-grant-tenant-mismatch')
@@ -226,7 +227,9 @@ class PostgresAgentStoreBundle:
                 )
                 if row is None:
                     raise ValueError(f'agent-grant-not-found:{grant_id}')
-                if row['tenant_id'] != caller_tenant_id or row['principal_id'] != caller_principal_id:
+                if row['tenant_id'] != caller_tenant_id:
+                    raise PermissionError('agent-grant-tenant-mismatch')
+                if not allow_tenant_admin_override and row['principal_id'] != caller_principal_id:
                     raise PermissionError('agent-grant-principal-mismatch')
                 await self._conn.execute(
                     "UPDATE bp03_agent_grants SET state = 'revoked' WHERE tenant_id = $1 AND grant_id = $2",

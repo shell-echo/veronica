@@ -604,6 +604,23 @@ func TestVerifyC7BlockerClosureDossierPositiveAndNegative(t *testing.T) {
 	if _, err := verifyC7BlockerClosureDossier(seal(badMat)); err == nil || !strings.Contains(err.Error(), "maturity-extra-keys-rejected") {
 		t.Fatalf("expected extra maturity key rejection, got: %v", err)
 	}
+	// Negative: overclaimed maturity flag (formal_contract_gate_passed = true)
+	badMatFlag := makeDossierBody(true)
+	badMatFlag["maturity"].(map[string]any)["formal_contract_gate_passed"] = true
+	if _, err := verifyC7BlockerClosureDossier(seal(badMatFlag)); err == nil || !strings.Contains(err.Error(), "maturity-flag-not-false:formal_contract_gate_passed") {
+		t.Fatalf("expected dishonest maturity flag rejection, got: %v", err)
+	}
+	// Negative: missing top-level key and unexpected extra key in B1 (exercises hasExactKeys false branches)
+	badMissingTop := makeDossierBody(true)
+	delete(badMissingTop, "decision_sequence")
+	if _, err := verifyC7BlockerClosureDossier(seal(badMissingTop)); err == nil || !strings.Contains(err.Error(), "c7-dossier-keys") {
+		t.Fatalf("expected missing top-level key rejection, got: %v", err)
+	}
+	badExtraB1 := makeDossierBody(true)
+	badExtraB1["blocker_b1_original_parents"].(map[string]any)["unexpected_key"] = true
+	if _, err := verifyC7BlockerClosureDossier(seal(badExtraB1)); err == nil || !strings.Contains(err.Error(), "c7-dossier-b1-invalid") {
+		t.Fatalf("expected extra B1 key rejection, got: %v", err)
+	}
 	// Negative: tampered digest
 	tampered := seal(makeDossierBody(true))
 	tampered["c7_blocker_dossier_digest"] = "sha256:" + strings.Repeat("0", 64)

@@ -347,7 +347,7 @@ _WORKBENCH_HTML = """<!DOCTYPE html>
         </div>
       </div>
       <div class="row-meta" id="auditDigestLine">Snapshot digest: (not exported yet)</div>
-      <div class="row-meta" id="witnessCmdLine">Offline Go Witness: ./tools/witness_go/veronica-witness verify-agent-audit --snapshot agent_audit.json</div>
+      <div class="row-meta" id="witnessCmdLine">Offline Go Witness: cd tools/witness_go &amp;&amp; go run . verify-agent-audit /path/to/agent_audit.json</div>
       <pre class="out" id="auditOutput">Click "Export Agent Audit" or "Export Module Audit" to fetch a tamper-evident snapshot.</pre>
     </section>
   </main>
@@ -428,22 +428,32 @@ _WORKBENCH_HTML = """<!DOCTYPE html>
         return hexOf(arr.buffer);
       }
 
+      function parsePositiveInt(raw, label) {
+        var s = String(raw || '').trim();
+        if (!/^[1-9][0-9]*$/.test(s)) {
+          throw new Error(label + ' must be a positive integer');
+        }
+        return parseInt(s, 10);
+      }
+
       async function buildSignedHeaders(method, path, bodyBytes, tenantId, principalId, includeCaller) {
         var headers = {};
-        if (includeCaller) {
-          headers['X-Veronica-Tenant-Id'] = tenantId;
-          headers['X-Veronica-Principal-Id'] = principalId;
+        if (!includeCaller) {
+          return headers;
         }
+        headers['X-Veronica-Tenant-Id'] = tenantId;
+        headers['X-Veronica-Principal-Id'] = principalId;
         var secret = $('hmacInput').value;
-        if (secret && window.crypto && window.crypto.subtle) {
+        if (secret) {
+          if (!window.crypto || !window.crypto.subtle || !window.crypto.getRandomValues) {
+            throw new Error('WebCrypto HMAC signing requires a secure context (HTTPS or localhost); refusing to send unsigned request');
+          }
           var enc = new TextEncoder();
           var ts = String(Math.floor(Date.now() / 1000));
           var nonce = randomNonceHex();
           var bodyHash = hexOf(await window.crypto.subtle.digest('SHA-256', bodyBytes));
-          var canonical = method.toUpperCase() + '\\n' + path + '\\n' + ts + '\\n' + nonce + '\\n' + bodyHash;
-          if (includeCaller) {
-            canonical += '\\nx-veronica-principal-id:' + principalId + '\\nx-veronica-tenant-id:' + tenantId;
-          }
+          var canonical = method.toUpperCase() + '\\n' + path + '\\n' + ts + '\\n' + nonce + '\\n' + bodyHash +
+            '\\nx-veronica-principal-id:' + principalId + '\\nx-veronica-tenant-id:' + tenantId;
           var key = await window.crypto.subtle.importKey(
             'raw', enc.encode(secret), { name: 'HMAC', hash: 'SHA-256' }, false, ['sign']
           );
@@ -453,6 +463,14 @@ _WORKBENCH_HTML = """<!DOCTYPE html>
           headers['X-Veronica-Signature'] = 'sha256:' + hexOf(sigBuf);
         }
         return headers;
+      }
+
+      function safeAction(fn) {
+        return function () {
+          Promise.resolve().then(fn).catch(function (err) {
+            toast(err && err.message ? err.message : String(err), true);
+          });
+        };
       }
 
       function callerIds() {
@@ -518,7 +536,7 @@ _WORKBENCH_HTML = """<!DOCTYPE html>
         }
         try {
           var r = await apiCall('GET', '/ready', null, false);
-          if (r.ok && r.data && r.data.ready) {
+          if (r.ok && r.data && r.data.status === 'ready') {
             setPill($('readyPill'), 'ready: 200 (' + (r.data.agent_store_backend || r.data.storage_backend || 'sqlite') + ')', 'ok');
           } else {
             setPill($('readyPill'), 'ready: HTTP ' + r.status, 'err');
@@ -560,7 +578,7 @@ _WORKBENCH_HTML = """<!DOCTYPE html>
           ['admit', 'deprecate', 'revoke'].forEach(function (act) {
             var btn = makeEl('button', 'small' + (act === 'revoke' ? ' danger' : ''), act);
             btn.type = 'button';
-            btn.addEventListener('click', async function () {
+            btn.addEventListener('click', safeAction(async function () {
               var res = await apiCall('POST', '/v1/tenants/' + t + '/modules/' + encodeURIComponent(m.module_dir) + '/' + act, {}, true);
               if (res.ok) {
                 toast('Module ' + m.module_dir + ' -> ' + act + ' OK');
@@ -568,7 +586,7 @@ _WORKBENCH_HTML = """<!DOCTYPE html>
               } else {
                 toast('Module ' + act + ' failed (' + res.status + '): ' + JSON.stringify(res.data), true);
               }
-            });
+            }));
             acts.appendChild(btn);
           });
           row.appendChild(acts);
@@ -611,7 +629,7 @@ _WORKBENCH_HTML = """<!DOCTYPE html>
             var acts = makeEl('div', 'actions');
             var revBtn = makeEl('button', 'small danger', 'Emergency Revoke');
             revBtn.type = 'button';
-            revBtn.addEventListener('click', async function () {
+            revBtn.addEventListener('click', safeAction(async function () {
               var rr = await apiCall('POST', '/v1/tenants/' + t + '/agent/grants/' + encodeURIComponent(g.grant_id) + '/revoke', { reason: 'workbench-emergency-revoke' }, true);
               if (rr.ok) {
                 toast('Grant ' + g.grant_id + ' revoked');
@@ -619,7 +637,7 @@ _WORKBENCH_HTML = """<!DOCTYPE html>
               } else {
                 toast('Revoke failed (' + rr.status + '): ' + JSON.stringify(rr.data), true);
               }
-            });
+            }));
             acts.appendChild(revBtn);
             row.appendChild(acts);
           }
@@ -653,11 +671,11 @@ _WORKBENCH_HTML = """<!DOCTYPE html>
             meta += ' | erased: ' + s.erased_message_count + ' | tombstone: ' + s.tombstone_digest.slice(0, 24) + '...';
           }
           row.appendChild(makeEl('div', 'row-meta', meta));
-          row.addEventListener('click', function () {
+          row.addEventListener('click', safeAction(async function () {
             state.activeSessionId = s.session_id;
-            loadSessions();
-            loadActiveSession();
-          });
+            await loadSessions();
+            await loadActiveSession();
+          }));
           container.appendChild(row);
         });
       }
@@ -701,13 +719,14 @@ _WORKBENCH_HTML = """<!DOCTYPE html>
         msgs.forEach(function (m) {
           var cls = m.role === 'user' ? 'user' : (m.role === 'tool' ? 'tool' : 'assistant');
           var box = makeEl('div', 'msg ' + cls);
-          var roleText = m.role + (m.tool_name ? ' [' + m.tool_name + ']' : '');
+          var roleText = m.role + (m.tool_call_id ? ' [call_id: ' + m.tool_call_id + ']' : '');
           box.appendChild(makeEl('div', 'msg-role', roleText));
-          var content = m.content || '';
-          if (!content && Array.isArray(m.tool_calls) && m.tool_calls.length > 0) {
-            content = 'Tool calls: ' + JSON.stringify(m.tool_calls);
+          if (m.content) {
+            box.appendChild(makeEl('div', '', m.content));
           }
-          box.appendChild(makeEl('div', '', content));
+          if (Array.isArray(m.tool_calls) && m.tool_calls.length > 0) {
+            box.appendChild(makeEl('div', 'row-meta', 'Tool calls: ' + JSON.stringify(m.tool_calls)));
+          }
           stream.appendChild(box);
         });
         stream.scrollTop = stream.scrollHeight;
@@ -715,32 +734,36 @@ _WORKBENCH_HTML = """<!DOCTYPE html>
 
       async function refreshAll() {
         await loadHealthAndReady();
-        await loadRbacAndModules();
-        await loadGrants();
-        await loadSessions();
-        await loadActiveSession();
+        var steps = [loadRbacAndModules, loadGrants, loadSessions, loadActiveSession];
+        for (var i = 0; i < steps.length; i++) {
+          try {
+            await steps[i]();
+          } catch (err) {
+            toast(err && err.message ? err.message : String(err), true);
+          }
+        }
       }
 
-      $('refreshAllBtn').addEventListener('click', refreshAll);
-      $('refreshModulesBtn').addEventListener('click', loadRbacAndModules);
-      $('refreshGrantsBtn').addEventListener('click', loadGrants);
-      $('refreshSessionsBtn').addEventListener('click', loadSessions);
+      $('refreshAllBtn').addEventListener('click', safeAction(refreshAll));
+      $('refreshModulesBtn').addEventListener('click', safeAction(loadRbacAndModules));
+      $('refreshGrantsBtn').addEventListener('click', safeAction(loadGrants));
+      $('refreshSessionsBtn').addEventListener('click', safeAction(loadSessions));
 
-      $('openApiBtn').addEventListener('click', async function () {
+      $('openApiBtn').addEventListener('click', safeAction(async function () {
         var r = await apiCall('GET', '/openapi.json', null, false);
         $('auditDigestLine').textContent = 'OpenAPI 3.1.0 paths: ' + (r.data && r.data.paths ? Object.keys(r.data.paths).length : 0);
         $('auditOutput').textContent = JSON.stringify(r.data, null, 2);
-      });
+      }));
 
-      $('issueGrantBtn').addEventListener('click', async function () {
+      $('issueGrantBtn').addEventListener('click', safeAction(async function () {
         var ids = callerIds();
         var t = encodeURIComponent(ids.tenant);
         var models = $('grantModelsInput').value.split(',').map(function (x) { return x.trim(); }).filter(Boolean);
         var payload = {
           grant_id: $('grantIdInput').value.trim(),
           allowed_models: models,
-          budget_token_limit: parseInt($('grantBudgetInput').value, 10),
-          max_tokens_per_call: parseInt($('grantMaxCallInput').value, 10)
+          budget_token_limit: parsePositiveInt($('grantBudgetInput').value, 'Budget Tokens'),
+          max_tokens_per_call: parsePositiveInt($('grantMaxCallInput').value, 'Max / Call')
         };
         var r = await apiCall('POST', '/v1/tenants/' + t + '/agent/grants', payload, true);
         if (r.ok) {
@@ -750,9 +773,9 @@ _WORKBENCH_HTML = """<!DOCTYPE html>
         } else {
           toast('Issue grant failed (' + r.status + '): ' + JSON.stringify(r.data), true);
         }
-      });
+      }));
 
-      $('createSessionBtn').addEventListener('click', async function () {
+      $('createSessionBtn').addEventListener('click', safeAction(async function () {
         var ids = callerIds();
         var t = encodeURIComponent(ids.tenant);
         var payload = {
@@ -769,9 +792,9 @@ _WORKBENCH_HTML = """<!DOCTYPE html>
         } else {
           toast('Create session failed (' + r.status + '): ' + JSON.stringify(r.data), true);
         }
-      });
+      }));
 
-      $('eraseSessionBtn').addEventListener('click', async function () {
+      $('eraseSessionBtn').addEventListener('click', safeAction(async function () {
         if (!state.activeSessionId) {
           toast('Select a session first', true);
           return;
@@ -787,9 +810,9 @@ _WORKBENCH_HTML = """<!DOCTYPE html>
         } else {
           toast('Erase failed (' + r.status + '): ' + JSON.stringify(r.data), true);
         }
-      });
+      }));
 
-      $('sendTurnBtn').addEventListener('click', async function () {
+      $('sendTurnBtn').addEventListener('click', safeAction(async function () {
         if (!state.activeSessionId) {
           toast('Create or select a session first', true);
           return;
@@ -813,7 +836,7 @@ _WORKBENCH_HTML = """<!DOCTYPE html>
           work_order_id: woBase + '-t' + String(state.turnSeq++),
           model: $('turnModelInput').value.trim(),
           message: msg,
-          max_tokens: parseInt($('turnMaxTokensInput').value, 10),
+          max_tokens: parsePositiveInt($('turnMaxTokensInput').value, 'Max Tokens'),
           tools: tools
         };
         $('sendTurnBtn').disabled = true;
@@ -821,12 +844,14 @@ _WORKBENCH_HTML = """<!DOCTYPE html>
           var r = await apiCall('POST', '/v1/tenants/' + t + '/agent/sessions/' + sid + '/turns', payload, true);
           if (r.ok && r.data) {
             $('turnMessageInput').value = '';
-            var u = r.data.usage || {};
+            var totalTokens = (typeof r.data.total_tokens_used_in_loop === 'number')
+              ? r.data.total_tokens_used_in_loop
+              : ((r.data.response && r.data.response.usage && r.data.response.usage.total_tokens) || 0);
             var tc = Array.isArray(r.data.tool_invocations) ? r.data.tool_invocations.length : 0;
             $('lastTurnMeta').textContent =
-              'Last turn: status=' + r.data.status + ' | tokens=' + (u.total_tokens || 0) +
+              'Last turn: status=' + r.data.status + ' | tokens=' + totalTokens +
               ' | tool_calls=' + tc + ' | msgs=' + (r.data.message_count || 0);
-            toast('Turn completed (tokens=' + (u.total_tokens || 0) + ', tools=' + tc + ')');
+            toast('Turn completed (tokens=' + totalTokens + ', tools=' + tc + ')');
             await loadGrants();
             await loadSessions();
             await loadActiveSession();
@@ -836,7 +861,7 @@ _WORKBENCH_HTML = """<!DOCTYPE html>
         } finally {
           $('sendTurnBtn').disabled = false;
         }
-      });
+      }));
 
       async function exportAudit(kind) {
         var ids = callerIds();
@@ -853,15 +878,15 @@ _WORKBENCH_HTML = """<!DOCTYPE html>
         var dig = kind === 'agent' ? r.data.agent_audit_snapshot_digest : r.data.module_audit_snapshot_digest;
         $('auditDigestLine').textContent = 'Snapshot digest (' + kind + '): ' + (dig || 'n/a');
         $('witnessCmdLine').textContent =
-          'Offline Go Witness: ./tools/witness_go/veronica-witness ' +
+          'Offline Go Witness: cd tools/witness_go && go run . ' +
           (kind === 'agent' ? 'verify-agent-audit' : 'verify-module-audit') +
-          ' --snapshot ' + state.lastAuditFilename;
+          ' /path/to/' + state.lastAuditFilename;
         $('auditOutput').textContent = JSON.stringify(r.data, null, 2);
         toast('Exported ' + kind + ' audit snapshot');
       }
 
-      $('exportAgentAuditBtn').addEventListener('click', function () { exportAudit('agent'); });
-      $('exportModuleAuditBtn').addEventListener('click', function () { exportAudit('module'); });
+      $('exportAgentAuditBtn').addEventListener('click', safeAction(function () { return exportAudit('agent'); }));
+      $('exportModuleAuditBtn').addEventListener('click', safeAction(function () { return exportAudit('module'); }));
       $('downloadAuditBtn').addEventListener('click', function () {
         if (!state.lastAuditJson) { return; }
         var blob = new Blob([JSON.stringify(state.lastAuditJson, null, 2) + '\\n'], { type: 'application/json' });

@@ -80,9 +80,14 @@ class TestGovernedWorkbenchUi(unittest.TestCase):
             '/modules/audit',
             'workspace_search_module',
             'json_policy_eval_module',
-            'veronica-witness',
+            "r.data.status === 'ready'",
+            'total_tokens_used_in_loop',
+            'refusing to send unsigned request',
+            'go run . verify-agent-audit',
+            'm.tool_call_id',
         ):
             self.assertIn(expected, html)
+        self.assertNotIn('--snapshot', html)
 
     def test_stdlib_http_and_asgi_parity_security_headers_and_auth_boundary(self) -> None:
         expected_body = render_workbench_html().encode('utf-8')

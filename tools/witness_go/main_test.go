@@ -1114,3 +1114,226 @@ func TestVerifyGateEvidenceBundlePositiveAndNegative(t *testing.T) {
 		t.Fatalf("expected invalid utf8 rejection, rc=%d stderr=%q", rc, errBuf.String())
 	}
 }
+
+func TestVerifyFreezeReadinessDossierPositiveAndNegative(t *testing.T) {
+	shaA := "sha256:" + strings.Repeat("a", 64)
+	shaB := "sha256:" + strings.Repeat("b", 64)
+	shaC := "sha256:" + strings.Repeat("c", 64)
+	shaD := "sha256:" + strings.Repeat("d", 64)
+	shaE := "sha256:" + strings.Repeat("e", 64)
+	shaF := "sha256:" + strings.Repeat("f", 64)
+	sha1 := "sha256:" + strings.Repeat("1", 64)
+	sha2 := "sha256:" + strings.Repeat("2", 64)
+	sha3 := "sha256:" + strings.Repeat("3", 64)
+
+	makeHonestMat := func() map[string]any {
+		return map[string]any{
+			"formal_contract_gate_passed":        false,
+			"contract_issued":                    false,
+			"application_dependency_lock_passed": false,
+			"platform_integration_gate_passed":   false,
+			"deployment_qualified":               false,
+			"production_approved":                false,
+			"original_parents_open":              json.Number("8600"),
+			"r36_49_formal_status":               "not_executed",
+		}
+	}
+
+	kbBody := map[string]any{
+		"format":                        formatKernelBaseline,
+		"blueprint_revision":            "veronica-blueprint-kernel-v1-revision-0036",
+		"blueprint_digest":              shaA,
+		"contract_manifest_digest":      shaB,
+		"canonical_package_count":       json.Number("31"),
+		"lock_baseline_digest":          shaC,
+		"runtime_lock_digests":          map[string]any{"A2": shaD, "A3": shaE},
+		"k8s_a3_contracts_digest":       shaF,
+		"public_extension_targets":      []any{},
+		"first_baseline_rule":           true,
+		"supported_predecessor_digests": []any{},
+		"supported_platforms":           []any{"darwin/arm64", "linux/amd64", "linux/arm64"},
+		"maturity":                      makeHonestMat(),
+	}
+	kbDigest, err := canonicalDigest(kbBody)
+	if err != nil {
+		t.Fatalf("kb digest failed: %v", err)
+	}
+	kbDoc := map[string]any{"kernel_baseline_digest": kbDigest}
+	for k, v := range kbBody {
+		kbDoc[k] = v
+	}
+
+	makeDossierBody := func() map[string]any {
+		cand := map[string]any{
+			"SecurityGate": map[string]any{
+				"format":                 formatGateEvidence,
+				"gate_name":              "SecurityGate",
+				"kernel_baseline_digest": kbDigest,
+				"check_count":            json.Number("10"),
+				"passed_count":           json.Number("10"),
+				"failed_count":           json.Number("0"),
+				"all_checks_passed":      true,
+				"evidence_digest":        sha1,
+				"prototype_only":         true,
+				"formal_gate_passed":     false,
+			},
+			"ReliabilityGate": map[string]any{
+				"format":                 formatGateEvidence,
+				"gate_name":              "ReliabilityGate",
+				"kernel_baseline_digest": kbDigest,
+				"check_count":            json.Number("8"),
+				"passed_count":           json.Number("8"),
+				"failed_count":           json.Number("0"),
+				"all_checks_passed":      true,
+				"evidence_digest":        sha2,
+				"prototype_only":         true,
+				"formal_gate_passed":     false,
+			},
+			"CompatibilityEvolutionGate": map[string]any{
+				"format":                 formatGateEvidence,
+				"gate_name":              "CompatibilityEvolutionGate",
+				"kernel_baseline_digest": kbDigest,
+				"check_count":            json.Number("8"),
+				"passed_count":           json.Number("8"),
+				"failed_count":           json.Number("0"),
+				"all_checks_passed":      true,
+				"evidence_digest":        sha3,
+				"prototype_only":         true,
+				"formal_gate_passed":     false,
+			},
+		}
+		evMap := map[string]string{
+			"SecurityGate":               sha1,
+			"ReliabilityGate":            sha2,
+			"CompatibilityEvolutionGate": sha3,
+		}
+		matrix := make([]any, 0, len(r36GateCatalog))
+		for _, spec := range r36GateCatalog {
+			preds := make([]any, 0, len(spec.preds))
+			for _, p := range spec.preds {
+				preds = append(preds, p)
+			}
+			var bound any
+			if b, ok := expectedBoundSubjectDigest(kbDoc, kbDigest, spec.name); ok {
+				bound = b
+			}
+			var localEv any
+			if d, ok := evMap[spec.name]; ok {
+				localEv = d
+			}
+			matrix = append(matrix, map[string]any{
+				"gate_name":                             spec.name,
+				"subject_branch":                        spec.branch,
+				"required_predecessors":                 preds,
+				"bound_subject_digest":                  bound,
+				"local_candidate_evidence_digest":       localEv,
+				"formal_gate_status":                    "not_issued",
+				"requires_independent_external_signoff": true,
+			})
+		}
+		return map[string]any{
+			"format":                         formatFreezeReadinessDossier,
+			"kernel_baseline":                kbDoc,
+			"candidate_gate_evidences":       cand,
+			"eight_predecessor_gates_matrix": matrix,
+			"candidate_evidence_gate_count":  json.Number("3"),
+			"total_candidate_checks":         json.Number("26"),
+			"passed_candidate_checks":        json.Number("26"),
+			"all_candidate_evidence_passed":  true,
+			"prototype_only":                 true,
+			"formal_kernel_freeze_passed":    false,
+			"public_activation_created":      false,
+			"production_approved":            false,
+			"maturity":                       makeHonestMat(),
+		}
+	}
+	seal := func(body map[string]any) map[string]any {
+		d, err := canonicalDigest(body)
+		if err != nil {
+			t.Fatalf("seal failed: %v", err)
+		}
+		out := map[string]any{"freeze_readiness_dossier_digest": d}
+		for k, v := range body {
+			out[k] = v
+		}
+		return out
+	}
+
+	// Positive
+	good := seal(makeDossierBody())
+	res, err := verifyFreezeReadinessDossier(good)
+	if err != nil || res["verified"] != true || res["total_candidate_checks"] != int64(26) || res["formal_kernel_freeze_passed"] != false {
+		t.Fatalf("expected valid freeze readiness dossier, got res=%v err=%v", res, err)
+	}
+
+	// Negative: tampered outer digest
+	badDig := seal(makeDossierBody())
+	badDig["freeze_readiness_dossier_digest"] = "sha256:" + strings.Repeat("0", 64)
+	if _, err := verifyFreezeReadinessDossier(badDig); err == nil || !strings.Contains(err.Error(), "freeze-dossier-digest-tampered") {
+		t.Fatalf("expected digest tamper rejection, got: %v", err)
+	}
+
+	// Negative: duplicate evidence_digest across distinct gates & self-cycle with kbDigest
+	dupEv := makeDossierBody()
+	dupEv["candidate_gate_evidences"].(map[string]any)["ReliabilityGate"].(map[string]any)["evidence_digest"] = sha1
+	if _, err := verifyFreezeReadinessDossier(seal(dupEv)); err == nil || !strings.Contains(err.Error(), "freeze-dossier-duplicate-evidence-digest:ReliabilityGate") {
+		t.Fatalf("expected duplicate evidence digest rejection, got: %v", err)
+	}
+	selfCyc := makeDossierBody()
+	selfCyc["candidate_gate_evidences"].(map[string]any)["SecurityGate"].(map[string]any)["evidence_digest"] = kbDigest
+	if _, err := verifyFreezeReadinessDossier(seal(selfCyc)); err == nil || !strings.Contains(err.Error(), "freeze-dossier-summary-digest-self-cycle:SecurityGate") {
+		t.Fatalf("expected self-cycle digest rejection, got: %v", err)
+	}
+
+	// Negative: dishonest formal_kernel_freeze_passed / matrix formal_gate_status / matrix order / extra key / maturity
+	badFreeze := makeDossierBody()
+	badFreeze["formal_kernel_freeze_passed"] = true
+	if _, err := verifyFreezeReadinessDossier(seal(badFreeze)); err == nil || !strings.Contains(err.Error(), "freeze-dossier-formal-freeze-must-be-false") {
+		t.Fatalf("expected formal_kernel_freeze_passed rejection, got: %v", err)
+	}
+	badStatus := makeDossierBody()
+	badStatus["eight_predecessor_gates_matrix"].([]any)[0].(map[string]any)["formal_gate_status"] = "passed"
+	if _, err := verifyFreezeReadinessDossier(seal(badStatus)); err == nil || !strings.Contains(err.Error(), "freeze-dossier-matrix-formal-status-invalid") {
+		t.Fatalf("expected matrix formal_gate_status rejection, got: %v", err)
+	}
+	badOrder := makeDossierBody()
+	m := badOrder["eight_predecessor_gates_matrix"].([]any)
+	m[0], m[1] = m[1], m[0]
+	if _, err := verifyFreezeReadinessDossier(seal(badOrder)); err == nil || !strings.Contains(err.Error(), "freeze-dossier-matrix-order-invalid") {
+		t.Fatalf("expected matrix order rejection, got: %v", err)
+	}
+	badExtra := makeDossierBody()
+	badExtra["injected"] = 1
+	if _, err := verifyFreezeReadinessDossier(seal(badExtra)); err == nil || !strings.Contains(err.Error(), "freeze-dossier-unexpected-or-missing-keys") {
+		t.Fatalf("expected extra key rejection, got: %v", err)
+	}
+	badMat := makeDossierBody()
+	badMat["maturity"].(map[string]any)["production_approved"] = true
+	if _, err := verifyFreezeReadinessDossier(seal(badMat)); err == nil || !strings.Contains(err.Error(), "maturity-flag-not-false:production_approved") {
+		t.Fatalf("expected dishonest maturity rejection, got: %v", err)
+	}
+
+	// CLI roundtrip + duplicate key rejection
+	dir := t.TempDir()
+	var buf bytes.Buffer
+	if err := writeCanonicalJSON(&buf, good); err != nil {
+		t.Fatalf("marshal failed: %v", err)
+	}
+	goodPath := filepath.Join(dir, "dossier.json")
+	if err := os.WriteFile(goodPath, buf.Bytes(), 0o600); err != nil {
+		t.Fatalf("write failed: %v", err)
+	}
+	var out, errBuf bytes.Buffer
+	if rc := runCLI([]string{"verify-freeze-readiness-dossier", goodPath}, &out, &errBuf); rc != 0 {
+		t.Fatalf("expected CLI exit 0, rc=%d stderr=%q", rc, errBuf.String())
+	}
+	dupPath := filepath.Join(dir, "dup_dossier.json")
+	if err := os.WriteFile(dupPath, []byte(`{"formal_kernel_freeze_passed":true,`+buf.String()[1:]), 0o600); err != nil {
+		t.Fatalf("write dup failed: %v", err)
+	}
+	out.Reset()
+	errBuf.Reset()
+	if rc := runCLI([]string{"verify-freeze-readiness-dossier", dupPath}, &out, &errBuf); rc == 0 || !strings.Contains(errBuf.String(), "witness-duplicate-json-key:formal_kernel_freeze_passed") {
+		t.Fatalf("expected CLI duplicate key rejection, rc=%d stderr=%q", rc, errBuf.String())
+	}
+}

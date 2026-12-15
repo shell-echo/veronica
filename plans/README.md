@@ -1,5 +1,8 @@
 # 实施切片计划索引
 
+[CT713 正式登记仓库所有者 G1-A + G2-A 签发决议并绑定 CT712 双主机 `linux/amd64` 实机证据](CT713_OWNER_G1A_G2A_FORMAL_SIGNOFF_RECORD.md)
+`accepted`（阶段 D/G1-A + G2-A 正式签发归档→登记仓库所有者 2026-12-15 正式签批 G1-A + G2-A，绑定 CT712 新加坡双主机 `linux/amd64` 实机证据，严守 r36 非自循环 subject/evidence 原则保持 subject 代码内 8 项诚实标志不变，28/28 链接有效，独立终审 **`0/0/0`**，全仓零遗留 P3，衔接 CT714/CT715 外部不可变 `KernelBaselineRevision` 与 8-Gate 链验真）。
+
 [CT712 阿里云新加坡双主机 `linux/amd64` VPC 跨机方案 A3 全 8 阶段实机取证与 Python/Go 双语言复验归档](CT712_MULTIHOST_LINUX_AMD64_VPC_EVIDENCE.md)
 `accepted`（阶段 AP00/`PlatformIntegrationGate` 跨主机 `linux/amd64` 实机取证→归档两台阿里云新加坡 `x86_64` 云主机 VPC 全 8 阶段（含 Stage 8A/8B CT711 PostgreSQL 故障自愈实证）、三架构无 `.git` 可复现一致性（`475` 文件）与 3 份实机审计快照 Python `3.9.6`/`3.13.16` + Go `1.26.10` Witness 离线复验全绿结论，零凭据、独立首审 **`0/0/0`**，全仓零遗留 P3，非正式 Gate 签发声明）。
 

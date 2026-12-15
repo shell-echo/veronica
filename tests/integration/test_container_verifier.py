@@ -248,19 +248,27 @@ class TestContainerVerifier(unittest.TestCase):
         self.assertEqual(report['maturity']['original_parents_open'], 8600)
         self.assertTrue(report['k8s_a3_contracts_digest'].startswith('sha256:'))
 
-        # CLI verify-k8s-contracts matches library digest
-        proc = subprocess.run(
-            [sys.executable, '-B', '-m', 'veronica.cli', 'verify-k8s-contracts', '--repo-root', str(REPO_ROOT)],
-            capture_output=True,
-            text=True,
-            check=False,
-            env={**os.environ, 'PYTHONPATH': f"{REPO_ROOT / 'src'}:{REPO_ROOT / 'spec' / 'contract' / 'source_inputs'}"},
-        )
-        self.assertEqual(proc.returncode, 0, msg=proc.stderr)
-        cli_report = json.loads(proc.stdout)
-        self.assertEqual(cli_report['k8s_a3_contracts_digest'], report['k8s_a3_contracts_digest'])
+        # CLI verify-k8s-contracts with --output matches library digest
+        with tempfile.TemporaryDirectory() as td_out:
+            out_file = Path(td_out) / 'k8s_contracts_report.json'
+            proc = subprocess.run(
+                [
+                    sys.executable, '-B', '-m', 'veronica.cli', 'verify-k8s-contracts',
+                    '--repo-root', str(REPO_ROOT),
+                    '--output', str(out_file),
+                ],
+                capture_output=True,
+                text=True,
+                check=False,
+                env={**os.environ, 'PYTHONPATH': f"{REPO_ROOT / 'src'}:{REPO_ROOT / 'spec' / 'contract' / 'source_inputs'}"},
+            )
+            self.assertEqual(proc.returncode, 0, msg=proc.stderr)
+            cli_report = json.loads(proc.stdout)
+            file_report = json.loads(out_file.read_text(encoding='utf-8'))
+            self.assertEqual(cli_report['k8s_a3_contracts_digest'], report['k8s_a3_contracts_digest'])
+            self.assertEqual(file_report, cli_report)
 
-        # Negative guards: inline postgres credentials, committed Secret, missing readOnlyRootFilesystem, missing /ready, symlink
+        # Negative guards: unlisted files, quoted Secret, PEM private key, inline DSN value, single readOnly mount, invalid JSON, symlink
         with tempfile.TemporaryDirectory() as td:
             fake_root = Path(td)
             fake_k8s = fake_root / 'deploy' / 'k8s'
@@ -270,30 +278,66 @@ class TestContainerVerifier(unittest.TestCase):
                 report['k8s_a3_contracts_digest'],
             )
 
-            # 1. Inline postgres credentials rejected
+            # 1. Unlisted secret.yaml under deploy/k8s/ rejected (closed manifest set)
+            extra_secret = fake_k8s / 'secret.yaml'
+            extra_secret.write_text('apiVersion: v1\nkind: Secret\n', encoding='utf-8')
+            with self.assertRaisesRegex(ValueError, 'k8s-a3-contracts-unexpected-entry:secret.yaml'):
+                validate_k8s_a3_deployment_contracts(fake_root)
+            extra_secret.unlink()
+
+            # 2. Inline postgres credentials rejected
             dep_path = fake_k8s / 'deployment.yaml'
             orig_dep = dep_path.read_text(encoding='utf-8')
             dep_path.write_text(orig_dep + '\n# postgresql://user:pass@pg:5432/db\n', encoding='utf-8')
             with self.assertRaisesRegex(ValueError, 'k8s-a3-contracts-inline-postgres-creds-forbidden'):
                 validate_k8s_a3_deployment_contracts(fake_root)
 
-            # 2. Committed kind: Secret rejected
-            dep_path.write_text(orig_dep + '\n---\nkind: Secret\n', encoding='utf-8')
+            # 3. Committed kind: "Secret" # comment rejected
+            dep_path.write_text(orig_dep + '\n---\nkind: "Secret" # committed secret\n', encoding='utf-8')
             with self.assertRaisesRegex(ValueError, 'k8s-a3-contracts-committed-secret-forbidden'):
                 validate_k8s_a3_deployment_contracts(fake_root)
 
-            # 3. Missing readOnlyRootFilesystem rejected
+            # 4. Embedded PEM private key rejected
+            dep_path.write_text(orig_dep + '\n# -----BEGIN PRIVATE KEY-----\n', encoding='utf-8')
+            with self.assertRaisesRegex(ValueError, 'k8s-a3-contracts-private-key-forbidden'):
+                validate_k8s_a3_deployment_contracts(fake_root)
+
+            # 5. Inline value: on VERONICA_AGENT_POSTGRES_DSN rejected
+            dep_path.write_text(
+                orig_dep.replace(
+                    '- name: VERONICA_AGENT_POSTGRES_DSN\n              valueFrom:',
+                    '- name: VERONICA_AGENT_POSTGRES_DSN\n              value: "host=pg password=secret"\n              # valueFrom:',
+                ),
+                encoding='utf-8',
+            )
+            with self.assertRaisesRegex(ValueError, 'k8s-a3-deployment-inline-dsn-value-forbidden'):
+                validate_k8s_a3_deployment_contracts(fake_root)
+
+            # 6. Missing readOnly: true on one of the two config mounts rejected
+            dep_path.write_text(orig_dep.replace('readOnly: true', 'readOnly: false', 1), encoding='utf-8')
+            with self.assertRaisesRegex(ValueError, 'k8s-a3-deployment-config-mounts-must-be-readonly'):
+                validate_k8s_a3_deployment_contracts(fake_root)
+
+            # 7. Missing readOnlyRootFilesystem rejected
             dep_path.write_text(orig_dep.replace('readOnlyRootFilesystem: true', 'readOnlyRootFilesystem: false'), encoding='utf-8')
             with self.assertRaisesRegex(ValueError, 'k8s-a3-deployment-missing:readOnlyRootFilesystem: true'):
                 validate_k8s_a3_deployment_contracts(fake_root)
 
-            # 4. Missing /ready probe rejected
+            # 8. Missing /ready probe rejected
             dep_path.write_text(orig_dep.replace('path: /ready', 'path: /health'), encoding='utf-8')
             with self.assertRaisesRegex(ValueError, 'k8s-a3-deployment-missing:path: /ready'):
                 validate_k8s_a3_deployment_contracts(fake_root)
 
-            # 5. Symlinked manifest rejected
+            # 9. Malformed embedded JSON in configmap.example.yaml rejected
             dep_path.write_text(orig_dep, encoding='utf-8')
+            cm_path = fake_k8s / 'configmap.example.yaml'
+            orig_cm = cm_path.read_text(encoding='utf-8')
+            cm_path.write_text(orig_cm.replace('"keys": {', '"keys": { BROKEN'), encoding='utf-8')
+            with self.assertRaisesRegex(ValueError, 'k8s-a3-configmap-invalid-json'):
+                validate_k8s_a3_deployment_contracts(fake_root)
+            cm_path.write_text(orig_cm, encoding='utf-8')
+
+            # 10. Symlinked manifest rejected
             target_copy = fake_root / 'real_dep.yaml'
             target_copy.write_text(orig_dep, encoding='utf-8')
             dep_path.unlink()

@@ -52,6 +52,9 @@ A3_CONTAINER_STACK_FORMAT = 'veronica-ap00-a3-container-stack-v1'
 K8S_A3_CONTRACTS_FORMAT = 'veronica-ap00-k8s-a3-contracts-v1'
 BLUEPRINT_REVISION = 'veronica-blueprint-kernel-v1-revision-0036'
 _K8S_INLINE_PG_CREDS_RE = re.compile(r'postgres(?:ql)?://[^\s"\']*@', re.IGNORECASE)
+_K8S_SECRET_KIND_RE = re.compile(r'''(?m)^\s*kind:\s*["']?Secret["']?(?:\s+#.*)?\s*$''')
+_K8S_PRIVATE_KEY_RE = re.compile(r'-----BEGIN [A-Z0-9 ]*PRIVATE KEY-----')
+_K8S_INLINE_DSN_VALUE_RE = re.compile(r'''(?m)^\s*-\s*name:\s*["']?VERONICA_AGENT_POSTGRES_DSN["']?\s*\n\s*value\s*:''')
 _K8S_REQUIRED_FILES = (
     'deployment.yaml',
     'service.yaml',
@@ -1123,12 +1126,44 @@ def verify_a3_container_stack(
     }
 
 
+def _extract_yaml_block_scalar(yaml_text: str, key_name: str) -> str:
+    """Extract a `key_name: |` literal block scalar from a YAML ConfigMap using stdlib only."""
+    lines = yaml_text.splitlines()
+    for idx, line in enumerate(lines):
+        if re.match(rf'^\s*{re.escape(key_name)}:\s*\|\s*$', line):
+            base_indent = len(line) - len(line.lstrip(' '))
+            block_lines = []
+            for body_line in lines[idx + 1 :]:
+                if not body_line.strip():
+                    block_lines.append('')
+                    continue
+                cur_indent = len(body_line) - len(body_line.lstrip(' '))
+                if cur_indent <= base_indent:
+                    break
+                block_lines.append(body_line)
+            if not block_lines:
+                raise ValueError(f'k8s-a3-configmap-empty-block:{key_name}')
+            min_indent = min(len(bl) - len(bl.lstrip(' ')) for bl in block_lines if bl.strip())
+            return '\n'.join(bl[min_indent:] if len(bl) >= min_indent else '' for bl in block_lines)
+    raise ValueError(f'k8s-a3-configmap-missing-block:{key_name}')
+
+
 def validate_k8s_a3_deployment_contracts(repo_root: Path) -> dict:
     """Fail-closed static verification of Option A3 Kubernetes production-hardened manifests (`deploy/k8s/`)."""
     root = Path(repo_root).resolve()
-    k8s_dir = root / 'deploy' / 'k8s'
-    if not k8s_dir.is_dir() or k8s_dir.is_symlink():
+    deploy_dir = root / 'deploy'
+    if deploy_dir.is_symlink():
+        raise ValueError('k8s-a3-contracts-symlink-rejected:deploy')
+    k8s_dir = deploy_dir / 'k8s'
+    if k8s_dir.is_symlink():
+        raise ValueError('k8s-a3-contracts-symlink-rejected:k8s')
+    if not k8s_dir.is_dir():
         raise ValueError('k8s-a3-contracts-dir-missing')
+
+    allowed_names = set(_K8S_REQUIRED_FILES)
+    for entry in sorted(k8s_dir.iterdir()):
+        if entry.name not in allowed_names:
+            raise ValueError(f'k8s-a3-contracts-unexpected-entry:{entry.name}')
 
     texts: dict = {}
     manifest_digests: dict = {}
@@ -1140,22 +1175,29 @@ def validate_k8s_a3_deployment_contracts(repo_root: Path) -> dict:
             raise ValueError(f'k8s-a3-contracts-missing-file:{filename}')
         raw = fpath.read_bytes()
         text = raw.decode('utf-8')
+        if _K8S_PRIVATE_KEY_RE.search(text) is not None:
+            raise ValueError(f'k8s-a3-contracts-private-key-forbidden:{filename}')
         if filename.endswith('.yaml'):
             if _K8S_INLINE_PG_CREDS_RE.search(text) is not None:
                 raise ValueError(f'k8s-a3-contracts-inline-postgres-creds-forbidden:{filename}')
-            if re.search(r'(?m)^\s*kind:\s*Secret\s*$', text) is not None:
+            if _K8S_SECRET_KIND_RE.search(text) is not None:
                 raise ValueError(f'k8s-a3-contracts-committed-secret-forbidden:{filename}')
         texts[filename] = text
         manifest_digests[filename] = 'sha256:' + hashlib.sha256(raw).hexdigest()
 
     dep = texts['deployment.yaml']
+    if _K8S_INLINE_DSN_VALUE_RE.search(dep) is not None:
+        raise ValueError('k8s-a3-deployment-inline-dsn-value-forbidden')
     for token in (
         'kind: Deployment',
+        'app.kubernetes.io/name: veronica-a3',
         'replicas: 2',
         'maxUnavailable: 0',
         'automountServiceAccountToken: false',
         'runAsNonRoot: true',
         'runAsUser: 10001',
+        'runAsGroup: 10001',
+        'fsGroup: 10001',
         'readOnlyRootFilesystem: true',
         'allowPrivilegeEscalation: false',
         '- ALL',
@@ -1169,13 +1211,17 @@ def validate_k8s_a3_deployment_contracts(repo_root: Path) -> dict:
         'optional: false',
         'path: /health',
         'path: /ready',
+        'emptyDir:',
+        '/var/lib/veronica',
         'readOnly: true',
     ):
         if token not in dep:
             raise ValueError(f'k8s-a3-deployment-missing:{token}')
+    if dep.count('readOnly: true') < 2:
+        raise ValueError('k8s-a3-deployment-config-mounts-must-be-readonly')
 
     svc = texts['service.yaml']
-    for token in ('kind: Service', 'type: ClusterIP', 'port: 80', 'targetPort: http'):
+    for token in ('kind: Service', 'app.kubernetes.io/name: veronica-a3', 'type: ClusterIP', 'port: 80', 'targetPort: http'):
         if token not in svc:
             raise ValueError(f'k8s-a3-service-missing:{token}')
 
@@ -1185,7 +1231,16 @@ def validate_k8s_a3_deployment_contracts(repo_root: Path) -> dict:
             raise ValueError(f'k8s-a3-pdb-missing:{token}')
 
     netpol = texts['networkpolicy.yaml']
-    for token in ('kind: NetworkPolicy', '- Ingress', '- Egress', 'port: 8080', 'port: 5432', 'port: 53'):
+    for token in (
+        'kind: NetworkPolicy',
+        'app.kubernetes.io/name: veronica-a3',
+        '- Ingress',
+        '- Egress',
+        'port: 8080',
+        'port: 5432',
+        'port: 53',
+        'port: 443',
+    ):
         if token not in netpol:
             raise ValueError(f'k8s-a3-networkpolicy-missing:{token}')
 
@@ -1193,6 +1248,20 @@ def validate_k8s_a3_deployment_contracts(repo_root: Path) -> dict:
     for token in ('kind: ConfigMap', 'ed25519_pubkeys.json:', 'rbac_policy.json:', 'veronica-rbac-policy-v1'):
         if token not in cm:
             raise ValueError(f'k8s-a3-configmap-missing:{token}')
+    try:
+        pubkeys_obj = json.loads(_extract_yaml_block_scalar(cm, 'ed25519_pubkeys.json'))
+        rbac_obj = json.loads(_extract_yaml_block_scalar(cm, 'rbac_policy.json'))
+    except json.JSONDecodeError as exc:
+        raise ValueError('k8s-a3-configmap-invalid-json') from exc
+    if not isinstance(pubkeys_obj, dict) or not isinstance(pubkeys_obj.get('keys'), dict) or not pubkeys_obj['keys']:
+        raise ValueError('k8s-a3-configmap-invalid-pubkeys-schema')
+    if (
+        not isinstance(rbac_obj, dict)
+        or rbac_obj.get('format') != 'veronica-rbac-policy-v1'
+        or not isinstance(rbac_obj.get('tenants'), dict)
+        or not rbac_obj['tenants']
+    ):
+        raise ValueError('k8s-a3-configmap-invalid-rbac-schema')
 
     body = {
         'format': K8S_A3_CONTRACTS_FORMAT,

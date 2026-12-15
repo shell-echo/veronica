@@ -1,0 +1,61 @@
+# Veronica AP00 Option A3 read-only ASGI + Ed25519 + PostgreSQL 16 orchestration (CT692).
+# Honesty boundary: Option A3 operational packaging prototype only; does NOT represent formal
+# ContractArtifactGate, ApplicationDependencyLockGate, PlatformIntegrationGate,
+# DeploymentQualificationGate, or ProductionApproval.
+#
+# Prerequisites:
+#   - VERONICA_ED25519_PUBKEYS_FILE -> host path to JSON {"keys": {"k1": "<64-hex>"}}
+#   - VERONICA_POSTGRES_PASSWORD    -> PostgreSQL password (never hardcoded in compose)
+#   - Option A3 runtime image/environment must include Apache-2.0 `asyncpg` (zero GPL/LGPL);
+#     default `Dockerfile.a2` keeps bare Option A2 wheels until formal ApplicationDependencyLockGate.
+
+services:
+  veronica-postgres:
+    image: postgres:16-alpine
+    environment:
+      POSTGRES_DB: ${VERONICA_POSTGRES_DB:-veronica}
+      POSTGRES_USER: ${VERONICA_POSTGRES_USER:-veronica}
+      POSTGRES_PASSWORD: ${VERONICA_POSTGRES_PASSWORD:?set VERONICA_POSTGRES_PASSWORD}
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${VERONICA_POSTGRES_USER:-veronica} -d ${VERONICA_POSTGRES_DB:-veronica}"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+    volumes:
+      - veronica_a3_pgdata:/var/lib/postgresql/data
+
+  veronica-a3:
+    build:
+      context: .
+      dockerfile: Dockerfile.a2
+    depends_on:
+      veronica-postgres:
+        condition: service_healthy
+    environment:
+      VERONICA_AGENT_POSTGRES_DSN: postgresql://${VERONICA_POSTGRES_USER:-veronica}:${VERONICA_POSTGRES_PASSWORD:?set VERONICA_POSTGRES_PASSWORD}@veronica-postgres:5432/${VERONICA_POSTGRES_DB:-veronica}
+    command:
+      - serve-asgi
+      - --data-dir
+      - /var/lib/veronica
+      - --host
+      - 0.0.0.0
+      - --port
+      - "8080"
+      - --ed25519-pubkeys-file
+      - /etc/veronica/ed25519_pubkeys.json
+      - --modules-root
+      - /app/modules
+    read_only: true
+    cap_drop:
+      - ALL
+    security_opt:
+      - no-new-privileges:true
+    ports:
+      - "127.0.0.1:${VERONICA_A3_PORT:-8080}:8080"
+    volumes:
+      - veronica_a3_data:/var/lib/veronica
+      - ${VERONICA_ED25519_PUBKEYS_FILE:?set VERONICA_ED25519_PUBKEYS_FILE}:/etc/veronica/ed25519_pubkeys.json:ro
+
+volumes:
+  veronica_a3_data:
+  veronica_a3_pgdata:

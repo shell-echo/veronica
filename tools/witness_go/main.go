@@ -11,8 +11,9 @@
 //   - verify-handoff-packet     (veronica-handoff-packet-v1)
 //   - verify-a3-container-stack (veronica-ap00-a3-container-stack-v1)
 //   - verify-c7-blockers        (veronica-c7-blocker-closure-dossier-v1)
-//   - verify-kernel-freeze-chain (veronica-r36-kernel-freeze-chain-v1)
-//   - verify-gate-evidence       (veronica-r36-gate-evidence-v1)
+//   - verify-kernel-freeze-chain       (veronica-r36-kernel-freeze-chain-v1)
+//   - verify-gate-evidence             (veronica-r36-gate-evidence-v1)
+//   - verify-freeze-readiness-dossier  (veronica-r36-freeze-readiness-dossier-v1)
 //
 // Honesty boundary: local AP00 cross-language witness; does NOT alter formal Gate status.
 package main
@@ -25,6 +26,7 @@ import (
 	"errors"
 	"fmt"
 	"io"
+	"math"
 	"os"
 	"regexp"
 	"sort"
@@ -35,20 +37,21 @@ import (
 )
 
 const (
-	formatAgentAudit        = "veronica-governed-agent-audit-snapshot-v1"
-	formatModuleAudit       = "veronica-ap00-module-audit-snapshot-v1"
-	formatWorkOrderAudit    = "veronica-ap00-workorder-audit-snapshot-v1"
-	formatGateSubmission    = "veronica-c7-and-lock-gate-submission-v1"
-	formatHandoffPacket     = "veronica-handoff-packet-v1"
-	formatA3ContainerStack  = "veronica-ap00-a3-container-stack-v1"
-	formatC7BlockerDossier  = "veronica-c7-blocker-closure-dossier-v1"
-	formatKernelBaseline      = "veronica-r36-kernel-baseline-revision-v1"
-	formatKernelFreezeChain   = "veronica-r36-kernel-freeze-chain-v1"
-	formatGateEvidence        = "veronica-r36-gate-evidence-v1"
-	gateEvidenceSubjectBranch = "KernelBaselineRevision"
-	targetEnvScopeA2          = "option-a2-readonly-container-linux-arm64-amd64"
-	maxWitnessFileBytes       = 16 * 1024 * 1024
-	maxWitnessJSONDepth       = 64
+	formatAgentAudit             = "veronica-governed-agent-audit-snapshot-v1"
+	formatModuleAudit            = "veronica-ap00-module-audit-snapshot-v1"
+	formatWorkOrderAudit         = "veronica-ap00-workorder-audit-snapshot-v1"
+	formatGateSubmission         = "veronica-c7-and-lock-gate-submission-v1"
+	formatHandoffPacket          = "veronica-handoff-packet-v1"
+	formatA3ContainerStack       = "veronica-ap00-a3-container-stack-v1"
+	formatC7BlockerDossier       = "veronica-c7-blocker-closure-dossier-v1"
+	formatKernelBaseline         = "veronica-r36-kernel-baseline-revision-v1"
+	formatKernelFreezeChain      = "veronica-r36-kernel-freeze-chain-v1"
+	formatGateEvidence           = "veronica-r36-gate-evidence-v1"
+	formatFreezeReadinessDossier = "veronica-r36-freeze-readiness-dossier-v1"
+	gateEvidenceSubjectBranch    = "KernelBaselineRevision"
+	targetEnvScopeA2             = "option-a2-readonly-container-linux-arm64-amd64"
+	maxWitnessFileBytes          = 16 * 1024 * 1024
+	maxWitnessJSONDepth          = 64
 )
 
 var (
@@ -63,6 +66,31 @@ var (
 		"SecurityGate":               true,
 		"ReliabilityGate":            true,
 		"CompatibilityEvolutionGate": true,
+	}
+	orderedEvidenceGates = []string{
+		"SecurityGate",
+		"ReliabilityGate",
+		"CompatibilityEvolutionGate",
+	}
+
+	r36GateCatalog = []struct {
+		name   string
+		branch string
+		preds  []string
+	}{
+		{"ContractArtifactGate", "ContractRevision", nil},
+		{"ApplicationDependencyLockGate", "ApplicationDependencyLockRevision", []string{"ContractArtifactGate"}},
+		{"ApplicationBaselineGate", "ApplicationBaselineRevision", []string{"ContractArtifactGate", "ApplicationDependencyLockGate"}},
+		{"PlatformIntegrationGate", "PlatformIntegrationRevision", []string{"ContractArtifactGate", "ApplicationDependencyLockGate", "ApplicationBaselineGate"}},
+		{"ExtensionFreezeGate", "ExtensionQualificationSubjectRevision", []string{"ApplicationBaselineGate", "PlatformIntegrationGate"}},
+		{"ReliabilityGate", "KernelBaselineRevision", []string{"PlatformIntegrationGate"}},
+		{"SecurityGate", "KernelBaselineRevision", []string{"PlatformIntegrationGate"}},
+		{"CompatibilityEvolutionGate", "KernelBaselineRevision", []string{"PlatformIntegrationGate"}},
+		{"KernelFreezeGate", "KernelBaselineRevision", []string{
+			"ContractArtifactGate", "ApplicationDependencyLockGate", "ApplicationBaselineGate",
+			"PlatformIntegrationGate", "ExtensionFreezeGate", "ReliabilityGate",
+			"SecurityGate", "CompatibilityEvolutionGate",
+		}},
 	}
 
 	negativeMaturityFlagsCommon = []string{
@@ -1327,26 +1355,7 @@ func verifyKernelFreezeChainReport(doc map[string]any) (map[string]any, error) {
 		return nil, err
 	}
 
-	type gateSpec struct {
-		name   string
-		branch string
-		preds  []string
-	}
-	catalog := []gateSpec{
-		{"ContractArtifactGate", "ContractRevision", nil},
-		{"ApplicationDependencyLockGate", "ApplicationDependencyLockRevision", []string{"ContractArtifactGate"}},
-		{"ApplicationBaselineGate", "ApplicationBaselineRevision", []string{"ContractArtifactGate", "ApplicationDependencyLockGate"}},
-		{"PlatformIntegrationGate", "PlatformIntegrationRevision", []string{"ContractArtifactGate", "ApplicationDependencyLockGate", "ApplicationBaselineGate"}},
-		{"ExtensionFreezeGate", "ExtensionQualificationSubjectRevision", []string{"ApplicationBaselineGate", "PlatformIntegrationGate"}},
-		{"ReliabilityGate", "KernelBaselineRevision", []string{"PlatformIntegrationGate"}},
-		{"SecurityGate", "KernelBaselineRevision", []string{"PlatformIntegrationGate"}},
-		{"CompatibilityEvolutionGate", "KernelBaselineRevision", []string{"PlatformIntegrationGate"}},
-		{"KernelFreezeGate", "KernelBaselineRevision", []string{
-			"ContractArtifactGate", "ApplicationDependencyLockGate", "ApplicationBaselineGate",
-			"PlatformIntegrationGate", "ExtensionFreezeGate", "ReliabilityGate",
-			"SecurityGate", "CompatibilityEvolutionGate",
-		}},
-	}
+	catalog := r36GateCatalog
 	allowedStatuses := map[string]bool{
 		"passed": true, "missing": true, "invalid": true,
 		"revoked": true, "expired": true, "failed": true, "unresolved": true,
@@ -1622,8 +1631,245 @@ func verifyGateEvidenceBundle(doc map[string]any, expectedGate string, hasExpect
 	}, nil
 }
 
+func expectedBoundSubjectDigest(kb map[string]any, kbDigest string, gateName string) (string, bool) {
+	switch gateName {
+	case "ContractArtifactGate":
+		s, _ := kb["contract_manifest_digest"].(string)
+		return s, true
+	case "ApplicationDependencyLockGate":
+		s, _ := kb["lock_baseline_digest"].(string)
+		return s, true
+	case "ReliabilityGate", "SecurityGate", "CompatibilityEvolutionGate", "KernelFreezeGate":
+		return kbDigest, true
+	default:
+		return "", false
+	}
+}
+
+func verifyFreezeReadinessDossier(doc map[string]any) (map[string]any, error) {
+	declared, err := requireSHA256(doc, "freeze_readiness_dossier_digest")
+	if err != nil {
+		return nil, errors.New("freeze-dossier-invalid-digest-format")
+	}
+	body := bodyWithoutKey(doc, "freeze_readiness_dossier_digest")
+	if !hasExactKeys(body, []string{
+		"format",
+		"kernel_baseline",
+		"candidate_gate_evidences",
+		"eight_predecessor_gates_matrix",
+		"candidate_evidence_gate_count",
+		"total_candidate_checks",
+		"passed_candidate_checks",
+		"all_candidate_evidence_passed",
+		"prototype_only",
+		"formal_kernel_freeze_passed",
+		"public_activation_created",
+		"production_approved",
+		"maturity",
+	}) {
+		return nil, errors.New("freeze-dossier-unexpected-or-missing-keys")
+	}
+	if fmtVal, err := requireString(body, "format"); err != nil || fmtVal != formatFreezeReadinessDossier {
+		return nil, errors.New("freeze-dossier-format-mismatch")
+	}
+	kb, ok := body["kernel_baseline"].(map[string]any)
+	if !ok {
+		return nil, errors.New("kernel-baseline-shape")
+	}
+	kbDigest, err := verifyKernelBaselineRevision(kb)
+	if err != nil {
+		return nil, err
+	}
+
+	evMap, ok := body["candidate_gate_evidences"].(map[string]any)
+	if !ok || !hasExactKeys(evMap, orderedEvidenceGates) {
+		return nil, errors.New("freeze-dossier-candidate-evidences-keys-invalid")
+	}
+	var calcTotal int64
+	var calcPassed int64
+	calcAllPassed := true
+	seenEvDigests := make(map[string]bool, len(orderedEvidenceGates))
+	evDigestsByGate := make(map[string]string, len(orderedEvidenceGates))
+
+	for _, gateName := range orderedEvidenceGates {
+		summary, ok := evMap[gateName].(map[string]any)
+		if !ok || !hasExactKeys(summary, []string{
+			"format",
+			"gate_name",
+			"kernel_baseline_digest",
+			"check_count",
+			"passed_count",
+			"failed_count",
+			"all_checks_passed",
+			"evidence_digest",
+			"prototype_only",
+			"formal_gate_passed",
+		}) {
+			return nil, fmt.Errorf("freeze-dossier-summary-keys-invalid:%s", gateName)
+		}
+		if fVal, err := requireString(summary, "format"); err != nil || fVal != formatGateEvidence {
+			return nil, fmt.Errorf("freeze-dossier-summary-format-invalid:%s", gateName)
+		}
+		if gVal, err := requireString(summary, "gate_name"); err != nil || gVal != gateName {
+			return nil, fmt.Errorf("freeze-dossier-summary-gate-mismatch:%s", gateName)
+		}
+		if sKB, err := requireString(summary, "kernel_baseline_digest"); err != nil || sKB != kbDigest {
+			return nil, fmt.Errorf("freeze-dossier-summary-baseline-mismatch:%s", gateName)
+		}
+		evDig, err := requireSHA256(summary, "evidence_digest")
+		if err != nil {
+			return nil, fmt.Errorf("freeze-dossier-summary-digest-invalid:%s", gateName)
+		}
+		if evDig == kbDigest {
+			return nil, fmt.Errorf("freeze-dossier-summary-digest-self-cycle:%s", gateName)
+		}
+		if seenEvDigests[evDig] {
+			return nil, fmt.Errorf("freeze-dossier-duplicate-evidence-digest:%s", gateName)
+		}
+		seenEvDigests[evDig] = true
+		evDigestsByGate[gateName] = evDig
+
+		cnt, err := requireExactInt(summary, "check_count")
+		if err != nil || cnt <= 0 {
+			return nil, fmt.Errorf("freeze-dossier-summary-check-count-invalid:%s", gateName)
+		}
+		pcnt, err := requireExactInt(summary, "passed_count")
+		if err != nil || pcnt < 0 || pcnt > cnt {
+			return nil, fmt.Errorf("freeze-dossier-summary-passed-count-invalid:%s", gateName)
+		}
+		fcnt, err := requireExactInt(summary, "failed_count")
+		if err != nil || fcnt != cnt-pcnt {
+			return nil, fmt.Errorf("freeze-dossier-summary-failed-count-invalid:%s", gateName)
+		}
+		allOK, okAll := summary["all_checks_passed"].(bool)
+		if !okAll || allOK != (fcnt == 0) {
+			return nil, fmt.Errorf("freeze-dossier-summary-all-passed-mismatch:%s", gateName)
+		}
+		protoOnly, okProto := summary["prototype_only"].(bool)
+		if !okProto || !protoOnly {
+			return nil, fmt.Errorf("freeze-dossier-summary-prototype-only:%s", gateName)
+		}
+		formalPassed, okFormal := summary["formal_gate_passed"].(bool)
+		if !okFormal || formalPassed {
+			return nil, fmt.Errorf("freeze-dossier-summary-formal-gate:%s", gateName)
+		}
+		if cnt > math.MaxInt64-calcTotal {
+			return nil, errors.New("freeze-dossier-total-checks-overflow")
+		}
+		calcTotal += cnt
+		calcPassed += pcnt
+		if !allOK {
+			calcAllPassed = false
+		}
+	}
+
+	matrix, ok := body["eight_predecessor_gates_matrix"].([]any)
+	if !ok || len(matrix) != len(r36GateCatalog) {
+		return nil, errors.New("freeze-dossier-matrix-length-invalid")
+	}
+	for idx, spec := range r36GateCatalog {
+		row, ok := matrix[idx].(map[string]any)
+		if !ok || !hasExactKeys(row, []string{
+			"gate_name",
+			"subject_branch",
+			"required_predecessors",
+			"bound_subject_digest",
+			"local_candidate_evidence_digest",
+			"formal_gate_status",
+			"requires_independent_external_signoff",
+		}) {
+			return nil, fmt.Errorf("freeze-dossier-matrix-keys-invalid:%s", spec.name)
+		}
+		if gn, err := requireString(row, "gate_name"); err != nil || gn != spec.name {
+			return nil, fmt.Errorf("freeze-dossier-matrix-order-invalid:%s", spec.name)
+		}
+		if br, err := requireString(row, "subject_branch"); err != nil || br != spec.branch {
+			return nil, fmt.Errorf("freeze-dossier-matrix-branch-invalid:%s", spec.name)
+		}
+		if !stringSlicesEqual(row["required_predecessors"], spec.preds) {
+			return nil, fmt.Errorf("freeze-dossier-matrix-predecessors-invalid:%s", spec.name)
+		}
+		expBound, hasBound := expectedBoundSubjectDigest(kb, kbDigest, spec.name)
+		if !hasBound {
+			if row["bound_subject_digest"] != nil {
+				return nil, fmt.Errorf("freeze-dossier-matrix-bound-digest-invalid:%s", spec.name)
+			}
+		} else {
+			if gotBound, err := requireString(row, "bound_subject_digest"); err != nil || gotBound != expBound {
+				return nil, fmt.Errorf("freeze-dossier-matrix-bound-digest-invalid:%s", spec.name)
+			}
+		}
+		if expLocal, isCand := evDigestsByGate[spec.name]; isCand {
+			if gotLocal, err := requireString(row, "local_candidate_evidence_digest"); err != nil || gotLocal != expLocal {
+				return nil, fmt.Errorf("freeze-dossier-matrix-local-evidence-mismatch:%s", spec.name)
+			}
+		} else {
+			if row["local_candidate_evidence_digest"] != nil {
+				return nil, fmt.Errorf("freeze-dossier-matrix-unexpected-local-evidence:%s", spec.name)
+			}
+		}
+		if fStatus, err := requireString(row, "formal_gate_status"); err != nil || fStatus != "not_issued" {
+			return nil, fmt.Errorf("freeze-dossier-matrix-formal-status-invalid:%s", spec.name)
+		}
+		reqExt, okExt := row["requires_independent_external_signoff"].(bool)
+		if !okExt || !reqExt {
+			return nil, fmt.Errorf("freeze-dossier-matrix-signoff-flag-invalid:%s", spec.name)
+		}
+	}
+
+	if gCnt, err := requireExactInt(body, "candidate_evidence_gate_count"); err != nil || gCnt != int64(len(orderedEvidenceGates)) {
+		return nil, errors.New("freeze-dossier-gate-count-mismatch")
+	}
+	if tCnt, err := requireExactInt(body, "total_candidate_checks"); err != nil || tCnt != calcTotal {
+		return nil, errors.New("freeze-dossier-total-checks-mismatch")
+	}
+	if pCnt, err := requireExactInt(body, "passed_candidate_checks"); err != nil || pCnt != calcPassed {
+		return nil, errors.New("freeze-dossier-passed-checks-mismatch")
+	}
+	if allP, ok := body["all_candidate_evidence_passed"].(bool); !ok || allP != calcAllPassed {
+		return nil, errors.New("freeze-dossier-all-passed-mismatch")
+	}
+	if protoOnly, ok := body["prototype_only"].(bool); !ok || !protoOnly {
+		return nil, errors.New("freeze-dossier-prototype-only-must-be-true")
+	}
+	if fkf, ok := body["formal_kernel_freeze_passed"].(bool); !ok || fkf {
+		return nil, errors.New("freeze-dossier-formal-freeze-must-be-false")
+	}
+	if pubAct, ok := body["public_activation_created"].(bool); !ok || pubAct {
+		return nil, errors.New("freeze-dossier-public-activation-must-be-false")
+	}
+	if prodApp, ok := body["production_approved"].(bool); !ok || prodApp {
+		return nil, errors.New("freeze-dossier-production-approved-must-be-false")
+	}
+	if err := verifyHonestMaturity(body, true); err != nil {
+		return nil, err
+	}
+	recomputed, err := canonicalDigest(body)
+	if err != nil {
+		return nil, err
+	}
+	if recomputed != declared {
+		return nil, errors.New("freeze-dossier-digest-tampered")
+	}
+	return map[string]any{
+		"verified":                        true,
+		"witness_language":                "go",
+		"format":                          formatFreezeReadinessDossier,
+		"kernel_baseline_digest":          kbDigest,
+		"candidate_evidence_gate_count":   int64(len(orderedEvidenceGates)),
+		"total_candidate_checks":          calcTotal,
+		"passed_candidate_checks":         calcPassed,
+		"all_candidate_evidence_passed":   calcAllPassed,
+		"freeze_readiness_dossier_digest": declared,
+		"prototype_only":                  true,
+		"formal_kernel_freeze_passed":     false,
+		"public_activation_created":       false,
+		"production_approved":             false,
+	}, nil
+}
+
 func runCLI(args []string, stdout, stderr io.Writer) int {
-	usage := "usage: veronica-witness-go <verify-agent-audit|verify-module-audit|verify-workorder-audit|verify-gate-submission|verify-handoff-packet|verify-a3-container-stack|verify-c7-blockers|verify-kernel-freeze-chain|verify-gate-evidence> [--expected-gate <Gate>] <file>"
+	usage := "usage: veronica-witness-go <verify-agent-audit|verify-module-audit|verify-workorder-audit|verify-gate-submission|verify-handoff-packet|verify-a3-container-stack|verify-c7-blockers|verify-kernel-freeze-chain|verify-gate-evidence|verify-freeze-readiness-dossier> [--expected-gate <Gate>] <file>"
 	if len(args) < 2 {
 		fmt.Fprintln(stderr, usage)
 		return 2
@@ -1667,6 +1913,8 @@ func runCLI(args []string, stdout, stderr io.Writer) int {
 		res, err = verifyKernelFreezeChainReport(obj)
 	case "verify-gate-evidence":
 		res, err = verifyGateEvidenceBundle(obj, expectedGate, hasExpectedGate)
+	case "verify-freeze-readiness-dossier":
+		res, err = verifyFreezeReadinessDossier(obj)
 	default:
 		fmt.Fprintf(stderr, "unknown-command:%s\n", cmd)
 		return 2

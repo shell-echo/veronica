@@ -382,6 +382,73 @@ class TestGoSecondLanguageKernelWitness(unittest.TestCase):
                 self.assertNotEqual(d_res.returncode, 0)
                 self.assertIn('witness-duplicate-json-key', d_res.stderr)
 
+            # 9. r36 8-Gate Freeze Readiness Dossier (CT728-CT729) verified cross-language by Go Witness.
+            from veronica.freeze_readiness_dossier import (
+                build_freeze_readiness_dossier,
+                verify_freeze_readiness_dossier,
+            )
+
+            ev_by_gate = {g: doc for g, _, doc in gate_cases}
+            dossier = build_freeze_readiness_dossier(
+                REPO_ROOT,
+                security_evidence=ev_by_gate['SecurityGate'],
+                reliability_evidence=ev_by_gate['ReliabilityGate'],
+                compatibility_evidence=ev_by_gate['CompatibilityEvolutionGate'],
+            )
+            self.assertTrue(verify_freeze_readiness_dossier(dossier)['verified'])
+            frd_path = tmp / 'freeze_readiness_dossier_good.json'
+            frd_raw = json.dumps(dossier, indent=2, sort_keys=True, ensure_ascii=False, allow_nan=False)
+            frd_path.write_text(frd_raw, encoding='utf-8')
+
+            frd_res = subprocess.run(
+                [str(bin_path), 'verify-freeze-readiness-dossier', str(frd_path)],
+                capture_output=True, text=True, check=False,
+            )
+            self.assertEqual(frd_res.returncode, 0, msg=f'Go verify-freeze-readiness-dossier failed: {frd_res.stderr}')
+            frd_parsed = json.loads(frd_res.stdout)
+            self.assertTrue(frd_parsed['verified'])
+            self.assertEqual(frd_parsed['witness_language'], 'go')
+            self.assertEqual(frd_parsed['total_candidate_checks'], 26)
+            self.assertTrue(frd_parsed['all_candidate_evidence_passed'])
+            self.assertEqual(frd_parsed['freeze_readiness_dossier_digest'], dossier['freeze_readiness_dossier_digest'])
+            self.assertFalse(frd_parsed['formal_kernel_freeze_passed'])
+            self.assertFalse(frd_parsed['public_activation_created'])
+            self.assertFalse(frd_parsed['production_approved'])
+
+            # Negative: tampered outer dossier digest rejected
+            frd_tamper = copy.deepcopy(dossier)
+            frd_tamper['freeze_readiness_dossier_digest'] = forged_sha
+            frd_tamper_path = tmp / 'freeze_readiness_dossier_tamper.json'
+            frd_tamper_path.write_text(json.dumps(frd_tamper, indent=2, sort_keys=True, ensure_ascii=False), encoding='utf-8')
+            frd_tamper_res = subprocess.run(
+                [str(bin_path), 'verify-freeze-readiness-dossier', str(frd_tamper_path)],
+                capture_output=True, text=True, check=False,
+            )
+            self.assertNotEqual(frd_tamper_res.returncode, 0)
+            self.assertIn('freeze-dossier-digest-tampered', frd_tamper_res.stderr)
+
+            # Negative: tampered matrix formal_gate_status rejected
+            frd_bad = copy.deepcopy(dossier)
+            frd_bad['eight_predecessor_gates_matrix'][0]['formal_gate_status'] = 'passed'
+            frd_bad_path = tmp / 'freeze_readiness_dossier_bad.json'
+            frd_bad_path.write_text(json.dumps(frd_bad, indent=2, sort_keys=True, ensure_ascii=False), encoding='utf-8')
+            frd_bad_res = subprocess.run(
+                [str(bin_path), 'verify-freeze-readiness-dossier', str(frd_bad_path)],
+                capture_output=True, text=True, check=False,
+            )
+            self.assertNotEqual(frd_bad_res.returncode, 0)
+            self.assertIn('freeze-dossier-matrix-formal-status-invalid', frd_bad_res.stderr)
+
+            # Negative: duplicate JSON key rejected
+            frd_dup_path = tmp / 'freeze_readiness_dossier_dup.json'
+            frd_dup_path.write_text('{"formal_kernel_freeze_passed": true, ' + frd_raw.strip()[1:], encoding='utf-8')
+            frd_dup_res = subprocess.run(
+                [str(bin_path), 'verify-freeze-readiness-dossier', str(frd_dup_path)],
+                capture_output=True, text=True, check=False,
+            )
+            self.assertNotEqual(frd_dup_res.returncode, 0)
+            self.assertIn('witness-duplicate-json-key', frd_dup_res.stderr)
+
 
 if __name__ == '__main__':
     unittest.main()

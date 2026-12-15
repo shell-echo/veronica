@@ -1,5 +1,8 @@
 # 实施切片计划索引
 
+[CT729 零外部依赖 Go `1.26.10` Witness 第 10 子命令 `verify-freeze-readiness-dossier` 与跨语言验真](CT729_GO_WITNESS_FREEZE_READINESS_DOSSIER.md)
+`accepted`（阶段 AP00/r36 8-Gate 正式审签准备总包第 2 片→扩展零外部依赖 Go `1.26.10` Witness 新增第 10 子命令 `verify-freeze-readiness-dossier`（含共享 `r36GateCatalog`、`math.MaxInt64` 溢出防护、跨 Gate 去重与防自循环），接入 `test_go_witness_cross_language.py` 覆盖全 10 类制品，Go **10/10 PASS** + 双版跨语言 **2/2 OK** 零警告，独立终审 **`0/0/0`**，全仓零遗留 P3，非正式 Gate 签发声明）。
+
 [CT728 r36 8-Gate 正式审签准备总包与防篡改离线验真器（`veronica build-freeze-readiness-dossier`）](CT728_R36_FREEZE_READINESS_DOSSIER.md)
 `accepted`（阶段 AP00/r36 8-Gate 正式审签准备总包第 1 片→新增纯 stdlib `freeze_readiness_dossier.py` 与 `veronica build-freeze-readiness-dossier` CLI，一键密码学聚合 `KernelBaselineRevision` + 3 份后置 Gate 候选证据（含防 `null` 回退、跨 Gate 去重与防自循环）+ 有序 8+1 Gate 外部签发矩阵并产出 `veronica-r36-freeze-readiness-dossier-v1`，接入 CI 第 27 套集成测试，双版 2/2 OK 零警告且跨版本同摘要 `sha256:4b964df9...`，独立终审 **`0/0/0`**，全仓零遗留 P3，非正式 Gate 签发声明）。
 

@@ -69,12 +69,14 @@ jobs:
           tests.integration.test_c7_blocker_verifier
           tests.integration.test_postgres_store_adapter
 
-      - name: Verify dependency lock baseline and A2 tri-platform candidate lock
+      - name: Verify dependency lock baseline and A2/A3 tri-platform candidate locks
         env:
           PYTHONPATH: src:spec/contract/source_inputs
-        run: >-
-          python -B -m veronica.cli verify-lock-baseline
-          --runtime-lock tools/runtime/requirements.a2.lock.json
+        run: |
+          python -B -m veronica.cli verify-lock-baseline \
+            --runtime-lock tools/runtime/requirements.a2.lock.json
+          python -B -m veronica.cli verify-lock-baseline \
+            --runtime-lock tools/runtime/requirements.a3.lock.json
 
       - name: Verify no-.git reproducible runtime and evidence digest
         env:

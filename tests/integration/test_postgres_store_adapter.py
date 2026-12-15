@@ -22,6 +22,7 @@ from veronica.adapters import (
     MultiTenantAsgiAdapter,
     PostgresAgentStoreBundle,
 )
+from veronica.dependency_lock_verifier import verify_runtime_candidate_lock
 from veronica.governed_agent_runner import (
     GovernedAgentLlmRunner,
     verify_agent_audit_snapshot,
@@ -65,12 +66,24 @@ class TestPostgresAgentStoreAdapter(unittest.TestCase):
         compose_text = compose_path.read_text(encoding='utf-8')
         for required in (
             'postgres:16-alpine',
+            'dockerfile: Dockerfile.a3',
             'VERONICA_AGENT_POSTGRES_DSN:',
             'read_only: true',
             'no-new-privileges:true',
             'VERONICA_POSTGRES_PASSWORD:?',
         ):
             self.assertIn(required, compose_text)
+
+        a3_lock_path = REPO_ROOT / 'tools' / 'runtime' / 'requirements.a3.lock.json'
+        a3_lock_summary = verify_runtime_candidate_lock(a3_lock_path)
+        self.assertEqual(a3_lock_summary['stack_option'], 'A3')
+        self.assertEqual(a3_lock_summary['total_package_count'], 14)
+        self.assertEqual(a3_lock_summary['direct_package_count'], 5)
+
+        df_a3 = (REPO_ROOT / 'Dockerfile.a3').read_text(encoding='utf-8')
+        self.assertIn('requirements.a3.lock.json', df_a3)
+        self.assertIn('USER veronica', df_a3)
+        self.assertTrue((REPO_ROOT / 'Dockerfile.a3.dockerignore').is_file())
 
         with tempfile.TemporaryDirectory() as td:
             bad_secret = 'bad-secret-pw-777'

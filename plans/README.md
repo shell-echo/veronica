@@ -1,5 +1,8 @@
 # 实施切片计划索引
 
+[CT693 方案 A3 三平台 SHA256 候选依赖锁（`requirements.a3.lock.json`）、只读镜像 `Dockerfile.a3` 与双容器实机联调](CT693_A3_TRIPLATFORM_LOCK_DOCKERFILE_AND_LIVE_COMPOSE_VERIFY.md)
+`in_progress`（阶段 AP00/方案 A3→生成纳入 Apache-2.0 `asyncpg` 的三平台 SHA256 候选锁 `tools/runtime/requirements.a3.lock.json` 与只读镜像 `Dockerfile.a3`，接入双版 CI，并在本机 Docker 实机跑通 `veronica-a3` + `postgres:16-alpine` 双容器 Ed25519/`SIGKILL`/Go Witness 跨语言验真，非正式 Gate 声明）。
+
 [CT692 方案 A3 运行时环境变量接入（`VERONICA_AGENT_POSTGRES_DSN`）、`compose.a3.yaml` 与全量回归封板](CT692_A3_RUNTIME_WIRING_COMPOSE_AND_FULL_REGRESSION.md)
 `accepted`（阶段 AP00/方案 A3→将 `VERONICA_AGENT_POSTGRES_DSN` 接入 `MultiTenantPlatformRuntime`、新增只读 `compose.a3.yaml`，本机 Docker 实跑多租户 HTTP/ASGI + PostgreSQL 16 + Go Witness 跨语言验真，并完成全 5 套核心 + 全 20 套集成双版全量回归封板，非正式 Gate 声明）。双版核心 **19/19** + 全 20 套集成 **85/85** + `verify-reproducible`（`474` 文件）与依赖锁跨版本同摘要 + 隔离 A2 **5/5** + Go Witness **5/5 + 2/2** + 本机 Docker `postgres:16-alpine` ASGI 实跑 **4/4 OK（`0.685s`）**，独立首审 **`0/0/0`**（全仓零遗留 P3）。
 

@@ -4,7 +4,7 @@
 
 **总目标进行中**。交付可复现构建、可运行、可部署、可验收的 Veronica 平台。
 当前里程碑为 accepted r36 的全域 C2 原子追溯和 C3 强制机器关系。
-最近更新：2026-12-15 11:52 Asia/Shanghai。已完成 [CT703](plans/CT703_READINESS_PROBE_AND_POSTGRES_PING.md) 验收并按授权合入 `main`（承接 CT702：新增零密码泄漏 `ping_postgres_dsn` 与零 PII `GET /ready` `200`/`503` 就绪探针，OpenAPI 3.1 扩展至 18 路径，双版全绿 + 本机 Docker `postgres:16-alpine` **4/4 OK**，独立终审 **`0/0/0`**，全仓零遗留 P3）。正按自治推进队列继续推进收官总封板 **CT704**（31 包 Contract 预检 + 全 5 核心 / 全 21 集成双版 + Go Witness + 实机 A3 双容器含 `/ready` 与 RBAC 终验封板）。
+最近更新：2026-12-15 12:04 Asia/Shanghai。已完成自治队列 CT701–CT704 全部 4 片并在 [CT704](plans/CT704_31PKG_21SUITE_A3_GO_FINAL_SEAL.md) 完成全仓 6 维收官总封板验收并按授权合入 `main`（31 包锁定工具链 **31/31 `passed` / 1,355 项零漂移** + 双版核心 **19/19** / 全 21 套集成 **89/89** / A2&A3 双锁 / 无 `.git` `475` 文件同摘要 + 隔离 A2 **8/8** + Go `1.26.10` Witness **6/6 + 2/2** + 裸宿主机实机 A3 双容器含 `GET /ready` 与 RBAC → Go Witness 离线验真全绿，独立终审 **`0/0/0`**，全仓零遗留 P3）。工程面队列已清空，待仓库所有者就正式 C7 `G1-A` / `G2-A` 签发路径或真实目标生产集群接入作出抉择。
 状态以各切片的提交与验收为准，分支推送后可在 GitHub 查看。每次切片验收时同步本表和下方切片入口。
 
 | 状态 | 阶段或交付物 | 已有证据 | 下一验收点 |
@@ -12,7 +12,7 @@
 | 已完成 | Blueprint r36 | 完整包含 15 个规范成员、60 项有效 ADR，接受记录已核定。 | 以该 [accepted 输入](plans/contract_foundation/R36_BLUEPRINT_ACCEPTANCE.md) 锁定下游组合。 |
 | 已完成 | C1 Contract 输入选择 | 声明面、r36 输入和 110 项候选处置已核定。 | 将候选按适用语义推进到实现、归并和发行。[声明面](plans/contract_foundation/CONTRACT_DECLARATION.md) · [候选处置](plans/contract_foundation/CANDIDATE_DISPOSITION.md) |
 | 已完成 | 原父登记 | 8,600/8,600 原父已有处置及 C3 矩阵行。69 个原矩阵切片已接受。原父仍为 `open`，原案例为 `not_executed`。 | 按每行实际覆盖等级推进补证和验收。[原子追溯基线](plans/contract_foundation/ATOMIC_TRACE.md) |
-| 已完成 | 最近验收切片 | CT703（已按授权合入 `main`，承接 CT702）新增零密码泄漏 `ping_postgres_dsn` 与零 PII `GET /ready`（`200`/`503`，OpenAPI 3.1 共 18 路径），双版全绿 + 本机 Docker `postgres:16-alpine` **4/4 OK（`0.757s`）**，独立终审 **`0/0/0`**（全仓零遗留 P3）。 | 正在自治推进收官总封板 CT704（31 包 Contract 预检 + 全 5 核心 / 全 21 集成双版 + Go Witness + 实机 A3 双容器终验封板）。[CT703](plans/CT703_READINESS_PROBE_AND_POSTGRES_PING.md) · [PostgreSQL 适配边界](src/veronica/adapters/postgres_store_boundary.py) |
+| 已完成 | 最近验收切片 | CT704（已按授权合入 `main`，CT701–CT704 收官总封板）将 `GET /ready` 纳入 `SIGKILL` 冷启前后实机 A3 双容器校验并完成 6 维封板（31 包 **1,355/1,355** 零漂移 + 双版 **19/19 + 89/89** + 隔离 A2 **8/8** + Go Witness **6/6 + 2/2** + 实机 A3 双容器全绿），独立终审 **`0/0/0`**（全仓零遗留 P3）。 | 工程面队列已清空，等待仓库所有者抉择：按 CT688/CT689 决议单推进正式 C7 `G1-A` + `G2-A` 签发，或接入真实目标生产集群。[CT704](plans/CT704_31PKG_21SUITE_A3_GO_FINAL_SEAL.md) · [A3 容器验真器](src/veronica/container_verifier.py) |
 | 已完成 | 独立审查问题修复（P1/P2 归零） | CT564–CT568 全部验收并推送（关闭 F-03、F-04、F-05 全量、F-06、F-08、F-09、F-10、F-11；原 F-01/F-02/F-07 实证为刻意契约；F-12 结构重构债记入 C4 归并跟踪）。 | 保持回归基线稳定，正式推进新切片 CT569（BP04 受保护发布与 BP02 消费）。 |
 | 正在做 | C2 全域原子追溯 | CT576 已完成 15 成员 8,113 非空行 / 60 ADR 全量机器双向复算、125 条差集清零（0 未路由）与 5 项 R1→R2 传递影响核验。 | 保留 8,600 原父 `open` 口径，待 G7/G8 剩余边与 C4/C5 契约闭包收敛后共同关闭 U2。[C2 全域收口报告](plans/contract_foundation/R36_C2_FULL_DOMAIN_CLOSEOUT_AUDIT.md) |
 | 正在做 | C3 强制机器关系 | 已完成 CT569（BP04 发布与 BP02 消费）及阶段 A 全部 5 片：CT571（F01 执行生命周期）、CT572（F04 技术用量/Budget/Settlement）、CT573（F07 资源清理）、CT574（BP03 两级 Grant）、CT575（Artifact 扫描与资格）；首个业务闭环 4 项高危 C3 空白（G1/G3/G5/G6）已全部关闭。 | 进入阶段 B（C2 全域双向收口、G7/G8 剩余边）与阶段 C（C4 统一 Python 基线、共享 SQLite 层与 110 候选归并）。[来源接口](plans/contract_foundation/SOURCE_INPUTS.md) |

@@ -24,7 +24,7 @@
 
 ## 4. 状态 / 阶段
 
-- 当前状态：`in_progress`
+- 当前状态：`accepted`
 - 所属阶段：AP00 / `PlatformIntegrationGate` 跨主机 `linux/amd64` VPC 实机取证（非正式 Gate 签发声明）
 
 ## 5. 验证计划
@@ -41,4 +41,8 @@
 
 ## 7. 偏差与剩余风险
 
-- 待独立审查完成后登记。
+- **验证结论**：
+  - 全部 4 条文档相对链接有效；`git diff --check` 无告警；零凭据/零私钥泄漏；8 项诚实成熟度标志完整保留。
+  - `verify-reproducible`（`475` 文件）、`verify-lock-baseline --runtime-lock tools/runtime/requirements.a3.lock.json`（`14` 包）与 `verify-k8s-contracts` 在新加坡 `linux/amd64` 与本机 `darwin/arm64` 逐字节一致；3 份实机审计快照均经 Python `3.9.6`、`3.13.16` 与零外部依赖 Go `1.26.10` Witness 离线验真 `verified: true`。
+  - 独立只读首审通过 **`P1=0, P2=0, P3=0`**。
+- **剩余风险**：两台阿里云新加坡按量云主机（`i-t4n43shbb53oge38lr0n`、`i-t4n43shbb53oge38lr0m`）已完成容器与临时密钥清理，待仓库所有者确认释放以停止计费；正式 `C7 ContractArtifactGate` / `ApplicationDependencyLockGate` / `PlatformIntegrationGate` / `ProductionApproval` 签发仍由仓库所有者按审签清单执行。

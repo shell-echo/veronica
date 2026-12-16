@@ -1,7 +1,7 @@
 # 实施切片计划索引
 
 [CT738 r36 受治理部署资格自动化验真套件与离线防篡改报告（`veronica verify-deployment-qualification`）](CT738_DEPLOYMENT_QUALIFICATION_VERIFIER.md)
-`in_progress`（阶段 AP00/r36 部署资格验证套件第 1 片→新增纯 stdlib `deployment_qualification_verifier.py` 与 `veronica verify-deployment-qualification` CLI，实时隔离执行 `DQ-01`..`DQ-08`（K8s 契约/安全头与 `413`/密钥轮换/SQLite 热备恢复/Prometheus SLO 零 PII/A2-A3 供应链/`SIGKILL`+`/ready` 503/上游 9 方 SoD 锚定），非正式 Gate 签发声明）。
+`accepted`（阶段 AP00/r36 部署资格验证套件第 1 片→新增纯 stdlib `deployment_qualification_verifier.py` 与 `veronica verify-deployment-qualification` CLI，实时隔离执行 `DQ-01`..`DQ-08`（K8s 契约/安全头与 `/health`+`/ready` 零 PII+`413`/3 阶段密钥轮换/SQLite 防符号链接热备恢复/Prometheus SLO 零 PII/A2-A3 供应链/`SIGKILL`+`/ready` 503/上游 9 方 SoD 与归档签名总包全量结构链重算锚定），双版 **2/2 OK** 零警告且跨版本逐字节同摘要 `sha256:9a51dd9d...`，独立终审 **`0/0/0`**，全仓零遗留 P3，非正式 Gate 签发声明）。
 
 [CT737 仓库所有者授权 r36 8+1 Gate 离线 Ed25519 正式签发、双语言验真与公开制品归档](CT737_OWNER_8GATE_ED25519_FORMAL_SIGNOFF_ARCHIVE.md)
 `accepted`（阶段 D/r36 外部 8+1 Gate 正式签发归档→在仓库外 `~/.veronica-governance/r36-ed25519-keys/`（`0700`/`0600`）生成 9 组独立 Ed25519 密钥，以纯 CLI 绑定真实实机/自动化证据签发完整 8+1 链并经裸双版 Python + 隔离 A2 `cryptography` + Go `1.26.10` `crypto/ed25519` 双语言验真（`verified: true, eligible_for_freeze_decision: true, signed_gate_bundle_digest = sha256:3216beaa...`），全仓 7,936 文件扫描确认零私钥泄漏、11/11 规范摘要零漂移，仅归档公开公钥环、签名总包与诚实归档记录，严守 `public_activation_created: false` 与 `production_approved: false`，独立首审 **`0/0/0`**，全仓零遗留 P3）。

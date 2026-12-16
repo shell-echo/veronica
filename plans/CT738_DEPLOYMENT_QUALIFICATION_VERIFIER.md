@@ -37,7 +37,7 @@
 
 ## 4. 状态 / 阶段
 
-- 当前状态：`in_progress`
+- 当前状态：`accepted`
 - 所属阶段：AP00 / r36 受治理部署资格验证套件与运维就绪闭环（CT738–CT740 第 1 片，非正式 Gate 签发声明）
 
 ## 5. 验证计划
@@ -53,4 +53,8 @@
 
 ## 7. 偏差与剩余风险
 
-- 待验证与独立审查完成后登记。
+- **验证实证**：
+  - `git diff --check`、白名单核对、`pyproject.toml` 保持零第三方依赖 `dependencies = []`、`src/veronica/deployment_qualification_verifier.py` 零测试导入、`src/veronica/cli.py` AST 扫描确认 `main()` 零局部导入遮蔽。
+  - 双版 Python（Apple CPython `3.9.6` & `mise` Python `3.13.16`，`-B -W default`）运行 `tests.integration.test_deployment_qualification_verifier` 全部 **2/2 OK** 零警告，且 `veronica verify-deployment-qualification` 跨版本（`3.9.6 == 3.13.16`）输出逐字节一致（`deployment_qualification_digest = sha256:9a51dd9df280f3e344ad3d2ca4318b85a74e8d3de4690b98391cd4961615e6d4`，全部 `DQ-01`..`DQ-08` **8/8** 通过）。
+- **独立审查**：独立只读审查首轮提出 `P2-1`（`DQ-08` 补齐归档签名总包全量结构、9-Gate 覆盖、独立冻结链重算与 8 键 `maturity` 校验）、`P2-2`（`_backup_sqlite_tree` 改用 `os.walk(..., followlinks=False)` 严格拒绝符号链接）、`P3-1`（`DQ-02` 补齐 `/health` 200 与零 PII 断言）、`P3-2`（补齐 `type(check_id) is str`、注释对齐与 `bool`-as-`int`/符号链接/伪造总包退出码 `1` 负测）；全部关闭后独立复审确认 **`P1=0, P2=0, P3=0` APPROVED**，全仓零遗留 P3。
+- **剩余风险与边界**：本切片交付部署资格候选验真器与离线防篡改校验，严守 `prototype_only: true`、`formal_deployment_qualification_passed: false`、`public_activation_created: false`、`production_approved: false` 及全部 8 项诚实标志不变；后继由 CT739 交付 Go Witness 第 12 子命令并由 CT740 完成运维手册、CI/文档同步与全仓封板。

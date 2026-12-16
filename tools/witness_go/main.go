@@ -15,6 +15,7 @@
 //   - verify-gate-evidence             (veronica-r36-gate-evidence-v1)
 //   - verify-freeze-readiness-dossier  (veronica-r36-freeze-readiness-dossier-v1)
 //   - verify-signed-gate-bundle        (veronica-r36-signed-gate-bundle-v1, Ed25519)
+//   - verify-deployment-qualification  (veronica-r36-deployment-qualification-v1)
 //
 // Honesty boundary: local AP00 cross-language witness; does NOT alter formal Gate status.
 package main
@@ -54,6 +55,8 @@ const (
 	formatGateResult             = "veronica-r36-gate-result-v1"
 	formatSignedGateResult       = "veronica-r36-signed-gate-result-v1"
 	formatSignedGateBundle       = "veronica-r36-signed-gate-bundle-v1"
+	formatDeploymentQual         = "veronica-r36-deployment-qualification-v1"
+	dqSubjectBranch              = "DeploymentQualificationSubjectRevision"
 	gateSigDomainPrefix          = "veronica-r36-gate-result-sig-v1"
 	gateSigAlgorithm             = "ed25519"
 	gateEvidenceSubjectBranch    = "KernelBaselineRevision"
@@ -2380,8 +2383,158 @@ func verifySignedGateBundle(doc map[string]any, trustedKeyring map[string]any) (
 	}, nil
 }
 
+var expectedDQCheckIDs = []string{
+	"DQ-01",
+	"DQ-02",
+	"DQ-03",
+	"DQ-04",
+	"DQ-05",
+	"DQ-06",
+	"DQ-07",
+	"DQ-08",
+}
+
+func verifyDeploymentQualificationBundle(doc map[string]any) (map[string]any, error) {
+	declared, err := requireSHA256(doc, "deployment_qualification_digest")
+	if err != nil {
+		return nil, errors.New("dq-bundle-invalid-digest-format")
+	}
+	body := bodyWithoutKey(doc, "deployment_qualification_digest")
+	if !hasExactKeys(body, []string{
+		"format",
+		"subject_branch",
+		"kernel_baseline_digest",
+		"k8s_a3_contracts_digest",
+		"archived_keyring_digest",
+		"archived_signed_bundle_digest",
+		"checks",
+		"check_count",
+		"passed_count",
+		"failed_count",
+		"all_checks_passed",
+		"prototype_only",
+		"formal_deployment_qualification_passed",
+		"public_activation_created",
+		"production_approved",
+		"maturity",
+	}) {
+		return nil, errors.New("dq-bundle-unexpected-or-missing-keys")
+	}
+	if fmtVal, err := requireString(body, "format"); err != nil || fmtVal != formatDeploymentQual {
+		return nil, errors.New("dq-bundle-format-mismatch")
+	}
+	if branch, err := requireString(body, "subject_branch"); err != nil || branch != dqSubjectBranch {
+		return nil, errors.New("dq-bundle-subject-branch-mismatch")
+	}
+	kbDigest, err := requireSHA256(body, "kernel_baseline_digest")
+	if err != nil {
+		return nil, errors.New("dq-bundle-invalid-kernel_baseline_digest")
+	}
+	k8sDigest, err := requireSHA256(body, "k8s_a3_contracts_digest")
+	if err != nil {
+		return nil, errors.New("dq-bundle-invalid-k8s_a3_contracts_digest")
+	}
+	krDigest, err := requireSHA256(body, "archived_keyring_digest")
+	if err != nil {
+		return nil, errors.New("dq-bundle-invalid-archived_keyring_digest")
+	}
+	sbDigest, err := requireSHA256(body, "archived_signed_bundle_digest")
+	if err != nil {
+		return nil, errors.New("dq-bundle-invalid-archived_signed_bundle_digest")
+	}
+
+	if protoOnly, ok := body["prototype_only"].(bool); !ok || !protoOnly {
+		return nil, errors.New("dq-bundle-prototype-only-must-be-true")
+	}
+	if formalDQ, ok := body["formal_deployment_qualification_passed"].(bool); !ok || formalDQ {
+		return nil, errors.New("dq-bundle-formal-dq-passed-must-be-false")
+	}
+	if pubAct, ok := body["public_activation_created"].(bool); !ok || pubAct {
+		return nil, errors.New("dq-bundle-public-activation-must-be-false")
+	}
+	if prodApp, ok := body["production_approved"].(bool); !ok || prodApp {
+		return nil, errors.New("dq-bundle-production-approved-must-be-false")
+	}
+	if err := verifyHonestMaturity(body, true); err != nil {
+		return nil, err
+	}
+
+	rawChecks, ok := body["checks"].([]any)
+	if !ok || len(rawChecks) != len(expectedDQCheckIDs) {
+		return nil, errors.New("dq-bundle-checks-count-invalid")
+	}
+	var calcPassed int64
+	for idx, rawItem := range rawChecks {
+		item, ok := rawItem.(map[string]any)
+		if !ok || !hasExactKeys(item, []string{"check_id", "domain", "passed", "detail"}) {
+			return nil, errors.New("dq-bundle-check-entry-keys-invalid")
+		}
+		cid, err := requireString(item, "check_id")
+		if err != nil || cid != expectedDQCheckIDs[idx] {
+			return nil, fmt.Errorf("dq-bundle-check-id-order-mismatch:%s", expectedDQCheckIDs[idx])
+		}
+		domain, err := requireString(item, "domain")
+		if err != nil || strings.TrimSpace(domain) == "" {
+			return nil, errors.New("dq-bundle-check-domain-invalid")
+		}
+		passed, ok := item["passed"].(bool)
+		if !ok {
+			return nil, errors.New("dq-bundle-check-passed-must-be-bool")
+		}
+		detail, err := requireString(item, "detail")
+		if err != nil || strings.TrimSpace(detail) == "" {
+			return nil, errors.New("dq-bundle-check-detail-invalid")
+		}
+		if passed {
+			calcPassed++
+		}
+	}
+
+	calcFailed := int64(len(rawChecks)) - calcPassed
+	if cCnt, err := requireExactInt(body, "check_count"); err != nil || cCnt != int64(len(rawChecks)) {
+		return nil, errors.New("dq-bundle-check-count-mismatch")
+	}
+	if pCnt, err := requireExactInt(body, "passed_count"); err != nil || pCnt != calcPassed {
+		return nil, errors.New("dq-bundle-passed-count-mismatch")
+	}
+	if fCnt, err := requireExactInt(body, "failed_count"); err != nil || fCnt != calcFailed {
+		return nil, errors.New("dq-bundle-failed-count-mismatch")
+	}
+	allPassed, ok := body["all_checks_passed"].(bool)
+	if !ok || allPassed != (calcFailed == 0) {
+		return nil, errors.New("dq-bundle-all-passed-mismatch")
+	}
+
+	recomputed, err := canonicalDigest(body)
+	if err != nil {
+		return nil, err
+	}
+	if recomputed != declared {
+		return nil, errors.New("dq-bundle-digest-tampered")
+	}
+	return map[string]any{
+		"verified":                               true,
+		"witness_language":                       "go",
+		"format":                                 formatDeploymentQual,
+		"subject_branch":                         dqSubjectBranch,
+		"kernel_baseline_digest":                 kbDigest,
+		"k8s_a3_contracts_digest":                k8sDigest,
+		"archived_keyring_digest":                krDigest,
+		"archived_signed_bundle_digest":          sbDigest,
+		"check_count":                            int64(len(rawChecks)),
+		"passed_count":                           calcPassed,
+		"failed_count":                           calcFailed,
+		"all_checks_passed":                      allPassed,
+		"deployment_qualification_digest":        declared,
+		"prototype_only":                         true,
+		"formal_deployment_qualification_passed": false,
+		"public_activation_created":              false,
+		"production_approved":                    false,
+	}, nil
+}
+
 func runCLI(args []string, stdout, stderr io.Writer) int {
-	usage := "usage: veronica-witness-go <verify-agent-audit|verify-module-audit|verify-workorder-audit|verify-gate-submission|verify-handoff-packet|verify-a3-container-stack|verify-c7-blockers|verify-kernel-freeze-chain|verify-gate-evidence|verify-freeze-readiness-dossier|verify-signed-gate-bundle> [--expected-gate <Gate>|--keyring <file>] <file>"
+	usage := "usage: veronica-witness-go <verify-agent-audit|verify-module-audit|verify-workorder-audit|verify-gate-submission|verify-handoff-packet|verify-a3-container-stack|verify-c7-blockers|verify-kernel-freeze-chain|verify-gate-evidence|verify-freeze-readiness-dossier|verify-signed-gate-bundle|verify-deployment-qualification> [--expected-gate <Gate>|--keyring <file>] <file>"
 	if len(args) < 2 {
 		fmt.Fprintln(stderr, usage)
 		return 2
@@ -2448,6 +2601,8 @@ func runCLI(args []string, stdout, stderr io.Writer) int {
 		res, err = verifyFreezeReadinessDossier(obj)
 	case "verify-signed-gate-bundle":
 		res, err = verifySignedGateBundle(obj, trustedKeyring)
+	case "verify-deployment-qualification":
+		res, err = verifyDeploymentQualificationBundle(obj)
 	default:
 		fmt.Fprintf(stderr, "unknown-command:%s\n", cmd)
 		return 2

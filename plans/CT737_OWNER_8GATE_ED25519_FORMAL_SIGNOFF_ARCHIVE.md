@@ -31,7 +31,7 @@
 
 ## 4. 状态 / 阶段
 
-- 当前状态：`in_progress`
+- 当前状态：`accepted`
 - 所属阶段：D / r36 仓库所有者外部 8+1 Gate Ed25519 正式签发归档（非公开激活 / 非生产批准声明）
 
 ## 5. 验证计划
@@ -50,4 +50,11 @@
 
 ## 7. 偏差与剩余风险
 
-- 待验证与独立审查完成后登记。
+- **偏差**：无（所有修改严格落入白名单 7 个文件；未修改 `src/`、`spec/contract/source_inputs/`、`pyproject.toml`、`tools/witness_go/` 或 8 项诚实成熟度标志；全仓 7,936 文件扫描确认 9 组离线私钥零字节泄漏）。
+- **验证与独立审查结论**：
+  - 本地链接 100% 有效（本计划 **4/4**、`R36_8GATE_OWNER_FORMAL_SIGNOFF_RECORD.md` **10/10**、`R36_8GATE_KERNEL_FREEZE_SIGNOFF_PACKET.md` **20/20**），零 Git Commit SHA。
+  - 裸双版 Python（`3.9.6` & `3.13.16`）`build-gate-keyring --verify-file --enforce-separation-of-duties` 验真通过（9 密钥 / 9 机构，`keyring_digest = sha256:88bc7f6c...`）。
+  - 隔离 Option A2（`tools/runtime/.venv/bin/python`）`verify-signed-gate-bundle --keyring-file ... --enforce-separation-of-duties` 与零外部依赖 Go `1.26.10` Witness `verify-signed-gate-bundle --keyring ...` 双语言一致返回 `verified: true, crypto_verified: true, eligible_for_freeze_decision: true, passed_predecessor_count: 8, signed_result_count: 9, public_activation_created: false, production_approved: false`（`signed_gate_bundle_digest = sha256:3216beaa...`）。
+  - 既有 `build-freeze-readiness-dossier`（`sha256:8188523a...`）与 `verify-reproducible`（`486` 文件，`sha256:d7534d1e...`）完全零漂移。
+  - 独立只读审查首审即 **`P1=0, P2=0, P3=0` APPROVED**，全仓零遗留 P3。
+- **剩余风险与诚实边界**：全部 9 组离线私钥由仓库所有者在仓库外部 `~/.veronica-governance/r36-ed25519-keys/`（`0700`/`0600`）单方离线托管，跨组织硬件 HSM / 独立第三方审计委员会分权托管属于后续生产治理演进事项；`public_activation_created: false` 与 `production_approved: false` 及全部 8 项诚实成熟度标志保持不变，公开激活、`modules/` 正式准入、部署资格验证与生产批准仍须后续独立决策。

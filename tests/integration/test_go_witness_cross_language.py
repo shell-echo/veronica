@@ -685,7 +685,7 @@ class TestGoSecondLanguageKernelWitness(unittest.TestCase):
             self.assertNotEqual(dq_dup_res.returncode, 0)
             self.assertIn('witness-duplicate-json-key', dq_dup_res.stderr)
 
-            # 12. Production readiness dossier verified cross-language by Go Witness (CT742).
+            # 13. Production readiness dossier verified cross-language by Go Witness (CT742).
             from veronica.production_readiness_verifier import (
                 run_production_readiness_verifier,
                 verify_production_readiness_bundle,

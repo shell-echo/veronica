@@ -754,6 +754,14 @@ def main(argv=None) -> int:
     p_dq.add_argument('--output', type=Path, default=None, help='Optional path to write veronica-r36-deployment-qualification-v1 report JSON')
     p_dq.add_argument('--verify-file', type=Path, default=None, help='Offline fail-closed verification of a serialized deployment qualification report JSON')
 
+    p_pr = sub.add_parser(
+        'verify-production-readiness',
+        help='Execute 8 hermetic r36 production readiness, module admission & scenario evaluation probes (PR-01..PR-08) or offline-verify a serialized veronica-r36-production-readiness-v1 dossier',
+    )
+    p_pr.add_argument('--repo-root', type=Path, default=None, help='Veronica repository root')
+    p_pr.add_argument('--output', type=Path, default=None, help='Optional path to write veronica-r36-production-readiness-v1 dossier JSON')
+    p_pr.add_argument('--verify-file', type=Path, default=None, help='Offline fail-closed verification of a serialized production readiness dossier JSON')
+
     args = parser.parse_args(argv)
     if args.command == 'demo-first-loop':
         runtime = FirstLoopPlatformRuntime(args.data_dir)
@@ -1802,6 +1810,34 @@ def main(argv=None) -> int:
             validate_gate_evidence_output_path(args.output)
         repo_root = args.repo_root if args.repo_root is not None else Path(__file__).resolve().parents[2]
         bundle = run_deployment_qualification_verifier(repo_root)
+        encoded = json.dumps(bundle, indent=2, sort_keys=True, ensure_ascii=False, allow_nan=False)
+        if args.output is not None:
+            write_gate_evidence_file(args.output, encoded)
+        print(encoded)
+        return 0 if bundle.get('all_checks_passed') is True else 1
+
+    if args.command == 'verify-production-readiness':
+        from veronica.gate_evidence_verifiers import (
+            load_gate_evidence_file,
+            validate_gate_evidence_output_path,
+            write_gate_evidence_file,
+        )
+        from veronica.production_readiness_verifier import (
+            run_production_readiness_verifier,
+            verify_production_readiness_bundle,
+        )
+
+        if args.verify_file is not None:
+            if args.repo_root is not None or args.output is not None:
+                raise ValueError('verify-file-cannot-combine-with-build-options')
+            raw_pr = load_gate_evidence_file(args.verify_file)
+            ver = verify_production_readiness_bundle(raw_pr)
+            print(json.dumps(ver, indent=2, sort_keys=True, ensure_ascii=False, allow_nan=False))
+            return 0
+        if args.output is not None:
+            validate_gate_evidence_output_path(args.output)
+        repo_root = args.repo_root if args.repo_root is not None else Path(__file__).resolve().parents[2]
+        bundle = run_production_readiness_verifier(repo_root)
         encoded = json.dumps(bundle, indent=2, sort_keys=True, ensure_ascii=False, allow_nan=False)
         if args.output is not None:
             write_gate_evidence_file(args.output, encoded)

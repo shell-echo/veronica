@@ -35,7 +35,7 @@
 
 ## 4. 状态 / 阶段
 
-- 当前状态：`in_progress`
+- 当前状态：`accepted`
 - 所属阶段：AP00 / r36 生产就绪总控闭环（CT741–CT743 第 1 片，非正式 Gate 签发声明）
 
 ## 5. 验证计划
@@ -52,4 +52,14 @@
 
 ## 7. 偏差与剩余风险
 
-- 待实测与独立审查完成后登记。
+- **无功能或契约偏差**；全仓零遗留 P3。
+- **双版验证与跨版本一致性实测**：
+  - Apple Python `3.9.6` 与 `3.13.16`（`-B -W default`）运行 `tests.integration.test_production_readiness_verifier` 均 **2/2 OK** 零警告。
+  - `veronica verify-production-readiness` 在 `3.9.6` 与 `3.13.16` 输出**逐字节一致**（`PR-01`..`PR-08` **8/8**）：
+    - `production_readiness_digest`：`sha256:fe8bb2d6096f28e6468b8c94f412ece78cf7c8fe925bc54717ebad0c79fc07bf`
+    - `module_catalog_digest`：`sha256:1ca8994ba578f89624130c5b6565fda4b995e0b0f06791d10284f110a769dd86`
+    - `deployment_qualification_digest`：`sha256:9a51dd9df280f3e344ad3d2ca4318b85a74e8d3de4690b98391cd4961615e6d4`
+    - `kernel_baseline_digest`：`sha256:162e4fe2f4d15626843fe86bd45ff02bae0d31fc81396da35b6bf20613acf85c`
+  - `src/veronica/cli.py` `main()` AST 零局部导入遮蔽，`git diff --check` 干净。
+- **独立只读审查结论**：首审发现 3 项 `P2`（`PR-08` 补齐 `contract_issued` 与 `_parse_pyproject_runtime_dependencies`、`PR-02` 真实触发 B08 工具调用与两轮会话、`PR-03` OpenAI `403 agent-budget-exceeded`/`agent-grant-revoked` 精确错误码断言）与 2 项 `P3`（SoD 断言、`O_NOFOLLOW` 入口读取、计划措辞与目录符号链接/`--output` 负测）；全部修复后复审闭环 **`APPROVED (P1=0, P2=0, P3=0)`**。
+- **剩余边界（诚实成熟度）**：所有自动化报告严格保持 `prototype_only: true`、`formal_module_admission_passed: false`、`formal_scenario_evaluation_passed: false`、`formal_production_readiness_passed: false`、`public_activation_created: false` 与 `production_approved: false`；正式 `ModuleAdmissionGate`、`ScenarioEvaluation`、`ProductionReadiness` 与 `ProductionApproval` 仍须由授权负责人独立签批。

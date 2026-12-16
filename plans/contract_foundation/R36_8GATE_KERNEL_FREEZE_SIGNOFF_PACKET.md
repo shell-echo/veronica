@@ -217,3 +217,5 @@ PYTHONPATH=src:spec/contract/source_inputs python3 -B -m veronica.cli rehearse-8
 ```
 
 > 核验通过且输出 `eligible_for_freeze_decision: true` 后，仍严守 r36 `12_EXTENSION_AND_KERNEL_FREEZE.md` 分离原则：`public_activation_created: false`、`production_approved: false`。后续正式公开激活、模块正式准入、部署资格验证与生产批准必须由授权负责人另行独立签批。
+>
+> **已归档的仓库所有者离线 Ed25519 8+1 签发记录（CT737）**：见 [R36_8GATE_OWNER_FORMAL_SIGNOFF_RECORD.md](R36_8GATE_OWNER_FORMAL_SIGNOFF_RECORD.md)、公开可信公钥环 [trusted_keyring.json](r36_8gate_signoff/trusted_keyring.json) 与公开签名总包 [signed_gate_bundle.json](r36_8gate_signoff/signed_gate_bundle.json)（零私钥入仓，已通过 Python `cryptography` + Go `1.26.10` `crypto/ed25519` 双语言离线验真）。

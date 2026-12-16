@@ -1,5 +1,8 @@
 # 实施切片计划索引
 
+[CT737 仓库所有者授权 r36 8+1 Gate 离线 Ed25519 正式签发、双语言验真与公开制品归档](CT737_OWNER_8GATE_ED25519_FORMAL_SIGNOFF_ARCHIVE.md)
+`in_progress`（阶段 D/r36 外部 8+1 Gate 正式签发归档→在仓库外 `~/.veronica-governance/r36-ed25519-keys/`（`0700`/`0600`）生成 9 组独立 Ed25519 密钥，以纯 CLI 绑定真实实机/自动化证据签发完整 8+1 链并经 Python `cryptography` + Go `1.26.10` `crypto/ed25519` 双语言验真，仅归档公开公钥环、签名总包与诚实归档记录，严守 `public_activation_created: false` 与 `production_approved: false`）。
+
 [CT736 r36 8-Gate 纯 CLI 签发手册升级、文档同步与 CT734–CT736 全仓总封板](CT736_PURE_CLI_SIGNOFF_DOCS_AND_FINAL_SEAL.md)
 `accepted`（阶段 AP00/r36 外部 8-Gate 纯 CLI 签发仪式第 3 片收官总封板→升级 `R36_8GATE_KERNEL_FREEZE_SIGNOFF_PACKET.md` §4.3 为零 Python 胶水纯 CLI 签发/验签流并新增 §4.4 一键沙箱演练（11/11 规范摘要吻合、17/17 链接有效），同步 `docs/DEPLOYMENT_PROTOTYPE.md` §15（22/22 链接有效），修复封板捕获的 `cli.py` 局部导入遮蔽（AST 扫描零遮蔽），完成双版 5 核心 **19/19** + 全 28 集成与 Go 跨语言 **120/120 OK** + 隔离 A2 默认 `PATH` **20/20 OK** + Go `1.26.10` Witness **11/11 PASS** + 6 项 CLI（含无 `.git` `486` 文件）跨版本同摘要总封板，独立首审 **`0/0/0`**，全仓零遗留 P3，非正式 Gate 签发声明）。
 

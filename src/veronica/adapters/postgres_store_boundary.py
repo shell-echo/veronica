@@ -1428,6 +1428,7 @@ class PostgresPlatformStateStore(_BaseAsyncpgRunner):
         owner_digest: str,
         stores_bundle_b64: str,
         bundle_sha256: str,
+        expected_version: Optional[int] = None,
     ) -> int:
         async def _op(conn: Any) -> int:
             async with conn.transaction():
@@ -1440,6 +1441,9 @@ class PostgresPlatformStateStore(_BaseAsyncpgRunner):
                     tenant_id,
                     work_order_id,
                 )
+                cur_ver = 0 if cur is None else int(cur['version'])
+                if expected_version is not None and cur_ver != expected_version:
+                    raise RuntimeError('platform-state-version-conflict')
                 if cur is None:
                     new_ver = 1
                     await conn.execute(
@@ -1461,7 +1465,7 @@ class PostgresPlatformStateStore(_BaseAsyncpgRunner):
                     return new_ver
                 if str(cur['principal_id']) != principal_id:
                     raise PermissionError('cross-principal-access-denied')
-                new_ver = int(cur['version']) + 1
+                new_ver = cur_ver + 1
                 await conn.execute(
                     """
                     UPDATE veronica_workorder_state
@@ -1522,6 +1526,7 @@ class PostgresPlatformStateStore(_BaseAsyncpgRunner):
         pointers_json: str,
         bp02_db_b64: str,
         bp02_db_sha256: str,
+        expected_version: Optional[int] = None,
     ) -> int:
         async def _op(conn: Any) -> int:
             async with conn.transaction():
@@ -1529,6 +1534,9 @@ class PostgresPlatformStateStore(_BaseAsyncpgRunner):
                     'SELECT version FROM veronica_module_state WHERE tenant_id = $1 FOR UPDATE',
                     tenant_id,
                 )
+                cur_ver = 0 if cur is None else int(cur['version'])
+                if expected_version is not None and cur_ver != expected_version:
+                    raise RuntimeError('platform-state-version-conflict')
                 if cur is None:
                     new_ver = 1
                     await conn.execute(
@@ -1545,7 +1553,7 @@ class PostgresPlatformStateStore(_BaseAsyncpgRunner):
                         new_ver,
                     )
                     return new_ver
-                new_ver = int(cur['version']) + 1
+                new_ver = cur_ver + 1
                 await conn.execute(
                     """
                     UPDATE veronica_module_state
@@ -1596,6 +1604,12 @@ class PostgresNonceStore(_BaseAsyncpgRunner):
             )
 
     def check_and_record(self, nonce_key: str, timestamp: int, *, ttl_seconds: int) -> bool:
+        if not isinstance(nonce_key, str) or not nonce_key.strip():
+            raise ValueError('nonce-store-invalid-key')
+        if type(timestamp) is not int:
+            raise ValueError('nonce-store-invalid-timestamp')
+        if type(ttl_seconds) is not int or ttl_seconds <= 0:
+            raise ValueError('nonce-store-invalid-ttl')
         now_sec = int(time.time())
         expires_at = max(now_sec, timestamp) + ttl_seconds
 

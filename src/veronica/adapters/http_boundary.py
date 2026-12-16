@@ -678,12 +678,20 @@ class MultiTenantAsgiAdapter:
                 if ev_type == 'lifespan.startup':
                     await send({'type': 'lifespan.startup.complete'})
                 elif ev_type == 'lifespan.shutdown':
+                    shutdown_err: Optional[Exception] = None
                     try:
                         await asyncio.to_thread(self._runtime.close)
-                        if self._signature_verifier is not None and hasattr(self._signature_verifier, 'close'):
-                            await asyncio.to_thread(self._signature_verifier.close)
                     except Exception as exc:
-                        await send({'type': 'lifespan.shutdown.failed', 'message': str(exc)})
+                        shutdown_err = exc
+                    finally:
+                        if self._signature_verifier is not None and hasattr(self._signature_verifier, 'close'):
+                            try:
+                                await asyncio.to_thread(self._signature_verifier.close)
+                            except Exception as exc:
+                                if shutdown_err is None:
+                                    shutdown_err = exc
+                    if shutdown_err is not None:
+                        await send({'type': 'lifespan.shutdown.failed', 'message': str(shutdown_err)})
                         return
                     await send({'type': 'lifespan.shutdown.complete'})
                     return
@@ -779,4 +787,7 @@ def serve_multitenant_asgi(
     finally:
         signal.signal(signal.SIGTERM, prev_term)
         signal.signal(signal.SIGINT, prev_int)
+        runtime.close()
+        if verifier is not None and hasattr(verifier, 'close'):
+            verifier.close()
         runtime.close()

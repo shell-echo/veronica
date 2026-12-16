@@ -20,7 +20,7 @@ def _ensure_contract_source_inputs_on_path() -> None:
     candidates.append(CONTRACT_SOURCE_INPUTS)
     candidates.append(Path.cwd() / 'spec' / 'contract' / 'source_inputs')
     for candidate in candidates:
-        if candidate.is_dir():
+        if candidate.is_dir() and (candidate / 'shared_store_r36').is_dir():
             resolved = str(candidate.resolve())
             if resolved not in sys.path:
                 sys.path.insert(0, resolved)

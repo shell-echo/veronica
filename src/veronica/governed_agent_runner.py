@@ -78,16 +78,30 @@ def _canonical_digest(obj: dict) -> str:
 
 
 def _estimate_prompt_tokens(request: LlmCompletionRequest) -> int:
-    """Conservative deterministic lower-bound prompt token estimate for pre-call budget checks."""
+    """Conservative deterministic lower-bound prompt token estimate for pre-call budget checks.
+
+    Caller-controlled `user`/`system` messages use a ~4 bytes/token floor. History
+    `assistant`/`tool` messages allow up to 1 KiB of compact receipt metadata per message
+    before applying the same ~4 bytes/token floor, and `tool_calls`/`tools` allow up to
+    2 KiB total before applying the ~4 bytes/token floor — preventing unspaced payload
+    bypasses while avoiding false positives on normal multi-turn tool sessions.
+    """
     total = 0
+    extra_tool_bytes = 0
     for m in request.messages:
         if m.content:
             words = len(m.content.split())
+            byte_len = len(m.content.encode('utf-8'))
             if m.role in ('user', 'system'):
-                byte_len = len(m.content.encode('utf-8'))
                 total += max(words, byte_len // 4)
             else:
-                total += words
+                total += max(words, max(0, byte_len - 1024) // 4)
+        for tc in m.tool_calls:
+            extra_tool_bytes += len(tc.name.encode('utf-8')) + len(tc.arguments_json.encode('utf-8'))
+    for t in request.tools:
+        extra_tool_bytes += len(json.dumps(t.to_openai_dict(), sort_keys=True, separators=(',', ':')).encode('utf-8'))
+    if extra_tool_bytes > 2048:
+        total += (extra_tool_bytes - 2048) // 4
     return total
 
 

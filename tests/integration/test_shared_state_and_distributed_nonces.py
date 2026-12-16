@@ -4,6 +4,7 @@ prompt-token budget pre-checks, module logical clock longevity, and zero-extra-P
 
 from __future__ import annotations
 
+import asyncio
 import importlib.util
 import os
 from pathlib import Path
@@ -12,6 +13,7 @@ import subprocess
 import sys
 import tempfile
 import time
+import types
 import unittest
 
 from veronica.adapters import (
@@ -21,7 +23,9 @@ from veronica.adapters import (
     LlmCompletionRequest,
     LlmCompletionResponse,
     LlmMessage,
+    LlmToolDefinition,
     LlmUsageRecord,
+    MultiTenantAsgiAdapter,
     NonceStorePort,
     PlatformStateStorePort,
     PostgresNonceStore,
@@ -30,6 +34,10 @@ from veronica.adapters import (
     SqliteNonceStore,
     SqliteSharedPlatformStateStore,
     sign_ed25519_request,
+)
+from veronica.adapters.platform_state_boundary import (
+    pack_workorder_stores,
+    unpack_workorder_stores,
 )
 from veronica.module_host import DEFAULT_ADMISSION_TTL_TICKS, GovernedModuleHost
 from veronica.multi_process_topology import (
@@ -251,6 +259,40 @@ class TestSharedStateAndDistributedNonces(unittest.TestCase):
                     )
                 self.assertEqual(spy.call_count, 0)
 
+                # Oversized assistant message (>1 KiB floor) & oversized tools (>2 KiB floor) MUST also fail closed BEFORE LLM call.
+                with self.assertRaisesRegex(PermissionError, 'agent-budget-exceeded'):
+                    rt.execute_agent_turn(
+                        'tenant-b', 'principal-b', 'tenant-b',
+                        {
+                            'grant_id': 'g-prompt',
+                            'work_order_id': 'wo-1',
+                            'model': 'gpt-4o-mini',
+                            'messages': [{'role': 'assistant', 'content': 'a' * 1500}],
+                            'max_tokens': 1,
+                        },
+                    )
+                self.assertEqual(spy.call_count, 0)
+
+                runner = rt._get_or_create_agent_runner('tenant-b', 'principal-b', 'tenant-b')
+                big_tool = LlmToolDefinition(
+                    name='big_tool',
+                    description='t' * 2500,
+                )
+                with self.assertRaisesRegex(PermissionError, 'agent-budget-exceeded'):
+                    runner.execute_turn(
+                        caller_tenant_id='tenant-b',
+                        caller_principal_id='principal-b',
+                        grant_id='g-prompt',
+                        work_order_id='wo-1',
+                        request=LlmCompletionRequest(
+                            model='gpt-4o-mini',
+                            messages=(LlmMessage(role='user', content='hi'),),
+                            max_tokens=1,
+                            tools=(big_tool,),
+                        ),
+                    )
+                self.assertEqual(spy.call_count, 0)
+
                 # Normal small prompt within budget succeeds.
                 ok = rt.execute_agent_turn(
                     'tenant-b', 'principal-b', 'tenant-b',
@@ -292,6 +334,189 @@ class TestSharedStateAndDistributedNonces(unittest.TestCase):
         )
         self.assertEqual(proc.returncode, 0, msg=proc.stderr)
         self.assertEqual(proc.stdout.strip(), 'OK')
+
+    def test_push_failure_invalidation_cas_symlinks_lifespan_and_mocked_asyncpg(self) -> None:
+        with tempfile.TemporaryDirectory() as td:
+            root = Path(td)
+            shared_db = root / 'cas.sqlite'
+            store = SqliteSharedPlatformStateStore(shared_db)
+
+            # 1. Optimistic CAS version conflict & closed-store guards
+            v1 = store.save_module_state(
+                tenant_id='t1', clock_value=20, pointers_json='{}',
+                bp02_db_b64='e30=', bp02_db_sha256='sha256:' + ('1' * 64), expected_version=0,
+            )
+            self.assertEqual(v1, 1)
+            with self.assertRaisesRegex(RuntimeError, 'platform-state-version-conflict'):
+                store.save_module_state(
+                    tenant_id='t1', clock_value=22, pointers_json='{}',
+                    bp02_db_b64='e30=', bp02_db_sha256='sha256:' + ('2' * 64), expected_version=0,
+                )
+
+            # 2. Failed shared push rolls back local cache instead of leaving diverged local state
+            class _FailingPushStore(SqliteSharedPlatformStateStore):
+                def save_work_order_state(self, **kwargs):
+                    raise RuntimeError('simulated-pg-push-outage')
+
+            fail_store = _FailingPushStore(root / 'fail.sqlite')
+            rt = MultiTenantPlatformRuntime(root / 'rt_fail', modules_root=REPO_ROOT / 'modules', platform_state_store=fail_store)
+            try:
+                with self.assertRaisesRegex(RuntimeError, 'simulated-pg-push-outage'):
+                    rt.run_work_order('t-f', 'p-f', 't-f', 'wo-fail')
+                self.assertEqual(rt.list_work_orders('t-f', 'p-f', 't-f')['work_orders'], [])
+                self.assertFalse((root / 'rt_fail' / 'tenants' / 't-f' / 'workorders' / 'wo-fail').exists())
+            finally:
+                rt.close()
+                fail_store.close()
+
+            # 3. Pre-write symlink check in unpack_workorder_stores rejects -wal sidecar symlinks before writing any file
+            src_wo = root / 'src_wo'
+            src_wo.mkdir()
+            (src_wo / 'a.sqlite').write_bytes(b'a')
+            (src_wo / 'b.sqlite').write_bytes(b'b')
+            b64, dig = pack_workorder_stores(src_wo, ('a.sqlite', 'b.sqlite'))
+            dst_wo = root / 'dst_wo'
+            dst_wo.mkdir()
+            outside = root / 'outside.txt'
+            outside.write_text('secret', encoding='utf-8')
+            (dst_wo / 'b.sqlite-wal').symlink_to(outside)
+            with self.assertRaisesRegex(ValueError, 'platform-state-symlink-forbidden:b.sqlite-wal'):
+                unpack_workorder_stores(dst_wo, b64, dig, ('a.sqlite', 'b.sqlite'))
+            self.assertFalse((dst_wo / 'a.sqlite').exists())
+
+            # 4. NonceStorePort argument validation
+            mem = InMemoryNonceStore(max_entries=4)
+            with self.assertRaisesRegex(ValueError, 'nonce-store-invalid-key'):
+                mem.check_and_record('   ', int(time.time()), ttl_seconds=60)
+            with self.assertRaisesRegex(ValueError, 'nonce-store-invalid-ttl'):
+                mem.check_and_record('k:1', int(time.time()), ttl_seconds=0)
+            mem.close()
+
+            store.close()
+            with self.assertRaisesRegex(RuntimeError, 'platform-state-store-closed'):
+                store.get_module_state_version('t1')
+
+            # 5. ASGI lifespan.shutdown still closes signature_verifier when runtime.close() raises
+            closed_flags = []
+
+            class _BoomRuntime:
+                def close(self):
+                    raise RuntimeError('runtime-close-boom')
+
+            class _TrackVerifier:
+                def verify_request(self, *args, **kwargs):
+                    pass
+
+                def close(self):
+                    closed_flags.append('verifier_closed')
+
+            app = MultiTenantAsgiAdapter(_BoomRuntime(), signature_verifier=_TrackVerifier())
+            events = iter([{'type': 'lifespan.shutdown'}])
+            sent = []
+
+            async def _recv():
+                return next(events)
+
+            async def _send(ev):
+                sent.append(ev)
+
+            asyncio.run(app({'type': 'lifespan'}, _recv, _send))
+            self.assertEqual(closed_flags, ['verifier_closed'])
+            self.assertEqual(sent[-1]['type'], 'lifespan.shutdown.failed')
+
+            # 6. Mocked asyncpg verification for PostgresPlatformStateStore & PostgresNonceStore
+            class _FakeTx:
+                async def __aenter__(self):
+                    return self
+
+                async def __aexit__(self, *args):
+                    return False
+
+            shared_nonces: dict = {}
+            shared_mods: dict = {}
+
+            class _FakeConn:
+                def __init__(self):
+                    self.nonces = shared_nonces
+                    self.mods = shared_mods
+                    self.closed = False
+
+                def is_closed(self):
+                    return self.closed
+
+                def transaction(self):
+                    return _FakeTx()
+
+                async def execute(self, sql, *args):
+                    if 'INSERT INTO veronica_module_state' in sql:
+                        t, clk, ptr, b64_v, sha, ver = args
+                        self.mods[t] = {'clock_value': clk, 'pointers_json': ptr, 'bp02_db_b64': b64_v, 'bp02_db_sha256': sha, 'version': ver}
+                    elif 'UPDATE veronica_module_state' in sql:
+                        clk, ptr, b64_v, sha, ver, t = args
+                        self.mods[t] = {'clock_value': clk, 'pointers_json': ptr, 'bp02_db_b64': b64_v, 'bp02_db_sha256': sha, 'version': ver}
+
+                async def fetchval(self, sql, *args):
+                    if 'pg_try_advisory_lock' in sql or 'pg_advisory_unlock' in sql:
+                        return True
+                    if 'SELECT version FROM veronica_module_state' in sql:
+                        row = self.mods.get(args[0])
+                        return None if row is None else row['version']
+                    return None
+
+                async def fetchrow(self, sql, *args):
+                    if 'INSERT INTO veronica_replay_nonces' in sql:
+                        nk, exp, now_v = args
+                        prev = self.nonces.get(nk)
+                        if prev is not None and prev >= now_v:
+                            return None
+                        self.nonces[nk] = exp
+                        return {'nonce_key': nk}
+                    if 'FROM veronica_module_state' in sql:
+                        return self.mods.get(args[0])
+                    return None
+
+                async def close(self):
+                    self.closed = True
+
+            fake_mod = types.ModuleType('asyncpg')
+
+            async def _fake_connect(dsn, timeout=10.0):
+                return _FakeConn()
+
+            fake_mod.connect = _fake_connect  # type: ignore[attr-defined]
+            prev_mod = sys.modules.get('asyncpg')
+            sys.modules['asyncpg'] = fake_mod
+            try:
+                pg_ns = PostgresNonceStore('postgresql://u:p@127.0.0.1:5432/db')
+                try:
+                    now_s = int(time.time())
+                    self.assertTrue(pg_ns.check_and_record('k1:nonce-aaa', now_s, ttl_seconds=60))
+                    self.assertFalse(pg_ns.check_and_record('k1:nonce-aaa', now_s, ttl_seconds=60))
+                finally:
+                    pg_ns.close()
+
+                pg_ps = PostgresPlatformStateStore('postgresql://u:p@127.0.0.1:5432/db')
+                try:
+                    with pg_ps.module_lock('t-mock'):
+                        nv = pg_ps.save_module_state(
+                            tenant_id='t-mock', clock_value=20, pointers_json='{}',
+                            bp02_db_b64='e30=', bp02_db_sha256='sha256:' + ('a' * 64), expected_version=0,
+                        )
+                        self.assertEqual(nv, 1)
+                        loaded = pg_ps.load_module_state('t-mock')
+                        self.assertEqual(loaded['version'], 1)
+                        with self.assertRaisesRegex(RuntimeError, 'platform-state-version-conflict'):
+                            pg_ps.save_module_state(
+                                tenant_id='t-mock', clock_value=22, pointers_json='{}',
+                                bp02_db_b64='e30=', bp02_db_sha256='sha256:' + ('b' * 64), expected_version=0,
+                            )
+                finally:
+                    pg_ps.close()
+            finally:
+                if prev_mod is None:
+                    sys.modules.pop('asyncpg', None)
+                else:
+                    sys.modules['asyncpg'] = prev_mod
 
 
 if __name__ == '__main__':

@@ -12,6 +12,10 @@ from __future__ import annotations
 
 import base64
 import contextlib
+try:
+    import fcntl
+except ImportError:  # pragma: no cover - non-POSIX fallback
+    fcntl = None  # type: ignore[assignment]
 import gzip
 import hashlib
 import json
@@ -42,7 +46,9 @@ def checkpoint_sqlite_file(db_path: Path) -> None:
 def _remove_wal_sidecars(db_path: Path) -> None:
     for suffix in ('-wal', '-shm'):
         sidecar = Path(str(db_path) + suffix)
-        if sidecar.exists() and not sidecar.is_symlink():
+        if sidecar.is_symlink():
+            raise ValueError(f'platform-state-symlink-forbidden:{sidecar.name}')
+        if sidecar.exists():
             try:
                 sidecar.unlink()
             except OSError:
@@ -101,12 +107,20 @@ def unpack_workorder_stores(
         except Exception as exc:
             raise ValueError(f'platform-state-workorder-store-invalid:{name}') from exc
 
+    # Pre-check every destination file and WAL sidecar for symlinks BEFORE writing any file.
+    for name in decoded:
+        dst = root / name
+        if dst.is_symlink():
+            raise ValueError(f'platform-state-symlink-forbidden:{name}')
+        for suffix in ('-wal', '-shm'):
+            sidecar = Path(str(dst) + suffix)
+            if sidecar.is_symlink():
+                raise ValueError(f'platform-state-symlink-forbidden:{sidecar.name}')
+
     pid = os.getpid()
     tid = threading.get_ident()
     for name, raw_bytes in decoded.items():
         dst = root / name
-        if dst.is_symlink():
-            raise ValueError(f'platform-state-symlink-forbidden:{name}')
         _remove_wal_sidecars(dst)
         tmp = root / f'.{name}.sync.{pid}.{tid}'
         tmp.write_bytes(raw_bytes)
@@ -176,6 +190,7 @@ class PlatformStateStorePort(Protocol):
         owner_digest: str,
         stores_bundle_b64: str,
         bundle_sha256: str,
+        expected_version: Optional[int] = None,
     ) -> int:
         ...
 
@@ -193,11 +208,16 @@ class PlatformStateStorePort(Protocol):
         pointers_json: str,
         bp02_db_b64: str,
         bp02_db_sha256: str,
+        expected_version: Optional[int] = None,
     ) -> int:
         ...
 
     def close(self) -> None:
         ...
+
+
+_GLOBAL_SQLITE_LOCK_GUARD = threading.Lock()
+_GLOBAL_SQLITE_SCOPE_LOCKS: Dict[Tuple[str, str], threading.RLock] = {}
 
 
 class SqliteSharedPlatformStateStore:
@@ -211,8 +231,7 @@ class SqliteSharedPlatformStateStore:
         p.parent.mkdir(parents=True, exist_ok=True)
         self._db_path = p
         self._lock = threading.RLock()
-        self._wo_locks: Dict[Tuple[str, str], threading.RLock] = {}
-        self._mod_locks: Dict[str, threading.RLock] = {}
+        self._held_flock_depth: Dict[str, int] = {}
         self._closed = False
         self._conn = sqlite3.connect(str(p), timeout=30.0, check_same_thread=False)
         self._conn.execute('PRAGMA journal_mode=WAL')
@@ -247,29 +266,61 @@ class SqliteSharedPlatformStateStore:
                 """
             )
 
+    def _require_open(self) -> None:
+        if self._closed:
+            raise RuntimeError('platform-state-store-closed')
+
+    @contextlib.contextmanager
+    def _scoped_lock(self, scope: str) -> Iterator[None]:
+        self._require_open()
+        proc_key = (str(self._db_path), scope)
+        with _GLOBAL_SQLITE_LOCK_GUARD:
+            rlock = _GLOBAL_SQLITE_SCOPE_LOCKS.get(proc_key)
+            if rlock is None:
+                rlock = threading.RLock()
+                _GLOBAL_SQLITE_SCOPE_LOCKS[proc_key] = rlock
+        with rlock:
+            lock_fd = None
+            depth = self._held_flock_depth.get(scope, 0)
+            if depth == 0 and fcntl is not None:
+                scope_hash = hashlib.sha256(scope.encode('utf-8')).hexdigest()[:16]
+                lock_file = self._db_path.parent / f'.{self._db_path.name}.{scope_hash}.lock'
+                if lock_file.is_symlink():
+                    raise ValueError('platform-state-symlink-forbidden')
+                lock_fd = os.open(str(lock_file), os.O_CREAT | os.O_RDWR, 0o600)
+                try:
+                    fcntl.flock(lock_fd, fcntl.LOCK_EX)
+                except Exception:
+                    os.close(lock_fd)
+                    raise
+            self._held_flock_depth[scope] = depth + 1
+            try:
+                yield
+            finally:
+                new_depth = self._held_flock_depth.get(scope, 1) - 1
+                if new_depth <= 0:
+                    self._held_flock_depth.pop(scope, None)
+                else:
+                    self._held_flock_depth[scope] = new_depth
+                if lock_fd is not None:
+                    try:
+                        fcntl.flock(lock_fd, fcntl.LOCK_UN)
+                    finally:
+                        os.close(lock_fd)
+
     @contextlib.contextmanager
     def workorder_lock(self, tenant_id: str, work_order_id: str) -> Iterator[None]:
-        key = (tenant_id, work_order_id)
-        with self._lock:
-            lk = self._wo_locks.get(key)
-            if lk is None:
-                lk = threading.RLock()
-                self._wo_locks[key] = lk
-        with lk:
+        with self._scoped_lock(f'wo:{tenant_id}:{work_order_id}'):
             yield
 
     @contextlib.contextmanager
     def module_lock(self, tenant_id: str) -> Iterator[None]:
-        with self._lock:
-            lk = self._mod_locks.get(tenant_id)
-            if lk is None:
-                lk = threading.RLock()
-                self._mod_locks[tenant_id] = lk
-        with lk:
+        with self._scoped_lock(f'mod:{tenant_id}'):
             yield
 
     def list_work_orders(self, tenant_id: str, principal_id: str) -> List[str]:
         with self._lock:
+            self._require_open()
             rows = self._conn.execute(
                 """
                 SELECT work_order_id FROM veronica_workorder_state
@@ -282,6 +333,7 @@ class SqliteSharedPlatformStateStore:
 
     def get_work_order_owner(self, tenant_id: str, work_order_id: str) -> Optional[str]:
         with self._lock:
+            self._require_open()
             row = self._conn.execute(
                 """
                 SELECT principal_id FROM veronica_workorder_state
@@ -293,6 +345,7 @@ class SqliteSharedPlatformStateStore:
 
     def get_work_order_version(self, tenant_id: str, work_order_id: str) -> Optional[int]:
         with self._lock:
+            self._require_open()
             row = self._conn.execute(
                 """
                 SELECT version FROM veronica_workorder_state
@@ -304,6 +357,7 @@ class SqliteSharedPlatformStateStore:
 
     def load_work_order_state(self, tenant_id: str, work_order_id: str) -> Optional[dict]:
         with self._lock:
+            self._require_open()
             row = self._conn.execute(
                 """
                 SELECT principal_id, owner_metadata_json, owner_digest,
@@ -336,8 +390,10 @@ class SqliteSharedPlatformStateStore:
         owner_digest: str,
         stores_bundle_b64: str,
         bundle_sha256: str,
+        expected_version: Optional[int] = None,
     ) -> int:
         with self._lock:
+            self._require_open()
             self._conn.execute('BEGIN IMMEDIATE')
             try:
                 cur = self._conn.execute(
@@ -347,6 +403,9 @@ class SqliteSharedPlatformStateStore:
                     """,
                     (tenant_id, work_order_id),
                 ).fetchone()
+                cur_ver = 0 if cur is None else int(cur[1])
+                if expected_version is not None and cur_ver != expected_version:
+                    raise RuntimeError('platform-state-version-conflict')
                 if cur is None:
                     new_ver = 1
                     self._conn.execute(
@@ -370,7 +429,7 @@ class SqliteSharedPlatformStateStore:
                 else:
                     if str(cur[0]) != principal_id:
                         raise PermissionError('cross-principal-access-denied')
-                    new_ver = int(cur[1]) + 1
+                    new_ver = cur_ver + 1
                     self._conn.execute(
                         """
                         UPDATE veronica_workorder_state
@@ -396,6 +455,7 @@ class SqliteSharedPlatformStateStore:
 
     def get_module_state_version(self, tenant_id: str) -> Optional[int]:
         with self._lock:
+            self._require_open()
             row = self._conn.execute(
                 'SELECT version FROM veronica_module_state WHERE tenant_id = ?',
                 (tenant_id,),
@@ -404,6 +464,7 @@ class SqliteSharedPlatformStateStore:
 
     def load_module_state(self, tenant_id: str) -> Optional[dict]:
         with self._lock:
+            self._require_open()
             row = self._conn.execute(
                 """
                 SELECT clock_value, pointers_json, bp02_db_b64, bp02_db_sha256, version
@@ -431,14 +492,19 @@ class SqliteSharedPlatformStateStore:
         pointers_json: str,
         bp02_db_b64: str,
         bp02_db_sha256: str,
+        expected_version: Optional[int] = None,
     ) -> int:
         with self._lock:
+            self._require_open()
             self._conn.execute('BEGIN IMMEDIATE')
             try:
                 cur = self._conn.execute(
                     'SELECT version FROM veronica_module_state WHERE tenant_id = ?',
                     (tenant_id,),
                 ).fetchone()
+                cur_ver = 0 if cur is None else int(cur[0])
+                if expected_version is not None and cur_ver != expected_version:
+                    raise RuntimeError('platform-state-version-conflict')
                 if cur is None:
                     new_ver = 1
                     self._conn.execute(
@@ -450,7 +516,7 @@ class SqliteSharedPlatformStateStore:
                         (tenant_id, clock_value, pointers_json, bp02_db_b64, bp02_db_sha256, new_ver),
                     )
                 else:
-                    new_ver = int(cur[0]) + 1
+                    new_ver = cur_ver + 1
                     self._conn.execute(
                         """
                         UPDATE veronica_module_state

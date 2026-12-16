@@ -33,6 +33,15 @@ class NonceStorePort(Protocol):
         ...
 
 
+def _validate_nonce_args(nonce_key: str, timestamp: int, ttl_seconds: int) -> None:
+    if not isinstance(nonce_key, str) or not nonce_key.strip():
+        raise ValueError('nonce-store-invalid-key')
+    if type(timestamp) is not int:
+        raise ValueError('nonce-store-invalid-timestamp')
+    if type(ttl_seconds) is not int or ttl_seconds <= 0:
+        raise ValueError('nonce-store-invalid-ttl')
+
+
 class InMemoryNonceStore:
     """Thread-safe bounded FIFO sliding-window nonce store (zero external dependencies)."""
 
@@ -44,6 +53,7 @@ class InMemoryNonceStore:
         self._seen: Dict[str, int] = {}
 
     def check_and_record(self, nonce_key: str, timestamp: int, *, ttl_seconds: int) -> bool:
+        _validate_nonce_args(nonce_key, timestamp, ttl_seconds)
         now_sec = int(time.time())
         cutoff = now_sec - ttl_seconds
         with self._lock:
@@ -93,6 +103,7 @@ class SqliteNonceStore:
             )
 
     def check_and_record(self, nonce_key: str, timestamp: int, *, ttl_seconds: int) -> bool:
+        _validate_nonce_args(nonce_key, timestamp, ttl_seconds)
         now_sec = int(time.time())
         expires_at = max(now_sec, timestamp) + ttl_seconds
         with self._lock:

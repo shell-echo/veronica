@@ -746,6 +746,14 @@ def main(argv=None) -> int:
     p_reh.add_argument('--output', type=Path, default=None, help='Optional path to write veronica-r36-8gate-signoff-rehearsal-v1 report JSON')
     p_reh.add_argument('--verify-file', type=Path, default=None, help='Offline fail-closed pure-stdlib verification of a rehearsal report JSON')
 
+    p_dq = sub.add_parser(
+        'verify-deployment-qualification',
+        help='Execute 8 hermetic r36 deployment qualification probes (DQ-01..DQ-08) or offline-verify a serialized veronica-r36-deployment-qualification-v1 report',
+    )
+    p_dq.add_argument('--repo-root', type=Path, default=None, help='Veronica repository root')
+    p_dq.add_argument('--output', type=Path, default=None, help='Optional path to write veronica-r36-deployment-qualification-v1 report JSON')
+    p_dq.add_argument('--verify-file', type=Path, default=None, help='Offline fail-closed verification of a serialized deployment qualification report JSON')
+
     args = parser.parse_args(argv)
     if args.command == 'demo-first-loop':
         runtime = FirstLoopPlatformRuntime(args.data_dir)
@@ -1771,6 +1779,34 @@ def main(argv=None) -> int:
             write_gate_evidence_file(args.output, encoded)
         print(encoded)
         return 0
+
+    if args.command == 'verify-deployment-qualification':
+        from veronica.deployment_qualification_verifier import (
+            run_deployment_qualification_verifier,
+            verify_deployment_qualification_bundle,
+        )
+        from veronica.gate_evidence_verifiers import (
+            load_gate_evidence_file,
+            validate_gate_evidence_output_path,
+            write_gate_evidence_file,
+        )
+
+        if args.verify_file is not None:
+            if args.repo_root is not None or args.output is not None:
+                raise ValueError('verify-file-cannot-combine-with-build-options')
+            raw_dq = load_gate_evidence_file(args.verify_file)
+            ver = verify_deployment_qualification_bundle(raw_dq)
+            print(json.dumps(ver, indent=2, sort_keys=True, ensure_ascii=False, allow_nan=False))
+            return 0
+        if args.output is not None:
+            validate_gate_evidence_output_path(args.output)
+        repo_root = args.repo_root if args.repo_root is not None else Path(__file__).resolve().parents[2]
+        bundle = run_deployment_qualification_verifier(repo_root)
+        encoded = json.dumps(bundle, indent=2, sort_keys=True, ensure_ascii=False, allow_nan=False)
+        if args.output is not None:
+            write_gate_evidence_file(args.output, encoded)
+        print(encoded)
+        return 0 if bundle.get('all_checks_passed') is True else 1
 
     return 2
 

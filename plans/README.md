@@ -1,5 +1,8 @@
 # 实施切片计划索引
 
+[CT741 r36 生产就绪自动化验真套件（模块准入、场景评估与上游证据聚合，`veronica verify-production-readiness`）](CT741_PRODUCTION_READINESS_VERIFIER.md)
+`accepted`（阶段 AP00/r36 生产就绪总控闭环第 1 片→新增纯 stdlib `src/veronica/production_readiness_verifier.py` 与 `veronica verify-production-readiness` CLI，全隔离实时执行 `PR-01`..`PR-08`（4 模块准入/沙箱与级联吊销/多轮会话 B08 工具调用与 BP03R2 字节级擦除/OpenAI 硬预算与吊销+MCP `-32003`/工作台 `/ui`+RBAC 职责分离/上游 8+1 签名总包与部署资格 `DQ-01`..`DQ-08` 锚定/无 `.git` 治理手册自包含与 8 项诚实成熟度+零依赖边界），双版 **2/2 OK** 零警告且跨版本逐字节同摘要 `sha256:fe8bb2d6...`，独立终审 **`0/0/0`**，全仓零遗留 P3，非正式 Gate 签发声明）。
+
 [CT740 r36 生产部署资格运维手册归档、CI/文档同步与 CT738–CT740 全仓总封板](CT740_DEPLOYMENT_QUALIFICATION_RUNBOOK_CI_AND_FINAL_SEAL.md)
 `accepted`（阶段 AP00/r36 部署资格验证套件第 3 片收官总封板→归档无 `.git` 自包含 `R36_DEPLOYMENT_QUALIFICATION_RUNBOOK.md`（10/10 链接有效、5/5 锚点吻合），刷新 `R36_8GATE_KERNEL_FREEZE_SIGNOFF_PACKET.md` 11/11 规范摘要（20/20 链接有效），将第 29 套集成与 `verify-deployment-qualification` 接入零 `pip install` CI，同步 `docs/DEPLOYMENT_PROTOTYPE.md` §7/§9/§16（24/24 链接有效），完成双版 5 核心 **19/19** + 全 **29** 集成与 Go 跨语言 **122/122 OK** + 隔离 A2 默认 `PATH` **22/22 OK** + Go `1.26.10` Witness **12/12 PASS** + 7 项 CLI（含 `verify-deployment-qualification` `sha256:9a51dd9d...` 与无 `.git` `487` 文件）跨版本同摘要总封板，独立终审 **`0/0/0`**，全仓零遗留 P3，非正式 Gate 签发声明）。
 

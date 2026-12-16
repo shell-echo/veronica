@@ -1,5 +1,8 @@
 # 实施切片计划索引
 
+[CT740 r36 生产部署资格运维手册归档、CI/文档同步与 CT738–CT740 全仓总封板](CT740_DEPLOYMENT_QUALIFICATION_RUNBOOK_CI_AND_FINAL_SEAL.md)
+`accepted`（阶段 AP00/r36 部署资格验证套件第 3 片收官总封板→归档无 `.git` 自包含 `R36_DEPLOYMENT_QUALIFICATION_RUNBOOK.md`（10/10 链接有效、5/5 锚点吻合），刷新 `R36_8GATE_KERNEL_FREEZE_SIGNOFF_PACKET.md` 11/11 规范摘要（20/20 链接有效），将第 29 套集成与 `verify-deployment-qualification` 接入零 `pip install` CI，同步 `docs/DEPLOYMENT_PROTOTYPE.md` §7/§9/§16（24/24 链接有效），完成双版 5 核心 **19/19** + 全 **29** 集成与 Go 跨语言 **122/122 OK** + 隔离 A2 默认 `PATH` **22/22 OK** + Go `1.26.10` Witness **12/12 PASS** + 7 项 CLI（含 `verify-deployment-qualification` `sha256:9a51dd9d...` 与无 `.git` `487` 文件）跨版本同摘要总封板，独立终审 **`0/0/0`**，全仓零遗留 P3，非正式 Gate 签发声明）。
+
 [CT739 零外部依赖 Go `1.26.10` Witness 第 12 子命令 `verify-deployment-qualification` 与跨语言验真](CT739_GO_WITNESS_DEPLOYMENT_QUALIFICATION.md)
 `accepted`（阶段 AP00/r36 部署资格验证套件第 2 片→扩展零外部依赖 Go `1.26.10` Witness 新增第 12 子命令 `verify-deployment-qualification <file>`，与 Python `verify_deployment_qualification_bundle()` 100% 规则对齐，Go **12/12 PASS** + 裸双版与隔离 A2 跨语言全 12 类制品 **2/2 OK** 零警告，独立终审 **`0/0/0`**，全仓零遗留 P3，非正式 Gate 签发声明）。
 

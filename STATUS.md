@@ -4,7 +4,7 @@
 
 **总目标进行中**。交付可复现构建、可运行、可部署、可验收的 Veronica 平台。
 当前里程碑为 accepted r36 的全域 C2 原子追溯和 C3 强制机器关系。
-最近更新：2026-12-16 09:57 Asia/Shanghai。正在自治推进「r36 受治理部署资格验证套件与运维就绪闭环（CT738–CT740）」：第 1 片 [CT738](plans/CT738_DEPLOYMENT_QUALIFICATION_VERIFIER.md)（纯 stdlib `deployment_qualification_verifier.py` 与 `veronica verify-deployment-qualification` CLI，全隔离实时执行 `DQ-01`..`DQ-08` 并经双版 Python **2/2 OK** 跨版本逐字节同摘要 `sha256:9a51dd9d...`，独立终审 **`0/0/0`**）已合入 `main`；接下来顺次推进 CT739（零外部依赖 Go `1.26.10` Witness 第 12 子命令 `verify-deployment-qualification` 与跨语言验真）与 CT740（运维手册、CI/文档同步与全仓封板）。
+最近更新：2026-12-16 10:04 Asia/Shanghai。正在自治推进「r36 受治理部署资格验证套件与运维就绪闭环（CT738–CT740）」：前 2 片 [CT738](plans/CT738_DEPLOYMENT_QUALIFICATION_VERIFIER.md) 与 [CT739](plans/CT739_GO_WITNESS_DEPLOYMENT_QUALIFICATION.md)（零外部依赖 Go `1.26.10` Witness 第 12 子命令 `verify-deployment-qualification`，Go **12/12 PASS** + 全 12 类制品三套 Python 跨语言 **2/2 OK**，独立终审 **`0/0/0`**）均已合入 `main`；接下来推进收官片 CT740（归档无 `.git` 自包含部署资格运维手册、CI 第 29 套集成与文档同步、CT738–CT740 全仓总封板）。
 状态以各切片的提交与验收为准，分支推送后可在 GitHub 查看。每次切片验收时同步本表和下方切片入口。
 
 | 状态 | 阶段或交付物 | 已有证据 | 下一验收点 |
@@ -12,7 +12,7 @@
 | 已完成 | Blueprint r36 | 完整包含 15 个规范成员、60 项有效 ADR，接受记录已核定。 | 以该 [accepted 输入](plans/contract_foundation/R36_BLUEPRINT_ACCEPTANCE.md) 锁定下游组合。 |
 | 已完成 | C1 Contract 输入选择 | 声明面、r36 输入和 110 项候选处置已核定。 | 将候选按适用语义推进到实现、归并和发行。[声明面](plans/contract_foundation/CONTRACT_DECLARATION.md) · [候选处置](plans/contract_foundation/CANDIDATE_DISPOSITION.md) |
 | 已完成 | 原父登记 | 8,600/8,600 原父已有处置及 C3 矩阵行。69 个原矩阵切片已接受。原父仍为 `open`，原案例为 `not_executed`。 | 按每行实际覆盖等级推进补证和验收。[原子追溯基线](plans/contract_foundation/ATOMIC_TRACE.md) |
-| 已完成 | 最近验收切片 | CT738（已按授权合入 `main`）交付纯 stdlib `deployment_qualification_verifier.py` 与 `veronica verify-deployment-qualification` CLI，全隔离实时执行 `DQ-01`..`DQ-08`（K8s 加固/入口安全头与 `/health`+`/ready` 零 PII+`413`/3 阶段密钥轮换/防符号链接 SQLite 热备恢复/Prometheus SLO 零 PII/A2-A3 供应链/`SIGKILL`+`/ready` 503/上游 9 方 SoD 与归档签名总包结构链重算），双版 **2/2 OK** 零警告且跨版本逐字节同摘要 `sha256:9a51dd9d...`，独立终审 **`0/0/0`**（全仓零遗留 P3）。 | 顺次推进 CT739（Go `1.26.10` Witness 第 12 子命令 `verify-deployment-qualification`）与 CT740（部署资格运维手册、CI/文档同步与全仓总封板）。[CT738](plans/CT738_DEPLOYMENT_QUALIFICATION_VERIFIER.md) · [CT737](plans/CT737_OWNER_8GATE_ED25519_FORMAL_SIGNOFF_ARCHIVE.md) |
+| 已完成 | 最近验收切片 | CT739（已按授权合入 `main`）扩展零外部依赖 Go `1.26.10` Witness 新增第 12 子命令 `verify-deployment-qualification <file>`，与 Python `verify_deployment_qualification_bundle()` 100% 规则对齐，Go `go vet` 零警告 + **12/12 PASS** + 裸双版与隔离 A2 全 12 类制品跨语言 **2/2 OK** 零警告，独立终审 **`0/0/0`**（全仓零遗留 P3）。 | 推进收官片 CT740（部署资格运维手册、CI 第 29 套集成/文档同步与 CT738–CT740 全仓总封板）。[CT739](plans/CT739_GO_WITNESS_DEPLOYMENT_QUALIFICATION.md) · [CT738](plans/CT738_DEPLOYMENT_QUALIFICATION_VERIFIER.md) |
 | 已完成 | 独立审查问题修复（P1/P2 归零） | CT564–CT568 全部验收并推送（关闭 F-03、F-04、F-05 全量、F-06、F-08、F-09、F-10、F-11；原 F-01/F-02/F-07 实证为刻意契约；F-12 结构重构债记入 C4 归并跟踪）。 | 保持回归基线稳定，正式推进新切片 CT569（BP04 受保护发布与 BP02 消费）。 |
 | 正在做 | C2 全域原子追溯 | CT576 已完成 15 成员 8,113 非空行 / 60 ADR 全量机器双向复算、125 条差集清零（0 未路由）与 5 项 R1→R2 传递影响核验。 | 保留 8,600 原父 `open` 口径，待 G7/G8 剩余边与 C4/C5 契约闭包收敛后共同关闭 U2。[C2 全域收口报告](plans/contract_foundation/R36_C2_FULL_DOMAIN_CLOSEOUT_AUDIT.md) |
 | 正在做 | C3 强制机器关系 | 已完成 CT569（BP04 发布与 BP02 消费）及阶段 A 全部 5 片：CT571（F01 执行生命周期）、CT572（F04 技术用量/Budget/Settlement）、CT573（F07 资源清理）、CT574（BP03 两级 Grant）、CT575（Artifact 扫描与资格）；首个业务闭环 4 项高危 C3 空白（G1/G3/G5/G6）已全部关闭。 | 进入阶段 B（C2 全域双向收口、G7/G8 剩余边）与阶段 C（C4 统一 Python 基线、共享 SQLite 层与 110 候选归并）。[来源接口](plans/contract_foundation/SOURCE_INPUTS.md) |

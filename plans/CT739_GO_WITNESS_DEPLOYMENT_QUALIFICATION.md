@@ -31,7 +31,7 @@
 
 ## 4. 状态 / 阶段
 
-- 当前状态：`in_progress`
+- 当前状态：`accepted`
 - 所属阶段：AP00 / r36 受治理部署资格验证套件与运维就绪闭环（CT738–CT740 第 2 片，非正式 Gate 签发声明）
 
 ## 5. 验证计划
@@ -48,4 +48,9 @@
 
 ## 7. 偏差与剩余风险
 
-- 待验证与独立审查完成后登记。
+- **验证实证**：
+  - `git diff --check`、白名单核对、`gofmt -l tools/witness_go/` 零差异、`tools/witness_go/go.mod` 零外部 `require` 且无 `go.sum`。
+  - Go `1.26.10`：`go vet ./...` 零警告、`go test -count=1 -v ./...` 全部 **12/12 PASS**（含 `TestVerifyDeploymentQualificationPositiveAndNegative` 覆盖 4 项诚实标志、`maturity`、检查顺序、计数、额外键、符号链接、重复键与 `--keyring`/`--expected-gate` 拒绝）。
+  - 裸双版 Python（`3.9.6` & `3.13.16`）+ 隔离 Option A2（`tools/runtime/.venv/bin/python`，`-B -W default`）运行 `tests.integration.test_go_witness_cross_language` 全部 **2/2 OK** 零警告，覆盖全部 **12** 类制品的 Python→Go 跨语言验真（含 1 字节篡改、重签诚实标志篡改、检查顺序互换与重复 JSON 键拒绝）。
+- **独立审查**：独立只读审查确认 Go ↔ Python 100% 规则一致，仅指出 2 项负测补全项（`P2-1` 跨语言检查顺序互换负测、`P3-1` Go CLI 符号链接与 `--expected-gate` 拒绝断言）；补全后复审确认 **`P1=0, P2=0, P3=0` APPROVED**，全仓零遗留 P3。
+- **剩余风险与边界**：本切片交付第二语言 Go Witness 离线验真 `veronica-r36-deployment-qualification-v1` 能力，严守 `prototype_only: true`、`formal_deployment_qualification_passed: false`、`public_activation_created: false`、`production_approved: false`；后继由 CT740 归档部署资格运维手册、接入 CI/文档同步并完成 CT738–CT740 全仓总封板。

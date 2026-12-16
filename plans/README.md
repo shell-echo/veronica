@@ -1,7 +1,7 @@
 # 实施切片计划索引
 
 [CT739 零外部依赖 Go `1.26.10` Witness 第 12 子命令 `verify-deployment-qualification` 与跨语言验真](CT739_GO_WITNESS_DEPLOYMENT_QUALIFICATION.md)
-`in_progress`（阶段 AP00/r36 部署资格验证套件第 2 片→扩展零外部依赖 Go `1.26.10` Witness 新增第 12 子命令 `verify-deployment-qualification <file>`，与 Python `verify_deployment_qualification_bundle()` 100% 规则对齐，覆盖全 12 类制品跨语言验真，非正式 Gate 签发声明）。
+`accepted`（阶段 AP00/r36 部署资格验证套件第 2 片→扩展零外部依赖 Go `1.26.10` Witness 新增第 12 子命令 `verify-deployment-qualification <file>`，与 Python `verify_deployment_qualification_bundle()` 100% 规则对齐，Go **12/12 PASS** + 裸双版与隔离 A2 跨语言全 12 类制品 **2/2 OK** 零警告，独立终审 **`0/0/0`**，全仓零遗留 P3，非正式 Gate 签发声明）。
 
 [CT738 r36 受治理部署资格自动化验真套件与离线防篡改报告（`veronica verify-deployment-qualification`）](CT738_DEPLOYMENT_QUALIFICATION_VERIFIER.md)
 `accepted`（阶段 AP00/r36 部署资格验证套件第 1 片→新增纯 stdlib `deployment_qualification_verifier.py` 与 `veronica verify-deployment-qualification` CLI，实时隔离执行 `DQ-01`..`DQ-08`（K8s 契约/安全头与 `/health`+`/ready` 零 PII+`413`/3 阶段密钥轮换/SQLite 防符号链接热备恢复/Prometheus SLO 零 PII/A2-A3 供应链/`SIGKILL`+`/ready` 503/上游 9 方 SoD 与归档签名总包全量结构链重算锚定），双版 **2/2 OK** 零警告且跨版本逐字节同摘要 `sha256:9a51dd9d...`，独立终审 **`0/0/0`**，全仓零遗留 P3，非正式 Gate 签发声明）。

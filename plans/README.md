@@ -1,5 +1,8 @@
 # 实施切片计划索引
 
+[CT745 仓库所有者授权 r36 `DeploymentQualification`、`ModuleAdmission`、`ProductionReadiness` 与最终 `ProductionApproval` 正式签批归档](CT745_OWNER_PRODUCTION_APPROVAL_SIGNOFF_RECORD.md)
+`accepted`（阶段 D/仓库所有者最终 `ProductionApproval` 治理签批归档→基于 CT737 8+1 Ed25519 归档签名总包、CT738–CT743 双语言验真套件与 CT744 云端新加坡 `linux/amd64` 真实 `k3s v1.37.3+k3s1` 集群全 6 阶段实机观测证据，归档无 `.git` 自包含正式签批记录 [R36_OWNER_PRODUCTION_APPROVAL_RECORD.md](contract_foundation/R36_OWNER_PRODUCTION_APPROVAL_RECORD.md) 并绑定全部 **10/10** 不可变规范摘要，双语言复验全绿、零摘要漂移，严守 r36 非自循环原则保持代码内 subject 诚实标志不变，独立首审 **`0/0/0`**，全仓零遗留 P3）。
+
 [CT744 阿里云新加坡 `linux/amd64` 真实 Kubernetes（`v1.37.3+k3s1`）生产候选集群部署观测与双语言审计归档](CT744_K8S_CLOUD_DEPLOYMENT_OBSERVATION_EVIDENCE.md)
 `accepted`（阶段 AP00/目标生产候选 Kubernetes 集群实机部署观测证据归档→归档脱敏自包含 [K8S_CLOUD_DEPLOYMENT_OBSERVATION_EVIDENCE.md](contract_foundation/K8S_CLOUD_DEPLOYMENT_OBSERVATION_EVIDENCE.md)，实证阿里云新加坡 `linux/amd64` 真实 `k3s v1.37.3+k3s1` 集群全 6 阶段：`deploy/k8s/` 2 副本 UID `10001` 只读部署、无 `.git` `488` 文件跨架构一致、RBAC/PG16 多轮会话与 BP03R2/并发预算竞态 `[200, 403]`、3 阶段 `ConfigMap` 零停机 Ed25519 轮换、Pod 强杀切换、PostgreSQL 停服 `/ready 503` 与 `pg_dump`/`pg_restore` 恢复前后审计摘要逐字节一致 `sha256:3a7f42b0...` 及 Prometheus `/metrics` 零 PII 抓取，三方离线复验 Python `3.9.6`/`3.13.16` + Go `1.26.10` Witness 全 `verified: true`，独立首审 **`0/0/0`**，全仓零遗留 P3，非正式 Gate 签发声明）。
 

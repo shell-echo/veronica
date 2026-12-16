@@ -28,7 +28,7 @@
 
 ## 4. 状态 / 阶段
 
-- 当前状态：`in_progress`
+- 当前状态：`accepted`
 - 所属阶段：阶段 D / 仓库所有者最终 `ProductionApproval` 治理签批归档
 
 ## 5. 验证计划
@@ -45,4 +45,9 @@
 
 ## 7. 偏差与剩余风险
 
-- 待独立审查完成后登记。
+- **无功能、安全或治理口径偏差**；全仓零遗留 P3。
+- **验证与审查结论**：
+  - 本地链接核查：`CT745` 计划 **1/1**、`R36_OWNER_PRODUCTION_APPROVAL_RECORD.md` **13/13**、`plans/README.md` 索引 **1/1** 全部有效；静态扫描零私钥、零密码、零公网/私网 IP、零裸 Git Commit SHA；`git diff --check` 干净。
+  - 独立双语言复验：`verify-signed-gate-bundle`（隔离 A2 `cryptography` + Go `1.26.10` `crypto/ed25519`）、`verify-deployment-qualification`（`8/8`）、`verify-production-readiness`（`8/8`）、`verify-reproducible`（`488` 文件零漂移）与 Go Witness `13/13 PASS` 全部通过；全部 **10/10** 不可变规范锚点逐字节匹配。
+  - 独立只读审查首审即获 **`APPROVED (P1=0, P2=0, P3=0)`**。
+- **剩余边界（诚实治理口径）**：严守 r36 非自循环原则，subject 代码内 8 项诚实成熟度标志保持不变；本记录如实披露单方仓库所有者签批口径，跨组织外部第三方监管审计、硬件 HSM 分权托管及后续代码变更后的再签批仍按独立治理流程执行。

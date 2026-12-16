@@ -77,6 +77,7 @@ jobs:
           tests.integration.test_freeze_readiness_dossier
           tests.integration.test_signed_gate_bundle
           tests.integration.test_deployment_qualification_verifier
+          tests.integration.test_production_readiness_verifier
 
       - name: Verify dependency lock baseline and A2/A3 tri-platform candidate locks
         env:
@@ -95,7 +96,7 @@ jobs:
           python -B -m veronica.cli verify-a3-multi-replica --contracts-only
           python -B -m veronica.cli verify-kernel-freeze-chain --as-of-utc 2026-12-15T12:00:00Z
 
-      - name: Generate and offline-verify r36 Security/Reliability/Compatibility Gate evidence, freeze-readiness dossier, and deployment qualification
+      - name: Generate and offline-verify r36 Security/Reliability/Compatibility Gate evidence, freeze-readiness dossier, deployment qualification, and production readiness
         env:
           PYTHONPATH: src:spec/contract/source_inputs
         run: |
@@ -122,6 +123,10 @@ jobs:
             --output "${RUNNER_TEMP}/veronica-deployment-qualification.json" >/dev/null
           python -B -m veronica.cli verify-deployment-qualification \
             --verify-file "${RUNNER_TEMP}/veronica-deployment-qualification.json"
+          python -B -m veronica.cli verify-production-readiness \
+            --output "${RUNNER_TEMP}/veronica-production-readiness.json" >/dev/null
+          python -B -m veronica.cli verify-production-readiness \
+            --verify-file "${RUNNER_TEMP}/veronica-production-readiness.json"
 
       - name: Verify no-.git reproducible runtime and evidence digest
         env:
@@ -177,13 +182,13 @@ jobs:
         with:
           python-version: "3.13"
 
-      - name: Run pure-stdlib Go Witness vet and unit tests (12/12 incl. crypto/ed25519 and deployment qualification)
+      - name: Run pure-stdlib Go Witness vet and unit tests (13/13 incl. crypto/ed25519, deployment qualification, and production readiness)
         working-directory: tools/witness_go
         run: |
           go vet ./...
           go test -count=1 -v ./...
 
-      - name: Run Python-to-Go cross-language verification suite (all 12 artifact classes)
+      - name: Run Python-to-Go cross-language verification suite (all 13 artifact classes)
         env:
           PYTHONPATH: src:spec/contract/source_inputs
         run: python -B -m unittest tests.integration.test_go_witness_cross_language -v

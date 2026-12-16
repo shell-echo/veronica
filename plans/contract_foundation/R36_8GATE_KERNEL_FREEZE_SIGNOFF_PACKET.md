@@ -33,10 +33,10 @@
 
 | 候选证据制品 | 检查项数 | 规范摘要（Python `3.9.6 == 3.13.16` 逐字节一致） | 诚实状态 |
 |---|---|---|---|
-| `SecurityGate`（`SEC-01`..`SEC-10`） | `10/10` | `sha256:40d237d3376b01d55ee0eae187cd7ba667baf72e148a0f6de91a5b27d012accd` | `prototype_only: true`, `formal_gate_passed: false` |
+| `SecurityGate`（`SEC-01`..`SEC-10`） | `10/10` | `sha256:203b18b26baf61e5114baa4208cfd564819bad8c4928c0a718b90d484c63f60d` | `prototype_only: true`, `formal_gate_passed: false` |
 | `ReliabilityGate`（`REL-01`..`REL-08`） | `8/8` | `sha256:4616fe63bffe921ac098f9e5d959e8ec0fffd023a479c3fcdb6aefed3b1d2ac6` | `prototype_only: true`, `formal_gate_passed: false` |
-| `CompatibilityEvolutionGate`（`CMP-01`..`CMP-08`） | `8/8` | `sha256:3ab98a20d54f3769e4d38e85563927b08dd663b944c3d90de2ede4eac5817e02` | `prototype_only: true`, `formal_gate_passed: false` |
-| **`veronica-r36-freeze-readiness-dossier-v1`** | **`26/26`** | **`sha256:9c669683e427cc6a43c7259c3088ec7a422356b48380264bbecf9ea142f4e49f`** | **`formal_kernel_freeze_passed: false`, `public_activation_created: false`, `production_approved: false`** |
+| `CompatibilityEvolutionGate`（`CMP-01`..`CMP-08`） | `8/8` | `sha256:1df40242a05dbea9605021894eb3db613dcfb0107c0ad35fe5d9ab4edab6b904` | `prototype_only: true`, `formal_gate_passed: false` |
+| **`veronica-r36-freeze-readiness-dossier-v1`** | **`26/26`** | **`sha256:3cb6a42b4bd2835f30d095c845390352a7fe1cc1ea5aa9f3e6b82b6948271329`** | **`formal_kernel_freeze_passed: false`, `public_activation_created: false`, `production_approved: false`** |
 
 ---
 
@@ -155,7 +155,7 @@ PYTHONPATH=src:spec/contract/source_inputs tools/runtime/.venv/bin/python -B -m 
   --issuer-authority veronica-independent-security-board \
   --issuer-key-id sec-board-ed25519-01 \
   --private-key-file /secure/offline/sec-board-ed25519-01.hex \
-  --evidence-manifest-digest sha256:40d237d3376b01d55ee0eae187cd7ba667baf72e148a0f6de91a5b27d012accd \
+  --evidence-manifest-digest sha256:203b18b26baf61e5114baa4208cfd564819bad8c4928c0a718b90d484c63f60d \
   --valid-from-utc 2026-12-15T00:00:00Z \
   --valid-until-utc 2027-06-15T00:00:00Z \
   --predecessor PlatformIntegrationGate=sha256:<platform_integration_gate_result_digest> \

@@ -1,11 +1,9 @@
-# Local CT01 validation tools
+# Local Contract Validation Tools
 
-This is a repository-local tool environment for the unissued identity/reference
-candidate. It is not an Application dependency lock, runtime or platform Gate.
-Exact admission and security limits are in
-[TOOLCHAIN_ADMISSION.md](../../plans/contract_foundation/TOOLCHAIN_ADMISSION.md).
-`requirements.lock` is a JSON acquisition table for setup.py, not pip requirements.
-It repeats that record's exact runtime/wheel table; drift between them is an error.
+This is a repository-local tool environment for contract candidate validation.
+It is not an Application dependency lock, runtime, or platform Gate.
+`requirements.lock` is a JSON acquisition table for `setup.py`, not pip requirements,
+pinning the exact runtime and wheel hashes for this local toolchain.
 
 ## Restore on the admitted platform
 

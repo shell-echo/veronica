@@ -4,7 +4,7 @@
 
 ## 环境要求
 
-- Go 1.26 或更高版本（`go.mod` 无任何外部 `require` 依赖）
+- Go 1.22 或更高版本（`go.mod` 无任何外部 `require` 依赖）
 
 ## 构建与测试
 
@@ -18,7 +18,9 @@ go build -o veronica-witness .
 ## 支持的 13 个校验子命令
 
 ```bash
-./veronica-witness <subcommand> <json-file> [extra-args...]
+./veronica-witness <subcommand> <json-file>
+# Ed25519 外部签名门禁包验签需额外通过 --keyring 指定公钥环文件：
+./veronica-witness verify-signed-gate-bundle --keyring <trusted_keyring.json> <signed_gate_bundle.json>
 ```
 
 | 子命令 | 校验对象 |
@@ -33,7 +35,7 @@ go build -o veronica-witness .
 | `verify-kernel-freeze-chain` | 内核冻结依赖链校验 |
 | `verify-gate-evidence` | 安全 / 可靠性 / 兼容性门禁证据包校验 |
 | `verify-freeze-readiness-dossier` | 内核冻结就绪档案校验 |
-| `verify-signed-gate-bundle` | Ed25519 多密钥外部签名门禁包验签（需传入公钥环与签名包路径） |
+| `verify-signed-gate-bundle` | Ed25519 多密钥外部签名门禁包验签（使用 `--keyring <trusted_keyring.json> <signed_gate_bundle.json>`） |
 | `verify-deployment-qualification` | 部署资格 8 项综合验证包校验 |
 | `verify-production-readiness` | 生产就绪 8 项综合验证包校验 |
 

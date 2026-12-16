@@ -5,15 +5,15 @@
 ## 环境要求
 
 - **核心运行时与单测**：Python 3.9 或更高版本（推荐 Python 3.13），**零外部依赖**。
-- **可选生产运行栈（ASGI + Ed25519 + PostgreSQL）**：`uvicorn`、`cryptography`、`httpx`、`psycopg`，可安装至隔离虚拟环境 `tools/runtime/.venv`。
-- **离线跨语言校验器（可选）**：Go 1.26+（零外部依赖）。
+- **可选生产运行栈（ASGI + Ed25519 + PostgreSQL）**：`uvicorn`、`cryptography`、`httpx`、`asyncpg`，可安装至隔离虚拟环境 `tools/runtime/.venv`。
+- **离线跨语言校验器（可选）**：Go 1.22+（零外部依赖）。
 
 ## 1. 运行内置 Web 工作台
 
 使用零依赖命令一键启动本地演示环境，自动初始化示例租户、工作单与受治理模块：
 
 ```bash
-PYTHONPATH=src:spec/contract/source_inputs python3 -B -m veronica.cli demo-workbench
+PYTHONPATH=src:spec/contract/source_inputs python3 -B -m veronica.cli demo-workbench --work-dir /tmp/veronica-demo
 ```
 
 打开终端输出的地址（例如 `http://127.0.0.1:<port>/ui`）即可在浏览器中操作：
@@ -84,7 +84,7 @@ PYTHONPATH=src:spec/contract/source_inputs tools/runtime/.venv/bin/python -B -m 
 如需通过标准输入输出对接本地 MCP 客户端，可直接运行：
 
 ```bash
-PYTHONPATH=src:spec/contract/source_inputs python3 -B -m veronica.cli serve-mcp-stdio \
+PYTHONPATH=src:spec/contract/source_inputs python3 -B -m veronica.cli serve-mcp \
   --data-dir /tmp/veronica-data \
   --modules-root modules \
   --tenant-id tenant-demo \

@@ -1,7 +1,7 @@
 # 当前 Contract 声明选择
 
 本页与[逐资产处置](CANDIDATE_DISPOSITION.md)、[完整源输入](BLUEPRINT_INPUT_SCOPE.md)
-共同固定C1设计选择，当前输入由[CT312计划](../CT312_R36_CONTRACT_INPUT_SELECTION.md)
+共同固定C1设计选择，当前输入由`CT312计划`
 管理；差异与旧证据范围见[输入差异](R36_INPUT_DELTA.md)。它是Repository可实施声明，不是已发行ContractRevision／Manifest、稳定版本或
 GateResult。选中素材不表示其旧字节已满足r36；最终实现与内容闭包分别在C4、C5完成。
 

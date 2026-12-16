@@ -14,22 +14,26 @@
 
 ## 1. Docker Compose 部署（ASGI + PostgreSQL）
 
-仓库内置 `Dockerfile.a3`（非 root UID `10001`、只读根文件系统兼容）与 `compose.a3.yaml`：
+仓库内置 `Dockerfile.a3`（非 root UID `10001`、只读根文件系统兼容）与 `compose.a3.yaml`。启动前需显式提供数据库口令与宿主机上的 Ed25519 公钥环文件路径：
 
 ```bash
+VERONICA_POSTGRES_PASSWORD='<strong-password>' \
+VERONICA_ED25519_PUBKEYS_FILE=/path/to/ed25519_pubkeys.json \
 docker compose -f compose.a3.yaml up -d --build
 docker compose -f compose.a3.yaml ps
 ```
 
-常用核心环境变量：
+常用 CLI 参数与环境变量：
 
-| 变量名 | 说明 |
-|---|---|
-| `VERONICA_DATA_DIR` | 本地持久化数据目录（如 `/var/lib/veronica`） |
-| `VERONICA_MODULES_ROOT` | 受治理模块目录路径（如 `/app/modules`） |
-| `VERONICA_ED25519_PUBKEYS_FILE` | Ed25519 多密钥环 JSON 文件路径（支持热重载） |
-| `VERONICA_AGENT_POSTGRES_DSN` | PostgreSQL 连接串；启用后 Agent 授权、会话、轮次与审计表自动切换至 PostgreSQL |
-| `VERONICA_WORKSPACE_SEARCH_ROOT` | 只读工作区检索模块的显式根目录约束（不设置时该模块默认拒绝访问） |
+| 配置项 | 类型 | 说明 |
+|---|---|---|
+| `--data-dir` | CLI 参数 | 本地持久化数据目录（如 `/var/lib/veronica`） |
+| `--modules-root` | CLI 参数 | 受治理模块目录路径（如 `/app/modules`） |
+| `--ed25519-pubkeys-file` | CLI 参数 | Ed25519 多密钥环 JSON 文件路径（进程启动时加载） |
+| `VERONICA_AGENT_POSTGRES_DSN` | 环境变量 | PostgreSQL 连接串；启用后 Agent 授权、会话、轮次与审计表自动切换至 PostgreSQL |
+| `VERONICA_WORKSPACE_SEARCH_ROOT` | 环境变量 | 只读工作区检索模块的显式根目录约束（不设置时该模块默认拒绝访问） |
+| `VERONICA_POSTGRES_PASSWORD` | Compose 变量 | `compose.a3.yaml` 必填项，用于初始化 PostgreSQL 与拼装 `VERONICA_AGENT_POSTGRES_DSN` |
+| `VERONICA_ED25519_PUBKEYS_FILE` | Compose 变量 | `compose.a3.yaml` 必填项，将宿主机公钥环文件以只读方式挂载进容器 |
 
 > 生产环境严禁使用全零占位 Ed25519 公钥；密钥加载器会对全零公钥、非 64 位小写十六进制及符号链接文件执行 fail-closed 拒绝。
 
@@ -47,11 +51,11 @@ docker compose -f compose.a3.yaml ps
 
 ## 3. 零停机 Ed25519 密钥轮换
 
-Veronica 支持通过原子替换公钥环文件实现三阶段零停机密钥轮换：
+`serve-asgi` 在进程启动时从 `--ed25519-pubkeys-file` 加载公钥环并校验格式。为确保平滑切换且旧密钥生效吊销，应按以下三阶段配合滚动重启完成零停机轮换：
 
 1. **阶段一（单密钥运行）**：公钥环仅包含当前活跃密钥 `k1`，所有客户端使用 `k1` 签发请求。
-2. **阶段二（双密钥并存）**：原子更新公钥环同时包含 `k1` 与 `k2`（在 Kubernetes 中更新 ConfigMap 后等待卷挂载同步），服务端同时接受 `k1` 与 `k2` 签名，平滑切换客户端至 `k2`。
-3. **阶段三（移除旧密钥）**：确认全部流量切换至 `k2` 后，原子更新公钥环仅保留 `k2`；此后使用 `k1` 的请求将立即被拒绝（返回 `401`）。
+2. **阶段二（双密钥并存与滚动重启）**：原子更新公钥环（或 Kubernetes `ConfigMap`）同时包含 `k1` 与 `k2`，随后执行滚动重启（如 `kubectl rollout restart deployment/veronica-a3` 或重启 ASGI 进程）使新进程同时接受 `k1` 与 `k2` 签名，再平滑切换全部客户端改用 `k2`。
+3. **阶段三（移除旧密钥并再次滚动重启）**：确认全部流量切换至 `k2` 后，原子更新公钥环仅保留 `k2` 并再次执行滚动重启；重启完成后，任何继续使用旧密钥 `k1` 的请求将立即被拒绝（返回 `401`）。
 
 ## 4. 备份与恢复
 

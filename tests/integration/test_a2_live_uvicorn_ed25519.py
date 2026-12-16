@@ -57,6 +57,10 @@ class TestA2Ed25519AndLiveUvicorn(unittest.TestCase):
             Ed25519SignatureAdapter({})
         with self.assertRaisesRegex(ValueError, 'ed25519-invalid-public-key-length'):
             Ed25519SignatureAdapter({'k1': b'short'})
+        with self.assertRaisesRegex(ValueError, 'ed25519-placeholder-public-key-rejected:zero'):
+            Ed25519SignatureAdapter({'zero': b'\x00' * 32})
+        with self.assertRaisesRegex(ValueError, 'ed25519-invalid-max-nonce-cache'):
+            Ed25519SignatureAdapter({'k1': dummy_pk}, max_nonce_cache=0)
 
         if not HAS_CRYPTOGRAPHY:
             with self.assertRaisesRegex(RuntimeError, 'ed25519-cryptography-dependency-missing'):
@@ -255,16 +259,20 @@ class TestA2Ed25519AndLiveUvicorn(unittest.TestCase):
                     self.assertEqual(r_rev.status_code, 200)
                     self.assertEqual(r_rev.json()['state'], 'revoked')
 
-                    # 6. Direct Ed25519SignatureAdapter negative & lowercase-dict resilience checks.
-                    with self.assertRaisesRegex(ValueError, 'ed25519-placeholder-public-key-rejected:zero'):
-                        Ed25519SignatureAdapter({'zero': b'\x00' * 32})
-                    with self.assertRaisesRegex(ValueError, 'ed25519-invalid-max-nonce-cache'):
-                        Ed25519SignatureAdapter({'k1': pk1_bytes}, max_nonce_cache=0)
+                    # 6. Direct Ed25519SignatureAdapter negative, FIFO nonce cap & lowercase-dict resilience checks.
                     direct_v = Ed25519SignatureAdapter({'k1': pk1_bytes}, max_skew_seconds=60, max_nonce_cache=2)
-                    for _ in range(3):
-                        h_cap = sign_ed25519_request('k1', sk1_bytes, 'GET', '/cap', b'')
-                        direct_v.verify_request('GET', '/cap', h_cap, b'')
-                    self.assertLessEqual(len(direct_v._seen_nonces), 2)
+                    h_cap1 = sign_ed25519_request('k1', sk1_bytes, 'GET', '/cap', b'')
+                    h_cap2 = sign_ed25519_request('k1', sk1_bytes, 'GET', '/cap', b'')
+                    h_cap3 = sign_ed25519_request('k1', sk1_bytes, 'GET', '/cap', b'')
+                    direct_v.verify_request('GET', '/cap', h_cap1, b'')
+                    direct_v.verify_request('GET', '/cap', h_cap2, b'')
+                    direct_v.verify_request('GET', '/cap', h_cap3, b'')
+                    self.assertEqual(len(direct_v._seen_nonces), 2)
+                    self.assertNotIn(f"k1:{h_cap1['X-Veronica-Nonce']}", direct_v._seen_nonces)
+                    with self.assertRaisesRegex(SignatureVerificationError, 'ed25519-nonce-replay'):
+                        direct_v.verify_request('GET', '/cap', h_cap2, b'')
+                    with self.assertRaisesRegex(SignatureVerificationError, 'ed25519-nonce-replay'):
+                        direct_v.verify_request('GET', '/cap', h_cap3, b'')
                     extra_h = {'X-Veronica-Tenant-Id': 'tenant-alpha', 'X-Veronica-Principal-Id': 'principal-a'}
                     sig_h = sign_ed25519_request('k1', sk1_bytes, 'POST', '/p', b'abc', extra_headers=extra_h)
                     lower_plain = {k.lower(): v for k, v in {**extra_h, **sig_h}.items()}

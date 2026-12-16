@@ -572,6 +572,27 @@ class TestMultiTenantAsgiAdapter(unittest.TestCase):
             with self.assertRaisesRegex(ValueError, 'ed25519-pubkeys-invalid-hex:k1'):
                 load_ed25519_public_keys_file(upper_kr)
 
+            ws_kr = Path(td) / 'ws.json'
+            ws_kr.write_text(json.dumps({'keys': {'k1': '11 ' + '22' * 31}}), encoding='utf-8')
+            with self.assertRaisesRegex(ValueError, 'ed25519-pubkeys-invalid-hex:k1'):
+                load_ed25519_public_keys_file(ws_kr)
+
+            # _handle_get maps FileNotFoundError to HTTP 404 (matching _handle_post).
+            class _MissingSessionRuntime:
+                def get_agent_session(self, *args, **kwargs):
+                    raise FileNotFoundError('agent-session-not-found')
+
+            missing_app = MultiTenantAsgiAdapter(_MissingSessionRuntime())
+            resp_404 = missing_app.handle_request(
+                HttpAdapterRequest(
+                    method='GET',
+                    path='/v1/tenants/t1/agent/sessions/s-missing',
+                    headers=(('X-Veronica-Tenant-Id', 't1'), ('X-Veronica-Principal-Id', 'p1')),
+                )
+            )
+            self.assertEqual(resp_404.status_code, 404)
+            self.assertEqual(json.loads(resp_404.body.decode('utf-8'))['error'], 'agent-session-not-found')
+
 
 if __name__ == '__main__':
     unittest.main()

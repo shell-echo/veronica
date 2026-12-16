@@ -7,7 +7,7 @@ Veronica 为所有关键执行与治理记录提供防篡改规范摘要与跨�
 为了避免单一实现引入盲点，Veronica 维护了两套完全独立、零第三方依赖的离线校验实现：
 
 1. **Python 校验器**（`veronica.cli`，纯 Python 3.9+ / 3.13 标准库）
-2. **Go Witness 校验器**（`tools/witness_go/`，纯 Go 1.26 标准库，包含原生 `crypto/ed25519` 验签）
+2. **Go Witness 校验器**（`tools/witness_go/`，纯 Go 1.22+ 标准库，包含原生 `crypto/ed25519` 验签）
 
 两套实现遵循完全一致的规范 JSON 序列化规则、字段白名单、防非有限数值（`NaN`/`Infinity`）拒绝以及防符号链接检查。
 
@@ -36,8 +36,8 @@ Veronica 提供一系列自包含 CLI 命令，用于在提交或发布前生成
 | 检查项 | Python CLI 命令 | Go Witness 子命令 |
 |---|---|---|
 | 可复现无 `.git` 运行集 | `veronica verify-reproducible` | — |
-| 部署包防篡改验证 | `veronica verify-deploy-bundle` | — |
-| 容器与 K8s 静态契约检查 | `veronica verify-a3-container-stack` | `verify-a3-container-stack` |
+| 部署包防篡改验证 | `veronica verify-deploy-bundle --bundle-dir <dir>` | — |
+| 容器与 K8s 静态契约检查 | `veronica verify-a3-container-stack --contracts-only` | `verify-a3-container-stack` |
 | 安全 / 可靠性 / 兼容性证据 | `veronica verify-security-gate` 等 | `verify-gate-evidence` |
 | 内核冻结就绪档案 | `veronica build-freeze-readiness-dossier` | `verify-freeze-readiness-dossier` |
 | Ed25519 外部签名包验签 | `veronica verify-signed-gate-bundle` | `verify-signed-gate-bundle` |

@@ -15,7 +15,7 @@ Veronica 是一个面向企业级与多租户场景的**受治理 AI Agent 执�
 ### 1. 本地启动内置工作台（零外部依赖）
 
 ```bash
-PYTHONPATH=src:spec/contract/source_inputs python3 -B -m veronica.cli demo-workbench
+PYTHONPATH=src:spec/contract/source_inputs python3 -B -m veronica.cli demo-workbench --work-dir /tmp/veronica-demo
 ```
 
 启动后在浏览器访问输出的本地地址（默认 `/ui`）即可体验工作单、模块准入、受治理 Agent 对话、审计导出与会话擦除全流程。
@@ -23,6 +23,8 @@ PYTHONPATH=src:spec/contract/source_inputs python3 -B -m veronica.cli demo-workb
 ### 2. 使用 Docker Compose 运行完整容器栈（ASGI + Ed25519 + PostgreSQL）
 
 ```bash
+VERONICA_POSTGRES_PASSWORD='<strong-password>' \
+VERONICA_ED25519_PUBKEYS_FILE=/path/to/ed25519_pubkeys.json \
 docker compose -f compose.a3.yaml up --build
 ```
 

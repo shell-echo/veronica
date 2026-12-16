@@ -43,7 +43,7 @@
 | **Stage 8A** | PostgreSQL 重启后（经历停服窗口请求）透明自愈恢复（CT711 实证 1） | 节点 1 `docker start veronica-pg` 且 `pg_isready` 就绪后，节点 2 `/ready` 恢复 `200`；节点 2 收到恢复后的**首个** `GET /agent/audit` 即直接返回 **`200`** 且与 Stage 6 快照逐字节一致（零瞬时 `500`），并继续完成 `g-cloud-postpg` 第 4 轮受治理调用（`completed_turn_count = 4`, `total_tokens_used = 34`） | **PASSED** |
 | **Stage 8B** | PostgreSQL 热连接直接重启（停服期间无请求）透明自愈（CT711 实证 2） | 节点 1 `docker restart veronica-pg` 直接切断节点 2 存活的 `asyncpg` 长连接后，节点 2 收到重启后的**首个** `GET /agent/audit` 经 `is_closed()` / 锁外重连自愈直接返回 **`200`** 且与 Stage 8A 快照逐字节一致 | **PASSED** |
 
-> 注：本轮联调首跑 Stage 8 时直接捕获了真实生产故障恢复缺陷（`PostgresAgentStoreBundle` 缓存连接未检查 `is_closed()` 且建连失败误置 `_closed=True`），已通过 [CT711](../CT711_POSTGRES_AUTO_RECONNECT_ON_FAILOVER.md) 修复并通过独立审查 `0/0/0` 后，在同套新加坡双主机环境中全量重跑 Stage 1–8B 一次全绿通过。
+> 注：本轮联调首跑 Stage 8 时直接捕获了真实生产故障恢复缺陷（`PostgresAgentStoreBundle` 缓存连接未检查 `is_closed()` 且建连失败误置 `_closed=True`），已通过 `CT711` 修复并通过独立审查 `0/0/0` 后，在同套新加坡双主机环境中全量重跑 Stage 1–8B 一次全绿通过。
 
 ## 4. 跨 OS + 双语言（Python `3.9.6` / `3.13.16` + Go `1.26.10` Witness）离线验真
 
@@ -59,4 +59,4 @@
 
 - 取证完成后，已从节点 1 与节点 2 删除全部测试容器（`veronica-pg`、`veronica-a3-rep-a`、`veronica-a3-rep-b`）及临时目录/密钥文件（`/tmp/veronica-mh*`、`/tmp/veronica-src*`）。
 - 本报告不保存任何临时密码或 Ed25519 私钥。
-- 正式 `PlatformIntegrationGate` 与 `C7 ContractArtifactGate` / `ApplicationDependencyLockGate` 仍需由仓库所有者按 [审签记录](C7_AND_LOCK_GATE_OWNER_SIGNOFF_RECORD.md) 与 [总清单](C7_AND_LOCK_GATE_SUBMISSION_CHECKLIST.md) 正式签发，不因本实机工程证据自动生效。
+- 正式 `PlatformIntegrationGate` 与 `C7 ContractArtifactGate` / `ApplicationDependencyLockGate` 仍需由仓库所有者按 [审签记录](C7_AND_LOCK_GATE_OWNER_SIGNOFF_RECORD.md) 与 `总清单` 正式签发，不因本实机工程证据自动生效。

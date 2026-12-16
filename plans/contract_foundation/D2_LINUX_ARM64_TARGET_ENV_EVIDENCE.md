@@ -1,6 +1,6 @@
 # D2 独立新加坡 Linux `arm64` 目标环境实机取证报告（CT674）
 
-本报告记录 [CT674](../CT674_D2_LINUX_ARM64_EVIDENCE_AND_UBUNTU_GUARD.md) 在独立外部 Linux `arm64` 目标评估主机上对 `main`（`82896309`，无 `.git` 目录归档部署）执行的完整目标环境实机取证结果，供仓库所有者与独立 Gate 审核者作为正式 C7 `ContractArtifactGate` 与 `PlatformIntegrationGate` 的独立目标环境证据输入。
+本报告记录 `CT674` 在独立外部 Linux `arm64` 目标评估主机上对 `main`（`82896309`，无 `.git` 目录归档部署）执行的完整目标环境实机取证结果，供仓库所有者与独立 Gate 审核者作为正式 C7 `ContractArtifactGate` 与 `PlatformIntegrationGate` 的独立目标环境证据输入。
 
 > **成熟度与诚实边界声明**：本报告为独立外部 Linux `arm64` 主机采集的真实运行证据与防篡改摘要，**本身不构成正式 `GateResult` 签发**。正式 C7 `ContractArtifactGate`、`ApplicationDependencyLockGate`、`ApplicationBaselineGate`、`PlatformIntegrationGate`、`ModuleAdmissionGate`、`DeploymentQualificationGate` 与 `ProductionApproval` 仍保持 `not_executed`；8,600 原父仍为 `open`，49 项 r36 新增架构要求仍为 `not_executed`。
 

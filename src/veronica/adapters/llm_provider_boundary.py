@@ -364,12 +364,7 @@ class OpenAICompatibleHttpAdapter:
             raise
         except urlerror.HTTPError as exc:
             code = exc.code
-            try:
-                exc.read()
-            except Exception:
-                pass
-            finally:
-                exc.close()
+            exc.close()
             raise LlmProviderError(f'llm-provider-http-error:{code}') from None
         except Exception as exc:
             raise LlmProviderError(f'llm-provider-transport-error:{type(exc).__name__}') from None

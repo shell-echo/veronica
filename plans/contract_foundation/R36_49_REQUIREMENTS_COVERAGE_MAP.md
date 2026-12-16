@@ -1,6 +1,6 @@
 # r36 49 项新增架构要求（M1–M7 / P1–P7 / A1–A15 / S1–S20）契约覆盖映射与目标环境执行缺口
 
-本总账由 [CT599](../CT599_R36_49_REQUIREMENTS_MAP_AND_AP00_PLANNING.md) 生成，依据 [R36_INPUT_DELTA.md](R36_INPUT_DELTA.md)（CT312 路由的 49 项 r36 新增架构要求）与 [R36_C6_C7_PREFLIGHT_BASELINE.md](R36_C6_C7_PREFLIGHT_BASELINE.md)（CT598 全 31 包 1,325/1,325 全绿实测基线），将全部 **49 项** 要求逐条映射到当前 `spec/contract/source_inputs/` 规范包的本地契约编码与单测位置，并显式标明距离真实目标环境关闭所需的运行时证据缺口。
+本总账由 `CT599` 生成，依据 [R36_INPUT_DELTA.md](R36_INPUT_DELTA.md)（CT312 路由的 49 项 r36 新增架构要求）与 [R36_C6_C7_PREFLIGHT_BASELINE.md](R36_C6_C7_PREFLIGHT_BASELINE.md)（CT598 全 31 包 1,325/1,325 全绿实测基线），将全部 **49 项** 要求逐条映射到当前 `spec/contract/source_inputs/` 规范包的本地契约编码与单测位置，并显式标明距离真实目标环境关闭所需的运行时证据缺口。
 
 > **成熟度声明**：本表所有 49 项要求的正式平台执行状态仍为 **`not_executed`**（与 `gate_preflight.py` 中 `r36_new_architecture_requirements_unexecuted:49` 保持严格一致）。下表「本地契约编码与单测覆盖」仅代表合成/本地 SQLite 契约级验证已通过，绝不替代目标环境的跨进程真实服务、真实认证源、真实持久化故障恢复与正式 Gate 验收。
 

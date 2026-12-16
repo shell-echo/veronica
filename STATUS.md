@@ -19,8 +19,8 @@
 ## 测试与持续集成基线
 
 - **Python 双版本验证**：Apple Python 3.9 与 Python 3.13 核心测试、全量集成测试及跨语言测试全部通过，核心运行零第三方强制依赖。
-- **隔离运行栈验证**：包含 `uvicorn`、`cryptography`、`httpx` 与 `psycopg` 的可选 ASGI/Ed25519/PostgreSQL 运行栈测试通过。
-- **Go 离线校验器**：Go 1.26 零外部依赖构建、`go vet` 与 13 项离线测试全部通过。
+- **隔离运行栈验证**：包含 `uvicorn`、`cryptography`、`httpx` 与 `asyncpg` 的可选 ASGI/Ed25519/PostgreSQL 运行栈测试通过。
+- **Go 离线校验器**：Go 1.22+ 零外部依赖构建、`go vet` 与 13 项离线测试全部通过。
 
 ## 已知待改进项（后续工程规划）
 

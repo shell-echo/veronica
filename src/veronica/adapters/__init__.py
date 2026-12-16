@@ -50,6 +50,7 @@ _EXPORT_MAP = {
     'PostgresAgentStoreBundle': 'veronica.adapters.postgres_store_boundary',
     'PostgresNonceStore': 'veronica.adapters.postgres_store_boundary',
     'PostgresPlatformStateStore': 'veronica.adapters.postgres_store_boundary',
+    'check_postgres_durable_nonce_table': 'veronica.adapters.postgres_store_boundary',
     'ping_postgres_dsn': 'veronica.adapters.postgres_store_boundary',
     'RBAC_POLICY_ENV_VAR': 'veronica.adapters.rbac_boundary',
     'RBAC_POLICY_FORMAT': 'veronica.adapters.rbac_boundary',

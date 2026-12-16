@@ -812,6 +812,19 @@ class TestGoSecondLanguageKernelWitness(unittest.TestCase):
             with self.assertRaises(ValueError):
                 json.dumps({'x': bad_float}, sort_keys=True, separators=(',', ':'), ensure_ascii=False, allow_nan=False)
 
+        # P3-R2-01: Python evidence loader and Go Witness MUST agree on 4300-digit int bound across Py 3.9/3.13.
+        from veronica.gate_evidence_verifiers import MAX_JSON_INT_STR_DIGITS, load_gate_evidence_file
+        with tempfile.TemporaryDirectory() as td:
+            p_ok = Path(td) / 'int_ok.json'
+            p_ok.write_text('{"n":' + ('9' * MAX_JSON_INT_STR_DIGITS) + '}', encoding='utf-8')
+            loaded_ok = load_gate_evidence_file(p_ok)
+            self.assertEqual(len(str(loaded_ok['n'])), MAX_JSON_INT_STR_DIGITS)
+
+            p_bad = Path(td) / 'int_bad.json'
+            p_bad.write_text('{"n":' + ('9' * (MAX_JSON_INT_STR_DIGITS + 1)) + '}', encoding='utf-8')
+            with self.assertRaises(ValueError):
+                load_gate_evidence_file(p_bad)
+
         # Also execute Go's TestCanonicalJSONConformanceVectors directly to confirm live parity.
         go_cmd = _resolve_go_command()
         if not go_cmd:

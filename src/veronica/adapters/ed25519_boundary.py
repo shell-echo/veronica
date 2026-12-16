@@ -226,6 +226,10 @@ class Ed25519SignatureAdapter:
         self._lock = threading.Lock()
         self._seen_nonces: Dict[str, int] = {}
 
+    def verify_startup(self) -> None:
+        if self._nonce_store is not None and hasattr(self._nonce_store, 'verify_startup'):
+            self._nonce_store.verify_startup()
+
     def close(self) -> None:
         if self._nonce_store is not None:
             self._nonce_store.close()

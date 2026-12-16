@@ -68,6 +68,7 @@ from veronica.adapters.postgres_store_boundary import (
     PostgresNonceStore,
     PostgresPlatformStateStore,
     _validate_postgres_dsn,
+    check_postgres_durable_nonce_table,
     ping_postgres_dsn,
 )
 from veronica.adapters.signature_boundary import InMemoryNonceStore
@@ -289,10 +290,100 @@ class MultiTenantPlatformRuntime:
                 raise ValueError('multitenant-invalid-max-cached-agent-runners')
             self._max_cached_agent_runners = max_cached_agent_runners
         self._closed = False
+        self._inflight_ops = 0
+        self._op_thread_local = threading.local()
         self._agent_runners: OrderedDict[str, GovernedAgentLlmRunner] = OrderedDict()
         self._agent_runner_inflight: Dict[GovernedAgentLlmRunner, int] = {}
         self._agent_runners_deferred_close: set[GovernedAgentLlmRunner] = set()
         self._discover_existing()
+
+    def _collect_resources_for_close_locked(self) -> Tuple[
+        list[FirstLoopPlatformRuntime],
+        list[GovernedModuleHost],
+        list[GovernedAgentLlmRunner],
+        Optional[PlatformStateStorePort],
+    ]:
+        runtimes = list(self._runtimes.values())
+        self._runtimes.clear()
+        hosts = list(self._module_hosts.values())
+        self._module_hosts.clear()
+        self._module_clocks.clear()
+        self._mod_synced_versions.clear()
+        self._module_op_locks.clear()
+        runners = []
+        for r in list(self._agent_runners.values()):
+            if self._agent_runner_inflight.get(r, 0) > 0:
+                self._agent_runners_deferred_close.add(r)
+            else:
+                runners.append(r)
+        self._agent_runners.clear()
+        self._wo_synced_versions.clear()
+        shared_store = self._platform_state_store if self._owns_platform_state_store else None
+        if shared_store is not None:
+            self._owns_platform_state_store = False
+        return runtimes, hosts, runners, shared_store
+
+    @staticmethod
+    def _finalize_closed_resources(
+        runtimes: list[FirstLoopPlatformRuntime],
+        hosts: list[GovernedModuleHost],
+        runners: list[GovernedAgentLlmRunner],
+        shared_store: Optional[PlatformStateStorePort],
+    ) -> None:
+        first_err: Optional[BaseException] = None
+        for rt in runtimes:
+            try:
+                rt.close()
+            except BaseException as exc:
+                if first_err is None:
+                    first_err = exc
+        for host in hosts:
+            try:
+                host.close()
+            except BaseException as exc:
+                if first_err is None:
+                    first_err = exc
+        for runner in runners:
+            try:
+                runner.close()
+            except BaseException as exc:
+                if first_err is None:
+                    first_err = exc
+        if shared_store is not None:
+            try:
+                shared_store.close()
+            except BaseException as exc:
+                if first_err is None:
+                    first_err = exc
+        if first_err is not None:
+            raise first_err
+
+    @contextlib.contextmanager
+    def _lease_operation(self):
+        depth = int(getattr(self._op_thread_local, 'lease_depth', 0))
+        if depth == 0:
+            with self._registry_lock:
+                if self._closed:
+                    raise RuntimeError('multitenant-runtime-closed')
+                self._inflight_ops += 1
+        self._op_thread_local.lease_depth = depth + 1
+        try:
+            yield
+        finally:
+            self._op_thread_local.lease_depth = depth
+            if depth == 0:
+                to_close: Optional[Tuple[
+                    list[FirstLoopPlatformRuntime],
+                    list[GovernedModuleHost],
+                    list[GovernedAgentLlmRunner],
+                    Optional[PlatformStateStorePort],
+                ]] = None
+                with self._registry_lock:
+                    self._inflight_ops = max(0, self._inflight_ops - 1)
+                    if self._closed and self._inflight_ops == 0:
+                        to_close = self._collect_resources_for_close_locked()
+                if to_close is not None:
+                    self._finalize_closed_resources(*to_close)
 
     def _wo_shared_lock(self, tenant_id: str, work_order_id: str) -> contextlib.AbstractContextManager:
         if self._platform_state_store is not None:
@@ -537,7 +628,7 @@ class MultiTenantPlatformRuntime:
 
         key = (t_tenant, wo_id)
         with self._registry_lock:
-            if self._closed:
+            if self._closed and int(getattr(self._op_thread_local, 'lease_depth', 0)) == 0:
                 raise RuntimeError('multitenant-runtime-closed')
             existing_principal = self._owners.get(key)
             if existing_principal is not None:
@@ -638,6 +729,19 @@ class MultiTenantPlatformRuntime:
             pg_ok, pg_status = ping_postgres_dsn(self._agent_postgres_dsn, timeout=postgres_timeout)
             checks['postgres'] = pg_status
             ready = ready and pg_ok
+            durable_nonces = os.environ.get('VERONICA_POSTGRES_NONCE_UNLOGGED', '').strip().lower() not in (
+                '1',
+                'true',
+                'yes',
+            )
+            if pg_ok and durable_nonces:
+                nonce_ok, nonce_status = check_postgres_durable_nonce_table(
+                    self._agent_postgres_dsn,
+                    timeout=postgres_timeout,
+                )
+                if not nonce_ok:
+                    checks['nonce_store'] = nonce_status
+                    ready = False
         else:
             backend = 'sqlite'
             sqlite_ok = False
@@ -716,14 +820,15 @@ class MultiTenantPlatformRuntime:
         t_tenant = _validate_identifier(target_tenant_id, 'tenant_id')
         if c_tenant != t_tenant:
             raise PermissionError('cross-tenant-access-denied')
-        with self._registry_lock:
-            owned_set = {
-                wo_id
-                for (t_id, wo_id), p_id in self._owners.items()
-                if t_id == t_tenant and p_id == c_principal
-            }
-        if self._platform_state_store is not None:
-            owned_set.update(self._platform_state_store.list_work_orders(t_tenant, c_principal))
+        with self._lease_operation():
+            with self._registry_lock:
+                owned_set = {
+                    wo_id
+                    for (t_id, wo_id), p_id in self._owners.items()
+                    if t_id == t_tenant and p_id == c_principal
+                }
+            if self._platform_state_store is not None:
+                owned_set.update(self._platform_state_store.list_work_orders(t_tenant, c_principal))
         owned = sorted(owned_set)
         return {
             'tenant_id': t_tenant,
@@ -741,7 +846,7 @@ class MultiTenantPlatformRuntime:
         self._authorize(caller_tenant_id, caller_principal_id, target_tenant_id, 'workorder:write')
         t_tenant = _validate_identifier(target_tenant_id, 'tenant_id')
         wo_id = _validate_identifier(work_order_id, 'work_order_id')
-        with self._wo_shared_lock(t_tenant, wo_id):
+        with self._lease_operation(), self._wo_shared_lock(t_tenant, wo_id):
             had_remote = self._sync_work_order_from_shared(t_tenant, wo_id)
             rt = self._get_or_create_runtime(
                 caller_tenant_id, caller_principal_id, t_tenant, wo_id, create=True,
@@ -780,7 +885,7 @@ class MultiTenantPlatformRuntime:
         self._authorize(caller_tenant_id, caller_principal_id, target_tenant_id, 'workorder:write')
         t_tenant = _validate_identifier(target_tenant_id, 'tenant_id')
         wo_id = _validate_identifier(work_order_id, 'work_order_id')
-        with self._wo_shared_lock(t_tenant, wo_id):
+        with self._lease_operation(), self._wo_shared_lock(t_tenant, wo_id):
             had_remote = self._sync_work_order_from_shared(t_tenant, wo_id)
             rt = self._get_or_create_runtime(
                 caller_tenant_id,
@@ -826,7 +931,7 @@ class MultiTenantPlatformRuntime:
         self._authorize(caller_tenant_id, caller_principal_id, target_tenant_id, 'workorder:read')
         t_tenant = _validate_identifier(target_tenant_id, 'tenant_id')
         wo_id = _validate_identifier(work_order_id, 'work_order_id')
-        with self._wo_shared_lock(t_tenant, wo_id):
+        with self._lease_operation(), self._wo_shared_lock(t_tenant, wo_id):
             self._sync_work_order_from_shared(t_tenant, wo_id)
             rt = self._get_or_create_runtime(
                 caller_tenant_id, caller_principal_id, t_tenant, wo_id, create=False,
@@ -849,7 +954,7 @@ class MultiTenantPlatformRuntime:
         self._authorize(caller_tenant_id, caller_principal_id, target_tenant_id, 'workorder:audit')
         t_tenant = _validate_identifier(target_tenant_id, 'tenant_id')
         wo_id = _validate_identifier(work_order_id, 'work_order_id')
-        with self._wo_shared_lock(t_tenant, wo_id):
+        with self._lease_operation(), self._wo_shared_lock(t_tenant, wo_id):
             self._sync_work_order_from_shared(t_tenant, wo_id)
             rt = self._get_or_create_runtime(
                 caller_tenant_id, caller_principal_id, t_tenant, wo_id, create=False,
@@ -898,7 +1003,7 @@ class MultiTenantPlatformRuntime:
         if c_tenant != t_tenant:
             raise PermissionError('cross-tenant-access-denied')
         with self._registry_lock:
-            if self._closed:
+            if self._closed and int(getattr(self._op_thread_local, 'lease_depth', 0)) == 0:
                 raise RuntimeError('multitenant-runtime-closed')
             host = self._module_hosts.get(t_tenant)
             op_lock = self._module_op_locks.get(t_tenant)
@@ -964,16 +1069,17 @@ class MultiTenantPlatformRuntime:
         mod_name = _validate_identifier(module_dir_name, 'module_id')
         t_tenant = _validate_identifier(target_tenant_id, 'tenant_id')
         self._ensure_module_exists(mod_name)
-        with self._get_module_op_lock(t_tenant), self._mod_shared_lock(t_tenant):
-            had_remote = self._sync_modules_from_shared(t_tenant)
-            host, _ = self._get_or_create_module_host(caller_tenant_id, caller_principal_id, t_tenant)
-            now = self._module_now(t_tenant, advance=True)
-            res = host.admit_and_activate(mod_name, now=now)
-            try:
-                self._push_modules_to_shared(t_tenant, host)
-            except BaseException:
-                self._invalidate_local_module_cache(t_tenant, remove_unpushed=not had_remote)
-                raise
+        with self._lease_operation():
+            with self._get_module_op_lock(t_tenant), self._mod_shared_lock(t_tenant):
+                had_remote = self._sync_modules_from_shared(t_tenant)
+                host, _ = self._get_or_create_module_host(caller_tenant_id, caller_principal_id, t_tenant)
+                now = self._module_now(t_tenant, advance=True)
+                res = host.admit_and_activate(mod_name, now=now)
+                try:
+                    self._push_modules_to_shared(t_tenant, host)
+                except BaseException:
+                    self._invalidate_local_module_cache(t_tenant, remove_unpushed=not had_remote)
+                    raise
         return {
             'tenant_id': t_tenant,
             'principal_id': caller_principal_id,
@@ -993,11 +1099,12 @@ class MultiTenantPlatformRuntime:
         mod_name = _validate_identifier(module_dir_name, 'module_id')
         t_tenant = _validate_identifier(target_tenant_id, 'tenant_id')
         self._ensure_module_exists(mod_name)
-        with self._get_module_op_lock(t_tenant), self._mod_shared_lock(t_tenant):
-            self._sync_modules_from_shared(t_tenant)
-            host, _ = self._get_or_create_module_host(caller_tenant_id, caller_principal_id, t_tenant)
-            now = self._module_now(t_tenant, advance=False)
-            res = host.invoke_module(mod_name, payload, now=now)
+        with self._lease_operation():
+            with self._get_module_op_lock(t_tenant), self._mod_shared_lock(t_tenant):
+                self._sync_modules_from_shared(t_tenant)
+                host, _ = self._get_or_create_module_host(caller_tenant_id, caller_principal_id, t_tenant)
+                now = self._module_now(t_tenant, advance=False)
+                res = host.invoke_module(mod_name, payload, now=now)
         return {
             'tenant_id': t_tenant,
             'principal_id': caller_principal_id,
@@ -1016,16 +1123,17 @@ class MultiTenantPlatformRuntime:
         mod_name = _validate_identifier(module_dir_name, 'module_id')
         t_tenant = _validate_identifier(target_tenant_id, 'tenant_id')
         self._ensure_module_exists(mod_name)
-        with self._get_module_op_lock(t_tenant), self._mod_shared_lock(t_tenant):
-            had_remote = self._sync_modules_from_shared(t_tenant)
-            host, _ = self._get_or_create_module_host(caller_tenant_id, caller_principal_id, t_tenant)
-            now = self._module_now(t_tenant, advance=True)
-            res = host.deprecate_module(mod_name, now=now)
-            try:
-                self._push_modules_to_shared(t_tenant, host)
-            except BaseException:
-                self._invalidate_local_module_cache(t_tenant, remove_unpushed=not had_remote)
-                raise
+        with self._lease_operation():
+            with self._get_module_op_lock(t_tenant), self._mod_shared_lock(t_tenant):
+                had_remote = self._sync_modules_from_shared(t_tenant)
+                host, _ = self._get_or_create_module_host(caller_tenant_id, caller_principal_id, t_tenant)
+                now = self._module_now(t_tenant, advance=True)
+                res = host.deprecate_module(mod_name, now=now)
+                try:
+                    self._push_modules_to_shared(t_tenant, host)
+                except BaseException:
+                    self._invalidate_local_module_cache(t_tenant, remove_unpushed=not had_remote)
+                    raise
         return {
             'tenant_id': t_tenant,
             'principal_id': caller_principal_id,
@@ -1044,16 +1152,17 @@ class MultiTenantPlatformRuntime:
         mod_name = _validate_identifier(module_dir_name, 'module_id')
         t_tenant = _validate_identifier(target_tenant_id, 'tenant_id')
         self._ensure_module_exists(mod_name)
-        with self._get_module_op_lock(t_tenant), self._mod_shared_lock(t_tenant):
-            had_remote = self._sync_modules_from_shared(t_tenant)
-            host, _ = self._get_or_create_module_host(caller_tenant_id, caller_principal_id, t_tenant)
-            now = self._module_now(t_tenant, advance=True)
-            res = host.revoke_module(mod_name, now=now)
-            try:
-                self._push_modules_to_shared(t_tenant, host)
-            except BaseException:
-                self._invalidate_local_module_cache(t_tenant, remove_unpushed=not had_remote)
-                raise
+        with self._lease_operation():
+            with self._get_module_op_lock(t_tenant), self._mod_shared_lock(t_tenant):
+                had_remote = self._sync_modules_from_shared(t_tenant)
+                host, _ = self._get_or_create_module_host(caller_tenant_id, caller_principal_id, t_tenant)
+                now = self._module_now(t_tenant, advance=True)
+                res = host.revoke_module(mod_name, now=now)
+                try:
+                    self._push_modules_to_shared(t_tenant, host)
+                except BaseException:
+                    self._invalidate_local_module_cache(t_tenant, remove_unpushed=not had_remote)
+                    raise
         return {
             'tenant_id': t_tenant,
             'principal_id': caller_principal_id,
@@ -1069,11 +1178,12 @@ class MultiTenantPlatformRuntime:
     ) -> dict:
         self._authorize(caller_tenant_id, caller_principal_id, target_tenant_id, 'module:read')
         t_tenant = _validate_identifier(target_tenant_id, 'tenant_id')
-        with self._get_module_op_lock(t_tenant), self._mod_shared_lock(t_tenant):
-            self._sync_modules_from_shared(t_tenant)
-            host, _ = self._get_or_create_module_host(caller_tenant_id, caller_principal_id, t_tenant)
-            now = self._module_now(t_tenant, advance=False)
-            mods = host.list_modules(now=now)
+        with self._lease_operation():
+            with self._get_module_op_lock(t_tenant), self._mod_shared_lock(t_tenant):
+                self._sync_modules_from_shared(t_tenant)
+                host, _ = self._get_or_create_module_host(caller_tenant_id, caller_principal_id, t_tenant)
+                now = self._module_now(t_tenant, advance=False)
+                mods = host.list_modules(now=now)
         return {
             'tenant_id': t_tenant,
             'principal_id': caller_principal_id,
@@ -1089,23 +1199,24 @@ class MultiTenantPlatformRuntime:
     ) -> dict:
         self._authorize(caller_tenant_id, caller_principal_id, target_tenant_id, 'module:audit')
         t_tenant = _validate_identifier(target_tenant_id, 'tenant_id')
-        with self._get_module_op_lock(t_tenant), self._mod_shared_lock(t_tenant):
-            self._sync_modules_from_shared(t_tenant)
-            host, _ = self._get_or_create_module_host(caller_tenant_id, caller_principal_id, t_tenant)
-            db_path = host.db_path
-            if db_path.is_symlink() or not db_path.is_file():
-                raise WorkOrderMetadataCorruptedError('module-audit-bp02-store-invalid')
-            ptr_path = host._pointer_path
-            if ptr_path.is_symlink():
-                raise WorkOrderMetadataCorruptedError('module-audit-pointers-invalid')
+        with self._lease_operation():
+            with self._get_module_op_lock(t_tenant), self._mod_shared_lock(t_tenant):
+                self._sync_modules_from_shared(t_tenant)
+                host, _ = self._get_or_create_module_host(caller_tenant_id, caller_principal_id, t_tenant)
+                db_path = host.db_path
+                if db_path.is_symlink() or not db_path.is_file():
+                    raise WorkOrderMetadataCorruptedError('module-audit-bp02-store-invalid')
+                ptr_path = host._pointer_path
+                if ptr_path.is_symlink():
+                    raise WorkOrderMetadataCorruptedError('module-audit-pointers-invalid')
 
-            now = self._module_now(t_tenant, advance=False)
-            mods = host.list_modules(now=now)
-            bp02_store_sha256 = 'sha256:' + hashlib.sha256(db_path.read_bytes()).hexdigest()
-            if ptr_path.is_file():
-                pointer_index_sha256: Optional[str] = 'sha256:' + hashlib.sha256(ptr_path.read_bytes()).hexdigest()
-            else:
-                pointer_index_sha256 = None
+                now = self._module_now(t_tenant, advance=False)
+                mods = host.list_modules(now=now)
+                bp02_store_sha256 = 'sha256:' + hashlib.sha256(db_path.read_bytes()).hexdigest()
+                if ptr_path.is_file():
+                    pointer_index_sha256: Optional[str] = 'sha256:' + hashlib.sha256(ptr_path.read_bytes()).hexdigest()
+                else:
+                    pointer_index_sha256 = None
 
         body = {
             'format': MODULE_AUDIT_SNAPSHOT_FORMAT,
@@ -1137,7 +1248,7 @@ class MultiTenantPlatformRuntime:
             raise PermissionError('cross-tenant-access-denied')
         evicted: list[GovernedAgentLlmRunner] = []
         with self._registry_lock:
-            if self._closed:
+            if self._closed and int(getattr(self._op_thread_local, 'lease_depth', 0)) == 0:
                 raise RuntimeError('multitenant-runtime-closed')
             runner = self._agent_runners.get(t_tenant)
             if runner is not None:
@@ -1193,39 +1304,40 @@ class MultiTenantPlatformRuntime:
         caller_principal_id: str,
         target_tenant_id: str,
     ):
-        runner = self._acquire_agent_runner(
-            caller_tenant_id,
-            caller_principal_id,
-            target_tenant_id,
-            lease=True,
-        )
-        try:
-            yield runner
-        finally:
-            to_close: list[GovernedAgentLlmRunner] = []
-            with self._registry_lock:
-                rem = self._agent_runner_inflight.get(runner, 0) - 1
-                if rem <= 0:
-                    self._agent_runner_inflight.pop(runner, None)
-                    if runner in self._agent_runners_deferred_close:
-                        self._agent_runners_deferred_close.discard(runner)
-                        to_close.append(runner)
-                else:
-                    self._agent_runner_inflight[runner] = rem
-                if len(self._agent_runners) > self._max_cached_agent_runners:
-                    for cand_tid in list(self._agent_runners.keys()):
-                        if len(self._agent_runners) <= self._max_cached_agent_runners:
-                            break
-                        cand = self._agent_runners[cand_tid]
-                        if self._agent_runner_inflight.get(cand, 0) == 0:
-                            self._agent_runners.pop(cand_tid, None)
-                            self._agent_runner_inflight.pop(cand, None)
-                            to_close.append(cand)
-            for old_runner in to_close:
-                try:
-                    old_runner.close()
-                except Exception:
-                    pass
+        with self._lease_operation():
+            runner = self._acquire_agent_runner(
+                caller_tenant_id,
+                caller_principal_id,
+                target_tenant_id,
+                lease=True,
+            )
+            try:
+                yield runner
+            finally:
+                to_close: list[GovernedAgentLlmRunner] = []
+                with self._registry_lock:
+                    rem = self._agent_runner_inflight.get(runner, 0) - 1
+                    if rem <= 0:
+                        self._agent_runner_inflight.pop(runner, None)
+                        if runner in self._agent_runners_deferred_close:
+                            self._agent_runners_deferred_close.discard(runner)
+                            to_close.append(runner)
+                    else:
+                        self._agent_runner_inflight[runner] = rem
+                    if len(self._agent_runners) > self._max_cached_agent_runners:
+                        for cand_tid in list(self._agent_runners.keys()):
+                            if len(self._agent_runners) <= self._max_cached_agent_runners:
+                                break
+                            cand = self._agent_runners[cand_tid]
+                            if self._agent_runner_inflight.get(cand, 0) == 0:
+                                self._agent_runners.pop(cand_tid, None)
+                                self._agent_runner_inflight.pop(cand, None)
+                                to_close.append(cand)
+                for old_runner in to_close:
+                    try:
+                        old_runner.close()
+                    except Exception:
+                        pass
 
     def issue_agent_grant(
         self,
@@ -1639,34 +1751,30 @@ class MultiTenantPlatformRuntime:
             }
 
     def close(self) -> None:
+        to_close: Optional[Tuple[
+            list[FirstLoopPlatformRuntime],
+            list[GovernedModuleHost],
+            list[GovernedAgentLlmRunner],
+            Optional[PlatformStateStorePort],
+        ]] = None
+        idle_runners: list[GovernedAgentLlmRunner] = []
         with self._registry_lock:
             self._closed = True
-            runtimes = list(self._runtimes.values())
-            self._runtimes.clear()
-            hosts = list(self._module_hosts.values())
-            self._module_hosts.clear()
-            self._module_clocks.clear()
-            self._module_op_locks.clear()
-            runners = []
-            for r in list(self._agent_runners.values()):
-                if self._agent_runner_inflight.get(r, 0) > 0:
-                    self._agent_runners_deferred_close.add(r)
-                else:
-                    runners.append(r)
-            self._agent_runners.clear()
-            self._wo_synced_versions.clear()
-            self._mod_synced_versions.clear()
-            shared_store = self._platform_state_store if self._owns_platform_state_store else None
-            if shared_store is not None:
-                self._owns_platform_state_store = False
-        for rt in runtimes:
-            rt.close()
-        for host in hosts:
-            host.close()
-        for runner in runners:
-            runner.close()
-        if shared_store is not None:
-            shared_store.close()
+            if self._inflight_ops == 0:
+                to_close = self._collect_resources_for_close_locked()
+            else:
+                # Evict all cached runners on close: close idle runners now and defer active
+                # runners so concurrent leases neither double-close nor observe closed cache hits.
+                for r in list(self._agent_runners.values()):
+                    if self._agent_runner_inflight.get(r, 0) > 0:
+                        self._agent_runners_deferred_close.add(r)
+                    else:
+                        idle_runners.append(r)
+                self._agent_runners.clear()
+        if idle_runners:
+            self._finalize_closed_resources([], [], idle_runners, None)
+        if to_close is not None:
+            self._finalize_closed_resources(*to_close)
 
 
 def verify_module_audit_snapshot(snapshot: dict) -> dict:
@@ -2693,15 +2801,22 @@ def serve_multitenant_http(
             or os.environ.get(POSTGRES_DSN_ENV_VAR, '').strip()
         )
         http_nonce_store = PostgresNonceStore(pg_dsn) if pg_dsn else InMemoryNonceStore(max_entries=100_000)
+        if isinstance(http_nonce_store, PostgresNonceStore):
+            try:
+                http_nonce_store.verify_startup()
+            except BaseException:
+                http_nonce_store.close()
+                raise
         hmac_verifier = InterserviceAuthVerifier(
             resolved_secret,
             previous_secret=resolved_prev,
             nonce_store=http_nonce_store,
         )
-    rbac_policy = load_rbac_policy_file(rbac_policy_file) if rbac_policy_file is not None else None
-    runtime = MultiTenantPlatformRuntime(data_dir, rbac_policy=rbac_policy)
+    runtime: Optional[MultiTenantPlatformRuntime] = None
     server = None
     try:
+        rbac_policy = load_rbac_policy_file(rbac_policy_file) if rbac_policy_file is not None else None
+        runtime = MultiTenantPlatformRuntime(data_dir, rbac_policy=rbac_policy)
         server = _VeronicaThreadingHTTPServer(
             (host, port),
             _make_multitenant_handler(runtime, hmac_verifier=hmac_verifier),
@@ -2720,7 +2835,8 @@ def serve_multitenant_http(
         if server is not None:
             server.server_close()
         try:
-            runtime.close()
+            if runtime is not None:
+                runtime.close()
         finally:
             if hmac_verifier is not None:
                 hmac_verifier.close()

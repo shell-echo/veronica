@@ -1933,6 +1933,117 @@ class TestGovernedAgentLlmRunner(unittest.TestCase):
             finally:
                 runner2.close()
 
+    def test_p1_r2_01_legacy_sqlite_migration_keeps_unverified_tombstones_pending_until_checkpoint(self) -> None:
+        """Regression for P1-R2-01: upgrading legacy DB without verification column must NOT mark old tombstones verified."""
+        from veronica.adapters.store_boundary import AGENT_SESSION_STORE_FILENAME, compute_session_tombstone_digest
+
+        with tempfile.TemporaryDirectory() as td:
+            agent_dir = Path(td) / 'legacy_agent'
+            agent_dir.mkdir(parents=True, exist_ok=True)
+            session_db_path = agent_dir / AGENT_SESSION_STORE_FILENAME
+            marker = b'LEGACY_SECRET_MARKER_MUST_NOT_CLAIM_ERASED'
+
+            legacy_conn = sqlite3.connect(str(session_db_path), isolation_level=None, check_same_thread=False)
+            legacy_conn.execute('PRAGMA journal_mode=WAL')
+            legacy_conn.execute('PRAGMA secure_delete=ON')
+            legacy_conn.execute(
+                """
+                CREATE TABLE agent_sessions (
+                    session_id TEXT PRIMARY KEY,
+                    tenant_id TEXT NOT NULL,
+                    principal_id TEXT NOT NULL,
+                    grant_id TEXT NOT NULL,
+                    state TEXT NOT NULL,
+                    system_prompt TEXT NOT NULL,
+                    erased_message_count INTEGER NOT NULL DEFAULT 0,
+                    deleted_by_principal_id TEXT NOT NULL DEFAULT '',
+                    deleted_reason TEXT NOT NULL DEFAULT '',
+                    tombstone_digest TEXT NOT NULL DEFAULT ''
+                )
+                """
+            )
+            legacy_conn.execute(
+                """
+                CREATE TABLE agent_session_messages (
+                    seq INTEGER PRIMARY KEY AUTOINCREMENT,
+                    session_id TEXT NOT NULL,
+                    role TEXT NOT NULL,
+                    content TEXT NOT NULL,
+                    tool_call_id TEXT NOT NULL DEFAULT '',
+                    tool_calls_json TEXT NOT NULL DEFAULT '[]'
+                )
+                """
+            )
+            tombstone = compute_session_tombstone_digest(
+                tenant_id='tenant-leg',
+                session_id='sess-legacy-del',
+                owner_principal_id='p-leg',
+                grant_id='g-leg',
+                erased_message_count=0,
+                deleted_by_principal_id='p-leg',
+                deleted_reason='legacy-delete',
+            )
+            # Simulate an uncheckpointed legacy DB: active prompt checkpointed into main DB,
+            # old reader holds WAL snapshot, then legacy logical tombstone written in WAL only.
+            legacy_conn.execute(
+                "INSERT INTO agent_sessions VALUES ('sess-legacy-del', 'tenant-leg', 'p-leg', 'g-leg', 'active', ?, 0, '', '', '')",
+                (marker.decode('ascii'),),
+            )
+            legacy_conn.execute('PRAGMA wal_checkpoint(TRUNCATE)')
+            holder = sqlite3.connect(str(session_db_path), isolation_level=None, check_same_thread=False)
+            try:
+                holder.execute('BEGIN')
+                holder.execute('SELECT COUNT(*) FROM agent_sessions').fetchone()
+                legacy_conn.execute(
+                    "UPDATE agent_sessions SET state='deleted', system_prompt='', deleted_by_principal_id='p-leg', deleted_reason='legacy-delete', tombstone_digest=? WHERE session_id='sess-legacy-del'",
+                    (tombstone,),
+                )
+                legacy_conn.close()
+
+                # Upgrade with concurrent SqliteAgentStoreBundle openings while reader still holds WAL.
+                stores = [SqliteAgentStoreBundle(agent_dir) for _ in range(4)]
+                try:
+                    for st in stores:
+                        view = st.get_session('sess-legacy-del')
+                        self.assertIsNotNone(view)
+                        self.assertEqual(view['state'], 'deleted')
+                        self.assertEqual(view['erasure_guarantee'], 'sqlite-logical-delete-checkpoint-pending')
+                    self.assertIn(marker, session_db_path.read_bytes())
+
+                    # Retrying delete_session while reader blocks checkpoint must fail closed.
+                    stores[0]._session_db.execute('PRAGMA busy_timeout = 50')
+                    with self.assertRaisesRegex(RuntimeError, 'agent-store-wal-checkpoint-incomplete'):
+                        stores[0].delete_session(
+                            session_id='sess-legacy-del',
+                            caller_tenant_id='tenant-leg',
+                            caller_principal_id='p-leg',
+                            reason='legacy-delete',
+                        )
+                finally:
+                    for st in stores:
+                        st.close()
+            finally:
+                holder.close()
+
+            # Once old reader releases, retrying delete_session completes checkpoint and promotes guarantee.
+            final_store = SqliteAgentStoreBundle(agent_dir)
+            try:
+                res = final_store.delete_session(
+                    session_id='sess-legacy-del',
+                    caller_tenant_id='tenant-leg',
+                    caller_principal_id='p-leg',
+                    reason='legacy-delete',
+                )
+                self.assertEqual(res['erasure_guarantee'], 'sqlite-secure-delete-and-wal-checkpoint')
+                view_done = final_store.get_session('sess-legacy-del')
+                self.assertEqual(view_done['erasure_guarantee'], 'sqlite-secure-delete-and-wal-checkpoint')
+                self.assertNotIn(marker, session_db_path.read_bytes())
+                wal_path = Path(str(session_db_path) + '-wal')
+                if wal_path.exists():
+                    self.assertNotIn(marker, wal_path.read_bytes())
+            finally:
+                final_store.close()
+
 
 if __name__ == '__main__':
     unittest.main()

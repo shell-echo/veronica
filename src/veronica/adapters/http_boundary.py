@@ -676,6 +676,12 @@ class MultiTenantAsgiAdapter:
                 event = await receive()
                 ev_type = event.get('type')
                 if ev_type == 'lifespan.startup':
+                    if self._signature_verifier is not None and hasattr(self._signature_verifier, 'verify_startup'):
+                        try:
+                            await asyncio.to_thread(self._signature_verifier.verify_startup)
+                        except Exception as exc:
+                            await send({'type': 'lifespan.startup.failed', 'message': str(exc)})
+                            return
                     await send({'type': 'lifespan.startup.complete'})
                 elif ev_type == 'lifespan.shutdown':
                     shutdown_err: Optional[Exception] = None
@@ -753,41 +759,56 @@ def serve_multitenant_asgi(
     nonce_store: Optional[NonceStorePort] = PostgresNonceStore(pg_dsn) if pg_dsn else None
 
     verifier: Optional[SignatureVerifierPort] = None
-    if ed25519_pubkeys_file is not None:
-        pubkeys = load_ed25519_public_keys_file(ed25519_pubkeys_file)
-        verifier = Ed25519SignatureAdapter(pubkeys, nonce_store=nonce_store)
-    elif require_hmac:
-        secret = os.environ.get(SECRET_ENV_VAR, '')
-        if not secret:
-            if nonce_store is not None:
-                nonce_store.close()
-            raise ValueError(f'asgi-hmac-secret-env-missing:{SECRET_ENV_VAR}')
-        prev_secret = os.environ.get(PREVIOUS_SECRET_ENV_VAR) or None
-        hmac_nonce_store = nonce_store if nonce_store is not None else InMemoryNonceStore(max_entries=100_000)
-        verifier = HmacSignatureAdapter(
-            InterserviceAuthVerifier(secret, previous_secret=prev_secret, nonce_store=hmac_nonce_store)
-        )
-    elif nonce_store is not None:
-        nonce_store.close()
-
-    rbac_policy = load_rbac_policy_file(rbac_policy_file) if rbac_policy_file is not None else None
-    runtime = MultiTenantPlatformRuntime(data_dir, modules_root=modules_root, rbac_policy=rbac_policy)
-    app = MultiTenantAsgiAdapter(runtime, signature_verifier=verifier, max_body_bytes=max_body_bytes)
-    config = uvicorn.Config(app, host=host, port=port, lifespan='on', log_level='warning')
-    server = uvicorn.Server(config)
-    server.install_signal_handlers = lambda: None
-
-    def _request_shutdown(_signum, _frame):
-        server.should_exit = True
-
-    prev_term = signal.signal(signal.SIGTERM, _request_shutdown)
-    prev_int = signal.signal(signal.SIGINT, _request_shutdown)
     try:
+        if ed25519_pubkeys_file is not None:
+            pubkeys = load_ed25519_public_keys_file(ed25519_pubkeys_file)
+            if isinstance(nonce_store, PostgresNonceStore):
+                nonce_store.verify_startup()
+            verifier = Ed25519SignatureAdapter(pubkeys, nonce_store=nonce_store)
+        elif require_hmac:
+            secret = os.environ.get(SECRET_ENV_VAR, '')
+            if not secret:
+                raise ValueError(f'asgi-hmac-secret-env-missing:{SECRET_ENV_VAR}')
+            prev_secret = os.environ.get(PREVIOUS_SECRET_ENV_VAR) or None
+            if isinstance(nonce_store, PostgresNonceStore):
+                nonce_store.verify_startup()
+            hmac_nonce_store = nonce_store if nonce_store is not None else InMemoryNonceStore(max_entries=100_000)
+            verifier = HmacSignatureAdapter(
+                InterserviceAuthVerifier(secret, previous_secret=prev_secret, nonce_store=hmac_nonce_store)
+            )
+        elif nonce_store is not None:
+            nonce_store.close()
+    except BaseException:
+        if nonce_store is not None:
+            nonce_store.close()
+        raise
+
+    runtime: Optional[MultiTenantPlatformRuntime] = None
+    prev_term = None
+    prev_int = None
+    signal_installed = False
+    try:
+        rbac_policy = load_rbac_policy_file(rbac_policy_file) if rbac_policy_file is not None else None
+        runtime = MultiTenantPlatformRuntime(data_dir, modules_root=modules_root, rbac_policy=rbac_policy)
+        app = MultiTenantAsgiAdapter(runtime, signature_verifier=verifier, max_body_bytes=max_body_bytes)
+        config = uvicorn.Config(app, host=host, port=port, lifespan='on', log_level='warning')
+        server = uvicorn.Server(config)
+        server.install_signal_handlers = lambda: None
+
+        def _request_shutdown(_signum, _frame):
+            server.should_exit = True
+
+        prev_term = signal.signal(signal.SIGTERM, _request_shutdown)
+        prev_int = signal.signal(signal.SIGINT, _request_shutdown)
+        signal_installed = True
         server.run()
     finally:
-        signal.signal(signal.SIGTERM, prev_term)
-        signal.signal(signal.SIGINT, prev_int)
-        runtime.close()
-        if verifier is not None and hasattr(verifier, 'close'):
-            verifier.close()
-        runtime.close()
+        if signal_installed:
+            signal.signal(signal.SIGTERM, prev_term)
+            signal.signal(signal.SIGINT, prev_int)
+        try:
+            if runtime is not None:
+                runtime.close()
+        finally:
+            if verifier is not None and hasattr(verifier, 'close'):
+                verifier.close()

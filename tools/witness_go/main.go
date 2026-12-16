@@ -66,6 +66,7 @@ const (
 	targetEnvScopeA2             = "option-a2-readonly-container-linux-arm64-amd64"
 	maxWitnessFileBytes          = 16 * 1024 * 1024
 	maxWitnessJSONDepth          = 64
+	maxWitnessJSONIntDigits      = 4300
 )
 
 var (
@@ -195,6 +196,10 @@ func canonicalizeJSONNumber(raw string) (string, error) {
 		return "", errors.New("witness-invalid-json-number")
 	}
 	if !strings.ContainsAny(raw, ".eE") {
+		digits := strings.TrimPrefix(raw, "-")
+		if len(digits) > maxWitnessJSONIntDigits {
+			return "", errors.New("witness-json-integer-digits-exceeded")
+		}
 		if raw == "-0" {
 			return "0", nil
 		}
@@ -422,7 +427,16 @@ func decodeStrictJSONValue(dec *json.Decoder, depth int) (any, error) {
 		default:
 			return nil, fmt.Errorf("witness-invalid-json:unexpected-delim:%v", t)
 		}
-	case string, bool, json.Number, nil:
+	case json.Number:
+		rawNum := t.String()
+		if !strings.ContainsAny(rawNum, ".eE") {
+			digits := strings.TrimPrefix(rawNum, "-")
+			if len(digits) > maxWitnessJSONIntDigits {
+				return nil, errors.New("witness-json-integer-digits-exceeded")
+			}
+		}
+		return t, nil
+	case string, bool, nil:
 		return t, nil
 	default:
 		return nil, fmt.Errorf("witness-invalid-json:unsupported-token:%T", t)

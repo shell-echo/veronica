@@ -345,8 +345,10 @@ class SqliteAgentStoreBundle:
             try:
                 cols = {str(r[1]) for r in self._session_db.execute('PRAGMA table_info(agent_sessions)').fetchall()}
                 if 'erasure_checkpoint_verified' not in cols:
+                    # Legacy deleted rows without a persisted checkpoint proof must enter pending
+                    # state until delete_session() retries and verifies WAL truncation completes.
                     self._session_db.execute(
-                        'ALTER TABLE agent_sessions ADD COLUMN erasure_checkpoint_verified INTEGER NOT NULL DEFAULT 1'
+                        'ALTER TABLE agent_sessions ADD COLUMN erasure_checkpoint_verified INTEGER NOT NULL DEFAULT 0'
                     )
                 self._session_db.execute('COMMIT')
             except sqlite3.OperationalError as exc:

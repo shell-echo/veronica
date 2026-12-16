@@ -118,6 +118,24 @@ func TestCanonicalJSONConformanceVectors(t *testing.T) {
 		{"unpaired_low_surrogate", []byte(`{"s":"\udc00"}`), "witness-invalid-unicode-surrogate"},
 		{"broken_surrogate_pair", []byte(`{"s":"\ud800\u0041"}`), "witness-invalid-unicode-surrogate"},
 		{"top_level_array", []byte(`[1,2,3]`), "witness-json-must-be-object"},
+		{"int_4301_digits_exceeded", []byte(`{"big_int":` + strings.Repeat("9", 4301) + `}`), "witness-json-integer-digits-exceeded"},
+	}
+	// Exact 4300-digit boundary MUST match Python 3.13 json.loads and be accepted cleanly.
+	exact4300File := filepath.Join(dir, "int_4300_ok.json")
+	exact4300Val := strings.Repeat("9", 4300)
+	if err := os.WriteFile(exact4300File, []byte(`{"big_int":`+exact4300Val+`}`), 0o600); err != nil {
+		t.Fatalf("write int_4300_ok failed: %v", err)
+	}
+	parsed4300, err := readJSONObjectNoSymlink(exact4300File)
+	if err != nil {
+		t.Fatalf("expected 4300-digit integer to parse, got %v", err)
+	}
+	var buf4300 bytes.Buffer
+	if err := writeCanonicalJSON(&buf4300, parsed4300); err != nil {
+		t.Fatalf("canonicalize 4300-digit integer failed: %v", err)
+	}
+	if buf4300.String() != `{"big_int":`+exact4300Val+`}` {
+		t.Fatalf("4300-digit canonical mismatch")
 	}
 	for _, tc := range negatives {
 		p := filepath.Join(dir, tc.name+".json")

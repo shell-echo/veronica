@@ -178,6 +178,65 @@ def ping_postgres_dsn(dsn: str, *, timeout: float = 3.0) -> Tuple[bool, str]:
     return bool(result[0]), str(result[1])
 
 
+def check_postgres_durable_nonce_table(dsn: str, *, timeout: float = 3.0) -> Tuple[bool, str]:
+    """Fail-closed check that any existing `veronica_replay_nonces` table is WAL-logged (not UNLOGGED)."""
+    cleaned = _validate_postgres_dsn(dsn)
+    if isinstance(timeout, bool) or not isinstance(timeout, (int, float)) or not math.isfinite(float(timeout)) or float(timeout) <= 0:
+        raise ValueError('postgres-invalid-timeout')
+    timeout_s = float(timeout)
+    try:
+        import asyncpg
+    except ImportError:
+        return False, 'postgres-asyncpg-dependency-missing'
+
+    result: list = [False, 'postgres-unreachable']
+
+    async def _probe() -> None:
+        conn = None
+        try:
+            conn = await asyncio.wait_for(asyncpg.connect(dsn=cleaned, timeout=timeout_s), timeout=timeout_s)
+            relp = await asyncio.wait_for(
+                conn.fetchval("SELECT relpersistence::text FROM pg_class WHERE oid = to_regclass('veronica_replay_nonces')"),
+                timeout=timeout_s,
+            )
+            if relp in ('u', b'u'):
+                result[0] = False
+                result[1] = 'nonce-store-existing-table-unlogged-migration-required'
+            else:
+                result[0] = True
+                result[1] = 'ok'
+        except Exception:
+            result[0] = False
+            result[1] = 'postgres-unreachable'
+        finally:
+            if conn is not None:
+                try:
+                    await asyncio.wait_for(conn.close(), timeout=min(timeout_s, 1.0))
+                except Exception:
+                    pass
+
+    def _runner() -> None:
+        loop = asyncio.new_event_loop()
+        try:
+            asyncio.set_event_loop(loop)
+            loop.run_until_complete(_probe())
+        except Exception:
+            result[0] = False
+            result[1] = 'postgres-unreachable'
+        finally:
+            try:
+                loop.close()
+            except Exception:
+                pass
+
+    t = threading.Thread(target=_runner, name='veronica-pg-nonce-check', daemon=True)
+    t.start()
+    t.join(timeout=timeout_s * 2.0 + 1.0)
+    if t.is_alive():
+        return False, 'postgres-unreachable'
+    return bool(result[0]), str(result[1])
+
+
 class PostgresAgentStoreBundle:
     """Option A3 `AgentStorePort` backed by PostgreSQL via lazy-imported Apache-2.0 `asyncpg`.
 
@@ -1790,6 +1849,7 @@ class PostgresNonceStore(_BaseAsyncpgRunner):
         sweep_interval: int = 256,
         durable: Optional[bool] = None,
         max_entries: int = 0,
+        verify_on_init: bool = False,
     ) -> None:
         super().__init__(dsn, 'veronica-pg-nonces', connect_timeout=connect_timeout)
         self._sweep_interval = max(1, int(sweep_interval))
@@ -1801,6 +1861,17 @@ class PostgresNonceStore(_BaseAsyncpgRunner):
             raise ValueError('nonce-store-invalid-max-entries')
         self._max_entries = max_entries
         self._ops = 0
+        if verify_on_init:
+            try:
+                self.verify_startup()
+            except BaseException:
+                self.close()
+                raise
+
+    def verify_startup(self) -> None:
+        """Eagerly initialize schema and verify table durability before accepting traffic."""
+        with self._op_guard:
+            self._ensure_connected()
 
     def __repr__(self) -> str:
         return f"PostgresNonceStore(dsn={self._redacted!r}, durable={self._durable!r})"

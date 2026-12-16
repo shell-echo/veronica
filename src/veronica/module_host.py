@@ -595,13 +595,15 @@ class GovernedModuleHost:
             try:
                 rc = proc.wait(timeout=self._subprocess_timeout_seconds)
             except subprocess.TimeoutExpired as exc:
-                _terminate_tree()
-                try:
-                    proc.wait(timeout=2.0)
-                except subprocess.TimeoutExpired:
-                    pass
                 raise TimeoutError(f'module-subprocess-timeout:{mod_id}') from exc
         finally:
+            # Reap any remaining descendant processes in the isolated process group on all
+            # exit paths (normal completion, overflow, or timeout) before joining stream readers.
+            _terminate_tree()
+            try:
+                proc.wait(timeout=2.0)
+            except subprocess.TimeoutExpired:
+                pass
             t_in.join(timeout=2.0)
             t_out.join(timeout=2.0)
             t_err.join(timeout=2.0)

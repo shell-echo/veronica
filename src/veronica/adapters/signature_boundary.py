@@ -159,6 +159,12 @@ class HmacSignatureAdapter:
     def __init__(self, verifier: InterserviceAuthVerifier) -> None:
         self._verifier = verifier
 
+    def verify_startup(self) -> None:
+        self._verifier.verify_startup()
+
+    def close(self) -> None:
+        self._verifier.close()
+
     def verify_request(
         self,
         method: str,

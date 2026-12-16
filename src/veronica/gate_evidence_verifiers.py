@@ -80,6 +80,7 @@ SUPPORTED_EVIDENCE_GATES: Tuple[str, ...] = (
     'ReliabilityGate',
     'CompatibilityEvolutionGate',
 )
+MAX_JSON_INT_STR_DIGITS = 4300
 
 _SHA256_RE = re.compile(r'^sha256:[0-9a-f]{64}\Z')
 _CHECK_ID_RE = re.compile(r'^[A-Z]{2,8}-[0-9]{2,3}\Z')
@@ -139,6 +140,13 @@ def _reject_non_finite_constant(token: str) -> Any:
     raise ValueError(f'gate-evidence-non-finite-json-constant:{token}')
 
 
+def _bounded_parse_int(raw: str) -> int:
+    digits = raw[1:] if raw.startswith('-') else raw
+    if len(digits) > MAX_JSON_INT_STR_DIGITS:
+        raise ValueError(f'gate-evidence-json-integer-digits-exceeded:{len(digits)}')
+    return int(raw)
+
+
 def load_gate_evidence_file(path: Path) -> Any:
     """Strictly load a gate evidence JSON file (no symlinks, regular file only, RFC 8259 strict)."""
     target = Path(path)
@@ -180,6 +188,7 @@ def load_gate_evidence_file(path: Path) -> Any:
         raw_text,
         object_pairs_hook=_strict_no_duplicate_keys,
         parse_constant=_reject_non_finite_constant,
+        parse_int=_bounded_parse_int,
     )
 
 

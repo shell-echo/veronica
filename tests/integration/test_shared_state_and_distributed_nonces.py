@@ -782,6 +782,220 @@ class TestSharedStateAndDistributedNonces(unittest.TestCase):
                 rt.list_agent_grants('tenant-1', 'p-1', 'tenant-1')
             self.assertEqual(rt.runtime_counts()['cached_agent_runner_count'], 0)
 
+    def test_p2_r2_lifecycle_drain_nonce_startup_and_subprocess_group_reap(self) -> None:
+        """Regressions for P2-R2-01 (tool-loop close drain), P2-R2-02 (UNLOGGED fail-closed check), P2-R2-03 (killpg on normal exit)."""
+        import hashlib
+        import json
+        import threading
+        from unittest import mock as _mock
+        import types as _types
+        from veronica.adapters.llm_provider_boundary import (
+            LlmToolCall as _LlmTC,
+            _build_normalized_response as _build_llm_resp,
+        )
+        from veronica.adapters.postgres_store_boundary import check_postgres_durable_nonce_table
+        from veronica.module_host import GovernedModuleHost, _canonical_digest as _mod_digest
+
+        with tempfile.TemporaryDirectory() as td:
+            root = Path(td)
+
+            # 1. P2-R2-01: An already-admitted execute_agent_tool_loop MUST finish invoke_module even
+            # if rt.close() is invoked mid-turn, while post-close new operations fail closed immediately.
+            class _BarrierToolProvider:
+                provider_id = 'barrier-tool-provider'
+
+                def __init__(self, entered_ev: threading.Event, allow_ev: threading.Event) -> None:
+                    self._entered = entered_ev
+                    self._allow = allow_ev
+                    self._step = 0
+
+                def complete(self, request):
+                    self._step += 1
+                    if self._step == 1:
+                        self._entered.set()
+                        self._allow.wait(timeout=5.0)
+                        return _build_llm_resp(
+                            content='',
+                            finish_reason='tool_calls',
+                            model=request.model,
+                            provider_id=self.provider_id,
+                            prompt_tokens=2,
+                            completion_tokens=2,
+                            total_tokens=4,
+                            tool_calls=(
+                                _LlmTC(
+                                    call_id='tc-1',
+                                    name='echo_governed_module',
+                                    arguments_json='{"message":"across-close"}',
+                                ),
+                            ),
+                        )
+                    return _build_llm_resp(
+                        content='tool-loop-completed-across-close',
+                        finish_reason='stop',
+                        model=request.model,
+                        provider_id=self.provider_id,
+                        prompt_tokens=2,
+                        completion_tokens=3,
+                        total_tokens=5,
+                    )
+
+            entered = threading.Event()
+            allow = threading.Event()
+            rt = MultiTenantPlatformRuntime(
+                root / 'drain_rt',
+                modules_root=REPO_ROOT / 'modules',
+                llm_provider=_BarrierToolProvider(entered, allow),
+            )
+            rt.admit_module('tenant-drain', 'p-1', 'tenant-drain', 'echo_governed_module')
+            rt.issue_agent_grant(
+                'tenant-drain',
+                'p-1',
+                'tenant-drain',
+                {
+                    'grant_id': 'g-drain',
+                    'allowed_models': ['gpt-4o-mini'],
+                    'budget_token_limit': 500,
+                    'max_tokens_per_call': 200,
+                },
+            )
+            loop_res: list = []
+            loop_err: list = []
+
+            def _run_loop() -> None:
+                try:
+                    res = rt.execute_agent_tool_loop(
+                        'tenant-drain',
+                        'p-1',
+                        'tenant-drain',
+                        {
+                            'grant_id': 'g-drain',
+                            'work_order_id': 'wo-drain',
+                            'model': 'gpt-4o-mini',
+                            'max_tokens': 20,
+                            'messages': [{'role': 'user', 'content': 'run tool'}],
+                            'tools': [
+                                {
+                                    'name': 'echo_governed_module',
+                                    'description': 'Echo message',
+                                    'parameters': {'type': 'object', 'properties': {'message': {'type': 'string'}}},
+                                }
+                            ],
+                        },
+                    )
+                    loop_res.append(res)
+                except BaseException as exc:
+                    loop_err.append(exc)
+
+            t_loop = threading.Thread(target=_run_loop)
+            t_loop.start()
+            self.assertTrue(entered.wait(timeout=5.0))
+            rt.close()
+            # New external callers are rejected immediately after close(), before loop finishes.
+            with self.assertRaisesRegex(RuntimeError, 'multitenant-runtime-closed'):
+                rt.invoke_module('tenant-drain', 'p-1', 'tenant-drain', 'echo_governed_module', {'message': 'after-close'})
+            allow.set()
+            t_loop.join(timeout=5.0)
+            self.assertEqual(loop_err, [])
+            self.assertEqual(len(loop_res), 1)
+            self.assertEqual(loop_res[0]['status'], 'completed')
+            self.assertEqual(len(loop_res[0]['tool_invocations']), 1)
+            counts_after = rt.runtime_counts()
+            self.assertEqual(counts_after['loaded_runtime_count'], 0)
+            self.assertEqual(counts_after['cached_agent_runner_count'], 0)
+
+            # 2. P2-R2-02: Fake asyncpg returning b'u' for relpersistence fails closed on verify_startup & readiness check.
+            for fake_relp in (b'u', 'u'):
+                class _FakeUnloggedConn:
+                    def transaction(self):
+                        class _Tx:
+                            async def __aenter__(self):
+                                return self
+                            async def __aexit__(self, *a):
+                                return False
+                        return _Tx()
+
+                    async def execute(self, *a, **kw):
+                        return 'OK'
+
+                    async def fetchval(self, *a, **kw):
+                        return fake_relp
+
+                    async def close(self):
+                        return None
+
+                async def _fake_connect(*a, **kw):
+                    return _FakeUnloggedConn()
+
+                fake_mod = _types.SimpleNamespace(connect=_fake_connect)
+                with _mock.patch.dict(sys.modules, {'asyncpg': fake_mod}):
+                    pg_ns = PostgresNonceStore('postgresql://u:p@127.0.0.1:5432/db', durable=True)
+                    try:
+                        with self.assertRaisesRegex(RuntimeError, 'nonce-store-existing-table-unlogged-migration-required'):
+                            pg_ns.verify_startup()
+                    finally:
+                        pg_ns.close()
+                    ok_chk, status_chk = check_postgres_durable_nonce_table('postgresql://u:p@127.0.0.1:5432/db')
+                    self.assertFalse(ok_chk)
+                    self.assertEqual(status_chk, 'nonce-store-existing-table-unlogged-migration-required')
+
+            # 3. P2-R2-03: POSIX normal exit from subprocess module kills spawned descendants in its process group.
+            if os.name == 'posix':
+                mod_root = root / 'mods'
+                mod_dir = mod_root / 'spawn_mod'
+                mod_dir.mkdir(parents=True, exist_ok=True)
+                pid_file = root / 'grandchild.pid'
+                entry = mod_dir / 'module.py'
+                entry.write_text(
+                    'import os, subprocess, sys\n'
+                    'def handle(payload):\n'
+                    '    p = subprocess.Popen([sys.executable, "-c", "import time; time.sleep(30)"], close_fds=True)\n'
+                    f'    open({str(pid_file)!r}, "w").write(str(p.pid))\n'
+                    '    return {"spawned_pid": p.pid}\n',
+                    encoding='utf-8',
+                )
+                entry_sha = 'sha256:' + hashlib.sha256(entry.read_bytes()).hexdigest()
+                manifest = {
+                    'format': 'veronica-module-manifest-v1',
+                    'module_id': 'spawn-mod',
+                    'version': '0.1.0',
+                    'capabilities': ['test.spawn'],
+                    'entrypoint': 'module.py',
+                    'entrypoint_sha256': entry_sha,
+                    'dependency_ids': [],
+                    'prototype_only': True,
+                }
+                manifest_body = dict(manifest)
+                manifest['manifest_digest'] = _mod_digest(manifest_body)
+                (mod_dir / 'manifest.json').write_text(json.dumps(manifest), encoding='utf-8')
+                host = GovernedModuleHost(
+                    root / 'mod_state',
+                    mod_root,
+                    execution_isolation='subprocess',
+                    subprocess_timeout_seconds=5.0,
+                )
+                try:
+                    host.admit_and_activate('spawn_mod', now=20)
+                    inv_res = host.invoke_module('spawn_mod', {'ping': 1}, now=21)
+                    gc_pid = int(inv_res['result']['spawned_pid'])
+                    deadline = time.monotonic() + 2.0
+                    alive = True
+                    while time.monotonic() < deadline:
+                        try:
+                            os.kill(gc_pid, 0)
+                            time.sleep(0.05)
+                        except ProcessLookupError:
+                            alive = False
+                            break
+                    if alive:
+                        try:
+                            os.kill(gc_pid, 9)
+                        except OSError:
+                            pass
+                    self.assertFalse(alive, msg=f'grandchild pid {gc_pid} survived normal module subprocess exit')
+                finally:
+                    host.close()
+
 
 if __name__ == '__main__':
     unittest.main()

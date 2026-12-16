@@ -303,7 +303,11 @@ class TestProductionReadinessVerifier(unittest.TestCase):
             forged = tdir / 'forged_repo'
             forged.mkdir()
             for rel_name in ('spec', 'plans', 'tools', 'deploy', 'modules'):
-                shutil.copytree(REPO_ROOT / rel_name, forged / rel_name)
+                shutil.copytree(
+                    REPO_ROOT / rel_name,
+                    forged / rel_name,
+                    ignore=shutil.ignore_patterns('.venv', '__pycache__'),
+                )
             shutil.copyfile(REPO_ROOT / 'pyproject.toml', forged / 'pyproject.toml')
             bad_bundle_path = forged / 'plans' / 'contract_foundation' / 'r36_8gate_signoff' / 'signed_gate_bundle.json'
             bad_doc = json.loads(bad_bundle_path.read_text(encoding='utf-8'))

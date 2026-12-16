@@ -97,12 +97,16 @@ def _http_json_raw(method: str, url: str, raw_body: bytes, headers: dict, timeou
         with urlrequest.urlopen(req, timeout=timeout) as resp:
             return resp.status, json.loads(resp.read().decode('utf-8'))
     except urlerror.HTTPError as err:
-        raw = err.read().decode('utf-8', errors='replace')
+        try:
+            raw = err.read().decode('utf-8', errors='replace')
+            code = err.code
+        finally:
+            err.close()
         try:
             parsed = json.loads(raw)
         except Exception:
             parsed = {'raw': raw}
-        return err.code, parsed
+        return code, parsed
 
 
 def validate_container_packaging_contracts(repo_root: Path) -> dict:

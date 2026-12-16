@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import contextlib
 import importlib.util
 import json
 import os
@@ -149,8 +150,9 @@ class TestA2Ed25519AndLiveUvicorn(unittest.TestCase):
             return hdrs
 
         port = _find_free_port()
-        with tempfile.TemporaryDirectory() as td:
-            rt = MultiTenantPlatformRuntime(Path(td), modules_root=REPO_ROOT / 'modules')
+        with tempfile.TemporaryDirectory() as td, contextlib.closing(
+            MultiTenantPlatformRuntime(Path(td), modules_root=REPO_ROOT / 'modules')
+        ) as rt:
             verifier = Ed25519SignatureAdapter({'k1': pk1_bytes, 'k2': pk2_bytes})
             app = MultiTenantAsgiAdapter(rt, signature_verifier=verifier, max_body_bytes=128)
 
@@ -254,7 +256,15 @@ class TestA2Ed25519AndLiveUvicorn(unittest.TestCase):
                     self.assertEqual(r_rev.json()['state'], 'revoked')
 
                     # 6. Direct Ed25519SignatureAdapter negative & lowercase-dict resilience checks.
-                    direct_v = Ed25519SignatureAdapter({'k1': pk1_bytes}, max_skew_seconds=60)
+                    with self.assertRaisesRegex(ValueError, 'ed25519-placeholder-public-key-rejected:zero'):
+                        Ed25519SignatureAdapter({'zero': b'\x00' * 32})
+                    with self.assertRaisesRegex(ValueError, 'ed25519-invalid-max-nonce-cache'):
+                        Ed25519SignatureAdapter({'k1': pk1_bytes}, max_nonce_cache=0)
+                    direct_v = Ed25519SignatureAdapter({'k1': pk1_bytes}, max_skew_seconds=60, max_nonce_cache=2)
+                    for _ in range(3):
+                        h_cap = sign_ed25519_request('k1', sk1_bytes, 'GET', '/cap', b'')
+                        direct_v.verify_request('GET', '/cap', h_cap, b'')
+                    self.assertLessEqual(len(direct_v._seen_nonces), 2)
                     extra_h = {'X-Veronica-Tenant-Id': 'tenant-alpha', 'X-Veronica-Principal-Id': 'principal-a'}
                     sig_h = sign_ed25519_request('k1', sk1_bytes, 'POST', '/p', b'abc', extra_headers=extra_h)
                     lower_plain = {k.lower(): v for k, v in {**extra_h, **sig_h}.items()}

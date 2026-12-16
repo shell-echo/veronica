@@ -1,7 +1,0 @@
-{
-  "purpose": "CT194 repository-only original shell argv observation; no JVM or provider",
-  "version": "26.8.1",
-  "member": "keycloak-26.8.1/bin/kc.sh",
-  "size": 7137,
-  "sha256": "5f68e52cc8f86336b4b674e48a465ca9249e27dd4ba5aafa126437b648020afe"
-}

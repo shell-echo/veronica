@@ -1,92 +1,46 @@
-# Veronica 项目级术语
+# Veronica 项目术语表
 
-本文只固定项目级规范命名、最低防冲突边界和文档导航，不替代 Blueprint 或 Contract。当前已证明状态、selected accepted BlueprintRevision、开放风险和可派发计划只以根 [STATUS.md](../STATUS.md) 与 [plans/README.md](../plans/README.md) 为准；本文不复制易漂移的 revision、Digest、AcceptanceRecord 或阶段状态。后继 Contract 不得直接从本文补齐字段、状态机、CAS、并发、Gate 或兼容语义。
-
-正式架构含义以 accepted BlueprintRevision 与适用 ADR Decision Revision 为准，机器编码以其授权的 ContractRevision 为准。项目术语变化必须由精确上游 owner 形成新 Revision，并同步本文的导航性摘要。
+本文档固定 Veronica 的核心领域词汇、命名规则与信息分层边界，便于研发、测试与运维人员在代码和文档中使用统一语言。详细字段结构与状态机以 `spec/blueprint/` 和 `spec/contract/` 中的规范定义为准。
 
 ## 命名规则
 
-- 平台事实、命令、决定、Revision 和正式接口使用无空格 PascalCase，例如 `WorkOrderAdmissionDecision`。
-- 自然语言角色可以保留空格；首次进入规范语义时必须指向正式名称，例如 Business Application 指向 `BusinessApplication`。
-- `Revision` 表示不可变版本；短期运行对象使用 `Instance`、`Session`、`Allocation` 或 `Lease`，不能称为 Revision。
-- `Request`、`Command`、`Decision`、`Grant`、`Record`、`Receipt`、`Observation` 和 `Evidence` 分别表示请求、命令、决定、授权、记录、回执、观测和证据，不得互换。
-- 禁止在规范文本中单独使用 `Run`、`Branch`、`Checkpoint`、`History`、`Snapshot`、`Profile`、`Manifest`、`Evidence`、`Gateway`、`Admission`、`Activation` 或 `Revision`；必须增加作用域限定。
-- 外部协议保留官方名称，但规范 Revision、SDK Revision、实现 Revision、角色、Payload Mapping 与 Transport Binding 分别治理。
-- 代码类型、表、API、Schema、service、目录或文件位置不自动成为同名规范概念，也不决定其权威或稳定性。
+- **规范实体**：平台事实、命令、决定、版本与接口使用无空格 PascalCase，例如 `WorkOrder`、`AuditRecord`。
+- **版本与运行态区分**：不可变规范或内容版本使用 `Revision`；运行期临时对象使用 `Instance`、`Session`、`Allocation` 或 `Lease`。
+- **动作与结果区分**：`Request`、`Command`、`Decision`、`Grant`、`Record`、`Receipt`、`Observation` 与 `Evidence` 语义各不相同，不混用。
+- **内部实现隔离**：框架或适配器私有对象（如 Pod ID、Container ID、第三方 SDK 响应对象）不能直接作为平台规范事实或长期公开兼容承诺。
 
-## 最低项目词汇
+## 核心领域词汇
 
-下表是导航性摘要。精确字段、状态和生命周期只在 canonical Blueprint/Contract 中定义。
-
-| 术语 | 最低防冲突边界 |
+| 术语 | 含义与边界 |
 |---|---|
-| `BusinessApplication` | Veronica 之外的业务系统角色，保留业务与商业事实权威。 |
-| `ClientApplication` | BusinessApplication 在 Veronica 内的产品/入口投影；不是 BusinessApplication 本身。 |
-| `ClientApplicationServicePrincipal` | 绑定一个 ClientApplication 的可审计服务主体；不自动获得任一 Tenant 权限。 |
-| `Tenant` | 一个 ClientApplication 下的产品作用域隔离投影；精确 lineage 见 ADR-BP00-001。 |
-| `Principal` | 一个 Tenant 下的可审计主体投影；不是业务用户事实源。 |
-| `Veronica` | 平台领域和自身事实权威。`Platform` 只作普通说明词，不是并列事实所有者。 |
-| `CapabilityScopeRef` | 表达归属、可见或激活目标 lineage；不授予 discovery、resolution、installation、activation、dispatch 或数据访问。 |
-| `OperationActorRef` | 表达已认证操作主体；不自行授予权限。 |
-| `FactVersionRef` | 指向已经存在的不可变事实/版本；不能表达尚未创建目标。 |
-| `PlannedTargetRef` | 表达 expected-absent 的计划目标；成功创建后不能继续冒充既有事实引用。 |
-| `WorkOrder` | 经平台准入后形成的受治理任务。普通 WorkOrder identity 不是开放扩展 namespace。 |
-| `AgentRun` | 受治理 Agent 执行节点；root/child 等角色不创建平行事实类型。 |
-| `CapabilityInvocation` | 一次逻辑受治理能力操作；不等于某次网络或 Provider 尝试。 |
-| `InvocationAttempt` | 一个 CapabilityInvocation 的一次不可变派发尝试；不能改变逻辑调用身份。 |
-| `PlatformEvent` | 从平台事实归一化的追加式事件；不能覆盖当前状态。 |
-| `Artifact` / `ArtifactRevision` | 逻辑内容身份与不可变内容版本；内容存在不等于具有交付资格。 |
-| `AuditRecord` | 安全/管理操作的追加式审计记录；不能替代被审计的权威事实或决定。 |
-| `RuntimeRecording` | 受治理回放/调试记录；不是当前状态、Audit 或 Telemetry。 |
-| `Telemetry` | Trace、Metric、Log、health 等非权威观测层的统称。 |
-| `WitnessScenarioRevision` | 锁定见证场景的不可变输入身份；一次运行或 Repository review 不能替代平台 Gate/Evidence。 |
+| `BusinessApplication` | 平台之外的业务系统，保有自身业务与商业事实权威 |
+| `ClientApplication` | 业务系统在 Veronica 内的接入入口投影 |
+| `Tenant` | 租户隔离边界；跨租户数据与操作默认 fail-closed 拒绝 |
+| `Principal` | 租户内的可审计操作主体，用于鉴权、RBAC 角色判定与审计归属 |
+| `WorkOrder` | 经平台准入后执行的受治理任务单元 |
+| `AgentRun` / `AgentSession` | 受治理的多轮 Agent 执行与会话上下文，受模型白名单、令牌预算与数据擦除规则约束 |
+| `Grant` | 为指定主体签发的显式模型与令牌预算授权，不经授权默认拒绝调用 |
+| `GovernedModule` | 受平台生命周期管理的能力模块，必须经过显式准入（Admit）后方可调用，吊销（Revoke）后立即失效 |
+| `CapabilityInvocation` | 一次逻辑层面的受治理能力调用，与底层的网络或重试尝试分离 |
+| `PlatformEvent` | 从权威状态变化生成的追加式事件投影，不反向覆盖当前状态 |
+| `AuditRecord` | 安全、准入、授权与管理操作的防篡改追加式审计记录 |
+| `Tombstone` | 会话或敏感数据执行擦除后留存的防篡改墓碑记录，保证已删数据不可恢复且擦除行为可审计 |
+| `Telemetry` | 指标、健康探针与日志等运行期观测数据，不包含敏感业务内容，也不替代权威状态或审计记录 |
 
-`WorkflowRun`、Conversation/Workspace/Context/Memory、Recovery、Capability Port/Profile、Provider/Module/Skill、Model、Artifact lifecycle、policy/approval/credential、usage/budget/capacity、Gate/Evidence 等详细概念由对应 Blueprint owner 与后继 Contract 分别治理。本文不能把 selected accepted Blueprint 已 demote、defer、remove 或保持 governed open 的概念提升为稳定 Kernel 事实，也不能替代后继 revision 关闭仍明确 deferred 的语义。
+## 必须分离的判断边界
 
-`Provider` 只可作为未来精确 ProviderDefinition、Binding、Instance 或 ExternalProviderService 等概念的自然语言统称，不是独立事实所有者。`ControlPlane`、Worker、AgentRuntime、Sandbox、Adapter 和 Gateway 是可被 Application 拆分或合并的角色；角色不因执行或保存数据而获得领域权威。
+在设计安全策略与接口时，以下概念彼此独立、不能互相推导：
 
-RuntimeSession、WorkflowHistory、ProviderCheckpointHandle、ProviderCursor、Provider 文件/消息 ID、Thread ID、Pod ID、VM ID 和 Container ID 默认属于框架、Provider 或 Adapter 私有观察。平台可以保存受保护引用或 Digest，但不能让私有值决定授权、终态、Artifact 交付、技术用量或成熟度。
+- **身份（Identity）**：确认调用方是谁或引用哪个版本，不自动授予访问权限。
+- **作用域（Scope）**：界定对象归属哪个租户或主体，不自动代表可执行或可发现。
+- **完整性（Integrity）**：校验内容摘要未被篡改，不自动代表已通过外部签名认证或治理准入。
+- **准入与运行（Admission vs. Dispatch）**：模块已安装不等于已准入，已准入不等于当前未被吊销或处于配额范围内。
 
-## 必须分离的判断
+凡遇未知、缺失、过期、冲突或跨租户输入，系统默认 **fail-closed（默认拒绝）**。
 
-| 判断 | 只回答 | 不自动产生 |
-|---|---|---|
-| identity | 这是谁/哪个不可变版本 | scope、eligibility、authorization、applicability 或 trust |
-| scope | 属于/可见于哪个 lineage | discovery、resolution、dispatch 或权限 |
-| Discoverability | 是否可观察候选存在 | resolution、installation 或 invocation |
-| Resolvability | 是否可绑定精确实现/Profile | dispatch 或操作授权 |
-| Dispatchability | 精确操作当前是否可派发 | 成功、重试安全或成熟度 |
-| applicability | accepted 规则是否要求精确 obligation | subject 自报豁免或 Gate 通过 |
-| integrity | canonical/content Digest 是否一致 | authenticity、acceptance、release authority 或 supply-chain trust |
+## 信息四层模型
 
-未知、缺失、冲突、过期、跨 lineage 或不可解析输入 fail closed。Provider、Module、Application 或被测 subject 不能自行声明 accepted obligation 为 `not_applicable`。
-
-## 信息分层
-
-- **Authoritative State**：由唯一逻辑 authority 通过受治理决定和并发边界形成当前事实。
-- **Audit**：追加记录安全、管理和权限操作，不覆盖 Authoritative State。
-- **Recording**：用于回放、调试或质量分析的受治理执行表示，不冒充状态或 Audit。
-- **Telemetry**：可以采样、聚合、丢失和过期的运行观测，不承担权威状态。
-
-四层的精确来源、不可变性、保留、删除和消费限制见 canonical Blueprint；数据与访问策略由 BP03 细化。
-
-## Revision、稳定性与成熟度
-
-`BlueprintRevision identity + canonical Digest` 与 `ADR Decision Revision identity + canonical Digest` 是独立的 VCS-neutral 内容身份。Git commit、branch、tag、路径和 working tree 只可作为可选 Repository provenance/location，不能成为内容 identity、canonical Digest、必填验证输入或 applicability 输入。selected accepted BlueprintRevision 必须先从 [STATUS.md](../STATUS.md) 的精确 identity、Digest 与 trusted record tuple 选择，再读取该独立 package 自己的 README、canonical members、verifier 与适用 accepted BP00 revision protocol；不得从仓库根目录、历史 package 或 `current`/`latest` 猜测。
-
-Contract Stability 使用六个候选 Tier：`application_facing_stable`、`public_extension_stable`、`internal_governed`、`persistent_internal`、`experimental`、`adapter_private`。它们是兼容/迁移承诺类别，不是成熟度顺序；精确 consumer、owner、versioning、promotion/demotion/removal 规则见 ADR-BP00-002。
-
-Blueprint Candidate、Contract、Application input lock、Application baseline、platform integration、extension qualification、reliability、security、compatibility evolution、kernel freeze、Evaluation、module admission、deployment qualification、production readiness 和 production approval 是不可互换的层级。正式名称、顺序、输入、Evidence 和 Decision 只能由 future accepted Blueprint/Contract 固定。Repository 计划状态、提交或审查不能提升为其中任一结论。
-
-## 仓库路径职责
-
-| 路径 | 职责 |
-|---|---|
-| `spec/blueprint/` | Blueprint 生命周期资产的存储根；目录本身不形成当前 authority。当前 authority 只来自 `STATUS.md` 选择的 exact accepted package、其 revision-scoped `ACCEPTANCE_RECORD` 与 package-external trusted tuple |
-| `spec/blueprint/revisions/veronica-blueprint-kernel-v1-revision-0026/` | 当前 selected accepted Blueprint 的显式 canonical package；必须按 exact revision identity、Digest 与 trusted tuple 选择和验证 |
-| `spec/contract/` | future machine Contract、Fixture 和 Conformance 资产根路径；目录存在不形成 Contract authority |
-| 仓库根实现 workspace | future Application 实现位置；不预设固定 `application/` 目录 |
-| `modules/` | future 可独立准入的 Module 生命周期资产 |
-| `plans/` | 唯一可派发实施切片索引；不是平台事实或 Gate/Evidence |
-
-目录位置不决定权威。Blueprint -> Contract -> Application 的单向顺序始终适用。
+1. **权威状态（Authoritative State）**：由唯一逻辑归属方持久化维护的当前事实。
+2. **审计记录（Audit）**：追加式、防篡改的安全与治理操作轨迹，可独立离线验真。
+3. **运行录制（Recording）**：面向排障与回放的受治理执行记录，受保留与擦除策略约束。
+4. **遥测观测（Telemetry）**：`/health`、`/ready` 与 Prometheus `/metrics`，可采样聚合且严格零 PII。

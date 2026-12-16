@@ -1,71 +1,64 @@
 # Veronica
 
-> A governed execution platform for reliable, long-running AI agents.
+Veronica 是一个面向企业级与多租户场景的**受治理 AI Agent 执行平台（Governed Agent Platform）**。它将工作单调度、Agent 会话、模型网关、工具模块准入与防篡改离线审计统一在同一套强隔离、可验证的内核与运行时之上。
 
-Veronica 是面向多个 Business Application 的通用、多租户 Agent 执行与治理平台。它关注长任务的权威边界、隔离、授权、恢复、可观测性和可替换能力接入，不是单一 Agent、Agent Framework、模型 SDK、Workflow Engine、Sandbox Runtime 或产品 UI。
+## 核心能力
 
-> <em>Veronica 取自《复仇者联盟 2：奥创纪元》中负责装载、投送、补充、维修和约束 Hulkbuster 的支援系统。本项目借用其作为 Agent 装备仓、控制中心和运行保障系统的寓意。Veronica 当前仅作为项目代号；未来公开开源或商业化前，需要单独评估名称及商标可用性。[来源][mcu-veronica]</em>
+- **多租户与细粒度权限控制（RBAC）**：按租户（Tenant）与主体（Principal）隔离数据与操作边界，支持角色分级（`tenant_admin`、`agent_operator`、`auditor`）及请求级加密验签（HMAC-SHA256 / 多密钥 Ed25519 零停机轮换）。
+- **受治理 Agent 运行时**：内置令牌预算熔断、模型白名单授权（Grant）、多轮会话状态管理、数据擦除墓碑（支持 SQLite 与 PostgreSQL 持久化）以及零外部 CDN 依赖的内置 Web 工作台（`GET /ui`）。
+- **开放协议兼容**：提供 OpenAI 兼容的 `/v1/chat/completions` 与 `/v1/models` 受治理代理入口，以及支持 HTTP 与 `stdio` 双传输的 MCP（Model Context Protocol）受治理工具宿主。
+- **沙箱化模块生命周期**：支持受治理模块的显式准入（Admit）、调用（Invoke）、弃用（Deprecate）与即时吊销（Revoke），吊销后立即 fail-closed 阻断。
+- **跨语言离线防篡改审计**：核心运行时零第三方强制依赖（Python 3.9+ / 3.13 纯标准库即可运行），并配备独立的零依赖 Go Witness 校验器，可在离线环境下独立验证所有审计快照、签名链与发布资格证据。
 
-## 项目定位
+## 3 分钟快速体验
 
-```mermaid
-flowchart TB
-    business["Business Applications"]
-    veronica["Veronica<br/>governed execution and platform authority"]
-    capabilities["Governed capability implementations<br/>Runtime · Model · Tool · Skill · Sandbox"]
+### 1. 本地启动内置工作台（零外部依赖）
 
-    business -->|"versioned intent and grant"| veronica
-    veronica -->|"authorized and versioned boundaries"| capabilities
+```bash
+PYTHONPATH=src:spec/contract/source_inputs python3 -B -m veronica.cli demo-workbench
 ```
 
-Business Application 保留用户、组织、产品、订单、支付、Entitlement 和商业结算等业务事实。Veronica 只拥有自身受治理的投影、决定、执行事实和技术用量边界；框架、Runtime、Provider 与基础设施的私有对象不能反向成为平台权威。
+启动后在浏览器访问输出的本地地址（默认 `/ui`）即可体验工作单、模块准入、受治理 Agent 对话、审计导出与会话擦除全流程。
 
-## 权威与当前边界
+### 2. 使用 Docker Compose 运行完整容器栈（ASGI + Ed25519 + PostgreSQL）
 
-当前已接受架构入口是 [r36 standalone package](spec/blueprint/revisions/veronica-blueprint-kernel-v1-revision-0036/README.md)，
-完整15规范成员/60有效ADR、helper和非成员接受记录可从同一包独立解析。
-它明确Memory、Provider、approval-use/OAD和Scenario四项架构方向，保留
-原有限首次安装/原供给、授权/数据/可靠性/验收边界。包外独立预期见
-[r36接受说明](plans/contract_foundation/R36_BLUEPRINT_ACCEPTANCE.md)。架构接受
-不提供真实来源认证/current、合法读取、初始化、物理事务或运行许可。
+```bash
+docker compose -f compose.a3.yaml up --build
+```
 
-**C1设计输入已由[CT312](plans/CT312_R36_CONTRACT_INPUT_SELECTION.md)独立改选完整r36并完成双审**，
-见[完整源表](plans/contract_foundation/BLUEPRINT_INPUT_SCOPE.md)和
-[r34→r36差异](plans/contract_foundation/R36_INPUT_DELTA.md)。原r34仅作旧输入
-比较/证据范围依据，不是新包fallback；旧32 CSV及各组件/机器锁保其原输入，
-不将旧通过改称r36通过。A8/B21、110素材/唯一目标/支持政策保持；完整
-C2/C3仍未完成，C4–C7/Contract发行、Application和真实安装执行仍须独立验收。
+服务启动后可访问：
 
-根 README 只保留项目介绍、导航和总体边界，不定义事实字段、状态机、CAS、Gate 输入或兼容承诺。
-架构接受不代表 Contract、Application、Kernel freeze 或生产验收通过。当前进度和开放风险以
-[STATUS.md](STATUS.md) 为准，可派发切片只以 [plans/README.md](plans/README.md) 为准。
+- 健康探针：`GET /health`、`GET /ready`
+- OpenAPI 规范：`GET /openapi.json`
+- 内置工作台：`GET /ui`
+- Prometheus 指标：`GET /metrics?format=prometheus`（需签名认证）
 
-## 长期职责
+更多本地开发、MCP/OpenAI 网关配置与容器/Kubernetes 部署步骤，请参阅 [快速入门](docs/QUICKSTART.md) 与 [部署与运维指南](docs/DEPLOYMENT.md)。
 
-- 维持 BusinessApplication、ClientApplication、Tenant 与 Principal 之间清晰且可审计的控制和隔离边界。
-- 对进入平台的任务形成显式准入、授权、执行、终态与恢复边界，不把模型意图或框架状态当作权限。
-- 通过受治理的能力身份、scope、eligibility 和 applicability 接入可替换实现，不提前承诺某个框架、模型、Sandbox、数据库或 Provider。
-- 对跨边界派发、重复、超时、未知结果、晚到用量和资源清理形成可收敛知识，不以超时推断无副作用。
-- 区分 Authoritative State、Audit、Recording 与 Telemetry，并让 Artifact 内容、交付资格和技术用量保持各自权威。
+## 仓库结构
 
-这些职责是项目定位摘要；精确规范只来自 accepted Blueprint 和后继 Contract。
-
-## 设计与技术边界
-
-Veronica 优先复用适用且成熟的框架能力，但第三方 RuntimeSession、Thread ID、Provider 文件/消息 ID、Checkpoint Handle、动态 Tool 列表或私有 Event 必须留在 Adapter 边界或经过受治理归一化。任何 package、源码、镜像、服务或 SDK 在引入前都必须锁定版本，并完成许可证、来源、安全、升级和供应链审查。
-
-当前不锁定 PostgreSQL、Temporal、Redis、向量数据库、Agent Framework、模型、上下文窗口、UI 或部署拓扑。候选技术与参考项目只用于调研，不构成选型、依赖、兼容承诺或成熟度证据；完整入口见 [REFERENCES.md](docs/REFERENCES.md)。
+| 路径 | 说明 |
+|---|---|
+| `src/veronica/` | 核心平台运行时、CLI、多租户 HTTP/ASGI 适配器、Ed25519 验签、Agent 网关、MCP 宿主与离线验证器 |
+| `modules/` | 内置受治理模块（只读工作区检索、JSON 策略检查、审计摘要与确定性回显） |
+| `deploy/k8s/` | Kubernetes 生产部署清单（Deployment、Service、ConfigMap、NetworkPolicy 等） |
+| `tools/witness_go/` | 零外部依赖的 Go 离线校验器（13 个独立校验子命令） |
+| `tests/` | 核心单测、集成测试及 Python/Go 跨语言一致性测试套件 |
+| `spec/` | 架构蓝图（`spec/blueprint/`）与机器可执行契约定义（`spec/contract/`） |
+| `docs/` | 面向研发与运维的项目文档 |
+| `plans/` | 治理归档与正式签批记录索引 |
 
 ## 文档导航
 
-- [项目状态](STATUS.md)
-- [实施切片计划](plans/README.md)
-- [当前 selected accepted Blueprint package (r36)](spec/blueprint/revisions/veronica-blueprint-kernel-v1-revision-0036/README.md)
-- [C6 全 31 包基线与 C7 预检仪表盘](plans/contract_foundation/R36_C6_C7_PREFLIGHT_BASELINE.md)
-- [AP00 原型打包、本地运行与 5 服务编排手册](docs/DEPLOYMENT_PROTOTYPE.md)
-- [项目级术语](docs/TERMINOLOGY.md)
-- [路线图](docs/ROADMAP.md)
 - [文档索引](docs/README.md)
-- [候选技术与参考项目](docs/REFERENCES.md)
+- [快速入门](docs/QUICKSTART.md)：本地环境、CLI 常用命令、工作台、OpenAI 网关与 MCP 配置
+- [部署与运维指南](docs/DEPLOYMENT.md)：Docker、PostgreSQL、Kubernetes、Ed25519 密钥轮换、备份恢复与监控
+- [离线验证与审计指南](docs/VERIFICATION.md)：审计快照防篡改校验、Go Witness 工具与验证边界
+- [项目术语表](docs/TERMINOLOGY.md)：核心领域概念与命名规范
+- [路线图](docs/ROADMAP.md)：已完成能力与后续演进方向
+- [参考与协议](docs/REFERENCES.md)：互操作标准与架构设计参考
+- [当前状态](STATUS.md)：已验证能力现状与已知待改进项
 
-[mcu-veronica]: https://marvelcinematicuniverse.fandom.com/wiki/Veronica "Veronica | Marvel Cinematic Universe Wiki"
+## 架构与验证边界
+
+Veronica 遵循 `Blueprint -> Contract -> Application -> Module` 的单向架构约束：架构蓝图定义领域边界，契约定义机器可校验语义，应用层与模块只能消费已锁定规范，不能反向改写语义。代码内建的自检与离线验证器用于提供客观、可复现的工程验证证据，正式的发布审批与生产准入仍由独立的治理流程与授权负责人签发（归档见 [plans/README.md](plans/README.md)）。

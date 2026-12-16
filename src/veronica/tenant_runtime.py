@@ -2143,12 +2143,16 @@ def _http_call(method: str, url: str, headers: Optional[dict] = None, body: Opti
         with urlrequest.urlopen(req, timeout=30.0) as resp:
             return resp.status, json.loads(resp.read().decode('utf-8'))
     except urlerror.HTTPError as err:
-        raw_err = err.read().decode('utf-8', errors='replace')
+        try:
+            raw_err = err.read().decode('utf-8', errors='replace')
+            code = err.code
+        finally:
+            err.close()
         try:
             parsed = json.loads(raw_err)
         except Exception:
             parsed = {'raw': raw_err}
-        return err.code, parsed
+        return code, parsed
 
 
 def _wait_mt_health(base_url: str, proc: subprocess.Popen, timeout: float = 15.0) -> dict:

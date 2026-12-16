@@ -96,4 +96,4 @@ PYTHONPATH=src:spec/contract/source_inputs python3 -B -m veronica.cli verify-dep
 
 ## 7. 退出条件与正式签发入口
 
-完成目标生产环境全部 6 节核查并取得双语言验真的 `deployment_qualification.json`、真实集群 `GET /ready` / 故障切换 / 备份恢复观测记录后，由授权负责人另行独立签发 `DeploymentQualificationGate`、`ProductionReadiness` 与最终 `ProductionApproval`（相关历史归档见 [R36_8GATE_OWNER_FORMAL_SIGNOFF_RECORD.md](R36_8GATE_OWNER_FORMAL_SIGNOFF_RECORD.md) 与 [DEPLOYMENT_PROTOTYPE.md](../../docs/DEPLOYMENT_PROTOTYPE.md)）。
+完成目标生产环境全部 6 节核查并取得双语言验真的 `deployment_qualification.json`、真实集群 `GET /ready` / 故障切换 / 备份恢复观测记录后，由授权负责人另行独立签发 `DeploymentQualificationGate`、`ProductionReadiness` 与最终 `ProductionApproval`（相关历史归档见 [R36_8GATE_OWNER_FORMAL_SIGNOFF_RECORD.md](R36_8GATE_OWNER_FORMAL_SIGNOFF_RECORD.md) 与 [DEPLOYMENT.md](../../docs/DEPLOYMENT.md)）。

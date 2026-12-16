@@ -1,61 +1,29 @@
 # Veronica 路线图
 
-> 最后更新：2026-10-03
+本文档记录 Veronica 已经落地的核心能力阶段，以及面向生产规模化演进的下一阶段工程重点。当前详细实现状态请参阅 [当前状态](../STATUS.md)。
 
-本文件只描述阶段顺序、阶段边界和候选交付方向，不是可直接派发的实施计划，也不定义平台 Gate 状态机。可执行切片只以 [计划索引](../plans/README.md) 为准，当前进度和开放风险以 [项目状态](../STATUS.md) 为准。
+## 已完成里程碑
 
-本路线图不复制 selected revision、Digest、AcceptanceRecord、当前 TF00 单元或切片状态；这些动态事实由
-`STATUS.md` 与 `plans/README.md` 自包含维护。下述后继阶段必须等待各自上游正式闭合，不能把路线图目标、
-Repository review 或 feasibility 结果当作已实现事实。
+1. **架构蓝图与契约基线**：完成领域边界、多租户隔离、能力模块生命周期、安全数据治理与可靠性不变量的蓝图与机器契约定义。
+2. **零依赖核心运行时**：实现纯 Python 标准库多租户运行时、工作单调度、RBAC 分级授权、SQLite 持久化及单进程/5 进程/5 容器拓扑。
+3. **ASGI、Ed25519 与 PostgreSQL 适配**：在独立适配器边界内接入 Uvicorn ASGI、多密钥零停机 Ed25519 请求验签及 PostgreSQL Agent 持久化后端。
+4. **受治理 Agent 产品闭环**：交付模型授权与令牌预算硬熔断、多轮会话与数据擦除墓碑、零 CDN `/ui` 工作台、OpenAI 兼容代理以及 MCP HTTP/`stdio` 受治理工具宿主。
+5. **跨语言离线审计与云原生验证**：完成零依赖 Go Witness 13 项离线防篡改校验器、非 root 只读 Kubernetes 清单，并在真实云端 K8s 集群完成密钥轮换、故障转移、数据库中断与备份恢复全流程实测。
 
-## Blueprint Candidate 阶段
+## 下一阶段工程重点
 
-当前规划依赖为：
+为支撑更高并发与多副本无状态弹性伸缩，下一阶段重点推进以下方向：
 
-```text
-BP00 -> BP01 -> BP02 -> BP03 -> BP04
-  -> TF00 bounded technology feasibility
-  -> BP05
-```
-
-TF00在BP04 accepted后按独立计划执行，并向BP05提交非权威feasibility report；其当前单元与结果只从
-`STATUS.md` 和 `plans/TF00_BOUNDED_TECHNOLOGY_FEASIBILITY.md`读取。它可以否决候选，但不能拥有
-Blueprint/Contract事实、形成Application、平台Gate/Evidence、选型锁或成熟度。
-
-| 切片 | 候选交付责任 | 明确不在该切片完成 |
+| 优先级 | 方向 | 目标 |
 |---|---|---|
-| BP00 | 项目权威、概念审计、事实/逻辑上下文边界、Kernel Admission、Tenant lineage、identity/scope/eligibility/applicability、Contract Stability Tier、VCS-neutral Revision/GateSubject、Technology Feasibility Track 接口 | 执行细节、Provider/Module 生命周期、安全/可靠性细节、可执行 Witness、Contract 或实现 |
-| BP01 | Agent 执行、Context Engineering、Conversation、Workspace、Recovery 与多 Agent | 能力/Provider 生命周期和安全数据治理的反向定义 |
-| BP02 | Capability Port/Profile identity、compatible evolution、scope/checkpoint、Provider/Module/Skill 生命周期、offering/selection、Artifact/transformation、互操作角色与 test/qualification/formal admission；具体公开目标由独立 accepted revision 选择 | 商业/安全事实、可靠性结论或技术选型锁 |
-| BP03 | Business 边界、安全、多租户、Credential、技术用量与数据治理 | 以策略修补上游执行/能力权威缺口 |
-| BP04 | Control Plane 可靠性、恢复、容量、运维目标、高风险技术假设与候选技术 ADR | 执行 TF00 或以实验结果反向定义架构 |
-| BP05 | WitnessScenarioRevision、Kernel obligation/extension obligation 分层、冻结输入闭包与后继 Evaluation 边界 | 创建实现、替代缺失 TF00 输入或声称生产成熟度 |
+| 高 | 多副本统一持久化 | 将工作单与受治理模块生命周期状态纳入共享 PostgreSQL 后端，消除 Kubernetes 多副本本地卷状态分裂 |
+| 高 | 分布式防重放存储 | 为多副本网关提供可选的共享 Nonce 存储（Redis 或 PostgreSQL Unlogged 表），实现跨实例严格防重放 |
+| 中 | 预算预检与限流强化 | 在 Agent 调用前同步计入 Prompt Token 估算并在网关层支持滑动窗口限流与动态配额保护 |
+| 中 | 独立分发包与 CI 扩展 | 完善 Python wheel 打包自包含分发（免配置 `PYTHONPATH`），在 CI 中增加 PostgreSQL 与 ASGI 真实联调测试 |
+| 中 | 扩展协议与生态模块 | 按需扩展更多受治理沙箱模块（知识检索、只读代码分析等）与更丰富的外部协议适配 |
 
-每个切片只消费精确 accepted 上游 BlueprintRevision 与适用 ADR Decision Revision。发现上游权威缺口、输入漂移或责任冲突时停止，由精确 owner 形成新 Revision，后继切片不能猜测或补写。
+## 演进原则
 
-## 后继交付阶段
-
-Blueprint Candidate 全部完成并被正式接受后，项目才依次进入以下交付层。正式名称、GateDefinition、输入、Evidence、Decision、适用性和顺序仍须由 accepted Blueprint 与 Contract 固定；本表不预先形成这些事实。
-
-| 层级 | 目标边界 | 不能据此声称 |
-|---|---|---|
-| Contract | 把 accepted Blueprint 授权的语义编码为机器可执行 Schema、状态机、Fixture、Manifest 和 Conformance 资产，并证明双向 authority trace | Application 已实现或架构已冻结 |
-| Application input lock | 锁定精确 Blueprint/Contract 与依赖输入，验证依赖来源和漂移 | Application 组件已运行 |
-| Application baseline | 建立最小实现骨架并证明公共边界不依赖框架私有对象 | 跨进程集成、可靠性或安全已通过 |
-| Platform integration | 验证锁定环境中的进程、网络、持久化和能力调用边界 | 真实实现可替换或 Kernel 已冻结 |
-| Extension qualification | 对精确目标 Profile 验证独立真实实现、替换和 Conformance | 形成全部公共兼容承诺或正式 Module 准入 |
-| Reliability, security, compatibility | 分别验证故障收敛、隔离/数据治理和版本演进 | 任一层可替代另外两层或产品质量评价 |
-| Kernel freeze | 由获授权决定冻结精确 Kernel baseline 和列明兼容边界 | 产品/场景质量、部署或生产已批准 |
-| Post-freeze Evaluation and Module paths | 按 accepted BP05 决定的精确消费点评价场景/产品，并独立准入 Module | Kernel 正确性可由分数替代 |
-| Deployment qualification and production readiness | 验证精确环境、容量、运维责任和正式运行资格链 | 已形成生产批准 |
-| Production approval | 获授权主体对精确版本、环境和范围作出限时批准 | 其他版本、环境或 Module 自动获批 |
-
-Repository 计划接受、Git commit、独立审查或本地验证只证明对应 Repository 边界，不能成为上述任何平台 GateResult、EvidenceBundle、Decision 或成熟度。
-
-## 长期演进原则
-
-- 先收缩并验证稳定内核，再承诺公共扩展；一个实现、Mock、Replay 或设计说明不能证明可替换性。
-- Kernel admission、Contract Stability Tier、Capability Port/Profile 分类和成熟度分别治理，不能互相推导。
-- 场景/产品 Evaluation 不替代 Kernel 语义、Contract、Reliability、Security 或 Compatibility；其精确消费点由 accepted BP05 决定。
-- A2A、ACP、AG-UI、A2UI、Browser、Desktop、RAG、Workbench、Marketplace 等保持后继 Module/场景候选；需要新公共扩展边界时进入新的 Blueprint/Contract/qualification 路径。
-- Production 运行需要适用 Kernel、Contract、Application、Module、环境、运行资格、readiness 和独立 approval 全部闭合。
+- **先内核稳固，再生态扩展**：任何新增适配器或外部协议都不能削弱租户隔离、预算熔断、模块吊销和离线审计不变量。
+- **核心保持极简**：核心运行时与 Go 离线校验器长期保持零强制第三方依赖，可选外部组件严格收敛于适配器边界。
+- **问题原地修复**：持续迭代直接在既有模块与文档原地演进，不堆积版本号副本文件。

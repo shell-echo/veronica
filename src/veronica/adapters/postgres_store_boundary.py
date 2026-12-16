@@ -1291,6 +1291,7 @@ class PostgresAgentStoreBundle:
 
 _PLATFORM_SCHEMA_INIT_LOCK_KEYS = _advisory_lock_keys('veronica:pg:platform_state_schema:v1')
 _NONCE_SCHEMA_INIT_LOCK_KEYS = _advisory_lock_keys('veronica:pg:replay_nonce_schema:v1')
+_NONCE_CAPACITY_LOCK_KEYS = _advisory_lock_keys('veronica:pg:replay_nonce_capacity:v1')
 
 
 class _BaseAsyncpgRunner:
@@ -1823,6 +1824,12 @@ class PostgresNonceStore(_BaseAsyncpgRunner):
             await self._conn.execute(
                 'CREATE INDEX IF NOT EXISTS idx_veronica_replay_nonces_exp ON veronica_replay_nonces (expires_at)'
             )
+            if self._durable:
+                relp = await self._conn.fetchval(
+                    "SELECT relpersistence::text FROM pg_class WHERE oid = to_regclass('veronica_replay_nonces')"
+                )
+                if relp in ('u', b'u'):
+                    raise RuntimeError('nonce-store-existing-table-unlogged-migration-required')
 
     def active_nonce_count(self) -> int:
         now_sec = int(time.time())
@@ -1848,19 +1855,41 @@ class PostgresNonceStore(_BaseAsyncpgRunner):
 
         async def _op(conn: Any) -> bool:
             self._ops += 1
-            if self._ops % self._sweep_interval == 0:
-                await conn.execute('DELETE FROM veronica_replay_nonces WHERE expires_at < $1', now_sec)
             if self._max_entries > 0:
-                cur_cnt = int(
-                    (await conn.fetchval('SELECT COUNT(*) FROM veronica_replay_nonces WHERE expires_at >= $1', now_sec)) or 0
-                )
-                if cur_cnt >= self._max_entries:
-                    await conn.execute('DELETE FROM veronica_replay_nonces WHERE expires_at < $1', now_sec)
+                async with conn.transaction():
+                    await conn.execute(
+                        'SELECT pg_advisory_xact_lock($1, $2)',
+                        _NONCE_CAPACITY_LOCK_KEYS[0],
+                        _NONCE_CAPACITY_LOCK_KEYS[1],
+                    )
+                    if self._ops % self._sweep_interval == 0:
+                        await conn.execute('DELETE FROM veronica_replay_nonces WHERE expires_at < $1', now_sec)
                     cur_cnt = int(
                         (await conn.fetchval('SELECT COUNT(*) FROM veronica_replay_nonces WHERE expires_at >= $1', now_sec)) or 0
                     )
                     if cur_cnt >= self._max_entries:
-                        raise RuntimeError('nonce-store-capacity-exceeded')
+                        await conn.execute('DELETE FROM veronica_replay_nonces WHERE expires_at < $1', now_sec)
+                        cur_cnt = int(
+                            (await conn.fetchval('SELECT COUNT(*) FROM veronica_replay_nonces WHERE expires_at >= $1', now_sec)) or 0
+                        )
+                        if cur_cnt >= self._max_entries:
+                            raise RuntimeError('nonce-store-capacity-exceeded')
+                    row = await conn.fetchrow(
+                        """
+                        INSERT INTO veronica_replay_nonces (nonce_key, expires_at)
+                        VALUES ($1, $2)
+                        ON CONFLICT (nonce_key) DO UPDATE
+                            SET expires_at = EXCLUDED.expires_at
+                            WHERE veronica_replay_nonces.expires_at < $3
+                        RETURNING nonce_key
+                        """,
+                        nonce_key,
+                        expires_at,
+                        now_sec,
+                    )
+                    return row is not None
+            if self._ops % self._sweep_interval == 0:
+                await conn.execute('DELETE FROM veronica_replay_nonces WHERE expires_at < $1', now_sec)
             row = await conn.fetchrow(
                 """
                 INSERT INTO veronica_replay_nonces (nonce_key, expires_at)

@@ -58,11 +58,10 @@ def checkpoint_sqlite_file(db_path: Path, *, busy_timeout_ms: int = 30000) -> Tu
 
 
 def _verify_sqlite_file_integrity(db_path: Path, label: str) -> None:
-    """Verify a materialized SQLite file has valid SQLite magic (or empty valid DB) and passes `quick_check`."""
-    raw_head = b''
+    """Verify a materialized SQLite file has a valid 16-byte SQLite header (non-empty) and passes `quick_check`."""
     with db_path.open('rb') as f:
         raw_head = f.read(len(_SQLITE_HEADER_MAGIC))
-    if len(raw_head) > 0 and raw_head != _SQLITE_HEADER_MAGIC:
+    if len(raw_head) < len(_SQLITE_HEADER_MAGIC) or raw_head != _SQLITE_HEADER_MAGIC:
         raise ValueError(f'platform-state-sqlite-corrupted:{label}')
     conn = sqlite3.connect(str(db_path), timeout=30.0)
     try:
@@ -80,12 +79,14 @@ def _verify_sqlite_file_integrity(db_path: Path, label: str) -> None:
 def snapshot_sqlite_file_bytes(db_path: Path, *, checkpoint_timeout_ms: int = 200) -> bytes:
     """Capture a self-contained, integrity-verified SQLite snapshot.
 
-    Attempts a verified `PRAGMA wal_checkpoint(TRUNCATE)` first so uncontended snapshots
-    preserve exact byte-identity with the live store (for deterministic cross-replica
-    audit digests). If any concurrent reader or writer prevents a complete WAL truncation
-    (busy != 0, checkpointed < log, or non-empty `-wal`), falls back atomically to the
-    SQLite Online Backup API (`sqlite3.Connection.backup`) into a private temporary file,
-    verifying `PRAGMA quick_check` before returning bytes.
+    Attempts a verified `PRAGMA wal_checkpoint(TRUNCATE)` and holds a SQLite `SHARED`
+    read transaction (`BEGIN DEFERRED` + `sqlite_master` read) across raw byte capture
+    so uncontended snapshots are protected from torn writes while preserving exact
+    byte-identity with the live store (for deterministic cross-replica audit digests).
+    If any concurrent reader or writer prevents a complete WAL truncation or mutates
+    the file/WAL, falls back atomically to the SQLite Online Backup API
+    (`sqlite3.Connection.backup`) into a private temporary file, verifying
+    `PRAGMA quick_check` before returning bytes.
     """
     p = Path(db_path)
     if p.is_symlink() or not p.is_file():
@@ -97,54 +98,61 @@ def snapshot_sqlite_file_bytes(db_path: Path, *, checkpoint_timeout_ms: int = 20
             raise ValueError(f'platform-state-symlink-forbidden:{sidecar.name}')
     with p.open('rb') as f:
         head = f.read(len(_SQLITE_HEADER_MAGIC))
-    if len(head) > 0 and head != _SQLITE_HEADER_MAGIC:
+    if len(head) < len(_SQLITE_HEADER_MAGIC) or head != _SQLITE_HEADER_MAGIC:
         raise ValueError(f'platform-state-sqlite-corrupted:{p.name}')
 
     wal_path = Path(str(p) + '-wal')
     fast_conn: Optional[sqlite3.Connection] = None
-    checkpoint_clean = False
     try:
-        fast_conn = sqlite3.connect(str(p), timeout=max(0.05, float(checkpoint_timeout_ms) / 1000.0))
+        fast_conn = sqlite3.connect(
+            str(p),
+            timeout=max(0.05, float(checkpoint_timeout_ms) / 1000.0),
+            isolation_level=None,
+        )
         fast_conn.execute(f'PRAGMA busy_timeout={int(checkpoint_timeout_ms)}')
         row = fast_conn.execute('PRAGMA wal_checkpoint(TRUNCATE)').fetchone()
         if row is not None and len(row) == 3 and int(row[0]) == 0 and int(row[2]) >= int(row[1]):
             qc = fast_conn.execute('PRAGMA quick_check').fetchall()
             if qc != [('ok',)]:
                 raise ValueError(f'platform-state-sqlite-corrupted:{p.name}')
-            checkpoint_clean = True
+            # Acquire a SHARED read lock while reading the checkpointed primary file.
+            fast_conn.execute('BEGIN DEFERRED')
+            try:
+                fast_conn.execute('SELECT 1 FROM sqlite_master LIMIT 1').fetchone()
+                st_before = p.stat()
+                wal_empty_before = (not wal_path.exists()) or (wal_path.stat().st_size == 0)
+                if wal_empty_before:
+                    raw = p.read_bytes()
+                    st_after = p.stat()
+                    wal_empty_after = (not wal_path.exists()) or (wal_path.stat().st_size == 0)
+                    stat_unchanged = (
+                        st_before.st_ino == st_after.st_ino
+                        and st_before.st_size == st_after.st_size
+                        and st_before.st_mtime_ns == st_after.st_mtime_ns
+                        and len(raw) == st_after.st_size
+                        and len(raw) >= 28
+                    )
+                    header_unchanged = False
+                    if stat_unchanged:
+                        with p.open('rb') as vf:
+                            hdr_after = vf.read(28)
+                        header_unchanged = (hdr_after == raw[:28])
+                    if wal_empty_after and stat_unchanged and header_unchanged:
+                        return raw
+            finally:
+                try:
+                    fast_conn.execute('ROLLBACK')
+                except Exception:
+                    pass
     except ValueError:
         raise
-    except sqlite3.OperationalError:
-        checkpoint_clean = False
+    except (sqlite3.OperationalError, OSError):
+        pass
     except Exception as exc:
         raise ValueError(f'platform-state-sqlite-corrupted:{p.name}') from exc
     finally:
         if fast_conn is not None:
             fast_conn.close()
-
-    if checkpoint_clean:
-        try:
-            st_before = p.stat()
-            wal_empty_before = (not wal_path.exists()) or (wal_path.stat().st_size == 0)
-            if wal_empty_before:
-                raw = p.read_bytes()
-                st_after = p.stat()
-                wal_empty_after = (not wal_path.exists()) or (wal_path.stat().st_size == 0)
-                stat_unchanged = (
-                    st_before.st_ino == st_after.st_ino
-                    and st_before.st_size == st_after.st_size
-                    and st_before.st_mtime_ns == st_after.st_mtime_ns
-                    and len(raw) == st_after.st_size
-                )
-                header_unchanged = True
-                if stat_unchanged and len(raw) >= 28:
-                    with p.open('rb') as vf:
-                        hdr_after = vf.read(28)
-                    header_unchanged = (hdr_after == raw[:28])
-                if wal_empty_after and stat_unchanged and header_unchanged:
-                    return raw
-        except OSError:
-            pass
 
     with tempfile.TemporaryDirectory(prefix='veronica-sqlite-snap-') as td:
         snap_path = Path(td) / 'snapshot.sqlite'

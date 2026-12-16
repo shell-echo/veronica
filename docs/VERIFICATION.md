@@ -45,6 +45,8 @@ Veronica 提供一系列自包含 CLI 命令，用于在提交或发布前生成
 | 部署资格综合校验（8 项） | `veronica verify-deployment-qualification` | `verify-deployment-qualification` |
 | 生产就绪综合校验（8 项） | `veronica verify-production-readiness [--verify-archived-crypto]` | `verify-production-readiness` |
 
+> **干净检出基线复现说明**：已签署归档的 r36 8-Gate 基线绑定了 `tools/contract/requirements.lock` 所声明的 9 个受 SHA-256 锁定契约制品（存放在被 Git 忽略的 `tools/contract/artifacts/` 目录中）。在全新 `git clone` / `git archive` 环境中执行 `verify-production-readiness` 前，请先运行 `python3 -B tools/contract/setup.py --download-artifacts-only` 恢复并校验这 9 个锁定文件，以复现一致的基线摘要。
+
 完整的 Go Witness 13 个子命令说明与编译方式请参阅 [Go Witness 工具手册](../tools/witness_go/README.md)。
 
 ## 诚实边界说明

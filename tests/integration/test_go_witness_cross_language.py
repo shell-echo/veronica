@@ -784,6 +784,12 @@ class TestGoSecondLanguageKernelWitness(unittest.TestCase):
             {
                 'neg': -9007199254740993,
                 'zero': 0,
+                'neg0': json.loads('-0'),
+                'neg0f': json.loads('-0.0'),
+                'sci0': json.loads('1e0'),
+                'sci16': json.loads('1e16'),
+                'scim4': json.loads('1e-4'),
+                'scim5': json.loads('1e-5'),
                 'big': 18446744073709551615,
                 'nested': {'b': [None, False, True], 'a': {}},
             },
@@ -791,11 +797,15 @@ class TestGoSecondLanguageKernelWitness(unittest.TestCase):
         expected_canonical = [
             r'{"ctrl":"\u0000\u0001\u0007\b\t\n\u000b\f\r\u001f","q":"\"quoted\"\\slash"}',
             '{"Z":"upper-before-lower","a":"<tag>&value</tag>","β":"emoji 🚀","中文键":"\u2028line\u2029sep"}',
-            '{"big":18446744073709551615,"neg":-9007199254740993,"nested":{"a":{},"b":[null,false,true]},"zero":0}',
+            '{"big":18446744073709551615,"neg":-9007199254740993,"neg0":0,"neg0f":-0.0,"nested":{"a":{},"b":[null,false,true]},"sci0":1.0,"sci16":1e+16,"scim4":0.0001,"scim5":1e-05,"zero":0}',
         ]
         for obj, expected in zip(conformance_payloads, expected_canonical):
             got = json.dumps(obj, sort_keys=True, separators=(',', ':'), ensure_ascii=False, allow_nan=False)
             self.assertEqual(got, expected)
+
+        # Unpaired Unicode surrogate cannot be UTF-8 encoded in Python, matching Go witness rejection.
+        with self.assertRaises(UnicodeEncodeError):
+            json.dumps(json.loads(r'{"s":"\ud800"}'), sort_keys=True, separators=(',', ':'), ensure_ascii=False).encode('utf-8')
 
         # Also verify Python refuses NaN/Infinity with allow_nan=False matching Go strict decoding.
         for bad_float in (float('nan'), float('inf'), float('-inf')):

@@ -62,10 +62,16 @@ func TestCanonicalJSONConformanceVectors(t *testing.T) {
 			obj: map[string]any{
 				"neg":    json.Number("-9007199254740993"),
 				"zero":   json.Number("0"),
+				"neg0":   json.Number("-0"),
+				"neg0f":  json.Number("-0.0"),
+				"sci0":   json.Number("1e0"),
+				"sci16":  json.Number("1e16"),
+				"scim4":  json.Number("1e-4"),
+				"scim5":  json.Number("1e-5"),
 				"big":    json.Number("18446744073709551615"),
 				"nested": map[string]any{"b": []any{nil, false, true}, "a": map[string]any{}},
 			},
-			want: `{"big":18446744073709551615,"neg":-9007199254740993,"nested":{"a":{},"b":[null,false,true]},"zero":0}`,
+			want: `{"big":18446744073709551615,"neg":-9007199254740993,"neg0":0,"neg0f":-0.0,"nested":{"a":{},"b":[null,false,true]},"sci0":1.0,"sci16":1e+16,"scim4":0.0001,"scim5":1e-05,"zero":0}`,
 		},
 	}
 	for _, tc := range vectors {
@@ -78,8 +84,25 @@ func TestCanonicalJSONConformanceVectors(t *testing.T) {
 		}
 	}
 
-	// Strict decoding negative vectors.
+	// Valid surrogate pair decoding (emoji 🚀 = \uD83D\uDE80) must succeed and canonicalize identically.
 	dir := t.TempDir()
+	validSurrogateFile := filepath.Join(dir, "valid_surrogate.json")
+	if err := os.WriteFile(validSurrogateFile, []byte(`{"rocket":"\uD83D\uDE80","neg0":-0,"one":1e0}`), 0o600); err != nil {
+		t.Fatalf("write valid_surrogate failed: %v", err)
+	}
+	parsedValid, err := readJSONObjectNoSymlink(validSurrogateFile)
+	if err != nil {
+		t.Fatalf("expected valid surrogate pair to parse, got %v", err)
+	}
+	var surBuf bytes.Buffer
+	if err := writeCanonicalJSON(&surBuf, parsedValid); err != nil {
+		t.Fatalf("writeCanonicalJSON failed: %v", err)
+	}
+	if got, want := surBuf.String(), `{"neg0":0,"one":1.0,"rocket":"🚀"}`; got != want {
+		t.Fatalf("surrogate/number canonical mismatch:\n got: %s\nwant: %s", got, want)
+	}
+
+	// Strict decoding negative vectors.
 	negatives := []struct {
 		name    string
 		raw     []byte
@@ -91,6 +114,9 @@ func TestCanonicalJSONConformanceVectors(t *testing.T) {
 		{"nan_token", []byte(`{"a":NaN}`), "witness-invalid-json"},
 		{"infinity_token", []byte(`{"a":Infinity}`), "witness-invalid-json"},
 		{"invalid_utf8", []byte{'"', 0xff, 0xfe, '"'}, "witness-invalid-utf8"},
+		{"unpaired_high_surrogate", []byte(`{"s":"\ud800"}`), "witness-invalid-unicode-surrogate"},
+		{"unpaired_low_surrogate", []byte(`{"s":"\udc00"}`), "witness-invalid-unicode-surrogate"},
+		{"broken_surrogate_pair", []byte(`{"s":"\ud800\u0041"}`), "witness-invalid-unicode-surrogate"},
 		{"top_level_array", []byte(`[1,2,3]`), "witness-json-must-be-object"},
 	}
 	for _, tc := range negatives {

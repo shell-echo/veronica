@@ -210,8 +210,12 @@ class TestProductionReadinessVerifier(unittest.TestCase):
             self.assertTrue(ver['verified'])
             self.assertEqual(ver['production_readiness_digest'], doc['production_readiness_digest'])
 
-            # Negative: --verify-file combined with --output or --repo-root fails closed
-            for extra_args in (['--output', str(tdir / 'x.json')], ['--repo-root', str(REPO_ROOT)]):
+            # Negative: --verify-file combined with --output, --repo-root, or --verify-archived-crypto fails closed
+            for extra_args in (
+                ['--output', str(tdir / 'x.json')],
+                ['--repo-root', str(REPO_ROOT)],
+                ['--verify-archived-crypto'],
+            ):
                 bad_combo = subprocess.run(
                     [
                         sys.executable, '-B', '-m', 'veronica.cli',

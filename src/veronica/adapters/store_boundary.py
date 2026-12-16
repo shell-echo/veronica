@@ -334,10 +334,28 @@ class SqliteAgentStoreBundle:
                 erased_message_count INTEGER NOT NULL DEFAULT 0,
                 deleted_by_principal_id TEXT NOT NULL DEFAULT '',
                 deleted_reason TEXT NOT NULL DEFAULT '',
-                tombstone_digest TEXT NOT NULL DEFAULT ''
+                tombstone_digest TEXT NOT NULL DEFAULT '',
+                erasure_checkpoint_verified INTEGER NOT NULL DEFAULT 0
             )
             """
         )
+        cols = {str(r[1]) for r in self._session_db.execute('PRAGMA table_info(agent_sessions)').fetchall()}
+        if 'erasure_checkpoint_verified' not in cols:
+            self._session_db.execute('BEGIN IMMEDIATE')
+            try:
+                cols = {str(r[1]) for r in self._session_db.execute('PRAGMA table_info(agent_sessions)').fetchall()}
+                if 'erasure_checkpoint_verified' not in cols:
+                    self._session_db.execute(
+                        'ALTER TABLE agent_sessions ADD COLUMN erasure_checkpoint_verified INTEGER NOT NULL DEFAULT 1'
+                    )
+                self._session_db.execute('COMMIT')
+            except sqlite3.OperationalError as exc:
+                self._session_db.execute('ROLLBACK')
+                if 'duplicate column name' not in str(exc).lower():
+                    raise
+            except BaseException:
+                self._session_db.execute('ROLLBACK')
+                raise
         self._session_db.execute(
             """
             CREATE TABLE IF NOT EXISTS agent_session_messages (
@@ -735,31 +753,59 @@ class SqliteAgentStoreBundle:
             raise
 
     def export_store_audit_stats(self) -> dict:
-        for conn, name in (
+        conns = (
             (self._grant_db, AGENT_STORE_FILENAMES[0]),
             (self._usage_db, AGENT_STORE_FILENAMES[1]),
             (self._turn_db, AGENT_STORE_FILENAMES[2]),
-        ):
+        )
+        for conn, name in conns:
             _assert_wal_checkpoint_complete(conn, name)
 
-        store_sha256s = {
-            AGENT_STORE_FILENAMES[0]: _file_sha256(self._grant_path),
-            AGENT_STORE_FILENAMES[1]: _file_sha256(self._usage_path),
-            AGENT_STORE_FILENAMES[2]: _file_sha256(self._turn_path),
-        }
-        grant_count = int(self._grant_db.execute('SELECT COUNT(*) FROM agent_grants').fetchone()[0])
-        active_grant_count = int(
-            self._grant_db.execute("SELECT COUNT(*) FROM agent_grants WHERE state = 'active'").fetchone()[0]
+        # Hold read transactions across file hashing and SQL aggregation so each store's
+        # digest and aggregate counts reflect a consistent snapshot, and verify `-wal`
+        # remained empty before and after hashing.
+        store_paths = (
+            (self._grant_path, AGENT_STORE_FILENAMES[0]),
+            (self._usage_path, AGENT_STORE_FILENAMES[1]),
+            (self._turn_path, AGENT_STORE_FILENAMES[2]),
         )
-        completed_turn_count = int(
-            self._turn_db.execute("SELECT COUNT(*) FROM agent_turn_log WHERE status = 'completed'").fetchone()[0]
-        )
-        failed_turn_count = int(
-            self._turn_db.execute("SELECT COUNT(*) FROM agent_turn_log WHERE status = 'failed'").fetchone()[0]
-        )
-        total_tokens_used = int(
-            self._usage_db.execute('SELECT COALESCE(SUM(total_tokens), 0) FROM llm_usage_ledger').fetchone()[0]
-        )
+        started: List[sqlite3.Connection] = []
+        try:
+            for conn, _ in conns:
+                conn.execute('BEGIN DEFERRED')
+                started.append(conn)
+            grant_count = int(self._grant_db.execute('SELECT COUNT(*) FROM agent_grants').fetchone()[0])
+            active_grant_count = int(
+                self._grant_db.execute("SELECT COUNT(*) FROM agent_grants WHERE state = 'active'").fetchone()[0]
+            )
+            completed_turn_count = int(
+                self._turn_db.execute("SELECT COUNT(*) FROM agent_turn_log WHERE status = 'completed'").fetchone()[0]
+            )
+            failed_turn_count = int(
+                self._turn_db.execute("SELECT COUNT(*) FROM agent_turn_log WHERE status = 'failed'").fetchone()[0]
+            )
+            total_tokens_used = int(
+                self._usage_db.execute('SELECT COALESCE(SUM(total_tokens), 0) FROM llm_usage_ledger').fetchone()[0]
+            )
+            for p, name in store_paths:
+                wal_p = Path(str(p) + '-wal')
+                if wal_p.exists() and wal_p.stat().st_size != 0:
+                    raise RuntimeError(f'agent-store-wal-checkpoint-incomplete:{name}')
+            store_sha256s = {
+                AGENT_STORE_FILENAMES[0]: _file_sha256(self._grant_path),
+                AGENT_STORE_FILENAMES[1]: _file_sha256(self._usage_path),
+                AGENT_STORE_FILENAMES[2]: _file_sha256(self._turn_path),
+            }
+            for p, name in store_paths:
+                wal_p = Path(str(p) + '-wal')
+                if wal_p.exists() and wal_p.stat().st_size != 0:
+                    raise RuntimeError(f'agent-store-wal-checkpoint-incomplete:{name}')
+        finally:
+            for conn in started:
+                try:
+                    conn.execute('ROLLBACK')
+                except Exception:
+                    pass
         return {
             'store_sha256s': store_sha256s,
             'grant_count': grant_count,
@@ -791,8 +837,8 @@ class SqliteAgentStoreBundle:
                 INSERT INTO agent_sessions (
                     session_id, tenant_id, principal_id, grant_id, state,
                     system_prompt, erased_message_count, deleted_by_principal_id,
-                    deleted_reason, tombstone_digest
-                ) VALUES (?, ?, ?, ?, 'active', ?, 0, '', '', '')
+                    deleted_reason, tombstone_digest, erasure_checkpoint_verified
+                ) VALUES (?, ?, ?, ?, 'active', ?, 0, '', '', '', 0)
                 """,
                 (session_id, tenant_id, principal_id, grant_id, system_prompt),
             )
@@ -819,7 +865,7 @@ class SqliteAgentStoreBundle:
             """
             SELECT session_id, tenant_id, principal_id, grant_id, state,
                    system_prompt, erased_message_count, deleted_by_principal_id,
-                   deleted_reason, tombstone_digest
+                   deleted_reason, tombstone_digest, erasure_checkpoint_verified
             FROM agent_sessions WHERE session_id = ?
             """,
             (session_id,),
@@ -844,7 +890,11 @@ class SqliteAgentStoreBundle:
             'tombstone_digest': row[9],
         }
         if row[4] == 'deleted':
-            res['erasure_guarantee'] = 'sqlite-secure-delete-and-wal-checkpoint'
+            res['erasure_guarantee'] = (
+                'sqlite-secure-delete-and-wal-checkpoint'
+                if int(row[10]) == 1
+                else 'sqlite-logical-delete-checkpoint-pending'
+            )
         return res
 
     def list_sessions(self, *, principal_id: Optional[str] = None) -> List[dict]:
@@ -953,6 +1003,26 @@ class SqliteAgentStoreBundle:
             self._session_db.execute('ROLLBACK')
             raise
 
+    def _finalize_erasure_checkpoint(self, session_id: str) -> None:
+        """Verify WAL truncation completes before persisting `erasure_checkpoint_verified = 1`."""
+        _assert_wal_checkpoint_complete(self._session_db, AGENT_SESSION_STORE_FILENAME)
+        self._session_db.execute('BEGIN IMMEDIATE')
+        try:
+            self._session_db.execute(
+                "UPDATE agent_sessions SET erasure_checkpoint_verified = 1 WHERE session_id = ? AND state = 'deleted'",
+                (session_id,),
+            )
+            self._session_db.execute('COMMIT')
+        except BaseException:
+            self._session_db.execute('ROLLBACK')
+            raise
+        # Best-effort truncate for the flag update itself; the erased payload WAL
+        # was already verified truncated above so we do not raise a contradictory error.
+        try:
+            self._session_db.execute('PRAGMA wal_checkpoint(TRUNCATE)')
+        except Exception:
+            pass
+
     def delete_session(
         self,
         *,
@@ -962,13 +1032,15 @@ class SqliteAgentStoreBundle:
         reason: str,
         allow_tenant_admin_override: bool = False,
     ) -> dict:
+        needs_checkpoint_recovery = False
+        already_deleted_resp: Optional[dict] = None
         self._session_db.execute('BEGIN IMMEDIATE')
         try:
             row = self._session_db.execute(
                 """
                 SELECT tenant_id, principal_id, grant_id, state,
                        erased_message_count, deleted_by_principal_id,
-                       deleted_reason, tombstone_digest
+                       deleted_reason, tombstone_digest, erasure_checkpoint_verified
                 FROM agent_sessions WHERE session_id = ?
                 """,
                 (session_id,),
@@ -981,7 +1053,7 @@ class SqliteAgentStoreBundle:
                 raise PermissionError('agent-session-principal-mismatch')
             if row[3] == 'deleted':
                 self._session_db.execute('COMMIT')
-                return {
+                already_deleted_resp = {
                     'session_id': session_id,
                     'tenant_id': row[0],
                     'principal_id': row[1],
@@ -994,39 +1066,46 @@ class SqliteAgentStoreBundle:
                     'tombstone_digest': row[7],
                     'erasure_guarantee': 'sqlite-secure-delete-and-wal-checkpoint',
                 }
-            cnt_row = self._session_db.execute(
-                'SELECT COUNT(*) FROM agent_session_messages WHERE session_id = ?',
-                (session_id,),
-            ).fetchone()
-            erased_count = int(cnt_row[0]) if cnt_row is not None else 0
-            tombstone = compute_session_tombstone_digest(
-                tenant_id=row[0],
-                session_id=session_id,
-                owner_principal_id=row[1],
-                grant_id=row[2],
-                erased_message_count=erased_count,
-                deleted_by_principal_id=caller_principal_id,
-                deleted_reason=reason,
-            )
-            self._session_db.execute('DELETE FROM agent_session_messages WHERE session_id = ?', (session_id,))
-            self._session_db.execute(
-                """
-                UPDATE agent_sessions
-                SET state = 'deleted',
-                    system_prompt = '',
-                    erased_message_count = ?,
-                    deleted_by_principal_id = ?,
-                    deleted_reason = ?,
-                    tombstone_digest = ?
-                WHERE session_id = ?
-                """,
-                (erased_count, caller_principal_id, reason, tombstone, session_id),
-            )
-            self._session_db.execute('COMMIT')
+                needs_checkpoint_recovery = (int(row[8]) != 1)
+            else:
+                cnt_row = self._session_db.execute(
+                    'SELECT COUNT(*) FROM agent_session_messages WHERE session_id = ?',
+                    (session_id,),
+                ).fetchone()
+                erased_count = int(cnt_row[0]) if cnt_row is not None else 0
+                tombstone = compute_session_tombstone_digest(
+                    tenant_id=row[0],
+                    session_id=session_id,
+                    owner_principal_id=row[1],
+                    grant_id=row[2],
+                    erased_message_count=erased_count,
+                    deleted_by_principal_id=caller_principal_id,
+                    deleted_reason=reason,
+                )
+                self._session_db.execute('DELETE FROM agent_session_messages WHERE session_id = ?', (session_id,))
+                self._session_db.execute(
+                    """
+                    UPDATE agent_sessions
+                    SET state = 'deleted',
+                        system_prompt = '',
+                        erased_message_count = ?,
+                        deleted_by_principal_id = ?,
+                        deleted_reason = ?,
+                        tombstone_digest = ?,
+                        erasure_checkpoint_verified = 0
+                    WHERE session_id = ?
+                    """,
+                    (erased_count, caller_principal_id, reason, tombstone, session_id),
+                )
+                self._session_db.execute('COMMIT')
         except BaseException:
             self._session_db.execute('ROLLBACK')
             raise
-        _assert_wal_checkpoint_complete(self._session_db, AGENT_SESSION_STORE_FILENAME)
+        if already_deleted_resp is not None:
+            if needs_checkpoint_recovery:
+                self._finalize_erasure_checkpoint(session_id)
+            return already_deleted_resp
+        self._finalize_erasure_checkpoint(session_id)
         return {
             'session_id': session_id,
             'tenant_id': row[0],

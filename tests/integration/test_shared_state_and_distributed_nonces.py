@@ -610,6 +610,20 @@ class TestSharedStateAndDistributedNonces(unittest.TestCase):
                 unpack_workorder_stores(root / 'bad_dst', bad_b64, bad_dig, ('corrupt.sqlite',))
             self.assertFalse((root / 'bad_dst' / 'corrupt.sqlite').exists())
 
+            # P2-NEW-01: Zero-byte .sqlite files must also be rejected fail-closed on pack and unpack.
+            (bad_dir / 'empty.sqlite').write_bytes(b'')
+            with self.assertRaisesRegex(ValueError, 'platform-state-sqlite-corrupted:empty.sqlite'):
+                pack_workorder_stores(bad_dir, ('empty.sqlite',))
+            empty_payload = _json.dumps(
+                {'empty.sqlite': base64.b64encode(b'').decode('ascii')},
+                sort_keys=True,
+                separators=(',', ':'),
+            ).encode('utf-8')
+            empty_dig = 'sha256:' + hashlib.sha256(empty_payload).hexdigest()
+            empty_b64 = base64.b64encode(gzip.compress(empty_payload, mtime=0)).decode('ascii')
+            with self.assertRaisesRegex(ValueError, 'platform-state-sqlite-corrupted:empty.sqlite'):
+                unpack_workorder_stores(root / 'empty_dst', empty_b64, empty_dig, ('empty.sqlite',))
+
     def test_p2_hardening_lru_runners_external_llm_guard_deep_ready_openapi_and_nonce_durability(self) -> None:
         """Regression for P2-03, P2-04, P2-05, P2-06, P2-07 and stdlib HTTP probe query-param parity."""
         from veronica.tenant_runtime import (
@@ -730,6 +744,25 @@ class TestSharedStateAndDistributedNonces(unittest.TestCase):
                     srv.server_close()
                     t_srv.join(timeout=3.0)
 
+                # P2-NEW-05: Probe unlink failure MUST mark readiness not_ready (never silently ready).
+                from unittest import mock as _mock
+
+                orig_unlink = Path.unlink
+
+                def _fail_probe_unlink(self_p, *a, **kw):
+                    if self_p.name.startswith('.veronica_ready_probe.'):
+                        raise OSError('simulated-unlink-failure')
+                    return orig_unlink(self_p, *a, **kw)
+
+                with _mock.patch.object(Path, 'unlink', _fail_probe_unlink):
+                    ok_ul, body_ul = rt.readiness()
+                    self.assertFalse(ok_ul)
+                    self.assertEqual(body_ul['status'], 'not_ready')
+                    self.assertEqual(body_ul['checks']['data_dir'], 'storage-unavailable')
+                # Clean up any leftover probe file from the mocked unlink failure.
+                for leftover in rt._tenants_root.glob('.veronica_ready_probe.*'):
+                    orig_unlink(leftover)
+
                 # Read-only tenants root must make readiness fail closed (not_ready / storage-unavailable).
                 tenants_root = rt._tenants_root
                 tenants_root.chmod(0o555)
@@ -743,6 +776,11 @@ class TestSharedStateAndDistributedNonces(unittest.TestCase):
                     tenants_root.chmod(0o755)
             finally:
                 rt.close()
+
+            # P2-NEW-04: Closed runtime MUST fail closed instead of allocating new runners.
+            with self.assertRaisesRegex(RuntimeError, 'multitenant-runtime-closed'):
+                rt.list_agent_grants('tenant-1', 'p-1', 'tenant-1')
+            self.assertEqual(rt.runtime_counts()['cached_agent_runner_count'], 0)
 
 
 if __name__ == '__main__':

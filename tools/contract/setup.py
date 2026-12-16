@@ -227,13 +227,24 @@ def inspect_wheel(path, item):
 
 
 def main():
-    require(platform.system() == 'Darwin' and platform.machine() == 'arm64', 'only admitted Darwin arm64')
-    require(not VENV.exists() and not VENV.is_symlink(), 'venv already exists')
+    download_only = '--download-artifacts-only' in sys.argv[1:]
+    unknown_args = [a for a in sys.argv[1:] if a != '--download-artifacts-only']
+    require(not unknown_args, f'unknown arguments: {unknown_args}')
+    if not download_only:
+        require(platform.system() == 'Darwin' and platform.machine() == 'arm64', 'only admitted Darwin arm64')
+        require(not VENV.exists() and not VENV.is_symlink(), 'venv already exists')
     ARTIFACTS.mkdir(exist_ok=True)
     require(not ARTIFACTS.is_symlink(), 'artifact root symlink')
     data = json.loads((ROOT / 'requirements.lock').read_text())
     runtime = acquire(data['runtime'])
     wheels = [inspect_wheel(acquire(w), w) for w in data['wheels']]
+    if download_only:
+        print(json.dumps({
+            'artifacts_dir': str(ARTIFACTS),
+            'verified_artifact_count': 1 + len(wheels),
+            'download_only': True,
+        }, indent=2))
+        return
     interpreter = inspect_runtime(runtime)
     with tempfile.TemporaryDirectory(prefix='setup-', dir=ARTIFACTS) as temp:
         env = child_environment(temp)

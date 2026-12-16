@@ -23,6 +23,7 @@ import json
 import os
 from pathlib import Path
 import re
+import secrets
 import shutil
 import signal
 import socket
@@ -287,6 +288,7 @@ class MultiTenantPlatformRuntime:
             if type(max_cached_agent_runners) is not int or max_cached_agent_runners <= 0:
                 raise ValueError('multitenant-invalid-max-cached-agent-runners')
             self._max_cached_agent_runners = max_cached_agent_runners
+        self._closed = False
         self._agent_runners: OrderedDict[str, GovernedAgentLlmRunner] = OrderedDict()
         self._agent_runner_inflight: Dict[GovernedAgentLlmRunner, int] = {}
         self._agent_runners_deferred_close: set[GovernedAgentLlmRunner] = set()
@@ -535,6 +537,8 @@ class MultiTenantPlatformRuntime:
 
         key = (t_tenant, wo_id)
         with self._registry_lock:
+            if self._closed:
+                raise RuntimeError('multitenant-runtime-closed')
             existing_principal = self._owners.get(key)
             if existing_principal is not None:
                 if existing_principal != c_principal:
@@ -593,6 +597,8 @@ class MultiTenantPlatformRuntime:
         probe against PostgreSQL (in Option A3 mode) with zero DSN/password leakage.
         """
         data_dir_ok = False
+        probe_path: Optional[Path] = None
+        probe_created = False
         try:
             if (
                 self.data_dir.is_dir()
@@ -600,21 +606,29 @@ class MultiTenantPlatformRuntime:
                 and self._tenants_root.is_dir()
                 and not self._tenants_root.is_symlink()
             ):
-                probe_path = self._tenants_root / f'.veronica_ready_probe.{os.getpid()}.{threading.get_ident()}'
-                if not probe_path.is_symlink():
-                    flags = os.O_WRONLY | os.O_CREAT | os.O_TRUNC | getattr(os, 'O_NOFOLLOW', 0)
-                    fd = os.open(str(probe_path), flags, 0o600)
-                    try:
-                        os.write(fd, b'ok')
-                    finally:
-                        os.close(fd)
-                        try:
-                            probe_path.unlink()
-                        except OSError:
-                            pass
-                    data_dir_ok = True
+                probe_path = (
+                    self._tenants_root
+                    / f'.veronica_ready_probe.{os.getpid()}.{threading.get_ident()}.{secrets.token_hex(6)}'
+                )
+                flags = os.O_WRONLY | os.O_CREAT | os.O_EXCL | getattr(os, 'O_NOFOLLOW', 0)
+                fd = os.open(str(probe_path), flags, 0o600)
+                probe_created = True
+                try:
+                    written = os.write(fd, b'ok')
+                    if written != 2:
+                        raise OSError('ready-probe-short-write')
+                finally:
+                    os.close(fd)
+                probe_path.unlink()
+                probe_created = False
+                data_dir_ok = True
         except OSError:
             data_dir_ok = False
+            if probe_created and probe_path is not None:
+                try:
+                    probe_path.unlink()
+                except OSError:
+                    pass
         checks: Dict[str, str] = {
             'data_dir': 'ok' if data_dir_ok else 'storage-unavailable',
         }
@@ -884,6 +898,8 @@ class MultiTenantPlatformRuntime:
         if c_tenant != t_tenant:
             raise PermissionError('cross-tenant-access-denied')
         with self._registry_lock:
+            if self._closed:
+                raise RuntimeError('multitenant-runtime-closed')
             host = self._module_hosts.get(t_tenant)
             op_lock = self._module_op_locks.get(t_tenant)
             if host is None or op_lock is None:
@@ -1121,6 +1137,8 @@ class MultiTenantPlatformRuntime:
             raise PermissionError('cross-tenant-access-denied')
         evicted: list[GovernedAgentLlmRunner] = []
         with self._registry_lock:
+            if self._closed:
+                raise RuntimeError('multitenant-runtime-closed')
             runner = self._agent_runners.get(t_tenant)
             if runner is not None:
                 self._agent_runners.move_to_end(t_tenant)
@@ -1622,6 +1640,7 @@ class MultiTenantPlatformRuntime:
 
     def close(self) -> None:
         with self._registry_lock:
+            self._closed = True
             runtimes = list(self._runtimes.values())
             self._runtimes.clear()
             hosts = list(self._module_hosts.values())

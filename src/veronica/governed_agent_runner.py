@@ -93,8 +93,14 @@ def _estimate_prompt_tokens(request: LlmCompletionRequest) -> int:
             total += max(1, words, (byte_len + 3) // 4)
         else:
             total += 1
+        if m.tool_call_id:
+            extra_tool_bytes += len(m.tool_call_id.encode('utf-8'))
         for tc in m.tool_calls:
-            extra_tool_bytes += len(tc.name.encode('utf-8')) + len(tc.arguments_json.encode('utf-8'))
+            extra_tool_bytes += (
+                len(tc.call_id.encode('utf-8'))
+                + len(tc.name.encode('utf-8'))
+                + len(tc.arguments_json.encode('utf-8'))
+            )
     for t in request.tools:
         extra_tool_bytes += len(json.dumps(t.to_openai_dict(), sort_keys=True, separators=(',', ':')).encode('utf-8'))
     if extra_tool_bytes > 0:
@@ -125,11 +131,15 @@ class GovernedAgentLlmRunner:
         provider: LlmProviderPort,
         *,
         store: Optional[AgentStorePort] = None,
+        prompt_token_estimator: Optional[Callable[[LlmCompletionRequest], int]] = None,
     ) -> None:
         self._tenant_id = _validate_id(tenant_id, 'tenant_id')
         if not isinstance(provider, LlmProviderPort):
             raise ValueError('agent-invalid-llm-provider')
+        if prompt_token_estimator is not None and not callable(prompt_token_estimator):
+            raise ValueError('agent-invalid-prompt-token-estimator')
         self._provider = provider
+        self._prompt_token_estimator = prompt_token_estimator
         self._lock = threading.RLock()
 
         if store is not None:
@@ -285,6 +295,11 @@ class GovernedAgentLlmRunner:
             budget_limit = int(grant['budget_token_limit'])
             used_before = self._store.used_tokens_for_grant(gid)
             est_prompt_tokens = _estimate_prompt_tokens(request)
+            if self._prompt_token_estimator is not None:
+                custom_est = self._prompt_token_estimator(request)
+                if type(custom_est) is not int or custom_est < 0:
+                    raise ValueError('agent-invalid-prompt-token-estimate')
+                est_prompt_tokens = max(est_prompt_tokens, custom_est)
             if used_before + est_prompt_tokens + request.max_tokens > budget_limit:
                 raise PermissionError('agent-budget-exceeded')
 

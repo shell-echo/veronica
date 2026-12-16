@@ -2,7 +2,7 @@
 
 Isolates request authentication behind `SignatureVerifierPort` and replay protection
 behind `NonceStorePort` so HMAC-SHA256 and Ed25519 verifiers can plug into in-memory,
-shared SQLite WAL, or distributed PostgreSQL UNLOGGED nonce stores without modifying
+shared SQLite WAL, or distributed PostgreSQL (WAL-logged by default, optional UNLOGGED) nonce stores without modifying
 domain or routing code.
 """
 

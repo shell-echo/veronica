@@ -24,6 +24,7 @@ import math
 import os
 from pathlib import Path
 import re
+import signal
 import subprocess
 import sys
 import threading
@@ -521,17 +522,47 @@ class GovernedModuleHost:
             payload_json = json.dumps(payload, ensure_ascii=False)
         except Exception as exc:
             raise ValueError(f'module-payload-not-json-serializable:{mod_id}') from exc
+        popen_kwargs: Dict[str, object] = {
+            'stdin': subprocess.PIPE,
+            'stdout': subprocess.PIPE,
+            'stderr': subprocess.PIPE,
+            'cwd': str(ep_path.parent),
+            'env': clean_env,
+        }
+        if os.name == 'posix':
+            popen_kwargs['start_new_session'] = True
         proc = subprocess.Popen(
             [sys.executable, '-I', '-B', '-c', _SUBPROCESS_BOOTSTRAP, str(ep_path), f'veronica_mod_{mod_id.replace("-", "_")}'],
-            stdin=subprocess.PIPE,
-            stdout=subprocess.PIPE,
-            stderr=subprocess.PIPE,
-            cwd=str(ep_path.parent),
-            env=clean_env,
+            **popen_kwargs,  # type: ignore[arg-type]
         )
+
+        def _terminate_tree() -> None:
+            try:
+                if os.name == 'posix':
+                    os.killpg(proc.pid, signal.SIGKILL)
+                else:
+                    proc.kill()
+            except OSError:
+                try:
+                    proc.kill()
+                except OSError:
+                    pass
+
         stdout_chunks: list[bytes] = []
         stdout_oversized = [False]
         stderr_oversized = [False]
+        payload_bytes = payload_json.encode('utf-8')
+
+        def _feed_stdin(stream) -> None:
+            try:
+                stream.write(payload_bytes)
+            except (BrokenPipeError, OSError):
+                pass
+            finally:
+                try:
+                    stream.close()
+                except OSError:
+                    pass
 
         def _drain_stream(stream, sink: Optional[list], limit: int, flag: list) -> None:
             total = 0
@@ -543,10 +574,7 @@ class GovernedModuleHost:
                     total += len(chunk)
                     if total > limit:
                         flag[0] = True
-                        try:
-                            proc.kill()
-                        except OSError:
-                            pass
+                        _terminate_tree()
                         break
                     if sink is not None:
                         sink.append(chunk)
@@ -557,27 +585,24 @@ class GovernedModuleHost:
                     pass
 
         assert proc.stdin is not None and proc.stdout is not None and proc.stderr is not None
+        t_in = threading.Thread(target=_feed_stdin, args=(proc.stdin,), daemon=True)
         t_out = threading.Thread(target=_drain_stream, args=(proc.stdout, stdout_chunks, MAX_SUBPROCESS_OUTPUT_BYTES, stdout_oversized), daemon=True)
         t_err = threading.Thread(target=_drain_stream, args=(proc.stderr, None, MAX_SUBPROCESS_STDERR_BYTES, stderr_oversized), daemon=True)
+        t_in.start()
         t_out.start()
         t_err.start()
         try:
             try:
-                proc.stdin.write(payload_json.encode('utf-8'))
-            except BrokenPipeError:
-                pass
-            finally:
-                try:
-                    proc.stdin.close()
-                except OSError:
-                    pass
-            try:
                 rc = proc.wait(timeout=self._subprocess_timeout_seconds)
             except subprocess.TimeoutExpired as exc:
-                proc.kill()
-                proc.wait(timeout=2.0)
+                _terminate_tree()
+                try:
+                    proc.wait(timeout=2.0)
+                except subprocess.TimeoutExpired:
+                    pass
                 raise TimeoutError(f'module-subprocess-timeout:{mod_id}') from exc
         finally:
+            t_in.join(timeout=2.0)
             t_out.join(timeout=2.0)
             t_err.join(timeout=2.0)
 

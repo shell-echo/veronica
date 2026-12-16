@@ -35,11 +35,18 @@ jobs:
         run: |
           if [ "${GITHUB_EVENT_NAME}" = "pull_request" ] && [ -n "${{ github.event.pull_request.base.sha }}" ]; then
             git diff --check "${{ github.event.pull_request.base.sha }}...HEAD"
+          elif [ "${GITHUB_EVENT_NAME}" = "push" ] && [ -n "${{ github.event.before }}" ] \
+            && [ "${{ github.event.before }}" != "0000000000000000000000000000000000000000" ] \
+            && git cat-file -e "${{ github.event.before }}^{commit}" 2>/dev/null; then
+            git diff --check "${{ github.event.before }}...HEAD"
           elif git rev-parse --verify HEAD~1 >/dev/null 2>&1; then
             git diff --check HEAD~1...HEAD
           else
             git diff --check
           fi
+
+      - name: Restore SHA256-locked contract artifacts for r36 baseline reproducibility
+        run: python -B tools/contract/setup.py --download-artifacts-only
 
       - name: Run C4 integrity and closure unit tests (zero third-party deps)
         env:
@@ -198,6 +205,9 @@ jobs:
           go vet ./...
           go test -count=1 -v ./...
 
+      - name: Restore SHA256-locked contract artifacts for cross-language production readiness baseline
+        run: python -B tools/contract/setup.py --download-artifacts-only
+
       - name: Run Python-to-Go cross-language verification suite (all 13 artifact classes)
         env:
           PYTHONPATH: src:spec/contract/source_inputs
@@ -273,6 +283,9 @@ jobs:
           go-version: "1.22"
           cache: false
 
+      - name: Restore SHA256-locked contract artifacts for r36 baseline reproducibility
+        run: python -B tools/contract/setup.py --download-artifacts-only
+
       - name: Install SHA256-locked Option A3 runtime stack into isolated venv (zero unpinned pip)
         env:
           PYTHONPATH: src:spec/contract/source_inputs
@@ -281,18 +294,26 @@ jobs:
           --lock-file tools/runtime/requirements.a3.lock.json
           --venv-dir "${RUNNER_TEMP}/veronica-a3-venv"
 
-      - name: Run live PostgreSQL, Ed25519, Uvicorn, and shared-state suites (zero skips)
+      - name: Run live PostgreSQL, Ed25519, Uvicorn, and shared-state suites (enforced zero skips)
         env:
           PYTHONPATH: src:spec/contract/source_inputs
           VERONICA_TEST_POSTGRES_DSN: postgresql://veronica:veronica_ci_password@127.0.0.1:5432/veronica_ci
-        run: >-
-          "${RUNNER_TEMP}/veronica-a3-venv/bin/python" -B -m unittest
-          tests.integration.test_postgres_store_adapter
-          tests.integration.test_a2_live_uvicorn_ed25519
-          tests.integration.test_signed_gate_bundle
-          tests.integration.test_shared_state_and_distributed_nonces
-          tests.integration.test_go_witness_cross_language
-          -v
+        run: |
+          "${RUNNER_TEMP}/veronica-a3-venv/bin/python" -B -c "
+          import sys, unittest
+          modules = [
+              'tests.integration.test_postgres_store_adapter',
+              'tests.integration.test_a2_live_uvicorn_ed25519',
+              'tests.integration.test_signed_gate_bundle',
+              'tests.integration.test_shared_state_and_distributed_nonces',
+              'tests.integration.test_go_witness_cross_language',
+          ]
+          suite = unittest.defaultTestLoader.loadTestsFromNames(modules)
+          res = unittest.TextTestRunner(verbosity=2).run(suite)
+          if not res.wasSuccessful() or len(res.skipped) != 0 or res.testsRun < 20:
+              sys.stderr.write(f'FAIL: testsRun={res.testsRun} skipped={len(res.skipped)} failures={len(res.failures)} errors={len(res.errors)}\n')
+              sys.exit(1)
+          "
 
       - name: Independently verify archived 8-gate Ed25519 signoff bundle in Python and Go + crypto PR verifier
         env:

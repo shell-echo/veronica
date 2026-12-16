@@ -1868,6 +1868,68 @@ class TestGovernedAgentLlmRunner(unittest.TestCase):
                     caller_principal_id='p-rec',
                 )
                 self.assertEqual(fetched['erasure_guarantee'], 'sqlite-secure-delete-and-wal-checkpoint')
+
+                # 6. P1-NEW-01: When WAL checkpoint is blocked by an active reader during delete_session,
+                #    delete_session MUST fail closed, get_session MUST report pending checkpoint (NOT full erasure),
+                #    retry while still blocked MUST fail closed, and retry after reader closes MUST finalize erasure.
+                runner2.create_session(
+                    session_id='sess-wal-blocked',
+                    caller_tenant_id='tenant-rec',
+                    caller_principal_id='p-rec',
+                    grant_id='g-rec',
+                    system_prompt='wal-blocked-secret',
+                )
+                from veronica.adapters.store_boundary import AGENT_SESSION_STORE_FILENAME
+
+                sess_db_path = data_dir / AGENT_SESSION_STORE_FILENAME
+                # Shorten busy_timeout on store session connection so WAL contention fails fast in test.
+                runner2._store._session_db.execute('PRAGMA busy_timeout = 50')
+                holder = sqlite3.connect(str(sess_db_path))
+                try:
+                    holder.execute('BEGIN')
+                    self.assertIsNotNone(
+                        holder.execute("SELECT state FROM agent_sessions WHERE session_id = 'sess-wal-blocked'").fetchone()
+                    )
+                    with self.assertRaisesRegex(RuntimeError, 'agent-store-wal-checkpoint-incomplete'):
+                        runner2.delete_session(
+                            session_id='sess-wal-blocked',
+                            caller_tenant_id='tenant-rec',
+                            caller_principal_id='p-rec',
+                            reason='blocked-checkpoint-test',
+                        )
+                    pending_view = runner2.get_session(
+                        session_id='sess-wal-blocked',
+                        caller_tenant_id='tenant-rec',
+                        caller_principal_id='p-rec',
+                    )
+                    self.assertEqual(pending_view['state'], 'deleted')
+                    self.assertEqual(pending_view['erasure_guarantee'], 'sqlite-logical-delete-checkpoint-pending')
+
+                    # Retrying delete_session while reader STILL holds WAL must still fail closed.
+                    with self.assertRaisesRegex(RuntimeError, 'agent-store-wal-checkpoint-incomplete'):
+                        runner2.delete_session(
+                            session_id='sess-wal-blocked',
+                            caller_tenant_id='tenant-rec',
+                            caller_principal_id='p-rec',
+                            reason='blocked-checkpoint-test',
+                        )
+                finally:
+                    holder.close()
+
+                # Once reader releases WAL, retrying delete_session completes checkpoint and promotes guarantee.
+                finalized = runner2.delete_session(
+                    session_id='sess-wal-blocked',
+                    caller_tenant_id='tenant-rec',
+                    caller_principal_id='p-rec',
+                    reason='blocked-checkpoint-test',
+                )
+                self.assertEqual(finalized['erasure_guarantee'], 'sqlite-secure-delete-and-wal-checkpoint')
+                final_view = runner2.get_session(
+                    session_id='sess-wal-blocked',
+                    caller_tenant_id='tenant-rec',
+                    caller_principal_id='p-rec',
+                )
+                self.assertEqual(final_view['erasure_guarantee'], 'sqlite-secure-delete-and-wal-checkpoint')
             finally:
                 runner2.close()
 

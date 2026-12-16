@@ -1833,7 +1833,7 @@ def main(argv=None) -> int:
         )
 
         if args.verify_file is not None:
-            if args.repo_root is not None or args.output is not None:
+            if args.repo_root is not None or args.output is not None or args.verify_archived_crypto:
                 raise ValueError('verify-file-cannot-combine-with-build-options')
             raw_pr = load_gate_evidence_file(args.verify_file)
             ver = verify_production_readiness_bundle(raw_pr)

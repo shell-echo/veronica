@@ -175,6 +175,112 @@ func encodeJSONString(s string) (string, error) {
 	return buf.String(), nil
 }
 
+func canonicalizeJSONFloat(f float64) (string, error) {
+	if math.IsNaN(f) || math.IsInf(f, 0) {
+		return "", errors.New("witness-non-finite-float")
+	}
+	abs := math.Abs(f)
+	if abs != 0 && (abs < 1e-4 || abs >= 1e16) {
+		return strconv.FormatFloat(f, 'e', -1, 64), nil
+	}
+	s := strconv.FormatFloat(f, 'f', -1, 64)
+	if !strings.Contains(s, ".") {
+		s += ".0"
+	}
+	return s, nil
+}
+
+func canonicalizeJSONNumber(raw string) (string, error) {
+	if raw == "" {
+		return "", errors.New("witness-invalid-json-number")
+	}
+	if !strings.ContainsAny(raw, ".eE") {
+		if raw == "-0" {
+			return "0", nil
+		}
+		return raw, nil
+	}
+	f, err := strconv.ParseFloat(raw, 64)
+	if err != nil {
+		return "", fmt.Errorf("witness-invalid-json-number:%w", err)
+	}
+	return canonicalizeJSONFloat(f)
+}
+
+func parseHex4(b []byte) (uint16, bool) {
+	if len(b) < 4 {
+		return 0, false
+	}
+	var out uint16
+	for i := 0; i < 4; i++ {
+		c := b[i]
+		var v uint16
+		switch {
+		case c >= '0' && c <= '9':
+			v = uint16(c - '0')
+		case c >= 'a' && c <= 'f':
+			v = uint16(c - 'a' + 10)
+		case c >= 'A' && c <= 'F':
+			v = uint16(c - 'A' + 10)
+		default:
+			return 0, false
+		}
+		out = (out << 4) | v
+	}
+	return out, true
+}
+
+func validateNoUnpairedSurrogates(raw []byte) error {
+	inString := false
+	for i := 0; i < len(raw); i++ {
+		ch := raw[i]
+		if !inString {
+			if ch == '"' {
+				inString = true
+			}
+			continue
+		}
+		if ch == '"' {
+			inString = false
+			continue
+		}
+		if ch != '\\' {
+			continue
+		}
+		if i+1 >= len(raw) {
+			return errors.New("witness-invalid-json:unterminated-escape")
+		}
+		esc := raw[i+1]
+		if esc != 'u' {
+			i++
+			continue
+		}
+		if i+6 > len(raw) {
+			return errors.New("witness-invalid-json:truncated-unicode-escape")
+		}
+		code, ok := parseHex4(raw[i+2 : i+6])
+		if !ok {
+			return errors.New("witness-invalid-json:invalid-unicode-escape")
+		}
+		if code >= 0xDC00 && code <= 0xDFFF {
+			return errors.New("witness-invalid-unicode-surrogate")
+		}
+		if code >= 0xD800 && code <= 0xDBFF {
+			if i+12 > len(raw) || raw[i+6] != '\\' || raw[i+7] != 'u' {
+				return errors.New("witness-invalid-unicode-surrogate")
+			}
+			low, okLow := parseHex4(raw[i+8 : i+12])
+			if !okLow || low < 0xDC00 || low > 0xDFFF {
+				return errors.New("witness-invalid-unicode-surrogate")
+			}
+			i += 11
+			continue
+		}
+		i += 5
+	}
+	return nil
+}
+
 func writeCanonicalJSON(buf *bytes.Buffer, v any) error {
 	switch val := v.(type) {
 	case nil:
@@ -188,7 +294,11 @@ func writeCanonicalJSON(buf *bytes.Buffer, v any) error {
 		}
 		return nil
 	case json.Number:
-		buf.WriteString(val.String())
+		norm, err := canonicalizeJSONNumber(val.String())
+		if err != nil {
+			return err
+		}
+		buf.WriteString(norm)
 		return nil
 	case int:
 		buf.WriteString(strconv.Itoa(val))
@@ -197,7 +307,11 @@ func writeCanonicalJSON(buf *bytes.Buffer, v any) error {
 		buf.WriteString(strconv.FormatInt(val, 10))
 		return nil
 	case float64:
-		buf.WriteString(strconv.FormatFloat(val, 'f', -1, 64))
+		norm, err := canonicalizeJSONFloat(val)
+		if err != nil {
+			return err
+		}
+		buf.WriteString(norm)
 		return nil
 	case string:
 		enc, err := encodeJSONString(val)
@@ -353,6 +467,9 @@ func readJSONObjectNoSymlink(path string) (map[string]any, error) {
 	}
 	if !utf8.Valid(raw) {
 		return nil, errors.New("witness-invalid-utf8")
+	}
+	if err := validateNoUnpairedSurrogates(raw); err != nil {
+		return nil, err
 	}
 	dec := json.NewDecoder(bytes.NewReader(raw))
 	dec.UseNumber()

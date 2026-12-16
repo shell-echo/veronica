@@ -742,14 +742,18 @@ def _http_json_request(
             raw = resp.read()
             return int(resp.status), json.loads(raw.decode('utf-8')) if raw else None
     except urlerror.HTTPError as exc:
-        raw = exc.read()
+        try:
+            raw = exc.read()
+            code = int(exc.code)
+        finally:
+            exc.close()
         parsed = None
         if raw:
             try:
                 parsed = json.loads(raw.decode('utf-8'))
             except Exception:
                 parsed = raw.decode('utf-8', errors='replace')
-        return int(exc.code), parsed
+        return code, parsed
 
 
 def _wait_for_ready(port: int, proc: subprocess.Popen, *, timeout_s: float = 10.0) -> None:

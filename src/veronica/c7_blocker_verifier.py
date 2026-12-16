@@ -117,12 +117,21 @@ def _honest_maturity() -> dict:
 def _load_c5_manifest(repo_root: Path) -> dict:
     import sys
 
-    source_inputs = (repo_root / 'spec' / 'contract' / 'source_inputs').resolve()
-    if str(source_inputs) not in sys.path:
-        sys.path.insert(0, str(source_inputs))
-    from contract_closure_r36.closure_manifest import build_closure_manifest
+    source_inputs = str((repo_root / 'spec' / 'contract' / 'source_inputs').resolve())
+    inserted = False
+    if source_inputs not in sys.path:
+        sys.path.insert(0, source_inputs)
+        inserted = True
+    try:
+        from contract_closure_r36.closure_manifest import build_closure_manifest
 
-    return build_closure_manifest(repo_root)
+        return build_closure_manifest(repo_root)
+    finally:
+        if inserted:
+            try:
+                sys.path.remove(source_inputs)
+            except ValueError:
+                pass
 
 
 def _audit_b1_original_parents(repo_root: Path) -> dict:

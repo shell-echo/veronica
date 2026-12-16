@@ -1,0 +1,104 @@
+# 快速入门
+
+本指南介绍如何在本地运行 Veronica、启动内置 Web 工作台、使用常用 CLI 命令，以及接入 OpenAI 兼容网关和 MCP 工具宿主。
+
+## 环境要求
+
+- **核心运行时与单测**：Python 3.9 或更高版本（推荐 Python 3.13），**零外部依赖**。
+- **可选生产运行栈（ASGI + Ed25519 + PostgreSQL）**：`uvicorn`、`cryptography`、`httpx`、`asyncpg`，可安装至隔离虚拟环境 `tools/runtime/.venv`。
+- **离线跨语言校验器（可选）**：Go 1.22+（零外部依赖）。
+
+## 1. 运行内置 Web 工作台
+
+使用零依赖命令一键启动本地演示环境，自动初始化示例租户、工作单与受治理模块：
+
+```bash
+PYTHONPATH=src:spec/contract/source_inputs python3 -B -m veronica.cli demo-workbench --work-dir /tmp/veronica-demo
+```
+
+打开终端输出的地址（例如 `http://127.0.0.1:<port>/ui`）即可在浏览器中操作：
+
+- 查看与触发受治理工作单（WorkOrder）
+- 准入、调用、弃用与吊销受治理模块
+- 创建模型预算授权（Grant）并执行受治理 Agent 多轮对话
+- 导出防篡改审计快照并执行会话数据擦除
+
+## 2. 启动多租户 HTTP 服务
+
+### 标准库模式（零依赖，适合开发调试）
+
+```bash
+PYTHONPATH=src:spec/contract/source_inputs python3 -B -m veronica.cli serve-multitenant \
+  --data-dir /tmp/veronica-data \
+  --host 127.0.0.1 \
+  --port 8080
+```
+
+### ASGI + Ed25519 模式（适合生产与容器化）
+
+准备 Ed25519 公钥环文件 `pubkeys.json`（示例格式，生产请使用真实生成的 64 位小写十六进制公钥，系统会自动拒绝全零占位密钥）：
+
+```json
+{
+  "keys": {
+    "k1": "<64-hex-lowercase-ed25519-public-key>"
+  }
+}
+```
+
+使用隔离环境启动 ASGI 服务：
+
+```bash
+PYTHONPATH=src:spec/contract/source_inputs tools/runtime/.venv/bin/python -B -m veronica.cli serve-asgi \
+  --data-dir /tmp/veronica-data \
+  --modules-root modules \
+  --host 127.0.0.1 \
+  --port 8080 \
+  --ed25519-pubkeys-file /path/to/pubkeys.json
+```
+
+## 3. 常用 HTTP 接口概览
+
+完整机器可读接口规范可随时访问 `GET /openapi.json` 获取。
+
+| 接口 | 说明 |
+|---|---|
+| `GET /health` | 进程存活探针 |
+| `GET /ready` | 存储与数据库连接就绪探针（异常时返回 `503`） |
+| `GET /ui` | 零外部 CDN 内置管理工作台 |
+| `GET /metrics?format=prometheus` | Prometheus 指标导出（需验签） |
+| `POST /v1/tenants/{tenant}/workorders/{id}/run` | 执行受治理工作单 |
+| `POST /v1/tenants/{tenant}/modules/{name}/admit` | 准入受治理模块 |
+| `POST /v1/tenants/{tenant}/modules/{name}/invoke` | 调用已准入模块 |
+| `POST /v1/tenants/{tenant}/modules/{name}/revoke` | 即时吊销模块（fail-closed） |
+| `POST /v1/tenants/{tenant}/agent/grants` | 为主体签发模型白名单与令牌预算授权 |
+| `POST /v1/tenants/{tenant}/agent/sessions/{id}/turns` | 执行受治理 Agent 会话轮次 |
+| `DELETE /v1/tenants/{tenant}/agent/sessions/{id}` | 擦除会话数据并生成防篡改墓碑 |
+| `POST /v1/tenants/{tenant}/openai/v1/chat/completions` | OpenAI 兼容受治理聊天补全代理 |
+| `POST /v1/tenants/{tenant}/mcp` | MCP JSON-RPC HTTP 受治理工具入口 |
+
+> 所有 `/v1/tenants/{tenant}/...` 接口均校验签名头与租户/主体头（`X-Veronica-Tenant-Id`、`X-Veronica-Principal-Id`），跨租户或越权请求默认返回 `401` / `403`。
+
+## 4. 启动 MCP `stdio` 工具宿主
+
+如需通过标准输入输出对接本地 MCP 客户端，可直接运行：
+
+```bash
+PYTHONPATH=src:spec/contract/source_inputs python3 -B -m veronica.cli serve-mcp \
+  --data-dir /tmp/veronica-data \
+  --modules-root modules \
+  --tenant-id tenant-demo \
+  --principal-id principal-demo
+```
+
+仅当模块在当前租户下完成显式准入后，`tools/list` 与 `tools/call` 才允许可见与调用；一旦吊销，调用立即返回权限拒绝错误。
+
+## 5. 运行测试套件
+
+```bash
+# 运行全量集成测试套件
+PYTHONPATH=src:spec/contract/source_inputs python3 -B -m unittest discover -s tests/integration -p "test_*.py"
+
+# 运行独立 Go Witness 离线校验器测试
+(cd tools/witness_go && go vet ./... && go test -count=1 ./...)
+```

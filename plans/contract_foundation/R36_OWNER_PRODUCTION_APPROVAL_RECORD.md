@@ -76,4 +76,4 @@ PYTHONPATH=src:spec/contract/source_inputs python3 -B -m veronica.cli verify-rep
 ## 4. 变更失效与再签批规则
 
 - 任何对 `src/`、`spec/contract/source_inputs/`、`modules/`、`deploy/k8s/`、`tools/runtime/requirements.*.lock.json` 或 `tools/witness_go/` 的后继实质变更，都将产生新的 `source_tree_digest` / `module_catalog_digest` / `kernel_baseline_digest`，不自动继承本签批记录，须按既有变更控制流程重新完成自动化双语言验真与独立再签批。
-- 生产上线与运维操作规范继续以 [R36_DEPLOYMENT_QUALIFICATION_RUNBOOK.md](R36_DEPLOYMENT_QUALIFICATION_RUNBOOK.md) 与 [DEPLOYMENT_PROTOTYPE.md](../../docs/DEPLOYMENT_PROTOTYPE.md) 为准。
+- 生产上线与运维操作规范继续以 [R36_DEPLOYMENT_QUALIFICATION_RUNBOOK.md](R36_DEPLOYMENT_QUALIFICATION_RUNBOOK.md) 与 [DEPLOYMENT.md](../../docs/DEPLOYMENT.md) 为准。

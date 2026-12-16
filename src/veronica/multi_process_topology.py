@@ -291,12 +291,16 @@ def _signed_http_json(
         with urlrequest.urlopen(req, timeout=timeout) as resp:
             return resp.status, json.loads(resp.read().decode('utf-8'))
     except urlerror.HTTPError as err:
-        raw = err.read().decode('utf-8', errors='replace')
+        try:
+            raw = err.read().decode('utf-8', errors='replace')
+            code = err.code
+        finally:
+            err.close()
         try:
             parsed = json.loads(raw)
         except Exception:
             parsed = {'raw': raw}
-        return err.code, parsed
+        return code, parsed
 
 
 def _plain_http_json(method: str, url: str, payload: Optional[dict] = None, *, timeout: float = 10.0) -> tuple:
@@ -307,12 +311,16 @@ def _plain_http_json(method: str, url: str, payload: Optional[dict] = None, *, t
         with urlrequest.urlopen(req, timeout=timeout) as resp:
             return resp.status, json.loads(resp.read().decode('utf-8'))
     except urlerror.HTTPError as err:
-        raw = err.read().decode('utf-8', errors='replace')
+        try:
+            raw = err.read().decode('utf-8', errors='replace')
+            code = err.code
+        finally:
+            err.close()
         try:
             parsed = json.loads(raw)
         except Exception:
             parsed = {'raw': raw}
-        return err.code, parsed
+        return code, parsed
 
 
 class _SharedIdentityFixtures:
@@ -1890,11 +1898,17 @@ def verify_multiprocess_topology(
                 raise RuntimeError(f'bp02-first-failed:{resp.status}')
         req_replay = urlrequest.Request(f'{urls["bp02"]}/v1/bp02/evaluate', data=body_bytes, headers=replay_headers, method='POST')
         try:
-            urlrequest.urlopen(req_replay, timeout=10.0)
+            with urlrequest.urlopen(req_replay, timeout=10.0):
+                pass
             raise RuntimeError('expected-401-nonce-replay')
         except urlerror.HTTPError as err:
-            if err.code != 401:
-                raise RuntimeError(f'expected-401-nonce-replay:{err.code}')
+            try:
+                err.read()
+                code = err.code
+            finally:
+                err.close()
+            if code != 401:
+                raise RuntimeError(f'expected-401-nonce-replay:{code}')
 
         # 3b. Empty-store bp01 observation returns explicit 404 with bp01-no-execution-history (CT617/CT618 P3-2)
         st_empty_obs, body_empty_obs = _signed_http_json(secret, 'GET', urls['bp01'], '/v1/bp01/observation', None)

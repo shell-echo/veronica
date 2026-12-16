@@ -1,6 +1,6 @@
 # r36 Blueprint 包外接受预期
 
-[CT311](../CT311_R36_BLUEPRINT_ACCEPTANCE.md)依据owner已批准的独立接受委托
+`CT311` 依据owner已批准的独立接受委托
 处理生命周期。本页先固定独立预期；实际record在原稿双审通过前不发行。
 候选发行与内容检查不提供接受权，C1改选另行索引。
 

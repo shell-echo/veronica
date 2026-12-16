@@ -223,15 +223,16 @@ class MultiTenantAsgiAdapter:
 
     def _handle_get(self, req: HttpAdapterRequest) -> HttpAdapterResponse:
         headers = req.header_map()
+        path_only = req.path.split('?', 1)[0]
         try:
-            if req.path == '/health':
+            if path_only == '/health':
                 return HttpAdapterResponse.json_response(200, self._runtime.health())
-            if req.path == '/ready':
+            if path_only == '/ready':
                 is_ready, body = self._runtime.readiness()
                 return HttpAdapterResponse.json_response(200 if is_ready else 503, body)
-            if req.path == '/openapi.json':
+            if path_only == '/openapi.json':
                 return HttpAdapterResponse.json_response(200, build_openapi_schema())
-            if req.path in ('/ui', '/ui/'):
+            if path_only in ('/ui', '/ui/'):
                 return HttpAdapterResponse.text_response(
                     200,
                     render_workbench_html(),
@@ -380,7 +381,7 @@ class MultiTenantAsgiAdapter:
             return HttpAdapterResponse.json_response(401, {'error': str(exc)})
         except PermissionError as exc:
             return HttpAdapterResponse.json_response(403, {'error': str(exc)})
-        except WorkOrderNotFoundError as exc:
+        except (WorkOrderNotFoundError, FileNotFoundError) as exc:
             return HttpAdapterResponse.json_response(404, {'error': str(exc)})
         except ValueError as exc:
             return HttpAdapterResponse.json_response(400, {'error': str(exc)})

@@ -176,7 +176,7 @@ def load_ed25519_public_keys_file(path: Path) -> Dict[str, bytes]:
     for kid, hex_val in raw_keys.items():
         if not isinstance(kid, str) or not kid.strip():
             raise ValueError('ed25519-invalid-key-id')
-        if not isinstance(hex_val, str):
+        if not isinstance(hex_val, str) or hex_val != hex_val.strip() or hex_val != hex_val.lower() or any(c.isspace() for c in hex_val):
             raise ValueError(f'ed25519-pubkeys-invalid-hex:{kid}')
         try:
             raw = bytes.fromhex(hex_val)
@@ -184,6 +184,8 @@ def load_ed25519_public_keys_file(path: Path) -> Dict[str, bytes]:
             raise ValueError(f'ed25519-pubkeys-invalid-hex:{kid}') from exc
         if len(raw) != 32:
             raise ValueError(f'ed25519-invalid-public-key-length:{kid}')
+        if raw == b'\x00' * 32:
+            raise ValueError(f'ed25519-placeholder-public-key-rejected:{kid}')
         out[kid] = raw
     return out
 
@@ -196,20 +198,27 @@ class Ed25519SignatureAdapter:
         public_keys: Mapping[str, bytes],
         *,
         max_skew_seconds: int = 300,
+        max_nonce_cache: int = 100_000,
     ) -> None:
         if not isinstance(public_keys, Mapping) or len(public_keys) == 0:
             raise ValueError('ed25519-public-keys-empty')
         if type(max_skew_seconds) is not int or max_skew_seconds <= 0:
             raise ValueError('ed25519-invalid-max-skew')
+        if type(max_nonce_cache) is not int or max_nonce_cache <= 0:
+            raise ValueError('ed25519-invalid-max-nonce-cache')
         validated = {}
         for kid, raw in public_keys.items():
             if not isinstance(kid, str) or not kid.strip():
                 raise ValueError('ed25519-invalid-key-id')
             if not isinstance(raw, (bytes, bytearray)) or len(raw) != 32:
                 raise ValueError(f'ed25519-invalid-public-key-length:{kid}')
-            validated[kid] = bytes(raw)
+            raw_bytes = bytes(raw)
+            if raw_bytes == b'\x00' * 32:
+                raise ValueError(f'ed25519-placeholder-public-key-rejected:{kid}')
+            validated[kid] = raw_bytes
         self._public_keys = validated
         self._max_skew = max_skew_seconds
+        self._max_nonce_cache = max_nonce_cache
         self._lock = threading.Lock()
         self._seen_nonces: Dict[str, int] = {}
 
@@ -280,6 +289,8 @@ class Ed25519SignatureAdapter:
                 del self._seen_nonces[k]
             if nonce_key in self._seen_nonces:
                 raise SignatureVerificationError('ed25519-nonce-replay')
+            if len(self._seen_nonces) >= self._max_nonce_cache:
+                del self._seen_nonces[next(iter(self._seen_nonces))]
             self._seen_nonces[nonce_key] = ts
 
 
@@ -294,12 +305,16 @@ def _ed25519_http_json(method: str, url: str, body: bytes, headers: Mapping[str,
         with urlrequest.urlopen(req, timeout=timeout) as resp:
             return resp.status, json.loads(resp.read().decode('utf-8'))
     except urlerror.HTTPError as err:
-        raw = err.read().decode('utf-8', errors='replace')
+        try:
+            raw = err.read().decode('utf-8', errors='replace')
+            code = err.code
+        finally:
+            err.close()
         try:
             parsed = json.loads(raw)
         except Exception:
             parsed = {'raw': raw}
-        return err.code, parsed
+        return code, parsed
 
 
 def _write_keyring_atomic(path: Path, keys: Mapping[str, str]) -> None:

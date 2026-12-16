@@ -1,6 +1,6 @@
 # 首个 Contract 的完整 Blueprint 输入范围
 
-这是[CT312](../CT312_R36_CONTRACT_INPUT_SELECTION.md)显式改选的 C1 精确设计输入／
+这是`CT312`显式改选的 C1 精确设计输入／
 责任路由，不是机器锁、已发行 Contract、原子义务矩阵、Gate 或新 authority。
 完整 15 成员／60 有效 ADR 均从同一 accepted r36 包读取，无 Git／旧包／latest
 或未接受 r32/R4 输入。B 标签只分派已有边界工作，不创设 writer 或公共 API。
@@ -22,8 +22,8 @@
 
 [当前义务差异](R36_INPUT_DELTA.md)比较完整 r34→r36，覆盖 01/02/03/04/09/10、
 五个完整 R2 与身份/生命周期变化，分派 Memory、Provider、approval-use、Scenario
-及保留义务。旧 [r34 差异](R34_INPUT_DELTA.md)、[r33 差异](R33_INPUT_DELTA.md)
-和[r33 原供给追溯](R33_ORIGINAL_PROVISIONING_TRACE.md)只保各自原范围，不是新包
+及保留义务。旧 `r34 差异`、`r33 差异`
+和`r33 原供给追溯`只保各自原范围，不是新包
 base／fallback。原32 CSV为 r29二十、r30 Grant三、r31 OAD三、r33原供给三、r34安装三；
 原锚点与结果不改标。Environment r29、Grant 来源模型 r30、BP03 本地 OAD／
 单映射模型 r31 及其它 loader/pins 保持原机器输入，未因 C1 选择满足 r36。

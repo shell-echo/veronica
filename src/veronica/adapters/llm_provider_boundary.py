@@ -294,7 +294,7 @@ def _build_normalized_response(
 
 
 class OpenAICompatibleHttpAdapter:
-    """Pure-stdlib OpenAI `/chat/completions` HTTP adapter (works with OpenAI/Gemini/Anthropic-compat gateways)."""
+    """Pure-stdlib OpenAI-compatible `/chat/completions` HTTP adapter."""
 
     def __init__(
         self,
@@ -363,7 +363,9 @@ class OpenAICompatibleHttpAdapter:
         except LlmProviderError:
             raise
         except urlerror.HTTPError as exc:
-            raise LlmProviderError(f'llm-provider-http-error:{exc.code}') from None
+            code = exc.code
+            exc.close()
+            raise LlmProviderError(f'llm-provider-http-error:{code}') from None
         except Exception as exc:
             raise LlmProviderError(f'llm-provider-transport-error:{type(exc).__name__}') from None
 

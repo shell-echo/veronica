@@ -1,6 +1,6 @@
 # 完整 r34→r36 的 C1 输入差异与后继路由
 
-[CT312](../CT312_R36_CONTRACT_INPUT_SELECTION.md)选择完整 accepted r36，不把
+`CT312`选择完整 accepted r36，不把
 架构接受、C1 设计选择、C2 逐原子追溯、C3 规范编码或真实运行互相替代。
 唯一新架构输入/五项独立预期见[完整源表](BLUEPRINT_INPUT_SCOPE.md)和
 [预先固定接受预期](R36_BLUEPRINT_ACCEPTANCE.md)。比较旧包不参与新包消费，
@@ -154,19 +154,19 @@ E编号是Repository比较分组，不是Contract类型、原子义务数或新c
   E03–E08解决原六维/writer的架构缺口；新record/cut原事务、独立原source/
   lawful current验证与actual consumer尚须C2/C3。Context旧current不可直接
   当Memory共槽；语义属于同writer不证明真实durability/并发。
-- Provider：原member03/09、[生命周期素材](PROVIDER_LIFECYCLE.md)及原父全部保留。
+- Provider：原member03/09、`生命周期素材`及原父全部保留。
   E09–E13/E23–E27明定三fact writer及解环；旧配置载荷含binding的模型不能
   原位变basis，旧Fixture/Provider安装资格不证明新source。后继C3定义两role
   精确Ref及验证关系；external source/Lineage mapping/current另核。
-- Approval：原[11父处置](R34_AUTHORIZATION_TRANSACTION_DISPOSITION.md)及
-  [Core 528父](R34_AUTHORIZATION_CORE_DISPOSITION.md)的use缺口需按E14–E22迁移。
+- Approval：原`11父处置`及
+  `Core 528父`的use缺口需按E14–E22迁移。
   原Grant WorkOrder key、本地OAD/own-cut机制保原有限范围，不借来满足共同
   allocation key。原Credential/source/current及全部finite/reduction-only义务保留。
-- Scenario：原[设计处置](WITNESS_DESIGN_DISPOSITION.md)、CT281/282内容组件及
+- Scenario：原`设计处置`、CT281/282内容组件及
   Witness/Evaluation/Gate父保留。E28–E35决定自身source含义，未授新trust root。
   原CT46 head/revoke不能消费为本profile；C3要完整编码exact issuer/claim/
   内容/合法读/window/time/原current/phase关系，不只添加reported Boolean。
-- [CT309](../CT309_R34_EXECUTION_DISPOSITION.md)297原父尚未实体处置。恢复前按
+- `CT309`297原父尚未实体处置。恢复前按
   r36比较其82主source及本片Memory/OAD传递边，保另808原BP01父和全部执行
   矩阵；不以来源文字相同、同owner或本片37组数代全域closure。
 

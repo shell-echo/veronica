@@ -685,6 +685,89 @@ class TestGoSecondLanguageKernelWitness(unittest.TestCase):
             self.assertNotEqual(dq_dup_res.returncode, 0)
             self.assertIn('witness-duplicate-json-key', dq_dup_res.stderr)
 
+            # 13. Production readiness dossier verified cross-language by Go Witness (CT742).
+            from veronica.production_readiness_verifier import (
+                run_production_readiness_verifier,
+                verify_production_readiness_bundle,
+            )
+
+            pr_bundle = run_production_readiness_verifier(REPO_ROOT)
+            self.assertTrue(verify_production_readiness_bundle(pr_bundle)['verified'])
+            pr_p = tmp / 'production_readiness.json'
+            pr_raw = json.dumps(pr_bundle, indent=2, sort_keys=True, ensure_ascii=False, allow_nan=False)
+            pr_p.write_text(pr_raw, encoding='utf-8')
+
+            pr_res = subprocess.run(
+                [str(bin_path), 'verify-production-readiness', str(pr_p)],
+                capture_output=True, text=True, check=False,
+            )
+            self.assertEqual(pr_res.returncode, 0, msg=f'Go PR verify failed: {pr_res.stderr}')
+            pr_parsed = json.loads(pr_res.stdout)
+            self.assertTrue(pr_parsed['verified'])
+            self.assertEqual(pr_parsed['witness_language'], 'go')
+            self.assertEqual(pr_parsed['passed_count'], 8)
+            self.assertTrue(pr_parsed['all_checks_passed'])
+            self.assertTrue(pr_parsed['prototype_only'])
+            self.assertFalse(pr_parsed['formal_module_admission_passed'])
+            self.assertFalse(pr_parsed['formal_scenario_evaluation_passed'])
+            self.assertFalse(pr_parsed['formal_production_readiness_passed'])
+            self.assertFalse(pr_parsed['public_activation_created'])
+            self.assertFalse(pr_parsed['production_approved'])
+            self.assertEqual(pr_parsed['production_readiness_digest'], pr_bundle['production_readiness_digest'])
+            self.assertEqual(pr_parsed['module_catalog_digest'], pr_bundle['module_catalog_digest'])
+            self.assertEqual(pr_parsed['deployment_qualification_digest'], pr_bundle['deployment_qualification_digest'])
+
+            # Negative: 1-byte tamper, re-signed honesty flip, check-order swap, and duplicate JSON key
+            pr_tampered = copy.deepcopy(pr_bundle)
+            pr_tampered['checks'][0]['detail'] = 'tampered'
+            pr_tamp_p = tmp / 'pr_tampered.json'
+            pr_tamp_p.write_text(json.dumps(pr_tampered, indent=2, sort_keys=True, ensure_ascii=False), encoding='utf-8')
+            pr_tamp_res = subprocess.run(
+                [str(bin_path), 'verify-production-readiness', str(pr_tamp_p)],
+                capture_output=True, text=True, check=False,
+            )
+            self.assertNotEqual(pr_tamp_res.returncode, 0)
+            self.assertIn('pr-bundle-digest-tampered', pr_tamp_res.stderr)
+
+            pr_dishonest = copy.deepcopy(pr_bundle)
+            pr_dishonest['formal_production_readiness_passed'] = True
+            pr_dishonest_body = {k: v for k, v in pr_dishonest.items() if k != 'production_readiness_digest'}
+            pr_dishonest['production_readiness_digest'] = 'sha256:' + hashlib.sha256(
+                json.dumps(pr_dishonest_body, sort_keys=True, separators=(',', ':'), ensure_ascii=False).encode('utf-8')
+            ).hexdigest()
+            pr_dis_p = tmp / 'pr_dishonest.json'
+            pr_dis_p.write_text(json.dumps(pr_dishonest, indent=2, sort_keys=True, ensure_ascii=False), encoding='utf-8')
+            pr_dis_res = subprocess.run(
+                [str(bin_path), 'verify-production-readiness', str(pr_dis_p)],
+                capture_output=True, text=True, check=False,
+            )
+            self.assertNotEqual(pr_dis_res.returncode, 0)
+            self.assertIn('pr-bundle-formal-pr-passed-must-be-false', pr_dis_res.stderr)
+
+            pr_swapped = copy.deepcopy(pr_bundle)
+            pr_swapped['checks'][0], pr_swapped['checks'][1] = pr_swapped['checks'][1], pr_swapped['checks'][0]
+            pr_swapped_body = {k: v for k, v in pr_swapped.items() if k != 'production_readiness_digest'}
+            pr_swapped['production_readiness_digest'] = 'sha256:' + hashlib.sha256(
+                json.dumps(pr_swapped_body, sort_keys=True, separators=(',', ':'), ensure_ascii=False).encode('utf-8')
+            ).hexdigest()
+            pr_swap_p = tmp / 'pr_swapped.json'
+            pr_swap_p.write_text(json.dumps(pr_swapped, indent=2, sort_keys=True, ensure_ascii=False), encoding='utf-8')
+            pr_swap_res = subprocess.run(
+                [str(bin_path), 'verify-production-readiness', str(pr_swap_p)],
+                capture_output=True, text=True, check=False,
+            )
+            self.assertNotEqual(pr_swap_res.returncode, 0)
+            self.assertIn('pr-bundle-check-id-order-mismatch:PR-01', pr_swap_res.stderr)
+
+            pr_dup_p = tmp / 'pr_dup.json'
+            pr_dup_p.write_text('{"production_approved": true, ' + pr_raw.strip()[1:], encoding='utf-8')
+            pr_dup_res = subprocess.run(
+                [str(bin_path), 'verify-production-readiness', str(pr_dup_p)],
+                capture_output=True, text=True, check=False,
+            )
+            self.assertNotEqual(pr_dup_res.returncode, 0)
+            self.assertIn('witness-duplicate-json-key', pr_dup_res.stderr)
+
 
 if __name__ == '__main__':
     unittest.main()

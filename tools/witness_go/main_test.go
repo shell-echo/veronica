@@ -1930,3 +1930,179 @@ func TestVerifyDeploymentQualificationPositiveAndNegative(t *testing.T) {
 		t.Fatalf("expected exit 2 for --expected-gate on verify-deployment-qualification, rc=%d", rc)
 	}
 }
+
+func TestVerifyProductionReadinessPositiveAndNegative(t *testing.T) {
+	makeMat := func() map[string]any {
+		return map[string]any{
+			"application_dependency_lock_passed": false,
+			"contract_issued":                    false,
+			"deployment_qualified":               false,
+			"formal_contract_gate_passed":        false,
+			"original_parents_open":              json.Number("8600"),
+			"platform_integration_gate_passed":   false,
+			"production_approved":                false,
+			"r36_49_formal_status":               "not_executed",
+		}
+	}
+	makeBody := func() map[string]any {
+		checks := make([]any, 0, len(expectedPRCheckIDs))
+		for _, cid := range expectedPRCheckIDs {
+			checks = append(checks, map[string]any{
+				"check_id": cid,
+				"domain":   "pr_domain_" + cid,
+				"passed":   true,
+				"detail":   "verified-" + cid,
+			})
+		}
+		return map[string]any{
+			"format":                             formatProductionReadiness,
+			"subject_branch":                     prSubjectBranch,
+			"kernel_baseline_digest":             "sha256:" + strings.Repeat("1", 64),
+			"archived_keyring_digest":            "sha256:" + strings.Repeat("2", 64),
+			"archived_signed_bundle_digest":      "sha256:" + strings.Repeat("3", 64),
+			"deployment_qualification_digest":    "sha256:" + strings.Repeat("4", 64),
+			"module_catalog_digest":              "sha256:" + strings.Repeat("5", 64),
+			"checks":                             checks,
+			"check_count":                        json.Number("8"),
+			"passed_count":                       json.Number("8"),
+			"failed_count":                       json.Number("0"),
+			"all_checks_passed":                  true,
+			"prototype_only":                     true,
+			"formal_module_admission_passed":     false,
+			"formal_scenario_evaluation_passed":  false,
+			"formal_production_readiness_passed": false,
+			"public_activation_created":          false,
+			"production_approved":                false,
+			"maturity":                           makeMat(),
+		}
+	}
+	seal := func(body map[string]any) map[string]any {
+		d, err := canonicalDigest(body)
+		if err != nil {
+			t.Fatalf("seal pr failed: %v", err)
+		}
+		out := map[string]any{"production_readiness_digest": d}
+		for k, v := range body {
+			out[k] = v
+		}
+		return out
+	}
+
+	// Positive
+	good := seal(makeBody())
+	res, err := verifyProductionReadinessBundle(good)
+	if err != nil || res["verified"] != true || res["witness_language"] != "go" || res["passed_count"] != int64(8) || res["all_checks_passed"] != true || res["formal_module_admission_passed"] != false || res["formal_scenario_evaluation_passed"] != false || res["formal_production_readiness_passed"] != false || res["public_activation_created"] != false || res["production_approved"] != false {
+		t.Fatalf("expected valid PR bundle, got res=%v err=%v", res, err)
+	}
+
+	// Negative: tampered digest
+	badDig := seal(makeBody())
+	badDig["production_readiness_digest"] = "sha256:" + strings.Repeat("0", 64)
+	if _, err := verifyProductionReadinessBundle(badDig); err == nil || !strings.Contains(err.Error(), "pr-bundle-digest-tampered") {
+		t.Fatalf("expected digest tamper rejection, got: %v", err)
+	}
+
+	// Negative: all 6 honesty flags
+	for _, tc := range []struct {
+		key string
+		val any
+		err string
+	}{
+		{"prototype_only", false, "pr-bundle-prototype-only-must-be-true"},
+		{"formal_module_admission_passed", true, "pr-bundle-formal-module-admission-must-be-false"},
+		{"formal_scenario_evaluation_passed", true, "pr-bundle-formal-scenario-eval-must-be-false"},
+		{"formal_production_readiness_passed", true, "pr-bundle-formal-pr-passed-must-be-false"},
+		{"public_activation_created", true, "pr-bundle-public-activation-must-be-false"},
+		{"production_approved", true, "pr-bundle-production-approved-must-be-false"},
+	} {
+		mut := makeBody()
+		mut[tc.key] = tc.val
+		if _, err := verifyProductionReadinessBundle(seal(mut)); err == nil || !strings.Contains(err.Error(), tc.err) {
+			t.Fatalf("expected %s rejection, got: %v", tc.err, err)
+		}
+	}
+
+	// Negative: invalid anchor digest formats
+	for _, anchorKey := range []string{
+		"kernel_baseline_digest",
+		"archived_keyring_digest",
+		"archived_signed_bundle_digest",
+		"deployment_qualification_digest",
+		"module_catalog_digest",
+	} {
+		badAnchor := makeBody()
+		badAnchor[anchorKey] = "sha256:bad"
+		if _, err := verifyProductionReadinessBundle(seal(badAnchor)); err == nil || !strings.Contains(err.Error(), "pr-bundle-invalid-"+anchorKey) {
+			t.Fatalf("expected invalid %s rejection, got: %v", anchorKey, err)
+		}
+	}
+
+	// Negative: maturity mutation
+	badMat := makeBody()
+	badMat["maturity"].(map[string]any)["contract_issued"] = true
+	if _, err := verifyProductionReadinessBundle(seal(badMat)); err == nil {
+		t.Fatalf("expected maturity tamper rejection")
+	}
+
+	// Negative: swapped check order, missing check, count mismatch & extra key
+	swapped := makeBody()
+	chkSlice := swapped["checks"].([]any)
+	chkSlice[0], chkSlice[1] = chkSlice[1], chkSlice[0]
+	if _, err := verifyProductionReadinessBundle(seal(swapped)); err == nil || !strings.Contains(err.Error(), "pr-bundle-check-id-order-mismatch:PR-01") {
+		t.Fatalf("expected check order rejection, got: %v", err)
+	}
+	short := makeBody()
+	short["checks"] = short["checks"].([]any)[:7]
+	short["check_count"] = json.Number("7")
+	short["passed_count"] = json.Number("7")
+	if _, err := verifyProductionReadinessBundle(seal(short)); err == nil || !strings.Contains(err.Error(), "pr-bundle-checks-count-invalid") {
+		t.Fatalf("expected short checks rejection, got: %v", err)
+	}
+	badCnt := makeBody()
+	badCnt["passed_count"] = json.Number("7")
+	if _, err := verifyProductionReadinessBundle(seal(badCnt)); err == nil || !strings.Contains(err.Error(), "pr-bundle-passed-count-mismatch") {
+		t.Fatalf("expected count mismatch rejection, got: %v", err)
+	}
+	extra := makeBody()
+	extra["unexpected"] = 1
+	if _, err := verifyProductionReadinessBundle(seal(extra)); err == nil || !strings.Contains(err.Error(), "pr-bundle-unexpected-or-missing-keys") {
+		t.Fatalf("expected extra key rejection, got: %v", err)
+	}
+
+	// CLI roundtrip, symlink, duplicate key, and unexpected flag rejection
+	dir := t.TempDir()
+	prPath := filepath.Join(dir, "pr.json")
+	var buf bytes.Buffer
+	_ = writeCanonicalJSON(&buf, good)
+	_ = os.WriteFile(prPath, buf.Bytes(), 0o600)
+	var out, errBuf bytes.Buffer
+	if rc := runCLI([]string{"verify-production-readiness", prPath}, &out, &errBuf); rc != 0 {
+		t.Fatalf("expected CLI exit 0, rc=%d stderr=%q", rc, errBuf.String())
+	}
+	symPath := filepath.Join(dir, "sym_pr.json")
+	if err := os.Symlink(prPath, symPath); err != nil {
+		t.Fatalf("symlink failed: %v", err)
+	}
+	out.Reset()
+	errBuf.Reset()
+	if rc := runCLI([]string{"verify-production-readiness", symPath}, &out, &errBuf); rc == 0 || !strings.Contains(errBuf.String(), "witness-symlink-rejected") {
+		t.Fatalf("expected symlink rejection, rc=%d stderr=%q", rc, errBuf.String())
+	}
+	dupPath := filepath.Join(dir, "dup_pr.json")
+	_ = os.WriteFile(dupPath, []byte(`{"production_approved":true,`+buf.String()[1:]), 0o600)
+	out.Reset()
+	errBuf.Reset()
+	if rc := runCLI([]string{"verify-production-readiness", dupPath}, &out, &errBuf); rc == 0 || !strings.Contains(errBuf.String(), "witness-duplicate-json-key:production_approved") {
+		t.Fatalf("expected duplicate key rejection, rc=%d stderr=%q", rc, errBuf.String())
+	}
+	out.Reset()
+	errBuf.Reset()
+	if rc := runCLI([]string{"verify-production-readiness", "--keyring", prPath, prPath}, &out, &errBuf); rc != 2 {
+		t.Fatalf("expected exit 2 for --keyring on verify-production-readiness, rc=%d", rc)
+	}
+	out.Reset()
+	errBuf.Reset()
+	if rc := runCLI([]string{"verify-production-readiness", "--expected-gate", "SecurityGate", prPath}, &out, &errBuf); rc != 2 {
+		t.Fatalf("expected exit 2 for --expected-gate on verify-production-readiness, rc=%d", rc)
+	}
+}

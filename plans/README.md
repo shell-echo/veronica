@@ -1,5 +1,8 @@
 # 实施切片计划索引
 
+[CT742 零外部依赖 Go `1.26.10` Witness 第 13 子命令 `verify-production-readiness` 与跨语言验真](CT742_GO_WITNESS_PRODUCTION_READINESS.md)
+`in_progress`（阶段 AP00/r36 生产就绪总控闭环第 2 片→扩展零外部依赖 Go `1.26.10` Witness 新增第 13 子命令 `verify-production-readiness <file>`，与 Python `verify_production_readiness_bundle()` 100% 规则对齐，接入 Go 第 13 单测与全 13 类制品跨语言测试，非正式 Gate 签发声明）。
+
 [CT741 r36 生产就绪自动化验真套件（模块准入、场景评估与上游证据聚合，`veronica verify-production-readiness`）](CT741_PRODUCTION_READINESS_VERIFIER.md)
 `accepted`（阶段 AP00/r36 生产就绪总控闭环第 1 片→新增纯 stdlib `src/veronica/production_readiness_verifier.py` 与 `veronica verify-production-readiness` CLI，全隔离实时执行 `PR-01`..`PR-08`（4 模块准入/沙箱与级联吊销/多轮会话 B08 工具调用与 BP03R2 字节级擦除/OpenAI 硬预算与吊销+MCP `-32003`/工作台 `/ui`+RBAC 职责分离/上游 8+1 签名总包与部署资格 `DQ-01`..`DQ-08` 锚定/无 `.git` 治理手册自包含与 8 项诚实成熟度+零依赖边界），双版 **2/2 OK** 零警告且跨版本逐字节同摘要 `sha256:fe8bb2d6...`，独立终审 **`0/0/0`**，全仓零遗留 P3，非正式 Gate 签发声明）。
 

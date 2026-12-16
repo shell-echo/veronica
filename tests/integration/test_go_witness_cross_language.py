@@ -661,6 +661,21 @@ class TestGoSecondLanguageKernelWitness(unittest.TestCase):
             self.assertNotEqual(dq_dis_res.returncode, 0)
             self.assertIn('dq-bundle-formal-dq-passed-must-be-false', dq_dis_res.stderr)
 
+            dq_swapped = copy.deepcopy(dq_bundle)
+            dq_swapped['checks'][0], dq_swapped['checks'][1] = dq_swapped['checks'][1], dq_swapped['checks'][0]
+            dq_swapped_body = {k: v for k, v in dq_swapped.items() if k != 'deployment_qualification_digest'}
+            dq_swapped['deployment_qualification_digest'] = 'sha256:' + hashlib.sha256(
+                json.dumps(dq_swapped_body, sort_keys=True, separators=(',', ':'), ensure_ascii=False).encode('utf-8')
+            ).hexdigest()
+            dq_swap_p = tmp / 'dq_swapped.json'
+            dq_swap_p.write_text(json.dumps(dq_swapped, indent=2, sort_keys=True, ensure_ascii=False), encoding='utf-8')
+            dq_swap_res = subprocess.run(
+                [str(bin_path), 'verify-deployment-qualification', str(dq_swap_p)],
+                capture_output=True, text=True, check=False,
+            )
+            self.assertNotEqual(dq_swap_res.returncode, 0)
+            self.assertIn('dq-bundle-check-id-order-mismatch:DQ-01', dq_swap_res.stderr)
+
             dq_dup_p = tmp / 'dq_dup.json'
             dq_dup_p.write_text('{"production_approved": true, ' + dq_raw.strip()[1:], encoding='utf-8')
             dq_dup_res = subprocess.run(

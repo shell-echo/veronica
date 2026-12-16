@@ -1903,6 +1903,15 @@ func TestVerifyDeploymentQualificationPositiveAndNegative(t *testing.T) {
 	if rc := runCLI([]string{"verify-deployment-qualification", dqPath}, &out, &errBuf); rc != 0 {
 		t.Fatalf("expected CLI exit 0, rc=%d stderr=%q", rc, errBuf.String())
 	}
+	symPath := filepath.Join(dir, "sym_dq.json")
+	if err := os.Symlink(dqPath, symPath); err != nil {
+		t.Fatalf("symlink failed: %v", err)
+	}
+	out.Reset()
+	errBuf.Reset()
+	if rc := runCLI([]string{"verify-deployment-qualification", symPath}, &out, &errBuf); rc == 0 || !strings.Contains(errBuf.String(), "witness-symlink-rejected") {
+		t.Fatalf("expected symlink rejection, rc=%d stderr=%q", rc, errBuf.String())
+	}
 	dupPath := filepath.Join(dir, "dup_dq.json")
 	_ = os.WriteFile(dupPath, []byte(`{"production_approved":true,`+buf.String()[1:]), 0o600)
 	out.Reset()
@@ -1914,5 +1923,10 @@ func TestVerifyDeploymentQualificationPositiveAndNegative(t *testing.T) {
 	errBuf.Reset()
 	if rc := runCLI([]string{"verify-deployment-qualification", "--keyring", dqPath, dqPath}, &out, &errBuf); rc != 2 {
 		t.Fatalf("expected exit 2 for --keyring on verify-deployment-qualification, rc=%d", rc)
+	}
+	out.Reset()
+	errBuf.Reset()
+	if rc := runCLI([]string{"verify-deployment-qualification", "--expected-gate", "SecurityGate", dqPath}, &out, &errBuf); rc != 2 {
+		t.Fatalf("expected exit 2 for --expected-gate on verify-deployment-qualification, rc=%d", rc)
 	}
 }

@@ -58,15 +58,21 @@ from veronica.gate_evidence_verifiers import (
 )
 from veronica.governed_agent_runner import verify_agent_audit_snapshot
 from veronica.kernel_freeze_chain import (
+    ALL_KERNEL_FREEZE_CHAIN_GATES,
     _honest_maturity,
+    _parse_utc_iso8601,
     build_kernel_baseline_revision,
+    evaluate_kernel_freeze_chain,
     verify_kernel_baseline_revision,
     verify_kernel_freeze_chain_report,
 )
 from veronica.multi_process_topology import InterserviceAuthVerifier, sign_interservice_headers
 from veronica.signed_gate_bundle import (
     SIGNED_GATE_BUNDLE_FORMAT,
+    _SIGNED_BUNDLE_BODY_KEYS,
     validate_keyring_separation_of_duties,
+    verify_gate_keyring,
+    verify_signed_gate_result,
 )
 from veronica.tenant_runtime import (
     MultiTenantPlatformRuntime,
@@ -122,32 +128,44 @@ def _headers_lower_map(headers: Tuple[Tuple[str, str], ...]) -> Dict[str, str]:
 
 def _backup_sqlite_tree(src_root: Path, dst_root: Path) -> int:
     """Perform an atomic online SQLite backup (`sqlite3.Connection.backup`) of a tenant data tree."""
+    _require(not src_root.is_symlink() and not dst_root.is_symlink(), 'dq-backup-symlink-rejected')
     sqlite_count = 0
-    for item in sorted(src_root.rglob('*')):
-        rel = item.relative_to(src_root)
-        target = dst_root / rel
-        if item.is_dir():
-            target.mkdir(parents=True, exist_ok=True)
-            continue
-        if not item.is_file():
-            continue
-        name = item.name
-        if name.endswith('-wal') or name.endswith('-shm') or name.endswith('-journal'):
-            continue
-        target.parent.mkdir(parents=True, exist_ok=True)
-        if name.endswith('.sqlite'):
-            src_conn = sqlite3.connect(str(item))
-            try:
-                dst_conn = sqlite3.connect(str(target))
+    for dirpath, dirnames, filenames in os.walk(str(src_root), followlinks=False):
+        cur_dir = Path(dirpath)
+        _require(not cur_dir.is_symlink(), 'dq-backup-symlink-rejected')
+        dirnames.sort()
+        filenames.sort()
+        for dname in dirnames:
+            dpath = cur_dir / dname
+            _require(not dpath.is_symlink(), 'dq-backup-symlink-rejected')
+            rel = dpath.relative_to(src_root)
+            target_dir = dst_root / rel
+            _require(not target_dir.is_symlink(), 'dq-backup-symlink-rejected')
+            target_dir.mkdir(parents=True, exist_ok=True)
+        for fname in filenames:
+            fpath = cur_dir / fname
+            _require(not fpath.is_symlink(), 'dq-backup-symlink-rejected')
+            if not fpath.is_file():
+                continue
+            if fname.endswith('-wal') or fname.endswith('-shm') or fname.endswith('-journal'):
+                continue
+            rel = fpath.relative_to(src_root)
+            target = dst_root / rel
+            _require(not target.is_symlink(), 'dq-backup-symlink-rejected')
+            target.parent.mkdir(parents=True, exist_ok=True)
+            if fname.endswith('.sqlite'):
+                src_conn = sqlite3.connect(str(fpath))
                 try:
-                    src_conn.backup(dst_conn)
+                    dst_conn = sqlite3.connect(str(target))
+                    try:
+                        src_conn.backup(dst_conn)
+                    finally:
+                        dst_conn.close()
                 finally:
-                    dst_conn.close()
-            finally:
-                src_conn.close()
-            sqlite_count += 1
-        else:
-            shutil.copyfile(str(item), str(target))
+                    src_conn.close()
+                sqlite_count += 1
+            else:
+                shutil.copyfile(str(fpath), str(target))
     return sqlite_count
 
 
@@ -210,10 +228,21 @@ def run_deployment_qualification_verifier(repo_root: Path) -> dict:
                 _require(ui_hdrs.get('x-content-type-options') == 'nosniff', 'ui-nosniff-missing')
                 _require('no-store' in ui_hdrs.get('cache-control', ''), 'ui-cache-control-missing')
 
+                health_resp = app.handle_request(HttpAdapterRequest(method='GET', path='/health', headers=(), body=b''))
+                _require(health_resp.status_code == 200, f'health status {health_resp.status_code}')
+                health_raw = health_resp.body.decode('utf-8')
+                health_doc = json.loads(health_raw)
+                _require(health_doc.get('status') == 'ok', f'health doc {health_doc}')
+
                 ready_resp = app.handle_request(HttpAdapterRequest(method='GET', path='/ready', headers=(), body=b''))
                 _require(ready_resp.status_code == 200, f'ready status {ready_resp.status_code}')
-                ready_doc = json.loads(ready_resp.body.decode('utf-8'))
+                ready_raw = ready_resp.body.decode('utf-8')
+                ready_doc = json.loads(ready_raw)
                 _require(ready_doc.get('status') == 'ready', f'ready doc {ready_doc}')
+
+                for forbidden in (secret, str(tmp_root), 't-ing', 'p-ing'):
+                    _require(forbidden not in health_raw, f'health-pii-leaked:{forbidden}')
+                    _require(forbidden not in ready_raw, f'ready-pii-leaked:{forbidden}')
 
                 # Spoofed proxy headers without valid HMAC MUST fail closed 401
                 spoof_resp = app.handle_request(HttpAdapterRequest(
@@ -245,7 +274,7 @@ def run_deployment_qualification_verifier(repo_root: Path) -> dict:
                     body=oversized,
                 ))
                 _require(big_resp.status_code == 413, f'oversized expected 413 got {big_resp.status_code}')
-                return 'ui-csp-nosniff-nostore,ready-200,proxy-spoof-401,oversized-body-413'
+                return 'ui-csp-nosniff-nostore,health-ready-200-zero-pii,proxy-spoof-401,oversized-body-413'
             finally:
                 rt.close()
 
@@ -295,7 +324,7 @@ def run_deployment_qualification_verifier(repo_root: Path) -> dict:
 
         checks.append(_run_check('DQ-03', 'zero_downtime_secret_rotation_and_replay', _dq03))
 
-        # DQ-04: SQLite online backup, full directory wipe, restore & byte-identical 3-domain audit continuity
+        # DQ-04: SQLite online backup, full directory wipe, restore & logical-state 3-domain audit continuity
         def _dq04() -> str:
             live_dir = tmp_root / 'dq04_live'
             backup_dir = tmp_root / 'dq04_backup'
@@ -569,23 +598,69 @@ def run_deployment_qualification_verifier(repo_root: Path) -> dict:
         def _dq08() -> str:
             _require(kr_sod['separation_of_duties_verified'] is True, 'archived-keyring-sod-failed')
             _require(kr_sod['active_key_count'] == 9 and kr_sod['active_authority_count'] == 9, 'archived-keyring-count-drift')
-            _require(archived_bundle.get('format') == SIGNED_GATE_BUNDLE_FORMAT, 'archived-bundle-format-drift')
+            _require(
+                tuple(kr_sod['covered_gates']) == tuple(sorted(ALL_KERNEL_FREEZE_CHAIN_GATES)),
+                'archived-keyring-gates-coverage-incomplete',
+            )
             b_body = {k: v for k, v in archived_bundle.items() if k != 'signed_gate_bundle_digest'}
-            _require(_canonical_digest(b_body) == archived_bundle_digest, 'archived-bundle-digest-tampered')
+            _require(set(b_body.keys()) == _SIGNED_BUNDLE_BODY_KEYS, 'archived-bundle-keys-invalid')
             _require(
-                archived_bundle.get('kernel_baseline', {}).get('kernel_baseline_digest') == kernel_digest,
-                'archived-bundle-baseline-drift',
+                type(b_body['format']) is str and b_body['format'] == SIGNED_GATE_BUNDLE_FORMAT,
+                'archived-bundle-format-drift',
             )
+            _parse_utc_iso8601(b_body['as_of_utc'], 'as-of-utc')
+            kb_ver = verify_kernel_baseline_revision(b_body['kernel_baseline'])
+            _require(kb_ver['kernel_baseline_digest'] == kernel_digest, 'archived-bundle-baseline-drift')
+            kr_ver = verify_gate_keyring(b_body['authority_keyring'])
+            _require(kr_ver['keyring_digest'] == archived_kr_digest, 'archived-bundle-keyring-drift')
+
+            entries = b_body['signed_gate_results']
+            _require(type(entries) is list and len(entries) == len(ALL_KERNEL_FREEZE_CHAIN_GATES), 'archived-bundle-entries-invalid')
             _require(
-                archived_bundle.get('authority_keyring', {}).get('keyring_digest') == archived_kr_digest,
-                'archived-bundle-keyring-drift',
+                type(b_body['signed_result_count']) is int and b_body['signed_result_count'] == len(entries),
+                'archived-bundle-result-count-drift',
             )
-            _require(archived_bundle.get('signed_result_count') == 9, 'archived-bundle-result-count-drift')
-            chain_eval = archived_bundle.get('chain_evaluation')
+            seen_digests = set()
+            unwrapped: List[dict] = []
+            for entry in entries:
+                ev = verify_signed_gate_result(
+                    entry,
+                    archived_kr,
+                    expected_kernel_baseline_digest=kernel_digest,
+                    verify_crypto=False,
+                )
+                gr_dig = ev['gate_result_digest']
+                _require(gr_dig not in seen_digests, f'archived-bundle-duplicate-result:{gr_dig}')
+                seen_digests.add(gr_dig)
+                unwrapped.append(entry['gate_result'])
+
+            chain_eval = b_body['chain_evaluation']
             chain_ver = verify_kernel_freeze_chain_report(chain_eval)
+            _require(chain_ver['kernel_baseline_digest'] == kernel_digest, 'archived-chain-baseline-drift')
+            recomputed_chain = evaluate_kernel_freeze_chain(
+                b_body['kernel_baseline'],
+                unwrapped,
+                as_of_utc=b_body['as_of_utc'],
+            )
+            _require(
+                chain_ver['chain_evaluation_digest'] == recomputed_chain['chain_evaluation_digest'],
+                'archived-chain-recompute-mismatch',
+            )
             _require(chain_ver['eligible_for_freeze_decision'] is True, 'archived-chain-not-eligible')
-            _require(archived_bundle.get('public_activation_created') is False, 'archived-public-activation-drift')
-            _require(archived_bundle.get('production_approved') is False, 'archived-production-approved-drift')
+            _require(b_body['all_signatures_verified'] is True, 'archived-all-signatures-flag-invalid')
+            _require(b_body['public_activation_created'] is False, 'archived-public-activation-drift')
+            _require(b_body['production_approved'] is False, 'archived-production-approved-drift')
+
+            b_mat = b_body['maturity']
+            expected_mat = _honest_maturity()
+            _require(
+                type(b_mat) is dict and set(b_mat.keys()) == set(expected_mat.keys()),
+                'archived-bundle-maturity-keys-invalid',
+            )
+            for mk, mv in expected_mat.items():
+                _require(type(b_mat[mk]) is type(mv) and b_mat[mk] == mv, f'archived-bundle-maturity-mismatch:{mk}')
+
+            _require(_canonical_digest(b_body) == archived_bundle_digest, 'archived-bundle-digest-tampered')
             return 'kernel-baseline-bound,archived-9key-9authority-sod-verified,signed-bundle-anchored'
 
         checks.append(_run_check('DQ-08', 'upstream_kernel_freeze_and_keyring_sod_anchor', _dq08))
@@ -659,7 +734,10 @@ def verify_deployment_qualification_bundle(bundle: Any) -> dict:
     for idx, item in enumerate(checks):
         _require(type(item) is dict and set(item.keys()) == _CHECK_ENTRY_KEYS, 'dq-bundle-check-entry-keys-invalid')
         expected_cid = EXPECTED_DQ_CHECK_IDS[idx]
-        _require(item['check_id'] == expected_cid, f'dq-bundle-check-id-order-mismatch:{expected_cid}')
+        _require(
+            type(item['check_id']) is str and item['check_id'] == expected_cid,
+            f'dq-bundle-check-id-order-mismatch:{expected_cid}',
+        )
         _require(type(item['domain']) is str and bool(item['domain'].strip()), 'dq-bundle-check-domain-invalid')
         _require(type(item['passed']) is bool, 'dq-bundle-check-passed-must-be-bool')
         _require(type(item['detail']) is str and bool(item['detail'].strip()), 'dq-bundle-check-detail-invalid')

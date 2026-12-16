@@ -15,6 +15,7 @@ from veronica.deployment_qualification_verifier import (
     DEPLOYMENT_QUALIFICATION_FORMAT,
     DEPLOYMENT_QUALIFICATION_SUBJECT_BRANCH,
     EXPECTED_DQ_CHECK_IDS,
+    _backup_sqlite_tree,
     run_deployment_qualification_verifier,
     verify_deployment_qualification_bundle,
 )
@@ -86,6 +87,17 @@ class TestDeploymentQualificationVerifier(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, 'dq-bundle-checks-count-invalid'):
             verify_deployment_qualification_bundle(_resign(short))
 
+        # Negative: bool-as-int counts rejected
+        for field, bad_val, err in (
+            ('check_count', True, 'dq-bundle-check-count-mismatch'),
+            ('passed_count', True, 'dq-bundle-passed-count-mismatch'),
+            ('failed_count', False, 'dq-bundle-failed-count-mismatch'),
+        ):
+            b_mut = copy.deepcopy(bundle)
+            b_mut[field] = bad_val
+            with self.assertRaisesRegex(ValueError, err):
+                verify_deployment_qualification_bundle(_resign(b_mut))
+
         # Negative: extra key & non-object
         extra = copy.deepcopy(bundle)
         extra['extra_field'] = 1
@@ -93,6 +105,66 @@ class TestDeploymentQualificationVerifier(unittest.TestCase):
             verify_deployment_qualification_bundle(_resign(extra))
         with self.assertRaisesRegex(ValueError, 'dq-bundle-must-be-object'):
             verify_deployment_qualification_bundle(None)
+
+        # Negative: _backup_sqlite_tree rejects file symlinks and directory symlinks
+        with TemporaryDirectory() as tmp:
+            tdir = Path(tmp)
+            src_d = tdir / 'src'
+            dst_d = tdir / 'dst'
+            outside = tdir / 'outside.txt'
+            outside.write_text('secret', encoding='utf-8')
+            src_d.mkdir()
+            (src_d / 'leak.txt').symlink_to(outside)
+            with self.assertRaisesRegex(ValueError, 'dq-backup-symlink-rejected'):
+                _backup_sqlite_tree(src_d, dst_d)
+
+            (src_d / 'leak.txt').unlink()
+            out_dir = tdir / 'out_dir'
+            out_dir.mkdir()
+            (src_d / 'link_dir').symlink_to(out_dir)
+            with self.assertRaisesRegex(ValueError, 'dq-backup-symlink-rejected'):
+                _backup_sqlite_tree(src_d, dst_d)
+
+            # Negative: forged archived signed_gate_bundle.json (recomputed outer digest) fails DQ-08 & CLI exits 1
+            import shutil
+
+            forged_repo = tdir / 'forged_repo'
+            forged_repo.mkdir()
+            for copy_dir in ('spec', 'src', 'modules', 'deploy', 'tools', 'plans/contract_foundation'):
+                shutil.copytree(
+                    REPO_ROOT / copy_dir,
+                    forged_repo / copy_dir,
+                    ignore=shutil.ignore_patterns('.venv', '__pycache__'),
+                )
+            for copy_file in ('pyproject.toml', 'Dockerfile', 'Dockerfile.a3', '.dockerignore', 'Dockerfile.a3.dockerignore', 'compose.yaml', 'compose.multitenant.yaml', 'compose.a3.yaml'):
+                src_f = REPO_ROOT / copy_file
+                if src_f.is_file():
+                    shutil.copyfile(src_f, forged_repo / copy_file)
+            signoff_dst = forged_repo / 'plans' / 'contract_foundation' / 'r36_8gate_signoff'
+            bd_src = REPO_ROOT / 'plans' / 'contract_foundation' / 'r36_8gate_signoff' / 'signed_gate_bundle.json'
+            forged_bd = json.loads(bd_src.read_text(encoding='utf-8'))
+            forged_bd['signed_gate_results'] = []
+            forged_bd['all_signatures_verified'] = False
+            forged_bd['maturity']['production_approved'] = True
+            forged_body = {k: v for k, v in forged_bd.items() if k != 'signed_gate_bundle_digest'}
+            forged_bd['signed_gate_bundle_digest'] = _canonical_digest(forged_body)
+            (signoff_dst / 'signed_gate_bundle.json').write_text(
+                json.dumps(forged_bd, indent=2, sort_keys=True) + '\n',
+                encoding='utf-8',
+            )
+            env = dict(os.environ)
+            env['PYTHONPATH'] = f"{REPO_ROOT / 'src'}:{REPO_ROOT / 'spec' / 'contract' / 'source_inputs'}"
+            p_fail = subprocess.run(
+                [sys.executable, '-B', '-m', 'veronica.cli', 'verify-deployment-qualification', '--repo-root', str(forged_repo)],
+                capture_output=True, text=True, env=env, timeout=60, check=False,
+            )
+            self.assertEqual(p_fail.returncode, 1, msg=p_fail.stderr)
+            self.assertTrue(p_fail.stdout.strip(), msg=f'expected JSON stdout, stderr={p_fail.stderr}')
+            fail_doc = json.loads(p_fail.stdout)
+            self.assertFalse(fail_doc['all_checks_passed'])
+            dq08 = [c for c in fail_doc['checks'] if c['check_id'] == 'DQ-08'][0]
+            self.assertFalse(dq08['passed'])
+            self.assertIn('archived-bundle-entries-invalid', dq08['detail'])
 
     def test_cli_roundtrip_env_hermeticity_and_negative_io_guards(self) -> None:
         env_clean = dict(os.environ)

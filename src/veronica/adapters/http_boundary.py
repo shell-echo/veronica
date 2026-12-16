@@ -770,6 +770,8 @@ def serve_multitenant_asgi(
             if not secret:
                 raise ValueError(f'asgi-hmac-secret-env-missing:{SECRET_ENV_VAR}')
             prev_secret = os.environ.get(PREVIOUS_SECRET_ENV_VAR) or None
+            # Validate HMAC secrets before connecting PostgresNonceStore or starting its thread.
+            InterserviceAuthVerifier(secret, previous_secret=prev_secret, nonce_store=None)
             if isinstance(nonce_store, PostgresNonceStore):
                 nonce_store.verify_startup()
             hmac_nonce_store = nonce_store if nonce_store is not None else InMemoryNonceStore(max_entries=100_000)

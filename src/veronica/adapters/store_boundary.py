@@ -335,12 +335,13 @@ class SqliteAgentStoreBundle:
                 deleted_by_principal_id TEXT NOT NULL DEFAULT '',
                 deleted_reason TEXT NOT NULL DEFAULT '',
                 tombstone_digest TEXT NOT NULL DEFAULT '',
-                erasure_checkpoint_verified INTEGER NOT NULL DEFAULT 0
+                erasure_checkpoint_verified INTEGER NOT NULL DEFAULT 0,
+                erasure_proof_version INTEGER NOT NULL DEFAULT 0
             )
             """
         )
         cols = {str(r[1]) for r in self._session_db.execute('PRAGMA table_info(agent_sessions)').fetchall()}
-        if 'erasure_checkpoint_verified' not in cols:
+        if 'erasure_checkpoint_verified' not in cols or 'erasure_proof_version' not in cols:
             self._session_db.execute('BEGIN IMMEDIATE')
             try:
                 cols = {str(r[1]) for r in self._session_db.execute('PRAGMA table_info(agent_sessions)').fetchall()}
@@ -349,6 +350,16 @@ class SqliteAgentStoreBundle:
                     # state until delete_session() retries and verifies WAL truncation completes.
                     self._session_db.execute(
                         'ALTER TABLE agent_sessions ADD COLUMN erasure_checkpoint_verified INTEGER NOT NULL DEFAULT 0'
+                    )
+                if 'erasure_proof_version' not in cols:
+                    # Any database created or migrated before erasure_proof_version lacks provenance
+                    # for prior deleted rows (including earlier migrations that defaulted verified=1);
+                    # reset deleted rows without proof_version >= 1 back to pending until re-verified.
+                    self._session_db.execute(
+                        'ALTER TABLE agent_sessions ADD COLUMN erasure_proof_version INTEGER NOT NULL DEFAULT 0'
+                    )
+                    self._session_db.execute(
+                        "UPDATE agent_sessions SET erasure_checkpoint_verified = 0 WHERE state = 'deleted' AND erasure_proof_version < 1"
                     )
                 self._session_db.execute('COMMIT')
             except sqlite3.OperationalError as exc:
@@ -839,8 +850,9 @@ class SqliteAgentStoreBundle:
                 INSERT INTO agent_sessions (
                     session_id, tenant_id, principal_id, grant_id, state,
                     system_prompt, erased_message_count, deleted_by_principal_id,
-                    deleted_reason, tombstone_digest, erasure_checkpoint_verified
-                ) VALUES (?, ?, ?, ?, 'active', ?, 0, '', '', '', 0)
+                    deleted_reason, tombstone_digest, erasure_checkpoint_verified,
+                    erasure_proof_version
+                ) VALUES (?, ?, ?, ?, 'active', ?, 0, '', '', '', 0, 0)
                 """,
                 (session_id, tenant_id, principal_id, grant_id, system_prompt),
             )
@@ -867,7 +879,8 @@ class SqliteAgentStoreBundle:
             """
             SELECT session_id, tenant_id, principal_id, grant_id, state,
                    system_prompt, erased_message_count, deleted_by_principal_id,
-                   deleted_reason, tombstone_digest, erasure_checkpoint_verified
+                   deleted_reason, tombstone_digest, erasure_checkpoint_verified,
+                   erasure_proof_version
             FROM agent_sessions WHERE session_id = ?
             """,
             (session_id,),
@@ -892,9 +905,10 @@ class SqliteAgentStoreBundle:
             'tombstone_digest': row[9],
         }
         if row[4] == 'deleted':
+            verified = (int(row[10]) == 1 and int(row[11]) >= 1)
             res['erasure_guarantee'] = (
                 'sqlite-secure-delete-and-wal-checkpoint'
-                if int(row[10]) == 1
+                if verified
                 else 'sqlite-logical-delete-checkpoint-pending'
             )
         return res
@@ -1011,7 +1025,7 @@ class SqliteAgentStoreBundle:
         self._session_db.execute('BEGIN IMMEDIATE')
         try:
             self._session_db.execute(
-                "UPDATE agent_sessions SET erasure_checkpoint_verified = 1 WHERE session_id = ? AND state = 'deleted'",
+                "UPDATE agent_sessions SET erasure_checkpoint_verified = 1, erasure_proof_version = 1 WHERE session_id = ? AND state = 'deleted'",
                 (session_id,),
             )
             self._session_db.execute('COMMIT')
@@ -1042,7 +1056,8 @@ class SqliteAgentStoreBundle:
                 """
                 SELECT tenant_id, principal_id, grant_id, state,
                        erased_message_count, deleted_by_principal_id,
-                       deleted_reason, tombstone_digest, erasure_checkpoint_verified
+                       deleted_reason, tombstone_digest, erasure_checkpoint_verified,
+                       erasure_proof_version
                 FROM agent_sessions WHERE session_id = ?
                 """,
                 (session_id,),
@@ -1068,7 +1083,7 @@ class SqliteAgentStoreBundle:
                     'tombstone_digest': row[7],
                     'erasure_guarantee': 'sqlite-secure-delete-and-wal-checkpoint',
                 }
-                needs_checkpoint_recovery = (int(row[8]) != 1)
+                needs_checkpoint_recovery = not (int(row[8]) == 1 and int(row[9]) >= 1)
             else:
                 cnt_row = self._session_db.execute(
                     'SELECT COUNT(*) FROM agent_session_messages WHERE session_id = ?',
@@ -1094,7 +1109,8 @@ class SqliteAgentStoreBundle:
                         deleted_by_principal_id = ?,
                         deleted_reason = ?,
                         tombstone_digest = ?,
-                        erasure_checkpoint_verified = 0
+                        erasure_checkpoint_verified = 0,
+                        erasure_proof_version = 0
                     WHERE session_id = ?
                     """,
                     (erased_count, caller_principal_id, reason, tombstone, session_id),

@@ -2044,6 +2044,122 @@ class TestGovernedAgentLlmRunner(unittest.TestCase):
             finally:
                 final_store.close()
 
+    def test_p1_r3_01_intermediate_migration_verified_one_without_proof_version_resets_to_pending(self) -> None:
+        """Regression for P1-R3-01: 3-stage upgrade via an intermediate DEFAULT-1 schema MUST demote unverified deleted tombstones to pending."""
+        from veronica.adapters.store_boundary import AGENT_SESSION_STORE_FILENAME, compute_session_tombstone_digest
+
+        with tempfile.TemporaryDirectory() as td:
+            agent_dir = Path(td) / 'three_stage_agent'
+            agent_dir.mkdir(parents=True, exist_ok=True)
+            session_db_path = agent_dir / AGENT_SESSION_STORE_FILENAME
+            marker = b'THREE_STAGE_UPGRADE_SECRET_MARKER'
+
+            conn = sqlite3.connect(str(session_db_path), isolation_level=None, check_same_thread=False)
+            conn.execute('PRAGMA journal_mode=WAL')
+            conn.execute('PRAGMA secure_delete=ON')
+            conn.execute(
+                """
+                CREATE TABLE agent_sessions (
+                    session_id TEXT PRIMARY KEY,
+                    tenant_id TEXT NOT NULL,
+                    principal_id TEXT NOT NULL,
+                    grant_id TEXT NOT NULL,
+                    state TEXT NOT NULL,
+                    system_prompt TEXT NOT NULL,
+                    erased_message_count INTEGER NOT NULL DEFAULT 0,
+                    deleted_by_principal_id TEXT NOT NULL DEFAULT '',
+                    deleted_reason TEXT NOT NULL DEFAULT '',
+                    tombstone_digest TEXT NOT NULL DEFAULT ''
+                )
+                """
+            )
+            conn.execute(
+                """
+                CREATE TABLE agent_session_messages (
+                    seq INTEGER PRIMARY KEY AUTOINCREMENT,
+                    session_id TEXT NOT NULL,
+                    role TEXT NOT NULL,
+                    content TEXT NOT NULL,
+                    tool_call_id TEXT NOT NULL DEFAULT '',
+                    tool_calls_json TEXT NOT NULL DEFAULT '[]'
+                )
+                """
+            )
+            tombstone = compute_session_tombstone_digest(
+                tenant_id='tenant-3s',
+                session_id='sess-3stage',
+                owner_principal_id='p-3s',
+                grant_id='g-3s',
+                erased_message_count=0,
+                deleted_by_principal_id='p-3s',
+                deleted_reason='three-stage',
+            )
+            conn.execute(
+                "INSERT INTO agent_sessions VALUES ('sess-3stage', 'tenant-3s', 'p-3s', 'g-3s', 'active', ?, 0, '', '', '')",
+                (marker.decode('ascii'),),
+            )
+            conn.execute('PRAGMA wal_checkpoint(TRUNCATE)')
+
+            holder = sqlite3.connect(str(session_db_path), isolation_level=None, check_same_thread=False)
+            try:
+                holder.execute('BEGIN')
+                holder.execute('SELECT COUNT(*) FROM agent_sessions').fetchone()
+                # Stage 1 -> Stage 2: old deleted row left in WAL + intermediate DEFAULT-1 column without proof version.
+                conn.execute(
+                    "UPDATE agent_sessions SET state='deleted', system_prompt='', deleted_by_principal_id='p-3s', deleted_reason='three-stage', tombstone_digest=? WHERE session_id='sess-3stage'",
+                    (tombstone,),
+                )
+                conn.execute('ALTER TABLE agent_sessions ADD COLUMN erasure_checkpoint_verified INTEGER NOT NULL DEFAULT 1')
+                conn.close()
+
+                # Stage 3: concurrent openings with old reader still open MUST reset verified=1 to pending!
+                stores = [SqliteAgentStoreBundle(agent_dir) for _ in range(4)]
+                try:
+                    for st in stores:
+                        view = st.get_session('sess-3stage')
+                        self.assertIsNotNone(view)
+                        self.assertEqual(view['state'], 'deleted')
+                        self.assertEqual(view['erasure_guarantee'], 'sqlite-logical-delete-checkpoint-pending')
+                    self.assertIn(marker, session_db_path.read_bytes())
+
+                    stores[0]._session_db.execute('PRAGMA busy_timeout = 50')
+                    with self.assertRaisesRegex(RuntimeError, 'agent-store-wal-checkpoint-incomplete'):
+                        stores[0].delete_session(
+                            session_id='sess-3stage',
+                            caller_tenant_id='tenant-3s',
+                            caller_principal_id='p-3s',
+                            reason='three-stage',
+                        )
+                finally:
+                    for st in stores:
+                        st.close()
+            finally:
+                holder.close()
+
+            # Once old reader releases, retry completes checkpoint and persists proof_version >= 1 across reopen.
+            s_fin = SqliteAgentStoreBundle(agent_dir)
+            try:
+                done = s_fin.delete_session(
+                    session_id='sess-3stage',
+                    caller_tenant_id='tenant-3s',
+                    caller_principal_id='p-3s',
+                    reason='three-stage',
+                )
+                self.assertEqual(done['erasure_guarantee'], 'sqlite-secure-delete-and-wal-checkpoint')
+            finally:
+                s_fin.close()
+
+            s_reopen = SqliteAgentStoreBundle(agent_dir)
+            try:
+                re_view = s_reopen.get_session('sess-3stage')
+                self.assertEqual(re_view['erasure_guarantee'], 'sqlite-secure-delete-and-wal-checkpoint')
+                self.assertNotIn(marker, session_db_path.read_bytes())
+                wal_path = Path(str(session_db_path) + '-wal')
+                if wal_path.exists():
+                    self.assertNotIn(marker, wal_path.read_bytes())
+            finally:
+                s_reopen.close()
+
 
 if __name__ == '__main__':
     unittest.main()

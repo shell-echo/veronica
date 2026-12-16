@@ -996,6 +996,63 @@ class TestSharedStateAndDistributedNonces(unittest.TestCase):
                 finally:
                     host.close()
 
+    def test_p2_r3_01_serve_http_and_asgi_startup_failure_zero_nonce_thread_leak(self) -> None:
+        """Regression for P2-R3-01: repeated failed serve_multitenant_http startups must leak zero veronica-pg-nonces threads."""
+        import threading
+        from unittest import mock as _mock
+        import types as _types
+        from veronica.tenant_runtime import serve_multitenant_http
+
+        class _FakeLoggedConn:
+            def transaction(self):
+                class _Tx:
+                    async def __aenter__(self):
+                        return self
+                    async def __aexit__(self, *a):
+                        return False
+                return _Tx()
+
+            async def execute(self, *a, **kw):
+                return 'OK'
+
+            async def fetchval(self, *a, **kw):
+                return 'p'
+
+            async def close(self):
+                return None
+
+        async def _fake_connect(*a, **kw):
+            return _FakeLoggedConn()
+
+        fake_mod = _types.SimpleNamespace(connect=_fake_connect)
+        baseline_nonce_threads = [t for t in threading.enumerate() if t.name == 'veronica-pg-nonces' and t.is_alive()]
+
+        with tempfile.TemporaryDirectory() as td, _mock.patch.dict(sys.modules, {'asyncpg': fake_mod}), _mock.patch.dict(
+            os.environ, {'VERONICA_AGENT_POSTGRES_DSN': 'postgresql://u:p@127.0.0.1:5432/db'}
+        ):
+            data_dir = Path(td) / 'http_fail'
+            # 1. Invalid HMAC secret must fail BEFORE PostgresNonceStore even spawns a worker thread.
+            for _ in range(3):
+                with self.assertRaises(ValueError):
+                    serve_multitenant_http(data_dir, require_hmac=True, secret='short')
+                time.sleep(0.05)
+                alive_now = [t for t in threading.enumerate() if t.name == 'veronica-pg-nonces' and t.is_alive()]
+                self.assertEqual(len(alive_now), len(baseline_nonce_threads))
+
+            # 2. Failure AFTER PostgresNonceStore.verify_startup() (missing RBAC file) must cleanly close and join thread.
+            valid_secret = 'x' * 40
+            for _ in range(3):
+                with self.assertRaises(Exception):
+                    serve_multitenant_http(
+                        data_dir,
+                        require_hmac=True,
+                        secret=valid_secret,
+                        rbac_policy_file=Path(td) / 'nonexistent_rbac.json',
+                    )
+                time.sleep(0.05)
+                alive_now = [t for t in threading.enumerate() if t.name == 'veronica-pg-nonces' and t.is_alive()]
+                self.assertEqual(len(alive_now), len(baseline_nonce_threads))
+
 
 if __name__ == '__main__':
     unittest.main()

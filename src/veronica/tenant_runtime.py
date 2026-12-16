@@ -2788,33 +2788,32 @@ def serve_multitenant_http(
     previous_secret: Optional[str] = None,
     rbac_policy_file: Optional[Path] = None,
 ) -> None:
+    http_nonce_store = None
     hmac_verifier = None
-    if require_hmac:
-        resolved_secret = os.environ.get(SECRET_ENV_VAR, '') if secret is None else secret
-        if previous_secret is None:
-            env_prev = os.environ.get(PREVIOUS_SECRET_ENV_VAR, '')
-            resolved_prev = env_prev if env_prev else None
-        else:
-            resolved_prev = previous_secret
-        pg_dsn = (
-            os.environ.get(AGENT_POSTGRES_DSN_ENV_VAR, '').strip()
-            or os.environ.get(POSTGRES_DSN_ENV_VAR, '').strip()
-        )
-        http_nonce_store = PostgresNonceStore(pg_dsn) if pg_dsn else InMemoryNonceStore(max_entries=100_000)
-        if isinstance(http_nonce_store, PostgresNonceStore):
-            try:
-                http_nonce_store.verify_startup()
-            except BaseException:
-                http_nonce_store.close()
-                raise
-        hmac_verifier = InterserviceAuthVerifier(
-            resolved_secret,
-            previous_secret=resolved_prev,
-            nonce_store=http_nonce_store,
-        )
     runtime: Optional[MultiTenantPlatformRuntime] = None
     server = None
     try:
+        if require_hmac:
+            resolved_secret = os.environ.get(SECRET_ENV_VAR, '') if secret is None else secret
+            if previous_secret is None:
+                env_prev = os.environ.get(PREVIOUS_SECRET_ENV_VAR, '')
+                resolved_prev = env_prev if env_prev else None
+            else:
+                resolved_prev = previous_secret
+            # Validate HMAC secrets before creating PostgresNonceStore or starting its worker thread.
+            InterserviceAuthVerifier(resolved_secret, previous_secret=resolved_prev, nonce_store=None)
+            pg_dsn = (
+                os.environ.get(AGENT_POSTGRES_DSN_ENV_VAR, '').strip()
+                or os.environ.get(POSTGRES_DSN_ENV_VAR, '').strip()
+            )
+            http_nonce_store = PostgresNonceStore(pg_dsn) if pg_dsn else InMemoryNonceStore(max_entries=100_000)
+            if isinstance(http_nonce_store, PostgresNonceStore):
+                http_nonce_store.verify_startup()
+            hmac_verifier = InterserviceAuthVerifier(
+                resolved_secret,
+                previous_secret=resolved_prev,
+                nonce_store=http_nonce_store,
+            )
         rbac_policy = load_rbac_policy_file(rbac_policy_file) if rbac_policy_file is not None else None
         runtime = MultiTenantPlatformRuntime(data_dir, rbac_policy=rbac_policy)
         server = _VeronicaThreadingHTTPServer(
@@ -2840,6 +2839,8 @@ def serve_multitenant_http(
         finally:
             if hmac_verifier is not None:
                 hmac_verifier.close()
+            elif http_nonce_store is not None:
+                http_nonce_store.close()
 
 
 def _find_free_port() -> int:

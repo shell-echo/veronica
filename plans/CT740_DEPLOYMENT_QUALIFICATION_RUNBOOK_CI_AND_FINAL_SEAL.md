@@ -34,7 +34,7 @@
 
 ## 4. 状态 / 阶段
 
-- 当前状态：`in_progress`
+- 当前状态：`accepted`
 - 所属阶段：AP00 / r36 受治理部署资格验证套件与运维就绪闭环（CT738–CT740 第 3 片收官总封板，非正式 Gate 签发声明）
 
 ## 5. 验证计划
@@ -51,4 +51,19 @@
 
 ## 7. 偏差与剩余风险
 
-- 待全仓总封板与独立审查完成后登记。
+- **无功能或契约偏差**；全仓零遗留 P3。
+- **全仓总封板实测结果（CT738–CT740 收官，全部退出码 0）**：
+  - 静态与契约：`git diff --check` 零问题；`.github/workflows/veronica-ci.yml` YAML 解析通过且零 `pip install`；`pyproject.toml`（`dependencies = []`）与 `tools/witness_go/go.mod` 零外部依赖（无 `go.sum`）；`gofmt -l` 零差异；`src/veronica/cli.py` `main()` AST 静态扫描零局部导入遮蔽；本地链接有效（`docs/DEPLOYMENT_PROTOTYPE.md` **24/24**、`R36_8GATE_KERNEL_FREEZE_SIGNOFF_PACKET.md` **20/20**、`R36_DEPLOYMENT_QUALIFICATION_RUNBOOK.md` **10/10**、`CT740` 计划 **5/5**）；审签总包 **11/11** 与运维手册 **5/5** 规范摘要逐字匹配。
+  - 零外部依赖 Go `1.26.10` Witness：`go vet ./...` 零警告、`go test -count=1 -v ./...` **12/12 PASS**（`0.367s`）；实时跨语言离线验真 `freeze_readiness_dossier.json` 与 `deployment_qualification.json` 均通过。
+  - 双版 Python（Apple `3.9.6` & `3.13.16`，`-B -W default`）：5 核心 **19/19 OK** + 全 **29** 套集成与 Go 跨语言 **122/122 OK**（`skipped=10`）。
+  - 隔离 Option A2（`tools/runtime/.venv/bin/python`，默认 `PATH`）：全套 **22/22 OK** 零警告。
+  - 全部 **7** 项 CLI 跨版本（`3.9.6 == 3.13.16`）逐字节同摘要：
+    - `verify-security-gate`：`sha256:40d237d3376b01d55ee0eae187cd7ba667baf72e148a0f6de91a5b27d012accd`
+    - `verify-reliability-gate`：`sha256:4616fe63bffe921ac098f9e5d959e8ec0fffd023a479c3fcdb6aefed3b1d2ac6`
+    - `verify-compatibility-gate`：`sha256:3ab98a20d54f3769e4d38e85563927b08dd663b944c3d90de2ede4eac5817e02`
+    - `build-freeze-readiness-dossier`：`sha256:9c669683e427cc6a43c7259c3088ec7a422356b48380264bbecf9ea142f4e49f`
+    - `verify-deployment-qualification`：`sha256:9a51dd9df280f3e344ad3d2ca4318b85a74e8d3de4690b98391cd4961615e6d4`
+    - `verify-kernel-freeze-chain --as-of-utc 2026-12-15T12:00:00Z`：`sha256:0cdaa2157daa200f83e85077a9524100afaad2b7a453bdfc665f701a049ff4a4`
+    - `verify-reproducible`：`487` 文件、`isolated_has_git: false`、`source_tree_digest = sha256:4731e3d08716fb6cce071522143b3a22203fa05cee46ca3331ce6dd50aa1eaf3`
+- **独立只读审查结论**：首审发现 `R36_DEPLOYMENT_QUALIFICATION_RUNBOOK.md` 2 处文档措辞 `P2`（区分 Python CLI 与 Go Witness 三域审计子命令名、明确运行时 `--ed25519-pubkeys-file` 阶段 3 通过移除 `k1` 完成吊销）；修复后经独立复审闭环 **`APPROVED (P1=0, P2=0, P3=0)`**。
+- **剩余边界（诚实成熟度）**：自动化部署资格验真套件与运维手册保持 `prototype_only: true`、`formal_deployment_qualification_passed: false`、`public_activation_created: false` 与 `production_approved: false`；正式 `DeploymentQualificationGate`、`ProductionReadiness` 与最终 `ProductionApproval` 仍须在真实目标生产集群完成上线观测后由授权负责人独立签发。

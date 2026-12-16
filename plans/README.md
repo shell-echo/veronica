@@ -1,5 +1,8 @@
 # 实施切片计划索引
 
+[CT744 阿里云新加坡 `linux/amd64` 真实 Kubernetes（`v1.37.3+k3s1`）生产候选集群部署观测与双语言审计归档](CT744_K8S_CLOUD_DEPLOYMENT_OBSERVATION_EVIDENCE.md)
+`accepted`（阶段 AP00/目标生产候选 Kubernetes 集群实机部署观测证据归档→归档脱敏自包含 [K8S_CLOUD_DEPLOYMENT_OBSERVATION_EVIDENCE.md](contract_foundation/K8S_CLOUD_DEPLOYMENT_OBSERVATION_EVIDENCE.md)，实证阿里云新加坡 `linux/amd64` 真实 `k3s v1.37.3+k3s1` 集群全 6 阶段：`deploy/k8s/` 2 副本 UID `10001` 只读部署、无 `.git` `488` 文件跨架构一致、RBAC/PG16 多轮会话与 BP03R2/并发预算竞态 `[200, 403]`、3 阶段 `ConfigMap` 零停机 Ed25519 轮换、Pod 强杀切换、PostgreSQL 停服 `/ready 503` 与 `pg_dump`/`pg_restore` 恢复前后审计摘要逐字节一致 `sha256:3a7f42b0...` 及 Prometheus `/metrics` 零 PII 抓取，三方离线复验 Python `3.9.6`/`3.13.16` + Go `1.26.10` Witness 全 `verified: true`，独立首审 **`0/0/0`**，全仓零遗留 P3，非正式 Gate 签发声明）。
+
 [CT743 r36 `ProductionApproval` 最终审签总包手册归档、CI/文档同步与 CT741–CT743 全仓总封板](CT743_PRODUCTION_APPROVAL_PACKET_CI_AND_FINAL_SEAL.md)
 `accepted`（阶段 AP00/r36 生产就绪总控闭环第 3 片收官总封板→归档无 `.git` 自包含 `R36_PRODUCTION_APPROVAL_SIGNOFF_PACKET.md`（14/14 链接、6/6 不可变锚点），刷新 `R36_8GATE_KERNEL_FREEZE_SIGNOFF_PACKET.md` 11/11 规范摘要（20/20 链接），将第 30 套集成与 `verify-production-readiness` 接入零 `pip install` CI，同步 `docs/DEPLOYMENT_PROTOTYPE.md` §7/§9/§17（26/26 链接），完成双版 5 核心 **19/19** + 全 **30** 集成与 Go 跨语言 **124/124 OK** + 隔离 A2 默认 `PATH` **18/18 OK** + Go `1.26.10` Witness **13/13 PASS** + 8 项 CLI（含 `verify-production-readiness` `sha256:fe8bb2d6...` 与无 `.git` `488` 文件）跨版本同摘要总封板，独立首审 **`0/0/0`**，全仓零遗留 P3，非正式 Gate 签发声明）。
 

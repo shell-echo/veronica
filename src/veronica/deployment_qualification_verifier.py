@@ -159,6 +159,8 @@ def _backup_sqlite_tree(src_root: Path, dst_root: Path) -> int:
                     dst_conn = sqlite3.connect(str(target))
                     try:
                         src_conn.backup(dst_conn)
+                        qc = dst_conn.execute('PRAGMA quick_check').fetchall()
+                        _require(qc == [('ok',)], f'dq-backup-integrity-failed:{fname}')
                     finally:
                         dst_conn.close()
                 finally:
@@ -345,7 +347,7 @@ def run_deployment_qualification_verifier(repo_root: Path) -> dict:
                         'work_order_id': 'wo-bk-1',
                         'model': 'gpt-4o-mini',
                         'messages': [{'role': 'user', 'content': 'backup continuity probe'}],
-                        'max_tokens': 30,
+                        'max_tokens': 20,
                     },
                 )
                 wo_before = rt1.get_audit_snapshot('t-bk', 'p-bk', 't-bk', 'wo-bk-1')

@@ -78,13 +78,11 @@ def _canonical_digest(obj: dict) -> str:
 
 
 def _estimate_prompt_tokens(request: LlmCompletionRequest) -> int:
-    """Conservative deterministic lower-bound prompt token estimate for pre-call budget checks.
+    """Uniform conservative deterministic prompt token estimate for pre-call budget checks.
 
-    Caller-controlled `user`/`system` messages use a ~4 bytes/token floor. History
-    `assistant`/`tool` messages allow up to 1 KiB of compact receipt metadata per message
-    before applying the same ~4 bytes/token floor, and `tool_calls`/`tools` allow up to
-    2 KiB total before applying the ~4 bytes/token floor — preventing unspaced payload
-    bypasses while avoiding false positives on normal multi-turn tool sessions.
+    Applies a uniform ~4 bytes/token floor across all message roles (`system`, `user`,
+    `assistant`, `tool`) as well as `tool_calls` and `tools` definitions with zero free
+    byte allowances, preventing unspaced payload or caller-supplied history bypasses.
     """
     total = 0
     extra_tool_bytes = 0
@@ -92,16 +90,15 @@ def _estimate_prompt_tokens(request: LlmCompletionRequest) -> int:
         if m.content:
             words = len(m.content.split())
             byte_len = len(m.content.encode('utf-8'))
-            if m.role in ('user', 'system'):
-                total += max(words, byte_len // 4)
-            else:
-                total += max(words, max(0, byte_len - 1024) // 4)
+            total += max(1, words, (byte_len + 3) // 4)
+        else:
+            total += 1
         for tc in m.tool_calls:
             extra_tool_bytes += len(tc.name.encode('utf-8')) + len(tc.arguments_json.encode('utf-8'))
     for t in request.tools:
         extra_tool_bytes += len(json.dumps(t.to_openai_dict(), sort_keys=True, separators=(',', ':')).encode('utf-8'))
-    if extra_tool_bytes > 2048:
-        total += (extra_tool_bytes - 2048) // 4
+    if extra_tool_bytes > 0:
+        total += (extra_tool_bytes + 3) // 4
     return total
 
 
@@ -239,6 +236,7 @@ class GovernedAgentLlmRunner:
                     'state': g['state'],
                     'used_tokens': used,
                     'remaining_tokens': max(0, budget - used),
+                    'overage_tokens': max(0, used - budget),
                 })
         return {
             'tenant_id': self._tenant_id,
@@ -269,6 +267,7 @@ class GovernedAgentLlmRunner:
             raise PermissionError('agent-grant-tenant-mismatch')
 
         with self._lock, self._store_op_lock():
+            self._reconcile_pending_turns_locked()
             grant = self._store.get_grant(gid)
             if grant is None:
                 raise ValueError(f'agent-grant-not-found:{gid}')
@@ -286,7 +285,7 @@ class GovernedAgentLlmRunner:
             budget_limit = int(grant['budget_token_limit'])
             used_before = self._store.used_tokens_for_grant(gid)
             est_prompt_tokens = _estimate_prompt_tokens(request)
-            if used_before + request.max_tokens > budget_limit or used_before + est_prompt_tokens > budget_limit:
+            if used_before + est_prompt_tokens + request.max_tokens > budget_limit:
                 raise PermissionError('agent-budget-exceeded')
 
             turn_id = self._next_turn_id(wid)
@@ -312,6 +311,19 @@ class GovernedAgentLlmRunner:
                 req_digest_body['tools'] = [t.to_openai_dict() for t in request.tools]
             req_digest = _canonical_digest(req_digest_body)
 
+            # Persist durable BP01 pending intent before external provider invocation so
+            # any crash before or between BP03R1 usage commit and BP01 finalization can
+            # be deterministically reconciled without cross-owner joint transactions.
+            rec_pending = getattr(self._store, 'record_pending_turn', None)
+            if callable(rec_pending):
+                rec_pending(
+                    turn_id=turn_id,
+                    grant_id=gid,
+                    tenant_id=c_tenant,
+                    work_order_id=wid,
+                    request_digest=req_digest,
+                )
+
             try:
                 res = self._provider.complete(request)
                 if (
@@ -321,8 +333,8 @@ class GovernedAgentLlmRunner:
                     or _SHA256_RE.fullmatch(res.response_digest) is None
                 ):
                     raise LlmProviderError('agent-invalid-provider-response')
-            except LlmProviderError as exc:
-                err_code = str(exc)
+            except Exception as exc:
+                err_code = str(exc) if isinstance(exc, LlmProviderError) else f'agent-provider-unexpected-error:{type(exc).__name__}'
                 fail_body = {
                     'turn_id': turn_id,
                     'grant_id': gid,
@@ -372,6 +384,30 @@ class GovernedAgentLlmRunner:
                 entry_digest=usage_digest,
             )
 
+            used_after = used_before + res.usage.total_tokens
+            if used_after > budget_limit:
+                err_code = 'agent-budget-exceeded-post-call'
+                fail_body = {
+                    'turn_id': turn_id,
+                    'grant_id': gid,
+                    'tenant_id': c_tenant,
+                    'work_order_id': wid,
+                    'status': 'failed',
+                    'request_digest': req_digest,
+                    'error_code': err_code,
+                }
+                fail_digest = _canonical_digest(fail_body)
+                self._store.record_failed_turn(
+                    turn_id=turn_id,
+                    grant_id=gid,
+                    tenant_id=c_tenant,
+                    work_order_id=wid,
+                    request_digest=req_digest,
+                    error_code=err_code,
+                    receipt_digest=fail_digest,
+                )
+                raise PermissionError('agent-budget-exceeded')
+
             # Independent BP01 turn receipt commit.
             rcpt_body = {
                 'turn_id': turn_id,
@@ -395,7 +431,6 @@ class GovernedAgentLlmRunner:
                 receipt_digest=rcpt_digest,
             )
 
-            used_after = used_before + res.usage.total_tokens
             return {
                 'turn_id': turn_id,
                 'grant_id': gid,
@@ -406,7 +441,7 @@ class GovernedAgentLlmRunner:
                 'request_digest': req_digest,
                 'usage_entry_digest': usage_digest,
                 'receipt_digest': rcpt_digest,
-                'remaining_budget_tokens': max(0, budget_limit - used_after),
+                'remaining_budget_tokens': budget_limit - used_after,
             }
 
     def execute_tool_loop(
@@ -574,6 +609,7 @@ class GovernedAgentLlmRunner:
         _require(isinstance(system_prompt, str) and len(system_prompt) <= 16384, 'agent-session-invalid-system-prompt')
         s_store = self._require_session_store()
         with self._lock, self._store_op_lock():
+            self._reconcile_pending_turns_locked()
             grant = self._store.get_grant(gid)
             if grant is None:
                 raise ValueError(f'agent-grant-not-found:{gid}')
@@ -786,11 +822,113 @@ class GovernedAgentLlmRunner:
                 appended_message_count=len(new_msgs),
             )
 
+    def _reconcile_pending_turns_locked(self) -> dict:
+        """Deterministically reconcile incomplete BP01 pending turns against BP03R1 usage ledger."""
+        list_pending = getattr(self._store, 'list_pending_turns', None)
+        get_usage = getattr(self._store, 'get_usage_entry', None)
+        if not callable(list_pending) or not callable(get_usage):
+            return {'reconciled_completed': 0, 'reconciled_failed': 0, 'reconciled_total': 0}
+
+        reconciled_completed = 0
+        reconciled_failed = 0
+        used_up_to = getattr(self._store, 'used_tokens_for_grant_up_to_turn', None)
+        for pending in list_pending():
+            turn_id = pending['turn_id']
+            gid = pending['grant_id']
+            c_tenant = pending['tenant_id']
+            wid = pending['work_order_id']
+            req_digest = pending['request_digest']
+            usage = get_usage(turn_id)
+            if usage is not None:
+                grant = self._store.get_grant(gid)
+                used_at_turn = (
+                    int(used_up_to(gid, turn_id))
+                    if callable(used_up_to)
+                    else int(self._store.used_tokens_for_grant(gid))
+                )
+                budget_exceeded = grant is not None and used_at_turn > int(grant['budget_token_limit'])
+                if budget_exceeded:
+                    err_code = 'agent-budget-exceeded-post-call'
+                    fail_body = {
+                        'turn_id': turn_id,
+                        'grant_id': gid,
+                        'tenant_id': c_tenant,
+                        'work_order_id': wid,
+                        'status': 'failed',
+                        'request_digest': req_digest,
+                        'error_code': err_code,
+                    }
+                    self._store.record_failed_turn(
+                        turn_id=turn_id,
+                        grant_id=gid,
+                        tenant_id=c_tenant,
+                        work_order_id=wid,
+                        request_digest=req_digest,
+                        error_code=err_code,
+                        receipt_digest=_canonical_digest(fail_body),
+                    )
+                    reconciled_failed += 1
+                else:
+                    rcpt_body = {
+                        'turn_id': turn_id,
+                        'grant_id': gid,
+                        'tenant_id': c_tenant,
+                        'work_order_id': wid,
+                        'status': 'completed',
+                        'request_digest': req_digest,
+                        'response_digest': usage['response_digest'],
+                        'usage_entry_digest': usage['entry_digest'],
+                    }
+                    self._store.record_completed_turn(
+                        turn_id=turn_id,
+                        grant_id=gid,
+                        tenant_id=c_tenant,
+                        work_order_id=wid,
+                        request_digest=req_digest,
+                        response_digest=usage['response_digest'],
+                        usage_entry_digest=usage['entry_digest'],
+                        receipt_digest=_canonical_digest(rcpt_body),
+                    )
+                    reconciled_completed += 1
+            else:
+                err_code = 'agent-turn-interrupted-before-usage'
+                fail_body = {
+                    'turn_id': turn_id,
+                    'grant_id': gid,
+                    'tenant_id': c_tenant,
+                    'work_order_id': wid,
+                    'status': 'failed',
+                    'request_digest': req_digest,
+                    'error_code': err_code,
+                }
+                self._store.record_failed_turn(
+                    turn_id=turn_id,
+                    grant_id=gid,
+                    tenant_id=c_tenant,
+                    work_order_id=wid,
+                    request_digest=req_digest,
+                    error_code=err_code,
+                    receipt_digest=_canonical_digest(fail_body),
+                )
+                reconciled_failed += 1
+
+        return {
+            'reconciled_completed': reconciled_completed,
+            'reconciled_failed': reconciled_failed,
+            'reconciled_total': reconciled_completed + reconciled_failed,
+        }
+
+    def reconcile_pending_turns(self) -> dict:
+        """Recover any interrupted in-flight turns across independent BP01 and BP03R1 stores."""
+        with self._lock, self._store_op_lock():
+            return self._reconcile_pending_turns_locked()
+
     def export_audit_snapshot(self, *, caller_tenant_id: str) -> dict:
         c_tenant = _validate_id(caller_tenant_id, 'tenant_id')
         if c_tenant != self._tenant_id:
             raise PermissionError('agent-audit-tenant-mismatch')
         with self._lock, self._store_op_lock():
+            self._reconcile_pending_turns_locked()
             stats = self._store.export_store_audit_stats()
             body = {
                 'format': AGENT_AUDIT_SNAPSHOT_FORMAT,

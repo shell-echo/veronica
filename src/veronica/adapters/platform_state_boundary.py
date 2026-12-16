@@ -22,25 +22,155 @@ import json
 import os
 from pathlib import Path
 import sqlite3
+import tempfile
 import threading
 from typing import Dict, Iterator, List, Optional, Protocol, Sequence, Tuple, runtime_checkable
+
+
+_SQLITE_HEADER_MAGIC = b'SQLite format 3\x00'
 
 
 def _sha256_hex(raw: bytes) -> str:
     return 'sha256:' + hashlib.sha256(raw).hexdigest()
 
 
-def checkpoint_sqlite_file(db_path: Path) -> None:
-    """Flush SQLite WAL frames into the primary `.sqlite` file so byte snapshots are self-contained."""
+def checkpoint_sqlite_file(db_path: Path, *, busy_timeout_ms: int = 30000) -> Tuple[int, int, int]:
+    """Flush SQLite WAL frames into the primary `.sqlite` file and fail closed if checkpoint is incomplete."""
     p = Path(db_path)
     if p.is_symlink() or not p.is_file():
-        return
-    conn = sqlite3.connect(str(p), timeout=30.0)
+        raise ValueError(f'platform-state-missing-store:{p.name}')
+    timeout_s = max(0.001, float(busy_timeout_ms) / 1000.0)
+    conn = sqlite3.connect(str(p), timeout=timeout_s)
     try:
-        conn.execute('PRAGMA busy_timeout=30000')
-        conn.execute('PRAGMA wal_checkpoint(TRUNCATE)')
+        conn.execute(f'PRAGMA busy_timeout={int(busy_timeout_ms)}')
+        row = conn.execute('PRAGMA wal_checkpoint(TRUNCATE)').fetchone()
+        if row is None or len(row) != 3:
+            raise RuntimeError(f'platform-state-wal-checkpoint-failed:{p.name}')
+        busy, log_frames, checkpointed = int(row[0]), int(row[1]), int(row[2])
+        if busy != 0 or checkpointed < log_frames:
+            raise RuntimeError(
+                f'platform-state-wal-checkpoint-incomplete:{p.name}:'
+                f'busy={busy},log={log_frames},checkpointed={checkpointed}'
+            )
+        return busy, log_frames, checkpointed
     finally:
         conn.close()
+
+
+def _verify_sqlite_file_integrity(db_path: Path, label: str) -> None:
+    """Verify a materialized SQLite file has valid SQLite magic (or empty valid DB) and passes `quick_check`."""
+    raw_head = b''
+    with db_path.open('rb') as f:
+        raw_head = f.read(len(_SQLITE_HEADER_MAGIC))
+    if len(raw_head) > 0 and raw_head != _SQLITE_HEADER_MAGIC:
+        raise ValueError(f'platform-state-sqlite-corrupted:{label}')
+    conn = sqlite3.connect(str(db_path), timeout=30.0)
+    try:
+        rows = conn.execute('PRAGMA quick_check').fetchall()
+        if rows != [('ok',)]:
+            raise ValueError(f'platform-state-sqlite-corrupted:{label}')
+    except ValueError:
+        raise
+    except Exception as exc:
+        raise ValueError(f'platform-state-sqlite-corrupted:{label}') from exc
+    finally:
+        conn.close()
+
+
+def snapshot_sqlite_file_bytes(db_path: Path, *, checkpoint_timeout_ms: int = 200) -> bytes:
+    """Capture a self-contained, integrity-verified SQLite snapshot.
+
+    Attempts a verified `PRAGMA wal_checkpoint(TRUNCATE)` first so uncontended snapshots
+    preserve exact byte-identity with the live store (for deterministic cross-replica
+    audit digests). If any concurrent reader or writer prevents a complete WAL truncation
+    (busy != 0, checkpointed < log, or non-empty `-wal`), falls back atomically to the
+    SQLite Online Backup API (`sqlite3.Connection.backup`) into a private temporary file,
+    verifying `PRAGMA quick_check` before returning bytes.
+    """
+    p = Path(db_path)
+    if p.is_symlink() or not p.is_file():
+        raise ValueError(f'platform-state-missing-store:{p.name}')
+    # Reject symlinked WAL/SHM sidecars before opening.
+    for suffix in ('-wal', '-shm'):
+        sidecar = Path(str(p) + suffix)
+        if sidecar.is_symlink():
+            raise ValueError(f'platform-state-symlink-forbidden:{sidecar.name}')
+    with p.open('rb') as f:
+        head = f.read(len(_SQLITE_HEADER_MAGIC))
+    if len(head) > 0 and head != _SQLITE_HEADER_MAGIC:
+        raise ValueError(f'platform-state-sqlite-corrupted:{p.name}')
+
+    wal_path = Path(str(p) + '-wal')
+    fast_conn: Optional[sqlite3.Connection] = None
+    checkpoint_clean = False
+    try:
+        fast_conn = sqlite3.connect(str(p), timeout=max(0.05, float(checkpoint_timeout_ms) / 1000.0))
+        fast_conn.execute(f'PRAGMA busy_timeout={int(checkpoint_timeout_ms)}')
+        row = fast_conn.execute('PRAGMA wal_checkpoint(TRUNCATE)').fetchone()
+        if row is not None and len(row) == 3 and int(row[0]) == 0 and int(row[2]) >= int(row[1]):
+            qc = fast_conn.execute('PRAGMA quick_check').fetchall()
+            if qc != [('ok',)]:
+                raise ValueError(f'platform-state-sqlite-corrupted:{p.name}')
+            checkpoint_clean = True
+    except ValueError:
+        raise
+    except sqlite3.OperationalError:
+        checkpoint_clean = False
+    except Exception as exc:
+        raise ValueError(f'platform-state-sqlite-corrupted:{p.name}') from exc
+    finally:
+        if fast_conn is not None:
+            fast_conn.close()
+
+    if checkpoint_clean:
+        try:
+            st_before = p.stat()
+            wal_empty_before = (not wal_path.exists()) or (wal_path.stat().st_size == 0)
+            if wal_empty_before:
+                raw = p.read_bytes()
+                st_after = p.stat()
+                wal_empty_after = (not wal_path.exists()) or (wal_path.stat().st_size == 0)
+                stat_unchanged = (
+                    st_before.st_ino == st_after.st_ino
+                    and st_before.st_size == st_after.st_size
+                    and st_before.st_mtime_ns == st_after.st_mtime_ns
+                    and len(raw) == st_after.st_size
+                )
+                header_unchanged = True
+                if stat_unchanged and len(raw) >= 28:
+                    with p.open('rb') as vf:
+                        hdr_after = vf.read(28)
+                    header_unchanged = (hdr_after == raw[:28])
+                if wal_empty_after and stat_unchanged and header_unchanged:
+                    return raw
+        except OSError:
+            pass
+
+    with tempfile.TemporaryDirectory(prefix='veronica-sqlite-snap-') as td:
+        snap_path = Path(td) / 'snapshot.sqlite'
+        src_conn: Optional[sqlite3.Connection] = None
+        dst_conn: Optional[sqlite3.Connection] = None
+        try:
+            src_conn = sqlite3.connect(str(p), timeout=30.0)
+            src_conn.execute('PRAGMA busy_timeout=30000')
+            dst_conn = sqlite3.connect(str(snap_path), timeout=30.0)
+            src_conn.backup(dst_conn)
+            chk = dst_conn.execute('PRAGMA wal_checkpoint(TRUNCATE)').fetchone()
+            if chk is None or len(chk) != 3 or int(chk[0]) != 0 or int(chk[2]) < int(chk[1]):
+                raise RuntimeError(f'platform-state-backup-checkpoint-incomplete:{p.name}')
+            qc = dst_conn.execute('PRAGMA quick_check').fetchall()
+            if qc != [('ok',)]:
+                raise ValueError(f'platform-state-sqlite-corrupted:{p.name}')
+        except (ValueError, RuntimeError):
+            raise
+        except Exception as exc:
+            raise ValueError(f'platform-state-sqlite-snapshot-failed:{p.name}') from exc
+        finally:
+            if dst_conn is not None:
+                dst_conn.close()
+            if src_conn is not None:
+                src_conn.close()
+        return snap_path.read_bytes()
 
 
 def _remove_wal_sidecars(db_path: Path) -> None:
@@ -56,7 +186,7 @@ def _remove_wal_sidecars(db_path: Path) -> None:
 
 
 def pack_workorder_stores(wo_dir: Path, expected_files: Sequence[str]) -> Tuple[str, str]:
-    """Deterministically pack and hash the expected per-owner SQLite stores for a WorkOrder."""
+    """Deterministically pack and hash consistent online-backup snapshots for a WorkOrder."""
     root = Path(wo_dir)
     payload: Dict[str, str] = {}
     for name in sorted(expected_files):
@@ -65,8 +195,8 @@ def pack_workorder_stores(wo_dir: Path, expected_files: Sequence[str]) -> Tuple[
         db_path = root / name
         if db_path.is_symlink() or not db_path.is_file():
             raise ValueError(f'platform-state-missing-store:{name}')
-        checkpoint_sqlite_file(db_path)
-        payload[name] = base64.b64encode(db_path.read_bytes()).decode('ascii')
+        snap_bytes = snapshot_sqlite_file_bytes(db_path)
+        payload[name] = base64.b64encode(snap_bytes).decode('ascii')
     raw_json = json.dumps(payload, sort_keys=True, separators=(',', ':'), ensure_ascii=True).encode('utf-8')
     digest = _sha256_hex(raw_json)
     compressed = gzip.compress(raw_json, compresslevel=6, mtime=0)
@@ -117,23 +247,40 @@ def unpack_workorder_stores(
             if sidecar.is_symlink():
                 raise ValueError(f'platform-state-symlink-forbidden:{sidecar.name}')
 
-    pid = os.getpid()
-    tid = threading.get_ident()
-    for name, raw_bytes in decoded.items():
-        dst = root / name
-        _remove_wal_sidecars(dst)
-        tmp = root / f'.{name}.sync.{pid}.{tid}'
-        tmp.write_bytes(raw_bytes)
-        os.replace(tmp, dst)
+    staged: List[Tuple[Path, Path]] = []
+    try:
+        # Stage and verify SQLite integrity of ALL files before replacing ANY destination file.
+        for name in sorted(decoded.keys()):
+            raw_bytes = decoded[name]
+            dst = root / name
+            with tempfile.NamedTemporaryFile(
+                mode='wb',
+                dir=str(root),
+                prefix=f'.{name}.sync.',
+                delete=False,
+            ) as tf:
+                tf.write(raw_bytes)
+                tmp = Path(tf.name)
+            staged.append((tmp, dst))
+            _verify_sqlite_file_integrity(tmp, name)
+        for tmp, dst in staged:
+            _remove_wal_sidecars(dst)
+            os.replace(tmp, dst)
+        staged.clear()
+    finally:
+        for tmp, _ in staged:
+            try:
+                tmp.unlink()
+            except OSError:
+                pass
 
 
 def pack_module_bp02_store(db_path: Path) -> Tuple[str, str]:
-    """Checkpoint, compress, and hash a tenant's BP02 `bp02_formal_admission.sqlite` store."""
+    """Capture a consistent online-backup snapshot, compress, and hash a tenant's BP02 store."""
     p = Path(db_path)
     if p.is_symlink() or not p.is_file():
         raise ValueError('platform-state-module-store-missing')
-    checkpoint_sqlite_file(p)
-    raw = p.read_bytes()
+    raw = snapshot_sqlite_file_bytes(p)
     digest = _sha256_hex(raw)
     compressed = gzip.compress(raw, compresslevel=6, mtime=0)
     return base64.b64encode(compressed).decode('ascii'), digest
@@ -145,6 +292,10 @@ def unpack_module_bp02_store(db_path: Path, bp02_db_b64: str, expected_sha256: s
     p.parent.mkdir(parents=True, exist_ok=True)
     if p.is_symlink():
         raise ValueError('platform-state-symlink-forbidden:bp02_formal_admission.sqlite')
+    for suffix in ('-wal', '-shm'):
+        sidecar = Path(str(p) + suffix)
+        if sidecar.is_symlink():
+            raise ValueError(f'platform-state-symlink-forbidden:{sidecar.name}')
     try:
         compressed = base64.b64decode(bp02_db_b64.encode('ascii'), validate=True)
         raw = gzip.decompress(compressed)
@@ -152,10 +303,26 @@ def unpack_module_bp02_store(db_path: Path, bp02_db_b64: str, expected_sha256: s
         raise ValueError('platform-state-module-store-corrupted') from exc
     if _sha256_hex(raw) != expected_sha256:
         raise ValueError('platform-state-module-store-tampered')
-    _remove_wal_sidecars(p)
-    tmp = p.parent / f'.{p.name}.sync.{os.getpid()}.{threading.get_ident()}'
-    tmp.write_bytes(raw)
-    os.replace(tmp, p)
+    tmp: Optional[Path] = None
+    try:
+        with tempfile.NamedTemporaryFile(
+            mode='wb',
+            dir=str(p.parent),
+            prefix=f'.{p.name}.sync.',
+            delete=False,
+        ) as tf:
+            tf.write(raw)
+            tmp = Path(tf.name)
+        _verify_sqlite_file_integrity(tmp, 'bp02_formal_admission.sqlite')
+        _remove_wal_sidecars(p)
+        os.replace(tmp, p)
+        tmp = None
+    finally:
+        if tmp is not None:
+            try:
+                tmp.unlink()
+            except OSError:
+                pass
 
 
 @runtime_checkable

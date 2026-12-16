@@ -26,13 +26,14 @@ Honesty boundary (r36 `12_EXTENSION_AND_KERNEL_FREEZE.md`):
 from __future__ import annotations
 
 import hashlib
+import importlib.util
 import json
 import os
 from pathlib import Path
 import re
 import stat
 from tempfile import TemporaryDirectory
-from typing import Any, Dict, List, Tuple
+from typing import Any, Dict, List, Optional, Tuple
 
 from veronica.adapters.http_boundary import (
     HttpAdapterRequest,
@@ -247,8 +248,18 @@ def _compute_module_catalog_digest(modules_root: Path) -> Tuple[str, List[dict]]
     return _canonical_digest(catalog_obj), catalog_entries
 
 
-def _verify_archived_8gate_signoff(resolved_root: Path, kernel_digest: str) -> Tuple[str, str]:
-    """Pure-stdlib full structural, SoD, and 8+1 chain verification of archived CT737 artifacts."""
+def _verify_archived_8gate_signoff(
+    resolved_root: Path,
+    kernel_digest: str,
+    *,
+    verify_crypto: Optional[bool] = None,
+) -> Tuple[str, str]:
+    """Verify archived CT737 8+1 signoff structure, SoD, chain, and (when available/required) Ed25519 signatures."""
+    if verify_crypto is None:
+        effective_verify_crypto = importlib.util.find_spec('cryptography') is not None
+    else:
+        _require(type(verify_crypto) is bool, 'pr-verify-crypto-must-be-bool')
+        effective_verify_crypto = verify_crypto
     signoff_dir = resolved_root / 'plans' / 'contract_foundation' / 'r36_8gate_signoff'
     _require(signoff_dir.exists() and not signoff_dir.is_symlink() and signoff_dir.is_dir(), 'pr-signoff-dir-invalid')
     kr_path = signoff_dir / 'trusted_keyring.json'
@@ -302,7 +313,7 @@ def _verify_archived_8gate_signoff(resolved_root: Path, kernel_digest: str) -> T
             entry,
             archived_kr,
             expected_kernel_baseline_digest=kernel_digest,
-            verify_crypto=False,
+            verify_crypto=effective_verify_crypto,
         )
         gr_dig = ev['gate_result_digest']
         _require(gr_dig not in seen_digests, f'pr-archived-bundle-duplicate-result:{gr_dig}')
@@ -339,7 +350,11 @@ def _verify_archived_8gate_signoff(resolved_root: Path, kernel_digest: str) -> T
     return archived_kr_digest, archived_bundle_digest
 
 
-def run_production_readiness_verifier(repo_root: Path) -> dict:
+def run_production_readiness_verifier(
+    repo_root: Path,
+    *,
+    verify_archived_crypto: Optional[bool] = None,
+) -> dict:
     """Execute 8 live, hermetic production-readiness checks and emit a candidate dossier."""
     resolved_root = Path(repo_root).resolve(strict=True)
     baseline = build_kernel_baseline_revision(resolved_root)
@@ -348,7 +363,11 @@ def run_production_readiness_verifier(repo_root: Path) -> dict:
 
     modules_root = resolved_root / 'modules'
     module_catalog_digest, catalog_entries = _compute_module_catalog_digest(modules_root)
-    archived_kr_digest, archived_bundle_digest = _verify_archived_8gate_signoff(resolved_root, kernel_digest)
+    archived_kr_digest, archived_bundle_digest = _verify_archived_8gate_signoff(
+        resolved_root,
+        kernel_digest,
+        verify_crypto=verify_archived_crypto,
+    )
     dq_report = run_deployment_qualification_verifier(resolved_root)
     dq_ver = verify_deployment_qualification_bundle(dq_report)
     dq_digest = dq_ver['deployment_qualification_digest']
@@ -471,7 +490,7 @@ def run_production_readiness_verifier(repo_root: Path) -> dict:
                     {
                         'grant_id': 'g-eval',
                         'allowed_models': ['gpt-4o-mini'],
-                        'budget_token_limit': 70,
+                        'budget_token_limit': 520,
                         'max_tokens_per_call': 40,
                     },
                 )
@@ -586,7 +605,7 @@ def run_production_readiness_verifier(repo_root: Path) -> dict:
                     {
                         'grant_id': 'g-eco',
                         'allowed_models': ['gpt-4o-mini'],
-                        'budget_token_limit': 21,
+                        'budget_token_limit': 23,
                         'max_tokens_per_call': 20,
                     },
                 )

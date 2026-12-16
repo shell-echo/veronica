@@ -36,7 +36,10 @@ from veronica.adapters import (
     sign_ed25519_request,
 )
 from veronica.adapters.platform_state_boundary import (
+    checkpoint_sqlite_file,
+    pack_module_bp02_store,
     pack_workorder_stores,
+    unpack_module_bp02_store,
     unpack_workorder_stores,
 )
 from veronica.module_host import DEFAULT_ADMISSION_TTL_TICKS, GovernedModuleHost
@@ -372,8 +375,14 @@ class TestSharedStateAndDistributedNonces(unittest.TestCase):
             # 3. Pre-write symlink check in unpack_workorder_stores rejects -wal sidecar symlinks before writing any file
             src_wo = root / 'src_wo'
             src_wo.mkdir()
-            (src_wo / 'a.sqlite').write_bytes(b'a')
-            (src_wo / 'b.sqlite').write_bytes(b'b')
+            for fname in ('a.sqlite', 'b.sqlite'):
+                c = sqlite3.connect(str(src_wo / fname))
+                try:
+                    c.execute('CREATE TABLE items (id INTEGER PRIMARY KEY, name TEXT)')
+                    c.execute('INSERT INTO items VALUES (1, ?)', (fname,))
+                    c.commit()
+                finally:
+                    c.close()
             b64, dig = pack_workorder_stores(src_wo, ('a.sqlite', 'b.sqlite'))
             dst_wo = root / 'dst_wo'
             dst_wo.mkdir()
@@ -517,6 +526,223 @@ class TestSharedStateAndDistributedNonces(unittest.TestCase):
                     sys.modules.pop('asyncpg', None)
                 else:
                     sys.modules['asyncpg'] = prev_mod
+
+    def test_p0_01_sqlite_wal_snapshot_consistency_under_concurrent_reader(self) -> None:
+        """Regression for P0-01: online backup snapshots capture committed WAL rows even while an older reader holds WAL."""
+        with tempfile.TemporaryDirectory() as td:
+            root = Path(td)
+            wo_src = root / 'wo_src'
+            wo_src.mkdir()
+            db_path = wo_src / 'store.sqlite'
+
+            init_conn = sqlite3.connect(str(db_path))
+            try:
+                init_conn.execute('PRAGMA journal_mode=WAL')
+                init_conn.execute('CREATE TABLE records (id INTEGER PRIMARY KEY, val TEXT)')
+                init_conn.commit()
+                init_conn.execute('PRAGMA wal_checkpoint(TRUNCATE)')
+            finally:
+                init_conn.close()
+
+            # Hold an active read transaction on the old empty WAL snapshot.
+            reader = sqlite3.connect(str(db_path))
+            writer = sqlite3.connect(str(db_path))
+            try:
+                reader.execute('BEGIN')
+                self.assertEqual(reader.execute('SELECT COUNT(*) FROM records').fetchone()[0], 0)
+
+                # Commit a new write in WAL mode while reader holds the old snapshot.
+                writer.execute("INSERT INTO records VALUES (1, 'committed-under-reader')")
+                writer.commit()
+
+                # Direct WAL checkpoint must fail closed when busy_timeout expires without completing.
+                with self.assertRaisesRegex(RuntimeError, 'platform-state-wal-checkpoint-incomplete'):
+                    checkpoint_sqlite_file(db_path, busy_timeout_ms=50)
+
+                # WorkOrder pack/unpack MUST capture committed WAL row cleanly via SQLite Online Backup API.
+                wo_b64, wo_dig = pack_workorder_stores(wo_src, ('store.sqlite',))
+                wo_dst = root / 'wo_dst'
+                unpack_workorder_stores(wo_dst, wo_b64, wo_dig, ('store.sqlite',))
+                chk_wo = sqlite3.connect(str(wo_dst / 'store.sqlite'))
+                try:
+                    self.assertEqual(chk_wo.execute('PRAGMA quick_check').fetchall(), [('ok',)])
+                    rows = chk_wo.execute('SELECT id, val FROM records').fetchall()
+                    self.assertEqual(rows, [(1, 'committed-under-reader')])
+                finally:
+                    chk_wo.close()
+
+                # Module BP02 pack/unpack MUST likewise capture committed WAL row cleanly.
+                mod_b64, mod_dig = pack_module_bp02_store(db_path)
+                mod_dst = root / 'mod_dst' / 'bp02_formal_admission.sqlite'
+                unpack_module_bp02_store(mod_dst, mod_b64, mod_dig)
+                chk_mod = sqlite3.connect(str(mod_dst))
+                try:
+                    self.assertEqual(chk_mod.execute('PRAGMA quick_check').fetchall(), [('ok',)])
+                    rows = chk_mod.execute('SELECT id, val FROM records').fetchall()
+                    self.assertEqual(rows, [(1, 'committed-under-reader')])
+                finally:
+                    chk_mod.close()
+            finally:
+                reader.close()
+                writer.close()
+
+            # Corrupted non-SQLite payload must fail closed on both pack and unpack.
+            bad_dir = root / 'bad'
+            bad_dir.mkdir()
+            (bad_dir / 'corrupt.sqlite').write_bytes(b'not-a-valid-sqlite-database')
+            with self.assertRaisesRegex(ValueError, 'platform-state-sqlite-corrupted:corrupt.sqlite'):
+                pack_workorder_stores(bad_dir, ('corrupt.sqlite',))
+
+            import base64
+            import gzip
+            import hashlib
+            import json as _json
+
+            bad_raw = b'not-a-valid-sqlite-database'
+            bad_payload = _json.dumps(
+                {'corrupt.sqlite': base64.b64encode(bad_raw).decode('ascii')},
+                sort_keys=True,
+                separators=(',', ':'),
+            ).encode('utf-8')
+            bad_dig = 'sha256:' + hashlib.sha256(bad_payload).hexdigest()
+            bad_b64 = base64.b64encode(gzip.compress(bad_payload, mtime=0)).decode('ascii')
+            with self.assertRaisesRegex(ValueError, 'platform-state-sqlite-corrupted:corrupt.sqlite'):
+                unpack_workorder_stores(root / 'bad_dst', bad_b64, bad_dig, ('corrupt.sqlite',))
+            self.assertFalse((root / 'bad_dst' / 'corrupt.sqlite').exists())
+
+    def test_p2_hardening_lru_runners_external_llm_guard_deep_ready_openapi_and_nonce_durability(self) -> None:
+        """Regression for P2-03, P2-04, P2-05, P2-06, P2-07 and stdlib HTTP probe query-param parity."""
+        from veronica.tenant_runtime import (
+            _make_multitenant_handler,
+            build_default_llm_provider_from_env,
+            build_openapi_schema,
+        )
+        from http.server import HTTPServer
+        import json as _json
+        import threading
+        import urllib.request
+
+        # 1. P2-07: Every POST operation in OpenAPI 3.1 schema declares a valid requestBody $ref to components.schemas.
+        oa = build_openapi_schema()
+        self.assertEqual(oa['openapi'], '3.1.0')
+        schemas = oa['components']['schemas']
+        post_ops = 0
+        mutating_ops = 0
+        for path_k, item in oa['paths'].items():
+            for method in ('post', 'delete'):
+                if method in item:
+                    mutating_ops += 1
+                    if method == 'post':
+                        post_ops += 1
+                    rb = item[method].get('requestBody')
+                    self.assertIsInstance(rb, dict, msg=f'missing requestBody on {method.upper()} {path_k}')
+                    ref = rb['content']['application/json']['schema']['$ref']
+                    schema_name = ref.split('/')[-1]
+                    self.assertIn(schema_name, schemas, msg=f'unresolved schema {ref} on {method.upper()} {path_k}')
+        self.assertEqual(post_ops, 11)
+        self.assertEqual(mutating_ops, 12)
+
+        # 2. P2-05: VERONICA_REQUIRE_EXTERNAL_LLM=1 fails closed when VERONICA_LLM_BASE_URL is unset.
+        prev_req = os.environ.get('VERONICA_REQUIRE_EXTERNAL_LLM')
+        prev_url = os.environ.get('VERONICA_LLM_BASE_URL')
+        try:
+            os.environ['VERONICA_REQUIRE_EXTERNAL_LLM'] = '1'
+            os.environ.pop('VERONICA_LLM_BASE_URL', None)
+            with self.assertRaisesRegex(ValueError, 'llm-provider-external-required'):
+                build_default_llm_provider_from_env()
+        finally:
+            if prev_req is None:
+                os.environ.pop('VERONICA_REQUIRE_EXTERNAL_LLM', None)
+            else:
+                os.environ['VERONICA_REQUIRE_EXTERNAL_LLM'] = prev_req
+            if prev_url is None:
+                os.environ.pop('VERONICA_LLM_BASE_URL', None)
+            else:
+                os.environ['VERONICA_LLM_BASE_URL'] = prev_url
+
+        # 3. P2-03: PostgresNonceStore defaults to durable WAL-logged table and supports max_entries validation.
+        pg_durable = PostgresNonceStore('postgresql://u:p@127.0.0.1:5432/db')
+        self.assertTrue(pg_durable._durable)
+        pg_durable.close()
+        pg_unlogged = PostgresNonceStore('postgresql://u:p@127.0.0.1:5432/db', durable=False)
+        self.assertFalse(pg_unlogged._durable)
+        pg_unlogged.close()
+        with self.assertRaisesRegex(ValueError, 'nonce-store-invalid-max-entries'):
+            PostgresNonceStore('postgresql://u:p@127.0.0.1:5432/db', max_entries=-1)
+
+        with tempfile.TemporaryDirectory() as td:
+            root = Path(td)
+            # 4. P2-04: Bounded LRU eviction for cached per-tenant agent runners.
+            rt = MultiTenantPlatformRuntime(
+                root / 'lru_rt',
+                modules_root=REPO_ROOT / 'modules',
+                max_cached_agent_runners=2,
+            )
+            try:
+                for tid in ('tenant-1', 'tenant-2', 'tenant-3'):
+                    rt.issue_agent_grant(
+                        tid, 'p-1', tid,
+                        {'grant_id': f'g-{tid}', 'allowed_models': ['gpt-4o-mini'], 'budget_token_limit': 50, 'max_tokens_per_call': 20},
+                    )
+                self.assertEqual(rt.runtime_counts()['cached_agent_runner_count'], 2)
+                # Evicted tenant-1 seamlessly reloads from SQLite on demand with its grant intact!
+                listed = rt.list_agent_grants('tenant-1', 'p-1', 'tenant-1')
+                self.assertEqual(listed['grant_count'], 1)
+                self.assertEqual(rt.runtime_counts()['cached_agent_runner_count'], 2)
+
+                # In-flight leased runner MUST NOT be closed while another tenant triggers LRU eviction.
+                with rt._lease_agent_runner('tenant-1', 'p-1', 'tenant-1') as leased_t1:
+                    rt.issue_agent_grant(
+                        'tenant-4', 'p-1', 'tenant-4',
+                        {'grant_id': 'g-t4', 'allowed_models': ['gpt-4o-mini'], 'budget_token_limit': 50, 'max_tokens_per_call': 20},
+                    )
+                    rt.issue_agent_grant(
+                        'tenant-5', 'p-1', 'tenant-5',
+                        {'grant_id': 'g-t5', 'allowed_models': ['gpt-4o-mini'], 'budget_token_limit': 50, 'max_tokens_per_call': 20},
+                    )
+                    # Leased tenant-1 runner must remain open and usable across concurrent evictions!
+                    self.assertEqual(
+                        leased_t1.list_grants(caller_tenant_id='tenant-1', caller_principal_id='p-1')['grant_count'],
+                        1,
+                    )
+                self.assertEqual(rt.runtime_counts()['cached_agent_runner_count'], 2)
+
+                # 5. P2-05 & P2-06: Readiness reports llm_provider_mode, verifies writeability, and stdlib HTTP supports ?probe=1.
+                is_ready, ready_body = rt.readiness()
+                self.assertTrue(is_ready)
+                self.assertEqual(ready_body['llm_provider_mode'], 'stub')
+                self.assertEqual(ready_body['checks']['data_dir'], 'ok')
+                self.assertEqual(ready_body['checks']['sqlite'], 'ok')
+
+                srv = HTTPServer(('127.0.0.1', 0), _make_multitenant_handler(rt))
+                port = srv.server_address[1]
+                t_srv = threading.Thread(target=srv.serve_forever, daemon=True)
+                t_srv.start()
+                try:
+                    with urllib.request.urlopen(f'http://127.0.0.1:{port}/health?probe=1', timeout=5) as r_h:
+                        self.assertEqual(r_h.status, 200)
+                        self.assertEqual(_json.loads(r_h.read().decode('utf-8'))['status'], 'ok')
+                    with urllib.request.urlopen(f'http://127.0.0.1:{port}/ready?probe=1', timeout=5) as r_r:
+                        self.assertEqual(r_r.status, 200)
+                        self.assertEqual(_json.loads(r_r.read().decode('utf-8'))['status'], 'ready')
+                finally:
+                    srv.shutdown()
+                    srv.server_close()
+                    t_srv.join(timeout=3.0)
+
+                # Read-only tenants root must make readiness fail closed (not_ready / storage-unavailable).
+                tenants_root = rt._tenants_root
+                tenants_root.chmod(0o555)
+                try:
+                    if os.geteuid() != 0:
+                        ok_ro, body_ro = rt.readiness()
+                        self.assertFalse(ok_ro)
+                        self.assertEqual(body_ro['status'], 'not_ready')
+                        self.assertEqual(body_ro['checks']['data_dir'], 'storage-unavailable')
+                finally:
+                    tenants_root.chmod(0o755)
+            finally:
+                rt.close()
 
 
 if __name__ == '__main__':

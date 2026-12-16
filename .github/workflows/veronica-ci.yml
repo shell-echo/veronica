@@ -23,6 +23,8 @@ jobs:
     steps:
       - name: Checkout repository
         uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
 
       - name: Set up Python ${{ matrix.python-version }}
         uses: actions/setup-python@v5
@@ -30,7 +32,14 @@ jobs:
           python-version: ${{ matrix.python-version }}
 
       - name: Git whitespace and conflict-marker check
-        run: git diff --check
+        run: |
+          if [ "${GITHUB_EVENT_NAME}" = "pull_request" ] && [ -n "${{ github.event.pull_request.base.sha }}" ]; then
+            git diff --check "${{ github.event.pull_request.base.sha }}...HEAD"
+          elif git rev-parse --verify HEAD~1 >/dev/null 2>&1; then
+            git diff --check HEAD~1...HEAD
+          else
+            git diff --check
+          fi
 
       - name: Run C4 integrity and closure unit tests (zero third-party deps)
         env:
@@ -231,3 +240,79 @@ jobs:
         run: >-
           python -B -m veronica.cli verify-a3-multi-replica
           --output "${RUNNER_TEMP}/veronica-a3-multi-replica-report.json"
+
+  postgres-and-optional-deps:
+    name: Live PostgreSQL 16 + Optional Runtime Stack + Archived Ed25519 Verification
+    runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:16-alpine
+        env:
+          POSTGRES_DB: veronica_ci
+          POSTGRES_USER: veronica
+          POSTGRES_PASSWORD: veronica_ci_password
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd="pg_isready -U veronica -d veronica_ci"
+          --health-interval=5s
+          --health-timeout=5s
+          --health-retries=10
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up Python 3.13
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.13"
+
+      - name: Set up Go
+        uses: actions/setup-go@v5
+        with:
+          go-version: "1.22"
+          cache: false
+
+      - name: Install SHA256-locked Option A3 runtime stack into isolated venv (zero unpinned pip)
+        env:
+          PYTHONPATH: src:spec/contract/source_inputs
+        run: >-
+          python -B tools/runtime/install_a2_container_wheels.py
+          --lock-file tools/runtime/requirements.a3.lock.json
+          --venv-dir "${RUNNER_TEMP}/veronica-a3-venv"
+
+      - name: Run live PostgreSQL, Ed25519, Uvicorn, and shared-state suites (zero skips)
+        env:
+          PYTHONPATH: src:spec/contract/source_inputs
+          VERONICA_TEST_POSTGRES_DSN: postgresql://veronica:veronica_ci_password@127.0.0.1:5432/veronica_ci
+        run: >-
+          "${RUNNER_TEMP}/veronica-a3-venv/bin/python" -B -m unittest
+          tests.integration.test_postgres_store_adapter
+          tests.integration.test_a2_live_uvicorn_ed25519
+          tests.integration.test_signed_gate_bundle
+          tests.integration.test_shared_state_and_distributed_nonces
+          tests.integration.test_go_witness_cross_language
+          -v
+
+      - name: Independently verify archived 8-gate Ed25519 signoff bundle in Python and Go + crypto PR verifier
+        env:
+          PYTHONPATH: src:spec/contract/source_inputs
+        run: |
+          archive="$PWD/plans/contract_foundation/r36_8gate_signoff"
+          "${RUNNER_TEMP}/veronica-a3-venv/bin/python" -B -m veronica.cli verify-signed-gate-bundle \
+            --file "$archive/signed_gate_bundle.json" \
+            --keyring-file "$archive/trusted_keyring.json" \
+            --enforce-separation-of-duties
+          (
+            cd tools/witness_go
+            go run . verify-signed-gate-bundle \
+              --keyring "$archive/trusted_keyring.json" \
+              "$archive/signed_gate_bundle.json"
+          )
+          "${RUNNER_TEMP}/veronica-a3-venv/bin/python" -B -m veronica.cli verify-production-readiness \
+            --verify-archived-crypto \
+            --output "${RUNNER_TEMP}/veronica-pr-crypto.json" >/dev/null
+          (
+            cd tools/witness_go
+            go run . verify-production-readiness "${RUNNER_TEMP}/veronica-pr-crypto.json"
+          )

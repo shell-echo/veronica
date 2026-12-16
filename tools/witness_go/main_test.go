@@ -30,6 +30,80 @@ func TestCanonicalJSONMatchesPythonRules(t *testing.T) {
 	}
 }
 
+func TestCanonicalJSONConformanceVectors(t *testing.T) {
+	// Conformance vectors covering control chars 0x00..0x1f, Unicode/CJK/emoji,
+	// U+2028/U+2029, HTML chars, nested objects/arrays, negative/zero/large ints,
+	// and strict decoding rejections (duplicate keys, trailing tokens, non-finite numbers, invalid UTF-8).
+	vectors := []struct {
+		name string
+		obj  map[string]any
+		want string
+	}{
+		{
+			name: "control_chars_and_escapes",
+			obj: map[string]any{
+				"ctrl": "\x00\x01\x07\b\t\n\x0b\f\r\x1f",
+				"q":    `"quoted"\slash`,
+			},
+			want: `{"ctrl":"\u0000\u0001\u0007\b\t\n\u000b\f\r\u001f","q":"\"quoted\"\\slash"}`,
+		},
+		{
+			name: "unicode_key_order_and_html",
+			obj: map[string]any{
+				"β":    "emoji 🚀",
+				"a":    "<tag>&value</tag>",
+				"Z":    "upper-before-lower",
+				"中文键":  "\u2028line\u2029sep",
+			},
+			want: "{\"Z\":\"upper-before-lower\",\"a\":\"<tag>&value</tag>\",\"β\":\"emoji 🚀\",\"中文键\":\"\u2028line\u2029sep\"}",
+		},
+		{
+			name: "numbers_booleans_nested",
+			obj: map[string]any{
+				"neg":    json.Number("-9007199254740993"),
+				"zero":   json.Number("0"),
+				"big":    json.Number("18446744073709551615"),
+				"nested": map[string]any{"b": []any{nil, false, true}, "a": map[string]any{}},
+			},
+			want: `{"big":18446744073709551615,"neg":-9007199254740993,"nested":{"a":{},"b":[null,false,true]},"zero":0}`,
+		},
+	}
+	for _, tc := range vectors {
+		var buf bytes.Buffer
+		if err := writeCanonicalJSON(&buf, tc.obj); err != nil {
+			t.Fatalf("%s: writeCanonicalJSON error: %v", tc.name, err)
+		}
+		if got := buf.String(); got != tc.want {
+			t.Fatalf("%s: mismatch\n got: %s\nwant: %s", tc.name, got, tc.want)
+		}
+	}
+
+	// Strict decoding negative vectors.
+	dir := t.TempDir()
+	negatives := []struct {
+		name    string
+		raw     []byte
+		wantErr string
+	}{
+		{"duplicate_key", []byte(`{"a":1,"a":2}`), "witness-duplicate-json-key"},
+		{"nested_duplicate_key", []byte(`{"x":{"k":1,"k":2}}`), "witness-duplicate-json-key"},
+		{"trailing_token", []byte(`{"a":1} 2`), "witness-trailing-json-tokens"},
+		{"nan_token", []byte(`{"a":NaN}`), "witness-invalid-json"},
+		{"infinity_token", []byte(`{"a":Infinity}`), "witness-invalid-json"},
+		{"invalid_utf8", []byte{'"', 0xff, 0xfe, '"'}, "witness-invalid-utf8"},
+		{"top_level_array", []byte(`[1,2,3]`), "witness-json-must-be-object"},
+	}
+	for _, tc := range negatives {
+		p := filepath.Join(dir, tc.name+".json")
+		if err := os.WriteFile(p, tc.raw, 0o600); err != nil {
+			t.Fatalf("%s: write failed: %v", tc.name, err)
+		}
+		if _, err := readJSONObjectNoSymlink(p); err == nil || !strings.Contains(err.Error(), tc.wantErr) {
+			t.Fatalf("%s: expected error containing %q, got %v", tc.name, tc.wantErr, err)
+		}
+	}
+}
+
 func TestVerifyAgentAuditSnapshotPositiveAndNegative(t *testing.T) {
 	sha := "sha256:" + strings.Repeat("a", 64)
 	body := map[string]any{

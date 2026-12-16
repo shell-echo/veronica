@@ -28,10 +28,19 @@ PYTHONPATH=src:spec/contract/source_inputs python3 -B -m veronica.cli demo-workb
 ### 标准库模式（零依赖，适合开发调试）
 
 ```bash
+# 本地开发模式（校验租户/主体请求头，不强制 HMAC 签名）
 PYTHONPATH=src:spec/contract/source_inputs python3 -B -m veronica.cli serve-multitenant \
   --data-dir /tmp/veronica-data \
   --host 127.0.0.1 \
   --port 8080
+
+# 启用 HMAC-SHA256 签名认证模式（推荐用于联调与准生产验证，密钥通过环境变量注入）
+VERONICA_INTERSERVICE_SECRET='<strong-hmac-secret>' \
+PYTHONPATH=src:spec/contract/source_inputs python3 -B -m veronica.cli serve-multitenant \
+  --data-dir /tmp/veronica-data \
+  --host 127.0.0.1 \
+  --port 8080 \
+  --require-hmac
 ```
 
 ### ASGI + Ed25519 模式（适合生产与容器化）
@@ -74,10 +83,10 @@ PYTHONPATH=src:spec/contract/source_inputs tools/runtime/.venv/bin/python -B -m 
 | `POST /v1/tenants/{tenant}/agent/grants` | 为主体签发模型白名单与令牌预算授权 |
 | `POST /v1/tenants/{tenant}/agent/sessions/{id}/turns` | 执行受治理 Agent 会话轮次 |
 | `DELETE /v1/tenants/{tenant}/agent/sessions/{id}` | 擦除会话数据并生成防篡改墓碑 |
-| `POST /v1/tenants/{tenant}/openai/v1/chat/completions` | OpenAI 兼容受治理聊天补全代理 |
+| `POST /v1/tenants/{tenant}/openai/v1/chat/completions` | OpenAI 兼容非流式受治理聊天补全代理（SDK 请将 `base_url` 指向 `/v1/tenants/{tenant}/openai/v1`） |
 | `POST /v1/tenants/{tenant}/mcp` | MCP JSON-RPC HTTP 受治理工具入口 |
 
-> 所有 `/v1/tenants/{tenant}/...` 接口均校验签名头与租户/主体头（`X-Veronica-Tenant-Id`、`X-Veronica-Principal-Id`），跨租户或越权请求默认返回 `401` / `403`。
+> 所有 `/v1/tenants/{tenant}/...` 接口均校验租户/主体头（`X-Veronica-Tenant-Id`、`X-Veronica-Principal-Id`）；在配置了 HMAC-SHA256（`--require-hmac` + `VERONICA_INTERSERVICE_SECRET`）或 Ed25519（`--ed25519-pubkeys-file`）认证的运行模式下，同时强制校验请求级签名头与防重放 Nonce，跨租户或越权请求默认返回 `401` / `403`。
 
 ## 4. 启动 MCP `stdio` 工具宿主
 

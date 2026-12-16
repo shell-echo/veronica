@@ -828,7 +828,7 @@ def run_reliability_gate_evidence(repo_root: Path) -> dict:
                 app = MultiTenantAsgiAdapter(rt)
                 rt.issue_agent_grant(
                     't-race', 'p-race', 't-race',
-                    {'grant_id': 'g-race', 'allowed_models': ['gpt-4o-mini'], 'budget_token_limit': 30, 'max_tokens_per_call': 30},
+                    {'grant_id': 'g-race', 'allowed_models': ['gpt-4o-mini'], 'budget_token_limit': 30, 'max_tokens_per_call': 28},
                 )
                 barrier = threading.Barrier(2)
                 results: List[Tuple[int, Any]] = []
@@ -843,7 +843,7 @@ def run_reliability_gate_evidence(repo_root: Path) -> dict:
                             'work_order_id': f'wo-race-{idx}',
                             'model': 'gpt-4o-mini',
                             'messages': [{'role': 'user', 'content': f'race-{idx}'}],
-                            'max_tokens': 30,
+                            'max_tokens': 28,
                         }).encode('utf-8')
                         st, body = _asgi_call_sync(
                             app, 'POST', '/v1/tenants/t-race/agent/turns',

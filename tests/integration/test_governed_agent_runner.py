@@ -861,7 +861,7 @@ class TestGovernedAgentLlmRunner(unittest.TestCase):
                     grant_id='g-tool-1',
                     principal_id='principal-t',
                     allowed_models=['gpt-4o-mini'],
-                    budget_token_limit=200,
+                    budget_token_limit=400,
                     max_tokens_per_call=50,
                 )
 
@@ -1114,7 +1114,7 @@ class TestGovernedAgentLlmRunner(unittest.TestCase):
                         '/v1/tenants/tenant-t5/agent/grants',
                         'tenant-t5',
                         'principal-5',
-                        {'grant_id': 'g-t5', 'allowed_models': ['gpt-4o-mini'], 'budget_token_limit': 200, 'max_tokens_per_call': 50},
+                        {'grant_id': 'g-t5', 'allowed_models': ['gpt-4o-mini'], 'budget_token_limit': 400, 'max_tokens_per_call': 50},
                     )
                 )
                 self.assertEqual(r_gr.status_code, 200)
@@ -1402,7 +1402,7 @@ class TestGovernedAgentLlmRunner(unittest.TestCase):
                     {
                         'grant_id': 'g-sess-1',
                         'allowed_models': ['gpt-4o-mini'],
-                        'budget_token_limit': 200,
+                        'budget_token_limit': 400,
                         'max_tokens_per_call': 40,
                     },
                 )
@@ -1615,6 +1615,261 @@ class TestGovernedAgentLlmRunner(unittest.TestCase):
                 srv.server_close()
                 t_srv.join(timeout=3.0)
                 rt_http.close()
+
+    def test_p1_01_combined_prompt_plus_output_budget_and_post_call_overage_hard_failure(self) -> None:
+        """Regression for P1-01: combined pre-call budget reserve, stub max_tokens cap, and post-call overage guard."""
+        with tempfile.TemporaryDirectory() as td:
+            root = Path(td)
+            stub = _CountingLlmProvider(DeterministicStubLlmAdapter(provider_id='stub-p1'))
+            runner = GovernedAgentLlmRunner(root / 'stub', 'tenant-p1', stub)
+            try:
+                runner.issue_grant(
+                    grant_id='g-10',
+                    principal_id='p-1',
+                    allowed_models=['gpt-4o-mini'],
+                    budget_token_limit=10,
+                    max_tokens_per_call=10,
+                )
+                # 6-word prompt + max_tokens=7 -> combined 13 > 10 MUST fail BEFORE provider call.
+                with self.assertRaisesRegex(PermissionError, 'agent-budget-exceeded'):
+                    runner.execute_turn(
+                        caller_tenant_id='tenant-p1',
+                        caller_principal_id='p-1',
+                        grant_id='g-10',
+                        work_order_id='wo-p1',
+                        request=LlmCompletionRequest(
+                            model='gpt-4o-mini',
+                            messages=(LlmMessage(role='user', content='one two three four five six'),),
+                            max_tokens=7,
+                        ),
+                    )
+                self.assertEqual(stub.call_count, 0)
+
+                # 6-word (27-byte -> 7 est tokens) prompt + max_tokens=3 -> combined 10 <= 10 succeeds,
+                # and stub strictly honors max_tokens=3.
+                ok = runner.execute_turn(
+                    caller_tenant_id='tenant-p1',
+                    caller_principal_id='p-1',
+                    grant_id='g-10',
+                    work_order_id='wo-p1',
+                    request=LlmCompletionRequest(
+                        model='gpt-4o-mini',
+                        messages=(LlmMessage(role='user', content='one two three four five six'),),
+                        max_tokens=3,
+                    ),
+                )
+                self.assertEqual(ok['status'], 'completed')
+                self.assertLessEqual(ok['response']['usage']['completion_tokens'], 3)
+                self.assertLessEqual(ok['response']['usage']['total_tokens'], 10)
+                self.assertGreaterEqual(ok['remaining_budget_tokens'], 0)
+
+                # Caller-supplied large assistant messages MUST NOT bypass pre-call budget via any free byte allowance.
+                runner.issue_grant(
+                    grant_id='g-50',
+                    principal_id='p-1',
+                    allowed_models=['gpt-4o-mini'],
+                    budget_token_limit=50,
+                    max_tokens_per_call=10,
+                )
+                calls_before = stub.call_count
+                with self.assertRaisesRegex(PermissionError, 'agent-budget-exceeded'):
+                    runner.execute_turn(
+                        caller_tenant_id='tenant-p1',
+                        caller_principal_id='p-1',
+                        grant_id='g-50',
+                        work_order_id='wo-p1-asst',
+                        request=LlmCompletionRequest(
+                            model='gpt-4o-mini',
+                            messages=tuple(LlmMessage(role='assistant', content='x' * 1024) for _ in range(5)),
+                            max_tokens=1,
+                        ),
+                    )
+                self.assertEqual(stub.call_count, calls_before)
+            finally:
+                runner.close()
+
+            # Upstream provider over-reporting actual usage beyond budget MUST record truthful usage,
+            # mark the turn FAILED (not completed), expose overage_tokens, and raise agent-budget-exceeded.
+            class _OverReportingProvider:
+                def complete(self, request: LlmCompletionRequest) -> LlmCompletionResponse:
+                    return LlmCompletionResponse(
+                        provider_id='over-llm',
+                        model=request.model,
+                        content='oversized reply',
+                        finish_reason='stop',
+                        usage=LlmUsageRecord(
+                            provider_id='over-llm',
+                            model=request.model,
+                            prompt_tokens=8,
+                            completion_tokens=7,
+                            total_tokens=15,
+                        ),
+                        response_digest='sha256:' + ('b' * 64),
+                    )
+
+            runner_over = GovernedAgentLlmRunner(root / 'over', 'tenant-over', _OverReportingProvider())
+            try:
+                runner_over.issue_grant(
+                    grant_id='g-over',
+                    principal_id='p-1',
+                    allowed_models=['gpt-4o-mini'],
+                    budget_token_limit=10,
+                    max_tokens_per_call=5,
+                )
+                with self.assertRaisesRegex(PermissionError, 'agent-budget-exceeded'):
+                    runner_over.execute_turn(
+                        caller_tenant_id='tenant-over',
+                        caller_principal_id='p-1',
+                        grant_id='g-over',
+                        work_order_id='wo-over',
+                        request=LlmCompletionRequest(
+                            model='gpt-4o-mini',
+                            messages=(LlmMessage(role='user', content='hi'),),
+                            max_tokens=5,
+                        ),
+                    )
+                grants = runner_over.list_grants(caller_tenant_id='tenant-over', caller_principal_id='p-1')
+                self.assertEqual(grants['grants'][0]['used_tokens'], 15)
+                self.assertEqual(grants['grants'][0]['remaining_tokens'], 0)
+                self.assertEqual(grants['grants'][0]['overage_tokens'], 5)
+
+                snap = runner_over.export_audit_snapshot(caller_tenant_id='tenant-over')
+                ver = verify_agent_audit_snapshot(snap)
+                self.assertEqual(ver['completed_turn_count'], 0)
+                self.assertEqual(ver['failed_turn_count'], 1)
+                self.assertEqual(ver['total_tokens_used'], 15)
+            finally:
+                runner_over.close()
+
+    def test_p1_03_crash_reconciliation_and_p1_02_erasure_guarantee_metadata(self) -> None:
+        """Regression for P1-03 (split-commit crash recovery) and P1-02 (honest erasure guarantee metadata)."""
+        with tempfile.TemporaryDirectory() as td:
+            root = Path(td)
+            data_dir = root / 'reconcile'
+
+            # 1. Crash BETWEEN BP03R1 usage commit and BP01 completed turn commit -> reconciled to completed!
+            class _CrashAfterUsageStore(SqliteAgentStoreBundle):
+                def __init__(self, path: Path) -> None:
+                    super().__init__(path)
+                    self.crash_completed = True
+
+                def record_completed_turn(self, **kwargs):
+                    if self.crash_completed:
+                        raise RuntimeError('simulated-crash-before-bp01-complete')
+                    return super().record_completed_turn(**kwargs)
+
+            crash_store = _CrashAfterUsageStore(data_dir)
+            runner1 = GovernedAgentLlmRunner(None, 'tenant-rec', DeterministicStubLlmAdapter(), store=crash_store)
+            try:
+                runner1.issue_grant(
+                    grant_id='g-rec',
+                    principal_id='p-rec',
+                    allowed_models=['gpt-4o-mini'],
+                    budget_token_limit=100,
+                    max_tokens_per_call=30,
+                )
+                with self.assertRaisesRegex(RuntimeError, 'simulated-crash-before-bp01-complete'):
+                    runner1.execute_turn(
+                        caller_tenant_id='tenant-rec',
+                        caller_principal_id='p-rec',
+                        grant_id='g-rec',
+                        work_order_id='wo-rec-1',
+                        request=LlmCompletionRequest(
+                            model='gpt-4o-mini',
+                            messages=(LlmMessage(role='user', content='hello crash'),),
+                            max_tokens=20,
+                        ),
+                    )
+                # Usage was committed in BP03R1 while BP01 turn remained pending.
+                self.assertGreater(crash_store.used_tokens_for_grant('g-rec'), 0)
+                self.assertEqual(len(crash_store.list_pending_turns()), 1)
+            finally:
+                runner1.close()
+
+            # 2. Cold restart & reconcile deterministically promotes pending turn to completed with exact receipt!
+            runner2 = GovernedAgentLlmRunner(data_dir, 'tenant-rec', DeterministicStubLlmAdapter())
+            try:
+                rec = runner2.reconcile_pending_turns()
+                self.assertEqual(rec['reconciled_completed'], 1)
+                self.assertEqual(rec['reconciled_failed'], 0)
+                # Idempotent second reconcile does nothing.
+                self.assertEqual(runner2.reconcile_pending_turns()['reconciled_total'], 0)
+                snap = runner2.export_audit_snapshot(caller_tenant_id='tenant-rec')
+                ver = verify_agent_audit_snapshot(snap)
+                self.assertEqual(ver['completed_turn_count'], 1)
+                self.assertEqual(ver['failed_turn_count'], 0)
+                self.assertGreater(ver['total_tokens_used'], 0)
+
+                # 3. Simulate crash BEFORE usage commit (provider died with unexpected exception) -> reconciled to failed!
+                runner2._store.record_pending_turn(
+                    turn_id='wo-rec-2-turn-0002',
+                    grant_id='g-rec',
+                    tenant_id='tenant-rec',
+                    work_order_id='wo-rec-2',
+                    request_digest='sha256:' + ('c' * 64),
+                )
+                # export_audit_snapshot automatically reconciles pending turns!
+                snap2 = runner2.export_audit_snapshot(caller_tenant_id='tenant-rec')
+                ver2 = verify_agent_audit_snapshot(snap2)
+                self.assertEqual(ver2['completed_turn_count'], 1)
+                self.assertEqual(ver2['failed_turn_count'], 1)
+
+                # 4. Unexpected non-LlmProviderError exception immediately finalizes pending turn as failed.
+                class _UnexpectedBoomProvider:
+                    def complete(self, request: LlmCompletionRequest) -> LlmCompletionResponse:
+                        raise TimeoutError('socket-hangup')
+
+                runner_boom = GovernedAgentLlmRunner(root / 'boom', 'tenant-boom', _UnexpectedBoomProvider())
+                try:
+                    runner_boom.issue_grant(
+                        grant_id='g-boom',
+                        principal_id='p-b',
+                        allowed_models=['gpt-4o-mini'],
+                        budget_token_limit=50,
+                        max_tokens_per_call=20,
+                    )
+                    with self.assertRaisesRegex(TimeoutError, 'socket-hangup'):
+                        runner_boom.execute_turn(
+                            caller_tenant_id='tenant-boom',
+                            caller_principal_id='p-b',
+                            grant_id='g-boom',
+                            work_order_id='wo-boom',
+                            request=LlmCompletionRequest(
+                                model='gpt-4o-mini',
+                                messages=(LlmMessage(role='user', content='boom'),),
+                                max_tokens=10,
+                            ),
+                        )
+                    self.assertEqual(runner_boom._store.list_pending_turns(), [])
+                    snap_b = runner_boom.export_audit_snapshot(caller_tenant_id='tenant-boom')
+                    self.assertEqual(snap_b['failed_turn_count'], 1)
+                    self.assertEqual(snap_b['completed_turn_count'], 0)
+                finally:
+                    runner_boom.close()
+
+                # 5. P1-02: SQLite session erasure explicitly declares sqlite-secure-delete-and-wal-checkpoint.
+                runner2.create_session(
+                    session_id='sess-erasure-meta',
+                    caller_tenant_id='tenant-rec',
+                    caller_principal_id='p-rec',
+                    grant_id='g-rec',
+                    system_prompt='secret prompt',
+                )
+                deleted = runner2.delete_session(
+                    session_id='sess-erasure-meta',
+                    caller_tenant_id='tenant-rec',
+                    caller_principal_id='p-rec',
+                    reason='p1-02-check',
+                )
+                self.assertEqual(deleted['erasure_guarantee'], 'sqlite-secure-delete-and-wal-checkpoint')
+                fetched = runner2.get_session(
+                    session_id='sess-erasure-meta',
+                    caller_tenant_id='tenant-rec',
+                    caller_principal_id='p-rec',
+                )
+                self.assertEqual(fetched['erasure_guarantee'], 'sqlite-secure-delete-and-wal-checkpoint')
+            finally:
+                runner2.close()
 
 
 if __name__ == '__main__':

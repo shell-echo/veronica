@@ -5,9 +5,9 @@ Veronica 是一个面向企业级与多租户场景的**受治理 AI Agent 执�
 ## 核心能力
 
 - **多租户与细粒度权限控制（RBAC）**：按租户（Tenant）与主体（Principal）隔离数据与操作边界，支持角色分级（`tenant_admin`、`agent_operator`、`auditor`）及请求级加密验签（HMAC-SHA256 / 多密钥 Ed25519 零停机轮换）。
-- **受治理 Agent 运行时**：内置令牌预算熔断、模型白名单授权（Grant）、多轮会话状态管理、数据擦除墓碑（支持 SQLite 与 PostgreSQL 持久化）以及零外部 CDN 依赖的内置 Web 工作台（`GET /ui`）。
-- **开放协议兼容**：提供 OpenAI 兼容的 `/v1/chat/completions` 与 `/v1/models` 受治理代理入口，以及支持 HTTP 与 `stdio` 双传输的 MCP（Model Context Protocol）受治理工具宿主。
-- **沙箱化模块生命周期**：支持受治理模块的显式准入（Admit）、调用（Invoke）、弃用（Deprecate）与即时吊销（Revoke），吊销后立即 fail-closed 阻断。
+- **受治理 Agent 运行时**：内置组合式令牌预算熔断（调用前按 Prompt 估算 + 最大输出上限联合预检、调用后按实际用量硬熔断与超额可见）、模型白名单授权（Grant）、独立存储崩溃对账、多轮会话状态管理、数据擦除墓碑（SQLite 支持 `secure_delete` 与 WAL 截断校验，PostgreSQL 为逻辑删除与墓碑记录）以及零外部 CDN 依赖的内置 Web 工作台（`GET /ui`）。
+- **开放协议兼容**：提供 OpenAI 兼容的非流式受治理子集代理入口（`/v1/tenants/{tenant}/openai/v1/chat/completions` 与 `/v1/tenants/{tenant}/openai/v1/models`，SDK 配置带租户前缀的 `base_url` 即可接入），以及支持 HTTP 与 `stdio` 双传输的 MCP（Model Context Protocol）受治理工具宿主。
+- **受治理模块生命周期**：支持经审计内置模块的显式准入（Admit）、清单与入口完整性校验、调用（Invoke，默认进程内执行并支持可选 `subprocess` 子进程隔离）、弃用（Deprecate）与即时吊销（Revoke），吊销后立即 fail-closed 阻断。
 - **跨语言离线防篡改审计**：核心运行时零第三方强制依赖（Python 3.9+ / 3.13 纯标准库即可运行），并配备独立的零依赖 Go Witness 校验器，可在离线环境下独立验证所有审计快照、签名链与发布资格证据。
 
 ## 3 分钟快速体验

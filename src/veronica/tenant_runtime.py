@@ -15,6 +15,7 @@ or ProductionApproval.
 
 from __future__ import annotations
 
+from collections import OrderedDict
 import contextlib
 import hashlib
 from http.server import BaseHTTPRequestHandler
@@ -183,8 +184,17 @@ def _write_owner_metadata_atomic(wo_dir: Path, tenant_id: str, principal_id: str
     return record
 
 
+DEFAULT_MAX_CACHED_AGENT_RUNNERS = 64
+MAX_CACHED_AGENT_RUNNERS_ENV_VAR = 'VERONICA_MAX_CACHED_AGENT_RUNNERS'
+REQUIRE_EXTERNAL_LLM_ENV_VAR = 'VERONICA_REQUIRE_EXTERNAL_LLM'
+
+
 def build_default_llm_provider_from_env() -> LlmProviderPort:
-    """Build default `LlmProviderPort` from env (`VERONICA_LLM_BASE_URL`) or deterministic stub."""
+    """Build default `LlmProviderPort` from env (`VERONICA_LLM_BASE_URL`) or deterministic stub.
+
+    When `VERONICA_REQUIRE_EXTERNAL_LLM` is set to a truthy value (`1`/`true`/`yes`),
+    missing `VERONICA_LLM_BASE_URL` fails closed instead of falling back to the stub adapter.
+    """
     base_url = os.environ.get('VERONICA_LLM_BASE_URL', '').strip()
     if base_url:
         api_key = os.environ.get('VERONICA_LLM_API_KEY') or None
@@ -194,6 +204,8 @@ def build_default_llm_provider_from_env() -> LlmProviderPort:
             api_key=api_key,
             provider_id=provider_id,
         )
+    if os.environ.get(REQUIRE_EXTERNAL_LLM_ENV_VAR, '').strip().lower() in ('1', 'true', 'yes'):
+        raise ValueError('llm-provider-external-required')
     return DeterministicStubLlmAdapter(provider_id='veronica-stub-llm')
 
 
@@ -209,6 +221,7 @@ class MultiTenantPlatformRuntime:
         agent_postgres_dsn: Optional[str] = None,
         rbac_policy: Optional[RbacPolicyPort] = None,
         platform_state_store: Optional[PlatformStateStorePort] = None,
+        max_cached_agent_runners: Optional[int] = None,
     ) -> None:
         self.data_dir = Path(data_dir).resolve()
         self.data_dir.mkdir(parents=True, exist_ok=True)
@@ -258,7 +271,25 @@ class MultiTenantPlatformRuntime:
         self._module_clocks: Dict[str, int] = {}
         self._mod_synced_versions: Dict[str, int] = {}
         self._module_op_locks: Dict[str, threading.Lock] = {}
-        self._agent_runners: Dict[str, GovernedAgentLlmRunner] = {}
+        if max_cached_agent_runners is None:
+            raw_cap = os.environ.get(MAX_CACHED_AGENT_RUNNERS_ENV_VAR, '').strip()
+            if raw_cap:
+                try:
+                    parsed_cap = int(raw_cap)
+                except ValueError as err:
+                    raise ValueError('multitenant-invalid-max-cached-agent-runners') from err
+                if parsed_cap <= 0:
+                    raise ValueError('multitenant-invalid-max-cached-agent-runners')
+                self._max_cached_agent_runners = parsed_cap
+            else:
+                self._max_cached_agent_runners = DEFAULT_MAX_CACHED_AGENT_RUNNERS
+        else:
+            if type(max_cached_agent_runners) is not int or max_cached_agent_runners <= 0:
+                raise ValueError('multitenant-invalid-max-cached-agent-runners')
+            self._max_cached_agent_runners = max_cached_agent_runners
+        self._agent_runners: OrderedDict[str, GovernedAgentLlmRunner] = OrderedDict()
+        self._agent_runner_inflight: Dict[GovernedAgentLlmRunner, int] = {}
+        self._agent_runners_deferred_close: set[GovernedAgentLlmRunner] = set()
         self._discover_existing()
 
     def _wo_shared_lock(self, tenant_id: str, work_order_id: str) -> contextlib.AbstractContextManager:
@@ -557,16 +588,31 @@ class MultiTenantPlatformRuntime:
     def readiness(self, *, postgres_timeout: float = 3.0) -> Tuple[bool, dict]:
         """Zero-PII readiness probe (`GET /ready`) for container orchestrators.
 
-        Checks non-symlink storage roots and, when Option A3 PostgreSQL is configured,
-        runs a live fail-closed `SELECT 1` probe with zero DSN/password leakage.
+        Checks non-symlink storage roots with an actual write/unlink probe, verifies
+        SQLite engine availability (in local mode) or runs a live fail-closed `SELECT 1`
+        probe against PostgreSQL (in Option A3 mode) with zero DSN/password leakage.
         """
+        data_dir_ok = False
         try:
-            data_dir_ok = (
+            if (
                 self.data_dir.is_dir()
                 and not self.data_dir.is_symlink()
                 and self._tenants_root.is_dir()
                 and not self._tenants_root.is_symlink()
-            )
+            ):
+                probe_path = self._tenants_root / f'.veronica_ready_probe.{os.getpid()}.{threading.get_ident()}'
+                if not probe_path.is_symlink():
+                    flags = os.O_WRONLY | os.O_CREAT | os.O_TRUNC | getattr(os, 'O_NOFOLLOW', 0)
+                    fd = os.open(str(probe_path), flags, 0o600)
+                    try:
+                        os.write(fd, b'ok')
+                    finally:
+                        os.close(fd)
+                        try:
+                            probe_path.unlink()
+                        except OSError:
+                            pass
+                    data_dir_ok = True
         except OSError:
             data_dir_ok = False
         checks: Dict[str, str] = {
@@ -580,11 +626,25 @@ class MultiTenantPlatformRuntime:
             ready = ready and pg_ok
         else:
             backend = 'sqlite'
-            checks['sqlite'] = 'ok' if data_dir_ok else 'storage-unavailable'
+            sqlite_ok = False
+            if data_dir_ok:
+                try:
+                    c_probe = sqlite3.connect(':memory:', timeout=1.0)
+                    try:
+                        val = c_probe.execute('SELECT 1').fetchone()
+                        sqlite_ok = val is not None and val[0] == 1
+                    finally:
+                        c_probe.close()
+                except Exception:
+                    sqlite_ok = False
+            checks['sqlite'] = 'ok' if sqlite_ok else 'storage-unavailable'
+            ready = ready and sqlite_ok
+        llm_mode = 'stub' if isinstance(self._llm_provider, DeterministicStubLlmAdapter) else 'external'
         payload = {
             'status': 'ready' if ready else 'not_ready',
             'mode': 'multitenant',
             'agent_store_backend': backend,
+            'llm_provider_mode': llm_mode,
             'rbac_enabled': self._rbac_policy is not None,
             'checks': checks,
             'maturity': _honest_maturity(),
@@ -1046,31 +1106,108 @@ class MultiTenantPlatformRuntime:
             'module_audit_snapshot_digest': _canonical_digest(body),
         }
 
-    def _get_or_create_agent_runner(
+    def _acquire_agent_runner(
         self,
         caller_tenant_id: str,
         caller_principal_id: str,
         target_tenant_id: str,
+        *,
+        lease: bool,
     ) -> GovernedAgentLlmRunner:
         c_tenant = _validate_identifier(caller_tenant_id, 'caller_tenant_id')
         _validate_identifier(caller_principal_id, 'caller_principal_id')
         t_tenant = _validate_identifier(target_tenant_id, 'tenant_id')
         if c_tenant != t_tenant:
             raise PermissionError('cross-tenant-access-denied')
+        evicted: list[GovernedAgentLlmRunner] = []
         with self._registry_lock:
             runner = self._agent_runners.get(t_tenant)
-            if runner is None:
-                if self._agent_postgres_dsn is not None:
-                    pg_store = PostgresAgentStoreBundle(self._agent_postgres_dsn, t_tenant)
-                    runner = GovernedAgentLlmRunner(None, t_tenant, self._llm_provider, store=pg_store)
+            if runner is not None:
+                self._agent_runners.move_to_end(t_tenant)
+                if lease:
+                    self._agent_runner_inflight[runner] = self._agent_runner_inflight.get(runner, 0) + 1
+                return runner
+            if self._agent_postgres_dsn is not None:
+                pg_store = PostgresAgentStoreBundle(self._agent_postgres_dsn, t_tenant)
+                runner = GovernedAgentLlmRunner(None, t_tenant, self._llm_provider, store=pg_store)
+            else:
+                tenant_dir = self._tenants_root / t_tenant
+                agent_dir = self._tenant_agent_dir(t_tenant)
+                if tenant_dir.is_symlink() or agent_dir.is_symlink():
+                    raise ValueError('multitenant-symlink-forbidden')
+                runner = GovernedAgentLlmRunner(agent_dir, t_tenant, self._llm_provider)
+            self._agent_runners[t_tenant] = runner
+            if lease:
+                self._agent_runner_inflight[runner] = 1
+            if len(self._agent_runners) > self._max_cached_agent_runners:
+                for cand_tid in list(self._agent_runners.keys()):
+                    if cand_tid == t_tenant or len(self._agent_runners) <= self._max_cached_agent_runners:
+                        break
+                    cand = self._agent_runners[cand_tid]
+                    if self._agent_runner_inflight.get(cand, 0) == 0:
+                        self._agent_runners.pop(cand_tid, None)
+                        self._agent_runner_inflight.pop(cand, None)
+                        evicted.append(cand)
+        for old_runner in evicted:
+            try:
+                old_runner.close()
+            except Exception:
+                pass
+        return runner
+
+    def _get_or_create_agent_runner(
+        self,
+        caller_tenant_id: str,
+        caller_principal_id: str,
+        target_tenant_id: str,
+    ) -> GovernedAgentLlmRunner:
+        return self._acquire_agent_runner(
+            caller_tenant_id,
+            caller_principal_id,
+            target_tenant_id,
+            lease=False,
+        )
+
+    @contextlib.contextmanager
+    def _lease_agent_runner(
+        self,
+        caller_tenant_id: str,
+        caller_principal_id: str,
+        target_tenant_id: str,
+    ):
+        runner = self._acquire_agent_runner(
+            caller_tenant_id,
+            caller_principal_id,
+            target_tenant_id,
+            lease=True,
+        )
+        try:
+            yield runner
+        finally:
+            to_close: list[GovernedAgentLlmRunner] = []
+            with self._registry_lock:
+                rem = self._agent_runner_inflight.get(runner, 0) - 1
+                if rem <= 0:
+                    self._agent_runner_inflight.pop(runner, None)
+                    if runner in self._agent_runners_deferred_close:
+                        self._agent_runners_deferred_close.discard(runner)
+                        to_close.append(runner)
                 else:
-                    tenant_dir = self._tenants_root / t_tenant
-                    agent_dir = self._tenant_agent_dir(t_tenant)
-                    if tenant_dir.is_symlink() or agent_dir.is_symlink():
-                        raise ValueError('multitenant-symlink-forbidden')
-                    runner = GovernedAgentLlmRunner(agent_dir, t_tenant, self._llm_provider)
-                self._agent_runners[t_tenant] = runner
-            return runner
+                    self._agent_runner_inflight[runner] = rem
+                if len(self._agent_runners) > self._max_cached_agent_runners:
+                    for cand_tid in list(self._agent_runners.keys()):
+                        if len(self._agent_runners) <= self._max_cached_agent_runners:
+                            break
+                        cand = self._agent_runners[cand_tid]
+                        if self._agent_runner_inflight.get(cand, 0) == 0:
+                            self._agent_runners.pop(cand_tid, None)
+                            self._agent_runner_inflight.pop(cand, None)
+                            to_close.append(cand)
+            for old_runner in to_close:
+                try:
+                    old_runner.close()
+                except Exception:
+                    pass
 
     def issue_agent_grant(
         self,
@@ -1082,20 +1219,20 @@ class MultiTenantPlatformRuntime:
         self._authorize(caller_tenant_id, caller_principal_id, target_tenant_id, 'agent:grant:write')
         if not isinstance(payload, dict):
             raise ValueError('agent-grant-payload-must-be-object')
-        runner = self._get_or_create_agent_runner(caller_tenant_id, caller_principal_id, target_tenant_id)
         max_per_call = payload.get('max_tokens_per_call', 256)
         grant_principal = (
             payload.get('principal_id')
             if (self._rbac_policy is not None and payload.get('principal_id') is not None)
             else caller_principal_id
         )
-        res = runner.issue_grant(
-            grant_id=payload.get('grant_id'),  # type: ignore[arg-type]
-            principal_id=grant_principal,  # type: ignore[arg-type]
-            allowed_models=payload.get('allowed_models'),  # type: ignore[arg-type]
-            budget_token_limit=payload.get('budget_token_limit'),  # type: ignore[arg-type]
-            max_tokens_per_call=max_per_call,
-        )
+        with self._lease_agent_runner(caller_tenant_id, caller_principal_id, target_tenant_id) as runner:
+            res = runner.issue_grant(
+                grant_id=payload.get('grant_id'),  # type: ignore[arg-type]
+                principal_id=grant_principal,  # type: ignore[arg-type]
+                allowed_models=payload.get('allowed_models'),  # type: ignore[arg-type]
+                budget_token_limit=payload.get('budget_token_limit'),  # type: ignore[arg-type]
+                max_tokens_per_call=max_per_call,
+            )
         return {**res, 'maturity': _honest_maturity()}
 
     def revoke_agent_grant(
@@ -1106,13 +1243,13 @@ class MultiTenantPlatformRuntime:
         grant_id: str,
     ) -> dict:
         self._authorize(caller_tenant_id, caller_principal_id, target_tenant_id, 'agent:grant:write')
-        runner = self._get_or_create_agent_runner(caller_tenant_id, caller_principal_id, target_tenant_id)
-        res = runner.revoke_grant(
-            grant_id=grant_id,
-            caller_tenant_id=caller_tenant_id,
-            caller_principal_id=caller_principal_id,
-            allow_tenant_admin_override=(self._rbac_policy is not None),
-        )
+        with self._lease_agent_runner(caller_tenant_id, caller_principal_id, target_tenant_id) as runner:
+            res = runner.revoke_grant(
+                grant_id=grant_id,
+                caller_tenant_id=caller_tenant_id,
+                caller_principal_id=caller_principal_id,
+                allow_tenant_admin_override=(self._rbac_policy is not None),
+            )
         return {**res, 'maturity': _honest_maturity()}
 
     def list_agent_grants(
@@ -1122,11 +1259,11 @@ class MultiTenantPlatformRuntime:
         target_tenant_id: str,
     ) -> dict:
         self._authorize(caller_tenant_id, caller_principal_id, target_tenant_id, 'agent:grant:read')
-        runner = self._get_or_create_agent_runner(caller_tenant_id, caller_principal_id, target_tenant_id)
-        res = runner.list_grants(
-            caller_tenant_id=caller_tenant_id,
-            caller_principal_id=caller_principal_id,
-        )
+        with self._lease_agent_runner(caller_tenant_id, caller_principal_id, target_tenant_id) as runner:
+            res = runner.list_grants(
+                caller_tenant_id=caller_tenant_id,
+                caller_principal_id=caller_principal_id,
+            )
         return {**res, 'maturity': _honest_maturity()}
 
     def execute_agent_turn(
@@ -1139,7 +1276,6 @@ class MultiTenantPlatformRuntime:
         self._authorize(caller_tenant_id, caller_principal_id, target_tenant_id, 'agent:turn:execute')
         if not isinstance(payload, dict):
             raise ValueError('agent-turn-payload-must-be-object')
-        runner = self._get_or_create_agent_runner(caller_tenant_id, caller_principal_id, target_tenant_id)
         raw_msgs = payload.get('messages')
         if not isinstance(raw_msgs, list) or not raw_msgs:
             raise ValueError('agent-turn-messages-invalid')
@@ -1158,13 +1294,14 @@ class MultiTenantPlatformRuntime:
             max_tokens=max_tokens,
             temperature=float(temperature),
         )
-        res = runner.execute_turn(
-            caller_tenant_id=caller_tenant_id,
-            caller_principal_id=caller_principal_id,
-            grant_id=payload.get('grant_id'),  # type: ignore[arg-type]
-            work_order_id=payload.get('work_order_id'),  # type: ignore[arg-type]
-            request=req,
-        )
+        with self._lease_agent_runner(caller_tenant_id, caller_principal_id, target_tenant_id) as runner:
+            res = runner.execute_turn(
+                caller_tenant_id=caller_tenant_id,
+                caller_principal_id=caller_principal_id,
+                grant_id=payload.get('grant_id'),  # type: ignore[arg-type]
+                work_order_id=payload.get('work_order_id'),  # type: ignore[arg-type]
+                request=req,
+            )
         return {**res, 'maturity': _honest_maturity()}
 
     def list_openai_models(
@@ -1186,14 +1323,14 @@ class MultiTenantPlatformRuntime:
     ) -> dict:
         self._authorize(caller_tenant_id, caller_principal_id, target_tenant_id, 'agent:turn:execute')
         grant_id, work_order_id, req = parse_openai_chat_completions_request(headers or {}, payload)
-        runner = self._get_or_create_agent_runner(caller_tenant_id, caller_principal_id, target_tenant_id)
-        res = runner.execute_turn(
-            caller_tenant_id=caller_tenant_id,
-            caller_principal_id=caller_principal_id,
-            grant_id=grant_id,
-            work_order_id=work_order_id,
-            request=req,
-        )
+        with self._lease_agent_runner(caller_tenant_id, caller_principal_id, target_tenant_id) as runner:
+            res = runner.execute_turn(
+                caller_tenant_id=caller_tenant_id,
+                caller_principal_id=caller_principal_id,
+                grant_id=grant_id,
+                work_order_id=work_order_id,
+                request=req,
+            )
         return format_openai_chat_completions_response(res, maturity=_honest_maturity())
 
     def handle_mcp_jsonrpc(
@@ -1231,7 +1368,6 @@ class MultiTenantPlatformRuntime:
         self._authorize(caller_tenant_id, caller_principal_id, target_tenant_id, 'agent:turn:execute')
         if not isinstance(payload, dict):
             raise ValueError('agent-tool-turn-payload-must-be-object')
-        runner = self._get_or_create_agent_runner(caller_tenant_id, caller_principal_id, target_tenant_id)
         raw_msgs = payload.get('messages')
         if not isinstance(raw_msgs, list) or not raw_msgs:
             raise ValueError('agent-turn-messages-invalid')
@@ -1270,26 +1406,27 @@ class MultiTenantPlatformRuntime:
             raise ValueError('agent-turn-temperature-invalid')
         allowed_tools = payload.get('allowed_tools')
 
-        res = runner.execute_tool_loop(
-            caller_tenant_id=caller_tenant_id,
-            caller_principal_id=caller_principal_id,
-            grant_id=payload.get('grant_id'),  # type: ignore[arg-type]
-            work_order_id=payload.get('work_order_id'),  # type: ignore[arg-type]
-            model=payload.get('model'),  # type: ignore[arg-type]
-            messages=tuple(msgs),
-            tools=tuple(tool_defs),
-            tool_executor=lambda name, args: self.invoke_module(
-                caller_tenant_id,
-                caller_principal_id,
-                target_tenant_id,
-                name,
-                args,
-            ),
-            allowed_tools=allowed_tools,
-            max_steps=max_steps,
-            max_tokens=max_tokens,
-            temperature=float(temperature),
-        )
+        with self._lease_agent_runner(caller_tenant_id, caller_principal_id, target_tenant_id) as runner:
+            res = runner.execute_tool_loop(
+                caller_tenant_id=caller_tenant_id,
+                caller_principal_id=caller_principal_id,
+                grant_id=payload.get('grant_id'),  # type: ignore[arg-type]
+                work_order_id=payload.get('work_order_id'),  # type: ignore[arg-type]
+                model=payload.get('model'),  # type: ignore[arg-type]
+                messages=tuple(msgs),
+                tools=tuple(tool_defs),
+                tool_executor=lambda name, args: self.invoke_module(
+                    caller_tenant_id,
+                    caller_principal_id,
+                    target_tenant_id,
+                    name,
+                    args,
+                ),
+                allowed_tools=allowed_tools,
+                max_steps=max_steps,
+                max_tokens=max_tokens,
+                temperature=float(temperature),
+            )
         return {**res, 'maturity': _honest_maturity()}
 
     def create_agent_session(
@@ -1302,14 +1439,14 @@ class MultiTenantPlatformRuntime:
         self._authorize(caller_tenant_id, caller_principal_id, target_tenant_id, 'agent:turn:execute')
         if not isinstance(payload, dict):
             raise ValueError('agent-session-payload-must-be-object')
-        runner = self._get_or_create_agent_runner(caller_tenant_id, caller_principal_id, target_tenant_id)
-        res = runner.create_session(
-            caller_tenant_id=caller_tenant_id,
-            caller_principal_id=caller_principal_id,
-            session_id=payload.get('session_id'),  # type: ignore[arg-type]
-            grant_id=payload.get('grant_id'),  # type: ignore[arg-type]
-            system_prompt=payload.get('system_prompt', ''),  # type: ignore[arg-type]
-        )
+        with self._lease_agent_runner(caller_tenant_id, caller_principal_id, target_tenant_id) as runner:
+            res = runner.create_session(
+                caller_tenant_id=caller_tenant_id,
+                caller_principal_id=caller_principal_id,
+                session_id=payload.get('session_id'),  # type: ignore[arg-type]
+                grant_id=payload.get('grant_id'),  # type: ignore[arg-type]
+                system_prompt=payload.get('system_prompt', ''),  # type: ignore[arg-type]
+            )
         return {**res, 'maturity': _honest_maturity()}
 
     def list_agent_sessions(
@@ -1319,18 +1456,18 @@ class MultiTenantPlatformRuntime:
         target_tenant_id: str,
     ) -> dict:
         self._authorize(caller_tenant_id, caller_principal_id, target_tenant_id, 'agent:grant:read')
-        runner = self._get_or_create_agent_runner(caller_tenant_id, caller_principal_id, target_tenant_id)
         include_all_meta = False
         if self._rbac_policy is not None:
             perms = self._rbac_policy.permissions_for(tenant_id=target_tenant_id, principal_id=caller_principal_id)
             include_all_meta = ('agent:grant:write' in perms) or (
                 'agent:audit' in perms and 'agent:turn:execute' not in perms
             )
-        res = runner.list_sessions(
-            caller_tenant_id=caller_tenant_id,
-            caller_principal_id=caller_principal_id,
-            include_all_tenant_metadata=include_all_meta,
-        )
+        with self._lease_agent_runner(caller_tenant_id, caller_principal_id, target_tenant_id) as runner:
+            res = runner.list_sessions(
+                caller_tenant_id=caller_tenant_id,
+                caller_principal_id=caller_principal_id,
+                include_all_tenant_metadata=include_all_meta,
+            )
         return {**res, 'maturity': _honest_maturity()}
 
     def get_agent_session(
@@ -1341,7 +1478,6 @@ class MultiTenantPlatformRuntime:
         session_id: str,
     ) -> dict:
         self._authorize(caller_tenant_id, caller_principal_id, target_tenant_id, 'agent:grant:read')
-        runner = self._get_or_create_agent_runner(caller_tenant_id, caller_principal_id, target_tenant_id)
         allow_meta_override = False
         include_messages = True
         if self._rbac_policy is not None:
@@ -1351,13 +1487,14 @@ class MultiTenantPlatformRuntime:
             )
             allow_meta_override = ('agent:grant:write' in perms) or is_auditor_only
             include_messages = not is_auditor_only
-        res = runner.get_session(
-            caller_tenant_id=caller_tenant_id,
-            caller_principal_id=caller_principal_id,
-            session_id=session_id,
-            include_messages=include_messages,
-            allow_metadata_override=allow_meta_override,
-        )
+        with self._lease_agent_runner(caller_tenant_id, caller_principal_id, target_tenant_id) as runner:
+            res = runner.get_session(
+                caller_tenant_id=caller_tenant_id,
+                caller_principal_id=caller_principal_id,
+                session_id=session_id,
+                include_messages=include_messages,
+                allow_metadata_override=allow_meta_override,
+            )
         return {**res, 'maturity': _honest_maturity()}
 
     def delete_agent_session(
@@ -1385,14 +1522,14 @@ class MultiTenantPlatformRuntime:
                 raise ValueError('agent-session-delete-payload-must-be-object')
             if 'reason' in payload:
                 reason = payload['reason']  # type: ignore[assignment]
-        runner = self._get_or_create_agent_runner(caller_tenant_id, caller_principal_id, target_tenant_id)
-        res = runner.delete_session(
-            caller_tenant_id=caller_tenant_id,
-            caller_principal_id=caller_principal_id,
-            session_id=session_id,
-            reason=reason,
-            allow_tenant_admin_override=admin_override,
-        )
+        with self._lease_agent_runner(caller_tenant_id, caller_principal_id, target_tenant_id) as runner:
+            res = runner.delete_session(
+                caller_tenant_id=caller_tenant_id,
+                caller_principal_id=caller_principal_id,
+                session_id=session_id,
+                reason=reason,
+                allow_tenant_admin_override=admin_override,
+            )
         return {**res, 'maturity': _honest_maturity()}
 
     def execute_agent_session_turn(
@@ -1406,7 +1543,6 @@ class MultiTenantPlatformRuntime:
         self._authorize(caller_tenant_id, caller_principal_id, target_tenant_id, 'agent:turn:execute')
         if not isinstance(payload, dict):
             raise ValueError('agent-session-turn-payload-must-be-object')
-        runner = self._get_or_create_agent_runner(caller_tenant_id, caller_principal_id, target_tenant_id)
         max_tokens = payload.get('max_tokens', 256)
         max_steps = payload.get('max_steps', 4)
         temperature = payload.get('temperature', 0.0)
@@ -1437,30 +1573,31 @@ class MultiTenantPlatformRuntime:
                 )
         allowed_tools = payload.get('allowed_tools')
 
-        res = runner.execute_session_turn(
-            caller_tenant_id=caller_tenant_id,
-            caller_principal_id=caller_principal_id,
-            session_id=session_id,
-            work_order_id=payload.get('work_order_id'),  # type: ignore[arg-type]
-            model=payload.get('model'),  # type: ignore[arg-type]
-            user_message=payload.get('message'),  # type: ignore[arg-type]
-            max_tokens=max_tokens,
-            temperature=float(temperature),
-            tools=tuple(tool_defs),
-            allowed_tools=allowed_tools,
-            tool_executor=(
-                (lambda name, args: self.invoke_module(
-                    caller_tenant_id,
-                    caller_principal_id,
-                    target_tenant_id,
-                    name,
-                    args,
-                ))
-                if tool_defs
-                else None
-            ),
-            max_steps=max_steps,
-        )
+        with self._lease_agent_runner(caller_tenant_id, caller_principal_id, target_tenant_id) as runner:
+            res = runner.execute_session_turn(
+                caller_tenant_id=caller_tenant_id,
+                caller_principal_id=caller_principal_id,
+                session_id=session_id,
+                work_order_id=payload.get('work_order_id'),  # type: ignore[arg-type]
+                model=payload.get('model'),  # type: ignore[arg-type]
+                user_message=payload.get('message'),  # type: ignore[arg-type]
+                max_tokens=max_tokens,
+                temperature=float(temperature),
+                tools=tuple(tool_defs),
+                allowed_tools=allowed_tools,
+                tool_executor=(
+                    (lambda name, args: self.invoke_module(
+                        caller_tenant_id,
+                        caller_principal_id,
+                        target_tenant_id,
+                        name,
+                        args,
+                    ))
+                    if tool_defs
+                    else None
+                ),
+                max_steps=max_steps,
+            )
         return {**res, 'maturity': _honest_maturity()}
 
     def get_agent_audit_snapshot(
@@ -1470,8 +1607,8 @@ class MultiTenantPlatformRuntime:
         target_tenant_id: str,
     ) -> dict:
         self._authorize(caller_tenant_id, caller_principal_id, target_tenant_id, 'agent:audit')
-        runner = self._get_or_create_agent_runner(caller_tenant_id, caller_principal_id, target_tenant_id)
-        return runner.export_audit_snapshot(caller_tenant_id=caller_tenant_id)
+        with self._lease_agent_runner(caller_tenant_id, caller_principal_id, target_tenant_id) as runner:
+            return runner.export_audit_snapshot(caller_tenant_id=caller_tenant_id)
 
     def runtime_counts(self) -> dict:
         with self._registry_lock:
@@ -1480,6 +1617,7 @@ class MultiTenantPlatformRuntime:
                 'tenant_count': len(tenants),
                 'work_order_count': len(self._owners),
                 'loaded_runtime_count': len(self._runtimes),
+                'cached_agent_runner_count': len(self._agent_runners),
             }
 
     def close(self) -> None:
@@ -1490,7 +1628,12 @@ class MultiTenantPlatformRuntime:
             self._module_hosts.clear()
             self._module_clocks.clear()
             self._module_op_locks.clear()
-            runners = list(self._agent_runners.values())
+            runners = []
+            for r in list(self._agent_runners.values()):
+                if self._agent_runner_inflight.get(r, 0) > 0:
+                    self._agent_runners_deferred_close.add(r)
+                else:
+                    runners.append(r)
             self._agent_runners.clear()
             self._wo_synced_versions.clear()
             self._mod_synced_versions.clear()
@@ -1614,6 +1757,7 @@ class _MultiTenantMetrics:
                 'tenant_count': counts['tenant_count'],
                 'work_order_count': counts['work_order_count'],
                 'loaded_runtime_count': counts['loaded_runtime_count'],
+                'cached_agent_runner_count': counts.get('cached_agent_runner_count', 0),
                 'requests_total': self._requests_total,
                 'requests_by_status': dict(self._requests_by_status),
                 'auth_rejections_401': self._auth_rejections_401,
@@ -1642,6 +1786,9 @@ def render_prometheus_metrics(snapshot: dict) -> str:
         '# HELP veronica_loaded_runtimes Currently loaded per-work-order runtimes.',
         '# TYPE veronica_loaded_runtimes gauge',
         f"veronica_loaded_runtimes {int(snapshot.get('loaded_runtime_count', 0))}",
+        '# HELP veronica_cached_agent_runners Currently cached per-tenant agent runners (LRU-bounded).',
+        '# TYPE veronica_cached_agent_runners gauge',
+        f"veronica_cached_agent_runners {int(snapshot.get('cached_agent_runner_count', 0))}",
         '# HELP veronica_requests_total Total HTTP/ASGI responses emitted.',
         '# TYPE veronica_requests_total counter',
         f"veronica_requests_total {int(snapshot.get('requests_total', 0))}",
@@ -1709,6 +1856,16 @@ def build_openapi_schema() -> dict:
             for name in re.findall(r'\{([A-Za-z0-9_]+)\}', path_template)
         ]
 
+    def _json_body(schema_ref: str, *, required: bool = True) -> dict:
+        return {
+            'required': required,
+            'content': {
+                'application/json': {
+                    'schema': {'$ref': f'#/components/schemas/{schema_ref}'},
+                },
+            },
+        }
+
     def _op(
         path_template: str,
         method: str,
@@ -1717,12 +1874,16 @@ def build_openapi_schema() -> dict:
         responses: dict,
         protected: bool = True,
         require_caller_headers: bool = True,
+        request_body_schema: Optional[str] = None,
+        request_body_required: bool = True,
     ) -> dict:
         op: dict = {'summary': summary, 'responses': responses}
         if protected:
             op['security'] = auth_security
             if require_caller_headers:
                 op['parameters'] = list(caller_params)
+        if request_body_schema is not None:
+            op['requestBody'] = _json_body(request_body_schema, required=request_body_required)
         item: dict = {method: op}
         pp = _path_params(path_template)
         if pp:
@@ -1758,34 +1919,156 @@ def build_openapi_schema() -> dict:
             require_caller_headers=False,
         ),
         '/v1/tenants/{tenant_id}/workorders': _op('/v1/tenants/{tenant_id}/workorders', 'get', 'List caller-owned work orders', responses=auth_responses),
-        '/v1/tenants/{tenant_id}/workorders/{work_order_id}/run': _op('/v1/tenants/{tenant_id}/workorders/{work_order_id}/run', 'post', 'Execute full 17-store work-order loop', responses=auth_responses),
-        '/v1/tenants/{tenant_id}/workorders/{work_order_id}/steps/{step}': _op('/v1/tenants/{tenant_id}/workorders/{work_order_id}/steps/{step}', 'post', 'Execute single work-order lifecycle step', responses=auth_responses),
+        '/v1/tenants/{tenant_id}/workorders/{work_order_id}/run': _op('/v1/tenants/{tenant_id}/workorders/{work_order_id}/run', 'post', 'Execute full 17-store work-order loop', responses=auth_responses, request_body_schema='EmptyObjectRequest', request_body_required=False),
+        '/v1/tenants/{tenant_id}/workorders/{work_order_id}/steps/{step}': _op('/v1/tenants/{tenant_id}/workorders/{work_order_id}/steps/{step}', 'post', 'Execute single work-order lifecycle step', responses=auth_responses, request_body_schema='EmptyObjectRequest', request_body_required=False),
         '/v1/tenants/{tenant_id}/workorders/{work_order_id}/observation': _op('/v1/tenants/{tenant_id}/workorders/{work_order_id}/observation', 'get', 'Derive deterministic work-order observation', responses=auth_responses),
         '/v1/tenants/{tenant_id}/workorders/{work_order_id}/audit': _op('/v1/tenants/{tenant_id}/workorders/{work_order_id}/audit', 'get', 'Export tamper-evident 17-store work-order audit snapshot', responses=auth_responses),
         '/v1/tenants/{tenant_id}/modules': _op('/v1/tenants/{tenant_id}/modules', 'get', 'List B08 governed modules for tenant', responses=auth_responses),
         '/v1/tenants/{tenant_id}/modules/audit': _op('/v1/tenants/{tenant_id}/modules/audit', 'get', 'Export tamper-evident B08 module audit snapshot', responses=auth_responses),
-        '/v1/tenants/{tenant_id}/modules/{module_id}/{action}': _op('/v1/tenants/{tenant_id}/modules/{module_id}/{action}', 'post', 'B08 module lifecycle action (admit, deprecate, invoke, revoke)', responses=auth_responses),
+        '/v1/tenants/{tenant_id}/modules/{module_id}/{action}': _op('/v1/tenants/{tenant_id}/modules/{module_id}/{action}', 'post', 'B08 module lifecycle action (admit, deprecate, invoke, revoke)', responses=auth_responses, request_body_schema='ModuleActionRequest', request_body_required=False),
         '/v1/tenants/{tenant_id}/agent/grants': {
             **_op('/v1/tenants/{tenant_id}/agent/grants', 'get', 'List caller-owned BP03 agent grants with live token usage & remaining budget', responses=auth_responses),
-            **_op('/v1/tenants/{tenant_id}/agent/grants', 'post', 'Issue BP03 agent LLM grant (models & token budget)', responses=auth_responses),
+            **_op('/v1/tenants/{tenant_id}/agent/grants', 'post', 'Issue BP03 agent LLM grant (models & token budget)', responses=auth_responses, request_body_schema='IssueAgentGrantRequest'),
         },
-        '/v1/tenants/{tenant_id}/agent/grants/{grant_id}/revoke': _op('/v1/tenants/{tenant_id}/agent/grants/{grant_id}/revoke', 'post', 'Revoke BP03 agent LLM grant fail-closed', responses=auth_responses),
-        '/v1/tenants/{tenant_id}/agent/turns': _op('/v1/tenants/{tenant_id}/agent/turns', 'post', 'Execute single BP03-governed LLM turn', responses={**auth_responses, '502': {'description': 'Upstream LLM provider error (failure provenance recorded)'}}),
-        '/v1/tenants/{tenant_id}/agent/tool-turns': _op('/v1/tenants/{tenant_id}/agent/tool-turns', 'post', 'Execute multi-turn BP03/B08 dual-gated Agent tool-calling loop', responses={**auth_responses, '502': {'description': 'Upstream LLM provider error (failure provenance recorded)'}}),
+        '/v1/tenants/{tenant_id}/agent/grants/{grant_id}/revoke': _op('/v1/tenants/{tenant_id}/agent/grants/{grant_id}/revoke', 'post', 'Revoke BP03 agent LLM grant fail-closed', responses=auth_responses, request_body_schema='EmptyObjectRequest', request_body_required=False),
+        '/v1/tenants/{tenant_id}/agent/turns': _op('/v1/tenants/{tenant_id}/agent/turns', 'post', 'Execute single BP03-governed LLM turn', responses={**auth_responses, '502': {'description': 'Upstream LLM provider error (failure provenance recorded)'}}, request_body_schema='AgentTurnRequest'),
+        '/v1/tenants/{tenant_id}/agent/tool-turns': _op('/v1/tenants/{tenant_id}/agent/tool-turns', 'post', 'Execute multi-turn BP03/B08 dual-gated Agent tool-calling loop', responses={**auth_responses, '502': {'description': 'Upstream LLM provider error (failure provenance recorded)'}}, request_body_schema='AgentToolTurnRequest'),
         '/v1/tenants/{tenant_id}/agent/sessions': {
             **_op('/v1/tenants/{tenant_id}/agent/sessions', 'get', 'List tenant-scoped persistent BP01 agent sessions (non-PII metadata/tombstones)', responses=auth_responses),
-            **_op('/v1/tenants/{tenant_id}/agent/sessions', 'post', 'Create persistent BP01 multi-turn agent session bound to an active BP03 grant', responses=auth_responses),
+            **_op('/v1/tenants/{tenant_id}/agent/sessions', 'post', 'Create persistent BP01 multi-turn agent session bound to an active BP03 grant', responses=auth_responses, request_body_schema='CreateAgentSessionRequest'),
         },
         '/v1/tenants/{tenant_id}/agent/sessions/{session_id}': {
             **_op('/v1/tenants/{tenant_id}/agent/sessions/{session_id}', 'get', 'Inspect persistent BP01 agent session history or BP03R2 deletion tombstone', responses=auth_responses),
-            **_op('/v1/tenants/{tenant_id}/agent/sessions/{session_id}', 'delete', 'BP03R2 explicit session erasure leaving immutable deletion tombstone', responses=auth_responses),
+            **_op('/v1/tenants/{tenant_id}/agent/sessions/{session_id}', 'delete', 'BP03R2 explicit session erasure leaving immutable deletion tombstone', responses=auth_responses, request_body_schema='DeleteAgentSessionRequest', request_body_required=False),
         },
-        '/v1/tenants/{tenant_id}/agent/sessions/{session_id}/turns': _op('/v1/tenants/{tenant_id}/agent/sessions/{session_id}/turns', 'post', 'Execute stateful multi-turn BP03/B08 governed turn within a persistent session', responses={**auth_responses, '502': {'description': 'Upstream LLM provider error (failure provenance recorded)'}}),
+        '/v1/tenants/{tenant_id}/agent/sessions/{session_id}/turns': _op('/v1/tenants/{tenant_id}/agent/sessions/{session_id}/turns', 'post', 'Execute stateful multi-turn BP03/B08 governed turn within a persistent session', responses={**auth_responses, '502': {'description': 'Upstream LLM provider error (failure provenance recorded)'}}, request_body_schema='AgentSessionTurnRequest'),
         '/v1/tenants/{tenant_id}/agent/audit': _op('/v1/tenants/{tenant_id}/agent/audit', 'get', 'Export tamper-evident 3-store agent audit snapshot', responses=auth_responses),
         '/v1/tenants/{tenant_id}/openai/v1/models': _op('/v1/tenants/{tenant_id}/openai/v1/models', 'get', 'OpenAI-compatible model list scoped to caller active BP03 grants', responses=auth_responses),
-        '/v1/tenants/{tenant_id}/openai/v1/chat/completions': _op('/v1/tenants/{tenant_id}/openai/v1/chat/completions', 'post', 'OpenAI-compatible governed Chat Completions gateway enforcing BP03 grant budget, allowlist, RBAC, and 3-store audit', responses={**auth_responses, '502': {'description': 'Upstream LLM provider error (failure provenance recorded)'}}),
-        '/v1/tenants/{tenant_id}/mcp': _op('/v1/tenants/{tenant_id}/mcp', 'post', 'MCP (Model Context Protocol) JSON-RPC 2.0 governed tool host exposing active B08 modules with RBAC and module audit', responses={**auth_responses, '202': {'description': 'Notification accepted (no JSON-RPC response body)'}}),
+        '/v1/tenants/{tenant_id}/openai/v1/chat/completions': _op('/v1/tenants/{tenant_id}/openai/v1/chat/completions', 'post', 'OpenAI-compatible governed Chat Completions gateway (non-streaming subset) enforcing BP03 grant budget, allowlist, RBAC, and 3-store audit', responses={**auth_responses, '502': {'description': 'Upstream LLM provider error (failure provenance recorded)'}}, request_body_schema='OpenAiChatCompletionsRequest'),
+        '/v1/tenants/{tenant_id}/mcp': _op('/v1/tenants/{tenant_id}/mcp', 'post', 'MCP (Model Context Protocol) JSON-RPC 2.0 governed tool host exposing active B08 modules with RBAC and module audit', responses={**auth_responses, '202': {'description': 'Notification accepted (no JSON-RPC response body)'}}, request_body_schema='McpJsonRpcRequest'),
         '/v1/tenants/{tenant_id}/rbac/whoami': _op('/v1/tenants/{tenant_id}/rbac/whoami', 'get', 'Inspect effective caller RBAC permissions within tenant (zero cross-principal PII)', responses=auth_responses),
+    }
+    schemas = {
+        'EmptyObjectRequest': {
+            'type': 'object',
+            'additionalProperties': True,
+            'description': 'Optional JSON object body (empty object `{}` by default).',
+        },
+        'LlmMessage': {
+            'type': 'object',
+            'required': ['role', 'content'],
+            'properties': {
+                'role': {'type': 'string', 'enum': ['system', 'user', 'assistant', 'tool']},
+                'content': {'type': 'string'},
+                'tool_call_id': {'type': 'string'},
+            },
+        },
+        'ToolDefinition': {
+            'type': 'object',
+            'required': ['name', 'description'],
+            'properties': {
+                'name': {'type': 'string'},
+                'description': {'type': 'string'},
+                'parameters': {'type': 'object'},
+            },
+        },
+        'ModuleActionRequest': {
+            'type': 'object',
+            'properties': {
+                'payload': {'type': 'object', 'description': 'Module input payload for `invoke` action.'},
+            },
+            'additionalProperties': True,
+        },
+        'IssueAgentGrantRequest': {
+            'type': 'object',
+            'required': ['grant_id', 'allowed_models', 'budget_token_limit'],
+            'properties': {
+                'grant_id': {'type': 'string'},
+                'principal_id': {'type': 'string', 'description': 'Optional delegated principal (requires RBAC tenant_admin).'},
+                'allowed_models': {'type': 'array', 'items': {'type': 'string'}, 'minItems': 1},
+                'budget_token_limit': {'type': 'integer', 'minimum': 1},
+                'max_tokens_per_call': {'type': 'integer', 'minimum': 1, 'default': 256},
+            },
+        },
+        'AgentTurnRequest': {
+            'type': 'object',
+            'required': ['grant_id', 'work_order_id', 'model', 'messages'],
+            'properties': {
+                'grant_id': {'type': 'string'},
+                'work_order_id': {'type': 'string'},
+                'model': {'type': 'string'},
+                'messages': {'type': 'array', 'items': {'$ref': '#/components/schemas/LlmMessage'}, 'minItems': 1},
+                'max_tokens': {'type': 'integer', 'minimum': 1, 'maximum': 32768, 'default': 256},
+                'temperature': {'type': 'number', 'minimum': 0.0, 'maximum': 2.0, 'default': 0.0},
+            },
+        },
+        'AgentToolTurnRequest': {
+            'type': 'object',
+            'required': ['grant_id', 'work_order_id', 'model', 'messages', 'tools'],
+            'properties': {
+                'grant_id': {'type': 'string'},
+                'work_order_id': {'type': 'string'},
+                'model': {'type': 'string'},
+                'messages': {'type': 'array', 'items': {'$ref': '#/components/schemas/LlmMessage'}, 'minItems': 1},
+                'tools': {'type': 'array', 'items': {'$ref': '#/components/schemas/ToolDefinition'}, 'minItems': 1},
+                'allowed_tools': {'type': 'array', 'items': {'type': 'string'}},
+                'max_steps': {'type': 'integer', 'minimum': 1, 'maximum': 8, 'default': 4},
+                'max_tokens': {'type': 'integer', 'minimum': 1, 'maximum': 32768, 'default': 256},
+                'temperature': {'type': 'number', 'minimum': 0.0, 'maximum': 2.0, 'default': 0.0},
+            },
+        },
+        'CreateAgentSessionRequest': {
+            'type': 'object',
+            'required': ['session_id', 'grant_id'],
+            'properties': {
+                'session_id': {'type': 'string'},
+                'grant_id': {'type': 'string'},
+                'system_prompt': {'type': 'string', 'default': ''},
+            },
+        },
+        'DeleteAgentSessionRequest': {
+            'type': 'object',
+            'properties': {
+                'reason': {'type': 'string', 'default': 'user-requested'},
+            },
+        },
+        'AgentSessionTurnRequest': {
+            'type': 'object',
+            'required': ['work_order_id', 'model', 'message'],
+            'properties': {
+                'work_order_id': {'type': 'string'},
+                'model': {'type': 'string'},
+                'message': {'type': 'string'},
+                'max_tokens': {'type': 'integer', 'minimum': 1, 'maximum': 32768, 'default': 256},
+                'temperature': {'type': 'number', 'minimum': 0.0, 'maximum': 2.0, 'default': 0.0},
+                'tools': {'type': 'array', 'items': {'$ref': '#/components/schemas/ToolDefinition'}},
+                'allowed_tools': {'type': 'array', 'items': {'type': 'string'}},
+                'max_steps': {'type': 'integer', 'minimum': 1, 'maximum': 8, 'default': 4},
+            },
+        },
+        'OpenAiChatCompletionsRequest': {
+            'type': 'object',
+            'required': ['model', 'messages'],
+            'properties': {
+                'model': {'type': 'string'},
+                'messages': {'type': 'array', 'items': {'$ref': '#/components/schemas/LlmMessage'}, 'minItems': 1},
+                'max_tokens': {'type': 'integer', 'minimum': 1, 'maximum': 32768},
+                'max_completion_tokens': {'type': 'integer', 'minimum': 1, 'maximum': 32768},
+                'temperature': {'type': 'number', 'minimum': 0.0, 'maximum': 2.0, 'default': 0.0},
+                'stream': {'type': 'boolean', 'enum': [False], 'description': 'Streaming is not supported; stream=true is rejected with HTTP 400.'},
+                'tools': {'type': 'array', 'items': {'type': 'object'}},
+            },
+        },
+        'McpJsonRpcRequest': {
+            'type': 'object',
+            'required': ['jsonrpc', 'method'],
+            'properties': {
+                'jsonrpc': {'type': 'string', 'enum': ['2.0']},
+                'id': {'oneOf': [{'type': 'string'}, {'type': 'integer'}, {'type': 'null'}]},
+                'method': {'type': 'string'},
+                'params': {'type': 'object'},
+            },
+        },
     }
     return {
         'openapi': '3.1.0',
@@ -1827,6 +2110,7 @@ def build_openapi_schema() -> dict:
                     'schema': {'type': 'string'},
                 },
             },
+            'schemas': schemas,
         },
         'paths': paths,
     }
@@ -1899,17 +2183,18 @@ def _make_multitenant_handler(
 
         def do_GET(self) -> None:
             try:
-                if self.path == '/health':
+                path_only = self.path.split('?', 1)[0]
+                if path_only == '/health':
                     self._send_json(200, runtime.health())
                     return
-                if self.path == '/ready':
+                if path_only == '/ready':
                     is_ready, body = runtime.readiness()
                     self._send_json(200 if is_ready else 503, body)
                     return
-                if self.path == '/openapi.json':
+                if path_only == '/openapi.json':
                     self._send_json(200, build_openapi_schema())
                     return
-                if self.path in ('/ui', '/ui/'):
+                if path_only in ('/ui', '/ui/'):
                     self._send_text(
                         200,
                         render_workbench_html(),

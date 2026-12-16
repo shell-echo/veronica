@@ -4,12 +4,12 @@ Veronica 为所有关键执行与治理记录提供防篡改规范摘要与跨�
 
 ## 双语言独立校验架构
 
-为了避免单一实现引入盲点，Veronica 维护了两套完全独立、零第三方依赖的离线校验实现：
+为了避免单一实现引入盲点，Veronica 维护了两套完全独立的离线校验实现：
 
-1. **Python 校验器**（`veronica.cli`，纯 Python 3.9+ / 3.13 标准库）
-2. **Go Witness 校验器**（`tools/witness_go/`，纯 Go 1.22+ 标准库，包含原生 `crypto/ed25519` 验签）
+1. **Python 校验器**（`veronica.cli`）：所有规范摘要、结构完整性与冻结链校验均为纯 Python 3.9+ / 3.13 标准库实现；执行 `verify-signed-gate-bundle` 或 `verify-production-readiness --verify-archived-crypto` 的 Ed25519 密码学验签时使用可选依赖 `cryptography`（隔离运行环境 `tools/runtime/.venv` 已内置）。
+2. **Go Witness 校验器**（`tools/witness_go/`）：纯 Go 1.22+ 标准库零外部依赖实现，包含原生 `crypto/ed25519` 密码学验签。
 
-两套实现遵循完全一致的规范 JSON 序列化规则、字段白名单、防非有限数值（`NaN`/`Infinity`）拒绝以及防符号链接检查。
+两套实现遵循一致的规范 JSON 序列化规则、字段白名单、防非有限数值（`NaN`/`Infinity`）拒绝、重复键拒绝以及防符号链接检查，并由跨语言一致性测试向量联合回归验证。
 
 ## 常用审计快照离线验证
 
@@ -37,12 +37,13 @@ Veronica 提供一系列自包含 CLI 命令，用于在提交或发布前生成
 |---|---|---|
 | 可复现无 `.git` 运行集 | `veronica verify-reproducible` | — |
 | 部署包防篡改验证 | `veronica verify-deploy-bundle --bundle-dir <dir>` | — |
-| 容器与 K8s 静态契约检查 | `veronica verify-a3-container-stack --contracts-only` | `verify-a3-container-stack` |
+| 容器静态契约检查 | `veronica verify-a3-container-stack --contracts-only` | `verify-a3-container-stack` |
+| Kubernetes 清单契约检查 | `veronica verify-k8s-contracts` | — |
 | 安全 / 可靠性 / 兼容性证据 | `veronica verify-security-gate` 等 | `verify-gate-evidence` |
 | 内核冻结就绪档案 | `veronica build-freeze-readiness-dossier` | `verify-freeze-readiness-dossier` |
-| Ed25519 外部签名包验签 | `veronica verify-signed-gate-bundle` | `verify-signed-gate-bundle` |
+| Ed25519 外部签名包验签 | `veronica verify-signed-gate-bundle --file <bundle.json> --keyring-file <keyring.json> --enforce-separation-of-duties` | `verify-signed-gate-bundle --keyring <keyring.json> <bundle.json>` |
 | 部署资格综合校验（8 项） | `veronica verify-deployment-qualification` | `verify-deployment-qualification` |
-| 生产就绪综合校验（8 项） | `veronica verify-production-readiness` | `verify-production-readiness` |
+| 生产就绪综合校验（8 项） | `veronica verify-production-readiness [--verify-archived-crypto]` | `verify-production-readiness` |
 
 完整的 Go Witness 13 个子命令说明与编译方式请参阅 [Go Witness 工具手册](../tools/witness_go/README.md)。
 

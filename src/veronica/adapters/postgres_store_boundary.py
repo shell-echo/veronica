@@ -17,6 +17,7 @@ import contextlib
 import hashlib
 import json
 import math
+import os
 import re
 import socket
 import struct
@@ -607,6 +608,31 @@ class PostgresAgentStoreBundle:
 
         return self._run_db_op(_op, idempotent_read=True)
 
+    def used_tokens_for_grant_up_to_turn(self, grant_id: str, turn_id: str) -> int:
+        async def _op(conn: Any) -> int:
+            seq = await conn.fetchval(
+                'SELECT seq FROM bp03r1_llm_usage_ledger WHERE tenant_id = $1 AND grant_id = $2 AND turn_id = $3',
+                self._tenant_id,
+                grant_id,
+                turn_id,
+            )
+            if seq is None:
+                val = await conn.fetchval(
+                    'SELECT COALESCE(SUM(total_tokens), 0) FROM bp03r1_llm_usage_ledger WHERE tenant_id = $1 AND grant_id = $2',
+                    self._tenant_id,
+                    grant_id,
+                )
+                return int(val or 0)
+            val = await conn.fetchval(
+                'SELECT COALESCE(SUM(total_tokens), 0) FROM bp03r1_llm_usage_ledger WHERE tenant_id = $1 AND grant_id = $2 AND seq <= $3',
+                self._tenant_id,
+                grant_id,
+                int(seq),
+            )
+            return int(val or 0)
+
+        return int(self._run_db_op(_op, idempotent_read=True))
+
     def next_turn_seq(self) -> int:
         async def _op(conn: Any) -> int:
             t_seq = await conn.fetchval(
@@ -618,6 +644,99 @@ class PostgresAgentStoreBundle:
                 self._tenant_id,
             )
             return max(int(t_seq or 0), int(u_seq or 0)) + 1
+
+        return self._run_db_op(_op, idempotent_read=True)
+
+    def record_pending_turn(
+        self,
+        *,
+        turn_id: str,
+        grant_id: str,
+        tenant_id: str,
+        work_order_id: str,
+        request_digest: str,
+    ) -> None:
+        if tenant_id != self._tenant_id:
+            raise PermissionError('agent-grant-tenant-mismatch')
+
+        async def _op(conn: Any) -> None:
+            async with conn.transaction():
+                existing = await conn.fetchrow(
+                    'SELECT status, request_digest FROM bp01_agent_turn_log WHERE tenant_id = $1 AND turn_id = $2 FOR UPDATE',
+                    self._tenant_id,
+                    turn_id,
+                )
+                if existing is not None:
+                    if existing['status'] == 'pending' and existing['request_digest'] == request_digest:
+                        return
+                    raise ValueError(f'agent-turn-already-exists:{turn_id}')
+                await conn.execute(
+                    """
+                    INSERT INTO bp01_agent_turn_log (
+                        tenant_id, turn_id, grant_id, work_order_id, status,
+                        request_digest, response_digest, usage_entry_digest, error_code, receipt_digest
+                    ) VALUES ($1, $2, $3, $4, 'pending', $5, '', '', '', '')
+                    """,
+                    self._tenant_id,
+                    turn_id,
+                    grant_id,
+                    work_order_id,
+                    request_digest,
+                )
+
+        self._run_db_op(_op, idempotent_read=False)
+
+    def list_pending_turns(self) -> List[dict]:
+        async def _op(conn: Any) -> List[dict]:
+            rows = await conn.fetch(
+                """
+                SELECT turn_id, grant_id, tenant_id, work_order_id, request_digest
+                FROM bp01_agent_turn_log
+                WHERE tenant_id = $1 AND status = 'pending'
+                ORDER BY seq ASC
+                """,
+                self._tenant_id,
+            )
+            return [
+                {
+                    'turn_id': r['turn_id'],
+                    'grant_id': r['grant_id'],
+                    'tenant_id': r['tenant_id'],
+                    'work_order_id': r['work_order_id'],
+                    'request_digest': r['request_digest'],
+                }
+                for r in rows
+            ]
+
+        return self._run_db_op(_op, idempotent_read=True)
+
+    def get_usage_entry(self, turn_id: str) -> Optional[dict]:
+        async def _op(conn: Any) -> Optional[dict]:
+            row = await conn.fetchrow(
+                """
+                SELECT turn_id, grant_id, tenant_id, work_order_id, provider_id, model,
+                       prompt_tokens, completion_tokens, total_tokens, response_digest, entry_digest
+                FROM bp03r1_llm_usage_ledger
+                WHERE tenant_id = $1 AND turn_id = $2
+                """,
+                self._tenant_id,
+                turn_id,
+            )
+            if row is None:
+                return None
+            return {
+                'turn_id': row['turn_id'],
+                'grant_id': row['grant_id'],
+                'tenant_id': row['tenant_id'],
+                'work_order_id': row['work_order_id'],
+                'provider_id': row['provider_id'],
+                'model': row['model'],
+                'prompt_tokens': int(row['prompt_tokens']),
+                'completion_tokens': int(row['completion_tokens']),
+                'total_tokens': int(row['total_tokens']),
+                'response_digest': row['response_digest'],
+                'entry_digest': row['entry_digest'],
+            }
 
         return self._run_db_op(_op, idempotent_read=True)
 
@@ -637,6 +756,32 @@ class PostgresAgentStoreBundle:
 
         async def _op(conn: Any) -> None:
             async with conn.transaction():
+                existing = await conn.fetchrow(
+                    'SELECT status, receipt_digest FROM bp01_agent_turn_log WHERE tenant_id = $1 AND turn_id = $2 FOR UPDATE',
+                    self._tenant_id,
+                    turn_id,
+                )
+                if existing is not None:
+                    if existing['status'] == 'failed' and existing['receipt_digest'] == receipt_digest:
+                        return
+                    if existing['status'] == 'pending':
+                        await conn.execute(
+                            """
+                            UPDATE bp01_agent_turn_log
+                            SET status = 'failed',
+                                response_digest = '',
+                                usage_entry_digest = '',
+                                error_code = $3,
+                                receipt_digest = $4
+                            WHERE tenant_id = $1 AND turn_id = $2 AND status = 'pending'
+                            """,
+                            self._tenant_id,
+                            turn_id,
+                            error_code,
+                            receipt_digest,
+                        )
+                        return
+                    raise ValueError(f'agent-turn-already-finalized:{turn_id}')
                 await conn.execute(
                     """
                     INSERT INTO bp01_agent_turn_log (
@@ -674,26 +819,47 @@ class PostgresAgentStoreBundle:
             raise PermissionError('agent-grant-tenant-mismatch')
 
         async def _op(conn: Any) -> None:
-            async with conn.transaction():
-                await conn.execute(
-                    """
-                    INSERT INTO bp03r1_llm_usage_ledger (
-                        tenant_id, turn_id, grant_id, work_order_id, provider_id, model,
-                        prompt_tokens, completion_tokens, total_tokens, response_digest, entry_digest
-                    ) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11)
-                    """,
-                    self._tenant_id,
-                    turn_id,
-                    grant_id,
-                    work_order_id,
-                    provider_id,
-                    model,
-                    prompt_tokens,
-                    completion_tokens,
-                    total_tokens,
-                    response_digest,
-                    entry_digest,
-                )
+            try:
+                async with conn.transaction():
+                    existing = await conn.fetchrow(
+                        'SELECT entry_digest FROM bp03r1_llm_usage_ledger WHERE tenant_id = $1 AND turn_id = $2 FOR UPDATE',
+                        self._tenant_id,
+                        turn_id,
+                    )
+                    if existing is not None:
+                        if existing['entry_digest'] == entry_digest:
+                            return
+                        raise ValueError(f'agent-usage-turn-id-conflict:{turn_id}')
+                    await conn.execute(
+                        """
+                        INSERT INTO bp03r1_llm_usage_ledger (
+                            tenant_id, turn_id, grant_id, work_order_id, provider_id, model,
+                            prompt_tokens, completion_tokens, total_tokens, response_digest, entry_digest
+                        ) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11)
+                        """,
+                        self._tenant_id,
+                        turn_id,
+                        grant_id,
+                        work_order_id,
+                        provider_id,
+                        model,
+                        prompt_tokens,
+                        completion_tokens,
+                        total_tokens,
+                        response_digest,
+                        entry_digest,
+                    )
+            except Exception as exc:
+                if getattr(exc, 'sqlstate', None) == '23505':
+                    existing = await conn.fetchrow(
+                        'SELECT entry_digest FROM bp03r1_llm_usage_ledger WHERE tenant_id = $1 AND turn_id = $2',
+                        self._tenant_id,
+                        turn_id,
+                    )
+                    if existing is not None and existing['entry_digest'] == entry_digest:
+                        return
+                    raise ValueError(f'agent-usage-turn-id-conflict:{turn_id}') from exc
+                raise
 
         self._run_db_op(_op, idempotent_read=False)
 
@@ -714,6 +880,33 @@ class PostgresAgentStoreBundle:
 
         async def _op(conn: Any) -> None:
             async with conn.transaction():
+                existing = await conn.fetchrow(
+                    'SELECT status, receipt_digest FROM bp01_agent_turn_log WHERE tenant_id = $1 AND turn_id = $2 FOR UPDATE',
+                    self._tenant_id,
+                    turn_id,
+                )
+                if existing is not None:
+                    if existing['status'] == 'completed' and existing['receipt_digest'] == receipt_digest:
+                        return
+                    if existing['status'] == 'pending':
+                        await conn.execute(
+                            """
+                            UPDATE bp01_agent_turn_log
+                            SET status = 'completed',
+                                response_digest = $3,
+                                usage_entry_digest = $4,
+                                error_code = '',
+                                receipt_digest = $5
+                            WHERE tenant_id = $1 AND turn_id = $2 AND status = 'pending'
+                            """,
+                            self._tenant_id,
+                            turn_id,
+                            response_digest,
+                            usage_entry_digest,
+                            receipt_digest,
+                        )
+                        return
+                    raise ValueError(f'agent-turn-already-finalized:{turn_id}')
                 await conn.execute(
                     """
                     INSERT INTO bp01_agent_turn_log (
@@ -854,7 +1047,7 @@ class PostgresAgentStoreBundle:
                 session_id,
             )
             is_active = row['state'] == 'active'
-            return {
+            out = {
                 'session_id': row['session_id'],
                 'tenant_id': row['tenant_id'],
                 'principal_id': row['principal_id'],
@@ -867,6 +1060,9 @@ class PostgresAgentStoreBundle:
                 'deleted_reason': row['deleted_reason'],
                 'tombstone_digest': row['tombstone_digest'],
             }
+            if row['state'] == 'deleted':
+                out['erasure_guarantee'] = 'postgresql-logical-delete-tombstone'
+            return out
 
         return self._run_db_op(_op, idempotent_read=True)
 
@@ -1032,6 +1228,7 @@ class PostgresAgentStoreBundle:
                         'deleted_by_principal_id': row['deleted_by_principal_id'],
                         'deleted_reason': row['deleted_reason'],
                         'tombstone_digest': row['tombstone_digest'],
+                        'erasure_guarantee': 'postgresql-logical-delete-tombstone',
                     }
                 cnt = await conn.fetchval(
                     'SELECT COUNT(*) FROM bp01_agent_session_messages WHERE tenant_id = $1 AND session_id = $2',
@@ -1082,6 +1279,7 @@ class PostgresAgentStoreBundle:
                     'deleted_by_principal_id': caller_principal_id,
                     'deleted_reason': reason,
                     'tombstone_digest': tombstone,
+                    'erasure_guarantee': 'postgresql-logical-delete-tombstone',
                 }
 
         return self._run_db_op(_op, idempotent_read=False)
@@ -1574,17 +1772,40 @@ class PostgresPlatformStateStore(_BaseAsyncpgRunner):
 
 
 class PostgresNonceStore(_BaseAsyncpgRunner):
-    """Distributed PostgreSQL UNLOGGED-table anti-replay `NonceStorePort` for multi-replica gateways."""
+    """Distributed PostgreSQL anti-replay `NonceStorePort` for multi-replica gateways.
 
-    def __init__(self, dsn: str, *, connect_timeout: float = 10.0, sweep_interval: int = 256) -> None:
+    Defaults to a crash-durable WAL-logged table (`durable=True`) so anti-replay continuity
+    survives PostgreSQL restarts/failovers. Operators upgrading an existing `UNLOGGED` table
+    from earlier deployments should run a one-time `ALTER TABLE veronica_replay_nonces SET LOGGED;`.
+    Operators accepting ephemeral crash semantics for higher write throughput may pass
+    `durable=False` (or set `VERONICA_POSTGRES_NONCE_UNLOGGED=1`).
+    """
+
+    def __init__(
+        self,
+        dsn: str,
+        *,
+        connect_timeout: float = 10.0,
+        sweep_interval: int = 256,
+        durable: Optional[bool] = None,
+        max_entries: int = 0,
+    ) -> None:
         super().__init__(dsn, 'veronica-pg-nonces', connect_timeout=connect_timeout)
         self._sweep_interval = max(1, int(sweep_interval))
+        if durable is None:
+            self._durable = os.environ.get('VERONICA_POSTGRES_NONCE_UNLOGGED', '').strip().lower() not in ('1', 'true', 'yes')
+        else:
+            self._durable = bool(durable)
+        if type(max_entries) is not int or max_entries < 0:
+            raise ValueError('nonce-store-invalid-max-entries')
+        self._max_entries = max_entries
         self._ops = 0
 
     def __repr__(self) -> str:
-        return f"PostgresNonceStore(dsn={self._redacted!r})"
+        return f"PostgresNonceStore(dsn={self._redacted!r}, durable={self._durable!r})"
 
     async def _init_schemas(self) -> None:
+        table_kw = 'TABLE' if self._durable else 'UNLOGGED TABLE'
         async with self._conn.transaction():
             await self._conn.execute(
                 'SELECT pg_advisory_xact_lock($1, $2)',
@@ -1592,8 +1813,8 @@ class PostgresNonceStore(_BaseAsyncpgRunner):
                 _NONCE_SCHEMA_INIT_LOCK_KEYS[1],
             )
             await self._conn.execute(
-                """
-                CREATE UNLOGGED TABLE IF NOT EXISTS veronica_replay_nonces (
+                f"""
+                CREATE {table_kw} IF NOT EXISTS veronica_replay_nonces (
                     nonce_key TEXT PRIMARY KEY,
                     expires_at BIGINT NOT NULL
                 )
@@ -1602,6 +1823,18 @@ class PostgresNonceStore(_BaseAsyncpgRunner):
             await self._conn.execute(
                 'CREATE INDEX IF NOT EXISTS idx_veronica_replay_nonces_exp ON veronica_replay_nonces (expires_at)'
             )
+
+    def active_nonce_count(self) -> int:
+        now_sec = int(time.time())
+
+        async def _op(conn: Any) -> int:
+            val = await conn.fetchval(
+                'SELECT COUNT(*) FROM veronica_replay_nonces WHERE expires_at >= $1',
+                now_sec,
+            )
+            return int(val or 0)
+
+        return int(self._run_db_op(_op, allow_retry=True))
 
     def check_and_record(self, nonce_key: str, timestamp: int, *, ttl_seconds: int) -> bool:
         if not isinstance(nonce_key, str) or not nonce_key.strip():
@@ -1617,6 +1850,17 @@ class PostgresNonceStore(_BaseAsyncpgRunner):
             self._ops += 1
             if self._ops % self._sweep_interval == 0:
                 await conn.execute('DELETE FROM veronica_replay_nonces WHERE expires_at < $1', now_sec)
+            if self._max_entries > 0:
+                cur_cnt = int(
+                    (await conn.fetchval('SELECT COUNT(*) FROM veronica_replay_nonces WHERE expires_at >= $1', now_sec)) or 0
+                )
+                if cur_cnt >= self._max_entries:
+                    await conn.execute('DELETE FROM veronica_replay_nonces WHERE expires_at < $1', now_sec)
+                    cur_cnt = int(
+                        (await conn.fetchval('SELECT COUNT(*) FROM veronica_replay_nonces WHERE expires_at >= $1', now_sec)) or 0
+                    )
+                    if cur_cnt >= self._max_entries:
+                        raise RuntimeError('nonce-store-capacity-exceeded')
             row = await conn.fetchrow(
                 """
                 INSERT INTO veronica_replay_nonces (nonce_key, expires_at)

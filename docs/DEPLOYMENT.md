@@ -30,7 +30,10 @@ docker compose -f compose.a3.yaml ps
 | `--data-dir` | CLI 参数 | 本地持久化数据目录（如 `/var/lib/veronica`） |
 | `--modules-root` | CLI 参数 | 受治理模块目录路径（如 `/app/modules`） |
 | `--ed25519-pubkeys-file` | CLI 参数 | Ed25519 多密钥环 JSON 文件路径（进程启动时加载） |
-| `VERONICA_AGENT_POSTGRES_DSN`（或 `VERONICA_POSTGRES_DSN`） | 环境变量 | PostgreSQL 连接串；启用后 Agent 表、工作单、受治理模块生命周期及分布式防重放 Nonce（UNLOGGED 表）统一托管至 PostgreSQL |
+| `VERONICA_AGENT_POSTGRES_DSN`（或 `VERONICA_POSTGRES_DSN`） | 环境变量 | PostgreSQL 连接串；启用后 Agent 5 张表、工作单在线备份快照、受治理模块生命周期及分布式防重放 Nonce（默认 WAL 持久表，可经 `VERONICA_POSTGRES_NONCE_UNLOGGED=1` 切为 `UNLOGGED`）统一托管至 PostgreSQL |
+| `VERONICA_LLM_BASE_URL` / `VERONICA_LLM_API_KEY` | 环境变量 | 外部 OpenAI 兼容推理服务地址与密钥；未配置时默认回退至确定性 Stub 适配器，可通过 `VERONICA_REQUIRE_EXTERNAL_LLM=1` 在生产环境中强制要求外部 Provider（缺失即 fail-closed 拒绝启动） |
+| `VERONICA_MAX_CACHED_AGENT_RUNNERS` | 环境变量 | 每进程按租户缓存的 Agent Runner LRU 上限（默认 `64`），用于控制多租户场景下的数据库连接与后台线程占用 |
+| `VERONICA_MODULE_EXECUTION_ISOLATION` | 环境变量 | 受治理模块执行模式：`in_process`（默认，仅面向经审计的内置模块）或 `subprocess`（隔离干净子进程执行并施加超时与环境剥离） |
 | `VERONICA_WORKSPACE_SEARCH_ROOT` | 环境变量 | 只读工作区检索模块的显式根目录约束（不设置时该模块默认拒绝访问） |
 | `VERONICA_POSTGRES_PASSWORD` | Compose 变量 | `compose.a3.yaml` 必填项，用于初始化 PostgreSQL 与拼装 `VERONICA_AGENT_POSTGRES_DSN` |
 | `VERONICA_ED25519_PUBKEYS_FILE` | Compose 变量 | `compose.a3.yaml` 必填项，将宿主机公钥环文件以只读方式挂载进容器 |
@@ -39,7 +42,7 @@ docker compose -f compose.a3.yaml ps
 
 ## 2. Kubernetes 部署（`deploy/k8s/`）
 
-`deploy/k8s/` 目录提供了完整的生产基线清单，包含 Namespace、ConfigMap（Ed25519 公钥环）、Secret 模板、Deployment（非 root、只读根文件系统、禁止提权、存活与就绪探针）、Service、PDB 与 NetworkPolicy。
+`deploy/k8s/` 目录提供了 5 个核心生产基线清单与部署说明：`configmap.example.yaml`（Ed25519 公钥环与 RBAC 示例）、`deployment.yaml`（非 root、只读根文件系统、禁止提权、存活与就绪探针）、`service.yaml`、`pdb.yaml` 与 `networkpolicy.yaml`。Namespace 与包含真实数据库凭据的 Secret（`veronica-a3-secrets`）由集群运维按目标环境独立创建，不直接内联在仓库清单中。
 
 部署前检查：
 
@@ -71,14 +74,16 @@ pg_dump --format=custom --file=veronica-agent.dump "$VERONICA_AGENT_POSTGRES_DSN
 pg_restore --clean --if-exists --dbname="$TARGET_POSTGRES_DSN" veronica-agent.dump
 ```
 
-恢复后可调用 `GET /v1/tenants/{tenant}/agent/audit` 导出审计快照，并使用 Python CLI 或 Go Witness 离线验签确认零数据篡改与零丢失（见 [离线验证与审计指南](VERIFICATION.md)）。
+恢复后可调用 `GET /v1/tenants/{tenant}/agent/audit` 导出审计快照，并使用 Python CLI 或 Go Witness 离线验签确认恢复结果与备份时间点状态一致（见 [离线验证与审计指南](VERIFICATION.md)）。
+
+> **数据擦除语义边界**：SQLite 本地模式下会话删除启用 `PRAGMA secure_delete = ON` 并验证 `PRAGMA wal_checkpoint(TRUNCATE)` 完成后返回 `sqlite-secure-delete-and-wal-checkpoint`；PostgreSQL 模式下删除操作执行表记录删除、字段清空与防篡改墓碑留存（返回 `postgresql-logical-delete-tombstone`），属于逻辑删除语义，历史 MVCC 死元组、WAL 归档与历史备份的物理清除需结合数据库 `VACUUM` 与备份保留周期策略一并治理。
 
 ### SQLite（本地数据目录）
 
-对本地 SQLite 卷执行在线安全热备（使用 SQLite backup API 或停写快照），严禁在并发写入期间直接 `cp` 正在使用的数据库文件或复制符号链接。
+对单个本地 SQLite 文件可执行在线热备（使用 SQLite `Connection.backup()` API 并执行 `PRAGMA quick_check`），严禁在并发写入期间直接 `cp` 正在使用的数据库文件或复制符号链接。由于工作单与 Agent 采用多库独立存储，如需跨库统一逻辑时间点一致性，应在备份前暂停写入（停写/摘流后执行目录级备份或卷快照），并在恢复后运行离线审计校验确认跨库状态一致。
 
 ## 5. 健康探针与可观测性
 
-- **存活探针**：`GET /health`（支持带查询参数如 `/health?probe=1`），正常返回 HTTP `200`。
-- **就绪探针**：`GET /ready`（支持带查询参数如 `/ready?probe=1`），会实时检查本地存储目录与 PostgreSQL 连通性；任一依赖不可用时立即返回 HTTP `503`，便于负载均衡自动摘除故障实例。
-- **指标监控**：`GET /metrics?format=prometheus`（需签名认证）暴露请求状态码计数、鉴权拒绝（`401`）、租户隔离拦截（`403`）、工作单执行、模块调用、Agent 轮次与审计导出指标，且**不包含任何租户 ID、主体 ID 或敏感负载（零 PII）**。
+- **存活探针**：`GET /health`（标准库 HTTP 与 ASGI 均支持带查询参数如 `/health?probe=1`），正常返回 HTTP `200`。
+- **就绪探针**：`GET /ready`（标准库 HTTP 与 ASGI 均支持带查询参数如 `/ready?probe=1`），会实时检查本地存储目录可写性、SQLite 引擎或 PostgreSQL 连通性并报告当前 `llm_provider_mode`（`stub` / `external`）；任一存储依赖不可用时立即返回 HTTP `503`，便于负载均衡自动摘除故障实例。
+- **指标监控**：`GET /metrics?format=prometheus`（在启用认证模式下需签名认证）暴露请求状态码计数、鉴权拒绝（`401`）、租户隔离拦截（`403`）、工作单执行、模块调用、Agent 轮次、LRU 缓存 Agent Runner 数与审计导出指标，且**不包含任何租户 ID、主体 ID 或敏感负载（零 PII）**。

@@ -566,7 +566,7 @@ def main(argv=None) -> int:
         '--prompt',
         default='Call the echo_governed_module tool with message "VERONICA_TOOL_PING" and then summarize the tool result concisely.',
     )
-    p_atdemo.add_argument('--budget', type=int, default=500)
+    p_atdemo.add_argument('--budget', type=int, default=800)
     p_atdemo.add_argument('--max-tokens', type=int, default=128)
     p_atdemo.add_argument('--max-steps', type=int, default=4)
     p_atdemo.add_argument('--agent-audit-output', type=Path, default=None, help='Optional path to write Agent audit snapshot JSON')
@@ -761,6 +761,11 @@ def main(argv=None) -> int:
     p_pr.add_argument('--repo-root', type=Path, default=None, help='Veronica repository root')
     p_pr.add_argument('--output', type=Path, default=None, help='Optional path to write veronica-r36-production-readiness-v1 dossier JSON')
     p_pr.add_argument('--verify-file', type=Path, default=None, help='Offline fail-closed verification of a serialized production readiness dossier JSON')
+    p_pr.add_argument(
+        '--verify-archived-crypto',
+        action='store_true',
+        help='Require full Ed25519 cryptographic signature verification of the archived r36 8-gate signoff bundle (fail-closed if cryptography is absent)',
+    )
 
     args = parser.parse_args(argv)
     if args.command == 'demo-first-loop':
@@ -1837,7 +1842,10 @@ def main(argv=None) -> int:
         if args.output is not None:
             validate_gate_evidence_output_path(args.output)
         repo_root = args.repo_root if args.repo_root is not None else Path(__file__).resolve().parents[2]
-        bundle = run_production_readiness_verifier(repo_root)
+        bundle = run_production_readiness_verifier(
+            repo_root,
+            verify_archived_crypto=True if args.verify_archived_crypto else None,
+        )
         encoded = json.dumps(bundle, indent=2, sort_keys=True, ensure_ascii=False, allow_nan=False)
         if args.output is not None:
             write_gate_evidence_file(args.output, encoded)

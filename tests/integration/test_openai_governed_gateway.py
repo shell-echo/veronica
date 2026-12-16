@@ -161,7 +161,7 @@ class TestOpenAiGovernedGateway(unittest.TestCase):
                         'grant_id': 'grant-gw-1',
                         'principal_id': 'agent-1',
                         'allowed_models': ['gpt-4o-mini', 'deepseek-chat'],
-                        'budget_token_limit': 70,
+                        'budget_token_limit': 90,
                         'max_tokens_per_call': 40,
                     },
                 )
@@ -226,7 +226,7 @@ class TestOpenAiGovernedGateway(unittest.TestCase):
                 self.assertIsNone(c1['choices'][0]['message']['content'])
                 self.assertEqual(c1['choices'][0]['message']['tool_calls'][0]['function']['name'], 'get_weather')
                 self.assertEqual(c1['usage']['total_tokens'], 20)
-                self.assertEqual(c1['x_veronica']['remaining_budget_tokens'], 50)
+                self.assertEqual(c1['x_veronica']['remaining_budget_tokens'], 70)
                 self.assertFalse(c1['x_veronica']['maturity']['formal_contract_gate_passed'])
 
                 # Follow-up turn #2 with role="tool" over ASGI via X-Veronica-Grant-Id (30 tokens used, 20 remaining)
@@ -261,13 +261,13 @@ class TestOpenAiGovernedGateway(unittest.TestCase):
                 self.assertEqual(c2['choices'][0]['finish_reason'], 'stop')
                 self.assertIn('22', c2['choices'][0]['message']['content'])
                 self.assertEqual(c2['x_veronica']['work_order_id'], 'wo-openai-user-1')
-                self.assertEqual(c2['x_veronica']['remaining_budget_tokens'], 20)
+                self.assertEqual(c2['x_veronica']['remaining_budget_tokens'], 40)
 
-                # 4. Budget exhaustion fail-closed 403 (50 used + 30 requested > 70 limit)
+                # 4. Budget exhaustion fail-closed 403 (50 used + est prompt + 40 requested > 90 limit)
                 req3_body = json.dumps({
                     'model': 'gpt-4o-mini',
                     'messages': [{'role': 'user', 'content': 'Too expensive'}],
-                    'max_tokens': 30,
+                    'max_tokens': 40,
                     'grant_id': 'grant-gw-1',
                 }).encode('utf-8')
                 st_c3, c3 = asyncio.run(

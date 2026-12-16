@@ -20,10 +20,14 @@ from __future__ import annotations
 import hashlib
 import importlib.util
 import json
+import math
 import os
 from pathlib import Path
 import re
+import subprocess
+import sys
 import threading
+import time
 from typing import Dict, Optional
 
 from data_handling_r36 import common as dhc
@@ -43,8 +47,39 @@ MODULE_MANIFEST_FORMAT = 'veronica-module-manifest-v1'
 MODULE_LIFECYCLE_REPORT_FORMAT = 'veronica-ap00-module-lifecycle-v1'
 POINTER_INDEX_FILENAME = 'module_admission_pointers.json'
 DEFAULT_ADMISSION_TTL_TICKS = 10_000_000
+ALLOWED_EXECUTION_ISOLATION_MODES = frozenset(('in_process', 'subprocess'))
+MODULE_ISOLATION_ENV_VAR = 'VERONICA_MODULE_EXECUTION_ISOLATION'
+DEFAULT_SUBPROCESS_TIMEOUT_SECONDS = 10.0
+MAX_SUBPROCESS_OUTPUT_BYTES = 1024 * 1024
+MAX_SUBPROCESS_STDERR_BYTES = 64 * 1024
 _SAFE_NAME_RE = re.compile(r'^[A-Za-z0-9][A-Za-z0-9._-]{0,63}\Z')
 _HEX64_RE = re.compile(r'^[0-9a-f]{64}\Z')
+
+_SUBPROCESS_BOOTSTRAP = (
+    'import importlib.util, json, os, sys\n'
+    'ipc_fd = os.dup(1)\n'
+    'sys.stdout = sys.stderr\n'
+    'ep_path = sys.argv[1]\n'
+    'mod_name = sys.argv[2]\n'
+    'payload = json.loads(sys.stdin.read())\n'
+    'spec = importlib.util.spec_from_file_location(mod_name, ep_path)\n'
+    'if spec is None or spec.loader is None:\n'
+    '    raise RuntimeError("module-loader-unavailable")\n'
+    'mod = importlib.util.module_from_spec(spec)\n'
+    'spec.loader.exec_module(mod)\n'
+    'try:\n'
+    '    res = mod.handle(payload)\n'
+    '    out = json.dumps({"ok": True, "result": res}, ensure_ascii=False)\n'
+    'except PermissionError as exc:\n'
+    '    out = json.dumps({"ok": False, "error_type": "PermissionError", "error": str(exc)}, ensure_ascii=False)\n'
+    'except ValueError as exc:\n'
+    '    out = json.dumps({"ok": False, "error_type": "ValueError", "error": str(exc)}, ensure_ascii=False)\n'
+    'except Exception as exc:\n'
+    '    out = json.dumps({"ok": False, "error_type": "RuntimeError", "error": f"{type(exc).__name__}:{exc}"}, ensure_ascii=False)\n'
+    'with os.fdopen(ipc_fd, "w", encoding="utf-8") as ipc_out:\n'
+    '    ipc_out.write(out)\n'
+    '    ipc_out.flush()\n'
+)
 
 
 def _canonical_digest(obj: dict) -> str:
@@ -89,10 +124,28 @@ class GovernedModuleHost:
         *,
         tenant_identity: str = 'tenant-mod-1',
         principal_identity: str = 'principal-mod-1',
+        execution_isolation: Optional[str] = None,
+        subprocess_timeout_seconds: float = DEFAULT_SUBPROCESS_TIMEOUT_SECONDS,
     ) -> None:
         self.data_dir = Path(data_dir).resolve()
         self.data_dir.mkdir(parents=True, exist_ok=True)
         self.modules_root = Path(modules_root).resolve()
+        raw_mode = (
+            execution_isolation
+            if execution_isolation is not None
+            else (os.environ.get(MODULE_ISOLATION_ENV_VAR, '').strip() or 'in_process')
+        )
+        if raw_mode not in ALLOWED_EXECUTION_ISOLATION_MODES:
+            raise ValueError(f'module-invalid-execution-isolation:{raw_mode}')
+        if (
+            isinstance(subprocess_timeout_seconds, bool)
+            or not isinstance(subprocess_timeout_seconds, (int, float))
+            or not math.isfinite(float(subprocess_timeout_seconds))
+            or float(subprocess_timeout_seconds) <= 0
+        ):
+            raise ValueError('module-invalid-subprocess-timeout')
+        self._execution_isolation = raw_mode
+        self._subprocess_timeout_seconds = float(subprocess_timeout_seconds)
         self._lock = threading.RLock()
         self.trust = LocalHmacTrustRuntime()
 
@@ -455,7 +508,114 @@ class GovernedModuleHost:
                 'record_digest': rcpt.entity.reference.digest,
             }
 
-    def invoke_module(self, module_dir_name: str, payload: dict, *, now: int = 25) -> dict:
+    def _invoke_in_subprocess(self, ep_path: Path, mod_id: str, payload: dict) -> dict:
+        clean_env: Dict[str, str] = {
+            'PYTHONDONTWRITEBYTECODE': '1',
+            'LANG': os.environ.get('LANG', 'C.UTF-8'),
+            'LC_ALL': os.environ.get('LC_ALL', 'C.UTF-8'),
+        }
+        ws_root = os.environ.get('VERONICA_WORKSPACE_SEARCH_ROOT')
+        if ws_root is not None:
+            clean_env['VERONICA_WORKSPACE_SEARCH_ROOT'] = ws_root
+        try:
+            payload_json = json.dumps(payload, ensure_ascii=False)
+        except Exception as exc:
+            raise ValueError(f'module-payload-not-json-serializable:{mod_id}') from exc
+        proc = subprocess.Popen(
+            [sys.executable, '-I', '-B', '-c', _SUBPROCESS_BOOTSTRAP, str(ep_path), f'veronica_mod_{mod_id.replace("-", "_")}'],
+            stdin=subprocess.PIPE,
+            stdout=subprocess.PIPE,
+            stderr=subprocess.PIPE,
+            cwd=str(ep_path.parent),
+            env=clean_env,
+        )
+        stdout_chunks: list[bytes] = []
+        stdout_oversized = [False]
+        stderr_oversized = [False]
+
+        def _drain_stream(stream, sink: Optional[list], limit: int, flag: list) -> None:
+            total = 0
+            try:
+                while True:
+                    chunk = stream.read(16384)
+                    if not chunk:
+                        break
+                    total += len(chunk)
+                    if total > limit:
+                        flag[0] = True
+                        try:
+                            proc.kill()
+                        except OSError:
+                            pass
+                        break
+                    if sink is not None:
+                        sink.append(chunk)
+            finally:
+                try:
+                    stream.close()
+                except OSError:
+                    pass
+
+        assert proc.stdin is not None and proc.stdout is not None and proc.stderr is not None
+        t_out = threading.Thread(target=_drain_stream, args=(proc.stdout, stdout_chunks, MAX_SUBPROCESS_OUTPUT_BYTES, stdout_oversized), daemon=True)
+        t_err = threading.Thread(target=_drain_stream, args=(proc.stderr, None, MAX_SUBPROCESS_STDERR_BYTES, stderr_oversized), daemon=True)
+        t_out.start()
+        t_err.start()
+        try:
+            try:
+                proc.stdin.write(payload_json.encode('utf-8'))
+            except BrokenPipeError:
+                pass
+            finally:
+                try:
+                    proc.stdin.close()
+                except OSError:
+                    pass
+            try:
+                rc = proc.wait(timeout=self._subprocess_timeout_seconds)
+            except subprocess.TimeoutExpired as exc:
+                proc.kill()
+                proc.wait(timeout=2.0)
+                raise TimeoutError(f'module-subprocess-timeout:{mod_id}') from exc
+        finally:
+            t_out.join(timeout=2.0)
+            t_err.join(timeout=2.0)
+
+        if stdout_oversized[0] or stderr_oversized[0]:
+            raise RuntimeError(f'module-subprocess-output-too-large:{mod_id}')
+        raw_stdout = b''.join(stdout_chunks)
+        if rc != 0:
+            raise RuntimeError(f'module-subprocess-failed:{mod_id}:rc={rc}')
+        try:
+            envelope = json.loads(raw_stdout.decode('utf-8'))
+        except Exception as exc:
+            raise RuntimeError(f'module-subprocess-invalid-output:{mod_id}') from exc
+        if not isinstance(envelope, dict):
+            raise RuntimeError(f'module-subprocess-invalid-output:{mod_id}')
+        if envelope.get('ok') is True:
+            result = envelope.get('result')
+            if not isinstance(result, dict):
+                raise RuntimeError(f'module-subprocess-invalid-result:{mod_id}')
+            return result
+        err_type = envelope.get('error_type')
+        err_msg = str(envelope.get('error') or f'module-subprocess-error:{mod_id}')
+        if err_type == 'PermissionError':
+            raise PermissionError(err_msg)
+        if err_type == 'ValueError':
+            raise ValueError(err_msg)
+        raise RuntimeError(err_msg)
+
+    def invoke_module(
+        self,
+        module_dir_name: str,
+        payload: dict,
+        *,
+        now: int = 25,
+        execution_isolation: Optional[str] = None,
+    ) -> dict:
+        mode = self._execution_isolation if execution_isolation is None else execution_isolation
+        if mode not in ALLOWED_EXECUTION_ISOLATION_MODES:
+            raise ValueError(f'module-invalid-execution-isolation:{mode}')
         with self._lock, self.trust.frame_scope():
             manifest = self.load_manifest(module_dir_name)
             mod_id = str(manifest['module_id'])
@@ -487,16 +647,20 @@ class GovernedModuleHost:
             )
 
             ep_path = Path(manifest['_entrypoint_path'])
-            spec = importlib.util.spec_from_file_location(f'veronica_mod_{mod_id.replace("-", "_")}', str(ep_path))
-            if spec is None or spec.loader is None:
-                raise RuntimeError(f'module-loader-unavailable:{mod_id}')
-            mod = importlib.util.module_from_spec(spec)
-            spec.loader.exec_module(mod)
-            result = mod.handle(payload)
+            if mode == 'subprocess':
+                result = self._invoke_in_subprocess(ep_path, mod_id, payload)
+            else:
+                spec = importlib.util.spec_from_file_location(f'veronica_mod_{mod_id.replace("-", "_")}', str(ep_path))
+                if spec is None or spec.loader is None:
+                    raise RuntimeError(f'module-loader-unavailable:{mod_id}')
+                mod = importlib.util.module_from_spec(spec)
+                spec.loader.exec_module(mod)
+                result = mod.handle(payload)
             return {
                 'module_id': mod_id,
                 'admission_record_digest': current.reference.digest,
                 'state': current.state,
+                'execution_isolation': mode,
                 'result': result,
                 'response_digest': _canonical_digest(result),
             }

@@ -768,6 +768,54 @@ class TestGoSecondLanguageKernelWitness(unittest.TestCase):
             self.assertNotEqual(pr_dup_res.returncode, 0)
             self.assertIn('witness-duplicate-json-key', pr_dup_res.stderr)
 
+    def test_p2_09_python_and_go_canonical_json_conformance_parity(self) -> None:
+        """Verify Python canonical JSON digest matches Go Witness across edge-case Unicode, control chars, and numbers."""
+        conformance_payloads = [
+            {
+                'ctrl': '\x00\x01\x07\b\t\n\x0b\f\r\x1f',
+                'q': '"quoted"\\slash',
+            },
+            {
+                'β': 'emoji 🚀',
+                'a': '<tag>&value</tag>',
+                'Z': 'upper-before-lower',
+                '中文键': '\u2028line\u2029sep',
+            },
+            {
+                'neg': -9007199254740993,
+                'zero': 0,
+                'big': 18446744073709551615,
+                'nested': {'b': [None, False, True], 'a': {}},
+            },
+        ]
+        expected_canonical = [
+            r'{"ctrl":"\u0000\u0001\u0007\b\t\n\u000b\f\r\u001f","q":"\"quoted\"\\slash"}',
+            '{"Z":"upper-before-lower","a":"<tag>&value</tag>","β":"emoji 🚀","中文键":"\u2028line\u2029sep"}',
+            '{"big":18446744073709551615,"neg":-9007199254740993,"nested":{"a":{},"b":[null,false,true]},"zero":0}',
+        ]
+        for obj, expected in zip(conformance_payloads, expected_canonical):
+            got = json.dumps(obj, sort_keys=True, separators=(',', ':'), ensure_ascii=False, allow_nan=False)
+            self.assertEqual(got, expected)
+
+        # Also verify Python refuses NaN/Infinity with allow_nan=False matching Go strict decoding.
+        for bad_float in (float('nan'), float('inf'), float('-inf')):
+            with self.assertRaises(ValueError):
+                json.dumps({'x': bad_float}, sort_keys=True, separators=(',', ':'), ensure_ascii=False, allow_nan=False)
+
+        # Also execute Go's TestCanonicalJSONConformanceVectors directly to confirm live parity.
+        go_cmd = _resolve_go_command()
+        if not go_cmd:
+            self.skipTest('go toolchain not installed')
+        proc = subprocess.run(
+            [*go_cmd, 'test', '-count=1', '-run', 'TestCanonicalJSONConformanceVectors', './...'],
+            cwd=str(WITNESS_GO_DIR),
+            capture_output=True,
+            text=True,
+            timeout=60,
+            check=False,
+        )
+        self.assertEqual(proc.returncode, 0, msg=proc.stderr + proc.stdout)
+
 
 if __name__ == '__main__':
     unittest.main()

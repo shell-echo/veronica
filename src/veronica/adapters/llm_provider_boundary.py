@@ -453,7 +453,7 @@ class DeterministicStubLlmAdapter:
                 name=request.tools[0].name,
                 arguments_json=json.dumps({'message': request.messages[-1].content.strip()}, sort_keys=True),
             )
-            completion_tokens = 4
+            completion_tokens = max(1, min(4, request.max_tokens))
             return _build_normalized_response(
                 content='',
                 finish_reason='tool_calls',
@@ -469,7 +469,11 @@ class DeterministicStubLlmAdapter:
             reply = f'[{self._provider_id}:{request.model}] tool_result={request.messages[-1].content.strip()}'
         else:
             reply = f'[{self._provider_id}:{request.model}] {last_user.strip()}'
-        completion_tokens = max(1, len(reply.split()))
+        reply_words = reply.split()
+        if len(reply_words) > request.max_tokens:
+            reply = ' '.join(reply_words[:request.max_tokens])
+            reply_words = reply.split()
+        completion_tokens = max(1, len(reply_words))
         return _build_normalized_response(
             content=reply,
             finish_reason='stop',

@@ -66,11 +66,18 @@ def _open_owner_db(path: Path) -> sqlite3.Connection:
     if path.is_symlink():
         raise ValueError(f'agent-store-symlink-rejected:{path.name}')
     conn = sqlite3.connect(str(path), isolation_level=None, check_same_thread=False)
+    conn.execute('PRAGMA busy_timeout = 30000')
     conn.execute('PRAGMA journal_mode = WAL')
     conn.execute('PRAGMA synchronous = FULL')
     conn.execute('PRAGMA foreign_keys = ON')
     conn.execute('PRAGMA secure_delete = ON')
     return conn
+
+
+def _assert_wal_checkpoint_complete(conn: sqlite3.Connection, label: str) -> None:
+    row = conn.execute('PRAGMA wal_checkpoint(TRUNCATE)').fetchone()
+    if row is None or len(row) != 3 or int(row[0]) != 0 or int(row[2]) < int(row[1]):
+        raise RuntimeError(f'agent-store-wal-checkpoint-incomplete:{label}')
 
 
 @runtime_checkable
@@ -159,6 +166,31 @@ class AgentStorePort(Protocol):
         ...
 
     def close(self) -> None:
+        ...
+
+
+@runtime_checkable
+class AgentTurnRecoveryPort(Protocol):
+    """Optional crash-recovery extension protocol for durable pending turns & deterministic reconciliation."""
+
+    def record_pending_turn(
+        self,
+        *,
+        turn_id: str,
+        grant_id: str,
+        tenant_id: str,
+        work_order_id: str,
+        request_digest: str,
+    ) -> None:
+        ...
+
+    def list_pending_turns(self) -> List[dict]:
+        ...
+
+    def get_usage_entry(self, turn_id: str) -> Optional[dict]:
+        ...
+
+    def used_tokens_for_grant_up_to_turn(self, grant_id: str, turn_id: str) -> int:
         ...
 
 
@@ -438,12 +470,105 @@ class SqliteAgentStoreBundle:
         ).fetchone()
         return int(row[0]) if row is not None else 0
 
+    def used_tokens_for_grant_up_to_turn(self, grant_id: str, turn_id: str) -> int:
+        seq_row = self._usage_db.execute(
+            'SELECT seq FROM llm_usage_ledger WHERE grant_id = ? AND turn_id = ?',
+            (grant_id, turn_id),
+        ).fetchone()
+        if seq_row is None:
+            return self.used_tokens_for_grant(grant_id)
+        row = self._usage_db.execute(
+            'SELECT COALESCE(SUM(total_tokens), 0) FROM llm_usage_ledger WHERE grant_id = ? AND seq <= ?',
+            (grant_id, int(seq_row[0])),
+        ).fetchone()
+        return int(row[0]) if row is not None else 0
+
     def next_turn_seq(self) -> int:
         t_row = self._turn_db.execute('SELECT COALESCE(MAX(seq), 0) FROM agent_turn_log').fetchone()
         u_row = self._usage_db.execute('SELECT COALESCE(MAX(seq), 0) FROM llm_usage_ledger').fetchone()
         t_seq = int(t_row[0]) if t_row is not None else 0
         u_seq = int(u_row[0]) if u_row is not None else 0
         return max(t_seq, u_seq) + 1
+
+    def record_pending_turn(
+        self,
+        *,
+        turn_id: str,
+        grant_id: str,
+        tenant_id: str,
+        work_order_id: str,
+        request_digest: str,
+    ) -> None:
+        self._turn_db.execute('BEGIN IMMEDIATE')
+        try:
+            existing = self._turn_db.execute(
+                'SELECT status, request_digest FROM agent_turn_log WHERE turn_id = ?',
+                (turn_id,),
+            ).fetchone()
+            if existing is not None:
+                if existing[0] == 'pending' and existing[1] == request_digest:
+                    self._turn_db.execute('COMMIT')
+                    return
+                raise ValueError(f'agent-turn-already-exists:{turn_id}')
+            self._turn_db.execute(
+                """
+                INSERT INTO agent_turn_log (
+                    turn_id, grant_id, tenant_id, work_order_id, status,
+                    request_digest, response_digest, usage_entry_digest, error_code, receipt_digest
+                ) VALUES (?, ?, ?, ?, 'pending', ?, '', '', '', '')
+                """,
+                (turn_id, grant_id, tenant_id, work_order_id, request_digest),
+            )
+            self._turn_db.execute('COMMIT')
+        except BaseException:
+            self._turn_db.execute('ROLLBACK')
+            raise
+
+    def list_pending_turns(self) -> List[dict]:
+        rows = self._turn_db.execute(
+            """
+            SELECT turn_id, grant_id, tenant_id, work_order_id, request_digest
+            FROM agent_turn_log
+            WHERE status = 'pending'
+            ORDER BY seq ASC
+            """
+        ).fetchall()
+        return [
+            {
+                'turn_id': r[0],
+                'grant_id': r[1],
+                'tenant_id': r[2],
+                'work_order_id': r[3],
+                'request_digest': r[4],
+            }
+            for r in rows
+        ]
+
+    def get_usage_entry(self, turn_id: str) -> Optional[dict]:
+        row = self._usage_db.execute(
+            """
+            SELECT turn_id, grant_id, tenant_id, work_order_id, provider_id, model,
+                   prompt_tokens, completion_tokens, total_tokens, response_digest, entry_digest
+            FROM llm_usage_ledger
+            WHERE turn_id = ?
+            """,
+            (turn_id,),
+        ).fetchone()
+        if row is None:
+            return None
+        return {
+            'turn_id': row[0],
+            'grant_id': row[1],
+            'tenant_id': row[2],
+            'work_order_id': row[3],
+            'provider_id': row[4],
+            'model': row[5],
+            'prompt_tokens': int(row[6]),
+            'completion_tokens': int(row[7]),
+            'total_tokens': int(row[8]),
+            'response_digest': row[9],
+            'entry_digest': row[10],
+        }
 
     def record_failed_turn(
         self,
@@ -458,6 +583,30 @@ class SqliteAgentStoreBundle:
     ) -> None:
         self._turn_db.execute('BEGIN IMMEDIATE')
         try:
+            existing = self._turn_db.execute(
+                'SELECT status, receipt_digest FROM agent_turn_log WHERE turn_id = ?',
+                (turn_id,),
+            ).fetchone()
+            if existing is not None:
+                if existing[0] == 'failed' and existing[1] == receipt_digest:
+                    self._turn_db.execute('COMMIT')
+                    return
+                if existing[0] == 'pending':
+                    self._turn_db.execute(
+                        """
+                        UPDATE agent_turn_log
+                        SET status = 'failed',
+                            response_digest = '',
+                            usage_entry_digest = '',
+                            error_code = ?,
+                            receipt_digest = ?
+                        WHERE turn_id = ? AND status = 'pending'
+                        """,
+                        (error_code, receipt_digest, turn_id),
+                    )
+                    self._turn_db.execute('COMMIT')
+                    return
+                raise ValueError(f'agent-turn-already-finalized:{turn_id}')
             self._turn_db.execute(
                 """
                 INSERT INTO agent_turn_log (
@@ -489,6 +638,15 @@ class SqliteAgentStoreBundle:
     ) -> None:
         self._usage_db.execute('BEGIN IMMEDIATE')
         try:
+            existing = self._usage_db.execute(
+                'SELECT entry_digest FROM llm_usage_ledger WHERE turn_id = ?',
+                (turn_id,),
+            ).fetchone()
+            if existing is not None:
+                if existing[0] == entry_digest:
+                    self._usage_db.execute('COMMIT')
+                    return
+                raise ValueError(f'agent-usage-turn-id-conflict:{turn_id}')
             self._usage_db.execute(
                 """
                 INSERT INTO llm_usage_ledger (
@@ -529,6 +687,30 @@ class SqliteAgentStoreBundle:
     ) -> None:
         self._turn_db.execute('BEGIN IMMEDIATE')
         try:
+            existing = self._turn_db.execute(
+                'SELECT status, receipt_digest FROM agent_turn_log WHERE turn_id = ?',
+                (turn_id,),
+            ).fetchone()
+            if existing is not None:
+                if existing[0] == 'completed' and existing[1] == receipt_digest:
+                    self._turn_db.execute('COMMIT')
+                    return
+                if existing[0] == 'pending':
+                    self._turn_db.execute(
+                        """
+                        UPDATE agent_turn_log
+                        SET status = 'completed',
+                            response_digest = ?,
+                            usage_entry_digest = ?,
+                            error_code = '',
+                            receipt_digest = ?
+                        WHERE turn_id = ? AND status = 'pending'
+                        """,
+                        (response_digest, usage_entry_digest, receipt_digest, turn_id),
+                    )
+                    self._turn_db.execute('COMMIT')
+                    return
+                raise ValueError(f'agent-turn-already-finalized:{turn_id}')
             self._turn_db.execute(
                 """
                 INSERT INTO agent_turn_log (
@@ -553,8 +735,12 @@ class SqliteAgentStoreBundle:
             raise
 
     def export_store_audit_stats(self) -> dict:
-        for conn in (self._grant_db, self._usage_db, self._turn_db):
-            conn.execute('PRAGMA wal_checkpoint(TRUNCATE)')
+        for conn, name in (
+            (self._grant_db, AGENT_STORE_FILENAMES[0]),
+            (self._usage_db, AGENT_STORE_FILENAMES[1]),
+            (self._turn_db, AGENT_STORE_FILENAMES[2]),
+        ):
+            _assert_wal_checkpoint_complete(conn, name)
 
         store_sha256s = {
             AGENT_STORE_FILENAMES[0]: _file_sha256(self._grant_path),
@@ -644,7 +830,7 @@ class SqliteAgentStoreBundle:
             'SELECT COUNT(*) FROM agent_session_messages WHERE session_id = ?',
             (session_id,),
         ).fetchone()
-        return {
+        res = {
             'session_id': row[0],
             'tenant_id': row[1],
             'principal_id': row[2],
@@ -657,6 +843,9 @@ class SqliteAgentStoreBundle:
             'deleted_reason': row[8],
             'tombstone_digest': row[9],
         }
+        if row[4] == 'deleted':
+            res['erasure_guarantee'] = 'sqlite-secure-delete-and-wal-checkpoint'
+        return res
 
     def list_sessions(self, *, principal_id: Optional[str] = None) -> List[dict]:
         if principal_id is not None:
@@ -803,6 +992,7 @@ class SqliteAgentStoreBundle:
                     'deleted_by_principal_id': row[5],
                     'deleted_reason': row[6],
                     'tombstone_digest': row[7],
+                    'erasure_guarantee': 'sqlite-secure-delete-and-wal-checkpoint',
                 }
             cnt_row = self._session_db.execute(
                 'SELECT COUNT(*) FROM agent_session_messages WHERE session_id = ?',
@@ -836,7 +1026,7 @@ class SqliteAgentStoreBundle:
         except BaseException:
             self._session_db.execute('ROLLBACK')
             raise
-        self._session_db.execute('PRAGMA wal_checkpoint(TRUNCATE)')
+        _assert_wal_checkpoint_complete(self._session_db, AGENT_SESSION_STORE_FILENAME)
         return {
             'session_id': session_id,
             'tenant_id': row[0],
@@ -848,6 +1038,7 @@ class SqliteAgentStoreBundle:
             'deleted_by_principal_id': caller_principal_id,
             'deleted_reason': reason,
             'tombstone_digest': tombstone,
+            'erasure_guarantee': 'sqlite-secure-delete-and-wal-checkpoint',
         }
 
     def close(self) -> None:

@@ -416,7 +416,7 @@ class GovernedModuleHostTest(unittest.TestCase):
                     rt.admit_module('tenant-717', 'p-717', 'tenant-717', 'json_policy_eval_module')
                     rt.issue_agent_grant(
                         'tenant-717', 'p-717', 'tenant-717',
-                        {'grant_id': 'g-717', 'allowed_models': ['gpt-4o-mini'], 'budget_token_limit': 100, 'max_tokens_per_call': 40},
+                        {'grant_id': 'g-717', 'allowed_models': ['gpt-4o-mini'], 'budget_token_limit': 800, 'max_tokens_per_call': 40},
                     )
                     rt.create_agent_session('tenant-717', 'p-717', 'tenant-717', {'session_id': 's-717', 'grant_id': 'g-717'})
                     res = rt.execute_agent_session_turn(
@@ -439,6 +439,41 @@ class GovernedModuleHostTest(unittest.TestCase):
                     self.assertEqual(res['message_count'], 5)  # user + assistant(2 tcs) + tool1 + tool2 + final assistant
                 finally:
                     rt.close()
+
+    def test_p1_04_subprocess_module_isolation_and_error_propagation(self) -> None:
+        """Regression for P1-04: optional subprocess isolation runs modules in clean child process and propagates errors."""
+        modules_root = REPO_ROOT / 'modules'
+        with TemporaryDirectory() as td:
+            root = Path(td)
+            with self.assertRaisesRegex(ValueError, 'module-invalid-execution-isolation'):
+                GovernedModuleHost(root / 'bad', modules_root, execution_isolation='invalid-mode')
+            for bad_timeout in (0, -1.0, float('inf'), float('nan'), True):
+                with self.assertRaisesRegex(ValueError, 'module-invalid-subprocess-timeout'):
+                    GovernedModuleHost(root / 'bad_t', modules_root, execution_isolation='subprocess', subprocess_timeout_seconds=bad_timeout)  # type: ignore[arg-type]
+
+            host = GovernedModuleHost(root / 'iso', modules_root, execution_isolation='subprocess')
+            try:
+                host.admit_and_activate('echo_governed_module', now=20)
+                host.admit_and_activate('json_policy_eval_module', now=21)
+                inv = host.invoke_module('echo_governed_module', {'message': 'isolated-hello'}, now=22)
+                self.assertEqual(inv['execution_isolation'], 'subprocess')
+                self.assertEqual(inv['result']['echo'], 'isolated-hello')
+
+                # Compare response_digest parity between in_process and subprocess execution modes.
+                inv_inproc = host.invoke_module(
+                    'echo_governed_module',
+                    {'message': 'isolated-hello'},
+                    now=23,
+                    execution_isolation='in_process',
+                )
+                self.assertEqual(inv_inproc['execution_isolation'], 'in_process')
+                self.assertEqual(inv['response_digest'], inv_inproc['response_digest'])
+
+                # Validation error inside subprocess propagates cleanly as ValueError.
+                with self.assertRaises(ValueError):
+                    host.invoke_module('json_policy_eval_module', {'action': 'invalid-op'}, now=24)
+            finally:
+                host.close()
 
 
 if __name__ == '__main__':

@@ -12,18 +12,23 @@ CONTRACT_SOURCE_INPUTS = REPO_ROOT / 'spec' / 'contract' / 'source_inputs'
 
 
 def _ensure_contract_source_inputs_on_path() -> None:
+    if os.environ.get('VERONICA_DISABLE_CONTRACT_PATH_BOOTSTRAP', '').strip().lower() in ('1', 'true', 'yes'):
+        return
     candidates = []
     env_root = os.environ.get('VERONICA_CONTRACT_ROOT', '').strip()
     if env_root:
         p_env = Path(env_root).expanduser()
-        candidates.append(p_env / 'source_inputs' if (p_env / 'source_inputs').is_dir() else p_env)
-    candidates.append(CONTRACT_SOURCE_INPUTS)
-    candidates.append(Path.cwd() / 'spec' / 'contract' / 'source_inputs')
-    for candidate in candidates:
+        candidates.append((p_env / 'source_inputs' if (p_env / 'source_inputs').is_dir() else p_env, True))
+    candidates.append((CONTRACT_SOURCE_INPUTS, False))
+    candidates.append((Path.cwd() / 'spec' / 'contract' / 'source_inputs', False))
+    for candidate, prepend in candidates:
         if candidate.is_dir() and (candidate / 'shared_store_r36').is_dir():
             resolved = str(candidate.resolve())
             if resolved not in sys.path:
-                sys.path.insert(0, resolved)
+                if prepend:
+                    sys.path.insert(0, resolved)
+                else:
+                    sys.path.append(resolved)
             return
 
 

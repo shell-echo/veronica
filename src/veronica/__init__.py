@@ -2,14 +2,32 @@
 
 from __future__ import annotations
 
+import os
 from pathlib import Path
 import sys
 
 
 REPO_ROOT = Path(__file__).resolve().parents[2]
 CONTRACT_SOURCE_INPUTS = REPO_ROOT / 'spec' / 'contract' / 'source_inputs'
-if CONTRACT_SOURCE_INPUTS.is_dir() and str(CONTRACT_SOURCE_INPUTS) not in sys.path:
-    sys.path.insert(0, str(CONTRACT_SOURCE_INPUTS))
+
+
+def _ensure_contract_source_inputs_on_path() -> None:
+    candidates = []
+    env_root = os.environ.get('VERONICA_CONTRACT_ROOT', '').strip()
+    if env_root:
+        p_env = Path(env_root).expanduser()
+        candidates.append(p_env / 'source_inputs' if (p_env / 'source_inputs').is_dir() else p_env)
+    candidates.append(CONTRACT_SOURCE_INPUTS)
+    candidates.append(Path.cwd() / 'spec' / 'contract' / 'source_inputs')
+    for candidate in candidates:
+        if candidate.is_dir() and (candidate / 'shared_store_r36').is_dir():
+            resolved = str(candidate.resolve())
+            if resolved not in sys.path:
+                sys.path.insert(0, resolved)
+            return
+
+
+_ensure_contract_source_inputs_on_path()
 
 FORMAL_CONTRACT_GATE_PASSED = False
 APPLICATION_DEPENDENCY_LOCK_PASSED = False

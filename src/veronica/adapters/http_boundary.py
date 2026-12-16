@@ -22,10 +22,13 @@ from veronica.adapters.ed25519_boundary import (
     Ed25519SignatureAdapter,
     load_ed25519_public_keys_file,
 )
+from veronica.adapters.postgres_store_boundary import PostgresNonceStore
 from veronica.adapters.rbac_boundary import load_rbac_policy_file
 from veronica.adapters.llm_provider_boundary import LlmProviderError
 from veronica.adapters.signature_boundary import (
     HmacSignatureAdapter,
+    InMemoryNonceStore,
+    NonceStorePort,
     SignatureVerificationError,
     SignatureVerifierPort,
 )
@@ -35,7 +38,9 @@ from veronica.multi_process_topology import (
     InterserviceAuthVerifier,
 )
 from veronica.tenant_runtime import (
+    AGENT_POSTGRES_DSN_ENV_VAR,
     MAX_BODY_BYTES,
+    POSTGRES_DSN_ENV_VAR,
     PROMETHEUS_CONTENT_TYPE,
     MultiTenantPlatformRuntime,
     WorkOrderMetadataCorruptedError,
@@ -673,10 +678,20 @@ class MultiTenantAsgiAdapter:
                 if ev_type == 'lifespan.startup':
                     await send({'type': 'lifespan.startup.complete'})
                 elif ev_type == 'lifespan.shutdown':
+                    shutdown_err: Optional[Exception] = None
                     try:
                         await asyncio.to_thread(self._runtime.close)
                     except Exception as exc:
-                        await send({'type': 'lifespan.shutdown.failed', 'message': str(exc)})
+                        shutdown_err = exc
+                    finally:
+                        if self._signature_verifier is not None and hasattr(self._signature_verifier, 'close'):
+                            try:
+                                await asyncio.to_thread(self._signature_verifier.close)
+                            except Exception as exc:
+                                if shutdown_err is None:
+                                    shutdown_err = exc
+                    if shutdown_err is not None:
+                        await send({'type': 'lifespan.shutdown.failed', 'message': str(shutdown_err)})
                         return
                     await send({'type': 'lifespan.shutdown.complete'})
                     return
@@ -731,16 +746,29 @@ def serve_multitenant_asgi(
     except ImportError as exc:
         raise RuntimeError('asgi-uvicorn-dependency-missing') from exc
 
+    pg_dsn = (
+        os.environ.get(AGENT_POSTGRES_DSN_ENV_VAR, '').strip()
+        or os.environ.get(POSTGRES_DSN_ENV_VAR, '').strip()
+    )
+    nonce_store: Optional[NonceStorePort] = PostgresNonceStore(pg_dsn) if pg_dsn else None
+
     verifier: Optional[SignatureVerifierPort] = None
     if ed25519_pubkeys_file is not None:
         pubkeys = load_ed25519_public_keys_file(ed25519_pubkeys_file)
-        verifier = Ed25519SignatureAdapter(pubkeys)
+        verifier = Ed25519SignatureAdapter(pubkeys, nonce_store=nonce_store)
     elif require_hmac:
         secret = os.environ.get(SECRET_ENV_VAR, '')
         if not secret:
+            if nonce_store is not None:
+                nonce_store.close()
             raise ValueError(f'asgi-hmac-secret-env-missing:{SECRET_ENV_VAR}')
         prev_secret = os.environ.get(PREVIOUS_SECRET_ENV_VAR) or None
-        verifier = HmacSignatureAdapter(InterserviceAuthVerifier(secret, previous_secret=prev_secret))
+        hmac_nonce_store = nonce_store if nonce_store is not None else InMemoryNonceStore(max_entries=100_000)
+        verifier = HmacSignatureAdapter(
+            InterserviceAuthVerifier(secret, previous_secret=prev_secret, nonce_store=hmac_nonce_store)
+        )
+    elif nonce_store is not None:
+        nonce_store.close()
 
     rbac_policy = load_rbac_policy_file(rbac_policy_file) if rbac_policy_file is not None else None
     runtime = MultiTenantPlatformRuntime(data_dir, modules_root=modules_root, rbac_policy=rbac_policy)
@@ -759,4 +787,7 @@ def serve_multitenant_asgi(
     finally:
         signal.signal(signal.SIGTERM, prev_term)
         signal.signal(signal.SIGINT, prev_int)
+        runtime.close()
+        if verifier is not None and hasattr(verifier, 'close'):
+            verifier.close()
         runtime.close()

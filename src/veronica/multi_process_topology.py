@@ -122,7 +122,14 @@ def sign_interservice_headers(
 class InterserviceAuthVerifier:
     """Fail-closed HMAC-SHA256 + timestamp-window + nonce replay verifier with dual-secret rotation."""
 
-    def __init__(self, secret: str, *, previous_secret: Optional[str] = None) -> None:
+    def __init__(
+        self,
+        secret: str,
+        *,
+        previous_secret: Optional[str] = None,
+        nonce_store=None,
+        evict_on_full: bool = False,
+    ) -> None:
         primary = _validate_secret(secret)
         keys = [primary]
         if previous_secret is not None and previous_secret != '':
@@ -133,8 +140,14 @@ class InterserviceAuthVerifier:
             if prev != primary:
                 keys.append(prev)
         self._keys = tuple(keys)
+        self._nonce_store = nonce_store
+        self._evict_on_full = bool(evict_on_full)
         self._lock = threading.Lock()
         self._seen_nonces: Dict[str, int] = {}
+
+    def close(self) -> None:
+        if self._nonce_store is not None:
+            self._nonce_store.close()
 
     def verify(
         self,
@@ -176,6 +189,14 @@ class InterserviceAuthVerifier:
                 matched = True
         if not matched:
             raise PermissionError('auth-signature-invalid')
+        if self._nonce_store is not None:
+            try:
+                accepted = self._nonce_store.check_and_record(nonce, ts, ttl_seconds=MAX_CLOCK_SKEW_SECONDS * 2)
+            except Exception as exc:
+                raise PermissionError('auth-nonce-store-unavailable') from exc
+            if not accepted:
+                raise PermissionError('auth-nonce-replayed')
+            return
         with self._lock:
             cutoff = now - (MAX_CLOCK_SKEW_SECONDS * 2)
             expired = [k for k, v in self._seen_nonces.items() if v < cutoff]
@@ -184,7 +205,10 @@ class InterserviceAuthVerifier:
             if nonce in self._seen_nonces:
                 raise PermissionError('auth-nonce-replayed')
             if len(self._seen_nonces) >= MAX_NONCE_CACHE:
-                raise PermissionError('auth-nonce-cache-full')
+                if self._evict_on_full:
+                    del self._seen_nonces[next(iter(self._seen_nonces))]
+                else:
+                    raise PermissionError('auth-nonce-cache-full')
             self._seen_nonces[nonce] = ts
 
 

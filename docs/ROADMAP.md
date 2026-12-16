@@ -8,18 +8,14 @@
 2. **零依赖核心运行时**：实现纯 Python 标准库多租户运行时、工作单调度、RBAC 分级授权、SQLite 持久化及单进程/5 进程/5 容器拓扑。
 3. **ASGI、Ed25519 与 PostgreSQL 适配**：在独立适配器边界内接入 Uvicorn ASGI、多密钥零停机 Ed25519 请求验签及 PostgreSQL Agent 持久化后端。
 4. **受治理 Agent 产品闭环**：交付模型授权与令牌预算硬熔断、多轮会话与数据擦除墓碑、零 CDN `/ui` 工作台、OpenAI 兼容代理以及 MCP HTTP/`stdio` 受治理工具宿主。
-5. **跨语言离线审计与云原生验证**：完成零依赖 Go Witness 13 项离线防篡改校验器、非 root 只读 Kubernetes 清单，并在真实云端 K8s 集群完成密钥轮换、故障转移、数据库中断与备份恢复全流程实测。
+5. **跨语言离线审计与云原生多副本验证**：完成零依赖 Go Witness 13 项离线防篡改校验器、非 root 只读 Kubernetes 清单、基于共享 PostgreSQL 的多副本统一状态同步（工作单/受治理模块/Agent/分布式 UNLOGGED 防重放 Nonce）以及 Prompt 令牌预算前置熔断，并在真实云端 K8s 集群完成密钥轮换、故障转移、数据库中断与备份恢复全流程实测。
 
 ## 下一阶段工程重点
 
-为支撑更高并发与多副本无状态弹性伸缩，下一阶段重点推进以下方向：
-
 | 优先级 | 方向 | 目标 |
 |---|---|---|
-| 高 | 多副本统一持久化 | 将工作单与受治理模块生命周期状态纳入共享 PostgreSQL 后端，消除 Kubernetes 多副本本地卷状态分裂 |
-| 高 | 分布式防重放存储 | 为多副本网关提供可选的共享 Nonce 存储（Redis 或 PostgreSQL Unlogged 表），实现跨实例严格防重放 |
-| 中 | 预算预检与限流强化 | 在 Agent 调用前同步计入 Prompt Token 估算并在网关层支持滑动窗口限流与动态配额保护 |
-| 中 | 独立分发包与 CI 扩展 | 完善 Python wheel 打包自包含分发（免配置 `PYTHONPATH`），在 CI 中增加 PostgreSQL 与 ASGI 真实联调测试 |
+| 中 | 可选 Redis 防重放与限流适配器 | 在现有 `NonceStorePort`（内存 / SQLite WAL / PostgreSQL UNLOGGED）基础上，为超高 QPS 网关提供可选 Redis 适配器 |
+| 中 | 独立分发包与版本演进 | 在下一契约基线周期中打包独立发布 wheel（当前仓库运行已支持自动路径发现与 `VERONICA_CONTRACT_ROOT` 覆盖） |
 | 中 | 扩展协议与生态模块 | 按需扩展更多受治理沙箱模块（知识检索、只读代码分析等）与更丰富的外部协议适配 |
 
 ## 演进原则

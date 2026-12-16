@@ -1089,3 +1089,550 @@ class PostgresAgentStoreBundle:
     def close(self) -> None:
         self._closed = True
         self._drop_connection()
+
+
+_PLATFORM_SCHEMA_INIT_LOCK_KEYS = _advisory_lock_keys('veronica:pg:platform_state_schema:v1')
+_NONCE_SCHEMA_INIT_LOCK_KEYS = _advisory_lock_keys('veronica:pg:replay_nonce_schema:v1')
+
+
+class _BaseAsyncpgRunner:
+    """Shared lazy-import `asyncpg` dedicated-loop connection helper with auto-reconnect."""
+
+    def __init__(self, dsn: str, thread_name: str, *, connect_timeout: float = 10.0) -> None:
+        self._dsn = _validate_postgres_dsn(dsn)
+        if isinstance(connect_timeout, bool) or not isinstance(connect_timeout, (int, float)) or not math.isfinite(float(connect_timeout)) or float(connect_timeout) <= 0:
+            raise ValueError('postgres-invalid-timeout')
+        self._timeout = float(connect_timeout)
+        self._redacted = _redact_dsn(self._dsn)
+        self._thread_name = thread_name
+        self._loop: Optional[asyncio.AbstractEventLoop] = None
+        self._thread: Optional[threading.Thread] = None
+        self._conn: Any = None
+        self._init_lock = threading.RLock()
+        self._op_guard = threading.RLock()
+        self._closed = False
+
+    def _run(self, coro: Any, *, timeout: Optional[float] = None) -> Any:
+        assert self._loop is not None
+        wait_s = (self._timeout * 2) if timeout is None else float(timeout)
+        fut = asyncio.run_coroutine_threadsafe(coro, self._loop)
+        try:
+            return fut.result(timeout=wait_s)
+        except BaseException:
+            fut.cancel()
+            raise
+
+    def _drop_connection(self) -> None:
+        with self._init_lock:
+            conn = self._conn
+            loop = self._loop
+            thread = self._thread
+            self._conn = None
+            self._loop = None
+            self._thread = None
+            if conn is not None and loop is not None:
+                try:
+                    fut = asyncio.run_coroutine_threadsafe(conn.close(), loop)
+                    fut.result(timeout=min(self._timeout, 2.0))
+                except Exception:
+                    term_fn = getattr(conn, 'terminate', None)
+                    if callable(term_fn):
+                        async def _do_terminate() -> None:
+                            term_fn()
+
+                        try:
+                            fut_t = asyncio.run_coroutine_threadsafe(_do_terminate(), loop)
+                            fut_t.result(timeout=1.0)
+                        except Exception:
+                            pass
+            if loop is not None:
+                try:
+                    loop.call_soon_threadsafe(loop.stop)
+                except Exception:
+                    pass
+            if thread is not None and thread is not threading.current_thread():
+                thread.join(timeout=3.0)
+            if loop is not None:
+                try:
+                    loop.close()
+                except Exception:
+                    pass
+
+    async def _init_schemas(self) -> None:
+        raise NotImplementedError
+
+    def _has_active_locks(self) -> bool:
+        return False
+
+    def _ensure_connected(self) -> Any:
+        if self._closed:
+            raise RuntimeError('postgres-store-closed')
+        with self._init_lock:
+            if self._closed:
+                raise RuntimeError('postgres-store-closed')
+            if self._conn is not None:
+                if not _is_conn_closed(self._conn):
+                    return self._conn
+                if self._has_active_locks():
+                    raise ConnectionError('postgres-advisory-lock-connection-lost')
+                self._drop_connection()
+            elif self._has_active_locks():
+                raise ConnectionError('postgres-advisory-lock-connection-lost')
+            try:
+                import asyncpg
+            except ImportError as exc:
+                raise RuntimeError('postgres-asyncpg-dependency-missing') from exc
+
+            loop = asyncio.new_event_loop()
+            started = threading.Event()
+
+            def _run_loop() -> None:
+                asyncio.set_event_loop(loop)
+                started.set()
+                loop.run_forever()
+
+            t = threading.Thread(target=_run_loop, name=self._thread_name, daemon=True)
+            t.start()
+            started.wait(timeout=5.0)
+            self._loop = loop
+            self._thread = t
+            try:
+                self._conn = self._run(asyncpg.connect(dsn=self._dsn, timeout=self._timeout))
+                self._run(self._init_schemas())
+                return self._conn
+            except BaseException:
+                self._drop_connection()
+                raise
+
+    def _run_db_op(self, op_factory: Callable[[Any], Any], *, allow_retry: bool = False) -> Any:
+        with self._op_guard:
+            max_attempts = 2 if (allow_retry and not self._has_active_locks()) else 1
+            for attempt in range(max_attempts):
+                conn = self._ensure_connected()
+                try:
+                    return self._run(op_factory(conn))
+                except BaseException as exc:
+                    stale = _is_stale_connection_error(exc, conn)
+                    if stale and not self._has_active_locks():
+                        self._drop_connection()
+                        if attempt + 1 < max_attempts and not self._closed:
+                            continue
+                    raise
+
+    def close(self) -> None:
+        self._closed = True
+        self._drop_connection()
+
+
+class PostgresPlatformStateStore(_BaseAsyncpgRunner):
+    """Shared PostgreSQL implementation of `PlatformStateStorePort` for multi-replica WorkOrders & Modules."""
+
+    def __init__(self, dsn: str, *, connect_timeout: float = 10.0) -> None:
+        super().__init__(dsn, 'veronica-pg-platform', connect_timeout=connect_timeout)
+        self._held_locks: dict = {}
+
+    def __repr__(self) -> str:
+        return f"PostgresPlatformStateStore(dsn={self._redacted!r})"
+
+    def _has_active_locks(self) -> bool:
+        return bool(self._held_locks)
+
+    async def _init_schemas(self) -> None:
+        async with self._conn.transaction():
+            await self._conn.execute(
+                'SELECT pg_advisory_xact_lock($1, $2)',
+                _PLATFORM_SCHEMA_INIT_LOCK_KEYS[0],
+                _PLATFORM_SCHEMA_INIT_LOCK_KEYS[1],
+            )
+            await self._conn.execute(
+                """
+                CREATE TABLE IF NOT EXISTS veronica_workorder_state (
+                    tenant_id TEXT NOT NULL,
+                    work_order_id TEXT NOT NULL,
+                    principal_id TEXT NOT NULL,
+                    owner_metadata_json TEXT NOT NULL,
+                    owner_digest TEXT NOT NULL,
+                    stores_bundle_b64 TEXT NOT NULL,
+                    bundle_sha256 TEXT NOT NULL,
+                    version BIGINT NOT NULL DEFAULT 1,
+                    PRIMARY KEY (tenant_id, work_order_id)
+                )
+                """
+            )
+            await self._conn.execute(
+                """
+                CREATE TABLE IF NOT EXISTS veronica_module_state (
+                    tenant_id TEXT NOT NULL PRIMARY KEY,
+                    clock_value BIGINT NOT NULL,
+                    pointers_json TEXT NOT NULL,
+                    bp02_db_b64 TEXT NOT NULL,
+                    bp02_db_sha256 TEXT NOT NULL,
+                    version BIGINT NOT NULL DEFAULT 1
+                )
+                """
+            )
+
+    async def _acquire_advisory_lock_bounded(self, conn: Any, k1: int, k2: int, wait_timeout: float) -> None:
+        deadline = time.monotonic() + wait_timeout
+        while True:
+            got = await conn.fetchval('SELECT pg_try_advisory_lock($1, $2)', k1, k2)
+            if got is True:
+                return
+            remaining = deadline - time.monotonic()
+            if remaining <= 0:
+                raise TimeoutError('postgres-advisory-lock-timeout')
+            await asyncio.sleep(min(0.02, remaining))
+
+    @contextlib.contextmanager
+    def _scoped_advisory_lock(self, scope: str, *, wait_timeout: Optional[float] = None) -> Iterator[None]:
+        lock_wait = self._timeout if wait_timeout is None else float(wait_timeout)
+        keys = _advisory_lock_keys(scope)
+        with self._op_guard:
+            depth = self._held_locks.get(keys, 0)
+            acquired_here = False
+            if depth == 0:
+                for attempt in range(2):
+                    conn = self._ensure_connected()
+                    try:
+                        self._run(
+                            self._acquire_advisory_lock_bounded(conn, keys[0], keys[1], lock_wait),
+                            timeout=lock_wait + self._timeout,
+                        )
+                        break
+                    except _TIMEOUT_ERRORS as exc:
+                        if str(exc) != 'postgres-advisory-lock-timeout' and not self._held_locks:
+                            self._drop_connection()
+                        raise
+                    except BaseException as exc:
+                        stale = _is_stale_connection_error(exc, conn)
+                        if not self._held_locks:
+                            self._drop_connection()
+                            if attempt == 0 and stale and not self._closed:
+                                continue
+                        raise
+                acquired_here = True
+            else:
+                self._ensure_connected()
+            self._held_locks[keys] = depth + 1
+            try:
+                yield
+            finally:
+                new_depth = self._held_locks.get(keys, 1) - 1
+                if new_depth <= 0:
+                    self._held_locks.pop(keys, None)
+                else:
+                    self._held_locks[keys] = new_depth
+                if acquired_here and new_depth <= 0 and not self._closed and self._conn is not None:
+                    if _is_conn_closed(self._conn):
+                        if not self._held_locks:
+                            self._drop_connection()
+                    else:
+                        try:
+                            unlocked = self._run(
+                                self._conn.fetchval('SELECT pg_advisory_unlock($1, $2)', keys[0], keys[1]),
+                                timeout=min(self._timeout, 5.0),
+                            )
+                            if unlocked is not True and not self._held_locks:
+                                self._drop_connection()
+                        except Exception:
+                            if not self._held_locks:
+                                self._drop_connection()
+
+    @contextlib.contextmanager
+    def workorder_lock(self, tenant_id: str, work_order_id: str) -> Iterator[None]:
+        with self._scoped_advisory_lock(f'veronica:pg:wo:{tenant_id}:{work_order_id}'):
+            yield
+
+    @contextlib.contextmanager
+    def module_lock(self, tenant_id: str) -> Iterator[None]:
+        with self._scoped_advisory_lock(f'veronica:pg:mod:{tenant_id}'):
+            yield
+
+    def list_work_orders(self, tenant_id: str, principal_id: str) -> List[str]:
+        async def _op(conn: Any) -> List[str]:
+            rows = await conn.fetch(
+                """
+                SELECT work_order_id FROM veronica_workorder_state
+                WHERE tenant_id = $1 AND principal_id = $2
+                ORDER BY work_order_id ASC
+                """,
+                tenant_id,
+                principal_id,
+            )
+            return [str(r['work_order_id']) for r in rows]
+
+        return self._run_db_op(_op, allow_retry=True)
+
+    def get_work_order_owner(self, tenant_id: str, work_order_id: str) -> Optional[str]:
+        async def _op(conn: Any) -> Optional[str]:
+            val = await conn.fetchval(
+                """
+                SELECT principal_id FROM veronica_workorder_state
+                WHERE tenant_id = $1 AND work_order_id = $2
+                """,
+                tenant_id,
+                work_order_id,
+            )
+            return None if val is None else str(val)
+
+        return self._run_db_op(_op, allow_retry=True)
+
+    def get_work_order_version(self, tenant_id: str, work_order_id: str) -> Optional[int]:
+        async def _op(conn: Any) -> Optional[int]:
+            val = await conn.fetchval(
+                """
+                SELECT version FROM veronica_workorder_state
+                WHERE tenant_id = $1 AND work_order_id = $2
+                """,
+                tenant_id,
+                work_order_id,
+            )
+            return None if val is None else int(val)
+
+        return self._run_db_op(_op, allow_retry=True)
+
+    def load_work_order_state(self, tenant_id: str, work_order_id: str) -> Optional[dict]:
+        async def _op(conn: Any) -> Optional[dict]:
+            row = await conn.fetchrow(
+                """
+                SELECT principal_id, owner_metadata_json, owner_digest,
+                       stores_bundle_b64, bundle_sha256, version
+                FROM veronica_workorder_state
+                WHERE tenant_id = $1 AND work_order_id = $2
+                """,
+                tenant_id,
+                work_order_id,
+            )
+            if row is None:
+                return None
+            return {
+                'tenant_id': tenant_id,
+                'work_order_id': work_order_id,
+                'principal_id': str(row['principal_id']),
+                'owner_metadata_json': str(row['owner_metadata_json']),
+                'owner_digest': str(row['owner_digest']),
+                'stores_bundle_b64': str(row['stores_bundle_b64']),
+                'bundle_sha256': str(row['bundle_sha256']),
+                'version': int(row['version']),
+            }
+
+        return self._run_db_op(_op, allow_retry=True)
+
+    def save_work_order_state(
+        self,
+        *,
+        tenant_id: str,
+        work_order_id: str,
+        principal_id: str,
+        owner_metadata_json: str,
+        owner_digest: str,
+        stores_bundle_b64: str,
+        bundle_sha256: str,
+        expected_version: Optional[int] = None,
+    ) -> int:
+        async def _op(conn: Any) -> int:
+            async with conn.transaction():
+                cur = await conn.fetchrow(
+                    """
+                    SELECT principal_id, version FROM veronica_workorder_state
+                    WHERE tenant_id = $1 AND work_order_id = $2
+                    FOR UPDATE
+                    """,
+                    tenant_id,
+                    work_order_id,
+                )
+                cur_ver = 0 if cur is None else int(cur['version'])
+                if expected_version is not None and cur_ver != expected_version:
+                    raise RuntimeError('platform-state-version-conflict')
+                if cur is None:
+                    new_ver = 1
+                    await conn.execute(
+                        """
+                        INSERT INTO veronica_workorder_state (
+                            tenant_id, work_order_id, principal_id, owner_metadata_json,
+                            owner_digest, stores_bundle_b64, bundle_sha256, version
+                        ) VALUES ($1, $2, $3, $4, $5, $6, $7, $8)
+                        """,
+                        tenant_id,
+                        work_order_id,
+                        principal_id,
+                        owner_metadata_json,
+                        owner_digest,
+                        stores_bundle_b64,
+                        bundle_sha256,
+                        new_ver,
+                    )
+                    return new_ver
+                if str(cur['principal_id']) != principal_id:
+                    raise PermissionError('cross-principal-access-denied')
+                new_ver = cur_ver + 1
+                await conn.execute(
+                    """
+                    UPDATE veronica_workorder_state
+                    SET owner_metadata_json = $1, owner_digest = $2,
+                        stores_bundle_b64 = $3, bundle_sha256 = $4, version = $5
+                    WHERE tenant_id = $6 AND work_order_id = $7
+                    """,
+                    owner_metadata_json,
+                    owner_digest,
+                    stores_bundle_b64,
+                    bundle_sha256,
+                    new_ver,
+                    tenant_id,
+                    work_order_id,
+                )
+                return new_ver
+
+        return self._run_db_op(_op, allow_retry=False)
+
+    def get_module_state_version(self, tenant_id: str) -> Optional[int]:
+        async def _op(conn: Any) -> Optional[int]:
+            val = await conn.fetchval(
+                'SELECT version FROM veronica_module_state WHERE tenant_id = $1',
+                tenant_id,
+            )
+            return None if val is None else int(val)
+
+        return self._run_db_op(_op, allow_retry=True)
+
+    def load_module_state(self, tenant_id: str) -> Optional[dict]:
+        async def _op(conn: Any) -> Optional[dict]:
+            row = await conn.fetchrow(
+                """
+                SELECT clock_value, pointers_json, bp02_db_b64, bp02_db_sha256, version
+                FROM veronica_module_state
+                WHERE tenant_id = $1
+                """,
+                tenant_id,
+            )
+            if row is None:
+                return None
+            return {
+                'tenant_id': tenant_id,
+                'clock_value': int(row['clock_value']),
+                'pointers_json': str(row['pointers_json']),
+                'bp02_db_b64': str(row['bp02_db_b64']),
+                'bp02_db_sha256': str(row['bp02_db_sha256']),
+                'version': int(row['version']),
+            }
+
+        return self._run_db_op(_op, allow_retry=True)
+
+    def save_module_state(
+        self,
+        *,
+        tenant_id: str,
+        clock_value: int,
+        pointers_json: str,
+        bp02_db_b64: str,
+        bp02_db_sha256: str,
+        expected_version: Optional[int] = None,
+    ) -> int:
+        async def _op(conn: Any) -> int:
+            async with conn.transaction():
+                cur = await conn.fetchrow(
+                    'SELECT version FROM veronica_module_state WHERE tenant_id = $1 FOR UPDATE',
+                    tenant_id,
+                )
+                cur_ver = 0 if cur is None else int(cur['version'])
+                if expected_version is not None and cur_ver != expected_version:
+                    raise RuntimeError('platform-state-version-conflict')
+                if cur is None:
+                    new_ver = 1
+                    await conn.execute(
+                        """
+                        INSERT INTO veronica_module_state (
+                            tenant_id, clock_value, pointers_json, bp02_db_b64, bp02_db_sha256, version
+                        ) VALUES ($1, $2, $3, $4, $5, $6)
+                        """,
+                        tenant_id,
+                        clock_value,
+                        pointers_json,
+                        bp02_db_b64,
+                        bp02_db_sha256,
+                        new_ver,
+                    )
+                    return new_ver
+                new_ver = cur_ver + 1
+                await conn.execute(
+                    """
+                    UPDATE veronica_module_state
+                    SET clock_value = $1, pointers_json = $2, bp02_db_b64 = $3,
+                        bp02_db_sha256 = $4, version = $5
+                    WHERE tenant_id = $6
+                    """,
+                    clock_value,
+                    pointers_json,
+                    bp02_db_b64,
+                    bp02_db_sha256,
+                    new_ver,
+                    tenant_id,
+                )
+                return new_ver
+
+        return self._run_db_op(_op, allow_retry=False)
+
+
+class PostgresNonceStore(_BaseAsyncpgRunner):
+    """Distributed PostgreSQL UNLOGGED-table anti-replay `NonceStorePort` for multi-replica gateways."""
+
+    def __init__(self, dsn: str, *, connect_timeout: float = 10.0, sweep_interval: int = 256) -> None:
+        super().__init__(dsn, 'veronica-pg-nonces', connect_timeout=connect_timeout)
+        self._sweep_interval = max(1, int(sweep_interval))
+        self._ops = 0
+
+    def __repr__(self) -> str:
+        return f"PostgresNonceStore(dsn={self._redacted!r})"
+
+    async def _init_schemas(self) -> None:
+        async with self._conn.transaction():
+            await self._conn.execute(
+                'SELECT pg_advisory_xact_lock($1, $2)',
+                _NONCE_SCHEMA_INIT_LOCK_KEYS[0],
+                _NONCE_SCHEMA_INIT_LOCK_KEYS[1],
+            )
+            await self._conn.execute(
+                """
+                CREATE UNLOGGED TABLE IF NOT EXISTS veronica_replay_nonces (
+                    nonce_key TEXT PRIMARY KEY,
+                    expires_at BIGINT NOT NULL
+                )
+                """
+            )
+            await self._conn.execute(
+                'CREATE INDEX IF NOT EXISTS idx_veronica_replay_nonces_exp ON veronica_replay_nonces (expires_at)'
+            )
+
+    def check_and_record(self, nonce_key: str, timestamp: int, *, ttl_seconds: int) -> bool:
+        if not isinstance(nonce_key, str) or not nonce_key.strip():
+            raise ValueError('nonce-store-invalid-key')
+        if type(timestamp) is not int:
+            raise ValueError('nonce-store-invalid-timestamp')
+        if type(ttl_seconds) is not int or ttl_seconds <= 0:
+            raise ValueError('nonce-store-invalid-ttl')
+        now_sec = int(time.time())
+        expires_at = max(now_sec, timestamp) + ttl_seconds
+
+        async def _op(conn: Any) -> bool:
+            self._ops += 1
+            if self._ops % self._sweep_interval == 0:
+                await conn.execute('DELETE FROM veronica_replay_nonces WHERE expires_at < $1', now_sec)
+            row = await conn.fetchrow(
+                """
+                INSERT INTO veronica_replay_nonces (nonce_key, expires_at)
+                VALUES ($1, $2)
+                ON CONFLICT (nonce_key) DO UPDATE
+                    SET expires_at = EXCLUDED.expires_at
+                    WHERE veronica_replay_nonces.expires_at < $3
+                RETURNING nonce_key
+                """,
+                nonce_key,
+                expires_at,
+                now_sec,
+            )
+            return row is not None
+
+        try:
+            return bool(self._run_db_op(_op, allow_retry=True))
+        except Exception as exc:
+            raise RuntimeError('nonce-store-unavailable') from exc

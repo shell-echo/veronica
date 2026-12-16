@@ -78,6 +78,7 @@ jobs:
           tests.integration.test_signed_gate_bundle
           tests.integration.test_deployment_qualification_verifier
           tests.integration.test_production_readiness_verifier
+          tests.integration.test_shared_state_and_distributed_nonces
 
       - name: Verify dependency lock baseline and A2/A3 tri-platform candidate locks
         env:

@@ -1521,6 +1521,40 @@ def verify_a3_multi_replica_stack(
                 "assert rrev.status_code == 200 and rrev.json()['state'] == 'revoked', rrev.text\n"
                 "rblk = req(base_a, 'POST', '/v1/tenants/tenant-mr/agent/turns', 'tenant-mr', 'principal-agent', {'grant_id': 'g-mr-rev', 'work_order_id': 'wo-mr-rev2', 'model': 'gpt-4o-mini', 'messages': [{'role': 'user', 'content': 'must block'}], 'max_tokens': 10})\n"
                 "assert rblk.status_code == 403 and rblk.json().get('error') == 'agent-grant-revoked', (rblk.status_code, rblk.text)\n"
+                "# Prompt-token budget overrun pre-check blocks oversized prompt before LLM call\n"
+                "rg_big = req(base_a, 'POST', '/v1/tenants/tenant-mr/agent/grants', 'tenant-mr', 'principal-admin', {'grant_id': 'g-mr-prompt', 'principal_id': 'principal-agent', 'allowed_models': ['gpt-4o-mini'], 'budget_token_limit': 25, 'max_tokens_per_call': 10})\n"
+                "assert rg_big.status_code == 200, rg_big.text\n"
+                "rbig = req(base_b, 'POST', '/v1/tenants/tenant-mr/agent/turns', 'tenant-mr', 'principal-agent', {'grant_id': 'g-mr-prompt', 'work_order_id': 'wo-mr-big', 'model': 'gpt-4o-mini', 'messages': [{'role': 'user', 'content': 'x' * 200}], 'max_tokens': 1})\n"
+                "assert rbig.status_code == 403 and rbig.json().get('error') == 'agent-budget-exceeded', (rbig.status_code, rbig.text)\n"
+                "# Cross-replica distributed Ed25519 nonce replay protection via shared Postgres UNLOGGED table\n"
+                "rep_hdrs = {'X-Veronica-Tenant-Id': 'tenant-mr', 'X-Veronica-Principal-Id': 'principal-audit'}\n"
+                "rep_hdrs.update(sign_ed25519_request('k-mr', priv, 'GET', '/v1/tenants/tenant-mr/agent/audit', b'', extra_headers=dict(rep_hdrs)))\n"
+                "r_once = httpx.get(base_a + '/v1/tenants/tenant-mr/agent/audit', headers=rep_hdrs, timeout=20.0)\n"
+                "assert r_once.status_code == 200, r_once.text\n"
+                "r_replay_b = httpx.get(base_b + '/v1/tenants/tenant-mr/agent/audit', headers=rep_hdrs, timeout=20.0)\n"
+                "assert r_replay_b.status_code == 401 and r_replay_b.json().get('error') == 'ed25519-nonce-replay', (r_replay_b.status_code, r_replay_b.text)\n"
+                "# Cross-replica shared WorkOrder state (run on A -> list/audit on B, cross-principal 403)\n"
+                "rwo_a = req(base_a, 'POST', '/v1/tenants/tenant-mr/workorders/wo-mr-shared/run', 'tenant-mr', 'principal-admin', {})\n"
+                "assert rwo_a.status_code == 200, rwo_a.text\n"
+                "rwo_list_b = req(base_b, 'GET', '/v1/tenants/tenant-mr/workorders', 'tenant-mr', 'principal-admin')\n"
+                "assert rwo_list_b.status_code == 200 and 'wo-mr-shared' in rwo_list_b.json().get('work_orders', []), rwo_list_b.text\n"
+                "rwo_aud_a = req(base_a, 'GET', '/v1/tenants/tenant-mr/workorders/wo-mr-shared/audit', 'tenant-mr', 'principal-admin')\n"
+                "rwo_aud_b = req(base_b, 'GET', '/v1/tenants/tenant-mr/workorders/wo-mr-shared/audit', 'tenant-mr', 'principal-admin')\n"
+                "assert rwo_aud_a.status_code == 200 and rwo_aud_b.status_code == 200 and rwo_aud_a.json() == rwo_aud_b.json()\n"
+                "rwo_403 = req(base_b, 'GET', '/v1/tenants/tenant-mr/workorders/wo-mr-shared/audit', 'tenant-mr', 'principal-audit')\n"
+                "assert rwo_403.status_code == 403, (rwo_403.status_code, rwo_403.text)\n"
+                "# Cross-replica shared Governed Module lifecycle (admit A -> invoke B -> revoke A -> blocked B)\n"
+                "rm_adm = req(base_a, 'POST', '/v1/tenants/tenant-mr/modules/echo_governed_module/admit', 'tenant-mr', 'principal-admin', {})\n"
+                "assert rm_adm.status_code == 200, rm_adm.text\n"
+                "rm_inv_b = req(base_b, 'POST', '/v1/tenants/tenant-mr/modules/echo_governed_module/invoke', 'tenant-mr', 'principal-agent', {'message': 'cross-replica-mod'})\n"
+                "assert rm_inv_b.status_code == 200 and rm_inv_b.json()['result']['echo'] == 'cross-replica-mod', rm_inv_b.text\n"
+                "rm_rev_a = req(base_a, 'POST', '/v1/tenants/tenant-mr/modules/echo_governed_module/revoke', 'tenant-mr', 'principal-admin', {})\n"
+                "assert rm_rev_a.status_code == 200 and rm_rev_a.json()['state'] == 'revoked', rm_rev_a.text\n"
+                "rm_blk_b = req(base_b, 'POST', '/v1/tenants/tenant-mr/modules/echo_governed_module/invoke', 'tenant-mr', 'principal-agent', {'message': 'must-fail'})\n"
+                "assert rm_blk_b.status_code in (400, 403), (rm_blk_b.status_code, rm_blk_b.text)\n"
+                "rm_aud_a = req(base_a, 'GET', '/v1/tenants/tenant-mr/modules/audit', 'tenant-mr', 'principal-audit')\n"
+                "rm_aud_b = req(base_b, 'GET', '/v1/tenants/tenant-mr/modules/audit', 'tenant-mr', 'principal-audit')\n"
+                "assert rm_aud_a.status_code == 200 and rm_aud_b.status_code == 200 and rm_aud_a.json() == rm_aud_b.json()\n"
                 "sa = req(base_a, 'GET', '/v1/tenants/tenant-mr/agent/audit', 'tenant-mr', 'principal-audit')\n"
                 "sb = req(base_b, 'GET', '/v1/tenants/tenant-mr/agent/audit', 'tenant-mr', 'principal-audit')\n"
                 "assert sa.status_code == 200 and sb.status_code == 200\n"
@@ -1543,8 +1577,8 @@ def verify_a3_multi_replica_stack(
             if (
                 verify_agent_audit_snapshot(snap_before).get('verified') is not True
                 or snap_before.get('completed_turn_count') != 2
-                or snap_before.get('grant_count') != 2
-                or snap_before.get('active_grant_count') != 1
+                or snap_before.get('grant_count') != 3
+                or snap_before.get('active_grant_count') != 2
             ):
                 raise RuntimeError('a3-multi-replica-audit-before-invalid')
 

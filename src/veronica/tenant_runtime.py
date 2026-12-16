@@ -15,12 +15,14 @@ or ProductionApproval.
 
 from __future__ import annotations
 
+import contextlib
 import hashlib
 from http.server import BaseHTTPRequestHandler
 import json
 import os
 from pathlib import Path
 import re
+import shutil
 import signal
 import socket
 import sqlite3
@@ -52,11 +54,21 @@ from veronica.adapters.openai_gateway_boundary import (
     format_openai_models_response,
     parse_openai_chat_completions_request,
 )
+from veronica.adapters.platform_state_boundary import (
+    PlatformStateStorePort,
+    pack_module_bp02_store,
+    pack_workorder_stores,
+    unpack_module_bp02_store,
+    unpack_workorder_stores,
+)
 from veronica.adapters.postgres_store_boundary import (
     PostgresAgentStoreBundle,
+    PostgresNonceStore,
+    PostgresPlatformStateStore,
     _validate_postgres_dsn,
     ping_postgres_dsn,
 )
+from veronica.adapters.signature_boundary import InMemoryNonceStore
 from veronica.adapters.rbac_boundary import (
     ALL_RBAC_PERMISSIONS,
     RBAC_POLICY_ENV_VAR,
@@ -88,6 +100,7 @@ PROMETHEUS_CONTENT_TYPE = 'text/plain; version=0.0.4; charset=utf-8'
 WORKORDER_AUDIT_SNAPSHOT_FORMAT = 'veronica-ap00-workorder-audit-snapshot-v1'
 MODULE_AUDIT_SNAPSHOT_FORMAT = 'veronica-ap00-module-audit-snapshot-v1'
 AGENT_POSTGRES_DSN_ENV_VAR = 'VERONICA_AGENT_POSTGRES_DSN'
+POSTGRES_DSN_ENV_VAR = 'VERONICA_POSTGRES_DSN'
 OWNER_METADATA_FILENAME = 'workorder_owner.json'
 _SAFE_ID_RE = re.compile(r'^[A-Za-z0-9][A-Za-z0-9._-]{0,63}\Z')
 _HEX64_RE = re.compile(r'^[0-9a-f]{64}\Z')
@@ -195,6 +208,7 @@ class MultiTenantPlatformRuntime:
         llm_provider: Optional[LlmProviderPort] = None,
         agent_postgres_dsn: Optional[str] = None,
         rbac_policy: Optional[RbacPolicyPort] = None,
+        platform_state_store: Optional[PlatformStateStorePort] = None,
     ) -> None:
         self.data_dir = Path(data_dir).resolve()
         self.data_dir.mkdir(parents=True, exist_ok=True)
@@ -213,8 +227,22 @@ class MultiTenantPlatformRuntime:
         if agent_postgres_dsn is not None:
             self._agent_postgres_dsn: Optional[str] = _validate_postgres_dsn(agent_postgres_dsn)
         else:
-            env_pg_dsn = os.environ.get(AGENT_POSTGRES_DSN_ENV_VAR, '').strip()
+            env_pg_dsn = (
+                os.environ.get(AGENT_POSTGRES_DSN_ENV_VAR, '').strip()
+                or os.environ.get(POSTGRES_DSN_ENV_VAR, '').strip()
+            )
             self._agent_postgres_dsn = _validate_postgres_dsn(env_pg_dsn) if env_pg_dsn else None
+        if platform_state_store is not None:
+            if not isinstance(platform_state_store, PlatformStateStorePort):
+                raise ValueError('multitenant-invalid-platform-state-store')
+            self._platform_state_store: Optional[PlatformStateStorePort] = platform_state_store
+            self._owns_platform_state_store = False
+        elif self._agent_postgres_dsn is not None:
+            self._platform_state_store = PostgresPlatformStateStore(self._agent_postgres_dsn)
+            self._owns_platform_state_store = True
+        else:
+            self._platform_state_store = None
+            self._owns_platform_state_store = False
         if rbac_policy is not None:
             if not isinstance(rbac_policy, RbacPolicyPort):
                 raise ValueError('multitenant-invalid-rbac-policy')
@@ -225,11 +253,199 @@ class MultiTenantPlatformRuntime:
         self._registry_lock = threading.Lock()
         self._runtimes: Dict[Tuple[str, str], FirstLoopPlatformRuntime] = {}
         self._owners: Dict[Tuple[str, str], str] = {}
+        self._wo_synced_versions: Dict[Tuple[str, str], int] = {}
         self._module_hosts: Dict[str, GovernedModuleHost] = {}
         self._module_clocks: Dict[str, int] = {}
+        self._mod_synced_versions: Dict[str, int] = {}
         self._module_op_locks: Dict[str, threading.Lock] = {}
         self._agent_runners: Dict[str, GovernedAgentLlmRunner] = {}
         self._discover_existing()
+
+    def _wo_shared_lock(self, tenant_id: str, work_order_id: str) -> contextlib.AbstractContextManager:
+        if self._platform_state_store is not None:
+            return self._platform_state_store.workorder_lock(tenant_id, work_order_id)
+        return contextlib.nullcontext()
+
+    def _mod_shared_lock(self, tenant_id: str) -> contextlib.AbstractContextManager:
+        if self._platform_state_store is not None:
+            return self._platform_state_store.module_lock(tenant_id)
+        return contextlib.nullcontext()
+
+    def _sync_work_order_from_shared(self, tenant_id: str, work_order_id: str) -> bool:
+        if self._platform_state_store is None:
+            return False
+        remote_ver = self._platform_state_store.get_work_order_version(tenant_id, work_order_id)
+        if remote_ver is None:
+            return False
+        key = (tenant_id, work_order_id)
+        with self._registry_lock:
+            if self._wo_synced_versions.get(key) == remote_ver and key in self._owners:
+                return True
+        state = self._platform_state_store.load_work_order_state(tenant_id, work_order_id)
+        if state is None:
+            return False
+        # Validate owner metadata JSON in memory BEFORE touching local disk.
+        try:
+            parsed_meta = json.loads(state['owner_metadata_json'])
+        except Exception as err:
+            raise WorkOrderMetadataCorruptedError('workorder-owner-metadata-tampered') from err
+        if not isinstance(parsed_meta, dict):
+            raise WorkOrderMetadataCorruptedError('workorder-owner-metadata-tampered')
+        claimed_dig = parsed_meta.get('owner_digest')
+        meta_body = {k: v for k, v in parsed_meta.items() if k != 'owner_digest'}
+        if (
+            not isinstance(claimed_dig, str)
+            or _canonical_digest(meta_body) != claimed_dig
+            or claimed_dig != state['owner_digest']
+            or parsed_meta.get('tenant_id') != tenant_id
+            or parsed_meta.get('work_order_id') != work_order_id
+            or parsed_meta.get('principal_id') != state['principal_id']
+        ):
+            raise WorkOrderMetadataCorruptedError('workorder-shared-owner-metadata-drift')
+        try:
+            _validate_identifier(parsed_meta.get('principal_id'), 'principal_id')
+        except ValueError as err:
+            raise WorkOrderMetadataCorruptedError('workorder-owner-metadata-tampered') from err
+
+        wo_dir = self._wo_dir(tenant_id, work_order_id)
+        with self._registry_lock:
+            old_rt = self._runtimes.pop(key, None)
+            if old_rt is not None:
+                old_rt.close()
+            wo_dir.mkdir(parents=True, exist_ok=True)
+            try:
+                unpack_workorder_stores(
+                    wo_dir,
+                    state['stores_bundle_b64'],
+                    state['bundle_sha256'],
+                    FirstLoopPlatformRuntime.STORE_FILES,
+                )
+            except ValueError as err:
+                raise WorkOrderMetadataCorruptedError(str(err)) from err
+            meta_tmp = wo_dir / f'.{OWNER_METADATA_FILENAME}.sync.{os.getpid()}.{threading.get_ident()}'
+            meta_tmp.write_text(state['owner_metadata_json'], encoding='utf-8')
+            os.replace(meta_tmp, wo_dir / OWNER_METADATA_FILENAME)
+            self._owners[key] = parsed_meta['principal_id']
+            self._wo_synced_versions[key] = int(state['version'])
+        return True
+
+    def _invalidate_local_work_order_cache(self, tenant_id: str, work_order_id: str, *, remove_unpushed: bool) -> None:
+        key = (tenant_id, work_order_id)
+        with self._registry_lock:
+            old_rt = self._runtimes.pop(key, None)
+            self._wo_synced_versions.pop(key, None)
+            self._owners.pop(key, None)
+        if old_rt is not None:
+            old_rt.close()
+        if remove_unpushed:
+            wo_dir = self._wo_dir(tenant_id, work_order_id)
+            if wo_dir.is_dir() and not wo_dir.is_symlink():
+                shutil.rmtree(wo_dir, ignore_errors=True)
+
+    def _push_work_order_to_shared(self, rt: FirstLoopPlatformRuntime) -> None:
+        if self._platform_state_store is None:
+            return
+        key = (rt.tenant_identity, rt.work_order_identity)
+        with self._registry_lock:
+            expected_ver = self._wo_synced_versions.get(key, 0)
+        wo_dir = self._wo_dir(rt.tenant_identity, rt.work_order_identity)
+        with rt._lock:
+            meta = _read_and_verify_owner_metadata(wo_dir, rt.tenant_identity, rt.work_order_identity)
+            owner_metadata_json = (wo_dir / OWNER_METADATA_FILENAME).read_text(encoding='utf-8')
+            stores_b64, bundle_sha = pack_workorder_stores(wo_dir, FirstLoopPlatformRuntime.STORE_FILES)
+        new_ver = self._platform_state_store.save_work_order_state(
+            tenant_id=rt.tenant_identity,
+            work_order_id=rt.work_order_identity,
+            principal_id=rt.principal_identity,
+            owner_metadata_json=owner_metadata_json,
+            owner_digest=meta['owner_digest'],
+            stores_bundle_b64=stores_b64,
+            bundle_sha256=bundle_sha,
+            expected_version=expected_ver,
+        )
+        with self._registry_lock:
+            self._wo_synced_versions[key] = new_ver
+
+    def _get_module_op_lock(self, tenant_id: str) -> threading.Lock:
+        with self._registry_lock:
+            op_lock = self._module_op_locks.get(tenant_id)
+            if op_lock is None:
+                op_lock = threading.Lock()
+                self._module_op_locks[tenant_id] = op_lock
+            return op_lock
+
+    def _sync_modules_from_shared(self, tenant_id: str) -> bool:
+        if self._platform_state_store is None:
+            return False
+        remote_ver = self._platform_state_store.get_module_state_version(tenant_id)
+        if remote_ver is None:
+            return False
+        with self._registry_lock:
+            if self._mod_synced_versions.get(tenant_id) == remote_ver:
+                return True
+        state = self._platform_state_store.load_module_state(tenant_id)
+        if state is None:
+            return False
+        mod_dir = self._tenant_modules_dir(tenant_id)
+        with self._registry_lock:
+            old_host = self._module_hosts.pop(tenant_id, None)
+            if old_host is not None:
+                old_host.close()
+            mod_dir.mkdir(parents=True, exist_ok=True)
+            try:
+                unpack_module_bp02_store(
+                    mod_dir / 'bp02_formal_admission.sqlite',
+                    state['bp02_db_b64'],
+                    state['bp02_db_sha256'],
+                )
+            except ValueError as err:
+                raise WorkOrderMetadataCorruptedError(str(err)) from err
+            pid = os.getpid()
+            tid = threading.get_ident()
+            ptr_tmp = mod_dir / f'.{POINTER_INDEX_FILENAME}.sync.{pid}.{tid}'
+            ptr_tmp.write_text(state['pointers_json'], encoding='utf-8')
+            os.replace(ptr_tmp, mod_dir / POINTER_INDEX_FILENAME)
+            clk_tmp = mod_dir / f'.module_clock.json.sync.{pid}.{tid}'
+            clk_tmp.write_text(json.dumps({'clock': int(state['clock_value'])}) + '\n', encoding='utf-8')
+            os.replace(clk_tmp, mod_dir / '.module_clock.json')
+            self._module_clocks[tenant_id] = int(state['clock_value'])
+            self._mod_synced_versions[tenant_id] = int(state['version'])
+        return True
+
+    def _invalidate_local_module_cache(self, tenant_id: str, *, remove_unpushed: bool) -> None:
+        with self._registry_lock:
+            old_host = self._module_hosts.pop(tenant_id, None)
+            self._mod_synced_versions.pop(tenant_id, None)
+            self._module_clocks.pop(tenant_id, None)
+        if old_host is not None:
+            old_host.close()
+        if remove_unpushed:
+            mod_dir = self._tenant_modules_dir(tenant_id)
+            if mod_dir.is_dir() and not mod_dir.is_symlink():
+                shutil.rmtree(mod_dir, ignore_errors=True)
+
+    def _push_modules_to_shared(self, tenant_id: str, host: GovernedModuleHost) -> None:
+        if self._platform_state_store is None:
+            return
+        with self._registry_lock:
+            expected_ver = self._mod_synced_versions.get(tenant_id, 0)
+        with host._lock:
+            bp02_b64, bp02_sha = pack_module_bp02_store(host.db_path)
+            if host._pointer_path.is_file():
+                pointers_json = host._pointer_path.read_text(encoding='utf-8')
+            else:
+                pointers_json = '{}\n'
+        clock_val = self._module_clocks.get(tenant_id, 20)
+        new_ver = self._platform_state_store.save_module_state(
+            tenant_id=tenant_id,
+            clock_value=clock_val,
+            pointers_json=pointers_json,
+            bp02_db_b64=bp02_b64,
+            bp02_db_sha256=bp02_sha,
+            expected_version=expected_ver,
+        )
+        with self._registry_lock:
+            self._mod_synced_versions[tenant_id] = new_ver
 
     def _wo_dir(self, tenant_id: str, work_order_id: str) -> Path:
         return self._tenants_root / tenant_id / 'workorders' / work_order_id
@@ -427,11 +643,14 @@ class MultiTenantPlatformRuntime:
         if c_tenant != t_tenant:
             raise PermissionError('cross-tenant-access-denied')
         with self._registry_lock:
-            owned = sorted(
+            owned_set = {
                 wo_id
                 for (t_id, wo_id), p_id in self._owners.items()
                 if t_id == t_tenant and p_id == c_principal
-            )
+            }
+        if self._platform_state_store is not None:
+            owned_set.update(self._platform_state_store.list_work_orders(t_tenant, c_principal))
+        owned = sorted(owned_set)
         return {
             'tenant_id': t_tenant,
             'principal_id': c_principal,
@@ -446,13 +665,22 @@ class MultiTenantPlatformRuntime:
         work_order_id: str,
     ) -> dict:
         self._authorize(caller_tenant_id, caller_principal_id, target_tenant_id, 'workorder:write')
-        rt = self._get_or_create_runtime(
-            caller_tenant_id, caller_principal_id, target_tenant_id, work_order_id, create=True,
-        )
-        rt.run_full_demo()
-        obs_body = rt.derive_work_order_observation()
-        wo_dir = self._wo_dir(rt.tenant_identity, rt.work_order_identity)
-        store_count = len(list(wo_dir.glob('*.sqlite')))
+        t_tenant = _validate_identifier(target_tenant_id, 'tenant_id')
+        wo_id = _validate_identifier(work_order_id, 'work_order_id')
+        with self._wo_shared_lock(t_tenant, wo_id):
+            had_remote = self._sync_work_order_from_shared(t_tenant, wo_id)
+            rt = self._get_or_create_runtime(
+                caller_tenant_id, caller_principal_id, t_tenant, wo_id, create=True,
+            )
+            rt.run_full_demo()
+            obs_body = rt.derive_work_order_observation()
+            try:
+                self._push_work_order_to_shared(rt)
+            except BaseException:
+                self._invalidate_local_work_order_cache(t_tenant, wo_id, remove_unpushed=not had_remote)
+                raise
+            wo_dir = self._wo_dir(rt.tenant_identity, rt.work_order_identity)
+            store_count = len(list(wo_dir.glob('*.sqlite')))
         return {
             'tenant_id': rt.tenant_identity,
             'principal_id': rt.principal_identity,
@@ -476,27 +704,36 @@ class MultiTenantPlatformRuntime:
         if step not in ALLOWED_LIFECYCLE_STEPS:
             raise ValueError(f'invalid-lifecycle-step:{step}')
         self._authorize(caller_tenant_id, caller_principal_id, target_tenant_id, 'workorder:write')
-        rt = self._get_or_create_runtime(
-            caller_tenant_id,
-            caller_principal_id,
-            target_tenant_id,
-            work_order_id,
-            create=(step == 'step1'),
-        )
-        if step == 'step1':
-            step_result = rt.step1_admit_grant_and_create_work_order()
-        elif step == 'step2':
-            step_result = rt.step2_governed_credential_and_capacity(cross_tenant=cross_tenant)
-        elif step == 'step3':
-            step_result = rt.step3_governed_context_and_handling()
-        elif step == 'step4':
-            step_result = rt.step4_artifact_eligibility_and_accounting()
-        elif step == 'step6-7':
-            step_result = rt.step6_and_7_dispatch_cancel_and_convergence()
-        else:
-            step_result = rt.step8_handoff_and_protected_release(
-                attempt_reuse_while_unknown=attempt_reuse_while_unknown,
+        t_tenant = _validate_identifier(target_tenant_id, 'tenant_id')
+        wo_id = _validate_identifier(work_order_id, 'work_order_id')
+        with self._wo_shared_lock(t_tenant, wo_id):
+            had_remote = self._sync_work_order_from_shared(t_tenant, wo_id)
+            rt = self._get_or_create_runtime(
+                caller_tenant_id,
+                caller_principal_id,
+                t_tenant,
+                wo_id,
+                create=(step == 'step1'),
             )
+            if step == 'step1':
+                step_result = rt.step1_admit_grant_and_create_work_order()
+            elif step == 'step2':
+                step_result = rt.step2_governed_credential_and_capacity(cross_tenant=cross_tenant)
+            elif step == 'step3':
+                step_result = rt.step3_governed_context_and_handling()
+            elif step == 'step4':
+                step_result = rt.step4_artifact_eligibility_and_accounting()
+            elif step == 'step6-7':
+                step_result = rt.step6_and_7_dispatch_cancel_and_convergence()
+            else:
+                step_result = rt.step8_handoff_and_protected_release(
+                    attempt_reuse_while_unknown=attempt_reuse_while_unknown,
+                )
+            try:
+                self._push_work_order_to_shared(rt)
+            except BaseException:
+                self._invalidate_local_work_order_cache(t_tenant, wo_id, remove_unpushed=not had_remote)
+                raise
         return {
             'tenant_id': rt.tenant_identity,
             'principal_id': rt.principal_identity,
@@ -513,10 +750,14 @@ class MultiTenantPlatformRuntime:
         work_order_id: str,
     ) -> dict:
         self._authorize(caller_tenant_id, caller_principal_id, target_tenant_id, 'workorder:read')
-        rt = self._get_or_create_runtime(
-            caller_tenant_id, caller_principal_id, target_tenant_id, work_order_id, create=False,
-        )
-        obs_body = rt.derive_work_order_observation()
+        t_tenant = _validate_identifier(target_tenant_id, 'tenant_id')
+        wo_id = _validate_identifier(work_order_id, 'work_order_id')
+        with self._wo_shared_lock(t_tenant, wo_id):
+            self._sync_work_order_from_shared(t_tenant, wo_id)
+            rt = self._get_or_create_runtime(
+                caller_tenant_id, caller_principal_id, t_tenant, wo_id, create=False,
+            )
+            obs_body = rt.derive_work_order_observation()
         return {
             'tenant_id': rt.tenant_identity,
             'principal_id': rt.principal_identity,
@@ -532,24 +773,28 @@ class MultiTenantPlatformRuntime:
         work_order_id: str,
     ) -> dict:
         self._authorize(caller_tenant_id, caller_principal_id, target_tenant_id, 'workorder:audit')
-        rt = self._get_or_create_runtime(
-            caller_tenant_id, caller_principal_id, target_tenant_id, work_order_id, create=False,
-        )
-        wo_dir = self._wo_dir(rt.tenant_identity, rt.work_order_identity)
-        expected_stores = set(FirstLoopPlatformRuntime.STORE_FILES)
-        with rt._lock:
-            meta = _read_and_verify_owner_metadata(wo_dir, rt.tenant_identity, rt.work_order_identity)
-            if meta['principal_id'] != rt.principal_identity:
-                raise WorkOrderMetadataCorruptedError('workorder-owner-principal-drift')
-            obs_body = rt.derive_work_order_observation()
+        t_tenant = _validate_identifier(target_tenant_id, 'tenant_id')
+        wo_id = _validate_identifier(work_order_id, 'work_order_id')
+        with self._wo_shared_lock(t_tenant, wo_id):
+            self._sync_work_order_from_shared(t_tenant, wo_id)
+            rt = self._get_or_create_runtime(
+                caller_tenant_id, caller_principal_id, t_tenant, wo_id, create=False,
+            )
+            wo_dir = self._wo_dir(rt.tenant_identity, rt.work_order_identity)
+            expected_stores = set(FirstLoopPlatformRuntime.STORE_FILES)
+            with rt._lock:
+                meta = _read_and_verify_owner_metadata(wo_dir, rt.tenant_identity, rt.work_order_identity)
+                if meta['principal_id'] != rt.principal_identity:
+                    raise WorkOrderMetadataCorruptedError('workorder-owner-principal-drift')
+                obs_body = rt.derive_work_order_observation()
 
-            store_digests: Dict[str, str] = {}
-            for db_path in sorted(wo_dir.glob('*.sqlite'), key=lambda p: p.name):
-                if db_path.is_symlink() or not db_path.is_file():
-                    raise WorkOrderMetadataCorruptedError(f'workorder-store-invalid-entry:{db_path.name}')
-                store_digests[db_path.name] = 'sha256:' + hashlib.sha256(db_path.read_bytes()).hexdigest()
-            if set(store_digests.keys()) != expected_stores:
-                raise WorkOrderMetadataCorruptedError(f'workorder-store-set-invalid:{len(store_digests)}')
+                store_digests: Dict[str, str] = {}
+                for db_path in sorted(wo_dir.glob('*.sqlite'), key=lambda p: p.name):
+                    if db_path.is_symlink() or not db_path.is_file():
+                        raise WorkOrderMetadataCorruptedError(f'workorder-store-invalid-entry:{db_path.name}')
+                    store_digests[db_path.name] = 'sha256:' + hashlib.sha256(db_path.read_bytes()).hexdigest()
+                if set(store_digests.keys()) != expected_stores:
+                    raise WorkOrderMetadataCorruptedError(f'workorder-store-set-invalid:{len(store_digests)}')
 
         body = {
             'format': WORKORDER_AUDIT_SNAPSHOT_FORMAT,
@@ -641,13 +886,20 @@ class MultiTenantPlatformRuntime:
     ) -> dict:
         self._authorize(caller_tenant_id, caller_principal_id, target_tenant_id, 'module:manage')
         mod_name = _validate_identifier(module_dir_name, 'module_id')
-        host, op_lock = self._get_or_create_module_host(caller_tenant_id, caller_principal_id, target_tenant_id)
+        t_tenant = _validate_identifier(target_tenant_id, 'tenant_id')
         self._ensure_module_exists(mod_name)
-        with op_lock:
-            now = self._module_now(target_tenant_id, advance=True)
+        with self._get_module_op_lock(t_tenant), self._mod_shared_lock(t_tenant):
+            had_remote = self._sync_modules_from_shared(t_tenant)
+            host, _ = self._get_or_create_module_host(caller_tenant_id, caller_principal_id, t_tenant)
+            now = self._module_now(t_tenant, advance=True)
             res = host.admit_and_activate(mod_name, now=now)
+            try:
+                self._push_modules_to_shared(t_tenant, host)
+            except BaseException:
+                self._invalidate_local_module_cache(t_tenant, remove_unpushed=not had_remote)
+                raise
         return {
-            'tenant_id': target_tenant_id,
+            'tenant_id': t_tenant,
             'principal_id': caller_principal_id,
             **res,
             'maturity': _honest_maturity(),
@@ -663,13 +915,15 @@ class MultiTenantPlatformRuntime:
     ) -> dict:
         self._authorize(caller_tenant_id, caller_principal_id, target_tenant_id, 'module:invoke')
         mod_name = _validate_identifier(module_dir_name, 'module_id')
-        host, op_lock = self._get_or_create_module_host(caller_tenant_id, caller_principal_id, target_tenant_id)
+        t_tenant = _validate_identifier(target_tenant_id, 'tenant_id')
         self._ensure_module_exists(mod_name)
-        with op_lock:
-            now = self._module_now(target_tenant_id, advance=False)
+        with self._get_module_op_lock(t_tenant), self._mod_shared_lock(t_tenant):
+            self._sync_modules_from_shared(t_tenant)
+            host, _ = self._get_or_create_module_host(caller_tenant_id, caller_principal_id, t_tenant)
+            now = self._module_now(t_tenant, advance=False)
             res = host.invoke_module(mod_name, payload, now=now)
         return {
-            'tenant_id': target_tenant_id,
+            'tenant_id': t_tenant,
             'principal_id': caller_principal_id,
             **res,
             'maturity': _honest_maturity(),
@@ -684,13 +938,20 @@ class MultiTenantPlatformRuntime:
     ) -> dict:
         self._authorize(caller_tenant_id, caller_principal_id, target_tenant_id, 'module:manage')
         mod_name = _validate_identifier(module_dir_name, 'module_id')
-        host, op_lock = self._get_or_create_module_host(caller_tenant_id, caller_principal_id, target_tenant_id)
+        t_tenant = _validate_identifier(target_tenant_id, 'tenant_id')
         self._ensure_module_exists(mod_name)
-        with op_lock:
-            now = self._module_now(target_tenant_id, advance=True)
+        with self._get_module_op_lock(t_tenant), self._mod_shared_lock(t_tenant):
+            had_remote = self._sync_modules_from_shared(t_tenant)
+            host, _ = self._get_or_create_module_host(caller_tenant_id, caller_principal_id, t_tenant)
+            now = self._module_now(t_tenant, advance=True)
             res = host.deprecate_module(mod_name, now=now)
+            try:
+                self._push_modules_to_shared(t_tenant, host)
+            except BaseException:
+                self._invalidate_local_module_cache(t_tenant, remove_unpushed=not had_remote)
+                raise
         return {
-            'tenant_id': target_tenant_id,
+            'tenant_id': t_tenant,
             'principal_id': caller_principal_id,
             **res,
             'maturity': _honest_maturity(),
@@ -705,13 +966,20 @@ class MultiTenantPlatformRuntime:
     ) -> dict:
         self._authorize(caller_tenant_id, caller_principal_id, target_tenant_id, 'module:manage')
         mod_name = _validate_identifier(module_dir_name, 'module_id')
-        host, op_lock = self._get_or_create_module_host(caller_tenant_id, caller_principal_id, target_tenant_id)
+        t_tenant = _validate_identifier(target_tenant_id, 'tenant_id')
         self._ensure_module_exists(mod_name)
-        with op_lock:
-            now = self._module_now(target_tenant_id, advance=True)
+        with self._get_module_op_lock(t_tenant), self._mod_shared_lock(t_tenant):
+            had_remote = self._sync_modules_from_shared(t_tenant)
+            host, _ = self._get_or_create_module_host(caller_tenant_id, caller_principal_id, t_tenant)
+            now = self._module_now(t_tenant, advance=True)
             res = host.revoke_module(mod_name, now=now)
+            try:
+                self._push_modules_to_shared(t_tenant, host)
+            except BaseException:
+                self._invalidate_local_module_cache(t_tenant, remove_unpushed=not had_remote)
+                raise
         return {
-            'tenant_id': target_tenant_id,
+            'tenant_id': t_tenant,
             'principal_id': caller_principal_id,
             **res,
             'maturity': _honest_maturity(),
@@ -724,12 +992,14 @@ class MultiTenantPlatformRuntime:
         target_tenant_id: str,
     ) -> dict:
         self._authorize(caller_tenant_id, caller_principal_id, target_tenant_id, 'module:read')
-        host, op_lock = self._get_or_create_module_host(caller_tenant_id, caller_principal_id, target_tenant_id)
-        with op_lock:
-            now = self._module_now(target_tenant_id, advance=False)
+        t_tenant = _validate_identifier(target_tenant_id, 'tenant_id')
+        with self._get_module_op_lock(t_tenant), self._mod_shared_lock(t_tenant):
+            self._sync_modules_from_shared(t_tenant)
+            host, _ = self._get_or_create_module_host(caller_tenant_id, caller_principal_id, t_tenant)
+            now = self._module_now(t_tenant, advance=False)
             mods = host.list_modules(now=now)
         return {
-            'tenant_id': target_tenant_id,
+            'tenant_id': t_tenant,
             'principal_id': caller_principal_id,
             'modules': mods,
             'maturity': _honest_maturity(),
@@ -742,8 +1012,10 @@ class MultiTenantPlatformRuntime:
         target_tenant_id: str,
     ) -> dict:
         self._authorize(caller_tenant_id, caller_principal_id, target_tenant_id, 'module:audit')
-        host, op_lock = self._get_or_create_module_host(caller_tenant_id, caller_principal_id, target_tenant_id)
-        with op_lock:
+        t_tenant = _validate_identifier(target_tenant_id, 'tenant_id')
+        with self._get_module_op_lock(t_tenant), self._mod_shared_lock(t_tenant):
+            self._sync_modules_from_shared(t_tenant)
+            host, _ = self._get_or_create_module_host(caller_tenant_id, caller_principal_id, t_tenant)
             db_path = host.db_path
             if db_path.is_symlink() or not db_path.is_file():
                 raise WorkOrderMetadataCorruptedError('module-audit-bp02-store-invalid')
@@ -751,7 +1023,7 @@ class MultiTenantPlatformRuntime:
             if ptr_path.is_symlink():
                 raise WorkOrderMetadataCorruptedError('module-audit-pointers-invalid')
 
-            now = self._module_now(target_tenant_id, advance=False)
+            now = self._module_now(t_tenant, advance=False)
             mods = host.list_modules(now=now)
             bp02_store_sha256 = 'sha256:' + hashlib.sha256(db_path.read_bytes()).hexdigest()
             if ptr_path.is_file():
@@ -761,7 +1033,7 @@ class MultiTenantPlatformRuntime:
 
         body = {
             'format': MODULE_AUDIT_SNAPSHOT_FORMAT,
-            'tenant_id': target_tenant_id,
+            'tenant_id': t_tenant,
             'principal_id': caller_principal_id,
             'bp02_store_sha256': bp02_store_sha256,
             'pointer_index_sha256': pointer_index_sha256,
@@ -1212,17 +1484,27 @@ class MultiTenantPlatformRuntime:
 
     def close(self) -> None:
         with self._registry_lock:
-            for rt in self._runtimes.values():
-                rt.close()
+            runtimes = list(self._runtimes.values())
             self._runtimes.clear()
-            for host in self._module_hosts.values():
-                host.close()
+            hosts = list(self._module_hosts.values())
             self._module_hosts.clear()
             self._module_clocks.clear()
             self._module_op_locks.clear()
-            for runner in self._agent_runners.values():
-                runner.close()
+            runners = list(self._agent_runners.values())
             self._agent_runners.clear()
+            self._wo_synced_versions.clear()
+            self._mod_synced_versions.clear()
+            shared_store = self._platform_state_store if self._owns_platform_state_store else None
+            if shared_store is not None:
+                self._owns_platform_state_store = False
+        for rt in runtimes:
+            rt.close()
+        for host in hosts:
+            host.close()
+        for runner in runners:
+            runner.close()
+        if shared_store is not None:
+            shared_store.close()
 
 
 def verify_module_audit_snapshot(snapshot: dict) -> dict:
@@ -2102,7 +2384,16 @@ def serve_multitenant_http(
             resolved_prev = env_prev if env_prev else None
         else:
             resolved_prev = previous_secret
-        hmac_verifier = InterserviceAuthVerifier(resolved_secret, previous_secret=resolved_prev)
+        pg_dsn = (
+            os.environ.get(AGENT_POSTGRES_DSN_ENV_VAR, '').strip()
+            or os.environ.get(POSTGRES_DSN_ENV_VAR, '').strip()
+        )
+        http_nonce_store = PostgresNonceStore(pg_dsn) if pg_dsn else InMemoryNonceStore(max_entries=100_000)
+        hmac_verifier = InterserviceAuthVerifier(
+            resolved_secret,
+            previous_secret=resolved_prev,
+            nonce_store=http_nonce_store,
+        )
     rbac_policy = load_rbac_policy_file(rbac_policy_file) if rbac_policy_file is not None else None
     runtime = MultiTenantPlatformRuntime(data_dir, rbac_policy=rbac_policy)
     server = None
@@ -2124,7 +2415,11 @@ def serve_multitenant_http(
     finally:
         if server is not None:
             server.server_close()
-        runtime.close()
+        try:
+            runtime.close()
+        finally:
+            if hmac_verifier is not None:
+                hmac_verifier.close()
 
 
 def _find_free_port() -> int:

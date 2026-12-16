@@ -42,6 +42,7 @@ from veronica.trust_runtime import LocalHmacTrustRuntime, make_ref
 MODULE_MANIFEST_FORMAT = 'veronica-module-manifest-v1'
 MODULE_LIFECYCLE_REPORT_FORMAT = 'veronica-ap00-module-lifecycle-v1'
 POINTER_INDEX_FILENAME = 'module_admission_pointers.json'
+DEFAULT_ADMISSION_TTL_TICKS = 10_000_000
 _SAFE_NAME_RE = re.compile(r'^[A-Za-z0-9][A-Za-z0-9._-]{0,63}\Z')
 _HEX64_RE = re.compile(r'^[0-9a-f]{64}\Z')
 
@@ -304,7 +305,7 @@ class GovernedModuleHost:
                     dependency_refs=tuple(dep_refs),
                     outcome='admitted',
                     valid_from=now - 5,
-                    expires_at=now + 1000,
+                    expires_at=now + DEFAULT_ADMISSION_TTL_TICKS,
                     reason='prototype-module-admission',
                     request=f'req-issue-{mod_id}-{self._seq}',
                     issued_at=now,

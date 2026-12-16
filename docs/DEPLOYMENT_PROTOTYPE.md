@@ -137,9 +137,9 @@ PYTHONPATH=src:spec/contract/source_inputs python3 -B -m veronica.cli verify-tar
 ## 7. 持续集成（GitHub Actions）
 
 仓库根 [.github/workflows/veronica-ci.yml](../.github/workflows/veronica-ci.yml) 在每次 `push`（`main`）与 `pull_request` 自动运行 4 个独立任务：
-- `verify`：Python `3.9` 与 `3.13` 双版本矩阵（零 `pip install`，覆盖 `git diff --check`、5 套核心、全部 29 套集成含 `test_signed_gate_bundle` 与 `test_deployment_qualification_verifier`、`verify-lock-baseline` A2/A3 三平台候选锁、`verify-k8s-contracts`、`verify-a3-multi-replica --contracts-only`、`verify-kernel-freeze-chain`、`verify-security-gate` / `verify-reliability-gate` / `verify-compatibility-gate`、`build-freeze-readiness-dossier`、`verify-deployment-qualification` 与 `verify-reproducible`）。
+- `verify`：Python `3.9` 与 `3.13` 双版本矩阵（零 `pip install`，覆盖 `git diff --check`、5 套核心、全部 30 套集成含 `test_signed_gate_bundle`、`test_deployment_qualification_verifier` 与 `test_production_readiness_verifier`、`verify-lock-baseline` A2/A3 三平台候选锁、`verify-k8s-contracts`、`verify-a3-multi-replica --contracts-only`、`verify-kernel-freeze-chain`、`verify-security-gate` / `verify-reliability-gate` / `verify-compatibility-gate`、`build-freeze-readiness-dossier`、`verify-deployment-qualification`、`verify-production-readiness` 与 `verify-reproducible`）。
 - `container-stack`：依次执行 `verify-target-env` + 实时 5 容器 `verify-container-stack` + 实时多租户 `verify-multitenant-container` → `build-handoff-packet` 跨报告摘要绑定 → `--verify-file` 防篡改验真。
-- `go-witness`：纯 Go 标准库 `tools/witness_go` `go vet` + 单元测试（12/12，含原生 `crypto/ed25519` 8+1 签名总包与部署资格报告正负测）与 Python→Go 跨语言集成验真（全 12 类制品含 3 份 r36 后置 Gate 候选证据包、8-Gate 准备总包、Ed25519 签名总包与部署资格候选报告）。
+- `go-witness`：纯 Go 标准库 `tools/witness_go` `go vet` + 单元测试（13/13，含原生 `crypto/ed25519` 8+1 签名总包、部署资格报告与生产就绪卷宗正负测）与 Python→Go 跨语言集成验真（全 13 类制品含 3 份 r36 后置 Gate 候选证据包、8-Gate 准备总包、Ed25519 签名总包、部署资格候选报告与生产就绪候选卷宗）。
 - `a3-container-stack`：自动实跑 `veronica verify-a3-container-stack`（`Dockerfile.a3` + `postgres:16-alpine` 只读双容器 Ed25519 / RBAC / `GET /ready` / `SIGKILL` 恢复）→ Go Witness `verify-a3-container-stack` 离线跨语言验真 → 实跑 `veronica verify-a3-multi-replica`（2 个只读副本并发预算竞态、跨副本应急吊销与 `SIGKILL` 零停机切换）。
 
 ## 8. 受治理 Agent LLM 端点与运维 CLI（CT676–CT680）
@@ -171,9 +171,9 @@ PYTHONPATH=src python3 -B -m veronica.cli run-agent-tool-demo \
   --module-audit-output /tmp/veronica-agent-tool-demo/module_audit.json
 ```
 
-## 9. 零外部依赖 Go 第二语言独立 Kernel Witness（CT681–CT683 / CT695 / CT705 / CT715 / CT727 / CT729 / CT732 / CT739）
+## 9. 零外部依赖 Go 第二语言独立 Kernel Witness（CT681–CT683 / CT695 / CT705 / CT715 / CT727 / CT729 / CT732 / CT739 / CT742）
 
-[tools/witness_go/](../tools/witness_go/) 仅依赖 Go 标准库（`go.mod` 零 `require` 且无 `go.sum`，原生使用 `crypto/ed25519`），内置严格防重复 JSON 键/深度上限/`utf8.Valid` 解析器，可脱离 Python 独立离线复算并验真全部 12 类 Veronica 防篡改契约（工单 17 库审计、模块 B08 审计、Agent 3 库审计、C7 & 依赖锁审签提交包、三报告移交包、方案 A3 双容器栈报告 `verify-a3-container-stack`、C7 三阻断闭合审计卷宗 `verify-c7-blockers`、r36 非自循环 `KernelBaselineRevision` 与 8 项 Kernel Freeze 前置 Gate 链报告 `verify-kernel-freeze-chain`、r36 后置 Gate 候选证据包 `verify-gate-evidence`、r36 8-Gate 正式审签准备总包 `verify-freeze-readiness-dossier`、r36 外部 8-Gate Ed25519 签名总包 `verify-signed-gate-bundle`、以及 r36 受治理部署资格候选报告 `verify-deployment-qualification`），并已接入 CI `go-witness` job：
+[tools/witness_go/](../tools/witness_go/) 仅依赖 Go 标准库（`go.mod` 零 `require` 且无 `go.sum`，原生使用 `crypto/ed25519`），内置严格防重复 JSON 键/深度上限/`utf8.Valid` 解析器，可脱离 Python 独立离线复算并验真全部 13 类 Veronica 防篡改契约（工单 17 库审计、模块 B08 审计、Agent 3 库审计、C7 & 依赖锁审签提交包、三报告移交包、方案 A3 双容器栈报告 `verify-a3-container-stack`、C7 三阻断闭合审计卷宗 `verify-c7-blockers`、r36 非自循环 `KernelBaselineRevision` 与 8 项 Kernel Freeze 前置 Gate 链报告 `verify-kernel-freeze-chain`、r36 后置 Gate 候选证据包 `verify-gate-evidence`、r36 8-Gate 正式审签准备总包 `verify-freeze-readiness-dossier`、r36 外部 8-Gate Ed25519 签名总包 `verify-signed-gate-bundle`、r36 受治理部署资格候选报告 `verify-deployment-qualification`、以及 r36 生产就绪候选卷宗 `verify-production-readiness`），并已接入 CI `go-witness` job：
 
 ```bash
 cd tools/witness_go
@@ -191,6 +191,7 @@ go run . verify-gate-evidence --expected-gate SecurityGate /path/to/security_gat
 go run . verify-freeze-readiness-dossier /path/to/freeze_readiness_dossier.json
 go run . verify-signed-gate-bundle --keyring /path/to/trusted_keyring.json /path/to/signed_gate_bundle.json
 go run . verify-deployment-qualification /path/to/deployment_qualification.json
+go run . verify-production-readiness /path/to/production_readiness.json
 ```
 
 ## 10. 方案 A2 可观测性与 OpenAPI 3.1 契约（CT686–CT687、CT703）
@@ -317,3 +318,19 @@ PYTHONPATH=src:spec/contract/source_inputs python3 -B -m veronica.cli verify-dep
 完整生产上线核查、零停机密钥轮换、备份恢复与 Prometheus SLO 告警规程见 [R36_DEPLOYMENT_QUALIFICATION_RUNBOOK.md](../plans/contract_foundation/R36_DEPLOYMENT_QUALIFICATION_RUNBOOK.md)。
 
 > 诚实边界：`veronica-r36-deployment-qualification-v1` 强制保持 `prototype_only: true`、`formal_deployment_qualification_passed: false`、`public_activation_created: false`、`production_approved: false` 及全部 8 项诚实成熟度标志，供真实目标生产环境审签使用，绝不自动替代正式 `DeploymentQualificationGate` 或 `ProductionApproval`。
+
+## 17. r36 生产就绪总控闭环与 `ProductionApproval` 最终审签总包（CT741–CT743）
+
+[production_readiness_verifier.py](../src/veronica/production_readiness_verifier.py) 面向 `ModuleAdmissionGate`、`ScenarioEvaluation` 与 `ProductionReadiness` 提供纯 stdlib 全隔离 8 项生产就绪探测（`PR-01`..`PR-08`：4 规范 `modules/` 准入/沙箱与级联吊销、多轮会话 B08 工具调用与 BP03R2 字节级擦除、OpenAI 硬预算/吊销与 MCP `-32003` 生态治理、零 CDN 工作台 `/ui` 与 RBAC 职责分离、上游 8+1 Ed25519 归档签名总包与 9 方 SoD 锚定、实时 `DQ-01`..`DQ-08` 部署资格锚定、无 `.git` 治理手册自包含与零私钥检查、以及 8 项诚实成熟度与零外部依赖边界），并支持 Python CLI 与零外部依赖 Go Witness 第 13 子命令双语言离线验真：
+
+```bash
+PYTHONPATH=src:spec/contract/source_inputs python3 -B -m veronica.cli verify-production-readiness \
+  --output /tmp/veronica-production-readiness.json
+PYTHONPATH=src:spec/contract/source_inputs python3 -B -m veronica.cli verify-production-readiness \
+  --verify-file /tmp/veronica-production-readiness.json
+(cd tools/witness_go && go run . verify-production-readiness /tmp/veronica-production-readiness.json)
+```
+
+完整最终生产批准核查清单、不可变锚点与签批流程见 [R36_PRODUCTION_APPROVAL_SIGNOFF_PACKET.md](../plans/contract_foundation/R36_PRODUCTION_APPROVAL_SIGNOFF_PACKET.md)。
+
+> 诚实边界：`veronica-r36-production-readiness-v1` 强制保持 `prototype_only: true`、`formal_module_admission_passed: false`、`formal_scenario_evaluation_passed: false`、`formal_production_readiness_passed: false`、`public_activation_created: false`、`production_approved: false` 及全部 8 项诚实成熟度标志，最终 `ProductionApproval` 必须由授权负责人在目标生产环境独立签批。

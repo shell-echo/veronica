@@ -30,7 +30,7 @@ from veronica import (
     PLATFORM_INTEGRATION_GATE_PASSED,
     PRODUCTION_APPROVED,
 )
-from veronica.adapters.signature_boundary import SignatureVerificationError
+from veronica.adapters.signature_boundary import NonceStorePort, SignatureVerificationError
 
 
 ED25519_ROTATION_REPORT_FORMAT = 'veronica-ap00-ed25519-rotation-v1'
@@ -199,6 +199,7 @@ class Ed25519SignatureAdapter:
         *,
         max_skew_seconds: int = 300,
         max_nonce_cache: int = 100_000,
+        nonce_store: Optional[NonceStorePort] = None,
     ) -> None:
         if not isinstance(public_keys, Mapping) or len(public_keys) == 0:
             raise ValueError('ed25519-public-keys-empty')
@@ -206,6 +207,8 @@ class Ed25519SignatureAdapter:
             raise ValueError('ed25519-invalid-max-skew')
         if type(max_nonce_cache) is not int or max_nonce_cache <= 0:
             raise ValueError('ed25519-invalid-max-nonce-cache')
+        if nonce_store is not None and not isinstance(nonce_store, NonceStorePort):
+            raise ValueError('ed25519-invalid-nonce-store')
         validated = {}
         for kid, raw in public_keys.items():
             if not isinstance(kid, str) or not kid.strip():
@@ -219,8 +222,13 @@ class Ed25519SignatureAdapter:
         self._public_keys = validated
         self._max_skew = max_skew_seconds
         self._max_nonce_cache = max_nonce_cache
+        self._nonce_store = nonce_store
         self._lock = threading.Lock()
         self._seen_nonces: Dict[str, int] = {}
+
+    def close(self) -> None:
+        if self._nonce_store is not None:
+            self._nonce_store.close()
 
     def verify_request(
         self,
@@ -282,6 +290,14 @@ class Ed25519SignatureAdapter:
             raise SignatureVerificationError('ed25519-signature-invalid') from exc
 
         nonce_key = f'{key_id}:{nonce}'
+        if self._nonce_store is not None:
+            try:
+                accepted = self._nonce_store.check_and_record(nonce_key, ts, ttl_seconds=self._max_skew)
+            except Exception as exc:
+                raise SignatureVerificationError('ed25519-nonce-store-unavailable') from exc
+            if not accepted:
+                raise SignatureVerificationError('ed25519-nonce-replay')
+            return
         with self._lock:
             cutoff = now_sec - self._max_skew
             stale = [k for k, seen_ts in self._seen_nonces.items() if seen_ts < cutoff]

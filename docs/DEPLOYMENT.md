@@ -30,7 +30,7 @@ docker compose -f compose.a3.yaml ps
 | `--data-dir` | CLI 参数 | 本地持久化数据目录（如 `/var/lib/veronica`） |
 | `--modules-root` | CLI 参数 | 受治理模块目录路径（如 `/app/modules`） |
 | `--ed25519-pubkeys-file` | CLI 参数 | Ed25519 多密钥环 JSON 文件路径（进程启动时加载） |
-| `VERONICA_AGENT_POSTGRES_DSN` | 环境变量 | PostgreSQL 连接串；启用后 Agent 授权、会话、轮次与审计表自动切换至 PostgreSQL |
+| `VERONICA_AGENT_POSTGRES_DSN`（或 `VERONICA_POSTGRES_DSN`） | 环境变量 | PostgreSQL 连接串；启用后 Agent 表、工作单、受治理模块生命周期及分布式防重放 Nonce（UNLOGGED 表）统一托管至 PostgreSQL |
 | `VERONICA_WORKSPACE_SEARCH_ROOT` | 环境变量 | 只读工作区检索模块的显式根目录约束（不设置时该模块默认拒绝访问） |
 | `VERONICA_POSTGRES_PASSWORD` | Compose 变量 | `compose.a3.yaml` 必填项，用于初始化 PostgreSQL 与拼装 `VERONICA_AGENT_POSTGRES_DSN` |
 | `VERONICA_ED25519_PUBKEYS_FILE` | Compose 变量 | `compose.a3.yaml` 必填项，将宿主机公钥环文件以只读方式挂载进容器 |
@@ -47,7 +47,7 @@ docker compose -f compose.a3.yaml ps
 2. 通过 Secret 注入真实 `VERONICA_AGENT_POSTGRES_DSN`，确保容器可访问受保护的 PostgreSQL 实例。
 3. 按目标环境镜像仓库地址更新 `Deployment` 中的容器镜像标签与拉取策略。
 
-> **多副本存储说明**：当前 `VERONICA_AGENT_POSTGRES_DSN` 持久化 Agent 相关 4 张核心表，而工作单与模块注册表默认落盘在容器本地数据目录。若开启多副本水平扩展，请先将工作单与模块状态统一接入共享持久化存储（详见 [路线图](ROADMAP.md) 与 [当前状态](../STATUS.md)）。
+> **多副本共享状态说明**：启用 `VERONICA_AGENT_POSTGRES_DSN`（或 `VERONICA_POSTGRES_DSN`）后，Agent 授权/会话/审计、工作单状态、受治理模块生命周期与分布式防重放 Nonce 均自动统一同步至共享 PostgreSQL，并经由 `pg_advisory_lock` 实现跨副本序列化，可直接支撑 Kubernetes 多副本无状态部署。
 
 ## 3. 零停机 Ed25519 密钥轮换
 

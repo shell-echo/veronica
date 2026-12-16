@@ -1,0 +1,298 @@
+"""Integration tests for multi-replica shared platform state, distributed nonce stores,
+prompt-token budget pre-checks, module logical clock longevity, and zero-extra-PYTHONPATH bootstrap.
+"""
+
+from __future__ import annotations
+
+import importlib.util
+import os
+from pathlib import Path
+import sqlite3
+import subprocess
+import sys
+import tempfile
+import time
+import unittest
+
+from veronica.adapters import (
+    Ed25519SignatureAdapter,
+    HmacSignatureAdapter,
+    InMemoryNonceStore,
+    LlmCompletionRequest,
+    LlmCompletionResponse,
+    LlmMessage,
+    LlmUsageRecord,
+    NonceStorePort,
+    PlatformStateStorePort,
+    PostgresNonceStore,
+    PostgresPlatformStateStore,
+    SignatureVerificationError,
+    SqliteNonceStore,
+    SqliteSharedPlatformStateStore,
+    sign_ed25519_request,
+)
+from veronica.module_host import DEFAULT_ADMISSION_TTL_TICKS, GovernedModuleHost
+from veronica.multi_process_topology import (
+    MAX_NONCE_CACHE,
+    InterserviceAuthVerifier,
+    sign_interservice_headers,
+)
+from veronica.tenant_runtime import (
+    MultiTenantPlatformRuntime,
+    WorkOrderMetadataCorruptedError,
+    verify_audit_snapshot,
+    verify_module_audit_snapshot,
+)
+
+
+REPO_ROOT = Path(__file__).resolve().parents[2]
+HAS_CRYPTO = importlib.util.find_spec('cryptography') is not None
+
+
+class _SpyLlmProvider:
+    def __init__(self) -> None:
+        self.call_count = 0
+
+    def complete(self, request: LlmCompletionRequest) -> LlmCompletionResponse:
+        self.call_count += 1
+        return LlmCompletionResponse(
+            provider_id='spy-llm',
+            model=request.model,
+            content='ok',
+            finish_reason='stop',
+            usage=LlmUsageRecord(
+                provider_id='spy-llm',
+                model=request.model,
+                prompt_tokens=2,
+                completion_tokens=3,
+                total_tokens=5,
+            ),
+            response_digest='sha256:' + ('a' * 64),
+        )
+
+
+class TestSharedStateAndDistributedNonces(unittest.TestCase):
+    def test_two_replica_shared_workorder_and_module_state_sync_and_tamper_guards(self) -> None:
+        with tempfile.TemporaryDirectory() as td:
+            root = Path(td)
+            shared_db = root / 'shared_platform_state.sqlite'
+            store_a = SqliteSharedPlatformStateStore(shared_db)
+            store_b = SqliteSharedPlatformStateStore(shared_db)
+            self.assertIsInstance(store_a, PlatformStateStorePort)
+
+            rt_a = MultiTenantPlatformRuntime(
+                root / 'replica_a',
+                modules_root=REPO_ROOT / 'modules',
+                platform_state_store=store_a,
+            )
+            rt_b = MultiTenantPlatformRuntime(
+                root / 'replica_b',
+                modules_root=REPO_ROOT / 'modules',
+                platform_state_store=store_b,
+            )
+            try:
+                # 1. WorkOrder run on Replica A is immediately visible, auditable, and ownership-enforced on Replica B.
+                run_a = rt_a.run_work_order('tenant-x', 'principal-1', 'tenant-x', 'wo-shared-1')
+                listed_b = rt_b.list_work_orders('tenant-x', 'principal-1', 'tenant-x')
+                self.assertEqual(listed_b['work_orders'], ['wo-shared-1'])
+
+                obs_b = rt_b.get_observation('tenant-x', 'principal-1', 'tenant-x', 'wo-shared-1')
+                self.assertEqual(obs_b['observation']['observation_digest'], run_a['observation_digest'])
+
+                aud_a = rt_a.get_audit_snapshot('tenant-x', 'principal-1', 'tenant-x', 'wo-shared-1')
+                aud_b = rt_b.get_audit_snapshot('tenant-x', 'principal-1', 'tenant-x', 'wo-shared-1')
+                self.assertEqual(aud_a['audit_snapshot_digest'], aud_b['audit_snapshot_digest'])
+                self.assertTrue(verify_audit_snapshot(aud_b)['verified'])
+
+                # Cross-principal read on Replica B fails closed 403.
+                with self.assertRaisesRegex(PermissionError, 'cross-principal-access-denied'):
+                    rt_b.get_audit_snapshot('tenant-x', 'principal-2', 'tenant-x', 'wo-shared-1')
+
+                # 2. Governed module admitted on Replica A is immediately invokable on Replica B,
+                #    and revoked on Replica A immediately blocks invocation on Replica B.
+                rt_a.admit_module('tenant-x', 'principal-1', 'tenant-x', 'echo_governed_module')
+                inv_b = rt_b.invoke_module(
+                    'tenant-x', 'principal-1', 'tenant-x', 'echo_governed_module', {'message': 'hi-from-b'},
+                )
+                self.assertEqual(inv_b['result']['echo'], 'hi-from-b')
+
+                rev_a = rt_a.revoke_module('tenant-x', 'principal-1', 'tenant-x', 'echo_governed_module')
+                self.assertEqual(rev_a['state'], 'revoked')
+
+                with self.assertRaisesRegex(ValueError, 'formal-admission-revoked'):
+                    rt_b.invoke_module(
+                        'tenant-x', 'principal-1', 'tenant-x', 'echo_governed_module', {'message': 'blocked'},
+                    )
+
+                mod_aud_a = rt_a.get_module_audit_snapshot('tenant-x', 'principal-1', 'tenant-x')
+                mod_aud_b = rt_b.get_module_audit_snapshot('tenant-x', 'principal-1', 'tenant-x')
+                self.assertEqual(mod_aud_a['module_audit_snapshot_digest'], mod_aud_b['module_audit_snapshot_digest'])
+                self.assertTrue(verify_module_audit_snapshot(mod_aud_b)['verified'])
+
+                # 3. Tampered shared bundle digest fails closed on Replica B sync.
+                conn = sqlite3.connect(str(shared_db))
+                try:
+                    conn.execute(
+                        "UPDATE veronica_workorder_state SET bundle_sha256 = ?, version = version + 1 WHERE work_order_id = ?",
+                        ('sha256:' + ('0' * 64), 'wo-shared-1'),
+                    )
+                    conn.commit()
+                finally:
+                    conn.close()
+                with self.assertRaisesRegex(WorkOrderMetadataCorruptedError, 'platform-state-workorder-bundle-tampered'):
+                    rt_b.get_observation('tenant-x', 'principal-1', 'tenant-x', 'wo-shared-1')
+            finally:
+                rt_a.close()
+                rt_b.close()
+                store_a.close()
+                store_b.close()
+
+    def test_distributed_nonce_stores_hmac_and_ed25519_cross_replica_replay(self) -> None:
+        # 1. InMemoryNonceStore bounded FIFO eviction & replay rejection
+        mem = InMemoryNonceStore(max_entries=2)
+        self.assertIsInstance(mem, NonceStorePort)
+        now = int(time.time())
+        self.assertTrue(mem.check_and_record('k:n1', now, ttl_seconds=60))
+        self.assertFalse(mem.check_and_record('k:n1', now, ttl_seconds=60))
+        self.assertTrue(mem.check_and_record('k:n2', now, ttl_seconds=60))
+        self.assertTrue(mem.check_and_record('k:n3', now, ttl_seconds=60))
+        self.assertFalse(mem.check_and_record('k:n2', now, ttl_seconds=60))
+        self.assertFalse(mem.check_and_record('k:n3', now, ttl_seconds=60))
+        mem.close()
+
+        with self.assertRaisesRegex(ValueError, 'nonce-store-invalid-max-entries'):
+            InMemoryNonceStore(max_entries=0)
+
+        # 2. InterserviceAuthVerifier with evict_on_full=True does not DoS at MAX_NONCE_CACHE
+        secret = 'super-strong-hmac-secret-0123456789'
+        evict_v = InterserviceAuthVerifier(secret, evict_on_full=True)
+        evict_v._seen_nonces = {f'old-nonce-{i:016d}': now for i in range(MAX_NONCE_CACHE)}
+        hdrs = sign_interservice_headers(secret, 'GET', '/health', b'')
+        evict_v.verify('GET', '/health', hdrs, b'')
+        self.assertEqual(len(evict_v._seen_nonces), MAX_NONCE_CACHE)
+
+        # 3. SqliteNonceStore cross-replica HMAC anti-replay + symlink guard
+        with tempfile.TemporaryDirectory() as td:
+            db_path = Path(td) / 'nonces.sqlite'
+            ns_a = SqliteNonceStore(db_path)
+            ns_b = SqliteNonceStore(db_path)
+            try:
+                v_a = HmacSignatureAdapter(InterserviceAuthVerifier(secret, nonce_store=ns_a))
+                v_b = HmacSignatureAdapter(InterserviceAuthVerifier(secret, nonce_store=ns_b))
+                h = sign_interservice_headers(secret, 'POST', '/v1/test', b'{}')
+                v_a.verify_request('POST', '/v1/test', h, b'{}')
+                with self.assertRaisesRegex(SignatureVerificationError, 'auth-nonce-replayed'):
+                    v_b.verify_request('POST', '/v1/test', h, b'{}')
+
+                if HAS_CRYPTO:
+                    from cryptography.hazmat.primitives.asymmetric.ed25519 import Ed25519PrivateKey
+                    from cryptography.hazmat.primitives.serialization import Encoding, NoEncryption, PrivateFormat, PublicFormat
+
+                    sk = Ed25519PrivateKey.generate()
+                    sk_bytes = sk.private_bytes(Encoding.Raw, PrivateFormat.Raw, NoEncryption())
+                    pk_bytes = sk.public_key().public_bytes(Encoding.Raw, PublicFormat.Raw)
+                    ed_a = Ed25519SignatureAdapter({'k1': pk_bytes}, nonce_store=ns_a)
+                    ed_b = Ed25519SignatureAdapter({'k1': pk_bytes}, nonce_store=ns_b)
+                    eh = sign_ed25519_request('k1', sk_bytes, 'GET', '/metrics', b'')
+                    ed_a.verify_request('GET', '/metrics', eh, b'')
+                    with self.assertRaisesRegex(SignatureVerificationError, 'ed25519-nonce-replay'):
+                        ed_b.verify_request('GET', '/metrics', eh, b'')
+            finally:
+                ns_a.close()
+                ns_b.close()
+
+            sym = Path(td) / 'sym.sqlite'
+            sym.symlink_to(db_path)
+            with self.assertRaisesRegex(ValueError, 'nonce-store-symlink-rejected'):
+                SqliteNonceStore(sym)
+            with self.assertRaisesRegex(ValueError, 'platform-state-symlink-forbidden'):
+                SqliteSharedPlatformStateStore(sym)
+
+        # 4. Postgres adapters validate DSN/timeout lazily without requiring asyncpg at construction
+        with self.assertRaisesRegex(ValueError, 'postgres-invalid-dsn'):
+            PostgresPlatformStateStore('http://not-postgres')
+        with self.assertRaisesRegex(ValueError, 'postgres-invalid-dsn'):
+            PostgresNonceStore('not-a-dsn')
+        pg_ps = PostgresPlatformStateStore('postgresql://user:pass@127.0.0.1:5432/veronica')
+        pg_ns = PostgresNonceStore('postgresql://user:pass@127.0.0.1:5432/veronica')
+        self.assertIsInstance(pg_ps, PlatformStateStorePort)
+        self.assertIsInstance(pg_ns, NonceStorePort)
+        self.assertNotIn('pass', repr(pg_ps))
+        self.assertNotIn('pass', repr(pg_ns))
+        pg_ps.close()
+        pg_ns.close()
+
+    def test_prompt_token_budget_precheck_and_module_clock_longevity(self) -> None:
+        with tempfile.TemporaryDirectory() as td:
+            root = Path(td)
+            spy = _SpyLlmProvider()
+            rt = MultiTenantPlatformRuntime(root / 'rt', modules_root=REPO_ROOT / 'modules', llm_provider=spy)
+            try:
+                rt.issue_agent_grant(
+                    'tenant-b', 'principal-b', 'tenant-b',
+                    {
+                        'grant_id': 'g-prompt',
+                        'allowed_models': ['gpt-4o-mini'],
+                        'budget_token_limit': 40,
+                        'max_tokens_per_call': 20,
+                    },
+                )
+                # Oversized prompt (240 bytes -> ~60 estimated tokens > 40 budget) must fail closed BEFORE LLM call.
+                with self.assertRaisesRegex(PermissionError, 'agent-budget-exceeded'):
+                    rt.execute_agent_turn(
+                        'tenant-b', 'principal-b', 'tenant-b',
+                        {
+                            'grant_id': 'g-prompt',
+                            'work_order_id': 'wo-1',
+                            'model': 'gpt-4o-mini',
+                            'messages': [{'role': 'user', 'content': 'a' * 240}],
+                            'max_tokens': 1,
+                        },
+                    )
+                self.assertEqual(spy.call_count, 0)
+
+                # Normal small prompt within budget succeeds.
+                ok = rt.execute_agent_turn(
+                    'tenant-b', 'principal-b', 'tenant-b',
+                    {
+                        'grant_id': 'g-prompt',
+                        'work_order_id': 'wo-1',
+                        'model': 'gpt-4o-mini',
+                        'messages': [{'role': 'user', 'content': 'hello'}],
+                        'max_tokens': 20,
+                    },
+                )
+                self.assertEqual(ok['status'], 'completed')
+                self.assertEqual(spy.call_count, 1)
+            finally:
+                rt.close()
+
+            # Module logical clock longevity: admitted module stays valid well past 1,000 ticks.
+            self.assertGreaterEqual(DEFAULT_ADMISSION_TTL_TICKS, 10_000_000)
+            host = GovernedModuleHost(root / 'mod', REPO_ROOT / 'modules')
+            try:
+                host.admit_and_activate('echo_governed_module', now=20)
+                res = host.invoke_module('echo_governed_module', {'message': 'long-lived'}, now=5000)
+                self.assertEqual(res['result']['echo'], 'long-lived')
+            finally:
+                host.close()
+
+    def test_veronica_imports_without_contract_source_inputs_in_pythonpath(self) -> None:
+        env = dict(os.environ)
+        env['PYTHONPATH'] = str(REPO_ROOT / 'src')
+        env.pop('VERONICA_CONTRACT_ROOT', None)
+        proc = subprocess.run(
+            [sys.executable, '-B', '-c', 'import veronica.cli; import data_handling_r36; print("OK")'],
+            cwd=str(REPO_ROOT),
+            env=env,
+            capture_output=True,
+            text=True,
+            timeout=15,
+            check=False,
+        )
+        self.assertEqual(proc.returncode, 0, msg=proc.stderr)
+        self.assertEqual(proc.stdout.strip(), 'OK')
+
+
+if __name__ == '__main__':
+    unittest.main()

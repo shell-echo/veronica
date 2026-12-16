@@ -77,6 +77,20 @@ def _canonical_digest(obj: dict) -> str:
     return 'sha256:' + hashlib.sha256(raw).hexdigest()
 
 
+def _estimate_prompt_tokens(request: LlmCompletionRequest) -> int:
+    """Conservative deterministic lower-bound prompt token estimate for pre-call budget checks."""
+    total = 0
+    for m in request.messages:
+        if m.content:
+            words = len(m.content.split())
+            if m.role in ('user', 'system'):
+                byte_len = len(m.content.encode('utf-8'))
+                total += max(words, byte_len // 4)
+            else:
+                total += words
+    return total
+
+
 def _honest_maturity() -> dict:
     return {
         'formal_contract_gate_passed': FORMAL_CONTRACT_GATE_PASSED,
@@ -257,7 +271,8 @@ class GovernedAgentLlmRunner:
 
             budget_limit = int(grant['budget_token_limit'])
             used_before = self._store.used_tokens_for_grant(gid)
-            if used_before + request.max_tokens > budget_limit:
+            est_prompt_tokens = _estimate_prompt_tokens(request)
+            if used_before + request.max_tokens > budget_limit or used_before + est_prompt_tokens > budget_limit:
                 raise PermissionError('agent-budget-exceeded')
 
             turn_id = self._next_turn_id(wid)

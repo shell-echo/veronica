@@ -65,7 +65,7 @@ PYTHONPATH=src:spec/contract/source_inputs python3 -B -m veronica.cli verify-dep
 - **Ed25519 公钥环轮换（方案 A2 / A3 推荐）**：
   1. 阶段 1（重叠期）：在只读 Secret/ConfigMap 公钥环中同时启用旧公钥 `k1` 与新公钥 `k2`，滚动重启全部副本并确认 `GET /ready == 200`；
   2. 阶段 2（客户端切流）：全部调用方切换至 `k2` 签名并确认 `veronica_auth_rejections_401_total` 零异常突增；
-  3. 阶段 3（吊销旧钥）：移除 `k1`（或置为吊销），滚动重启并验证旧 `k1` 请求立即被拒绝 `401`（上线前可用 `veronica verify-ed25519-rotation` 实机演练）。
+  3. 阶段 3（吊销旧钥）：从运行时公钥环 JSON 文件（`--ed25519-pubkeys-file`，schema 为 `{"keys": {"<key_id>": "<64-hex>"}}`，不包含 `revoked` 字段）中移除 `k1`，滚动重启并验证旧 `k1` 请求立即被拒绝 `401`（上线前可用 `veronica verify-ed25519-rotation` 实机演练）。
 - **HMAC 共享密钥轮换**：通过 `VERONICA_INTERSERVICE_SECRET`（新主密钥）+ `VERONICA_INTERSERVICE_PREVIOUS_SECRET`（旧密钥重叠）执行相同的 3 阶段切流，重叠期内持续开启 Nonce 防重放（重放即刻 `401`）。
 
 ---
@@ -74,9 +74,9 @@ PYTHONPATH=src:spec/contract/source_inputs python3 -B -m veronica.cli verify-dep
 
 - **方案 A3（PostgreSQL 16 多副本）**：
   - 启用连续 WAL 归档（PITR）与定时逻辑备份（`pg_dump --format=custom`），备份文件加密异地存储；
-  - 恢复演练后，通过只读 `auditor` 角色调用 `GET /v1/tenants/<t>/agent/audit` 并经 Python CLI 与 Go Witness `verify-agent-audit` 双语言离线验真，确认 `completed_turn_count`、`total_tokens_used` 与 BP03 剩余预算完全延续。
+  - 恢复演练后，通过只读 `auditor` 角色调用 `GET /v1/tenants/<t>/agent/audit` 并经 Python CLI `veronica verify-agent-audit-snapshot` 与 Go Witness `verify-agent-audit` 双语言离线验真，确认 `completed_turn_count`、`total_tokens_used` 与 BP03 剩余预算完全延续。
 - **方案 A2（单机 SQLite WAL）**：
-  - 严禁在进程运行期直接 `cp` WAL 活跃库；必须使用 SQLite 在线备份 API（`sqlite3.Connection.backup`）导出干净快照（同时校验零符号链接），恢复后执行 `verify-audit-snapshot` / `verify-module-audit` / `verify-agent-audit` 三域离线验真并验证 BP03 预算门控继续生效。
+  - 严禁在进程运行期直接 `cp` WAL 活跃库；必须使用 SQLite 在线备份 API（`sqlite3.Connection.backup`）导出干净快照（同时校验零符号链接），恢复后分别经 Python CLI（`verify-audit-snapshot` / `verify-module-audit-snapshot` / `verify-agent-audit-snapshot`）与 Go Witness（`verify-workorder-audit` / `verify-module-audit` / `verify-agent-audit`）执行三域双语言离线验真，并验证 BP03 预算门控继续生效。
 
 ---
 

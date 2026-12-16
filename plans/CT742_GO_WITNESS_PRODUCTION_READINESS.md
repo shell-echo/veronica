@@ -31,7 +31,7 @@
 
 ## 4. 状态 / 阶段
 
-- 当前状态：`in_progress`
+- 当前状态：`accepted`
 - 所属阶段：AP00 / r36 生产就绪总控闭环（CT741–CT743 第 2 片，非正式 Gate 签发声明）
 
 ## 5. 验证计划
@@ -48,4 +48,9 @@
 
 ## 7. 偏差与剩余风险
 
-- 待实测与独立审查完成后登记。
+- **无功能或契约偏差**；全仓零遗留 P3。
+- **Go `1.26.10` 与三套 Python 跨语言实测**：
+  - `gofmt -l tools/witness_go` 零差异、`go vet ./...` 零警告、`go test -count=1 -v ./...` **13/13 PASS（`0.340s`）**，`tools/witness_go/go.mod` 零第三方依赖且无 `go.sum`。
+  - 裸 Apple Python `3.9.6`、裸 Python `3.13.16` 与隔离 Option A2（`tools/runtime/.venv/bin/python`）运行 `tests.integration.test_go_witness_cross_language`（全 13 类制品）全部 **2/2 OK** 零警告。
+- **独立只读审查结论**：首审发现 `test_go_witness_cross_language.py:688` 唯一 1 处注释编号 `P3-1`（`# 12.` → `# 13.`），修复后复审闭环 **`APPROVED (P1=0, P2=0, P3=0)`**。
+- **剩余边界（诚实成熟度）**：Go Witness 跨语言验真属于本地/CI 防篡改验证工具，不改变任何 formal Gate 状态或 `production_approved: false`。

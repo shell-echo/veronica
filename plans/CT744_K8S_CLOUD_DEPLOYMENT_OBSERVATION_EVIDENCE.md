@@ -33,7 +33,7 @@
 
 ## 4. 状态 / 阶段
 
-- 当前状态：`in_progress`
+- 当前状态：`accepted`
 - 所属阶段：AP00 / 目标生产候选 Kubernetes 集群实机部署观测证据归档（非正式 Gate 签发声明）
 
 ## 5. 验证计划
@@ -50,4 +50,9 @@
 
 ## 7. 偏差与剩余风险
 
-- 待独立审查完成后登记。
+- **无功能、安全或脱敏偏差**；全仓零遗留 P3。
+- **验证与审查结论**：
+  - 本地链接核查：`CT744` 计划 **2/2**、`K8S_CLOUD_DEPLOYMENT_OBSERVATION_EVIDENCE.md` **7/7**、`plans/README.md` 索引 **1/1** 全部有效；静态扫描确认零私钥、零数据库密码/DSN、零公网/私网 IP 地址、零裸 Git Commit SHA；`git diff --check` 干净。
+  - 云端 `v1.37.3+k3s1`（`linux/amd64`）实机恢复后审计快照（`sha256:3a7f42b0626e65b6166bd3c1ecb164505f1305b19f082b7547f58e52b364289f`，`completed_turn_count = 4`，`total_tokens_used = 15`）已通过 Apple Python `3.9.6`、Python `3.13.16` 与零外部依赖 Go `1.26.10` Witness 三方离线验真 `verified: true`。
+  - 独立只读审查首审即获 **`APPROVED (P1=0, P2=0, P3=0)`**。
+- **剩余边界（诚实成熟度）**：本云端实机部署观测归档严守非正式 Gate 声明（`prototype_only: true`、`formal_deployment_qualification_passed: false`、`public_activation_created: false`、`production_approved: false`）；正式 `DeploymentQualificationGate`、`ProductionReadiness` 与最终 `ProductionApproval` 须由授权负责人审阅本报告与上游归档后独立签发。

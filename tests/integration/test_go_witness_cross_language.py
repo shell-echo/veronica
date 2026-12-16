@@ -606,6 +606,85 @@ class TestGoSecondLanguageKernelWitness(unittest.TestCase):
                 self.assertEqual(esg_parsed['signed_result_count'], 0)
                 self.assertFalse(esg_parsed['eligible_for_freeze_decision'])
 
+            # 12. Deployment qualification candidate evidence bundle (CT738 / CT739)
+            from veronica.deployment_qualification_verifier import (
+                run_deployment_qualification_verifier,
+                verify_deployment_qualification_bundle,
+            )
+
+            dq_bundle = run_deployment_qualification_verifier(REPO_ROOT)
+            self.assertTrue(verify_deployment_qualification_bundle(dq_bundle)['verified'])
+            dq_p = tmp / 'deployment_qualification.json'
+            dq_raw = json.dumps(dq_bundle, indent=2, sort_keys=True, ensure_ascii=False, allow_nan=False)
+            dq_p.write_text(dq_raw, encoding='utf-8')
+
+            dq_res = subprocess.run(
+                [str(bin_path), 'verify-deployment-qualification', str(dq_p)],
+                capture_output=True, text=True, check=False,
+            )
+            self.assertEqual(dq_res.returncode, 0, msg=f'Go DQ verify failed: {dq_res.stderr}')
+            dq_parsed = json.loads(dq_res.stdout)
+            self.assertTrue(dq_parsed['verified'])
+            self.assertEqual(dq_parsed['witness_language'], 'go')
+            self.assertEqual(dq_parsed['passed_count'], 8)
+            self.assertTrue(dq_parsed['all_checks_passed'])
+            self.assertTrue(dq_parsed['prototype_only'])
+            self.assertFalse(dq_parsed['formal_deployment_qualification_passed'])
+            self.assertFalse(dq_parsed['public_activation_created'])
+            self.assertFalse(dq_parsed['production_approved'])
+            self.assertEqual(dq_parsed['deployment_qualification_digest'], dq_bundle['deployment_qualification_digest'])
+
+            # Negative: 1-byte tamper, re-signed honesty flip, check-order swap, and duplicate JSON key
+            dq_tampered = copy.deepcopy(dq_bundle)
+            dq_tampered['checks'][0]['detail'] = 'tampered'
+            dq_tamp_p = tmp / 'dq_tampered.json'
+            dq_tamp_p.write_text(json.dumps(dq_tampered, indent=2, sort_keys=True, ensure_ascii=False), encoding='utf-8')
+            dq_tamp_res = subprocess.run(
+                [str(bin_path), 'verify-deployment-qualification', str(dq_tamp_p)],
+                capture_output=True, text=True, check=False,
+            )
+            self.assertNotEqual(dq_tamp_res.returncode, 0)
+            self.assertIn('dq-bundle-digest-tampered', dq_tamp_res.stderr)
+
+            dq_dishonest = copy.deepcopy(dq_bundle)
+            dq_dishonest['formal_deployment_qualification_passed'] = True
+            dq_dishonest_body = {k: v for k, v in dq_dishonest.items() if k != 'deployment_qualification_digest'}
+            dq_dishonest['deployment_qualification_digest'] = 'sha256:' + hashlib.sha256(
+                json.dumps(dq_dishonest_body, sort_keys=True, separators=(',', ':'), ensure_ascii=False).encode('utf-8')
+            ).hexdigest()
+            dq_dis_p = tmp / 'dq_dishonest.json'
+            dq_dis_p.write_text(json.dumps(dq_dishonest, indent=2, sort_keys=True, ensure_ascii=False), encoding='utf-8')
+            dq_dis_res = subprocess.run(
+                [str(bin_path), 'verify-deployment-qualification', str(dq_dis_p)],
+                capture_output=True, text=True, check=False,
+            )
+            self.assertNotEqual(dq_dis_res.returncode, 0)
+            self.assertIn('dq-bundle-formal-dq-passed-must-be-false', dq_dis_res.stderr)
+
+            dq_swapped = copy.deepcopy(dq_bundle)
+            dq_swapped['checks'][0], dq_swapped['checks'][1] = dq_swapped['checks'][1], dq_swapped['checks'][0]
+            dq_swapped_body = {k: v for k, v in dq_swapped.items() if k != 'deployment_qualification_digest'}
+            dq_swapped['deployment_qualification_digest'] = 'sha256:' + hashlib.sha256(
+                json.dumps(dq_swapped_body, sort_keys=True, separators=(',', ':'), ensure_ascii=False).encode('utf-8')
+            ).hexdigest()
+            dq_swap_p = tmp / 'dq_swapped.json'
+            dq_swap_p.write_text(json.dumps(dq_swapped, indent=2, sort_keys=True, ensure_ascii=False), encoding='utf-8')
+            dq_swap_res = subprocess.run(
+                [str(bin_path), 'verify-deployment-qualification', str(dq_swap_p)],
+                capture_output=True, text=True, check=False,
+            )
+            self.assertNotEqual(dq_swap_res.returncode, 0)
+            self.assertIn('dq-bundle-check-id-order-mismatch:DQ-01', dq_swap_res.stderr)
+
+            dq_dup_p = tmp / 'dq_dup.json'
+            dq_dup_p.write_text('{"production_approved": true, ' + dq_raw.strip()[1:], encoding='utf-8')
+            dq_dup_res = subprocess.run(
+                [str(bin_path), 'verify-deployment-qualification', str(dq_dup_p)],
+                capture_output=True, text=True, check=False,
+            )
+            self.assertNotEqual(dq_dup_res.returncode, 0)
+            self.assertIn('witness-duplicate-json-key', dq_dup_res.stderr)
+
 
 if __name__ == '__main__':
     unittest.main()

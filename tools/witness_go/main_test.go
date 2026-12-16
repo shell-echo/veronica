@@ -1774,3 +1774,159 @@ func TestVerifySignedGateBundleEd25519PositiveAndNegative(t *testing.T) {
 		t.Fatalf("expected duplicate JSON key rejection, rc=%d stderr=%q", rc, errBuf.String())
 	}
 }
+
+func TestVerifyDeploymentQualificationPositiveAndNegative(t *testing.T) {
+	makeMat := func() map[string]any {
+		return map[string]any{
+			"application_dependency_lock_passed": false,
+			"contract_issued":                    false,
+			"deployment_qualified":               false,
+			"formal_contract_gate_passed":        false,
+			"original_parents_open":              json.Number("8600"),
+			"platform_integration_gate_passed":   false,
+			"production_approved":                false,
+			"r36_49_formal_status":               "not_executed",
+		}
+	}
+	makeBody := func() map[string]any {
+		checks := make([]any, 0, len(expectedDQCheckIDs))
+		for _, cid := range expectedDQCheckIDs {
+			checks = append(checks, map[string]any{
+				"check_id": cid,
+				"domain":   "dq_domain_" + cid,
+				"passed":   true,
+				"detail":   "verified-" + cid,
+			})
+		}
+		return map[string]any{
+			"format":                                 formatDeploymentQual,
+			"subject_branch":                         dqSubjectBranch,
+			"kernel_baseline_digest":                 "sha256:" + strings.Repeat("1", 64),
+			"k8s_a3_contracts_digest":                "sha256:" + strings.Repeat("2", 64),
+			"archived_keyring_digest":                "sha256:" + strings.Repeat("3", 64),
+			"archived_signed_bundle_digest":          "sha256:" + strings.Repeat("4", 64),
+			"checks":                                 checks,
+			"check_count":                            json.Number("8"),
+			"passed_count":                           json.Number("8"),
+			"failed_count":                           json.Number("0"),
+			"all_checks_passed":                      true,
+			"prototype_only":                         true,
+			"formal_deployment_qualification_passed": false,
+			"public_activation_created":              false,
+			"production_approved":                    false,
+			"maturity":                               makeMat(),
+		}
+	}
+	seal := func(body map[string]any) map[string]any {
+		d, err := canonicalDigest(body)
+		if err != nil {
+			t.Fatalf("seal dq failed: %v", err)
+		}
+		out := map[string]any{"deployment_qualification_digest": d}
+		for k, v := range body {
+			out[k] = v
+		}
+		return out
+	}
+
+	// Positive
+	good := seal(makeBody())
+	res, err := verifyDeploymentQualificationBundle(good)
+	if err != nil || res["verified"] != true || res["witness_language"] != "go" || res["passed_count"] != int64(8) || res["all_checks_passed"] != true || res["formal_deployment_qualification_passed"] != false || res["public_activation_created"] != false || res["production_approved"] != false {
+		t.Fatalf("expected valid DQ bundle, got res=%v err=%v", res, err)
+	}
+
+	// Negative: tampered digest
+	badDig := seal(makeBody())
+	badDig["deployment_qualification_digest"] = "sha256:" + strings.Repeat("0", 64)
+	if _, err := verifyDeploymentQualificationBundle(badDig); err == nil || !strings.Contains(err.Error(), "dq-bundle-digest-tampered") {
+		t.Fatalf("expected digest tamper rejection, got: %v", err)
+	}
+
+	// Negative: all 4 honesty flags
+	for _, tc := range []struct {
+		key string
+		val any
+		err string
+	}{
+		{"prototype_only", false, "dq-bundle-prototype-only-must-be-true"},
+		{"formal_deployment_qualification_passed", true, "dq-bundle-formal-dq-passed-must-be-false"},
+		{"public_activation_created", true, "dq-bundle-public-activation-must-be-false"},
+		{"production_approved", true, "dq-bundle-production-approved-must-be-false"},
+	} {
+		mut := makeBody()
+		mut[tc.key] = tc.val
+		if _, err := verifyDeploymentQualificationBundle(seal(mut)); err == nil || !strings.Contains(err.Error(), tc.err) {
+			t.Fatalf("expected %s rejection, got: %v", tc.err, err)
+		}
+	}
+
+	// Negative: maturity mutation
+	badMat := makeBody()
+	badMat["maturity"].(map[string]any)["deployment_qualified"] = true
+	if _, err := verifyDeploymentQualificationBundle(seal(badMat)); err == nil {
+		t.Fatalf("expected maturity tamper rejection")
+	}
+
+	// Negative: swapped check order & missing check & count mismatch & extra key
+	swapped := makeBody()
+	chkSlice := swapped["checks"].([]any)
+	chkSlice[0], chkSlice[1] = chkSlice[1], chkSlice[0]
+	if _, err := verifyDeploymentQualificationBundle(seal(swapped)); err == nil || !strings.Contains(err.Error(), "dq-bundle-check-id-order-mismatch:DQ-01") {
+		t.Fatalf("expected check order rejection, got: %v", err)
+	}
+	short := makeBody()
+	short["checks"] = short["checks"].([]any)[:7]
+	short["check_count"] = json.Number("7")
+	short["passed_count"] = json.Number("7")
+	if _, err := verifyDeploymentQualificationBundle(seal(short)); err == nil || !strings.Contains(err.Error(), "dq-bundle-checks-count-invalid") {
+		t.Fatalf("expected short checks rejection, got: %v", err)
+	}
+	badCnt := makeBody()
+	badCnt["passed_count"] = json.Number("7")
+	if _, err := verifyDeploymentQualificationBundle(seal(badCnt)); err == nil || !strings.Contains(err.Error(), "dq-bundle-passed-count-mismatch") {
+		t.Fatalf("expected count mismatch rejection, got: %v", err)
+	}
+	extra := makeBody()
+	extra["unexpected"] = 1
+	if _, err := verifyDeploymentQualificationBundle(seal(extra)); err == nil || !strings.Contains(err.Error(), "dq-bundle-unexpected-or-missing-keys") {
+		t.Fatalf("expected extra key rejection, got: %v", err)
+	}
+
+	// CLI roundtrip, symlink, duplicate key, and unexpected flag rejection
+	dir := t.TempDir()
+	dqPath := filepath.Join(dir, "dq.json")
+	var buf bytes.Buffer
+	_ = writeCanonicalJSON(&buf, good)
+	_ = os.WriteFile(dqPath, buf.Bytes(), 0o600)
+	var out, errBuf bytes.Buffer
+	if rc := runCLI([]string{"verify-deployment-qualification", dqPath}, &out, &errBuf); rc != 0 {
+		t.Fatalf("expected CLI exit 0, rc=%d stderr=%q", rc, errBuf.String())
+	}
+	symPath := filepath.Join(dir, "sym_dq.json")
+	if err := os.Symlink(dqPath, symPath); err != nil {
+		t.Fatalf("symlink failed: %v", err)
+	}
+	out.Reset()
+	errBuf.Reset()
+	if rc := runCLI([]string{"verify-deployment-qualification", symPath}, &out, &errBuf); rc == 0 || !strings.Contains(errBuf.String(), "witness-symlink-rejected") {
+		t.Fatalf("expected symlink rejection, rc=%d stderr=%q", rc, errBuf.String())
+	}
+	dupPath := filepath.Join(dir, "dup_dq.json")
+	_ = os.WriteFile(dupPath, []byte(`{"production_approved":true,`+buf.String()[1:]), 0o600)
+	out.Reset()
+	errBuf.Reset()
+	if rc := runCLI([]string{"verify-deployment-qualification", dupPath}, &out, &errBuf); rc == 0 || !strings.Contains(errBuf.String(), "witness-duplicate-json-key:production_approved") {
+		t.Fatalf("expected duplicate key rejection, rc=%d stderr=%q", rc, errBuf.String())
+	}
+	out.Reset()
+	errBuf.Reset()
+	if rc := runCLI([]string{"verify-deployment-qualification", "--keyring", dqPath, dqPath}, &out, &errBuf); rc != 2 {
+		t.Fatalf("expected exit 2 for --keyring on verify-deployment-qualification, rc=%d", rc)
+	}
+	out.Reset()
+	errBuf.Reset()
+	if rc := runCLI([]string{"verify-deployment-qualification", "--expected-gate", "SecurityGate", dqPath}, &out, &errBuf); rc != 2 {
+		t.Fatalf("expected exit 2 for --expected-gate on verify-deployment-qualification, rc=%d", rc)
+	}
+}

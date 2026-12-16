@@ -34,7 +34,7 @@
 
 ## 4. 状态 / 阶段
 
-- 当前状态：`in_progress`
+- 当前状态：`accepted`
 - 所属阶段：AP00 / r36 生产就绪总控闭环（CT741–CT743 第 3 片收官总封板，非正式 Gate 签发声明）
 
 ## 5. 验证计划
@@ -51,4 +51,20 @@
 
 ## 7. 偏差与剩余风险
 
-- 待全仓总封板与独立审查完成后登记。
+- **无功能或契约偏差**；全仓零遗留 P3。
+- **全仓总封板实测结果（CT741–CT743 收官，全部退出码 0）**：
+  - 静态与契约：`git diff --check` 零问题；`.github/workflows/veronica-ci.yml` YAML 解析通过且零 `pip install`；`pyproject.toml`（`dependencies = []`）与 `tools/witness_go/go.mod` 零外部依赖（无 `go.sum`）；`gofmt -l` 零差异；`src/veronica/cli.py` `main()` AST 零局部导入遮蔽；本地链接有效（`docs/DEPLOYMENT_PROTOTYPE.md` **26/26**、`R36_8GATE_KERNEL_FREEZE_SIGNOFF_PACKET.md` **20/20**、`R36_DEPLOYMENT_QUALIFICATION_RUNBOOK.md` **10/10**、`R36_PRODUCTION_APPROVAL_SIGNOFF_PACKET.md` **14/14**、`CT743` 计划 **4/4**）；审签总包 **11/11**、运维手册 **5/5** 与最终审签总包 **6/6** 规范摘要逐字匹配。
+  - 零外部依赖 Go `1.26.10` Witness：`go vet ./...` 零警告、`go test -count=1 -v ./...` **13/13 PASS**（`0.341s`）；实时跨语言离线验真 `freeze_readiness_dossier.json`、`deployment_qualification.json` 与 `production_readiness.json` 全部通过。
+  - 双版 Python（Apple `3.9.6` & `3.13.16`，`-B -W default`）：5 核心 **19/19 OK** + 全 **30** 套集成与 Go 跨语言 **124/124 OK**（`skipped=10`）。
+  - 隔离 Option A2（`tools/runtime/.venv/bin/python`，默认 `PATH`）：**18/18 OK** 零警告。
+  - 全部 **8** 项 CLI 跨版本（`3.9.6 == 3.13.16`）逐字节同摘要：
+    - `verify-security-gate`：`sha256:203b18b26baf61e5114baa4208cfd564819bad8c4928c0a718b90d484c63f60d`
+    - `verify-reliability-gate`：`sha256:4616fe63bffe921ac098f9e5d959e8ec0fffd023a479c3fcdb6aefed3b1d2ac6`
+    - `verify-compatibility-gate`：`sha256:1df40242a05dbea9605021894eb3db613dcfb0107c0ad35fe5d9ab4edab6b904`
+    - `build-freeze-readiness-dossier`：`sha256:3cb6a42b4bd2835f30d095c845390352a7fe1cc1ea5aa9f3e6b82b6948271329`
+    - `verify-deployment-qualification`：`sha256:9a51dd9df280f3e344ad3d2ca4318b85a74e8d3de4690b98391cd4961615e6d4`
+    - `verify-production-readiness`：`sha256:fe8bb2d6096f28e6468b8c94f412ece78cf7c8fe925bc54717ebad0c79fc07bf`（`module_catalog_digest = sha256:1ca8994ba578f89624130c5b6565fda4b995e0b0f06791d10284f110a769dd86`）
+    - `verify-kernel-freeze-chain --as-of-utc 2026-12-15T12:00:00Z`：`sha256:0cdaa2157daa200f83e85077a9524100afaad2b7a453bdfc665f701a049ff4a4`
+    - `verify-reproducible`：`488` 文件、`isolated_has_git: false`、`source_tree_digest = sha256:75c0fc3285243e6428493b0eee0d9c0639432fc3290f1ef1aa15c37ac784bf00`
+- **独立只读审查结论**：首审即获 **`APPROVED (P1=0, P2=0, P3=0)`**。
+- **剩余边界（诚实成熟度）**：所有自动化验真与最终审签总包严格保持 `prototype_only: true`、`formal_module_admission_passed: false`、`formal_scenario_evaluation_passed: false`、`formal_production_readiness_passed: false`、`public_activation_created: false` 与 `production_approved: false`；最终 `ProductionApproval` 仍须在真实目标生产集群完成上线观测后由授权负责人独立签发。

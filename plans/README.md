@@ -1,7 +1,7 @@
 # 实施切片计划索引
 
 [CT743 r36 `ProductionApproval` 最终审签总包手册归档、CI/文档同步与 CT741–CT743 全仓总封板](CT743_PRODUCTION_APPROVAL_PACKET_CI_AND_FINAL_SEAL.md)
-`in_progress`（阶段 AP00/r36 生产就绪总控闭环第 3 片收官总封板→归档无 `.git` 自包含 `R36_PRODUCTION_APPROVAL_SIGNOFF_PACKET.md`，刷新 `R36_8GATE_KERNEL_FREEZE_SIGNOFF_PACKET.md` 11/11 规范摘要，将第 30 套集成与 `verify-production-readiness` 接入 CI，同步 `docs/DEPLOYMENT_PROTOTYPE.md` §7/§9/§17 并完成双版 Python + 隔离 A2 + Go `1.26.10` Witness 全仓总封板，非正式 Gate 签发声明）。
+`accepted`（阶段 AP00/r36 生产就绪总控闭环第 3 片收官总封板→归档无 `.git` 自包含 `R36_PRODUCTION_APPROVAL_SIGNOFF_PACKET.md`（14/14 链接、6/6 不可变锚点），刷新 `R36_8GATE_KERNEL_FREEZE_SIGNOFF_PACKET.md` 11/11 规范摘要（20/20 链接），将第 30 套集成与 `verify-production-readiness` 接入零 `pip install` CI，同步 `docs/DEPLOYMENT_PROTOTYPE.md` §7/§9/§17（26/26 链接），完成双版 5 核心 **19/19** + 全 **30** 集成与 Go 跨语言 **124/124 OK** + 隔离 A2 默认 `PATH` **18/18 OK** + Go `1.26.10` Witness **13/13 PASS** + 8 项 CLI（含 `verify-production-readiness` `sha256:fe8bb2d6...` 与无 `.git` `488` 文件）跨版本同摘要总封板，独立首审 **`0/0/0`**，全仓零遗留 P3，非正式 Gate 签发声明）。
 
 [CT742 零外部依赖 Go `1.26.10` Witness 第 13 子命令 `verify-production-readiness` 与跨语言验真](CT742_GO_WITNESS_PRODUCTION_READINESS.md)
 `accepted`（阶段 AP00/r36 生产就绪总控闭环第 2 片→扩展零外部依赖 Go `1.26.10` Witness 新增第 13 子命令 `verify-production-readiness <file>`，与 Python `verify_production_readiness_bundle()` 100% 规则对齐，Go `go vet` 零警告 + **13/13 PASS** + 裸双版与隔离 A2 全 13 类制品跨语言 **2/2 OK** 零警告，独立终审 **`0/0/0`**，全仓零遗留 P3，非正式 Gate 签发声明）。

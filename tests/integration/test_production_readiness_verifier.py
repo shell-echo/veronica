@@ -126,7 +126,7 @@ class TestProductionReadinessVerifier(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, 'pr-bundle-must-be-object'):
             verify_production_readiness_bundle(None)
 
-        # Negative: _compute_module_catalog_digest rejects symlinked module dir and tampered entrypoint
+        # Negative: _compute_module_catalog_digest rejects tampered entrypoint, manifest symlink, module dir symlink, and invalid entrypoint name
         with TemporaryDirectory() as tmp:
             tdir = Path(tmp)
             mods_copy = tdir / 'modules'
@@ -146,6 +146,27 @@ class TestProductionReadinessVerifier(unittest.TestCase):
             (mods_sym / 'echo_governed_module' / 'manifest.json').symlink_to(outside)
             with self.assertRaisesRegex(ValueError, 'pr-module-manifest:echo_governed_module-symlink-rejected'):
                 _compute_module_catalog_digest(mods_sym)
+
+            # Replace module directory itself with symlink
+            mods_dir_sym = tdir / 'modules_dir_sym'
+            shutil.copytree(REPO_ROOT / 'modules', mods_dir_sym)
+            outside_dir = tdir / 'outside_echo_dir'
+            shutil.move(str(mods_dir_sym / 'echo_governed_module'), str(outside_dir))
+            (mods_dir_sym / 'echo_governed_module').symlink_to(outside_dir)
+            with self.assertRaisesRegex(ValueError, 'pr-module-dir-invalid:echo_governed_module'):
+                _compute_module_catalog_digest(mods_dir_sym)
+
+            # Traversal / non-.py entrypoint name rejected even when manifest_digest re-signed
+            mods_bad_ep = tdir / 'modules_bad_ep'
+            shutil.copytree(REPO_ROOT / 'modules', mods_bad_ep)
+            ep_m_path = mods_bad_ep / 'echo_governed_module' / 'manifest.json'
+            ep_m = json.loads(ep_m_path.read_text(encoding='utf-8'))
+            ep_m['entrypoint'] = '../evil.py'
+            ep_body = {k: v for k, v in ep_m.items() if k != 'manifest_digest'}
+            ep_m['manifest_digest'] = _canonical_digest(ep_body)
+            ep_m_path.write_text(json.dumps(ep_m, indent=2, sort_keys=True) + '\n', encoding='utf-8')
+            with self.assertRaisesRegex(ValueError, 'pr-module-entrypoint-name-invalid:echo_governed_module'):
+                _compute_module_catalog_digest(mods_bad_ep)
 
     def test_cli_verify_production_readiness_output_verify_and_negative_paths(self) -> None:
         env = dict(os.environ)
@@ -206,6 +227,24 @@ class TestProductionReadinessVerifier(unittest.TestCase):
                 )
                 self.assertNotEqual(bad_combo.returncode, 0)
                 self.assertIn('verify-file-cannot-combine-with-build-options', bad_combo.stderr)
+
+            # Negative: symlink --output rejected before running probes
+            sym_out = tdir / 'sym_out.json'
+            sym_out.symlink_to(tdir / 'target_out.json')
+            sym_out_proc = subprocess.run(
+                [
+                    sys.executable, '-B', '-m', 'veronica.cli',
+                    'verify-production-readiness',
+                    '--output', str(sym_out),
+                ],
+                cwd=str(REPO_ROOT),
+                env=env,
+                capture_output=True,
+                text=True,
+                timeout=30,
+            )
+            self.assertNotEqual(sym_out_proc.returncode, 0)
+            self.assertIn('symlink', sym_out_proc.stderr)
 
             # Negative: symlink --verify-file rejected
             sym_in = tdir / 'sym_pr.json'

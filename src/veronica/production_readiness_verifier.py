@@ -42,6 +42,7 @@ from veronica.adapters.llm_provider_boundary import DeterministicStubLlmAdapter
 from veronica.adapters.rbac_boundary import StaticTenantRbacPolicy
 from veronica.adapters.signature_boundary import HmacSignatureAdapter
 from veronica.adapters.store_boundary import AGENT_SESSION_STORE_FILENAME
+from veronica.dependency_lock_verifier import _parse_pyproject_runtime_dependencies
 from veronica.deployment_qualification_verifier import (
     run_deployment_qualification_verifier,
     verify_deployment_qualification_bundle,
@@ -128,6 +129,8 @@ _PRIVATE_KEY_MARKERS: Tuple[str, ...] = (
     'BEGIN EC PRIVATE KEY',
     'BEGIN RSA PRIVATE KEY',
 )
+_O_NOFOLLOW = getattr(os, 'O_NOFOLLOW', 0)
+_O_NONBLOCK = getattr(os, 'O_NONBLOCK', 0)
 
 
 def _require(condition: bool, reason: str) -> None:
@@ -146,6 +149,31 @@ def _assert_regular_non_symlink(path: Path, err_prefix: str) -> None:
     except FileNotFoundError as exc:
         raise ValueError(f'{err_prefix}-missing') from exc
     _require(stat.S_ISREG(st.st_mode), f'{err_prefix}-not-regular-file')
+
+
+def _read_regular_file_bytes_nofollow(path: Path, err_prefix: str, max_bytes: int = 1048576) -> bytes:
+    """Read a regular non-symlink file using `O_RDONLY | O_NOFOLLOW | O_NONBLOCK` + `fstat`."""
+    _assert_regular_non_symlink(path, err_prefix)
+    flags = os.O_RDONLY | _O_NOFOLLOW | _O_NONBLOCK
+    try:
+        fd = os.open(str(path), flags)
+    except OSError as exc:
+        raise ValueError(f'{err_prefix}-open-failed') from exc
+    try:
+        st = os.fstat(fd)
+        _require(stat.S_ISREG(st.st_mode), f'{err_prefix}-not-regular-file')
+        chunks: List[bytes] = []
+        total = 0
+        while True:
+            chunk = os.read(fd, 65536)
+            if not chunk:
+                break
+            total += len(chunk)
+            _require(total <= max_bytes, f'{err_prefix}-too-large')
+            chunks.append(chunk)
+        return b''.join(chunks)
+    finally:
+        os.close(fd)
 
 
 def _compute_module_catalog_digest(modules_root: Path) -> Tuple[str, List[dict]]:
@@ -174,12 +202,16 @@ def _compute_module_catalog_digest(modules_root: Path) -> Tuple[str, List[dict]]
 
         entry_name = manifest.get('entrypoint')
         _require(
-            type(entry_name) is str and bool(entry_name) and '/' not in entry_name and '\\' not in entry_name and '..' not in entry_name,
+            type(entry_name) is str
+            and entry_name.endswith('.py')
+            and '/' not in entry_name
+            and '\\' not in entry_name
+            and '..' not in entry_name,
             f'pr-module-entrypoint-name-invalid:{mod_dir_name}',
         )
         entry_path = mod_dir / entry_name
-        _assert_regular_non_symlink(entry_path, f'pr-module-entrypoint:{mod_dir_name}')
-        actual_entry_sha = 'sha256:' + hashlib.sha256(entry_path.read_bytes()).hexdigest()
+        entry_bytes = _read_regular_file_bytes_nofollow(entry_path, f'pr-module-entrypoint:{mod_dir_name}')
+        actual_entry_sha = 'sha256:' + hashlib.sha256(entry_bytes).hexdigest()
         _require(
             manifest.get('entrypoint_sha256') == actual_entry_sha,
             f'pr-module-entrypoint-sha-mismatch:{mod_dir_name}',
@@ -233,7 +265,12 @@ def _verify_archived_8gate_signoff(resolved_root: Path, kernel_digest: str) -> T
     archived_kr_digest = kr_info['keyring_digest']
     sod = validate_keyring_separation_of_duties(archived_kr)
     _require(sod['separation_of_duties_verified'] is True, 'pr-archived-sod-failed')
+    _require(sod['active_key_count'] == len(ALL_KERNEL_FREEZE_CHAIN_GATES), 'pr-archived-sod-key-count-drift')
     _require(sod['active_authority_count'] == len(ALL_KERNEL_FREEZE_CHAIN_GATES), 'pr-archived-sod-authority-count-drift')
+    _require(
+        tuple(sod['covered_gates']) == tuple(sorted(ALL_KERNEL_FREEZE_CHAIN_GATES)),
+        'pr-archived-sod-covered-gates-drift',
+    )
 
     archived_bundle_digest = archived_bundle.get('signed_gate_bundle_digest')
     _require(
@@ -422,7 +459,7 @@ def run_production_readiness_verifier(repo_root: Path) -> dict:
 
         checks.append(_run_check('PR-01', 'module_admission_lifecycle_and_revocation_cascade', _pr01))
 
-        # PR-02: End-to-end governed multi-turn Agent session scenario + BP03R2 byte-level erasure
+        # PR-02: End-to-end governed multi-turn Agent session with B08 tool call + BP03R2 byte-level erasure
         def _pr02() -> str:
             rt_dir = tmp_root / 'pr02_rt'
             rt = MultiTenantPlatformRuntime(rt_dir, modules_root=modules_root, llm_provider=stub_llm)
@@ -434,7 +471,7 @@ def run_production_readiness_verifier(repo_root: Path) -> dict:
                     {
                         'grant_id': 'g-eval',
                         'allowed_models': ['gpt-4o-mini'],
-                        'budget_token_limit': 60,
+                        'budget_token_limit': 70,
                         'max_tokens_per_call': 40,
                     },
                 )
@@ -444,6 +481,7 @@ def run_production_readiness_verifier(repo_root: Path) -> dict:
                 )
                 _require(created.get('state') == 'active', f'session not active {created}')
 
+                # Turn 1: real B08 governed tool call inside persistent session
                 t1 = rt.execute_agent_session_turn(
                     't-eval', 'p-eval', 't-eval', 's-eval',
                     {
@@ -451,9 +489,29 @@ def run_production_readiness_verifier(repo_root: Path) -> dict:
                         'model': 'gpt-4o-mini',
                         'message': secret_marker,
                         'max_tokens': 30,
+                        'tools': [{'name': 'echo_governed_module', 'description': 'Governed echo tool'}],
                     },
                 )
                 _require(t1.get('status') == 'completed', f'turn 1 failed {t1}')
+                tool_inv = t1.get('tool_invocations')
+                _require(
+                    isinstance(tool_inv, list)
+                    and len(tool_inv) >= 1
+                    and tool_inv[0].get('tool_name') == 'echo_governed_module',
+                    f'expected echo_governed_module tool invocation got {tool_inv}',
+                )
+
+                # Turn 2: follow-up turn inside same session proving multi-turn continuity
+                t2 = rt.execute_agent_session_turn(
+                    't-eval', 'p-eval', 't-eval', 's-eval',
+                    {
+                        'work_order_id': 'wo-eval-2',
+                        'model': 'gpt-4o-mini',
+                        'message': 'follow-up-turn',
+                        'max_tokens': 25,
+                    },
+                )
+                _require(t2.get('status') == 'completed' and t2.get('message_count', 0) >= 6, f'turn 2 failed {t2}')
 
                 # Disallowed model MUST fail closed
                 model_blocked = False
@@ -495,7 +553,7 @@ def run_production_readiness_verifier(repo_root: Path) -> dict:
                 )
                 _require(deleted.get('state') == 'deleted', f'session delete failed {deleted}')
                 _require(
-                    type(deleted.get('erased_message_count')) is int and deleted['erased_message_count'] >= 2,
+                    type(deleted.get('erased_message_count')) is int and deleted['erased_message_count'] >= 6,
                     f'erased message count missing {deleted}',
                 )
                 _require(
@@ -514,7 +572,7 @@ def run_production_readiness_verifier(repo_root: Path) -> dict:
             _require(len(session_dbs) == 1, f'expected 1 session db got {len(session_dbs)}')
             raw_db_bytes = session_dbs[0].read_bytes()
             _require(secret_marker.encode('utf-8') not in raw_db_bytes, 'bp03r2-erasure-marker-still-in-sqlite')
-            return 'session-turns-executed,model-and-budget-enforced,bp03r2-bytes-erased,agent-audit-verified'
+            return 'multiturn-tool-session-executed,model-and-budget-enforced,bp03r2-bytes-erased,agent-audit-verified'
 
         checks.append(_run_check('PR-02', 'scenario_eval_governed_agent_session_and_bp03r2_erasure', _pr02))
 
@@ -528,8 +586,8 @@ def run_production_readiness_verifier(repo_root: Path) -> dict:
                     {
                         'grant_id': 'g-eco',
                         'allowed_models': ['gpt-4o-mini'],
-                        'budget_token_limit': 50,
-                        'max_tokens_per_call': 30,
+                        'budget_token_limit': 21,
+                        'max_tokens_per_call': 20,
                     },
                 )
                 oai_hdrs = (
@@ -565,32 +623,26 @@ def run_production_readiness_verifier(repo_root: Path) -> dict:
                 ))
                 _require(st_resp.status_code == 400, f'stream:true expected 400 got {st_resp.status_code}')
 
-                # Hard budget ceiling MUST fail closed 403 on OpenAI gateway
-                rt.issue_agent_grant(
-                    't-eco', 'p-eco', 't-eco',
-                    {
-                        'grant_id': 'g-eco-tight',
-                        'allowed_models': ['gpt-4o-mini'],
-                        'budget_token_limit': 5,
-                        'max_tokens_per_call': 5,
-                    },
-                )
-                tight_hdrs = (
-                    ('X-Veronica-Tenant-Id', 't-eco'),
-                    ('X-Veronica-Principal-Id', 'p-eco'),
-                    ('Authorization', 'Bearer g-eco-tight'),
-                )
+                # Hard cumulative budget ceiling MUST fail closed 403 with exact error `agent-budget-exceeded`
                 over_resp = app.handle_request(HttpAdapterRequest(
-                    method='POST', path='/v1/tenants/t-eco/openai/v1/chat/completions', headers=tight_hdrs, body=ok_body,
+                    method='POST', path='/v1/tenants/t-eco/openai/v1/chat/completions', headers=oai_hdrs, body=ok_body,
                 ))
-                _require(over_resp.status_code == 403, f'openai over-budget expected 403 got {over_resp.status_code}')
+                over_doc = json.loads(over_resp.body.decode('utf-8'))
+                _require(
+                    over_resp.status_code == 403 and over_doc.get('error') == 'agent-budget-exceeded',
+                    f'openai over-budget expected 403 agent-budget-exceeded got {over_resp.status_code} {over_doc}',
+                )
 
-                # Emergency grant revocation MUST immediately block OpenAI calls with 403
+                # Emergency grant revocation MUST immediately block OpenAI calls with 403 `agent-grant-revoked`
                 rt.revoke_agent_grant('t-eco', 'p-eco', 't-eco', 'g-eco')
                 rev_resp = app.handle_request(HttpAdapterRequest(
                     method='POST', path='/v1/tenants/t-eco/openai/v1/chat/completions', headers=oai_hdrs, body=ok_body,
                 ))
-                _require(rev_resp.status_code == 403, f'revoked grant expected 403 got {rev_resp.status_code}')
+                rev_doc = json.loads(rev_resp.body.decode('utf-8'))
+                _require(
+                    rev_resp.status_code == 403 and rev_doc.get('error') == 'agent-grant-revoked',
+                    f'revoked grant expected 403 agent-grant-revoked got {rev_resp.status_code} {rev_doc}',
+                )
 
                 # MCP JSON-RPC 2.0 tool admission, execution & immediate revocation block (-32003)
                 mcp_hdrs = (('X-Veronica-Tenant-Id', 't-eco'), ('X-Veronica-Principal-Id', 'p-eco'))
@@ -822,20 +874,35 @@ def run_production_readiness_verifier(repo_root: Path) -> dict:
         # PR-08: Honesty maturity flags, zero-external-dep runtime/Go Witness & ProductionApproval boundary
         def _pr08() -> str:
             mat = _honest_maturity()
+            expected_mat_keys = frozenset((
+                'formal_contract_gate_passed',
+                'contract_issued',
+                'application_dependency_lock_passed',
+                'platform_integration_gate_passed',
+                'deployment_qualified',
+                'production_approved',
+                'original_parents_open',
+                'r36_49_formal_status',
+            ))
+            _require(set(mat.keys()) == expected_mat_keys, 'honesty-maturity-keys-drift')
             _require(mat['formal_contract_gate_passed'] is False, 'honesty-contract-gate-drift')
+            _require(mat['contract_issued'] is False, 'honesty-contract-issued-drift')
             _require(mat['application_dependency_lock_passed'] is False, 'honesty-dep-lock-drift')
             _require(mat['platform_integration_gate_passed'] is False, 'honesty-platform-int-drift')
             _require(mat['deployment_qualified'] is False, 'honesty-dq-drift')
             _require(mat['production_approved'] is False, 'honesty-prod-approved-drift')
-            _require(mat['original_parents_open'] == 8600, 'honesty-parents-open-drift')
+            _require(
+                type(mat['original_parents_open']) is int and mat['original_parents_open'] == 8600,
+                'honesty-parents-open-drift',
+            )
             _require(mat['r36_49_formal_status'] == 'not_executed', 'honesty-r36-49-drift')
             mod_mat = _module_honest_maturity()
             _require(mod_mat['module_formally_admitted_for_production'] is False, 'honesty-module-admitted-drift')
 
             pyproject_path = resolved_root / 'pyproject.toml'
             _assert_regular_non_symlink(pyproject_path, 'pr-pyproject')
-            pyproject_txt = pyproject_path.read_text(encoding='utf-8')
-            _require('dependencies = []' in pyproject_txt, 'pyproject-dependencies-not-empty')
+            parsed_deps = _parse_pyproject_runtime_dependencies(pyproject_path)
+            _require(parsed_deps == [], f'pyproject-dependencies-not-empty:{parsed_deps}')
 
             _verify_go_mod_zero_dependencies(resolved_root / 'tools' / 'witness_go' / 'go.mod')
             return '8-honesty-flags-intact,pyproject-zero-deps,go-witness-zero-deps,production-approval-external'

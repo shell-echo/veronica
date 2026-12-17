@@ -340,7 +340,7 @@ def _unquote_yaml_scalar(raw: str, *, in_flow: bool = False) -> str:
         raise ValueError(f'compose-yaml-unsupported-syntax:{val}')
     if '"' in val or "'" in val:
         raise ValueError(f'compose-yaml-unsupported-quote:{val}')
-    if in_flow and (',' in val or re.search(r':(?:[ \t]|$)', val)):
+    if in_flow and (any(c in val for c in (',', '[', ']', '{', '}')) or re.search(r':(?:[ \t]|$)', val)):
         raise ValueError(f'compose-yaml-unsupported-flow:{val}')
     return val
 
@@ -450,6 +450,8 @@ def _parse_yaml_node(tokens: list, idx: int, expected_indent: int) -> tuple:
         if kv is None:
             raise ValueError(f'compose-yaml-unsupported-line:{text}')
         key, val_str = kv
+        if key in mapping:
+            raise ValueError(f'compose-yaml-duplicate-key:{key}')
         idx += 1
         if val_str:
             mapping[key] = _parse_yaml_scalar_or_flow(val_str)
@@ -474,11 +476,16 @@ def _parse_compose_doc(compose_text: str) -> dict:
         clean = _strip_yaml_comment(raw_line)
         if not clean.strip(' \t'):
             continue
-        indent = len(clean) - len(clean.lstrip(' '))
+        leading = clean[:len(clean) - len(clean.lstrip(' \t'))]
+        if '\t' in leading:
+            raise ValueError(f'compose-yaml-tab-indent-forbidden:{clean}')
+        indent = len(leading)
         tokens.append((indent, clean.strip(' \t')))
     if not tokens:
         return {}
-    doc, _ = _parse_yaml_node(tokens, 0, tokens[0][0])
+    doc, end_idx = _parse_yaml_node(tokens, 0, tokens[0][0])
+    if end_idx != len(tokens):
+        raise ValueError(f'compose-yaml-unparsed-trailing-token:{tokens[end_idx][1]}')
     return doc if isinstance(doc, dict) else {}
 
 
@@ -607,7 +614,7 @@ def validate_container_packaging_contracts(repo_root: Path) -> dict:
     gateway_cfg = services.get('gateway') if isinstance(services.get('gateway'), dict) else {}
     has_gateway_data_ref = (
         'gateway_data' in top_volumes
-        or 'volumes' in gateway_cfg
+        or any(k in gateway_cfg for k in ('volumes', 'volumes_from', 'extends', 'tmpfs'))
         or any(
             isinstance(scfg, dict)
             and isinstance(scfg.get('volumes'), list)

@@ -673,6 +673,32 @@ class TestContainerVerifier(unittest.TestCase):
             with self.assertRaisesRegex(ValueError, 'a3-container-contract-compose-missing:VERONICA_POSTGRES_PASSWORD:\\?'):
                 validate_a3_container_contracts(root)
 
+            # F1-F4 regressions: unconsumed trailing YAML after long-form ports, `[a[b]` flow tokens,
+            # `extends`/`volumes_from` on gateway, and duplicate mapping keys all fail closed.
+            long_ports_plus_evil = (
+                orig_fp.replace(
+                    '    ports:\n      - "127.0.0.1:${VERONICA_GATEWAY_PORT:-8080}:8080"\n',
+                    '    ports:\n      - target: 8080\n        published: "8080"\n        host_ip: 127.0.0.1\n    !!str "vol\\x75mes": [bp01_data:/state]\n',
+                    1,
+                )
+            )
+            fp_p.write_text(long_ports_plus_evil, encoding='utf-8')
+            with self.assertRaisesRegex(ValueError, 'compose-yaml-unparsed-trailing-token'):
+                validate_container_packaging_contracts(root)
+
+            fp_p.write_text(orig_fp.replace('    read_only: true\n', '    labels: [a[b]\n    read_only: true\n', 1), encoding='utf-8')
+            with self.assertRaisesRegex(ValueError, 'compose-yaml-unsupported-flow'):
+                validate_container_packaging_contracts(root)
+
+            for indirect_gw in ('    extends:\n      service: bp01\n', '    volumes_from: [bp01]\n'):
+                fp_p.write_text(orig_fp.replace('    depends_on:\n', indirect_gw + '    depends_on:\n', 1), encoding='utf-8')
+                with self.assertRaisesRegex(ValueError, 'container-contract-compose-gateway-must-be-stateless'):
+                    validate_container_packaging_contracts(root)
+
+            fp_p.write_text(orig_fp.replace('    read_only: true\n', '    read_only: true\n    read_only: false\n', 1), encoding='utf-8')
+            with self.assertRaisesRegex(ValueError, 'compose-yaml-duplicate-key:read_only'):
+                validate_container_packaging_contracts(root)
+
     def test_teardown_isolation_and_nonroot_image_uid_check(self) -> None:
         from veronica.container_verifier import _assert_a3_image_nonroot, _teardown_a3_resources
 

@@ -142,7 +142,7 @@ PYTHONPATH=src:spec/contract/source_inputs python3 -B -m unittest discover -s te
 PYTHONPATH=src:spec/contract/source_inputs python3 -B -m veronica.cli verify-k8s-contracts
 ```
 
-> 可选运行栈 `tools/runtime/.venv`（ASGI + Ed25519 + PostgreSQL）默认不随仓库提交，需单独使用离线校验安装器创建：`PYTHONPATH=src:spec/contract/source_inputs python3 -B tools/runtime/install_a2_container_wheels.py --lock-file tools/runtime/requirements.a3.lock.json --venv-dir tools/runtime/.venv`。详细说明见 [离线验证与审计指南](docs/VERIFICATION.zh-CN.md) 与 [项目当前状态](STATUS.zh-CN.md)。
+> 可选运行栈 `tools/runtime/.venv`（ASGI + Ed25519 + PostgreSQL）默认不随仓库提交。在 **Linux `x86_64`/`arm64` + CPython 3.13** 环境下，可通过锁定安装器从 `files.pythonhosted.org` 下载并按字节数与 SHA-256 校验后隔离安装：`PYTHONPATH=src:spec/contract/source_inputs python3 -B tools/runtime/install_a2_container_wheels.py --lock-file tools/runtime/requirements.a3.lock.json --venv-dir tools/runtime/.venv`。详细说明见 [离线验证与审计指南](docs/VERIFICATION.zh-CN.md) 与 [项目当前状态](STATUS.zh-CN.md)。
 
 ---
 

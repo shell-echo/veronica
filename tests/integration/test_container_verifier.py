@@ -485,6 +485,35 @@ class TestContainerVerifier(unittest.TestCase):
             with self.assertRaisesRegex(ValueError, 'container-contract-compose-missing-target-core'):
                 validate_container_packaging_contracts(root)
 
+        # 4. Lowercase `from core as final` appended to Dockerfile must fail default-target check
+        with tempfile.TemporaryDirectory() as td:
+            root = _stage_a3_copy(Path(td))
+            df = (root / 'Dockerfile').read_text(encoding='utf-8') + '\nfrom core as final\n'
+            (root / 'Dockerfile').write_text(df, encoding='utf-8')
+            with self.assertRaisesRegex(ValueError, 'a3-container-contract-dockerfile-default-target-must-be-a3'):
+                validate_a3_container_contracts(root)
+
+        # 5. Comment-spoofed Compose target / cap_drop / security_opt must fail closed
+        with tempfile.TemporaryDirectory() as td:
+            root = Path(td)
+            (root / 'deploy' / 'compose').mkdir(parents=True, exist_ok=True)
+            for name in ('Dockerfile', '.dockerignore', 'deploy/compose/five-process.yaml'):
+                shutil.copy2(REPO_ROOT / name, root / name)
+            comp_p = root / 'deploy' / 'compose' / 'five-process.yaml'
+            spoofed = comp_p.read_text(encoding='utf-8').replace('target: core', 'target: a2 # target: core', 1)
+            comp_p.write_text(spoofed, encoding='utf-8')
+            with self.assertRaisesRegex(ValueError, 'container-contract-compose-missing-target-core'):
+                validate_container_packaging_contracts(root)
+
+            spoofed2 = (REPO_ROOT / 'deploy' / 'compose' / 'five-process.yaml').read_text(encoding='utf-8').replace(
+                '    cap_drop:\n      - ALL',
+                '    # cap_drop:\n    #   - ALL',
+                1,
+            )
+            comp_p.write_text(spoofed2, encoding='utf-8')
+            with self.assertRaisesRegex(ValueError, 'container-contract-compose-missing-cap-drop:bp03'):
+                validate_container_packaging_contracts(root)
+
     def test_teardown_isolation_and_nonroot_image_uid_check(self) -> None:
         from veronica.container_verifier import _assert_a3_image_nonroot, _teardown_a3_resources
 

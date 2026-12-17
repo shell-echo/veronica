@@ -142,7 +142,7 @@ PYTHONPATH=src:spec/contract/source_inputs python3 -B -m unittest discover -s te
 PYTHONPATH=src:spec/contract/source_inputs python3 -B -m veronica.cli verify-k8s-contracts
 ```
 
-> To create the optional `tools/runtime/.venv` (ASGI + Ed25519 + PostgreSQL) from SHA-256 locked manifests instead of unpinned `pip`, run: `PYTHONPATH=src:spec/contract/source_inputs python3 -B tools/runtime/install_a2_container_wheels.py --lock-file tools/runtime/requirements.a3.lock.json --venv-dir tools/runtime/.venv`. See [Verification & Audit Guide](docs/VERIFICATION.md) and [Project Status](STATUS.md) for details.
+> To create the optional `tools/runtime/.venv` (ASGI + Ed25519 + PostgreSQL) using the SHA-256 verified wheel installer (`CPython 3.13` on `Linux x86_64/arm64` only; downloads locked wheels from `files.pythonhosted.org`, verifies byte lengths and SHA-256 digests, then installs without PyPI index resolution), run: `PYTHONPATH=src:spec/contract/source_inputs python3 -B tools/runtime/install_a2_container_wheels.py --lock-file tools/runtime/requirements.a3.lock.json --venv-dir tools/runtime/.venv`. See [Verification & Audit Guide](docs/VERIFICATION.md) and [Project Status](STATUS.md) for details.
 
 ---
 

@@ -7,7 +7,7 @@ This guide walks through running Veronica locally, launching the zero-CDN Web Wo
 ## Prerequisites
 
 - **Core Runtime & Tests**: Python 3.9+ (Python 3.13 recommended), **zero third-party dependencies**.
-- **Optional Production Stack (ASGI + Ed25519 + PostgreSQL)**: `uvicorn`, `cryptography`, `httpx`, and `asyncpg`, installable separately into the isolated environment `tools/runtime/.venv` (not checked into Git) via `PYTHONPATH=src:spec/contract/source_inputs python3 -B tools/runtime/install_a2_container_wheels.py --lock-file tools/runtime/requirements.a3.lock.json --venv-dir tools/runtime/.venv`.
+- **Optional Production Stack (ASGI + Ed25519 + PostgreSQL)**: `uvicorn`, `cryptography`, `httpx`, and `asyncpg` in an isolated `tools/runtime/.venv` (not checked into Git; on **Linux `x86_64`/`arm64` with CPython 3.13**, create it from the SHA-256 locked manifests—downloads verified wheels from `files.pythonhosted.org` and installs with `--no-index`—via `PYTHONPATH=src:spec/contract/source_inputs python3 -B tools/runtime/install_a2_container_wheels.py --lock-file tools/runtime/requirements.a3.lock.json --venv-dir tools/runtime/.venv`).
 - **Offline Cross-Language Witness (Optional)**: Go 1.22+ (zero external module dependencies).
 
 ## 1. Launch the Built-In Web Workbench

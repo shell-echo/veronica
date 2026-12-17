@@ -255,11 +255,12 @@ class MultiprocessOwnerTopologyTest(unittest.TestCase):
         self.assertNotIn('chown -R veronica:veronica /app', dockerfile)
         self.assertNotIn('pip install', dockerfile)
 
-        # compose.yaml invariants: 5 isolated services, 4 per-owner volumes, gateway stateless, read_only
-        compose = (REPO_ROOT / 'compose.yaml').read_text(encoding='utf-8')
+        # five-process compose invariants: 5 isolated services, 4 per-owner volumes, gateway stateless, read_only
+        compose = (REPO_ROOT / 'deploy' / 'compose' / 'five-process.yaml').read_text(encoding='utf-8')
         for snippet in (
             'bp03:', 'bp02:', 'bp01:', 'bp04:', 'gateway:',
             'bp03_data:', 'bp02_data:', 'bp01_data:', 'bp04_data:',
+            'target: core',
             'VERONICA_INTERSERVICE_SECRET',
             'read_only: true',
             'service_healthy',

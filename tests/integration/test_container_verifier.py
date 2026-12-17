@@ -69,7 +69,8 @@ class TestContainerVerifier(unittest.TestCase):
 
     def test_static_contract_tamper_guards_fail_closed(self) -> None:
         def _stage_copy(tmp_dir: Path) -> Path:
-            for name in ('Dockerfile', 'compose.yaml', '.dockerignore'):
+            (tmp_dir / 'deploy' / 'compose').mkdir(parents=True, exist_ok=True)
+            for name in ('Dockerfile', 'deploy/compose/five-process.yaml', '.dockerignore'):
                 shutil.copy2(REPO_ROOT / name, tmp_dir / name)
             return tmp_dir
 
@@ -100,8 +101,9 @@ class TestContainerVerifier(unittest.TestCase):
         # 3. Missing read_only: true on one service
         with tempfile.TemporaryDirectory() as tmp:
             root = _stage_copy(Path(tmp))
-            comp = (root / 'compose.yaml').read_text(encoding='utf-8').replace('read_only: true', 'read_only: false', 1)
-            (root / 'compose.yaml').write_text(comp, encoding='utf-8')
+            comp_p = root / 'deploy' / 'compose' / 'five-process.yaml'
+            comp = comp_p.read_text(encoding='utf-8').replace('read_only: true', 'read_only: false', 1)
+            comp_p.write_text(comp, encoding='utf-8')
             with self.assertRaisesRegex(ValueError, 'container-contract-compose-missing-read-only'):
                 validate_container_packaging_contracts(root)
 
@@ -150,20 +152,23 @@ class TestContainerVerifier(unittest.TestCase):
             self.assertEqual(maturity['original_parents_open'], 8600)
             self.assertEqual(maturity['r36_49_formal_status'], 'not_executed')
 
-        # Missing --require-hmac in compose.multitenant.yaml fails closed
+        # Missing --require-hmac in deploy/compose/multitenant.yaml fails closed
         with tempfile.TemporaryDirectory() as tmp:
             root = Path(tmp)
-            for name in ('Dockerfile', 'compose.yaml', 'compose.multitenant.yaml', '.dockerignore'):
+            (root / 'deploy' / 'compose').mkdir(parents=True, exist_ok=True)
+            for name in ('Dockerfile', 'deploy/compose/five-process.yaml', 'deploy/compose/multitenant.yaml', '.dockerignore'):
                 shutil.copy2(REPO_ROOT / name, root / name)
-            mt_comp = (root / 'compose.multitenant.yaml').read_text(encoding='utf-8').replace('--require-hmac', '')
-            (root / 'compose.multitenant.yaml').write_text(mt_comp, encoding='utf-8')
+            mt_p = root / 'deploy' / 'compose' / 'multitenant.yaml'
+            mt_comp = mt_p.read_text(encoding='utf-8').replace('--require-hmac', '')
+            mt_p.write_text(mt_comp, encoding='utf-8')
             with self.assertRaisesRegex(ValueError, 'multitenant-container-contract-compose-missing:--require-hmac'):
                 validate_multitenant_container_contracts(root)
 
-        # Missing compose.multitenant.yaml fails closed
+        # Missing deploy/compose/multitenant.yaml fails closed
         with tempfile.TemporaryDirectory() as tmp:
             root = Path(tmp)
-            for name in ('Dockerfile', 'compose.yaml', '.dockerignore'):
+            (root / 'deploy' / 'compose').mkdir(parents=True, exist_ok=True)
+            for name in ('Dockerfile', 'deploy/compose/five-process.yaml', '.dockerignore'):
                 shutil.copy2(REPO_ROOT / name, root / name)
             with self.assertRaisesRegex(ValueError, 'multitenant-container-contract-missing-compose'):
                 validate_multitenant_container_contracts(root)
@@ -203,15 +208,15 @@ class TestContainerVerifier(unittest.TestCase):
             cli_report = json.loads(out_path.read_text(encoding='utf-8'))
             self.assertEqual(cli_report['a3_container_stack_digest'], report['a3_container_stack_digest'])
 
-        # Missing read_only in compose.a3.yaml fails closed
+        # Missing read_only in compose.yaml (Option A3) fails closed
         with tempfile.TemporaryDirectory() as tmp:
             root = Path(tmp)
             (root / 'tools' / 'runtime').mkdir(parents=True, exist_ok=True)
-            shutil.copy2(REPO_ROOT / 'Dockerfile.a3', root / 'Dockerfile.a3')
-            shutil.copy2(REPO_ROOT / 'Dockerfile.a3.dockerignore', root / 'Dockerfile.a3.dockerignore')
+            shutil.copy2(REPO_ROOT / 'Dockerfile', root / 'Dockerfile')
+            shutil.copy2(REPO_ROOT / '.dockerignore', root / '.dockerignore')
             shutil.copy2(REPO_ROOT / 'tools' / 'runtime' / 'requirements.a3.lock.json', root / 'tools' / 'runtime' / 'requirements.a3.lock.json')
-            bad_compose = (REPO_ROOT / 'compose.a3.yaml').read_text(encoding='utf-8').replace('read_only: true', '')
-            (root / 'compose.a3.yaml').write_text(bad_compose, encoding='utf-8')
+            bad_compose = (REPO_ROOT / 'compose.yaml').read_text(encoding='utf-8').replace('read_only: true', '')
+            (root / 'compose.yaml').write_text(bad_compose, encoding='utf-8')
             with self.assertRaisesRegex(ValueError, 'a3-container-contract-compose-missing:read_only: true'):
                 validate_a3_container_contracts(root)
 

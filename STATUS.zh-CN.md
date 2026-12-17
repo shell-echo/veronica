@@ -14,7 +14,7 @@
 | OpenAI 网关与 MCP 宿主 | 已就绪 | 兼容带租户前缀的 `/v1/tenants/{tenant}/openai/v1/chat/completions` 与 `/v1/tenants/{tenant}/openai/v1/models`（非流式受治理子集），支持 MCP HTTP/`stdio` 双传输工具调用 |
 | 受治理模块体系 | 已就绪 | 内置 4 个纯标准库受治理模块，覆盖 SHA-256 准入、依赖闭包校验、可选 `subprocess` 子进程隔离（全退出路径 `killpg` 进程组回收）、弃用与级联 `403` 吊销 |
 | PostgreSQL 16 与多副本共享状态 | 已就绪 | 配置 PostgreSQL 后，Agent 5 张表（Grant、用量账本、轮次日志、会话、会话消息）、工作单在线快照、模块生命周期、分布式防重放 Nonce（默认 WAL 持久表，认证服务启动与 `/ready` 均校验存量表非 `UNLOGGED`）统一托管并经 `pg_advisory_lock` 序列化，支持 `pg_dump`/`pg_restore` 至备份时间点恢复 |
-| 容器与 Kubernetes 部署 | 已就绪 | 提供非 root 只读根文件系统容器镜像（`Dockerfile.a3`）、`compose.a3.yaml` 与 `deploy/k8s/` 清单，并通过多副本与 SIGKILL 故障转移验证 |
+| 容器与 Kubernetes 部署 | 已就绪 | 统一多目标非 root 只读 `Dockerfile`（`core`/`a2`/`a3`）、默认 Option A3 `compose.yaml`、`deploy/compose/` 专用编排与 `deploy/k8s/` 清单，并通过多副本与 SIGKILL 故障转移验证 |
 | Python / Go 跨语言离线审计 | 已就绪 | 零外部依赖 Go Witness（`tools/witness_go/`）覆盖 13 类离线防篡改校验，与 Python 双版本实现严格对齐（含孤立代理码位拒绝与 4300 位整数统一上界） |
 | 治理签批归档 | 已归档 | 内核冻结签批记录、部署资格演练手册、云端观测证据与生产批准记录已归档于 [plans/README.zh-CN.md](plans/README.zh-CN.md) |
 

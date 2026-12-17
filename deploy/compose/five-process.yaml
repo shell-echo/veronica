@@ -1,0 +1,133 @@
+# Veronica AP00 Option A 5-process per-owner container topology (prototype).
+# Honesty boundary: local / staging prototype orchestration only; does NOT
+# represent formal ContractArtifactGate, ApplicationDependencyLockGate,
+# PlatformIntegrationGate, DeploymentQualificationGate, or ProductionApproval.
+#
+# Required environment variable:
+#   VERONICA_INTERSERVICE_SECRET (>= 16 chars, never commit real secrets)
+
+services:
+  bp03:
+    build:
+      context: ../..
+      dockerfile: Dockerfile
+      target: core
+    command:
+      - serve-role
+      - --role
+      - bp03
+      - --data-dir
+      - /var/lib/veronica
+      - --host
+      - 0.0.0.0
+      - --port
+      - "8080"
+    environment:
+      VERONICA_INTERSERVICE_SECRET: ${VERONICA_INTERSERVICE_SECRET:?set VERONICA_INTERSERVICE_SECRET (>=16 chars)}
+      VERONICA_INTERSERVICE_PREVIOUS_SECRET: ${VERONICA_INTERSERVICE_PREVIOUS_SECRET:-}
+    read_only: true
+    volumes:
+      - bp03_data:/var/lib/veronica
+
+  bp02:
+    build:
+      context: ../..
+      dockerfile: Dockerfile
+      target: core
+    command:
+      - serve-role
+      - --role
+      - bp02
+      - --data-dir
+      - /var/lib/veronica
+      - --host
+      - 0.0.0.0
+      - --port
+      - "8080"
+    environment:
+      VERONICA_INTERSERVICE_SECRET: ${VERONICA_INTERSERVICE_SECRET:?set VERONICA_INTERSERVICE_SECRET (>=16 chars)}
+      VERONICA_INTERSERVICE_PREVIOUS_SECRET: ${VERONICA_INTERSERVICE_PREVIOUS_SECRET:-}
+    read_only: true
+    volumes:
+      - bp02_data:/var/lib/veronica
+
+  bp01:
+    build:
+      context: ../..
+      dockerfile: Dockerfile
+      target: core
+    command:
+      - serve-role
+      - --role
+      - bp01
+      - --data-dir
+      - /var/lib/veronica
+      - --host
+      - 0.0.0.0
+      - --port
+      - "8080"
+    environment:
+      VERONICA_INTERSERVICE_SECRET: ${VERONICA_INTERSERVICE_SECRET:?set VERONICA_INTERSERVICE_SECRET (>=16 chars)}
+      VERONICA_INTERSERVICE_PREVIOUS_SECRET: ${VERONICA_INTERSERVICE_PREVIOUS_SECRET:-}
+    read_only: true
+    volumes:
+      - bp01_data:/var/lib/veronica
+
+  bp04:
+    build:
+      context: ../..
+      dockerfile: Dockerfile
+      target: core
+    command:
+      - serve-role
+      - --role
+      - bp04
+      - --data-dir
+      - /var/lib/veronica
+      - --host
+      - 0.0.0.0
+      - --port
+      - "8080"
+    environment:
+      VERONICA_INTERSERVICE_SECRET: ${VERONICA_INTERSERVICE_SECRET:?set VERONICA_INTERSERVICE_SECRET (>=16 chars)}
+      VERONICA_INTERSERVICE_PREVIOUS_SECRET: ${VERONICA_INTERSERVICE_PREVIOUS_SECRET:-}
+    read_only: true
+    volumes:
+      - bp04_data:/var/lib/veronica
+
+  gateway:
+    build:
+      context: ../..
+      dockerfile: Dockerfile
+      target: core
+    command:
+      - serve-role
+      - --role
+      - gateway
+      - --host
+      - 0.0.0.0
+      - --port
+      - "8080"
+      - --peers-json
+      - '{"bp01":"http://bp01:8080","bp02":"http://bp02:8080","bp03":"http://bp03:8080","bp04":"http://bp04:8080"}'
+    environment:
+      VERONICA_INTERSERVICE_SECRET: ${VERONICA_INTERSERVICE_SECRET:?set VERONICA_INTERSERVICE_SECRET (>=16 chars)}
+      VERONICA_INTERSERVICE_PREVIOUS_SECRET: ${VERONICA_INTERSERVICE_PREVIOUS_SECRET:-}
+    read_only: true
+    ports:
+      - "127.0.0.1:${VERONICA_GATEWAY_PORT:-8080}:8080"
+    depends_on:
+      bp03:
+        condition: service_healthy
+      bp02:
+        condition: service_healthy
+      bp01:
+        condition: service_healthy
+      bp04:
+        condition: service_healthy
+
+volumes:
+  bp03_data:
+  bp02_data:
+  bp01_data:
+  bp04_data:

@@ -239,7 +239,7 @@ jobs:
           go-version: "1.22"
           cache: false
 
-      - name: Run live read-only Dockerfile.a3 + postgres:16-alpine Ed25519 + SIGKILL verification
+      - name: Run live read-only Option A3 (Dockerfile target a3) + postgres:16-alpine Ed25519 + SIGKILL verification
         env:
           PYTHONPATH: src:spec/contract/source_inputs
         run: >-
@@ -252,7 +252,7 @@ jobs:
           go run . verify-a3-container-stack
           "${RUNNER_TEMP}/veronica-a3-container-stack-report.json"
 
-      - name: Run live 2-replica read-only Dockerfile.a3 + shared postgres:16-alpine fencing and failover verification
+      - name: Run live 2-replica read-only Option A3 (Dockerfile target a3) + shared postgres:16-alpine fencing and failover verification
         env:
           PYTHONPATH: src:spec/contract/source_inputs
         run: >-

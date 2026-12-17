@@ -279,53 +279,53 @@ def main(argv=None) -> int:
 
     p_cs = sub.add_parser(
         'verify-container-stack',
-        help='Validate Dockerfile/compose.yaml/.dockerignore and optionally run live 5-container SIGKILL verification',
+        help='Validate Dockerfile/deploy/compose/five-process.yaml/.dockerignore and optionally run live 5-container SIGKILL verification',
     )
     p_cs.add_argument(
         '--repo-root',
         type=Path,
         default=Path(__file__).resolve().parents[2],
-        help='Veronica repository root containing Dockerfile, compose.yaml, and .dockerignore',
+        help='Veronica repository root containing Dockerfile, deploy/compose/five-process.yaml, and .dockerignore',
     )
     p_cs.add_argument('--project-name', default=None, help='Optional isolated docker compose project name')
     p_cs.add_argument('--no-build', action='store_true', help='Skip docker compose --build step')
     p_cs.add_argument(
         '--contracts-only',
         action='store_true',
-        help='Validate static Dockerfile/compose.yaml/.dockerignore contracts without invoking Docker',
+        help='Validate static Dockerfile/deploy/compose/five-process.yaml/.dockerignore contracts without invoking Docker',
     )
     p_cs.add_argument('--output', type=Path, default=None, help='Optional JSON report output path')
 
     p_mtc = sub.add_parser(
         'verify-multitenant-container',
-        help='Validate compose.multitenant.yaml contracts and optionally run live read-only Docker multi-tenant verification',
+        help='Validate deploy/compose/multitenant.yaml contracts and optionally run live read-only Docker multi-tenant verification',
     )
     p_mtc.add_argument(
         '--repo-root',
         type=Path,
         default=Path(__file__).resolve().parents[2],
-        help='Veronica repository root containing Dockerfile, compose.multitenant.yaml, and .dockerignore',
+        help='Veronica repository root containing Dockerfile, deploy/compose/multitenant.yaml, and .dockerignore',
     )
     p_mtc.add_argument('--project-name', default=None, help='Optional isolated docker compose project name')
     p_mtc.add_argument('--no-build', action='store_true', help='Skip docker compose --build step')
     p_mtc.add_argument(
         '--contracts-only',
         action='store_true',
-        help='Validate static Dockerfile/compose.multitenant.yaml/.dockerignore contracts without invoking Docker',
+        help='Validate static Dockerfile/deploy/compose/multitenant.yaml/.dockerignore contracts without invoking Docker',
     )
     p_mtc.add_argument('--output', type=Path, default=None, help='Optional JSON report output path')
 
     p_a3c = sub.add_parser(
         'verify-a3-container-stack',
-        help='Validate Option A3 Dockerfile.a3/compose.a3.yaml/lock contracts and optionally run live read-only Postgres 16 + Ed25519 + SIGKILL verification',
+        help='Validate Option A3 Dockerfile (`target: a3`)/compose.yaml/lock contracts and optionally run live read-only Postgres 16 + Ed25519 + SIGKILL verification',
     )
     p_a3c.add_argument(
         '--repo-root',
         type=Path,
         default=Path(__file__).resolve().parents[2],
-        help='Veronica repository root containing Dockerfile.a3, compose.a3.yaml, and requirements.a3.lock.json',
+        help='Veronica repository root containing Dockerfile, compose.yaml, and requirements.a3.lock.json',
     )
-    p_a3c.add_argument('--image-tag', default=None, help='Optional pre-built Dockerfile.a3 image tag')
+    p_a3c.add_argument('--image-tag', default=None, help='Optional pre-built Option A3 image tag')
     p_a3c.add_argument('--no-build', action='store_true', help='Skip docker build step (requires --image-tag)')
     p_a3c.add_argument(
         '--contracts-only',
@@ -348,15 +348,15 @@ def main(argv=None) -> int:
 
     p_mr = sub.add_parser(
         'verify-a3-multi-replica',
-        help='Verify 2 simultaneous read-only Dockerfile.a3 replicas over shared Postgres 16 (budget-race fencing, cross-replica revoke, SIGKILL failover)',
+        help='Verify 2 simultaneous read-only Option A3 (`target: a3`) replicas over shared Postgres 16 (budget-race fencing, cross-replica revoke, SIGKILL failover)',
     )
     p_mr.add_argument(
         '--repo-root',
         type=Path,
         default=Path(__file__).resolve().parents[2],
-        help='Veronica repository root containing Dockerfile.a3 and deploy/k8s/',
+        help='Veronica repository root containing Dockerfile and deploy/k8s/',
     )
-    p_mr.add_argument('--image-tag', default=None, help='Optional pre-built Dockerfile.a3 image tag')
+    p_mr.add_argument('--image-tag', default=None, help='Optional pre-built Option A3 image tag')
     p_mr.add_argument('--no-build', action='store_true', help='Skip docker build step (requires --image-tag)')
     p_mr.add_argument(
         '--contracts-only',

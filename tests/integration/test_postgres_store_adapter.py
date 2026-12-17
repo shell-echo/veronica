@@ -694,12 +694,13 @@ class TestPostgresAgentStoreAdapter(unittest.TestCase):
         store.close()
 
     def test_runtime_env_wiring_fail_closed_and_compose_a3_contract(self) -> None:
-        compose_path = REPO_ROOT / 'compose.a3.yaml'
+        compose_path = REPO_ROOT / 'compose.yaml'
         self.assertTrue(compose_path.is_file())
         compose_text = compose_path.read_text(encoding='utf-8')
         for required in (
             'postgres:16-alpine',
-            'dockerfile: Dockerfile.a3',
+            'dockerfile: Dockerfile',
+            'target: a3',
             'VERONICA_AGENT_POSTGRES_DSN:',
             'read_only: true',
             'no-new-privileges:true',
@@ -713,10 +714,11 @@ class TestPostgresAgentStoreAdapter(unittest.TestCase):
         self.assertEqual(a3_lock_summary['total_package_count'], 14)
         self.assertEqual(a3_lock_summary['direct_package_count'], 5)
 
-        df_a3 = (REPO_ROOT / 'Dockerfile.a3').read_text(encoding='utf-8')
+        df_a3 = (REPO_ROOT / 'Dockerfile').read_text(encoding='utf-8')
+        self.assertIn('FROM app-base AS a3', df_a3)
         self.assertIn('requirements.a3.lock.json', df_a3)
         self.assertIn('USER veronica', df_a3)
-        self.assertTrue((REPO_ROOT / 'Dockerfile.a3.dockerignore').is_file())
+        self.assertIn('!tools/runtime/requirements.a3.lock.json', (REPO_ROOT / '.dockerignore').read_text(encoding='utf-8'))
 
         with tempfile.TemporaryDirectory() as td:
             bad_secret = 'bad-secret-pw-777'

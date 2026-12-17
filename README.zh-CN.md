@@ -52,7 +52,7 @@
   - 支持多轮会话与可审计擦除墓碑（SQLite 模式下结合 `PRAGMA secure_delete = ON`、`WAL` 截断检查点校验与 `erasure_proof_version` 证明版本；PostgreSQL 模式下执行逻辑清空与防篡改墓碑留存）。
 - **受治理模块生命周期**：加载前校验声明式清单与入口文件 SHA-256 摘要，按租户显式准入（Admit）并检查上游依赖闭包，支持秒级吊销（Revoke）跨 HTTP / Agent 工具 / MCP 全链路立即 403 阻断，并支持 `subprocess` 独立进程组隔离（`killpg` 全路径回收派生子孙进程）。
 - **OpenAI 与 MCP 原生接入**：兼容带租户前缀的 `/v1/tenants/{tenant}/openai/v1/chat/completions` 与 `/v1/tenants/{tenant}/openai/v1/models`（非流式受治理子集），以及 MCP HTTP JSON-RPC 和 `stdio` 双传输工具宿主。
-- **生产容器与多副本高可用**：提供非 root 只读容器基线（`Dockerfile.a3`、`compose.a3.yaml`）、PostgreSQL 16 共享 CAS 状态与 `pg_advisory_lock` 分布式互斥、默认 WAL 持久 Nonce 防重放（签名模式启动及 `/ready` 主动校验存量表持久性）、Kubernetes 部署清单（`deploy/k8s/`）以及零 PII Prometheus 指标导出。
+- **生产容器与多副本高可用**：提供非 root 只读容器基线（`Dockerfile` 的 `a3` target、`compose.yaml`）、PostgreSQL 16 共享 CAS 状态与 `pg_advisory_lock` 分布式互斥、默认 WAL 持久 Nonce 防重放（签名模式启动及 `/ready` 主动校验存量表持久性）、Kubernetes 部署清单（`deploy/k8s/`）以及零 PII Prometheus 指标导出。
 
 > **支持范围与诚实边界**<br/>
 > 本项目内置模块均为经过仓库审计的可信模块（默认进程内加载，亦支持通过 `VERONICA_MODULE_EXECUTION_ISOLATION=subprocess` 启用环境剥离、超时与进程组清理）；引入第三方不可信代码前应在外部配置独立容器或微虚拟机隔离。代码内建验证器仅输出客观工程证据，正式治理标志（`prototype_only=true`、`production_approved=false`）严格保持诚实边界（归档见 [plans/README.zh-CN.md](plans/README.zh-CN.md)）。
@@ -74,7 +74,7 @@ PYTHONPATH=src:spec/contract/source_inputs python3 -B -m veronica.cli demo-workb
 ```bash
 VERONICA_POSTGRES_PASSWORD='<strong-password>' \
 VERONICA_ED25519_PUBKEYS_FILE=/path/to/ed25519_pubkeys.json \
-docker compose -f compose.a3.yaml up --build
+docker compose up --build
 ```
 
 启动后可直接访问：
@@ -113,7 +113,7 @@ docker compose -f compose.a3.yaml up --build
 |---|---|
 | `src/veronica/` | 平台核心运行时、CLI、多租户 HTTP/ASGI 适配器、Ed25519/HMAC 验签、Agent 网关、MCP 宿主与离线验证器 |
 | `modules/` | 内置受治理模块（只读工作区检索、JSON 策略检查、审计摘要与确定性回显） |
-| `deploy/k8s/` | Kubernetes 生产最小权限部署清单（Deployment、Service、PDB、NetworkPolicy、ConfigMap 示例） |
+| `deploy/` | 部署清单：根目录默认 `compose.yaml`（Option A3）、专用 Compose 编排（`deploy/compose/`）及 Kubernetes 最小权限基线（`deploy/k8s/`） |
 | `tools/witness_go/` | 零外部依赖的 Go 离线校验器（13 个独立校验子命令） |
 | `tools/runtime/` | Option A2/A3 容器依赖锁清单与 SHA-256 校验安装器 |
 | `tools/contract/` | 契约基线制品还原工具（支持 `--download-artifacts-only` 干净检出还原） |

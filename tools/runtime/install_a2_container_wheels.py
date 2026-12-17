@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Container build-stage SHA256-verified Option A2 wheel installer (CT673).
 
-Pure Python standard library bootstrap for `Dockerfile.a2` Stage 1 (`builder`):
+Pure Python standard library bootstrap for `Dockerfile` (`a2` / `a3` builder targets):
 1. Validates `tools/runtime/requirements.a2.lock.json` via `verify_runtime_candidate_lock`;
 2. Detects container Linux architecture (`linux/amd64` or `linux/arm64`);
 3. Downloads all 13 locked wheels strictly from `https://files.pythonhosted.org/` into a

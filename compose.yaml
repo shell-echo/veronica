@@ -1,128 +1,61 @@
-# Veronica AP00 Option A 5-process per-owner container topology (prototype).
-# Honesty boundary: local / staging prototype orchestration only; does NOT
-# represent formal ContractArtifactGate, ApplicationDependencyLockGate,
-# PlatformIntegrationGate, DeploymentQualificationGate, or ProductionApproval.
+# Veronica AP00 Option A3 read-only ASGI + Ed25519 + PostgreSQL 16 orchestration (CT692).
+# Honesty boundary: Option A3 operational packaging prototype only; does NOT represent formal
+# ContractArtifactGate, ApplicationDependencyLockGate, PlatformIntegrationGate,
+# DeploymentQualificationGate, or ProductionApproval.
 #
-# Required environment variable:
-#   VERONICA_INTERSERVICE_SECRET (>= 16 chars, never commit real secrets)
+# Prerequisites:
+#   - VERONICA_ED25519_PUBKEYS_FILE -> host path to JSON {"keys": {"k1": "<64-hex>"}}
+#   - VERONICA_POSTGRES_PASSWORD    -> PostgreSQL password (never hardcoded in compose)
+#   - Builds `Dockerfile` (target `a3`) with all 14 SHA256-locked Option A3 wheels (including Apache-2.0 `asyncpg`).
 
 services:
-  bp03:
-    build:
-      context: .
-      dockerfile: Dockerfile
-    command:
-      - serve-role
-      - --role
-      - bp03
-      - --data-dir
-      - /var/lib/veronica
-      - --host
-      - 0.0.0.0
-      - --port
-      - "8080"
+  veronica-postgres:
+    image: postgres:16-alpine
     environment:
-      VERONICA_INTERSERVICE_SECRET: ${VERONICA_INTERSERVICE_SECRET:?set VERONICA_INTERSERVICE_SECRET (>=16 chars)}
-      VERONICA_INTERSERVICE_PREVIOUS_SECRET: ${VERONICA_INTERSERVICE_PREVIOUS_SECRET:-}
-    read_only: true
+      POSTGRES_DB: ${VERONICA_POSTGRES_DB:-veronica}
+      POSTGRES_USER: ${VERONICA_POSTGRES_USER:-veronica}
+      POSTGRES_PASSWORD: ${VERONICA_POSTGRES_PASSWORD:?set VERONICA_POSTGRES_PASSWORD}
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${VERONICA_POSTGRES_USER:-veronica} -d ${VERONICA_POSTGRES_DB:-veronica}"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
     volumes:
-      - bp03_data:/var/lib/veronica
+      - veronica_a3_pgdata:/var/lib/postgresql/data
 
-  bp02:
+  veronica-a3:
     build:
       context: .
       dockerfile: Dockerfile
-    command:
-      - serve-role
-      - --role
-      - bp02
-      - --data-dir
-      - /var/lib/veronica
-      - --host
-      - 0.0.0.0
-      - --port
-      - "8080"
-    environment:
-      VERONICA_INTERSERVICE_SECRET: ${VERONICA_INTERSERVICE_SECRET:?set VERONICA_INTERSERVICE_SECRET (>=16 chars)}
-      VERONICA_INTERSERVICE_PREVIOUS_SECRET: ${VERONICA_INTERSERVICE_PREVIOUS_SECRET:-}
-    read_only: true
-    volumes:
-      - bp02_data:/var/lib/veronica
-
-  bp01:
-    build:
-      context: .
-      dockerfile: Dockerfile
-    command:
-      - serve-role
-      - --role
-      - bp01
-      - --data-dir
-      - /var/lib/veronica
-      - --host
-      - 0.0.0.0
-      - --port
-      - "8080"
-    environment:
-      VERONICA_INTERSERVICE_SECRET: ${VERONICA_INTERSERVICE_SECRET:?set VERONICA_INTERSERVICE_SECRET (>=16 chars)}
-      VERONICA_INTERSERVICE_PREVIOUS_SECRET: ${VERONICA_INTERSERVICE_PREVIOUS_SECRET:-}
-    read_only: true
-    volumes:
-      - bp01_data:/var/lib/veronica
-
-  bp04:
-    build:
-      context: .
-      dockerfile: Dockerfile
-    command:
-      - serve-role
-      - --role
-      - bp04
-      - --data-dir
-      - /var/lib/veronica
-      - --host
-      - 0.0.0.0
-      - --port
-      - "8080"
-    environment:
-      VERONICA_INTERSERVICE_SECRET: ${VERONICA_INTERSERVICE_SECRET:?set VERONICA_INTERSERVICE_SECRET (>=16 chars)}
-      VERONICA_INTERSERVICE_PREVIOUS_SECRET: ${VERONICA_INTERSERVICE_PREVIOUS_SECRET:-}
-    read_only: true
-    volumes:
-      - bp04_data:/var/lib/veronica
-
-  gateway:
-    build:
-      context: .
-      dockerfile: Dockerfile
-    command:
-      - serve-role
-      - --role
-      - gateway
-      - --host
-      - 0.0.0.0
-      - --port
-      - "8080"
-      - --peers-json
-      - '{"bp01":"http://bp01:8080","bp02":"http://bp02:8080","bp03":"http://bp03:8080","bp04":"http://bp04:8080"}'
-    environment:
-      VERONICA_INTERSERVICE_SECRET: ${VERONICA_INTERSERVICE_SECRET:?set VERONICA_INTERSERVICE_SECRET (>=16 chars)}
-      VERONICA_INTERSERVICE_PREVIOUS_SECRET: ${VERONICA_INTERSERVICE_PREVIOUS_SECRET:-}
-    read_only: true
-    ports:
-      - "127.0.0.1:${VERONICA_GATEWAY_PORT:-8080}:8080"
+      target: a3
     depends_on:
-      bp03:
+      veronica-postgres:
         condition: service_healthy
-      bp02:
-        condition: service_healthy
-      bp01:
-        condition: service_healthy
-      bp04:
-        condition: service_healthy
+    environment:
+      VERONICA_AGENT_POSTGRES_DSN: postgresql://${VERONICA_POSTGRES_USER:-veronica}:${VERONICA_POSTGRES_PASSWORD:?set VERONICA_POSTGRES_PASSWORD}@veronica-postgres:5432/${VERONICA_POSTGRES_DB:-veronica}
+    command:
+      - serve-asgi
+      - --data-dir
+      - /var/lib/veronica
+      - --host
+      - 0.0.0.0
+      - --port
+      - "8080"
+      - --ed25519-pubkeys-file
+      - /etc/veronica/ed25519_pubkeys.json
+      - --modules-root
+      - /app/modules
+    read_only: true
+    cap_drop:
+      - ALL
+    security_opt:
+      - no-new-privileges:true
+    ports:
+      - "127.0.0.1:${VERONICA_A3_PORT:-8080}:8080"
+    volumes:
+      - veronica_a3_data:/var/lib/veronica
+      - ${VERONICA_ED25519_PUBKEYS_FILE:?set VERONICA_ED25519_PUBKEYS_FILE}:/etc/veronica/ed25519_pubkeys.json:ro
 
 volumes:
-  bp03_data:
-  bp02_data:
-  bp01_data:
-  bp04_data:
+  veronica_a3_data:
+  veronica_a3_pgdata:

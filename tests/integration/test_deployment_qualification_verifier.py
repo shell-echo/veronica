@@ -136,7 +136,7 @@ class TestDeploymentQualificationVerifier(unittest.TestCase):
                     forged_repo / copy_dir,
                     ignore=shutil.ignore_patterns('.venv', '__pycache__'),
                 )
-            for copy_file in ('pyproject.toml', 'Dockerfile', 'Dockerfile.a3', '.dockerignore', 'Dockerfile.a3.dockerignore', 'compose.yaml', 'compose.multitenant.yaml', 'compose.a3.yaml'):
+            for copy_file in ('pyproject.toml', 'Dockerfile', '.dockerignore', 'compose.yaml'):
                 src_f = REPO_ROOT / copy_file
                 if src_f.is_file():
                     shutil.copyfile(src_f, forged_repo / copy_file)

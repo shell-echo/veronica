@@ -1,7 +1,7 @@
 """5-service read-only Docker Compose container stack verifier (CT620/CT621).
 
 Provides:
-  1. Static fail-closed contract validation for Dockerfile, compose.yaml, and .dockerignore
+  1. Static fail-closed contract validation for Dockerfile, .dockerignore, and Compose manifests
      (zero-Docker-required, safe for dual-Python CI).
   2. Live 5-container Docker Compose verification: build, boot with read_only rootfs &
      non-root user, HMAC-SHA256 401 anti-tamper/anti-replay, /v1/topology/health aggregate
@@ -64,6 +64,9 @@ _K8S_REQUIRED_FILES = (
     'configmap.example.yaml',
     'README.md',
 )
+_FIVE_PROCESS_COMPOSE_REL = 'deploy/compose/five-process.yaml'
+_MULTITENANT_COMPOSE_REL = 'deploy/compose/multitenant.yaml'
+_A3_COMPOSE_REL = 'compose.yaml'
 EXPECTED_SERVICES = ('bp03', 'bp02', 'bp01', 'bp04', 'gateway')
 EXPECTED_VOLUMES = ('bp03_data', 'bp02_data', 'bp01_data', 'bp04_data')
 
@@ -110,10 +113,10 @@ def _http_json_raw(method: str, url: str, raw_body: bytes, headers: dict, timeou
 
 
 def validate_container_packaging_contracts(repo_root: Path) -> dict:
-    """Fail-closed static verification of Dockerfile, compose.yaml, and .dockerignore."""
+    """Fail-closed static verification of Dockerfile, deploy/compose/five-process.yaml, and .dockerignore."""
     root = Path(repo_root).resolve()
     dockerfile_path = root / 'Dockerfile'
-    compose_path = root / 'compose.yaml'
+    compose_path = root / _FIVE_PROCESS_COMPOSE_REL
     dockerignore_path = root / '.dockerignore'
 
     if not dockerfile_path.is_file():
@@ -130,6 +133,7 @@ def validate_container_packaging_contracts(repo_root: Path) -> dict:
     # Dockerfile invariants
     for req in (
         'FROM python:3.13-slim',
+        'FROM app-base AS core',
         'COPY modules /app/modules',
         'USER veronica',
         'chown -R veronica:veronica /var/lib/veronica',
@@ -144,7 +148,7 @@ def validate_container_packaging_contracts(repo_root: Path) -> dict:
     if 'chown -R veronica:veronica /app' in dockerfile:
         raise ValueError('container-contract-dockerfile-app-must-be-readonly')
 
-    # compose.yaml invariants
+    # five-process compose invariants
     for svc in EXPECTED_SERVICES:
         if f'  {svc}:' not in compose:
             raise ValueError(f'container-contract-compose-missing-service:{svc}')
@@ -153,6 +157,8 @@ def validate_container_packaging_contracts(repo_root: Path) -> dict:
             raise ValueError(f'container-contract-compose-missing-volume:{vol}')
     if compose.count('read_only: true') < len(EXPECTED_SERVICES):
         raise ValueError('container-contract-compose-missing-read-only')
+    if 'target: core' not in compose:
+        raise ValueError('container-contract-compose-missing-target-core')
     if 'VERONICA_INTERSERVICE_SECRET' not in compose:
         raise ValueError('container-contract-compose-missing-secret-env')
     if 'gateway_data' in compose:
@@ -160,7 +166,14 @@ def validate_container_packaging_contracts(repo_root: Path) -> dict:
 
     # .dockerignore invariants
     ignore_lines = {line.strip() for line in dockerignore.splitlines() if line.strip() and not line.strip().startswith('#')}
-    for req_ignore in ('.git', 'tools', '!plans/contract_foundation/R36_49_REQUIREMENTS_COVERAGE_MAP.md'):
+    for req_ignore in (
+        '.git',
+        'tools/*',
+        '!tools/runtime/requirements.a2.lock.json',
+        '!tools/runtime/requirements.a3.lock.json',
+        '!tools/runtime/install_a2_container_wheels.py',
+        '!plans/contract_foundation/R36_49_REQUIREMENTS_COVERAGE_MAP.md',
+    ):
         if req_ignore not in ignore_lines:
             raise ValueError(f'container-contract-dockerignore-missing:{req_ignore}')
 
@@ -191,7 +204,7 @@ def _run_compose(
     env: dict,
     args: list,
     *,
-    compose_file: str = 'compose.yaml',
+    compose_file: str = _FIVE_PROCESS_COMPOSE_REL,
     timeout: float = 300.0,
     check: bool = True,
 ) -> subprocess.CompletedProcess:
@@ -229,7 +242,7 @@ def _wait_service_healthy(
     service: str,
     timeout_seconds: float = 60.0,
     *,
-    compose_file: str = 'compose.yaml',
+    compose_file: str = _FIVE_PROCESS_COMPOSE_REL,
 ) -> None:
     deadline = time.monotonic() + timeout_seconds
     while time.monotonic() < deadline:
@@ -396,16 +409,17 @@ def verify_container_stack(
 
 
 def validate_multitenant_container_contracts(repo_root: Path) -> dict:
-    """Fail-closed static verification of Dockerfile, .dockerignore, and compose.multitenant.yaml."""
+    """Fail-closed static verification of Dockerfile, .dockerignore, and deploy/compose/multitenant.yaml."""
     root = Path(repo_root).resolve()
     base = validate_container_packaging_contracts(root)
-    compose_mt_path = root / 'compose.multitenant.yaml'
+    compose_mt_path = root / _MULTITENANT_COMPOSE_REL
     if not compose_mt_path.is_file():
         raise ValueError('multitenant-container-contract-missing-compose')
     compose_mt = compose_mt_path.read_text(encoding='utf-8')
 
     for req in (
         '  multitenant:',
+        'target: core',
         'serve-multitenant',
         '--require-hmac',
         'read_only: true',
@@ -461,7 +475,7 @@ def verify_multitenant_container(
     contracts_only: bool = False,
     startup_timeout_seconds: float = 90.0,
 ) -> dict:
-    """Validate compose.multitenant.yaml contracts and optionally run live read-only Docker verification."""
+    """Validate deploy/compose/multitenant.yaml contracts and optionally run live read-only Docker verification."""
     root = Path(repo_root).resolve()
     contracts_report = validate_multitenant_container_contracts(root)
     if contracts_only:
@@ -491,7 +505,7 @@ def verify_multitenant_container(
         ('tenant-alpha', 'principal-a1', 'wo-c-a1'),
         ('tenant-beta', 'principal-b1', 'wo-c-b1'),
     )
-    compose_file = 'compose.multitenant.yaml'
+    compose_file = _MULTITENANT_COMPOSE_REL
 
     def _signed_mt(method: str, path: str, tenant_id: str, principal_id: str, body: Optional[dict] = None) -> tuple:
         raw = b'' if body is None else json.dumps(body, sort_keys=True, separators=(',', ':')).encode('utf-8')
@@ -782,11 +796,11 @@ def verify_multitenant_container(
 
 
 def validate_a3_container_contracts(repo_root: Path) -> dict:
-    """Fail-closed static verification of Option A3 Dockerfile.a3, compose.a3.yaml, and A3 lock (CT694)."""
+    """Fail-closed static verification of Option A3 Dockerfile target `a3`, compose.yaml, and A3 lock (CT694)."""
     root = Path(repo_root).resolve()
-    dockerfile_path = root / 'Dockerfile.a3'
-    dockerignore_path = root / 'Dockerfile.a3.dockerignore'
-    compose_path = root / 'compose.a3.yaml'
+    dockerfile_path = root / 'Dockerfile'
+    dockerignore_path = root / '.dockerignore'
+    compose_path = root / _A3_COMPOSE_REL
     a3_lock_path = root / 'tools' / 'runtime' / 'requirements.a3.lock.json'
 
     if dockerfile_path.is_symlink() or not dockerfile_path.is_file():
@@ -804,6 +818,7 @@ def validate_a3_container_contracts(repo_root: Path) -> dict:
 
     df_text = dockerfile_path.read_text(encoding='utf-8')
     for token in (
+        'FROM app-base AS a3',
         'requirements.a3.lock.json',
         'install_a2_container_wheels.py',
         'USER veronica',
@@ -823,7 +838,8 @@ def validate_a3_container_contracts(repo_root: Path) -> dict:
 
     comp_text = compose_path.read_text(encoding='utf-8')
     for token in (
-        'dockerfile: Dockerfile.a3',
+        'dockerfile: Dockerfile',
+        'target: a3',
         'postgres:16-alpine',
         'read_only: true',
         'cap_drop:',
@@ -867,7 +883,7 @@ def verify_a3_container_stack(
     image_tag: Optional[str] = None,
     startup_timeout_seconds: float = 45.0,
 ) -> dict:
-    """Verify Option A3 read-only Dockerfile.a3 + postgres:16-alpine stack with zero host third-party deps (CT694)."""
+    """Verify Option A3 read-only Dockerfile target `a3` + postgres:16-alpine stack with zero host third-party deps (CT694)."""
     root = Path(repo_root).resolve()
     contracts_report = validate_a3_container_contracts(root)
     if contracts_only:
@@ -902,7 +918,7 @@ def verify_a3_container_stack(
         tmp_dir = Path(tmp_str)
         try:
             if build:
-                b_res = _run_docker(['build', '-f', 'Dockerfile.a3', '-t', tag, '.'], timeout=300.0)
+                b_res = _run_docker(['build', '-f', 'Dockerfile', '--target', 'a3', '-t', tag, '.'], timeout=300.0)
                 if b_res.returncode != 0:
                     raise RuntimeError(f'a3-container-build-failed:{b_res.returncode}:{b_res.stderr.strip()}')
 
@@ -1296,7 +1312,7 @@ def verify_a3_multi_replica_stack(
     image_tag: Optional[str] = None,
     startup_timeout_seconds: float = 45.0,
 ) -> dict:
-    """Verify 2 simultaneous read-only `Dockerfile.a3` replicas over shared `postgres:16-alpine` (CT709).
+    """Verify 2 simultaneous read-only Option A3 (`target: a3`) replicas over shared `postgres:16-alpine` (CT709).
 
     Proves live cross-replica concurrency & HA with zero host third-party deps:
       - Both replicas enforce read-only rootfs and pass `GET /ready` (`SELECT 1`, `postgres`, `rbac_enabled`).
@@ -1364,7 +1380,7 @@ def verify_a3_multi_replica_stack(
         try:
             if build:
                 b_res = _run_docker(
-                    ['build', '-f', str(root / 'Dockerfile.a3'), '-t', tag, str(root)],
+                    ['build', '-f', str(root / 'Dockerfile'), '--target', 'a3', '-t', tag, str(root)],
                     timeout=300.0,
                 )
                 if b_res.returncode != 0:

@@ -98,22 +98,24 @@ class TestA2Ed25519AndLiveUvicorn(unittest.TestCase):
                 serve_multitenant_asgi(tmp / 'data', require_hmac=True, ed25519_pubkeys_file=valid)
 
     def test_a2_container_packaging_contracts(self) -> None:
-        df = (REPO_ROOT / 'Dockerfile.a2').read_text(encoding='utf-8')
-        self.assertIn('FROM python:3.13-slim AS builder', df)
+        df = (REPO_ROOT / 'Dockerfile').read_text(encoding='utf-8')
+        self.assertIn('FROM python:3.13-slim AS builder-base', df)
+        self.assertIn('FROM builder-base AS builder-a2', df)
         self.assertIn('install_a2_container_wheels.py', df)
-        self.assertIn('FROM python:3.13-slim AS runtime', df)
+        self.assertIn('FROM app-base AS a2', df)
         self.assertIn('USER veronica', df)
         self.assertIn('COPY modules /app/modules', df)
         self.assertIn('serve-asgi', df)
 
-        comp = (REPO_ROOT / 'compose.a2.yaml').read_text(encoding='utf-8')
-        self.assertIn('dockerfile: Dockerfile.a2', comp)
+        comp = (REPO_ROOT / 'deploy' / 'compose' / 'a2.yaml').read_text(encoding='utf-8')
+        self.assertIn('dockerfile: Dockerfile', comp)
+        self.assertIn('target: a2', comp)
         self.assertIn('read_only: true', comp)
         self.assertIn('no-new-privileges:true', comp)
         self.assertIn('--ed25519-pubkeys-file', comp)
         self.assertIn(':ro', comp)
 
-        a2_ignore = (REPO_ROOT / 'Dockerfile.a2.dockerignore').read_text(encoding='utf-8')
+        a2_ignore = (REPO_ROOT / '.dockerignore').read_text(encoding='utf-8')
         self.assertIn('!tools/runtime/requirements.a2.lock.json', a2_ignore)
         self.assertIn('!tools/runtime/install_a2_container_wheels.py', a2_ignore)
 

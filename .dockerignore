@@ -3,7 +3,12 @@
 .venv
 .mypy_cache
 .pytest_cache
-tools
+tools/*
+!tools/runtime
+tools/runtime/*
+!tools/runtime/requirements.a2.lock.json
+!tools/runtime/requirements.a3.lock.json
+!tools/runtime/install_a2_container_wheels.py
 tests
 docs
 plans/*

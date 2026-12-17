@@ -52,7 +52,7 @@ See [Architecture](docs/ARCHITECTURE.md) for the full layer model, execution & r
   - Multi-turn session erasure tombstones (`sqlite-secure-delete-and-wal-checkpoint` with `erasure_proof_version` and pending recovery on blocked WAL checkpoints; `postgresql-logical-delete-tombstone` on PostgreSQL).
 - **Governed Module Lifecycle**: Declarative manifests verified by SHA-256 entrypoint digest, explicit per-tenant admission, dependency closure enforcement, immediate fail-closed `403` cascading revocation, and optional isolated `subprocess` mode with process-group reaping (`killpg`).
 - **OpenAI & MCP Compatibility**: Non-streaming governed OpenAI Chat Completions subset (`/v1/tenants/{tenant}/openai/v1/chat/completions` & `/v1/tenants/{tenant}/openai/v1/models`) plus MCP JSON-RPC over HTTP and `stdio`.
-- **Production Operations & HA**: Option A3 non-root read-only containers (`Dockerfile.a3`, `compose.a3.yaml`), PostgreSQL 16 shared CAS state with `pg_advisory_lock` fencing and WAL-logged replay nonces (verified eagerly at signed startup and `/ready`), Kubernetes manifests (`deploy/k8s/`), zero-downtime 3-phase Ed25519 key rotation, and zero-PII Prometheus metrics (`GET /metrics?format=prometheus`).
+- **Production Operations & HA**: Option A3 non-root read-only containers (`Dockerfile` target `a3`, `compose.yaml`), PostgreSQL 16 shared CAS state with `pg_advisory_lock` fencing and WAL-logged replay nonces (verified eagerly at signed startup and `/ready`), Kubernetes manifests (`deploy/k8s/`), zero-downtime 3-phase Ed25519 key rotation, and zero-PII Prometheus metrics (`GET /metrics?format=prometheus`).
 
 > **Supported Scope & Honesty Boundary**<br/>
 > Built-in governed modules run as audited trusted code (`in_process` by default, or `VERONICA_MODULE_EXECUTION_ISOLATION=subprocess` for stripped env, timeout, output caps, and process-group reaping). Hostile untrusted third-party modules still require an external container or microVM boundary. Engineering verifiers emit objective candidate evidence while keeping formal governance flags (`prototype_only=true`, `production_approved=false`) honest under [plans/README.md](plans/README.md).
@@ -74,7 +74,7 @@ Open the printed `/ui` URL in your browser to run governed WorkOrders, admit/inv
 ```bash
 VERONICA_POSTGRES_PASSWORD='<strong-password>' \
 VERONICA_ED25519_PUBKEYS_FILE=/path/to/ed25519_pubkeys.json \
-docker compose -f compose.a3.yaml up --build
+docker compose up --build
 ```
 
 Key operational endpoints once started:
@@ -113,7 +113,7 @@ See [Verification & Audit Guide](docs/VERIFICATION.md) and [Go Witness Manual](t
 | :--- | :--- |
 | `src/veronica/` | Platform runtime, CLI, multi-tenant HTTP/ASGI adapters, Ed25519/HMAC auth, Agent gateway, MCP host, offline verifiers |
 | `modules/` | Built-in audited governed modules (`echo`, `audit_summary`, `workspace_search`, `json_policy_eval`) |
-| `deploy/k8s/` | Hardened Kubernetes baseline manifests (`Deployment`, `Service`, `PDB`, `NetworkPolicy`, `ConfigMap` example) |
+| `deploy/` | Deployment manifests: root `compose.yaml` (Option A3 default), specialized Compose files (`deploy/compose/`), and hardened Kubernetes baselines (`deploy/k8s/`) |
 | `tools/witness_go/` | Zero-dependency Go offline verifier (13 independent subcommands) |
 | `tools/runtime/` | Locked optional A2/A3 container wheel manifests and SHA-256 verified installer |
 | `tools/contract/` | Locked contract source inputs hydration helper (`--download-artifacts-only` for clean checkouts) |

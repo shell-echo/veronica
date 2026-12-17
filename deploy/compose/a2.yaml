@@ -9,8 +9,9 @@
 services:
   veronica-a2:
     build:
-      context: .
-      dockerfile: Dockerfile.a2
+      context: ../..
+      dockerfile: Dockerfile
+      target: a2
     command:
       - serve-asgi
       - --data-dir

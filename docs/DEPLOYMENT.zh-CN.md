@@ -6,14 +6,16 @@ Veronica 提供面向生产的非 root 只读容器基线、PostgreSQL 16 持久
 
 ## 1. Docker Compose 部署（ASGI + PostgreSQL 16）
 
-仓库内置 `Dockerfile.a3`（非 root UID `10001`、只读根文件系统兼容）与 `compose.a3.yaml`。启动前需显式提供数据库口令与宿主机上的 Ed25519 公钥环文件路径：
+仓库提供统一的多目标 `Dockerfile`（非 root UID `10001`、只读根文件系统兼容，内置 `core` / `a2` / `a3` 三个构建目标），并将根目录默认 `compose.yaml` 指向主推的 Option A3（`a3` + PostgreSQL 16）。启动前需显式提供数据库口令与宿主机上的 Ed25519 公钥环文件路径：
 
 ```bash
 VERONICA_POSTGRES_PASSWORD='<strong-password>' \
 VERONICA_ED25519_PUBKEYS_FILE=/path/to/ed25519_pubkeys.json \
-docker compose -f compose.a3.yaml up -d --build
-docker compose -f compose.a3.yaml ps
+docker compose up -d --build
+docker compose ps
 ```
+
+其它专用场景编排清单（`five-process.yaml`、`multitenant.yaml`、`a2.yaml`）统一位于 `deploy/compose/` 目录下。
 
 常用 CLI 参数与环境变量：
 
@@ -27,8 +29,8 @@ docker compose -f compose.a3.yaml ps
 | `VERONICA_MAX_CACHED_AGENT_RUNNERS` | 环境变量 | 每进程按租户缓存的 Agent Runner LRU 上限（默认 `64`），用于控制多租户场景下的数据库连接与后台线程占用 |
 | `VERONICA_MODULE_EXECUTION_ISOLATION` | 环境变量 | 受治理模块执行模式：`in_process`（默认，仅面向经审计的内置模块）或 `subprocess`（隔离干净子进程执行并施加超时与进程组回收） |
 | `VERONICA_WORKSPACE_SEARCH_ROOT` | 环境变量 | 只读工作区检索模块的显式根目录约束（不设置时该模块默认拒绝访问） |
-| `VERONICA_POSTGRES_PASSWORD` | Compose 变量 | `compose.a3.yaml` 必填项，用于初始化 PostgreSQL 与拼装 `VERONICA_AGENT_POSTGRES_DSN` |
-| `VERONICA_ED25519_PUBKEYS_FILE` | Compose 变量 | `compose.a3.yaml` 必填项，将宿主机公钥环文件以只读方式挂载进容器 |
+| `VERONICA_POSTGRES_PASSWORD` | Compose 变量 | `compose.yaml` 必填项，用于初始化 PostgreSQL 与拼装 `VERONICA_AGENT_POSTGRES_DSN` |
+| `VERONICA_ED25519_PUBKEYS_FILE` | Compose 变量 | `compose.yaml` 必填项，将宿主机公钥环文件以只读方式挂载进容器 |
 
 > 生产环境严禁使用全零占位 Ed25519 公钥；密钥加载器会对全零公钥、非 64 位小写十六进制及符号链接文件执行 fail-closed 拒绝。
 

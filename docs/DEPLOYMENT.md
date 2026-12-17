@@ -6,14 +6,16 @@ Veronica provides hardened container baselines, PostgreSQL 16 persistence, Kuber
 
 ## 1. Docker Compose Deployment (ASGI + PostgreSQL 16)
 
-The repository includes `Dockerfile.a3` (non-root UID `10001`, read-only rootfs compatible) and `compose.a3.yaml`. Provide a strong database password and the host path to your Ed25519 public keyring file before starting:
+The repository provides a unified multi-target `Dockerfile` (non-root UID `10001`, read-only rootfs compatible, targets `core`, `a2`, and `a3`) and defaults the root `compose.yaml` to Option A3 (`a3` + PostgreSQL 16). Provide a strong database password and the host path to your Ed25519 public keyring file before starting:
 
 ```bash
 VERONICA_POSTGRES_PASSWORD='<strong-password>' \
 VERONICA_ED25519_PUBKEYS_FILE=/path/to/ed25519_pubkeys.json \
-docker compose -f compose.a3.yaml up -d --build
-docker compose -f compose.a3.yaml ps
+docker compose up -d --build
+docker compose ps
 ```
+
+Additional specialized Compose manifests (`five-process.yaml`, `multitenant.yaml`, `a2.yaml`) live under `deploy/compose/`.
 
 Key CLI flags and environment variables:
 
@@ -27,8 +29,8 @@ Key CLI flags and environment variables:
 | `VERONICA_MAX_CACHED_AGENT_RUNNERS` | Env var | Bounded per-process tenant LRU cache limit for Agent Runners (default `64`) |
 | `VERONICA_MODULE_EXECUTION_ISOLATION` | Env var | `in_process` (default, audited built-in modules) or `subprocess` (stripped env, timeout, output limits, and process-group reaping) |
 | `VERONICA_WORKSPACE_SEARCH_ROOT` | Env var | Explicit jail root for `workspace_search_module` (fails closed when unset) |
-| `VERONICA_POSTGRES_PASSWORD` | Compose var | Required by `compose.a3.yaml` to initialize PostgreSQL and assemble `VERONICA_AGENT_POSTGRES_DSN` |
-| `VERONICA_ED25519_PUBKEYS_FILE` | Compose var | Required by `compose.a3.yaml`; bind-mounts the host keyring read-only |
+| `VERONICA_POSTGRES_PASSWORD` | Compose var | Required by `compose.yaml` to initialize PostgreSQL and assemble `VERONICA_AGENT_POSTGRES_DSN` |
+| `VERONICA_ED25519_PUBKEYS_FILE` | Compose var | Required by `compose.yaml`; bind-mounts the host keyring read-only |
 
 > Never configure all-zero placeholder Ed25519 keys in production. The key loader rejects placeholder keys, non-64-char lowercase hex keys, and symlinked keyring files fail-closed.
 

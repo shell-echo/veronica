@@ -9,8 +9,9 @@
 services:
   multitenant:
     build:
-      context: .
+      context: ../..
       dockerfile: Dockerfile
+      target: core
     command:
       - serve-multitenant
       - --data-dir

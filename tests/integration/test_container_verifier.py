@@ -559,10 +559,14 @@ class TestContainerVerifier(unittest.TestCase):
                 validate_a3_container_contracts(root)
             a3_p.write_text(orig_a3, encoding='utf-8')
 
-            # Quoted YAML mapping keys (`"FOO": bar`, `"BAR" : baz`) accepted cleanly, while direct dockerfile
-            # spoofing via `build.args.dockerfile` and Unicode `\u00a0` comment/list tricks fail closed.
+            # Quoted YAML mapping keys (`"FOO": bar`, `"BAR" : baz`) in environment accepted cleanly,
+            # while direct dockerfile spoofing via `build.args.dockerfile` and Unicode `\u00a0` tricks fail closed.
             fp_p.write_text(
-                orig_fp.replace('target: core', 'target: core\n      args:\n        "FOO": bar\n        "BAR" : baz', 1),
+                orig_fp.replace(
+                    'VERONICA_INTERSERVICE_PREVIOUS_SECRET: ${VERONICA_INTERSERVICE_PREVIOUS_SECRET:-}',
+                    'VERONICA_INTERSERVICE_PREVIOUS_SECRET: ${VERONICA_INTERSERVICE_PREVIOUS_SECRET:-}\n      "FOO": bar\n      "BAR" : baz',
+                    1,
+                ),
                 encoding='utf-8',
             )
             validate_container_packaging_contracts(root)
@@ -773,6 +777,7 @@ class TestContainerVerifier(unittest.TestCase):
                 ('    privileged: true\n', 'a3-container-contract-compose-privileged-forbidden:veronica-postgres'),
                 ('    cap_add: [SYS_ADMIN]\n', 'a3-container-contract-compose-cap-add-forbidden:veronica-postgres'),
                 ('    extends:\n      service: base\n', 'a3-container-contract-compose-extends-forbidden:veronica-postgres'),
+                ('    build:\n      context: .\n      privileged: true\n', 'a3-container-contract-compose-postgres-build-forbidden'),
             ):
                 a3_p.write_text(orig_a3.replace('    image: postgres:16-alpine\n', '    image: postgres:16-alpine\n' + pg_priv_cfg, 1), encoding='utf-8')
                 with self.assertRaisesRegex(ValueError, err_re):
@@ -815,20 +820,25 @@ class TestContainerVerifier(unittest.TestCase):
             fp_p.write_text(orig_fp.replace('      dockerfile: Dockerfile\n', '      dockerfile: Dockerfile\n      dockerfile_inline: FROM alpine\n', 1), encoding='utf-8')
             with self.assertRaisesRegex(ValueError, 'container-contract-compose-missing-dockerfile:bp03'):
                 validate_container_packaging_contracts(root)
-            for build_arg_snippet in (
-                '      args:\n        BUILDKIT_SYNTAX: docker/dockerfile:1\n',
-                '      args:\n        - BUILDKIT_SYNTAX=docker/dockerfile:1\n',
+            for build_guard_snippet, err_suffix in (
+                ('      args:\n        FOO: bar\n', ':args-forbidden'),
+                ('      args:\n        - BUILDKIT_SYNTAX=docker/dockerfile:1\n', ':args-forbidden'),
+                ('      args:\n        - "${NAME:-BUILDKIT_SYNTAX}=docker/dockerfile:1"\n', ':args-forbidden'),
+                ('      args:\n        - FOO\n', ':args-forbidden'),
+                ('      privileged: false\n', ':privileged-forbidden'),
+                ('      privileged: true\n', ':privileged-forbidden'),
+                ('      network: host\n', ':unsupported-build-key:network'),
             ):
-                fp_p.write_text(orig_fp.replace('      dockerfile: Dockerfile\n', '      dockerfile: Dockerfile\n' + build_arg_snippet, 1), encoding='utf-8')
-                with self.assertRaisesRegex(ValueError, 'container-contract-compose-missing-dockerfile:bp03:BUILDKIT_SYNTAX'):
+                fp_p.write_text(orig_fp.replace('      dockerfile: Dockerfile\n', '      dockerfile: Dockerfile\n' + build_guard_snippet, 1), encoding='utf-8')
+                with self.assertRaisesRegex(ValueError, 'container-contract-compose-missing-dockerfile:bp03' + err_suffix):
                     validate_container_packaging_contracts(root)
                 fp_p.write_text(orig_fp, encoding='utf-8')
-                mt_p.write_text(orig_mt.replace('      dockerfile: Dockerfile\n', '      dockerfile: Dockerfile\n' + build_arg_snippet, 1), encoding='utf-8')
-                with self.assertRaisesRegex(ValueError, 'multitenant-container-contract-compose-missing:dockerfile: Dockerfile:BUILDKIT_SYNTAX'):
+                mt_p.write_text(orig_mt.replace('      dockerfile: Dockerfile\n', '      dockerfile: Dockerfile\n' + build_guard_snippet, 1), encoding='utf-8')
+                with self.assertRaisesRegex(ValueError, 'multitenant-container-contract-compose-missing:dockerfile: Dockerfile' + err_suffix):
                     validate_multitenant_container_contracts(root)
                 mt_p.write_text(orig_mt, encoding='utf-8')
-                a3_p.write_text(orig_a3.replace('      dockerfile: Dockerfile\n', '      dockerfile: Dockerfile\n' + build_arg_snippet, 1), encoding='utf-8')
-                with self.assertRaisesRegex(ValueError, 'a3-container-contract-compose-missing:dockerfile: Dockerfile:BUILDKIT_SYNTAX'):
+                a3_p.write_text(orig_a3.replace('      dockerfile: Dockerfile\n', '      dockerfile: Dockerfile\n' + build_guard_snippet, 1), encoding='utf-8')
+                with self.assertRaisesRegex(ValueError, 'a3-container-contract-compose-missing:dockerfile: Dockerfile' + err_suffix):
                     validate_a3_container_contracts(root)
                 a3_p.write_text(orig_a3, encoding='utf-8')
             fp_p.write_text(orig_fp, encoding='utf-8')
@@ -872,6 +882,14 @@ class TestContainerVerifier(unittest.TestCase):
                 validate_container_packaging_contracts(root)
             df_p.write_text('# syntax=docker/dockerfile:1\n' + orig_df, encoding='utf-8')
             with self.assertRaisesRegex(ValueError, 'container-contract-dockerfile-unsupported-syntax:'):
+                validate_container_packaging_contracts(root)
+            df_p.write_text('USER vero\\\nnica\n' + orig_df, encoding='utf-8')
+            with self.assertRaisesRegex(ValueError, 'container-contract-dockerfile-multiline-user-forbidden:'):
+                validate_container_packaging_contracts(root)
+            with self.assertRaisesRegex(ValueError, 'container-contract-dockerfile-multiline-user-forbidden:'):
+                validate_a3_container_contracts(root)
+            df_p.write_text('USER root\n' + orig_df, encoding='utf-8')
+            with self.assertRaisesRegex(ValueError, 'container-contract-dockerfile-invalid-user:'):
                 validate_container_packaging_contracts(root)
             df_p.write_text(orig_df.replace('FROM app-base AS core\n', 'FROM app-base AS core\nONBUILD USER root\n', 1), encoding='utf-8')
             with self.assertRaisesRegex(ValueError, 'container-contract-dockerfile-unsupported-onbuild:'):

@@ -265,6 +265,21 @@ def _parse_dockerfile_stages(df_text: str) -> list:
             raise ValueError(f'container-contract-dockerfile-unsupported-onbuild:{line}')
         if re.match(r'^(?:COPY|ADD|RUN)\b.*<<', line, re.IGNORECASE):
             raise ValueError(f'container-contract-dockerfile-unsupported-heredoc:{line}')
+        if re.match(r'^USER(?:\s|$)', line, re.IGNORECASE):
+            if is_cont:
+                raise ValueError(f'container-contract-dockerfile-multiline-user-forbidden:{line}')
+            user_match = re.match(r'^USER\s+([^\s:]+)(?::([^\s:]+))?$', line, re.IGNORECASE)
+            if not user_match or current is None:
+                raise ValueError(f'container-contract-dockerfile-invalid-user:{line}')
+            current['instructions'].append(line)
+            current['raw_text'] += '\n' + line
+            uid_name = user_match.group(1).strip()
+            gid_name = user_match.group(2).strip() if user_match.group(2) is not None else ''
+            effective = uid_name if not gid_name else f'{uid_name}:{gid_name}'
+            current['effective_user'] = effective
+            if current['name']:
+                stage_users[current['name']] = effective
+            continue
         from_match = re.match(
             r'^FROM\s+(?:--platform=\S+\s+)?([^\s]+)(?:\s+AS\s+([^\s]+))?$',
             line,
@@ -290,19 +305,7 @@ def _parse_dockerfile_stages(df_text: str) -> list:
             continue
         current['instructions'].append(line)
         current['raw_text'] += '\n' + line
-        if re.match(r'^USER(?:\s|$)', line, re.IGNORECASE):
-            if is_cont:
-                raise ValueError(f'container-contract-dockerfile-multiline-user-forbidden:{line}')
-            user_match = re.match(r'^USER\s+([^\s:]+)(?::([^\s:]+))?$', line, re.IGNORECASE)
-            if not user_match:
-                raise ValueError(f'container-contract-dockerfile-invalid-user:{line}')
-            uid_name = user_match.group(1).strip()
-            gid_name = user_match.group(2).strip() if user_match.group(2) is not None else ''
-            effective = uid_name if not gid_name else f'{uid_name}:{gid_name}'
-            current['effective_user'] = effective
-            if current['name']:
-                stage_users[current['name']] = effective
-        elif re.match(r'^HEALTHCHECK\s+NONE\b', line, re.IGNORECASE):
+        if re.match(r'^HEALTHCHECK\s+NONE\b', line, re.IGNORECASE):
             current['has_healthcheck'] = False
         elif re.match(r'^HEALTHCHECK\b', line, re.IGNORECASE):
             current['has_healthcheck'] = True
@@ -532,8 +535,8 @@ def _parse_compose_doc(compose_text: str) -> dict:
     return doc if isinstance(doc, dict) else {}
 
 
-def _compose_env_keys(svc: dict, key_name: str = 'environment') -> set:
-    env = svc.get(key_name)
+def _compose_env_keys(svc: dict) -> set:
+    env = svc.get('environment')
     if isinstance(env, dict):
         return set(env.keys())
     if isinstance(env, list):
@@ -571,10 +574,6 @@ def _check_compose_build_cfg(
         raise ValueError(dockerfile_err)
     if 'additional_contexts' in build_cfg:
         raise ValueError(context_err)
-    if any(isinstance(k, str) and k.strip() == 'BUILDKIT_SYNTAX' for k in _compose_env_keys(build_cfg, key_name='args')):
-        raise ValueError(f'{dockerfile_err}:BUILDKIT_SYNTAX')
-    if 'privileged' in build_cfg and build_cfg['privileged'] != 'false':
-        raise ValueError(f'{dockerfile_err}:privileged')
     ctx = build_cfg.get('context')
     if (
         not isinstance(ctx, str)
@@ -584,6 +583,13 @@ def _check_compose_build_cfg(
         raise ValueError(context_err)
     if build_cfg.get('target') != expected_target:
         raise ValueError(target_err)
+    if 'args' in build_cfg:
+        raise ValueError(f'{dockerfile_err}:args-forbidden')
+    if 'privileged' in build_cfg:
+        raise ValueError(f'{dockerfile_err}:privileged-forbidden')
+    extra_build_keys = sorted(set(build_cfg.keys()) - {'context', 'dockerfile', 'target'})
+    if extra_build_keys:
+        raise ValueError(f'{dockerfile_err}:unsupported-build-key:{extra_build_keys[0]}')
 
 
 def _check_compose_service_isolation(
@@ -1472,6 +1478,8 @@ def validate_a3_container_contracts(repo_root: Path) -> dict:
     app_cfg = a3_services.get('veronica-a3')
     if not isinstance(pg_cfg, dict) or pg_cfg.get('image') != 'postgres:16-alpine':
         raise ValueError('a3-container-contract-compose-missing:postgres:16-alpine')
+    if 'build' in pg_cfg:
+        raise ValueError('a3-container-contract-compose-postgres-build-forbidden')
     _check_compose_service_isolation(
         pg_cfg,
         prefix='a3-container-contract-compose',

@@ -589,6 +589,40 @@ class TestContainerVerifier(unittest.TestCase):
             )
             with self.assertRaisesRegex(ValueError, 'multitenant-container-contract-compose-missing:dockerfile: Dockerfile'):
                 validate_multitenant_container_contracts(root)
+            mt_p.write_text(orig_mt, encoding='utf-8')
+
+            # F3: Quoted trailing ASCII whitespace in list items and space before `=` in env list fail closed
+            fp_p.write_text(orig_fp.replace('- ALL', '- "ALL "', 1), encoding='utf-8')
+            with self.assertRaisesRegex(ValueError, 'container-contract-compose-missing-cap-drop:bp03'):
+                validate_container_packaging_contracts(root)
+            fp_p.write_text(
+                orig_fp.replace('security_opt:\n      - no-new-privileges:true', 'security_opt:\n      - "no-new-privileges:true "', 1),
+                encoding='utf-8',
+            )
+            with self.assertRaisesRegex(ValueError, 'container-contract-compose-missing-nnp:bp03'):
+                validate_container_packaging_contracts(root)
+            fp_p.write_text(
+                orig_fp.replace(
+                    '    environment:\n      VERONICA_INTERSERVICE_SECRET: ${VERONICA_INTERSERVICE_SECRET:?set VERONICA_INTERSERVICE_SECRET (>=16 chars)}\n      VERONICA_INTERSERVICE_PREVIOUS_SECRET: ${VERONICA_INTERSERVICE_PREVIOUS_SECRET:-}',
+                    '    environment:\n      - VERONICA_INTERSERVICE_SECRET =value',
+                    1,
+                ),
+                encoding='utf-8',
+            )
+            with self.assertRaisesRegex(ValueError, 'container-contract-compose-missing-secret-env'):
+                validate_container_packaging_contracts(root)
+
+            # F5: Comment mentioning gateway_data does not cause false rejection
+            fp_p.write_text(orig_fp + '\n# gateway_data is forbidden\n', encoding='utf-8')
+            validate_container_packaging_contracts(root)
+
+            # F4: Escaped $${VERONICA_ED25519_PUBKEYS_FILE:?...} mount source fails closed in compose.yaml
+            a3_p.write_text(
+                orig_a3.replace('${VERONICA_ED25519_PUBKEYS_FILE:', './$${VERONICA_ED25519_PUBKEYS_FILE:', 1),
+                encoding='utf-8',
+            )
+            with self.assertRaisesRegex(ValueError, 'a3-container-contract-compose-missing:VERONICA_ED25519_PUBKEYS_FILE:\\?'):
+                validate_a3_container_contracts(root)
 
     def test_teardown_isolation_and_nonroot_image_uid_check(self) -> None:
         from veronica.container_verifier import _assert_a3_image_nonroot, _teardown_a3_resources

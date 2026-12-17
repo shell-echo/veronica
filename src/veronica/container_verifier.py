@@ -414,7 +414,14 @@ def _compose_env_keys(svc: dict) -> set:
     if isinstance(env, dict):
         return set(env.keys())
     if isinstance(env, list):
-        return {item.split('=', 1)[0].strip(' \t') for item in env if isinstance(item, str) and item.strip(' \t')}
+        keys = set()
+        for item in env:
+            if not isinstance(item, str) or not item:
+                continue
+            key = item.split('=', 1)[0]
+            if key:
+                keys.add(key)
+        return keys
     return set()
 
 
@@ -422,8 +429,11 @@ def _compose_list_contains(svc: dict, key: str, expected_item: str) -> bool:
     val = svc.get(key)
     if not isinstance(val, list):
         return False
-    norm = expected_item.strip(' \t\'"')
-    return any(isinstance(item, str) and item.strip(' \t') == norm for item in val)
+    return any(isinstance(item, str) and item == expected_item for item in val)
+
+
+def _has_unescaped_compose_required_var(val: str, var_name: str) -> bool:
+    return re.search(r'(?:^|[^$])(?:\$\$)*\$\{' + re.escape(var_name) + r':\?[^}]+\}', val) is not None
 
 
 def _find_free_port() -> int:
@@ -525,7 +535,18 @@ def validate_container_packaging_contracts(repo_root: Path) -> dict:
     for vol in EXPECTED_VOLUMES:
         if vol not in top_volumes:
             raise ValueError(f'container-contract-compose-missing-volume:{vol}')
-    if 'gateway_data' in top_volumes or 'gateway_data' in compose:
+    gateway_cfg = services.get('gateway') if isinstance(services.get('gateway'), dict) else {}
+    gateway_vols = gateway_cfg.get('volumes') if isinstance(gateway_cfg.get('volumes'), list) else []
+    has_gateway_data_ref = (
+        'gateway_data' in top_volumes
+        or bool(gateway_vols)
+        or any(
+            isinstance(scfg, dict)
+            and any(isinstance(v, str) and v.split(':', 1)[0] == 'gateway_data' for v in (scfg.get('volumes') or []))
+            for scfg in services.values()
+        )
+    )
+    if has_gateway_data_ref:
         raise ValueError('container-contract-compose-gateway-must-be-stateless')
 
     # .dockerignore invariants
@@ -1268,14 +1289,21 @@ def validate_a3_container_contracts(repo_root: Path) -> dict:
         raise ValueError('a3-container-contract-compose-missing:- ALL')
     if not _compose_list_contains(app_cfg, 'security_opt', 'no-new-privileges:true'):
         raise ValueError('a3-container-contract-compose-missing:no-new-privileges:true')
+    pg_env = pg_cfg.get('environment') if isinstance(pg_cfg.get('environment'), dict) else {}
+    pg_pw_val = pg_env.get('POSTGRES_PASSWORD')
+    if not isinstance(pg_pw_val, str) or not _has_unescaped_compose_required_var(pg_pw_val, 'VERONICA_POSTGRES_PASSWORD'):
+        raise ValueError('a3-container-contract-compose-missing:VERONICA_POSTGRES_PASSWORD:?')
     a3_env = app_cfg.get('environment') if isinstance(app_cfg.get('environment'), dict) else {}
     dsn_val = a3_env.get('VERONICA_AGENT_POSTGRES_DSN')
     if not isinstance(dsn_val, str) or not dsn_val:
         raise ValueError('a3-container-contract-compose-missing:VERONICA_AGENT_POSTGRES_DSN:')
-    if 'VERONICA_POSTGRES_PASSWORD:?' not in dsn_val:
+    if not _has_unescaped_compose_required_var(dsn_val, 'VERONICA_POSTGRES_PASSWORD'):
         raise ValueError('a3-container-contract-compose-missing:VERONICA_POSTGRES_PASSWORD:?')
     a3_vols = app_cfg.get('volumes') if isinstance(app_cfg.get('volumes'), list) else []
-    if not any(isinstance(v, str) and 'VERONICA_ED25519_PUBKEYS_FILE:?' in v for v in a3_vols):
+    pubkeys_vol_re = re.compile(
+        r'^\$\{VERONICA_ED25519_PUBKEYS_FILE:\?[^}]+\}:/etc/veronica/ed25519_pubkeys\.json:ro$'
+    )
+    if not any(isinstance(v, str) and pubkeys_vol_re.match(v) for v in a3_vols):
         raise ValueError('a3-container-contract-compose-missing:VERONICA_ED25519_PUBKEYS_FILE:?')
     dep = app_cfg.get('depends_on')
     pg_dep = dep.get('veronica-postgres') if isinstance(dep, dict) else None

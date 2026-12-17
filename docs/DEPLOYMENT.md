@@ -15,7 +15,7 @@ docker compose up -d --build
 docker compose ps
 ```
 
-Additional specialized Compose manifests (`five-process.yaml`, `multitenant.yaml`, `a2.yaml`) live under `deploy/compose/`. Across all four Compose definitions, Veronica application containers enforce non-root `USER veronica` (`10001`), `read_only: true`, `cap_drop: [ALL]`, and `no-new-privileges:true` (the optional `postgres:16-alpine` service in `compose.yaml` uses standard upstream Postgres image settings and dedicated persistent database storage).
+Additional specialized Compose manifests (`five-process.yaml`, `multitenant.yaml`, `a2.yaml`) live under `deploy/compose/`. Across all four Compose definitions, Veronica application containers enforce non-root `USER veronica` (`10001`), `read_only: true`, `cap_drop: [ALL]`, and `no-new-privileges:true` (the `postgres:16-alpine` service in `compose.yaml` uses standard upstream Postgres image settings and dedicated persistent database storage).
 
 Key CLI flags and environment variables:
 

@@ -1016,11 +1016,89 @@ class TestContainerVerifier(unittest.TestCase):
                 validate_a3_container_contracts(root)
             df_p.write_text(orig_df, encoding='utf-8')
 
-            # Five-process per-role volume ownership: swapping bp01 -> bp02_data fails closed
+            # Five-process per-role volume ownership & top-level volume options: swapping bp01 -> bp02_data or volume `name:` fails closed
             fp_p.write_text(orig_fp.replace('      - bp01_data:/var/lib/veronica\n', '      - bp02_data:/var/lib/veronica\n', 1), encoding='utf-8')
             with self.assertRaisesRegex(ValueError, 'container-contract-compose-invalid-volume-binding:bp01'):
                 validate_container_packaging_contracts(root)
+            fp_p.write_text(orig_fp.replace('  bp01_data:\n', '  bp01_data:\n    name: shared_review\n', 1), encoding='utf-8')
+            with self.assertRaisesRegex(ValueError, 'container-contract-compose-volume-options-forbidden:bp01_data'):
+                validate_container_packaging_contracts(root)
             fp_p.write_text(orig_fp, encoding='utf-8')
+
+            mt_p.write_text(orig_mt.replace('  multitenant_data:\n', '  multitenant_data:\n    name: shared_review\n', 1), encoding='utf-8')
+            with self.assertRaisesRegex(ValueError, 'multitenant-container-contract-compose-volume-options-forbidden:multitenant_data'):
+                validate_multitenant_container_contracts(root)
+            mt_p.write_text(orig_mt, encoding='utf-8')
+
+            a3_p.write_text(orig_a3.replace('  veronica_a3_data:\n', '  veronica_a3_data:\n    name: shared_review\n', 1), encoding='utf-8')
+            with self.assertRaisesRegex(ValueError, 'a3-container-contract-compose-invalid-top-volumes'):
+                validate_a3_container_contracts(root)
+            a3_p.write_text(orig_a3, encoding='utf-8')
+
+            # Compose `tmpfs` and `entrypoint` overrides rejected across all 3 Compose stacks
+            for extra_svc_opt, err_code in (
+                ('    tmpfs: [/app]\n', 'tmpfs-forbidden'),
+                ('    entrypoint: [python, --version]\n', 'entrypoint-forbidden'),
+            ):
+                fp_p.write_text(orig_fp.replace('    read_only: true\n', extra_svc_opt + '    read_only: true\n', 1), encoding='utf-8')
+                with self.assertRaisesRegex(ValueError, f'container-contract-compose-{err_code}:bp03'):
+                    validate_container_packaging_contracts(root)
+                fp_p.write_text(orig_fp, encoding='utf-8')
+                mt_p.write_text(orig_mt.replace('    read_only: true\n', extra_svc_opt + '    read_only: true\n', 1), encoding='utf-8')
+                with self.assertRaisesRegex(ValueError, f'multitenant-container-contract-compose-{err_code}'):
+                    validate_multitenant_container_contracts(root)
+                mt_p.write_text(orig_mt, encoding='utf-8')
+                a3_p.write_text(orig_a3.replace('    read_only: true\n', extra_svc_opt + '    read_only: true\n', 1), encoding='utf-8')
+                with self.assertRaisesRegex(ValueError, f'a3-container-contract-compose-{err_code}'):
+                    validate_a3_container_contracts(root)
+                a3_p.write_text(orig_a3, encoding='utf-8')
+
+            # Dockerfile echo-spoofed UID, /etc/passwd COPY, legacy ENV, ENV=0 override, A3 copy flags, and builder-a3 chain
+            df_p.write_text(
+                orig_df.replace(
+                    'RUN useradd --create-home --uid 10001 veronica',
+                    'RUN echo "useradd --uid 10001 veronica" && useradd --create-home --uid 10002 veronica',
+                    1,
+                ),
+                encoding='utf-8',
+            )
+            with self.assertRaisesRegex(ValueError, 'container-contract-dockerfile-nonroot-uid-10001-required'):
+                validate_container_packaging_contracts(root)
+            with self.assertRaisesRegex(ValueError, 'a3-container-contract-dockerfile-nonroot-uid-10001-required'):
+                validate_a3_container_contracts(root)
+
+            df_p.write_text(orig_df + '\nCOPY evil /etc/passwd\n', encoding='utf-8')
+            with self.assertRaisesRegex(ValueError, 'a3-container-contract-dockerfile-nonroot-uid-tampered'):
+                validate_a3_container_contracts(root)
+
+            df_p.write_text(orig_df.replace('PYTHONDONTWRITEBYTECODE=1', 'NOTE PYTHONDONTWRITEBYTECODE=1', 1), encoding='utf-8')
+            with self.assertRaisesRegex(ValueError, 'container-contract-dockerfile-missing:PYTHONDONTWRITEBYTECODE=1'):
+                validate_container_packaging_contracts(root)
+            with self.assertRaisesRegex(ValueError, 'a3-container-contract-dockerfile-missing:PYTHONDONTWRITEBYTECODE=1'):
+                validate_a3_container_contracts(root)
+
+            df_p.write_text(orig_df + '\nENV PYTHONDONTWRITEBYTECODE=0\n', encoding='utf-8')
+            with self.assertRaisesRegex(ValueError, 'a3-container-contract-dockerfile-missing:PYTHONDONTWRITEBYTECODE=1'):
+                validate_a3_container_contracts(root)
+
+            df_p.write_text(
+                orig_df.replace(
+                    'COPY --from=builder-a3 /opt/veronica-a3-venv /opt/veronica-a3-venv',
+                    'COPY --from=builder-a3 /build /opt/veronica-a3-venv',
+                    1,
+                ),
+                encoding='utf-8',
+            )
+            with self.assertRaisesRegex(ValueError, 'a3-container-contract-dockerfile-missing:COPY --from=builder-a3'):
+                validate_a3_container_contracts(root)
+
+            df_p.write_text(
+                orig_df.replace('FROM builder-base AS builder-a3', 'FROM python:3.12-slim AS builder-a3', 1),
+                encoding='utf-8',
+            )
+            with self.assertRaisesRegex(ValueError, 'a3-container-contract-dockerfile-missing:FROM builder-base AS builder-a3'):
+                validate_a3_container_contracts(root)
+            df_p.write_text(orig_df, encoding='utf-8')
 
     def test_teardown_isolation_and_nonroot_image_uid_check(self) -> None:
         from veronica.container_verifier import _assert_a3_image_nonroot, _teardown_a3_resources

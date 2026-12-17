@@ -1271,6 +1271,8 @@ class TestContainerVerifier(unittest.TestCase):
                 'ONBUILD RUN true',
                 'VOLUME /data',
                 'COPY <<EOF /tmp/',
+                'RUN pip install requests',
+                'RUN chown -R veronica:veronica /app',
             ):
                 df_p.write_text(pre_from_stmt + '\n' + orig_df, encoding='utf-8')
                 with self.assertRaisesRegex(ValueError, 'container-contract-dockerfile-instruction-before-from'):

@@ -953,12 +953,11 @@ def validate_container_packaging_contracts(repo_root: Path) -> dict:
     dockerignore = dockerignore_path.read_text(encoding='utf-8')
 
     # Stage-aware Dockerfile invariants (`app-base` -> `core`)
+    stages = _parse_dockerfile_stages(dockerfile)
     if 'pip install' in dockerfile:
         raise ValueError('container-contract-dockerfile-forbidden-pip-install')
     if 'chown -R veronica:veronica /app' in dockerfile:
         raise ValueError('container-contract-dockerfile-app-must-be-readonly')
-
-    stages = _parse_dockerfile_stages(dockerfile)
     stage_map = {st['name']: st for st in stages if st['name']}
     app_base = stage_map.get('app-base')
     core_stage = stage_map.get('core')
@@ -1739,12 +1738,11 @@ def validate_a3_container_contracts(repo_root: Path) -> dict:
         raise ValueError('a3-container-contract-invalid-lock')
 
     df_text = dockerfile_path.read_bytes().decode('utf-8')
+    stages = _parse_dockerfile_stages(df_text)
     if 'pip install' in df_text:
         raise ValueError('a3-container-contract-dockerfile-forbidden-pip-install')
     if 'chown -R veronica:veronica /app' in df_text:
         raise ValueError('a3-container-contract-dockerfile-app-must-be-readonly')
-
-    stages = _parse_dockerfile_stages(df_text)
     stage_map = {st['name']: st for st in stages if st['name']}
     builder_base = stage_map.get('builder-base')
     builder_a3 = stage_map.get('builder-a3')

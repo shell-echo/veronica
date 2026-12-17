@@ -673,8 +673,11 @@ class TestContainerVerifier(unittest.TestCase):
             with self.assertRaisesRegex(ValueError, 'a3-container-contract-compose-missing:VERONICA_POSTGRES_PASSWORD:\\?'):
                 validate_a3_container_contracts(root)
 
-            # F1-F4 regressions: unconsumed trailing YAML after long-form ports, `[a[b]` flow tokens,
+            # F1-F4 regressions: long-form mapping entry `- target: 8080` fails closed cleanly,
+            # unconsumed trailing YAML tokens raise `compose-yaml-unparsed-trailing-token`, `[a[b]` flow tokens,
             # `extends`/`volumes_from` on gateway, and duplicate mapping keys all fail closed.
+            from veronica.container_verifier import _parse_compose_doc
+
             long_ports_plus_evil = (
                 orig_fp.replace(
                     '    ports:\n      - "127.0.0.1:${VERONICA_GATEWAY_PORT:-8080}:8080"\n',
@@ -683,8 +686,10 @@ class TestContainerVerifier(unittest.TestCase):
                 )
             )
             fp_p.write_text(long_ports_plus_evil, encoding='utf-8')
-            with self.assertRaisesRegex(ValueError, 'compose-yaml-unparsed-trailing-token'):
+            with self.assertRaisesRegex(ValueError, 'compose-yaml-unsupported-mapping-or-colon:target: 8080'):
                 validate_container_packaging_contracts(root)
+            with self.assertRaisesRegex(ValueError, 'compose-yaml-unparsed-trailing-token'):
+                _parse_compose_doc('services:\n  veronica-a3:\n    read_only: true\n      trailing_orphan: 1\n')
 
             fp_p.write_text(orig_fp.replace('    read_only: true\n', '    labels: [a[b]\n    read_only: true\n', 1), encoding='utf-8')
             with self.assertRaisesRegex(ValueError, 'compose-yaml-unsupported-flow'):
@@ -698,6 +703,32 @@ class TestContainerVerifier(unittest.TestCase):
             fp_p.write_text(orig_fp.replace('    read_only: true\n', '    read_only: true\n    read_only: false\n', 1), encoding='utf-8')
             with self.assertRaisesRegex(ValueError, 'compose-yaml-duplicate-key:read_only'):
                 validate_container_packaging_contracts(root)
+
+            # R1, R2, and least-privilege defense-in-depth regressions
+            for bad_scalar in (
+                '    x-test:\n      - labels: [a[b]\n',
+                '    x-test:\n      - item: {build: a, build: b}\n',
+                '    labels: [@bad]\n',
+                '    labels: [%bad]\n',
+                '    labels: [- bad]\n',
+                '    labels: bad: value\n',
+            ):
+                fp_p.write_text(orig_fp.replace('    read_only: true\n', bad_scalar + '    read_only: true\n', 1), encoding='utf-8')
+                with self.assertRaisesRegex(ValueError, 'compose-yaml-'):
+                    validate_container_packaging_contracts(root)
+
+            for priv_cfg, err_re in (
+                ('    privileged: true\n', 'container-contract-compose-privileged-forbidden:bp03'),
+                ('    cap_add: [SYS_ADMIN]\n', 'container-contract-compose-cap-add-forbidden:bp03'),
+            ):
+                fp_p.write_text(orig_fp.replace('    read_only: true\n', priv_cfg + '    read_only: true\n', 1), encoding='utf-8')
+                with self.assertRaisesRegex(ValueError, err_re):
+                    validate_container_packaging_contracts(root)
+
+            for gw_extra in ('    configs: [c1]\n', '    secrets: [s1]\n'):
+                fp_p.write_text(orig_fp.replace('    depends_on:\n', gw_extra + '    depends_on:\n', 1), encoding='utf-8')
+                with self.assertRaisesRegex(ValueError, 'container-contract-compose-gateway-must-be-stateless'):
+                    validate_container_packaging_contracts(root)
 
     def test_teardown_isolation_and_nonroot_image_uid_check(self) -> None:
         from veronica.container_verifier import _assert_a3_image_nonroot, _teardown_a3_resources

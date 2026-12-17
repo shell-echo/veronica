@@ -336,11 +336,17 @@ def _unquote_yaml_scalar(raw: str, *, in_flow: bool = False) -> str:
         if end_idx != len(val):
             raise ValueError(f'compose-yaml-unsupported-scalar:{val}')
         return unquoted
-    if val[0] in ('!', '&', '*', '|', '>', '{', '['):
+    if val[0] in ('!', '&', '*', '|', '>', '{', '[', '@', '`', '%', ',', ']', '}'):
+        raise ValueError(f'compose-yaml-unsupported-syntax:{val}')
+    if val[0] in ('-', '?', ':') and (len(val) == 1 or val[1] in (' ', '\t')):
         raise ValueError(f'compose-yaml-unsupported-syntax:{val}')
     if '"' in val or "'" in val:
         raise ValueError(f'compose-yaml-unsupported-quote:{val}')
-    if in_flow and (any(c in val for c in (',', '[', ']', '{', '}')) or re.search(r':(?:[ \t]|$)', val)):
+    if '[' in val or ']' in val:
+        raise ValueError(f'compose-yaml-unsupported-flow:{val}')
+    if re.search(r':(?:[ \t]|$)', val):
+        raise ValueError(f'compose-yaml-unsupported-mapping-or-colon:{val}')
+    if in_flow and (',' in val or '{' in val or '}' in val):
         raise ValueError(f'compose-yaml-unsupported-flow:{val}')
     return val
 
@@ -606,6 +612,10 @@ def validate_container_packaging_contracts(repo_root: Path) -> dict:
             raise ValueError(f'container-contract-compose-missing-cap-drop:{svc}')
         if not _compose_list_contains(svc_cfg, 'security_opt', 'no-new-privileges:true'):
             raise ValueError(f'container-contract-compose-missing-nnp:{svc}')
+        if svc_cfg.get('privileged') == 'true':
+            raise ValueError(f'container-contract-compose-privileged-forbidden:{svc}')
+        if 'cap_add' in svc_cfg:
+            raise ValueError(f'container-contract-compose-cap-add-forbidden:{svc}')
         if 'VERONICA_INTERSERVICE_SECRET' not in _compose_env_keys(svc_cfg):
             raise ValueError('container-contract-compose-missing-secret-env')
     for vol in EXPECTED_VOLUMES:
@@ -614,7 +624,7 @@ def validate_container_packaging_contracts(repo_root: Path) -> dict:
     gateway_cfg = services.get('gateway') if isinstance(services.get('gateway'), dict) else {}
     has_gateway_data_ref = (
         'gateway_data' in top_volumes
-        or any(k in gateway_cfg for k in ('volumes', 'volumes_from', 'extends', 'tmpfs'))
+        or any(k in gateway_cfg for k in ('volumes', 'volumes_from', 'extends', 'tmpfs', 'configs', 'secrets'))
         or any(
             isinstance(scfg, dict)
             and isinstance(scfg.get('volumes'), list)
@@ -902,6 +912,10 @@ def validate_multitenant_container_contracts(repo_root: Path) -> dict:
         raise ValueError('multitenant-container-contract-compose-missing:- ALL')
     if not _compose_list_contains(mt_cfg, 'security_opt', 'no-new-privileges:true'):
         raise ValueError('multitenant-container-contract-compose-missing:no-new-privileges:true')
+    if mt_cfg.get('privileged') == 'true':
+        raise ValueError('multitenant-container-contract-compose-privileged-forbidden')
+    if 'cap_add' in mt_cfg:
+        raise ValueError('multitenant-container-contract-compose-cap-add-forbidden')
     mt_env_keys = _compose_env_keys(mt_cfg)
     for req_env in ('VERONICA_INTERSERVICE_SECRET', 'VERONICA_INTERSERVICE_PREVIOUS_SECRET'):
         if req_env not in mt_env_keys:
@@ -1365,6 +1379,10 @@ def validate_a3_container_contracts(repo_root: Path) -> dict:
         raise ValueError('a3-container-contract-compose-missing:- ALL')
     if not _compose_list_contains(app_cfg, 'security_opt', 'no-new-privileges:true'):
         raise ValueError('a3-container-contract-compose-missing:no-new-privileges:true')
+    if app_cfg.get('privileged') == 'true':
+        raise ValueError('a3-container-contract-compose-privileged-forbidden')
+    if 'cap_add' in app_cfg:
+        raise ValueError('a3-container-contract-compose-cap-add-forbidden')
     pg_env = pg_cfg.get('environment') if isinstance(pg_cfg.get('environment'), dict) else {}
     pg_pw_val = pg_env.get('POSTGRES_PASSWORD')
     if not isinstance(pg_pw_val, str) or re.fullmatch(r'\$\{VERONICA_POSTGRES_PASSWORD:\?[^{}]+\}', pg_pw_val) is None:

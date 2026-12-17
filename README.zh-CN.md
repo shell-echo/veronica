@@ -11,6 +11,7 @@
   <img src="https://img.shields.io/badge/Go-1.22%2B-00ADD8?logo=go&logoColor=white" alt="Go 1.22+" />
   <img src="https://img.shields.io/badge/Runtime-Docker%20%7C%20Kubernetes%20%7C%20PostgreSQL%2016-2496ED" alt="Runtime" />
   <img src="https://img.shields.io/badge/MCP-HTTP%20%26%20stdio-7C3AED" alt="MCP Native" />
+  <a href="LICENSE"><img src="https://img.shields.io/badge/License-MIT-green.svg" alt="License: MIT" /></a>
 </p>
 
 <p align="center">
@@ -20,6 +21,7 @@
   <a href="docs/DEPLOYMENT.zh-CN.md">部署运维</a> &nbsp;·&nbsp;
   <a href="docs/VERIFICATION.zh-CN.md">离线验证</a> &nbsp;·&nbsp;
   <a href="STATUS.zh-CN.md">当前状态</a> &nbsp;·&nbsp;
+  <a href="SECURITY.zh-CN.md">安全策略</a> &nbsp;·&nbsp;
   <a href="docs/README.zh-CN.md">文档目录</a>
 </p>
 
@@ -142,3 +144,10 @@ PYTHONPATH=src:spec/contract/source_inputs python3 -B -m veronica.cli verify-k8s
 ## 架构约束与参考资料
 
 Veronica 严格遵循 `Blueprint -> Contract -> Application -> Module` 单向架构约束：蓝图定义领域边界与不变量，契约将语义固化为可执行规范，应用与模块只消费上游契约，严禁越权篡改原型或治理门禁状态（正式归档见 [plans/README.zh-CN.md](plans/README.zh-CN.md)）。开放标准与外部设计上下文请参阅 [参考标准与技术资料](docs/REFERENCES.zh-CN.md)。
+
+---
+
+## 安全策略与开源协议
+
+- **安全策略**：支持范围、负责任私密漏洞报告方式与生产安全加固核查清单见 [SECURITY.zh-CN.md](SECURITY.zh-CN.md)（[English](SECURITY.md)）。
+- **开源协议**：本项目采用 [MIT License](LICENSE)。

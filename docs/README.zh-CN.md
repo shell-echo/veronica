@@ -18,6 +18,8 @@
 
 - [项目总览](../README.zh-CN.md)（[English](../README.md)）：项目定位、架构总览与 3 分钟快速体验
 - [当前状态](../STATUS.zh-CN.md)（[English](../STATUS.md)）：各子系统已验证状态与后续规划
+- [安全策略](../SECURITY.zh-CN.md)（[English](../SECURITY.md)）：支持范围、漏洞私密披露流程与生产加固核查清单
+- [开源协议](../LICENSE)：MIT License
 - [受治理模块说明](../modules/README.zh-CN.md)（[English](../modules/README.md)）：内置模块清单、准入校验与隔离规则
 - [Go Witness 工具手册](../tools/witness_go/README.zh-CN.md)（[English](../tools/witness_go/README.md)）：独立零依赖离线校验器编译与命令参考
 - [协作规范](../AGENTS.md)：仓库开发、验证与提交规则

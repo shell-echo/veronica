@@ -18,6 +18,8 @@ This directory maintains long-lived human documentation for developers, architec
 
 - [Project Overview](../README.md) ([中文](../README.zh-CN.md)) — capabilities, architecture diagram, and 3-minute quickstart
 - [Project Status](../STATUS.md) ([中文](../STATUS.zh-CN.md)) — verified subsystem baseline and known follow-ups
+- [Security Policy](../SECURITY.md) ([中文](../SECURITY.zh-CN.md)) — supported trust boundaries, private vulnerability disclosure, and hardening checklist
+- [License](../LICENSE) — MIT License
 - [Governed Modules](../modules/README.md) ([中文](../modules/README.zh-CN.md)) — built-in module catalog, SHA-256 admission, and isolation rules
 - [Go Witness Manual](../tools/witness_go/README.md) ([中文](../tools/witness_go/README.zh-CN.md)) — zero-dependency offline verifier build & CLI guide
 - [Collaboration Rules](../AGENTS.md) — engineering, verification, and commit standards

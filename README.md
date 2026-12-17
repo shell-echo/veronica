@@ -11,6 +11,7 @@
   <img src="https://img.shields.io/badge/Go-1.22%2B-00ADD8?logo=go&logoColor=white" alt="Go 1.22+" />
   <img src="https://img.shields.io/badge/Runtime-Docker%20%7C%20Kubernetes%20%7C%20PostgreSQL%2016-2496ED" alt="Runtime" />
   <img src="https://img.shields.io/badge/MCP-HTTP%20%26%20stdio-7C3AED" alt="MCP Native" />
+  <a href="LICENSE"><img src="https://img.shields.io/badge/License-MIT-green.svg" alt="License: MIT" /></a>
 </p>
 
 <p align="center">
@@ -20,6 +21,7 @@
   <a href="docs/DEPLOYMENT.md">Deployment</a> &nbsp;·&nbsp;
   <a href="docs/VERIFICATION.md">Verification</a> &nbsp;·&nbsp;
   <a href="STATUS.md">Status</a> &nbsp;·&nbsp;
+  <a href="SECURITY.md">Security</a> &nbsp;·&nbsp;
   <a href="docs/README.md">Docs</a>
 </p>
 
@@ -142,3 +144,10 @@ See [Verification & Audit Guide](docs/VERIFICATION.md) and [Project Status](STAT
 ## Architecture Discipline & References
 
 Veronica enforces the one-way authority hierarchy `Blueprint -> Contract -> Application -> Module`. Blueprints define domain invariants, contracts formalize machine-checkable behavior, and application/module layers strictly consume locked upstream definitions without weakening gates or formal approval markers (see [plans/README.md](plans/README.md)). Open protocol standards and design context are documented in [References](docs/REFERENCES.md).
+
+---
+
+## Security & License
+
+- **Security Policy**: See [SECURITY.md](SECURITY.md) ([简体中文](SECURITY.zh-CN.md)) for supported scope, private vulnerability disclosure guidance, and production hardening checklists.
+- **License**: Released under the [MIT License](LICENSE).

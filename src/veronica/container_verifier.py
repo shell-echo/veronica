@@ -301,15 +301,47 @@ def _strip_yaml_comment(line: str) -> str:
     return line.rstrip(' \t')
 
 
-def _unquote_yaml_scalar(raw: str) -> str:
+def _scan_yaml_quoted(text: str) -> tuple:
+    """Scan a YAML single- or double-quoted scalar starting at index 0 -> (value, end_index)."""
+    q = text[0]
+    idx = 1
+    out = []
+    while idx < len(text):
+        ch = text[idx]
+        if q == '"':
+            if ch == '\\':
+                raise ValueError(f'compose-yaml-double-quoted-escape-unsupported:{text}')
+            if ch == '"':
+                return ''.join(out), idx + 1
+            out.append(ch)
+            idx += 1
+        else:
+            if ch == "'":
+                if idx + 1 < len(text) and text[idx + 1] == "'":
+                    out.append("'")
+                    idx += 2
+                    continue
+                return ''.join(out), idx + 1
+            out.append(ch)
+            idx += 1
+    raise ValueError(f'compose-yaml-unterminated-quote:{text}')
+
+
+def _unquote_yaml_scalar(raw: str, *, in_flow: bool = False) -> str:
     val = raw.strip(' \t')
-    if len(val) >= 2 and val[0] == '"' and val[-1] == '"':
-        inner = val[1:-1]
-        if '\\' in inner:
-            raise ValueError(f'compose-yaml-double-quoted-escape-unsupported:{val}')
-        return inner
-    if len(val) >= 2 and val[0] == "'" and val[-1] == "'":
-        return val[1:-1].replace("''", "'")
+    if not val:
+        return ''
+    if val[0] in ('"', "'"):
+        unquoted, end_idx = _scan_yaml_quoted(val)
+        if end_idx != len(val):
+            raise ValueError(f'compose-yaml-unsupported-scalar:{val}')
+        return unquoted
+    if val[0] in ('!', '&', '*', '|', '>', '{', '['):
+        raise ValueError(f'compose-yaml-unsupported-syntax:{val}')
+    if '"' in val or "'" in val:
+        raise ValueError(f'compose-yaml-unsupported-quote:{val}')
+    if in_flow and (',' in val or re.search(r':(?:[ \t]|$)', val)):
+        raise ValueError(f'compose-yaml-unsupported-flow:{val}')
     return val
 
 
@@ -322,65 +354,55 @@ def _parse_yaml_flow_list(raw: str) -> list:
     if not inner:
         return []
     items = []
-    start = 0
-    in_single = False
-    in_double = False
-    for idx, ch in enumerate(inner):
-        if in_double:
-            if ch == '\\':
-                raise ValueError(f'compose-yaml-double-quoted-escape-unsupported:{raw}')
-            if ch == '"':
-                in_double = False
-            continue
-        if in_single:
-            if ch == "'":
-                if idx + 1 < len(inner) and inner[idx + 1] == "'":
-                    continue
-                in_single = False
-            continue
-        if ch == '"':
-            in_double = True
-        elif ch == "'":
-            in_single = True
-        elif ch in ('[', ']', '{', '}'):
+    idx = 0
+    while idx < len(inner):
+        while idx < len(inner) and inner[idx] in (' ', '\t'):
+            idx += 1
+        if idx >= len(inner):
             raise ValueError(f'compose-yaml-unsupported-flow:{raw}')
-        elif ch == ',':
-            part = inner[start:idx].strip(' \t')
+        if inner[idx] in ('"', "'"):
+            item_val, end_rel = _scan_yaml_quoted(inner[idx:])
+            items.append(item_val)
+            idx += end_rel
+            while idx < len(inner) and inner[idx] in (' ', '\t'):
+                idx += 1
+            if idx < len(inner):
+                if inner[idx] != ',':
+                    raise ValueError(f'compose-yaml-unsupported-flow:{raw}')
+                idx += 1
+                if idx >= len(inner):
+                    raise ValueError(f'compose-yaml-unsupported-flow:{raw}')
+            continue
+        comma_pos = inner.find(',', idx)
+        if comma_pos == -1:
+            part = inner[idx:].strip(' \t')
             if not part:
                 raise ValueError(f'compose-yaml-unsupported-flow:{raw}')
-            items.append(_unquote_yaml_scalar(part))
-            start = idx + 1
-    if in_single or in_double:
-        raise ValueError(f'compose-yaml-unsupported-flow:{raw}')
-    tail = inner[start:].strip(' \t')
-    if not tail:
-        raise ValueError(f'compose-yaml-unsupported-flow:{raw}')
-    items.append(_unquote_yaml_scalar(tail))
+            items.append(_unquote_yaml_scalar(part, in_flow=True))
+            break
+        part = inner[idx:comma_pos].strip(' \t')
+        if not part:
+            raise ValueError(f'compose-yaml-unsupported-flow:{raw}')
+        items.append(_unquote_yaml_scalar(part, in_flow=True))
+        idx = comma_pos + 1
+        if idx >= len(inner):
+            raise ValueError(f'compose-yaml-unsupported-flow:{raw}')
     return items
+
+
+def _parse_yaml_scalar_or_flow(raw: str):
+    val = raw.strip(' \t')
+    if not val:
+        return ''
+    if val[0] == '[':
+        return _parse_yaml_flow_list(val)
+    return _unquote_yaml_scalar(val)
 
 
 def _split_yaml_mapping_entry(text: str):
     """Split a comment-free YAML mapping line into (key, raw_value), supporting quoted keys."""
     if text and text[0] in ('"', "'"):
-        q = text[0]
-        idx = 1
-        escaped = False
-        while idx < len(text):
-            ch = text[idx]
-            if q == '"' and escaped:
-                escaped = False
-            elif q == '"' and ch == '\\':
-                escaped = True
-            elif q == "'" and ch == "'" and idx + 1 < len(text) and text[idx + 1] == "'":
-                idx += 2
-                continue
-            elif ch == q:
-                idx += 1
-                break
-            idx += 1
-        else:
-            return None
-        close_idx = idx
+        key, idx = _scan_yaml_quoted(text)
         while idx < len(text) and text[idx] in (' ', '\t'):
             idx += 1
         if idx >= len(text) or text[idx] != ':':
@@ -388,11 +410,11 @@ def _split_yaml_mapping_entry(text: str):
         rest = text[idx + 1:]
         if rest and rest[0] not in (' ', '\t'):
             return None
-        return _unquote_yaml_scalar(text[:close_idx]), rest.strip(' \t')
+        return key, rest.strip(' \t')
     for idx, ch in enumerate(text):
         if ch == ':' and (idx + 1 == len(text) or text[idx + 1] in (' ', '\t')):
             key = text[:idx].strip(' \t')
-            if not key:
+            if not key or re.fullmatch(r'[A-Za-z0-9._-]+', key) is None:
                 return None
             return key, text[idx + 1:].strip(' \t')
     return None
@@ -416,7 +438,7 @@ def _parse_yaml_node(tokens: list, idx: int, expected_indent: int) -> tuple:
                 else:
                     seq.append(None)
             else:
-                seq.append(_unquote_yaml_scalar(rest))
+                seq.append(_parse_yaml_scalar_or_flow(rest))
         return seq, idx
 
     mapping = {}
@@ -430,12 +452,7 @@ def _parse_yaml_node(tokens: list, idx: int, expected_indent: int) -> tuple:
         key, val_str = kv
         idx += 1
         if val_str:
-            if val_str.startswith('{'):
-                raise ValueError(f'compose-yaml-unsupported-flow:{val_str}')
-            if val_str.startswith('['):
-                mapping[key] = _parse_yaml_flow_list(val_str)
-            else:
-                mapping[key] = _unquote_yaml_scalar(val_str)
+            mapping[key] = _parse_yaml_scalar_or_flow(val_str)
         elif idx < len(tokens):
             next_ind, next_text = tokens[idx]
             if next_ind > expected_indent or (
@@ -1351,10 +1368,10 @@ def validate_a3_container_contracts(repo_root: Path) -> dict:
         raise ValueError('a3-container-contract-compose-missing:VERONICA_AGENT_POSTGRES_DSN:')
     dsn_re = re.compile(
         r'^postgresql://'
-        r'(?:[A-Za-z0-9._-]+|\$\{VERONICA_POSTGRES_USER:[-?][^{}]+\}):'
+        r'(?:[A-Za-z0-9._-]+|\$\{VERONICA_POSTGRES_USER:[-?][A-Za-z0-9._-]+\}):'
         r'\$\{VERONICA_POSTGRES_PASSWORD:\?[^{}]+\}'
         r'@veronica-postgres:5432/'
-        r'(?:[A-Za-z0-9._-]+|\$\{VERONICA_POSTGRES_DB:[-?][^{}]+\})$'
+        r'(?:[A-Za-z0-9._-]+|\$\{VERONICA_POSTGRES_DB:[-?][A-Za-z0-9._-]+\})$'
     )
     if dsn_re.match(dsn_val) is None:
         raise ValueError('a3-container-contract-compose-missing:VERONICA_POSTGRES_PASSWORD:?')

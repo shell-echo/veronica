@@ -648,6 +648,31 @@ class TestContainerVerifier(unittest.TestCase):
             with self.assertRaisesRegex(ValueError, 'compose-yaml-double-quoted-escape-unsupported'):
                 validate_container_packaging_contracts(root)
 
+            # N1-R1, N2-R1/R2, N3-R1, N4: DSN query-param injection, YAML merge keys,
+            # invalid flow syntax (`["a" "b"]`, `[a: b]`, `- [a,,b]`, `- {type: ...}`),
+            # `!!str` tagged escape keys fail closed, while valid `labels: ['test=it''s']` passes.
+            fp_p.write_text(orig_fp.replace('    read_only: true\n', '    labels: [\'test=it\'\'s\']\n    read_only: true\n', 1), encoding='utf-8')
+            validate_container_packaging_contracts(root)
+
+            for bad_flow in (
+                '    labels: ["a" "b"]\n',
+                '    labels: [a: b]\n',
+                '    environment:\n      - [a,,b]\n',
+                '    volumes:\n      - {type: volume, source: "bp01\\x5fdata", target: /state}\n',
+                '    <<:\n      volumes: ["bp01_data:/state"]\n',
+                '    !!str "vol\\x75mes": ["bp01_data:/state"]\n',
+            ):
+                fp_p.write_text(orig_fp.replace('    depends_on:\n', bad_flow + '    depends_on:\n', 1), encoding='utf-8')
+                with self.assertRaisesRegex(ValueError, 'compose-yaml-'):
+                    validate_container_packaging_contracts(root)
+
+            a3_p.write_text(
+                orig_a3.replace('${VERONICA_POSTGRES_DB:-veronica}', '${VERONICA_POSTGRES_DB:-veronica?host=other&password=fixed}'),
+                encoding='utf-8',
+            )
+            with self.assertRaisesRegex(ValueError, 'a3-container-contract-compose-missing:VERONICA_POSTGRES_PASSWORD:\\?'):
+                validate_a3_container_contracts(root)
+
     def test_teardown_isolation_and_nonroot_image_uid_check(self) -> None:
         from veronica.container_verifier import _assert_a3_image_nonroot, _teardown_a3_resources
 

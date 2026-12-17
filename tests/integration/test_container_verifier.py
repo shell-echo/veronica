@@ -559,10 +559,17 @@ class TestContainerVerifier(unittest.TestCase):
                 validate_a3_container_contracts(root)
             a3_p.write_text(orig_a3, encoding='utf-8')
 
-            # Quoted YAML mapping keys (`"FOO": bar`) accepted cleanly, while direct dockerfile
-            # spoofing via `build.args.dockerfile` and Unicode `\u00a0#x` comment tricks fail closed.
-            fp_p.write_text(orig_fp.replace('target: core', 'target: core\n      args:\n        "FOO": bar', 1), encoding='utf-8')
+            # Quoted YAML mapping keys (`"FOO": bar`, `"BAR" : baz`) accepted cleanly, while direct dockerfile
+            # spoofing via `build.args.dockerfile` and Unicode `\u00a0` comment/list tricks fail closed.
+            fp_p.write_text(
+                orig_fp.replace('target: core', 'target: core\n      args:\n        "FOO": bar\n        "BAR" : baz', 1),
+                encoding='utf-8',
+            )
             validate_container_packaging_contracts(root)
+
+            fp_p.write_text(orig_fp.replace('- ALL', '- ALL\u00a0', 1), encoding='utf-8')
+            with self.assertRaisesRegex(ValueError, 'container-contract-compose-missing-cap-drop:bp03'):
+                validate_container_packaging_contracts(root)
 
             fp_p.write_text(
                 orig_fp.replace('dockerfile: Dockerfile', 'dockerfile: Otherfile\n      args:\n        dockerfile: Dockerfile', 1),

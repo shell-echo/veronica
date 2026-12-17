@@ -329,12 +329,15 @@ def _split_yaml_mapping_entry(text: str):
             idx += 1
         else:
             return None
+        close_idx = idx
+        while idx < len(text) and text[idx] in (' ', '\t'):
+            idx += 1
         if idx >= len(text) or text[idx] != ':':
             return None
         rest = text[idx + 1:]
         if rest and rest[0] not in (' ', '\t'):
             return None
-        return _unquote_yaml_scalar(text[:idx]), rest.strip(' \t')
+        return _unquote_yaml_scalar(text[:close_idx]), rest.strip(' \t')
     for idx, ch in enumerate(text):
         if ch == ':' and (idx + 1 == len(text) or text[idx + 1] in (' ', '\t')):
             key = text[:idx].strip(' \t')
@@ -411,7 +414,7 @@ def _compose_env_keys(svc: dict) -> set:
     if isinstance(env, dict):
         return set(env.keys())
     if isinstance(env, list):
-        return {item.split('=', 1)[0].strip() for item in env if isinstance(item, str) and item.strip()}
+        return {item.split('=', 1)[0].strip(' \t') for item in env if isinstance(item, str) and item.strip(' \t')}
     return set()
 
 
@@ -419,8 +422,8 @@ def _compose_list_contains(svc: dict, key: str, expected_item: str) -> bool:
     val = svc.get(key)
     if not isinstance(val, list):
         return False
-    norm = expected_item.strip('\'" ')
-    return any(isinstance(item, str) and item.strip() == norm for item in val)
+    norm = expected_item.strip(' \t\'"')
+    return any(isinstance(item, str) and item.strip(' \t') == norm for item in val)
 
 
 def _find_free_port() -> int:

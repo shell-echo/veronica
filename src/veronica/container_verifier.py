@@ -22,6 +22,7 @@ import hashlib
 import json
 import os
 from pathlib import Path
+import posixpath
 import re
 import secrets
 import shlex
@@ -164,8 +165,8 @@ def _assert_a3_image_nonroot(run_docker, image_tag: str, prefix: str) -> None:
         detail = (uid_res.stderr or uid_res.stdout or '').strip()
         raise RuntimeError(f'{prefix}-image-uid-check-failed:{uid_res.returncode}:{detail}')
     uid_text = uid_res.stdout.strip()
-    if not uid_text.isdigit() or int(uid_text) == 0:
-        raise RuntimeError(f'{prefix}-image-must-be-nonroot:{uid_text!r}')
+    if not uid_text.isdigit() or int(uid_text) != 10001:
+        raise RuntimeError(f'{prefix}-image-must-be-nonroot-uid-10001:{uid_text!r}')
 
 
 def _teardown_a3_resources(
@@ -265,8 +266,8 @@ def _parse_dockerfile_env(line: str, env_vars: dict) -> None:
             env_vars[parts[0]] = parts[1]
 
 
-def _split_shell_subcommands(cmd: str) -> list:
-    """Split a Dockerfile RUN string on unquoted shell command separators into argument lists."""
+def _split_unconditional_and_subcommands(cmd: str) -> Optional[list]:
+    """Split a RUN command strictly on unquoted `&&`, rejecting conditional/redirection shell operators."""
     segments = []
     buf = []
     in_single = False
@@ -282,6 +283,10 @@ def _split_shell_subcommands(cmd: str) -> list:
             idx += 1
             continue
         if in_double:
+            if not escaped and cmd[idx:idx + 2] == '$(':
+                return None
+            if not escaped and ch == '`':
+                return None
             buf.append(ch)
             if escaped:
                 escaped = False
@@ -306,31 +311,31 @@ def _split_shell_subcommands(cmd: str) -> list:
             buf.append(cmd[idx + 1])
             idx += 2
             continue
-        if cmd[idx:idx + 2] in ('&&', '||'):
+        if cmd[idx:idx + 2] == '&&':
             segments.append(''.join(buf))
             buf = []
             idx += 2
             continue
-        if ch in (';', '|', '\n'):
-            segments.append(''.join(buf))
-            buf = []
-            idx += 1
-            continue
+        if cmd[idx:idx + 2] in ('||', '$(', '>>', '<<') or ch in (';', '|', '&', '>', '<', '`', '\n'):
+            return None
         buf.append(ch)
         idx += 1
+    if in_single or in_double:
+        return None
     if buf:
         segments.append(''.join(buf))
     parsed = []
     for seg in segments:
         seg_s = seg.strip()
         if not seg_s:
-            continue
+            return None
         try:
             toks = shlex.split(seg_s)
         except ValueError:
-            toks = seg_s.split()
-        if toks:
-            parsed.append(toks)
+            return None
+        if not toks:
+            return None
+        parsed.append(toks)
     return parsed
 
 
@@ -417,6 +422,7 @@ def _parse_dockerfile_stages(df_text: str) -> list:
                 'effective_user': parent.get('effective_user', ''),
                 'effective_entrypoint': parent.get('effective_entrypoint', ''),
                 'effective_cmd': parent.get('effective_cmd', ''),
+                'workdir': parent.get('workdir', '/'),
                 'env_vars': dict(parent.get('env_vars', {})),
                 'copy_ops': [],
                 'add_ops': [],
@@ -441,47 +447,25 @@ def _parse_dockerfile_stages(df_text: str) -> list:
             current['effective_cmd'] = line
         elif re.match(r'^ENV\s+', line, re.IGNORECASE):
             _parse_dockerfile_env(line, current['env_vars'])
+        elif re.match(r'^WORKDIR\s+', line, re.IGNORECASE):
+            wd_arg = line[7:].strip()
+            if wd_arg.startswith('/'):
+                current['workdir'] = posixpath.normpath(wd_arg)
+            else:
+                current['workdir'] = posixpath.normpath(posixpath.join(current.get('workdir', '/'), wd_arg))
         elif re.match(r'^COPY\s+', line, re.IGNORECASE):
             parsed_copy = _parse_dockerfile_copy(line)
             if parsed_copy is not None:
-                current['copy_ops'].append(parsed_copy)
+                flags, srcs, raw_dest = parsed_copy
+                resolved_dest = posixpath.normpath(
+                    raw_dest if raw_dest.startswith('/') else posixpath.join(current.get('workdir', '/'), raw_dest)
+                )
+                current['copy_ops'].append((flags, srcs, resolved_dest))
         elif re.match(r'^ADD\s+', line, re.IGNORECASE):
             current['add_ops'].append(line)
         elif re.match(r'^RUN\s+', line, re.IGNORECASE):
             current['run_cmds'].append(line[3:].strip())
     return stages
-
-
-def _is_uid_10001_veronica_useradd(toks: list) -> bool:
-    """Return True iff `toks` is a direct `useradd` command creating `veronica` with `--uid 10001`."""
-    if not toks or toks[0] != 'useradd':
-        return False
-    uid_val = None
-    positional = []
-    idx = 1
-    while idx < len(toks):
-        tok = toks[idx]
-        if tok in ('-u', '--uid'):
-            if idx + 1 >= len(toks):
-                return False
-            uid_val = toks[idx + 1]
-            idx += 2
-            continue
-        if tok.startswith('--uid='):
-            uid_val = tok.split('=', 1)[1]
-            idx += 1
-            continue
-        if tok in ('-o', '--non-unique'):
-            return False
-        if tok.startswith('-'):
-            if tok in ('-d', '--home-dir', '-g', '--gid', '-G', '--groups', '-s', '--shell', '-c', '--comment'):
-                idx += 2
-                continue
-            idx += 1
-            continue
-        positional.append(tok)
-        idx += 1
-    return uid_val == '10001' and positional == ['veronica']
 
 
 def _validate_app_base_and_uid(
@@ -490,7 +474,7 @@ def _validate_app_base_and_uid(
     extra_stages: tuple = (),
     err_prefix: str,
 ) -> None:
-    """Validate `app-base` Python base image, parsed module copy/env, and strict non-zero UID creation."""
+    """Validate `app-base` Python base image, exact parsed COPY/ENV, and strict unconditional UID 10001 creation."""
     if app_base is None or app_base['base'] != 'python:3.13-slim':
         raise ValueError(f'{err_prefix}-dockerfile-missing:FROM python:3.13-slim')
     if not any(
@@ -498,40 +482,38 @@ def _validate_app_base_and_uid(
         for _flags, _srcs, _dest in app_base['copy_ops']
     ):
         raise ValueError(f'{err_prefix}-dockerfile-missing:COPY modules /app/modules')
+    expected_app_base_copies = [
+        ([], ['pyproject.toml'], '/app/pyproject.toml'),
+        ([], ['src/veronica'], '/app/src/veronica'),
+        ([], ['spec/contract/source_inputs'], '/app/spec/contract/source_inputs'),
+        ([], ['modules'], '/app/modules'),
+        ([], ['plans/contract_foundation/R36_49_REQUIREMENTS_COVERAGE_MAP.md'], '/app/plans/contract_foundation/R36_49_REQUIREMENTS_COVERAGE_MAP.md'),
+    ]
     if app_base['env_vars'].get('PYTHONDONTWRITEBYTECODE') != '1':
         raise ValueError(f'{err_prefix}-dockerfile-missing:PYTHONDONTWRITEBYTECODE=1')
 
-    app_subcmds = [toks for cmd in app_base['run_cmds'] for toks in _split_shell_subcommands(cmd)]
-    useradd_cmds = [toks for toks in app_subcmds if toks and toks[0] == 'useradd']
-    if len(useradd_cmds) != 1 or not _is_uid_10001_veronica_useradd(useradd_cmds[0]):
+    expected_setup_cmds = [
+        ['useradd', '--create-home', '--uid', '10001', 'veronica'],
+        ['mkdir', '-p', '/var/lib/veronica', '/etc/veronica'],
+        ['chown', '-R', 'veronica:veronica', '/var/lib/veronica'],
+    ]
+    if len(app_base['run_cmds']) != 1 or _split_unconditional_and_subcommands(app_base['run_cmds'][0]) != expected_setup_cmds:
         raise ValueError(f'{err_prefix}-dockerfile-nonroot-uid-10001-required')
-    if not any(toks == ['chown', '-R', 'veronica:veronica', '/var/lib/veronica'] for toks in app_subcmds):
-        raise ValueError(f'{err_prefix}-dockerfile-missing:chown -R veronica:veronica /var/lib/veronica')
     if app_base['effective_user'] != 'veronica':
         raise ValueError(f"{err_prefix}-dockerfile-nonroot-required:app-base:{app_base['effective_user']}")
 
-    uid_tamper_re = re.compile(
-        r'(?:--non-unique|\s-o\b|--uid\s+0\b|\s-u\s+0\b|\busermod\b|\badduser\b|/etc/passwd|/etc/group|/etc/shadow|/etc/gshadow)'
-    )
-    forbidden_etc_dests = {'/etc', '/etc/', '/etc/passwd', '/etc/group', '/etc/shadow', '/etc/gshadow'}
     for stage in (app_base, *extra_stages):
         if stage is None:
             continue
         if stage.get('add_ops'):
             raise ValueError(f'{err_prefix}-dockerfile-nonroot-uid-tampered')
-        for _flags, _srcs, dest in stage.get('copy_ops', ()):
-            norm_dest = '/' + '/'.join(p for p in dest.split('/') if p and p != '.')
-            if norm_dest in forbidden_etc_dests:
+        for _flags, _srcs, norm_dest in stage.get('copy_ops', ()):
+            if norm_dest == '/etc' or norm_dest.startswith('/etc/'):
                 raise ValueError(f'{err_prefix}-dockerfile-nonroot-uid-tampered')
-        if stage is not app_base and any(
-            toks and toks[0] == 'useradd'
-            for cmd in stage.get('run_cmds', ())
-            for toks in _split_shell_subcommands(cmd)
-        ):
+        if stage is not app_base and stage.get('run_cmds'):
             raise ValueError(f'{err_prefix}-dockerfile-nonroot-uid-tampered')
-        for cmd in stage.get('run_cmds', ()):
-            if uid_tamper_re.search(cmd):
-                raise ValueError(f'{err_prefix}-dockerfile-nonroot-uid-tampered')
+    if app_base['copy_ops'] != expected_app_base_copies:
+        raise ValueError(f'{err_prefix}-dockerfile-unexpected-copy')
 
 
 def _strip_yaml_comment(line: str) -> str:
@@ -839,6 +821,7 @@ def _check_compose_service_isolation(
         'provider',
         'tmpfs',
         'entrypoint',
+        'volumes_from',
     ):
         if forbidden_key in svc_cfg:
             raise ValueError(f"{prefix}-{forbidden_key.replace('_', '-')}-forbidden{sfx}")
@@ -921,6 +904,8 @@ def validate_container_packaging_contracts(repo_root: Path) -> dict:
         raise ValueError('container-contract-dockerfile-missing:PYTHONDONTWRITEBYTECODE=1')
     if core_stage['effective_user'] != 'veronica':
         raise ValueError(f"container-contract-dockerfile-nonroot-required:core:{core_stage['effective_user']}")
+    if core_stage['copy_ops']:
+        raise ValueError('container-contract-dockerfile-unexpected-copy:core')
     if not core_stage['has_healthcheck']:
         raise ValueError('container-contract-dockerfile-missing:HEALTHCHECK')
     if core_stage['effective_entrypoint'] != 'ENTRYPOINT ["python", "-B", "-m", "veronica.cli"]':
@@ -1708,30 +1693,26 @@ def validate_a3_container_contracts(repo_root: Path) -> dict:
     _validate_app_base_and_uid(app_base, extra_stages=(a3_stage,), err_prefix='a3-container-contract')
     if a3_stage['env_vars'].get('PYTHONDONTWRITEBYTECODE') != '1':
         raise ValueError('a3-container-contract-dockerfile-missing:PYTHONDONTWRITEBYTECODE=1')
-    if not any(
-        flags == []
-        and srcs == ['tools/runtime/install_a2_container_wheels.py']
-        and dest == '/build/tools/runtime/install_a2_container_wheels.py'
-        for flags, srcs, dest in builder_base['copy_ops']
-    ):
+    expected_builder_base_copies = [
+        ([], ['src/veronica/__init__.py'], '/build/src/veronica/__init__.py'),
+        ([], ['src/veronica/dependency_lock_verifier.py'], '/build/src/veronica/dependency_lock_verifier.py'),
+        ([], ['spec/contract/source_inputs'], '/build/spec/contract/source_inputs'),
+        ([], ['tools/runtime/install_a2_container_wheels.py'], '/build/tools/runtime/install_a2_container_wheels.py'),
+    ]
+    if builder_base['copy_ops'] != expected_builder_base_copies or builder_base['run_cmds'] or builder_base['add_ops']:
         raise ValueError('a3-container-contract-dockerfile-missing:install_a2_container_wheels.py')
-    if not any(
-        flags == []
-        and srcs == ['tools/runtime/requirements.a3.lock.json']
-        and dest == '/build/tools/runtime/requirements.a3.lock.json'
-        for flags, srcs, dest in builder_a3['copy_ops']
-    ):
+    expected_builder_a3_copies = [
+        ([], ['tools/runtime/requirements.a3.lock.json'], '/build/tools/runtime/requirements.a3.lock.json'),
+    ]
+    if builder_a3['copy_ops'] != expected_builder_a3_copies or builder_a3['add_ops']:
         raise ValueError('a3-container-contract-dockerfile-missing:requirements.a3.lock.json')
-    installer_subcmds = [toks for cmd in builder_a3['run_cmds'] for toks in _split_shell_subcommands(cmd)]
-    if not any(
-        toks[:2] == ['python', '-B']
-        and '/build/tools/runtime/install_a2_container_wheels.py' in toks
-        and '--lock-file' in toks
-        and '/build/tools/runtime/requirements.a3.lock.json' in toks
-        and '--venv-dir' in toks
-        and '/opt/veronica-a3-venv' in toks
-        for toks in installer_subcmds
-    ):
+    expected_installer_cmds = [[
+        'python', '-B',
+        '/build/tools/runtime/install_a2_container_wheels.py',
+        '--lock-file', '/build/tools/runtime/requirements.a3.lock.json',
+        '--venv-dir', '/opt/veronica-a3-venv',
+    ]]
+    if len(builder_a3['run_cmds']) != 1 or _split_unconditional_and_subcommands(builder_a3['run_cmds'][0]) != expected_installer_cmds:
         raise ValueError('a3-container-contract-dockerfile-missing:install_a2_container_wheels.py')
     if a3_stage['effective_user'] != 'veronica':
         raise ValueError(f"a3-container-contract-dockerfile-nonroot-required:{a3_stage['effective_user']}")
@@ -1744,12 +1725,11 @@ def validate_a3_container_contracts(repo_root: Path) -> dict:
         for flags, srcs, dest in a3_stage['copy_ops']
     ):
         raise ValueError('a3-container-contract-dockerfile-missing:COPY --from=builder-a3')
-    if not any(
-        flags == []
-        and srcs == ['tools/runtime/requirements.a3.lock.json']
-        and dest == '/app/tools/runtime/requirements.a3.lock.json'
-        for flags, srcs, dest in a3_stage['copy_ops']
-    ):
+    expected_a3_copies = [
+        (['--from=builder-a3'], ['/opt/veronica-a3-venv'], '/opt/veronica-a3-venv'),
+        ([], ['tools/runtime/requirements.a3.lock.json'], '/app/tools/runtime/requirements.a3.lock.json'),
+    ]
+    if a3_stage['copy_ops'] != expected_a3_copies:
         raise ValueError('a3-container-contract-dockerfile-missing:requirements.a3.lock.json')
     if a3_stage['effective_entrypoint'] != 'ENTRYPOINT ["/opt/veronica-a3-venv/bin/python", "-B", "-m", "veronica.cli"]':
         raise ValueError('a3-container-contract-dockerfile-missing:ENTRYPOINT ["/opt/veronica-a3-venv/bin/python"')

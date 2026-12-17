@@ -1098,7 +1098,45 @@ class TestContainerVerifier(unittest.TestCase):
             )
             with self.assertRaisesRegex(ValueError, 'a3-container-contract-dockerfile-missing:FROM builder-base AS builder-a3'):
                 validate_a3_container_contracts(root)
+
+            # P2-01a conditional shell execution, P2-01b parent-dir /etc/passwd normalization, P3-01 a3 COPY overwrite, P3-02 installer guard, and A3 volumes_from
+            df_p.write_text(
+                orig_df.replace(
+                    'RUN useradd --create-home --uid 10001 veronica',
+                    'RUN false && useradd --create-home --uid 10001 veronica',
+                    1,
+                ),
+                encoding='utf-8',
+            )
+            with self.assertRaisesRegex(ValueError, 'container-contract-dockerfile-nonroot-uid-10001-required'):
+                validate_container_packaging_contracts(root)
+            with self.assertRaisesRegex(ValueError, 'a3-container-contract-dockerfile-nonroot-uid-10001-required'):
+                validate_a3_container_contracts(root)
+
+            df_p.write_text(orig_df + '\nCOPY evil /tmp/../etc/passwd\n', encoding='utf-8')
+            with self.assertRaisesRegex(ValueError, 'a3-container-contract-dockerfile-nonroot-uid-tampered'):
+                validate_a3_container_contracts(root)
+
+            df_p.write_text(orig_df + '\nCOPY evil /opt/veronica-a3-venv/lib/python3.13/site-packages/pwn.py\n', encoding='utf-8')
+            with self.assertRaisesRegex(ValueError, 'a3-container-contract-dockerfile-missing:requirements.a3.lock.json'):
+                validate_a3_container_contracts(root)
+
+            df_p.write_text(
+                orig_df.replace(
+                    'RUN python -B /build/tools/runtime/install_a2_container_wheels.py \\\n    --lock-file /build/tools/runtime/requirements.a3.lock.json',
+                    'RUN python --version && python -B /build/tools/runtime/install_a2_container_wheels.py \\\n    --lock-file /build/tools/runtime/requirements.a3.lock.json',
+                    1,
+                ),
+                encoding='utf-8',
+            )
+            with self.assertRaisesRegex(ValueError, 'a3-container-contract-dockerfile-missing:install_a2_container_wheels.py'):
+                validate_a3_container_contracts(root)
             df_p.write_text(orig_df, encoding='utf-8')
+
+            a3_p.write_text(orig_a3.replace('    read_only: true\n', '    volumes_from: [veronica-postgres]\n    read_only: true\n', 1), encoding='utf-8')
+            with self.assertRaisesRegex(ValueError, 'a3-container-contract-compose-volumes-from-forbidden'):
+                validate_a3_container_contracts(root)
+            a3_p.write_text(orig_a3, encoding='utf-8')
 
     def test_teardown_isolation_and_nonroot_image_uid_check(self) -> None:
         from veronica.container_verifier import _assert_a3_image_nonroot, _teardown_a3_resources
@@ -1152,12 +1190,17 @@ class TestContainerVerifier(unittest.TestCase):
             except ValueError as err:
                 self.assertEqual(str(err), 'primary-probe-failure')
 
-        # Custom --image-tag running as uid 0 fails closed
+        # Custom --image-tag running as uid 0 or non-10001 fails closed
         def uid0_docker(args, *, timeout=0.0):
             return subprocess.CompletedProcess(['docker', *args], 0, '0\n', '')
 
-        with self.assertRaisesRegex(RuntimeError, 'a3-multi-replica-image-must-be-nonroot'):
+        def uid10002_docker(args, *, timeout=0.0):
+            return subprocess.CompletedProcess(['docker', *args], 0, '10002\n', '')
+
+        with self.assertRaisesRegex(RuntimeError, 'a3-multi-replica-image-must-be-nonroot-uid-10001'):
             _assert_a3_image_nonroot(uid0_docker, 'bad:tag', 'a3-multi-replica')
+        with self.assertRaisesRegex(RuntimeError, 'a3-multi-replica-image-must-be-nonroot-uid-10001'):
+            _assert_a3_image_nonroot(uid10002_docker, 'bad2:tag', 'a3-multi-replica')
 
 
 if __name__ == '__main__':

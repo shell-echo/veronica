@@ -303,9 +303,60 @@ def _strip_yaml_comment(line: str) -> str:
 
 def _unquote_yaml_scalar(raw: str) -> str:
     val = raw.strip(' \t')
-    if len(val) >= 2 and ((val[0] == "'" and val[-1] == "'") or (val[0] == '"' and val[-1] == '"')):
-        return val[1:-1]
+    if len(val) >= 2 and val[0] == '"' and val[-1] == '"':
+        inner = val[1:-1]
+        if '\\' in inner:
+            raise ValueError(f'compose-yaml-double-quoted-escape-unsupported:{val}')
+        return inner
+    if len(val) >= 2 and val[0] == "'" and val[-1] == "'":
+        return val[1:-1].replace("''", "'")
     return val
+
+
+def _parse_yaml_flow_list(raw: str) -> list:
+    """Parse a flat unquoted YAML flow sequence `[a, b]` fail-closed."""
+    text = raw.strip(' \t')
+    if not (text.startswith('[') and text.endswith(']')):
+        raise ValueError(f'compose-yaml-unsupported-flow:{raw}')
+    inner = text[1:-1].strip(' \t')
+    if not inner:
+        return []
+    items = []
+    start = 0
+    in_single = False
+    in_double = False
+    for idx, ch in enumerate(inner):
+        if in_double:
+            if ch == '\\':
+                raise ValueError(f'compose-yaml-double-quoted-escape-unsupported:{raw}')
+            if ch == '"':
+                in_double = False
+            continue
+        if in_single:
+            if ch == "'":
+                if idx + 1 < len(inner) and inner[idx + 1] == "'":
+                    continue
+                in_single = False
+            continue
+        if ch == '"':
+            in_double = True
+        elif ch == "'":
+            in_single = True
+        elif ch in ('[', ']', '{', '}'):
+            raise ValueError(f'compose-yaml-unsupported-flow:{raw}')
+        elif ch == ',':
+            part = inner[start:idx].strip(' \t')
+            if not part:
+                raise ValueError(f'compose-yaml-unsupported-flow:{raw}')
+            items.append(_unquote_yaml_scalar(part))
+            start = idx + 1
+    if in_single or in_double:
+        raise ValueError(f'compose-yaml-unsupported-flow:{raw}')
+    tail = inner[start:].strip(' \t')
+    if not tail:
+        raise ValueError(f'compose-yaml-unsupported-flow:{raw}')
+    items.append(_unquote_yaml_scalar(tail))
+    return items
 
 
 def _split_yaml_mapping_entry(text: str):
@@ -379,7 +430,12 @@ def _parse_yaml_node(tokens: list, idx: int, expected_indent: int) -> tuple:
         key, val_str = kv
         idx += 1
         if val_str:
-            mapping[key] = _unquote_yaml_scalar(val_str)
+            if val_str.startswith('{'):
+                raise ValueError(f'compose-yaml-unsupported-flow:{val_str}')
+            if val_str.startswith('['):
+                mapping[key] = _parse_yaml_flow_list(val_str)
+            else:
+                mapping[key] = _unquote_yaml_scalar(val_str)
         elif idx < len(tokens):
             next_ind, next_text = tokens[idx]
             if next_ind > expected_indent or (
@@ -430,10 +486,6 @@ def _compose_list_contains(svc: dict, key: str, expected_item: str) -> bool:
     if not isinstance(val, list):
         return False
     return any(isinstance(item, str) and item == expected_item for item in val)
-
-
-def _has_unescaped_compose_required_var(val: str, var_name: str) -> bool:
-    return re.search(r'(?:^|[^$])(?:\$\$)*\$\{' + re.escape(var_name) + r':\?[^}]+\}', val) is not None
 
 
 def _find_free_port() -> int:
@@ -536,13 +588,13 @@ def validate_container_packaging_contracts(repo_root: Path) -> dict:
         if vol not in top_volumes:
             raise ValueError(f'container-contract-compose-missing-volume:{vol}')
     gateway_cfg = services.get('gateway') if isinstance(services.get('gateway'), dict) else {}
-    gateway_vols = gateway_cfg.get('volumes') if isinstance(gateway_cfg.get('volumes'), list) else []
     has_gateway_data_ref = (
         'gateway_data' in top_volumes
-        or bool(gateway_vols)
+        or 'volumes' in gateway_cfg
         or any(
             isinstance(scfg, dict)
-            and any(isinstance(v, str) and v.split(':', 1)[0] == 'gateway_data' for v in (scfg.get('volumes') or []))
+            and isinstance(scfg.get('volumes'), list)
+            and any(isinstance(v, str) and v.split(':', 1)[0] == 'gateway_data' for v in scfg['volumes'])
             for scfg in services.values()
         )
     )
@@ -1291,13 +1343,20 @@ def validate_a3_container_contracts(repo_root: Path) -> dict:
         raise ValueError('a3-container-contract-compose-missing:no-new-privileges:true')
     pg_env = pg_cfg.get('environment') if isinstance(pg_cfg.get('environment'), dict) else {}
     pg_pw_val = pg_env.get('POSTGRES_PASSWORD')
-    if not isinstance(pg_pw_val, str) or not _has_unescaped_compose_required_var(pg_pw_val, 'VERONICA_POSTGRES_PASSWORD'):
+    if not isinstance(pg_pw_val, str) or re.fullmatch(r'\$\{VERONICA_POSTGRES_PASSWORD:\?[^{}]+\}', pg_pw_val) is None:
         raise ValueError('a3-container-contract-compose-missing:VERONICA_POSTGRES_PASSWORD:?')
     a3_env = app_cfg.get('environment') if isinstance(app_cfg.get('environment'), dict) else {}
     dsn_val = a3_env.get('VERONICA_AGENT_POSTGRES_DSN')
     if not isinstance(dsn_val, str) or not dsn_val:
         raise ValueError('a3-container-contract-compose-missing:VERONICA_AGENT_POSTGRES_DSN:')
-    if not _has_unescaped_compose_required_var(dsn_val, 'VERONICA_POSTGRES_PASSWORD'):
+    dsn_re = re.compile(
+        r'^postgresql://'
+        r'(?:[A-Za-z0-9._-]+|\$\{VERONICA_POSTGRES_USER:[-?][^{}]+\}):'
+        r'\$\{VERONICA_POSTGRES_PASSWORD:\?[^{}]+\}'
+        r'@veronica-postgres:5432/'
+        r'(?:[A-Za-z0-9._-]+|\$\{VERONICA_POSTGRES_DB:[-?][^{}]+\})$'
+    )
+    if dsn_re.match(dsn_val) is None:
         raise ValueError('a3-container-contract-compose-missing:VERONICA_POSTGRES_PASSWORD:?')
     a3_vols = app_cfg.get('volumes') if isinstance(app_cfg.get('volumes'), list) else []
     pubkeys_vol_re = re.compile(

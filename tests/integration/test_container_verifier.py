@@ -616,13 +616,37 @@ class TestContainerVerifier(unittest.TestCase):
             fp_p.write_text(orig_fp + '\n# gateway_data is forbidden\n', encoding='utf-8')
             validate_container_packaging_contracts(root)
 
-            # F4: Escaped $${VERONICA_ED25519_PUBKEYS_FILE:?...} mount source fails closed in compose.yaml
+            # F4: Escaped $${VERONICA_ED25519_PUBKEYS_FILE:?...} and nested fallback ${ALT:-...} fail closed
             a3_p.write_text(
                 orig_a3.replace('${VERONICA_ED25519_PUBKEYS_FILE:', './$${VERONICA_ED25519_PUBKEYS_FILE:', 1),
                 encoding='utf-8',
             )
             with self.assertRaisesRegex(ValueError, 'a3-container-contract-compose-missing:VERONICA_ED25519_PUBKEYS_FILE:\\?'):
                 validate_a3_container_contracts(root)
+
+            a3_p.write_text(
+                orig_a3.replace(
+                    '${VERONICA_POSTGRES_PASSWORD:?set VERONICA_POSTGRES_PASSWORD}',
+                    '${ALT:-${VERONICA_POSTGRES_PASSWORD:?set VERONICA_POSTGRES_PASSWORD}}',
+                ),
+                encoding='utf-8',
+            )
+            with self.assertRaisesRegex(ValueError, 'a3-container-contract-compose-missing:VERONICA_POSTGRES_PASSWORD:\\?'):
+                validate_a3_container_contracts(root)
+
+            # F5 N2/N3: Flow-list volumes on gateway (`["./gateway_data:/state"]`, `["bp01_data:/state"]`)
+            # and YAML double-quoted escapes (`"gateway\x5fdata"`) fail closed.
+            for inline_vols in ('    volumes: ["./gateway_data:/state"]\n', '    volumes: ["bp01_data:/state"]\n'):
+                fp_p.write_text(
+                    orig_fp.replace('    depends_on:\n', inline_vols + '    depends_on:\n', 1),
+                    encoding='utf-8',
+                )
+                with self.assertRaisesRegex(ValueError, 'container-contract-compose-gateway-must-be-stateless'):
+                    validate_container_packaging_contracts(root)
+
+            fp_p.write_text(orig_fp + '  "gateway\\x5fdata":\n', encoding='utf-8')
+            with self.assertRaisesRegex(ValueError, 'compose-yaml-double-quoted-escape-unsupported'):
+                validate_container_packaging_contracts(root)
 
     def test_teardown_isolation_and_nonroot_image_uid_check(self) -> None:
         from veronica.container_verifier import _assert_a3_image_nonroot, _teardown_a3_resources

@@ -896,6 +896,51 @@ class TestContainerVerifier(unittest.TestCase):
                 validate_a3_container_contracts(root)
             df_p.write_text(orig_df, encoding='utf-8')
 
+            # Strict Compose service-set allowlist and lifecycle-hook / host-namespace guards across all 3 stacks
+            extra_svc = '\n  evil_helper:\n    image: alpine:3.20\n    privileged: true\n'
+            fp_p.write_text(orig_fp.replace('\nvolumes:\n', extra_svc + '\nvolumes:\n', 1), encoding='utf-8')
+            with self.assertRaisesRegex(ValueError, 'container-contract-compose-unexpected-service:evil_helper'):
+                validate_container_packaging_contracts(root)
+            fp_p.write_text(orig_fp, encoding='utf-8')
+            mt_p.write_text(orig_mt.replace('\nvolumes:\n', extra_svc + '\nvolumes:\n', 1), encoding='utf-8')
+            with self.assertRaisesRegex(ValueError, 'multitenant-container-contract-compose-unexpected-service:evil_helper'):
+                validate_multitenant_container_contracts(root)
+            mt_p.write_text(orig_mt, encoding='utf-8')
+            a3_p.write_text(orig_a3.replace('\nvolumes:\n', extra_svc + '\nvolumes:\n', 1), encoding='utf-8')
+            with self.assertRaisesRegex(ValueError, 'a3-container-contract-compose-unexpected-service:evil_helper'):
+                validate_a3_container_contracts(root)
+            a3_p.write_text(orig_a3, encoding='utf-8')
+
+            for hook_key, err_key in (
+                ('    post_start:\n      -\n        command: [id]\n        user: root\n        privileged: true\n', 'post-start-forbidden'),
+                ('    pre_stop:\n      -\n        command: [id]\n        user: "0"\n', 'pre-stop-forbidden'),
+                ('    network_mode: host\n', 'network-mode-forbidden'),
+                ('    pid: host\n', 'pid-forbidden'),
+            ):
+                fp_p.write_text(orig_fp.replace('    read_only: true\n', hook_key + '    read_only: true\n', 1), encoding='utf-8')
+                with self.assertRaisesRegex(ValueError, f'container-contract-compose-{err_key}:bp03'):
+                    validate_container_packaging_contracts(root)
+                fp_p.write_text(orig_fp, encoding='utf-8')
+                mt_p.write_text(orig_mt.replace('    read_only: true\n', hook_key + '    read_only: true\n', 1), encoding='utf-8')
+                with self.assertRaisesRegex(ValueError, f'multitenant-container-contract-compose-{err_key}'):
+                    validate_multitenant_container_contracts(root)
+                mt_p.write_text(orig_mt, encoding='utf-8')
+                a3_p.write_text(orig_a3.replace('    read_only: true\n', hook_key + '    read_only: true\n', 1), encoding='utf-8')
+                with self.assertRaisesRegex(ValueError, f'a3-container-contract-compose-{err_key}'):
+                    validate_a3_container_contracts(root)
+                a3_p.write_text(orig_a3.replace('    image: postgres:16-alpine\n', '    image: postgres:16-alpine\n' + hook_key, 1), encoding='utf-8')
+                with self.assertRaisesRegex(ValueError, f'a3-container-contract-compose-{err_key}:veronica-postgres'):
+                    validate_a3_container_contracts(root)
+                a3_p.write_text(orig_a3, encoding='utf-8')
+
+            fp_p.write_text(
+                orig_fp.replace('      - no-new-privileges:true\n', '      - no-new-privileges:true\n      - seccomp:unconfined\n', 1),
+                encoding='utf-8',
+            )
+            with self.assertRaisesRegex(ValueError, 'container-contract-compose-security-opt-unconfined-forbidden:bp03'):
+                validate_container_packaging_contracts(root)
+            fp_p.write_text(orig_fp, encoding='utf-8')
+
     def test_teardown_isolation_and_nonroot_image_uid_check(self) -> None:
         from veronica.container_verifier import _assert_a3_image_nonroot, _teardown_a3_resources
 

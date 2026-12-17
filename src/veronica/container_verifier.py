@@ -599,16 +599,37 @@ def _check_compose_service_isolation(
     service_suffix: str = '',
     forbid_user: bool = True,
 ) -> None:
-    """Enforce fail-closed no-inheritance, non-root user, and privilege guards on a Compose service."""
+    """Enforce fail-closed no-inheritance, no-hook, non-root user, and privilege guards on a Compose service."""
     sfx = f':{service_suffix}' if service_suffix else ''
-    if 'extends' in svc_cfg:
-        raise ValueError(f'{prefix}-extends-forbidden{sfx}')
+    for forbidden_key in (
+        'extends',
+        'post_start',
+        'pre_stop',
+        'network_mode',
+        'pid',
+        'ipc',
+        'uts',
+        'cgroup',
+        'userns_mode',
+        'devices',
+        'device_cgroup_rules',
+        'provider',
+    ):
+        if forbidden_key in svc_cfg:
+            raise ValueError(f"{prefix}-{forbidden_key.replace('_', '-')}-forbidden{sfx}")
     if forbid_user and 'user' in svc_cfg:
         raise ValueError(f'{prefix}-user-forbidden{sfx}')
     if 'privileged' in svc_cfg and svc_cfg['privileged'] != 'false':
         raise ValueError(f'{prefix}-privileged-forbidden{sfx}')
     if 'cap_add' in svc_cfg:
         raise ValueError(f'{prefix}-cap-add-forbidden{sfx}')
+    sec_opts = svc_cfg.get('security_opt')
+    if isinstance(sec_opts, list) and any(
+        isinstance(opt, str)
+        and (opt.endswith(':unconfined') or opt == 'label:disable' or 'systempaths=unconfined' in opt)
+        for opt in sec_opts
+    ):
+        raise ValueError(f'{prefix}-security-opt-unconfined-forbidden{sfx}')
 
 
 def _find_free_port() -> int:
@@ -705,6 +726,9 @@ def validate_container_packaging_contracts(repo_root: Path) -> dict:
     )
     if has_gateway_data_ref:
         raise ValueError('container-contract-compose-gateway-must-be-stateless')
+    unexpected_services = sorted(set(services.keys()) - set(EXPECTED_SERVICES))
+    if unexpected_services:
+        raise ValueError(f'container-contract-compose-unexpected-service:{unexpected_services[0]}')
     for svc in EXPECTED_SERVICES:
         svc_cfg = services.get(svc)
         if not isinstance(svc_cfg, dict):
@@ -995,6 +1019,9 @@ def validate_multitenant_container_contracts(repo_root: Path) -> dict:
     if 'include' in mt_doc:
         raise ValueError('multitenant-container-contract-compose-include-forbidden')
     mt_services = mt_doc.get('services') if isinstance(mt_doc.get('services'), dict) else {}
+    unexpected_mt = sorted(set(mt_services.keys()) - {'multitenant'})
+    if unexpected_mt:
+        raise ValueError(f'multitenant-container-contract-compose-unexpected-service:{unexpected_mt[0]}')
     mt_volumes = mt_doc.get('volumes') if isinstance(mt_doc.get('volumes'), dict) else {}
     mt_cfg = mt_services.get('multitenant')
     if not isinstance(mt_cfg, dict):
@@ -1474,6 +1501,9 @@ def validate_a3_container_contracts(repo_root: Path) -> dict:
     if 'include' in a3_doc:
         raise ValueError('a3-container-contract-compose-include-forbidden')
     a3_services = a3_doc.get('services') if isinstance(a3_doc.get('services'), dict) else {}
+    unexpected_a3 = sorted(set(a3_services.keys()) - {'veronica-postgres', 'veronica-a3'})
+    if unexpected_a3:
+        raise ValueError(f'a3-container-contract-compose-unexpected-service:{unexpected_a3[0]}')
     pg_cfg = a3_services.get('veronica-postgres')
     app_cfg = a3_services.get('veronica-a3')
     if not isinstance(pg_cfg, dict) or pg_cfg.get('image') != 'postgres:16-alpine':

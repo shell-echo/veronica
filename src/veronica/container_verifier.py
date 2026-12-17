@@ -216,6 +216,8 @@ def _normalize_dockerfile_instruction(line: str) -> str:
 
 def _parse_dockerfile_stages(df_text: str) -> list:
     """Parse multi-stage Dockerfile instructions case-insensitively into per-stage metadata."""
+    if df_text.startswith('\ufeff'):
+        raise ValueError('container-contract-dockerfile-unsupported-bom')
     normalized_text = df_text.replace('\r\n', '\n')
     if '\r' in normalized_text:
         raise ValueError('container-contract-dockerfile-unsupported-cr')
@@ -249,16 +251,16 @@ def _parse_dockerfile_stages(df_text: str) -> list:
             continue
         buf += candidate
         if buf.strip():
-            logical_lines.append(_normalize_dockerfile_instruction(buf.strip()))
+            logical_lines.append((in_cont, _normalize_dockerfile_instruction(buf.strip())))
         buf = ''
         in_cont = False
-    if buf.strip():
-        logical_lines.append(_normalize_dockerfile_instruction(buf.strip()))
+    if in_cont or buf.strip():
+        raise ValueError('container-contract-dockerfile-dangling-continuation')
 
     stages = []
     stage_users = {}
     current = None
-    for line in logical_lines:
+    for is_cont, line in logical_lines:
         if re.match(r'^ONBUILD(?:\s|$)', line, re.IGNORECASE):
             raise ValueError(f'container-contract-dockerfile-unsupported-onbuild:{line}')
         if re.match(r'^(?:COPY|ADD|RUN)\b.*<<', line, re.IGNORECASE):
@@ -289,6 +291,8 @@ def _parse_dockerfile_stages(df_text: str) -> list:
         current['instructions'].append(line)
         current['raw_text'] += '\n' + line
         if re.match(r'^USER(?:\s|$)', line, re.IGNORECASE):
+            if is_cont:
+                raise ValueError(f'container-contract-dockerfile-multiline-user-forbidden:{line}')
             user_match = re.match(r'^USER\s+([^\s:]+)(?::([^\s:]+))?$', line, re.IGNORECASE)
             if not user_match:
                 raise ValueError(f'container-contract-dockerfile-invalid-user:{line}')
@@ -508,6 +512,8 @@ def _parse_yaml_node(tokens: list, idx: int, expected_indent: int) -> tuple:
 
 def _parse_compose_doc(compose_text: str) -> dict:
     """Parse comment-stripped top-level Compose document (`services`, `volumes`, etc.)."""
+    if compose_text.startswith('\ufeff'):
+        raise ValueError('compose-yaml-unsupported-bom')
     tokens = []
     for raw_line in compose_text.splitlines():
         clean = _strip_yaml_comment(raw_line)
@@ -526,8 +532,8 @@ def _parse_compose_doc(compose_text: str) -> dict:
     return doc if isinstance(doc, dict) else {}
 
 
-def _compose_env_keys(svc: dict) -> set:
-    env = svc.get('environment')
+def _compose_env_keys(svc: dict, key_name: str = 'environment') -> set:
+    env = svc.get(key_name)
     if isinstance(env, dict):
         return set(env.keys())
     if isinstance(env, list):
@@ -565,6 +571,10 @@ def _check_compose_build_cfg(
         raise ValueError(dockerfile_err)
     if 'additional_contexts' in build_cfg:
         raise ValueError(context_err)
+    if any(isinstance(k, str) and k.strip() == 'BUILDKIT_SYNTAX' for k in _compose_env_keys(build_cfg, key_name='args')):
+        raise ValueError(f'{dockerfile_err}:BUILDKIT_SYNTAX')
+    if 'privileged' in build_cfg and build_cfg['privileged'] != 'false':
+        raise ValueError(f'{dockerfile_err}:privileged')
     ctx = build_cfg.get('context')
     if (
         not isinstance(ctx, str)

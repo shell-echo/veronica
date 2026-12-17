@@ -815,18 +815,35 @@ class TestContainerVerifier(unittest.TestCase):
             fp_p.write_text(orig_fp.replace('      dockerfile: Dockerfile\n', '      dockerfile: Dockerfile\n      dockerfile_inline: FROM alpine\n', 1), encoding='utf-8')
             with self.assertRaisesRegex(ValueError, 'container-contract-compose-missing-dockerfile:bp03'):
                 validate_container_packaging_contracts(root)
+            for build_arg_snippet in (
+                '      args:\n        BUILDKIT_SYNTAX: docker/dockerfile:1\n',
+                '      args:\n        - BUILDKIT_SYNTAX=docker/dockerfile:1\n',
+            ):
+                fp_p.write_text(orig_fp.replace('      dockerfile: Dockerfile\n', '      dockerfile: Dockerfile\n' + build_arg_snippet, 1), encoding='utf-8')
+                with self.assertRaisesRegex(ValueError, 'container-contract-compose-missing-dockerfile:bp03:BUILDKIT_SYNTAX'):
+                    validate_container_packaging_contracts(root)
+                fp_p.write_text(orig_fp, encoding='utf-8')
+                mt_p.write_text(orig_mt.replace('      dockerfile: Dockerfile\n', '      dockerfile: Dockerfile\n' + build_arg_snippet, 1), encoding='utf-8')
+                with self.assertRaisesRegex(ValueError, 'multitenant-container-contract-compose-missing:dockerfile: Dockerfile:BUILDKIT_SYNTAX'):
+                    validate_multitenant_container_contracts(root)
+                mt_p.write_text(orig_mt, encoding='utf-8')
+                a3_p.write_text(orig_a3.replace('      dockerfile: Dockerfile\n', '      dockerfile: Dockerfile\n' + build_arg_snippet, 1), encoding='utf-8')
+                with self.assertRaisesRegex(ValueError, 'a3-container-contract-compose-missing:dockerfile: Dockerfile:BUILDKIT_SYNTAX'):
+                    validate_a3_container_contracts(root)
+                a3_p.write_text(orig_a3, encoding='utf-8')
             fp_p.write_text(orig_fp, encoding='utf-8')
             mt_p.write_text(orig_mt, encoding='utf-8')
             a3_p.write_text(orig_a3, encoding='utf-8')
 
-            # Dockerfile line continuation and unparseable USER fail-closed guards on `core` and `a3`
+            # Dockerfile line continuation, BOM, dangling EOF continuation, and unparseable USER fail-closed guards on `core` and `a3`
             df_p = root / 'Dockerfile'
             orig_df = df_p.read_text(encoding='utf-8')
             df_core_prefix, df_core_rest = orig_df.split('FROM app-base AS core\n', 1)
             for evil_user, core_err, a3_err in (
-                ('USE\\\nR root\n', 'container-contract-dockerfile-nonroot-required:core:root', 'a3-container-contract-dockerfile-nonroot-required:root'),
-                ('USER \\\n# mid-comment\n  root\n', 'container-contract-dockerfile-nonroot-required:core:root', 'a3-container-contract-dockerfile-nonroot-required:root'),
-                ('USER\\\n  0\n', 'container-contract-dockerfile-nonroot-required:core:0', 'a3-container-contract-dockerfile-nonroot-required:0'),
+                ('USE\\\nR root\n', 'container-contract-dockerfile-multiline-user-forbidden:', 'container-contract-dockerfile-multiline-user-forbidden:'),
+                ('USER vero\\\nnica\n', 'container-contract-dockerfile-multiline-user-forbidden:', 'container-contract-dockerfile-multiline-user-forbidden:'),
+                ('USER \\\n# mid-comment\n  root\n', 'container-contract-dockerfile-multiline-user-forbidden:', 'container-contract-dockerfile-multiline-user-forbidden:'),
+                ('USER\\\n  0\n', 'container-contract-dockerfile-multiline-user-forbidden:', 'container-contract-dockerfile-multiline-user-forbidden:'),
                 ('USER veronica:root\n', 'container-contract-dockerfile-nonroot-required:core:veronica:root', 'a3-container-contract-dockerfile-nonroot-required:veronica:root'),
                 ('USER root # inline\n', 'container-contract-dockerfile-invalid-user:', 'container-contract-dockerfile-invalid-user:'),
                 ('USER root\nCOPY <<EOF /tmp/data\nUSER veronica\nEOF\n', 'container-contract-dockerfile-unsupported-heredoc:', 'container-contract-dockerfile-unsupported-heredoc:'),
@@ -840,6 +857,16 @@ class TestContainerVerifier(unittest.TestCase):
                 df_p.write_bytes((orig_df + '\n' + evil_user).encode('utf-8'))
                 with self.assertRaisesRegex(ValueError, a3_err):
                     validate_a3_container_contracts(root)
+            df_p.write_bytes((orig_df + '\nUSER veronica\\').encode('utf-8'))
+            with self.assertRaisesRegex(ValueError, 'container-contract-dockerfile-dangling-continuation'):
+                validate_container_packaging_contracts(root)
+            with self.assertRaisesRegex(ValueError, 'container-contract-dockerfile-dangling-continuation'):
+                validate_a3_container_contracts(root)
+            df_p.write_bytes(b'\xef\xbb\xbf# syntax=docker/dockerfile:1\n' + orig_df.encode('utf-8'))
+            with self.assertRaisesRegex(ValueError, 'container-contract-dockerfile-unsupported-bom'):
+                validate_container_packaging_contracts(root)
+            with self.assertRaisesRegex(ValueError, 'container-contract-dockerfile-unsupported-bom'):
+                validate_a3_container_contracts(root)
             df_p.write_text('# escape=`\n' + orig_df, encoding='utf-8')
             with self.assertRaisesRegex(ValueError, 'container-contract-dockerfile-unsupported-escape:'):
                 validate_container_packaging_contracts(root)

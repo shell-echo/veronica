@@ -88,6 +88,69 @@ def _honest_maturity() -> dict:
     }
 
 
+def _cleanup_container_bind_dirs(
+    run_docker,
+    image_tag: str,
+    dirs: tuple,
+) -> None:
+    """Clear container-owned bind-mount contents using `image_tag`'s non-root UID before host rmtree.
+
+    On Linux hosts, files/subdirectories created inside `/var/lib/veronica` by the container's
+    non-root `veronica` UID cannot be unlinked by the unprivileged host runner UID during
+    `TemporaryDirectory` cleanup. Clearing entries from inside `image_tag` keeps cleanup
+    unprivileged (no root helper) while leaving empty `0o777` mountpoints for host removal.
+    """
+    existing = []
+    for raw_dir in dirs:
+        p = Path(raw_dir)
+        try:
+            if p.is_dir() and any(p.iterdir()):
+                existing.append(p)
+        except OSError:
+            existing.append(p)
+    if not existing:
+        return
+    mounts = []
+    targets = []
+    for idx, p in enumerate(existing):
+        mount_target = f'/tmp/veronica_cleanup_{idx}'
+        mounts.extend(['-v', f'{p}:{mount_target}'])
+        targets.append(mount_target)
+    clean_code = '\n'.join([
+        'import os, pathlib, shutil, sys',
+        'for root in sys.argv[1:]:',
+        '    p = pathlib.Path(root)',
+        '    if not p.is_dir():',
+        '        continue',
+        '    for entry in list(p.iterdir()):',
+        '        if entry.is_dir() and not entry.is_symlink():',
+        '            for cur, _, _ in os.walk(entry):',
+        '                try:',
+        '                    os.chmod(cur, 0o700)',
+        '                except OSError:',
+        '                    pass',
+        '            shutil.rmtree(entry, ignore_errors=True)',
+        '        else:',
+        '            try:',
+        '                entry.unlink()',
+        '            except OSError:',
+        '                pass',
+    ])
+    try:
+        run_docker(
+            [
+                'run', '--rm',
+                '--cap-drop=ALL', '--security-opt=no-new-privileges',
+                *mounts,
+                '--entrypoint', '/opt/veronica-a3-venv/bin/python',
+                image_tag, '-B', '-c', clean_code, *targets,
+            ],
+            timeout=30.0,
+        )
+    except Exception:
+        pass
+
+
 def _find_free_port() -> int:
     with socket.socket(socket.AF_INET, socket.SOCK_STREAM) as sock:
         sock.bind(('127.0.0.1', 0))
@@ -1121,6 +1184,7 @@ def verify_a3_container_stack(
         finally:
             _run_docker(['rm', '-f', app_name, pg_name], timeout=30.0)
             _run_docker(['network', 'rm', net_name], timeout=20.0)
+            _cleanup_container_bind_dirs(_run_docker, tag, (tmp_dir / 'data1', tmp_dir / 'data2'))
             if remove_image:
                 _run_docker(['rmi', '-f', tag], timeout=30.0)
 
@@ -1637,6 +1701,7 @@ def verify_a3_multi_replica_stack(
         finally:
             _run_docker(['rm', '-f', rep_a, rep_b, pg_name], timeout=30.0)
             _run_docker(['network', 'rm', net_name], timeout=20.0)
+            _cleanup_container_bind_dirs(_run_docker, tag, (tmp_dir / 'data_a', tmp_dir / 'data_b'))
             if remove_image:
                 _run_docker(['rmi', '-f', tag], timeout=30.0)
 

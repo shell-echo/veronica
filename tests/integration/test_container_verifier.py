@@ -403,6 +403,37 @@ class TestContainerVerifier(unittest.TestCase):
             self.assertEqual(cli_report['a3_multi_replica_digest'], report['a3_multi_replica_digest'])
             self.assertEqual(file_report, cli_report)
 
+    def test_cleanup_container_bind_dirs_skips_empty_and_clears_populated(self) -> None:
+        from veronica.container_verifier import _cleanup_container_bind_dirs
+
+        calls = []
+
+        def fake_run_docker(args, *, timeout=0.0):
+            calls.append((list(args), timeout))
+            return subprocess.CompletedProcess(['docker', *args], 0, '', '')
+
+        with tempfile.TemporaryDirectory() as td:
+            root = Path(td)
+            empty_dir = root / 'empty'
+            empty_dir.mkdir()
+            missing_dir = root / 'missing'
+            populated_dir = root / 'populated'
+            (populated_dir / 'tenants' / 't1').mkdir(parents=True)
+            (populated_dir / 'tenants' / 't1' / 'ptr.json').write_text('{}', encoding='utf-8')
+
+            _cleanup_container_bind_dirs(fake_run_docker, 'veronica-a3:test', (empty_dir, missing_dir))
+            self.assertEqual(calls, [])
+
+            _cleanup_container_bind_dirs(fake_run_docker, 'veronica-a3:test', (empty_dir, populated_dir, missing_dir))
+            self.assertEqual(len(calls), 1)
+            args, timeout = calls[0]
+            self.assertEqual(timeout, 30.0)
+            self.assertIn('--cap-drop=ALL', args)
+            self.assertIn('--security-opt=no-new-privileges', args)
+            self.assertIn(f'{populated_dir}:/tmp/veronica_cleanup_0', args)
+            self.assertNotIn(str(empty_dir), ' '.join(args))
+            self.assertEqual(args[-1], '/tmp/veronica_cleanup_0')
+
 
 if __name__ == '__main__':
     unittest.main()

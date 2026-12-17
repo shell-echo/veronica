@@ -16,7 +16,7 @@ concurrency:
 jobs:
   verify:
     name: Python ${{ matrix.python-version }}
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
     timeout-minutes: 25
     strategy:
       fail-fast: false
@@ -165,7 +165,7 @@ jobs:
 
   container-stack:
     name: Live 5-Container Read-Only Stack
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
     timeout-minutes: 20
     steps:
       - name: Checkout repository
@@ -197,7 +197,7 @@ jobs:
 
   go-witness:
     name: Go Second-Language Kernel Witness (Zero External Deps)
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
     timeout-minutes: 15
     steps:
       - name: Checkout repository
@@ -230,7 +230,7 @@ jobs:
 
   a3-container-stack:
     name: Live Option A3 Read-Only Postgres 16 + Go Witness
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
     timeout-minutes: 20
     steps:
       - name: Checkout repository
@@ -269,7 +269,7 @@ jobs:
 
   postgres-and-optional-deps:
     name: Live PostgreSQL 16 + Optional Runtime Stack + Archived Ed25519 Verification
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
     timeout-minutes: 20
     services:
       postgres:

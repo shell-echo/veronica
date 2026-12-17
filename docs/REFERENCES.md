@@ -1,32 +1,34 @@
-# 参考标准与技术资料
+<p align="right"><a href="REFERENCES.md"><strong>English</strong></a> · <a href="REFERENCES.zh-CN.md">简体中文</a></p>
 
-本清单汇集 Veronica 兼容的开放协议标准、底层基础设施组件以及早期架构设计参考。外部参考项目仅用于技术对照，不构成强制依赖或接口兼容承诺。
+# Standards & Technical References
 
-## 采用与兼容的开放标准
+This list collects open standards, core runtime foundations, and architectural design context referenced during Veronica's development. External ecosystem projects serve only as conceptual references and do not imply hard dependencies or API compatibility commitments.
 
-| 标准 / 协议 | 在 Veronica 中的用途 |
-|---|---|
-| [OpenAI Chat Completions API](https://platform.openai.com/docs/api-reference/chat) | 受治理 LLM 上游适配器及 `/v1/tenants/{tenant}/openai/v1/chat/completions` 兼容代理接口 |
-| [Model Context Protocol (MCP)](https://modelcontextprotocol.io/) | 受治理工具宿主，支持 HTTP JSON-RPC 与 `stdio` 双传输 |
-| [OpenAPI 3.1.0](https://spec.openapis.org/oas/v3.1.0) | 通过 `GET /openapi.json` 动态输出完整 HTTP API 规范 |
-| [Prometheus Exposition Format](https://prometheus.io/docs/instrumenting/exposition_formats/) | 通过 `GET /metrics?format=prometheus` 暴露零 PII 运行指标 |
-| [RFC 8032 (Ed25519)](https://datatracker.ietf.org/doc/html/rfc8032) | 多密钥请求签名、零停机轮换及离线治理凭证签名 |
-| [ASGI Specification](https://asgi.readthedocs.io/) | 异步 Web 服务器适配接口，与具体服务器解耦 |
+## Adopted & Compatible Open Standards
 
-## 核心与可选基础设施
+| Standard / Protocol | Usage in Veronica |
+| :--- | :--- |
+| [OpenAI Chat Completions API](https://platform.openai.com/docs/api-reference/chat) | Upstream LLM adapter and non-streaming `/v1/tenants/{tenant}/openai/v1/chat/completions` governed proxy subset |
+| [Model Context Protocol (MCP)](https://modelcontextprotocol.io/) | Governed tool host supporting HTTP JSON-RPC and `stdio` transports |
+| [OpenAPI 3.1.0](https://spec.openapis.org/oas/v3.1.0) | Dynamically generated HTTP API specification served at `GET /openapi.json` |
+| [Prometheus Exposition Format](https://prometheus.io/docs/instrumenting/exposition_formats/) | Zero-PII operational telemetry exported via `GET /metrics?format=prometheus` |
+| [RFC 8032 (Ed25519)](https://datatracker.ietf.org/doc/html/rfc8032) | Multi-key request verification, zero-downtime rotation, and offline governance bundle signatures |
+| [ASGI Specification](https://asgi.readthedocs.io/) | Decoupled async web server interface under `MultiTenantAsgiAdapter` |
 
-| 组件 | 角色 | 边界约束 |
-|---|---|---|
-| [Python Standard Library](https://docs.python.org/3/library/) | 核心运行时、CLI 与 SQLite 持久化 | 零第三方强制依赖，支持 Python 3.9+ / 3.13 |
-| [Go Standard Library](https://pkg.go.dev/std) | 独立离线 Witness 校验器（含 `crypto/ed25519`） | 零外部 `require` 依赖，用于跨语言独立复核 |
-| [PostgreSQL](https://www.postgresql.org/) | 可选共享关系型持久化后端 | 隔离于存储适配器边界，支持在线 `pg_dump` / `pg_restore` |
-| [Uvicorn](https://www.uvicorn.org/) | 可选生产 ASGI 服务器 | 隔离于可选运行栈，不污染核心依赖 |
-| [Kubernetes](https://kubernetes.io/) | 容器编排与生产部署清单目标 | 遵循非 root、只读根文件系统、最小权限与网络隔离原则 |
+## Core & Optional Infrastructure
 
-## 架构设计参考（非权威）
+| Component | Role | Boundary Constraint |
+| :--- | :--- | :--- |
+| [Python Standard Library](https://docs.python.org/3/library/) | Core runtime, CLI, and SQLite WAL persistence | Zero mandatory third-party deps (Python 3.9+ / 3.13) |
+| [Go Standard Library](https://pkg.go.dev/std) | Offline cross-language Witness (`crypto/ed25519` included) | Zero external `require` deps (`tools/witness_go/go.mod`) |
+| [PostgreSQL](https://www.postgresql.org/) | Optional shared relational persistence backend | Isolated behind adapter boundary; supports `pg_dump` / `pg_restore` |
+| [Uvicorn](https://uvicorn.dev/) | Optional production ASGI server | Isolated in optional runtime stack (`tools/runtime/`) |
+| [Kubernetes](https://kubernetes.io/) | Container orchestration & baseline deployment manifests | Enforces non-root, read-only rootfs, minimal capabilities, NetworkPolicy |
 
-以下开源生态项目在 Agent 编排、工作流、插件隔离与产品交互设计上提供了有益参考：
+## Architectural Context (Non-Authoritative)
 
-- **Agent 与编排生态**：[LangGraph](https://github.com/langchain-ai/langgraph)、[OpenAI Agents SDK](https://github.com/openai/openai-agents-python)、[Microsoft Agent Framework](https://github.com/microsoft/agent-framework)、[PydanticAI](https://github.com/pydantic/pydantic-ai)、[LlamaIndex](https://github.com/run-llama/llama_index)
-- **工作流与可靠性**：[Temporal](https://github.com/temporalio/temporal)、[OpenTelemetry](https://opentelemetry.io/)
-- **产品工作台与工具生态**：[Dify](https://github.com/langgenius/dify)、[OpenHands](https://github.com/OpenHands/OpenHands)、[DeerFlow](https://github.com/bytedance/deer-flow)、[Magentic-UI](https://github.com/microsoft/magentic-ui)
+Open-source projects in the broader ecosystem that informed adjacent orchestration, workflow durability, and workbench patterns:
+
+- **Agent Frameworks**: [LangGraph](https://github.com/langchain-ai/langgraph), [OpenAI Agents SDK](https://github.com/openai/openai-agents-python), [Microsoft Agent Framework](https://github.com/microsoft/agent-framework), [PydanticAI](https://github.com/pydantic/pydantic-ai), [LlamaIndex](https://github.com/run-llama/llama_index)
+- **Workflow & Observability**: [Temporal](https://github.com/temporalio/temporal), [OpenTelemetry](https://opentelemetry.io/)
+- **Workbenches & Runtime Isolation**: [Dify](https://github.com/langgenius/dify), [OpenHands](https://github.com/OpenHands/OpenHands), [DeerFlow](https://github.com/bytedance/deer-flow), [Magentic-UI](https://github.com/microsoft/magentic-ui)

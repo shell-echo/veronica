@@ -1,25 +1,27 @@
-# Veronica 路线图
+<p align="right"><a href="ROADMAP.md"><strong>English</strong></a> · <a href="ROADMAP.zh-CN.md">简体中文</a></p>
 
-本文档记录 Veronica 已经落地的核心能力阶段，以及面向生产规模化演进的下一阶段工程重点。当前详细实现状态请参阅 [当前状态](../STATUS.md)。
+# Veronica Roadmap
 
-## 已完成里程碑
+This roadmap tracks completed engineering milestones and upcoming evolution priorities. See [Project Status](../STATUS.md) for current verified subsystem coverage.
 
-1. **架构蓝图与契约基线**：完成领域边界、多租户隔离、能力模块生命周期、安全数据治理与可靠性不变量的蓝图与机器契约定义。
-2. **零依赖核心运行时**：实现纯 Python 标准库多租户运行时、工作单调度、RBAC 分级授权、SQLite 持久化及单进程/5 进程/5 容器拓扑。
-3. **ASGI、Ed25519 与 PostgreSQL 适配**：在独立适配器边界内接入 Uvicorn ASGI、多密钥零停机 Ed25519 请求验签及 PostgreSQL Agent 持久化后端。
-4. **受治理 Agent 产品闭环**：交付模型授权与组合式令牌预算硬熔断（调用前 Prompt+输出联合预检、调用后超额拒绝与超额可见）、独立存储崩溃对账、多轮会话与数据擦除墓碑、零 CDN `/ui` 工作台、OpenAI 非流式受治理代理子集以及 MCP HTTP/`stdio` 受治理工具宿主。
-5. **跨语言离线审计与云原生多副本验证**：完成零依赖 Go Witness 13 项离线防篡改校验器、非 root 只读 Kubernetes 清单、基于共享 PostgreSQL 的多副本统一状态同步（工作单在线备份快照 / 受治理模块 / Agent 5 张表 / 分布式防重放 Nonce，默认 WAL 持久表）以及真实云端 K8s 集群的密钥轮换、故障转移、数据库中断与备份恢复演练。
+## Completed Milestones
 
-## 下一阶段工程重点
+1. **Architecture Blueprint & Contract Baseline**: Defined domain boundaries, multi-tenant isolation, capability module lifecycle, data erasure governance, and reliability invariants across machine-checkable contracts.
+2. **Zero-Dependency Core Runtime**: Delivered pure-stdlib Python multi-tenant runtime, WorkOrder orchestration, RBAC roles, SQLite WAL persistence, and single/multi-process verification topologies.
+3. **ASGI, Ed25519 & PostgreSQL Adapters**: Integrated Uvicorn ASGI hosting, multi-key zero-downtime Ed25519 authentication, and PostgreSQL persistence cleanly behind adapter boundaries.
+4. **Governed Agent Product Loop**: Delivered model allowlists, combined pre-call budget checks with post-call hard circuit breaking, split-commit crash reconciliation, proof-versioned multi-turn session erasure tombstones, zero-CDN `/ui` workbench, OpenAI non-streaming governed proxy subset, and dual-transport MCP tool hosting.
+5. **Cross-Language Audit & Cloud-Native HA**: Delivered the zero-dependency 13-command Go Witness, hardened non-root read-only Kubernetes manifests, unified PostgreSQL 16 shared CAS state + WAL-logged replay nonces with `pg_advisory_lock` fencing, and live multi-replica failover verification.
 
-| 优先级 | 方向 | 目标 |
-|---|---|---|
-| 中 | 可选 Redis 防重放与限流适配器 | 在现有 `NonceStorePort`（内存 / SQLite WAL / PostgreSQL）基础上，为超高 QPS 网关提供可选 Redis 适配器 |
-| 中 | 独立分发包与版本演进 | 在下一契约基线周期中打包独立发布 wheel（当前仓库运行已支持自动路径发现、`VERONICA_CONTRACT_ROOT` 覆盖与 `VERONICA_DISABLE_CONTRACT_PATH_BOOTSTRAP=1` 显式关闭） |
-| 中 | 扩展协议与第三方模块容器沙箱 | 按需扩展更多受治理模块（知识检索、只读代码分析等），并为第三方不可信模块提供容器/微虚拟机级强隔离执行环境 |
+## Next Engineering Priorities
 
-## 演进原则
+| Priority | Initiative | Goal |
+| :--- | :--- | :--- |
+| Medium | Optional Redis anti-replay & rate-limit adapter | Provide an optional Redis `NonceStorePort` backend alongside in-memory, SQLite WAL, and WAL-logged PostgreSQL nonces for ultra-high-QPS deployments |
+| Medium | Standalone release wheel packaging | Bundle `spec/contract/source_inputs` directly in standalone distribution wheels (in-repo runs support auto path discovery, `VERONICA_CONTRACT_ROOT`, and `VERONICA_DISABLE_CONTRACT_PATH_BOOTSTRAP=1`) |
+| Medium | Expanded governed modules & untrusted container sandboxes | Add domain modules (knowledge retrieval, read-only code analysis) and full container/microVM isolation for untrusted external modules |
 
-- **先内核稳固，再生态扩展**：任何新增适配器或外部协议都不能削弱租户隔离、预算熔断、模块吊销和离线审计不变量。
-- **核心保持极简**：核心运行时与 Go 离线校验器长期保持零强制第三方依赖，可选外部组件严格收敛于适配器边界。
-- **问题原地修复**：持续迭代直接在既有模块与文档原地演进，不堆积版本号副本文件。
+## Evolution Principles
+
+- **Core Invariants First**: No new adapter or external protocol may weaken tenant isolation, hard budget circuit breaking, instant revocation, or offline auditability.
+- **Keep Core Minimal**: The Python runtime core and Go Witness remain strictly zero-mandatory-dependency, isolating external runtimes behind explicit adapters.
+- **Fix In Place**: Remediations evolve existing modules and docs directly rather than accumulating version-suffixed duplicate files.

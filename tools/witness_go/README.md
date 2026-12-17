@@ -1,12 +1,14 @@
-# Veronica Go Witness（独立离线校验器）
+<p align="right"><a href="README.md"><strong>English</strong></a> · <a href="README.zh-CN.md">简体中文</a></p>
 
-`tools/witness_go/` 是使用纯 Go 标准库编写的**零外部依赖**离线防篡改校验器，用于独立复核 Veronica 导出的审计快照、门禁证据、Ed25519 外部签名包及部署/生产就绪包，与 Python 实现形成跨语言双重验证。
+# Veronica Go Witness (Offline Independent Verifier)
 
-## 环境要求
+`tools/witness_go/` is a **zero-external-dependency** offline verifier written in pure Go standard library to independently validate Veronica's exported audit snapshots, gate evidence packages, Ed25519 external signed gate bundles, and deployment/production readiness reports across language boundaries.
 
-- Go 1.22 或更高版本（`go.mod` 无任何外部 `require` 依赖）
+## Requirements
 
-## 构建与测试
+- Go 1.22 or later (`go.mod` contains zero external `require` dependencies)
+
+## Build & Test
 
 ```bash
 cd tools/witness_go
@@ -15,31 +17,31 @@ go test -count=1 ./...
 go build -o veronica-witness .
 ```
 
-## 支持的 13 个校验子命令
+## Supported Subcommands (13 Total)
 
 ```bash
 ./veronica-witness <subcommand> <json-file>
-# Ed25519 外部签名门禁包验签需额外通过 --keyring 指定公钥环文件：
+# For Ed25519 external signed gate bundles, also supply --keyring:
 ./veronica-witness verify-signed-gate-bundle --keyring <trusted_keyring.json> <signed_gate_bundle.json>
 ```
 
-| 子命令 | 校验对象 |
-|---|---|
-| `verify-workorder-audit` | 工作单审计快照防篡改校验 |
-| `verify-module-audit` | 受治理模块审计快照防篡改校验 |
-| `verify-agent-audit` | 受治理 Agent 会话与擦除墓碑审计快照校验 |
-| `verify-gate-submission` | 门禁提交包结构与完整性校验 |
-| `verify-handoff-packet` | 工程移交数据包校验 |
-| `verify-a3-container-stack` | 容器与 Kubernetes 静态部署契约校验 |
-| `verify-c7-blockers` | 契约阻塞项核验报告校验 |
-| `verify-kernel-freeze-chain` | 内核冻结依赖链校验 |
-| `verify-gate-evidence` | 安全 / 可靠性 / 兼容性门禁证据包校验 |
-| `verify-freeze-readiness-dossier` | 内核冻结就绪档案校验 |
-| `verify-signed-gate-bundle` | Ed25519 多密钥外部签名门禁包验签（使用 `--keyring <trusted_keyring.json> <signed_gate_bundle.json>`） |
-| `verify-deployment-qualification` | 部署资格 8 项综合验证包校验 |
-| `verify-production-readiness` | 生产就绪 8 项综合验证包校验 |
+| Subcommand | Verification Target |
+| :--- | :--- |
+| `verify-workorder-audit` | Tamper-evident verification of WorkOrder audit snapshots |
+| `verify-module-audit` | Tamper-evident verification of governed module audit snapshots |
+| `verify-agent-audit` | Verification of Agent grant, usage, turn, and session erasure tombstones |
+| `verify-gate-submission` | Gate submission bundle schema and integrity verification |
+| `verify-handoff-packet` | Engineering handoff packet verification |
+| `verify-a3-container-stack` | Option A3 container and Kubernetes static contract report verification |
+| `verify-c7-blockers` | Contract preflight blocker closure dossier verification |
+| `verify-kernel-freeze-chain` | Kernel freeze dependency chain verification |
+| `verify-gate-evidence` | Security / Reliability / Compatibility gate evidence verification |
+| `verify-freeze-readiness-dossier` | Freeze readiness dossier verification |
+| `verify-signed-gate-bundle` | Ed25519 multi-key external signed bundle verification (`--keyring`) |
+| `verify-deployment-qualification` | Deployment qualification 8-check verification |
+| `verify-production-readiness` | Production readiness 8-check verification |
 
-## 校验原则
+## Verification Discipline
 
-- **严格 fail-closed**：拒绝未知字段、类型不匹配、非有限数值、摘要不一致、签名无效以及篡改诚实标志的输入。
-- **跨语言一致**：所有规范 JSON 序列化规则与摘要算法均与 Python 运行时逐字节对齐，由 `tests/integration/test_go_witness_cross_language.py` 持续回归验证。
+- **Strict Fail-Closed**: Rejects unknown fields, type mismatches, duplicate keys, non-finite numbers, unpaired UTF-16 surrogates, integers exceeding 4300 digits, digest mismatches, invalid signatures, and falsified honesty markers.
+- **Cross-Language Parity**: Canonical JSON serialization and SHA-256 computation match Python byte-for-byte, guarded continuously by `tests/integration/test_go_witness_cross_language.py`.

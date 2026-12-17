@@ -1,26 +1,73 @@
-# Veronica
+<h1 align="center">Veronica</h1>
 
-Veronica 是一个面向企业级与多租户场景的**受治理 AI Agent 执行平台（Governed Agent Platform）**。它将工作单调度、Agent 会话、模型网关、工具模块准入与防篡改离线审计统一在同一套强隔离、可验证的内核与运行时之上。
+<p align="center">
+  <strong>Governed AI Agent Execution Platform — multi-tenant isolation, hard token-budget circuit breaking, and cross-language tamper-evident audit.</strong><br/>
+  Zero-dependency Python 3.9+ core runtime · Independent zero-dependency Go Witness · Non-root read-only containers &amp; PostgreSQL 16 HA
+</p>
 
-## 核心能力
+<p align="center">
+  <a href="https://github.com/shell-echo/veronica/actions/workflows/veronica-ci.yml"><img src="https://github.com/shell-echo/veronica/actions/workflows/veronica-ci.yml/badge.svg" alt="CI" /></a>
+  <img src="https://img.shields.io/badge/Python-3.9%2B%20%7C%203.13-3776AB?logo=python&logoColor=white" alt="Python 3.9+ | 3.13" />
+  <img src="https://img.shields.io/badge/Go-1.22%2B-00ADD8?logo=go&logoColor=white" alt="Go 1.22+" />
+  <img src="https://img.shields.io/badge/Runtime-Docker%20%7C%20Kubernetes%20%7C%20PostgreSQL%2016-2496ED" alt="Runtime" />
+  <img src="https://img.shields.io/badge/MCP-HTTP%20%26%20stdio-7C3AED" alt="MCP Native" />
+</p>
 
-- **多租户与细粒度权限控制（RBAC）**：按租户（Tenant）与主体（Principal）隔离数据与操作边界，支持角色分级（`tenant_admin`、`agent_operator`、`auditor`）及请求级加密验签（HMAC-SHA256 / 多密钥 Ed25519 零停机轮换）。
-- **受治理 Agent 运行时**：内置组合式令牌预算熔断（调用前按 Prompt 估算 + 最大输出上限联合预检、调用后按实际用量硬熔断与超额可见）、模型白名单授权（Grant）、独立存储崩溃对账、多轮会话状态管理、数据擦除墓碑（SQLite 支持 `secure_delete` 与 WAL 截断校验，PostgreSQL 为逻辑删除与墓碑记录）以及零外部 CDN 依赖的内置 Web 工作台（`GET /ui`）。
-- **开放协议兼容**：提供 OpenAI 兼容的非流式受治理子集代理入口（`/v1/tenants/{tenant}/openai/v1/chat/completions` 与 `/v1/tenants/{tenant}/openai/v1/models`，SDK 配置带租户前缀的 `base_url` 即可接入），以及支持 HTTP 与 `stdio` 双传输的 MCP（Model Context Protocol）受治理工具宿主。
-- **受治理模块生命周期**：支持经审计内置模块的显式准入（Admit）、清单与入口完整性校验、调用（Invoke，默认进程内执行并支持可选 `subprocess` 子进程隔离）、弃用（Deprecate）与即时吊销（Revoke），吊销后立即 fail-closed 阻断。
-- **跨语言离线防篡改审计**：核心运行时零第三方强制依赖（Python 3.9+ / 3.13 纯标准库即可运行），并配备独立的零依赖 Go Witness 校验器，可在离线环境下独立验证所有审计快照、签名链与发布资格证据。
+<p align="center">
+  <a href="README.zh-CN.md">简体中文</a> &nbsp;·&nbsp;
+  <a href="docs/QUICKSTART.md">Quickstart</a> &nbsp;·&nbsp;
+  <a href="docs/ARCHITECTURE.md">Architecture</a> &nbsp;·&nbsp;
+  <a href="docs/DEPLOYMENT.md">Deployment</a> &nbsp;·&nbsp;
+  <a href="docs/VERIFICATION.md">Verification</a> &nbsp;·&nbsp;
+  <a href="STATUS.md">Status</a> &nbsp;·&nbsp;
+  <a href="docs/README.md">Docs</a>
+</p>
 
-## 3 分钟快速体验
+---
 
-### 1. 本地启动内置工作台（零外部依赖）
+`veronica` is a governed enterprise AI Agent runtime designed around strict authority boundaries, fail-closed execution invariants, and independent dual-language verification across **Python 3.9+ / 3.13** and **Go 1.22+**:
+
+- **Multi-Tenant & Principal Control Plane**: Isolates every WorkOrder, Module grant, Agent turn, and session by tenant and principal, backed by explicit RBAC roles (`tenant_admin`, `agent_operator`, `auditor`) and request-level HMAC-SHA256 / 3-phase rotatable Ed25519 signatures.
+- **Governed Agent & Open-Protocol Surface**: Provides model allowlists, combined prompt + tool + output pre-call budget reservations, post-call hard circuit breakers with overage visibility, crash reconciliation across independent stores, proof-versioned session erasure tombstones, an OpenAI non-streaming governed proxy subset, an MCP host (`HTTP` & `stdio`), and a zero-CDN web workbench (`GET /ui`).
+- **Dual-Language Offline Audit**: Core Python and independent Go Witness binaries share strict canonical JSON rules and verify audit snapshots, lock baselines, kernel freeze chains, and signed gate bundles completely offline.
+
+---
+
+## Architecture Overview
+
+![Veronica System Architecture](docs/assets/architecture.svg)
+
+See [Architecture](docs/ARCHITECTURE.md) for the full layer model, execution & reconciliation flows, RBAC permission matrix, and persistence boundaries.
+
+---
+
+## Key Capabilities
+
+- **Zero Mandatory Core Dependencies**: Both the core Python runtime (`pyproject.toml`: `dependencies = []`) and the offline Go Witness (`tools/witness_go/go.mod`) run on pure standard libraries; `uvicorn`, `cryptography`, `httpx`, and `asyncpg` are strictly isolated behind optional adapter boundaries.
+- **Governed Agent Runtime**:
+  - Pre-call combined budget reservation across messages, tool definitions, tool call IDs, and `max_tokens`, plus pluggable `prompt_token_estimator` support.
+  - Hard post-call circuit breaking and split-commit crash reconciliation (`BP03R1` usage ledger vs `BP01` pending turn receipt).
+  - Multi-turn session erasure tombstones (`sqlite-secure-delete-and-wal-checkpoint` with `erasure_proof_version` and pending recovery on blocked WAL checkpoints; `postgresql-logical-delete-tombstone` on PostgreSQL).
+- **Governed Module Lifecycle**: Declarative manifests verified by SHA-256 entrypoint digest, explicit per-tenant admission, dependency closure enforcement, immediate fail-closed `403` cascading revocation, and optional isolated `subprocess` mode with process-group reaping (`killpg`).
+- **OpenAI & MCP Compatibility**: Non-streaming governed OpenAI Chat Completions subset (`/v1/tenants/{tenant}/openai/v1/chat/completions` & `/v1/tenants/{tenant}/openai/v1/models`) plus MCP JSON-RPC over HTTP and `stdio`.
+- **Production Operations & HA**: Option A3 non-root read-only containers (`Dockerfile.a3`, `compose.a3.yaml`), PostgreSQL 16 shared CAS state with `pg_advisory_lock` fencing and WAL-logged replay nonces (verified eagerly at signed startup and `/ready`), Kubernetes manifests (`deploy/k8s/`), zero-downtime 3-phase Ed25519 key rotation, and zero-PII Prometheus metrics (`GET /metrics?format=prometheus`).
+
+> **Supported Scope & Honesty Boundary**<br/>
+> Built-in governed modules run as audited trusted code (`in_process` by default, or `VERONICA_MODULE_EXECUTION_ISOLATION=subprocess` for stripped env, timeout, output caps, and process-group reaping). Hostile untrusted third-party modules still require an external container or microVM boundary. Engineering verifiers emit objective candidate evidence while keeping formal governance flags (`prototype_only=true`, `production_approved=false`) honest under [plans/README.md](plans/README.md).
+
+---
+
+## Quickstart
+
+### 1. Local Zero-Dependency Web Workbench
 
 ```bash
 PYTHONPATH=src:spec/contract/source_inputs python3 -B -m veronica.cli demo-workbench --work-dir /tmp/veronica-demo
 ```
 
-启动后在浏览器访问输出的本地地址（默认 `/ui`）即可体验工作单、模块准入、受治理 Agent 对话、审计导出与会话擦除全流程。
+Open the printed `/ui` URL in your browser to run governed WorkOrders, admit/invoke/revoke modules, issue Agent budget grants, execute multi-turn sessions, export tamper-evident audit snapshots, and test session erasure.
 
-### 2. 使用 Docker Compose 运行完整容器栈（ASGI + Ed25519 + PostgreSQL）
+### 2. Multi-Tenant Container Stack (ASGI + Ed25519 + PostgreSQL 16)
 
 ```bash
 VERONICA_POSTGRES_PASSWORD='<strong-password>' \
@@ -28,39 +75,70 @@ VERONICA_ED25519_PUBKEYS_FILE=/path/to/ed25519_pubkeys.json \
 docker compose -f compose.a3.yaml up --build
 ```
 
-服务启动后可访问：
+Key operational endpoints once started:
 
-- 健康探针：`GET /health`、`GET /ready`
-- OpenAPI 规范：`GET /openapi.json`
-- 内置工作台：`GET /ui`
-- Prometheus 指标：`GET /metrics?format=prometheus`（需签名认证）
+- Health & readiness probes: `GET /health`, `GET /ready`
+- Machine-readable API schema: `GET /openapi.json`
+- Embedded zero-CDN workbench: `GET /ui`
+- Zero-PII Prometheus metrics: `GET /metrics?format=prometheus` (signature-authenticated)
 
-更多本地开发、MCP/OpenAI 网关配置与容器/Kubernetes 部署步骤，请参阅 [快速入门](docs/QUICKSTART.md) 与 [部署与运维指南](docs/DEPLOYMENT.md)。
+For stdlib HTTP, ASGI, OpenAI SDK base URL wiring, MCP `stdio`, and Kubernetes instructions, see [Quickstart](docs/QUICKSTART.md) and [Deployment & Operations](docs/DEPLOYMENT.md).
 
-## 仓库结构
+---
 
-| 路径 | 说明 |
-|---|---|
-| `src/veronica/` | 核心平台运行时、CLI、多租户 HTTP/ASGI 适配器、Ed25519 验签、Agent 网关、MCP 宿主与离线验证器 |
-| `modules/` | 内置受治理模块（只读工作区检索、JSON 策略检查、审计摘要与确定性回显） |
-| `deploy/k8s/` | Kubernetes 生产部署清单（Deployment、Service、ConfigMap、NetworkPolicy 等） |
-| `tools/witness_go/` | 零外部依赖的 Go 离线校验器（13 个独立校验子命令） |
-| `tests/` | 核心单测、集成测试及 Python/Go 跨语言一致性测试套件 |
-| `spec/` | 架构蓝图（`spec/blueprint/`）与机器可执行契约定义（`spec/contract/`） |
-| `docs/` | 面向研发与运维的项目文档 |
-| `plans/` | 治理归档与正式签批记录索引 |
+## Primary CLI Subcommands
 
-## 文档导航
+| Command | Purpose |
+| :--- | :--- |
+| `demo-workbench` | Launch the local zero-dependency Web Workbench (`/ui`) |
+| `serve-multitenant` | Run the pure-stdlib multi-tenant HTTP server (optional `--require-hmac`) |
+| `serve-asgi` | Run the Option A2/A3 Uvicorn ASGI server with Ed25519 or HMAC auth |
+| `serve-mcp` | Run the tenant-bound MCP `stdio` JSON-RPC tool host |
+| `verify-audit-snapshot` | Offline tamper-evident verification of WorkOrder audit snapshots |
+| `verify-module-audit-snapshot` | Offline verification of governed module audit snapshots |
+| `verify-agent-audit-snapshot` | Offline verification of Agent session & erasure audit snapshots |
+| `verify-production-readiness` | 8-check readiness verification (supports `--verify-archived-crypto`) |
+| `verify-signed-gate-bundle` | Ed25519 keyring signature & separation-of-duties verification |
+| `verify-k8s-contracts` | Static security contract checks across Kubernetes manifests |
 
-- [文档索引](docs/README.md)
-- [快速入门](docs/QUICKSTART.md)：本地环境、CLI 常用命令、工作台、OpenAI 网关与 MCP 配置
-- [部署与运维指南](docs/DEPLOYMENT.md)：Docker、PostgreSQL、Kubernetes、Ed25519 密钥轮换、备份恢复与监控
-- [离线验证与审计指南](docs/VERIFICATION.md)：审计快照防篡改校验、Go Witness 工具与验证边界
-- [项目术语表](docs/TERMINOLOGY.md)：核心领域概念与命名规范
-- [路线图](docs/ROADMAP.md)：已完成能力与后续演进方向
-- [参考与协议](docs/REFERENCES.md)：互操作标准与架构设计参考
-- [当前状态](STATUS.md)：已验证能力现状与已知待改进项
+See [Verification & Audit Guide](docs/VERIFICATION.md) and [Go Witness Manual](tools/witness_go/README.md) for the complete Python CLI and 13-subcommand Go Witness matrix.
 
-## 架构与验证边界
+---
 
-Veronica 遵循 `Blueprint -> Contract -> Application -> Module` 的单向架构约束：架构蓝图定义领域边界，契约定义机器可校验语义，应用层与模块只能消费已锁定规范，不能反向改写语义。代码内建的自检与离线验证器用于提供客观、可复现的工程验证证据，正式的发布审批与生产准入仍由独立的治理流程与授权负责人签发（归档见 [plans/README.md](plans/README.md)）。
+## Repository Layout
+
+| Path | Responsibility |
+| :--- | :--- |
+| `src/veronica/` | Platform runtime, CLI, multi-tenant HTTP/ASGI adapters, Ed25519/HMAC auth, Agent gateway, MCP host, offline verifiers |
+| `modules/` | Built-in audited governed modules (`echo`, `audit_summary`, `workspace_search`, `json_policy_eval`) |
+| `deploy/k8s/` | Hardened Kubernetes baseline manifests (`Deployment`, `Service`, `PDB`, `NetworkPolicy`, `ConfigMap` example) |
+| `tools/witness_go/` | Zero-dependency Go offline verifier (13 independent subcommands) |
+| `tools/runtime/` | Locked optional A2/A3 container wheel manifests and SHA-256 verified installer |
+| `tools/contract/` | Locked contract source inputs hydration helper (`--download-artifacts-only` for clean checkouts) |
+| `spec/` | Unidirectional domain blueprints (`spec/blueprint/`) and executable contracts (`spec/contract/`) |
+| `tests/` | Contract conformance and integration test suites across SQLite, PostgreSQL, ASGI, and Go parity |
+| `docs/` | Architecture diagrams, quickstart, deployment, verification, terminology, roadmap, and references |
+| `plans/` | Formal governance sign-off archive and traceability index |
+
+---
+
+## Validation
+
+```bash
+# Dual-version Python integration suite (zero mandatory external deps)
+PYTHONPATH=src:spec/contract/source_inputs python3 -B -m unittest discover -s tests/integration -p "test_*.py"
+
+# Zero-dependency Go Witness verification
+(cd tools/witness_go && go vet ./... && go test -count=1 ./...)
+
+# Static contracts, kernel freeze chain, and signed archive parity
+PYTHONPATH=src:spec/contract/source_inputs python3 -B -m veronica.cli verify-k8s-contracts
+```
+
+See [Verification & Audit Guide](docs/VERIFICATION.md) and [Project Status](STATUS.md) for dual-Python, isolated-venv, PostgreSQL 16 zero-skip, and Option A3 container verification details.
+
+---
+
+## Architecture Discipline & References
+
+Veronica enforces the one-way authority hierarchy `Blueprint -> Contract -> Application -> Module`. Blueprints define domain invariants, contracts formalize machine-checkable behavior, and application/module layers strictly consume locked upstream definitions without weakening gates or formal approval markers (see [plans/README.md](plans/README.md)). Open protocol standards and design context are documented in [References](docs/REFERENCES.md).

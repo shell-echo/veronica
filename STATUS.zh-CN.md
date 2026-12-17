@@ -1,0 +1,31 @@
+<p align="right"><a href="STATUS.md">English</a> · <a href="STATUS.zh-CN.md"><strong>简体中文</strong></a></p>
+
+# 项目当前状态
+
+本文件记录 Veronica 当前已验证的功能基线、环境覆盖情况以及后续工程演进方向，面向人类读者保持简洁可读。
+
+## 已完成并验证的能力
+
+| 领域 | 当前状态 | 说明 |
+|---|---|---|
+| 核心运行时与多租户隔离 | 已就绪 | 纯 Python 3.9+ / 3.13 标准库实现，支持租户/主体隔离、RBAC 权限分级、工作单持久化与关闭阶段在途操作安全排水 |
+| ASGI 与 Ed25519 认证 | 已就绪 | 支持 Uvicorn/ASGI 运行、多密钥 ID Ed25519 验签、三阶段零停机密钥轮换、防重放保护与启动失败零线程/连接泄漏回收 |
+| 受治理 Agent 与工作台 | 已就绪 | 支持模型白名单、调用前联合预算预检与调用后超额硬熔断、`BP01`/`BP03R1` 崩溃对账、多轮会话、带 `erasure_proof_version` 证明版本的数据擦除墓碑（SQLite `secure_delete`+WAL 校验 / PostgreSQL 逻辑删除）与零 CDN `/ui` 工作台 |
+| OpenAI 网关与 MCP 宿主 | 已就绪 | 兼容带租户前缀的 `/v1/tenants/{tenant}/openai/v1/chat/completions` 与 `/v1/tenants/{tenant}/openai/v1/models`（非流式受治理子集），支持 MCP HTTP/`stdio` 双传输工具调用 |
+| 受治理模块体系 | 已就绪 | 内置 4 个纯标准库受治理模块，覆盖 SHA-256 准入、依赖闭包校验、可选 `subprocess` 子进程隔离（全退出路径 `killpg` 进程组回收）、弃用与级联 `403` 吊销 |
+| PostgreSQL 16 与多副本共享状态 | 已就绪 | 配置 PostgreSQL 后，Agent 5 张表（Grant、用量账本、轮次日志、会话、会话消息）、工作单在线快照、模块生命周期、分布式防重放 Nonce（默认 WAL 持久表，认证服务启动与 `/ready` 均校验存量表非 `UNLOGGED`）统一托管并经 `pg_advisory_lock` 序列化，支持 `pg_dump`/`pg_restore` 至备份时间点恢复 |
+| 容器与 Kubernetes 部署 | 已就绪 | 提供非 root 只读根文件系统容器镜像（`Dockerfile.a3`）、`compose.a3.yaml` 与 `deploy/k8s/` 清单，并通过多副本与 SIGKILL 故障转移验证 |
+| Python / Go 跨语言离线审计 | 已就绪 | 零外部依赖 Go Witness（`tools/witness_go/`）覆盖 13 类离线防篡改校验，与 Python 双版本实现严格对齐（含孤立代理码位拒绝与 4300 位整数统一上界） |
+| 治理签批归档 | 已归档 | 内核冻结签批记录、部署资格演练手册、云端观测证据与生产批准记录已归档于 [plans/README.zh-CN.md](plans/README.zh-CN.md) |
+
+## 测试与持续集成基线
+
+- **Python 双版本验证**：Python 3.9 与 Python 3.13 核心契约测试与全量集成测试全部通过，核心运行时零第三方强制依赖。
+- **PostgreSQL 16 与隔离运行栈验证**：启用 `uvicorn`、`cryptography`、`httpx` 与 `asyncpg` 锁定轮子的 PostgreSQL 16 专项与可选依赖组合均实现零跳过全通过。
+- **Go 离线校验器**：Go 1.22+ 零外部依赖构建、`go vet`、单元测试与跨语言签名包复验全部通过。
+
+## 后续工程规划
+
+1. **多后端防重放扩展**：当前已支持内存有界滑动窗口、本地共享 SQLite WAL 与默认 WAL 持久的 PostgreSQL 防重放（可通过 `VERONICA_POSTGRES_NONCE_UNLOGGED=1` 显式关闭持久表要求）；超高吞吐场景可按需追加 Redis `NonceStorePort` 适配器。
+2. **第三方不可信模块强隔离**：当前宿主面向仓库审计的内置模块提供进程内或干净 `subprocess` 隔离；接入第三方不可信代码前需在外层构建容器或微虚拟机级的 OS 资源与网络隔离边界。
+3. **独立分发包演进**：在后续契约版本周期将 `spec/contract/source_inputs` 同步纳入独立发布 wheel（当前支持自动路径发现、`VERONICA_CONTRACT_ROOT` 覆盖及 `VERONICA_DISABLE_CONTRACT_PATH_BOOTSTRAP=1`）。

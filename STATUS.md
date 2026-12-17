@@ -1,31 +1,31 @@
-# 项目当前状态
+<p align="right"><a href="STATUS.md"><strong>English</strong></a> · <a href="STATUS.zh-CN.md">简体中文</a></p>
 
-本文件记录 Veronica 当前已验证的功能基线、环境覆盖情况以及已知的后续工程优化项，面向人类读者保持简洁可读。
+# Project Status
 
-## 已完成并验证的能力
+This document summarizes Veronica's verified capability baseline, test coverage scope, and planned engineering follow-ups in concise, human-readable form.
 
-| 领域 | 当前状态 | 说明 |
+## Verified Capabilities
+
+| Area | Status | Notes |
 |---|---|---|
-| 核心运行时与多租户隔离 | 已就绪 | 纯 Python 3.9+ / 3.13 标准库实现，支持租户/主体隔离、RBAC 权限分级与工作单持久化 |
-| ASGI 与 Ed25519 认证 | 已就绪 | 支持 Uvicorn/ASGI 运行、多密钥 ID Ed25519 请求验签、零停机密钥轮换与防重放保护 |
-| 受治理 Agent 与工作台 | 已就绪 | 支持模型白名单授权、调用前 Prompt+输出联合预算预检与调用后超额硬熔断、BP01/BP03R1 崩溃对账、多轮会话、会话擦除墓碑（SQLite `secure_delete`+WAL 校验 / PostgreSQL 逻辑删除）及零 CDN 内置 `/ui` 工作台 |
-| OpenAI 网关与 MCP 宿主 | 已就绪 | 兼容带租户前缀的 `/v1/tenants/{tenant}/openai/v1/chat/completions` 与 `/v1/tenants/{tenant}/openai/v1/models`（非流式受治理子集），支持 MCP HTTP/`stdio` 双传输工具调用 |
-| 受治理模块体系 | 已就绪 | 内置 4 个纯标准库受治理模块，覆盖准入、依赖闭包校验、完整性校验调用（默认可信内置模块进程内执行，支持可选子进程隔离）、弃用与即时吊销 |
-| PostgreSQL 持久化与多副本共享状态 | 已就绪 | 配置 PostgreSQL 连接串后，Agent 5 张表（Grant、用量账本、轮次日志、会话与会话消息）、工作单在线备份快照、受治理模块生命周期与分布式防重放 Nonce（默认 WAL 持久表，可选 `UNLOGGED` 模式）统一由 PostgreSQL 托管，支持多副本无状态扩展及 `pg_dump`/`pg_restore` 至备份时间点的一致恢复 |
-| 容器与 Kubernetes 部署 | 已就绪 | 提供非 root 只读容器镜像、`compose.a3.yaml` 与 `deploy/k8s/` 清单，已在真实云端 K8s 集群完成 6 阶段实测 |
-| Python / Go 跨语言离线审计 | 已就绪 | 零依赖 Go Witness 覆盖全部 13 类离线防篡改校验，与 Python 双版本实现逐项对齐 |
-| 治理签批归档 | 已归档 | 内核冻结签批记录、部署资格演练手册、云端观测证据与生产批准记录已归档于 [plans/README.md](plans/README.md) |
+| Core Runtime & Multi-Tenant Isolation | Ready | Pure Python 3.9+ / 3.13 standard library implementation supporting tenant/principal scoping, RBAC roles, WorkOrder persistence, and operation-lease drain on shutdown |
+| ASGI & Ed25519 Authentication | Ready | Uvicorn/ASGI hosting, multi-key Ed25519 request verification, 3-phase zero-downtime key rotation, and anti-replay protection with fail-closed startup cleanup |
+| Governed Agent & Web Workbench | Ready | Model allowlists, combined pre-call budget check + post-call hard circuit breaker, `BP01`/`BP03R1` split-commit crash reconciliation, multi-turn sessions, proof-versioned session erasure tombstones (SQLite `secure_delete` + WAL checkpoint proof / PostgreSQL logical deletion), and zero-CDN `/ui` workbench |
+| OpenAI Gateway & MCP Host | Ready | OpenAI non-streaming governed subset (`/v1/tenants/{tenant}/openai/v1/chat/completions` & `/v1/tenants/{tenant}/openai/v1/models`) and dual-transport MCP (`HTTP` JSON-RPC & `stdio`) |
+| Governed Module System | Ready | Four audited pure-stdlib built-in modules covering SHA-256 admission, dependency closure, optional `subprocess` isolation with process-group reaping (`killpg`), deprecation, and cascading `403` revocation |
+| PostgreSQL 16 & Multi-Replica Shared State | Ready | Unified PostgreSQL backend covering the 5 Agent tables (`grants`, usage ledger, turn log, sessions, session messages), online WorkOrder snapshots, governed module lifecycle, `pg_advisory_lock` mutual exclusion, and WAL-logged replay nonces with eager durability verification at signed startup and `/ready` |
+| Container & Kubernetes Deployment | Ready | Non-root read-only rootfs container images (`Dockerfile.a3`), `compose.a3.yaml`, and hardened `deploy/k8s/` manifests verified against multi-replica failover |
+| Python / Go Cross-Language Witness | Ready | Zero-dependency Go Witness (`tools/witness_go/`) covering 13 offline tamper-evident verifiers with strict canonical JSON parity (including unpaired-surrogate rejection and 4300-digit integer bounds) |
+| Governance Sign-Off Archive | Archived | Formal kernel freeze sign-off packet, deployment qualification runbook, cloud observation evidence, and production approval archive indexed under [plans/README.md](plans/README.md) |
 
-## 测试与持续集成基线
+## Verification & CI Baseline
 
-- **Python 双版本验证**：Apple Python 3.9 与 Python 3.13 核心测试、全量集成测试及跨语言测试全部通过，核心运行零第三方强制依赖。
-- **隔离运行栈验证**：包含 `uvicorn`、`cryptography`、`httpx` 与 `asyncpg` 的可选 ASGI/Ed25519/PostgreSQL 运行栈测试通过。
-- **Go 离线校验器**：Go 1.22+ 零外部依赖构建、`go vet` 与 13 项离线测试全部通过。
+- **Dual-Version Python**: Full contract and integration suites verified on both Python 3.9 and Python 3.13 with zero mandatory third-party dependencies.
+- **Isolated Runtime Stack**: Optional ASGI, Ed25519, HTTP client, and PostgreSQL 16 suites (`uvicorn`, `cryptography`, `httpx`, `asyncpg`) pass with zero skips in CI-aligned PostgreSQL validation.
+- **Go Offline Witness**: Go 1.22+ builds with zero external `require` entries; `go vet`, unit tests, and cross-language signed bundle parity tests pass.
 
-## 已知待改进项（后续工程规划）
+## Known Planned Improvements
 
-以下方向可在后续版本中按业务需求持续演进：
-
-1. **多后端防重放扩展**：当前已支持内存有界滑动窗口、本地共享 SQLite WAL 与分布式 PostgreSQL 防重放（默认 WAL 持久表，可通过环境变量切至 `UNLOGGED` 模式）；超大规模场景可按需追加 Redis `NonceStorePort` 适配器。
-2. **第三方不可信模块隔离**：当前宿主面向经审计的内置模块提供默认进程内执行与可选 `subprocess` 隔离；未来引入第三方不可信代码前，应结合独立容器或微虚拟机建立完整 OS 级资源与网络隔离边界。
-3. **正式发版独立分发包**：在后续新版本契约周期中将 `spec/contract/source_inputs` 同步纳入独立发布 wheel（当前仓库内运行已支持自动路径发现，只需 `PYTHONPATH=src`，亦可通过 `VERONICA_CONTRACT_ROOT` 覆盖或设置 `VERONICA_DISABLE_CONTRACT_PATH_BOOTSTRAP=1` 禁用自动注入）。
+1. **Additional Anti-Replay Backends**: Beyond in-memory bounded FIFO, local SQLite WAL, and WAL-logged PostgreSQL nonces (`VERONICA_POSTGRES_NONCE_UNLOGGED=1` optional), high-throughput deployments can add a Redis `NonceStorePort` adapter if needed.
+2. **Untrusted Third-Party Module Sandboxing**: Built-in modules run inside trusted in-process or cleaned `subprocess` boundaries; hosting untrusted external modules requires dedicated container or microVM isolation for CPU, memory, filesystem, and egress controls.
+3. **Standalone Distribution Packaging**: Future contract baselines plan to bundle `spec/contract/source_inputs` directly in standalone release wheels (in-repo execution currently supports auto path discovery, `VERONICA_CONTRACT_ROOT` override, and `VERONICA_DISABLE_CONTRACT_PATH_BOOTSTRAP=1`).

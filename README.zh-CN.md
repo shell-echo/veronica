@@ -1,0 +1,144 @@
+<h1 align="center">Veronica</h1>
+
+<p align="center">
+  <strong>受治理的 AI Agent 执行平台 —— 面向企业级与多租户场景的强隔离运行时、硬预算熔断与跨语言离线防篡改审计体系。</strong><br/>
+  Python 3.9+ 零强制依赖内核 · 独立零依赖 Go Witness 校验器 · 非 root 只读容器与 PostgreSQL 16 多副本高可用
+</p>
+
+<p align="center">
+  <a href="https://github.com/shell-echo/veronica/actions/workflows/veronica-ci.yml"><img src="https://github.com/shell-echo/veronica/actions/workflows/veronica-ci.yml/badge.svg" alt="CI" /></a>
+  <img src="https://img.shields.io/badge/Python-3.9%2B%20%7C%203.13-3776AB?logo=python&logoColor=white" alt="Python 3.9+ | 3.13" />
+  <img src="https://img.shields.io/badge/Go-1.22%2B-00ADD8?logo=go&logoColor=white" alt="Go 1.22+" />
+  <img src="https://img.shields.io/badge/Runtime-Docker%20%7C%20Kubernetes%20%7C%20PostgreSQL%2016-2496ED" alt="Runtime" />
+  <img src="https://img.shields.io/badge/MCP-HTTP%20%26%20stdio-7C3AED" alt="MCP Native" />
+</p>
+
+<p align="center">
+  <a href="README.md">English</a> &nbsp;·&nbsp;
+  <a href="docs/QUICKSTART.zh-CN.md">快速上手</a> &nbsp;·&nbsp;
+  <a href="docs/ARCHITECTURE.zh-CN.md">架构设计</a> &nbsp;·&nbsp;
+  <a href="docs/DEPLOYMENT.zh-CN.md">部署运维</a> &nbsp;·&nbsp;
+  <a href="docs/VERIFICATION.zh-CN.md">离线验证</a> &nbsp;·&nbsp;
+  <a href="STATUS.zh-CN.md">当前状态</a> &nbsp;·&nbsp;
+  <a href="docs/README.zh-CN.md">文档目录</a>
+</p>
+
+---
+
+`veronica` 是一个面向企业与多租户生产架构设计的**受治理 AI Agent 执行平台（Governed Agent Platform）**，将工作单调度、Agent 会话、模型网关、工具模块准入与跨语言离线防篡改审计统一在同一套强隔离、可验证的运行时内核之上：
+
+- **多租户与细粒度权限控制（RBAC）**：严格按租户（Tenant）与主体（Principal）隔离数据与操作边界，支持角色分级（`tenant_admin`、`agent_operator`、`auditor`）及请求级加密验签（HMAC-SHA256 / 三阶段零停机 Ed25519 密钥轮换）。
+- **受治理 Agent 与开放协议兼容**：内置模型白名单、调用前联合预算预检与调用后硬熔断、跨独立权威存储崩溃对账、带证明版本的数据擦除墓碑、OpenAI 非流式受治理代理子集、MCP 双传输宿主（HTTP / `stdio`）以及零外部 CDN 依赖的 Web 工作台（`GET /ui`）。
+- **Python + Go 跨语言离线审计**：核心运行时与独立 Go Witness 校验器均零强制第三方依赖，共享严格规范 JSON 校验规则，可在完全离线环境下交叉复核所有审计快照、依赖锁基线、内核冻结链与外部签名包。
+
+---
+
+## 系统架构总览
+
+![Veronica 系统架构总览](docs/assets/architecture.zh-CN.svg)
+
+完整的分层职责、受治理执行与崩溃对账流程、RBAC 权限矩阵及持久化边界请参阅 [架构设计](docs/ARCHITECTURE.zh-CN.md)。
+
+---
+
+## 核心能力
+
+- **双栈零强制第三方依赖**：核心 Python 运行时（`pyproject.toml` 核心依赖为空）与 Go Witness 校验器（`tools/witness_go/go.mod` 无外部 `require`）均仅基于标准库运行；`uvicorn`、`cryptography`、`httpx` 与 `asyncpg` 等可选组件严格收敛在适配器边界之后。
+- **受治理 Agent 运行时**：
+  - 调用前按 Prompt、工具定义、`tool_call_id` 与最大输出上限联合预检剩余预算，并支持可选 `prompt_token_estimator` 回调保守取最大值；
+  - 调用后依据实际消耗执行硬熔断并如实记录超额计数，支持 `BP03R1` 用量账本与 `BP01` 待决轮次的崩溃自动对账；
+  - 支持多轮会话与可审计擦除墓碑（SQLite 模式下结合 `PRAGMA secure_delete = ON`、`WAL` 截断检查点校验与 `erasure_proof_version` 证明版本；PostgreSQL 模式下执行逻辑清空与防篡改墓碑留存）。
+- **受治理模块生命周期**：加载前校验声明式清单与入口文件 SHA-256 摘要，按租户显式准入（Admit）并检查上游依赖闭包，支持秒级吊销（Revoke）跨 HTTP / Agent 工具 / MCP 全链路立即 403 阻断，并支持 `subprocess` 独立进程组隔离（`killpg` 全路径回收派生子孙进程）。
+- **OpenAI 与 MCP 原生接入**：兼容带租户前缀的 `/v1/tenants/{tenant}/openai/v1/chat/completions` 与 `/v1/tenants/{tenant}/openai/v1/models`（非流式受治理子集），以及 MCP HTTP JSON-RPC 和 `stdio` 双传输工具宿主。
+- **生产容器与多副本高可用**：提供非 root 只读容器基线（`Dockerfile.a3`、`compose.a3.yaml`）、PostgreSQL 16 共享 CAS 状态与 `pg_advisory_lock` 分布式互斥、默认 WAL 持久 Nonce 防重放（签名模式启动及 `/ready` 主动校验存量表持久性）、Kubernetes 部署清单（`deploy/k8s/`）以及零 PII Prometheus 指标导出。
+
+> **支持范围与诚实边界**<br/>
+> 本项目内置模块均为经过仓库审计的可信模块（默认进程内加载，亦支持通过 `VERONICA_MODULE_EXECUTION_ISOLATION=subprocess` 启用环境剥离、超时与进程组清理）；引入第三方不可信代码前应在外部配置独立容器或微虚拟机隔离。代码内建验证器仅输出客观工程证据，正式治理标志（`prototype_only=true`、`production_approved=false`）严格保持诚实边界（归档见 [plans/README.zh-CN.md](plans/README.zh-CN.md)）。
+
+---
+
+## 3 分钟快速体验
+
+### 1. 本地零依赖 Web 工作台
+
+```bash
+PYTHONPATH=src:spec/contract/source_inputs python3 -B -m veronica.cli demo-workbench --work-dir /tmp/veronica-demo
+```
+
+打开终端输出的地址（默认 `/ui`），即可直接在浏览器体验受治理工作单、模块准入/吊销、Agent 预算授权与多轮对话、审计快照导出及会话擦除。
+
+### 2. Docker Compose 多副本容器栈（ASGI + Ed25519 + PostgreSQL 16）
+
+```bash
+VERONICA_POSTGRES_PASSWORD='<strong-password>' \
+VERONICA_ED25519_PUBKEYS_FILE=/path/to/ed25519_pubkeys.json \
+docker compose -f compose.a3.yaml up --build
+```
+
+启动后可直接访问：
+
+- 存活与就绪探针：`GET /health`、`GET /ready`
+- OpenAPI 3.1 规范：`GET /openapi.json`
+- 零外部 CDN 工作台：`GET /ui`
+- 零 PII Prometheus 指标：`GET /metrics?format=prometheus`（启用认证模式下需验签）
+
+更多 CLI 参数、OpenAI SDK 配置、MCP `stdio` 与 Kubernetes 运维细节请参阅 [快速入门](docs/QUICKSTART.zh-CN.md) 与 [部署与运维指南](docs/DEPLOYMENT.zh-CN.md)。
+
+---
+
+## 核心 CLI 命令
+
+| 子命令 | 用途 |
+|---|---|
+| `demo-workbench` | 一键启动零依赖本地 Web 演示工作台（`/ui`） |
+| `serve-multitenant` | 启动纯标准库多租户 HTTP 服务（可选 `--require-hmac`） |
+| `serve-asgi` | 启动 Option A2/A3 Uvicorn ASGI 服务（支持 Ed25519 / HMAC 认证） |
+| `serve-mcp` | 启动绑定单一租户/主体的 MCP `stdio` JSON-RPC 工具宿主 |
+| `verify-audit-snapshot` | 离线防篡改校验工作单审计快照 |
+| `verify-module-audit-snapshot` | 离线防篡改校验受治理模块审计快照 |
+| `verify-agent-audit-snapshot` | 离线防篡改校验 Agent 会话与擦除审计快照 |
+| `verify-production-readiness` | 执行 8 项生产就绪综合自检（支持 `--verify-archived-crypto`） |
+| `verify-signed-gate-bundle` | Ed25519 公钥环验签与职责分离（SoD）校验 |
+| `verify-k8s-contracts` | 静态核验 Kubernetes 生产基线清单安全契约 |
+
+完整 Python 命令与 Go Witness 13 项独立校验子命令列表请参阅 [离线验证与审计指南](docs/VERIFICATION.zh-CN.md) 与 [Go Witness 工具手册](tools/witness_go/README.zh-CN.md)。
+
+---
+
+## 仓库目录结构
+
+| 路径 | 职责说明 |
+|---|---|
+| `src/veronica/` | 平台核心运行时、CLI、多租户 HTTP/ASGI 适配器、Ed25519/HMAC 验签、Agent 网关、MCP 宿主与离线验证器 |
+| `modules/` | 内置受治理模块（只读工作区检索、JSON 策略检查、审计摘要与确定性回显） |
+| `deploy/k8s/` | Kubernetes 生产最小权限部署清单（Deployment、Service、PDB、NetworkPolicy、ConfigMap 示例） |
+| `tools/witness_go/` | 零外部依赖的 Go 离线校验器（13 个独立校验子命令） |
+| `tools/runtime/` | Option A2/A3 容器依赖锁清单与 SHA-256 校验安装器 |
+| `tools/contract/` | 契约基线制品还原工具（支持 `--download-artifacts-only` 干净检出还原） |
+| `spec/` | 单向架构蓝图（`spec/blueprint/`）与机器可执行契约定义（`spec/contract/`） |
+| `tests/` | 核心契约测试、多场景集成测试与 Python/Go 跨语言一致性测试套件 |
+| `docs/` | 中英文双语架构图、快速入门、部署运维、离线验证、术语表、路线图与参考协议 |
+| `plans/` | 治理归档与正式签批记录索引 |
+
+---
+
+## 验证基线
+
+```bash
+# 运行全量集成测试（零第三方强制依赖）
+PYTHONPATH=src:spec/contract/source_inputs python3 -B -m unittest discover -s tests/integration -p "test_*.py"
+
+# 运行零依赖 Go Witness 校验测试
+(cd tools/witness_go && go vet ./... && go test -count=1 ./...)
+
+# 校验 Kubernetes 部署静态契约
+PYTHONPATH=src:spec/contract/source_inputs python3 -B -m veronica.cli verify-k8s-contracts
+```
+
+双版本 Python、隔离虚拟环境、PostgreSQL 16 零跳过以及 Option A3 容器测试说明见 [离线验证与审计指南](docs/VERIFICATION.zh-CN.md) 与 [项目当前状态](STATUS.zh-CN.md)。
+
+---
+
+## 架构约束与参考资料
+
+Veronica 严格遵循 `Blueprint -> Contract -> Application -> Module` 单向架构约束：蓝图定义领域边界与不变量，契约将语义固化为可执行规范，应用与模块只消费上游契约，严禁越权篡改原型或治理门禁状态（正式归档见 [plans/README.zh-CN.md](plans/README.zh-CN.md)）。开放标准与外部设计上下文请参阅 [参考标准与技术资料](docs/REFERENCES.zh-CN.md)。

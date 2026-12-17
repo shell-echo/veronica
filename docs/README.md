@@ -1,21 +1,24 @@
-# Veronica 文档索引
+<p align="right"><a href="README.md"><strong>English</strong></a> · <a href="README.zh-CN.md">简体中文</a></p>
 
-本目录提供面向开发者、架构师与运维人员的长期文档。
+# Veronica Documentation
 
-| 文档 | 内容说明 |
-|---|---|
-| [快速入门](QUICKSTART.md) | 本地零依赖运行、内置 `/ui` 工作台、常用 CLI、OpenAI 网关与 MCP 宿主接入 |
-| [部署与运维指南](DEPLOYMENT.md) | Docker Compose、PostgreSQL 持久化、Kubernetes 清单、Ed25519 密钥轮换、备份恢复与监控 |
-| [离线验证与审计指南](VERIFICATION.md) | 审计快照防篡改校验、Go Witness 13 项独立子命令与验证边界 |
-| [项目术语表](TERMINOLOGY.md) | 核心领域词汇、命名规则与信息分层边界 |
-| [路线图](ROADMAP.md) | 已完成里程碑与下一阶段架构/工程演进重点 |
-| [参考与协议](REFERENCES.md) | 互操作协议标准与外部设计参考 |
+This directory maintains long-lived human documentation for developers, architects, auditors, and platform operators.
 
-## 其他核心入口
+| Document | Description | Chinese |
+| :--- | :--- | :--- |
+| [Architecture](ARCHITECTURE.md) | System layers, architecture diagrams, execution & reconciliation lifecycle, RBAC matrix, and storage invariants | [架构设计](ARCHITECTURE.zh-CN.md) |
+| [Quickstart](QUICKSTART.md) | Local zero-dependency Workbench (`/ui`), HTTP/ASGI server CLI, HTTP APIs, OpenAI proxy, MCP `stdio`, and test suites | [快速入门](QUICKSTART.zh-CN.md) |
+| [Deployment & Operations](DEPLOYMENT.md) | Docker Compose A3, PostgreSQL 16 persistence & Nonce durability, Kubernetes manifests, 3-phase Ed25519 rotation, backup & erasure semantics, probes | [部署与运维指南](DEPLOYMENT.zh-CN.md) |
+| [Verification & Audit](VERIFICATION.md) | Dual-language tamper-evident audit verification, Go Witness 13 subcommands, clean-checkout artifact hydration, and honesty boundaries | [离线验证与审计指南](VERIFICATION.zh-CN.md) |
+| [Terminology](TERMINOLOGY.md) | Core domain glossary, naming rules, and four-layer information separation | [项目术语表](TERMINOLOGY.zh-CN.md) |
+| [Roadmap](ROADMAP.md) | Delivered milestones, ongoing engineering priorities, and evolution rules | [路线图](ROADMAP.zh-CN.md) |
+| [References](REFERENCES.md) | Open protocol standards, runtime foundations, and architectural design references | [参考标准与技术资料](REFERENCES.zh-CN.md) |
 
-- [项目总览](../README.md)：项目定位、核心能力与 3 分钟体验
-- [当前状态](../STATUS.md)：各子系统已验证状态与已知待改进项
-- [受治理模块说明](../modules/README.md)：内置沙箱模块清单与准入生命周期
-- [Go Witness 工具手册](../tools/witness_go/README.md)：独立离线校验器构建与命令参考
-- [协作规范](../AGENTS.md)：仓库开发、测试与提交规则
-- [治理归档索引](../plans/README.md)：正式签批数据包、演练手册与云端实测证据索引
+## Other Repository Entrypoints
+
+- [Project Overview](../README.md) ([中文](../README.zh-CN.md)) — capabilities, architecture diagram, and 3-minute quickstart
+- [Project Status](../STATUS.md) ([中文](../STATUS.zh-CN.md)) — verified subsystem baseline and known follow-ups
+- [Governed Modules](../modules/README.md) ([中文](../modules/README.zh-CN.md)) — built-in module catalog, SHA-256 admission, and isolation rules
+- [Go Witness Manual](../tools/witness_go/README.md) ([中文](../tools/witness_go/README.zh-CN.md)) — zero-dependency offline verifier build & CLI guide
+- [Collaboration Rules](../AGENTS.md) — engineering, verification, and commit standards
+- [Governance Archive Index](../plans/README.md) ([中文](../plans/README.zh-CN.md)) — formal freeze packets, runbooks, and traceability records

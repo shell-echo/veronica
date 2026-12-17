@@ -1,20 +1,12 @@
-# 部署与运维指南
+<p align="right"><a href="DEPLOYMENT.md"><strong>English</strong></a> · <a href="DEPLOYMENT.zh-CN.md">简体中文</a></p>
 
-本指南涵盖 Veronica 的容器化运行、PostgreSQL 持久化接入、Kubernetes 生产清单部署、零停机 Ed25519 密钥轮换、备份恢复及可观测性配置。
+# Deployment & Operations Guide
 
-## 部署形态概览
+Veronica provides hardened container baselines, PostgreSQL 16 persistence, Kubernetes production manifests, zero-downtime key rotation, backup/restore procedures, and observability probes.
 
-| 形态 | 适用场景 | 入口文件 |
-|---|---|---|
-| 本地标准库单进程 | 开发调试、离线验证、演示工作台 | `veronica serve-multitenant` / `veronica demo-workbench` |
-| 5 进程 / 5 容器拓扑 | 独立控制面角色隔离验证 | `Dockerfile`、`compose.yaml` |
-| 单体多租户容器栈 | 轻量级测试与集成环境 | `compose.multitenant.yaml` |
-| ASGI + Ed25519 + PostgreSQL 容器栈 | 推荐生产运行形态 | `Dockerfile.a3`、`compose.a3.yaml` |
-| Kubernetes 清单 | 云原生多副本集群部署 | `deploy/k8s/` |
+## 1. Docker Compose Deployment (ASGI + PostgreSQL 16)
 
-## 1. Docker Compose 部署（ASGI + PostgreSQL）
-
-仓库内置 `Dockerfile.a3`（非 root UID `10001`、只读根文件系统兼容）与 `compose.a3.yaml`。启动前需显式提供数据库口令与宿主机上的 Ed25519 公钥环文件路径：
+The repository includes `Dockerfile.a3` (non-root UID `10001`, read-only rootfs compatible) and `compose.a3.yaml`. Provide a strong database password and the host path to your Ed25519 public keyring file before starting:
 
 ```bash
 VERONICA_POSTGRES_PASSWORD='<strong-password>' \
@@ -23,67 +15,64 @@ docker compose -f compose.a3.yaml up -d --build
 docker compose -f compose.a3.yaml ps
 ```
 
-常用 CLI 参数与环境变量：
+Key CLI flags and environment variables:
 
-| 配置项 | 类型 | 说明 |
-|---|---|---|
-| `--data-dir` | CLI 参数 | 本地持久化数据目录（如 `/var/lib/veronica`） |
-| `--modules-root` | CLI 参数 | 受治理模块目录路径（如 `/app/modules`） |
-| `--ed25519-pubkeys-file` | CLI 参数 | Ed25519 多密钥环 JSON 文件路径（进程启动时加载） |
-| `VERONICA_AGENT_POSTGRES_DSN`（或 `VERONICA_POSTGRES_DSN`） | 环境变量 | PostgreSQL 连接串；启用后 Agent 5 张表、工作单在线备份快照、受治理模块生命周期及分布式防重放 Nonce（默认 WAL 持久表；在启用 Ed25519 或 HMAC 签名认证模式时，`serve-asgi` / `serve-multitenant` 启动即主动校验并建表，且任何开启 PostgreSQL 后端的 `/ready` 探针亦会校验已存在的 `veronica_replay_nonces` 表非 `UNLOGGED`，首次访问保留 fail-closed 保护；存量 `UNLOGGED` 表升级需执行一次性 `ALTER TABLE veronica_replay_nonces SET LOGGED;`，否则将 fail-closed 拒绝并提示迁移；亦可经 `VERONICA_POSTGRES_NONCE_UNLOGGED=1` 显式启用 `UNLOGGED` 模式）统一托管至 PostgreSQL |
-| `VERONICA_LLM_BASE_URL` / `VERONICA_LLM_API_KEY` | 环境变量 | 外部 OpenAI 兼容推理服务地址与密钥；未配置时默认回退至确定性 Stub 适配器，可通过 `VERONICA_REQUIRE_EXTERNAL_LLM=1` 在生产环境中强制要求外部 Provider（缺失即 fail-closed 拒绝启动） |
-| `VERONICA_MAX_CACHED_AGENT_RUNNERS` | 环境变量 | 每进程按租户缓存的 Agent Runner LRU 上限（默认 `64`），用于控制多租户场景下的数据库连接与后台线程占用 |
-| `VERONICA_MODULE_EXECUTION_ISOLATION` | 环境变量 | 受治理模块执行模式：`in_process`（默认，仅面向经审计的内置模块）或 `subprocess`（隔离干净子进程执行并施加超时与环境剥离） |
-| `VERONICA_WORKSPACE_SEARCH_ROOT` | 环境变量 | 只读工作区检索模块的显式根目录约束（不设置时该模块默认拒绝访问） |
-| `VERONICA_POSTGRES_PASSWORD` | Compose 变量 | `compose.a3.yaml` 必填项，用于初始化 PostgreSQL 与拼装 `VERONICA_AGENT_POSTGRES_DSN` |
-| `VERONICA_ED25519_PUBKEYS_FILE` | Compose 变量 | `compose.a3.yaml` 必填项，将宿主机公钥环文件以只读方式挂载进容器 |
+| Setting | Type | Description |
+| :--- | :--- | :--- |
+| `--data-dir` | CLI flag | Local persistent directory path (for example `/var/lib/veronica`) |
+| `--modules-root` | CLI flag | Governed module directory path (for example `/app/modules`) |
+| `--ed25519-pubkeys-file` | CLI flag | Path to the Ed25519 multi-key JSON file loaded at process startup |
+| `VERONICA_AGENT_POSTGRES_DSN` (or `VERONICA_POSTGRES_DSN`) | Env var | PostgreSQL DSN unifying the 5 Agent tables, WorkOrder online backup snapshots, governed module lifecycle, and distributed anti-replay Nonce table (WAL-logged by default). Under Ed25519 or HMAC auth, `serve-asgi` / `serve-multitenant` validate/initialize `veronica_replay_nonces` at startup, `/ready` validates any existing table in PostgreSQL mode, and first access remains fail-closed. Upgrading an existing `UNLOGGED` table requires running `ALTER TABLE veronica_replay_nonces SET LOGGED;`, or opting in explicitly via `VERONICA_POSTGRES_NONCE_UNLOGGED=1`. |
+| `VERONICA_LLM_BASE_URL` / `VERONICA_LLM_API_KEY` | Env var | External OpenAI-compatible inference URL and secret key. Falls back to the deterministic Stub adapter when unset; set `VERONICA_REQUIRE_EXTERNAL_LLM=1` in production to fail closed at startup if unset. |
+| `VERONICA_MAX_CACHED_AGENT_RUNNERS` | Env var | Bounded per-process tenant LRU cache limit for Agent Runners (default `64`) |
+| `VERONICA_MODULE_EXECUTION_ISOLATION` | Env var | `in_process` (default, audited built-in modules) or `subprocess` (stripped env, timeout, output limits, and process-group reaping) |
+| `VERONICA_WORKSPACE_SEARCH_ROOT` | Env var | Explicit jail root for `workspace_search_module` (fails closed when unset) |
+| `VERONICA_POSTGRES_PASSWORD` | Compose var | Required by `compose.a3.yaml` to initialize PostgreSQL and assemble `VERONICA_AGENT_POSTGRES_DSN` |
+| `VERONICA_ED25519_PUBKEYS_FILE` | Compose var | Required by `compose.a3.yaml`; bind-mounts the host keyring read-only |
 
-> 生产环境严禁使用全零占位 Ed25519 公钥；密钥加载器会对全零公钥、非 64 位小写十六进制及符号链接文件执行 fail-closed 拒绝。
+> Never configure all-zero placeholder Ed25519 keys in production. The key loader rejects placeholder keys, non-64-char lowercase hex keys, and symlinked keyring files fail-closed.
 
-## 2. Kubernetes 部署（`deploy/k8s/`）
+## 2. Kubernetes Deployment (`deploy/k8s/`)
 
-`deploy/k8s/` 目录提供了 5 个核心生产基线清单与部署说明：`configmap.example.yaml`（Ed25519 公钥环与 RBAC 示例）、`deployment.yaml`（非 root、只读根文件系统、禁止提权、存活与就绪探针）、`service.yaml`、`pdb.yaml` 与 `networkpolicy.yaml`。Namespace 与包含真实数据库凭据的 Secret（`veronica-a3-secrets`）由集群运维按目标环境独立创建，不直接内联在仓库清单中。
+`deploy/k8s/` ships 5 core baseline manifests plus operational notes (`configmap.example.yaml`, `deployment.yaml`, `service.yaml`, `pdb.yaml`, `networkpolicy.yaml`). Target `Namespace` and real credentials (`Secret` `veronica-a3-secrets`) are provisioned out-of-band by cluster operators.
 
-部署前检查：
+Pre-flight checklist:
 
-1. 将真实 Ed25519 公钥写入公钥环 ConfigMap 或外部密钥管理系统（替换示例占位值）。
-2. 通过 Secret 注入真实 `VERONICA_AGENT_POSTGRES_DSN`，确保容器可访问受保护的 PostgreSQL 实例。
-3. 按目标环境镜像仓库地址更新 `Deployment` 中的容器镜像标签与拉取策略。
+1. Populate real Ed25519 public keys in your keyring `ConfigMap` or external KMS/Vault projection.
+2. Inject the real `VERONICA_AGENT_POSTGRES_DSN` via Kubernetes `Secret`.
+3. Update the container image reference and pull policy in `Deployment` for your registry.
 
-> **多副本共享状态说明**：启用 `VERONICA_AGENT_POSTGRES_DSN`（或 `VERONICA_POSTGRES_DSN`）后，Agent 授权/会话/审计、工作单状态、受治理模块生命周期与分布式防重放 Nonce 均自动统一同步至共享 PostgreSQL，并经由 `pg_advisory_lock` 实现跨副本序列化，可直接支撑 Kubernetes 多副本无状态部署。
+> **Multi-Replica Shared State**: With `VERONICA_AGENT_POSTGRES_DSN` (or `VERONICA_POSTGRES_DSN`), Agent grants/sessions/audit, WorkOrder state, module lifecycle, and anti-replay nonces synchronize across PostgreSQL with `pg_advisory_lock` fencing for stateless multi-replica Kubernetes deployments.
 
-## 3. 零停机 Ed25519 密钥轮换
+## 3. Zero-Downtime 3-Phase Ed25519 Key Rotation
 
-`serve-asgi` 在进程启动时从 `--ed25519-pubkeys-file` 加载公钥环并校验格式。为确保平滑切换且旧密钥生效吊销，应按以下三阶段配合滚动重启完成零停机轮换：
+Because `serve-asgi` loads `--ed25519-pubkeys-file` at startup, execute rotation in three rolling phases:
 
-1. **阶段一（单密钥运行）**：公钥环仅包含当前活跃密钥 `k1`，所有客户端使用 `k1` 签发请求。
-2. **阶段二（双密钥并存与滚动重启）**：原子更新公钥环（或 Kubernetes `ConfigMap`）同时包含 `k1` 与 `k2`，随后执行滚动重启（如 `kubectl rollout restart deployment/veronica-a3` 或重启 ASGI 进程）使新进程同时接受 `k1` 与 `k2` 签名，再平滑切换全部客户端改用 `k2`。
-3. **阶段三（移除旧密钥并再次滚动重启）**：确认全部流量切换至 `k2` 后，原子更新公钥环仅保留 `k2` 并再次执行滚动重启；重启完成后，任何继续使用旧密钥 `k1` 的请求将立即被拒绝（返回 `401`）。
+1. **Phase 1 (Single Key)**: Keyring contains only active key `k1`. Clients sign requests with `k1`.
+2. **Phase 2 (Dual Key + Rolling Restart)**: Atomically update the keyring / `ConfigMap` to contain both `k1` and `k2`, roll pods (`kubectl rollout restart deployment/veronica-a3`), then cut clients over to `k2`.
+3. **Phase 3 (Revoke Old Key + Rolling Restart)**: Once all callers sign with `k2`, remove `k1` from the keyring and perform a second rolling restart so subsequent `k1` requests return `401`.
 
-## 4. 备份与恢复
+## 4. Backup, Recovery & Erasure Semantics
 
-### PostgreSQL（Agent 持久化数据）
+### PostgreSQL (Shared & Agent Persistent State)
 
-使用标准逻辑备份与恢复即可保持审计快照逐字节一致：
+Use standard logical dump and restore for consistent recovery up to the backup point:
 
 ```bash
-# 导出一致备份
 pg_dump --format=custom --file=veronica-agent.dump "$VERONICA_AGENT_POSTGRES_DSN"
-
-# 恢复至目标数据库
 pg_restore --clean --if-exists --dbname="$TARGET_POSTGRES_DSN" veronica-agent.dump
 ```
 
-恢复后可调用 `GET /v1/tenants/{tenant}/agent/audit` 导出审计快照，并使用 Python CLI 或 Go Witness 离线验签确认恢复结果与备份时间点状态一致（见 [离线验证与审计指南](VERIFICATION.md)）。
+After restore, export snapshots via `GET /v1/tenants/{tenant}/agent/audit` and verify byte-exact integrity offline with the Python CLI or Go Witness (see [Verification & Audit Guide](VERIFICATION.md)).
 
-> **数据擦除语义边界**：SQLite 本地模式下会话删除启用 `PRAGMA secure_delete = ON`，仅在 `PRAGMA wal_checkpoint(TRUNCATE)` 校验通过并落盘确认标志（含 `erasure_proof_version` 证明版本）后才返回 `sqlite-secure-delete-and-wal-checkpoint`；若删除时因外部旧读事务导致 WAL 检查点未完成，调用将 fail-closed 报错，后续查询返回 `sqlite-logical-delete-checkpoint-pending`，待读事务释放后重试删除即可恢复完成检查点（无论直接从早期版本升级，还是经中间未带证明版本的数据库连续升级，缺少可验证证明版本的历史墓碑在升级后均会重置为 `pending`，待重跑删除确认检查点后方可返回完整擦除回执）。PostgreSQL 模式下删除操作执行表记录删除、字段清空与防篡改墓碑留存（返回 `postgresql-logical-delete-tombstone`），属于逻辑删除语义，历史 MVCC 死元组、WAL 归档与历史备份的物理清除需结合数据库 `VACUUM` 与备份保留周期策略一并治理。
+> **Data Erasure Guarantees**: In local SQLite mode, session deletion enables `PRAGMA secure_delete = ON` and requires both `PRAGMA wal_checkpoint(TRUNCATE)` verification and persisted `erasure_proof_version` proof before returning `sqlite-secure-delete-and-wal-checkpoint`. If an active reader blocks WAL truncation, `delete_session` fails closed and queries return `sqlite-logical-delete-checkpoint-pending` until retried after reader release; historical upgrades (both direct from legacy schemas and across intermediate unversioned migrations) reset un-proven deleted tombstones to `pending` until re-verified. In PostgreSQL mode, deletion clears stored prompts/messages and records a tamper-evident logical tombstone (`postgresql-logical-delete-tombstone`); reclaiming historical MVCC tuples and snapshots requires database `VACUUM` and backup retention governance.
 
-### SQLite（本地数据目录）
+### SQLite (Local Data Directory)
 
-对单个本地 SQLite 文件可执行在线热备（使用 SQLite `Connection.backup()` API 并执行 `PRAGMA quick_check`），严禁在并发写入期间直接 `cp` 正在使用的数据库文件或复制符号链接。由于工作单与 Agent 采用多库独立存储，如需跨库统一逻辑时间点一致性，应在备份前暂停写入（停写/摘流后执行目录级备份或卷快照），并在恢复后运行离线审计校验确认跨库状态一致。
+Use SQLite's online `Connection.backup()` API followed by `PRAGMA quick_check` for individual files—never `cp` live SQLite files or follow symlinks while writes are active. Pause writes or drain traffic before directory/volume snapshots when cross-database logical point-in-time alignment is needed across the independent stores, then verify offline audit snapshots after restore.
 
-## 5. 健康探针与可观测性
+## 5. Health Probes & Observability
 
-- **存活探针**：`GET /health`（标准库 HTTP 与 ASGI 均支持带查询参数如 `/health?probe=1`），正常返回 HTTP `200`。
-- **就绪探针**：`GET /ready`（标准库 HTTP 与 ASGI 均支持带查询参数如 `/ready?probe=1`），会实时检查本地存储目录可写性、SQLite 引擎或 PostgreSQL 连通性并报告当前 `llm_provider_mode`（`stub` / `external`）；任一存储依赖不可用时立即返回 HTTP `503`，便于负载均衡自动摘除故障实例。
-- **指标监控**：`GET /metrics?format=prometheus`（在启用认证模式下需签名认证）暴露请求状态码计数、鉴权拒绝（`401`）、租户隔离拦截（`403`）、工作单执行、模块调用、Agent 轮次、LRU 缓存 Agent Runner 数与审计导出指标，且**不包含任何租户 ID、主体 ID 或敏感负载（零 PII）**。
+- **Liveness (`GET /health`)**: Supported on both stdlib HTTP and ASGI (including query strings such as `/health?probe=1`), returning HTTP `200`.
+- **Readiness (`GET /ready`)**: Supported on both stdlib HTTP and ASGI (including `/ready?probe=1`). Validates local writable storage, SQLite or PostgreSQL connectivity (including checking pre-existing `veronica_replay_nonces` durability unless opted out), and reports `llm_provider_mode` (`stub` / `external`). Fails closed with HTTP `503` whenever a dependency is unhealthy.
+- **Metrics (`GET /metrics?format=prometheus`)**: Authenticated when signature verification is enabled; exports aggregate HTTP counts, `401` auth rejections, `403` isolation blocks, WorkOrder runs, module calls, Agent turns, cached runner count, and audit snapshots with **strict zero-PII guarantees** (no tenant, principal, or payload labels).

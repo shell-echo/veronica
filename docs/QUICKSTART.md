@@ -1,40 +1,42 @@
-# 快速入门
+<p align="right"><a href="QUICKSTART.md"><strong>English</strong></a> · <a href="QUICKSTART.zh-CN.md">简体中文</a></p>
 
-本指南介绍如何在本地运行 Veronica、启动内置 Web 工作台、使用常用 CLI 命令，以及接入 OpenAI 兼容网关和 MCP 工具宿主。
+# Quickstart
 
-## 环境要求
+This guide walks through running Veronica locally, launching the zero-CDN Web Workbench, starting stdlib HTTP or ASGI servers, calling OpenAI-compatible and MCP endpoints, and running test suites.
 
-- **核心运行时与单测**：Python 3.9 或更高版本（推荐 Python 3.13），**零外部依赖**。
-- **可选生产运行栈（ASGI + Ed25519 + PostgreSQL）**：`uvicorn`、`cryptography`、`httpx`、`asyncpg`，可安装至隔离虚拟环境 `tools/runtime/.venv`。
-- **离线跨语言校验器（可选）**：Go 1.22+（零外部依赖）。
+## Prerequisites
 
-## 1. 运行内置 Web 工作台
+- **Core Runtime & Tests**: Python 3.9+ (Python 3.13 recommended), **zero third-party dependencies**.
+- **Optional Production Stack (ASGI + Ed25519 + PostgreSQL)**: `uvicorn`, `cryptography`, `httpx`, and `asyncpg`, installable into the isolated environment `tools/runtime/.venv`.
+- **Offline Cross-Language Witness (Optional)**: Go 1.22+ (zero external module dependencies).
 
-使用零依赖命令一键启动本地演示环境，自动初始化示例租户、工作单与受治理模块：
+## 1. Launch the Built-In Web Workbench
+
+Start the local demo workbench with zero external dependencies; sample tenants, WorkOrders, and governed modules are initialized automatically:
 
 ```bash
 PYTHONPATH=src:spec/contract/source_inputs python3 -B -m veronica.cli demo-workbench --work-dir /tmp/veronica-demo
 ```
 
-打开终端输出的地址（例如 `http://127.0.0.1:<port>/ui`）即可在浏览器中操作：
+Open the printed URL (for example `http://127.0.0.1:<port>/ui`) in your browser to:
 
-- 查看与触发受治理工作单（WorkOrder）
-- 准入、调用、弃用与吊销受治理模块
-- 创建模型预算授权（Grant）并执行受治理 Agent 多轮对话
-- 导出防篡改审计快照并执行会话数据擦除
+- Trigger and inspect governed WorkOrders
+- Admit, invoke, deprecate, and revoke governed modules
+- Issue model + token-budget grants and run multi-turn governed Agent conversations
+- Export tamper-evident audit snapshots and exercise session erasure
 
-## 2. 启动多租户 HTTP 服务
+## 2. Start the Multi-Tenant HTTP Server
 
-### 标准库模式（零依赖，适合开发调试）
+### Pure-Stdlib Mode (Zero External Deps, Development & Staging)
 
 ```bash
-# 本地开发模式（校验租户/主体请求头，不强制 HMAC 签名）
+# Local development mode (enforces tenant/principal headers without mandatory HMAC signatures)
 PYTHONPATH=src:spec/contract/source_inputs python3 -B -m veronica.cli serve-multitenant \
   --data-dir /tmp/veronica-data \
   --host 127.0.0.1 \
   --port 8080
 
-# 启用 HMAC-SHA256 签名认证模式（推荐用于联调与准生产验证，密钥通过环境变量注入）
+# HMAC-SHA256 authenticated mode (inject secret via environment variable)
 VERONICA_INTERSERVICE_SECRET='<strong-hmac-secret>' \
 PYTHONPATH=src:spec/contract/source_inputs python3 -B -m veronica.cli serve-multitenant \
   --data-dir /tmp/veronica-data \
@@ -43,9 +45,9 @@ PYTHONPATH=src:spec/contract/source_inputs python3 -B -m veronica.cli serve-mult
   --require-hmac
 ```
 
-### ASGI + Ed25519 模式（适合生产与容器化）
+### ASGI + Ed25519 Mode (Production & Containers)
 
-准备 Ed25519 公钥环文件 `pubkeys.json`（示例格式，生产请使用真实生成的 64 位小写十六进制公钥，系统会自动拒绝全零占位密钥）：
+Create an Ed25519 public keyring JSON file `pubkeys.json` (use genuine 64-character lowercase hex Ed25519 public keys; all-zero placeholder keys are rejected fail-closed):
 
 ```json
 {
@@ -55,7 +57,7 @@ PYTHONPATH=src:spec/contract/source_inputs python3 -B -m veronica.cli serve-mult
 }
 ```
 
-使用隔离环境启动 ASGI 服务：
+Start the isolated ASGI server:
 
 ```bash
 PYTHONPATH=src:spec/contract/source_inputs tools/runtime/.venv/bin/python -B -m veronica.cli serve-asgi \
@@ -66,31 +68,31 @@ PYTHONPATH=src:spec/contract/source_inputs tools/runtime/.venv/bin/python -B -m 
   --ed25519-pubkeys-file /path/to/pubkeys.json
 ```
 
-## 3. 常用 HTTP 接口概览
+## 3. Core HTTP API Overview
 
-完整机器可读接口规范可随时访问 `GET /openapi.json` 获取。
+Full machine-readable OpenAPI 3.1 specifications are served dynamically at `GET /openapi.json`.
 
-| 接口 | 说明 |
-|---|---|
-| `GET /health` | 进程存活探针 |
-| `GET /ready` | 存储与数据库连接就绪探针（异常时返回 `503`） |
-| `GET /ui` | 零外部 CDN 内置管理工作台 |
-| `GET /metrics?format=prometheus` | Prometheus 指标导出（需验签） |
-| `POST /v1/tenants/{tenant}/workorders/{id}/run` | 执行受治理工作单 |
-| `POST /v1/tenants/{tenant}/modules/{name}/admit` | 准入受治理模块 |
-| `POST /v1/tenants/{tenant}/modules/{name}/invoke` | 调用已准入模块 |
-| `POST /v1/tenants/{tenant}/modules/{name}/revoke` | 即时吊销模块（fail-closed） |
-| `POST /v1/tenants/{tenant}/agent/grants` | 为主体签发模型白名单与令牌预算授权 |
-| `POST /v1/tenants/{tenant}/agent/sessions/{id}/turns` | 执行受治理 Agent 会话轮次 |
-| `DELETE /v1/tenants/{tenant}/agent/sessions/{id}` | 擦除会话数据并生成防篡改墓碑 |
-| `POST /v1/tenants/{tenant}/openai/v1/chat/completions` | OpenAI 兼容非流式受治理聊天补全代理（SDK 请将 `base_url` 指向 `/v1/tenants/{tenant}/openai/v1`） |
-| `POST /v1/tenants/{tenant}/mcp` | MCP JSON-RPC HTTP 受治理工具入口 |
+| Endpoint | Purpose |
+| :--- | :--- |
+| `GET /health` | Liveness probe (supports query parameters such as `/health?probe=1`) |
+| `GET /ready` | Storage & database readiness probe (returns `503` when unavailable) |
+| `GET /ui` | Embedded zero-CDN management workbench |
+| `GET /metrics?format=prometheus` | Zero-PII Prometheus metrics (signature-authenticated when auth is enabled) |
+| `POST /v1/tenants/{tenant}/workorders/{id}/run` | Execute a governed WorkOrder |
+| `POST /v1/tenants/{tenant}/modules/{name}/admit` | Admit a governed module for a tenant |
+| `POST /v1/tenants/{tenant}/modules/{name}/invoke` | Invoke an admitted module |
+| `POST /v1/tenants/{tenant}/modules/{name}/revoke` | Immediately revoke a module (`403` fail-closed) |
+| `POST /v1/tenants/{tenant}/agent/grants` | Issue a model allowlist and token-budget grant |
+| `POST /v1/tenants/{tenant}/agent/sessions/{id}/turns` | Execute a governed multi-turn Agent session step |
+| `DELETE /v1/tenants/{tenant}/agent/sessions/{id}` | Erase session data and issue a tamper-evident tombstone |
+| `POST /v1/tenants/{tenant}/openai/v1/chat/completions` | Non-streaming governed OpenAI Chat Completions subset (set client `base_url` to `/v1/tenants/{tenant}/openai/v1`) |
+| `POST /v1/tenants/{tenant}/mcp` | Governed MCP JSON-RPC HTTP tool endpoint |
 
-> 所有 `/v1/tenants/{tenant}/...` 接口均校验租户/主体头（`X-Veronica-Tenant-Id`、`X-Veronica-Principal-Id`）；在配置了 HMAC-SHA256（`--require-hmac` + `VERONICA_INTERSERVICE_SECRET`）或 Ed25519（`--ed25519-pubkeys-file`）认证的运行模式下，同时强制校验请求级签名头与防重放 Nonce，跨租户或越权请求默认返回 `401` / `403`。
+> Every `/v1/tenants/{tenant}/...` route validates caller tenant/principal headers (`X-Veronica-Tenant-Id`, `X-Veronica-Principal-Id`). Under HMAC-SHA256 (`--require-hmac` + `VERONICA_INTERSERVICE_SECRET`) or Ed25519 (`--ed25519-pubkeys-file`) modes, request signatures and anti-replay nonces are also enforced (`401` / `403` on mismatch).
 
-## 4. 启动 MCP `stdio` 工具宿主
+## 4. Launch the MCP `stdio` Tool Host
 
-如需通过标准输入输出对接本地 MCP 客户端，可直接运行：
+To connect local MCP clients directly over `stdio`:
 
 ```bash
 PYTHONPATH=src:spec/contract/source_inputs python3 -B -m veronica.cli serve-mcp \
@@ -100,14 +102,14 @@ PYTHONPATH=src:spec/contract/source_inputs python3 -B -m veronica.cli serve-mcp 
   --principal-id principal-demo
 ```
 
-仅当模块在当前租户下完成显式准入后，`tools/list` 与 `tools/call` 才允许可见与调用；一旦吊销，调用立即返回权限拒绝错误。
+Only modules explicitly admitted for `tenant-demo` appear in `tools/list` and execute in `tools/call`; revoked modules are blocked fail-closed immediately.
 
-## 5. 运行测试套件
+## 5. Run the Test Suites
 
 ```bash
-# 运行全量集成测试套件
+# Full Python integration suite (zero third-party deps)
 PYTHONPATH=src:spec/contract/source_inputs python3 -B -m unittest discover -s tests/integration -p "test_*.py"
 
-# 运行独立 Go Witness 离线校验器测试
+# Zero-dependency Go Witness test suite
 (cd tools/witness_go && go vet ./... && go test -count=1 ./...)
 ```

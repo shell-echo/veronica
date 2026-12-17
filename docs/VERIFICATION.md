@@ -1,55 +1,55 @@
-# 离线验证与审计指南
+<p align="right"><a href="VERIFICATION.md"><strong>English</strong></a> · <a href="VERIFICATION.zh-CN.md">简体中文</a></p>
 
-Veronica 为所有关键执行与治理记录提供防篡改规范摘要与跨语言离线验证能力。验证过程不依赖数据库在线连接或网络访问，可由独立审计方在隔离环境中复核。
+# Verification & Offline Audit Guide
 
-## 双语言独立校验架构
+Veronica provides tamper-evident canonical digests and offline cross-language verification across execution and governance artifacts. Independent auditors can verify all exports in air-gapped environments without live database connections or network access.
 
-为了避免单一实现引入盲点，Veronica 维护了两套完全独立的离线校验实现：
+## Dual-Language Witness Architecture
 
-1. **Python 校验器**（`veronica.cli`）：所有规范摘要、结构完整性与冻结链校验均为纯 Python 3.9+ / 3.13 标准库实现；执行 `verify-signed-gate-bundle` 或 `verify-production-readiness --verify-archived-crypto` 的 Ed25519 密码学验签时使用可选依赖 `cryptography`（隔离运行环境 `tools/runtime/.venv` 已内置）。
-2. **Go Witness 校验器**（`tools/witness_go/`）：纯 Go 1.22+ 标准库零外部依赖实现，包含原生 `crypto/ed25519` 密码学验签。
+To eliminate single-implementation blind spots, Veronica maintains two independent offline verifiers:
 
-两套实现遵循一致的规范 JSON 序列化规则、字段白名单、防非有限数值（`NaN`/`Infinity`）拒绝、重复键拒绝以及防符号链接检查，并由跨语言一致性测试向量联合回归验证。
+1. **Python Verifier (`veronica.cli`)**: Canonical digest, structural schema, and freeze-chain checks run on pure Python 3.9+ / 3.13 standard libraries; Ed25519 signature verification (`verify-signed-gate-bundle` and `verify-production-readiness --verify-archived-crypto`) uses optional `cryptography` (pre-installed in `tools/runtime/.venv`).
+2. **Go Witness (`tools/witness_go/`)**: Pure Go 1.22+ standard library implementation with zero external module dependencies, including native `crypto/ed25519` verification.
 
-## 常用审计快照离线验证
+Both implementations enforce matching canonical JSON rules, strict field allowlists, rejection of non-finite numbers (`NaN` / `Infinity`), duplicate-key rejection, unpaired UTF-16 surrogate rejection, symmetric 4300-digit integer bounds, and symlink guards validated by cross-language conformance vectors.
 
-导出任意租户的工作单、模块或 Agent 审计快照 JSON 文件后，可分别通过 Python 与 Go 进行离线防篡改校验：
+## Offline Verification of Exported Audit Snapshots
+
+After exporting a tenant's WorkOrder, Module, or Agent audit snapshot JSON file, verify it independently with both Python and Go:
 
 ```bash
-# Python 离线验证
+# Python offline verification
 PYTHONPATH=src:spec/contract/source_inputs python3 -B -m veronica.cli verify-audit-snapshot --file workorder_audit.json
 PYTHONPATH=src:spec/contract/source_inputs python3 -B -m veronica.cli verify-module-audit-snapshot --file module_audit.json
 PYTHONPATH=src:spec/contract/source_inputs python3 -B -m veronica.cli verify-agent-audit-snapshot --file agent_audit.json
 
-# Go Witness 独立离线验证
+# Go Witness offline verification
 (cd tools/witness_go && go run . verify-workorder-audit /path/to/workorder_audit.json)
 (cd tools/witness_go && go run . verify-module-audit /path/to/module_audit.json)
 (cd tools/witness_go && go run . verify-agent-audit /path/to/agent_audit.json)
 ```
 
-校验通过时返回包含 `"verified": true` 的结构化结果；任何字段篡改、顺序篡改、伪造摘要或非法状态声明都会立即以非零退出码拒绝（fail-closed）。
+Passing checks return JSON containing `"verified": true`. Any field mutation, ordering tamper, forged digest, or falsified maturity flag fails closed with a non-zero exit code.
 
-## 工程门禁与发布前自检
+## Engineering Gates & Pre-Release Self-Checks
 
-Veronica 提供一系列自包含 CLI 命令，用于在提交或发布前生成并复核可复现证据：
+| Check | Python CLI Command | Go Witness Subcommand |
+| :--- | :--- | :--- |
+| Reproducible `.git`-free runtime set | `veronica verify-reproducible` | — |
+| Tamper-evident deploy bundle | `veronica verify-deploy-bundle --bundle-dir <dir>` | — |
+| Container static contracts | `veronica verify-a3-container-stack --contracts-only` | `verify-a3-container-stack` |
+| Kubernetes manifest contracts | `veronica verify-k8s-contracts` | — |
+| Security / Reliability / Compatibility gates | `veronica verify-security-gate` (and peers) | `verify-gate-evidence` |
+| Kernel freeze readiness dossier | `veronica build-freeze-readiness-dossier` | `verify-freeze-readiness-dossier` |
+| Ed25519 external signed gate bundle | `veronica verify-signed-gate-bundle --file <bundle.json> --keyring-file <keyring.json> --enforce-separation-of-duties` | `verify-signed-gate-bundle --keyring <keyring.json> <bundle.json>` |
+| Deployment qualification (8 checks) | `veronica verify-deployment-qualification` | `verify-deployment-qualification` |
+| Production readiness (8 checks) | `veronica verify-production-readiness [--verify-archived-crypto]` | `verify-production-readiness` |
 
-| 检查项 | Python CLI 命令 | Go Witness 子命令 |
-|---|---|---|
-| 可复现无 `.git` 运行集 | `veronica verify-reproducible` | — |
-| 部署包防篡改验证 | `veronica verify-deploy-bundle --bundle-dir <dir>` | — |
-| 容器静态契约检查 | `veronica verify-a3-container-stack --contracts-only` | `verify-a3-container-stack` |
-| Kubernetes 清单契约检查 | `veronica verify-k8s-contracts` | — |
-| 安全 / 可靠性 / 兼容性证据 | `veronica verify-security-gate` 等 | `verify-gate-evidence` |
-| 内核冻结就绪档案 | `veronica build-freeze-readiness-dossier` | `verify-freeze-readiness-dossier` |
-| Ed25519 外部签名包验签 | `veronica verify-signed-gate-bundle --file <bundle.json> --keyring-file <keyring.json> --enforce-separation-of-duties` | `verify-signed-gate-bundle --keyring <keyring.json> <bundle.json>` |
-| 部署资格综合校验（8 项） | `veronica verify-deployment-qualification` | `verify-deployment-qualification` |
-| 生产就绪综合校验（8 项） | `veronica verify-production-readiness [--verify-archived-crypto]` | `verify-production-readiness` |
+> **Clean-Checkout Baseline Reproducibility**: The signed r36 8-Gate baseline binds to 9 SHA-256 locked contract artifacts listed in `tools/contract/requirements.lock` (stored under gitignored `tools/contract/artifacts/`). Before running `verify-production-readiness` in a fresh `git clone` or `git archive`, hydrate and verify those 9 files first via `python3 -B tools/contract/setup.py --download-artifacts-only`. Combining `--verify-file` with `--verify-archived-crypto` is rejected fail-closed so offline checks never silently skip signature verification.
 
-> **干净检出基线复现说明**：已签署归档的 r36 8-Gate 基线绑定了 `tools/contract/requirements.lock` 所声明的 9 个受 SHA-256 锁定契约制品（存放在被 Git 忽略的 `tools/contract/artifacts/` 目录中）。在全新 `git clone` / `git archive` 环境中执行 `verify-production-readiness` 前，请先运行 `python3 -B tools/contract/setup.py --download-artifacts-only` 恢复并校验这 9 个锁定文件，以复现一致的基线摘要。
+See [Go Witness Manual](../tools/witness_go/README.md) for all 13 Go subcommands and build steps.
 
-完整的 Go Witness 13 个子命令说明与编译方式请参阅 [Go Witness 工具手册](../tools/witness_go/README.md)。
+## Honesty Boundaries
 
-## 诚实边界说明
-
-- **自检不替代审批**：代码内建验证器生成的 JSON 证据仅证明当前工作区或导出快照在技术上满足既定结构、安全与一致性约束，其内置诚实标志（例如 `prototype_only`、`production_approved`）不会因测试通过而自动翻转。
-- **治理签批独立归档**：正式的内核冻结、部署资格确认与生产批准须由授权负责人在外部治理流程独立签发并留存归档（见 [治理归档索引](../plans/README.md)）。
+- **Self-Checks Do Not Replace Approval**: Built-in verifier outputs prove technical structural, security, and consistency invariants over the tested workspace or snapshot; built-in honesty markers (`prototype_only`, `production_approved`) never flip automatically on passing tests.
+- **External Governance Sign-Off Archive**: Formal kernel freeze, deployment qualification, and production approvals are issued and archived independently through formal governance review (see [Governance Archive Index](../plans/README.md)).

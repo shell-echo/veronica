@@ -1,0 +1,142 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1080 660" width="1080" height="660" role="img" aria-label="Veronica System Architecture">
+  <defs>
+    <style>
+      .title { font: 700 18px -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; fill: #0F172A; }
+      .subtitle { font: 400 12px -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; fill: #64748B; }
+      .layer-label { font: 700 13px -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; }
+      .card-title { font: 600 13px -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; }
+      .card-sub { font: 400 11px -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; opacity: 0.9; }
+      .strip-text { font: 600 11px -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; }
+      .arrow-label { font: 500 11px -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; fill: #64748B; }
+    </style>
+    <marker id="arrow" viewBox="0 0 10 10" refX="5" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+      <path d="M 0 1 L 10 5 L 0 9 z" fill="#64748B"/>
+    </marker>
+    <marker id="arrow-h-purple" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="5" markerHeight="5" orient="auto">
+      <path d="M 0 1 L 10 5 L 0 9 z" fill="#7C3AED"/>
+    </marker>
+  </defs>
+
+  <!-- Outer Canvas -->
+  <rect x="0" y="0" width="1080" height="660" rx="16" fill="#FFFFFF" stroke="#E2E8F0" stroke-width="1.5"/>
+
+  <!-- Header -->
+  <text x="28" y="34" class="title">Veronica · System Architecture</text>
+  <text x="1052" y="34" text-anchor="end" class="subtitle">Zero-Dep Core Runtime · Multi-Tenant Governance · Python + Go Dual Witness</text>
+
+  <!-- ==================== LAYER 1: CLIENTS & PROTOCOLS ==================== -->
+  <g>
+    <rect x="28" y="50" width="1024" height="90" rx="12" fill="#F8FAFF" stroke="#818CF8" stroke-width="1.5"/>
+    <text x="48" y="71" class="layer-label" fill="#312E81">1. Clients, Open Protocols &amp; Embedded Workbench</text>
+
+    <rect x="48" y="82" width="234" height="46" rx="8" fill="#EEF2FF" stroke="#4F46E5" stroke-width="1.2"/>
+    <text x="165" y="102" text-anchor="middle" class="card-title" fill="#1E1B4B">Web Workbench (GET /ui)</text>
+    <text x="165" y="119" text-anchor="middle" class="card-sub" fill="#3730A3">Zero-CDN · Strict CSP · Console</text>
+
+    <rect x="298" y="82" width="234" height="46" rx="8" fill="#EEF2FF" stroke="#4F46E5" stroke-width="1.2"/>
+    <text x="415" y="102" text-anchor="middle" class="card-title" fill="#1E1B4B">OpenAI Proxy Subset</text>
+    <text x="415" y="119" text-anchor="middle" class="card-sub" fill="#3730A3">/v1/tenants/{t}/openai/v1/*</text>
+
+    <rect x="548" y="82" width="234" height="46" rx="8" fill="#EEF2FF" stroke="#4F46E5" stroke-width="1.2"/>
+    <text x="665" y="102" text-anchor="middle" class="card-title" fill="#1E1B4B">MCP Tool Host</text>
+    <text x="665" y="119" text-anchor="middle" class="card-sub" fill="#3730A3">HTTP JSON-RPC &amp; stdio</text>
+
+    <rect x="798" y="82" width="234" height="46" rx="8" fill="#EEF2FF" stroke="#4F46E5" stroke-width="1.2"/>
+    <text x="915" y="102" text-anchor="middle" class="card-title" fill="#1E1B4B">HTTP &amp; ASGI Callers</text>
+    <text x="915" y="119" text-anchor="middle" class="card-sub" fill="#3730A3">HMAC-SHA256 · Ed25519 Signed</text>
+  </g>
+
+  <!-- Connector 1 -> 2 -->
+  <line x1="540" y1="140" x2="540" y2="160" stroke="#64748B" stroke-width="2" marker-end="url(#arrow)"/>
+
+  <!-- ==================== LAYER 2: GATEWAY, AUTH & GOVERNANCE ==================== -->
+  <g>
+    <rect x="28" y="164" width="1024" height="90" rx="12" fill="#F0F9FF" stroke="#38BDF8" stroke-width="1.5"/>
+    <text x="48" y="185" class="layer-label" fill="#075985">2. Gateway, Cryptographic Auth &amp; Isolation Boundary</text>
+
+    <rect x="48" y="196" width="234" height="46" rx="8" fill="#E0F2FE" stroke="#0284C7" stroke-width="1.2"/>
+    <text x="165" y="216" text-anchor="middle" class="card-title" fill="#0C4A6E">Request Signature &amp; Nonces</text>
+    <text x="165" y="233" text-anchor="middle" class="card-sub" fill="#0369A1">3-Phase Ed25519 · HMAC · Anti-Replay</text>
+
+    <rect x="298" y="196" width="234" height="46" rx="8" fill="#E0F2FE" stroke="#0284C7" stroke-width="1.2"/>
+    <text x="415" y="216" text-anchor="middle" class="card-title" fill="#0C4A6E">Tenant &amp; Principal Scope</text>
+    <text x="415" y="233" text-anchor="middle" class="card-sub" fill="#0369A1">Cross-Tenant Fail-Closed (401/403)</text>
+
+    <rect x="548" y="196" width="234" height="46" rx="8" fill="#E0F2FE" stroke="#0284C7" stroke-width="1.2"/>
+    <text x="665" y="216" text-anchor="middle" class="card-title" fill="#0C4A6E">RBAC Policy Enforcement</text>
+    <text x="665" y="233" text-anchor="middle" class="card-sub" fill="#0369A1">tenant_admin · agent_operator · auditor</text>
+
+    <rect x="798" y="196" width="234" height="46" rx="8" fill="#E0F2FE" stroke="#0284C7" stroke-width="1.2"/>
+    <text x="915" y="216" text-anchor="middle" class="card-title" fill="#0C4A6E">Probes, OpenAPI &amp; Metrics</text>
+    <text x="915" y="233" text-anchor="middle" class="card-sub" fill="#0369A1">/health · /ready · /openapi.json · /metrics</text>
+  </g>
+
+  <!-- Connector 2 -> 3 -->
+  <line x1="540" y1="254" x2="540" y2="274" stroke="#64748B" stroke-width="2" marker-end="url(#arrow)"/>
+
+  <!-- ==================== LAYER 3: GOVERNED PLATFORM RUNTIME ==================== -->
+  <g>
+    <rect x="28" y="278" width="1024" height="108" rx="12" fill="#FAF5FF" stroke="#A78BFA" stroke-width="1.5"/>
+    <text x="48" y="299" class="layer-label" fill="#5B21B6">3. Governed Platform Runtime (src/veronica/)</text>
+
+    <rect x="48" y="310" width="310" height="46" rx="8" fill="#F3E8FF" stroke="#7C3AED" stroke-width="1.2"/>
+    <text x="203" y="330" text-anchor="middle" class="card-title" fill="#3B0764">WorkOrder Runtime Engine</text>
+    <text x="203" y="347" text-anchor="middle" class="card-sub" fill="#6D28D9">8-Step Convergent Loop · Derive Observations</text>
+
+    <rect x="385" y="310" width="310" height="46" rx="8" fill="#F3E8FF" stroke="#7C3AED" stroke-width="1.2"/>
+    <text x="540" y="330" text-anchor="middle" class="card-title" fill="#3B0764">Governed Agent LLM Runner</text>
+    <text x="540" y="347" text-anchor="middle" class="card-sub" fill="#6D28D9">Budget Hard Breaker · Reconcile · Sessions</text>
+
+    <line x1="695" y1="333" x2="718" y2="333" stroke="#7C3AED" stroke-width="1.6" marker-end="url(#arrow-h-purple)"/>
+
+    <rect x="722" y="310" width="310" height="46" rx="8" fill="#F3E8FF" stroke="#7C3AED" stroke-width="1.2"/>
+    <text x="877" y="330" text-anchor="middle" class="card-title" fill="#3B0764">Governed Module Host</text>
+    <text x="877" y="347" text-anchor="middle" class="card-sub" fill="#6D28D9">SHA-256 Admit · Dep Closure · Killpg Subproc</text>
+
+    <!-- Runtime Invariant Strip -->
+    <rect x="48" y="362" width="984" height="18" rx="6" fill="#EDE9FE" stroke="#8B5CF6" stroke-width="1.1"/>
+    <text x="540" y="375" text-anchor="middle" class="strip-text" fill="#4C1D95">Bounded Per-Tenant LRU Cache · Re-Entrant In-Flight Close Drain · Optional External LLM Fail-Closed Gate</text>
+  </g>
+
+  <!-- Connector 3 -> 4 -->
+  <line x1="540" y1="386" x2="540" y2="406" stroke="#64748B" stroke-width="2" marker-end="url(#arrow)"/>
+
+  <!-- ==================== LAYER 4: PERSISTENCE ADAPTERS ==================== -->
+  <g>
+    <rect x="28" y="410" width="1024" height="90" rx="12" fill="#F0FDF4" stroke="#4ADE80" stroke-width="1.5"/>
+    <text x="48" y="431" class="layer-label" fill="#166534">4. Authoritative &amp; Multi-Replica Persistence Adapters</text>
+
+    <rect x="48" y="442" width="482" height="46" rx="8" fill="#DCFCE7" stroke="#16A34A" stroke-width="1.2"/>
+    <text x="289" y="462" text-anchor="middle" class="card-title" fill="#14532D">Local SQLite WAL Stores (Pure Python Stdlib)</text>
+    <text x="289" y="479" text-anchor="middle" class="card-sub" fill="#15803D">17 WorkOrder DBs + 4 Agent DBs · Online Backup · secure_delete + Proof v1</text>
+
+    <rect x="550" y="442" width="482" height="46" rx="8" fill="#DCFCE7" stroke="#16A34A" stroke-width="1.2"/>
+    <text x="791" y="462" text-anchor="middle" class="card-title" fill="#14532D">Distributed PostgreSQL 16 (Option A3 Multi-Replica)</text>
+    <text x="791" y="479" text-anchor="middle" class="card-sub" fill="#15803D">Agent 5 Tables · Shared CAS Snapshots · pg_advisory_lock · WAL Nonces</text>
+  </g>
+
+  <!-- Connector 4 -> 5 -->
+  <line x1="540" y1="500" x2="540" y2="520" stroke="#94A3B8" stroke-width="1.6" stroke-dasharray="4 3" marker-end="url(#arrow)"/>
+  <text x="552" y="514" class="arrow-label">Unidirectional Contract Consumption &amp; Tamper-Evident Offline Witness</text>
+
+  <!-- ==================== LAYER 5: ARCHITECTURE AUTHORITY & WITNESS ==================== -->
+  <g>
+    <rect x="28" y="524" width="1024" height="114" rx="12" fill="#FFFBEB" stroke="#FBBF24" stroke-width="1.5"/>
+    <text x="48" y="545" class="layer-label" fill="#92400E">5. Architecture Authority Chain &amp; Dual-Language Offline Witness</text>
+
+    <rect x="48" y="556" width="310" height="46" rx="8" fill="#FEF3C7" stroke="#D97706" stroke-width="1.2"/>
+    <text x="203" y="576" text-anchor="middle" class="card-title" fill="#78350F">Blueprint → Contract → App → Mod</text>
+    <text x="203" y="593" text-anchor="middle" class="card-sub" fill="#92400E">spec/blueprint/ · spec/contract/ (Locked)</text>
+
+    <rect x="385" y="556" width="310" height="46" rx="8" fill="#FEF3C7" stroke="#D97706" stroke-width="1.2"/>
+    <text x="540" y="576" text-anchor="middle" class="card-title" fill="#78350F">Go Witness (tools/witness_go/)</text>
+    <text x="540" y="593" text-anchor="middle" class="card-sub" fill="#92400E">13 Offline Commands · 4300-Digit JSON Parity</text>
+
+    <rect x="722" y="556" width="310" height="46" rx="8" fill="#FEF3C7" stroke="#D97706" stroke-width="1.2"/>
+    <text x="877" y="576" text-anchor="middle" class="card-title" fill="#78350F">Signed Archive &amp; Honest Maturity</text>
+    <text x="877" y="593" text-anchor="middle" class="card-sub" fill="#92400E">Ed25519 8-Gate Bundle · production_approved=false</text>
+
+    <rect x="48" y="608" width="984" height="18" rx="6" fill="#FDE68A" stroke="#F59E0B" stroke-width="1.1"/>
+    <text x="540" y="621" text-anchor="middle" class="strip-text" fill="#78350F">Zero Mandatory Third-Party Dependencies in Core Python Runtime &amp; Go Witness (Optional Stack Isolated Behind Adapters)</text>
+  </g>
+</svg>

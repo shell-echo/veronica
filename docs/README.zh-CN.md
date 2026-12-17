@@ -1,0 +1,24 @@
+<p align="right"><a href="README.md">English</a> · <a href="README.zh-CN.md"><strong>简体中文</strong></a></p>
+
+# Veronica 文档索引
+
+本目录提供面向开发者、架构师、审计方与运维人员的长期文档。
+
+| 文档 | 内容说明 | English |
+|---|---|---|
+| [架构设计](ARCHITECTURE.zh-CN.md) | 五层系统架构图、执行与崩溃对账生命周期图、RBAC 权限矩阵与持久化边界 | [Architecture](ARCHITECTURE.md) |
+| [快速入门](QUICKSTART.zh-CN.md) | 本地零依赖工作台（`/ui`）、HTTP/ASGI 启动、接口概览、OpenAI 网关与 MCP `stdio` | [Quickstart](QUICKSTART.md) |
+| [部署与运维指南](DEPLOYMENT.zh-CN.md) | Docker Compose A3、PostgreSQL 16 与 Nonce 持久性、Kubernetes 清单、Ed25519 轮换、备份擦除与探针 | [Deployment](DEPLOYMENT.md) |
+| [离线验证与审计指南](VERIFICATION.zh-CN.md) | 审计快照防篡改校验、Go Witness 13 项子命令、干净检出基线还原与诚实边界 | [Verification](VERIFICATION.md) |
+| [项目术语表](TERMINOLOGY.zh-CN.md) | 核心领域词汇、命名规则与信息四层分离模型 | [Terminology](TERMINOLOGY.md) |
+| [路线图](ROADMAP.zh-CN.md) | 已交付里程碑、下一阶段工程重点与演进原则 | [Roadmap](ROADMAP.md) |
+| [参考标准与技术资料](REFERENCES.zh-CN.md) | 采用与兼容的开放协议标准、底层组件与设计参考 | [References](REFERENCES.md) |
+
+## 其他核心入口
+
+- [项目总览](../README.zh-CN.md)（[English](../README.md)）：项目定位、架构总览与 3 分钟快速体验
+- [当前状态](../STATUS.zh-CN.md)（[English](../STATUS.md)）：各子系统已验证状态与后续规划
+- [受治理模块说明](../modules/README.zh-CN.md)（[English](../modules/README.md)）：内置模块清单、准入校验与隔离规则
+- [Go Witness 工具手册](../tools/witness_go/README.zh-CN.md)（[English](../tools/witness_go/README.md)）：独立零依赖离线校验器编译与命令参考
+- [协作规范](../AGENTS.md)：仓库开发、验证与提交规则
+- [治理归档索引](../plans/README.zh-CN.md)（[English](../plans/README.md)）：正式门禁签批数据包、演练手册与追溯证据索引

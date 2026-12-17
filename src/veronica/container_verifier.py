@@ -255,9 +255,16 @@ def _split_leading_copy_flag(body: str) -> Optional[tuple]:
         flag_toks = shlex.split(raw_flag)
     except ValueError:
         return None
-    if len(flag_toks) != 1 or not flag_toks[0].startswith('--') or flag_toks[0] == '--':
+    if len(flag_toks) != 1 or not flag_toks[0].startswith('--'):
         return None
-    return flag_toks[0], rest
+    flag_tok = flag_toks[0]
+    if '=' in flag_tok:
+        flag_name, flag_val = flag_tok.split('=', 1)
+        if flag_name not in ('--from', '--chown', '--chmod') or not flag_val.strip():
+            return None
+    elif flag_tok != '--link':
+        return None
+    return flag_tok, rest
 
 
 def _parse_dockerfile_copy(line: str) -> Optional[tuple]:
@@ -441,29 +448,6 @@ def _parse_dockerfile_stages(df_text: str) -> list:
     stage_meta = {}
     current = None
     for is_cont, line in logical_lines:
-        if re.match(r'^ONBUILD(?:\s|$)', line, re.IGNORECASE):
-            raise ValueError(f'container-contract-dockerfile-unsupported-onbuild:{line}')
-        if re.match(r'^SHELL(?:\s|$)', line, re.IGNORECASE):
-            raise ValueError(f'container-contract-dockerfile-unsupported-shell:{line}')
-        if re.match(r'^VOLUME(?:\s|$)', line, re.IGNORECASE):
-            raise ValueError(f'container-contract-dockerfile-unsupported-volume:{line}')
-        if re.match(r'^(?:COPY|ADD|RUN)\b.*<<', line, re.IGNORECASE):
-            raise ValueError(f'container-contract-dockerfile-unsupported-heredoc:{line}')
-        if re.match(r'^USER(?:\s|$)', line, re.IGNORECASE):
-            if is_cont:
-                raise ValueError(f'container-contract-dockerfile-multiline-user-forbidden:{line}')
-            user_match = re.match(r'^USER\s+([^\s:]+)(?::([^\s:]+))?$', line, re.IGNORECASE)
-            if not user_match or current is None:
-                raise ValueError(f'container-contract-dockerfile-invalid-user:{line}')
-            current['instructions'].append(line)
-            current['raw_text'] += '\n' + line
-            uid_name = user_match.group(1).strip()
-            gid_name = user_match.group(2).strip() if user_match.group(2) is not None else ''
-            effective = uid_name if not gid_name else f'{uid_name}:{gid_name}'
-            current['effective_user'] = effective
-            if current['name']:
-                stage_meta[current['name']]['effective_user'] = effective
-            continue
         from_match = re.match(
             r'^FROM\s+(?:--platform=\S+\s+)?([^\s]+)(?:\s+AS\s+([^\s]+))?$',
             line,
@@ -496,6 +480,29 @@ def _parse_dockerfile_stages(df_text: str) -> list:
             if re.match(r'^ARG(?:\s|$)', line, re.IGNORECASE):
                 continue
             raise ValueError(f'container-contract-dockerfile-instruction-before-from:{line}')
+        if re.match(r'^ONBUILD(?:\s|$)', line, re.IGNORECASE):
+            raise ValueError(f'container-contract-dockerfile-unsupported-onbuild:{line}')
+        if re.match(r'^SHELL(?:\s|$)', line, re.IGNORECASE):
+            raise ValueError(f'container-contract-dockerfile-unsupported-shell:{line}')
+        if re.match(r'^VOLUME(?:\s|$)', line, re.IGNORECASE):
+            raise ValueError(f'container-contract-dockerfile-unsupported-volume:{line}')
+        if re.match(r'^(?:COPY|ADD|RUN)\b.*<<', line, re.IGNORECASE):
+            raise ValueError(f'container-contract-dockerfile-unsupported-heredoc:{line}')
+        if re.match(r'^USER(?:\s|$)', line, re.IGNORECASE):
+            if is_cont:
+                raise ValueError(f'container-contract-dockerfile-multiline-user-forbidden:{line}')
+            user_match = re.match(r'^USER\s+([^\s:]+)(?::([^\s:]+))?$', line, re.IGNORECASE)
+            if not user_match:
+                raise ValueError(f'container-contract-dockerfile-invalid-user:{line}')
+            current['instructions'].append(line)
+            current['raw_text'] += '\n' + line
+            uid_name = user_match.group(1).strip()
+            gid_name = user_match.group(2).strip() if user_match.group(2) is not None else ''
+            effective = uid_name if not gid_name else f'{uid_name}:{gid_name}'
+            current['effective_user'] = effective
+            if current['name']:
+                stage_meta[current['name']]['effective_user'] = effective
+            continue
         current['instructions'].append(line)
         current['raw_text'] += '\n' + line
         if re.match(r'^HEALTHCHECK\s+NONE\b', line, re.IGNORECASE):

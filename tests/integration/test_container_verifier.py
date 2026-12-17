@@ -883,12 +883,22 @@ class TestContainerVerifier(unittest.TestCase):
             df_p.write_text('# syntax=docker/dockerfile:1\n' + orig_df, encoding='utf-8')
             with self.assertRaisesRegex(ValueError, 'container-contract-dockerfile-unsupported-syntax:'):
                 validate_container_packaging_contracts(root)
-            df_p.write_text('USER vero\\\nnica\n' + orig_df, encoding='utf-8')
+            df_p.write_text(
+                orig_df.replace('FROM app-base AS core\n', 'FROM app-base AS core\nUSER vero\\\nnica\n', 1),
+                encoding='utf-8',
+            )
             with self.assertRaisesRegex(ValueError, 'container-contract-dockerfile-multiline-user-forbidden:'):
                 validate_container_packaging_contracts(root)
+            df_p.write_text(
+                orig_df.replace('FROM app-base AS a3\n', 'FROM app-base AS a3\nUSER vero\\\nnica\n', 1),
+                encoding='utf-8',
+            )
             with self.assertRaisesRegex(ValueError, 'container-contract-dockerfile-multiline-user-forbidden:'):
                 validate_a3_container_contracts(root)
-            df_p.write_text('USER root\n' + orig_df, encoding='utf-8')
+            df_p.write_text(
+                orig_df.replace('FROM app-base AS core\n', 'FROM app-base AS core\nUSER root:bad:extra\n', 1),
+                encoding='utf-8',
+            )
             with self.assertRaisesRegex(ValueError, 'container-contract-dockerfile-invalid-user:'):
                 validate_container_packaging_contracts(root)
             df_p.write_text(orig_df.replace('FROM app-base AS core\n', 'FROM app-base AS core\nONBUILD USER root\n', 1), encoding='utf-8')
@@ -1248,26 +1258,47 @@ class TestContainerVerifier(unittest.TestCase):
             with self.assertRaisesRegex(ValueError, 'container-contract-dockerfile-unsupported-volume'):
                 validate_a3_container_contracts(root)
 
-            # P3-02 pre-FROM COPY/instruction, unclosed-quote COPY flags, and empty JSON/shell COPY operands
-            df_p.write_text('COPY "unfinished dest\n' + orig_df, encoding='utf-8')
-            with self.assertRaisesRegex(ValueError, 'container-contract-dockerfile-instruction-before-from'):
-                validate_container_packaging_contracts(root)
-            with self.assertRaisesRegex(ValueError, 'container-contract-dockerfile-instruction-before-from'):
-                validate_multitenant_container_contracts(root)
-            with self.assertRaisesRegex(ValueError, 'container-contract-dockerfile-instruction-before-from'):
-                validate_a3_container_contracts(root)
+            # P3-02 pre-FROM uniform rejection (only global ARG permitted), invalid COPY flags, and empty operands
+            df_p.write_text('ARG BASE_TAG=1\n' + orig_df, encoding='utf-8')
+            validate_a3_container_contracts(root)
 
-            df_p.write_text(orig_df + '\nCOPY --from="unclosed /a /b\n', encoding='utf-8')
-            with self.assertRaisesRegex(ValueError, 'container-contract-dockerfile-invalid-copy'):
-                validate_a3_container_contracts(root)
+            for pre_from_stmt in (
+                'COPY "unfinished dest',
+                'RUN true',
+                'USER root',
+                'USER vero\\\nnica',
+                'SHELL ["sh"]',
+                'ONBUILD RUN true',
+                'VOLUME /data',
+                'COPY <<EOF /tmp/',
+            ):
+                df_p.write_text(pre_from_stmt + '\n' + orig_df, encoding='utf-8')
+                with self.assertRaisesRegex(ValueError, 'container-contract-dockerfile-instruction-before-from'):
+                    validate_container_packaging_contracts(root)
+                with self.assertRaisesRegex(ValueError, 'container-contract-dockerfile-instruction-before-from'):
+                    validate_multitenant_container_contracts(root)
+                with self.assertRaisesRegex(ValueError, 'container-contract-dockerfile-instruction-before-from'):
+                    validate_a3_container_contracts(root)
 
-            df_p.write_text(orig_df + '\nCOPY ["modules", ""]\n', encoding='utf-8')
-            with self.assertRaisesRegex(ValueError, 'container-contract-dockerfile-invalid-copy'):
-                validate_a3_container_contracts(root)
-
-            df_p.write_text(orig_df + '\nCOPY modules ""\n', encoding='utf-8')
-            with self.assertRaisesRegex(ValueError, 'container-contract-dockerfile-invalid-copy'):
-                validate_a3_container_contracts(root)
+            for bad_copy_line in (
+                'COPY --from="unclosed /a /b',
+                'COPY --=x a b',
+                'COPY --from= a b',
+                'COPY --from="" a b',
+                'COPY --unknown a b',
+                'COPY ["modules", ""]',
+                'COPY modules ""',
+            ):
+                df_p.write_text(
+                    orig_df.replace('FROM app-base AS a2\n', f'FROM app-base AS a2\n{bad_copy_line}\n', 1),
+                    encoding='utf-8',
+                )
+                with self.assertRaisesRegex(ValueError, 'container-contract-dockerfile-invalid-copy'):
+                    validate_container_packaging_contracts(root)
+                with self.assertRaisesRegex(ValueError, 'container-contract-dockerfile-invalid-copy'):
+                    validate_multitenant_container_contracts(root)
+                with self.assertRaisesRegex(ValueError, 'container-contract-dockerfile-invalid-copy'):
+                    validate_a3_container_contracts(root)
             df_p.write_text(orig_df, encoding='utf-8')
 
     def test_teardown_isolation_and_nonroot_image_uid_check(self) -> None:

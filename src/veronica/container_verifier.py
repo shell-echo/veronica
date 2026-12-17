@@ -24,6 +24,7 @@ import os
 from pathlib import Path
 import re
 import secrets
+import shlex
 import socket
 import subprocess
 import sys
@@ -214,6 +215,56 @@ def _normalize_dockerfile_instruction(line: str) -> str:
     return parts[0].upper() + (' ' + parts[1] if len(parts) > 1 else '')
 
 
+def _parse_dockerfile_copy(line: str) -> Optional[tuple]:
+    """Parse a COPY instruction into `(flags, sources, dest)`."""
+    body = line[4:].strip()
+    if not body:
+        return None
+    flags = []
+    while body.startswith('--'):
+        parts = body.split(None, 1)
+        flags.append(parts[0])
+        body = parts[1].strip() if len(parts) > 1 else ''
+    if not body:
+        return None
+    if body.startswith('['):
+        try:
+            items = json.loads(body)
+        except Exception:
+            return None
+        if not isinstance(items, list) or len(items) < 2 or not all(isinstance(x, str) for x in items):
+            return None
+        return flags, items[:-1], items[-1]
+    try:
+        items = shlex.split(body)
+    except ValueError:
+        items = body.split()
+    if len(items) < 2:
+        return None
+    return flags, items[:-1], items[-1]
+
+
+def _parse_dockerfile_env(line: str, env_vars: dict) -> None:
+    """Update stage environment mapping from an ENV instruction."""
+    body = line[3:].strip()
+    if not body:
+        return
+    try:
+        tokens = shlex.split(body)
+    except ValueError:
+        tokens = body.split()
+    if any('=' in tok for tok in tokens):
+        for tok in tokens:
+            if '=' in tok:
+                k, v = tok.split('=', 1)
+                if k:
+                    env_vars[k] = v
+    else:
+        parts = body.split(None, 1)
+        if len(parts) == 2:
+            env_vars[parts[0]] = parts[1]
+
+
 def _parse_dockerfile_stages(df_text: str) -> list:
     """Parse multi-stage Dockerfile instructions case-insensitively into per-stage metadata."""
     if df_text.startswith('\ufeff'):
@@ -258,7 +309,7 @@ def _parse_dockerfile_stages(df_text: str) -> list:
         raise ValueError('container-contract-dockerfile-dangling-continuation')
 
     stages = []
-    stage_users = {}
+    stage_meta = {}
     current = None
     for is_cont, line in logical_lines:
         if re.match(r'^ONBUILD(?:\s|$)', line, re.IGNORECASE):
@@ -278,7 +329,7 @@ def _parse_dockerfile_stages(df_text: str) -> list:
             effective = uid_name if not gid_name else f'{uid_name}:{gid_name}'
             current['effective_user'] = effective
             if current['name']:
-                stage_users[current['name']] = effective
+                stage_meta[current['name']]['effective_user'] = effective
             continue
         from_match = re.match(
             r'^FROM\s+(?:--platform=\S+\s+)?([^\s]+)(?:\s+AS\s+([^\s]+))?$',
@@ -288,18 +339,23 @@ def _parse_dockerfile_stages(df_text: str) -> list:
         if from_match:
             base_img = from_match.group(1).strip()
             stage_name = (from_match.group(2) or '').strip().lower()
-            inherited_user = stage_users.get(base_img.lower(), '')
+            parent = stage_meta.get(base_img.lower(), {})
             current = {
                 'name': stage_name,
-                'base': base_img.lower() if base_img.lower() in stage_users else base_img,
+                'base': base_img.lower() if base_img.lower() in stage_meta else base_img,
                 'instructions': [line],
                 'raw_text': line,
-                'effective_user': inherited_user,
+                'effective_user': parent.get('effective_user', ''),
+                'effective_entrypoint': parent.get('effective_entrypoint', ''),
+                'effective_cmd': parent.get('effective_cmd', ''),
+                'env_vars': dict(parent.get('env_vars', {})),
+                'copy_ops': [],
+                'run_cmds': [],
                 'has_healthcheck': False,
             }
             stages.append(current)
             if stage_name:
-                stage_users[stage_name] = inherited_user
+                stage_meta[stage_name] = current
             continue
         if current is None:
             continue
@@ -309,7 +365,56 @@ def _parse_dockerfile_stages(df_text: str) -> list:
             current['has_healthcheck'] = False
         elif re.match(r'^HEALTHCHECK\b', line, re.IGNORECASE):
             current['has_healthcheck'] = True
+        elif re.match(r'^ENTRYPOINT\s+', line, re.IGNORECASE):
+            current['effective_entrypoint'] = line
+        elif re.match(r'^CMD\s+', line, re.IGNORECASE):
+            current['effective_cmd'] = line
+        elif re.match(r'^ENV\s+', line, re.IGNORECASE):
+            _parse_dockerfile_env(line, current['env_vars'])
+        elif re.match(r'^COPY\s+', line, re.IGNORECASE):
+            parsed_copy = _parse_dockerfile_copy(line)
+            if parsed_copy is not None:
+                current['copy_ops'].append(parsed_copy)
+        elif re.match(r'^RUN\s+', line, re.IGNORECASE):
+            current['run_cmds'].append(line[3:].strip())
     return stages
+
+
+def _validate_app_base_and_uid(
+    app_base: Optional[dict],
+    *,
+    extra_stages: tuple = (),
+    err_prefix: str,
+) -> None:
+    """Validate `app-base` Python base image, parsed module copy/env, and strict non-zero UID creation."""
+    if app_base is None or app_base['base'] != 'python:3.13-slim':
+        raise ValueError(f'{err_prefix}-dockerfile-missing:FROM python:3.13-slim')
+    if not any(
+        _flags == [] and _srcs == ['modules'] and _dest == '/app/modules'
+        for _flags, _srcs, _dest in app_base['copy_ops']
+    ):
+        raise ValueError(f'{err_prefix}-dockerfile-missing:COPY modules /app/modules')
+    if app_base['env_vars'].get('PYTHONDONTWRITEBYTECODE') != '1':
+        raise ValueError(f'{err_prefix}-dockerfile-missing:PYTHONDONTWRITEBYTECODE=1')
+    has_uid_create = any(
+        re.search(r'\buseradd\b[^&\n;]*--uid\s+10001\b[^&\n;]*\bveronica\b', cmd)
+        for cmd in app_base['run_cmds']
+    )
+    if not has_uid_create:
+        raise ValueError(f'{err_prefix}-dockerfile-nonroot-uid-10001-required')
+    if not any('chown -R veronica:veronica /var/lib/veronica' in cmd for cmd in app_base['run_cmds']):
+        raise ValueError(f'{err_prefix}-dockerfile-missing:chown -R veronica:veronica /var/lib/veronica')
+    if app_base['effective_user'] != 'veronica':
+        raise ValueError(f"{err_prefix}-dockerfile-nonroot-required:app-base:{app_base['effective_user']}")
+    uid_tamper_re = re.compile(
+        r'(?:--non-unique|\s-o\b|--uid\s+0\b|\s-u\s+0\b|\busermod\b|\badduser\b|/etc/passwd|/etc/group)'
+    )
+    for stage in (app_base, *extra_stages):
+        if stage is None:
+            continue
+        for cmd in stage.get('run_cmds', ()):
+            if uid_tamper_re.search(cmd):
+                raise ValueError(f'{err_prefix}-dockerfile-nonroot-uid-tampered')
 
 
 def _strip_yaml_comment(line: str) -> str:
@@ -692,23 +797,12 @@ def validate_container_packaging_contracts(repo_root: Path) -> dict:
         raise ValueError('container-contract-dockerfile-missing:FROM ... AS app-base')
     if core_stage is None or core_stage['base'] != 'app-base':
         raise ValueError('container-contract-dockerfile-missing:FROM app-base AS core')
-    if app_base['base'] != 'python:3.13-slim':
-        raise ValueError('container-contract-dockerfile-missing:FROM python:3.13-slim')
-    for req in (
-        'COPY modules /app/modules',
-        'USER veronica',
-        'chown -R veronica:veronica /var/lib/veronica',
-        'PYTHONDONTWRITEBYTECODE=1',
-    ):
-        if req not in app_base['raw_text']:
-            raise ValueError(f'container-contract-dockerfile-missing:{req}')
-    if app_base['effective_user'] != 'veronica':
-        raise ValueError(f"container-contract-dockerfile-nonroot-required:app-base:{app_base['effective_user']}")
+    _validate_app_base_and_uid(app_base, extra_stages=(core_stage,), err_prefix='container-contract')
     if core_stage['effective_user'] != 'veronica':
         raise ValueError(f"container-contract-dockerfile-nonroot-required:core:{core_stage['effective_user']}")
     if not core_stage['has_healthcheck']:
         raise ValueError('container-contract-dockerfile-missing:HEALTHCHECK')
-    if 'veronica.cli' not in core_stage['raw_text']:
+    if core_stage['effective_entrypoint'] != 'ENTRYPOINT ["python", "-B", "-m", "veronica.cli"]':
         raise ValueError('container-contract-dockerfile-missing:veronica.cli')
 
     # Per-service five-process compose invariants (nested YAML mapping/list aware)
@@ -762,9 +856,16 @@ def validate_container_packaging_contracts(repo_root: Path) -> dict:
         )
         if 'VERONICA_INTERSERVICE_SECRET' not in _compose_env_keys(svc_cfg):
             raise ValueError('container-contract-compose-missing-secret-env')
+        if svc != 'gateway':
+            svc_vols = svc_cfg.get('volumes')
+            if not isinstance(svc_vols, list) or svc_vols != [f'{svc}_data:/var/lib/veronica']:
+                raise ValueError(f'container-contract-compose-invalid-volume-binding:{svc}')
     for vol in EXPECTED_VOLUMES:
         if vol not in top_volumes:
             raise ValueError(f'container-contract-compose-missing-volume:{vol}')
+    extra_top_vols = sorted(set(top_volumes.keys()) - set(EXPECTED_VOLUMES))
+    if extra_top_vols:
+        raise ValueError(f'container-contract-compose-unexpected-volume:{extra_top_vols[0]}')
 
     # .dockerignore invariants
     ignore_lines = {line.strip() for line in dockerignore.splitlines() if line.strip() and not line.strip().startswith('#')}
@@ -1063,10 +1164,16 @@ def validate_multitenant_container_contracts(repo_root: Path) -> dict:
     for req_env in ('VERONICA_INTERSERVICE_SECRET', 'VERONICA_INTERSERVICE_PREVIOUS_SECRET'):
         if req_env not in mt_env_keys:
             raise ValueError(f'multitenant-container-contract-compose-missing:{req_env}')
+    mt_vols = mt_cfg.get('volumes')
     if not _compose_list_contains(mt_cfg, 'volumes', 'multitenant_data:/var/lib/veronica'):
         raise ValueError('multitenant-container-contract-compose-missing:multitenant_data:/var/lib/veronica')
+    if not isinstance(mt_vols, list) or mt_vols != ['multitenant_data:/var/lib/veronica']:
+        raise ValueError('multitenant-container-contract-compose-invalid-volume-binding')
     if 'multitenant_data' not in mt_volumes:
         raise ValueError('multitenant-container-contract-compose-missing:  multitenant_data:')
+    extra_mt_vols = sorted(set(mt_volumes.keys()) - {'multitenant_data'})
+    if extra_mt_vols:
+        raise ValueError(f'multitenant-container-contract-compose-unexpected-volume:{extra_mt_vols[0]}')
 
     contract_digests = {
         'dockerfile_sha256': base['contract_digests']['dockerfile_sha256'],
@@ -1466,29 +1573,35 @@ def validate_a3_container_contracts(repo_root: Path) -> dict:
     app_base = stage_map.get('app-base')
     a3_stage = stage_map.get('a3')
 
-    if app_base is None or app_base['effective_user'] != 'veronica':
-        raise ValueError('a3-container-contract-dockerfile-missing:USER veronica')
+    if builder_base is None or builder_base['base'] != 'python:3.13-slim':
+        raise ValueError('a3-container-contract-dockerfile-missing:FROM python:3.13-slim AS builder-base')
+    if a3_stage is None or a3_stage['base'] != 'app-base':
+        raise ValueError('a3-container-contract-dockerfile-missing:FROM app-base AS a3')
+    _validate_app_base_and_uid(app_base, extra_stages=(a3_stage,), err_prefix='a3-container-contract')
     if builder_a3 is None or 'requirements.a3.lock.json' not in builder_a3['raw_text']:
         raise ValueError('a3-container-contract-dockerfile-missing:requirements.a3.lock.json')
     installer_present = (
         ('install_a2_container_wheels.py' in builder_a3['raw_text'])
-        or (builder_base is not None and builder_a3['base'] == 'builder-base' and 'install_a2_container_wheels.py' in builder_base['raw_text'])
+        or (builder_a3['base'] == 'builder-base' and 'install_a2_container_wheels.py' in builder_base['raw_text'])
     )
     if not installer_present:
         raise ValueError('a3-container-contract-dockerfile-missing:install_a2_container_wheels.py')
-    if a3_stage is None or a3_stage['base'] != 'app-base':
-        raise ValueError('a3-container-contract-dockerfile-missing:FROM app-base AS a3')
     if a3_stage['effective_user'] != 'veronica':
         raise ValueError(f"a3-container-contract-dockerfile-nonroot-required:{a3_stage['effective_user']}")
     if not a3_stage['has_healthcheck']:
         raise ValueError('a3-container-contract-dockerfile-missing:HEALTHCHECK')
-    for token in (
-        'COPY --from=builder-a3',
-        'requirements.a3.lock.json',
-        'ENTRYPOINT ["/opt/veronica-a3-venv/bin/python"',
+    if not any(
+        '--from=builder-a3' in flags and dest == '/opt/veronica-a3-venv'
+        for flags, _srcs, dest in a3_stage['copy_ops']
     ):
-        if token not in a3_stage['raw_text']:
-            raise ValueError(f'a3-container-contract-dockerfile-missing:{token}')
+        raise ValueError('a3-container-contract-dockerfile-missing:COPY --from=builder-a3')
+    if not any(
+        srcs == ['tools/runtime/requirements.a3.lock.json'] and dest == '/app/tools/runtime/requirements.a3.lock.json'
+        for _flags, srcs, dest in a3_stage['copy_ops']
+    ):
+        raise ValueError('a3-container-contract-dockerfile-missing:requirements.a3.lock.json')
+    if a3_stage['effective_entrypoint'] != 'ENTRYPOINT ["/opt/veronica-a3-venv/bin/python", "-B", "-m", "veronica.cli"]':
+        raise ValueError('a3-container-contract-dockerfile-missing:ENTRYPOINT ["/opt/veronica-a3-venv/bin/python"')
     if not stages or stages[-1]['name'] != 'a3':
         raise ValueError('a3-container-contract-dockerfile-default-target-must-be-a3')
 
@@ -1564,12 +1677,19 @@ def validate_a3_container_contracts(repo_root: Path) -> dict:
     )
     if dsn_re.match(dsn_val) is None:
         raise ValueError('a3-container-contract-compose-missing:VERONICA_POSTGRES_PASSWORD:?')
+    a3_top_vols = a3_doc.get('volumes') if isinstance(a3_doc.get('volumes'), dict) else {}
+    if pg_cfg.get('volumes') != ['veronica_a3_pgdata:/var/lib/postgresql/data']:
+        raise ValueError('a3-container-contract-compose-invalid-postgres-volume-binding')
+    if set(a3_top_vols.keys()) != {'veronica_a3_data', 'veronica_a3_pgdata'}:
+        raise ValueError('a3-container-contract-compose-invalid-top-volumes')
     a3_vols = app_cfg.get('volumes') if isinstance(app_cfg.get('volumes'), list) else []
     pubkeys_vol_re = re.compile(
         r'^\$\{VERONICA_ED25519_PUBKEYS_FILE:\?[^}]+\}:/etc/veronica/ed25519_pubkeys\.json:ro$'
     )
     if not any(isinstance(v, str) and pubkeys_vol_re.match(v) for v in a3_vols):
         raise ValueError('a3-container-contract-compose-missing:VERONICA_ED25519_PUBKEYS_FILE:?')
+    if len(a3_vols) != 2 or 'veronica_a3_data:/var/lib/veronica' not in a3_vols:
+        raise ValueError('a3-container-contract-compose-invalid-volume-binding')
     dep = app_cfg.get('depends_on')
     pg_dep = dep.get('veronica-postgres') if isinstance(dep, dict) else None
     if not isinstance(pg_dep, dict) or pg_dep.get('condition') != 'service_healthy':

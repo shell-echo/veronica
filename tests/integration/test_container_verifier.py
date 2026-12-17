@@ -990,6 +990,38 @@ class TestContainerVerifier(unittest.TestCase):
                 validate_a3_container_contracts(root)
             a3_p.write_text(orig_a3, encoding='utf-8')
 
+            # P2-01 UID 0 / usermod tampering, P2-02 per-role volume ownership, P3-01 COPY/ENTRYPOINT, and P3-02 A3 base image regressions
+            df_p.write_text(orig_df.replace('--uid 10001', '--non-unique --uid 0', 1), encoding='utf-8')
+            with self.assertRaisesRegex(ValueError, 'container-contract-dockerfile-nonroot-uid-10001-required'):
+                validate_container_packaging_contracts(root)
+            with self.assertRaisesRegex(ValueError, 'a3-container-contract-dockerfile-nonroot-uid-10001-required'):
+                validate_a3_container_contracts(root)
+
+            df_p.write_text(orig_df + '\nRUN usermod -u 0 veronica\n', encoding='utf-8')
+            with self.assertRaisesRegex(ValueError, 'a3-container-contract-dockerfile-nonroot-uid-tampered'):
+                validate_a3_container_contracts(root)
+
+            df_p.write_text(orig_df.replace('COPY modules /app/modules\n', 'COPY modules /app/modules-old\n', 1), encoding='utf-8')
+            with self.assertRaisesRegex(ValueError, 'container-contract-dockerfile-missing:COPY modules /app/modules'):
+                validate_container_packaging_contracts(root)
+            with self.assertRaisesRegex(ValueError, 'a3-container-contract-dockerfile-missing:COPY modules /app/modules'):
+                validate_a3_container_contracts(root)
+
+            df_p.write_text(orig_df + '\nENTRYPOINT ["python", "--version"]\n', encoding='utf-8')
+            with self.assertRaisesRegex(ValueError, 'a3-container-contract-dockerfile-missing:ENTRYPOINT'):
+                validate_a3_container_contracts(root)
+
+            df_p.write_text(orig_df.replace('FROM python:3.13-slim AS app-base', 'FROM python:3.12-slim AS app-base', 1), encoding='utf-8')
+            with self.assertRaisesRegex(ValueError, 'a3-container-contract-dockerfile-missing:FROM python:3.13-slim'):
+                validate_a3_container_contracts(root)
+            df_p.write_text(orig_df, encoding='utf-8')
+
+            # Five-process per-role volume ownership: swapping bp01 -> bp02_data fails closed
+            fp_p.write_text(orig_fp.replace('      - bp01_data:/var/lib/veronica\n', '      - bp02_data:/var/lib/veronica\n', 1), encoding='utf-8')
+            with self.assertRaisesRegex(ValueError, 'container-contract-compose-invalid-volume-binding:bp01'):
+                validate_container_packaging_contracts(root)
+            fp_p.write_text(orig_fp, encoding='utf-8')
+
     def test_teardown_isolation_and_nonroot_image_uid_check(self) -> None:
         from veronica.container_verifier import _assert_a3_image_nonroot, _teardown_a3_resources
 

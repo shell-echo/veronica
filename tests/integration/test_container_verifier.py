@@ -1138,6 +1138,99 @@ class TestContainerVerifier(unittest.TestCase):
                 validate_a3_container_contracts(root)
             a3_p.write_text(orig_a3, encoding='utf-8')
 
+            # P2-01 SHELL instruction forbidden in app-base, builder-base (inherited), and builder-a3
+            df_p.write_text(
+                orig_df.replace(
+                    'FROM python:3.13-slim AS app-base\n',
+                    'FROM python:3.13-slim AS app-base\nSHELL ["/bin/sh", "-c"]\n',
+                    1,
+                ),
+                encoding='utf-8',
+            )
+            with self.assertRaisesRegex(ValueError, 'container-contract-dockerfile-unsupported-shell'):
+                validate_container_packaging_contracts(root)
+            with self.assertRaisesRegex(ValueError, 'container-contract-dockerfile-unsupported-shell'):
+                validate_a3_container_contracts(root)
+
+            df_p.write_text(
+                orig_df.replace(
+                    'FROM python:3.13-slim AS builder-base\n',
+                    'FROM python:3.13-slim AS builder-base\nSHELL ["/bin/echo"]\n',
+                    1,
+                ),
+                encoding='utf-8',
+            )
+            with self.assertRaisesRegex(ValueError, 'container-contract-dockerfile-unsupported-shell'):
+                validate_a3_container_contracts(root)
+
+            df_p.write_text(
+                orig_df.replace(
+                    'FROM builder-base AS builder-a3\n',
+                    'FROM builder-base AS builder-a3\nSHELL ["/bin/echo"]\n',
+                    1,
+                ),
+                encoding='utf-8',
+            )
+            with self.assertRaisesRegex(ValueError, 'container-contract-dockerfile-unsupported-shell'):
+                validate_a3_container_contracts(root)
+
+            # P3-01 trailing/dangling && rejected in RUN allowlists
+            df_p.write_text(
+                orig_df.replace(
+                    '    && chown -R veronica:veronica /var/lib/veronica\n',
+                    '    && chown -R veronica:veronica /var/lib/veronica &&\n',
+                    1,
+                ),
+                encoding='utf-8',
+            )
+            with self.assertRaisesRegex(ValueError, 'container-contract-dockerfile-nonroot-uid-10001-required'):
+                validate_container_packaging_contracts(root)
+            with self.assertRaisesRegex(ValueError, 'a3-container-contract-dockerfile-nonroot-uid-10001-required'):
+                validate_a3_container_contracts(root)
+
+            df_p.write_text(
+                orig_df.replace(
+                    '    --venv-dir /opt/veronica-a3-venv\n',
+                    '    --venv-dir /opt/veronica-a3-venv && \n',
+                    1,
+                ),
+                encoding='utf-8',
+            )
+            with self.assertRaisesRegex(ValueError, 'a3-container-contract-dockerfile-missing:install_a2_container_wheels.py'):
+                validate_a3_container_contracts(root)
+
+            # P3-02 unparseable COPY rejected and file-vs-directory trailing slash preserved
+            df_p.write_text(orig_df + '\nCOPY invalid\n', encoding='utf-8')
+            with self.assertRaisesRegex(ValueError, 'container-contract-dockerfile-invalid-copy'):
+                validate_a3_container_contracts(root)
+
+            df_p.write_text(orig_df + '\nCOPY "unclosed /app\n', encoding='utf-8')
+            with self.assertRaisesRegex(ValueError, 'container-contract-dockerfile-invalid-copy'):
+                validate_a3_container_contracts(root)
+
+            df_p.write_text(
+                orig_df.replace(
+                    'COPY tools/runtime/requirements.a3.lock.json /build/tools/runtime/requirements.a3.lock.json',
+                    'COPY tools/runtime/requirements.a3.lock.json /build/tools/runtime/requirements.a3.lock.json/',
+                    1,
+                ),
+                encoding='utf-8',
+            )
+            with self.assertRaisesRegex(ValueError, 'a3-container-contract-dockerfile-missing:requirements.a3.lock.json'):
+                validate_a3_container_contracts(root)
+
+            df_p.write_text(
+                orig_df.replace(
+                    'COPY tools/runtime/requirements.a3.lock.json /app/tools/runtime/requirements.a3.lock.json',
+                    'COPY tools/runtime/requirements.a3.lock.json /app/tools/runtime/requirements.a3.lock.json/',
+                    1,
+                ),
+                encoding='utf-8',
+            )
+            with self.assertRaisesRegex(ValueError, 'a3-container-contract-dockerfile-missing:requirements.a3.lock.json'):
+                validate_a3_container_contracts(root)
+            df_p.write_text(orig_df, encoding='utf-8')
+
     def test_teardown_isolation_and_nonroot_image_uid_check(self) -> None:
         from veronica.container_verifier import _assert_a3_image_nonroot, _teardown_a3_resources
 

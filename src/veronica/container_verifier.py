@@ -239,10 +239,20 @@ def _parse_dockerfile_copy(line: str) -> Optional[tuple]:
     try:
         items = shlex.split(body)
     except ValueError:
-        items = body.split()
+        return None
     if len(items) < 2:
         return None
     return flags, items[:-1], items[-1]
+
+
+def _normalize_dockerfile_copy_dest(workdir: str, raw_dest: str) -> str:
+    """Normalize a COPY destination against WORKDIR while preserving directory trailing-slash semantics."""
+    is_dir_dest = raw_dest in ('.', '..') or raw_dest.endswith(('/', '/.', '/..'))
+    joined = raw_dest if raw_dest.startswith('/') else posixpath.join(workdir or '/', raw_dest)
+    norm = posixpath.normpath(joined)
+    if is_dir_dest and norm != '/':
+        return norm + '/'
+    return norm
 
 
 def _parse_dockerfile_env(line: str, env_vars: dict) -> None:
@@ -320,10 +330,9 @@ def _split_unconditional_and_subcommands(cmd: str) -> Optional[list]:
             return None
         buf.append(ch)
         idx += 1
-    if in_single or in_double:
+    if in_single or in_double or escaped:
         return None
-    if buf:
-        segments.append(''.join(buf))
+    segments.append(''.join(buf))
     parsed = []
     for seg in segments:
         seg_s = seg.strip()
@@ -388,6 +397,8 @@ def _parse_dockerfile_stages(df_text: str) -> list:
     for is_cont, line in logical_lines:
         if re.match(r'^ONBUILD(?:\s|$)', line, re.IGNORECASE):
             raise ValueError(f'container-contract-dockerfile-unsupported-onbuild:{line}')
+        if re.match(r'^SHELL(?:\s|$)', line, re.IGNORECASE):
+            raise ValueError(f'container-contract-dockerfile-unsupported-shell:{line}')
         if re.match(r'^(?:COPY|ADD|RUN)\b.*<<', line, re.IGNORECASE):
             raise ValueError(f'container-contract-dockerfile-unsupported-heredoc:{line}')
         if re.match(r'^USER(?:\s|$)', line, re.IGNORECASE):
@@ -453,17 +464,16 @@ def _parse_dockerfile_stages(df_text: str) -> list:
                 current['workdir'] = posixpath.normpath(wd_arg)
             else:
                 current['workdir'] = posixpath.normpath(posixpath.join(current.get('workdir', '/'), wd_arg))
-        elif re.match(r'^COPY\s+', line, re.IGNORECASE):
+        elif re.match(r'^COPY(?:\s|$)', line, re.IGNORECASE):
             parsed_copy = _parse_dockerfile_copy(line)
-            if parsed_copy is not None:
-                flags, srcs, raw_dest = parsed_copy
-                resolved_dest = posixpath.normpath(
-                    raw_dest if raw_dest.startswith('/') else posixpath.join(current.get('workdir', '/'), raw_dest)
-                )
-                current['copy_ops'].append((flags, srcs, resolved_dest))
-        elif re.match(r'^ADD\s+', line, re.IGNORECASE):
+            if parsed_copy is None:
+                raise ValueError(f'container-contract-dockerfile-invalid-copy:{line}')
+            flags, srcs, raw_dest = parsed_copy
+            resolved_dest = _normalize_dockerfile_copy_dest(current.get('workdir', '/'), raw_dest)
+            current['copy_ops'].append((flags, srcs, resolved_dest))
+        elif re.match(r'^ADD(?:\s|$)', line, re.IGNORECASE):
             current['add_ops'].append(line)
-        elif re.match(r'^RUN\s+', line, re.IGNORECASE):
+        elif re.match(r'^RUN(?:\s|$)', line, re.IGNORECASE):
             current['run_cmds'].append(line[3:].strip())
     return stages
 

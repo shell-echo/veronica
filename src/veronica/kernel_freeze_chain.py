@@ -169,7 +169,12 @@ def _parse_utc_iso8601(ts: Any, label: str) -> datetime:
         dt = datetime.strptime(ts, '%Y-%m-%dT%H:%M:%SZ').replace(tzinfo=timezone.utc)
     except ValueError as exc:
         raise ValueError(f'{label}-invalid-calendar-time') from exc
-    _require(dt.strftime('%Y-%m-%dT%H:%M:%SZ') == ts, f'{label}-format')
+    # Format with explicit 04d year padding instead of strftime('%Y'), which
+    # omits leading zeros for years < 1000 on GNU glibc.
+    _require(
+        f'{dt.year:04d}-{dt.month:02d}-{dt.day:02d}T{dt.hour:02d}:{dt.minute:02d}:{dt.second:02d}Z' == ts,
+        f'{label}-format',
+    )
     return dt
 
 

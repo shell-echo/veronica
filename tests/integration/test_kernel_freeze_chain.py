@@ -18,6 +18,7 @@ from veronica.kernel_freeze_chain import (
     KERNEL_FREEZE_CHAIN_FORMAT,
     KERNEL_FREEZE_GATE_NAME,
     KERNEL_FREEZE_PREDECESSOR_GATES,
+    _parse_utc_iso8601,
     build_gate_result,
     build_kernel_baseline_revision,
     evaluate_kernel_freeze_chain,
@@ -638,6 +639,14 @@ class TestKernelFreezeChainVerifier(unittest.TestCase):
         self.assertTrue(r_kf_mm['all_eight_predecessors_passed'])
         self.assertFalse(r_kf_mm['eligible_for_freeze_decision'])
         self.assertEqual(r_kf_mm['gate_evaluations'][-1]['reason'], 'inconsistent-extension-target-closure')
+
+    def test_parse_utc_iso8601_zero_padded_years_cross_platform(self) -> None:
+        dt_0001 = _parse_utc_iso8601('0001-01-01T00:00:00Z', 'as-of-utc')
+        self.assertEqual(dt_0001.year, 1)
+        dt_0099 = _parse_utc_iso8601('0099-12-31T23:59:59Z', 'as-of-utc')
+        self.assertEqual(dt_0099.year, 99)
+        with self.assertRaisesRegex(ValueError, 'as-of-utc-format'):
+            _parse_utc_iso8601('1-01-01T00:00:00Z', 'as-of-utc')
 
 
 if __name__ == '__main__':

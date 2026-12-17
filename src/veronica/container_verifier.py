@@ -22,7 +22,6 @@ import hashlib
 import json
 import os
 from pathlib import Path
-import posixpath
 import re
 import secrets
 import socket
@@ -217,11 +216,14 @@ def _normalize_dockerfile_instruction(line: str) -> str:
 
 def _parse_dockerfile_stages(df_text: str) -> list:
     """Parse multi-stage Dockerfile instructions case-insensitively into per-stage metadata."""
+    normalized_text = df_text.replace('\r\n', '\n')
+    if '\r' in normalized_text:
+        raise ValueError('container-contract-dockerfile-unsupported-cr')
     logical_lines = []
     buf = ''
     in_cont = False
     seen_instruction = False
-    for raw_line in df_text.splitlines():
+    for raw_line in normalized_text.split('\n'):
         stripped = raw_line.strip()
         if not in_cont and not seen_instruction:
             esc_match = re.match(r'^#\s*escape\s*=\s*(.+)$', stripped, re.IGNORECASE)
@@ -230,13 +232,18 @@ def _parse_dockerfile_stages(df_text: str) -> list:
                 if esc_val != '\\':
                     raise ValueError(f'container-contract-dockerfile-unsupported-escape:{esc_val}')
                 continue
+            syn_match = re.match(r'^#\s*syntax\s*=\s*(.+)$', stripped, re.IGNORECASE)
+            if syn_match:
+                raise ValueError(f'container-contract-dockerfile-unsupported-syntax:{syn_match.group(1).strip()}')
         if not stripped or stripped.startswith('#'):
             continue
         seen_instruction = True
         piece = raw_line.lstrip() if (not in_cont or (buf and buf[-1].isspace())) else raw_line
         candidate = piece.rstrip()
         slash_count = len(candidate) - len(candidate.rstrip('\\'))
-        if slash_count % 2 == 1:
+        if slash_count > 1:
+            raise ValueError(f'container-contract-dockerfile-ambiguous-backslash:{raw_line.strip()}')
+        if slash_count == 1:
             buf += candidate[:-1]
             in_cont = True
             continue
@@ -252,6 +259,10 @@ def _parse_dockerfile_stages(df_text: str) -> list:
     stage_users = {}
     current = None
     for line in logical_lines:
+        if re.match(r'^ONBUILD(?:\s|$)', line, re.IGNORECASE):
+            raise ValueError(f'container-contract-dockerfile-unsupported-onbuild:{line}')
+        if re.match(r'^(?:COPY|ADD|RUN)\b.*<<', line, re.IGNORECASE):
+            raise ValueError(f'container-contract-dockerfile-unsupported-heredoc:{line}')
         from_match = re.match(
             r'^FROM\s+(?:--platform=\S+\s+)?([^\s]+)(?:\s+AS\s+([^\s]+))?$',
             line,
@@ -557,10 +568,7 @@ def _check_compose_build_cfg(
     ctx = build_cfg.get('context')
     if (
         not isinstance(ctx, str)
-        or not ctx
-        or ctx.startswith('/')
-        or any(ch in ctx for ch in '${}:\\ \t\r\n')
-        or posixpath.normpath(ctx) != expected_context
+        or ctx != expected_context
         or (compose_dir / ctx).resolve() != repo_root
     ):
         raise ValueError(context_err)
@@ -625,7 +633,7 @@ def validate_container_packaging_contracts(repo_root: Path) -> dict:
     if not dockerignore_path.is_file():
         raise ValueError('container-contract-missing-dockerignore')
 
-    dockerfile = dockerfile_path.read_text(encoding='utf-8')
+    dockerfile = dockerfile_path.read_bytes().decode('utf-8')
     compose = compose_path.read_text(encoding='utf-8')
     dockerignore = dockerignore_path.read_text(encoding='utf-8')
 
@@ -1398,7 +1406,7 @@ def validate_a3_container_contracts(repo_root: Path) -> dict:
     if lock_summary.get('stack_option') != 'A3' or lock_summary.get('total_package_count') != 14:
         raise ValueError('a3-container-contract-invalid-lock')
 
-    df_text = dockerfile_path.read_text(encoding='utf-8')
+    df_text = dockerfile_path.read_bytes().decode('utf-8')
     if 'pip install' in df_text:
         raise ValueError('a3-container-contract-dockerfile-forbidden-pip-install')
     if 'chown -R veronica:veronica /app' in df_text:

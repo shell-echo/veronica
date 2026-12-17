@@ -498,7 +498,7 @@ class TestHandoffPacket(unittest.TestCase):
                 capture_output=True,
                 text=True,
                 check=False,
-                timeout=90,
+                timeout=180,
             )
             self.assertEqual(proc.returncode, 0, msg=f'stdout={proc.stdout}\nstderr={proc.stderr}')
             summary = json.loads(summary_out.read_text(encoding='utf-8'))

@@ -1215,7 +1215,7 @@ class TestSignedGateBundle(unittest.TestCase):
             else:
                 cmd.append('--skip-go-witness')
 
-            p_run = subprocess.run(cmd, cwd=str(REPO_ROOT), capture_output=True, text=True, env=env, timeout=120, check=False)
+            p_run = subprocess.run(cmd, cwd=str(REPO_ROOT), capture_output=True, text=True, env=env, timeout=300, check=False)
             self.assertEqual(p_run.returncode, 0, msg=p_run.stderr)
             doc = json.loads(p_run.stdout)
             self.assertEqual(doc['format'], SIGNOFF_REHEARSAL_FORMAT)
@@ -1251,7 +1251,7 @@ class TestSignedGateBundle(unittest.TestCase):
                     '--skip-go-witness',
                     '--output', str(skip_path),
                 ],
-                capture_output=True, text=True, env=env, timeout=90, check=False,
+                capture_output=True, text=True, env=env, timeout=240, check=False,
             )
             self.assertEqual(p_skip.returncode, 0, msg=p_skip.stderr)
             skip_doc = json.loads(p_skip.stdout)

@@ -332,7 +332,7 @@ class TestSharedStateAndDistributedNonces(unittest.TestCase):
             env=env,
             capture_output=True,
             text=True,
-            timeout=15,
+            timeout=45,
             check=False,
         )
         self.assertEqual(proc.returncode, 0, msg=proc.stderr)

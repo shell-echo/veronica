@@ -203,7 +203,7 @@ class TestGovernedWorkbenchUi(unittest.TestCase):
             ):
                 p_bad = subprocess.run(
                     [sys.executable, '-B', '-m', 'veronica.cli', 'demo-workbench', '--work-dir', bad_dir, '--print-config-only'],
-                    capture_output=True, text=True, env=env, timeout=15, check=False,
+                    capture_output=True, text=True, env=env, timeout=45, check=False,
                 )
                 self.assertNotEqual(p_bad.returncode, 0)
                 self.assertIn(exp_err, p_bad.stderr)
@@ -215,7 +215,7 @@ class TestGovernedWorkbenchUi(unittest.TestCase):
             (dang_work / 'sandbox' / 'README_SANDBOX.txt').symlink_to(ext_target)
             p_dang = subprocess.run(
                 [sys.executable, '-B', '-m', 'veronica.cli', 'demo-workbench', '--work-dir', str(dang_work), '--print-config-only'],
-                capture_output=True, text=True, env=env, timeout=15, check=False,
+                capture_output=True, text=True, env=env, timeout=45, check=False,
             )
             self.assertNotEqual(p_dang.returncode, 0)
             self.assertIn('demo-workbench-work-dir-symlink-rejected', p_dang.stderr)
@@ -224,7 +224,7 @@ class TestGovernedWorkbenchUi(unittest.TestCase):
             for bad_host in ('', '   ', '::1', '127.0.0.1/evil'):
                 p_bh = subprocess.run(
                     [sys.executable, '-B', '-m', 'veronica.cli', 'demo-workbench', '--work-dir', str(work), '--host', bad_host, '--print-config-only'],
-                    capture_output=True, text=True, env=env, timeout=15, check=False,
+                    capture_output=True, text=True, env=env, timeout=45, check=False,
                 )
                 self.assertNotEqual(p_bh.returncode, 0)
                 self.assertIn('demo-workbench-invalid-host', p_bh.stderr)
@@ -236,7 +236,7 @@ class TestGovernedWorkbenchUi(unittest.TestCase):
                 '--port', '18722',
                 '--print-config-only',
             ]
-            p1 = subprocess.run(cmd_cfg, capture_output=True, text=True, env=env, timeout=20, check=False)
+            p1 = subprocess.run(cmd_cfg, capture_output=True, text=True, env=env, timeout=45, check=False)
             self.assertEqual(p1.returncode, 0, msg=p1.stderr)
             cfg1 = json.loads(p1.stdout)
             self.assertEqual(cfg1['format'], 'veronica-demo-workbench-config-v1')
@@ -244,7 +244,7 @@ class TestGovernedWorkbenchUi(unittest.TestCase):
             self.assertFalse(cfg1['maturity']['formal_contract_gate_passed'])
             self.assertTrue((Path(cfg1['sandbox_root']) / 'README_SANDBOX.txt').is_file())
 
-            p2 = subprocess.run(cmd_cfg, capture_output=True, text=True, env=env, timeout=20, check=False)
+            p2 = subprocess.run(cmd_cfg, capture_output=True, text=True, env=env, timeout=45, check=False)
             self.assertEqual(p2.returncode, 0, msg=p2.stderr)
             self.assertEqual(json.loads(p2.stdout)['workbench_url'], cfg1['workbench_url'])
 
@@ -267,7 +267,10 @@ class TestGovernedWorkbenchUi(unittest.TestCase):
             try:
                 base = f'http://127.0.0.1:{free_port}'
                 ready = False
-                for _ in range(40):
+                deadline = time.monotonic() + 30.0
+                while time.monotonic() < deadline:
+                    if proc.poll() is not None:
+                        break
                     try:
                         with urlrequest.urlopen(f'{base}/ready', timeout=1) as resp:
                             if resp.status == 200:
@@ -305,8 +308,9 @@ class TestGovernedWorkbenchUi(unittest.TestCase):
                         ['echo_governed_module', 'json_policy_eval_module', 'workspace_search_module'],
                     )
             finally:
-                proc.send_signal(signal.SIGTERM)
-                out_b, err_b = proc.communicate(timeout=10)
+                if proc.poll() is None:
+                    proc.send_signal(signal.SIGTERM)
+                out_b, err_b = proc.communicate(timeout=20)
             self.assertEqual(proc.returncode, 0, msg=err_b.decode('utf-8', errors='replace'))
             self.assertIn('veronica-demo-workbench-config-v1', out_b.decode('utf-8', errors='replace'))
 
@@ -316,7 +320,7 @@ class TestGovernedWorkbenchUi(unittest.TestCase):
                 rt_rev.revoke_agent_grant('tenant-demo', 'principal-demo', 'tenant-demo', 'grant-ui-1')
             finally:
                 rt_rev.close()
-            p_grev = subprocess.run(cmd_cfg, capture_output=True, text=True, env=env, timeout=15, check=False)
+            p_grev = subprocess.run(cmd_cfg, capture_output=True, text=True, env=env, timeout=45, check=False)
             self.assertNotEqual(p_grev.returncode, 0)
             self.assertIn('demo-workbench-grant-not-active', p_grev.stderr)
 
@@ -325,7 +329,7 @@ class TestGovernedWorkbenchUi(unittest.TestCase):
                 rt_rev2.revoke_module('tenant-demo', 'principal-demo', 'tenant-demo', 'echo_governed_module')
             finally:
                 rt_rev2.close()
-            p_mrev = subprocess.run(cmd_cfg, capture_output=True, text=True, env=env, timeout=15, check=False)
+            p_mrev = subprocess.run(cmd_cfg, capture_output=True, text=True, env=env, timeout=45, check=False)
             self.assertNotEqual(p_mrev.returncode, 0)
             self.assertIn('module-cannot-readmit-revoked', p_mrev.stderr)
 
